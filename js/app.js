@@ -3411,12 +3411,17 @@ const myLevel = () => { const e = S.games.slice(0, 30).map(g => g.myElo).filter(
 // the coach starts a little above your level, then moves with your results
 const coachWindow = () => S.meta.coachWindow ?? (myLevel() ? winForElo(myLevel() + 100) : 60);
 const coachStrength = () => { const w = coachWindow(); return w <= 3 ? 'near full strength' : `about ${Math.round(eloForWin(w) / 50) * 50}`; };
+// an unfinished coach game is kept on this device, so leaving (or the phone closing the app) doesn't lose it
+const coachKey = () => 'coachSave:' + store.currentProfile();
+const coachSaved = () => { try { const x = JSON.parse(localStorage.getItem(coachKey()) || 'null'); return x && x.sans && Date.now() - x.at < 7 * 86400000 ? x : null; } catch (e) { return null; } };
+const coachForget = () => { try { localStorage.removeItem(coachKey()); } catch (e) { /* no storage */ } };
 function vPlay() {
   const pref = S.meta.coachPrefs || { color: 'r', mode: 'coached' };
   const rec = S.meta.coach || { games: 0, wins: 0, draws: 0, losses: 0, asked: 0, spotted: 0 };
   view.innerHTML = `${topbar('Play the coach', { close: 'tr-play' })}
     <section class="hero" style="margin-top:8px"><h2>A full game against the engine</h2>
       <p>It plays ${coachStrength()} now and adjusts after each game so you win about half.${rec.games ? ` Your record: ${rec.wins} won, ${rec.draws} drawn, ${rec.losses} lost.` : ''}</p></section>
+    ${coachSaved() ? `<section class="card next"><h2>Unfinished game</h2><p>You play ${coachSaved().color === 'w' ? 'White' : 'Black'}, ${Math.ceil(coachSaved().sans.length / 2)} moves played.</p><div class="row"><button type="button" id="resume">Continue it</button><button type="button" class="alt" id="drop">Discard</button></div></section>` : ''}
     <section class="card"><h2>Your colour</h2><div class="chips" data-g="color">${[['w', 'White'], ['b', 'Black'], ['r', 'Random']].map(([k, t]) => `<button type="button" data-v="${k}" class="${pref.color === k ? 'on' : ''}">${t}</button>`).join('')}</div></section>
     <section class="card"><h2>Coaching</h2><div class="chips" data-g="mode">${[['coached', 'Coached'], ['exam', 'Exam']].map(([k, t]) => `<button type="button" data-v="${k}" class="${pref.mode === k ? 'on' : ''}">${t}</button>`).join('')}</div>
       <p class="note" id="modenote"></p></section>
@@ -3430,18 +3435,22 @@ function vPlay() {
     pref[g.dataset.g] = b.dataset.v; for (const x of g.querySelectorAll('button')) x.classList.toggle('on', x === b); note();
   };
   note();
+  if ($('#resume')) { $('#resume').onclick = () => { const g = coachSaved(); if (g) coachGame({ ...g, resume: g }); }; $('#drop').onclick = () => { coachForget(); vPlay(); }; }
   $('#go').onclick = () => {
+    coachForget();
     S.meta.coachPrefs = pref; saveMeta();
     coachGame({ color: pref.color === 'r' ? (Math.random() < 0.5 ? 'w' : 'b') : pref.color, mode: pref.mode, routine: pref.routine === 'on', clock: pref.clock && pref.clock !== 'off' ? pref.clock : null });
   };
 }
-function coachGame({ color, mode, routine = false, clock = null }) {
+function coachGame({ color, mode, routine = false, clock = null, resume = null }) {
   enterSession(); cleanup();
-  S.guard = { msg: 'Leave this game? It will be lost.' };
+  S.guard = { msg: 'Leave this game? You can continue it later from Play the coach.' };
   const coached = mode === 'coached';
   LEVELS.coach = { label: 'adaptive', window: coachWindow() };
   const startFen = new Chess().fen();
   const hist = [{ fen: startFen, uci: null, san: null }];
+  if (resume) { const c = new Chess(); for (const san of resume.sans) { let mv; try { mv = c.move(san); } catch (e) { break; } hist.push({ fen: c.fen(), uci: mv.lan, san: mv.san, capture: !!mv.captured, check: /[+#]/.test(mv.san) }); } }
+  const keepGame = () => { try { localStorage.setItem(coachKey(), JSON.stringify({ color, mode, routine, clock, sans: hist.slice(1).map(h => h.san), myTime, hisTime, at: Date.now() })); } catch (e) { /* no storage */ } };
   const swings = [];
   let asked = 0, spotted = 0, busy = true, ended = false, retryUsed = false, mine = null, prevW = 50, decisive = 0;
   // the opening book: your own repertoire tree. The engine plays its lines, and you are corrected when you leave yours.
@@ -3454,7 +3463,8 @@ function coachGame({ color, mode, routine = false, clock = null }) {
     <div class="boardwrap">${clock ? '<div class="clocks"><span class="ck" id="ckHim"></span><span class="ckb" id="ckBud"></span><span class="ck me" id="ckMe"></span></div>' : ''}<div class="board" id="b"></div></div>
     <section class="panel"><p class="prompt" id="prompt"></p><p class="msg" id="msg"></p><div id="exp" class="explain"></div><p class="note" id="pmoves"></p></section>
     <div class="actions" id="gact"><button type="button" class="alt" id="resign">Resign</button></div>`;
-  board = new Board($('#b'), { fen: startFen, orientation: color });
+  board = new Board($('#b'), { fen: hist[hist.length - 1].fen, orientation: color });
+  if (hist.length > 1) board.lastMove(hist[hist.length - 1].uci);
   const sid = SID, myBoard = board, gone = () => sid !== SID || board !== myBoard;
   const say = (t, cls = '') => { $('#msg').className = 'msg ' + cls; $('#msg').textContent = t; };
   const prompt = t => { $('#prompt').textContent = t; };
@@ -3462,7 +3472,7 @@ function coachGame({ color, mode, routine = false, clock = null }) {
   const myMoves = () => hist.slice(1).filter((h, i) => hist[i].fen.split(' ')[1] === color).length;
   // ---- the clock: yours runs only while the board waits for your move; his is simulated ----
   const CK = clock ? (() => { const [b, i] = clock.split('+').map(Number); return { base: b * 1000, inc: (i || 0) * 1000 }; })() : null;
-  let myTime = CK ? CK.base : 0, hisTime = CK ? CK.base : 0, runFrom = null, curSpent = 0, warned = false, tick = null;
+  let myTime = CK ? (resume && resume.myTime) || CK.base : 0, hisTime = CK ? (resume && resume.hisTime) || CK.base : 0, runFrom = null, curSpent = 0, warned = false, tick = null;
   const spentLog = []; // [{ n: move number, ms }]
   const budget = () => { if (!CK) return 0; const n = myMoves() + 1; if (n <= 10) return Math.max(6000, CK.base / 75); return Math.max(8000, Math.min(120000, (myTime) / Math.max(15, 40 - n) + CK.inc * 0.8)); };
   const mmssMs = ms => { const t = Math.max(0, Math.ceil(ms / 1000)); return `${Math.floor(t / 60)}:${String(t % 60).padStart(2, '0')}`; };
@@ -3519,7 +3529,7 @@ function coachGame({ color, mode, routine = false, clock = null }) {
     }
     const mv = await board.play(u); moveSound(mv);
     hist.push({ fen: board.fen(), uci: u, san: mv.san, capture: !!mv.captured, check: /[+#]/.test(mv.san) });
-    movesLine(); hisMoveDone(!!be);
+    keepGame(); movesLine(); hisMoveDone(!!be);
     if (hist.length === 2 && color === 'b' && hasRep()) bookTree = mv.san === 'e4' ? TREES.caro : TREES.d;
     if (gameOver()) return;
     await myTurn();
@@ -3672,7 +3682,7 @@ function coachGame({ color, mode, routine = false, clock = null }) {
     const blunder = drop >= 15 && !(w0 > 97 && w1 > 90) && uci !== best;
     const keep = async () => {
       if (drop >= 8 && uci !== best && !(w0 > 97 && w1 > 90)) swings.push({ fen: before, uci, san, best, bestSan, drop, mine, reply, lastUci: hist[hist.length - 1].uci });
-      hist.push({ fen: after, uci, san }); movesLine(); myMoveDone();
+      hist.push({ fen: after, uci, san }); keepGame(); movesLine(); myMoveDone();
       prevW = w1;
       if (coached && !wasBook && drop >= 4 && !blunder && uci !== best && !(w0 > 97 && w1 > 90)) {
         const bw = explainBetter({ fenBefore: before, best, betterLine: mine.l[0].pv, betterEval: mine.l[0], me: color, afterBadLine: reply.l[0], punishFirst: reply.l[0].pv[0], punishSan: uciToSan(after, reply.l[0].pv[0]), fenAfterBad: after });
@@ -3714,7 +3724,7 @@ function coachGame({ color, mode, routine = false, clock = null }) {
   function end(score, text) {
     if (ended) return;
     stopClock(); if (tick) clearInterval(tick);
-    ended = true; busy = true; board.disable(); board.onMove = null;
+    ended = true; busy = true; board.disable(); board.onMove = null; coachForget();
     if (score === 1) sfx.good(); else if (score === 0) sfx.bad();
     S.meta.coachWindow = Math.max(0, Math.min(260, coachWindow() + (score === 1 ? -15 : score === 0 ? 20 : 0)));
     const rec = S.meta.coach || { games: 0, wins: 0, draws: 0, losses: 0, asked: 0, spotted: 0 };
@@ -3770,7 +3780,9 @@ function coachGame({ color, mode, routine = false, clock = null }) {
       ${long.length ? `<p>Longest thinks: ${long.map(x => `move ${x.n} (${Math.round(x.ms / 1000)} s${badAt.has(x.n) ? ', and it was a mistake' : ''})`).join(', ')}.</p>` : ''}
       ${long.some(x => badAt.has(x.n)) ? '<p>A long think ended in a mistake. When you think long, don\'t go deeper into your own idea: check his checks, captures and threats at the end of your line.</p>' : o > goal ? '<p>The opening took too long. Learn your lines until they are fast, and keep the time for the middlegame.</p>' : '<p>Good time use.</p>'}</div>`;
   }
-  engine.start().then(() => color === 'w' ? myTurn() : engineTurn()).catch(err => say('The engine could not start: ' + err.message, 'bad'));
+  if (resume && hist.length >= 2 && color === 'b' && hasRep()) bookTree = hist[1].san === 'e4' ? TREES.caro : TREES.d;
+  if (resume) movesLine();
+  engine.start().then(() => (hist[hist.length - 1].fen.split(' ')[1] === color ? myTurn() : engineTurn())).catch(err => say('The engine could not start: ' + err.message, 'bad'));
 }
 
 /* ---- lessons ---- */
