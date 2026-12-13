@@ -1479,7 +1479,12 @@ function vCaroLine(...parts) {
   const end = sanLine(P.moves);
   const label = n => `${n % 2 === 0 ? (n / 2 + 1) + '.' : (n - 1) / 2 + 1 + '...'}${moves[n]}`;
   const it = pieceItem(P0);
-  const Q = P.quiz, qk = moves.indexOf(Q.before, P.from);
+  // the quiz comes before the first of my own moves with that name (the same move name can come earlier for the other side)
+  const Q = P.quiz; let qk = moves.indexOf(Q.before, P.from);
+  for (let i = qk; i >= 0 && i < moves.length; i = moves.indexOf(Q.before, i + 1)) {
+    const c = new Chess(sanLine(moves.slice(0, i).join(' ')).fen);
+    if (Q.options.every(o => { try { return !!c.move(typeof o === 'object' ? o.san : o); } catch (e) { return false; } })) { qk = i; break; }
+  }
   const qfen = sanLine(moves.slice(0, qk).join(' ')).fen;
   const wrong = Q.options.filter((o, i) => i !== Q.answer && typeof o === 'object');
   const trap = TRAPS[P.id] || P0.trap;

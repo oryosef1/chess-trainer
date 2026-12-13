@@ -2802,6 +2802,765 @@ export const WPIECES = [
    ],
    "answer": 0
   }
+ },
+ {
+  "id": "w-elephant",
+  "group": "Other replies to 1...e5",
+  "name": "Elephant Gambit: 2...d5",
+  "requires": [
+   "w-trunk"
+  ],
+  "moves": "e4 e5 Nf3 d5 exd5 e4 Qe2 Nf6 d3 Qxd5 Nbd2",
+  "from": 3,
+  "why": {
+   "exd5": "Take the pawn. Black's e5 pawn is now loose, and Black has given up the centre.",
+   "Qe2": "Attack the e4 pawn and pin it: if it moves, your queen looks at the black king on the e-file.",
+   "d3": "Hit e4 a second time. Black will not be able to keep this pawn.",
+   "Nbd2": "A third attacker on e4. Next dxe4 wins the pawn, and you stay a pawn up."
+  },
+  "quiz": {
+   "before": "Qe2",
+   "q": "Black pushed 3...e4 and attacks your knight. Which move saves the knight's tempo and hits e4?",
+   "mark": [
+    "e4",
+    "f3"
+   ],
+   "options": [
+    {
+     "san": "Qe2",
+     "t": "Qe2, attacking e4",
+     "why": "Right. The queen attacks e4 and pins it on the e-file. Black has to spend moves to keep it, and you stay a pawn up."
+    },
+    {
+     "san": "Ne5",
+     "t": "Ne5, jumping forward",
+     "why": "After ...Qxd5 Black wins the pawn back and his queen is very active. About equal."
+    },
+    {
+     "san": "Nd4",
+     "t": "Nd4, to the centre",
+     "why": "After ...Qxd5 Black has his pawn back and attacks your knight again. About equal."
+    }
+   ],
+   "answer": 0
+  },
+  "plan": {
+   "text": "Win the e4 pawn with Qe2, d3 and Nbd2, then castle. Against 3...Bd6, play 4.d4. Against 3...Qxd5, play 4.Nc3 and gain time on the queen.",
+   "q": "Which black pawn do you go after?",
+   "options": [
+    "The e4 pawn",
+    "The c7 pawn",
+    "The h7 pawn"
+   ],
+   "answer": 0
+  }
+ },
+ {
+  "id": "w-2bc5",
+  "group": "Other replies to 1...e5",
+  "name": "2...Bc5: take the pawn",
+  "requires": [
+   "w-trunk"
+  ],
+  "moves": "e4 e5 Nf3 Bc5 Nxe5 d6 Nf3 Nf6 d4 Bb6 Bd3",
+  "from": 3,
+  "why": {
+   "Nxe5": "Black did not defend e5. Take it: you are a pawn up for free.",
+   "Nf3": "Go back to a safe square. You keep the extra pawn.",
+   "d4": "Take the centre and shut out the c5 bishop.",
+   "Bd3": "Develop, defend e4, and get ready to castle."
+  },
+  "quiz": {
+   "before": "Nxe5",
+   "q": "Black played 2...Bc5 and left e5 alone. What do you do?",
+   "mark": [
+    "e5"
+   ],
+   "options": [
+    {
+     "san": "Nxe5",
+     "t": "Nxe5, taking the pawn",
+     "why": "Right. The pawn is free. After 3...Bxf2+ 4.Kxf2 Qh4+ there is no real attack: just play g3 or Kg1 and keep the extra piece."
+    },
+    {
+     "san": "c3",
+     "t": "c3, preparing d4",
+     "why": "Good, but slower. Black gets time for ...d5, and he did not lose a pawn."
+    },
+    {
+     "san": "Nc3",
+     "t": "Nc3, developing",
+     "why": "Normal, but you miss a free pawn."
+    }
+   ],
+   "answer": 0
+  },
+  "plan": {
+   "text": "You are a pawn up. Castle, play c3 and Nbd2, and keep the centre. Don't fear 3...Bxf2+: after 4.Kxf2 the bishop is gone for one pawn.",
+   "q": "After 2...Bc5 3.Nxe5 Bxf2+ 4.Kxf2, who is better?",
+   "options": [
+    "White: a piece for a pawn",
+    "Black: White's king moved",
+    "It is equal"
+   ],
+   "answer": 0
+  }
+ },
+ {
+  "id": "w-tk-4d6",
+  "group": "The start, and the Max Lange (3...Nf6)",
+  "name": "Two Knights: 4.d4 d6",
+  "requires": [
+   "w-tk-d4"
+  ],
+  "moves": "e4 e5 Nf3 Nc6 Bc4 Nf6 d4 d6 O-O exd4 Nxd4 Be7 Nc3 O-O h3",
+  "from": 7,
+  "why": {
+   "O-O": "Black's ...d6 holds e5 for now. Castle first and keep the tension; Black usually takes on d4 soon.",
+   "Nxd4": "Take back with the knight. It sits in the centre and you have more space.",
+   "Nc3": "Develop the last knight and protect e4.",
+   "h3": "Take g4 away from Black's knight and bishop. Next comes Be3 or Bf4 and Qd2."
+  },
+  "quiz": {
+   "before": "Nxd4",
+   "q": "Black took on d4. How do you take back?",
+   "mark": [
+    "d4"
+   ],
+   "options": [
+    {
+     "san": "Nxd4",
+     "t": "Nxd4, with the knight",
+     "why": "Right. The knight is strong in the centre, and you have a free, comfortable game."
+    },
+    {
+     "san": "e5",
+     "t": "e5, attacking the f6 knight",
+     "why": "After ...dxe5 you are just a pawn down."
+    },
+    {
+     "san": "Ng5",
+     "t": "Ng5, going for f7",
+     "why": "f7 is well defended. After ...O-O you have lost time and the d4 pawn."
+    }
+   ],
+   "answer": 0
+  },
+  "plan": {
+   "text": "A normal, slightly better position: more space, easy development. Play Be3 or Bf4, Qd2 and put a rook on d1 or e1.",
+   "q": "Why h3 here?",
+   "options": [
+    "To stop ...Ng4 and ...Bg4",
+    "To attack with g4",
+    "To make room for the king"
+   ],
+   "answer": 0
+  }
+ },
+ {
+  "id": "w-ml-d6",
+  "group": "The start, and the Max Lange (3...Nf6)",
+  "name": "5...Nxe4 6.Re1 d6? wins a piece",
+  "requires": [
+   "w-ml-nxe4"
+  ],
+  "moves": "e4 e5 Nf3 Nc6 Bc4 Nf6 d4 exd4 O-O Nxe4 Re1 d6 Rxe4+ Be7 Nxd4",
+  "from": 11,
+  "why": {
+   "Rxe4+": "Black played ...d6, so nothing defends the knight on e4. Take it with check: you win a whole piece.",
+   "Nxd4": "Take back the pawn too. You are a piece up with a big lead in development."
+  },
+  "quiz": {
+   "before": "Rxe4+",
+   "q": "Black played 6...d6 instead of 6...d5. Look at the knight on e4. What now?",
+   "mark": [
+    "e4",
+    "e1"
+   ],
+   "options": [
+    {
+     "san": "Rxe4+",
+     "t": "Rxe4+, taking the knight",
+     "why": "Right. Nothing defends the knight. You are a piece up."
+    },
+    {
+     "san": "Nxd4",
+     "t": "Nxd4, taking the pawn",
+     "why": "Good, but Black gets time to save the knight with ...d5 or ...f5. Take the piece first."
+    },
+    {
+     "san": "Bd3",
+     "t": "Bd3, attacking the knight again",
+     "why": "Too slow. Rxe4+ wins the knight at once."
+    }
+   ],
+   "answer": 0
+  },
+  "plan": {
+   "text": "You are a piece up and already castled. Develop the rest, and trade pieces when you can: every trade brings you closer to a won endgame.",
+   "q": "When you are a piece up, should you trade pieces?",
+   "options": [
+    "Yes: fewer pieces, fewer chances for Black",
+    "No: keep all pieces",
+    "Only trade queens"
+   ],
+   "answer": 0
+  }
+ },
+ {
+  "id": "w-ml-f5",
+  "group": "The start, and the Max Lange (3...Nf6)",
+  "name": "5...Nxe4 6.Re1 f5",
+  "requires": [
+   "w-ml-nxe4"
+  ],
+  "moves": "e4 e5 Nf3 Nc6 Bc4 Nf6 d4 exd4 O-O Nxe4 Re1 f5 Bg5 Be7 Bxe7 Qxe7 Nbd2",
+  "from": 11,
+  "why": {
+   "Bg5": "Develop with a threat: the bishop attacks the queen. Black must block with ...Be7.",
+   "Bxe7": "Trade, so Black's queen comes to e7, on the same file as your rook. Now the e4 knight is pinned.",
+   "Nbd2": "Attack the pinned knight a second time. Black can't move it, and it will fall or Black must give something back."
+  },
+  "quiz": {
+   "before": "Bg5",
+   "q": "Black defended his knight with 6...f5. Which developing move comes with a threat?",
+   "mark": [
+    "d8",
+    "g5"
+   ],
+   "options": [
+    {
+     "san": "Bg5",
+     "t": "Bg5, attacking the queen",
+     "why": "Right. After ...Be7 Bxe7 Qxe7 the knight on e4 is pinned against the queen."
+    },
+    {
+     "san": "Bb3",
+     "t": "Bb3, a safe square",
+     "why": "Too slow. Black plays ...Bb4 or ...d5 and holds everything. About equal."
+    },
+    {
+     "san": "Nxd4",
+     "t": "Nxd4, winning the pawn back",
+     "why": "After ...Nxd4 Qxd4 Nf6 Black's king gets away. Much less than after Bg5."
+    }
+   ],
+   "answer": 0
+  },
+  "plan": {
+   "text": "Pile up on the pinned knight on e4: Nbd2, Bd5, Nxe4. Black's king is stuck in the centre, so open more lines.",
+   "q": "Why is the e4 knight in trouble?",
+   "options": [
+    "It is pinned against the queen on e7",
+    "It has no squares",
+    "It is attacked by a pawn"
+   ],
+   "answer": 0
+  }
+ },
+ {
+  "id": "w-ml-qd6",
+  "group": "The start, and the Max Lange (3...Nf6)",
+  "name": "8...Qd6? wins a piece",
+  "requires": [
+   "w-ml-nxe4"
+  ],
+  "moves": "e4 e5 Nf3 Nc6 Bc4 Nf6 d4 exd4 O-O Nxe4 Re1 d5 Bxd5 Qxd5 Nc3 Qd6 Nxe4 Qe6 Neg5",
+  "from": 15,
+  "why": {
+   "Nxe4": "On d6 the queen no longer guards the e4 knight. Take it: a free piece.",
+   "Neg5": "Move the knight off the e-file with a threat. Now your rook attacks the queen, and the queen can't leave the file: the black king is behind it."
+  },
+  "quiz": {
+   "before": "Nxe4",
+   "q": "Black's queen went to d6. Who defends the knight on e4 now?",
+   "mark": [
+    "e4",
+    "d6"
+   ],
+   "options": [
+    {
+     "san": "Nxe4",
+     "t": "Nxe4, taking the knight",
+     "why": "Right. Nobody defends it. You are a piece up."
+    },
+    {
+     "san": "Bf4",
+     "t": "Bf4, attacking the queen",
+     "why": "Good, but slower: after ...Qd7 the knight is still alive. Take it first."
+    },
+    {
+     "san": "Nb5",
+     "t": "Nb5, attacking the queen and c7",
+     "why": "After ...Qd8 Black keeps his knight a little longer. Just take it."
+    }
+   ],
+   "answer": 0
+  },
+  "plan": {
+   "text": "If Black puts the queen on e6 or e7, move your knight off the e-file with tempo (Neg5 or Ng3): the queen is pinned to the king.",
+   "q": "Why can't Black's queen on e6 just walk away after Neg5?",
+   "options": [
+    "It is pinned: the king is behind it on the e-file",
+    "It has no squares",
+    "It is attacked twice"
+   ],
+   "answer": 0
+  }
+ },
+ {
+  "id": "w-ml-nxe5",
+  "group": "The start, and the Max Lange (3...Nf6)",
+  "name": "5...Bc5 6.e5 Nxe5? wins a piece",
+  "requires": [
+   "w-ml-bc5"
+  ],
+  "moves": "e4 e5 Nf3 Nc6 Bc4 Nf6 d4 exd4 O-O Bc5 e5 Nxe5 Nxe5 O-O c3",
+  "from": 11,
+  "why": {
+   "Nxe5": "Black's knight took a defended pawn. Take the knight: you win a piece for a pawn.",
+   "c3": "Open lines while Black has nothing. After ...dxc3 Nxc3 all your pieces come out fast."
+  },
+  "quiz": {
+   "before": "Nxe5",
+   "q": "Black took your e5 pawn with his knight. What now?",
+   "mark": [
+    "e5",
+    "f3"
+   ],
+   "options": [
+    {
+     "san": "Nxe5",
+     "t": "Nxe5, taking the knight",
+     "why": "Right. A whole piece for one pawn."
+    },
+    {
+     "san": "Re1",
+     "t": "Re1, pinning the knight",
+     "why": "After ...d6 Nxe5 dxe5 Rxe5+ Be7 it is only equal. Nxe5 is simply a piece."
+    },
+    {
+     "san": "Qe1",
+     "t": "Qe1, attacking the knight",
+     "why": "After ...d6 Black is fine, even a little better."
+    }
+   ],
+   "answer": 0
+  },
+  "plan": {
+   "text": "You are a piece up. Develop everything, keep your king safe, and trade pieces.",
+   "q": "What did Black get for the knight?",
+   "options": [
+    "One pawn",
+    "Two pawns",
+    "Nothing at all"
+   ],
+   "answer": 0
+  }
+ },
+ {
+  "id": "w-bc5-bg4",
+  "group": "Against 3...Bc5",
+  "name": "3...Bc5 4.O-O d6 5.c3 Bg4",
+  "requires": [
+   "w-bc5-d6"
+  ],
+  "moves": "e4 e5 Nf3 Nc6 Bc4 Bc5 O-O d6 c3 Bg4 h3 Bh5 d3 Nf6 Nbd2",
+  "from": 9,
+  "why": {
+   "h3": "Ask the bishop at once. If it takes on f3, you get the bishop pair; if it goes back, g4 is possible later.",
+   "d3": "A quiet setup: hold e4 and develop. d4 can come later, when everything is ready.",
+   "Nbd2": "The knight goes Nd2-f1-g3, where it fights the h5 bishop and covers f5."
+  },
+  "quiz": {
+   "before": "h3",
+   "q": "Black pinned your knight with 5...Bg4. What is the simple answer?",
+   "mark": [
+    "g4",
+    "f3"
+   ],
+   "options": [
+    {
+     "san": "h3",
+     "t": "h3, asking the bishop",
+     "why": "Right. Black must decide now: take on f3 and give you the bishop pair, or retreat."
+    },
+    {
+     "san": "Qb3",
+     "t": "Qb3, attacking b7 and f7",
+     "why": "After ...Bxf3 gxf3 Qd7 your king is open, and Black is fine."
+    },
+    {
+     "san": "Ng5",
+     "t": "Ng5, going for f7",
+     "why": "After ...Qxg5 the queen just takes the knight."
+    }
+   ],
+   "answer": 0
+  },
+  "plan": {
+   "text": "A slow game: Re1, Nf1, Ng3, and later d4 or a4-a5 against the c5 bishop. If the bishop stays on h5, Ng3 or g4 can trap or trade it.",
+   "q": "Where does your d2 knight go?",
+   "options": [
+    "f1 and g3",
+    "b3",
+    "c4"
+   ],
+   "answer": 0
+  }
+ },
+ {
+  "id": "w-phil-be7",
+  "group": "Other replies to 1...e5",
+  "name": "Philidor: 4...Be7",
+  "requires": [
+   "w-phil"
+  ],
+  "moves": "e4 e5 Nf3 d6 d4 exd4 Nxd4 Be7 Nc3 Nf6 Bf4 O-O Qd2",
+  "from": 7,
+  "why": {
+   "Nc3": "Develop and protect e4. Same plan as against 4...Nf6.",
+   "Bf4": "Put the bishop on its active diagonal. It looks at d6.",
+   "Qd2": "Connect your rooks. Next O-O-O and push the kingside pawns. This is the same position as in 4...Nf6."
+  },
+  "quiz": {
+   "before": "Nc3",
+   "q": "Black played 4...Be7 instead of 4...Nf6. Does your plan change?",
+   "mark": [
+    "e4"
+   ],
+   "options": [
+    {
+     "san": "Nc3",
+     "t": "Nc3, the same plan",
+     "why": "Right. Black usually plays ...Nf6 next, and you are back in the normal position."
+    },
+    {
+     "san": "Nf5",
+     "t": "Nf5, attacking the bishop",
+     "why": "After ...Bxf5 exf5 your pawns are doubled and e4 is gone from the centre. About equal."
+    },
+    {
+     "san": "f4",
+     "t": "f4, a big centre",
+     "why": "After ...d5! Black opens the centre while your king is still on e1. About equal."
+    }
+   ],
+   "answer": 0
+  },
+  "plan": {
+   "text": "Same plan as against 4...Nf6: Bf4, Qd2, O-O-O, then f3 and g4. Black's move order does not change it.",
+   "q": "Where does your king go in this plan?",
+   "options": [
+    "Queenside (O-O-O)",
+    "Kingside (O-O)",
+    "It stays in the centre"
+   ],
+   "answer": 0
+  }
+ },
+ {
+  "id": "w-phil-a6",
+  "group": "Other replies to 1...e5",
+  "name": "Philidor: 3...a6",
+  "requires": [
+   "w-phil"
+  ],
+  "moves": "e4 e5 Nf3 d6 d4 a6 dxe5 dxe5 Qxd8+ Kxd8 Nxe5",
+  "from": 5,
+  "why": {
+   "dxe5": "Take: Black wasted a move with ...a6, and now his e5 pawn falls.",
+   "Qxd8+": "Trade queens with check. Black's king loses castling, and the e5 pawn loses its only defender.",
+   "Nxe5": "Take the pawn. You are a pawn up."
+  },
+  "quiz": {
+   "before": "Nxe5",
+   "q": "Queens are off. Which black pawn is now not defended?",
+   "mark": [
+    "e5"
+   ],
+   "options": [
+    {
+     "san": "Nxe5",
+     "t": "Nxe5, taking the pawn",
+     "why": "Right. The queen on d8 was its last defender. A clean extra pawn."
+    },
+    {
+     "san": "Bc4",
+     "t": "Bc4, developing",
+     "why": "Black plays ...f6 and keeps the pawn."
+    },
+    {
+     "san": "Nc3",
+     "t": "Nc3, developing",
+     "why": "Black plays ...f6 or ...Bd6 and keeps the pawn."
+    }
+   ],
+   "answer": 0
+  },
+  "plan": {
+   "text": "A pawn up with queens off. Develop, put your king on e2 or castle, and make a passed pawn later.",
+   "q": "Why did Qxd8+ help you win e5?",
+   "options": [
+    "The queen was e5's last defender",
+    "It was check, so Black lost a move",
+    "Black's rook was attacked"
+   ],
+   "answer": 0
+  }
+ },
+ {
+  "id": "w-fr-b6",
+  "group": "Against the French (1...e6)",
+  "name": "French: 2...b6",
+  "requires": [
+   "w-fr-adv"
+  ],
+  "moves": "e4 e6 d4 b6 Nf3 Bb7 Bd3 c5 c3 Nf6 Qe2",
+  "from": 3,
+  "why": {
+   "Nf3": "Just develop. Black is slow, so build the ideal centre.",
+   "Bd3": "Protect e4 against the b7 bishop.",
+   "c3": "Support d4. If Black takes on d4, you take back with the c-pawn and keep two centre pawns.",
+   "Qe2": "Protect e4 a second time, so e5 can come when the f6 knight lands."
+  },
+  "quiz": {
+   "before": "Bd3",
+   "q": "Black's bishop on b7 attacks e4. How do you protect it?",
+   "mark": [
+    "e4",
+    "b7"
+   ],
+   "options": [
+    {
+     "san": "Bd3",
+     "t": "Bd3, developing and defending",
+     "why": "Right. The bishop protects e4 and points at the black king's side."
+    },
+    {
+     "san": "e5",
+     "t": "e5, pushing past",
+     "why": "Too early: Black plays ...c5 and ...Nc6 and attacks d4, and the b7 bishop gets the long diagonal."
+    },
+    {
+     "san": "Qe2",
+     "t": "Qe2, defending",
+     "why": "It works, but it blocks your f1 bishop. Develop the bishop first."
+    }
+   ],
+   "answer": 0
+  },
+  "plan": {
+   "text": "Big centre, then e5 to kick the f6 knight. Castle short and attack on the kingside.",
+   "q": "What is the target of Black's b7 bishop?",
+   "options": [
+    "Your e4 pawn",
+    "Your king",
+    "Your c3 pawn"
+   ],
+   "answer": 0
+  }
+ },
+ {
+  "id": "w-sc-nc6",
+  "group": "Against the Scandinavian (1...d5)",
+  "name": "Scandinavian: 2...Nc6? wins a piece",
+  "requires": [
+   "w-sc-qa5"
+  ],
+  "moves": "e4 d5 exd5 Nc6 dxc6",
+  "from": 3,
+  "why": {
+   "dxc6": "Black left the knight where your pawn can take it. Take it: a whole piece."
+  },
+  "quiz": {
+   "before": "dxc6",
+   "q": "Black played 2...Nc6. Look at your d5 pawn. What can it take?",
+   "mark": [
+    "d5",
+    "c6"
+   ],
+   "options": [
+    {
+     "san": "dxc6",
+     "t": "dxc6, taking the knight",
+     "why": "Right. A free knight."
+    },
+    {
+     "san": "c4",
+     "t": "c4, holding d5",
+     "why": "Fine, but why? The knight is free."
+    },
+    {
+     "san": "Bc4",
+     "t": "Bc4, protecting d5",
+     "why": "Fine, but you miss a free knight."
+    }
+   ],
+   "answer": 0
+  },
+  "plan": {
+   "text": "Always check what your pawns can take. Here, a free knight. Then just develop: Nf3, d4, Bd3 and castle.",
+   "q": "What should you check first when your opponent makes an odd move?",
+   "options": [
+    "What you can take for free",
+    "Where your king can go",
+    "How to trade queens"
+   ],
+   "answer": 0
+  }
+ },
+ {
+  "id": "w-sc-qe5c6",
+  "group": "Against the Scandinavian (1...d5)",
+  "name": "Scandinavian: 3...Qe5+ 4.Be2 c6",
+  "requires": [
+   "w-sc-qe5"
+  ],
+  "moves": "e4 d5 exd5 Qxd5 Nc3 Qe5+ Be2 c6 Nf3 Qc7 d4 Nf6 O-O",
+  "from": 7,
+  "why": {
+   "Nf3": "Develop with tempo: the knight attacks the queen.",
+   "d4": "Take the centre. Your bishop on c1 is now free.",
+   "O-O": "King to safety. Then Re1, Bd3 and Bg5 or Ne5."
+  },
+  "quiz": {
+   "before": "Nf3",
+   "q": "Black's queen is on e5. Which move develops and attacks it?",
+   "mark": [
+    "e5"
+   ],
+   "options": [
+    {
+     "san": "Nf3",
+     "t": "Nf3, hitting the queen",
+     "why": "Right. The queen must move again. You gain time."
+    },
+    {
+     "san": "d3",
+     "t": "d3, protecting e2",
+     "why": "Too passive. You blocked your f1 bishop's other diagonal and did not gain time."
+    },
+    {
+     "san": "Kf1",
+     "t": "Kf1, running away",
+     "why": "No need: the king loses castling for nothing."
+    }
+   ],
+   "answer": 0
+  },
+  "plan": {
+   "text": "Black's queen has moved three times. Develop fast, castle and play in the centre: Re1, Bd3, Ne5.",
+   "q": "Why are you better here?",
+   "options": [
+    "You are ahead in development",
+    "You have more pawns",
+    "Black's king is in check"
+   ],
+   "answer": 0
+  }
+ },
+ {
+  "id": "w-sc-qe5nc6",
+  "group": "Against the Scandinavian (1...d5)",
+  "name": "Scandinavian: 3...Qe5+ 4.Be2 Nc6",
+  "requires": [
+   "w-sc-qe5"
+  ],
+  "moves": "e4 d5 exd5 Qxd5 Nc3 Qe5+ Be2 Nc6 Nf3 Qa5 d4 Nf6 O-O",
+  "from": 7,
+  "why": {
+   "Nf3": "Develop with tempo: the knight attacks the queen.",
+   "d4": "Take the centre and take e5 and c5 away from Black's pieces.",
+   "O-O": "King to safety. Next d5 or Bd2 and a3, and the black queen keeps running."
+  },
+  "quiz": {
+   "before": "Nf3",
+   "q": "Black's queen is on e5 again. Which move develops and attacks it?",
+   "mark": [
+    "e5"
+   ],
+   "options": [
+    {
+     "san": "Nf3",
+     "t": "Nf3, hitting the queen",
+     "why": "Right. You gain another tempo. White is clearly better."
+    },
+    {
+     "san": "Nb5",
+     "t": "Nb5, going for c7",
+     "why": "Not bad, but after ...Nd4 Black is active. Nf3 is simpler and stronger."
+    },
+    {
+     "san": "d3",
+     "t": "d3, protecting e2",
+     "why": "Passive. You gain no time on the queen."
+    }
+   ],
+   "answer": 0
+  },
+  "plan": {
+   "text": "Same idea as against 4...c6: develop with tempo, castle, take the centre with d4.",
+   "q": "Why is Nf3 the first move here?",
+   "options": [
+    "It develops and attacks the queen",
+    "It protects d4",
+    "It prepares Ng5"
+   ],
+   "answer": 0
+  }
+ },
+ {
+  "id": "w-sc-qd8e5",
+  "group": "Against the Scandinavian (1...d5)",
+  "name": "Scandinavian: 3...Qd8 4.d4 e5",
+  "requires": [
+   "w-sc-qd8"
+  ],
+  "moves": "e4 d5 exd5 Qxd5 Nc3 Qd8 d4 e5 Nf3 exd4 Qxd4 Nc6 Qe4+ Be7 Bg5",
+  "from": 7,
+  "why": {
+   "Nf3": "Don't take on e5 at once (queens come off). Develop and attack e5.",
+   "Qxd4": "Take back with the queen. It is safe in the centre, and Black has nothing that attacks it fast.",
+   "Qe4+": "Check, so Black must block with a piece and can't castle at once.",
+   "Bg5": "Develop with a pin: the e7 bishop is stuck in front of the queen. Next O-O-O."
+  },
+  "quiz": {
+   "before": "Nf3",
+   "q": "Black hit back in the centre with 4...e5. What is best?",
+   "mark": [
+    "e5",
+    "d4"
+   ],
+   "options": [
+    {
+     "san": "Nf3",
+     "t": "Nf3, developing and attacking e5",
+     "why": "Right. After ...exd4 Qxd4 you are well ahead in development."
+    },
+    {
+     "san": "dxe5",
+     "t": "dxe5, winning a pawn",
+     "why": "After ...Qxd1+ queens are off and Black is fine. Much less than Nf3."
+    },
+    {
+     "san": "Nb5",
+     "t": "Nb5, going for c7",
+     "why": "After ...a6 the knight must go back, and Black takes on d4. Black is better."
+    }
+   ],
+   "answer": 0
+  },
+  "plan": {
+   "text": "Bg5, O-O-O, and put a rook on d1. Black's king is still in the centre, so play fast.",
+   "q": "Where does your king go here?",
+   "options": [
+    "Queenside, with O-O-O",
+    "Kingside",
+    "It stays on e1"
+   ],
+   "answer": 0
+  }
  }
 ];
 // learning order: the Max Lange first (where he loses most), then the French and Sicilian
