@@ -1543,6 +1543,212 @@ export const DPIECES = [
    ],
    "answer": 0
   }
+ },
+ {
+  "id": "d-nf3-c4",
+  "group": "Against quiet systems",
+  "name": "2.Nf3 Nf6 3.c4: back to the Slav",
+  "requires": [
+   "d-nf3"
+  ],
+  "moves": "d4 d5 Nf3 Nf6 c4 c6",
+  "from": 4,
+  "why": {
+   "c6": "Protect d5 with a pawn. This is the Slav position you already know, only reached in another order."
+  },
+  "quiz": {
+   "before": "c6",
+   "q": "White played 3.c4 and attacks d5. How do you hold it?",
+   "mark": [
+    "d5",
+    "c4"
+   ],
+   "options": [
+    {
+     "san": "c6",
+     "t": "...c6, the Slav",
+     "why": "Right. d5 is protected by a pawn, and your c8 bishop can still come to f5 or g4. Same as your Slav lines."
+    },
+    {
+     "san": "Bf5",
+     "t": "...Bf5 first",
+     "why": "After cxd5 Nxd5 Qb3! White attacks b7 and d5 together. White is clearly better."
+    },
+    {
+     "san": "Nc6",
+     "t": "...Nc6, developing",
+     "why": "After cxd5 Nxd5 e4 your knights get kicked around. White is much better."
+    }
+   ],
+   "answer": 0
+  },
+  "plan": {
+   "text": "This is the Slav. Against 4.Nc3, play 4...dxc4 like in your Slav main line. Against 4.e3, play 4...Bf5.",
+   "q": "Which opening is this now?",
+   "options": [
+    "The Slav",
+    "The London",
+    "The Catalan"
+   ],
+   "answer": 0
+  }
+ },
+ {
+  "id": "d-nf3-bf4",
+  "group": "Against quiet systems",
+  "name": "2.Nf3 Nf6 3.Bf4: the London again",
+  "requires": [
+   "d-nf3"
+  ],
+  "moves": "d4 d5 Nf3 Nf6 Bf4 c5 e3 Nc6 Nbd2 cxd4 exd4 Bf5",
+  "from": 4,
+  "why": {
+   "c5": "Hit d4 at once, the same plan as against the London.",
+   "Nc6": "Add a second attacker on d4.",
+   "cxd4": "Take, so White must take back with the e-pawn. His f4 bishop now has less support.",
+   "Bf5": "Your bishop gets out before ...e6. It is as active as White's bishop."
+  },
+  "quiz": {
+   "before": "Bf5",
+   "q": "The centre is open and your c8 bishop is still at home. What is the best square for it?",
+   "mark": [
+    "c8",
+    "f5"
+   ],
+   "options": [
+    {
+     "san": "Bf5",
+     "t": "...Bf5, outside the pawns",
+     "why": "Right. The bishop is active, then ...e6 closes the door behind it. Equal."
+    },
+    {
+     "san": "Ne4",
+     "t": "...Ne4, jumping in",
+     "why": "After Nxe4 dxe4 your e4 pawn is weak and White gets the better game."
+    },
+    {
+     "san": "e5",
+     "t": "...e5, a pawn break",
+     "why": "After dxe5 you have just lost a pawn."
+    }
+   ],
+   "answer": 0
+  },
+  "plan": {
+   "text": "Same plan as in your London lines: ...e6, ...Bd6 to trade White's good bishop, and castle. Later ...Qb6 can hit b2.",
+   "q": "Why do you play ...c5 against the London?",
+   "options": [
+    "To attack d4",
+    "To open the h-file",
+    "To trap the bishop"
+   ],
+   "answer": 0
+  }
+ },
+ {
+  "id": "d-nf3-g3",
+  "group": "Against quiet systems",
+  "name": "2.Nf3 Nf6 3.g3",
+  "requires": [
+   "d-nf3"
+  ],
+  "moves": "d4 d5 Nf3 Nf6 g3 c6 Bg2 Bf5 O-O e6 c4 Be7",
+  "from": 4,
+  "why": {
+   "c6": "A solid Slav setup. It blunts the g2 bishop on the long diagonal.",
+   "Bf5": "Get the bishop out before ...e6, as in all your Slav lines.",
+   "e6": "Free your f8 bishop. Your pawns on c6, d5 and e6 make a strong wall.",
+   "Be7": "Develop and get ready to castle. Equal."
+  },
+  "quiz": {
+   "before": "Bf5",
+   "q": "White's bishop is on g2. Where does your c8 bishop go?",
+   "mark": [
+    "c8",
+    "g2"
+   ],
+   "options": [
+    {
+     "san": "Bf5",
+     "t": "...Bf5, active",
+     "why": "Right. The bishop is outside your pawns before ...e6. If Nh4 hits it, go back to e6 or g6."
+    },
+    {
+     "san": "Na6",
+     "t": "...Na6, odd development",
+     "why": "After c4 the knight on a6 does little, and you have no good plan."
+    },
+    {
+     "san": "e5",
+     "t": "...e5, at once",
+     "why": "After dxe5 you have lost a pawn for nothing."
+    }
+   ],
+   "answer": 0
+  },
+  "plan": {
+   "text": "Castle, then ...Nbd7 and ...h6 to keep your bishop. If White plays Nh4, move the bishop to e4 or g6. This is a quiet, equal game.",
+   "q": "If White plays Nh4 against your f5 bishop, what do you do?",
+   "options": [
+    "Move the bishop (e4 or g6)",
+    "Leave it to be taken",
+    "Play ...g5"
+   ],
+   "answer": 0
+  }
+ },
+ {
+  "id": "d-nf3-bg5",
+  "group": "Against quiet systems",
+  "name": "2.Nf3 Nf6 3.Bg5 (the Torre)",
+  "requires": [
+   "d-nf3"
+  ],
+  "moves": "d4 d5 Nf3 Nf6 Bg5 e6 e3 c5 c3 Qb6 Qb3 Nc6 Nbd2 Bd7",
+  "from": 4,
+  "why": {
+   "e6": "Hold d5 and free your bishop. A pin on f6 is not dangerous now.",
+   "c5": "Hit d4: your main plan against all these slow systems.",
+   "Qb6": "White's bishop left c1, so b2 is weak. The queen hits b2 and d4.",
+   "Nc6": "Another attacker on d4.",
+   "Bd7": "Develop and connect. Next ...Rc8 or ...cxd4 and ...Bd6."
+  },
+  "quiz": {
+   "before": "Qb6",
+   "q": "White's dark bishop is on g5, not on c1. Which pawn is now weak?",
+   "mark": [
+    "b2",
+    "g5"
+   ],
+   "options": [
+    {
+     "san": "Qb6",
+     "t": "...Qb6, hitting b2",
+     "why": "Right. With the bishop gone from c1, b2 needs help. Equal, with easy play."
+    },
+    {
+     "san": "Qa5",
+     "t": "...Qa5, a pin on c3",
+     "why": "After Nbd2 the queen does little on a5, and b2 is safe. White is a little better."
+    },
+    {
+     "san": "Ne4",
+     "t": "...Ne4, attacking the bishop",
+     "why": "Look at your queen on d8: after Bxd8 you lose it."
+    }
+   ],
+   "answer": 0
+  },
+  "plan": {
+   "text": "Pressure on d4 and b2: ...Qb6, ...Nc6, ...Bd7, ...Rc8. If White trades on f6, take back with the queen or the g-pawn; both are fine.",
+   "q": "Why is b2 weak in the Torre?",
+   "options": [
+    "The c1 bishop left",
+    "White castled long",
+    "The knight is on d2"
+   ],
+   "answer": 0
+  }
  }
 ];
 export const DORDER = ["d-trunk","d-london","d-slav","d-slav-main","d-slow","d-nf3","d-london-nf3","d-c4","d-reti","d-colle","d-stonewall","d-e3","d-g3","d-london-nc3","d-slav-exch","d-slav-nc3","d-slav-qc2","d-slav-g3","d-slav-geller","d-slav-e3","d-bdg","d-jobava","d-veresov","d-colle-c4","d-c4-e4","d-c4-nc3","d-c4-b3","d-reti-c4","d-bird","d-larsen"];
