@@ -488,6 +488,7 @@ function vToday() {
     `${x.done ? 'done' : ''} ${x === next ? 'now' : ''} ${x.must ? 'must' : ''} ${x.wait ? 'wait' : ''}`);
   view.innerHTML = `${pageHead('Today', levelChip())}
   ${RULES && lossRun >= 2 ? '<p class="banner stop">Two losses today. No more rated games: train instead.</p>' : breakUntil ? `<p class="banner stop">Break after your loss: next rated game after ${hhmm(breakUntil)}.</p>` : ''}
+  ${!S.meta.movedIn && !S.meta.noMove && !((S.meta.xp || {}).total) && !S.imported.size ? `<section class="hero" style="--c:var(--acc)"><h2>Bring over your progress</h2><p>From the Claude version: there, go to Me and tap Save backup file. Then choose that file here.</p><div id="bkin3"></div><button type="button" class="ghost" id="nomove" style="margin-top:4px">I'm new: start fresh</button></section>` : ''}
   ${!S.meta.introDone && S.games.length ? `<a class="banner intro" href="#intro-1">${ic('spark', 'var(--acc)')}<span>See what your games say · 2 min</span></a>` : ''}
   ${next ? `<section class="hero next ${next.urgent ? 'urgent' : ''}" style="--c:${GC[grpOf(next)]}">
     <div class="eyebrow"><span>Next</span><span>${doneN} of ${steps.length} done${minsLeft ? ` · about ${minsLeft >= 90 ? Math.round(minsLeft / 60 * 2) / 2 + ' h' : minsLeft + ' min'} left` : ''}</span></div>
@@ -499,6 +500,7 @@ function vToday() {
   ${open.length ? `<section class="card"><h2>Plan</h2><div class="list plan">${open.map(rowHtml).join('')}</div></section>` : ''}
   ${shut.length ? `<details class="card donebox"><summary><h2>Done today · ${shut.length}</h2></summary><div class="list plan">${shut.map(rowHtml).join('')}</div></details>` : ''}
   ${must.length ? `<a class="item wkline" href="#me">${ic('fire', 'var(--acc)')}<span><b>This week's weak spots</b><br><small>${esc(must.map(x => x.title).join(' · '))}</small></span></a>` : ''}`;
+  if ($('#bkin3')) { backupPicker($('#bkin3')); $('#nomove').onclick = () => { S.meta.noMove = true; saveMeta(); vToday(); }; }
   const startAct = act => {
     if (act.startsWith('fz:')) { const x = must.find(m => 'fz:' + m.key === act); if (x) x.task.start(); return; }
     const left = (goal, done) => done < goal ? goal - done : goal;

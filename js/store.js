@@ -36,9 +36,12 @@ export const storageMode = () => mode;
 export const canSave = () => ready;
 
 // Snapshots from the database are frozen: always work on a deep, editable copy.
+// Firestore can't hold an array inside an array: such a document is kept as JSON text instead.
+const nested = x => Array.isArray(x) ? x.some(y => Array.isArray(y) || nested(y)) : (x && typeof x === 'object' ? Object.values(x).some(nested) : false);
+export const pack = b => nested(b) ? { id: b.id, v: b.v, __json: JSON.stringify(b) } : b;
 function migrate(doc) {
   if (!doc) return doc;
-  const d = JSON.parse(JSON.stringify(doc));
+  const d = doc.__json ? JSON.parse(doc.__json) : JSON.parse(JSON.stringify(doc));
   if (!d.v) d.v = 1;
   return d;
 }
@@ -113,13 +116,13 @@ export function saveMeta(meta) {
   if (!ready) return Promise.resolve();
   const body = JSON.parse(JSON.stringify({ ...meta, v: SCHEMA }));
   if (mode !== 'db') { mem.meta = body; return Promise.resolve(); }
-  return enqueue('meta', base, body);
+  return enqueue('meta', base, pack(body));
 }
 export function put(coll, id, body) {
   if (!ready) return Promise.resolve();
   const b = JSON.parse(JSON.stringify({ ...body, v: SCHEMA }));
   if (mode !== 'db') { mem[coll][id] = b; return Promise.resolve(); }
-  return enqueue(coll + '/' + id, base.collection(coll).doc(id), b);
+  return enqueue(coll + '/' + id, base.collection(coll).doc(id), pack(b));
 }
 // remove a document (queued like a write, so a later put of the same id still wins)
 export function remove(coll, id) {
@@ -144,7 +147,7 @@ export async function saveProfiles(list) {
 export async function importBackup(data, onStep) {
   if (mode !== 'db') throw new Error('Sign in first');
   const root = base.path;
-  const clean = o => JSON.parse(JSON.stringify({ ...o, v: SCHEMA }));
+  const clean = o => pack(JSON.parse(JSON.stringify({ ...o, v: SCHEMA })));
   const games = (data.games || []).map(g => [g.id, clean(g)]);
   const reviews = Object.values(data.reviews || {}).map(r => [r.id, clean(r)]);
   const deck = Object.values(data.deck || {}).map(d => [d.id, clean(d)]);
@@ -153,7 +156,7 @@ export async function importBackup(data, onStep) {
   await fb.bulkSet(root + '/games', games, n => step(n)); done += games.length;
   await fb.bulkSet(root + '/reviews', reviews, n => step(n)); done += reviews.length;
   await fb.bulkSet(root + '/deck', deck, n => step(n)); done += deck.length;
-  await base.set(clean(data.meta || {}));
+  await base.set(clean({ ...(data.meta || {}), movedIn: Date.now() }));
 }
 export const signOut = () => fb.signOut();
 export const signIn = () => fb.signIn();
