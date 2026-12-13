@@ -1,0 +1,309 @@
+// Pure chess logic shared by the app and the build scripts (no DOM).
+import { Chess } from '../lib/chess.js';
+
+export const VAL = { p: 1, n: 3, b: 3, r: 5, q: 9, k: 0 };
+export const PIECE_NAME = { p: 'pawn', n: 'knight', b: 'bishop', r: 'rook', q: 'queen', k: 'king' };
+
+/* ---------- evaluations ---------- */
+// A line is {t:'c'|'m', v: number (white POV), pv: [uci...]}.
+export function cpOf(line) {
+  if (!line) return null;
+  if (line.t === 'm') return line.v > 0 ? 10000 : -10000;
+  return line.v;
+}
+export function winW(cp) { // white win chance 0..100 (Lichess formula)
+  const c = Math.max(-1000, Math.min(1000, cp));
+  return 50 + 50 * (2 / (1 + Math.exp(-0.00368208 * c)) - 1);
+}
+export function winFor(line, color) {
+  const w = winW(cpOf(line));
+  return color === 'w' ? w : 100 - w;
+}
+export function evalText(line, color) {
+  if (!line) return '';
+  if (line.t === 'm') {
+    const mine = (line.v > 0) === (color === 'w');
+    return (mine ? 'You mate in ' : 'He mates in ') + Math.abs(line.v);
+  }
+  const v = (color === 'w' ? line.v : -line.v) / 100;
+  return (v > 0 ? '+' : '') + v.toFixed(1);
+}
+
+/* ---------- positions ---------- */
+export function fensOf(game) {
+  if (game._fens) return game._fens;
+  const c = new Chess(game.startFen || undefined);
+  const fens = [c.fen()];
+  for (const s of game.san) { c.move(s); fens.push(c.fen()); }
+  Object.defineProperty(game, '_fens', { value: fens, enumerable: false });
+  return fens;
+}
+export function material(chess, color) {
+  let s = 0;
+  for (const row of chess.board()) for (const sq of row) if (sq && sq.color === color) s += VAL[sq.type];
+  return s;
+}
+function balance(chess, me) { return material(chess, me) - material(chess, me === 'w' ? 'b' : 'w'); }
+
+export function isEndgame(chess) {
+  let nonpawn = 0, queens = 0;
+  for (const row of chess.board()) for (const sq of row) if (sq && sq.type !== 'p' && sq.type !== 'k') {
+    nonpawn += VAL[sq.type]; if (sq.type === 'q') queens++;
+  }
+  return nonpawn <= 13 || (queens === 0 && nonpawn <= 20);
+}
+
+function moveFromUci(chess, u) {
+  try { return chess.move({ from: u.slice(0, 2), to: u.slice(2, 4), promotion: u[4] || 'q' }); }
+  catch (e) { return null; }
+}
+
+// Material I lose along a PV (positive = I lose), settled at the end of the window, counted after my
+// replies. `at` is the first ply from which the loss stays at 2 or more.
+export function pvLoss(fen, pv, me, plies = 6) {
+  const c = new Chess(fen); const start = balance(c, me);
+  const cps = []; const n = Math.min(plies, pv.length); let played = 0;
+  for (let i = 0; i < n; i++) {
+    if (!moveFromUci(c, pv[i])) break;
+    played = i + 1;
+    if (i % 2 === 1) cps.push({ i, d: start - balance(c, me) });
+  }
+  if (played % 2 === 1) cps.push({ i: played - 1, d: start - balance(c, me) });
+  const final = cps.length ? cps[cps.length - 1].d : 0;
+  let at = -1;
+  if (final >= 2) { at = cps[cps.length - 1].i; for (let j = cps.length - 1; j >= 0 && cps[j].d >= 2; j--) at = cps[j].i; }
+  return { loss: Math.max(0, final), at };
+}
+// Material I gain along a PV where I move first, settled at the end of the window.
+export function pvGain(fen, pv, me, plies = 8) {
+  const c = new Chess(fen); const start = balance(c, me);
+  const cps = []; const n = Math.min(plies, pv.length); let played = 0;
+  for (let i = 0; i < n; i++) {
+    if (!moveFromUci(c, pv[i])) break;
+    played = i + 1;
+    if (i % 2 === 1) cps.push({ i, g: balance(c, me) - start });
+  }
+  if (played % 2 === 1) cps.push({ i: played - 1, g: balance(c, me) - start });
+  const final = cps.length ? cps[cps.length - 1].g : 0;
+  let at = -1;
+  if (final >= 2) { at = cps[cps.length - 1].i; for (let j = cps.length - 1; j >= 0 && cps[j].g >= 2; j--) at = cps[j].i; }
+  return { gain: Math.max(0, final), at };
+}
+
+// Same position with the other side to move (a "null move"); null when that side would be in check.
+export function nullMoveFen(fen) {
+  try { if (new Chess(fen).inCheck()) return null; } catch (e) { return null; } // passing while in check is illegal
+  const p = fen.split(' ');
+  p[1] = p[1] === 'w' ? 'b' : 'w'; p[3] = '-';
+  const f = p.join(' ');
+  try { const c = new Chess(f); return c.inCheck() ? null : f; } catch (e) { return null; }
+}
+
+// What the opponent's reply does, after my move (board_after has opponent to move).
+export function tacticOf(fenAfter, reply, me) {
+  const c = new Chess(fenAfter);
+  const target = c.get(reply.slice(2, 4));
+  const mv = moveFromUci(c, reply);
+  if (!mv) return { type: 'other' };
+  if (c.isCheckmate()) {
+    const k = kingSquare(c, me);
+    const back = k && (k[1] === '1' || k[1] === '8');
+    return { type: back ? 'back-rank mate' : 'mate', move: mv.san };
+  }
+  const attacked = [];
+  for (const sq of attacksFrom(c, mv.to)) {
+    const p = c.get(sq);
+    if (p && p.color === me && (p.type === 'k' || VAL[p.type] >= 3)) attacked.push({ sq, p });
+  }
+  const forkerSafe = mv.piece === 'p' || !attackedBy(c, mv.to, me) || c.inCheck() && mv.piece === 'n';
+  if (attacked.length >= 2 && forkerSafe) {
+    const kind = mv.piece === 'n' ? 'knight fork' : mv.piece === 'p' ? 'pawn fork' : 'double attack';
+    return { type: kind, move: mv.san, piece: mv.piece, targets: attacked };
+  }
+  if (c.inCheck()) {
+    const discovered = !attacksFrom(c, mv.to).includes(kingSquare(c, me));
+    return { type: discovered ? 'discovered attack' : 'check that wins material', move: mv.san };
+  }
+  if (mv.captured) return { type: 'capture', move: mv.san, captured: mv.captured, square: mv.to, target };
+  return { type: 'quiet', move: mv.san };
+}
+function kingSquare(c, color) {
+  for (const row of c.board()) for (const sq of row) if (sq && sq.type === 'k' && sq.color === color) return sq.square;
+  return null;
+}
+// Squares attacked by the piece on `sq` (pseudo-legal, ignores pins).
+export function attacksFrom(c, sq) {
+  const p = c.get(sq); if (!p) return [];
+  const f = sq.charCodeAt(0) - 97, r = +sq[1] - 1, out = [];
+  const add = (df, dr) => { const x = f + df, y = r + dr; if (x >= 0 && x < 8 && y >= 0 && y < 8) out.push(String.fromCharCode(97 + x) + (y + 1)); };
+  const ray = (df, dr) => { let x = f + df, y = r + dr; while (x >= 0 && x < 8 && y >= 0 && y < 8) { const s = String.fromCharCode(97 + x) + (y + 1); out.push(s); if (c.get(s)) break; x += df; y += dr; } };
+  if (p.type === 'p') { const d = p.color === 'w' ? 1 : -1; add(-1, d); add(1, d); }
+  if (p.type === 'n') for (const [a, b] of [[1, 2], [2, 1], [-1, 2], [-2, 1], [1, -2], [2, -1], [-1, -2], [-2, -1]]) add(a, b);
+  if (p.type === 'k') for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) if (a || b) add(a, b);
+  if (p.type === 'b' || p.type === 'q') for (const [a, b] of [[1, 1], [1, -1], [-1, 1], [-1, -1]]) ray(a, b);
+  if (p.type === 'r' || p.type === 'q') for (const [a, b] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) ray(a, b);
+  return out;
+}
+
+
+// Static exchange on one square: material the side NOT owning the piece wins by capturing there first.
+export function seeGain(fen, sq) {
+  const c = new Chess(fen);
+  const target = c.get(sq); if (!target) return 0;
+  const them = target.color === 'w' ? 'b' : 'w';
+  const attackers = [], defenders = [];
+  for (const row of c.board()) for (const p of row) {
+    if (!p || p.square === sq) continue;
+    if (attacksFrom(c, p.square).includes(sq)) (p.color === them ? attackers : defenders).push(VAL[p.type] || 100);
+  }
+  if (!attackers.length) return 0;
+  attackers.sort((a, b) => a - b); defenders.sort((a, b) => a - b);
+  const gains = [VAL[target.type]]; let onSq = attackers.shift(), side = 0;
+  const lists = [defenders, attackers];
+  while (lists[side].length) { gains.push(onSq - gains[gains.length - 1]); onSq = lists[side].shift(); side ^= 1; }
+  for (let i = gains.length - 1; i > 0; i--) gains[i - 1] = -Math.max(-gains[i - 1], gains[i]);
+  return gains[0];
+}
+function attackedBy(c, sq, color) {
+  for (const row of c.board()) for (const p of row) if (p && p.color === color && p.square !== sq && attacksFrom(c, p.square).includes(sq)) return true;
+  return false;
+}
+
+export function uciToSan(fen, uci) {
+  const c = new Chess(fen); const m = moveFromUci(c, uci); return m ? m.san : uci;
+}
+export function pvToSan(fen, pv, n = 6) {
+  const c = new Chess(fen); const out = [];
+  for (const u of pv.slice(0, n)) { const m = moveFromUci(c, u); if (!m) break; out.push(m.san); }
+  return out;
+}
+
+/* ---------- classification ---------- */
+export const KINDS = {
+  hung: 'Hung a piece',
+  ignored: 'Ignored a threat',
+  tactic: 'Walked into a tactic',
+  missed: 'Missed a win',
+  slip: 'Let a winning position slip',
+  endgame: 'Endgame technique',
+  deep: 'Deep or positional',
+};
+
+export function resultScore(r) {
+  if (r === 'win') return 1;
+  if (['agreed', 'repetition', 'stalemate', 'insufficient', '50move', 'timevsinsufficient'].includes(r)) return 0.5;
+  return 0;
+}
+
+// Classify one analyzed game. Returns key moments for Or's moves, trophies and stats.
+export function classifyGame(g) {
+  const me = g.color, opp = me === 'w' ? 'b' : 'w';
+  const fens = fensOf(g);
+  const events = [], trophies = [];
+  let oppBlunders = 0, missedPunish = 0, peak = 0;
+  const inc = +(String(g.tc).split('+')[1] || 0);
+  for (let i = 0; i < g.san.length; i++) {
+    const before = g.ev[i]; if (!before || !before.l.length) continue;
+    const myTurn = fens[i].split(' ')[1] === me;
+    const after = g.ev[i + 1];
+    const wb = winFor(before.l[0], me);
+    let wa;
+    if (after && after.l.length) wa = winFor(after.l[0], me);
+    else { // game over after this move
+      const c = new Chess(fens[i + 1]);
+      wa = c.isCheckmate() ? (myTurn ? 100 : 0) : 50;
+    }
+    if (!myTurn) {
+      if (wa - wb >= 15 && wb < 90) {
+        oppBlunders++;
+        const next = g.ev[i + 2];
+        if (next && next.l.length && wa - winFor(next.l[0], me) >= 10) missedPunish++;
+      }
+      continue;
+    }
+    peak = Math.max(peak, wb);
+    const drop = wb - wa;
+    const clk = g.clk[i] ?? null;
+    const prevClk = i >= 2 ? g.clk[i - 2] : null;
+    const spent = clk != null && prevClk != null ? Math.max(0, Math.round((prevClk - clk + inc) * 10) / 10) : null;
+    // trophies: a hard, only good move he found
+    if (before.l.length >= 2 && g.uci[i] === before.l[0].pv[0]) {
+      const gap = wb - winFor(before.l[1], me);
+      const prevCapture = i > 0 && g.san[i - 1].includes('x') && g.uci[i].slice(2, 4) === g.uci[i - 1].slice(2, 4);
+      const forced = new Chess(fens[i]).moves().length <= 2;
+      if (gap >= 20 && wb >= 20 && wb <= 97 && !prevCapture && !forced)
+        trophies.push({ ply: i, san: g.san[i], gap: Math.round(gap), fen: fens[i] });
+    }
+    const decided = (wb > 97 && wa > 90) || wb < 5;
+    if (drop < 8 || decided) continue;
+    const sev = drop >= 15 ? 'blunder' : 'mistake';
+    const fenAfter = fens[i + 1];
+    const reply = after && after.b;
+    const lossInfo = after && after.l.length ? pvLoss(fenAfter, after.l[0].pv, me) : { loss: 0, at: -1 };
+    const gainInfo = pvGain(fens[i], before.l[0].pv, me);
+    const mateAgainst = after && after.l.length && after.l[0].t === 'm' && ((after.l[0].v < 0) === (me === 'w'));
+    const oppJustBlundered = i > 0 && g.ev[i - 1] && g.ev[i - 1].l.length &&
+      (wb - winFor(g.ev[i - 1].l[0], me)) >= 15;
+    let preExisting = false;
+    const nm = nullMoveFen(fens[i]);
+    if (nm && reply) {
+      const c = new Chess(nm);
+      const mv = moveFromUci(c, reply);
+      preExisting = !!(mv && mv.captured);
+    }
+    const board = new Chess(fens[i]);
+    let kind, tactic = null;
+    if (mateAgainst || lossInfo.loss >= 2) {
+      tactic = reply ? tacticOf(fenAfter, reply, me) : { type: 'other' };
+      if (mateAgainst && tactic.type !== 'mate' && tactic.type !== 'back-rank mate') tactic = { ...tactic, type: 'mating attack' };
+      if (tactic.type === 'capture' && seeGain(fenAfter, reply.slice(2, 4)) >= 2) kind = preExisting ? 'ignored' : 'hung';
+      else { kind = 'tactic'; if (tactic.type === 'capture') tactic = { ...tactic, type: 'combination' }; }
+    } else if (gainInfo.gain >= 2 || oppJustBlundered) {
+      kind = 'missed';
+    } else if (isEndgame(board)) {
+      kind = 'endgame';
+    } else if (wb >= 70) {
+      kind = 'slip';
+    } else {
+      kind = 'deep';
+    }
+    // visible = the refutation or the missed win shows within 3 plies
+    const visible = kind === 'missed' ? (gainInfo.at >= 0 && gainInfo.at <= 3) || oppJustBlundered
+      : (mateAgainst ? Math.abs(after.l[0].v) <= 2 : (lossInfo.at >= 0 && lossInfo.at <= 3));
+    events.push({
+      ply: i, moveNo: Math.floor(i / 2) + 1, san: g.san[i], uci: g.uci[i], best: before.l[0].pv[0],
+      drop: Math.round(drop * 10) / 10, wb: Math.round(wb), wa: Math.round(wa), sev, kind,
+      tactic: tactic && tactic.type, visible, endgame: isEndgame(board), clk, spent,
+      oppJustBlundered,
+    });
+  }
+  const blunders = events.filter(e => e.sev === 'blunder');
+  return {
+    events, trophies, peak: Math.round(peak), oppBlunders, missedPunish,
+    blunders: blunders.length, counted: blunders.filter(e => e.kind !== 'deep').length,
+    score: resultScore(g.result),
+  };
+}
+
+// Moves accepted as "better" in a position: within 5% winning chance of the best line.
+export function goodMoves(ev, color) {
+  if (!ev || !ev.l.length) return [];
+  const top = winFor(ev.l[0], color);
+  return ev.l.filter(l => top - winFor(l, color) <= 5).map(l => l.pv[0]);
+}
+
+/* ---------- deeper re-check ---------- */
+// The first pass is quick (about 13-15 plies) and can be wrong exactly where it matters.
+// These are the positions whose evaluation decides a key moment: around each of your moves that
+// lost 6%+ winning chances, and around each of his moves that gained you 12%+ (a possible missed win).
+export function recheckPlies(g) {
+  const me = g.color, fens = fensOf(g), out = new Set();
+  for (let i = 0; i < g.san.length; i++) {
+    const b = g.ev[i], a = g.ev[i + 1];
+    if (!b || !b.l.length || !a || !a.l.length) continue;
+    const myTurn = fens[i].split(' ')[1] === me;
+    const wb = winFor(b.l[0], me), wa = winFor(a.l[0], me);
+    if (myTurn ? wb - wa >= 6 && !(wb > 97 && wa > 90) && wb >= 5 : wa - wb >= 12 && wb < 90) { out.add(i); out.add(i + 1); if (!myTurn && g.ev[i + 2]) out.add(i + 2); }
+  }
+  return [...out].filter(i => g.ev[i] && !g.ev[i].d).sort((x, y) => x - y);
+}

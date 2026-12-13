@@ -1,0 +1,160 @@
+// Saved progress in Firestore (private to the signed-in Google account), with an in-memory fallback.
+// Layout: users/<uid>/data/app (meta doc) with subcollections games, reviews, deck.
+//
+// Safety rules:
+// - Nothing is written until a load has fully succeeded (`ready`). If loading fails, the app
+//   must not save, or fresh defaults would overwrite the real progress.
+// - One write at a time per document, always with the newest body; a failed write is kept and
+//   retried (with backoff, and when the page comes back online or into view).
+export const SCHEMA = 1;
+let db = null, base = null, mem = null, mode = 'loading', ready = false, profDoc = null;
+
+// Profiles: several people on one Claude account (for example on a shared phone). The first profile
+// keeps the original document 'app'; each other one has its own document 'p-<id>' with the same layout.
+// The chosen profile is remembered per device.
+export const currentProfile = () => { try { return localStorage.getItem('profile1') || ''; } catch (e) { return ''; } };
+export function switchProfile(id) { try { localStorage.setItem('profile1', id); } catch (e) { /* no storage */ } }
+import * as fb from './fb.js';
+export let user = null;
+// Signed in with Google: progress lives in Firestore under users/<uid>/data/...
+// Not signed in: nothing is saved (the sign-in screen comes first, so this is only a fallback).
+export async function open() {
+  try {
+    user = await fb.currentUser();
+    if (user) {
+      db = fb.db;
+      const pid = currentProfile(), root = 'users/' + user.uid + '/data/';
+      base = db.doc(root + (pid ? 'p-' + pid : 'app'));
+      profDoc = db.doc(root + 'profiles');
+      mode = 'db'; return mode;
+    }
+  } catch (e) { /* fall through */ }
+  mem = { meta: null, games: {}, reviews: {}, deck: {} }; mode = 'memory'; ready = true;
+  return mode;
+}
+export const storageMode = () => mode;
+export const canSave = () => ready;
+
+// Snapshots from the database are frozen: always work on a deep, editable copy.
+function migrate(doc) {
+  if (!doc) return doc;
+  const d = JSON.parse(JSON.stringify(doc));
+  if (!d.v) d.v = 1;
+  return d;
+}
+const withTimeout = (p, ms, what) => Promise.race([p, new Promise((_, rej) => setTimeout(() => rej({ code: 'timeout', message: `${what} took too long` }), ms))]);
+// Read a whole collection in pages of 1000, by the `id` field every document carries.
+async function readColl(name) {
+  if (mode !== 'db') return Object.values(mem[name]);
+  const out = []; let last = null;
+  for (let page = 0; page < 50; page++) {
+    let q = base.collection(name);
+    if (last !== null) q = q.where('id', '>', last);
+    const snap = await withTimeout(q.orderBy('id').limit(1000).get(), 30000, 'Loading ' + name);
+    if (snap.metadata && snap.metadata.fromCache) throw { code: 'unavailable', message: 'only an old copy of ' + name + ' was available' };
+    const docs = snap.docs.map(s => migrate(s.data()));
+    out.push(...docs);
+    if (docs.length < 1000) break;
+    last = docs[docs.length - 1].id;
+    if (last === undefined) break;
+  }
+  return out;
+}
+export async function loadAll() {
+  if (mode !== 'db') { ready = true; return { meta: mem.meta, games: [], reviews: [], deck: [] }; }
+  ready = false;
+  const m = await withTimeout(base.get(), 30000, 'Loading your progress');
+  if (m.metadata && m.metadata.fromCache) throw { code: 'unavailable', message: 'only an old copy of your progress was available' };
+  const [games, reviews, deck] = await Promise.all([readColl('games'), readColl('reviews'), readColl('deck')]);
+  ready = true;
+  return { meta: m.exists ? migrate(m.data()) : null, games, reviews, deck };
+}
+
+// ---- writes ----
+const queue = new Map(); // key -> { ref, body, running, tries, timer }
+const listeners = new Set();
+let lastError = null;
+export function onSaveState(f) { listeners.add(f); }
+const pendingCount = () => [...queue.values()].filter(q => q.body || q.running).length;
+function emit() { for (const f of listeners) f(pendingCount(), lastError); }
+const fatal = e => e && ['invalid_argument', 'quota_exceeded', 'revoked', 'not_granted', 'permission-denied', 'invalid-argument', 'resource-exhausted'].includes(e.code);
+async function pump(key) {
+  const q = queue.get(key);
+  if (!q || q.running || !q.body) return;
+  q.running = true; clearTimeout(q.timer);
+  const body = q.body; q.body = null; emit();
+  try {
+    if (body.__delete) await q.ref.delete(); else await q.ref.set(body);
+    q.tries = 0; lastError = null;
+  } catch (e) {
+    lastError = e;
+    if (!q.body) q.body = body; // keep it, unless a newer body already replaced it
+    q.tries++;
+    if (!fatal(e)) q.timer = setTimeout(() => pump(key), Math.min(60000, 2000 * 2 ** q.tries));
+  }
+  q.running = false;
+  if (q.body && q.tries === 0) pump(key);
+  if (!q.body && !q.running) queue.delete(key);
+  emit();
+}
+function enqueue(key, ref, body) {
+  let q = queue.get(key);
+  if (!q) queue.set(key, q = { ref, body: null, running: false, tries: 0, timer: null });
+  q.ref = ref; q.body = body;
+  pump(key);
+  return Promise.resolve();
+}
+export function retryAll() { for (const [k, q] of queue) if (q.body && !q.running) { q.tries = 0; pump(k); } }
+if (typeof window !== 'undefined') {
+  window.addEventListener('online', retryAll);
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') retryAll(); });
+}
+export function saveMeta(meta) {
+  if (!ready) return Promise.resolve();
+  const body = JSON.parse(JSON.stringify({ ...meta, v: SCHEMA }));
+  if (mode !== 'db') { mem.meta = body; return Promise.resolve(); }
+  return enqueue('meta', base, body);
+}
+export function put(coll, id, body) {
+  if (!ready) return Promise.resolve();
+  const b = JSON.parse(JSON.stringify({ ...body, v: SCHEMA }));
+  if (mode !== 'db') { mem[coll][id] = b; return Promise.resolve(); }
+  return enqueue(coll + '/' + id, base.collection(coll).doc(id), b);
+}
+// remove a document (queued like a write, so a later put of the same id still wins)
+export function remove(coll, id) {
+  if (!ready) return Promise.resolve();
+  if (mode !== 'db') { delete mem[coll][id]; return Promise.resolve(); }
+  return enqueue(coll + '/' + id, base.collection(coll).doc(id), { __delete: true });
+}
+export const unsaved = () => pendingCount();
+// the list of profiles on this account: [{ id, name }]; the first profile has id ''
+export async function loadProfiles() {
+  // null means "couldn't read it" (not "no profiles"), so nobody saves a short list over the real one
+  if (mode === 'db' && profDoc) { try { const s = await withTimeout(profDoc.get(), 15000, 'Loading profiles'); if (s.metadata && s.metadata.fromCache) return null; if (s.exists) return JSON.parse(JSON.stringify(s.data().list || [])); } catch (e) { return null; } return []; }
+  try { return JSON.parse(localStorage.getItem('profiles1') || '[]'); } catch (e) { return []; }
+}
+export async function saveProfiles(list) {
+  const body = { list: JSON.parse(JSON.stringify(list)), v: SCHEMA };
+  if (mode === 'db' && profDoc) return profDoc.set(body);
+  try { localStorage.setItem('profiles1', JSON.stringify(list)); } catch (e) { /* no storage */ }
+}
+
+// bring over a whole backup (from the Claude version): meta, then every game, review and deck item
+export async function importBackup(data, onStep) {
+  if (mode !== 'db') throw new Error('Sign in first');
+  const root = base.path;
+  const clean = o => JSON.parse(JSON.stringify({ ...o, v: SCHEMA }));
+  const games = (data.games || []).map(g => [g.id, clean(g)]);
+  const reviews = Object.values(data.reviews || {}).map(r => [r.id, clean(r)]);
+  const deck = Object.values(data.deck || {}).map(d => [d.id, clean(d)]);
+  const total = games.length + reviews.length + deck.length; let done = 0;
+  const step = n => { if (onStep) onStep(done + n, total); };
+  await fb.bulkSet(root + '/games', games, n => step(n)); done += games.length;
+  await fb.bulkSet(root + '/reviews', reviews, n => step(n)); done += reviews.length;
+  await fb.bulkSet(root + '/deck', deck, n => step(n)); done += deck.length;
+  await base.set(clean(data.meta || {}));
+}
+export const signOut = () => fb.signOut();
+export const signIn = () => fb.signIn();
+export const finishRedirect = () => fb.finishRedirect();

@@ -1,0 +1,136 @@
+// Stockfish in a worker, with a one-at-a-time queue.
+// Two engines: 'lite' (2 MB, small evaluation net) and 'full' (100 MB, the strong net, downloaded once).
+// Searches are node-limited; how many nodes each kind of search gets depends on this device's measured speed.
+let worker = null, listeners = [], ready = null, chain = Promise.resolve(), kindNow = null;
+const FILES = { lite: 'engine/stockfish-19-lite-single.js', full: 'engine/sf19-full.js' };
+const ls = { get: k => { try { return localStorage.getItem(k); } catch (e) { return null; } }, set: (k, v) => { try { localStorage.setItem(k, v); } catch (e) { /* no storage */ } } };
+
+function send(c) { worker.postMessage(c); }
+function waitFor(pred) {
+  return new Promise(res => { const f = l => { if (pred(l)) { listeners = listeners.filter(x => x !== f); res(l); } }; listeners.push(f); });
+}
+export const isPhone = () => /Android|iPhone|iPad|Mobile/i.test(navigator.userAgent || '');
+// which engine this device should use: the user's choice, else full on a computer and lite on a phone
+export function wanted() { const p = ls.get('engineKind'); return p === 'full' || p === 'lite' ? p : isPhone() && !((navigator.deviceMemory || 0) >= 6) ? 'lite' : 'full'; }
+export function choose(k) { ls.set('engineKind', k); ls.set('engineFail:full', ''); if (kindNow && kindNow !== k) reset(new Error('Switching engine')); }
+export const kind = () => kindNow || (ls.get('engineFail:full') ? 'lite' : wanted());
+export const fullFailed = () => !!ls.get('engineFail:full');
+// progress of the one-time download: a function that gets (done, total)
+let onProgress = null;
+export function onDownload(f) { onProgress = f; }
+
+// If the worker dies or stops answering (it can, on a phone short of memory), throw it away
+// so the next search starts a fresh one instead of waiting forever.
+let current = null;
+function reset(err) {
+  try { worker && worker.terminate(); } catch (e) { /* already gone */ }
+  worker = null; ready = null; listeners = []; kindNow = null;
+  if (current) { const c = current; current = null; c(err || new Error('The engine stopped')); }
+}
+function terminate() { try { worker && worker.terminate(); } catch (e) { /* already gone */ } worker = null; listeners = []; kindNow = null; }
+function boot(k) {
+  return new Promise((resolve, reject) => {
+    let up = false;
+    try { worker = new Worker(FILES[k]); } catch (e) { reject(e); return; }
+    worker.onmessage = e => { const l = String(e.data); const m = /^info string download (\d+)\/(\d+)/.exec(l); if (m && onProgress) onProgress(+m[1], +m[2]); for (const f of [...listeners]) f(l); };
+    // before it is up, start() handles a failure; after, a crash throws the worker away
+    worker.onerror = e => { if (e.preventDefault) e.preventDefault(); const err = new Error(e.message || 'engine error'); if (up) reset(err); else reject(err); };
+    // the full engine may have to download first: give it time
+    const t = setTimeout(() => reject(new Error('Engine did not start')), k === 'full' ? 240000 : 20000);
+    waitFor(l => l === 'uciok').then(async () => {
+      send('setoption name Hash value ' + (k === 'full' ? 64 : 32));
+      const r = waitFor(l => l === 'readyok'); send('isready'); await r;
+      clearTimeout(t); up = true; kindNow = k; resolve();
+    });
+    send('uci');
+  });
+}
+export function start() {
+  if (ready) return ready;
+  const k = kind();
+  const p = (async () => {
+    try { await boot(k); }
+    catch (err) {
+      terminate();
+      if (k !== 'full') throw err;
+      // the strong engine didn't load (memory, storage, network): note it and use the small one
+      ls.set('engineFail:full', String(Date.now()));
+      try { await boot('lite'); } catch (e2) { terminate(); throw e2; }
+    }
+  })();
+  ready = p;
+  p.catch(() => { if (ready === p) ready = null; });
+  return p;
+}
+
+// how fast this engine is on this device (nodes per second), measured once and kept
+const CAL_FEN = 'r2q1rk1/1b1nbppp/p2ppn2/1p6/3NPP2/2N1B3/PPPQB1PP/R4RK1 w - - 0 12';
+export const speed = (k = kind()) => +(ls.get('enps2:' + k) || 0) || null;
+async function calibrate() {
+  const k = kindNow; if (!k || speed(k)) return;
+  const t0 = performance.now();
+  const done = waitFor(l => l.startsWith('bestmove'));
+  send('setoption name MultiPV value 1'); send('position fen ' + CAL_FEN); send('go nodes 150000');
+  await done;
+  const nps = Math.round(150000 / Math.max(0.05, (performance.now() - t0) / 1000));
+  ls.set('enps2:' + k, String(nps));
+}
+const clamp = (x, a, b) => Math.max(a, Math.min(b, Math.round(x)));
+// Node budgets by job, aimed at a time per position on this device.
+//  quick: the first pass over a whole game; deep: the re-check of a key moment; play: an opponent's reply
+export function budget(job) {
+  const k = kind(), nps = speed(k) || (k === 'full' ? 150000 : 300000);
+  if (job === 'quick') return clamp(nps * 0.35, 80000, 600000);
+  if (job === 'quickOpp') return clamp(nps * 0.22, 60000, 400000);
+  if (job === 'deep') return clamp(nps * (isPhone() ? 4 : 7), 700000, 8000000);
+  return clamp(nps * 0.3, 60000, 500000);
+}
+export const label = () => kind() === 'full' ? 'Stockfish 19 (full)' : 'Stockfish 19 lite';
+
+// Lines come back in White's point of view, like the stored analysis.
+// Searches queued for a screen that is gone are skipped (they answer with no lines), so they don't slow the next screen.
+let gen = 0;
+export function cancelAll() { gen++; }
+export function search(fen, { nodes = 60000, multipv = 1, keep = false } = {}) {
+  if (typeof fen !== 'string' || fen.split(' ').length < 4) return Promise.reject(new Error('No position to analyse'));
+  const myGen = gen;
+  const job = chain.then(async () => {
+    if (myGen !== gen && !keep) return { b: null, l: [] };
+    await start();
+    await calibrate();
+    const lines = {};
+    const f = l => {
+      if (l.startsWith('info') && l.includes(' pv ') && l.includes(' score ')) lines[+((/ multipv (\d+)/.exec(l) || [])[1] || 1)] = l;
+    };
+    listeners.push(f);
+    const done = waitFor(l => l.startsWith('bestmove'));
+    send('setoption name MultiPV value ' + multipv);
+    send('position fen ' + fen); send('go nodes ' + nodes);
+    // a node-limited search takes seconds; long past its expected time, ask it to stop, then give up on the worker
+    const limit = Math.max(40000, nodes / ((speed() || 100000) / 1000) * 4);
+    const bm = await new Promise((resolve, reject) => {
+      let t1 = null, t2 = null;
+      current = err => { clearTimeout(t1); clearTimeout(t2); reject(err); };
+      t1 = setTimeout(() => { try { send('stop'); } catch (e) { /* gone */ } }, limit);
+      t2 = setTimeout(() => reset(new Error('The engine stopped answering')), limit + 5000);
+      done.then(l => { clearTimeout(t1); clearTimeout(t2); current = null; resolve(l); });
+    });
+    listeners = listeners.filter(x => x !== f);
+    const sgn = fen.split(' ')[1] === 'w' ? 1 : -1;
+    const l = [];
+    for (let k = 1; k <= multipv; k++) {
+      const s = lines[k]; if (!s) continue;
+      const m = /score (cp|mate) (-?\d+)/.exec(s);
+      const dm = / depth (\d+)/.exec(s);
+      l.push({ t: m[1] === 'mate' ? 'm' : 'c', v: +m[2] * sgn, pv: s.split(' pv ')[1].trim().split(' ').slice(0, 8), dp: dm ? +dm[1] : undefined });
+    }
+    return { b: bm.split(' ')[1], l };
+  });
+  chain = job.catch(() => {});
+  return job;
+}
+// what this device can do, for the settings screen and for checking from a distance
+export function deviceInfo() {
+  return { phone: isPhone(), cores: navigator.hardwareConcurrency || null, mem: navigator.deviceMemory || null, isolated: !!self.crossOriginIsolated,
+    kind: kind(), fullFailed: fullFailed(), npsLite: speed('lite'), npsFull: speed('full') };
+}

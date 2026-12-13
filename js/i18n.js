@@ -1,0 +1,107 @@
+// Hebrew for the whole app, without touching each screen's code.
+// - A fixed word list switches menus and buttons at once.
+// - Everything else in English (explanations, lessons, the coach) is translated by Claude when it appears,
+//   in batches, and kept on this device so each sentence is translated only once.
+// - Chess moves, squares and numbers stay as they are: they are swapped for placeholders before translating.
+const DICT = {
+  'Today': 'היום', 'Train': 'אימון', 'Games': 'משחקים', 'Me': 'אני',
+  'Start': 'התחל', 'Next': 'הבא', 'Continue': 'המשך', 'Done': 'סיום', 'Back': 'חזרה', 'Again': 'שוב', 'Check': 'בדוק',
+  'Review now': 'חזור עכשיו', 'Learn it': 'למד את זה', 'Hint': 'רמז', 'Show answer': 'הראה תשובה', 'Try again': 'נסה שוב',
+  'Undo': 'בטל', 'Restart': 'התחל מחדש', 'Skip': 'דלג', 'Play': 'שחק', 'New': 'חדש', 'Locked': 'נעול', 'Due': 'לחזרה',
+  'Review': 'סקירה', 'Analyze here': 'נתח כאן', 'Play on': 'המשך לשחק', 'Next mistake': 'הטעות הבאה', 'Back to the game': 'חזרה למשחק',
+  'Flip': 'הפוך', 'Position': 'עמדה', 'Import': 'ייבוא', 'Settings': 'הגדרות', 'Language': 'שפה',
+  "Today's plan": 'התוכנית להיום', 'Next up': 'הבא בתור', 'Missed positions': 'עמדות שפספסת', 'Villain drill': 'תרגיל הנבל',
+  'Openings': 'פתיחות', 'Calculation': 'חישוב', 'Endgame': 'סיום', 'Endgames': 'סיומים', 'Lesson': 'שיעור', 'Lessons': 'שיעורים',
+  'Boss of the day': 'הבוס של היום', 'Rated games': 'משחקים מדורגים', 'Find his reply': 'מצא את התשובה שלו',
+  'Win the won position': 'נצח את העמדה המנצחת', 'Puzzle Rush': 'מרוץ חידות', 'Board vision': 'ראיית לוח', 'Blindfold': 'עיוורת',
+  'Mixed puzzles': 'חידות מעורבות', 'One pattern': 'דפוס אחד', 'Puzzles you missed': 'חידות שפספסת', 'Long lines': 'וריאנטים ארוכים',
+  'Master games': 'משחקי אמנים', 'Game review': 'סקירת משחק', 'Analysis board': 'לוח ניתוח', 'Play the engine': 'שחק נגד המנוע',
+  'Weekly report': 'דוח שבועי', 'Villains': 'נבלים', 'Villains to watch': 'נבלים שצריך לשים לב אליהם', 'All villains': 'כל הנבלים',
+  'Ratings': 'דירוגים', 'puzzles': 'חידות', 'calculation': 'חישוב', 'level': 'רמה', 'This week': 'השבוע',
+  'The tree': 'העץ', 'Your games': 'המשחקים שלך', 'The plan from here': 'התוכנית מכאן', 'Natural moves that are wrong': 'מסעים טבעיים ושגויים',
+  'A trap to know': 'מלכודת שכדאי להכיר', 'Review it': 'חזור עליו', 'Play on from here': 'המשך לשחק מכאן', 'Back to the tree': 'חזרה לעץ',
+  'Learn the next one': 'למד את הבא', 'The idea': 'הרעיון', 'Key moments': 'רגעים חשובים', 'Your move.': 'המסע שלך.',
+  'Yes, take': 'כן, קח', 'No, it loses material': 'לא, זה מפסיד חומר', 'Yes, trade': 'כן, החלף', 'No, keep the pieces': 'לא, השאר את הכלים',
+  "I don't see it": 'אני לא רואה', 'Show me': 'הראה לי', 'Now stop it': 'עכשיו עצור את זה', 'End run': 'סיים ריצה',
+  'Take it back': 'קח בחזרה', 'I checked: play it': 'בדקתי: שחק', 'Change my line': 'שנה את הווריאנט', 'It holds: check it': 'זה מחזיק: בדוק',
+  'Light': 'בהיר', 'Dark': 'כהה', 'Clear tap': 'נקה בחירה', 'Other drills': 'תרגילים אחרים', 'Review misses now': 'חזור על הטעויות עכשיו',
+  'White': 'לבן', 'Black': 'שחור', 'Random': 'אקראי', 'Coached': 'עם מאמן', 'Exam': 'מבחן', 'Off': 'כבוי', 'On': 'פועל',
+  'Start the game': 'התחל משחק', 'Resign': 'כניעה', 'Opponent:': 'יריב:', 'Full': 'מלא',
+  "Engine's top moves": 'המסעים הטובים של המנוע', 'Moves': 'מסעים', 'Thinking…': 'חושב…', 'Checking…': 'בודק…', 'Loading…': 'טוען…',
+  'Practice': 'תרגול', 'Real rook endings': 'סיומי צריחים אמיתיים', 'Trade or keep?': 'להחליף או להשאיר?', 'Your endgames': 'הסיומים שלך',
+  'Endgame puzzles': 'חידות סיום', 'Fundamentals': 'יסודות', 'Tactics': 'טקטיקה', 'Mating patterns': 'דפוסי מט', 'Attack': 'התקפה',
+  'Positional play': 'משחק עמדתי', 'Pawn structure': 'מבנה רגלים', 'King and pawn': 'מלך ורגלי', 'Rook endings': 'סיומי צריחים',
+  'Other endings': 'סיומים אחרים', 'Basic mates': 'מטים בסיסיים',
+};
+const SAN = /\b(?:O-O(?:-O)?|[KQRBN][a-h]?[1-8]?x?[a-h][1-8](?:=[QRBN])?[+#]?|[a-h]x[a-h][1-8](?:=[QRBN])?[+#]?|[a-h][1-8](?:=[QRBN])?[+#]?)/g;
+const SKIP = '.board, .moves, .linemoves, #seq, #pmoves, #lm, svg, textarea, input, script, style, [data-notr], #lines';
+let lang = 'en', sample = null, cache = {}, queue = new Map(), timer = null, busy = false;
+const orig = new WeakMap();
+const touched = new Set();
+const setv = (node, v) => { touched.add(node); if (touched.size > 4000) for (const n of touched) if (!n.isConnected) touched.delete(n); if (node.nodeValue !== v) node.nodeValue = v; };
+const KEY = 'trHE1';
+try { cache = JSON.parse(localStorage.getItem(KEY) || '{}'); } catch (e) { cache = {}; }
+const save = () => { try { const ks = Object.keys(cache); if (ks.length > 8000) for (const k of ks.slice(0, ks.length - 8000)) delete cache[k]; localStorage.setItem(KEY, JSON.stringify(cache)); } catch (e) { /* storage full or blocked */ } };
+// "You played Ng5 on move 14" -> "You played ⟦0⟧ on move ⟦1⟧", with the pieces kept aside
+function mask(s) { const keep = []; const t = s.replace(SAN, m => `⟦${keep.push(m) - 1}⟧`).replace(/\d+(?:[.:]\d+)?%?/g, m => `⟦${keep.push(m) - 1}⟧`); return { t, keep }; }
+const unmask = (t, keep) => t.replace(/⟦(\d+)⟧/g, (_, i) => keep[+i] ?? '');
+const latin = s => /[A-Za-z]{2}/.test(s) && !/[֐-׿]/.test(s);
+function apply(node) {
+  const raw = orig.get(node) ?? node.nodeValue; const s = raw.trim();
+  if (!s || !latin(s)) return;
+  const el = node.parentElement; if (!el || el.closest(SKIP)) return;
+  if (!orig.has(node)) orig.set(node, raw);
+  if (DICT[s]) { setv(node, raw.replace(s, DICT[s])); return; }
+  const { t, keep } = mask(s);
+  if (!/[A-Za-z]{2}/.test(t)) return; // only moves and numbers
+  if (cache[t]) { setv(node, raw.replace(s, unmask(cache[t], keep))); return; }
+  if (!sample) return;
+  if (!queue.has(t)) queue.set(t, []);
+  queue.get(t).push({ node, raw, s, keep });
+  clearTimeout(timer); timer = setTimeout(flush, 250);
+}
+async function flush() {
+  if (busy || !queue.size || !sample) return;
+  busy = true;
+  const batch = [...queue.keys()].slice(0, 40);
+  try {
+    const out = await sample.json(
+      `Translate each English string to simple, natural Hebrew for a chess learning app (short sentences, everyday words; standard Hebrew chess terms: מלך, מלכה, צריח, רץ, פרש, רגלי, שח, מט, החלפה). ` +
+      `Keep every placeholder like ⟦0⟧ exactly as it is, in a sensible place. Keep player names and the app's villain names in English. ` +
+      `Return only a JSON array of strings, in the same order, the same length.\n\n` + JSON.stringify(batch),
+      { modelTier: 'quick' });
+    if (Array.isArray(out)) batch.forEach((k, i) => { if (typeof out[i] === 'string' && out[i].trim()) cache[k] = out[i]; });
+    save();
+  } catch (e) {
+    if (e && e.code === 'not_granted') sample = null; // the person said no: menus stay translated, the rest stays English
+    busy = false; if (e && e.code === 'rate_limited') setTimeout(flush, 20000);
+    for (const k of batch) queue.delete(k);
+    return;
+  }
+  for (const k of batch) { for (const x of queue.get(k) || []) if (x.node.isConnected && cache[k] && x.node.nodeValue === x.raw) setv(x.node, x.raw.replace(x.s, unmask(cache[k], x.keep))); queue.delete(k); }
+  busy = false;
+  if (queue.size) setTimeout(flush, 100);
+}
+function walk(root) {
+  if (lang !== 'he' || !root) return;
+  if (root.nodeType === 3) return apply(root);
+  const w = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+  const nodes = []; while (w.nextNode()) nodes.push(w.currentNode);
+  for (const n of nodes) apply(n);
+}
+export const getLang = () => lang;
+export function setLang(l) {
+  lang = l === 'he' ? 'he' : 'en';
+  try { localStorage.setItem('lang', lang); } catch (e) { /* none */ }
+  document.documentElement.lang = lang; document.documentElement.classList.toggle('rtl', lang === 'he');
+  if (lang === 'en') { for (const n of touched) if (n.isConnected && orig.has(n)) n.nodeValue = orig.get(n); touched.clear(); }
+  if (lang === 'he') walk(document.body);
+}
+export async function initI18n() {
+  try { lang = localStorage.getItem('lang') || 'en'; } catch (e) { lang = 'en'; }
+  setLang(lang);
+  new MutationObserver(ms => { if (lang !== 'he') return; for (const m of ms) { if (m.type === 'characterData') { const n = m.target; if (!/[֐-׿]/.test(n.nodeValue)) { orig.delete(n); apply(n); } } else for (const n of m.addedNodes) walk(n); } })
+    .observe(document.body, { childList: true, subtree: true, characterData: true });
+  try { sample = (await window.claude?.use('sample')) || null; } catch (e) { sample = null; }
+  if (lang === 'he') walk(document.body);
+}
