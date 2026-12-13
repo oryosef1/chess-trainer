@@ -8,6 +8,7 @@ import { explain, explainBetter } from './explain.js';
 import { PIECES } from './caro.js';
 import { WPIECES, WORDER } from './white.js';
 import { DPIECES, DORDER } from './dtree.js';
+import * as SC from './scout.js';
 import { binifyRep } from './rep_bini.js';
 import * as PZ from './puzzles.js';
 import { ENDGAMES } from './endgames.js';
@@ -413,7 +414,7 @@ function route() {
   inSession = null;
   cleanup();
   const h = location.hash.replace('#', '') || (S.meta.introDone ? 'today' : 'intro-1');
-  const TAB = { analysis: 'train', lessons: 'train', lesson: 'train', caroline: 'openings', spar: 'openings', tr: 'train', vision: 'train', blind: 'train', week: 'me', rush: 'train', rookend: 'train', models: 'train', model: 'train', dtree: 'openings', dline: 'openings', trades: 'train', refute: 'train', convert: 'train', whiteline: 'openings', white: 'openings', play: 'train', endgames: 'train', eg: 'train', deck: 'train', boss: 'train', caro: 'openings', tactics: 'train', patterns: 'train', calc: 'train', trophies: 'me', fix: 'games', game: 'games', import: 'games', villains: 'me', progress: 'me', settings: 'me', surprise: 'openings', warmup: 'today', intro: 'today' };
+  const TAB = { analysis: 'train', lessons: 'train', lesson: 'train', caroline: 'openings', spar: 'openings', tr: 'train', vision: 'train', blind: 'train', week: 'me', rush: 'train', rookend: 'train', models: 'train', model: 'train', dtree: 'openings', dline: 'openings', trades: 'train', refute: 'train', convert: 'train', whiteline: 'openings', white: 'openings', play: 'train', endgames: 'train', eg: 'train', deck: 'train', boss: 'train', caro: 'openings', tactics: 'train', patterns: 'train', calc: 'train', trophies: 'me', fix: 'games', game: 'games', import: 'games', villains: 'me', progress: 'me', settings: 'me', surprise: 'openings', scout: 'openings', warmup: 'today', intro: 'today' };
   const tab = TAB[h.split('-')[0]] || h.split('-')[0];
   if (['today', 'train', 'openings', 'games', 'me'].includes(h)) { S.lastPage = h; S.fromPlan = false; }
   document.body.classList.toggle('norep', !hasRep());
@@ -421,7 +422,7 @@ function route() {
   for (const a of document.querySelectorAll('.tabs a')) if (a.hasAttribute('aria-current')) a.setAttribute('aria-current', 'page');
   const [name, ...args] = h.split('-');
   if (NEW_FEATURES.includes(name) && !(S.meta.seenFeat || []).includes(name)) { S.meta.seenFeat = [...(S.meta.seenFeat || []), name]; saveMeta(); }
-  const views = { analysis: vAnalysis, lessons: vLessons, lesson: vLesson, caroline: vCaroLine, spar: vSpar, vision: vVision, blind: vBlind, week: vWeek, rush: vRush, rookend: vRookEnd, models: vModels, model: vModel, dtree: vDTree, dline: vWhiteLine, trades: vTrades, refute: vRefute, convert: vConvert, whiteline: vWhiteLine, white: vWhite, play: vPlay, endgames: vEndgames, eg: vEg, calc: (id) => calcSession(5, id || null), me: vProgress, settings: vSettings, surprise: vSurprise, warmup: vWarmup, tactics: vTrain, tr: vGroup, openings: vOpenings, patterns: vPatterns, today: vToday, intro: vIntro, games: vGames, game: vGame, fix: vFix, train: vTrain, deck: vDeck, boss: vBoss, caro: vCaro, villains: vVillains, trophies: vTrophies, progress: vProgress, import: vImport };
+  const views = { analysis: vAnalysis, lessons: vLessons, lesson: vLesson, caroline: vCaroLine, spar: vSpar, vision: vVision, blind: vBlind, week: vWeek, rush: vRush, rookend: vRookEnd, models: vModels, model: vModel, dtree: vDTree, dline: vWhiteLine, trades: vTrades, refute: vRefute, convert: vConvert, whiteline: vWhiteLine, white: vWhite, play: vPlay, endgames: vEndgames, eg: vEg, calc: (id) => calcSession(5, id || null), me: vProgress, settings: vSettings, surprise: vSurprise, scout: vScout, warmup: vWarmup, tactics: vTrain, tr: vGroup, openings: vOpenings, patterns: vPatterns, today: vToday, intro: vIntro, games: vGames, game: vGame, fix: vFix, train: vTrain, deck: vDeck, boss: vBoss, caro: vCaro, villains: vVillains, trophies: vTrophies, progress: vProgress, import: vImport };
   if (!hasRep() && ['caro', 'white', 'dtree', 'caroline', 'whiteline', 'dline', 'spar', 'surprise'].includes(name)) vNoRep();
   else (views[name] || vToday)(...args);
   window.scrollTo(0, 0);
@@ -1239,8 +1240,100 @@ function vOpenings() {
   <section class="card"><h2>Practice</h2><div class="list">
     ${trRow({ href: '#surprise', icon: 'spark', t: 'Opening surprises', sub: 'Moves outside your lines', right: sd ? `${sd} due` : '' }, GC.openings)}
     ${trRow({ href: '#spar', icon: 'swords', t: 'Opening sparring', sub: 'Your lines, mixed, from memory' }, GC.openings)}
+    ${trRow({ href: '#scout', icon: 'search', t: 'Scout an opponent', sub: 'His Chess.com or Lichess games against your lines' }, GC.openings)}
   </div></section>`;
 }
+/* ---- opponent scout: his online games against your trees ---- */
+const scoutCache = new Map();
+const lineText = (sans, from = 0) => sans.map((m, i) => { const p = from + i; return (p % 2 === 0 ? `${p / 2 + 1}.` : i === 0 ? `${(p - 1) / 2 + 1}...` : '') + m; }).join(' ');
+// Follow the most likely game: your tree's move when it's your turn, his most played move when it's his.
+function scoutWalk(A, T, first = []) {
+  const idx = treeIndex(T), c = new Chess(), steps = [];
+  for (const m of first) { const ch = SC.choices(A, c).find(x => x.san === m); steps.push({ san: m, me: false, n: ch ? ch.n : 0, tot: ch ? Math.round(ch.n / ch.share) : 0, alts: [] }); c.move(m); }
+  let stop = { kind: 'nodata' }, lastP = null;
+  for (let ply = first.length; ply < 40; ply++) {
+    const e = idx.get(SC.posKey(c));
+    if (c.turn() === T.side) {
+      if (!e || !e.next.size) { stop = { kind: 'end', P: (e && e.ends[0]) || lastP }; break; }
+      const m = [...e.next][0]; lastP = e.teach.find(p => p.moves.split(' ').includes(m)) || e.teach[0] || lastP;
+      steps.push({ san: m, me: true, P: lastP }); c.move(m); continue;
+    }
+    const ch = SC.choices(A, c);
+    if (!ch.length || ch[0].n < 2) { stop = { kind: 'nodata', P: lastP }; break; }
+    const inTree = san => { const d = new Chess(c.fen()); d.move(san); return idx.has(SC.posKey(d)) && idx.get(SC.posKey(d)).next.size > 0; };
+    const top = ch[0], tot = ch.reduce((s, x) => s + x.n, 0);
+    const alts = ch.slice(1).filter(x => x.n >= 2 && x.share >= 0.15).slice(0, 2).map(x => ({ ...x, inTree: inTree(x.san) }));
+    const fen = c.fen();
+    steps.push({ san: top.san, me: false, n: top.n, tot, alts });
+    c.move(top.san);
+    if (!idx.has(SC.posKey(c))) { stop = { kind: 'leaves', fen: c.fen(), before: fen, san: top.san, n: top.n, tot, P: lastP }; break; }
+  }
+  return { steps, stop, fen: c.fen() };
+}
+function scoutBlock(A, T, title, first, site, user) {
+  const W = scoutWalk(A, T, first);
+  const chips = W.steps.map((s, i) => {
+    const lbl = lineText([s.san], i);
+    if (s.me) return `<span class="sc-m">${esc(lbl)}</span>`;
+    const alt = s.alts.length ? `<small class="soft"> (also ${s.alts.map(a => `${esc(a.san)} ${Math.round(a.share * 100)}%${a.inTree ? '' : ' · new for you'}`).join(', ')})</small>` : '';
+    return `<span class="sc-h"><b>${esc(lbl)}</b> <small>${s.n}/${s.tot}</small>${alt}</span>`;
+  }).join(' ');
+  const P = W.stop.P, learned = P && pieceItem(P);
+  const L = W.steps.length;
+  const verdict = W.stop.kind === 'leaves'
+    ? `<p>At move ${Math.floor((L - 1) / 2) + 1} he plays <b>${esc(W.stop.san)}</b> (${W.stop.n} of ${W.stop.tot} games). <b>That's not in your lines yet.</b></p><div class="row"><button type="button" class="alt" data-an="${esc(W.stop.fen)}">Find the best answer</button></div>`
+    : W.stop.kind === 'end' ? `<p>He follows your lines to the end of your preparation. You know more here than he does.</p>`
+    : `<p>After this he has played different moves every time, so you are on your own from here. Your lines cover this far.</p>`;
+  return `<section class="card"><h2>${esc(title)}</h2><p class="sc-line">${chips || '<span class="soft">No games yet.</span>'}</p>${verdict}
+    ${P ? `<a class="item" href="#${T.line}-${P.id}">${ic('book', 'var(--brand)')}<span><b>${esc(P.name)}</b><br><small>${learned ? 'Learned: practise it once more' : 'Your line here: learn it'}</small></span></a>` : ''}</section>`;
+}
+async function vScout(site, ...rest) {
+  if (!hasRep()) return vNoRep();
+  const user = rest.join('-');
+  S.meta.scouts = S.meta.scouts || [];
+  const recent = S.meta.scouts.slice(0, 8);
+  const form = `<section class="card" style="margin-top:8px"><h2>Who do you play?</h2>
+    <p class="soft">Type his username. The app reads his recent games (up to 300, no bullet) and shows what he plays against your lines.</p>
+    <div class="row" role="group" aria-label="Site" id="sites"><button type="button" class="opt ${site !== 'lichess' ? 'on' : ''}" data-site="chesscom" aria-pressed="${site !== 'lichess'}">Chess.com</button><button type="button" class="opt ${site === 'lichess' ? 'on' : ''}" data-site="lichess" aria-pressed="${site === 'lichess'}">Lichess</button></div>
+    <input id="scu" class="field" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Username" value="${esc(user || '')}" aria-label="Username">
+    <div class="row"><button type="button" id="scgo">Scout him</button></div><p class="msg" id="scmsg"></p></section>`;
+  const list = recent.length ? `<section class="card"><h2>Scouted before</h2><div class="list">${recent.map(x => `<a class="item" href="#scout-${x.site}-${esc(x.user)}">${ic('search', 'var(--soft)')}<span><b>${esc(x.user)}</b><br><small>${x.site === 'lichess' ? 'Lichess' : 'Chess.com'}${x.note ? ' · ' + esc(x.note) : ''}</small></span></a>`).join('')}</div></section>` : '';
+  view.innerHTML = `${topbar('Scout an opponent', { close: 'openings' })}<div id="scform">${form}</div><div id="scout"></div>${user ? '' : list}
+    <p class="note">Only use usernames people share with you or show on their own profile.</p>`;
+  let pick = site === 'lichess' ? 'lichess' : 'chesscom';
+  for (const b of view.querySelectorAll('[data-site]')) b.onclick = () => { pick = b.dataset.site; for (const o of view.querySelectorAll('[data-site]')) { o.classList.toggle('on', o === b); o.setAttribute('aria-pressed', o === b); } };
+  const goScout = () => { const u = $('#scu').value.trim().replace(/^@/, ''); if (!/^[A-Za-z0-9_-]{2,30}$/.test(u)) { $('#scmsg').className = 'msg bad'; $('#scmsg').textContent = 'Type a username: letters, numbers, - and _ only.'; return; } go(`scout-${pick}-${u}`); };
+  $('#scgo').onclick = goScout; $('#scu').onkeydown = e => { if (e.key === 'Enter') goScout(); };
+  if (!user) return;
+  const out = $('#scout'), h0 = location.hash;
+  out.innerHTML = `<p class="soft" id="scstep">Getting his games…</p>`;
+  const key = pick + ':' + user.toLowerCase();
+  let A = scoutCache.get(key);
+  try {
+    if (!A) {
+      const games = await SC.fetchGames(pick, user, t => { const el = $('#scstep'); if (el) el.textContent = t; });
+      if (location.hash !== h0) return;
+      if (!games.length) { out.innerHTML = `<p class="msg warn">No games found for ${esc(user)} (bullet and variants are left out).</p>`; return; }
+      A = SC.analyze(games); scoutCache.set(key, A);
+    }
+  } catch (e) { if (location.hash === h0) out.innerHTML = `<p class="msg bad">${esc(e.message)}. Check the username and the site.</p>`; return; }
+  if (location.hash !== h0) return;
+  S.meta.scouts = [{ site: pick, user, at: Date.now() }, ...S.meta.scouts.filter(x => !(x.site === pick && x.user.toLowerCase() === user.toLowerCase()))].slice(0, 30); saveMeta();
+  $('#scform').innerHTML = '';
+  const start = new Chess(), firsts = SC.choices(A, start).filter(x => x.share >= 0.15).slice(0, 3);
+  const sp = Object.entries(A.speeds).sort((a, b) => b[1] - a[1]).map(([k, v]) => `${v} ${k}`).join(', ');
+  const head = `<section class="card"><div class="tc-top"><b>${esc(user)}</b><span class="tag">${pick === 'lichess' ? 'Lichess' : 'Chess.com'}${A.rating ? ' · ' + A.rating : ''}</span></div>
+    <p class="soft">${A.n} games (${esc(sp)}). As White he scores ${A.scoreW ?? '–'}%, as Black ${A.scoreB ?? '–'}%.${A.last ? ` Last game ${shortDate(A.last * 1000)}.` : ''}</p>
+    <div class="row"><a class="btnlink" href="#scout">Scout someone else</a></div></section>`;
+  const blocks = [];
+  blocks.push(scoutBlock(A, TREES.white, 'When you have White', [], pick, user));
+  for (const f of firsts) blocks.push(scoutBlock(A, f.san === 'e4' ? TREES.caro : TREES.d, `When you have Black: he plays 1.${f.san} (${Math.round(f.share * 100)}%)`, [f.san], pick, user));
+  if (!firsts.length) blocks.push(`<section class="card"><h2>When you have Black</h2><p class="soft">Not enough games with White to see a pattern.</p></section>`);
+  const weak = A.weak.length ? `<section class="card"><h2>Where he scores badly</h2><p class="soft">Lines he played at least 3 times and scored 40% or less. Steer the game there if you can.</p><div class="list">${A.weak.map(w => `<div class="item"><span><b>${esc(lineText(w.san))}</b><br><small>He was ${w.color === 'w' ? 'White' : 'Black'} · ${Math.round(w.pts / w.n * 100)}% in ${w.n} games</small></span></div>`).join('')}</div></section>` : '';
+  out.innerHTML = head + blocks.join('') + weak;
+  for (const b of out.querySelectorAll('[data-an]')) b.onclick = () => { S.analysisFen = b.dataset.an; S.analysisColor = b.closest('section').querySelector('h2').textContent.includes('White') ? 'w' : 'b'; S.analysisBack = location.hash.slice(1); go('analysis'); };
+}
+
 function vPatterns() {
   view.innerHTML = `${topbar('One pattern', { sub: '10 puzzles, pattern named', close: 'tr-tactics' })}
     <div class="list" style="margin-top:8px">${PZ.DRILL_THEMES.map(t => `<button type="button" class="item" data-t="${t}" style="min-height:54px"><span><b>${esc(PZ.THEME_NAMES[t])}</b></span></button>`).join('')}</div>`;
