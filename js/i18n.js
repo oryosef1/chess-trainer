@@ -3,6 +3,7 @@
 // - Everything else in English (explanations, lessons, the coach) is translated by Claude when it appears,
 //   in batches, and kept on this device so each sentence is translated only once.
 // - Chess moves, squares and numbers stay as they are: they are swapped for placeholders before translating.
+import { HE } from './i18n-he.js';
 const DICT = {
   'Today': 'היום', 'Train': 'אימון', 'Games': 'משחקים', 'Me': 'אני',
   'Start': 'התחל', 'Next': 'הבא', 'Continue': 'המשך', 'Done': 'סיום', 'Back': 'חזרה', 'Again': 'שוב', 'Check': 'בדוק',
@@ -43,8 +44,13 @@ const KEY = 'trHE1';
 try { cache = JSON.parse(localStorage.getItem(KEY) || '{}'); } catch (e) { cache = {}; }
 const save = () => { try { const ks = Object.keys(cache); if (ks.length > 8000) for (const k of ks.slice(0, ks.length - 8000)) delete cache[k]; localStorage.setItem(KEY, JSON.stringify(cache)); } catch (e) { /* storage full or blocked */ } };
 // "You played Ng5 on move 14" -> "You played ⟦0⟧ on move ⟦1⟧", with the pieces kept aside
-function mask(s) { const keep = []; const t = s.replace(SAN, m => `⟦${keep.push(m) - 1}⟧`).replace(/\d+(?:[.:]\d+)?%?/g, m => `⟦${keep.push(m) - 1}⟧`); return { t, keep }; }
-const unmask = (t, keep) => t.replace(/⟦(\d+)⟧/g, (_, i) => keep[+i] ?? '');
+// a whole run of moves ("Nf3 Nc6 Bb5") is one placeholder, and piece names are placeholders too,
+// so one translated sentence fits every game: "your ⟦1⟧ on ⟦2⟧" -> "ה⟦1⟧ שלך ב־⟦2⟧"
+const PIECE_HE = { king: 'מלך', queen: 'מלכה', rook: 'צריח', bishop: 'רץ', knight: 'פרש', pawn: 'רגלי' };
+const MV = `(?:\\d+\\.+\\s*)?(?:${SAN.source})`;
+const TOK = new RegExp(`${MV}(?:\\s+${MV})*|\\b(?:king|queen|rook|bishop|knight|pawn)\\b(?![\\w'’])|\\d+(?:[.:]\\d+)?%?`, 'g');
+export function mask(s) { const keep = []; const t = s.replace(TOK, m => `⟦${keep.push(m) - 1}⟧`); return { t, keep }; }
+const unmask = (t, keep) => t.replace(/⟦(\d+)⟧/g, (_, i) => { const k = keep[+i]; if (k == null) return ''; if (lang !== 'he') return k; if (PIECE_HE[k]) return PIECE_HE[k]; return /[A-Za-z]/.test(k) ? `\u2066${k}\u2069` : k; });
 const latin = s => /[A-Za-z]{2}/.test(s) && !/[֐-׿]/.test(s);
 function apply(node) {
   const raw = orig.get(node) ?? node.nodeValue; const s = raw.trim();
@@ -54,7 +60,8 @@ function apply(node) {
   if (DICT[s]) { setv(node, raw.replace(s, DICT[s])); return; }
   const { t, keep } = mask(s);
   if (!/[A-Za-z]{2}/.test(t)) return; // only moves and numbers
-  if (cache[t]) { setv(node, raw.replace(s, unmask(cache[t], keep))); return; }
+  const pre = HE[t] || cache[t];
+  if (pre) { setv(node, raw.replace(s, unmask(pre, keep))); return; }
   if (!sample) return;
   if (!queue.has(t)) queue.set(t, []);
   queue.get(t).push({ node, raw, s, keep });
