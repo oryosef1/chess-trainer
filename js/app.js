@@ -2,6 +2,7 @@ import { Chess } from '../lib/chess.js';
 import { Board } from './board.js';
 import * as store from './store.js';
 import * as engine from './engine.js';
+import * as TB from './tb.js';
 import { classifyGame, recheckPlies, fensOf, goodMoves, uciToSan, pvToSan, winFor, resultScore, KINDS, nullMoveFen, PIECE_NAME, pvLoss, evalText } from './core.js';
 import { explain, explainBetter } from './explain.js';
 import { PIECES } from './caro.js';
@@ -236,7 +237,20 @@ function pruneDeck() {
 // Re-check a game's key moments with a deep search (see recheckPlies in core.js), round after round,
 // because a deeper eval can reveal a new key moment. Marks checked positions with d:1. Returns how many changed.
 async function deepCheck(g, onStep = null, sid = null) {
+  if (onStep) onStep(0, 0);
   const fens = fensOf(g); let k = 0, total = 0;
+  // endgames with 7 pieces or fewer: the tablebase's exact result replaces the engine's guess
+  for (let i = 0; i < g.ev.length; i++) {
+    if (!g.ev[i] || g.ev[i].tb || TB.pieces(fens[i]) > 7) continue;
+    if (sid != null && sid !== SID) return -1;
+    const res = await TB.probe(fens[i]); if (!res) continue;
+    const stm = fens[i].split(' ')[1] === 'w' ? 1 : -1, val = c => (c === 'win' ? 1500 : c === 'loss' ? -1500 : 0) * stm;
+    const mine = fens[i].split(' ')[1] === g.color;
+    const seen = new Set(), lines = [];
+    for (const m of res.moves) { if (seen.has(m.cat) && lines.length >= 1 && !mine) break; lines.push({ t: 'c', v: val(m.cat), pv: [m.uci], tb: 1 }); seen.add(m.cat); if (lines.length >= (mine ? 3 : 1)) break; }
+    if (!lines.length) lines.push({ t: 'c', v: val(res.cat), pv: [], tb: 1 });
+    g.ev[i] = { b: res.best ? res.best.uci : null, l: lines, d: 1, tb: 1 };
+  }
   for (let round = 0; round < 3; round++) {
     const plies = recheckPlies(g); if (!plies.length) break;
     total += plies.length;
@@ -703,9 +717,9 @@ function vGame(rid) {
   }
   show(resumeAt).then(() => { if (!needSelf) keyPanel(); });
   // games analyzed before the deeper check: check their key moments now, while you look
-  if (recheckPlies(g).length) {
+  if (recheckPlies(g).length || fens.some((f, i) => g.ev[i] && !g.ev[i].tb && TB.pieces(f) <= 7)) {
     const sid = SID, note = $('#deepnote'); note.hidden = false;
-    engine.start().then(() => deepCheck(g, (k, n) => { if (note.isConnected) note.textContent = `Double-checking the key moments deeper (${k} of ${n})…`; }, sid)).then(n => {
+    engine.start().then(() => deepCheck(g, (k, n) => { if (note.isConnected) note.textContent = n ? `Double-checking the key moments deeper (${k} of ${n})…` : 'Checking the endgame with the tablebase…'; }, sid)).then(n => {
       if (n < 0 || sid !== SID) return;
       const before = c.events.map(e => e.ply + e.sev).join();
       c = S.cls[id] = classifyGame(g);
@@ -1018,8 +1032,19 @@ function playOut({ startFen, color, lastUci = null, title = 'Play it out', onExi
     if (gone()) return;
     if (!reply.l.length) { await board.set(before, false); busy = false; board.enable(color); say('The engine did not answer. Try your move again.', 'bad'); return; }
     let w0 = winFor(mine.l[0], color), w1 = winFor(reply.l[0], color), drop = w0 - w1;
-    let mistake = drop >= 8 && !(w0 > 97 && w1 > 90) && w0 >= 5 && !helped && uci !== mine.l[0].pv[0];
-    if (mistake) {
+    let mistake = drop >= 8 && !(w0 > 97 && w1 > 90) && w0 >= 5 && !helped && uci !== mine.l[0].pv[0], tbNote = '', tbDone = false;
+    // 7 pieces or fewer: the tablebase knows the exact result (perfect play), so it decides
+    if (TB.pieces(before) <= 7 && !helped) {
+      const [tb0, tb1] = await Promise.all([TB.probe(before), TB.probe(after)]);
+      if (gone()) return;
+      if (tb0 && tb1) {
+        const rank = { loss: 0, draw: 1, win: 2 }, mine1 = ({ win: 'loss', loss: 'win', draw: 'draw' })[tb1.cat];
+        mistake = rank[mine1] < rank[tb0.cat]; tbDone = true;
+        if (mistake) { const W = { win: 100, draw: 50, loss: 0 }; w0 = W[tb0.cat]; w1 = W[mine1]; drop = w0 - w1; }
+        tbNote = mistake ? `Endgame tablebase (perfect play): before your move this was ${TB.word(tb0.cat)}. After ${san} it is ${TB.word(mine1)}.` : '';
+      }
+    }
+    if (mistake && !tbDone) {
       // a quick search can be wrong, above all in endgames: look again, deeper, before calling it a mistake
       say('Checking your move…', '');
       try {
@@ -1071,6 +1096,7 @@ function playOut({ startFen, color, lastUci = null, title = 'Play it out', onExi
     let betterWhy = [];
     if (tries >= 2) betterWhy = explainBetter({ fenBefore: before, best: mine.l[0].pv[0], betterLine: mine.l[0].pv, betterEval: mine.l[0], me: color, afterBadLine: reply.l[0], punishFirst: pv[0], punishSan: pv[0] ? uciToSan(after, pv[0]) : '', fenAfterBad: after });
     if (goal && goal.hint && tries === 1) why = [...why.filter(l => !/much stronger|list every check/.test(l)), `Remember: ${goal.hint}`];
+    if (tbNote) why = [tbNote, ...why];
     { const hm = +(after.split(' ')[4] || 0);
       if (hm >= 60 && w0 >= 90 && w1 > 30 && w1 < 70) why = [`This is the 50-move rule. There has been no capture and no pawn move for ${Math.floor(hm / 2)} moves, so after ${Math.ceil((100 - hm) / 2)} more the game is a draw. ${san} doesn't win anything in time.`, 'With few moves left, look for the fastest way to win material: checks that end in a capture, like a skewer or a fork.']; }
     $('#help').innerHTML = `<div class="helpbox ${tries === 1 ? 'warn' : ''}"><p><b>Why ${esc(san)} doesn't work</b></p>${why.map(l => `<p>${esc(l)}</p>`).join('')}
@@ -4356,7 +4382,7 @@ async function runImport2(text) {
       if (prog.isConnected && pb) { pb.style.width = Math.round(done / totalPlies * 100) + '%'; pt.textContent = `Game against ${g.opp}: move ${Math.ceil((i + 1) / 2)} of ${Math.ceil(g.san.length / 2)}`; }
     }
     // then every key moment again, much deeper, before anything is called a mistake
-    { const pt = prog.querySelector('#ptext'); await deepCheck(g, (k, n) => { if (prog.isConnected && pt) pt.textContent = `Game against ${g.opp}: double-checking key moment ${k} of ${n}`; }); }
+    { const pt = prog.querySelector('#ptext'); await deepCheck(g, (k, n) => { if (prog.isConnected && pt) pt.textContent = n ? `Game against ${g.opp}: double-checking key moment ${k} of ${n}` : `Game against ${g.opp}: checking the endgame with the tablebase`; }); }
     addGame(g); S.imported.add(g.id); S.games.sort((a, b) => b.end - a.end);
     g.cls = S.cls[g.id]; g.clsv = CLSV;
     addXP(S.cls[g.id].counted ? 10 : 50, S.cls[g.id].counted ? 'game imported' : 'blunder-free game');
