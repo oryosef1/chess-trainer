@@ -2,7 +2,12 @@
 // Two engines: 'lite' (2 MB, small evaluation net) and 'full' (100 MB, the strong net, downloaded once).
 // Searches are node-limited; how many nodes each kind of search gets depends on this device's measured speed.
 let worker = null, listeners = [], ready = null, chain = Promise.resolve(), kindNow = null;
-const FILES = { lite: 'engine/stockfish-19-lite-single.js', full: 'engine/sf19-full.js' };
+// With cross-origin isolation (added by the service worker) the engine can use several cores.
+const MT = typeof self !== 'undefined' && !!self.crossOriginIsolated && (navigator.hardwareConcurrency || 1) > 1;
+const FILES = MT ? { lite: 'engine/sf19-lite-mt.js', full: 'engine/sf19-full-mt.js' } : { lite: 'engine/stockfish-19-lite-single.js', full: 'engine/sf19-full.js' };
+// leave a core or two for the page; phones get fewer threads to stay cool
+export const THREADS = MT ? Math.max(1, Math.min((navigator.hardwareConcurrency || 2) - (isPhoneUA() ? 3 : 2), isPhoneUA() ? 6 : 8)) : 1;
+function isPhoneUA() { return /Android|iPhone|iPad|Mobile/i.test((typeof navigator !== 'undefined' && navigator.userAgent) || ''); }
 const ls = { get: k => { try { return localStorage.getItem(k); } catch (e) { return null; } }, set: (k, v) => { try { localStorage.setItem(k, v); } catch (e) { /* no storage */ } } };
 
 function send(c) { worker.postMessage(c); }
@@ -38,7 +43,8 @@ function boot(k) {
     // the full engine may have to download first: give it time
     const t = setTimeout(() => reject(new Error('Engine did not start')), k === 'full' ? 240000 : 20000);
     waitFor(l => l === 'uciok').then(async () => {
-      send('setoption name Hash value ' + (k === 'full' ? 64 : 32));
+      if (THREADS > 1) send('setoption name Threads value ' + THREADS);
+      send('setoption name Hash value ' + (k === 'full' ? (THREADS > 1 ? (isPhoneUA() ? 128 : 256) : 64) : 32));
       const r = waitFor(l => l === 'readyok'); send('isready'); await r;
       clearTimeout(t); up = true; kindNow = k; resolve();
     });
@@ -65,27 +71,29 @@ export function start() {
 
 // how fast this engine is on this device (nodes per second), measured once and kept
 const CAL_FEN = 'r2q1rk1/1b1nbppp/p2ppn2/1p6/3NPP2/2N1B3/PPPQB1PP/R4RK1 w - - 0 12';
-export const speed = (k = kind()) => +(ls.get('enps2:' + k) || 0) || null;
+const spKey = k => 'enps2:' + k + (THREADS > 1 ? '-t' + THREADS : '');
+export const speed = (k = kind()) => +(ls.get(spKey(k)) || 0) || null;
 async function calibrate() {
   const k = kindNow; if (!k || speed(k)) return;
   const t0 = performance.now();
   const done = waitFor(l => l.startsWith('bestmove'));
-  send('setoption name MultiPV value 1'); send('position fen ' + CAL_FEN); send('go nodes 150000');
+  const N = THREADS > 1 ? 800000 : 150000;
+  send('setoption name MultiPV value 1'); send('position fen ' + CAL_FEN); send('go nodes ' + N);
   await done;
-  const nps = Math.round(150000 / Math.max(0.05, (performance.now() - t0) / 1000));
-  ls.set('enps2:' + k, String(nps));
+  const nps = Math.round(N / Math.max(0.05, (performance.now() - t0) / 1000));
+  ls.set(spKey(k), String(nps));
 }
 const clamp = (x, a, b) => Math.max(a, Math.min(b, Math.round(x)));
 // Node budgets by job, aimed at a time per position on this device.
 //  quick: the first pass over a whole game; deep: the re-check of a key moment; play: an opponent's reply
 export function budget(job) {
   const k = kind(), nps = speed(k) || (k === 'full' ? 150000 : 300000);
-  if (job === 'quick') return clamp(nps * 0.35, 80000, 600000);
-  if (job === 'quickOpp') return clamp(nps * 0.22, 60000, 400000);
-  if (job === 'deep') return clamp(nps * (isPhone() ? 4 : 7), 700000, 8000000);
+  if (job === 'quick') return clamp(nps * 0.35, 80000, 2500000);
+  if (job === 'quickOpp') return clamp(nps * 0.22, 60000, 1500000);
+  if (job === 'deep') return clamp(nps * (isPhone() ? 4 : 7), 700000, 30000000);
   return clamp(nps * 0.3, 60000, 500000);
 }
-export const label = () => kind() === 'full' ? 'Stockfish 19 (full)' : 'Stockfish 19 lite';
+export const label = () => (kind() === 'full' ? 'Stockfish 19 (full)' : 'Stockfish 19 lite') + (THREADS > 1 ? `, ${THREADS} cores` : '');
 
 // Lines come back in White's point of view, like the stored analysis.
 // Searches queued for a screen that is gone are skipped (they answer with no lines), so they don't slow the next screen.
@@ -132,5 +140,5 @@ export function search(fen, { nodes = 60000, multipv = 1, keep = false } = {}) {
 // what this device can do, for the settings screen and for checking from a distance
 export function deviceInfo() {
   return { phone: isPhone(), cores: navigator.hardwareConcurrency || null, mem: navigator.deviceMemory || null, isolated: !!self.crossOriginIsolated,
-    kind: kind(), fullFailed: fullFailed(), npsLite: speed('lite'), npsFull: speed('full') };
+    kind: kind(), threads: THREADS, fullFailed: fullFailed(), npsLite: speed('lite'), npsFull: speed('full') };
 }

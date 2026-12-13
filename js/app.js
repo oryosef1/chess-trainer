@@ -152,12 +152,15 @@ async function loadSeed() {
 import * as fbmod from './fb.js';
 const fbUser = () => fbmod.currentUser();
 function signInScreen(msg = '') {
+  // Google's sign-in popup can't report back to an isolated page: sign in on the plain page (?signin)
+  if (self.crossOriginIsolated && !/[?&]signin\b/.test(location.search)) { location.replace('./?signin' + (msg ? '&why=' + encodeURIComponent(msg) : '') + location.hash); return; }
+  if (!msg) { const m = /[?&]why=([^&#]*)/.exec(location.search); if (m) msg = decodeURIComponent(m[1]); }
   document.body.classList.add('setup');
   view.innerHTML = `<section class="hero next" style="margin-top:40px"><div class="nx">${ic('board', 'var(--brand)', 'big')}<div><h2>Chess trainer</h2><p>Sign in with Google. Your progress is saved to your account, on your phone and your computer.</p></div></div>
     <button type="button" id="gsign">Sign in with Google</button><p class="msg bad" id="smsg">${esc(msg)}</p></section>`;
   $('#gsign').onclick = async () => {
     $('#gsign').disabled = true; $('#smsg').textContent = '';
-    try { const u = await store.signIn(); if (u) location.reload(); }
+    try { const u = await store.signIn(); if (u) location.replace('./' + location.hash); }
     catch (e) { $('#gsign').disabled = false; $('#smsg').textContent = 'Sign-in failed: ' + (e.code || e.message); }
   };
 }
@@ -4395,6 +4398,7 @@ window.addEventListener('unhandledrejection', e => showError((e.reason && (e.rea
 (async () => {
   initI18n();
   await store.finishRedirect();
+  if (/[?&]signin\b/.test(location.search) && (await fbUser())) { location.replace('./' + location.hash); return; }
   // (on this computer only, ?dev opens the app without signing in, for testing; nothing is saved)
   if (!(await fbUser()) && !(location.hostname === 'localhost' && /dev/.test(location.search))) { await signInScreen(); return; }
   try { await load(); }

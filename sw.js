@@ -2,7 +2,7 @@
 // - The page and code: from the network when it answers within 2.5 s (so updates show at once), else from the cache.
 // - Data files, board pieces and the Firebase code: from the cache at once, refreshed in the background.
 // - The engine files: from the cache only once downloaded (they never change; new versions get new names).
-const V = 'ct-v2';
+const V = 'ct-v3';
 const SHELL = ['./', './index.html', './js/app.js', './js/board.js', './js/store.js', './js/fb.js', './js/firebase-config.js', './js/core.js',
   './js/engine.js', './js/explain.js', './js/endgames.js', './js/lessons.js', './js/courses.js', './js/puzzles.js', './js/i18n.js',
   './js/caro.js', './js/white.js', './js/dtree.js', './js/rep_bini.js', './lib/chess.js', './manifest.json', './icon-192.png'];
@@ -42,18 +42,33 @@ async function cacheFirst(req) {
   return r;
 }
 
+// Cross-origin isolation lets the engine use every core (SharedArrayBuffer). GitHub Pages can't send the
+// headers, so this worker adds them. The sign-in page (?signin) stays without them: Google's sign-in
+// popup needs to talk back to the page, which isolation forbids.
+const ISO = { 'Cross-Origin-Opener-Policy': 'same-origin', 'Cross-Origin-Embedder-Policy': 'credentialless', 'Cross-Origin-Resource-Policy': 'same-origin' };
+async function isolate(p, noIso) {
+  const r = await p;
+  if (noIso || !r || r.type === 'opaque' || r.status === 0) return r;
+  const h = new Headers(r.headers); for (const k in ISO) h.set(k, ISO[k]);
+  return new Response(r.body, { status: r.status, statusText: r.statusText, headers: h });
+}
+async function clientNoIso(e) {
+  try { const c = e.clientId ? await self.clients.get(e.clientId) : null; return !!(c && /[?&](signin|noiso)\b/.test(c.url)); } catch (err) { return false; }
+}
 self.addEventListener('fetch', e => {
   const req = e.request;
   if (req.method !== 'GET') return;
   const url = new URL(req.url);
+  if (url.origin === location.origin) {
+    const own = req.mode === 'navigate' ? /[?&](signin|noiso)\b/.test(url.search) : null;
+    const p = url.pathname;
+    const pick = () => /\/engine\//.test(p) ? fetch(req) : (req.mode === 'navigate' || /\.(js|html|css|json)$/.test(p) && !/\/data\//.test(p)) ? networkFirst(req) : /\/data\/|\/lib\/|\.(png|svg)$/.test(p) ? staleWhileRevalidate(req) : fetch(req);
+    e.respondWith((own !== null ? Promise.resolve(own) : clientNoIso(e)).then(no => isolate(pick(), no)));
+    return;
+  }
   // Firebase's own traffic (sign-in, database) and Chess.com / Lichess always go to the network untouched
   if (url.origin !== location.origin) {
     if (url.hostname === 'www.gstatic.com' && url.pathname.startsWith('/firebasejs/')) e.respondWith(cacheFirst(req));
-    else if (url.hostname === 'fonts.googleapis.com' || url.hostname === 'fonts.gstatic.com') e.respondWith(staleWhileRevalidate(req));
     return;
   }
-  const p = url.pathname;
-  if (/\/engine\//.test(p)) return; // the engine keeps its own cache
-  if (req.mode === 'navigate' || /\.(js|html|css|json)$/.test(p) && !/\/data\//.test(p)) e.respondWith(networkFirst(req));
-  else if (/\/data\/|\/lib\/|\.(png|svg)$/.test(p)) e.respondWith(staleWhileRevalidate(req));
 });
