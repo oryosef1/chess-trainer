@@ -4137,10 +4137,22 @@ function ratingCard() {
     <svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" style="width:100%;height:90px;display:block;margin-top:6px" role="img" aria-label="Rapid rating over your last ${elo.length} games, from ${d30} to ${now}"><defs><linearGradient id="rg" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="var(--brand)" stop-opacity=".35"/><stop offset="1" stop-color="var(--brand)" stop-opacity="0"/></linearGradient></defs><polygon points="0,${H} ${pts} ${W},${H}" fill="url(#rg)"/><polyline points="${pts}" fill="none" stroke="var(--ok)" stroke-width="2.4" stroke-linejoin="round" vector-effect="non-scaling-stroke"/></svg>
     <p class="note" style="margin:4px 0 0">Low ${lo} · high ${hi}</p></section>`;
 }
+// blunders per game, week by week (Monday to Sunday), for the last 8 weeks with games
+function weeksCard() {
+  const wk = t => { const d = new Date(t * 1000); d.setHours(0, 0, 0, 0); d.setDate(d.getDate() - ((d.getDay() + 6) % 7)); return d.getTime(); };
+  const by = new Map();
+  for (const g of S.games) { const k = wk(g.end); const x = by.get(k) || { n: 0, bl: 0, pts: 0 }; x.n++; x.bl += S.cls[g.id].counted; x.pts += S.cls[g.id].score; by.set(k, x); }
+  const rows = [...by.entries()].sort((a, b) => a[0] - b[0]).slice(-8);
+  if (rows.length < 2) return '';
+  const max = Math.max(...rows.map(([, x]) => x.bl / x.n), 0.5), W = 320, H = 110, bw = W / rows.length;
+  const bars = rows.map(([k, x], i) => { const v = x.bl / x.n, h = Math.max(2, v / max * (H - 30)); return `<rect x="${(i * bw + bw * 0.2).toFixed(1)}" y="${(H - 18 - h).toFixed(1)}" width="${(bw * 0.6).toFixed(1)}" height="${h.toFixed(1)}" rx="3" fill="${i === rows.length - 1 ? 'var(--acc)' : 'var(--brand)'}"/><text x="${(i * bw + bw / 2).toFixed(1)}" y="${(H - 22 - h).toFixed(1)}" text-anchor="middle" font-size="10" fill="currentColor">${v.toFixed(1)}</text><text x="${(i * bw + bw / 2).toFixed(1)}" y="${H - 4}" text-anchor="middle" font-size="9" fill="currentColor" opacity=".6">${new Date(k).toLocaleDateString(undefined, { day: 'numeric', month: 'short' })}</text>`; }).join('');
+  return `<section class="card"><h2>Blunders per game, by week</h2><div class="list" style="padding:12px 14px"><svg viewBox="0 0 ${W} ${H}" style="width:100%;height:130px;color:var(--ink)" role="img" aria-label="Blunders per game for the last ${rows.length} weeks">${bars}</svg><p class="note" style="margin:4px 0 0">Lower is better. This week (yellow): ${rows[rows.length - 1][1].n} games.</p></div></section>`;
+}
 function vProgress() {
   const P = puzState();
   view.innerHTML = `${pageHead(profName() || 'Me', '<a href="#settings" class="gear" aria-label="Settings"><svg class="ico" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg><span>Settings</span></a>')}
   ${ratingCard()}
+  ${weeksCard()}
   ${xpCard()}
   ${(() => { const m = focusSpots(); return m.length ? `<section class="card"><h2>This week's weak spots</h2><div class="list">${m.map(x => `<div class="item nochev">${ic('fire', 'var(--acc)')}<span><b>${esc(x.title)}</b><br><small>${esc(x.why)}</small></span></div>`).join('')}</div><p class="note" style="margin-top:6px">From your last ${Math.min(FOCUS_GAMES, S.games.length)} games. Each gets a must-do every day; new ones are picked on Monday.</p></section>` : ''; })()}
   <section class="card"><h2>Ratings</h2><div class="stat"><div><b>${P.rating}</b>puzzles</div><div><b>${S.meta.calc.rating}</b>calculation</div></div>
