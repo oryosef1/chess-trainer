@@ -490,6 +490,7 @@ function vToday() {
   ${RULES && lossRun >= 2 ? '<p class="banner stop">Two losses today. No more rated games: train instead.</p>' : breakUntil ? `<p class="banner stop">Break after your loss: next rated game after ${hhmm(breakUntil)}.</p>` : ''}
   ${!S.meta.movedIn && !S.meta.noMove && !((S.meta.xp || {}).total) && !S.imported.size ? `<section class="hero" style="--c:var(--acc)"><h2>Bring over your progress</h2><p>From the Claude version: there, go to Me and tap Save backup file. Then choose that file here.</p><div id="bkin3"></div><button type="button" class="ghost" id="nomove" style="margin-top:4px">I'm new: start fresh</button></section>` : ''}
   ${!S.meta.introDone && S.games.length ? `<a class="banner intro" href="#intro-1">${ic('spark', 'var(--acc)')}<span>See what your games say · 2 min</span></a>` : ''}
+  <div class="todaygrid"><div>
   ${next ? `<section class="hero next ${next.urgent ? 'urgent' : ''}" style="--c:${GC[grpOf(next)]}">
     <div class="eyebrow"><span>Next</span><span>${doneN} of ${steps.length} done${minsLeft ? ` · about ${minsLeft >= 90 ? Math.round(minsLeft / 60 * 2) / 2 + ' h' : minsLeft + ' min'} left` : ''}</span></div>
     <div class="segs" aria-hidden="true">${steps.map(x => `<i class="${x.done ? 'on' : x === next ? 'cur' : ''}"></i>`).join('')}</div>
@@ -497,9 +498,11 @@ function vToday() {
     ${next.href ? `<a href="${next.href}" tabindex="-1"><button type="button">Start</button></a>` : `<button type="button" data-act="${next.act}">Start</button>`}</section>`
     : open.length ? `<section class="hero next"><div class="eyebrow"><span>Training done</span></div><h2>Rated games: wait a little</h2><p>${esc(open[0].s)}</p></section>`
     : `<section class="hero next"><div class="eyebrow"><span>All ${steps.length} done</span></div><h2>Today's plan is complete</h2><p>Anything more is a bonus. Pick something in Train.</p></section>`}
+  </div><div>
   ${open.length ? `<section class="card"><h2>Plan</h2><div class="list plan">${open.map(rowHtml).join('')}</div></section>` : ''}
   ${shut.length ? `<details class="card donebox"><summary><h2>Done today · ${shut.length}</h2></summary><div class="list plan">${shut.map(rowHtml).join('')}</div></details>` : ''}
-  ${must.length ? `<a class="item wkline" href="#me">${ic('fire', 'var(--acc)')}<span><b>This week's weak spots</b><br><small>${esc(must.map(x => x.title).join(' · '))}</small></span></a>` : ''}`;
+  ${must.length ? `<a class="item wkline" href="#me">${ic('fire', 'var(--acc)')}<span><b>This week's weak spots</b><br><small>${esc(must.map(x => x.title).join(' · '))}</small></span></a>` : ''}
+  </div></div>`;
   if ($('#bkin3')) { backupPicker($('#bkin3')); $('#nomove').onclick = () => { S.meta.noMove = true; saveMeta(); vToday(); }; }
   const startAct = act => {
     if (act.startsWith('fz:')) { const x = must.find(m => 'fz:' + m.key === act); if (x) x.task.start(); return; }
@@ -610,14 +613,14 @@ function vGames() {
     <div class="wdlbar" aria-hidden="true"><i class="w" style="flex:${wn}"></i><i class="d" style="flex:${dn}"></i><i class="l" style="flex:${ln}"></i></div></section>` : ''}
   <div class="chips filters" id="gf">${[['all', 'All'], ['loss', 'Losses'], ['unrev', 'Losses not reviewed'], ['bl', 'With blunders']].map(([k, t]) => `<button type="button" data-f="${k}" class="${F === k ? 'on' : ''}">${t}</button>`).join('')}</div>
   ${!shown.length ? '<p class="note">No games here.</p>' : ''}
-  ${groups.map(G => {
+  <div class="daycols">${groups.map(G => {
     const pts = G.gs.reduce((a, g) => a + S.cls[g.id].score, 0);
     return `<section class="card"><h2>${dayName(G.d)} · ${pts} of ${G.gs.length}</h2><div class="list">${G.gs.map(g => {
       const c = S.cls[g.id], r = c.score === 1 ? 'win' : c.score === 0 ? 'loss' : '';
       const rev = S.reviews[g.id] && S.reviews[g.id].done;
       return `<a class="item" href="#game-${g.rid}"><span class="res ${r}">${r === 'win' ? 'W' : r === 'loss' ? 'L' : 'D'}</span><span><b>${esc(g.opp)}</b>${r === 'loss' && !rev && S.imported.has(g.id) ? ' <span class="tag loss">Review</span>' : ''} <small>${esc(g.oppElo)}</small><br><small>${g.color === 'w' ? 'White' : 'Black'} · ${c.counted ? `${c.counted} blunder${c.counted === 1 ? '' : 's'}` : 'no blunders'}${rev ? ' · reviewed' : ''}</small></span></a>`;
     }).join('')}</div></section>`;
-  }).join('')}
+  }).join('')}</div>
   ${S.games.filter(keep).length > 150 ? '<p class="note">Showing your newest 150 games.</p>' : ''}`;
   for (const b of view.querySelectorAll('#gf [data-f]')) b.onclick = () => { S.gameFilter = b.dataset.f; vGames(); };
 }
@@ -4392,7 +4395,8 @@ window.addEventListener('unhandledrejection', e => showError((e.reason && (e.rea
 (async () => {
   initI18n();
   await store.finishRedirect();
-  if (!(await fbUser())) { await signInScreen(); return; }
+  // (on this computer only, ?dev opens the app without signing in, for testing; nothing is saved)
+  if (!(await fbUser()) && !(location.hostname === 'localhost' && /dev/.test(location.search))) { await signInScreen(); return; }
   try { await load(); }
   catch (e) { view.innerHTML = `<p class="banner stop">Could not load your games: ${esc(e.message)}</p>`; return; }
   if (S.loadError && !(await loadFailedScreen())) return;
