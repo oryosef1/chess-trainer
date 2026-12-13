@@ -3,7 +3,14 @@
 // Searches are node-limited; how many nodes each kind of search gets depends on this device's measured speed.
 let worker = null, listeners = [], ready = null, chain = Promise.resolve(), kindNow = null;
 // With cross-origin isolation (added by the service worker) the engine can use several cores.
-const MT = typeof self !== 'undefined' && !!self.crossOriginIsolated && (navigator.hardwareConcurrency || 1) > 1;
+// If the app died while the engine was starting (a phone out of memory closes the whole page), the next start
+// uses the safe setup: one core and the small engine. The user can switch back in Settings.
+const BOOT = 'engineBooting';
+const lsRaw = k => { try { return localStorage.getItem(k); } catch (e) { return null; } };
+const lsSet = (k, v) => { try { localStorage.setItem(k, v); } catch (e) { /* no storage */ } };
+if (lsRaw(BOOT)) { const b = lsRaw(BOOT); lsSet(BOOT, ''); lsSet('engineCrash', b + '@' + Date.now()); if (/full/.test(b)) lsSet('engineFail:full', String(Date.now())); if (/mt/.test(b)) lsSet('engineNoMT', '1'); }
+export const crashed = () => !!lsRaw('engineCrash');
+const MT = typeof self !== 'undefined' && !!self.crossOriginIsolated && (navigator.hardwareConcurrency || 1) > 1 && !lsRaw('engineNoMT');
 const FILES = MT ? { lite: 'engine/sf19-lite-mt.js', full: 'engine/sf19-full-mt.js' } : { lite: 'engine/stockfish-19-lite-single.js', full: 'engine/sf19-full.js' };
 // leave a core or two for the page; phones get fewer threads to stay cool
 export const THREADS = MT ? Math.max(1, Math.min((navigator.hardwareConcurrency || 2) - (isPhoneUA() ? 3 : 2), isPhoneUA() ? 6 : 8)) : 1;
@@ -17,7 +24,7 @@ function waitFor(pred) {
 export const isPhone = () => /Android|iPhone|iPad|Mobile/i.test(navigator.userAgent || '');
 // which engine this device should use: the user's choice, else full on a computer and lite on a phone
 export function wanted() { const p = ls.get('engineKind'); return p === 'full' || p === 'lite' ? p : isPhone() && !((navigator.deviceMemory || 0) >= 6) ? 'lite' : 'full'; }
-export function choose(k) { ls.set('engineKind', k); ls.set('engineFail:full', ''); if (kindNow && kindNow !== k) reset(new Error('Switching engine')); }
+export function choose(k) { ls.set('engineKind', k); ls.set('engineFail:full', ''); ls.set('engineNoMT', ''); ls.set('engineCrash', ''); if (kindNow && kindNow !== k) reset(new Error('Switching engine')); }
 export const kind = () => kindNow || (ls.get('engineFail:full') ? 'lite' : wanted());
 export const fullFailed = () => !!ls.get('engineFail:full');
 // progress of the one-time download: a function that gets (done, total)
@@ -36,17 +43,18 @@ function terminate() { try { worker && worker.terminate(); } catch (e) { /* alre
 function boot(k) {
   return new Promise((resolve, reject) => {
     let up = false;
-    try { worker = new Worker(FILES[k]); } catch (e) { reject(e); return; }
+    if (isPhoneUA()) ls.set(BOOT, k + (THREADS > 1 ? '-mt' : ''));
+    try { worker = new Worker(FILES[k]); } catch (e) { ls.set(BOOT, ''); reject(e); return; }
     worker.onmessage = e => { const l = String(e.data); const m = /^info string download (\d+)\/(\d+)/.exec(l); if (m && onProgress) onProgress(+m[1], +m[2]); for (const f of [...listeners]) f(l); };
     // before it is up, start() handles a failure; after, a crash throws the worker away
-    worker.onerror = e => { if (e.preventDefault) e.preventDefault(); const err = new Error(e.message || 'engine error'); if (up) reset(err); else reject(err); };
+    worker.onerror = e => { if (e.preventDefault) e.preventDefault(); const err = new Error(e.message || 'engine error'); ls.set(BOOT, ''); if (up) reset(err); else reject(err); };
     // the full engine may have to download first: give it time
-    const t = setTimeout(() => reject(new Error('Engine did not start')), k === 'full' ? 240000 : 20000);
+    const t = setTimeout(() => { ls.set(BOOT, ''); reject(new Error('Engine did not start')); }, k === 'full' ? 240000 : 20000);
     waitFor(l => l === 'uciok').then(async () => {
       if (THREADS > 1) send('setoption name Threads value ' + THREADS);
       send('setoption name Hash value ' + (k === 'full' ? (THREADS > 1 ? (isPhoneUA() ? 128 : 256) : 64) : 32));
       const r = waitFor(l => l === 'readyok'); send('isready'); await r;
-      clearTimeout(t); up = true; kindNow = k; resolve();
+      clearTimeout(t); up = true; kindNow = k; ls.set(BOOT, ''); resolve();
     });
     send('uci');
   });

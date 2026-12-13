@@ -4248,7 +4248,7 @@ function vSettings() {
   for (const b of view.querySelectorAll('#langs [data-l]')) b.onclick = () => { setLang(b.dataset.l); route(); };
   const engStat = () => {
     const k = engine.kind(), nps = engine.speed(k), w = engine.wanted();
-    $('#engstat').textContent = (w === 'full' && engine.fullFailed() ? "The full engine didn't load on this device, so the lite one is used. Test again on Wi-Fi to retry. " : '')
+    $('#engstat').textContent = (engine.crashed() ? 'The app closed while the engine was starting (the phone ran out of memory), so a safer setup is used now. To try the strong one again, tap Full and reopen the app. ' : w === 'full' && engine.fullFailed() ? "The full engine didn't load on this device, so the lite one is used. Test again on Wi-Fi to retry. " : '')
       + `Now: ${engine.label()}.` + (nps ? ` On this device a deep check takes about ${Math.round(engine.budget('deep') / nps)} s and looks about ${depthWord(k, engine.budget('deep'))} moves ahead.` : ' Not measured on this device yet.')
       + (w === 'full' ? ' The download is about 100 MB, once; use Wi-Fi.' : '');
   };
