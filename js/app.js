@@ -708,12 +708,14 @@ function vGame(rid) {
     const ev = c.events.slice().sort((a, b) => a.ply - b.ply);
     const cr = caroMatch(g);
     const op = cr ? `<div class="helpbox ${cr.who === 'me' ? 'warn' : ''}"><p><b>${esc(cr.T.name)}: ${esc(cr.who === 'end' ? cr.P.name : (cr.P.group || cr.P.name).replace('The start, and the', 'the'))}</b></p><p>${cr.who === 'end' ? 'You followed your line to its end.' : cr.who === 'me' ? `You left your line with ${esc(plyLabel(cr.L, cr.played))}. The line goes ${esc(plyLabel(cr.L, cr.book))}.${pieceItem(cr.P) ? " It's back in your reviews today." : ''}` : `He left your line with ${esc(plyLabel(cr.L, cr.played))}: a move your tree doesn't cover yet.`}</p><p><a href="#${cr.T.line}-${cr.P.id}">Open the line</a></p></div>` : '';
-    $('#panel').innerHTML = `${op}<h3 style="margin:14px 0 8px">Key moments</h3>${ev.length ? '' : '<p>No mistakes worth flagging in this game.</p>'}
+    const turn = c.score < 1 && ev.length ? ev.slice().sort((a, b) => b.drop - a.drop)[0] : null;
+    $('#panel').innerHTML = `${op}${turn ? `<button type="button" class="item" id="turnpt" style="margin:12px 0 0">${ic('crown', 'var(--acc)')}<span><b>Replay the turning point</b><br><small>Move ${turn.moveNo}: you were ${standWord(turn.wb)}. Play it again against the engine.</small></span></button>` : ''}<h3 style="margin:14px 0 8px">Key moments</h3>${ev.length ? '' : '<p>No mistakes worth flagging in this game.</p>'}
       <div class="list">${ev.map(e => {
         const flagged = rev.flags[e.ply] != null;
         return `<a class="item" href="#fix-${rid}-${e.ply}"><span><b>${e.moveNo}${e.ply % 2 ? '...' : '.'} ${esc(e.san)}</b> <small>${esc(e.kind === 'deep' ? 'Deep miss' : KINDS[e.kind])}</small><br><small>${e.sev === 'blunder' ? 'Blunder' : 'Mistake'} · ${flagged ? 'you marked it' : "you didn't mark it"}${e.spent != null ? ` · ${Math.round(e.spent)} s spent` : ''}</small></span><span class="tag ${e.sev === 'blunder' ? 'loss' : ''}">−${Math.round(e.drop)}%</span></a>`;
       }).join('')}</div>
       ${c.oppBlunders || ev.some(e => e.kind === 'missed') ? `<p class="soft" style="margin-top:10px">${c.oppBlunders ? `He blundered ${c.oppBlunders} time${c.oppBlunders > 1 ? 's' : ''}. ` : ''}${ev.filter(e => e.kind === 'missed').length ? `You missed ${ev.filter(e => e.kind === 'missed').length} chance${ev.filter(e => e.kind === 'missed').length > 1 ? 's' : ''} to win material.` : ''}</p>` : ''}`;
+    if ($('#turnpt')) $('#turnpt').onclick = () => show(turn.ply).then(() => $('#playhere').click());
   }
   show(resumeAt).then(() => { if (!needSelf) keyPanel(); });
   // games analyzed before the deeper check: check their key moments now, while you look
