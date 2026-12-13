@@ -399,7 +399,17 @@ body.setup .tabs{display:none}
 <script>if ('serviceWorker' in navigator) addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(() => {}));</script>
 <script>
 // if the app's code never starts (a file failed to load), say so instead of loading forever
-setTimeout(function () { var sk = document.querySelector('#view .skel'); if (sk && !window.__appStarted) sk.innerHTML = '<div class="pagehead"><h1>Chess trainer</h1></div><p>The app did not start. Close it and open it again. If it keeps happening, tell Claude.</p>'; }, 25000);
+// if the app is still on the loading screen after 15 s, say where it stopped, with a way out
+window.__boot = 'code'; window.__bootErr = '';
+addEventListener('error', function (e) { if (!window.__bootErr) window.__bootErr = (e && e.message) || ''; });
+setTimeout(function () {
+  var sk = document.querySelector('#view .skel'); if (!sk) return;
+  var esc = function (t) { return String(t).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); };
+  sk.innerHTML = '<div class="pagehead"><h1>Chess trainer</h1></div><section class="card"><p><b>The app is stuck while loading ' + esc(window.__boot || 'the page') + '.</b></p>'
+    + (window.__bootErr ? '<p class="soft">Error: ' + esc(window.__bootErr) + '</p>' : '')
+    + '<p>If nothing changes within a minute, tap Try again. If it stays stuck: close Chrome fully (phone Settings, Apps, Chrome, Force stop), then open the app again. Send Claude a screenshot of this if that does not help.</p>'
+    + '<button type="button" onclick="location.reload()">Try again</button></section>';
+}, 15000);
 </script>
 </body>
 </html>

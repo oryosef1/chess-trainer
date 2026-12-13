@@ -2,13 +2,14 @@
 // (db.doc(path).get/set/delete, doc.collection(name).where().orderBy().limit().get()).
 import { initializeApp } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js';
 import { getAuth, onAuthStateChanged, GoogleAuthProvider, signInWithPopup, signInWithRedirect, getRedirectResult, signOut as fbSignOut } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js';
-import { initializeFirestore, persistentLocalCache, doc as fdoc, collection as fcoll, getDoc, getDocFromServer, setDoc, deleteDoc, query, where, orderBy, limit, getDocs, getDocsFromServer } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js';
+import { initializeFirestore, persistentLocalCache, persistentMultipleTabManager, doc as fdoc, collection as fcoll, getDoc, getDocFromServer, setDoc, deleteDoc, query, where, orderBy, limit, getDocs, getDocsFromServer } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js';
 import { firebaseConfig } from './firebase-config.js';
 
 const app = initializeApp(firebaseConfig);
 export const auth = getAuth(app);
 let fs = null;
-try { fs = initializeFirestore(app, { localCache: persistentLocalCache() }); } catch (e) { fs = initializeFirestore(app, {}); }
+// several windows (the installed app and a browser tab) can share the saved copy without locking each other out
+try { fs = initializeFirestore(app, { localCache: persistentLocalCache({ tabManager: persistentMultipleTabManager() }) }); } catch (e) { fs = initializeFirestore(app, {}); }
 
 // the signed-in user, once known (null when signed out)
 export function currentUser() {
@@ -23,7 +24,8 @@ export async function signIn() {
     throw e;
   }
 }
-export async function finishRedirect() { try { await getRedirectResult(auth); } catch (e) { /* shown by the sign-in screen */ } }
+// never let a slow sign-in check hold the app: after 8 s, go on without it
+export async function finishRedirect() { try { await Promise.race([getRedirectResult(auth), new Promise(r => setTimeout(r, 8000))]); } catch (e) { /* shown by the sign-in screen */ } }
 export const signOut = () => fbSignOut(auth);
 
 // --- the small API ---

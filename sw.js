@@ -2,7 +2,7 @@
 // - The page and code: from the network when it answers within 2.5 s (so updates show at once), else from the cache.
 // - Data files, board pieces and the Firebase code: from the cache at once, refreshed in the background.
 // - The engine files: from the cache only once downloaded (they never change; new versions get new names).
-const V = 'ct-v9';
+const V = 'ct-v10';
 const SHELL = ['./', './index.html', './js/app.js', './js/board.js', './js/store.js', './js/fb.js', './js/firebase-config.js', './js/core.js',
   './js/engine.js', './js/explain.js', './js/endgames.js', './js/lessons.js', './js/courses.js', './js/puzzles.js', './js/i18n.js',
   './js/caro.js', './js/white.js', './js/dtree.js', './js/rep_bini.js', './js/tb.js', './lib/chess.js', './manifest.json', './icon-192.png'];

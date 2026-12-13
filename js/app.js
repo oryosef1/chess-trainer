@@ -4436,15 +4436,20 @@ window.addEventListener('unhandledrejection', e => showError((e.reason && (e.rea
 
 /* ---------------- start ---------------- */
 (async () => {
+  const step = s => { window.__boot = s; };
   initI18n();
-  await store.finishRedirect();
+  step('sign-in check'); await store.finishRedirect();
+  step('your account');
   if (/[?&]signin\b/.test(location.search) && (await fbUser())) { location.replace('./' + location.hash); return; }
   // (on this computer only, ?dev opens the app without signing in, for testing; nothing is saved)
   if (!(await fbUser()) && !(location.hostname === 'localhost' && /dev/.test(location.search))) { await signInScreen(); return; }
+  step('your saved games');
   try { await load(); }
   catch (e) { view.innerHTML = `<p class="banner stop">Could not load your games: ${esc(e.message)}</p>`; return; }
   if (S.loadError && !(await loadFailedScreen())) return;
+  step('profiles');
   { const pl = await store.loadProfiles(); S.profilesOk = pl !== null; S.profiles = pl || []; }
+  step('');
   if (!USER) await decideUser();
   if (!USER && S.loadError) { try { USER = localStorage.getItem('ccUser:' + store.currentProfile()) || OWNER; } catch (e) { USER = OWNER; } applyRep(); if (SEEDS[USER] && !S.seedCount) await loadSeed(); }
   if (!USER) await setupScreen();
