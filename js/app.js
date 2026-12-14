@@ -4,7 +4,7 @@ import * as store from './store.js';
 import * as engine from './engine.js';
 import * as TB from './tb.js';
 import { classifyGame, recheckPlies, fensOf, goodMoves, uciToSan, pvToSan, winFor, resultScore, KINDS, nullMoveFen, PIECE_NAME, pvLoss, evalText } from './core.js';
-import { explain, explainBetter } from './explain.js';
+import { narrate, explain, explainBetter } from './explain.js';
 import { PIECES } from './caro.js';
 import { WPIECES, WORDER } from './white.js';
 import { DPIECES, DORDER } from './dtree.js';
@@ -1096,7 +1096,9 @@ function playOut({ startFen, color, lastUci = null, title = 'Play it out', onExi
       say(`Engine help: the best move is ${bestSan}. First, watch why ${san} fails.`, 'ok');
     }
     const showPunish = !(tries === 1 && ev && ev.kind === 'missed');
-    const pv = (reply.l[0].pv || []).slice(0, 4);
+    // show his line up to the point where the material is really lost (it can be 6 or 8 moves deep), not just 4 moves
+    const fullPv = reply.l[0].pv || [], nx = narrate(after, fullPv, color);
+    const pv = fullPv.slice(0, nx.loss >= 1 && nx.end >= 0 ? Math.min(12, Math.max(4, nx.end + 2)) : 4);
     let betterWhy = [];
     if (tries >= 2) betterWhy = explainBetter({ fenBefore: before, best: mine.l[0].pv[0], betterLine: mine.l[0].pv, betterEval: mine.l[0], me: color, afterBadLine: reply.l[0], punishFirst: pv[0], punishSan: pv[0] ? uciToSan(after, pv[0]) : '', fenAfterBad: after });
     if (goal && goal.hint && tries === 1) why = [...why.filter(l => !/much stronger|list every check/.test(l)), `Remember: ${goal.hint}`];

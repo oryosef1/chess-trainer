@@ -75,6 +75,48 @@ function answerLine(fenAfter, reply, me) {
   return `His best answer is ${mv.san}.`;
 }
 
+
+// Tell the refutation move by move, up to the point where he has won the material:
+// "Nd4 attacks your queen on e2, you have to move it: Qe3, then Qg4, then Nf3+ gives check and also hits your bishop on d2 ..."
+const VAL = { p: 1, n: 3, b: 3, r: 5, q: 9, k: 100 };
+export function narrate(fen, pv, me, maxPlies = 16) {
+  const out = { lines: [], loss: 0, at: -1, end: -1 };
+  if (!pv || !pv.length) return out;
+  const him = me === 'w' ? 'b' : 'w';
+  const pl = pvLoss(fen, pv, me, maxPlies);
+  out.loss = pl.loss; out.at = pl.at;
+  const end = pl.loss >= 1 && pl.at >= 0 ? Math.min(pl.at, maxPlies - 1) : Math.min(pv.length, 4) - 1;
+  const c = new Chess(fen), parts = []; let lastHit = [], lastTo = '';
+  for (let i = 0; i <= end && i < pv.length; i++) {
+    const from = pv[i].slice(0, 2), to = pv[i].slice(2, 4);
+    const inCheck = c.inCheck(), wasHit = i % 2 === 1 && lastHit.includes(from);
+    let mv; try { mv = c.move({ from, to, promotion: pv[i][4] || 'q' }); } catch (e) { break; }
+    out.end = i;
+    if (i % 2 === 0) {
+      if (c.isCheckmate()) { parts.push(`${mv.san} is checkmate`); break; }
+      const bits = [];
+      if (mv.captured) bits.push(`takes your ${PIECE_NAME[mv.captured]}`);
+      const hit = attacksFrom(c, to).map(sq => ({ sq, p: c.get(sq) }))
+        .filter(x => x.p && x.p.color === me && x.p.type !== 'k' && x.p.type !== 'p' && (VAL[x.p.type] > VAL[mv.piece] || !c.isAttacked(x.sq, me)));
+      lastHit = hit.map(x => x.sq); lastTo = to;
+      const names = hit.map(x => `${PIECE_NAME[x.p.type]} on ${x.sq}`).join(' and your ');
+      if (c.inCheck() && hit.length) bits.push(`gives check and also hits your ${names}`);
+      else if (c.inCheck()) bits.push('gives check');
+      else if (hit.length) bits.push(`attacks your ${names}`);
+      parts.push(bits.length ? `${mv.san} ${bits.join(' and ')}` : `then ${mv.san}`);
+      // the key blow: a check that also hits something, a double attack, or a piece taken. The rest is collecting.
+      if ((c.inCheck() && hit.length) || hit.length >= 2 || (mv.captured && VAL[mv.captured] >= 3)) break;
+    } else {
+      parts.push(inCheck ? `you must answer the check: ${mv.san}` : mv.captured && to === lastTo ? `you take it: ${mv.san}` : wasHit && !mv.captured ? `you have to move it: ${mv.san}` : `you play ${mv.san}`);
+    }
+  }
+  if (!parts.length) return out;
+  out.lines.push(`Here is what happens: ${parts.join(', ')}.`);
+  const amount = n => n >= 9 ? 'a queen\'s worth of material' : n >= 5 ? 'a rook\'s worth of material' : n >= 3 ? 'a piece' : n >= 2 ? 'two pawns' : n >= 1 ? 'a pawn' : '';
+  if (pl.loss >= 1) out.lines.push(`In the end he wins ${amount(pl.loss)}.`);
+  return out;
+}
+
 const mmss = s => { s = Math.round(s); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; };
 
 export function explain(g, e) {
@@ -118,9 +160,13 @@ export function explain(g, e) {
     } else if (t.type === 'check that wins material') {
       out.lines.push(`After ${e.san}, ${replySan} comes with check, and the follow-up ${lossWords ? `wins him ${lossWords}` : 'leaves you worse'}.`);
     } else {
-      const ans = answerLine(fenAfter, reply[0], me);
-      if (ans && !ans.startsWith('His best answer')) out.lines.push(ans);
-      out.lines.push(`After ${e.san}, the line ${out.punish.slice(0, 4).join(' ')} ${lossWords ? `wins him ${lossWords}` : 'leaves you worse'}.`);
+      const N = narrate(fenAfter, reply, me);
+      if (N.loss >= 1) out.lines.push(...N.lines);
+      else {
+        const ans = answerLine(fenAfter, reply[0], me);
+        if (ans && !ans.startsWith('His best answer')) out.lines.push(ans);
+        out.lines.push(`After ${e.san}, the line ${out.punish.slice(0, 4).join(' ')} leaves you worse.`);
+      }
     }
   } else if (e.kind === 'missed') {
     const gain = pvGain(fenBefore, before.l[0].pv, me).gain;
@@ -131,19 +177,28 @@ export function explain(g, e) {
   } else if (e.kind === 'slip' || e.kind === 'endgame') {
     { const w0 = stands(before.l[0], me, fenBefore), w1 = stands(after && after.l[0], me, fenAfter);
       out.lines.push(w0 === w1 ? `${e.kind === 'endgame' ? 'In this endgame you were' : 'You were'} ${w0}. After ${e.san} you still are, but by much less.` : `${e.kind === 'endgame' ? 'In this endgame you were' : 'You were'} ${w0}. After ${e.san} you are ${w1}.`); }
-    const ans = answerLine(fenAfter, reply[0], me); if (ans) out.lines.push(ans);
-    for (const l of endgameWhy(fenBefore, fenAfter, reply, before.l[0].pv, me, e.kind === 'endgame')) out.lines.push(l);
+    const N = narrate(fenAfter, reply, me);
+    if (N.loss >= 1) out.lines.push(...N.lines);
+    else {
+      const ans = answerLine(fenAfter, reply[0], me); if (ans) out.lines.push(ans);
+      for (const l of endgameWhy(fenBefore, fenAfter, reply, before.l[0].pv, me, e.kind === 'endgame')) out.lines.push(l);
+    }
     const v = before.l[0].t === 'm' ? ((before.l[0].v > 0) === (me === 'w') ? 999 : -999) : (me === 'w' ? before.l[0].v : -before.l[0].v);
     out.lines.push(`${bestSan} ${v >= 100 ? 'kept the advantage' : v > -100 ? 'kept the balance' : 'held on best'}: ${out.better.slice(0, 6).join(' ')}.`);
   } else {
+    const N = narrate(fenAfter, reply, me);
+    if (N.loss >= 1) { out.lines.push(...N.lines); if (N.at > 2) out.lines.push('This one is beyond what you can be expected to see, so it is not counted against you.'); return finishOut(); }
     const ans = answerLine(fenAfter, reply[0], me); if (ans) out.lines.push(ans);
     const pl = reply.length ? pvLoss(fenAfter, reply, me) : { loss: 0, at: -1 };
     if (pl.loss >= 1 && pl.at >= 0 && pl.at <= 2) out.lines.push(`He answers ${replySan}, and the line ${out.punish.slice(0, 4).join(' ')} ${lossWords ? `wins him ${lossWords}` : 'leaves you worse'}.`);
     else out.lines.push(`The problem only shows a few moves later: ${out.punish.slice(0, 5).join(' ')}.`);
     if (!(pl.loss >= 1 && pl.at >= 0 && pl.at <= 2)) out.lines.push('This one is beyond what you can be expected to see, so it is not counted against you.');
   }
-  if (e.spent != null && e.clk != null) out.clock = `You spent ${Math.round(e.spent)} s on ${e.san}, with ${mmss(e.clk)} left on your clock.`;
-  return out;
+  return finishOut();
+  function finishOut() {
+    if (e.spent != null && e.clk != null) out.clock = `You spent ${Math.round(e.spent)} s on ${e.san}, with ${mmss(e.clk)} left on your clock.`;
+    return out;
+  }
 }
 
 // Why the better move works: what it does, what it threatens, whether it stops his idea, and where it leads.
