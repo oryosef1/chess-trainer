@@ -1047,11 +1047,12 @@ function playOut({ startFen, color, lastUci = null, title = 'Play it out', onExi
         tbNote = mistake ? `Endgame tablebase (perfect play): before your move this was ${TB.word(tb0.cat)}. After ${san} it is ${TB.word(mine1)}.` : '';
       }
     }
-    if (mistake && !tbDone) {
-      // a quick search can be wrong, above all in endgames: look again, deeper, before calling it a mistake
+    // a quick search can be wrong when the verdict is close: look again, deeper, before calling it a mistake.
+    // A clear blunder (a big drop to a bad position) needs no second look.
+    if (mistake && !tbDone && !(drop >= 30 && w1 <= 50)) {
       say('Checking your move…', '');
       try {
-        const [m2, r2] = await Promise.all([engine.search(before, { nodes: engine.budget('deep'), multipv: 3 }), engine.search(after, { nodes: engine.budget('deep'), multipv: 1 })]);
+        const [m2, r2] = await Promise.all([engine.search(before, { nodes: engine.budget('recheck'), multipv: 2 }), engine.search(after, { nodes: engine.budget('recheck'), multipv: 1 })]);
         if (gone()) return;
         if (m2.l.length && r2.l.length) {
           mine = m2; reply = { ...reply, l: [r2.l[0], ...reply.l.slice(1)] };

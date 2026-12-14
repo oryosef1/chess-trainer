@@ -99,6 +99,8 @@ export function budget(job) {
   if (job === 'quick') return clamp(nps * 0.35, 80000, 2500000);
   if (job === 'quickOpp') return clamp(nps * 0.22, 60000, 1500000);
   if (job === 'deep') return clamp(nps * (isPhone() ? 4 : 7), 700000, 30000000);
+  // a second, closer look at a move the quick check didn't like: about 1.5 s per position on a phone, 2.5 s on a PC
+  if (job === 'recheck') return clamp(nps * (isPhone() ? 1.5 : 2.5), 400000, 8000000);
   return clamp(nps * 0.3, 60000, 500000);
 }
 export const label = () => (kind() === 'full' ? 'Stockfish 19 (full)' : 'Stockfish 19 lite') + (THREADS > 1 ? `, ${THREADS} cores` : '');
