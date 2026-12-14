@@ -1,6 +1,7 @@
 import { HE_LESSONS } from './i18n-he-lessons.js';
 import { HE_CARO } from './i18n-he-caro.js';
 import { HE_DTREE } from './i18n-he-dtree.js';
+import { HE_WHITE } from './i18n-he-white.js';
 // Hebrew for the game-review explanations, translated once and kept here (no translation service needed).
 // Keys are the English sentences with moves, numbers and piece names replaced by ⟦n⟧ (see mask() in i18n.js).
 const S = {
@@ -94,5 +95,5 @@ S['Key moments'] = 'רגעים חשובים';
 S['Start position'] = 'עמדת פתיחה';
 S['Open the line'] = 'פתח את הווריאנט';
 S['You left your line with ⟦0⟧. The line goes ⟦1⟧.'] = 'יצאת מהווריאנט שלך עם ⟦0⟧. הווריאנט ממשיך ⟦1⟧.';
-Object.assign(S, HE_LESSONS, HE_CARO, HE_DTREE);
+Object.assign(S, HE_LESSONS, HE_CARO, HE_DTREE, HE_WHITE);
 export const HE = S;
