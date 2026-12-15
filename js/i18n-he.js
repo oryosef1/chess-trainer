@@ -8,6 +8,10 @@ import { HE_GRUNFELD } from './i18n-he-grunfeld.js';
 import { HE_DTREE2 } from './i18n-he-dtree2.js';
 import { HE_WHITE2 } from './i18n-he-white2.js';
 import { HE_UI } from './i18n-he-ui.js';
+import { HE_CARDS } from './i18n-he-cards.js';
+import { HE_FIXA } from './i18n-he-fixa.js';
+import { HE_FIXB } from './i18n-he-fixb.js';
+import { HE_EXPLAIN } from './i18n-he-explain.js';
 // Hebrew for the game-review explanations, translated once and kept here (no translation service needed).
 // Keys are the English sentences with moves, numbers and piece names replaced by ⟦n⟧ (see mask() in i18n.js).
 const S = {
@@ -101,7 +105,7 @@ S['Key moments'] = 'רגעים חשובים';
 S['Start position'] = 'עמדת פתיחה';
 S['Open the line'] = 'פתח את הווריאנט';
 S['You left your line with ⟦0⟧. The line goes ⟦1⟧.'] = 'יצאת מהווריאנט שלך עם ⟦0⟧. הווריאנט ממשיך ⟦1⟧.';
-Object.assign(S, HE_LESSONS, HE_CARO, HE_DTREE, HE_WHITE, HE_DRAGON, HE_CARO2, HE_GRUNFELD, HE_DTREE2, HE_WHITE2, HE_UI);
+Object.assign(S, HE_LESSONS, HE_CARO, HE_DTREE, HE_WHITE, HE_DRAGON, HE_CARO2, HE_GRUNFELD, HE_DTREE2, HE_WHITE2, HE_UI, HE_CARDS, HE_FIXA, HE_FIXB, HE_EXPLAIN);
 // opening tree names, subtitles and counts (Openings and Me pages)
 Object.assign(S, {
   'Caro-Kann': 'קארו-קאן', 'Accelerated Dragon': 'הדרקון המואץ', 'Grünfeld': 'גרינפלד',
