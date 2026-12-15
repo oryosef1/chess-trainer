@@ -1,0 +1,100 @@
+// Shared Playwright helpers for the e2e files.
+import { chromium } from 'playwright';
+import { readFileSync, mkdirSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
+import { join } from 'node:path';
+
+const HERE = fileURLToPath(new URL('.', import.meta.url));
+export const SHOTS = join(HERE, 'shots');
+
+export const ROUTES = 'today,train,openings,games,me,settings,caro,dragon,white,dtree,grtree,spar,scout,surprise,lessons,endgames,tactics,rush,vision,blind,models,trades,rookend,refute,convert,deck,play,analysis,week,trophies,villains,import,boss,patterns'.split(',');
+
+// -> { browser, ctx, page, close }. phone = 390x844 touch; otherwise 1280x900. lang 'en' | 'he'.
+export async function launch({ phone = false, lang = 'en', baseURL, browser } = {}) {
+  const br = browser || await chromium.launch();
+  const ctx = await br.newContext(phone
+    ? { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, deviceScaleFactor: 2, serviceWorkers: 'block', baseURL }
+    : { viewport: { width: 1280, height: 900 }, serviceWorkers: 'block', baseURL });
+  await ctx.addInitScript(l => { try { localStorage.setItem('lang', l); } catch (e) { /* none */ } }, lang);
+  const page = await ctx.newPage();
+  return { browser: br, ctx, page, close: async () => { await ctx.close(); if (!browser) await br.close(); } };
+}
+
+// Open the app in dev (memory) mode at #hash and wait until the first screen has rendered.
+export async function openApp(page, hash = 'today', { wait = 900 } = {}) {
+  const base = page.context()._options?.baseURL || '';
+  await page.goto(`${base}/?dev#${hash}`);
+  await page.waitForFunction(() => window.__boot === '' && document.querySelector('#view')?.children.length > 0, null, { timeout: 30000 });
+  await page.waitForTimeout(wait);
+}
+
+// Load a backup file through the app's own dev import (the "Bring over your progress" input on Today, else Settings).
+export async function loadBackup(page, file) {
+  const seeIn = async (hash, sel) => {
+    await page.evaluate(h => { location.hash = h; }, hash); await page.waitForTimeout(700);
+    const el = await page.$(sel + ' input[type=file]'); return el;
+  };
+  let input = await seeIn('today', '#bkin3');
+  if (!input) input = await seeIn('settings', '#bkin2');
+  if (!input) throw new Error('no backup input found on Today or Settings');
+  await input.setInputFiles(file);
+  await page.waitForSelector('#bkm.ok', { timeout: 60000 });
+  await page.evaluate(() => { location.hash = 'today'; }); await page.waitForTimeout(800);
+  return JSON.parse(readFileSync(file, 'utf8'));
+}
+
+const IGNORED_ERR = /service ?worker|serviceWorker|sw\.js/i;
+// Collect page errors and console errors. -> { list, clear() }
+export function errors(page) {
+  const list = [];
+  page.on('pageerror', e => { if (!IGNORED_ERR.test(e.message)) list.push('pageerror: ' + e.message); });
+  page.on('console', m => { if (m.type() === 'error' && !IGNORED_ERR.test(m.text())) list.push('console: ' + m.text().slice(0, 300)); });
+  page.on('requestfailed', r => { /* network blips (fonts, CDN) are not app errors */ });
+  return { list, clear: () => { list.length = 0; } };
+}
+
+export const noHorizontalScroll = page => page.evaluate(() => {
+  const d = document.documentElement;
+  return { ok: d.scrollWidth <= d.clientWidth + 1 && document.body.scrollWidth <= d.clientWidth + 1, scrollWidth: d.scrollWidth, clientWidth: d.clientWidth };
+});
+
+export async function shot(page, name) {
+  mkdirSync(SHOTS, { recursive: true });
+  const path = join(SHOTS, name.replace(/[^\w.-]+/g, '_') + '.png');
+  await page.screenshot({ path, fullPage: false });
+  return path;
+}
+
+// The English sentences still showing on the current screen in Hebrew mode (moves and numbers masked, board/move lists skipped).
+export async function visibleEnglish(page, ignore = []) {
+  const list = await page.evaluate(() => {
+    const SKIP = '.board, .moves, .linemoves, #seq, #pmoves, #lm, svg, textarea, input, script, style, [data-notr], #lines';
+    const out = []; const w = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+    while (w.nextNode()) {
+      const n = w.currentNode, el = n.parentElement; if (!el || el.closest(SKIP)) continue;
+      const s = n.nodeValue.trim(); if (!s) continue;
+      const t = s.replace(/\b(?:O-O(?:-O)?|[KQRBN][a-h]?[1-8]?x?[a-h][1-8](?:=[QRBN])?[+#]?|[a-h]x[a-h][1-8][+#]?|[a-h][1-8][+#]?)\b/g, '').replace(/\d+/g, '');
+      if (/[A-Za-z]{3}/.test(t) && !/[֐-׿]/.test(s)) out.push(s.slice(0, 120));
+    }
+    return out;
+  });
+  return list.filter(s => !ignore.some(n => s.toLowerCase().includes(n)));
+}
+
+let oppNames = null;
+export function opponentNames() {
+  if (!oppNames) {
+    try { oppNames = [...new Set(JSON.parse(readFileSync(join(HERE, '..', 'data', 'games-seed.json'), 'utf8')).map(g => String(g.opp || '').toLowerCase()).filter(Boolean))]; } catch (e) { oppNames = []; }
+  }
+  return oppNames;
+}
+
+// Visit each route in a page that is already in Hebrew mode. -> Map(string -> Set(routes)); opponent usernames ignored.
+export async function hebrewSweep(page, routes = ROUTES, { wait = 1200 } = {}) {
+  const found = new Map(), ign = opponentNames();
+  for (const r of routes) {
+    await page.evaluate(h => { location.hash = h; }, r); await page.waitForTimeout(r === 'today' ? 2000 : wait);
+    for (const s of await visibleEnglish(page, ign)) { const e = found.get(s) || new Set(); e.add(r); found.set(s, e); }
+  }
+  return found;
+}
