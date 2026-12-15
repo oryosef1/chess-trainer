@@ -2,6 +2,12 @@ import { HE_LESSONS } from './i18n-he-lessons.js';
 import { HE_CARO } from './i18n-he-caro.js';
 import { HE_DTREE } from './i18n-he-dtree.js';
 import { HE_WHITE } from './i18n-he-white.js';
+import { HE_DRAGON } from './i18n-he-dragon.js';
+import { HE_CARO2 } from './i18n-he-caro2.js';
+import { HE_GRUNFELD } from './i18n-he-grunfeld.js';
+import { HE_DTREE2 } from './i18n-he-dtree2.js';
+import { HE_WHITE2 } from './i18n-he-white2.js';
+import { HE_UI } from './i18n-he-ui.js';
 // Hebrew for the game-review explanations, translated once and kept here (no translation service needed).
 // Keys are the English sentences with moves, numbers and piece names replaced by ⟦n⟧ (see mask() in i18n.js).
 const S = {
@@ -95,5 +101,15 @@ S['Key moments'] = 'רגעים חשובים';
 S['Start position'] = 'עמדת פתיחה';
 S['Open the line'] = 'פתח את הווריאנט';
 S['You left your line with ⟦0⟧. The line goes ⟦1⟧.'] = 'יצאת מהווריאנט שלך עם ⟦0⟧. הווריאנט ממשיך ⟦1⟧.';
-Object.assign(S, HE_LESSONS, HE_CARO, HE_DTREE, HE_WHITE);
+Object.assign(S, HE_LESSONS, HE_CARO, HE_DTREE, HE_WHITE, HE_DRAGON, HE_CARO2, HE_GRUNFELD, HE_DTREE2, HE_WHITE2, HE_UI);
+// opening tree names, subtitles and counts (Openings and Me pages)
+Object.assign(S, {
+  'Caro-Kann': 'קארו-קאן', 'Accelerated Dragon': 'הדרקון המואץ', 'Grünfeld': 'גרינפלד',
+  'White with ⟦0⟧': 'לבן עם ⟦0⟧', 'Black against ⟦0⟧ and the rest': 'שחור נגד ⟦0⟧ והשאר',
+  'Your answer to ⟦0⟧': 'התשובה שלך ל־⟦0⟧', 'Max Lange, Alapin, Advance': 'מקס לאנג, אלאפין, התקדמות', 'Slav, London, ⟦0⟧, ⟦1⟧': 'סלאבית, לונדון, ⟦0⟧, ⟦1⟧',
+  'Your other answer to ⟦0⟧: trying it out': 'התשובה השנייה שלך ל־⟦0⟧: בניסיון',
+  'Your other answer to ⟦0⟧, ⟦1⟧ and ⟦2⟧: trying it out': 'התשובה השנייה שלך ל־⟦0⟧, ⟦1⟧ ו־⟦2⟧: בניסיון',
+  'White lines': 'וריאנטים בלבן', 'Slav lines': 'וריאנטים בסלאבית', 'Black vs ⟦0⟧ lines': 'וריאנטים בשחור נגד ⟦0⟧',
+  'Caro-Kann lines': 'וריאנטים בקארו-קאן', 'Accelerated Dragon lines': 'וריאנטים בדרקון המואץ', 'Grünfeld lines': 'וריאנטים בגרינפלד',
+});
 export const HE = S;
