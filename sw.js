@@ -5,7 +5,7 @@
 const V = 'ct-v25';
 const SHELL = ['./', './index.html', './js/app.js', './js/board.js', './js/store.js', './js/fb.js', './js/firebase-config.js', './js/core.js',
   './js/engine.js', './js/explain.js', './js/endgames.js', './js/lessons.js', './js/courses.js', './js/puzzles.js', './js/i18n.js',
-  './js/caro.js', './js/white.js', './js/dtree.js', './js/rep_bini.js', './js/tb.js', './js/scout.js', './js/i18n-he.js', './js/i18n-he-lessons.js', './js/i18n-he-caro.js', './js/i18n-he-dtree.js', './js/i18n-he-white.js', './js/dragon.js', './js/grunfeld.js', './js/i18n-he-dragon.js', './js/i18n-he-caro2.js', './js/i18n-he-grunfeld.js', './js/i18n-he-dtree2.js', './js/i18n-he-white2.js', './js/i18n-he-ui.js', './js/i18n-he-cards.js', './js/i18n-he-fixa.js', './js/i18n-he-fixb.js', './js/i18n-he-explain.js', './lib/chess.js', './manifest.json', './icon-192.png'];
+  './js/caro.js', './js/white.js', './js/dtree.js', './js/rep_bini.js', './js/tb.js', './js/scout.js', './js/i18n-he.js', './js/i18n-he-lessons.js', './js/i18n-he-caro.js', './js/i18n-he-dtree.js', './js/i18n-he-white.js', './js/dragon.js', './js/grunfeld.js', './js/i18n-he-dragon.js', './js/i18n-he-caro2.js', './js/i18n-he-grunfeld.js', './js/i18n-he-dtree2.js', './js/i18n-he-white2.js', './js/i18n-he-ui.js', './js/i18n-he-cards.js', './js/i18n-he-fixa.js', './js/i18n-he-fixb.js', './js/i18n-he-explain.js', './js/i18n-he-plan.js', './js/i18n-he-calc.js', './lib/chess.js', './manifest.json', './icon-192.png'];
 
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(V).then(c => Promise.all(SHELL.map(u => c.add(u).catch(() => {})))).then(() => self.skipWaiting()));
