@@ -31,7 +31,7 @@ import { T } from './bctext.js';
 import { swapOf } from './see.js';
 import { swapId, staticId, gameItem, staticItem, itemAt as swapItemAt, swapChips, swapRating, swapCandidates, pickItems, playoutNew, playoutMoves, playoutPlay, playoutStop, playoutRight, needsTakeKeep, takeKeepAnswer, swapFacts } from './swap.js';
 import { T as ST, swapSteps, swapExplain } from './swaptext.js';
-import { convId, punishItem, punishPool, controlCandidates, controlItem, convItemAt, idGame, acceptedOf, judgeMove, recordOk, legalCount, convNumbers, convRating, pickConv, looseFree, holdFloor, holdStep, HOLD_MOVES, capturesOfMoved } from './conv.js';
+import { servedByDrill, convId, punishItem, punishPool, controlCandidates, controlItem, convItemAt, idGame, acceptedOf, judgeMove, recordOk, legalCount, convNumbers, convRating, pickConv, looseFree, holdFloor, holdStep, HOLD_MOVES, capturesOfMoved } from './conv.js';
 import { T as CT } from './convtext.js';
 import { convLessonSteps } from './convlesson.js';
 
@@ -393,12 +393,17 @@ function dueItems(kind) {
   const d = localDate();
   return Object.values(S.deck).filter(x => x.kind === kind && x.due <= d).sort((a, b) => a.due.localeCompare(b.due));
 }
+// does drill D serve this event? (a punish item the file kept, or one of a game the file has not seen and that did not fail its live checks)
+function punServes(g, e) {
+  if (!e.oppJustBlundered || !(e.ply > 0)) return false;
+  const it = punishItem(g, e); return !!it && servedByDrill(it, { file: CONV_OK, bad: convBad(), hasRec: !!convRecSync(it) });
+}
 function positionCandidates() {
   const out = [];
   for (const g of S.games) for (const e of S.cls[g.id].events) {
     if (!counted(e) || !e.visible) continue;
     const id = `p-${g.id}-${e.ply}`;
-    if (!S.deck[id] && !(e.oppJustBlundered && punishItem(g, e))) out.push({ id, g, e }); // a punishment is drill D's now (existing p- items keep their schedule)
+    if (!S.deck[id] && !punServes(g, e)) out.push({ id, g, e }); // a position goes to drill D or stays here, never neither and never both (existing p- items keep their schedule)
   }
   return out;
 }
@@ -2357,7 +2362,7 @@ function convertPlay(x) {
   view.innerHTML = `${topbar(CT.holdTitle, { sub: `Against ${g.opp}, ${shortDate(g.end * 1000)}`, close: 'convert' })}
     <div class="boardwrap"><div class="board" id="b"></div></div>
     <section class="panel"><p class="prompt" id="prompt"></p><p class="msg" id="msg"></p><div id="exp" class="explain"></div>
-    <p class="note"><span>You were +${(x.cp / 100).toFixed(1)} here.</span> <span>${esc(CT.holdRule)}</span></p><div class="row" id="actions"></div></section>`;
+    <p class="note">${esc(CT.holdWas((x.cp / 100).toFixed(1)))}</p><div class="row" id="actions"></div></section>`;
   board = new Board($('#b'), { fen, orientation: g.color });
   playOut({
     startFen: fen, color: g.color, lastUci: x.ply > 0 ? g.uci[x.ply - 1] : null, title: CT.holdPrompt, exitLabel: 'Back',
@@ -4288,7 +4293,7 @@ function convRecSync(it) {
   return m ? { top: m[0], lines: m[1].map(([uci, win], i) => (i ? { uci, win } : { uci, win, pv: String(m[2] || uci).split(' ') })) } : null;
 }
 // an item of a game the file has seen but did not write was dropped by the verification; any other item is checked live, once
-const convKnown = it => convBad().includes(it.id) ? false : !!convRecSync(it) || !(CONV_OK && CONV_OK.cov.has(it.gameId));
+const convKnown = it => servedByDrill(it, { file: CONV_OK, bad: convBad(), hasRec: !!convRecSync(it) });
 const convPending = new Map();
 // one live MultiPV of the position before his move -> the record, or null when the item fails the rules (then it is remembered in S.meta.convBad)
 async function convLive(it, g) {
@@ -4299,7 +4304,11 @@ async function convLive(it, g) {
   lines[0].pv = res.l[0].pv.slice(0, 8);
   const rec = { top: lines[0].win, lines }, after = g.ev[it.ply + 1];
   const ok = recordOk(it, rec, { legalN: legalCount(fen), mineWin: after && after.l.length ? winFor(after.l[0], me) : null });
-  if (!ok.ok) { const L = convBad(); if (!L.includes(it.id)) { L.push(it.id); if (L.length > 600) L.shift(); saveMeta(); } return null; }
+  if (!ok.ok) { // a ~4 s search can fail an item the depth-22 file would keep: only the second failed check blacklists it
+    const F = S.meta.convFail || (S.meta.convFail = {}); F[it.id] = (F[it.id] || 0) + 1;
+    if (F[it.id] >= 2) { const L = convBad(); if (!L.includes(it.id)) { L.push(it.id); if (L.length > 600) L.shift(); } delete F[it.id]; }
+    saveMeta(); return null;
+  }
   const M = S.meta.convOk || (S.meta.convOk = {});
   M[it.id] = [rec.top, lines.map(l => [l.uci, l.win]), lines[0].pv.join(' ')];
   const ks = Object.keys(M); if (ks.length > 400) for (const k of ks.slice(0, ks.length - 400)) delete M[k];
@@ -4338,7 +4347,7 @@ function convPoolNow() {
 }
 // the control item of a candidate, built when first needed
 const convCtl = c => { const P = convPoolNow(); if (!P.built.has(c.id)) P.built.set(c.id, controlItem(c.g, c.ply)); return P.built.get(c.id); };
-const punDueCount = () => dueItems('pun').filter(d => S.byId[d.gameId]).length;
+const punDueCount = () => punDue().length;
 const convLessonOpen = () => !!S.games.length && !S.deck['l-finish'];
 // four new a day, only after the lesson, while unseen items remain
 function punNewCount() {
@@ -4386,13 +4395,12 @@ async function vPunDrill(mode) {
   setTab('train'); enterSession();
   const h0 = location.hash, sid0 = SID;
   await ensureConvOk(); if (location.hash !== h0 || SID !== sid0) return;
-  if (mode === 'new') { daily().punNew = true; saveMeta(); }
   const list = mode === 'due' ? punDue().slice(0, 10) : mode === 'fz' ? punPick(5, { onlyPunish: true }) : punPick(mode === 'new' ? 4 : 6, { newOnly: mode === 'new' });
   if (!list.length) {
     view.innerHTML = `${topbar(CT.drillD, { close: 'tr-mine' })}<section class="hero" style="margin-top:12px"><h2>${esc(S.games.length ? CT.drillD : CT.nothingYet)}</h2><p>${esc(S.games.length ? CT.noneLeft : CT.needGames)}</p></section>`;
     return;
   }
-  punRun({ list, title: CT.drillD, close: mode === 'fz' ? 'today' : 'tr-mine', fz: mode === 'fz', again: () => vPunDrill() });
+  punRun({ list, title: CT.drillD, close: mode === 'fz' ? 'today' : 'tr-mine', fz: mode === 'fz', newMode: mode === 'new', again: () => vPunDrill() });
 }
 // one session of drill D: the items, then each one he got wrong again (as an ordinary question, counted once for the rating)
 function punRun(o) {
@@ -4419,7 +4427,7 @@ function punRun(o) {
     }
     punAsk(it, g, rec, {
       header, replay,
-      onGraded: (ok, said) => { if (replay) return 0; firsts++; if (ok) right++; if (o.fz) fzAdd('punish'); const d = punGrade(it, ok, said && it.kind === 'punish'); if (!ok && !repeated.has(it.id)) { repeated.add(it.id); q.push({ it, replay: true }); } return d; },
+      onGraded: (ok, said) => { if (replay) return 0; if (o.newMode && !daily().punNew) { daily().punNew = true; saveMeta(); } firsts++; if (ok) right++; if (o.fz) fzAdd('punish'); const d = punGrade(it, ok, said && it.kind === 'punish'); if (!ok && !repeated.has(it.id)) { repeated.add(it.id); q.push({ it, replay: true }); } return d; },
       onShown: () => convWarm((q[i + 1] || {}).it),
       onNext: () => { i++; next(); },
     });
@@ -4430,7 +4438,7 @@ function punRun(o) {
 function punWhy(it, g, rec) {
   const fen = fensOf(g)[it.ply], me = g.color, best = rec.lines[0], san = uciToSan(fen, best.uci), pv = (best.pv && best.pv.length ? best.pv : [best.uci]).slice(0, 6);
   const rows = [CT.answerIs(san)], lo = it.loose;
-  if (lo) rows.push((looseFree(lo) ? CT.looseFree : CT.looseHalf)(lo.piece, lo.square, lo.san));
+  if (lo) rows.push((looseFree(lo) ? CT.looseFree : CT.looseHalf)(lo.piece, lo.square, lo.san, lo.net));
   else if (it.label === 'capture') rows.push(CT.isCapture(san));
   else if (it.label === 'check') rows.push(CT.isCheck(san));
   else {
@@ -5066,7 +5074,7 @@ function coachGame({ color, mode, routine = false, clock = null, resume = null }
 /* ---- lessons ---- */
 const lessonItem = L => S.deck['l-' + L.id];
 const lessonTag = L => { const it = lessonItem(L); if (!it) return ''; const d = Math.round((new Date(it.due + 'T12:00') - new Date(localDate() + 'T12:00')) / 864e5); return d <= 0 ? 'Review now' : d === 1 ? 'Review tomorrow' : `Review in ${d} days`; };
-const lessonDue = () => LESSONS.filter(L => lessonItem(L) && lessonItem(L).due <= localDate());
+const lessonDue = () => LESSONS.filter(L => lessonItem(L) && !lessonItem(L).retired && lessonItem(L).due <= localDate());
 // the next lesson: at 1500 and above the Fundamentals are skipped (they stay in the list to open any time)
 const lessonNext = () => { const lv = myLevel() || 1500; return LESSONS.find(L => !lessonItem(L) && !L.calc && !(lv >= 1500 && L.track === 'Fundamentals')) || LESSONS.find(L => !lessonItem(L) && !L.calc); };
 async function vLessons() {
@@ -5195,6 +5203,7 @@ function lessonFinish(L, right, total, extra = '') {
   let it = lessonItem(L);
   if (!it) { it = { id: 'l-' + L.id, kind: 'lesson', lesson: L.id, due: addDays(localDate(), ok ? 3 : 1), step: ok ? 1 : -1, reps: 1, lapses: ok ? 0 : 1, learnedAt: Date.now() }; S.deck[it.id] = it; store.put('deck', it.id, it).catch(() => {}); }
   else grade(it, ok);
+  if (L.id === 'finish') for (const id of ['l-ctrades', 'l-simplify']) { const d = S.deck[id]; if (d && !d.retired) { d.retired = true; store.put('deck', d.id, d).catch(() => {}); } } // the old lessons it replaces never come due again (as l-safetake)
   const dl = daily(); dl.lesson = (dl.lesson || 0) + 1; saveMeta();
   const nx = lessonDue().filter(x => x !== L)[0] || lessonNext();
   resultScreen(L.name, 'lessons', `${right} of ${total} solved`,
@@ -5825,9 +5834,9 @@ window.addEventListener('unhandledrejection', e => showError((e.reason && (e.rea
   { const pl = await store.loadProfiles(); S.profilesOk = pl !== null; S.profiles = pl || []; }
   step('');
   // for the browser tests, on localhost ?dev only: the state and the card functions
-  if (location.hostname === 'localhost' && /dev/.test(location.search)) Object.assign(window.__ct ||= {}, { convRecSync, convBad, punRun, punPick, punDue, punState, convPoolNow, ensureConvOk, convRec, convPick: punPick, finishCourse, convertCandidates, swapRun, swapMig, weakSpots, swapBuilt, swapPoolNow, swapPick, swapDue, swapState, bcCounts, bcPick, bcDue, bcPoolNow, drillState, S, CD, TREES, activeTrees, regOf, cardsOf, treeDue, nowCtx, daily, learnBlock, newMovesLeft, pieceItem, treeNext, PL, paceStart, paceStop, dayHours });
+  if (location.hostname === 'localhost' && /dev/.test(location.search)) Object.assign(window.__ct ||= {}, { lessonFinish, lessonDue, punServes, positionCandidates, convRecSync, convBad, punRun, punPick, punDue, punState, convPoolNow, ensureConvOk, convRec, convPick: punPick, finishCourse, convertCandidates, swapRun, swapMig, weakSpots, swapBuilt, swapPoolNow, swapPick, swapDue, swapState, bcCounts, bcPick, bcDue, bcPoolNow, drillState, S, CD, TREES, activeTrees, regOf, cardsOf, treeDue, nowCtx, daily, learnBlock, newMovesLeft, pieceItem, treeNext, PL, paceStart, paceStop, dayHours });
   if (!USER) await decideUser();
-  ensureConvOk().catch(() => {}); // drill D's cached lines: loaded once, so Today and the weak spots know the pool
+  await ensureConvOk().catch(() => {}); // drill D's cached lines: loaded once before the first screen, so Today, the weak spots and the missed positions agree on what drill D serves
   if (!USER && S.loadError) { try { USER = localStorage.getItem('ccUser:' + store.currentProfile()) || OWNER; } catch (e) { USER = OWNER; } applyRep(); if (SEEDS[USER] && !S.seedCount) await loadSeed(); }
   if (!USER) await setupScreen();
   window.addEventListener('hashchange', route);

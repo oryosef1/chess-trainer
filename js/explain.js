@@ -1,6 +1,6 @@
 // Turns checked facts into short sentences. Every sentence states a computed fact.
 import { Chess } from '../lib/chess.js';
-import { PIECE_NAME, fensOf, uciToSan, pvToSan, pvLoss, pvGain, tacticOf, attacksFrom, seeGain, winFor } from './core.js';
+import { PIECE_NAME, goodMoves, fensOf, uciToSan, pvToSan, pvLoss, pvGain, tacticOf, attacksFrom, seeGain, winFor } from './core.js';
 import { swapOf } from './see.js';
 import { verify } from './swap.js';
 import { T as ST, swapReview, swapExplain } from './swaptext.js';
@@ -156,7 +156,9 @@ export function explain(g, e) {
   let looseLine = false;
   if (e.oppJustBlundered && e.ply > 0 && g.uci[e.ply - 1]) {
     const lo = looseOf(fenBefore, g.uci[e.ply - 1], e.best);
-    if (lo) { out.lines.push((looseFree(lo) ? CT.looseLine : CT.looseLineHalf)(lo.piece, lo.square, lo.san)); out.punD = true; looseLine = true; }
+    // only when the capture is the best move or an accepted one: else the line would point away from the answer
+    const acc = new Set([e.best, ...goodMoves(before, me)].filter(Boolean).map(u => u.slice(0, 4)));
+    if (lo && acc.has(lo.uci.slice(0, 4))) { out.lines.push((looseFree(lo) ? CT.looseLine : CT.looseLineHalf)(lo.piece, lo.square, lo.san, lo.net)); out.punD = true; looseLine = true; }
   }
   // Count the swap (docs/specs/2026-12-16-safe-captures.md): his own capture and the retake. A miscount or an even trade says the swap, never "hung a piece".
   let kind = e.kind, swapS = null;

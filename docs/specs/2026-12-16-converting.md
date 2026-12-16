@@ -228,3 +228,11 @@ and 70% or better accepted, from the same `conv-ok.json` and live MultiPV path. 
 3 safe moves, 20% have exactly one; 9% false alarms. Needs the same verification and a place in the day after drill D has run for a
 few weeks. Also later: a rebalanced `Trade or keep?` (15 of 71 are "keep"; about 30 more expected from 380 candidates), a Me page card,
 a conversion line in the key moments.
+
+## Deviations decided at build (2026-12-16)
+
+- **Judging an answer is X + 2, accepting is X.** `acceptedOf` (the set of moves the drill lists as accepted, and the set the verification measures: a control's set must be at most half the legal moves) uses X = 5. `judgeMove` (whether a played move is right) accepts a *listed* move within X + 2 = 7 of the top, as a margin for the noise of a live ~4 s search against the depth-22 file; an unlisted move is wrong. Both are in `js/conv.js` and covered by `tests/conv.test.mjs` ("accepted rule"). The 55% floor applies only once the best move is at least 55%.
+- **Live search budget** is about 4 s at the device's measured speed on every device (`min(budget('deep'), speed x 4)`, floor 700000 nodes); the limit stays 8 s. An item fails its live check twice before it is blacklisted (`S.meta.convFail`, then `convBad`).
+- **A punishable position goes to drill D or stays a missed position** (`servedByDrill`): the 22 events the engine pass dropped stay in `positionCandidates`.
+- **`daily().punNew`** is set when the first new item is graded, not when the session opens.
+- **Old lessons.** `l-ctrades` and `l-simplify` are marked `retired` when `finish` is completed; they were never due once out of `LESSONS`.

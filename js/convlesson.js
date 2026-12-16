@@ -21,7 +21,7 @@ export function convLessonSteps(data, { simplifyHint = T.simplifyAsk } = {}) {
       const best = e.accept[0], title = T.exTitle(k + 1, list.length);
       // the sentence about the idea: a loose piece is found on the board; the others are fixed sentences checked by tools/make_conv_lesson.py
       const lo = e.idea === 1 && e.prevUci ? looseOf(e.fen, e.prevUci, uciOf(e.fen, best.san)) : null;
-      const note = lo ? (looseFree(lo) ? T.looseLine : T.looseLineHalf)(lo.piece, lo.square, lo.san) : T.exNote[e.key];
+      const note = lo ? (looseFree(lo) ? T.looseLine : T.looseLineHalf)(lo.piece, lo.square, lo.san, lo.net) : T.exNote[e.key];
       const why = [T.exBest(best.san, Math.round(best.win)), T.exPlayed(e.played, Math.round(e.playedWin)), ...(e.refute && e.refute.length ? [T.exRefute(e.played, e.refute.join(' '))] : []), ...(e.many ? [T.exMany(e.many)] : []), ...(note ? [note] : [])];
       steps.push({ t: 'find', fen: e.fen, me: e.me, title, text: [T.exFrom(e.moveNo, e.me)], ask: e.idea === 1 ? T.exFindPunish(e.prev) : T.exFind,
         accept: e.accept.map(a => a.san), why: note ? [note] : [T.exBest(best.san, Math.round(best.win))], hint: T.exHint, hintSq: [] });

@@ -18,7 +18,7 @@ export const T = {
   wrongTempt: san => `${san} is the tempting capture, and it is not the move.`,
   answerIs: san => `The punishment: ${san}.`,
   looseFree: (piece, sq, san) => `His last move left the ${name(piece)} on ${sq} loose: ${san} wins it.`,
-  looseHalf: (piece, sq, san) => `His last move left the ${name(piece)} on ${sq} short of defenders: ${san} comes out ahead in the exchange.`,
+  looseHalf: (piece, sq, san, net) => `His last move lets you win material on ${sq}: ${san} comes out ${net} point${net === 1 ? '' : 's'} ahead in the exchange.`,
   isCapture: san => `The punishment is a capture: ${san}. After his mistake, look at your captures.`,
   isCheck: san => `The punishment is a check: ${san}. After his mistake, look at your checks first.`,
   isQuiet: san => `The punishment is a quiet move: ${san}. Not every punishment is a capture or a check.`,
@@ -39,25 +39,25 @@ export const T = {
   skipped: 'This position could not be checked in time, so it is skipped for now.',
   // the weak spot and Today
   weak: 'You miss his mistakes', weakWhy: (n, g) => `${n} times in your last ${g} games he made a mistake and you did not punish it.`,
-  weakLabel: 'Punish his mistake', weakUnit: 'positions from your games',
+  weakLabel: 'Punish his mistake: his blunders in your games', weakUnit: 'positions from your games',
   lesson: 'Finishing a won game', lessonSub: 'Punish mistakes, stop counterplay, win safely', lessonTrack: 'Converting', lessonRow: 'Lesson: Finishing a won game',
   // the game review
   looseLine: (piece, sq, san) => `His last move left the ${name(piece)} on ${sq} loose: ${san} wins it.`,
-  looseLineHalf: (piece, sq, san) => `His last move left the ${name(piece)} on ${sq} short of defenders: ${san} comes out ahead in the exchange.`,
+  looseLineHalf: (piece, sq, san, net) => `His last move lets you win material on ${sq}: ${san} comes out ${net} point${net === 1 ? '' : 's'} ahead in the exchange.`,
   finds: 'Punish his mistake finds it.',
   // the hold goal
   holdTitle: 'Hold the won position', holdTile: 'Hold the won position',
   holdHero: 'Each position is from your games: you were clearly better, then the game slipped away. Keep your advantage for 10 moves without dropping below your floor.',
-  holdRule: 'Play your best moves, and keep your chances above the floor after every move.',
+  holdRule: 'Play your best moves, and keep your chances above the floor after every move.', holdWas: n => `You were +${n} here in the game.`,
   holdNote: (start, floor) => `You start at ${start}%. Keep your chances at ${floor}% or more for 10 of your moves. There is no takeback.`,
   holdMove: (k, floor) => `Move ${k} of 10 above your floor of ${floor}%.`,
-  holdFail: (w, floor, san) => `The advantage fell to ${w}%, below your floor of ${floor}%. Your last move was ${san}.`,
+  holdFail: (w, floor, san) => `Your chances fell to ${w}%, below your floor of ${floor}%. Your last move was ${san}.`,
   holdPass: 'You kept the win for 10 moves. This position counts as converted.',
   holdMore: 'Keep playing to finish it', holdMoreNote: 'Reach +6 or mate within 40 moves, and stay above your floor.',
   holdEndWin: 'You finished it.', holdEndLost: floor => `Your chances fell below your floor of ${floor}%.`,
   holdLimit: 'Forty moves and still not finished. The position stays converted.',
-  holdPrompt: 'Your move: keep the win', holdUnit: 'position from your games',
-  rookHero: 'Half of all endings are rook endings. Keep the win in the good ones, and hold the bad ones against full-strength Stockfish.',
+  holdPrompt: 'Keep the win', holdUnit: 'position from your games',
+  rookHero: 'Half of all endings have rooks on the board. Keep the win in the good ones, and hold the bad ones against full-strength Stockfish.',
   rookConvert: 'Keep the win for 10 moves', rookHold: 'Hold the rook ending',
   rookNote: 'You are better. Keep your advantage for 10 moves without dropping below your floor.',
   convertHero: 'Finish what you started',
@@ -108,13 +108,15 @@ export function allSamples() {
       case 'drillDnew': case 'drillDdue': case 'another': add(v(6)); break;
       case 'rating': add(v(1400)); break;
       case 'want': case 'rightPunish': case 'rightOther': case 'bestWas': case 'rightSound': case 'wrongMove': case 'wrongWeak': case 'wrongTempt': case 'answerIs': case 'isCapture': case 'isCheck': case 'isQuiet': case 'temptHead': case 'bestHere': case 'exFindPunish': add(v('Nxd4')); break;
-      case 'looseFree': case 'looseHalf': case 'looseLine': case 'looseLineHalf': for (const p of ['p', 'n', 'b', 'r', 'q']) add(v(p, 'd4', 'Bxd4')); break;
+      case 'looseFree': case 'looseLine': for (const p of ['p', 'n', 'b', 'r', 'q']) add(v(p, 'd4', 'Bxd4')); break;
+      case 'looseHalf': case 'looseLineHalf': add(v('n', 'd4', 'exd4', 1), v('n', 'd4', 'exd4', 2)); break;
       case 'lineWins': for (const n of [1, 2, 3, 5, 9]) add(v('Bxd4 exd4 Qxd4', n)); break;
       case 'yourMove': case 'yourMoveNow': case 'temptCost': case 'temptCostLow': add(v('Bg4', 92, 25)); break;
       case 'notMistake': case 'holdNote': case 'holdMove': add(v(84, 75)); break;
       case 'rightOf': add(v(3, 10)); break;
       case 'ratingMove': add(v(1412, 12), v(1388, -12)); break;
       case 'weakWhy': add(v(5, 40)); break;
+      case 'holdWas': add(v('5.4')); break;
       case 'holdFail': add(v(58, 67, 'Qh4')); break;
       case 'holdEndLost': add(v(67)); break;
       case 'exTitle': add(v(1, 2)); break;

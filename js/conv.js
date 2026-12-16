@@ -45,6 +45,12 @@ export function looseOf(fen, oppUci, preferUci = null) {
   if (best) delete best.key;
   return best;
 }
+// Does drill D serve this punish item? file = data/conv-ok.json ({ cov: Set of game ids it has seen, items }) or null; bad = ids that failed live checks twice;
+// hasRec = a cached record exists. An item of a game the file has seen but did not write was dropped by the verification; any other item is checked live, once.
+export function servedByDrill(it, { file = null, bad = [], hasRec = false } = {}) {
+  if (bad.includes(it.id)) return false;
+  return hasRec || !(file && file.cov && file.cov.has(it.gameId));
+}
 // does the capture win the piece outright (the exchange nets at least its value)?
 export const looseFree = lo => lo.net >= (val[lo.piece] || 99);
 // the legal captures of the piece the opponent just moved: [{ uci, san }]

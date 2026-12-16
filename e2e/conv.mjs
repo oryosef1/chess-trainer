@@ -213,7 +213,7 @@ export async function conv({ url, browser }) {
       { const t = await text(page);
         if (full) {
           check(/is not the punishment/.test(t) && /The punishment: /.test(t), tag('wrong: the answer is shown: ' + t.slice(0, 200).replace(/\n/g, ' ')));
-          check(/His last move left the .* on [a-h][1-8] (loose|short of defenders): /.test(t), tag('wrong: the loose sentence'));
+          check(/His last move (left the .* on [a-h][1-8] loose: |lets you win material on [a-h][1-8]: )/.test(t), tag('wrong: the loose sentence'));
           check(/In the game you played .*: your chances fell from \d+% to \d+%/.test(t), tag('wrong: the cost of his move'));
           check(/comes back at the end/.test(t), tag('wrong: says it comes back'));
         }
@@ -306,7 +306,7 @@ export async function conv({ url, browser }) {
 
       /* the game review: the loose-piece line on a missed and a hung event */
       const evs = await page.evaluate(async () => { const { looseOf } = await import('/js/conv.js'), { fensOf } = await import('/js/core.js'), S = window.__ct.S, out = {};
-        for (const g of S.games) for (const e of S.cls[g.id].events) { if (!e.oppJustBlundered || !(e.ply > 0)) continue; const lo = looseOf(fensOf(g)[e.ply], g.uci[e.ply - 1]); if (lo && !out[e.kind]) out[e.kind] = { rid: g.rid || g.id, ply: e.ply, san: lo.san }; }
+        for (const g of S.games) for (const e of S.cls[g.id].events) { if (!e.oppJustBlundered || !(e.ply > 0)) continue; const lo = looseOf(fensOf(g)[e.ply], g.uci[e.ply - 1], e.best); if (lo && lo.uci.slice(0, 4) === e.best.slice(0, 4) && !out[e.kind]) out[e.kind] = { rid: g.rid || g.id, ply: e.ply, san: lo.san }; }
         return out; });
       row.review = JSON.stringify(Object.keys(evs));
       check(!!evs.missed, tag('a missed event with a loose piece exists')); check(Object.keys(evs).some(k => k !== 'missed'), tag('an event of another kind with a loose piece exists: ' + Object.keys(evs)));
@@ -316,7 +316,7 @@ export async function conv({ url, browser }) {
         if (await page.$('#giveup')) {
           await page.click('#giveup'); await sleep(1500);
           const t = await text(page);
-          if (full) check(/His last move left the .* on [a-h][1-8] (loose|short of defenders): /.test(t) && /Punish his mistake finds it/.test(t), tag(`the review of a ${kind} event shows the loose-piece line: ` + t.slice(0, 260).replace(/\n/g, ' ')));
+          if (full) check(/His last move (left the .* on [a-h][1-8] loose: |lets you win material on [a-h][1-8]: )/.test(t) && /Punish his mistake finds it/.test(t), tag(`the review of a ${kind} event shows the loose-piece line: ` + t.slice(0, 260).replace(/\n/g, ' ')));
           if (full && kind === 'missed') check(!/was a mistake, and .* punishes it/.test(t), tag('the old missed sentence is skipped when the loose line is there'));
           check(!!(await page.$('#punprac')), tag('the review has the practise button'));
           await he(`review ${kind}`); await scroll(`review ${kind}`); if (full && kind === 'missed') { await page.evaluate(() => window.scrollTo(0, 0)); await shot(page, `conv-review-${sfx}`); }
@@ -335,6 +335,16 @@ export async function conv({ url, browser }) {
       if (full) check(/Punish his mistake: 6 due/.test(t2) && /Punish his mistake: \d+ new/.test(t2) && !/Lesson: Finishing a won game/.test(t2), tag('Today shows the due and new rows: ' + (t2.match(/Punish his mistake[^\n]*/g) || []).join(' | ')));
       check(order === 'loss,convlesson,pun,punnew,games,pos,reply', tag('the games block order (without the must-dos, which open the block): ' + order));
       await he('today'); await scroll('today'); if (full) { await page.evaluate(() => { const b = document.querySelector('[data-blk="games"]'); if (b) b.scrollIntoView({ block: 'center' }); }); await sleep(300); await shot(page, `conv-today-${sfx}`); }
+      { // the old lessons never come due as their own row, and finishing the new one retires them
+        const r = await page.evaluate(() => { const ct = window.__ct, S = ct.S, d = ct.localDate(); for (const id of ['ctrades', 'simplify']) S.deck['l-' + id] = { id: 'l-' + id, kind: 'lesson', lesson: id, due: d, step: 1, reps: 1, lapses: 0 };
+          const before = ct.lessonDue().map(L => L.id); return { before }; });
+        check(!r.before.includes('ctrades') && !r.before.includes('simplify'), tag('old lessons are not a due row: ' + r.before));
+        const r2 = await page.evaluate(() => { const ct = window.__ct, S = ct.S; delete S.deck['l-finish']; return null; }); void r2;
+        await go(page, 'lesson-finish', 1500); await waitFor(page, () => !!document.querySelector('#cnext'), 60000);
+        const r3 = await page.evaluate(async () => { const ct = window.__ct, S = ct.S; const L = { id: 'finish', name: 'x', practice: 'pundrill' }; ct.lessonFinish(L, 8, 8); return { retired: ['l-ctrades', 'l-simplify'].map(id => !!S.deck[id].retired), due: ct.lessonDue().map(x => x.id) }; });
+        check(r3.retired.every(Boolean) && !r3.due.includes('ctrades') && !r3.due.includes('simplify') && !r3.due.includes('finish'), tag('finishing retires the old lessons: ' + JSON.stringify(r3)));
+        await page.evaluate(() => { const S = window.__ct.S; delete S.deck['l-finish']; delete S.deck['l-ctrades']; delete S.deck['l-simplify']; });
+      }
       const ws = await page.evaluate(() => { const S = window.__ct.S; return { has: window.__ct.weakSpots().some(x => x.key === 'punish'), n: S.games.slice(0, 40).reduce((a, g) => a + S.cls[g.id].events.filter(e => e.oppJustBlundered && e.ply > 0).length, 0) }; });
       check(ws.n < 3 || ws.has, tag(`the weak spot shows with ${ws.n} events: ${ws.has}`));
       if (ws.has) {

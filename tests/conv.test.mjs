@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import { existsSync, readFileSync } from 'node:fs';
 import { Chess } from '../lib/chess.js';
 import { fensOf, classifyGame, winFor, cpOf } from '../js/core.js';
-import { looseOf, controlKind, punishItem, controlItem, controlCandidates, punishPool, convItemAt, acceptedOf, judgeMove, recordOk, holdFloor, holdStep, HOLD_MOVES, convStats, pickConv, convRating, legalCount, X } from '../js/conv.js';
+import { servedByDrill, looseOf, controlKind, punishItem, controlItem, controlCandidates, punishPool, convItemAt, acceptedOf, judgeMove, recordOk, holdFloor, holdStep, HOLD_MOVES, convStats, pickConv, convRating, legalCount, X } from '../js/conv.js';
 
 const read = f => JSON.parse(readFileSync(new URL(f, import.meta.url), 'utf8'));
 const BACKUP = process.env.CT_BACKUP && existsSync(process.env.CT_BACKUP) ? process.env.CT_BACKUP : null;
@@ -225,4 +225,26 @@ test('the lesson steps: five ideas in order, a find then a show per example, thr
   }
   assert.ok(longest <= Math.ceil(picks.length / 2), `the right answer is the longest in ${longest} of ${picks.length}`);
   assert.ok(!steps.some(s => (s.t === 'pick') && /ctrades|piece down/.test(s.q || '') && false));
+});
+
+/* ---- 7. a position goes to drill D or stays a missed position, never neither and never both ---- */
+test('servedByDrill: a dropped item of a seen game is not served (it stays a missed position); an unseen game or a kept item is; a failed one is not', () => {
+  const file = { cov: new Set(['seen']) };
+  assert.equal(servedByDrill({ id: 'pun-seen-9', gameId: 'seen' }, { file }), false, 'dropped by the verification');
+  assert.equal(servedByDrill({ id: 'pun-seen-9', gameId: 'seen' }, { file, hasRec: true }), true, 'kept by the file');
+  assert.equal(servedByDrill({ id: 'pun-new-9', gameId: 'new' }, { file }), true, 'a game the file has not seen is checked live');
+  assert.equal(servedByDrill({ id: 'pun-new-9', gameId: 'new' }, { file, bad: ['pun-new-9'] }), false, 'failed its live checks');
+  assert.equal(servedByDrill({ id: 'pun-new-9', gameId: 'new' }, { file: null }), true);
+});
+test('real data: every punish event is served by drill D or stays a missed-position candidate, exactly one of the two (the 28 the file dropped stay)', { skip: !BACKUP && 'CT_BACKUP not set' }, () => {
+  const seed = read('../data/games-seed.json'), have = new Set(seed.map(g => g.id)), games = [...seed, ...read(BACKUP).games.filter(g => !have.has(g.id) && g.ev)];
+  const ok = read('../data/conv-ok.json'), file = { cov: new Set(ok.games), items: ok.items };
+  let served = 0, stay = 0;
+  for (const g of games) for (const e of classifyGame(g).events) {
+    if (!e.oppJustBlundered || !(e.ply > 0)) continue;
+    const it = punishItem(g, e); if (!it) continue;
+    if (servedByDrill(it, { file, hasRec: !!file.items[it.id] })) served++; else stay++;
+  }
+  console.log(`# drill D serves ${served} punish events, ${stay} stay missed positions`);
+  assert.ok(stay >= 20 && served >= 84, `served ${served}, stay ${stay}`);
 });
