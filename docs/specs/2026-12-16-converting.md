@@ -1,6 +1,6 @@
 # Converting a winning position (Part 3, module 3), Step A
 
-Draft for Or's review (2026-12-16, revised after review). **Builds after module 2 has merged** (docs/specs/2026-12-16-safe-captures.md;
+Approved by Or on 2026-12-16 ("go"), revised after review. **Builds after module 2 has merged** (docs/specs/2026-12-16-safe-captures.md;
 its branch `~/ct-wt/swap` has `js/see.js` and the new `classifyGame` but has not wired app.js yet, so names marked "module 2" below
 are read from that spec and must be re-read from main at build time). It reuses `js/srs.js`, `js/courses.js`, `js/plan.js`,
 `drillRate` and the pool and session shape of drill A (`js/bc.js`, `bcPoolNow`, `bcRun`). It changes **no classification**:
