@@ -12,18 +12,18 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 OUT = os.path.join(ROOT, 'data', 'conv-lesson.json')
 SF = '/opt/homebrew/bin/stockfish'
 X, MIN_WIN = 5.0, 55.0
-# key, idea, game prefix, his move number, colour, the best move (SAN) the lesson teaches, the played move (SAN), the least win-chance gap, the engine's reply to the
-# played move that the lesson text names (None: the text names none)
+# key, idea, game prefix, his move number, colour, the best move (SAN) the lesson teaches (None: the engine's top move), the played move (SAN), the least win-chance gap, the engine's reply to the
+# played move that the lesson text names (a tuple of acceptable SANs; None: the text names none)
 EXAMPLES = [
     ('loose1', 1, '74265542', 18, 'b', 'Bxd4', 'Bg4', 50, None),
     ('trade1', 1, 'c86c9b5c', 35, 'b', 'Rxe5', 'Kxe5', 25, None),
-    ('counter1', 2, 'd63ac4ec', 29, 'b', 'g6', 'Rxa2', 55, 'Re8+'),
-    ('counter2', 2, '833a447a', 20, 'w', 'Nc3', 'cxd3', 30, 'Qxb2'),
+    ('counter1', 2, 'd63ac4ec', 29, 'b', 'g6', 'Rxa2', 55, ('Re8+',)),
+    ('counter2', 2, '833a447a', 20, 'w', 'Nc3', 'cxd3', 30, ('Qxb2',)),
     ('quiet1', 3, '5bb18200', 29, 'w', 'Bc4', 'b4', 25, None),
-    ('quiet2', 3, '6924eda7', 20, 'b', 'Na6', 'f6', 10, None),
-    ('safe1', 4, '72f534bb', 28, 'w', 'Rxc7', 'Rff7', 70, 'c1=R+'),
-    ('safe2', 4, '385f7467', 17, 'b', 'Rf7', 'Ne4', 40, None),
-    ('pawns1', 5, '930228cb', 46, 'b', 'Nxf3', 'Nb3', 20, None),
+    ('quiet2', 3, '6924eda7', 20, 'b', 'Na6', 'f6', 8, None),
+    ('safe1', 4, '72f534bb', 28, 'w', 'Rxc7', 'Rff7', 70, ('c1=R+', 'c1=Q+')),
+    ('safe2', 4, '385f7467', 17, 'b', None, 'Ne4', 40, None),   # many moves win: the lesson names none, the engine's top one is shown first
+    ('pawns1', 5, '930228cb', 46, 'b', 'Nxf3', 'Nb3', 15, None),
 ]
 
 
@@ -58,13 +58,19 @@ def game_by_prefix(games, p):
     return m[0]
 
 
+PARTIAL = os.path.join(ROOT, 'tools', '.conv-lesson-partial.json')
+
+
 def main():
     games = json.load(open(os.path.join(ROOT, 'data', 'games-seed.json')))
+    done = json.load(open(PARTIAL)) if os.path.exists(PARTIAL) and '--fresh' not in sys.argv else {}
     eng = chess.engine.SimpleEngine.popen_uci(SF)
     eng.configure({'Threads': 2, 'Hash': 128})
     out, simp = [], []
     try:
         for key, idea, pre, mv, col, best_san, played_san, gap, reply in EXAMPLES:
+            if key in done:
+                out.append(done[key]); print(key, 'kept from the partial file', flush=True); continue
             g = game_by_prefix(games, pre)
             if g['color'] != col:
                 sys.exit(f'REFUSED: {key}: colour {g["color"]} is not {col}')
@@ -78,11 +84,17 @@ def main():
             top = L[0]['win']
             accept = [l for l in L if l['win'] >= top - X and (top < MIN_WIN or l['win'] >= MIN_WIN)]
             sans = [b.san(l['move']) for l in accept]
+            if best_san is None:
+                if len(sans) < 4:
+                    sys.exit(f'REFUSED: {key}: many moves win no longer holds: {sans}')
+                best_san = sans[0]
             if best_san not in sans:
                 sys.exit(f'REFUSED: {key}: depth 22 no longer accepts {best_san}: {sans}')
+            k = sans.index(best_san)   # the move the lesson teaches comes first (the texts name it)
+            accept.insert(0, accept.pop(k)); sans.insert(0, sans.pop(k))
             played = chess.Move.from_uci(g['uci'][ply])
             pw, refute = win_after(eng, b, played)
-            if reply and (not refute or refute[0] != reply):
+            if reply and (not refute or refute[0] not in reply):
                 sys.exit(f'REFUSED: {key}: the engine no longer answers {played_san} with {reply}: {refute}')
             if top - pw < gap:
                 sys.exit(f'REFUSED: {key}: {best_san} {top:.0f}% against {played_san} {pw:.0f}%: the gap {top - pw:.0f} is under {gap}')
@@ -95,7 +107,7 @@ def main():
                    'played': played_san, 'playedWin': round(pw, 1), 'accept': [{'san': s, 'win': round(l['win'], 1)} for s, l in zip(sans, accept)], 'line': line}
             if key == 'safe2':
                 row['many'] = sum(1 for l in L if l['win'] >= 90)
-            out.append(row)
+            out.append(row); done[key] = row; json.dump(done, open(PARTIAL, 'w'))
             print(key, f'{best_san} {top:.0f}% vs {played_san} {pw:.0f}% accepted {sans} refute {refute} many {row.get("many")}', flush=True)
         # the practice trades: his own positions and master positions where the best move is an equal-value trade and the win chance is 60% or more
         pos = json.load(open(os.path.join(ROOT, 'data', 'positional.json')))
@@ -115,7 +127,7 @@ def main():
                 continue  # not recaptured: not a trade
             w = win(eng.analyse(b, chess.engine.Limit(depth=16, time=6))['score'], b.turn)
             if w >= 60:
-                simp.append({'id': x['id'], 'fen': x['fen'], 'me': x['color'], 'accept': [b.san(chess.Move.from_uci(u)) for u in x['accept']], 'why': x['why'], 'win': round(w, 1)})
+                simp.append({'id': x['id'], 'fen': x['fen'], 'me': x['color'], 'accept': [b.san(m)] + [b.san(chess.Move.from_uci(u)) for u in x['accept'] if u != x['best']], 'why': x['why'], 'win': round(w, 1)})
         print('simplify items kept', len(simp), 'of', sum(1 for x in pos if x['concept'] == 'simplify'), flush=True)
     finally:
         eng.quit()

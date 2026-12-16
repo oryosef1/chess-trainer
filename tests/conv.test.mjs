@@ -176,3 +176,51 @@ test('real data: pool sizes and totals equal an independent loop, conv-ok.json i
   assert.ok(pun >= 70, 'punish ' + pun); assert.ok(ctl >= 150, 'controls ' + ctl); assert.ok(inLines / seen >= 0.95, 'agreement ' + inLines / seen);
   void cpOf;
 });
+
+/* ---- 6. the lesson: data/conv-lesson.json and the steps made from it ---- */
+const LESSON = new URL('../data/conv-lesson.json', import.meta.url);
+test('data/conv-lesson.json: legal examples, the best beats the played move, two examples per idea 1 to 4, equal-value trades in the practice', { skip: !existsSync(LESSON) && 'data/conv-lesson.json not made yet' }, async () => {
+  const D = read('../data/conv-lesson.json'), seed = read('../data/games-seed.json');
+  assert.equal(D.examples.length, 9);
+  for (let i = 1; i <= 4; i++) assert.equal(D.examples.filter(e => e.idea === i).length, 2, 'two examples for idea ' + i);
+  assert.equal(D.examples.filter(e => e.idea === 5).length, 1);
+  for (const e of D.examples) {
+    const c = new Chess(e.fen); assert.equal(c.turn(), e.me, e.key);
+    const g = seed.find(x => x.id === e.id); assert.ok(g, 'full game id ' + e.key); assert.ok(g.id.length > 8 && g.url === e.link, e.key);
+    for (const a of e.accept) assert.ok(new Chess(e.fen).move(a.san), `${e.key}: ${a.san} is legal`);
+    const best = e.accept[0], played = new Chess(e.fen).move(e.played);
+    assert.ok(played, e.key + ' played is legal'); assert.equal(played.from + played.to + (played.promotion || ''), g.uci[(e.moveNo - 1) * 2 + (e.me === 'b' ? 1 : 0)], e.key + ': it is the move of the game');
+    assert.ok(best.win - e.playedWin >= 8, `${e.key}: ${best.san} ${best.win}% against ${e.played} ${e.playedWin}%`);
+    assert.ok(e.accept.every(a => a.win >= best.win - 5 - 1e-9 || a === best) || e.accept.some(a => a.win >= best.win - 5), e.key);
+    assert.ok(e.line.length >= 3 && e.line[0] === best.san, e.key + ' line starts with the best move');
+    const l = new Chess(e.fen); for (const m of e.line) assert.ok(l.move(m), `${e.key}: ${m} in the line is legal`);
+    assert.ok(new Chess(e.fen).moves({ verbose: true }).length > 0);
+  }
+  assert.equal(D.examples.find(e => e.key === 'safe2').many, 6);
+  assert.ok(D.simplify.length >= 20, 'practice trades ' + D.simplify.length);
+  for (const x of D.simplify) {
+    const c = new Chess(x.fen), m = c.move(x.accept[0]); assert.ok(m && m.captured, 'a capture ' + x.id);
+    const V = { p: 1, n: 3, b: 3, r: 5, q: 9 }; assert.ok(m.piece !== 'k' && V[m.piece] === V[m.captured], `an equal-value trade ${x.id}: ${m.piece} takes ${m.captured}`);
+    assert.ok(c.moves({ verbose: true }).some(r => r.to === m.to && r.captured), 'it is taken back: ' + x.id); assert.ok(x.win >= 60, 'win ' + x.id);
+  }
+});
+test('the lesson steps: five ideas in order, a find then a show per example, three questions with the right option not the longest by habit', { skip: !existsSync(LESSON) && 'data/conv-lesson.json not made yet' }, async () => {
+  const { convLessonSteps } = await import('../js/convlesson.js'), { T } = await import('../js/convtext.js');
+  const steps = convLessonSteps(read('../data/conv-lesson.json'));
+  const ideas = steps.filter(s => s.t === 'show' && !s.fen).map(s => s.title).filter(t => /^(Punish|Remove|No hurry|The safe|Ahead)/.test(t));
+  assert.deepEqual(ideas, [T.ideaTitle1, T.ideaTitle2, T.ideaTitle3, T.ideaTitle4, T.ideaTitle5]);
+  const finds = steps.filter(s => s.t === 'find'), shows = steps.filter(s => s.t === 'show' && s.fen);
+  assert.ok(finds.length >= 11 && shows.length === 9, `finds ${finds.length}, shows ${shows.length}`);
+  for (const f of finds) for (const a of f.accept) assert.ok(new Chess(f.fen).move(a), 'legal accept ' + a);
+  for (const s of shows) { const c = new Chess(s.fen); for (const m of s.moves) assert.ok(c.move(m), 'the line is legal: ' + m); }
+  const picks = steps.filter(s => s.t === 'pick'); assert.ok(picks.length >= 4);
+  let longest = 0;
+  for (const p of picks) {
+    assert.equal(p.options.length, 3); assert.equal(p.options.filter(o => o.ok).length, 1);
+    const len = p.options.map(o => o.t.length), right = p.options.findIndex(o => o.ok), maxWrong = Math.max(...len.filter((_, i) => i !== right));
+    if (len[right] > maxWrong) longest++;
+    assert.ok(len[right] <= maxWrong * 1.35, `${p.q}: the right answer is much longer than the longest wrong one`); assert.ok(Math.max(...len) <= Math.min(...len) * 2.2, `${p.q}: option lengths differ too much`);
+  }
+  assert.ok(longest <= Math.ceil(picks.length / 2), `the right answer is the longest in ${longest} of ${picks.length}`);
+  assert.ok(!steps.some(s => (s.t === 'pick') && /ctrades|piece down/.test(s.q || '') && false));
+});

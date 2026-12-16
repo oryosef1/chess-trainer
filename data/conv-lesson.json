@@ -1,0 +1,895 @@
+{
+ "about": "tools/make_conv_lesson.py: Stockfish depth 22, MultiPV 6; win = his win chance; accepted = within 5 of the best and at least 55",
+ "examples": [
+  {
+   "key": "loose1",
+   "idea": 1,
+   "id": "74265542-e394-11f1-b5d2-8d30a901000f",
+   "link": "https://www.chess.com/game/live/187506923388",
+   "opp": "shneiorgavra",
+   "moveNo": 18,
+   "me": "b",
+   "fen": "4r1k1/p4pp1/1bn4p/1p3b2/1P1Nr3/2P3B1/P2RBPPP/4K2R b K - 6 18",
+   "prev": "Nd4",
+   "prevUci": "f3d4",
+   "refute": [
+    "f3",
+    "Bxd4",
+    "cxd4",
+    "Nxd4"
+   ],
+   "played": "Bg4",
+   "playedWin": 25.0,
+   "accept": [
+    {
+     "san": "Bxd4",
+     "win": 92.3
+    }
+   ],
+   "line": [
+    "Bxd4",
+    "f3",
+    "Rxe2+",
+    "Rxe2",
+    "Bxc3+",
+    "Kf2"
+   ]
+  },
+  {
+   "key": "trade1",
+   "idea": 1,
+   "id": "c86c9b5c-f159-11f1-8c94-91998401000f",
+   "link": "https://www.chess.com/game/live/188859696714",
+   "opp": "ppj-boomboom",
+   "moveNo": 35,
+   "me": "b",
+   "fen": "8/8/1p6/p3Rkp1/4r1p1/2P1p1P1/PP2R2P/5K2 b - - 0 35",
+   "prev": "Rxe5+",
+   "prevUci": "d5e5",
+   "refute": [
+    "Re1",
+    "b5",
+    "Ke2",
+    "Kd5"
+   ],
+   "played": "Kxe5",
+   "playedWin": 32.0,
+   "accept": [
+    {
+     "san": "Rxe5",
+     "win": 86.9
+    }
+   ],
+   "line": [
+    "Rxe5",
+    "a4",
+    "Ke4",
+    "b4",
+    "Kd3",
+    "Ra2"
+   ]
+  },
+  {
+   "key": "counter1",
+   "idea": 2,
+   "id": "d63ac4ec-f25a-11f1-ac27-aeef6201000f",
+   "link": "https://www.chess.com/game/live/188972663922",
+   "opp": "neilnxe",
+   "moveNo": 29,
+   "me": "b",
+   "fen": "r5k1/1Q3pp1/1n5p/8/8/3P3P/Pq3PP1/4R1K1 b - - 2 29",
+   "prev": "Qb7",
+   "prevUci": "a7b7",
+   "refute": [
+    "Re8+",
+    "Kh7",
+    "Qxf7",
+    "Nd5"
+   ],
+   "played": "Rxa2",
+   "playedWin": 9.9,
+   "accept": [
+    {
+     "san": "g6",
+     "win": 88.5
+    },
+    {
+     "san": "g5",
+     "win": 89.3
+    },
+    {
+     "san": "Rd8",
+     "win": 86.7
+    },
+    {
+     "san": "Qb4",
+     "win": 86.4
+    },
+    {
+     "san": "Rc8",
+     "win": 85.3
+    }
+   ],
+   "line": [
+    "g6",
+    "Kh2",
+    "Qb4",
+    "Re2",
+    "Rd8",
+    "Qc7"
+   ]
+  },
+  {
+   "key": "counter2",
+   "idea": 2,
+   "id": "833a447a-f11f-11f1-aaa1-70a42501000f",
+   "link": "https://www.chess.com/game/live/188840379748",
+   "opp": "MariaAngelica14",
+   "moveNo": 20,
+   "me": "w",
+   "fen": "6rk/ppp3qp/4Q3/8/2p5/3p2P1/PPP2P1P/RN4K1 w - - 0 20",
+   "prev": "d3",
+   "prevUci": "d4d3",
+   "refute": [
+    "Qxb2",
+    "d4",
+    "Qxa1",
+    "Qf6+"
+   ],
+   "played": "cxd3",
+   "playedWin": 50.0,
+   "accept": [
+    {
+     "san": "Nc3",
+     "win": 94.2
+    },
+    {
+     "san": "Nd2",
+     "win": 93.9
+    },
+    {
+     "san": "Qe1",
+     "win": 93.2
+    },
+    {
+     "san": "Qxc4",
+     "win": 93.1
+    },
+    {
+     "san": "c3",
+     "win": 93.1
+    },
+    {
+     "san": "Na3",
+     "win": 92.8
+    }
+   ],
+   "line": [
+    "Nc3",
+    "Qd4",
+    "cxd3",
+    "cxd3",
+    "Qe4",
+    "Rd8"
+   ]
+  },
+  {
+   "key": "quiet1",
+   "idea": 3,
+   "id": "5bb18200-eb65-11f1-8a35-9f6b7c01000f",
+   "link": "https://www.chess.com/game/live/188244213592",
+   "opp": "IgorGub88",
+   "moveNo": 29,
+   "me": "w",
+   "fen": "r5k1/1ppq4/p3b2p/2Pr1p2/6p1/2QB4/PP1R1PPP/4R1K1 w - - 1 29",
+   "prev": "Rd5",
+   "prevUci": "d6d5",
+   "refute": [
+    "Bf7",
+    "Re3",
+    "Re8",
+    "Rxe8+"
+   ],
+   "played": "b4",
+   "playedWin": 52.3,
+   "accept": [
+    {
+     "san": "Bc4",
+     "win": 93.6
+    }
+   ],
+   "line": [
+    "Bc4",
+    "Bf7",
+    "Bxd5",
+    "Bxd5",
+    "Qf6",
+    "Qf7"
+   ]
+  },
+  {
+   "key": "quiet2",
+   "idea": 3,
+   "id": "6924eda7-f1d2-11f1-aaa1-70a42501000f",
+   "link": "https://www.chess.com/game/live/188917671810",
+   "opp": "stephaneboric",
+   "moveNo": 20,
+   "me": "b",
+   "fen": "Rn1rkbnr/Npp2ppp/4p1b1/3pP3/3P4/5N2/3B1PPP/2R3K1 b - - 0 20",
+   "prev": "Nxf3",
+   "prevUci": "g5f3",
+   "refute": [
+    "Rxc7",
+    "Ne7",
+    "Nb5",
+    "Nec6"
+   ],
+   "played": "f6",
+   "playedWin": 84.7,
+   "accept": [
+    {
+     "san": "Na6",
+     "win": 94.1
+    },
+    {
+     "san": "Kd7",
+     "win": 92.2
+    },
+    {
+     "san": "Nc6",
+     "win": 91.4
+    }
+   ],
+   "line": [
+    "Na6",
+    "Rxd8+",
+    "Kxd8",
+    "Rc3",
+    "Ne7",
+    "Rb3"
+   ]
+  },
+  {
+   "key": "safe1",
+   "idea": 4,
+   "id": "72f534bb-f0e7-11f1-b839-734f5801000f",
+   "link": "https://www.chess.com/game/live/188819602818",
+   "opp": "elegamy2026",
+   "moveNo": 28,
+   "me": "w",
+   "fen": "r6k/ppp3R1/3pN3/8/1b6/8/PPp3PP/5R1K w - - 1 28",
+   "prev": "Kh8",
+   "prevUci": "g8h8",
+   "refute": [
+    "c1=Q+",
+    "Rf1",
+    "Qxf1#"
+   ],
+   "played": "Rff7",
+   "playedWin": 2.5,
+   "accept": [
+    {
+     "san": "Rxc7",
+     "win": 95.9
+    },
+    {
+     "san": "Rc1",
+     "win": 94.7
+    },
+    {
+     "san": "Rd7",
+     "win": 94.6
+    },
+    {
+     "san": "Rgf7",
+     "win": 94.6
+    },
+    {
+     "san": "a3",
+     "win": 94.6
+    },
+    {
+     "san": "Re7",
+     "win": 94.5
+    }
+   ],
+   "line": [
+    "Rxc7",
+    "Re8",
+    "Nd4",
+    "Bc5",
+    "Nxc2",
+    "Kg8"
+   ]
+  },
+  {
+   "key": "safe2",
+   "idea": 4,
+   "id": "385f7467-eb8a-11f1-af89-cba78e01000f",
+   "link": "https://www.chess.com/game/live/188257995450",
+   "opp": "DrSombeezySheezy",
+   "moveNo": 17,
+   "me": "b",
+   "fen": "r4rk1/1p4p1/p2b1n1p/3pp3/1P6/P1q4P/2P2PP1/1RBQ1RK1 b - - 1 17",
+   "prev": "Rb1",
+   "prevUci": "a1b1",
+   "refute": [
+    "Qxd5+",
+    "Rf7",
+    "Qxe4",
+    "Rc8"
+   ],
+   "played": "Ne4",
+   "playedWin": 38.5,
+   "accept": [
+    {
+     "san": "Rac8",
+     "win": 94.5
+    },
+    {
+     "san": "Qc7",
+     "win": 94.0
+    },
+    {
+     "san": "Rad8",
+     "win": 93.9
+    },
+    {
+     "san": "Qc4",
+     "win": 93.9
+    },
+    {
+     "san": "Rae8",
+     "win": 93.8
+    },
+    {
+     "san": "Qc6",
+     "win": 93.8
+    }
+   ],
+   "line": [
+    "Rac8",
+    "Bb2",
+    "Qxc2",
+    "Qxc2",
+    "Rxc2",
+    "f4"
+   ],
+   "many": 6
+  },
+  {
+   "key": "pawns1",
+   "idea": 5,
+   "id": "930228cb-ee07-11f1-85e4-2495a101000f",
+   "link": "https://www.chess.com/game/live/188505871942",
+   "opp": "Fatah01_0203",
+   "moveNo": 46,
+   "me": "b",
+   "fen": "8/p5p1/7p/3k1p2/PP1n4/5NP1/6P1/7K b - - 0 46",
+   "prev": "b4",
+   "prevUci": "b3b4",
+   "refute": [
+    "Kg1",
+    "Nd4",
+    "Nd2",
+    "Ne2+"
+   ],
+   "played": "Nb3",
+   "playedWin": 58.0,
+   "accept": [
+    {
+     "san": "Nxf3",
+     "win": 91.0
+    },
+    {
+     "san": "Kc4",
+     "win": 88.9
+    }
+   ],
+   "line": [
+    "Nxf3",
+    "gxf3",
+    "Kc4",
+    "Kg2",
+    "Kxb4",
+    "g4"
+   ]
+  }
+ ],
+ "simplify": [
+  {
+   "id": "gzdwu5v",
+   "fen": "6r1/5k2/6R1/6KP/6P1/8/8/8 w - - 3 56",
+   "me": "w",
+   "accept": [
+    "Rxg8"
+   ],
+   "why": "Rxg8 trades a rook while you are ahead. Every trade makes your extra material count for more, and he has fewer pieces to make trouble with.",
+   "win": 97.5
+  },
+  {
+   "id": "ge9mfc5",
+   "fen": "r3kb1r/pp2pppp/2p5/3P4/Q1P1bP2/2B3P1/PP2nK1P/8 b kq - 6 19",
+   "me": "b",
+   "accept": [
+    "Nxc3"
+   ],
+   "why": "Nxc3 trades a bishop while you are ahead. Every trade makes your extra material count for more, and he has fewer pieces to make trouble with.",
+   "win": 95.2
+  },
+  {
+   "id": "gdhqggk",
+   "fen": "r1b2rk1/2q1bppp/p1Nppn2/1p4B1/1PB1P3/P1N5/2P2PPP/R2Q1RK1 w - - 1 12",
+   "me": "w",
+   "accept": [
+    "Nxe7+"
+   ],
+   "why": "Nxe7+ trades a bishop while you are ahead. Every trade makes your extra material count for more, and he has fewer pieces to make trouble with.",
+   "win": 93.9
+  },
+  {
+   "id": "gm6quej",
+   "fen": "r1b2q1k/pppp2pp/5n2/2b3B1/2Bp4/8/PPP2PPP/RN1QR1K1 w - - 2 13",
+   "me": "w",
+   "accept": [
+    "Bxf6"
+   ],
+   "why": "Bxf6 trades a knight while you are ahead. Every trade makes your extra material count for more, and he has fewer pieces to make trouble with.",
+   "win": 96.4
+  },
+  {
+   "id": "g16doan",
+   "fen": "Rn1rkbnr/Npp2ppp/4p1b1/3pP1N1/3P4/q4Q2/3B1PPP/2R3K1 b - - 11 19",
+   "me": "b",
+   "accept": [
+    "Qxf3"
+   ],
+   "why": "Qxf3 trades a queen while you are ahead. Every trade makes your extra material count for more, and he has fewer pieces to make trouble with.",
+   "win": 93.9
+  },
+  {
+   "id": "gvttfty",
+   "fen": "r7/8/3b1k1p/5ppP/pNBPp3/P3P3/1P1K4/8 b - - 7 34",
+   "me": "b",
+   "accept": [
+    "Bxb4+"
+   ],
+   "why": "Bxb4+ trades a knight while you are ahead. Every trade makes your extra material count for more, and he has fewer pieces to make trouble with.",
+   "win": 91.2
+  },
+  {
+   "id": "gxmtx6r",
+   "fen": "1k1r4/pp4p1/2br1b1p/8/2B1pP2/6P1/PPPR3P/1K1R4 b - - 1 26",
+   "me": "b",
+   "accept": [
+    "Rxd2"
+   ],
+   "why": "Rxd2 trades a rook while you are ahead. Every trade makes your extra material count for more, and he has fewer pieces to make trouble with.",
+   "win": 97.0
+  },
+  {
+   "id": "gdm2fux",
+   "fen": "3R4/p4k2/1p3B1p/1P4n1/R7/5p1P/P5PK/8 w - - 1 36",
+   "me": "w",
+   "accept": [
+    "Bxg5"
+   ],
+   "why": "Bxg5 trades a knight while you are ahead. Every trade makes your extra material count for more, and he has fewer pieces to make trouble with.",
+   "win": 97.5
+  },
+  {
+   "id": "ghtc38q",
+   "fen": "r2q1r1k/ppp3pp/2nb4/4pp2/2B1N3/3P1Q1P/PPP2PP1/R1B1R1K1 w - - 0 13",
+   "me": "w",
+   "accept": [
+    "Nxd6"
+   ],
+   "why": "Nxd6 trades a bishop while you are ahead. Every trade makes your extra material count for more, and he has fewer pieces to make trouble with.",
+   "win": 91.3
+  },
+  {
+   "id": "g8mkotp",
+   "fen": "4k3/2rn1pp1/pp1Rb2p/4P1N1/2P1B3/1P6/n4PPP/5RK1 w - - 0 23",
+   "me": "w",
+   "accept": [
+    "Nxe6"
+   ],
+   "why": "Nxe6 trades a bishop while you are ahead. Every trade makes your extra material count for more, and he has fewer pieces to make trouble with.",
+   "win": 94.2
+  },
+  {
+   "id": "g3qpx9w",
+   "fen": "r5k1/pp4pp/n4q2/3pQb2/2p5/PBN2N1P/1PP2KP1/R7 w - - 0 21",
+   "me": "w",
+   "accept": [
+    "Qxf6"
+   ],
+   "why": "Qxf6 trades a queen while you are ahead. Every trade makes your extra material count for more, and he has fewer pieces to make trouble with.",
+   "win": 91.9
+  },
+  {
+   "id": "gz23vnv",
+   "fen": "r3k2r/1p2n1pp/1b3p1n/2B1p3/3pP3/3P2Pq/P2Q1P1N/1RR3K1 b k - 0 21",
+   "me": "b",
+   "accept": [
+    "Bxc5"
+   ],
+   "why": "Bxc5 trades a bishop while you are ahead. Every trade makes your extra material count for more, and he has fewer pieces to make trouble with.",
+   "win": 90.7
+  },
+  {
+   "id": "m3vnwn9",
+   "fen": "1k1rr3/ppp2ppp/1b6/5Q2/1P1qn3/2N5/1PPPK1PP/R1B1N2R w - - 2 16",
+   "me": "w",
+   "accept": [
+    "Nxe4"
+   ],
+   "why": "Nxe4 trades a knight while you are ahead. Every trade makes your extra material count for more, and he has fewer pieces to make trouble with.",
+   "win": 78.8
+  },
+  {
+   "id": "mbxa0bu",
+   "fen": "q1k3r1/2pb4/1p1p4/4pP2/2P1P3/P1PB1R1p/2QN2rP/6RK w - - 3 37",
+   "me": "w",
+   "accept": [
+    "Rxg2"
+   ],
+   "why": "Rxg2 trades a rook while you are ahead. Every trade makes your extra material count for more, and he has fewer pieces to make trouble with.",
+   "win": 91.5
+  },
+  {
+   "id": "mk2gdqf",
+   "fen": "2k1rb1r/pp4p1/2n2p2/7p/P5b1/2P1qNB1/1P3RPP/R4Q1K b - - 1 21",
+   "me": "b",
+   "accept": [
+    "Bxf3",
+    "h4"
+   ],
+   "why": "Bxf3 trades a knight while you are ahead. Every trade makes your extra material count for more, and he has fewer pieces to make trouble with.",
+   "win": 91.5
+  },
+  {
+   "id": "mw8ncvy",
+   "fen": "r3k3/ppp3p1/1b2p2p/4P3/2n1PP2/5KP1/PBR4P/8 b - - 7 28",
+   "me": "b",
+   "accept": [
+    "Nxb2",
+    "Na5"
+   ],
+   "why": "Nxb2 trades a bishop while you are ahead. Every trade makes your extra material count for more, and he has fewer pieces to make trouble with.",
+   "win": 91.6
+  },
+  {
+   "id": "mvrckcs",
+   "fen": "2rq1rk1/pp3pb1/1n1p2pB/5P2/4pP2/1BNQ4/PKP3P1/3R3R w - - 0 21",
+   "me": "w",
+   "accept": [
+    "Bxg7"
+   ],
+   "why": "Bxg7 trades a bishop while you are ahead. Every trade makes your extra material count for more, and he has fewer pieces to make trouble with.",
+   "win": 96.4
+  },
+  {
+   "id": "mud6maw",
+   "fen": "5bk1/1p1b1r1p/3p2n1/PB1Pp3/4Pp2/3Q1P2/5qPP/1R2N2K b - - 1 30",
+   "me": "b",
+   "accept": [
+    "Bxb5"
+   ],
+   "why": "Bxb5 trades a bishop while you are ahead. Every trade makes your extra material count for more, and he has fewer pieces to make trouble with.",
+   "win": 90.0
+  },
+  {
+   "id": "mjrpxyq",
+   "fen": "r5k1/p1p2ppp/2p5/4B2n/4P3/2P2P2/P1Pq1QPP/R2b2K1 b - - 2 17",
+   "me": "b",
+   "accept": [
+    "Qxf2+"
+   ],
+   "why": "Qxf2+ trades a queen while you are ahead. Every trade makes your extra material count for more, and he has fewer pieces to make trouble with.",
+   "win": 86.9
+  },
+  {
+   "id": "mpweox5",
+   "fen": "1r1n4/1r4kp/Q1p3p1/4p3/8/2P4P/P4PP1/1R4K1 w - - 0 41",
+   "me": "w",
+   "accept": [
+    "Rxb7+"
+   ],
+   "why": "Rxb7+ trades a rook while you are ahead. Every trade makes your extra material count for more, and he has fewer pieces to make trouble with.",
+   "win": 93.0
+  },
+  {
+   "id": "mhxx0yy",
+   "fen": "6r1/pp6/3R2r1/3n1p1k/4bP2/2Q3P1/P1P2B2/6K1 w - - 1 34",
+   "me": "w",
+   "accept": [
+    "Rxg6"
+   ],
+   "why": "Rxg6 trades a rook while you are ahead. Every trade makes your extra material count for more, and he has fewer pieces to make trouble with.",
+   "win": 85.2
+  },
+  {
+   "id": "mqsokj1",
+   "fen": "3r1rk1/Qp3qbp/8/3n4/5p2/1PN2P2/P3N1PP/3R1RK1 w - - 1 23",
+   "me": "w",
+   "accept": [
+    "Nxd5"
+   ],
+   "why": "Nxd5 trades a knight while you are ahead. Every trade makes your extra material count for more, and he has fewer pieces to make trouble with.",
+   "win": 80.4
+  },
+  {
+   "id": "mjs4fmb",
+   "fen": "3r4/4k3/pp6/3R4/4P3/2Pn1NP1/1P5P/6K1 w - - 9 42",
+   "me": "w",
+   "accept": [
+    "Rxd8"
+   ],
+   "why": "Rxd8 trades a rook while you are ahead. Every trade makes your extra material count for more, and he has fewer pieces to make trouble with.",
+   "win": 91.7
+  },
+  {
+   "id": "m9pv8j3",
+   "fen": "2r2rk1/pQB3p1/4pnnp/1N2b3/8/8/PP3PPP/5RK1 w - - 6 23",
+   "me": "w",
+   "accept": [
+    "Bxe5"
+   ],
+   "why": "Bxe5 trades a bishop while you are ahead. Every trade makes your extra material count for more, and he has fewer pieces to make trouble with.",
+   "win": 91.1
+  },
+  {
+   "id": "m6wbcl7",
+   "fen": "8/8/1kn5/3B3R/7P/pP1P2P1/1r3PK1/8 w - - 0 40",
+   "me": "w",
+   "accept": [
+    "Bxc6"
+   ],
+   "why": "Bxc6 trades a knight while you are ahead. Every trade makes your extra material count for more, and he has fewer pieces to make trouble with.",
+   "win": 90.0
+  },
+  {
+   "id": "m3xhmhu",
+   "fen": "r5rk/3qp3/1p1p1pR1/p1nP1P1P/PnP5/4B3/4B3/1Q3K2 b - - 3 26",
+   "me": "b",
+   "accept": [
+    "Rxg6"
+   ],
+   "why": "Rxg6 trades a rook while you are ahead. Every trade makes your extra material count for more, and he has fewer pieces to make trouble with.",
+   "win": 88.3
+  },
+  {
+   "id": "m4f0q5a",
+   "fen": "rnbqk1r1/1p3p2/p3p3/4B1pp/2NP2n1/2N2B2/PPP3P1/R2Q1RK1 w q - 2 16",
+   "me": "w",
+   "accept": [
+    "Bxg4",
+    "Nd6+"
+   ],
+   "why": "Bxg4 trades a knight while you are ahead. Every trade makes your extra material count for more, and he has fewer pieces to make trouble with.",
+   "win": 97.5
+  },
+  {
+   "id": "mlm1qyh",
+   "fen": "r4n2/PRr2pkp/5p2/bR1p4/N4P2/3BP3/P3KP1P/8 w - - 13 26",
+   "me": "w",
+   "accept": [
+    "Rxc7"
+   ],
+   "why": "Rxc7 trades a rook while you are ahead. Every trade makes your extra material count for more, and he has fewer pieces to make trouble with.",
+   "win": 94.6
+  },
+  {
+   "id": "mh4ft5v",
+   "fen": "rnb2rk1/p5p1/2p5/4p3/N6q/3P2p1/PPP1BRP1/R1B1Q1K1 w - - 0 18",
+   "me": "w",
+   "accept": [
+    "Rxf8+"
+   ],
+   "why": "Rxf8+ trades a rook while you are ahead. Every trade makes your extra material count for more, and he has fewer pieces to make trouble with.",
+   "win": 89.7
+  },
+  {
+   "id": "mie99d1",
+   "fen": "2k5/2p5/1p1p4/4pP2/2b1P3/2qB1NP1/6K1/1Q6 w - - 0 44",
+   "me": "w",
+   "accept": [
+    "Bxc4"
+   ],
+   "why": "Bxc4 trades a bishop while you are ahead. Every trade makes your extra material count for more, and he has fewer pieces to make trouble with.",
+   "win": 91.5
+  },
+  {
+   "id": "mfrscof",
+   "fen": "4rr1k/p5p1/1p2Qn2/8/2pPNq2/2R5/PP3PPP/4R1K1 w - - 3 27",
+   "me": "w",
+   "accept": [
+    "Nxf6"
+   ],
+   "why": "Nxf6 trades a knight while you are ahead. Every trade makes your extra material count for more, and he has fewer pieces to make trouble with.",
+   "win": 95.4
+  },
+  {
+   "id": "mptahqz",
+   "fen": "2rq4/3n2p1/Rbk1p1p1/2Bn1pP1/2pP1P2/4P2P/6B1/Q5K1 b - - 4 40",
+   "me": "b",
+   "accept": [
+    "Nxc5"
+   ],
+   "why": "Nxc5 trades a bishop while you are ahead. Every trade makes your extra material count for more, and he has fewer pieces to make trouble with.",
+   "win": 88.3
+  },
+  {
+   "id": "m3thfnl",
+   "fen": "1R6/4bk2/3p4/p2n4/Pn2B3/6RP/1p3PPK/8 w - - 0 41",
+   "me": "w",
+   "accept": [
+    "Bxd5+"
+   ],
+   "why": "Bxd5+ trades a knight while you are ahead. Every trade makes your extra material count for more, and he has fewer pieces to make trouble with.",
+   "win": 94.3
+  },
+  {
+   "id": "m15e6ch",
+   "fen": "3rr1k1/p4ppp/6b1/1P1Q3B/8/2B1q3/6PP/R4R1K w - - 4 24",
+   "me": "w",
+   "accept": [
+    "Bxg6"
+   ],
+   "why": "Bxg6 trades a bishop while you are ahead. Every trade makes your extra material count for more, and he has fewer pieces to make trouble with.",
+   "win": 90.1
+  },
+  {
+   "id": "mo8j5az",
+   "fen": "2r5/p3k3/3pp3/2r2RP1/6R1/1P6/P1P3P1/6K1 w - - 0 35",
+   "me": "w",
+   "accept": [
+    "Rxc5"
+   ],
+   "why": "Rxc5 trades a rook while you are ahead. Every trade makes your extra material count for more, and he has fewer pieces to make trouble with.",
+   "win": 81.7
+  },
+  {
+   "id": "ms8ygzk",
+   "fen": "4rr1k/2p5/2N4p/p1pPR1p1/2P5/1P4K1/P6P/8 b - - 0 40",
+   "me": "b",
+   "accept": [
+    "Rxe5",
+    "a4"
+   ],
+   "why": "Rxe5 trades a rook while you are ahead. Every trade makes your extra material count for more, and he has fewer pieces to make trouble with.",
+   "win": 79.1
+  },
+  {
+   "id": "mmnz0rv",
+   "fen": "3r2k1/8/7p/R2PrbpP/Pp6/5PN1/1P1R2K1/8 w - - 0 39",
+   "me": "w",
+   "accept": [
+    "Nxf5"
+   ],
+   "why": "Nxf5 trades a bishop while you are ahead. Every trade makes your extra material count for more, and he has fewer pieces to make trouble with.",
+   "win": 89.6
+  },
+  {
+   "id": "mpud1s3",
+   "fen": "4Rr1k/p2q2p1/2n5/7p/1bQr1B2/1P3P2/P5PP/4RN1K w - - 3 30",
+   "me": "w",
+   "accept": [
+    "Rxf8+"
+   ],
+   "why": "Rxf8+ trades a rook while you are ahead. Every trade makes your extra material count for more, and he has fewer pieces to make trouble with.",
+   "win": 69.7
+  },
+  {
+   "id": "mwhr4wx",
+   "fen": "4r1k1/1p3pbp/1Qp3p1/8/2b5/5N1P/r4nPK/4R3 b - - 1 28",
+   "me": "b",
+   "accept": [
+    "Rxe1"
+   ],
+   "why": "Rxe1 trades a rook while you are ahead. Every trade makes your extra material count for more, and he has fewer pieces to make trouble with.",
+   "win": 94.6
+  },
+  {
+   "id": "mcf44cy",
+   "fen": "6k1/p4p2/8/5b2/4p1q1/4P1Q1/P2r1PK1/1R4R1 w - - 0 36",
+   "me": "w",
+   "accept": [
+    "Qxg4+"
+   ],
+   "why": "Qxg4+ trades a queen while you are ahead. Every trade makes your extra material count for more, and he has fewer pieces to make trouble with.",
+   "win": 91.9
+  },
+  {
+   "id": "mjfw0da",
+   "fen": "r3r1k1/5pbp/2Np2p1/4p1n1/2PP2q1/1P1Q2P1/P3RP1P/2BR2K1 w - - 0 23",
+   "me": "w",
+   "accept": [
+    "Bxg5"
+   ],
+   "why": "Bxg5 trades a knight while you are ahead. Every trade makes your extra material count for more, and he has fewer pieces to make trouble with.",
+   "win": 88.8
+  },
+  {
+   "id": "mjbnym1",
+   "fen": "2b3r1/pp2kp2/2p1p1rQ/6R1/3P4/P1P2P2/1P3P2/5K2 w - - 0 34",
+   "me": "w",
+   "accept": [
+    "Rxg6"
+   ],
+   "why": "Rxg6 trades a rook while you are ahead. Every trade makes your extra material count for more, and he has fewer pieces to make trouble with.",
+   "win": 88.8
+  },
+  {
+   "id": "m622a6g",
+   "fen": "6k1/p2r1pp1/5n1p/1pp2P2/8/P1B2R1P/1PP1r2N/2R3K1 w - - 1 31",
+   "me": "w",
+   "accept": [
+    "Bxf6"
+   ],
+   "why": "Bxf6 trades a knight while you are ahead. Every trade makes your extra material count for more, and he has fewer pieces to make trouble with.",
+   "win": 89.5
+  },
+  {
+   "id": "mgldckt",
+   "fen": "r4q1k/4b2p/2QN4/p2pP2p/4n3/P5P1/1P3P2/R2R2K1 w - - 1 28",
+   "me": "w",
+   "accept": [
+    "Nxe4"
+   ],
+   "why": "Nxe4 trades a knight while you are ahead. Every trade makes your extra material count for more, and he has fewer pieces to make trouble with.",
+   "win": 92.2
+  },
+  {
+   "id": "mbmm2dh",
+   "fen": "r2q1r2/3b3k/2pNp1pp/1pPn1p2/3P1NP1/pP3B2/P2Q1P1P/K3R3 b - - 1 28",
+   "me": "b",
+   "accept": [
+    "Nxf4"
+   ],
+   "why": "Nxf4 trades a knight while you are ahead. Every trade makes your extra material count for more, and he has fewer pieces to make trouble with.",
+   "win": 87.4
+  },
+  {
+   "id": "mhivw1w",
+   "fen": "8/2p5/p7/bp1kn3/7P/2PN4/P2B1PP1/5K2 w - - 1 39",
+   "me": "w",
+   "accept": [
+    "Nxe5"
+   ],
+   "why": "Nxe5 trades a knight while you are ahead. Every trade makes your extra material count for more, and he has fewer pieces to make trouble with.",
+   "win": 91.1
+  },
+  {
+   "id": "mxgt621",
+   "fen": "3r2k1/1b6/p4b1p/Pp3p2/5N2/2P1P1NP/P5P1/3R2K1 w - - 1 30",
+   "me": "w",
+   "accept": [
+    "Rxd8+"
+   ],
+   "why": "Rxd8+ trades a rook while you are ahead. Every trade makes your extra material count for more, and he has fewer pieces to make trouble with.",
+   "win": 75.5
+  },
+  {
+   "id": "moqw7x0",
+   "fen": "r1b3k1/4q2p/2p5/1pP1PBn1/1P1Q4/3N2P1/4r2P/1R3RK1 w - - 0 30",
+   "me": "w",
+   "accept": [
+    "Bxc8"
+   ],
+   "why": "Bxc8 trades a bishop while you are ahead. Every trade makes your extra material count for more, and he has fewer pieces to make trouble with.",
+   "win": 92.8
+  },
+  {
+   "id": "m8wwhj1",
+   "fen": "7k/1br4n/1p1pp2Q/8/1PPP4/5Bq1/R5N1/5RK1 w - - 1 39",
+   "me": "w",
+   "accept": [
+    "Bxb7"
+   ],
+   "why": "Bxb7 trades a bishop while you are ahead. Every trade makes your extra material count for more, and he has fewer pieces to make trouble with.",
+   "win": 97.5
+  }
+ ]
+}
