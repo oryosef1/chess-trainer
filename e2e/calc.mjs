@@ -213,6 +213,24 @@ export async function calc({ url, browser }) {
         const blk = await page.$('[data-blk="calc"]');
         if (blk) { await blk.click(); await sleep(1500); check(await waitFor(page, () => /bcdrill/.test(location.hash) && !!document.body.dataset.bc, 8000), tag('starting the Calculation block opens drill A with the due items')); }
         else failures.push(tag('no Calculation block on Today'));
+        /* with nothing due: the lesson row first (once), then one new drill A session a day, in that order */
+        await page.evaluate(() => { const t = __ct.addDays(__ct.localDate(), 5); for (const d of Object.values(__ct.S.deck)) if (d.kind === 'bc') d.due = t; delete __ct.S.deck['l-bcheck']; __ct.daily().bcNew = false; });
+        await go(page, 'train', 600); await go(page, 'today', 1800);
+        const t2 = await text(page);
+        if (full) check(/Lesson: The blunder check/.test(t2) && /Is it safe\?: \d+ new/.test(t2) && !/Is it safe\?: \d+\s/.test(t2.replace(/Is it safe\?: \d+ new/, '')), tag('the Calculation block shows the lesson row and the new drill A row'));
+        const order = await page.evaluate(() => (__ct.lastPlan.blocks.find(b => b.id === 'calc') || { entries: [] }).entries.map(e => e.id).join(','));
+        check(order === 'calc,bc,bclesson,bcnew,calcnew', tag('the Calculation block order: ' + order));
+        await he('today lesson and new rows'); await scroll('today 2');
+        if (full) await shot(page, `today-calc-block2-${sfx}`);
+        await (await page.$('[data-blk="calc"]')).click(); await sleep(1200);
+        check(await page.evaluate(() => location.hash === '#lesson-bcheck'), tag('starting the block opens the lesson first'));
+        await page.evaluate(() => { __ct.S.deck['l-bcheck'] = { id: 'l-bcheck', kind: 'lesson', lesson: 'bcheck', due: __ct.addDays(__ct.localDate(), 3), step: 1, reps: 1, lapses: 0 }; });
+        await go(page, 'train', 600); await go(page, 'today', 1800);
+        await (await page.$('[data-blk="calc"]')).click(); await sleep(1500);
+        check(await waitFor(page, () => /bcdrill-new/.test(location.hash) && !!document.body.dataset.bc, 8000), tag('then it opens a new drill A session'));
+        check(await page.evaluate(() => !!__ct.daily().bcNew), tag('the new session is counted for today'));
+        await go(page, 'train', 600); await go(page, 'today', 1800);
+        check(!/new/.test((await text(page)).match(/Is it safe\?: [^\n]*/g)?.join(' ') || ''), tag('after that session the new row is gone for today'));
       }
       if (lang === 'he') check(await page.evaluate(() => document.documentElement.dir === 'rtl' || document.documentElement.classList.contains('rtl')), tag('Hebrew is right to left'));
       check(errs.list.length === 0, tag('console errors: ' + [...new Set(errs.list)].slice(0, 4).join(' | ')));

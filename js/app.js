@@ -519,6 +519,13 @@ const PLAN_INFO = {
 const MUST_AT = { missed: ['games', 'position', 1], hung: ['games', 'position', 1], ignored: ['games', 'position', 1], tactic: ['tactics', 'puzzle', 1], endgame: ['endgames', 'endgame', 1], slip: ['games', 'position', 3], fast: ['calc', 'calc', 1], clock: ['tactics', 'puzzle', 3], op: ['openings', 'card', 8] };
 // Calculation drill A ("bc"): its due items are counted here, in the Calculation block (cheap: no position is rebuilt)
 const bcDueCount = () => dueItems('bc').filter(d => S.byId[d.gameId]).length;
+// one new drill A session a day (10 items) while unseen items remain: from cheap data (the pool size is cached in S.meta after its first build)
+function bcNewCount() {
+  if (!S.games.length || daily().bcNew) return 0;
+  const c = S.meta.bcPoolN, seen = Object.values(S.deck).filter(x => x.kind === 'bc').length;
+  return c == null ? 10 : Math.max(0, Math.min(10, c - seen));
+}
+const bcLessonOpen = () => !!S.games.length && !S.deck['l-bcheck'];
 function vToday() {
   caroCheckGames(); surScanOnce();
   const dl = daily(), P = puzState();
@@ -543,7 +550,7 @@ function vToday() {
   const lsD = lessonDue(), lsPick = lsD[0] || lessonNext(), egD = egDue(), egPick = egD[0] || egNext();
   const queues = {
     openings: [...(hasRep() ? [{ id: 'cards', kind: 'card', n: oD, act: 'cards' }] : []), { id: 'sur', kind: 'card', n: sd, urgent: true, href: '#surprise' }, ...(hasRep() ? [{ id: 'new', kind: 'newmove', n: newT ? newLeft : 0, href: newT ? '#' + newT.route : '' }] : [])],
-    calc: [{ id: 'calc', kind: 'calc', n: dueItems('calc').length, act: 'calc' }, { id: 'bc', kind: 'bc', n: bcDueCount(), act: 'bc' }, { id: 'calcnew', kind: 'calc', open: true, act: 'calc' }],
+    calc: [{ id: 'calc', kind: 'calc', n: dueItems('calc').length, act: 'calc' }, { id: 'bc', kind: 'bc', n: bcDueCount(), act: 'bc' }, { id: 'bclesson', kind: 'calc', n: bcLessonOpen() ? 1 : 0, href: '#lesson-bcheck' }, { id: 'bcnew', kind: 'bc', n: bcNewCount(), act: 'bcnew' }, { id: 'calcnew', kind: 'calc', open: true, act: 'calc' }],
     tactics: [{ id: 'missed', kind: 'missed', n: pd, act: 'rev' }, { id: 'weak', kind: 'puzzle', n: v && !must.some(m => m.key === v.k) ? Math.max(0, 20 - pz) : 0, act: 'vil' }, { id: 'rating', kind: 'puzzle', open: true, act: 'puz' }],
     games: [{ id: 'loss', kind: 'review', n: unrev ? 1 : 0, urgent: true, first: true, href: unrev ? `#game-${unrev.rid}` : '' }, { id: 'games', kind: 'review', n: unrevGames.length, href: unrevGames[0] ? `#game-${unrevGames[0].rid}` : '' },
       { id: 'pos', kind: 'position', n: S.games.length ? dueP : 0, href: '#deck' }, { id: 'reply', kind: 'reply', n: rq, href: '#refute' }],
@@ -569,7 +576,7 @@ function vToday() {
     if (b.id === 'games' && n('loss')) sub.push(chip(`Review your last loss <span data-notr>· ${esc(unrev.opp)}</span>`, 'urg'));
     for (const e of b.entries) if (e.must && e.planned > 0) sub.push(chip(esc(e.label), 'mustc'));
     if (b.id === 'openings') { if (n('cards')) sub.push(chip(`Move cards: ${n('cards')}`)); if (n('sur')) sub.push(chip(`Surprises: ${n('sur')}`)); if (n('new')) sub.push(chip(`New moves: ${n('new')}`)); }
-    if (b.id === 'calc') { if (n('calc')) sub.push(chip(`Calculation due: ${n('calc')}`)); if (n('bc')) sub.push(chip(`Is it safe?: ${n('bc')}`)); if (opn('calcnew')) sub.push(chip('Long puzzles')); }
+    if (b.id === 'calc') { if (n('calc')) sub.push(chip(`Calculation due: ${n('calc')}`)); if (n('bc')) sub.push(chip(`Is it safe?: ${n('bc')}`)); if (n('bclesson')) sub.push(chip(T.lessonRow)); if (n('bcnew')) sub.push(chip(T.newRow(n('bcnew')))); if (opn('calcnew')) sub.push(chip('Long puzzles')); }
     if (b.id === 'tactics') { if (n('missed')) sub.push(chip(`Missed puzzles: ${n('missed')}`)); else if (!pd && (dl.missedRev || 0) > 0) sub.push(chip('Missed puzzles: done')); if (n('weak')) sub.push(chip(`Weak-spot puzzles: ${n('weak')}`)); if (opn('rating')) sub.push(chip('Puzzles at your level')); }
     if (b.id === 'games') { if (n('games')) sub.push(chip(`Games to review: ${n('games')}`)); if (n('pos')) sub.push(chip(`Missed positions: ${n('pos')}`)); if (n('reply')) sub.push(chip(`Find his reply: ${n('reply')}`)); }
     if (b.id === 'lesson') sub.push(lsD.length ? chip(`Lessons due: ${lsD.length}`) : chip(`New lesson: <span>${esc(lsPick.name)}</span>`));
@@ -644,7 +651,7 @@ function vToday() {
     const pref = S.meta.coachPrefs || {}, color = pref.color === 'w' || pref.color === 'b' ? pref.color : Math.random() < 0.5 ? 'w' : 'b';
     coachGame({ color, mode: 'exam', routine: pref.routine === 'on', clock: '900+10' });
   };
-  const bcPlanned = () => { const b = PLAN.blocks.find(x => x.id === 'calc'), e = b && b.entries.find(x => x.id === 'bc'); return !!e && e.planned > 0; };
+  const bcPlanned = () => { const b = PLAN.blocks.find(x => x.id === 'calc'); return !!b && b.entries.some(x => ['bc', 'bclesson', 'bcnew'].includes(x.id) && x.planned > 0); };
   const startAct = e => {
     if (e.href) return go(e.href.slice(1));
     const a = e.act;
@@ -655,6 +662,7 @@ function vToday() {
     if (a === 'puz') return drill({ title: 'Mixed puzzles', themes: null, n: 10, showTheme: false });
     if (a === 'calc') return calcSession(5, null, e.id === 'calc' && bcPlanned());  // due calc items first (only those, when drill A comes after them)
     if (a === 'bc') return go('bcdrill-due');
+    if (a === 'bcnew') return go('bcdrill-new');
     if (a === 'play') return play();
   };
   // a block starts its first entry that still has planned work (or any work, once its time is used: "Keep going"); then its open-ended one
@@ -3673,6 +3681,7 @@ function bcPoolNow() {
   if (bcCache && bcCache.key === key) return bcCache;
   const eventsOf = g => (S.cls[g.id] || {}).events || [];
   bcCache = { key, blunders: blunderPool(S.games, eventsOf), cands: safeCandidates(S.games, eventsOf), safe: new Map() };
+  const size = bcCache.blunders.length + bcCache.cands.length; if (S.meta.bcPoolN !== size) { S.meta.bcPoolN = size; saveMeta(); }
   return bcCache;
 }
 const bcSafeAt = c => { const P = bcPoolNow(), id = bcId(c.g.id, c.ply); if (Array.isArray(S.meta.bcNoTempt) && S.meta.bcNoTempt.includes(id)) return null; if (!P.safe.has(id)) P.safe.set(id, safeItem(c.g, c.ply)); return P.safe.get(id); };
@@ -3693,8 +3702,8 @@ function bcCounts() {
   return { due, blunders: P.blunders.length, safeCandidates: P.cands.length, pool: P.blunders.length + P.cands.length };
 }
 // n items: the due ones first, then new ones, half blunders and half safe (what exists, no padding)
-function bcPick(n) {
-  const P = bcPoolNow(), out = bcDue().slice(0, n), taken = new Set(out.map(x => x.id)), need = n - out.length;
+function bcPick(n, newOnly = false) {
+  const P = bcPoolNow(), out = newOnly ? [] : bcDue().slice(0, n), taken = new Set(out.map(x => x.id)), need = n - out.length;
   if (need <= 0) return out;
   const bl = shuffle(P.blunders.filter(x => !S.deck[x.id] && !taken.has(x.id))), cs = shuffle(P.cands.filter(c => !S.deck[bcId(c.g.id, c.ply)] && !taken.has(bcId(c.g.id, c.ply))));
   let b = bl.slice(0, Math.ceil(need / 2)); const s = [];
@@ -3715,7 +3724,8 @@ function bcGrade(it, ok, saidSafeOnBlunder) {
 }
 async function vBcDrill(mode) {
   setTab('train'); enterSession();
-  const due = mode === 'due' ? bcDue().slice(0, 10) : [], list = due.length ? due : bcPick(10);
+  if (mode === 'new') { daily().bcNew = true; saveMeta(); }
+  const due = mode === 'due' ? bcDue().slice(0, 10) : [], list = due.length ? due : bcPick(10, mode === 'new');
   if (!list.length) {
     view.innerHTML = `${topbar(T.drillA, { close: 'tr-calc' })}<section class="hero" style="margin-top:12px"><h2>${esc(S.games.length ? T.drillA : T.nothingYet)}</h2><p>${esc(S.games.length ? T.noneLeft : T.needGames)}</p></section>`;
     return;
@@ -3775,9 +3785,9 @@ function bcAsk(it, g, { header, replay, onGraded, onNext }) {
     } else {
       const tv = await bcTemptVerdict(g, it, fenAfter, me, sid); if (sid !== SID) return;
       $('#msg').textContent = ok ? T.safeRight : T.safeWrong;
-      if (tv) rows.push(T.tempt(F.temptSan, F.temptLabel), T.temptFails(F.temptSan, uciToSan(tv.fenT, tv.answer), Math.round(tv.winAfter)));
+      if (tv) rows.push(T.verdict(Math.round(winFor(g.ev[it.ply].l[0], me)), Math.round(winFor(g.ev[it.ply + 1].l[0], me))), T.temptStory(F.temptSan, F.temptLabel, uciToSan(tv.fenT, tv.answer), Math.round(tv.winAfter)));
       else rows.push(T.bestOnly(best));
-      rows.push(T.hold(Math.round(winFor(g.ev[it.ply].l[0], me)), Math.round(winFor(g.ev[it.ply + 1].l[0], me))), T.hisLine);
+      rows.push(T.hisLine);
     }
     if (!ok && !replay) rows.push(T.comesBack);
     $('#msg').className = 'msg ' + (ok ? 'ok' : 'bad');
@@ -4493,7 +4503,7 @@ async function vLessons() {
 function lessonExample(L) { const all = PZ.themeList(L.theme).slice().sort((a, b) => a.rating - b.rating); const short = all.filter(p => p.moves.length <= 4); return short[Math.min(3, short.length - 1)] || all[0]; }
 async function vLesson(id) {
   const L = LESSONS.find(x => x.id === id); if (!L) return go('lessons');
-  paceStart('lesson', 1);
+  paceStart(L.id === 'bcheck' ? 'calc' : 'lesson', 1); // the blunder check counts in the Calculation block
   if (L.build && L.id === 'bcheck') return vCourse(bcCourse(L));
   if (L.kind === 'course') return vCourse(L);
   if (L.kind === 'capture' || L.kind === 'threat') { view.innerHTML = `${topbar(L.name, { sub: L.track, close: 'lessons' })}<p class="soft" style="margin-top:12px">Loading…</p>`; return L.kind === 'capture' ? vCaptureLesson(L) : vThreatLesson(L); }
