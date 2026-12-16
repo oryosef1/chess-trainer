@@ -6,6 +6,8 @@ import * as TB from './tb.js';
 import { labelCounts, labelGame, accuracy, makeBook, LABV, OWN_BAD, TABLE, LABEL_SYM, LABEL_COLOR, keyMoments, reviewState, graphPoints, evShow, priceOfD5, openingName, LABELS } from './review.js';
 import { monthUrls, pickNew, analyseQuick, due as syncDue, relabelInChunks, splitSaved, exportable, savePendingGame } from './sync.js';
 import { T as RT, LABEL_EN } from './reviewtext.js';
+import { weekOf, weekAt, argOfKey, keyOfArg, weekGames, roastWeek, weekRows, labelsOf, labelsReady, compactLabels, primeLabels, dateText, MIN_GAMES, MOTIF } from './roast.js';
+import { stat as RSTAT } from './roasttext.js';
 import { classifyGame, recheckPlies, fensOf, goodMoves, uciToSan, pvToSan, winFor, resultScore, KINDS, nullMoveFen, PIECE_NAME, pvLoss, pvGain, evalText, attacksFrom, CLSV, wantGame } from './core.js';
 import { narrate, explain, explainBetter, lessBest } from './explain.js';
 import { PIECES } from './caro.js';
@@ -102,7 +104,8 @@ const GC = { tactics: '#f5a524', calc: '#4cb6f0', mine: '#f47a8a', endgames: '#a
 const ic = (name, color = 'var(--soft)', cls = '') => `<span class="ic ${cls}" style="--c:${color}" aria-hidden="true"><svg viewBox="0 0 24 24">${ICONS[name] || ''}</svg></span>`;
 
 /* ---------------- state ---------------- */
-const S = { games: [], queue: [], byId: {}, byRid: {}, cls: {}, labels: {}, openings: null, reviews: {}, deck: {}, cards: {}, meta: {}, imported: new Set(), seedCount: 0,
+const S = { games: [], queue: [], byId: {}, byRid: {}, cls: {}, labels: {}, labm: {}, openings: null, reviews: {}, deck: {}, cards: {}, meta: {}, imported: new Set(), seedCount: 0,
+  roast: { sync: false, popped: false }, // the weekly roast: has the first sync of this session finished, was the pop-up shown
   sync: { running: null, cur: null, pct: 0, line: null, err: null, errAt: 0, ready: null, fetching: false, fetchErr: null, skip: new Map() } };
 
 /* ---------------- settings (per device) ---------------- */
@@ -167,7 +170,7 @@ async function loadSeed() {
     if (have) {
       S.imported.delete(g.id);
       // a stored copy from before the deeper check takes the seed's deeper analysis
-      if (g.deep && !have.deep) { have.ev = g.ev; have.deep = g.deep; S.cls[have.id] = classifyGame(have); S.labels[have.id] = labelCounts(have); store.put('games', have.id, gameDoc(have)).catch(() => {}); }
+      if (g.deep && !have.deep) { have.ev = g.ev; have.deep = g.deep; S.cls[have.id] = classifyGame(have); setLabels(have); store.put('games', have.id, gameDoc(have)).catch(() => {}); }
       continue;
     }
     addGame(g, g.clsv === CLSV ? g.cls : undefined);
@@ -332,26 +335,32 @@ async function deepCheck(g, onStep = null, sid = null, { save = null, stale = nu
 // Labels (js/review.js): the counts per label, cached in S.labels[id] and stored with the game (lab, labv) so a start does not label every game again.
 // The cached counts are made without the book (the book only splits Best from Book); the review makes the full labels itself.
 // `lazy`: the label counts are not made now but later (relabelLater); until then they are all zero.
+// The labels of a game made once: the counts (S.labels) and the per-move codes (S.labm, kept with the game for the weekly roast). labm is only valid
+// while it belongs to the counts it was made with (a game labelled again elsewhere drops it from the stored document).
+function setLabels(g) {
+  const L = labelsOf(g); S.labels[g.id] = labelCounts(g, { labels: L }); S.labm[g.id] = { c: compactLabels(L), counts: S.labels[g.id] };
+}
+const labmOk = g => { const m = S.labm[g.id], l = S.labels[g.id]; return !!m && m.counts === l && !(l && l.lazy); };
 function addGame(g, cls, { lazy = false } = {}) {
   const rid = g.id.replace(/[^A-Za-z0-9]/g, '');
   Object.defineProperty(g, 'rid', { value: rid, enumerable: false, configurable: true });
   if (cls && g.cls) delete g.cls;
   S.games.push(g); S.byId[g.id] = g; S.byRid[rid] = g; S.cls[g.id] = cls || classifyGame(g);
-  if (g.lab && g.labv === LABV) S.labels[g.id] = g.lab;
+  if (g.lab && g.labv === LABV) { S.labels[g.id] = g.lab; if (typeof g.labm === 'string') S.labm[g.id] = { c: g.labm, counts: g.lab }; }
   else if (lazy) { S.labels[g.id] = { ...Object.fromEntries([...LABELS, 'blunders'].map(k => [k, 0])), opp: Object.fromEntries([...LABELS, 'blunders'].map(k => [k, 0])) }; Object.defineProperty(S.labels[g.id], 'lazy', { value: true }); }
-  else S.labels[g.id] = labelCounts(g);
-  delete g.lab; delete g.labv;
+  else setLabels(g);
+  delete g.lab; delete g.labv; delete g.labm;
 }
 // The one-time labelling of games stored before js/review.js (about 15-50 ms each): in idle slices after the first screen, each saved with its
 // labels; then the lists on screen are drawn again with the real counts. A game labelled meanwhile (opened, deepened) is left alone.
 function relabelLater(list) {
   relabelInChunks(list, g => {
     const l = S.labels[g.id]; if (S.byId[g.id] !== g || !l || !l.lazy) return;
-    S.labels[g.id] = labelCounts(g); store.put('games', g.id, gameDoc(g)).catch(() => {});
+    setLabels(g); store.put('games', g.id, gameDoc(g)).catch(() => {});
   }, { onDone: () => { if (list.length && ['today', 'games', 'me', 'progress'].includes(location.hash.slice(1) || 'today')) route(); } });
 }
 // The stored document of a game: the game, its classification and its label counts.
-const gameDoc = g => ({ ...g, cls: S.cls[g.id], clsv: CLSV, lab: S.labels[g.id], labv: LABV });
+const gameDoc = g => ({ ...g, cls: S.cls[g.id], clsv: CLSV, lab: S.labels[g.id], labv: LABV, ...(labmOk(g) ? { labm: S.labm[g.id].c } : {}) });
 // The one blunder number (Blunder plus Miss with a loss of 20 or more) for the games list, the week, the streak, the XP and the import message.
 const nBl = g => (S.labels[g.id] || {}).blunders || 0;
 // The book (his active trees and data/openings.json), for the labels in the review.
@@ -542,7 +551,7 @@ function route() {
   inSession = null; paceStop(0);
   cleanup();
   const h = location.hash.replace('#', '') || (S.meta.introDone ? 'today' : 'intro-1');
-  const TAB = { analysis: 'train', bcdrill: 'train', swapdrill: 'train', pundrill: 'train', bforce: 'train', lessons: 'train', lesson: 'train', caroline: 'openings', spar: 'openings', tr: 'train', vision: 'train', blind: 'train', week: 'me', rush: 'train', rookend: 'train', models: 'train', model: 'train', dtree: 'openings', dline: 'openings', dragon: 'openings', dragonline: 'openings', grtree: 'openings', grline: 'openings', trades: 'train', refute: 'train', convert: 'train', whiteline: 'openings', white: 'openings', play: 'train', endgames: 'train', eg: 'train', deck: 'train', boss: 'train', caro: 'openings', tactics: 'train', patterns: 'train', calc: 'train', trophies: 'me', fix: 'games', game: 'games', import: 'games', villains: 'me', progress: 'me', settings: 'me', surprise: 'openings', scout: 'openings', warmup: 'today', intro: 'today' };
+  const TAB = { analysis: 'train', bcdrill: 'train', swapdrill: 'train', pundrill: 'train', bforce: 'train', lessons: 'train', lesson: 'train', caroline: 'openings', spar: 'openings', tr: 'train', vision: 'train', blind: 'train', week: 'me', rush: 'train', roast: 'me', rookend: 'train', models: 'train', model: 'train', dtree: 'openings', dline: 'openings', dragon: 'openings', dragonline: 'openings', grtree: 'openings', grline: 'openings', trades: 'train', refute: 'train', convert: 'train', whiteline: 'openings', white: 'openings', play: 'train', endgames: 'train', eg: 'train', deck: 'train', boss: 'train', caro: 'openings', tactics: 'train', patterns: 'train', calc: 'train', trophies: 'me', fix: 'games', game: 'games', import: 'games', villains: 'me', progress: 'me', settings: 'me', surprise: 'openings', scout: 'openings', warmup: 'today', intro: 'today' };
   const tab = TAB[h.split('-')[0]] || h.split('-')[0];
   if (['today', 'train', 'openings', 'games', 'me'].includes(h)) { S.lastPage = h; S.fromPlan = false; }
   document.body.classList.toggle('norep', !hasRep());
@@ -551,11 +560,12 @@ function route() {
   const [name, ...args] = h.split('-');
   if (HOLD_ROUTES.includes(name)) holdEngine();
   if (NEW_FEATURES.includes(name) && !(S.meta.seenFeat || []).includes(name)) { S.meta.seenFeat = [...(S.meta.seenFeat || []), name]; saveMeta(); }
-  const views = { analysis: vAnalysis, lessons: vLessons, lesson: vLesson, caroline: vCaroLine, spar: vSpar, vision: vVision, blind: vBlind, week: vWeek, bcdrill: vBcDrill, swapdrill: vSwapDrill, pundrill: vPunDrill, bforce: vBForce, rush: vRush, rookend: vRookEnd, models: vModels, model: vModel, dtree: vDTree, dline: vWhiteLine, dragon: () => vTree(TREES.dragon), dragonline: vWhiteLine, grtree: () => vTree(TREES.gr), grline: vWhiteLine, trades: vTrades, refute: vRefute, convert: vConvert, whiteline: vWhiteLine, white: vWhite, play: vPlay, endgames: vEndgames, eg: vEg, calc: (id) => calcSession(5, id || null), me: vProgress, settings: vSettings, surprise: vSurprise, scout: vScout, warmup: vWarmup, tactics: vTrain, tr: vGroup, openings: vOpenings, patterns: vPatterns, today: vToday, intro: vIntro, games: vGames, game: vGame, fix: vFix, train: vTrain, deck: vDeck, boss: vBoss, caro: vCaro, villains: vVillains, trophies: vTrophies, progress: vProgress, import: vImport };
+  const views = { roast: vRoast, analysis: vAnalysis, lessons: vLessons, lesson: vLesson, caroline: vCaroLine, spar: vSpar, vision: vVision, blind: vBlind, week: vWeek, bcdrill: vBcDrill, swapdrill: vSwapDrill, pundrill: vPunDrill, bforce: vBForce, rush: vRush, rookend: vRookEnd, models: vModels, model: vModel, dtree: vDTree, dline: vWhiteLine, dragon: () => vTree(TREES.dragon), dragonline: vWhiteLine, grtree: () => vTree(TREES.gr), grline: vWhiteLine, trades: vTrades, refute: vRefute, convert: vConvert, whiteline: vWhiteLine, white: vWhite, play: vPlay, endgames: vEndgames, eg: vEg, calc: (id) => calcSession(5, id || null), me: vProgress, settings: vSettings, surprise: vSurprise, scout: vScout, warmup: vWarmup, tactics: vTrain, tr: vGroup, openings: vOpenings, patterns: vPatterns, today: vToday, intro: vIntro, games: vGames, game: vGame, fix: vFix, train: vTrain, deck: vDeck, boss: vBoss, caro: vCaro, villains: vVillains, trophies: vTrophies, progress: vProgress, import: vImport };
   if (!hasRep() && ['caro', 'white', 'dtree', 'caroline', 'whiteline', 'dline', 'dragon', 'dragonline', 'grtree', 'grline', 'spar', 'surprise'].includes(name)) vNoRep();
   else if (['caro', 'caroline', 'dragon', 'dragonline', 'grtree', 'grline', 'dtree', 'dline'].includes(name) && TREES[name.startsWith('dragon') ? 'dragon' : name.startsWith('gr') ? 'gr' : name.startsWith('caro') ? 'caro' : 'd'].off) go('openings');
   else (views[name] || vToday)(...args);
   window.scrollTo(0, 0);
+  roastCheck();
 }
 let skipPop = false;
 const go = h => {
@@ -3071,7 +3081,6 @@ function warmupChecklist(right, n) {
 const FOCUS_GAMES = 40;
 const fz = () => { const d = daily(); d.fz ||= {}; return d.fz; };
 const fzAdd = (key, n = 1) => { const f = fz(); f[key] = (f[key] || 0) + n; saveMeta(); };
-const MOTIF = t => /fork|double attack/.test(t || '') ? 'fork' : /discovered/.test(t || '') ? 'discovered' : /mate|mating/.test(t || '') ? 'mate' : 'other';
 const MOTIF_THEMES = { fork: ['fork'], discovered: ['discoveredAttack'], mate: ['backRankMate', 'mateIn2', 'kingsideAttack'] };
 const MOTIF_WORDS = { fork: 'forks', discovered: 'discovered attacks', mate: 'mating attacks', other: 'tactics' };
 function weakSpots() {
@@ -3127,8 +3136,9 @@ function weakSpots() {
   }
   return out.sort((a, b) => b.score - a.score);
 }
-const weekKey = () => { const d = new Date(); const day = (d.getDay() + 6) % 7; d.setDate(d.getDate() - day); return localDate(d.getTime()); };
-// this week's three weak spots: picked on Monday (or first visit of the week) and kept all week
+// the one week of the app (Sunday to Saturday, local time: js/roast.js weekOf): the weekly focus, the weeks bars and the weekly roast
+const weekKey = () => weekOf(Date.now()).key;
+// this week's three weak spots: picked on Sunday (or first visit of the week) and kept all week
 function focusSpots() {
   const all = weakSpots(); if (!all.length) return [];
   const f = S.meta.focus;
@@ -5928,9 +5938,9 @@ function ratingCard() {
     <svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" style="width:100%;height:90px;display:block;margin-top:6px" role="img" aria-label="Rapid rating over your last ${elo.length} games, from ${d30} to ${now}"><defs><linearGradient id="rg" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="var(--brand)" stop-opacity=".35"/><stop offset="1" stop-color="var(--brand)" stop-opacity="0"/></linearGradient></defs><polygon points="0,${H} ${pts} ${W},${H}" fill="url(#rg)"/><polyline points="${pts}" fill="none" stroke="var(--ok)" stroke-width="2.4" stroke-linejoin="round" vector-effect="non-scaling-stroke"/></svg>
     <p class="note" style="margin:4px 0 0">Low ${lo} · high ${hi}</p></section>`;
 }
-// blunders per game, week by week (Monday to Sunday), for the last 8 weeks with games
+// blunders per game, week by week (Sunday to Saturday), for the last 8 weeks with games
 function weeksCard() {
-  const wk = t => { const d = new Date(t * 1000); d.setHours(0, 0, 0, 0); d.setDate(d.getDate() - ((d.getDay() + 6) % 7)); return d.getTime(); };
+  const wk = t => weekOf(t * 1000).start;
   const by = new Map();
   for (const g of S.games) { const k = wk(g.end); const x = by.get(k) || { n: 0, bl: 0, pts: 0 }; x.n++; x.bl += nBl(g); x.pts += S.cls[g.id].score; by.set(k, x); }
   const rows = [...by.entries()].sort((a, b) => a[0] - b[0]).slice(-8);
@@ -5939,13 +5949,175 @@ function weeksCard() {
   const bars = rows.map(([k, x], i) => { const v = x.bl / x.n, h = Math.max(2, v / max * (H - 30)); return `<rect x="${(i * bw + bw * 0.2).toFixed(1)}" y="${(H - 18 - h).toFixed(1)}" width="${(bw * 0.6).toFixed(1)}" height="${h.toFixed(1)}" rx="3" fill="${i === rows.length - 1 ? 'var(--acc)' : 'var(--brand)'}"/><text x="${(i * bw + bw / 2).toFixed(1)}" y="${(H - 22 - h).toFixed(1)}" text-anchor="middle" font-size="10" fill="currentColor">${v.toFixed(1)}</text><text x="${(i * bw + bw / 2).toFixed(1)}" y="${H - 4}" text-anchor="middle" font-size="9" fill="currentColor" opacity=".6">${new Date(k).toLocaleDateString(undefined, { day: 'numeric', month: 'short' })}</text>`; }).join('');
   return `<section class="card"><h2>Blunders per game, by week</h2><div class="list" style="padding:12px 14px"><svg viewBox="0 0 ${W} ${H}" style="width:100%;height:130px;color:var(--ink)" role="img" aria-label="Blunders per game for the last ${rows.length} weeks">${bars}</svg><p class="note" style="margin:4px 0 0">Lower is better. This week (yellow): ${rows[rows.length - 1][1].n} games.</p></div></section>`;
 }
+/* ---- the weekly roast (docs/specs/2026-12-16-weekly-roast.md): story cards about the week's moves ---- */
+// The pop-up: once, the first time he opens the app after a week ended (the week before this one), when that week has 3 or more analysed games, the first
+// sync of the session has finished and no queued game ends in that week. In the browser tests (?dev, no database) only with &roast in the address.
+const roastOn = () => store.storageMode() === 'db' || /[?&]roast\b/.test(location.search);
+const MAIN_PAGES = ['today', 'train', 'openings', 'games', 'me'];
+function roastCheck() {
+  const R = S.roast;
+  if (!R.sync || R.popped || !roastOn() || S.loadError || !S.meta.introDone || !S.games.length || inSession) return;
+  if (!MAIN_PAGES.includes(location.hash.replace('#', '') || 'today')) return;
+  const prev = weekAt(weekOf(Date.now()).key, -1);
+  if ((S.meta.roastSeen || []).includes(prev.key)) { R.popped = true; return; }
+  if (weekGames(S.games, prev.key).filter(g => g.ev && !g.pending).length < MIN_GAMES) return;
+  if (S.queue.some(g => g.end * 1000 >= prev.start && g.end * 1000 < prev.end)) return; // a game of that week is still being analysed: not yet
+  R.popped = true; go('roast-' + argOfKey(prev.key)); // marked as seen when its cover is shown
+}
+function roastSeen(key) { const a = (S.meta.roastSeen ||= []); if (!a.includes(key)) { a.push(key); while (a.length > 20) a.shift(); saveMeta(); } }
+// what he did with it, for the last 12 weeks: { week, opened, seen (cards), fix (the button was tapped) }
+function roastLog(key, fn) {
+  const L = (S.meta.roastLog ||= []); let e = L.find(x => x.week === key);
+  if (!e) { e = { week: key, opened: 0, seen: 0, fix: false }; L.push(e); while (L.length > 12) L.shift(); }
+  fn(e); saveMeta();
+}
+// the week the route `roast` opens: this one when it has 3 games, else the latest one that has
+function roastLatest() {
+  const cur = weekOf(Date.now()).key;
+  if (weekGames(S.games, cur).filter(g => g.ev && !g.pending).length >= MIN_GAMES) return cur;
+  const r = weekRows(S.games, S.cls, S.labels, 12).find(x => x.n >= MIN_GAMES);
+  return r ? r.key : null;
+}
+const weekRange = key => { const w = weekAt(key), l = getLang(); return `${dateText(w.start, l)}–${dateText(w.last, l)}`; };
+// the "Weekly roast" card on the Me page: the row for this week, then the past weeks that have material
+function roastCard() {
+  if (!S.games.length) return '';
+  const cur = weekOf(Date.now()).key, n = weekGames(S.games, cur).filter(g => g.ev && !g.pending).length;
+  const rows = weekRows(S.games, S.cls, S.labels, 9).filter(r => r.n >= MIN_GAMES && r.key !== cur).slice(0, 8);
+  const top = n >= MIN_GAMES
+    ? `<a class="item" href="#roast"><span><b>${RSTAT('me.row')}</b><br><small>${RSTAT('me.rowSub')}</small></span></a>`
+    : `<div class="item nochev"><span><b>${RSTAT('me.row')}</b><br><small>${RSTAT(n === 0 ? 'me.none' : n === 1 ? 'me.only1' : 'me.only', { n })}</small></span></div>`;
+  return `<section class="card" id="roastcard"><div class="list">${top}</div>${rows.length ? `<h2 style="margin-top:14px">${RSTAT('me.past')}</h2><div class="list">${rows.map(r =>
+    `<a class="item" href="#roast-${argOfKey(r.key)}"><span><b data-notr>${esc(weekRange(r.key))}</b><br><small><span>${RSTAT('me.rowStat', { a: r.n, b: r.wins })}</span> · <span>${RSTAT('me.blStat', { a: r.blPerGame.toFixed(1) })}</span></small></span></a>`).join('')}</div>` : ''}</section>`;
+}
+const factsHtml = list => (list || []).map(f => (f.n != null ? `<span data-notr>${esc(f.n)}</span>` : (({ t, ...p }) => `<span>${esc(RSTAT(t, p))}</span>`)(f))).join('<span class="rdot" aria-hidden="true"> · </span>');
+// The card of the roast as HTML. `fixSpot` is the weak spot of the last card (its button).
+const fixFacts = f => [f.key === 'tactic' ? RSTAT(f.n === 1 ? 'f.tacN1' : 'f.tacN', { a: f.n }) : RSTAT(f.n === 1 ? 'f.fixN1' : 'f.fixN', { a: f.n }),
+  ...(f.types || []).map(t => RSTAT(t.k, { a: t.n, k: t.piece })), RSTAT('f.fixD', { a: f.drop })].map(t => `<span>${esc(t)}</span>`).join('<span class="rdot" aria-hidden="true"> · </span>');
+// the drill of a tactic fix: the week's own top motif (2 or more cases), else tactics in general
+function tacticSpot(f) {
+  const m = f.motif, name = m ? PZ.THEME_NAMES[MOTIF_THEMES[m][0]] : null;
+  return { key: 'tactic', title: `You walk into ${MOTIF_WORDS[m || 'other']}`, task: { label: `Puzzles: ${name || 'tactics against you'}`,
+    start: () => drill({ title: name || 'Tactics', themes: m ? MOTIF_THEMES[m] : PZ.VILLAIN_THEMES.tactic, n: 10, showTheme: true, focusKey: 'tactic' }) } };
+}
+function roastCardHtml(c, r, fixSpot, fixItem) {
+  const L = c.line ? `<p class="rline">${esc(c.line.text)}</p>` : '';
+  const big = b => (b.n != null ? `<div class="rbig"><b class="rnum" data-to="${b.n}">${b.n}</b><span class="runit">${RSTAT(b.unit)}</span></div>` : `<div class="rbig"><b class="rtext" data-notr>${esc(b.text)}</b><span class="runit">${RSTAT(b.unit)}</span></div>`);
+  const board = c.board ? '<div class="rboard board" id="rboard"></div>' : '';
+  const facts = c.facts && c.facts.length ? `<p class="rfacts">${factsHtml(c.facts)}</p>` : '';
+  if (c.id === 'cover') return `<div class="rkick"><span>${RSTAT('me.row')}</span> · <span data-notr>${esc(weekRange(r.key))}</span></div>
+    <div class="rstats">${c.stats.map(x => `<div class="rstat">${x.n != null ? `<b class="rnum" data-to="${x.n}">${x.n}</b>` : `<b data-notr>${esc(x.text)}</b>`}<span>${RSTAT(x.label)}</span></div>`).join('')}</div>${L}<p class="rhint">${RSTAT('hint')}</p>`;
+  if (c.id === 'trend') return `<div class="rkick">${RSTAT('h.trend')}</div>${L}<div class="rtrend"><div class="rtr rth"><span></span><span>${RSTAT('lastWeek')}</span><span>${RSTAT('thisWeek')}</span></div>${c.rows.map(x => {
+    const up = parseFloat(x.now) > parseFloat(x.before), down = parseFloat(x.now) < parseFloat(x.before);
+    return `<div class="rtr"><span>${RSTAT(x.label)}</span><b data-notr>${esc(x.before)}</b><b class="${x.dir > 0 ? 'good' : x.dir < 0 ? 'bad' : ''}"><span data-notr>${esc(x.now)}</span> <span aria-hidden="true">${up ? '▲' : down ? '▼' : '='}</span></b></div>`; }).join('')}</div>`;
+  if (c.id === 'fix') return `<div class="rkick">${RSTAT('h.fix')}</div><div class="rbig"><b class="rtext">${esc(fixSpot.title)}</b></div><p class="rline">${esc(fixItem.line.text)}</p>
+    <p class="rfacts">${fixFacts(fixItem)}</p>
+    <p class="rline rmin">${RSTAT('minutes', { m: c.minutes })}</p><button type="button" class="rfix" id="rfix">${esc(fixSpot.task.label)}</button>`;
+  return `<div class="rkick">${RSTAT('h.' + c.id)}</div>${big(c.big)}${c.name ? `<div class="rname"><span>${RSTAT(c.lead)}</span> <span data-notr>${esc(c.name)}</span></div>` : ''}${L}${board}${facts}`;
+}
+async function vRoast(arg) {
+  const sid = SID, key = keyOfArg(arg) || roastLatest(), rtl = getLang() === 'he';
+  document.body.classList.add('roasting'); LEAVERS.add(() => document.body.classList.remove('roasting'));
+  const close = () => { if ((S.navDepth || 0) > 0) history.back(); else go(S.lastPage || 'today'); };
+  view.innerHTML = `<div class="roast rc-cover" id="roast" role="dialog" aria-label="${esc(RSTAT('me.row'))}"><button type="button" class="rx" id="rx" aria-label="${esc(RSTAT('close'))}">×</button><div class="rbody" id="rbody"><p class="rline" id="rload">${RSTAT(key ? 'loading' : 'nothing')}</p></div></div>`;
+  $('#rx').onclick = close;
+  const onKey = e => { if (e.key === 'Escape') close(); };
+  document.addEventListener('keydown', onKey); LEAVERS.add(() => document.removeEventListener('keydown', onKey));
+  if (!key) return;
+  // The labels of the week (kept with each game as a code string: only a game without them is labelled now, in idle slices, with its progress), then the cards.
+  // The week before only matters for the trend card: it is read after the first cards are up.
+  const labelWeek = async (list, onN) => {
+    const todo = [];
+    for (const g of list) { if (labelsReady(g)) continue; const m = S.labm[g.id]; if (labmOk(g) && primeLabels(g, m.c)) continue; todo.push(g); }
+    let k = 0; onN && onN(0, todo.length);
+    await new Promise(done => relabelInChunks(todo, g => {
+      setLabels(g); if (S.imported.has(g.id)) store.put('games', g.id, gameDoc(g)).catch(() => {});
+      onN && onN(++k, todo.length);
+    }, { onDone: done }));
+  };
+  const ready = g => g.ev && !g.pending;
+  await labelWeek(weekGames(S.games, key).filter(ready), (k, n) => { const el = $('#rload'); if (el && n) el.textContent = RSTAT('loadingN', { a: k, b: n }); });
+  if (SID !== sid) return;
+  await loadOpenings(); if (SID !== sid) return;
+  // the 1...d5 card follows the same rule as the game page's price line: only when no active answer to 1.e4 covers 1...d5
+  const d5c = new Chess(); d5c.move('e4'); d5c.move('d5');
+  const e4T = activeTrees().filter(x => x.slot === 'e4');
+  const opts = { weekKey: key, openings: S.openings, owner: hasRep() && e4T.length > 0 && !e4T.some(x => treeIndex(x).has(posKey(d5c))) };
+  const R = roastWeek(S.games, S.cls, S.labels, { ...opts, trend: false });
+  if (!R) { $('#rload').textContent = RSTAT('nothing'); return; }
+  // the last card needs a drill that matches its claim: the week's own tactics for a tactic fix, else the weak spot of Today for that kind with items
+  const spots = weakSpots(), fixes = (R.cards.find(c => c.id === 'fix') || { fixes: [] }).fixes;
+  let fixItem = null, fixSpot = null;
+  for (const f of fixes) {
+    const sp = f.key === 'tactic' ? tacticSpot(f) : spots.find(x => x.key === f.key);
+    if (sp) { fixItem = f; fixSpot = sp; break; }
+  }
+  const cards = R.cards.filter(c => c.id !== 'fix' || fixSpot);
+  if (!cards.length) return;
+  const ov = $('#roast'), reduce = !!(window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches), counted = new Set();
+  let idx = -1, rb = null, shown = false;
+  const barsHtml = () => `<div class="rbars" role="img" aria-label="${esc(RSTAT('cardOf', { a: idx + 1, b: cards.length }))}">${cards.map((_, j) => `<i class="${j < idx ? 'done' : j === idx ? 'now' : ''}"></i>`).join('')}</div>`;
+  LEAVERS.add(() => { if (rb) { rb.destroy(); rb = null; } });
+  const countUp = el => {
+    const to = +el.dataset.to; if (reduce || !(to > 0)) return;
+    const t0 = performance.now(), step = t => { const p = Math.min(1, (t - t0) / 700); el.textContent = String(Math.round(to * (1 - (1 - p) ** 3))); if (p < 1 && el.isConnected) requestAnimationFrame(step); };
+    el.textContent = '0'; requestAnimationFrame(step);
+  };
+  const show = i => {
+    i = Math.max(0, Math.min(cards.length - 1, i)); if (i === idx) return;
+    idx = i; const c = cards[i];
+    if (rb) { rb.destroy(); rb = null; }
+    ov.className = `roast rc-${c.id}`; ov.dataset.card = c.id; ov.dataset.idx = String(i);
+    ov.innerHTML = `${barsHtml()}
+      <button type="button" class="rx" id="rx" aria-label="${esc(RSTAT('close'))}">×</button><div class="rbody" id="rbody">${roastCardHtml(c, R, fixSpot, fixItem)}</div>`;
+    $('#rx').onclick = close;
+    if (c.board) {
+      rb = new Board($('#rboard'), { fen: c.board.fen, orientation: c.board.orientation, coords: false });
+      if (c.board.best) rb.arrow(c.board.best, 'good'); if (c.board.bad) rb.arrow(c.board.bad, 'bad');
+    }
+    if (c.id === 'fix') $('#rfix').onclick = () => {
+      roastLog(key, e => { e.fix = true; });
+      cleanup(); try { history.replaceState(null, '', '#' + (S.lastPage || 'today')); } catch (e) { /* not allowed here */ }
+      fixSpot.task.start();
+    };
+    if (!counted.has(i)) { counted.add(i); for (const el of ov.querySelectorAll('.rnum')) countUp(el); }
+    if (i === 0 && !shown) { shown = true; roastSeen(key); roastLog(key, e => { e.opened++; }); addTrend(); } // seen once the cover is up
+    roastLog(key, e => { if (i + 1 > e.seen) e.seen = i + 1; });
+  };
+  const step = d => show(idx + d);
+  // the trend card needs the week before: read in the background, then added before the fix card
+  const addTrend = async () => {
+    await labelWeek(weekGames(S.games, weekAt(key, -1).key).filter(ready)); if (SID !== sid) return;
+    const R2 = roastWeek(S.games, S.cls, S.labels, opts), t = R2 && R2.cards.find(c => c.id === 'trend');
+    if (!t || cards.some(c => c.id === 'trend')) return;
+    const at = cards.findIndex(c => c.id === 'fix'); cards.splice(at < 0 ? cards.length : at, 0, t);
+    const bars = ov.querySelector('.rbars'); if (bars) bars.outerHTML = barsHtml();
+  };
+  // tap the right side (the left side in Hebrew) for the next card, the other side to go back; swipe the same way; the arrow keys on a computer
+  ov.addEventListener('click', e => {
+    if (e.target.closest('button, a')) return;
+    const r = ov.getBoundingClientRect(), right = e.clientX > r.left + r.width / 2;
+    step(right !== rtl ? 1 : -1);
+  });
+  let t0 = null;
+  ov.addEventListener('touchstart', e => { const t = e.changedTouches[0]; t0 = { x: t.clientX, y: t.clientY }; }, { passive: true });
+  ov.addEventListener('touchend', e => {
+    if (!t0) return; const t = e.changedTouches[0], dx = t.clientX - t0.x, dy = t.clientY - t0.y; t0 = null;
+    if (Math.abs(dx) > 50 && Math.abs(dx) > Math.abs(dy) * 1.2) { e.preventDefault(); step((dx < 0) !== rtl ? 1 : -1); }
+  });
+  const onArrow = e => { if (e.key === 'ArrowRight') step(rtl ? -1 : 1); else if (e.key === 'ArrowLeft') step(rtl ? 1 : -1); };
+  document.addEventListener('keydown', onArrow); LEAVERS.add(() => document.removeEventListener('keydown', onArrow));
+  show(0);
+}
+
 function vProgress() {
   const P = puzState();
   view.innerHTML = `${pageHead(profName() || 'Me', '<a href="#settings" class="gear" aria-label="Settings"><svg class="ico" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg><span>Settings</span></a>')}
   ${ratingCard()}
   ${weeksCard()}
+  ${roastCard()}
   ${xpCard()}
-  ${(() => { const m = focusSpots(); return m.length ? `<section class="card"><h2>This week's weak spots</h2><div class="list">${m.map(x => `<div class="item nochev">${ic('fire', 'var(--acc)')}<span><b>${esc(x.title)}</b><br><small>${esc(x.why)}</small></span></div>`).join('')}</div><p class="note" style="margin-top:6px">From your last ${Math.min(FOCUS_GAMES, S.games.length)} games. Each gets a must-do every day; new ones are picked on Monday.</p></section>` : ''; })()}
+  ${(() => { const m = focusSpots(); return m.length ? `<section class="card"><h2>This week's weak spots</h2><div class="list">${m.map(x => `<div class="item nochev">${ic('fire', 'var(--acc)')}<span><b>${esc(x.title)}</b><br><small>${esc(x.why)}</small></span></div>`).join('')}</div><p class="note" style="margin-top:6px">From your last ${Math.min(FOCUS_GAMES, S.games.length)} games. Each gets a must-do every day; new ones are picked on Sunday.</p></section>` : ''; })()}
   <section class="card"><h2>Ratings</h2><div class="stat"><div><b>${P.rating}</b>puzzles</div><div><b>${S.meta.calc.rating}</b>calculation</div></div>
     <div class="stat"><div><b>${streak()}</b>blunder-free games in a row</div></div>
     ${hasRep() ? `<div class="stat">${activeTrees().map(T => `<div><b>${treeLearned(T).length}/${T.P.length}</b>${esc(T.key === 'white' ? 'White lines' : T.key === 'd' ? (TREES.gr.off ? 'Black vs 1.d4 lines' : 'Slav lines') : T.name + ' lines')}</div>`).join('')}</div>` : ''}</section>
@@ -6253,9 +6425,9 @@ function pumpQueue() {
 }
 // the start, and whenever the app comes back: fetch if it is due, and go on with games left in the queue
 function syncKick() {
-  if (!syncOn()) return;
+  if (!syncOn()) { S.roast.sync = true; roastCheck(); return; } // (no sync here: nothing to wait for)
   pumpQueue();
-  fetchNew().then(() => pumpQueue());
+  fetchNew().then(() => pumpQueue()).catch(() => {}).finally(() => { if (!S.roast.sync) { S.roast.sync = true; roastCheck(); } }); // the roast waits for the first fetch and its analysis
 }
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') syncKick(); });
 
@@ -6330,7 +6502,7 @@ window.addEventListener('unhandledrejection', e => showError((e.reason && (e.rea
 /* ---------------- start ---------------- */
 (async () => {
   const step = s => { window.__boot = s; };
-  if (/[?&]dev\b/.test(location.search)) window.__ct = { S, PZ, blunderCount, nBl, bookNow, loadOpenings, finishGame, surpriseScan, surDue, dueItems, grade, localDate, addDays, syncKick, fetchNew, pumpQueue, peekSaved: (c, id) => store.peek(c, id) }; // dev only: for the e2e tests
+  if (/[?&]dev\b/.test(location.search)) window.__ct = { S, roastCheck, PZ, blunderCount, nBl, bookNow, loadOpenings, finishGame, surpriseScan, surDue, dueItems, grade, localDate, addDays, syncKick, fetchNew, pumpQueue, peekSaved: (c, id) => store.peek(c, id) }; // dev only: for the e2e tests
   initI18n(); applyDir();
   for (const ev of ['pointerdown', 'keydown', 'touchstart']) document.addEventListener(ev, () => { if (PACE) PACE.t.touch(Date.now()); }, { passive: true, capture: true });
   step('sign-in check'); await store.finishRedirect();
