@@ -115,6 +115,7 @@ Object.assign(S, {
   'Your answer to ⟦0⟧': 'התשובה שלך ל־⟦0⟧', 'Max Lange, Alapin, Advance': 'מקס לאנג, אלאפין, התקדמות', 'Slav, London, ⟦0⟧, ⟦1⟧': 'סלאבית, לונדון, ⟦0⟧, ⟦1⟧',
   'Your other answer to ⟦0⟧: trying it out': 'התשובה השנייה שלך ל־⟦0⟧: בניסיון',
   'Your other answer to ⟦0⟧, ⟦1⟧ and ⟦2⟧: trying it out': 'התשובה השנייה שלך ל־⟦0⟧, ⟦1⟧ ו־⟦2⟧: בניסיון',
+  'Your answer to ⟦0⟧, ⟦1⟧ and ⟦2⟧': 'התשובה שלך ל־⟦0⟧, ⟦1⟧ ו־⟦2⟧', 'Your answer to ⟦0⟧, ⟦1⟧ and ⟦2⟧ · you play Black': 'התשובה שלך ל־⟦0⟧, ⟦1⟧ ו־⟦2⟧ · אתה משחק שחור',
   'White lines': 'וריאנטים בלבן', 'Slav lines': 'וריאנטים בסלאבית', 'Black vs ⟦0⟧ lines': 'וריאנטים בשחור נגד ⟦0⟧',
   'Caro-Kann lines': 'וריאנטים בקארו-קאן', 'Accelerated Dragon lines': 'וריאנטים בדרקון המואץ', 'Grünfeld lines': 'וריאנטים בגרינפלד',
 });
