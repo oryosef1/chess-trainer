@@ -3,7 +3,7 @@ import { Board } from './board.js';
 import * as store from './store.js';
 import * as engine from './engine.js';
 import * as TB from './tb.js';
-import { labelCounts, labelGame, accuracy, makeBook, LABV, OWN_BAD, TABLE, LABEL_SYM, LABEL_COLOR, keyMoments, reviewState, graphPoints, evShow, priceOfD5, openingName, LABELS } from './review.js';
+import { labelCounts, labelGame, labelMove, accuracy, makeBook, LABV, OWN_BAD, TABLE, LABEL_SYM, LABEL_COLOR, keyMoments, reviewState, graphPoints, evShow, priceOfD5, openingName, LABELS } from './review.js';
 import { monthUrls, pickNew, analyseQuick, due as syncDue, relabelInChunks, splitSaved, exportable, savePendingGame } from './sync.js';
 import { T as RT, LABEL_EN } from './reviewtext.js';
 import { weekOf, weekAt, argOfKey, keyOfArg, weekGames, roastWeek, weekRows, labelsOf, labelsReady, compactLabels, primeLabels, dateText, MIN_GAMES, MOTIF } from './roast.js';
@@ -883,6 +883,26 @@ function vGames() {
 let rvRO = null; // watches the board, so the badge follows its size
 let rvKeyH = null; // the Home/End listener of the open review (one at a time)
 const RV_RETRY = ['inaccuracy', 'mistake', 'miss', 'blunder'], RV_ARROW = ['good', 'inaccuracy', 'mistake', 'miss', 'blunder'];
+/* ---- the eval graph of the game review, shared with the analysis board: White's winning chances at positions 0..N ---- */
+// dots: [{ pos, label }] put on the graph (a position index and its label colour)
+const lbIconH = (l, cls = '') => `<i class="lb ${cls}" style="--c:${LABEL_COLOR[l]}" aria-hidden="true">${LABEL_SYM[l]}</i>`;
+function rvGraphHtml(WP, N, cur, dots = []) {
+  const W = 400, H = 90, pts = WP.map((w, i) => `${(i / Math.max(1, N) * W).toFixed(1)},${(H * (1 - w / 100)).toFixed(1)}`);
+  return `<svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" aria-hidden="true"><rect class="gbg" width="${W}" height="${H}"/><polygon class="garea" points="0,${H} ${pts.join(' ')} ${W},${H}"/><line class="gmid" x1="0" y1="${H / 2}" x2="${W}" y2="${H / 2}"/></svg>`
+    + dots.map(d => `<i class="gdot" style="left:${(d.pos / Math.max(1, N) * 100).toFixed(2)}%;top:${(100 - WP[d.pos]).toFixed(1)}%;--c:${LABEL_COLOR[d.label]}"></i>`).join('')
+    + `<i class="gcur" id="rv-gcur" style="left:${(cur / Math.max(1, N) * 100).toFixed(2)}%"></i>`;
+}
+const rvGraphCursor = (i, N) => { const k = $('#rv-gcur'); if (k) k.style.left = (i / Math.max(1, N) * 100).toFixed(2) + '%'; };
+// tap or drag on the graph: down(i) and move(i) while the finger is down, up(i) at the end (the position index 0..N)
+function rvGraphHook(el, N, { down: onDown, move: onMove, up: onUp, cancel: onCancel }) {
+  if (!el) return;
+  const at = e => { const r = el.getBoundingClientRect(), n = typeof N === 'function' ? N() : N; return Math.max(0, Math.min(n, Math.round((e.clientX - r.left) / Math.max(1, r.width) * n))); };
+  let isDown = false, last = -1;
+  el.addEventListener('pointerdown', e => { isDown = true; try { el.setPointerCapture(e.pointerId); } catch (err) { /* synthetic */ } last = at(e); onDown(last); });
+  el.addEventListener('pointermove', e => { if (!isDown) return; const i = at(e); if (i === last) return; last = i; onMove(i); });
+  el.addEventListener('pointerup', e => { if (!isDown) return; isDown = false; onUp(at(e)); });
+  el.addEventListener('pointercancel', () => { isDown = false; onCancel(); });
+}
 function vGame(rid, plyArg) {
   const g = S.byRid[rid]; if (!g) return go('games');
   const id = g.id; S.lastGame = rid;
@@ -912,20 +932,12 @@ function vGame(rid, plyArg) {
   /* ----- the graph: White's winning chances, move by move ----- */
   function paintGraph() {
     const el = $('#rv-graph'); if (!el) return;
-    const W = 400, H = 90, pts = WP.map((w, i) => `${(i / Math.max(1, N) * W).toFixed(1)},${(H * (1 - w / 100)).toFixed(1)}`);
-    el.innerHTML = `<svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" aria-hidden="true"><rect class="gbg" width="${W}" height="${H}"/><polygon class="garea" points="0,${H} ${pts.join(' ')} ${W},${H}"/><line class="gmid" x1="0" y1="${H / 2}" x2="${W}" y2="${H / 2}"/></svg>`
-      + LB.filter(e => e.label && OWN_BAD.includes(e.label)).map(e => `<i class="gdot" style="left:${((e.ply + 1) / Math.max(1, N) * 100).toFixed(2)}%;top:${(100 - WP[e.ply + 1]).toFixed(1)}%;--c:${LABEL_COLOR[e.label]}"></i>`).join('')
-      + `<i class="gcur" id="rv-gcur" style="left:${(cur / Math.max(1, N) * 100).toFixed(2)}%"></i>`;
+    el.innerHTML = rvGraphHtml(WP, N, cur, LB.filter(e => e.label && OWN_BAD.includes(e.label)).map(e => ({ pos: e.ply + 1, label: e.label })));
   }
-  const gcursor = i => { const k = $('#rv-gcur'); if (k) k.style.left = (i / Math.max(1, N) * 100).toFixed(2) + '%'; };
+  const gcursor = i => rvGraphCursor(i, N);
   function hookGraph() {
-    const el = $('#rv-graph'); if (!el) return;
-    const at = e => { const r = el.getBoundingClientRect(); return clampI(Math.round((e.clientX - r.left) / Math.max(1, r.width) * N)); };
-    let down = false, last = -1;
-    el.addEventListener('pointerdown', e => { down = true; dragging = true; try { el.setPointerCapture(e.pointerId); } catch (err) { /* synthetic */ } last = at(e); gcursor(last); if (mode === 'step') showPos(last, false); });
-    el.addEventListener('pointermove', e => { if (!down) return; const i = at(e); if (i === last) return; last = i; gcursor(i); if (mode === 'step') showPos(i, false); });
-    const up = e => { if (!down) return; down = false; dragging = false; if (mode === 'sum') renderStep(at(e)); else showPos(at(e), false); };
-    el.addEventListener('pointerup', up); el.addEventListener('pointercancel', () => { down = false; dragging = false; });
+    rvGraphHook($('#rv-graph'), N, { down: i => { dragging = true; gcursor(i); if (mode === 'step') showPos(i, false); }, move: i => { gcursor(i); if (mode === 'step') showPos(i, false); },
+      up: i => { dragging = false; if (mode === 'sum') renderStep(i); else showPos(i, false); }, cancel: () => { dragging = false; } });
   }
 
   /* ----- the summary ----- */
@@ -4986,13 +4998,15 @@ function vAnalysis() {
   let cur = 0, orient = flipFrom, token = 0;
   let showAll = false;
   const sidA = SID;
-  const cache = {};
-  const coachFor = {};
+  const cache = {}, done = {}; // the search of each position (a promise), and its result
+  loadOpenings(); // the book for the Book label: loaded in a moment; a move labelled before that is not Book
+  if (rvRO) { rvRO.disconnect(); rvRO = null; }
   view.innerHTML = `${topbar('Analysis board', { sub: 'Move pieces for both sides', close: back })}
-    <div class="boardwrap"><div class="board" id="b"></div></div>
+    <div class="boardwrap"><div class="board" id="b" style="position:relative"></div></div>
     <section class="panel">
       <div class="evalrow"><div class="evalbar" role="img" aria-label="White's winning chances"><i id="evw"></i></div><b id="evt" style="font-size:14px">…</b></div>
       <div id="coach"></div>
+      <div id="rv-graph" class="rvgraph small" role="img" aria-label="White's winning chances" hidden></div>
       <div class="moves" id="mv" style="margin-top:10px"></div>
       <h3 style="margin:12px 0 6px;font-size:15px;color:var(--soft)">Engine's best move <button type="button" class="ghost" id="morel" style="min-height:32px;padding:0 10px;font-size:13px">Show 3</button></h3><div class="list" id="lines"></div>
       <div id="pos" style="margin-top:12px"></div>
@@ -5000,18 +5014,23 @@ function vAnalysis() {
     <div class="actions"><button type="button" class="alt" id="aprev" aria-label="Back">◀</button><button type="button" class="alt" id="anext" aria-label="Forward">▶</button><button type="button" class="alt" id="aflip">Flip</button><button type="button" class="alt" id="apos">Position</button></div>`;
   board = new Board($('#b'), { fen: start, orientation: orient, onMove: uci => moved(uci) });
   board.enable(null);
-  const search = fen => cache[fen] || (cache[fen] = engine.search(fen, { nodes: 120000, multipv: 3 }).then(r => { if (!r.l.length) delete cache[fen]; return r; }, e => { delete cache[fen]; throw e; }));
+  // the badge layer of the game review, over the board
+  const ensureLayer = () => { const bd = $('#b'); if (bd && !bd.querySelector('.rvlayer')) { const l = document.createElement('div'); l.className = 'rvlayer'; bd.appendChild(l); } };
+  ensureLayer(); rvRO = new ResizeObserver(() => paintMark()); rvRO.observe($('#b'));
+  // every position: the games' depth class (engine.budget('quick')), 3 lines, kept per position; never below the 120k this board always used
+  const NODES = () => Math.max(120000, engine.budget('quick'));
+  const search = fen => cache[fen] || (cache[fen] = engine.search(fen, { nodes: NODES(), multipv: 3 }).then(r => { if (!r.l.length) delete cache[fen]; else done[fen] = r; return r; }, e => { delete cache[fen]; throw e; }));
   const paintMoves = () => {
     const st = line[0].fen.split(' ')[1];
-    $('#mv').innerHTML = line.slice(1).map((h, i) => { const ply = st === 'w' ? i : i + 1; return `<button type="button" data-i="${i + 1}" class="${i + 1 === cur ? 'cur' : ''}">${ply % 2 === 0 ? `${Math.floor(ply / 2) + 1}. ` : i === 0 ? `${Math.floor(ply / 2) + 1}... ` : ''}${esc(h.san)}</button>`; }).join('') || '<span class="note">Make a move on the board.</span>';
+    $('#mv').innerHTML = line.slice(1).map((h, i) => { const ply = st === 'w' ? i : i + 1; const l = h.lab && h.lab.label; return `<button type="button" data-i="${i + 1}" class="${i + 1 === cur ? 'cur' : ''} ${l ? 'l-' + l : ''}">${ply % 2 === 0 ? `${Math.floor(ply / 2) + 1}. ` : i === 0 ? `${Math.floor(ply / 2) + 1}... ` : ''}${esc(h.san)}${l ? lbIconH(l, 'sm') : ''}</button>`; }).join('') || '<span class="note">Make a move on the board.</span>';
     const c = $('#mv .cur'); if (c) $('#mv').scrollTo({ left: c.offsetLeft - 80, top: c.offsetTop - 60 });
   };
   async function show() {
     const my = ++token, h = line[cur];
     await board.set(h.fen, true); board.lastMove(h.uci); board.enable(null);
-    paintMoves();
-    $('#coach').innerHTML = coachFor[cur] || '';
-    if (cur > 0 && !coachFor[cur]) coach(cur);
+    paintMoves(); paintMark(); paintAGraph();
+    $('#coach').innerHTML = h.coach || '';
+    if (cur > 0 && !h.coach) coach(cur);
     $('#lines').innerHTML = '<p class="note" style="padding:12px 14px">Thinking…</p>';
     const c = new Chess(h.fen);
     if (c.isGameOver()) { $('#evt').textContent = c.isCheckmate() ? 'Checkmate' : 'Draw'; $('#lines').innerHTML = ''; return; }
@@ -5020,7 +5039,7 @@ function vAnalysis() {
     if (my !== token) return;
     const w = winFor(res.l[0], 'w');
     $('#evw').style.width = Math.round(w) + '%';
-    $('#evt').textContent = evalWords(res.l[0]);
+    $('#evt').textContent = evalWords(res.l[0]); paintAGraph();
     $('#lines').innerHTML = res.l.slice(0, showAll ? 3 : 1).map((l, k) => `<button type="button" class="item" data-l="${k}"><span><b>${esc(pvToSan(h.fen, l.pv, 1)[0] || '')}</b> <small>${esc(pvToSan(h.fen, l.pv, 6).slice(1).join(' '))}</small></span><span class="tag">${esc(l.t === 'm' ? `M${Math.abs(l.v)}` : `${l.v > 0 ? '+' : ''}${(l.v / 100).toFixed(1)}`)}</span></button>`).join('');
     for (const b of $('#lines').querySelectorAll('[data-l]')) b.onclick = () => { const u = res.l[+b.dataset.l].pv[0]; play(u); };
   }
@@ -5028,53 +5047,101 @@ function vAnalysis() {
     const h = line[cur], c = new Chess(h.fen);
     let mv; try { mv = c.move({ from: u.slice(0, 2), to: u.slice(2, 4), promotion: u[4] || 'q' }); } catch (e) { return; }
     sfx.move();
-    line.length = cur + 1; for (const k of Object.keys(coachFor)) if (+k > cur) delete coachFor[k];
+    line.length = cur + 1; // a different move after going back: the line after it is gone, and so are its labels
     line.push({ fen: c.fen(), uci: mv.lan, san: mv.san }); cur++;
     show(); coach(cur);
   }
   function moved(uci) { play(uci); }
-  // the coach's verdict on the move that led to position k
+
+  /* ----- a label for every move he plays (the same rules as the game review: labelMove in js/review.js) ----- */
+  // the label of the move that led to position k, once the searches of the position before and after it are done (before the next move's label, for its Miss)
+  function labelAt(k) {
+    const prev = line[k - 1], h = line[k]; if (!prev || !h) return Promise.resolve(null);
+    if (h.labP) return h.labP;
+    return h.labP = (async () => {
+      const pl = k >= 2 ? await labelAt(k - 1) : null;
+      const before = await search(prev.fen), over = new Chess(h.fen).isGameOver(), after = over ? null : await search(h.fen);
+      if (sidA !== SID || line[k] !== h || line[k - 1] !== prev || !before.l.length || (after && !after.l.length)) return null;
+      const r = labelMove({ fen: prev.fen, fenAfter: h.fen, uci: h.uci, ev: before, evNext: after, ply: k - 1, book: bookNow(), greatOK: true,
+        prevLoss: pl ? pl.loss : null, prevCapTo: k >= 2 && line[k - 1].san && line[k - 1].san.includes('x') ? line[k - 1].uci.slice(2, 4) : null });
+      if (!r) return null;
+      h.lab = { ...r, before, after, best: before.l[0].pv[0] };
+      return h.lab;
+    })().catch(() => { delete h.labP; return null; });
+  }
+  // the badge, the highlight in the label's colour and the green arrow for the best move, on the board now
+  function paintMark() {
+    const layer = $('#b .rvlayer'); if (!layer) return; layer.innerHTML = '';
+    const h = line[cur], L = h && h.lab; if (!L || cur < 1) return;
+    const br = $('#b').getBoundingClientRect(), col = LABEL_COLOR[L.label], u = h.uci;
+    const box = sq => { const r = $(`#b rect[data-square="${sq}"]`); if (!r) return null; const q = r.getBoundingClientRect(); return { x: q.left - br.left, y: q.top - br.top, s: q.width }; };
+    const a = box(u.slice(0, 2)), b = box(u.slice(2, 4)); if (!a || !b) return;
+    const w = Math.max(14, b.s * 0.42);
+    layer.innerHTML = [a, b].map(q => `<i class="rvhl" style="left:${q.x}px;top:${q.y}px;width:${q.s}px;height:${q.s}px;--c:${col}"></i>`).join('')
+      + `<i class="rvbadge" data-label="${L.label}" style="left:${b.x + b.s - w - 1}px;top:${b.y + 1}px;width:${w}px;height:${w}px;font-size:${Math.round(w * 0.48)}px;--c:${col}">${LABEL_SYM[L.label]}</i>`;
+    board.lastMove(null); board.clearArrows();
+    if (RV_ARROW.includes(L.label) && L.best.slice(0, 4) !== u.slice(0, 4)) board.arrow(L.best, 'good');
+  }
+  // the graph of the moves played here (White's winning chances), from the 4th move on; tap or drag jumps
+  function paintAGraph() {
+    const el = $('#rv-graph'); if (!el) return;
+    const n = line.length - 1; el.hidden = n < 4; if (n < 4) return;
+    let last = 50; const wp = line.map(h => { const r = done[h.fen]; const w = r ? winFor(r.l[0], 'w') : new Chess(h.fen).isGameOver() ? (new Chess(h.fen).isCheckmate() ? (h.fen.split(' ')[1] === 'w' ? 0 : 100) : 50) : last; return last = w; });
+    el.innerHTML = rvGraphHtml(wp, n, cur, line.slice(1).map((h, i) => ({ pos: i + 1, label: h.lab && h.lab.label })).filter(d => d.label && OWN_BAD.includes(d.label)));
+  }
+  const jump = i => { if (i !== cur && i >= 0 && i < line.length) { cur = i; show(); } };
+  rvGraphHook($('#rv-graph'), () => line.length - 1, { down: jump, move: jump, up: () => {}, cancel: () => {} });
+  // the coach's words on the move that led to position k: the label's heading, the best move, and the explanation
   async function coach(k) {
-    const prev = line[k - 1], h = line[k], mover = prev.fen.split(' ')[1];
-    coachFor[k] = '<div class="helpbox"><p class="soft">The coach is looking at your move…</p></div>';
-    if (k === cur) $('#coach').innerHTML = coachFor[k];
-    let before, after;
-    try { before = await search(prev.fen); after = new Chess(h.fen).isGameOver() ? null : await search(h.fen); } catch (e) { return; }
-    if (sidA !== SID || line[k] !== h || line[k - 1] !== prev || !before.l.length || (after && !after.l.length)) return;
-    const who = mover === 'w' ? 'White' : 'Black';
-    let html, warn = false;
-    if (!after) html = `<p><b>${esc(h.san)}</b>: ${new Chess(h.fen).isCheckmate() ? 'checkmate!' : 'the game is over: a draw.'}</p>`;
-    else {
-      const w0 = winFor(before.l[0], mover), w1 = winFor(after.l[0], mover), drop = w0 - w1;
-      const best = before.l[0].pv[0], bestSan = uciToSan(prev.fen, best);
-      const isBest = h.uci === best || drop < 1.5;
-      // the engine's own first choice is never "inaccurate": a small drop there is just noise between two searches
-      if (h.uci !== best && drop >= 8 && !(w0 > 97 && w1 > 90)) {
+    const prev = line[k - 1], h = line[k], mover = prev.fen.split(' ')[1], who = mover === 'w' ? 'White' : 'Black';
+    h.coach = `<div class="helpbox rvcoach"><div class="rvhead"><b>${esc(h.san)}</b> <span class="soft">…</span></div></div>`;
+    if (k === cur) $('#coach').innerHTML = h.coach;
+    const L = await labelAt(k);
+    if (sidA !== SID || line[k] !== h || line[k - 1] !== prev || !L) return;
+    const { before, after, label } = L, bestSan = uciToSan(prev.fen, L.best), differs = L.best.slice(0, 4) !== h.uci.slice(0, 4);
+    const rvl = l => Array.isArray(l) ? `<p>${l.map(t => `<span>${esc(t)}</span>`).join(' ')}</p>` : `<p>${esc(l)}</p>`;
+    let lines = [], extra = '', warn = false, btn = false;
+    if (label === 'brilliant') lines = [RT.brilliantLine];
+    else if (label === 'great') lines = [RT.greatLine];
+    else if (label === 'book') lines = [RT.bookLine];
+    else if (label === 'forced') lines = [RT.forcedLine];
+    else if (['best', 'excellent', 'good'].includes(label)) { if (differs) lines = [RT.bestWas(bestSan)]; }
+    else { // inaccuracy, mistake, miss, blunder
+      warn = label !== 'inaccuracy'; btn = differs; if (differs) lines = [RT.bestWas(bestSan)];
+      if (after && L.loss >= 8 && !(L.wb > 97 && L.wa > 90)) {
         const mini = { startFen: prev.fen, color: mover, san: [h.san], uci: [h.uci], clk: [], tc: '0', ev: [before, { b: after.l[0].pv[0], l: [after.l[0]] }] };
-        const ev = classifyGame(mini).events[0];
-        const x = ev ? explain(mini, ev) : null;
-        const bw = explainBetter({ fenBefore: prev.fen, best, betterLine: before.l[0].pv, betterEval: before.l[0], me: mover, afterBadLine: after.l[0], punishFirst: after.l[0].pv[0], punishSan: uciToSan(h.fen, after.l[0].pv[0]), fenAfterBad: h.fen });
-        html = `<p><b>${esc(h.san)} is a ${drop >= 15 ? 'blunder' : 'mistake'}</b> for ${who}: winning chances ${Math.round(w0)}% → ${Math.round(w1)}%.</p>
-          ${x ? x.lines.map(l => `<p>${esc(l)}</p>`).join('') : ''}
-          <p><b>Better was ${esc(bestSan)}.</b> ${bw.map(l => `<span>${esc(l)}</span>`).join(' ')}</p><div class="row"><button type="button" class="alt" data-best="${best}" data-k="${k}">Show the better move</button></div>`;
-        warn = true;
-      } else if (h.uci !== best && drop >= 3) html = `<p><b>${esc(h.san)}</b> is a little inaccurate (−${Math.round(drop)}%). ${esc(bestSan)} was a bit better.</p>`;
-      else html = `<p><b>${esc(h.san)}</b>: ${h.uci === best ? 'the best move.' : 'a good move.'} ${evalWords(after.l[0])}.</p>`;
-      // what does the side that just moved threaten now?
-      const nf = nullMoveFen(h.fen);
-      if (nf) {
-        try {
-          const r = await engine.search(nf, { nodes: 60000, multipv: 1 });
-          if (!r.l.length) throw 0;
-          const t = r.l[0].pv[0], gain = winFor(r.l[0], mover) - winFor(after.l[0], mover);
-          let tm = null; try { tm = new Chess(nf).move({ from: t.slice(0, 2), to: t.slice(2, 4), promotion: t[4] || 'q' }); } catch (e) { /* none */ }
-          if (tm && gain >= 12) html += `<p class="note">Threat: ${who + ' now threatens'} ${esc(tm.san)}${tm.captured ? `, winning the ${PIECE_NAME[tm.captured]} on ${tm.to}` : r.l[0].t === 'm' ? ', with mate coming' : ''}.</p>`;
-        } catch (e) { /* skip */ }
+        const ev = classifyGame(mini).events[0], x = ev ? explain(mini, ev) : null;
+        if (x) {
+          const ls = []; x.lines.forEach((l, i) => { if (/not counted against you/.test(l)) return; if (x.storyAt != null && i >= x.storyAt && i < x.storyAt + x.storyLen) { if (i === x.storyAt) ls.push(x.lines.slice(i, i + x.storyLen)); } else ls.push(l); });
+          const named = ls.slice(0, 2).some(l => [].concat(l).some(t => t.includes(bestSan)));
+          lines = (named ? ls : [...lines, ...ls]).slice(0, 3);
+        } else if (differs) {
+          const bw = explainBetter({ fenBefore: prev.fen, best: L.best, betterLine: before.l[0].pv, betterEval: before.l[0], me: mover, afterBadLine: after.l[0], punishFirst: after.l[0].pv[0], punishSan: uciToSan(h.fen, after.l[0].pv[0]), fenAfterBad: h.fen });
+          if (bw.length) lines.push(bw);
+        }
       }
     }
-    if (sidA !== SID || line[k] !== h) return;
-    coachFor[k] = `<div class="helpbox ${warn ? 'warn' : ''}">${html}</div>`;
-    if (k === cur) $('#coach').innerHTML = coachFor[k];
+    const over = new Chess(h.fen).isGameOver();
+    if (over) lines.push(new Chess(h.fen).isCheckmate() ? RT.mateLine : RT.drawLine);
+    const build = note => `<div class="helpbox rvcoach ${warn ? 'warn' : ''}"><div class="rvhead">${lbIconH(label)}<b>${esc(RT.head(label, h.san))}</b></div>${lines.map(rvl).join('')}${btn ? `<div class="row"><button type="button" class="alt" data-best="${L.best}" data-k="${k}">Show the better move</button></div>` : ''}${note}</div>`;
+    h.coach = build('');
+    if (k === cur) { $('#coach').innerHTML = h.coach; paintMark(); }
+    paintMoves(); paintAGraph();
+    if (over || !after) return;
+    // what does the side that just moved threaten now?
+    const nf = nullMoveFen(h.fen);
+    if (nf) {
+      try {
+        const r = await engine.search(nf, { nodes: 60000, multipv: 1 });
+        if (!r.l.length) throw 0;
+        const t = r.l[0].pv[0], gain = winFor(r.l[0], mover) - winFor(after.l[0], mover);
+        let tm = null; try { tm = new Chess(nf).move({ from: t.slice(0, 2), to: t.slice(2, 4), promotion: t[4] || 'q' }); } catch (e) { /* none */ }
+        if (tm && gain >= 12 && sidA === SID && line[k] === h) {
+          h.coach = build(`<p class="note">Threat: ${who + ' now threatens'} ${esc(tm.san)}${tm.captured ? `, winning the ${PIECE_NAME[tm.captured]} on ${tm.to}` : r.l[0].t === 'm' ? ', with mate coming' : ''}.</p>`);
+          if (k === cur) $('#coach').innerHTML = h.coach;
+        }
+      } catch (e) { /* skip */ }
+    }
   }
   $('#coach').onclick = async e => {
     const b = e.target.closest('[data-best]'); if (!b) return;
@@ -5084,13 +5151,13 @@ function vAnalysis() {
   $('#aprev').onclick = () => { if (cur > 0) { cur--; show(); } };
   $('#morel').onclick = () => { showAll = !showAll; $('#morel').textContent = showAll ? 'Show 1' : 'Show 3'; show(); };
   $('#anext').onclick = () => { if (cur < line.length - 1) { cur++; show(); } };
-  $('#aflip').onclick = async () => { orient = orient === 'w' ? 'b' : 'w'; board.destroy(); board = new Board($('#b'), { fen: line[cur].fen, orientation: orient, onMove: uci => moved(uci) }); board.lastMove(line[cur].uci); board.enable(null); };
+  $('#aflip').onclick = async () => { orient = orient === 'w' ? 'b' : 'w'; board.destroy(); board = new Board($('#b'), { fen: line[cur].fen, orientation: orient, onMove: uci => moved(uci) }); ensureLayer(); board.lastMove(line[cur].uci); board.enable(null); paintMark(); };
   $('#apos').onclick = () => {
     const recent = S.games.slice(0, 8);
     $('#pos').innerHTML = `${recent.length ? `<div class="helpbox"><p><b>Review one of your games</b></p><div class="list">${recent.map(x => `<button type="button" class="item" data-rv="${x.rid}"><span><b>${esc(x.opp)}</b> <small>${shortDate(x.end * 1000)} · ${S.cls[x.id].score === 1 ? 'won' : S.cls[x.id].score === 0 ? 'lost' : 'draw'}</small></span></button>`).join('')}</div></div>` : ''}<div class="helpbox"><p><b>Set up a position</b></p><div class="row"><button type="button" class="alt" id="pstart">Start position</button><button type="button" class="alt" id="pcopy">Copy position</button></div>
       <p class="note" style="margin-top:8px">Or paste a position (FEN):</p><textarea id="pfen" style="min-height:60px"></textarea><div class="row" style="margin-top:6px"><button type="button" id="pset">Use it</button></div><p class="msg" id="pmsg"></p></div>`;
     showBelowBoard($('#pos'));
-    const reset = fen => { line.length = 0; line.push({ fen, uci: null, san: null }); cur = 0; for (const k of Object.keys(coachFor)) delete coachFor[k]; $('#pos').innerHTML = ''; show(); };
+    const reset = fen => { line.length = 0; line.push({ fen, uci: null, san: null }); cur = 0; $('#pos').innerHTML = ''; show(); };
     for (const b of $('#pos').querySelectorAll('[data-rv]')) b.onclick = () => openReview(b.dataset.rv);
     $('#pstart').onclick = () => reset(new Chess().fen());
     $('#pcopy').onclick = async () => { try { await navigator.clipboard.writeText(line[cur].fen); $('#pmsg').textContent = 'Copied.'; } catch (e) { $('#pmsg').textContent = line[cur].fen; } };
