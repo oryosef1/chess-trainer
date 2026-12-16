@@ -1,0 +1,75 @@
+// Every sentence of the calculation module (docs/specs/2026-12-16-calculation.md), one finite sentence each: the Hebrew is in js/i18n-he-calc.js.
+// Labels are whole sentences (one per kind), never fragments glued into a sentence. tests/calc-he.test.mjs checks that each one has Hebrew.
+const LABEL = ['check', 'capture', 'quiet'];
+const pick = (label, o) => o[label] || o.quiet;
+export const T = {
+  // drill A
+  drillA: 'Is it safe?', drillAsub: 'His checks and captures, before you move', drillRating: r => `Drill rating ${r}`,
+  want: san => `You want to play ${san}.`,
+  askFirst: 'The arrow is your move. Check his replies first: move his best reply on the board, or say it is safe.',
+  safeBtn: 'It is safe',
+  rightBlunder: san => `Yes. His best reply is ${san}.`,
+  rightAlt: san => `Yes, that works too. The engine's first choice is ${san}.`,
+  wrongTap: san => `Not his best reply. His best reply is ${san}.`,
+  wrongSafe: san => `It was not safe. His best reply is ${san}.`,
+  safeRight: 'Yes, it is safe.', safeWrong: 'It was safe: no reply of his hurts you.',
+  replyIs: (san, label) => pick(label, { check: `His reply ${san} is a check.`, capture: `His reply ${san} is a capture.`, quiet: `His reply ${san} is a quiet move with a threat.` }),
+  finds: (san, label) => pick(label, { check: `The blunder check finds it: his reply ${san} is a check.`, capture: `The blunder check finds it: his reply ${san} is a capture.`, quiet: `The blunder check finds it: his reply ${san} is a quiet move with a threat.` }),
+  tempt: (san, label) => pick(label, { check: `He can try ${san}. It is a check.`, capture: `He can try ${san}. It is a capture.`, quiet: `He can try ${san}.` }),
+  hold: (b, a) => `It does not work. Your winning chances stay about the same: ${b}% before, ${a}% after.`,
+  hisLine: 'This is the engine\'s best line for him. Step through it with the arrows.',
+  comesBack: 'This one comes back at the end of the session.',
+  nothingYet: 'Nothing to practise yet', needGames: 'Import your games first: this drill uses positions from your own games.',
+  noneLeft: 'Nothing is due right now. New positions come back on their own schedule.',
+  rightOf: (r, n) => `${r} of ${n} right`,
+  ratingMove: (r, d) => `Drill rating ${r} (${d >= 0 ? '+' : '-'}${Math.abs(d)}).`,
+  askEvery: 'Before every move, ask: what are his checks and captures after my move?',
+  done: 'Done', another: n => `Another ${n}`, next: 'Next',
+  // drill B
+  drillB: 'Forcing moves first', drillBsub: 'Find every check and capture',
+  bPrompt: color => `${color === 'w' ? 'White' : 'Black'} to move. Find every check and capture you have.`,
+  bMsg: 'Move each check and capture on the board. Tap Done when you have them all.',
+  bFound: n => `Found ${n} so far.`, bNot: san => `${san} is not a check or a capture.`, bAlready: san => `You already found ${san}.`,
+  bResult: (a, b) => `You found ${a} of ${b}.`,
+  bMissed: (san, check, capture) => check && capture ? `You missed ${san}. It is a capture with check.` : check ? `You missed ${san}. It is a check.` : `You missed ${san}. It is a capture.`,
+  bAll: 'You found them all.', bThreat: 'Threats are not counted here, but look for them too: a quiet move can threaten something.',
+  bSolve: 'Now solve the puzzle', bDone: 'Done', bPuzzleOk: 'Puzzle solved.', bPuzzleNo: 'Puzzle missed.', bNoPuzzle: 'No puzzle is ready. Try again in a moment.',
+  bSummary: (a, b) => `Forcing moves: ${a} of ${b} found.`, 
+  // calculation puzzles
+  before: 'Before you move', c1: 'List your checks and captures first.', c2: 'For each move you like, look at his checks and captures.', c3: 'At the end of your line, look again.',
+  how: 'How to calculate',
+  // the lesson
+  lesson: 'The blunder check', lessonIdea: 'Before you move, look at his checks and captures after your move.', lessonTrack: 'Calculation',
+  ideaTitle: 'Look at his replies',
+  idea1: 'Before you move, look at his checks and captures after your move.',
+  idea2: 'Forcing moves first: list your checks and captures before you choose a move.',
+  idea3: 'At the end of a line you calculated, look again at his checks and captures.',
+  idea4: 'The next positions are from your own games. In each one you made a move, and he had a strong reply.',
+  exTitle: (i, n) => `Example ${i} of ${n}: from your games`,
+  exText: (no, san) => `On move ${no} you played ${san}. Now you are him. Find his best reply.`,
+  exAsk: 'Look at his checks and captures first. Find his best reply.',
+  exHint: 'Look at his checks and captures. One of them hurts.',
+  exAfter: 'What happened in the game',
+  q1: 'You found a strong move in a long line. What now?', q1a: 'Check his replies to it', q1b: 'Play it before I start to doubt', q1c: 'Look deeper into my own line',
+  q1a_why: 'Yes. Your line can be right and still lose to one reply you did not look at.', q1b_why: 'A strong move still needs a look at his replies. That takes a few seconds.', q1c_why: 'More of your own moves do not help if you skip his reply at the end.',
+  q2: 'Which moves do you list first?', q2a: 'My checks and captures', q2b: 'Only the quiet moves', q2c: 'The ones that look natural',
+  q2a_why: 'Yes. Checks and captures force him to answer, so they are the easiest to calculate.', q2b_why: 'Quiet moves come later. Start with the moves that force his answer.', q2c_why: 'Natural moves are easy to see, but the forcing ones can be better.',
+  sum1: 'Before you move, look at his checks and captures after your move.', sum2: 'Forcing moves first: list your checks and captures.', sum3: 'At the end of your line, look again at his checks and captures.',
+  sum4: 'Practise it in "Is it safe?" in Calculation.',
+  practice: 'Practise: Is it safe?', lessonSub: 'A short lesson from your own games',
+};
+export const LABELS = LABEL;
+// one sample of every sentence, for the Hebrew coverage test
+export function allSamples() {
+  const out = [];
+  for (const [k, v] of Object.entries(T)) {
+    if (typeof v === 'string') { out.push(v); continue; }
+    const args = { rightBlunder: ['Qxd5'], want: ['Qxd5'], rightAlt: ['Qxd5'], wrongTap: ['Qxd5'], wrongSafe: ['Qxd5'], drillRating: [1400], hold: [60, 58], rightOf: [3, 10], another: [10], bFound: [2], bNot: ['Qxd5'], bAlready: ['Qxd5'], bResult: [2, 3], bSummary: [2, 3], exTitle: [1, 3], exText: [14, 'Nxg5'] }[k];
+    if (k === 'ratingMove') { out.push(v(1412, 12), v(1388, -12)); continue; }
+    if (k === 'bPrompt') { out.push(v('w'), v('b')); continue; }
+    if (k === 'bMissed') { out.push(v('Qxd5', true, false), v('Qxd5', false, true), v('Qxd5', true, true)); continue; }
+    if (['replyIs', 'finds', 'tempt'].includes(k)) { for (const l of LABEL) out.push(v('Qxd5', l)); continue; }
+    out.push(v(...args));
+  }
+  return out;
+}

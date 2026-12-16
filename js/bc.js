@@ -105,3 +105,9 @@ export function bcFacts(g, it) {
   if (it.kind === 'safe') { out.temptSan = uciToSan(fenAfter, it.tempt); out.temptLabel = replyLabel(fenAfter, it.tempt); }
   return out;
 }
+
+// Elo-style update of the drill rating; mult 1.5 for saying "safe" on a blunder (costs more than missing the reply).
+export function drillRate(rating, games, itemR, ok, mult = 1) {
+  const k = (games < 30 ? 40 : 20) * mult, exp = 1 / (1 + 10 ** ((itemR - rating) / 400));
+  return Math.round(rating + k * ((ok ? 1 : 0) - exp));
+}
