@@ -56,11 +56,47 @@ test('a stale game stops', async () => {
   const ok = await analyseQuick(g, { search: async f => fakeEv(f), budget: () => 1, stale: () => n++ > 3 });
   assert.equal(ok, false); assert.ok(g.ev.length < fensOf(g).length);
 });
-test('app.js keeps a pending game out of the list and the export', () => {
-  const src = readFileSync(new URL('../js/app.js', import.meta.url), 'utf8');
-  assert.equal((src.match(/if \(g\.pending\) \{ S\.queue\.push\(g\); continue; \}/g) || []).length, 2, 'loadSaved and loadBackupMemory');
-  assert.match(src, /games: S\.games\.filter\(g => S\.imported\.has\(g\.id\) && !g\.pending\)/, 'the export');
-  });
+import { splitSaved, exportable, savePendingGame } from '../js/sync.js';
+import { recheckPlies } from '../js/core.js';
+const doc = (id, extra = {}) => ({ id, san: ['e4'], uci: ['e2e4'], ev: [], end: 1, ...extra });
+test('a stored pending game goes to the queue, never to the games or the export', () => {
+  const r = splitSaved([doc('a'), doc('p', { pending: true, ev: [1, 2] })], {});
+  assert.deepEqual(r.finished.map(g => g.id), ['a']); assert.deepEqual(r.queue.map(g => g.id), ['p']);
+  assert.deepEqual(exportable([doc('a'), doc('p', { pending: true })], new Set(['a', 'p'])).map(g => g.id), ['a']);
+});
+test('a load during a pump keys the queue by id and never drops or replaces the game being analysed', () => {
+  const cur = doc('c', { pending: true, ev: [1, 2, 3, 4] }), other = doc('o', { pending: true });
+  const r = splitSaved([doc('c', { pending: true, ev: [1] }), doc('o', { pending: true, ev: [9] }), doc('n', { pending: true })], { queue: [cur, other], cur, byId: {} });
+  assert.deepEqual(r.queue.map(g => g.id), ['c', 'o', 'n']);
+  assert.equal(r.queue[0], cur, 'the same object, the in-memory copy'); assert.equal(r.queue[1], other);
+  // the game being analysed stays even when the stored copy says finished; another finished one leaves; one already listed leaves
+  const r2 = splitSaved([doc('c'), doc('o')], { queue: [cur, other, doc('l', { pending: true })], cur, byId: { l: {} } });
+  assert.deepEqual(r2.queue.map(g => g.id), ['c']);
+});
+test('a finished game is never overwritten by a pending copy (two devices)', async () => {
+  const puts = [], skip = new Map(), byId = {};
+  const deps = stored => ({ getDoc: async () => stored, put: async (c, id, d) => puts.push(d), byId, skip });
+  assert.equal(await savePendingGame(doc('g'), deps(null)), true); assert.equal(puts.length, 1); assert.equal(puts[0].pending, true);
+  assert.equal(await savePendingGame(doc('g'), deps(doc('g', { pending: true }))), true, 'a stored pending copy is overwritten');
+  assert.equal(await savePendingGame(doc('g'), deps(doc('g', { lab: {} }))), false, 'a finished stored copy is not'); assert.ok(skip.has('g'));
+  assert.equal(puts.length, 2); assert.equal(await savePendingGame(doc('g'), deps(null)), false, 'and then nothing is saved for it');
+  byId.h = {}; assert.equal(await savePendingGame(doc('h'), deps(null)), false, 'nor one that is already in the list');
+  assert.equal(await savePendingGame(doc('k'), { ...deps(null), getDoc: async () => { throw new Error('offline'); } }), true, 'offline: saves as before');
+});
+
+/* ---------- recheckPlies ---------- */
+// white's win% at each position of a 2-ply game: he (black) is the opponent of white's `me`
+const cp2 = w => Math.round(2 / 0.00368208 * Math.atanh((w - 50) / 50));
+const g2 = (w0, w1, w2, deep) => ({ color: 'w', san: ['e4', 'e5'], uci: ['e2e4', 'e7e5'], startFen: undefined, deep,
+  ev: [w0, w1, w2].map(w => ({ b: 'x', l: [{ t: 'c', v: cp2(w), pv: ['x'] }] })) });
+test('recheckPlies: his move that loses 10 is rechecked at both ends, but not in a decided position, and old games keep the old threshold', () => {
+  // ply 1 is his: white goes from 52 to 63 (he loses 11: over 10, under 12)
+  assert.deepEqual(recheckPlies(g2(52, 52, 63)), [1, 2], 'both ends of his move');
+  assert.deepEqual(recheckPlies(g2(52, 52, 63, { at: 1 })), [], 'a game checked with the older rule keeps 12');
+  assert.deepEqual(recheckPlies(g2(52, 52, 63, { at: 1, r: 2 })), [1, 2]);
+  assert.deepEqual(recheckPlies(g2(95, 95, 99.5)), [], 'already decided (he stood at 5 or worse)');
+  assert.deepEqual(recheckPlies(g2(52, 52, 60)), [], 'under 10');
+});
 
 /* ---------- engine priority, on a fake worker ---------- */
 class FakeWorker {
@@ -149,9 +185,11 @@ test('one failing game does not stop the relabel', () => {
   assert.deepEqual(done, [1, 3]);
 });
 test('loadSaved renders without waiting for the relabel', () => {
+  // (a source check: app.js needs a browser, so the wiring cannot be run in node; the slicing itself is tested above)
   const src = readFileSync(new URL('../js/app.js', import.meta.url), 'utf8');
   const body = src.slice(src.indexOf('async function loadSaved()'), src.indexOf('function pruneDeck()'));
   assert.match(body, /relabelLater\(relabel\)/); assert.doesNotMatch(body, /await relabel|labelCounts\(/, 'no labelling inside the load');
   assert.match(src, /function relabelLater[^]*?relabelInChunks\(/);
   assert.match(body, /lazy: needLab/, 'a game without current labels gets a placeholder first');
+  assert.match(src, /\['today', 'games', 'me', 'progress'\]\.includes\(location\.hash/, 'the relabel redraws Today, Games, Me and Progress');
 });

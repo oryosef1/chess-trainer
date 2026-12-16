@@ -66,3 +66,27 @@ export function relabelInChunks(items, each, { size = 10, ms = 12, schedule = id
   };
   if (items.length) schedule(slice); else if (onDone) schedule(onDone);
 }
+
+// What a load of the stored games means for the queue: -> { queue, finished }.
+// `finished` are the stored games with their analysis done (not on `byId` yet is the caller's check). The queue is the one in memory plus the
+// stored pending games, by id: a game already in it keeps its in-memory copy (it is further along than the stored one); the game being analysed
+// (`cur`) is never dropped; a game stored as finished, or already in `byId`, leaves the queue.
+export function splitSaved(docs, { queue = [], cur = null, byId = {} } = {}) {
+  const done = new Set(docs.filter(g => !g.pending).map(g => g.id)), out = [], seen = new Set();
+  const keep = g => { if (g && !seen.has(g.id)) { seen.add(g.id); out.push(g); } };
+  for (const q of queue) if (q === cur || (!done.has(q.id) && !byId[q.id])) keep(q);
+  for (const g of docs) if (g.pending && !done.has(g.id) && !byId[g.id]) keep(g);
+  return { queue: out, finished: docs.filter(g => !g.pending) };
+}
+// the games of the export: his imported games that are done
+export const exportable = (games, imported) => games.filter(g => imported.has(g.id) && !g.pending);
+
+// Save a game being analysed unless it is done: on `byId` here, or stored as finished by another device (then it goes in `skip`, id -> stored doc,
+// and the caller stops analysing it). deps: getDoc(coll, id), put(coll, id, doc), byId, skip (a Map).
+export async function savePendingGame(g, { getDoc, put, byId, skip }) {
+  if (byId[g.id] || skip.has(g.id)) return false;
+  try { const st = await getDoc('games', g.id); if (st && !st.pending) { skip.set(g.id, st); return false; } } catch (e) { /* offline: save as before */ }
+  if (byId[g.id] || skip.has(g.id)) return false;
+  await put('games', g.id, { ...g, pending: true });
+  return true;
+}

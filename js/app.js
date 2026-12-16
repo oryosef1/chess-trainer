@@ -4,7 +4,7 @@ import * as store from './store.js';
 import * as engine from './engine.js';
 import * as TB from './tb.js';
 import { labelCounts, makeBook, LABV, LABELS } from './review.js';
-import { monthUrls, pickNew, analyseQuick, due as syncDue, relabelInChunks } from './sync.js';
+import { monthUrls, pickNew, analyseQuick, due as syncDue, relabelInChunks, splitSaved, exportable, savePendingGame } from './sync.js';
 import { classifyGame, recheckPlies, fensOf, goodMoves, uciToSan, pvToSan, winFor, resultScore, KINDS, nullMoveFen, PIECE_NAME, pvLoss, pvGain, evalText, attacksFrom, CLSV } from './core.js';
 import { narrate, explain, explainBetter, lessBest } from './explain.js';
 import { PIECES } from './caro.js';
@@ -99,7 +99,7 @@ const ic = (name, color = 'var(--soft)', cls = '') => `<span class="ic ${cls}" s
 
 /* ---------------- state ---------------- */
 const S = { games: [], queue: [], byId: {}, byRid: {}, cls: {}, labels: {}, openings: null, reviews: {}, deck: {}, cards: {}, meta: {}, imported: new Set(), seedCount: 0,
-  sync: { running: null, cur: null, pct: 0, line: null, err: null, errAt: 0, ready: null, fetching: false, fetchErr: null } };
+  sync: { running: null, cur: null, pct: 0, line: null, err: null, errAt: 0, ready: null, fetching: false, fetchErr: null, skip: new Map() } };
 
 /* ---------------- settings (per device) ---------------- */
 const PREF_DEF = { board: 'green', pieces: 'staunty', text: 'm', sound: true, vibe: true, coords: true, auto: false };
@@ -212,8 +212,8 @@ async function loadBackupMemory(data) {
   S.meta = all.meta;
   for (const g of S.games.filter(x => S.imported.has(x.id))) { delete S.byId[g.id]; delete S.byRid[g.rid]; delete S.cls[g.id]; delete S.labels[g.id]; }
   S.games = S.games.filter(x => !S.imported.has(x.id)); S.imported = new Set(); S.queue = [];
-  for (const g of all.games) {
-    if (g.pending) { S.queue.push(g); continue; } // a game still being analysed waits in the queue, never in the games list
+  const sp0 = splitSaved(all.games, { byId: S.byId }); S.queue = sp0.queue; // a game still being analysed waits in the queue, never in the games list
+  for (const g of sp0.finished) {
     if (S.byId[g.id]) continue;
     addGame(g, g.clsv === CLSV ? g.cls : undefined); S.imported.add(g.id);
   }
@@ -261,10 +261,10 @@ async function loadSaved() {
     const all = await store.loadAll();
     S.loadError = null;
     S.meta = all.meta || {};
-    S.queue = S.queue.filter(q => !all.games.some(g => g.id === q.id));
+    const sp0 = splitSaved(all.games, { queue: S.queue, cur: S.sync.cur, byId: S.byId }); // a game still being analysed waits in the queue, never in the games list
+    S.queue = sp0.queue;
     const relabel = []; // games stored before the labels: they get them after the first screen, a few at a time (see relabelLater)
-    for (const g of all.games) {
-      if (g.pending) { S.queue.push(g); continue; } // a game still being analysed waits in the queue, never in the games list
+    for (const g of sp0.finished) {
       if (S.byId[g.id]) continue;
       const fresh = g.clsv === CLSV ? g.cls : null, needLab = g.labv !== LABV;
       addGame(g, fresh || undefined, { lazy: needLab }); S.imported.add(g.id);
@@ -290,7 +290,7 @@ function pruneDeck() {
 // Re-check a game's key moments with a deep search (see recheckPlies in core.js), round after round,
 // because a deeper eval can reveal a new key moment. Marks checked positions with d:1. Returns how many changed.
 // Its searches are background ones (the engine serves screens first). `save(g)` keeps a game being analysed in the background (a pending game).
-async function deepCheck(g, onStep = null, sid = null, { save = null } = {}) {
+async function deepCheck(g, onStep = null, sid = null, { save = null, stale = null } = {}) {
   if (onStep) onStep(0, 0);
   const fens = fensOf(g); let k = 0, total = 0;
   // endgames with 7 pieces or fewer: the tablebase's exact result replaces the engine's guess
@@ -310,6 +310,7 @@ async function deepCheck(g, onStep = null, sid = null, { save = null } = {}) {
     total += plies.length;
     for (const i of plies) {
       if (sid != null && sid !== SID) return -1;
+      if (stale && stale()) return -1;
       if (onStep) onStep(++k, total);
       const mine = fens[i].split(' ')[1] === g.color;
       const r = await engine.search(fens[i], { nodes: engine.budget('deep'), multipv: mine ? 3 : 1, bg: true });
@@ -318,7 +319,8 @@ async function deepCheck(g, onStep = null, sid = null, { save = null } = {}) {
       if (save && k % 3 === 0) save(g);
     }
   }
-  g.deep = { engine: engine.kind(), at: Date.now() };
+  const oldRule = g.deep && !(g.deep.r >= 2); // a game first checked with the older rule stays on it (recheckPlies), so opening it never starts a new round of deep work
+  g.deep = { engine: engine.kind(), at: Date.now(), ...(oldRule ? {} : { r: 2 }) }; // r: 2 = checked with the rule that also looks at his losing moves of 10
   const dv = S.meta.devices && S.meta.devices[engine.isPhone() ? 'phone' : 'pc'];
   if (!dv || dv.kind !== engine.kind() || Date.now() - dv.at > 7 * DAY) noteDevice();
   return k;
@@ -342,7 +344,7 @@ function relabelLater(list) {
   relabelInChunks(list, g => {
     const l = S.labels[g.id]; if (S.byId[g.id] !== g || !l || !l.lazy) return;
     S.labels[g.id] = labelCounts(g); store.put('games', g.id, gameDoc(g)).catch(() => {});
-  }, { onDone: () => { if (list.length && ['today', 'games'].includes(location.hash.slice(1) || 'today')) route(); } });
+  }, { onDone: () => { if (list.length && ['today', 'games', 'me', 'progress'].includes(location.hash.slice(1) || 'today')) route(); } });
 }
 // The stored document of a game: the game, its classification and its label counts.
 const gameDoc = g => ({ ...g, cls: S.cls[g.id], clsv: CLSV, lab: S.labels[g.id], labv: LABV });
@@ -5639,7 +5641,7 @@ function vProgress() {
   <section class="card"><h2>Your data</h2><p class="note">Chess.com: <b>${esc(USER)}</b>. ${S.games.length} games, ${S.imported.size} imported here. Progress is saved ${store.storageMode() === 'db' ? 'to your Google account' : 'only until you close this page'}.</p>
   <div class="row"><button type="button" class="alt" id="cp">Copy backup</button><button type="button" class="alt" id="exp">Save backup file</button></div><p class="msg" id="emsg"></p></section>
 `;
-  const payload = () => JSON.stringify({ exported: new Date().toString(), meta: S.meta, reviews: S.reviews, deck: { ...S.deck, ...Object.fromEntries(Object.entries(S.cards).map(([k, m]) => [store.cardsDocId(k), store.packCards(k, m)])) }, games: S.games.filter(g => S.imported.has(g.id) && !g.pending) }); // a game still being analysed is in S.queue, not here
+  const payload = () => JSON.stringify({ exported: new Date().toString(), meta: S.meta, reviews: S.reviews, deck: { ...S.deck, ...Object.fromEntries(Object.entries(S.cards).map(([k, m]) => [store.cardsDocId(k), store.packCards(k, m)])) }, games: exportable(S.games, S.imported) }); // a game still being analysed is in S.queue, not here
   $('#exp').onclick = async () => {
     try { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([payload()], { type: 'application/json' })); a.download = `chess-trainer-backup-${localDate()}.json`; document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 2000); $('#emsg').textContent = 'Backup saved.'; }
     catch (e) { $('#emsg').textContent = 'Not saved: ' + (e.code || e.message) + '. Use Copy instead.'; }
@@ -5850,38 +5852,53 @@ function finishGame(g, { scan = true } = {}) {
 // app comes back, at most every 10 minutes) and the Import screen both put games in it; pumpQueue() analyses them one at a time with
 // background searches, so a screen that needs the engine is served first. A game is saved every 10 plies and again as its key moments are checked.
 const syncOn = () => store.storageMode() === 'db' || /[?&]sync\b/.test(location.search); // (memory mode, localhost ?dev: only with ?sync, so tests never reach Chess.com by accident)
-const savePending = g => { store.put('games', g.id, { ...g, pending: true }).catch(() => {}); };
+// Two devices can analyse the same game: a stored copy that is finished (not pending) is never overwritten with a pending one. A game found
+// finished elsewhere goes in S.sync.skip (id -> its stored doc) and its analysis here stops.
+const savePending = g => savePendingGame(g, { getDoc: store.getDoc, put: (c, id, d) => store.put(c, id, d).catch(() => {}), byId: S.byId, skip: S.sync.skip });
+// a game another device finished: take its stored copy into the list
+function adoptStored(st) {
+  if (!st || S.byId[st.id]) return;
+  addGame(st, st.clsv === CLSV ? st.cls : undefined, { lazy: st.labv !== LABV }); S.imported.add(st.id); S.games.sort((a, b) => b.end - a.end);
+  if (st.labv !== LABV) relabelLater([st]);
+}
+const dropFromQueue = g => { S.queue = S.queue.filter(x => x.id !== g.id); };
 function enqueue(fresh) {
-  for (const g of fresh) { g.pending = true; S.queue.push(g); savePending(g); }
+  for (const g of fresh) { if (S.byId[g.id] || S.queue.some(x => x.id === g.id)) continue; g.pending = true; S.queue.push(g); savePending(g); }
   if (fresh.length) pumpQueue();
 }
 // Fetch this month (last month too in a month's first days) and queue the games not seen yet. -> how many. `force` ignores the 10 minutes.
+// Not before the saved games are loaded (they decide what is new), and every request gives up after 20 seconds.
 async function fetchNew({ force = false } = {}) {
   const Y = S.sync;
-  if (Y.fetching || !USER || (!force && !syncDue(S.meta.lastFetch))) return 0;
+  if (Y.fetching || !USER || S.loadError || !store.canSave() || (!force && !syncDue(S.meta.lastFetch))) return 0;
   Y.fetching = true; Y.fetchErr = null;
   try {
     let text = '';
-    for (const u of monthUrls(USER)) { const r = await fetch(u); if (r.ok) text += (await r.text()) + '\n\n'; else if (r.status !== 404) throw new Error('Chess.com answered ' + r.status); }
+    for (const u of monthUrls(USER)) {
+      const ac = new AbortController(), t = setTimeout(() => ac.abort(), 20000);
+      try { const r = await fetch(u, { signal: ac.signal }); if (r.ok) text += (await r.text()) + '\n\n'; else if (r.status !== 404) throw new Error('Chess.com answered ' + r.status); }
+      finally { clearTimeout(t); }
+    }
     S.meta.lastFetch = Date.now(); saveMeta();
     const { fresh } = pickNew(text, parsePgn, S.games, S.queue);
     enqueue(fresh);
     return fresh.length;
-  } catch (e) { Y.fetchErr = e.message || String(e); if (force) throw e; return 0; } // a failed fetch is silent: the Import screen asks with force
+  } catch (e) { Y.fetchErr = e.name === 'AbortError' ? 'Chess.com did not answer' : e.message || String(e); if (force) throw new Error(Y.fetchErr); return 0; } // a failed fetch is silent: the Import screen asks with force
   finally { Y.fetching = false; }
 }
 // where the analysis of the game on screen is (0..1): the quick pass is about 60% of the time, the deeper check of its key moments the rest
 function setProg(g, frac, line) { const Y = S.sync; Y.cur = g; Y.pct = Math.min(99, Math.round(frac * 100)); Y.line = line; refreshPill(); }
 async function analyseGame(g) {
-  const ok = await analyseQuick(g, { search: engine.search, budget: engine.budget, save: savePending, progress: (k, n) => setProg(g, 0.6 * k / n, { move: Math.ceil(k / 2), of: Math.ceil((n - 1) / 2) }) });
+  const stale = () => S.sync.skip.has(g.id);
+  const ok = await analyseQuick(g, { stale, search: engine.search, budget: engine.budget, save: savePending, progress: (k, n) => setProg(g, 0.6 * k / n, { move: Math.ceil(k / 2), of: Math.ceil((n - 1) / 2) }) });
   if (!ok) return false;
-  const r = await deepCheck(g, (k, n) => setProg(g, 0.6 + 0.4 * (n ? k / n : 0), n ? { key: k, of: n } : { tb: 1 }), null, { save: savePending });
+  const r = await deepCheck(g, (k, n) => setProg(g, 0.6 + 0.4 * (n ? k / n : 0), n ? { key: k, of: n } : { tb: 1 }), null, { save: savePending, stale });
   return r >= 0;
 }
 function pumpQueue() {
   const Y = S.sync;
   if (Y.running) return Y.running;
-  if (!S.queue.length || (Y.err && Date.now() - Y.errAt < 30000)) return Promise.resolve();
+  if (S.loadError || !S.queue.length || (Y.err && Date.now() - Y.errAt < 30000)) return Promise.resolve();
   Y.err = null;
   return Y.running = (async () => {
     let any = false;
@@ -5889,9 +5906,16 @@ function pumpQueue() {
       await engine.start();
       while (S.queue.length) {
         const g = S.queue[0];
+        if (S.byId[g.id]) { dropFromQueue(g); continue; }
         setProg(g, 0, null);
-        if (!(await analyseGame(g))) { Y.err = 'the analysis was cut short'; Y.errAt = Date.now(); break; }
-        S.queue.shift(); finishGame(g, { scan: false }); any = true;
+        const ok = await analyseGame(g);
+        if (!ok && !Y.skip.has(g.id)) { Y.err = 'the analysis was cut short'; Y.errAt = Date.now(); break; }
+        if (ok) { // the last look at the stored copy: another device may have finished it meanwhile
+          try { const st = await store.getDoc('games', g.id); if (st && !st.pending) Y.skip.set(g.id, st); } catch (e) { /* offline */ }
+        }
+        dropFromQueue(g);
+        if (Y.skip.has(g.id)) { adoptStored(Y.skip.get(g.id)); Y.skip.delete(g.id); continue; }
+        finishGame(g, { scan: false }); any = true;
         Y.ready = { rid: g.rid, opp: g.opp };
       }
     } catch (e) { Y.err = e.message || String(e); Y.errAt = Date.now(); }
