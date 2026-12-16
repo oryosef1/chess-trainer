@@ -12,11 +12,12 @@ import { conv } from './conv.mjs';
 import { sync } from './sync.mjs';
 import { review } from './review.mjs';
 import { roast } from './roast.mjs';
+import { analysis } from './analysis.mjs';
 
 const s = await serve(); const browser = await chromium.launch();
 const results = [];
 const only = process.env.CT_E2E ? process.env.CT_E2E.split(',') : null; // CT_E2E=calc,plan,smoke runs just those files
-for (const [name, fn] of [['smoke', smoke], ['fixa', fixa], ['cards', cards], ['fixb', fixb], ['plan', plan], ['calc', calc], ['swap', swap], ['conv', conv], ['sync', sync], ['review', review], ['roast', roast]]) {
+for (const [name, fn] of [['smoke', smoke], ['fixa', fixa], ['cards', cards], ['fixb', fixb], ['plan', plan], ['calc', calc], ['swap', swap], ['conv', conv], ['sync', sync], ['review', review], ['roast', roast], ['analysis', analysis]]) {
   if (only && !only.includes(name)) continue;
   console.log(`\n== ${name} ==`);
   const t = Date.now(); let failed;

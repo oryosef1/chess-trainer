@@ -28,6 +28,7 @@ export const HE_REVIEW = {
   'The next best move was clearly worse.': 'המסע הבא בטיבו היה גרוע בהרבה.',
   'A move from the opening book.': 'מסע מספר הפתיחות.',
   'It was the only legal move.': 'זה היה המסע החוקי היחיד.',
+  'Checkmate.': 'מט.', 'The game is over: a draw.': 'המשחק נגמר: תיקו.',
   'You found it.': 'מצאת אותו.',
   'Yes, that works.': 'כן, זה עובד.', 'Not this one.': 'לא זה.',
   'Your answer to ⟦0⟧:': 'התשובה שלך ל־⟦0⟧:',

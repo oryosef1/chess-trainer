@@ -1,0 +1,71 @@
+// The analysis board gives every move a label like the game review (js/review.js labelMove): badge on the square, heading, best-move arrow, icons in the move list,
+// a graph from the 4th move. From a known blunder position, a replaced line, and (with CT_BACKUP) from a review's "Analyze here". Phone and computer, English and Hebrew.
+import { launch, openApp, loadBackup, errors, noHorizontalScroll, shot, visibleEnglish, opponentNames } from './helpers.mjs';
+import { existsSync } from 'node:fs';
+
+const sleep = (page, ms) => page.waitForTimeout(ms);
+const mv = (page, from, to) => page.evaluate(([f, t]) => window.__tb.handle({ type: 'validateMoveInput', squareFrom: f, squareTo: t }), [from, to]);
+const go = async (page, h, ms = 1500) => { await page.evaluate(x => { location.hash = x; }, h); await sleep(page, ms); };
+// 1.e4 e5 2.Qh5 Nc6 3.Bc4, Black to move: 3...Nf6?? loses to Qxf7#
+const FEN = 'r1bqkbnr/pppp1ppp/2n5/4p2Q/2B1P3/8/PPPP1PPP/RNB1K1NR b KQkq - 3 3';
+const badge = (page, ms = 90000) => page.waitForSelector('#b .rvbadge', { timeout: ms }).then(() => page.evaluate(() => document.querySelector('#b .rvbadge').dataset.label), () => null);
+const state = page => page.evaluate(() => ({ label: document.querySelector('#b .rvbadge')?.dataset.label || null, head: document.querySelector('#coach .rvhead b')?.textContent || '', coach: document.querySelector('#coach')?.innerText || '',
+  arrow: !!document.querySelector('#b g.arrow.ar-good'), icons: document.querySelectorAll('#mv .lb').length, moves: document.querySelectorAll('#mv button').length, cur: document.querySelector('#mv .cur')?.dataset.i || null,
+  graph: !!document.querySelector('#rv-graph:not([hidden]) svg polygon'), badgeIn: (() => { const b = document.querySelector('#b .rvbadge')?.getBoundingClientRect(), r = document.querySelector('#b')?.getBoundingClientRect(); return !!b && !!r && b.left >= r.left && b.right <= r.right + 1 && b.top >= r.top && b.bottom <= r.bottom; })() }));
+
+export async function analysis({ url, browser }) {
+  const backup = process.env.CT_BACKUP && existsSync(process.env.CT_BACKUP) ? process.env.CT_BACKUP : null;
+  const rows = [], fails = [], times = [];
+  const check = (dev, name, ok, info = '') => { rows.push({ dev, check: name, ok: ok ? 'yes' : 'NO', info: String(info).slice(0, 110) }); if (!ok) fails.push(`${dev} ${name}: ${info}`); };
+  for (const phone of [true, false]) for (const lang of ['en', 'he']) {
+    const dev = (phone ? 'phone' : 'computer') + (lang === 'he' ? '-he' : ''), sfx = phone ? 'phone' : 'computer', en = lang === 'en';
+    const { page, close } = await launch({ phone, lang, baseURL: url, browser });
+    const errs = errors(page);
+    try {
+      await openApp(page, 'today');
+      if (backup) await loadBackup(page, backup);
+      await go(page, 'analysis', 1500);
+      await page.click('#apos'); await sleep(page, 300); await page.fill('#pfen', FEN); await page.click('#pset'); await sleep(page, 800);
+      const info = await page.evaluate(async () => { const E = await import('./js/engine.js'); return { budget: E.budget('quick'), ...E.deviceInfo() }; });
+      console.log(dev, 'engine', JSON.stringify(info));
+      const t0 = Date.now();
+      await mv(page, 'g8', 'f6');
+      const l1 = await badge(page); times.push(Date.now() - t0);
+      let st = await state(page);
+      check(dev, 'a blunder is labelled Blunder: badge in the square, heading, green arrow, icon in the move list', l1 === 'blunder' && st.badgeIn && st.arrow && st.icons === 1 && (en ? /Nf6 is a blunder/.test(st.head) && /Best was/.test(st.coach) : /[֐-׿]/.test(st.head)), JSON.stringify(st).slice(0, 220));
+      if (!phone || true) { await page.evaluate(() => window.scrollTo(0, 0)); await shot(page, `analysis-feedback-${sfx}${en ? '' : '-he'}`); }
+      if (!en) { const t = await visibleEnglish(page, opponentNames()); check(dev, 'no English on the analysis board heading and move list', !t.some(x => /Nf6|blunder|Best was/i.test(x) && !/[֐-׿]/.test(x)), t.slice(0, 3).join(' | ')); }
+      if (phone) { const s = await noHorizontalScroll(page); check(dev, 'no horizontal scroll', s.ok, `${s.scrollWidth}>${s.clientWidth}`); }
+      // the best move: the engine's suggestion for White (Qxf7#)
+      await page.waitForSelector('#lines [data-l="0"]', { timeout: 90000 });
+      const t1 = Date.now(); await page.click('#lines [data-l="0"]');
+      await page.waitForFunction(() => document.querySelector('#b .rvbadge')?.dataset.label !== 'blunder', null, { timeout: 90000 }); times.push(Date.now() - t1);
+      st = await state(page);
+      check(dev, 'playing the best move gives Best, with no arrow', st.label === 'best' && !st.arrow && st.moves === 2 && st.icons === 2 && (en ? /Qxf7# is best/.test(st.head) && /Checkmate\./.test(st.coach) : /[֐-׿]/.test(st.head) && !/Checkmate/.test(st.coach)), JSON.stringify(st).slice(0, 200));
+      // back to the start and a different move: the line after it is replaced
+      await page.click('#aprev'); await sleep(page, 400); await page.click('#aprev'); await sleep(page, 600);
+      await mv(page, 'g7', 'g6'); const l3 = await badge(page); st = await state(page);
+      check(dev, 'a different move replaces the line after it and gets its own label', st.moves === 1 && !!l3 && l3 !== 'blunder' && (en ? /Nf6/.test(st.coach) === false : true), JSON.stringify(st).slice(0, 200));
+      // a longer line: the graph from the 4th move on, a tap jumps
+      for (let k = 0; k < 3; k++) { await page.waitForSelector('#lines [data-l="0"]', { timeout: 90000 }); await page.click('#lines [data-l="0"]'); await sleep(page, 700); }
+      await badge(page); st = await state(page);
+      check(dev, 'the graph shows from the 4th move on', st.moves === 4 && st.graph, JSON.stringify(st).slice(0, 160));
+      const gb = await (await page.$('#rv-graph')).boundingBox();
+      await page.mouse.click(gb.x + gb.width * 0.25, gb.y + 20); await sleep(page, 900); st = await state(page);
+      check(dev, 'a tap on the graph jumps to that move', st.cur === '1', JSON.stringify(st).slice(0, 120));
+      // from a review's "Analyze here", then play on
+      if (backup && en) {
+        const rid = await page.evaluate(() => window.__ct.S.games[0].rid);
+        await go(page, 'game-' + rid, 2500); await page.click('#rv-start'); await sleep(page, 900); await page.click('#analyze'); await sleep(page, 1500);
+        await page.waitForSelector('#lines [data-l="0"]', { timeout: 90000 }); await page.click('#lines [data-l="0"]');
+        const l4 = await badge(page); st = await state(page);
+        check(dev, 'a move played from "Analyze here" is labelled', !!l4 && st.moves === 1 && st.icons === 1, JSON.stringify(st).slice(0, 160));
+      }
+      check(dev, 'no console errors', errs.list.length === 0, errs.list.slice(0, 2).join(' | '));
+    } catch (e) { check(dev, 'the run finished', false, String(e).slice(0, 200)); }
+    await close();
+  }
+  console.table(rows); console.log('seconds per label (first move, second move):', times.map(x => Math.round(x / 100) / 10).join(', '));
+  if (fails.length) console.log('FAILED:\n' + fails.join('\n'));
+  return fails.length;
+}

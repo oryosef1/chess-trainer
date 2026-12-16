@@ -20,6 +20,7 @@ export const T = {
   greatLine: 'The next best move was clearly worse.',
   bookLine: 'A move from the opening book.',
   forcedLine: 'It was the only legal move.',
+  mateLine: 'Checkmate.', drawLine: 'The game is over: a draw.',
   yourBest: san => `Your best answer was ${san}.`,
   found: 'You found it.', instead: san => `In the game you played ${san} instead.`,
   hisFall: (a, b) => `His chances fell from ${a}% to ${b}%.`,
@@ -35,7 +36,7 @@ export function allSamples() {
   const out = [];
   for (const l of Object.keys(LABEL_EN)) { out.push(LABEL_EN[l], T.head(l, 'Nf3'), T.head(l, 'exd4'), T.head(l, 'O-O')); }
   for (const k of ['you', 'him', 'accuracy', 'accuracyHelp', 'chesscom', 'graphHint', 'startReview', 'yourMistakes', 'backSummary', 'nextKey', 'noMoreKey', 'showLine', 'retry', 'more', 'stepIntro',
-    'brilliantLine', 'greatLine', 'bookLine', 'forcedLine', 'found', 'retryRight', 'retryNot', 'priceAns']) out.push(T[k]);
+    'mateLine', 'drawLine', 'brilliantLine', 'greatLine', 'bookLine', 'forcedLine', 'found', 'retryRight', 'retryNot', 'priceAns']) out.push(T[k]);
   out.push(T.bestWas('Nf3'), T.yourBest('Qxd4'), T.instead('Bb5+'), T.hisFall(62, 31), ...[[1, 1], [1, 2], [2, 1], [2, 2]].map(([b, m]) => T.blSplit(b + m, b, m)), T.retryPrompt('Qh5'), T.of(2, 3), T.price(39, 73, 49));
   return out;
 }
