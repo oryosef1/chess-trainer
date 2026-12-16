@@ -4,7 +4,7 @@ import * as store from './store.js';
 import * as engine from './engine.js';
 import * as TB from './tb.js';
 import { classifyGame, recheckPlies, fensOf, goodMoves, uciToSan, pvToSan, winFor, resultScore, KINDS, nullMoveFen, PIECE_NAME, pvLoss, evalText } from './core.js';
-import { narrate, explain, explainBetter } from './explain.js';
+import { narrate, explain, explainBetter, lessBest } from './explain.js';
 import { PIECES } from './caro.js';
 import { WPIECES, WORDER } from './white.js';
 import { DPIECES, DORDER } from './dtree.js';
@@ -20,6 +20,8 @@ window.__appStarted = true;
 // step-by-step lessons go right after the Fundamentals, so they come up early
 { const at = LESSONS.findIndex(L => L.track !== 'Fundamentals'); LESSONS.splice(at < 0 ? LESSONS.length : at, 0, ...COURSES.map(c => ({ ...c, kind: 'course', idea: [c.intro] }))); }
 import { initI18n, setLang, getLang } from './i18n.js';
+// Hebrew reads right to left: the page direction follows the language (the rtl class in index.html styles the screens)
+const applyDir = () => { document.documentElement.dir = getLang() === 'he' ? 'rtl' : 'ltr'; };
 
 // Whose games these are: the Chess.com username, kept in the saved data. The owner's own games ship with the app.
 const OWNER = 'oryosef2030';
@@ -465,9 +467,9 @@ const go = h => {
 
 // Training screens share one layout: a top bar (leave, title, count, progress), the board,
 // a panel under it, and a fixed bar of actions at the bottom. The tabs are hidden meanwhile.
-function topbar(title, { sub = '', cnt = '', pct = null, close = 'today' } = {}) {
+function topbar(title, { sub = '', subName = '', subHtml = '', cnt = '', pct = null, close = 'today' } = {}) {
   return `<header class="topbar"><button type="button" class="x" data-close="${esc(close)}" aria-label="Back"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button>
-    <div class="tt"><b>${esc(title)}</b>${sub ? `<small>${esc(sub)}</small>` : ''}</div><button type="button" class="bsz" aria-label="Board size"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="4" width="16" height="16" rx="2"/><path d="M4 12h16M12 4v16"/></svg><span></span></button>${cnt ? `<span class="cnt">${esc(cnt)}</span>` : ''}
+    <div class="tt"><b>${esc(title)}</b>${subHtml ? `<small>${subHtml}</small>` : sub ? `<small${subName ? ' class="wrap2"' : ''}>${esc(sub)}${subName ? ` <span data-notr>${esc(subName)}</span>` : ''}</small>` : ''}</div><button type="button" class="bsz" aria-label="Board size"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="4" width="16" height="16" rx="2"/><path d="M4 12h16M12 4v16"/></svg><span></span></button>${cnt ? `<span class="cnt">${esc(cnt)}</span>` : ''}
     ${pct != null ? `<div class="progress"><i style="width:${Math.round(pct)}%"></i></div>` : ''}</header>`;
 }
 // end of a session: what happened, then the next actions in the bottom bar
@@ -651,7 +653,7 @@ function vGames() {
   const shown = S.games.filter(keep).slice(0, 150), groups = [];
   for (const g of shown) { const d = localDate(g.end * 1000); if (!groups.length || groups[groups.length - 1].d !== d) groups.push({ d, gs: [] }); groups[groups.length - 1].gs.push(g); }
   const today = localDate(), yest = addDays(today, -1);
-  const dayName = d => d === today ? 'Today' : d === yest ? 'Yesterday' : shortDate(new Date(d + 'T12:00').getTime());
+  const dayName = d => d === today ? '<span>Today</span>' : d === yest ? '<span>Yesterday</span>' : `<span data-notr>${shortDate(new Date(d + 'T12:00').getTime())}</span>`; // the date stays as the phone writes it
   const wk = S.games.filter(g => Date.now() - g.end * 1000 < 7 * DAY), wn = wk.filter(g => S.cls[g.id].score === 1).length, ln = wk.filter(g => S.cls[g.id].score === 0).length, dn = wk.length - wn - ln;
   view.innerHTML = `${pageHead('Games', '<a href="#import" tabindex="-1"><button type="button" style="min-height:40px">Import</button></a>')}
   ${wk.length ? `<section class="wdl"><div class="row" style="justify-content:space-between"><b>Last 7 days</b><span><span class="tag win">${wn} won</span> · <span class="tag">${dn} drawn</span> · <span class="tag loss">${ln} lost</span></span></div>
@@ -678,7 +680,7 @@ function vGame(rid) {
   const needSelf = !rev.done && S.imported.has(id);
   let ply = 0;
   const resumeAt = S.gamePly && S.gamePly.rid === rid ? S.gamePly.ply : 0; S.gamePly = null;
-  view.innerHTML = `${topbar(`vs ${g.opp} (${g.oppElo})`, { sub: `${c.score === 1 ? 'Won' : c.score === 0 ? 'Lost' : 'Draw'} with ${g.color === 'w' ? 'White' : 'Black'}${endWord(g, c.score) ? ` (${endWord(g, c.score)})` : ''} · ${shortDate(g.end * 1000)} · ${fmtTc(g.tc)}`, close: 'games' })}
+  view.innerHTML = `${topbar(`vs ${g.opp} (${g.oppElo})`, { subHtml: `<span>${c.score === 1 ? 'Won' : c.score === 0 ? 'Lost' : 'Draw'} with ${g.color === 'w' ? 'White' : 'Black'}${endWord(g, c.score) ? ` (${endWord(g, c.score)})` : ''}</span> · <span data-notr>${esc(shortDate(g.end * 1000))} · ${esc(fmtTc(g.tc))}</span>`, close: 'games' })}
     <div class="boardwrap"><div class="board" id="b"></div>
     <div class="nav"><button type="button" id="first" aria-label="Start">|◀</button><button type="button" id="prev" aria-label="Back">◀</button><button type="button" id="nextm" aria-label="Forward">▶</button><button type="button" id="last" aria-label="End">▶|</button></div></div>
     <section class="panel"><p id="moveinfo" class="note" style="margin:4px 0 2px"></p><div class="moves" id="mv"></div><p class="note deepnote" id="deepnote" hidden></p></section>
@@ -735,7 +737,7 @@ function vGame(rid) {
   function keyPanel() {
     const ev = c.events.slice().sort((a, b) => a.ply - b.ply);
     const cr = caroMatch(g);
-    const op = cr ? `<div class="helpbox ${cr.who === 'me' ? 'warn' : ''}"><p><b>${esc(cr.T.name)}: ${esc(cr.who === 'end' ? cr.P.name : (cr.P.group || cr.P.name).replace('The start, and the', 'the'))}</b></p><p>${cr.who === 'end' ? 'You followed your line to its end.' : cr.who === 'me' ? `You left your line with ${esc(plyLabel(cr.L, cr.played))}. The line goes ${esc(plyLabel(cr.L, cr.book))}.${pieceItem(cr.P) ? " It's back in your reviews today." : ''}` : `He left your line with ${esc(plyLabel(cr.L, cr.played))}: a move your tree doesn't cover yet.`}</p><p><a href="#${cr.T.line}-${cr.P.id}">Open the line</a></p></div>` : '';
+    const op = cr ? `<div class="helpbox ${cr.who === 'me' ? 'warn' : ''}"><p><b><span>${esc(cr.T.name)}</span>: <span>${esc(cr.who === 'end' ? cr.P.name : (cr.P.group || cr.P.name).replace('The start, and the', 'the'))}</span></b></p><p>${cr.who === 'end' ? 'You followed your line to its end.' : cr.who === 'me' ? `You left your line with ${esc(plyLabel(cr.L, cr.played))}. The line goes ${esc(plyLabel(cr.L, cr.book))}.${pieceItem(cr.P) ? "<span> It's back in your reviews today.</span>" : ''}` : `He left your line with ${esc(plyLabel(cr.L, cr.played))}: a move your tree doesn't cover yet.`}</p><p><a href="#${cr.T.line}-${cr.P.id}">Open the line</a></p></div>` : '';
     const turn = c.score < 1 && ev.length ? ev.slice().sort((a, b) => b.drop - a.drop)[0] : null;
     $('#panel').innerHTML = `${op}${turn ? `<button type="button" class="item" id="turnpt" style="margin:12px 0 0">${ic('crown', 'var(--acc)')}<span><b>Replay the turning point</b><br><small>Move ${turn.moveNo}: you were ${standWord(turn.wb)}. Play it again against the engine.</small></span></button>` : ''}<h3 style="margin:14px 0 8px">Key moments</h3>${ev.length ? '' : '<p>No mistakes worth flagging in this game.</p>'}
       <div class="list">${ev.map(e => {
@@ -877,7 +879,7 @@ function fixScreen(g, e, fens, { mode, onDone, onGraded, head = '' }) {
       $('#betterWhy').hidden = l !== 'better';
       for (const b of $('#exp').querySelectorAll('.chips button')) b.classList.toggle('on', b.dataset.l === l);
       const L = lines[l];
-      $('#lineText').textContent = `${pvToSan(fens[e.ply], L.moves, L.moves.length).join(' ')}. ${checked ? '' : '(Checking the line more deeply…) '}Use ◀ ▶ under the board to step through it: green arrows are your moves, red his.`;
+      $('#lineText').innerHTML = `${esc(pvToSan(fens[e.ply], L.moves, L.moves.length).join(' '))}. ${checked ? '' : '<span>(Checking the line more deeply…)</span> '}<span>Use ◀ ▶ under the board to step through it: green arrows are your moves, red his.</span>`;
       showStep(0);
     };
     for (const b of $('#exp').querySelectorAll('.chips button')) b.onclick = () => setLine(b.dataset.l);
@@ -1114,7 +1116,7 @@ function playOut({ startFen, color, lastUci = null, title = 'Play it out', onExi
     let why;
     if (tries === 1) {
       // explain why it fails, without giving away the better move
-      why = x ? x.lines.filter(l => !l.includes(bestSan)) : [];
+      why = x ? lessBest(x, bestSan) : [];
       if (!why.length || (ev && ev.kind === 'missed')) why = ['There is something much stronger here.', 'Before moving, list every check, capture and threat, for you and for him.'];
       say(`${san} throws away your advantage: you go from ${standWord(w0)} to ${standWord(w1)}. Watch why on the board.`, 'bad');
     } else {
@@ -1175,7 +1177,7 @@ function playOut({ startFen, color, lastUci = null, title = 'Play it out', onExi
       const ev = classifyGame(mini).events[0];
       const x = ev ? explain(mini, ev) : null;
       const bestSan = uciToSan(lost.before, lost.mine.l[0].pv[0]);
-      let why = x ? x.lines.filter(l => !l.includes(bestSan)) : [];
+      let why = x ? lessBest(x, bestSan) : [];
       if (!why.length) why = ['From here the advantage drained away move by move. Look for the most forcing, active plan.'];
       $('#help').innerHTML = `<div class="helpbox warn"><p><b>Back before ${esc(lost.san)}</b></p>${why.map(l => `<p>${esc(l)}</p>`).join('')}<p><b>Find a better move.</b> Miss again and the engine shows you the best one.</p></div>`;
       tries = 1;
@@ -2420,7 +2422,7 @@ function rookPlay(all, i) {
   view.innerHTML = `${topbar(x.goal === 'convert' ? 'Win the rook ending' : 'Hold the rook ending', { sub: x.src === 'master' ? x.title : 'Your game against ' + x.title.split('|')[0], close: 'rookend' })}
     <div class="boardwrap"><div class="board" id="b"></div></div>
     <section class="panel"><p class="prompt" id="prompt"></p><p class="msg" id="msg"></p><div id="exp" class="explain"></div>
-    <p class="note">${x.goal === 'convert' ? 'You are better. Reach +6 or mate. Below 60% the win is gone.' : 'You are worse. Hold for 30 moves without dropping below 25%.'} ${esc(ROOK_RULES)}</p><div class="row" id="actions"></div></section>`;
+    <p class="note"><span>${x.goal === 'convert' ? 'You are better. Reach +6 or mate. Below 60% the win is gone.' : 'You are worse. Hold for 30 moves without dropping below 25%.'}</span> <span>${esc(ROOK_RULES)}</span></p><div class="row" id="actions"></div></section>`;
   board = new Board($('#b'), { fen: x.fen, orientation: x.me });
   playOut({ startFen: x.fen, color: x.me, title: x.goal === 'convert' ? 'Your move: win it' : 'Your move: hold it', strength: 'full', exitLabel: 'Next',
     onExit: () => { const all2 = all, done = new Set(S.meta.rookDone || []); const nx = all2.findIndex((_, j) => j > i && !done.has(j)); go(nx >= 0 ? 'rookend-' + nx : 'rookend'); },
@@ -3320,7 +3322,7 @@ function vAnalysis() {
   const cache = {};
   const coachFor = {};
   const tally = side => { const ks = Object.keys(marks).filter(k => ((+k - 1) % 2 === 0) === (side === 'w')); const n = t => ks.filter(k => marks[k] === t).length; return `${n('b')} blunder${n('b') === 1 ? '' : 's'}, ${n('m')} mistake${n('m') === 1 ? '' : 's'}, ${n('i')} inaccurac${n('i') === 1 ? 'y' : 'ies'}`; };
-  view.innerHTML = `${topbar(g ? 'Game review' : 'Analysis board', { sub: g ? `vs ${g.opp} · tap ▶ to go move by move` : 'Move pieces for both sides', close: back })}
+  view.innerHTML = `${topbar(g ? 'Game review' : 'Analysis board', { sub: g ? '' : 'Move pieces for both sides', subHtml: g ? `<span data-notr>vs ${esc(g.opp)}</span> · tap ▶ to go move by move` : '', close: back })}
     <div class="boardwrap"><div class="board" id="b"></div></div>
     <section class="panel">
       <div class="evalrow"><div class="evalbar" role="img" aria-label="White's winning chances"><i id="evw"></i></div><b id="evt" style="font-size:14px">…</b></div>
@@ -3404,7 +3406,7 @@ function vAnalysis() {
         const bw = explainBetter({ fenBefore: prev.fen, best, betterLine: before.l[0].pv, betterEval: before.l[0], me: mover, afterBadLine: after.l[0], punishFirst: after.l[0].pv[0], punishSan: uciToSan(h.fen, after.l[0].pv[0]), fenAfterBad: h.fen });
         html = `<p><b>${esc(h.san)} is a ${drop >= 15 ? 'blunder' : 'mistake'}</b> for ${who}: winning chances ${Math.round(w0)}% → ${Math.round(w1)}%.</p>
           ${x ? x.lines.map(l => `<p>${esc(l)}</p>`).join('') : ''}
-          <p><b>Better was ${esc(bestSan)}.</b> ${bw.map(esc).join(' ')}</p>${g && !mine ? `<p><b>Your chance:</b> the best answer is ${esc(uciToSan(h.fen, after.l[0].pv[0]))}. ${winFor(after.l[0], g.color) >= 70 ? 'It wins.' : 'Find it and you are better.'}</p>` : ''}<div class="row"><button type="button" class="alt" data-best="${best}" data-k="${k}">Show the better move</button></div>`;
+          <p><b>Better was ${esc(bestSan)}.</b> ${bw.map(l => `<span>${esc(l)}</span>`).join(' ')}</p>${g && !mine ? `<p><b>Your chance:</b> the best answer is ${esc(uciToSan(h.fen, after.l[0].pv[0]))}. ${winFor(after.l[0], g.color) >= 70 ? 'It wins.' : 'Find it and you are better.'}</p>` : ''}<div class="row"><button type="button" class="alt" data-best="${best}" data-k="${k}">Show the better move</button></div>`;
         warn = true;
       } else if (h.uci !== best && drop >= 3) html = `<p><b>${esc(h.san)}</b> ${g && !mine ? '(his move)' : ''} is a little inaccurate (−${Math.round(drop)}%). ${esc(bestSan)} was a bit better.</p>`;
       else html = `<p><b>${esc(h.san)}</b>: ${h.uci === best ? 'the best move.' : 'a good move.'} ${g ? evalMe(after.l[0], g.color) : evalWords(after.l[0])}.</p>${g ? `<p class="note">The likely continuation: ${esc(pvToSan(h.fen, after.l[0].pv, 4).join(' '))}.</p>` : ''}`;
@@ -3889,8 +3891,8 @@ function vCourse(L, i = 0, score = { first: 0, asked: 0 }) {
     <section class="panel">${st.title ? `<p class="prompt">${esc(st.title)}</p>` : ''}${(st.text || []).map(t => `<p>${esc(t)}</p>`).join('')}
       ${st.t === 'show' && st.moves ? '<div class="helpbox"><div id="demo"></div></div>' : ''}
       ${st.t === 'find' ? `<p class="msg" id="msg">${esc(st.ask || (me === 'w' ? 'White to move. Find the move.' : 'Black to move. Find the move.'))}</p><div id="why" class="explain"></div>` : ''}
-      ${st.t === 'pick' ? `<p class="prompt" style="font-size:17px">${esc(st.q)}</p><div id="qopts">${st.options.map((o, k) => `<button type="button" data-k="${k}">${esc(o.t)}</button>`).join('')}</div><div id="why" class="explain"></div>` : ''}
-      ${st.t === 'sum' ? `<div class="helpbox"><p><b>Remember</b></p>${st.points.map(t => `<p>• ${esc(t)}</p>`).join('')}</div>` : ''}
+      ${st.t === 'pick' ? `<p class="prompt" style="font-size:17px">${esc(st.q)}</p><div id="qopts">${shuffle(st.options.map((o, k) => k)).map(k => `<button type="button" data-k="${k}">${esc(st.options[k].t)}</button>`).join('')}</div><div id="why" class="explain"></div>` : ''}
+      ${st.t === 'sum' ? `<div class="helpbox"><p><b>Remember</b></p>${st.points.map(t => `<p><span data-notr>• </span>${esc(t)}</p>`).join('')}</div>` : ''}
     </section>
     <div class="actions"><button type="button" class="alt" id="cprev" ${i ? '' : 'disabled'}>Back</button>${st.t === 'find' ? '<button type="button" class="alt" id="chint">Hint</button>' : ''}<button type="button" id="cnext" ${st.t === 'find' || st.t === 'pick' ? 'disabled' : ''}>${i === n - 1 ? 'Finish' : 'Next'}</button></div>`;
   $('#cprev').onclick = () => vCourse(L, i - 1, score);
@@ -3969,7 +3971,7 @@ function lessonFinish(L, right, total, extra = '') {
   const nx = lessonDue().filter(x => x !== L)[0] || lessonNext();
   resultScreen(L.name, 'lessons', `${right} of ${total} solved`,
     `<p>${ok ? 'You have the idea. It comes back in a few days so it stays.' : 'Not solid yet: this lesson comes back tomorrow.'} ${extra}</p>`,
-    `<button type="button" class="alt" id="back">All lessons</button>${nx ? `<button type="button" id="nxl">Next: ${esc(nx.name)}</button>` : ''}`);
+    `<button type="button" class="alt" id="back">All lessons</button>${nx ? `<button type="button" id="nxl">Next: <span>${esc(nx.name)}</span></button>` : ''}`);
   $('#back').onclick = () => go('lessons');
   if (nx) $('#nxl').onclick = () => go('lesson-' + nx.id);
 }
@@ -4009,12 +4011,12 @@ function lessonIntro(L, ex, start, label) {
   board = new Board($('#b'), { fen: ex.fen, orientation: ex.me });
   $('#start').onclick = start;
 }
-const srcLine = x => x.src === 'master' ? `From ${x.title}` : `From your game against ${x.title.split('|')[0]}`;
+const srcLine = x => x.src === 'master' ? `From <span data-notr>${esc(x.title)}</span>` : `From your game against <span data-notr>${esc(x.title.split('|')[0])}</span>`;
 function captureStep(L, list, i, right) {
   cleanup();
   if (i >= list.length) return lessonFinish(L, right, list.length);
   const x = list[i], c = new Chess(x.fen), m = c.move(x.move);
-  puzzleLayout(topbar(L.name, { sub: srcLine(x), cnt: `${i + 1} / ${list.length}`, pct: i / list.length * 100, close: 'lesson-' + L.id }));
+  puzzleLayout(topbar(L.name, { subHtml: srcLine(x), cnt: `${i + 1} / ${list.length}`, pct: i / list.length * 100, close: 'lesson-' + L.id }));
   board = new Board($('#b'), { fen: x.fen, orientation: x.me });
   board.arrow(m.from + m.to, 'info');
   $('#prompt').textContent = `${x.me === 'w' ? 'White' : 'Black'} to move. Is ${m.san} safe?`;
@@ -4049,7 +4051,7 @@ function threatStep(L, list, i, right) {
   if (i >= list.length) return lessonFinish(L, right, list.length);
   const x = list[i], him = x.me === 'w' ? 'b' : 'w';
   let stage = 1, okAll = true;
-  puzzleLayout(topbar(L.name, { sub: srcLine(x), cnt: `${i + 1} / ${list.length}`, pct: i / list.length * 100, close: 'lesson-' + L.id }));
+  puzzleLayout(topbar(L.name, { subHtml: srcLine(x), cnt: `${i + 1} / ${list.length}`, pct: i / list.length * 100, close: 'lesson-' + L.id }));
   board = new Board($('#b'), { fen: x.nullFen, orientation: x.me, onMove: uci => move(uci) });
   $('#prompt').textContent = `Step 1: If it were his move, what would he play? Move his piece.`;
   $('#msg').className = 'msg'; $('#msg').textContent = 'Look for his checks, captures and attacks.';
@@ -4128,7 +4130,7 @@ async function vGameLesson(L) {
   view.innerHTML = `${topbar(L.name, { sub: L.track, close: 'lessons' })}
     <div class="boardwrap"><div class="board" id="b"></div></div>
     <section class="panel"><p class="prompt">The idea</p>${L.idea.map(t => `<p>${esc(t)}</p>`).join('')}
-    <div class="helpbox"><p><b>An example ${ex.src === 'master' ? `from ${esc(ex.title)}` : `from your game against ${esc(ex.game.opp)}`}</b></p><p>${esc(ex.why)}</p></div>
+    <div class="helpbox"><p><b>An example ${ex.src === 'master' ? `from <span data-notr>${esc(ex.title)}</span>` : `from your game against <span data-notr>${esc(ex.game.opp)}</span>`}</b></p><p>${esc(ex.why)}</p></div>
     <p class="note">The ${list.length} positions come from your own games and from master games.</p></section>
     <div class="actions"><button type="button" id="start">Solve ${list.length} positions</button></div>`;
   board = new Board($('#b'), { fen: ex.fen, orientation: ex.color });
@@ -4141,9 +4143,9 @@ function gameLessonSession(L, list, i, right) {
   if (i >= list.length) return lessonFinish(L, right, list.length);
   const x = list[i];
   let tries = 0, done = false;
-  view.innerHTML = `${topbar(L.name, { sub: 'From your own games', cnt: `${i + 1} / ${list.length}`, pct: i / list.length * 100, close: 'lesson-' + L.id })}
+  view.innerHTML = `${topbar(L.name, { sub: x.src === 'master' ? 'From a master game:' : 'From your own games', subName: x.src === 'master' ? x.title : '', cnt: `${i + 1} / ${list.length}`, pct: i / list.length * 100, close: 'lesson-' + L.id })}
     <div class="boardwrap"><div class="board" id="b"></div></div>
-    <section class="panel"><p class="prompt">${x.src === 'master' ? esc(x.title) : `Your game against ${esc(x.game.opp)}`}, move ${x.game ? x.game.moveNo : x.moveNo}. ${x.color === 'w' ? 'White' : 'Black'} to move: find the best move.</p>
+    <section class="panel"><p class="prompt">${x.src === 'master' ? `<span data-notr>${esc(x.title)}</span>` : `Your game against <span data-notr>${esc(x.game.opp)}</span>`}, move ${x.game ? x.game.moveNo : x.moveNo}. ${x.color === 'w' ? 'White' : 'Black'} to move: find the best move.</p>
     <p class="msg" id="msg"></p><div id="why" class="explain"></div><div class="row" id="act"></div></section>`;
   board = new Board($('#b'), { fen: x.fen, orientation: x.color, onMove: uci => attempt(uci) });
   if (x.last) board.lastMove(x.last);
@@ -4168,7 +4170,7 @@ function gameLessonSession(L, list, i, right) {
       const sidA = SID;
       const why = await whyNotMove(x.fen, uci, x.color);
       if (done || sidA !== SID || !$('#msg')) return;
-      $('#msg').textContent = `${why ? why + ' ' : 'Not the best here. '}Hint: ${CONCEPT_HINT[L.concept] || 'think about the idea of this lesson.'}`;
+      $('#msg').innerHTML = `<span>${esc(why || 'Not the best here.')}</span> <span>Hint: ${esc(CONCEPT_HINT[L.concept] || 'think about the idea of this lesson.')}</span>`;
       await board.set(x.fen, false); if (x.last) board.lastMove(x.last); board.enable(x.color);
       return;
     }
@@ -4387,7 +4389,7 @@ function vSettings() {
     <button type="button" class="item nochev sw" id="rules" role="switch" aria-checked="${!!gameRules()}"><span><b>Game rules</b><br><small>3 rapid games a day, stop after 2 losses, 1 hour break after a loss. For this profile.</small></span><span class="switch"><i></i></span></button>
   </div><p class="note" style="margin-top:8px">Board size: tap the size button at the top of any board screen (Auto, L, M, S).</p></section>
   <section class="card"><h2>Language</h2><div class="opts two" id="langs" data-notr><button type="button" data-l="en" class="opt ${getLang() === 'en' ? 'on' : ''}"><b class="aa">En</b><span>English</span></button><button type="button" data-l="he" class="opt ${getLang() === 'he' ? 'on' : ''}"><b class="aa">עב</b><span>עברית</span></button></div>
-    <p class="note" data-notr style="margin-top:8px">${getLang() === 'he' ? 'התפריטים, השיעורים, הפתיחות שלך וההסברים בסקירת המשחקים בעברית. תרגילי הסיומים עדיין באנגלית.' : 'Menus, lessons, your opening lines and game-review explanations switch to Hebrew. Endgame drills stay in English for now.'}</p></section>
+    <p class="note" data-notr style="margin-top:8px">${getLang() === 'he' ? 'התפריטים, השיעורים, הסיומים, הפתיחות שלך וההסברים בסקירת המשחקים בעברית. רק שמות של שחקנים ושל פתיחות נשארים באנגלית.' : 'Menus, lessons, endgames, your opening lines and game-review explanations switch to Hebrew. Only names of players and openings stay in English.'}</p></section>
   <section class="card" id="engcard"><h2>Engine</h2>
     <div class="opts two">${['full', 'lite'].map(k => `<button type="button" class="opt ${engine.wanted() === k ? 'on' : ''}" data-eng="${k}" aria-pressed="${engine.wanted() === k}"><b class="aa">${k === 'full' ? 'Full' : 'Lite'}</b><span>${k === 'full' ? 'Strongest · 100 MB once' : 'Small · fast'}</span></button>`).join('')}</div>
     <p class="note" id="engstat" style="margin-top:8px"></p>
@@ -4410,7 +4412,7 @@ function vSettings() {
   $('#sout').onclick = async () => { await store.signOut(); location.hash = ''; location.reload(); };
   backupPicker($('#bkin2'));
   $('#rules').onclick = () => { S.meta.rules = !gameRules(); saveMeta(); $('#rules').setAttribute('aria-checked', !!S.meta.rules); };
-  for (const b of view.querySelectorAll('#langs [data-l]')) b.onclick = () => { setLang(b.dataset.l); route(); };
+  for (const b of view.querySelectorAll('#langs [data-l]')) b.onclick = () => { setLang(b.dataset.l); applyDir(); route(); };
   const engStat = () => {
     const k = engine.kind(), nps = engine.speed(k), w = engine.wanted();
     $('#engstat').textContent = (engine.crashed() ? 'The app closed while the engine was starting (the phone ran out of memory), so a safer setup is used now. To try the strong one again, tap Full and reopen the app. ' : w === 'full' && engine.fullFailed() ? "The full engine didn't load on this device, so the lite one is used. Test again on Wi-Fi to retry. " : '')
@@ -4602,7 +4604,7 @@ window.addEventListener('unhandledrejection', e => showError((e.reason && (e.rea
 /* ---------------- start ---------------- */
 (async () => {
   const step = s => { window.__boot = s; };
-  initI18n();
+  initI18n(); applyDir();
   step('sign-in check'); await store.finishRedirect();
   step('your account');
   if (/[?&]signin\b/.test(location.search) && (await fbUser())) { location.replace('./' + location.hash); return; }
