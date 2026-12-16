@@ -1,0 +1,92 @@
+// Games that arrive by themselves (docs/specs/2026-12-16-game-review.md, lane S): which months to fetch, which games are new, and the quick
+// analysis pass that saves itself and resumes. Pure of the DOM and the store: app.js gives it what it needs.
+import { Chess } from '../lib/chess.js';
+import { fensOf } from './core.js';
+
+export const EVERY = 10 * 60 * 1000; // a fetch at most this often
+export const SAVE_EVERY = 10;        // plies between saves of a game being analysed
+export const due = (last, now = Date.now()) => !last || now - last > EVERY || now < last;
+const ym = d => `${d.getFullYear()}/${String(d.getMonth() + 1).padStart(2, '0')}`;
+// this month, and last month too in a month's first 3 days
+export const monthUrls = (user, now = new Date()) => (now.getDate() <= 3 ? [new Date(now.getFullYear(), now.getMonth() - 1, 15), now] : [now])
+  .map(d => `https://api.chess.com/pub/player/${user}/games/${ym(d)}/pgn`);
+export const splitPgn = text => String(text || '').replace(/\r/g, '').split(/\n(?=\[Event )/).map(s => s.trim()).filter(Boolean);
+
+// The games in `text` that are not in `games` (the list) or `queue`: -> { fresh (oldest first), dups (already in the list), read, skipped }.
+// The same game seen once without its link and once with it counts once.
+export function pickNew(text, parse, games, queue = []) {
+  const ids = new Set([...games, ...queue].map(g => g.id)), fresh = [], dups = [];
+  const key = g => g.opp + '|' + g.san.join(' ');
+  const seen = new Map([...games, ...queue].map(g => [key(g), g]));
+  let read = 0, skipped = 0;
+  for (const b of splitPgn(text)) {
+    let g = null; try { g = parse(b); } catch (e) { /* unreadable */ }
+    if (!g) { if (/\[Event /.test(b)) skipped++; continue; }
+    read++;
+    const same = ids.has(g.id) ? [...games, ...queue].find(x => x.id === g.id) : seen.get(key(g));
+    if (same) { if (games.includes(same)) dups.push(same); continue; }
+    ids.add(g.id); seen.set(key(g), g); fresh.push(g);
+  }
+  fresh.sort((a, b) => a.end - b.end);
+  return { fresh, dups, read, skipped };
+}
+
+// The first, quick pass over a game: one search per position, from where `g.ev` ends (a game saved at ply 20 goes on at 20).
+// deps: search(fen, opts), budget(job), save(g) (every SAVE_EVERY plies and at the end), progress(done, total), stale() -> true to stop.
+// -> true when every position has its evaluation, false when stopped.
+export async function analyseQuick(g, { search, budget, save, progress, stale }) {
+  const fens = fensOf(g), total = fens.length;
+  while (g.ev.length < total) {
+    if (stale && stale()) return false;
+    const i = g.ev.length, c = new Chess(fens[i]);
+    if (c.isGameOver()) g.ev.push(null);
+    else {
+      const mine = c.turn() === g.color;
+      const r = await search(fens[i], mine ? { nodes: budget('quick'), multipv: 3, bg: true } : { nodes: budget('quickOpp'), multipv: 1, bg: true });
+      if (stale && stale()) return false;
+      g.ev.push(r);
+    }
+    if (progress) progress(g.ev.length, total);
+    if (save && g.ev.length % SAVE_EVERY === 0) save(g);
+  }
+  if (save) save(g);
+  return true;
+}
+
+// Work through `items` in small slices when the page is idle (at most `size` items and about `ms` milliseconds per slice), so a start does
+// not wait for it. Returns at once. `schedule(fn)` is for tests.
+const idle = f => (typeof requestIdleCallback === 'function' ? requestIdleCallback(f, { timeout: 500 }) : setTimeout(f, 25));
+const clock = () => (typeof performance !== 'undefined' ? performance.now() : Date.now());
+export function relabelInChunks(items, each, { size = 10, ms = 12, schedule = idle, onDone = null } = {}) {
+  let i = 0;
+  const slice = () => {
+    const t0 = clock(); let n = 0;
+    while (i < items.length && n < size && (n === 0 || clock() - t0 < ms)) { try { each(items[i]); } catch (e) { /* one bad game must not stop the rest */ } i++; n++; }
+    if (i < items.length) schedule(slice); else if (onDone) onDone();
+  };
+  if (items.length) schedule(slice); else if (onDone) schedule(onDone);
+}
+
+// What a load of the stored games means for the queue: -> { queue, finished }.
+// `finished` are the stored games with their analysis done (not on `byId` yet is the caller's check). The queue is the one in memory plus the
+// stored pending games, by id: a game already in it keeps its in-memory copy (it is further along than the stored one); the game being analysed
+// (`cur`) is never dropped; a game stored as finished, or already in `byId`, leaves the queue.
+export function splitSaved(docs, { queue = [], cur = null, byId = {} } = {}) {
+  const done = new Set(docs.filter(g => !g.pending).map(g => g.id)), out = [], seen = new Set();
+  const keep = g => { if (g && !seen.has(g.id)) { seen.add(g.id); out.push(g); } };
+  for (const q of queue) if (q === cur || (!done.has(q.id) && !byId[q.id])) keep(q);
+  for (const g of docs) if (g.pending && !done.has(g.id) && !byId[g.id]) keep(g);
+  return { queue: out, finished: docs.filter(g => !g.pending) };
+}
+// the games of the export: his imported games that are done
+export const exportable = (games, imported) => games.filter(g => imported.has(g.id) && !g.pending);
+
+// Save a game being analysed unless it is done: on `byId` here, or stored as finished by another device (then it goes in `skip`, id -> stored doc,
+// and the caller stops analysing it). deps: getDoc(coll, id), put(coll, id, doc), byId, skip (a Map).
+export async function savePendingGame(g, { getDoc, put, byId, skip }) {
+  if (byId[g.id] || skip.has(g.id)) return false;
+  try { const st = await getDoc('games', g.id); if (st && !st.pending) { skip.set(g.id, st); return false; } } catch (e) { /* offline: save as before */ }
+  if (byId[g.id] || skip.has(g.id)) return false;
+  await put('games', g.id, { ...g, pending: true });
+  return true;
+}

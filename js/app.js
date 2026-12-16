@@ -3,7 +3,8 @@ import { Board } from './board.js';
 import * as store from './store.js';
 import * as engine from './engine.js';
 import * as TB from './tb.js';
-import { labelCounts, makeBook, LABV } from './review.js';
+import { labelCounts, makeBook, LABV, LABELS } from './review.js';
+import { monthUrls, pickNew, analyseQuick, due as syncDue, relabelInChunks, splitSaved, exportable, savePendingGame } from './sync.js';
 import { classifyGame, recheckPlies, fensOf, goodMoves, uciToSan, pvToSan, winFor, resultScore, KINDS, nullMoveFen, PIECE_NAME, pvLoss, pvGain, evalText, attacksFrom, CLSV } from './core.js';
 import { narrate, explain, explainBetter, lessBest } from './explain.js';
 import { PIECES } from './caro.js';
@@ -97,7 +98,8 @@ const GC = { tactics: '#f5a524', calc: '#4cb6f0', mine: '#f47a8a', endgames: '#a
 const ic = (name, color = 'var(--soft)', cls = '') => `<span class="ic ${cls}" style="--c:${color}" aria-hidden="true"><svg viewBox="0 0 24 24">${ICONS[name] || ''}</svg></span>`;
 
 /* ---------------- state ---------------- */
-const S = { games: [], queue: [], byId: {}, byRid: {}, cls: {}, labels: {}, openings: null, reviews: {}, deck: {}, cards: {}, meta: {}, imported: new Set(), seedCount: 0 };
+const S = { games: [], queue: [], byId: {}, byRid: {}, cls: {}, labels: {}, openings: null, reviews: {}, deck: {}, cards: {}, meta: {}, imported: new Set(), seedCount: 0,
+  sync: { running: null, cur: null, pct: 0, line: null, err: null, errAt: 0, ready: null, fetching: false, fetchErr: null, skip: new Map() } };
 
 /* ---------------- settings (per device) ---------------- */
 const PREF_DEF = { board: 'green', pieces: 'staunty', text: 'm', sound: true, vibe: true, coords: true, auto: false };
@@ -210,8 +212,8 @@ async function loadBackupMemory(data) {
   S.meta = all.meta;
   for (const g of S.games.filter(x => S.imported.has(x.id))) { delete S.byId[g.id]; delete S.byRid[g.rid]; delete S.cls[g.id]; delete S.labels[g.id]; }
   S.games = S.games.filter(x => !S.imported.has(x.id)); S.imported = new Set(); S.queue = [];
-  for (const g of all.games) {
-    if (g.pending) { S.queue.push(g); continue; } // a game still being analysed waits in the queue, never in the games list
+  const sp0 = splitSaved(all.games, { byId: S.byId }); S.queue = sp0.queue; // a game still being analysed waits in the queue, never in the games list
+  for (const g of sp0.finished) {
     if (S.byId[g.id]) continue;
     addGame(g, g.clsv === CLSV ? g.cls : undefined); S.imported.add(g.id);
   }
@@ -223,6 +225,7 @@ async function loadBackupMemory(data) {
   S.games.sort((a, b) => b.end - a.end);
   if (!SEEDS[USER]) S.seedCount = 0;
   pruneDeck();
+  syncKick(); // (only with ?sync)
   window.__backupLoaded = { games: all.games.length, deck: all.deck.length, reviews: all.reviews.length, at: Date.now() }; // for the e2e tests
 }
 // First visit by someone new: ask for their Chess.com username, so imports pick their side of each game.
@@ -258,14 +261,16 @@ async function loadSaved() {
     const all = await store.loadAll();
     S.loadError = null;
     S.meta = all.meta || {};
-    S.queue = S.queue.filter(q => !all.games.some(g => g.id === q.id));
-    for (const g of all.games) {
-      if (g.pending) { S.queue.push(g); continue; } // a game still being analysed waits in the queue, never in the games list
+    const sp0 = splitSaved(all.games, { queue: S.queue, cur: S.sync.cur, byId: S.byId }); // a game still being analysed waits in the queue, never in the games list
+    S.queue = sp0.queue;
+    const relabel = []; // games stored before the labels: they get them after the first screen, a few at a time (see relabelLater)
+    for (const g of sp0.finished) {
       if (S.byId[g.id]) continue;
-      const fresh = g.clsv === CLSV ? g.cls : null, hadLab = g.labv === LABV;
-      addGame(g, fresh || undefined); S.imported.add(g.id);
-      if (!fresh || !hadLab) store.put('games', g.id, gameDoc(g)).catch(() => {}); // keep the result for next time
+      const fresh = g.clsv === CLSV ? g.cls : null, needLab = g.labv !== LABV;
+      addGame(g, fresh || undefined, { lazy: needLab }); S.imported.add(g.id);
+      if (needLab) relabel.push(g); else if (!fresh) store.put('games', g.id, gameDoc(g)).catch(() => {}); // keep the result for next time
     }
+    relabelLater(relabel);
     for (const r of all.reviews) S.reviews[r.id] = r;
     { const sp = store.splitCards(all.deck); S.deck = {}; for (const d of sp.deck) S.deck[d.id] = d; S.cards = sp.cards; } // the card documents are kept out of the deck
     S.games.sort((a, b) => b.end - a.end);
@@ -284,7 +289,8 @@ function pruneDeck() {
 }
 // Re-check a game's key moments with a deep search (see recheckPlies in core.js), round after round,
 // because a deeper eval can reveal a new key moment. Marks checked positions with d:1. Returns how many changed.
-async function deepCheck(g, onStep = null, sid = null) {
+// Its searches are background ones (the engine serves screens first). `save(g)` keeps a game being analysed in the background (a pending game).
+async function deepCheck(g, onStep = null, sid = null, { save = null, stale = null } = {}) {
   if (onStep) onStep(0, 0);
   const fens = fensOf(g); let k = 0, total = 0;
   // endgames with 7 pieces or fewer: the tablebase's exact result replaces the engine's guess
@@ -304,27 +310,41 @@ async function deepCheck(g, onStep = null, sid = null) {
     total += plies.length;
     for (const i of plies) {
       if (sid != null && sid !== SID) return -1;
+      if (stale && stale()) return -1;
       if (onStep) onStep(++k, total);
       const mine = fens[i].split(' ')[1] === g.color;
-      const r = await engine.search(fens[i], { nodes: engine.budget('deep'), multipv: mine ? 3 : 1, keep: sid == null });
+      const r = await engine.search(fens[i], { nodes: engine.budget('deep'), multipv: mine ? 3 : 1, bg: true });
       if (!r.l.length) return -1; // cancelled
       g.ev[i] = { ...r, d: 1 };
+      if (save && k % 3 === 0) save(g);
     }
   }
-  g.deep = { engine: engine.kind(), at: Date.now() };
+  const oldRule = g.deep && !(g.deep.r >= 2); // a game first checked with the older rule stays on it (recheckPlies), so opening it never starts a new round of deep work
+  g.deep = { engine: engine.kind(), at: Date.now(), ...(oldRule ? {} : { r: 2 }) }; // r: 2 = checked with the rule that also looks at his losing moves of 10
   const dv = S.meta.devices && S.meta.devices[engine.isPhone() ? 'phone' : 'pc'];
   if (!dv || dv.kind !== engine.kind() || Date.now() - dv.at > 7 * DAY) noteDevice();
   return k;
 }
 // Labels (js/review.js): the counts per label, cached in S.labels[id] and stored with the game (lab, labv) so a start does not label every game again.
 // The cached counts are made without the book (the book only splits Best from Book); the review makes the full labels itself.
-function addGame(g, cls) {
+// `lazy`: the label counts are not made now but later (relabelLater); until then they are all zero.
+function addGame(g, cls, { lazy = false } = {}) {
   const rid = g.id.replace(/[^A-Za-z0-9]/g, '');
   Object.defineProperty(g, 'rid', { value: rid, enumerable: false, configurable: true });
   if (cls && g.cls) delete g.cls;
   S.games.push(g); S.byId[g.id] = g; S.byRid[rid] = g; S.cls[g.id] = cls || classifyGame(g);
-  S.labels[g.id] = g.lab && g.labv === LABV ? g.lab : labelCounts(g);
+  if (g.lab && g.labv === LABV) S.labels[g.id] = g.lab;
+  else if (lazy) { S.labels[g.id] = { ...Object.fromEntries([...LABELS, 'blunders'].map(k => [k, 0])), opp: Object.fromEntries([...LABELS, 'blunders'].map(k => [k, 0])) }; Object.defineProperty(S.labels[g.id], 'lazy', { value: true }); }
+  else S.labels[g.id] = labelCounts(g);
   delete g.lab; delete g.labv;
+}
+// The one-time labelling of games stored before js/review.js (about 15-50 ms each): in idle slices after the first screen, each saved with its
+// labels; then the lists on screen are drawn again with the real counts. A game labelled meanwhile (opened, deepened) is left alone.
+function relabelLater(list) {
+  relabelInChunks(list, g => {
+    const l = S.labels[g.id]; if (S.byId[g.id] !== g || !l || !l.lazy) return;
+    S.labels[g.id] = labelCounts(g); store.put('games', g.id, gameDoc(g)).catch(() => {});
+  }, { onDone: () => { if (list.length && ['today', 'games', 'me', 'progress'].includes(location.hash.slice(1) || 'today')) route(); } });
 }
 // The stored document of a game: the game, its classification and its label counts.
 const gameDoc = g => ({ ...g, cls: S.cls[g.id], clsv: CLSV, lab: S.labels[g.id], labv: LABV });
@@ -333,8 +353,26 @@ const nBl = g => (S.labels[g.id] || {}).blunders || 0;
 // The book (his active trees and data/openings.json), for the labels in the review.
 async function loadOpenings() { if (!S.openings) try { S.openings = await (await fetch('./data/openings.json')).json(); } catch (e) { S.openings = { h: '', n: {} }; } return S.openings; }
 const bookNow = () => makeBook({ openings: S.openings, regs: hasRep() ? activeTrees().map(regOf) : [] });
-// Lane S fills this in: the pill on Today and Games that says a game is being analysed.
-const syncPill = () => '';
+// The pill on Today and Games (lane S): "Analysing your game vs X · 40%", then "Your game vs X is ready". Its slot is always there (empty when
+// there is nothing to say), so a game that starts or ends while the page is open fills it without drawing the page again.
+const syncPill = () => `<div id="syncslot" class="syncslot">${pillInner().html}</div>`;
+function pillInner() {
+  const Y = S.sync;
+  if (Y.cur) return { key: 'busy' + Y.cur.id, html: `<div class="syncpill busy" role="status"><span class="dot" aria-hidden="true"></span><span class="pt"><span>Analysing your game vs</span> <b data-notr>${esc(Y.cur.opp)}</b></span><span class="pct" data-notr>${Y.pct}%</span></div>` };
+  if (Y.ready) return { key: 'ready' + Y.ready.rid, html: `<a class="syncpill ready" href="#game-${esc(Y.ready.rid)}" id="syncready" role="status"><span class="dot" aria-hidden="true"></span><span class="pt"><span>Your game vs</span> <b data-notr>${esc(Y.ready.opp)}</b> <span>is ready</span></span></a>` };
+  return { key: '', html: '' };
+}
+let pillKey = null;
+function refreshPill() {
+  const el = document.getElementById('syncslot'), Y = S.sync;
+  if (el) {
+    const n = pillInner();
+    if (n.key && n.key === pillKey && Y.cur) { const pc = el.querySelector('.pct'); if (pc) pc.textContent = Y.pct + '%'; }
+    else { el.innerHTML = n.html; pillKey = n.key; }
+  } else pillKey = null;
+  tickImport();
+}
+document.addEventListener('click', e => { const a = e.target.closest && e.target.closest('#syncready'); if (a) { S.sync.ready = null; pillKey = null; } });
 function saveMeta() { return store.saveMeta(S.meta).catch(() => {}); }
 // XP: rewards real learning (first-try solves, clean reviews, blunder-free games), not clicking.
 const xpLevel = t => Math.floor(Math.sqrt(t / 60)) + 1;
@@ -488,7 +526,12 @@ function todaysBoss() {
 let board = null;
 // SID changes whenever a screen is torn down; async work started on an old screen checks it and stops.
 let SID = 0;
-function cleanup() { SID++; S.guard = null; const lb = document.getElementById('leavebar'); if (lb) lb.remove(); engine.cancelAll(); if (board) { board.destroy(); board = null; } }
+// the engine's background work (games being analysed) waits while a coach game or a timed drill is on screen
+const HOLD_ROUTES = ['rush', 'vision', 'blind', 'calc', 'bcdrill', 'swapdrill', 'pundrill', 'boss'];
+let holding = false;
+function holdEngine() { if (!holding) { holding = true; engine.hold(); } }
+function releaseEngine() { if (holding) { holding = false; engine.release(); } }
+function cleanup() { SID++; S.guard = null; releaseEngine(); const lb = document.getElementById('leavebar'); if (lb) lb.remove(); engine.cancelAll(); if (board) { board.destroy(); board = null; } }
 const NEW_FEATURES = ['surprise', 'refute', 'convert', 'rush', 'vision', 'blind', 'spar', 'models', 'dtree', 'trades', 'rookend', 'dragon', 'grtree'];
 function route() {
   inSession = null; paceStop(0);
@@ -501,6 +544,7 @@ function route() {
   for (const a of document.querySelectorAll('.tabs a')) a.toggleAttribute('aria-current', a.getAttribute('href') === '#' + tab);
   for (const a of document.querySelectorAll('.tabs a')) if (a.hasAttribute('aria-current')) a.setAttribute('aria-current', 'page');
   const [name, ...args] = h.split('-');
+  if (HOLD_ROUTES.includes(name)) holdEngine();
   if (NEW_FEATURES.includes(name) && !(S.meta.seenFeat || []).includes(name)) { S.meta.seenFeat = [...(S.meta.seenFeat || []), name]; saveMeta(); }
   const views = { analysis: vAnalysis, lessons: vLessons, lesson: vLesson, caroline: vCaroLine, spar: vSpar, vision: vVision, blind: vBlind, week: vWeek, bcdrill: vBcDrill, swapdrill: vSwapDrill, pundrill: vPunDrill, bforce: vBForce, rush: vRush, rookend: vRookEnd, models: vModels, model: vModel, dtree: vDTree, dline: vWhiteLine, dragon: () => vTree(TREES.dragon), dragonline: vWhiteLine, grtree: () => vTree(TREES.gr), grline: vWhiteLine, trades: vTrades, refute: vRefute, convert: vConvert, whiteline: vWhiteLine, white: vWhite, play: vPlay, endgames: vEndgames, eg: vEg, calc: (id) => calcSession(5, id || null), me: vProgress, settings: vSettings, surprise: vSurprise, scout: vScout, warmup: vWarmup, tactics: vTrain, tr: vGroup, openings: vOpenings, patterns: vPatterns, today: vToday, intro: vIntro, games: vGames, game: vGame, fix: vFix, train: vTrain, deck: vDeck, boss: vBoss, caro: vCaro, villains: vVillains, trophies: vTrophies, progress: vProgress, import: vImport };
   if (!hasRep() && ['caro', 'white', 'dtree', 'caroline', 'whiteline', 'dline', 'dragon', 'dragonline', 'grtree', 'grline', 'spar', 'surprise'].includes(name)) vNoRep();
@@ -4784,7 +4828,7 @@ function vPlay() {
 }
 function coachGame({ color, mode, routine = false, clock = null, resume = null }) {
   enterSession(); cleanup(); paceStart('coach', 1);
-  S.guard = { msg: 'Leave this game? You can continue it later from Play the coach.' };
+  S.guard = { msg: 'Leave this game? You can continue it later from Play the coach.' }; holdEngine();
   const coached = mode === 'coached';
   LEVELS.coach = { label: 'adaptive', window: coachWindow() };
   const startFen = new Chess().fen();
@@ -5597,7 +5641,7 @@ function vProgress() {
   <section class="card"><h2>Your data</h2><p class="note">Chess.com: <b>${esc(USER)}</b>. ${S.games.length} games, ${S.imported.size} imported here. Progress is saved ${store.storageMode() === 'db' ? 'to your Google account' : 'only until you close this page'}.</p>
   <div class="row"><button type="button" class="alt" id="cp">Copy backup</button><button type="button" class="alt" id="exp">Save backup file</button></div><p class="msg" id="emsg"></p></section>
 `;
-  const payload = () => JSON.stringify({ exported: new Date().toString(), meta: S.meta, reviews: S.reviews, deck: { ...S.deck, ...Object.fromEntries(Object.entries(S.cards).map(([k, m]) => [store.cardsDocId(k), store.packCards(k, m)])) }, games: S.games.filter(g => S.imported.has(g.id) && !g.pending) }); // a game still being analysed is in S.queue, not here
+  const payload = () => JSON.stringify({ exported: new Date().toString(), meta: S.meta, reviews: S.reviews, deck: { ...S.deck, ...Object.fromEntries(Object.entries(S.cards).map(([k, m]) => [store.cardsDocId(k), store.packCards(k, m)])) }, games: exportable(S.games, S.imported) }); // a game still being analysed is in S.queue, not here
   $('#exp').onclick = async () => {
     try { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([payload()], { type: 'application/json' })); a.download = `chess-trainer-backup-${localDate()}.json`; document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 2000); $('#emsg').textContent = 'Backup saved.'; }
     catch (e) { $('#emsg').textContent = 'Not saved: ' + (e.code || e.message) + '. Use Copy instead.'; }
@@ -5739,26 +5783,27 @@ function vImport() {
   view.innerHTML = `${topbar('Import games', { close: 'games' })}<section class="card" style="margin-top:8px">
     <h2>New games from Chess.com</h2>
     <p class="note" id="lastg">${last ? `Last game in the app: ${esc(last.opp)}, ${shortDate(last.end * 1000)}. ` : ''}Games you already have are skipped.</p>
-    <button type="button" id="fetchcc" style="width:100%">Import my new games</button>
+    <button type="button" id="fetchcc" style="width:100%">Check for new games</button>
     <details style="margin-top:10px"><summary class="soft">Or from a downloaded file</summary>
     <a class="btnlink" href="${url(now)}" target="_blank" rel="noopener"><span>1</span>Download this month's games</a>
     <label class="btnlink" for="file"><span>2</span>Choose the downloaded file</label>
     <input type="file" id="file" accept=".pgn,text/plain,application/x-chess-pgn,application/vnd.chess-pgn,*/*" style="position:absolute;width:1px;height:1px;opacity:0"></details>
-    <div id="prog" style="margin-top:12px"></div></section>
+    <div id="prog" style="margin-top:12px">${S.queue.length || S.sync.cur ? '<div id="qprog"></div>' : ''}</div></section>
     <section class="card"><details><summary><b>Or paste one game</b></summary>
     <p class="soft">In the Chess.com app: open the game, Share, PGN, Copy.</p><textarea id="paste"></textarea>
     <div class="row" style="margin-top:8px"><button type="button" id="go">Import pasted text</button></div></details></section>`;
   // straight from Chess.com: this month, and last month in the first days of a new month
+  tickImport();
   $('#fetchcc').onclick = async () => {
     const bt = $('#fetchcc'); bt.disabled = true; bt.textContent = 'Getting your games from Chess.com…';
     try {
       const months = now.getDate() <= 3 ? [prevM, now] : [now];
       let text = '';
       for (const d of months) { const r = await fetch(url(d)); if (r.ok) text += (await r.text()) + '\n\n'; else if (r.status !== 404) throw new Error('Chess.com answered ' + r.status); }
-      bt.textContent = 'Import my new games'; bt.disabled = false;
+      bt.textContent = 'Check for new games'; bt.disabled = false; S.meta.lastFetch = Date.now(); saveMeta();
       if (!text.trim()) { $('#prog').innerHTML = '<p class="msg">No rapid games this month yet.</p>'; return; }
       runImport(text);
-    } catch (e) { bt.disabled = false; bt.textContent = 'Import my new games'; $('#prog').innerHTML = `<p class="msg bad">Couldn't reach Chess.com: ${esc(e.message)}. Try again, or use a downloaded file.</p>`; }
+    } catch (e) { bt.disabled = false; bt.textContent = 'Check for new games'; $('#prog').innerHTML = `<p class="msg bad">Couldn't reach Chess.com: ${esc(e.message)}. Try again, or use a downloaded file.</p>`; }
   };
   $('#file').onchange = async ev => { const f = ev.target.files && ev.target.files[0]; if (f) { runImport(await f.text()); ev.target.value = ''; } };
   $('#go').onclick = () => { const t = $('#paste').value.trim(); if (t) { $('#prog').scrollIntoView({ block: 'center' }); runImport(t); } };
@@ -5801,57 +5846,138 @@ function finishGame(g, { scan = true } = {}) {
   store.put('games', g.id, gameDoc(g)).catch(() => {});
   if (scan) { caroCheckGames(); surpriseScan(); }
 }
+
+/* ---- games that arrive by themselves (lane S) ---- */
+// The one queue: S.queue holds the games waiting or half analysed (a saved game with pending: true). Chess.com's month file (on start and when the
+// app comes back, at most every 10 minutes) and the Import screen both put games in it; pumpQueue() analyses them one at a time with
+// background searches, so a screen that needs the engine is served first. A game is saved every 10 plies and again as its key moments are checked.
+const syncOn = () => store.storageMode() === 'db' || /[?&]sync\b/.test(location.search); // (memory mode, localhost ?dev: only with ?sync, so tests never reach Chess.com by accident)
+// Two devices can analyse the same game: a stored copy that is finished (not pending) is never overwritten with a pending one. A game found
+// finished elsewhere goes in S.sync.skip (id -> its stored doc) and its analysis here stops.
+const savePending = g => savePendingGame(g, { getDoc: store.getDoc, put: (c, id, d) => store.put(c, id, d).catch(() => {}), byId: S.byId, skip: S.sync.skip });
+// a game another device finished: take its stored copy into the list
+function adoptStored(st) {
+  if (!st || S.byId[st.id]) return;
+  addGame(st, st.clsv === CLSV ? st.cls : undefined, { lazy: st.labv !== LABV }); S.imported.add(st.id); S.games.sort((a, b) => b.end - a.end);
+  if (st.labv !== LABV) relabelLater([st]);
+}
+const dropFromQueue = g => { S.queue = S.queue.filter(x => x.id !== g.id); };
+function enqueue(fresh) {
+  for (const g of fresh) { if (S.byId[g.id] || S.queue.some(x => x.id === g.id)) continue; g.pending = true; S.queue.push(g); savePending(g); }
+  if (fresh.length) pumpQueue();
+}
+// Fetch this month (last month too in a month's first days) and queue the games not seen yet. -> how many. `force` ignores the 10 minutes.
+// Not before the saved games are loaded (they decide what is new), and every request gives up after 20 seconds.
+async function fetchNew({ force = false } = {}) {
+  const Y = S.sync;
+  if (Y.fetching || !USER || S.loadError || !store.canSave() || (!force && !syncDue(S.meta.lastFetch))) return 0;
+  Y.fetching = true; Y.fetchErr = null;
+  try {
+    let text = '';
+    for (const u of monthUrls(USER)) {
+      const ac = new AbortController(), t = setTimeout(() => ac.abort(), 20000);
+      try { const r = await fetch(u, { signal: ac.signal }); if (r.ok) text += (await r.text()) + '\n\n'; else if (r.status !== 404) throw new Error('Chess.com answered ' + r.status); }
+      finally { clearTimeout(t); }
+    }
+    S.meta.lastFetch = Date.now(); saveMeta();
+    const { fresh } = pickNew(text, parsePgn, S.games, S.queue);
+    enqueue(fresh);
+    return fresh.length;
+  } catch (e) { Y.fetchErr = e.name === 'AbortError' ? 'Chess.com did not answer' : e.message || String(e); if (force) throw new Error(Y.fetchErr); return 0; } // a failed fetch is silent: the Import screen asks with force
+  finally { Y.fetching = false; }
+}
+// where the analysis of the game on screen is (0..1): the quick pass is about 60% of the time, the deeper check of its key moments the rest
+function setProg(g, frac, line) { const Y = S.sync; Y.cur = g; Y.pct = Math.min(99, Math.round(frac * 100)); Y.line = line; refreshPill(); }
+async function analyseGame(g) {
+  const stale = () => S.sync.skip.has(g.id);
+  const ok = await analyseQuick(g, { stale, search: engine.search, budget: engine.budget, save: savePending, progress: (k, n) => setProg(g, 0.6 * k / n, { move: Math.ceil(k / 2), of: Math.ceil((n - 1) / 2) }) });
+  if (!ok) return false;
+  const r = await deepCheck(g, (k, n) => setProg(g, 0.6 + 0.4 * (n ? k / n : 0), n ? { key: k, of: n } : { tb: 1 }), null, { save: savePending, stale });
+  return r >= 0;
+}
+function pumpQueue() {
+  const Y = S.sync;
+  if (Y.running) return Y.running;
+  if (S.loadError || !S.queue.length || (Y.err && Date.now() - Y.errAt < 30000)) return Promise.resolve();
+  Y.err = null;
+  return Y.running = (async () => {
+    let any = false;
+    try {
+      await engine.start();
+      while (S.queue.length) {
+        const g = S.queue[0];
+        if (S.byId[g.id]) { dropFromQueue(g); continue; }
+        setProg(g, 0, null);
+        const ok = await analyseGame(g);
+        if (!ok && !Y.skip.has(g.id)) { Y.err = 'the analysis was cut short'; Y.errAt = Date.now(); break; }
+        if (ok) { // the last look at the stored copy: another device may have finished it meanwhile
+          try { const st = await store.getDoc('games', g.id); if (st && !st.pending) Y.skip.set(g.id, st); } catch (e) { /* offline */ }
+        }
+        dropFromQueue(g);
+        if (Y.skip.has(g.id)) { adoptStored(Y.skip.get(g.id)); Y.skip.delete(g.id); continue; }
+        finishGame(g, { scan: false }); any = true;
+        Y.ready = { rid: g.rid, opp: g.opp };
+      }
+    } catch (e) { Y.err = e.message || String(e); Y.errAt = Date.now(); }
+    finally {
+      Y.running = null; Y.cur = null; Y.line = null;
+      if (any) { caroCheckGames(); surpriseScan(); }
+      refreshPill();
+      if (any && ['today', 'games'].includes(location.hash.slice(1) || 'today')) route(); // the list and Today show the new game
+    }
+  })();
+}
+// the start, and whenever the app comes back: fetch if it is due, and go on with games left in the queue
+function syncKick() {
+  if (!syncOn()) return;
+  pumpQueue();
+  fetchNew().then(() => pumpQueue());
+}
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') syncKick(); });
+
+// The Import screen's own view of the queue: the games waiting, a bar, and what the engine is doing.
+function tickImport() {
+  const prog = document.getElementById('qprog'); if (!prog) return;
+  const Y = S.sync, n = S.queue.length;
+  if (!Y.cur || !n) { if (!Y.cur) prog.innerHTML = ''; return; }
+  const line = Y.line, txt = !line ? '' : line.move ? `Move ${line.move} of ${line.of}` : line.key ? `Double-checking key moment ${line.key} of ${line.of}` : 'Checking the endgame with the tablebase';
+  if (prog.dataset.k !== Y.cur.id + ':' + n) {
+    prog.dataset.k = Y.cur.id + ':' + n;
+    prog.innerHTML = `<p><b>${n === 1 ? '1 game waiting.' : `${n} games waiting.`}</b> <span>Analysing the game vs</span> <b data-notr>${esc(Y.cur.opp)}</b>. <span>It goes on in the background: you can leave this screen.</span></p><div class="progress"><i id="pbar" style="width:${Y.pct}%"></i></div><p class="soft" id="ptext"></p>`;
+  }
+  const pb = prog.querySelector('#pbar'), pt = prog.querySelector('#ptext');
+  if (pb) pb.style.width = Y.pct + '%';
+  if (pt && pt.dataset.t !== txt) { pt.dataset.t = txt; pt.textContent = txt; }
+}
+// Import (a pasted text, a file or Chess.com): the new games join the queue and this screen follows it to the end.
 async function runImport2(text) {
   surScanOnce(); // the older games are scanned first, so the count after the import is only the new games
   const prog = $('#prog');
-  const blocks = text.replace(/\r/g, '').split(/\n(?=\[Event )/).map(s => s.trim()).filter(Boolean);
-  const fresh = [], dups = [];
-  let read = 0, skipped = 0;
-  for (const b of blocks) {
-    let g = null; try { g = parsePgn(b); } catch (e) { /* unreadable */ }
-    if (!g) { if (/\[Event /.test(b)) skipped++; continue; }
-    read++;
-    // the same game, pasted once without its link and once with it, counts once
-    const same = S.byId[g.id] || S.games.find(x => x.opp === g.opp && x.san.join(' ') === g.san.join(' ')) || fresh.find(x => x.opp === g.opp && x.san.join(' ') === g.san.join(' '));
-    if (same) { if (S.byId[same.id]) dups.push(same); } else fresh.push(g);
-  }
-  fresh.sort((a, b) => a.end - b.end);
+  const { fresh, dups, skipped } = pickNew(text, parsePgn, S.games, S.queue);
   if (!fresh.length) {
     if (dups.length) prog.innerHTML = `<p class="msg ok">${dups.length === 1 ? 'This game is already in your games.' : `All ${dups.length} games are already in your games.`}</p>
       <div class="list">${dups.slice(0, 5).map(g => `<a class="item" href="#game-${g.rid}"><span><b>${esc(g.opp)}</b><br><small>${shortDate(g.end * 1000)} · open its review</small></span></a>`).join('')}</div>`;
+    else if (S.queue.length) { prog.innerHTML = '<div id="qprog"></div>'; tickImport(); }
     else if (/https?:\/\//.test(text) && !/\[Event /.test(text)) prog.innerHTML = `<p class="msg bad">That's a link, not the game itself.</p><p>The app can't open Chess.com. In the Chess.com app, open the game, tap Share, choose PGN and copy it, then paste it here. Or send the link to Claude in your chat, and Claude can import it for you.</p>`;
     else if (skipped) prog.innerHTML = `<p class="msg bad">No rapid games in this text.</p><p>Only your own games at 10 minutes or longer are imported; blitz and bullet are skipped.</p>`;
     else prog.innerHTML = `<p class="msg bad">No game found in this text.</p><p>Paste the full PGN: it starts with lines like [Event "Live Chess"] followed by the moves.</p>`;
     return;
   }
-  prog.innerHTML = `<p><b>${fresh.length} new game${fresh.length > 1 ? 's' : ''}.</b> Analyzing with ${engine.label()}, then double-checking every key moment deeper. Keep this screen open.</p><div class="progress"><i id="pbar" style="width:0%"></i></div><p class="soft" id="ptext"></p>`;
-  try { await engine.start(); } catch (e) { prog.innerHTML = '<p class="msg bad">The engine could not start: ' + esc(e.message) + '</p>'; return; }
-  let done = 0;
-  const totalPlies = fresh.reduce((s, g) => s + g.san.length + 1, 0);
-  for (const g of fresh) {
-    const fens = fensOf(g);
-    for (let i = 0; i < fens.length; i++) {
-      const c = new Chess(fens[i]);
-      if (c.isGameOver()) { g.ev.push(null); }
-      else {
-        const mine = (c.turn() === g.color);
-        g.ev.push(await engine.search(fens[i], mine ? { nodes: engine.budget('quick'), multipv: 3, keep: true } : { nodes: engine.budget('quickOpp'), multipv: 1, keep: true }));
-      }
-      done++;
-      const pb = prog.querySelector('#pbar'), pt = prog.querySelector('#ptext');
-      if (prog.isConnected && pb) { pb.style.width = Math.round(done / totalPlies * 100) + '%'; pt.textContent = `Game against ${g.opp}: move ${Math.ceil((i + 1) / 2)} of ${Math.ceil(g.san.length / 2)}`; }
-    }
-    // then every key moment again, much deeper, before anything is called a mistake
-    { const pt = prog.querySelector('#ptext'); await deepCheck(g, (k, n) => { if (prog.isConnected && pt) pt.textContent = n ? `Game against ${g.opp}: double-checking key moment ${k} of ${n}` : `Game against ${g.opp}: checking the endgame with the tablebase`; }); }
-    finishGame(g, { scan: false });
-  }
-  const newest = fresh[fresh.length - 1];
-  const bl = fresh.reduce((s, g) => s + nBl(g), 0), clean = fresh.filter(g => !nBl(g)).length;
+  prog.innerHTML = '<div id="qprog"></div>';
+  enqueue(fresh);
+  tickImport();
+  if (S.sync.running) await S.sync.running; else await pumpQueue();
+  const pr = $('#prog'); if (!pr || !pr.isConnected) return;
+  const done = fresh.filter(g => S.byId[g.id]);
+  if (done.length < fresh.length) { pr.innerHTML = `<p class="msg bad">The engine stopped${S.sync.err ? ': ' + esc(S.sync.err) : ''}. ${done.length} of ${fresh.length} games are added; the rest are waiting and go on when it is back.</p>`; if (!done.length) return; }
+  const newest = done[done.length - 1];
+  const bl = done.reduce((s, g) => s + nBl(g), 0), clean = done.filter(g => !nBl(g)).length;
   sfx.good();
-  caroCheckGames(); surpriseScan(); const freshIds = new Set(fresh.map(x => x.id)); const surN = Object.values(S.deck).filter(x => x.kind === 'sur' && freshIds.has(x.gameId) && x.reps === 0).length;
+  const freshIds = new Set(done.map(x => x.id)); const surN = Object.values(S.deck).filter(x => x.kind === 'sur' && freshIds.has(x.gameId) && x.reps === 0).length;
   { const lg = $('#lastg'); if (lg && newest) lg.textContent = `Last game in the app: ${newest.opp}, ${shortDate(newest.end * 1000)}. Games you already have are skipped.`; }
-  prog.innerHTML = `<p class="msg ok">${fresh.length} game${fresh.length > 1 ? 's' : ''} added. ${clean} of ${fresh.length} without a clear blunder${bl ? `; ${bl} blunder${bl > 1 ? 's' : ''} to fix` : ''}.</p>${surN ? `<p class="banner">${surN === 1 ? 'Your opponent played a move' : `Your opponents played ${surN} moves`} your lines don't cover. <a href="#surprise">Learn the answer${surN === 1 ? '' : 's'}</a>.</p>` : ''}
+  pr.innerHTML = `<p class="msg ok">${done.length} game${done.length > 1 ? 's' : ''} added. ${clean} of ${done.length} without a clear blunder${bl ? `; ${bl} blunder${bl > 1 ? 's' : ''} to fix` : ''}.</p>${surN ? `<p class="banner">${surN === 1 ? 'Your opponent played a move' : `Your opponents played ${surN} moves`} your lines don't cover. <a href="#surprise">Learn the answer${surN === 1 ? '' : 's'}</a>.</p>` : ''}
     <div class="row"><a href="#game-${newest.rid}"><button type="button">Review the newest game</button></a><a href="#today"><button type="button" class="alt">Today</button></a></div>`;
+  S.sync.ready = null; refreshPill();
 }
 
 /* ---------------- save status and errors ---------------- */
@@ -5880,7 +6006,7 @@ window.addEventListener('unhandledrejection', e => showError((e.reason && (e.rea
 /* ---------------- start ---------------- */
 (async () => {
   const step = s => { window.__boot = s; };
-  if (/[?&]dev\b/.test(location.search)) window.__ct = { S, PZ, blunderCount, nBl, bookNow, loadOpenings, finishGame, surpriseScan, surDue, dueItems, grade, localDate, addDays }; // dev only: for the e2e tests
+  if (/[?&]dev\b/.test(location.search)) window.__ct = { S, PZ, blunderCount, nBl, bookNow, loadOpenings, finishGame, surpriseScan, surDue, dueItems, grade, localDate, addDays, syncKick, fetchNew, pumpQueue, peekSaved: (c, id) => store.peek(c, id) }; // dev only: for the e2e tests
   initI18n(); applyDir();
   for (const ev of ['pointerdown', 'keydown', 'touchstart']) document.addEventListener(ev, () => { if (PACE) PACE.t.touch(Date.now()); }, { passive: true, capture: true });
   step('sign-in check'); await store.finishRedirect();
@@ -5946,6 +6072,7 @@ window.addEventListener('unhandledrejection', e => showError((e.reason && (e.rea
     if (a && a.getAttribute('href') === location.hash) { e.preventDefault(); route(); window.scrollTo(0, 0); }
   });
   route();
+  if (store.storageMode() === 'db') syncKick(); // (memory mode starts it after a backup is loaded, see loadBackupMemory)
   if (store.storageMode() !== 'db') { const el = statusLine(); el.className = 'savestate bad'; el.textContent = 'Not signed in: nothing is saved.'; }
 })();
 
