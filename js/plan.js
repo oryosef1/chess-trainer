@@ -8,8 +8,8 @@
 export const MIN_BLOCK = 15;
 // the blocks in order: hard thinking while fresh, then review, lighter work, play. max = the most minutes a queue can ask for
 export const BLOCKS = [
-  { id: 'openings', max: 45 }, { id: 'calc', max: 45 }, { id: 'tactics', max: 60 }, { id: 'games', max: 60 },
-  { id: 'lesson', max: 45 }, { id: 'endgames', max: 30 }, { id: 'play', max: 60 },
+  { id: 'openings', max: 45 }, { id: 'calc', max: 60 }, { id: 'tactics', max: 60 }, { id: 'games', max: 60 },
+  { id: 'lesson', max: 45 }, { id: 'endgames', max: 20 }, { id: 'play', max: 60 },
 ];
 // spare time goes to the open-ended queues in this order, up to this many minutes
 export const SPARE = [['tactics', 90], ['calc', 60], ['play', 90]];
