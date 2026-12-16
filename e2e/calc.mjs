@@ -115,7 +115,8 @@ export async function calc({ url, browser }) {
         if (await page.$('#again')) break;
         const info = await askInfo(page), cnt = await page.evaluate(() => document.querySelector('.topbar .cnt')?.textContent || '');
         lastCnt = cnt; asked++;
-        const how = first[info.id] ? 'repeat' : plan[info.kind][used[info.kind]++ % plan[info.kind].length];
+        let how = first[info.id] ? 'repeat' : plan[info.kind][used[info.kind]++ % plan[info.kind].length];
+        if (!info.wrong && (how === 'wrong' || how === 'tap')) how = 'safe'; // every legal reply is a good one: nothing wrong to play
         first[info.id] = true;
         if (!askShot && info.kind === 'blunder') { askShot = true; await he('drill A ask'); await scroll('drill A ask'); if (full) await shot(page, `drill-a-ask-${sfx}`); if (full) check(await page.$$eval('.ar-warn', e => e.length) >= 1, tag('the arrow for "You want to play X" is drawn')); }
         if (how === 'right' && info.kind === 'blunder') { await playUci(page, info.answer); done.rightBlunder++; }
