@@ -3,6 +3,7 @@
 // A tree is { key, P: pieces, side: 'w' | 'b' }. Saved cards of one tree: { [cardId]: { S, D, due, at, reps, lapses, last, learnedAt } }.
 // Times are ms; days are local dates 'YYYY-MM-DD'.
 import { Chess } from '../lib/chess.js';
+import { winFor } from './core.js';
 
 /* ---- small helpers ---- */
 export const localDate = (t = Date.now()) => { const d = new Date(t); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
@@ -214,4 +215,124 @@ export function gradeGame({ reg, cards, san, end, today, now }) {
     try { c.move(san[i]); } catch (e) { break; }
   }
   return { grades, left };
+}
+
+/* ---- the game note on a card (docs/specs/2026-12-16-your-book.md, part A) ----
+   When he leaves a book line in a real game (his first move excluded), the card at that position keeps a note:
+   S.meta.devs[cardId] = { gid, ply, played, playedUci, end, opp, wb, wa, pv, n, first, shown, learned }. */
+export const DEV_CAP = 200;
+const uciOf = (fen, san) => { try { const m = new Chess(fen).move(san); return m.from + m.to + (m.promotion || ''); } catch (e) { return null; } };
+const ft = u => (u || '').slice(0, 4);
+const winPct = (l, color) => (l ? Math.round(winFor(l, color)) : null);
+// a SAN list from UCI moves, played on fen (stops at the first illegal one)
+export function pvSan(fen, ucis) {
+  const c = new Chess(fen), out = [];
+  for (const u of ucis || []) { try { out.push(c.move({ from: u.slice(0, 2), to: u.slice(2, 4), promotion: u[4] || undefined }).san); } catch (e) { break; } }
+  return out;
+}
+// The note for one game that left the book: { id, note } or null (opponent left, his first move, or no card). grades come from gradeGame.
+export function makeNote({ reg, g, left, grades }) {
+  if (!left || left.ply < 2 || !g || !g.id || String(g.id).startsWith('coach-')) return null;
+  const hit = (grades || []).find(x => x.G === 1), id = hit ? hit.id : left.id, card = reg.cards.get(id);
+  if (!card) return null;
+  const lineAt = i => { const e = g.ev && g.ev[i]; return e && e.l && e.l[0] ? e.l[0] : null; };
+  const after = lineAt(left.ply + 1);
+  return { id, note: {
+    gid: g.id, ply: left.ply, played: left.played, playedUci: uciOf(card.fenBefore, left.played), end: g.end, opp: g.opp || '',
+    wb: winPct(lineAt(left.ply), g.color), wa: winPct(after, g.color), pv: after && Array.isArray(after.pv) ? after.pv.slice(0, 6) : [],
+    learned: !!hit,
+  } };
+}
+// Put a note into the map: the newest game (by end) keeps its fields, n counts every game, first is the oldest end. At most DEV_CAP notes.
+export function addNote(devs, id, note) {
+  const old = devs[id];
+  if (!old) devs[id] = { ...note, n: 1, first: note.end, shown: 0 };
+  else if (old.gid === note.gid) return false;
+  else {
+    const newer = note.end > old.end;
+    devs[id] = { ...(newer ? note : old), n: (old.n || 1) + 1, first: Math.min(old.first ?? old.end, note.end), shown: newer ? 0 : old.shown || 0 };
+  }
+  const ids = Object.keys(devs);
+  if (ids.length > DEV_CAP) { ids.sort((a, b) => devs[a].end - devs[b].end); for (const k of ids.slice(0, ids.length - DEV_CAP)) delete devs[k]; }
+  return true;
+}
+// Walk one game: grade the cards it played (when `apply`) and keep a note when he left the book. -> { grades, left, note }
+export function walkGame({ reg, cards, g, today, now, apply = true, devs = null }) {
+  const r = gradeGame({ reg, cards, san: g.san, end: g.end * 1000, today, now });
+  if (apply) for (const x of r.grades) cards[x.id] = review(cards[x.id], x.G, { today, now, id: x.id, dueToday: !!x.dueToday });
+  const n = devs ? makeNote({ reg, g, left: r.left, grades: r.grades }) : null;
+  const added = n ? addNote(devs, n.id, n.note) : false;
+  return { ...r, note: n, added };
+}
+// The one-time pass over his recent games: notes only, nothing is graded. pick(g) -> { reg, cards } | null. -> the ids of the games it covered.
+export function backfillNotes({ games, pick, devs, today, now, days = 14 }) {
+  const seen = new Set();
+  for (const g of games) {
+    if (!g.san || !g.san.length || now - g.end * 1000 >= days * 864e5) continue;
+    const t = pick(g); if (!t) continue;
+    walkGame({ reg: t.reg, cards: t.cards, g, today, now, apply: false, devs }); seen.add(g.id);
+  }
+  return seen;
+}
+
+/* ---- what the note says, and the look-alike line ---- */
+const PNAME = { p: 'pawn', n: 'knight', b: 'bishop', r: 'rook', q: 'queen', k: 'king' }, PORDER = 'kqrbnp';
+const sqs = fen => { const m = {}; fen.split(' ')[0].split('/').forEach((row, r) => { let f = 0; for (const ch of row) { if (/\d/.test(ch)) f += +ch; else { (m[(ch === ch.toLowerCase() ? 'b' : 'w') + ch.toLowerCase()] ||= []).push('abcdefgh'[f] + (8 - r)); f++; } } }); return m; };
+const dist = (a, b) => Math.max(Math.abs(a.charCodeAt(0) - b.charCodeAt(0)), Math.abs(+a[1] - +b[1]));
+// The differences between two positions, one per piece (colour + type) standing on other squares, from the first position's view:
+// ["his knight is on f3, not g1", ...] sorted knight before pawn; null when they cannot be written (a capture differs).
+export function differences(fenHere, fenThere, side) {
+  const a = sqs(fenHere), b = sqs(fenThere), out = [];
+  const keys = [...new Set([...Object.keys(a), ...Object.keys(b)])].sort((x, y) => (x[0] === side ? 1 : 0) - (y[0] === side ? 1 : 0) || PORDER.indexOf(x[1]) - PORDER.indexOf(y[1]));
+  for (const k of keys) {
+    const h = a[k] || [], t = b[k] || [], A = h.filter(s => !t.includes(s)), B = t.filter(s => !h.includes(s));
+    if (!A.length && !B.length) continue;
+    if (A.length !== B.length) return null;
+    const left = B.slice();
+    for (const s of A) { left.sort((p, q) => dist(s, p) - dist(s, q)); const o = left.shift(); out.push(`${k[0] === side ? 'your' : 'his'} ${PNAME[k[1]]} is on ${s}, not ${o}`); }
+  }
+  return out;
+}
+// Your move played from a look-alike position: where else in this tree is that move (by from and to squares) the book move, with 1 to 3 differences?
+// Fewest differences first, then a learned piece, then the lower ply. -> { id, P, ply, diffs } | null
+export function lookAlike({ reg, id, playedUci, learned = () => false }) {
+  const here = reg.cards.get(id); if (!here || !playedUci) return null;
+  let best = null;
+  for (const c of reg.cards.values()) {
+    if (c.pos === here.pos || ft(uciOf(c.fenBefore, c.san)) !== ft(playedUci)) continue;
+    const d = differences(here.fenBefore, c.fenBefore, reg.side);
+    if (!d || d.length < 1 || d.length > 3) continue;
+    for (const { P, ply } of c.pieces) {
+      const cand = { id: c.id, P, ply, diffs: d };
+      if (!best || d.length < best.diffs.length || (d.length === best.diffs.length && (learned(P) && !learned(best.P) || (learned(P) === learned(best.P) && ply < best.ply)))) best = cand;
+    }
+  }
+  return best;
+}
+// What to say after the answer at this card: { kind: 'quiz' | 'cost' | 'line', ... , look }. whyOf(P) gives a piece's reasons (default P.why).
+export function noteBranch({ reg, id, note, learned = () => false, whyOf = P => P.why || {} }) {
+  const card = reg.cards.get(id); if (!card || !note) return null;
+  const out = { played: note.played, book: card.san, wb: note.wb, wa: note.wa, look: null };
+  // 1. a quiz option of this card's position with a reason
+  for (const { P, ply } of card.pieces) {
+    const q = P.quiz; if (!q || q.before !== card.san) continue;
+    const m = P.moves.split(' '); let idx = -1; for (let i = P.from; i < m.length; i++) if (isMine(reg.side, i) && m[i] === q.before) { idx = i; break; }
+    if (idx !== ply) continue;
+    const o = (q.options || []).find((x, j) => j !== q.answer && x.why && x.san && ft(uciOf(card.fenBefore, x.san)) === ft(note.playedUci));
+    if (o) { out.kind = 'quiz'; out.why = o.why; break; }
+  }
+  // 2. it cost him a lot
+  if (!out.kind && note.wb != null && note.wa != null && note.wb - note.wa >= 8) {
+    out.kind = 'cost';
+    const c = new Chess(card.fenBefore);
+    try { c.move({ from: note.playedUci.slice(0, 2), to: note.playedUci.slice(2, 4), promotion: note.playedUci[4] || undefined }); out.after = c.fen(); out.pvSan = pvSan(out.after, note.pv); } catch (e) { out.after = null; out.pvSan = []; }
+  }
+  // 3. otherwise: not your line
+  if (!out.kind) {
+    out.kind = 'line';
+    for (const { P } of card.pieces) { const w = whyOf(P)[card.san]; if (w) { out.bookWhy = w; break; } }
+    return out;
+  }
+  out.look = lookAlike({ reg, id, playedUci: note.playedUci, learned });
+  return out;
 }
