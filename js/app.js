@@ -4293,7 +4293,7 @@ const convPending = new Map();
 // one live MultiPV of the position before his move -> the record, or null when the item fails the rules (then it is remembered in S.meta.convBad)
 async function convLive(it, g) {
   const fen = fensOf(g)[it.ply], me = g.color;
-  const res = await (window.__ct && window.__ct.convSearchFn ? window.__ct.convSearchFn(fen) : engine.search(fen, { nodes: engine.budget('deep'), multipv: 6 }));
+  const res = await (window.__ct && window.__ct.convSearchFn ? window.__ct.convSearchFn(fen) : engine.search(fen, { nodes: Math.max(700000, Math.min(engine.budget('deep'), Math.round((engine.speed() || 300000) * 4))), multipv: 6 })); // about 4 s at this device's measured speed (floor 700000 nodes): the limit below is 8 s
   if (!res || !res.l || !res.l.length || !res.l[0].pv || !res.l[0].pv.length) return null;
   const lines = res.l.map(l => ({ uci: l.pv[0], win: Math.round(winFor(l, me) * 10) / 10 }));
   lines[0].pv = res.l[0].pv.slice(0, 8);

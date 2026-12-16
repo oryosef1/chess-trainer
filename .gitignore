@@ -2,11 +2,4 @@ node_modules/
 e2e/shots/
 __pycache__/
 tools/.conv-*
-e2e/.quick.mjs
-e2e/.quick2.mjs
-e2e/.quick3.mjs
-e2e/.quick4.mjs
-e2e/.quick5.mjs
-e2e/.latency.mjs
-e2e/.quick6.mjs
 tools/.conv-lesson-partial.json
