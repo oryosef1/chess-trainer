@@ -5298,13 +5298,20 @@ function coachGame({ color, mode, routine = false, clock = null, resume = null }
     async function answer(sq) {
       if (done) return; done = true; off();
       const r = await replyP; if (gone()) return;
-      let danger = null, line = null;
+      let danger = null, line = null, dangerLine = null;
       if (r && r.l.length) {
         const top = r.l[0]; line = top;
         const c = new Chess(after);
         if (top.t === 'm' && winFor(top, color) < 50) { for (const row of c.board()) for (const p of row) if (p && p.type === 'k' && p.color === color) danger = p.square; }
         else if (pvLoss(after, top.pv, color).loss >= 1) {
-          for (const u of top.pv.slice(0, 6)) { let m; try { m = c.move({ from: u.slice(0, 2), to: u.slice(2, 4), promotion: u[4] || 'q' }); } catch (e) { break; } if (m.color !== color && m.captured) { danger = m.to; break; } }
+          // his capture within his first two moves of the line, of a piece of yours that stands there NOW (not one that moves there later
+          // in the line: "your pawn on a5" when the pawn is still on a6 made no sense)
+          const sans = [];
+          for (const u of top.pv.slice(0, 3)) {
+            let m; try { m = c.move({ from: u.slice(0, 2), to: u.slice(2, 4), promotion: u[4] || 'q' }); } catch (e) { break; }
+            sans.push(m.san);
+            if (m.color !== color && m.captured) { const p = pieceOn(after, m.to); if (p && p.color === color) { danger = m.to; dangerLine = sans.slice(); } break; }
+          }
         }
       }
       checks++;
@@ -5316,9 +5323,11 @@ function coachGame({ color, mode, routine = false, clock = null, resume = null }
         resignBar(); busy = false; return commit(uci, san, mv, true, r);
       }
       board.arrow(line.pv[0], 'bad'); board.mark(danger, 'hint');
-      const what = line.t === 'm' ? 'it leads to mate' : `he wins your ${PIECE_NAME[pieceOn(after, danger) ? pieceOn(after, danger).type : 'p'] || 'piece'} on ${danger}`;
-      if (right) { sfx.good(); say(`Right: after ${san}, ${reply} and ${what}. Still want it?`, 'warn'); }
-      else { sfx.bad(); say(`Careful: after ${san}, ${reply} and ${what}.`, 'bad'); }
+      const piece = PIECE_NAME[pieceOn(after, danger).type] || 'piece';
+      const what = line.t === 'm' ? `${reply} and it leads to mate`
+        : dangerLine.length === 1 ? `${reply} wins your ${piece} on ${danger}` : `the line ${dangerLine.join(' ')} wins your ${piece} on ${danger}`;
+      if (right) { sfx.good(); say(`Right: after ${san}, ${what}. Still want it?`, 'warn'); }
+      else { sfx.bad(); say(`Careful: after ${san}, ${what}.`, 'bad'); }
       $('#gact').innerHTML = '<button type="button" class="alt" id="playit">Play it anyway</button><button type="button" id="takeback">Take it back</button>';
       $('#takeback').onclick = async () => { say(''); resignBar(); board.clearArrows(); board.clearMarks('hint'); await board.set(before, false); board.lastMove(hist[hist.length - 1].uci); prompt('Your move.'); busy = false; board.enable(color); };
       $('#playit').onclick = () => { say(''); resignBar(); board.clearArrows(); board.clearMarks('hint'); busy = false; commit(uci, san, mv, true, r); };
