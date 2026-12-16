@@ -4004,13 +4004,25 @@ function showBelowBoard(el) {
   window.scrollTo({ top: Math.max(0, target.getBoundingClientRect().top + window.scrollY - h - 12), behavior: 'smooth' });
 }
 // Drills that don't change the address get a history entry, so the phone's Back gesture returns to the page you came from
+// How many app pages are behind this one: kept in history.state ({ d }), so a reload, a popstate or a replace cannot make it drift
+// (counting events did: a Back made the top-bar ‹ call history.back() on the first entry and close the app)
+let histLen = history.length;
+function navSync() {
+  const st = history.state; let d;
+  if (st && typeof st.d === 'number') d = st.d;
+  else { d = history.length > histLen ? (S.navDepth || 0) + 1 : (S.navDepth || 0); try { history.replaceState({ ...(st || {}), d }, '', location.href); } catch (e) { /* not allowed here */ } }
+  S.navDepth = d; histLen = history.length;
+}
+navSync();
+window.addEventListener('popstate', navSync); window.addEventListener('hashchange', navSync);
+function pushSess() { try { history.pushState({ s: 1, d: (S.navDepth || 0) + 1 }, '', location.href); } catch (e) { /* not allowed here */ } navSync(); }
 let inSession = null;
-function enterSession() { if (inSession === location.hash) return; inSession = location.hash; try { history.pushState({ s: 1 }, '', location.href); } catch (e) { /* not allowed here */ } }
+function enterSession() { if (inSession === location.hash) return; inSession = location.hash; pushSess(); }
 window.addEventListener('popstate', () => {
   if (skipPop) { skipPop = false; return; }
   if (inSession && location.hash === inSession) {
     // a game in progress asks first
-    if (S.guard) { try { history.pushState({ s: 1 }, '', location.href); } catch (e) { /* ignore */ } return askLeave(); }
+    if (S.guard) { pushSess(); return askLeave(); }
     inSession = null; route();
   }
 });
@@ -6593,8 +6605,6 @@ window.addEventListener('unhandledrejection', e => showError((e.reason && (e.rea
   window.addEventListener('hashchange', route);
   // the back button in the top bar works like the phone's Back when there is an app page to go back to
   document.addEventListener('click', e => { const x = e.target.closest('.topbar .x'); if (!x) return; e.preventDefault(); if (S.navDepth > 0 || inSession) history.back(); else go(x.dataset.close); });
-  window.addEventListener('hashchange', () => { S.navDepth = (S.navDepth || 0) + 1; });
-  window.addEventListener('popstate', () => { S.navDepth = Math.max(0, (S.navDepth || 0) - 2); });
   // a villain row starts its drill
   document.addEventListener('click', e => { const r = e.target.closest('[data-vk]'); if (!r) return; const v = villainStats().find(x => x.k === r.dataset.vk); if (v && v.k === 'missed') return go('pundrill'); if (v && PZ.VILLAIN_THEMES[v.k]) drill({ title: v.name, themes: PZ.VILLAIN_THEMES[v.k], n: 20, showTheme: false }); });
   // a one-row move list: the mouse wheel scrolls it sideways

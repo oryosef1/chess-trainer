@@ -35,6 +35,20 @@ export async function flow({ url, browser }) {
     check(`D1 ${sel}: the phone back leaves the drill`, w2.hash === '#' + from && !w2.topbar, JSON.stringify(w2));
   }
 
+  // T2: the top-bar back after a Back does not close the app (deep link, ‹, phone Back, ‹ again)
+  if (on('T2')) {
+    for (const first of ['settings', 'week']) {
+      await page.goto('about:blank'); await page.goto(`${url}/?dev#${first}`); await page.waitForFunction(() => window.__boot === '' && document.querySelector('#view')?.children.length > 0, null, { timeout: 30000 }); await sleep(800);
+      await page.click('.topbar .x'); await sleep(900);
+      const a = await where(page);
+      await page.goBack(); await sleep(900);
+      const b = await where(page);
+      await page.click('.topbar .x'); await sleep(900);
+      const c = await where(page);
+      check(`T2 #${first}: ‹ goes to Me, Back returns, ‹ again goes to Me and the app stays open`, a.hash === '#me' && b.hash === '#' + first && c.hash === '#me' && page.url().startsWith(url), JSON.stringify([a.hash, b.hash, c.hash, page.url()]));
+    }
+  }
+
   check('no page errors', errs.list.length === 0, errs.list.join(' | '));
   await close();
   return fails;
