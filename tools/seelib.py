@@ -4,7 +4,9 @@ Independent means: python-chess `attackers`, hand-made piece removal on a board 
 never the code of js/see.js. Used by tools/make_see_fixture.py and tools/make_swaps.py.
 venv: ~/chess-trainer-tools/.venv   Stockfish: /opt/homebrew/bin/stockfish (one process, Threads 2, Hash <= 256, every call has a time limit)
 """
+import json
 import math
+import os
 import chess
 import chess.engine
 
@@ -179,10 +181,12 @@ def win_w(cp):
 
 
 class Engine:
-    def __init__(self, depth=18, secs=10):
+    def __init__(self, depth=18, secs=10, cache_file=None):
         self.e = chess.engine.SimpleEngine.popen_uci(SF)
         self.e.configure({'Threads': 2, 'Hash': 128})
-        self.depth, self.secs, self.cache = depth, secs, {}
+        self.depth, self.secs, self.cache, self.cache_file = depth, secs, {}, cache_file
+        if cache_file and os.path.exists(cache_file):
+            self.cache = {tuple(k.split('|', 1)[0:1]) + (k.split('|')[1] == 'True',): v for k, v in json.load(open(cache_file)).items()}
 
     def win(self, fen, color):
         """Win chance 0..100 for `color` (True = white) in this position, from the engine's best line."""
@@ -198,6 +202,8 @@ class Engine:
                 w = win_w(cp)
                 s = w if color else 100 - w
             self.cache[key] = s
+            if self.cache_file:
+                json.dump({f'{k[0]}|{k[1]}': v for k, v in self.cache.items()}, open(self.cache_file, 'w'))
         return self.cache[key]
 
     def gap(self, board, move):

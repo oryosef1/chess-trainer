@@ -21,10 +21,10 @@ export function passFen(fen) {
 
 // Play the exchange on `sq` from the start move `first` (verbose, legal in c). Returns the raw run, or null when it has a promotion capture.
 function run(c, first, sq, att0) {
-  const seq = [], taken = [], pins = [], xrays = []; let played = 0, step = 0, move = first;
+  const seq = [], taken = [], pins = [], xrays = []; let played = 0, step = 0, move = first, caps = capturesOn(c, sq);
   const note = () => { // pins of the side to move: a piece that attacks the square but has no legal capture (not when in check: then the check is the reason)
     if (c.inCheck()) return;
-    const legal = new Set(capturesOn(c, sq).map(m => m.from));
+    const legal = new Set(caps.map(m => m.from));
     for (const from of c.attackers(sq, c.turn())) {
       const p = c.get(from);
       if (p.type !== 'k' && !legal.has(from)) pins.push({ side: p.color, piece: p.type, from, step });
@@ -34,18 +34,17 @@ function run(c, first, sq, att0) {
   note();
   for (;;) {
     const mover = c.get(move.from), side = move.color;
-    c.move({ from: move.from, to: move.to });
+    const mv = c.move({ from: move.from, to: move.to });
     played++;
-    const san = c.history().slice(-1)[0];
-    seq.push({ side, piece: mover.type, from: move.from, to: sq, takes: move.captured, san, check: /[+#]/.test(san) });
+    seq.push({ side, piece: mover.type, from: move.from, to: sq, takes: move.captured, san: mv.san, check: /[+#]/.test(mv.san) });
     taken.push(SEE_VAL[move.captured]);
     if (step >= 1 && !(att0[side] || []).includes(move.from)) xrays.push({ side, piece: mover.type, from: move.from, step });
     step++;
-    const caps = capturesOn(c, sq);
+    caps = capturesOn(c, sq);
     note();
     if (!caps.length) break;
     if (caps.some(m => m.promotion)) { for (let i = 0; i < played; i++) c.undo(); return null; }
-    move = caps.sort(byCheapest)[0];
+    move = caps.slice().sort(byCheapest)[0];
   }
   for (let i = 0; i < played; i++) c.undo();
   return { seq, taken, pins, xrays };
@@ -100,4 +99,14 @@ export function seeGainSwap(fen, sq) {
   const S = starts(c, sq, attackersAt(c, sq));
   if (S.skipped) return null;
   return S.list.reduce((a, s) => Math.max(a, s.net), 0);
+}
+
+// The answer of the side to move (the app, in the play-out) after a capture on `sq`: its best start if that wins something,
+// else it stops. -> { uci, san, net } to take, { stop: true } when taking again loses (or wins nothing), { none: true } when it has no capture.
+export function replyOn(fen, sq) {
+  let c; try { c = new Chess(fen); } catch (e) { return { none: true }; }
+  const S = starts(c, sq, attackersAt(c, sq));
+  if (!S.list.length) return { none: true };
+  let best = S.list[0]; for (const s of S.list) if (s.net > best.net) best = s;
+  return best.net > 0 ? { uci: best.uci, san: best.move.san, net: best.net } : { stop: true };
 }

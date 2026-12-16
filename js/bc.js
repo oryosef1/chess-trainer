@@ -135,3 +135,16 @@ export function temptStored(g, it) {
   }
   return null;
 }
+
+// A bc item the swap change retired (its event is now a miscount or a trade: drill C teaches it). No progress is copied.
+export const bcActive = d => !(d && d.retired);
+// The deck items of drill A to retire, once: those whose event is now miscount or trade. -> [item]. clsOf(gameId) -> the stored classification.
+export function bcToRetire(deckItems, clsOf) {
+  const out = [];
+  for (const d of deckItems) {
+    if (d.kind !== 'bc' || d.retired) continue;
+    const c = clsOf(d.gameId), e = c && (c.events || []).find(x => x.ply === d.ply);
+    if (e && (e.kind === 'miscount' || e.kind === 'trade')) out.push(d);
+  }
+  return out;
+}
