@@ -2357,7 +2357,7 @@ function convertPlay(x) {
   view.innerHTML = `${topbar(CT.holdTitle, { sub: `Against ${g.opp}, ${shortDate(g.end * 1000)}`, close: 'convert' })}
     <div class="boardwrap"><div class="board" id="b"></div></div>
     <section class="panel"><p class="prompt" id="prompt"></p><p class="msg" id="msg"></p><div id="exp" class="explain"></div>
-    <p class="note">You were +${(x.cp / 100).toFixed(1)} here. ${esc(CT.holdRule)}</p><div class="row" id="actions"></div></section>`;
+    <p class="note"><span>You were +${(x.cp / 100).toFixed(1)} here.</span> <span>${esc(CT.holdRule)}</span></p><div class="row" id="actions"></div></section>`;
   board = new Board($('#b'), { fen, orientation: g.color });
   playOut({
     startFen: fen, color: g.color, lastUci: x.ply > 0 ? g.uci[x.ply - 1] : null, title: CT.holdPrompt, exitLabel: 'Back',
@@ -4426,7 +4426,6 @@ function punRun(o) {
   };
   next();
 }
-const winNow = (g, ply) => (g.ev[ply] && g.ev[ply].l.length ? Math.round(winFor(g.ev[ply].l[0], g.color)) : null);
 // the fixed-set sentences about the best move: loose, capture, check or quiet (a gain only when the line shows it)
 function punWhy(it, g, rec) {
   const fen = fensOf(g)[it.ply], me = g.color, best = rec.lines[0], san = uciToSan(fen, best.uci), pv = (best.pv && best.pv.length ? best.pv : [best.uci]).slice(0, 6);
@@ -4471,7 +4470,7 @@ function punAsk(it, g, rec, { header, replay, onGraded, onShown, onNext }) {
       const N = convNumbers(g, it, rec), tempting = !!it.tempt, tSan = tempting ? uciToSan(fen, it.tempt) : null, tookTempt = tempting && uci && uci.slice(0, 4) === it.tempt.slice(0, 4);
       msg = ok ? (saidNothing ? CT.rightNothing : CT.rightSound(mv)) : (tookTempt ? CT.wrongTempt(mv) : CT.wrongWeak(mv));
       const pw = g.ev[it.ply - 1] && g.ev[it.ply - 1].l.length ? Math.round(winFor(g.ev[it.ply - 1].l[0], me)) : null;
-      if (ok && saidNothing && pw != null && winNow(g, it.ply) != null) rows.push(CT.notMistake(pw, winNow(g, it.ply)));
+      if (ok && saidNothing && pw != null) rows.push(CT.notMistake(pw, Math.round(rec.top)));
       if (tempting && (saidNothing || tookTempt)) {
         const S1 = swapOf(fen, it.tempt);
         rows.push(CT.temptHead(tSan));

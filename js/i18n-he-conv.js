@@ -26,7 +26,7 @@ export const HE_CONV = {
   'The punishment is a quiet move: ⟦0⟧. Not every punishment is a capture or a check.': 'העונש הוא מסע שקט: ⟦0⟧. לא כל עונש הוא אכילה או שח.',
   'In the game you played ⟦0⟧: your chances fell from ⟦1⟧ to ⟦2⟧.': 'במשחק שיחקת ⟦0⟧: הסיכויים שלך ירדו מ־⟦1⟧ ל־⟦2⟧.',
   '⟦0⟧ drops your chances from ⟦1⟧ to ⟦2⟧.': '⟦0⟧ מוריד את הסיכויים שלך מ־⟦1⟧ ל־⟦2⟧.',
-  '⟦0⟧ looks tempting, but it wins nothing: the exchange comes out even or behind.': '⟦0⟧ נראה מפתה, אבל הוא לא מרוויח כלום: ההחלפה יוצאת שווה או בהפסד.',
+  '⟦0⟧ looks tempting, but it does not pay: the exchange comes out even or behind.': '⟦0⟧ נראה מפתה, אבל זה לא משתלם: ההחלפה יוצאת שווה או בהפסד.',
   '⟦0⟧ would drop your chances from ⟦1⟧ to ⟦2⟧.': '⟦0⟧ היה מוריד את הסיכויים שלך מ־⟦1⟧ ל־⟦2⟧.',
   '⟦0⟧ would drop your chances from ⟦1⟧ to ⟦2⟧ or lower.': '⟦0⟧ היה מוריד את הסיכויים שלך מ־⟦1⟧ ל־⟦2⟧ או פחות.',
   'His last move was not a mistake: your chances stayed about the same, ⟦0⟧ before it and ⟦1⟧ after.': 'המסע האחרון שלו לא היה טעות: הסיכויים שלך נשארו בערך אותו דבר, ⟦0⟧ לפניו ו־⟦1⟧ אחריו.',
@@ -125,4 +125,8 @@ export const HE_CONV = {
   'Your blunders, from his side': 'הטעויות שלך, מהצד שלו',
   'Warm-up': 'חימום',
   'Before a rated game · ⟦0⟧ min': 'לפני משחק מדורג · ⟦0⟧ דק׳',
+  // the XP toasts and the note under the hold board
+  '+⟦0⟧ XP · punish his mistake': '+⟦0⟧ נק׳ ניסיון · להעניש את הטעות',
+  '+⟦0⟧ XP · won position finished': '+⟦0⟧ נק׳ ניסיון · סיימת עמדה מנצחת',
+  'You were +⟦0⟧ here.': 'היית על +⟦0⟧ כאן.',
 };
