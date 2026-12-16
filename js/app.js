@@ -103,7 +103,7 @@ const S = { games: [], queue: [], byId: {}, byRid: {}, cls: {}, labels: {}, open
   sync: { running: null, cur: null, pct: 0, line: null, err: null, errAt: 0, ready: null, fetching: false, fetchErr: null, skip: new Map() } };
 
 /* ---------------- settings (per device) ---------------- */
-const PREF_DEF = { board: 'green', pieces: 'staunty', text: 'm', sound: true, vibe: true, coords: true, auto: false };
+const PREF_DEF = { board: 'green', pieces: 'staunty', text: 'm', sound: true, vibe: true, coords: true, auto: false, speed: 'n' };
 const PREF = (() => { try { return { ...PREF_DEF, ...JSON.parse(localStorage.getItem('prefs1') || '{}') }; } catch (e) { return { ...PREF_DEF }; } })();
 function applyPrefs() {
   const b = document.body;
@@ -532,7 +532,8 @@ const HOLD_ROUTES = ['rush', 'vision', 'blind', 'calc', 'bcdrill', 'swapdrill', 
 let holding = false;
 function holdEngine() { if (!holding) { holding = true; engine.hold(); } }
 function releaseEngine() { if (holding) { holding = false; engine.release(); } }
-function cleanup() { SID++; S.guard = null; releaseEngine(); const lb = document.getElementById('leavebar'); if (lb) lb.remove(); engine.cancelAll(); if (board) { board.destroy(); board = null; } }
+const LEAVERS = new Set(); // things a screen undoes when it is left (a key listener)
+function cleanup() { SID++; for (const f of LEAVERS) f(); LEAVERS.clear(); S.guard = null; releaseEngine(); const lb = document.getElementById('leavebar'); if (lb) lb.remove(); engine.cancelAll(); if (board) { board.destroy(); board = null; } }
 const NEW_FEATURES = ['surprise', 'refute', 'convert', 'rush', 'vision', 'blind', 'spar', 'models', 'dtree', 'trades', 'rookend', 'dragon', 'grtree'];
 function route() {
   inSession = null; paceStop(0);
@@ -2307,6 +2308,78 @@ function noteBox(T, reg, id, n) {
   if (b.look) h += `<p>${esc(n.played)} is your move in <b>${esc(b.look.P.name)}</b>.</p><p>Here ${b.look.diffs.map(d => `<span>${esc(d)}</span>`).join('; ')}.</p>`;
   return { html: `<div class="helpbox note" id="notebox">${h}</div>`, demo };
 }
+// How long the board waits between moves it plays by itself (his moves, the replay): Fast 250 ms, Normal 700 ms, Slow 1200 ms. Set on the Me page.
+const moveWait = () => CD.speedMs(PREF.speed);
+// Browsing a line: its played moves are chips. A tap shows that position, read-only (input off); the live position, its marks and
+// its input come back untouched (Board.view / unview). The line's own flow pauses meanwhile (`idle()`), so nothing is graded or skipped.
+function lineBrowser({ board, fenAt, ucis, heLabel, getK, repaint }) {
+  const lm = $('#lm'), msg = $('#msg'), panel = lm.closest('.panel'), sid = SID, alive = () => sid === SID && lm.isConnected;
+  let at = null, saved = null, token = 0, pend = 0; // pend: a look is asked for and waits for a move to land; the line's flow waits for it too
+  const hold = () => { if (!saved) saved = { cls: msg.className, html: msg.innerHTML }; };
+  const say = t => { msg.className = 'msg'; msg.textContent = t; };
+  const sleep = ms => new Promise(r => setTimeout(r, ms));
+  // a look that landed after the live position was asked for again must not stay on the board
+  const strayView = () => { if (at == null && alive() && board.viewing) board.unview(); };
+  const api = {
+    at: () => at,
+    // the position after p moves (p = getK() is the live one)
+    async go(p) {
+      token++; const t = token; pend++;
+      try { await board.busy; } finally { pend--; } // a move still sliding: look at it after it lands
+      if (!alive() || t !== token) return;
+      const k = getK();
+      p = Math.max(0, Math.min(p, k));
+      if (p >= k) return api.live();
+      hold(); at = p; // (set in the same breath as the wait ends, so the line's flow does not slip past)
+      say(p ? `Viewing ${heLabel(p - 1)}. Tap the last move or press → to go back.` : 'Viewing the start position. Tap the last move or press → to go back.');
+      repaint();
+      await board.view(fenAt(p), p ? ucis[p - 1] : null, true);
+      if (t !== token) strayView();
+    },
+    async live() {
+      token++;
+      if (!alive()) return;
+      if (at == null && !board.viewing) return;
+      at = null;
+      if (saved) { msg.className = saved.cls; msg.innerHTML = saved.html; saved = null; }
+      repaint();
+      await board.unview();
+    },
+    async replay() {
+      const t = ++token; pend++;
+      try { await board.busy; } finally { pend--; }
+      if (!alive() || t !== token) return;
+      const k = getK(); if (k < 1) return;
+      hold(); at = 0; say('Replaying from move 1. Tap a move to stop.'); repaint();
+      await board.view(fenAt(0), null, false); if (t !== token) return strayView();
+      for (let p = 1; p <= k; p++) {
+        await sleep(moveWait()); if (t !== token || !alive()) return;
+        at = p; repaint(); await board.view(fenAt(p), ucis[p - 1], true); if (t !== token) return strayView(); if (!alive()) return;
+      }
+      await sleep(moveWait()); if (t !== token || !alive()) return;
+      await api.live();
+    },
+    // the line's own flow waits here while a position is being viewed
+    async idle() { while ((at != null || pend > 0) && alive()) await sleep(80); },
+  };
+  lm.addEventListener('click', e => { const sp = e.target.closest('span[data-n]'); if (sp && +sp.dataset.n < getK()) api.go(+sp.dataset.n + 1); });
+  lm.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { const sp = e.target.closest('span[data-n]'); if (sp && +sp.dataset.n < getK()) { e.preventDefault(); api.go(+sp.dataset.n + 1); } } });
+  // while viewing, a tap anywhere else in the panel only brings the live position back
+  panel.addEventListener('click', e => { if (at == null || e.target.closest('#lm, #rp')) return; e.stopPropagation(); e.preventDefault(); api.live(); }, true);
+  const rp = $('#rp'); if (rp) rp.onclick = () => api.replay();
+  const key = e => {
+    if (!lm.isConnected) { document.removeEventListener('keydown', key); return; }
+    if (e.metaKey || e.ctrlKey || e.altKey || /input|textarea|select/i.test((e.target && e.target.tagName) || '') || document.querySelector('.demo')) return;
+    const k = getK(), cur = at ?? k; let p;
+    if (e.key === 'ArrowLeft') p = cur - 1; else if (e.key === 'ArrowRight') p = cur + 1; else if (e.key === 'Home') p = 0; else if (e.key === 'End') p = k; else return;
+    if (at == null && p >= k) return;
+    e.preventDefault(); api.go(p);
+  };
+  document.addEventListener('keydown', key);
+  LEAVERS.add(() => document.removeEventListener('keydown', key));
+  if (/[?&]dev\b/.test(location.search)) { api.dbg = () => ({ at, pend, token, saved: !!saved, viewing: board.viewing }); window.__br = api; } // dev only: for the e2e
+  return api;
+}
 // One run along a line: it starts two of your moves before the first card to ask, plays his moves and your other moves itself,
 // and stops at each card. A slip costs that card only: a hint, then the move and its reason.
 function pieceRun(run, sess, done) {
@@ -2323,16 +2396,19 @@ function pieceRun(run, sess, done) {
   const total = sess.redo ? sess.redoTotal : sess.total, doneN = sess.redo ? sess.redoDone : sess.answered;
   view.innerHTML = `${topbar(T.name, { sub: sess.redo ? 'One more look at the ones you missed' : `You play ${T.you}`, cnt: `${Math.min(doneN + 1, total)} / ${total}`, pct: doneN / total * 100, close: T.route })}
     <div class="boardwrap"><div class="board" id="b"></div></div>
-    <section class="panel"><p class="linemoves" id="lm">${moves.map((m, n) => `<span data-n="${n}"></span>`).join(' ')}</p>
+    <section class="panel"><p class="linemoves br" id="lm">${moves.map((m, n) => `<span data-n="${n}"></span>`).join(' ')}</p>
+    ${run.start > 0 ? '<button type="button" class="alt replay" id="rp">▶ Replay from move 1</button>' : ''}
     <p class="msg" id="msg"></p><div id="why" class="explain"></div><div class="row" id="act"></div></section>`;
   board = new Board($('#b'), { fen: fenAt(k), orientation: T.side, onMove: (uci, san) => onMove(uci, san) });
   if (k > 0) board.lastMove(ucis[k - 1]);
+  const br = lineBrowser({ board, fenAt, ucis, heLabel, getK: () => k, repaint: () => paint() });
   view.querySelector('.topbar').classList.toggle('redo', sess.redo);
   const paint = () => {
     for (const sp of $('#lm').querySelectorAll('span')) {
       const n = +sp.dataset.n;
       sp.className = n < k ? 'done' : n === k ? 'now' : '';
       sp.textContent = n < k ? label(n) : n === k ? (n % 2 === 0 ? `${n / 2 + 1}.…` : '…') : '';
+      if (n < k) { sp.setAttribute('role', 'button'); sp.tabIndex = 0; if (n === k - 1) sp.classList.add('last'); if (br.at() != null && n === br.at() - 1) sp.classList.add('view'); } else { sp.removeAttribute('role'); sp.removeAttribute('tabindex'); }
     }
   };
   const say = (t, cls = '') => { $('#msg').className = 'msg ' + cls; $('#msg').textContent = t; };
@@ -2341,11 +2417,13 @@ function pieceRun(run, sess, done) {
     if (!sess.redo) { gradeCard(T, asks.get(k), 1); sess.slips.push({ T, P: run.P, id: asks.get(k), ply: k }); }
   };
   async function step() {
+    await br.idle(); if (sidP !== SID) return;
     while (k <= lastAsk && !asks.has(k)) {
-      paint(); await new Promise(r => setTimeout(r, 250)); if (sidP !== SID) return;
+      paint(); await new Promise(r => setTimeout(r, moveWait())); if (sidP !== SID) return; await br.idle(); if (sidP !== SID) return;
       await board.play(ucis[k], true); sfx.move(); k++;
     }
     if (sidP !== SID) return;
+    await br.idle(); if (sidP !== SID) return;
     paint();
     if (k > lastAsk) return done();
     board.clearArrows(); board.clearMarks('hint');
@@ -2438,18 +2516,23 @@ function piece(P0, mode, done) {
   const NEED = 2;
   view.innerHTML = `${topbar(P.name, { sub: `You play ${T.you}`, close: T.route })}
     <div class="boardwrap"><div class="board" id="b"></div></div>
-    <section class="panel"><p class="note" id="phase" style="margin:0 0 4px"></p><p class="linemoves" id="lm">${moves.map((m, n) => `<span data-n="${n}"></span>`).join(' ')}</p>
+    <section class="panel"><p class="note" id="phase" style="margin:0 0 4px"></p><p class="linemoves br" id="lm">${moves.map((m, n) => `<span data-n="${n}"></span>`).join(' ')}</p>
+    <button type="button" class="alt replay" id="rp" hidden>▶ Replay from move 1</button>
     <p class="msg" id="msg"></p><div id="why" class="explain"></div><div class="row" id="act"></div></section>`;
   board = new Board($('#b'), { fen: fenAt(0), orientation: T.side, onMove: uci => onMove(uci) });
+  const startAt = () => (round === 'guided' ? 0 : memStart);
+  const br = lineBrowser({ board, fenAt, ucis, heLabel, getK: () => k, repaint: () => paint() });
   const toStart = async () => { k = round === 'guided' ? 0 : memStart; await board.set(fenAt(k), false); if (k > 0) board.lastMove(ucis[k - 1]); };
   const phase = () => {
     $('#phase').textContent = round === 'guided' ? 'Step 1 of 3: learn it. Each move comes with its reason.'
       : slipped || streak ? `From memory: ${streak} of ${NEED} clean in a row.` : 'Step 2 of 3: play it from memory.';
   };
   const paint = () => {
+    $('#rp').hidden = !(startAt() > 0 && k > 0);
     for (const sp of $('#lm').querySelectorAll('span')) {
       const n = +sp.dataset.n;
       sp.className = n < k ? 'done' : n === k ? 'now' : '';
+      if (n < k) { sp.setAttribute('role', 'button'); sp.tabIndex = 0; if (n === k - 1) sp.classList.add('last'); if (br.at() != null && n === br.at() - 1) sp.classList.add('view'); } else { sp.removeAttribute('role'); sp.removeAttribute('tabindex'); }
       const hidden = n >= k && (quizOn || round !== 'guided' || n < P.from);
       sp.textContent = hidden ? (n % 2 === 0 ? `${n / 2 + 1}.…` : '…') : label(n);
       sp.style.opacity = n < P.from && n >= k ? '.6' : '';
@@ -2461,9 +2544,11 @@ function piece(P0, mode, done) {
   };
   async function step() {
     // his moves play by themselves; you play your own moves (from memory: only the new ones)
+    await br.idle(); if (sidP !== SID) return;
     while (k < ucis.length && (k % 2 !== mine || (round !== 'guided' && k < newFirst))) {
-      paint(); await new Promise(r => setTimeout(r, k < P.from || round !== 'guided' ? 250 : 400)); if (sidP !== SID) return; await board.play(ucis[k], true); sfx.move(); k++;
+      paint(); await new Promise(r => setTimeout(r, moveWait())); if (sidP !== SID) return; await br.idle(); if (sidP !== SID) return; await board.play(ucis[k], true); sfx.move(); k++;
     }
+    await br.idle(); if (sidP !== SID) return;
     paint();
     if (k >= ucis.length) return endRound();
     board.cb.removeArrows();
@@ -3583,7 +3668,7 @@ function sparRound(trees, i, clean, total) {
     if (!e || !e.next.size) return finish();
     if (c.turn() !== me) {
       const san = oppPick(c.fen(), e.next);
-      await new Promise(res => setTimeout(res, plies ? 450 : 250)); if (sid !== SID) return;
+      await new Promise(res => setTimeout(res, moveWait())); if (sid !== SID) return;
       const mv = c.move(san); plies++; await board.play(mv.lan, true); moveSound(mv);
       return step();
     }
@@ -5896,6 +5981,8 @@ function vSettings() {
     ${sw('auto', 'Next puzzle automatically', 'After a first-try solve, the next puzzle starts by itself')}
     <button type="button" class="item nochev sw" id="rules" role="switch" aria-checked="${!!gameRules()}"><span><b>Game rules</b><br><small>3 rapid games a day, stop after 2 losses, 1 hour break after a loss. For this profile.</small></span><span class="switch"><i></i></span></button>
   </div><p class="note" style="margin-top:8px">Board size: tap the size button at the top of any board screen (Auto, L, M, S).</p></section>
+  <section class="card"><h2>Speed of his moves</h2><div class="opts">${[['f', 'Fast', '0.25 s'], ['n', 'Normal', '0.7 s'], ['s', 'Slow', '1.2 s']].map(([v, l, t]) => opt('speed', v, l, `<b class="aa">${t}</b>`)).join('')}</div>
+    <p class="note" style="margin-top:8px">How long the board waits between moves when it plays his side of a line, and in the replay from move 1.</p></section>
   <section class="card" ${hasRep() ? '' : 'hidden'}><h2>New opening moves a day</h2><div class="opts" id="nmopts">${[15, 25, 40].map(n => `<button type="button" class="opt ${newLimit() === n ? 'on' : ''}" data-nm="${n}" aria-pressed="${newLimit() === n}"><b class="aa">${n}</b><span>${n === 25 ? 'Usual' : n < 25 ? 'Slower' : 'Faster'}</span></button>`).join('')}</div>
     <p class="note" style="margin-top:8px">How many new moves of your lines you learn each day. It halves when 60 moves are due and stops at 120. Each move comes back again and again, further apart as you know it better.</p></section>
   <section class="card"><h2>Language</h2><div class="opts two" id="langs" data-notr><button type="button" data-l="en" class="opt ${getLang() === 'en' ? 'on' : ''}"><b class="aa">En</b><span>English</span></button><button type="button" data-l="he" class="opt ${getLang() === 'he' ? 'on' : ''}"><b class="aa">עב</b><span>עברית</span></button></div>
