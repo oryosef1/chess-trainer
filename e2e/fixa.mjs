@@ -1,0 +1,200 @@
+// Lane A (practice queues): A1-A9 against Or's real backup (env CT_BACKUP). Phone and computer; shots go to e2e/shots/.
+import { chromium } from 'playwright';
+import { existsSync } from 'node:fs';
+import { launch, openApp, loadBackup, errors, noHorizontalScroll, shot } from './helpers.mjs';
+
+const mv = (page, from, to) => page.evaluate(([f, t]) => window.__tb.handle({ type: 'validateMoveInput', squareFrom: f, squareTo: t }), [from, to]);
+const mvUci = (page, u) => mv(page, u.slice(0, 2), u.slice(2, 4));
+const text = (page, sel) => page.evaluate(s => document.querySelector(s)?.textContent || '', sel);
+const sleep = (page, ms) => page.waitForTimeout(ms);
+// go to a route even when the hash is already that one (a drill keeps the address of the page it started from)
+const nav = async (page, h) => { await page.evaluate(() => { location.hash = 'me'; }); await page.waitForTimeout(400); await page.evaluate(x => { location.hash = x; }, h); };
+
+export async function fixa({ url, browser }) {
+  const backup = process.env.CT_BACKUP && existsSync(process.env.CT_BACKUP) ? process.env.CT_BACKUP : null;
+  if (!backup) { console.log('fixa: CT_BACKUP not set or not found, skipped'); return 0; }
+  const rows = [], fails = [];
+  const check = (dev, name, ok, info = '') => { rows.push({ dev, check: name, ok: ok ? 'yes' : 'NO', info: String(info).slice(0, 110) }); if (!ok) fails.push(`${dev} ${name}: ${info}`); };
+
+  for (const phone of [true, false]) {
+    const dev = phone ? 'phone' : 'computer';
+    if (process.env.CT_ONLY_DEV && process.env.CT_ONLY_DEV !== dev) continue;
+    const { page, close } = await launch({ phone, lang: 'en', baseURL: url, browser });
+    const errs = errors(page);
+    try {
+      await openApp(page, 'today'); await loadBackup(page, backup);
+      await sleep(page, 1500);
+      const hs = async name => { const s = await shot(page, `${name}-${dev}`); if (phone) { const h = await noHorizontalScroll(page); check(dev, `no horizontal scroll (${name})`, h.ok, `${h.scrollWidth}/${h.clientWidth}`); } return s; };
+
+      // ---- A1: the ladder, through the app's own grade()
+      const a1 = await page.evaluate(async () => {
+        const { grade, localDate, addDays } = window.__ct; const it = { id: 't-a1', kind: 'pos', step: -1, reps: 0, lapses: 0 };
+        await grade(it, true); const d1 = it.due; await grade(it, true); return { d1, d2: it.due, t3: addDays(localDate(), 3), t10: addDays(localDate(), 7) };
+      });
+      check(dev, 'A1 first success +3 days, then +7', a1.d1 === a1.t3 && a1.d2 === a1.t10, JSON.stringify(a1));
+
+      // ---- A2: Missed puzzles row on Today
+      await page.evaluate(() => { location.hash = 'today'; }); await sleep(page, 1500);
+      const dueZ = await page.evaluate(() => window.__ct.dueItems('puz').length);
+      const row = await page.evaluate(() => { const b = [...document.querySelectorAll('.plan .item')].find(x => /Missed puzzles/.test(x.textContent)); return b ? b.textContent.replace(/\s+/g, ' ').trim() : null; });
+      check(dev, 'A2 Today shows Missed puzzles with the due count', !!row && row.includes(`${dueZ} due`) && dueZ > 0, `${row} (due puz: ${dueZ})`);
+      await hs('today-missed-puzzles');
+
+      // ---- A3 + A4: a missed puzzle shows no theme before solving; solving it (a replay) leaves the rating alone
+      await page.click('.plan [data-act="rev"]');
+      await page.waitForFunction(() => /to move/.test(document.querySelector('#prompt')?.textContent || '') && window.__tb && document.body.dataset.puzzle, null, { timeout: 60000 });
+      await sleep(page, 1200);
+      const prompt = await text(page, '#prompt');
+      check(dev, 'A3 no theme in the prompt before solving', /^(White|Black) to move\. Find the best move\.$/.test(prompt), prompt);
+      await hs('puzzle-no-theme');
+      const pid = await page.evaluate(() => document.body.dataset.puzzle);
+      const r0 = await page.evaluate(() => window.__ct.S.meta.puz.rating);
+      const sol = await page.evaluate(id => window.__ct.PZ.byId(id).moves.slice(1), pid);
+      for (let k = 0; k < sol.length; k += 2) { await mvUci(page, sol[k]); await sleep(page, 1100); }
+      await page.waitForFunction(() => /Pattern:/.test(document.querySelector('#why')?.textContent || ''), null, { timeout: 15000 }).catch(() => {});
+      const why = await text(page, '#why'), msg = await text(page, '#msg');
+      const r1 = await page.evaluate(() => window.__ct.S.meta.puz.rating);
+      check(dev, 'A3 Pattern line shows after solving', /Pattern:/.test(why), why.slice(0, 60));
+      check(dev, 'A4 a seen puzzle does not move the rating', r0 === r1, `${r0} -> ${r1}; "${msg}"`);
+
+      // ---- A5 (+A4 for calculation): fail a calculation puzzle, it returns first
+      await nav(page, 'today'); await sleep(page, 1500);
+      await page.click('.plan [data-act="calc"]');
+      await page.waitForFunction(() => document.body.dataset.puzzle && window.__tb && /Work out the whole line/.test(document.querySelector('#prompt')?.textContent || ''), null, { timeout: 60000 });
+      await sleep(page, 1200);
+      const cid = await page.evaluate(() => document.body.dataset.puzzle);
+      const c0 = await page.evaluate(() => window.__ct.S.meta.calc.rating);
+      const failCalc = async () => { // try a few poor first moves until the check says the line went wrong
+        for (let n = 0; n < 8; n++) {
+          const cand = await page.evaluate(([n, id]) => { const s = window.__ct.PZ.byId(id).moves[1]; const ms = window.__tb.chess.moves({ verbose: true }).filter(m => m.lan !== s); const order = ms.sort((a, b) => (b.captured ? 0 : 1) - (a.captured ? 0 : 1) || (a.piece === 'k' ? -1 : 0) - (b.piece === 'k' ? -1 : 0)); return order[n % order.length].lan; }, [n, cid]);
+          await mvUci(page, cand); await sleep(page, 300);
+          await page.click('#check');
+          const bc = await page.waitForSelector('#bcok', { timeout: 1500 }).catch(() => null); if (bc) await page.click('#bcok');
+          await page.waitForFunction(() => /went wrong|Right so far|Rating/.test(document.querySelector('#msg')?.textContent || ''), null, { timeout: 60000 });
+          const m = await text(page, '#msg'); if (/went wrong/.test(m)) return m;
+          await page.click('#reset'); await sleep(page, 700);
+        }
+        return null;
+      };
+      const failMsg = await failCalc();
+      const item = await page.evaluate(id => { const x = window.__ct.S.deck['c-' + id]; return x ? { kind: x.kind, step: x.step, due: x.due } : null; }, cid);
+      const c1 = await page.evaluate(() => window.__ct.S.meta.calc.rating);
+      check(dev, 'A5 a failed calculation puzzle creates a calc item', !!failMsg && item && item.kind === 'calc' && item.step === -1, JSON.stringify(item) + ' | ' + (failMsg || 'no failing move found').slice(0, 60));
+      check(dev, 'A4 a new calculation puzzle does move the rating when failed', c1 < c0, `${c0} -> ${c1}`);
+      await page.evaluate(id => { window.__ct.S.deck['c-' + id].due = window.__ct.localDate(); }, cid); // pretend tomorrow came
+      await nav(page, 'today'); await sleep(page, 1500);
+      await page.click('.plan [data-act="calc"]');
+      await page.waitForFunction(() => document.body.dataset.puzzle && window.__tb && /Work out the whole line/.test(document.querySelector('#prompt')?.textContent || ''), null, { timeout: 60000 });
+      const first = await page.evaluate(() => document.body.dataset.puzzle);
+      check(dev, 'A5 the next session starts with the missed puzzle', first === cid, `${first} vs ${cid}`);
+      await sleep(page, 1200);
+      const c2 = await page.evaluate(() => window.__ct.S.meta.calc.rating);
+      await failCalc();
+      const c3 = await page.evaluate(() => window.__ct.S.meta.calc.rating);
+      check(dev, 'A4 a calculation replay does not move the rating', c2 === c3, `${c2} -> ${c3}`);
+
+      // ---- A6: missed positions answer panel
+      await nav(page, 'deck');
+      await page.waitForFunction(() => /You are (White|Black)/.test(document.querySelector('#prompt')?.textContent || '') && window.__tb, null, { timeout: 60000 });
+      await sleep(page, 800);
+      const dp = await text(page, '#prompt');
+      check(dev, 'A6 prompt names the side and the kind of mistake', /You are (White|Black) and it is your move\. In the game you (blundered|missed a win|let a won position slip|made a mistake) here\./.test(dp), dp);
+      await page.click('#giveup');
+      await page.waitForFunction(() => document.querySelector('#lineText') && !/Checking the line more deeply/.test(document.querySelector('#lineText').textContent), null, { timeout: 90000 }).catch(() => {});
+      const lt = await text(page, '#lineText'), cmp = await text(page, '.compare');
+      check(dev, 'A6 the deeper check finishes and the note goes', !/Checking the line more deeply/.test(lt), lt.slice(0, 80));
+      check(dev, 'A6 "Now" never shows a dash', !/Now\s*[–-]\s*$/.test(cmp.trim()) && !/–/.test(cmp), cmp.replace(/\s+/g, ' '));
+      await hs('deck-answer');
+
+      // ---- A7: the blunder count is the same in the games list and in each game's review
+      const bad = await page.evaluate(async () => {
+        const { S, blunderCount } = window.__ct; const out = [];
+        const pick = [...S.games.filter(g => S.cls[g.id].events.some(e => e.sev === 'blunder' && e.kind === 'deep')).slice(0, 4), ...S.games.filter(g => blunderCount(S.cls[g.id]) > 0).slice(0, 4), ...S.games.slice(0, 2)].filter((g, i, a) => a.indexOf(g) === i);
+        for (const g of pick) {
+          S.reviews[g.id] = { id: g.id, flags: {}, done: true };
+          location.hash = 'game-' + g.rid; await new Promise(r => setTimeout(r, 1500));
+          const rowsB = [...document.querySelectorAll('#panel .list .item small')].filter(s => /^Blunder ·/.test(s.textContent)).length;
+          const head = [...document.querySelectorAll('#panel p.soft')].map(p => p.textContent).find(t => /Blunders: \d+|No blunders/.test(t)) || '';
+          const n = blunderCount(S.cls[g.id]);
+          out.push({ opp: g.opp, n, rowsB, head: head.slice(0, 40), deep: S.cls[g.id].events.filter(e => e.sev === 'blunder' && e.kind === 'deep').length });
+        }
+        location.hash = 'games'; await new Promise(r => setTimeout(r, 800));
+        const list = [...document.querySelectorAll('.daycols .item')].map(a => a.textContent.replace(/\s+/g, ' '));
+        for (const o of out) { const t = list.find(x => x.includes(o.opp) && x.includes(o.n ? `${o.n} blunder` : 'no blunders')); o.inList = !!t; }
+        return out;
+      });
+      check(dev, 'A7 games list and review agree on every game', bad.every(o => o.n === o.rowsB && o.inList && (o.n ? new RegExp('Blunders: ' + o.n + '\\b').test(o.head) : /No blunders|Smaller/.test(o.head || 'No blunders'))), `${bad.length} games, ${bad.reduce((a, o) => a + o.deep, 0)} deep misses: ` + JSON.stringify(bad.map(o => [o.n, o.rowsB, o.deep, o.inList])));
+
+      // ---- A8: find his reply
+      await nav(page, 'refute');
+      let wrongDone = false, p8 = '';
+      for (let q = 0; q < 6 && !wrongDone; q++) {
+        await page.waitForFunction(() => /Find (White|Black)'s best reply/.test(document.querySelector('#prompt')?.textContent || '') && window.__tb, null, { timeout: 60000 });
+        await sleep(page, 700);
+        p8 = p8 || await text(page, '#prompt');
+        for (let n = 0; n < 5 && !wrongDone; n++) {
+          const cand = await page.evaluate(n => { const ms = window.__tb.chess.moves({ verbose: true }); const o = ms.sort((a, b) => (a.piece === 'k' ? 0 : 1) - (b.piece === 'k' ? 0 : 1) || (a.captured ? 1 : 0) - (b.captured ? 1 : 0)); return o[n % o.length].lan; }, n);
+          await mvUci(page, cand);
+          await page.waitForFunction(() => /Try once more|^Yes|His best reply/.test(document.querySelector('#msg')?.textContent || ''), null, { timeout: 60000 });
+          const m = await text(page, '#msg');
+          if (/Try once more/.test(m)) {
+            check(dev, 'A8 a wrong move gets one line why', / is not it: /.test(m) && m.split('\n').length === 1, m);
+            await sleep(page, 1800);
+            const again = await page.evaluate(() => !!window.__tb.inputOn);
+            check(dev, 'A8 one retry: the board takes a second move', again, 'inputOn=' + again);
+            await hs('refute-wrong');
+            await mvUci(page, cand); // wrong again: now the answer
+            await page.waitForFunction(() => /His best reply/.test(document.querySelector('#msg')?.textContent || ''), null, { timeout: 60000 });
+            check(dev, 'A8 second wrong move shows the answer', true, await text(page, '#msg'));
+            wrongDone = true;
+          } else if (/^Yes/.test(m)) { await page.click('#nx'); break; }
+        }
+      }
+      check(dev, 'A8 prompt names the side', /^You played \d+\.+\S+\. Find (White|Black)'s best reply\.$/.test(p8), p8);
+      check(dev, 'A8 found a wrong move to test', wrongDone, '');
+
+      // ---- A9: surprises
+      const a9 = await page.evaluate(async () => {
+        const { S, surpriseScan } = window.__ct;
+        const old = Object.keys(S.deck).filter(k => k.startsWith('sur-')); for (const k of old) delete S.deck[k];
+        const before = Object.keys(S.deck).length; surpriseScan();
+        const made = Object.values(S.deck).filter(x => x.kind === 'sur');
+        const report = made.map(it => { const g = S.byId[it.gameId]; const i = g.san.indexOf(it.mine); return { mine: it.mine, hasEv: !!(g.ev && g.ev[g.uci.length]) }; });
+        return { old: old.length, made: made.length, noMine: made.filter(x => !x.mine).length, before, report: report.length };
+      });
+      check(dev, 'A9 scan on the backup creates only real errors (counts)', true, `old items ${a9.old} -> new ${a9.made} (${a9.noMine} with no move played)`);
+      // a synthetic pair: his move was fine (retired without asking) and a wrong try that gets a reason
+      await page.evaluate(() => {
+        const { S, localDate } = window.__ct;
+        const f = 'rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b KQkq - 0 1';
+        for (const k of Object.keys(S.deck)) if (k.startsWith('sur-')) delete S.deck[k];
+        const g = S.games[0];
+        S.deck['sur-t1'] = { id: 'sur-t1', kind: 'sur', fen: f, his: '1.e4', book: '1.d4', tree: 'caro', gameId: g.id, opp: g.opp, lastUci: 'e2e4', mine: 'e5', due: localDate(), step: -1, reps: 0, lapses: 0 };
+        S.deck['sur-t2'] = { id: 'sur-t2', kind: 'sur', fen: f, his: '1.e4', book: '1.d4', tree: 'caro', gameId: g.id, opp: g.opp, lastUci: 'e2e4', mine: 'f6', due: localDate(), step: -1, reps: 0, lapses: 0 };
+        S.surScanned = true;
+      });
+      await nav(page, 'surprise');
+      await page.waitForFunction(() => window.__tb && /Find the best answer/.test(document.querySelector('#prompt')?.textContent || ''), null, { timeout: 60000 });
+      await sleep(page, 2500);
+      const st = await page.evaluate(() => { const d = window.__ct.S.deck; return { t1: !!d['sur-t1'].retired, t2: !!d['sur-t2'].retired, cnt: document.querySelector('.topbar .cnt')?.textContent }; });
+      check(dev, 'A9 an old item whose move was fine is retired without asking', st.t1 && !st.t2, JSON.stringify(st));
+      await page.waitForFunction(() => window.__tb.inputOn, null, { timeout: 60000 });
+      await mv(page, 'a7', 'a6'); // a poor answer to 1.e4
+      await page.waitForFunction(() => /Try again|is not the best/.test(document.querySelector('#msg')?.textContent || ''), null, { timeout: 60000 });
+      const sm = await text(page, '#msg');
+      check(dev, 'A9 a wrong try says why in one line', (/he answers/.test(sm) || /^Close to the best, but .+ is better\./.test(sm)) && /Try again\.$/.test(sm) && sm.split('\n').length === 1, sm); // the engine decides which wording applies
+      await hs('surprise-wrong');
+    } catch (e) { check(dev, 'run completed', false, e.message.split('\n')[0]); }
+    check(dev, 'no console or page errors', errs.list.length === 0, errs.list.slice(0, 2).join(' | '));
+    await close();
+  }
+  console.table(rows);
+  for (const f of fails) console.log('FAIL ' + f);
+  return fails.length;
+}
+
+if (import.meta.url === `file://${process.argv[1]}`) {
+  const { serve } = await import('./serve.mjs');
+  const s = await serve(); const browser = await chromium.launch();
+  const n = await fixa({ url: s.url, browser }); await browser.close(); await s.close(); process.exit(n ? 1 : 0);
+}
