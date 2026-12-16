@@ -3418,7 +3418,7 @@ function solvePuzzle(p, { header, note, showTheme, onResult, onNext }) {
       const mini = { startFen: posFen, color: me, san: [san], uci: [uci], clk: [], tc: '0', ev: [mine, { b: reply.l[0].pv[0], l: [reply.l[0]] }] };
       const ev = classifyGame(mini).events[0];
       const x = ev ? explain(mini, ev) : null;
-      if (x && ev.kind !== 'missed') why = (bestSan ? lessBest(x, bestSan) : x.lines).filter(l => !l.includes(solSan) && !/^You were |forced mate|mate in \d/i.test(l));
+      if (x && ev.kind !== 'missed') why = lessBest(x, bestSan, solSan).filter(l => !/^You were |forced mate|mate in \d/i.test(l));
     }
     const pv = reply ? (reply.l[0].pv || []).slice(0, 6) : [];
     if (!why.length && pv.length) why = [`His best answer is ${uciToSan(after, pv[0])}.`];

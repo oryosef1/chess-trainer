@@ -99,7 +99,7 @@ export const COURSES = [
         options: [
           { t: 'The piece with the fewest good squares', ok: true, why: 'Count what each piece attacks and defends. The one that does least is the one to improve.' },
           { t: 'The piece that has moved the least of all', ok: false, why: 'A piece can be great without moving, like a rook on an open file. Look at what it does, not how often it moved.' },
-          { t: 'Always the queen, it is worth most', ok: false, why: 'The queen is usually active. The worst piece is more often a knight on the edge or a bishop behind its own pawns.' },
+          { t: 'The piece furthest from his king', ok: false, why: 'Distance alone says little. A far piece can still guard a key square: look at how many good squares it has.' },
         ] },
       { t: 'sum', points: ['In a quiet position, ask: which of my pieces does the least?', 'Give it a better square, even if it takes two or three moves.', 'A knight on the rim is dim: bring it to the centre.'] },
     ],
@@ -183,7 +183,7 @@ export const COURSES = [
       { t: 'pick', q: 'Why is a knight on a hole so strong?',
         options: [
           { t: 'No pawn can ever chase it away from the hole', ok: true, why: 'Pieces can be kicked by pawns. A knight on a hole stays as long as it wants, and trading it often costs the other side its good bishop.' },
-          { t: 'Knights beat bishops in every position', ok: false, why: 'Not always. A knight is strong when it has a safe central square; in open positions a bishop is often better.' },
+          { t: 'It attacks more squares there than anywhere else', ok: false, why: 'A knight attacks the same number of squares on any central square. The hole is special because no pawn can chase it away.' },
           { t: 'It protects your own king well', ok: false, why: 'A knight on d5 mostly attacks. Its strength is that it can never be chased.' },
         ] },
       { t: 'sum', points: ['After a pawn move, check the squares it no longer guards: those can become holes.', 'Put a knight on a central hole. Trade the pieces that guard it first (like Bxf6 here).', 'Your own holes: avoid pawn moves that leave squares near the centre with no pawn guard.'] },
@@ -256,7 +256,7 @@ export const COURSES = [
         options: [
           { t: 'Your king has three squares, and his has only two', ok: true, why: 'Three squares take three moves; two squares can only answer back and forth. That is how one side loses a move.' },
           { t: 'Whenever you are a pawn up in the ending', ok: false, why: 'Extra pawns help, but triangulation is about king space: you need a triangle and he must be short of squares.' },
-          { t: 'Only when both queens are still on the board', ok: false, why: 'It is mostly a king-and-pawn idea, though rooks and queens can do it too.' },
+          { t: 'When you already have the opposition', ok: false, why: 'With the opposition you do not need to lose a move. Triangulation is for when it is your move but you want it to be his.' },
         ] },
       { t: 'sum', points: ['If the position wins with the other side to move, try to pass the move.', 'A king triangle (three squares that all touch) loses one move.', 'It works when the defender has only two good squares.'] },
     ],
@@ -279,7 +279,7 @@ export const COURSES = [
         options: [
           { t: 'They kick defenders and open files, and your king stays safe', ok: true, why: 'Each pawn move comes with a threat and pulls his pieces back. Your own king is on the other side, so the pawns are free to go.' },
           { t: 'Pawns are worth little, so losing a few of them is fine', ok: false, why: 'Pawns still count. The point is that they attack with tempo and open lines.' },
-          { t: 'Pieces should stay at home and wait until the very end', ok: false, why: 'Pieces join the attack once the pawns have opened the files: Rg1, Rh1, Qh2.' },
+          { t: 'Pawns reach his king faster than pieces do', ok: false, why: 'Pieces are faster. Pawns are slow, but each step comes with a threat that pushes his defenders back.' },
         ] },
       { t: 'sum', points: ['Opposite castling = a race. Count moves: be faster than him.', 'Storm with the pawns in front of HIS king; they gain time by kicking defenders.', 'Bring the rooks to the files the pawns open. Don\'t stop to defend unless you must.'] },
     ],
