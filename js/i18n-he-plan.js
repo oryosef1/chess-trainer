@@ -29,7 +29,7 @@ export const HE_PLAN = {
   'Must-dos left for tomorrow: ⟦0⟧': 'משימות חובה שנשארו למחר: ⟦0⟧',
   'Missed puzzles: done': 'חידות שפספסת: הושלם',
   'You once had this won against': 'פעם היה לך ניצחון בידיים נגד',
-  '. Win it now.': '. נצח אותו עכשיו.',
+  'Win it now.': 'נצח אותו עכשיו.',
   'Weak-spot puzzles: ⟦0⟧': 'חידות על נקודת החולשה: ⟦0⟧',
   'Puzzles at your level': 'חידות ברמה שלך',
   'Review your last loss': 'סקור את ההפסד האחרון שלך',
