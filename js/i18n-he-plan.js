@@ -7,7 +7,6 @@ export const HE_PLAN = {
   '⟦0⟧ hours': '⟦0⟧ שעות',
   '⟦0⟧ of ⟦1⟧ min done': '⟦0⟧ מתוך ⟦1⟧ דק׳ בוצעו',
   'about ⟦0⟧ min': 'בערך ⟦0⟧ דק׳',
-  'about ⟦0⟧ min a game': 'בערך ⟦0⟧ דק׳ למשחק',
   'Keep going': 'להמשיך',
   // why a block is next
   'Due reviews first: they fade fastest.': 'קודם חזרות שהגיע זמנן: הן נשכחות הכי מהר.',

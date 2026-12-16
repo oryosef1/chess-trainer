@@ -128,7 +128,7 @@ test('Hebrew for the plan: every string keeps its placeholders and has Hebrew', 
 });
 
 test('Hebrew for the plan: the sentences Today makes (as masked by i18n.js) all have Hebrew', () => {
-  const made = ['Training today', '30 min', '1 hour', '6 hours', '0 of 300 min done', 'about 45 min', 'about 20 min a game', 'Keep going', '+23 tomorrow', 'Done: 12 of 40', '18 min done',
+  const made = ['Training today', '30 min', '1 hour', '6 hours', '0 of 300 min done', 'about 45 min', 'Keep going', '+23 tomorrow', 'Done: 12 of 40', '18 min done',
     'Break: 5 minutes. Stand up, drink water.', 'Your plan is lighter today: 40 minutes free.', 'Move cards: 90', 'Surprises: 2', 'New moves: 12', 'Calculation due: 3', 'Blunder checks: 4', 'Long puzzles',
     'Missed puzzles: 36', 'Weak-spot puzzles: 20', 'Puzzles at your level', 'Review your last loss', 'Games to review: 9', 'Missed positions: 19', 'Find his reply: 30', 'Lessons due: 8', 'New lesson:',
     'Endgames due: 6', 'New endgame:', 'A game against the coach, exam mode', 'Due reviews first: they fade fastest.', 'Hard thinking while your mind is fresh.', 'The puzzles you missed come back first.',

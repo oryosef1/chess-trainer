@@ -599,7 +599,7 @@ function vToday() {
   const wrap = (x, inner, cls) => x.noact ? `<div class="item nochev ${cls}">${inner}</div>` : x.href ? `<a class="item ${cls}" href="${x.href}">${inner}</a>` : `<button type="button" class="item ${cls}" data-blk="${x.blk}">${inner}</button>`;
   const rowHtml = x => {
     const cls = `${x.done ? 'done' : ''} ${x === next ? 'now' : ''} ${x.must ? 'must' : ''} ${x.wait ? 'wait' : ''}`;
-    const tag = x.blk ? (x.done && x.more ? 'Keep going' : minTxt(x.minutes)) : x.gameMin ? `about ${x.gameMin} min a game` : minTxt(x.tagMin);
+    const tag = x.blk ? (x.done && x.more ? 'Keep going' : minTxt(x.minutes)) : x.gameMin ? minTxt(x.gameMin) : minTxt(x.tagMin);
     const sub = x.blk || x.mustDone ? x.sub.join('') : chip(esc(x.s)) + (x.count ? chip(esc(x.count)) : '');
     const body = `<span class="pb"><span class="pt"><b>${esc(x.short)}</b>${x.must && !x.done ? '<span class="musttag">Must</span>' : ''}</span>${sub ? `<span class="sub">${sub}</span>` : ''}${x.prog && x.prog.length ? `<span class="prog">${x.prog.join('')}</span>` : ''}</span><span class="tag">${tag}</span>`;
     return wrap(x, check(x) + body, cls);
