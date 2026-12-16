@@ -176,6 +176,9 @@ body.session #act > a,body.session #actions > a{display:flex}body.session #act >
 .trophies .mini{aspect-ratio:1}
 textarea{width:100%;min-height:90px;border-radius:12px;border:1px solid var(--line);background:var(--surface);color:var(--ink);padding:10px;font-size:16px}
 .linemoves{font-weight:600;line-height:1.9;margin:0}.linemoves span{padding:1px 4px;border-radius:6px}.linemoves .done{color:var(--soft)}.linemoves .now{background:var(--acc);color:var(--acc-ink)}
+.linemoves.br span.done{cursor:pointer;padding:5px 7px;margin:1px 0;display:inline-block;line-height:1.3;min-height:30px}.linemoves.br span.done:hover{background:var(--surface)}
+.linemoves span.last{color:var(--ink);box-shadow:inset 0 -2px 0 var(--soft)}.linemoves span.view{background:var(--acc);color:var(--acc-ink);box-shadow:none}
+.replay{margin:6px 0 2px;min-height:44px;padding:0 14px;font-size:14px}
 #qopts{display:grid;gap:8px}#qopts button{background:var(--tonal);color:var(--ink);font-weight:500;text-align:left;padding:10px 14px;min-height:52px;line-height:1.35}
 #qopts.chips{display:flex;flex-wrap:wrap;gap:8px}#qopts.chips button{min-height:44px;padding:0 18px;border-radius:99px;text-align:center}
 .xpbar{background:var(--surface);border-radius:var(--r);padding:10px 14px 12px;margin:0 0 16px}.xpbar .progress{margin-top:6px;height:6px}
@@ -229,6 +232,12 @@ html.rtl p,html.rtl small,html.rtl .helpbox,html.rtl .prompt,html.rtl .msg,html.
   body.session main:has(> .boardwrap) ~ * {}
   body.session:has(main > .boardwrap) #act,body.session:has(main > .boardwrap) #actions,body.session:has(main > .boardwrap) .actions{left:calc(50% + 12px);right:max(16px,calc(50% - 578px));border-top:0;border-radius:14px 14px 0 0}
   body.session main:has(> .boardwrap) .board,body.bsz-m main:has(> .boardwrap) .board,body.bsz-s main:has(> .boardwrap) .board,body.bsz-a main:has(> .boardwrap) .board{width:min(100%,calc(100vh - var(--top-h) - 20px))}
+}
+/* a computer screen (Auto size): the board fills the height; the text column keeps 360-520px of the width that is left */
+@media (min-width:1000px) and (min-height:600px){
+  body.bsz-a.session{--bwmax:calc(100vh - var(--top-h) - 20px);--bw:min(var(--bwmax),calc(100vw - 440px));--tw:min(520px,calc(100vw - 76px - var(--bw)))}
+  body.bsz-a.session main:has(> .boardwrap){max-width:calc(var(--bw) + 24px + var(--tw) + 32px);grid-template-columns:var(--bw) var(--tw)}
+  body.bsz-a.session:has(main > .boardwrap) #act,body.bsz-a.session:has(main > .boardwrap) #actions,body.bsz-a.session:has(main > .boardwrap) .actions{left:calc(50% + (var(--bw) + 24px - var(--tw)) / 2);right:calc(50% - (var(--bw) + 24px + var(--tw)) / 2)}
 }
 .today-time{color:var(--soft);font-size:13px;font-weight:600}
 .filters{display:flex;gap:8px;flex-wrap:wrap;margin:0 0 12px}
