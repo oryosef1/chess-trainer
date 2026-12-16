@@ -115,7 +115,7 @@ const TM = { combination: 'tm.combination', quiet: 'tm.quiet', 'check that wins 
 export const openingSide = name => (/Defen[cs]e$|^(Englund|Benko|Budapest|Albin|Latvian|Elephant|Indian Game|Old Indian)/.test(name) ? 'b' : 'w');
 
 // games: his analysed games (any weeks); cls: id -> classifyGame result; labels: id -> label counts (labelCounts).
-// opts: weekKey (required), prevWeek (key, default the week before), book (review.js makeBook), openings (data/openings.json), owner (false for Bini: no 1...d5 card).
+// opts: weekKey (required), prevWeek (key, default the week before), book (review.js makeBook), openings (data/openings.json), owner (false when an active answer to 1.e4 covers 1...d5: no 1...d5 card).
 // -> null (fewer than 3 games), else { key, from, to, n, wins, cards: [{ id, big, label, line, sit, tpl, facts, board, ... }] }
 export function roastWeek(games, cls, labels, { weekKey, prevWeek = null, book = null, openings = null, owner = true, trend = true } = {}) {
   const W = weekAt(weekKey), all = games.filter(g => g.ev && !g.pending && cls[g.id]).slice().sort((a, b) => a.end - b.end);

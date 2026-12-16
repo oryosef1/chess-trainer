@@ -6039,7 +6039,10 @@ async function vRoast(arg) {
   await labelWeek(weekGames(S.games, key).filter(ready), (k, n) => { const el = $('#rload'); if (el && n) el.textContent = RSTAT('loadingN', { a: k, b: n }); });
   if (SID !== sid) return;
   await loadOpenings(); if (SID !== sid) return;
-  const opts = { weekKey: key, openings: S.openings, owner: USER === OWNER };
+  // the 1...d5 card follows the same rule as the game page's price line: only when no active answer to 1.e4 covers 1...d5
+  const d5c = new Chess(); d5c.move('e4'); d5c.move('d5');
+  const e4T = activeTrees().filter(x => x.slot === 'e4');
+  const opts = { weekKey: key, openings: S.openings, owner: hasRep() && e4T.length > 0 && !e4T.some(x => treeIndex(x).has(posKey(d5c))) };
   const R = roastWeek(S.games, S.cls, S.labels, { ...opts, trend: false });
   if (!R) { $('#rload').textContent = RSTAT('nothing'); return; }
   // the last card needs a drill that matches its claim: the week's own tactics for a tactic fix, else the weak spot of Today for that kind with items
