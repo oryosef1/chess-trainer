@@ -26,8 +26,16 @@ Hebrew for a tree lives in `js/i18n-he-<tree>.js`, wired in `js/i18n-he.js`. New
 
     npm install                                  # playwright 1.64.1 (Chromium comes from ~/Library/Caches/ms-playwright, or: npx playwright install chromium)
     npm test                                     # unit tests (node --test tests/*.test.mjs): the five opening trees, legality, Hebrew coverage
-    npm run e2e                                  # Playwright smoke: every route, phone and computer, English and Hebrew (about 2 minutes)
+    npm run e2e                                  # Playwright: the smoke (every route, phone and computer, English and Hebrew) and e2e/fixb.mjs (lessons, endgames, the Hebrew sweep)
     CT_BACKUP=~/Downloads/chess-trainer-backup-2026-12-15.json npm run e2e    # the same again after loading a backup
 
 `e2e/` serves the repo on a free localhost port and opens `?dev` (memory mode, no sign-in; Firebase still loads from gstatic, so it needs network).
 On `?dev` the "Bring over your progress" card (Today) and the backup input (Settings) load a backup into memory (`loadBackupMemory` in `js/app.js`, `importBackupMemory` in `js/store.js`); in `db` mode they work as before. Screenshots go to `e2e/shots/` (ignored). Helpers (`launch`, `openApp`, `loadBackup`, `errors`, `noHorizontalScroll`, `shot`, `hebrewSweep`) are in `e2e/helpers.mjs`.
+
+Lessons and Hebrew (fixes lane B):
+
+    ~/chess-trainer-tools/.venv/bin/python tools/check_endgames.py --tb     # Stockfish depth 30 (and the Lichess tablebase): for each replaced endgame position the taught move holds/wins and every other legal move does not
+    CT_GAMES=40 CT_STEP=3 node tools/explain_cover.mjs                      # every sentence js/explain.js makes on real games (and CT_BACKUP games) that has no Hebrew yet
+
+`e2e/fixb.mjs` checks the shuffled course answers, the lesson headers ("From a master game: ..."), the new endgame positions, `<html dir="rtl">` and the Hebrew sweep (`hebrewSweep`: lessons, endgames, review and game review, English left over except player and opening names). Hebrew for what the engine says is generated in `js/i18n-he-explain.js` (one key per way the sentence can be put together); the rest of lane B is in `js/i18n-he-fixb.js`.
+
