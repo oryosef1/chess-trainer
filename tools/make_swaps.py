@@ -35,7 +35,7 @@ def main():
             elif not ok:
                 stats['differ'] += 1
             else:
-                rows.append({'n': n, 'fen': b.fen(), 'uci': m.uci(), 'net': r['net'], 'free': len(r['seq']) == 1, 'gap': round(gap, 1)})
+                rows.append({'n': n, 'fen': b.fen(), 'uci': m.uci(), 'net': r['net'], 'len': len(r['seq']), 'free': len(r['seq']) == 1, 'xray': r['flags']['xray'], 'pin': r['flags']['pin'], 'gap': round(gap, 1)})
             print(f"{n:3} {'ok' if ok else ('grey' if ok is None else 'differ'):6} net {r['net']:+d} gap {gap:5.1f} {x['san']}", flush=True)
     finally:
         eng.close()

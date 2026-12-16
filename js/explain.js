@@ -1,6 +1,9 @@
 // Turns checked facts into short sentences. Every sentence states a computed fact.
 import { Chess } from '../lib/chess.js';
-import { PIECE_NAME, fensOf, uciToSan, pvToSan, pvLoss, pvGain, tacticOf, attacksFrom, seeGain } from './core.js';
+import { PIECE_NAME, fensOf, uciToSan, pvToSan, pvLoss, pvGain, tacticOf, attacksFrom, seeGain, winFor } from './core.js';
+import { swapOf } from './see.js';
+import { verify } from './swap.js';
+import { T as ST, swapReview, swapExplain } from './swaptext.js';
 
 // How a position stands for `me`, in words.
 function stands(line, me, fen) {
@@ -147,7 +150,18 @@ export function explain(g, e) {
   const amount = n => n >= 9 ? 'a queen\'s worth of material' : n >= 5 ? 'a rook\'s worth of material' : n >= 3 ? 'a piece' : n >= 2 ? 'two pawns' : n >= 1 ? 'a pawn' : '';
   const lossWords = amount(loss);
 
-  if (e.kind === 'hung' || e.kind === 'ignored') {
+  // Count the swap (docs/specs/2026-12-16-safe-captures.md): his own capture and the retake. A miscount or an even trade says the swap, never "hung a piece".
+  let kind = e.kind, swapS = null;
+  if (kind === 'miscount' || kind === 'trade' || (kind === 'tactic' && /x/.test(e.san))) { try { swapS = swapOf(fenBefore, e.uci || g.uci[e.ply]); } catch (err) { swapS = null; } }
+  if (kind === 'miscount' || kind === 'trade') {
+    if (swapS && (kind === 'miscount' ? swapS.net < 0 : swapS.net === 0)) { // the count says what the headline says (else it is told like any tactic)
+      const w = (l, i) => (l && l.length ? Math.round(winFor(l[0], me)) : null), R = swapReview(swapS, e, me, { fen: fenBefore, wb: w(before.l), wa: w(after && after.l) });
+      out.headline = R.head; out.lines.push(...R.lines, ...swapExplain(swapS, me, { fen: fenBefore }), ST.finds); out.swap = true;
+      return finishOut();
+    }
+    kind = 'tactic'; // a capture with check cannot be counted as a swap: tell it like any other tactic
+  }
+  if (kind === 'hung' || kind === 'ignored') {
     const t = tacticOf(fenAfter, reply[0], me);
     const name = t.captured ? PIECE_NAME[t.captured] : 'piece';
     if (e.kind === 'ignored' && e.ply > 0) {
@@ -158,7 +172,7 @@ export function explain(g, e) {
     const got = { p: 1, n: 3, b: 3, r: 5, q: 9 }[t.captured] || 0;
     if (lossWords && got - loss >= 2) out.lines.push(`He captures it with ${replySan}. You win some of it back, but at the end of the line you are ${lossWords} down.`);
     else out.lines.push(`He captures it with ${replySan}${lossWords ? `, and the line wins him ${lossWords}` : ''}.`);
-  } else if (e.kind === 'tactic') {
+  } else if (kind === 'tactic') {
     const t = tacticOf(fenAfter, reply[0], me);
     if (t.type === 'mate' || t.type === 'back-rank mate' || e.tactic === 'mating attack') {
       out.lines.push(t.type === 'back-rank mate'
@@ -209,6 +223,11 @@ export function explain(g, e) {
   }
   return finishOut();
   function finishOut() {
+    // a tactic that is a capture with a long swap (3 or more captures) the stored lines confirm: add the swap
+    if (e.kind === 'tactic' && swapS && swapS.seq.length >= 3 && swapS.stopAt >= 2 && swapS.net < 0 && verify(g, e.ply, swapS) === 'ok') {
+      const R = swapReview(swapS, { kind: 'miscount', san: e.san }, me, { fen: fenBefore });
+      out.lines.push(...R.lines.slice(0, 4), ST.finds); out.swap = true;
+    }
     if (e.spent != null && e.clk != null) out.clock = `You spent ${Math.round(e.spent)} s on ${e.san}, with ${mmss(e.clk)} left on your clock.`;
     return out;
   }

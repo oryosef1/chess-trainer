@@ -88,7 +88,8 @@ export const T = {
   exTradeAsk: 'Material is even after the swap. Does the trade keep your edge?',
   exTradeKeep: 'No, it gives the edge away', exTradeTake: 'Yes, it keeps the edge',
   exTradeWhy: (a, b) => `Material is even, but your chances went from ${a}% to ${b}%.`,
-  exDefAsk: 'One piece guards the square. What do you do first?',
+  exFind: sq => `Take on ${sq} the best way. Find the first capture.`,
+  defGuard: (san, sq) => `${san} takes the piece that guards ${sq}.`, defThen: san => `Then ${san} takes what it guarded.`,
   q1: 'You count a swap. Which piece takes first?', q1a: 'My cheapest attacker', q1b: 'The piece I like best', q1c: 'My most valuable piece',
   q1a_why: 'Yes. The cheapest piece risks the least, and the other side answers with its cheapest too.', q1b_why: 'Liking a piece does not change its value. Start with the cheapest.', q1c_why: 'A valuable piece first gives the other side the best trade.',
   q2: 'Your rook stands behind your queen on the same file. How many attackers do you count?', q2a: 'Both of them', q2b: 'Only the queen', q2c: 'Only the rook',
@@ -113,15 +114,17 @@ export function allSamples() {
       case 'best': for (const n of N) add(v(n)); break;
       case 'betterStart': for (const n of N) add(v('Bxc5', n)); break;
       case 'missHead': add(v('Rxc5', 1), v('Rxc5', 3)); break;
-      case 'stepMine': case 'stepHis': for (const t of [2, 0, -2]) add(v('1. Rxc5', 'bishop', 3, t)); break;
-      case 'xrayMine': case 'xrayHis': case 'pinMine': case 'pinHis': add(v('rook', 'c5')); break;
+      case 'stepMine': case 'stepHis': for (const t of [2, 0, -2]) add(v('1. Rxc5', 'b', 3, t)); break;
+      case 'xrayMine': case 'xrayHis': case 'pinMine': case 'pinHis': add(v('r', 'c5')); break;
       case 'stopMine': case 'stopHis': add(v('Bxc5', 1, 3)); break;
       case 'rating': add(v(1400)); break;
       case 'ratingMove': add(v(1412, 12), v(1388, -12)); break;
       case 'rightOf': add(v(3, 10)); break;
       case 'another': case 'drillCnew': case 'drillCdue': case 'newRow': case 'dueRow': add(v(6)); break;
       case 'want': case 'exAsk': case 'hisTake': case 'engineKeeps': case 'checkNote': add(v('Rxc5')); break;
-      case 'free': case 'playIntro': add(v('c5')); break;
+      case 'free': case 'playIntro': case 'exFind': add(v('c5')); break;
+      case 'defGuard': add(v('Nxd5', 'e7')); break;
+      case 'defThen': add(v('Qxe7')); break;
       case 'swapIs': add(v('Rxc5 dxc5 Bxc5')); break;
       case 'youTake': case 'heTakes': add(v(4)); break;
       case 'keepEven': case 'keepAhead': case 'takeFine': case 'chances': case 'exTradeWhy': add(v(78, 61)); break;

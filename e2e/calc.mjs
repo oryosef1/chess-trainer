@@ -220,7 +220,7 @@ export async function calc({ url, browser }) {
         const t2 = await text(page);
         if (full) check(/Lesson: The blunder check/.test(t2) && /Is it safe\?: \d+ new/.test(t2) && !/Is it safe\?: \d+\s/.test(t2.replace(/Is it safe\?: \d+ new/, '')), tag('the Calculation block shows the lesson row and the new drill A row'));
         const order = await page.evaluate(() => (__ct.lastPlan.blocks.find(b => b.id === 'calc') || { entries: [] }).entries.map(e => e.id).join(','));
-        check(order === 'calc,bc,bclesson,bcnew,calcnew', tag('the Calculation block order: ' + order));
+        check(order === 'calc,bc,bclesson,bcnew,swaplesson,swap,swapnew,calcnew', tag('the Calculation block order: ' + order));
         await he('today lesson and new rows'); await scroll('today 2');
         if (full) await shot(page, `today-calc-block2-${sfx}`);
         await (await page.$('[data-blk="calc"]')).click(); await sleep(1200);
