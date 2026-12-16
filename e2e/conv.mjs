@@ -355,7 +355,7 @@ export async function conv({ url, browser }) {
     try { await close(); } catch (e) { /* closed */ }
     rows.push(row);
   }
-  { const uniq = [...new Set(englishLeft)].filter(x => !/ vs .+, \d{4}$/.test(x) && !ign.some(n => x.toLowerCase().includes(n))); /* master game titles and opponent names are not English sentences */ check(uniq.length === 0, `English left in the Hebrew sweep (${uniq.length}): ` + uniq.slice(0, 12).join(' || ')); }
+  { const uniq = [...new Set(englishLeft)].filter(x => !/ vs [^,]+(, \d{4})?$/.test(x) && !ign.some(n => x.toLowerCase().includes(n))); /* master game titles and opponent names are not English sentences */ check(uniq.length === 0, `English left in the Hebrew sweep (${uniq.length}): ` + uniq.slice(0, 12).join(' || ')); }
   console.table(rows);
   for (const f of failures) console.log('FAIL ' + f);
   if (!failures.length) console.log('conv: all checks passed');

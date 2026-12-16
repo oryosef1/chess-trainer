@@ -129,4 +129,5 @@ export const HE_CONV = {
   '+⟦0⟧ XP · punish his mistake': '+⟦0⟧ נק׳ ניסיון · להעניש את הטעות',
   '+⟦0⟧ XP · won position finished': '+⟦0⟧ נק׳ ניסיון · סיימת עמדה מנצחת',
   'You were +⟦0⟧ here.': 'היית על +⟦0⟧ כאן.',
+  'Won': 'נוצח',
 };
