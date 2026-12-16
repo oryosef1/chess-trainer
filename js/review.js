@@ -147,3 +147,51 @@ export function openingName(g, openings = null) {
   for (const f of fensOf(g).slice(0, 41)) { const n = openings.n[fnv(posKey(f))]; if (n) name = n.replace(/^[A-E]\d\d /, ''); }
   return name;
 }
+
+/* ---------- the review screen (lane R): pure helpers ---------- */
+export const OWN_BAD = ['mistake', 'miss', 'blunder'];
+// The labels shown in the summary table, in order, and how each looks (a glyph in a coloured circle; the app's CSS draws it).
+export const TABLE = ['brilliant', 'great', 'best', 'excellent', 'good', 'book', 'inaccuracy', 'mistake', 'miss', 'blunder'];
+export const LABEL_SYM = { brilliant: '!!', great: '!', best: '★', excellent: '✓', good: '+', book: 'B', forced: '→', inaccuracy: '?!', mistake: '?', miss: '×', blunder: '??' };
+export const LABEL_COLOR = { brilliant: '#1baca6', great: '#5c8bb0', best: '#7aa33f', excellent: '#8bbf4f', good: '#98a58f', book: '#a88865', forced: '#98a58f', inaccuracy: '#e0b13a', mistake: '#e58f2a', miss: '#e06c4d', blunder: '#ca3431' };
+// His key moments: his own Mistakes, Misses and Blunders plus his Great and Brilliant moves, in move order.
+export const keyMoments = (g, labels) => labels.filter(e => e.label && e.color === g.color && (OWN_BAD.includes(e.label) || e.label === 'great' || e.label === 'brilliant'));
+// The plies of his own Mistakes, Misses and Blunders.
+export const mistakePlies = (g, labels) => labels.filter(e => e.label && e.color === g.color && OWN_BAD.includes(e.label)).map(e => e.ply);
+// Reviewed (R3): every one of his own Mistake, Miss and Blunder plies shown (rev.seen), or, for a game with none, the summary opened (rev.sum).
+// -> { need: plies, seen: how many of them, done }. Checked again after a re-label, with the new labels.
+export function reviewState(g, labels, rev) {
+  const need = mistakePlies(g, labels), seen = new Set((rev && rev.seen) || []);
+  const k = need.filter(p => seen.has(p)).length;
+  return { need, seen: k, done: need.length ? k === need.length : !!(rev && rev.sum) };
+}
+// White's win% at every position 0..N (a position that is not analysed repeats the one before it; the start is 50).
+export function graphPoints(g) {
+  const fens = fensOf(g), N = g.san.length, out = [];
+  for (let i = 0; i <= N; i++) {
+    const e = g.ev[i];
+    if (e && e.l.length) out.push(winFor(e.l[0], 'w'));
+    else if (e === null) out.push(new Chess(fens[i]).isCheckmate() ? (fens[i].split(' ')[1] === 'w' ? 0 : 100) : 50);
+    else out.push(i ? out[i - 1] : 50);
+  }
+  return out;
+}
+// The eval of the position after `i` plies, White's point of view: { text: '+1.4' | '-0.7' | 'M3' | '-M3' | '1-0', w: white win% }.
+export function evShow(g, i) {
+  const e = g.ev[i];
+  if (e && e.l.length) {
+    const l = e.l[0], w = winFor(l, 'w');
+    return { w, text: l.t === 'm' ? `${l.v < 0 ? '-' : ''}M${Math.abs(l.v)}` : `${l.v > 0 ? '+' : ''}${(l.v / 100).toFixed(1)}` };
+  }
+  if (e === null) { const c = new Chess(fensOf(g)[i]); if (c.isCheckmate()) return c.turn() === 'w' ? { w: 0, text: '0-1' } : { w: 100, text: '1-0' }; return { w: 50, text: '0.0' }; }
+  return null;
+}
+// "The price of 1...d5" (docs/specs/2026-12-16-your-book.md, part C): his Black games of the last `days` days, those that begin 1.e4 d5 against the others.
+// `score(g)` is 1, 0.5 or 0. -> { n, p, n2, p2 } (percentages of points) or null under 10 games with 1.e4 d5 (or with no other Black game).
+export function priceOfD5(games, score, now = Date.now(), days = 60) {
+  const mine = games.filter(g => g.color === 'b' && now - g.end * 1000 < days * 86400000);
+  const d5 = mine.filter(g => g.san[0] === 'e4' && g.san[1] === 'd5'), rest = mine.filter(g => !(g.san[0] === 'e4' && g.san[1] === 'd5'));
+  if (d5.length < 10 || !rest.length) return null;
+  const pct = xs => Math.round(100 * xs.reduce((a, g) => a + score(g), 0) / xs.length);
+  return { n: d5.length, p: pct(d5), n2: rest.length, p2: pct(rest) };
+}
