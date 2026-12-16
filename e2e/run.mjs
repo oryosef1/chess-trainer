@@ -2,10 +2,11 @@
 import { chromium } from 'playwright';
 import { serve } from './serve.mjs';
 import { smoke } from './smoke.mjs';
+import { fixa } from './fixa.mjs';
 
 const s = await serve(); const browser = await chromium.launch();
 const results = [];
-for (const [name, fn] of [['smoke', smoke]]) {
+for (const [name, fn] of [['smoke', smoke], ['fixa', fixa]]) {
   console.log(`\n== ${name} ==`);
   const t = Date.now(); let failed;
   try { failed = await fn({ url: s.url, browser }); } catch (e) { console.log('CRASH', e); failed = 1; }

@@ -20,6 +20,7 @@ window.__appStarted = true;
 // step-by-step lessons go right after the Fundamentals, so they come up early
 { const at = LESSONS.findIndex(L => L.track !== 'Fundamentals'); LESSONS.splice(at < 0 ? LESSONS.length : at, 0, ...COURSES.map(c => ({ ...c, kind: 'course', idea: [c.intro] }))); }
 import { initI18n, setLang, getLang } from './i18n.js';
+import { nextStep } from './srs.js';
 
 // Whose games these are: the Chess.com username, kept in the saved data. The owner's own games ship with the app.
 const OWNER = 'oryosef2030';
@@ -259,7 +260,7 @@ function pruneDeck() {
   const items = Object.values(S.deck);
   if (items.length < 12000) return;
   const old = Date.now() - 30 * DAY;
-  const drop = items.filter(x => (x.kind === 'puz' && x.step >= 2 && (x.last || 0) < old) || ((x.kind === 'ref' || x.kind === 'trd') && x.step >= 4 && (x.last || 0) < old)).slice(0, 150);
+  const drop = items.filter(x => ((x.kind === 'puz' || x.kind === 'calc') && x.step >= 2 && (x.last || 0) < old) || ((x.kind === 'ref' || x.kind === 'trd') && x.step >= 4 && (x.last || 0) < old)).slice(0, 150);
   for (const x of drop) { delete S.deck[x.id]; store.remove('deck', x.id).catch(() => {}); }
 }
 // Re-check a game's key moments with a deep search (see recheckPlies in core.js), round after round,
@@ -338,6 +339,8 @@ function toast(t) { const p = document.createElement('p'); p.className = 'banner
 
 /* ---------------- stats ---------------- */
 function counted(e) { return e.sev === 'blunder' && e.kind !== 'deep'; }
+// the one count of a game's blunders: the games list and the game review both use it
+const blunderCount = c => c.events.filter(counted).length;
 function villainStats() {
   const now = Date.now();
   const all = S.games, recent = all.filter(g => now - g.end * 1000 < 7 * DAY);
@@ -371,7 +374,6 @@ function weekly(offsetDays = 0) {
 }
 
 /* ---------------- deck (spaced repetition) ---------------- */
-const STEPS = [1, 3, 7, 14, 30, 60];
 function dueItems(kind) {
   const d = localDate();
   return Object.values(S.deck).filter(x => x.kind === kind && x.due <= d).sort((a, b) => a.due.localeCompare(b.due));
@@ -406,8 +408,8 @@ async function ensureNewPositions() {
 }
 async function grade(item, ok) {
   const d = localDate();
-  if (ok) { item.step = Math.min(item.step + 1, STEPS.length - 1); item.reps++; item.due = addDays(d, STEPS[item.step]); }
-  else { item.step = -1; item.lapses++; item.due = addDays(d, 1); }
+  const n = nextStep(item, ok);
+  item.step = n.step; item.reps = n.reps; item.lapses = n.lapses; item.due = addDays(d, n.days);
   item.last = Date.now();
   store.put('deck', item.id, item).catch(() => {});
 }
@@ -497,6 +499,7 @@ function vToday() {
   if (S.games.length) steps.push({ href: '#deck', t: 'Your missed positions', min: 15, short: 'Missed positions', s: dueP ? `${dueP} moments from your games. Find the better move.` : 'All done for today', count: dueP ? `${dueP} left` : '', done: dueP === 0 });
   const rq = refuteQueue(10).length, rf = dl.ref || 0;
   if (rq || rf) steps.push({ href: '#refute', t: 'Find his reply', min: 10, short: 'Find his reply', s: 'Your blunders, from his side: find how he punishes them.', count: `${Math.min(rf, 10)}/10`, done: rf >= 10 || !rq });
+  { const pd = dueItems('puz').length; if (pd) steps.push({ act: 'rev', t: 'Missed puzzles', min: 10, short: 'Missed puzzles', s: `${Math.min(pd, 20)} of the puzzles you missed, again. Find the move.`, count: `${pd} due`, done: false }); }
   if (v && !must.some(m => m.key === v.k)) steps.push({ act: 'vil', t: `Weak-spot puzzles: ${v.name}`, min: 20, short: 'Weak-spot puzzles', s: `${Math.max(0, 20 - pz)} puzzles on what you miss most: ${v.name.toLowerCase()}.`, count: `${Math.min(pz, 20)}/20`, done: pz >= 20 });
   // reviews first; then new lines, taking turns between the trees that still have some
   const TS = activeTrees(), dues = TS.map(T => treeDue(T).length);
@@ -526,7 +529,7 @@ function vToday() {
   const link = (x, inner, cls = '') => x.href ? `<a class="item ${cls}" href="${x.href}">${inner}</a>` : `<button type="button" class="item ${cls}" data-act="${x.act}">${inner}</button>`;
   const minsLeft = steps.filter(x => !x.done && !x.wait && x.min).reduce((a, x) => a + x.min, 0);
   // each step's group, for its icon and colour
-  const grpOf = x => { const k = x.href ? x.href.slice(1).split('-')[0] : x.act; return x.must ? 'mine' : ({ game: 'mine', deck: 'mine', refute: 'mine', boss: 'mine', warmup: 'mine', vil: 'tactics', calc: 'calc', eg: 'endgames', lesson: 'lessons', import: 'play', surprise: 'openings', caro: 'openings', white: 'openings', dtree: 'openings', dragon: 'openings', grtree: 'openings' })[k] || (x.act && x.act.startsWith('fz:') ? 'mine' : 'play'); };
+  const grpOf = x => { const k = x.href ? x.href.slice(1).split('-')[0] : x.act; return x.must ? 'mine' : ({ game: 'mine', deck: 'mine', refute: 'mine', boss: 'mine', warmup: 'mine', vil: 'tactics', rev: 'tactics', calc: 'calc', eg: 'endgames', lesson: 'lessons', import: 'play', surprise: 'openings', caro: 'openings', white: 'openings', dtree: 'openings', dragon: 'openings', grtree: 'openings' })[k] || (x.act && x.act.startsWith('fz:') ? 'mine' : 'play'); };
   const GI = { mine: 'history', tactics: 'target', calc: 'eye', endgames: 'flag', lessons: 'book', play: 'board', openings: 'tree' };
   const open = steps.filter(x => !x.done), shut = steps.filter(x => x.done);
   const rowHtml = x => link(x, `<span class="check">${x.done ? '<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12l5 5 9-10"/></svg>' : ''}</span><span class="pt"><b>${esc(x.short)}</b>${x.must && !x.done ? '<span class="musttag">Must</span>' : ''}</span>${x.count ? `<span class="tag">${esc(x.count)}</span>` : ''}`,
@@ -553,6 +556,7 @@ function vToday() {
     if (act.startsWith('fz:')) { const x = must.find(m => 'fz:' + m.key === act); if (x) x.task.start(); return; }
     const left = (goal, done) => done < goal ? goal - done : goal;
     if (act === 'vil') drill({ title: v.name, themes: PZ.VILLAIN_THEMES[v.k], n: left(20, pz), showTheme: false });
+    if (act === 'rev') drill({ title: 'Puzzles you missed', review: true, showTheme: false });
     if (act === 'calc') calcSession(left(5, cc));
   };
   for (const b of view.querySelectorAll('[data-act]')) b.onclick = () => { S.fromPlan = true; startAct(b.dataset.act); };
@@ -647,7 +651,7 @@ function endWord(g, score) {
 }
 function vGames() {
   const F = S.gameFilter || 'all';
-  const keep = g => { const c = S.cls[g.id]; return F === 'all' || (F === 'loss' && c.score === 0) || (F === 'unrev' && c.score === 0 && S.imported.has(g.id) && !(S.reviews[g.id] && S.reviews[g.id].done)) || (F === 'bl' && c.counted > 0); };
+  const keep = g => { const c = S.cls[g.id]; return F === 'all' || (F === 'loss' && c.score === 0) || (F === 'unrev' && c.score === 0 && S.imported.has(g.id) && !(S.reviews[g.id] && S.reviews[g.id].done)) || (F === 'bl' && blunderCount(c) > 0); };
   const shown = S.games.filter(keep).slice(0, 150), groups = [];
   for (const g of shown) { const d = localDate(g.end * 1000); if (!groups.length || groups[groups.length - 1].d !== d) groups.push({ d, gs: [] }); groups[groups.length - 1].gs.push(g); }
   const today = localDate(), yest = addDays(today, -1);
@@ -663,7 +667,7 @@ function vGames() {
     return `<section class="card"><h2>${dayName(G.d)} · ${pts} of ${G.gs.length}</h2><div class="list">${G.gs.map(g => {
       const c = S.cls[g.id], r = c.score === 1 ? 'win' : c.score === 0 ? 'loss' : '';
       const rev = S.reviews[g.id] && S.reviews[g.id].done;
-      return `<a class="item" href="#game-${g.rid}"><span class="res ${r}">${r === 'win' ? 'W' : r === 'loss' ? 'L' : 'D'}</span><span><b>${esc(g.opp)}</b>${r === 'loss' && !rev && S.imported.has(g.id) ? ' <span class="tag loss">Review</span>' : ''} <small>${esc(g.oppElo)}</small><br><small>${g.color === 'w' ? 'White' : 'Black'} · ${c.counted ? `${c.counted} blunder${c.counted === 1 ? '' : 's'}` : 'no blunders'}${rev ? ' · reviewed' : ''}</small></span></a>`;
+      return `<a class="item" href="#game-${g.rid}"><span class="res ${r}">${r === 'win' ? 'W' : r === 'loss' ? 'L' : 'D'}</span><span><b>${esc(g.opp)}</b>${r === 'loss' && !rev && S.imported.has(g.id) ? ' <span class="tag loss">Review</span>' : ''} <small>${esc(g.oppElo)}</small><br><small>${g.color === 'w' ? 'White' : 'Black'} · ${blunderCount(c) ? `${blunderCount(c)} blunder${blunderCount(c) === 1 ? '' : 's'}` : 'no blunders'}${rev ? ' · reviewed' : ''}</small></span></a>`;
     }).join('')}</div></section>`;
   }).join('')}</div>
   ${S.games.filter(keep).length > 150 ? '<p class="note">Showing your newest 150 games.</p>' : ''}`;
@@ -737,10 +741,10 @@ function vGame(rid) {
     const cr = caroMatch(g);
     const op = cr ? `<div class="helpbox ${cr.who === 'me' ? 'warn' : ''}"><p><b>${esc(cr.T.name)}: ${esc(cr.who === 'end' ? cr.P.name : (cr.P.group || cr.P.name).replace('The start, and the', 'the'))}</b></p><p>${cr.who === 'end' ? 'You followed your line to its end.' : cr.who === 'me' ? `You left your line with ${esc(plyLabel(cr.L, cr.played))}. The line goes ${esc(plyLabel(cr.L, cr.book))}.${pieceItem(cr.P) ? " It's back in your reviews today." : ''}` : `He left your line with ${esc(plyLabel(cr.L, cr.played))}: a move your tree doesn't cover yet.`}</p><p><a href="#${cr.T.line}-${cr.P.id}">Open the line</a></p></div>` : '';
     const turn = c.score < 1 && ev.length ? ev.slice().sort((a, b) => b.drop - a.drop)[0] : null;
-    $('#panel').innerHTML = `${op}${turn ? `<button type="button" class="item" id="turnpt" style="margin:12px 0 0">${ic('crown', 'var(--acc)')}<span><b>Replay the turning point</b><br><small>Move ${turn.moveNo}: you were ${standWord(turn.wb)}. Play it again against the engine.</small></span></button>` : ''}<h3 style="margin:14px 0 8px">Key moments</h3>${ev.length ? '' : '<p>No mistakes worth flagging in this game.</p>'}
+    $('#panel').innerHTML = `${op}${turn ? `<button type="button" class="item" id="turnpt" style="margin:12px 0 0">${ic('crown', 'var(--acc)')}<span><b>Replay the turning point</b><br><small>Move ${turn.moveNo}: you were ${standWord(turn.wb)}. Play it again against the engine.</small></span></button>` : ''}<h3 style="margin:14px 0 8px">Key moments</h3>${ev.length ? `<p class="soft" style="margin:0 0 8px">${blunderCount(c) ? `Blunders: ${blunderCount(c)}.` : 'No blunders.'}${ev.length > blunderCount(c) ? ` Smaller mistakes: ${ev.length - blunderCount(c)}.` : ''}</p>` : '<p>No mistakes worth flagging in this game.</p>'}
       <div class="list">${ev.map(e => {
         const flagged = rev.flags[e.ply] != null;
-        return `<a class="item" href="#fix-${rid}-${e.ply}"><span><b>${e.moveNo}${e.ply % 2 ? '...' : '.'} ${esc(e.san)}</b> <small>${esc(e.kind === 'deep' ? 'Deep miss' : KINDS[e.kind])}</small><br><small>${e.sev === 'blunder' ? 'Blunder' : 'Mistake'} · ${flagged ? 'you marked it' : "you didn't mark it"}${e.spent != null ? ` · ${Math.round(e.spent)} s spent` : ''}</small></span><span class="tag ${e.sev === 'blunder' ? 'loss' : ''}">−${Math.round(e.drop)}%</span></a>`;
+        return `<a class="item" href="#fix-${rid}-${e.ply}"><span><b>${e.moveNo}${e.ply % 2 ? '...' : '.'} ${esc(e.san)}</b> <small>${esc(e.kind === 'deep' ? 'Deep miss' : KINDS[e.kind])}</small><br><small>${counted(e) ? 'Blunder' : 'Mistake'} · ${flagged ? 'you marked it' : "you didn't mark it"}${e.spent != null ? ` · ${Math.round(e.spent)} s spent` : ''}</small></span><span class="tag ${e.sev === 'blunder' ? 'loss' : ''}">−${Math.round(e.drop)}%</span></a>`;
       }).join('')}</div>
       ${c.oppBlunders || ev.some(e => e.kind === 'missed') ? `<p class="soft" style="margin-top:10px">${c.oppBlunders ? `He blundered ${c.oppBlunders} time${c.oppBlunders > 1 ? 's' : ''}. ` : ''}${ev.filter(e => e.kind === 'missed').length ? `You missed ${ev.filter(e => e.kind === 'missed').length} chance${ev.filter(e => e.kind === 'missed').length > 1 ? 's' : ''} to win material.` : ''}</p>` : ''}`;
     if ($('#turnpt')) $('#turnpt').onclick = () => show(turn.ply).then(() => $('#playhere').click());
@@ -792,9 +796,12 @@ function fixScreen(g, e, fens, { mode, onDone, onGraded, head = '' }) {
     reveal(false, null);
     if (onGraded) onGraded(false);
   };
-  $('#prompt').textContent = mode === 'deck'
-    ? `Your game against ${g.opp}, move ${e.moveNo}. Find the best move.`
-    : `Move ${e.moveNo}: you played ${e.san}. Find something better.`;
+  { // who is to move, what kind of mistake it was and who made it (you)
+    const side = g.color === 'w' ? 'White' : 'Black', thing = e.kind === 'missed' ? 'missed a win here' : e.kind === 'slip' ? 'let a won position slip here' : e.sev === 'blunder' ? 'blundered here' : 'made a mistake here';
+    $('#prompt').textContent = mode === 'deck'
+      ? `Move ${e.moveNo}. You are ${side} and it is your move. In the game you ${thing}. Find the best move.`
+      : `Move ${e.moveNo}: as ${side} you played ${moveLabel(e.ply, e.san)} and ${thing}. Find something better.`;
+  }
   async function attempt(uci) {
     if (finished) return;
     tries++;
@@ -844,7 +851,7 @@ function fixScreen(g, e, fens, { mode, onDone, onGraded, head = '' }) {
       lines.what = line(fens[e.ply], g.uci[e.ply], ra ? ra.pv.slice(0, 5) : []);
       lines.better = line(fens[e.ply], e.best, rb ? rb.pv.slice(0, 5) : []);
       checked = true;
-      setLine(cur);
+      setLine(cur, si);
     };
     let checked = false;
     let cur = 'what', si = 0;
@@ -867,22 +874,22 @@ function fixScreen(g, e, fens, { mode, onDone, onGraded, head = '' }) {
       <div class="chips" role="group" aria-label="Line to step through"><button type="button" data-l="what" class="on">What happened after ${esc(e.san)}</button><button type="button" data-l="better">The better line, ${esc(x.bestSan)}</button></div>
       <div id="betterWhy" class="helpbox" hidden></div>
       <p class="soft" id="lineText"></p>
-      <div class="compare"><div><small class="soft">In the game</small><br><b>${esc(e.san)}</b></div><div><small class="soft">Now</small><br><b>${esc(solved ? yours : (uci ? uciToSan(fens[e.ply], uci) : '–'))}</b> ${solved ? '✓' : ''}</div></div>
+      <div class="compare"><div><small class="soft">In the game</small><br><b>${esc(e.san)}</b></div><div><small class="soft">Now</small><br><b>${esc(solved ? yours : (uci ? uciToSan(fens[e.ply], uci) : (firstTry && firstTry !== e.uci ? uciToSan(fens[e.ply], firstTry) : 'Gave up')))}</b> ${solved ? '✓' : ''}</div></div>
       ${x.clock ? `<p class="note">${esc(x.clock)}</p>` : ''}`;
     const bw = explainBetter({ fenBefore: fens[e.ply], best: e.best, betterLine: bef.l[0].pv, betterEval: bef.l[0], me: g.color,
       afterBadLine: after && after.l[0], punishFirst: after && after.l[0] ? after.l[0].pv[0] : null, punishSan: x.punish[0], fenAfterBad: fens[e.ply + 1] });
     $('#betterWhy').innerHTML = `<p><b>Why ${esc(x.bestSan)} works</b></p>` + bw.map(l => `<p>${esc(l)}</p>`).join('');
-    const setLine = l => {
+    const setLine = (l, at = 0) => {
       cur = l;
       $('#betterWhy').hidden = l !== 'better';
       for (const b of $('#exp').querySelectorAll('.chips button')) b.classList.toggle('on', b.dataset.l === l);
       const L = lines[l];
       $('#lineText').textContent = `${pvToSan(fens[e.ply], L.moves, L.moves.length).join(' ')}. ${checked ? '' : '(Checking the line more deeply…) '}Use ◀ ▶ under the board to step through it: green arrows are your moves, red his.`;
-      showStep(0);
+      showStep(at);
     };
     for (const b of $('#exp').querySelectorAll('.chips button')) b.onclick = () => setLine(b.dataset.l);
     setLine('what');
-    refine().catch(() => {});
+    refine().catch(() => { if (sidR === SID && $('#lineText')) { checked = true; setLine(cur, si); } }); // the check failed: show the line as it is, without the waiting note
     const startAfter = solved ? uci : e.best;
     $('#actions').innerHTML = `<button type="button" class="alt" id="play">Play on from ${esc(uciToSan(fens[e.ply], startAfter))}</button><button type="button" id="cont">Continue</button>`;
     $('#cont').onclick = onDone;
@@ -1240,7 +1247,7 @@ function trainAct(act) {
   const v = topVillain();
   if (act === 'mix') drill({ title: 'Puzzles', themes: null, n: 20, showTheme: false });
   if (act === 'vil' && v) drill({ title: v.name, themes: PZ.VILLAIN_THEMES[v.k], n: 20, showTheme: false });
-  if (act === 'rev') drill({ title: 'Puzzles you missed', review: true, showTheme: true });
+  if (act === 'rev') drill({ title: 'Puzzles you missed', review: true, showTheme: false });
   if (act === 'calc') calcSession(5);
 }
 function vTrain() {
@@ -1889,13 +1896,13 @@ function refuteSession(list, i, right) {
     'Board from your side, as in the game. You move his pieces.');
   board = new Board($('#b'), { fen, orientation: me, onMove: uci => answer(uci) });
   board.lastMove(e.uci);
-  $('#prompt').textContent = `You played ${moveLabel(e.ply, e.san)}. Now be him: what is his best reply?`;
+  $('#prompt').textContent = `You played ${moveLabel(e.ply, e.san)}. Find ${him === 'w' ? 'White' : 'Black'}'s best reply.`;
   $('#msg').className = 'msg'; $('#msg').textContent = 'Look at his checks, captures and threats first.';
   $('#act').innerHTML = '<button type="button" class="alt" id="give">I don\'t see it</button>';
   // the engine starts at once, so the answer is ready when he moves
   const stored = g.ev[e.ply + 1];
   const best = engine.search(fen, { nodes: 300000, multipv: 3 }).catch(() => stored);
-  let done = false;
+  let done = false, tries = 0;
   board.enable(him);
   let finished = false;
   const finish = async (ok, uci) => {
@@ -1938,6 +1945,20 @@ function refuteSession(list, i, right) {
     if (!ok) {
       await board.set(fen, false); board.lastMove(e.uci);
       try { const m = new Chess(fen).move({ from: uci.slice(0, 2), to: uci.slice(2, 4), promotion: uci[4] || 'q' }); board.arrow(m.from + m.to, 'bad'); } catch (err) { /* */ }
+      if (++tries === 1) { // one line on why it fails, then one retry before the answer
+        let why = '';
+        try {
+          const c2 = new Chess(fen), m2 = c2.move({ from: uci.slice(0, 2), to: uci.slice(2, 4), promotion: uci[4] || 'q' });
+          const r2 = c2.isGameOver() ? null : await engine.search(c2.fen(), { nodes: 150000, multipv: 1 });
+          const rs = r2 && r2.l.length ? uciToSan(c2.fen(), r2.l[0].pv[0]) : null;
+          why = rs ? `${m2.san} is not it: you answer ${rs}, and his chances fall from ${Math.round(bestW)}% to ${Math.round(w)}%.` : `${m2.san} is not it: it gives up most of what he had.`;
+        } catch (err) { why = ''; }
+        if (sid !== SID || done) return;
+        sfx.bad(); $('#msg').className = 'msg warn'; $('#msg').textContent = `${why || 'That is not his best move.'} Try once more.`;
+        await new Promise(r => setTimeout(r, 900)); if (sid !== SID || done) return;
+        await board.set(fen, false); board.lastMove(e.uci); board.enable(him);
+        return;
+      }
     }
     finish(ok, uci);
   }
@@ -2053,6 +2074,8 @@ function tradeStep(list, i, right) {
 const treeKey = T => Object.keys(TREES).find(k => TREES[k] === T);
 const strHash = t => { let h = 0; for (let i = 0; i < t.length; i++) h = (h * 31 + t.charCodeAt(i)) >>> 0; return h.toString(36); };
 // Each game from the last 30 days where he left your tree adds one position to learn (once per position, at most 12 a scan).
+// a move within this many winning-chance points of the best one passes
+const SUR_MARGIN = 3;
 function surpriseScan() {
   let added = 0;
   if (!hasRep()) return 0;
@@ -2062,6 +2085,12 @@ function surpriseScan() {
     const c = new Chess(); for (let i = 0; i <= r.L; i++) c.move(g.san[i]);
     const id = 'sur-' + strHash(posKey(c));
     if (S.deck[id]) continue;
+    // only where the move he played there was clearly worse than the best (or the game ended): from the stored analysis of this game
+    if (g.san[r.L + 1]) {
+      const b = g.ev && g.ev[r.L + 1], a = g.ev && g.ev[r.L + 2];
+      if (!b || !a || !b.l || !a.l || !b.l.length || !a.l.length) continue; // no analysis to judge it by
+      if (winFor(b.l[0], g.color) - winFor(a.l[0], g.color) <= SUR_MARGIN) continue;
+    }
     const item = { id, kind: 'sur', fen: c.fen(), his: plyLabel(r.L, r.played), book: r.book.split(' or ').map(m => plyLabel(r.L, m)).join(' or '), tree: treeKey(r.T), gameId: g.id, opp: g.opp, lastUci: g.uci[r.L], mine: g.san[r.L + 1] || null, due: localDate(), step: -1, reps: 0, lapses: 0 };
     S.deck[id] = item; store.put('deck', id, item).catch(() => {}); added++;
   }
@@ -2080,7 +2109,7 @@ async function surBest(item) {
 }
 function vSurprise() {
   setTab('train'); /* its own page: no extra history entry */
-  const all = Object.values(S.deck).filter(x => x.kind === 'sur');
+  const all = Object.values(S.deck).filter(x => x.kind === 'sur' && !x.retired);
   const list = surDue().slice(0, 10);
   if (!list.length) {
     view.innerHTML = `${topbar('Opening surprises', { close: 'openings' })}<section class="hero" style="margin-top:12px"><h2>${all.length ? 'Nothing due right now' : 'No surprises yet'}</h2>
@@ -2103,7 +2132,16 @@ function surStep(list, i, right) {
   $('#prompt').innerHTML = `<span data-notr>${esc(item.opp)}</span> played ${esc(item.his)}. Your lines expect ${esc(item.book)}. Find the best answer.`; // the name apart, so one Hebrew sentence fits every opponent
   $('#msg').className = 'msg'; $('#msg').textContent = 'Think about the center, development and his threats first.';
   let tries = 0, done = false, best = null;
-  surBest(item).then(b => { if (sid === SID) { best = b; board.enable(me); } }).catch(() => { if (sid === SID) { $('#msg').textContent = 'The engine could not start. Try again later.'; } });
+  surBest(item).then(b => {
+    if (sid !== SID) return;
+    // an old item whose move was in fact fine: done without asking
+    const m = item.mine && b.find(x => uciToSan(item.fen, x.uci) === item.mine);
+    if (m && m.w >= b[0].w - SUR_MARGIN) {
+      item.due = addDays(localDate(), 3650); item.retired = true; store.put('deck', item.id, item).catch(() => {});
+      list.splice(i, 1); return list.length ? surStep(list, i, right) : vSurprise();
+    }
+    best = b; board.enable(me);
+  }).catch(() => { if (sid === SID) { $('#msg').textContent = 'The engine could not start. Try again later.'; } });
   $('#act').innerHTML = '<button type="button" class="alt" id="show">Show the answer</button>';
   $('#show').onclick = () => { if (best && !done) finish(false, null); };
   const finish = async (ok, uci) => {
@@ -2146,7 +2184,7 @@ function surStep(list, i, right) {
     if (ok) return finish(true, uci);
     sfx.bad(); tries++;
     if ($('#show')) $('#show').disabled = true;
-    const why = await whyNotMove(item.fen, uci, me, best[0].w).catch(() => '');
+    const why = await whyNotMove(item.fen, uci, me, best[0].w, true).catch(() => '');
     if (sid !== SID || done) return;
     if ($('#show')) $('#show').disabled = false;
     await board.set(item.fen, false); board.lastMove(item.lastUci);
@@ -2478,7 +2516,7 @@ async function rushRun(mode) {
     resultScreen('Puzzle Rush', 'rush', `${score} solved`, `<p>${esc(why)} ${newBest ? '<b>New best!</b>' : best ? `Your best: ${best}.` : ''}</p>${missed.length ? `<p>${missed.length} miss${missed.length > 1 ? 'es' : ''}: ${missed.length > 1 ? 'they come' : 'it comes'} back tomorrow in "Puzzles you missed".</p>` : ''}`,
       `${missed.length ? '<button type="button" class="alt" id="rv">Review misses now</button>' : '<button type="button" class="alt" id="hub">Done</button>'}<button type="button" id="again">Again</button>`);
     if ($('#hub')) $('#hub').onclick = () => go('rush');
-    if ($('#rv')) $('#rv').onclick = () => drill({ title: 'Rush misses', preset: () => missed.slice(), showTheme: true, review: true });
+    if ($('#rv')) $('#rv').onclick = () => drill({ title: 'Rush misses', preset: () => missed.slice(), showTheme: false, review: true });
     $('#again').onclick = () => rushRun(mode);
   };
   $('#quit').onclick = () => finish('You ended the run.');
@@ -2934,7 +2972,9 @@ async function drill({ title, themes, n = 10, showTheme, review = false, preset 
       onResult: ok => {
         if (ok) { right++; addXP(p.rating > P.rating ? 8 : 5); } else for (const w of PZ.themeWords(p).slice(0, 1)) missed[w] = (missed[w] || 0) + 1;
         const before = P.rating;
-        P.rating = PZ.rate(P.rating, P.games, p.rating, ok); P.games++; if (ok) P.solved++;
+        const replay = P.seen.includes(p.id) || !!S.deck['z-' + p.id]; // read before markSeen: a puzzle seen before does not move the rating
+        if (!replay) { P.rating = PZ.rate(P.rating, P.games, p.rating, ok); P.games++; }
+        if (ok) P.solved++;
         if (!review) daily().puzzles = (daily().puzzles || 0) + 1;
         if (focusKey) fzAdd(focusKey);
         markSeen(p.id);
@@ -3121,7 +3161,9 @@ async function calcSession(n, onlyId = null) {
   await ensurePuzzles();
   if (location.hash !== h0 || SID !== sid0) return;
   const C = S.meta.calc || puzState() && S.meta.calc;
-  const list = onlyId ? [PZ.byId(onlyId)].filter(Boolean) : PZ.pick({ n, target: C.rating, seen: new Set(puzState().seen), long: true });
+  // missed calculation puzzles that are due come first, then new ones
+  const dueCalc = onlyId ? [] : dueItems('calc').map(it => PZ.byId(it.pid)).filter(Boolean).slice(0, n);
+  const list = onlyId ? [PZ.byId(onlyId)].filter(Boolean) : [...dueCalc, ...(n - dueCalc.length > 0 ? PZ.pick({ n: n - dueCalc.length, target: C.rating, seen: new Set(puzState().seen), long: true }) : [])];
   let i = 0, right = 0; const start = C.rating;
   const next = () => {
     cleanup();
@@ -3133,7 +3175,17 @@ async function calcSession(n, onlyId = null) {
     }
     calcPuzzle(list[i], {
       header: topbar('Calculation', { sub: `Rating ${C.rating}`, cnt: `${i + 1} / ${list.length}`, pct: i / list.length * 100, close: here() }),
-      onResult: (ok, p) => { if (ok) { right++; addXP(12); } daily().calc = (daily().calc || 0) + 1; const b = C.rating; C.rating = PZ.rate(C.rating, C.games, p.rating, ok); C.games++; if (ok) C.solved++; markSeen(p.id); saveMeta(); return C.rating - b; },
+      onResult: (ok, p) => {
+        if (ok) { right++; addXP(12); }
+        daily().calc = (daily().calc || 0) + 1; const b = C.rating;
+        const cid = 'c-' + p.id, cit = S.deck[cid];
+        const replay = puzState().seen.includes(p.id) || !!cit || !!S.deck['z-' + p.id]; // read before markSeen: a replay does not move the rating
+        if (!replay) { C.rating = PZ.rate(C.rating, C.games, p.rating, ok); C.games++; }
+        if (ok) C.solved++;
+        if (cit) grade(cit, ok);
+        else if (!ok) { const item = { id: cid, kind: 'calc', pid: p.id, due: addDays(localDate(), 1), step: -1, reps: 0, lapses: 1 }; S.deck[cid] = item; store.put('deck', cid, item).catch(() => {}); }
+        markSeen(p.id); saveMeta(); return C.rating - b;
+      },
       onNext: () => { i++; next(); },
     });
   };
@@ -3977,7 +4029,7 @@ function lessonFinish(L, right, total, extra = '') {
 // What is wrong with a move, in a sentence, if it is clearly bad (a near-miss gets no explanation,
 // so the exercise isn't given away). Returns '' when the move is fine or only slightly worse.
 const lossWords = n => n >= 9 ? 'a queen\'s worth of material' : n >= 5 ? 'a rook\'s worth' : n >= 3 ? 'a piece' : n >= 2 ? 'two pawns' : 'a pawn';
-async function whyNotMove(fen, uci, me, bestW = null) {
+async function whyNotMove(fen, uci, me, bestW = null, force = false) {
   const c = new Chess(fen); let m;
   try { m = c.move({ from: uci.slice(0, 2), to: uci.slice(2, 4), promotion: uci[4] || 'q' }); } catch (e) { return ''; }
   if (c.isGameOver()) return '';
@@ -3988,6 +4040,7 @@ async function whyNotMove(fen, uci, me, bestW = null) {
   if (line.t === 'm' && w < 50) return `${m.san}? He has ${rs}, and it leads to mate.`;
   if (loss >= 1 && (w < 45 || (bestW != null && bestW - w >= 10))) return `${m.san}? He answers ${rs} and wins ${lossWords(loss)}.`;
   if (bestW != null && bestW - w >= 15) return `${m.san} is clearly weaker: he answers ${rs} and your position gets worse.`;
+  if (force) return `${m.san} is not the best: he answers ${rs}${bestW != null ? `, and your chances fall from ${Math.round(bestW)}% to ${Math.round(w)}%` : ''}.`; // always one line, with the engine's reply
   return '';
 }
 
@@ -4602,6 +4655,7 @@ window.addEventListener('unhandledrejection', e => showError((e.reason && (e.rea
 /* ---------------- start ---------------- */
 (async () => {
   const step = s => { window.__boot = s; };
+  if (/[?&]dev\b/.test(location.search)) window.__ct = { S, PZ, blunderCount, surpriseScan, surDue, dueItems, grade, localDate, addDays }; // dev only: for the e2e tests
   initI18n();
   step('sign-in check'); await store.finishRedirect();
   step('your account');
