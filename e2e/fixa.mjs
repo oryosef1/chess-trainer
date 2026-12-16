@@ -182,7 +182,7 @@ export async function fixa({ url, browser }) {
       await mv(page, 'a7', 'a6'); // a poor answer to 1.e4
       await page.waitForFunction(() => /Try again|is not the best/.test(document.querySelector('#msg')?.textContent || ''), null, { timeout: 60000 });
       const sm = await text(page, '#msg');
-      check(dev, 'A9 a wrong try says why in one line', /he answers/.test(sm) && /Try again\.$/.test(sm), sm);
+      check(dev, 'A9 a wrong try says why in one line', (/he answers/.test(sm) || /^Close to the best, but .+ is better\./.test(sm)) && /Try again\.$/.test(sm) && sm.split('\n').length === 1, sm); // the engine decides which wording applies
       await hs('surprise-wrong');
     } catch (e) { check(dev, 'run completed', false, e.message.split('\n')[0]); }
     check(dev, 'no console or page errors', errs.list.length === 0, errs.list.slice(0, 2).join(' | '));
