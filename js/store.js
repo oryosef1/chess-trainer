@@ -29,7 +29,7 @@ export async function open() {
       mode = 'db'; return mode;
     }
   } catch (e) { /* fall through */ }
-  mem = { meta: null, games: {}, reviews: {}, deck: {} }; mode = 'memory'; ready = true;
+  mem = { meta: null, games: {}, reviews: {}, deck: {}, cards: {} }; mode = 'memory'; ready = true;
   return mode;
 }
 export const storageMode = () => mode;
@@ -64,13 +64,13 @@ async function readColl(name) {
   return out;
 }
 export async function loadAll() {
-  if (mode !== 'db') { ready = true; return { meta: mem.meta, games: [], reviews: [], deck: [] }; }
+  if (mode !== 'db') { ready = true; return { meta: mem.meta, games: [], reviews: [], deck: [], cards: [] }; }
   ready = false;
   const m = await withTimeout(base.get(), 30000, 'Loading your progress');
   if (m.metadata && m.metadata.fromCache) throw { code: 'unavailable', message: 'only an old copy of your progress was available' };
-  const [games, reviews, deck] = await Promise.all([readColl('games'), readColl('reviews'), readColl('deck')]);
+  const [games, reviews, deck, cards] = await Promise.all([readColl('games'), readColl('reviews'), readColl('deck'), readColl('cards')]);
   ready = true;
-  return { meta: m.exists ? migrate(m.data()) : null, games, reviews, deck };
+  return { meta: m.exists ? migrate(m.data()) : null, games, reviews, deck, cards };
 }
 
 // ---- writes ----
@@ -130,6 +130,10 @@ export function remove(coll, id) {
   if (mode !== 'db') { delete mem[coll][id]; return Promise.resolve(); }
   return enqueue(coll + '/' + id, base.collection(coll).doc(id), { __delete: true });
 }
+// The move cards of one tree: one document per tree (id = tree key) holding { cardId: card }, packed as JSON text.
+export const packCards = (key, map) => ({ id: key, __json: JSON.stringify({ id: key, cards: map }) });
+export const unpackCards = doc => (doc && doc.__json ? JSON.parse(doc.__json) : doc && doc.cards ? doc : { id: doc && doc.id, cards: {} });
+export function putCards(key, map) { return put('cards', key, packCards(key, map)); }
 export const unsaved = () => pendingCount();
 // the list of profiles on this account: [{ id, name }]; the first profile has id ''
 export async function loadProfiles() {
@@ -151,23 +155,27 @@ export async function importBackup(data, onStep) {
   const games = (data.games || []).map(g => [g.id, clean(g)]);
   const reviews = Object.values(data.reviews || {}).map(r => [r.id, clean(r)]);
   const deck = Object.values(data.deck || {}).map(d => [d.id, clean(d)]);
-  const total = games.length + reviews.length + deck.length; let done = 0;
+  // cards: { treeKey: { cardId: card } } (as the backup file holds them), or a list of per-tree documents
+  const cardDocs = (Array.isArray(data.cards) ? data.cards.map(unpackCards).map(d => [d.id, d.cards]) : Object.entries(data.cards || {})).map(([k, m]) => [k, clean(packCards(k, m))]);
+  const total = games.length + reviews.length + deck.length + cardDocs.length; let done = 0;
   const step = n => { if (onStep) onStep(done + n, total); };
   await fb.bulkSet(root + '/games', games, n => step(n)); done += games.length;
   await fb.bulkSet(root + '/reviews', reviews, n => step(n)); done += reviews.length;
   await fb.bulkSet(root + '/deck', deck, n => step(n)); done += deck.length;
+  await fb.bulkSet(root + '/cards', cardDocs, n => step(n)); done += cardDocs.length;
   await base.set(clean({ ...(data.meta || {}), movedIn: Date.now() }));
 }
 // dev only (localhost ?dev, memory mode): put a backup into the in-memory store, so a page can load it without Firestore
 export function importBackupMemory(data) {
   if (mode === 'db') throw new Error('Memory mode only');
   const clean = o => JSON.parse(JSON.stringify({ ...o, v: SCHEMA }));
-  mem = { meta: clean({ ...(data.meta || {}), movedIn: Date.now() }), games: {}, reviews: {}, deck: {} };
+  mem = { meta: clean({ ...(data.meta || {}), movedIn: Date.now() }), games: {}, reviews: {}, deck: {}, cards: {} };
   for (const g of data.games || []) mem.games[g.id] = clean(g);
   for (const r of Object.values(data.reviews || {})) mem.reviews[r.id] = clean(r);
   for (const d of Object.values(data.deck || {})) mem.deck[d.id] = clean(d);
+  for (const [k, m] of Array.isArray(data.cards) ? data.cards.map(unpackCards).map(d => [d.id, d.cards]) : Object.entries(data.cards || {})) mem.cards[k] = clean(packCards(k, m));
   ready = true;
-  return { meta: JSON.parse(JSON.stringify(mem.meta)), games: Object.values(mem.games).map(x => JSON.parse(JSON.stringify(x))), reviews: Object.values(mem.reviews), deck: Object.values(mem.deck) };
+  return { meta: JSON.parse(JSON.stringify(mem.meta)), games: Object.values(mem.games).map(x => JSON.parse(JSON.stringify(x))), reviews: Object.values(mem.reviews), deck: Object.values(mem.deck), cards: Object.values(mem.cards).map(unpackCards) };
 }
 export const signOut = () => fb.signOut();
 export const signIn = () => fb.signIn();
