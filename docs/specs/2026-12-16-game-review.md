@@ -1,6 +1,6 @@
 # Game review like chess.com, and games that arrive by themselves
 
-Draft for Or's go, 2026-12-16, revised after a review against the code (main at 8f13d6b; measured on his 234 analysed games). Three
+Approved by Or on 2026-12-16 ("great"), revised after a review against the code (main at 8f13d6b; measured on his 234 analysed games). Three
 lanes: **lane 0** (shared data, lands first), then **lane R** (the review screen) and **lane S** (sync and background analysis) in
 parallel. Find code by name, not line number.
 

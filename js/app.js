@@ -1818,22 +1818,28 @@ function caroMatch(g) {
 const plyLabel = (L, san) => `${Math.floor(L / 2) + 1}${L % 2 ? '...' : '.'}${san}`;
 // A game walked through its tree: the moves of yours that were cards count as practice (a due card played right is Good;
 // leaving a learned line makes that card due today). Cards made after the game was played are never touched.
-function gradeGameCards(g, T) {
-  const reg = regOf(T), m = cardsOf(T), ctx = nowCtx();
-  const r = CD.gradeGame({ reg, cards: m, san: g.san, end: g.end * 1000, ...ctx });
-  for (const x of r.grades) m[x.id] = CD.review(m[x.id], x.G, { ...ctx, id: x.id, dueToday: !!x.dueToday });
+// A game that left a learned line also leaves a note on that card (S.meta.devs, js/cards.js): the review says what he played and what it allowed.
+function gradeGameCards(g, T, { note = true } = {}) {
+  const r = CD.walkGame({ reg: regOf(T), cards: cardsOf(T), g, ...nowCtx(), devs: note ? (S.meta.devs ||= {}) : null });
   if (r.grades.length) saveCards(T);
+  if (r.added) saveMeta();
   return r;
 }
 // your real games from the last 14 days count once each
 function caroCheckGames() {
   if (!hasRep()) return;
   const flagged = new Set(S.meta.caroFlag || []); let changed = false;
+  // once: notes for his games of the last 14 days that were already imported (nothing is graded again, the flag is ignored)
+  let noted = new Set();
+  if (S.meta.devsV !== 1 && S.games.length) {
+    noted = CD.backfillNotes({ games: S.games, pick: g => { const T = treeForGame(g); return T ? { reg: regOf(T), cards: cardsOf(T) } : null; }, devs: (S.meta.devs ||= {}), ...nowCtx() });
+    S.meta.devsV = 1; changed = true;
+  }
   for (const g of S.games.slice(0, 60)) {
     if (flagged.has(g.id)) continue;
     const r = caroMatch(g), recent = Date.now() - g.end * 1000 < 14 * DAY;
     if (r && r.who === 'me' && !pieceItem(r.P) && recent) { S.meta.learnFirst = [...new Set([r.P.id, ...(S.meta.learnFirst || [])])].slice(0, 20); changed = true; }
-    if (r && recent && g.san) { const T = treeForGame(g); if (T) gradeGameCards(g, T); }
+    if (r && recent && g.san) { const T = treeForGame(g); if (T) gradeGameCards(g, T, { note: !noted.has(g.id) }); }
     flagged.add(g.id); changed = true;
   }
   if (changed) { S.meta.caroFlag = [...flagged].slice(-300); saveMeta(); }
@@ -1861,7 +1867,7 @@ function treeReport(T) {
     <div class="list">${rows.slice(0, T.side === 'w' ? 6 : 12).map(({ g, r }) => {
       const c = S.cls[g.id], res = c.score === 1 ? 'win' : c.score === 0 ? 'loss' : '';
       const what = r.who === 'end' ? `Followed ${r.P.name} to the end` : r.who === 'me' ? `You played ${plyLabel(r.L, r.played)}. Your line: ${plyLabel(r.L, r.book)}` : `He played ${plyLabel(r.L, r.played)}, which your tree doesn't cover yet`;
-      return `<a class="item" href="#game-${g.rid}"><span class="res ${res}">${res === 'win' ? 'W' : res === 'loss' ? 'L' : 'D'}</span><span><b>${esc(g.opp)}</b><br><small>${esc(what)}</small></span></a>`;
+      return `<div class="item nochev"><a href="#game-${g.rid}" style="display:flex;align-items:center;gap:12px;flex:1;min-width:0;color:inherit;text-decoration:none"><span class="res ${res}">${res === 'win' ? 'W' : res === 'loss' ? 'L' : 'D'}</span><span><b>${esc(g.opp)}</b><br><small><span>${esc(what)}</span> · <span data-notr>${esc(shortDate(g.end * 1000))}</span></small></span></a><a class="tag" href="#${T.line}-${r.P.id}">Line</a></div>`;
     }).join('')}</div>
     ${nl.length ? `<p class="note" style="margin-top:10px">Lines your opponents play that aren't in your tree yet: ${nl.map(([k, n]) => `${esc(k)}${n > 1 ? `, ${n} games` : ''}`).join('; ')}.</p>` : ''}</section>`;
 }
@@ -1993,6 +1999,23 @@ function reviewSession({ runs, total }) {
   };
   next();
 }
+// ---- the game note on a card (docs/specs/2026-12-16-your-book.md) ----
+// The note of a card in this run, when it should still be shown (not shown twice in a session, never after two sessions).
+const noteOf = (reg, id, sess) => { const n = (S.meta.devs || {})[id]; return n && reg.cards.has(id) && (n.shown || 0) < 2 && !(sess.noted && sess.noted.has(id)) ? n : null; };
+const notePrompt = n => `<div class="helpbox note" id="note"><p>In your game against <span data-notr>${esc(n.opp)}</span> on <span data-notr>${esc(shortDate(n.end * 1000))}</span> you played ${esc(n.played)} here${n.n > 1 ? `, in ${n.n} games` : ''}.</p></div>`;
+// What the note says after the answer: the quiz reason, the cost, or "not your line", then maybe the look-alike line. -> { html, demo }
+function noteBox(T, reg, id, n) {
+  const b = CD.noteBranch({ reg, id, note: n, learned: P => !!pieceItem(P), whyOf: fullWhy });
+  if (!b) return null;
+  let h = '', demo = null;
+  if (b.kind === 'quiz') h = `<p>${esc(b.why)}</p>`;
+  else if (b.kind === 'cost') {
+    h = `<p>${esc(n.played)} dropped your chances from ${n.wb}% to ${n.wa}%.${b.pvSan.length ? ` <span>His best answer: ${esc(b.pvSan.slice(0, 4).join(' '))}.</span>` : ''}</p>`;
+    if (b.pvSan.length) { h += '<div id="ndemo"></div>'; demo = { start: b.after, moves: n.pv.slice(0, b.pvSan.length), me: T.side, firstLast: n.playedUci }; }
+  } else h = b.bookWhy ? `<p>${esc(n.played)} is not your line here. Your line is ${esc(b.book)}:</p><p>${esc(b.bookWhy)}</p>` : `<p>${esc(n.played)} is not your line here. Your line is ${esc(b.book)}.</p>`;
+  if (b.look) h += `<p>${esc(n.played)} is your move in <b>${esc(b.look.P.name)}</b>.</p><p>Here ${b.look.diffs.map(d => `<span>${esc(d)}</span>`).join('; ')}.</p>`;
+  return { html: `<div class="helpbox note" id="notebox">${h}</div>`, demo };
+}
 // One run along a line: it starts two of your moves before the first card to ask, plays his moves and your other moves itself,
 // and stops at each card. A slip costs that card only: a hint, then the move and its reason.
 function pieceRun(run, sess, done) {
@@ -2004,7 +2027,8 @@ function pieceRun(run, sess, done) {
   const label = n => `${n % 2 === 0 ? (n / 2 + 1) + '.' : ''}${moves[n]}`;
   const heLabel = n => `${n % 2 === 0 ? (n / 2 + 1) + '.' : (n - 1) / 2 + 1 + '...'}${moves[n]}`;
   const asks = new Map(run.asks.map(a => [a.ply, a.id])), lastAsk = run.asks[run.asks.length - 1].ply;
-  let k = run.start, tries = 0, slipped = false, wrong = [];
+  let k = run.start, tries = 0, slipped = false, wrong = [], curNote = null;
+  sess.noted ||= new Set();
   const total = sess.redo ? sess.redoTotal : sess.total, doneN = sess.redo ? sess.redoDone : sess.answered;
   view.innerHTML = `${topbar(T.name, { sub: sess.redo ? 'One more look at the ones you missed' : `You play ${T.you}`, cnt: `${Math.min(doneN + 1, total)} / ${total}`, pct: doneN / total * 100, close: T.route })}
     <div class="boardwrap"><div class="board" id="b"></div></div>
@@ -2036,7 +2060,9 @@ function pieceRun(run, sess, done) {
     board.clearArrows(); board.clearMarks('hint');
     tries = 0; slipped = false; wrong = [];
     say(`${k > 0 ? `${T.him} played ${heLabel(k - 1)}. ` : ''}Your move.`);
-    $('#why').innerHTML = ''; $('#act').innerHTML = '<button type="button" class="alt" id="show">Show me</button>';
+    curNote = noteOf(reg, asks.get(k), sess);
+    if (curNote) { sess.noted.add(asks.get(k)); curNote.shown = (curNote.shown || 0) + 1; saveMeta(); }
+    $('#why').innerHTML = curNote ? notePrompt(curNote) : ''; $('#act').innerHTML = '<button type="button" class="alt" id="show">Show me</button>';
     $('#show').onclick = () => reveal();
     board.enable(T.side);
   }
@@ -2046,7 +2072,7 @@ function pieceRun(run, sess, done) {
     await board.set(fenAt(k), false); if (k > 0) board.lastMove(ucis[k - 1]); board.arrow(ucis[k], 'good');
     say(`The move is ${moves[k]}. Play it.`, 'bad');
     const why = P.why[moves[k]], bad = wrong.length && moves[k] === P.quiz.before ? (P.quiz.options || []).find(o => typeof o === 'object' && o.san === wrong[wrong.length - 1] && o.why) : null;
-    $('#why').innerHTML = `${why ? `<div class="helpbox"><p><b>${esc(heLabel(k))} (your move)</b></p><p>${esc(why)}</p></div>` : ''}${bad ? `<div class="helpbox warn"><p><b>${esc(wrong[wrong.length - 1])}?</b></p><p>${esc(bad.why)}</p></div>` : ''}`;
+    $('#why').innerHTML = `${curNote ? notePrompt(curNote) : ''}${why ? `<div class="helpbox"><p><b>${esc(heLabel(k))} (your move)</b></p><p>${esc(why)}</p></div>` : ''}${bad ? `<div class="helpbox warn"><p><b>${esc(wrong[wrong.length - 1])}?</b></p><p>${esc(bad.why)}</p></div>` : ''}`;
     $('#act').innerHTML = ''; board.enable(T.side);
     showBelowBoard($('#msg'));
   }
@@ -2058,6 +2084,19 @@ function pieceRun(run, sess, done) {
       if (sess.redo) sess.redoDone++; else sess.answered++;
       $('#act').innerHTML = ''; k++; paint(); board.clearArrows(); board.clearMarks('hint');
       if (k > lastAsk) { const tt = view.querySelector('.topbar .tt b'); if (tt) tt.textContent = P.name; } // the line's name only once its last move is answered
+      // a card with a note does not move on by itself: the box says what his game allowed, and Continue goes on
+      if (curNote) {
+        const nb = noteBox(T, reg, id, curNote); curNote = null;
+        if (nb) {
+          say(slipped ? 'Right. Remember it.' : 'Right.', 'ok'); const w = $('#why');
+          w.innerHTML = (slipped ? w.innerHTML.replace(/<div class="helpbox note" id="note">[\s\S]*?<\/div>/, '') : '') + nb.html;
+          if (nb.demo) { const draw = boardDemo($('#ndemo'), nb.demo); draw(0); }
+          $('#act').innerHTML = '<button type="button" id="nx">Continue</button>';
+          $('#nx').onclick = async () => { $('#act').innerHTML = ''; board.clearArrows(); board.clearMarks('zone'); await board.set(fenAt(k), false); if (k > 0) board.lastMove(ucis[k - 1]); step(); };
+          showBelowBoard($('#notebox'));
+          return;
+        }
+      }
       if (!slipped) { say('Right.', 'ok'); $('#why').innerHTML = ''; await new Promise(r => setTimeout(r, 350)); return step(); }
       say('Right. Remember it.', 'ok'); $('#act').innerHTML = '<button type="button" id="nx">Continue</button>'; $('#nx').onclick = () => { $('#act').innerHTML = ''; step(); };
       return;

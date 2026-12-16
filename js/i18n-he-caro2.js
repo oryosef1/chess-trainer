@@ -841,5 +841,7 @@ export const HE_CARO2 = {
  "White's ⟦0⟧ on ⟦1⟧ is aimed at your ⟦2⟧. Which move hits back in the centre?": "ה⟦0⟧ של הלבן ב־⟦1⟧ מכוון אל ה⟦2⟧ שלך. איזה מהלך מכה בחזרה במרכז?",
  "Play ...⟦0⟧, ...⟦1⟧ and castle. If ⟦2⟧ your ⟦3⟧ gets the h-file, and ...⟦4⟧ already hits the ⟦5⟧ ⟦6⟧.": "תשחק ...⟦0⟧, ...⟦1⟧ ותעשה הצרחה. אם ⟦2⟧ ה⟦3⟧ שלך מקבל את עמודת h, ו־...⟦4⟧ כבר תוקף את ה⟦6⟧ ב־⟦5⟧.",
  "Which ⟦0⟧ did ...⟦1⟧ shield from the ⟦2⟧ ⟦3⟧?": "איזה ⟦0⟧ ...⟦1⟧ מגן מפני ה⟦3⟧ ב־⟦2⟧?",
- "⟦0⟧ and nothing takes back on ⟦1⟧: you are a ⟦2⟧ down, and ⟦3⟧ follows.": "⟦0⟧ ואין מי שלוקח בחזרה ב־⟦1⟧: אתה ב⟦2⟧ פחות, ו־⟦3⟧ בא אחר כך."
+ "⟦0⟧ and nothing takes back on ⟦1⟧: you are a ⟦2⟧ down, and ⟦3⟧ follows.": "⟦0⟧ ואין מי שלוקח בחזרה ב־⟦1⟧: אתה ב⟦2⟧ פחות, ו־⟦3⟧ בא אחר כך.",
+ "...⟦0⟧, your move in the main line": "...⟦0⟧, המהלך שלך בקו הראשי",
+ "Natural, because ...⟦0⟧ is your move after ⟦1⟧. But after ⟦2⟧, as in your main line, his ⟦3⟧ is already on ⟦4⟧ and jumps to ⟦5⟧, hitting ⟦6⟧ and ⟦7⟧. Hit the ⟦8⟧ with ...⟦9⟧.": "טבעי, כי ...⟦0⟧ הוא המהלך שלך אחרי ⟦1⟧. אבל אחרי ⟦2⟧, כמו בקו הראשי שלך, ה⟦3⟧ שלו כבר ב־⟦4⟧ וקופץ ל־⟦5⟧ ותוקף את ⟦6⟧ ואת ⟦7⟧. תתקוף את ה⟦8⟧ עם ...⟦9⟧."
 };

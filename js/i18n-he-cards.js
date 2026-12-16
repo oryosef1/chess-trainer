@@ -66,4 +66,18 @@ export const HE_CARDS = {
   'Slower': 'איטי יותר',
   'Faster': 'מהיר יותר',
   'How many new moves of your lines you learn each day. It halves when ⟦0⟧ moves are due and stops at ⟦1⟧. Each move comes back again and again, further apart as you know it better.': 'כמה מסעים חדשים מהווריאנטים שלך לומדים בכל יום. המספר קטן בחצי כש־⟦0⟧ מסעים מחכים לחזרה, ונעצר ב־⟦1⟧. כל מסע חוזר שוב ושוב, במרווחים גדלים ככל שאתה מכיר אותו טוב יותר.',
+  // the game note on a card (docs/specs/2026-12-16-your-book.md)
+  'In your game against': 'במשחק שלך נגד',
+  'on': 'מתאריך',
+  'you played ⟦0⟧ here.': 'שיחקת ⟦0⟧ כאן.',
+  'you played ⟦0⟧ here, in ⟦1⟧ games.': 'שיחקת ⟦0⟧ כאן, ב־⟦1⟧ משחקים.',
+  '⟦0⟧ dropped your chances from ⟦1⟧ to ⟦2⟧.': '⟦0⟧ הוריד את הסיכויים שלך מ־⟦1⟧ ל־⟦2⟧.',
+  'His best answer: ⟦0⟧.': 'התשובה הטובה ביותר שלו: ⟦0⟧.',
+  '⟦0⟧ is not your line here. Your line is ⟦1⟧:': '⟦0⟧ הוא לא הקו שלך כאן. הקו שלך הוא ⟦1⟧:',
+  '⟦0⟧ is not your line here. Your line is ⟦1⟧.': '⟦0⟧ הוא לא הקו שלך כאן. הקו שלך הוא ⟦1⟧.',
+  '⟦0⟧ is your move in': '⟦0⟧ הוא המהלך שלך בקו',
+  'Here': 'כאן',
+  'his ⟦0⟧ is on ⟦1⟧, not ⟦2⟧': 'ה⟦0⟧ שלו ב־⟦1⟧ ולא ב־⟦2⟧',
+  'your ⟦0⟧ is on ⟦1⟧, not ⟦2⟧': 'ה⟦0⟧ שלך ב־⟦1⟧ ולא ב־⟦2⟧',
+  'Line': 'קו'
 };

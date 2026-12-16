@@ -77,6 +77,144 @@ async function answerAll(page, { slipAt = -1, onSlip = null, onAsk = null, tag =
   return { asked, redo, slipped };
 }
 
+/* ---- the game note on a card (docs/specs/2026-12-16-your-book.md, tests 6 and 8) ---- */
+const san2pos = sans => { const c = new Chess(); for (const m of sans) c.move(m); return posOf(c.fen()); };
+const NOTE_POS = { tk: san2pos(['e4', 'c6', 'Nc3', 'd5', 'Nf3', 'dxe4', 'Nxe4']), adv: san2pos(['e4', 'c6', 'd4', 'd5', 'e5']), trunk: san2pos(['e4', 'c6', 'd4']) };
+const NOTE_BOOK = { tk: 'Nf6', adv: 'c5', trunk: 'd5' };
+// three due cards with a note each: the Two Knights (Bf5: a quiz reason and a look-alike line), the Advance (...h6 cost him: play-through), the trunk (...e6: not your line)
+async function injectNotes(page, keep = ['tk', 'adv', 'trunk']) {
+  return ct(page, ({ POS, BOOK, keep }) => {
+    const { S, CD, TREES, regOf, cardsOf, nowCtx } = __ct, reg = regOf(TREES.caro), { today, now } = nowCtx(), cards = cardsOf(TREES.caro);
+    const tomorrow = CD.addDays(today, 1), yesterday = CD.addDays(today, -1);
+    for (const T of __ct.activeTrees()) for (const c of Object.values(cardsOf(T))) { c.due = tomorrow; delete c.at; }
+    const ids = {};
+    for (const k of keep) {
+      const id = CD.cardIdAt(reg, POS[k], BOOK[k]); ids[k] = id;
+      cards[id] = { ...(cards[id] || CD.learningCard({ today, now, wait: false })), due: yesterday, learnedAt: now - 30 * 864e5, S: 3, D: 5, reps: 2 }; delete cards[id].at;
+    }
+    const END = 1797342469;
+    S.meta.devs = {
+      [ids.tk]: { gid: 'g-tk', ply: 7, played: 'Bf5', playedUci: 'c8f5', end: END, opp: 'Charlie_Barry', wb: 48, wa: 47, pv: [], n: 1, first: END, shown: 0, learned: false },
+      [ids.adv]: { gid: 'g-adv', ply: 5, played: 'h6', playedUci: 'h7h6', end: END - 86400, opp: 'Dana_Fox', wb: 55, wa: 38, pv: ['g1f3', 'c8g4', 'f1e2'], n: 3, first: END - 5 * 86400, shown: 0, learned: true },
+      [ids.trunk]: { gid: 'g-trunk', ply: 3, played: 'e6', playedUci: 'e7e6', end: END - 2 * 86400, opp: 'Eli_Stone', wb: 50, wa: 48, pv: [], n: 1, first: END - 2 * 86400, shown: 0, learned: true },
+    };
+    for (const k of Object.keys(S.meta.devs)) if (!Object.values(ids).includes(k)) delete S.meta.devs[k];
+    return ids;
+  }, { POS: NOTE_POS, BOOK: NOTE_BOOK, keep });
+}
+const whichCard = fen => Object.entries(NOTE_POS).find(([, p]) => p === posOf(fen))?.[0] || null;
+// one review session: for each ask call fn(kind, state) (it plays); Continue is clicked for you. -> the list of kinds asked
+async function sessionLoop(page, fn) {
+  const asked = [];
+  for (;;) {
+    const s = await until(page, ['ask', 'continue', 'end', 'wait']);
+    if (s.kind === 'end') return asked;
+    if (s.kind === 'wait') { await sleep(150); continue; }
+    if (s.kind === 'continue') { await page.click('#nx'); continue; }
+    const k = whichCard(s.fen); asked.push(k); await fn(k, s);
+  }
+}
+const text = (page, sel) => page.evaluate(sel => document.querySelector(sel)?.innerText || '', sel);
+
+export async function book({ url, browser }) {
+  const backup = process.env.CT_BACKUP && existsSync(process.env.CT_BACKUP) ? process.env.CT_BACKUP : null;
+  const failures = [], rows = [];
+  const check = (cond, msg) => { if (!cond) failures.push(msg); return cond; };
+  if (!backup) { console.log('book: no CT_BACKUP, skipped'); return 0; }
+
+  const bk = n => !process.env.CT_BOOK || process.env.CT_BOOK.split(',').includes(String(n));
+  /* 6. a card with a note: the prompt, the right branch after a right and after a wrong answer, gone after 2 sessions */
+  if (bk(6)) {
+    const { page, close } = await launch({ phone: false, baseURL: url, browser });
+    const errs = errors(page);
+    try {
+      await openApp(page, 'today'); await loadBackup(page, backup);
+      const ids = await injectNotes(page);
+      await page.evaluate(() => { location.hash = 'caro'; }); await page.waitForTimeout(1200);
+      await page.click('#rev'); await until(page, ['ask']);
+      const seen = {};
+      const asked = await sessionLoop(page, async (k, s) => {
+        const prompt = await text(page, '#note');
+        if (s.redo) { check(!prompt, k + ': the note is not repeated when the missed card comes back in the same session'); await playSan(page, s.fen, NOTE_BOOK[k]); await sleep(500); return; }
+        if (k === 'tk') { check(prompt.startsWith('In your game against Charlie_Barry on ') && prompt.includes('you played Bf5 here.') && !/in \d+ games/.test(prompt), 'the Two Knights prompt names the game: ' + prompt); await shot(page, 'book-note-computer'); }
+        if (k === 'adv') check(prompt.includes('Dana_Fox') && prompt.includes('you played h6 here, in 3 games.'), 'the Advance prompt counts the games: ' + prompt);
+        if (k === 'adv' || k === 'trunk') { // a wrong answer first: hint, then the move is shown, then right
+          const bad = await wrongSan(page, s.fen); await playSan(page, s.fen, bad); await sleep(500); await playSan(page, s.fen, bad); await sleep(600);
+          check(!!(await page.$('#note')), k + ': the prompt stays after a wrong answer (revealed)');
+        }
+        await playSan(page, s.fen, NOTE_BOOK[k]);
+        await until(page, ['continue'], 8000);
+        const box = await text(page, '#notebox'); seen[k] = box;
+        check(!(await page.$('#show')), k + ': no auto-advance, Continue is on screen: ' + !!(await page.$('#nx')));
+        if (k === 'tk') {
+          check(box.startsWith('Natural, because ...Bf5 is your move after 3.Nc3 dxe4 4.Nxe4.'), 'Two Knights: the quiz reason first: ' + box.slice(0, 120));
+          check(/Bf5 is your move in\s+.+\./.test(box) && /Here his knight is on f3, not g1; his pawn is on d2, not d4\./.test(box.replace(/\s+/g, ' ')), 'Two Knights: the look-alike line: ' + box.replace(/\s+/g, ' ').slice(-220));
+          await shot(page, 'book-lookalike-computer');
+        }
+        if (k === 'adv') {
+          check(/h6 dropped your chances from 55% to 38%\./.test(box) && /His best answer: Nf3 Bg4 Be2/.test(box), 'Advance: the cost: ' + box.slice(0, 160));
+          check(!!(await page.$('#ndemo .demo')), 'Advance: the play-through is there');
+          const f0 = await page.evaluate(() => window.__tb.fen()); await page.click('#ndemo .dn'); await sleep(500);
+          const f1 = await page.evaluate(() => window.__tb.fen()); check(f0 !== f1, 'Advance: the play-through moves the board');
+          await shot(page, 'book-cost-computer');
+        }
+        if (k === 'trunk') check(/^e6 is not your line here\. Your line is d5:/.test(box.replace(/\s+/g, ' ')) && !box.includes('is your move in'), 'trunk: not your line, and no look-alike: ' + box.slice(0, 160));
+        await page.click('#nx'); await sleep(500);
+      });
+      check(asked.length === 5 && ['tk', 'adv', 'trunk'].every(k => asked.includes(k)), 'the session asked the 3 cards, and the 2 slipped ones again: ' + asked);
+      const sh = await ct(page, ids => Object.values(__ct.S.meta.devs).map(n => n.shown), ids);
+      check(sh.every(x => x === 1), 'each note counts as shown once: ' + sh);
+      // session 2: still there (shown 1 -> 2). Session 3: gone.
+      for (const round of [2, 3]) {
+        await injectNotesDue(page, ids);
+        await page.evaluate(() => { location.hash = 'today'; }); await page.waitForTimeout(300); await page.evaluate(() => { location.hash = 'caro'; }); await page.waitForTimeout(900);
+        await page.click('#rev'); await until(page, ['ask']);
+        let withNote = 0;
+        await sessionLoop(page, async (k, s) => { if (await page.$('#note')) withNote++; await playSan(page, s.fen, NOTE_BOOK[k]); await sleep(500); });
+        check(withNote === (round === 2 ? 3 : 0), `session ${round}: ${withNote} prompts (want ${round === 2 ? 3 : 0})`);
+      }
+      check(errs.list.length === 0, 'errors in the note review: ' + errs.list.join(' | '));
+      rows.push({ test: '6 note review', asked: asked.join(',') });
+    } catch (e) { failures.push('6: ' + e.message + ' @ ' + (e.stack || '').split('\n').slice(1, 3).join(' ')); }
+    await close();
+  }
+
+  /* 8. phone and computer, English and Hebrew: no console errors, no horizontal scroll, no English left (names and dates excepted) */
+  for (const phone of [true, false]) for (const lang of ['en', 'he']) {
+    if (!bk(8)) break;
+    const where = `book ${phone ? 'phone' : 'computer'} ${lang}`, dev = phone ? 'phone' : 'computer';
+    const { page, close } = await launch({ phone, lang, baseURL: url, browser });
+    const errs = errors(page), ign = opponentNames();
+    const sweep = async what => {
+      if (phone) { const sc = await noHorizontalScroll(page); check(sc.ok, `${where} ${what}: horizontal scroll ${sc.scrollWidth}>${sc.clientWidth}`); }
+      if (lang === 'he') { await page.waitForTimeout(600); const en = (await visibleEnglish(page, ign)).filter(x => !/^[\w-]+$/.test(x) && !/^Followed /.test(x)); check(!en.length, `${where} ${what}: English left in Hebrew: ${JSON.stringify(en.slice(0, 6))}`); }
+    };
+    try {
+      await openApp(page, 'today'); await loadBackup(page, backup);
+      const ids = await injectNotes(page);
+      await page.evaluate(() => { location.hash = 'caro'; }); await page.waitForTimeout(1500);
+      await sweep('tree page (game rows)');
+      await page.click('#rev'); await until(page, ['ask']);
+      await sessionLoop(page, async (k, s) => {
+        await sweep(k + ' prompt');
+        if (lang === 'en' && k === 'tk') await shot(page, `book-note-${dev}`);
+        await playSan(page, s.fen, NOTE_BOOK[k]); await until(page, ['continue'], 8000); await sleep(400);
+        await sweep(k + ' box');
+        if (lang === 'en' && k === 'tk') await shot(page, `book-lookalike-${dev}`);
+        if (lang === 'en' && k === 'adv') await shot(page, `book-cost-${dev}`);
+      });
+      check(errs.list.length === 0, `${where}: errors ${errs.list.join(' | ')}`);
+      rows.push({ test: '8 note screens', where });
+    } catch (e) { failures.push(`${where}: ${e.message.split('\n')[0]}`); }
+    await close();
+  }
+  console.table(rows);
+  for (const f of failures) console.log('FAIL ' + f);
+  return failures.length;
+}
+// make the three cards due again (a new session) without touching the notes
+const injectNotesDue = (page, ids) => ct(page, ids => { const { cardsOf, TREES, CD, nowCtx } = __ct; const y = CD.addDays(nowCtx().today, -1); for (const id of Object.values(ids)) { const c = cardsOf(TREES.caro)[id]; c.due = y; delete c.at; } }, ids);
+
 export async function cards({ url, browser }) {
   const backup = process.env.CT_BACKUP && existsSync(process.env.CT_BACKUP) ? process.env.CT_BACKUP : null;
   const failures = [], rows = [];
@@ -249,7 +387,8 @@ export async function cards({ url, browser }) {
   }
   console.table(rows);
   for (const f of failures) console.log('FAIL ' + f);
-  return failures.length;
+  const nb = !process.env.CT_CARDS || process.env.CT_CARDS.split(',').includes('book') ? await book({ url, browser }) : 0;
+  return failures.length + nb;
 }
 
 if (import.meta.url === `file://${process.argv[1]}`) {
