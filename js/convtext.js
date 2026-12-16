@@ -76,6 +76,7 @@ export const T = {
     exBest: (san, w) => `${san} keeps your chances at ${w}%.`, exPlayed: (san, w) => `In the game you played ${san}, and your chances fell to ${w}%.`,
   exHint: 'Look at what his last move left loose, and what he threatens.',
   exNote: {
+    trade1: 'You are in check and can take his rook two ways, with the rook or with the king. Only one keeps the win.',
     counter1: 'Rxa2 takes a pawn, but it takes your rook off the back rank, and Re8+ comes with check.',
     counter2: 'He threatens Qxb2 along the long diagonal, and Nc3 blocks it.',
     quiet1: 'Bc4 is a quiet move: it attacks his rook on d5.',

@@ -27,8 +27,8 @@ export function holdStep({ startWin, floor, movesDone, w }) {
 /* ---------- the loose piece ---------- */
 // The piece the opponent just moved (to-square of oppUci) is loose when the side to move in `fen` has a legal capture of it that comes out
 // ahead in the exchange (swapOf net 1 or more). In check, or when the swap cannot be valued (promotion, en passant, a capture that gives check): not loose.
-// -> { piece, square, uci, net, san } or null. When several captures win, the one that wins most (the cheapest piece first).
-export function looseOf(fen, oppUci) {
+// -> { piece, square, uci, net, san } or null. When several captures win: `preferUci` (the best move of the position) if it is one of them, else the one that wins most (the cheapest piece first).
+export function looseOf(fen, oppUci, preferUci = null) {
   let c; try { c = new Chess(fen); } catch (e) { return null; }
   if (!oppUci || c.inCheck()) return null;
   const sq = oppUci.slice(2, 4), target = c.get(sq);
@@ -39,7 +39,7 @@ export function looseOf(fen, oppUci) {
     const u = m.from + m.to + (m.promotion || ''), S = swapOf(fen, u);
     if (!S || S.net < 1) continue;
     // the capture that wins most; ties: the cheapest capturer, then the lower from-square
-    const key = [-S.net, ORD[m.piece], m.from];
+    const key = [preferUci && u.slice(0, 4) === preferUci.slice(0, 4) ? -99 : -S.net, ORD[m.piece], m.from];
     if (!best || key[0] < best.key[0] || (key[0] === best.key[0] && (key[1] < best.key[1] || (key[1] === best.key[1] && key[2] < best.key[2])))) best = { piece: target.type, square: sq, uci: u, net: S.net, san: m.san, key };
   }
   if (best) delete best.key;
@@ -63,7 +63,7 @@ export function punishItem(g, e) {
   const opp = g.uci[e.ply - 1], label = replyLabel(fens[e.ply], e.best);
   if (!label) return null;
   const swing = Math.round(winFor(g.ev[e.ply].l[0], me) - winFor(g.ev[e.ply - 1].l[0], me));
-  return { id: convId(g.id, e.ply), kind: 'punish', gameId: g.id, ply: e.ply, answer: e.best, opp, oppSan: g.san[e.ply - 1], mine: g.uci[e.ply], san: g.san[e.ply], swing, label, loose: looseOf(fens[e.ply], opp) };
+  return { id: convId(g.id, e.ply), kind: 'punish', gameId: g.id, ply: e.ply, answer: e.best, opp, oppSan: g.san[e.ply - 1], mine: g.uci[e.ply], san: g.san[e.ply], swing, label, loose: looseOf(fens[e.ply], opp, e.best) };
 }
 
 // His moves that may make a control (cheap tests only; controlItem is the exact test): his move at ply 11 or later with three stored lines, the opponent's

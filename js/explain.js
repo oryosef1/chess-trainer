@@ -155,7 +155,7 @@ export function explain(g, e) {
   // Finishing a won game: his last move was a mistake and left a piece loose: that is the first line, whatever the kind of the event
   let looseLine = false;
   if (e.oppJustBlundered && e.ply > 0 && g.uci[e.ply - 1]) {
-    const lo = looseOf(fenBefore, g.uci[e.ply - 1]);
+    const lo = looseOf(fenBefore, g.uci[e.ply - 1], e.best);
     if (lo) { out.lines.push((looseFree(lo) ? CT.looseLine : CT.looseLineHalf)(lo.piece, lo.square, lo.san)); out.punD = true; looseLine = true; }
   }
   // Count the swap (docs/specs/2026-12-16-safe-captures.md): his own capture and the retake. A miscount or an even trade says the swap, never "hung a piece".

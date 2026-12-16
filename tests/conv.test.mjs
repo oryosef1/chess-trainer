@@ -135,11 +135,13 @@ test('real data: pool sizes and totals equal an independent loop, conv-ok.json i
   let g3 = 0, won = 0, ob = 0, mp = 0;
   for (const g of games) {
     const sgn = g.color === 'w' ? 1 : -1; let k = 0;
-    for (let i = (g.color === 'w' ? 0 : 1); i < g.san.length; i += 2) { const l = g.ev[i] && g.ev[i].l[0]; if (l && (l.t === 'm' ? (l.v > 0 ? 10000 : -10000) : l.v) * sgn >= 300) k++; }
+    for (let i = 0; i < g.san.length; i++) { if (fensOf(g)[i].split(' ')[1] !== g.color) continue; const l = g.ev[i] && g.ev[i].l[0]; if (l && (l.t === 'm' ? (l.v > 0 ? 10000 : -10000) : l.v) * sgn >= 300) k++; }
     if (k >= 2) { g3++; if (cls.get(g.id).score === 1) won++; }
-    for (let i = (g.color === 'w' ? 1 : 0); i < g.san.length; i += 2) {
-      const b = g.ev[i], a = g.ev[i + 1]; if (!b || !b.l.length || !a || !a.l.length) continue;
-      const wb = winFor(b.l[0], g.color), wa = winFor(a.l[0], g.color);
+    const fens = fensOf(g);
+    for (let i = 0; i < g.san.length; i++) {
+      if (fens[i].split(' ')[1] === g.color) continue; // his moves are not counted here: the opponent's moves are (a game from a start position has its own parity)
+      const b = g.ev[i], a = g.ev[i + 1]; if (!b || !b.l.length) continue;
+      const wb = winFor(b.l[0], g.color), wa = a && a.l.length ? winFor(a.l[0], g.color) : new Chess(fens[i + 1]).isCheckmate() ? 0 : 50; // the position after the last move has no stored line
       if (wa - wb >= 15 && wb < 90) { ob++; const n = g.ev[i + 2]; if (n && n.l.length && wa - winFor(n.l[0], g.color) >= 10) mp++; }
     }
   }
