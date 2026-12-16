@@ -47,6 +47,10 @@ test('an even trade that gave up his edge has keep and a second question; the ri
   assert.ok(it.keep && it.keep.best === 'd1d2' && it.keep.wb > it.keep.wa);
   assert.ok(needsTakeKeep(it)); assert.equal(takeKeepAnswer(it), 'keep');
   assert.equal(needsTakeKeep(gameItem(rx(), 0, 'trouble', { kind: 'miscount' }).item), false);
+  // without keep: a deterministic sample of about 1 in 4, never on a static item, answer take
+  const ids = Array.from({ length: 400 }, (_, i) => ({ id: `swap-g${i}-12`, src: 'game', net: 1, keep: null })), asked = ids.filter(needsTakeKeep);
+  assert.ok(asked.length > 70 && asked.length < 130, 'about a quarter: ' + asked.length); assert.deepEqual(asked, ids.filter(needsTakeKeep));
+  assert.ok(asked.every(x => takeKeepAnswer(x) === 'take')); assert.equal(needsTakeKeep({ id: 'swap-p1', src: 'static', net: 1, keep: null }), false);
 });
 test('skipped cases give no item: a first capture with check, a promotion, a missing line, a missing game, no capture', () => {
   assert.deepEqual(gameItem(game('3rk3/8/8/8/8/8/8/3RK3 w - - 0 1', ['Rxd8+'], [[0, ['e8d8']], [0, ['e8d8']]]), 0, 'trouble').skip, 'noswap');

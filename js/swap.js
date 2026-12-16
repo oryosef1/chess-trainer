@@ -26,7 +26,7 @@ export function swapChips(it) {
 }
 
 // ---- verification of a game item against the stored engine lines ----
-// What the stored line does on the square: material for `me` over the leading run of captures on `sq` in [his move, ...stored reply line].
+// What the stored line does on the square (the spec's 7-ply pvNet window also counts material the engine wins elsewhere later: agreement 76.2% against 90.6% on the material check alone): material for `me` over the leading run of captures on `sq` in [his move, ...stored reply line].
 // (A fixed 7-ply window also counts what the engine wins elsewhere later, which says nothing about the count: tools/swap_agree.mjs.)
 export function lineNet(fen, line, me, sq) {
   const c = new Chess(fen); let d = 0;
@@ -141,7 +141,9 @@ export function pickItems(pools, n, { rnd = Math.random, taken = new Set() } = {
 }
 
 // the answers a player gives to the second question: the engine's verdict for an item with net >= 0
-export const needsTakeKeep = it => it.src === 'game' && it.net >= 0;
+// asked when the engine says keep, plus about 1 in 4 of the other net >= 0 game items (by a hash of the id), so the question gives nothing away
+const hash = str => { let h = 0; for (const c of str) h = (h * 31 + c.charCodeAt(0)) >>> 0; return h; };
+export const needsTakeKeep = it => it.src === 'game' && it.net >= 0 && (!!it.keep || hash(it.id) % 4 === 0);
 export const takeKeepAnswer = it => (it.keep ? 'keep' : 'take');
 
 // ---- the play-out: the board before the capture, he plays any capture on the square, the app answers ----

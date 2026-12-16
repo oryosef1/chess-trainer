@@ -4205,9 +4205,9 @@ function swapCountStep(it, k, n) {
     options: swapChips(it).map(c => ({ t: signed(c), ok: c === it.net, why: [c === it.net ? ST.rightCount : ST.wrongCount, ...rows] })) };
 }
 function swapFindStep(it, F, k, n) {
-  const san = uciToSan(it.fen, F.bestStart.uci);
+  const san = uciToSan(it.fen, F.bestStart.uci), Fb = swapOf(it.fen, F.bestStart.uci); // the story is the best start's own swap
   return { t: 'find', fen: it.fen, me: it.me, title: ST.exTitle(k, n), text: [], ask: ST.exFind(it.uci.slice(2, 4)), accept: [san],
-    why: [ST.betterStart(san, F.bestStart.net), ...swapExplain(F, it.me, { fen: it.fen })], hint: ST.exHint, hintSq: [it.uci.slice(2, 4)] };
+    why: [ST.betterStart(san, F.bestStart.net), ...swapSteps(Fb, it.me).map(x => x.text), ...swapExplain(Fb, it.me, { fen: it.fen })], hint: ST.exHint, hintSq: [it.uci.slice(2, 4)] };
 }
 const firstVal = (fen, uci) => { try { return VAL_P[new Chess(fen).get(uci.slice(0, 2)).type]; } catch (e) { return 99; } };
 const VAL_P = { p: 1, n: 3, b: 3, r: 5, q: 9, k: 100 };
@@ -5834,7 +5834,7 @@ window.addEventListener('unhandledrejection', e => showError((e.reason && (e.rea
   { const pl = await store.loadProfiles(); S.profilesOk = pl !== null; S.profiles = pl || []; }
   step('');
   // for the browser tests, on localhost ?dev only: the state and the card functions
-  if (location.hostname === 'localhost' && /dev/.test(location.search)) Object.assign(window.__ct ||= {}, { lessonFinish, lessonDue, punServes, positionCandidates, convRecSync, convBad, punRun, punPick, punDue, punState, convPoolNow, ensureConvOk, convRec, convPick: punPick, finishCourse, convertCandidates, swapRun, swapMig, weakSpots, swapBuilt, swapPoolNow, swapPick, swapDue, swapState, bcCounts, bcPick, bcDue, bcPoolNow, drillState, S, CD, TREES, activeTrees, regOf, cardsOf, treeDue, nowCtx, daily, learnBlock, newMovesLeft, pieceItem, treeNext, PL, paceStart, paceStop, dayHours });
+  if (location.hostname === 'localhost' && /dev/.test(location.search)) Object.assign(window.__ct ||= {}, { swapCourse, lessonFinish, lessonDue, punServes, positionCandidates, convRecSync, convBad, punRun, punPick, punDue, punState, convPoolNow, ensureConvOk, convRec, convPick: punPick, finishCourse, convertCandidates, swapRun, swapMig, weakSpots, swapBuilt, swapPoolNow, swapPick, swapDue, swapState, bcCounts, bcPick, bcDue, bcPoolNow, drillState, S, CD, TREES, activeTrees, regOf, cardsOf, treeDue, nowCtx, daily, learnBlock, newMovesLeft, pieceItem, treeNext, PL, paceStart, paceStop, dayHours });
   if (!USER) await decideUser();
   await ensureConvOk().catch(() => {}); // drill D's cached lines: loaded once before the first screen, so Today, the weak spots and the missed positions agree on what drill D serves
   if (!USER && S.loadError) { try { USER = localStorage.getItem('ccUser:' + store.currentProfile()) || OWNER; } catch (e) { USER = OWNER; } applyRep(); if (SEEDS[USER] && !S.seedCount) await loadSeed(); }
