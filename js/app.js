@@ -533,7 +533,7 @@ let holding = false;
 function holdEngine() { if (!holding) { holding = true; engine.hold(); } }
 function releaseEngine() { if (holding) { holding = false; engine.release(); } }
 const LEAVERS = new Set(); // things a screen undoes when it is left (a key listener)
-function cleanup() { SID++; for (const f of LEAVERS) f(); LEAVERS.clear(); S.guard = null; releaseEngine(); const lb = document.getElementById('leavebar'); if (lb) lb.remove(); engine.cancelAll(); if (board) { board.destroy(); board = null; } }
+function cleanup() { if (rvKeyH) { document.removeEventListener('keydown', rvKeyH); rvKeyH = null; } SID++; for (const f of LEAVERS) f(); LEAVERS.clear(); S.guard = null; releaseEngine(); const lb = document.getElementById('leavebar'); if (lb) lb.remove(); engine.cancelAll(); if (board) { board.destroy(); board = null; } }
 const NEW_FEATURES = ['surprise', 'refute', 'convert', 'rush', 'vision', 'blind', 'spar', 'models', 'dtree', 'trades', 'rookend', 'dragon', 'grtree'];
 function route() {
   inSession = null; paceStop(0);
@@ -868,6 +868,7 @@ function vGames() {
 
 /* ---- the review (docs/specs/2026-12-16-game-review.md, lane R): the summary of a game, then the game move by move ---- */
 let rvRO = null; // watches the board, so the badge follows its size
+let rvKeyH = null; // the Home/End listener of the open review (one at a time)
 const RV_RETRY = ['inaccuracy', 'mistake', 'miss', 'blunder'], RV_ARROW = ['good', 'inaccuracy', 'mistake', 'miss', 'blunder'];
 function vGame(rid, plyArg) {
   const g = S.byRid[rid]; if (!g) return go('games');
@@ -878,8 +879,10 @@ function vGame(rid, plyArg) {
   const track = S.imported.has(id); // only the games he imported count as reviewed (and give XP)
   if (track && !rev.done) paceStart('review', 1);
   if (rvRO) { rvRO.disconnect(); rvRO = null; }
+  let seenT = null, dragging = false;
   let LB = [], WP = [], cur = 0, mode = 'load', tok = 0, retry = null, lineOn = false, filt = null, deepMsg = '', moreOpen = false;
-  const resume = S.gamePly && S.gamePly.rid === rid ? S.gamePly.ply : plyArg != null && plyArg !== '' ? +plyArg : null; S.gamePly = null;
+  const deep = /^\d+$/.test(String(plyArg ?? '')) && +plyArg >= 0 && +plyArg <= N ? +plyArg : null; // a deep link out of range opens the summary
+  const resume = S.gamePly && S.gamePly.rid === rid ? S.gamePly.ply : deep; S.gamePly = null;
   const clampI = i => Math.max(0, Math.min(N, i));
   const lbIcon = (l, cls = '') => `<i class="lb ${cls}" style="--c:${LABEL_COLOR[l]}" aria-hidden="true">${LABEL_SYM[l]}</i>`;
   const moveLabel = p => `${Math.floor(p / 2) + 1}${p % 2 ? '...' : '.'} ${g.san[p]}`;
@@ -906,10 +909,10 @@ function vGame(rid, plyArg) {
     const el = $('#rv-graph'); if (!el) return;
     const at = e => { const r = el.getBoundingClientRect(); return clampI(Math.round((e.clientX - r.left) / Math.max(1, r.width) * N)); };
     let down = false, last = -1;
-    el.addEventListener('pointerdown', e => { down = true; try { el.setPointerCapture(e.pointerId); } catch (err) { /* synthetic */ } last = at(e); gcursor(last); if (mode === 'step') showPos(last, false); });
+    el.addEventListener('pointerdown', e => { down = true; dragging = true; try { el.setPointerCapture(e.pointerId); } catch (err) { /* synthetic */ } last = at(e); gcursor(last); if (mode === 'step') showPos(last, false); });
     el.addEventListener('pointermove', e => { if (!down) return; const i = at(e); if (i === last) return; last = i; gcursor(i); if (mode === 'step') showPos(i, false); });
-    const up = e => { if (!down) return; down = false; if (mode === 'sum') renderStep(at(e)); else showPos(at(e), false); };
-    el.addEventListener('pointerup', up); el.addEventListener('pointercancel', () => { down = false; });
+    const up = e => { if (!down) return; down = false; dragging = false; if (mode === 'sum') renderStep(at(e)); else showPos(at(e), false); };
+    el.addEventListener('pointerup', up); el.addEventListener('pointercancel', () => { down = false; dragging = false; });
   }
 
   /* ----- the summary ----- */
@@ -927,6 +930,7 @@ function vGame(rid, plyArg) {
     if (board) { board.destroy(); board = null; }
     const ct = labelCounts(g, { labels: LB }), ac = accuracy(g, { labels: LB }), open = openingName(g, S.openings);
     const accN = x => x == null ? '–' : x.toFixed(1);
+    const blLine = c0 => { const n = nBl(g), b = c0.blunder, m = LB.filter(e => e.color === me && e.label === 'miss' && e.loss >= 20).length; return !n ? 'No blunders.' : n === b ? `Blunders: ${n}.` : RT.blSplit(n, b, m); };
     const km = keyMoments(g, LB), ev = c.events.slice().sort((a, b) => a.ply - b.ply);
     const cr = caroMatch(g);
     const op = cr ? `<div class="helpbox ${cr.who === 'me' ? 'warn' : ''}"><p><b><span>${esc(cr.T.name)}</span>: <span>${esc(cr.who === 'end' ? cr.P.name : (cr.P.group || cr.P.name).replace('The start, and the', 'the'))}</span></b></p><p>${cr.who === 'end' ? 'You followed your line to its end.' : cr.who === 'me' ? `You left your line here: ${esc(plyLabel(cr.L, cr.played))} (your line: ${esc(plyLabel(cr.L, cr.book))}).${pieceItem(cr.P) ? " That move is back in your reviews today." : ''}` : `He left your line with ${esc(plyLabel(cr.L, cr.played))}: a move your tree doesn't cover yet.`}</p><p><a href="#${cr.T.line}-${cr.P.id}">Open the line</a></p></div>` : '';
@@ -940,7 +944,7 @@ function vGame(rid, plyArg) {
         <div class="rvacc"><div><b>${accN(ac.me)}</b><small>${esc(RT.you)}</small></div><div><b>${accN(ac.opp)}</b><small>${esc(RT.him)}</small></div></div>
         <p class="note rvaccn"><span>${esc(RT.accuracy)}</span>. <span>${esc(RT.accuracyHelp)}</span></p>
         <table id="rv-table" class="rvtab"><thead><tr><th></th><th>${esc(RT.you)}</th><th>${esc(RT.him)}</th></tr></thead><tbody>${TABLE.map(l => `<tr><td><span class="rvl">${lbIcon(l)} <span>${esc(LABEL_EN[l])}</span></span></td><td>${cell(l, 'me')}</td><td>${cell(l, 'opp')}</td></tr>`).join('')}</tbody></table>
-        <p class="soft" id="rv-bl">${nBl(g) ? `Blunders: ${nBl(g)}.` : 'No blunders.'}</p>
+        <p class="soft" id="rv-bl">${blLine(ct)}</p>
         <div id="rv-graph" class="rvgraph" role="img" aria-label="White's winning chances"></div><p class="note">${esc(RT.graphHint)}</p>
         ${op}
         ${turn ? `<button type="button" class="item" id="turnpt" style="margin:12px 0 0">${ic('crown', 'var(--acc)')}<span><b>Replay the turning point</b><br><small>Move ${turn.moveNo}: you were ${standWord(turn.wb)}. Play it again against the engine.</small></span></button>` : ''}
@@ -958,7 +962,7 @@ function vGame(rid, plyArg) {
     if ($('#turnpt')) $('#turnpt').onclick = () => renderStep(turn.ply).then(playOn);
     $('#playhere').onclick = () => renderStep(N).then(playOn);
     $('#analyze').onclick = () => openAnalysis(fens[N], me, 'game-' + rid);
-    if (track && !rev.sum) { rev.sum = true; checkDone(true); } else checkDone();
+    if (track && !rev.sum && !g.pending && LB.some(e => e.color === me && e.label)) { rev.sum = true; checkDone(true); } else checkDone(); // a game with no analysed move of his is not reviewed by opening it
     window.scrollTo(0, 0);
   }
 
@@ -1046,17 +1050,23 @@ function vGame(rid, plyArg) {
   function renderBar() {
     const L = cur > 0 ? LB[cur - 1] : null, busy = !!retry || lineOn;
     const nx = keyPlies().find(p => p + 1 > cur);
-    const bn = $('#rv-next'); if (bn) { bn.disabled = nx == null || !!retry; bn.textContent = nx == null ? RT.noMoreKey : RT.nextKey; }
+    const bn = $('#rv-next'); if (bn) { bn.hidden = nx == null; bn.disabled = !!retry; bn.textContent = RT.nextKey; }
     const rb = $('#rv-retry'); if (rb) rb.hidden = !(L && L.color === me && RV_RETRY.includes(L.label) && !retry);
     const lb = $('#rv-line'); if (lb) lb.hidden = !(cur > 0 && g.ev[cur - 1] && g.ev[cur - 1].l.length) || !!retry;
     for (const k of ['first', 'prev', 'nextm', 'last']) { const b = $('#' + k); if (b) b.disabled = busy; }
     const fc = $('#rv-filter'); if (fc) { fc.hidden = !filt; if (filt) { const k = filt.plies.indexOf(cur - 1); fc.innerHTML = `<span>${esc(LABEL_EN[filt.label])}</span> <span>${k >= 0 ? esc(RT.of(k + 1, filt.plies.length)) : ''}</span> <span aria-hidden="true">×</span>`; } }
   }
+  // a key-moment ply counts as read only when its coach has stayed on a settled position for 1.5 s: no drag, no quick taps or held keys
   function markSeen() {
+    clearTimeout(seenT); seenT = null;
     if (!track || cur < 1) return;
     const L = LB[cur - 1]; if (!L || !L.label || L.color !== me || !OWN_BAD.includes(L.label)) return;
-    const seen = rev.seen || (rev.seen = []);
-    if (!seen.includes(cur - 1)) { seen.push(cur - 1); checkDone(true); }
+    const at = cur, t0 = tok;
+    seenT = setTimeout(() => {
+      if (sid !== SID || mode !== 'step' || cur !== at || tok !== t0 || dragging || retry || lineOn) return;
+      const seen = rev.seen || (rev.seen = []);
+      if (!seen.includes(at - 1)) { seen.push(at - 1); checkDone(true); }
+    }, 1500);
   }
   function decorate() {
     setEval(); updateInfo(); renderMoves(); renderCoach(); renderBar(); paintLayer(); paintGraph(); markSeen();
@@ -1103,7 +1113,7 @@ function vGame(rid, plyArg) {
     bd.addEventListener('pointerdown', e => { sx = e.clientX; sy = e.clientY; });
     bd.addEventListener('pointerup', e => {
       if (sx == null) return; const dx = e.clientX - sx, dy = e.clientY - sy; sx = null;
-      if (board && board.inputOn || Math.abs(dx) < 45 || Math.abs(dy) > 35) return;
+      if (retry || board && board.inputOn || Math.abs(dx) < 45 || Math.abs(dy) > 35) return;
       if (lineOn) { const b = $(dx < 0 ? '.demo .dn' : '.demo .dp'); if (b) b.click(); } else showPos(cur + (dx < 0 ? 1 : -1));
     });
     const my = ++tok; await board.set(fens[cur], false);
@@ -1176,11 +1186,12 @@ function vGame(rid, plyArg) {
 
   // Home and End (the arrow keys are the app's: they press the buttons under the board)
   const onKey = e => {
-    if (sid !== SID) return document.removeEventListener('keydown', onKey);
+    if (sid !== SID) { document.removeEventListener('keydown', onKey); return; }
     if (mode !== 'step' || retry || lineOn || /input|textarea/i.test((e.target && e.target.tagName) || '')) return;
     if (e.key === 'Home') { e.preventDefault(); showPos(0); } else if (e.key === 'End') { e.preventDefault(); showPos(N); }
   };
-  document.addEventListener('keydown', onKey);
+  if (rvKeyH) document.removeEventListener('keydown', rvKeyH);
+  rvKeyH = onKey; document.addEventListener('keydown', onKey);
 
   view.innerHTML = `${head()}<p class="soft" style="margin-top:12px">Loading…</p>`;
   loadOpenings().then(() => {
