@@ -1,0 +1,2 @@
+// Words the roast must never use: insults about intelligence, looks, family or worth, and swearing (used by roast.test and roast-he.test).
+export const WORDS = { en: [/\b(stupid|idiot|dumb|moron|ugly|fat|loser|trash|garbage|worthless|useless|hopeless|retard|mother|mom|mum|dad|father|family|sister|brother|wife|shit|fuck|damn|ass|bitch|crap|hell)\b/i], he: [/טיפש|מטומטם|אידיוט|מכוער|שמן|לוזר|זבל|חסר ערך|חסר תקווה|אמא|אבא|משפחה|חרא|זין|כוס|שרמוט|בן זונה|מניאק|דביל|מפגר/] };

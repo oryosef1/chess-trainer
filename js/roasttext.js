@@ -43,7 +43,7 @@ export const SETS = {
     'You thought {s} seconds about {move}. The win was a gift, the move was not.',
   ],
   'worst.mate': [
-    '{move}. That allowed a mate. The royal family was not consulted.',
+    '{move}. That allowed a mate. The court was not consulted.',
     'After {move} the engine saw a mate. Nobody asked the monarch.',
     '{move} left your monarch alone with a mating attack. A bold way to say goodbye.',
   ],

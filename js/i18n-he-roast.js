@@ -23,7 +23,7 @@ export const HE_ROAST = {
   "⟦0⟧ seconds on ⟦1⟧, down from ⟦2⟧ to ⟦3⟧. And you still won. Chess is generous.": "⟦0⟧ שניות על ⟦1⟧, מ־⟦2⟧ ל־⟦3⟧. ובכל זאת ניצחת. השחמט נדיב.",
   "⟦0⟧ took ⟦1⟧ seconds to play and ⟦2⟧ points of winning chance to regret. You still won.": "⟦0⟧ לקח ⟦1⟧ שניות לשחק ו־⟦2⟧ נקודות של סיכוי ניצחון לצער. ובכל זאת ניצחת.",
   "You thought ⟦0⟧ seconds about ⟦1⟧. The win was a gift, the move was not.": "חשבת ⟦0⟧ שניות על ⟦1⟧. הניצחון היה מתנה, המסע לא.",
-  "⟦0⟧. That allowed a mate. The royal family was not consulted.": "⟦0⟧. זה אפשר מט. המלך מבקש מילה.",
+  "⟦0⟧. That allowed a mate. The court was not consulted.": "⟦0⟧. זה אפשר מט. המלך מבקש מילה.",
   "After ⟦0⟧ the engine saw a mate. Nobody asked the monarch.": "אחרי ⟦0⟧ המנוע ראה מט. עם המלך לא התייעצו.",
   "⟦0⟧ left your monarch alone with a mating attack. A bold way to say goodbye.": "⟦0⟧ השאיר את המלך לבד מול התקפת מט. דרך נועזת להיפרד.",
   "⟦0⟧ left the ⟦1⟧ hanging. It was last seen being taken.": "⟦0⟧ השאיר את ה⟦1⟧ בלי הגנה. היריב לא היסס.",
