@@ -38,9 +38,9 @@ export async function loadBackup(page, file) {
   if (!input) input = await seeIn('settings', '#bkin2');
   if (!input) throw new Error('no backup input found on Today or Settings');
   await input.setInputFiles(file);
-  await page.waitForSelector('#bkm.ok', { timeout: 60000 });
+  await page.waitForFunction(() => window.__backupLoaded, null, { timeout: 60000 }); // set by loadBackupMemory in app.js
   await page.evaluate(() => { location.hash = 'today'; }); await page.waitForTimeout(800);
-  return JSON.parse(readFileSync(file, 'utf8'));
+  return page.evaluate(() => window.__backupLoaded);
 }
 
 const IGNORED_ERR = /service ?worker|serviceWorker|sw\.js/i;

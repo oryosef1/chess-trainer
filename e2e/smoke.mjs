@@ -8,8 +8,9 @@ export async function smoke({ url, browser }) {
   const backup = process.env.CT_BACKUP && existsSync(process.env.CT_BACKUP) ? process.env.CT_BACKUP : null;
   if (process.env.CT_BACKUP && !backup) console.log('CT_BACKUP not found, skipping the backup pass: ' + process.env.CT_BACKUP);
   const rows = [], failures = [];
-  for (const withBackup of backup ? [false, true] : [false]) {
+  for (const withBackup of backup && process.env.CT_ONLY_BACKUP ? [true] : backup ? [false, true] : [false]) {
     for (const phone of [true, false]) for (const lang of ['en', 'he']) {
+      if (process.env.CT_ONLY && !process.env.CT_ONLY.split(',').includes(`${phone ? 'phone' : 'computer'}-${lang}`)) continue;
       const { page, close } = await launch({ phone, lang, baseURL: url, browser });
       const errs = errors(page);
       let bad = 0, scroll = 0;
@@ -17,8 +18,9 @@ export async function smoke({ url, browser }) {
         await openApp(page, 'today');
         if (withBackup) await loadBackup(page, backup);
         for (const r of ROUTES) {
-          errs.clear();
+          errs.clear(); const t0 = Date.now();
           await page.evaluate(h => { location.hash = h; }, r); await page.waitForTimeout(r === 'today' ? 1500 : 900);
+          if (process.env.CT_VERBOSE || Date.now() - t0 > 8000) console.log(`  ${withBackup ? 'backup ' : ''}${phone ? 'phone' : 'computer'} ${lang} #${r} ${Date.now() - t0}ms`);
           const msgs = [...errs.list];
           if (phone) { const s = await noHorizontalScroll(page); if (!s.ok) { msgs.push(`horizontal scroll ${s.scrollWidth}>${s.clientWidth}`); scroll++; } }
           if (msgs.length) { bad++; failures.push(`${withBackup ? 'backup ' : ''}${phone ? 'phone' : 'computer'} ${lang} #${r}: ${[...new Set(msgs)].join(' | ')}`); }
