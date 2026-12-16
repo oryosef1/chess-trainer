@@ -70,9 +70,9 @@ export const ENDGAMES = [
     marks: ["e6", "e7", "e8"],
     demo: { fen: '4k3/8/8/8/4P3/4K3/8/8 b - - 0 1', moves: 'e8e7 e3f4 e7e6 e4e5 e6e7 f4f5 e7f7 e5e6 f7e7 f5e5' , notes: ["Ke7: your king stays in front of the pawn.", "White's king comes forward.", "Ke6: you stand right in front of the pawn again.", "e5: White pushes, and your king has to move.", "Ke7: straight back, still in front of the pawn.", "White's king comes again.", "Kf7: face to face with his king again.", "e6+: White pushes, with check.", "Ke7: back in front of the pawn.", "Ke5. Now go straight back to e8. When his king comes to d6 or f6, stand face to face with it. It is a draw."] },
     positions: [
-      { fen: '4k3/8/8/8/4P3/4K3/8/8 b - - 0 1', color: 'b', task: 'You are Black. Hold the draw for 12 moves.', goal: { type: 'draw', max: 12 } },
-      { fen: '8/8/8/4k3/8/8/4P3/4K3 b - - 0 1', color: 'b', task: 'You are Black. Hold the draw for 12 moves.', goal: { type: 'draw', max: 12 } },
-      { fen: '8/8/8/3k4/8/3PK3/8/8 b - - 0 1', color: 'b', task: 'You are Black. Hold the draw for 12 moves.', goal: { type: 'draw', max: 12 } },
+      { fen: '4k3/8/6K1/4P3/8/8/8/8 b - - 0 1', color: 'b', task: 'You are Black. Get in front of the pawn, then hold the draw for 12 moves.', goal: { type: 'draw', max: 12 } },
+      { fen: '8/8/4k3/8/3KP3/8/8/8 b - - 0 1', color: 'b', task: 'You are Black. His king has come forward: stand face to face with it, then hold the draw for 12 moves.', goal: { type: 'draw', max: 12 } },
+      { fen: '8/4k3/4P3/3K4/8/8/8/8 b - - 0 1', color: 'b', task: 'You are Black. The pawn has pushed you back: go straight back, then hold the draw for 12 moves.', goal: { type: 'draw', max: 12 } },
     ],
   },
   {
@@ -136,13 +136,13 @@ export const ENDGAMES = [
     idea: [
       "Rook endgame, and you defend with Black: White has rook and pawn, you have a rook.",
       "Keep your king in front of the pawn, and your rook on the 6th rank (the blue row). From there it stops White's king from coming forward.",
-      "When the pawn steps onto the 6th rank, move your rook all the way back and check from behind. White's king has nowhere to hide.",
+      "When the pawn steps onto the 6th rank, or his king gets in front of yours, move your rook all the way back and check from behind. White's king has nowhere to hide.",
     ],
     marks: ["a6", "b6", "c6", "d6", "e6", "f6", "g6", "h6"],
     demo: { fen: '4k3/8/1r2P3/5K2/8/8/R7/8 b - - 0 1', moves: 'b6b1 a2a8 e8e7 a8a7 e7e8 f5f6 b1f1 f6e5 f1b1' , notes: ["Rb1: the pawn stepped onto the 6th rank, so your rook goes all the way back.", "Ra8+: White checks.", "Ke7: your king steps out of check.", "Ra7+: another check.", "Ke8: back in front of the pawn.", "Kf6: White's king comes forward.", "Rf1+: now you check from behind.", "White's king steps back: the pawn can't give it shelter.", "Rb1: your rook goes back to the far side, ready to check again. A draw."] },
     positions: [
-      { fen: '4k3/8/1r6/4PK2/8/8/R7/8 b - - 0 1', color: 'b', task: 'You are Black. Hold the draw for 15 moves.', goal: { type: 'draw', max: 15 } },
-      { fen: '4k3/R7/8/3KP3/8/8/8/5r2 b - - 0 1', color: 'b', task: 'You are Black. Hold the draw for 15 moves.', goal: { type: 'draw', max: 15 } },
+      { fen: '8/5k2/3K4/4P2r/8/8/R7/8 b - - 0 1', color: 'b', task: 'You are Black. His king is on the 6th rank: put your rook there too, with check, then hold the draw for 15 moves.', goal: { type: 'draw', max: 15 } },
+      { fen: '3k4/8/3K4/4P3/8/8/R7/7r b - - 0 1', color: 'b', task: 'You are Black. His king has come in front of yours: check from behind with your rook, then hold the draw for 15 moves.', goal: { type: 'draw', max: 15 } },
     ],
   },
   {
