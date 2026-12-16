@@ -35,6 +35,23 @@ export async function flow({ url, browser }) {
     check(`D1 ${sel}: the phone back leaves the drill`, w2.hash === '#' + from && !w2.topbar, JSON.stringify(w2));
   }
 
+  // T1: the screen drawn again by a finished background job (routeIdle) never wipes a drill opened from Today
+  if (on('T1') && backup) {
+    const mark = () => page.evaluate(() => { const v = document.querySelector('#view'); v.firstElementChild.dataset.mk = '1'; });
+    const kept = () => page.evaluate(() => !!document.querySelector('#view [data-mk]'));
+    await go(page, 'today', 1500); await mark(); await page.evaluate(() => __ct.routeIdle()); await sleep(500);
+    check('T1: an idle Today is drawn again', !(await kept()));
+    for (const blk of ['openings', 'tactics']) {
+      if (await page.$('.topbar .x')) { await page.click('.topbar .x'); await sleep(1200); } else await go(page, 'today', 1500);
+      const row = await page.$(`.plancard [data-blk="${blk}"]`);
+      if (!row) { check(`T1 ${blk}: the row is on Today`, false, await page.evaluate(() => location.hash + ' ' + [...document.querySelectorAll('[data-blk]')].map(r => r.dataset.blk))); continue; }
+      await row.click(); await sleep(2500);
+      const w = await where(page); await mark();
+      await page.evaluate(() => __ct.routeIdle()); await sleep(600);
+      check(`T1 ${blk}: the drill stays open after a background redraw`, w.topbar && await kept() && (await where(page)).topbar, JSON.stringify(w));
+    }
+  }
+
   // T2: the top-bar back after a Back does not close the app (deep link, ‹, phone Back, ‹ again)
   if (on('T2')) {
     for (const first of ['settings', 'week']) {

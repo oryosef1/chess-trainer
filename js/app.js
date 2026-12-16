@@ -357,7 +357,7 @@ function relabelLater(list) {
   relabelInChunks(list, g => {
     const l = S.labels[g.id]; if (S.byId[g.id] !== g || !l || !l.lazy) return;
     setLabels(g); store.put('games', g.id, gameDoc(g)).catch(() => {});
-  }, { onDone: () => { if (list.length && ['today', 'games', 'me', 'progress'].includes(location.hash.slice(1) || 'today')) route(); } });
+  }, { onDone: () => { if (list.length && ['today', 'games', 'me', 'progress'].includes(location.hash.slice(1) || 'today')) routeIdle(); } });
 }
 // The stored document of a game: the game, its classification and its label counts.
 const gameDoc = g => ({ ...g, cls: S.cls[g.id], clsv: CLSV, lab: S.labels[g.id], labv: LABV, ...(labmOk(g) ? { labm: S.labm[g.id].c } : {}) });
@@ -567,6 +567,9 @@ function route() {
   window.scrollTo(0, 0);
   roastCheck();
 }
+// Background work (the analysis of a new game, the relabelling) draws the list screens again: never while a drill or a game is open on the
+// same address (a drill started from Today keeps #today), as route() would wipe it
+function routeIdle() { if (inSession || S.guard || view.querySelector('.topbar')) return; route(); }
 let skipPop = false;
 const go = h => {
   const sess = inSession && inSession === location.hash;
@@ -6498,7 +6501,7 @@ function pumpQueue() {
       Y.running = null; Y.cur = null; Y.line = null;
       if (any) { caroCheckGames(); surpriseScan(); }
       refreshPill();
-      if (any && ['today', 'games'].includes(location.hash.slice(1) || 'today')) route(); // the list and Today show the new game
+      if (any && ['today', 'games'].includes(location.hash.slice(1) || 'today')) routeIdle(); // the list and Today show the new game
     }
   })();
 }
@@ -6581,7 +6584,7 @@ window.addEventListener('unhandledrejection', e => showError((e.reason && (e.rea
 /* ---------------- start ---------------- */
 (async () => {
   const step = s => { window.__boot = s; };
-  if (/[?&]dev\b/.test(location.search)) window.__ct = { S, roastCheck, PZ, blunderCount, nBl, bookNow, loadOpenings, finishGame, surpriseScan, surDue, dueItems, grade, localDate, addDays, syncKick, fetchNew, pumpQueue, peekSaved: (c, id) => store.peek(c, id) }; // dev only: for the e2e tests
+  if (/[?&]dev\b/.test(location.search)) window.__ct = { S, routeIdle, roastCheck, PZ, blunderCount, nBl, bookNow, loadOpenings, finishGame, surpriseScan, surDue, dueItems, grade, localDate, addDays, syncKick, fetchNew, pumpQueue, peekSaved: (c, id) => store.peek(c, id) }; // dev only: for the e2e tests
   initI18n(); applyDir();
   for (const ev of ['pointerdown', 'keydown', 'touchstart']) document.addEventListener(ev, () => { if (PACE) PACE.t.touch(Date.now()); }, { passive: true, capture: true });
   step('sign-in check'); await store.finishRedirect();
