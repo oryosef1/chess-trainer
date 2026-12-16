@@ -116,7 +116,7 @@ export async function fixa({ url, browser }) {
         const list = [...document.querySelectorAll('.daycols .item')].map(a => a.textContent.replace(/\s+/g, ' '));
         for (const g of pick) {
           const n = labelCounts(g).blunders, row = list.find(x => x.includes(g.opp) && x.includes(n ? `${n} blunder${n === 1 ? '' : 's'}` : 'no blunders'));
-          out.rows.push({ opp: g.opp, n, cached: S.labels[g.id].blunders, inList: !!row, old: S.cls[g.id].counted });
+          out.rows.push({ rid: g.rid, opp: g.opp, n, cached: S.labels[g.id].blunders, inList: !!row, old: S.cls[g.id].counted });
         }
         // the filter shows exactly the games with a blunder (the list shows at most 150)
         document.querySelector('#gf [data-f="bl"]').click(); await new Promise(r => setTimeout(r, 500));
@@ -126,6 +126,15 @@ export async function fixa({ url, browser }) {
       });
       check(dev, 'A7 games list, filter and cached counts all equal labelCounts', !bad.error && bad.rows.length >= 5 && bad.rows.every(o => o.n === o.cached && o.inList) && bad.filter.shown === bad.filter.want && bad.filter.want > 0,
         bad.error || `${bad.rows.length} games (the old count differs in ${bad.rows.filter(o => o.old !== o.n).length}), filter ${JSON.stringify(bad.filter)}: ` + JSON.stringify(bad.rows.map(o => [o.n, o.cached, o.old, o.inList])));
+
+      // the review summary shows the same number (#rv-bl); no silent skip: a missing element fails
+      const agree = [];
+      for (const o of bad.rows ? bad.rows.slice(0, 5) : []) {
+        await nav(page, 'game-' + o.rid);
+        const el = await page.waitForSelector('#rv-bl', { timeout: 30000 }).catch(() => null);
+        agree.push({ opp: o.opp, n: o.n, t: el ? (await el.textContent()).trim() : null });
+      }
+      check(dev, 'A7 the review summary blunder number (#rv-bl) equals the list row', agree.length >= 5 && agree.every(a => a.t !== null && a.t === (a.n ? `Blunders: ${a.n}.` : 'No blunders.')), JSON.stringify(agree));
 
       // ---- A8: find his reply
       await nav(page, 'refute');
