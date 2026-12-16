@@ -60,24 +60,6 @@ export const COURSES = [
     ],
   },
   {
-    id: 'ctrades', track: 'Strategy', name: 'Which pieces to trade',
-    intro: 'When you are ahead, trade pieces, not pawns. With fewer pieces left, your extra material counts for more.',
-    steps: [
-      { t: 'find', fen: '3r4/pp2kpp1/7p/8/2P5/8/PP3PPP/3R2K1 w - - 0 1', me: 'w',
-        ask: 'White to move. You are a pawn up. Make the win as easy as possible.', accept: ['Rxd8'],
-        why: 'Rxd8 Kxd8 leads to a pawn ending a pawn up. Your queenside majority makes a passed pawn, and Black has no counterplay. With the rooks on, his rook would stay active and the win would be much harder.',
-        wrong: { Rd5: 'After ...Rxd5 cxd5 your queenside pawns are split, and the pawn ending is only about equal. Take on d8 yourself.', Rb1: 'Now his rook comes to d2 and attacks your pawns. Trade it off.', Ra1: 'Now his rook comes to d2 and attacks your pawns. Trade it off.' },
-        hint: 'Which trade leaves only kings and pawns?', hintSq: ['d8'] },
-      { t: 'pick', q: 'You are a piece down. What is usually best?',
-        options: [
-          { t: 'Keep pieces on and look for chances', ok: true, why: 'When you are behind, every trade makes his extra piece stronger. Keep pieces, make threats, set problems.' },
-          { t: 'Trade as many pieces as you possibly can', ok: false, why: 'That helps him: with fewer pieces left, his extra piece decides the game.' },
-          { t: 'Trade the queens first, to be safe', ok: false, why: 'Without queens, his extra piece wins easily, and your best chances to attack are gone.' },
-        ] },
-      { t: 'sum', points: ['Ahead in material: trade pieces, not pawns.', 'Behind: keep pieces on and make it complicated.', 'Before a trade into a pawn ending, count it out. Pawn endings are often decided by one tempo.'] },
-    ],
-  },
-  {
     id: 'cworst', track: 'Strategy', name: 'Improve your worst piece',
     intro: 'When there is nothing to calculate, find your worst piece and give it a better square.',
     steps: [
@@ -285,3 +267,19 @@ export const COURSES = [
     ],
   },
 ];
+
+// The steps of the old lesson "Which pieces to trade" (ctrades): it leaves COURSES, and its find (Rxd8) and pick close the idea "trade pieces, not pawns" in the lesson "Finishing a won game" (js/convlesson.js).
+export const CTRADES_STEPS = [
+      { t: 'find', fen: '3r4/pp2kpp1/7p/8/2P5/8/PP3PPP/3R2K1 w - - 0 1', me: 'w',
+        ask: 'White to move. You are a pawn up. Make the win as easy as possible.', accept: ['Rxd8'],
+        why: 'Rxd8 Kxd8 leads to a pawn ending a pawn up. Your queenside majority makes a passed pawn, and Black has no counterplay. With the rooks on, his rook would stay active and the win would be much harder.',
+        wrong: { Rd5: 'After ...Rxd5 cxd5 your queenside pawns are split, and the pawn ending is only about equal. Take on d8 yourself.', Rb1: 'Now his rook comes to d2 and attacks your pawns. Trade it off.', Ra1: 'Now his rook comes to d2 and attacks your pawns. Trade it off.' },
+        hint: 'Which trade leaves only kings and pawns?', hintSq: ['d8'] },
+      { t: 'pick', q: 'You are a piece down. What is usually best?',
+        options: [
+          { t: 'Keep pieces on and look for chances', ok: true, why: 'When you are behind, every trade makes his extra piece stronger. Keep pieces, make threats, set problems.' },
+          { t: 'Trade as many pieces as you possibly can', ok: false, why: 'That helps him: with fewer pieces left, his extra piece decides the game.' },
+          { t: 'Trade the queens first, to be safe', ok: false, why: 'Without queens, his extra piece wins easily, and your best chances to attack are gone.' },
+        ] },
+      { t: 'sum', points: ['Ahead in material: trade pieces, not pawns.', 'Behind: keep pieces on and make it complicated.', 'Before a trade into a pawn ending, count it out. Pawn endings are often decided by one tempo.'] },
+    ];

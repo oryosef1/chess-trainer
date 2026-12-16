@@ -1,0 +1,121 @@
+"""Makes data/conv-lesson.json: the examples of the lesson "Finishing a won game" (docs/specs/2026-12-16-converting.md) and the practice trades.
+Every example is frozen with its position, his move, the accepted moves with win chances and the best line, from Stockfish at depth 22 (MultiPV 6).
+The script REFUSES a changed verdict: if the engine no longer gives the stated best move, or the best does not beat the played move by the stated
+margin, it stops with an error and writes nothing. The 8-character game prefixes of the spec are resolved to full game ids in data/games-seed.json.
+  venv: ~/chess-trainer-tools/.venv
+  run:  perl -e 'alarm shift; exec @ARGV' 900 python tools/make_conv_lesson.py     (about 3 minutes; start it in the background)
+"""
+import json, math, os, sys
+import chess, chess.engine
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+OUT = os.path.join(ROOT, 'data', 'conv-lesson.json')
+SF = '/opt/homebrew/bin/stockfish'
+X, MIN_WIN = 5.0, 55.0
+# key, idea, game prefix, his move number, colour, the best move (SAN) the lesson teaches, the played move (SAN), the least win-chance gap, punish (his opponent's last move was the mistake)
+EXAMPLES = [
+    ('loose1', 1, '74265542', 18, 'b', 'Bxd4', 'Bg4', 50, True),
+    ('trade1', 1, 'c86c9b5c', 35, 'b', 'Rxe5', 'Kxe5', 25, False),
+    ('counter1', 2, 'd63ac4ec', 29, 'b', 'g6', 'Rxa2', 55, False),
+    ('counter2', 2, '833a447a', 20, 'w', 'Nc3', 'cxd3', 30, False),
+    ('quiet1', 3, '5bb18200', 29, 'w', 'Bc4', 'b4', 25, False),
+    ('quiet2', 3, '6924eda7', 20, 'b', 'Na6', 'f6', 10, False),
+    ('safe1', 4, '72f534bb', 28, 'w', 'Rxc7', 'Rff7', 70, False),
+    ('safe2', 4, '385f7467', 17, 'b', 'Rf7', 'Ne4', 40, False),
+    ('pawns1', 5, '930228cb', 46, 'b', 'Nxf3', 'Nb3', 20, False),
+]
+
+
+def win(score, turn):
+    s = score.pov(turn)
+    cp = 10000 if s.is_mate() and s.mate() > 0 else -10000 if s.is_mate() else s.score()
+    cp = max(-1000, min(1000, cp))
+    return 50 + 50 * (2 / (1 + math.exp(-0.00368208 * cp)) - 1)
+
+
+def lines_of(eng, board, depth=22, secs=40):
+    info = eng.analyse(board, chess.engine.Limit(depth=depth, time=secs), multipv=6)
+    return [{'move': i['pv'][0], 'win': win(i['score'], board.turn), 'pv': i['pv'][:8]} for i in info if i.get('pv')]
+
+
+def win_after(eng, board, move, depth=22):
+    b = board.copy(); b.push(move)
+    if b.is_game_over():
+        return 100.0 if b.is_checkmate() else 50.0
+    i = eng.analyse(b, chess.engine.Limit(depth=depth, time=40))
+    return 100 - win(i['score'], b.turn)
+
+
+def game_by_prefix(games, p):
+    m = [g for g in games if g['id'].startswith(p)]
+    if len(m) != 1:
+        sys.exit(f'REFUSED: prefix {p} matches {len(m)} games')
+    return m[0]
+
+
+def main():
+    games = json.load(open(os.path.join(ROOT, 'data', 'games-seed.json')))
+    eng = chess.engine.SimpleEngine.popen_uci(SF)
+    eng.configure({'Threads': 2, 'Hash': 128})
+    out, simp = [], []
+    try:
+        for key, idea, pre, mv, col, best_san, played_san, gap, punish in EXAMPLES:
+            g = game_by_prefix(games, pre)
+            if g['color'] != col:
+                sys.exit(f'REFUSED: {key}: colour {g["color"]} is not {col}')
+            ply = (mv - 1) * 2 + (1 if col == 'b' else 0)
+            b = chess.Board(g.get('startFen') or chess.STARTING_FEN)
+            for s in g['san'][:ply]:
+                b.push_san(s)
+            if g['san'][ply] != played_san:
+                sys.exit(f'REFUSED: {key}: the game has {g["san"][ply]} at move {mv}, not {played_san}')
+            L = lines_of(eng, b)
+            top = L[0]['win']
+            accept = [l for l in L if l['win'] >= top - X and (top < MIN_WIN or l['win'] >= MIN_WIN)]
+            sans = [b.san(l['move']) for l in accept]
+            if best_san not in sans:
+                sys.exit(f'REFUSED: {key}: depth 22 no longer accepts {best_san}: {sans}')
+            played = chess.Move.from_uci(g['uci'][ply])
+            pw = next((l['win'] for l in L if l['move'] == played), None)
+            if pw is None:
+                pw = win_after(eng, b, played)
+            if top - pw < gap:
+                sys.exit(f'REFUSED: {key}: {best_san} {top:.0f}% against {played_san} {pw:.0f}%: the gap {top - pw:.0f} is under {gap}')
+            best = next(l for l in L if b.san(l['move']) == best_san)
+            line = []
+            bb = b.copy()
+            for m in best['pv'][:6]:
+                line.append(bb.san(m)); bb.push(m)
+            row = {'key': key, 'idea': idea, 'id': g['id'], 'link': g.get('url'), 'opp': g['opp'], 'moveNo': mv, 'me': col, 'fen': b.fen(), 'prev': g['san'][ply - 1], 'punish': punish,
+                   'played': played_san, 'playedWin': round(pw, 1), 'accept': [{'san': s, 'win': round(l['win'], 1)} for s, l in zip(sans, accept)], 'line': line}
+            if key == 'safe2':
+                row['many'] = sum(1 for l in L if l['win'] >= 90)
+            out.append(row)
+            print(key, f'{best_san} {top:.0f}% vs {played_san} {pw:.0f}% accepted {sans} many {row.get("many")}', flush=True)
+        # the practice trades: his own positions and master positions where the best move is an equal-value trade and the win chance is 60% or more
+        pos = json.load(open(os.path.join(ROOT, 'data', 'positional.json')))
+        V = {chess.PAWN: 1, chess.KNIGHT: 3, chess.BISHOP: 3, chess.ROOK: 5, chess.QUEEN: 9}
+        for x in pos:
+            if x['concept'] != 'simplify':
+                continue
+            b = chess.Board(x['fen'])
+            m = chess.Move.from_uci(x['best'])
+            if not b.is_capture(m) or b.is_en_passant(m) or m.promotion:
+                continue
+            mover, taken = b.piece_at(m.from_square), b.piece_at(m.to_square)
+            if mover.piece_type == chess.KING or V[mover.piece_type] != V[taken.piece_type]:
+                continue
+            b2 = b.copy(); b2.push(m)
+            if not any(mm.to_square == m.to_square for mm in b2.legal_moves if b2.is_capture(mm)):
+                continue  # not recaptured: not a trade
+            w = win(eng.analyse(b, chess.engine.Limit(depth=16, time=6))['score'], b.turn)
+            if w >= 60:
+                simp.append({'id': x['id'], 'fen': x['fen'], 'me': x['color'], 'accept': [b.san(chess.Move.from_uci(u)) for u in x['accept']], 'why': x['why'], 'win': round(w, 1)})
+        print('simplify items kept', len(simp), 'of', sum(1 for x in pos if x['concept'] == 'simplify'), flush=True)
+    finally:
+        eng.quit()
+    json.dump({'about': 'tools/make_conv_lesson.py: Stockfish depth 22, MultiPV 6; win = his win chance; accepted = within 5 of the best and at least 55', 'examples': out, 'simplify': simp}, open(OUT, 'w'), indent=1)
+
+
+if __name__ == '__main__':
+    main()

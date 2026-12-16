@@ -4,6 +4,8 @@ import { PIECE_NAME, fensOf, uciToSan, pvToSan, pvLoss, pvGain, tacticOf, attack
 import { swapOf } from './see.js';
 import { verify } from './swap.js';
 import { T as ST, swapReview, swapExplain } from './swaptext.js';
+import { looseOf, looseFree } from './conv.js';
+import { T as CT } from './convtext.js';
 
 // How a position stands for `me`, in words.
 function stands(line, me, fen) {
@@ -150,6 +152,12 @@ export function explain(g, e) {
   const amount = n => n >= 9 ? 'a queen\'s worth of material' : n >= 5 ? 'a rook\'s worth of material' : n >= 3 ? 'a piece' : n >= 2 ? 'two pawns' : n >= 1 ? 'a pawn' : '';
   const lossWords = amount(loss);
 
+  // Finishing a won game: his last move was a mistake and left a piece loose: that is the first line, whatever the kind of the event
+  let looseLine = false;
+  if (e.oppJustBlundered && e.ply > 0 && g.uci[e.ply - 1]) {
+    const lo = looseOf(fenBefore, g.uci[e.ply - 1]);
+    if (lo) { out.lines.push((looseFree(lo) ? CT.looseLine : CT.looseLineHalf)(lo.piece, lo.square, lo.san)); out.punD = true; looseLine = true; }
+  }
   // Count the swap (docs/specs/2026-12-16-safe-captures.md): his own capture and the retake. A miscount or an even trade says the swap, never "hung a piece".
   let kind = e.kind, swapS = null;
   if (kind === 'miscount' || kind === 'trade' || (kind === 'tactic' && /x/.test(e.san))) { try { swapS = swapOf(fenBefore, e.uci || g.uci[e.ply]); } catch (err) { swapS = null; } }
@@ -198,7 +206,7 @@ export function explain(g, e) {
   } else if (e.kind === 'missed') {
     const gain = pvGain(fenBefore, before.l[0].pv, me).gain;
     const gainWords = amount(gain);
-    if (e.oppJustBlundered && e.ply > 0) out.lines.push(`His last move, ${g.san[e.ply - 1]}, was a mistake, and ${bestSan} punishes it.`);
+    if (e.oppJustBlundered && e.ply > 0) { if (!looseLine) out.lines.push(`His last move, ${g.san[e.ply - 1]}, was a mistake, and ${bestSan} punishes it.`); }
     else out.lines.push(`${bestSan} was there for you.`);
     out.lines.push(gainWords ? `The line ${out.better.slice(0, 4).join(' ')} wins ${gainWords}.` : `After the line ${out.better.slice(0, 4).join(' ')} you are ${stands(before.l[0], me, fenBefore)}.`);
   } else if (e.kind === 'slip' || e.kind === 'endgame') {
@@ -228,6 +236,7 @@ export function explain(g, e) {
       const R = swapReview(swapS, { kind: 'miscount', san: e.san }, me, { fen: fenBefore });
       out.lines.push(...R.lines.slice(0, 4), ST.finds); out.swap = true;
     }
+    if (looseLine) out.lines.push(CT.finds);
     if (e.spent != null && e.clk != null) out.clock = `You spent ${Math.round(e.spent)} s on ${e.san}, with ${mmss(e.clk)} left on your clock.`;
     return out;
   }

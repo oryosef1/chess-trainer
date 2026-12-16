@@ -10,10 +10,6 @@ export const LESSONS = [
     'Before every move, ask: if it were his move now, what would he play? That is his threat.',
     'Look at his checks, captures and attacks on your loose pieces and your king.',
     'Then deal with it: move the piece, defend it, block, or play something even stronger. Most games at your level are lost by not asking this question.'] },
-  { id: 'simplify', track: 'Fundamentals', source: 'games', concept: 'simplify', name: 'Trade when you are ahead', idea: [
-    'When you are ahead in material, trade pieces (not pawns). Every trade makes your extra material count for more.',
-    'With fewer pieces left, he has fewer chances to attack you or set traps.',
-    'When you are behind, do the opposite: keep pieces on and look for complications.'] },
   // Tactics
   { id: 'fork', track: 'Tactics', theme: 'fork', name: 'Forks', idea: [
     'One piece attacks two things at once, and he can only save one.',
