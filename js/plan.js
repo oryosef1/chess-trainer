@@ -1,6 +1,6 @@
 // The day plan (docs/specs/2026-12-16-day-plan.md): how many minutes each block of the day gets.
 // Pure: no DOM, no store, no app.js import. Plain data in, plain data out.
-//   queues: { [blockId]: [{ id, kind, n, open?, urgent?, label? }] }   n = items left; open = open-ended (n is ignored)
+//   queues: { [blockId]: [{ id, kind, n, open?, urgent?, first?, label? }] }   n = items left; open = open-ended (n is ignored); first = before the must-dos
 //   mustDos: [{ id, block, kind, n, label? }]   weekly weak spots; they open the block of their kind
 //   pace: { [kind]: seconds per item }   (missing kinds use START_PACE)
 //   done: { [blockId]: seconds done today }
@@ -43,7 +43,9 @@ const need = (entries, pace) => entries.filter(e => !e.open).reduce((a, e) => a 
 export function plan({ hours = 5, queues = {}, pace = {}, mustDos = [], done = {} }) {
   const total = Math.round(hours * 60), half = total <= 30;
   const info = BLOCKS.map(b => {
-    let entries = [...mustDos.filter(m => m.block === b.id).map(m => ({ ...m, must: true })), ...(queues[b.id] || [])];
+    // an entry marked `first` (the review of the last loss) goes before the must-dos; the must-dos open the rest of the block
+    const q = queues[b.id] || [];
+    let entries = [...q.filter(e => e.first), ...mustDos.filter(m => m.block === b.id).map(m => ({ ...m, must: true })), ...q.filter(e => !e.first)];
     // the 30-minute day: due opening cards and must-dos only
     if (half) entries = entries.filter(e => e.must || (b.id === 'openings' && e.kind === 'card'));
     return { id: b.id, max: b.max, entries, doneMin: (done[b.id] || 0) / 60, minutes: 0 };

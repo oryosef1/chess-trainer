@@ -115,3 +115,31 @@ test('the timer counts active time: a pause over 90 s stops counting', () => {
   assert.equal(t.secs(400e3), 60 + 90);
   assert.equal(t.secs(1000e3), 60 + 90 + 90);
 });
+
+// ---- Hebrew for Today: every sentence it can make has a static entry (js/i18n-he-plan.js), keys as js/i18n.js looks them up ----
+globalThis.localStorage = globalThis.localStorage || { getItem: () => null, setItem: () => {} };
+const { HE } = await import('../js/i18n-he.js');
+const { HE_PLAN } = await import('../js/i18n-he-plan.js');
+const { mask } = await import('../js/i18n.js');
+const ph = s => (s.match(/⟦\d+⟧/g) || []).sort().join();
+
+test('Hebrew for the plan: every string keeps its placeholders and has Hebrew', () => {
+  for (const [k, v] of Object.entries(HE_PLAN)) { assert.equal(ph(k), ph(v), `placeholders differ in ${k}`); assert.ok(/[א-ת]/.test(v), `no Hebrew in ${v}`); }
+});
+
+test('Hebrew for the plan: the sentences Today makes (as masked by i18n.js) all have Hebrew', () => {
+  const made = ['Training today', '30 min', '1 h', '6 h', '0 of 300 min done', 'about 45 min', 'about 20 min a game', 'Keep going', '+23 tomorrow', 'Done: 12 of 40', '18 min done',
+    'Break: 5 minutes. Stand up, drink water.', 'Your plan is lighter today: 40 minutes free.', 'Move cards: 90', 'Surprises: 2', 'New moves: 12', 'Calculation due: 3', 'Blunder checks: 4', 'Long puzzles',
+    'Missed puzzles: 36', 'Weak-spot puzzles: 20', 'Puzzles at your level', 'Review your last loss', 'Games to review: 9', 'Missed positions: 19', 'Find his reply: 30', 'Lessons due: 8', 'New lesson:',
+    'Endgames due: 6', 'New endgame:', 'A game against the coach, exam mode', 'Due reviews first: they fade fastest.', 'Hard thinking while your mind is fresh.', 'The puzzles you missed come back first.',
+    'Learn from your own games while you remember them.', 'One idea, then positions to check it stuck.', 'Small skills that turn draws into wins.', 'Use it in a real game against the coach.',
+    'A weak spot from your recent games comes first.', 'Review your last loss first, while you remember it.', '3 of your recent mistakes, then your game checklist.', 'First your 1 must-do.', 'First your 3 must-dos.',
+    'Two losses in a row: done for today.', 'After your break, from 14:30. Train meanwhile.', 'Rated games: after 14:30', 'Rapid on Chess.com (10 min or more), then import it.', 'Play on Chess.com, then import them here.', '2 today', 'Done today · 4',
+    'You leave pieces loose', 'You miss his threats', 'You walk into forks', 'You walk into discovered attacks', 'You walk into mating attacks', 'You walk into tactics', 'You let won games slip', 'You blunder when you move fast',
+    'Time trouble costs you', 'Your results after 1.e4 c5', 'Blunder check: save the loose piece', 'See his threat first', 'Puzzles: tactics against you', 'Puzzles: Forks', 'Puzzles: Discovered attacks', 'Puzzles: Back-rank mates',
+    'Calculation: see the whole line first', 'Puzzle Rush: fast and accurate', 'Caro-Kann: learn or review a line', 'Accelerated Dragon: learn or review a line', 'Grünfeld: learn or review a line', 'White with 1.e4: learn or review a line',
+    'Black against 1.d4 and the rest: learn or review a line'];
+  const DICT_OK = new Set(['Openings', 'Calculation', 'Tactics', 'Your games', 'Lesson', 'Endgames', 'Play', 'Next']);   // whole words kept in the fixed list of js/i18n.js
+  const miss = made.filter(s => !DICT_OK.has(s)).map(s => mask(s.trim()).t).filter(t => !HE[t]);
+  assert.deepEqual(miss, []);
+});
