@@ -787,8 +787,8 @@ const D_PIECES = [
     quiz: { before: 'Nc6', q: 'White played 2.e4, taking two big pawns to the centre. What is your move?', mark: ['c6', 'e5'],
       options: [
         { san: 'Nc6', t: 'Nc6, develop', why: 'Right. Protect e5 and develop. Then ...Bc5 and ...d6.' },
-        { san: 'f6', t: 'f6, support e5', why: 'It weakens your king: d4 hits e5 and Qh5+ comes with tempo.' },
-        { san: 'Qh4', t: 'Qh4, the queen out', why: 'Nf3 hits the queen and you lose time.' },
+        { san: 'f6', t: 'f6, support e5', why: 'It takes f6 away from your g8 knight and weakens the e8-h5 diagonal. White is clearly better (engine: about +0.6).' },
+        { san: 'Qh4', t: 'Qh4, the queen out', why: 'Nf3 hits the queen: after ...Qxe4+ Be2 you have won a pawn, but your queen keeps getting chased while White develops (engine: White about +0.9).' },
       ], answer: 0 },
     plan: { text: 'White has two big pawns, c4 and e4. Do not fight them head on: develop with ...Nc6, ...Bc5 and ...d6, then jump to d4 with a knight.',
       q: 'What do you do against White\'s pawn centre?', options: ['Develop, then ...Nd4', 'Push ...f5 and ...g5', 'Trade queens at once'], answer: 0 },
@@ -879,8 +879,8 @@ const D_PIECES = [
         { san: 'b5', t: 'b5, on the wing', why: 'The b7 pawn leaves the long diagonal: Bxa8 wins the rook.' },
         { san: 'h6', t: 'h6, a quiet move', why: 'It does nothing: White plays d4 and takes the centre for free.' },
       ], answer: 0 },
-    plan: { text: 'Hit d4 with ...c5 and take the centre with ...d5. Do not push ...b5: the bishop on g2 looks down the long diagonal.',
-      q: 'Why is ...b5 bad against the bishop on g2?', options: ['Bxa8 wins the rook', 'It loses the king', 'It blocks the c-pawn'], answer: 0 },
+    plan: { text: 'Hit d4 with ...c5 and take the centre with ...d5. Until the d5 pawn is in place, do not push ...b5: the bishop on g2 looks down the long diagonal to a8.',
+      q: 'Why is ...b5 bad before ...d5?', options: ['Bxa8 wins the rook', 'It loses the king', 'It blocks the c-pawn'], answer: 0 },
   },
   {
     id: 'd-other', group: 'Against 1.c4, 1.Nf3 and the rest', name: '1.b3 e5', requires: [],
@@ -925,7 +925,7 @@ const D_PIECES = [
     id: 'd-2e3', group: 'Other White second moves', name: '1.d4 Nf6 2.e3 g6', requires: ['d-trunk'],
     moves: 'd4 Nf6 e3 g6 c4 Bg7 Nc3 d5 Nf3 O-O Be2 c5 O-O cxd4 exd4 Nc6 Be3 dxc4 Bxc4 Bg4', from: 2,
     why: {
-      g6: 'The same setup: the bishop will aim at d4.',
+      g6: 'The bishop goes to g7, behind the knight, ready for ...c5 or ...d5.',
       Bg7: 'Develop the bishop on the long diagonal.',
       d5: 'Hit c4 and the centre: a Grunfeld with e3 instead of e4.',
       'O-O': 'King safe.',
@@ -933,7 +933,7 @@ const D_PIECES = [
       cxd4: 'Trade your c-pawn for his e-pawn: his centre shrinks to the pawns on c4 and d4.',
       Nc6: 'Develop and hit d4 again.',
       dxc4: 'Take the pawn on c4. After Bxc4 his d4 pawn stands alone.',
-      Bg4: 'Pin the knight on f3: it is the knight that guards d4.',
+      Bg4: 'Pin the knight on f3 to the queen: it is one of the guards of d4, so d4 comes under more pressure.',
     },
     quiz: { before: 'd5', q: 'White has played e3, c4 and Nc3. What is your move?', mark: ['d5', 'c4'],
       options: [
@@ -960,7 +960,7 @@ const D_PIECES = [
     quiz: { before: 'c5', q: 'White played 2.Nd2, blocking his own bishop. What is your move?', mark: ['c5', 'd4'],
       options: [
         { san: 'c5', t: 'c5, hit d4', why: 'Right. Hit d4 at once while his knight blocks the bishop on c1.' },
-        { san: 'e5', t: 'e5, a gambit', why: 'dxe5 Ng4 and you are a pawn down for little.' },
+        { san: 'e5', t: 'e5, a gambit', why: 'dxe5 Ng4 e4 Nxe5 f4: you win the pawn back, but White gets a big centre with tempo (engine: White about +0.7). Hitting d4 with ...c5 is simpler.' },
         { san: 'b5', t: 'b5, on the wing', why: 'e4 gives White the whole centre, and your b5 pawn is already out of play.' },
       ], answer: 0 },
     plan: { text: 'Hit d4 with ...c5, take the centre with ...d5 and pin with ...Bg4. His bishop on c1 stays shut in behind the knight on d2.',
