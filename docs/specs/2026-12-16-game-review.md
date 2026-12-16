@@ -1,0 +1,179 @@
+# Game review like chess.com, and games that arrive by themselves
+
+Draft for Or's go, 2026-12-16, revised after a review against the code (main at 8f13d6b; measured on his 234 analysed games). Three
+lanes: **lane 0** (shared data, lands first), then **lane R** (the review screen) and **lane S** (sync and background analysis) in
+parallel. Find code by name, not line number.
+
+## Why
+
+Or, 2026-12-16: "i hate our analyze, thats why i dont use it, i want feedback in every move like in chess.com, better analyzing and
+feedback, i hate going throw the game and saying where i think i massed up, and missing qol".
+
+What the app does today:
+- `vGame` opens with a **self-review step** (`selfPanel`: tap a reason on your own mistakes; the engine's key moments stay hidden until
+  "Done: show the engine"). Leaving before that loses the flags.
+- The key moments open `vFix`, a **quiz** ("Move 25: find better", 2 tries), one at a time; Continue goes back to the game.
+- Per-move marks (`??` `?` `?!`) exist only in a separate review mode of `vAnalysis`, with no accuracy, no graph, no label for good moves,
+  and coach text whose threshold (3) differs from the marks (4). That screen never marks the game reviewed.
+- Games come in only when he opens Import and presses the button, and the analysis needs "keep this screen open".
+
+## Lane 0: labels, accuracy, counts (new `js/review.js`, pure; lands first)
+
+### Labels for every move, both sides
+
+`labelGame(g, { book })` returns one label per ply from the stored `g.ev` (`ev[i]` = the position before ply i; `ev[i].l[0]` its top
+line; Or's positions have 3 lines, his 1):
+- **Loss** `L` = `winFor(ev[i].l[0], mover) - winFor(ev[i + 1].l[0], mover)`, at least 0. When `ev[i + 1]` is null (game over): the
+  mover's win% after is 100 on mate, else 50 (as `classifyGame` does).
+- In this order, the first that applies:
+  1. **Book**: ply < 30, `L <= 5`, and the position before the move and the move are in the book (below).
+  2. **Forced**: the only legal move.
+  3. **Brilliant**: the move is the engine's (`ev[i].b`) or `L < 1`; the mover's win% before is at most 85 and after at least 50; not a
+     promotion; and the move **gives** 2 or more: for the moved piece, `seeGain(after, to)` minus the value it captured; for each other
+     piece of the mover, `seeGain(after, sq) - seeGain(before, sq)`; the largest of these is at least 2. (Measured: 29 in 234 games,
+     14 of them Or's.)
+  4. **Great** (Or's moves only; his column shows "–"): best as in 3, `L < 2`, 2 or more stored lines, the second line 15 or more worse
+     for him, he is below 95% before, more than 2 legal moves, and not a recapture on the square just taken (the `trophies` rule in
+     `classifyGame`). (Measured: 3.2% of his moves.)
+  5. **Miss**: the opponent's previous move (ply i − 1) had `L >= 10` and this move has `L >= 10`.
+  6. **Best** `L < 1` or the engine's move; **Excellent** `L < 2`; **Good** `L < 5`; **Inaccuracy** `L < 10`; **Mistake** `L < 20`;
+     **Blunder** `L >= 20`.
+- **Book** = every position along every line of his active trees (both sides) and of `data/openings.json`, keyed by `posKey`
+  (`js/cards.js`: board, side, castling; the same key as the trees' `reg.known`), stored as `fnv` hashes. `data/openings.json` is built
+  by a tool with `lib/chess.js` from lichess-org/chess-openings (`a.tsv` to `e.tsv`, pinned by commit; the tool checks the licence file
+  says CC0 and stops if not). Added to `sw.js` SHELL.
+- **Opening name**: `g.eco` (chess.com's own name, present on every chess.com game) made readable; for a pasted game without it, the
+  last named `openings.json` position the game passes through.
+
+### Accuracy (Lichess's `AccuracyPercent`)
+
+- `wp[0..N]` = White's win% of `ev[0..N]` (a null end: 100 or 0 on mate, 50 otherwise).
+- Window `w = clamp(floor(N / 10), 2, 8)`. Windows: `w − 2` copies of `wp[0..w−1]`, then every sliding window of `w` values (N windows in
+  all, over the whole game, both sides). `weight[i] = clamp(population stddev(window i), 0.5, 12)`.
+- Move i, win% before and after from the mover's side: `acc = after >= before ? 100 : clamp(103.1668100711649 * e^(−0.04354415386753951
+  * (before − after)) − 3.166924740191411 + 1, 0, 100)` (the `+ 1` is lila's "uncertainty bonus"; the builder checks it against the
+  lila source and records the commit).
+- Per side: `(Σ acc·weight / Σ weight + n / Σ (1 / max(1, acc))) / 2`. Book and Forced moves get `acc` 100 and keep their weight.
+- Shown as "Accuracy 84.3". It will not equal chess.com's number; the help line says so once.
+
+### One blunder number everywhere
+
+`labelCounts(g)` = counts per label; `blunders` = Blunder plus Miss with `L >= 20`. Cached in `S.labels[id]` by `addGame` (and refreshed
+when a game is re-analysed). **Every number Or reads as blunders, mistakes or a clean game uses it**: the games list row, the "With
+blunders" filter, the review, the week report and chart, the streak, the import message, the "blunder-free" XP. `classifyGame` is not
+changed and keeps feeding only the drills, the villains and the weak spots. (Measured: the two counts differ in 82 of 234 games, which
+is why one source matters.)
+
+### Also in lane 0
+
+`finishGame(g)` (addGame, labels, XP, put, `caroCheckGames`, `surpriseScan`: today's tail of `runImport2`); the `pending` skip in
+`loadSaved`, `loadBackupMemory` and the export (lane S); a `syncPill()` stub that `vToday` and `vGames` call. Unit tests 1 to 3 below.
+
+## Lane R: the review (owns `vGame`, `vAnalysis`, the list rows)
+
+### R1. The summary (what opens when he taps a game)
+
+- Header: opponent and rating, result, date, time control, opening name, "Open on chess.com" (the game's `url`).
+- **Accuracy** for both sides, large.
+- **Label table**: rows Brilliant, Great, Best, Excellent, Good, Book, Inaccuracy, Mistake, Miss, Blunder; columns you and him, with icon
+  and colour. Tapping a count steps through those moves.
+- **Eval graph**: White's win% per ply (SVG area, full width, about 90 px tall on a phone; `touch-action: pan-y`); dots on Mistakes,
+  Misses and Blunders; tap snaps to the nearest ply, drag scrubs.
+- **Key moments**: his own Mistakes, Misses and Blunders plus his Great and Brilliant moves, in move order, with label and win% before
+  and after.
+- Kept from today: the "you left your line" box (`caroMatch`) and, after a loss, "Replay the turning point".
+- Buttons: **Start review** (move 1), **Your mistakes** (first key moment), **Play on**, **Analyze here**.
+- The self-review step (`selfPanel`, the reason buttons, `#doneSelf`) is removed; old `rev.flags` stay in saved data, unused.
+
+### R2. The step-through
+
+- **Badge**: the label icon inside the moved-to square's top-right corner (import cm-chessboard's `HtmlLayer` in `js/board.js`, or an
+  absolutely positioned layer inside `.board`, which clips overflow at 601 px and up); it follows the board's orientation.
+- The played move highlighted in the label's colour; below Excellent, a **green arrow** for the best move.
+- **Eval bar** from the stored eval: vertical beside the board on a computer (board width = column − 18 px; the bar flips with the
+  orientation), a thin bar above the board on a phone; with the number (+1.4 / M3).
+- **Coach box**, a heading and at most 3 lines:
+  - Heading: "{san} is a blunder" / "is best" / "is a great move: the only one that keeps the win" / "Book move" / "Forced".
+  - Or's moves below Good: the `classifyGame` event at that ply through `explain()`; when there is none (an Inaccuracy, or a decided
+    position), build one as `vAnalysis` does today; failing that, only "Best was {best}". Never the "not counted against you" line.
+    The drills' ways in stay: the blunder-check line and the practise buttons that `fixScreen` shows today (`#swapprac`, `#punprac`).
+  - His moves at Mistake or worse: what it allows, from `looseOf` and `CT.looseLine` (`js/conv.js`, `js/convtext.js`) or the stored
+    reply line ("…lets you win the knight on d4 with exd4"); Or's next label says whether he took it.
+  - Best, Excellent, Good: "Best was {best}" only when different; Great and Brilliant: one fixed sentence each.
+- **Show line**: the stored best line (`pv`, up to 8 plies) through `boardDemo`; ←/→ and swipe step it; the badge hides; "Back to the
+  game" restores.
+- **Retry** (Or's Inaccuracy, Mistake, Miss, Blunder): the position before; he moves; right when the move is a stored line within 5 of
+  the best (the same rule as `vFix`), else a live check with `budget('recheck')`, MultiPV 3; wrong shows "Not this one" with Try again /
+  Show me; nothing graded.
+- Move list with label icons, tap to jump; ←/→, Home/End; **swipe left/right on the board only while board input is off** (not in
+  Retry); "Next key moment".
+- New element ids (for tests): `#rv-summary`, `#rv-table`, `#rv-graph`, `#rv-key`, `#rv-coach`, `#rv-next`, `#rv-retry`, `#rv-line`.
+
+### R3. Reviewed, Today, XP
+
+- A game is **reviewed** when every one of his own Mistake, Miss and Blunder moves has been shown (`rev.seen`), or, for a game with none,
+  when the summary was opened. Then `rev.done`, `rev.at`, +15 XP once, as today. After a re-label (deepCheck on open), `rev.seen` is
+  checked against the new labels.
+- Today's rows, the week report and the games filter keep using `rev.done`.
+- `vFix` stays for the missed positions, warm-up and weak spots (`#fix-` links keep working); the review never forces it. The review
+  mode of `vAnalysis` is removed; `openReview` opens R2.
+
+### R4. Hebrew and layout
+
+Label names in Hebrew, reusing the app's words for blunder, mistake and inaccuracy (`i18n-he-fixb.js`) and adding the rest; every coach
+sentence a template in `js/i18n-he-review.js`; names and dates in `data-notr`. Phone (390 px) and computer; no horizontal page scroll.
+
+## Lane S: games arrive by themselves (owns `engine.js`, `store.js`, `runImport2`, `deepCheck`)
+
+- **Fetch:** on start and whenever the app becomes visible, if the last fetch was more than 10 minutes ago, fetch this month (and last
+  month in a month's first 3 days) from `api.chess.com/pub/player/{USER}/games/{yyyy}/{mm}/pgn`, parse with `parsePgn`, and queue games
+  not in `S.games` or `S.queue`. Bini's profile uses his user.
+- **Partial games:** a game being analysed is a `games` doc with `pending: true`, saved every 10 plies; `loadSaved`, `loadBackupMemory`
+  and the export put it in `S.queue`, never in the games list.
+- **Pipeline:** `runImport2` splits into parse-and-enqueue, `analyseGame(g)` (the quick pass resumes at `ev.length`; the deep pass
+  resumes by itself because `recheckPlies` skips `d` and the tablebase pass skips `tb`), and lane 0's `finishGame(g)`. Import feeds the
+  same queue.
+- **Deeper on his blunders:** `recheckPlies` also rechecks his moves that lose 10 or more for him, both ends (otherwise a quick eval
+  next to a deep one makes fake Mistakes for him and fake Misses for Or; measured 11 such moves).
+- **Engine priority:** `search` gets `bg: true`. Screen searches run before queued background ones; a running background search is
+  stopped when a screen search arrives and re-run later; background searches ignore `cancelAll`. `engine.hold()` while `S.guard` is set
+  (a coach game) and on the timed routes (rush, vision, blind, calc, bcdrill, swapdrill, pundrill, boss). `vGame`'s deepCheck on open goes
+  through the queue.
+- **Seen:** a pill on Today and Games, "Analysing your game vs X · 40%"; when done, "Your game vs X is ready" (opens its review); the
+  list and Today update. A failed fetch is silent unless Import is open. Import's button reads "Check for new games". The pill's text has
+  Hebrew in `js/i18n-he-review.js`.
+
+## Merging
+
+Lane 0 merges first. R and S then work in parallel; `sw.js` (SHELL and `V`), `i18n-he.js` imports and `index.html` CSS are edited at
+merge time only.
+
+## Acceptance tests
+
+Unit (`npm test`):
+1. `labelGame` on synthetic `ev`: each band at its edges (0.99, 1, 1.99, 2, 4.99, 5, 9.99, 10, 19.99, 20); Book beats Best; Book in the
+   middle of a line; Forced; Miss only after an opponent `L >= 10`; Great needs 2 lines and a 15 gap and is never a recapture or his
+   move; Brilliant on a real sacrifice and never on a plain trade (Qxd8+ Kxd8); a mate is Best; a null end follows the rule.
+2. Accuracy: a perfect game is 100 for both; one blunder lowers that side only; equals a hand-computed value on a 10-move fixture.
+3. Real data (`CT_BACKUP`): every `classifyGame` drop of 15 or more is Mistake, Miss or Blunder; Great at most 5% of his moves,
+   Brilliant at most 1%; `labelCounts` stable across two runs; the list row and the summary agree.
+4. Reviewed: set only after all key moments are shown; after the summary for a game with none; re-checked after a re-label.
+5. Sync: a month file adds only new games; a `pending` game stays out of `S.games` and the export; analysis saved at ply 20 resumes at
+   20; a screen search runs before a queued background one.
+6. Hebrew: every new sentence has a template (`tests/review-he.test.mjs`).
+E2E (`e2e/review.mjs`, Or's backup; chess.com mocked by request interception):
+7. A lost game: accuracy, table, graph, key moments; tapping the Blunder count lands on that move with badge, arrow and coach text;
+   Show line plays and restores; Retry right and wrong; ←/→, a swipe and a graph tap move.
+8. After all key moments are seen, "Games to review" drops by one, +15 XP once.
+9. Sync: a mocked month with one new game shows the pill, analyses while Today is open, survives a reload at about half, ends "ready",
+   and opens on its review; a drill opened meanwhile gets its engine answer first.
+10. `e2e/fixb.mjs` (Hebrew sweep) and `e2e/fixa.mjs` A7 move to the new ids and counts and fail if an id is missing (no silent
+    `continue`); swap, calc and conv e2e reach their practise buttons from the review.
+11. Phone and computer, English and Hebrew: no console errors, no horizontal scroll, no English in the Hebrew sweep. Shots
+    `review-summary`, `review-blunder`, `review-retry`, `review-line`, `sync-pill` (each `-phone`, `-computer`), judged by the lead
+    before merge.
+
+## Measure
+
+Reviewed games per week against imported games (today he says he does not use it). Kill line: under half of his games reviewed after two
+weeks means the review still costs too much; then ask him what stops him.
