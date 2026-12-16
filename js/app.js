@@ -943,7 +943,7 @@ function vGame(rid, plyArg) {
   const gcursor = i => rvGraphCursor(i, N);
   function hookGraph() {
     rvGraphHook($('#rv-graph'), N, { down: i => { dragging = true; gcursor(i); if (mode === 'step') showPos(i, false); }, move: i => { gcursor(i); if (mode === 'step') showPos(i, false); },
-      up: i => { dragging = false; if (mode === 'sum') renderStep(i); else showPos(i, false); }, cancel: () => { dragging = false; } });
+      up: i => { dragging = false; if (mode === 'sum') renderStep(i); else if (mode === 'step') showPos(i, false); }, cancel: () => { dragging = false; } });
   }
 
   /* ----- the summary ----- */
@@ -1144,7 +1144,7 @@ function vGame(rid, plyArg) {
     bd.addEventListener('pointerdown', e => { sx = e.clientX; sy = e.clientY; });
     bd.addEventListener('pointerup', e => {
       if (sx == null) return; const dx = e.clientX - sx, dy = e.clientY - sy; sx = null;
-      if (retry || board && board.inputOn || Math.abs(dx) < 45 || Math.abs(dy) > 35) return;
+      if (mode !== 'step' || retry || board && board.inputOn || Math.abs(dx) < 45 || Math.abs(dy) > 35) return;
       if (lineOn) { const b = $(dx < 0 ? '.demo .dn' : '.demo .dp'); if (b) b.click(); } else showPos(cur + (dx < 0 ? 1 : -1));
     });
     const my = ++tok; await board.set(fens[cur], false);
@@ -1206,7 +1206,7 @@ function vGame(rid, plyArg) {
 
   /* ----- play on from here ----- */
   function playOn() {
-    const at = cur;
+    const at = cur; mode = 'play'; // not 'step': the keys, the swipe and the graph must leave the played-on game alone
     $('#rv-panel').innerHTML = '<p class="prompt" id="prompt"></p><p class="msg" id="msg"></p><div id="exp" class="explain"></div><div class="row" id="actions"></div>';
     $('#gameact').hidden = true; for (const k of ['first', 'prev', 'nextm', 'last']) { const b = $('#' + k); if (b) b.disabled = true; }
     const layer = $('#b .rvlayer'); if (layer) layer.innerHTML = '';
@@ -1240,7 +1240,7 @@ function vGame(rid, plyArg) {
       setDeep(before === c.events.map(e => e.ply + e.sev).join() ? 'Double-checked deeper: the key moments hold.' : 'Double-checked deeper: the key moments were corrected.');
       if (mode === 'load') return;
       relabel(); checkDone(); // the labels may have changed: reviewed is checked against the new ones
-      if (mode === 'sum') renderSummary(); else if (!retry && !lineOn) decorate();
+      if (mode === 'sum') renderSummary(); else if (mode === 'step' && !retry && !lineOn) decorate();
     }).catch(() => setDeep(''));
   }
 }
