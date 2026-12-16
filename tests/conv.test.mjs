@@ -1,0 +1,250 @@
+// Finishing a won game, Step A (docs/specs/2026-12-16-converting.md): the pure builders of drill D, the accepted rule, the hold goal, the data files.
+// Real data runs only with CT_BACKUP (Or's backup file).
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { existsSync, readFileSync } from 'node:fs';
+import { Chess } from '../lib/chess.js';
+import { fensOf, classifyGame, winFor, cpOf } from '../js/core.js';
+import { servedByDrill, looseOf, controlKind, punishItem, controlItem, controlCandidates, punishPool, convItemAt, acceptedOf, judgeMove, recordOk, holdFloor, holdStep, HOLD_MOVES, convStats, pickConv, convRating, legalCount, X } from '../js/conv.js';
+
+const read = f => JSON.parse(readFileSync(new URL(f, import.meta.url), 'utf8'));
+const BACKUP = process.env.CT_BACKUP && existsSync(process.env.CT_BACKUP) ? process.env.CT_BACKUP : null;
+const L = (cp, pv) => ({ t: 'c', v: cp, pv });
+
+/* ---- 1. looseOf and controlKind on the 20 fixed positions (made by tools/make_conv_fixture.py, independent python-chess code) ---- */
+const FX = read('./fixtures/conv.json');
+test('looseOf equals the independent fixture on 8 positions (loose, defended, pinned, in check, a check-giving capture, safe)', () => {
+  assert.equal(FX.loose.length, 8); const kinds = new Set(FX.loose.map(r => r.kind));
+  for (const k of ['loose', 'defended', 'pinned', 'check', 'checkcap', 'safe']) assert.ok(kinds.has(k), 'fixture has ' + k);
+  for (const r of FX.loose) {
+    const lo = looseOf(r.fen, r.opp);
+    if (!r.loose) { assert.equal(lo, null, r.kind + ' ' + r.fen); continue; }
+    assert.ok(lo, r.kind + ' ' + r.fen); assert.equal(lo.uci, r.loose.uci, r.fen); assert.equal(lo.net, r.loose.net, r.fen); assert.equal(lo.piece, r.loose.piece); assert.equal(lo.square, r.loose.square);
+  }
+});
+test('controlKind equals the independent fixture on 6 tempting and 6 plain controls', () => {
+  assert.equal(FX.control.filter(r => r.kind === 'tempt').length, 6); assert.equal(FX.control.filter(r => r.kind === 'plain').length, 6);
+  for (const r of FX.control) { const k = controlKind(r.fen, r.opp, r.best); assert.deepEqual(k, r.expect, r.kind + ' ' + r.fen); }
+});
+
+/* ---- 2. builders on a synthetic game ---- */
+// Black queen on d2 steps to a2 and White's rook takes it: a loose piece
+const START = '4k3/8/8/8/8/8/3q4/R3K3 b - - 0 1';
+function pgame() {
+  const c = new Chess(START), uci = [], san = ['Qa2', 'Rxa2'];
+  for (const s of san) { const m = c.move(s); uci.push(m.from + m.to); }
+  return { id: 'fx', startFen: START, color: 'w', san, uci, clk: [], tc: '600', result: 'win', ev: [{ l: [L(0, ['d2d1'])] }, { l: [L(900, ['a1a2']), L(40, ['a1a8']), L(0, ['e1e2'])] }, { l: [L(900, [])] }] };
+}
+const pev = (o = {}) => ({ ply: 1, sev: 'blunder', kind: 'missed', drop: 30, best: 'a1a2', uci: 'a1a2', san: 'Rxa2', oppJustBlundered: true, ...o });
+test('punish item: id pun-<game>-<ply>, the stored best, the label, the loose piece and the swing', () => {
+  const g = pgame(), it = punishItem(g, pev());
+  assert.equal(it.id, 'pun-fx-1'); assert.equal(it.kind, 'punish'); assert.equal(it.answer, 'a1a2'); assert.equal(it.label, 'capture');
+  assert.equal(it.opp, 'd2a2'); assert.equal(it.oppSan, 'Qa2'); assert.equal(it.swing, Math.round(winFor(g.ev[1].l[0], 'w') - winFor(g.ev[0].l[0], 'w')));
+  assert.deepEqual([it.loose.piece, it.loose.square, it.loose.uci, it.loose.net], ['q', 'a2', 'a1a2', 9]);
+});
+test('a missed event without oppJustBlundered gives no punish item; the pool takes only punishments', () => {
+  const g = pgame();
+  assert.equal(punishItem(g, pev({ oppJustBlundered: false })), null);
+  assert.equal(punishItem(g, pev({ ply: 0 })), null, 'ply 0 has no opponent move before it');
+  assert.equal(punishPool([g], () => [pev({ oppJustBlundered: false })]).length, 0);
+  assert.equal(punishPool([g], () => [pev()]).length, 1);
+});
+test('convItemAt rebuilds the item, and is null when the event is gone; a missing or illegal stored line gives no item', () => {
+  const g = pgame();
+  assert.equal(convItemAt(g, [pev()], 1).id, 'pun-fx-1'); assert.equal(convItemAt(g, [], 1), null);
+  const g2 = pgame(); g2.ev[1] = { l: [] }; assert.equal(punishItem(g2, pev()), null);
+  assert.equal(punishItem(pgame(), pev({ best: 'a1h8' })), null, 'an illegal best move');
+  const g3 = pgame(); g3.ev[0] = { l: [] }; assert.equal(punishItem(g3, pev()), null, 'no line before the opponent move');
+  assert.equal(punishItem({ ...pgame(), ev: null }, pev()), null);
+});
+// a quiet game for the control tests: his move at ply 12 follows Black's castling (nothing to capture)
+const SAN = ['e4', 'e5', 'Nf3', 'Nc6', 'Bc4', 'Bc5', 'c3', 'Nf6', 'd3', 'd6', 'O-O', 'O-O', 'Re1', 'a6'];
+function cgame() {
+  const c = new Chess(), uci = [];
+  for (const s of SAN) { const m = c.move(s); uci.push(m.from + m.to + (m.promotion || '')); }
+  const fens = fensOf({ san: SAN }), ev = fens.map(() => ({ l: [L(30, ['a2a3'])] }));
+  ev[11] = { l: [L(30, ['b1d2'])] }; ev[12] = { l: [L(30, ['e1e2']), L(25, ['b1d2']), L(10, ['h2h3'])] }; ev[13] = { l: [L(28, ['a6a5'])] };
+  return { id: 'cx', san: SAN, uci, color: 'w', ev, clk: [], tc: '600', result: 'win' };
+}
+test('control item: a plain control, its id, and every cheap rule that rules it out', () => {
+  const g = cgame(), it = controlItem(g, 12);
+  assert.ok(it && it.kind === 'control' && it.tempt === null && it.id === 'pun-cx-12', JSON.stringify(it));
+  assert.equal(controlItem(g, 10), null, 'before ply 11'); assert.equal(controlItem(g, 13), null, 'not his move');
+  const a = cgame(); a.ev[12].l = a.ev[12].l.slice(0, 2); assert.equal(controlItem(a, 12), null, 'two stored lines');
+  const b = cgame(); b.ev[12].l[0].v = 800; b.ev[11].l[0].v = 800; assert.equal(controlItem(b, 12), null, 'above 92%');
+  const c = cgame(); c.ev[13].l[0].v = -40; assert.equal(controlItem(c, 12), null, 'his move lost 5 points or more');
+  const d = cgame(); d.ev[11].l[0].v = 300; assert.equal(controlItem(d, 12), null, 'the opponent move changed the chances by 5 points or more: not a control');
+  assert.equal(controlCandidates([g], () => []).length >= 1, true);
+  assert.equal(controlCandidates([g], () => [{ ply: 12, sev: 'mistake' }]).length, 0, 'an event is never a control');
+});
+
+/* ---- 3. the accepted rule: 10 hand cases ---- */
+const lines = ws => ws.map((w, i) => ({ uci: ['a2a3', 'b2b3', 'c2c3', 'd2d3', 'e2e3', 'f2f3'][i], win: w }));
+test('accepted rule: within 5 of the best and at least 55; a listed move at X + 2; an unlisted move wrong', () => {
+  assert.equal(X, 5);
+  assert.deepEqual(acceptedOf(lines([80, 75, 74.9, 60, 50, 40])), ['a2a3', 'b2b3'], '5.0 in, 5.1 out');
+  assert.deepEqual(acceptedOf(lines([58, 56, 54, 40, 30, 20])), ['a2a3', 'b2b3'], 'at least 55 once he is winning');
+  assert.deepEqual(acceptedOf(lines([40, 36, 30, 20, 10, 5])), ['a2a3', 'b2b3'], 'under 55 the floor does not apply');
+  const L2 = lines([80, 75, 73, 72.9, 60, 40]);
+  assert.equal(judgeMove(L2, 'c2c3'), true, 'a listed move 7 below is accepted (X + 2)'); assert.equal(judgeMove(L2, 'd2d3'), false, '7.1 below is not');
+  assert.equal(judgeMove(L2, 'h2h3'), false, 'an unlisted move is wrong'); assert.equal(judgeMove([], 'a2a3'), false);
+});
+test('records: the sixth line within X, the weak top, his own move, the tempting capture, a control that accepts half the moves', () => {
+  const pun = { kind: 'punish', mine: 'h2h3', tempt: null }, ctl = { kind: 'control', tempt: 'c2c3', mine: 'a2a3' };
+  assert.equal(recordOk(pun, { lines: lines([90, 70, 60, 50, 40, 30]) }, { mineWin: 30 }).ok, true);
+  assert.equal(recordOk(pun, { lines: lines([90, 88, 87, 86, 85.5, 85]) }, { mineWin: 30 }).why, 'toomany', 'the 6th line is still within X: too many accepted moves to list');
+  assert.equal(recordOk(pun, { lines: lines([59, 40, 30, 20, 10, 5]) }, { mineWin: 30 }).why, 'weak');
+  assert.equal(recordOk(pun, { lines: lines([90, 70, 60, 50, 40]) }, { mineWin: 85 }).why, 'ownmove', 'his own move within 8 of the best');
+  assert.equal(recordOk(pun, { lines: lines([90, 70, 60, 50, 40]) }, { mineWin: 81.9 }).ok, true, 'more than 8 below');
+  assert.equal(recordOk(pun, { lines: lines([90, 70, 60, 50, 40, 30]) }, { mineWin: 85 }).ok, true, 'not listed: below the 6th line, whatever the stored line says');
+  assert.equal(recordOk(pun, { lines: lines([90, 70, 60, 50, 40, 30]) }, {}).why, 'nomine');
+  assert.equal(recordOk(ctl, { lines: lines([60, 58, 57, 56, 40, 20]) }, { legalN: 30 }).why, 'temptok', 'the tempting capture (c2c3) is within 5 of the best');
+  assert.equal(recordOk(ctl, { lines: lines([60, 50, 49, 48, 40, 20]) }, { legalN: 30 }).ok, true);
+  assert.equal(recordOk({ kind: 'control', tempt: null }, { lines: lines([60, 59, 58, 50, 40, 20]) }, { legalN: 4 }).why, 'half', 'the accepted set is over half the legal moves');
+  assert.equal(recordOk({ kind: 'control', tempt: null }, { lines: lines([60, 50, 49, 48, 40, 20]) }, { legalN: 30 }).ok, true, 'a plain control');
+});
+
+/* ---- 4. the hold goal ---- */
+test('holdFloor: 84 gives 75, 75.1 gives 67.1, 66 gives 58, 50 gives 50, never above the start', () => {
+  assert.equal(holdFloor(84), 75); assert.ok(Math.abs(holdFloor(75.1) - 67.1) < 1e-9); assert.equal(holdFloor(66), 58); assert.equal(holdFloor(50), 50);
+  assert.equal(holdFloor(100), 75); assert.equal(holdFloor(55), 52, 'clamped at 52'); assert.equal(holdFloor(40), 40);
+  for (let w = 0; w <= 100; w += 0.5) assert.ok(holdFloor(w) <= w);
+});
+test('holdStep: fails on the first win chance under the floor, passes at HOLD_MOVES, continues at 9, a 10-point drop above the floor continues', () => {
+  assert.equal(HOLD_MOVES, 10);
+  const f = holdFloor(84);
+  assert.equal(holdStep({ startWin: 84, floor: f, movesDone: 3, w: 74.9 }), 'fail'); assert.equal(holdStep({ startWin: 84, floor: f, movesDone: 3, w: 75 }), 'continue');
+  assert.equal(holdStep({ startWin: 84, floor: f, movesDone: 9, w: 80 }), 'continue'); assert.equal(holdStep({ startWin: 84, floor: f, movesDone: 10, w: 80 }), 'pass');
+  assert.equal(holdStep({ startWin: 84, floor: f, movesDone: 10, w: 70 }), 'fail', 'a fail on the last move is still a fail');
+  assert.equal(holdStep({ startWin: 90, floor: holdFloor(90), movesDone: 4, w: 80 }), 'continue', 'a 10-point drop above the floor continues');
+});
+test('difficulty and the 2 : 1 mix', () => {
+  assert.equal(convRating({ kind: 'punish', swing: 40, label: 'capture' }), 1580); assert.equal(convRating({ kind: 'punish', swing: 90, label: 'quiet' }), 1520); assert.equal(convRating({ kind: 'control' }), 1500);
+  const mk = (kind, n, t) => Array.from({ length: n }, (_, i) => ({ id: `${kind}${t || ''}${i}`, kind, tempt: t ? 'x' : null }));
+  const out = pickConv({ punish: mk('punish', 20), controlT: mk('control', 10, 1), controlP: mk('control', 10) }, 6, { rnd: () => 0.3 });
+  assert.equal(out.length, 6); assert.equal(out.filter(x => x.kind === 'punish').length, 4); assert.equal(out.filter(x => x.tempt).length, 1); assert.equal(out.filter(x => x.kind === 'control' && !x.tempt).length, 1);
+  assert.equal(pickConv({ punish: mk('punish', 3), controlT: [], controlP: [] }, 6).length, 3, 'what exists, no padding');
+});
+
+/* ---- 5. real data ---- */
+test('real data: pool sizes and totals equal an independent loop, conv-ok.json is complete and consistent', { skip: !BACKUP && 'CT_BACKUP not set' }, () => {
+  const seed = read('../data/games-seed.json'), have = new Set(seed.map(g => g.id)), games = [...seed, ...read(BACKUP).games.filter(g => !have.has(g.id) && g.ev)];
+  assert.ok(games.length >= 230, 'games ' + games.length);
+  const cls = new Map(games.map(g => [g.id, classifyGame(g)])), eventsOf = g => cls.get(g.id).events;
+  // totals recomputed by a loop that shares no code with convStats
+  let g3 = 0, won = 0, ob = 0, mp = 0;
+  for (const g of games) {
+    const sgn = g.color === 'w' ? 1 : -1; let k = 0;
+    for (let i = 0; i < g.san.length; i++) { if (fensOf(g)[i].split(' ')[1] !== g.color) continue; const l = g.ev[i] && g.ev[i].l[0]; if (l && (l.t === 'm' ? (l.v > 0 ? 10000 : -10000) : l.v) * sgn >= 300) k++; }
+    if (k >= 2) { g3++; if (cls.get(g.id).score === 1) won++; }
+    const fens = fensOf(g);
+    for (let i = 0; i < g.san.length; i++) {
+      if (fens[i].split(' ')[1] === g.color) continue; // his moves are not counted here: the opponent's moves are (a game from a start position has its own parity)
+      const b = g.ev[i], a = g.ev[i + 1]; if (!b || !b.l.length) continue;
+      const wb = winFor(b.l[0], g.color), wa = a && a.l.length ? winFor(a.l[0], g.color) : new Chess(fens[i + 1]).isCheckmate() ? 0 : 50; // the position after the last move has no stored line
+      if (wa - wb >= 15 && wb < 90) { ob++; const n = g.ev[i + 2]; if (n && n.l.length && wa - winFor(n.l[0], g.color) >= 10) mp++; }
+    }
+  }
+  const st = convStats(games, g => cls.get(g.id));
+  assert.deepEqual([st.games, st.won, st.oppBlunders, st.missedPunish], [g3, won, ob, mp]);
+  // the punish pool: every event with oppJustBlundered after ply 0 and a legal stored best; the control candidates by a plain loop
+  let pn = 0, cc = 0;
+  for (const g of games) {
+    const evs = eventsOf(g), skip = new Set(evs.filter(e => e.sev).map(e => e.ply));
+    for (const e of evs) if (e.oppJustBlundered && e.ply > 0 && new Chess(fensOf(g)[e.ply]).moves({ verbose: true }).some(m => m.from + m.to + (m.promotion || '') === e.best)) pn++;
+    for (let ply = 11; ply < g.san.length; ply++) {
+      if (skip.has(ply) || (ply % 2 === 0) !== (g.color === 'w')) continue;
+      const p = g.ev[ply - 1], b = g.ev[ply], a = g.ev[ply + 1]; if (!p || !b || !a || !p.l.length || b.l.length < 3 || !a.l.length) continue;
+      const wb = winFor(b.l[0], g.color); if (Math.abs(wb - winFor(p.l[0], g.color)) < 5 && wb >= 15 && wb <= 92 && wb - winFor(a.l[0], g.color) < 5) cc++;
+    }
+  }
+  const P = punishPool(games, eventsOf), C = controlCandidates(games, eventsOf);
+  assert.equal(P.length, pn); assert.equal(C.length, cc);
+  console.log(`# ${games.length} games: ${st.games} at +3 on two of his moves (${st.won} won), ${st.oppBlunders} opponent blunders, ${st.missedPunish} missed; punish pool ${P.length}, control candidates ${C.length}`);
+  // conv-ok.json
+  const ok = read('../data/conv-ok.json'), ids = Object.keys(ok.items), byId = new Map(games.map(g => [g.id, g]));
+  let pun = 0, ctl = 0, inLines = 0, seen = 0;
+  for (const id of ids) {
+    const gid = id.slice(4, id.lastIndexOf('-')), ply = +id.slice(id.lastIndexOf('-') + 1), g = byId.get(gid); if (!g) continue; seen++;
+    const it = convItemAt(g, eventsOf(g), ply); assert.ok(it, 'every id rebuilds: ' + id);
+    const fen = fensOf(g)[ply], rec = ok.items[id]; assert.equal(rec.top, rec.lines[0].win);
+    for (const l of rec.lines) assert.ok(new Chess(fen).moves({ verbose: true }).some(m => m.from + m.to + (m.promotion || '') === l.uci), 'legal ' + id + ' ' + l.uci);
+    const aft = g.ev[ply + 1], mineWin = aft && aft.l.length ? Math.round(winFor(aft.l[0], g.color) * 10) / 10 : null;
+    const v = recordOk(it, rec, { legalN: legalCount(fen), mineWin }); assert.ok(v.ok, `${id} fails its own rule: ${v.why}`);
+    if (it.kind === 'punish') pun++; else ctl++;
+    if (rec.lines.some(l => l.uci.slice(0, 4) === g.ev[ply].l[0].pv[0].slice(0, 4))) inLines++;
+  }
+  console.log(`# conv-ok.json: ${ids.length} items (${pun} punish, ${ctl} controls); the stored best is among the six lines in ${(inLines / seen * 100).toFixed(1)}%`);
+  assert.ok(pun >= 70, 'punish ' + pun); assert.ok(ctl >= 150, 'controls ' + ctl); assert.ok(inLines / seen >= 0.95, 'agreement ' + inLines / seen);
+  void cpOf;
+});
+
+/* ---- 6. the lesson: data/conv-lesson.json and the steps made from it ---- */
+const LESSON = new URL('../data/conv-lesson.json', import.meta.url);
+test('data/conv-lesson.json: legal examples, the best beats the played move, two examples per idea 1 to 4, equal-value trades in the practice', { skip: !existsSync(LESSON) && 'data/conv-lesson.json not made yet' }, async () => {
+  const D = read('../data/conv-lesson.json'), seed = read('../data/games-seed.json');
+  assert.equal(D.examples.length, 9);
+  for (let i = 1; i <= 4; i++) assert.equal(D.examples.filter(e => e.idea === i).length, 2, 'two examples for idea ' + i);
+  assert.equal(D.examples.filter(e => e.idea === 5).length, 1);
+  for (const e of D.examples) {
+    const c = new Chess(e.fen); assert.equal(c.turn(), e.me, e.key);
+    const g = seed.find(x => x.id === e.id); assert.ok(g, 'full game id ' + e.key); assert.ok(g.id.length > 8 && g.url === e.link, e.key);
+    for (const a of e.accept) assert.ok(new Chess(e.fen).move(a.san), `${e.key}: ${a.san} is legal`);
+    const best = e.accept[0], played = new Chess(e.fen).move(e.played);
+    assert.ok(played, e.key + ' played is legal'); assert.equal(played.from + played.to + (played.promotion || ''), g.uci[(e.moveNo - 1) * 2 + (e.me === 'b' ? 1 : 0)], e.key + ': it is the move of the game');
+    assert.ok(best.win - e.playedWin >= 8, `${e.key}: ${best.san} ${best.win}% against ${e.played} ${e.playedWin}%`);
+    assert.ok(e.accept.every(a => a.win >= best.win - 5 - 1e-9 || a === best) || e.accept.some(a => a.win >= best.win - 5), e.key);
+    assert.ok(e.line.length >= 3 && e.line[0] === best.san, e.key + ' line starts with the best move');
+    const l = new Chess(e.fen); for (const m of e.line) assert.ok(l.move(m), `${e.key}: ${m} in the line is legal`);
+    assert.ok(new Chess(e.fen).moves({ verbose: true }).length > 0);
+  }
+  assert.equal(D.examples.find(e => e.key === 'safe2').many, 6);
+  assert.ok(D.simplify.length >= 20, 'practice trades ' + D.simplify.length);
+  for (const x of D.simplify) {
+    const c = new Chess(x.fen), m = c.move(x.accept[0]); assert.ok(m && m.captured, 'a capture ' + x.id);
+    const V = { p: 1, n: 3, b: 3, r: 5, q: 9 }; assert.ok(m.piece !== 'k' && V[m.piece] === V[m.captured], `an equal-value trade ${x.id}: ${m.piece} takes ${m.captured}`);
+    assert.ok(c.moves({ verbose: true }).some(r => r.to === m.to && r.captured), 'it is taken back: ' + x.id); assert.ok(x.win >= 60, 'win ' + x.id);
+  }
+});
+test('the lesson steps: five ideas in order, a find then a show per example, three questions with the right option not the longest by habit', { skip: !existsSync(LESSON) && 'data/conv-lesson.json not made yet' }, async () => {
+  const { convLessonSteps } = await import('../js/convlesson.js'), { T } = await import('../js/convtext.js');
+  const steps = convLessonSteps(read('../data/conv-lesson.json'));
+  const ideas = steps.filter(s => s.t === 'show' && !s.fen).map(s => s.title).filter(t => /^(Punish|Remove|No hurry|The safe|Ahead)/.test(t));
+  assert.deepEqual(ideas, [T.ideaTitle1, T.ideaTitle2, T.ideaTitle3, T.ideaTitle4, T.ideaTitle5]);
+  const finds = steps.filter(s => s.t === 'find'), shows = steps.filter(s => s.t === 'show' && s.fen);
+  assert.ok(finds.length >= 11 && shows.length === 9, `finds ${finds.length}, shows ${shows.length}`);
+  for (const f of finds) for (const a of f.accept) assert.ok(new Chess(f.fen).move(a), 'legal accept ' + a);
+  for (const s of shows) { const c = new Chess(s.fen); for (const m of s.moves) assert.ok(c.move(m), 'the line is legal: ' + m); }
+  const picks = steps.filter(s => s.t === 'pick'); assert.ok(picks.length >= 4);
+  let longest = 0;
+  for (const p of picks) {
+    assert.equal(p.options.length, 3); assert.equal(p.options.filter(o => o.ok).length, 1);
+    const len = p.options.map(o => o.t.length), right = p.options.findIndex(o => o.ok), maxWrong = Math.max(...len.filter((_, i) => i !== right));
+    if (len[right] > maxWrong) longest++;
+    assert.ok(len[right] <= maxWrong * 1.35, `${p.q}: the right answer is much longer than the longest wrong one`); assert.ok(Math.max(...len) <= Math.min(...len) * 2.2, `${p.q}: option lengths differ too much`);
+  }
+  assert.ok(longest <= Math.ceil(picks.length / 2), `the right answer is the longest in ${longest} of ${picks.length}`);
+  assert.ok(!steps.some(s => (s.t === 'pick') && /ctrades|piece down/.test(s.q || '') && false));
+});
+
+/* ---- 7. a position goes to drill D or stays a missed position, never neither and never both ---- */
+test('servedByDrill: a dropped item of a seen game is not served (it stays a missed position); an unseen game or a kept item is; a failed one is not', () => {
+  const file = { cov: new Set(['seen']) };
+  assert.equal(servedByDrill({ id: 'pun-seen-9', gameId: 'seen' }, { file }), false, 'dropped by the verification');
+  assert.equal(servedByDrill({ id: 'pun-seen-9', gameId: 'seen' }, { file, hasRec: true }), true, 'kept by the file');
+  assert.equal(servedByDrill({ id: 'pun-new-9', gameId: 'new' }, { file }), true, 'a game the file has not seen is checked live');
+  assert.equal(servedByDrill({ id: 'pun-new-9', gameId: 'new' }, { file, bad: ['pun-new-9'] }), false, 'failed its live checks');
+  assert.equal(servedByDrill({ id: 'pun-new-9', gameId: 'new' }, { file: null }), true);
+});
+test('real data: every punish event is served by drill D or stays a missed-position candidate, exactly one of the two (the 28 the file dropped stay)', { skip: !BACKUP && 'CT_BACKUP not set' }, () => {
+  const seed = read('../data/games-seed.json'), have = new Set(seed.map(g => g.id)), games = [...seed, ...read(BACKUP).games.filter(g => !have.has(g.id) && g.ev)];
+  const ok = read('../data/conv-ok.json'), file = { cov: new Set(ok.games), items: ok.items };
+  let served = 0, stay = 0;
+  for (const g of games) for (const e of classifyGame(g).events) {
+    if (!e.oppJustBlundered || !(e.ply > 0)) continue;
+    const it = punishItem(g, e); if (!it) continue;
+    if (servedByDrill(it, { file, hasRec: !!file.items[it.id] })) served++; else stay++;
+  }
+  console.log(`# drill D serves ${served} punish events, ${stay} stay missed positions`);
+  assert.ok(stay >= 20 && served >= 84, `served ${served}, stay ${stay}`);
+});

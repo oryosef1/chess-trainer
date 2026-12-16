@@ -175,3 +175,21 @@ test('Hebrew for the plan: the sentences Today makes (as masked by i18n.js) all 
   const miss = made.filter(s => !DICT_OK.has(s)).map(s => mask(s.trim()).t).filter(t => !HE[t]);
   assert.deepEqual(miss, []);
 });
+
+test('drill D in Your games (docs/specs/2026-12-16-converting.md): unrevGames = 6 shows the planned pun minutes and the games rows after it; the 30-minute day hides them', () => {
+  assert.equal(START_PACE.pun, 60); assert.equal(START_PACE.convlesson, 900);
+  const games = lesson => [{ id: 'loss', kind: 'review', n: 1, urgent: true, first: true }, { id: 'convlesson', kind: 'convlesson', n: lesson ? 1 : 0 }, { id: 'pun', kind: 'pun', n: 6 }, { id: 'punnew', kind: 'pun', n: 4 },
+    { id: 'games', kind: 'review', n: 6 }, { id: 'pos', kind: 'position', n: 5 }, { id: 'reply', kind: 'reply', n: 10 }];
+  const p = plan({ hours: 5, queues: { ...small(), games: games(false) } }), b = by(p, 'games'), e = id => b.entries.find(x => x.id === id);
+  assert.deepEqual(b.entries.map(x => x.id), ['loss', 'convlesson', 'pun', 'punnew', 'games', 'pos', 'reply'], 'the queue order of the games block');
+  assert.equal(e('pun').planned + e('punnew').planned, 10, 'the 10 drill items are planned'); assert.equal(Math.round(e('pun').minutes + e('punnew').minutes), 10, 'about 10 minutes');
+  assert.equal(e('loss').planned, 1); assert.equal(b.minutes, 60);
+  assert.equal(e('games').planned, 4, 'about 4 games get reviewed instead of 5: ' + JSON.stringify(b.entries.map(x => [x.id, x.planned])));
+  assert.equal(e('games').over, 2, 'the rest show as planned of due'); assert.equal(e('pos').planned, 0); assert.equal(e('reply').planned, 0);
+  // the lesson row comes before the drill rows and costs 15 minutes
+  const p2 = plan({ hours: 5, queues: { ...small(), games: games(true) } }), e2 = id => by(p2, 'games').entries.find(x => x.id === id);
+  assert.equal(e2('convlesson').planned, 1); assert.ok(e2('pun').planned >= 1);
+  // the 30-minute day: the rows are hidden (only must-dos and opening cards stay)
+  const p3 = plan({ hours: 0.5, queues: { ...small(), games: games(true) } });
+  assert.equal(by(p3, 'games').minutes, 0); assert.equal(by(p3, 'games').entries.length, 0);
+});

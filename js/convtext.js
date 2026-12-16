@@ -1,0 +1,131 @@
+// Every sentence of "Finishing a won game" Step A (docs/specs/2026-12-16-converting.md): a finite set, each with Hebrew in js/i18n-he-conv.js.
+// The facts come from the board (js/see.js, js/conv.js) and from stored or cached engine lines; no gain is claimed that a line does not show.
+// tests/conv-he.test.mjs checks that every sentence of allSamples() has Hebrew.
+import { PIECE_NAME } from './core.js';
+
+const name = p => PIECE_NAME[p] || 'piece';
+const amount = n => n >= 9 ? "a queen's worth of material" : n >= 5 ? "a rook's worth of material" : n >= 3 ? 'a piece' : n >= 2 ? 'two pawns' : 'a pawn';
+
+export const T = {
+  // drill D
+  drillD: 'Punish his mistake', drillDsub: 'When he slips, find the punishment', drillDnew: n => `Punish his mistake: ${n} new`, drillDdue: n => `Punish his mistake: ${n} due`,
+  rating: r => `Drill rating ${r}`,
+  want: san => `He just played ${san}. Is there a punishment? Find it, or tap Nothing to punish.`,
+  nothingBtn: 'Nothing to punish', checking: 'Checking…', checkingSub: 'The engine is looking at this position.',
+  rightPunish: san => `Yes, ${san} punishes it.`, rightOther: san => `Yes, ${san} punishes it too.`, bestWas: san => `The engine's first choice was ${san}.`,
+  rightNothing: 'Right: there was nothing to punish.', rightSound: san => `Right: there was nothing to punish, and ${san} is a sound move.`,
+  wrongNothing: 'Not this time: there was a punishment.', wrongMove: san => `${san} is not the punishment.`, wrongWeak: san => `${san} is clearly worse than the best moves here.`,
+  wrongTempt: san => `${san} is the tempting capture, and it is not the move.`,
+  answerIs: san => `The punishment: ${san}.`,
+  looseFree: (piece, sq, san) => `His last move left the ${name(piece)} on ${sq} loose: ${san} wins it.`,
+  looseHalf: (piece, sq, san, net) => `His last move lets you win material on ${sq}: ${san} comes out ${net} point${net === 1 ? '' : 's'} ahead in the exchange.`,
+  isCapture: san => `The punishment is a capture: ${san}. After his mistake, look at your captures.`,
+  isCheck: san => `The punishment is a check: ${san}. After his mistake, look at your checks first.`,
+  isQuiet: san => `The punishment is a quiet move: ${san}. Not every punishment is a capture or a check.`,
+  lineWins: (line, n) => `The line ${line} wins ${amount(n)}.`,
+  yourMove: (san, a, b) => `In the game you played ${san}: your chances fell from ${a}% to ${b}%.`,
+  yourMoveNow: (san, a, b) => `${san} drops your chances from ${a}% to ${b}%.`,
+  temptHead: san => `${san} looks tempting, but it does not pay: the exchange comes out even or behind.`,
+  temptCost: (san, a, b) => `${san} would drop your chances from ${a}% to ${b}%.`,
+  temptCostLow: (san, a, b) => `${san} would drop your chances from ${a}% to ${b}% or lower.`,
+  notMistake: (a, b) => `His last move was not a mistake: your chances stayed about the same, ${a}% before it and ${b}% after.`,
+  bestHere: san => `Your best move here was ${san}.`, bestLine: 'The best line is on the board. Step through it with the arrows.',
+  comesBack: 'This one comes back at the end of the session.',
+  nothingYet: 'Nothing to practise yet', needGames: 'Import your games first: this drill uses positions from your own games.',
+  noneLeft: 'Nothing is due right now. New positions come back on their own schedule.',
+  rightOf: (r, n) => `${r} of ${n} right`, ratingMove: (r, d) => `Drill rating ${r} (${d >= 0 ? '+' : '-'}${Math.abs(d)}).`,
+  askEvery: 'When his last move was a mistake, ask first what it left loose or open: your checks, then your captures, then threats against the piece he just moved.',
+  done: 'Done', another: n => `Another ${n}`, next: 'Next', practise: 'Practise: Punish his mistake',
+  skipped: 'This position could not be checked in time, so it is skipped for now.',
+  // the weak spot and Today
+  weak: 'You miss his mistakes', weakWhy: (n, g) => `${n} times in your last ${g} games he made a mistake and you did not punish it.`,
+  weakLabel: 'Punish his mistake: his blunders in your games', weakUnit: 'positions from your games',
+  lesson: 'Finishing a won game', lessonSub: 'Punish mistakes, stop counterplay, win safely', lessonTrack: 'Converting', lessonRow: 'Lesson: Finishing a won game',
+  // the game review
+  looseLine: (piece, sq, san) => `His last move left the ${name(piece)} on ${sq} loose: ${san} wins it.`,
+  looseLineHalf: (piece, sq, san, net) => `His last move lets you win material on ${sq}: ${san} comes out ${net} point${net === 1 ? '' : 's'} ahead in the exchange.`,
+  finds: 'Punish his mistake finds it.',
+  // the hold goal
+  holdTitle: 'Hold the won position', holdTile: 'Hold the won position',
+  holdHero: 'Each position is from your games: you were clearly better, then the game slipped away. Keep your advantage for 10 moves without dropping below your floor.',
+  holdRule: 'Play your best moves, and keep your chances above the floor after every move.', holdWas: n => `You were +${n} here in the game.`,
+  holdNote: (start, floor) => `You start at ${start}%. Keep your chances at ${floor}% or more for 10 of your moves. There is no takeback.`,
+  holdMove: (k, floor) => `Move ${k} of 10 above your floor of ${floor}%.`,
+  holdFail: (w, floor, san) => `Your chances fell to ${w}%, below your floor of ${floor}%. Your last move was ${san}.`,
+  holdPass: 'You kept the win for 10 moves. This position counts as converted.',
+  holdMore: 'Keep playing to finish it', holdMoreNote: 'Reach +6 or mate within 40 moves, and stay above your floor.',
+  holdEndWin: 'You finished it.', holdEndLost: floor => `Your chances fell below your floor of ${floor}%.`,
+  holdLimit: 'Forty moves and still not finished. The position stays converted.',
+  holdPrompt: 'Keep the win', holdUnit: 'position from your games',
+  rookHero: 'Half of all endings have rooks on the board. Keep the win in the good ones, and hold the bad ones against full-strength Stockfish.',
+  rookConvert: 'Keep the win for 10 moves', rookHold: 'Hold the rook ending',
+  rookNote: 'You are better. Keep your advantage for 10 moves without dropping below your floor.',
+  convertHero: 'Finish what you started',
+  convertText: 'Each position is from your games: you were clearly better, then the game slipped away. Keep the win for 10 moves: your chances must stay above a floor after every move. Then you may play on to finish it.',
+  convertTitle: 'Hold the won position', convertSub: 'Keep the win for 10 moves',
+  // the lesson
+  ideaTitle1: 'Punish the blunder', idea1a: 'When his last move was a mistake, ask first what it left loose or open.', idea1b: 'Look at your checks, then your captures, then threats against the piece he just moved, before any plan.',
+  ideaTitle2: 'Remove his counterplay first', idea2a: 'Before you grab something, ask what he would play if it were his move: a check, a capture, a back-rank trick.', idea2b: 'If he has one, stop it first.',
+  ideaTitle3: 'No hurry: improve, then strike', idea3a: 'When you are winning, the best move is usually quiet.', idea3b: 'Do not push or grab just because you can.',
+  ideaTitle4: 'The safe win over the brilliant one', idea4a: 'When many moves win, pick the one with the fewest ways to go wrong.', idea4b: 'A plain move that keeps everything guarded beats a clever one that needs luck.',
+  ideaTitle5: 'Ahead: trade pieces, not pawns', idea5a: 'When you are ahead, trade pieces, not pawns. With fewer pieces left your extra material counts for more.', idea5b: 'Before the last trade, count out the ending with only kings and pawns left: it is often decided by one tempo.',
+  exTitle: (i, n) => `Example ${i} of ${n}`,
+  exFrom: (moveNo, me) => `From your game, move ${moveNo}. You are ${me === 'w' ? 'White' : 'Black'}.`,
+  exFind: 'Find the move that keeps the win.', exFindPunish: oppSan => `He just played ${oppSan}. Find the punishment.`,
+  exRefute: (san, line) => `After ${san} the engine's line is ${line}.`,
+    exBest: (san, w) => `${san} keeps your chances at ${w}%.`, exPlayed: (san, w) => `In the game you played ${san}, and your chances fell to ${w}%.`,
+  exHint: 'Look at what his last move left loose, and what he threatens.',
+  exNote: {
+    trade1: 'You are in check and can take his rook two ways, with the rook or with the king. Only one keeps the win.',
+    counter1: 'Rxa2 takes a pawn, but it takes your rook off the back rank, and Re8+ comes with check.',
+    counter2: 'He threatens Qxb2 along the long diagonal, and Nc3 blocks it.',
+    quiet1: 'Bc4 is a quiet move: it attacks his rook on d5.',
+    quiet2: 'Na6 is a quiet move: it clears b8, so your rook on d8 faces his rook on a8.',
+    safe1: 'Rff7 puts both rooks on the seventh rank, but the back rank is the problem.',
+    pawns1: 'After the trade only kings and pawns are left, and your king wins both his queenside pawns.',
+  },
+  exAfter: 'The line on the board', exMany: n => `${n} different moves keep your chances above 90%.`,
+  q1: 'His last move was a blunder. What do you look at first?', q1a: 'What it left loose or open', q1b: 'The plan I had before his move', q1c: 'Which pawn move to make next',
+  q1a_why: 'Yes. A blunder usually leaves something loose or open: check your checks, then captures, then threats.', q1b_why: 'Your plan can wait. First see what his mistake gives you.', q1c_why: 'A pawn move can wait. His mistake may give you something better right now.',
+  q2: 'You are winning. Which move is usually best?', q2a: 'A quiet, safe move', q2b: 'The most forcing move I can find', q2c: 'A pawn push towards queening',
+  q2a_why: 'Yes. When you are winning, the best move is usually quiet: stop his counterplay and keep everything guarded.', q2b_why: 'Forcing is not always safe. Check what he can do after it.', q2c_why: 'Pushing without a check of his replies often lets the win slip away.',
+  q3: 'Two moves both win. Which do you pick?', q3a: 'The one with the fewest risks', q3b: 'The most brilliant one, if it works', q3c: 'The one that wins fastest on paper',
+  q3a_why: 'Yes. The win is the same, so take the safer road.', q3b_why: 'A brilliant move that needs luck only gives him chances.', q3c_why: 'Fast on paper can be risky. A safe win is still a win.',
+  sum1: 'After his mistake: your checks, your captures, threats against the piece he moved.', sum2: 'Ask what he would play if it were his move, and stop it.',
+  sum3: 'When you are winning, play quiet, safe moves, and trade pieces, not pawns.', sum4: 'Practise it in "Punish his mistake" in My games.',
+  // the practice trades
+  simplifyAsk: 'You are ahead. Which trade makes the win easier?',
+};
+
+// one sample of every sentence, for the Hebrew coverage test
+export function allSamples() {
+  const out = [];
+  const add = (...a) => out.push(...a);
+  for (const [k, v] of Object.entries(T)) {
+    if (typeof v === 'string') { add(v); continue; }
+    if (typeof v === 'object') { add(...Object.values(v)); continue; }
+    switch (k) {
+      case 'drillDnew': case 'drillDdue': case 'another': add(v(6)); break;
+      case 'rating': add(v(1400)); break;
+      case 'want': case 'rightPunish': case 'rightOther': case 'bestWas': case 'rightSound': case 'wrongMove': case 'wrongWeak': case 'wrongTempt': case 'answerIs': case 'isCapture': case 'isCheck': case 'isQuiet': case 'temptHead': case 'bestHere': case 'exFindPunish': add(v('Nxd4')); break;
+      case 'looseFree': case 'looseLine': for (const p of ['p', 'n', 'b', 'r', 'q']) add(v(p, 'd4', 'Bxd4')); break;
+      case 'looseHalf': case 'looseLineHalf': add(v('n', 'd4', 'exd4', 1), v('n', 'd4', 'exd4', 2)); break;
+      case 'lineWins': for (const n of [1, 2, 3, 5, 9]) add(v('Bxd4 exd4 Qxd4', n)); break;
+      case 'yourMove': case 'yourMoveNow': case 'temptCost': case 'temptCostLow': add(v('Bg4', 92, 25)); break;
+      case 'notMistake': case 'holdNote': case 'holdMove': add(v(84, 75)); break;
+      case 'rightOf': add(v(3, 10)); break;
+      case 'ratingMove': add(v(1412, 12), v(1388, -12)); break;
+      case 'weakWhy': add(v(5, 40)); break;
+      case 'holdWas': add(v('5.4')); break;
+      case 'holdFail': add(v(58, 67, 'Qh4')); break;
+      case 'holdEndLost': add(v(67)); break;
+      case 'exTitle': add(v(1, 2)); break;
+      case 'exFrom': add(v(18, 'w'), v(18, 'b')); break;
+      case 'exBest': case 'exPlayed': add(v('Bxd4', 92)); break;
+      case 'exRefute': add(v('Rff7', 'c1=R+ Rf1 Rxf1#')); break;
+      case 'exMany': add(v(6)); break;
+      default: throw new Error('allSamples: no sample for ' + k);
+    }
+  }
+  return out;
+}

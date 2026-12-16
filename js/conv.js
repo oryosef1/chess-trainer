@@ -1,0 +1,231 @@
+// Finishing a won game, Step A (docs/specs/2026-12-16-converting.md): the pure builders of drill D "Punish his mistake" and the "hold" goal.
+// No DOM; chess.js, core.js, see.js and bc.js only. An item is one of his moves from a stored game (position and lines are re-read from the game).
+// Which answers count is decided by one rule over the six engine lines of the position before his move (data/conv-ok.json, or one live search).
+import { Chess } from '../lib/chess.js';
+import { fensOf, winFor, cpOf } from './core.js';
+import { swapOf } from './see.js';
+import { replyLabel } from './bc.js';
+
+export const HOLD_MOVES = 10;            // the hold goal: this many of his moves above the floor
+export const X = 5;                      // an answer is accepted within X win-chance points of the best move
+export const MIN_WIN = 55;               // ... and at least this (once he is winning)
+export const convId = (gameId, ply) => `pun-${gameId}-${ply}`;
+const val = { p: 1, n: 3, b: 3, r: 5, q: 9, k: 0 }, ORD = { p: 1, n: 2, b: 3, r: 4, q: 5, k: 6 };
+const legal = (fen, u) => { try { new Chess(fen).move({ from: u.slice(0, 2), to: u.slice(2, 4), promotion: u[4] || 'q' }); return true; } catch (e) { return false; } };
+const clamp = (x, a, b) => Math.max(a, Math.min(b, x));
+
+/* ---------- the hold goal (pure) ---------- */
+// The floor of the hold goal: 8 points below where he started, but never under 52 nor over 75, and never above the start itself.
+export const holdFloor = w => Math.min(w, clamp(w - 8, 52, 75));
+// One look at the position after his move: w = his win chance after the opponent's best reply search. -> 'continue' | 'pass' | 'fail'
+export function holdStep({ startWin, floor, movesDone, w }) {
+  void startWin;
+  if (w < floor) return 'fail';
+  return movesDone >= HOLD_MOVES ? 'pass' : 'continue';
+}
+
+/* ---------- the loose piece ---------- */
+// The piece the opponent just moved (to-square of oppUci) is loose when the side to move in `fen` has a legal capture of it that comes out
+// ahead in the exchange (swapOf net 1 or more). In check, or when the swap cannot be valued (promotion, en passant, a capture that gives check): not loose.
+// -> { piece, square, uci, net, san } or null. When several captures win: `preferUci` (the best move of the position) if it is one of them, else the one that wins most (the cheapest piece first).
+export function looseOf(fen, oppUci, preferUci = null) {
+  let c; try { c = new Chess(fen); } catch (e) { return null; }
+  if (!oppUci || c.inCheck()) return null;
+  const sq = oppUci.slice(2, 4), target = c.get(sq);
+  if (!target || target.color === c.turn() || target.type === 'k') return null;
+  let best = null;
+  for (const m of c.moves({ verbose: true })) {
+    if (m.to !== sq || !m.captured) continue;
+    const u = m.from + m.to + (m.promotion || ''), S = swapOf(fen, u);
+    if (!S || S.net < 1) continue;
+    // the capture that wins most; ties: the cheapest capturer, then the lower from-square
+    const key = [preferUci && u.slice(0, 4) === preferUci.slice(0, 4) ? -99 : -S.net, ORD[m.piece], m.from];
+    if (!best || key[0] < best.key[0] || (key[0] === best.key[0] && (key[1] < best.key[1] || (key[1] === best.key[1] && key[2] < best.key[2])))) best = { piece: target.type, square: sq, uci: u, net: S.net, san: m.san, key };
+  }
+  if (best) delete best.key;
+  return best;
+}
+// Does drill D serve this punish item? file = data/conv-ok.json ({ cov: Set of game ids it has seen, items }) or null; bad = ids that failed live checks twice;
+// hasRec = a cached record exists. An item of a game the file has seen but did not write was dropped by the verification; any other item is checked live, once.
+export function servedByDrill(it, { file = null, bad = [], hasRec = false } = {}) {
+  if (bad.includes(it.id)) return false;
+  return hasRec || !(file && file.cov && file.cov.has(it.gameId));
+}
+// does the capture win the piece outright (the exchange nets at least its value)?
+export const looseFree = lo => lo.net >= (val[lo.piece] || 99);
+// the legal captures of the piece the opponent just moved: [{ uci, san }]
+export function capturesOfMoved(fen, oppUci) {
+  let c; try { c = new Chess(fen); } catch (e) { return []; }
+  const sq = oppUci.slice(2, 4);
+  return c.moves({ verbose: true }).filter(m => m.to === sq && m.captured).map(m => ({ uci: m.from + m.to + (m.promotion || ''), san: m.san }));
+}
+
+/* ---------- items ---------- */
+// A punish item for event `e` of game `g`: the opponent's last move was a mistake and the stored best move punishes it. null otherwise.
+export function punishItem(g, e) {
+  if (!e || !e.oppJustBlundered || !(e.ply > 0) || !e.best || !g.ev || !g.ev[e.ply] || !g.ev[e.ply].l.length || !g.ev[e.ply - 1] || !g.ev[e.ply - 1].l.length) return null;
+  const fens = fensOf(g), me = g.color;
+  if (fens[e.ply].split(' ')[1] !== me || !legal(fens[e.ply], e.best)) return null;
+  const opp = g.uci[e.ply - 1], label = replyLabel(fens[e.ply], e.best);
+  if (!label) return null;
+  const swing = Math.round(winFor(g.ev[e.ply].l[0], me) - winFor(g.ev[e.ply - 1].l[0], me));
+  return { id: convId(g.id, e.ply), kind: 'punish', gameId: g.id, ply: e.ply, answer: e.best, opp, oppSan: g.san[e.ply - 1], mine: g.uci[e.ply], san: g.san[e.ply], swing, label, loose: looseOf(fens[e.ply], opp, e.best) };
+}
+
+// His moves that may make a control (cheap tests only; controlItem is the exact test): his move at ply 11 or later with three stored lines, the opponent's
+// last move no blunder, 15 to 92 percent, and his move lost under 5 points. -> [{ g, ply }]
+export function controlCandidates(games, eventsOf) {
+  const out = [];
+  for (const g of games) {
+    if (!g.ev || !g.ev.length || !g.san) continue;
+    const skip = new Set((eventsOf(g) || []).filter(e => e.sev).map(e => e.ply)), me = g.color;
+    for (let ply = 11; ply < g.san.length; ply++) {
+      if (skip.has(ply) || ((ply % 2 === 0) !== (me === 'w') && !g.startFen)) continue;
+      const p = g.ev[ply - 1], b = g.ev[ply], a = g.ev[ply + 1];
+      if (!p || !b || !a || !p.l.length || b.l.length < 3 || !a.l.length || !b.l[0].pv || !b.l[0].pv.length) continue;
+      const wb = winFor(b.l[0], me), wp = winFor(p.l[0], me), wa = winFor(a.l[0], me);
+      if (Math.abs(wb - wp) < 5 && wb >= 15 && wb <= 92 && wb - wa < 5) out.push({ g, ply });
+    }
+  }
+  return out;
+}
+// What kind of control a position is, from the position alone: { tempt: null } plain (nothing to capture of the piece the opponent just moved), { tempt: uci }
+// tempting (a legal capture of it exists, is not the stored best, and its swap comes out even or behind), or null (in check; the piece really is loose;
+// the capture is the best move; a swap that cannot be valued).
+export function controlKind(fen, oppUci, bestUci) {
+  let c; try { c = new Chess(fen); } catch (e) { return null; }
+  if (c.inCheck()) return null;
+  const caps = capturesOfMoved(fen, oppUci);
+  if (!caps.length) return { tempt: null };
+  if (caps.some(x => same(x.uci, bestUci))) return null;
+  let tempt = null;
+  for (const x of caps) {
+    const S = swapOf(fen, x.uci);
+    if (!S) continue;                                  // cannot be valued: not a clean temptation
+    if (S.net >= 1) return null;                        // the piece really is loose: this is a punishment, not a control
+    if (!tempt || S.net > tempt.net) tempt = { uci: x.uci, net: S.net };
+  }
+  return tempt ? { tempt: tempt.uci } : null;
+}
+// A control item for his move at `ply`, or null.
+export function controlItem(g, ply) {
+  if (!g.ev || !g.san || ply < 11 || ply >= g.san.length) return null;
+  const p = g.ev[ply - 1], b = g.ev[ply], a = g.ev[ply + 1], me = g.color;
+  if (!p || !b || !a || !p.l.length || b.l.length < 3 || !a.l.length || !b.l[0].pv || !b.l[0].pv.length) return null;
+  const fens = fensOf(g), fen = fens[ply];
+  if (fen.split(' ')[1] !== me) return null;
+  const wb = winFor(b.l[0], me), wp = winFor(p.l[0], me), wa = winFor(a.l[0], me);
+  if (!(Math.abs(wb - wp) < 5 && wb >= 15 && wb <= 92 && wb - wa < 5)) return null;
+  const k = controlKind(fen, g.uci[ply - 1], b.l[0].pv[0]);
+  if (!k) return null;
+  return { id: convId(g.id, ply), kind: 'control', gameId: g.id, ply, answer: null, opp: g.uci[ply - 1], oppSan: g.san[ply - 1], mine: g.uci[ply], san: g.san[ply], swing: 0, label: null, loose: null, tempt: k.tempt };
+}
+
+// The punish items of these games (cheap). eventsOf(g) -> the classified events of g.
+export function punishPool(games, eventsOf) {
+  const out = [];
+  for (const g of games) { if (!g.ev || !g.ev.length) continue; for (const e of eventsOf(g) || []) { const it = punishItem(g, e); if (it) out.push(it); } }
+  return out;
+}
+// Rebuild the item for a stored id (gameId + ply) from the game and its events. null if it no longer qualifies.
+export function convItemAt(g, events, ply) {
+  const e = (events || []).find(x => x.ply === ply);
+  if (e) return e.oppJustBlundered ? punishItem(g, e) : null;
+  return controlItem(g, ply);
+}
+export const idPly = id => +id.slice(id.lastIndexOf('-') + 1);
+export const idGame = id => id.slice(4, id.lastIndexOf('-'));
+
+/* ---------- the accepted rule: one rule ---------- */
+// lines: [{ uci, win }] the engine's lines for him in the position before his move, best first (win = his win chance, 0-100).
+// The accepted set: within X of the best and at least MIN_WIN (the floor only matters once he is winning).
+export function acceptedOf(lines, x = X) {
+  if (!lines || !lines.length) return [];
+  const top = lines[0].win;
+  return lines.filter(l => l.win >= top - x - 1e-9 && (top < MIN_WIN || l.win >= MIN_WIN)).map(l => l.uci);
+}
+const same = (a, b) => a.slice(0, 4) === b.slice(0, 4);
+// Is `uci` an accepted answer? Judged against the same cached lines, never against a different search: a listed move within X + 2 of the top;
+// a move that is not listed is worse than the last line, and an item whose last line is still within X of the top is never written, so it is wrong.
+export function judgeMove(lines, uci) {
+  if (!lines || !lines.length) return false;
+  const top = lines[0].win, l = lines.find(x => same(x.uci, uci));
+  if (!l) return false;
+  return l.win >= top - (X + 2) - 1e-9 && (top < MIN_WIN || l.win >= MIN_WIN);
+}
+// Does the record qualify as a question? -> { ok: true } | { ok: false, why }. rec = { top, lines }; legalN = the number of legal moves (controls only).
+// Punish: top 60 or more, his own move more than 8 below the top (his move's win from the lines, else `mineWin` = from the stored line after it),
+// a 6th line (when six exist) more than X below the top. Control: the tempting capture more than X below the top (listed, or the last line when
+// it is not listed), the accepted set at most half of the legal moves.
+export function recordOk(it, rec, { legalN = null, mineWin = null } = {}) {
+  const lines = rec && rec.lines;
+  if (!lines || !lines.length) return { ok: false, why: 'nolines' };
+  const top = lines[0].win, six = lines.length >= 6 ? lines[5] : null;
+  if (six && six.win >= top - X - 1e-9) return { ok: false, why: 'toomany' };
+  const acc = acceptedOf(lines);
+  if (!acc.length) return { ok: false, why: 'noaccept' };
+  if (it.kind === 'punish') {
+    if (top < 60) return { ok: false, why: 'weak' };
+    const m = lines.find(l => same(l.uci, it.mine));
+    const w = m ? m.win : mineWin == null ? null : Math.min(mineWin, six ? six.win : mineWin); // not listed: below the last line, and the stored line after his move says how far
+    if (w == null) return { ok: false, why: 'nomine' };
+    if (top - w <= 8) return { ok: false, why: 'ownmove' };
+    return { ok: true };
+  }
+  if (it.tempt) {
+    const t = lines.find(l => same(l.uci, it.tempt)), w = t ? t.win : (six ? six.win : null);
+    if (w == null) return { ok: false, why: 'notempt' };
+    if (top - w <= X || acc.some(u => same(u, it.tempt))) return { ok: false, why: 'temptok' };
+  }
+  if (legalN != null && acc.length * 2 > legalN) return { ok: false, why: 'half' };
+  return { ok: true };
+}
+export const legalCount = fen => { try { return new Chess(fen).moves().length; } catch (e) { return 0; } };
+
+/* ---------- what to say about an item (facts only; the sentences are in js/convtext.js) ---------- */
+// rec = the cached lines. -> { bestUci, answerSan?, ... } is built in the app from these numbers; here only the win numbers and the demo line.
+export function convNumbers(g, it, rec) {
+  const me = g.color, lines = rec.lines, top = lines[0].win;
+  const m = lines.find(l => same(l.uci, it.mine));
+  let before = top, after;
+  if (m) after = m.win;
+  else { // not listed: the stored lines say what his move led to
+    const sa = g.ev[it.ply + 1] && g.ev[it.ply + 1].l.length ? winFor(g.ev[it.ply + 1].l[0], me) : null;
+    before = winFor(g.ev[it.ply].l[0], me); after = sa;
+  }
+  const t = it.tempt ? lines.find(l => same(l.uci, it.tempt)) : null;
+  return { top, before: Math.round(before), after: after == null ? null : Math.round(after), tempt: t ? { win: Math.round(t.win), exact: true } : (it.tempt && lines.length >= 6 ? { win: Math.round(lines[5].win), exact: false } : null) };
+}
+
+/* ---------- difficulty and rating ---------- */
+// How hard an item is, as a rating: a bigger swing is easier to see; a quiet best move is harder; a control is 1500.
+export const convRating = it => it.kind === 'punish' ? Math.round(1900 - 8 * Math.min(Number.isFinite(it.swing) ? it.swing : 0, 60) + (it.label === 'quiet' ? 100 : 0)) : 1500;
+
+// Pick up to n items: 2 punish : 1 control, the controls half tempting and half plain (one of each in a session of 6); what exists, no padding.
+// `taken` ids are never picked. pools = { punish: [item], controlT: [item], controlP: [item] }.
+export function pickConv(pools, n, { rnd = Math.random, taken = new Set() } = {}) {
+  const sh = a => { const x = a.slice(); for (let i = x.length - 1; i > 0; i--) { const j = Math.floor(rnd() * (i + 1)); [x[i], x[j]] = [x[j], x[i]]; } return x; };
+  const P = sh(pools.punish.filter(x => !taken.has(x.id))), T = sh(pools.controlT.filter(x => !taken.has(x.id))), L = sh(pools.controlP.filter(x => !taken.has(x.id)));
+  const nc = Math.min(Math.round(n / 3), T.length + L.length), np = n - nc, wantT = Math.ceil(nc / 2), wantP = nc - wantT;
+  let ct = T.slice(0, wantT), cp = L.slice(0, wantP);
+  if (ct.length < wantT) cp = L.slice(0, nc - ct.length); else if (cp.length < wantP) ct = T.slice(0, nc - cp.length);
+  return sh([...P.slice(0, np), ...ct, ...cp]);
+}
+
+/* ---------- evidence totals (tools and tests) ---------- */
+// His games at +3 or better on two of his moves, how they ended, and the opponent's blunders and his missed punishments (as classifyGame counts them).
+export function convStats(games, clsOf) {
+  let n = 0, won = 0, lost = 0, drawn = 0, oppBlunders = 0, missedPunish = 0;
+  for (const g of games) {
+    const c = clsOf(g); if (!g.ev || !c) continue;
+    oppBlunders += c.oppBlunders || 0; missedPunish += c.missedPunish || 0;
+    let k = 0;
+    for (let i = 0; i < g.san.length; i++) {
+      if (!g.ev[i] || !g.ev[i].l.length || ((i % 2 === 0) !== (g.color === 'w') && !g.startFen)) continue;
+      const cp = cpOf(g.ev[i].l[0]) * (g.color === 'w' ? 1 : -1);
+      if (cp >= 300) k++;
+    }
+    if (k >= 2) { n++; if (c.score === 1) won++; else if (c.score === 0) lost++; else drawn++; }
+  }
+  return { games: n, won, lost, drawn, oppBlunders, missedPunish };
+}

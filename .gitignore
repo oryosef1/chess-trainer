@@ -1,3 +1,5 @@
 node_modules/
 e2e/shots/
 __pycache__/
+tools/.conv-*
+tools/.conv-lesson-partial.json
