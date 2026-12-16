@@ -36,6 +36,14 @@ Hebrew for a tree lives in `js/i18n-he-<tree>.js`, wired in `js/i18n-he.js`. New
 `e2e/` serves the repo on a free localhost port and opens `?dev` (memory mode, no sign-in; Firebase still loads from gstatic, so it needs network).
 On `?dev` the "Bring over your progress" card (Today) and the backup input (Settings) load a backup into memory (`loadBackupMemory` in `js/app.js`, `importBackupMemory` in `js/store.js`); in `db` mode they work as before. Screenshots go to `e2e/shots/` (ignored). Helpers (`launch`, `openApp`, `loadBackup`, `errors`, `noHorizontalScroll`, `shot`, `hebrewSweep`) are in `e2e/helpers.mjs`.
 
+Calculation and blunder checks (Part 3, module 1, `docs/specs/2026-12-16-calculation.md`):
+
+    node --test tests/forcing.test.mjs tests/bc.test.mjs tests/calc-he.test.mjs         # forcingMoves vs python-chess, the drill A builder (CT_BACKUP adds the real-data count), Hebrew for every sentence
+    ~/chess-trainer-tools/.venv/bin/python tools/make_forcing_fixture.py                # rebuilds tests/fixtures/forcing.json
+    CT_BACKUP=~/Downloads/chess-trainer-backup-2026-12-15.json node e2e/calc.mjs        # lesson, drill A (right, wrong, safe on a blunder), drill B, checklist, warm-up, review line; CT_ONLY=phone-en,computer-he picks variants; CT_E2E=calc,smoke does the same for `npm run e2e`
+
+`js/forcing.js` (checks and captures), `js/bc.js` (drill A items, pure), `js/bctext.js` (every sentence, one finite sentence each; Hebrew in `js/i18n-he-calc.js`). Drill A items are deck kind `bc` (`bc-<gameId>-<ply>`); the drill rating is `S.meta.calcDrill`. `__ct.bcCounts()` returns `{ due, blunders, safeCandidates, pool }` (the safe count is an upper bound until each candidate is tested).
+
 Lessons and Hebrew (fixes lane B):
 
     ~/chess-trainer-tools/.venv/bin/python tools/check_endgames.py --tb     # Stockfish depth 30 (and the Lichess tablebase): for each replaced endgame position the taught move holds/wins and every other legal move does not
