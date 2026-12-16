@@ -148,14 +148,17 @@ export async function fixb({ url, browser }) {
     check(`B2 ${dev}: the right answer is not always first`, new Set(orders.map(o => o.indexOf(right))).size > 1, JSON.stringify(orders.map(o => o.indexOf(right))));
 
     // B3: lesson headers: his own games say so, master games say which game
-    await go(page, 'lesson-openfiles', 900); await (await page.$('#start')).click(); await page.waitForTimeout(800);
     const heads = [];
-    for (let k = 0; k < 8; k++) {
-      const h = await page.evaluate(() => ({ sub: document.querySelector('.topbar small')?.textContent || '', prompt: document.querySelector('.prompt')?.textContent || '' }));
-      heads.push(h);
-      if (h.sub.startsWith('From a master game:') && !(await page.$('[data-shot-master]'))) { await page.evaluate(() => document.body.setAttribute('data-shot-master', '1')); await shot(page, `lesson-master-header-${dev}`); }
-      let moved = 0; for (let q = 0; q < 3 && !(await page.$('#nx')); q++) { await tryMove(page, q * 5 + 1); await page.waitForTimeout(900); moved++; }
-      const nx = await page.$('#nx'); if (!nx) break; await nx.click(); await page.waitForTimeout(700);
+    for (const lesson of ['openfiles', 'outposts', 'seventh', 'chains', 'breaks', 'isolated', 'storms']) {   // until a master position with a year has been seen and photographed
+      if (heads.length >= 8 && await page.$('[data-shot-master]')) break;
+      await go(page, 'lesson-' + lesson, 900); await (await page.$('#start')).click(); await page.waitForTimeout(800);
+      for (let k = 0; k < 8; k++) {
+        const h = await page.evaluate(() => ({ sub: document.querySelector('.topbar small')?.textContent || '', prompt: document.querySelector('.prompt')?.textContent || '' }));
+        heads.push(h);
+        if (h.sub.startsWith('From a master game:') && /, \d{4}$/.test(h.sub) && !(await page.$('[data-shot-master]'))) { await page.evaluate(() => document.body.setAttribute('data-shot-master', '1')); await shot(page, `lesson-master-header-${dev}`); }
+        for (let q = 0; q < 3 && !(await page.$('#nx')); q++) { await tryMove(page, q * 5 + 1); await page.waitForTimeout(900); }
+        const nx = await page.$('#nx'); if (!nx) break; await nx.click(); await page.waitForTimeout(700);
+      }
     }
     const master = heads.filter(h => !/^Your game against/.test(h.prompt)), own = heads.filter(h => /^Your game against/.test(h.prompt));
     check(`B3 ${dev}: positions seen (${master.length} master, ${own.length} his own)`, heads.length >= 5 && master.length > 0, JSON.stringify(heads.map(h => h.prompt.slice(0, 30))));
@@ -178,7 +181,7 @@ export async function fixb({ url, browser }) {
   }
 
   // B6: Hebrew reads right to left; the sweep finds no English on the lesson, endgame, review and game-review screens
-  for (const phone of [true, false]) {
+  if (!process.env.CT_SKIP_HEBREW) for (const phone of [true, false]) {   // CT_SKIP_HEBREW=1 skips this (the long part)
     const dev = phone ? 'phone' : 'computer';
     const { page, close } = await launch({ phone, lang: 'he', baseURL: url, browser });
     const errs = errors(page);
