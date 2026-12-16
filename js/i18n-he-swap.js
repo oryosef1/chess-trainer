@@ -2,6 +2,14 @@
 // The sentences are in js/swaptext.js; tests/swap-he.test.mjs checks that each one has Hebrew here.
 export const HE_SWAP = {
   'Count the swap': 'לספור את ההחלפה',
+  'Even trade, edge gone': 'החלפה שווה, היתרון נעלם',
+  'Miscounted capture': 'אכילה שנספרה לא נכון',
+  'Miscounted captures': 'אכילות שנספרו לא נכון',
+  'Trades that cost your edge': 'החלפות שעלו ביתרון שלך',
+  'takes where the swap loses material': 'אוכל במקום שבו ההחלפה מפסידה חומר',
+  'You take where the swap loses material': 'אתה אוכל במקום שבו ההחלפה מפסידה חומר',
+  'makes an even trade that gives the edge away': 'עושה החלפה שווה שמוותרת על היתרון',
+  'You make an even trade that gives your edge away': 'אתה עושה החלפה שווה שמוותרת על היתרון שלך',
   '+⟦0⟧ XP · count the swap': '+⟦0⟧ נק׳ ניסיון · ספירת החלפה',
   'What a trade really costs, before you take': 'מה החלפה באמת עולה, לפני שאוכלים',
   'Count the swap: ⟦0⟧ new': 'לספור את ההחלפה: ⟦0⟧ חדשים',
