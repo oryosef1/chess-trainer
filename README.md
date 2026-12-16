@@ -21,3 +21,13 @@ Needs Stockfish (`brew install stockfish`) and python-chess (`python3 -m venv ~/
     node tools/he_missing.mjs js/dragon.js DRPIECES                                     # English with no Hebrew yet (keys as js/i18n.js looks them up)
 
 Hebrew for a tree lives in `js/i18n-he-<tree>.js`, wired in `js/i18n-he.js`. New files also go in the `SHELL` list of `sw.js` (and bump `V`).
+
+## Tests
+
+    npm install                                  # playwright 1.64.1 (Chromium comes from ~/Library/Caches/ms-playwright, or: npx playwright install chromium)
+    npm test                                     # unit tests (node --test tests/*.test.mjs): the five opening trees, legality, Hebrew coverage
+    npm run e2e                                  # Playwright smoke: every route, phone and computer, English and Hebrew (about 2 minutes)
+    CT_BACKUP=~/Downloads/chess-trainer-backup-2026-12-15.json npm run e2e    # the same again after loading a backup
+
+`e2e/` serves the repo on a free localhost port and opens `?dev` (memory mode, no sign-in; Firebase still loads from gstatic, so it needs network).
+On `?dev` the "Bring over your progress" card (Today) and the backup input (Settings) load a backup into memory (`loadBackupMemory` in `js/app.js`, `importBackupMemory` in `js/store.js`); in `db` mode they work as before. Screenshots go to `e2e/shots/` (ignored). Helpers (`launch`, `openApp`, `loadBackup`, `errors`, `noHorizontalScroll`, `shot`, `hebrewSweep`) are in `e2e/helpers.mjs`.

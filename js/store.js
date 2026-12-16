@@ -158,6 +158,17 @@ export async function importBackup(data, onStep) {
   await fb.bulkSet(root + '/deck', deck, n => step(n)); done += deck.length;
   await base.set(clean({ ...(data.meta || {}), movedIn: Date.now() }));
 }
+// dev only (localhost ?dev, memory mode): put a backup into the in-memory store, so a page can load it without Firestore
+export function importBackupMemory(data) {
+  if (mode === 'db') throw new Error('Memory mode only');
+  const clean = o => JSON.parse(JSON.stringify({ ...o, v: SCHEMA }));
+  mem = { meta: clean({ ...(data.meta || {}), movedIn: Date.now() }), games: {}, reviews: {}, deck: {} };
+  for (const g of data.games || []) mem.games[g.id] = clean(g);
+  for (const r of Object.values(data.reviews || {})) mem.reviews[r.id] = clean(r);
+  for (const d of Object.values(data.deck || {})) mem.deck[d.id] = clean(d);
+  ready = true;
+  return { meta: JSON.parse(JSON.stringify(mem.meta)), games: Object.values(mem.games).map(x => JSON.parse(JSON.stringify(x))), reviews: Object.values(mem.reviews), deck: Object.values(mem.deck) };
+}
 export const signOut = () => fb.signOut();
 export const signIn = () => fb.signIn();
 export const finishRedirect = () => fb.finishRedirect();

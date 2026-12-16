@@ -176,12 +176,37 @@ function backupPicker(el, after) {
     let data; try { data = JSON.parse(await f.text()); } catch (e) { $('#bkm').className = 'msg bad'; $('#bkm').textContent = "That file isn't a backup from Chess trainer."; return; }
     if (!data.meta) { $('#bkm').className = 'msg bad'; $('#bkm').textContent = "That file isn't a backup from Chess trainer."; return; }
     $('#bkf').disabled = true; $('#bkm').className = 'msg';
+    if (store.storageMode() !== 'db') { // localhost ?dev: no database, so fill the memory and re-render (nothing is saved)
+      try { await loadBackupMemory(data); $('#bkm').className = 'msg ok'; $('#bkm').textContent = 'Loaded into memory.'; if (after) after(); route(); }
+      catch (e) { $('#bkf').disabled = false; $('#bkm').className = 'msg bad'; $('#bkm').textContent = 'It did not work: ' + (e.code || e.message); }
+      return;
+    }
     try {
       await store.importBackup(data, (k, n) => { $('#bkm').textContent = `Bringing over your progress: ${k} of ${n}…`; });
       $('#bkm').className = 'msg ok'; $('#bkm').textContent = 'Done. Opening your progress…';
       setTimeout(() => { if (after) after(); location.reload(); }, 900);
     } catch (e) { $('#bkf').disabled = false; $('#bkm').className = 'msg bad'; $('#bkm').textContent = 'It did not work: ' + (e.code || e.message); }
   };
+}
+// Memory mode (localhost ?dev): load a backup into the store's memory and the app state S, as loadSaved + decideUser would after a real import.
+async function loadBackupMemory(data) {
+  const all = store.importBackupMemory(data);
+  S.meta = all.meta;
+  for (const g of S.games.filter(x => S.imported.has(x.id))) { delete S.byId[g.id]; delete S.byRid[g.rid]; delete S.cls[g.id]; }
+  S.games = S.games.filter(x => !S.imported.has(x.id)); S.imported = new Set();
+  for (const g of all.games) {
+    if (S.byId[g.id]) continue;
+    addGame(g, g.clsv === CLSV ? g.cls : undefined); S.imported.add(g.id);
+  }
+  S.reviews = {}; for (const r of all.reviews) S.reviews[r.id] = r;
+  S.deck = {}; for (const d of all.deck) S.deck[d.id] = d;
+  USER = (S.meta.ccUser || OWNER).toLowerCase();
+  applyRep();
+  if (SEEDS[USER] && !S.seedCount) await loadSeed();
+  S.games.sort((a, b) => b.end - a.end);
+  if (!SEEDS[USER]) S.seedCount = 0;
+  pruneDeck();
+  window.__backupLoaded = { games: all.games.length, deck: all.deck.length, reviews: all.reviews.length, at: Date.now() }; // for the e2e tests
 }
 // First visit by someone new: ask for their Chess.com username, so imports pick their side of each game.
 function setupScreen() {
