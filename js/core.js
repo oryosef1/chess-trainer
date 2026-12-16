@@ -8,6 +8,15 @@ export const CLSV = 2;
 export const VAL = { p: 1, n: 3, b: 3, r: 5, q: 9, k: 0 };
 export const PIECE_NAME = { p: 'pawn', n: 'knight', b: 'bishop', r: 'rook', q: 'queen', k: 'king' };
 
+/* ---------- which games come in ---------- */
+// The one filter for import and sync. tc is the PGN TimeControl ("600", "180+2", "1/86400"); mode 'rapid' keeps a base of 600 s and more,
+// 'blitz' also keeps 180 s and more. Bullet and daily games never come in.
+export function wantGame(tc, mode = 'rapid') {
+  const base = parseInt(tc, 10);
+  if (!(base >= 180) || /\//.test(String(tc))) return false;
+  return base >= 600 || mode === 'blitz';
+}
+
 /* ---------- evaluations ---------- */
 // A line is {t:'c'|'m', v: number (white POV), pv: [uci...]}.
 export function cpOf(line) {
