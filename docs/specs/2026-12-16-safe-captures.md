@@ -1,6 +1,6 @@
 # Safe captures and counting trades (Part 3, module 2)
 
-For Or's review. Starts after module 1 (docs/specs/2026-12-16-calculation.md) has merged: it reuses `js/srs.js`,
+Approved by Or on 2026-12-16 ("Go"). Starts after module 1 (docs/specs/2026-12-16-calculation.md) has merged: it reuses `js/srs.js`,
 `js/courses.js`, `js/plan.js` and the shape of the `bc` drill. Evidence: his 229 games lose 45.5 of 118 points to loose
 pieces and miscounted trades (92 blunders), 60 of them trades. The old lesson `safetake` teaches "more attackers
 usually works"; 56 of its 338 items (17%) show counts that contradict the verdict, e.g.
