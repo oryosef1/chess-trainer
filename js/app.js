@@ -3,7 +3,7 @@ import { Board } from './board.js';
 import * as store from './store.js';
 import * as engine from './engine.js';
 import * as TB from './tb.js';
-import { classifyGame, recheckPlies, fensOf, goodMoves, uciToSan, pvToSan, winFor, resultScore, KINDS, nullMoveFen, PIECE_NAME, pvLoss, evalText } from './core.js';
+import { classifyGame, recheckPlies, fensOf, goodMoves, uciToSan, pvToSan, winFor, resultScore, KINDS, nullMoveFen, PIECE_NAME, pvLoss, evalText, attacksFrom, CLSV } from './core.js';
 import { narrate, explain, explainBetter, lessBest } from './explain.js';
 import { PIECES } from './caro.js';
 import { WPIECES, WORDER } from './white.js';
@@ -20,14 +20,17 @@ import * as CD from './cards.js';
 import * as PL from './plan.js';
 window.__appStarted = true;
 // step-by-step lessons go right after the Fundamentals, so they come up early
-{ const at = LESSONS.findIndex(L => L.track !== 'Fundamentals'); LESSONS.splice(at < 0 ? LESSONS.length : at, 0, ...COURSES.map(c => ({ ...c, kind: 'course', idea: [c.intro] })), { id: 'bcheck', track: T.lessonTrack, name: T.lesson, kind: 'course', idea: [T.lessonIdea], steps: [], practice: 'bcdrill', build: true }); }
+{ const at = LESSONS.findIndex(L => L.track !== 'Fundamentals'); LESSONS.splice(at < 0 ? LESSONS.length : at, 0, ...COURSES.map(c => ({ ...c, kind: 'course', idea: [c.intro] })), { id: 'bcheck', track: T.lessonTrack, name: T.lesson, kind: 'course', idea: [T.lessonIdea], steps: [], practice: 'bcdrill', build: true }, { id: 'swap', track: ST.lessonTrack, name: ST.lesson, kind: 'course', idea: [ST.idea1a], steps: [], practice: 'swapdrill', build: true, calc: true }); }
 import { initI18n, setLang, getLang } from './i18n.js';
 // Hebrew reads right to left: the page direction follows the language (the rtl class in index.html styles the screens)
 const applyDir = () => { document.documentElement.dir = getLang() === 'he' ? 'rtl' : 'ltr'; };
 import { nextStep } from './srs.js';
 import { forcingMoves, forcingPairs } from './forcing.js';
-import { bcId, blunderItem, blunderPool, safeCandidates, safeItem, itemAt, bcFacts, itemRating, drillRate, bcConsequence, amountWords, temptStored } from './bc.js';
+import { bcActive, bcToRetire, bcId, blunderItem, blunderPool, safeCandidates, safeItem, itemAt, bcFacts, itemRating, drillRate, bcConsequence, amountWords, temptStored } from './bc.js';
 import { T } from './bctext.js';
+import { swapOf } from './see.js';
+import { swapId, staticId, gameItem, staticItem, itemAt as swapItemAt, swapChips, swapRating, swapCandidates, pickItems, playoutNew, playoutMoves, playoutPlay, playoutStop, playoutRight, needsTakeKeep, takeKeepAnswer, swapFacts } from './swap.js';
+import { T as ST, swapSteps, swapExplain } from './swaptext.js';
 
 // Whose games these are: the Chess.com username, kept in the saved data. The owner's own games ship with the app.
 const OWNER = 'oryosef2030';
@@ -50,6 +53,8 @@ const mmss = s => { s = Math.round(s); return `${Math.floor(s / 60)}:${String(s 
 export const VILLAINS = {
   hung: { name: 'Hanging pieces', what: 'leaves a piece where it can be taken', you: 'You leave a piece where it can be taken' },
   ignored: { name: 'Ignored threats', what: "doesn't answer a piece that is already attacked", you: "You don't save a piece that is already attacked" },
+  miscount: { name: 'Miscounted captures', what: 'takes where the swap loses material', you: 'You take where the swap loses material' },
+  trade: { name: 'Trades that cost your edge', what: 'makes an even trade that gives the edge away', you: 'You make an even trade that gives your edge away' },
   tactic: { name: 'Walking into tactics', what: 'walks into a fork, check or mating attack', you: 'You walk into a fork, check or mating attack' },
   missed: { name: 'Missed wins', what: "misses a win of material or doesn't punish a blunder", you: "You miss a win of material, or don't punish his blunder" },
   slip: { name: 'Won games that slipped', what: 'lets a winning position slip', you: 'You let a winning position slip' },
@@ -127,7 +132,6 @@ const moveSound = mv => (mv && mv.captured ? sfx.capture : sfx.move)();
 
 /* ---------------- loading ---------------- */
 // Bump when core.js classification changes, so stored results get recomputed.
-const CLSV = 1;
 async function load() {
   // the stored games and the saved progress load at the same time
   const mode = await store.open();
@@ -156,7 +160,7 @@ async function loadSeed() {
       if (g.deep && !have.deep) { have.ev = g.ev; have.deep = g.deep; S.cls[have.id] = classifyGame(have); store.put('games', have.id, { ...have, cls: S.cls[have.id], clsv: CLSV }).catch(() => {}); }
       continue;
     }
-    addGame(g, g.cls);
+    addGame(g, g.clsv === CLSV ? g.cls : undefined);
   }
   S.games.sort((a, b) => b.end - a.end);
 }
@@ -264,10 +268,11 @@ async function loadSaved() {
 // The database holds at most 25,000 documents. Missed puzzles pile up, so once the deck is big,
 // drop the ones you have solved several times in a row and not seen for a month (up to 400 a visit).
 function pruneDeck() {
+  swapMig();
   const items = Object.values(S.deck);
   if (items.length < 12000) return;
   const old = Date.now() - 30 * DAY;
-  const drop = items.filter(x => ((x.kind === 'puz' || x.kind === 'calc' || x.kind === 'bc') && x.step >= 2 && (x.last || 0) < old) || ((x.kind === 'ref' || x.kind === 'trd') && x.step >= 4 && (x.last || 0) < old)).slice(0, 150);
+  const drop = items.filter(x => ((x.kind === 'puz' || x.kind === 'calc' || x.kind === 'bc' || x.kind === 'swap') && x.step >= 2 && (x.last || 0) < old) || ((x.kind === 'ref' || x.kind === 'trd') && x.step >= 4 && (x.last || 0) < old)).slice(0, 150);
   for (const x of drop) { delete S.deck[x.id]; store.remove('deck', x.id).catch(() => {}); }
 }
 // Re-check a game's key moments with a deep search (see recheckPlies in core.js), round after round,
@@ -464,7 +469,7 @@ function route() {
   inSession = null; paceStop(0);
   cleanup();
   const h = location.hash.replace('#', '') || (S.meta.introDone ? 'today' : 'intro-1');
-  const TAB = { analysis: 'train', bcdrill: 'train', bforce: 'train', lessons: 'train', lesson: 'train', caroline: 'openings', spar: 'openings', tr: 'train', vision: 'train', blind: 'train', week: 'me', rush: 'train', rookend: 'train', models: 'train', model: 'train', dtree: 'openings', dline: 'openings', dragon: 'openings', dragonline: 'openings', grtree: 'openings', grline: 'openings', trades: 'train', refute: 'train', convert: 'train', whiteline: 'openings', white: 'openings', play: 'train', endgames: 'train', eg: 'train', deck: 'train', boss: 'train', caro: 'openings', tactics: 'train', patterns: 'train', calc: 'train', trophies: 'me', fix: 'games', game: 'games', import: 'games', villains: 'me', progress: 'me', settings: 'me', surprise: 'openings', scout: 'openings', warmup: 'today', intro: 'today' };
+  const TAB = { analysis: 'train', bcdrill: 'train', swapdrill: 'train', bforce: 'train', lessons: 'train', lesson: 'train', caroline: 'openings', spar: 'openings', tr: 'train', vision: 'train', blind: 'train', week: 'me', rush: 'train', rookend: 'train', models: 'train', model: 'train', dtree: 'openings', dline: 'openings', dragon: 'openings', dragonline: 'openings', grtree: 'openings', grline: 'openings', trades: 'train', refute: 'train', convert: 'train', whiteline: 'openings', white: 'openings', play: 'train', endgames: 'train', eg: 'train', deck: 'train', boss: 'train', caro: 'openings', tactics: 'train', patterns: 'train', calc: 'train', trophies: 'me', fix: 'games', game: 'games', import: 'games', villains: 'me', progress: 'me', settings: 'me', surprise: 'openings', scout: 'openings', warmup: 'today', intro: 'today' };
   const tab = TAB[h.split('-')[0]] || h.split('-')[0];
   if (['today', 'train', 'openings', 'games', 'me'].includes(h)) { S.lastPage = h; S.fromPlan = false; }
   document.body.classList.toggle('norep', !hasRep());
@@ -472,7 +477,7 @@ function route() {
   for (const a of document.querySelectorAll('.tabs a')) if (a.hasAttribute('aria-current')) a.setAttribute('aria-current', 'page');
   const [name, ...args] = h.split('-');
   if (NEW_FEATURES.includes(name) && !(S.meta.seenFeat || []).includes(name)) { S.meta.seenFeat = [...(S.meta.seenFeat || []), name]; saveMeta(); }
-  const views = { analysis: vAnalysis, lessons: vLessons, lesson: vLesson, caroline: vCaroLine, spar: vSpar, vision: vVision, blind: vBlind, week: vWeek, bcdrill: vBcDrill, bforce: vBForce, rush: vRush, rookend: vRookEnd, models: vModels, model: vModel, dtree: vDTree, dline: vWhiteLine, dragon: () => vTree(TREES.dragon), dragonline: vWhiteLine, grtree: () => vTree(TREES.gr), grline: vWhiteLine, trades: vTrades, refute: vRefute, convert: vConvert, whiteline: vWhiteLine, white: vWhite, play: vPlay, endgames: vEndgames, eg: vEg, calc: (id) => calcSession(5, id || null), me: vProgress, settings: vSettings, surprise: vSurprise, scout: vScout, warmup: vWarmup, tactics: vTrain, tr: vGroup, openings: vOpenings, patterns: vPatterns, today: vToday, intro: vIntro, games: vGames, game: vGame, fix: vFix, train: vTrain, deck: vDeck, boss: vBoss, caro: vCaro, villains: vVillains, trophies: vTrophies, progress: vProgress, import: vImport };
+  const views = { analysis: vAnalysis, lessons: vLessons, lesson: vLesson, caroline: vCaroLine, spar: vSpar, vision: vVision, blind: vBlind, week: vWeek, bcdrill: vBcDrill, swapdrill: vSwapDrill, bforce: vBForce, rush: vRush, rookend: vRookEnd, models: vModels, model: vModel, dtree: vDTree, dline: vWhiteLine, dragon: () => vTree(TREES.dragon), dragonline: vWhiteLine, grtree: () => vTree(TREES.gr), grline: vWhiteLine, trades: vTrades, refute: vRefute, convert: vConvert, whiteline: vWhiteLine, white: vWhite, play: vPlay, endgames: vEndgames, eg: vEg, calc: (id) => calcSession(5, id || null), me: vProgress, settings: vSettings, surprise: vSurprise, scout: vScout, warmup: vWarmup, tactics: vTrain, tr: vGroup, openings: vOpenings, patterns: vPatterns, today: vToday, intro: vIntro, games: vGames, game: vGame, fix: vFix, train: vTrain, deck: vDeck, boss: vBoss, caro: vCaro, villains: vVillains, trophies: vTrophies, progress: vProgress, import: vImport };
   if (!hasRep() && ['caro', 'white', 'dtree', 'caroline', 'whiteline', 'dline', 'dragon', 'dragonline', 'grtree', 'grline', 'spar', 'surprise'].includes(name)) vNoRep();
   else if (['dragon', 'dragonline', 'grtree', 'grline', 'dtree', 'dline'].includes(name) && TREES[name.startsWith('dragon') ? 'dragon' : name.startsWith('gr') ? 'gr' : 'd'].off) go('openings');
   else (views[name] || vToday)(...args);
@@ -516,13 +521,13 @@ const PLAN_INFO = {
   play: { t: 'Play', g: 'play', why: 'Use it in a real game against the coach.' },
 };
 // where a weekly weak spot belongs: [block, kind of work, items per unit of its target]
-const MUST_AT = { missed: ['games', 'position', 1], hung: ['games', 'position', 1], ignored: ['games', 'position', 1], tactic: ['tactics', 'puzzle', 1], endgame: ['endgames', 'endgame', 1], slip: ['games', 'position', 3], fast: ['calc', 'calc', 1], clock: ['tactics', 'puzzle', 3], op: ['openings', 'card', 8] };
+const MUST_AT = { miscount: ['calc', 'swap', 1], missed: ['games', 'position', 1], hung: ['games', 'position', 1], ignored: ['games', 'position', 1], tactic: ['tactics', 'puzzle', 1], endgame: ['endgames', 'endgame', 1], slip: ['games', 'position', 3], fast: ['calc', 'calc', 1], clock: ['tactics', 'puzzle', 3], op: ['openings', 'card', 8] };
 // Calculation drill A ("bc"): its due items are counted here, in the Calculation block (cheap: no position is rebuilt)
-const bcDueCount = () => dueItems('bc').filter(d => S.byId[d.gameId]).length;
+const bcDueCount = () => dueItems('bc').filter(d => bcActive(d) && S.byId[d.gameId]).length;
 // one new drill A session a day (10 items) while unseen items remain: from cheap data (the pool size is cached in S.meta after its first build)
 function bcNewCount() {
   if (!S.games.length || daily().bcNew) return 0;
-  const c = S.meta.bcPoolN, seen = Object.values(S.deck).filter(x => x.kind === 'bc').length;
+  const c = S.meta.bcPoolN, seen = Object.values(S.deck).filter(x => x.kind === 'bc' && bcActive(x)).length;
   return c == null ? 10 : Math.max(0, Math.min(10, c - seen));
 }
 const bcLessonOpen = () => !!S.games.length && !S.deck['l-bcheck'];
@@ -550,7 +555,7 @@ function vToday() {
   const lsD = lessonDue(), lsPick = lsD[0] || lessonNext(), egD = egDue(), egPick = egD[0] || egNext();
   const queues = {
     openings: [...(hasRep() ? [{ id: 'cards', kind: 'card', n: oD, act: 'cards' }] : []), { id: 'sur', kind: 'card', n: sd, urgent: true, href: '#surprise' }, ...(hasRep() ? [{ id: 'new', kind: 'newmove', n: newT ? newLeft : 0, href: newT ? '#' + newT.route : '' }] : [])],
-    calc: [{ id: 'calc', kind: 'calc', n: dueItems('calc').length, act: 'calc' }, { id: 'bc', kind: 'bc', n: bcDueCount(), act: 'bc' }, { id: 'bclesson', kind: 'calc', n: bcLessonOpen() ? 1 : 0, href: '#lesson-bcheck' }, { id: 'bcnew', kind: 'bc', n: bcNewCount(), act: 'bcnew' }, { id: 'calcnew', kind: 'calc', open: true, act: 'calc' }],
+    calc: [{ id: 'calc', kind: 'calc', n: dueItems('calc').length, act: 'calc' }, { id: 'bc', kind: 'bc', n: bcDueCount(), act: 'bc' }, { id: 'bclesson', kind: 'calc', n: bcLessonOpen() ? 1 : 0, href: '#lesson-bcheck' }, { id: 'bcnew', kind: 'bc', n: bcNewCount(), act: 'bcnew' }, { id: 'swaplesson', kind: 'calc', n: swapLessonOpen() ? 1 : 0, href: '#lesson-swap' }, { id: 'swap', kind: 'swap', n: swapDueCount(), act: 'swap' }, { id: 'swapnew', kind: 'swap', n: swapNewCount(), act: 'swapnew' }, { id: 'calcnew', kind: 'calc', open: true, act: 'calc' }],
     tactics: [{ id: 'missed', kind: 'missed', n: pd, act: 'rev' }, { id: 'weak', kind: 'puzzle', n: v && !must.some(m => m.key === v.k) ? Math.max(0, 20 - pz) : 0, act: 'vil' }, { id: 'rating', kind: 'puzzle', open: true, act: 'puz' }],
     games: [{ id: 'loss', kind: 'review', n: unrev ? 1 : 0, urgent: true, first: true, href: unrev ? `#game-${unrev.rid}` : '' }, { id: 'games', kind: 'review', n: unrevGames.length, href: unrevGames[0] ? `#game-${unrevGames[0].rid}` : '' },
       { id: 'pos', kind: 'position', n: S.games.length ? dueP : 0, href: '#deck' }, { id: 'reply', kind: 'reply', n: rq, href: '#refute' }],
@@ -576,7 +581,7 @@ function vToday() {
     if (b.id === 'games' && n('loss')) sub.push(chip(`Review your last loss <span data-notr>· ${esc(unrev.opp)}</span>`, 'urg'));
     for (const e of b.entries) if (e.must && e.planned > 0) sub.push(chip(esc(e.label), 'mustc'));
     if (b.id === 'openings') { if (n('cards')) sub.push(chip(`Move cards: ${n('cards')}`)); if (n('sur')) sub.push(chip(`Surprises: ${n('sur')}`)); if (n('new')) sub.push(chip(`New moves: ${n('new')}`)); }
-    if (b.id === 'calc') { if (n('calc')) sub.push(chip(`Calculation due: ${n('calc')}`)); if (n('bc')) sub.push(chip(`Is it safe?: ${n('bc')}`)); if (n('bclesson')) sub.push(chip(T.lessonRow)); if (n('bcnew')) sub.push(chip(T.newRow(n('bcnew')))); if (opn('calcnew')) sub.push(chip('Long puzzles')); }
+    if (b.id === 'calc') { if (n('calc')) sub.push(chip(`Calculation due: ${n('calc')}`)); if (n('bc')) sub.push(chip(`Is it safe?: ${n('bc')}`)); if (n('bclesson')) sub.push(chip(T.lessonRow)); if (n('bcnew')) sub.push(chip(T.newRow(n('bcnew')))); if (n('swaplesson')) sub.push(chip(ST.lessonRow)); if (n('swap')) sub.push(chip(ST.dueRow(n('swap')))); if (n('swapnew')) sub.push(chip(ST.newRow(n('swapnew')))); if (opn('calcnew')) sub.push(chip('Long puzzles')); }
     if (b.id === 'tactics') { if (n('missed')) sub.push(chip(`Missed puzzles: ${n('missed')}`)); else if (!pd && (dl.missedRev || 0) > 0) sub.push(chip('Missed puzzles: done')); if (n('weak')) sub.push(chip(`Weak-spot puzzles: ${n('weak')}`)); if (opn('rating')) sub.push(chip('Puzzles at your level')); }
     if (b.id === 'games') { if (n('games')) sub.push(chip(`Games to review: ${n('games')}`)); if (n('pos')) sub.push(chip(`Missed positions: ${n('pos')}`)); if (n('reply')) sub.push(chip(`Find his reply: ${n('reply')}`)); }
     if (b.id === 'lesson') sub.push(lsD.length ? chip(`Lessons due: ${lsD.length}`) : chip(`New lesson: <span>${esc(lsPick.name)}</span>`));
@@ -651,7 +656,7 @@ function vToday() {
     const pref = S.meta.coachPrefs || {}, color = pref.color === 'w' || pref.color === 'b' ? pref.color : Math.random() < 0.5 ? 'w' : 'b';
     coachGame({ color, mode: 'exam', routine: pref.routine === 'on', clock: '900+10' });
   };
-  const bcPlanned = () => { const b = PLAN.blocks.find(x => x.id === 'calc'); return !!b && b.entries.some(x => ['bc', 'bclesson', 'bcnew'].includes(x.id) && x.planned > 0); };
+  const bcPlanned = () => { const b = PLAN.blocks.find(x => x.id === 'calc'); return !!b && b.entries.some(x => ['bc', 'bclesson', 'bcnew', 'swaplesson', 'swap', 'swapnew'].includes(x.id) && x.planned > 0); };
   const startAct = e => {
     if (e.href) return go(e.href.slice(1));
     const a = e.act;
@@ -663,6 +668,8 @@ function vToday() {
     if (a === 'calc') return calcSession(5, null, e.id === 'calc' && bcPlanned());  // due calc items first (only those, when drill A comes after them)
     if (a === 'bc') return go('bcdrill-due');
     if (a === 'bcnew') return go('bcdrill-new');
+    if (a === 'swap') return go('swapdrill-due');
+    if (a === 'swapnew') return go('swapdrill-new');
     if (a === 'play') return play();
   };
   // a block starts its first entry that still has planned work (or any work, once its time is used: "Keep going"); then its open-ended one
@@ -984,12 +991,13 @@ function fixScreen(g, e, fens, { mode, onDone, onGraded, head = '' }) {
     $('#sb').onclick = () => showStep(si - 1); $('#sf').onclick = () => showStep(si + 1);
     const yours = uciToSan(fens[e.ply], uci);
     const bcIt = blunderItem(g, e);
-    $('#exp').innerHTML = `<p><b>${esc(x.headline)}</b></p>${x.lines.map(l => `<p>${esc(l)}</p>`).join('')}${bcIt ? `<p class="bcfinds">${esc(T.finds(uciToSan(fens[e.ply + 1], bcIt.answer), bcIt.label))}${bcCons(g, bcIt).map(t => ' ' + esc(t)).join('')}</p>` : ''}
+    $('#exp').innerHTML = `<p><b>${esc(x.headline)}</b></p>${x.lines.map(l => `<p>${esc(l)}</p>`).join('')}${x.swap ? `<p><button type="button" class="alt" id="swapprac">${esc(ST.practise)}</button></p>` : ''}${bcIt ? `<p class="bcfinds">${esc(T.finds(uciToSan(fens[e.ply + 1], bcIt.answer), bcIt.label))}${bcCons(g, bcIt).map(t => ' ' + esc(t)).join('')}</p>` : ''}
       <div class="chips" role="group" aria-label="Line to step through"><button type="button" data-l="what" class="on">What happened after ${esc(e.san)}</button><button type="button" data-l="better">The better line, ${esc(x.bestSan)}</button></div>
       <div id="betterWhy" class="helpbox" hidden></div>
       <p class="soft" id="lineText"></p>
       <div class="compare"><div><small class="soft">In the game</small><br><b>${esc(e.san)}</b></div><div><small class="soft">Now</small><br><b>${esc(solved ? yours : (uci ? uciToSan(fens[e.ply], uci) : (firstTry && firstTry !== e.uci ? uciToSan(fens[e.ply], firstTry) : 'Gave up')))}</b> ${solved ? '✓' : ''}</div></div>
       ${x.clock ? `<p class="note">${esc(x.clock)}</p>` : ''}`;
+    if ($('#swapprac')) $('#swapprac').onclick = () => go('swapdrill');
     const bw = explainBetter({ fenBefore: fens[e.ply], best: e.best, betterLine: bef.l[0].pv, betterEval: bef.l[0], me: g.color,
       afterBadLine: after && after.l[0], punishFirst: after && after.l[0] ? after.l[0].pv[0] : null, punishSan: x.punish[0], fenAfterBad: fens[e.ply + 1] });
     $('#betterWhy').innerHTML = `<p><b>Why ${esc(x.bestSan)} works</b></p>` + bw.map(l => `<p>${esc(l)}</p>`).join('');
@@ -1329,6 +1337,8 @@ function trainGroups() {
       { act: 'calc', icon: 'eye', t: 'Long lines', sub: 'Enter the whole line, then check', right: `${C.rating}` },
       { href: '#lesson-bcheck', icon: 'book', t: T.lesson, sub: T.lessonSub, right: lessonItem(LESSONS.find(L => L.id === 'bcheck') || {}) ? '' : 'New' },
       S.games.length && { href: '#bcdrill', icon: 'shield', t: T.drillA, sub: T.drillAsub, right: bcDueN ? `${bcDueN} due` : `${drillState().rating}` },
+      { href: '#lesson-swap', icon: 'book', t: ST.lesson, sub: ST.lessonSub, right: lessonItem(LESSONS.find(L => L.id === 'swap') || {}) ? '' : 'New' },
+      S.games.length && { href: '#swapdrill', icon: 'layers', t: ST.drillC, sub: ST.drillCsub, right: swapDueCount() ? `${swapDueCount()} due` : `${swapState().rating}` },
       { href: '#bforce', icon: 'search', t: T.drillB, sub: T.drillBsub },
       { href: '#blind', icon: 'spark', t: 'Blindfold', sub: `Moves in your head · level ${S.meta.blindLevel || 1}` },
       { href: '#vision', icon: 'search', t: 'Board vision', sub: 'One-minute drills' },
@@ -2527,7 +2537,7 @@ function vWarmup() {
     const key = `${g.id}-${e.ply}`; if (!seen.has(key)) out.push({ g, e, key });
   }
   // with 10 or more blunder-check items in the deck, the warm-up asks 3 of those (due ones first) instead of 3 blunder positions
-  if (Object.values(S.deck).filter(x => x.kind === 'bc').length >= 10) {
+  if (Object.values(S.deck).filter(x => x.kind === 'bc' && bcActive(x)).length >= 10) {
     const items = bcPick(3);
     if (items.length) return bcRun({ list: items, title: 'Warm-up', close: 'today', onFinish: (right, n) => warmupChecklist(right, n) });
   }
@@ -2579,7 +2589,7 @@ function weakSpots() {
   const n = gs.length, cnt = k => ev.filter(x => x.e.kind === k).length;
   const out = [];
   // a must-do needs material to train on: positions not fixed yet, endgames not won yet, won positions not converted yet
-  const avail = { missed: focusList('missed').length, hung: focusList('hung').length, ignored: focusList('ignored').length,
+  const avail = { miscount: Math.max(0, swapPoolNow().trouble.length - (fz().miscount || 0)), missed: focusList('missed').length, hung: focusList('hung').length, ignored: focusList('ignored').length,
     endgame: egMoments().filter(x => !x.done).length, slip: convertCandidates().filter(x => !(S.meta.converted || []).includes(x.id)).length };
   const add = (key, score, title, why, task) => {
     if (score < 3) return;
@@ -2588,6 +2598,8 @@ function weakSpots() {
   };
   add('missed', cnt('missed'), 'You miss wins', `${cnt('missed')} times in your last ${n} games you missed a win of material or didn't punish his blunder.`,
     { label: 'Find the win you missed', target: 5, unit: 'positions from your games', start: () => focusMoments('missed') });
+  { const mc = []; for (const g of gs) for (const e of S.cls[g.id].events) if (e.kind === 'miscount' || e.kind === 'trade') mc.push(e);
+    add('miscount', mc.length, ST.weak, ST.weakWhy(mc.length, n), { label: ST.weakLabel, target: 5, unit: ST.weakUnit, start: () => go('swapdrill-fz') }); }
   add('hung', cnt('hung'), 'You leave pieces loose', `${cnt('hung')} times in your last ${n} games you left a piece where it could be taken.`,
     { label: 'Blunder check: save the loose piece', target: 5, unit: 'positions from your games', start: () => focusMoments('hung') });
   add('ignored', cnt('ignored'), 'You miss his threats', `${cnt('ignored')} times in your last ${n} games a piece was already attacked and you didn't save it.`,
@@ -3696,7 +3708,7 @@ function bcCons(g, it) {
 // the due bc items that still qualify (a game or line that is gone is skipped)
 function bcDue() {
   const out = [];
-  for (const d of dueItems('bc')) { const g = S.byId[d.gameId]; if (!g || !S.cls[g.id]) continue; const it = itemAt(g, S.cls[g.id].events, d.ply); if (it) out.push(it); }
+  for (const d of dueItems('bc')) { if (!bcActive(d)) continue; const g = S.byId[d.gameId]; if (!g || !S.cls[g.id]) continue; const it = itemAt(g, S.cls[g.id].events, d.ply); if (it) out.push(it); }
   return out;
 }
 // for the day plan: how many bc items are due, and how big the drill A pool is (safe items are an upper bound until each one is tested)
@@ -3917,6 +3929,303 @@ function bcCourse(L) {
   steps.push(q(T.q1, T.q1a, T.q1b, T.q1c, T.q1a_why, T.q1b_why, T.q1c_why));
   steps.push(q(T.q2, T.q2a, T.q2b, T.q2c, T.q2a_why, T.q2b_why, T.q2c_why));
   steps.push({ t: 'sum', points: [T.sum1, T.sum2, T.sum3, T.sum4] });
+  return { ...L, steps };
+}
+
+// once: the drill A items whose event is now a miscount or a trade are retired (drill C teaches them); no progress is copied
+function swapMig() {
+  if (S.meta.swapMig || !S.games.length) return;
+  const bc = Object.values(S.deck).filter(x => x.kind === 'bc');
+  const gone = bcToRetire(bc, id => S.cls[id]);
+  for (const d of gone) { d.retired = true; store.put('deck', d.id, d).catch(() => {}); }
+  if (bc.every(d => S.byId[d.gameId])) { S.meta.swapMig = 1; saveMeta(); }
+}
+/* ---- Part 3, module 2: count the swap (docs/specs/2026-12-16-safe-captures.md) ---- */
+// Drill C "Count the swap" (deck kind swap), the lesson, the weak spot. Items come from js/swap.js (the exchange is played by js/see.js), texts from js/swaptext.js.
+const swapState = () => {
+  const D = S.meta.swapDrill && typeof S.meta.swapDrill === 'object' ? S.meta.swapDrill : (S.meta.swapDrill = {});
+  if (!Number.isFinite(D.rating)) D.rating = 1400; if (!Number.isFinite(D.games)) D.games = 0; if (!Number.isFinite(D.right)) D.right = 0;
+  return D;
+};
+let SWAP_ROWS = null; // data/swaps.json: the static pool, loaded when a session or the lesson starts
+async function ensureSwapStatic() {
+  if (!SWAP_ROWS) { try { SWAP_ROWS = (await (await fetch('data/swaps.json')).json()).items || []; } catch (e) { SWAP_ROWS = []; } if (SWAP_ROWS.length && S.meta.swapStaticN !== SWAP_ROWS.length) { S.meta.swapStaticN = SWAP_ROWS.length; saveMeta(); } }
+  return SWAP_ROWS;
+}
+let swapCache = null;
+function swapPoolNow() {
+  const key = S.games.length + ':' + (S.games[0] ? S.games[0].id : '') + ':' + S.games.reduce((a, g) => a + ((S.cls[g.id] || {}).events || []).length, 0);
+  if (swapCache && swapCache.key === key) return swapCache;
+  const C = swapCandidates(S.games, g => (S.cls[g.id] || {}).events || []);
+  swapCache = { key, trouble: C.trouble, fine: C.fine, built: new Map() };
+  const size = C.trouble.length + C.fine.length + (C.trouble.length < 20 || C.fine.length < 20 ? (S.meta.swapStaticN || 150) : 0);
+  if (S.meta.swapPoolN !== size) { S.meta.swapPoolN = size; saveMeta(); }
+  return swapCache;
+}
+// one candidate's item, built when it is first needed (the swap is played then) and kept
+function swapBuilt(c, role) {
+  const P = swapPoolNow(), id = swapId(c.g.id, c.ply);
+  if (!P.built.has(id)) P.built.set(id, gameItem(c.g, c.ply, role, { kind: c.kind }).item || null);
+  return P.built.get(id);
+}
+const swapDueCount = () => dueItems('swap').filter(d => d.st != null || S.byId[d.gameId]).length;
+const swapLessonOpen = () => !!S.games.length && !S.deck['l-swap'];
+// six new items a day, only after the lesson, while unseen items remain (the pool size is cached in S.meta.swapPoolN)
+function swapNewCount() {
+  if (!S.games.length || !S.deck['l-swap'] || daily().swapNew) return 0;
+  const c = S.meta.swapPoolN, seen = Object.values(S.deck).filter(x => x.kind === 'swap').length;
+  return c == null ? 6 : Math.max(0, Math.min(6, c - seen));
+}
+// the deck item -> the item again (null when its game or position has gone)
+function swapItemOfDeck(d) {
+  if (d.st != null) return SWAP_ROWS ? swapItemAt(staticId(d.st), { rows: SWAP_ROWS }) : null;
+  const g = S.byId[d.gameId]; if (!g || !S.cls[g.id]) return null;
+  return swapItemAt(d.id, { game: g, events: S.cls[g.id].events });
+}
+function swapDue() {
+  const out = [];
+  for (const d of dueItems('swap')) { const it = swapItemOfDeck(d); if (it) out.push(it); }
+  return out;
+}
+// up to n items: the due ones first, then new ones, half trouble and half fine, free items at most a quarter; the static pool fills a kind that has fewer than 20
+function swapPick(n, { newOnly = false, troubleOnly = false } = {}) {
+  const due = newOnly || troubleOnly ? [] : swapDue().slice(0, n), taken = new Set(due.map(x => x.id)), need = n - due.length;
+  if (need <= 0) return due;
+  const P = swapPoolNow(), fresh = c => { const id = swapId(c.g.id, c.ply); return !S.deck[id] && !taken.has(id); };
+  const pools = { trouble: [], fine: [] };
+  for (const role of troubleOnly ? ['trouble'] : ['trouble', 'fine']) {
+    const want = troubleOnly ? need : role === 'trouble' ? Math.ceil(need / 2) : Math.floor(need / 2);
+    for (const c of shuffle(P[role].filter(fresh))) { if (pools[role].length >= want + 2) break; const it = swapBuilt(c, role); if (it) pools[role].push(it); }
+    if (SWAP_ROWS && P[role].length < 20 && !(troubleOnly && role === 'fine')) {
+      let k = 0;
+      for (const row of shuffle(SWAP_ROWS)) {
+        if (k >= want + 2) break; const id = staticId(row.n); if (S.deck[id] || taken.has(id)) continue;
+        const it = staticItem(row); if (it && (it.kind === role)) { pools[role].push(it); k++; }
+      }
+    }
+  }
+  return [...due, ...pickItems(pools, need, { taken })];
+}
+// grade one answer: the deck item (ladder), the drill rating (only the first time an item is seen) and the day's count. -> rating change
+function swapGrade(it, ok, saidWinOnLoss) {
+  const D = swapState(), had = S.deck[it.id];
+  const item = had || (it.src === 'static' ? { id: it.id, kind: 'swap', st: +it.id.slice(6), due: localDate(), step: -1, reps: 0, lapses: 0 } : { id: it.id, kind: 'swap', gameId: it.gameId, ply: it.ply, due: localDate(), step: -1, reps: 0, lapses: 0 });
+  S.deck[it.id] = item; grade(item, ok);
+  let delta = 0;
+  if (!had) { const r0 = D.rating; D.rating = drillRate(D.rating, D.games, swapRating(it), ok, saidWinOnLoss ? 1.5 : 1); D.games++; if (ok) D.right++; delta = D.rating - r0; }
+  if (ok) addXP(6, 'count the swap');
+  const dl = daily(); dl.swap = (dl.swap || 0) + 1; saveMeta();
+  return delta;
+}
+async function vSwapDrill(mode) {
+  setTab('train'); enterSession();
+  const h0 = location.hash, sid0 = SID;
+  await ensureSwapStatic(); if (location.hash !== h0 || SID !== sid0) return;
+  if (mode === 'new') { daily().swapNew = true; saveMeta(); }
+  const list = mode === 'fz' ? swapPick(5, { troubleOnly: true }) : mode === 'due' ? swapDue().slice(0, 10) : swapPick(mode === 'new' ? 6 : 10, { newOnly: mode === 'new' });
+  const items = list.length || mode === 'due' ? list : [];
+  if (!items.length) {
+    view.innerHTML = `${topbar(ST.drillC, { close: 'tr-calc' })}<section class="hero" style="margin-top:12px"><h2>${esc(S.games.length ? ST.drillC : ST.nothingYet)}</h2><p>${esc(S.games.length ? ST.noneLeft : ST.needGames)}</p></section>`;
+    return;
+  }
+  swapRun({ list: items, title: ST.drillC, close: mode === 'fz' ? 'today' : 'tr-calc', fz: mode === 'fz', again: () => vSwapDrill() });
+}
+// one session of drill C: the items, then each one he got wrong again, to play out
+function swapRun(o) {
+  const D = swapState(), q = o.list.map(it => ({ it, replay: false })), start = D.rating, repeated = new Set(); let i = 0, right = 0, firsts = 0;
+  paceStart('swap', o.list.length);
+  const next = () => {
+    cleanup();
+    if (i >= q.length) {
+      paceStop(firsts);
+      resultScreen(o.title, o.close, esc(ST.rightOf(right, firsts)), `<p>${esc(ST.ratingMove(D.rating, D.rating - start))}</p><p>${esc(ST.askEvery)}</p>`,
+        `<button type="button" class="alt" id="hub">${esc(ST.done)}</button><button type="button" id="again">${esc(ST.another(10))}</button>`);
+      $('#hub').onclick = () => go(o.close); $('#again').onclick = o.again;
+      return;
+    }
+    const { it, replay } = q[i];
+    swapAsk(it, {
+      header: topbar(o.title, { sub: ST.rating(D.rating), cnt: `${i + 1} / ${q.length}`, pct: i / q.length * 100, close: o.close }), replay,
+      onGraded: (ok, said) => { if (replay) return 0; firsts++; if (ok) right++; if (o.fz) fzAdd('miscount'); const d = swapGrade(it, ok, said); if (!ok && !repeated.has(it.id)) { repeated.add(it.id); q.push({ it, replay: true }); } return d; },
+      onNext: () => { i++; next(); },
+    });
+  };
+  next();
+}
+const signed = n => (n > 0 ? '+' + n : String(n));
+// the swap, stepped on the board with one sentence a step: draws into el (the board is the global one)
+function swapDemo(el, it, F) {
+  const steps = swapSteps(F, it.me);
+  return boardDemo(el, { start: it.fen, moves: steps.map(s => s.uci), me: it.me, notes: steps.map(s => s.text) });
+}
+// where each side stops and why, the better start, one sentence per flag
+const swapRows = (it, F) => swapExplain(F, it.me, { fen: it.fen });
+function swapAsk(it, { header, replay, onGraded, onNext }) {
+  puzzleLayout(header);
+  document.body.dataset.swap = it.id; if (window.__ct) window.__ct.asking = it;
+  const F = swapFacts(it), me = it.me, sq = it.uci.slice(2, 4), sid = SID;
+  if (!F) { onNext(); return; }
+  board = new Board($('#b'), { fen: it.fen, orientation: me });
+  board.arrow(it.uci.slice(0, 4), 'warning');
+  if (replay) return swapPlayout(it, F, { onNext });
+  $('#prompt').textContent = ST.want(it.san);
+  $('#msg').className = 'msg'; $('#msg').textContent = ST.ask;
+  $('#act').innerHTML = swapChips(it).map(n => `<button type="button" class="alt" dir="ltr" data-n="${n}">${signed(n)}</button>`).join('');
+  let done = false;
+  for (const b of $('#act').querySelectorAll('button')) b.onclick = () => choose(+b.dataset.n);
+  async function showSwap(ok, rows) {
+    $('#why').innerHTML = `<div class="helpbox ${ok ? '' : 'warn'}">${rows.map(t => `<p>${esc(t)}</p>`).join('')}<div id="sd"></div></div>`;
+    await board.set(it.fen, false); if (sid !== SID) return;
+    board.arrow(it.uci.slice(0, 4), 'warning'); swapDemo($('#sd'), it, F)(0);
+  }
+  async function choose(n) {
+    if (done) return; done = true;
+    const ok = n === it.net, said = n > 0 && it.net < 0, rows = [ST.end(it.net), ...swapRows(it, F)];
+    if (ok) sfx.good(); else sfx.bad();
+    $('#msg').className = 'msg ' + (ok ? 'ok' : 'bad'); $('#msg').textContent = ok ? ST.rightCount : ST.wrongCount;
+    if (ok && needsTakeKeep(it)) { // a second question: take it, or keep the pieces (the engine's answer)
+      await showSwap(true, rows); if (sid !== SID) return;
+      $('#prompt').textContent = ST.takeKeepQ;
+      $('#act').innerHTML = `<button type="button" class="alt" id="keep">${esc(ST.keepBtn)}</button><button type="button" id="take">${esc(ST.takeBtn)}</button>`;
+      const second = said2 => {
+        const ok2 = said2 === takeKeepAnswer(it), K = it.keep, ex = [];
+        if (K) { const bestSan = uciToSan(it.fen, K.best); ex.push(it.net === 0 ? ST.keepEven(K.wb, K.wa) : ST.keepAhead(K.wb, K.wa), ST.engineKeeps(bestSan)); } else ex.push(ST.takeFine(it.wb, it.wa));
+        ok2 ? sfx.good() : sfx.bad();
+        $('#msg').className = 'msg ' + (ok2 ? 'ok' : 'bad'); $('#msg').textContent = ok2 ? ST.takeKeepRight : ST.takeKeepWrong;
+        $('#why').insertAdjacentHTML('afterbegin', `<div class="helpbox ${ok2 ? '' : 'warn'}">${ex.map(t => `<p>${esc(t)}</p>`).join('')}${ok2 ? '' : `<p>${esc(ST.comesBack)}</p>`}</div>`);
+        onGraded(ok2, false);
+        $('#act').innerHTML = `<button type="button" id="nx">${esc(ST.next)}</button>`; $('#nx').onclick = onNext; showBelowBoard($('#msg'));
+      };
+      $('#take').onclick = () => second('take'); $('#keep').onclick = () => second('keep'); showBelowBoard($('#msg'));
+      return;
+    }
+    onGraded(ok, said);
+    if (!ok && !replay) rows.push(ST.comesBack);
+    await showSwap(ok, rows); if (sid !== SID) return;
+    $('#act').innerHTML = `<button type="button" id="nx">${esc(ST.next)}</button>`; $('#nx').onclick = onNext;
+    showBelowBoard($('#msg'));
+  }
+}
+// the play-out of an item he got wrong: the board before the capture, he plays any capture on the square, the app answers or stops
+function swapPlayout(it, F, { onNext }) {
+  const me = it.me, sq = it.uci.slice(2, 4), sid = SID, st = playoutNew(it.fen, sq, F.bestStart.net);
+  board.destroy(); board = new Board($('#b'), { fen: it.fen, orientation: me, onMove: uci => hePlays(uci) });
+  $('#prompt').textContent = ST.want(it.san); $('#msg').className = 'msg'; $('#msg').textContent = ST.playIntro(sq);
+  $('#act').innerHTML = `<button type="button" class="alt" id="stop">${esc(ST.stopBtn)}</button>`;
+  board.enable(me);
+  let busy = false;
+  const finish = async (lines = []) => {
+    board.disable(); const ok = playoutRight(st), rows = [ST.end(st.total), ST.best(F.bestStart.net), ...lines];
+    ok ? sfx.good() : sfx.bad(); $('#msg').className = 'msg ' + (ok ? 'ok' : 'bad'); $('#msg').textContent = ok ? ST.playRight : ST.playWrong;
+    $('#why').innerHTML = `<div class="helpbox ${ok ? '' : 'warn'}">${rows.map(t => `<p>${esc(t)}</p>`).join('')}</div>`;
+    $('#act').innerHTML = `<button type="button" id="nx">${esc(ST.next)}</button>`; $('#nx').onclick = onNext; showBelowBoard($('#msg'));
+  };
+  $('#stop').onclick = () => { if (busy || st.over) return; playoutStop(st); finish(); };
+  async function hePlays(uci) {
+    if (busy || st.over) return;
+    if (!playoutMoves(st).some(m => m.from + m.to === uci.slice(0, 4))) { // not a capture on the square: put it back
+      $('#msg').className = 'msg bad'; $('#msg').textContent = ST.playIntro(sq);
+      await board.set(st.c.fen(), false); if (sid !== SID) return; board.enable(me); return;
+    }
+    busy = true; board.disable();
+    const r = playoutPlay(st, uci);
+    if (r.reply) {
+      await new Promise(res => setTimeout(res, 350)); if (sid !== SID) return;
+      await board.play(r.reply.uci); if (sid !== SID) return;
+      $('#msg').className = 'msg'; $('#msg').textContent = ST.hisTake(r.reply.san);
+    }
+    busy = false;
+    if (r.over) return finish([r.stopped ? ST.hisStop : ST.noCapture]);
+    board.enable(me);
+  }
+}
+
+/* the lesson "Count the swap": one block per idea, a worked example from his games (else the static set), then a question on a second one */
+function swapExamples(pred, n, { role = null, budget = 600, key = null } = {}) {
+  const P = swapPoolNow(), out = [], t0 = performance.now();
+  for (const r of role ? [role] : ['trouble', 'fine']) for (const c of P[r]) {
+    if (out.length >= n || performance.now() - t0 > budget) break;
+    const it = swapBuilt(c, r); if (it && pred(it)) out.push(it);
+  }
+  if (out.length < n) for (const row of SWAP_ROWS || []) {
+    if (out.length >= n) break; const it = staticItem(row); if (it && pred(it) && !out.some(x => x.id === it.id)) out.push(it);
+  }
+  void key; return out;
+}
+function swapShowStep(it, title, text, extra = []) {
+  const F = swapFacts(it), st = swapSteps(F, it.me);
+  return { t: 'show', fen: it.fen, me: it.me, title, arrows: [[it.uci.slice(0, 4), 'warning']],
+    text: [...text, it.src === 'game' ? ST.exFrom : ST.exFromSet, ...st.map(s => s.text), ...swapRows(it, F), ...extra], moves: F.seq.slice(0, F.stopAt).map(s => s.san), notes: st.map(s => s.text) };
+}
+function swapCountStep(it, k, n) {
+  const F = swapFacts(it), rows = [ST.end(it.net), ...swapSteps(F, it.me).map(s => s.text), ...swapRows(it, F)];
+  return { t: 'pick', chips: true, fen: it.fen, me: it.me, flip: false, arrows: [[it.uci.slice(0, 4), 'warning']], title: ST.exTitle(k, n), q: ST.exAsk(it.san),
+    options: swapChips(it).map(c => ({ t: signed(c), ok: c === it.net, why: [c === it.net ? ST.rightCount : ST.wrongCount, ...rows] })) };
+}
+function swapFindStep(it, F, k, n) {
+  const san = uciToSan(it.fen, F.bestStart.uci), Fb = swapOf(it.fen, F.bestStart.uci); // the story is the best start's own swap
+  return { t: 'find', fen: it.fen, me: it.me, title: ST.exTitle(k, n), text: [], ask: ST.exFind(it.uci.slice(2, 4)), accept: [san],
+    why: [ST.betterStart(san, F.bestStart.net), ...swapSteps(Fb, it.me).map(x => x.text), ...swapExplain(Fb, it.me, { fen: it.fen })], hint: ST.exHint, hintSq: [it.uci.slice(2, 4)] };
+}
+const firstVal = (fen, uci) => { try { return VAL_P[new Chess(fen).get(uci.slice(0, 2)).type]; } catch (e) { return 99; } };
+const VAL_P = { p: 1, n: 3, b: 3, r: 5, q: 9, k: 100 };
+// a "removing the defender" example from a puzzle (rating 1000 to 1500): he takes the piece that guards the target, then takes the target
+function swapDefenderExample(used) {
+  for (const p of PZ.themeList('capturingDefender').filter(x => x.rating >= 1000 && x.rating <= 1500 && !used.has(x.id))) {
+    try {
+      const c = new Chess(p.fen), setup = p.moves[0]; c.move({ from: setup.slice(0, 2), to: setup.slice(2, 4), promotion: setup[4] || 'q' });
+      const P0 = c.fen(), me = c.turn(), [m1, rep, m2] = p.moves.slice(1); if (!m1 || !rep || !m2) continue;
+      const sq1 = m1.slice(2, 4), sq2 = m2.slice(2, 4), G = c.get(sq1), X = c.get(sq2);
+      if (!G || G.color === me || !X || X.color === me || !attacksFrom(c, sq1).includes(sq2)) continue;
+      const F = swapOf(P0, m1); if (!F || F.net < 0) continue;
+      const san1 = uciToSan(P0, m1), d = new Chess(P0); d.move({ from: m1.slice(0, 2), to: m1.slice(2, 4), promotion: m1[4] || 'q' });
+      const repSan = uciToSan(d.fen(), rep); d.move({ from: rep.slice(0, 2), to: rep.slice(2, 4), promotion: rep[4] || 'q' });
+      const y = d.get(sq2); if (!y || y.type !== X.type || y.color !== X.color) continue;
+      const mv2 = d.move({ from: m2.slice(0, 2), to: m2.slice(2, 4), promotion: m2[4] || 'q' }); if (!mv2.captured || mv2.to !== sq2) continue;
+      return { id: p.id, fen: P0, me, m1, san1, repSan, san2: mv2.san, sq2, F, line: [san1, repSan, mv2.san] };
+    } catch (e) { /* not this one */ }
+  }
+  return null;
+}
+function swapCourse(L) {
+  const steps = [], P = swapPoolNow(), has = !!S.games.length; void P; void has;
+  const ideaShow = (n, title, text) => ({ t: 'show', title, text });
+  // idea 1: three examples (the longest miscounts), the last one a better start
+  const base = swapExamples(it => it.net < 0 && it.seqLen >= 3, 6, { role: 'trouble', budget: 900 }).sort((a, b) => b.seqLen - a.seqLen);
+  const ex1 = base.slice(0, 2), cheap = swapExamples(it => { const F = swapFacts(it); return F && F.bestStart.net > F.net && firstVal(it.fen, F.bestStart.uci) < firstVal(it.fen, it.uci) && !ex1.some(x => x.id === it.id); }, 1, { budget: 700 });
+  const t1 = [ST.idea1a, ST.idea1b, ST.idea1c, ST.idea1d];
+  if (ex1[0]) {
+    const n1 = 1 + (ex1[1] ? 1 : 0) + (cheap[0] ? 1 : 0);
+    steps.push({ ...swapShowStep(ex1[0], ST.ideaTitle1, t1), title: ST.ideaTitle1 });
+    if (ex1[1]) steps.push(swapCountStep(ex1[1], 2, n1));
+    if (cheap[0]) steps.push(swapFindStep(cheap[0], swapFacts(cheap[0]), n1, n1));
+  } else steps.push(ideaShow(1, ST.ideaTitle1, t1.slice(0, 3)));
+  // ideas 2 and 3: an x-ray and a pin
+  for (const [title, text, pred] of [[ST.ideaTitle2, [ST.idea2a, ST.idea2b], it => it.flags.xray && !it.flags.pin], [ST.ideaTitle3, [ST.idea3a, ST.idea3b], it => it.flags.pin]]) {
+    const ex = swapExamples(pred, 2, { budget: 700 });
+    if (ex[0]) { steps.push(swapShowStep(ex[0], title, text)); if (ex[1]) steps.push(swapCountStep(ex[1], 2, 2)); } else steps.push(ideaShow(0, title, text));
+  }
+  // idea 4: removing the defender, from puzzles
+  { const used = new Set(), a = swapDefenderExample(used); if (a) used.add(a.id);
+    const b = a ? swapDefenderExample(used) : null;
+    if (a) {
+      steps.push({ t: 'show', fen: a.fen, me: a.me, title: ST.ideaTitle4, arrows: [[a.m1, 'warning']], text: [ST.idea4a, ST.exFromSet, ST.defGuard(a.san1, a.sq2), ...swapSteps(a.F, a.me).map(s => s.text), ST.defThen(a.san2)], moves: a.line });
+      if (b) steps.push({ t: 'find', fen: b.fen, me: b.me, title: ST.exTitle(2, 2), ask: ST.exFind(b.m1.slice(2, 4)), accept: [b.san1], why: [ST.defGuard(b.san1, b.sq2), ...swapSteps(b.F, b.me).map(s => s.text), ST.defThen(b.san2)], hint: ST.exHint, hintSq: [b.m1.slice(2, 4)] });
+    } else steps.push(ideaShow(4, ST.ideaTitle4, [ST.idea4a]));
+  }
+  // idea 5: an even trade that gave up his edge (from his games: the chances before and after)
+  { const tr = swapExamples(it => it.ek === 'trade' && it.keep, 6, { role: 'trouble', budget: 700 }).sort((a, b) => (b.wb - b.wa) - (a.wb - a.wa)).slice(0, 2);
+    if (tr[0]) {
+      steps.push(swapShowStep(tr[0], ST.ideaTitle5, [ST.idea5a], [ST.exTradeWhy(tr[0].wb, tr[0].wa)]));
+      if (tr[1]) steps.push({ t: 'pick', fen: tr[1].fen, me: tr[1].me, arrows: [[tr[1].uci.slice(0, 4), 'warning']], title: ST.exTitle(2, 2), q: ST.exTradeAsk,
+        options: [{ t: ST.exTradeKeep, ok: true, why: [ST.exTradeWhy(tr[1].wb, tr[1].wa)] }, { t: ST.exTradeTake, ok: false, why: [ST.exTradeWhy(tr[1].wb, tr[1].wa)] }] });
+    } else steps.push(ideaShow(5, ST.ideaTitle5, [ST.idea5a]));
+  }
+  const q = (qq, a, b, c, aw, bw, cw) => ({ t: 'pick', q: qq, options: [{ t: a, ok: true, why: aw }, { t: b, ok: false, why: bw }, { t: c, ok: false, why: cw }] });
+  steps.push(q(ST.q1, ST.q1a, ST.q1b, ST.q1c, ST.q1a_why, ST.q1b_why, ST.q1c_why));
+  steps.push(q(ST.q2, ST.q2a, ST.q2b, ST.q2c, ST.q2a_why, ST.q2b_why, ST.q2c_why));
+  steps.push(q(ST.q3, ST.q3a, ST.q3b, ST.q3c, ST.q3a_why, ST.q3b_why, ST.q3c_why));
+  steps.push({ t: 'sum', points: [ST.sum1, ST.sum2, ST.sum3, ST.sum4] });
   return { ...L, steps };
 }
 
@@ -4493,7 +4802,7 @@ const lessonItem = L => S.deck['l-' + L.id];
 const lessonTag = L => { const it = lessonItem(L); if (!it) return ''; const d = Math.round((new Date(it.due + 'T12:00') - new Date(localDate() + 'T12:00')) / 864e5); return d <= 0 ? 'Review now' : d === 1 ? 'Review tomorrow' : `Review in ${d} days`; };
 const lessonDue = () => LESSONS.filter(L => lessonItem(L) && lessonItem(L).due <= localDate());
 // the next lesson: at 1500 and above the Fundamentals are skipped (they stay in the list to open any time)
-const lessonNext = () => { const lv = myLevel() || 1500; return LESSONS.find(L => !lessonItem(L) && !(lv >= 1500 && L.track === 'Fundamentals')) || LESSONS.find(L => !lessonItem(L)); };
+const lessonNext = () => { const lv = myLevel() || 1500; return LESSONS.find(L => !lessonItem(L) && !L.calc && !(lv >= 1500 && L.track === 'Fundamentals')) || LESSONS.find(L => !lessonItem(L) && !L.calc); };
 async function vLessons() {
   const tracks = [...new Set(LESSONS.map(L => L.track))];
   const due = lessonDue(), next = lessonNext(), pick = due[0] || next;
@@ -4505,11 +4814,13 @@ async function vLessons() {
 // one easy example for the lesson page: the lowest-rated short puzzle of the theme
 function lessonExample(L) { const all = PZ.themeList(L.theme).slice().sort((a, b) => a.rating - b.rating); const short = all.filter(p => p.moves.length <= 4); return short[Math.min(3, short.length - 1)] || all[0]; }
 async function vLesson(id) {
+  if (id === 'safetake') return location.replace('#lesson-swap');
   const L = LESSONS.find(x => x.id === id); if (!L) return go('lessons');
-  paceStart(L.id === 'bcheck' ? 'calc' : 'lesson', 1); // the blunder check counts in the Calculation block
+  paceStart(L.id === 'bcheck' || L.id === 'swap' ? 'calc' : 'lesson', 1); // the calculation lessons count in the Calculation block
+  if (L.build && L.id === 'swap') { view.innerHTML = `${topbar(L.name, { sub: L.track, close: 'lessons' })}<p class="soft" style="margin-top:12px">Loading…</p>`; await ensureSwapStatic(); await ensurePuzzles(); if (location.hash !== '#lesson-swap') return; return vCourse(swapCourse(L)); }
   if (L.build && L.id === 'bcheck') return vCourse(bcCourse(L));
   if (L.kind === 'course') return vCourse(L);
-  if (L.kind === 'capture' || L.kind === 'threat') { view.innerHTML = `${topbar(L.name, { sub: L.track, close: 'lessons' })}<p class="soft" style="margin-top:12px">Loading…</p>`; return L.kind === 'capture' ? vCaptureLesson(L) : vThreatLesson(L); }
+  if (L.kind === 'threat') { view.innerHTML = `${topbar(L.name, { sub: L.track, close: 'lessons' })}<p class="soft" style="margin-top:12px">Loading…</p>`; return vThreatLesson(L); }
   if (L.source === 'games') { view.innerHTML = `${topbar(L.name, { sub: L.track, close: 'lessons' })}<p class="soft" style="margin-top:12px">Loading…</p>`; return vGameLesson(L); }
   view.innerHTML = `${topbar(L.name, { sub: L.track, close: 'lessons' })}<p class="soft" style="margin-top:12px">Loading puzzles…</p>`;
   await ensurePuzzles();
@@ -4532,6 +4843,7 @@ async function vLesson(id) {
 /* ---- step-by-step lessons (courses.js): show on the board, then you find the move or pick the idea ---- */
 function vCourse(L, i = 0, score = { first: 0, asked: 0 }) {
   const st = L.steps[i]; if (!st) return courseFinish(L, score);
+  if (window.__ct) window.__ct.step = st;
   const n = L.steps.length;
   const me = st.me || (st.fen ? st.fen.split(' ')[1] : 'w');
   view.innerHTML = `${topbar(L.name, { sub: L.track, cnt: `${i + 1} / ${n}`, pct: i / n * 100, close: 'lessons' })}
@@ -4539,7 +4851,7 @@ function vCourse(L, i = 0, score = { first: 0, asked: 0 }) {
     <section class="panel">${st.title ? `<p class="prompt">${esc(st.title)}</p>` : ''}${(st.text || []).map(t => `<p>${esc(t)}</p>`).join('')}
       ${st.t === 'show' && st.moves ? '<div class="helpbox"><div id="demo"></div></div>' : ''}
       ${st.t === 'find' ? `<p class="msg" id="msg">${esc(st.ask || (me === 'w' ? 'White to move. Find the move.' : 'Black to move. Find the move.'))}</p><div id="why" class="explain"></div>` : ''}
-      ${st.t === 'pick' ? `<p class="prompt" style="font-size:17px">${esc(st.q)}</p><div id="qopts">${shuffle(st.options.map((o, k) => k)).map(k => `<button type="button" data-k="${k}">${esc(st.options[k].t)}</button>`).join('')}</div><div id="why" class="explain"></div>` : ''}
+      ${st.t === 'pick' ? `<p class="prompt" style="font-size:17px">${esc(st.q)}</p><div id="qopts"${st.chips ? ' class="chips" dir="ltr"' : ''}>${shuffle(st.options.map((o, k) => k)).map(k => `<button type="button" data-k="${k}">${esc(st.options[k].t)}</button>`).join('')}</div><div id="why" class="explain"></div>` : ''}
       ${st.t === 'sum' ? `<div class="helpbox"><p><b>Remember</b></p>${st.points.map(t => `<p><span data-notr>• </span>${esc(t)}</p>`).join('')}</div>` : ''}
     </section>
     <div class="actions"><button type="button" class="alt" id="cprev" ${i ? '' : 'disabled'}>Back</button>${st.t === 'find' ? '<button type="button" class="alt" id="chint">Hint</button>' : ''}<button type="button" id="cnext" ${st.t === 'find' || st.t === 'pick' ? 'disabled' : ''}>${i === n - 1 ? 'Finish' : 'Next'}</button></div>`;
@@ -4551,7 +4863,7 @@ function vCourse(L, i = 0, score = { first: 0, asked: 0 }) {
       const o = st.options[+b.dataset.k];
       if (first) { score.asked++; if (o.ok) score.first++; first = false; }
       b.classList.add(o.ok ? 'right' : 'wrong'); o.ok ? sfx.good() : sfx.bad(); buzz(o.ok ? 30 : 80);
-      $('#why').innerHTML = `<div class="helpbox ${o.ok ? '' : 'warn'}"><p><b>${o.ok ? 'Right.' : 'Not quite.'}</b> ${esc(o.why)}</p></div>`;
+      { const w = [].concat(o.why); $('#why').innerHTML = `<div class="helpbox ${o.ok ? '' : 'warn'}"><p><b>${o.ok ? 'Right.' : 'Not quite.'}</b> ${esc(w[0])}</p>${w.slice(1).map(t => `<p>${esc(t)}</p>`).join('')}</div>`; }
       if (o.san && board) { board.clearArrows && board.clearArrows(); const c = new Chess(st.fen); try { const mv = c.move(o.san); board.arrow(mv.from + mv.to, o.ok ? 'good' : 'bad'); } catch (e) { /* not a move */ } }
       if (o.ok) { for (const x of view.querySelectorAll('#qopts button')) x.disabled = true; $('#cnext').disabled = false; showBelowBoard($('#why')); }
     };
@@ -4619,7 +4931,7 @@ function lessonFinish(L, right, total, extra = '') {
   const nx = lessonDue().filter(x => x !== L)[0] || lessonNext();
   resultScreen(L.name, 'lessons', `${right} of ${total} solved`,
     `<p>${ok ? 'You have the idea. It comes back in a few days so it stays.' : 'Not solid yet: this lesson comes back tomorrow.'} ${extra}</p>`,
-    `<button type="button" class="alt" id="back">All lessons</button>${L.practice ? `<button type="button" id="prac">${esc(T.practice)}</button>` : ''}${nx ? `<button type="button" id="nxl">Next: <span>${esc(nx.name)}</span></button>` : ''}`);
+    `<button type="button" class="alt" id="back">All lessons</button>${L.practice ? `<button type="button" id="prac">${esc(L.id === 'swap' ? ST.practice : T.practice)}</button>` : ''}${nx ? `<button type="button" id="nxl">Next: <span>${esc(nx.name)}</span></button>` : ''}`);
   $('#back').onclick = () => go('lessons');
   if (L.practice) $('#prac').onclick = () => go(L.practice);
   if (nx) $('#nxl').onclick = () => go('lesson-' + nx.id);
@@ -4647,13 +4959,6 @@ async function whyNotMove(fen, uci, me, bestW = null, force = false, bestUci = n
 /* ---- is it safe to take? ---- */
 let L2 = null;
 async function loadL2() { if (!L2) L2 = await (await fetch('data/lessons2.json')).json(); return L2; }
-const nameOf = t => PIECE_NAME[t] || 'piece';
-async function vCaptureLesson(L) {
-  const all = (await loadL2()).capture || []; if (location.hash !== '#lesson-' + L.id) return;
-  const safe = shuffle(all.filter(x => x.safe)), bad = shuffle(all.filter(x => !x.safe));
-  const list = shuffle([...safe.slice(0, 4), ...bad.slice(0, 4)]);
-  lessonIntro(L, list[0], () => captureStep(L, list, 0, 0), `Decide ${list.length} captures: safe or not?`);
-}
 function lessonIntro(L, ex, start, label) {
   view.innerHTML = `${topbar(L.name, { sub: L.track, close: 'lessons' })}
     <div class="boardwrap"><div class="board" id="b"></div></div>
@@ -4663,32 +4968,6 @@ function lessonIntro(L, ex, start, label) {
   $('#start').onclick = start;
 }
 const srcLine = x => x.src === 'master' ? `From <span data-notr>${esc(x.title)}</span>` : `From your game against <span data-notr>${esc(x.title.split('|')[0])}</span>`;
-function captureStep(L, list, i, right) {
-  cleanup();
-  if (i >= list.length) return lessonFinish(L, right, list.length);
-  const x = list[i], c = new Chess(x.fen), m = c.move(x.move);
-  puzzleLayout(topbar(L.name, { subHtml: srcLine(x), cnt: `${i + 1} / ${list.length}`, pct: i / list.length * 100, close: 'lesson-' + L.id }));
-  board = new Board($('#b'), { fen: x.fen, orientation: x.me });
-  board.arrow(m.from + m.to, 'info');
-  $('#prompt').textContent = `${x.me === 'w' ? 'White' : 'Black'} to move. Is ${m.san} safe?`;
-  $('#msg').className = 'msg'; $('#msg').textContent = `Count: who attacks ${m.to}, who defends it, and what each piece is worth.`;
-  $('#act').innerHTML = '<button type="button" class="alt" id="no">No, it loses material</button><button type="button" id="yes">Yes, take</button>';
-  const answer = said => {
-    const ok = said === x.safe;
-    if (ok) { right++; sfx.good(); addXP(5); } else sfx.bad();
-    const b = new Chess(x.fen);
-    const mine = b.attackers(m.to, x.me).length, his = b.attackers(m.to, x.me === 'w' ? 'b' : 'w').length;
-    $('#msg').className = 'msg ' + (ok ? 'ok' : 'bad');
-    $('#msg').textContent = (ok ? 'Right. ' : 'Not this time. ') + (x.safe ? `${m.san} is safe.` : `${m.san} loses material.`);
-    $('#why').innerHTML = `<div class="helpbox ${ok ? '' : 'warn'}"><p>On ${m.to}: you attack ${mine} time${mine === 1 ? '' : 's'}, he defends ${his} time${his === 1 ? '' : 's'}. You take a ${nameOf(m.captured)} (${({ p: 1, n: 3, b: 3, r: 5, q: 9 })[m.captured]}) with your ${nameOf(m.piece)} (${({ p: 1, n: 3, b: 3, r: 5, q: 9, k: 0 })[m.piece]}).</p>
-      <p>${x.safe ? `After ${m.san} the line is ${esc(x.refute)}: you come out fine.` : `After ${m.san}, he plays ${esc(x.refute)}. ${x.bestSan && x.bestSan !== m.san ? `Better was ${esc(x.bestSan)}.` : ''}`}</p><div id="sd"></div></div>`;
-    boardDemo($('#sd'), { start: x.fen, moves: [x.move, ...x.refutePv], me: x.me })(0);
-    $('#act').innerHTML = '<button type="button" id="nx">Next</button>'; $('#nx').onclick = () => captureStep(L, list, i + 1, right);
-    showBelowBoard($('#msg'));
-  };
-  $('#yes').onclick = () => answer(true); $('#no').onclick = () => answer(false);
-}
-
 /* ---- what does he want? spot the threat, then stop it ---- */
 async function vThreatLesson(L) {
   const all = (await loadL2()).threat || []; if (location.hash !== '#lesson-' + L.id) return;
@@ -5278,7 +5557,7 @@ window.addEventListener('unhandledrejection', e => showError((e.reason && (e.rea
   { const pl = await store.loadProfiles(); S.profilesOk = pl !== null; S.profiles = pl || []; }
   step('');
   // for the browser tests, on localhost ?dev only: the state and the card functions
-  if (location.hostname === 'localhost' && /dev/.test(location.search)) Object.assign(window.__ct ||= {}, { bcCounts, bcPick, bcDue, bcPoolNow, drillState, S, CD, TREES, activeTrees, regOf, cardsOf, treeDue, nowCtx, daily, learnBlock, newMovesLeft, pieceItem, treeNext, PL, paceStart, paceStop, dayHours });
+  if (location.hostname === 'localhost' && /dev/.test(location.search)) Object.assign(window.__ct ||= {}, { swapCourse, swapRun, swapMig, weakSpots, swapBuilt, swapPoolNow, swapPick, swapDue, swapState, bcCounts, bcPick, bcDue, bcPoolNow, drillState, S, CD, TREES, activeTrees, regOf, cardsOf, treeDue, nowCtx, daily, learnBlock, newMovesLeft, pieceItem, treeNext, PL, paceStart, paceStop, dayHours });
   if (!USER) await decideUser();
   if (!USER && S.loadError) { try { USER = localStorage.getItem('ccUser:' + store.currentProfile()) || OWNER; } catch (e) { USER = OWNER; } applyRep(); if (SEEDS[USER] && !S.seedCount) await loadSeed(); }
   if (!USER) await setupScreen();

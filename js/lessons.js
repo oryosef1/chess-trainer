@@ -6,10 +6,6 @@ export const LESSONS = [
     'In the opening, every move should do one of three jobs: take the centre, bring out a piece, or get your king safe.',
     'Knights and bishops first, before the queen and rooks. Don\'t move the same piece twice without a reason, and castle early.',
     'If a move does none of the three jobs, ask yourself what it is for. Usually the answer is "nothing".'] },
-  { id: 'safetake', track: 'Fundamentals', kind: 'capture', name: 'Is it safe to take?', idea: [
-    'Piece values: pawn 1, knight 3, bishop 3, rook 5, queen 9. The king can\'t be traded.',
-    'Before you capture, count. How many of your pieces attack the square, and how many of his defend it? If you have more attackers, the capture usually works.',
-    'Then check values: capturing a defended piece with a more valuable one loses material, even with more attackers. Start the exchange with your cheapest piece.'] },
   { id: 'threats', track: 'Fundamentals', kind: 'threat', name: 'What does he want?', idea: [
     'Before every move, ask: if it were his move now, what would he play? That is his threat.',
     'Look at his checks, captures and attacks on your loose pieces and your king.',

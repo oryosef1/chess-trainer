@@ -10,7 +10,7 @@ const { HE } = await import('../js/i18n-he.js');
 const { fensOf, tacticOf } = await import('../js/core.js');
 const { explain, explainBetter, narrate, _answerLine } = await import('../js/explain.js');
 
-export const KINDS = ['hung', 'ignored', 'tactic', 'missed', 'slip', 'endgame', 'deep'];
+export const KINDS = ['hung', 'miscount', 'trade', 'ignored', 'tactic', 'missed', 'slip', 'endgame', 'deep'];
 
 export function loadGames(extra = process.env.CT_BACKUP) {
   const read = f => JSON.parse(readFileSync(new URL(f, import.meta.url), 'utf8'));

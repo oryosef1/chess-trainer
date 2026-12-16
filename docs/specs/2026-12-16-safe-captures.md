@@ -73,7 +73,8 @@ like a lost piece. On Or's seed plus backup (234 games) 66 events are `hung`; 27
   Count the swap." He taps his **net result in points** (pawn 1, minor 3, rook 5, queen 9) from five chips that always
   include the right one, `naive`, 0, the result after one retake and a neighbour. Why numbers, not safe/unsafe: yes/no is
   a coin flip and does not train the count; the chips are the wrong answers he actually gives. If `net >= 0` and the item
-  has `keep` (the engine's best was another move by 8 points or more), a second tap: "Take it or keep the pieces?",
+  has `keep` (the engine's best was another move by 8 points or more), or it is one of a deterministic sample (hash of the id) of
+  about 1 in 4 of the other `net >= 0` game items (so that the question's presence gives nothing away), a second tap: "Take it or keep the pieces?",
   answered by the engine, with the cost in words: "Material is even, but your chances fall from 78% to 61%." Both taps
   must be right. Drill C has its own ask and its own play-out (`bcAsk` is hard-wired to drill A's board and texts): that
   is real work, not a parameter.
@@ -87,7 +88,9 @@ like a lost piece. On Or's seed plus backup (234 games) 66 events are `hung`; 27
     capture and no retake are allowed, marked `free`, at most 25% of any session and of the static pool. Static ids
     `swap-p<n>` store `fen` and `uci`.
   - *Verified answer.* `net` and `seq` come from `swapOf`. Game items: the stored line after his capture must agree on
-    material, `|pvNet(fens[ply], [uci, ...pv], me, 7) - net| <= 1` (if the stored reply is not the retake, this is the only
+    material, `|lineNet - net| <= 1`, where `lineNet` is the material for him over the leading run of captures on the target square in
+    `[uci, ...pv]` (the 7-ply `pvNet` window also counts material the engine wins elsewhere later: on 460 candidates the material check
+    alone agrees 78.0% with `pvNet` and 90.7% with `lineNet`, and the overall agreement is 86.7%; `classifyGame` keeps `pvNet`) (if the stored reply is not the retake, this is the only
     check), and, when it is the retake, on win chance with gap = best line before minus line after:
     `net <= -2` needs gap 10 or more; `net === -1` needs 6 or more (a pawn is about 9 points at equality); `net >= 0`
     needs 5 or less, or, for a `trade` item, 8 or more. A gap between 5 and 6 is a grey zone: the item is dropped and not

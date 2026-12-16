@@ -15,6 +15,8 @@ export const THEME_NAMES = {
 // Which puzzle themes train each villain from the games.
 export const VILLAIN_THEMES = {
   hung: ['hangingPiece', 'trappedPiece', 'capturingDefender'],
+  miscount: ['capturingDefender', 'xRayAttack', 'pin', 'hangingPiece'],
+  trade: ['advantage', 'capturingDefender'],
   ignored: ['defensiveMove', 'intermezzo', 'hangingPiece'],
   tactic: ['fork', 'pin', 'skewer', 'discoveredAttack', 'doubleCheck', 'backRankMate'],
   missed: ['hangingPiece', 'fork', 'pin', 'discoveredAttack', 'attraction', 'deflection'],

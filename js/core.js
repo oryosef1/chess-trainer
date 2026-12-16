@@ -1,5 +1,9 @@
 // Pure chess logic shared by the app and the build scripts (no DOM).
 import { Chess } from '../lib/chess.js';
+import { seeGainSwap } from './see.js';
+
+// The version of classifyGame's output: stored results with another version are classified again. 2: kinds miscount and trade.
+export const CLSV = 2;
 
 export const VAL = { p: 1, n: 3, b: 3, r: 5, q: 9, k: 0 };
 export const PIECE_NAME = { p: 'pawn', n: 'knight', b: 'bishop', r: 'rook', q: 'queen', k: 'king' };
@@ -74,6 +78,12 @@ export function pvLoss(fen, pv, me, plies = 6) {
   if (final >= 2) { at = cps[cps.length - 1].i; for (let j = cps.length - 1; j >= 0 && cps[j].d >= 2; j--) at = cps[j].i; }
   return { loss: Math.max(0, final), at };
 }
+// Material for `me` after the first `plies` moves of `pv` (from `fen`) minus before, signed and not clamped (pvLoss clamps at 0).
+export function pvNet(fen, pv, me, plies = 7) {
+  const c = new Chess(fen), start = balance(c, me);
+  for (let i = 0; i < Math.min(plies, pv.length); i++) if (!moveFromUci(c, pv[i])) break;
+  return balance(c, me) - start;
+}
 // Material I gain along a PV where I move first, settled at the end of the window.
 export function pvGain(fen, pv, me, plies = 8) {
   const c = new Chess(fen); const start = balance(c, me);
@@ -146,8 +156,13 @@ export function attacksFrom(c, sq) {
 }
 
 
-// Static exchange on one square: material the side NOT owning the piece wins by capturing there first.
+// Static exchange on one square: material the side NOT owning the piece wins by capturing there first (best start, never below 0).
+// Played with legal moves (js/see.js); the old pseudo-legal count below is the fallback when a case cannot be played.
 export function seeGain(fen, sq) {
+  let r = null; try { r = seeGainSwap(fen, sq); } catch (e) { r = null; }
+  return r == null ? seeGainPseudo(fen, sq) : r;
+}
+export function seeGainPseudo(fen, sq) {
   const c = new Chess(fen);
   const target = c.get(sq); if (!target) return 0;
   const them = target.color === 'w' ? 'b' : 'w';
@@ -181,6 +196,8 @@ export function pvToSan(fen, pv, n = 6) {
 /* ---------- classification ---------- */
 export const KINDS = {
   hung: 'Hung a piece',
+  miscount: 'Miscounted capture',
+  trade: 'Even trade, edge gone',
   ignored: 'Ignored a threat',
   tactic: 'Walked into a tactic',
   missed: 'Missed a win',
@@ -256,7 +273,11 @@ export function classifyGame(g) {
     if (mateAgainst || lossInfo.loss >= 2) {
       tactic = reply ? tacticOf(fenAfter, reply, me) : { type: 'other' };
       if (mateAgainst && tactic.type !== 'mate' && tactic.type !== 'back-rank mate') tactic = { ...tactic, type: 'mating attack' };
-      if (tactic.type === 'capture' && seeGain(fenAfter, reply.slice(2, 4)) >= 2) kind = preExisting ? 'ignored' : 'hung';
+      // his own capture and the retake on the same square: count the swap (the window starts before his move, so his capture is in it)
+      let swapNet = null;
+      if (!mateAgainst && g.san[i].includes('x') && after.l[0].pv.length && after.l[0].pv[0].slice(2, 4) === g.uci[i].slice(2, 4)) swapNet = pvNet(fens[i], [g.uci[i], ...after.l[0].pv], me, 7);
+      if (swapNet !== null && swapNet <= 0) kind = swapNet < 0 ? 'miscount' : 'trade';
+      else if (tactic.type === 'capture' && seeGain(fenAfter, reply.slice(2, 4)) >= 2) kind = preExisting ? 'ignored' : 'hung';
       else { kind = 'tactic'; if (tactic.type === 'capture') tactic = { ...tactic, type: 'combination' }; }
     } else if (gainInfo.gain >= 2 || oppJustBlundered) {
       kind = 'missed';
