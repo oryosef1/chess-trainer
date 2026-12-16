@@ -173,7 +173,7 @@ export async function review({ url, browser }) {
       if (d5.d5) {
         await go(page, 'game-' + d5.d5, 2500);
         const pr = await text(page, '#rv-price');
-        check(dev, 'a 1.e4 d5 game shows the price line', en ? /^1\.\.\.d5 again\. In your last 60 days you scored \d+% in \d+ games with 1\.e4 d5, and \d+% in your other Black games\./.test(pr) && /Caro-Kann/.test(pr) : /[֐-׿]/.test(pr), pr);
+        check(dev, 'a 1.e4 d5 game shows the price line', en ? /^1\.\.\.d5 again\. In your last 60 days you scored \d+% in \d+ games with 1\.e4 d5, and \d+% in your other Black games\./.test(pr) && /Accelerated Dragon/.test(pr) : /[֐-׿]/.test(pr), pr);
         await he('the price line'); await page.evaluate(() => window.scrollTo(0, 0)); await shot(page, `review-price-${sfx}${en ? '' : '-he'}`);
       } else check(dev, 'a 1.e4 d5 game exists in the backup', false, '');
       if (d5.caro) { await go(page, 'game-' + d5.caro, 2200); check(dev, 'a Caro-Kann game shows no price line', !(await page.$('#rv-price')), ''); }

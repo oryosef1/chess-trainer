@@ -6,7 +6,7 @@ import * as TB from './tb.js';
 import { labelCounts, labelGame, accuracy, makeBook, LABV, OWN_BAD, TABLE, LABEL_SYM, LABEL_COLOR, keyMoments, reviewState, graphPoints, evShow, priceOfD5, openingName, LABELS } from './review.js';
 import { monthUrls, pickNew, analyseQuick, due as syncDue, relabelInChunks, splitSaved, exportable, savePendingGame } from './sync.js';
 import { T as RT, LABEL_EN } from './reviewtext.js';
-import { classifyGame, recheckPlies, fensOf, goodMoves, uciToSan, pvToSan, winFor, resultScore, KINDS, nullMoveFen, PIECE_NAME, pvLoss, pvGain, evalText, attacksFrom, CLSV } from './core.js';
+import { classifyGame, recheckPlies, fensOf, goodMoves, uciToSan, pvToSan, winFor, resultScore, KINDS, nullMoveFen, PIECE_NAME, pvLoss, pvGain, evalText, attacksFrom, CLSV, wantGame } from './core.js';
 import { narrate, explain, explainBetter, lessBest } from './explain.js';
 import { PIECES } from './caro.js';
 import { WPIECES, WORDER } from './white.js';
@@ -45,6 +45,8 @@ const SEEDS = { oryosef2030: 'data/games-seed.json', 'bi-p': 'data/games-seed-bi
 let USER = '';
 // Opening repertoires that exist, by Chess.com username. Other profiles have none until one is built for them.
 const REP_OWNERS = [OWNER, 'bi-p'];
+// which games come in: 'rapid' (10 minutes and more) or 'blitz' (rapid and blitz from 3 minutes; never bullet). Import and the background sync both go through parsePgn.
+const gamesMode = () => (S.meta && S.meta.games) || (USER === 'bi-p' ? 'blitz' : 'rapid');
 const hasRep = () => REP_OWNERS.includes(USER);
 const DAY = 86400000;
 const $ = s => document.querySelector(s);
@@ -52,6 +54,7 @@ const view = $('#view');
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const localDate = (t = Date.now()) => { const d = new Date(t); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
 const addDays = (dateStr, n) => { const [y, m, d] = dateStr.split('-').map(Number); return localDate(new Date(y, m - 1, d + n).getTime()); };
+const blitzOf = g => { const b = parseInt(g.tc, 10); return b > 0 && b < 600; };
 const fmtTc = tc => { const [b, i] = String(tc).split('+'); return +b ? `${Math.round(+b / 60)}+${i || 0}` : String(tc); };
 const shortDate = t => new Date(t).toLocaleDateString(undefined, { day: 'numeric', month: 'short' });
 const mmss = s => { s = Math.round(s); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; };
@@ -550,7 +553,7 @@ function route() {
   if (NEW_FEATURES.includes(name) && !(S.meta.seenFeat || []).includes(name)) { S.meta.seenFeat = [...(S.meta.seenFeat || []), name]; saveMeta(); }
   const views = { analysis: vAnalysis, lessons: vLessons, lesson: vLesson, caroline: vCaroLine, spar: vSpar, vision: vVision, blind: vBlind, week: vWeek, bcdrill: vBcDrill, swapdrill: vSwapDrill, pundrill: vPunDrill, bforce: vBForce, rush: vRush, rookend: vRookEnd, models: vModels, model: vModel, dtree: vDTree, dline: vWhiteLine, dragon: () => vTree(TREES.dragon), dragonline: vWhiteLine, grtree: () => vTree(TREES.gr), grline: vWhiteLine, trades: vTrades, refute: vRefute, convert: vConvert, whiteline: vWhiteLine, white: vWhite, play: vPlay, endgames: vEndgames, eg: vEg, calc: (id) => calcSession(5, id || null), me: vProgress, settings: vSettings, surprise: vSurprise, scout: vScout, warmup: vWarmup, tactics: vTrain, tr: vGroup, openings: vOpenings, patterns: vPatterns, today: vToday, intro: vIntro, games: vGames, game: vGame, fix: vFix, train: vTrain, deck: vDeck, boss: vBoss, caro: vCaro, villains: vVillains, trophies: vTrophies, progress: vProgress, import: vImport };
   if (!hasRep() && ['caro', 'white', 'dtree', 'caroline', 'whiteline', 'dline', 'dragon', 'dragonline', 'grtree', 'grline', 'spar', 'surprise'].includes(name)) vNoRep();
-  else if (['dragon', 'dragonline', 'grtree', 'grline', 'dtree', 'dline'].includes(name) && TREES[name.startsWith('dragon') ? 'dragon' : name.startsWith('gr') ? 'gr' : 'd'].off) go('openings');
+  else if (['caro', 'caroline', 'dragon', 'dragonline', 'grtree', 'grline', 'dtree', 'dline'].includes(name) && TREES[name.startsWith('dragon') ? 'dragon' : name.startsWith('gr') ? 'gr' : name.startsWith('caro') ? 'caro' : 'd'].off) go('openings');
   else (views[name] || vToday)(...args);
   window.scrollTo(0, 0);
 }
@@ -859,7 +862,7 @@ function vGames() {
     return `<section class="card"><h2>${dayName(G.d)} · ${pts} of ${G.gs.length}</h2><div class="list">${G.gs.map(g => {
       const c = S.cls[g.id], r = c.score === 1 ? 'win' : c.score === 0 ? 'loss' : '';
       const rev = S.reviews[g.id] && S.reviews[g.id].done;
-      return `<a class="item" href="#game-${g.rid}"><span class="res ${r}">${r === 'win' ? 'W' : r === 'loss' ? 'L' : 'D'}</span><span><b>${esc(g.opp)}</b>${r === 'loss' && !rev && S.imported.has(g.id) ? ' <span class="tag loss">Review</span>' : ''} <small>${esc(g.oppElo)}</small><br><small>${g.color === 'w' ? 'White' : 'Black'} · ${nBl(g) ? `${nBl(g)} blunder${nBl(g) === 1 ? '' : 's'}` : 'no blunders'}${rev ? ' · reviewed' : ''}</small></span></a>`;
+      return `<a class="item" href="#game-${g.rid}"><span class="res ${r}">${r === 'win' ? 'W' : r === 'loss' ? 'L' : 'D'}</span><span><b>${esc(g.opp)}</b>${r === 'loss' && !rev && S.imported.has(g.id) ? ' <span class="tag loss">Review</span>' : ''} <small>${esc(g.oppElo)}</small><br><small>${g.color === 'w' ? 'White' : 'Black'}${blitzOf(g) ? ` · <span>Blitz</span> <span data-notr>${esc(fmtTc(g.tc))}</span>` : ''} · ${nBl(g) ? `${nBl(g)} blunder${nBl(g) === 1 ? '' : 's'}` : 'no blunders'}${rev ? ' · reviewed' : ''}</small></span></a>`;
     }).join('')}</div></section>`;
   }).join('')}</div>
   ${S.games.filter(keep).length > 150 ? '<p class="note">Showing your newest 150 games.</p>' : ''}`;
@@ -1919,9 +1922,10 @@ function vBoss() {
 
 /* ---- opening trees: the Caro-Kann (Black) and 1.e4 (White) ---- */
 const TREES = {
-  caro: { key: 'caro', name: 'Caro-Kann', sub: 'Your answer to 1.e4', P: PIECES, side: 'b', route: 'caro', line: 'caroline', you: 'Black', him: 'White', slot: 'e4' },
-  // a second answer to 1.e4, to try next to the Caro-Kann (2026-12-15); a game goes to the tree of Black's first reply
-  dragon: { key: 'dragon', name: 'Accelerated Dragon', sub: 'Your other answer to 1.e4: trying it out', P: DRPIECES, side: 'b', route: 'dragon', line: 'dragonline', you: 'Black', him: 'White', order: DRORDER, slot: 'e4' },
+  // Or's Caro-Kann tree is off: the Accelerated Dragon replaces it (Or, 2026-12-16: "it looks more comfy"). Bini's Scandinavian lives in this tree and is off too.
+  // Their progress (k-* markers, cards.caro, game notes) is kept, so turning it back on restores it.
+  caro: { key: 'caro', name: 'Caro-Kann', sub: 'Your answer to 1.e4', P: PIECES, side: 'b', route: 'caro', line: 'caroline', you: 'Black', him: 'White', slot: 'e4', off: true },
+  dragon: { key: 'dragon', name: 'Accelerated Dragon', sub: 'Your answer to 1.e4', P: DRPIECES, side: 'b', route: 'dragon', line: 'dragonline', you: 'Black', him: 'White', order: DRORDER, slot: 'e4' },
   white: { key: 'white', name: 'White with 1.e4', sub: 'Max Lange, Alapin, Advance', P: WPIECES, side: 'w', route: 'white', line: 'whiteline', you: 'White', him: 'Black', order: WORDER, slot: 'w' },
   // Or's Slav tree is off: the Grünfeld replaces it (Or, 2026-12-16: "grunfeld is meant to be instead of what i do now against d4").
   // His Slav progress (k-d-* markers, cards.d) is kept, so turning it back on restores it. Bini's d tree is switched on in applyRep.
@@ -1930,8 +1934,9 @@ const TREES = {
   gr: { key: 'gr', name: 'Grünfeld', sub: 'Your answer to 1.d4, 1.c4 and 1.Nf3', P: GPIECES, side: 'b', route: 'grtree', line: 'grline', you: 'Black', him: 'White', order: GORDER, slot: 'd' },
 };
 // the trees this profile has, in the order the Openings page shows them (a tree with .off is not this profile's)
+const DEV_CARO = typeof location !== 'undefined' && location.hostname === 'localhost' && /[?&]dev\b/.test(location.search) && /[?&]caro\b/.test(location.search);
 const activeTrees = () => ['white', 'caro', 'dragon', 'd', 'gr'].map(k => TREES[k]).filter(T => !T.off);
-const treeOf = P => activeTrees().find(T => T.P.includes(P)) || activeTrees().find(T => T.P.some(x => x.id === P.id)) || TREES.caro;
+const treeOf = P => activeTrees().find(T => T.P.includes(P)) || activeTrees().find(T => T.P.some(x => x.id === P.id)) || activeTrees().find(T => T.side === 'b');
 const pieceById = id => { for (const T of activeTrees()) { const P = T.P.find(x => x.id === id); if (P) return P; } return undefined; };
 // which tree a game belongs to: by side and first move, then (when two trees answer the same move) by Black's reply
 const slotOf = g => (g.color === 'w' ? (g.san[0] === 'e4' ? 'w' : null) : g.san[0] === 'e4' ? 'e4' : 'd');
@@ -1953,11 +1958,15 @@ function slotBook(slot) {
 }
 // Another player's repertoire: the same three slots (Black against 1.e4, White, Black against the rest) with his own lines.
 function applyRep() {
+  if (DEV_CARO) TREES.caro.off = false; // e2e only: tests of the Caro content ask for it with ?dev&caro
   const R = USER === 'bi-p' ? binifyRep({ WPIECES, WORDER }) : null;
   if (!R) return;
   for (const k of ['caro', 'white', 'd']) { Object.assign(TREES[k], R[k]); delete TREES[k].idx; }
   TREES.d.off = false; // Bini's own answer to 1.d4 (the Grünfeld) lives in his d tree
-  TREES.dragon.off = TREES.gr.off = true; // Or's trees
+  // Bini too has switched to the Accelerated Dragon against 1.e4 (Or, 2026-12-16): his Scandinavian tree is kept but off, like Or's Caro-Kann
+  TREES.caro.off = !DEV_CARO;
+  TREES.dragon.off = false;
+  TREES.gr.off = true; // Or's Grünfeld
   matchCache.clear();
 }
 const pieceItem = P => S.deck['k-' + P.id]; // the marker that a piece is learned; the schedule lives in the move cards
@@ -2186,7 +2195,7 @@ const sanLine = (sans, from = new Chess()) => { const c = from; const u = []; fo
 const vWhiteLine = (...parts) => vCaroLine(...parts);
 const vDTree = () => vTree(TREES.d);
 function vCaroLine(...parts) {
-  const P0 = pieceById(parts.join('-')); if (!P0) return go('caro');
+  const P0 = pieceById(parts.join('-')); if (!P0) return go('openings');
   const T = treeOf(P0);
   // if the earlier part of this line isn't learned yet, teach every move from move 1 (the quiz stays where it was)
   const P = { ...P0, why: fullWhy(P0), qFrom: P0.from, from: treeUnlocked(T, P0) ? P0.from : 0 };
@@ -3731,10 +3740,12 @@ function clockStats() {
     for (const n of [20, 30, 40]) if (g.clk.length > ply(n)) left[n].push(g.clk[ply(n)]);
     if (/time/i.test(g.term || '') && S.cls[g.id].score === 0) timeLoss++;
   }
+  // the limits for 'moved fast' and 'low clock' are those of a 10-minute game, shorter for blitz (3+0: 3 s and 36 s)
+  const fastS = Math.min(10, base / 60), lowS = Math.min(120, base / 5);
   const bl = []; for (const g of gs) for (const e of S.cls[g.id].events) if (e.sev === 'blunder' && e.spent != null) bl.push(e);
   return { tc: tc[0], base, inc: incr, n: gs.length, open: med(open), left20: med(left[20]), left30: med(left[30]), left40: med(left[40]),
-    blFast: bl.filter(e => e.spent < 10).length, blMid: bl.filter(e => e.spent >= 10 && e.spent < 30).length, blSlow: bl.filter(e => e.spent >= 30).length,
-    blLow: bl.filter(e => e.clk < 120).length, bl: bl.length, timeLoss };
+    blFast: bl.filter(e => e.spent < fastS).length, blMid: bl.filter(e => e.spent >= fastS && e.spent < 3 * fastS).length, blSlow: bl.filter(e => e.spent >= 3 * fastS).length,
+    blLow: bl.filter(e => e.clk < lowS).length, bl: bl.length, timeLoss };
 }
 function clockCard() {
   const s = clockStats(); if (!s || s.n < 5) return '';
@@ -6005,6 +6016,8 @@ function vSettings() {
     <p class="note" style="margin-top:8px">How long the board waits between moves when it plays his side of a line, and in the replay from move 1.</p></section>
   <section class="card" ${hasRep() ? '' : 'hidden'}><h2>New opening moves a day</h2><div class="opts" id="nmopts">${[15, 25, 40].map(n => `<button type="button" class="opt ${newLimit() === n ? 'on' : ''}" data-nm="${n}" aria-pressed="${newLimit() === n}"><b class="aa">${n}</b><span>${n === 25 ? 'Usual' : n < 25 ? 'Slower' : 'Faster'}</span></button>`).join('')}</div>
     <p class="note" style="margin-top:8px">How many new moves of your lines you learn each day. It halves when 60 moves are due and stops at 120. Each move comes back again and again, further apart as you know it better.</p></section>
+  <section class="card"><h2>Games to bring in</h2><div class="opts two" id="gmopts">${[['rapid', 'Rapid only', 'Ten minutes and up'], ['blitz', 'Rapid and blitz', 'From three minutes']].map(([k, t, sub]) => `<button type="button" class="opt ${gamesMode() === k ? 'on' : ''}" data-gm="${k}" aria-pressed="${gamesMode() === k}"><b>${t}</b><span>${sub}</span></button>`).join('')}</div>
+    <p class="note" style="margin-top:8px">Which of your Chess.com games are imported and arrive by themselves. Bullet never comes in. Games already in your list stay.</p></section>
   <section class="card"><h2>Language</h2><div class="opts two" id="langs" data-notr><button type="button" data-l="en" class="opt ${getLang() === 'en' ? 'on' : ''}"><b class="aa">En</b><span>English</span></button><button type="button" data-l="he" class="opt ${getLang() === 'he' ? 'on' : ''}"><b class="aa">עב</b><span>עברית</span></button></div>
     <p class="note" data-notr style="margin-top:8px">${getLang() === 'he' ? 'התפריטים, השיעורים, הסיומים, הפתיחות שלך וההסברים בסקירת המשחקים בעברית. רק שמות של שחקנים ושל פתיחות נשארים באנגלית.' : 'Menus, lessons, endgames, your opening lines and game-review explanations switch to Hebrew. Only names of players and openings stay in English.'}</p></section>
   <section class="card" id="engcard"><h2>Engine</h2>
@@ -6040,6 +6053,10 @@ function vSettings() {
   for (const b of view.querySelectorAll('[data-nm]')) b.onclick = () => {
     S.meta.newMoves = +b.dataset.nm; saveMeta();
     for (const o of view.querySelectorAll('[data-nm]')) { o.classList.toggle('on', o === b); o.setAttribute('aria-pressed', o === b); }
+  };
+  for (const b of view.querySelectorAll('[data-gm]')) b.onclick = () => {
+    S.meta.games = b.dataset.gm; saveMeta();
+    for (const o of view.querySelectorAll('[data-gm]')) { o.classList.toggle('on', o === b); o.setAttribute('aria-pressed', o === b); }
   };
   for (const b of view.querySelectorAll('[data-eng]')) b.onclick = () => {
     engine.choose(b.dataset.eng);
@@ -6119,7 +6136,7 @@ const header = (pgn, k) => { const m = new RegExp('\\[' + k + ' "([^"]*)"\\]').e
 function parsePgn(pgn) {
   const white = header(pgn, 'White'), black = header(pgn, 'Black');
   const color = white.toLowerCase() === USER ? 'w' : black.toLowerCase() === USER ? 'b' : null;
-  const tc = header(pgn, 'TimeControl'); if (!color || !(parseInt(tc, 10) >= 600)) return null;
+  const tc = header(pgn, 'TimeControl'); if (!color || !wantGame(tc, gamesMode())) return null;
   const link = header(pgn, 'Link');
   const c = new Chess();
   try { c.loadPgn(pgn); } catch (err) { try { c.loadPgn(pgn.replace(/(1-0|0-1|1\/2-1\/2|\*)[^\]\n]*$/, '$1')); } catch (e2) { return null; } }

@@ -63,6 +63,13 @@ export const HE_CARDS = {
   // settings
   'New opening moves a day': 'מסעי פתיחה חדשים ביום',
   'Usual': 'רגיל',
+  'Games to bring in': 'משחקים להבאה',
+  'Rapid only': 'רפיד בלבד',
+  'Rapid and blitz': 'רפיד ובליץ',
+  'Ten minutes and up': '10 דקות ומעלה',
+  'From three minutes': 'מ־3 דקות',
+  'Blitz': 'בליץ',
+  'Which of your Chess.com games are imported and arrive by themselves. Bullet never comes in. Games already in your list stay.': 'אילו ממשחקי ה־Chess.com שלך מיובאים ומגיעים מעצמם. בולט אף פעם לא נכנס. משחקים שכבר ברשימה נשארים.',
   'Slower': 'איטי יותר',
   'Faster': 'מהיר יותר',
   'How many new moves of your lines you learn each day. It halves when ⟦0⟧ moves are due and stops at ⟦1⟧. Each move comes back again and again, further apart as you know it better.': 'כמה מסעים חדשים מהווריאנטים שלך לומדים בכל יום. המספר קטן בחצי כש־⟦0⟧ מסעים מחכים לחזרה, ונעצר ב־⟦1⟧. כל מסע חוזר שוב ושוב, במרווחים גדלים ככל שאתה מכיר אותו טוב יותר.',
