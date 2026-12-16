@@ -63,7 +63,7 @@ export const HE_CARDS = {
   // settings
   'New opening moves a day': 'מסעי פתיחה חדשים ביום',
   'Usual': 'רגיל',
-  'Games to bring in': 'משחקים להבאה',
+  'Games to bring in': 'אילו משחקים לייבא',
   'Rapid only': 'רפיד בלבד',
   'Rapid and blitz': 'רפיד ובליץ',
   'Ten minutes and up': '10 דקות ומעלה',
