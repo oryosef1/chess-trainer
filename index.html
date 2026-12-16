@@ -465,6 +465,32 @@ body.session .actions #rv-next{flex:2 1 0}
 .moves button.l-blunder,.moves button.l-miss{color:var(--bad);font-weight:700}.moves button.l-mistake{color:var(--warn);font-weight:700}.moves button.l-inaccuracy{color:var(--warn)}
 html.rtl .rvwrap,html.rtl .rvgraph,html.rtl .rvtab .cnt{direction:ltr}
 .cm-chessboard-promotion-live-region{display:none}
+/* the weekly roast (story cards, full screen) */
+body.roasting .tabs,body.roasting .savestate{display:none}
+body.roasting main{padding:0}
+.roast{position:fixed;inset:0;z-index:30;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:64px 22px 28px;color:#fff;background:var(--rbg,#1d5a33);overflow-y:auto;-webkit-user-select:none;user-select:none;touch-action:pan-y;font-variant-numeric:tabular-nums}
+.rc-cover{--rbg:color-mix(in srgb,var(--brand) 80%,#000)}.rc-worst{--rbg:#8e1f1a}.rc-fast{--rbg:#8a4b00}.rc-thrown{--rbg:#5b2a86}.rc-miss{--rbg:#0f5f6e}.rc-tilt{--rbg:#7a2150}.rc-opening{--rbg:#5a4313}.rc-good{--rbg:color-mix(in srgb,var(--ok) 55%,#000)}.rc-trend{--rbg:#2a3f7a}.rc-fix{--rbg:#22262b}
+.rbody{width:min(100%,460px);display:flex;flex-direction:column;gap:12px;margin:auto 0}
+.rbars{position:absolute;top:calc(18px + env(safe-area-inset-top));inset-inline:16px 64px;display:flex;gap:4px}
+.rbars i{flex:1;height:4px;border-radius:99px;background:#ffffff40}.rbars i.done,.rbars i.now{background:#fff}
+.rx{position:absolute;top:calc(8px + env(safe-area-inset-top));inset-inline-end:10px;width:48px;height:48px;min-height:48px;border-radius:99px;background:transparent;color:#fff;font-size:32px;line-height:1;padding:0}
+.rkick{font-size:13px;letter-spacing:.08em;text-transform:uppercase;opacity:.82;font-weight:700}
+.rbig{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap}
+.rnum{font-size:clamp(56px,16vw,92px);line-height:1;font-weight:800;letter-spacing:-.03em}
+.rtext{font-size:clamp(34px,9vw,52px);line-height:1.05;font-weight:800;letter-spacing:-.02em}
+.runit{font-size:18px;font-weight:700;opacity:.92}
+.rname{font-size:20px;font-weight:700;opacity:.95}
+.rline{font-size:clamp(19px,5.2vw,26px);line-height:1.3;font-weight:650;color:#fff}
+.rboard{width:min(100%,360px,calc(100svh - 440px));min-width:min(100%,220px);margin:2px auto;border-radius:8px;overflow:hidden}
+.rfacts{font-size:13.5px;opacity:.85;line-height:1.55;color:#fff}
+.rstats{display:flex;gap:22px;flex-wrap:wrap}.rstat b{display:block;font-size:42px;line-height:1.05;font-weight:800}.rstat span{font-size:14px;opacity:.88}
+.rhint{font-size:13px;opacity:.7;margin-top:6px;color:#fff}
+.rtrend{margin-top:6px}.rtr{display:grid;grid-template-columns:1.5fr 1fr 1fr;gap:6px;padding:11px 0;border-bottom:1px solid #ffffff30;font-size:16px;align-items:baseline}.rtr.rth{font-size:13px;opacity:.82}
+.rtr b.good{color:#a5f2bc}.rtr b.bad{color:#ffbdb3}
+.rmin{font-size:16px;opacity:.92;font-weight:600}
+.rfix{margin-top:6px;width:100%;min-height:56px;font-size:17px;background:#fff;color:#14201a;border-radius:14px;font-weight:800;padding:8px 14px;white-space:normal}
+@media (min-width:700px){.roast{padding-top:72px}.rboard{width:min(100%,380px,calc(100vh - 440px))}}
+@media (prefers-reduced-motion:no-preference){.roast .rbody{animation:rin .28s ease-out}@keyframes rin{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}}
 </style>
 </head>
 <body>

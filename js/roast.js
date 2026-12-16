@@ -232,7 +232,7 @@ export function roastWeek(games, cls, labels, { weekKey, prevWeek = null, book =
   {
     const pw = prevWeek || weekAt(weekKey, -1).key, pg = weekGames(all, pw);
     if (pg.length >= MIN_GAMES) {
-      const lab = g => labelsOf(g, book), cnt = g => (labels && labels[g.id]) || labelCounts(g, { labels: lab(g) });
+      const lab = g => labelsOf(g, book), cnt = g => (labels && labels[g.id] && !labels[g.id].lazy ? labels[g.id] : labelCounts(g, { labels: lab(g) }));
       const rows = gs2 => ({ acc: avg(gs2.map(g => accuracy(g, { labels: lab(g) }).me).filter(x => x != null)), bl: avg(gs2.map(g => cnt(g).blunders)), miss: avg(gs2.map(g => cnt(g).miss)) });
       const a = rows(gs), b = rows(pg);
       if (a.acc != null && b.acc != null) {

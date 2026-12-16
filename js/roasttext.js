@@ -252,6 +252,8 @@ export const STATIC = {
   'me.row': 'Weekly roast',
   'me.rowSub': 'Your worst moves of the week, with commentary',
   'me.only': 'Only {n} games this week. The roast needs material.',
+  'me.only1': 'Only one game this week. The roast needs material.',
+  'me.none': 'No games this week yet. The roast needs material.',
   'me.past': 'Past weeks',
   'me.rowStat': '{a} games, {b} won',
   'me.blStat': '{a} blunders a game',

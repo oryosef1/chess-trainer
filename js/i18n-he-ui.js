@@ -120,7 +120,7 @@ export const HE_UI = {
   "⟦0⟧ times in your last ⟦1⟧ games you missed a win of material or didn't punish his blunder.": "⟦0⟧ פעמים ב־⟦1⟧ המשחקים האחרונים שלך פספסת זכייה בחומר או לא הענשת את הטעות של היריב.",
   "Your endgames go wrong": "הסיומים שלך משתבשים",
   "⟦0⟧ of your mistakes in your last ⟦1⟧ games came in the endgame.": "⟦0⟧ מהטעויות שלך ב־⟦1⟧ המשחקים האחרונים באו בסיום.",
-  "From your last ⟦0⟧ games. Each gets a must-do every day; new ones are picked on Monday.": "מ־⟦0⟧ המשחקים האחרונים שלך. לכל אחד יש משימת חובה בכל יום; חדשים נבחרים ביום שני.",
+  "From your last ⟦0⟧ games. Each gets a must-do every day; new ones are picked on Sunday.": "מ־⟦0⟧ המשחקים האחרונים שלך. לכל אחד יש משימת חובה בכל יום; חדשים נבחרים ביום ראשון.",
   "blunder-free games in a row": "משחקים רצופים בלי טעויות גסות",
   "blunders a game": "טעויות גסות למשחק",
   "last week ⟦0⟧": "בשבוע שעבר ⟦0⟧",

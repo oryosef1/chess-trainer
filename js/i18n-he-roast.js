@@ -170,6 +170,8 @@ export const HE_ROAST = {
   "Weekly roast": "רוסט שבועי",
   "Your worst moves of the week, with commentary": "המסעים הגרועים שלך השבוע, עם פרשנות",
   "Only ⟦0⟧ games this week. The roast needs material.": "רק ⟦0⟧ משחקים השבוע. הרוסט צריך חומר.",
+  "Only one game this week. The roast needs material.": "רק משחק אחד השבוע. הרוסט צריך חומר.",
+  "No games this week yet. The roast needs material.": "עוד אין משחקים השבוע. הרוסט צריך חומר.",
   "Past weeks": "שבועות קודמים",
   "⟦0⟧ games, ⟦1⟧ won": "⟦0⟧ משחקים, ⟦1⟧ ניצחונות",
   "⟦0⟧ blunders a game": "⟦0⟧ טעויות גסות למשחק",

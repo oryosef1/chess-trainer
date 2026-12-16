@@ -7,7 +7,7 @@ import { join } from 'node:path';
 const HERE = fileURLToPath(new URL('.', import.meta.url));
 export const SHOTS = join(HERE, 'shots');
 
-export const ROUTES = 'today,train,openings,games,me,settings,caro,dragon,white,dtree,grtree,spar,scout,surprise,lessons,endgames,tactics,rush,vision,blind,models,trades,rookend,refute,convert,deck,play,analysis,week,trophies,villains,import,boss,patterns'.split(',');
+export const ROUTES = 'today,train,openings,games,me,settings,caro,dragon,white,dtree,grtree,spar,scout,surprise,lessons,endgames,tactics,rush,vision,blind,models,trades,rookend,refute,convert,deck,play,analysis,week,roast,trophies,villains,import,boss,patterns'.split(',');
 
 // -> { browser, ctx, page, close }. phone = 390x844 touch; otherwise 1280x900. lang 'en' | 'he'.
 export async function launch({ phone = false, lang = 'en', baseURL, browser } = {}) {
