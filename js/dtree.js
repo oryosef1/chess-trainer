@@ -77,7 +77,7 @@ export const DPIECES = [
     {
      "san": "Bf5",
      "t": "Bf5, developing first",
-     "why": "After cxd5 your d5 pawn is gone, and Qb3 hits b7 too. White is clearly better."
+     "why": "After cxd5 your d5 pawn is gone, and Qb3 hits b7 too. White is better."
     },
     {
      "san": "e5",
@@ -163,7 +163,7 @@ export const DPIECES = [
   "from": 8,
   "why": {
    "b5": "White gave up the c4 pawn for the centre. Hold it with ...b5: you are a pawn up.",
-   "Nd5": "A great square in the middle. No white pawn can ever attack it there."
+   "Nd5": "A great square in the middle. No white pawn can attack it there."
   },
   "quiz": {
    "before": "b5",
@@ -266,7 +266,7 @@ export const DPIECES = [
    "Bf5": "e3 locked in White's own c1 bishop. Get yours out before you play ...e6.",
    "e6": "Now ...e6: the bishop is already outside the pawn chain.",
    "Bg6": "Step away from the knight. If White takes, you get the h-file.",
-   "hxg6": "Take back towards the centre. The open h-file helps your rook later."
+   "hxg6": "Take back towards the centre. The half-open h-file helps your rook later."
   },
   "quiz": {
    "before": "Bf5",
@@ -316,7 +316,7 @@ export const DPIECES = [
   "from": 6,
   "why": {
    "dxc4": "Take the pawn: the queen has to spend another move taking it back.",
-   "Bf5": "Develop with tempo: the bishop eyes the queen's squares and gets out before ...e6."
+   "Bf5": "Develop the bishop outside the pawn chain, before ...e6."
   },
   "quiz": {
    "before": "Bf5",
@@ -370,7 +370,7 @@ export const DPIECES = [
   },
   "quiz": {
    "before": "b5",
-   "q": "You took on c4. White's bishop is on g2, aiming at your c6 pawn. How do you keep the extra pawn?",
+   "q": "You took on c4. White's bishop is on g2, on the long diagonal. How do you keep the extra pawn?",
    "mark": [
     "c4",
     "b5"
@@ -389,7 +389,7 @@ export const DPIECES = [
     {
      "san": "e5",
      "t": "e5, attacking the centre",
-     "why": "After dxe5 or Nxe5 you lose a pawn and the a8 rook comes under fire from g2."
+     "why": "After dxe5 or Nxe5 you lose a pawn."
     }
    ],
    "answer": 0
@@ -417,7 +417,7 @@ export const DPIECES = [
   "why": {
    "Nf6": "Develop and control e4.",
    "a6": "Prepare ...b5. After e3 White's bishop is shut in, so you can grab queenside space.",
-   "b5": "Now ...dxc4 and ...b5 are a real threat. White has to defend c4.",
+   "b5": "Now two of your pawns attack c4. White has to defend it.",
    "Bg4": "The bishop comes out before ...e6 and pins the f3 knight."
   },
   "quiz": {
@@ -554,7 +554,7 @@ export const DPIECES = [
    "answer": 0
   },
   "plan": {
-   "text": "Next ...Bb7, ...Qc7 and ...Rc8. If White plays Ne5, trade it or kick it with ...Nd7. The breaks are ...c4 (space) or ...cxd4 and ...e5.",
+   "text": "Next ...Bb7, ...Qc7 and ...Rc8. If White plays Ne5, trade it or challenge it with ...Nd7. The breaks are ...c4 (space) or ...cxd4 and ...e5.",
    "q": "Why does Black play ...Bd6 against the London?",
    "options": [
     "To trade off White's strong f4 bishop",
@@ -575,7 +575,7 @@ export const DPIECES = [
   "from": 6,
   "why": {
    "Nc6": "More pressure on d4.",
-   "cxd4": "Trade on d4. After exd4 the c8 bishop has a free road to f5.",
+   "cxd4": "Trade on d4. After exd4 the c-file is half open for you and the c8 bishop can go to f5.",
    "Bf5": "The bishop goes to its best square. b7 is safe: White's c-pawn blocks his queen's way to b3."
   },
   "quiz": {
@@ -599,13 +599,13 @@ export const DPIECES = [
     {
      "san": "Ne4",
      "t": "Ne4, jumping in",
-     "why": "After Nxe4 dxe4 Ng5 your e4 pawn is weak and falls."
+     "why": "After Nxe4 dxe4 Ng5 your e4 pawn is a target that you must defend."
     }
    ],
    "answer": 0
   },
   "plan": {
-   "text": "Play ...e6, ...Bd6 to trade bishops, then castle and ...Rc8 on the open c-file. If White plays Bb5, ...Qb6 or ...a6 asks him what he wants.",
+   "text": "Play ...e6, ...Bd6 to trade bishops, then castle and ...Rc8 on the half-open c-file. If White plays Bb5, ...Qb6 or ...a6 asks him what he wants.",
    "q": "Which file opened for you after ...cxd4?",
    "options": [
     "The c-file",
@@ -656,10 +656,10 @@ export const DPIECES = [
    "answer": 0
   },
   "plan": {
-   "text": "Play ...Bg4 or ...Bf5, then ...e6 and ...Bd6. White's d4 pawn is isolated: blockade it and pile up on it.",
+   "text": "Play ...Bg4 or ...Bf5, then ...e6 and ...Bd6. White's d4 pawn is the target: blockade it and pile up on it.",
    "q": "What is White's weakness here?",
    "options": [
-    "The isolated d4 pawn",
+    "The d4 pawn, which needs defending",
     "His king",
     "His a-pawn"
    ],
@@ -727,12 +727,12 @@ export const DPIECES = [
   "why": {
    "Bf5": "e3 locks in White's c1 bishop. Get yours out first.",
    "e6": "Guard d5 and open the f8 bishop. If Bxf5, you take back with the pawn.",
-   "exf5": "The f5 pawn controls e4, and the e-file opens for your rook.",
+   "exf5": "The f5 pawn controls e4, and the e-file is half open for your rook.",
    "Qc8": "Defend f5 and b7 with one move."
   },
   "quiz": {
    "before": "Qc8",
-   "q": "White's queen attacks f5 and b7 at the same time. How do you hold both?",
+   "q": "White's queen attacks f5 and can go to b5 or b3 to hit b7. How do you hold both?",
    "mark": [
     "f5",
     "b7"
@@ -855,7 +855,7 @@ export const DPIECES = [
     {
      "san": "Ne4",
      "t": "Ne4, jumping in at once",
-     "why": "After Bxe4 dxe4 your e4 pawn is weak, and Nd2 wins it."
+     "why": "After Bxe4 dxe4 Nd2 your e4 pawn needs ...f5 to hold, and your c8 bishop is still shut in."
     }
    ],
    "answer": 0
@@ -883,9 +883,9 @@ export const DPIECES = [
   "why": {
    "dxe4": "Take the pawn. White gambits it for quick development.",
    "Nf6": "Develop and protect the e4 pawn.",
-   "exf3": "Take again: now you are a clean pawn up.",
-   "g6": "Bishop to g7, aiming at d4. Your king will be safe behind it.",
-   "Bg7": "The bishop presses on d4.",
+   "exf3": "Take again: after Nxf3 you are a clean pawn up.",
+   "g6": "Bishop to g7, on the long diagonal. Your king will be safe behind it.",
+   "Bg7": "Develop the bishop. It backs up the knight and your king.",
    "O-O": "King safe. Now you are a pawn up with a solid position."
   },
   "quiz": {
@@ -994,7 +994,7 @@ export const DPIECES = [
   },
   "quiz": {
    "before": "Nbd7",
-   "q": "White pins your knight with Bg5. How do you keep your pawns healthy if he takes on f6?",
+   "q": "White attacks your knight with Bg5. How do you keep your pawns healthy if he takes on f6?",
    "mark": [
     "f6",
     "g5"
@@ -1013,7 +1013,7 @@ export const DPIECES = [
     {
      "san": "e5",
      "t": "e5, a gambit",
-     "why": "After dxe5 and Bxf6 White wins a pawn."
+     "why": "After dxe5 your f6 knight is attacked and White wins at least a pawn."
     }
    ],
    "answer": 0
@@ -1351,7 +1351,7 @@ export const DPIECES = [
   "why": {
    "d5": "Take the centre.",
    "Nf6": "Develop.",
-   "g6": "Fianchetto: the g7 bishop goes to the long diagonal, aiming at e5 and the queenside.",
+   "g6": "Fianchetto: the g7 bishop goes to the long diagonal.",
    "Bg7": "The bishop on the long diagonal.",
    "O-O": "King safe. Next ...c5 and ...Nc6."
   },
@@ -1572,12 +1572,12 @@ export const DPIECES = [
     {
      "san": "Bf5",
      "t": "...Bf5 first",
-     "why": "After cxd5 Nxd5 Qb3! White attacks b7 and d5 together. White is clearly better."
+     "why": "After cxd5 Nxd5 Qb3! White attacks b7 and d5 together. White is better."
     },
     {
      "san": "Nc6",
      "t": "...Nc6, developing",
-     "why": "After cxd5 Nxd5 e4 your knights get kicked around. White is much better."
+     "why": "After cxd5 Nxd5 e4 your knights get kicked around. White is clearly better."
     }
    ],
    "answer": 0
@@ -1709,9 +1709,9 @@ export const DPIECES = [
   "why": {
    "e6": "Hold d5 and free your bishop. A pin on f6 is not dangerous now.",
    "c5": "Hit d4: your main plan against all these slow systems.",
-   "Qb6": "White's bishop left c1, so b2 is weak. The queen hits b2 and d4.",
+   "Qb6": "White's bishop left c1, so b2 is weak. The queen hits b2 and backs up ...cxd4.",
    "Nc6": "Another attacker on d4.",
-   "Bd7": "Develop and connect. Next ...Rc8 or ...cxd4 and ...Bd6."
+   "Bd7": "Develop and free c8 for the rook. Next ...Rc8 or ...cxd4 and ...Bd6."
   },
   "quiz": {
    "before": "Qb6",
@@ -1728,7 +1728,7 @@ export const DPIECES = [
     },
     {
      "san": "Qa5",
-     "t": "...Qa5, a pin on c3",
+     "t": "...Qa5, hitting c3",
      "why": "After Nbd2 the queen does little on a5, and b2 is safe. White is a little better."
     },
     {
@@ -1740,7 +1740,7 @@ export const DPIECES = [
    "answer": 0
   },
   "plan": {
-   "text": "Pressure on d4 and b2: ...Qb6, ...Nc6, ...Bd7, ...Rc8. If White trades on f6, take back with the queen or the g-pawn; both are fine.",
+   "text": "Pressure on d4 and b2: ...Qb6, ...Nc6, ...Bd7, ...Rc8. If White trades on f6, take back with the g-pawn. The game stays equal.",
    "q": "Why is b2 weak in the Torre?",
    "options": [
     "The c1 bishop left",
