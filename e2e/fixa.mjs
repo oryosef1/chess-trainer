@@ -107,24 +107,25 @@ export async function fixa({ url, browser }) {
       check(dev, 'A6 "Now" never shows a dash', !/Now\s*[–-]\s*$/.test(cmp.trim()) && !/–/.test(cmp), cmp.replace(/\s+/g, ' '));
       await hs('deck-answer');
 
-      // ---- A7: the blunder count is the same in the games list and in each game's review
+      // ---- A7: one blunder number: the games list row, the "With blunders" filter and the cached counts all equal labelCounts (js/review.js)
       const bad = await page.evaluate(async () => {
-        const { S, blunderCount } = window.__ct; const out = [];
-        const pick = [...S.games.filter(g => S.cls[g.id].events.some(e => e.sev === 'blunder' && e.kind === 'deep')).slice(0, 4), ...S.games.filter(g => blunderCount(S.cls[g.id]) > 0).slice(0, 4), ...S.games.slice(0, 2)].filter((g, i, a) => a.indexOf(g) === i);
-        for (const g of pick) {
-          S.reviews[g.id] = { id: g.id, flags: {}, done: true };
-          location.hash = 'game-' + g.rid; await new Promise(r => setTimeout(r, 1500));
-          const rowsB = [...document.querySelectorAll('#panel .list .item small')].filter(s => /^Blunder ·/.test(s.textContent)).length;
-          const head = [...document.querySelectorAll('#panel p.soft')].map(p => p.textContent).find(t => /Blunders: \d+|No blunders/.test(t)) || '';
-          const n = blunderCount(S.cls[g.id]);
-          out.push({ opp: g.opp, n, rowsB, head: head.slice(0, 40), deep: S.cls[g.id].events.filter(e => e.sev === 'blunder' && e.kind === 'deep').length });
-        }
+        const { S, nBl } = window.__ct, { labelCounts } = await import('./js/review.js'); const out = { rows: [], n: S.games.length, filter: null };
+        if (!S.games.length) return { ...out, error: 'no games loaded' };
+        const pick = [...S.games.filter(g => nBl(g) === 0).slice(0, 3), ...S.games.filter(g => nBl(g) > 0).slice(0, 5), ...S.games.slice(0, 2)].filter((g, i, a) => a.indexOf(g) === i);
         location.hash = 'games'; await new Promise(r => setTimeout(r, 800));
         const list = [...document.querySelectorAll('.daycols .item')].map(a => a.textContent.replace(/\s+/g, ' '));
-        for (const o of out) { const t = list.find(x => x.includes(o.opp) && x.includes(o.n ? `${o.n} blunder` : 'no blunders')); o.inList = !!t; }
+        for (const g of pick) {
+          const n = labelCounts(g).blunders, row = list.find(x => x.includes(g.opp) && x.includes(n ? `${n} blunder${n === 1 ? '' : 's'}` : 'no blunders'));
+          out.rows.push({ opp: g.opp, n, cached: S.labels[g.id].blunders, inList: !!row, old: S.cls[g.id].counted });
+        }
+        // the filter shows exactly the games with a blunder (the list shows at most 150)
+        document.querySelector('#gf [data-f="bl"]').click(); await new Promise(r => setTimeout(r, 500));
+        const shown = document.querySelectorAll('.daycols .item').length, want = Math.min(150, S.games.filter(g => labelCounts(g).blunders > 0).length);
+        out.filter = { shown, want }; document.querySelector('#gf [data-f="all"]').click();
         return out;
       });
-      check(dev, 'A7 games list and review agree on every game', bad.every(o => o.n === o.rowsB && o.inList && (o.n ? new RegExp('Blunders: ' + o.n + '\\b').test(o.head) : /No blunders|Smaller/.test(o.head || 'No blunders'))), `${bad.length} games, ${bad.reduce((a, o) => a + o.deep, 0)} deep misses: ` + JSON.stringify(bad.map(o => [o.n, o.rowsB, o.deep, o.inList])));
+      check(dev, 'A7 games list, filter and cached counts all equal labelCounts', !bad.error && bad.rows.length >= 5 && bad.rows.every(o => o.n === o.cached && o.inList) && bad.filter.shown === bad.filter.want && bad.filter.want > 0,
+        bad.error || `${bad.rows.length} games (the old count differs in ${bad.rows.filter(o => o.old !== o.n).length}), filter ${JSON.stringify(bad.filter)}: ` + JSON.stringify(bad.rows.map(o => [o.n, o.cached, o.old, o.inList])));
 
       // ---- A8: find his reply
       await nav(page, 'refute');

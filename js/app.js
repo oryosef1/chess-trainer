@@ -371,7 +371,7 @@ function toast(t) { const p = document.createElement('p'); p.className = 'banner
 
 /* ---------------- stats ---------------- */
 function counted(e) { return e.sev === 'blunder' && e.kind !== 'deep'; }
-// the one count of a game's blunders: the games list and the game review both use it
+// the count of a game's key-moment blunders on the game screen (classifyGame); the games list and every total use nBl (labelCounts) instead
 const blunderCount = c => c.events.filter(counted).length;
 function villainStats() {
   const now = Date.now();
