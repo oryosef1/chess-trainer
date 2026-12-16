@@ -6,9 +6,9 @@ import { existsSync, readFileSync } from 'node:fs';
 import { Chess } from '../lib/chess.js';
 import { classifyGame } from '../js/core.js';
 import { labelCounts } from '../js/review.js';
-import { weekOf, weekAt, keyOfArg, argOfKey, weekGames, roastWeek, weekRows, openingGroup, spentOf, startOf, FIX_KEY } from '../js/roast.js';
+import { weekOf, weekAt, keyOfArg, argOfKey, weekGames, roastWeek, weekRows, openingGroup, openingSide, spentOf, startOf, FIX_KEY, MOTIF, labelsOf, compactLabels, expandLabels } from '../js/roast.js';
 import { WORDS } from './fixtures/roast-words.mjs';
-import { SETS, STATIC, SAMPLE, allSamples, say, fill, placeholdersOf } from '../js/roasttext.js';
+import { SETS, STATIC, SAMPLE, allSamples, say, fill, placeholdersOf, stat } from '../js/roasttext.js';
 
 const read = f => JSON.parse(readFileSync(new URL(f, import.meta.url), 'utf8'));
 const BACKUP = process.env.CT_BACKUP && existsSync(process.env.CT_BACKUP) ? process.env.CT_BACKUP : null;
@@ -71,7 +71,7 @@ test('the worst move is the largest loss of his; its line is chosen by the facts
 });
 test('the fastest blunder uses the clock: moves under 1 s, plies 0 and 1 and moves already shown are left out', () => {
   const r = roast(prep(fixtureGames())), f = card(r, 'fast');
-  assert.equal(f.move.gid, 'G3'); assert.equal(f.move.spent, 2.4); assert.equal(f.big.n, 2); assert.equal(f.sit, 'fast.few');
+  assert.equal(f.move.gid, 'G3'); assert.equal(f.move.spent, 2.4); assert.equal(f.big.n, 2); assert.equal(f.sit, 'fast.quick');
   assert.ok(!r.cards.some(c => c.id !== 'fast' && c.move && c.move.gid === 'G3' && c.move.ply === 6 && c.id !== 'good'));
   assert.equal(spentOf(fixtureGames().find(g => g.id === 'G4'), 2), null); // half a second
   assert.equal(spentOf(fixtureGames().find(g => g.id === 'G5'), 0), null); // ply 0
@@ -100,7 +100,8 @@ test('tilt: games that start within 30 minutes of a loss, the loss may be last w
 });
 test('the opening card needs 3 games under 50%; 1...d5 only for the owner', () => {
   const r = roast(prep(fixtureGames())), o = card(r, 'opening');
-  assert.equal(o.name, 'Sicilian Defense'); assert.equal(o.n, 4); assert.equal(o.p, 0); assert.equal(o.d5, false); assert.equal(o.sit, 'opening.any');
+  assert.equal(o.name, 'Sicilian Defense'); assert.equal(o.n, 4); assert.equal(o.p, 0); assert.equal(o.d5, false);
+  assert.equal(o.plays, false); assert.equal(o.sit, 'opening.vs'); assert.equal(o.lead, 'o.vsW'); // he is White: the Sicilian is the opening he faces
   // two games are not enough
   const few = prep(fixtureGames().map(g => (g.id === 'G6' || g.id === 'G5' ? { ...g, eco: 'Italian-Game' } : g)));
   assert.equal(card(roast(few), 'opening'), undefined);
@@ -173,12 +174,31 @@ function checkWeek(name, games, owner) {
         if (c.sit === 'worst.slow') assert.ok(m.spent > 60);
         assert.ok(m.loss >= 10); assert.ok(r.cards.length);
       }
-      if (c.id === 'fast') { assert.ok(m.spent >= 1 && m.spent < 20); assert.ok(m.ply >= 2); assert.equal(c.sit, c.big.n === 1 ? 'fast.one' : 'fast.few'); }
+      if (c.id === 'fast') { assert.ok(m.spent >= 1 && m.spent < 20); assert.ok(m.ply >= 2); assert.equal(c.sit, c.big.n === 1 ? 'fast.one' : c.big.n <= 5 ? 'fast.quick' : 'fast.few'); }
       if (c.id === 'thrown') for (const id of c.thrown) assert.ok(cls[id].score < 1);
       if (c.id === 'tilt') assert.ok(c.tilt.length >= 3);
       if (c.id === 'opening') { assert.ok(c.n >= 3 && c.p < 50); if (c.d5) { assert.ok(owner && c.sit === 'opening.d5'); } if (!owner) assert.ok(!c.d5); }
       if (c.id === 'good') assert.ok(['brilliant', 'great'].includes(c.sit.split('.')[1]));
-      if (c.id === 'cover') assert.ok(c.nGames === n);
+      if (c.id === 'cover') { assert.ok(c.nGames === n); if (c.sit === 'cover.flat') assert.ok(!/\b[01] points/.test(c.line.text), c.line.text); }
+      // the claim of every variant against the condition that selected it
+      if (c.id === 'worst') { if (c.sit === 'worst.hung') assert.ok(c.taken, `${key}: hung and taken`); if (c.sit === 'worst.hungOpen') assert.ok(!c.taken); if (c.sit === 'worst.quick') assert.ok(m.spent <= 5.5 && !/rating/.test(text)); }
+      if (c.id === 'fast' && c.sit === 'fast.few') assert.ok(!/reflex|Not a thought|practice/.test(text) && m.spent > 5, `${key} ${text}`);
+      if (c.id === 'fast' && c.sit === 'fast.quick') assert.ok(m.spent <= 5.5);
+      if (c.id === 'thrown') { if (/W$/.test(c.line.set)) assert.ok(c.isWorst); if (/O$/.test(c.line.set)) assert.ok(!c.isWorst); if (/worst/i.test(text)) assert.ok(c.isWorst, `${key} "worst" but not the worst: ${text}`); if (/Another/.test(text)) assert.ok(!c.isWorst); }
+      if (c.id === 'miss') assert.ok(!/\ball\b|gift/.test(text), text);
+      if (c.id === 'tilt') { if (c.sit === 'tilt.worse') assert.ok(c.q - c.p >= 5); else if (c.sit === 'tilt.ok') assert.ok(c.p - c.q >= 5); else assert.ok(Math.abs(c.p - c.q) < 5); }
+      if (c.id === 'opening') {
+        assert.ok(c.gs === undefined); assert.equal(c.plays, openingSide(c.name) === c.color);
+        assert.equal(c.sit === 'opening.vs', !c.plays, `${key}: ${c.name} ${c.sit}`);
+        if (!c.plays) assert.ok(!/with it|keep playing|you play/i.test(text), text);
+        assert.ok(c.lead.endsWith(c.color.toUpperCase()));
+        const gsx = all.filter(g => weekOf(g.end * 1000).key === key && g.color === c.color && (c.name === 'Scandinavian Defense' ? g.san[0] === 'e4' && g.san[1] === 'd5' : true));
+        assert.ok(gsx.length >= c.n);
+      }
+      if (c.id === 'trend') { const d = c.rows.map(x => x.dir), up = d.filter(x => x > 0).length, dn = d.filter(x => x < 0).length; assert.equal(c.sit, up === 3 ? 'trend.better' : dn === 3 ? 'trend.worse' : !up && !dn ? 'trend.same' : up && !dn ? 'trend.up' : dn && !up ? 'trend.down' : 'trend.mixed'); }
+      if (c.id === 'fix') for (const f of c.fixes) if (f.key === 'tactic') { assert.equal(f.types.length ? Object.keys(f).includes('types') : true, true); assert.ok(!f.motif || f.motifN >= 2); }
+      // no singular noun with a plural form: "1 blunders", "1 minutes", "moved 1 points"
+      for (const t of [text, ...(c.facts || []).map(x => (x.n != null ? '' : stat(x.t, Object.fromEntries(Object.entries(x).filter(([k]) => k !== 't')))))]) assert.ok(!/(^|\D)1 (games|blunders|minutes|points|seconds|tactics|times)\b/.test(t || ''), `${key} ${c.id}: ${t}`);
     }
     assert.equal(JSON.stringify(roastWeek(all, cls, labels, { weekKey: key, openings: OPENINGS, owner }).cards.map(c => c.line)), JSON.stringify(r.cards.map(c => c.line)), 'the same week reads the same');
   }
@@ -186,6 +206,22 @@ function checkWeek(name, games, owner) {
 }
 for (const [name, games, owner] of sources) test(`real data, ${name}: every week builds, every line is filled and true to its facts`, () => checkWeek(name, games, owner));
 
+test('MOTIF: "check that wins material" is not a mate, "back-rank mate" is', () => {
+  assert.equal(MOTIF('check that wins material'), 'other'); assert.equal(MOTIF('back-rank mate'), 'mate'); assert.equal(MOTIF('mating attack'), 'mate'); assert.equal(MOTIF('mate'), 'mate');
+  assert.equal(MOTIF('knight fork'), 'fork'); assert.equal(MOTIF('double attack'), 'fork'); assert.equal(MOTIF('discovered attack'), 'discovered'); assert.equal(MOTIF('quiet'), 'other');
+});
+test('the stored label codes give the labels of labelGame back, on both seeds', () => {
+  for (const f of ['../data/games-seed.json', '../data/games-seed-bi-p.json']) {
+    const gs = read(f); let n = 0;
+    for (const g of gs) { assert.equal(typeof g.labm, 'string', f); assert.equal(g.labm.length, g.san.length, g.id); }
+    for (const g of gs.filter((_, i) => i % 11 === 0)) {
+      const L = labelsOf(g), E = expandLabels(g, compactLabels(L)); assert.equal(compactLabels(L), g.labm, 'the seed holds the current labels: ' + g.id);
+      L.forEach((e, i) => { assert.equal(E[i].label, e.label); assert.equal(E[i].color, e.color); assert.ok(Math.abs((E[i].loss ?? 0) - (e.loss ?? 0)) < 1e-9); assert.equal(E[i].wb, e.wb); }); n++;
+    }
+    assert.ok(n > 15);
+  }
+  assert.equal(expandLabels({ san: ['e4'], ev: [], uci: ['e2e4'] }, 'bb'), null); // a code that does not fit the game is not used
+});
 test('no template names a person, a family or swears (English)', () => {
   for (const s of allSamples()) for (const re of WORDS.en) assert.ok(!re.test(s.text), `${s.set}[${s.i}]: ${s.text}`);
 });

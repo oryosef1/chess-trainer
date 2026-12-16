@@ -47,12 +47,37 @@ export function startOf(g) {
 export const scoreOf = (g, cls) => (cls && cls[g.id] ? cls[g.id].score : resultScore(g.result));
 export const resultFact = (g, score) => (lostOnTime(g, score) ? 'f.lostTime' : score === 1 ? 'f.won' : score === 0.5 ? 'f.drawn' : 'f.lost');
 
-// Labels of every move of a game, made once per game (a week of 25 games takes a second or two: the screen warms it in idle slices).
+// Labels of every move of a game, made once per game (about 15-50 ms) and kept; a deeper check of the game (more entries with d) makes them again.
+// Stored with the game as a code string (labm: one character per ply), so opening the roast labels only the games that have none.
 const LCACHE = new WeakMap();
+const sigOf = g => g.ev.length + ':' + g.ev.reduce((n, e) => n + (e && e.d ? 1 : 0), 0);
 export function labelsOf(g, book = null) {
-  let l = LCACHE.get(g); if (!l) { l = labelGame(g, { book }); LCACHE.set(g, l); } return l;
+  const c = LCACHE.get(g); if (c && c.sig === sigOf(g)) return c.L;
+  const L = labelGame(g, { book }); LCACHE.set(g, { L, sig: sigOf(g) }); return L;
 }
-export const labelsReady = g => LCACHE.has(g);
+export const labelsReady = g => { const c = LCACHE.get(g); return !!c && c.sig === sigOf(g); };
+const LCODE = { brilliant: 'B', great: 'G', best: 'b', excellent: 'e', good: 'g', book: 'k', forced: 'f', inaccuracy: 'i', mistake: 'm', miss: 'x', blunder: '?' };
+const LNAME = Object.fromEntries(Object.entries(LCODE).map(([k, v]) => [v, k]));
+export const compactLabels = L => L.map(e => (e.label ? LCODE[e.label] : '-')).join('');
+// The entries labelGame makes, from the stored code string: the win percentages and the loss come from the stored analysis (cheap), the label from the code.
+export function expandLabels(g, code) {
+  const N = g.san.length; if (typeof code !== 'string' || code.length !== N) return null;
+  const fens = fensOfG(g), out = [];
+  for (let i = 0; i < N; i++) {
+    const mover = fens[i].split(' ')[1], e = { ply: i, color: mover, label: null, loss: null, wb: null, wa: null, san: g.san[i], uci: g.uci[i] };
+    out.push(e);
+    const b = g.ev[i], a = g.ev[i + 1]; if (!b || !b.l.length || !LNAME[code[i]]) continue;
+    let wa; if (a && a.l.length) wa = winFor(a.l[0], mover); else if (a === null) wa = new Chess(fens[i + 1]).isCheckmate() ? 100 : 50; else continue;
+    e.wb = winFor(b.l[0], mover); e.wa = wa; e.loss = Math.max(0, e.wb - wa); e.label = LNAME[code[i]];
+  }
+  return out;
+}
+// Use the stored code for this game; false when it does not fit the game
+export function primeLabels(g, code) {
+  if (labelsReady(g)) return true;
+  const L = expandLabels(g, code); if (!L) return false;
+  LCACHE.set(g, { L, sig: sigOf(g) }); return true;
+}
 const fensCache = new WeakMap();
 const fensOfG = g => { let f = fensCache.get(g); if (!f) { f = fensOf(g); fensCache.set(g, f); } return f; };
 
@@ -83,11 +108,16 @@ const MATE = ['mate', 'back-rank mate', 'mating attack'];
 export const FIX_KEY = e => (e.kind === 'miscount' || e.kind === 'trade' ? 'miscount' : e.kind === 'missed' ? (e.oppJustBlundered ? 'punish' : 'missed') : e.kind);
 const avg = xs => (xs.length ? xs.reduce((a, b) => a + b, 0) / xs.length : null);
 export const MIN_GAMES = 3;
+// the kind of tactic against him (classifyGame's event.tactic) as a motif of the puzzles: the same grouping as the weak spots of Today
+export const MOTIF = t => /fork|double attack/.test(t || '') ? 'fork' : /discovered/.test(t || '') ? 'discovered' : /\bmate\b|mating/.test(t || '') ? 'mate' : 'other';
+const TM = { combination: 'tm.combination', quiet: 'tm.quiet', 'check that wins material': 'tm.check', 'mating attack': 'tm.mating', 'knight fork': 'tm.knightfork', mate: 'tm.mate', 'double attack': 'tm.double', 'back-rank mate': 'tm.backrank', 'pawn fork': 'tm.pawnfork', 'discovered attack': 'tm.discovered' };
+// who plays an opening, by its name: a Defense, or one of the Black systems, belongs to Black; the rest (Opening, Game, Attack, Gambit, System) to White
+export const openingSide = name => (/Defen[cs]e$|^(Englund|Benko|Budapest|Albin|Latvian|Elephant|Indian Game|Old Indian)/.test(name) ? 'b' : 'w');
 
 // games: his analysed games (any weeks); cls: id -> classifyGame result; labels: id -> label counts (labelCounts).
 // opts: weekKey (required), prevWeek (key, default the week before), book (review.js makeBook), openings (data/openings.json), owner (false for Bini: no 1...d5 card).
 // -> null (fewer than 3 games), else { key, from, to, n, wins, cards: [{ id, big, label, line, sit, tpl, facts, board, ... }] }
-export function roastWeek(games, cls, labels, { weekKey, prevWeek = null, book = null, openings = null, owner = true } = {}) {
+export function roastWeek(games, cls, labels, { weekKey, prevWeek = null, book = null, openings = null, owner = true, trend = true } = {}) {
   const W = weekAt(weekKey), all = games.filter(g => g.ev && !g.pending && cls[g.id]).slice().sort((a, b) => a.end - b.end);
   const gs = all.filter(g => g.end * 1000 >= W.start && g.end * 1000 < W.end);
   if (gs.length < MIN_GAMES) return null;
@@ -107,7 +137,7 @@ export function roastWeek(games, cls, labels, { weekKey, prevWeek = null, book =
     const wins = gs.filter(g => sc.get(g.id) === 1).length, a = gs[0], z = all.find(g => g.end * 1000 >= W.end) || gs[gs.length - 1];
     const start = a.myElo || null, end = z.myElo || null, diff = start && end ? end - start : null;
     const sit = diff == null ? 'cover.noelo' : diff >= 5 ? 'cover.up' : diff <= -5 ? 'cover.down' : 'cover.flat';
-    const line = say(sit, seed('cover'), { d: Math.abs(diff || 0), n: gs.length, wins });
+    const dd = Math.abs(diff || 0), line = say(sit, seed('cover'), { d: dd >= 2 ? dd : null, n: gs.length, wins });
     cards.push({ id: 'cover', stats: [{ n: gs.length, label: 'games' }, { n: wins, label: 'won' }, ...(diff != null ? [{ text: `${start} → ${end}`, label: 'rating' }] : [])], line, sit, start, end, wins, nGames: gs.length });
   }
 
@@ -117,20 +147,27 @@ export function roastWeek(games, cls, labels, { weekKey, prevWeek = null, book =
   if (worst) {
     const { g, e } = worst, m = moveInfo(g, e), score = sc.get(g.id), ev = (cls[g.id].events || []).find(v => v.ply === e.ply);
     useMove(g, e.ply);
-    let piece = null;
-    if (ev && ev.kind === 'hung') { const reply = g.ev[e.ply + 1] && g.ev[e.ply + 1].b; if (reply) { const p = new Chess(fensOfG(g)[e.ply + 1]).get(reply.slice(2, 4)); if (p) piece = PIECE[p.type]; } }
-    const s = secs(m.spent), fast = s != null && s >= 2 && s < 10, slow = s != null && s > 60;
+    // a hung piece: "taken" only when his opponent's next move really took it (on the square the engine's reply names); else it was there for the taking
+    let piece = null, taken = false;
+    if (ev && ev.kind === 'hung') {
+      const reply = g.ev[e.ply + 1] && g.ev[e.ply + 1].b;
+      if (reply) {
+        const p = new Chess(fensOfG(g)[e.ply + 1]).get(reply.slice(2, 4));
+        if (p) { piece = PIECE[p.type]; taken = !!g.san[e.ply + 1] && g.san[e.ply + 1].includes('x') && g.uci[e.ply + 1].slice(2, 4) === reply.slice(2, 4); }
+      }
+    }
+    const s = secs(m.spent), fast = s != null && s >= 2 && s < 10, quick = s != null && s >= 2 && s <= 5, slow = s != null && s > 60;
     let sit;
     if (score === 1) sit = fast ? 'worst.stillFast' : 'worst.still';
     else if (ev && ev.tactic && MATE.includes(ev.tactic) && g.ev[e.ply + 1] && g.ev[e.ply + 1].l[0] && g.ev[e.ply + 1].l[0].t === 'm') sit = 'worst.mate';
-    else if (ev && ev.kind === 'hung' && piece) sit = 'worst.hung';
+    else if (ev && ev.kind === 'hung' && piece) sit = taken ? 'worst.hung' : 'worst.hungOpen';
     else if (ev && (ev.kind === 'miscount' || ev.kind === 'trade')) sit = 'worst.trade';
     else if (m.wb >= 80) sit = fast ? 'worst.threwFast' : 'worst.threw';
     else if (slow) sit = 'worst.slow';
-    else if (fast) sit = 'worst.quick';
+    else if (quick) sit = 'worst.quick';
     else sit = 'worst.plain';
     const line = say(sit, seed('worst'), { move: m.text, wb: pct(m.wb), wa: pct(m.wa), loss: m.loss, s, piece });
-    cards.push({ id: 'worst', big: { n: m.loss, unit: 'u.points' }, line, sit, move: m, board: boardOf(m), facts: [...gameFacts(g, m), { t: 'f.chance', a: pct(m.wb), b: pct(m.wa) }, ...(s != null ? [{ t: 'f.thought', s }] : []), resFact(g)], piece, score });
+    cards.push({ id: 'worst', big: { n: m.loss, unit: 'u.points' }, line, sit, taken, move: m, board: boardOf(m), facts: [...gameFacts(g, m), { t: 'f.chance', a: pct(m.wb), b: pct(m.wa) }, ...(s != null ? [s === 1 ? { t: 'f.thought1' } : { t: 'f.thought', s }] : []), resFact(g)], piece, score });
   }
 
   /* 3. the fastest blunder: moves counted as blunders, 1 second or more, the fewest seconds (under 20) */
@@ -144,7 +181,7 @@ export function roastWeek(games, cls, labels, { weekKey, prevWeek = null, book =
     if (f) {
       const { g, e } = f.x, m = moveInfo(g, e), s = secs(f.s);
       useMove(g, e.ply);
-      const sit = s === 1 ? 'fast.one' : 'fast.few', line = say(sit, seed('fast'), { move: m.text, s });
+      const sit = s === 1 ? 'fast.one' : s <= 5 ? 'fast.quick' : 'fast.few', line = say(sit, seed('fast'), { move: m.text, s });
       cards.push({ id: 'fast', big: { n: s, unit: s === 1 ? 'second' : 'seconds' }, line, sit, move: m, board: boardOf(m), facts: [...gameFacts(g, m), { t: 'f.chance', a: pct(m.wb), b: pct(m.wa) }, resFact(g)] });
     }
   }
@@ -153,12 +190,18 @@ export function roastWeek(games, cls, labels, { weekKey, prevWeek = null, book =
   {
     const thrown = gs.filter(g => sc.get(g.id) < 1 && L.get(g.id).filter(e => e.label && own(g, e) && e.wb >= 80).length >= 2);
     if (thrown.length) {
-      let w = null;
-      for (const g of thrown) for (const e of L.get(g.id)) if (e.label && own(g, e) && e.wb >= 50 && !isUsed(g, e.ply) && (!w || e.loss > w.e.loss)) w = { g, e };
+      // the move that dropped the win most: "the worst one" only when it really is the worst of these games (else the worst was shown on an earlier card)
+      let w = null, wAll = null;
+      for (const g of thrown) for (const e of L.get(g.id)) if (e.label && own(g, e) && e.wb >= 50) {
+        if (!wAll || e.loss > wAll.e.loss) wAll = { g, e };
+        if (!isUsed(g, e.ply) && (!w || e.loss > w.e.loss)) w = { g, e };
+      }
+      const isWorst = !!w && w.e === wAll.e;
       let m = null; if (w) { m = moveInfo(w.g, w.e); useMove(w.g, w.e.ply); }
       const n = thrown.length, sit = n === 1 ? 'thrown.one' : 'thrown.many';
-      const line = say(sit, seed('thrown'), { n, move: m && m.text, wb: m && pct(m.wb), wa: m && pct(m.wa) });
-      cards.push({ id: 'thrown', big: { n, unit: n === 1 ? 'game' : 'games' }, line, sit, move: m, board: m ? boardOf(m) : null, thrown: thrown.map(g => g.id), facts: m ? [...gameFacts(w.g, m), { t: 'f.chance', a: pct(m.wb), b: pct(m.wa) }, resFact(w.g)] : [] });
+      const pool = m ? (isWorst ? [sit, sit + 'W'] : [sit, sit + 'O']) : [sit]; // W: the worst one, O: another one
+      const line = say(pool, seed('thrown'), { n, move: m && m.text, wb: m && pct(m.wb), wa: m && pct(m.wa) });
+      cards.push({ id: 'thrown', big: { n, unit: n === 1 ? 'game' : 'games' }, line, sit, isWorst, move: m, board: m ? boardOf(m) : null, thrown: thrown.map(g => g.id), facts: m ? [...gameFacts(w.g, m), { t: 'f.chance', a: pct(m.wb), b: pct(m.wa) }, resFact(w.g)] : [] });
     }
   }
 
@@ -185,27 +228,31 @@ export function roastWeek(games, cls, labels, { weekKey, prevWeek = null, book =
     }
     const others = gs.filter(g => !tilt.includes(g));
     if (tilt.length >= 3 && others.length) {
-      const p = 100 * avg(tilt.map(g => sc.get(g.id))), q = 100 * avg(others.map(g => sc.get(g.id))), sit = Math.round(p) < Math.round(q) ? 'tilt.worse' : 'tilt.ok';
+      const p = 100 * avg(tilt.map(g => sc.get(g.id))), q = 100 * avg(others.map(g => sc.get(g.id))), gap = Math.round(q) - Math.round(p), sit = gap >= 5 ? 'tilt.worse' : gap <= -5 ? 'tilt.ok' : 'tilt.even';
       const line = say(sit, seed('tilt'), { n: tilt.length, p: pct(p), q: pct(q), t: 30 });
       cards.push({ id: 'tilt', big: { n: tilt.length, unit: 'u.tilt' }, line, sit, tilt: tilt.map(g => g.id), p: Math.round(p), q: Math.round(q), stats: [{ text: pct(p), label: 'afterLoss' }, { text: pct(q), label: 'theRest' }],
-        facts: [{ t: 'f.tiltN', a: tilt.length, b: gs.length }, ...(quick != null && quick >= 1 ? [{ t: 'f.restart', a: quick }] : [])] });
+        facts: [{ t: 'f.tiltN', a: tilt.length, b: gs.length }, ...(quick != null && quick >= 1 ? [quick === 1 ? { t: 'f.restart1' } : { t: 'f.restart', a: quick }] : [])] });
     }
   }
 
-  /* 7. the opening that betrayed you */
+  /* 7. the opening that betrayed you: by his colour and the opening, one he plays or one he faces */
   {
     const by = new Map();
-    for (const g of gs) { const name = openingGroup(openingName(g, openings)); if (!name) continue; const x = by.get(name) || { name, gs: [] }; x.gs.push(g); by.set(name, x); }
+    for (const g of gs) {
+      const name = g.color === 'b' && g.san[0] === 'e4' && g.san[1] === 'd5' ? 'Scandinavian Defense' : openingGroup(openingName(g, openings)); // 1.e4 d5 is the Scandinavian whatever the name says
+      if (!name) continue;
+      const k = g.color + '|' + name, x = by.get(k) || { name, color: g.color, gs: [] }; x.gs.push(g); by.set(k, x);
+    }
     let w = null;
     for (const x of by.values()) {
       if (x.gs.length < 3) continue; x.p = 100 * avg(x.gs.map(g => sc.get(g.id)));
       if (x.p < 50 && (!w || x.p < w.p || (x.p === w.p && x.gs.length > w.gs.length))) w = x;
     }
     if (w) {
-      const d5 = owner && w.gs.every(g => g.color === 'b' && g.san[0] === 'e4' && g.san[1] === 'd5');
-      const sit = d5 ? 'opening.d5' : 'opening.any', n = w.gs.length, p = Math.round(w.p);
-      const line = say(sit, seed('opening'), { n, p: pct(p), pm: '1...d5' });
-      cards.push({ id: 'opening', big: { text: pct(p), unit: 'scored' }, name: w.name, line, sit, n, p, d5, facts: [{ n: w.name }, { t: 'f.opening', a: n, b: pct(p) }] });
+      const plays = openingSide(w.name) === w.color, d5 = owner && plays && w.name === 'Scandinavian Defense' && w.color === 'b';
+      const sit = d5 ? 'opening.d5' : plays ? 'opening.any' : 'opening.vs', n = w.gs.length, p = Math.round(w.p);
+      const lead = (plays ? 'o.as' : 'o.vs') + w.color.toUpperCase(), line = say(sit, seed('opening'), { n, p: pct(p), pm: '1...d5' });
+      cards.push({ id: 'opening', big: { text: pct(p), unit: 'scored' }, name: w.name, lead, color: w.color, plays, line, sit, n, p, d5, facts: [{ t: lead }, { n: w.name }, { t: 'f.opening', a: n, b: pct(p) }] });
     }
   }
 
@@ -231,14 +278,15 @@ export function roastWeek(games, cls, labels, { weekKey, prevWeek = null, book =
   /* 9. against last week */
   {
     const pw = prevWeek || weekAt(weekKey, -1).key, pg = weekGames(all, pw);
-    if (pg.length >= MIN_GAMES) {
+    if (trend && pg.length >= MIN_GAMES) {
       const lab = g => labelsOf(g, book), cnt = g => (labels && labels[g.id] && !labels[g.id].lazy ? labels[g.id] : labelCounts(g, { labels: lab(g) }));
       const rows = gs2 => ({ acc: avg(gs2.map(g => accuracy(g, { labels: lab(g) }).me).filter(x => x != null)), bl: avg(gs2.map(g => cnt(g).blunders)), miss: avg(gs2.map(g => cnt(g).miss)) });
       const a = rows(gs), b = rows(pg);
       if (a.acc != null && b.acc != null) {
         const r1 = x => Math.round(x * 10) / 10, cmp = (x, y, lowerBetter) => { const dx = lowerBetter ? y - x : x - y; return dx > 0 ? 1 : dx < 0 ? -1 : 0; };
         const dir = [cmp(Math.round(a.acc), Math.round(b.acc), false), cmp(r1(a.bl), r1(b.bl), true), cmp(r1(a.miss), r1(b.miss), true)];
-        const sit = dir.every(x => x > 0) ? 'trend.better' : dir.every(x => x < 0) ? 'trend.worse' : 'trend.mixed';
+        const up = dir.filter(x => x > 0).length, down = dir.filter(x => x < 0).length;
+        const sit = up === 3 ? 'trend.better' : down === 3 ? 'trend.worse' : !up && !down ? 'trend.same' : up && !down ? 'trend.up' : down && !up ? 'trend.down' : 'trend.mixed';
         const line = say(sit, seed('trend'), { acc: pct(a.acc), accPrev: pct(b.acc), bl: r1(a.bl).toFixed(1), blPrev: r1(b.bl).toFixed(1) });
         cards.push({ id: 'trend', line, sit, rows: [
           { label: 'accuracy', now: pct(a.acc), before: pct(b.acc), dir: dir[0] },
@@ -254,8 +302,16 @@ export function roastWeek(games, cls, labels, { weekKey, prevWeek = null, book =
     for (const g of gs) for (const e of cls[g.id].events || []) {
       if (e.sev !== 'blunder' || e.kind === 'deep') continue;
       const k = FIX_KEY(e), x = by.get(k) || { key: k, n: 0, drop: 0 }; x.n++; x.drop += e.drop; by.set(k, x);
+      if (k === 'tactic') { const ty = (x.types ||= {}), t = e.tactic || 'other', g = MOTIF(t); ty[t] = (ty[t] || 0) + 1; (x.motifs ||= {})[g] = (x.motifs[g] || 0) + 1; }
     }
-    const fixes = [...by.values()].sort((a, b) => b.drop - a.drop).map(x => ({ ...x, drop: Math.round(x.drop), line: say('fix.' + x.key, seed('fix:' + x.key), {}) })).filter(x => x.line);
+    // a tactic fix carries the week's own tactics: how many of each kind, and the motif (fork, discovered attack, mate) with 2 or more cases, if any
+    const tac = x => {
+      if (x.key !== 'tactic') return {};
+      const types = Object.entries(x.types).sort((a, b) => b[1] - a[1]).slice(0, 4).map(([t, n]) => ({ k: TM[t] || 'tm.other', n, piece: t === 'knight fork' ? 'knight' : t === 'pawn fork' ? 'pawn' : null }));
+      const top = Object.entries(x.motifs).filter(([k, n]) => k !== 'other' && n >= 2).sort((a, b) => b[1] - a[1])[0];
+      return { types, motif: top ? top[0] : null, motifN: top ? top[1] : 0 };
+    };
+    const fixes = [...by.values()].sort((a, b) => b.drop - a.drop).map(x => ({ ...x, ...tac(x), types: tac(x).types, motifs: undefined, drop: Math.round(x.drop), line: say('fix.' + x.key, seed('fix:' + x.key), {}) })).filter(x => x.line);
     if (fixes.length) cards.push({ id: 'fix', fixes, minutes: 10 });
   }
 

@@ -53,6 +53,11 @@ export const SETS = {
     '{move}: the {piece} was loose and it was taken. {wb} fell to {wa}.',
     'A {piece} just standing there after {move}. Hanging. Taken. Next.',
   ],
+  'worst.hungOpen': [
+    '{move} left the {piece} there for the taking.',
+    'After {move} the {piece} was there for the taking. {wb} fell to {wa}.',
+    '{move}: a free {piece} on the board, and {wb} became {wa}.',
+  ],
   'worst.trade': [
     '{move} miscounted the trade: {wb} before, {wa} after. The numbers did not add up.',
     'You looked at the trade after {move} and counted wrong. The engine counted: {wb} became {wa}.',
@@ -76,7 +81,7 @@ export const SETS = {
   ],
   'worst.quick': [
     '{s} seconds on {move}. That is not thinking, that is a reflex.',
-    '{move} in {s} seconds. The position deserved more. So did your rating.',
+    '{move} in {s} seconds. The position deserved more.',
     'You played {move} after {s} seconds and lost {loss} points of winning chance. Fast and expensive.',
   ],
   'worst.plain': [
@@ -92,6 +97,11 @@ export const SETS = {
   ],
   'fast.few': [
     '{s} seconds. That is how long you looked at {move}.',
+    'You gave {move} {s} seconds of your clock, and it gave you a blunder back.',
+    '{s} seconds for {move}. The clock was fine. The move was not.',
+  ],
+  'fast.quick': [
+    '{s} seconds. That is how long you looked at {move}.',
     '{move} took {s} seconds. A blunder this quick takes practice.',
     'You gave {move} {s} seconds of your clock, and it gave you a blunder back.',
     '{s} seconds for {move}. Not a thought, a reflex.',
@@ -100,24 +110,37 @@ export const SETS = {
   'thrown.many': [
     '{n} games where you were clearly winning and the win went missing.',
     'In {n} games you had it. Then you did something else.',
+  ],
+  'thrown.manyW': [
     '{n} winning positions, no wins. The worst one: {move}, {wb} down to {wa}.',
     '{n} games slipped out of your hands. The worst exit was {move}.',
   ],
+  'thrown.manyO': [
+    '{n} winning positions, no wins. Another one: {move}, {wb} down to {wa}.',
+    '{n} games slipped out of your hands. Another exit was {move}.',
+  ],
   'thrown.one': [
+    'You were clearly winning once, and the win went missing.',
+    'One game you had in your pocket. It did not stay there.',
+  ],
+  'thrown.oneW': [
     'One game you had in your pocket. Then {move}: {wb} down to {wa}.',
-    'You were clearly winning once. {move} fixed that.',
     'One winning position, no win. {move} was the exit.',
+  ],
+  'thrown.oneO': [
+    'One winning position, no win. {move} did damage too: {wb} down to {wa}.',
+    'One game you had in your pocket. {move} was another bad step: {wb} down to {wa}.',
   ],
   // 5. no thanks
   'miss.many': [
-    '{n} times he made a mistake and you gave it right back.',
-    'He gave you a gift {n} times. You returned them all, unopened.',
-    '{n} times he slipped and you said: no thanks.',
+    '{n} times he slipped and you handed it straight back.',
+    '{n} of his slips went unpunished.',
+    '{n} times he made a mistake and you let it pass.',
     'He slipped with {oppmove} and you said: no thanks.',
   ],
   'miss.one': [
-    'He made a mistake once and you said: no thanks.',
-    'One gift, returned unopened.',
+    'He slipped once and you handed it straight back.',
+    'One of his slips went unpunished.',
     'He slipped with {oppmove}. You said: no thanks.',
   ],
   // 6. tilt
@@ -125,6 +148,11 @@ export const SETS = {
     '{n} games started within {t} minutes of a loss. You scored {p} in them and {q} in the rest.',
     'After a loss you sat right back down {n} times. Score: {p}. The rest of the week: {q}.',
     '{p} after a loss, {q} otherwise, over {n} quick restarts. A short walk was an option.',
+  ],
+  'tilt.even': [
+    '{n} games started within {t} minutes of a loss: {p} in them against {q} in the rest. No real difference.',
+    'You sat right back down {n} times after a loss and scored {p}, against {q} otherwise. Tilt does not seem to be the problem.',
+    '{n} quick restarts after a loss. Score {p} against {q} in the rest. Nothing to see here.',
   ],
   'tilt.ok': [
     '{n} games started within {t} minutes of a loss, and you scored {p} against {q} in the rest. Tilt, apparently, is for other people.',
@@ -136,7 +164,12 @@ export const SETS = {
     '{n} games, {p} score. At this point it is a hobby, not an opening.',
     'You scored {p} in {n} games with it. It keeps coming back, and so do the losses.',
     '{p} over {n} games. There are other openings. They are not shy.',
-    '{n} games and {p}. This one is not working out, and you keep introducing yourself.',
+    '{n} games and {p}. This one is not working out, and you keep playing it.',
+  ],
+  'opening.vs': [
+    '{n} games against it and a {p} score. It keeps beating you.',
+    '{p} over {n} games against it. Time to learn what it wants.',
+    '{n} games against it, {p} score. This one has your number.',
   ],
   'opening.d5': [
     'You played {pm} {n} times and scored {p}. It is not a phase.',
@@ -161,9 +194,24 @@ export const SETS = {
     'Everything improved. Do not get used to the feeling.',
   ],
   'trend.mixed': [
-    'A mixed week. Some things got better, some got worse. The numbers are below.',
+    'A mixed week. Some numbers got better, some got worse. They are below.',
     'Mixed results against last week. Chess is a patient teacher.',
-    'One step forward, one step sideways. Compare the numbers.',
+    'One step forward, one step back. Compare the numbers.',
+  ],
+  'trend.up': [
+    'Something got better and nothing got worse. Quietly good.',
+    'A small step forward, and no step back.',
+    'Nothing slipped, something improved. Suspicious.',
+  ],
+  'trend.down': [
+    'Something got worse and nothing got better. Last week sends its regards.',
+    'Nothing improved, something slipped. The numbers are below.',
+    'A small step back, and no step forward.',
+  ],
+  'trend.same': [
+    'The same as last week on every count. Consistency, at least.',
+    'Not one of the three numbers moved. Remarkable.',
+    'Exactly like last week. Stable.',
   ],
   'trend.worse': [
     'Worse than last week on all three counts. Consistency is a skill, just not this one.',
@@ -218,7 +266,9 @@ export const STATIC = {
   hint: 'Tap or swipe for the next one',
   close: 'Close',
   cardOf: 'Card {a} of {b}',
-  loading: 'Reading your week…',
+  loading: 'Reading your week…', loadingN: 'Reading your week: {a} of {b} games',
+  'o.asB': 'as Black:', 'o.asW': 'as White:', 'o.vsB': 'as Black, against:', 'o.vsW': 'as White, against:',
+  'tm.combination': 'combinations: {a}', 'tm.quiet': 'quiet moves: {a}', 'tm.check': 'checks that won material: {a}', 'tm.mating': 'mating attacks: {a}', 'tm.knightfork': 'forks by a {k}: {a}', 'tm.mate': 'mates: {a}', 'tm.double': 'double attacks: {a}', 'tm.backrank': 'back-rank mates: {a}', 'tm.pawnfork': 'forks by a {k}: {a}', 'tm.discovered': 'discovered attacks: {a}', 'tm.other': 'other: {a}',
   nothing: 'Not enough games for a roast yet.',
   games: 'games', game: 'game', won: 'won', rating: 'rating',
   'u.tilt': 'games after a loss', 'u.miss': 'gifts returned',
@@ -235,15 +285,15 @@ export const STATIC = {
   seconds: 'seconds', second: 'second',
   scored: 'score', afterLoss: 'after a loss', theRest: 'the rest',
   'f.chance': 'win chance {a} to {b}',
-  'f.thought': 'thought for {s} seconds',
+  'f.thought': 'thought for {s} seconds', 'f.thought1': 'thought for one second',
   'f.against': 'against',
   'f.won': 'game won', 'f.drawn': 'game drawn', 'f.lost': 'game lost', 'f.lostTime': 'lost on time',
   'f.tiltN': '{a} of {b} games',
-  'f.fixN': '{a} blunders of this kind',
+  'f.fixN': '{a} blunders of this kind', 'f.fixN1': 'one blunder of this kind', 'f.tacN': '{a} tactics against you', 'f.tacN1': 'one tactic against you',
   'f.fixD': '{a} points of winning chance lost',
   'f.opening': '{a} games, {b} score',
   'f.misses': 'the most expensive one',
-  'f.restart': 'quickest restart: {a} minutes after a loss',
+  'f.restart': 'quickest restart: {a} minutes after a loss', 'f.restart1': 'quickest restart: one minute after a loss',
   'f.great': 'the only good move',
   'f.brilliant': 'a sacrifice that worked',
   accuracy: 'Accuracy', blPerGame: 'Blunders a game', missPerGame: 'Misses a game',
@@ -261,7 +311,7 @@ export const STATIC = {
 };
 
 export const SAMPLE = { d: '23', n: '6', wins: '11', s: '4', move: '24.Qg4', oppmove: '18...Nxe4', wb: '89%', wa: '31%', loss: '58', p: '17%', q: '52%',
-  piece: 'knight', acc: '84%', accPrev: '79%', bl: '1.2', blPrev: '1.8', a: '12', b: '23', m: '10', t: '30', pm: '1...d5' };
+  piece: 'knight', acc: '84%', accPrev: '79%', bl: '1.2', blPrev: '1.8', a: '12', b: '23', m: '10', t: '30', pm: '1...d5', k: 'knight' };
 
 const placeholders = t => [...t.matchAll(/\{(\w+)\}/g)].map(x => x[1]);
 export const fill = (t, params) => t.replace(/\{(\w+)\}/g, (_, k) => (params[k] == null ? `{${k}}` : String(params[k])));
@@ -269,12 +319,12 @@ function hash(s) { let h = 0x811c9dc5; for (let i = 0; i < s.length; i++) { h ^=
 
 // One sentence for a situation: the variant is picked by `seed` (the week key and the card), among those whose placeholders are all known.
 // -> { text, tpl, i (index in the set) } or null
-export function say(set, seed, params) {
-  const all = SETS[set]; if (!all) return null;
-  const ok = all.map((t, i) => ({ t, i })).filter(x => placeholders(x.t).every(k => params[k] != null));
+export function say(sets, seed, params) {
+  const names = [].concat(sets), ok = [];
+  for (const set of names) (SETS[set] || []).forEach((t, i) => { if (placeholders(t).every(k => params[k] != null)) ok.push({ t, i, set }); });
   if (!ok.length) return null;
-  const pick = ok[hash(seed + '|' + set) % ok.length];
-  return { text: fill(pick.t, params), tpl: pick.t, i: pick.i, set };
+  const pick = ok[hash(seed + '|' + names[0]) % ok.length];
+  return { text: fill(pick.t, params), tpl: pick.t, i: pick.i, set: pick.set };
 }
 export const stat = (key, params = {}) => fill(STATIC[key], params);
 
