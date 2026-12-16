@@ -134,6 +134,7 @@ export async function calc({ url, browser }) {
         }
         if (!wrongShot && (how === 'wrong' || how === 'safe') && info.kind === 'blunder') { wrongShot = true; await he('drill A wrong'); await scroll('drill A wrong'); if (full) await shot(page, `drill-a-wrong-${sfx}`); }
         if (how !== 'right' && info.kind === 'blunder' && !first.comes) { first.comes = true; if (full) check(/comes back at the end/.test(await text(page)), tag('a miss says it comes back')); }
+        if (info.kind === 'safe' && !first.safeShot) { first.safeShot = true; await sleep(300); if (full) await shot(page, `drill-a-safe-reveal-${sfx}`); }
         await page.click('#nx'); await sleep(450);
       }
       row.asked = asked;
@@ -195,6 +196,23 @@ export async function calc({ url, browser }) {
         await page.evaluate(() => { const P = __ct.bcPoolNow(); for (const it of P.blunders.slice(0, 12)) if (!__ct.S.deck[it.id]) __ct.S.deck[it.id] = { id: it.id, kind: 'bc', gameId: it.gameId, ply: it.ply, due: __ct.localDate(), step: -1, reps: 0, lapses: 0 }; });
         await go(page, 'warmup', 1500);
         check(await waitFor(page, () => !!document.body.dataset.bc && !!document.querySelector('#safe'), 8000), tag('the warm-up asks blunder-check items'));
+      }
+      /* the day plan: due blunder checks sit in the Calculation block, after the due calc items, and starting the block opens drill A */
+      {
+        const n = await page.evaluate(() => { const P = __ct.bcPoolNow(); for (const it of P.blunders.slice(20, 32)) __ct.S.deck[it.id] = { id: it.id, kind: 'bc', gameId: it.gameId, ply: it.ply, due: __ct.localDate(), step: -1, reps: 0, lapses: 0 }; return __ct.dueItems('bc').filter(d => __ct.S.byId[d.gameId]).length; });
+        const ms = await page.evaluate(() => { const t = performance.now(); for (let i = 0; i < 20; i++) __ct.bcCounts; return 0; });
+        void ms;
+        await go(page, 'train', 600); await go(page, 'today', 1800);
+        const t = await text(page);
+        if (full) check(new RegExp(`Is it safe\\?: ${n}`).test(t), tag('the Calculation block lists "Is it safe?: ' + n + '"'));
+        await he('today with blunder checks'); await scroll('today');
+        if (full) await shot(page, `today-calc-block-${sfx}`);
+        const cost = await page.evaluate(() => { const t0 = performance.now(); for (let i = 0; i < 50; i++) __ct.dueItems('bc').filter(d => __ct.S.byId[d.gameId]).length; return (performance.now() - t0) / 50; });
+        row.bcDueMs = Math.round(cost * 100) / 100;
+        check(cost < 5, tag(`counting due blunder checks on Today is cheap (${cost} ms)`));
+        const blk = await page.$('[data-blk="calc"]');
+        if (blk) { await blk.click(); await sleep(1500); check(await waitFor(page, () => /bcdrill/.test(location.hash) && !!document.body.dataset.bc, 8000), tag('starting the Calculation block opens drill A with the due items')); }
+        else failures.push(tag('no Calculation block on Today'));
       }
       if (lang === 'he') check(await page.evaluate(() => document.documentElement.dir === 'rtl' || document.documentElement.classList.contains('rtl')), tag('Hebrew is right to left'));
       check(errs.list.length === 0, tag('console errors: ' + [...new Set(errs.list)].slice(0, 4).join(' | ')));

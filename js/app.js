@@ -517,8 +517,8 @@ const PLAN_INFO = {
 };
 // where a weekly weak spot belongs: [block, kind of work, items per unit of its target]
 const MUST_AT = { missed: ['games', 'position', 1], hung: ['games', 'position', 1], ignored: ['games', 'position', 1], tactic: ['tactics', 'puzzle', 1], endgame: ['endgames', 'endgame', 1], slip: ['games', 'position', 3], fast: ['calc', 'calc', 1], clock: ['tactics', 'puzzle', 3], op: ['openings', 'card', 8] };
-// Calculation drill A ("bc") comes with Part 3: its due items are counted here, in the Calculation block.
-const bcDueCount = () => 0;
+// Calculation drill A ("bc"): its due items are counted here, in the Calculation block (cheap: no position is rebuilt)
+const bcDueCount = () => dueItems('bc').filter(d => S.byId[d.gameId]).length;
 function vToday() {
   caroCheckGames(); surScanOnce();
   const dl = daily(), P = puzState();
@@ -543,7 +543,7 @@ function vToday() {
   const lsD = lessonDue(), lsPick = lsD[0] || lessonNext(), egD = egDue(), egPick = egD[0] || egNext();
   const queues = {
     openings: [...(hasRep() ? [{ id: 'cards', kind: 'card', n: oD, act: 'cards' }] : []), { id: 'sur', kind: 'card', n: sd, urgent: true, href: '#surprise' }, ...(hasRep() ? [{ id: 'new', kind: 'newmove', n: newT ? newLeft : 0, href: newT ? '#' + newT.route : '' }] : [])],
-    calc: [{ id: 'calc', kind: 'calc', n: dueItems('calc').length, act: 'calc' }, { id: 'bc', kind: 'bc', n: bcDueCount(), act: 'calc' }, { id: 'calcnew', kind: 'calc', open: true, act: 'calc' }],
+    calc: [{ id: 'calc', kind: 'calc', n: dueItems('calc').length, act: 'calc' }, { id: 'bc', kind: 'bc', n: bcDueCount(), act: 'bc' }, { id: 'calcnew', kind: 'calc', open: true, act: 'calc' }],
     tactics: [{ id: 'missed', kind: 'missed', n: pd, act: 'rev' }, { id: 'weak', kind: 'puzzle', n: v && !must.some(m => m.key === v.k) ? Math.max(0, 20 - pz) : 0, act: 'vil' }, { id: 'rating', kind: 'puzzle', open: true, act: 'puz' }],
     games: [{ id: 'loss', kind: 'review', n: unrev ? 1 : 0, urgent: true, first: true, href: unrev ? `#game-${unrev.rid}` : '' }, { id: 'games', kind: 'review', n: unrevGames.length, href: unrevGames[0] ? `#game-${unrevGames[0].rid}` : '' },
       { id: 'pos', kind: 'position', n: S.games.length ? dueP : 0, href: '#deck' }, { id: 'reply', kind: 'reply', n: rq, href: '#refute' }],
@@ -569,7 +569,7 @@ function vToday() {
     if (b.id === 'games' && n('loss')) sub.push(chip(`Review your last loss <span data-notr>· ${esc(unrev.opp)}</span>`, 'urg'));
     for (const e of b.entries) if (e.must && e.planned > 0) sub.push(chip(esc(e.label), 'mustc'));
     if (b.id === 'openings') { if (n('cards')) sub.push(chip(`Move cards: ${n('cards')}`)); if (n('sur')) sub.push(chip(`Surprises: ${n('sur')}`)); if (n('new')) sub.push(chip(`New moves: ${n('new')}`)); }
-    if (b.id === 'calc') { if (n('calc')) sub.push(chip(`Calculation due: ${n('calc')}`)); if (n('bc')) sub.push(chip(`Blunder checks: ${n('bc')}`)); if (opn('calcnew')) sub.push(chip('Long puzzles')); }
+    if (b.id === 'calc') { if (n('calc')) sub.push(chip(`Calculation due: ${n('calc')}`)); if (n('bc')) sub.push(chip(`Is it safe?: ${n('bc')}`)); if (opn('calcnew')) sub.push(chip('Long puzzles')); }
     if (b.id === 'tactics') { if (n('missed')) sub.push(chip(`Missed puzzles: ${n('missed')}`)); else if (!pd && (dl.missedRev || 0) > 0) sub.push(chip('Missed puzzles: done')); if (n('weak')) sub.push(chip(`Weak-spot puzzles: ${n('weak')}`)); if (opn('rating')) sub.push(chip('Puzzles at your level')); }
     if (b.id === 'games') { if (n('games')) sub.push(chip(`Games to review: ${n('games')}`)); if (n('pos')) sub.push(chip(`Missed positions: ${n('pos')}`)); if (n('reply')) sub.push(chip(`Find his reply: ${n('reply')}`)); }
     if (b.id === 'lesson') sub.push(lsD.length ? chip(`Lessons due: ${lsD.length}`) : chip(`New lesson: <span>${esc(lsPick.name)}</span>`));
@@ -644,6 +644,7 @@ function vToday() {
     const pref = S.meta.coachPrefs || {}, color = pref.color === 'w' || pref.color === 'b' ? pref.color : Math.random() < 0.5 ? 'w' : 'b';
     coachGame({ color, mode: 'exam', routine: pref.routine === 'on', clock: '900+10' });
   };
+  const bcPlanned = () => { const b = PLAN.blocks.find(x => x.id === 'calc'), e = b && b.entries.find(x => x.id === 'bc'); return !!e && e.planned > 0; };
   const startAct = e => {
     if (e.href) return go(e.href.slice(1));
     const a = e.act;
@@ -652,7 +653,8 @@ function vToday() {
     if (a === 'vil') return drill({ title: v.name, themes: PZ.VILLAIN_THEMES[v.k], n: left(20, pz), showTheme: false });
     if (a === 'rev') return drill({ title: 'Puzzles you missed', review: true, showTheme: false });
     if (a === 'puz') return drill({ title: 'Mixed puzzles', themes: null, n: 10, showTheme: false });
-    if (a === 'calc') return calcSession(5);
+    if (a === 'calc') return calcSession(5, null, e.id === 'calc' && bcPlanned());  // due calc items first (only those, when drill A comes after them)
+    if (a === 'bc') return go('bcdrill-due');
     if (a === 'play') return play();
   };
   // a block starts its first entry that still has planned work (or any work, once its time is used: "Keep going"); then its open-ended one
@@ -1300,7 +1302,7 @@ function playOut({ startFen, color, lastUci = null, title = 'Play it out', onExi
 /* ---- train hub ---- */
 // Train: six groups; each opens a short list. Rows that have nothing in them are hidden.
 function trainGroups() {
-  const dl = daily(), P = puzState(), C = S.meta.calc, bcDueN = bcDue().length;
+  const dl = daily(), P = puzState(), C = S.meta.calc, bcDueN = bcDueCount();
   const v = topVillain(), dueZ = dueItems('puz').length;
   const dueP = dueItems('pos').length + (positionCandidates().length ? Math.max(0, 5 - dl.newPos) : 0);
   const rq = refuteQueue(10).length, rDue = dueItems('ref').length;
@@ -3480,7 +3482,7 @@ function askLeave() {
   $('#lgo').onclick = () => { el.remove(); S.guard = null; inSession = null; skipPop = true; try { history.back(); } catch (e) { skipPop = false; } route(); };
 }
 
-async function calcSession(n, onlyId = null) {
+async function calcSession(n, onlyId = null, dueOnly = false) {
   setTab('train'); if (!location.hash.startsWith('#calc')) enterSession();
   const h0 = location.hash, sid0 = SID;
   await ensurePuzzles();
@@ -3488,7 +3490,7 @@ async function calcSession(n, onlyId = null) {
   const C = S.meta.calc || puzState() && S.meta.calc;
   // missed calculation puzzles that are due come first, then new ones
   const dueCalc = onlyId ? [] : dueItems('calc').map(it => PZ.byId(it.pid)).filter(Boolean).slice(0, n);
-  const list = onlyId ? [PZ.byId(onlyId)].filter(Boolean) : [...dueCalc, ...(n - dueCalc.length > 0 ? PZ.pick({ n: n - dueCalc.length, target: C.rating, seen: new Set(puzState().seen), long: true }) : [])];
+  const list = onlyId ? [PZ.byId(onlyId)].filter(Boolean) : [...dueCalc, ...(!dueOnly && n - dueCalc.length > 0 ? PZ.pick({ n: n - dueCalc.length, target: C.rating, seen: new Set(puzState().seen), long: true }) : [])];
   let i = 0, right = 0; const start = C.rating;
   if (list.length) paceStart('calc', list.length);
   const next = () => {
@@ -3687,7 +3689,7 @@ function bcDue() {
 }
 // for the day plan: how many bc items are due, and how big the drill A pool is (safe items are an upper bound until each one is tested)
 function bcCounts() {
-  const P = bcPoolNow(), due = bcDue().length;
+  const P = bcPoolNow(), due = bcDueCount();
   return { due, blunders: P.blunders.length, safeCandidates: P.cands.length, pool: P.blunders.length + P.cands.length };
 }
 // n items: the due ones first, then new ones, half blunders and half safe (what exists, no padding)
@@ -3711,9 +3713,9 @@ function bcGrade(it, ok, saidSafeOnBlunder) {
   const dl = daily(); dl.bc = (dl.bc || 0) + 1; saveMeta();
   return delta;
 }
-async function vBcDrill() {
+async function vBcDrill(mode) {
   setTab('train'); enterSession();
-  const list = bcPick(10);
+  const due = mode === 'due' ? bcDue().slice(0, 10) : [], list = due.length ? due : bcPick(10);
   if (!list.length) {
     view.innerHTML = `${topbar(T.drillA, { close: 'tr-calc' })}<section class="hero" style="margin-top:12px"><h2>${esc(S.games.length ? T.drillA : T.nothingYet)}</h2><p>${esc(S.games.length ? T.noneLeft : T.needGames)}</p></section>`;
     return;
@@ -3723,9 +3725,11 @@ async function vBcDrill() {
 // one session of drill A: o.list of items; o.onFinish(right, n) replaces the end screen (the warm-up uses it)
 function bcRun(o) {
   const D = drillState(), q = o.list.map(it => ({ it, replay: false })), start = D.rating, repeated = new Set(); let i = 0, right = 0, firsts = 0;
+  paceStart('bc', o.list.length);
   const next = () => {
     cleanup();
     if (i >= q.length) {
+      paceStop(firsts);
       if (o.onFinish) return o.onFinish(right, firsts);
       resultScreen(o.title, o.close, esc(T.rightOf(right, firsts)), `<p>${esc(T.ratingMove(D.rating, D.rating - start))}</p><p>${esc(T.askEvery)}</p>`,
         `<button type="button" class="alt" id="hub">${esc(T.done)}</button><button type="button" id="again">${esc(T.another(10))}</button>`);
@@ -3825,7 +3829,7 @@ async function vBForce() {
   bForceStep1(pz);
 }
 function bForceStep1(p) {
-  const P = puzState();
+  const P = puzState(); paceStart('puzzle', 1);
   puzzleLayout(topbar(T.drillB, { sub: `Rating ${P.rating}`, close: 'tr-calc' }));
   document.body.dataset.puzzle = p.id;
   const setup = p.moves[0], c0 = new Chess(p.fen); c0.move({ from: setup.slice(0, 2), to: setup.slice(2, 4), promotion: setup[4] || 'q' });

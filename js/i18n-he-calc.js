@@ -107,4 +107,5 @@ export const HE_CALC = {
   'His best reply is ⟦0⟧, and your winning chances stay about the same.': 'התשובה הטובה ביותר שלו היא ⟦0⟧, וסיכויי הניצחון שלך נשארים בערך אותו דבר.',
   'It leads to mate.': 'זה מוביל למט.',
   'Checking…': 'בודק…',
+  'Is it safe?: ⟦0⟧': 'האם זה בטוח?: ⟦0⟧',
 };
