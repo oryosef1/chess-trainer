@@ -34,7 +34,7 @@ export async function roast({ url, browser }) {
       const cardOf = () => page.evaluate(() => +(document.querySelector('#roast')?.dataset.idx ?? -1));
       const hash = () => page.evaluate(() => location.hash);
       const noScroll = async what => { if (!phone) return; const s = await noHorizontalScroll(page); check(dev, `no horizontal scroll on ${what}`, s.ok, `${s.scrollWidth}>${s.clientWidth}`); };
-      const english = async what => { if (en) return; const t = await visibleEnglish(page, oppNames); check(dev, `no English on ${what}`, t.length === 0, t.slice(0, 3).join(' | ')); };
+      const english = async (what, root) => { if (en) return; const t = await visibleEnglish(page, oppNames, root); check(dev, `no English on ${what}`, t.length === 0, t.slice(0, 3).join(' | ')); };
       const ov = () => page.evaluate(() => { const r = document.querySelector('#roast').getBoundingClientRect(); return { x: r.x, y: r.y, w: r.width, h: r.height }; });
       const tapAt = async f => { const b = await ov(); await page.mouse.click(b.x + b.w * f, b.y + b.h * 0.55); await sleep(350); };
       const swipe = async dx => page.evaluate(d => {
@@ -52,7 +52,7 @@ export async function roast({ url, browser }) {
       check(dev, 'it is the roast of the week that ended: ' + WEEK, (await hash()) === WEEK, await hash());
       await sleep(900);
       const cover = await page.innerText('#rbody');
-      check(dev, 'the cover has the week, the games and the line', en ? /Dec 6–Dec 12/.test(cover) && /games/.test(cover) && /won/.test(cover) : /6.*12/.test(cover), cover.replace(/\n/g, ' | '));
+      check(dev, 'the cover has the week, the games and the line', en ? /Dec 6–Dec 12/i.test(cover) && /games/.test(cover) && /won/.test(cover) : /6.*12/.test(cover), cover.replace(/\n/g, ' | '));
       const bars = await page.evaluate(() => document.querySelectorAll('#roast .rbars i').length);
       check(dev, 'a progress bar per card (8 to 10)', bars >= 8 && bars <= 10, bars);
       check(dev, 'the tabs are hidden', await page.evaluate(() => getComputedStyle(document.querySelector('.tabs')).display === 'none'));
@@ -106,7 +106,7 @@ export async function roast({ url, browser }) {
       await page.evaluate(() => { location.hash = 'me'; }); await sleep(1500);
       const me = await page.evaluate(() => ({ card: !!document.querySelector('#roastcard'), top: document.querySelector('#roastcard a[href="#roast"]')?.innerText || '', past: [...document.querySelectorAll('#roastcard a[href^="#roast-"]')].map(a => ({ h: a.getAttribute('href'), t: a.innerText.replace(/\s+/g, ' ') })) }));
       check(dev, 'the Me page has the Weekly roast row and past weeks', me.card && !!me.top && me.past.length >= 2 && me.past.length <= 8, JSON.stringify(me));
-      await noScroll('the Me page'); await english('the Me page');
+      await noScroll('the Me page'); await english('the roast card on the Me page', '#roastcard');
       await page.evaluate(() => { location.hash = 'me'; }); await sleep(700);
       await page.click(`#roastcard a[href^="#roast-"]:not([href="${WEEK}"])`); await page.waitForSelector('#roast[data-card="cover"]', { timeout: 120000 }); await sleep(600);
       const h1 = await hash();

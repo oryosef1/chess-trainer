@@ -66,10 +66,10 @@ export async function shot(page, name) {
 }
 
 // The English sentences still showing on the current screen in Hebrew mode (moves and numbers masked, board/move lists skipped).
-export async function visibleEnglish(page, ignore = []) {
-  const list = await page.evaluate(() => {
+export async function visibleEnglish(page, ignore = [], root = 'body') {
+  const list = await page.evaluate(rootSel => {
     const SKIP = '.board, .moves, .linemoves, #seq, #pmoves, #lm, svg, textarea, input, script, style, [data-notr], #lines';
-    const out = []; const w = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+    const out = []; const w = document.createTreeWalker(document.querySelector(rootSel) || document.body, NodeFilter.SHOW_TEXT);
     while (w.nextNode()) {
       const n = w.currentNode, el = n.parentElement; if (!el || el.closest(SKIP)) continue;
       const s = n.nodeValue.trim(); if (!s) continue;
@@ -77,7 +77,7 @@ export async function visibleEnglish(page, ignore = []) {
       if (/[A-Za-z]{3}/.test(t) && !/[֐-׿]/.test(s)) out.push(s.slice(0, 120));
     }
     return out;
-  });
+  }, root);
   return list.filter(s => !ignore.some(n => s.toLowerCase().includes(n)));
 }
 

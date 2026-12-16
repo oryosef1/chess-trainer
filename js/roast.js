@@ -158,7 +158,7 @@ export function roastWeek(games, cls, labels, { weekKey, prevWeek = null, book =
       let m = null; if (w) { m = moveInfo(w.g, w.e); useMove(w.g, w.e.ply); }
       const n = thrown.length, sit = n === 1 ? 'thrown.one' : 'thrown.many';
       const line = say(sit, seed('thrown'), { n, move: m && m.text, wb: m && pct(m.wb), wa: m && pct(m.wa) });
-      cards.push({ id: 'thrown', big: { n, unit: n === 1 ? 'h.thrown1' : 'h.thrown' }, line, sit, move: m, board: m ? boardOf(m) : null, thrown: thrown.map(g => g.id), facts: m ? [...gameFacts(w.g, m), { t: 'f.chance', a: pct(m.wb), b: pct(m.wa) }, resFact(w.g)] : [] });
+      cards.push({ id: 'thrown', big: { n, unit: n === 1 ? 'game' : 'games' }, line, sit, move: m, board: m ? boardOf(m) : null, thrown: thrown.map(g => g.id), facts: m ? [...gameFacts(w.g, m), { t: 'f.chance', a: pct(m.wb), b: pct(m.wa) }, resFact(w.g)] : [] });
     }
   }
 
@@ -169,7 +169,7 @@ export function roastWeek(games, cls, labels, { weekKey, prevWeek = null, book =
       let w = null; for (const x of ms) if (!isUsed(x.g, x.e.ply) && x.e.ply > 0 && (!w || x.e.loss > w.e.loss)) w = x;
       let m = null, oppmove = null; if (w) { m = moveInfo(w.g, w.e); useMove(w.g, w.e.ply); oppmove = moveText(w.g, w.e.ply - 1); }
       const n = ms.length, sit = n === 1 ? 'miss.one' : 'miss.many', line = say(sit, seed('miss'), { n, oppmove });
-      cards.push({ id: 'miss', big: { n, unit: 'h.miss' }, line, sit, move: m, oppmove, board: m ? boardOf(m) : null, facts: m ? [...gameFacts(w.g, m), { t: 'f.misses' }, { t: 'f.chance', a: pct(m.wb), b: pct(m.wa) }, resFact(w.g)] : [] });
+      cards.push({ id: 'miss', big: { n, unit: 'u.miss' }, line, sit, move: m, oppmove, board: m ? boardOf(m) : null, facts: m ? [...gameFacts(w.g, m), { t: 'f.misses' }, { t: 'f.chance', a: pct(m.wb), b: pct(m.wa) }, resFact(w.g)] : [] });
     }
   }
 
@@ -187,7 +187,7 @@ export function roastWeek(games, cls, labels, { weekKey, prevWeek = null, book =
     if (tilt.length >= 3 && others.length) {
       const p = 100 * avg(tilt.map(g => sc.get(g.id))), q = 100 * avg(others.map(g => sc.get(g.id))), sit = Math.round(p) < Math.round(q) ? 'tilt.worse' : 'tilt.ok';
       const line = say(sit, seed('tilt'), { n: tilt.length, p: pct(p), q: pct(q), t: 30 });
-      cards.push({ id: 'tilt', big: { n: tilt.length, unit: 'h.tilt' }, line, sit, tilt: tilt.map(g => g.id), p: Math.round(p), q: Math.round(q), stats: [{ text: pct(p), label: 'afterLoss' }, { text: pct(q), label: 'theRest' }],
+      cards.push({ id: 'tilt', big: { n: tilt.length, unit: 'u.tilt' }, line, sit, tilt: tilt.map(g => g.id), p: Math.round(p), q: Math.round(q), stats: [{ text: pct(p), label: 'afterLoss' }, { text: pct(q), label: 'theRest' }],
         facts: [{ t: 'f.tiltN', a: tilt.length, b: gs.length }, ...(quick != null && quick >= 1 ? [{ t: 'f.restart', a: quick }] : [])] });
     }
   }
