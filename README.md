@@ -40,6 +40,8 @@ Today is built from seven blocks (Openings, Calculation, Tactics, Your games, Le
 `e2e/` serves the repo on a free localhost port and opens `?dev` (memory mode, no sign-in; Firebase still loads from gstatic, so it needs network).
 On `?dev` the "Bring over your progress" card (Today) and the backup input (Settings) load a backup into memory (`loadBackupMemory` in `js/app.js`, `importBackupMemory` in `js/store.js`); in `db` mode they work as before. Screenshots go to `e2e/shots/` (ignored). Helpers (`launch`, `openApp`, `loadBackup`, `errors`, `noHorizontalScroll`, `shot`, `hebrewSweep`) are in `e2e/helpers.mjs`.
 
+Games that arrive by themselves (`js/sync.js`, `fetchNew`/`pumpQueue` in `js/app.js`): in memory mode (`?dev`) the fetch only runs with `?dev&sync` and after a backup is loaded; chess.com is mocked in the browser tests by request interception (`e2e/sync.mjs`). `engine.search(fen, { bg: true })` is a background search: screens are served first, `engine.hold()`/`release()` keep background work out while a coach game or a timed drill is open.
+
 Calculation and blunder checks (Part 3, module 1, `docs/specs/2026-12-16-calculation.md`):
 
     node --test tests/forcing.test.mjs tests/bc.test.mjs tests/calc-he.test.mjs         # forcingMoves vs python-chess, the drill A builder (CT_BACKUP adds the real-data count), Hebrew for every sentence
