@@ -58,7 +58,7 @@ async function lesson(page, { shots = '', onStep = null } = {}) {
         return { good: good[0], wrong, swing: it.swing };
       });
       if (shots && seen.find === 1) await shot(page, `calc-lesson-${shots}`);
-      if (!seen.wrongFirst) { await playUci(page, info.wrong); await sleep(700); seen.wrongFirst = /not it/.test(await text(page)); }
+      if (!seen.wrongFirst && info.wrong) { await playUci(page, info.wrong); await sleep(700); seen.wrongFirst = /not it/.test(await text(page)); }
       await playUci(page, info.good); await sleep(700);
     } else if (await page.$('.demo')) seen.show++; else seen.show++;
     await page.click('#cnext'); await sleep(350);
