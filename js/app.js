@@ -862,7 +862,7 @@ function vGames() {
   const today = localDate(), yest = addDays(today, -1);
   const dayName = d => d === today ? '<span>Today</span>' : d === yest ? '<span>Yesterday</span>' : `<span data-notr>${shortDate(new Date(d + 'T12:00').getTime())}</span>`; // the date stays as the phone writes it
   const wk = S.games.filter(g => Date.now() - g.end * 1000 < 7 * DAY), wn = wk.filter(g => S.cls[g.id].score === 1).length, ln = wk.filter(g => S.cls[g.id].score === 0).length, dn = wk.length - wn - ln;
-  view.innerHTML = `${pageHead('Games', '<a href="#import" tabindex="-1"><button type="button" style="min-height:40px">Import</button></a>')}${syncPill()}
+  view.innerHTML = `${pageHead('Games', '<a href="#analysis" tabindex="-1"><button type="button" class="alt" style="min-height:40px">Analysis board</button></a> <a href="#import" tabindex="-1"><button type="button" style="min-height:40px">Import</button></a>')}${syncPill()}
   ${wk.length ? `<section class="wdl"><div class="row" style="justify-content:space-between"><b>Last 7 days</b><span><span class="tag win">${wn} won</span> · <span class="tag">${dn} drawn</span> · <span class="tag loss">${ln} lost</span></span></div>
     <div class="wdlbar" aria-hidden="true"><i class="w" style="flex:${wn}"></i><i class="d" style="flex:${dn}"></i><i class="l" style="flex:${ln}"></i></div></section>` : ''}
   <div class="chips filters" id="gf">${[['all', 'All'], ['loss', 'Losses'], ['unrev', 'Losses not reviewed'], ['bl', 'With blunders']].map(([k, t]) => `<button type="button" data-f="${k}" class="${F === k ? 'on' : ''}">${t}</button>`).join('')}</div>
@@ -1751,7 +1751,7 @@ function vTrain() {
   const G = trainGroups();
   view.innerHTML = `${pageHead('Train', levelChip())}
   <div class="groups">${G.map(g => `<a class="group" href="#tr-${g.k}" style="--c:${GC[g.k]}">${ic(g.icon, GC[g.k], 'big')}<b>${esc(g.name)}</b><small>${esc(g.status)}</small></a>`).join('')}</div>
-  <section class="card"><h2>Quick start</h2><div class="list">${trRow(G[0].rows[0], GC.tactics)}${trRow(G[5].rows[0], GC.play)}</div></section>`;
+  <section class="card"><h2>Quick start</h2><div class="list">${trRow(G[0].rows[0], GC.tactics)}${trRow(G[5].rows[0], GC.play)}${trRow(G[5].rows.find(x => x.href === '#analysis'), GC.play)}</div></section>`;
   for (const b of view.querySelectorAll('[data-act]')) b.onclick = () => trainAct(b.dataset.act);
 }
 function vGroup(k) {
