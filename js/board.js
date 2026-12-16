@@ -34,7 +34,7 @@ export class Board {
     // right-click and drag draws your own arrows and circles (Shift: red, Alt: blue); a left click clears them
     this.onDown = e => { if (e.button === 0 && this.cb && this.cb.setAnnotations) try { this.cb.setAnnotations({}); } catch (err) { /* board gone */ } };
     el.addEventListener('mousedown', this.onDown);
-    this.inputOn = false;
+    this.inputOn = false; this.want = null; this.snap = null; // want: the colour input is meant to be on for (kept while a position is only being viewed)
     this.showCheck();
   }
   fen() { return this.chess.fen(); }
@@ -73,12 +73,35 @@ export class Board {
     this.el.addEventListener('click', h);
     return () => this.el.removeEventListener('click', h);
   }
+  // Look at another position, read-only: input is off, the live position, marks and arrows are kept for unview().
+  async view(fen, lastUci = null, animate = true) {
+    if (!this.snap) {
+      this.snap = { fen: this.chess.fen(), markers: this.cb.getMarkers(), arrows: this.cb.getArrows() };
+      if (this.inputOn) { this.cb.disableMoveInput(); this.inputOn = false; } this.clearSelection();
+    }
+    this.cb.removeArrows(); this.cb.removeMarkers();
+    this.lastMove(lastUci);
+    await this.cb.setPosition(fen, animate);
+  }
+  get viewing() { return !!this.snap; }
+  async unview() {
+    const sn = this.snap; if (!sn) return;
+    this.snap = null;
+    this.cb.removeArrows(); this.cb.removeMarkers();
+    await this.cb.setPosition(this.chess.fen(), false);
+    for (const m of sn.markers) this.cb.addMarker(m.type, m.square);
+    for (const a of sn.arrows) this.cb.addArrow(a.type, a.from, a.to);
+    this.showCheck();
+    if (this.want != null) this.enable(this.want === 'any' ? null : this.want);
+  }
   enable(color) {
+    this.want = color == null ? 'any' : color;
+    if (this.snap) return; // viewing: input comes back with unview()
     if (this.inputOn) this.cb.disableMoveInput();
     this.inputOn = true;
     this.cb.enableMoveInput(ev => this.handle(ev), color == null ? undefined : color === 'w' ? COLOR.white : COLOR.black);
   }
-  disable() { if (this.inputOn) { this.cb.disableMoveInput(); this.inputOn = false; } this.clearSelection(); }
+  disable() { this.want = null; if (this.inputOn) { this.cb.disableMoveInput(); this.inputOn = false; } this.clearSelection(); }
   handle(ev) {
     if (ev.type === INPUT_EVENT_TYPE.moveInputStarted) {
       const p = this.chess.get(ev.squareFrom);
