@@ -18,6 +18,7 @@ export const HE_CARDS = {
   '⟦0⟧ move due': 'מסע אחד לחזרה',
   'Nothing is due right now.': 'אין כרגע מה לחזור עליו.',
   'Nothing from this line is due.': 'אין כרגע מה לחזור עליו מהווריאנט הזה.',
+  'Your moves keep coming back on their schedule. New lines open up again soon.': 'המסעים שלך ממשיכים לחזור לפי לוח הזמנים. וריאנטים חדשים ייפתחו שוב בקרוב.',
   // today
   'Openings: ⟦0⟧ moves to review': 'פתיחות: ⟦0⟧ מסעים לחזרה',
   'Openings: ⟦0⟧ move to review': 'פתיחות: מסע אחד לחזרה',

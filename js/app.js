@@ -1485,7 +1485,7 @@ const gradeCard = (T, id, G, dueToday = false) => { const m = cardsOf(T); if (!m
 function ensureCards() {
   if (!hasRep() || S.loadError) return;
   const trees = activeTrees().map(T => ({ key: T.key, P: T.P, side: T.side, reg: regOf(T) }));
-  const r = CD.ensureCards({ trees, deck: S.deck, cards: S.cards, cardsV: S.meta.cardsV, ...nowCtx() });
+  const r = CD.ensureCards({ trees, deck: S.deck, cards: S.cards, cardsV: S.meta.cardsV === 1 || Object.keys(S.cards).length ? 1 : undefined, ...nowCtx() });
   for (const k of r.changed) saveCards(TREES[k]);
   if (S.meta.cardsV !== 1) { S.meta.cardsV = 1; saveMeta(); }
 }
@@ -1567,13 +1567,13 @@ function vTree(T) {
   }).join('');
   const cardN = Object.keys(m).filter(id => reg.cards.has(id)).length;
   view.innerHTML = `${topbar(T.name, { sub: `${learned.length} of ${T.P.length} lines learned · ${cardN} moves · you play ${T.you}`, close: 'openings' })}
-    <section class="hero" style="margin-top:8px">${dueN ? `<h2>${dueN} move${dueN > 1 ? 's' : ''} to review</h2><p>Each one comes as a position on the board. Play your move from memory.</p>` : next ? `<h2>Next: ${esc(next.name)}</h2><p>A few new moves, each with its reason. Then from memory until it's clean.</p>` : '<h2>Every piece learned</h2><p>Moves come back on their own schedule: the better you know one, the later.</p>'}
+    <section class="hero" style="margin-top:8px">${dueN ? `<h2>${dueN} move${dueN > 1 ? 's' : ''} to review</h2><p>Each one comes as a position on the board. Play your move from memory.</p>` : next && block ? `<h2>${esc(block)}</h2><p>Your moves keep coming back on their schedule. New lines open up again soon.</p>` : next ? `<h2>Next: ${esc(next.name)}</h2><p>A few new moves, each with its reason. Then from memory until it's clean.</p>` : '<h2>Every piece learned</h2><p>Moves come back on their own schedule: the better you know one, the later.</p>'}
     ${dueN ? `<button type="button" id="rev">Review now</button>` : ''}${next && !dueN && !block ? `<button type="button" id="learn">Learn it</button>` : ''}
     ${pend.length ? `<p class="note" id="pend" style="margin:10px 0 0">${pend.length} new move${pend.length > 1 ? 's' : ''} ready again at ${hhmm(pendAt)} · <a href="#${T.route}" id="chk"><b>Check now</b></a></p>` : ''}
-    ${block && !dueN ? `<p class="note" id="lblock" style="margin:10px 0 0">${esc(block)}</p>` : ''}</section>
+    </section>
     ${dueN && next && !block ? `<div class="list" style="margin-bottom:22px"><button type="button" class="item" id="learn"><span><b>Learn next: ${esc(next.name)}</b></span></button></div>` : ''}
-    ${treeReport(T)}
-    <section class="card"><h2>The tree</h2>${tree}</section>`;
+    <section class="card"><h2>The tree</h2>${tree}</section>
+    ${treeReport(T)}`;
   if ($('#rev')) $('#rev').onclick = () => reviewMoves({ treeKeys: [T.key] });
   if ($('#chk')) $('#chk').onclick = ev => { ev.preventDefault(); reviewMoves({ treeKeys: [T.key], pending: true }); };
   if ($('#learn')) $('#learn').onclick = () => startLearn(next);
@@ -1777,14 +1777,14 @@ function reviewSession({ runs, total }) {
   let queue = runs.slice();
   const endScreen = () => {
     cleanup();
-    if (sess.right) addXP(sess.right * 3, 'opening moves');
+    for (const t of document.querySelectorAll('.xptoast')) t.remove();
     const groups = new Map();
     for (const x of sess.slips) { const g = groups.get(x.P.id) || groups.set(x.P.id, { P: x.P, labels: [] }).get(x.P.id); g.labels.push(plyLabel(x.ply, regOf(x.T).cards.get(x.id).san)); }
-    const tomorrow = activeTrees().reduce((a, T) => a + Object.entries(cardsOf(T)).filter(([id, c]) => regOf(T).cards.has(id) && c.due === addDays(localDate(), 1)).length, 0);
+    const tomorrow = sess.slips.length;
     const left = allDueN();
     resultScreen('Opening moves', 'openings', `${sess.right} of ${sess.total} right first time`,
       `${sess.slips.length ? `<p>${sess.slips.length === 1 ? 'This one comes' : 'These come'} back tomorrow:</p>${[...groups.values()].map(g => `<p><b>${esc(g.P.name)}</b><br>${esc(g.labels.join(', '))}</p>`).join('')}` : '<p>Every move came to you first time.</p>'}
-       <p>Tomorrow: ${tomorrow} move${tomorrow === 1 ? '' : 's'} come${tomorrow === 1 ? 's' : ''} back.</p>`,
+       ${tomorrow ? `<p>Tomorrow: ${tomorrow} move${tomorrow === 1 ? '' : 's'} come${tomorrow === 1 ? 's' : ''} back.</p>` : ''}`,
       `<button type="button" class="alt" id="hub">Done</button>${left ? `<button type="button" id="more">Review ${left} more</button>` : ''}`);
     $('#hub').onclick = () => go('openings');
     if ($('#more')) $('#more').onclick = () => reviewMoves();
@@ -1816,7 +1816,7 @@ function pieceRun(run, sess, done) {
   const asks = new Map(run.asks.map(a => [a.ply, a.id])), lastAsk = run.asks[run.asks.length - 1].ply;
   let k = run.start, tries = 0, slipped = false, wrong = [];
   const total = sess.redo ? sess.redoTotal : sess.total, doneN = sess.redo ? sess.redoDone : sess.answered;
-  view.innerHTML = `${topbar(T.name, { sub: sess.redo ? 'One more look at the ones you missed' : (run.P.group || `You play ${T.you}`), cnt: `${Math.min(doneN + 1, total)} / ${total}`, pct: doneN / total * 100, close: T.route })}
+  view.innerHTML = `${topbar(T.name, { sub: sess.redo ? 'One more look at the ones you missed' : `You play ${T.you}`, cnt: `${Math.min(doneN + 1, total)} / ${total}`, pct: doneN / total * 100, close: T.route })}
     <div class="boardwrap"><div class="board" id="b"></div></div>
     <section class="panel"><p class="linemoves" id="lm">${moves.map((m, n) => `<span data-n="${n}"></span>`).join(' ')}</p>
     <p class="msg" id="msg"></p><div id="why" class="explain"></div><div class="row" id="act"></div></section>`;
@@ -1827,7 +1827,7 @@ function pieceRun(run, sess, done) {
     for (const sp of $('#lm').querySelectorAll('span')) {
       const n = +sp.dataset.n;
       sp.className = n < k ? 'done' : n === k ? 'now' : '';
-      sp.textContent = n < k ? label(n) : (n % 2 === 0 ? `${n / 2 + 1}.…` : '…');
+      sp.textContent = n < k ? label(n) : n === k ? (n % 2 === 0 ? `${n / 2 + 1}.…` : '…') : '';
     }
   };
   const say = (t, cls = '') => { $('#msg').className = 'msg ' + cls; $('#msg').textContent = t; };
@@ -1843,6 +1843,7 @@ function pieceRun(run, sess, done) {
     if (sidP !== SID) return;
     paint();
     if (k > lastAsk) return done();
+    board.clearArrows(); board.clearMarks('hint');
     tries = 0; slipped = false; wrong = [];
     say(`${k > 0 ? `${T.him} played ${heLabel(k - 1)}. ` : ''}Your move.`);
     $('#why').innerHTML = ''; $('#act').innerHTML = '<button type="button" class="alt" id="show">Show me</button>';
@@ -1863,9 +1864,9 @@ function pieceRun(run, sess, done) {
     const id = asks.get(k);
     if (uci === ucis[k]) {
       sfx.move(); board.disable();
-      if (!slipped && !sess.redo) { gradeCard(T, id, 3); sess.right++; }
+      if (!slipped && !sess.redo) { gradeCard(T, id, 3); sess.right++; addXP(3, 'opening moves'); }
       if (sess.redo) sess.redoDone++; else sess.answered++;
-      $('#act').innerHTML = ''; k++; paint();
+      $('#act').innerHTML = ''; k++; paint(); board.clearArrows(); board.clearMarks('hint');
       if (k > lastAsk) { const tt = view.querySelector('.topbar .tt b'); if (tt) tt.textContent = P.name; } // the line's name only once its last move is answered
       if (!slipped) { say('Right.', 'ok'); $('#why').innerHTML = ''; await new Promise(r => setTimeout(r, 350)); return step(); }
       say('Right. Remember it.', 'ok'); $('#act').innerHTML = '<button type="button" id="nx">Continue</button>'; $('#nx').onclick = () => { $('#act').innerHTML = ''; step(); };
@@ -1923,7 +1924,7 @@ function piece(P0, mode, done) {
   const toStart = async () => { k = round === 'guided' ? 0 : memStart; await board.set(fenAt(k), false); if (k > 0) board.lastMove(ucis[k - 1]); };
   const phase = () => {
     $('#phase').textContent = round === 'guided' ? 'Step 1 of 3: learn it. Each move comes with its reason.'
-      : slipped ? `From memory: ${streak} of ${NEED} clean in a row.` : 'Step 2 of 3: play it from memory.';
+      : slipped || streak ? `From memory: ${streak} of ${NEED} clean in a row.` : 'Step 2 of 3: play it from memory.';
   };
   const paint = () => {
     for (const sp of $('#lm').querySelectorAll('span')) {
@@ -2015,7 +2016,7 @@ function piece(P0, mode, done) {
     };
     if (errors) { slipped = true; streak = 0; return again(`${errors} slip${errors > 1 ? 's' : ''}. Back to 0 of ${NEED}: once more, from memory.`, 'bad'); }
     streak++; sfx.good();
-    if (slipped && streak < NEED) return again(`Clean! ${streak} of ${NEED} in a row.`, 'ok');
+    if (streak < NEED) return again(`Clean! ${streak} of ${NEED} in a row.`, 'ok');
     planStep();
   }
   function planStep() {
@@ -3032,7 +3033,11 @@ function sparRound(trees, i, clean, total) {
     // a slip: show the move and its reason, the line comes back for review
     errors++; sfx.bad(); board.disable();
     const right = [...e.next][0], Pr = e.teach.find(p => p.moves.split(' ')[ply] === right) || P, why = fullWhy(Pr)[right] || '';
-    sparCard(c.fen(), right, 1);
+    { // grade the card of the line being followed; with several book moves here and no clear line, nothing
+      const reg = regOf(T), pos = posKey(c), pick = e.next.size === 1 ? right : [...e.next].filter(sn => { const id = CD.cardIdAt(reg, pos, sn); return id && lastPiece && reg.cards.get(id).pieces.some(p => p.P.id === lastPiece.id); });
+      const one = typeof pick === 'string' ? pick : pick.length === 1 ? pick[0] : null;
+      if (one) sparCard(c.fen(), one, 1);
+    }
     await board.set(c.fen(), false);
     const rm = new Chess(c.fen()).move(right); board.arrow(rm.from + rm.to, 'good');
     $('#msg').className = 'msg bad'; $('#msg').textContent = `Not ${mv.san}. Your line: ${[...e.next].join(' or ')}.`;
