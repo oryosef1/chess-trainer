@@ -601,7 +601,7 @@ function vToday() {
   const steps = [...blockRows, ...extra];
   const doneN = steps.filter(x => x.done).length;
   const next = steps.find(x => !x.done && !x.wait);
-  const planMin = blockRows.reduce((a, b) => a + b.minutes, 0), doneMin = Math.round(blockRows.reduce((a, b) => a + Math.min(b.secs / 60, b.minutes), 0));
+  const planMin = Math.round(blockRows.reduce((a, b) => a + b.minutes, 0)), doneMin = Math.round(blockRows.reduce((a, b) => a + Math.min(b.secs / 60, b.minutes), 0));
   const minTxt = m => `about ${PL.roundMin(m)} min`;
   const GI = { mine: 'history', tactics: 'target', calc: 'eye', endgames: 'flag', lessons: 'book', play: 'board', openings: 'tree' };
   const check = x => `<span class="check">${x.done ? '<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12l5 5 9-10"/></svg>' : ''}</span>`;
