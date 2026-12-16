@@ -1,7 +1,7 @@
 // Stockfish in a worker, with a one-at-a-time queue.
 // Two engines: 'lite' (2 MB, small evaluation net) and 'full' (100 MB, the strong net, downloaded once).
 // Searches are node-limited; how many nodes each kind of search gets depends on this device's measured speed.
-let worker = null, listeners = [], ready = null, chain = Promise.resolve(), kindNow = null;
+let worker = null, listeners = [], ready = null, kindNow = null;
 // With cross-origin isolation (added by the service worker) the engine can use several cores.
 // If the app died while the engine was starting (a phone out of memory closes the whole page), the next start
 // uses the safe setup: one core and the small engine. The user can switch back in Settings.
@@ -106,16 +106,42 @@ export function budget(job) {
 export const label = () => (kind() === 'full' ? 'Stockfish 19 (full)' : 'Stockfish 19 lite') + (THREADS > 1 ? `, ${THREADS} cores` : '');
 
 // Lines come back in White's point of view, like the stored analysis.
-// Searches queued for a screen that is gone are skipped (they answer with no lines), so they don't slow the next screen.
-let gen = 0;
+// Priority: a screen's search runs before any queued background search (`bg: true`); a background search that is running when a screen
+// search arrives (or when the engine is held) is stopped and run again later from the start. Searches queued for a screen that is gone
+// are skipped (they answer with no lines), so they don't slow the next screen; background searches ignore cancelAll.
+let gen = 0, held = 0, running = null;
+const fgQ = [], bgQ = [];
 export function cancelAll() { gen++; }
-export function search(fen, { nodes = 60000, multipv = 1, keep = false } = {}) {
+// hold() keeps background searches out of the engine (a coach game, a timed drill); every hold() needs a release()
+export function hold() { held++; stopBg(); }
+export function release() { held = Math.max(0, held - 1); kick(); }
+export const holds = () => held;
+export const waiting = () => ({ screen: fgQ.length, background: bgQ.length, running: running ? (running.bg ? 'background' : 'screen') : null });
+function stopBg() { if (running && running.bg && !running.preempt) { running.preempt = true; if (running.sent) { try { send('stop'); } catch (e) { /* gone */ } } } }
+function kick() {
+  if (running) return;
+  const job = fgQ.shift() || (held ? null : bgQ.shift());
+  if (!job) return;
+  running = job;
+  run(job).then(() => { running = null; kick(); });
+}
+export function search(fen, { nodes = 60000, multipv = 1, keep = false, bg = false } = {}) {
   if (typeof fen !== 'string' || fen.split(' ').length < 4) return Promise.reject(new Error('No position to analyse'));
-  const myGen = gen;
-  const job = chain.then(async () => {
-    if (myGen !== gen && !keep) return { b: null, l: [] };
+  return new Promise((resolve, reject) => {
+    (bg ? bgQ : fgQ).push({ fen, nodes, multipv, keep, bg, gen, resolve, reject, preempt: false, sent: false });
+    if (!bg) stopBg();
+    kick();
+  });
+}
+const requeue = job => { job.preempt = false; job.sent = false; bgQ.unshift(job); };
+async function run(job) {
+  const { fen, nodes, multipv } = job;
+  try {
+    if (!job.bg && job.gen !== gen && !job.keep) return job.resolve({ b: null, l: [] });
     await start();
+    if (job.preempt) return requeue(job);
     await calibrate();
+    if (job.preempt) return requeue(job);
     const lines = {};
     const f = l => {
       if (l.startsWith('info') && l.includes(' pv ') && l.includes(' score ')) lines[+((/ multipv (\d+)/.exec(l) || [])[1] || 1)] = l;
@@ -124,16 +150,21 @@ export function search(fen, { nodes = 60000, multipv = 1, keep = false } = {}) {
     const done = waitFor(l => l.startsWith('bestmove'));
     send('setoption name MultiPV value ' + multipv);
     send('position fen ' + fen); send('go nodes ' + nodes);
+    job.sent = true;
+    if (job.preempt) send('stop');
     // a node-limited search takes seconds; long past its expected time, ask it to stop, then give up on the worker
     const limit = Math.max(40000, nodes / ((speed() || 100000) / 1000) * 4);
-    const bm = await new Promise((resolve, reject) => {
-      let t1 = null, t2 = null;
-      current = err => { clearTimeout(t1); clearTimeout(t2); reject(err); };
-      t1 = setTimeout(() => { try { send('stop'); } catch (e) { /* gone */ } }, limit);
-      t2 = setTimeout(() => reset(new Error('The engine stopped answering')), limit + 5000);
-      done.then(l => { clearTimeout(t1); clearTimeout(t2); current = null; resolve(l); });
-    });
-    listeners = listeners.filter(x => x !== f);
+    let bm;
+    try {
+      bm = await new Promise((resolve, reject) => {
+        let t1 = null, t2 = null;
+        current = err => { clearTimeout(t1); clearTimeout(t2); reject(err); };
+        t1 = setTimeout(() => { try { send('stop'); } catch (e) { /* gone */ } }, limit);
+        t2 = setTimeout(() => reset(new Error('The engine stopped answering')), limit + 5000);
+        done.then(l => { clearTimeout(t1); clearTimeout(t2); current = null; resolve(l); });
+      });
+    } finally { listeners = listeners.filter(x => x !== f); }
+    if (job.preempt) return requeue(job); // stopped for a screen (or a hold): its half answer is thrown away
     const sgn = fen.split(' ')[1] === 'w' ? 1 : -1;
     const l = [];
     for (let k = 1; k <= multipv; k++) {
@@ -142,10 +173,8 @@ export function search(fen, { nodes = 60000, multipv = 1, keep = false } = {}) {
       const dm = / depth (\d+)/.exec(s);
       l.push({ t: m[1] === 'mate' ? 'm' : 'c', v: +m[2] * sgn, pv: s.split(' pv ')[1].trim().split(' ').slice(0, 8), dp: dm ? +dm[1] : undefined });
     }
-    return { b: bm.split(' ')[1], l };
-  });
-  chain = job.catch(() => {});
-  return job;
+    job.resolve({ b: bm.split(' ')[1], l });
+  } catch (e) { job.reject(e); }
 }
 // what this device can do, for the settings screen and for checking from a distance
 export function deviceInfo() {

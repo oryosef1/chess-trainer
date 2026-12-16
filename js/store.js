@@ -33,6 +33,8 @@ export async function open() {
   return mode;
 }
 export const storageMode = () => mode;
+// dev only (memory mode): the saved copy of a document, for the browser tests
+export const peek = (coll, id) => (mode !== 'db' && mem && mem[coll] && mem[coll][id] ? JSON.parse(JSON.stringify(mem[coll][id])) : null);
 export const canSave = () => ready;
 
 // Snapshots from the database are frozen: always work on a deep, editable copy.

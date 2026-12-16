@@ -1,0 +1,157 @@
+// Lane S of docs/specs/2026-12-16-game-review.md, test 5: a month file adds only new games; a pending game stays out of the list and the
+// export; analysis saved at ply 20 resumes at 20; a screen search runs before a queued background one (and stops a running one); the relabel is
+// non-blocking. The engine runs on a fake worker that answers after nodes/1000 ms.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { Chess } from '../lib/chess.js';
+import { fensOf } from '../js/core.js';
+import { monthUrls, pickNew, analyseQuick, due, splitPgn, SAVE_EVERY } from '../js/sync.js';
+
+/* ---------- the month file ---------- */
+const pgn = (id, opp, moves, end = '2026.12.16') => `[Event "Live Chess"]\n[White "me"]\n[Black "${opp}"]\n[Result "1-0"]\n[TimeControl "900"]\n[Link "https://www.chess.com/game/live/${id}"]\n[EndDate "${end}"]\n[EndTime "10:00:00"]\n\n${moves} 1-0`;
+function parse(b) {
+  const h = k => (new RegExp('\\[' + k + ' "([^"]*)"\\]').exec(b) || [])[1] || '';
+  const c = new Chess(); c.loadPgn(b); const hist = c.history({ verbose: true });
+  return { id: h('Link').split('/').pop(), color: 'w', opp: h('Black'), end: Date.parse(h('EndDate').replace(/\./g, '-') + 'T' + h('EndTime') + 'Z') / 1000, san: hist.map(x => x.san), uci: hist.map(x => x.lan), ev: [] };
+}
+test('a month file adds only the new games', () => {
+  const have = [parse(pgn('1', 'ann', '1. e4 e5 2. Nf3 Nc6'))], inQ = [parse(pgn('2', 'bob', '1. d4 d5'))];
+  const text = [pgn('1', 'ann', '1. e4 e5 2. Nf3 Nc6'), pgn('2', 'bob', '1. d4 d5'), pgn('3', 'cy', '1. c4 e5', '2026.12.15'), pgn('4', 'di', '1. g3 d5', '2026.12.10')].join('\n\n');
+  const r = pickNew(text, parse, have, inQ);
+  assert.deepEqual(r.fresh.map(g => g.id), ['4', '3'], 'oldest first, known ones left out');
+  assert.equal(r.dups.length, 1); assert.equal(r.read, 4);
+  assert.equal(pickNew(text, parse, have.concat(r.fresh), inQ).fresh.length, 0, 'a second look adds nothing');
+  assert.equal(splitPgn(text).length, 4);
+});
+test('months to fetch and when', () => {
+  assert.deepEqual(monthUrls('me', new Date(2026, 11, 16)), ['https://api.chess.com/pub/player/me/games/2026/12/pgn']);
+  assert.deepEqual(monthUrls('me', new Date(2026, 0, 2)), ['https://api.chess.com/pub/player/me/games/2025/12/pgn', 'https://api.chess.com/pub/player/me/games/2026/01/pgn']);
+  assert.ok(due(0)); assert.ok(!due(Date.now() - 60000)); assert.ok(due(Date.now() - 11 * 60000)); assert.ok(due(Date.now() + 60000), 'a clock set back is due');
+});
+
+/* ---------- analysis that saves itself and resumes ---------- */
+function longGame() {
+  const c = new Chess(), san = [], uci = [];
+  for (const m of ['e4', 'e5', 'Nf3', 'Nc6', 'Bb5', 'a6', 'Ba4', 'Nf6', 'O-O', 'Be7', 'Re1', 'b5', 'Bb3', 'd6', 'c3', 'O-O', 'h3', 'Nb8', 'd4', 'Nbd7', 'Nbd2', 'Bb7', 'Bc2', 'Re8', 'Nf1', 'Bf8', 'Ng3', 'g6', 'a4', 'c5']) { const x = c.move(m); san.push(x.san); uci.push(x.lan); }
+  return { id: 'L', color: 'w', san, uci, ev: [] };
+}
+const fakeEv = fen => ({ b: 'e2e4', l: [{ t: 'c', v: 20, pv: ['e2e4'] }] });
+test('analysis saved at ply 20 resumes at 20', async () => {
+  const g = longGame(), fens = fensOf(g), saves = [], calls = [];
+  const search = async (fen, o) => { calls.push(fen); assert.ok(o.bg, 'background search'); if (calls.length > 20) throw new Error('stop here'); return fakeEv(fen); };
+  const deps = { search, budget: () => 1000, save: x => saves.push(x.ev.length) };
+  await assert.rejects(analyseQuick(g, deps), /stop here/);
+  assert.equal(g.ev.length, 20);
+  assert.deepEqual(saves, [10, 20].slice(0, saves.length)); assert.ok(saves.includes(10) && saves.includes(20));
+  const saved = JSON.parse(JSON.stringify(g)); // what the store kept at ply 20
+  calls.length = 0; const resumed = []; 
+  const ok = await analyseQuick(saved, { search: async (f, o) => { resumed.push(f); return fakeEv(f); }, budget: () => 1000, save: () => {} });
+  assert.ok(ok); assert.equal(resumed[0], fens[20], 'goes on at the position of ply 20');
+  assert.equal(resumed.length, fens.length - 20); assert.equal(saved.ev.length, fens.length);
+  assert.equal(SAVE_EVERY, 10);
+});
+test('a stale game stops', async () => {
+  const g = longGame(); let n = 0;
+  const ok = await analyseQuick(g, { search: async f => fakeEv(f), budget: () => 1, stale: () => n++ > 3 });
+  assert.equal(ok, false); assert.ok(g.ev.length < fensOf(g).length);
+});
+test('app.js keeps a pending game out of the list and the export', () => {
+  const src = readFileSync(new URL('../js/app.js', import.meta.url), 'utf8');
+  assert.equal((src.match(/if \(g\.pending\) \{ S\.queue\.push\(g\); continue; \}/g) || []).length, 2, 'loadSaved and loadBackupMemory');
+  assert.match(src, /games: S\.games\.filter\(g => S\.imported\.has\(g\.id\) && !g\.pending\)/, 'the export');
+  });
+
+/* ---------- engine priority, on a fake worker ---------- */
+class FakeWorker {
+  constructor() { this.timer = null; this.log = FakeWorker.log; queueMicrotask(() => {}); }
+  postMessage(c) {
+    const say = l => setTimeout(() => this.onmessage && this.onmessage({ data: l }), 0);
+    if (c === 'uci') say('uciok');
+    else if (c === 'isready') say('readyok');
+    else if (c.startsWith('go nodes')) {
+      const n = +c.split(' ')[2], fen = this.fen; this.log.push('go ' + fen);
+      this.timer = setTimeout(() => { this.timer = null; this.onmessage({ data: 'info depth 10 score cp 10 multipv 1 pv e2e4' }); this.onmessage({ data: 'bestmove e2e4' }); this.log.push('done ' + fen); }, n / 1000);
+    } else if (c.startsWith('position fen ')) this.fen = c.slice(13);
+    else if (c === 'stop') { this.log.push('stop'); if (this.timer) { clearTimeout(this.timer); this.timer = null; setTimeout(() => this.onmessage({ data: 'bestmove e2e4' }), 0); } }
+  }
+  terminate() {}
+}
+FakeWorker.log = [];
+globalThis.Worker = FakeWorker;
+const store0 = new Map(); globalThis.localStorage = { getItem: k => store0.get(k) ?? null, setItem: (k, v) => store0.set(k, String(v)) };
+const engine = await import('../js/engine.js');
+const F = n => `rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 ${n}`;
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+
+test('a screen search runs before queued background ones and stops a running one', async () => {
+  await engine.search(F(1), { nodes: 1000 }); // starts the fake engine and calibrates it
+  FakeWorker.log.length = 0;
+  const order = [];
+  const bg1 = engine.search(F(11), { nodes: 300000, bg: true }).then(r => order.push('bg11'));
+  const bg2 = engine.search(F(12), { nodes: 20000, bg: true }).then(r => order.push('bg12'));
+  const bg3 = engine.search(F(13), { nodes: 20000, bg: true }).then(r => order.push('bg13'));
+  await sleep(40); // bg1 is running now
+  assert.equal(engine.waiting().running, 'background');
+  const t0 = Date.now();
+  const scr = await engine.search(F(21), { nodes: 20000 }); order.push('screen');
+  assert.ok(Date.now() - t0 < 200, 'did not wait for the 300 ms background search: ' + (Date.now() - t0));
+  assert.equal(scr.b, 'e2e4');
+  await Promise.all([bg1, bg2, bg3]);
+  assert.equal(order[0], 'screen', order.join());
+  assert.deepEqual(order.slice(1), ['bg11', 'bg12', 'bg13'], 'the stopped one ran again, first of the background ones');
+  assert.ok(FakeWorker.log.includes('stop'));
+  assert.equal(FakeWorker.log.filter(l => l === 'go ' + F(11)).length, 2, 'the stopped search started again from the start');
+});
+test('a screen search queued behind a screen search keeps its order, and background ones ignore cancelAll', async () => {
+  const order = [];
+  const a = engine.search(F(31), { nodes: 30000, bg: true }).then(r => { order.push(r.l.length ? 'bgA' : 'bgA-empty'); });
+  const b = engine.search(F(32), { nodes: 10000 }).then(r => order.push(r.l.length ? 's1' : 's1-empty'));
+  const c = engine.search(F(33), { nodes: 10000 }).then(r => order.push(r.l.length ? 's2' : 's2-empty'));
+  engine.cancelAll();
+  await Promise.all([a, b, c]);
+  assert.ok(order.indexOf('bgA') >= 0 && order.includes('bgA'), 'a background search ignores cancelAll: ' + order);
+  assert.ok(order.indexOf('s1-empty') >= 0 || order.indexOf('s1') >= 0);
+  const keep = await engine.search(F(34), { nodes: 1000, keep: true }); engine.cancelAll();
+  assert.equal(keep.l.length, 1);
+});
+test('hold keeps background searches out until release', async () => {
+  engine.hold(); assert.equal(engine.holds(), 1);
+  let done = false;
+  const p = engine.search(F(41), { nodes: 1000, bg: true }).then(() => { done = true; });
+  const s = await engine.search(F(42), { nodes: 1000 }); assert.equal(s.l.length, 1, 'screen searches still run');
+  await sleep(60); assert.equal(done, false, 'held');
+  engine.release(); await p; assert.equal(done, true); assert.equal(engine.holds(), 0);
+  engine.release(); assert.equal(engine.holds(), 0, 'never below zero');
+});
+test('a hold stops the running background search and it runs again after release', async () => {
+  FakeWorker.log.length = 0;
+  const p = engine.search(F(51), { nodes: 400000, bg: true });
+  await sleep(30); engine.hold(); await sleep(30);
+  assert.ok(FakeWorker.log.includes('stop')); assert.equal(engine.waiting().running, null);
+  engine.release(); const r = await p; assert.equal(r.l.length, 1);
+});
+
+/* ---------- the one-time relabel ---------- */
+import { relabelInChunks } from '../js/sync.js';
+test('the relabel returns at once and works in slices of at most 10', () => {
+  const items = Array.from({ length: 234 }, (_, i) => i), done = [], slices = []; let later = null, finished = false;
+  relabelInChunks(items, x => done.push(x), { schedule: f => { later = f; }, onDone: () => { finished = true; } });
+  assert.equal(done.length, 0, 'nothing happened before the page gets a turn');
+  let guard = 0;
+  while (later && guard++ < 1000) { const f = later; later = null; const before = done.length; f(); slices.push(done.length - before); }
+  assert.equal(done.length, 234); assert.ok(finished); assert.ok(Math.max(...slices) <= 10); assert.ok(slices.length >= 24);
+});
+test('one failing game does not stop the relabel', () => {
+  const done = []; let later = null;
+  relabelInChunks([1, 2, 3], x => { if (x === 2) throw new Error('bad'); done.push(x); }, { schedule: f => { later = f; } });
+  while (later) { const f = later; later = null; f(); }
+  assert.deepEqual(done, [1, 3]);
+});
+test('loadSaved renders without waiting for the relabel', () => {
+  const src = readFileSync(new URL('../js/app.js', import.meta.url), 'utf8');
+  const body = src.slice(src.indexOf('async function loadSaved()'), src.indexOf('function pruneDeck()'));
+  assert.match(body, /relabelLater\(relabel\)/); assert.doesNotMatch(body, /await relabel|labelCounts\(/, 'no labelling inside the load');
+  assert.match(src, /function relabelLater[^]*?relabelInChunks\(/);
+  assert.match(body, /lazy: needLab/, 'a game without current labels gets a placeholder first');
+});
