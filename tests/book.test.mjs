@@ -162,3 +162,13 @@ test('part B: the tk-dxe4 quiz offers ...Bf5 instead of ...Qd5', () => {
   assert.equal(o.why, 'Natural, because ...Bf5 is your move after 3.Nc3 dxe4 4.Nxe4. But after Ng3 Bg6 h4 h6, as in your main line, his knight is already on f3 and jumps to e5, hitting g6 and f7. Hit the knight with ...Nf6.');
   assert.equal(q.options[q.answer].san, 'Nf6');
 });
+
+test('every sentence of the note has Hebrew (one template per colour; the piece name is a placeholder)', async () => {
+  globalThis.localStorage ||= { getItem: () => null, setItem: () => {} };
+  const { mask } = await import('../js/i18n.js'), { HE } = await import('../js/i18n-he.js');
+  const texts = ['In your game against', 'on', 'you played Bf5 here.', 'you played Bf5 here, in 3 games.', 'Bf5 dropped your chances from 75% to 52%.', 'His best answer: Qh5 g6.',
+    'Bf5 is not your line here. Your line is Nf6:', 'Bf5 is not your line here. Your line is Nf6.', 'Bf5 is your move in', 'Here', 'Line',
+    ...['his', 'your'].flatMap(w => ['king', 'queen', 'rook', 'bishop', 'knight', 'pawn'].map(p => `${w} ${p} is on f3, not g1`))];
+  const missing = texts.filter(t => !HE[mask(t).t]);
+  assert.deepEqual(missing, []);
+});
