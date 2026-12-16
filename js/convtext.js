@@ -72,8 +72,17 @@ export const T = {
   exTitle: (i, n) => `Example ${i} of ${n}`,
   exFrom: (moveNo, me) => `From your game, move ${moveNo}. You are ${me === 'w' ? 'White' : 'Black'}.`,
   exFind: 'Find the move that keeps the win.', exFindPunish: oppSan => `He just played ${oppSan}. Find the punishment.`,
+  exRefute: (san, line) => `After ${san} the engine's line is ${line}.`,
     exBest: (san, w) => `${san} keeps your chances at ${w}%.`, exPlayed: (san, w) => `In the game you played ${san}, and your chances fell to ${w}%.`,
   exHint: 'Look at what his last move left loose, and what he threatens.',
+  exNote: {
+    counter1: 'Rxa2 takes a pawn, but it takes your rook off the back rank, and Re8+ comes with check.',
+    counter2: 'He threatens Qxb2 along the long diagonal, and Nc3 blocks it.',
+    quiet1: 'Bc4 is a quiet move: it attacks his rook on d5.',
+    quiet2: 'Na6 is a quiet move: it clears b8, so your rook on d8 faces his rook on a8.',
+    safe1: 'Rff7 puts both rooks on the seventh rank, but the back rank is the problem.',
+    pawns1: 'After the trade only kings and pawns are left, and your king wins both his queenside pawns.',
+  },
   exAfter: 'The line on the board', exMany: n => `${n} different moves keep your chances above 90%.`,
   q1: 'His last move was a blunder. What do you look at first?', q1a: 'What it left loose or open', q1b: 'The plan I had before his move', q1c: 'Which pawn move to make next',
   q1a_why: 'Yes. A blunder usually leaves something loose or open: check your checks, then captures, then threats.', q1b_why: 'Your plan can wait. First see what his mistake gives you.', q1c_why: 'A pawn move can wait. His mistake may give you something better right now.',
@@ -110,6 +119,7 @@ export function allSamples() {
       case 'exTitle': add(v(1, 2)); break;
       case 'exFrom': add(v(18, 'w'), v(18, 'b')); break;
       case 'exBest': case 'exPlayed': add(v('Bxd4', 92)); break;
+      case 'exRefute': add(v('Rff7', 'c1=R+ Rf1 Rxf1#')); break;
       case 'exMany': add(v(6)); break;
       default: throw new Error('allSamples: no sample for ' + k);
     }

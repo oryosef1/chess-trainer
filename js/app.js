@@ -1188,7 +1188,7 @@ function playOut({ startFen, color, lastUci = null, title = 'Play it out', onExi
     { const hm = +(top.fen.split(' ')[4] || 0), f = $('#fifty');
       if (f) { f.hidden = hm < 60; f.textContent = hm >= 60 ? `50-move rule: ${Math.ceil((100 - hm) / 2)} moves left to make a capture or a pawn move, or the game is a draw.` : ''; } }
     if (checkGoal(mine.l[0])) return;
-    board.enable(color);
+    board.enable(color); document.body.dataset.poReady = '1'; // dev: the e2e waits for it before its next move
   };
   const engineMove = async (res, fen) => {
     if (gone() || !res.l.length) return;
@@ -1200,7 +1200,7 @@ function playOut({ startFen, color, lastUci = null, title = 'Play it out', onExi
   };
   board.onMove = async (uci, san, mv) => {
     if (busy || !mine || ended) return;
-    busy = true; board.disable(); moveSound(mv);
+    busy = true; board.disable(); moveSound(mv); delete document.body.dataset.poReady;
     const before = hist[hist.length - 1].fen, after = board.fen();
     if (over(after)) { hist.push({ fen: after, uci }); movesText(); busy = false; return; }
     let reply; try { reply = await engine.search(after, { nodes: 120000, multipv: LEVELS[lvk()].window ? 5 : 1 }); } catch (e) { reply = { l: [] }; }
@@ -5826,7 +5826,7 @@ window.addEventListener('unhandledrejection', e => showError((e.reason && (e.rea
   { const pl = await store.loadProfiles(); S.profilesOk = pl !== null; S.profiles = pl || []; }
   step('');
   // for the browser tests, on localhost ?dev only: the state and the card functions
-  if (location.hostname === 'localhost' && /dev/.test(location.search)) Object.assign(window.__ct ||= {}, { punRun, punPick, punDue, punState, convPoolNow, ensureConvOk, convRec, convPick: punPick, finishCourse, convertCandidates, swapRun, swapMig, weakSpots, swapBuilt, swapPoolNow, swapPick, swapDue, swapState, bcCounts, bcPick, bcDue, bcPoolNow, drillState, S, CD, TREES, activeTrees, regOf, cardsOf, treeDue, nowCtx, daily, learnBlock, newMovesLeft, pieceItem, treeNext, PL, paceStart, paceStop, dayHours });
+  if (location.hostname === 'localhost' && /dev/.test(location.search)) Object.assign(window.__ct ||= {}, { convRecSync, convBad, punRun, punPick, punDue, punState, convPoolNow, ensureConvOk, convRec, convPick: punPick, finishCourse, convertCandidates, swapRun, swapMig, weakSpots, swapBuilt, swapPoolNow, swapPick, swapDue, swapState, bcCounts, bcPick, bcDue, bcPoolNow, drillState, S, CD, TREES, activeTrees, regOf, cardsOf, treeDue, nowCtx, daily, learnBlock, newMovesLeft, pieceItem, treeNext, PL, paceStart, paceStop, dayHours });
   if (!USER) await decideUser();
   ensureConvOk().catch(() => {}); // drill D's cached lines: loaded once, so Today and the weak spots know the pool
   if (!USER && S.loadError) { try { USER = localStorage.getItem('ccUser:' + store.currentProfile()) || OWNER; } catch (e) { USER = OWNER; } applyRep(); if (SEEDS[USER] && !S.seedCount) await loadSeed(); }

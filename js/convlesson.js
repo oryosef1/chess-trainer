@@ -2,6 +2,7 @@
 // Pure (no DOM): one block per idea, a plain sentence, then examples from his games: a find, then a show with the line. Idea 5 is short.
 import { T } from './convtext.js';
 import { CTRADES_STEPS } from './courses.js';
+import { looseOf, looseFree } from './conv.js';
 
 const q = (qq, a, b, c, aw, bw, cw) => ({ t: 'pick', q: qq, options: [{ t: a, ok: true, why: aw }, { t: b, ok: false, why: bw }, { t: c, ok: false, why: cw }] });
 
@@ -16,9 +17,12 @@ export function convLessonSteps(data, { simplifyHint = T.simplifyAsk } = {}) {
     const list = ex.filter(e => e.idea === i);
     list.forEach((e, k) => {
       const best = e.accept[0], title = T.exTitle(k + 1, list.length);
-      const why = [T.exBest(best.san, Math.round(best.win)), T.exPlayed(e.played, Math.round(e.playedWin)), ...(e.many ? [T.exMany(e.many)] : []), T.exNote[e.key]];
-      steps.push({ t: 'find', fen: e.fen, me: e.me, title, text: [T.exFrom(e.moveNo, e.me)], ask: e.punish ? T.exFindPunish(e.prev) : T.exFind,
-        accept: e.accept.map(a => a.san), why: [T.exNote[e.key]], hint: T.exHint, hintSq: [] });
+      // the sentence about the idea: a loose piece is found on the board; the others are fixed sentences checked by tools/make_conv_lesson.py
+      const lo = e.idea === 1 && e.prevUci ? looseOf(e.fen, e.prevUci) : null;
+      const note = lo ? (looseFree(lo) ? T.looseLine : T.looseLineHalf)(lo.piece, lo.square, lo.san) : T.exNote[e.key];
+      const why = [T.exBest(best.san, Math.round(best.win)), T.exPlayed(e.played, Math.round(e.playedWin)), ...(e.refute && e.refute.length ? [T.exRefute(e.played, e.refute.join(' '))] : []), ...(e.many ? [T.exMany(e.many)] : []), ...(note ? [note] : [])];
+      steps.push({ t: 'find', fen: e.fen, me: e.me, title, text: [T.exFrom(e.moveNo, e.me)], ask: lo ? T.exFindPunish(e.prev) : T.exFind,
+        accept: e.accept.map(a => a.san), why: note ? [note] : [T.exBest(best.san, Math.round(best.win))], hint: T.exHint, hintSq: [] });
       steps.push({ t: 'show', fen: e.fen, me: e.me, title: T.exAfter, text: why, moves: e.line });
     });
     if (i === 5) for (const s of (data.simplify || []).slice(0, 3)) steps.push({ t: 'find', fen: s.fen, me: s.me, title: T.ideaTitle5, ask: T.simplifyAsk, accept: s.accept, why: [s.why], hint: simplifyHint, hintSq: [] });

@@ -112,4 +112,16 @@ export const HE_CONV = {
   'When you are winning, play quiet, safe moves, and trade pieces, not pawns.': 'כשאתה מנצח, שחק מסעים שקטים ובטוחים, והחלף כלים ולא רגלים.',
   'Practise it in "Punish his mistake" in My games.': 'תרגל את זה ב"להעניש את הטעות שלו" במשחקים שלי.',
   'You are ahead. Which trade makes the win easier?': 'אתה מוביל. איזו החלפה מקלה על הניצחון?',
+  "After ⟦0⟧ the engine's line is ⟦1⟧.": 'אחרי ⟦0⟧ הווריאנט של המנוע הוא ⟦1⟧.',
+  '⟦0⟧ takes a ⟦1⟧, but it takes your ⟦2⟧ off the back rank, and ⟦3⟧ comes with check.': '⟦0⟧ אוכל ⟦1⟧, אבל הוא מוריד את ה⟦2⟧ שלך מהשורה האחורית, ו־⟦3⟧ בא עם שח.',
+  'He threatens ⟦0⟧ along the long diagonal, and ⟦1⟧ blocks it.': 'הוא מאיים ב־⟦0⟧ על האלכסון הארוך, ו־⟦1⟧ חוסם אותו.',
+  '⟦0⟧ is a quiet move: it attacks his ⟦1⟧ on ⟦2⟧.': '⟦0⟧ הוא מסע שקט: הוא תוקף את ה⟦1⟧ שלו ב־⟦2⟧.',
+  '⟦0⟧ is a quiet move: it clears ⟦1⟧, so your ⟦2⟧ on ⟦3⟧ faces his ⟦4⟧ on ⟦5⟧.': '⟦0⟧ הוא מסע שקט: הוא מפנה את ⟦1⟧, ולכן ה⟦2⟧ שלך ב־⟦3⟧ מול ה⟦4⟧ שלו ב־⟦5⟧.',
+  '⟦0⟧ puts both rooks on the seventh rank, but the back rank is the problem.': '⟦0⟧ מעמיד את שני הצריחים בשורה השביעית, אבל השורה האחורית היא הבעיה.',
+  'After the trade only kings and pawns are left, and your ⟦0⟧ wins both his queenside pawns.': 'אחרי ההחלפה נשארים רק מלכים ורגלים, וה⟦0⟧ שלך זוכה בשני רגלי האגף של המלכה שלו.',
+  // English the Hebrew sweep of My games found on the hub (older rows)
+  'Find the better move': 'מצא את המסע הטוב יותר',
+  'Your blunders, from his side': 'הטעויות שלך, מהצד שלו',
+  'Warm-up': 'חימום',
+  'Before a rated game · ⟦0⟧ min': 'לפני משחק מדורג · ⟦0⟧ דק׳',
 };

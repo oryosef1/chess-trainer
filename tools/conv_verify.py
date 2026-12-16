@@ -144,6 +144,8 @@ def main():
             continue
         rec = {'top': lines[0]['win'], 'lines': [{'uci': l['uci'], 'win': l['win']} for l in lines]}
         rec['lines'][0]['pv'] = lines[0]['pv']
+        if it['kind'] == 'control' and it['tempt']:
+            rec['t'] = it['tempt']  # a tempting control (the app lists the two kinds apart without rebuilding the item)
         items[it['id']] = rec
         stats['punish' if it['kind'] == 'punish' else 'control_tempt' if it['tempt'] else 'control_plain'] += 1
     out = {'about': 'tools/conv_verify.py: the six engine lines (MultiPV 6, 0.8 s, depth 22 near a threshold) of the position before his move; win = his win chance',

@@ -12,17 +12,18 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 OUT = os.path.join(ROOT, 'data', 'conv-lesson.json')
 SF = '/opt/homebrew/bin/stockfish'
 X, MIN_WIN = 5.0, 55.0
-# key, idea, game prefix, his move number, colour, the best move (SAN) the lesson teaches, the played move (SAN), the least win-chance gap, punish (his opponent's last move was the mistake)
+# key, idea, game prefix, his move number, colour, the best move (SAN) the lesson teaches, the played move (SAN), the least win-chance gap, the engine's reply to the
+# played move that the lesson text names (None: the text names none)
 EXAMPLES = [
-    ('loose1', 1, '74265542', 18, 'b', 'Bxd4', 'Bg4', 50, True),
-    ('trade1', 1, 'c86c9b5c', 35, 'b', 'Rxe5', 'Kxe5', 25, False),
-    ('counter1', 2, 'd63ac4ec', 29, 'b', 'g6', 'Rxa2', 55, False),
-    ('counter2', 2, '833a447a', 20, 'w', 'Nc3', 'cxd3', 30, False),
-    ('quiet1', 3, '5bb18200', 29, 'w', 'Bc4', 'b4', 25, False),
-    ('quiet2', 3, '6924eda7', 20, 'b', 'Na6', 'f6', 10, False),
-    ('safe1', 4, '72f534bb', 28, 'w', 'Rxc7', 'Rff7', 70, False),
-    ('safe2', 4, '385f7467', 17, 'b', 'Rf7', 'Ne4', 40, False),
-    ('pawns1', 5, '930228cb', 46, 'b', 'Nxf3', 'Nb3', 20, False),
+    ('loose1', 1, '74265542', 18, 'b', 'Bxd4', 'Bg4', 50, None),
+    ('trade1', 1, 'c86c9b5c', 35, 'b', 'Rxe5', 'Kxe5', 25, None),
+    ('counter1', 2, 'd63ac4ec', 29, 'b', 'g6', 'Rxa2', 55, 'Re8+'),
+    ('counter2', 2, '833a447a', 20, 'w', 'Nc3', 'cxd3', 30, 'Qxb2'),
+    ('quiet1', 3, '5bb18200', 29, 'w', 'Bc4', 'b4', 25, None),
+    ('quiet2', 3, '6924eda7', 20, 'b', 'Na6', 'f6', 10, None),
+    ('safe1', 4, '72f534bb', 28, 'w', 'Rxc7', 'Rff7', 70, 'c1=R+'),
+    ('safe2', 4, '385f7467', 17, 'b', 'Rf7', 'Ne4', 40, None),
+    ('pawns1', 5, '930228cb', 46, 'b', 'Nxf3', 'Nb3', 20, None),
 ]
 
 
@@ -39,11 +40,15 @@ def lines_of(eng, board, depth=22, secs=40):
 
 
 def win_after(eng, board, move, depth=22):
+    """-> (his win chance after `move`, the engine's line after it as SAN, up to 4 plies)"""
     b = board.copy(); b.push(move)
     if b.is_game_over():
-        return 100.0 if b.is_checkmate() else 50.0
+        return (100.0 if b.is_checkmate() else 50.0), []
     i = eng.analyse(b, chess.engine.Limit(depth=depth, time=40))
-    return 100 - win(i['score'], b.turn)
+    bb, line = b.copy(), []
+    for m in i['pv'][:4]:
+        line.append(bb.san(m)); bb.push(m)
+    return 100 - win(i['score'], b.turn), line
 
 
 def game_by_prefix(games, p):
@@ -59,7 +64,7 @@ def main():
     eng.configure({'Threads': 2, 'Hash': 128})
     out, simp = [], []
     try:
-        for key, idea, pre, mv, col, best_san, played_san, gap, punish in EXAMPLES:
+        for key, idea, pre, mv, col, best_san, played_san, gap, reply in EXAMPLES:
             g = game_by_prefix(games, pre)
             if g['color'] != col:
                 sys.exit(f'REFUSED: {key}: colour {g["color"]} is not {col}')
@@ -76,9 +81,9 @@ def main():
             if best_san not in sans:
                 sys.exit(f'REFUSED: {key}: depth 22 no longer accepts {best_san}: {sans}')
             played = chess.Move.from_uci(g['uci'][ply])
-            pw = next((l['win'] for l in L if l['move'] == played), None)
-            if pw is None:
-                pw = win_after(eng, b, played)
+            pw, refute = win_after(eng, b, played)
+            if reply and (not refute or refute[0] != reply):
+                sys.exit(f'REFUSED: {key}: the engine no longer answers {played_san} with {reply}: {refute}')
             if top - pw < gap:
                 sys.exit(f'REFUSED: {key}: {best_san} {top:.0f}% against {played_san} {pw:.0f}%: the gap {top - pw:.0f} is under {gap}')
             best = next(l for l in L if b.san(l['move']) == best_san)
@@ -86,12 +91,12 @@ def main():
             bb = b.copy()
             for m in best['pv'][:6]:
                 line.append(bb.san(m)); bb.push(m)
-            row = {'key': key, 'idea': idea, 'id': g['id'], 'link': g.get('url'), 'opp': g['opp'], 'moveNo': mv, 'me': col, 'fen': b.fen(), 'prev': g['san'][ply - 1], 'punish': punish,
+            row = {'key': key, 'idea': idea, 'id': g['id'], 'link': g.get('url'), 'opp': g['opp'], 'moveNo': mv, 'me': col, 'fen': b.fen(), 'prev': g['san'][ply - 1], 'prevUci': g['uci'][ply - 1], 'refute': refute,
                    'played': played_san, 'playedWin': round(pw, 1), 'accept': [{'san': s, 'win': round(l['win'], 1)} for s, l in zip(sans, accept)], 'line': line}
             if key == 'safe2':
                 row['many'] = sum(1 for l in L if l['win'] >= 90)
             out.append(row)
-            print(key, f'{best_san} {top:.0f}% vs {played_san} {pw:.0f}% accepted {sans} many {row.get("many")}', flush=True)
+            print(key, f'{best_san} {top:.0f}% vs {played_san} {pw:.0f}% accepted {sans} refute {refute} many {row.get("many")}', flush=True)
         # the practice trades: his own positions and master positions where the best move is an equal-value trade and the win chance is 60% or more
         pos = json.load(open(os.path.join(ROOT, 'data', 'positional.json')))
         V = {chess.PAWN: 1, chess.KNIGHT: 3, chess.BISHOP: 3, chess.ROOK: 5, chess.QUEEN: 9}
