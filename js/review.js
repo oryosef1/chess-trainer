@@ -18,15 +18,15 @@ export function makeBook({ openings = null, regs = [] } = {}) {
 }
 
 /* ---------- labels ---------- */
-// win% of the mover before and after ply i, or null when the analysis is not there. A null end (game over) is 100 on mate, else 50.
-function winsAt(g, i, fens, mover) {
-  const b = g.ev[i], a = g.ev[i + 1];
-  if (!b || !b.l.length) return null;
+// win% of the mover before and after a move, from the stored analysis of the position before (evB) and after (evA): evA null = game over
+// (100 on mate, else 50), undefined or without lines = not analysed. -> { wb, wa } or null when the analysis is not there.
+function winsOf(evB, evA, fenAfter, mover) {
+  if (!evB || !evB.l.length) return null;
   let wa;
-  if (a && a.l.length) wa = winFor(a.l[0], mover);
-  else if (a === null) wa = new Chess(fens[i + 1]).isCheckmate() ? 100 : 50;
+  if (evA && evA.l.length) wa = winFor(evA.l[0], mover);
+  else if (evA === null) wa = new Chess(fenAfter).isCheckmate() ? 100 : 50;
   else return null;
-  return { wb: winFor(b.l[0], mover), wa };
+  return { wb: winFor(evB.l[0], mover), wa };
 }
 // Could the opponent win material by capturing on `sq`? A cheap test before the exact count (seeGain): it needs an attacker, and either
 // the piece has fewer than two defenders or the cheapest attacker is worth no more than the piece.
@@ -52,34 +52,42 @@ function gives(fenBefore, fenAfter, mv) {
   return best;
 }
 
+// The label of ONE move: the single rule set behind labelGame (every move of a game) and the analysis board (every move he plays there).
+// { fen, fenAfter, uci } the position before, after and the move (e2e4, e7e8q); { ev, evNext } the engine's results for the position before and after
+// ({ b, l: lines in White's view } each; evNext null = game over); prevLoss = the loss of the move just before (null when there is none);
+// prevCapTo = the square a piece was just taken on (null when the last move took nothing); ply < 30 allows Book; greatOK = Great may be given
+// (the games: his own moves only). -> { label, loss, wb, wa }, or null when either position is not analysed.
+export function labelMove({ fen, fenAfter, uci, ev, evNext, prevLoss = null, prevCapTo = null, ply = 99, book = null, greatOK = false }) {
+  const mover = fen.split(' ')[1], w = winsOf(ev, evNext, fenAfter, mover);
+  if (!w) return null;
+  const L = Math.max(0, w.wb - w.wa);
+  const isBest = uci === ev.b || uci === ev.l[0].pv[0] || L < 1;
+  const c = new Chess(fen), nLegal = c.moves().length;
+  let label;
+  if (ply < 30 && L <= 5 && book && book.has(posKey(fen)) && book.has(posKey(fenAfter))) label = 'book';
+  else if (nLegal === 1) label = 'forced';
+  else {
+    let mv = null;
+    if (isBest && w.wb <= 85 && w.wa >= 50) try { mv = c.move({ from: uci.slice(0, 2), to: uci.slice(2, 4), promotion: uci[4] }); } catch (e) { mv = null; }
+    if (mv && !mv.promotion && gives(fen, fenAfter, mv) >= 2) label = 'brilliant';
+    else if (greatOK && isBest && L < 2 && ev.l.length >= 2 && w.wb - winFor(ev.l[1], mover) >= 15 && w.wb < 95 && nLegal > 2 && !(prevCapTo && uci.slice(2, 4) === prevCapTo)) label = 'great';
+    else if (L >= 10 && prevLoss != null && prevLoss >= 10) label = 'miss';
+    else if (isBest) label = 'best';
+    else label = L < 2 ? 'excellent' : L < 5 ? 'good' : L < 10 ? 'inaccuracy' : L < 20 ? 'mistake' : 'blunder';
+  }
+  return { label, loss: L, wb: w.wb, wa: w.wa };
+}
+
 // -> one entry per ply: { ply, color, label, loss, wb, wa, san, uci } (label null when that ply is not analysed)
 export function labelGame(g, { book = null } = {}) {
   const fens = fensOf(g), N = g.san.length, out = [];
-  const wins = [];
-  for (let i = 0; i < N; i++) wins.push(winsAt(g, i, fens, fens[i].split(' ')[1]));
   for (let i = 0; i < N; i++) {
-    const mover = fens[i].split(' ')[1], w = wins[i];
+    const mover = fens[i].split(' ')[1];
     const e = { ply: i, color: mover, label: null, loss: null, wb: null, wa: null, san: g.san[i], uci: g.uci[i] };
     out.push(e);
-    if (!w) continue;
-    const L = Math.max(0, w.wb - w.wa), ev = g.ev[i];
-    e.loss = L; e.wb = w.wb; e.wa = w.wa;
-    const isBest = g.uci[i] === ev.b || g.uci[i] === ev.l[0].pv[0] || L < 1;
-    const c = new Chess(fens[i]), nLegal = c.moves().length;
-    let label;
-    if (i < 30 && L <= 5 && book && book.has(posKey(fens[i])) && book.has(posKey(fens[i + 1]))) label = 'book';
-    else if (nLegal === 1) label = 'forced';
-    else {
-      let mv = null;
-      if (isBest && w.wb <= 85 && w.wa >= 50) try { mv = c.move({ from: g.uci[i].slice(0, 2), to: g.uci[i].slice(2, 4), promotion: g.uci[i][4] }); } catch (e) { mv = null; }
-      if (mv && !mv.promotion && gives(fens[i], fens[i + 1], mv) >= 2) label = 'brilliant';
-      else if (mover === g.color && isBest && L < 2 && ev.l.length >= 2 && w.wb - winFor(ev.l[1], mover) >= 15 && w.wb < 95 && nLegal > 2
-        && !(i > 0 && g.san[i - 1].includes('x') && g.uci[i].slice(2, 4) === g.uci[i - 1].slice(2, 4))) label = 'great';
-      else if (L >= 10 && i > 0 && wins[i - 1] && Math.max(0, wins[i - 1].wb - wins[i - 1].wa) >= 10) label = 'miss';
-      else if (isBest) label = 'best';
-      else label = L < 2 ? 'excellent' : L < 5 ? 'good' : L < 10 ? 'inaccuracy' : L < 20 ? 'mistake' : 'blunder';
-    }
-    e.label = label;
+    const r = labelMove({ fen: fens[i], fenAfter: fens[i + 1], uci: g.uci[i], ev: g.ev[i], evNext: g.ev[i + 1], ply: i, book, greatOK: mover === g.color,
+      prevLoss: i > 0 ? out[i - 1].loss : null, prevCapTo: i > 0 && g.san[i - 1].includes('x') ? g.uci[i - 1].slice(2, 4) : null });
+    if (r) { e.label = r.label; e.loss = r.loss; e.wb = r.wb; e.wa = r.wa; }
   }
   return out;
 }
