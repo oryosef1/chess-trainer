@@ -96,29 +96,32 @@ export async function hebrewSweep(page, { games = 8, steps = 10, parts = 'lesson
   if (want.has('review')) for (const r of ['rookend', 'rookend-0', 'deck', 'refute', 'trades', 'convert']) { await go(page, r, 1500); await see(r); }
   await go(page, 'games', 1500);
   const gids = await page.evaluate(() => [...document.querySelectorAll('a[href^="#game-"]')].map(a => a.getAttribute('href').slice(1)));
+  found.missing = [];
+  const need = async (sel, where) => { const el = await page.$(sel); if (!el) found.missing.push(`${sel} (${where})`); return el; };   // a missing id fails the test: no silent skipping
   for (const gid of gids.slice(0, games)) {
-    await go(page, gid, 1800); await see('game');
-    // his own review of the game first: a move of his, a reason, then the key moments and one of them
-    for (const i of [3, 4]) {
-      await (await page.$$('#mv button'))[i]?.click({ timeout: 2000 }).catch(() => {}); await page.waitForTimeout(500); await see('game#self');
-      const chip = await page.$('#panel .chips button');
-      if (chip) { await chip.click({ timeout: 2000 }).catch(() => {}); await page.waitForTimeout(300); await see('game#flag'); break; }
-    }
-    const ds = await page.$('#doneSelf');
-    if (ds) { await ds.click({ timeout: 2000 }).catch(() => {}); await page.waitForTimeout(900); await see('game#key'); }
-    const fix = await page.$('#panel a[href^="#fix-"]');
-    if (fix) {
-      const href = await fix.getAttribute('href'); await go(page, href.slice(1), 1500); await see('fix');
-      await tryMove(page, 4); await page.waitForTimeout(2500); await see('fix#wrong'); await go(page, gid, 1500);
-    }
-    const rv = await page.$('#review'); if (!rv) continue;
-    await rv.click(); await page.waitForTimeout(1500); await see('game-review');
+    await go(page, gid, 2200); await see('game');
+    for (const sel of ['#rv-summary', '#rv-table', '#rv-graph', '#rv-key']) await need(sel, gid);
+    // the summary, then the step-through: moves, More, key moments, the line, a retry, the way back
+    const cnt = await page.$('#rv-table .cnt'); if (cnt) { await cnt.click(); await page.waitForTimeout(1500); await see('game-review#count'); await (await need('#rv-sum', gid))?.click(); await page.waitForTimeout(800); }
+    const st = await need('#rv-start', gid); if (!st) continue;
+    await st.click(); await page.waitForTimeout(1500); await need('#rv-coach', gid); await see('game-review');
     for (let k = 0; k < steps; k++) {
-      const nx = await page.$('#anext'); if (!nx) break;
+      const nx = await need('#nextm', gid); if (!nx) break;
       await nx.click(); await page.waitForTimeout(500); await see('game-review#step');
-      const sb = await page.$('#coach [data-best]'); if (sb && k % 3 === 0) { await sb.click(); await page.waitForTimeout(400); await see('game-review#best'); }
+      const more = await page.$('#rv-more'); if (more && k % 3 === 0) { await more.click(); await page.waitForTimeout(300); await see('game-review#more'); }
     }
-    const ak = await page.$('#akey'); for (let q = 0; q < 6 && ak; q++) { await ak.click(); await page.waitForTimeout(600); await see('game-review#key'); }
+    for (let q = 0; q < 6; q++) {
+      const nk = await need('#rv-next', gid); if (!nk || !(await nk.isVisible()) || await nk.isDisabled()) break;
+      await nk.click(); await page.waitForTimeout(600); await see('game-review#key');
+    }
+    const sl = await page.$('#rv-line:not([hidden])');
+    if (sl) { await sl.click(); await page.waitForTimeout(700); await see('game-review#line'); await (await need('#rv-lback', gid))?.click(); await page.waitForTimeout(700); }
+    const rt = await page.$('#rv-retry:not([hidden])');
+    if (rt) { await rt.click(); await page.waitForTimeout(700); await see('game-review#retry'); await tryMove(page, 5); await page.waitForTimeout(5000); await see('game-review#retry-result'); await (await need('#rv-rback', gid))?.click(); await page.waitForTimeout(600); }
+    await (await need('#rv-sum', gid))?.click(); await page.waitForTimeout(800); await see('game-review#summary');
+    // a key moment of the drills (the quiz screen stays for the missed positions and the warm-up)
+    const ply = await page.evaluate(r => { const S = window.__ct.S, g = S.byRid[r], e = S.cls[g.id].events[0]; return e ? e.ply : null; }, gid.slice(5));
+    if (ply != null) { await go(page, `fix-${gid.slice(5)}-${ply}`, 1500); await see('fix'); await tryMove(page, 4); await page.waitForTimeout(2500); await see('fix#wrong'); }
   }
   return found;
 }
@@ -195,11 +198,12 @@ export async function fixb({ url, browser }) {
       const list = [...found.entries()].map(([s, w]) => `${s}   <=  ${[...w].slice(0, 2).join(', ')}`);
       console.log(`Hebrew sweep (${dev}): ${found.size} English sentences left`); for (const l of list) console.log('   ' + l);
       check(`B6 ${dev}: the Hebrew sweep finds no English sentence (${found.size} left)`, found.size === 0, list.slice(0, 5).join(' | '));
+      if (backup) check(`B6 ${dev}: every review id was there (#rv-summary, #rv-table, #rv-graph, #rv-key, #rv-coach, #rv-next ...)`, found.missing.length === 0, found.missing.slice(0, 4).join(' | '));
     }
     // the picture of the review screen in Hebrew: the first game, a few mistakes in
     await go(page, 'games', 1200);
     const g1 = await page.$('a[href^="#game-"]');
-    if (g1) { await g1.click(); await page.waitForTimeout(1500); const rv = await page.$('#review'); if (rv) { await rv.click(); await page.waitForTimeout(1500); for (let k = 0; k < 4; k++) { await (await page.$('#akey'))?.click({ timeout: 2000 }).catch(() => {}); await page.waitForTimeout(900); } await shot(page, `hebrew-review-${dev}`); } }
+    if (g1) { await g1.click(); await page.waitForTimeout(1800); const st = await page.$('#rv-start'); check(`B6 ${dev}: the game opens on the review summary`, !!st, ''); if (st) { await st.click(); await page.waitForTimeout(1500); for (let k = 0; k < 4; k++) { await (await page.$('#rv-next'))?.click({ timeout: 2000 }).catch(() => {}); await page.waitForTimeout(900); } await shot(page, `hebrew-review-${dev}`); } }
     check(`${dev}: no console errors in Hebrew`, errs.list.length === 0, errs.list.slice(0, 3).join(' | '));
     await close();
   }

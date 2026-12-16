@@ -316,15 +316,18 @@ export function goodMoves(ev, color) {
 /* ---------- deeper re-check ---------- */
 // The first pass is quick (about 13-15 plies) and can be wrong exactly where it matters.
 // These are the positions whose evaluation decides a key moment: around each of your moves that
-// lost 6%+ winning chances, and around each of his moves that gained you 12%+ (a possible missed win).
+// lost 6%+ winning chances, and around each of his moves that lost 10%+ for him (a possible missed win; both ends, so a quick
+// evaluation never sits next to a deep one in a label).
 export function recheckPlies(g) {
   const me = g.color, fens = fensOf(g), out = new Set();
+  // 10 for a game not checked yet or checked with this rule (g.deep.r 2); a game checked before keeps 12, so opening an old game does not deepen it all again
+  const gain = !g.deep || g.deep.r >= 2 ? 10 : 12;
   for (let i = 0; i < g.san.length; i++) {
     const b = g.ev[i], a = g.ev[i + 1];
     if (!b || !b.l.length || !a || !a.l.length) continue;
     const myTurn = fens[i].split(' ')[1] === me;
     const wb = winFor(b.l[0], me), wa = winFor(a.l[0], me);
-    if (myTurn ? wb - wa >= 6 && !(wb > 97 && wa > 90) && wb >= 5 : wa - wb >= 12 && wb < 90) { out.add(i); out.add(i + 1); if (!myTurn && g.ev[i + 2]) out.add(i + 2); }
+    if (myTurn ? wb - wa >= 6 && !(wb > 97 && wa > 90) && wb >= 5 : wa - wb >= gain && wb < 90) { out.add(i); out.add(i + 1); if (!myTurn && g.ev[i + 2]) out.add(i + 2); }
   }
   return [...out].filter(i => g.ev[i] && !g.ev[i].d).sort((x, y) => x - y);
 }

@@ -8,6 +8,7 @@ import { launch, openApp, loadBackup, errors, noHorizontalScroll, shot, visibleE
 
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const go = async (page, h, wait = 900) => { await page.evaluate(h => { location.hash = h; }, h); await page.waitForTimeout(wait); };
+const openReviewAt = async (page, rid, ply) => { await go(page, `game-${rid}-${ply + 1}`, 1500); await page.waitForSelector('#rv-coach .rvhead', { timeout: 20000 }).catch(() => {}); await sleep(600); const m = await page.$('#rv-more'); if (m) { await m.click(); await sleep(300); } }; // the review of one move: the coach box, with More opened
 const text = page => page.evaluate(() => document.querySelector('#view')?.innerText || '');
 async function waitFor(page, fn, ms = 20000, arg) { try { await page.waitForFunction(fn, arg, { timeout: ms }); return true; } catch (e) { return false; } }
 const play = (page, from, to) => page.evaluate(([f, t]) => {
@@ -172,9 +173,9 @@ export async function swap({ url, browser }) {
         for (const g of S.games) for (const e of S.cls[g.id].events) if (e.kind === 'miscount') { const f = swapOf(fensOf(g)[e.ply], e.uci); if (f && f.net < 0) return { rid: g.rid || g.id, ply: e.ply }; }
         return null; });
       if (where) {
-        await go(page, `fix-${where.rid}-${where.ply}`, 1500);
-        if (await page.$('#giveup')) {
-          await page.click('#giveup'); await sleep(1500);
+        await openReviewAt(page, where.rid, where.ply);
+        check(!!(await page.$('#rv-coach .rvhead')), tag('the review coach box is there'));
+        if (await page.$('#rv-coach .rvhead')) {
           const t = await text(page);
           if (full) check(/The swap: /.test(t) && /Miscounted capture: /.test(t) && /Count the swap finds it/.test(t) && !/Hung a piece/.test(t) && !/can be taken/.test(t), tag('the review shows the swap, no "Hung a piece": ' + t.slice(0, 260).replace(/\n/g, ' ')));
           check(!!(await page.$('#swapprac')), tag('the review has the practise button'));

@@ -33,6 +33,14 @@ export async function open() {
   return mode;
 }
 export const storageMode = () => mode;
+// one stored document, read now (null when there is none): to see whether another device already finished a game
+export async function getDoc(coll, id) {
+  if (mode !== 'db') return peek(coll, id);
+  const s = await withTimeout(base.collection(coll).doc(id).get(), 15000, 'Reading ' + id);
+  return s.exists ? migrate(s.data()) : null;
+}
+// dev only (memory mode): the saved copy of a document, for the browser tests
+export const peek = (coll, id) => (mode !== 'db' && mem && mem[coll] && mem[coll][id] ? JSON.parse(JSON.stringify(mem[coll][id])) : null);
 export const canSave = () => ready;
 
 // Snapshots from the database are frozen: always work on a deep, editable copy.

@@ -9,6 +9,7 @@ import { launch, openApp, loadBackup, errors, noHorizontalScroll, shot, visibleE
 
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const go = async (page, h, wait = 900) => { await page.evaluate(h => { location.hash = h; }, h); await page.waitForTimeout(wait); };
+const openReviewAt = async (page, rid, ply) => { await go(page, `game-${rid}-${ply + 1}`, 1500); await page.waitForSelector('#rv-coach .rvhead', { timeout: 20000 }).catch(() => {}); await sleep(600); const m = await page.$('#rv-more'); if (m) { await m.click(); await sleep(300); } }; // the review of one move: the coach box, with More opened
 const text = page => page.evaluate(() => document.querySelector('#view')?.innerText || '');
 async function waitFor(page, fn, ms = 20000, arg) { try { await page.waitForFunction(fn, arg, { timeout: ms }); return true; } catch (e) { return false; } }
 const play = (page, from, to) => page.evaluate(([f, t]) => {
@@ -311,14 +312,14 @@ export async function conv({ url, browser }) {
       row.review = JSON.stringify(Object.keys(evs));
       check(!!evs.missed, tag('a missed event with a loose piece exists')); check(!!evs.skip, tag('an event whose loose capture is not the answer exists: ' + Object.keys(evs)));
       if (evs.skip) { // the loose-piece line is left out when its capture is not the answer (it would point away from it)
-        await go(page, `fix-${evs.skip.rid}-${evs.skip.ply}`, 1500);
-        if (await page.$('#giveup')) { await page.click('#giveup'); await sleep(1500); const t = await text(page); check(!/His last move (left the .* on [a-h][1-8] loose: |lets you win material on)/.test(t), tag('no loose-piece line when its capture is not the answer: ' + t.slice(0, 200).replace(/\n/g, ' '))); }
+        await openReviewAt(page, evs.skip.rid, evs.skip.ply);
+        check(!!(await page.$('#rv-coach .rvhead')), tag('the review coach box opens for the skipped event'));
+        { const t = await text(page); check(!/His last move (left the .* on [a-h][1-8] loose: |lets you win material on)/.test(t), tag('no loose-piece line when its capture is not the answer: ' + t.slice(0, 200).replace(/\n/g, ' '))); }
       }
       for (const kind of ['missed', ...Object.keys(evs).filter(k => k !== 'missed' && k !== 'skip').slice(0, 1)]) {
         const w = evs[kind]; if (!w) continue;
-        await go(page, `fix-${w.rid}-${w.ply}`, 1500);
-        if (await page.$('#giveup')) {
-          await page.click('#giveup'); await sleep(1500);
+        await openReviewAt(page, w.rid, w.ply);
+        if (await page.$('#rv-coach .rvhead')) {
           const t = await text(page);
           if (full) check(/His last move (left the .* on [a-h][1-8] loose: |lets you win material on [a-h][1-8]: )/.test(t) && /Punish his mistake finds it/.test(t), tag(`the review of a ${kind} event shows the loose-piece line: ` + t.slice(0, 260).replace(/\n/g, ' ')));
           if (full && kind === 'missed') check(!/was a mistake, and .* punishes it/.test(t), tag('the old missed sentence is skipped when the loose line is there'));

@@ -1,0 +1,41 @@
+// Every sentence of the game review (docs/specs/2026-12-16-game-review.md, lane R) that is not made by js/explain.js, js/convtext.js or js/bctext.js:
+// a finite set of templates, each with Hebrew in js/i18n-he-review.js. tests/review-he.test.mjs checks that every sample of allSamples() has Hebrew.
+export const LABEL_EN = { brilliant: 'Brilliant', great: 'Great', best: 'Best', excellent: 'Excellent', good: 'Good', book: 'Book', forced: 'Forced', inaccuracy: 'Inaccuracy', mistake: 'Mistake', miss: 'Miss', blunder: 'Blunder' };
+const HEAD = {
+  brilliant: s => `${s} is brilliant`, great: s => `${s} is a great move: the only one that keeps your chances`, best: s => `${s} is best`, excellent: s => `${s} is excellent`,
+  good: s => `${s} is good`, book: s => `${s} is a book move`, forced: s => `${s} is forced`, inaccuracy: s => `${s} is an inaccuracy`, mistake: s => `${s} is a mistake`,
+  miss: s => `${s} is a miss`, blunder: s => `${s} is a blunder`,
+};
+export const T = {
+  you: 'You', him: 'Him',
+  accuracy: 'Accuracy', accuracyHelp: "Worked out the way Lichess does it, so it will not match chess.com's number.",
+  chesscom: 'Open on chess.com',
+  graphHint: 'Tap or drag the graph to jump to a move.',
+  startReview: 'Start review', yourMistakes: 'Your mistakes', backSummary: 'Back to the summary',
+  nextKey: 'Next key moment', noMoreKey: 'No more key moments.', showLine: 'Show line', retry: 'Retry', more: 'More',
+  stepIntro: 'Tap ▶ to go through the game move by move. Every move gets a label and a short explanation.',
+  head: (label, san) => HEAD[label](san),
+  bestWas: san => `Best was ${san}.`,
+  brilliantLine: 'It gives something up, and it still comes out well.',
+  greatLine: 'The next best move was clearly worse.',
+  bookLine: 'A move from the opening book.',
+  forcedLine: 'It was the only legal move.',
+  yourBest: san => `Your best answer was ${san}.`,
+  found: 'You found it.', instead: san => `In the game you played ${san} instead.`,
+  hisFall: (a, b) => `His chances fell from ${a}% to ${b}%.`,
+  retryPrompt: san => `Find a better move than ${san}.`,
+  retryRight: 'Yes, that works.', retryNot: 'Not this one.',
+  blSplit: (n, b, m) => `Blunders: ${n} (${b} blunder${b === 1 ? '' : 's'} and ${m} miss${m === 1 ? '' : 'es'} that lost 20% or more).`,
+  of: (k, n) => `${k} of ${n}`,
+  price: (p, n, p2) => `1...d5 again. In your last 60 days you scored ${p}% in ${n} games with 1.e4 d5, and ${p2}% in your other Black games.`,
+  priceAns: 'Your answer to 1.e4:',
+};
+// every sentence the templates can make, for the Hebrew test
+export function allSamples() {
+  const out = [];
+  for (const l of Object.keys(LABEL_EN)) { out.push(LABEL_EN[l], T.head(l, 'Nf3'), T.head(l, 'exd4'), T.head(l, 'O-O')); }
+  for (const k of ['you', 'him', 'accuracy', 'accuracyHelp', 'chesscom', 'graphHint', 'startReview', 'yourMistakes', 'backSummary', 'nextKey', 'noMoreKey', 'showLine', 'retry', 'more', 'stepIntro',
+    'brilliantLine', 'greatLine', 'bookLine', 'forcedLine', 'found', 'retryRight', 'retryNot', 'priceAns']) out.push(T[k]);
+  out.push(T.bestWas('Nf3'), T.yourBest('Qxd4'), T.instead('Bb5+'), T.hisFall(62, 31), ...[[1, 1], [1, 2], [2, 1], [2, 2]].map(([b, m]) => T.blSplit(b + m, b, m)), T.retryPrompt('Qh5'), T.of(2, 3), T.price(39, 73, 49));
+  return out;
+}
