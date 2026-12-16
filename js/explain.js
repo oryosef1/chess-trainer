@@ -115,16 +115,18 @@ export function narrate(fen, pv, me, maxPlies = 16) {
   out.lines.push('Here is what happens:', ...parts);
   out.storyLen = 1 + parts.length;
   const amount = n => n >= 9 ? 'a queen\'s worth of material' : n >= 5 ? 'a rook\'s worth of material' : n >= 3 ? 'a piece' : n >= 2 ? 'two pawns' : n >= 1 ? 'a pawn' : '';
-  if (pl.loss >= 1) out.lines.push(`In the end he wins ${amount(pl.loss)}.`);
+  if (pl.loss >= 1) { out.lines.push(`In the end he wins ${amount(pl.loss)}.`); out.storyLen++; } // part of the story: dropped with it
   return out;
 }
 
 // The lines of an explanation without the ones that name the better move (so a hint doesn't give it away).
-// The story of the refutation is kept whole or dropped whole.
-export function lessBest(x, bestSan) {
+// The story of the refutation is kept whole or dropped whole. Pass every move that must stay hidden.
+export function lessBest(x, ...sans) {
+  sans = sans.filter(Boolean);
+  const names = l => sans.some(s => l.includes(s));
   const story = x.storyAt != null ? x.lines.slice(x.storyAt, x.storyAt + x.storyLen) : [];
-  const dropStory = story.some(l => l.includes(bestSan));
-  return x.lines.filter((l, i) => !l.includes(bestSan) && !(dropStory && i >= x.storyAt && i < x.storyAt + x.storyLen));
+  const dropStory = story.some(names);
+  return x.lines.filter((l, i) => !names(l) && !(dropStory && i >= x.storyAt && i < x.storyAt + x.storyLen));
 }
 
 const pushStory = (out, N) => { out.storyAt = out.lines.length; out.storyLen = N.storyLen; out.lines.push(...N.lines); };

@@ -713,4 +713,14 @@ export const HE_FIXB = {
   "+⟦0⟧ XP": "+⟦0⟧ נק׳ ניסיון",
   "Yes: ⟦0⟧ is his threat.": "כן: ⟦0⟧ זה האיום שלו.",
   "the Max Lange (⟦0⟧)": "מקס לאנג (⟦0⟧)",
+  // review fixes: the Hold idea and less obvious wrong answers in the courses
+  "When White's ⟦0⟧ comes forward, stand face to face with it, even if that takes you off the blue squares. When you are pushed back, go straight back, not to the side.": "כשה⟦0⟧ של הלבן מתקדם, תעמוד מולו פנים אל פנים, גם אם זה מוציא אותך מהמשבצות הכחולות. כשדוחפים אותך אחורה, תחזור ישר אחורה, לא הצידה.",
+  "The piece furthest from his ⟦0⟧": "הכלי הרחוק ביותר מה⟦0⟧ שלו",
+  "Distance alone says little. A far piece can still guard a key square: look at how many good squares it has.": "מרחק לבד אומר מעט. כלי רחוק עדיין יכול לשמור על משבצת חשובה: תבדוק כמה משבצות טובות יש לו.",
+  "It attacks more squares there than anywhere else": "הוא תוקף שם יותר משבצות מבכל מקום אחר",
+  "A ⟦0⟧ attacks the same number of squares on any central square. The hole is special because no ⟦1⟧ can chase it away.": "⟦0⟧ תוקף אותו מספר משבצות בכל משבצת במרכז. החור מיוחד כי שום ⟦1⟧ לא יכול לגרש אותו משם.",
+  "When you already have the opposition": "כשכבר יש לך את האופוזיציה",
+  "With the opposition you do not need to lose a move. Triangulation is for when it is your move but you want it to be his.": "כשיש לך אופוזיציה, אין צורך להפסיד מסע. משולש נועד למצב שבו התור שלך, אבל אתה רוצה שיהיה התור שלו.",
+  "Pawns reach his ⟦0⟧ faster than pieces do": "רגלים מגיעים ל⟦0⟧ שלו מהר יותר מכלים",
+  "Pieces are faster. Pawns are slow, but each step comes with a threat that pushes his defenders back.": "כלים מהירים יותר. רגלים איטיים, אבל כל צעד בא עם איום שדוחק את המגינים שלו אחורה.",
 };

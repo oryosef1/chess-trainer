@@ -65,7 +65,7 @@ export const ENDGAMES = [
     idea: [
       "Now you defend, with Black. White has king and pawn, you have only your king. You can make a draw.",
       "Keep your king right in front of the pawn (the blue squares).",
-      "When White's king comes forward, stand face to face with it. When you are pushed back, go straight back, not to the side.",
+      "When White's king comes forward, stand face to face with it, even if that takes you off the blue squares. When you are pushed back, go straight back, not to the side.",
     ],
     marks: ["e6", "e7", "e8"],
     demo: { fen: '4k3/8/8/8/4P3/4K3/8/8 b - - 0 1', moves: 'e8e7 e3f4 e7e6 e4e5 e6e7 f4f5 e7f7 e5e6 f7e7 f5e5' , notes: ["Ke7: your king stays in front of the pawn.", "White's king comes forward.", "Ke6: you stand right in front of the pawn again.", "e5: White pushes, and your king has to move.", "Ke7: straight back, still in front of the pawn.", "White's king comes again.", "Kf7: face to face with his king again.", "e6+: White pushes, with check.", "Ke7: back in front of the pawn.", "Ke5. Now go straight back to e8. When his king comes to d6 or f6, stand face to face with it. It is a draw."] },
