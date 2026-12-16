@@ -179,7 +179,7 @@ export async function fixa({ url, browser }) {
       const st = await page.evaluate(() => { const d = window.__ct.S.deck; return { t1: !!d['sur-t1'].retired, t2: !!d['sur-t2'].retired, cnt: document.querySelector('.topbar .cnt')?.textContent }; });
       check(dev, 'A9 an old item whose move was fine is retired without asking', st.t1 && !st.t2, JSON.stringify(st));
       await page.waitForFunction(() => window.__tb.inputOn, null, { timeout: 60000 });
-      await mv(page, 'a7', 'a6'); // a poor answer to 1.e4
+      await mv(page, 'g7', 'g5'); // a clearly poor answer to 1.e4 (1...a6 is close enough to the best that the engine sometimes accepts it)
       await page.waitForFunction(() => /Try again|is not the best/.test(document.querySelector('#msg')?.textContent || ''), null, { timeout: 60000 });
       const sm = await text(page, '#msg');
       check(dev, 'A9 a wrong try says why in one line', (/he answers/.test(sm) || /^Close to the best, but .+ is better\./.test(sm)) && /Try again\.$/.test(sm) && sm.split('\n').length === 1, sm); // the engine decides which wording applies

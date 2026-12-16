@@ -1,2 +1,172 @@
-// Hebrew for every sentence template js/explain.js can produce (keys: English with moves, numbers and piece names as ⟦n⟧, as js/i18n.js looks them up)
-export const HE_EXPLAIN = {};
+// Hebrew for every sentence template js/explain.js can produce (keys: English with moves, numbers and piece names as ⟦n⟧, as js/i18n.js looks them up).
+// The templates have a few parts that change (how the position stands, how much material, how many pieces are hit), so the
+// sentences are built here from those parts: every combination gets its own key, written exactly as mask() in js/i18n.js writes it.
+// tests/explain-he.test.mjs runs js/explain.js on real games and checks that no sentence it makes is missing.
+const E = {};
+const ph = i => `⟦${i}⟧`;
+const add = (en, he) => { E[en] = he; };
+
+// How a position stands (explain.js: stands). Each state is a function of the index of its first number: [English, Hebrew, how many numbers it holds].
+const EVAL = [['winning', 'בעמדה מנצחת'], ['clearly better', 'בעמדה עדיפה בבירור'], ['a bit better', 'בעמדה עדיפה מעט'], ['about equal', 'בעמדה שקולה בערך'],
+  ['a bit worse', 'בעמדה נחותה מעט'], ['clearly worse', 'בעמדה נחותה בבירור'], ['losing', 'בעמדה מפסידה']];
+const LINE_STATES = [...EVAL.map(([en, he]) => () => [en, he, 0]),
+  i => [`winning, with a forced mate in ${ph(i)}`, `בעמדה מנצחת, עם מט כפוי ב־${ph(i)}`, 1],
+  i => [`getting mated in ${ph(i)}`, `בסכנת מט ב־${ph(i)}`, 1]];
+const NO_LINE_STATES = [() => ['in stalemate (a draw)', 'בפט (תיקו)', 0], () => ['checkmated', 'מומט', 0], () => ['in a drawn position', 'בעמדת תיקו', 0], () => ['unclear', 'בעמדה לא ברורה', 0]];
+const ALL_STATES = [...LINE_STATES, ...NO_LINE_STATES];
+
+// "You were winning. After Bg5 you are a bit worse."  (and the endgame form, and "you still are, but by much less")
+for (const [pre, hpre] of [['You were', 'היית'], ['In this endgame you were', 'בסיום הזה היית']]) {
+  for (const s0 of LINE_STATES) {
+    const [a0, h0, n0] = s0(0);
+    add(`${pre} ${a0}. After ${ph(n0)} you still are, but by much less.`, `${hpre} ${h0}. אחרי ${ph(n0)} זה עדיין כך, אבל בהרבה פחות.`);
+    for (const s1 of ALL_STATES) {
+      const [a1, h1] = s1(n0 + 1);
+      add(`${pre} ${a0}. After ${ph(n0)} you are ${a1}.`, `${hpre} ${h0}. אחרי ${ph(n0)} אתה ${h1}.`);
+    }
+  }
+}
+// "After the line Nf3 e5 you are a bit better."
+for (const s of LINE_STATES) { const [a, h] = s(1); add(`After the line ${ph(0)} you are ${a}.`, `אחרי הווריאנט ${ph(0)} אתה ${h}.`); }
+// "The line Nf3 e5 leaves you a bit better, instead of about equal after your move."
+for (const g of LINE_STATES) {
+  const [ga, gh, gn] = g(1);
+  add(`The line ${ph(0)} leaves you ${ga}.`, `הווריאנט ${ph(0)} משאיר אותך ${gh}.`);
+  for (const b of ALL_STATES) {
+    const [ba, bh] = b(1 + gn);
+    add(`The line ${ph(0)} leaves you ${ga}, instead of ${ba} after your move.`, `הווריאנט ${ph(0)} משאיר אותך ${gh}, במקום ${bh} אחרי המסע שלך.`);
+  }
+}
+
+// How much material: a function of the index its number would have (a pawn is "a ⟦n⟧", because piece names are masked): [English, Hebrew]
+const AMOUNTS = [() => ["a queen's worth of material", 'חומר בשווי מלכה'], () => ["a rook's worth of material", 'חומר בשווי צריח'], () => ['a piece', 'כלי'],
+  () => ['two pawns', 'שני רגלים'], i => [`a ${ph(i)}`, ph(i)]];
+for (const am of AMOUNTS) {
+  const [a0, h0] = am(0), [a1, h1] = am(1), [a2, h2] = am(2);
+  add(`The line wins him ${a0}.`, `הווריאנט מרוויח לו ${h0}.`);
+  add(`In the end he wins ${a0}.`, `בסוף הוא מרוויח ${h0}.`);
+  add(`The line ${ph(0)} wins ${a1}.`, `הווריאנט ${ph(0)} מרוויח ${h1}.`);
+  add(`He captures it with ${ph(0)}, and the line wins him ${a1}.`, `הוא אוכל עם ${ph(0)}, והווריאנט מרוויח לו ${h1}.`);
+  add(`He captures it with ${ph(0)}. You win some of it back, but at the end of the line you are ${a1} down.`, `הוא אוכל עם ${ph(0)}. אתה מחזיר חלק, אבל בסוף הווריאנט אתה בפיגור של ${h1}.`);
+  add(`After ${ph(0)}, ${ph(1)} comes with check, and the follow-up wins him ${a2}.`, `אחרי ${ph(0)} בא ${ph(1)} עם שח, וההמשך מרוויח לו ${h2}.`);
+  add(`After ${ph(0)}, the line ${ph(1)} wins him ${a2}.`, `אחרי ${ph(0)}, הווריאנט ${ph(1)} מרוויח לו ${h2}.`);
+  add(`He answers ${ph(0)}, and the line ${ph(1)} wins him ${a2}.`, `הוא עונה ${ph(0)}, והווריאנט ${ph(1)} מרוויח לו ${h2}.`);
+  add(`After ${ph(0)}, ${ph(1)} is a discovered check, and he wins ${a2} with the follow-up.`, `אחרי ${ph(0)}, ${ph(1)} הוא שח נגלה, וההמשך מרוויח לו ${h2}.`);
+}
+
+// ---- a move that loses material ----
+add(`After ${ph(0)}, ${ph(1)} is a discovered check, and he wins material with the follow-up.`, `אחרי ${ph(0)}, ${ph(1)} הוא שח נגלה, וההמשך מרוויח לו חומר.`);
+add(`After ${ph(0)}, ${ph(1)} comes with check, and the follow-up leaves you worse.`, `אחרי ${ph(0)} בא ${ph(1)} עם שח, וההמשך משאיר אותך במצב גרוע יותר.`);
+add(`After ${ph(0)}, the line ${ph(1)} leaves you worse.`, `אחרי ${ph(0)}, הווריאנט ${ph(1)} משאיר אותך במצב גרוע יותר.`);
+add(`He answers ${ph(0)}, and the line ${ph(1)} leaves you worse.`, `הוא עונה ${ph(0)}, והווריאנט ${ph(1)} משאיר אותך במצב גרוע יותר.`);
+add(`He captures it with ${ph(0)}.`, `הוא אוכל עם ${ph(0)}.`);
+add(`The problem only shows a few moves later: ${ph(0)}.`, `הבעיה מתגלה רק כמה מסעים אחר כך: ${ph(0)}.`);
+add('This one is beyond what you can be expected to see, so it is not counted against you.', 'את זה קשה מאוד לראות ברמה שלך, אז זה לא נחשב לך כטעות.');
+add(`After ${ph(0)}, your ${ph(1)} on ${ph(2)} can be taken.`, `אחרי ${ph(0)} אפשר לאכול את ה${ph(1)} שלך ב־${ph(2)}.`);
+add(`Your ${ph(0)} on ${ph(1)} was already under attack, and ${ph(2)} didn't deal with it.`, `ה${ph(0)} שלך ב־${ph(1)} כבר היה מותקף, ו־${ph(2)} לא טיפל בזה.`);
+add(`${ph(0)} allows a back-rank mate: ${ph(1)}.`, `${ph(0)} מאפשר מט בשורה האחורית: ${ph(1)}.`);
+add(`${ph(0)} lets him attack your ${ph(1)}: ${ph(2)}.`, `${ph(0)} נותן לו לתקוף את ה${ph(1)} שלך: ${ph(2)}.`);
+add(`You played ${ph(0)}. Better was ${ph(1)}.`, `שיחקת ${ph(0)}. טוב יותר היה ${ph(1)}.`);
+add(`You spent ${ph(0)} s on ${ph(1)}, with ${ph(2)} left on your clock.`, `השקעת ${ph(0)} שניות ב־${ph(1)}, ונשארו לך ${ph(2)} בשעון.`);
+add(`His last move, ${ph(0)}, was a mistake, and ${ph(1)} punishes it.`, `המסע האחרון שלו, ${ph(0)}, היה טעות, ו־${ph(1)} מעניש אותו.`);
+add(`${ph(0)} was there for you.`, `היה לך ${ph(0)}.`);
+// forks and double attacks hit 2 to 4 pieces: "it hits your ⟦3⟧ on ⟦4⟧ and ⟦5⟧ on ⟦6⟧ ..."
+for (const [en, he, first] of [['a ⟦2⟧ fork', 'מזלג של ⟦2⟧', 3], ['a double attack', 'התקפה כפולה', 2]]) {
+  for (let n = 2; n <= 4; n++) {
+    const pe = [], pu = [];
+    for (let k = 0; k < n; k++) { const a = first + k * 2; pe.push(`${ph(a)} on ${ph(a + 1)}`); pu.push(`ה${ph(a)} ב־${ph(a + 1)}`); }
+    add(`After ${ph(0)}, ${ph(1)} is ${en}: it hits your ${pe.join(' and ')}.`, `אחרי ${ph(0)}, ${ph(1)} הוא ${he}: הוא תוקף את ${pu.join(' ואת ')} שלך.`);
+  }
+}
+
+// ---- what his answer does ----
+add(`He answers ${ph(0)}, checkmate.`, `הוא עונה ${ph(0)}, מט.`);
+add(`He answers ${ph(0)} with check.`, `הוא עונה ${ph(0)} עם שח.`);
+add(`His best answer is ${ph(0)}.`, `התשובה הכי טובה שלו היא ${ph(0)}.`);
+add(`He answers ${ph(0)}, taking your ${ph(1)} on ${ph(2)}.`, `הוא עונה ${ph(0)} ואוכל את ה${ph(1)} שלך ב־${ph(2)}.`);
+add(`He answers ${ph(0)}, taking your ${ph(1)} on ${ph(2)} with check.`, `הוא עונה ${ph(0)}, אוכל את ה${ph(1)} שלך ב־${ph(2)} ונותן שח.`);
+for (const [chk, hchk] of [['', ''], [' with check', ' עם שח']]) {
+  for (const [extra, hextra] of [['', ''], [' It comes with check, so you must answer the check first.', ' זה בא עם שח, אז קודם חייבים לענות על השח.']])
+    add(`He answers ${ph(0)}${chk}, and moving that piece uncovers an attack by his ${ph(1)} on ${ph(2)} against your ${ph(3)} on ${ph(4)}: a discovered attack.${extra}`,
+      `הוא עונה ${ph(0)}${hchk}, והכלי שזז פותח התקפה של ה${ph(1)} שלו מ־${ph(2)} על ה${ph(3)} שלך ב־${ph(4)}: התקפה נגלית.${hextra}`);
+}
+add(`He answers ${ph(0)}, attacking your ${ph(1)} on ${ph(2)}.`, `הוא עונה ${ph(0)} ותוקף את ה${ph(1)} שלך ב־${ph(2)}.`);
+
+// ---- the story of how he wins material: one short sentence per step ----
+add('Here is what happens:', 'הנה מה שקורה:');
+add(`${ph(0)} is checkmate.`, `${ph(0)} הוא מט.`);
+add(`Then ${ph(0)}.`, `אחר כך ${ph(0)}.`);
+add(`You must answer the check: ${ph(0)}.`, `אתה חייב לענות על השח: ${ph(0)}.`);
+add(`You take it: ${ph(0)}.`, `אתה לוקח אותו: ${ph(0)}.`);
+add(`You have to move it: ${ph(0)}.`, `אתה חייב להזיז אותו: ${ph(0)}.`);
+add(`You play ${ph(0)}.`, `אתה משחק ${ph(0)}.`);
+{
+  // his move: [takes your P] and [gives check and also hits your ... | gives check | attacks your ...]
+  const hitsEn = (from, n) => Array.from({ length: n }, (_, k) => `${ph(from + 2 * k)} on ${ph(from + 2 * k + 1)}`).join(' and your ');
+  const hitsHe = (from, n) => Array.from({ length: n }, (_, k) => `ה${ph(from + 2 * k)} ב־${ph(from + 2 * k + 1)}`).join(' ואת ');
+  for (const taking of [false, true]) {
+    const f = taking ? 2 : 1; // the first free index
+    const tEn = `takes your ${ph(1)}`, tHe = `לוקח את ה${ph(1)} שלך`;
+    if (taking) add(`${ph(0)} ${tEn}.`, `${ph(0)} ${tHe}.`);
+    add(`${ph(0)} ${taking ? tEn + ' and ' : ''}gives check.`, `${ph(0)} ${taking ? tHe + ' ו' : ''}נותן שח.`);
+    for (let n = 1; n <= 6; n++) {
+      add(`${ph(0)} ${taking ? tEn + ' and ' : ''}gives check and also hits your ${hitsEn(f, n)}.`, `${ph(0)} ${taking ? tHe + ' ו' : ''}נותן שח וגם תוקף את ${hitsHe(f, n)} שלך.`);
+      add(`${ph(0)} ${taking ? tEn + ' and ' : ''}attacks your ${hitsEn(f, n)}.`, `${ph(0)} ${taking ? tHe + ' ו' : ''}תוקף את ${hitsHe(f, n)} שלך.`);
+    }
+  }
+}
+
+// ---- why a move is the better one (explainBetter): "Qxe5 takes his knight and gives check and attacks his bishop on c4 and queen on d1." ----
+{
+  const attacksEn = (from, n) => `attacks his ${Array.from({ length: n }, (_, k) => `${ph(from + 2 * k)} on ${ph(from + 2 * k + 1)}`).join(' and ')}`;
+  const attacksHe = (from, n) => `תוקף את ${Array.from({ length: n }, (_, k) => `ה${ph(from + 2 * k)} ב־${ph(from + 2 * k + 1)}`).join(' ואת ')} שלו`;
+  const pinEn = from => `pins his ${ph(from)} on ${ph(from + 1)} to his ${ph(from + 2)}`;
+  const pinHe = from => `מצמיד את ה${ph(from)} שלו ב־${ph(from + 1)} אל ה${ph(from + 2)} שלו`;
+  for (const taking of [false, true]) for (const check of [false, true]) for (let hits = 0; hits <= 4; hits++) for (let pins = 0; pins <= 2; pins++) {
+    const en = [], he = [];
+    let idx = 1;
+    if (taking) { en.push(`takes his ${ph(idx)}`); he.push(`לוקח את ה${ph(idx)} שלו`); idx++; }
+    if (check) { en.push('gives check'); he.push('נותן שח'); }
+    if (hits) { en.push(attacksEn(idx, hits)); he.push(attacksHe(idx, hits)); idx += 2 * hits; }
+    for (let p = 0; p < pins; p++) { en.push(pinEn(idx)); he.push(pinHe(idx)); idx += 3; }
+    if (!en.length) continue;
+    add(`${ph(0)} ${en.join(' and ')}.`, `${ph(0)} ${he.join(' ו')}.`);
+  }
+}
+add(`It takes away his idea: ${ph(0)} is no longer possible.`, `זה לוקח ממנו את הרעיון: ${ph(0)} כבר לא אפשרי.`);
+add('It takes away his idea: his strong reply is no longer possible.', 'זה לוקח ממנו את הרעיון: התשובה החזקה שלו כבר לא אפשרית.');
+add(`Your ${ph(0)} on ${ph(1)} is now safe: taking it no longer wins anything.`, `ה${ph(0)} שלך ב־${ph(1)} בטוח עכשיו: לקחת אותו כבר לא מרוויח כלום.`);
+
+// ---- plain-words reasons in an endgame ----
+add(`His ${ph(0)} walks towards the centre. In an endgame an active ${ph(1)} is worth a lot.`, `ה${ph(0)} שלו הולך למרכז. בסיום, ${ph(1)} פעיל שווה הרבה.`);
+add(`His ${ph(0)} moves forward, deep into your half.`, `ה${ph(0)} שלו מתקדם עמוק לחצי שלך.`);
+add(`His ${ph(0)} moves forward with check, deep into your half.`, `ה${ph(0)} שלו מתקדם עם שח, עמוק לחצי שלך.`);
+add(`His ${ph(0)} becomes active. In ${ph(1)} endings an active ${ph(2)} is often worth a ${ph(3)}.`, `ה${ph(0)} שלו נהיה פעיל. בסיומי ${ph(1)}, ${ph(2)} פעיל שווה הרבה פעמים ${ph(3)}.`);
+add(`The better move was a capture. Before you move, look at what each ${ph(0)} push, check and capture does.`, `המסע הטוב יותר היה אכילה. לפני שאתה משחק, בדוק מה עושים כל דחיפת ${ph(0)}, כל שח וכל אכילה.`);
+add(`The better move was a check. Before you move, look at what each ${ph(0)} push, check and capture does.`, `המסע הטוב יותר היה שח. לפני שאתה משחק, בדוק מה עושים כל דחיפת ${ph(0)}, כל שח וכל אכילה.`);
+add(`The better move was a ${ph(0)} move. Before you move, look at what each ${ph(1)} push, check and capture does.`, `המסע הטוב יותר היה מסע של ה${ph(0)}. לפני שאתה משחק, בדוק מה עושים כל דחיפת ${ph(1)}, כל שח וכל אכילה.`);
+add(`${ph(0)} kept the advantage: ${ph(1)}.`, `${ph(0)} היה שומר על היתרון: ${ph(1)}.`);
+add(`${ph(0)} kept the balance: ${ph(1)}.`, `${ph(0)} היה שומר על האיזון: ${ph(1)}.`);
+add(`${ph(0)} held on best: ${ph(1)}.`, `${ph(0)} היה מחזיק הכי טוב: ${ph(1)}.`);
+
+// mask() in js/i18n.js leaves the "+" of a castling check outside the placeholder ("O-O-O+" becomes "⟦0⟧+"), and then the
+// moves after it are a new run ("⟦0⟧+ ⟦1⟧"). So every key also exists with a "+" after a placeholder, and with a run split in two.
+const PH = /⟦(\d+)⟧/g;
+const plusAt = (s, k) => s.replace(PH, (m, d) => (+d === k ? `${m}+` : m));
+const splitAt = (s, k) => s.replace(PH, (m, d) => (+d === k ? `${ph(k)}+ ${ph(k + 1)}` : +d > k ? ph(+d + 1) : m));
+for (const [en, he] of Object.entries({ ...E })) {
+  const n = (en.match(PH) || []).length;
+  for (let k = 0; k < n; k++) {
+    E[plusAt(en, k)] = plusAt(he, k);
+    E[splitAt(en, k)] = splitAt(he, k);
+    if (n <= 3) for (let j = 0; j < n; j++) {
+      if (j > k) E[plusAt(plusAt(en, k), j)] = plusAt(plusAt(he, k), j);
+      if (j !== k) { // a "+" after one placeholder and a run split in two at another
+        const f = j > k ? (t => splitAt(plusAt(t, k), j)) : (t => plusAt(splitAt(t, j), k + 1));
+        E[f(en)] = f(he);
+      }
+    }
+  }
+}
+
+export const HE_EXPLAIN = E;

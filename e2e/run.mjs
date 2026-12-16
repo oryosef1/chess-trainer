@@ -4,10 +4,11 @@ import { serve } from './serve.mjs';
 import { smoke } from './smoke.mjs';
 import { cards } from './cards.mjs';
 import { fixa } from './fixa.mjs';
+import { fixb } from './fixb.mjs';
 
 const s = await serve(); const browser = await chromium.launch();
 const results = [];
-for (const [name, fn] of [['smoke', smoke], ['fixa', fixa], ['cards', cards]]) {
+for (const [name, fn] of [['smoke', smoke], ['fixa', fixa], ['cards', cards], ['fixb', fixb]]) {
   console.log(`\n== ${name} ==`);
   const t = Date.now(); let failed;
   try { failed = await fn({ url: s.url, browser }); } catch (e) { console.log('CRASH', e); failed = 1; }

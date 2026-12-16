@@ -80,7 +80,7 @@ function answerLine(fenAfter, reply, me) {
 // "Nd4 attacks your queen on e2, you have to move it: Qe3, then Qg4, then Nf3+ gives check and also hits your bishop on d2 ..."
 const VAL = { p: 1, n: 3, b: 3, r: 5, q: 9, k: 100 };
 export function narrate(fen, pv, me, maxPlies = 16) {
-  const out = { lines: [], loss: 0, at: -1, end: -1 };
+  const out = { lines: [], loss: 0, at: -1, end: -1, storyLen: 0 };
   if (!pv || !pv.length) return out;
   const him = me === 'w' ? 'b' : 'w';
   const pl = pvLoss(fen, pv, me, maxPlies);
@@ -93,7 +93,7 @@ export function narrate(fen, pv, me, maxPlies = 16) {
     let mv; try { mv = c.move({ from, to, promotion: pv[i][4] || 'q' }); } catch (e) { break; }
     out.end = i;
     if (i % 2 === 0) {
-      if (c.isCheckmate()) { parts.push(`${mv.san} is checkmate`); break; }
+      if (c.isCheckmate()) { parts.push(`${mv.san} is checkmate.`); break; }
       const bits = [];
       if (mv.captured) bits.push(`takes your ${PIECE_NAME[mv.captured]}`);
       const hit = attacksFrom(c, to).map(sq => ({ sq, p: c.get(sq) }))
@@ -103,20 +103,33 @@ export function narrate(fen, pv, me, maxPlies = 16) {
       if (c.inCheck() && hit.length) bits.push(`gives check and also hits your ${names}`);
       else if (c.inCheck()) bits.push('gives check');
       else if (hit.length) bits.push(`attacks your ${names}`);
-      parts.push(bits.length ? `${mv.san} ${bits.join(' and ')}` : `then ${mv.san}`);
+      parts.push(bits.length ? `${mv.san} ${bits.join(' and ')}.` : `Then ${mv.san}.`);
       // the key blow: a check that also hits something, a double attack, or a piece taken. The rest is collecting.
       if ((c.inCheck() && hit.length) || hit.length >= 2 || (mv.captured && VAL[mv.captured] >= 3)) break;
     } else {
-      parts.push(inCheck ? `you must answer the check: ${mv.san}` : mv.captured && to === lastTo ? `you take it: ${mv.san}` : wasHit && !mv.captured ? `you have to move it: ${mv.san}` : `you play ${mv.san}`);
+      parts.push(inCheck ? `You must answer the check: ${mv.san}.` : mv.captured && to === lastTo ? `You take it: ${mv.san}.` : wasHit && !mv.captured ? `You have to move it: ${mv.san}.` : `You play ${mv.san}.`);
     }
   }
   if (!parts.length) return out;
-  out.lines.push(`Here is what happens: ${parts.join(', ')}.`);
+  // one short sentence per step (not one long sentence): each step is a fixed shape, so each can be translated once
+  out.lines.push('Here is what happens:', ...parts);
+  out.storyLen = 1 + parts.length;
   const amount = n => n >= 9 ? 'a queen\'s worth of material' : n >= 5 ? 'a rook\'s worth of material' : n >= 3 ? 'a piece' : n >= 2 ? 'two pawns' : n >= 1 ? 'a pawn' : '';
-  if (pl.loss >= 1) out.lines.push(`In the end he wins ${amount(pl.loss)}.`);
+  if (pl.loss >= 1) { out.lines.push(`In the end he wins ${amount(pl.loss)}.`); out.storyLen++; } // part of the story: dropped with it
   return out;
 }
 
+// The lines of an explanation without the ones that name the better move (so a hint doesn't give it away).
+// The story of the refutation is kept whole or dropped whole. Pass every move that must stay hidden.
+export function lessBest(x, ...sans) {
+  sans = sans.filter(Boolean);
+  const names = l => sans.some(s => l.includes(s));
+  const story = x.storyAt != null ? x.lines.slice(x.storyAt, x.storyAt + x.storyLen) : [];
+  const dropStory = story.some(names);
+  return x.lines.filter((l, i) => !names(l) && !(dropStory && i >= x.storyAt && i < x.storyAt + x.storyLen));
+}
+
+const pushStory = (out, N) => { out.storyAt = out.lines.length; out.storyLen = N.storyLen; out.lines.push(...N.lines); };
 const mmss = s => { s = Math.round(s); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; };
 
 export function explain(g, e) {
@@ -161,7 +174,7 @@ export function explain(g, e) {
       out.lines.push(`After ${e.san}, ${replySan} comes with check, and the follow-up ${lossWords ? `wins him ${lossWords}` : 'leaves you worse'}.`);
     } else {
       const N = narrate(fenAfter, reply, me);
-      if (N.loss >= 1) out.lines.push(...N.lines);
+      if (N.loss >= 1) pushStory(out, N);
       else {
         const ans = answerLine(fenAfter, reply[0], me);
         if (ans && !ans.startsWith('His best answer')) out.lines.push(ans);
@@ -178,7 +191,7 @@ export function explain(g, e) {
     { const w0 = stands(before.l[0], me, fenBefore), w1 = stands(after && after.l[0], me, fenAfter);
       out.lines.push(w0 === w1 ? `${e.kind === 'endgame' ? 'In this endgame you were' : 'You were'} ${w0}. After ${e.san} you still are, but by much less.` : `${e.kind === 'endgame' ? 'In this endgame you were' : 'You were'} ${w0}. After ${e.san} you are ${w1}.`); }
     const N = narrate(fenAfter, reply, me);
-    if (N.loss >= 1) out.lines.push(...N.lines);
+    if (N.loss >= 1) pushStory(out, N);
     else {
       const ans = answerLine(fenAfter, reply[0], me); if (ans) out.lines.push(ans);
       for (const l of endgameWhy(fenBefore, fenAfter, reply, before.l[0].pv, me, e.kind === 'endgame')) out.lines.push(l);
@@ -187,7 +200,7 @@ export function explain(g, e) {
     out.lines.push(`${bestSan} ${v >= 100 ? 'kept the advantage' : v > -100 ? 'kept the balance' : 'held on best'}: ${out.better.slice(0, 6).join(' ')}.`);
   } else {
     const N = narrate(fenAfter, reply, me);
-    if (N.loss >= 1) { out.lines.push(...N.lines); if (N.at > 2) out.lines.push('This one is beyond what you can be expected to see, so it is not counted against you.'); return finishOut(); }
+    if (N.loss >= 1) { pushStory(out, N); if (N.at > 2) out.lines.push('This one is beyond what you can be expected to see, so it is not counted against you.'); return finishOut(); }
     const ans = answerLine(fenAfter, reply[0], me); if (ans) out.lines.push(ans);
     const pl = reply.length ? pvLoss(fenAfter, reply, me) : { loss: 0, at: -1 };
     if (pl.loss >= 1 && pl.at >= 0 && pl.at <= 2) out.lines.push(`He answers ${replySan}, and the line ${out.punish.slice(0, 4).join(' ')} ${lossWords ? `wins him ${lossWords}` : 'leaves you worse'}.`);
