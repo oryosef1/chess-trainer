@@ -366,6 +366,244 @@ export async function cards({ url, browser }) {
       await close();
     }
   }
+  /* 12. browse the played moves, replay from move 1, the speed setting, the bigger board on a big screen */
+  if (backup && want(12)) {
+    const piecesOf = f => f.split(' ')[0];
+    const shownPieces = page => page.evaluate(() => window.__tb.cb.getPosition().split(' ')[0]);
+    // the SANs the chips show (move numbers stripped)
+    const chipSans = page => page.evaluate(() => [...document.querySelectorAll('#lm span.done')].map(sp => sp.textContent.replace(/^\d+\.+/, '')));
+    const fenAfter = (sans, n) => { const c = new Chess(); for (let i = 0; i < n; i++) c.move(sans[i]); return piecesOf(c.fen()); };
+    for (const phone of [true, false]) for (const lang of ['en', 'he']) {
+      const where = `browse ${phone ? 'phone' : 'computer'} ${lang}`, dev = phone ? 'phone' : 'computer';
+      const { page, close } = await launch({ phone, lang, baseURL: url, browser });
+      const errs = errors(page), ign = opponentNames();
+      try {
+        await openApp(page, 'today'); await loadBackup(page, backup);
+        const kept = await trimDue(page, 'caro', 3);
+        await page.evaluate(() => { location.hash = 'caro'; }); await page.waitForTimeout(1200);
+        const before = await ct(page, () => JSON.parse(JSON.stringify(__ct.S.cards.caro)));
+        await page.click('#rev');
+        // the first card that starts after move 1
+        let s = await until(page, ['ask']), skipped = 0;
+        while (!(await page.$('#rp'))) { const cs = (await cardsAt(page, posOf(s.fen))).filter(c => c.due); await playSan(page, s.fen, cs[0].san); skipped++; s = await until(page, ['ask']); await sleep(200); if (skipped > 4) throw new Error('no card starts after move 1'); }
+        const live = { fen: s.fen, msg: s.msg, sans: await chipSans(page) }, n = live.sans.length;
+        check(n >= 2, `${where}: the card starts after move 1 (${n} moves shown)`);
+        const idsHere = (await cardsAt(page, posOf(s.fen))).filter(c => c.due).map(c => c.id);
+        // tap an earlier chip: that position, read-only
+        await page.click('#lm span[data-n="0"]'); await sleep(500);
+        let v = await page.evaluate(() => ({ snap: !!window.__tb.snap, input: window.__tb.inputOn, msg: document.querySelector('#msg').textContent, view: document.querySelectorAll('#lm .view').length, last: document.querySelectorAll('#lm .last').length }));
+        check(v.snap && !v.input && v.view === 1 && v.last === 1, `${where}: tapping chip 1 views it, input is off, the live chip stays marked: ${JSON.stringify(v)}`);
+        check(/^Viewing .*Tap the last move or press → to go back\.$/.test(v.msg) || lang === 'he', `${where}: the message says what is shown: ${v.msg}`);
+        check(await shownPieces(page) === fenAfter(live.sans, 1), `${where}: the board shows the position after move 1`);
+        check(await page.evaluate(() => !!document.querySelector('.mk-last')), `${where}: the viewed move is highlighted`);
+        if (lang === 'he') { await sleep(600); const en = (await visibleEnglish(page, ign)).filter(x => !/^[\w-]+$/.test(x)); check(!en.length, `${where}: English left while viewing: ${JSON.stringify(en)}`); }
+        // a wrong tap on the board does nothing while viewing; a drop is refused
+        check(await page.evaluate(() => !window.__tb.inputOn), `${where}: still no input`);
+        if (!phone) { // the arrow keys: Right steps forward, and past the last played move it is live again
+          for (let i = 1; i < n; i++) { await page.keyboard.press('ArrowRight'); await sleep(120); }
+          await sleep(500);
+        } else { await page.click(`#lm span[data-n="${n - 1}"]`); await sleep(500); }
+        v = await page.evaluate(() => ({ snap: !!window.__tb.snap, input: window.__tb.inputOn, msg: document.querySelector('#msg').textContent, view: document.querySelectorAll('#lm .view').length, fen: window.__tb.fen() }));
+        check(!v.snap && v.input && v.view === 0 && v.msg === live.msg && v.fen === live.fen, `${where}: back to live: input on, the message and position as before: ${JSON.stringify(v)} vs ${JSON.stringify(live)}`);
+        check(await shownPieces(page) === piecesOf(live.fen), `${where}: the board shows the live position again`);
+        if (!phone) { // Home / ArrowLeft / End
+          await page.keyboard.press('Home'); await sleep(400);
+          check(await page.evaluate(() => !!window.__tb.snap && !window.__tb.inputOn) && await shownPieces(page) === piecesOf(new Chess().fen()), `${where}: Home shows the start position`);
+          await page.keyboard.press('End'); await sleep(400);
+          check(await page.evaluate(() => !window.__tb.snap && window.__tb.inputOn), `${where}: End goes back to live`);
+          await page.keyboard.press('ArrowLeft'); await sleep(400);
+          check(await page.evaluate(() => !!window.__tb.snap), `${where}: Left from live views the move before`);
+        } else await page.click('#lm span[data-n="0"]');
+        await sleep(300);
+        if (lang === 'en') await shot(page, `qol-browse-${dev}`);
+        // tapping the buttons while viewing only brings the live position back; the card is not graded or skipped
+        await page.click('#show', { force: true }); await sleep(500);
+        check(await page.evaluate(() => !window.__tb.snap && window.__tb.inputOn && !!document.querySelector('#show') && !document.querySelector('.ar-good')), `${where}: Show me while viewing only returns to the live position`);
+        // the replay from move 1: read-only, ends live
+        await page.click('#rp'); await sleep(200);
+        check(await page.evaluate(() => !window.__tb.inputOn && !!window.__tb.snap && /Replaying from move 1|^[^A-Za-z]*$|[֐-׿]/.test(document.querySelector('#msg').textContent)), `${where}: the replay is read-only`);
+        const t0 = Date.now(); await page.waitForFunction(() => !window.__tb.snap && window.__tb.inputOn, null, { timeout: 20000 });
+        v = await page.evaluate(() => ({ fen: window.__tb.fen(), msg: document.querySelector('#msg').textContent }));
+        check(v.fen === live.fen && v.msg === live.msg, `${where}: after the replay the live position and message are back`);
+        // the move is still graded once, right
+        const sans = idsHere.length ? (await cardsAt(page, posOf(s.fen))).filter(c => c.due) : [];
+        await playSan(page, s.fen, sans[0].san); await sleep(500);
+        const r = await answerAll(page);
+        const after = await ct(page, () => JSON.parse(JSON.stringify(__ct.S.cards.caro)));
+        check(r.asked.length + 1 + skipped === kept.length, `${where}: the run still asked every card once (${r.asked.length + 1 + skipped} of ${kept.length})`);
+        check(idsHere.every(id => after[id].reps === before[id].reps + 1 && after[id].lapses === before[id].lapses), `${where}: the browsed card was graded once, right`);
+        check(errs.list.length === 0, `${where}: errors ${errs.list.join(' | ')}`);
+        rows.push({ test: '12 browse', where, moves: n });
+      } catch (e) { failures.push(`${where}: ${e.message.split('\n')[0]}`); }
+      await close();
+    }
+    /* the speed setting: default Normal, saved, and the replay waits that long */
+    {
+      const { page, close } = await launch({ phone: false, baseURL: url, browser });
+      const errs = errors(page);
+      try {
+        await openApp(page, 'settings');
+        const on = () => page.evaluate(() => [...document.querySelectorAll('[data-k="speed"]')].filter(b => b.getAttribute('aria-pressed') === 'true').map(b => b.dataset.v));
+        check(JSON.stringify(await on()) === '["n"]', 'the speed is Normal by default: ' + JSON.stringify(await on()));
+        await page.click('[data-k="speed"][data-v="s"]');
+        check(JSON.stringify(await on()) === '["s"]' && await page.evaluate(() => JSON.parse(localStorage.getItem('prefs1')).speed) === 's', 'Slow is chosen and saved');
+        await openApp(page, 'settings');
+        check(JSON.stringify(await on()) === '["s"]', 'Slow is still chosen after a reload');
+        const waits = {};
+        for (const sp of ['f', 's']) {
+          await openApp(page, 'today'); await loadBackup(page, backup); await trimDue(page, 'caro', 3);
+          await page.evaluate(() => { location.hash = 'settings'; }); await page.waitForTimeout(700); await page.click(`[data-k="speed"][data-v="${sp}"]`);
+          await page.evaluate(() => { location.hash = 'caro'; }); await page.waitForTimeout(1000); await page.click('#rev');
+          let s = await until(page, ['ask']), g = 0;
+          while (!(await page.$('#rp')) && g++ < 5) { const cs = (await cardsAt(page, posOf(s.fen))).filter(c => c.due); await playSan(page, s.fen, cs[0].san); s = await until(page, ['ask']); await sleep(200); }
+          const t0 = Date.now(); await page.click('#rp');
+          await page.waitForSelector('#lm .view', { timeout: 10000 }); waits[sp] = Date.now() - t0;
+          await page.click('#lm span.last'); await sleep(300);
+        }
+        check(waits.s > 1100 && waits.s > waits.f + 400, 'the replay waits longer on Slow than on Fast: ' + JSON.stringify(waits));
+        check(errs.list.length === 0, 'errors in the speed test: ' + errs.list.join(' | '));
+        rows.push({ test: '12 speed', fast: waits.f, slow: waits.s });
+      } catch (e) { failures.push('12 speed: ' + e.message.split('\n')[0]); }
+      await close();
+    }
+    /* the board on big screens (Auto size): fills the height, text column kept, never scrolls sideways */
+    for (const [w, h] of [[1280, 800], [1920, 1080], [3440, 1440], [1024, 768], [390, 844]]) {
+      const phone = w === 390;
+      const { page, ctx, close } = await launch({ phone, baseURL: url, browser });
+      const errs = errors(page);
+      try {
+        await page.setViewportSize({ width: w, height: h });
+        await openApp(page, 'today'); await loadBackup(page, backup); await trimDue(page, 'caro', 3);
+        await page.evaluate(() => { location.hash = 'caro'; }); await page.waitForTimeout(1000); await page.click('#rev'); await until(page, ['ask']);
+        for (let i = 0; i < 2; i++) {
+          await page.waitForTimeout(500);
+          const m = await page.evaluate(() => { const r = q => { const e = document.querySelector(q); if (!e) return null; const b = e.getBoundingClientRect(); return { l: b.left, r: b.right, t: b.top, b: b.bottom, w: b.width }; }; const d = document.documentElement; return { board: r('#b'), act: r('#act'), msg: r('#msg'), sw: d.scrollWidth, cw: d.clientWidth, vh: innerHeight }; });
+          const sc = await noHorizontalScroll(page);
+          check(sc.ok, `${w}x${h}: horizontal scroll ${sc.scrollWidth}>${sc.clientWidth}`);
+          if (w >= 1000) {
+            check(m.board.w > 560 || h < 720, `${w}x${h}: the board is bigger than 560 (${Math.round(m.board.w)})`);
+            check(m.board.b <= m.vh, `${w}x${h}: the board fits the height (${Math.round(m.board.b)} of ${m.vh})`);
+            check(m.board.l >= 0 && m.msg && m.msg.r <= m.cw && m.msg.l >= m.board.r - 1, `${w}x${h}: the text column is right of the board and inside the screen: ${JSON.stringify(m.msg)}`);
+            check(m.msg.w >= 340, `${w}x${h}: the text column keeps at least 340px (${Math.round(m.msg.w)})`);
+            if (m.act && m.act.w > 0) check(m.act.l >= m.board.r - 1 && m.act.r <= m.cw, `${w}x${h}: the button bar sits under the text column: ${JSON.stringify(m.act)}`);
+          } else if (w === 390) check(m.board.w <= 390, `${w}: the phone board fits`);
+          if (i === 0) { // a card with buttons showing
+            if (w === 3440) await shot(page, 'qol-wide');
+            if (w === 1280 || w === 1920) await shot(page, `qol-wide-${w}`);
+            await page.click('#show'); await sleep(500);
+          }
+        }
+        check(errs.list.length === 0, `${w}x${h}: errors ${errs.list.join(' | ')}`);
+        rows.push({ test: '12 size', screen: `${w}x${h}` });
+      } catch (e) { failures.push(`size ${w}x${h}: ${e.message.split('\n')[0]}`); }
+      await close();
+    }
+  }
+  /* 13. browsing in the hard places: a card with a game note, learning a line (piece()), leaving the screen mid-view and mid-replay, a tap during his auto-move */
+  if (backup && want(13)) {
+    const piecesNow = page => page.evaluate(() => window.__tb.cb.getPosition().split(' ')[0]);
+    const liveNow = page => page.evaluate(() => window.__tb.fen().split(' ')[0]);
+    const lastMarks = page => page.evaluate(() => document.querySelectorAll('.mk-last').length);
+    for (const phone of [true, false]) {
+      const where = `browse-hard ${phone ? 'phone' : 'computer'}`;
+      const { page, close } = await launch({ phone, baseURL: url, browser });
+      const errs = errors(page);
+      try {
+        await openApp(page, 'today'); await loadBackup(page, backup);
+        /* a. a card with a note: a chip tap and Continue still work */
+        await injectNotes(page, ['adv']);
+        await page.evaluate(() => { location.hash = 'caro'; }); await page.waitForTimeout(1200);
+        await page.click('#rev'); let s = await until(page, ['ask']);
+        check(!!(await page.$('#note')), `${where}: the note card has its prompt`);
+        await page.click('#lm span[data-n="0"]'); await sleep(500);
+        check(await page.evaluate(() => !!window.__tb.snap && !window.__tb.inputOn) && await page.$('#note') !== null, `${where}: viewing a note card (prompt stays, input off)`);
+        await page.click('#lm span.last'); await sleep(500);
+        check(await page.evaluate(() => !window.__tb.snap && window.__tb.inputOn) && await piecesNow(page) === await liveNow(page), `${where}: back to live on a note card`);
+        await playSan(page, s.fen, NOTE_BOOK.adv); await until(page, ['continue'], 8000);
+        await page.click('#lm span[data-n="0"]'); await sleep(500);
+        check(await page.evaluate(() => !!window.__tb.snap) && !!(await page.$('#nx')), `${where}: viewing while the note box is up`);
+        await page.click('#nx'); await sleep(500); // the first tap only returns to live
+        check(await page.evaluate(() => !window.__tb.snap) && !!(await page.$('#nx')) && await piecesNow(page) === await liveNow(page), `${where}: Continue while viewing only returns to live`);
+        await page.click('#nx'); await sleep(700);
+        await sessionLoop(page, async (k, st) => { await playSan(page, st.fen, NOTE_BOOK[k] || (await cardsAt(page, posOf(st.fen))).find(c => c.due).san); await sleep(500); });
+        /* b. a tap during his auto-move (before it, and mid-animation): the board ends right and the ask works */
+        await ct(page, () => { const T = __ct.TREES.caro, y = __ct.CD.addDays(__ct.nowCtx().today, -1); for (const c of Object.values(__ct.cardsOf(T))) { c.due = y; delete c.at; } });
+        await trimDue(page, 'caro', 4);
+        await page.evaluate(() => { location.hash = 'today'; }); await page.waitForTimeout(300);
+        await page.evaluate(() => { location.hash = 'caro'; }); await page.waitForTimeout(1000);
+        await page.click('#rev'); s = await until(page, ['ask']);
+        for (const delay of [400, 1100]) {
+          if (s.kind !== 'ask') break;
+          const cs = (await cardsAt(page, posOf(s.fen))).filter(c => c.due); if (!cs.length) break;
+          await playSan(page, s.fen, cs[0].san); await sleep(delay);
+          if (await page.$('#lm span.done')) {
+            await page.click('#lm span[data-n="0"]').catch(() => {}); await sleep(700);
+            await page.click('#lm span.last').catch(() => {}); await sleep(500);
+          }
+          let nx = await until(page, ['ask', 'continue', 'end'], 20000);
+          if (nx.kind === 'continue') { await page.click('#nx'); await sleep(300); nx = await until(page, ['ask', 'end']); }
+          s = nx; if (s.kind === 'end') break;
+          await sleep(500);
+          check(await piecesNow(page) === await liveNow(page), `${where}: after a tap during his move (${delay} ms) the board shows the live position`);
+          check(await lastMarks(page) === 2, `${where}: exactly the last move is marked after a tap during his move (${await lastMarks(page)})`);
+        }
+        /* c. leave the screen mid-view and mid-replay: no page errors */
+        if (s.kind === 'ask') {
+          if (await page.$('#lm span.done')) { await page.click('#lm span[data-n="0"]'); await sleep(400); }
+          await page.evaluate(() => { location.hash = 'openings'; }); await sleep(1500);
+          check(!!(await page.$('#view')), `${where}: left the card screen while viewing`);
+        }
+        await page.evaluate(() => { location.hash = 'caro'; }); await page.waitForTimeout(900);
+        await page.click('#rev'); s = await until(page, ['ask']);
+        let g = 0; while (!(await page.$('#rp')) && g++ < 4) { const cs = (await cardsAt(page, posOf(s.fen))).filter(c => c.due); if (!cs.length) break; await playSan(page, s.fen, cs[0].san); s = await until(page, ['ask']); await sleep(300); }
+        if (await page.$('#rp')) { await page.click('#rp'); await sleep(500); await page.evaluate(() => { location.hash = 'openings'; }); await sleep(2500); }
+        /* d. piece(): learning a later line: chips, view, then the from-memory round with the replay button */
+        await ct(page, () => { const t = __ct.CD.addDays(__ct.nowCtx().today, 1); for (const T of __ct.activeTrees()) for (const c of Object.values(__ct.cardsOf(T))) { c.due = t; delete c.at; } }); // nothing due: the line page offers Learn it
+        const pid = await ct(page, () => { const T = __ct.TREES.caro; const P = T.P.find(P => P.from >= 5 && !__ct.pieceItem(P) && P.requires.every(q => __ct.pieceItem(T.P.find(x => x.id === q)))); return P && P.id; });
+        if (!pid) { failures.push(`${where}: no later unlearned caro line to learn`); } else {
+          const moves = await ct(page, pid => __ct.TREES.caro.P.find(P => P.id === pid).moves.split(' '), pid);
+          await page.evaluate(id => { location.hash = 'caroline-' + id; }, pid); await page.waitForTimeout(1000);
+          await page.click('#rev'); await sleep(800);
+          let viewed = false, replayed = false;
+          for (let i = 0; i < 260 && !replayed; i++) {
+            if (await page.$('#qopts')) { for (const b of await page.$$('#qopts button')) { if (await page.$('#qnext')) break; await b.click().catch(() => {}); await sleep(150); } if (await page.$('#qnext')) await page.click('#qnext'); await sleep(300); continue; }
+            if (await page.$('#pq')) { await page.click('#pq'); await sleep(300); continue; }
+            if (await page.$('#go2')) { await page.click('#go2'); await sleep(300); continue; }
+            const st = await page.evaluate(() => ({ on: !!window.__tb && window.__tb.inputOn, turn: window.__tb ? window.__tb.fen().split(' ')[1] : '', msg: document.querySelector('#msg')?.textContent || '', k: document.querySelectorAll('#lm span.done').length, phase: document.querySelector('#phase')?.textContent || '', rp: !!document.querySelector('#rp') && !document.querySelector('#rp').hidden }));
+            if (st.rp && /memory|Step 2/.test(st.phase)) {
+              const fenA = await liveNow(page);
+              await page.click('#rp'); await sleep(300);
+              check(await page.evaluate(() => !!window.__tb.snap && !window.__tb.inputOn), `${where}: the replay in a line is read-only`);
+              await page.waitForFunction(() => !window.__tb.snap && window.__tb.inputOn, null, { timeout: 25000 });
+              await sleep(2500); // the line goes on by itself after the replay
+              check(await piecesNow(page) === await liveNow(page) && await page.evaluate(() => document.querySelectorAll('.mk-last').length === 2 || !!document.querySelector('#qopts')), `${where}: the line's replay ends on the live position`);
+              replayed = true; break;
+            }
+            if (st.on && st.turn === 'b' && st.k >= 2 && !viewed) {
+              viewed = true; const fenA = await liveNow(page);
+              await page.click('#lm span[data-n="0"]'); await sleep(500);
+              { const d0 = await page.evaluate(() => ({ snap: !!window.__tb.snap, on: window.__tb.inputOn, msg: document.querySelector('#msg').textContent.slice(0, 70), k: document.querySelectorAll('#lm span.done').length })); check(d0.snap && !d0.on && /^Viewing /.test(d0.msg), `${where}: a line's chip shows its position, input off ${JSON.stringify(d0)} st=${JSON.stringify(st)}`); }
+              await page.click('#lm span.last'); await sleep(500);
+              { const dbg = await page.evaluate(() => ({ snap: !!window.__tb.snap, on: window.__tb.inputOn, want: window.__tb.want, msg: document.querySelector('#msg').textContent.slice(0, 60), shown: window.__tb.cb.getPosition(), live: window.__tb.fen(), quiz: !!document.querySelector('#qopts') })); check(!dbg.snap && (dbg.on || dbg.quiz) && dbg.shown === dbg.live.split(' ')[0], `${where}: a line's chip tap returns to live ${JSON.stringify(dbg)}`); }
+              continue;
+            }
+            if (st.on && st.turn === 'b') { // only once the screen has said what he played (not while his move or the question is still coming)
+              const f = await page.evaluate(() => window.__tb.fen()), ply = (+f.split(' ')[5] - 1) * 2 + 1;
+              if (moves[ply] && st.msg.includes(moves[ply - 1])) { await playSan(page, f, moves[ply]); await sleep(450); } else await sleep(250);
+              continue;
+            }
+            await sleep(300);
+          }
+          check(viewed && replayed, `${where}: a line: viewed ${viewed}, replayed ${replayed} ${replayed ? '' : await page.evaluate(() => JSON.stringify({ t: document.querySelector('#view').innerText.slice(0, 160), ids: [...document.querySelectorAll('#view [id]')].map(e => e.id).join(','), rpHidden: document.querySelector('#rp') && document.querySelector('#rp').hidden, fen: window.__tb && window.__tb.fen(), br: window.__br && window.__br.dbg() }))}`);
+          if (await page.$('#lm span.done')) { await page.click('#lm span[data-n="0"]').catch(() => {}); await sleep(300); }
+          await page.evaluate(() => { location.hash = 'openings'; }); await sleep(2000); // leave mid-view
+        }
+        check(errs.list.length === 0, `${where}: errors ${errs.list.join(' | ')}`);
+        rows.push({ test: '13 browse hard', where });
+      } catch (e) { failures.push(`${where}: ${e.message.split('\n')[0]} @ ${(e.stack || '').split('\n')[1] || ''}`); }
+      await close();
+    }
+  }
   /* 11. Bini's profile: his trees are swapped in, the Dragon and the Grünfeld are off, and cards are made for his trees only */
   if (backup && want(11)) {
     const { writeFileSync, readFileSync, mkdtempSync } = await import('node:fs'), { tmpdir } = await import('node:os'), { join } = await import('node:path');

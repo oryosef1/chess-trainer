@@ -336,3 +336,7 @@ export function noteBranch({ reg, id, note, learned = () => false, whyOf = P => 
   out.look = lookAlike({ reg, id, playedUci: note.playedUci, learned });
   return out;
 }
+
+// how long the board waits between the moves it plays itself (Me > Speed of his moves): Fast, Normal (default), Slow
+export const SPEED_MS = { f: 250, n: 700, s: 1200 };
+export const speedMs = k => SPEED_MS[k] ?? SPEED_MS.n;

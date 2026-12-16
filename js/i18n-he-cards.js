@@ -79,5 +79,14 @@ export const HE_CARDS = {
   'Here': 'כאן',
   'his ⟦0⟧ is on ⟦1⟧, not ⟦2⟧': 'ה⟦0⟧ שלו ב־⟦1⟧ ולא ב־⟦2⟧',
   'your ⟦0⟧ is on ⟦1⟧, not ⟦2⟧': 'ה⟦0⟧ שלך ב־⟦1⟧ ולא ב־⟦2⟧',
-  'Line': 'קו'
+  'Line': 'קו',
+  // browsing a line, the replay and the speed of his moves
+  'Viewing ⟦0⟧. Tap the last move or press → to go back.': 'צופה ב־⟦0⟧. הקש על המסע האחרון או לחץ → כדי לחזור.',
+  'Viewing the start position. Tap the last move or press → to go back.': 'צופה בעמדת הפתיחה. הקש על המסע האחרון או לחץ → כדי לחזור.',
+  'Replaying from move ⟦0⟧. Tap a move to stop.': 'מנגן מחדש מהמסע ⟦0⟧. הקש על מסע כדי לעצור.',
+  '▶ Replay from move ⟦0⟧': '▶ נגן מחדש מהמסע ⟦0⟧',
+  'Speed of his moves': 'מהירות המסעים שלו',
+  'Fast': 'מהיר',
+  'Slow': 'איטי',
+  'How long the board waits between moves when it plays his side of a line, and in the replay from move ⟦0⟧.': 'כמה זמן הלוח מחכה בין מסעים כשהוא משחק את הצד שלו בווריאנט, ובניגון מחדש מהמסע ⟦0⟧.'
 };

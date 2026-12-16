@@ -228,3 +228,14 @@ test('a card slipped in a run and graded Again comes back tomorrow, the others k
   assert.equal(cards.caro[ids[0]].due, CD.addDays(TODAY, 1));
   for (const id of ids.slice(1)) assert.deepEqual(cards.caro[id], before[id]);
 });
+
+test('the speed of his moves: Fast 250, Normal 700 (the default), Slow 1200', () => {
+  assert.equal(CD.speedMs('f'), 250);
+  assert.equal(CD.speedMs('n'), 700);
+  assert.equal(CD.speedMs('s'), 1200);
+  assert.equal(CD.speedMs(undefined), 700);
+  assert.equal(CD.speedMs('x'), 700);
+  // the Me page's default is Normal
+  const app = readFileSync(new URL('../js/app.js', import.meta.url), 'utf8');
+  assert.match(app, /PREF_DEF = \{[^}]*speed: 'n'/);
+});
