@@ -38,6 +38,16 @@ for (const g of LINE_STATES) {
   }
 }
 
+// "The line Rg5 Rc7 leaves you losing either way, but 3.4 down instead of 7.9 after your move." (the same word both ways, with the size)
+for (const st of LINE_STATES) { const [a, h] = st(1); add(`The line ${ph(0)} leaves you ${a} either way.`, `הווריאנט ${ph(0)} משאיר אותך ${h} בכל מקרה.`); }
+for (const [en, he] of EVAL) {
+  add(`The line ${ph(0)} leaves you ${en} either way.`, `הווריאנט ${ph(0)} משאיר אותך ${he} בכל מקרה.`);
+  if (en === 'about equal') continue;
+  const up = ['winning', 'clearly better', 'a bit better'].includes(en);
+  add(`The line ${ph(0)} leaves you ${en} either way, but ${ph(1)} ${up ? 'up' : 'down'} instead of ${ph(2)} after your move.`,
+    `הווריאנט ${ph(0)} משאיר אותך ${he} בכל מקרה, אבל ${up ? 'ביתרון' : 'בפיגור'} של ${ph(1)} במקום ${ph(2)} אחרי המסע שלך.`);
+}
+
 // How much material: a function of the index its number would have (a pawn is "a ⟦n⟧", because piece names are masked): [English, Hebrew]
 const AMOUNTS = [() => ["a queen's worth of material", 'חומר בשווי מלכה'], () => ["a rook's worth of material", 'חומר בשווי צריח'], () => ['a piece', 'כלי'],
   () => ['two pawns', 'שני רגלים'], i => [`a ${ph(i)}`, ph(i)]];

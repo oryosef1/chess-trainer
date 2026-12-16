@@ -300,7 +300,14 @@ export function explainBetter({ fenBefore, best, betterLine, betterEval, me, aft
   const bad = afterBadLine ? stands(afterBadLine, me, fenAfterBest) : (fenAfterBad ? stands(null, me, fenAfterBad) : '');
   const word = t => t.split(' (')[0];
   let cmp = '';
+  // the same word both ways ("losing, instead of losing") said nothing (Or, 2026-12-16): give the size, in pawns
+  const pawns = l => l && l.t !== 'm' ? Math.abs((me === 'w' ? l.v : -l.v) / 100) : null;
+  const BANDS_UP = ['winning', 'clearly better', 'a bit better'], BANDS_DOWN = ['a bit worse', 'clearly worse', 'losing'];
+  const pg = pawns(betterEval), pb = pawns(afterBadLine);
   if (bad && word(good) === word(bad) && good.includes('(') && bad.includes('(')) cmp = `${word(good)} (${good.split('(')[1].replace(')', '')} instead of ${bad.split('(')[1].replace(')', '')} after your move)`;
+  else if (bad && good === bad && pg != null && pb != null && (BANDS_UP.includes(good) || BANDS_DOWN.includes(good)) && pg.toFixed(1) !== pb.toFixed(1))
+    cmp = `${good} either way, but ${pg.toFixed(1)} ${BANDS_UP.includes(good) ? 'up' : 'down'} instead of ${pb.toFixed(1)} after your move`;
+  else if (bad && good === bad) cmp = `${good} either way`;
   else cmp = `${good}${bad ? `, instead of ${bad} after your move` : ''}`;
   out.push(`The line ${line.join(' ')} leaves you ${cmp}.`);
   return out;
