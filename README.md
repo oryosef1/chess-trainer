@@ -26,11 +26,15 @@ Needs Stockfish (`brew install stockfish`) and python-chess (`python3 -m venv ~/
 
 Hebrew for a tree lives in `js/i18n-he-<tree>.js`, wired in `js/i18n-he.js`. New files also go in the `SHELL` list of `sw.js` (and bump `V`).
 
+## The day plan
+
+Today is built from seven blocks (Openings, Calculation, Tactics, Your games, Lesson, Endgames, Play) that get minutes for the hours he picks (spec: `docs/specs/2026-12-16-day-plan.md`). `js/plan.js` is pure: `plan({ hours, queues, pace, mustDos, done })`, `ewma`, the active-time timer. `js/app.js` builds the queues in `vToday`, and every session calls `paceStart(kind, items)` / `paceStop(items)` (`resultScreen` and a route change stop it). Saved in `S.meta.dayHours`, `S.meta.pace` and `daily().blockSecs` / `blockItems`; all default safely when absent. Calculation drill A plugs in at `bcDueCount` in `vToday`. Hebrew: `js/i18n-he-plan.js`.
+
 ## Tests
 
     npm install                                  # playwright 1.64.1 (Chromium comes from ~/Library/Caches/ms-playwright, or: npx playwright install chromium)
     npm test                                     # unit tests (node --test tests/*.test.mjs): the five opening trees, legality, Hebrew coverage
-    npm run e2e                                  # Playwright: smoke (every route, phone and computer, English and Hebrew, about 2 minutes), e2e/fixa.mjs (practice queues), e2e/cards.mjs (move cards; CT_CARDS=7,8,9,11 picks tests) and e2e/fixb.mjs (lessons, endgames, the Hebrew sweep)
+    npm run e2e                                  # Playwright: smoke (every route, phone and computer, English and Hebrew, about 2 minutes), e2e/fixa.mjs (practice queues), e2e/cards.mjs (move cards; CT_CARDS=7,8,9,11 picks tests) e2e/fixb.mjs (lessons, endgames, the Hebrew sweep) and e2e/plan.mjs (the day plan; `CT_E2E=plan,smoke` runs just those files, `CT_ONLY=phone-he` picks devices)
     CT_BACKUP=~/Downloads/chess-trainer-backup-2026-12-15.json npm run e2e    # the same again after loading a backup
 
 `e2e/` serves the repo on a free localhost port and opens `?dev` (memory mode, no sign-in; Firebase still loads from gstatic, so it needs network).
