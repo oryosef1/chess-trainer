@@ -54,6 +54,7 @@ def _run(board, first):
     b = board.copy(stack=False)
     att0 = {c: set(b.attackers(c, sq)) for c in (chess.WHITE, chess.BLACK)}
     seq, taken, pins, xrays = [], [], False, False
+    xlist, plist = [], []
     f = first.from_square
     step = 0
     froms = []
@@ -64,6 +65,7 @@ def _run(board, first):
         seq.append({'side': 'w' if mover.color else 'b', 'piece': LETTER[mover.piece_type], 'from': chess.square_name(f), 'to': chess.square_name(sq), 'takes': LETTER[cap.piece_type]})
         if step >= 1 and f not in att0[mover.color]:
             xrays = True
+            xlist.append(('w' if mover.color else 'b', LETTER[mover.piece_type], chess.square_name(f)))
         froms.append(f)
         b.remove_piece_at(f)
         b.set_piece_at(sq, mover)
@@ -72,12 +74,14 @@ def _run(board, first):
         step += 1
         pseudo, legal = _legal_captures(b, sq)
         if not b.is_check():
-            if any(p not in legal and b.piece_at(p).piece_type != chess.KING for p in pseudo):
-                pins = True
+            for p in pseudo:
+                if p not in legal and b.piece_at(p).piece_type != chess.KING:
+                    pins = True
+                    plist.append(('w' if b.piece_at(p).color else 'b', LETTER[b.piece_at(p).piece_type], chess.square_name(p)))
         if not legal:
             break
         f = legal[0]
-    return {'taken': taken, 'seq': seq, 'froms': froms, 'xray': xrays, 'pin': pins}
+    return {'taken': taken, 'seq': seq, 'froms': froms, 'xray': xrays, 'pin': pins, 'xlist': xlist, 'plist': plist}
 
 
 def _settle(taken):
@@ -134,6 +138,7 @@ def swap_of(board, move):
     return {
         'seq': r['seq'], 'net': net, 'stopAt': stop, 'naive': r['taken'][0], 'bestStart': {'uci': best[0], 'net': best[1]},
         'flags': {'xray': r['xray'], 'pin': r['pin'], 'check': any(s['check'] for s in r['seq'][1:])},
+        'xlist': r['xlist'], 'plist': r['plist'], 'taken': r['taken'],
     }
 
 
