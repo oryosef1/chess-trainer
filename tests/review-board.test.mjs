@@ -34,3 +34,17 @@ test('labelMove is null until both positions are analysed, and a game over is re
   assert.equal(labelMove({ fen: f[0], fenAfter: f[1], uci: g.uci[0], ev: undefined, evNext: g.ev[1] }), null);
   void winFor;
 });
+
+test('G3: threefold counts the game\'s own positions, not the board\'s history', async () => {
+  const { threefold } = await import('../js/core.js');
+  const { Chess } = await import('../lib/chess.js');
+  const c = new Chess(), fens = [c.fen()];
+  for (const m of ['Nf3', 'Nf6', 'Ng1', 'Ng8', 'Nf3', 'Nf6', 'Ng1']) { c.move(m); fens.push(c.fen()); assert.equal(threefold(fens), false); }
+  c.move('Ng8'); fens.push(c.fen());
+  assert.equal(threefold(fens), true, 'the start position has now occurred three times');
+  // the same list, as the coach game has it after the board was re-set (chess.js lost its history): the board alone sees nothing
+  assert.equal(new Chess(c.fen()).isThreefoldRepetition(), false);
+  assert.equal(threefold(fens.slice(0, 3)), false);
+  // move counters do not make a position different
+  assert.equal(threefold([...fens.slice(0, 2), 'x', 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 5 9', fens[0], 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 9 12'].slice(2)), true);
+});

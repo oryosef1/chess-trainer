@@ -43,6 +43,11 @@ export function evalText(line, color) {
 }
 
 /* ---------- positions ---------- */
+// A position's identity for repetition: the board, side to move, castling and en passant (not the move counters).
+const fenKey = fen => String(fen).split(' ').slice(0, 4).join(' ');
+// True when the last of `fens` (a game's positions, in order) has now occurred three times. The coach game keeps its own list: the board's
+// chess.js forgets its history every time the board is set (Take it back, Continue, Keep my move).
+export const threefold = fens => { const k = fenKey(fens[fens.length - 1]); return fens.filter(f => fenKey(f) === k).length >= 3; };
 export function fensOf(game) {
   if (game._fens) return game._fens;
   const c = new Chess(game.startFen || undefined);

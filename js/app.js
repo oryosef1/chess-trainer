@@ -8,7 +8,7 @@ import { monthUrls, pickNew, gameKey, seedFresh, analyseQuick, due as syncDue, r
 import { T as RT, LABEL_EN } from './reviewtext.js';
 import { weekOf, weekAt, argOfKey, keyOfArg, weekGames, roastWeek, weekRows, labelsOf, labelsReady, compactLabels, primeLabels, dateText, MIN_GAMES, MOTIF } from './roast.js';
 import { stat as RSTAT } from './roasttext.js';
-import { classifyGame, recheckPlies, fensOf, goodMoves, uciToSan, pvToSan, winFor, resultScore, KINDS, nullMoveFen, PIECE_NAME, pvLoss, pvGain, evalText, attacksFrom, CLSV, wantGame } from './core.js';
+import { classifyGame, recheckPlies, fensOf, goodMoves, uciToSan, pvToSan, winFor, resultScore, KINDS, nullMoveFen, PIECE_NAME, pvLoss, pvGain, evalText, attacksFrom, CLSV, wantGame, threefold } from './core.js';
 import { narrate, explain, explainBetter, lessBest } from './explain.js';
 import { PIECES } from './caro.js';
 import { WPIECES, WORDER } from './white.js';
@@ -5283,10 +5283,10 @@ function coachGame({ color, mode, routine = false, clock = null, resume = null }
 
   function gameOver() {
     S.guard = null;
-    const c = board.chess;
-    if (!c.isGameOver()) { if (myMoves() >= 120) { end(0.5, 'Move 120: called a draw.'); return true; } return false; }
+    const c = board.chess, rep3 = threefold(hist.map(h => h.fen)); // from the game's own list: board.chess forgets its history on every board.set
+    if (!c.isGameOver() && !rep3) { if (myMoves() >= 120) { end(0.5, 'Move 120: called a draw.'); return true; } return false; }
     if (c.isCheckmate()) end(c.turn() === color ? 0 : 1, c.turn() === color ? 'Checkmate. He won this one.' : 'Checkmate! You won.');
-    else end(0.5, c.isStalemate() ? 'Stalemate: a draw.' : c.isThreefoldRepetition() ? 'Draw by repetition.' : 'Draw.');
+    else end(0.5, c.isStalemate() ? 'Stalemate: a draw.' : rep3 || c.isThreefoldRepetition() ? 'Draw by repetition.' : 'Draw.');
     return true;
   }
   async function engineTurn(res = null) {
@@ -5431,7 +5431,7 @@ function coachGame({ color, mode, routine = false, clock = null, resume = null }
     if (busy || ended) return;
     busy = true; board.disable(); if (!sounded) moveSound(mv);
     const before = hist[hist.length - 1].fen, after = board.fen();
-    if (new Chess(after).isGameOver()) { hist.push({ fen: after, uci, san }); movesLine(); myMoveDone(); return gameOver(); }
+    if (new Chess(after).isGameOver() || threefold([...hist.map(h => h.fen), after])) { hist.push({ fen: after, uci, san }); movesLine(); myMoveDone(); return gameOver(); }
     prompt('…');
     const reply = known && known.l && known.l.length ? known : await safe(engine.search(after, { nodes: 120000, multipv: 5 }));
     if (gone()) return;
