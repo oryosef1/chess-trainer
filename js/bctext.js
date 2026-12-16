@@ -5,18 +5,21 @@ const pick = (label, o) => o[label] || o.quiet;
 export const T = {
   // drill A
   drillA: 'Is it safe?', drillAsub: 'His checks and captures, before you move', drillRating: r => `Drill rating ${r}`,
-  want: san => `You want to play ${san}.`,
-  askFirst: 'The arrow is your move. Check his replies first: move his best reply on the board, or say it is safe.',
+  want: san => `You are thinking about ${san}.`,
+  askFirst: 'The arrow shows that move: it is on the board already. Find his best answer, or tap It is safe.',
   safeBtn: 'It is safe',
   rightBlunder: san => `Yes. His best reply is ${san}.`,
   rightAlt: san => `Yes, that works too. The engine's first choice is ${san}.`,
   wrongTap: san => `Not his best reply. His best reply is ${san}.`,
   wrongSafe: san => `It was not safe. His best reply is ${san}.`,
   safeRight: 'Yes, it is safe.', safeWrong: 'It was safe: no reply of his hurts you.',
-  replyIs: (san, label) => pick(label, { check: `His reply ${san} is a check.`, capture: `His reply ${san} is a capture.`, quiet: `His reply ${san} is a quiet move with a threat.` }),
-  finds: (san, label) => pick(label, { check: `The blunder check finds it: his reply ${san} is a check.`, capture: `The blunder check finds it: his reply ${san} is a capture.`, quiet: `The blunder check finds it: his reply ${san} is a quiet move with a threat.` }),
+  replyIs: (san, label) => pick(label, { check: `His reply ${san} is a check.`, capture: `His reply ${san} is a capture.`, quiet: `His reply ${san} is a quiet move.` }),
+  finds: (san, label) => pick(label, { check: `The blunder check finds it: his reply ${san} is a check.`, capture: `The blunder check finds it: his reply ${san} is a capture.`, quiet: `The blunder check finds it: his reply ${san} is a quiet move.` }),
   tempt: (san, label) => pick(label, { check: `He can try ${san}. It is a check.`, capture: `He can try ${san}. It is a capture.`, quiet: `He can try ${san}.` }),
-  hold: (b, a) => `It does not work. Your winning chances stay about the same: ${b}% before, ${a}% after.`,
+  hold: (b, a) => `Your winning chances stay about the same: ${b}% before, ${a}% after.`,
+  temptFails: (t, y, w) => `If he plays ${t}, you answer ${y}. Your winning chances rise to ${w}%.`,
+  bestOnly: san => `His best reply is ${san}, and your winning chances stay about the same.`,
+  leadsMate: 'It leads to mate.', wins: a => `In the end he wins ${a}.`, checking: 'Checking…',
   hisLine: 'This is the engine\'s best line for him. Step through it with the arrows.',
   comesBack: 'This one comes back at the end of the session.',
   nothingYet: 'Nothing to practise yet', needGames: 'Import your games first: this drill uses positions from your own games.',
@@ -65,10 +68,11 @@ export function allSamples() {
   const out = [];
   for (const [k, v] of Object.entries(T)) {
     if (typeof v === 'string') { out.push(v); continue; }
-    const args = { rightBlunder: ['Qxd5'], want: ['Qxd5'], rightAlt: ['Qxd5'], wrongTap: ['Qxd5'], wrongSafe: ['Qxd5'], drillRating: [1400], hold: [60, 58], rightOf: [3, 10], another: [10], bFound: [2], bNot: ['Qxd5'], bAlready: ['Qxd5'], bResult: [2, 3], bSummary: [2, 3], exTitle: [1, 3], exText: [14, 'Nxg5'] }[k];
+    const args = { rightBlunder: ['Qxd5'], temptFails: ['Qxd5', 'Rxd5', 63], bestOnly: ['Qxd5'], wins: ['a pawn'], want: ['Qxd5'], rightAlt: ['Qxd5'], wrongTap: ['Qxd5'], wrongSafe: ['Qxd5'], drillRating: [1400], hold: [60, 58], rightOf: [3, 10], another: [10], bFound: [2], bNot: ['Qxd5'], bAlready: ['Qxd5'], bResult: [2, 3], bSummary: [2, 3], exTitle: [1, 3], exText: [14, 'Nxg5'] }[k];
     if (k === 'ratingMove') { out.push(v(1412, 12), v(1388, -12)); continue; }
     if (k === 'bPrompt') { out.push(v('w'), v('b')); continue; }
     if (k === 'bMissed') { out.push(v('Qxd5', true, false), v('Qxd5', false, true), v('Qxd5', true, true)); continue; }
+    if (k === 'wins') { for (const a of ['a pawn', 'two pawns', 'a piece', 'a rook\'s worth of material', 'a queen\'s worth of material']) out.push(v(a)); continue; }
     if (['replyIs', 'finds', 'tempt'].includes(k)) { for (const l of LABEL) out.push(v('Qxd5', l)); continue; }
     out.push(v(...args));
   }

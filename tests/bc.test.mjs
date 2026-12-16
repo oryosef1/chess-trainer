@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { existsSync, readFileSync } from 'node:fs';
 import { Chess } from '../lib/chess.js';
 import { fensOf, classifyGame } from '../js/core.js';
-import { blunderItem, safeItem, bcPool, itemAt, replyLabel, bcId, bcFacts, itemRating } from '../js/bc.js';
+import { blunderItem, safeItem, bcPool, itemAt, replyLabel, bcId, bcFacts, itemRating, blunderPool, bcConsequence, amountWords } from '../js/bc.js';
 
 const SAN = ['e4', 'e5', 'Nf3', 'Nc6', 'Bc4', 'Nf6', 'd3', 'Bc5', 'O-O', 'd6', 'Bg5', 'h6', 'Bh4', 'g5', 'Nxg5', 'hxg5', 'Bxg5'];
 function game() {
@@ -77,4 +77,36 @@ test('real data: at least 20 blunder items from Or\'s games', { skip: !BACKUP &&
   console.log(`# drill A on ${games.length} games (${seed.length} seed + ${games.length - seed.length} backup only): ${P.blunders.length} blunder items, ${P.safes.length} safe items`);
   assert.ok(P.blunders.length >= 20);
   for (const it of P.blunders) { const g = games.find(x => x.id === it.gameId); assert.ok(new Chess(fensOf(g)[it.ply + 1]).moves({ verbose: true }).some(m => m.from + m.to === it.answer.slice(0, 4))); }
+});
+
+test('itemRating never gives NaN', () => {
+  assert.ok(Number.isFinite(itemRating({ kind: 'blunder' })) && Number.isFinite(itemRating({ kind: 'blunder', swing: 30 })) && Number.isFinite(itemRating({ kind: 'safe' })));
+});
+
+const seedGames = () => JSON.parse(readFileSync(new URL('../data/games-seed.json', import.meta.url), 'utf8'));
+test('safe items: the tempting reply is never the engine\'s top reply nor a recapture on his to-square (seed games)', async () => {
+  const { safeCandidates } = await import('../js/bc.js');
+  const games = seedGames(), c = safeCandidates(games, g => g.cls.events);
+  let n = 0;
+  for (const { g, ply } of c.slice(0, 600)) {
+    const it = safeItem(g, ply); if (!it) continue; n++;
+    const pv0 = g.ev[ply + 1].l[0].pv[0].slice(0, 4), fenAfter = fensOf(g)[ply + 1];
+    assert.notEqual(it.tempt.slice(0, 4), pv0, it.id);
+    const m = new Chess(fenAfter).moves({ verbose: true }).find(x => x.from + x.to === it.tempt.slice(0, 4));
+    assert.ok(m, it.id); assert.ok(!(m.captured && m.to === g.uci[ply].slice(2, 4)), 'recapture ' + it.id);
+  }
+  assert.ok(n > 100, 'enough safe items tested: ' + n);
+});
+test('first pool build is fast once the positions exist (the app has them from classifying the games)', () => {
+  const games = seedGames(); for (const g of games) fensOf(g);
+  const t = performance.now(), b = blunderPool(games, g => g.cls.events), ms = performance.now() - t;
+  console.log(`# first blunder pool build: ${Math.round(ms)} ms for ${b.length} items (positions already cached)`);
+  assert.ok(ms < 100, `the first pool build took ${Math.round(ms)} ms`);
+});
+test('the quiet label claims nothing more; the consequence comes from the stored line', () => {
+  const g = game(), it = blunderItem(g, ev(14, 'blunder', 'hung'));
+  const c = bcConsequence(g, it); assert.ok(c === null || c.mate || c.loss >= 1);
+  const mate = game(); mate.ev[15].l[0] = { t: 'm', v: -3, pv: ['h6g5'] };
+  assert.deepEqual(bcConsequence(mate, blunderItem(mate, ev(14, 'blunder', 'hung'))), { mate: true });
+  assert.equal(amountWords(3), 'a piece');
 });
