@@ -3,6 +3,7 @@ import { Board } from './board.js';
 import * as store from './store.js';
 import * as engine from './engine.js';
 import * as TB from './tb.js';
+import { labelCounts, makeBook, LABV } from './review.js';
 import { classifyGame, recheckPlies, fensOf, goodMoves, uciToSan, pvToSan, winFor, resultScore, KINDS, nullMoveFen, PIECE_NAME, pvLoss, pvGain, evalText, attacksFrom, CLSV } from './core.js';
 import { narrate, explain, explainBetter, lessBest } from './explain.js';
 import { PIECES } from './caro.js';
@@ -96,7 +97,7 @@ const GC = { tactics: '#f5a524', calc: '#4cb6f0', mine: '#f47a8a', endgames: '#a
 const ic = (name, color = 'var(--soft)', cls = '') => `<span class="ic ${cls}" style="--c:${color}" aria-hidden="true"><svg viewBox="0 0 24 24">${ICONS[name] || ''}</svg></span>`;
 
 /* ---------------- state ---------------- */
-const S = { games: [], byId: {}, byRid: {}, cls: {}, reviews: {}, deck: {}, cards: {}, meta: {}, imported: new Set(), seedCount: 0 };
+const S = { games: [], queue: [], byId: {}, byRid: {}, cls: {}, labels: {}, openings: null, reviews: {}, deck: {}, cards: {}, meta: {}, imported: new Set(), seedCount: 0 };
 
 /* ---------------- settings (per device) ---------------- */
 const PREF_DEF = { board: 'green', pieces: 'staunty', text: 'm', sound: true, vibe: true, coords: true, auto: false };
@@ -160,7 +161,7 @@ async function loadSeed() {
     if (have) {
       S.imported.delete(g.id);
       // a stored copy from before the deeper check takes the seed's deeper analysis
-      if (g.deep && !have.deep) { have.ev = g.ev; have.deep = g.deep; S.cls[have.id] = classifyGame(have); store.put('games', have.id, { ...have, cls: S.cls[have.id], clsv: CLSV }).catch(() => {}); }
+      if (g.deep && !have.deep) { have.ev = g.ev; have.deep = g.deep; S.cls[have.id] = classifyGame(have); S.labels[have.id] = labelCounts(have); store.put('games', have.id, gameDoc(have)).catch(() => {}); }
       continue;
     }
     addGame(g, g.clsv === CLSV ? g.cls : undefined);
@@ -207,9 +208,10 @@ function backupPicker(el, after) {
 async function loadBackupMemory(data) {
   const all = store.importBackupMemory(data);
   S.meta = all.meta;
-  for (const g of S.games.filter(x => S.imported.has(x.id))) { delete S.byId[g.id]; delete S.byRid[g.rid]; delete S.cls[g.id]; }
-  S.games = S.games.filter(x => !S.imported.has(x.id)); S.imported = new Set();
+  for (const g of S.games.filter(x => S.imported.has(x.id))) { delete S.byId[g.id]; delete S.byRid[g.rid]; delete S.cls[g.id]; delete S.labels[g.id]; }
+  S.games = S.games.filter(x => !S.imported.has(x.id)); S.imported = new Set(); S.queue = [];
   for (const g of all.games) {
+    if (g.pending) { S.queue.push(g); continue; } // a game still being analysed waits in the queue, never in the games list
     if (S.byId[g.id]) continue;
     addGame(g, g.clsv === CLSV ? g.cls : undefined); S.imported.add(g.id);
   }
@@ -256,11 +258,13 @@ async function loadSaved() {
     const all = await store.loadAll();
     S.loadError = null;
     S.meta = all.meta || {};
+    S.queue = S.queue.filter(q => !all.games.some(g => g.id === q.id));
     for (const g of all.games) {
+      if (g.pending) { S.queue.push(g); continue; } // a game still being analysed waits in the queue, never in the games list
       if (S.byId[g.id]) continue;
-      const fresh = g.clsv === CLSV ? g.cls : null;
+      const fresh = g.clsv === CLSV ? g.cls : null, hadLab = g.labv === LABV;
       addGame(g, fresh || undefined); S.imported.add(g.id);
-      if (!fresh) store.put('games', g.id, { ...g, cls: S.cls[g.id], clsv: CLSV }).catch(() => {}); // keep the result for next time
+      if (!fresh || !hadLab) store.put('games', g.id, gameDoc(g)).catch(() => {}); // keep the result for next time
     }
     for (const r of all.reviews) S.reviews[r.id] = r;
     { const sp = store.splitCards(all.deck); S.deck = {}; for (const d of sp.deck) S.deck[d.id] = d; S.cards = sp.cards; } // the card documents are kept out of the deck
@@ -312,12 +316,25 @@ async function deepCheck(g, onStep = null, sid = null) {
   if (!dv || dv.kind !== engine.kind() || Date.now() - dv.at > 7 * DAY) noteDevice();
   return k;
 }
+// Labels (js/review.js): the counts per label, cached in S.labels[id] and stored with the game (lab, labv) so a start does not label every game again.
+// The cached counts are made without the book (the book only splits Best from Book); the review makes the full labels itself.
 function addGame(g, cls) {
   const rid = g.id.replace(/[^A-Za-z0-9]/g, '');
   Object.defineProperty(g, 'rid', { value: rid, enumerable: false, configurable: true });
   if (cls && g.cls) delete g.cls;
   S.games.push(g); S.byId[g.id] = g; S.byRid[rid] = g; S.cls[g.id] = cls || classifyGame(g);
+  S.labels[g.id] = g.lab && g.labv === LABV ? g.lab : labelCounts(g);
+  delete g.lab; delete g.labv;
 }
+// The stored document of a game: the game, its classification and its label counts.
+const gameDoc = g => ({ ...g, cls: S.cls[g.id], clsv: CLSV, lab: S.labels[g.id], labv: LABV });
+// The one blunder number (Blunder plus Miss with a loss of 20 or more) for the games list, the week, the streak, the XP and the import message.
+const nBl = g => (S.labels[g.id] || {}).blunders || 0;
+// The book (his active trees and data/openings.json), for the labels in the review.
+async function loadOpenings() { if (!S.openings) try { S.openings = await (await fetch('./data/openings.json')).json(); } catch (e) { S.openings = { h: '', n: {} }; } return S.openings; }
+const bookNow = () => makeBook({ openings: S.openings, regs: hasRep() ? activeTrees().map(regOf) : [] });
+// Lane S fills this in: the pill on Today and Games that says a game is being analysed.
+const syncPill = () => '';
 function saveMeta() { return store.saveMeta(S.meta).catch(() => {}); }
 // XP: rewards real learning (first-try solves, clean reviews, blunder-free games), not clicking.
 const xpLevel = t => Math.floor(Math.sqrt(t / 60)) + 1;
@@ -371,7 +388,7 @@ function villainStats() {
   }
   return out.sort((a, b) => b.rate - a.rate || b.total - a.total);
 }
-function streak() { let n = 0; for (const g of S.games) { if (S.cls[g.id].counted) break; n++; } return n; }
+function streak() { let n = 0; for (const g of S.games) { if (nBl(g)) break; n++; } return n; }
 function todayGames() { const d = localDate(); return S.games.filter(g => localDate(g.end * 1000) === d); }
 function newSinceStart() { const t = S.meta.startedAt || Infinity; return S.games.filter(g => g.end * 1000 > t); }
 function lastLossUnreviewed() {
@@ -382,10 +399,10 @@ function lossRunToday() { let n = 0; for (const g of todayGames()) { if (S.cls[g
 function weekly(offsetDays = 0) {
   const now = Date.now() - offsetDays * DAY;
   const gs = S.games.filter(g => now - g.end * 1000 < 7 * DAY && now - g.end * 1000 >= 0);
-  const bl = gs.reduce((s, g) => s + S.cls[g.id].counted, 0);
+  const bl = gs.reduce((s, g) => s + nBl(g), 0);
   const losses = gs.filter(g => S.cls[g.id].score === 0 && S.imported.has(g.id));
   const reviewed = losses.filter(g => S.reviews[g.id] && S.reviews[g.id].done).length;
-  return { games: gs.length, perGame: gs.length ? bl / gs.length : 0, losses: losses.length, reviewed, clean: gs.filter(g => !S.cls[g.id].counted).length };
+  return { games: gs.length, perGame: gs.length ? bl / gs.length : 0, losses: losses.length, reviewed, clean: gs.filter(g => !nBl(g)).length };
 }
 
 /* ---------------- deck (spaced repetition) ---------------- */
@@ -637,7 +654,7 @@ function vToday() {
   const BRK = '<div class="brk">Break: 5 minutes. Stand up, drink water.</div>';
   const planHtml = open.map((x, i) => (i && x.blk && open[i - 1].blk ? BRK : '') + rowHtml(x)).join('');
   const hoursHtml = `<div class="chips hrs" id="hrs" role="group" aria-label="Training today">${PL.HOURS.map(h => `<button type="button" data-v="${h}" class="${h === hours ? 'on' : ''}">${h === 0.5 ? '30 min' : h === 1 ? '1 hour' : h + ' hours'}</button>`).join('')}</div>`;
-  view.innerHTML = `${pageHead('Today', levelChip())}
+  view.innerHTML = `${pageHead('Today', levelChip())}${syncPill()}
   ${RULES && lossRun >= 2 ? '<p class="banner stop">Two losses today. No more rated games: train instead.</p>' : breakUntil ? `<p class="banner stop">Break after your loss: next rated game after ${hhmm(breakUntil)}.</p>` : ''}
   ${!S.meta.movedIn && !S.meta.noMove && !((S.meta.xp || {}).total) && !S.imported.size ? `<section class="hero" style="--c:var(--acc)"><h2>Bring over your progress</h2><p>From the Claude version: there, go to Me and tap Save backup file. Then choose that file here.</p><div id="bkin3"></div><button type="button" class="ghost" id="nomove" style="margin-top:4px">I'm new: start fresh</button></section>` : ''}
   ${!S.meta.introDone && S.games.length ? `<a class="banner intro" href="#intro-1">${ic('spark', 'var(--acc)')}<span>See what your games say · 2 min</span></a>` : ''}
@@ -717,7 +734,7 @@ function weeklyCard() {
 function introStats() {
   const gs = [...S.games].sort((a, b) => a.end - b.end);
   const days = new Set(gs.map(g => localDate(g.end * 1000))).size;
-  const bl = gs.reduce((s, g) => s + S.cls[g.id].counted, 0);
+  const bl = gs.reduce((s, g) => s + nBl(g), 0);
   let afterLoss = 0, afterLossExp = 0, afterLossN = 0;
   for (let i = 1; i < gs.length; i++) {
     const p = gs[i - 1], c = gs[i];
@@ -780,13 +797,13 @@ function endWord(g, score) {
 }
 function vGames() {
   const F = S.gameFilter || 'all';
-  const keep = g => { const c = S.cls[g.id]; return F === 'all' || (F === 'loss' && c.score === 0) || (F === 'unrev' && c.score === 0 && S.imported.has(g.id) && !(S.reviews[g.id] && S.reviews[g.id].done)) || (F === 'bl' && blunderCount(c) > 0); };
+  const keep = g => { const c = S.cls[g.id]; return F === 'all' || (F === 'loss' && c.score === 0) || (F === 'unrev' && c.score === 0 && S.imported.has(g.id) && !(S.reviews[g.id] && S.reviews[g.id].done)) || (F === 'bl' && nBl(g) > 0); };
   const shown = S.games.filter(keep).slice(0, 150), groups = [];
   for (const g of shown) { const d = localDate(g.end * 1000); if (!groups.length || groups[groups.length - 1].d !== d) groups.push({ d, gs: [] }); groups[groups.length - 1].gs.push(g); }
   const today = localDate(), yest = addDays(today, -1);
   const dayName = d => d === today ? '<span>Today</span>' : d === yest ? '<span>Yesterday</span>' : `<span data-notr>${shortDate(new Date(d + 'T12:00').getTime())}</span>`; // the date stays as the phone writes it
   const wk = S.games.filter(g => Date.now() - g.end * 1000 < 7 * DAY), wn = wk.filter(g => S.cls[g.id].score === 1).length, ln = wk.filter(g => S.cls[g.id].score === 0).length, dn = wk.length - wn - ln;
-  view.innerHTML = `${pageHead('Games', '<a href="#import" tabindex="-1"><button type="button" style="min-height:40px">Import</button></a>')}
+  view.innerHTML = `${pageHead('Games', '<a href="#import" tabindex="-1"><button type="button" style="min-height:40px">Import</button></a>')}${syncPill()}
   ${wk.length ? `<section class="wdl"><div class="row" style="justify-content:space-between"><b>Last 7 days</b><span><span class="tag win">${wn} won</span> · <span class="tag">${dn} drawn</span> · <span class="tag loss">${ln} lost</span></span></div>
     <div class="wdlbar" aria-hidden="true"><i class="w" style="flex:${wn}"></i><i class="d" style="flex:${dn}"></i><i class="l" style="flex:${ln}"></i></div></section>` : ''}
   <div class="chips filters" id="gf">${[['all', 'All'], ['loss', 'Losses'], ['unrev', 'Losses not reviewed'], ['bl', 'With blunders']].map(([k, t]) => `<button type="button" data-f="${k}" class="${F === k ? 'on' : ''}">${t}</button>`).join('')}</div>
@@ -796,7 +813,7 @@ function vGames() {
     return `<section class="card"><h2>${dayName(G.d)} · ${pts} of ${G.gs.length}</h2><div class="list">${G.gs.map(g => {
       const c = S.cls[g.id], r = c.score === 1 ? 'win' : c.score === 0 ? 'loss' : '';
       const rev = S.reviews[g.id] && S.reviews[g.id].done;
-      return `<a class="item" href="#game-${g.rid}"><span class="res ${r}">${r === 'win' ? 'W' : r === 'loss' ? 'L' : 'D'}</span><span><b>${esc(g.opp)}</b>${r === 'loss' && !rev && S.imported.has(g.id) ? ' <span class="tag loss">Review</span>' : ''} <small>${esc(g.oppElo)}</small><br><small>${g.color === 'w' ? 'White' : 'Black'} · ${blunderCount(c) ? `${blunderCount(c)} blunder${blunderCount(c) === 1 ? '' : 's'}` : 'no blunders'}${rev ? ' · reviewed' : ''}</small></span></a>`;
+      return `<a class="item" href="#game-${g.rid}"><span class="res ${r}">${r === 'win' ? 'W' : r === 'loss' ? 'L' : 'D'}</span><span><b>${esc(g.opp)}</b>${r === 'loss' && !rev && S.imported.has(g.id) ? ' <span class="tag loss">Review</span>' : ''} <small>${esc(g.oppElo)}</small><br><small>${g.color === 'w' ? 'White' : 'Black'} · ${nBl(g) ? `${nBl(g)} blunder${nBl(g) === 1 ? '' : 's'}` : 'no blunders'}${rev ? ' · reviewed' : ''}</small></span></a>`;
     }).join('')}</div></section>`;
   }).join('')}</div>
   ${S.games.filter(keep).length > 150 ? '<p class="note">Showing your newest 150 games.</p>' : ''}`;
@@ -887,7 +904,7 @@ function vGame(rid) {
       if (n < 0 || sid !== SID) return;
       const before = c.events.map(e => e.ply + e.sev).join();
       c = S.cls[id] = classifyGame(g);
-      store.put('games', id, { ...g, cls: c, clsv: CLSV }).catch(() => {});
+      S.labels[id] = labelCounts(g); store.put('games', id, gameDoc(g)).catch(() => {});
       note.textContent = before === c.events.map(e => e.ply + e.sev).join() ? 'Double-checked deeper: the key moments hold.' : 'Double-checked deeper: the key moments were corrected.';
       if (!needSelf || rev.done) keyPanel();
     }).catch(() => { if (note.isConnected) note.hidden = true; });
@@ -3110,7 +3127,7 @@ function blindStep(level, list, i, right) {
 function vWeek() {
   const now = Date.now(), wk = 7 * DAY;
   const inW = (g, k) => now - g.end * 1000 >= k * wk && now - g.end * 1000 < (k + 1) * wk;
-  const stat = k => { const gs = S.games.filter(g => inW(g, k)); const pts = gs.reduce((a, g) => a + S.cls[g.id].score, 0); const bl = gs.reduce((a, g) => a + S.cls[g.id].counted, 0);
+  const stat = k => { const gs = S.games.filter(g => inW(g, k)); const pts = gs.reduce((a, g) => a + S.cls[g.id].score, 0); const bl = gs.reduce((a, g) => a + nBl(g), 0);
     const elos = gs.slice().sort((a, b) => a.end - b.end).map(g => g.myElo).filter(Boolean); return { n: gs.length, pct: gs.length ? Math.round(pts / gs.length * 100) : null, bpg: gs.length ? bl / gs.length : null, first: elos[0], last: elos[elos.length - 1] }; };
   const a = stat(0), b = stat(1);
   const elo = S.games.slice(0, 40).reverse().map(g => g.myElo).filter(Boolean);
@@ -5516,7 +5533,7 @@ function ratingCard() {
 function weeksCard() {
   const wk = t => { const d = new Date(t * 1000); d.setHours(0, 0, 0, 0); d.setDate(d.getDate() - ((d.getDay() + 6) % 7)); return d.getTime(); };
   const by = new Map();
-  for (const g of S.games) { const k = wk(g.end); const x = by.get(k) || { n: 0, bl: 0, pts: 0 }; x.n++; x.bl += S.cls[g.id].counted; x.pts += S.cls[g.id].score; by.set(k, x); }
+  for (const g of S.games) { const k = wk(g.end); const x = by.get(k) || { n: 0, bl: 0, pts: 0 }; x.n++; x.bl += nBl(g); x.pts += S.cls[g.id].score; by.set(k, x); }
   const rows = [...by.entries()].sort((a, b) => a[0] - b[0]).slice(-8);
   if (rows.length < 2) return '';
   const max = Math.max(...rows.map(([, x]) => x.bl / x.n), 0.5), W = 320, H = 110, bw = W / rows.length;
@@ -5541,7 +5558,7 @@ function vProgress() {
   <section class="card"><h2>Your data</h2><p class="note">Chess.com: <b>${esc(USER)}</b>. ${S.games.length} games, ${S.imported.size} imported here. Progress is saved ${store.storageMode() === 'db' ? 'to your Google account' : 'only until you close this page'}.</p>
   <div class="row"><button type="button" class="alt" id="cp">Copy backup</button><button type="button" class="alt" id="exp">Save backup file</button></div><p class="msg" id="emsg"></p></section>
 `;
-  const payload = () => JSON.stringify({ exported: new Date().toString(), meta: S.meta, reviews: S.reviews, deck: { ...S.deck, ...Object.fromEntries(Object.entries(S.cards).map(([k, m]) => [store.cardsDocId(k), store.packCards(k, m)])) }, games: S.games.filter(g => S.imported.has(g.id)) });
+  const payload = () => JSON.stringify({ exported: new Date().toString(), meta: S.meta, reviews: S.reviews, deck: { ...S.deck, ...Object.fromEntries(Object.entries(S.cards).map(([k, m]) => [store.cardsDocId(k), store.packCards(k, m)])) }, games: S.games.filter(g => S.imported.has(g.id) && !g.pending) }); // a game still being analysed is in S.queue, not here
   $('#exp').onclick = async () => {
     try { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([payload()], { type: 'application/json' })); a.download = `chess-trainer-backup-${localDate()}.json`; document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 2000); $('#emsg').textContent = 'Backup saved.'; }
     catch (e) { $('#emsg').textContent = 'Not saved: ' + (e.code || e.message) + '. Use Copy instead.'; }
@@ -5736,6 +5753,15 @@ async function runImport(text) {
   S.importing = true;
   try { await runImport2(text); } finally { S.importing = false; }
 }
+// A game whose analysis is done: it joins the games, gets its labels and XP, is saved and feeds the line checks and the surprise scan.
+// `scan: false` leaves the two scans to the caller (an import of several games scans once at the end).
+function finishGame(g, { scan = true } = {}) {
+  addGame(g); S.imported.add(g.id); S.games.sort((a, b) => b.end - a.end);
+  delete g.pending;
+  addXP(nBl(g) ? 10 : 50, nBl(g) ? 'game imported' : 'blunder-free game');
+  store.put('games', g.id, gameDoc(g)).catch(() => {});
+  if (scan) { caroCheckGames(); surpriseScan(); }
+}
 async function runImport2(text) {
   surScanOnce(); // the older games are scanned first, so the count after the import is only the new games
   const prog = $('#prog');
@@ -5778,13 +5804,10 @@ async function runImport2(text) {
     }
     // then every key moment again, much deeper, before anything is called a mistake
     { const pt = prog.querySelector('#ptext'); await deepCheck(g, (k, n) => { if (prog.isConnected && pt) pt.textContent = n ? `Game against ${g.opp}: double-checking key moment ${k} of ${n}` : `Game against ${g.opp}: checking the endgame with the tablebase`; }); }
-    addGame(g); S.imported.add(g.id); S.games.sort((a, b) => b.end - a.end);
-    g.cls = S.cls[g.id]; g.clsv = CLSV;
-    addXP(S.cls[g.id].counted ? 10 : 50, S.cls[g.id].counted ? 'game imported' : 'blunder-free game');
-    store.put('games', g.id, g).catch(() => {});
+    finishGame(g, { scan: false });
   }
   const newest = fresh[fresh.length - 1];
-  const bl = fresh.reduce((s, g) => s + S.cls[g.id].counted, 0), clean = fresh.filter(g => !S.cls[g.id].counted).length;
+  const bl = fresh.reduce((s, g) => s + nBl(g), 0), clean = fresh.filter(g => !nBl(g)).length;
   sfx.good();
   caroCheckGames(); surpriseScan(); const freshIds = new Set(fresh.map(x => x.id)); const surN = Object.values(S.deck).filter(x => x.kind === 'sur' && freshIds.has(x.gameId) && x.reps === 0).length;
   { const lg = $('#lastg'); if (lg && newest) lg.textContent = `Last game in the app: ${newest.opp}, ${shortDate(newest.end * 1000)}. Games you already have are skipped.`; }
@@ -5818,7 +5841,7 @@ window.addEventListener('unhandledrejection', e => showError((e.reason && (e.rea
 /* ---------------- start ---------------- */
 (async () => {
   const step = s => { window.__boot = s; };
-  if (/[?&]dev\b/.test(location.search)) window.__ct = { S, PZ, blunderCount, surpriseScan, surDue, dueItems, grade, localDate, addDays }; // dev only: for the e2e tests
+  if (/[?&]dev\b/.test(location.search)) window.__ct = { S, PZ, blunderCount, nBl, bookNow, loadOpenings, finishGame, surpriseScan, surDue, dueItems, grade, localDate, addDays }; // dev only: for the e2e tests
   initI18n(); applyDir();
   for (const ev of ['pointerdown', 'keydown', 'touchstart']) document.addEventListener(ev, () => { if (PACE) PACE.t.touch(Date.now()); }, { passive: true, capture: true });
   step('sign-in check'); await store.finishRedirect();

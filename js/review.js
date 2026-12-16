@@ -1,0 +1,149 @@
+// Labels for every move, accuracy and counts (docs/specs/2026-12-16-game-review.md, lane 0). Pure: no DOM, no store.
+// A label per ply from the stored analysis g.ev (ev[i] = the position before ply i), for both sides.
+import { Chess } from '../lib/chess.js';
+import { fensOf, winFor, seeGain, VAL } from './core.js';
+import { posKey, fnv } from './cards.js';
+
+// The version of the stored label counts (lab, labv on a game document): stored counts with another version are made again. Bump it with any rule change.
+export const LABV = 1;
+export const LABELS = ['brilliant', 'great', 'best', 'excellent', 'good', 'book', 'forced', 'inaccuracy', 'mistake', 'miss', 'blunder'];
+const clamp = (x, a, b) => Math.min(b, Math.max(a, x));
+
+/* ---------- the book ---------- */
+// A book answers has(posKey): true for a position on any line of his active trees (their registries' `known` sets) or of
+// data/openings.json ({ h: "hash hash ..." }, hashes of fnv(posKey)). Both arguments are optional.
+export function makeBook({ openings = null, regs = [] } = {}) {
+  const hs = openings && openings.h ? new Set(openings.h.split(' ')) : null;
+  return { has: key => { for (const r of regs) if (r.known.has(key)) return true; return !!hs && hs.has(fnv(key)); } };
+}
+
+/* ---------- labels ---------- */
+// win% of the mover before and after ply i, or null when the analysis is not there. A null end (game over) is 100 on mate, else 50.
+function winsAt(g, i, fens, mover) {
+  const b = g.ev[i], a = g.ev[i + 1];
+  if (!b || !b.l.length) return null;
+  let wa;
+  if (a && a.l.length) wa = winFor(a.l[0], mover);
+  else if (a === null) wa = new Chess(fens[i + 1]).isCheckmate() ? 100 : 50;
+  else return null;
+  return { wb: winFor(b.l[0], mover), wa };
+}
+// Could the opponent win material by capturing on `sq`? A cheap test before the exact count (seeGain): it needs an attacker, and either
+// the piece has fewer than two defenders or the cheapest attacker is worth no more than the piece.
+function hangs(a, sq, owner, opp) {
+  const att = a.attackers(sq, opp); if (!att.length) return false;
+  if (a.attackers(sq, owner).length < 2) return true; // one defender may be pinned: leave that to seeGain
+  const V = VAL[a.get(sq).type];
+  return att.some(s => (a.get(s).type === 'k' ? 99 : VAL[a.get(s).type]) <= V);
+}
+// What the move gives away: the moved piece (what the opponent wins on its square, minus what it took) or any other piece of the mover that
+// became more exposed. The king is left out.
+function gives(fenBefore, fenAfter, mv) {
+  let best = 0;
+  const b = new Chess(fenBefore), a = new Chess(fenAfter), opp = mv.color === 'w' ? 'b' : 'w';
+  if (mv.piece !== 'k' && VAL[mv.piece] - (VAL[mv.captured] || 0) >= 2 && hangs(a, mv.to, mv.color, opp)) best = seeGain(fenAfter, mv.to) - (VAL[mv.captured] || 0);
+  for (const row of a.board()) for (const p of row) {
+    if (!p || p.color !== mv.color || p.type === 'k' || p.type === 'p' || p.square === mv.to) continue; // a pawn is worth 1: it can never give 2
+    const q = b.get(p.square);
+    if (!q || q.type !== p.type || q.color !== p.color || !hangs(a, p.square, mv.color, opp)) continue; // only an attacked piece can be given away
+    const ga = seeGain(fenAfter, p.square);
+    if (ga >= 2) best = Math.max(best, ga - seeGain(fenBefore, p.square));
+  }
+  return best;
+}
+
+// -> one entry per ply: { ply, color, label, loss, wb, wa, san, uci } (label null when that ply is not analysed)
+export function labelGame(g, { book = null } = {}) {
+  const fens = fensOf(g), N = g.san.length, out = [];
+  const wins = [];
+  for (let i = 0; i < N; i++) wins.push(winsAt(g, i, fens, fens[i].split(' ')[1]));
+  for (let i = 0; i < N; i++) {
+    const mover = fens[i].split(' ')[1], w = wins[i];
+    const e = { ply: i, color: mover, label: null, loss: null, wb: null, wa: null, san: g.san[i], uci: g.uci[i] };
+    out.push(e);
+    if (!w) continue;
+    const L = Math.max(0, w.wb - w.wa), ev = g.ev[i];
+    e.loss = L; e.wb = w.wb; e.wa = w.wa;
+    const isBest = g.uci[i] === ev.b || g.uci[i] === ev.l[0].pv[0] || L < 1;
+    const c = new Chess(fens[i]), nLegal = c.moves().length;
+    let label;
+    if (i < 30 && L <= 5 && book && book.has(posKey(fens[i])) && book.has(posKey(fens[i + 1]))) label = 'book';
+    else if (nLegal === 1) label = 'forced';
+    else {
+      let mv = null;
+      if (isBest && w.wb <= 85 && w.wa >= 50) try { mv = c.move({ from: g.uci[i].slice(0, 2), to: g.uci[i].slice(2, 4), promotion: g.uci[i][4] }); } catch (e) { mv = null; }
+      if (mv && !mv.promotion && gives(fens[i], fens[i + 1], mv) >= 2) label = 'brilliant';
+      else if (mover === g.color && isBest && L < 2 && ev.l.length >= 2 && w.wb - winFor(ev.l[1], mover) >= 15 && w.wb < 95 && nLegal > 2
+        && !(i > 0 && g.san[i - 1].includes('x') && g.uci[i].slice(2, 4) === g.uci[i - 1].slice(2, 4))) label = 'great';
+      else if (L >= 10 && i > 0 && wins[i - 1] && Math.max(0, wins[i - 1].wb - wins[i - 1].wa) >= 10) label = 'miss';
+      else if (isBest) label = 'best';
+      else label = L < 2 ? 'excellent' : L < 5 ? 'good' : L < 10 ? 'inaccuracy' : L < 20 ? 'mistake' : 'blunder';
+    }
+    e.label = label;
+  }
+  return out;
+}
+
+/* ---------- counts ---------- */
+const zero = () => Object.fromEntries([...LABELS, 'blunders'].map(k => [k, 0]));
+// Counts per label for his side, `opp` for the other side. `blunders` = Blunder plus Miss with a loss of 20 or more: the one number
+// every screen shows as blunders. `labels` may be passed when labelGame has already run.
+export function labelCounts(g, { book = null, labels = null } = {}) {
+  const ls = labels || labelGame(g, { book }), me = zero(), opp = zero();
+  for (const e of ls) {
+    if (!e.label) continue;
+    const t = e.color === g.color ? me : opp;
+    t[e.label]++;
+    if (e.label === 'blunder' || (e.label === 'miss' && e.loss >= 20)) t.blunders++;
+  }
+  return { ...me, opp };
+}
+
+/* ---------- accuracy (Lichess AccuracyPercent, modules/analyse/src/main/AccuracyPercent.scala, file last changed in lila commit 7245313a) ---------- */
+// Lichess's fromWinPercents adds 1 to the fitted curve ("uncertainty bonus (due to imperfect analysis)") before clamping to 0..100: confirmed.
+const accOf = (before, after) => after >= before ? 100 : clamp(103.1668100711649 * Math.exp(-0.04354415386753951 * (before - after)) - 3.166924740191411 + 1, 0, 100);
+const stddev = xs => { const m = xs.reduce((a, b) => a + b, 0) / xs.length; return Math.sqrt(xs.reduce((a, b) => a + (b - m) ** 2, 0) / xs.length); };
+// -> { w, b, me, opp } accuracy 0..100 per colour (null when a side has no analysed move); `labels` as for labelCounts
+export function accuracy(g, { book = null, labels = null } = {}) {
+  const fens = fensOf(g), N = g.san.length, ls = labels || labelGame(g, { book });
+  if (!N) return { w: null, b: null, me: null, opp: null };
+  const wp = [];
+  for (let i = 0; i <= N; i++) {
+    const e = g.ev[i];
+    if (e && e.l.length) wp.push(winFor(e.l[0], 'w'));
+    else if (e === null) wp.push(new Chess(fens[i]).isCheckmate() ? (fens[i].split(' ')[1] === 'w' ? 0 : 100) : 50);
+    else wp.push(null);
+  }
+  const w = clamp(Math.floor(N / 10), 2, 8), wins = [];
+  for (let k = 0; k < w - 2; k++) wins.push(wp.slice(0, w));
+  for (let i = 0; i + w <= wp.length; i++) wins.push(wp.slice(i, i + w));
+  const sum = { w: [0, 0, 0, 0], b: [0, 0, 0, 0] }; // weighted acc, weight, 1/acc, n
+  for (let i = 0; i < N; i++) {
+    const L = ls[i], win = wins[i];
+    if (!L || !L.label || wp[i] == null || wp[i + 1] == null || !win || win.some(x => x == null)) continue;
+    const wt = clamp(stddev(win), 0.5, 12), col = L.color;
+    const a = L.label === 'book' || L.label === 'forced' ? 100 : col === 'w' ? accOf(wp[i], wp[i + 1]) : accOf(100 - wp[i], 100 - wp[i + 1]);
+    const s = sum[col]; s[0] += a * wt; s[1] += wt; s[2] += 1 / Math.max(1, a); s[3]++;
+  }
+  const side = s => s[3] ? (s[0] / s[1] + s[3] / s[2]) / 2 : null;
+  const r = { w: side(sum.w), b: side(sum.b) };
+  return { ...r, me: g.color === 'w' ? r.w : r.b, opp: g.color === 'w' ? r.b : r.w };
+}
+
+/* ---------- opening name ---------- */
+// chess.com's slug ("Sicilian-Defense-Dragon-Variation-3...cxd4-4.Qxd4") made readable: the words before the first move number.
+export function readableEco(eco) {
+  if (!eco) return '';
+  const words = String(eco).split(/[-\s]+/), out = [];
+  for (const wd of words) { if (/^\d+\.{1,3}/.test(wd)) break; out.push(wd); }
+  return out.join(' ').replace(/\s+/g, ' ').trim();
+}
+// g.eco readable; for a game without it, the last named position of data/openings.json the game passes through ('' when none).
+export function openingName(g, openings = null) {
+  const r = readableEco(g.eco);
+  if (r) return r;
+  if (!openings || !openings.n) return '';
+  let name = '';
+  for (const f of fensOf(g).slice(0, 41)) { const n = openings.n[fnv(posKey(f))]; if (n) name = n.replace(/^[A-E]\d\d /, ''); }
+  return name;
+}
