@@ -74,7 +74,7 @@ export async function review({ url, browser }) {
         for (let k = 0; k < 12; k++) { const nx = await page.$('#rv-next:not([disabled])'); if (!nx) break; await nx.click(); await sleep(page, 250); }
         check(dev, 'a second walk through gives no more XP', (await page.evaluate(() => window.__ct.S.meta.xp.total)) === x1, '');
       }
-      await go(page, 'game-' + pick.rid, 2200);
+      if (en) { await page.click('#rv-sum'); await sleep(page, 900); }
 
       // tapping the Blunder count lands on that move: badge, arrow, coach text
       await page.click('#rv-table [data-lb="blunder"][data-side="me"]'); await sleep(page, 1800);

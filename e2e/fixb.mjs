@@ -102,7 +102,7 @@ export async function hebrewSweep(page, { games = 8, steps = 10, parts = 'lesson
     await go(page, gid, 2200); await see('game');
     for (const sel of ['#rv-summary', '#rv-table', '#rv-graph', '#rv-key']) await need(sel, gid);
     // the summary, then the step-through: moves, More, key moments, the line, a retry, the way back
-    const cnt = await page.$('#rv-table .cnt'); if (cnt) { await cnt.click(); await page.waitForTimeout(1500); await see('game-review#count'); await go(page, gid, 1800); }
+    const cnt = await page.$('#rv-table .cnt'); if (cnt) { await cnt.click(); await page.waitForTimeout(1500); await see('game-review#count'); await (await need('#rv-sum', gid))?.click(); await page.waitForTimeout(800); }
     const st = await need('#rv-start', gid); if (!st) continue;
     await st.click(); await page.waitForTimeout(1500); await need('#rv-coach', gid); await see('game-review');
     for (let k = 0; k < steps; k++) {
