@@ -271,7 +271,7 @@ export const STATIC = {
   'tm.combination': 'combinations: {a}', 'tm.quiet': 'quiet moves: {a}', 'tm.check': 'checks that won material: {a}', 'tm.mating': 'mating attacks: {a}', 'tm.knightfork': 'forks by a {k}: {a}', 'tm.mate': 'mates: {a}', 'tm.double': 'double attacks: {a}', 'tm.backrank': 'back-rank mates: {a}', 'tm.pawnfork': 'forks by a {k}: {a}', 'tm.discovered': 'discovered attacks: {a}', 'tm.other': 'other: {a}',
   nothing: 'Not enough games for a roast yet.',
   games: 'games', game: 'game', won: 'won', rating: 'rating',
-  'u.tilt': 'games after a loss', 'u.miss': 'gifts returned',
+  'u.tilt': 'games after a loss', 'u.miss': 'chances you let pass',
   'u.points': 'points of winning chance lost',
   'h.worst': 'The worst move of the week',
   'h.fast': 'The fastest blunder',

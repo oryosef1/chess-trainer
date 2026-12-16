@@ -171,7 +171,7 @@ export const HE_ROAST = {
   "won": "ניצחונות",
   "rating": "דירוג",
   "games after a loss": "משחקים אחרי הפסד",
-  "gifts returned": "מתנות שהוחזרו",
+  "chances you let pass": "הזדמנויות שהנחת לעבור",
   "points of winning chance lost": "נקודות של סיכוי ניצחון שאבדו",
   "The worst move of the week": "המסע הגרוע של השבוע",
   "The fastest blunder": "הטעות הגסה המהירה ביותר",
