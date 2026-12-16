@@ -3657,7 +3657,7 @@ function bcAsk(it, g, { header, replay, onGraded, onNext }) {
     const best = F.replySan, rows = [];
     if (it.kind === 'blunder') {
       $('#msg').textContent = ok ? (uci && uci.slice(0, 4) !== it.answer.slice(0, 4) ? T.rightAlt(best) : T.rightBlunder(best)) : (saidSafe ? T.wrongSafe(best) : T.wrongTap(best));
-      rows.push(T.replyIs(best, F.label)); rows.push(...narrate(fenAfter, pv, me).lines);
+      rows.push(T.replyIs(best, F.label)); rows.push(...bcStory(fenAfter, pv, me));
     } else {
       $('#msg').textContent = ok ? T.safeRight : T.safeWrong;
       rows.push(T.tempt(F.temptSan, F.temptLabel), T.hold(Math.round(winFor(g.ev[it.ply].l[0], me)), Math.round(winFor(g.ev[it.ply + 1].l[0], me))), T.hisLine);
@@ -3673,6 +3673,11 @@ function bcAsk(it, g, { header, replay, onGraded, onNext }) {
   }
 }
 
+// the engine's refutation in words (explain.js); after a mate the "he wins material" line is left out
+function bcStory(fenAfter, pv, me) {
+  const lines = narrate(fenAfter, pv, me).lines, mated = lines.some(l => /is checkmate\.$/.test(l));
+  return lines.filter(l => !(mated && /^In the end he wins/.test(l)));
+}
 /* drill B: find every check and capture, then solve the puzzle */
 async function vBForce() {
   setTab('train'); enterSession();
@@ -3719,7 +3724,7 @@ function bForceStep1(p) {
     daily().bforce = (daily().bforce || 0) + 1; saveMeta();
     await board.set(fen, false); board.lastMove(setup);
     for (const q of found) board.arrow(q, 'good'); for (const q of missed) board.arrow(q, 'warning');
-    const rows = [...missed.map(q => { const m = sanOf(q); return T.bMissed(m.san, m.check, m.capture); }), T.bThreat];
+    const rows = [...missed.map(q => { const m = sanOf(q); return T.bMissed(m.san, m.check, m.capture); }), ...(found.size || missed.length ? [T.bColors] : []), T.bThreat];
     $('#msg').className = 'msg ' + (missed.length ? 'bad' : 'ok'); $('#msg').textContent = missed.length ? T.bResult(found.size, pairs.length) : T.bAll;
     $('#why').innerHTML = `<div class="helpbox ${missed.length ? 'warn' : ''}">${rows.map(t => `<p>${esc(t)}</p>`).join('')}</div>`;
     missed.length ? sfx.bad() : sfx.good();
@@ -3757,7 +3762,7 @@ function bcCourse(L) {
   const steps = [{ t: 'show', title: T.ideaTitle, text: [T.idea1, T.idea2, T.idea3, ...(ex.length ? [T.idea4] : [])] }];
   ex.forEach((it, k) => {
     const g = S.byId[it.gameId], fens = fensOf(g), fenAfter = fens[it.ply + 1], me = g.color, him = me === 'w' ? 'b' : 'w', ev1 = g.ev[it.ply + 1], pv = ev1.l[0].pv;
-    const accept = goodMoves(ev1, him).map(u => uciToSan(fenAfter, u)), F = bcFacts(g, it), N = narrate(fenAfter, pv, me);
+    const good4 = goodMoves(ev1, him).map(u => u.slice(0, 4)), accept = new Chess(fenAfter).moves({ verbose: true }).filter(m => good4.includes(m.from + m.to)).map(m => m.san), F = bcFacts(g, it), N = narrate(fenAfter, pv, me); N.lines = bcStory(fenAfter, pv, me);
     steps.push({ t: 'find', fen: fenAfter, me: him, flip: true, last: it.mine, arrows: [[it.mine, 'warning']], title: T.exTitle(k + 1, ex.length), text: [T.exText(Math.floor(it.ply / 2) + 1, it.san)],
       ask: T.exAsk, accept, why: [T.replyIs(F.replySan, F.label)], hint: T.exHint, hintSq: [it.answer.slice(0, 2)] });
     steps.push({ t: 'show', fen: fenAfter, me, title: T.exAfter, text: N.lines, moves: pvToSan(fenAfter, pv, Math.max(2, Math.min(6, N.end + 1))), last: it.mine });

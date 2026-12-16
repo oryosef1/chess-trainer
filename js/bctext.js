@@ -32,6 +32,7 @@ export const T = {
   bFound: n => `Found ${n} so far.`, bNot: san => `${san} is not a check or a capture.`, bAlready: san => `You already found ${san}.`,
   bResult: (a, b) => `You found ${a} of ${b}.`,
   bMissed: (san, check, capture) => check && capture ? `You missed ${san}. It is a capture with check.` : check ? `You missed ${san}. It is a check.` : `You missed ${san}. It is a capture.`,
+  bColors: 'Green arrows are the ones you found. Orange arrows are the ones you missed.',
   bAll: 'You found them all.', bThreat: 'Threats are not counted here, but look for them too: a quiet move can threaten something.',
   bSolve: 'Now solve the puzzle', bDone: 'Done', bPuzzleOk: 'Puzzle solved.', bPuzzleNo: 'Puzzle missed.', bNoPuzzle: 'No puzzle is ready. Try again in a moment.',
   bSummary: (a, b) => `Forcing moves: ${a} of ${b} found.`, 

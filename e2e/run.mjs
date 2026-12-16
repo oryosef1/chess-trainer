@@ -5,10 +5,14 @@ import { smoke } from './smoke.mjs';
 import { cards } from './cards.mjs';
 import { fixa } from './fixa.mjs';
 import { fixb } from './fixb.mjs';
+import { calc } from './calc.mjs';
 
 const s = await serve(); const browser = await chromium.launch();
 const results = [];
-for (const [name, fn] of [['smoke', smoke], ['fixa', fixa], ['cards', cards], ['fixb', fixb]]) {
+// CT_E2E=calc,smoke runs only those files
+const only = process.env.CT_E2E ? process.env.CT_E2E.split(',') : null;
+for (const [name, fn] of [['smoke', smoke], ['fixa', fixa], ['cards', cards], ['fixb', fixb], ['calc', calc]]) {
+  if (only && !only.includes(name)) continue;
   console.log(`\n== ${name} ==`);
   const t = Date.now(); let failed;
   try { failed = await fn({ url: s.url, browser }); } catch (e) { console.log('CRASH', e); failed = 1; }
