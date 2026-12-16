@@ -6,8 +6,7 @@ import { forcingMoves } from './forcing.js';
 
 export const BC_KINDS = ['hung', 'ignored', 'tactic']; // the kinds of blunder the drill can teach (not missed, slip, endgame, deep)
 export const bcId = (gameId, ply) => `bc-${gameId}-${ply}`;
-const uciOf = m => m.from + m.to + (m.promotion || '');
-const legalUci = (fen, u) => { try { return new Chess(fen).moves({ verbose: true }).some(m => uciOf(m) === u || (u.length === 4 && m.from + m.to === u && m.promotion === 'q')); } catch (e) { return false; } };
+const legalUci = (fen, u) => { try { new Chess(fen).move({ from: u.slice(0, 2), to: u.slice(2, 4), promotion: u[4] || 'q' }); return true; } catch (e) { return false; } };
 
 // What kind of move a reply is: 'check' (also mate), 'capture', or 'quiet'. null if the move is not legal there.
 export function replyLabel(fen, uci) {
@@ -58,7 +57,6 @@ export function safeItem(g, ply) {
   if (wb - wa > 5 || wb > 97 || wa < 20) return null;
   const r = storedReply(g, fens, ply); if (!r) return null;
   const t = temptingReply(fens[ply + 1]); if (!t) return null;
-  const c = new Chess(fens[ply + 1]); if (c.isGameOver()) return null;
   return { id: bcId(g.id, ply), kind: 'safe', gameId: g.id, ply, answer: null, label: replyLabel(fens[ply + 1], r.uci), tempt: t.uci, swing: 8, mine: g.uci[ply], san: g.san[ply] };
 }
 
@@ -68,16 +66,32 @@ export function itemAt(g, events, ply) {
   return e ? blunderItem(g, e) : safeItem(g, ply);
 }
 
-// All items from these games. `eventsOf(g)` -> the classified events of g. -> { blunders: [...], safes: [...] }
-export function bcPool(games, eventsOf) {
-  const blunders = [], safes = [];
+// The blunder items of these games (fast). `eventsOf(g)` -> the classified events of g.
+export function blunderPool(games, eventsOf) {
+  const out = [];
+  for (const g of games) { if (!g.ev || !g.ev.length) continue; for (const e of eventsOf(g) || []) { const it = blunderItem(g, e); if (it) out.push(it); } }
+  return out;
+}
+// His moves that may make a safe item (cheap test: the win chance stayed, and a stored line exists). Whether he had a real temptation
+// is decided by safeItem, which is slower (it lists the opponent's moves), so a session tests candidates one by one.
+export function safeCandidates(games, eventsOf) {
+  const out = [];
   for (const g of games) {
     if (!g.ev || !g.ev.length) continue;
-    const evs = eventsOf(g) || [], bl = new Set();
-    for (const e of evs) { const it = blunderItem(g, e); if (it) { blunders.push(it); bl.add(e.ply); } else if (e.sev) bl.add(e.ply); }
-    for (let p = 0; p < g.san.length; p++) { if (bl.has(p)) continue; const it = safeItem(g, p); if (it) safes.push(it); }
+    const skip = new Set((eventsOf(g) || []).filter(e => e.sev).map(e => e.ply)), me = g.color;
+    for (let ply = 8; ply < g.san.length; ply++) {
+      if (skip.has(ply) || (ply % 2 === 0) !== (me === 'w') && !g.startFen) continue;
+      const b = g.ev[ply], a = g.ev[ply + 1];
+      if (!b || !a || !b.l.length || !a.l.length || !a.l[0].pv || !a.l[0].pv.length) continue;
+      const wb = winFor(b.l[0], me), wa = winFor(a.l[0], me);
+      if (wb - wa <= 5 && wb <= 97 && wa >= 20) out.push({ g, ply });
+    }
   }
-  return { blunders, safes };
+  return out;
+}
+// All items from these games, exact (tests and tools; the app uses the two functions above and tests safe candidates lazily).
+export function bcPool(games, eventsOf) {
+  return { blunders: blunderPool(games, eventsOf), safes: safeCandidates(games, eventsOf).map(c => safeItem(c.g, c.ply)).filter(Boolean) };
 }
 
 // Difficulty of an item as a rating, for the drill rating: a bigger swing is easier to see.
