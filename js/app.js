@@ -200,8 +200,7 @@ async function loadBackupMemory(data) {
     addGame(g, g.clsv === CLSV ? g.cls : undefined); S.imported.add(g.id);
   }
   S.reviews = {}; for (const r of all.reviews) S.reviews[r.id] = r;
-  S.deck = {}; for (const d of all.deck) S.deck[d.id] = d;
-  S.cards = {}; for (const d of all.cards || []) { const u = store.unpackCards(d); S.cards[u.id] = u.cards; }
+  { const sp = store.splitCards(all.deck); S.deck = {}; for (const d of sp.deck) S.deck[d.id] = d; S.cards = sp.cards; }
   USER = (S.meta.ccUser || OWNER).toLowerCase();
   applyRep(); ensureCards();
   if (SEEDS[USER] && !S.seedCount) await loadSeed();
@@ -250,8 +249,7 @@ async function loadSaved() {
       if (!fresh) store.put('games', g.id, { ...g, cls: S.cls[g.id], clsv: CLSV }).catch(() => {}); // keep the result for next time
     }
     for (const r of all.reviews) S.reviews[r.id] = r;
-    S.deck = {}; for (const d of all.deck) S.deck[d.id] = d;
-    S.cards = {}; for (const d of all.cards || []) { const u = store.unpackCards(d); S.cards[u.id] = u.cards; }
+    { const sp = store.splitCards(all.deck); S.deck = {}; for (const d of sp.deck) S.deck[d.id] = d; S.cards = sp.cards; } // the card documents are kept out of the deck
     S.games.sort((a, b) => b.end - a.end);
     pruneDeck();
   } catch (e) { S.loadError = e.code || e.message || 'unknown'; }
@@ -262,7 +260,7 @@ function pruneDeck() {
   const items = Object.values(S.deck);
   if (items.length < 12000) return;
   const old = Date.now() - 30 * DAY;
-  const drop = items.filter(x => x.kind !== 'caro2' && (x.kind === 'puz' && x.step >= 2 && (x.last || 0) < old) || ((x.kind === 'ref' || x.kind === 'trd') && x.step >= 4 && (x.last || 0) < old)).slice(0, 150);
+  const drop = items.filter(x => x.kind !== 'caro2' && x.kind !== 'cards' && (x.kind === 'puz' && x.step >= 2 && (x.last || 0) < old) || ((x.kind === 'ref' || x.kind === 'trd') && x.step >= 4 && (x.last || 0) < old)).slice(0, 150);
   for (const x of drop) { delete S.deck[x.id]; store.remove('deck', x.id).catch(() => {}); }
 }
 // Re-check a game's key moments with a deep search (see recheckPlies in core.js), round after round,
@@ -1572,7 +1570,7 @@ function vTree(T) {
     <section class="hero" style="margin-top:8px">${dueN ? `<h2>${dueN} move${dueN > 1 ? 's' : ''} to review</h2><p>Each one comes as a position on the board. Play your move from memory.</p>` : next ? `<h2>Next: ${esc(next.name)}</h2><p>A few new moves, each with its reason. Then from memory until it's clean.</p>` : '<h2>Every piece learned</h2><p>Moves come back on their own schedule: the better you know one, the later.</p>'}
     ${dueN ? `<button type="button" id="rev">Review now</button>` : ''}${next && !dueN && !block ? `<button type="button" id="learn">Learn it</button>` : ''}
     ${pend.length ? `<p class="note" id="pend" style="margin:10px 0 0">${pend.length} new move${pend.length > 1 ? 's' : ''} ready again at ${hhmm(pendAt)} · <a href="#${T.route}" id="chk"><b>Check now</b></a></p>` : ''}
-    ${block ? `<p class="note" id="lblock" style="margin:10px 0 0">${esc(block)}</p>` : ''}</section>
+    ${block && !dueN ? `<p class="note" id="lblock" style="margin:10px 0 0">${esc(block)}</p>` : ''}</section>
     ${dueN && next && !block ? `<div class="list" style="margin-bottom:22px"><button type="button" class="item" id="learn"><span><b>Learn next: ${esc(next.name)}</b></span></button></div>` : ''}
     ${treeReport(T)}
     <section class="card"><h2>The tree</h2>${tree}</section>`;
@@ -1818,7 +1816,7 @@ function pieceRun(run, sess, done) {
   const asks = new Map(run.asks.map(a => [a.ply, a.id])), lastAsk = run.asks[run.asks.length - 1].ply;
   let k = run.start, tries = 0, slipped = false, wrong = [];
   const total = sess.redo ? sess.redoTotal : sess.total, doneN = sess.redo ? sess.redoDone : sess.answered;
-  view.innerHTML = `${topbar(P.name, { sub: sess.redo ? 'One more look at the ones you missed' : `You play ${T.you}`, cnt: `${Math.min(doneN + 1, total)} / ${total}`, pct: doneN / total * 100, close: T.route })}
+  view.innerHTML = `${topbar(T.name, { sub: sess.redo ? 'One more look at the ones you missed' : (run.P.group || `You play ${T.you}`), cnt: `${Math.min(doneN + 1, total)} / ${total}`, pct: doneN / total * 100, close: T.route })}
     <div class="boardwrap"><div class="board" id="b"></div></div>
     <section class="panel"><p class="linemoves" id="lm">${moves.map((m, n) => `<span data-n="${n}"></span>`).join(' ')}</p>
     <p class="msg" id="msg"></p><div id="why" class="explain"></div><div class="row" id="act"></div></section>`;
@@ -1868,6 +1866,7 @@ function pieceRun(run, sess, done) {
       if (!slipped && !sess.redo) { gradeCard(T, id, 3); sess.right++; }
       if (sess.redo) sess.redoDone++; else sess.answered++;
       $('#act').innerHTML = ''; k++; paint();
+      if (k > lastAsk) { const tt = view.querySelector('.topbar .tt b'); if (tt) tt.textContent = P.name; } // the line's name only once its last move is answered
       if (!slipped) { say('Right.', 'ok'); $('#why').innerHTML = ''; await new Promise(r => setTimeout(r, 350)); return step(); }
       say('Right. Remember it.', 'ok'); $('#act').innerHTML = '<button type="button" id="nx">Continue</button>'; $('#nx').onclick = () => { $('#act').innerHTML = ''; step(); };
       return;
@@ -4536,7 +4535,7 @@ function vProgress() {
   <section class="card"><h2>Your data</h2><p class="note">Chess.com: <b>${esc(USER)}</b>. ${S.games.length} games, ${S.imported.size} imported here. Progress is saved ${store.storageMode() === 'db' ? 'to your Google account' : 'only until you close this page'}.</p>
   <div class="row"><button type="button" class="alt" id="cp">Copy backup</button><button type="button" class="alt" id="exp">Save backup file</button></div><p class="msg" id="emsg"></p></section>
 `;
-  const payload = () => JSON.stringify({ exported: new Date().toString(), meta: S.meta, reviews: S.reviews, deck: S.deck, cards: S.cards, games: S.games.filter(g => S.imported.has(g.id)) });
+  const payload = () => JSON.stringify({ exported: new Date().toString(), meta: S.meta, reviews: S.reviews, deck: { ...S.deck, ...Object.fromEntries(Object.entries(S.cards).map(([k, m]) => [store.cardsDocId(k), store.packCards(k, m)])) }, games: S.games.filter(g => S.imported.has(g.id)) });
   $('#exp').onclick = async () => {
     try { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([payload()], { type: 'application/json' })); a.download = `chess-trainer-backup-${localDate()}.json`; document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 2000); $('#emsg').textContent = 'Backup saved.'; }
     catch (e) { $('#emsg').textContent = 'Not saved: ' + (e.code || e.message) + '. Use Copy instead.'; }
