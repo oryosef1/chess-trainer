@@ -125,7 +125,7 @@ export async function holdSection(page, { full, heavy, sfx, tag, check, scroll, 
   if (full) check(/There is no takeback/.test(await text(page)), tag('the hold says there is no takeback'));
   await playUci(page, moves[moves.length - 1].uci);
   check(await waitFor(page, () => /below your floor of|מתחת לרצפה/.test(document.querySelector('#msg')?.textContent || ''), 40000), tag('a blunder below the floor ends the attempt at once'));
-  { const t = await text(page); if (full) check(/The advantage fell to \d+%, below your floor of \d+%\. Your last move was /.test(t), tag('the fail shows the floor: ' + t.slice(0, 200).replace(/\n/g, ' ')));
+  { const t = await text(page); if (full) check(/Your chances fell to \d+%, below your floor of \d+%\. Your last move was /.test(t), tag('the fail shows the floor: ' + t.slice(0, 200).replace(/\n/g, ' ')));
     check(!(await page.$('#undo')), tag('still no Undo after the fail')); check((await page.evaluate(() => (window.__ct.S.meta.converted || []).length)) === convN, tag('a fail does not count'));
     await he('hold fail'); await scroll('hold fail'); if (full) { await page.evaluate(() => window.scrollTo(0, 0)); await shot(page, `hold-fail-${sfx}`); } }
   void w0;
@@ -306,11 +306,15 @@ export async function conv({ url, browser }) {
 
       /* the game review: the loose-piece line on a missed and a hung event */
       const evs = await page.evaluate(async () => { const { looseOf } = await import('/js/conv.js'), { fensOf } = await import('/js/core.js'), S = window.__ct.S, out = {};
-        for (const g of S.games) for (const e of S.cls[g.id].events) { if (!e.oppJustBlundered || !(e.ply > 0)) continue; const lo = looseOf(fensOf(g)[e.ply], g.uci[e.ply - 1], e.best); if (lo && lo.uci.slice(0, 4) === e.best.slice(0, 4) && !out[e.kind]) out[e.kind] = { rid: g.rid || g.id, ply: e.ply, san: lo.san }; }
+        for (const g of S.games) for (const e of S.cls[g.id].events) { if (!e.oppJustBlundered || !(e.ply > 0)) continue; const lo = looseOf(fensOf(g)[e.ply], g.uci[e.ply - 1], e.best); if (!lo) continue; if (lo.uci.slice(0, 4) === e.best.slice(0, 4)) { if (!out[e.kind]) out[e.kind] = { rid: g.rid || g.id, ply: e.ply, san: lo.san }; } else if (!out.skip) out.skip = { rid: g.rid || g.id, ply: e.ply, san: lo.san }; }
         return out; });
       row.review = JSON.stringify(Object.keys(evs));
-      check(!!evs.missed, tag('a missed event with a loose piece exists')); check(Object.keys(evs).some(k => k !== 'missed'), tag('an event of another kind with a loose piece exists: ' + Object.keys(evs)));
-      for (const kind of ['missed', ...Object.keys(evs).filter(k => k !== 'missed').slice(0, 1)]) {
+      check(!!evs.missed, tag('a missed event with a loose piece exists')); check(!!evs.skip, tag('an event whose loose capture is not the answer exists: ' + Object.keys(evs)));
+      if (evs.skip) { // the loose-piece line is left out when its capture is not the answer (it would point away from it)
+        await go(page, `fix-${evs.skip.rid}-${evs.skip.ply}`, 1500);
+        if (await page.$('#giveup')) { await page.click('#giveup'); await sleep(1500); const t = await text(page); check(!/His last move (left the .* on [a-h][1-8] loose: |lets you win material on)/.test(t), tag('no loose-piece line when its capture is not the answer: ' + t.slice(0, 200).replace(/\n/g, ' '))); }
+      }
+      for (const kind of ['missed', ...Object.keys(evs).filter(k => k !== 'missed' && k !== 'skip').slice(0, 1)]) {
         const w = evs[kind]; if (!w) continue;
         await go(page, `fix-${w.rid}-${w.ply}`, 1500);
         if (await page.$('#giveup')) {
