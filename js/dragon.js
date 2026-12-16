@@ -155,8 +155,8 @@ export const DRPIECES = [
   "moves": "e4 c5 Nf3 Nc6 d4 cxd4 Nxd4 g6 Nc3 Bg7 Be3 Nf6",
   "from": 8,
   "why": {
-   "Bg7": "The dragon bishop on its best diagonal. It eyes the d4 knight and the b2 pawn, and White's queen can never use that diagonal against you.",
-   "Nf6": "Hit e4 and get a piece out. White has to protect e4, so you gain time."
+   "Bg7": "The dragon bishop on its best diagonal. It eyes the d4 knight and the b2 pawn, and it keeps White's queen off the long diagonal.",
+   "Nf6": "Hit e4 and get a piece out. The knight on c3 now has to keep guarding e4."
   },
   "quiz": {
    "before": "Bg7",
@@ -169,7 +169,7 @@ export const DRPIECES = [
     {
      "san": "Bg7",
      "t": "...Bg7",
-     "why": "Right. The bishop covers the long diagonal, so White's queen can never use it against your rook on h8."
+     "why": "Right. The bishop covers the long diagonal, so White's queen cannot hit your rook on h8 down it."
     },
     {
      "san": "d5",
@@ -179,7 +179,7 @@ export const DRPIECES = [
     {
      "san": "e5",
      "t": "...e5",
-     "why": "This weakens d5. After 6.Ndb5 and Nd6+ White gets a knight to d6 where it cannot be removed, and your king is in trouble."
+     "why": "This weakens d5 and d6. After 6.Ndb5 a6 7.Nd6+ Bxd6 8.Qxd6 his queen sits on d6 and your king is stuck in the middle."
     }
    ],
    "answer": 0
@@ -229,7 +229,7 @@ export const DRPIECES = [
     {
      "san": "Nxd4",
      "t": "...Nxd4, trade knights",
-     "why": "You have not castled yet. After 8.Bxd4 d6 9.Qe2 O-O 10.O-O-O White's pieces are all active, his bishop hits g7, and he attacks first."
+     "why": "You have not castled yet. After 8.Bxd4 d6 9.Qe2 O-O 10.O-O-O White's pieces are all active, his bishop eyes your f6 knight, and he attacks first."
     }
    ],
    "answer": 1
@@ -260,7 +260,7 @@ export const DRPIECES = [
   "moves": "e4 c5 Nf3 Nc6 d4 cxd4 Nxd4 g6 Nc3 Bg7 Be3 Nf6 Bc4 O-O Bb3 d6 f3 Bd7 Qd2 Rc8 O-O-O Nxd4 Bxd4 b5",
   "from": 16,
   "why": {
-   "Bd7": "Develop the bishop, connect your rooks and guard the knight on c6.",
+   "Bd7": "Develop the bishop, free c8 for your rook and guard the knight on c6.",
    "Rc8": "Put the rook on the c-file now. White will castle long, and his king will face it.",
    "Nxd4": "White castled long, so attack at once. Take his knight, and his bishop has to take back into your long diagonal.",
    "b5": "Start your own attack. Next comes ...b4, which kicks the knight on c3 and opens lines towards his king."
@@ -424,7 +424,7 @@ export const DRPIECES = [
   "from": 17,
   "why": {
    "Na5": "Hit the bishop on b3. If he trades, his best attacking bishop is gone.",
-   "a6": "Prepare ...b5 and give the bishop on c8 a way out. The pawn also stops Nb5.",
+   "a6": "Prepare ...b5. The pawn also stops Nb5.",
    "Qc7": "Get ready for ...b5 and ...Rac8. The queen is safe here and eyes the c-file."
   },
   "quiz": {
@@ -478,7 +478,7 @@ export const DRPIECES = [
    "d5": "This is the point of the Accelerated Dragon: you hit the centre before White's attack starts. In the normal Dragon this break takes a lot more preparation.",
    "dxe4": "Take the pawn. The centre opens while your king is safe, and the queens come off next.",
    "Qxd2+": "Trade queens before the attack starts. The queen is what makes a Yugoslav attack dangerous, so swapping it is good for you.",
-   "bxc6": "Take back towards the centre. The b-file is open for your rook."
+   "bxc6": "Take back towards the centre. The b-file is half open for your rook."
   },
   "quiz": {
    "before": "d5",
@@ -535,7 +535,7 @@ export const DRPIECES = [
    "Nxd5": "Take the pawn with the knight. His centre pawn is gone and your pieces are active.",
    "Qxd5": "Take back with the queen. It is safe in the centre, and it hits the knight on d4.",
    "Qxc6": "Take the knight back. Material is level, and his king is stuck in the middle.",
-   "Be6": "Develop with ease. You are ahead in development and your pieces point at his king.",
+   "Be6": "Develop with ease. You are ahead in development and his king has not castled yet.",
    "Rfd8": "Put the rook on the open d-file, where his queen sits."
   },
   "quiz": {
@@ -637,7 +637,7 @@ export const DRPIECES = [
   "from": 15,
   "why": {
    "Qb6": "Hit the knight on d4. If it moves away, you take the bishop on e3 with check.",
-   "Nxe4": "Grab the pawn. If he takes back with 10.fxe4?, you play ...Nxd4 11.Bxd4 Bxd4 and win a piece, because ...Qxd4 is threatened.",
+   "Nxe4": "Grab the pawn. If he takes back with 10.fxe4?, you play ...Nxd4 11.Bxd4 Bxd4 and you are a clean pawn up with a strong bishop on d4.",
    "Qa5+": "Check with the queen and win a tempo, then bring the knight back to a good square.",
    "Nc5": "Hit the bishop on b3. The knight is safe and you are fully equal."
   },
@@ -662,7 +662,7 @@ export const DRPIECES = [
     {
      "san": "Nxd4",
      "t": "...Nxd4",
-     "why": "This helps White. After 9.Bxd4 d6 10.Qd3 Bh6 11.Bxf6 exf6 12.Rd1 he is better."
+     "why": "This helps White. After 9.Bxd4 d6 10.Qd3 Bh6 11.Bxf6 exf6 12.Rd1 he is a little better."
     }
    ],
    "answer": 0
@@ -694,8 +694,8 @@ export const DRPIECES = [
   "from": 12,
   "why": {
    "O-O": "Castle. The same plan every time: bishop out, king safe.",
-   "d6": "Guard e5 and give your bishop on c8 room. Now White has no way to break your centre.",
-   "Bd7": "Connect the rooks and get ready for ...Nxd4 and ...Qa5. It also takes the pressure off the c6 knight."
+   "d6": "Guard e5 and give your bishop on c8 room.",
+   "Bd7": "Free c8 for your rook and get ready for ...Nxd4 and ...Qa5. It also guards the c6 knight."
   },
   "quiz": {
    "before": "d6",
@@ -736,7 +736,7 @@ export const DRPIECES = [
   "trap": {
    "start": "e4 c5 Nf3 Nc6 d4 cxd4 Nxd4 g6 Nc3 Bg7 Be3 Nf6 Be2 O-O O-O",
    "moves": "Ng4 Bxg4",
-   "text": "8...Ng4? looks active, but 9.Bxg4 wins a knight. If you take back with ...Bxg4, the queen takes on g4 and you are a piece down."
+   "text": "8...Ng4? looks active, but 9.Bxg4 wins a knight, and nothing of yours can take back on g4. You are a piece down."
   },
   "group": "Main line: 5.Nc3 Bg7 6.Be3 Nf6"
  },
@@ -803,7 +803,7 @@ export const DRPIECES = [
   "why": {
    "d5": "Hit the centre at once. White has no time to start a Yugoslav attack.",
    "Nxd5": "Take back with the knight. It sits well in the middle.",
-   "bxc6": "Take back towards the centre. The b-file is open for your rook.",
+   "bxc6": "Take back towards the centre. The b-file is half open for your rook.",
    "Qxd5": "Take the knight back. The queens come off, and his king and queen have no attack.",
    "cxd5": "Take the queen back. Material is level, and you can play ...Be6 and ...Rfb8."
   },
@@ -862,7 +862,7 @@ export const DRPIECES = [
   },
   "quiz": {
    "before": "g6",
-   "q": "White pins your knight with 3.Bb5. How do you answer?",
+   "q": "White attacks your knight with 3.Bb5. How do you answer?",
    "mark": [
     "g6",
     "g7"
@@ -881,7 +881,7 @@ export const DRPIECES = [
     {
      "san": "f5",
      "t": "...f5",
-     "why": "This weakens your king. After 4.exf5 Nh6 5.d4 Nxf5 6.d5 Qa5+ 7.Nc3 White is a pawn up and has the better game."
+     "why": "This weakens your king. After 4.exf5 Nh6 5.d4 Nxf5 6.d5 Qa5+ 7.Nc3 your knight on c6 is attacked and White is clearly better."
     }
    ],
    "answer": 0
@@ -909,7 +909,7 @@ export const DRPIECES = [
   "why": {
    "e5": "Take the centre. Your pawns on c6, c5, d6 and e5 hold the squares, and the bishop on g7 has a future.",
    "Ne7": "A flexible knight. It can go to g6, f5 or d5, and it supports ...d5.",
-   "O-O": "Castle. Your king is safe and your pieces are all developed."
+   "O-O": "Castle. Your king is safe."
   },
   "quiz": {
    "before": "e5",
@@ -1016,7 +1016,7 @@ export const DRPIECES = [
   "why": {
    "Qc7": "Put the queen on the c-file. Your rook joins it next, and the queen also eyes the knight on c3.",
    "Rfc8": "Put the rook on the c-file, next to his king. Your attack is on the way.",
-   "Ne5": "A strong knight in the centre. It hits g4 and c4 and cannot be chased away."
+   "Ne5": "A strong knight in the centre. It hits g4 and c4."
   },
   "quiz": {
    "before": "Rfc8",
@@ -1034,7 +1034,7 @@ export const DRPIECES = [
     {
      "san": "Bxg4",
      "t": "...Bxg4",
-     "why": "This loses a piece. After 12.fxg4 Nxg4 13.Nd5 Qd8 14.Bg5 you are in big trouble."
+     "why": "This gives a bishop for two pawns. After 12.fxg4 Nxg4 13.Nd5 Qd8 14.Bg5 you are in big trouble."
     },
     {
      "san": "h5",
@@ -1067,7 +1067,7 @@ export const DRPIECES = [
   "why": {
    "d5": "Hit the centre at once. If White takes, your queen takes back and his centre plan is over.",
    "Qxd5": "Take back with the queen. It is safe here, because White's knight on b1 has no good square to chase it.",
-   "Nf6": "Develop with tempo and get ready to castle.",
+   "Nf6": "Develop and get ready to castle.",
    "Bg4": "Pin the knight on f3 and develop. This is your most active bishop.",
    "e6": "Open the road for the bishop on f8 and keep your pawn on c5 safe.",
    "Nc6": "Add pressure to d4. You will trade on d4 and have an easy game."
@@ -1111,7 +1111,7 @@ export const DRPIECES = [
   "trap": {
    "start": "e4 c5 c3 d5 exd5 Qxd5 d4 Nf6 Nf3 Bg4 Be2 e6 O-O Nc6 Be3",
    "moves": "Nxd4 cxd4 cxd4 Qa4+ Nd7 Bxd4",
-   "text": "8...Nxd4? 9.cxd4 cxd4 10.Qa4+ pins your knight to your king, and after 10...Nd7 11.Bxd4 your pieces cannot all be saved. You lose a piece."
+   "text": "8...Nxd4? 9.cxd4 cxd4 10.Qa4+ is check, and after 10...Nd7 your knight is pinned to your king. After 11.Bxd4 your pieces cannot all be saved and you lose a piece or more."
   },
   "group": "Anti-Sicilians: second moves other than 2.Nf3"
  },
@@ -1157,7 +1157,7 @@ export const DRPIECES = [
    "answer": 0
   },
   "plan": {
-   "text": "White has an isolated pawn on d4. Put your rooks on c8 and d8, and play ...Rac8, ...Rfd8 and ...Nd5 to hit it. The position is equal and you have a clear target.",
+   "text": "White has an isolated pawn on d4. Put your rooks on c8 and d8, and play ...Rac8 and ...Rfd8, and trade pieces with ...Nd5. The position is equal and you have a clear target.",
    "q": "What is the target in this line?",
    "options": [
     "The pawn on d4",
@@ -1179,7 +1179,7 @@ export const DRPIECES = [
   "why": {
    "Nc6": "Develop and hit d4. White's e5 pawn is now a target.",
    "Bf5": "The bishop gets outside the pawn chain before ...e6 shuts it in.",
-   "e6": "Solid. It supports ...d5 and prepares ...Nge7.",
+   "e6": "Solid. It supports the pawn on d5 and prepares ...Nge7.",
    "Nge7": "The knight goes to f5 or g6 and does not block the bishop.",
    "cxd4": "Take the pawn. After cxd4 the c-file is yours.",
    "Be4": "A fine square for the bishop. It hits the knight on f3 and ties White down."
@@ -1307,7 +1307,7 @@ export const DRPIECES = [
     {
      "san": "e6",
      "t": "...e6",
-     "why": "This is too slow. After 8.e5 Nd5 9.Bxc6 dxc6 10.dxc5 f6 11.Nbd2 White has a big centre and the better game."
+     "why": "This is too slow. After 8.e5 Nd5 9.Bxc6 dxc6 10.dxc5 f6 11.Nbd2 White is a pawn up and has a big centre."
     },
     {
      "san": "d5",
@@ -1338,8 +1338,8 @@ export const DRPIECES = [
   "moves": "e4 c5 Nf3 Nc6 Bb5 g6 O-O Bg7 Re1 Nf6 c3 O-O d4 d5 e5 Ne4 Be3 Qb6 Qe2 cxd4 cxd4 Bd7",
   "from": 15,
   "why": {
-   "Ne4": "The knight jumps to a strong square. White cannot kick it away easily.",
-   "Qb6": "Hit the pawn on d4 and the pawn on b2. White has to watch both.",
+   "Ne4": "The knight jumps to a strong square, where nothing of White's attacks it.",
+   "Qb6": "Hit the pawn on b2 and get ready for ...cxd4. White has to watch both.",
    "cxd4": "Open the c-file and take the pawn. Now the queen hits d4 and b2.",
    "Bd7": "Develop the bishop and guard the knight on c6. ...a6 and ...f5 come next."
   },
@@ -1370,7 +1370,7 @@ export const DRPIECES = [
    "answer": 0
   },
   "plan": {
-   "text": "You have hit his centre, and the game is equal. Play ...a6, ...f5 and ...Rac8. If he takes on c6, retake with the pawn and keep the c-file.",
+   "text": "You have hit his centre, and the game is equal. Play ...a6, ...f5 and ...Rac8. If he takes on c6, retake with the bishop and keep the c-file.",
    "q": "Where does the knight go after e5?",
    "options": [
     "To e4",
@@ -1390,7 +1390,7 @@ export const DRPIECES = [
   "moves": "e4 c5 Nf3 Nc6 Bb5 g6 O-O Bg7 Re1 Nf6 e5 Nd5 Bxc6 dxc6 d3 O-O a4 a5 h3 b6",
   "from": 11,
   "why": {
-   "Nd5": "The knight lands in the centre and blocks the e-pawn. White cannot push it further.",
+   "Nd5": "The knight lands in the centre. White's e5 pawn is now a target for ...d6.",
    "dxc6": "Take back with the d-pawn. Your bishop on c8 gets free and the pawn on c6 guards d5.",
    "O-O": "Castle. Your king is safe, and White's e5 pawn is a target for ...f6 later.",
    "a5": "Take space on the queenside and stop White from playing a5 himself.",
@@ -1407,7 +1407,7 @@ export const DRPIECES = [
     {
      "san": "Nd5",
      "t": "...Nd5",
-     "why": "Right. The knight lands on a good square in the centre, and White's e5 pawn is cut off."
+     "why": "Right. The knight lands on a good square in the centre, and White's e5 pawn is a target."
     },
     {
      "san": "Ng4",
@@ -1448,7 +1448,7 @@ export const DRPIECES = [
    "O-O": "Castle. The bind gives White space, but your king is safe.",
    "d6": "Solid. It makes room for the bishop on c8.",
    "Nxd4": "When you have less space, trade pieces. Trade the knight now.",
-   "Bd7": "Connect the rooks and prepare ...Qa5 and ...Rac8."
+   "Bd7": "Free c8 for the rook and prepare ...Qa5 and ...Rac8."
   },
   "quiz": {
    "before": "Bg7",
@@ -1505,7 +1505,7 @@ export const DRPIECES = [
    "Bc6": "The bishop hits e4 and strengthens the long diagonal. It is a good square even in a bind.",
    "Rc8": "Put the rook on the open c-file, where the queen will join it.",
    "a6": "A useful waiting move. It prepares ...b5 and stops Nb5.",
-   "Qc7": "Join the rook on the c-file and keep an eye on the knight on c3."
+   "Qc7": "Join the rook on the c-file and get ready for ...b5."
   },
   "quiz": {
    "before": "Bc6",
@@ -1611,7 +1611,7 @@ export const DRPIECES = [
    "Bg7": "The long diagonal first.",
    "bxc6": "Take towards the centre. You get a half-open b-file and a strong pawn on c6.",
    "Nf6": "Hit e4 and develop.",
-   "O-O": "Castle. The pawn on c6 guards d5, and your bishop on g7 hits b2."
+   "O-O": "Castle. The pawn on c6 guards d5."
   },
   "quiz": {
    "before": "bxc6",
@@ -1640,7 +1640,7 @@ export const DRPIECES = [
    "answer": 0
   },
   "plan": {
-   "text": "You play ...d6 and ...Qc7, then ...Rb8 on the open b-file: the pawn on b2 is a target. Your centre is solid and your bishop on g7 is strong.",
+   "text": "You play ...d6 and ...Qc7, then ...Rb8 on the half-open b-file: the pawn on b2 is a target. Your centre is solid and your bishop on g7 is strong.",
    "q": "What do you get for the doubled c-pawns?",
    "options": [
     "A passed pawn",
@@ -1770,9 +1770,9 @@ export const DRPIECES = [
   "moves": "e4 c5 Nf3 Nc6 c3 d5 exd5 Qxd5 d4 Nf6 Be2 cxd4 cxd4 e6",
   "from": 4,
   "why": {
-   "d5": "Hit the centre. White spent a move on c3, so he cannot take on d5 and keep a lead.",
+   "d5": "Hit the centre. With a pawn on c3, White has no knight move to c3 to chase your queen after exd5 Qxd5.",
    "Qxd5": "Take with the queen. It is safe in the middle and you have no pawn problems.",
-   "Nf6": "Develop with tempo and get ready to castle.",
+   "Nf6": "Develop and get ready to castle.",
    "cxd4": "Open the position and take a central pawn.",
    "e6": "Open the way for your bishop on f8 and finish your development."
   },
@@ -1797,7 +1797,7 @@ export const DRPIECES = [
     {
      "san": "Qb6",
      "t": "...Qb6",
-     "why": "The queen is chased around. After 4.d4 cxd4 5.cxd4 e6 6.Nc3 d5 7.exd5 White has a big lead in development."
+     "why": "The queen comes out too early. After 4.d4 cxd4 5.cxd4 e6 6.Nc3 d5 7.exd5 White has a big lead in development."
     }
    ],
    "answer": 1
@@ -1891,7 +1891,7 @@ export const DRPIECES = [
     {
      "san": "d5",
      "t": "...d5",
-     "why": "This loses a pawn. After 7.exd5 Nf6 8.dxc6 Qb6 9.Qd3 White is a pawn up and his bishop on c4 stares at f7."
+     "why": "This loses two pawns. After 7.exd5 Nf6 8.dxc6 Qb6 9.Qd3 White is two pawns up and his bishop on c4 stares at f7."
     },
     {
      "san": "e5",
@@ -2109,7 +2109,7 @@ export const DRPIECES = [
     {
      "san": "d5",
      "t": "...d5",
-     "why": "You lose a pawn. After 4.exd5 Nd4 5.c3 Nxf3+ 6.Qxf3 Nf6 7.O-O White has the bishop pair and a pawn."
+     "why": "You lose a pawn. After 4.exd5 Nd4 5.c3 Nxf3+ 6.Qxf3 Nf6 7.O-O White has an extra pawn and the better game."
     }
    ],
    "answer": 0
@@ -2160,7 +2160,7 @@ export const DRPIECES = [
     {
      "san": "Bg4",
      "t": "...Bg4",
-     "why": "This loses a bishop: 7.Bxf7+ Kxf7 8.Ng5+ Ke8 9.Qxg4 and you have lost the right to castle too."
+     "why": "This loses your extra pawn and your king's safety: 7.Bxf7+ Kxf7 8.Ng5+ Ke8 9.Qxg4 and you have lost the right to castle too."
     }
    ],
    "answer": 1
@@ -2244,7 +2244,7 @@ export const DRPIECES = [
   "from": 2,
   "why": {
    "d5": "Hit the centre. White's f4 weakens his king, so ...d5 is very strong.",
-   "Nf6": "Take the pawn back with the knight.",
+   "Nf6": "Hit the pawn on d5 and get a piece out. You take it back next move.",
    "Nxd5": "The knight sits on a great square in the middle.",
    "e6": "Open the way for your bishop on f8 and finish your development."
   },
@@ -2275,7 +2275,7 @@ export const DRPIECES = [
    "answer": 2
   },
   "plan": {
-   "text": "Develop with ...Be7 and castle. White's king has weak squares on e1 and g1. Your pieces are better.",
+   "text": "Develop with ...Be7 and castle. White's f4 has weakened his king: the e1-h4 diagonal is open. The game is level.",
    "q": "Why is 2.f4 not so strong?",
    "options": [
     "It weakens White's own king",
@@ -2311,12 +2311,12 @@ export const DRPIECES = [
     {
      "san": "g6",
      "t": "...g6",
-     "why": "Your usual move loses the exchange: 4.Bxh8 takes your rook, because g7 is empty."
+     "why": "Your usual move loses a rook: 4.Bxh8 takes it, because g7 is empty."
     },
     {
      "san": "e5",
      "t": "...e5",
-     "why": "Right. The pawn closes the long diagonal for good, and you take the centre."
+     "why": "Right. The pawn closes the long diagonal, and you take the centre."
     },
     {
      "san": "d5",
@@ -2356,7 +2356,7 @@ export const DRPIECES = [
    "d5": "Hit the centre. You take the lead in the fight for the centre.",
    "Qxd5": "Take back. The queen is safe in the middle.",
    "e6": "Develop the bishop and cover d5.",
-   "Nf6": "Develop with tempo.",
+   "Nf6": "Develop a piece.",
    "Nc6": "Add pressure to d4."
   },
   "quiz": {
@@ -2386,7 +2386,7 @@ export const DRPIECES = [
    "answer": 0
   },
   "plan": {
-   "text": "You are a pawn up and have the better centre. Castle, play ...Be7 and give the pawn back if you need to.",
+   "text": "You are a pawn up and White has only some lead in development to show for it. Castle, play ...Be7 and give the pawn back if you need to.",
    "q": "What is the idea of 3...d5?",
    "options": [
     "Fight for the centre while White is undeveloped",
