@@ -214,8 +214,8 @@ const S_PIECES = [
     quiz: { before: 'e6', q: 'White played 5.Qf3: the queen and the bishop both aim at f7. What do you do?', mark: ['f7', 'f3'],
       options: [
         { san: 'e6', t: 'e6, blocking', why: 'Right. The pawn shuts out the bishop, and you are fine after dxc3 Bd6.' },
-        { san: 'Nd5', t: 'Nd5, hitting c3 with the knight', why: 'Bxd5 and White wins a pawn and keeps the initiative (engine: about +1.5).' },
-        { san: 'c6', t: 'c6, protecting d5', why: 'Qxf7+ wins a pawn and dxc3 wins your knight too.' },
+        { san: 'Nd5', t: 'Nd5, bringing the knight back', why: 'Bxd5 and White wins a pawn and keeps the initiative (engine: about +1.5).' },
+        { san: 'c6', t: 'c6, a solid pawn move', why: 'Qxf7+ wins a pawn, your king has to walk, and White takes back on c3 (engine: about +7).' },
       ], answer: 0 },
     plan: { text: 'Your position is solid and about equal. Play ...Bd6 and ...O-O, then ...Nd7 and ...Nb6 against the bishop. White\'s c-pawns are doubled and his queen came out early.',
       q: 'How do you answer 5.Qf3?', options: ['...e6, shutting the f7 pawn off', '...Bg7', '...Nd5'], answer: 0 },
