@@ -471,7 +471,8 @@ function todaysBoss() {
 let board = null;
 // SID changes whenever a screen is torn down; async work started on an old screen checks it and stops.
 let SID = 0;
-function cleanup() { SID++; S.guard = null; const lb = document.getElementById('leavebar'); if (lb) lb.remove(); engine.cancelAll(); if (board) { board.destroy(); board = null; } }
+const LEAVERS = new Set(); // things a screen undoes when it is left (a key listener)
+function cleanup() { SID++; for (const f of LEAVERS) f(); LEAVERS.clear(); S.guard = null; const lb = document.getElementById('leavebar'); if (lb) lb.remove(); engine.cancelAll(); if (board) { board.destroy(); board = null; } }
 const NEW_FEATURES = ['surprise', 'refute', 'convert', 'rush', 'vision', 'blind', 'spar', 'models', 'dtree', 'trades', 'rookend', 'dragon', 'grtree'];
 function route() {
   inSession = null; paceStop(0);
@@ -2004,25 +2005,32 @@ const moveWait = () => CD.speedMs(PREF.speed);
 // Browsing a line: its played moves are chips. A tap shows that position, read-only (input off); the live position, its marks and
 // its input come back untouched (Board.view / unview). The line's own flow pauses meanwhile (`idle()`), so nothing is graded or skipped.
 function lineBrowser({ board, fenAt, ucis, heLabel, getK, repaint }) {
-  const lm = $('#lm'), msg = $('#msg'), panel = lm.closest('.panel');
-  let at = null, saved = null, token = 0;
+  const lm = $('#lm'), msg = $('#msg'), panel = lm.closest('.panel'), sid = SID, alive = () => sid === SID && lm.isConnected;
+  let at = null, saved = null, token = 0, pend = 0; // pend: a look is asked for and waits for a move to land; the line's flow waits for it too
   const hold = () => { if (!saved) saved = { cls: msg.className, html: msg.innerHTML }; };
   const say = t => { msg.className = 'msg'; msg.textContent = t; };
   const sleep = ms => new Promise(r => setTimeout(r, ms));
+  // a look that landed after the live position was asked for again must not stay on the board
+  const strayView = () => { if (at == null && alive() && board.viewing) board.unview(); };
   const api = {
     at: () => at,
     // the position after p moves (p = getK() is the live one)
     async go(p) {
-      const k = getK(); token++;
+      token++; const t = token; pend++;
+      try { await board.busy; } finally { pend--; } // a move still sliding: look at it after it lands
+      if (!alive() || t !== token) return;
+      const k = getK();
       p = Math.max(0, Math.min(p, k));
       if (p >= k) return api.live();
-      hold(); at = p;
+      hold(); at = p; // (set in the same breath as the wait ends, so the line's flow does not slip past)
       say(p ? `Viewing ${heLabel(p - 1)}. Tap the last move or press → to go back.` : 'Viewing the start position. Tap the last move or press → to go back.');
       repaint();
       await board.view(fenAt(p), p ? ucis[p - 1] : null, true);
+      if (t !== token) strayView();
     },
     async live() {
       token++;
+      if (!alive()) return;
       if (at == null && !board.viewing) return;
       at = null;
       if (saved) { msg.className = saved.cls; msg.innerHTML = saved.html; saved = null; }
@@ -2030,18 +2038,21 @@ function lineBrowser({ board, fenAt, ucis, heLabel, getK, repaint }) {
       await board.unview();
     },
     async replay() {
-      const t = ++token, k = getK(); if (k < 1) return;
+      const t = ++token; pend++;
+      try { await board.busy; } finally { pend--; }
+      if (!alive() || t !== token) return;
+      const k = getK(); if (k < 1) return;
       hold(); at = 0; say('Replaying from move 1. Tap a move to stop.'); repaint();
-      await board.view(fenAt(0), null, false);
+      await board.view(fenAt(0), null, false); if (t !== token) return strayView();
       for (let p = 1; p <= k; p++) {
-        await sleep(moveWait()); if (t !== token) return;
-        at = p; repaint(); await board.view(fenAt(p), ucis[p - 1], true); if (t !== token) return;
+        await sleep(moveWait()); if (t !== token || !alive()) return;
+        at = p; repaint(); await board.view(fenAt(p), ucis[p - 1], true); if (t !== token) return strayView(); if (!alive()) return;
       }
-      await sleep(moveWait()); if (t !== token) return;
+      await sleep(moveWait()); if (t !== token || !alive()) return;
       await api.live();
     },
     // the line's own flow waits here while a position is being viewed
-    async idle() { while (at != null && lm.isConnected) await sleep(80); },
+    async idle() { while ((at != null || pend > 0) && alive()) await sleep(80); },
   };
   lm.addEventListener('click', e => { const sp = e.target.closest('span[data-n]'); if (sp && +sp.dataset.n < getK()) api.go(+sp.dataset.n + 1); });
   lm.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { const sp = e.target.closest('span[data-n]'); if (sp && +sp.dataset.n < getK()) { e.preventDefault(); api.go(+sp.dataset.n + 1); } } });
@@ -2057,6 +2068,8 @@ function lineBrowser({ board, fenAt, ucis, heLabel, getK, repaint }) {
     e.preventDefault(); api.go(p);
   };
   document.addEventListener('keydown', key);
+  LEAVERS.add(() => document.removeEventListener('keydown', key));
+  if (/[?&]dev\b/.test(location.search)) { api.dbg = () => ({ at, pend, token, saved: !!saved, viewing: board.viewing }); window.__br = api; } // dev only: for the e2e
   return api;
 }
 // One run along a line: it starts two of your moves before the first card to ask, plays his moves and your other moves itself,
@@ -2096,9 +2109,9 @@ function pieceRun(run, sess, done) {
     if (!sess.redo) { gradeCard(T, asks.get(k), 1); sess.slips.push({ T, P: run.P, id: asks.get(k), ply: k }); }
   };
   async function step() {
-    await br.idle();
+    await br.idle(); if (sidP !== SID) return;
     while (k <= lastAsk && !asks.has(k)) {
-      paint(); await new Promise(r => setTimeout(r, moveWait())); if (sidP !== SID) return; await br.idle();
+      paint(); await new Promise(r => setTimeout(r, moveWait())); if (sidP !== SID) return; await br.idle(); if (sidP !== SID) return;
       await board.play(ucis[k], true); sfx.move(); k++;
     }
     if (sidP !== SID) return;
@@ -2223,9 +2236,9 @@ function piece(P0, mode, done) {
   };
   async function step() {
     // his moves play by themselves; you play your own moves (from memory: only the new ones)
-    await br.idle();
+    await br.idle(); if (sidP !== SID) return;
     while (k < ucis.length && (k % 2 !== mine || (round !== 'guided' && k < newFirst))) {
-      paint(); await new Promise(r => setTimeout(r, moveWait())); if (sidP !== SID) return; await br.idle(); await board.play(ucis[k], true); sfx.move(); k++;
+      paint(); await new Promise(r => setTimeout(r, moveWait())); if (sidP !== SID) return; await br.idle(); if (sidP !== SID) return; await board.play(ucis[k], true); sfx.move(); k++;
     }
     await br.idle(); if (sidP !== SID) return;
     paint();

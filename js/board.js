@@ -34,15 +34,19 @@ export class Board {
     // right-click and drag draws your own arrows and circles (Shift: red, Alt: blue); a left click clears them
     this.onDown = e => { if (e.button === 0 && this.cb && this.cb.setAnnotations) try { this.cb.setAnnotations({}); } catch (err) { /* board gone */ } };
     el.addEventListener('mousedown', this.onDown);
-    this.inputOn = false; this.want = null; this.snap = null; // want: the colour input is meant to be on for (kept while a position is only being viewed)
+    this.inputOn = false; this.busy = Promise.resolve(); this.want = null; this.snap = null; // want: the colour input is meant to be on for (kept while a position is only being viewed)
     this.showCheck();
   }
   fen() { return this.chess.fen(); }
-  async set(fen, animate = true) {
-    this.chess.load(fen);
-    this.clear();
-    await this.cb.setPosition(fen, animate);
-    this.showCheck();
+  // busy: the move or position that is still being drawn; view() and the move browser wait for it
+  set(fen, animate = true) {
+    const run = (async () => {
+      this.chess.load(fen);
+      this.clear();
+      await this.cb.setPosition(fen, animate);
+      this.showCheck();
+    })();
+    this.busy = run.catch(() => {}); return run;
   }
   clear() { this.cb.removeArrows(); this.cb.removeMarkers(); }
   arrow(uci, kind = 'good') { if (uci) this.cb.addArrow(ARROWS[kind] || ARROW_TYPE.success, uci.slice(0, 2), uci.slice(2, 4)); }
@@ -75,6 +79,7 @@ export class Board {
   }
   // Look at another position, read-only: input is off, the live position, marks and arrows are kept for unview().
   async view(fen, lastUci = null, animate = true) {
+    await this.busy;
     if (!this.snap) {
       this.snap = { fen: this.chess.fen(), markers: this.cb.getMarkers(), arrows: this.cb.getArrows() };
       if (this.inputOn) { this.cb.disableMoveInput(); this.inputOn = false; } this.clearSelection();
@@ -128,7 +133,7 @@ export class Board {
       const promo = moves.find(m => m.promotion);
       const finish = piece => {
         const mv = this.chess.move({ from: ev.squareFrom, to: ev.squareTo, promotion: piece || 'q' });
-        this.cb.setPosition(this.chess.fen(), true);
+        this.busy = Promise.resolve(this.cb.setPosition(this.chess.fen(), true)).catch(() => {});
         this.lastMove(mv.lan); this.showCheck();
         if (this.onMove) this.onMove(mv.lan, mv.san, mv);
       };
@@ -143,12 +148,15 @@ export class Board {
     }
     return true;
   }
-  async play(uci, animate = true) {
+  play(uci, animate = true) {
     let mv = null;
-    try { mv = this.chess.move({ from: uci.slice(0, 2), to: uci.slice(2, 4), promotion: uci[4] || 'q' }); } catch (e) { return null; }
-    await this.cb.setPosition(this.chess.fen(), animate);
-    this.lastMove(mv.lan); this.showCheck();
-    return mv;
+    try { mv = this.chess.move({ from: uci.slice(0, 2), to: uci.slice(2, 4), promotion: uci[4] || 'q' }); } catch (e) { return Promise.resolve(null); }
+    const run = (async () => {
+      await this.cb.setPosition(this.chess.fen(), animate);
+      this.lastMove(mv.lan); this.showCheck();
+      return mv;
+    })();
+    this.busy = run.catch(() => {}); return run;
   }
   destroy() { this.el.removeEventListener('mousedown', this.onDown); try { this.cb.destroy(); } catch (e) { /* ignore */ } }
 }
