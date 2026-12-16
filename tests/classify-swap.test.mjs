@@ -39,8 +39,8 @@ test('a move that leaves a piece attacked is still hung, and a capture that wins
 test('the kinds have names', () => { assert.equal(KINDS.miscount, 'Miscounted capture'); assert.equal(KINDS.trade, 'Even trade, edge gone'); });
 
 const seeds = () => [...read('../data/games-seed.json'), ...read('../data/games-seed-bi-p.json')];
-test('both seed files carry the new classification and clsv 2', () => {
-  assert.equal(CLSV, 2);
+test('both seed files carry the new classification and clsv 3', () => {
+  assert.equal(CLSV, 3);
   for (const g of seeds()) assert.equal(g.clsv, CLSV, g.id);
   for (const g of seeds().filter((_, i) => i % 9 === 0)) assert.deepEqual(g.cls, classifyGame(g), 'stale seed ' + g.id);
 });

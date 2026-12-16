@@ -3,7 +3,7 @@ import { Chess } from '../lib/chess.js';
 import { seeGainSwap } from './see.js';
 
 // The version of classifyGame's output: stored results with another version are classified again. 2: kinds miscount and trade.
-export const CLSV = 2;
+export const CLSV = 3; // 3: "back-rank mate" only for a rook or queen mating along the king's first rank (2026-12-17)
 
 export const VAL = { p: 1, n: 3, b: 3, r: 5, q: 9, k: 0 };
 export const PIECE_NAME = { p: 'pawn', n: 'knight', b: 'bishop', r: 'rook', q: 'queen', k: 'king' };
@@ -125,8 +125,9 @@ export function tacticOf(fenAfter, reply, me) {
   const mv = moveFromUci(c, reply);
   if (!mv) return { type: 'other' };
   if (c.isCheckmate()) {
+    // a back-rank mate: the king on its first rank, mated by a rook or queen along that rank (Qxf7# against a king on e8 is not one)
     const k = kingSquare(c, me);
-    const back = k && (k[1] === '1' || k[1] === '8');
+    const back = k && (k[1] === '1' || k[1] === '8') && 'rq'.includes(mv.piece) && mv.to[1] === k[1];
     return { type: back ? 'back-rank mate' : 'mate', move: mv.san };
   }
   const attacked = [];
