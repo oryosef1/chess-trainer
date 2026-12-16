@@ -6,7 +6,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { Chess } from '../lib/chess.js';
 import { fensOf } from '../js/core.js';
-import { monthUrls, pickNew, analyseQuick, due, splitPgn, SAVE_EVERY } from '../js/sync.js';
+import { monthUrls, pickNew, seedFresh, analyseQuick, due, splitPgn, SAVE_EVERY } from '../js/sync.js';
 
 /* ---------- the month file ---------- */
 const pgn = (id, opp, moves, end = '2026.12.16') => `[Event "Live Chess"]\n[White "me"]\n[Black "${opp}"]\n[Result "1-0"]\n[TimeControl "900"]\n[Link "https://www.chess.com/game/live/${id}"]\n[EndDate "${end}"]\n[EndTime "10:00:00"]\n\n${moves} 1-0`;
@@ -192,4 +192,13 @@ test('loadSaved renders without waiting for the relabel', () => {
   assert.match(src, /function relabelLater[^]*?relabelInChunks\(/);
   assert.match(body, /lazy: needLab/, 'a game without current labels gets a placeholder first');
   assert.match(src, /\['today', 'games', 'me', 'progress'\]\.includes\(location\.hash/, 'the relabel redraws Today, Games, Me and Progress');
+});
+
+/* ---------- G1: one game under two ids shows once ---------- */
+test('G1: a seed game already stored under a pasted id is not added again', () => {
+  const have = [{ id: 'phg747y', opp: 'ann', san: ['e4', 'e5'] }];
+  const seed = [{ id: 'd3170ba5-uuid', opp: 'ann', san: ['e4', 'e5'] }, { id: 'x2', opp: 'bob', san: ['d4', 'd5'] }, { id: 'phg747y', opp: 'ann', san: ['e4', 'e5'] }];
+  assert.deepEqual(seedFresh(seed, have).map(g => g.id), ['x2']);
+  const real = JSON.parse(readFileSync(new URL('../data/games-seed.json', import.meta.url), 'utf8'));
+  assert.equal(seedFresh(real, real.slice(0, 5)).length, real.length - 5);
 });

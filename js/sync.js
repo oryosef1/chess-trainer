@@ -14,9 +14,16 @@ export const splitPgn = text => String(text || '').replace(/\r/g, '').split(/\n(
 
 // The games in `text` that are not in `games` (the list) or `queue`: -> { fresh (oldest first), dups (already in the list), read, skipped }.
 // The same game seen once without its link and once with it counts once.
+export const gameKey = g => g.opp + '|' + g.san.join(' ');
+// The seed games that are not in `have` yet, by id or by opponent + moves (a pasted game has its own id: the same game under two ids
+// would show twice in the list).
+export function seedFresh(seed, have) {
+  const ids = new Set(have.map(g => g.id)), keys = new Set(have.map(gameKey));
+  return seed.filter(g => !ids.has(g.id) && !keys.has(gameKey(g)));
+}
 export function pickNew(text, parse, games, queue = []) {
   const ids = new Set([...games, ...queue].map(g => g.id)), fresh = [], dups = [];
-  const key = g => g.opp + '|' + g.san.join(' ');
+  const key = gameKey;
   const seen = new Map([...games, ...queue].map(g => [key(g), g]));
   let read = 0, skipped = 0;
   for (const b of splitPgn(text)) {

@@ -4,7 +4,7 @@ import * as store from './store.js';
 import * as engine from './engine.js';
 import * as TB from './tb.js';
 import { labelCounts, labelGame, labelMove, accuracy, makeBook, LABV, OWN_BAD, TABLE, LABEL_SYM, LABEL_COLOR, keyMoments, reviewState, graphPoints, evShow, priceOfD5, openingName, LABELS } from './review.js';
-import { monthUrls, pickNew, analyseQuick, due as syncDue, relabelInChunks, splitSaved, exportable, savePendingGame } from './sync.js';
+import { monthUrls, pickNew, gameKey, seedFresh, analyseQuick, due as syncDue, relabelInChunks, splitSaved, exportable, savePendingGame } from './sync.js';
 import { T as RT, LABEL_EN } from './reviewtext.js';
 import { weekOf, weekAt, argOfKey, keyOfArg, weekGames, roastWeek, weekRows, labelsOf, labelsReady, compactLabels, primeLabels, dateText, MIN_GAMES, MOTIF } from './roast.js';
 import { stat as RSTAT } from './roasttext.js';
@@ -165,8 +165,10 @@ async function decideUser() {
 async function loadSeed() {
   const seed = await (await fetch(SEEDS[USER])).json();
   S.seedCount = seed.length;
+  const fresh = new Set(seedFresh(seed, S.games)); // the same game already stored under another id (a pasted one) is not added twice
   for (const g of seed) {
     const have = S.byId[g.id];
+    if (!have && !fresh.has(g)) continue;
     if (have) {
       S.imported.delete(g.id);
       // a stored copy from before the deeper check takes the seed's deeper analysis
@@ -220,8 +222,10 @@ async function loadBackupMemory(data) {
   for (const g of S.games.filter(x => S.imported.has(x.id))) { delete S.byId[g.id]; delete S.byRid[g.rid]; delete S.cls[g.id]; delete S.labels[g.id]; }
   S.games = S.games.filter(x => !S.imported.has(x.id)); S.imported = new Set(); S.queue = [];
   const sp0 = splitSaved(all.games, { byId: S.byId }); S.queue = sp0.queue; // a game still being analysed waits in the queue, never in the games list
+  const keys0 = new Set(S.games.map(gameKey));
   for (const g of sp0.finished) {
-    if (S.byId[g.id]) continue;
+    if (S.byId[g.id] || keys0.has(gameKey(g))) continue; // the same game stored twice under two ids shows once
+    keys0.add(gameKey(g));
     addGame(g, g.clsv === CLSV ? g.cls : undefined); S.imported.add(g.id);
   }
   S.reviews = {}; for (const r of all.reviews) S.reviews[r.id] = r;
@@ -271,8 +275,10 @@ async function loadSaved() {
     const sp0 = splitSaved(all.games, { queue: S.queue, cur: S.sync.cur, byId: S.byId }); // a game still being analysed waits in the queue, never in the games list
     S.queue = sp0.queue;
     const relabel = []; // games stored before the labels: they get them after the first screen, a few at a time (see relabelLater)
+    const keys0 = new Set(S.games.map(gameKey));
     for (const g of sp0.finished) {
-      if (S.byId[g.id]) continue;
+      if (S.byId[g.id] || keys0.has(gameKey(g))) continue; // the same game stored twice under two ids shows once
+      keys0.add(gameKey(g));
       const fresh = g.clsv === CLSV ? g.cls : null, needLab = g.labv !== LABV;
       addGame(g, fresh || undefined, { lazy: needLab }); S.imported.add(g.id);
       if (needLab) relabel.push(g); else if (!fresh) store.put('games', g.id, gameDoc(g)).catch(() => {}); // keep the result for next time
