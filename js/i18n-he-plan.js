@@ -26,6 +26,7 @@ export const HE_PLAN = {
   'Blunder checks: ⟦0⟧': 'בדיקות טעויות: ⟦0⟧',
   'Long puzzles': 'חידות ארוכות',
   'Missed puzzles: ⟦0⟧': 'חידות שפספסת: ⟦0⟧',
+  'Must-dos left for tomorrow: ⟦0⟧': 'משימות חובה שנשארו למחר: ⟦0⟧',
   'Missed puzzles: done': 'חידות שפספסת: הושלם',
   'You once had this won against': 'פעם היה לך ניצחון בידיים נגד',
   '. Win it now.': '. נצח אותו עכשיו.',

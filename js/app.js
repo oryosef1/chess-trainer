@@ -553,6 +553,7 @@ function vToday() {
   const PLAN = PL.plan({ hours, queues, pace, mustDos: mustOpen, done: dl.blockSecs || {} });
   if (window.__ct) window.__ct.lastPlan = PLAN;   // dev only: the e2e reads it
   // Rated games wait only for the must-dos Today offers (a must-do that did not fit shows as "tomorrow")
+  const hiddenMust = PLAN.blocks.filter(b => b.minutes === 0).reduce((a, b) => a + b.entries.filter(e => e.must).length, 0);
   const mustLeft = PLAN.blocks.reduce((a, b) => a + b.entries.filter(e => e.must && e.planned > 0).length, 0);
   // ---- the rows
   const chip = (t, cls = '') => `<span${cls ? ` class="${cls}"` : ''}>${t}</span>`;
@@ -628,6 +629,7 @@ function vToday() {
   </div><div>
   <section class="card plancard"><h2>Training today</h2>${hoursHtml}
   ${open.length ? `<div class="list plan">${planHtml}</div>` : ''}
+  ${hiddenMust ? `<p class="note lighter">Must-dos left for tomorrow: ${hiddenMust}</p>` : ''}
   ${PLAN.light ? `<p class="note lighter">Your plan is lighter today: ${PLAN.free} minutes free.</p>` : ''}</section>
   ${shut.length + mustDone.length ? `<details class="card donebox"><summary><h2>Done today · ${shut.length + mustDone.length}</h2></summary><div class="list plan">${[...shut, ...mustDone].map(rowHtml).join('')}</div></details>` : ''}
   ${must.length ? `<a class="item wkline" href="#me">${ic('fire', 'var(--acc)')}<span><b>This week's weak spots</b><br><small class="wks">${must.map(x => `<span>${esc(x.title)}</span>`).join('')}</small></span></a>` : ''}
