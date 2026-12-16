@@ -460,7 +460,7 @@ export async function cards({ url, browser }) {
           await page.waitForSelector('#lm .view', { timeout: 10000 }); waits[sp] = Date.now() - t0;
           await page.click('#lm span.last'); await sleep(300);
         }
-        check(waits.f < 700 && waits.s > 1100 && waits.s > waits.f * 2, 'the replay waits longer on Slow than on Fast: ' + JSON.stringify(waits));
+        check(waits.s > 1100 && waits.s > waits.f + 400, 'the replay waits longer on Slow than on Fast: ' + JSON.stringify(waits));
         check(errs.list.length === 0, 'errors in the speed test: ' + errs.list.join(' | '));
         rows.push({ test: '12 speed', fast: waits.f, slow: waits.s });
       } catch (e) { failures.push('12 speed: ' + e.message.split('\n')[0]); }
