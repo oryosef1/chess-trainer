@@ -25,8 +25,8 @@ export async function sync({ url, browser }) {
   if (!backup) { console.log('sync: CT_BACKUP not set or not found, skipped'); return 0; }
   const failures = [], rows = [], englishLeft = [];
   const check = (cond, msg) => { if (!cond) failures.push(msg); return cond; };
-  const ign = opponentNames();
   const data = JSON.parse(readFileSync(backup, 'utf8')), user = data.meta.ccUser;
+  const ign = [...opponentNames(), ...data.games.map(g => String(g.opp).toLowerCase())];
   const tpl = data.games.find(g => g.san.length >= 26 && g.san.length <= 40 && g.color === 'w') || data.games.find(g => g.san.length >= 26 && g.san.length <= 40);
   const known = data.games.find(g => g !== tpl && g.url && g.url.split('/').pop() === g.id); // (an older game's id is not always its link's)
   const NEWID = '9900112233', OPP = 'sync_opp_e2e', plies = tpl.san.length;
