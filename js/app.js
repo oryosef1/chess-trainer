@@ -499,7 +499,7 @@ function vToday() {
   if (S.games.length) steps.push({ href: '#deck', t: 'Your missed positions', min: 15, short: 'Missed positions', s: dueP ? `${dueP} moments from your games. Find the better move.` : 'All done for today', count: dueP ? `${dueP} left` : '', done: dueP === 0 });
   const rq = refuteQueue(10).length, rf = dl.ref || 0;
   if (rq || rf) steps.push({ href: '#refute', t: 'Find his reply', min: 10, short: 'Find his reply', s: 'Your blunders, from his side: find how he punishes them.', count: `${Math.min(rf, 10)}/10`, done: rf >= 10 || !rq });
-  { const pd = dueItems('puz').length; if (pd) steps.push({ act: 'rev', t: 'Missed puzzles', min: 10, short: 'Missed puzzles', s: `${Math.min(pd, 20)} of the puzzles you missed, again. Find the move.`, count: `${pd} due`, done: false }); }
+  { const pd = dueItems('puz').length, mr = dl.missedRev || 0; if (pd || mr) steps.push({ act: 'rev', t: 'Missed puzzles', min: 10, short: 'Missed puzzles', s: `${Math.min(Math.max(pd, 1), 20)} of the puzzles you missed, again. Find the move.`, count: pd ? `${pd} due` : `${Math.min(mr, 20)}/20`, done: pd === 0 || mr >= 20 }); }
   if (v && !must.some(m => m.key === v.k)) steps.push({ act: 'vil', t: `Weak-spot puzzles: ${v.name}`, min: 20, short: 'Weak-spot puzzles', s: `${Math.max(0, 20 - pz)} puzzles on what you miss most: ${v.name.toLowerCase()}.`, count: `${Math.min(pz, 20)}/20`, done: pz >= 20 });
   // reviews first; then new lines, taking turns between the trees that still have some
   const TS = activeTrees(), dues = TS.map(T => treeDue(T).length);
@@ -2088,8 +2088,11 @@ function surpriseScan() {
     // only where the move he played there was clearly worse than the best (or the game ended): from the stored analysis of this game
     if (g.san[r.L + 1]) {
       const b = g.ev && g.ev[r.L + 1], a = g.ev && g.ev[r.L + 2];
-      if (!b || !a || !b.l || !a.l || !b.l.length || !a.l.length) continue; // no analysis to judge it by
-      if (winFor(b.l[0], g.color) - winFor(a.l[0], g.color) <= SUR_MARGIN) continue;
+      const hasA = a && a.l && a.l.length; // no analysis after his move: the game ended there, so the item is made
+      if (hasA) {
+        if (!b || !b.l || !b.l.length) continue; // no analysis to judge it by
+        if (winFor(b.l[0], g.color) - winFor(a.l[0], g.color) <= SUR_MARGIN) continue;
+      }
     }
     const item = { id, kind: 'sur', fen: c.fen(), his: plyLabel(r.L, r.played), book: r.book.split(' or ').map(m => plyLabel(r.L, m)).join(' or '), tree: treeKey(r.T), gameId: g.id, opp: g.opp, lastUci: g.uci[r.L], mine: g.san[r.L + 1] || null, due: localDate(), step: -1, reps: 0, lapses: 0 };
     S.deck[id] = item; store.put('deck', id, item).catch(() => {}); added++;
@@ -2184,7 +2187,7 @@ function surStep(list, i, right) {
     if (ok) return finish(true, uci);
     sfx.bad(); tries++;
     if ($('#show')) $('#show').disabled = true;
-    const why = await whyNotMove(item.fen, uci, me, best[0].w, true).catch(() => '');
+    const why = await whyNotMove(item.fen, uci, me, best[0].w, true, best[0].uci).catch(() => '');
     if (sid !== SID || done) return;
     if ($('#show')) $('#show').disabled = false;
     await board.set(item.fen, false); board.lastMove(item.lastUci);
@@ -2975,7 +2978,7 @@ async function drill({ title, themes, n = 10, showTheme, review = false, preset 
         const replay = P.seen.includes(p.id) || !!S.deck['z-' + p.id]; // read before markSeen: a puzzle seen before does not move the rating
         if (!replay) { P.rating = PZ.rate(P.rating, P.games, p.rating, ok); P.games++; }
         if (ok) P.solved++;
-        if (!review) daily().puzzles = (daily().puzzles || 0) + 1;
+        if (!review) daily().puzzles = (daily().puzzles || 0) + 1; else if (title === 'Puzzles you missed') daily().missedRev = (daily().missedRev || 0) + 1;
         if (focusKey) fzAdd(focusKey);
         markSeen(p.id);
         const id = 'z-' + p.id, it = S.deck[id];
@@ -4029,7 +4032,7 @@ function lessonFinish(L, right, total, extra = '') {
 // What is wrong with a move, in a sentence, if it is clearly bad (a near-miss gets no explanation,
 // so the exercise isn't given away). Returns '' when the move is fine or only slightly worse.
 const lossWords = n => n >= 9 ? 'a queen\'s worth of material' : n >= 5 ? 'a rook\'s worth' : n >= 3 ? 'a piece' : n >= 2 ? 'two pawns' : 'a pawn';
-async function whyNotMove(fen, uci, me, bestW = null, force = false) {
+async function whyNotMove(fen, uci, me, bestW = null, force = false, bestUci = null) {
   const c = new Chess(fen); let m;
   try { m = c.move({ from: uci.slice(0, 2), to: uci.slice(2, 4), promotion: uci[4] || 'q' }); } catch (e) { return ''; }
   if (c.isGameOver()) return '';
@@ -4040,6 +4043,7 @@ async function whyNotMove(fen, uci, me, bestW = null, force = false) {
   if (line.t === 'm' && w < 50) return `${m.san}? He has ${rs}, and it leads to mate.`;
   if (loss >= 1 && (w < 45 || (bestW != null && bestW - w >= 10))) return `${m.san}? He answers ${rs} and wins ${lossWords(loss)}.`;
   if (bestW != null && bestW - w >= 15) return `${m.san} is clearly weaker: he answers ${rs} and your position gets worse.`;
+  if (force && bestUci && bestW != null && bestW - w < 3) return `Close to the best, but ${uciToSan(fen, bestUci)} is better.`;
   if (force) return `${m.san} is not the best: he answers ${rs}${bestW != null ? `, and your chances fall from ${Math.round(bestW)}% to ${Math.round(w)}%` : ''}.`; // always one line, with the engine's reply
   return '';
 }

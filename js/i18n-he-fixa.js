@@ -14,6 +14,7 @@ export const HE_FIXA = {
   '⟦0⟧ is not it: you answer ⟦1⟧, and his chances fall from ⟦2⟧ to ⟦3⟧. Try once more.': '⟦0⟧ זה לא זה: אתה עונה ⟦1⟧, והסיכויים שלו יורדים מ־⟦2⟧ ל־⟦3⟧. נסה עוד פעם.',
   '⟦0⟧ is not it: it gives up most of what he had. Try once more.': '⟦0⟧ זה לא זה: זה מוותר על רוב מה שהיה לו. נסה עוד פעם.',
   'That is not his best move. Try once more.': 'זה לא המסע הטוב ביותר שלו. נסה עוד פעם.',
+  'Close to the best, but ⟦0⟧ is better. Try again.': 'קרוב לטוב ביותר, אבל ⟦0⟧ טוב יותר. נסה שוב.',
   '⟦0⟧ is not the best: he answers ⟦1⟧, and your chances fall from ⟦2⟧ to ⟦3⟧. Try again.': '⟦0⟧ זה לא הכי טוב: הוא עונה ⟦1⟧, והסיכויים שלך יורדים מ־⟦2⟧ ל־⟦3⟧. נסה שוב.',
 };
 // the review prompts: side to move and the kind of mistake, one sentence per combination
