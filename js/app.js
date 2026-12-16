@@ -3702,7 +3702,7 @@ async function bcTemptVerdict(g, it, fenAfter, me, sid) {
     if (sid !== SID) return null;
     if (res && res.l && res.l.length && res.l[0].pv && res.l[0].pv.length) { const w = winFor(res.l[0], me); if (w - best >= 10) out = { answer: res.l[0].pv[0], winAfter: w, fenT }; }
   }
-  if (!out) { const L = S.meta.bcNoTempt = Array.isArray(S.meta.bcNoTempt) ? S.meta.bcNoTempt : []; if (!L.includes(it.id)) { L.push(it.id); if (L.length > 600) L.shift(); saveMeta(); bcPoolNow().safe.delete(it.id); } }
+  if (!out) { const L = S.meta.bcNoTempt = Array.isArray(S.meta.bcNoTempt) ? S.meta.bcNoTempt : []; if (!L.includes(it.id)) { L.push(it.id); if (L.length > 600) L.shift(); saveMeta(); } }
   return out;
 }
 /* drill B: find every check and capture, then solve the puzzle */
