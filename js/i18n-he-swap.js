@@ -85,7 +85,7 @@ export const HE_SWAP = {
   'Count it as an attacker, even if it does not attack the square yet.': 'ספור אותו כתוקף, גם אם הוא עוד לא תוקף את המשבצת.',
   'A pinned defender does not defend': 'מגן נעוץ לא מגן',
   'A piece pinned to its ⟦0⟧ cannot take, unless it takes along the pin line.': 'כלי שנעוץ ל⟦0⟧ שלו לא יכול לאכול, אלא אם הוא אוכל לאורך קו הנעיצה.',
-  'A piece pinned to a bigger piece can take, but it loses more than it wins.': 'כלי שנעוץ לכלי גדול יותר יכול לאכול, אבל הוא מפסיד יותר ממה שהוא מרוויח.',
+  'A piece pinned to a bigger piece can take, but it may lose more than it wins.': 'כלי שנעוץ לכלי גדול יותר יכול לאכול, אבל הוא עלול להפסיד יותר ממה שהוא מרוויח.',
   'Remove the defender': 'להסיר את המגן',
   'Take, drive off or block the piece that guards the square first. Taking the guard is a swap too: count it.': 'קודם תאכל, תגרש או תחסום את הכלי ששומר על המשבצת. גם אכילת השומר היא החלפה: ספור אותה.',
   'An even trade is not free': 'החלפה שווה היא לא בחינם',

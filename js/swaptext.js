@@ -76,7 +76,7 @@ export const T = {
   idea2b: 'Count it as an attacker, even if it does not attack the square yet.',
   ideaTitle3: 'A pinned defender does not defend',
   idea3a: 'A piece pinned to its king cannot take, unless it takes along the pin line.',
-  idea3b: 'A piece pinned to a bigger piece can take, but it loses more than it wins.',
+  idea3b: 'A piece pinned to a bigger piece can take, but it may lose more than it wins.',
   ideaTitle4: 'Remove the defender',
   idea4a: 'Take, drive off or block the piece that guards the square first. Taking the guard is a swap too: count it.',
   ideaTitle5: 'An even trade is not free',
