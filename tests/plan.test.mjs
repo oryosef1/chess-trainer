@@ -109,11 +109,43 @@ test('what is done today stays in the block and the plan does not move', () => {
   assert.equal(by(b, 'openings').doneMin, 20);
 });
 
-test('the timer counts active time: a pause over 90 s stops counting', () => {
+test('the timer counts active time: a pause over 90 s stops counting (300 s for calculation and coach games)', () => {
   const t = makeTimer('puzzle', 0);
   t.touch(30e3); t.touch(60e3); t.touch(400e3);      // a 340 s gap counts as 90
   assert.equal(t.secs(400e3), 60 + 90);
   assert.equal(t.secs(1000e3), 60 + 90 + 90);
+  for (const k of ['calc', 'coach']) { const c = makeTimer(k, 0); c.touch(200e3); c.touch(900e3); assert.equal(c.secs(900e3), 200 + 300); }
+});
+
+test('must-dos are funded first, in any block: one in a late block at 1 hour gets time', () => {
+  const p = plan({ hours: 1, queues: full(), mustDos: [{ id: 'm', block: 'endgames', kind: 'endgame', n: 2 }] });
+  const e = by(p, 'endgames');
+  assert.ok(e.minutes >= 5 && e.entries[0].must && e.entries[0].planned >= 1, JSON.stringify(e));
+  assert.ok(sum(p) <= 60 + 1, `sum ${sum(p)}`);
+  assert.ok(by(p, 'openings').minutes < 45, 'the must-do came out of the openings time');
+});
+
+test('the 30-minute day with too many must-dos: 15 minutes in all, the rest overflow, none under 5 minutes', () => {
+  const must = [{ id: 'a', block: 'tactics', kind: 'puzzle', n: 8 }, { id: 'b', block: 'games', kind: 'position', n: 4 }, { id: 'c', block: 'endgames', kind: 'endgame', n: 1 }, { id: 'd', block: 'calc', kind: 'calc', n: 2 }];
+  const p = plan({ hours: 0.5, queues: full(), mustDos: must });
+  const es = p.blocks.flatMap(b => b.entries.filter(e => e.must));
+  const used = es.reduce((a, e) => a + e.minutes, 0);
+  assert.ok(used <= 15 + 1e-9, `must minutes ${used}`);
+  assert.ok(es.some(e => e.planned === 0 && e.over > 0), 'one does not fit: it shows as tomorrow');
+  for (const b of p.blocks) if (b.minutes) assert.ok(b.minutes >= 5, `${b.id} ${b.minutes}`);
+  const cards = by(p, 'openings').entries.filter(e => !e.must).reduce((a, e) => a + e.minutes, 0);
+  assert.ok(cards <= 15 + 1e-9);
+});
+
+test('a finished block has exactly the minutes done: no floor, and the freed time flows on', () => {
+  const q = full(); q.openings = [{ id: 'cards', kind: 'card', n: 0 }];
+  const p = plan({ hours: 5, queues: q, done: { openings: 300 } });
+  assert.equal(by(p, 'openings').minutes, 5);
+  const none = plan({ hours: 5, queues: q });
+  assert.equal(by(none, 'openings').minutes, 0);
+  assert.ok(by(p, 'tactics').minutes >= by(none, 'tactics').minutes - 5);
+  // a block fully done reaches its 100%: minutes <= done, so the bar can fill
+  assert.ok(300 / 60 >= by(p, 'openings').minutes);
 });
 
 // ---- Hebrew for Today: every sentence it can make has a static entry (js/i18n-he-plan.js), keys as js/i18n.js looks them up ----
@@ -130,7 +162,7 @@ test('Hebrew for the plan: every string keeps its placeholders and has Hebrew', 
 test('Hebrew for the plan: the sentences Today makes (as masked by i18n.js) all have Hebrew', () => {
   const made = ['Training today', '30 min', '1 hour', '6 hours', '0 of 300 min done', 'about 45 min', 'Keep going', '+23 tomorrow', 'Done: 12 of 40', '18 min done',
     'Break: 5 minutes. Stand up, drink water.', 'Your plan is lighter today: 40 minutes free.', 'Move cards: 90', 'Surprises: 2', 'New moves: 12', 'Calculation due: 3', 'Blunder checks: 4', 'Long puzzles',
-    'Missed puzzles: 36', 'Weak-spot puzzles: 20', 'Puzzles at your level', 'Review your last loss', 'Games to review: 9', 'Missed positions: 19', 'Find his reply: 30', 'Lessons due: 8', 'New lesson:',
+    'Missed puzzles: 36', 'Missed puzzles: done', 'You once had this won against', '. Win it now.', 'Weak-spot puzzles: 20', 'Puzzles at your level', 'Review your last loss', 'Games to review: 9', 'Missed positions: 19', 'Find his reply: 30', 'Lessons due: 8', 'New lesson:',
     'Endgames due: 6', 'New endgame:', 'A game against the coach, exam mode', 'Due reviews first: they fade fastest.', 'Hard thinking while your mind is fresh.', 'The puzzles you missed come back first.',
     'Learn from your own games while you remember them.', 'One idea, then positions to check it stuck.', 'Small skills that turn draws into wins.', 'Use it in a real game against the coach.',
     'A weak spot from your recent games comes first.', 'Review your last loss first, while you remember it.', '3 of your recent mistakes, then your game checklist.', 'First your 1 must-do.', 'First your 3 must-dos.',

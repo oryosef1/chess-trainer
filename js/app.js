@@ -533,13 +533,13 @@ function vToday() {
   const learnable = TS.filter(t => treeNext(t)).sort((a, b) => (b.P.some(P => flagged.has(P.id) && !pieceItem(P)) ? 1 : 0) - (a.P.some(P => flagged.has(P.id) && !pieceItem(P)) ? 1 : 0));
   const newC = dl.newMoves || 0, newLeft = newMovesLeft();
   const newT = learnable.length ? learnable[Math.floor(newC / 8) % learnable.length] : null;
-  const sd = hasRep() ? surDue().length : 0;
+  const sd = surDue().length;
   const unrevGames = S.games.filter(g => !(unrev && g.id === unrev.id) && S.imported.has(g.id) && Date.now() - g.end * 1000 < 7 * DAY && !(S.reviews[g.id] && S.reviews[g.id].done))
     .sort((a, b) => (S.cls[a.id].score === 0 ? 0 : 1) - (S.cls[b.id].score === 0 ? 0 : 1));
   const rq = refuteQueue(30).length, pd = dueItems('puz').length;
   const lsD = lessonDue(), lsPick = lsD[0] || lessonNext(), egD = egDue(), egPick = egD[0] || egNext();
   const queues = {
-    openings: hasRep() ? [{ id: 'cards', kind: 'card', n: oD, act: 'cards' }, { id: 'sur', kind: 'card', n: sd, urgent: true, href: '#surprise' }, { id: 'new', kind: 'newmove', n: newT ? newLeft : 0, href: newT ? '#' + newT.route : '' }] : [],
+    openings: [...(hasRep() ? [{ id: 'cards', kind: 'card', n: oD, act: 'cards' }] : []), { id: 'sur', kind: 'card', n: sd, urgent: true, href: '#surprise' }, ...(hasRep() ? [{ id: 'new', kind: 'newmove', n: newT ? newLeft : 0, href: newT ? '#' + newT.route : '' }] : [])],
     calc: [{ id: 'calc', kind: 'calc', n: dueItems('calc').length, act: 'calc' }, { id: 'bc', kind: 'bc', n: bcDueCount(), act: 'calc' }, { id: 'calcnew', kind: 'calc', open: true, act: 'calc' }],
     tactics: [{ id: 'missed', kind: 'missed', n: pd, act: 'rev' }, { id: 'weak', kind: 'puzzle', n: v && !must.some(m => m.key === v.k) ? Math.max(0, 20 - pz) : 0, act: 'vil' }, { id: 'rating', kind: 'puzzle', open: true, act: 'puz' }],
     games: [{ id: 'loss', kind: 'review', n: unrev ? 1 : 0, urgent: true, first: true, href: unrev ? `#game-${unrev.rid}` : '' }, { id: 'games', kind: 'review', n: unrevGames.length, href: unrevGames[0] ? `#game-${unrevGames[0].rid}` : '' },
@@ -549,23 +549,28 @@ function vToday() {
     play: [{ id: 'coach', kind: 'coach', open: true, act: 'play' }],
   };
   const mustAll = must.map(x => { const [block, kind, mult] = MUST_AT[x.key.startsWith('op:') ? 'op' : x.key] || ['tactics', 'puzzle', 1], todo = Math.max(0, x.task.target - focusDone(x)); return { x, id: 'must:' + x.key, block, kind, mult, n: todo * mult, todo, act: 'fz:' + x.key, label: x.task.label }; });
-  const mustOpen = mustAll.filter(m => m.todo > 0), mustLeft = mustOpen.length;
+  const mustOpen = mustAll.filter(m => m.todo > 0);
   const PLAN = PL.plan({ hours, queues, pace, mustDos: mustOpen, done: dl.blockSecs || {} });
+  if (window.__ct) window.__ct.lastPlan = PLAN;   // dev only: the e2e reads it
+  // Rated games wait only for the must-dos Today offers (a must-do that did not fit shows as "tomorrow")
+  const mustLeft = PLAN.blocks.reduce((a, b) => a + b.entries.filter(e => e.must && e.planned > 0).length, 0);
   // ---- the rows
   const chip = (t, cls = '') => `<span${cls ? ` class="${cls}"` : ''}>${t}</span>`;
   const blockRows = PLAN.blocks.filter(b => b.minutes > 0).map(b => {
     const I = PLAN_INFO[b.id], secs = secsOf(b.id), items = (dl.blockItems || {})[b.id] || 0;
-    const n = id => { const e = b.entries.find(x => x.id === id); return e ? e.n : 0; };
+    // only what is planned is listed: an entry that got no time today shows as "tomorrow" in the count
+    const n = id => { const e = b.entries.find(x => x.id === id); return e && e.planned > 0 ? e.n : 0; };
+    const opn = id => { const e = b.entries.find(x => x.id === id); return !!e && e.open && e.minutes >= 5; };
     const sub = [];
     if (b.id === 'games' && n('loss')) sub.push(chip(`Review your last loss <span data-notr>· ${esc(unrev.opp)}</span>`, 'urg'));
-    for (const e of b.entries) if (e.must) sub.push(chip(esc(e.label), 'mustc'));
+    for (const e of b.entries) if (e.must && e.planned > 0) sub.push(chip(esc(e.label), 'mustc'));
     if (b.id === 'openings') { if (n('cards')) sub.push(chip(`Move cards: ${n('cards')}`)); if (n('sur')) sub.push(chip(`Surprises: ${n('sur')}`)); if (n('new')) sub.push(chip(`New moves: ${n('new')}`)); }
-    if (b.id === 'calc') { if (n('calc')) sub.push(chip(`Calculation due: ${n('calc')}`)); if (n('bc')) sub.push(chip(`Blunder checks: ${n('bc')}`)); sub.push(chip('Long puzzles')); }
-    if (b.id === 'tactics') { if (n('missed')) sub.push(chip(`Missed puzzles: ${n('missed')}`)); if (n('weak')) sub.push(chip(`Weak-spot puzzles: ${n('weak')}`)); sub.push(chip('Puzzles at your level')); }
+    if (b.id === 'calc') { if (n('calc')) sub.push(chip(`Calculation due: ${n('calc')}`)); if (n('bc')) sub.push(chip(`Blunder checks: ${n('bc')}`)); if (opn('calcnew')) sub.push(chip('Long puzzles')); }
+    if (b.id === 'tactics') { if (n('missed')) sub.push(chip(`Missed puzzles: ${n('missed')}`)); else if (!pd && (dl.missedRev || 0) > 0) sub.push(chip('Missed puzzles: done')); if (n('weak')) sub.push(chip(`Weak-spot puzzles: ${n('weak')}`)); if (opn('rating')) sub.push(chip('Puzzles at your level')); }
     if (b.id === 'games') { if (n('games')) sub.push(chip(`Games to review: ${n('games')}`)); if (n('pos')) sub.push(chip(`Missed positions: ${n('pos')}`)); if (n('reply')) sub.push(chip(`Find his reply: ${n('reply')}`)); }
     if (b.id === 'lesson') sub.push(lsD.length ? chip(`Lessons due: ${lsD.length}`) : chip(`New lesson: <span>${esc(lsPick.name)}</span>`));
     if (b.id === 'endgames') sub.push(egD.length ? chip(`Endgames due: ${egD.length}`) : chip(`New endgame: <span>${esc(egPick.name)}</span>`));
-    if (b.id === 'play') sub.push(chip('A game against the coach, exam mode'));
+    if (b.id === 'play' && opn('coach')) sub.push(chip('A game against the coach, exam mode'));
     const rawLeft = b.entries.reduce((a, e) => a + (e.open ? 0 : e.n), 0);
     const actionable = b.entries.some(e => e.open || e.planned > 0);
     const done = !actionable || secs >= b.minutes * 60, more = b.entries.some(e => e.open || e.n > 0);
@@ -573,12 +578,12 @@ function vToday() {
     if (secs >= 30 || items) prog.push(chip(`Done: ${items} of ${items + rawLeft}`));
     if (secs >= 30) prog.push(chip(`${Math.max(1, Math.round(secs / 60))} min done`));
     if (b.overflow) prog.push(chip(`+${b.overflow} tomorrow`, 'over'));
-    const hasMust = b.entries.some(e => e.must);
+    const hasMust = b.entries.some(e => e.must && e.planned > 0);
     return { blk: b.id, short: I.t, g: I.g, must: hasMust, urgent: b.entries.some(e => e.urgent && e.n > 0), sub, prog, minutes: b.minutes, secs, done, more, wait: false,
       why: hasMust ? 'A weak spot from your recent games comes first.' : b.id === 'games' && unrev ? 'Review your last loss first, while you remember it.' : I.why };
   });
   const extra = [];
-  if (boss) extra.push({ href: '#boss', short: 'Boss of the day', g: 'mine', s: `You once had this won against ${boss.g.opp}. Win it now.`, tagMin: 10, done: !!dl.bossDone });
+  if (boss) extra.push({ href: '#boss', short: 'Boss of the day', g: 'mine', sHtml: `You once had this won against <span data-notr>${esc(boss.g.opp)}</span><span>. Win it now.</span>`, s: 'You once had this won against someone. Win it now.', tagMin: 10, done: !!dl.bossDone });
   // after a loss: an hour's break before the next rated game (your games right after a loss go badly)
   // the game rules (3 rapid games a day, stop after 2 losses, an hour's break after a loss) are a choice per profile
   const RULES = gameRules();
@@ -600,7 +605,7 @@ function vToday() {
   const rowHtml = x => {
     const cls = `${x.done ? 'done' : ''} ${x === next ? 'now' : ''} ${x.must ? 'must' : ''} ${x.wait ? 'wait' : ''}`;
     const tag = x.blk ? (x.done && x.more ? 'Keep going' : minTxt(x.minutes)) : x.gameMin ? minTxt(x.gameMin) : minTxt(x.tagMin);
-    const sub = x.blk || x.mustDone ? x.sub.join('') : chip(esc(x.s)) + (x.count ? chip(esc(x.count)) : '');
+    const sub = x.blk || x.mustDone ? x.sub.join('') : chip(x.sHtml || esc(x.s)) + (x.count ? chip(esc(x.count)) : '');
     const body = `<span class="pb"><span class="pt"><b>${esc(x.short)}</b>${x.must && !x.done ? '<span class="musttag">Must</span>' : ''}</span>${sub ? `<span class="sub">${sub}</span>` : ''}${x.prog && x.prog.length ? `<span class="prog">${x.prog.join('')}</span>` : ''}</span><span class="tag">${tag}</span>`;
     return wrap(x, check(x) + body, cls);
   };
@@ -616,7 +621,7 @@ function vToday() {
   ${next ? `<section class="hero next ${next.urgent ? 'urgent' : ''}" style="--c:${GC[next.g]}">
     <div class="eyebrow"><span>Next</span><span>${planMin ? `${doneMin} of ${planMin} min done` : `${doneN} of ${steps.length} done`}</span></div>
     <div class="progress plan-bar" aria-hidden="true"><i style="width:${planMin ? Math.min(100, Math.round(doneMin / planMin * 100)) : 0}%"></i></div>
-    <div class="nx">${ic(GI[next.g], GC[next.g], 'big')}<div><h2>${esc(next.short)}${next.must ? ' <span class="musttag">Must</span>' : ''}</h2><p>${esc(next.why || next.s)}</p>${next.blk ? `<p class="soft nxmin">${minTxt(next.minutes)}</p>` : ''}</div></div>
+    <div class="nx">${ic(GI[next.g], GC[next.g], 'big')}<div><h2>${esc(next.short)}${next.must ? ' <span class="musttag">Must</span>' : ''}</h2><p>${next.sHtml || esc(next.why || next.s)}</p>${next.blk ? `<p class="soft nxmin">${minTxt(next.minutes)}</p>` : ''}</div></div>
     ${next.href ? `<a href="${next.href}" tabindex="-1"><button type="button">Start</button></a>` : `<button type="button" data-blk="${next.blk}">Start</button>`}</section>`
     : open.length ? `<section class="hero next"><div class="eyebrow"><span>Training done</span></div><h2>Rated games: wait a little</h2><p>${esc(open[0].s)}</p></section>`
     : `<section class="hero next"><div class="eyebrow"><span>All ${steps.length} done</span></div><h2>Today's plan is complete</h2><p>Anything more is a bonus. Pick something in Train.</p></section>`}
@@ -639,7 +644,7 @@ function vToday() {
     const a = e.act;
     if (a.startsWith('fz:')) { const x = must.find(m => 'fz:' + m.key === a); if (x) x.task.start(); return; }
     if (a === 'cards') return reviewMoves();
-    if (a === 'vil') return drill({ title: v.name, themes: PZ.VILLAIN_THEMES[v.k], n: Math.min(10, left(20, pz)), showTheme: false });
+    if (a === 'vil') return drill({ title: v.name, themes: PZ.VILLAIN_THEMES[v.k], n: left(20, pz), showTheme: false });
     if (a === 'rev') return drill({ title: 'Puzzles you missed', review: true, showTheme: false });
     if (a === 'puz') return drill({ title: 'Mixed puzzles', themes: null, n: 10, showTheme: false });
     if (a === 'calc') return calcSession(5);
@@ -2270,6 +2275,7 @@ function convertCandidates() {
   return out.sort((a, b) => (b.lost - a.lost) || b.g.end - a.g.end);
 }
 function vConvert() {
+  paceStart('position', 0);
   const list = convertCandidates(), won = new Set(S.meta.converted || []);
   const n = list.filter(x => won.has(x.id)).length;
   view.innerHTML = `${topbar('Win the won position', { sub: `${n} of ${list.length} won`, close: 'tr-mine' })}
@@ -2762,6 +2768,7 @@ function rookPlay(all, i) {
 /* ---- Puzzle Rush: 3 minutes, 5 minutes, or Survival (three mistakes and you're out) ---- */
 const RUSH_MODES = { r3: { name: '3 minutes', secs: 180 }, r5: { name: '5 minutes', secs: 300 }, surv: { name: 'Survival', secs: 0 } };
 function vRush() {
+  paceStart('puzzle', 0);   // a run counts as time in Tactics (no pace sample)
   const R = S.meta.rush || {};
   view.innerHTML = `${topbar('Puzzle Rush', { sub: 'Solve as many as you can', close: 'tr-tactics' })}
     <section class="hero" style="margin-top:8px"><h2>Puzzle Rush</h2><p>Puzzles start easy and get harder with every one you solve. Three mistakes and the run is over. Your misses come back later as reviews.</p></section>

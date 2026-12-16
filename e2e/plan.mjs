@@ -37,7 +37,6 @@ export async function plan({ url, browser }) {
     await page.waitForTimeout(500);
     await page.evaluate(() => { location.hash = 'today'; }); await page.waitForTimeout(1500);
     errs.clear();
-    const ign = opponentNames(); if (setup.opp) ign.push(String(setup.opp).toLowerCase());
 
     for (const h of [5, 0.5]) {
       await click(page, h);
@@ -56,7 +55,8 @@ export async function plan({ url, browser }) {
         check(`${dev} 5h: the blocks are in order (${blocks})`, blocks.every((b, i) => i === 0 || order.indexOf(b) > order.indexOf(blocks[i - 1])));
         const mins = R.filter(r => r.blk).map(r => Number((r.tag.match(/\d+/) || [0])[0])), total = mins.reduce((a, b) => a + b, 0);
         console.log(`   blocks: ${R.filter(r => r.blk).map((r, i) => r.blk + ' ' + mins[i]).join(', ')}  = ${total} min` + (await page.$('.lighter') ? '  (a lighter day)' : ''));
-        check(`${dev} 5h: the blocks add up to a day of at most 5 hours (${total})`, total <= 315 && total >= 15);
+        const lp = await page.evaluate(() => __ct.lastPlan.blocks.reduce((a, b) => a + b.minutes, 0) + __ct.lastPlan.free);
+        check(`${dev} 5h: the plan (minutes + free) is 300 +- 15 (${lp}); the shown tags add to ${total}`, Math.abs(lp - 300) <= 15 && total >= 285 && total <= 315);
         check(`${dev} 5h: breaks between blocks`, await page.$$eval('.plan .brk', b => b.length) >= Math.max(0, mins.length - 1) - 0);
         await page.evaluate(() => window.scrollTo(0, 0));
         if (!phone && lang === 'en') await full(page, 'plan-5h');
@@ -66,14 +66,16 @@ export async function plan({ url, browser }) {
         const blk = R.filter(r => r.blk);
         const ok = blk.every(r => r.blk === 'openings' || r.sub.some(s => s.must));
         check(`${dev} 30m: only Openings and must-do blocks (${blk.map(r => r.blk)})`, ok, JSON.stringify(blk.map(r => [r.blk, r.sub.map(s => s.must)])));
-        const mins = blk.map(r => Number((r.tag.match(/\d+/) || [0])[0]));
-        check(`${dev} 30m: the plan is about half an hour (${mins.join('+')})`, mins.reduce((a, b) => a + b, 0) <= 35);
+        const lp = await page.evaluate(() => __ct.lastPlan.blocks.map(b => ({ id: b.id, minutes: b.minutes, cards: b.entries.filter(e => !e.must).reduce((a, e) => a + e.minutes, 0), must: b.entries.filter(e => e.must).reduce((a, e) => a + e.minutes, 0) })));
+        const cards = lp.reduce((a, b) => a + b.cards, 0), mustMin = lp.reduce((a, b) => a + b.must, 0);
+        check(`${dev} 30m: Openings <= 15 min (${cards}) and must-dos <= 15 min in all (${mustMin})`, cards <= 15 + 1e-9 && mustMin <= 15 + 1e-9);
+        check(`${dev} 30m: only the openings block has non-must time; no shown block under 5 min`, lp.every(b => (b.id === 'openings' || b.cards === 0) && (b.minutes === 0 || b.minutes >= 5)), JSON.stringify(lp));
         if (!phone && lang === 'en') await full(page, 'plan-30m');
         if (phone && lang === 'he') await full(page, 'plan-30m-he');
       }
       if (phone) { const s = await noHorizontalScroll(page); check(`${dev} ${tag}: no horizontal scroll`, s.ok, JSON.stringify(s)); }
       if (lang === 'he') {
-        const left = (await visibleEnglish(page, ign)).filter((s, i, a) => a.indexOf(s) === i);
+        const left = (await visibleEnglish(page, [])).filter((s, i, a) => a.indexOf(s) === i);
         check(`${dev} ${tag}: the Hebrew sweep finds no English sentence (${left.length})`, left.length === 0, left.slice(0, 6).join(' | '));
       }
       check(`${dev} ${tag}: no console errors`, errs.list.length === 0, errs.list.slice(0, 3).join(' | '));
@@ -88,7 +90,15 @@ export async function plan({ url, browser }) {
         return { secs: dl.blockSecs.openings - before, items: dl.blockItems.openings, pace: __ct.S.meta.pace || {} };
       });
       check('pace: a session adds its seconds and items to its block', r.secs >= 2 && r.items === 3, JSON.stringify(r));
-      check('pace: a sample far from the usual pace is ignored', r.pace.card === undefined, JSON.stringify(r.pace));
+      check('pace: a sample far from the usual pace is ignored (0.7 s an item against a usual 20)', r.pace.card === undefined, JSON.stringify(r.pace));
+      const inb = await page.evaluate(async () => {
+        const { paceStart, paceStop, S } = __ct; S.meta.pace = { card: 20 };
+        paceStart('card', 1); await new Promise(r => setTimeout(r, 3500)); paceStop(1);
+        const a = S.meta.pace.card;
+        paceStart('card', 100); await new Promise(r => setTimeout(r, 2000)); paceStop();
+        return { a, b: S.meta.pace.card };
+      });
+      check('pace: a sample inside the band (3.5 s an item) moves the pace, one outside (0.02 s) does not', inb.a > 15 && inb.a < 20 && inb.b === inb.a, JSON.stringify(inb));
       await page.evaluate(() => { __ct.S.meta.pace = { card: 20 }; const dl = __ct.daily(); dl.blockSecs = { openings: 3000 }; location.hash = 'today'; });
       await page.waitForTimeout(800); await page.evaluate(() => { location.hash = 'train'; }); await page.waitForTimeout(300); await page.evaluate(() => { location.hash = 'today'; }); await page.waitForTimeout(1000);
       const R = await rows(page);
