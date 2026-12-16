@@ -8,7 +8,7 @@ import { monthUrls, pickNew, analyseQuick, due as syncDue, relabelInChunks, spli
 import { T as RT, LABEL_EN } from './reviewtext.js';
 import { weekOf, weekAt, argOfKey, keyOfArg, weekGames, roastWeek, weekRows, labelsOf, labelsReady, compactLabels, primeLabels, dateText, MIN_GAMES, MOTIF } from './roast.js';
 import { stat as RSTAT } from './roasttext.js';
-import { classifyGame, recheckPlies, fensOf, goodMoves, uciToSan, pvToSan, winFor, resultScore, KINDS, nullMoveFen, PIECE_NAME, pvLoss, pvGain, evalText, attacksFrom, CLSV } from './core.js';
+import { classifyGame, recheckPlies, fensOf, goodMoves, uciToSan, pvToSan, winFor, resultScore, KINDS, nullMoveFen, PIECE_NAME, pvLoss, pvGain, evalText, attacksFrom, CLSV, wantGame } from './core.js';
 import { narrate, explain, explainBetter, lessBest } from './explain.js';
 import { PIECES } from './caro.js';
 import { WPIECES, WORDER } from './white.js';
@@ -47,6 +47,8 @@ const SEEDS = { oryosef2030: 'data/games-seed.json', 'bi-p': 'data/games-seed-bi
 let USER = '';
 // Opening repertoires that exist, by Chess.com username. Other profiles have none until one is built for them.
 const REP_OWNERS = [OWNER, 'bi-p'];
+// which games come in: 'rapid' (10 minutes and more) or 'blitz' (rapid and blitz from 3 minutes; never bullet). Import and the background sync both go through parsePgn.
+const gamesMode = () => (S.meta && S.meta.games) || (USER === 'bi-p' ? 'blitz' : 'rapid');
 const hasRep = () => REP_OWNERS.includes(USER);
 const DAY = 86400000;
 const $ = s => document.querySelector(s);
@@ -54,6 +56,7 @@ const view = $('#view');
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const localDate = (t = Date.now()) => { const d = new Date(t); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
 const addDays = (dateStr, n) => { const [y, m, d] = dateStr.split('-').map(Number); return localDate(new Date(y, m - 1, d + n).getTime()); };
+const blitzOf = g => { const b = parseInt(g.tc, 10); return b > 0 && b < 600; };
 const fmtTc = tc => { const [b, i] = String(tc).split('+'); return +b ? `${Math.round(+b / 60)}+${i || 0}` : String(tc); };
 const shortDate = t => new Date(t).toLocaleDateString(undefined, { day: 'numeric', month: 'short' });
 const mmss = s => { s = Math.round(s); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; };
@@ -542,7 +545,7 @@ let holding = false;
 function holdEngine() { if (!holding) { holding = true; engine.hold(); } }
 function releaseEngine() { if (holding) { holding = false; engine.release(); } }
 const LEAVERS = new Set(); // things a screen undoes when it is left (a key listener)
-function cleanup() { SID++; for (const f of LEAVERS) f(); LEAVERS.clear(); S.guard = null; releaseEngine(); const lb = document.getElementById('leavebar'); if (lb) lb.remove(); engine.cancelAll(); if (board) { board.destroy(); board = null; } }
+function cleanup() { if (rvKeyH) { document.removeEventListener('keydown', rvKeyH); rvKeyH = null; } SID++; for (const f of LEAVERS) f(); LEAVERS.clear(); S.guard = null; releaseEngine(); const lb = document.getElementById('leavebar'); if (lb) lb.remove(); engine.cancelAll(); if (board) { board.destroy(); board = null; } }
 const NEW_FEATURES = ['surprise', 'refute', 'convert', 'rush', 'vision', 'blind', 'spar', 'models', 'dtree', 'trades', 'rookend', 'dragon', 'grtree'];
 function route() {
   inSession = null; paceStop(0);
@@ -559,7 +562,7 @@ function route() {
   if (NEW_FEATURES.includes(name) && !(S.meta.seenFeat || []).includes(name)) { S.meta.seenFeat = [...(S.meta.seenFeat || []), name]; saveMeta(); }
   const views = { roast: vRoast, analysis: vAnalysis, lessons: vLessons, lesson: vLesson, caroline: vCaroLine, spar: vSpar, vision: vVision, blind: vBlind, week: vWeek, bcdrill: vBcDrill, swapdrill: vSwapDrill, pundrill: vPunDrill, bforce: vBForce, rush: vRush, rookend: vRookEnd, models: vModels, model: vModel, dtree: vDTree, dline: vWhiteLine, dragon: () => vTree(TREES.dragon), dragonline: vWhiteLine, grtree: () => vTree(TREES.gr), grline: vWhiteLine, trades: vTrades, refute: vRefute, convert: vConvert, whiteline: vWhiteLine, white: vWhite, play: vPlay, endgames: vEndgames, eg: vEg, calc: (id) => calcSession(5, id || null), me: vProgress, settings: vSettings, surprise: vSurprise, scout: vScout, warmup: vWarmup, tactics: vTrain, tr: vGroup, openings: vOpenings, patterns: vPatterns, today: vToday, intro: vIntro, games: vGames, game: vGame, fix: vFix, train: vTrain, deck: vDeck, boss: vBoss, caro: vCaro, villains: vVillains, trophies: vTrophies, progress: vProgress, import: vImport };
   if (!hasRep() && ['caro', 'white', 'dtree', 'caroline', 'whiteline', 'dline', 'dragon', 'dragonline', 'grtree', 'grline', 'spar', 'surprise'].includes(name)) vNoRep();
-  else if (['dragon', 'dragonline', 'grtree', 'grline', 'dtree', 'dline'].includes(name) && TREES[name.startsWith('dragon') ? 'dragon' : name.startsWith('gr') ? 'gr' : 'd'].off) go('openings');
+  else if (['caro', 'caroline', 'dragon', 'dragonline', 'grtree', 'grline', 'dtree', 'dline'].includes(name) && TREES[name.startsWith('dragon') ? 'dragon' : name.startsWith('gr') ? 'gr' : name.startsWith('caro') ? 'caro' : 'd'].off) go('openings');
   else (views[name] || vToday)(...args);
   window.scrollTo(0, 0);
   roastCheck();
@@ -869,7 +872,7 @@ function vGames() {
     return `<section class="card"><h2>${dayName(G.d)} · ${pts} of ${G.gs.length}</h2><div class="list">${G.gs.map(g => {
       const c = S.cls[g.id], r = c.score === 1 ? 'win' : c.score === 0 ? 'loss' : '';
       const rev = S.reviews[g.id] && S.reviews[g.id].done;
-      return `<a class="item" href="#game-${g.rid}"><span class="res ${r}">${r === 'win' ? 'W' : r === 'loss' ? 'L' : 'D'}</span><span><b>${esc(g.opp)}</b>${r === 'loss' && !rev && S.imported.has(g.id) ? ' <span class="tag loss">Review</span>' : ''} <small>${esc(g.oppElo)}</small><br><small>${g.color === 'w' ? 'White' : 'Black'} · ${nBl(g) ? `${nBl(g)} blunder${nBl(g) === 1 ? '' : 's'}` : 'no blunders'}${rev ? ' · reviewed' : ''}</small></span></a>`;
+      return `<a class="item" href="#game-${g.rid}"><span class="res ${r}">${r === 'win' ? 'W' : r === 'loss' ? 'L' : 'D'}</span><span><b>${esc(g.opp)}</b>${r === 'loss' && !rev && S.imported.has(g.id) ? ' <span class="tag loss">Review</span>' : ''} <small>${esc(g.oppElo)}</small><br><small>${g.color === 'w' ? 'White' : 'Black'}${blitzOf(g) ? ` · <span>Blitz</span> <span data-notr>${esc(fmtTc(g.tc))}</span>` : ''} · ${nBl(g) ? `${nBl(g)} blunder${nBl(g) === 1 ? '' : 's'}` : 'no blunders'}${rev ? ' · reviewed' : ''}</small></span></a>`;
     }).join('')}</div></section>`;
   }).join('')}</div>
   ${S.games.filter(keep).length > 150 ? '<p class="note">Showing your newest 150 games.</p>' : ''}`;
@@ -878,6 +881,7 @@ function vGames() {
 
 /* ---- the review (docs/specs/2026-12-16-game-review.md, lane R): the summary of a game, then the game move by move ---- */
 let rvRO = null; // watches the board, so the badge follows its size
+let rvKeyH = null; // the Home/End listener of the open review (one at a time)
 const RV_RETRY = ['inaccuracy', 'mistake', 'miss', 'blunder'], RV_ARROW = ['good', 'inaccuracy', 'mistake', 'miss', 'blunder'];
 function vGame(rid, plyArg) {
   const g = S.byRid[rid]; if (!g) return go('games');
@@ -888,8 +892,10 @@ function vGame(rid, plyArg) {
   const track = S.imported.has(id); // only the games he imported count as reviewed (and give XP)
   if (track && !rev.done) paceStart('review', 1);
   if (rvRO) { rvRO.disconnect(); rvRO = null; }
+  let seenT = null, dragging = false;
   let LB = [], WP = [], cur = 0, mode = 'load', tok = 0, retry = null, lineOn = false, filt = null, deepMsg = '', moreOpen = false;
-  const resume = S.gamePly && S.gamePly.rid === rid ? S.gamePly.ply : plyArg != null && plyArg !== '' ? +plyArg : null; S.gamePly = null;
+  const deep = /^\d+$/.test(String(plyArg ?? '')) && +plyArg >= 0 && +plyArg <= N ? +plyArg : null; // a deep link out of range opens the summary
+  const resume = S.gamePly && S.gamePly.rid === rid ? S.gamePly.ply : deep; S.gamePly = null;
   const clampI = i => Math.max(0, Math.min(N, i));
   const lbIcon = (l, cls = '') => `<i class="lb ${cls}" style="--c:${LABEL_COLOR[l]}" aria-hidden="true">${LABEL_SYM[l]}</i>`;
   const moveLabel = p => `${Math.floor(p / 2) + 1}${p % 2 ? '...' : '.'} ${g.san[p]}`;
@@ -916,10 +922,10 @@ function vGame(rid, plyArg) {
     const el = $('#rv-graph'); if (!el) return;
     const at = e => { const r = el.getBoundingClientRect(); return clampI(Math.round((e.clientX - r.left) / Math.max(1, r.width) * N)); };
     let down = false, last = -1;
-    el.addEventListener('pointerdown', e => { down = true; try { el.setPointerCapture(e.pointerId); } catch (err) { /* synthetic */ } last = at(e); gcursor(last); if (mode === 'step') showPos(last, false); });
+    el.addEventListener('pointerdown', e => { down = true; dragging = true; try { el.setPointerCapture(e.pointerId); } catch (err) { /* synthetic */ } last = at(e); gcursor(last); if (mode === 'step') showPos(last, false); });
     el.addEventListener('pointermove', e => { if (!down) return; const i = at(e); if (i === last) return; last = i; gcursor(i); if (mode === 'step') showPos(i, false); });
-    const up = e => { if (!down) return; down = false; if (mode === 'sum') renderStep(at(e)); else showPos(at(e), false); };
-    el.addEventListener('pointerup', up); el.addEventListener('pointercancel', () => { down = false; });
+    const up = e => { if (!down) return; down = false; dragging = false; if (mode === 'sum') renderStep(at(e)); else showPos(at(e), false); };
+    el.addEventListener('pointerup', up); el.addEventListener('pointercancel', () => { down = false; dragging = false; });
   }
 
   /* ----- the summary ----- */
@@ -937,6 +943,7 @@ function vGame(rid, plyArg) {
     if (board) { board.destroy(); board = null; }
     const ct = labelCounts(g, { labels: LB }), ac = accuracy(g, { labels: LB }), open = openingName(g, S.openings);
     const accN = x => x == null ? '–' : x.toFixed(1);
+    const blLine = c0 => { const n = nBl(g), b = c0.blunder, m = LB.filter(e => e.color === me && e.label === 'miss' && e.loss >= 20).length; return !n ? 'No blunders.' : n === b ? `Blunders: ${n}.` : RT.blSplit(n, b, m); };
     const km = keyMoments(g, LB), ev = c.events.slice().sort((a, b) => a.ply - b.ply);
     const cr = caroMatch(g);
     const op = cr ? `<div class="helpbox ${cr.who === 'me' ? 'warn' : ''}"><p><b><span>${esc(cr.T.name)}</span>: <span>${esc(cr.who === 'end' ? cr.P.name : (cr.P.group || cr.P.name).replace('The start, and the', 'the'))}</span></b></p><p>${cr.who === 'end' ? 'You followed your line to its end.' : cr.who === 'me' ? `You left your line here: ${esc(plyLabel(cr.L, cr.played))} (your line: ${esc(plyLabel(cr.L, cr.book))}).${pieceItem(cr.P) ? " That move is back in your reviews today." : ''}` : `He left your line with ${esc(plyLabel(cr.L, cr.played))}: a move your tree doesn't cover yet.`}</p><p><a href="#${cr.T.line}-${cr.P.id}">Open the line</a></p></div>` : '';
@@ -950,7 +957,7 @@ function vGame(rid, plyArg) {
         <div class="rvacc"><div><b>${accN(ac.me)}</b><small>${esc(RT.you)}</small></div><div><b>${accN(ac.opp)}</b><small>${esc(RT.him)}</small></div></div>
         <p class="note rvaccn"><span>${esc(RT.accuracy)}</span>. <span>${esc(RT.accuracyHelp)}</span></p>
         <table id="rv-table" class="rvtab"><thead><tr><th></th><th>${esc(RT.you)}</th><th>${esc(RT.him)}</th></tr></thead><tbody>${TABLE.map(l => `<tr><td><span class="rvl">${lbIcon(l)} <span>${esc(LABEL_EN[l])}</span></span></td><td>${cell(l, 'me')}</td><td>${cell(l, 'opp')}</td></tr>`).join('')}</tbody></table>
-        <p class="soft" id="rv-bl">${nBl(g) ? `Blunders: ${nBl(g)}.` : 'No blunders.'}</p>
+        <p class="soft" id="rv-bl">${blLine(ct)}</p>
         <div id="rv-graph" class="rvgraph" role="img" aria-label="White's winning chances"></div><p class="note">${esc(RT.graphHint)}</p>
         ${op}
         ${turn ? `<button type="button" class="item" id="turnpt" style="margin:12px 0 0">${ic('crown', 'var(--acc)')}<span><b>Replay the turning point</b><br><small>Move ${turn.moveNo}: you were ${standWord(turn.wb)}. Play it again against the engine.</small></span></button>` : ''}
@@ -968,7 +975,7 @@ function vGame(rid, plyArg) {
     if ($('#turnpt')) $('#turnpt').onclick = () => renderStep(turn.ply).then(playOn);
     $('#playhere').onclick = () => renderStep(N).then(playOn);
     $('#analyze').onclick = () => openAnalysis(fens[N], me, 'game-' + rid);
-    if (track && !rev.sum) { rev.sum = true; checkDone(true); } else checkDone();
+    if (track && !rev.sum && !g.pending && LB.some(e => e.color === me && e.label)) { rev.sum = true; checkDone(true); } else checkDone(); // a game with no analysed move of his is not reviewed by opening it
     window.scrollTo(0, 0);
   }
 
@@ -1056,17 +1063,23 @@ function vGame(rid, plyArg) {
   function renderBar() {
     const L = cur > 0 ? LB[cur - 1] : null, busy = !!retry || lineOn;
     const nx = keyPlies().find(p => p + 1 > cur);
-    const bn = $('#rv-next'); if (bn) { bn.disabled = nx == null || !!retry; bn.textContent = nx == null ? RT.noMoreKey : RT.nextKey; }
+    const bn = $('#rv-next'); if (bn) { bn.hidden = nx == null; bn.disabled = !!retry; bn.textContent = RT.nextKey; }
     const rb = $('#rv-retry'); if (rb) rb.hidden = !(L && L.color === me && RV_RETRY.includes(L.label) && !retry);
     const lb = $('#rv-line'); if (lb) lb.hidden = !(cur > 0 && g.ev[cur - 1] && g.ev[cur - 1].l.length) || !!retry;
     for (const k of ['first', 'prev', 'nextm', 'last']) { const b = $('#' + k); if (b) b.disabled = busy; }
     const fc = $('#rv-filter'); if (fc) { fc.hidden = !filt; if (filt) { const k = filt.plies.indexOf(cur - 1); fc.innerHTML = `<span>${esc(LABEL_EN[filt.label])}</span> <span>${k >= 0 ? esc(RT.of(k + 1, filt.plies.length)) : ''}</span> <span aria-hidden="true">×</span>`; } }
   }
+  // a key-moment ply counts as read only when its coach has stayed on a settled position for 1.5 s: no drag, no quick taps or held keys
   function markSeen() {
+    clearTimeout(seenT); seenT = null;
     if (!track || cur < 1) return;
     const L = LB[cur - 1]; if (!L || !L.label || L.color !== me || !OWN_BAD.includes(L.label)) return;
-    const seen = rev.seen || (rev.seen = []);
-    if (!seen.includes(cur - 1)) { seen.push(cur - 1); checkDone(true); }
+    const at = cur, t0 = tok;
+    seenT = setTimeout(() => {
+      if (sid !== SID || mode !== 'step' || cur !== at || tok !== t0 || dragging || retry || lineOn) return;
+      const seen = rev.seen || (rev.seen = []);
+      if (!seen.includes(at - 1)) { seen.push(at - 1); checkDone(true); }
+    }, 1500);
   }
   function decorate() {
     setEval(); updateInfo(); renderMoves(); renderCoach(); renderBar(); paintLayer(); paintGraph(); markSeen();
@@ -1113,7 +1126,7 @@ function vGame(rid, plyArg) {
     bd.addEventListener('pointerdown', e => { sx = e.clientX; sy = e.clientY; });
     bd.addEventListener('pointerup', e => {
       if (sx == null) return; const dx = e.clientX - sx, dy = e.clientY - sy; sx = null;
-      if (board && board.inputOn || Math.abs(dx) < 45 || Math.abs(dy) > 35) return;
+      if (retry || board && board.inputOn || Math.abs(dx) < 45 || Math.abs(dy) > 35) return;
       if (lineOn) { const b = $(dx < 0 ? '.demo .dn' : '.demo .dp'); if (b) b.click(); } else showPos(cur + (dx < 0 ? 1 : -1));
     });
     const my = ++tok; await board.set(fens[cur], false);
@@ -1186,11 +1199,12 @@ function vGame(rid, plyArg) {
 
   // Home and End (the arrow keys are the app's: they press the buttons under the board)
   const onKey = e => {
-    if (sid !== SID) return document.removeEventListener('keydown', onKey);
+    if (sid !== SID) { document.removeEventListener('keydown', onKey); return; }
     if (mode !== 'step' || retry || lineOn || /input|textarea/i.test((e.target && e.target.tagName) || '')) return;
     if (e.key === 'Home') { e.preventDefault(); showPos(0); } else if (e.key === 'End') { e.preventDefault(); showPos(N); }
   };
-  document.addEventListener('keydown', onKey);
+  if (rvKeyH) document.removeEventListener('keydown', rvKeyH);
+  rvKeyH = onKey; document.addEventListener('keydown', onKey);
 
   view.innerHTML = `${head()}<p class="soft" style="margin-top:12px">Loading…</p>`;
   loadOpenings().then(() => {
@@ -1918,9 +1932,10 @@ function vBoss() {
 
 /* ---- opening trees: the Caro-Kann (Black) and 1.e4 (White) ---- */
 const TREES = {
-  caro: { key: 'caro', name: 'Caro-Kann', sub: 'Your answer to 1.e4', P: PIECES, side: 'b', route: 'caro', line: 'caroline', you: 'Black', him: 'White', slot: 'e4' },
-  // a second answer to 1.e4, to try next to the Caro-Kann (2026-12-15); a game goes to the tree of Black's first reply
-  dragon: { key: 'dragon', name: 'Accelerated Dragon', sub: 'Your other answer to 1.e4: trying it out', P: DRPIECES, side: 'b', route: 'dragon', line: 'dragonline', you: 'Black', him: 'White', order: DRORDER, slot: 'e4' },
+  // Or's Caro-Kann tree is off: the Accelerated Dragon replaces it (Or, 2026-12-16: "it looks more comfy"). Bini's Scandinavian lives in this tree and is off too.
+  // Their progress (k-* markers, cards.caro, game notes) is kept, so turning it back on restores it.
+  caro: { key: 'caro', name: 'Caro-Kann', sub: 'Your answer to 1.e4', P: PIECES, side: 'b', route: 'caro', line: 'caroline', you: 'Black', him: 'White', slot: 'e4', off: true },
+  dragon: { key: 'dragon', name: 'Accelerated Dragon', sub: 'Your answer to 1.e4', P: DRPIECES, side: 'b', route: 'dragon', line: 'dragonline', you: 'Black', him: 'White', order: DRORDER, slot: 'e4' },
   white: { key: 'white', name: 'White with 1.e4', sub: 'Max Lange, Alapin, Advance', P: WPIECES, side: 'w', route: 'white', line: 'whiteline', you: 'White', him: 'Black', order: WORDER, slot: 'w' },
   // Or's Slav tree is off: the Grünfeld replaces it (Or, 2026-12-16: "grunfeld is meant to be instead of what i do now against d4").
   // His Slav progress (k-d-* markers, cards.d) is kept, so turning it back on restores it. Bini's d tree is switched on in applyRep.
@@ -1929,8 +1944,9 @@ const TREES = {
   gr: { key: 'gr', name: 'Grünfeld', sub: 'Your answer to 1.d4, 1.c4 and 1.Nf3', P: GPIECES, side: 'b', route: 'grtree', line: 'grline', you: 'Black', him: 'White', order: GORDER, slot: 'd' },
 };
 // the trees this profile has, in the order the Openings page shows them (a tree with .off is not this profile's)
+const DEV_CARO = typeof location !== 'undefined' && location.hostname === 'localhost' && /[?&]dev\b/.test(location.search) && /[?&]caro\b/.test(location.search);
 const activeTrees = () => ['white', 'caro', 'dragon', 'd', 'gr'].map(k => TREES[k]).filter(T => !T.off);
-const treeOf = P => activeTrees().find(T => T.P.includes(P)) || activeTrees().find(T => T.P.some(x => x.id === P.id)) || TREES.caro;
+const treeOf = P => activeTrees().find(T => T.P.includes(P)) || activeTrees().find(T => T.P.some(x => x.id === P.id)) || activeTrees().find(T => T.side === 'b');
 const pieceById = id => { for (const T of activeTrees()) { const P = T.P.find(x => x.id === id); if (P) return P; } return undefined; };
 // which tree a game belongs to: by side and first move, then (when two trees answer the same move) by Black's reply
 const slotOf = g => (g.color === 'w' ? (g.san[0] === 'e4' ? 'w' : null) : g.san[0] === 'e4' ? 'e4' : 'd');
@@ -1952,11 +1968,15 @@ function slotBook(slot) {
 }
 // Another player's repertoire: the same three slots (Black against 1.e4, White, Black against the rest) with his own lines.
 function applyRep() {
+  if (DEV_CARO) TREES.caro.off = false; // e2e only: tests of the Caro content ask for it with ?dev&caro
   const R = USER === 'bi-p' ? binifyRep({ WPIECES, WORDER }) : null;
   if (!R) return;
   for (const k of ['caro', 'white', 'd']) { Object.assign(TREES[k], R[k]); delete TREES[k].idx; }
   TREES.d.off = false; // Bini's own answer to 1.d4 (the Grünfeld) lives in his d tree
-  TREES.dragon.off = TREES.gr.off = true; // Or's trees
+  // Bini too has switched to the Accelerated Dragon against 1.e4 (Or, 2026-12-16): his Scandinavian tree is kept but off, like Or's Caro-Kann
+  TREES.caro.off = !DEV_CARO;
+  TREES.dragon.off = false;
+  TREES.gr.off = true; // Or's Grünfeld
   matchCache.clear();
 }
 const pieceItem = P => S.deck['k-' + P.id]; // the marker that a piece is learned; the schedule lives in the move cards
@@ -2185,7 +2205,7 @@ const sanLine = (sans, from = new Chess()) => { const c = from; const u = []; fo
 const vWhiteLine = (...parts) => vCaroLine(...parts);
 const vDTree = () => vTree(TREES.d);
 function vCaroLine(...parts) {
-  const P0 = pieceById(parts.join('-')); if (!P0) return go('caro');
+  const P0 = pieceById(parts.join('-')); if (!P0) return go('openings');
   const T = treeOf(P0);
   // if the earlier part of this line isn't learned yet, teach every move from move 1 (the quiz stays where it was)
   const P = { ...P0, why: fullWhy(P0), qFrom: P0.from, from: treeUnlocked(T, P0) ? P0.from : 0 };
@@ -3730,10 +3750,12 @@ function clockStats() {
     for (const n of [20, 30, 40]) if (g.clk.length > ply(n)) left[n].push(g.clk[ply(n)]);
     if (/time/i.test(g.term || '') && S.cls[g.id].score === 0) timeLoss++;
   }
+  // the limits for 'moved fast' and 'low clock' are those of a 10-minute game, shorter for blitz (3+0: 3 s and 36 s)
+  const fastS = Math.min(10, base / 60), lowS = Math.min(120, base / 5);
   const bl = []; for (const g of gs) for (const e of S.cls[g.id].events) if (e.sev === 'blunder' && e.spent != null) bl.push(e);
   return { tc: tc[0], base, inc: incr, n: gs.length, open: med(open), left20: med(left[20]), left30: med(left[30]), left40: med(left[40]),
-    blFast: bl.filter(e => e.spent < 10).length, blMid: bl.filter(e => e.spent >= 10 && e.spent < 30).length, blSlow: bl.filter(e => e.spent >= 30).length,
-    blLow: bl.filter(e => e.clk < 120).length, bl: bl.length, timeLoss };
+    blFast: bl.filter(e => e.spent < fastS).length, blMid: bl.filter(e => e.spent >= fastS && e.spent < 3 * fastS).length, blSlow: bl.filter(e => e.spent >= 3 * fastS).length,
+    blLow: bl.filter(e => e.clk < lowS).length, bl: bl.length, timeLoss };
 }
 function clockCard() {
   const s = clockStats(); if (!s || s.n < 5) return '';
@@ -5297,13 +5319,20 @@ function coachGame({ color, mode, routine = false, clock = null, resume = null }
     async function answer(sq) {
       if (done) return; done = true; off();
       const r = await replyP; if (gone()) return;
-      let danger = null, line = null;
+      let danger = null, line = null, dangerLine = null;
       if (r && r.l.length) {
         const top = r.l[0]; line = top;
         const c = new Chess(after);
         if (top.t === 'm' && winFor(top, color) < 50) { for (const row of c.board()) for (const p of row) if (p && p.type === 'k' && p.color === color) danger = p.square; }
         else if (pvLoss(after, top.pv, color).loss >= 1) {
-          for (const u of top.pv.slice(0, 6)) { let m; try { m = c.move({ from: u.slice(0, 2), to: u.slice(2, 4), promotion: u[4] || 'q' }); } catch (e) { break; } if (m.color !== color && m.captured) { danger = m.to; break; } }
+          // his capture within his first two moves of the line, of a piece of yours that stands there NOW (not one that moves there later
+          // in the line: "your pawn on a5" when the pawn is still on a6 made no sense)
+          const sans = [];
+          for (const u of top.pv.slice(0, 3)) {
+            let m; try { m = c.move({ from: u.slice(0, 2), to: u.slice(2, 4), promotion: u[4] || 'q' }); } catch (e) { break; }
+            sans.push(m.san);
+            if (m.color !== color && m.captured) { const p = pieceOn(after, m.to); if (p && p.color === color) { danger = m.to; dangerLine = sans.slice(); } break; }
+          }
         }
       }
       checks++;
@@ -5315,9 +5344,11 @@ function coachGame({ color, mode, routine = false, clock = null, resume = null }
         resignBar(); busy = false; return commit(uci, san, mv, true, r);
       }
       board.arrow(line.pv[0], 'bad'); board.mark(danger, 'hint');
-      const what = line.t === 'm' ? 'it leads to mate' : `he wins your ${PIECE_NAME[pieceOn(after, danger) ? pieceOn(after, danger).type : 'p'] || 'piece'} on ${danger}`;
-      if (right) { sfx.good(); say(`Right: after ${san}, ${reply} and ${what}. Still want it?`, 'warn'); }
-      else { sfx.bad(); say(`Careful: after ${san}, ${reply} and ${what}.`, 'bad'); }
+      const piece = PIECE_NAME[pieceOn(after, danger).type] || 'piece';
+      const what = line.t === 'm' ? `${reply} and it leads to mate`
+        : dangerLine.length === 1 ? `${reply} wins your ${piece} on ${danger}` : `the line ${dangerLine.join(' ')} wins your ${piece} on ${danger}`;
+      if (right) { sfx.good(); say(`Right: after ${san}, ${what}. Still want it?`, 'warn'); }
+      else { sfx.bad(); say(`Careful: after ${san}, ${what}.`, 'bad'); }
       $('#gact').innerHTML = '<button type="button" class="alt" id="playit">Play it anyway</button><button type="button" id="takeback">Take it back</button>';
       $('#takeback').onclick = async () => { say(''); resignBar(); board.clearArrows(); board.clearMarks('hint'); await board.set(before, false); board.lastMove(hist[hist.length - 1].uci); prompt('Your move.'); busy = false; board.enable(color); };
       $('#playit').onclick = () => { say(''); resignBar(); board.clearArrows(); board.clearMarks('hint'); busy = false; commit(uci, san, mv, true, r); };
@@ -6154,6 +6185,8 @@ function vSettings() {
     <p class="note" style="margin-top:8px">How long the board waits between moves when it plays his side of a line, and in the replay from move 1.</p></section>
   <section class="card" ${hasRep() ? '' : 'hidden'}><h2>New opening moves a day</h2><div class="opts" id="nmopts">${[15, 25, 40].map(n => `<button type="button" class="opt ${newLimit() === n ? 'on' : ''}" data-nm="${n}" aria-pressed="${newLimit() === n}"><b class="aa">${n}</b><span>${n === 25 ? 'Usual' : n < 25 ? 'Slower' : 'Faster'}</span></button>`).join('')}</div>
     <p class="note" style="margin-top:8px">How many new moves of your lines you learn each day. It halves when 60 moves are due and stops at 120. Each move comes back again and again, further apart as you know it better.</p></section>
+  <section class="card"><h2>Games to bring in</h2><div class="opts two" id="gmopts">${[['rapid', 'Rapid only', 'Ten minutes and up'], ['blitz', 'Rapid and blitz', 'From three minutes']].map(([k, t, sub]) => `<button type="button" class="opt ${gamesMode() === k ? 'on' : ''}" data-gm="${k}" aria-pressed="${gamesMode() === k}"><b>${t}</b><span>${sub}</span></button>`).join('')}</div>
+    <p class="note" style="margin-top:8px">Which of your Chess.com games are imported and arrive by themselves. Bullet never comes in. Games already in your list stay.</p></section>
   <section class="card"><h2>Language</h2><div class="opts two" id="langs" data-notr><button type="button" data-l="en" class="opt ${getLang() === 'en' ? 'on' : ''}"><b class="aa">En</b><span>English</span></button><button type="button" data-l="he" class="opt ${getLang() === 'he' ? 'on' : ''}"><b class="aa">עב</b><span>עברית</span></button></div>
     <p class="note" data-notr style="margin-top:8px">${getLang() === 'he' ? 'התפריטים, השיעורים, הסיומים, הפתיחות שלך וההסברים בסקירת המשחקים בעברית. רק שמות של שחקנים ושל פתיחות נשארים באנגלית.' : 'Menus, lessons, endgames, your opening lines and game-review explanations switch to Hebrew. Only names of players and openings stay in English.'}</p></section>
   <section class="card" id="engcard"><h2>Engine</h2>
@@ -6189,6 +6222,10 @@ function vSettings() {
   for (const b of view.querySelectorAll('[data-nm]')) b.onclick = () => {
     S.meta.newMoves = +b.dataset.nm; saveMeta();
     for (const o of view.querySelectorAll('[data-nm]')) { o.classList.toggle('on', o === b); o.setAttribute('aria-pressed', o === b); }
+  };
+  for (const b of view.querySelectorAll('[data-gm]')) b.onclick = () => {
+    S.meta.games = b.dataset.gm; saveMeta();
+    for (const o of view.querySelectorAll('[data-gm]')) { o.classList.toggle('on', o === b); o.setAttribute('aria-pressed', o === b); }
   };
   for (const b of view.querySelectorAll('[data-eng]')) b.onclick = () => {
     engine.choose(b.dataset.eng);
@@ -6268,7 +6305,7 @@ const header = (pgn, k) => { const m = new RegExp('\\[' + k + ' "([^"]*)"\\]').e
 function parsePgn(pgn) {
   const white = header(pgn, 'White'), black = header(pgn, 'Black');
   const color = white.toLowerCase() === USER ? 'w' : black.toLowerCase() === USER ? 'b' : null;
-  const tc = header(pgn, 'TimeControl'); if (!color || !(parseInt(tc, 10) >= 600)) return null;
+  const tc = header(pgn, 'TimeControl'); if (!color || !wantGame(tc, gamesMode())) return null;
   const link = header(pgn, 'Link');
   const c = new Chess();
   try { c.loadPgn(pgn); } catch (err) { try { c.loadPgn(pgn.replace(/(1-0|0-1|1\/2-1\/2|\*)[^\]\n]*$/, '$1')); } catch (e2) { return null; } }

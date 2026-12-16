@@ -174,6 +174,7 @@ export async function swap({ url, browser }) {
         return null; });
       if (where) {
         await openReviewAt(page, where.rid, where.ply);
+        check(!!(await page.$('#rv-coach .rvhead')), tag('the review coach box is there'));
         if (await page.$('#rv-coach .rvhead')) {
           const t = await text(page);
           if (full) check(/The swap: /.test(t) && /Miscounted capture: /.test(t) && /Count the swap finds it/.test(t) && !/Hung a piece/.test(t) && !/can be taken/.test(t), tag('the review shows the swap, no "Hung a piece": ' + t.slice(0, 260).replace(/\n/g, ' ')));

@@ -25,6 +25,7 @@ export const T = {
   hisFall: (a, b) => `His chances fell from ${a}% to ${b}%.`,
   retryPrompt: san => `Find a better move than ${san}.`,
   retryRight: 'Yes, that works.', retryNot: 'Not this one.',
+  blSplit: (n, b, m) => `Blunders: ${n} (${b} blunder${b === 1 ? '' : 's'} and ${m} miss${m === 1 ? '' : 'es'} that lost 20% or more).`,
   of: (k, n) => `${k} of ${n}`,
   price: (p, n, p2) => `1...d5 again. In your last 60 days you scored ${p}% in ${n} games with 1.e4 d5, and ${p2}% in your other Black games.`,
   priceAns: 'Your answer to 1.e4:',
@@ -35,6 +36,6 @@ export function allSamples() {
   for (const l of Object.keys(LABEL_EN)) { out.push(LABEL_EN[l], T.head(l, 'Nf3'), T.head(l, 'exd4'), T.head(l, 'O-O')); }
   for (const k of ['you', 'him', 'accuracy', 'accuracyHelp', 'chesscom', 'graphHint', 'startReview', 'yourMistakes', 'backSummary', 'nextKey', 'noMoreKey', 'showLine', 'retry', 'more', 'stepIntro',
     'brilliantLine', 'greatLine', 'bookLine', 'forcedLine', 'found', 'retryRight', 'retryNot', 'priceAns']) out.push(T[k]);
-  out.push(T.bestWas('Nf3'), T.yourBest('Qxd4'), T.instead('Bb5+'), T.hisFall(62, 31), T.retryPrompt('Qh5'), T.of(2, 3), T.price(39, 73, 49));
+  out.push(T.bestWas('Nf3'), T.yourBest('Qxd4'), T.instead('Bb5+'), T.hisFall(62, 31), ...[[1, 1], [1, 2], [2, 1], [2, 2]].map(([b, m]) => T.blSplit(b + m, b, m)), T.retryPrompt('Qh5'), T.of(2, 3), T.price(39, 73, 49));
   return out;
 }

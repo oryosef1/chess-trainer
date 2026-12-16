@@ -134,7 +134,7 @@ export async function fixa({ url, browser }) {
         const el = await page.waitForSelector('#rv-bl', { timeout: 30000 }).catch(() => null);
         agree.push({ opp: o.opp, n: o.n, t: el ? (await el.textContent()).trim() : null });
       }
-      check(dev, 'A7 the review summary blunder number (#rv-bl) equals the list row', agree.length >= 5 && agree.every(a => a.t !== null && a.t === (a.n ? `Blunders: ${a.n}.` : 'No blunders.')), JSON.stringify(agree));
+      check(dev, 'A7 the review summary blunder number (#rv-bl) equals the list row', agree.length >= 5 && agree.every(a => a.t !== null && (a.n ? a.t.startsWith(`Blunders: ${a.n}`) : a.t === 'No blunders.')), JSON.stringify(agree));
 
       // ---- A8: find his reply
       await nav(page, 'refute');

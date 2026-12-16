@@ -313,7 +313,8 @@ export async function conv({ url, browser }) {
       check(!!evs.missed, tag('a missed event with a loose piece exists')); check(!!evs.skip, tag('an event whose loose capture is not the answer exists: ' + Object.keys(evs)));
       if (evs.skip) { // the loose-piece line is left out when its capture is not the answer (it would point away from it)
         await openReviewAt(page, evs.skip.rid, evs.skip.ply);
-        if (await page.$('#rv-coach .rvhead')) { const t = await text(page); check(!/His last move (left the .* on [a-h][1-8] loose: |lets you win material on)/.test(t), tag('no loose-piece line when its capture is not the answer: ' + t.slice(0, 200).replace(/\n/g, ' '))); }
+        check(!!(await page.$('#rv-coach .rvhead')), tag('the review coach box opens for the skipped event'));
+        { const t = await text(page); check(!/His last move (left the .* on [a-h][1-8] loose: |lets you win material on)/.test(t), tag('no loose-piece line when its capture is not the answer: ' + t.slice(0, 200).replace(/\n/g, ' '))); }
       }
       for (const kind of ['missed', ...Object.keys(evs).filter(k => k !== 'missed' && k !== 'skip').slice(0, 1)]) {
         const w = evs[kind]; if (!w) continue;

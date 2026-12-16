@@ -449,4 +449,10 @@ export const HE_UI = {
   "⟦0⟧ after less than ⟦1⟧ s, ⟦2⟧ after ⟦3⟧–⟦4⟧ s, ⟦5⟧ after ⟦6⟧ s or more; ⟦7⟧ with under ⟦8⟧ minutes left. Many came fast: on any capture, check or threat, stop and spend ⟦9⟧ seconds on his replies.": "⟦0⟧ אחרי פחות מ־⟦1⟧ שנ׳, ⟦2⟧ אחרי ⟦3⟧–⟦4⟧ שנ׳, ⟦5⟧ אחרי ⟦6⟧ שנ׳ או יותר; ⟦7⟧ עם פחות מ־⟦8⟧ דקות שנשארו. רבות באו מהר: בכל לקיחה, שח או איום, עצור והקדש ⟦9⟧ שניות לתשובות שלו.",
   "⟦0⟧ after less than ⟦1⟧ s, ⟦2⟧ after ⟦3⟧–⟦4⟧ s, ⟦5⟧ after ⟦6⟧ s or more. Most came after long thinks: the problem is not speed. Use the time to check his replies, not to look deeper at your own idea.": "⟦0⟧ אחרי פחות מ־⟦1⟧ שנ׳, ⟦2⟧ אחרי ⟦3⟧–⟦4⟧ שנ׳, ⟦5⟧ אחרי ⟦6⟧ שנ׳ או יותר. רובן באו אחרי חשיבה ארוכה: הבעיה היא לא מהירות. נצל את הזמן כדי לבדוק את התשובות שלו, לא כדי להעמיק ברעיון שלך.",
   "⟦0⟧ after less than ⟦1⟧ s, ⟦2⟧ after ⟦3⟧–⟦4⟧ s, ⟦5⟧ after ⟦6⟧ s or more. Many came fast: on any capture, check or threat, stop and spend ⟦7⟧ seconds on his replies.": "⟦0⟧ אחרי פחות מ־⟦1⟧ שנ׳, ⟦2⟧ אחרי ⟦3⟧–⟦4⟧ שנ׳, ⟦5⟧ אחרי ⟦6⟧ שנ׳ או יותר. רבות באו מהר: בכל לקיחה, שח או איום, עצור והקדש ⟦7⟧ שניות לתשובות שלו.",
+  "Careful: after ⟦0⟧, ⟦1⟧ wins your ⟦2⟧ on ⟦3⟧.": "זהירות: אחרי ⟦0⟧, ⟦1⟧ זוכה ב⟦2⟧ שלך ב־⟦3⟧.",
+  "Right: after ⟦0⟧, ⟦1⟧ wins your ⟦2⟧ on ⟦3⟧. Still want it?": "נכון: אחרי ⟦0⟧, ⟦1⟧ זוכה ב⟦2⟧ שלך ב־⟦3⟧. עדיין רוצה לשחק את זה?",
+  "Careful: after ⟦0⟧, the line ⟦1⟧ wins your ⟦2⟧ on ⟦3⟧.": "זהירות: אחרי ⟦0⟧, הקו ⟦1⟧ זוכה ב⟦2⟧ שלך ב־⟦3⟧.",
+  "Right: after ⟦0⟧, the line ⟦1⟧ wins your ⟦2⟧ on ⟦3⟧. Still want it?": "נכון: אחרי ⟦0⟧, הקו ⟦1⟧ זוכה ב⟦2⟧ שלך ב־⟦3⟧. עדיין רוצה לשחק את זה?",
+  "Careful: after ⟦0⟧, ⟦1⟧ and it leads to mate.": "זהירות: אחרי ⟦0⟧, ⟦1⟧ וזה מוביל למט.",
+  "Right: after ⟦0⟧, ⟦1⟧ and it leads to mate. Still want it?": "נכון: אחרי ⟦0⟧, ⟦1⟧ וזה מוביל למט. עדיין רוצה לשחק את זה?",
 };

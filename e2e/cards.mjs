@@ -128,7 +128,7 @@ export async function book({ url, browser }) {
     const { page, close } = await launch({ phone: false, baseURL: url, browser });
     const errs = errors(page);
     try {
-      await openApp(page, 'today'); await loadBackup(page, backup);
+      await openApp(page, 'today', { caro: true }); await loadBackup(page, backup);
       const ids = await injectNotes(page);
       await page.evaluate(() => { location.hash = 'caro'; }); await page.waitForTimeout(1200);
       await page.click('#rev'); await until(page, ['ask']);
@@ -190,7 +190,7 @@ export async function book({ url, browser }) {
       if (lang === 'he') { await page.waitForTimeout(600); const en = (await visibleEnglish(page, ign)).filter(x => !/^[\w-]+$/.test(x) && !/^Followed /.test(x)); check(!en.length, `${where} ${what}: English left in Hebrew: ${JSON.stringify(en.slice(0, 6))}`); }
     };
     try {
-      await openApp(page, 'today'); await loadBackup(page, backup);
+      await openApp(page, 'today', { caro: true }); await loadBackup(page, backup);
       const ids = await injectNotes(page);
       await page.evaluate(() => { location.hash = 'caro'; }); await page.waitForTimeout(1500);
       await sweep('tree page (game rows)');
@@ -226,7 +226,7 @@ export async function cards({ url, browser }) {
     const { page, close } = await launch({ phone: false, baseURL: url, browser });
     const errs = errors(page);
     try {
-      await openApp(page, 'today'); await loadBackup(page, backup);
+      await openApp(page, 'today', { caro: true }); await loadBackup(page, backup);
       await page.evaluate(() => { location.hash = 'caro'; }); await page.waitForTimeout(1200);
       const due0 = await dueNow(page), caroDue = due0.caro, before = await ct(page, () => JSON.parse(JSON.stringify(__ct.S.cards.caro)));
       check(caroDue.length > 5, 'the Caro-Kann has due cards in the backup, got ' + caroDue.length);
@@ -264,7 +264,7 @@ export async function cards({ url, browser }) {
     const errs = errors(page);
     try {
       await page.clock.install({ time: new Date(2026, 11, 16, 10, 0, 0) });
-      await openApp(page, 'caro'); await page.waitForTimeout(500);
+      await openApp(page, 'caro', { caro: true }); await page.waitForTimeout(500);
       check((await page.innerText('#view')).includes('Learn it'), 'a fresh Caro-Kann tree offers "Learn it"');
       await page.click('#learn');
       // learn "The start": guided, from memory, the plan
@@ -332,7 +332,7 @@ export async function cards({ url, browser }) {
         if (lang === 'he') { await page.waitForTimeout(500); const en = (await visibleEnglish(page, ign)).filter(x => (!only || only.test(x)) && !/^[\w-]+$/.test(x) && !/Chess\.com:/.test(x) && !/^Followed /.test(x)); check(!en.length, `${where} ${what}: English left in Hebrew: ${JSON.stringify(en.slice(0, 6))}`); }
       };
       try {
-        await openApp(page, 'today'); await loadBackup(page, backup);
+        await openApp(page, 'today', { caro: true }); await loadBackup(page, backup);
         const kept = await trimDue(page, 'caro', 3);
         await page.evaluate(() => { location.hash = 'caro'; }); await page.waitForTimeout(1500);
         if (lang === 'en') await shot(page, `cards-tree-${dev}`);
@@ -378,7 +378,7 @@ export async function cards({ url, browser }) {
       const { page, close } = await launch({ phone, lang, baseURL: url, browser });
       const errs = errors(page), ign = opponentNames();
       try {
-        await openApp(page, 'today'); await loadBackup(page, backup);
+        await openApp(page, 'today', { caro: true }); await loadBackup(page, backup);
         const kept = await trimDue(page, 'caro', 3);
         await page.evaluate(() => { location.hash = 'caro'; }); await page.waitForTimeout(1200);
         const before = await ct(page, () => JSON.parse(JSON.stringify(__ct.S.cards.caro)));
@@ -442,16 +442,16 @@ export async function cards({ url, browser }) {
       const { page, close } = await launch({ phone: false, baseURL: url, browser });
       const errs = errors(page);
       try {
-        await openApp(page, 'settings');
+        await openApp(page, 'settings', { caro: true });
         const on = () => page.evaluate(() => [...document.querySelectorAll('[data-k="speed"]')].filter(b => b.getAttribute('aria-pressed') === 'true').map(b => b.dataset.v));
         check(JSON.stringify(await on()) === '["n"]', 'the speed is Normal by default: ' + JSON.stringify(await on()));
         await page.click('[data-k="speed"][data-v="s"]');
         check(JSON.stringify(await on()) === '["s"]' && await page.evaluate(() => JSON.parse(localStorage.getItem('prefs1')).speed) === 's', 'Slow is chosen and saved');
-        await openApp(page, 'settings');
+        await openApp(page, 'settings', { caro: true });
         check(JSON.stringify(await on()) === '["s"]', 'Slow is still chosen after a reload');
         const waits = {};
         for (const sp of ['f', 's']) {
-          await openApp(page, 'today'); await loadBackup(page, backup); await trimDue(page, 'caro', 3);
+          await openApp(page, 'today', { caro: true }); await loadBackup(page, backup); await trimDue(page, 'caro', 3);
           await page.evaluate(() => { location.hash = 'settings'; }); await page.waitForTimeout(700); await page.click(`[data-k="speed"][data-v="${sp}"]`);
           await page.evaluate(() => { location.hash = 'caro'; }); await page.waitForTimeout(1000); await page.click('#rev');
           let s = await until(page, ['ask']), g = 0;
@@ -473,7 +473,7 @@ export async function cards({ url, browser }) {
       const errs = errors(page);
       try {
         await page.setViewportSize({ width: w, height: h });
-        await openApp(page, 'today'); await loadBackup(page, backup); await trimDue(page, 'caro', 3);
+        await openApp(page, 'today', { caro: true }); await loadBackup(page, backup); await trimDue(page, 'caro', 3);
         await page.evaluate(() => { location.hash = 'caro'; }); await page.waitForTimeout(1000); await page.click('#rev'); await until(page, ['ask']);
         for (let i = 0; i < 2; i++) {
           await page.waitForTimeout(500);
@@ -509,7 +509,7 @@ export async function cards({ url, browser }) {
       const { page, close } = await launch({ phone, baseURL: url, browser });
       const errs = errors(page);
       try {
-        await openApp(page, 'today'); await loadBackup(page, backup);
+        await openApp(page, 'today', { caro: true }); await loadBackup(page, backup);
         /* a. a card with a note: a chip tap and Continue still work */
         await injectNotes(page, ['adv']);
         await page.evaluate(() => { location.hash = 'caro'; }); await page.waitForTimeout(1200);
@@ -613,14 +613,35 @@ export async function cards({ url, browser }) {
     const errs = errors(page);
     try {
       await openApp(page, 'today'); await loadBackup(page, file);
-      const info = await ct(page, () => ({ active: __ct.activeTrees().map(T => T.key), off: [__ct.TREES.dragon.off, __ct.TREES.gr.off], cardTrees: Object.keys(__ct.S.cards), bad: Object.entries(__ct.S.cards).flatMap(([k, m]) => Object.keys(m).filter(id => !__ct.regOf(__ct.TREES[k]).cards.has(id))).length, n: Object.values(__ct.S.cards).reduce((a, m) => a + Object.keys(m).length, 0) }));
-      check(JSON.stringify(info.active) === '["white","caro","d"]' && info.off.every(Boolean), "Bini's profile has three trees: " + JSON.stringify(info));
-      check(!info.cardTrees.includes('dragon') && !info.cardTrees.includes('gr') && info.bad === 0, 'no cards for the trees that are off, none outside his registry: ' + JSON.stringify(info));
-      for (const r of ['today', 'openings', 'caro', 'white', 'dtree', 'dragon', 'grtree', 'spar', 'settings']) { await page.evaluate(h => { location.hash = h; }, r); await page.waitForTimeout(900); }
+      const info = await ct(page, () => ({ active: __ct.activeTrees().map(T => T.key), off: [__ct.TREES.dragon.off, __ct.TREES.gr.off], caroOff: __ct.TREES.caro.off, cardTrees: Object.keys(__ct.S.cards), bad: Object.entries(__ct.S.cards).flatMap(([k, m]) => Object.keys(m).filter(id => !__ct.regOf(__ct.TREES[k]).cards.has(id))).length, n: Object.values(__ct.S.cards).reduce((a, m) => a + Object.keys(m).length, 0) }));
+      check(JSON.stringify(info.active) === '["white","dragon","d"]' && info.off[1] && info.caroOff, "Bini's profile has three trees, the Dragon in place of his Scandinavian: " + JSON.stringify(info));
+      check(!info.cardTrees.includes('gr') && info.bad === 0, 'no cards for the trees that are off, none outside his registry: ' + JSON.stringify(info));
+      for (const r of ['today', 'openings', 'white', 'dtree', 'dragon', 'spar', 'settings']) { await page.evaluate(h => { location.hash = h; }, r); await page.waitForTimeout(900); }
+      for (const r of ['caro', 'caroline-trunk', 'grtree']) { await page.evaluate(h => { location.hash = h; }, r); await page.waitForTimeout(900); check(await page.evaluate(() => location.hash) === '#openings', `#${r} goes to the Openings page for Bini`); }
+      const bt = await page.innerText('#view'); check(/Accelerated Dragon/.test(bt) && /Your answer to 1\.e4/.test(bt) && !/Scandinavian|Caro-Kann/.test(bt), "Bini's Openings page shows the Dragon and no Scandinavian tree: " + bt.slice(0, 200));
+      check(await page.evaluate(() => __ct.activeTrees().filter(T => T.slot === 'e4').every(T => !T.P.some(P => P.moves.startsWith('e4 d5')))), "no active Black tree of Bini's has 1.e4 d5, so the price line shows");
       const sc = await noHorizontalScroll(page); check(sc.ok, 'no horizontal scroll for Bini');
       check(errs.list.length === 0, "errors on Bini's profile: " + errs.list.join(' | '));
       rows.push({ test: '11 Bini', cards: info.n });
     } catch (e) { failures.push('11: ' + e.message.split('\n')[0]); }
+    await close();
+  }
+  /* 14. Or's profile: the Accelerated Dragon is his answer to 1.e4 and the Caro-Kann is off (kept, not deleted); ?dev&caro brings it back */
+  if (backup && want(14)) {
+    const { page, close } = await launch({ phone: true, baseURL: url, browser });
+    const errs = errors(page);
+    try {
+      await openApp(page, 'today'); await loadBackup(page, backup);
+      const info = await ct(page, () => ({ active: __ct.activeTrees().map(T => T.key), caroCards: Object.keys(__ct.S.cards.caro || {}).length, k: Object.keys(__ct.S.deck).filter(k => /^k-/.test(k)).length }));
+      check(JSON.stringify(info.active) === '["white","dragon","gr"]', "Or's trees are White, the Dragon and the Grünfeld: " + JSON.stringify(info));
+      check(info.k > 0, "his Caro progress (the k- markers) is kept: " + JSON.stringify(info));
+      await page.evaluate(() => { location.hash = 'openings'; }); await page.waitForTimeout(900);
+      const t = await page.innerText('#view');
+      check(/Accelerated Dragon/.test(t) && /Your answer to 1\.e4/.test(t) && !/Caro-Kann/.test(t), 'the Openings page shows the Dragon as his answer to 1.e4 and no Caro-Kann: ' + t.slice(0, 200));
+      for (const r of ['caro', 'caroline-trunk']) { await page.evaluate(h => { location.hash = h; }, r); await page.waitForTimeout(900); check(await page.evaluate(() => location.hash) === '#openings', `#${r} goes to the Openings page`); }
+      check(errs.list.length === 0, 'errors on the Openings page: ' + errs.list.join(' | '));
+      rows.push({ test: '14 Or without the Caro', cards: info.caroCards });
+    } catch (e) { failures.push('14: ' + e.message.split('\n')[0]); }
     await close();
   }
   console.table(rows);

@@ -31,7 +31,7 @@ export async function review({ url, browser }) {
         const x = cands[0]; if (!x) return null;
         const blunder = x.L.find(e => e.label === 'blunder' && e.color === x.g.color);
         return { rid: x.g.rid, mist: x.mist, nBl: nBl(x.g), blunder: blunder ? { ply: blunder.ply, uci: blunder.uci } : null, N: x.g.san.length,
-          keys: R.keyMoments(x.g, x.L).length, opp: x.g.opp, best: blunder ? x.g.ev[blunder.ply].l[0].pv[0] : null };
+          keys: R.keyMoments(x.g, x.L).length, mistakeAt: R.mistakePlies(x.g, x.L)[0] + 1, opp: x.g.opp, best: blunder ? x.g.ev[blunder.ply].l[0].pv[0] : null };
       });
       check(dev, 'a lost, unreviewed game with a blunder exists in the backup', !!pick && !!pick.blunder, JSON.stringify(pick));
       if (!pick || !pick.blunder) { await close(); continue; }
@@ -50,7 +50,7 @@ export async function review({ url, browser }) {
         bl: document.querySelector('#rv-bl')?.textContent || '', hasStart: !!document.querySelector('#rv-start'), mine: !!document.querySelector('#rv-mine') }));
       check(dev, 'summary: accuracy for both sides, ten label rows, graph with dots, key moments', sm.acc.length === 2 && sm.acc.every(a => /^\d+\.\d$/.test(a)) && sm.rows === 10 && sm.gsvg && sm.dots >= 1 && sm.keys === pick.keys && sm.hasStart && sm.mine, JSON.stringify(sm));
       if (en) {
-        const n = (/Blunders: (\d+)\./.exec(sm.bl) || [])[1] || (/No blunders/.test(sm.bl) ? 0 : -1);
+        const n = (/Blunders: (\d+)/.exec(sm.bl) || [])[1] || (/No blunders/.test(sm.bl) ? 0 : -1);
         check(dev, 'the summary blunder number equals the games list row', +n === pick.nBl && new RegExp(`${pick.nBl} blunder`).test(row), `${sm.bl} | ${row}`);
       }
       await he('the summary'); await noScroll('the summary');
@@ -61,17 +61,30 @@ export async function review({ url, browser }) {
         await go(page, 'today', 2200);
         const todayN = async () => +((/Games to review: (\d+)/.exec(await text(page, '#view')) || [])[1] ?? -1);
         const n0 = await todayN(), x0 = await page.evaluate(() => window.__ct.S.meta.xp.total);
-        await go(page, 'game-' + pick.rid, 2200); await page.click('#rv-mine'); await sleep(page, 1500);
+        await go(page, 'game-' + pick.rid, 2200); await page.click('#rv-mine'); await sleep(page, 600);
+        const seenNow = () => page.evaluate(r => { const v = window.__ct.S.reviews[window.__ct.S.byRid[r].id]; return (v && v.seen || []).length; }, pick.rid);
+        check(dev, 'a mistake that has been on screen under 1.5 s is not seen yet', (await seenNow()) === 0, '');
+        // a drag on the graph that rests on the mistake does not count, however long it is held
+        await page.evaluate(() => document.querySelector('#rv-graph').scrollIntoView({ block: 'center' }));
+        const gg = await (await page.$('#rv-graph')).boundingBox();
+        await page.mouse.move(gg.x + gg.width * 0.3, gg.y + 10); await page.mouse.down();
+        await page.mouse.move(gg.x + gg.width * (pick.mistakeAt / pick.N), gg.y + 10, { steps: 4 }); await sleep(page, 2000);
+        check(dev, 'a graph drag held on a mistake does not count as reading it', (await seenNow()) === 0, '');
+        await page.mouse.move(gg.x + 2, gg.y + 10); await page.mouse.up(); await sleep(page, 300);
+        await page.click('#rv-sum'); await sleep(page, 600); await page.click('#rv-mine'); await sleep(page, 1900);
+        check(dev, 'the same mistake counts after 1.5 s on a settled position', (await seenNow()) >= 1, '');
+        await page.click('#rv-sum'); await sleep(page, 400); await page.click('#rv-mine'); await sleep(page, 300);
+        // fast steps through the key moments do not count
         const reviewed = () => page.evaluate(r => { const v = window.__ct.S.reviews[window.__ct.S.byRid[r].id]; return !!(v && v.done); }, pick.rid);
         check(dev, 'not reviewed before all key moments are seen', !(await reviewed()), '');
-        for (let k = 0; k < 40; k++) { if (await reviewed()) break; const nx = await page.$('#rv-next:not([disabled])'); if (!nx) break; await nx.click(); await sleep(page, 450); }
+        for (let k = 0; k < 40; k++) { if (await reviewed()) break; const nx = await page.$('#rv-next:not([disabled]):not([hidden])'); if (!nx) break; await nx.click(); await sleep(page, 1700); }
         const done = await reviewed();
         check(dev, 'after the last mistake is shown the game is reviewed', done, '');
         await go(page, 'today', 2200);
         const n1 = await todayN(), x1 = await page.evaluate(() => window.__ct.S.meta.xp.total);
         check(dev, 'Games to review drops by one and the XP rises by 15', n0 > 0 && n1 === n0 - 1 && x1 === x0 + 15, `${n0}->${n1} xp ${x0}->${x1}`);
         await go(page, 'game-' + pick.rid, 2200); await page.click('#rv-mine'); await sleep(page, 1200);
-        for (let k = 0; k < 12; k++) { const nx = await page.$('#rv-next:not([disabled])'); if (!nx) break; await nx.click(); await sleep(page, 250); }
+        for (let k = 0; k < 12; k++) { const nx = await page.$('#rv-next:not([disabled]):not([hidden])'); if (!nx) break; await nx.click(); await sleep(page, 250); }
         check(dev, 'a second walk through gives no more XP', (await page.evaluate(() => window.__ct.S.meta.xp.total)) === x1, '');
       }
       if (en) { await page.click('#rv-sum'); await sleep(page, 900); }
@@ -160,7 +173,7 @@ export async function review({ url, browser }) {
       if (d5.d5) {
         await go(page, 'game-' + d5.d5, 2500);
         const pr = await text(page, '#rv-price');
-        check(dev, 'a 1.e4 d5 game shows the price line', en ? /^1\.\.\.d5 again\. In your last 60 days you scored \d+% in \d+ games with 1\.e4 d5, and \d+% in your other Black games\./.test(pr) && /Caro-Kann/.test(pr) : /[֐-׿]/.test(pr), pr);
+        check(dev, 'a 1.e4 d5 game shows the price line', en ? /^1\.\.\.d5 again\. In your last 60 days you scored \d+% in \d+ games with 1\.e4 d5, and \d+% in your other Black games\./.test(pr) && /Accelerated Dragon/.test(pr) : /[֐-׿]/.test(pr), pr);
         await he('the price line'); await page.evaluate(() => window.scrollTo(0, 0)); await shot(page, `review-price-${sfx}${en ? '' : '-he'}`);
       } else check(dev, 'a 1.e4 d5 game exists in the backup', false, '');
       if (d5.caro) { await go(page, 'game-' + d5.caro, 2200); check(dev, 'a Caro-Kann game shows no price line', !(await page.$('#rv-price')), ''); }

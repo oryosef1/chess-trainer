@@ -111,7 +111,7 @@ export async function hebrewSweep(page, { games = 8, steps = 10, parts = 'lesson
       const more = await page.$('#rv-more'); if (more && k % 3 === 0) { await more.click(); await page.waitForTimeout(300); await see('game-review#more'); }
     }
     for (let q = 0; q < 6; q++) {
-      const nk = await need('#rv-next', gid); if (!nk || await nk.isDisabled()) break;
+      const nk = await need('#rv-next', gid); if (!nk || !(await nk.isVisible()) || await nk.isDisabled()) break;
       await nk.click(); await page.waitForTimeout(600); await see('game-review#key');
     }
     const sl = await page.$('#rv-line:not([hidden])');
