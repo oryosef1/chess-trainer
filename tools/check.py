@@ -88,7 +88,7 @@ for p in pieces:
                         vo = after(o['san'])
                         tag = f'quiz option {o["san"]} = {vo:+.2f} vs answer {q["before"]} = {va:+.2f}'
                         if vo >= va - 0.15: W(pid, tag + ' (wrong option is about as good: check its why)')
-                        else: print(f'  ok  {pid}: {tag}')
+                        else: print(f'  ok {pid}: {tag}')
                 except Exception as e: E(pid, f'quiz engine check failed: {e}')
     pl = p.get('plan')
     if pl and 'options' in pl and not (0 <= pl.get('answer', -1) < len(pl['options'])): E(pid, 'plan.answer out of range')
@@ -107,7 +107,7 @@ for p in pieces:
         ve = ev(end)
         msg = f'line end {ve:+.2f} for you'
         if ve < -1.0: W(pid, msg)
-        else: print(f'  ok  {pid}: {msg}')
+        else: print(f'  ok {pid}: {msg}')
 if eng: eng.quit()
 print(f'{len(pieces)} pieces, {errs} errors, {warns} warnings')
 sys.exit(1 if errs else 0)
