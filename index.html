@@ -340,6 +340,17 @@ body.norep .tabs{grid-template-columns:repeat(4,1fr)}body.norep .tabs .tab-op{di
 .plan .must:not(.done){box-shadow:none}
 .plan .must.now{box-shadow:inset 3px 0 0 var(--acc)}
 .musttag{vertical-align:0}
+.plan .pb{flex:1;min-width:0;display:flex;flex-direction:column;gap:3px}
+.plan .pb .sub,.plan .pb .prog{display:flex;flex-wrap:wrap;gap:0 12px;font-size:13px;line-height:1.35;color:var(--soft)}
+.plan .pb .urg{color:var(--ink);font-weight:600}.plan .pb .mustc{color:var(--ink)}.plan .pb .over{color:var(--acc);font-weight:600}
+.plan .item.done .pb .sub{display:none}
+.plan .tag{text-align:end}
+.plan .brk{font-size:12px;color:var(--soft);text-align:center;padding:5px 14px;border-top:1px dashed var(--line)}
+.plancard .hrs{margin:2px 0 10px;gap:6px}.plancard .hrs button{min-height:38px;padding:0 12px;font-size:14px}
+.plancard .lighter{margin:10px 2px 2px}
+.plan-bar{margin:0 0 12px;height:6px}
+.wkline .wks{display:flex;flex-wrap:wrap;gap:0 12px}
+.hero.next .nxmin{margin:2px 0 0;font-size:14px}
 .donebox summary{list-style:none;cursor:pointer;display:flex;align-items:center;gap:8px;min-height:40px}
 .donebox summary::-webkit-details-marker{display:none}
 .donebox summary h2{margin:0}.donebox summary::after{content:"";width:7px;height:7px;border-right:2px solid var(--soft);border-bottom:2px solid var(--soft);transform:rotate(45deg);margin:-4px 0 0 2px}

@@ -37,11 +37,12 @@ export async function fixa({ url, browser }) {
       await page.evaluate(() => { location.hash = 'today'; }); await sleep(page, 1500);
       const dueZ = await page.evaluate(() => window.__ct.dueItems('puz').length);
       const row = await page.evaluate(() => { const b = [...document.querySelectorAll('.plan .item')].find(x => /Missed puzzles/.test(x.textContent)); return b ? b.textContent.replace(/\s+/g, ' ').trim() : null; });
-      check(dev, 'A2 Today shows Missed puzzles with the due count', !!row && row.includes(`${dueZ} due`) && dueZ > 0, `${row} (due puz: ${dueZ})`);
+      check(dev, 'A2 Today shows Missed puzzles with the due count (inside the Tactics block of the day plan)', !!row && /^Tactics/.test(row) && row.includes(`Missed puzzles: ${dueZ}`) && dueZ > 0, `${row} (due puz: ${dueZ})`);
       await hs('today-missed-puzzles');
 
       // ---- A3 + A4: a missed puzzle shows no theme before solving; solving it (a replay) leaves the rating alone
-      await page.click('.plan [data-act="rev"]');
+      await page.evaluate(() => { location.hash = 'tr-tactics'; }); await sleep(page, 1200); // the day plan opens Tactics with its must-do first; Train starts the missed puzzles directly
+      await page.click('[data-act="rev"]');
       await page.waitForFunction(() => /to move/.test(document.querySelector('#prompt')?.textContent || '') && window.__tb && document.body.dataset.puzzle, null, { timeout: 60000 });
       await sleep(page, 1200);
       const prompt = await text(page, '#prompt');
@@ -58,8 +59,8 @@ export async function fixa({ url, browser }) {
       check(dev, 'A4 a seen puzzle does not move the rating', r0 === r1, `${r0} -> ${r1}; "${msg}"`);
 
       // ---- A5 (+A4 for calculation): fail a calculation puzzle, it returns first
-      await nav(page, 'today'); await sleep(page, 1500);
-      await page.click('.plan [data-act="calc"]');
+      await nav(page, 'tr-calc'); await sleep(page, 1500); // Train > Calculation (the day plan's Calculation block opens the same session)
+      await page.click('[data-act="calc"]');
       await page.waitForFunction(() => document.body.dataset.puzzle && window.__tb && /Work out the whole line/.test(document.querySelector('#prompt')?.textContent || ''), null, { timeout: 60000 });
       await sleep(page, 1200);
       const cid = await page.evaluate(() => document.body.dataset.puzzle);
@@ -82,8 +83,8 @@ export async function fixa({ url, browser }) {
       check(dev, 'A5 a failed calculation puzzle creates a calc item', !!failMsg && item && item.kind === 'calc' && item.step === -1, JSON.stringify(item) + ' | ' + (failMsg || 'no failing move found').slice(0, 60));
       check(dev, 'A4 a new calculation puzzle does move the rating when failed', c1 < c0, `${c0} -> ${c1}`);
       await page.evaluate(id => { window.__ct.S.deck['c-' + id].due = window.__ct.localDate(); }, cid); // pretend tomorrow came
-      await nav(page, 'today'); await sleep(page, 1500);
-      await page.click('.plan [data-act="calc"]');
+      await nav(page, 'tr-calc'); await sleep(page, 1500); // Train > Calculation (the day plan's Calculation block opens the same session)
+      await page.click('[data-act="calc"]');
       await page.waitForFunction(() => document.body.dataset.puzzle && window.__tb && /Work out the whole line/.test(document.querySelector('#prompt')?.textContent || ''), null, { timeout: 60000 });
       const first = await page.evaluate(() => document.body.dataset.puzzle);
       check(dev, 'A5 the next session starts with the missed puzzle', first === cid, `${first} vs ${cid}`);
