@@ -39,6 +39,7 @@ for (const g of LINE_STATES) {
 }
 
 // "The line Rg5 Rc7 leaves you losing either way, but 3.4 down instead of 7.9 after your move." (the same word both ways, with the size)
+for (const st of LINE_STATES) { const [a, h] = st(1); add(`The line ${ph(0)} leaves you ${a} either way.`, `הווריאנט ${ph(0)} משאיר אותך ${h} בכל מקרה.`); }
 for (const [en, he] of EVAL) {
   add(`The line ${ph(0)} leaves you ${en} either way.`, `הווריאנט ${ph(0)} משאיר אותך ${he} בכל מקרה.`);
   if (en === 'about equal') continue;
