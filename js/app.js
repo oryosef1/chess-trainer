@@ -4256,7 +4256,7 @@ function bcGrade(it, ok, saidSafeOnBlunder) {
   return delta;
 }
 async function vBcDrill(mode) {
-  setTab('train'); enterSession();
+  setTab('train'); if (!location.hash.startsWith('#bcdrill')) enterSession();
   if (mode === 'new') { daily().bcNew = true; saveMeta(); }
   const due = mode === 'due' ? bcDue().slice(0, 10) : [], list = due.length ? due : bcPick(10, mode === 'new');
   if (!list.length) {
@@ -4356,7 +4356,7 @@ async function bcTemptVerdict(g, it, fenAfter, me, sid) {
 }
 /* drill B: find every check and capture, then solve the puzzle */
 async function vBForce() {
-  setTab('train'); enterSession();
+  setTab('train'); if (!location.hash.startsWith('#bforce')) enterSession();
   const h0 = location.hash, sid0 = SID;
   await ensurePuzzles();
   if (location.hash !== h0 || SID !== sid0) return;
@@ -4536,7 +4536,7 @@ function swapGrade(it, ok, saidWinOnLoss) {
   return delta;
 }
 async function vSwapDrill(mode) {
-  setTab('train'); enterSession();
+  setTab('train'); if (!location.hash.startsWith('#swapdrill')) enterSession();
   const h0 = location.hash, sid0 = SID;
   await ensureSwapStatic(); if (location.hash !== h0 || SID !== sid0) return;
   if (mode === 'new') { daily().swapNew = true; saveMeta(); }
@@ -4868,7 +4868,7 @@ function punGrade(it, ok, saidNothingOnPunish) {
   return delta;
 }
 async function vPunDrill(mode) {
-  setTab('train'); enterSession();
+  setTab('train'); if (!location.hash.startsWith('#pundrill')) enterSession();
   const h0 = location.hash, sid0 = SID;
   await ensureConvOk(); if (location.hash !== h0 || SID !== sid0) return;
   const list = mode === 'due' ? punDue().slice(0, 10) : mode === 'fz' ? punPick(5, { onlyPunish: true }) : punPick(mode === 'new' ? 4 : 6, { newOnly: mode === 'new' });
