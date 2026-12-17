@@ -583,3 +583,12 @@ body.roasting main{padding:0}
 .opn .opnleft{padding-top:4px;border-top:1px solid var(--line)}.opn .opnseen{all:unset;cursor:pointer;color:var(--brand);text-decoration:underline;text-underline-offset:3px;min-height:32px;display:inline-block}.opn .opnseen:focus-visible{outline:2px solid var(--brand);outline-offset:2px}.opn .opnlist{margin-top:6px}.opn .opngo{display:inline-block;text-decoration:none}
 html.rtl .opn bdi{unicode-bidi:isolate}
 @media (max-width:700px){.opn a,.opn button{scroll-margin-top:58vh;scroll-margin-bottom:14vh}} /* the sticky board above and the action bar below: a scrolled-to link or tap lands in the free band between them */
+/* fair play (js/fairplay.js): a game against an account Chess.com closed for cheating: the badge, its result greyed, the notice */
+.fpbadge{display:inline-block;margin-top:3px;font-size:12px;font-weight:700;line-height:1.3;padding:1px 8px;border-radius:99px;background:color-mix(in srgb,var(--bad) 16%,transparent);color:var(--bad);white-space:normal}
+.res.void{background:var(--tonal);color:var(--soft)}
+.fphead{margin:0 0 8px}.fphead .fpbadge{margin:0;margin-inline-end:6px}.fphead small{color:var(--soft)}
+.fptoast{position:fixed;left:10px;right:10px;bottom:calc(var(--tabs-h) + 10px);max-width:560px;margin:0 auto;z-index:21;display:flex;gap:8px;align-items:flex-start;background:var(--surface);color:var(--ink);border-radius:12px;padding:10px 6px 10px 14px;font-size:14px;line-height:1.35;box-shadow:0 2px 12px var(--shadow);border-inline-start:4px solid var(--bad)}
+body.session .fptoast{bottom:calc(var(--bar-h) + 10px)}
+.fptoast .fpl{flex:1;min-width:0}.fptoast p{margin:0}.fptoast p+p{margin-top:6px}
+.fptoast .fpx{min-height:36px;width:36px;padding:0;background:transparent;color:var(--ink);flex:none}
+.fplist{margin:0 0 16px}.fpline .fpbadge{margin:0 0 4px}
