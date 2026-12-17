@@ -1,11 +1,12 @@
-/* Study: paper and graphite, thin lines, the current item marked with the highlighter. Tokens only; component rules come with lane C. */
+/* Study: paper and graphite, thin lines, the current item marked with the highlighter (Lichess meets Linear).
+   The tokens below (any element with data-look=study previews the look), then the component rules, scoped to html[data-look=study]. */
 [data-look=study]{
   /* Surfaces */
   --bg:light-dark(#f7f7f6,#0f1011);--surface:light-dark(#ffffff,#161719);--tonal:light-dark(#efefed,#1d1e21);--tonal-2:light-dark(#e3e3e0,#2a2c30);--line:light-dark(#e3e3e0,#24262a);--line-2:light-dark(#cfcfcb,#33363b);--band:light-dark(#e8e8e6,#070808);--scrim:light-dark(#17181a66,#000000b3);
   /* Text */
-  --ink:light-dark(#17181a,#e8e9eb);--soft:light-dark(#5a5e64,#8d9299);--faint:light-dark(#85888e,#60656c);
+  --ink:light-dark(#17181a,#e8e9eb);--soft:light-dark(#5a5e64,#959aa1);--faint:light-dark(#85888e,#60656c);
   /* Brand */
-  --brand:light-dark(#17181a,#e8e9eb);--brand-ink:light-dark(#f7f7f6,#0f1011);--acc:#ffd60a;--acc-ink:#17181a;--acc-hi:light-dark(#fff2a3,#3a340f);--acc-text:light-dark(#6e5400,#ffd60a);--glow:light-dark(#ffd60a59,#ffd60a40);--shadow:light-dark(#17181a2e,#00000099);--knob:light-dark(#ffffff,#e8e9eb);
+  --brand:light-dark(#17181a,#e8e9eb);--brand-ink:light-dark(#f7f7f6,#0f1011);--acc:#ffd60a;--acc-ink:#17181a;--acc-hi:light-dark(#fff2a3,#342e0c);--acc-text:light-dark(#6e5400,#ffd60a);--glow:light-dark(#ffd60a59,#ffd60a40);--shadow:light-dark(#17181a2e,#00000099);--knob:light-dark(#ffffff,#e8e9eb);
   /* States */
   --ok:light-dark(#15803d,#4ade80);--bad:light-dark(#d92d20,#f87171);--warn:light-dark(#b86e00,#fbbf24);--ok-ink:light-dark(#ffffff,#052e16);--bad-ink:light-dark(#ffffff,#2b0a0a);
   /* Areas */
@@ -25,5 +26,259 @@
   /* Motion */
   --ease:cubic-bezier(.2,0,0,1);--ease-out:cubic-bezier(.2,0,0,1);--dur-s:90ms;--dur-m:140ms;--dur-l:240ms;--glide:110;
   /* Private to this look */
-  --study-hl:#ffd60a;--study-hl-ink:#17181a;--study-hls:light-dark(#fff2a3,#3a340f);--study-dot-tactics:#d9822b;--study-dot-calc:#3b82c4;--study-dot-mine:#c4566a;--study-dot-endgames:#7c6bd0;--study-dot-lessons:#8a5fc0;--study-dot-play:#2f9a63;--study-dot-openings:#6a9a2f;
+  --study-dot-tactics:#d9822b;--study-dot-calc:#3b82c4;--study-dot-mine:#c4566a;--study-dot-endgames:#7c6bd0;--study-dot-lessons:#8a5fc0;--study-dot-play:#2f9a63;--study-dot-openings:#6a9a2f;
+}
+
+/* ===== component rules (lane C). Scoped to html[data-look=study], so the look previews on Settings keep their own looks.
+   They never change what is on a screen, its order, the page or board-container padding, or the board size.
+   Sizes that shrink text skip body.tx-l (the Large text setting keeps its own sizes). ===== */
+
+/* ---- the page: paper to the bottom (the band shows only beside the computer sidebar); type */
+html[data-look=study] body{min-height:100vh;min-height:100dvh}
+html[data-look=study] body:not(.tx-l){font-size:15px}
+html[data-look=study] h1,html[data-look=study] h2,html[data-look=study] h3{font-weight:600;letter-spacing:-.015em}
+html[data-look=study] h1{font-size:24px;letter-spacing:-.025em}
+html[data-look=study] h2{font-size:18px}
+html[data-look=study] h3{font-size:16px}
+html[data-look=study] .big{font-weight:600;letter-spacing:-.04em}
+html[data-look=study] .card > h2,html[data-look=study] .card > h3,html[data-look=study] .sectitle{font-size:12px;font-weight:600;color:var(--soft);text-transform:uppercase;letter-spacing:.07em;margin-bottom:8px}
+html.rtl[data-look=study] .card > h2,html.rtl[data-look=study] .card > h3,html.rtl[data-look=study] .sectitle{font-size:13px;letter-spacing:0}
+html[data-look=study] .pagehead{margin-bottom:14px}
+/* times, counts and moves in the mono */
+html[data-look=study] .topbar .cnt,html[data-look=study] #moveinfo,html[data-look=study] .evn,html[data-look=study] .hero.next .eyebrow [data-count],
+html[data-look=study] .hero.next .nxmin,html[data-look=study] .plan .tag,html[data-look=study] .lvchip [data-count],
+html[data-look=study] .res,html[data-look=study] .xptoast,html[data-look=study] .syncpill .pct,html[data-look=study] .ckb{font-family:var(--f-num);font-variant-numeric:tabular-nums}
+html[data-look=study] .topbar .cnt{font-size:13px;font-weight:600;color:var(--soft)}
+html[data-look=study] #moveinfo{font-size:13px}
+
+/* ---- buttons: primary graphite, .alt paper with a 1px line, the next step (the hero's and the action bar's primary) in highlighter.
+   Pressing darkens; nothing scales. 44px on a phone, 36px with a mouse. */
+html[data-look=study] :where(button:not([class]),button.alt,button.ghost,button.acc,button.chip){min-height:44px;font-weight:500}
+html[data-look=study] button{transition:background-color var(--dur-s) var(--ease),filter var(--dur-s) var(--ease),box-shadow var(--dur-s) var(--ease)}
+html[data-look=study] button:active,html[data-look=study] .tile:active,html[data-look=study] .group:active{transform:none}
+html[data-look=study] button:not(:disabled):active{filter:brightness(.9)}
+html[data-look=study] button.alt{background:var(--surface);color:var(--ink);box-shadow:inset 0 0 0 1px var(--line-2)}
+html[data-look=study] button.alt:not(:disabled):active{filter:none;background:var(--tonal)}
+html[data-look=study] .hero button:not(.alt):not(.ghost),
+html[data-look=study] body.session :is(#act,#actions,.actions) > button:not(.alt):not(.ghost),
+html[data-look=study] body.session :is(#act,#actions) > a > button:not(.alt):not(.ghost){background:var(--acc);color:var(--acc-ink);font-weight:600}
+html[data-look=study] button:focus-visible,html[data-look=study] a:focus-visible,html[data-look=study] textarea:focus-visible,html[data-look=study] input:focus-visible{outline:2px solid var(--ink);outline-offset:2px}
+html[data-look=study] .nav button,html[data-look=study] .demo button{background:var(--surface);color:var(--ink);box-shadow:inset 0 0 0 1px var(--line-2)}
+html[data-look=study] body.session :is(#act,#actions,.actions){background:var(--bg);border-top:var(--line-w) solid var(--line)}
+html[data-look=study] body.session .actions button{min-height:44px}
+html[data-look=study] .btnlink,html[data-look=study] .contplan{border-radius:var(--r-btn)}
+html[data-look=study] .btnlink span{background:var(--tonal-2);color:var(--ink)}
+html[data-look=study] input[type=file]::file-selector-button{color:var(--brand-ink);border-radius:var(--r-btn)}
+
+/* ---- chips and tags */
+html[data-look=study] .chips button{background:var(--surface);color:var(--ink);box-shadow:inset 0 0 0 1px var(--line-2);font-size:14px;padding:0 12px}
+html[data-look=study] .chips button.on,html[data-look=study] .rvmore .chip{background:var(--ink);color:var(--bg);box-shadow:inset 0 0 0 1px var(--ink)}
+html[data-look=study] .musttag{border-radius:3px;background:var(--tonal-2);color:var(--ink);font-weight:600;padding:1px 6px;letter-spacing:.02em}
+html[data-look=study] body:not(.tx-l) .tag{font-size:13px}
+html[data-look=study] .tag{font-weight:500}
+html[data-look=study] .res{border-radius:4px;font-size:12px;font-weight:600}
+
+/* ---- lists and cards: one surface, 1px lines, 8px corners */
+html[data-look=study] .list,html[data-look=study] .stat,html[data-look=study] .compare,html[data-look=study] .wdl,html[data-look=study] .xpbar,
+html[data-look=study] .rvacc > div,html[data-look=study] .rvtab,html[data-look=study] .tile,html[data-look=study] .tcard,html[data-look=study] .group,
+html[data-look=study] .item.wkline,html[data-look=study] .banner.intro,html[data-look=study] .syncpill{border:var(--line-w) solid var(--line);border-radius:var(--r)}
+html[data-look=study] .item{gap:10px;padding:8px 12px}
+html[data-look=study] .item:not(.lookopt){min-height:52px}
+html[data-look=study] body:not(.tx-l) .item small{font-size:13px}
+html[data-look=study] a.item[href]::after,html[data-look=study] button.item::after{width:6px;height:6px;border-width:0 1.5px 1.5px 0;border-color:var(--faint);opacity:1}
+html[data-look=study] .pi,html[data-look=study] .ic{border-radius:6px}
+html[data-look=study] .ic.big{border-radius:8px}
+html[data-look=study] .ic{position:relative;background:var(--tonal);color:var(--ink)}
+html[data-look=study] .ic svg{stroke-width:1.6}
+html[data-look=study] .card{margin-bottom:20px}
+html[data-look=study] .stat b{font-weight:600;letter-spacing:-.02em}
+html[data-look=study] .ratecard svg polyline{stroke:var(--ink);stroke-width:1.6}
+html[data-look=study] .tcard{padding:12px 14px}
+html[data-look=study] .tcard b{font-size:16px;font-weight:600}
+html[data-look=study] .group{background:var(--surface);min-height:116px;padding:14px}
+html[data-look=study] .group::before{display:none}
+html[data-look=study] .group b{font-size:16px;font-weight:600}
+html[data-look=study] .tile .pi{background:var(--tonal)}
+/* bars: 4px, square-ish, graphite on a line */
+html[data-look=study] .progress,html[data-look=study] .meter,html[data-look=study] .segs i,html[data-look=study] .wdlbar{border-radius:1px}
+html[data-look=study] .progress{background:var(--line)}
+html[data-look=study] .progress i{background:var(--ink);border-radius:1px}
+html[data-look=study] .meter{height:4px;background:var(--line)}
+html[data-look=study] .meter i{border-radius:1px}
+html[data-look=study] .tcard .meter i.good,html[data-look=study] .meter i.good{background:var(--ink)}
+html[data-look=study] .xpbar .progress{height:4px}
+/* areas are greys with one dot of colour: the hero, the plan rows, an area's top bar and page, the Train groups */
+html[data-look=study] [data-area=tactics],html[data-look=study] .group[href="#tr-tactics"]{--study-dot:var(--study-dot-tactics)}
+html[data-look=study] [data-area=calc],html[data-look=study] .group[href="#tr-calc"]{--study-dot:var(--study-dot-calc)}
+html[data-look=study] [data-area=mine],html[data-look=study] .group[href="#tr-mine"]{--study-dot:var(--study-dot-mine)}
+html[data-look=study] [data-area=endgames],html[data-look=study] .group[href="#tr-endgames"]{--study-dot:var(--study-dot-endgames)}
+html[data-look=study] [data-area=lessons],html[data-look=study] .group[href="#tr-lessons"]{--study-dot:var(--study-dot-lessons)}
+html[data-look=study] [data-area=play],html[data-look=study] .group[href="#tr-play"]{--study-dot:var(--study-dot-play)}
+html[data-look=study] [data-area=openings],html[data-look=study] .group[href="#tr-openings"]{--study-dot:var(--study-dot-openings)}
+html[data-look=study] .hero.next[data-area] .ic::after,html[data-look=study] .group .ic::after,html[data-look=study] .pagehead.sub[data-area] .ic::after{content:"";position:absolute;top:4px;inset-inline-end:4px;width:7px;height:7px;border-radius:50%;background:var(--study-dot,transparent)}
+html[data-look=study] .plan .item[data-area] .pt > b::before{content:"";display:inline-block;width:7px;height:7px;border-radius:50%;background:var(--study-dot);margin-inline-end:8px;vertical-align:.12em}
+html[data-look=study] .plan .item.done[data-area] .pt > b::before{opacity:.45}
+html[data-look=study] .topbar[data-area] .tt{position:relative}
+html[data-look=study] .topbar[data-area] .tt::before{content:"";position:absolute;top:7px;inset-inline-start:-9px;width:6px;height:6px;border-radius:50%;background:var(--study-dot)}
+
+/* ---- tab bar (phone) and sidebar (computer) */
+html[data-look=study] .tabs{background:var(--bg)}
+html[data-look=study] .tabs a{position:relative;color:var(--soft);font-weight:500}
+html[data-look=study] .tabs a .ico{stroke-width:1.6}
+html[data-look=study] .tabs a[aria-current=page]{color:var(--ink);font-weight:600}
+html[data-look=study] .tabs a[aria-current=page] .ico{background:none;color:var(--ink);stroke-width:2}
+html[data-look=study] .tabs a[aria-current=page]::before{content:"";position:absolute;top:-1px;left:30%;right:30%;height:2px;background:var(--acc)}
+@media (min-width:1000px){
+  html[data-look=study] body:not(.session):not(.setup) .tabs{background:var(--band);gap:2px;padding:18px 12px}
+  html[data-look=study] body:not(.session):not(.setup) .tabs::before{font-size:15px;font-weight:600;padding:4px 10px 16px}
+  html[data-look=study] body:not(.session):not(.setup) .tabs a{height:36px;padding:0 10px;gap:10px;border-radius:6px;font-size:14px}
+  html[data-look=study] body:not(.session):not(.setup) .tabs a .ico,html[data-look=study] body:not(.session):not(.setup) .tabs a[aria-current=page] .ico{width:18px;height:18px}
+  html[data-look=study] body:not(.session):not(.setup) .tabs a[aria-current=page]{background:var(--surface);box-shadow:inset 0 0 0 1px var(--line)}
+  html[data-look=study] body:not(.session):not(.setup) .tabs a[aria-current=page]::before{top:9px;bottom:9px;height:auto;width:2px;inset-inline-start:0;inset-inline-end:auto;border-radius:1px}
+  html[data-look=study] body:not(.session):not(.setup) .tabs a:hover{background:var(--tonal)}
+}
+
+/* ---- top bar */
+html[data-look=study] .topbar{border-bottom:var(--line-w) solid var(--line)}
+html[data-look=study] .topbar .tt b{font-size:15px;font-weight:600}
+html[data-look=study] .topbar .bsz{color:var(--soft);font-weight:500}
+
+/* ---- Today: the level chip, the hero ("Next"), the hours and the plan as a table */
+html[data-look=study] .lvchip{background:var(--surface);border:var(--line-w) solid var(--line);font-weight:600;padding:4px 10px 4px 4px}
+html[data-look=study] .ring{width:34px;height:34px;background:conic-gradient(var(--ink) calc(var(--p)*1%),var(--line-2) 0)}
+html[data-look=study] .ring b{width:30px;height:30px;font-size:13px;font-weight:600}
+html[data-look=study] .gear{background:var(--surface);border:var(--line-w) solid var(--line);font-weight:500}
+html[data-look=study] .banner{background:var(--acc-hi);color:var(--ink);border-radius:var(--r-btn);font-weight:500;padding:10px 12px}
+html[data-look=study] .banner.stop{background:var(--surface);box-shadow:inset 0 0 0 1px var(--line)}
+html[data-look=study] .banner.stop::before{content:"";display:inline-block;width:7px;height:7px;border-radius:50%;background:var(--bad);margin-inline-end:8px;vertical-align:.12em}
+html.rtl[data-look=study] .banner.stop::before{margin-inline-start:4px}
+html[data-look=study] .hero,html[data-look=study] .hero.next{background:var(--surface);background-image:none;border:var(--line-w) solid var(--line);border-radius:var(--r);box-shadow:none;padding:16px}
+html[data-look=study] .hero .eyebrow{color:var(--soft)}
+html[data-look=study] .hero.next .eyebrow{font-size:13px;align-items:center}
+html[data-look=study] .hero.next .eyebrow span:first-child{background:var(--acc);color:var(--acc-ink);font-size:12px;font-weight:600;line-height:1.5;padding:0 6px;border-radius:3px;text-transform:uppercase;letter-spacing:.06em}
+html.rtl[data-look=study] .hero.next .eyebrow span:first-child{letter-spacing:0}
+html[data-look=study] .hero.next .plan-bar{height:4px;margin-bottom:14px}
+html[data-look=study] .hero.next .nx h2{font-size:20px;letter-spacing:-.02em}
+html[data-look=study] .hero.urgent .nx h2::after{content:"";display:inline-block;width:7px;height:7px;border-radius:50%;background:var(--bad);margin-inline-start:8px;vertical-align:.2em}
+html[data-look=study] .hero.next .nxmin{font-size:13px}
+html[data-look=study] .segs i{height:4px}
+html[data-look=study] .plancard .hrs{gap:6px}
+html[data-look=study] .list.plan{background:transparent;border:0;border-block:var(--line-w) solid var(--line);border-radius:0;overflow:visible}
+html[data-look=study] .list.plan > .item{background:transparent;padding:8px 6px;border-radius:0}
+html[data-look=study] .list.plan > .item.now{background:var(--acc-hi);border-radius:4px;box-shadow:none}
+html.rtl[data-look=study] .list.plan > .item.now{box-shadow:none}
+html[data-look=study] .list.plan > .item.now + .item,html[data-look=study] .list.plan > .item.now + .brk{border-top-color:transparent}
+html[data-look=study] .plan .pt > b{font-size:15px;font-weight:600}
+html[data-look=study] .plan .check{width:18px;height:18px;border:1.5px solid var(--line-2)}
+html[data-look=study] .plan .done .check{background:transparent;border-color:transparent;color:var(--ok)}
+html[data-look=study] .plan .check .ico{width:16px;height:16px;stroke-width:2.6}
+html[data-look=study] .plan .tag{font-size:13px;font-weight:400;color:var(--soft)}
+html[data-look=study] .plan .now .tag{color:var(--ink);font-weight:600}
+html[data-look=study] .plan .pb .urg::before{content:"";display:inline-block;width:6px;height:6px;border-radius:50%;background:var(--bad);margin-inline-end:6px;vertical-align:.1em}
+html[data-look=study] .plan .brk{color:var(--soft);border-top-style:dashed}
+html[data-look=study] .donebox summary h2{font-size:16px}
+
+/* ---- the board frame (never its size) */
+@media (min-width:601px){html[data-look=study] .board{border-radius:4px}}
+html[data-look=study] .setprev .board{border-radius:4px;box-shadow:0 0 0 1px var(--line-2)}
+html[data-look=study] .rboard{border-radius:4px}
+html[data-look=study] .cm-chessboard.trainer .coordinates .coordinate{font-family:var(--f-move);font-weight:600}
+html[data-look=study] .rvwrap .evbar,html[data-look=study] .rvwrap .evh .evbar,html[data-look=study] .evalbar{border-radius:2px}
+
+/* ---- training panel: prompt, messages, the coach box, the move list */
+html[data-look=study] body:not(.tx-l) .prompt{font-size:17px}
+html[data-look=study] .prompt{font-weight:600;letter-spacing:-.01em}
+html[data-look=study] .helpbox{background:var(--surface);border:var(--line-w) solid var(--line);border-inline-start:2px solid var(--ok);border-radius:var(--r)}
+html[data-look=study] body .helpbox{box-shadow:none}
+html[data-look=study] body .helpbox.warn{border-inline-start-color:var(--bad)}
+html[data-look=study] .rvcoach .rvhead b{font-size:16px;font-weight:600}
+html[data-look=study] .rvcoach .rvevn{font-size:13px;font-weight:600}
+html[data-look=study] .rvprice{box-shadow:inset 0 0 0 1px var(--line);border-inline-start:2px solid var(--acc)}
+html.rtl[data-look=study] .rvprice{box-shadow:inset 0 0 0 1px var(--line)}
+html[data-look=study] .rvtab .cnt{border-radius:4px}
+html[data-look=study] .moves button{min-height:36px;border-radius:4px;font-size:14px;padding:0 8px}
+html[data-look=study] .moves button.cur{font-weight:600}
+html[data-look=study] .linemoves span{border-radius:3px}
+html[data-look=study] #qopts button{background:var(--surface);box-shadow:inset 0 0 0 1px var(--line-2);border-radius:var(--r-btn)}
+html[data-look=study] #qopts button.right{box-shadow:inset 0 0 0 2px var(--ok)}
+html[data-look=study] #qopts button.wrong{box-shadow:inset 0 0 0 2px var(--bad)}
+html[data-look=study] .ck{border-radius:4px}
+html[data-look=study] .ck.me.run{background:var(--acc);color:var(--acc-ink)}
+html[data-look=study] .ck.me.low{color:var(--bad-ink)}
+
+/* ---- Settings: options and switches; inputs */
+html[data-look=study] .opt{border-radius:var(--r);background:var(--surface);box-shadow:inset 0 0 0 1px var(--line);font-weight:500}
+html[data-look=study] .opt:not(.lookopt){min-height:76px}
+html[data-look=study] .opt.on{background:var(--surface);box-shadow:inset 0 0 0 1.5px var(--ink),inset 0 -4px 0 var(--acc);font-weight:600}
+html[data-look=study] .sw4{border-radius:4px}
+html[data-look=study] .switch{width:40px;height:24px;background:var(--line-2)}
+html[data-look=study] .switch i{top:3px;left:3px;width:18px;height:18px;background:var(--knob);box-shadow:0 1px 2px var(--shadow)}
+html[data-look=study] .sw[aria-checked=true] .switch{background:var(--brand)}
+html[data-look=study] .sw[aria-checked=true] .switch i{transform:translateX(16px);background:var(--brand-ink)}
+html[data-look=study] .field,html[data-look=study] textarea,html[data-look=study] input[type=file]{border-radius:var(--r-btn);border:var(--line-w) solid var(--line-2);background:var(--surface)}
+
+/* ---- toasts, bars, sheets */
+html[data-look=study] .xptoast{font-weight:600;box-shadow:0 1px 4px var(--shadow)}
+html[data-look=study] .savestate{border-radius:var(--r-btn);box-shadow:inset 0 0 0 1px var(--line);font-size:13px}
+html[data-look=study] .errbar{border-radius:var(--r-btn)}
+html[data-look=study] .leavebar{border-radius:var(--r);border:var(--line-w) solid var(--line);box-shadow:0 8px 24px var(--shadow)}
+html[data-look=study] .syncpill.ready{background:var(--acc-hi)}
+html[data-look=study] .sheet h2{font-size:20px}
+
+/* ---- the weekly roast: a quiet paper page (the mock's), not coloured story cards */
+html[data-look=study] .roast{background:var(--bg);color:var(--ink)}
+html[data-look=study] .roast .rbars i{height:2px;border-radius:0;background:var(--line-2)}
+html[data-look=study] .roast .rbars i.done{background:var(--ink)}
+html[data-look=study] .roast .rbars i.now{background:var(--acc)}
+html[data-look=study] .roast .rx{color:var(--ink);font-weight:400}
+html[data-look=study] .roast .rkick{font-size:12px;font-weight:600;letter-spacing:.1em;color:var(--soft);opacity:1}
+html.rtl[data-look=study] .roast .rkick{letter-spacing:0;font-size:13px}
+html[data-look=study] .roast .rnum,html[data-look=study] .roast .rstat b{font-family:var(--f-head);font-weight:400;letter-spacing:-.045em}
+html[data-look=study] .roast .rtext{font-weight:600;letter-spacing:-.03em}
+html[data-look=study] .roast .runit,html[data-look=study] .roast .rstat span{color:var(--soft);opacity:1;font-weight:500}
+html[data-look=study] .roast .rname{font-weight:600;opacity:1}
+html[data-look=study] .roast .rline{color:var(--ink);font-weight:500;letter-spacing:-.01em}
+html[data-look=study] .roast .rmin{font-weight:500;opacity:1;color:var(--soft)}
+html[data-look=study] .roast .rfacts{color:var(--soft);opacity:1;font-size:14px}
+html[data-look=study] .roast .rhint{color:var(--soft);opacity:1}
+html[data-look=study] .roast .rtr{border-bottom-color:var(--line)}
+html[data-look=study] .roast .rtr.rth{color:var(--soft);opacity:1}
+html[data-look=study] .roast .rtr b{font-family:var(--f-num);font-weight:600}
+html[data-look=study] .roast .rtr b.good{color:var(--ok)}
+html[data-look=study] .roast .rtr b.bad{color:var(--bad)}
+html[data-look=study] .roast.rc-worst .rnum,html[data-look=study] .roast.rc-thrown .rnum,html[data-look=study] .roast.rc-miss .rnum{color:var(--bad)}
+html[data-look=study] .roast .rfix{background:var(--acc);color:var(--acc-ink);border-radius:var(--r-btn);font-weight:600}
+
+/* ---- a computer: denser rows, smaller controls (a mouse, not a thumb) */
+@media (min-width:1000px){
+  html[data-look=study] :where(button:not([class]),button.alt,button.ghost,button.acc,button.chip){min-height:36px;font-size:14px}
+  html[data-look=study] body.session .actions button,html[data-look=study] body.session :is(#act,#actions) > *{min-height:40px;font-size:14px}
+  html[data-look=study] .chips button{min-height:32px;font-size:13px}
+  html[data-look=study] .plancard .hrs button{min-height:32px;font-size:13px;padding:0 10px}
+  html[data-look=study] .rvmore button{min-height:32px;font-size:13px}
+  html[data-look=study] .nav button{min-height:36px}
+  html[data-look=study] body:not(.tx-l){font-size:14px}
+  html[data-look=study] .pagehead h1{font-size:26px}
+  html[data-look=study] .item:not(.lookopt){min-height:44px}
+  html[data-look=study] .item{padding:6px 12px}
+  html[data-look=study] body:not(.tx-l) .item b,html[data-look=study] body:not(.tx-l) .plan .pt > b{font-size:14px}
+  html[data-look=study] .list.plan > .item{padding:6px 6px;min-height:44px}
+  html[data-look=study] .hero,html[data-look=study] .hero.next{padding:18px 20px}
+  html[data-look=study] .hero.next .nx h2{font-size:22px}
+  html[data-look=study] .opt:not(.lookopt){min-height:64px}
+  html[data-look=study] .group{min-height:120px}
+  html[data-look=study] .card{margin-bottom:18px}
+  html[data-look=study] .moves button{min-height:28px;font-size:13px;padding:0 6px}
+  html[data-look=study] a.item:hover,html[data-look=study] button.item:hover,html[data-look=study] .group:hover,html[data-look=study] .tcard:hover{filter:none;background-color:var(--tonal)}
+  html[data-look=study] .list.plan > .item.now:hover{background-color:var(--acc-hi)}
+  html[data-look=study] body.session:has(main > .boardwrap) #act,html[data-look=study] body.session:has(main > .boardwrap) #actions,html[data-look=study] body.session:has(main > .boardwrap) .actions{border-radius:var(--r) var(--r) 0 0;border:var(--line-w) solid var(--line);border-bottom:0}
+}
+/* ---- a 3440x1440 screen: the board is 1360px tall, so the controls beside it grow with the text (base.css does the text) */
+@media (min-width:2200px) and (min-height:1000px){
+  html[data-look=study] body.session .actions button,html[data-look=study] body.session :is(#act,#actions) > *{min-height:48px;font-size:17px}
+  html[data-look=study] body.session main:has(> .boardwrap) :where(button:not([class]),button.alt,button.ghost,button.acc,button.chip){min-height:44px;font-size:16px}
+  html[data-look=study] body.session main:has(> .boardwrap) .rvmore button{min-height:40px;font-size:15px}
+  html[data-look=study] body.session main:has(> .boardwrap) .moves button{min-height:34px;font-size:16px}
+  html[data-look=study] body.session .topbar .tt b{font-size:17px}
+  html[data-look=study] body.session .topbar .cnt,html[data-look=study] body.session #moveinfo{font-size:15px}
 }
