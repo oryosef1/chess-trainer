@@ -170,8 +170,8 @@ def css_overlays(sid):
     elif (ROOT / "css" / f"look-{sid}.css").exists():                    # a look's own set: the look's tint (light mode)
         m = re.search(r"--sq-last:light-dark\((#[0-9a-fA-F]+)", (ROOT / "css" / f"look-{sid}.css").read_text())
         own = m and m.group(1)
-    m = re.search(rf"(?<!\] )\.cm-chessboard\[data-set={sid}\] \.markers \.marker\.mk-last\{{fill:(#[0-9a-fA-F]+);opacity:([\d.]+)\}}", base)
-    ov = [("last", hexrgba(m.group(1))[0], float(m.group(2))) if m                # a set's own default tint (base.css)
+    m = re.search(rf"(?<!\] )\.cm-chessboard\[data-set={sid}\] \.markers \.marker\.mk-last\{{fill:var\(--([\w-]+)\);opacity:([\d.]+)\}}", base)
+    ov = [("last", hexrgba(var(m.group(1)))[0], float(m.group(2))) if m           # a set's own default tint (base.css)
           else ("last", hexrgba(var("mk-last"))[0], 0.5)]                          # base.css .mk-last, opacity .5
     if own:
         rgb, a = hexrgba(own)
