@@ -7,6 +7,8 @@ const sleep = (page, ms) => page.waitForTimeout(ms);
 const mv = (page, from, to) => page.evaluate(([f, t]) => window.__tb.handle({ type: 'validateMoveInput', squareFrom: f, squareTo: t }), [from, to]);
 const go = async (page, h, ms = 1500) => { await page.evaluate(x => { location.hash = x; }, h); await sleep(page, ms); };
 const play = async (page, ucis) => { for (const u of ucis) { await mv(page, u.slice(0, 2), u.slice(2, 4)); await sleep(page, 450); } };
+// what a person does on the phone: scroll until the thing is in the free band between the sticky board (to y 524) and the action bar (from y 771), then tap it
+const band = (page, sel) => page.evaluate(q => { const e = document.querySelector(q); const r = e.getBoundingClientRect(); window.scrollTo(0, Math.max(0, scrollY + r.top - 560)); }, sel).then(() => sleep(page, 300));
 const text = (page, sel) => page.evaluate(s => document.querySelector(s)?.innerText || '', sel);
 const HE = /[֐-׿]/;
 // the spec's screenshot, up to 5.Nc3 (Black to move)
@@ -24,6 +26,7 @@ export async function opening({ url, browser }) {
       await openApp(page, 'today');
       if (backup) await loadBackup(page, backup);
       await go(page, 'analysis', 1500);
+      await page.click('#aflip'); await sleep(page, 400); // Black's view: the player's side for the Dragon (out of book is told only for the side he looks from)
       const empty = await text(page, '#opening');
       check(dev, 'the start position has no opening block', empty.trim() === '', empty);
       await play(page, TRUNK);
@@ -58,10 +61,10 @@ export async function opening({ url, browser }) {
       t = await text(page, '#opening');
       check(dev, 'out of the opening the block collapses to the name', !/Practise|You left|prep/.test(t) && t.split('\n').filter(Boolean).length <= 2, t.replace(/\n/g, ' | '));
       // Practise this line opens the line screen
-      await go(page, 'today', 800); await go(page, 'analysis', 1000);
+      await go(page, 'today', 800); await go(page, 'analysis', 1000); await page.click('#aflip'); await sleep(page, 400);
       await play(page, TRUNK);
       await page.waitForSelector('#opening-panel a.opngo', { timeout: 20000 });
-      await page.click('#opening-panel a.opngo'); await sleep(page, 1200);
+      await page.click('#opening-panel a.opngo'); await sleep(page, 1200); // a real click: the actionability check fails when the sticky board covers it
       const h = await page.evaluate(() => location.hash);
       check(dev, 'Practise this line opens the line screen', /^#dragonline-/.test(h) && !!(await page.$('#view .topbar, #view h1, #view h2')), h);
 
@@ -71,14 +74,15 @@ export async function opening({ url, browser }) {
         await go(page, 'game-' + rid, 2500);
         await page.click('#rv-start'); await sleep(page, 900);
         await page.$eval('#mv button[data-i=\"5\"]', b => b.click()); await sleep(page, 700);
+        await page.waitForSelector('#opn-seen', { timeout: 20000 }).catch(() => {}); // the games are counted in idle time, after the first paint
         t = await text(page, '#rv-open');
         check(dev, 'review: in book, with the games that reached this position', en ? /In your\s*White with 1\.e4/.test(t) && /You reached this position in\s*\d+\s*games/.test(t) : HE.test(t) && /\d+/.test(t), t.replace(/\n/g, ' | '));
         const seenBtn = await page.$('#opn-seen');
         if (seenBtn) {
-          await page.$eval('#opn-seen', b => b.click()); await sleep(page, 300);
+          if (phone) { await band(page, '#opn-seen'); await page.tap('#opn-seen'); } else await page.click('#opn-seen'); await sleep(page, 300);
           const n = await page.$$eval('#rv-open .opnlist a.item', as => as.length);
           check(dev, 'a tap lists the games', n >= 2, n);
-          await page.$eval('#rv-open .opnlist a.item', a => a.click()); await sleep(page, 1500);
+          if (phone) { await band(page, '#rv-open .opnlist a.item'); await page.tap('#rv-open .opnlist a.item'); } else await page.click('#rv-open .opnlist a.item'); await sleep(page, 1500);
           const h2 = await page.evaluate(() => location.hash);
           check(dev, 'a game in the list opens its review', /^#game-/.test(h2) && !h2.endsWith(rid), h2);
           await go(page, 'game-' + rid, 2000); await page.click('#rv-start'); await sleep(page, 900);

@@ -63,7 +63,14 @@ test('leftAt: finds the first deviation; null when the game stays in book', () =
   assert.equal(mine.ply, 7); assert.equal(mine.mine, true); assert.equal(mine.book[0], 'g6'); assert.equal(mine.played, 'Nf6');
   const his = leftAt([dragon], split('e4 c5 h4'), 'b');
   assert.equal(his.ply, 2); assert.equal(his.mine, false); assert.ok(his.book.length >= 1);
-  assert.equal(leftAt([dragon], split('d4 d5'), 'b'), null);
+  assert.equal(leftAt([dragon], split('d4 d5'), 'b').ply, 0, 'his 1.d4 is not in a tree that answers 1.e4');
+  // 1.d4 against a White tree that has only 1.e4 leaves the prep at move 1; a Black-only profile says nothing about White's moves
+  const e4only = { key: 'w', name: 'W', side: 'w', P: [{ id: 'x', moves: 'e4 c5', from: 0 }] };
+  const d4 = leftAt([e4only], split('d4 d5'), 'w');
+  assert.deepEqual([d4.ply, d4.mine, d4.book[0], d4.played], [0, true, 'e4', 'd4']);
+  assert.equal(leftAt([e4only], split('d4 d5')), null, 'without a colour ply 0 is ignored');
+  assert.equal(leftAt([dragon], split('e4 e5'), 'w'), null, 'no White tree: nothing to leave');
+  assert.equal(leftAt([dragon], split('e4 e5'), 'b').ply, 1);
   if (!BACKUP) return;
   const games = JSON.parse(readFileSync(BACKUP, 'utf8')).games;
   const rows = games.map(g => leftAt(OR, g.san, g.color));

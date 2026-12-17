@@ -78,7 +78,7 @@ function repIn(trees, moves, startFen) {
 
 // Where a game leaves the player's preparation: { ply, tree, piece, played, book: [the tree's moves there], mine } or null when it stays in book
 // (to the end of the moves, or to the end of every line). ply = the index of the move that leaves it. color = the player's colour, when known: only
-// the trees of that side count. A game is judged by the tree it follows longest.
+// the trees of that side count (and a deviation at ply 0, 1.d4 against a tree that has only 1.e4, counts; without a colour ply 0 is ignored). A game is judged by the tree it follows longest.
 export function leftAt(trees, moves, color, startFen) {
   let best = null;
   for (const T of trees) {
@@ -93,7 +93,7 @@ export function leftAt(trees, moves, color, startFen) {
       try { c.move(moves[i]); } catch (err) { break; }
     }
     if (stayed) return null;
-    if (found && found.ply >= 1 && (!best || found.ply > best.ply)) best = found;
+    if (found && found.ply >= (color ? 0 : 1) && (!best || found.ply > best.ply)) best = found;
   }
   return best;
 }
@@ -116,4 +116,18 @@ export function seenIn(games, fen, result = g => g.result) {
     if (r === 'win') out.w++; else if (r === 'loss') out.l++; else out.d++;
   }
   return out;
+}
+
+// Builds the position cache of `games` in idle slices (about 8 ms each) so that the first seenIn call is cheap; done() runs at the end.
+// -> cancel(). A game list that is already warm calls done() at once.
+export function warmSeen(games, done) {
+  let i = 0, dead = false;
+  const step = () => {
+    if (dead) return;
+    const t0 = Date.now();
+    while (i < games.length && Date.now() - t0 < 8) { const g = games[i++]; if (g.san) gameKeys(g); }
+    if (i < games.length) setTimeout(step, 0); else done();
+  };
+  setTimeout(step, 0);
+  return () => { dead = true; };
 }

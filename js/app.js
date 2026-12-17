@@ -18,7 +18,7 @@ import { DRPIECES, DRORDER } from './dragon.js';
 import { GPIECES, GORDER } from './grunfeld.js';
 import * as SC from './scout.js';
 import { binifyRep } from './rep_bini.js';
-import { nameOf, repAt, leftAt, seenIn } from './opening.js';
+import { nameOf, repAt, leftAt, seenIn, warmSeen } from './opening.js';
 import * as PZ from './puzzles.js';
 import { ENDGAMES } from './endgames.js';
 import { LESSONS } from './lessons.js';
@@ -2195,6 +2195,7 @@ const plyLabel = (L, san) => `${Math.floor(L / 2) + 1}${L % 2 ? '...' : '.'}${sa
 /* ---- the opening panel (docs/specs/2026-12-18-opening-panel.md): the name, your repertoire, where you left it, your games ---- */
 // Fills `el` for the position after `moves` (SAN from the start, or from startFen). color = the side he looks from; exclude = a game id left out of "your games".
 // In the opening it is a block (name, repertoire, out of book, games); after it only the name is left.
+let seenWarm = { n: -1, run: false }, seenWaiter = null;
 function openingPanel(el, { moves, startFen, color, exclude = null, fen, leftColor }) {
   if (!el) return;
   const cur = moves.length, O = S.openings, trees = hasRep() ? activeTrees() : [];
@@ -2218,9 +2219,14 @@ function openingPanel(el, { moves, startFen, color, exclude = null, fen, leftCol
       ? `<p class="opnleft"><b><span>You left your</span> <span>${esc(T.name)}</span> <span>here:</span></b> <span>your line plays</span> ${sans(leftNow.book.slice(0, 1))}</p>`
       : `<p class="opnleft"><b>${sans([leftNow.played])} <span>is not in your prep.</span></b> <span>Your prep expects</span> ${sans(leftNow.book)}</p>`;
   }
+  // "your games": the games' positions are worked out in idle slices first, so the first paint is never held up; the block is repainted when they are ready
+  if (seenWarm.n !== S.games.length) {
+    seenWaiter = () => { if (el.isConnected) openingPanel(el, { moves, startFen, color, exclude, fen, leftColor }); };
+    if (!seenWarm.run) { seenWarm.run = true; const n = S.games.length; warmSeen(S.games, () => { seenWarm = { n, run: false }; const w = seenWaiter; seenWaiter = null; if (w) w(); }); }
+  }
   const gs = exclude ? S.games.filter(g => g.id !== exclude) : S.games;
   const sc = g => { const x = S.cls[g.id] && S.cls[g.id].score; return x === 1 ? 'win' : x === 0 ? 'loss' : 'draw'; };
-  const seen = cur > 0 ? seenIn(gs, fen, sc) : null;
+  const seen = cur > 0 && seenWarm.n === S.games.length ? seenIn(gs, fen, sc) : null;
   if (seen && seen.n >= 2) {
     const open = el._seen === fen;
     h += `<p><button type="button" class="opnseen" id="opn-seen" aria-expanded="${open}"><span>You reached this position in</span> <span>${seen.n}</span> <span>games:</span> <span>${seen.w}</span> <span>${seen.w === 1 ? 'win' : 'wins'}</span>, <span>${seen.d}</span> <span>${seen.d === 1 ? 'draw' : 'draws'}</span>, <span>${seen.l}</span> <span>${seen.l === 1 ? 'loss' : 'losses'}</span></button></p>`;
@@ -5141,7 +5147,7 @@ function vAnalysis() {
   function paintOpening() {
     const el = $('#opening'); if (!el) return;
     const init = line[0].fen.startsWith(new Chess().fen().split(' ').slice(0, 3).join(' '));
-    openingPanel(el, { moves: line.slice(1, cur + 1).map(x => x.san), startFen: init ? undefined : line[0].fen, color: orient, fen: line[cur].fen }); // no side for "out of book": the board plays both
+    openingPanel(el, { moves: line.slice(1, cur + 1).map(x => x.san), startFen: init ? undefined : line[0].fen, color: orient, leftColor: orient, fen: line[cur].fen }); // out of book only for the side he looks from, and only where a tree of that side has the position
   }
   loadOpenings().then(() => { if (sidA === SID) paintOpening(); });
   async function show() {

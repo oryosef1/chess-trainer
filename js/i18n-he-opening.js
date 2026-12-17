@@ -2,11 +2,11 @@
 // the opening's name, the line names (they have Hebrew in the tree files), moves and counts sit beside these pieces.
 export const HE_OPENING = {
   'Opening': 'פתיחה',
-  'In your': 'אצלך:',
+  'In your': 'ברפרטואר שלך:',
   'Your move here:': 'המסע שלך כאן:',
   'He usually plays': 'הוא בדרך כלל משחק',
   'Practise this line': 'תרגל את הקו הזה',
-  'You left your': 'יצאת מהקו שלך',
+  'You left your': 'יצאת מהעץ שלך –',
   'here:': 'כאן:',
   'your line plays': 'הקו שלך משחק',
   'is not in your prep.': 'לא נמצא בהכנה שלך.',
