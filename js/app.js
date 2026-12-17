@@ -4911,6 +4911,12 @@ function punRun(o) {
   const next = async () => {
     cleanup();
     if (i >= q.length) {
+      if (!firsts && o.list.length) { // every live check timed out: nothing was asked, so no "0 of 0 right" and the waiting does not count as training time
+        PACE = null;
+        resultScreen(o.title, o.close, esc(CT.noCheckH), `<p>${esc(CT.noCheck)}</p>`, `<button type="button" class="alt" id="hub">${esc(CT.done)}</button><button type="button" id="again">${esc(CT.another(6))}</button>`);
+        $('#hub').onclick = () => go(o.close); $('#again').onclick = o.again;
+        return;
+      }
       paceStop(firsts);
       resultScreen(o.title, o.close, esc(CT.rightOf(right, firsts)), `<p>${esc(CT.ratingMove(D.rating, D.rating - start))}</p><p>${esc(CT.askEvery)}</p>`,
         `<button type="button" class="alt" id="hub">${esc(CT.done)}</button><button type="button" id="again">${esc(CT.another(6))}</button>`);

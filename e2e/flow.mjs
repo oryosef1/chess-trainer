@@ -125,6 +125,22 @@ export async function flow({ url, browser }) {
     check(`T5: three answered items of a session left early are counted (${before} -> ${after})`, after - before === 3);
   }
 
+  // D6: every live check times out: no "0 of 0 right", and the waiting is not counted as training time
+  if (on('D6') && backup) {
+    await go(page, 'tr-mine', 900);
+    const n = await page.evaluate(() => { const P = __ct.convPoolNow(); window.__live = P.punish.filter(x => !__ct.convRecSync(x)); __ct.convSearchFn = () => new Promise(() => {}); __ct.convTimeout = 800; return window.__live.length; });
+    if (n < 2) check('D6: the backup has positions that need a live check', false, String(n));
+    else {
+      const secs0 = await page.evaluate(() => (__ct.daily().blockSecs || {}).games || 0);
+      await page.evaluate(() => { location.hash = 'pundrill'; }); await sleep(400);
+      await page.evaluate(() => __ct.punRun({ list: window.__live.slice(0, 2), title: 'Punish his mistake', close: 'tr-mine', again: () => {} }));
+      await page.waitForSelector('#again', { timeout: 20000 });
+      const r = await page.evaluate(() => ({ text: document.querySelector('#view').innerText, secs: (__ct.daily().blockSecs || {}).games || 0 }));
+      check('D6: the end screen says the positions could not be checked', !/0 of 0/.test(r.text) && /could not be checked|Could not check/.test(r.text), r.text.slice(0, 160));
+      check('D6: the waiting does not count as training time', r.secs === secs0, `${secs0} -> ${r.secs}`);
+    }
+  }
+
   // T2: the top-bar back after a Back does not close the app (deep link, ‹, phone Back, ‹ again)
   if (on('T2')) {
     for (const first of ['settings', 'week']) {

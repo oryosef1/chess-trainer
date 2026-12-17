@@ -37,6 +37,8 @@ export const HE_CONV = {
   'When his last move was a mistake, ask first what it left loose or open: your checks, then your captures, then threats against the piece he just moved.': 'כשהמסע האחרון שלו היה טעות, שאל קודם מה הוא השאיר חשוף או פתוח: השחים שלך, אחר כך האכילות שלך, ואז איומים על הכלי שהוא הרגע הזיז.',
   'Practise: Punish his mistake': 'תרגול: להעניש את הטעות שלו',
   'This position could not be checked in time, so it is skipped for now.': 'לא הצלחנו לבדוק את העמדה הזאת בזמן, אז מדלגים עליה כרגע.',
+  'Could not check these now': 'לא הצלחנו לבדוק אותן כרגע',
+  'None of these positions could be checked in time. Try again in a little while.': 'לא הצלחנו לבדוק אף אחת מהעמדות האלה בזמן. נסה שוב בעוד קצת.',
   'You miss his mistakes': 'אתה מפספס את הטעויות שלו',
   '⟦0⟧ times in your last ⟦1⟧ games he made a mistake and you did not punish it.': '⟦0⟧ פעמים ב־⟦1⟧ המשחקים האחרונים שלך הוא עשה טעות ולא ענשת אותה.',
   'Finishing a won game': 'לסיים משחק מנצח',
