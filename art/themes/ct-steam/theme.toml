@@ -1,0 +1,41 @@
+# ct-steam: steampunk. White is polished brass, Black is dark oxidised copper; rivets on the collars,
+# a gear for the king's crown. Banded metal reflections. The board: riveted iron plates.
+name = "ct-steam"
+mode = "painted"
+light = "top-left"
+
+[colors]
+ink      = "#0f0b08"
+brass_0  = "#4a3410"
+brass_1  = "#8a6420"
+brass_2  = "#c99a3c"
+brass_3  = "#ebc874"
+brass_4  = "#fff0bf"
+cop_0    = "#1e0f0a"
+cop_1    = "#3d1f14"
+cop_2    = "#6b3a24"
+cop_3    = "#a3613c"
+cop_4    = "#d99a6c"
+iron_0   = "#1a1c1e"
+iron_1   = "#2c3033"
+iron_2   = "#43484c"
+iron_3   = "#5f666b"
+iron_4   = "#8a9297"
+
+[materials]
+brass = ["brass_0", "brass_1", "brass_2", "brass_3", "brass_4"]
+cop   = ["cop_0", "cop_1", "cop_2", "cop_3", "cop_4"]
+iron  = ["iron_0", "iron_1", "iron_2", "iron_3", "iron_4"]
+
+[painted]
+backdrop = "iron_2"
+fog = "iron_3"
+glow = ["brass_4"]
+grain = 0.004
+
+[painted.outline]
+color = "ink"
+width = [1.8, 2.4]
+taper = 0.8
+wobble = 0.0
+inner = 0.5

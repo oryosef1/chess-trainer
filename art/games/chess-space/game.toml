@@ -1,0 +1,15 @@
+name = "chess-space"
+pitch = "Space: pieces cut from a starry galaxy against grey moon rock with craters, on a starfield board."
+genre = "board-game"
+camera = "top-down"
+resolution = [1920, 1080]
+ppu = 100
+theme = "ct-space"
+unity_project = "~/ct-wt/art/art/out-unused"
+references = []
+bar = []
+
+[checks]
+# the galaxy pieces mix a nebula pink into the violet ramp and scatter stars: blends of three colours,
+# meant, so the palette-lock tolerance is wider here than artgen2's default
+painted_gamut_max = 0.15

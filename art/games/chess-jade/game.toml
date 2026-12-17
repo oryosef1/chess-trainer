@@ -1,0 +1,10 @@
+name = "chess-jade"
+pitch = "Jade & Coral: carved green jade against red coral with gold, on a silk board."
+genre = "board-game"
+camera = "top-down"
+resolution = [1920, 1080]
+ppu = 100
+theme = "ct-jade"
+unity_project = "~/ct-wt/art/art/out-unused"
+references = []
+bar = []
