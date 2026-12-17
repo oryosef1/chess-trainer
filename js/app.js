@@ -30,6 +30,7 @@ import * as PL from './plan.js';
 import * as SP from './spar.js';
 import { T as SPT } from './spartext.js';
 import { installKeys } from './keys.js';
+import { anaArgs, lineShown, gameLineTo, prefixTo, START as ANA_START, posOf as anaPos } from './anahere.js';
 window.__appStarted = true;
 // step-by-step lessons go right after the Fundamentals, so they come up early
 { const at = LESSONS.findIndex(L => L.track !== 'Fundamentals'); LESSONS.splice(at < 0 ? LESSONS.length : at, 0, ...COURSES.map(c => ({ ...c, kind: 'course', idea: [c.intro] })), { id: 'bcheck', track: T.lessonTrack, name: T.lesson, kind: 'course', idea: [T.lessonIdea], steps: [], practice: 'bcdrill', build: true }, { id: 'swap', track: ST.lessonTrack, name: ST.lesson, kind: 'course', idea: [ST.idea1a], steps: [], practice: 'swapdrill', build: true, calc: true }, { id: 'finish', track: CT.lessonTrack, name: CT.lesson, kind: 'course', idea: [CT.idea1a], steps: [], practice: 'pundrill', build: true, calc: true, concept: 'simplify' }); }
@@ -720,11 +721,12 @@ let holding = false;
 function holdEngine() { if (!holding) { holding = true; engine.hold(); } }
 function releaseEngine() { if (holding) { holding = false; engine.release(); } }
 const LEAVERS = new Set(); // things a screen undoes when it is left (a key listener)
-function cleanup() { if (rvKeyH) { document.removeEventListener('keydown', rvKeyH); rvKeyH = null; } SID++; for (const f of LEAVERS) f(); LEAVERS.clear(); S.guard = null; releaseEngine(); const lb = document.getElementById('leavebar'); if (lb) lb.remove(); engine.cancelAll(); if (board) { board.destroy(); board = null; } }
+function cleanup() { ANAFN = null; DEMO = null; if (rvKeyH) { document.removeEventListener('keydown', rvKeyH); rvKeyH = null; } SID++; for (const f of LEAVERS) f(); LEAVERS.clear(); S.guard = null; releaseEngine(); const lb = document.getElementById('leavebar'); if (lb) lb.remove(); engine.cancelAll(); if (board) { board.destroy(); board = null; } }
 const NEW_FEATURES = ['surprise', 'refute', 'convert', 'rush', 'vision', 'blind', 'spar', 'models', 'dtree', 'trades', 'rookend', 'dragon', 'grtree'];
 // nav: a real navigation (a hashchange, go(), leaving a session) animates; 1 = deeper, -1 = shallower. A redraw (routeIdle, a language change) passes nothing.
 let lastDepth = 0;
 function route(nav) {
+  anaShut(); // leaving for another page from the analysis board: the screen under it goes too (its pace counted up to when it was left)
   inSession = null; paceStop(PACE && PACE.count ? PACE.count() : 0);
   setNames(S.games.map(g => g.opp));
   cleanup();
@@ -765,9 +767,12 @@ const go = h => {
 // a panel under it, and a fixed bar of actions at the bottom. The tabs are hidden meanwhile.
 function topbar(title, { sub = '', subName = '', subHtml = '', cnt = '', pct = null, close = 'today' } = {}) {
   return `<header class="topbar"${areaOfHash() ? ` data-area="${areaOfHash()}"` : ''}><button type="button" class="x" data-close="${esc(close)}" aria-label="Back"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button>
-    <div class="tt"><b>${esc(title)}</b>${subHtml ? `<small class="wrap2">${subHtml}</small>` : sub ? `<small class="wrap2">${esc(sub)}${subName ? ` <span data-notr>${esc(subName)}</span>` : ''}</small>` : ''}</div><button type="button" class="bsz" aria-label="Board size"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="4" width="16" height="16" rx="2"/><path d="M4 12h16M12 4v16"/></svg><span></span></button>${cnt ? `<span class="cnt">${esc(cnt)}</span>` : ''}
+    <div class="tt"><b>${esc(title)}</b>${subHtml ? `<small class="wrap2">${subHtml}</small>` : sub ? `<small class="wrap2">${esc(sub)}${subName ? ` <span data-notr>${esc(subName)}</span>` : ''}</small>` : ''}</div>${anaBtn()}<button type="button" class="bsz" aria-label="Board size"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="4" width="16" height="16" rx="2"/><path d="M4 12h16M12 4v16"/></svg><span></span></button>${cnt ? `<span class="cnt">${esc(cnt)}</span>` : ''}
     ${pct != null ? `<div class="progress"><i style="width:${Math.round(pct)}%"></i></div>` : ''}</header>`;
 }
+// "Analyze from here": a magnifier over a line of play; shown only while the screen gives a position (anaHere). A computer shows its key.
+const anaLabel = () => (getLang() === 'he' ? 'נתח מכאן' : 'Analyze from here');
+const anaBtn = () => `<button type="button" class="ana" hidden aria-label="${anaLabel()}" title="${anaLabel()}"${window.matchMedia && matchMedia('(pointer: fine)').matches ? ' aria-keyshortcuts="A"' : ''}><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5L21 21"/><path d="M7 12l2-2.5 2 1.5 2.5-3"/></svg></button>`;
 // end of a session: what happened, then the next actions in the bottom bar
 const resultScreen = (title, close, headline, body, actions) => {
   paceStop();
@@ -777,6 +782,55 @@ const resultScreen = (title, close, headline, body, actions) => {
 // the page a drill was started from (drills don't change the address)
 const here = () => location.hash.slice(1) || 'today';
 const pageHead = (title, right = '') => `<div class="pagehead"><h1>${esc(title)}</h1>${right}</div>`;
+
+/* ---- Analyze from here: the analysis board over the screen he learns on, and Back to the same move (README "Analyze from here") ---- */
+// A screen that shows a position registers it: anaHere(fn), fn() -> { start, moves, color } (the moves as UCI from the start position, or from a
+// set-up one) or null while a question is open (the analysis would give the answer away). cleanup() drops it, so each screen registers its own.
+// Opening it keeps the screen as it is: its DOM is hidden, not torn down, with its board, closures, counters and slips; its flow waits (anaIdle),
+// its pace timer is paused, and the analysis board is drawn in a second <main> after it (anaBoard, with its own board). Back (the phone's, the
+// top bar's, Esc) pops the history entry the analysis board pushed and shows the screen again exactly where it was. Nothing is graded meanwhile.
+let ANAFN = null, ANA = null, anaSeq = 0, DEMO = null; // DEMO: the step-through (boardDemo) last drawn on the screen's board
+const anaHere = fn => { ANAFN = fn; anaPaint(); };
+// a screen's flow (his opponent's next move, the line's auto-play) waits here while the analysis board is open
+const anaIdle = async () => { while (ANA) await new Promise(r => setTimeout(r, 80)); };
+// The position as shown: the screen's own line, or the step-through he is stepping on the same board (a solution, a trap, a refutation):
+// then the screen's line up to where the demo starts (or the demo's own `from`) and the demo's moves up to its step.
+function anaNow() {
+  if (!ANAFN) return null; let a = null; try { a = ANAFN(); } catch (e) { a = null; } if (!a) return null;
+  const x = anaArgs(a), d = DEMO, now = board && board.fen && board.fen();
+  if (d && d.el.isConnected && now && anaPos(now) !== anaPos(x.end) && anaPos(now) === anaPos(d.steps[d.k])) {
+    const tail = d.played.slice(0, d.k);
+    if (d.from) return anaArgs({ start: d.from.start, moves: [...d.from.moves, ...tail], color: x.color });
+    const n = prefixTo(x.fen, x.moves, d.start);
+    return n >= 0 ? anaArgs({ start: x.fen, moves: [...x.moves.slice(0, n), ...tail], color: x.color }) : anaArgs({ start: d.start, moves: tail, color: x.color });
+  }
+  return x;
+}
+function anaPaint() { const b = view.querySelector('.topbar .ana'); if (b) { const off = !anaNow(); if (b.hidden !== off) b.hidden = off; } }
+function anaOpen() {
+  if (ANA || view.hidden) return; const a = anaNow(); if (!a) return;
+  const id = ++anaSeq, ov = document.createElement('main');
+  ov.id = 'anaview';
+  ANA = { id, ov, fn: ANAFN, y: window.scrollY, pace: PACE, tb: window.__tb, done: null };
+  if (PACE) PACE.t.touch(Date.now()); PACE = null; // the time away is not the session's: paused
+  view.hidden = true; view.after(ov);
+  try { history.pushState({ ana: id, d: (S.navDepth || 0) + 1 }, '', location.href); } catch (e) { /* not allowed here */ }
+  navSync();
+  window.scrollTo(0, 0);
+  ANA.done = anaBoard(ov, { start: a.fen, color: a.color, moves: a.moves, ply: a.ply, back: here(), alive: () => !!ANA && ANA.id === id, own: true });
+  { const z = view.querySelector('.bsz span'), oz = ov.querySelector('.bsz span'); if (z && oz) oz.textContent = z.textContent; }
+  if (window.__ct) window.__ct.anaOpenAt = Date.now();
+}
+// the analysis board gone, the screen back (its pace timer goes on from now); -> the suspended state, or null
+function anaShut() {
+  const A = ANA; if (!A) return null; ANA = null;
+  try { if (A.done) A.done(); } catch (e) { /* already gone */ }
+  A.ov.remove(); view.hidden = false;
+  if (A.pace) { A.pace.t.last = Date.now(); PACE = A.pace; }
+  if (A.tb) window.__tb = A.tb;
+  return A;
+}
+function anaClose() { const A = anaShut(); if (!A) return; anaPaint(); window.scrollTo(0, A.y); }
 
 
 /* ---------------- views ---------------- */
@@ -1475,7 +1529,7 @@ function vGame(rid, plyArg) {
     const layer = $('#b .rvlayer'); if (layer) layer.innerHTML = '';
     if (board.inputOn) board.disable();
     window.scrollTo({ top: 0, behavior: 'smooth' });
-    playOut({ startFen: fens[at], color: me, lastUci: at > 0 ? g.uci[at - 1] : null, title: 'Your game, played on from here', onExit: () => { if (sid === SID) renderStep(at); } });
+    playOut({ startFen: fens[at], color: me, lastUci: at > 0 ? g.uci[at - 1] : null, from: { start: g.startFen || ANA_START, moves: g.uci.slice(0, at) }, title: 'Your game, played on from here', onExit: () => { if (sid === SID) renderStep(at); } });
   }
 
   // Home and End (the arrow keys are the app's: they press the buttons under the board)
@@ -1652,15 +1706,17 @@ function fixScreen(g, e, fens, { mode, onDone, onGraded, head = '' }) {
 
 
 /* ---- step through a line on the board: green arrows for your moves, red for his ---- */
-function boardDemo(el, { start, moves, me, firstLast = null, notes = null, marks = null }) {
+// from: { start, moves } leading to start (the line from move 1, for "Analyze from here"), when the screen's own line does not
+function boardDemo(el, { start, moves, me, firstLast = null, notes = null, marks = null, from = null }) {
   const steps = [start], played = [];
   const c = new Chess(start);
   for (const u of moves) { try { c.move({ from: u.slice(0, 2), to: u.slice(2, 4), promotion: u[4] || 'q' }); steps.push(c.fen()); played.push(u); } catch (err) { break; } }
   const sans = pvToSan(start, played, played.length);
   el.innerHTML = `<div class="demo"><button type="button" class="dp" aria-label="Back">◀</button><span class="di"></span><button type="button" class="dn" aria-label="Forward">▶</button></div><p class="soft dt"></p>`;
   let k = 0;
+  const d = { el, start, steps, played, k: 0, from };
   const draw = async n => {
-    k = Math.max(0, Math.min(steps.length - 1, n));
+    k = Math.max(0, Math.min(steps.length - 1, n)); d.k = k; DEMO = d; // the last demo stepped is what the board shows (Analyze from here)
     await board.set(steps[k], true);
     board.lastMove(k === 0 ? firstLast : played[k - 1]);
     for (const sq of marks || []) board.mark(sq, 'zone');
@@ -1704,7 +1760,8 @@ function pickReply(res, fen, lvKey = level()) {
 // on to the end of the game: mate, a draw, or 3 searches in a row at 97% or more or at 3% or less. The record holds every ply:
 // { color, startPly, plies: [{ fen, fenAfter, uci, san, ev, evNext }] } (ev: the search before the move, evNext after it, null = game over).
 // countText(k, max) fills the move counter (k = the move he is about to play).
-function playOut({ startFen, color, lastUci = null, title = 'Play it out', onExit, goal = null, strength = null, exitLabel = 'Done', exam = false, maxMoves = Infinity, onDone = null, countText = null }) {
+// from: { start, moves } leading to startFen (the game from move 1, for "Analyze from here"; else the analysis starts at startFen)
+function playOut({ startFen, color, lastUci = null, title = 'Play it out', onExit, goal = null, strength = null, exitLabel = 'Done', exam = false, maxMoves = Infinity, onDone = null, countText = null, from = null }) {
   const lvk = () => strength || level();
   const f0 = startFen.split(' '), rec = { color, startPly: (Math.max(1, parseInt(f0[5], 10) || 1) - 1) * 2 + (f0[1] === 'b' ? 1 : 0), plies: [] };
   let examDone = false, streak = 0, unlimited = false;
@@ -1722,6 +1779,14 @@ function playOut({ startFen, color, lastUci = null, title = 'Play it out', onExi
   const hist = [{ fen: startFen, uci: lastUci }];
   let busy = false, mine = null, tries = 0, helped = false, ended = false, lastPair = null, explainOnReturn = null, hold = null;
   const goal0 = goal;
+  // Analyze from here: the moves so far, and his move while it is on the board but not played yet (checked, or explained after a mistake)
+  let shownTry = null;
+  const anaReg = () => anaHere(() => {
+    const ms = hist.slice(1).map(h => h.uci), top = hist[hist.length - 1].fen, t = shownTry ? anaArgs({ start: top, moves: [shownTry] }) : null;
+    if (t && t.ply && myBoard && anaPos(t.end) === anaPos(myBoard.fen())) ms.push(shownTry);
+    return { start: from ? from.start : startFen, moves: [...(from ? from.moves : []), ...ms], color };
+  });
+  anaReg();
   $('#prompt').textContent = title;
   if (exam) $('#exp').innerHTML = '<div id="help"></div><p class="soft" id="pocount"></p><p class="soft" id="pmoves"></p>';
   else $('#exp').innerHTML = `<div id="help"></div>
@@ -1836,6 +1901,7 @@ function playOut({ startFen, color, lastUci = null, title = 'Play it out', onExi
   };
   const engineMove = async (res, fen) => {
     if (gone() || !res.l.length) return;
+    await anaIdle(); if (gone()) return; // his reply waits while the analysis board is open
     let u = lvk() === 'club' ? sparReply(fen, res) : pickReply(res, fen, lvk());
     { const fx = window.__ct && window.__ct.fixedReply; if (Array.isArray(fx) && fx.length) { const c = fx.shift(); if (new Chess(fen).moves({ verbose: true }).some(m => m.from + m.to + (m.promotion || '') === c)) u = c; } } // dev only: a seeded reply for the e2e
     const mv = await board.play(u); moveSound(mv);
@@ -1845,6 +1911,7 @@ function playOut({ startFen, color, lastUci = null, title = 'Play it out', onExi
   };
   board.onMove = async (uci, san, mv) => {
     if (busy || !mine || ended) return;
+    shownTry = uci;
     busy = true; board.disable(); moveSound(mv); delete document.body.dataset.poReady;
     const before = hist[hist.length - 1].fen, after = board.fen();
     if (over(after)) { hist.push({ fen: after, uci }); movesText(); busy = false; if (exam) { rec.plies.push({ fen: before, fenAfter: after, uci, san, ev: mine, evNext: null }); examEnd('over'); } return; }
@@ -1965,7 +2032,7 @@ function playOut({ startFen, color, lastUci = null, title = 'Play it out', onExi
     busy = false;
   };
   const resume = async () => {
-    $('#help').innerHTML = ''; say(''); ended = false;
+    $('#help').innerHTML = ''; say(''); ended = false; anaReg(); // (after Keep playing too: the verdict had its own)
     const top = hist[hist.length - 1];
     if (new Chess(top.fen).isGameOver()) { await board.set(top.fen, false); board.lastMove(top.uci); movesText(); over(top.fen); board.disable(); return; }
     if (new Chess(top.fen).turn() !== color) {
@@ -2236,7 +2303,7 @@ function vBoss() {
     <p class="note">You were here with ${e.wb}% winning chances and the game slipped away. Checkmate him or reach +6 to win. Below 60% the boss escapes.</p><div class="row" id="actions"></div></section>`;
   board = new Board($('#b'), { fen: fens[e.ply], orientation: g.color });
   playOut({
-    startFen: fens[e.ply], color: g.color, lastUci: e.ply > 0 ? g.uci[e.ply - 1] : null, title: 'Your move: convert it',
+    startFen: fens[e.ply], color: g.color, lastUci: e.ply > 0 ? g.uci[e.ply - 1] : null, from: { start: g.startFen || ANA_START, moves: g.uci.slice(0, e.ply) }, title: 'Your move: convert it',
     onExit: () => go('today'),
     goal: { boss: true, onEnd: async won => {
       dl.bossDone = true;
@@ -2568,8 +2635,10 @@ function vCaroLine(...parts) {
     <div class="actions"><button type="button" class="alt" id="sparit">${esc(SPT.sparIt)}</button><button type="button" class="alt" id="rev">${it ? 'Review it' : 'Learn it'}</button><button type="button" id="play">Play on from here</button></div>`;
   board = new Board($('#b'), { fen: end.fen, orientation: T.side });
   board.lastMove(end.u[end.u.length - 1]);
+  let shownU = end.u; // the moves from move 1 to the position on the board (the trap's steps: boardDemo's from)
+  anaHere(() => ({ moves: shownU, color: T.side }));
   for (const b of view.querySelectorAll('[data-w]')) b.onclick = async () => {
-    const o = wrong[+b.dataset.w];
+    const o = wrong[+b.dataset.w]; shownU = end.u.slice(0, qk);
     await board.set(qfen, false); if (qk > 0) board.lastMove(sanLine(moves.slice(0, qk).join(' ')).u[qk - 1]);
     try { const m = new Chess(qfen).move(o.san); board.arrow(m.from + m.to, 'bad'); } catch (e) { /* not a move */ }
     $('#wwhy').innerHTML = `<div class="helpbox warn"><p><b>${qk > 0 ? `After ${esc(label(qk - 1))}: ` : ''}${esc(o.t)}?</b></p><p>${esc(o.why)}</p><p>The right move is ${esc(Q.before)}.</p></div>`;
@@ -2577,8 +2646,8 @@ function vCaroLine(...parts) {
   };
   if (trap) {
     const st = sanLine(trap.start), tm = sanLine(trap.moves, new Chess(st.fen));
-    boardDemo($('#trap'), { start: st.fen, moves: tm.u, me: T.side, firstLast: st.u[st.u.length - 1] });
-    $('#trap').addEventListener('click', () => window.scrollTo({ top: 0, behavior: 'smooth' }));
+    boardDemo($('#trap'), { start: st.fen, moves: tm.u, me: T.side, firstLast: st.u[st.u.length - 1], from: { start: ANA_START, moves: st.u } });
+    // (◀ ▶ keep the page where it is: the board above is sticky, so it is in view; a jump to the top on each tap was Or's complaint, 2026-12-18)
   }
   $('#rev').onclick = () => (it ? reviewMoves({ only: new Set([P0.id]), nothing: 'Nothing from this line is due.' }) : startLearn(P0));
   $('#sparit').onclick = () => (it ? go(`spar-${T.key}-p-${P0.id}`) : learnThenSpar(T, P0));
@@ -2588,7 +2657,7 @@ function vCaroLine(...parts) {
       <div class="boardwrap"><div class="board" id="b"></div></div>
       <section class="panel"><p class="prompt" id="prompt"></p><p class="msg" id="msg"></p><div id="exp" class="explain"></div><p class="note"><b>The plan:</b> ${esc(P.plan.text)}</p><div class="row" id="actions"></div></section>`;
     board = new Board($('#b'), { fen: end.fen, orientation: T.side });
-    playOut({ startFen: end.fen, color: T.side, lastUci: end.u[end.u.length - 1], title: 'The line is over: now play the middlegame.', onExit: () => go(T.line + '-' + P.id) });
+    playOut({ startFen: end.fen, color: T.side, lastUci: end.u[end.u.length - 1], from: { start: ANA_START, moves: end.u }, title: 'The line is over: now play the middlegame.', onExit: () => go(T.line + '-' + P.id) });
   };
 }
 const egDaysLike = due => { const days = CD.daysBetween(localDate(), due); return days <= 0 ? 'due now' : days === 1 ? 'tomorrow' : `in ${days} days`; };
@@ -2730,7 +2799,7 @@ function lineBrowser({ board, fenAt, ucis, heLabel, getK, repaint }) {
       await api.live();
     },
     // the line's own flow waits here while a position is being viewed
-    async idle() { while ((at != null || pend > 0) && alive()) await sleep(80); },
+    async idle() { while ((at != null || pend > 0 || ANA) && alive()) await sleep(80); }, // (and while the analysis board is open over it)
   };
   lm.addEventListener('click', e => { const sp = e.target.closest('span[data-n]'); if (sp && +sp.dataset.n < getK()) api.go(+sp.dataset.n + 1); });
   lm.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { const sp = e.target.closest('span[data-n]'); if (sp && +sp.dataset.n < getK()) { e.preventDefault(); api.go(+sp.dataset.n + 1); } } });
@@ -2772,6 +2841,8 @@ function pieceRun(run, sess, done) {
   board = new Board($('#b'), { fen: fenAt(k), orientation: T.side, onMove: (uci, san) => onMove(uci, san) });
   if (k > 0) board.lastMove(ucis[k - 1]);
   const br = lineBrowser({ board, fenAt, ucis, heLabel, getK: () => k, repaint: () => paint() });
+  anaHere(() => ({ moves: lineShown({ ucis, k, at: br.at() }), color: T.side })); // the line from move 1 up to the card (or the browsed move)
+  if (window.__ct) window.__ct.run = { k: () => k, tries: () => tries, slipped: () => slipped, sess, id: () => asks.get(k), tree: T.key };
   view.querySelector('.topbar').classList.toggle('redo', sess.redo);
   const paint = () => {
     for (const sp of $('#lm').querySelectorAll('span')) {
@@ -2882,7 +2953,7 @@ function piece(P0, mode, done) {
   // from memory, only the new moves are played by you: the known start plays itself, from two of your moves before the first new one
   let newFirst = P.from; while (newFirst < moves.length && newFirst % 2 !== mine) newFirst++;
   const memStart = Math.max(0, newFirst - 4);
-  let round = 'guided', k = 0, errors = 0, quizDone = false, quizOn = false;
+  let round = 'guided', k = 0, errors = 0, quizDone = false, quizOn = false, asking = false; // asking: a question is open (no analysis meanwhile)
   // after any slip, the new moves have to be played clean twice in a row
   let slipped = false, streak = 0;
   const NEED = 2;
@@ -2894,6 +2965,8 @@ function piece(P0, mode, done) {
   board = new Board($('#b'), { fen: fenAt(0), orientation: T.side, onMove: uci => onMove(uci) });
   const startAt = () => (round === 'guided' ? 0 : memStart);
   const br = lineBrowser({ board, fenAt, ucis, heLabel, getK: () => k, repaint: () => paint() });
+  anaHere(() => (asking ? null : { moves: lineShown({ ucis, k, at: br.at() }), color: T.side }));
+  if (window.__ct) window.__ct.line = { k: () => k, errors: () => errors, round: () => round, streak: () => streak, id: P0.id, tree: T.key };
   const toStart = async () => { k = round === 'guided' ? 0 : memStart; await board.set(fenAt(k), false); if (k > 0) board.lastMove(ucis[k - 1]); };
   const phase = () => {
     $('#phase').textContent = round === 'guided' ? 'Step 1 of 3: learn it. Each move comes with its reason.'
@@ -2956,7 +3029,7 @@ function piece(P0, mode, done) {
   }
   // the question before a move; `hide`: the line's name and the next move stay hidden until it is answered
   function quiz(Q, then, hide = false) {
-    board.disable();
+    board.disable(); asking = true;
     const title = view.querySelector('.topbar .tt b');
     if (hide) { quizOn = true; if (title) title.textContent = 'A new line'; paint(); }
     const fen = fenAt(k);
@@ -2971,7 +3044,7 @@ function piece(P0, mode, done) {
       const i = +b.dataset.i, o = opts[i];
       show(i);
       if (o.ok) {
-        sfx.good(); b.style.borderColor = 'var(--ok)';
+        sfx.good(); b.style.borderColor = 'var(--ok)'; asking = false;
         for (const x of $('#qopts').querySelectorAll('button')) x.disabled = true;
         $('#qwhy').innerHTML = `<p class="ok"><b>${esc(o.why || 'Right.')}</b></p><div class="row"><button type="button" id="qnext">Continue</button></div>`;
         $('#qnext').onclick = () => { board.clearArrows && board.clearArrows(); board.clearMarks && board.clearMarks('hint'); if (hide) { quizOn = false; if (title) title.textContent = P.name; paint(); } then(); };
@@ -3313,7 +3386,9 @@ function surStep(list, i, right) {
   board.lastMove(item.lastUci);
   $('#prompt').innerHTML = `<span data-notr>${esc(item.opp)}</span> played ${esc(item.his)}. Your lines expect ${esc(item.book)}. Find the best answer.`; // the name apart, so one Hebrew sentence fits every opponent
   $('#msg').className = 'msg'; $('#msg').textContent = 'Think about the center, development and his threats first.';
-  let tries = 0, done = false, best = null;
+  let tries = 0, done = false, best = null, shownUci = null;
+  const gline = () => gameLineTo(S.byId[item.gameId], item.fen);
+  anaHere(() => (done ? { start: gline().start, moves: [...gline().moves, ...(shownUci ? [shownUci] : [])], color: me } : null)); // not while the question is open
   surBest(item).then(b => {
     if (sid !== SID) return;
     // an old item whose move was in fact fine: done without asking
@@ -3327,7 +3402,7 @@ function surStep(list, i, right) {
   $('#act').innerHTML = '<button type="button" class="alt" id="show">Show the answer</button>';
   $('#show').onclick = () => { if (best && !done) finish(false, null); };
   const finish = async (ok, uci) => {
-    done = true; board.disable(); grade(item, ok && tries === 0);
+    done = true; shownUci = ok ? uci : null; board.disable(); grade(item, ok && tries === 0);
     if (ok && tries === 0) { right++; addXP(8, 'opening answer'); sfx.good(); }
     const b0 = best[0], bestSan = uciToSan(item.fen, b0.uci);
     const yours = uci ? uciToSan(item.fen, uci) : null;
@@ -3348,7 +3423,7 @@ function surStep(list, i, right) {
         <div class="boardwrap"><div class="board" id="b"></div></div>
         <section class="panel"><p class="prompt" id="prompt"></p><p class="msg" id="msg"></p><div id="exp" class="explain"></div><div class="row" id="actions"></div></section>`;
       board = new Board($('#b'), { fen: item.fen, orientation: me });
-      playOut({ startFen: item.fen, color: me, lastUci: item.lastUci, title: 'Play the position', exitLabel: 'Next surprise', onExit: () => surStep(list, i + 1, right) });
+      playOut({ startFen: item.fen, color: me, lastUci: item.lastUci, from: gline(), title: 'Play the position', exitLabel: 'Next surprise', onExit: () => surStep(list, i + 1, right) });
     };
     showBelowBoard($('#msg'));
   };
@@ -4156,6 +4231,7 @@ function sparRound({ T, scope, target, fmt, sess }) {
   sparLayout(topbar(SPT.title, { sub: scope.name, cnt: `${i + 1} / ${total}`, pct: i / total * 100, close: 'spar' }));
   board = new Board($('#b'), { fen: c.fen(), orientation: me, onMove: uci => mine(uci) });
   if (round.ucis.length) board.lastMove(round.ucis[round.ucis.length - 1]);
+  anaHere(() => ({ moves: round.ucis.slice(), color: me })); // the round's game from move 1
   $('#prompt').textContent = ply ? SPT.after(lineText(setupSans)) : SPT.youAre(me);
   const moves = () => P.moves.split(' ');
   const step = async () => {
@@ -4163,6 +4239,7 @@ function sparRound({ T, scope, target, fmt, sess }) {
     if (ply >= moves().length) return lineEnd();
     if (!CD.isMine(me, ply)) {
       await new Promise(res => setTimeout(res, moveWait())); if (sid !== SID) return;
+      await anaIdle(); if (sid !== SID) return; // his move waits while the analysis board is open
       const mv = c.move(moves()[ply]); ply++; round.ucis.push(mv.lan); await board.play(mv.lan, true); moveSound(mv);
       return step();
     }
@@ -4225,7 +4302,7 @@ const sparNext = sess => { sess.i++; if (sess.i >= sess.queue.length) return spa
 function sparPlayOut(sess, round, fen) {
   const sid = SID;
   $('#act').innerHTML = ''; $('#why').innerHTML = ''; $('#msg').className = 'msg'; $('#msg').textContent = '';
-  playOut({ startFen: fen, color: round.T.side, lastUci: round.ucis[round.ucis.length - 1] || null, title: SPT.poPrompt, strength: 'club', exam: true, maxMoves: 10, exitLabel: SPT.stop,
+  playOut({ startFen: fen, color: round.T.side, lastUci: round.ucis[round.ucis.length - 1] || null, from: { start: ANA_START, moves: round.ucis.slice() }, title: SPT.poPrompt, strength: 'club', exam: true, maxMoves: 10, exitLabel: SPT.stop,
     countText: (k, max) => (max === Infinity ? SPT.poMoveFree(k) : SPT.poMove(k, max)),
     onDone: (rec, why, more) => { if (sid === SID) sparVerdict(sess, round, rec, why, more); } });
 }
@@ -4299,6 +4376,7 @@ function sparShowVerdict(sess, round, { more = null, restored = false } = {}) {
       ${v.startW != null && v.endW != null ? `<p class="soft">${esc(SPT.winFact(Math.round(v.startW), Math.round(v.endW)))}</p><div class="rvgraph small" role="img">${rvGraphHtml(WP, N, N, v.labels.filter(e => e.color === color && OWN_BAD.includes(e.label)).map(e => ({ pos: e.i + 1, label: e.label })))}</div>` : ''}
       ${tm.length ? `<p class="note"><span>${esc(SPT.treeMove(tm[0].text))}</span> <b>${esc(tm[0].P.name)}</b></p>` : ''}</div>
     ${wst && wst.best ? `<div class="helpbox" id="spworst"><p><b>${esc(SPT.worstHead)}</b></p><p><b>${esc(SPT.worstArrows(wst.w.text, wst.bestSan))}</b></p>${wst.lines.map(l => `<p>${esc(l)}</p>`).join('')}${wst.practice ? `<div class="row"><button type="button" class="alt" id="spprac">${esc(SPT.practise)}</button></div>` : ''}</div>` : ''}`;
+  anaHere(() => ({ moves: [...round.ucis, ...rec.plies.slice(0, wst && wst.best ? wst.w.i : N).map(x => x.uci)], color }));
   if (wst && wst.best && board) { board.disable(); board.set(wst.x.fen, false).then(() => { const prev = rec.plies[wst.w.i - 1]; board.lastMove(prev ? prev.uci : round.ucis[round.ucis.length - 1]); board.arrow(wst.x.uci, 'bad'); board.arrow(wst.best, 'good'); }); }
   $('#act').innerHTML = `${more && !restored ? `<button type="button" class="alt" id="spkeep">${esc(SPT.keep)}</button>` : ''}<button type="button" class="alt" id="spana">${esc(SPT.analyse)}</button><button type="button" id="nx">${esc(last ? SPT.results : SPT.nextLine)}</button>`;
   $('#actions').style.display = 'none'; // playOut's Stop here waits there for Keep playing
@@ -4328,6 +4406,7 @@ function sparBack() {
   board = new Board($('#b'), { fen, orientation: round.T.side });
   sparHook(sess, round);
   if (round.verdict) return sparShowVerdict(sess, round, { restored: true });
+  anaHere(() => ({ moves: round.ucis.slice(), color: round.T.side }));
   $('#msg').className = 'msg ' + (round.slips.length ? 'bad' : 'ok');
   $('#msg').innerHTML = `<b>${esc(round.slips.length ? SPT.slips(round.slips.length) : SPT.clean)}</b> · <span>${esc(round.P.name)}</span>`;
   $('#act').innerHTML = `<button type="button" id="nx">${esc(sess.i + 1 >= sess.queue.length ? SPT.results : SPT.nextLine)}</button>`;
@@ -4521,9 +4600,11 @@ function solvePuzzle(p, { header, note, showTheme, onResult, onNext }) {
   const c0 = new Chess(p.fen); c0.move({ from: setup.slice(0, 2), to: setup.slice(2, 4), promotion: setup[4] || 'q' });
   const me = c0.turn();
   let k = 0, failed = false, finished = false, posFen = c0.fen(), lastUci = setup;
+  const played = [], wrong = { u: null }; // the moves on the board from the puzzle's position; his wrong move while it is shown
   board = new Board($('#b'), { fen: p.fen, orientation: me, onMove: uci => onMove(uci) });
+  anaHere(() => (finished ? { start: p.fen, moves: [...played, ...(wrong.u ? [wrong.u] : [])], color: me } : null)); // only once it is solved or shown
   $('#prompt').textContent = `${me === 'w' ? 'White' : 'Black'} to move${showTheme ? ': ' + PZ.themeWords(p).slice(0, 2).join(', ') : ''}. Find the best move.`;
-  { const sid = SID; setTimeout(async () => { if (sid !== SID) return; const mv = await board.play(setup); moveSound(mv); board.enable(me); }, 500); }
+  { const sid = SID; setTimeout(async () => { if (sid !== SID) return; played.push(setup); const mv = await board.play(setup); moveSound(mv); board.enable(me); }, 500); }
   // a hint marks the piece to move; it counts as a miss for the rating
   $('#act').innerHTML = '<button type="button" class="alt" id="hintb">Hint</button>';
   let hintAt = -1, replying = false, hinted = false;
@@ -4547,7 +4628,7 @@ function solvePuzzle(p, { header, note, showTheme, onResult, onNext }) {
     $('#nx').onclick = nx;
     showBelowBoard($('#msg'));
     // optional: after a first-try solve, the next puzzle starts by itself
-    if (PREF.auto && !failed) { const sid = SID; setTimeout(() => { if (sid === SID && $('#nx')) nx(); }, 1300); }
+    if (PREF.auto && !failed) { const sid = SID; setTimeout(() => { if (sid === SID && $('#nx') && !ANA) nx(); }, 1300); } // (not while he analyses it)
   };
   let busy = false;
   async function onMove(uci) {
@@ -4557,11 +4638,11 @@ function solvePuzzle(p, { header, note, showTheme, onResult, onNext }) {
     if (uci === expected || mate) {
       board.clearMarks(); board.clearArrows(); if ($('#hintb')) $('#hintb').textContent = 'Hint';
       moveSound(new Chess(posFen).move({ from: uci.slice(0, 2), to: uci.slice(2, 4), promotion: uci[4] || 'q' }));
-      k++;
+      played.push(uci); k++;
       if (mate || k >= sol.length) return finish(true);
       board.disable(); replying = true;
       await new Promise(r => setTimeout(r, 350));
-      const mv = await board.play(sol[k]); moveSound(mv); lastUci = sol[k]; k++; replying = false;
+      played.push(sol[k]); const mv = await board.play(sol[k]); moveSound(mv); lastUci = sol[k]; k++; replying = false;
       posFen = board.fen();
       if (k >= sol.length) return finish(true);
       $('#msg').className = 'msg ok'; $('#msg').textContent = 'Good. Keep going.';
@@ -4569,7 +4650,7 @@ function solvePuzzle(p, { header, note, showTheme, onResult, onNext }) {
       return;
     }
     // Wrong move: ask the engine whether it is actually bad, or just not the winning one.
-    board.disable(); busy = true;
+    board.disable(); busy = true; wrong.u = uci;
     const after = board.fen(), mv = new Chess(posFen).move({ from: uci.slice(0, 2), to: uci.slice(2, 4), promotion: uci[4] || 'q' });
     moveSound(mv);
     $('#msg').className = 'msg'; $('#msg').textContent = 'Checking your move…';
@@ -4589,10 +4670,11 @@ function solvePuzzle(p, { header, note, showTheme, onResult, onNext }) {
     if (mateWas ? (stillMate || new Chess(after).isCheckmate()) : (w1 >= 85 && w0 - w1 < 4)) {
       // a second winning move: count it
       $('#why').innerHTML = '<p class="soft">That wins too, just by a different route than the puzzle had in mind.</p>';
+      played.push(uci); wrong.u = null;
       return finish(true);
     }
     sfx.bad(); failed = true; if ($('#hintb')) $('#act').innerHTML = '';
-    const restore = async () => { $('#why').innerHTML = ''; await board.set(posFen, false); board.lastMove(lastUci); board.enable(me); };
+    const restore = async () => { $('#why').innerHTML = ''; wrong.u = null; await board.set(posFen, false); board.lastMove(lastUci); board.enable(me); };
     const solutionBtn = () => {
       $('#show').onclick = () => {
         board.disable(); $('#act').innerHTML = '';
@@ -4642,7 +4724,7 @@ function solvePuzzle(p, { header, note, showTheme, onResult, onNext }) {
 // Scroll so that `el` sits just under the sticky board, and is not hidden by the bottom tabs.
 function showBelowBoard(el) {
   if (!el) return;
-  const bw = $('.boardwrap'), tb = $('.topbar');
+  const m = el.closest('main') || document, bw = m.querySelector('.boardwrap'), tb = m.querySelector('.topbar'); // its own page's (the analysis board over a screen has a second one)
   const beside = bw && bw.getBoundingClientRect().right <= el.getBoundingClientRect().left + 1; // wide screen: board in its own column
   const h = (bw && !beside ? bw.offsetHeight : 0) + (tb ? tb.offsetHeight : 0);
   // keep the question at the top of the panel in view too, when it fits together with the answer
@@ -4670,6 +4752,8 @@ function pushSess() { try { history.pushState({ s: 1, d: (S.navDepth || 0) + 1 }
 let inSession = null;
 function enterSession() { if (inSession === location.hash) return; inSession = location.hash; pushSess(); }
 window.addEventListener('popstate', () => {
+  // Back from the analysis board opened over a screen ("Analyze from here"): the screen again, where it was
+  if (ANA && !(history.state && history.state.ana === ANA.id)) return anaClose();
   if (skipPop) { skipPop = false; return; }
   if (inSession && location.hash === inSession) {
     // a game in progress asks first
@@ -5023,12 +5107,13 @@ function bcAsk(it, g, { header, replay, onGraded, onNext }) {
   const F = pz ? pzFacts(it) : bcFacts(g, it), sid = SID;
   board = new Board($('#b'), { fen: fenAfter, orientation: me, onMove: uci => answer(uci) });
   board.lastMove(it.mine); board.arrow(it.mine, 'warning');
+  let done = false;
+  anaHere(() => (!done ? null : pz ? { start: it.fen, moves: [it.mine], color: me } : { start: g.startFen || ANA_START, moves: g.uci.slice(0, it.ply + 1), color: me })); // only after the answer
   $('#prompt').textContent = pz ? T.askPz(it.san) : T.want(it.san);
   $('#msg').className = 'msg'; $('#msg').textContent = T.askFirst;
   if (pz) $('#why').innerHTML = `<p class="soft">${esc(T.pzSrc)}</p>`;
   $('#act').innerHTML = `<button type="button" class="alt" id="safe">${esc(T.safeBtn)}</button>`;
   board.enable(him);
-  let done = false;
   $('#safe').onclick = () => finish(it.kind === 'safe', true, null);
   const answer = uci => finish(it.kind === 'blunder' && right(uci), false, uci);
   async function finish(ok, saidSafe, uci) {
@@ -5736,15 +5821,19 @@ function evalWords(line) {
   return a < 0.5 ? `About equal (${n})` : a < 1.5 ? `Slightly better for ${side} (${n})` : a < 3 ? `Better for ${side} (${n})` : `Winning for ${side} (${n})`;
 }
 function vAnalysis() {
-  const start = S.analysisFen || new Chess().fen();
-  const startLast = S.analysisLast || null; S.analysisLast = null;
-  const flipFrom = S.analysisColor || 'w';
-  let back = S.analysisBack || 'train';
-  S.analysisFen = null; S.analysisColor = null; S.analysisBack = null;
+  const start = S.analysisFen || new Chess().fen(), startLast = S.analysisLast || null, color = S.analysisColor || 'w', back = S.analysisBack || 'train', moves = S.analysisMoves, ply = S.analysisPly;
+  S.analysisFen = null; S.analysisColor = null; S.analysisBack = null; S.analysisLast = null; S.analysisMoves = null; S.analysisPly = null;
+  const sid = SID;
+  anaBoard(view, { start, startLast, color, back, moves, ply, alive: () => sid === SID });
+}
+// The analysis board in root: the #analysis page (root = #view, its board the app's `board`), or over a screen ("Analyze from here": root = #anaview,
+// own: its own board and badge observer, so the screen's board stays as it is). alive(): it is still on screen. -> a function that takes it down (own).
+function anaBoard(root, { start, startLast = null, color = 'w', back = 'train', moves: am = null, ply: ap = null, alive, own = false }) {
+  const $ = q => root.querySelector(q);
+  let bd = null, ro = null; const setBd = b => { bd = b; if (!own) board = b; };
   let line = [{ fen: start, uci: startLast, san: null }];
-  let cur = 0, orient = flipFrom, token = 0;
+  let cur = 0, orient = color, token = 0;
   { // a whole game handed over (openAnalysis ... { moves, ply }): its moves from the start, at that ply
-    const am = S.analysisMoves, ap = S.analysisPly; S.analysisMoves = null; S.analysisPly = null;
     if (Array.isArray(am) && am.length) {
       const c = new Chess(start);
       for (const u of am) { let mv; try { mv = c.move({ from: u.slice(0, 2), to: u.slice(2, 4), promotion: u[4] }); } catch (e) { break; } line.push({ fen: c.fen(), uci: mv.lan, san: mv.san }); }
@@ -5752,11 +5841,10 @@ function vAnalysis() {
     }
   }
   let showAll = false;
-  const sidA = SID;
   const cache = {}, done = {}; // the search of each position (a promise), and its result
   loadOpenings(); // the book for the Book label: loaded in a moment; a move labelled before that is not Book
-  if (rvRO) { rvRO.disconnect(); rvRO = null; }
-  view.innerHTML = `${topbar('Analysis board', { sub: 'Move pieces for both sides', close: back })}
+  if (!own && rvRO) { rvRO.disconnect(); rvRO = null; }
+  root.innerHTML = `${topbar('Analysis board', { sub: 'Move pieces for both sides', close: back })}
     <div class="boardwrap"><div class="board" id="b" style="position:relative"></div></div>
     <section class="panel">
       <div class="evalrow"><div class="evalbar" role="img" aria-label="White's winning chances"><i id="evw"></i></div><b id="evt" style="font-size:14px">…</b></div>
@@ -5767,11 +5855,11 @@ function vAnalysis() {
       <div id="pos" style="margin-top:12px"></div>
     </section>
     <div class="actions"><button type="button" class="alt" id="aprev" aria-label="Back">◀</button><button type="button" class="alt" id="anext" aria-label="Forward">▶</button><button type="button" class="alt" id="aflip">Flip</button><button type="button" class="alt" id="apos">Position</button></div>`;
-  board = new Board($('#b'), { fen: start, orientation: orient, onMove: uci => moved(uci) });
-  board.enable(null);
+  setBd(new Board($('#b'), { fen: start, orientation: orient, onMove: uci => moved(uci) }));
+  bd.enable(null);
   // the badge layer of the game review, over the board
-  const ensureLayer = () => { const bd = $('#b'); if (bd && !bd.querySelector('.rvlayer')) { const l = document.createElement('div'); l.className = 'rvlayer'; bd.appendChild(l); } };
-  ensureLayer(); rvRO = new ResizeObserver(() => paintMark()); rvRO.observe($('#b'));
+  const ensureLayer = () => { const el = $('#b'); if (el && !el.querySelector('.rvlayer')) { const l = document.createElement('div'); l.className = 'rvlayer'; el.appendChild(l); } };
+  ensureLayer(); ro = new ResizeObserver(() => paintMark()); ro.observe($('#b')); if (!own) rvRO = ro;
   // every position: the games' depth class (engine.budget('quick')), 3 lines, kept per position; never below the 120k this board always used
   const NODES = () => Math.max(120000, engine.budget('quick'));
   const search = fen => cache[fen] || (cache[fen] = engine.search(fen, { nodes: NODES(), multipv: 3 }).then(r => { if (!r.l.length) delete cache[fen]; else done[fen] = r; return r; }, e => { delete cache[fen]; throw e; }));
@@ -5786,18 +5874,18 @@ function vAnalysis() {
     const init = line[0].fen.startsWith(new Chess().fen().split(' ').slice(0, 3).join(' '));
     openingPanel(el, { moves: line.slice(1, cur + 1).map(x => x.san), startFen: init ? undefined : line[0].fen, color: orient, leftColor: orient, fen: line[cur].fen }); // out of book only for the side he looks from, and only where a tree of that side has the position
   }
-  loadOpenings().then(() => { if (sidA === SID) paintOpening(); });
+  loadOpenings().then(() => { if (alive()) paintOpening(); });
   async function show() {
     const my = ++token, h = line[cur];
-    await board.set(h.fen, true); board.lastMove(h.uci); board.enable(null);
+    await bd.set(h.fen, true); bd.lastMove(h.uci); bd.enable(null);
     paintMoves(); paintMark(); paintAGraph(); paintOpening();
     $('#coach').innerHTML = h.coach || '';
     if (cur > 0 && !h.coach) coach(cur);
     $('#lines').innerHTML = '<p class="note" style="padding:12px 14px">Thinking…</p>';
     const c = new Chess(h.fen);
     if (c.isGameOver()) { $('#evt').textContent = c.isCheckmate() ? 'Checkmate' : 'Draw'; $('#lines').innerHTML = ''; return; }
-    let res; try { res = await search(h.fen); } catch (e) { if (sidA === SID) $('#lines').innerHTML = `<p class="msg bad">${esc(e.message)}</p>`; return; }
-    if (sidA !== SID || !res.l.length) return;
+    let res; try { res = await search(h.fen); } catch (e) { if (alive()) $('#lines').innerHTML = `<p class="msg bad">${esc(e.message)}</p>`; return; }
+    if (!alive() || !res.l.length) return;
     if (my !== token) return;
     const w = winFor(res.l[0], 'w');
     $('#evw').style.width = Math.round(w) + '%';
@@ -5823,7 +5911,7 @@ function vAnalysis() {
     return h.labP = (async () => {
       const pl = k >= 2 ? await labelAt(k - 1) : null;
       const before = await search(prev.fen), over = new Chess(h.fen).isGameOver(), after = over ? null : await search(h.fen);
-      if (sidA !== SID || line[k] !== h || line[k - 1] !== prev || !before.l.length || (after && !after.l.length)) return null;
+      if (!alive() || line[k] !== h || line[k - 1] !== prev || !before.l.length || (after && !after.l.length)) return null;
       const r = labelMove({ fen: prev.fen, fenAfter: h.fen, uci: h.uci, ev: before, evNext: after, ply: k - 1, book: bookNow(), greatOK: true,
         prevLoss: pl ? pl.loss : null, prevCapTo: k >= 2 && line[k - 1].san && line[k - 1].san.includes('x') ? line[k - 1].uci.slice(2, 4) : null });
       if (!r) return null;
@@ -5841,8 +5929,8 @@ function vAnalysis() {
     const w = Math.max(14, b.s * 0.42);
     layer.innerHTML = [a, b].map(q => `<i class="rvhl" style="left:${q.x}px;top:${q.y}px;width:${q.s}px;height:${q.s}px;--c:${col}"></i>`).join('')
       + `<i class="rvbadge" data-label="${L.label}" style="left:${b.x + b.s - w - 1}px;top:${b.y + 1}px;width:${w}px;height:${w}px;font-size:${Math.round(w * 0.48)}px;--c:${col}">${LABEL_SYM[L.label]}</i>`;
-    board.lastMove(null); board.clearArrows();
-    if (RV_ARROW.includes(L.label) && L.best.slice(0, 4) !== u.slice(0, 4)) board.arrow(L.best, 'good');
+    bd.lastMove(null); bd.clearArrows();
+    if (RV_ARROW.includes(L.label) && L.best.slice(0, 4) !== u.slice(0, 4)) bd.arrow(L.best, 'good');
   }
   // the graph of the moves played here (White's winning chances), from the 4th move on; tap or drag jumps
   function paintAGraph() {
@@ -5859,7 +5947,7 @@ function vAnalysis() {
     h.coach = `<div class="helpbox rvcoach"><div class="rvhead"><b>${esc(h.san)}</b> <span class="soft">…</span></div></div>`;
     if (k === cur) $('#coach').innerHTML = h.coach;
     const L = await labelAt(k);
-    if (sidA !== SID || line[k] !== h || line[k - 1] !== prev || !L) return;
+    if (!alive() || line[k] !== h || line[k - 1] !== prev || !L) return;
     const { before, after, label } = L, bestSan = uciToSan(prev.fen, L.best), differs = L.best.slice(0, 4) !== h.uci.slice(0, 4);
     const rvl = l => Array.isArray(l) ? `<p>${l.map(t => `<span>${esc(t)}</span>`).join(' ')}</p>` : `<p>${esc(l)}</p>`;
     let lines = [], extra = '', warn = false, btn = false;
@@ -5898,7 +5986,7 @@ function vAnalysis() {
         if (!r.l.length) throw 0;
         const t = r.l[0].pv[0], gain = winFor(r.l[0], mover) - winFor(after.l[0], mover);
         let tm = null; try { tm = new Chess(nf).move({ from: t.slice(0, 2), to: t.slice(2, 4), promotion: t[4] || 'q' }); } catch (e) { /* none */ }
-        if (tm && gain >= 12 && sidA === SID && line[k] === h) {
+        if (tm && gain >= 12 && alive() && line[k] === h) {
           h.coach = build(`<p class="note">Threat: ${who + ' now threatens'} ${esc(tm.san)}${tm.captured ? winningWords(nf, t) : r.l[0].t === 'm' ? ', with mate coming' : ''}.</p>`);
           if (k === cur) $('#coach').innerHTML = h.coach;
         }
@@ -5910,14 +5998,14 @@ function vAnalysis() {
     const k = +b.dataset.k, h = line[k]; cur = k - 1; await show();
     if (line[k] !== h || cur !== k - 1) return; // he went elsewhere meanwhile
     // show() painted the badge, highlight and arrow of the move before this one: only the better move's arrow belongs here, and the coach keeps talking about his move
-    const layer = $('#b .rvlayer'); if (layer) layer.innerHTML = ''; board.clearArrows(); board.lastMove(null);
-    board.arrow(b.dataset.best, 'good'); if (h.coach) $('#coach').innerHTML = h.coach; window.scrollTo({ top: 0, behavior: 'smooth' });
+    const layer = $('#b .rvlayer'); if (layer) layer.innerHTML = ''; bd.clearArrows(); bd.lastMove(null);
+    bd.arrow(b.dataset.best, 'good'); if (h.coach) $('#coach').innerHTML = h.coach; window.scrollTo({ top: 0, behavior: 'smooth' });
   };
   $('#mv').onclick = e => { const b = e.target.closest('button'); if (b) { cur = +b.dataset.i; show(); } };
   $('#aprev').onclick = () => { if (cur > 0) { cur--; show(); } };
   $('#morel').onclick = () => { showAll = !showAll; $('#morel').textContent = showAll ? 'Show 1' : 'Show 3'; show(); };
   $('#anext').onclick = () => { if (cur < line.length - 1) { cur++; show(); } };
-  $('#aflip').onclick = async () => { orient = orient === 'w' ? 'b' : 'w'; board.destroy(); board = new Board($('#b'), { fen: line[cur].fen, orientation: orient, onMove: uci => moved(uci) }); ensureLayer(); board.lastMove(line[cur].uci); board.enable(null); paintMark(); };
+  $('#aflip').onclick = async () => { orient = orient === 'w' ? 'b' : 'w'; bd.destroy(); setBd(new Board($('#b'), { fen: line[cur].fen, orientation: orient, onMove: uci => moved(uci) })); ensureLayer(); bd.lastMove(line[cur].uci); bd.enable(null); paintMark(); };
   $('#apos').onclick = () => {
     const recent = S.games.slice(0, 8);
     $('#pos').innerHTML = `${recent.length ? `<div class="helpbox"><p><b>Review one of your games</b></p><div class="list">${recent.map(x => `<button type="button" class="item" data-rv="${x.rid}"><span><b>${esc(x.opp)}</b> <small>${shortDate(x.end * 1000)} · ${S.cls[x.id].score === 1 ? 'won' : S.cls[x.id].score === 0 ? 'lost' : 'draw'}</small></span></button>`).join('')}</div></div>` : ''}<div class="helpbox"><p><b>Set up a position</b></p><div class="row"><button type="button" class="alt" id="pstart">Start position</button><button type="button" class="alt" id="pcopy">Copy position</button></div>
@@ -5929,7 +6017,8 @@ function vAnalysis() {
     $('#pcopy').onclick = async () => { try { await navigator.clipboard.writeText(line[cur].fen); $('#pmsg').textContent = 'Copied.'; } catch (e) { $('#pmsg').textContent = line[cur].fen; } };
     $('#pset').onclick = () => { const f = $('#pfen').value.trim(); try { new Chess(f); reset(f); } catch (e) { $('#pmsg').className = 'msg bad'; $('#pmsg').textContent = 'That isn\'t a valid position.'; } };
   };
-  engine.start().then(show).catch(e => { $('#lines').innerHTML = `<p class="msg bad">The engine could not start: ${esc(e.message)}</p>`; });
+  engine.start().then(() => { if (alive()) return show(); }).catch(e => { if (alive()) $('#lines').innerHTML = `<p class="msg bad">The engine could not start: ${esc(e.message)}</p>`; });
+  return () => { if (ro) ro.disconnect(); if (bd) bd.destroy(); };
 }
 // moves (UCI from fen) and ply: the board opens with that game in its move list, at that ply (sparring's Analyse: the game from move 1, so the opening panel names it)
 const openAnalysis = (fen, color = 'w', back = here(), { moves = null, ply = null } = {}) => { S.analysisFen = fen; S.analysisColor = color; S.analysisBack = back; S.analysisMoves = moves; S.analysisPly = ply; go('analysis'); };
@@ -6363,6 +6452,7 @@ async function vLesson(id) {
     <div class="actions"><button type="button" id="start">Solve 8 puzzles</button></div>`;
   board = new Board($('#b'), { fen: c.fen(), orientation: me });
   board.lastMove(s0);
+  anaHere(() => ({ start: ex.fen, moves: [s0], color: me }));
   boardDemo($('#demo'), { start: c.fen(), moves: ex.moves.slice(1), me, firstLast: s0 })(0);
   $('#start').onclick = () => lessonSession(L, ex.id);
 }
@@ -6383,6 +6473,8 @@ function vCourse(L, i = 0, score = { by: {} }) {
     </section>
     <div class="actions"><button type="button" class="alt" id="cprev" ${i ? '' : 'disabled'}>Back</button>${st.t === 'find' ? '<button type="button" class="alt" id="chint">Hint</button>' : ''}<button type="button" id="cnext" ${st.t === 'find' || st.t === 'pick' ? 'disabled' : ''}>${i === n - 1 ? 'Finish' : 'Next'}</button></div>`;
   const rec = f => { if (!score.by[i]) score.by[i] = { f }; };   // a step is scored once, by its first try, however often you come back to it
+  // Analyze from here: a shown position at once; a question (find the move, pick the idea) once it is answered or the move is shown
+  let open = st.t === 'find' || st.t === 'pick', shownU = null;
   $('#cprev').onclick = () => vCourse(L, i - 1, score);
   $('#cnext').onclick = () => vCourse(L, i + 1, score);
   if (st.t === 'pick') {
@@ -6393,11 +6485,12 @@ function vCourse(L, i = 0, score = { by: {} }) {
       b.classList.add(o.ok ? 'right' : 'wrong'); o.ok ? sfx.good() : sfx.bad(); buzz(o.ok ? 30 : 80);
       { const w = [].concat(o.why); $('#why').innerHTML = `<div class="helpbox ${o.ok ? '' : 'warn'}"><p><b>${o.ok ? 'Right.' : 'Not quite.'}</b> ${esc(w[0])}</p>${w.slice(1).map(t => `<p>${esc(t)}</p>`).join('')}</div>`; }
       if (o.san && board) { board.clearArrows && board.clearArrows(); const c = new Chess(st.fen); try { const mv = c.move(o.san); board.arrow(mv.from + mv.to, o.ok ? 'good' : 'bad'); } catch (e) { /* not a move */ } }
-      if (o.ok) { for (const x of view.querySelectorAll('#qopts button')) x.disabled = true; $('#cnext').disabled = false; showBelowBoard($('#why')); }
+      if (o.ok) { open = false; for (const x of view.querySelectorAll('#qopts button')) x.disabled = true; $('#cnext').disabled = false; showBelowBoard($('#why')); }
     };
   }
   if (!st.fen) return;
   board = new Board($('#b'), { fen: st.fen, orientation: st.flip ? (me === 'w' ? 'b' : 'w') : me, onMove: uci => onMove(uci) });
+  anaHere(() => (open ? null : { start: st.fen, moves: shownU ? [shownU] : [], color: st.flip ? (me === 'w' ? 'b' : 'w') : me }));
   const paint = () => { for (const [u, k] of st.arrows || []) board.arrow(u, k || 'info'); for (const q of st.marks || []) board.mark(q, 'zone'); if (st.last) board.lastMove(st.last); };
   paint();
   if (st.t === 'show' && st.moves) {
@@ -6411,7 +6504,7 @@ function vCourse(L, i = 0, score = { by: {} }) {
     try { mv = c.move({ from: uci.slice(0, 2), to: uci.slice(2, 4), promotion: uci[4] || 'q' }); } catch (e) { return; }
     board.disable();
     if (st.accept.includes(mv.san)) {
-      rec(tries ? 0 : 1);
+      rec(tries ? 0 : 1); open = false; shownU = mv.from + mv.to + (mv.promotion || '');
       sfx.good(); buzz(30); await board.play(uci, false);
       $('#msg').className = 'msg ok'; $('#msg').textContent = `${mv.san}: right.`;
       $('#why').innerHTML = `<div class="helpbox">${[].concat(st.why).map(t => `<p>${esc(t)}</p>`).join('')}</div>`;
@@ -6424,7 +6517,7 @@ function vCourse(L, i = 0, score = { by: {} }) {
     $('#msg').textContent = (st.wrong && st.wrong[mv.san]) || `${mv.san} is not it. Look again.`;
     if (tries >= 2) $('#msg').textContent += ` The move is ${st.accept[0]} (green arrow).`;
     await board.set(st.fen, false); paint();   // set() clears the arrows and marks, so the green arrow and the hint squares go on after it
-    if (tries >= 2) { const a = new Chess(st.fen).move(st.accept[0]); board.arrow(a.from + a.to, 'good'); }
+    if (tries >= 2) { const a = new Chess(st.fen).move(st.accept[0]); board.arrow(a.from + a.to, 'good'); open = false; } // the move is shown: the question is over
     if (hinted) for (const q of st.hintSq || []) board.mark(q, 'hint');
     board.enable(me);
   }
@@ -6682,7 +6775,7 @@ function egMine(list, i, wins) {
   board = new Board($('#b'), { fen: fens[e.ply], orientation: g.color });
   let result;
   playOut({
-    startFen: fens[e.ply], color: g.color, lastUci: e.ply > 0 ? g.uci[e.ply - 1] : null, strength: 'full', exitLabel: i + 1 < list.length ? 'Next' : 'Finish',
+    startFen: fens[e.ply], color: g.color, lastUci: e.ply > 0 ? g.uci[e.ply - 1] : null, from: { start: g.startFen || ANA_START, moves: g.uci.slice(0, e.ply) }, strength: 'full', exitLabel: i + 1 < list.length ? 'Next' : 'Finish',
     title: win ? `Move ${e.moveNo}: you had ${Math.round(e.wb)}% here. Win it: reach +6 or mate.` : `Move ${e.moveNo}: about equal here. Hold at least the draw for 15 moves.`,
     goal: { ...(win ? { type: 'convert', max: 40 } : { type: 'draw', max: 15 }), hint: 'activate your king, and before every move check his checks, captures and threats.',
       onEnd: won => { if (result === undefined) { result = won; if (won) addXP(15); if (S.fzEg) fzAdd('endgame'); } if (won) { S.meta.egGames = [...new Set([...(S.meta.egGames || []), key])].slice(-500); saveMeta(); } } },
@@ -7409,6 +7502,7 @@ window.addEventListener('unhandledrejection', e => showError((e.reason && (e.rea
   step('');
   // for the browser tests, on localhost ?dev only: the state and the card functions
   if (location.hostname === 'localhost' && /dev/.test(location.search)) Object.assign(window.__ct ||= {}, { swapCourse, lessonFinish, lessonDue, punServes, positionCandidates, convRecSync, convBad, punRun, punPick, punDue, punState, convPoolNow, ensureConvOk, convRec, convPick: punPick, finishCourse, convertCandidates, swapRun, swapMig, weakSpots, swapBuilt, swapPoolNow, swapPick, swapDue, swapState, bcCounts, bcPick, bcDue, bcPoolNow, drillState, S, CD, TREES, activeTrees, regOf, cardsOf, treeDue, nowCtx, daily, learnBlock, newMovesLeft, pieceItem, treeNext, PL, paceStart, paceStop, dayHours, caroMatch, bossCandidates,
+    reviewMoves, ana: () => ({ open: !!ANA, now: anaNow() }),
     SP, sparScope, sparTargets, sparPlanScope, learnChain, focusSpots, focusDone, forceSpots: list => { FORCED_SPOTS = Array.isArray(list) ? list : null; }, ensureCards, bcPuzzles, replyRateLine, focusList, focusGraded, bforceLeft, markSeen, puzState });
   if (!USER) await decideUser();
   await ensureConvOk().catch(() => {}); // drill D's cached lines: loaded once before the first screen, so Today, the weak spots and the missed positions agree on what drill D serves
@@ -7429,6 +7523,19 @@ window.addEventListener('unhandledrejection', e => showError((e.reason && (e.rea
   });
   // PC: Enter = the screen's primary button, H = the hint, Esc = back (js/keys.js); Enter waits while the board takes his move
   installKeys({ root: view, boardWaits: () => !!(board && board.inputOn) });
+  // Analyze from here: the top bar's button (or A) opens the analysis board over the screen; the button shows while the screen gives a position
+  document.addEventListener('click', e => { if (e.target.closest('.topbar .ana')) { e.preventDefault(); anaOpen(); } });
+  { let t = null; new MutationObserver(() => { if (!t) t = setTimeout(() => { t = null; anaPaint(); }, 90); }).observe(view, { childList: true, subtree: true }); }
+  // while it is open, the screen under it takes no keys (its move browser, Enter, H): ◀ ▶ step the analysis, Esc is Back
+  window.addEventListener('keydown', e => {
+    if (!ANA) return;
+    if ([...ANA.ov.querySelectorAll('[role="dialog"]')].some(d => d.childElementCount > 0)) return; // the promotion picker keeps its keys
+    e.stopImmediatePropagation();
+    if (e.ctrlKey || e.metaKey || e.altKey || /input|textarea|select/i.test((e.target && e.target.tagName) || '')) return;
+    const click = q => { const b = ANA.ov.querySelector(q); if (b && !b.disabled) { e.preventDefault(); b.click(); } };
+    if (e.key === 'ArrowLeft') click('#aprev'); else if (e.key === 'ArrowRight') click('#anext');
+    else if (e.key === 'Escape' && !e.repeat) { e.preventDefault(); history.back(); }
+  }, true);
   // board size, per device: large, medium or small (small leaves the most room for text on a phone)
   // Auto (the default) keeps room for a few lines of text under the board on any screen height
   const SIZES = ['a', 'l', 'm', 's'], SNAME = { a: 'Board: auto size', l: 'Board: large', m: 'Board: medium', s: 'Board: small' }, SLABEL = { a: 'Auto', l: 'L', m: 'M', s: 'S' };
