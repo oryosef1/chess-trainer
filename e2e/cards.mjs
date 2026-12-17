@@ -187,7 +187,7 @@ export async function book({ url, browser }) {
     const errs = errors(page), ign = opponentNames();
     const sweep = async what => {
       if (phone) { const sc = await noHorizontalScroll(page); check(sc.ok, `${where} ${what}: horizontal scroll ${sc.scrollWidth}>${sc.clientWidth}`); }
-      if (lang === 'he') { await page.waitForTimeout(600); const en = (await visibleEnglish(page, ign)).filter(x => !/^[\w-]+$/.test(x) && !/^Followed /.test(x)); check(!en.length, `${where} ${what}: English left in Hebrew: ${JSON.stringify(en.slice(0, 6))}`); }
+      if (lang === 'he') { await page.waitForTimeout(600); const en = (await visibleEnglish(page, ign)).filter(x => !/^[\w-]+$/.test(x)); check(!en.length, `${where} ${what}: English left in Hebrew: ${JSON.stringify(en.slice(0, 6))}`); }
     };
     try {
       await openApp(page, 'today', { caro: true }); await loadBackup(page, backup);
@@ -329,7 +329,7 @@ export async function cards({ url, browser }) {
       const errs = errors(page), ign = opponentNames();
       const sweep = async (what, only = null) => {
         if (phone) { const sc = await noHorizontalScroll(page); check(sc.ok, `${where} ${what}: horizontal scroll ${sc.scrollWidth}>${sc.clientWidth}`); }
-        if (lang === 'he') { await page.waitForTimeout(500); const en = (await visibleEnglish(page, ign)).filter(x => (!only || only.test(x)) && !/^[\w-]+$/.test(x) && !/Chess\.com:/.test(x) && !/^Followed /.test(x)); check(!en.length, `${where} ${what}: English left in Hebrew: ${JSON.stringify(en.slice(0, 6))}`); }
+        if (lang === 'he') { await page.waitForTimeout(500); const en = (await visibleEnglish(page, ign)).filter(x => (!only || only.test(x)) && !/^[\w-]+$/.test(x) && !/Chess\.com:/.test(x)); check(!en.length, `${where} ${what}: English left in Hebrew: ${JSON.stringify(en.slice(0, 6))}`); }
       };
       try {
         await openApp(page, 'today', { caro: true }); await loadBackup(page, backup);
