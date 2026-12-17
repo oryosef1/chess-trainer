@@ -73,7 +73,7 @@ test('1. the rules give the why of the first that fails, and the band from 5 to 
 /* ---------- 2. classifyGame CLSV 5 ---------- */
 const evAt = (g, ply) => classifyGame(g).events.find(e => e.ply === ply);
 test('2. CLSV 5: the two threats of his games are missed', () => {
-  assert.equal(CLSV, 5);
+  assert.ok(CLSV >= 5, 'thr and prep came with CLSV 5; CLSV 6 (a loss he sees at once counts, 2026-12-17) keeps them');
   assert.equal(evAt(game('79fd2d56'), 52).thr, 'missed');
   assert.equal(evAt(game('c1727cba'), 9).thr, 'missed');
 });
@@ -87,9 +87,9 @@ test('2. backup game phr8le7 ply 42 (an ignored event, no threat)', { skip: !BAC
   g.thr = { v: 1, p: { 42: { nm: F.phr8le7.lines } } };
   const e = evAt(g, 42); assert.equal(e.kind, 'ignored'); assert.equal(e.thr, 'none');
 });
-test('2. both seed files carry clsv 5 and thr; thr changes no sev, ply, drop or kind', () => {
+test('2. both seed files carry the current clsv (5 or later) and thr; thr changes no sev, ply, drop or kind', () => {
   for (const g of [...SEED, ...SEED_B]) {
-    assert.equal(g.clsv, 5, g.id); assert.ok(g.thr && g.thr.p && Array.isArray(g.thr.k), 'no thr ' + g.id);
+    assert.equal(g.clsv, CLSV, g.id); assert.ok(g.thr && g.thr.p && Array.isArray(g.thr.k), 'no thr ' + g.id);
     const bare = { ...g }; delete bare.thr; delete bare._fens;
     const a = classifyGame(g).events.map(e => [e.ply, e.sev, e.drop, e.kind]), b = classifyGame(bare).events.map(e => [e.ply, e.sev, e.drop, e.kind]);
     assert.deepEqual(a, b, g.id);

@@ -20,6 +20,7 @@ export const T = {
   bestOnly: san => `His best reply is ${san}, and your winning chances stay about the same.`,
   leadsMate: 'It leads to mate.', wins: a => `In the end he wins ${a}.`, checking: 'Checking…',
   hisLine: 'This is the engine\'s best line for him. Step through it with the arrows.',
+  lineIs: moves => `His line: ${moves}.`, // the refutation as moves, after its story (drill A and the lesson)
   comesBack: 'This one comes back at the end of the session.',
   nothingYet: 'Nothing to practise yet', needGames: 'Import your games first: this drill uses positions from your own games.',
   noneLeft: 'Nothing is due right now. New positions come back on their own schedule.',
@@ -79,12 +80,12 @@ export function allSamples() {
   const out = [];
   for (const [k, v] of Object.entries(T)) {
     if (typeof v === 'string') { out.push(v); continue; }
-    const args = { rightBlunder: ['Qxd5'], newRow: [10], bestOnly: ['Qxd5'], wins: ['a pawn'], want: ['Qxd5'], rightAlt: ['Qxd5'], wrongTap: ['Qxd5'], wrongSafe: ['Qxd5'], drillRating: [1400], verdict: [60, 58], rightOf: [3, 10], another: [10], bFound: [2], bNot: ['Qxd5'], bAlready: ['Qxd5'], bResult: [2, 3], bSummary: [2, 3], exTitle: [1, 3], exText: [14, 'Nxg5'], askPz: ['Qxd5'], replyRate: ['0.55', 20], replyRate2: ['0.55', 20, '0.90', 20], bRow: [5], bPuzzles: [3, 5], peekRight: [6] }[k];
+    const args = { rightBlunder: ['Qxd5'], newRow: [10], bestOnly: ['Qxd5'], wins: ['a pawn'], want: ['Qxd5'], rightAlt: ['Qxd5'], wrongTap: ['Qxd5'], wrongSafe: ['Qxd5'], drillRating: [1400], verdict: [60, 58], rightOf: [3, 10], another: [10], bFound: [2], bNot: ['Qxd5'], bAlready: ['Qxd5'], bResult: [2, 3], bSummary: [2, 3], exTitle: [1, 3], exText: [14, 'Nxg5'], askPz: ['Qxd5'], lineIs: ['Qxc5 Bxc5 Rxe4 f3 Re2 Bf8'], replyRate: ['0.55', 20], replyRate2: ['0.55', 20, '0.90', 20], bRow: [5], bPuzzles: [3, 5], peekRight: [6] }[k];
     if (k === 'ratingMove') { out.push(v(1412, 12), v(1388, -12)); continue; }
     if (k === 'bPrompt') { out.push(v('w'), v('b')); continue; }
     if (k === 'bMissed') { out.push(v('Qxd5', true, false), v('Qxd5', false, true), v('Qxd5', true, true)); continue; }
     if (k === 'temptStory') { for (const l of LABEL) out.push(v('Bh7+', l, 'Nxh7', 92)); continue; }
-    if (k === 'wins') { for (const a of ['a pawn', 'two pawns', 'a piece', 'a rook\'s worth of material', 'a queen\'s worth of material']) out.push(v(a)); continue; }
+    if (k === 'wins') { for (const a of ['a pawn', 'two pawns', 'a piece', 'a rook', 'a queen', 'a rook and a pawn', 'a bishop for a pawn', 'a rook\'s worth of material', 'a queen\'s worth of material']) out.push(v(a)); continue; }
     if (['replyIs', 'finds'].includes(k)) { for (const l of LABEL) out.push(v('Qxd5', l)); continue; }
     out.push(v(...args));
   }

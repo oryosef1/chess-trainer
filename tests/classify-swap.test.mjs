@@ -39,8 +39,9 @@ test('a move that leaves a piece attacked is still hung, and a capture that wins
 test('the kinds have names', () => { assert.equal(KINDS.miscount, 'Miscounted capture'); assert.equal(KINDS.trade, 'Even trade, edge gone'); });
 
 const seeds = () => [...read('../data/games-seed.json'), ...read('../data/games-seed-bi-p.json')];
-test('both seed files carry the new classification and clsv 5 (His threats added the thr and prep fields)', () => {
-  assert.equal(CLSV, 5);
+// CLSV 6 (2026-12-17): a loss he sees at once counts (core.js visibleLoss), so 4204c2d6 7.Bxf7+ is a miscount again; seeds reclassified
+test('both seed files carry the new classification and clsv 6 (His threats added the thr and prep fields; 6: the visible loss)', () => {
+  assert.equal(CLSV, 6);
   for (const g of seeds()) assert.equal(g.clsv, CLSV, g.id);
   for (const g of seeds().filter((_, i) => i % 9 === 0)) assert.deepEqual(g.cls, classifyGame(g), 'stale seed ' + g.id);
 });

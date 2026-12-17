@@ -20,8 +20,10 @@ const AMOUNTS = [() => ["a queen's worth of material", 'חומר בשווי מל
 const PLURAL = [['two pawns', 'שני רגלים'], ['three pawns', 'שלושה רגלים'], ['four pawns', 'ארבעה רגלים'], ['two knights', 'שני פרשים'], ['two bishops', 'שני רצים'], ['two rooks', 'שני צריחים']];
 const ONE = [i => [`a ${ph(i)}`, ph(i), 1], ...PLURAL.map(([en, he]) => () => [en, he, 0])];
 const join = (a, b, sep, hsep) => i => { const [x, hx, n] = a(i), [y, hy, k] = b(i + n); return [`${x}${sep}${y}`, `${hx}${hsep}${hy}`, n + k]; };
-// a side's pieces: one kind, or two kinds with one of the first ("a rook and a pawn", "a bishop and two pawns")
-const LISTS = [...ONE, join(ONE[0], ONE[0], ' and ', ' ו'), join(ONE[0], ONE[1], ' and ', ' ו')];
+// a side's pieces: one kind, two kinds with one of the first ("a rook and a pawn", "a bishop and two pawns"), or three with one of each of the
+// first two ("a rook, a bishop and a pawn", "a rook, a knight and two pawns")
+const LISTS = [...ONE, join(ONE[0], ONE[0], ' and ', ' ו'), join(ONE[0], ONE[1], ' and ', ' ו'),
+  join(ONE[0], join(ONE[0], ONE[0], ' and ', ' ו'), ', ', ', '), join(ONE[0], join(ONE[0], ONE[1], ' and ', ' ו'), ', ', ', ')];
 const TRADES = [];
 for (const a of LISTS) for (const b of LISTS) TRADES.push(join(a, b, ' for ', ' תמורת '));
 TRADES.push(i => [`the exchange (a ${ph(i)} for a ${ph(i + 1)})`, `איכות (${ph(i)} תמורת ${ph(i + 1)})`, 2]);
@@ -45,9 +47,19 @@ const WIN_FRAMES = [
   [`The line ${ph(0)} wins `, `הווריאנט ${ph(0)} מרוויח `, '.', '.', 1, 1, false],
   [`${ph(0)}? He answers ${ph(1)} and wins `, `${ph(0)}? הוא עונה ${ph(1)} ומרוויח `, '.', '.', 2, 2, false],
   [`Then ${ph(0)} takes your ${ph(1)} on ${ph(2)}, and the line wins him `, `אחר כך ${ph(0)} לוקח את ה${ph(1)} שלך ב־${ph(2)}, והווריאנט מרוויח לו `, '.', '.', 3, 1, true],
+  // His threats: what the threat wins, named by its pieces (js/threat.js thrFacts; the value-word forms are in js/i18n-he-thr.js)
+  [`${ph(0)} gives check, and then he wins `, `${ph(0)} נותן שח, ואחר כך הוא זוכה ב`, '.', '.', 1, 1, true],
+  [`${ph(0)} is a quiet move, and then he wins `, `${ph(0)} הוא מסע שקט, ואחר כך הוא זוכה ב`, '.', '.', 1, 1, true],
+  // a visible loss he gives some of back later (explain.js giveBackLines, whyNotText; 2026-12-17)
+  ['Later he gives back ', 'אחר כך הוא מחזיר ', '.', '.', 0, 0, true],
+  ['At the end of the line he has won ', 'בסוף הווריאנט הוא הרוויח ', '.', '.', 0, 0, true],
+  [`${ph(0)}? He answers ${ph(1)} and wins `, `${ph(0)}? הוא עונה ${ph(1)} ומרוויח `, '. He gives some of it back later.', '. אחר כך הוא מחזיר חלק מזה.', 2, 2, true],
 ];
+add('At the end of the line the material is even.', 'בסוף הווריאנט החומר שווה.');
+add('At the end of the line you are ahead in material.', 'בסוף הווריאנט אתה ביתרון חומרי.');
 const MOVES = {}; // per key: how many leading placeholders are moves (for the castling-with-check variants below)
-for (const [en0, he0, en1, he1, n, moves, fresh] of WIN_FRAMES) for (const w of fresh ? WON : TRADES) { const [en, he] = w(n); add(en0 + en + en1, he0 + he + he1); MOVES[en0 + en + en1] = moves; }
+// a clean win names its pieces ("a rook", "a rook and a pawn", "two knights": js/trade.js wonWords, 2026-12-17): the lists in every frame
+for (const [en0, he0, en1, he1, n, moves, fresh] of WIN_FRAMES) for (const w of [...(fresh ? WON : TRADES), ...LISTS]) { const [en, he] = w(n); add(en0 + en + en1, he0 + he + he1); MOVES[en0 + en + en1] = moves; }
 // whyNotText says the value words of explain.js ("a rook's worth of material"; the old app words were "a rook's worth")
 add(`${ph(0)}? He answers ${ph(1)} and wins a rook's worth of material.`, `${ph(0)}? הוא עונה ${ph(1)} ומרוויח חומר בשווי צריח.`);
 // "In the end you get only a pawn for your bishop."

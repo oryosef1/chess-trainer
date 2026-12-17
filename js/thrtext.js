@@ -1,6 +1,7 @@
 // Every sentence of His threats (docs/specs/2026-12-18-his-threats.md), one finite sentence each: the Hebrew is in js/i18n-he-thr.js.
-// A sentence with an amount has one form per amount (the five fixed phrases of amountWords in js/bc.js). tests/thr-he.test.mjs checks each one.
-export const AMOUNTS = ['a pawn', 'two pawns', 'a piece', 'a rook\'s worth of material', 'a queen\'s worth of material'];
+// A sentence with an amount takes what the threat wins named by its pieces (js/trade.js wonWords: "a rook", "a knight for a pawn"), or the value
+// words after a promotion; AMOUNTS are samples of both. Hebrew: js/i18n-he-thr.js, and the trades in js/i18n-he-facts.js. tests/thr-he.test.mjs.
+export const AMOUNTS = ['a pawn', 'two pawns', 'a piece', 'a rook\'s worth of material', 'a queen\'s worth of material', 'a rook', 'a queen', 'a rook and a pawn', 'a knight for a pawn', 'the exchange (a rook for a bishop)'];
 const PIECES = ['pawn', 'knight', 'bishop', 'rook', 'queen', 'king'];
 export const T = {
   // the drill
