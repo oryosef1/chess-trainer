@@ -110,3 +110,95 @@ test('the quiet label claims nothing more; the consequence comes from the stored
   assert.deepEqual(bcConsequence(mate, blunderItem(mate, ev(14, 'blunder', 'hung'))), { mate: true });
   assert.equal(amountWords(3), 'a piece');
 });
+
+/* ---- drill A items from Lichess puzzles (learning review 2026-12-17) ---- */
+const PZ_ROWS = { // rows of data/puzzles.json: [id, fen before moves[0], moves, rating, themes]
+  fork: ['gjG6T', 'r1b1kb1r/1pp1pppp/2P2q2/1p1Q4/4p3/2N5/PPP2PPP/R3K1NR b KQkq - 1 9', 'e7e6 c6b7 e6d5 b7a8q', 1602, 'advancedPawn advantage fork middlegame pin promotion short'],
+  check: ['zTbif', '8/2R2k2/3P4/1p2b1P1/1P2P3/3r4/6K1/8 b - - 3 41', 'f7e8 c7e7 e8f8 e7e5', 1503, 'crushing endgame fork short'],
+  quiet: ['GIPM1', '2r2rk1/pp3ppp/2n1p3/2Pp1b2/3Pn3/qPB1QN2/5PPP/2RBK2R b K - 0 16', 'b7b6 c1a1 e4c3 a1a3', 1501, 'advantage middlegame short trappedPiece'],
+  mate1: ['JbAuE', 'rn2kb1r/pQ2pppp/2b2n2/qB6/3P4/2N5/P2B1PPP/R3K1NR b KQkq - 2 10', 'a5b5 b7c8', 1503, 'mate mateIn1 oneMove opening'],
+  recapture: ['vnOHk', 'Qr3k1r/3p2b1/p2qp1Bp/3R4/2n4B/2P2N2/P4PPP/4R1K1 b - - 0 27', 'e6d5 e1e8 b8e8 a8e8', 1501, 'mate mateIn2 middlegame short xRayAttack'],
+  veryLong: ['gFjoa', '8/8/1pP3p1/p1k2p2/P1P2P2/2K4P/8/8 b - - 0 41', 'c5c6 c3d4 c6d6 h3h4 d6c6 d4e5 c6c5 e5f6 c5c4 f6g6', 1501, 'crushing endgame pawnEndgame quietMove veryLong zugzwang'],
+  low: ['DWxbd', 'r4r1k/1b4pp/p2pB3/1p1PqP1Q/P2b2R1/4Np2/2PB1K1P/8 b - - 3 28', 'b7d5 h5h7 h8h7 g4h4', 1201, 'attraction kingsideAttack mate mateIn2 middlegame pillsburysMate sacrifice short'],
+  high: ['AXs51', 'r1b2rk1/ppp2ppp/1q6/4B2Q/2Bp4/8/PPP3PP/RN4K1 b - - 0 15', 'b6b2 h5g5 b2c1 g5c1', 2001, 'crushing middlegame short'],
+  forced: ['73BuD', '8/8/4p3/4k3/4Pp2/3K1P2/8/8 b - - 1 47', 'e5f6 d3d4 f6g6 d4e5 g6f7 e5f4', 1343, 'crushing endgame long pawnEndgame zugzwang'],
+};
+const pzMod = await import('../js/bc.js');
+test('puzzle -> drill A item: the position before moves[0], from its side; moves[1] is the refutation', () => {
+  const { puzzleItem, pzFacts, pzConsequence, itemRating: ir } = pzMod;
+  const it = puzzleItem(PZ_ROWS.fork);
+  assert.deepEqual({ ...it }, { id: 'bc-pz-gjG6T', kind: 'blunder', src: 'pz', pid: 'gjG6T', rating: 1602, fen: PZ_ROWS.fork[1],
+    fenAfter: 'r1b1kb1r/1pp2ppp/2P1pq2/1p1Q4/4p3/2N5/PPP2PPP/R3K1NR w KQkq - 0 10', color: 'b', mine: 'e7e6', san: 'e6',
+    answer: 'c6b7', label: 'capture', line: ['c6b7', 'e6d5', 'b7a8q'], mate: false });
+  assert.deepEqual(pzFacts(it).reply, ['cxb7', 'exd5', 'bxa8=Q']);
+  assert.deepEqual(pzConsequence(it), { loss: 5, words: 'a rook\'s worth of material' });
+  assert.equal(ir(it), 1602, 'the drill rating plays against the puzzle rating');
+  const q = puzzleItem(PZ_ROWS.quiet); assert.equal(q.san, 'b6'); assert.equal(q.answer, 'c1a1'); assert.equal(q.label, 'quiet'); assert.equal(pzConsequence(q).words, 'a queen for a bishop');
+  const ch = puzzleItem(PZ_ROWS.check); assert.equal(ch.san, 'Ke8'); assert.equal(ch.label, 'check'); assert.equal(pzFacts(ch).replySan, 'Re7+');
+  const rc = puzzleItem(PZ_ROWS.recapture); assert.equal(rc.san, 'exd5'); assert.ok(rc.mate); assert.deepEqual(pzConsequence(rc), { mate: true });
+  // the item's position really is the puzzle's, after moves[0]
+  const c = new Chess(PZ_ROWS.fork[1]); c.move({ from: 'e7', to: 'e6' }); assert.equal(it.fenAfter, c.fen());
+  // a loaded puzzle (js/puzzles.js shape) gives the same item as its row
+  assert.deepEqual(puzzleItem({ id: 'gjG6T', fen: PZ_ROWS.fork[1], moves: PZ_ROWS.fork[2].split(' '), rating: 1602, themes: PZ_ROWS.fork[4].split(' ') }), it);
+});
+test('puzzle -> drill A item: filtered to his level, no forced moves, no very long refutations', () => {
+  const { puzzleItem, pzSkip } = pzMod;
+  assert.equal(pzSkip(PZ_ROWS.low), 'rating'); assert.equal(pzSkip(PZ_ROWS.high), 'rating');
+  assert.equal(pzSkip(PZ_ROWS.forced), 'forced', 'two legal moves: no real choice');
+  assert.equal(pzSkip(PZ_ROWS.veryLong), 'long');
+  for (const k of ['low', 'high', 'forced', 'veryLong']) assert.equal(puzzleItem(PZ_ROWS[k]), null, k);
+  for (const k of ['fork', 'check', 'quiet', 'mate1', 'recapture']) assert.equal(pzSkip(PZ_ROWS[k]), null, k);
+  assert.equal(pzSkip(['x', PZ_ROWS.fork[1], 'e7e4 c6b7', 1600, 'short']), 'bad', 'moves[0] not legal');
+  assert.equal(pzSkip(['x', PZ_ROWS.fork[1], 'e7e6 c6c8', 1600, 'short']), 'bad', 'moves[1] not legal');
+  assert.equal(pzSkip(['x', PZ_ROWS.fork[1], 'e7e6', 1600, 'short']), 'bad', 'no refutation');
+});
+test('puzzle items: the answer is the puzzle move or any mate in one', () => {
+  const { puzzleItem, pzAccepts } = pzMod;
+  const m = puzzleItem(PZ_ROWS.mate1);
+  assert.equal(m.san, 'Qxb5'); assert.equal(m.answer, 'b7c8'); assert.equal(m.label, 'check'); assert.ok(m.mate);
+  assert.ok(pzAccepts(m, 'b7c8')); assert.ok(!pzAccepts(m, 'b7a8')); assert.ok(!pzAccepts(m, 'b7b8')); assert.ok(!pzAccepts(m, null));
+  const f = puzzleItem(PZ_ROWS.fork); assert.ok(pzAccepts(f, 'c6b7')); assert.ok(!pzAccepts(f, 'd5a8'));
+});
+test('puzzle items: picking, the unsafe split, the retire rule', () => {
+  const { pzPick, unsafeSplit, pzRetires, isPzBc, pzBcId, PZ_BC } = pzMod;
+  const pool = Object.values(PZ_ROWS).map(r => ({ id: r[0], fen: r[1], moves: r[2].split(' '), rating: r[3], themes: r[4].split(' ') }));
+  const got = pzPick(pool, 10, { target: 1500, rnd: () => 0 });
+  assert.deepEqual(got.map(x => x.pid).sort(), ['GIPM1', 'JbAuE', 'gjG6T', 'vnOHk', 'zTbif'], 'only the qualifying ones, no padding');
+  assert.ok(got.every(x => x.rating >= PZ_BC.min && x.rating <= PZ_BC.max));
+  assert.deepEqual(pzPick(pool, 10, { target: 1500, skip: id => id === 'gjG6T', rnd: () => 0 }).map(x => x.pid).includes('gjG6T'), false, 'seen puzzles are skipped');
+  assert.equal(pzPick(pool, 2, { rnd: () => 0 }).length, 2);
+  // 5 unsafe items: at most 2 of his own blunders, the rest from puzzles; his own fill in when puzzles run short
+  assert.deepEqual(unsafeSplit(5, 100, 1000), { own: 2, pz: 3 });
+  assert.deepEqual(unsafeSplit(5, 0, 1000), { own: 0, pz: 5 });
+  assert.deepEqual(unsafeSplit(5, 100, 0), { own: 5, pz: 0 });
+  assert.deepEqual(unsafeSplit(5, 1, 2), { own: 1, pz: 2 });
+  assert.ok(pzRetires({ id: pzBcId('x'), pid: 'x' }, true)); assert.ok(!pzRetires({ id: pzBcId('x'), pid: 'x' }, false));
+  assert.ok(!pzRetires({ id: bcId('g', 14), gameId: 'g', ply: 14 }, true), 'his own positions keep the ladder');
+  assert.ok(isPzBc({ id: 'bc-pz-abc' }) && !isPzBc({ id: 'bc-123-4', gameId: '123' }));
+});
+test('puzzle items: data/puzzles.json gives thousands of unsafe items (his games gave about a hundred)', () => {
+  const { puzzleItem } = pzMod;
+  const rows = JSON.parse(readFileSync(new URL('../data/puzzles.json', import.meta.url), 'utf8'));
+  let n = 0; for (const r of rows) if (r[3] >= 1300 && r[3] <= 2000 && puzzleItem(r)) n++;
+  console.log(`# drill A puzzle items in data/puzzles.json: ${n} of ${rows.length} puzzles`);
+  assert.ok(n > 10000, String(n));
+});
+test('reply blunders: the kinds where his move allowed the winning reply, per game', () => {
+  const { replyBlunders, replyRate, REPLY_KINDS } = pzMod;
+  assert.deepEqual(REPLY_KINDS, ['hung', 'ignored', 'tactic', 'miscount', 'trade']);
+  const ev = [{ sev: 'blunder', kind: 'hung' }, { sev: 'blunder', kind: 'missed' }, { sev: 'mistake', kind: 'tactic' }, { sev: 'blunder', kind: 'tactic' }, { sev: 'blunder', kind: 'deep' }, { sev: 'blunder', kind: 'miscount' }];
+  assert.equal(replyBlunders(ev), 3);
+  const games = Array.from({ length: 30 }, (_, i) => ({ id: 'g' + i, ev: [{}], events: i < 20 ? [{ sev: 'blunder', kind: 'hung' }] : [{ sev: 'blunder', kind: 'hung' }, { sev: 'blunder', kind: 'ignored' }] }));
+  assert.deepEqual(replyRate(games, g => g.events, 20), { rate: 1, n: 20, prev: 2, prevN: 10 });
+  assert.equal(replyRate(games.slice(0, 22), g => g.events, 20).prev, null, 'fewer than 5 games before: no comparison');
+  assert.equal(replyRate([], g => g.events), null);
+});
+test('real data: reply blunders are 129 of the 278 counted blunders in his 234 games', { skip: !BACKUP && 'CT_BACKUP not set' }, () => {
+  const { replyBlunders } = pzMod;
+  const seed = JSON.parse(readFileSync(new URL('../data/games-seed.json', import.meta.url), 'utf8'));
+  const bk = JSON.parse(readFileSync(BACKUP, 'utf8')).games, have = new Set(seed.map(g => g.id));
+  const games = [...seed, ...bk.filter(g => !have.has(g.id))].filter(g => g.ev && g.ev.length);
+  let rb = 0, counted = 0; for (const g of games) { const c = classifyGame(g); rb += replyBlunders(c.events); counted += c.counted; }
+  console.log(`# reply blunders: ${rb} of ${counted} counted blunders in ${games.length} games`);
+  assert.equal(games.length, 234); assert.equal(counted, 278); assert.equal(rb, 129);
+});

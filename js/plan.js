@@ -13,17 +13,19 @@ export const BLOCKS = [
 ];
 // spare time goes to the open-ended queues in this order, up to this many minutes
 export const SPARE = [['tactics', 90], ['calc', 60], ['play', 90]];
-export const START_PACE = { card: 20, newmove: 60, puzzle: 75, missed: 60, calc: 240, bc: 45, swap: 60, pun: 60, convlesson: 900, position: 90, reply: 60, lesson: 1500, endgame: 900, review: 600, coach: 2700 };
+export const START_PACE = { card: 20, newmove: 60, puzzle: 75, missed: 60, calc: 240, bc: 45, bforce: 100, swap: 60, pun: 60, convlesson: 900, position: 90, reply: 60, lesson: 1500, endgame: 900, review: 600, coach: 2700 };
 // the block each kind of session belongs to
-export const KIND_BLOCK = { card: 'openings', newmove: 'openings', calc: 'calc', bc: 'calc', swap: 'calc', pun: 'games', convlesson: 'games', puzzle: 'tactics', missed: 'tactics', position: 'games', reply: 'games', review: 'games', lesson: 'lesson', endgame: 'endgames', coach: 'play' };
+export const KIND_BLOCK = { card: 'openings', newmove: 'openings', calc: 'calc', bc: 'calc', bforce: 'calc', swap: 'calc', pun: 'games', convlesson: 'games', puzzle: 'tactics', missed: 'tactics', position: 'games', reply: 'games', review: 'games', lesson: 'lesson', endgame: 'endgames', coach: 'play' };
 export const HOURS = [0.5, 1, 2, 3, 4, 5, 6];
 export const IDLE_SECS = 90;
 
 export const paceOf = (pace, kind) => (pace && pace[kind] > 0 ? pace[kind] : START_PACE[kind] || 60);
 // the moving average of seconds per item
 export const ewma = (old, sample, a = 0.2) => Math.round((old * (1 - a) + sample * a) * 100) / 100;
-// a sample is ignored when it is clearly not a session (a few seconds, or someone walked away)
-export const sampleOk = (kind, secs, items) => items > 0 && secs / items >= START_PACE[kind] * 0.15 && secs / items <= START_PACE[kind] * 6;
+// a sample is ignored when it is clearly not a session (a few seconds, or someone walked away). The floor is 15% of the starting pace,
+// but never over 60 s an item: a three-minute lesson is a real one (12 lessons in 35 minutes were all ignored, learning review 2026-12-17)
+export const SAMPLE_FLOOR = 60;
+export const sampleOk = (kind, secs, items) => items > 0 && secs / items >= Math.min(START_PACE[kind] * 0.15, SAMPLE_FLOOR) && secs / items <= START_PACE[kind] * 6;
 
 // minutes for display: "about 25 min" (steps of 5 from 10 up)
 export const roundMin = m => (m >= 10 ? Math.round(m / 5) * 5 : Math.max(m > 0 ? 1 : 0, Math.round(m)));
