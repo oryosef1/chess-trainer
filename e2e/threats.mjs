@@ -153,7 +153,14 @@ export async function threats({ url, browser }) {
         const id = await step1Of(); asked.push(id); const n = asked.filter(x => x === id).length;
         if (firstAsk) { firstAsk = false; await look('step 1', `threats-step1-${sfx}`); if (full) check(/His last move: .*If he could move again, what would he play\?/.test(await prompt()), tag('the step 1 prompt')); }
         if (id === plan.A) {
-          await play(page, (await page.evaluate(() => window.__thrPlan.A.move))); check(await settled(), tag('A: step 1 answer'));
+          await play(page, (await page.evaluate(() => window.__thrPlan.A.move)));
+          if (a2 === 0) { // the XP toast stands under the top bar: never on the screen's title
+            await waitFor(page, () => !!document.querySelector('.xptoast'), 5000);
+            const ov = await page.evaluate(() => { const t = document.querySelector('.xptoast'), b = document.querySelector('.topbar .tt'); if (!t || !b) return { toast: !!t, title: !!b }; const x = t.getBoundingClientRect(), y = b.getBoundingClientRect();
+              return { toast: true, title: true, hit: !(x.right <= y.left || x.left >= y.right || x.bottom <= y.top || x.top >= y.bottom), t: [Math.round(x.top), Math.round(x.bottom)], b: [Math.round(y.top), Math.round(y.bottom)] }; });
+            check(ov.toast && ov.title && !ov.hit, tag('the XP toast does not cover the title: ' + JSON.stringify(ov)));
+          }
+          check(await settled(), tag('A: step 1 answer'));
           if (full) check(/^Yes\. He threatens /.test(await msg()), tag('A: step 1 right says "Yes. He threatens": ' + await msg()));
           if (!shotRight) { shotRight = true; await look('step 1 right', `threats-right-${sfx}`); }
           await page.click('#nx2'); await sleep(900);
@@ -215,7 +222,7 @@ export async function threats({ url, browser }) {
       check(/,thr:10,thrnew:0,/.test(calcE), tag(`the Calculation block queues 10 due and no new item (${calcE})`));
       if (full) check(/His threats: \d+ due/.test(td) && !/His threats: \d+ new/.test(td), tag(`Today shows "His threats: N due" and no new row`));
       check(!/Find his reply|מצא את התשובה שלו/.test(td), tag('Today no longer shows "Find his reply"'));
-      check(/bcnew:\d+,thrlesson:\d+,thr:\d+,thrnew:\d+,swaplesson/.test(calcE), tag('His threats rows come after drill A\'s new row: ' + calcE));
+      check(/bcnew:\d+,thrlesson:\d+,thr:\d+,thrnew:\d+,bforce:\d+,calc:\d+,swaplesson/.test(calcE), tag('His threats rows come after drill A\'s new row, before drill B: ' + calcE));
       if (phone && lang === 'en') await shot(page, 'threats-today-phone');
       await look('today');
       await go(page, 'thrdrill-due', 1500);

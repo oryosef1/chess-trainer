@@ -560,6 +560,12 @@ function xp() {
     S.meta.xp = { total: start, day: localDate(), today: 0 };
   }
   const X = S.meta.xp; if (X.day !== localDate()) { X.day = localDate(); X.today = 0; } return X; }
+// The toasts (XP, board size) stand just under the top bar of a session, over the board's top edge, never on the screen's title; on a page
+// without a top bar, under its heading while that is on screen (else at the top).
+function toastAt(t) {
+  const bar = document.querySelector('.topbar'), head = !bar && document.querySelector('.pagehead'), r = (bar || head) && (bar || head).getBoundingClientRect();
+  t.style.top = Math.round(r && r.bottom > 0 ? r.bottom + 6 : 12) + 'px';
+}
 function addXP(n, why = '') {
   if (!n) return;
   const X = xp(), before = xpLevel(X.total);
@@ -568,7 +574,7 @@ function addXP(n, why = '') {
   const t = document.createElement('div'); t.className = 'xptoast' + (up ? ' up' : '');
   t.textContent = up ? `Level ${xpLevel(X.total)}!  +${n} XP` : `+${n} XP${why ? ' · ' + why : ''}`;
   if (!up) t.dataset.count = ''; // the +N counts up (js/motion.js)
-  document.body.appendChild(t); setTimeout(() => t.remove(), up ? 2600 : 1500);
+  toastAt(t); document.body.appendChild(t); setTimeout(() => t.remove(), up ? 2600 : 1500);
   if (up) sfx.good();
 }
 function levelChip() {
@@ -7766,7 +7772,7 @@ window.addEventListener('unhandledrejection', e => showError((e.reason && (e.rea
     const b = e.target.closest('.topbar .bsz'); if (!b) return;
     size = SIZES[(SIZES.indexOf(size) + 1) % SIZES.length]; setSize(size);
     for (const o of document.querySelectorAll('.xptoast.sz')) o.remove();
-    const t = document.createElement('div'); t.className = 'xptoast sz'; t.textContent = SNAME[size]; document.body.appendChild(t); setTimeout(() => t.remove(), 1200);
+    const t = document.createElement('div'); t.className = 'xptoast sz'; t.textContent = SNAME[size]; toastAt(t); document.body.appendChild(t); setTimeout(() => t.remove(), 1200);
     try { localStorage.setItem('boardSize2', size); } catch (err) { /* no storage */ }
   });
   new MutationObserver(() => setSize(size)).observe(view, { childList: true });
