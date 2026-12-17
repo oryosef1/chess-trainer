@@ -198,11 +198,13 @@ async function chessArchive() {
 const ARCHIVE = await chessArchive(), ARCHIVE_GZ = gzipSync(ARCHIVE).length;
 async function newPage(ctx, dev) {
   const page = await ctx.newPage(), cdp = await ctx.newCDPSession(page);
-  // api.chess.com answers with the month file, after the network profile's latency and transfer time (CDP Fetch: the HTTP cache stays on)
+  // api.chess.com answers with the month file, and a player's account (fair play, js/fairplay.js) as an open one, after the network profile's
+  // latency and transfer time (CDP Fetch: the HTTP cache stays on)
   await cdp.send('Fetch.enable', { patterns: [{ urlPattern: 'https://api.chess.com/*' }] });
   cdp.on('Fetch.requestPaused', async e => {
-    if (dev.net) await sleep(dev.net.latency + ARCHIVE_GZ / dev.net.down * 1000);
-    await cdp.send('Fetch.fulfillRequest', { requestId: e.requestId, responseCode: 200, responseHeaders: [{ name: 'content-type', value: 'application/x-chess-pgn' }, { name: 'access-control-allow-origin', value: '*' }], body: Buffer.from(ARCHIVE).toString('base64') }).catch(() => {});
+    const player = /\/pub\/player\/[^/]+\/?$/.test(new URL(e.request.url).pathname), body = player ? JSON.stringify({ status: 'basic' }) : ARCHIVE;
+    if (dev.net) await sleep(dev.net.latency + (player ? 300 : ARCHIVE_GZ) / dev.net.down * 1000);
+    await cdp.send('Fetch.fulfillRequest', { requestId: e.requestId, responseCode: 200, responseHeaders: [{ name: 'content-type', value: player ? 'application/json' : 'application/x-chess-pgn' }, { name: 'access-control-allow-origin', value: '*' }], body: Buffer.from(body).toString('base64') }).catch(() => {});
   });
   if (dev.cpu > 1) await cdp.send('Emulation.setCPUThrottlingRate', { rate: dev.cpu });
   await cdp.send('Performance.enable');
@@ -308,6 +310,7 @@ async function runOnce({ root, label, server, devName, runNo }) {
       for (let i = 0; i < 240; i++) { const busy = server.log.some(e => !e.tEnd && !e.aborted), last = server.log.reduce((m, e) => Math.max(m, e.tEnd || e.t0), 0); if ((!busy && server.now() - last > 3000) || i === 239) break; await sleep(1000); }
       R.engineBeforeWarm = await engineInfo(page);
       await page.close();
+      await sleep(MAX_AGE * 1000 + 1500); // every HTTP cache entry stale again: the warm start revalidates, as a start 10 minutes after the last
       server.setNet(dev.net);
       ({ page, cdp, errs } = await newPage(ctx, dev));
       server.mark();
