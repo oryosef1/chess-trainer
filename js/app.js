@@ -18,6 +18,7 @@ import { DRPIECES, DRORDER } from './dragon.js';
 import { GPIECES, GORDER } from './grunfeld.js';
 import * as SC from './scout.js';
 import { binifyRep } from './rep_bini.js';
+import { nameOf, repAt, leftAt, seenIn } from './opening.js';
 import * as PZ from './puzzles.js';
 import { ENDGAMES } from './endgames.js';
 import { LESSONS } from './lessons.js';
@@ -1129,8 +1130,9 @@ function vGame(rid, plyArg) {
       if (!seen.includes(at - 1)) { seen.push(at - 1); checkDone(true); }
     }, 1500);
   }
+  const renderOpen = () => openingPanel($('#rv-open'), { moves: g.san.slice(0, cur), startFen: g.startFen, color: me, leftColor: me, exclude: g.id, fen: fens[cur] });
   function decorate() {
-    setEval(); updateInfo(); renderMoves(); renderCoach(); renderBar(); paintLayer(); paintGraph(); markSeen();
+    setEval(); updateInfo(); renderMoves(); renderOpen(); renderCoach(); renderBar(); paintLayer(); paintGraph(); markSeen();
     if (board && cur > 0 && !lineOn && !retry) {
       const L = LB[cur - 1], p = cur - 1;
       if (!L || !L.label) board.lastMove(g.uci[p]);
@@ -1155,6 +1157,7 @@ function vGame(rid, plyArg) {
         <div class="nav"><button type="button" id="first" aria-label="Start">|◀</button><button type="button" id="prev" aria-label="Back">◀</button><button type="button" id="nextm" aria-label="Forward">▶</button><button type="button" id="last" aria-label="End">▶|</button></div></div>
       <section class="panel" id="rv-panel"><p id="moveinfo" class="note" style="margin:4px 0 2px"></p><div id="rv-coach" class="helpbox rvcoach"></div>
         <div class="row rvmore"><button type="button" class="chip" id="rv-filter" hidden></button><button type="button" class="alt" id="rv-sum">${esc(RT.backSummary)}</button><button type="button" class="alt" id="playhere">Play on</button><button type="button" class="alt" id="analyze">Analyze here</button></div>
+        <div id="rv-open"></div>
         <div id="rv-graph" class="rvgraph small" role="img" aria-label="White's winning chances"></div>
         <div class="moves" id="mv"></div><p class="note deepnote" id="deepnote" hidden></p></section>
       <div class="actions" id="gameact"><button type="button" class="alt" id="rv-retry">${esc(RT.retry)}</button><button type="button" class="alt" id="rv-line">${esc(RT.showLine)}</button><button type="button" id="rv-next">${esc(RT.nextKey)}</button></div>`;
@@ -2188,6 +2191,44 @@ function caroMatch(g) {
   return res;
 }
 const plyLabel = (L, san) => `${Math.floor(L / 2) + 1}${L % 2 ? '...' : '.'}${san}`;
+
+/* ---- the opening panel (docs/specs/2026-12-18-opening-panel.md): the name, your repertoire, where you left it, your games ---- */
+// Fills `el` for the position after `moves` (SAN from the start, or from startFen). color = the side he looks from; exclude = a game id left out of "your games".
+// In the opening it is a block (name, repertoire, out of book, games); after it only the name is left.
+function openingPanel(el, { moves, startFen, color, exclude = null, fen, leftColor }) {
+  if (!el) return;
+  const cur = moves.length, O = S.openings, trees = hasRep() ? activeTrees() : [];
+  const nm = nameOf(moves, O, startFen), rep = repAt(trees, moves, startFen, color), left = leftAt(trees, moves, leftColor, startFen);
+  const leftNow = left && cur - left.ply <= 2 ? left : null; // the move that leaves it, and the one after
+  const full = cur > 0 && (cur <= nm.bookPly + 2 || rep || leftNow);
+  const name = nm.name ? `<p class="opnname"><b data-notr>${esc(nm.name)}</b>${nm.eco ? ` <small data-notr>${esc(nm.eco)}</small>` : ''}</p>` : '';
+  if (!full) { el.innerHTML = name ? `<div class="opn opn1" id="opening-panel">${name}</div>` : ''; return; }
+  const sans = l => l.map(x => `<bdi data-notr>${esc(x)}</bdi>`).join(', ');
+  let h = `<small class="opnk">Opening</small>${name}`;
+  if (rep) {
+    const T = rep.tree, P = rep.piece;
+    h += `<p class="opnrep"><span>In your</span> <b>${esc(T.name)}</b> · <span>${esc(P.name)}</span></p>`;
+    if (rep.ourMove) h += `<p><span>Your move here:</span> ${sans([rep.ourMove])}${rep.why ? `<br><small class="soft">${esc(rep.why)}</small>` : ''}</p>`;
+    else if (rep.replies.length) h += `<p><span>He usually plays</span> ${sans(rep.replies)}</p>`;
+    h += `<p><a class="tag opngo" href="#${T.line}-${P.id}">Practise this line</a></p>`;
+  }
+  if (leftNow) {
+    const T = leftNow.tree;
+    h += leftNow.mine
+      ? `<p class="opnleft"><b><span>You left your</span> <span>${esc(T.name)}</span> <span>here:</span></b> <span>your line plays</span> ${sans(leftNow.book.slice(0, 1))}</p>`
+      : `<p class="opnleft"><b>${sans([leftNow.played])} <span>is not in your prep.</span></b> <span>Your prep expects</span> ${sans(leftNow.book)}</p>`;
+  }
+  const gs = exclude ? S.games.filter(g => g.id !== exclude) : S.games;
+  const sc = g => { const x = S.cls[g.id] && S.cls[g.id].score; return x === 1 ? 'win' : x === 0 ? 'loss' : 'draw'; };
+  const seen = cur > 0 ? seenIn(gs, fen, sc) : null;
+  if (seen && seen.n >= 2) {
+    const open = el._seen === fen;
+    h += `<p><button type="button" class="opnseen" id="opn-seen" aria-expanded="${open}"><span>You reached this position in</span> <span>${seen.n}</span> <span>games:</span> <span>${seen.w}</span> <span>${seen.w === 1 ? 'win' : 'wins'}</span>, <span>${seen.d}</span> <span>${seen.d === 1 ? 'draw' : 'draws'}</span>, <span>${seen.l}</span> <span>${seen.l === 1 ? 'loss' : 'losses'}</span></button></p>`;
+    if (open) h += `<div class="list opnlist">${seen.ids.slice(0, 20).map(id => { const g = S.byId[id]; return `<a class="item" href="#game-${g.rid}"><span class="res ${sc(g)}">${wld(sc(g))}</span><span><b data-notr>${esc(g.opp)}</b> <small data-notr>${esc(shortDateL(g.end * 1000))}</small></span></a>`; }).join('')}</div>`;
+  }
+  el.innerHTML = `<div class="opn helpbox" id="opening-panel">${h}</div>`;
+  const b = el.querySelector('#opn-seen'); if (b) b.onclick = () => { el._seen = el._seen === fen ? null : fen; openingPanel(el, { moves, startFen, color, exclude, fen, leftColor }); };
+}
 // A game walked through its tree: the moves of yours that were cards count as practice (a due card played right is Good;
 // leaving a learned line makes that card due today). Cards made after the game was played are never touched.
 // A game that left a learned line also leaves a note on that card (S.meta.devs, js/cards.js): the review says what he played and what it allowed.
@@ -5076,7 +5117,7 @@ function vAnalysis() {
     <div class="boardwrap"><div class="board" id="b" style="position:relative"></div></div>
     <section class="panel">
       <div class="evalrow"><div class="evalbar" role="img" aria-label="White's winning chances"><i id="evw"></i></div><b id="evt" style="font-size:14px">…</b></div>
-      <div id="coach"></div>
+      <div id="opening"></div><div id="coach"></div>
       <div id="rv-graph" class="rvgraph small" role="img" aria-label="White's winning chances" hidden></div>
       <div class="moves" id="mv" style="margin-top:10px"></div><p class="note" id="mvempty" style="margin-top:10px">Make a move on the board.</p>
       <h3 style="margin:12px 0 6px;font-size:15px;color:var(--soft)">Engine's best move <button type="button" class="ghost" id="morel" style="min-height:32px;padding:0 10px;font-size:13px">Show 3</button></h3><div class="list" id="lines"></div>
@@ -5096,10 +5137,17 @@ function vAnalysis() {
     $('#mv').innerHTML = line.slice(1).map((h, i) => { const ply = st === 'w' ? i : i + 1; const l = h.lab && h.lab.label; return `<button type="button" data-i="${i + 1}" class="${i + 1 === cur ? 'cur' : ''} ${l ? 'l-' + l : ''}">${ply % 2 === 0 ? `${n0 + Math.floor(ply / 2)}. ` : i === 0 ? `${n0 + Math.floor(ply / 2)}... ` : ''}${esc(h.san)}${l ? lbIconH(l, 'sm', ply) : ''}</button>`; }).join(''); $('#mvempty').hidden = line.length > 1; // outside .moves: the move list is never translated, this sentence is
     const c = $('#mv .cur'); if (c) $('#mv').scrollTo({ left: c.offsetLeft - 80, top: c.offsetTop - 60 });
   };
+  // the opening panel: the moves from the start (or from the position he set up) up to the one shown
+  function paintOpening() {
+    const el = $('#opening'); if (!el) return;
+    const init = line[0].fen.startsWith(new Chess().fen().split(' ').slice(0, 3).join(' '));
+    openingPanel(el, { moves: line.slice(1, cur + 1).map(x => x.san), startFen: init ? undefined : line[0].fen, color: orient, fen: line[cur].fen }); // no side for "out of book": the board plays both
+  }
+  loadOpenings().then(() => { if (sidA === SID) paintOpening(); });
   async function show() {
     const my = ++token, h = line[cur];
     await board.set(h.fen, true); board.lastMove(h.uci); board.enable(null);
-    paintMoves(); paintMark(); paintAGraph();
+    paintMoves(); paintMark(); paintAGraph(); paintOpening();
     $('#coach').innerHTML = h.coach || '';
     if (cur > 0 && !h.coach) coach(cur);
     $('#lines').innerHTML = '<p class="note" style="padding:12px 14px">Thinking…</p>';
