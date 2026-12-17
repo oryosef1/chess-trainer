@@ -5027,8 +5027,8 @@ function vAnalysis() {
   const NODES = () => Math.max(120000, engine.budget('quick'));
   const search = fen => cache[fen] || (cache[fen] = engine.search(fen, { nodes: NODES(), multipv: 3 }).then(r => { if (!r.l.length) delete cache[fen]; else done[fen] = r; return r; }, e => { delete cache[fen]; throw e; }));
   const paintMoves = () => {
-    const st = line[0].fen.split(' ')[1];
-    $('#mv').innerHTML = line.slice(1).map((h, i) => { const ply = st === 'w' ? i : i + 1; const l = h.lab && h.lab.label; return `<button type="button" data-i="${i + 1}" class="${i + 1 === cur ? 'cur' : ''} ${l ? 'l-' + l : ''}">${ply % 2 === 0 ? `${Math.floor(ply / 2) + 1}. ` : i === 0 ? `${Math.floor(ply / 2) + 1}... ` : ''}${esc(h.san)}${l ? lbIconH(l, 'sm') : ''}</button>`; }).join('') || '<span class="note">Make a move on the board.</span>';
+    const f0 = line[0].fen.split(' '), st = f0[1], n0 = Math.max(1, parseInt(f0[5], 10) || 1); // the position's own move number
+    $('#mv').innerHTML = line.slice(1).map((h, i) => { const ply = st === 'w' ? i : i + 1; const l = h.lab && h.lab.label; return `<button type="button" data-i="${i + 1}" class="${i + 1 === cur ? 'cur' : ''} ${l ? 'l-' + l : ''}">${ply % 2 === 0 ? `${n0 + Math.floor(ply / 2)}. ` : i === 0 ? `${n0 + Math.floor(ply / 2)}... ` : ''}${esc(h.san)}${l ? lbIconH(l, 'sm') : ''}</button>`; }).join('') || '<span class="note">Make a move on the board.</span>';
     const c = $('#mv .cur'); if (c) $('#mv').scrollTo({ left: c.offsetLeft - 80, top: c.offsetTop - 60 });
   };
   async function show() {
@@ -5151,7 +5151,11 @@ function vAnalysis() {
   }
   $('#coach').onclick = async e => {
     const b = e.target.closest('[data-best]'); if (!b) return;
-    cur = +b.dataset.k - 1; await show(); board.arrow(b.dataset.best, 'good'); window.scrollTo({ top: 0, behavior: 'smooth' });
+    const k = +b.dataset.k, h = line[k]; cur = k - 1; await show();
+    if (line[k] !== h || cur !== k - 1) return; // he went elsewhere meanwhile
+    // show() painted the badge, highlight and arrow of the move before this one: only the better move's arrow belongs here, and the coach keeps talking about his move
+    const layer = $('#b .rvlayer'); if (layer) layer.innerHTML = ''; board.clearArrows(); board.lastMove(null);
+    board.arrow(b.dataset.best, 'good'); if (h.coach) $('#coach').innerHTML = h.coach; window.scrollTo({ top: 0, behavior: 'smooth' });
   };
   $('#mv').onclick = e => { const b = e.target.closest('button'); if (b) { cur = +b.dataset.i; show(); } };
   $('#aprev').onclick = () => { if (cur > 0) { cur--; show(); } };

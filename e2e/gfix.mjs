@@ -65,6 +65,29 @@ export async function gfix({ url, browser }) {
       const msgs = await page.evaluate(() => window.__msgs), now = await page.evaluate(() => document.querySelector('#msg')?.textContent);
       check('G4 the Safe verdict shows ("Right: nothing of yours hangs.")', msgs.some(m => /^Right: nothing of yours hangs\.$/.test(m)) && /nothing of yours hangs/.test(now), JSON.stringify(msgs.slice(-3)));
     }
+    if (on('G8')) {
+      // 3...Nf6 is the 3rd move of the game's FEN below (Black to move, move 3): the list numbers from there
+      await go(page, 'analysis', 1500);
+      await page.click('#apos'); await sleep(page, 300);
+      await page.fill('#pfen', 'r1bqkbnr/pppp1ppp/2n5/4p2Q/2B1P3/8/PPPP1PPP/RNB1K1NR b KQkq - 3 3'); await page.click('#pset'); await sleep(page, 800);
+      await mv(page, 'g8', 'f6'); await sleep(page, 400); await mv(page, 'h5', 'f7'); await sleep(page, 400);
+      const t = await page.evaluate(() => document.querySelector('#mv').innerText.replace(/\s+/g, ' ').trim());
+      check('G8 the analysis move list starts at the position\'s move number', /^3\.\.\. Nf6/.test(t) && /4\. Qxf7/.test(t), t);
+    }
+    if (on('G9')) {
+      await go(page, 'analysis', 2500);
+      await page.click('#apos'); await sleep(page, 300); await page.click('#pstart'); await sleep(page, 800);
+      await page.waitForSelector('#lines [data-l="0"]', { timeout: 90000 });
+      await mv(page, 'g1', 'h3');
+      await page.waitForSelector('#b .rvbadge', { timeout: 90000 }); await sleep(page, 1500);
+      await mv(page, 'f7', 'f6');
+      await page.waitForFunction(() => document.querySelector('#coach [data-best]'), null, { timeout: 90000 }).catch(() => {});
+      await sleep(page, 1500);
+      const before = await page.evaluate(() => document.querySelector('#coach .rvhead b')?.textContent);
+      await page.evaluate(() => document.querySelector('#coach [data-best]')?.click()); await sleep(page, 3000);
+      const st = await page.evaluate(() => ({ arrows: document.querySelectorAll('#b g.arrow').length, head: document.querySelector('#coach .rvhead b')?.textContent, badge: !!document.querySelector('#b .rvbadge') }));
+      check('G9 Show the better move: one arrow, no old badge, the coach still on his move', st.arrows === 1 && st.head === before && /f6/.test(before) && !st.badge, JSON.stringify({ before, ...st }));
+    }
   } catch (e) { check('crash', false, e.message.split('\n')[0]); }
   if (errs.list.length) check('no page errors', false, errs.list[0]);
   await close();
