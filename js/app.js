@@ -1,5 +1,5 @@
 import { Chess } from '../lib/chess.js';
-import { Board, restyleBoards, setsReady, setList } from './board.js';
+import { Board, restyleBoards, setsReady, setList, flipHook } from './board.js';
 import * as store from './store.js';
 import * as engine from './engine.js';
 import * as TB from './tb.js';
@@ -721,12 +721,13 @@ let holding = false;
 function holdEngine() { if (!holding) { holding = true; engine.hold(); } }
 function releaseEngine() { if (holding) { holding = false; engine.release(); } }
 const LEAVERS = new Set(); // things a screen undoes when it is left (a key listener)
-function cleanup() { ANAFN = null; DEMO = null; if (rvKeyH) { document.removeEventListener('keydown', rvKeyH); rvKeyH = null; } SID++; for (const f of LEAVERS) f(); LEAVERS.clear(); S.guard = null; releaseEngine(); const lb = document.getElementById('leavebar'); if (lb) lb.remove(); engine.cancelAll(); if (board) { board.destroy(); board = null; } }
+function cleanup() { ANAFN = null; DEMO = null; ONFLIP.clear(); if (rvKeyH) { document.removeEventListener('keydown', rvKeyH); rvKeyH = null; } SID++; for (const f of LEAVERS) f(); LEAVERS.clear(); S.guard = null; releaseEngine(); const lb = document.getElementById('leavebar'); if (lb) lb.remove(); engine.cancelAll(); if (board) { board.destroy(); board = null; } }
 const NEW_FEATURES = ['surprise', 'refute', 'convert', 'rush', 'vision', 'blind', 'spar', 'models', 'dtree', 'trades', 'rookend', 'dragon', 'grtree'];
 // nav: a real navigation (a hashchange, go(), leaving a session) animates; 1 = deeper, -1 = shallower. A redraw (routeIdle, a language change) passes nothing.
 let lastDepth = 0;
 function route(nav) {
   anaShut(); // leaving for another page from the analysis board: the screen under it goes too (its pace counted up to when it was left)
+  FLIPPED = false; // a new page: its boards in their own orientation
   inSession = null; paceStop(PACE && PACE.count ? PACE.count() : 0);
   setNames(S.games.map(g => g.opp));
   cleanup();
@@ -767,12 +768,15 @@ const go = h => {
 // a panel under it, and a fixed bar of actions at the bottom. The tabs are hidden meanwhile.
 function topbar(title, { sub = '', subName = '', subHtml = '', cnt = '', pct = null, close = 'today' } = {}) {
   return `<header class="topbar"${areaOfHash() ? ` data-area="${areaOfHash()}"` : ''}><button type="button" class="x" data-close="${esc(close)}" aria-label="Back"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button>
-    <div class="tt"><b>${esc(title)}</b>${subHtml ? `<small class="wrap2">${subHtml}</small>` : sub ? `<small class="wrap2">${esc(sub)}${subName ? ` <span data-notr>${esc(subName)}</span>` : ''}</small>` : ''}</div>${anaBtn()}<button type="button" class="bsz" aria-label="Board size"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="4" width="16" height="16" rx="2"/><path d="M4 12h16M12 4v16"/></svg><span></span></button>${cnt ? `<span class="cnt">${esc(cnt)}</span>` : ''}
+    <div class="tt"><b>${esc(title)}</b>${subHtml ? `<small class="wrap2">${subHtml}</small>` : sub ? `<small class="wrap2">${esc(sub)}${subName ? ` <span data-notr>${esc(subName)}</span>` : ''}</small>` : ''}</div>${anaBtn()}${flipBtn()}<button type="button" class="bsz" aria-label="Board size"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="4" width="16" height="16" rx="2"/><path d="M4 12h16M12 4v16"/></svg><span></span></button>${cnt ? `<span class="cnt">${esc(cnt)}</span>` : ''}
     ${pct != null ? `<div class="progress"><i style="width:${Math.round(pct)}%"></i></div>` : ''}</header>`;
 }
 // "Analyze from here": a magnifier over a line of play; shown only while the screen gives a position (anaHere). A computer shows its key.
 const anaLabel = () => (getLang() === 'he' ? 'נתח מכאן' : 'Analyze from here');
 const anaBtn = () => `<button type="button" class="ana" hidden aria-label="${anaLabel()}" title="${anaLabel()}"${window.matchMedia && matchMedia('(pointer: fine)').matches ? ' aria-keyshortcuts="A"' : ''}><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5L21 21"/><path d="M7 12l2-2.5 2 1.5 2.5-3"/></svg></button>`;
+// Flip: two arrows turning; shown while the screen has a board on it (barPaint). A computer shows its key, F.
+const flipLabel = () => (getLang() === 'he' ? 'הפוך לוח' : 'Flip board');
+const flipBtn = () => `<button type="button" class="flip" hidden aria-label="${flipLabel()}" title="${flipLabel()}"${window.matchMedia && matchMedia('(pointer: fine)').matches ? ' aria-keyshortcuts="F"' : ''}><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4v13"/><path d="M4 14l3 3 3-3"/><path d="M17 20V7"/><path d="M14 10l3-3 3 3"/></svg></button>`;
 // end of a session: what happened, then the next actions in the bottom bar
 const resultScreen = (title, close, headline, body, actions) => {
   paceStop();
@@ -790,7 +794,7 @@ const pageHead = (title, right = '') => `<div class="pagehead"><h1>${esc(title)}
 // its pace timer is paused, and the analysis board is drawn in a second <main> after it (anaBoard, with its own board). Back (the phone's, the
 // top bar's, Esc) pops the history entry the analysis board pushed and shows the screen again exactly where it was. Nothing is graded meanwhile.
 let ANAFN = null, ANA = null, anaSeq = 0, DEMO = null; // DEMO: the step-through (boardDemo) last drawn on the screen's board
-const anaHere = fn => { ANAFN = fn; anaPaint(); };
+const anaHere = fn => { ANAFN = fn; barPaint(); };
 // a screen's flow (his opponent's next move, the line's auto-play) waits here while the analysis board is open
 const anaIdle = async () => { while (ANA) await new Promise(r => setTimeout(r, 80)); };
 // The position as shown: the screen's own line, or the step-through he is stepping on the same board (a solution, a trap, a refutation):
@@ -817,8 +821,9 @@ function anaOpen() {
   try { history.pushState({ ana: id, d: (S.navDepth || 0) + 1 }, '', location.href); } catch (e) { /* not allowed here */ }
   navSync();
   window.scrollTo(0, 0);
-  ANA.done = anaBoard(ov, { start: a.fen, color: a.color, moves: a.moves, ply: a.ply, back: here(), alive: () => !!ANA && ANA.id === id, own: true });
+  ANA.done = anaBoard(ov, { start: a.fen, color: FLIPPED ? (a.color === 'w' ? 'b' : 'w') : a.color, moves: a.moves, ply: a.ply, back: here(), alive: () => !!ANA && ANA.id === id, own: true });
   { const z = view.querySelector('.bsz span'), oz = ov.querySelector('.bsz span'); if (z && oz) oz.textContent = z.textContent; }
+  barPaint();
   if (window.__ct) window.__ct.anaOpenAt = Date.now();
 }
 // the analysis board gone, the screen back (its pace timer goes on from now); -> the suspended state, or null
@@ -830,7 +835,30 @@ function anaShut() {
   if (A.tb) window.__tb = A.tb;
   return A;
 }
-function anaClose() { const A = anaShut(); if (!A) return; anaPaint(); window.scrollTo(0, A.y); }
+function anaClose() { const A = anaShut(); if (!A) return; barPaint(); window.scrollTo(0, A.y); }
+
+/* ---- Flip the board (the top bar's, F), on every screen with a board ---- */
+// FLIPPED: the boards are turned from their screen's own orientation. It lasts while the screen is open: the next board of the same drill
+// session comes turned too (board.js flipHook); a new page (route) turns them back. The analysis board turns itself (#aflip, its own
+// orientation; a set-up position turns it back). ONFLIP: what a screen paints over its board by square (the review's badges), painted again.
+let FLIPPED = false;
+const ONFLIP = new Set();
+flipHook(() => FLIPPED);
+async function flipNow() {
+  const root = ANA ? ANA.ov : view, af = root.querySelector('#aflip');
+  if (af) { af.click(); return; }
+  if (!board || !board.el || !board.el.isConnected) return;
+  if (await board.flip()) { FLIPPED = !FLIPPED; for (const f of ONFLIP) { try { f(); } catch (e) { /* its screen is gone */ } } }
+}
+// the top bar's buttons: Analyze while the screen gives a position, Flip while a board is on screen
+function barPaint() {
+  anaPaint();
+  for (const root of [view, ANA && ANA.ov].filter(Boolean)) {
+    const b = root.querySelector('.topbar .flip'); if (!b) continue;
+    const off = !(root.querySelector('#aflip') || (root === view && board && board.el && board.el.isConnected && board.el.getClientRects().length));
+    if (b.hidden !== off) b.hidden = off;
+  }
+}
 
 
 /* ---------------- views ---------------- */
@@ -1403,7 +1431,7 @@ function vGame(rid, plyArg) {
     const at0 = fix ? fix.list[fix.k] : cur; // Fix my mistakes opens on the position before his move
     board = new Board($('#b'), { fen: fens[at0], orientation: me, onMove: uci => retryMove(uci) });
     const bd = $('#b'), layer = document.createElement('div'); layer.className = 'rvlayer'; bd.appendChild(layer);
-    rvRO = new ResizeObserver(() => paintLayer()); rvRO.observe(bd);
+    rvRO = new ResizeObserver(() => paintLayer()); rvRO.observe(bd); ONFLIP.add(paintLayer);
     setDeep(deepMsg); paintGraph(); hookGraph();
     $('#first').onclick = () => showPos(0); $('#prev').onclick = () => showPos(cur - 1); $('#nextm').onclick = () => showPos(cur + 1); $('#last').onclick = () => showPos(N);
     $('#mv').onclick = e => { const b = e.target.closest('button'); if (b) showPos(+b.dataset.i); };
@@ -5858,7 +5886,7 @@ function anaBoard(root, { start, startLast = null, color = 'w', back = 'train', 
       <div id="pos" style="margin-top:12px"></div>
     </section>
     <div class="actions"><button type="button" class="alt" id="aprev" aria-label="Back">◀</button><button type="button" class="alt" id="anext" aria-label="Forward">▶</button><button type="button" class="alt" id="aflip">Flip</button><button type="button" class="alt" id="apos">Position</button></div>`;
-  setBd(new Board($('#b'), { fen: start, orientation: orient, onMove: uci => moved(uci) }));
+  setBd(new Board($('#b'), { fen: start, orientation: orient, onMove: uci => moved(uci), noFlip: true }));
   bd.enable(null);
   // the badge layer of the game review, over the board
   const ensureLayer = () => { const el = $('#b'); if (el && !el.querySelector('.rvlayer')) { const l = document.createElement('div'); l.className = 'rvlayer'; el.appendChild(l); } };
@@ -6009,13 +6037,14 @@ function anaBoard(root, { start, startLast = null, color = 'w', back = 'train', 
   $('#aprev').onclick = () => { if (cur > 0) { cur--; show(); } };
   $('#morel').onclick = () => { showAll = !showAll; $('#morel').textContent = showAll ? 'Show 1' : 'Show 3'; show(); };
   $('#anext').onclick = () => { if (cur < line.length - 1) { cur++; show(); } };
-  $('#aflip').onclick = async () => { orient = orient === 'w' ? 'b' : 'w'; bd.destroy(); setBd(new Board($('#b'), { fen: line[cur].fen, orientation: orient, onMove: uci => moved(uci) })); ensureLayer(); bd.lastMove(line[cur].uci); bd.enable(null); paintMark(); };
+  const turnTo = o => { orient = o; bd.destroy(); setBd(new Board($('#b'), { fen: line[cur].fen, orientation: orient, onMove: uci => moved(uci), noFlip: true })); ensureLayer(); bd.lastMove(line[cur].uci); bd.enable(null); paintMark(); };
+  $('#aflip').onclick = () => turnTo(orient === 'w' ? 'b' : 'w');
   $('#apos').onclick = () => {
     const recent = S.games.slice(0, 8);
     $('#pos').innerHTML = `${recent.length ? `<div class="helpbox"><p><b>Review one of your games</b></p><div class="list">${recent.map(x => `<button type="button" class="item" data-rv="${x.rid}"><span><b>${esc(x.opp)}</b> <small>${shortDate(x.end * 1000)} · ${S.cls[x.id].score === 1 ? 'won' : S.cls[x.id].score === 0 ? 'lost' : 'draw'}</small></span></button>`).join('')}</div></div>` : ''}<div class="helpbox"><p><b>Set up a position</b></p><div class="row"><button type="button" class="alt" id="pstart">Start position</button><button type="button" class="alt" id="pcopy">Copy position</button></div>
       <p class="note" style="margin-top:8px">Or paste a position (FEN):</p><textarea id="pfen" style="min-height:60px"></textarea><div class="row" style="margin-top:6px"><button type="button" id="pset">Use it</button></div><p class="msg" id="pmsg"></p></div>`;
     showBelowBoard($('#pos'));
-    const reset = fen => { line.length = 0; line.push({ fen, uci: null, san: null }); cur = 0; $('#pos').innerHTML = ''; show(); };
+    const reset = fen => { line.length = 0; line.push({ fen, uci: null, san: null }); cur = 0; $('#pos').innerHTML = ''; if (orient !== color) turnTo(color); show(); }; // (a set-up position: its own orientation again)
     for (const b of $('#pos').querySelectorAll('[data-rv]')) b.onclick = () => openReview(b.dataset.rv);
     $('#pstart').onclick = () => reset(new Chess().fen());
     $('#pcopy').onclick = async () => { try { await navigator.clipboard.writeText(line[cur].fen); $('#pmsg').textContent = 'Copied.'; } catch (e) { $('#pmsg').textContent = line[cur].fen; } };
@@ -7528,8 +7557,8 @@ window.addEventListener('unhandledrejection', e => showError((e.reason && (e.rea
   // PC: Enter = the screen's primary button, H = the hint, Esc = back (js/keys.js); Enter waits while the board takes his move
   installKeys({ root: view, boardWaits: () => !!(board && board.inputOn) });
   // Analyze from here: the top bar's button (or A) opens the analysis board over the screen; the button shows while the screen gives a position
-  document.addEventListener('click', e => { if (e.target.closest('.topbar .ana')) { e.preventDefault(); anaOpen(); } });
-  { let t = null; new MutationObserver(() => { if (!t) t = setTimeout(() => { t = null; anaPaint(); }, 90); }).observe(view, { childList: true, subtree: true }); }
+  document.addEventListener('click', e => { if (e.target.closest('.topbar .ana')) { e.preventDefault(); anaOpen(); } else if (e.target.closest('.topbar .flip')) { e.preventDefault(); flipNow(); } });
+  { let t = null; new MutationObserver(() => { if (!t) t = setTimeout(() => { t = null; barPaint(); }, 90); }).observe(view, { childList: true, subtree: true, attributes: true, attributeFilter: ['hidden'] }); }
   // while it is open, the screen under it takes no keys (its move browser, Enter, H): ◀ ▶ step the analysis, Esc is Back
   window.addEventListener('keydown', e => {
     if (!ANA) return;
@@ -7538,6 +7567,7 @@ window.addEventListener('unhandledrejection', e => showError((e.reason && (e.rea
     if (e.ctrlKey || e.metaKey || e.altKey || /input|textarea|select/i.test((e.target && e.target.tagName) || '')) return;
     const click = q => { const b = ANA.ov.querySelector(q); if (b && !b.disabled) { e.preventDefault(); b.click(); } };
     if (e.key === 'ArrowLeft') click('#aprev'); else if (e.key === 'ArrowRight') click('#anext');
+    else if ((e.key === 'f' || e.key === 'F' || e.code === 'KeyF') && !e.repeat) click('#aflip');
     else if (e.key === 'Escape' && !e.repeat) { e.preventDefault(); history.back(); }
   }, true);
   // board size, per device: large, medium or small (small leaves the most room for text on a phone)

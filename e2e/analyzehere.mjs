@@ -24,6 +24,12 @@ const playUci = (page, u) => page.evaluate(([f, t, pr]) => {
 const playSan = async (page, fen, san) => playUci(page, uciOf(new Chess(fen).move(san)));
 const tap = async (page, sel, phone) => { if (phone) await page.tap(sel); else await page.click(sel); };
 const HE = /[֐-׿]/;
+// where a1 is on a board (root: '#view' or '#anaview'): right/top halves
+const a1At = (page, root) => page.evaluate(r => { const sv = document.querySelector(`${r} #b svg`), q = document.querySelector(`${r} #b rect[data-square="a1"]`); if (!sv || !q) return null; const b = sv.getBoundingClientRect(), a = q.getBoundingClientRect(); return { right: a.left + a.width / 2 > b.left + b.width / 2, top: a.top + a.height / 2 < b.top + b.height / 2 }; }, root);
+const turned = (c0, c1) => !!c0 && !!c1 && c0.right !== c1.right && c0.top !== c1.top;
+const flipBtnSt = (page, root = '#view') => page.evaluate(r => { const b = document.querySelector(`${r} .topbar .flip`); return b ? { shown: !b.hidden && b.getClientRects().length > 0, title: b.title, key: b.getAttribute('aria-keyshortcuts') } : null; }, root);
+// a tap (phone) or a click (computer) on a square of the board, where it is drawn
+const tapSq = async (page, root, sq, phone) => { const p = await page.evaluate(([r, s]) => { const q = document.querySelector(`${r} #b rect[data-square="${s}"]`).getBoundingClientRect(); return { x: q.left + q.width / 2, y: q.top + q.height / 2 }; }, [root, sq]); if (phone) await page.touchscreen.tap(p.x, p.y); else await page.mouse.click(p.x, p.y); };
 // the button on the screen (not the analysis board's)
 const anaBtn = page => page.evaluate(() => { const b = document.querySelector('#view .topbar .ana'); return b ? { shown: !b.hidden && b.getClientRects().length > 0, title: b.title, aria: b.getAttribute('aria-label'), key: b.getAttribute('aria-keyshortcuts') } : null; });
 const anaSt = page => page.evaluate(() => {
@@ -110,6 +116,13 @@ export async function analyzehere({ url, browser }) {
         check(dev, 'line: the opening named, the engine on', a.name.length > 2 && a.lines > 0, JSON.stringify({ name: a.name, lines: a.lines, evt: a.evt }));
         check(dev, 'line: the analysis board has no analysis button of its own', !(await page.evaluate(() => { const b = document.querySelector('#anaview .topbar .ana'); return b && !b.hidden; })));
         if (!en) check(dev, 'line: the analysis board in Hebrew', HE.test(a.title), a.title);
+        { // Flip on the analysis board: the top bar's button (F on a computer) turns it, and back
+          const o0 = await a1At(page, '#anaview'), fs = await flipBtnSt(page, '#anaview');
+          if (phone) await page.tap('#anaview .topbar .flip'); else await page.keyboard.press('f');
+          await sleep(page, 700); const o1 = await a1At(page, '#anaview');
+          check(dev, `flip: the analysis board turns (${phone ? 'its Flip button' : 'F'})`, fs && fs.shown && turned(o0, o1), JSON.stringify({ fs, o0, o1 }));
+          await page.click('#anaview #aflip'); await sleep(page, 500);
+        }
         if (phone) { const s = await noHorizontalScroll(page); check(dev, 'analysis board: no sideways scroll', s.ok, `${s.scrollWidth}>${s.clientWidth}`); }
         await shot(page, `analyzehere-board-${sfx}`);
         // the steps of the analysis board's ▶ keep the page where it is (phone, English: the stepper checks)
@@ -145,6 +158,28 @@ export async function analyzehere({ url, browser }) {
         const on = await waitFor(page, k => window.__ct.line.k() > k, 8000, before.k);
         const rr = await page.evaluate(() => ({ k: window.__ct.line.k(), errors: window.__ct.line.errors(), round: window.__ct.line.round() }));
         check(dev, 'line: the round goes on from the same move (not restarted)', on && rr.round === before.round && rr.errors === before.errors, JSON.stringify(rr));
+        // Flip on the line: the board turns (White's a1 to the top right), a move is still entered right by taps on the squares, F on a computer
+        if (!(await waitFor(page, () => window.__tb.inputOn, 8000)) && (await page.$('#go2'))) { await page.click('#go2'); await waitFor(page, () => window.__tb.inputOn, 15000); }
+        const fs = await flipBtnSt(page), c0 = await a1At(page, '#view');
+        check(dev, 'flip: the Flip board button in the top bar, its title', fs && fs.shown && fs.title === (en ? 'Flip board' : 'הפוך לוח') && (phone || fs.key === 'F'), JSON.stringify(fs));
+        if (phone) await page.tap('#view .topbar .flip'); else await page.keyboard.press('f');
+        await sleep(page, 700);
+        const c1 = await a1At(page, '#view');
+        check(dev, `flip: ${phone ? 'the button' : 'F'} turns the line's board (a1 to the other corner${pick.side === 'w' ? ', the top right' : ''})`, turned(c0, c1) && (pick.side !== 'w' || (c1.right && c1.top)) && await page.evaluate(() => window.__tb.inputOn), JSON.stringify({ c0, c1 }));
+        await page.evaluate(() => window.scrollTo(0, 0)); if (phone) await shot(page, `flip-line-${sfx}`);
+        { const st = await page.evaluate(() => ({ k: window.__ct.line.k(), fen: window.__tb.fen() })), m = new Chess(st.fen).move(pick.moves[st.k]);
+          await tapSq(page, '#view', m.from, phone); await sleep(page, 300); await tapSq(page, '#view', m.to, phone);
+          const mv = await waitFor(page, k => window.__ct.line.k() !== k && !/^Not this one/.test(document.querySelector('#msg').textContent), 6000, st.k); // (the last move ends the round: k goes back to its start)
+          const dbg = mv ? null : await page.evaluate(() => ({ k: window.__ct.line.k(), fen: window.__tb.fen(), input: window.__tb.inputOn, held: window.__tb.held, sel: document.querySelectorAll('#view #b .mk-sel').length, msg: document.querySelector('#msg').textContent, y: window.scrollY, top: document.querySelector('#view #b').getBoundingClientRect().top }));
+          check(dev, 'flip: a move by taps on the turned board is taken (the right square)', mv, JSON.stringify({ st, san: m.san, dbg })); }
+        if (phone) { // the top bar at 360 px: three icons, the title cut short with its ellipsis, no sideways scroll
+          await page.setViewportSize({ width: 360, height: 780 }); await sleep(page, 600);
+          const tb = await page.evaluate(() => { const t = document.querySelector('#view .topbar .tt b').getBoundingClientRect(), ic = [...document.querySelectorAll('#view .topbar .ana, #view .topbar .flip, #view .topbar .bsz')].filter(b => b.getClientRects().length).map(b => b.getBoundingClientRect()); return { icons: ic.length, ok: ic.every(r => r.right <= innerWidth + 1 && r.left >= 0), clear: ic.every(r => (document.documentElement.dir === 'rtl' ? r.right <= t.left + 1 : r.left >= t.right - 1)) }; });
+          const sc = await noHorizontalScroll(page);
+          check(dev, 'flip: the top bar at 360 px holds its three icons beside the title', tb.icons === 3 && tb.ok && tb.clear && sc.ok, JSON.stringify({ tb, sc: sc.ok }));
+          await shot(page, `flip-topbar-360${en ? '' : '-he'}`);
+          await page.setViewportSize({ width: 390, height: 844 }); await sleep(page, 400);
+        }
       }
 
       /* ---------- 2. a card session (pieceRun) ---------- */
@@ -249,6 +284,38 @@ export async function analyzehere({ url, browser }) {
         const adv = await waitFor(page, id => document.body.dataset.puzzle && document.body.dataset.puzzle !== id, 4000, pid);
         check(dev, 'puzzle: with Auto on, the next puzzle comes after Back (the advance is not lost)', adv);
         await page.evaluate(() => { window.__ct.PREF.auto = false; });
+        // Flip in a drill: it lasts across its puzzles, and a new drill (another page) starts in its own orientation
+        await waitFor(page, () => window.__tb && window.__tb.inputOn, 15000);
+        const meOf = () => page.evaluate(() => { const p = window.__ct.PZ.byId(document.body.dataset.puzzle), c = p.fen.split(' ')[1]; return { id: p.id, me: c === 'w' ? 'b' : 'w', orient: window.__tb.orient, moves: p.moves }; });
+        const q0 = await meOf();
+        if (phone) await page.tap('#view .topbar .flip'); else await page.click('#view .topbar .flip');
+        await sleep(page, 700);
+        const q1 = await meOf();
+        for (let i = 1; i < q1.moves.length; i += 2) { await waitFor(page, () => window.__tb.inputOn, 10000); await playUci(page, q1.moves[i]); await sleep(page, 300); if (await page.$('#nx')) break; }
+        await waitFor(page, () => !!document.querySelector('#nx'), 10000); await page.click('#nx');
+        await waitFor(page, id => document.body.dataset.puzzle !== id && window.__tb && window.__tb.inputOn, 15000, q1.id);
+        const q2 = await meOf();
+        check(dev, 'flip: in a drill the next puzzle comes turned too', q0.orient === q0.me && q1.orient !== q1.me && q2.id !== q1.id && q2.orient !== q2.me, JSON.stringify({ q0, q1: q1.orient, q2: [q2.id, q2.me, q2.orient] }));
+        await go(page, 'train', 1000); await go(page, 'tr-tactics', 1200); await page.click('[data-act="mix"]'); // (the drill keeps the address it was started from)
+        await page.waitForFunction(() => document.body.dataset.puzzle && window.__tb && window.__tb.inputOn, null, { timeout: 60000 });
+        const q3 = await meOf();
+        check(dev, 'flip: leaving the drill turns it back (a new drill in its own orientation)', q3.orient === q3.me, JSON.stringify(q3));
+      }
+
+      /* ---------- 5. Flip on the game review ---------- */
+      if (want('flip')) {
+        const rid = await page.evaluate(() => window.__ct.S.games[0].rid);
+        await go(page, 'game-' + rid, 2500); await page.click('#rv-start'); await sleep(page, 1500);
+        await page.evaluate(() => document.querySelector('#rv-next:not([hidden])')?.click()); await sleep(page, 1200); // a key moment: its badge on the board
+        const badgeSq = () => page.evaluate(() => { const b = document.querySelector('#b .rvbadge'); if (!b) return null; const q = b.getBoundingClientRect(), x = q.left + q.width / 2, y = q.top + q.height / 2; for (const r of document.querySelectorAll('#b rect[data-square]')) { const a = r.getBoundingClientRect(); if (x >= a.left && x <= a.right && y >= a.top && y <= a.bottom) return r.dataset.square; } return '?'; });
+        const r0 = await a1At(page, '#view'), fs = await flipBtnSt(page), s0 = await badgeSq();
+        if (phone) await page.tap('#view .topbar .flip'); else await page.click('#view .topbar .flip');
+        await sleep(page, 800);
+        const r1 = await a1At(page, '#view');
+        const s1 = await badgeSq();
+        check(dev, 'flip: the review\'s board turns, its badge stays on its square', fs && fs.shown && turned(r0, r1) && s0 !== '?' && s0 === s1, JSON.stringify({ fs, r0, r1, s0, s1 }));
+        await page.evaluate(() => window.scrollTo(0, 0)); if (!phone && en) await shot(page, 'flip-review-computer');
+        if (!phone) { await page.keyboard.press('f'); await sleep(page, 800); const r2 = await a1At(page, '#view'); check(dev, 'flip: F turns the review back', turned(r1, r2), JSON.stringify({ r1, r2 })); }
       }
 
       if (!en) { const t = await visibleEnglish(page, ign, '#view'); check(dev, 'no English on the screen after the round trips', !t.some(x => /Analy[sz]e from here/.test(x)), t.slice(0, 3).join(' | ')); }

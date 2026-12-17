@@ -1,16 +1,17 @@
 // Keys on a computer (UX review 2026-12-17, finding 3): Enter presses the screen's primary button, H the hint, Esc the top bar's back or close,
-// A the top bar's "Analyze from here" (where the screen shows it; it works while the board waits for his move too).
+// A the top bar's "Analyze from here" (where the screen shows it; it works while the board waits for his move too), F its Flip board.
 // Never while he types in a field, never a key held down; Enter never while the board waits for his move (no key answers for him).
 // A dialog (the roast, the look picker) keeps its own keys; the "Leave?" bar takes only Esc (Stay). Each key shows in its button's title.
 // The choosing is pure (keyOf, pickPrimary: tests/keys.test.mjs); the rest reads the page.
 
-// Which one a keydown is: 'enter' | 'hint' | 'back' | 'analyze' | null. H and A by the key or by the key's place (a Hebrew layout types י and ש there).
+// Which one a keydown is: 'enter' | 'hint' | 'back' | 'analyze' | 'flip' | null. H, A and F by the key or by the key's place (a Hebrew layout types י, ש and כ there).
 export function keyOf({ key, code, ctrlKey, metaKey, altKey, repeat }, { typing = false } = {}) {
   if (typing || repeat || ctrlKey || metaKey || altKey) return null;
   if (key === 'Enter') return 'enter';
   if (key === 'Escape') return 'back';
   if (key === 'h' || key === 'H' || code === 'KeyH') return 'hint';
   if (key === 'a' || key === 'A' || code === 'KeyA') return 'analyze';
+  if (key === 'f' || key === 'F' || code === 'KeyF') return 'flip';
   return null;
 }
 
@@ -42,14 +43,15 @@ export function backButton() {
   return null;
 }
 export const analyzeButton = () => [...document.querySelectorAll('.topbar .ana')].find(usable) || null;
+export const flipButton = () => [...document.querySelectorAll('.topbar .flip')].find(usable) || null;
 
-const TITLE = { enter: 'Enter', hint: 'H', back: 'Esc', analyze: 'A' }, ARIA = { enter: 'Enter', hint: 'H', back: 'Escape', analyze: 'A' };
+const TITLE = { enter: 'Enter', hint: 'H', back: 'Esc', analyze: 'A', flip: 'F' }, ARIA = { enter: 'Enter', hint: 'H', back: 'Escape', analyze: 'A', flip: 'F' };
 // root: the page (#view); boardWaits(): the board takes a move now
 export function installKeys({ root, boardWaits = () => false }) {
   const typingIn = t => !!(t && t.closest && t.closest('input, textarea, select, [contenteditable=""], [contenteditable="true"]'));
   // an open dialog: a page one on screen, or the board's promotion picker (an SVG group, always there, with content only while open)
   const dialog = () => [...document.querySelectorAll('[role="dialog"]')].some(d => d instanceof SVGElement ? d.childElementCount > 0 : shown(d));
-  const target = k => k === 'back' ? backButton() : document.getElementById('leavebar') ? null : k === 'hint' ? hintButton(root) : k === 'analyze' ? analyzeButton() : boardWaits() ? null : primaryButton(root);
+  const target = k => k === 'back' ? backButton() : document.getElementById('leavebar') ? null : k === 'hint' ? hintButton(root) : k === 'analyze' ? analyzeButton() : k === 'flip' ? flipButton() : boardWaits() ? null : primaryButton(root);
   document.addEventListener('keydown', e => {
     const k = keyOf(e, { typing: typingIn(e.target) });
     if (!k || e.defaultPrevented || dialog()) return;

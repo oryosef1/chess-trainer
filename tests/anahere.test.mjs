@@ -72,9 +72,17 @@ test('A opens the analysis board (A on a Hebrew layout too); never while typing 
   for (const m of ['ctrlKey', 'metaKey', 'altKey']) assert.equal(keyOf({ key: 'a', [m]: true }), null, m);
 });
 
+test('F flips the board (F on a Hebrew layout too); never while typing, with a modifier or held down', () => {
+  assert.equal(keyOf({ key: 'f' }), 'flip'); assert.equal(keyOf({ key: 'F' }), 'flip');
+  assert.equal(keyOf({ key: 'כ', code: 'KeyF' }), 'flip', 'the F key on a Hebrew layout');
+  assert.equal(keyOf({ key: 'f' }, { typing: true }), null); assert.equal(keyOf({ key: 'f', repeat: true }), null);
+  for (const m of ['ctrlKey', 'metaKey', 'altKey']) assert.equal(keyOf({ key: 'f', [m]: true }), null, m);
+});
+
 test('sw.js SHELL has js/anahere.js; the button has its Hebrew', () => {
   const sw = readFileSync(new URL('../sw.js', import.meta.url), 'utf8'), shell = sw.slice(sw.indexOf('const SHELL'), sw.indexOf('];', sw.indexOf('const SHELL')));
   assert.ok(shell.includes('./js/anahere.js'));
   const app = readFileSync(new URL('../js/app.js', import.meta.url), 'utf8');
   assert.ok(app.includes("'Analyze from here'") && app.includes("'נתח מכאן'"), 'the title and aria-label in English and Hebrew');
+  assert.ok(app.includes("'Flip board'") && app.includes("'הפוך לוח'"), 'Flip board in English and Hebrew');
 });
