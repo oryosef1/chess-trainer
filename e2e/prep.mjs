@@ -150,7 +150,8 @@ export async function prep({ url, browser }) {
       check(dev, 'Drill again: that card is not graded a second time', after === st.card, `${st.card} -> ${after}`);
     }
 
-    // Spar: his fixture move at his turn
+    // Spar: his fixture move at his turn (the drill ran on the prep page's own address: leave it first)
+    await go(page, 'today', 1200);
     await go(page, 'prep-' + id, 1500);
     await page.evaluate(() => { window.__ct.prepSeed = 3; });
     await tap(page, '#pspar', phone);
