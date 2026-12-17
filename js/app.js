@@ -3848,6 +3848,7 @@ async function drill({ title, themes, n = 10, showTheme, review = false, preset 
         if (ok) P.solved++;
         if (!review) daily().puzzles = (daily().puzzles || 0) + 1; else if (title === 'Puzzles you missed') daily().missedRev = (daily().missedRev || 0) + 1;
         if (focusKey) fzAdd(focusKey);
+        { const sm = $('.topbar .tt small'); if (sm) sm.textContent = `Puzzle rating ${P.rating}`; }   // the header shows the new rating at once
         markSeen(p.id);
         const id = 'z-' + p.id, it = S.deck[id];
         if (it) grade(it, ok);
