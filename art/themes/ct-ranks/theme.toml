@@ -1,0 +1,71 @@
+# ct-ranks: the rank emblems. Medals in three metals (bronze, silver, gold: the tier), an enamel per
+# rank (pawn green, knight blue, bishop violet, rook red, queen teal, king royal blue, grandmaster
+# night violet), the rank's piece in metal on the enamel; the frame grows with the rank.
+name = "ct-ranks"
+mode = "painted"
+light = "top-left"
+
+[colors]
+ink      = "#120e0a"
+bronze_0 = "#4a2a12"
+bronze_1 = "#8a5428"
+bronze_2 = "#c98a4f"
+bronze_3 = "#f0c08a"
+silver_0 = "#4b5058"
+silver_1 = "#8c939c"
+silver_2 = "#c9ced4"
+silver_3 = "#f6f7f9"
+gold_0   = "#5e3f05"
+gold_1   = "#a8770f"
+gold_2   = "#e3b23c"
+gold_3   = "#fde59a"
+pawn_0   = "#163d24"
+pawn_1   = "#2b6b40"
+pawn_2   = "#4f9a66"
+knight_0 = "#122d57"
+knight_1 = "#22508f"
+knight_2 = "#4479c2"
+bishop_0 = "#2e1750"
+bishop_1 = "#552f8f"
+bishop_2 = "#7c55bd"
+rook_0   = "#561414"
+rook_1   = "#942626"
+rook_2   = "#c94a40"
+queen_0  = "#0c3f42"
+queen_1  = "#1a6e73"
+queen_2  = "#3a9da1"
+king_0   = "#17174a"
+king_1   = "#2a2a85"
+king_2   = "#4a4ab8"
+gm_0     = "#150a1e"
+gm_1     = "#2e1645"
+gm_2     = "#53297a"
+gem_0    = "#6a0919"
+gem_1    = "#c4203f"
+gem_2    = "#ff8fa3"
+
+[materials]
+bronze = ["bronze_0", "bronze_1", "bronze_2", "bronze_3"]
+silver = ["silver_0", "silver_1", "silver_2", "silver_3"]
+gold   = ["gold_0", "gold_1", "gold_2", "gold_3"]
+pawn   = ["pawn_0", "pawn_1", "pawn_2"]
+knight = ["knight_0", "knight_1", "knight_2"]
+bishop = ["bishop_0", "bishop_1", "bishop_2"]
+rook   = ["rook_0", "rook_1", "rook_2"]
+queen  = ["queen_0", "queen_1", "queen_2"]
+king   = ["king_0", "king_1", "king_2"]
+gm     = ["gm_0", "gm_1", "gm_2"]
+gem    = ["gem_0", "gem_1", "gem_2"]
+
+[painted]
+backdrop = "silver_1"
+fog = "silver_2"
+glow = ["gold_3", "gem_2"]
+grain = 0.0
+
+[painted.outline]
+color = "ink"
+width = [2.0, 2.4]
+taper = 0.9
+wobble = 0.0
+inner = 0.5

@@ -1,0 +1,191 @@
+# Rank emblems: 6 piece ranks x 3 tiers (bronze, silver, gold) + Grandmaster; 192 x 192, centred.
+
+[[asset]]
+id = "pawn1"
+type = "sprite"
+batch = "heroes"
+source = "src/ranks.py"
+unity_path = "Assets/ranks/pawn1.png"
+size = [192, 192]
+pivot = [0.5, 0.5]
+notes = "The Pawn I rank emblem."
+
+[[asset]]
+id = "pawn2"
+type = "sprite"
+batch = "heroes"
+source = "src/ranks.py"
+unity_path = "Assets/ranks/pawn2.png"
+size = [192, 192]
+pivot = [0.5, 0.5]
+notes = "The Pawn II rank emblem."
+
+[[asset]]
+id = "pawn3"
+type = "sprite"
+batch = "heroes"
+source = "src/ranks.py"
+unity_path = "Assets/ranks/pawn3.png"
+size = [192, 192]
+pivot = [0.5, 0.5]
+notes = "The Pawn III rank emblem."
+
+[[asset]]
+id = "knight1"
+type = "sprite"
+batch = "heroes"
+source = "src/ranks.py"
+unity_path = "Assets/ranks/knight1.png"
+size = [192, 192]
+pivot = [0.5, 0.5]
+notes = "The Knight I rank emblem."
+
+[[asset]]
+id = "knight2"
+type = "sprite"
+batch = "heroes"
+source = "src/ranks.py"
+unity_path = "Assets/ranks/knight2.png"
+size = [192, 192]
+pivot = [0.5, 0.5]
+notes = "The Knight II rank emblem."
+
+[[asset]]
+id = "knight3"
+type = "sprite"
+batch = "heroes"
+source = "src/ranks.py"
+unity_path = "Assets/ranks/knight3.png"
+size = [192, 192]
+pivot = [0.5, 0.5]
+notes = "The Knight III rank emblem."
+
+[[asset]]
+id = "bishop1"
+type = "sprite"
+batch = "heroes"
+source = "src/ranks.py"
+unity_path = "Assets/ranks/bishop1.png"
+size = [192, 192]
+pivot = [0.5, 0.5]
+notes = "The Bishop I rank emblem."
+
+[[asset]]
+id = "bishop2"
+type = "sprite"
+batch = "heroes"
+source = "src/ranks.py"
+unity_path = "Assets/ranks/bishop2.png"
+size = [192, 192]
+pivot = [0.5, 0.5]
+notes = "The Bishop II rank emblem."
+
+[[asset]]
+id = "bishop3"
+type = "sprite"
+batch = "heroes"
+source = "src/ranks.py"
+unity_path = "Assets/ranks/bishop3.png"
+size = [192, 192]
+pivot = [0.5, 0.5]
+notes = "The Bishop III rank emblem."
+
+[[asset]]
+id = "rook1"
+type = "sprite"
+batch = "heroes"
+source = "src/ranks.py"
+unity_path = "Assets/ranks/rook1.png"
+size = [192, 192]
+pivot = [0.5, 0.5]
+notes = "The Rook I rank emblem."
+
+[[asset]]
+id = "rook2"
+type = "sprite"
+batch = "heroes"
+source = "src/ranks.py"
+unity_path = "Assets/ranks/rook2.png"
+size = [192, 192]
+pivot = [0.5, 0.5]
+notes = "The Rook II rank emblem."
+
+[[asset]]
+id = "rook3"
+type = "sprite"
+batch = "heroes"
+source = "src/ranks.py"
+unity_path = "Assets/ranks/rook3.png"
+size = [192, 192]
+pivot = [0.5, 0.5]
+notes = "The Rook III rank emblem."
+
+[[asset]]
+id = "queen1"
+type = "sprite"
+batch = "heroes"
+source = "src/ranks.py"
+unity_path = "Assets/ranks/queen1.png"
+size = [192, 192]
+pivot = [0.5, 0.5]
+notes = "The Queen I rank emblem."
+
+[[asset]]
+id = "queen2"
+type = "sprite"
+batch = "heroes"
+source = "src/ranks.py"
+unity_path = "Assets/ranks/queen2.png"
+size = [192, 192]
+pivot = [0.5, 0.5]
+notes = "The Queen II rank emblem."
+
+[[asset]]
+id = "queen3"
+type = "sprite"
+batch = "heroes"
+source = "src/ranks.py"
+unity_path = "Assets/ranks/queen3.png"
+size = [192, 192]
+pivot = [0.5, 0.5]
+notes = "The Queen III rank emblem."
+
+[[asset]]
+id = "king1"
+type = "sprite"
+batch = "heroes"
+source = "src/ranks.py"
+unity_path = "Assets/ranks/king1.png"
+size = [192, 192]
+pivot = [0.5, 0.5]
+notes = "The King I rank emblem."
+
+[[asset]]
+id = "king2"
+type = "sprite"
+batch = "heroes"
+source = "src/ranks.py"
+unity_path = "Assets/ranks/king2.png"
+size = [192, 192]
+pivot = [0.5, 0.5]
+notes = "The King II rank emblem."
+
+[[asset]]
+id = "king3"
+type = "sprite"
+batch = "heroes"
+source = "src/ranks.py"
+unity_path = "Assets/ranks/king3.png"
+size = [192, 192]
+pivot = [0.5, 0.5]
+notes = "The King III rank emblem."
+
+[[asset]]
+id = "grandmaster"
+type = "sprite"
+batch = "heroes"
+source = "src/ranks.py"
+unity_path = "Assets/ranks/grandmaster.png"
+size = [192, 192]
+pivot = [0.5, 0.5]
+notes = "The Grandmaster  rank emblem."
