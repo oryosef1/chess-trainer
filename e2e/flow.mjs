@@ -51,6 +51,7 @@ export async function flow({ url, browser }) {
       await page.evaluate(() => __ct.routeIdle()); await sleep(600);
       check(`T1 ${blk}: the drill stays open after a background redraw`, w.topbar && await kept() && (await where(page)).topbar, JSON.stringify(w));
     }
+    if (await page.$('.topbar .x')) { await page.click('.topbar .x'); await sleep(1200); }
   }
 
   // T4, T6: Today's counts are what is planned, "+N tomorrow" counts only rows with a chip; the last-loss review is on the 1- and 2-hour days
