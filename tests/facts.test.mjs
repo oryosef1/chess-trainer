@@ -60,13 +60,22 @@ test('2: the trade helper names what changed hands', () => {
   assert.equal(wonWords({ mine: { q: 0, r: 0, b: 0, n: 1, p: 0 }, his: { q: 0, r: 0, b: 0, n: 0, p: 0 }, net: 3, promo: false }), 'a piece', 'a clean win keeps its words');
   assert.ok(isEven({ mine: { q: 0, r: 0, b: 1, n: 0, p: 0 }, his: { q: 0, r: 0, b: 0, n: 1, p: 0 }, net: 0, promo: false }));
 });
-test('2: 4204c2d6 and e5eded9b 7.Bxf7+: "you get only a pawn for your bishop", never "he wins two pawns"', () => {
-  for (const id of ['4204c2d6', 'e5eded9b']) {
-    const g = game(id), x = explain(g, ev(g, 12));
-    assert.equal(g.san[12], 'Bxf7+');
-    assert.ok(x.lines.includes('In the end you get only a pawn for your bishop.'), all(x));
-    assert.doesNotMatch(all(x), /two pawns/);
-  }
+test('2: 4204c2d6 7.Bxf7+: "you get only a pawn for your bishop", never "he wins two pawns" nor "beyond what you can see"', () => {
+  // The repaired line (fix-pv) is 7...Kxf7 8.d5 Nxf2 9.Kxf2 Nb4 (-1.32; SF19 depth 20: -1.22, the same moves): Black gives the knight back on
+  // move 8, so a sum over the whole line is even, but after the forced reply he has simply given a bishop for a pawn: the loss he can see at the
+  // end of the capture sequence (explain.js visibleLoss) is told and counted, and the rest of the line comes after it
+  const g = game('4204c2d6'), x = explain(g, ev(g, 12)), fens = fensOf(g);
+  assert.equal(g.san[12], 'Bxf7+');
+  assert.deepEqual(x.lines, ['Here is what happens:', 'Kxf7 takes your bishop.', 'In the end you get only a pawn for your bishop.',
+    'After Bxf7+, the line Kxf7 d5 Nxf2 Kxf2 Nb4 Re2 leaves you a bit worse, instead of clearly better.']);
+  assert.doesNotMatch(all(x), /two pawns|beyond what you can be expected to see|not counted/);
+  assert.equal(whyNotText({ fen: fens[12], uci: g.uci[12], me: g.color, line: g.ev[13].l[0], bestW: winFor(g.ev[12].l[0], g.color) }), 'Bxf7+? He answers Kxf7 and wins a bishop for a pawn.');
+  // e5eded9b 7.Bxf7+ was told the same way from a 2-ply line (Kxf7 Ng5+). Its repaired line 7...Kxf7 8.Ng5+ Kg8 9.Qxg4 wins the piece back by
+  // force (SF19 depth 20: -0.09, the same moves; stored +0.63 -> -0.34, an 8.9% mistake), so the move loses no material and the coach claims none
+  const h = game('e5eded9b'), y = explain(h, ev(h, 12));
+  assert.equal(h.san[12], 'Bxf7+');
+  assert.ok(!y.lines.some(l => /you get only|he wins|wins him/.test(l)), all(y));
+  assert.doesNotMatch(all(y), /two pawns/);
 });
 test('2: p19bv8s0 20...Nf6: he wins the exchange (Nxf8 took a rook, a knight came back)', () => {
   const { game: g, event: e } = fx('p19bv8s0-39'), x = explain(g, e);
@@ -159,7 +168,8 @@ test('4: worseWords in every case', () => {
 test('10: e5eded9b 31.Qc5+ is a queen trade, and the rook on e4 is what falls', () => {
   const g = game('e5eded9b'), x = explain(g, ev(g, 60));
   assert.doesNotMatch(all(x), /queen on c5 can be taken/);
-  assert.deepEqual(x.lines, ['After Qc5+, he can take your queen on c5, but you take back: Qxc5 Bxc5.', "Then Rxe4 takes your rook on e4, and the line wins him a rook's worth of material."]);
+  // a clean win names its pieces: "a rook", not "a rook's worth of material" (Or, 2026-12-17: "tough to understand")
+  assert.deepEqual(x.lines, ['After Qc5+, he can take your queen on c5, but you take back: Qxc5 Bxc5.', 'Then Rxe4 takes your rook on e4, and the line wins him a rook.']);
 });
 
 /* ---------- 5 and 7. lesson facts on the board ---------- */

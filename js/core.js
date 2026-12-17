@@ -77,9 +77,9 @@ function moveFromUci(chess, u) {
 }
 
 // Material I lose along a PV (positive = I lose), settled at the end of the window, counted after my
-// replies. `at` is the first ply from which the loss stays at 2 or more.
+// replies. `at` is the first ply from which the loss stays at 2 or more (at `atMin` or more).
 // `credit`: the value of the piece my own move just took (the position `fen` is after that move), so a capture and its retake are not counted as a plain loss.
-export function pvLoss(fen, pv, me, plies = 6, credit = 0) {
+export function pvLoss(fen, pv, me, plies = 6, credit = 0, atMin = 2) {
   const c = new Chess(fen); const start = balance(c, me) - credit;
   const cps = []; const n = Math.min(plies, pv.length); let played = 0;
   for (let i = 0; i < n; i++) {
@@ -90,8 +90,21 @@ export function pvLoss(fen, pv, me, plies = 6, credit = 0) {
   if (played % 2 === 1) cps.push({ i: played - 1, d: start - balance(c, me) });
   const final = cps.length ? cps[cps.length - 1].d : 0;
   let at = -1;
-  if (final >= 2) { at = cps[cps.length - 1].i; for (let j = cps.length - 1; j >= 0 && cps[j].d >= 2; j--) at = cps[j].i; }
+  if (final >= atMin) { at = cps[cps.length - 1].i; for (let j = cps.length - 1; j >= 0 && cps[j].d >= atMin; j--) at = cps[j].i; }
   return { loss: Math.max(0, final), at };
+}
+// How many moves of `pv` (from `fen`, the position after his move) the immediate capture sequence takes: the reply always, then every
+// capture (or promotion), and a check answered by a capture (both moves); the first other move ends it. What a player sees at once,
+// before the engine line goes on (explain.js visibleLoss). 0 for an empty or illegal line.
+export function capturePlies(fen, pv) {
+  const c = new Chess(fen); let n = 0;
+  for (let i = 0; i < (pv || []).length; i++) {
+    const m = moveFromUci(c, pv[i]); if (!m) break;
+    if (i === 0 || m.captured || m.promotion) { n = i + 1; continue; }
+    if (c.inCheck() && i + 1 < pv.length) { const r = moveFromUci(c, pv[i + 1]); if (r && r.captured) { n = i + 2; i++; continue; } }
+    break;
+  }
+  return n;
 }
 // The value of the piece taken by `uci` in `fenBefore` (0 when it takes nothing): the `credit` of pvLoss for the position after it.
 export function creditOf(fenBefore, uci) {

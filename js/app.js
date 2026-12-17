@@ -42,7 +42,7 @@ import { CUES, SOUND_CHOICES, packFor, cueFile } from './sounds.js';
 const applyDir = () => { document.documentElement.dir = getLang() === 'he' ? 'rtl' : 'ltr'; };
 import { nextStep, fixStep, rightToday } from './srs.js';
 import { forcingMoves, forcingPairs } from './forcing.js';
-import { bcActive, bcToRetire, bcId, blunderItem, blunderPool, safeCandidates, safeItem, itemAt, bcFacts, itemRating, drillRate, bcConsequence, amountWords, temptStored, puzzleItem, pzAccepts, pzFacts, pzConsequence, pzPick, unsafeSplit, pzRetires, isPzBc, replyRate } from './bc.js';
+import { bcActive, bcToRetire, bcId, blunderItem, blunderPool, safeCandidates, safeItem, itemAt, bcFacts, itemRating, drillRate, bcConsequence, amountWords, temptStored, puzzleItem, pzAccepts, pzFacts, pzPick, unsafeSplit, pzRetires, isPzBc, replyRate, bcRows } from './bc.js';
 import { lineFen, canPick, tapMove, peekDelta, PEEK_MS } from './calcline.js';
 import { T } from './bctext.js';
 import { swapOf } from './see.js';
@@ -4907,14 +4907,9 @@ function bcPoolNow() {
   return bcCache;
 }
 const bcSafeAt = c => { const P = bcPoolNow(), id = bcId(c.g.id, c.ply); if (Array.isArray(S.meta.bcNoTempt) && S.meta.bcNoTempt.includes(id)) return null; if (!P.safe.has(id)) P.safe.set(id, safeItem(c.g, c.ply)); return P.safe.get(id); };
-// what the stored line says his best reply leads to, as sentences (nothing when the line shows neither mate nor material)
+// what the stored line says his best reply leads to, as sentences (nothing when the line shows neither mate nor material): the review's blunder check note
 function bcCons(g, it) {
   const c = bcConsequence(g, it);
-  return !c ? [] : c.mate ? [T.leadsMate] : [T.wins(c.words || amountWords(c.loss))];
-}
-// the same for a puzzle item (from the puzzle's own line)
-function pzCons(it) {
-  const c = pzConsequence(it);
   return !c ? [] : c.mate ? [T.leadsMate] : [T.wins(c.words || amountWords(c.loss))];
 }
 // the due bc items that still qualify (a game or line that is gone is skipped). Puzzle items need the puzzles loaded (ensurePuzzles);
@@ -5034,13 +5029,11 @@ function bcAsk(it, g, { header, replay, onGraded, onNext }) {
   async function finish(ok, saidSafe, uci) {
     if (done) return; done = true; board.disable();
     const delta = onGraded(ok, saidSafe); ok ? sfx.good() : sfx.bad();
-    const best = F.replySan, rows = [];
+    const best = F.replySan, rows = [], R = it.kind === 'blunder' ? bcRows(pz ? null : g, it) : null;
     if (it.kind === 'safe') { $('#msg').className = 'msg'; $('#msg').textContent = T.checking; }
     if (it.kind === 'blunder') {
       $('#msg').textContent = ok ? (uci && uci.slice(0, 4) !== it.answer.slice(0, 4) ? T.rightAlt(best) : T.rightBlunder(best)) : (saidSafe ? T.wrongSafe(best) : T.wrongTap(best));
-      const story = bcStory(fenAfter, pv, me, pz ? takenOf(it.fen, it.mine) : takenOf(fens[it.ply], g.uci[it.ply]));
-      rows.push(T.replyIs(best, F.label)); rows.push(...story);
-      if (!story.some(l => /checkmate\.$|^In the end (he wins|you get only)/.test(l))) rows.push(...(pz ? pzCons(it) : bcCons(g, it)));
+      rows.push(...R.rows); // his reply, the story of the refutation, what it wins and the line (js/bc.js)
     } else {
       const tv = await bcTemptVerdict(g, it, fenAfter, me, sid); if (sid !== SID) return;
       $('#msg').textContent = ok ? T.safeRight : T.safeWrong;
@@ -5052,18 +5045,13 @@ function bcAsk(it, g, { header, replay, onGraded, onNext }) {
     $('#msg').className = 'msg ' + (ok ? 'ok' : 'bad');
     $('#why').innerHTML = `<div class="helpbox ${ok ? '' : 'warn'}">${rows.map(t => `<p>${esc(t)}</p>`).join('')}<div id="sd"></div></div>`;
     await board.set(fenAfter, false); if (sid !== SID) return; board.lastMove(it.mine);
-    boardDemo($('#sd'), { start: fenAfter, moves: pv.slice(0, 6), me, firstLast: it.mine })(0);
+    boardDemo($('#sd'), { start: fenAfter, moves: pv.slice(0, R ? R.moves.length : 6), me, firstLast: it.mine })(0); // the moves the words count
     void delta;
     $('#act').innerHTML = `<button type="button" id="nx">${esc(T.next)}</button>`; $('#nx').onclick = onNext;
     showBelowBoard($('#msg'));
   }
 }
 
-// the engine's refutation in words (explain.js); after a mate the "he wins material" line is left out. `credit`: the piece my move took.
-function bcStory(fenAfter, pv, me, credit = '') {
-  const lines = narrate(fenAfter, pv, me, 16, credit).lines, mated = lines.some(l => /is checkmate\.$/.test(l));
-  return lines.filter(l => !(mated && /^In the end (he wins|you get only)/.test(l)));
-}
 // Does his tempting reply really fail? From a stored line, else from the engine (about 300k nodes). It must be 10 win-chance points
 // worse for him than his best reply. -> { answer, winAfter, fenT } or null (then the item is remembered in S.meta.bcNoTempt).
 async function bcTemptVerdict(g, it, fenAfter, me, sid) {
@@ -5178,11 +5166,12 @@ function bcCourse(L) {
   for (const it of [...P.blunders].sort((a, b) => b.swing - a.swing)) { if (seenG.has(it.gameId)) continue; seenG.add(it.gameId); ex.push(it); if (ex.length === 3) break; }
   const steps = [{ t: 'show', title: T.ideaTitle, text: [T.idea1, T.idea2, T.idea3, ...(ex.length ? [T.idea4] : [])] }];
   ex.forEach((it, k) => {
-    const g = S.byId[it.gameId], fens = fensOf(g), fenAfter = fens[it.ply + 1], me = g.color, him = me === 'w' ? 'b' : 'w', ev1 = g.ev[it.ply + 1], pv = ev1.l[0].pv;
-    const good4 = goodMoves(ev1, him).map(u => u.slice(0, 4)), accept = new Chess(fenAfter).moves({ verbose: true }).filter(m => good4.includes(m.from + m.to)).map(m => m.san), F = bcFacts(g, it), cr = takenOf(fens[it.ply], g.uci[it.ply]), N = narrate(fenAfter, pv, me, 16, cr); N.lines = bcStory(fenAfter, pv, me, cr);
+    const g = S.byId[it.gameId], fens = fensOf(g), fenAfter = fens[it.ply + 1], me = g.color, him = me === 'w' ? 'b' : 'w', ev1 = g.ev[it.ply + 1];
+    const good4 = goodMoves(ev1, him).map(u => u.slice(0, 4)), accept = new Chess(fenAfter).moves({ verbose: true }).filter(m => good4.includes(m.from + m.to)).map(m => m.san), R = bcRows(g, it);
+    // the answer names what was taken, the trade and how the line ends, with the line as moves (Or, 2026-12-17); the next step plays it
     steps.push({ t: 'find', fen: fenAfter, me: him, flip: true, last: it.mine, arrows: [[it.mine, 'warning']], title: T.exTitle(k + 1, ex.length), text: [T.exText(Math.floor(it.ply / 2) + 1, it.san)],
-      ask: T.exAsk, accept, why: [T.replyIs(F.replySan, F.label), ...bcCons(g, it)], hint: T.exHint, hintSq: [it.answer.slice(0, 2)] });
-    steps.push({ t: 'show', fen: fenAfter, me, title: T.exAfter, text: N.lines, moves: pvToSan(fenAfter, pv, Math.max(2, Math.min(6, N.end + 1))), last: it.mine });
+      ask: T.exAsk, accept, why: R.rows, hint: T.exHint, hintSq: [it.answer.slice(0, 2)] });
+    steps.push({ t: 'show', fen: fenAfter, me, title: T.exAfter, text: [T.hisLine], moves: R.moves, last: it.mine });
   });
   const q = (q, a, b, c, aw, bw, cw) => ({ t: 'pick', q, options: [{ t: a, ok: true, why: aw }, { t: b, ok: false, why: bw }, { t: c, ok: false, why: cw }] });
   steps.push(q(T.q1, T.q1a, T.q1b, T.q1c, T.q1a_why, T.q1b_why, T.q1c_why));

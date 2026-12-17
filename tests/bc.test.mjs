@@ -131,7 +131,7 @@ test('puzzle -> drill A item: the position before moves[0], from its side; moves
     fenAfter: 'r1b1kb1r/1pp2ppp/2P1pq2/1p1Q4/4p3/2N5/PPP2PPP/R3K1NR w KQkq - 0 10', color: 'b', mine: 'e7e6', san: 'e6',
     answer: 'c6b7', label: 'capture', line: ['c6b7', 'e6d5', 'b7a8q'], mate: false });
   assert.deepEqual(pzFacts(it).reply, ['cxb7', 'exd5', 'bxa8=Q']);
-  assert.deepEqual(pzConsequence(it), { loss: 5, words: 'a rook\'s worth of material' });
+  assert.deepEqual(pzConsequence(it), { loss: 5, words: 'a rook' }); // cxb7 exd5 bxa8=Q: a rook net (a clean win names its pieces, 2026-12-17)
   assert.equal(ir(it), 1602, 'the drill rating plays against the puzzle rating');
   const q = puzzleItem(PZ_ROWS.quiet); assert.equal(q.san, 'b6'); assert.equal(q.answer, 'c1a1'); assert.equal(q.label, 'quiet'); assert.equal(pzConsequence(q).words, 'a queen for a bishop');
   const ch = puzzleItem(PZ_ROWS.check); assert.equal(ch.san, 'Ke8'); assert.equal(ch.label, 'check'); assert.equal(pzFacts(ch).replySan, 'Re7+');
@@ -193,12 +193,50 @@ test('reply blunders: the kinds where his move allowed the winning reply, per ga
   assert.equal(replyRate(games.slice(0, 22), g => g.events, 20).prev, null, 'fewer than 5 games before: no comparison');
   assert.equal(replyRate([], g => g.events), null);
 });
-test('real data: reply blunders are 129 of the 278 counted blunders in his 234 games', { skip: !BACKUP && 'CT_BACKUP not set' }, () => {
-  const { replyBlunders } = pzMod;
+// fix-learn counted 129 of 278 on the seeds before fix-pv's repair. The repaired 6+ ply lines show what a reply wins where the old 2-ply bound
+// lines stopped: on the Dec 15 backup and the Dec 17 seeds it is 150 of 288 in 234 games (the blunder events are the same 407; only kinds moved).
+// Counted +10: 11 "deep" events became tactic (9) or missed (2), and 4204c2d6 7.Bxf7+ went from miscount to deep (its line now gives the knight
+// back: the coach still tells the bishop for a pawn, explain.js visibleLoss). Reply blunders +21: those 9 tactics, 15 more from slip, endgame,
+// missed (into tactic, ignored, trade), less 3 (tactic -> missed, tactic -> slip, miscount -> deep). SF19 depth 20 on five of the new ones (2026-12-17):
+// 7db300f9 20...R6d7 +6.72, 314cf46f 10...Nxa1 +3.01, 0d52f1cf 7...Bb4 +5.31 and 4740c640 15...Be6 +6.27 lose a piece or more; 24222340 6.d3
+// -0.83 (6...Ng4 wins the e3 pawn: smaller than the stored line's, still a real tactic). The counts follow the data (the seeds are regenerated
+// by other lanes): hand-checked bounds, the five checked events pinned, and replyBlunders equal to a count by hand.
+test('real data: reply blunders are about half of the counted blunders in his games (150 of 288 in 234 on Dec 17)', { skip: !BACKUP && 'CT_BACKUP not set' }, () => {
+  const { replyBlunders, REPLY_KINDS } = pzMod;
   const seed = JSON.parse(readFileSync(new URL('../data/games-seed.json', import.meta.url), 'utf8'));
   const bk = JSON.parse(readFileSync(BACKUP, 'utf8')).games, have = new Set(seed.map(g => g.id));
   const games = [...seed, ...bk.filter(g => !have.has(g.id))].filter(g => g.ev && g.ev.length);
-  let rb = 0, counted = 0; for (const g of games) { const c = classifyGame(g); rb += replyBlunders(c.events); counted += c.counted; }
+  let rb = 0, counted = 0, byHand = 0;
+  for (const g of games) { const c = classifyGame(g); rb += replyBlunders(c.events); counted += c.counted; byHand += c.events.filter(e => e.sev === 'blunder' && e.kind !== 'deep' && !['missed', 'slip', 'endgame'].includes(e.kind)).length; }
   console.log(`# reply blunders: ${rb} of ${counted} counted blunders in ${games.length} games`);
-  assert.equal(games.length, 234); assert.equal(counted, 278); assert.equal(rb, 129);
+  assert.ok(games.length >= 234, `${games.length} games`);
+  assert.equal(rb, byHand, 'replyBlunders counts the blunders that are not deep, missed, slip or endgame');
+  assert.ok(counted >= 278 && counted <= 300, `${counted} counted blunders`); assert.ok(rb >= 129 && rb <= 165, `${rb} reply blunders`);
+  assert.ok(rb / counted > 0.4 && rb / counted < 0.6, `reply blunders are about half: ${rb} of ${counted}`);
+  for (const [id, ply] of [['7db300f9', 39], ['314cf46f', 19], ['0d52f1cf', 13], ['4740c640', 29], ['24222340', 10]]) {
+    const g = seed.find(x => x.id.startsWith(id)), e = g && classifyGame(g).events.find(x => x.ply === ply);
+    assert.ok(e && e.sev === 'blunder' && REPLY_KINDS.includes(e.kind), `${id} ${ply}: ${e && e.kind}`);
+  }
+});
+test('the lesson and drill A name what his reply takes, the trade and how the line ends (e5eded9b 31.Qc5+; Or, 2026-12-17)', async () => {
+  const { bcRows } = pzMod, { mask } = await import('../js/i18n.js'), { HE } = await import('../js/i18n-he.js');
+  const g = seedGames().find(x => x.id.startsWith('e5eded9b')), e = classifyGame(g).events.find(x => x.ply === 60);
+  assert.equal(g.san[60], 'Qc5+'); // move 31
+  const it = blunderItem(g, e), R = bcRows(g, it);
+  // was "His reply Qxc5 is a capture. In the end he wins a rook's worth of material."
+  assert.deepEqual(R.rows, ['His reply Qxc5 is a capture.', 'Here is what happens:', 'Qxc5 takes your queen.', 'You take it: Bxc5.', 'Rxe4 takes your rook.',
+    'In the end he wins a rook and a pawn.', 'His line: Qxc5 Bxc5 Rxe4 f3 Re2 Bf8 Rxc2.']);
+  assert.deepEqual(R.moves, ['Qxc5', 'Bxc5', 'Rxe4', 'f3', 'Re2', 'Bf8', 'Rxc2'], 'the board steps through the moves the closing words count');
+  assert.deepEqual(bcConsequence(g, it), { loss: 5, words: 'a rook' });
+  for (const l of R.rows) assert.ok(HE[mask(l).t], `no Hebrew for: ${l}`);
+});
+test('no drill A or lesson text of the seed games falls back to the amount words when the pieces can be named', () => {
+  const { bcRows } = pzMod; let n = 0;
+  for (const g of seedGames()) for (const it of blunderPool([g], x => x.cls.events)) {
+    const R = bcRows(g, it); n++;
+    // only a promotion on the way is told by its value (js/trade.js wonWords): the pieces cannot be named then
+    const promo = g.ev[it.ply + 1].l[0].pv.slice(0, 16).some(u => u.length === 5);
+    for (const l of R.rows) if (/worth of material/.test(l)) assert.ok(promo, `${it.id}: ${l}`);
+  }
+  assert.ok(n > 30, `${n} items`);
 });
