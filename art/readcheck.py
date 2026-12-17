@@ -32,11 +32,11 @@ measured before this check existed:
 - noise <= 12: about twice the busiest of the three (Marble's veins, 5.6);
 Prints a table; exits 1 if a set fails. Then a size table: each piece's ink (its alpha, summed) against
 the king's, the pawn against the bishop, and how far under the king's top the knight's ear stops
-(targets, marked "!" when missed, not failed: knight 1.10-1.17 x the king, pawn 0.82-0.88 x the
+(targets, marked "!" when missed, not failed: knight 1.10-1.16 x the king, pawn 0.82-0.88 x the
 bishop, the ear at least 3.5% of the square under the king's top), and a fit table: each piece's ink
 box as a share of the square and the feet's height above its bottom edge (targets: king 86-90% high
-x 58-62% wide (no wider: its foot would touch the file letter), pawn 64-70% x 48-55%, feet 5-7%;
-see fit.py)."""
+x 64-68% wide, pawn 64-70% x 50-54%, feet 5-7%; see fit.py; the coordinates are small, in the
+corners, under the pieces)."""
 import base64
 import io
 import json
@@ -288,9 +288,9 @@ def main():
               + f"{'ok' if not f else 'FAIL: ' + ', '.join(f)}")
     print(f"{bad} set(s) fail")
     print("\nsizes: ink against the king's (Q R B N P), the pawn against the bishop, the knight's ear under the king's top "
-          "(% of the square); ! = off target (N 1.10-1.17, P/B 0.82-0.88, ear >= 3.5)")
+          "(% of the square); ! = off target (N 1.10-1.16, P/B 0.82-0.88, ear >= 3.5)")
     print("fit: each piece's ink box in the square, height x width (%), the feet above the bottom edge; "
-          "! = off target (K 86-90 x 58-62 and no piece wider than 62: the file letters; P 64-70 x 48-55; feet 5-7)")
+          "! = off target (K 86-90 x 64-68, P 64-70 x 50-54, feet 5-7)")
     print(f"{'set':10} {'Q':>5} {'R':>5} {'B':>5} {'N':>6} {'P':>5} {'P/B':>6} {'ear':>5} | {'K':>9} {'Q':>7} {'R':>7} {'B':>7} "
           f"{'N':>7} {'P':>9} {'feet':>5}")
     for s in SETS:
@@ -298,12 +298,12 @@ def main():
             continue
         rel, pb, gap = size_row(s)
         flag = lambda ok: " " if ok else "!"
-        n_ok = s["id"] in OWN_GEOMETRY or 1.10 <= round(rel["n"], 2) <= 1.17
+        n_ok = s["id"] in OWN_GEOMETRY or 1.10 <= round(rel["n"], 2) <= 1.16
         box, feet = fit_row(s)
         hw = lambda pid: (round(box[pid][0] * 100), round(box[pid][1] * 100))
         k, p = hw("wk"), hw("wp")
-        k_ok = 86 <= k[0] <= 90 and 58 <= k[1] <= 62 and all(box[q][1] <= 0.62 for q in box)   # no piece reaches the letters
-        p_ok = 64 <= p[0] <= 70 and 48 <= p[1] <= 55
+        k_ok = 86 <= k[0] <= 90 and 64 <= k[1] <= 68
+        p_ok = 64 <= p[0] <= 70 and 50 <= p[1] <= 54
         print(f"{s['id']:10} {rel['q']:5.2f} {rel['r']:5.2f} {rel['b']:5.2f} {rel['n']:5.2f}{flag(n_ok)} "
               f"{rel['p']:5.2f} {pb:5.2f}{flag(0.82 <= round(pb, 2) <= 0.88)} {gap:4.1f}{flag(gap >= 3.5)} | "
               f"{k[0]:3d}x{k[1]:3d}{flag(k_ok)} " + " ".join(f"{hw(q)[0]:3d}x{hw(q)[1]:3d}" for q in ("wq", "wr", "wb", "wn"))

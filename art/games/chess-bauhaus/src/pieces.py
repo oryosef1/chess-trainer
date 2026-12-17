@@ -50,11 +50,11 @@ def shapes(piece):
         ear = tri((CX - 2, 56), (CX + 22, 64), (CX + 16, 26))
         return [(foot(), "foot"), (neck.union(head), "body"), (mane, "b"), (ear, "b"), (circ(CX - 20, 78, 9), "a")]
     if piece == "q":
-        return [(foot(70), "foot"), (tri((CX - 52, BASE - 26), (CX + 52, BASE - 26), (CX, 82)), "body"),
+        return [(foot(74), "foot"), (tri((CX - 54, BASE - 26), (CX + 54, BASE - 26), (CX, 82)), "body"),
                 (rect(CX - 46, 70, CX + 46, 96), "b")] + [(circ(CX + dx, 56, 11), "a") for dx in (-34, 0, 34)]
     if piece == "k":
         cross = rect(CX - 9, 8, CX + 9, 66).union(rect(CX - 28, 22, CX + 28, 40))
-        return [(foot(72), "foot"), (rect(CX - 46, 86, CX + 46, BASE - 26), "body"), (rect(CX - 58, 66, CX + 58, 90), "b"), (cross, "a")]
+        return [(foot(78), "foot"), (rect(CX - 48, 86, CX + 48, BASE - 26), "body"), (rect(CX - 60, 66, CX + 60, 90), "b"), (cross, "a")]
     raise KeyError(piece)
 
 

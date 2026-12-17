@@ -10,7 +10,7 @@ PIXEL = Style(
     steps=3, soft=0.0,
     shine=None, seams=False,
     rim={"b": "plum_3"},
-    sx=1.3, sy=0.98, knight_sx=1.04, pawn_sx=1.04,     # on the grid the pawn keeps half its width (art/fit.py)
+    sx=1.3, sy=0.98, knight_sx=1.04,
 )
 
 for col in "wb":

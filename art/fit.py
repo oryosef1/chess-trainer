@@ -18,13 +18,12 @@ from PIL import Image
 
 TILE = 272                   # px of an exported tile (40 units: about the old 256 px piece over 38 units)
 KING_H = 0.90                # the king's ink height, a share of the square (Or: "the pieces look too small")
-KING_W = (0.59, 0.60)        # the king's ink width: a centred foot wider than 60% touches the file letter in the
-                             # square's corner (cm-chessboard draws it from 81.5% of the square across)
-PAWN_W = (0.48, 0.545)       # the pawn's ink width
+KING_W = (0.64, 0.68)        # the king's ink width (the coordinates are small, in the corners, under the pieces)
+PAWN_W = (0.50, 0.54)        # the pawn's ink width
 BASE_UP = 0.06               # the feet above the square's bottom edge
 # a pixel set's cut moves an edge by up to half a cell (1.5% of the square): its fit aims inside the
 # targets so the cut lands in them
-TUNE = {"pixel": {"king_h": 0.885, "pawn_w": (0.50, 0.545)}}
+TUNE = {"pixel": {"king_h": 0.885}}
 
 
 def bbox(img):
