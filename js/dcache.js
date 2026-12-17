@@ -5,8 +5,9 @@
 // code starts it empty. A game's positions are taken only when its moves are the ones they were made from. No progress is kept here: it
 // is a cache, and a failure anywhere leaves the app working it all out as before.
 import { memoDump, memoFill } from './memo.js';
+import { V } from './version.js';
 
-export const CODE = ['lib/chess.js', 'js/core.js', 'js/see.js', 'js/conv.js', 'js/bc.js', 'js/trade.js', 'js/forcing.js', 'js/swap.js', 'js/memo.js', 'js/dcache.js'];
+export const CODE = ['js/version.js', 'lib/chess.js', 'js/core.js', 'js/see.js', 'js/conv.js', 'js/bc.js', 'js/trade.js', 'js/forcing.js', 'js/swap.js', 'js/memo.js', 'js/dcache.js'];
 const DB = 'ct-derived', STORE = 'kv', KEY = 'snap';
 // FNV-1a over a string, as base 36, and its length (the key of the code)
 export function hash(s) { let h = 0x811c9dc5; for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 0x01000193) >>> 0; } return h.toString(36) + ':' + s.length; }
@@ -27,7 +28,7 @@ let codeKeyP = null;
 // the key of the code as this page runs it (the modules' text from the HTTP cache: the bytes the page loaded)
 export function codeKey(base = '') {
   return codeKeyP ||= Promise.all(CODE.map(f => fetch(base + f, { cache: 'force-cache' }).then(r => (r.ok ? r.text() : Promise.reject(new Error(f + ' ' + r.status))))))
-    .then(ts => hash(ts.join('\n\u0000\n')));
+    .then(ts => V + ':' + hash(ts.join('\n\u0000\n'))); // the running code's version (js/version.js), then the text: an older page's key never matches a newer one
 }
 
 // -> { fens: Map(gameId -> { sig, fens }) } after filling the memo caches, or null (nothing kept, another code, or no storage)

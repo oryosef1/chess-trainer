@@ -192,6 +192,13 @@ What keeps it fast (tests/perf.test.mjs checks each gives the same answers as th
 run in slices of about 25 ms when the page is idle (`js/idle.js`, the queue `bgDo` in `js/app.js`); `lib/chess.js` is patched to make a
 position's legal moves once per `moves()` call and has `playUci` (a move without its Move object); the Hebrew dictionary loads only in Hebrew;
 `index.html` preloads every module (keep its list in step with the imports) and registers the service worker after the first screen;
+**`lib/chess.js` is patched (re-apply on a lib upgrade):** `moves({ verbose })` makes the position's legal moves and FEN once and passes
+them to each `Move` (whose SAN otherwise generated every legal move again; without them it uses its piece type's moves), `move()` passes
+its legal moves too, and `playUci(uci, promotion)` plays a move without making its Move; the patch is marked "perf patch" in the file and
+guarded by `tests/perf.test.mjs` ("lib/chess.js patch: verbose moves, move() and playUci give what the library gave");
 his games' positions and the memo caches are kept across starts in IndexedDB (`js/dcache.js`, keyed by the text of the code that makes them,
 so a code change starts it empty), and while the first start waits on the network the trees are walked and the seed's moments worked out
-(`bootWarm`). A memoised function gets an `id` (kept by dcache) only when its module is in `CODE` of `js/dcache.js`.
+(`bootWarm`). A memoised function gets an `id` (kept by dcache) only when its module is in `CODE` of `js/dcache.js`; the cache's key starts
+with `js/version.js` V, which a release bumps with `sw.js` V (the test checks they agree). The engine: lite on phones, the full engine on
+computers, one build a start (threaded when isolated), downloaded only when a screen needs it (`engine.allowBackground`, `startBackground`;
+`tools/engine_quality.mjs` compares the two builds at the phone's budgets).
