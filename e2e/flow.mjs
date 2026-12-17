@@ -3,6 +3,7 @@
 //   CT_BACKUP=~/Downloads/chess-trainer-backup-2026-12-15.json CT_E2E=flow npm run e2e
 import { chromium } from 'playwright';
 import { existsSync } from 'node:fs';
+import { Chess } from '../lib/chess.js';
 import { launch, openApp, loadBackup, errors } from './helpers.mjs';
 
 const sleep = ms => new Promise(r => setTimeout(r, ms));
@@ -139,6 +140,36 @@ export async function flow({ url, browser }) {
       check('D6: the end screen says the positions could not be checked', !/0 of 0/.test(r.text) && /could not be checked|Could not check/.test(r.text), r.text.slice(0, 160));
       check('D6: the waiting does not count as training time', r.secs === secs0, `${secs0} -> ${r.secs}`);
     }
+  }
+
+  // G13, G12: Back during a coach game asks first; after the game, New game and one Back leaves
+  if (on('G12') || on('G13')) {
+    await go(page, 'train', 800); await go(page, 'play', 1000);
+    await page.click('#go'); await page.waitForFunction(() => window.__tb && !!document.querySelector('#resign'), null, { timeout: 20000 }); await sleep(800);
+    check('G13: the leave guard is set before the first move', await page.evaluate(() => !!__ct.S.guard));
+    // his turn may come first (Black): wait until the board takes a move, make the first legal one, wait for his reply (a new turn of ours)
+    await page.waitForFunction(() => window.__tb.inputOn, null, { timeout: 60000 });
+    const f0 = await page.evaluate(() => window.__tb.fen()), mv = new Chess(f0).moves({ verbose: true })[0];
+    await page.evaluate(([f, t]) => window.__tb.handle({ type: 'validateMoveInput', squareFrom: f, squareTo: t }), [mv.from, mv.to]);
+    await sleep(400); await page.waitForFunction(() => window.__tb.inputOn, null, { timeout: 90000 }).catch(() => {}); await sleep(800);
+    check('G13: the leave guard stays after a move', await page.evaluate(() => !!__ct.S.guard));
+    await page.goBack(); await sleep(800);
+    check('G13: Back during the game asks "Leave this game?"', !!(await page.$('#leavebar')) && (await where(page)).hash === '#play');
+    await page.click('#lstay'); await sleep(300);
+    for (let k = 0; k < 8; k++) {   // coaching questions and moves outside his repertoire ask first: answer them away until the plain Resign bar is back
+      if (await page.$('#resign') && await page.evaluate(() => window.__tb.inputOn)) break;
+      for (const q of ['#keepit', '#nothing', '#nx', '#cont']) { const b = await page.$(q); if (b) { await b.click().catch(() => {}); break; } }
+      await sleep(1500);
+    }
+    // resign, then New game, then one Back
+    await page.click('#resign'); await page.click('#resign'); await sleep(800);
+    await page.waitForSelector('#again', { timeout: 10000 });
+    await page.click('#again'); await sleep(800);
+    const w = await where(page);
+    check('G12: New game shows the setup', w.hash === '#play' && !!(await page.$('#go')), JSON.stringify(w));
+    await page.goBack(); await sleep(900);
+    const w2 = await where(page);
+    check('G12: one Back after New game leaves Play the coach', w2.hash !== '#play', JSON.stringify(w2));
   }
 
   // T2: the top-bar back after a Back does not close the app (deep link, ‹, phone Back, ‹ again)

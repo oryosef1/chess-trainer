@@ -1573,6 +1573,7 @@ function playOut({ startFen, color, lastUci = null, title = 'Play it out', onExi
       const st = goal.stage2 ? (w1h < hold.floor ? 'fail' : 'continue') : holdStep({ startWin: hold.startWin, floor: hold.floor, movesDone: done, w: w1h });
       if (st === 'fail') { busy = false; finish(false, CT.holdFail(w1h, hold.floor, san)); return; }
       if (st === 'pass') {
+        { const h = $('#holdinfo'); if (h) h.textContent = CT.holdMove(done, hold.floor); }   // "Move 10 of 10", not the stale "Move 9 of 10" under the pass message
         busy = false; finish(true, CT.holdPass);
         $('#help').innerHTML = `<div class="helpbox"><p>${esc(CT.holdMoreNote)}</p><div class="row"><button type="button" id="holdmore">${esc(CT.holdMore)}</button></div></div>`;
         $('#holdmore').onclick = () => { goal = { ...goal, stage2: true }; ended = false; $('#help').innerHTML = ''; say(''); const h = $('#holdinfo'); if (h) h.textContent = CT.holdMoreNote; engineMove(reply, after); };
@@ -5308,8 +5309,7 @@ function coachGame({ color, mode, routine = false, clock = null, resume = null }
   const stalled = retry => { busy = false; say('The engine did not answer.', 'bad'); $('#gact').innerHTML = '<button type="button" id="eretry">Retry</button>'; $('#eretry').onclick = () => { resignBar(); say(''); retry(); }; };
 
   function gameOver() {
-    S.guard = null;
-    const c = board.chess;
+    const c = board.chess;   // (the leave guard stays while the game goes on: it is cleared by end())
     if (!c.isGameOver()) { if (myMoves() >= 120) { end(0.5, 'Move 120: called a draw.'); return true; } return false; }
     if (c.isCheckmate()) end(c.turn() === color ? 0 : 1, c.turn() === color ? 'Checkmate. He won this one.' : 'Checkmate! You won.');
     else end(0.5, c.isStalemate() ? 'Stalemate: a draw.' : c.isThreefoldRepetition() ? 'Draw by repetition.' : 'Draw.');
@@ -5532,7 +5532,7 @@ function coachGame({ color, mode, routine = false, clock = null, resume = null }
   }
   function end(score, text) {
     if (ended) return;
-    stopClock(); if (tick) clearInterval(tick);
+    S.guard = null; stopClock(); if (tick) clearInterval(tick);
     ended = true; busy = true; board.disable(); board.onMove = null; coachForget();
     if (score === 1) sfx.good(); else if (score === 0) sfx.bad();
     S.meta.coachWindow = Math.max(0, Math.min(260, coachWindow() + (score === 1 ? -15 : score === 0 ? 20 : 0)));
@@ -5564,7 +5564,7 @@ function coachGame({ color, mode, routine = false, clock = null, resume = null }
       <p>Next game the engine plays ${coachStrength()}.</p>${clockReport()}
       ${top.length ? `<h3 style="margin:14px 0 8px">Your biggest swings</h3><div class="list">${top.map((sw, i) => `<button type="button" class="item" data-sw="${i}"><span><b>${esc(sw.san)}</b> <small>instead of ${esc(sw.bestSan)}</small></span><span class="tag loss">−${Math.round(sw.drop)}%</span></button>`).join('')}</div><div id="swing"></div>` : '<p>No big swings: a clean game.</p>'}`;
     $('#gact').innerHTML = `${practice ? '<button type="button" class="alt" id="prac">Practise it</button>' : '<button type="button" class="alt" id="done">Done</button>'}<button type="button" id="again">New game</button>`;
-    $('#again').onclick = () => vPlay();
+    $('#again').onclick = () => go('play');   // (not vPlay(): the session's history entry would stay, and Back would need two taps)
     if ($('#learnmet')) $('#learnmet').onclick = () => { const T = treeOf(toLearn[0]); const nx = treeNext(T); startLearn(nx || toLearn[0]); };
     if ($('#done')) $('#done').onclick = () => go('train');
     if (practice) $('#prac').onclick = () => drill({ title: `Practice: ${VILLAINS[practice].name}`, themes: PZ.VILLAIN_THEMES[practice], n: 10, showTheme: true });
