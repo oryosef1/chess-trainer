@@ -786,13 +786,16 @@ export const DRPIECES = [
   "requires": [
    "ad-f3"
   ],
-  "moves": "e4 c5 Nf3 Nc6 d4 cxd4 Nxd4 g6 Nc3 Bg7 Be3 Nf6 f3 O-O Bc4 Qb6 Bb3 Nxe4 Nd5 Qa5+ c3 Nc5",
+  "moves": "e4 c5 Nf3 Nc6 d4 cxd4 Nxd4 g6 Nc3 Bg7 Be3 Nf6 f3 O-O Bc4 Qb6 Bb3 Nxe4 Nd5 Qa5+ c3 Nc5 Nxc6 dxc6 Nxe7+ Kh8 Nxc8 Raxc8",
   "from": 15,
   "why": {
    "Qb6": "Hit the knight on d4. If it moves away, you take the bishop on e3 with check.",
    "Nxe4": "Grab the pawn. If he takes back with 10.fxe4?, you play ...Nxd4 11.Bxd4 Bxd4 and you are a clean pawn up with a strong bishop on d4.",
    "Qa5+": "Check with the queen and win a tempo, then bring the knight back to a good square.",
-   "Nc5": "Hit the bishop on b3. The knight is safe and you are fully equal."
+   "Nc5": "Bring the knight back to safety, where it hits the bishop on b3. You are a pawn up for now, but White's strongest answer wins it back: 12.Nxc6 and 13.Nxe7+.",
+   "dxc6": "Take back with the d-pawn: it opens the d-file for your rooks. Your c6 pawn now hits his knight on d5, so it has to move, and 13.Nxe7+ wins back the pawn you took on e4.",
+   "Kh8": "The only square. Next his knight takes your bishop on c8.",
+   "Raxc8": "Take back with the a-rook, so the f8 rook keeps guarding f7 against the bishop on b3. Material is level again: you gave back the extra pawn, and your rooks get the open d- and e-files while his king is still in the middle."
   },
   "quiz": {
    "before": "Qb6",
@@ -821,12 +824,12 @@ export const DRPIECES = [
    "answer": 0
   },
   "plan": {
-   "text": "After 9.Bb3 Nxe4 10.Nd5 Qa5+ 11.c3 Nc5, the pieces come off: 12.Nxc6 bxc6 13.Nxe7+ Kh8 14.Nxc8 Rfxc8. Material is level and the game is equal. If White plays 9.Nb3?, you win a piece.",
-   "q": "What happens if White plays 9.Nb3?",
+   "text": "12.Nxc6 dxc6 13.Nxe7+ is White's most testing answer: you give back the pawn you won on e4, and you get open files and active rooks for it. Stockfish calls it equal. White must castle now: after 15.Qc2? Nxb3 16.Qxb3 Rce8 his king is caught in the middle. Then bring your rooks to d8 and e8. His other moves at move 12 leave you a pawn up: 12.Bc2 Nd3+ 13.Qxd3 Qxd5, 12.Bc4 e6 (hitting the knight on d5) and 12.Kf2 Re8. If White plays 9.Nb3?, you win a piece with ...Qxe3+.",
+   "q": "After 12.Nxc6 dxc6 13.Nxe7+ White has won back his pawn. What do you get for it?",
    "options": [
-    "You win a piece with ...Qxe3+",
-    "You lose the queen",
-    "Nothing special"
+    "Open files for your rooks while his king is still in the middle",
+    "A won endgame",
+    "Nothing: you are just worse"
    ],
    "answer": 0
   },
@@ -1533,7 +1536,7 @@ export const DRPIECES = [
    "answer": 2
   },
   "plan": {
-   "text": "If White pushes e5, your knight goes to e4 and you trade. If he takes on c6 you take back with the pawn and keep a good centre. If he plays 6.e5 you answer ...Nd5.",
+   "text": "If White pushes e5, your knight goes to e4 and you trade. If he takes 8.Bxc6, take back with ...bxc6 and keep a good centre. If he plays 6.e5 you answer ...Nd5.",
    "q": "What do you do when White builds a big centre?",
    "options": [
     "Hit it with ...d5",
@@ -1965,7 +1968,7 @@ export const DRPIECES = [
    "answer": 1
   },
   "plan": {
-   "text": "If White takes on e6, take back with the f-pawn: ...fxe6. Then castle and play ...d5. If he plays 6.d3, play ...Nge7 and ...d5.",
+   "text": "If White takes 7.fxe6, take back with the f-pawn: ...fxe6. Then castle and play ...d5. If he plays 6.d3, play ...Nge7 and ...d5.",
    "q": "What does ...e6 do?",
    "options": [
     "Wins a pawn",
@@ -2438,7 +2441,7 @@ export const DRPIECES = [
    "answer": 0
   },
   "plan": {
-   "text": "After 6.Bxd7+ Qxd7 you play ...Nc6 and ...Nf6, and castle. The position is level and your pieces are active. If White plays 5.Bb3, play ...Nf6 and ...Nc6.",
+   "text": "After 6.Bxd7+ Qxd7 you play ...Nc6 and ...Nf6, and castle. The position is level and your pieces are active. If White plays 5.Bb3, play ...Nf6 and ...Nc6. If White checks with 6.Qe2+ instead, block with ...Be7, then play ...Nf6 and castle soon: the bishop on e7 is pinned.",
    "q": "Why is ...d5 strong against the bishop on c4?",
    "options": [
     "It attacks the bishop and the centre at once",
@@ -2490,7 +2493,7 @@ export const DRPIECES = [
    "answer": 2
   },
   "plan": {
-   "text": "Develop with ...Be7 and castle. White's f4 has weakened his king: the e1-h4 diagonal is open. The game is level.",
+   "text": "Develop with ...Be7 and castle. White's f4 has weakened his king: the e1-h4 diagonal is open. The game is level. If White checks with 6.Bb5+, block with ...Bd7, and after 7.Bxd7+ take back with the knight: ...Nxd7.",
    "q": "Why is 2.f4 not so strong?",
    "options": [
     "It weakens White's own king",
@@ -3404,7 +3407,7 @@ export const BINI_DR = [
    "answer": 1
   },
   "plan": {
-   "text": "A slow game. Keep the bishop on c4 biting on e6, castle, and break with ...d5 when it is ready, or with ...b5 after ...a6 and ...Rb8 if White closes the centre. 3.Bc4 Bg7 4.Nc3 Nc6 comes here too.",
+   "text": "A slow game. Keep the bishop on c4 biting on e6, castle, and break with ...d5 when it is ready, or with ...b5 after ...a6 and ...Rb8 if White closes the centre. 3.Bc4 Bg7 4.Nc3 Nc6 comes here too. If White takes 10.exd5, take back with the knight: ...Nxd5 stands well in the centre.",
    "q": "Why does ...e6 suit you here?",
    "options": [
     "It shuts out the bishop on c4 and backs up ...d5",
