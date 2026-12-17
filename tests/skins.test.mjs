@@ -103,7 +103,8 @@ test('skins: the head script, js/looks.js and the stylesheet agree; the file is 
   const at = f => html.indexOf(`href="css/${f}"`);
   assert.ok(at('set-skins.css') > at('look-study.css') && at('set-skins.css') > at('look-arcade.css') && at('set-skins.css') > at('look-club.css') && at('look-study.css') > 0, 'set-skins.css comes after the look files');
   const sw = read('sw.js'); assert.ok(sw.slice(sw.indexOf('const SHELL'), sw.indexOf('];', sw.indexOf('const SHELL'))).includes("'./css/set-skins.css'"), 'SHELL has css/set-skins.css');
-  for (const id of SKIN_IDS) assert.ok(new RegExp(`html\\[data-skin=${id}\\] \\.cm-chessboard\\[data-set=${id}\\]`).test(CSS), `${id}: its board takes the skin's last-move tint`);
+  // the set's board draws its own last move (and every other mark) from a block keyed on the board, so it keeps them with the skin off (tests/marks.test.mjs checks the rest)
+  for (const id of SKIN_IDS) assert.ok(new RegExp(`(^|\\})\\s*\\[data-marks=${id}\\]\\{[^}]*--mk-from:#[0-9a-f]{6};--mk-to:#[0-9a-f]{6};`).test(CSS), `${id}: its board takes its own last-move marks`);
 });
 
 test('skins: setSkin defaults on; the skin is on only for one of the 20 sets with the switch on', () => {

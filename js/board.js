@@ -7,8 +7,51 @@ import { PromotionDialog } from '../lib/cm-chessboard-src/extensions/promotion-d
 import { RightClickAnnotator } from '../lib/cm-chessboard-src/extensions/right-click-annotator/RightClickAnnotator.js';
 import { resolveSet, coordColours, darkSet } from './looks.js';
 
+// the marks' sprites: round (lib/cm-assets/extensions/markers/marks.svg: dots, rings that take an outline, the check disc) or pixel (square dots,
+// square rings, a stepped check and arrowheads), picked by the set's --mk-shape
+const SPRITES = { round: ['extensions/markers/marks.svg', 'extensions/arrows/heads.svg'], pixel: ['extensions/markers/marks-px.svg', 'extensions/arrows/heads-px.svg'] };
+const cssVar = (el, n) => { try { return getComputedStyle(el).getPropertyValue(n).trim(); } catch (e) { return ''; } };
+// arrows drawn at the set's width (--ar-w, x cm-chessboard's) and dashes (--ar-dash, in widths), with the set's outline (--ar-halo-w, in widths; --mk-halo):
+// the same line and head again under the arrow, wider on each side (real geometry, so it shows in every browser), read once per redraw
+class MarkArrows extends Arrows {
+  onRedrawBoard() {
+    const svg = this.chessboard.view && this.chessboard.view.svg, v = n => svg ? cssVar(svg, n) : '';
+    this.k = parseFloat(v('--ar-w')) || 1; this.halo = parseFloat(v('--ar-halo-w')) || 0; this.px = v('--mk-shape') === 'pixel';
+    const d = v('--ar-dash').split(/\s+/).map(Number); this.dash = d.length === 2 && d.every(x => x > 0) ? d : null;
+    super.onRedrawBoard();
+  }
+  drawArrow(arrow, index) {
+    super.drawArrow(arrow, index);
+    const g = this.arrowGroup.lastChild, line = g && g.querySelector('.arrow-line'), head = g && g.querySelector('marker'); if (!line || !head) return;
+    const w = parseFloat(line.getAttribute('stroke-width')) * (this.k || 1);
+    line.setAttribute('stroke-width', w + 'px');
+    if (this.dash) line.setAttribute('stroke-dasharray', `${this.dash[0] * w} ${this.dash[1] * w}`);
+    if (!(this.halo > 0)) return;
+    const h = this.halo * w, hw = w + 2 * h, hm = head.cloneNode(true), hl = line.cloneNode(false);
+    // the outline's head: the same head (its marker scaled back to the arrow's size, as markers scale with the wider line) with a stroke of 2h
+    hm.id = head.id + '-h'; hm.setAttribute('class', 'arrow-halo-head');
+    for (const a of ['markerWidth', 'markerHeight']) hm.setAttribute(a, String(this.props.headSize * w / hw));
+    hm.setAttribute('stroke-width', String(2 * h * 40 / (this.props.headSize * w))); hm.setAttribute('stroke-linejoin', this.px ? 'miter' : 'round');
+    head.parentNode.appendChild(hm);
+    hl.setAttribute('class', 'arrow-halo'); hl.setAttribute('stroke-width', hw + 'px'); hl.setAttribute('marker-end', `url(#${hm.id})`);
+    g.insertBefore(hl, line);
+  }
+}
+// the chalky, brushed edge some sets give their arrows (--ar-fx: url(#mk-rough)): one filter for the page, over the whole board (in user space:
+// a filter sized by the arrow's box would hide a straight vertical or horizontal arrow, whose box is 0 wide)
+function roughFilter() {
+  if (document.getElementById('mk-defs')) return;
+  const d = document.createElementNS('http://www.w3.org/2000/svg', 'svg'); d.id = 'mk-defs'; d.setAttribute('aria-hidden', 'true'); d.setAttribute('width', '0'); d.setAttribute('height', '0');
+  d.style.cssText = 'position:absolute;width:0;height:0;overflow:hidden;pointer-events:none';
+  d.innerHTML = '<filter id="mk-rough" filterUnits="userSpaceOnUse" x="0" y="0" width="100%" height="100%"><feTurbulence type="fractalNoise" baseFrequency=".8" numOctaves="2" seed="7"/><feDisplacementMap in="SourceGraphic" scale="3.2" xChannelSelector="R" yChannelSelector="G"/></filter>';
+  document.body.appendChild(d);
+}
+
+// the marks' colours, opacities and styles are the board's set's tokens (css: [data-marks=<id>], docs/specs/2026-12-17-looks.md "Board marks");
+// last move: two markers, from and to, both also .mk-last
 const MK = {
-  last: { class: 'mk-last', slice: 'markerSquare' },
+  from: { class: 'mk-last mk-from', slice: 'markerSquare' },
+  to: { class: 'mk-last mk-to', slice: 'markerSquare' },
   sel: { class: 'mk-sel', slice: 'markerSquare' },
   dot: { class: 'mk-dot', slice: 'markerDot', position: 'above' },
   cap: { class: 'mk-cap', slice: 'markerCircle', position: 'above' },
@@ -45,15 +88,17 @@ export class Board {
     this.el = el; this.orient = orientation;
     this.onMove = onMove;
     this.ownSet = set; this.art = artOf(this.setPref());
+    el.dataset.marks = this.art.id; roughFilter(); // the set's mark tokens reach the svg and the review's label layer before the first draw
+    this.shape = cssVar(el, '--mk-shape') === 'pixel' ? 'pixel' : 'round';
     // assetsCache off: with it on, the first sprite loaded served every board on the page (a set switch or a second set showed the wrong pieces)
     this.cb = new Chessboard(el, {
       position: this.chess.fen(), orientation: orientation === 'w' ? COLOR.white : COLOR.black,
       assetsUrl: './lib/cm-assets/', assetsCache: false,
       style: { cssClass: 'trainer', showCoordinates: coords && document.body.dataset.coords !== 'off', animationDuration: glideMs(), pieces: { file: this.art.file } },
-      extensions: [{ class: Markers, props: { autoMarkers: null } }, { class: Arrows }, { class: PromotionDialog }, { class: RightClickAnnotator }],
+      extensions: [{ class: Markers, props: { autoMarkers: null, sprite: SPRITES[this.shape][0] } }, { class: MarkArrows, props: { sprite: SPRITES[this.shape][1] } }, { class: PromotionDialog }, { class: RightClickAnnotator }],
     });
     this.paintSet(); LIVE.add(this);
-    // right-click and drag draws your own arrows and circles (Shift: red, Alt: blue); a left click clears them
+    // right-click and drag draws your own arrows and circles (plain, Shift, Alt, Shift+Alt: the set's --rc-ok, --rc-bad, --rc-info, --rc-warn); a left click clears them
     this.onDown = e => { if (e.button === 0 && this.cb && this.cb.setAnnotations) try { this.cb.setAnnotations({}); } catch (err) { /* board gone */ } };
     el.addEventListener('mousedown', this.onDown);
     this.inputOn = false; this.busy = Promise.resolve(); this.want = null; this.snap = null; // want: the colour input is meant to be on for (kept while a position is only being viewed)
@@ -62,10 +107,15 @@ export class Board {
   fen() { return this.chess.fen(); }
   setPref() { return this.ownSet || document.body.dataset.set || 'look'; }
   // the set's look on the board's svg: classes (set-img: a board image under transparent squares, set-flat: the set's square colours,
-  // set-classic: the bt-* colours, set-px: pixelated, set-own: the look's own last-move tint, set-dark: light move dots), the board image, the colours for squares and coordinates
+  // set-classic: the bt-* colours, set-px: pixelated, set-own: the look's own set, set-dark: both squares dark), the board image, the colours for squares and coordinates;
+  // data-marks on the container: the set's board marks (colours, outline, glow, width, dashes, round or pixel shapes)
   paintSet() {
     const svg = this.cb && this.cb.view && this.cb.view.svg; if (!svg) return;
     const { id, own, s } = this.art, cl = svg.classList;
+    this.el.dataset.marks = id;
+    const shape = cssVar(this.el, '--mk-shape') === 'pixel' ? 'pixel' : 'round', mk = this.cb.getExtension(Markers), ar = this.cb.getExtension(Arrows);
+    if (shape !== this.shape) { this.shape = shape; if (mk) mk.props.sprite = SPRITES[shape][0]; if (ar) ar.props.sprite = SPRITES[shape][1]; }
+    if (mk) mk.onRedrawBoard(); if (ar) ar.onRedrawBoard();
     cl.toggle('set-classic', id === 'classic'); cl.toggle('set-img', !!(s && s.board)); cl.toggle('set-flat', !!(s && !s.board));
     cl.toggle('set-px', !!(s && s.pixel)); cl.toggle('set-own', own); cl.toggle('set-dark', !!(s && darkSet(s.light)));
     svg.dataset.set = id;
@@ -95,14 +145,20 @@ export class Board {
   clearArrows() { this.cb.removeArrows(); }
   clearMarks(kind = 'hint') { this.cb.removeMarkers(MK[kind] || MK.hint); }
   lastMove(uci) {
-    this.cb.removeMarkers(MK.last);
+    this.cb.removeMarkers(MK.from); this.cb.removeMarkers(MK.to);
     if (!uci) return;
-    this.cb.addMarker(MK.last, uci.slice(0, 2)); this.cb.addMarker(MK.last, uci.slice(2, 4));
+    this.cb.addMarker(MK.from, uci.slice(0, 2)); this.cb.addMarker(MK.to, uci.slice(2, 4));
   }
   showCheck() {
     this.cb.removeMarkers(MK.check);
     if (!this.chess.inCheck()) return;
     for (const row of this.chess.board()) for (const p of row) if (p && p.type === 'k' && p.color === this.chess.turn()) this.cb.addMarker(MK.check, p.square);
+  }
+  // the dragged piece is drawn outside the board (on <body>): it takes this board's --mk-ghost filter and, for a pixel set, pixelated pieces
+  ghost() {
+    const b = document.body.style;
+    b.setProperty('--mk-ghost-now', cssVar(this.el, '--mk-ghost') || 'none');
+    b.setProperty('--mk-ghost-ir', this.art.s && this.art.s.pixel ? 'pixelated' : 'auto');
   }
   clearSelection() { this.cb.removeMarkers(MK.sel); this.cb.removeMarkers(MK.dot); this.cb.removeMarkers(MK.cap); }
   // Tap a square (for questions like "which piece is in danger?"). Returns a function that stops listening.
@@ -154,6 +210,7 @@ export class Board {
       const ok = !!p && p.color === this.chess.turn();
       this.clearSelection();
       if (ok) {
+        this.ghost();
         this.cb.addMarker(MK.sel, ev.squareFrom);
         for (const m of this.chess.moves({ square: ev.squareFrom, verbose: true })) this.cb.addMarker(m.captured ? MK.cap : MK.dot, m.to);
       }

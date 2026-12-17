@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+The chess trainer's arrowheads, round (js/board.js; docs/specs/2026-12-17-looks.md, "Board marks"): cm-chessboard's arrows.svg (MIT, shaack),
+the colour from the arrow's kind (css: the arrow tokens of the board's set).
+-->
+<svg width="40px" height="40px" viewBox="0 0 40 40" version="1.1" xmlns="http://www.w3.org/2000/svg">
+    <title>chess trainer arrowheads</title>
+    <g id="arrows" stroke="none" fill="none" fill-rule="evenodd" stroke-width="1">
+        <g transform="translate(5, 1)">
+            <g id="arrowDefault" transform="translate(3, 0)" fill-rule="nonzero">
+                <path d="M13.6380471,11.3573439 L23.0265544,19.1369941 C23.4518122,19.4893778 23.5108883,20.1197808 23.1585046,20.5450386 C23.1090352,20.6047384 23.0527907,20.6584826 22.9909045,20.705188 L13.6023972,27.7906743 C13.1615654,28.1233691 12.5344983,28.0357067 12.2018035,27.594875 C12.0708444,27.4213498 12,27.2098744 12,26.9924778 L12,12.1273413 C12,11.5750565 12.4477153,11.1273413 13,11.1273413 C13.2329818,11.1273413 13.4586517,11.2086906 13.6380471,11.3573439 Z"/>
+            </g>
+        </g>
+    </g>
+</svg>

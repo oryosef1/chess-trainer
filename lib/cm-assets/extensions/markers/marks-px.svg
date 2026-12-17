@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="UTF-8" standalone="no"?>
+<!--
+The chess trainer's board marks, pixel shapes for the pixel sets (Pixel, Game Boy): square dots, square rings and a stepped check disc on a grid of
+1.25 units (a 32-pixel square). js/board.js picks this sprite when the set's mark shape is pixel. Same ids as marks.svg; no fill or stroke here.
+Made from cm-chessboard's markers.svg (Author: shaack, https://shaack.com; License: CC BY-SA 3.0, https://creativecommons.org/licenses/by-sa/3.0/).
+-->
+<svg width="40px" height="40px" viewBox="0 0 40 40" version="1.1" xmlns="http://www.w3.org/2000/svg">
+    <title>chess trainer board marks, pixel</title>
+    <g id="markerFrame" fill-opacity="0">
+        <path d="M2.5,12.5 V2.5 H12.5 M27.5,2.5 H37.5 V12.5 M37.5,27.5 V37.5 H27.5 M12.5,37.5 H2.5 V27.5"/>
+    </g>
+    <g id="markerCircle">
+        <path fill-rule="evenodd" d="M2.5,2.5 H37.5 V37.5 H2.5 Z M6.25,6.25 V33.75 H33.75 V6.25 Z"/>
+    </g>
+    <g id="markerCircleFilled">
+        <path d="M12.5,2.5 H27.5 V5 H32.5 V7.5 H35 V12.5 H37.5 V27.5 H35 V32.5 H32.5 V35 H27.5 V37.5 H12.5 V35 H7.5 V32.5 H5 V27.5 H2.5 V12.5 H5 V7.5 H7.5 V5 H12.5 Z"/>
+    </g>
+    <g id="markerDot">
+        <rect x="15" y="15" width="10" height="10"/>
+    </g>
+    <g id="markerSquare">
+        <rect x="0" y="0" width="40" height="40"/>
+    </g>
+</svg>

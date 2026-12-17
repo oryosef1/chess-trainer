@@ -284,3 +284,14 @@ html[data-look=study] .roast .rfix{background:var(--acc);color:var(--acc-ink);bo
   html[data-look=study] body.session .topbar .tt b{font-size:17px}
   html[data-look=study] body.session .topbar .cnt,html[data-look=study] body.session #moveinfo{font-size:15px}
 }
+
+/* ---- board marks: Study's own (its set's board wherever it is shown, and the look's default; docs/specs/2026-12-17-looks.md, "Board marks") ---- */
+/* Study: the highlighter for the last move, graphite dots, thin arrows with a hairline graphite edge */
+[data-look=study],[data-marks=study]{
+  --mk-from:#ffd60a;--mk-to:#ffd60a;--mk-last-op:0.5;--mk-sel:#ffd60a;--mk-sel-op:0.7;--mk-check:#e5484d;--mk-check-op:0.6;--mk-hint:#3b82f6;--mk-hint-op:0.38;--mk-zone:#ff8a3d;--mk-zone-op:0.38;
+  --mk-dot:#1b1c1f;--mk-dot-op:0.85;--mk-cap:#1b1c1f;--mk-cap-op:0.85;--mk-halo:#141517;--mk-halo-w:0;--mk-fx:none;--mk-shape:round;--mk-render:auto;
+  --ar-good:#43b97a;--ar-bad:#d42f2f;--ar-warn:#ffd60a;--ar-info:#4a7bd0;--ar-op:0.92;--ar-w:0.85;--ar-cap:round;--ar-dash:none;--ar-halo-w:0.13;
+  --ar-fx:none;
+  --rc-ok:var(--ar-good);--rc-bad:var(--ar-bad);--rc-info:var(--ar-info);--rc-warn:var(--ar-warn);--rc-op:0.92;
+  --mk-promo:#ffffff;--mk-promo-op:0.92;--mk-promo-line:#a7b1bc;--mk-hover:#ffd60a;--mk-ghost:drop-shadow(0 4px 6px #00000040);--mk-badge:drop-shadow(0 1px 1px #00000059);--mk-lb-op:0.4;
+}

@@ -1,11 +1,10 @@
 /* Chess trainer base styles. Colours, fonts, shapes and easings come only from the tokens of the current look (css/look-<id>.css);
-   the :root block below holds the few look-independent fixed colours (board palettes, markers, arrows, eval bars, roast covers) and the layout sizes. */
+   the :root block below holds the few look-independent fixed colours (board palettes, eval bars, roast covers) and the layout sizes.
+   The board marks (markers, arrows, right-click marks, the promotion dialog) take their board's set's tokens: see "board marks" below. */
 :root{color-scheme:light dark;
 --tabs-h:62px;--top-h:52px;--bar-h:76px;
 --on-fill:#ffffff;--on-fill-ink:#14201a;--black:#000000;--dot-w:#ffffff;--dot-b:#222222;
 --bt-green-l:#eeeed2;--bt-green-d:#769656;--bt-brown-l:#f0d9b5;--bt-brown-d:#b58863;--bt-blue-l:#dee3e6;--bt-blue-d:#8ca2ad;--bt-grey-l:#e4e4e0;--bt-grey-d:#9a9a94;
---mk-last:#f6f669;--mk-sel:#f6f669;--mk-hint:#5aa2ff;--mk-zone:#3b82f6;--mk-dot:#000000;--mk-check:#e5383b;
---ar-good:#15803d;--ar-bad:#dc2626;--ar-warn:#f59e0b;--ar-info:#2563eb;
 --ev-dark:#3a423c;--ev-light:#f4f4ef;--ev-area:#f1f1ec;--ev-mid:#8a948c;--ev-ring:light-dark(#3a423c,#55605a);
 --rb-cover:#1d5a33;--rb-worst:#8e1f1a;--rb-fast:#8a4b00;--rb-thrown:#5b2a86;--rb-miss:#0f5f6e;--rb-tilt:#7a2150;--rb-opening:#5a4313;--rb-trend:#2a3f7a;--rb-fix:#22262b;--rg-good:#a5f2bc;--rg-bad:#ffbdb3}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
@@ -128,17 +127,39 @@ body.session #act > a,body.session #actions > a{display:flex}body.session #act >
 .cm-chessboard.trainer .coordinates .coordinate{font-size:6.5px;font-weight:700}
 .cm-chessboard.trainer .coordinates .coordinate.black{fill:var(--bt-green-l)}
 .cm-chessboard.trainer .coordinates .coordinate.white{fill:var(--bt-green-d)}
-.cm-chessboard .markers .marker.mk-last{fill:var(--mk-last);opacity:.5}
-.cm-chessboard .markers .marker.mk-sel{fill:var(--mk-sel);opacity:.75}
-.cm-chessboard .markers .marker.mk-hint{fill:var(--mk-hint);opacity:.4}
-.cm-chessboard .markers .marker.mk-zone{fill:var(--mk-zone);opacity:.38}
-.cm-chessboard .markers .marker.mk-dot{fill:var(--mk-dot);opacity:.2}
-.cm-chessboard .markers .marker.mk-cap{fill:none;stroke:var(--mk-dot);stroke-width:4px;opacity:.2}
-.cm-chessboard .markers .marker.mk-check{fill:var(--mk-check);opacity:.6}
-.cm-chessboard .ar-good .arrow-head{fill:var(--ar-good)}.cm-chessboard .ar-good .arrow-line{stroke:var(--ar-good);opacity:.85;stroke-linecap:round}
-.cm-chessboard .ar-bad .arrow-head{fill:var(--ar-bad)}.cm-chessboard .ar-bad .arrow-line{stroke:var(--ar-bad);opacity:.8;stroke-linecap:round}
-.cm-chessboard .ar-warn .arrow-head{fill:var(--ar-warn)}.cm-chessboard .ar-warn .arrow-line{stroke:var(--ar-warn);opacity:.85;stroke-linecap:round}
-.cm-chessboard .ar-info .arrow-head{fill:var(--ar-info)}.cm-chessboard .ar-info .arrow-line{stroke:var(--ar-info);opacity:.8;stroke-linecap:round}
+/* ---- board marks (docs/specs/2026-12-17-looks.md, "Board marks"): every overlay takes the tokens of its board's set. js/board.js puts
+   data-marks=<set id> on the board's container, so the svg, its markers and arrows and the review's label layer (.rvlayer) inherit the set's block
+   ([data-marks=<id>]: css/look-<id>.css for the looks' own sets and Classic, css/set-skins.css for the 20 others), with or without the set's skin.
+   Tints (last move, selection, check, hint, zone) fill their square; dots and rings take an outline (--mk-halo under the fill) and a glow (--mk-fx,
+   in their own colour); arrows their kind's colour, the set's opacity and cap, (js/board.js) width, dashes and outline (an .arrow-halo line and head
+   under the arrow, in --mk-halo), and a filter for glow, bevel or a rough edge (--ar-fx). ---- */
+.cm-chessboard .markers use.marker{stroke:none}
+.cm-chessboard .markers use.marker.mk-last{opacity:var(--mk-last-op)}
+.cm-chessboard .markers use.marker.mk-from{fill:var(--mk-from)}
+.cm-chessboard .markers use.marker.mk-to{fill:var(--mk-to)}
+.cm-chessboard .markers use.marker.mk-sel{fill:var(--mk-sel);opacity:var(--mk-sel-op)}
+.cm-chessboard .markers use.marker.mk-hint{fill:var(--mk-hint);opacity:var(--mk-hint-op)}
+.cm-chessboard .markers use.marker.mk-zone{fill:var(--mk-zone);opacity:var(--mk-zone-op)}
+.cm-chessboard .markers use.marker.mk-check{fill:var(--mk-check);opacity:var(--mk-check-op);shape-rendering:var(--mk-render)}
+.cm-chessboard .markers use.marker:is(.mk-dot,.mk-cap,.marker-circle-success,.marker-circle-danger,.marker-circle-info,.marker-circle-warning){fill:var(--k);color:var(--k);stroke:var(--mk-halo);stroke-width:calc(var(--mk-halo-w) * 1px);paint-order:stroke fill;stroke-linejoin:round;filter:var(--mk-fx);shape-rendering:var(--mk-render)}
+.cm-chessboard .markers use.marker.mk-dot{--k:var(--mk-dot);opacity:var(--mk-dot-op)}
+.cm-chessboard .markers use.marker.mk-cap{--k:var(--mk-cap);opacity:var(--mk-cap-op)}
+.cm-chessboard .markers use.marker.marker-circle-success{--k:var(--rc-ok);opacity:var(--rc-op)}
+.cm-chessboard .markers use.marker.marker-circle-danger{--k:var(--rc-bad);opacity:var(--rc-op)}
+.cm-chessboard .markers use.marker.marker-circle-info{--k:var(--rc-info);opacity:var(--rc-op)}
+.cm-chessboard .markers use.marker.marker-circle-warning{--k:var(--rc-warn);opacity:var(--rc-op)}
+.cm-chessboard g.arrow{color:var(--k);opacity:var(--ar-op);filter:var(--ar-fx)}
+.cm-chessboard g.arrow .arrow-line{stroke:var(--k);opacity:1;stroke-linecap:var(--ar-cap);shape-rendering:var(--mk-render)}
+.cm-chessboard g.arrow .arrow-head{fill:var(--k);shape-rendering:var(--mk-render)}
+.cm-chessboard g.arrow .arrow-halo{stroke:var(--mk-halo);stroke-linecap:var(--ar-cap);shape-rendering:var(--mk-render)}.cm-chessboard g.arrow .arrow-halo-head{fill:var(--mk-halo);stroke:var(--mk-halo);shape-rendering:var(--mk-render)}
+.cm-chessboard g.arrow.ar-good{--k:var(--ar-good)}.cm-chessboard g.arrow.ar-bad{--k:var(--ar-bad)}.cm-chessboard g.arrow.ar-warn{--k:var(--ar-warn)}.cm-chessboard g.arrow.ar-info{--k:var(--ar-info)}
+/* right-click arrows (cm-chessboard's annotator: plain, Shift, Alt, Shift+Alt) */
+.cm-chessboard g.arrow.arrow-success{--k:var(--rc-ok);opacity:var(--rc-op)}.cm-chessboard g.arrow.arrow-danger{--k:var(--rc-bad);opacity:var(--rc-op)}
+.cm-chessboard g.arrow.arrow-info{--k:var(--rc-info);opacity:var(--rc-op)}.cm-chessboard g.arrow.arrow-warning{--k:var(--rc-warn);opacity:var(--rc-op)}
+/* the promotion dialog: the set's panel under the four pieces, its hover and focus */
+svg.cm-chessboard .promotion-dialog-group rect.promotion-dialog{fill:var(--mk-promo);fill-opacity:var(--mk-promo-op);stroke:var(--mk-promo-line);stroke-width:1px}
+svg.cm-chessboard .promotion-dialog-group rect.promotion-dialog-button:hover{fill:var(--mk-hover);fill-opacity:.4}
+svg.cm-chessboard .promotion-dialog-group .promotion-dialog-button-group:focus rect.promotion-dialog-button{stroke:var(--mk-promo-line);stroke-width:2px}
 
 /* explanations and controls in the panel */
 .helpbox{background:var(--surface);border-radius:var(--r);padding:12px 14px;margin:8px 0;box-shadow:inset 3px 0 0 var(--ok)}
@@ -299,7 +320,7 @@ body.tx-l .prompt{font-size:20px}body.tx-l .item b,body.tx-l .tile b{font-size:1
 .musttag{display:inline-block;font-size:12px;font-weight:700;padding:1px 7px;border-radius:99px;background:color-mix(in srgb,var(--acc) 30%,transparent);color:var(--ink);vertical-align:2px}
 .plan .must:not(.done){box-shadow:inset 4px 0 0 var(--acc)}
 .wk-dot{flex:none;width:10px;height:10px;border-radius:50%;background:var(--acc);align-self:flex-start;margin-top:7px}
-.cm-chessboard-draggable-piece{z-index:60}
+.cm-chessboard-draggable-piece{z-index:60;filter:var(--mk-ghost-now,none);image-rendering:var(--mk-ghost-ir,auto)} /* the dragged piece: its board's --mk-ghost and pixel rendering (js/board.js ghost()) */
 .clocks{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:6px 12px;font-variant-numeric:tabular-nums}
 .ck{font-weight:700;font-size:16px;padding:4px 10px;border-radius:8px;background:var(--tonal);color:var(--soft)}
 .ck.me.run{background:var(--ink);color:var(--bg)}.ck.me.low{background:var(--bad);color:var(--on-fill)}
@@ -463,8 +484,8 @@ body.session .actions #rv-next{flex:2 1 0}
 .rvbd .evv{display:none}
 .rvbd .board{position:relative}
 .rvlayer{position:absolute;inset:0;pointer-events:none;z-index:3}
-.rvhl{position:absolute;background:var(--c);opacity:.4}
-.rvbadge{position:absolute;display:grid;place-items:center;background:center/contain no-repeat;color:transparent;font-style:normal;font-weight:800;line-height:1;filter:drop-shadow(0 1px 2px var(--shadow));overflow:hidden;user-select:none}
+.rvhl{position:absolute;background:var(--c);opacity:var(--mk-lb-op)}
+.rvbadge{position:absolute;display:grid;place-items:center;background:center/contain no-repeat;color:transparent;font-style:normal;font-weight:800;line-height:1;filter:var(--mk-badge);overflow:hidden;user-select:none}
 .rvbd .board{touch-action:pan-y}
 /* the move-label badges are images (img/marks, drawn in art/), the same in every look; the symbol stays in the DOM, transparent (tests, copy) */
 .lb[data-label=brilliant],.rvbadge[data-label=brilliant]{background-image:url(../img/marks/brilliant.webp)}
@@ -535,9 +556,6 @@ body.roasting main{padding:0}
 .cm-chessboard.trainer:is(.set-img,.set-flat) .coordinates .coordinate.white{fill:var(--co-l)}
 .cm-chessboard.trainer:is(.set-img,.set-flat) .coordinates .coordinate.black{fill:var(--co-d)}
 .cm-chessboard.set-px{image-rendering:pixelated}
-.cm-chessboard.set-dark .markers .marker.mk-dot{fill:var(--dot-w);opacity:.32}.cm-chessboard.set-dark .markers .marker.mk-cap{stroke:var(--dot-w);opacity:.32}
-/* the look's own set takes the look's last-move tint */
-.cm-chessboard.set-own .markers .marker.mk-last{fill:var(--sq-last);opacity:1}
 
 /* ---- the Look card in Settings and the one-time picker ---- */
 /* ---- Board and pieces: the gallery of sets (3 across on a phone, more on a computer), Classic's four board colours under it ---- */
