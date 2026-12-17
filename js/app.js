@@ -490,6 +490,7 @@ function quickKick() {
   return QK.running = (async () => {
     let changed = 0, dead = 0;
     try {
+      await engine.backgroundReady(); // the quick engine is downloaded only once background work may start (js/engine.js)
       for (const id of [...QK.todo]) {
         while (S.sync.running || RP.running) await (S.sync.running || RP.running); // a game being analysed and the repair go first
         await idleTick();
@@ -8079,7 +8080,7 @@ function pumpQueue() {
   return Y.running = (async () => {
     let any = false;
     try {
-      await engine.start();
+      await engine.startBackground(); // (once background work may start the engine: js/engine.js allowBackground)
       while (S.queue.length) {
         const g = S.queue[0];
         if (S.byId[g.id]) { dropFromQueue(g); continue; }
@@ -8292,6 +8293,7 @@ async function bootWarm() {
   });
   warmStop = true; route();
   window.dispatchEvent(new Event('ct-ready')); // the first screen is up: index.html registers the service worker once the page is idle
+  idleWait(3000).then(() => engine.allowBackground()); // background work may start the engine now (a full engine not yet downloaded still waits for a screen)
   // the puzzles (4 MB; Today's plan, drill A and the tactics use them every day) are read once the page is idle, in slices, so the first
   // drill that needs them finds them ready (on the database; memory mode, localhost ?dev, keeps its tests as they were)
   if (store.storageMode() === 'db') setTimeout(() => idleWait(5000).then(() => PZ.load(null, { background: true })).catch(() => {}), 5000);

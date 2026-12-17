@@ -9,6 +9,7 @@ const YOU = {   // the villains' "you" sentences (Me, the weekly report) and the
   "You miss a win of material, or don't punish his blunder": 'אתה מפספס זכייה בחומר, או לא מעניש על הטעות של היריב',
   'You let a winning position slip': 'אתה נותן לעמדה מנצחת לחמוק',
   'You go wrong in the endgame': 'אתה טועה בסיום',
+  "You don't see the threat on the board": 'אתה לא רואה את האיום שעל הלוח', // His threats' villain (js/thrtext.js villainYou)
 };
 const WHAT = {
   'leaves a piece where it can be taken': 'משאיר כלי במקום שאפשר לקחת אותו',

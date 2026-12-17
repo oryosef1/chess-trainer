@@ -11,7 +11,11 @@ const lsRaw = k => { try { return localStorage.getItem(k); } catch (e) { return 
 const lsSet = (k, v) => { try { localStorage.setItem(k, v); } catch (e) { /* no storage */ } };
 if (lsRaw(BOOT)) { const b = lsRaw(BOOT); lsSet(BOOT, ''); lsSet('engineCrash', b + '@' + Date.now()); if (/full/.test(b)) lsSet('engineFail:full', String(Date.now())); if (/mt/.test(b)) lsSet('engineNoMT', '1'); }
 export const crashed = () => !!lsRaw('engineCrash');
-const MT = typeof self !== 'undefined' && !!self.crossOriginIsolated && (navigator.hardwareConcurrency || 1) > 1 && !lsRaw('engineNoMT');
+// The build is decided once a start, from what this page can run: threaded when the page is cross-origin isolated and SharedArrayBuffer works,
+// else one thread. Only that build is ever downloaded (see kind() for the first visit).
+const MT = typeof self !== 'undefined' && !!self.crossOriginIsolated && typeof SharedArrayBuffer === 'function' && (navigator.hardwareConcurrency || 1) > 1 && !lsRaw('engineNoMT');
+// a service worker controls this page: its isolation is what every later start has (the first visit has none yet)
+const SW_ON = typeof navigator !== 'undefined' && !!(navigator.serviceWorker && navigator.serviceWorker.controller);
 const FILES = MT ? { lite: 'engine/sf19-lite-mt.js', full: 'engine/sf19-full-mt.js' } : { lite: 'engine/stockfish-19-lite-single.js', full: 'engine/sf19-full.js' };
 // leave a core or two for the page; phones get fewer threads to stay cool
 export const THREADS = MT ? Math.max(1, Math.min((navigator.hardwareConcurrency || 2) - (isPhoneUA() ? 3 : 2), isPhoneUA() ? 6 : 8)) : 1;
@@ -23,10 +27,16 @@ function waitFor(pred) {
   return new Promise(res => { const f = l => { if (pred(l)) { listeners = listeners.filter(x => x !== f); res(l); } }; listeners.push(f); });
 }
 export const isPhone = () => /Android|iPhone|iPad|Mobile/i.test(navigator.userAgent || '');
-// which engine this device should use: the user's choice, else full on a computer and lite on a phone
-export function wanted() { const p = ls.get('engineKind'); return p === 'full' || p === 'lite' ? p : isPhone() && !((navigator.deviceMemory || 0) >= 6) ? 'lite' : 'full'; }
+// which engine this device should use: the user's choice, else full on a computer and lite on a phone. On a phone the lite engine (1.8 MB,
+// the small net) chose the full engine's (100 MB) move in 9 of 10 of his key positions at the analysis board's budget and 10 of 10 at the
+// review's deep check, each with the nodes the phone searches in the same time (tools/engine_quality.mjs, 2026-12-18).
+export function wanted() { const p = ls.get('engineKind'); return p === 'full' || p === 'lite' ? p : isPhone() ? 'lite' : 'full'; }
 export function choose(k) { ls.set('engineKind', k); ls.set('engineFail:full', ''); ls.set('engineNoMT', ''); ls.set('engineCrash', ''); if (kindNow && kindNow !== k) reset(new Error('Switching engine')); }
-export const kind = () => kindNow || (ls.get('engineFail:full') ? 'lite' : wanted());
+// The first visit (no service worker yet, so no isolation): the full engine would be its one-thread build, and every later start downloads the
+// threaded one again (100 MB each). That visit uses the lite engine; the full one is downloaded once, by a start that runs its threaded build
+// (or, where isolation never comes though a service worker runs, its one-thread build).
+const firstVisit = () => !MT && !SW_ON;
+export const kind = () => kindNow || (ls.get('engineFail:full') ? 'lite' : wanted() === 'full' && firstVisit() ? 'lite' : wanted());
 export const fullFailed = () => !!ls.get('engineFail:full');
 // progress of the one-time download: a function that gets (done, total)
 let onProgress = null;
@@ -62,6 +72,7 @@ function boot(k) {
 }
 export function start() {
   if (ready) return ready;
+  if (!started) { started = true; setTimeout(() => { for (const f of bgWaiters.splice(0)) f(); kick(); }, 0); } // started (a screen): background work may use it now
   const k = kind();
   const p = (async () => {
     try { await boot(k); }
@@ -122,13 +133,32 @@ export function cancelOwner(owner) {
 }
 // hold() keeps background searches out of the engine (a coach game, a timed drill); every hold() needs a release()
 export function hold() { held++; stopBg(); }
+// Background searches never start the engine at startup: they wait for allowBackground() (the app: once the first screen is up and the page
+// is idle), and a full engine whose files are not in the browser's cache waits for a screen to start it (its 100 MB is downloaded only when
+// a screen needs the engine). Once the engine is up, or starting, background searches go as before.
+let bgAllowed = false, fullHere = null;
+const fullCached = () => fullHere || (fullHere = (async () => {
+  try { const c = await caches.open(MT ? 'sf19-full-mt-v1' : 'sf19-full-v1'); return !!(await c.match(new URL(`engine/sf19-full${MT ? '-mt' : ''}-3.wasm`, location.href).href)); } catch (e) { return false; }
+})());
+let bgReady = false, started = false; // started: the engine was started in this page (a restart after a crash keeps background work going)
+const bgWaiters = [];
+async function checkBg() {
+  if (bgReady || !bgAllowed) return;
+  if (kind() === 'full' && !(await fullCached())) return;
+  bgReady = true; for (const f of bgWaiters.splice(0)) f(); kick();
+}
+export function allowBackground() { bgAllowed = true; checkBg(); }
+// -> a promise that is done when background work may start the engine (or it is up)
+export const backgroundReady = () => (bgReady || started ? Promise.resolve() : new Promise(r => bgWaiters.push(r)));
+// the engine for background work: started once allowed (above)
+export async function startBackground() { await backgroundReady(); return start(); }
 export function release() { held = Math.max(0, held - 1); kick(); }
 export const holds = () => held;
 export const waiting = () => ({ screen: fgQ.length, background: bgQ.length, running: running ? (running.bg ? 'background' : 'screen') : null });
 function stopBg() { if (running && running.bg && !running.preempt) { running.preempt = true; if (running.sent) { try { send('stop'); } catch (e) { /* gone */ } } } }
 function kick() {
   if (running) return;
-  const job = fgQ.shift() || (held ? null : bgQ.shift());
+  const job = fgQ.shift() || (held || !(bgReady || started) ? null : bgQ.shift());
   if (!job) return;
   running = job;
   run(job).then(() => { running = null; kick(); });

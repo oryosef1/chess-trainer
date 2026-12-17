@@ -178,6 +178,8 @@ function bytesOf(list, t0, t1) {
   const sw = sel.filter(e => who(e) === 'sw');
   return { total: sel.reduce((a, e) => a + e.bytes, 0), requests: sel.length, byKind: by, sw: { requests: sw.length, bytes: sw.reduce((a, e) => a + e.bytes, 0), from: sw.length ? Math.round(Math.min(...sw.map(e => e.t0))) : null, to: sw.length ? Math.round(Math.max(...sw.map(e => e.tEnd || e.t0))) : null } };
 }
+// everything downloaded (KB), and the engines' share of it
+const dayBytes = list => ({ kb: Math.round(list.reduce((a, e) => a + e.bytes, 0) / 1024), engineKB: Math.round(list.filter(e => /\/engine\//.test(e.path)).reduce((a, e) => a + e.bytes, 0) / 1024) });
 const waterfall = (list, t1) => list.filter(e => e.t0 < t1).sort((a, b) => a.t0 - b.t0).map(e => ({ path: e.path, by: who(e), status: e.status, kb: Math.round(e.bytes / 102.4) / 10, start: Math.round(e.t0), first: Math.round(e.tFirst || 0), end: Math.round(e.tEnd || 0) }));
 
 // Chess.com's month file, which the app fetches at every start (fetchNew): his current month as Chess.com has it, less the rapid games the
@@ -313,6 +315,7 @@ async function runOnce({ root, label, server, devName, runNo }) {
       await sleep(MAX_AGE * 1000 + 1500); // every HTTP cache entry stale again: the warm start revalidates, as a start 10 minutes after the last
       server.setNet(dev.net);
       ({ page, cdp, errs } = await newPage(ctx, dev));
+      R.day1 = dayBytes(server.log); // the first visit, its background work, and one start that needed the engine
       server.mark();
       const tw = await traced(browser, page, `${label}-${devName}-${runNo}-warm`, async () => {
         await page.goto(origin + '/#today', { waitUntil: 'commit', timeout: 120000 });
@@ -326,6 +329,7 @@ async function runOnce({ root, label, server, devName, runNo }) {
       const tUse = Date.now();
       if (PARTS.has('nav') || PARTS.has('mem')) { await sleep(dev.cpu > 1 ? 4000 : 1500); R.nav = await navAll(page, dev); }
       R.engineAfterNav = await engineInfo(page);
+      R.day2 = dayBytes(server.log); // a later start and the screens
       if (PARTS.has('mem')) {
         let rounds = 1; while (Date.now() - tUse < USE * 1000) { await navAll(page, dev, { quiet: true }); rounds++; }
         await page.evaluate(() => { location.hash = 'today'; }); await sleep(3000);
@@ -353,6 +357,7 @@ function summarize(results) {
       coldFcp: g(r => r.cold.fcp), coldUsable: g(r => r.cold.usable), coldKB: g(r => kb(r.cold.bytesToUsable.total)), coldSwKB: g(r => kb(r.cold.bytesToUsable.sw.bytes)), cold60KB: g(r => kb(r.cold.bytesFirst60s.total)),
       warmFcp: g(r => r.warm.fcp), warmUsable: g(r => r.warm.usable), warmKB: g(r => kb(r.warm.bytesToUsable.total)), warmReq: g(r => r.warm.bytesToUsable.requests),
       ltAfterMax: g(r => r.cold.ltAfterMax), ltAfterCount: g(r => r.cold.ltAfterCount), ltIdleMax: g(r => r.cold.ltIdleMax), ltIdleCount: g(r => r.cold.ltIdleCount),
+      dayMB: g(r => Math.round((r.day1.kb + r.day2.kb) / 1024)), engineMB: g(r => Math.round((r.day1.engineKB + r.day2.engineKB) / 1024)),
       heapMB: g(r => r.mem.heapMB), nodes: g(r => r.mem.nodes), rendererMB: g(r => r.mem.rendererMB), cal: g(r => r.cold.cal),
       nav: Object.fromEntries(NAV.map(n => [n.id, g(r => r.nav[n.id].ms)])), engineLine: g(r => r.nav.analysis.firstEngineLineMs),
     };
@@ -379,7 +384,7 @@ function markdown(results, sums) {
   L.push(row('warm: first contentful paint', m => m.warmFcp, ' ms'), row('warm: Today usable', m => m.warmUsable, ' ms'), row('warm: KB / requests to usable', m => m.warmKB == null ? null : `${m.warmKB} / ${m.warmReq}`));
   L.push(row(`longest task, ${AFTER} s after usable (count)`, m => m.ltAfterMax == null ? null : `${m.ltAfterMax} ms (${m.ltAfterCount})`), row(`longest task, ${IDLE} s idle (count)`, m => m.ltIdleMax == null ? null : `${m.ltIdleMax} ms (${m.ltIdleCount})`));
   for (const n of NAV) L.push(row('nav: ' + n.label, m => m.nav[n.id], ' ms'));
-  L.push(row('analysis board: first engine line', m => m.engineLine, ' ms'), row(`memory after ${Math.round(USE / 60)} min: JS heap`, m => m.heapMB, ' MB'), row('memory: DOM nodes', m => m.nodes), row('memory: renderer processes', m => m.rendererMB, ' MB'), row('CPU check (3M-step loop)', m => m.cal, ' ms'));
+  L.push(row('first day: MB downloaded (the engines)', m => m.dayMB == null ? null : `${m.dayMB} (${m.engineMB})`), row('analysis board: first engine line', m => m.engineLine, ' ms'), row(`memory after ${Math.round(USE / 60)} min: JS heap`, m => m.heapMB, ' MB'), row('memory: DOM nodes', m => m.nodes), row('memory: renderer processes', m => m.rendererMB, ' MB'), row('CPU check (3M-step loop)', m => m.cal, ' ms'));
   L.push('');
   for (const s of sums) { const miss = budgetOf(s); L.push(`- **${s.label} ${s.device}** budget: ${miss.length ? 'missed: ' + miss.join('; ') : 'met'}`); }
   L.push('');

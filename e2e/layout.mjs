@@ -84,7 +84,8 @@ export async function layout({ url, browser }) {
       check(dev, 'the deck board is big on a 3440x1440 screen', w > 1000, Math.round(w));
       if (backup) {
         await loadBackup(page, backup); await go(page, 'games'); const h = await page.$eval('main a[href^="#game-"]', a => a.getAttribute('href').slice(1)); await go(page, h, 3500);
-        await page.click('#rv-mine'); await sleep(page, 1500);
+        // into the step-through: Your mistakes, or (a lost game, since Fix my mistakes took that slot on 2026-12-17) Start review
+        await page.click(await page.$('#rv-mine') ? '#rv-mine' : '#rv-start'); await sleep(page, 1500);
         const r = await page.evaluate(() => { const b = document.querySelector('main .board').getBoundingClientRect(), n = document.querySelector('#rv-panel') ? null : null; return { w: b.width, bottom: b.bottom + 56, vh: innerHeight }; });
         check(dev, 'the game review board is big and the nav under it still fits', r.w > 1000 && r.bottom <= r.vh, JSON.stringify(r));
       }

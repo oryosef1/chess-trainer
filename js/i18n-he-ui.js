@@ -38,7 +38,7 @@ export const HE_UI = {
   "Tap to drill it.": "לחץ כדי לתרגל את זה.",
   "Won games that slipped": "משחקים מנצחים שחמקו",
   "You let a winning position slip. ⟦0⟧ in the last ⟦1⟧ days: ⟦2⟧ a game, ⟦3⟧ before that.": "אתה נותן לעמדה מנצחת לחמוק. ⟦0⟧ ב־⟦1⟧ הימים האחרונים: ⟦2⟧ למשחק, ⟦3⟧ לפני כן.",
-  "Calmer lately": "רגוע יותר לאחרונה",
+  "Calmer lately": "רגוע יותר לאחרונה", "Retired": "פרש", // a villain beaten for good (Me, villainRow)
   "You miss a win of material, or don't punish his blunder. ⟦0⟧ in the last ⟦1⟧ days: ⟦2⟧ a game, ⟦3⟧ before that.": "אתה מפספס זכייה בחומר, או לא מעניש על הטעות של היריב. ⟦0⟧ ב־⟦1⟧ הימים האחרונים: ⟦2⟧ למשחק, ⟦3⟧ לפני כן.",
   "You go wrong in the endgame. ⟦0⟧ in the last ⟦1⟧ days: ⟦2⟧ a game, ⟦3⟧ before that.": "אתה טועה בסיום. ⟦0⟧ ב־⟦1⟧ הימים האחרונים: ⟦2⟧ למשחק, ⟦3⟧ לפני כן.",
   "Hanging pieces": "כלים תלויים",
