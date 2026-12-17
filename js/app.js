@@ -2230,8 +2230,8 @@ function treeReport(T) {
   return `<section class="card"><h2>Your games · ${pts} of ${rows.length} points</h2>${byGroup}
     <div class="list">${rows.slice(0, T.side === 'w' ? 6 : 12).map(({ g, r }) => {
       const c = S.cls[g.id], res = c.score === 1 ? 'win' : c.score === 0 ? 'loss' : '';
-      const what = r.who === 'end' ? (r.short ? `The game ended after ${plyLabel(r.L - 1, g.san[r.L - 1])}, still inside your lines` : `Followed ${r.P.name} to the end`) : r.who === 'me' ? `You played ${plyLabel(r.L, r.played)}. Your line: ${plyLabel(r.L, r.book)}` : `He played ${plyLabel(r.L, r.played)}, which your tree doesn't cover yet`;
-      return `<div class="item nochev"><a href="#game-${g.rid}" style="display:flex;align-items:center;gap:12px;flex:1;min-width:0;color:inherit;text-decoration:none"><span class="res ${res}">${wld(res)}</span><span><b>${esc(g.opp)}</b><br><small><span>${esc(what)}</span> · <span data-notr>${esc(shortDateL(g.end * 1000))}</span></small></span></a><a class="tag" href="#${T.line}-${r.P.id}">Line</a></div>`;
+      const what = r.who === 'end' ? (r.short ? `The game ended after ${plyLabel(r.L - 1, g.san[r.L - 1])}, still inside your lines` : ['Played your line to the end', r.P.name]) : r.who === 'me' ? `You played ${plyLabel(r.L, r.played)}. Your line: ${plyLabel(r.L, r.book)}` : `He played ${plyLabel(r.L, r.played)}, which your tree doesn't cover yet`;
+      return `<div class="item nochev"><a href="#game-${g.rid}" style="display:flex;align-items:center;gap:12px;flex:1;min-width:0;color:inherit;text-decoration:none"><span class="res ${res}">${wld(res)}</span><span><b>${esc(g.opp)}</b><br><small>${(Array.isArray(what) ? what : [what]).map(x => `<span>${esc(x)}</span>`).join(' · ')} · <span data-notr>${esc(shortDateL(g.end * 1000))}</span></small></span></a><a class="tag" href="#${T.line}-${r.P.id}">Line</a></div>`;
     }).join('')}</div>
     ${nl.length ? `<p class="note" style="margin-top:10px">Lines your opponents play that aren't in your tree yet: ${nl.map(([k, n]) => `${esc(k)}${n > 1 ? `, ${n} games` : ''}`).join('; ')}.</p>` : ''}</section>`;
 }
