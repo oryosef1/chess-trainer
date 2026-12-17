@@ -57,7 +57,8 @@ export function count(el) {
   const from = countFrom(last, p.num, o), dur = ms('--dur-l', 480), t0 = performance.now(), k = 10 ** p.dec;
   el.style.setProperty('--m-c', getComputedStyle(el).color);
   const text = v => el.textContent.replace(/\d+(?:\.\d+)?/, v.toFixed(p.dec));
-  const stop = () => { el.classList.remove('m-cu'); el.removeAttribute('data-cv'); el.style.removeProperty('--m-c'); };
+  const stop = () => { el.classList.remove('m-cu', 'm-rel'); el.removeAttribute('data-cv'); el.style.removeProperty('--m-c'); };
+  if (getComputedStyle(el).position === 'static') el.classList.add('m-rel');
   el.classList.add('m-cu'); el.setAttribute('data-cv', text(from));
   const step = now => {
     if (!el.isConnected) return;
@@ -89,7 +90,7 @@ const last = sel => { const a = document.querySelectorAll(sel); return a.length 
 // a ring of small dots in --ok over the board of this screen, else the last message
 export function good() {
   if (!win() || !on()) return;
-  const t = last('#view .board') || last('#view .msg'); if (!t) return;
+  const live = window.__tb && window.__tb.el, t = (live && live.isConnected && live.closest('#view') && live) || last('#view .board') || last('#view .msg'); if (!t) return;
   const r = t.getBoundingClientRect(); if (!r.width) return;
   const b = document.createElement('div'); b.className = 'm-burst';
   b.style.left = r.left + r.width / 2 + 'px'; b.style.top = r.top + r.height / 2 + 'px';

@@ -37,5 +37,6 @@
 .m-sk:not(.m-sk-board) { max-width: 100%; }
 
 /* count-ups: the real digits stay (final at once), transparent while the painted value counts over them */
-.m-cu { position: relative; color: transparent !important; display: inline-block; font-variant-numeric: tabular-nums; }
+.m-cu { color: transparent !important; font-variant-numeric: tabular-nums; } /* the element keeps its own display; relative positioning moves nothing */
+.m-cu.m-rel { position: relative; }
 .m-cu::after { content: attr(data-cv); position: absolute; inset-block-start: 0; inset-inline-start: 0; white-space: nowrap; color: var(--m-c, currentColor); }

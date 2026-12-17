@@ -100,15 +100,23 @@ export async function motion({ url, browser }) {
         check(dev, 'a routeIdle redraw replaces the screen (the test is real)', redrew && redrawn);
         check(dev, 'a routeIdle redraw does not animate', (await viewAnims(page)).length === 0 && !(await page.evaluate(() => document.getElementById('view').dataset.enter)), (await allAnims(page)).join(','));
 
+        // tapping the tab of the page you are on redraws it without an enter animation
+        await hash(page, 'today'); await sleep(900);
+        await page.click('.tabs a[href="#today"]'); await frames(page, 2);
+        check(dev, 'tapping the current tab adds no enter animation', (await viewAnims(page)).length === 0 && !(await page.evaluate(() => document.getElementById('view').dataset.enter)), (await allAnims(page)).join(','));
+
         // count-up: ratings on Me
         await page.evaluate(() => { window.__cw = 0; window.__cmo = new MutationObserver(ms => { for (const m of ms) if (m.type === 'characterData' && m.target.parentElement && m.target.parentElement.closest('[data-count]')) window.__cw++; }); window.__cmo.observe(document.body, { characterData: true, subtree: true }); });
         await hash(page, 'me'); await frames(page, 3);
-        const c1 = await page.evaluate(() => { const el = document.querySelector('[data-count="rating-puz"]'); if (!el) return null; const real = el.textContent, cv = el.getAttribute('data-cv'), painted = getComputedStyle(el, '::after').content.replace(/"/g, ''); return { real, cv, painted, run: el.classList.contains('m-cu') }; });
+        const c1 = await page.evaluate(() => { const el = document.querySelector('[data-count="rating-puz"]'); if (!el) return null; const real = el.textContent, cv = el.getAttribute('data-cv'), painted = getComputedStyle(el, '::after').content.replace(/"/g, ''); const rect = () => { const r = el.getBoundingClientRect(), q = el.parentElement.getBoundingClientRect(); return [r.x - q.x, r.y - q.y, r.width, r.height].map(v => Math.round(v * 10) / 10).join(','); };
+          const during = rect(), cls = el.className; el.className = cls.replace(/\bm-(cu|rel)\b/g, '').trim(); const before = rect(); el.className = cls; // the layout as if no count were running
+          window.__rects = { before, during }; return { real, cv, painted, run: el.classList.contains('m-cu') }; });
         check(dev, 'a count-up is painting (class on, painted value below the final)', !!c1 && c1.run && +c1.painted < +c1.real, JSON.stringify(c1));
         check(dev, 'its text node holds the final value at once', !!c1 && /^\d+$/.test(c1.real) && +c1.real > 0, JSON.stringify(c1));
         await sleep(durL + 100);
-        const c2 = await page.evaluate(() => { const el = document.querySelector('[data-count="rating-puz"]'); return { real: el.textContent, run: el.classList.contains('m-cu'), cv: el.getAttribute('data-cv'), writes: window.__cw }; });
+        const c2 = await page.evaluate(() => { const el = document.querySelector('[data-count="rating-puz"]'); const r = el.getBoundingClientRect(), q = el.parentElement.getBoundingClientRect(); window.__rects.after = [r.x - q.x, r.y - q.y, r.width, r.height].map(v => Math.round(v * 10) / 10).join(','); return { rects: window.__rects, real: el.textContent, run: el.classList.contains('m-cu'), cv: el.getAttribute('data-cv'), writes: window.__cw }; });
         check(dev, `the painted value reaches the final within --dur-l (${durL}ms) + 100ms`, !c2.run && c2.cv === null && c2.real === c1.real, JSON.stringify(c2));
+        check(dev, 'the counted element has the same rect before, during and after the count', c2.rects.before === c2.rects.during && c2.rects.during === c2.rects.after, JSON.stringify(c2.rects));
         check(dev, 'the i18n observer saw no write to the counted text', c2.writes === 0, c2.writes);
         await hash(page, 'today'); await sleep(900); await hash(page, 'me'); await frames(page, 3);
         check(dev, 'the same value does not count again on a redraw', await page.evaluate(() => !document.querySelector('.m-cu')));

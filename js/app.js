@@ -601,7 +601,7 @@ let skipPop = false;
 const OWNED = ['bcdrill', 'bforce', 'swapdrill', 'pundrill', 'calc'];
 const go = h => {
   const sess = inSession && inSession === location.hash, owned = OWNED.includes(location.hash.slice(1).split('-')[0]);
-  if (location.hash === '#' + h) { if (sess) { inSession = null; skipPop = true; try { history.back(); } catch (e) { skipPop = false; } } route(sess ? -1 : 1); }
+  if (location.hash === '#' + h) { if (sess) { inSession = null; skipPop = true; try { history.back(); } catch (e) { skipPop = false; } } route(sess ? -1 : undefined); }
   else if (sess || owned) { inSession = null; location.replace('#' + h); }
   else location.hash = h;
 };
