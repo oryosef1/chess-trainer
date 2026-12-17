@@ -1914,7 +1914,7 @@ async function vDeck() {
     const top = Object.entries(kinds).sort((a, b) => b[1] - a[1])[0];
     const tomorrow = Object.values(S.deck).filter(x => x.kind === 'pos' && x.due === addDays(localDate(), 1)).length;
     resultScreen('Missed positions', S.lastPage || 'today', queue.length ? `${right} of ${queue.length} found first time` : 'Nothing due right now',
-      `${top ? `<p>Most of these were ${esc(VILLAINS[top[0]] ? VILLAINS[top[0]].name : KINDS[top[0]])}. In your next game, at the end of each line, check his checks, captures and threats.</p>` : ''}
+      `${top ? `<p>Most of these were ${esc((VILLAINS[top[0]] ? VILLAINS[top[0]].name : KINDS[top[0]]).replace(/^./, c => c.toLowerCase()))}. In your next game, at the end of each line, check his checks, captures and threats.</p>` : ''}
       <p>Tomorrow: ${tomorrow} position${tomorrow === 1 ? '' : 's'} come back, plus up to 5 new ones from your games.</p>`,
       `<button type="button" id="backtoday">Done</button>`);
     $('#backtoday').onclick = () => go(S.lastPage || 'today');
