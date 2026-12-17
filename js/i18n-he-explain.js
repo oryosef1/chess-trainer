@@ -159,4 +159,16 @@ add(`${ph(0)} kept the advantage: ${ph(1)}.`, `${ph(0)} היה שומר על ה�
 add(`${ph(0)} kept the balance: ${ph(1)}.`, `${ph(0)} היה שומר על האיזון: ${ph(1)}.`);
 add(`${ph(0)} held on best: ${ph(1)}.`, `${ph(0)} היה מחזיק הכי טוב: ${ph(1)}.`);
 
+// whyNotText's forms without "Try again." (the review's Retry, 2026-12-18)
+add('⟦0⟧ is not the best: he answers ⟦1⟧, and your chances fall from ⟦2⟧ to ⟦3⟧.', '⟦0⟧ זה לא הכי טוב: הוא עונה ⟦1⟧, והסיכויים שלך יורדים מ־⟦2⟧ ל־⟦3⟧.');
+add('⟦0⟧ is not the best: he answers ⟦1⟧.', '⟦0⟧ זה לא הכי טוב: הוא עונה ⟦1⟧.');
+add('Close to the best, but ⟦0⟧ is better.', 'קרוב לטוב ביותר, אבל ⟦0⟧ טוב יותר.');
+add('⟦0⟧ is an even trade after ⟦1⟧, but it leaves you winning.', '⟦0⟧ היא החלפה שווה אחרי ⟦1⟧, אבל היא משאירה אותך מנצח.');
+add('⟦0⟧ is an even trade after ⟦1⟧, but it leaves you clearly better.', '⟦0⟧ היא החלפה שווה אחרי ⟦1⟧, אבל היא משאירה אותך טוב יותר בבירור.');
+add('⟦0⟧ is an even trade after ⟦1⟧, but it leaves you a bit better.', '⟦0⟧ היא החלפה שווה אחרי ⟦1⟧, אבל היא משאירה אותך קצת טוב יותר.');
+add('⟦0⟧ is an even trade after ⟦1⟧, but it leaves you about equal.', '⟦0⟧ היא החלפה שווה אחרי ⟦1⟧, אבל היא משאירה אותך בשוויון בערך.');
+add('⟦0⟧ is an even trade after ⟦1⟧, but it leaves you a bit worse.', '⟦0⟧ היא החלפה שווה אחרי ⟦1⟧, אבל היא משאירה אותך קצת גרוע יותר.');
+add('⟦0⟧ is an even trade after ⟦1⟧, but it leaves you clearly worse.', '⟦0⟧ היא החלפה שווה אחרי ⟦1⟧, אבל היא משאירה אותך גרוע יותר בבירור.');
+add('⟦0⟧ is an even trade after ⟦1⟧, but it leaves you losing.', '⟦0⟧ היא החלפה שווה אחרי ⟦1⟧, אבל היא משאירה אותך מפסיד.');
+
 export const HE_EXPLAIN = E;

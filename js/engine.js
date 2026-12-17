@@ -102,6 +102,8 @@ export function budget(job) {
   if (job === 'deep') return clamp(nps * (isPhone() ? 4 : 7), 700000, 30000000);
   // a second, closer look at a move the quick check didn't like: about 1.5 s per position on a phone, 2.5 s on a PC
   if (job === 'recheck') return clamp(nps * (isPhone() ? 1.5 : 2.5), 400000, 8000000);
+  // the review's Retry: his tried move alone (searchmoves), about 0.3 s, so the answer comes within a second or so on a phone
+  if (job === 'retry') return clamp(nps * 0.3, 40000, 1500000);
   return clamp(nps * 0.3, 60000, 500000);
 }
 export const label = () => (kind() === 'full' ? 'Stockfish 19 (full)' : 'Stockfish 19 lite') + (THREADS > 1 ? `, ${THREADS} cores` : '');
@@ -137,10 +139,11 @@ function kick() {
 // and every line is made long enough to read (js/pv.js lineOk: 6+ plies, or it ends the game): a line still short is extended from
 // where it ends by a one-line search (budget 'quick', at most the search's own nodes). Both are queued ahead of the others; when one of
 // them fails, the search answers with what it had.
-export function search(fen, { nodes = 60000, multipv = 1, keep = false, bg = false, full = false, front = false, owner = null } = {}) {
+// only: [uci, ...] searches those moves alone (UCI searchmoves): the value of one move he tried, compared with the best line
+export function search(fen, { nodes = 60000, multipv = 1, keep = false, bg = false, full = false, front = false, owner = null, only = null } = {}) {
   if (typeof fen !== 'string' || fen.split(' ').length < 4) return Promise.reject(new Error('No position to analyse'));
   const p = new Promise((resolve, reject) => {
-    const q = bg ? bgQ : fgQ, job = { fen, nodes, multipv, keep, bg, gen, resolve, reject, preempt: false, sent: false, owner, drop: false };
+    const q = bg ? bgQ : fgQ, job = { fen, nodes, multipv, keep, bg, gen, resolve, reject, preempt: false, sent: false, owner, drop: false, only: Array.isArray(only) && only.length ? only : null };
     if (front) q.unshift(job); else q.push(job);
     if (!bg) stopBg();
     kick();
@@ -170,7 +173,7 @@ async function run(job) {
     listeners.push(f);
     const done = waitFor(l => l.startsWith('bestmove'));
     send('setoption name MultiPV value ' + multipv);
-    send('position fen ' + fen); send('go nodes ' + nodes);
+    send('position fen ' + fen); send('go nodes ' + nodes + (job.only ? ' searchmoves ' + job.only.join(' ') : ''));
     job.sent = true;
     if (job.preempt || job.drop) send('stop');
     // a node-limited search takes seconds; long past its expected time, ask it to stop, then give up on the worker

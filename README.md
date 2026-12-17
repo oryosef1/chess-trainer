@@ -32,6 +32,10 @@ On the screens where he learns or practises moves (a tree line's guided and from
 
 Flip board: the top bar's Flip (F on a computer) on every screen with a board turns it (`Board.flip()`: cm-chessboard's `setOrientation`, never during a drag; a half-made tap move is dropped, input comes back). `FLIPPED` lasts while the screen is open, and a new board of the same drill session comes turned too (`flipHook` in `js/board.js`); `route` turns it back. The analysis board turns itself (`#aflip`, `noFlip` boards; a set-up position turns it back); what a screen paints over its board by square registers in `ONFLIP` (the review's badges).
 
+## The review's Retry
+
+Retry (and "Fix my mistakes", which reuses it) grades the move he tries by its own value: the stored lines of the position, the game's line when he plays his game move again, else one search of that move alone (`engine.search(fen, { only: [uci] })`, UCI `searchmoves`, budget `'retry'`, about 0.3 s), right within 5 win % of the best line (`js/retry.js` `gradeTry`, the rule of `goodMoves`; `tests/retry.test.mjs`). Wrong: his move stays on the board with his opponent's best reply as an arrow and one sentence why (`whyNotText`), then Try again (Enter) or Show me; right: "Yes, that works", the engine's move as "Also good", Next mistake (N). Off his mistakes the button reads "Retry a mistake" and opens the nearest one. `e2e/retry.mjs` tests it.
+
 ## Checking lines
 
 Needs Stockfish (`brew install stockfish`) and python-chess (`python3 -m venv ~/chess-trainer-tools/.venv && ~/chess-trainer-tools/.venv/bin/pip install chess`).

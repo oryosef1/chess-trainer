@@ -122,6 +122,11 @@ body.session #act > a,body.session #actions > a{display:flex}body.session #act >
 .bnav .nnow{flex:2 1 auto;max-width:none;font-size:13px;line-height:1.15;white-space:normal;background:transparent;color:var(--brand);box-shadow:inset 0 0 0 var(--line-w,1px) var(--line)}
 .bnav .nnow[hidden]{display:block;visibility:hidden} /* (kept in the row: ◀ ▶ never move when it comes and goes) */
 .bnav button:disabled{opacity:.4}
+/* the review's Retry: checking his move (about a second): a moving bar */
+.rvcheck{display:flex;align-items:center;gap:10px}
+.rvprog{flex:1;max-width:160px;height:4px;border-radius:99px;background:var(--line);overflow:hidden}
+.rvprog i{display:block;height:100%;width:30%;border-radius:99px;background:var(--brand);animation:rvprog 1.1s var(--ease) infinite}
+@keyframes rvprog{0%{transform:translateX(-100%)}100%{transform:translateX(340%)}}
 .stepinfo{align-self:center;color:var(--soft);min-width:64px;text-align:center;font-size:14px}
 
 /* board look */

@@ -40,6 +40,8 @@ export const T = {
   // the summary's numbers folded into one line; the key moments
   foldBl: n => n === 0 ? 'No blunders' : n === 1 ? '1 blunder' : `${n} blunders`, foldMi: n => n === 1 ? '1 mistake' : `${n} mistakes`,
   kmRest: 'The rest, in move order',
+  // Retry (the review): the button off his mistakes, the answer, the check
+  retryAny: 'Retry a mistake', alsoGood: san => `Also good: ${san}.`, checkingMove: 'Checking your move…',
   kmLost: n => n === 1 ? 'Not shown: 1 miss in a position that was already lost.' : `Not shown: ${n} misses in positions that were already lost.`,
 };
 // every sentence the templates can make, for the Hebrew test
@@ -48,7 +50,8 @@ export function allSamples() {
   for (const l of Object.keys(LABEL_EN)) { out.push(LABEL_EN[l], T.head(l, 'Nf3'), T.head(l, 'exd4'), T.head(l, 'O-O')); }
   for (const k of ['you', 'him', 'accuracy', 'accuracyHelp', 'chesscom', 'graphHint', 'startReview', 'yourMistakes', 'backSummary', 'nextKey', 'noMoreKey', 'showLine', 'retry', 'more', 'stepIntro',
     'mateLine', 'drawLine', 'brilliantLine', 'greatLine', 'bookLine', 'forcedLine', 'found', 'retryRight', 'retryNot', 'priceAns', 'deepWait',
-    'fixOnce', 'skip', 'nextMistake', 'fixGo', 'kmRest', 'accQ']) out.push(T[k]);
+    'fixOnce', 'skip', 'nextMistake', 'fixGo', 'kmRest', 'accQ', 'retryAny', 'checkingMove']) out.push(T[k]);
+  out.push(T.alsoGood('Nf3'));
   out.push(T.onlyMoves(2, 5));
   out.push(T.bestWas('Nf3'), T.yourBest('Qxd4'), T.instead('Bb5+'), T.hisFall(62, 31), ...[[1, 1], [1, 2], [2, 1], [2, 2]].map(([b, m]) => T.blSplit(b + m, b, m)), T.retryPrompt('Qh5'), T.of(2, 3), T.price(39, 73, 49));
   out.push(T.fixMine(3), T.fixOf(1, 2), ...[0, 1, 2].map(T.foldBl), ...[1, 3].map(T.foldMi), ...[1, 4].map(T.kmLost));
