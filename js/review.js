@@ -162,10 +162,28 @@ export const OWN_BAD = ['mistake', 'miss', 'blunder'];
 export const TABLE = ['brilliant', 'great', 'best', 'excellent', 'good', 'book', 'inaccuracy', 'mistake', 'miss', 'blunder'];
 export const LABEL_SYM = { brilliant: '!!', great: '!', best: '★', excellent: '✓', good: '+', book: 'B', forced: '→', inaccuracy: '?!', mistake: '?', miss: '×', blunder: '??' };
 export const LABEL_COLOR = { brilliant: '#1baca6', great: '#5c8bb0', best: '#7aa33f', excellent: '#8bbf4f', good: '#98a58f', book: '#a88865', forced: '#98a58f', inaccuracy: '#e0b13a', mistake: '#e58f2a', miss: '#e06c4d', blunder: '#ca3431' };
-// His key moments: his own Mistakes, Misses and Blunders plus his Great and Brilliant moves, in move order.
-export const keyMoments = (g, labels) => labels.filter(e => e.label && e.color === g.color && (OWN_BAD.includes(e.label) || e.label === 'great' || e.label === 'brilliant'));
-// The plies of his own Mistakes, Misses and Blunders.
-export const mistakePlies = (g, labels) => labels.filter(e => e.label && e.color === g.color && OWN_BAD.includes(e.label)).map(e => e.ply);
+// The lost band of the review (UX review 2026-12-17): under 30% winning chances (about -2.3 pawns) the game is lost in practice.
+// A Miss there is the noise of a lost game, not a moment to fix: his chances before his move, or before the opponent's slip he missed
+// (what his own move before had left him), were under it. Such a Miss is left out of the key moments, the mistakes to fix and what "reviewed" needs.
+export const LOST_W = 30;
+export function lostMiss(e, labels) {
+  if (!e || e.label !== 'miss' || e.wb == null) return false;
+  const prev = labels[e.ply - 1], pre = prev && prev.wb != null ? 100 - prev.wb : 100;
+  return Math.min(e.wb, pre) < LOST_W;
+}
+const ownBad = (g, labels, e) => !!e.label && e.color === g.color && OWN_BAD.includes(e.label) && !lostMiss(e, labels);
+// His key moments: his own Mistakes, Misses and Blunders (less the Misses of a lost game) plus his Great and Brilliant moves, in move order.
+export const keyMoments = (g, labels) => labels.filter(e => e.label && e.color === g.color && (ownBad(g, labels, e) || e.label === 'great' || e.label === 'brilliant'));
+// The plies of his own Mistakes, Misses and Blunders that matter (the Misses of a lost game left out).
+export const mistakePlies = (g, labels) => labels.filter(e => ownBad(g, labels, e)).map(e => e.ply);
+// The summary's order of the key moments: his `n` biggest drops first (the largest first), then the rest in move order. -> { top, rest }
+export function keyOrder(g, labels, n = 3) {
+  const km = keyMoments(g, labels), top = km.filter(e => OWN_BAD.includes(e.label)).sort((a, b) => b.loss - a.loss || a.ply - b.ply).slice(0, n);
+  return { top, rest: km.filter(e => !top.includes(e)) };
+}
+// "Fix my mistakes" in a lost game: his 1 or 2 biggest drops, the largest first, retried before the step-through.
+// Only a position with the engine's line counts (the arrow after his try needs it).
+export const fixMoments = (g, labels, n = 2) => keyOrder(g, labels, Infinity).top.filter(e => g.ev && g.ev[e.ply] && g.ev[e.ply].l && g.ev[e.ply].l.length).slice(0, n);
 // Reviewed (R3): every one of his own Mistake, Miss and Blunder plies shown (rev.seen), or, for a game with none, the summary opened (rev.sum).
 // -> { need: plies, seen: how many of them, done }. Checked again after a re-label, with the new labels.
 export function reviewState(g, labels, rev) {

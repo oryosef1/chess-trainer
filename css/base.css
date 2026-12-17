@@ -434,6 +434,10 @@ html.rtl .rvprice{box-shadow:inset -3px 0 0 var(--acc)}
 .rvacc{display:flex;gap:12px;margin:12px 0 4px}.rvacc>div{flex:1;background:var(--surface);border-radius:var(--r);padding:12px 14px;text-align:center}
 .rvacc b{display:block;font-size:34px;line-height:1.1;direction:ltr}.rvacc small{color:var(--soft)}
 .rvaccn{margin:4px 0 10px}
+.rvfold{margin:4px 0 10px}.rvfold>summary{list-style:none;cursor:pointer;display:flex;flex-wrap:wrap;align-items:center;gap:4px 6px;min-height:48px;padding:6px 14px;background:var(--surface);border-radius:var(--r);font-size:15px;color:var(--soft)}
+.rvfold>summary::-webkit-details-marker{display:none}.rvfold>summary b{color:var(--ink);font-family:var(--f-num);font-variant-numeric:tabular-nums}
+.rvfold .rvfm{margin-inline-start:auto;color:var(--ink);font-weight:600;white-space:nowrap}.rvfold .rvfa{display:inline-block;transition:transform .15s}.rvfold[open] .rvfa{transform:rotate(180deg)}
+.rvkrest{margin:12px 0 6px}.rvfixk{margin:0 0 4px;color:var(--soft);font-size:14px}
 .rvtab{width:100%;border-collapse:collapse;background:var(--surface);border-radius:var(--r);overflow:hidden;margin:6px 0}
 .rvtab th,.rvtab td{padding:5px 12px;font-size:15px;text-align:center}.rvtab th:first-child,.rvtab td:first-child{text-align:start}.rvtab th{color:var(--soft);font-weight:600}
 .rvtab tr+tr td{border-top:var(--line-w) solid var(--line)}

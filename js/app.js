@@ -3,7 +3,7 @@ import { Board, restyleBoards, setsReady, setList } from './board.js';
 import * as store from './store.js';
 import * as engine from './engine.js';
 import * as TB from './tb.js';
-import { labelCounts, labelGame, labelMove, accuracy, makeBook, LABV, OWN_BAD, TABLE, LABEL_SYM, LABEL_COLOR, keyMoments, reviewState, graphPoints, evShow, priceOfD5, openingName, LABELS } from './review.js';
+import { labelCounts, labelGame, labelMove, accuracy, makeBook, LABV, OWN_BAD, TABLE, LABEL_SYM, LABEL_COLOR, keyMoments, reviewState, graphPoints, evShow, priceOfD5, openingName, LABELS, keyOrder, fixMoments, lostMiss, mistakePlies } from './review.js';
 import { monthUrls, pickNew, keyIndex, addKey, findSame, seedFresh, analyseQuick, due as syncDue, relabelInChunks, splitSaved, exportable, savePendingGame } from './sync.js';
 import { T as RT, LABEL_EN } from './reviewtext.js';
 import { weekOf, weekAt, argOfKey, keyOfArg, weekGames, roastWeek, weekRows, labelsOf, labelsReady, compactLabels, primeLabels, dateText, MIN_GAMES, MOTIF, pickMotif } from './roast.js';
@@ -29,6 +29,7 @@ import * as CD from './cards.js';
 import * as PL from './plan.js';
 import * as SP from './spar.js';
 import { T as SPT } from './spartext.js';
+import { installKeys } from './keys.js';
 window.__appStarted = true;
 // step-by-step lessons go right after the Fundamentals, so they come up early
 { const at = LESSONS.findIndex(L => L.track !== 'Fundamentals'); LESSONS.splice(at < 0 ? LESSONS.length : at, 0, ...COURSES.map(c => ({ ...c, kind: 'course', idea: [c.intro] })), { id: 'bcheck', track: T.lessonTrack, name: T.lesson, kind: 'course', idea: [T.lessonIdea], steps: [], practice: 'bcdrill', build: true }, { id: 'swap', track: ST.lessonTrack, name: ST.lesson, kind: 'course', idea: [ST.idea1a], steps: [], practice: 'swapdrill', build: true, calc: true }, { id: 'finish', track: CT.lessonTrack, name: CT.lesson, kind: 'course', idea: [CT.idea1a], steps: [], practice: 'pundrill', build: true, calc: true, concept: 'simplify' }); }
@@ -1094,6 +1095,7 @@ function vGame(rid, plyArg) {
   if (rvRO) { rvRO.disconnect(); rvRO = null; }
   let seenT = null, dragging = false;
   let LB = [], WP = [], cur = 0, mode = 'load', tok = 0, retry = null, lineOn = false, filt = null, deepMsg = '', moreOpen = false;
+  let fix = null; // Fix my mistakes (a lost game): { list: the plies retried first, k: the one on the board }
   // plies the deeper check has still to look at (content review S5): their quick evals can be wrong, so the coach says nothing about them until it is done
   let deepPend = null;
   const deep = /^\d+$/.test(String(plyArg ?? '')) && +plyArg >= 0 && +plyArg <= N ? +plyArg : null; // a deep link out of range opens the summary
@@ -1101,7 +1103,8 @@ function vGame(rid, plyArg) {
   const clampI = i => Math.max(0, Math.min(N, i));
   const lbIcon = (l, cls = '', ply = '-') => `<i class="lb ${cls}" data-k="${ply}:${l}" data-label="${l}" style="--c:var(--lb-${l})" aria-hidden="true">${LABEL_SYM[l]}</i>`;
   const moveLabel = p => `${Math.floor(p / 2) + 1}${p % 2 ? '...' : '.'} ${g.san[p]}`;
-  const head = () => topbar(`vs ${g.opp} (${g.oppElo})`, { subHtml: `<span>${c.score === 1 ? 'Won' : c.score === 0 ? 'Lost' : 'Draw'} with ${g.color === 'w' ? 'White' : 'Black'}${endWord(g, c.score) ? ` (${endWord(g, c.score)})` : ''}</span> · <span data-notr>${esc(shortDate(g.end * 1000))} · ${esc(fmtTc(g.tc))}</span>`, close: 'games' });
+  // the date is a node of its own ("Dec 15"): the dictionary writes it the Hebrew way; the time control stays as it is
+  const head = () => topbar(`vs ${g.opp} (${g.oppElo})`, { subHtml: `<span>${c.score === 1 ? 'Won' : c.score === 0 ? 'Lost' : 'Draw'} with ${g.color === 'w' ? 'White' : 'Black'}${endWord(g, c.score) ? ` (${endWord(g, c.score)})` : ''}</span> · <span class="rvdate">${esc(shortDate(g.end * 1000))}</span> · <span data-notr>${esc(fmtTc(g.tc))}</span>`, close: 'games' });
   const relabel = () => { LB = labelGame(g, { book: bookNow() }); WP = graphPoints(g); };
   // reviewed (R3): every own Mistake, Miss and Blunder shown, or the summary opened when there is none
   function checkDone(save = false) {
@@ -1132,13 +1135,20 @@ function vGame(rid, plyArg) {
     return pr ? `<p class="rvprice" id="rv-price"><span>${esc(RT.price(pr.p, pr.n, pr.p2))}</span> <span>${esc(RT.priceAns)}</span> ${e4.map(x => `<b>${esc(x.name)}</b>`).join(' · ')}</p>` : '';
   }
   function renderSummary() {
-    mode = 'sum'; lineOn = false; retry = null;
+    mode = 'sum'; lineOn = false; retry = null; fix = null;
     if (rvRO) { rvRO.disconnect(); rvRO = null; }
     if (board) { board.destroy(); board = null; }
     const ct = labelCounts(g, { labels: LB }), ac = accuracy(g, { labels: LB }), open = openingName(g, S.openings);
     const accN = x => x == null ? '–' : x.toFixed(1);
     const blLine = c0 => { const n = nBl(g), b = c0.blunder, m = LB.filter(e => e.color === me && e.label === 'miss' && e.loss >= 20).length; return !n ? 'No blunders.' : n === b ? `Blunders: ${n}.` : RT.blSplit(n, b, m); };
-    const km = keyMoments(g, LB), ev = c.events.slice().sort((a, b) => a.ply - b.ply);
+    // key moments: the 3 biggest drops first, then the rest in move order; a Miss in a game already lost is left out (and counted in a note)
+    const ko = keyOrder(g, LB), km = keyMoments(g, LB), ev = c.events.slice().sort((a, b) => a.ply - b.ply);
+    const nLost = LB.filter(e => e.color === me && lostMiss(e, LB)).length;
+    // a lost game: Fix my mistakes (the mistakes that matter) is the primary button
+    const nFix = mistakePlies(g, LB).length, fixOn = c.score === 0 && fixMoments(g, LB).length > 0;
+    const kmRow = e => `<button type="button" class="item" data-p="${e.ply}"><span>${lbIcon(e.label, '', e.ply)} <b>${esc(moveLabel(e.ply))}</b> <small>${esc(LABEL_EN[e.label])}</small><br><small>${Math.round(e.wb)}% → ${Math.round(e.wa)}%</small></span></button>`;
+    const kmHtml = !km.length ? '<p id="rv-key">No mistakes worth flagging in this game.</p>'
+      : `<div id="rv-key"><div class="list">${(ko.top.length ? ko.top : ko.rest).map(kmRow).join('')}</div>${ko.top.length && ko.rest.length ? `<p class="note rvkrest">${esc(RT.kmRest)}</p><div class="list">${ko.rest.map(kmRow).join('')}</div>` : ''}</div>`;
     const cr = caroMatch(g);
     const op = cr ? `<div class="helpbox ${cr.who === 'me' ? 'warn' : ''}"><p><b><span>${esc(cr.T.name)}</span>: <span>${esc(cr.who === 'end' ? cr.P.name : (cr.P.group || cr.P.name).replace('The start, and the', 'the'))}</span></b></p><p>${cr.who === 'end' ? (cr.short ? 'The game ended while you were still inside your line.' : 'You followed your line to its end.') : cr.who === 'me' ? `You left your line here: ${esc(plyLabel(cr.L, cr.played))} (your line: ${esc(plyLabel(cr.L, cr.book))}).${pieceItem(cr.P) ? " That move is back in your reviews today." : ''}` : `He left your line with ${esc(plyLabel(cr.L, cr.played))}: a move your tree doesn't cover yet.`}</p><p><a href="#${cr.T.line}-${cr.P.id}">Open the line</a></p></div>` : '';
     const turn = c.score < 1 && ev.length ? ev.slice().sort((a, b) => b.drop - a.drop)[0] : null;
@@ -1148,22 +1158,25 @@ function vGame(rid, plyArg) {
       <section id="rv-summary" class="rvsum">
         <p class="rvopen">${open ? `<span data-notr>${esc(open)}</span>` : ''}${g.url ? ` <a href="${esc(g.url)}" target="_blank" rel="noopener">${esc(RT.chesscom)}</a>` : ''}</p>
         ${priceHtml()}
+        <details class="rvfold" id="rv-fold"><summary><span>${esc(RT.accuracy)}</span> <b>${accN(ac.me)}</b> · <span>${esc(RT.foldBl(nBl(g)))}</span>${ct.mistake ? ` · <span>${esc(RT.foldMi(ct.mistake))}</span>` : ''} <span class="rvfm"><span>${esc(RT.more)}</span> <span class="rvfa" aria-hidden="true">▾</span></span></summary>
         <div class="rvacc"><div><b data-count="acc-me-${g.id}">${accN(ac.me)}</b><small>${esc(RT.you)}</small></div><div><b data-count="acc-opp-${g.id}">${accN(ac.opp)}</b><small>${esc(RT.him)}</small></div></div>
         <p class="note rvaccn"><span>${esc(RT.accuracy)}</span>. <span>${esc(RT.accuracyHelp)}</span></p>
         <table id="rv-table" class="rvtab"><thead><tr><th></th><th>${esc(RT.you)}</th><th>${esc(RT.him)}</th></tr></thead><tbody>${TABLE.map(l => `<tr><td><span class="rvl">${lbIcon(l)} <span>${esc(LABEL_EN[l])}</span></span></td><td>${cell(l, 'me')}</td><td>${cell(l, 'opp')}</td></tr>`).join('')}</tbody></table>
-        <p class="soft" id="rv-bl">${blLine(ct)}</p>
+        <p class="soft" id="rv-bl">${blLine(ct)}</p></details>
         <div id="rv-graph" class="rvgraph" role="img" aria-label="White's winning chances"></div><p class="note">${esc(RT.graphHint)}</p>
         ${op}
         ${turn ? `<button type="button" class="item" id="turnpt" style="margin:12px 0 0">${ic('crown', 'var(--acc)')}<span><b>Replay the turning point</b><br><small>Move ${turn.moveNo}: you were ${standWord(turn.wb)}. Play it again against the engine.</small></span></button>` : ''}
         <h3 style="margin:14px 0 8px">Key moments</h3>
-        ${km.length ? `<div class="list" id="rv-key">${km.map(e => `<button type="button" class="item" data-p="${e.ply}"><span>${lbIcon(e.label, '', e.ply)} <b>${esc(moveLabel(e.ply))}</b> <small>${esc(LABEL_EN[e.label])}</small><br><small>${Math.round(e.wb)}% → ${Math.round(e.wa)}%</small></span></button>`).join('')}</div>` : '<p id="rv-key">No mistakes worth flagging in this game.</p>'}
+        ${kmHtml}${nLost ? `<p class="note" id="rv-klost">${esc(RT.kmLost(nLost))}</p>` : ''}
         <div class="row rvmore"><button type="button" class="alt" id="playhere">Play on</button><button type="button" class="alt" id="analyze">Analyze here</button></div>
         <p class="note deepnote" id="deepnote" hidden></p>
       </section>
-      <div class="actions"><button type="button" id="rv-start">${esc(RT.startReview)}</button>${first ? `<button type="button" class="alt" id="rv-mine">${esc(RT.yourMistakes)}</button>` : ''}</div>`;
+      <div class="actions">${fixOn ? `<button type="button" id="rv-fix">${esc(RT.fixMine(nFix))}</button><button type="button" class="alt" id="rv-start">${esc(RT.startReview)}</button>`
+        : `<button type="button" id="rv-start">${esc(RT.startReview)}</button>${first ? `<button type="button" class="alt" id="rv-mine">${esc(RT.yourMistakes)}</button>` : ''}`}</div>`;
     setDeep(deepMsg); paintGraph(); hookGraph();
     $('#rv-start').onclick = () => renderStep(1);
-    if (first) $('#rv-mine').onclick = () => renderStep(first.ply + 1);
+    if ($('#rv-fix')) $('#rv-fix').onclick = startFix;
+    if ($('#rv-mine')) $('#rv-mine').onclick = () => renderStep(first.ply + 1);
     for (const b of view.querySelectorAll('#rv-key [data-p]')) b.onclick = () => renderStep(+b.dataset.p + 1);
     for (const b of view.querySelectorAll('#rv-table .cnt')) b.onclick = () => { const l = b.dataset.lb, mine = b.dataset.side === 'me'; filt = { label: l, plies: LB.filter(e => e.label === l && (e.color === me) === mine).map(e => e.ply) }; filt.at = 0; renderStep(filt.plies[0] + 1); };
     if ($('#turnpt')) $('#turnpt').onclick = () => renderStep(turn.ply).then(playOn);
@@ -1174,7 +1187,7 @@ function vGame(rid, plyArg) {
   }
 
   /* ----- the step-through ----- */
-  const evOf = () => evShow(g, cur);
+  const evOf = () => evShow(g, retry ? retry.p : cur); // a retry shows the position before his move, and its eval
   function setEval() {
     const e = evOf(), w = e ? e.w : 50, wrap = $('.rvwrap'); if (!wrap) return;
     wrap.style.setProperty('--w', w.toFixed(1) + '%');
@@ -1258,9 +1271,11 @@ function vGame(rid, plyArg) {
   }
   const keyPlies = () => filt ? filt.plies : keyMoments(g, LB).map(e => e.ply);
   function renderBar() {
-    const L = cur > 0 ? LB[cur - 1] : null, busy = !!retry || lineOn;
+    const L = cur > 0 ? LB[cur - 1] : null, busy = !!retry || lineOn, fx = !!(retry && retry.fix), tried = fx && (retry.state === 'right' || retry.state === 'wrong');
     const nx = keyPlies().find(p => p + 1 > cur);
-    const bn = $('#rv-next'); if (bn) { bn.hidden = nx == null; bn.disabled = !!retry; bn.textContent = RT.nextKey; }
+    const bn = $('#rv-next'); if (bn) { bn.hidden = nx == null || fx; bn.disabled = !!retry; bn.textContent = RT.nextKey; }
+    const sk = $('#rv-skip'); if (sk) sk.hidden = !fx || tried;
+    const fn = $('#rv-fnext'); if (fn) { fn.hidden = !tried; fn.textContent = fix && fix.k + 1 < fix.list.length ? RT.nextMistake : RT.fixGo; }
     const rb = $('#rv-retry'); if (rb) rb.hidden = !(L && L.color === me && RV_RETRY.includes(L.label) && !retry);
     const lb = $('#rv-line'); if (lb) lb.hidden = !(cur > 0 && g.ev[cur - 1] && g.ev[cur - 1].l.length) || !!retry;
     for (const k of ['first', 'prev', 'nextm', 'last']) { const b = $('#' + k); if (b) b.disabled = busy; }
@@ -1288,7 +1303,7 @@ function vGame(rid, plyArg) {
     }
   }
   async function showPos(i, anim = true) {
-    const my = ++tok; cur = clampI(i); lineOn = false; retry = null; moreOpen = false;
+    const my = ++tok; cur = clampI(i); lineOn = false; retry = null; moreOpen = false; fix = null; // moving through the game ends Fix my mistakes
     if (!board) return;
     if (board.inputOn) board.disable();
     await board.set(fens[cur], anim);
@@ -1308,8 +1323,9 @@ function vGame(rid, plyArg) {
         <div id="rv-open"></div>
         <div id="rv-graph" class="rvgraph small" role="img" aria-label="White's winning chances"></div>
         <div class="moves" id="mv"></div><p class="note deepnote" id="deepnote" hidden></p></section>
-      <div class="actions" id="gameact"><button type="button" class="alt" id="rv-retry">${esc(RT.retry)}</button><button type="button" class="alt" id="rv-line">${esc(RT.showLine)}</button><button type="button" id="rv-next">${esc(RT.nextKey)}</button></div>`;
-    board = new Board($('#b'), { fen: fens[cur], orientation: me, onMove: uci => retryMove(uci) });
+      <div class="actions" id="gameact"><button type="button" class="alt" id="rv-retry">${esc(RT.retry)}</button><button type="button" class="alt" id="rv-line">${esc(RT.showLine)}</button><button type="button" id="rv-next">${esc(RT.nextKey)}</button><button type="button" class="alt" id="rv-skip" hidden>${esc(RT.skip)}</button><button type="button" id="rv-fnext" hidden>${esc(RT.nextMistake)}</button></div>`;
+    const at0 = fix ? fix.list[fix.k] : cur; // Fix my mistakes opens on the position before his move
+    board = new Board($('#b'), { fen: fens[at0], orientation: me, onMove: uci => retryMove(uci) });
     const bd = $('#b'), layer = document.createElement('div'); layer.className = 'rvlayer'; bd.appendChild(layer);
     rvRO = new ResizeObserver(() => paintLayer()); rvRO.observe(bd);
     setDeep(deepMsg); paintGraph(); hookGraph();
@@ -1319,6 +1335,7 @@ function vGame(rid, plyArg) {
     $('#rv-filter').onclick = () => { filt = null; renderBar(); };
     $('#rv-sum').onclick = () => renderSummary();
     $('#rv-retry').onclick = startRetry; $('#rv-line').onclick = showLine;
+    $('#rv-skip').onclick = fixNext; $('#rv-fnext').onclick = fixNext;
     $('#playhere').onclick = playOn; $('#analyze').onclick = () => { S.gamePly = { rid, ply: cur }; S.analysisLast = cur > 0 ? g.uci[cur - 1] : null; openAnalysis(fens[cur], me, 'game-' + rid); };
     // a swipe on the board steps through the game (only while the board takes no moves)
     let sx = null, sy = null;
@@ -1328,9 +1345,10 @@ function vGame(rid, plyArg) {
       if (mode !== 'step' || retry || board && board.inputOn || Math.abs(dx) < 45 || Math.abs(dy) > 35) return;
       if (lineOn) { const b = $(dx < 0 ? '.demo .dn' : '.demo .dp'); if (b) b.click(); } else showPos(cur + (dx < 0 ? 1 : -1));
     });
-    const my = ++tok; await board.set(fens[cur], false);
+    const my = ++tok; await board.set(fens[at0], false);
     if (my !== tok || sid !== SID) return;
-    decorate(); window.scrollTo(0, 0);
+    if (fix) fixAsk(); else decorate();
+    window.scrollTo(0, 0);
   }
   function updateInfo() {
     const info = $('#moveinfo'); if (!info) return;
@@ -1362,6 +1380,12 @@ function vGame(rid, plyArg) {
   function renderRetry(el) {
     el.className = 'helpbox rvcoach';
     const san = g.san[retry.p], s = retry.state;
+    if (retry.fix) {
+      const L = LB[retry.p], best = retry.best ? uciToSan(fens[retry.p], retry.best) : null, same = !!(retry.best && retry.tried && retry.best.slice(0, 4) === retry.tried.slice(0, 4));
+      el.innerHTML = `<p class="rvfixk"><b>${esc(RT.fixOf(fix.k + 1, fix.list.length))}</b></p>` + (s === 'ask' ? `<p>${esc(RT.retryPrompt(san))}</p><p class="note">${esc(RT.fixOnce)}</p>` : s === 'check' ? '<p>Checking…</p>'
+        : `<p class="msg ${s === 'right' ? 'ok' : 'bad'}">${esc(s === 'right' ? RT.retryRight : RT.retryNot)}</p>${best && !same ? `<p>${esc(RT.bestWas(best))}</p>` : ''}<p><span>${esc(RT.head(L.label, san))}</span> <span data-notr>${Math.round(L.wb)}% → ${Math.round(L.wa)}%</span></p>`);
+      return;
+    }
     el.innerHTML = (s === 'ask' ? `<p>${esc(RT.retryPrompt(san))}</p>` : s === 'check' ? '<p>Checking…</p>' : s === 'right' ? `<p class="msg ok">${esc(RT.retryRight)}</p>`
       : s === 'shown' ? `<p>${esc(RT.bestWas(uciToSan(fens[retry.p], retry.best)))}</p>` : `<p class="msg bad">${esc(RT.retryNot)}</p>`)
       + (s === 'wrong' ? '<p class="row"><button type="button" id="rv-again">Try again</button><button type="button" class="alt" id="rv-showme">Show me</button></p>' : '')
@@ -1382,7 +1406,43 @@ function vGame(rid, plyArg) {
       } catch (e) { if (sid !== SID) return; }
     }
     if (!retry || retry.p !== p) return;
-    retry.state = right ? 'right' : 'wrong'; if (right) sfx.good(); else sfx.bad(); renderCoach();
+    retry.state = right ? 'right' : 'wrong'; if (right) sfx.good(); else sfx.bad();
+    if (retry.fix) return fixShow(uci);
+    renderCoach();
+  }
+
+  /* ----- Fix my mistakes (a lost game; UX and learning reviews 2026-12-17): his 1 or 2 biggest moments as a retry first, one try each
+     (or Skip); the engine's move and its arrow only after his try. Then the step-through from his first mistake. ----- */
+  function startFix() {
+    const list = fixMoments(g, LB).map(e => e.ply);
+    if (!list.length) return renderStep((mistakePlies(g, LB)[0] ?? 0) + 1);
+    fix = { list, k: 0 };
+    return renderStep(list[0] + 1);
+  }
+  function fixAsk() {
+    const p = fix.list[fix.k], my = ++tok; cur = p + 1; lineOn = false; moreOpen = false; retry = { p, state: 'ask', fix: true };
+    clearTimeout(seenT); seenT = null;
+    setEval(); updateInfo(); renderMoves(); renderOpen(); renderCoach(); renderBar(); paintLayer(); paintGraph();
+    board.set(fens[p], false).then(() => { if (my !== tok || sid !== SID || !retry || retry.p !== p) return; if (p > 0) board.lastMove(g.uci[p - 1]); board.enable(me); });
+  }
+  // his try is checked: the engine's move as an arrow (his wrong try in red), and the moment counts as seen
+  function fixShow(uci) {
+    const p = retry.p, e = g.ev[p], my = ++tok; retry.best = e && e.l.length ? e.l[0].pv[0] : null; retry.tried = uci;
+    if (track) { const seen = rev.seen || (rev.seen = []); if (!seen.includes(p)) { seen.push(p); checkDone(true); } }
+    board.set(fens[p], false).then(() => {
+      if (my !== tok || sid !== SID || !retry || retry.p !== p) return;
+      if (p > 0) board.lastMove(g.uci[p - 1]);
+      if (retry.state === 'wrong' && uci) board.arrow(uci, 'bad');
+      if (retry.best) board.arrow(retry.best, 'good');
+    });
+    renderCoach(); renderBar();
+  }
+  // Skip, or Next after a try: the next moment, then the step-through from his first mistake in move order
+  function fixNext() {
+    if (!fix) return;
+    if (++fix.k < fix.list.length) return fixAsk();
+    const first = mistakePlies(g, LB)[0];
+    fix = null; showPos(first != null ? first + 1 : 1);
   }
 
   /* ----- play on from here ----- */
@@ -1937,9 +1997,10 @@ function trainGroups() {
     ] },
     { k: 'calc', name: 'Calculation', icon: 'eye', status: `Rating ${C.rating}`, rows: [
       { act: 'calc', icon: 'eye', t: 'Long lines', sub: 'Enter the whole line, then check', right: `${C.rating}` },
-      { href: '#lesson-bcheck', icon: 'book', t: T.lesson, sub: T.lessonSub, right: lessonItem(LESSONS.find(L => L.id === 'bcheck') || {}) ? '' : 'New' },
+      // a lesson row says it is the lesson: "Count the swap" is also the name of its drill (UX review 2026-12-17)
+      { href: '#lesson-bcheck', icon: 'book', t: T.lessonRow, sub: T.lessonSub, right: lessonItem(LESSONS.find(L => L.id === 'bcheck') || {}) ? '' : 'New' },
       S.games.length && { href: '#bcdrill', icon: 'shield', t: T.drillA, sub: T.drillAsub, right: bcDueN ? `${bcDueN} due` : `${drillState().rating}` },
-      { href: '#lesson-swap', icon: 'book', t: ST.lesson, sub: ST.lessonSub, right: lessonItem(LESSONS.find(L => L.id === 'swap') || {}) ? '' : 'New' },
+      { href: '#lesson-swap', icon: 'book', t: ST.lessonRow, sub: ST.lessonSub, right: lessonItem(LESSONS.find(L => L.id === 'swap') || {}) ? '' : 'New' },
       S.games.length && { href: '#swapdrill', icon: 'layers', t: ST.drillC, sub: ST.drillCsub, right: swapDueCount() ? `${swapDueCount()} due` : `${swapState().rating}` },
       { href: '#bforce', icon: 'search', t: T.drillB, sub: T.drillBsub },
       { href: '#blind', icon: 'spark', t: 'Blindfold', sub: `Moves in your head · level ${S.meta.blindLevel || 1}` },
@@ -1983,9 +2044,8 @@ function trainAct(act) {
 function vTrain() {
   const G = trainGroups();
   view.innerHTML = `${pageHead('Train', levelChip())}
-  <div class="groups">${G.map(g => `<a class="group" href="#tr-${g.k}" style="--c:${GC[g.k]}">${ic(g.icon, GC[g.k], 'big')}<b>${esc(g.name)}</b><small>${esc(g.status)}</small></a>`).join('')}</div>
-  <section class="card"><h2>Quick start</h2><div class="list">${trRow(G[0].rows[0], GC.tactics)}${trRow(G[5].rows[0], GC.play)}${trRow(G[5].rows.find(x => x.href === '#analysis'), GC.play)}</div></section>`;
-  for (const b of view.querySelectorAll('[data-act]')) b.onclick = () => trainAct(b.dataset.act);
+  <div class="groups">${G.map(g => `<a class="group" href="#tr-${g.k}" style="--c:${GC[g.k]}">${ic(g.icon, GC[g.k], 'big')}<b>${esc(g.name)}</b><small>${esc(g.status)}</small></a>`).join('')}</div>`;
+  // (no "Quick start" list: its three rows were Puzzles, Play the coach and the Analysis board again; each has one home, in its group)
 }
 function vGroup(k) {
   const g = trainGroups().find(x => x.k === k); if (!g) return go('train');
@@ -7245,6 +7305,8 @@ window.addEventListener('unhandledrejection', e => showError((e.reason && (e.rea
     const ids = e.key === 'ArrowLeft' ? ['#prev', '#aprev', '#sb', '.demo .dp'] : ['#nextm', '#anext', '#sf', '.demo .dn'];
     for (const q of ids) { const b = document.querySelector(q); if (b && b.offsetParent && !b.disabled) { e.preventDefault(); b.click(); return; } }
   });
+  // PC: Enter = the screen's primary button, H = the hint, Esc = back (js/keys.js); Enter waits while the board takes his move
+  installKeys({ root: view, boardWaits: () => !!(board && board.inputOn) });
   // board size, per device: large, medium or small (small leaves the most room for text on a phone)
   // Auto (the default) keeps room for a few lines of text under the board on any screen height
   const SIZES = ['a', 'l', 'm', 's'], SNAME = { a: 'Board: auto size', l: 'Board: large', m: 'Board: medium', s: 'Board: small' }, SLABEL = { a: 'Auto', l: 'L', m: 'M', s: 'S' };
@@ -7276,7 +7338,8 @@ window.addEventListener('unhandledrejection', e => showError((e.reason && (e.rea
   });
   route();
   if (store.storageMode() === 'db') { syncKick(); repairKick(); } // (memory mode starts them after a backup is loaded, see loadBackupMemory)
-  if (store.storageMode() !== 'db') { const el = statusLine(); el.className = 'savestate bad'; el.textContent = 'Not signed in: nothing is saved.'; }
+  // not signed in (the dev mode, or a real visitor without an account): said for 5 s, then gone, so it never sits on the buttons of a session
+  if (store.storageMode() !== 'db') { const el = statusLine(), t = String(Date.now()); el.className = 'savestate bad'; el.textContent = 'Not signed in: nothing is saved.'; el.dataset.t = t; setTimeout(() => { if (el.dataset.t === t) el.textContent = ''; }, 5000); }
 })();
 
 // If saved progress didn't load, nothing may be saved (it would overwrite the real progress).
