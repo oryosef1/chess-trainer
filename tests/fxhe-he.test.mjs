@@ -7,9 +7,9 @@ globalThis.document = { documentElement: { classList: { toggle() {} } }, addEven
 const { mask, setNames, hasHebrew } = await import('../js/i18n.js');
 const { HE_FXHE } = await import('../js/i18n-he-fxhe.js');
 
-const ph = s => (s.match(/⟦\d+⟧/g) || []).sort().join();
+const { keepsPlaceholders } = await import('./he-ph.mjs');
 test('every Hebrew string keeps the placeholders of its key and has Hebrew letters', () => {
-  for (const [k, v] of Object.entries(HE_FXHE)) { assert.equal(ph(v), ph(k), k); assert.match(v, /[֐-׿]/, k); }
+  for (const [k, v] of Object.entries(HE_FXHE)) { assert.ok(keepsPlaceholders(k, v), k); assert.match(v, /[֐-׿]/, k); }
 });
 test('opponent names and short dates are placeholders', () => {
   setNames(['Mirnuiy', 'Anand_mini', 'abdol1963']);
@@ -47,7 +47,7 @@ test('the sentences the hunters found in English have Hebrew', () => {
 const { HE_BINI } = await import('../js/i18n-he-bini.js');
 const { HE } = await import('../js/i18n-he.js');
 test('Bini: every Hebrew string keeps the placeholders of its key', () => {
-  for (const [k, v] of Object.entries(HE_BINI)) { assert.equal(ph(v), ph(k), k); assert.match(v, /[֐-׿]/, k); }
+  for (const [k, v] of Object.entries(HE_BINI)) { assert.ok(keepsPlaceholders(k, v), k); assert.match(v, /[֐-׿]/, k); }
 });
 test("Bini's White tree is fully translated: names, reasons, quizzes, plans and the tree texts", async () => {
   const { WPIECES, WORDER } = await import('../js/white.js');
@@ -64,4 +64,42 @@ test("Bini's White tree is fully translated: names, reasons, quizzes, plans and 
   for (const s of [R.white.name, R.white.sub, R.d.name, R.d.sub, R.caro.name, R.caro.sub]) need(s);
   assert.deepEqual([...new Set(miss)], []);
   void HE;
+});
+
+// ---- Hebrew review 2 (2026-12-17): grammar and one term per concept in every dictionary (js/i18n-he*.js) ----
+const { readdirSync } = await import('node:fs');
+const { ones } = await import('./he-ph.mjs');
+const ALL = [];   // [file, key, Hebrew] for every entry of every dictionary, the ones a later dictionary overrides included
+for (const f of readdirSync(new URL('../js/', import.meta.url)).filter(f => /^i18n-he(-.+)?\.js$/.test(f)).sort()) {
+  const m = await import(`../js/${f}`);
+  for (const D of Object.values(m)) if (D && typeof D === 'object') for (const [k, v] of Object.entries(D)) if (typeof v === 'string') ALL.push([f, k, v]);
+}
+const offenders = re => ALL.filter(([, , v]) => re.test(v)).map(([f, k, v]) => `${f}: ${k.slice(0, 60)} => ${v.slice(0, 90)}`);
+test('a piece placeholder never takes a Hebrew ending ("ה⟦0⟧ים" shows "הרגליים"): the plural is written out', () => {
+  // a maqaf after a placeholder joins two moves ("⟦0⟧־⟦1⟧", b2־b4) and is not an ending
+  assert.ok(ALL.length > 5000, `only ${ALL.length} entries read`);
+  assert.deepEqual(offenders(/⟦\d+⟧(?!־)[֐-׿]/), []);
+});
+test('a square never stands before its piece ("הd4 רגלי"): the piece comes first, then ב־ and the square', () => {
+  assert.deepEqual(offenders(/(?:^|[^⟧])ה⟦\d+⟧ ⟦\d+⟧|ברגל ה⟦/), []);
+});
+test('one word per concept: pin is ריתוק (not הצמדה, נעיצה or כבילה), file is טור (not עמודה), blunder is טעות גסה, a discovered attack is התקפה נגלית', () => {
+  assert.deepEqual(offenders(/הצמד|מצמיד|נעיצ|נעוצ|נעוץ|נועץ|לנעוץ|מוצמד|כביל|כבול/), [], 'pin');
+  assert.deepEqual(offenders(/עמוד(?:ה|ת|ות)(?![א-ת])/), [], 'file');
+  assert.deepEqual(offenders(/טעות חמורה|טעויות חמורות/), [], 'blunder');
+  assert.deepEqual(offenders(/מגול/), [], 'discovered attack');
+});
+test('the position states read the same in the review card and the truth line', () => {
+  assert.deepEqual(offenders(/עדיפה קצת|עדיף קצת|קצת פחות טובה|פחות טובה בבירור|שווה בערך|בערך שוויון|בערך שקול/), []);
+});
+test('a number the English says is one is written as a word ("שעה אחת", not "שעה 1")', () => {
+  const bad = ALL.filter(([, k, v]) => ones(k).some(p => v.includes(p)) || (ones(k).length && !/אחד|אחת/.test(v))).map(([f, k, v]) => `${f}: ${k} => ${v}`);
+  assert.deepEqual(bad, []);
+});
+test('a sentence about any piece reads right for the queen too (feminine)', async () => {
+  const { unmaskHe } = await import('../js/i18n.js');
+  for (const k of ["Your ⟦0⟧ on ⟦1⟧ was already under attack, and ⟦2⟧ didn't deal with it.", 'Your ⟦0⟧ on ⟦1⟧ is now safe: taking it no longer wins anything.']) {
+    const he = unmaskHe(HE[k], ['queen', 'd4', 'Nf3']);
+    assert.ok(!/מלכה[^.:]*(?:היה|מותקף|בטוח|אותו)/.test(he), he);
+  }
 });

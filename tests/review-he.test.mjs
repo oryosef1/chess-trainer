@@ -8,7 +8,7 @@ const { HE } = await import('../js/i18n-he.js');
 const { HE_REVIEW } = await import('../js/i18n-he-review.js');
 const { allSamples, T, LABEL_EN } = await import('../js/reviewtext.js');
 
-const ph = s => (s.match(/⟦\d+⟧/g) || []).sort().join();
+const { keepsPlaceholders } = await import('./he-ph.mjs');
 
 test('every sentence of the game review has Hebrew', () => {
   const miss = []; let n = 0;
@@ -18,7 +18,7 @@ test('every sentence of the game review has Hebrew', () => {
 test('Hebrew keeps the placeholders of its English key, has Hebrew letters, and every key is used', () => {
   const used = new Set(allSamples().map(s => mask(s).t));
   for (const [k, v] of Object.entries(HE_REVIEW)) {
-    assert.equal(ph(v), ph(k), k); assert.match(v, /[֐-׿]/, k);
+    assert.ok(keepsPlaceholders(k, v), k); assert.match(v, /[֐-׿]/, k);
     assert.ok(used.has(k), 'unused key ' + k);
   }
 });

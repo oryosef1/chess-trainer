@@ -34,7 +34,7 @@ const DICT = {
   'Positional play': 'משחק עמדתי', 'Pawn structure': 'מבנה רגלים', 'King and pawn': 'מלך ורגלי', 'Rook endings': 'סיומי צריחים',
   'Other endings': 'סיומים אחרים', 'Basic mates': 'מטים בסיסיים',
 };
-const SAN = /\b(?:O-O(?:-O)?|[KQRBN][a-h]?[1-8]?x?[a-h][1-8](?:=[QRBN])?[+#]?|[a-h]x[a-h][1-8](?:=[QRBN])?[+#]?|[a-h][1-8](?:=[QRBN])?[+#]?)/g;
+const SAN = /\b(?:O-O(?:-O)?[+#]?|[KQRBN][a-h]?[1-8]?x?[a-h][1-8](?:=[QRBN])?[+#]?|[a-h]x[a-h][1-8](?:=[QRBN])?[+#]?|[a-h][1-8](?:=[QRBN])?[+#]?)/g;
 const SKIP = '.board, .moves, .linemoves, #seq, #pmoves, #lm, svg, textarea, input, script, style, [data-notr], #lines';
 let lang = 'en', sample = null, cache = {}, queue = new Map(), timer = null, busy = false;
 const orig = new WeakMap();
@@ -47,7 +47,8 @@ const save = () => { try { const ks = Object.keys(cache); if (ks.length > 8000) 
 // a whole run of moves ("Nf3 Nc6 Bb5") is one placeholder, and piece names are placeholders too,
 // so one translated sentence fits every game: "your ⟦1⟧ on ⟦2⟧" -> "ה⟦1⟧ שלך ב־⟦2⟧"
 const PIECE_HE = { king: 'מלך', queen: 'מלכה', rook: 'צריח', bishop: 'רץ', knight: 'פרש', pawn: 'רגלי' };
-const MV = `(?:\\d+\\.+\\s*)?(?:${SAN.source})`;
+// a black move written "...Nf6" (or "…Nf6") keeps its dots: they go into the left-to-right isolate with the move, or right-to-left text shows "Nf6..."
+const MV = `(?:\\d+\\.+\\s*|\\.\\.\\.|…)?(?:${SAN.source})`;
 // a short date ("Dec 15", "15 Dec") is one placeholder, so "Against ⟦0⟧, ⟦1⟧" is one sentence for every game; in Hebrew it is written the Hebrew way
 const MON = 'Jan(?:uary)?|Feb(?:ruary)?|Mar(?:ch)?|Apr(?:il)?|May|June?|July?|Aug(?:ust)?|Sep(?:t(?:ember)?)?|Oct(?:ober)?|Nov(?:ember)?|Dec(?:ember)?';
 const DATE = `\\b(?:(?:${MON})\\.?\\s+\\d{1,2}|\\d{1,2}\\s+(?:${MON}))\\b`;
@@ -65,8 +66,15 @@ export function setNames(list) {
 }
 const tokRe = () => new RegExp(`${namesRe}${DATE}|${MV}(?:\\s+${MV})*|\\b(?:king|queen|rook|bishop|knight|pawn)\\b(?![\\w'’])|\\d+(?:[.:]\\d+)?%?`, 'g');
 let TOK = tokRe();
-export function mask(s) { const keep = []; const t = s.replace(TOK, m => `⟦${keep.push(m) - 1}⟧`); return { t, keep }; }
-const unmask = (t, keep) => t.replace(/⟦(\d+)⟧/g, (_, i) => { const k = keep[+i]; if (k == null) return ''; if (lang !== 'he') return k; if (PIECE_HE[k]) return PIECE_HE[k]; const d = heDate(k); if (d) return d; return /[A-Za-z]/.test(k) ? `\u2066${k}\u2069` : k; });
+// the dots of "...Nf6" stay in the key's text ("Prepares ...⟦0⟧."), so every key still matches, and are kept with the move as well;
+// unmasking writes them once, inside the isolate, whether or not the Hebrew string has them before the placeholder
+const DOTS = /^(?:\.\.\.|…)/;
+export function mask(s) { const keep = []; const t = s.replace(TOK, m => `${(DOTS.exec(m) || [''])[0]}⟦${keep.push(m) - 1}⟧`); return { t, keep }; }
+const heOf = k => { if (PIECE_HE[k]) return PIECE_HE[k]; const d = heDate(k); if (d) return d; return /[A-Za-z]/.test(k) ? `\u2066${k}\u2069` : k; };
+const fill = (t, keep, show) => t.replace(/(\.\.\.|…)?⟦(\d+)⟧/g, (_, d = '', i) => { const k = keep[+i]; if (k == null) return d; return (DOTS.test(k) ? '' : d) + show(k); });
+// the Hebrew string with its moves, squares, pieces, names and dates put back (moves isolated left-to-right, pieces and dates in Hebrew)
+export const unmaskHe = (t, keep) => fill(t, keep, heOf);
+const unmask = (t, keep) => fill(t, keep, lang === 'he' ? heOf : k => k);
 const latin = s => /[A-Za-z]{2}/.test(s) && !/[֐-׿]/.test(s);
 // a signed number ("+4", "−56") is one left-to-right unit: in right-to-left text the sign would otherwise land after its number
 export const isolateSigns = v => v.replace(/(^|[^\w\u2066])([+−](?=\d)[\d.,:]*%?)/g, '$1\u2066$2\u2069');
