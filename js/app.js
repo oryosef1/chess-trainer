@@ -664,7 +664,7 @@ function vToday() {
   const blockRows = PLAN.blocks.filter(b => b.minutes > 0).map(b => {
     const I = PLAN_INFO[b.id], secs = secsOf(b.id), items = (dl.blockItems || {})[b.id] || 0;
     // only what is planned is listed: an entry that got no time today shows as "tomorrow" in the count
-    const n = id => { const e = b.entries.find(x => x.id === id); return e && e.planned > 0 ? e.n : 0; };
+    const n = id => { const e = b.entries.find(x => x.id === id); return e && e.planned > 0 ? e.planned : 0; };   // the planned count: the queue is longer than today's time (the rest is in +N tomorrow)
     const opn = id => { const e = b.entries.find(x => x.id === id); return !!e && e.open && e.minutes >= 5; };
     const sub = [];
     if (b.id === 'games' && n('loss')) sub.push(chip(`Review your last loss <span data-notr>· ${esc(unrev.opp)}</span>`, 'urg'));
@@ -673,8 +673,8 @@ function vToday() {
     if (b.id === 'calc') { if (n('calc')) sub.push(chip(`Calculation due: ${n('calc')}`)); if (n('bc')) sub.push(chip(`Is it safe?: ${n('bc')}`)); if (n('bclesson')) sub.push(chip(T.lessonRow)); if (n('bcnew')) sub.push(chip(T.newRow(n('bcnew')))); if (n('swaplesson')) sub.push(chip(ST.lessonRow)); if (n('swap')) sub.push(chip(ST.dueRow(n('swap')))); if (n('swapnew')) sub.push(chip(ST.newRow(n('swapnew')))); if (opn('calcnew')) sub.push(chip('Long puzzles')); }
     if (b.id === 'tactics') { if (n('missed')) sub.push(chip(`Missed puzzles: ${n('missed')}`)); else if (!pd && (dl.missedRev || 0) > 0) sub.push(chip('Missed puzzles: done')); if (n('weak')) sub.push(chip(`Weak-spot puzzles: ${n('weak')}`)); if (opn('rating')) sub.push(chip('Puzzles at your level')); }
     if (b.id === 'games') { if (n('convlesson')) sub.push(chip(CT.lessonRow)); if (n('pun')) sub.push(chip(CT.drillDdue(n('pun')))); if (n('punnew')) sub.push(chip(CT.drillDnew(n('punnew')))); if (n('games')) sub.push(chip(`Games to review: ${n('games')}`)); if (n('pos')) sub.push(chip(`Missed positions: ${n('pos')}`)); if (n('reply')) sub.push(chip(`Find his reply: ${n('reply')}`)); }
-    if (b.id === 'lesson') sub.push(lsD.length ? chip(`Lessons due: ${lsD.length}`) : chip(`New lesson: <span>${esc(lsPick.name)}</span>`));
-    if (b.id === 'endgames') sub.push(egD.length ? chip(`Endgames due: ${egD.length}`) : chip(`New endgame: <span>${esc(egPick.name)}</span>`));
+    if (b.id === 'lesson') sub.push(lsD.length ? chip(`Lessons due: ${Math.max(1, n('lesson'))}`) : chip(`New lesson: <span>${esc(lsPick.name)}</span>`));
+    if (b.id === 'endgames') sub.push(egD.length ? chip(`Endgames due: ${Math.max(1, n('eg'))}`) : chip(`New endgame: <span>${esc(egPick.name)}</span>`));
     if (b.id === 'play' && opn('coach')) sub.push(chip('A game against the coach, exam mode'));
     const rawLeft = b.entries.reduce((a, e) => a + (e.open ? 0 : e.n), 0);
     const actionable = b.entries.some(e => e.open || e.planned > 0);
@@ -682,7 +682,8 @@ function vToday() {
     const prog = [];
     if (secs >= 30 || items) prog.push(chip(`Done: ${items} of ${items + rawLeft}`));
     if (secs >= 30) prog.push(chip(`${Math.max(1, Math.round(secs / 60))} min done`));
-    if (b.overflow) prog.push(chip(`+${b.overflow} tomorrow`, 'over'));
+    const over = b.entries.reduce((a, e) => a + (e.planned > 0 ? e.over : 0), 0);   // only what has a chip on the row: a row with no time today is not counted
+    if (over) prog.push(chip(`+${over} tomorrow`, 'over'));
     const hasMust = b.entries.some(e => e.must && e.planned > 0);
     return { blk: b.id, short: I.t, g: I.g, must: hasMust, urgent: b.entries.some(e => e.urgent && e.n > 0), sub, prog, minutes: b.minutes, secs, done, more, wait: false,
       why: hasMust ? 'A weak spot from your recent games comes first.' : b.id === 'games' && unrev ? 'Review your last loss first, while you remember it.' : I.why };

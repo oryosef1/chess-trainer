@@ -52,6 +52,30 @@ export async function flow({ url, browser }) {
     }
   }
 
+  // T4, T6: Today's counts are what is planned, "+N tomorrow" counts only rows with a chip; the last-loss review is on the 1- and 2-hour days
+  if ((on('T4') || on('T6')) && backup) {
+    await go(page, 'today', 1500);
+    const rows = () => page.evaluate(() => [...document.querySelectorAll('.plancard .list.plan > .item')].map(r => ({ blk: r.dataset.blk || '', text: r.innerText.replace(/\s+/g, ' ').trim(), chips: [...r.querySelectorAll('.sub > span')].map(c => c.textContent.trim()), over: r.querySelector('.over')?.textContent || '' })));
+    const pl = () => page.evaluate(() => __ct.lastPlan.blocks.map(b => ({ id: b.id, entries: b.entries.map(e => ({ id: e.id, n: e.n, planned: e.planned, over: e.over })) })));
+    for (const h of [5, 1, 2]) {
+      await page.click(`#hrs button[data-v="${h}"]`); await sleep(700);
+      const R = await rows(), P = await pl();
+      if (h === 5) {
+        const g = R.find(r => r.blk === 'games'), pg = P.find(b => b.id === 'games').entries.find(e => e.id === 'games'), c = g && g.chips.find(x => /^Games to review: \d+/.test(x));
+        check('T4: Games to review shows the planned count', !c || Number(c.match(/\d+/)[0]) === pg.planned, JSON.stringify([c, pg]));
+        const l = R.find(r => r.blk === 'lesson'), pe = P.find(b => b.id === 'lesson').entries[0], lc = l && l.chips.find(x => /^Lessons due: \d+/.test(x));
+        check('T4: Lessons due shows the planned count', !lc || Number(lc.match(/\d+/)[0]) === Math.max(1, pe.planned), JSON.stringify([lc, pe]));
+        for (const b of P) { const row = R.find(r => r.blk === b.id); if (!row) continue; const want = b.entries.reduce((a, e) => a + (e.planned > 0 ? e.over : 0), 0), got = Number((row.over.match(/\d+/) || [0])[0]);
+          check(`T4: ${b.id}: "+N tomorrow" counts only the rows with a chip (${want})`, got === want, row.over); }
+      } else {
+        const g = R.find(r => r.blk === 'games');
+        check(`T6 ${h} h: the last-loss review is in Your games`, !!g && g.chips.some(x => /^Review your last loss/.test(x)), JSON.stringify(g));
+        const rated = R.find(r => /Rated games/.test(r.text));
+        check(`T6 ${h} h: rated games wait for it`, !!rated && /after/i.test(rated.text), rated && rated.text);
+      }
+    }
+  }
+
   // T2: the top-bar back after a Back does not close the app (deep link, ‹, phone Back, ‹ again)
   if (on('T2')) {
     for (const first of ['settings', 'week']) {
