@@ -5612,7 +5612,7 @@ async function vLesson(id) {
 }
 
 /* ---- step-by-step lessons (courses.js): show on the board, then you find the move or pick the idea ---- */
-function vCourse(L, i = 0, score = { first: 0, asked: 0 }) {
+function vCourse(L, i = 0, score = { by: {} }) {
   const st = L.steps[i]; if (!st) return courseFinish(L, score);
   if (window.__ct) window.__ct.step = st;
   const n = L.steps.length;
@@ -5630,9 +5630,10 @@ function vCourse(L, i = 0, score = { first: 0, asked: 0 }) {
   $('#cnext').onclick = () => vCourse(L, i + 1, score);
   if (st.t === 'pick') {
     let first = true;
+  const rec = f => { if (!score.by[i]) score.by[i] = { f }; };   // a step is scored once, by its first try, however often you come back to it
     for (const b of view.querySelectorAll('#qopts [data-k]')) b.onclick = () => {
       const o = st.options[+b.dataset.k];
-      if (first) { score.asked++; if (o.ok) score.first++; first = false; }
+      if (first) { rec(o.ok ? 1 : 0); first = false; }
       b.classList.add(o.ok ? 'right' : 'wrong'); o.ok ? sfx.good() : sfx.bad(); buzz(o.ok ? 30 : 80);
       { const w = [].concat(o.why); $('#why').innerHTML = `<div class="helpbox ${o.ok ? '' : 'warn'}"><p><b>${o.ok ? 'Right.' : 'Not quite.'}</b> ${esc(w[0])}</p>${w.slice(1).map(t => `<p>${esc(t)}</p>`).join('')}</div>`; }
       if (o.san && board) { board.clearArrows && board.clearArrows(); const c = new Chess(st.fen); try { const mv = c.move(o.san); board.arrow(mv.from + mv.to, o.ok ? 'good' : 'bad'); } catch (e) { /* not a move */ } }
@@ -5648,34 +5649,36 @@ function vCourse(L, i = 0, score = { first: 0, asked: 0 }) {
     for (const m of st.moves) { const mv = c.move(m); ucis.push(mv.from + mv.to + (mv.promotion || '')); }
     boardDemo($('#demo'), { start: st.fen, moves: ucis, me, notes: st.notes, marks: st.marks })(0);
   }
-  let tries = 0;
+  let tries = 0, hinted = false;
   async function onMove(uci) {
     const c = new Chess(st.fen); let mv;
     try { mv = c.move({ from: uci.slice(0, 2), to: uci.slice(2, 4), promotion: uci[4] || 'q' }); } catch (e) { return; }
     board.disable();
     if (st.accept.includes(mv.san)) {
-      if (!tries) score.first++;
-      score.asked += tries ? 0 : 1;
+      rec(tries ? 0 : 1);
       sfx.good(); buzz(30); await board.play(uci, false);
       $('#msg').className = 'msg ok'; $('#msg').textContent = `${mv.san}: right.`;
       $('#why').innerHTML = `<div class="helpbox">${[].concat(st.why).map(t => `<p>${esc(t)}</p>`).join('')}</div>`;
       $('#cnext').disabled = false; if ($('#chint')) $('#chint').disabled = true; showBelowBoard($('#why'));
       return;
     }
-    if (!tries) score.asked++;
+    rec(0);
     tries++; sfx.bad(); buzz(80);
     $('#msg').className = 'msg bad';
     $('#msg').textContent = (st.wrong && st.wrong[mv.san]) || `${mv.san} is not it. Look again.`;
-    if (tries >= 2) { const a = new Chess(st.fen).move(st.accept[0]); board.arrow(a.from + a.to, 'good'); $('#msg').textContent += ` The move is ${st.accept[0]} (green arrow).`; }
-    await board.set(st.fen, false); paint(); board.enable(me);
+    if (tries >= 2) $('#msg').textContent += ` The move is ${st.accept[0]} (green arrow).`;
+    await board.set(st.fen, false); paint();   // set() clears the arrows and marks, so the green arrow and the hint squares go on after it
+    if (tries >= 2) { const a = new Chess(st.fen).move(st.accept[0]); board.arrow(a.from + a.to, 'good'); }
+    if (hinted) for (const q of st.hintSq || []) board.mark(q, 'hint');
+    board.enable(me);
   }
   if (st.t === 'find') {
     board.enable(me);
-    $('#chint').onclick = () => { if (st.hint) { $('#why').innerHTML = `<div class="helpbox"><p>${esc(st.hint)}</p></div>`; } for (const q of st.hintSq || []) board.mark(q, 'hint'); tries = Math.max(tries, 1); };
+    $('#chint').onclick = () => { if (st.hint) { $('#why').innerHTML = `<div class="helpbox"><p>${esc(st.hint)}</p></div>`; } for (const q of st.hintSq || []) board.mark(q, 'hint'); hinted = true; rec(0); tries = Math.max(tries, 1); };
   }
 }
 function courseFinish(L, score) {
-  const total = score.asked || 1, right = score.first;
+  const steps = Object.values(score.by), total = steps.length || 1, right = steps.reduce((n, x) => n + x.f, 0);
   lessonFinish(L, right, total, '');
 }
 function lessonSession(L, skipId) {
