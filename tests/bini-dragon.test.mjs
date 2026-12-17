@@ -21,12 +21,14 @@ const hisMoves = m => { const a = m.split(' '); return [HIS_TRUNK, a[8], 'Nc6', 
 const plyOf = (reg, id, P) => reg.cards.get(id).pieces.find(x => x.P.id === P.id).ply;
 
 test("Or's tree is exactly what it was: the same pieces, the same order, untouched by building Bini's", () => {
-  // the fingerprint of DRPIECES and DRORDER at bcd0f39 (before Bini's tree existed): change it only when Or's own tree is meant to change
+  // the fingerprint of DRPIECES and DRORDER at bcd0f39 (before Bini's tree existed): change it only when Or's own tree is meant to change.
+  // Changed on purpose 2026-12-18 (line ends, docs/notes/2026-12-18-line-ends.md): ad-f3-bc4 goes on through 12.Nxc6 dxc6 13.Nxe7+,
+  // and the plans of ad-2bc4 and ad-2f4 name White's checks.
   const sha = x => createHash('sha256').update(JSON.stringify(x)).digest('hex');
   const before = JSON.stringify([DRPIECES, DRORDER]);
   const again = binisDragon(DRPIECES); binisOrder(DRORDER, again);
   assert.equal(JSON.stringify([DRPIECES, DRORDER]), before, 'building Bini\'s tree changes nothing of Or\'s');
-  assert.equal(sha([DRPIECES, DRORDER]), 'eb6c9d4fb3b2a97bc25e4016019f05100ec8d95f5b108f440c7acfe8415c7332', "Or's Dragon changed");
+  assert.equal(sha([DRPIECES, DRORDER]), '73ca731a7f8507044c502916fd2c0c488a7adcf4d869a74a7b30b7cbd5e4e039', "Or's Dragon changed");
   assert.equal(or.get('ad-nf3').moves, 'e4 c5 Nf3 Nc6'); assert.equal(or.get('ad-trunk').moves, OR_TRUNK);
   for (const P of BINI_DRPIECES) if (or.get(P.id) && P.moves !== or.get(P.id).moves) assert.notEqual(P, or.get(P.id), `${P.id}: Bini's copy is a new object`);
   assert.deepEqual(JSON.parse(JSON.stringify(binisDragon(DRPIECES))), JSON.parse(JSON.stringify(BINI_DRPIECES)), 'the transform is pure: the same input gives the same tree');

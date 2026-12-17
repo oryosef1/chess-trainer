@@ -1,13 +1,17 @@
 """Check an opening tree: structure, legal moves, quiz answers, and (with --sf) Stockfish on every taught move,
 every wrong quiz option and every line end.
-  ~/chess-trainer-tools/.venv/bin/python tools/check.py js/caro.js PIECES b [--sf] [--depth 18] [--only id1,id2]
+  ~/chess-trainer-tools/.venv/bin/python tools/check.py js/caro.js PIECES b [--sf] [--depth 18] [--only id1,id2] [--ends]
+--ends adds the line-end check (tools/check_line_ends.py, depth 22 or --depth if deeper): a line that stops right before the
+opponent's forcing reply (a capture or check that changes material, swings the eval or is the natural move) is a WARN unless
+another piece of the tree plays that reply, or the plan text or the why of your last move names it; when the reply wins material
+from you, only more moves (through the reply to a quiet position) clear it.
 Exit code 1 on any ERROR. WARN lines are for a human to judge."""
 import sys, json, subprocess, argparse, chess, chess.engine
 sys.stdout.reconfigure(line_buffering=True)  # print as it goes, also when run in the background
 ap = argparse.ArgumentParser()
 ap.add_argument('file'); ap.add_argument('export'); ap.add_argument('side', choices=['w', 'b'])
 ap.add_argument('--sf', action='store_true'); ap.add_argument('--depth', type=int, default=18)
-ap.add_argument('--only', default=''); ap.add_argument('--loss-warn', type=float, default=0.6); ap.add_argument('--loss-err', type=float, default=1.3)
+ap.add_argument('--only', default=''); ap.add_argument('--ends', action='store_true'); ap.add_argument('--loss-warn', type=float, default=0.6); ap.add_argument('--loss-err', type=float, default=1.3)
 a = ap.parse_args()
 pieces = json.loads(subprocess.check_output(['node', 'tools/dump.mjs', a.file, a.export]))
 me = chess.WHITE if a.side == 'w' else chess.BLACK
@@ -108,6 +112,24 @@ for p in pieces:
         msg = f'line end {ve:+.2f} for you'
         if ve < -1.0: W(pid, msg)
         else: print(f'  ok {pid}: {msg}')
+if a.ends:
+    import os; sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+    import check_line_ends as LE
+    S = LE.Searcher(depth=max(a.depth, 22), eng=eng)
+    nflag = ntold = 0
+    for p, r, fl, shown in LE.check_tree(pieces, a.side, S, only=only, log=None):
+        pid = p['id']
+        if 'skip' in r: print(f'  -- {pid}: line end not checked: {r["skip"]}'); continue
+        if shown: print(f'  ok {pid}: line end: his {r["best"]} is shown in {", ".join(shown)}'); continue
+        if not fl: print(f'  ok {pid}: line end: his best {r["best"]} {"(quiet)" if not r.get("forcing") else "is forcing but changes nothing"}'); continue
+        nflag += 1
+        what = f'line end {r["e0"]:+.2f}, his {r["best"]} is forcing ({"+".join(fl)}): {r["line"]}; material {r["dmat"]:+d} for you by ply {r["mat_ply"]}, swing {r["swing"]:.2f}'
+        v = LE.verdict(r, fl)
+        if v == 'told': ntold += 1; print(f'  ok {pid}: {what} (the plan text or your last why names {r["best"]})')
+        elif v == 'extend': W(pid, what + ' (it wins material from you: extend the line through it to a quiet position)')
+        else: W(pid, what + ' (extend the line, or name the reply and your answer in the plan text)')
+    S.close()
+    print(f'line ends: {nflag} pieces stop before a forcing reply, {ntold} of them told by the plan text, {nflag - ntold} warned')
 if eng: eng.quit()
 print(f'{len(pieces)} pieces, {errs} errors, {warns} warnings')
 sys.exit(1 if errs else 0)

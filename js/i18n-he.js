@@ -29,6 +29,7 @@ import { HE_RANK } from './i18n-he-rank.js';
 import { HE_FACTS } from './i18n-he-facts.js';
 import { HE_SPAR } from './i18n-he-spar.js';
 import { HE_FIXUX } from './i18n-he-fixux.js';
+import { HE_ENDS } from './i18n-he-ends.js';
 // Hebrew for the game-review explanations, translated once and kept here (no translation service needed).
 // Keys are the English sentences with moves, numbers and piece names replaced by ⟦n⟧ (see mask() in i18n.js).
 const S = {
@@ -126,6 +127,7 @@ Object.assign(S, HE_LESSONS, HE_CARO, HE_DTREE, HE_WHITE, HE_DRAGON, HE_CARO2, H
 Object.assign(S, HE_TRUTH);
 Object.assign(S, HE_FIXUX); // the UX fixes of 2026-12-17 (the break banner on Today)
 Object.assign(S, HE_FACTS); // the content review fixes (js/trade.js and the coach's absolute words): after the older files, so a corrected sentence wins
+Object.assign(S, HE_ENDS); // the line-end extensions of the opening trees (2026-12-18)
 // opening tree names, subtitles and counts (Openings and Me pages)
 Object.assign(S, {
   'Caro-Kann': 'קארו-קאן', 'Accelerated Dragon': 'הדרקון המואץ', 'Grünfeld': 'גרינפלד',
