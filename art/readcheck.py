@@ -20,8 +20,8 @@ Lightness is CIE L* (0-100); colour distance is CIE76 delta E.
    footprint; the board image's outer FRAME px are its frame, not a square): L* minus its 2 px blur
    (fine lines: cracks, veins, seams) and its 2 px blur minus its 8 px blur (glows); per square, the
    98th percentile of the larger; the worst square.
-4. overlays: delta E between a square and the same square under the last-move tint (the default and
-   the set's own), a move dot and the green and orange arrows; the weaker square colour.
+4. overlays (the last-move tint, dots, arrows): no longer here. Since the board marks became each set's
+   own (css: [data-marks=<id>]), tools/markcheck.mjs checks them against every board (tests/marks.test.mjs).
 
 The floors and the ceiling (FLOOR) come from the sets that read well (Club Night, Study, Marble),
 measured before this check existed:
@@ -30,12 +30,13 @@ measured before this check existed:
   that reads clearly at a glance (Study's weakest is 16.5); Marble's black on its green squares
   measured 5.9, its one weak spot (now darker Nero with a grey edge);
 - noise <= 12: about twice the busiest of the three (Marble's veins, 5.6);
-- overlays: tints >= 13 (two thirds of Club's own tint, 19.8), dots >= 4 (two thirds of Marble's
-  6.4, a dark dot on dark green), arrows >= 20 (two thirds of Club's green arrow, 30.6).
 Prints a table; exits 1 if a set fails. Then a size table: each piece's ink (its alpha, summed) against
 the king's, the pawn against the bishop, and how far under the king's top the knight's ear stops
-(targets, marked "!" when missed, not failed: knight 1.10-1.20 x the king, pawn 0.82-0.88 x the
-bishop, the ear at least 10 px of a 256 px sprite under the king's top)."""
+(targets, marked "!" when missed, not failed: knight 1.10-1.17 x the king, pawn 0.82-0.88 x the
+bishop, the ear at least 3.5% of the square under the king's top), and a fit table: each piece's ink
+box as a share of the square and the feet's height above its bottom edge (targets: king 86-90% high
+x 58-62% wide (no wider: its foot would touch the file letter), pawn 64-70% x 48-55%, feet 5-7%;
+see fit.py)."""
 import base64
 import io
 import json
@@ -51,10 +52,7 @@ ROOT = Path(ARGS[0]).expanduser() if ARGS else Path.cwd()
 ONLY = ARGS[1:]
 BUILT = "--built" in sys.argv
 S = 128                                   # a square, px (the board image is 1024)
-K = round(S * 38 / 40)                    # the piece inside it, and its offset (the sprite's <image x=1 y=0.6>)
-OFF = (round(S * 1 / 40), round(S * 0.6 / 40))
-FLOOR = {"squares": 13.0, "edge": 10.0, "noise": 12.0, "tint": 13.0, "dot": 4.0, "arrow": 20.0}   # noise: a ceiling
-KIND = {"last": "tint", "last*": "tint", "dot": "dot", "good": "arrow", "warn": "arrow"}
+FLOOR = {"squares": 13.0, "edge": 10.0, "noise": 12.0}   # noise: a ceiling
 PIECES = [c + p for c in "wb" for p in "kqrbnp"]
 OWN_GEOMETRY = {"bauhaus"}               # sets that draw their own pieces: no knight-size target (Bauhaus's was 1.01 before)
 FRAME = 8                                 # px at the board image's edge: its frame (Lava's molten rim), not a square
@@ -140,55 +138,56 @@ def squares(s):
     return sq, [(i // 8 + i % 8) % 2 == 0 for i in range(64)]
 
 
-def pieces(s):
-    """pid -> (rgb, alpha) at K px inside an S px square (premultiplied resampling, as a browser does)."""
+def tiles(s):
+    """pid -> (RGBA image, (x, y, w, h) in the square's 40 units): what the app draws, from the exported
+    sprite's <image>, or with --built the builds fitted as export_app.py does (fit.py, then the grid)."""
     if BUILT:
-        imgs = {pid: built(s, pid) for pid in PIECES}
-    else:
-        svg = (ROOT / "lib" / "cm-assets" / "pieces" / f"{s['id']}.svg").read_text()
-        imgs = {pid: Image.open(io.BytesIO(base64.b64decode(data))).convert("RGBA")
-                for pid, data in re.findall(r'<g id="(\w\w)"><image [^>]*href="data:image/webp;base64,([^"]+)"', svg)}
+        sys.path.insert(0, str(ROOT / "art"))
+        from fit import params, place
+        from pixelate import PIXEL, palette, pixelate
+        raw = {pid: Image.open(ROOT / "art" / "games" / f"chess-{s['id']}" / "build" / pid / f"{pid}.png").convert("RGBA")
+               for pid in PIECES}
+        sc, sx, foot = params(raw["wk"], raw["wp"], s["id"])
+        out = {pid: place(im, sc, sx, foot) for pid, im in raw.items()}
+        if s["id"] in PIXEL:
+            pal = palette(ROOT / "art" / "themes" / f"ct-{s['id']}")
+            out = {pid: pixelate(im, round(PIXEL[s["id"]] * 40 / 38), pal) for pid, im in out.items()}
+        return {pid: (im, (0.0, 0.0, 40.0, 40.0)) for pid, im in out.items()}
+    svg = (ROOT / "lib" / "cm-assets" / "pieces" / f"{s['id']}.svg").read_text()
     out = {}
-    for pid, im in imgs.items():
-        im = im.resize((K, K), Image.NEAREST) if s["pixel"] else im.convert("RGBa").resize((K, K), Image.LANCZOS).convert("RGBA")
-        a = np.zeros((S, S))
-        rgb = np.zeros((S, S, 3))
-        x, y = OFF
-        arr = np.asarray(im, float)
-        a[y:y + K, x:x + K] = arr[..., 3] / 255
-        rgb[y:y + K, x:x + K] = arr[..., :3]
-        out[pid] = (rgb, a)
+    for pid, attrs, data in re.findall(r'<g id="(\w\w)"><image ([^>]*?)href="data:image/webp;base64,([^"]+)"', svg):
+        box = tuple(float(re.search(rf'\b{k}="([\d.]+)"', attrs).group(1)) for k in ("x", "y", "width", "height"))
+        out[pid] = (Image.open(io.BytesIO(base64.b64decode(data))).convert("RGBA"), box)
     return out
 
 
-def css_overlays(sid):
-    """The overlay colours the app draws for this set: (name, rgb, alpha) for each."""
-    base = (ROOT / "css" / "base.css").read_text()
-    var = lambda name, text=base: re.search(rf"--{name}:(#[0-9a-fA-F]+)", text).group(1)
-    s = next(x for x in SETS if x["id"] == sid)
-    lum = (_lin(hexrgba(s["light"])[0]) @ np.array([0.2126, 0.7152, 0.0722]))
-    dark = lum < 0.15                                                   # js/looks.js darkSet: light move dots
-    own = None
-    skins = (ROOT / "css" / "set-skins.css").read_text()
-    m = re.search(rf"html\[data-skin={sid}\]\{{[^}}]*?--sq-last:(#[0-9a-fA-F]+)", skins)
-    if m:
-        own = m.group(1)
-    elif (ROOT / "css" / f"look-{sid}.css").exists():                    # a look's own set: the look's tint (light mode)
-        m = re.search(r"--sq-last:light-dark\((#[0-9a-fA-F]+)", (ROOT / "css" / f"look-{sid}.css").read_text())
-        own = m and m.group(1)
-    m = re.search(rf"(?<!\] )\.cm-chessboard\[data-set={sid}\] \.markers \.marker\.mk-last\{{fill:var\(--([\w-]+)\);opacity:([\d.]+)\}}", base)
-    ov = [("last", hexrgba(var(m.group(1)))[0], float(m.group(2))) if m           # a set's own default tint (base.css)
-          else ("last", hexrgba(var("mk-last"))[0], 0.5)]                          # base.css .mk-last, opacity .5
-    if own:
-        rgb, a = hexrgba(own)
-        ov.append(("last*", rgb, a))                                    # the set's own tint, opacity 1
-    ov.append(("dot", hexrgba(var("dot-w"))[0], 0.32) if dark else ("dot", hexrgba(var("mk-dot"))[0], 0.2))
-    ov.append(("good", hexrgba(var("ar-good"))[0], 0.85))
-    ov.append(("warn", hexrgba(var("ar-warn"))[0], 0.85))
-    return ov
+def pieces(s):
+    """pid -> (rgb, alpha) of the piece in an S px square, placed as the sprite's <image> says
+    (premultiplied resampling, as a browser does; nearest for the pixel sets)."""
+    out = {}
+    for pid, (im, (x, y, w, h)) in tiles(s).items():
+        pw, ph = round(S * w / 40), round(S * h / 40)
+        im = im.resize((pw, ph), Image.NEAREST) if s["pixel"] else im.convert("RGBa").resize((pw, ph), Image.LANCZOS).convert("RGBA")
+        canvas = Image.new("RGBA", (S, S))
+        canvas.paste(im, (round(S * x / 40), round(S * y / 40)))
+        arr = np.asarray(canvas, float)
+        out[pid] = (arr[..., :3], arr[..., 3] / 255)
+    return out
 
 
-# ---- the measures --------------------------------------------------------------------------------------
+def fit_row(s):
+    """Each piece's ink box as a share of the square: {pid: (height, width)}, and the feet's height
+    above the square's bottom edge (the king's)."""
+    out, base = {}, 0.0
+    for pid, (im, (x, y, w, h)) in tiles(s).items():
+        a = np.asarray(im)[..., 3] > 127
+        ys, xs = np.nonzero(a)
+        H, W = a.shape
+        out[pid] = ((ys.max() - ys.min() + 1) / H * h / 40, (xs.max() - xs.min() + 1) / W * w / 40)
+        if pid == "wk":
+            base = 1 - (y + (ys.max() + 1) / H * h) / 40
+    return out, base
+
 
 def centre(a):
     return a[S // 4:3 * S // 4, S // 4:3 * S // 4]
@@ -240,26 +239,18 @@ def measure(s):
         v = float(np.percentile(hf[inside], 98))
         if v > worst:
             worst, where = v, "abcdefgh"[i % 8] + str(8 - i // 8)
-    over = {}
-    for name, rgb, alpha in css_overlays(s["id"]):
-        de = []
-        for want in (True, False):
-            idx = [i for i in range(64) if light[i] == want]
-            de.append(np.median([np.median(np.linalg.norm(lab(centre(sq[i]) * (1 - alpha) + rgb * alpha) - lab(centre(sq[i])), axis=-1))
-                                 for i in idx]))
-        over[name] = float(min(de))
     return {"squares": float(lit - drk), "light": float(lit), "dark": float(drk), "edge": edge, "noise": worst,
-            "noise_at": where, "over": over}
+            "noise_at": where}
 
 
 def size_row(s):
-    """Ink ratios and the knight's ear against the king's top (in 256 px sprite rows)."""
+    """Ink ratios and how far under the king's top the knight's ear stops (% of the square)."""
     pcs = pieces(s)
     ink = {pid: float(a.sum()) for pid, (_, a) in pcs.items()}
     k = (ink["wk"] + ink["bk"]) / 2
     rel = {q: (ink["w" + q] + ink["b" + q]) / 2 / k for q in "qrbnp"}
     top = lambda pid: int(np.argmax(pcs[pid][1].max(axis=1) > 0.5))
-    gap = (top("wn") - top("wk")) * 256 / K
+    gap = (top("wn") - top("wk")) / S * 100
     return rel, (ink["wp"] + ink["bp"]) / (ink["wb"] + ink["bb"]), gap
 
 
@@ -270,7 +261,6 @@ def verdict(m):
     fails += [f"edge {k}" for k, (v, _) in m["edge"].items() if v < FLOOR["edge"]]
     if m["noise"] > FLOOR["noise"]:
         fails.append("noise")
-    fails += [f"overlay {k}" for k, v in m["over"].items() if v < FLOOR[KIND[k]]]
     return fails
 
 
@@ -278,10 +268,10 @@ SETS = json.loads((ROOT / "img" / "sets" / "sets.json").read_text())
 
 
 def main():
-    print(f"floors: squares >= {FLOOR['squares']} L*, edge >= {FLOOR['edge']} L*, noise <= {FLOOR['noise']} L*; overlays (dE): "
-          f"tints >= {FLOOR['tint']}, dots >= {FLOOR['dot']}, arrows >= {FLOOR['arrow']}{'  [builds]' if BUILT else ''}")
+    print(f"floors: squares >= {FLOOR['squares']} L*, edge >= {FLOOR['edge']} L*, noise <= {FLOOR['noise']} L*"
+          f"{'  [builds]' if BUILT else ''}  (the marks: tools/markcheck.mjs)")
     head = (f"{'set':10} {'sq L/D':>11} {'dL':>5} | {'edge wL':>8} {'wD':>7} {'bL':>7} {'bD':>7} | {'noise':>9} | "
-            f"{'last':>5} {'last*':>5} {'dot':>5} {'good':>5} {'warn':>5} | verdict")
+            "verdict")
     print(head)
     print("-" * len(head))
     bad = 0
@@ -292,24 +282,32 @@ def main():
         f = verdict(m)
         bad += bool(f)
         e = m["edge"]
-        o = m["over"]
         print(f"{s['id']:10} {m['light']:5.1f}/{m['dark']:<5.1f} {m['squares']:5.1f} | "
               + " ".join(f"{e[k][0]:5.1f}{e[k][1]:>2}" for k in ("wL", "wD", "bL", "bD"))
               + f" | {m['noise']:5.1f} {m['noise_at']:>3} | "
-              + " ".join(f"{o[k]:5.1f}" if k in o else f"{'-':>5}" for k in ("last", "last*", "dot", "good", "warn"))
-              + f" | {'ok' if not f else 'FAIL: ' + ', '.join(f)}")
+              + f"{'ok' if not f else 'FAIL: ' + ', '.join(f)}")
     print(f"{bad} set(s) fail")
     print("\nsizes: ink against the king's (Q R B N P), the pawn against the bishop, the knight's ear under the king's top "
-          "(px of 256); ! = off target (N 1.10-1.20, P/B 0.82-0.88, ear >= 10)")
-    print(f"{'set':10} {'Q':>5} {'R':>5} {'B':>5} {'N':>6} {'P':>5} {'P/B':>6} {'ear':>5}")
+          "(% of the square); ! = off target (N 1.10-1.17, P/B 0.82-0.88, ear >= 3.5)")
+    print("fit: each piece's ink box in the square, height x width (%), the feet above the bottom edge; "
+          "! = off target (K 86-90 x 58-62 and no piece wider than 62: the file letters; P 64-70 x 48-55; feet 5-7)")
+    print(f"{'set':10} {'Q':>5} {'R':>5} {'B':>5} {'N':>6} {'P':>5} {'P/B':>6} {'ear':>5} | {'K':>9} {'Q':>7} {'R':>7} {'B':>7} "
+          f"{'N':>7} {'P':>9} {'feet':>5}")
     for s in SETS:
         if ONLY and s["id"] not in ONLY:
             continue
         rel, pb, gap = size_row(s)
         flag = lambda ok: " " if ok else "!"
-        n_ok = s["id"] in OWN_GEOMETRY or 1.10 <= round(rel["n"], 2) <= 1.20
+        n_ok = s["id"] in OWN_GEOMETRY or 1.10 <= round(rel["n"], 2) <= 1.17
+        box, feet = fit_row(s)
+        hw = lambda pid: (round(box[pid][0] * 100), round(box[pid][1] * 100))
+        k, p = hw("wk"), hw("wp")
+        k_ok = 86 <= k[0] <= 90 and 58 <= k[1] <= 62 and all(box[q][1] <= 0.62 for q in box)   # no piece reaches the letters
+        p_ok = 64 <= p[0] <= 70 and 48 <= p[1] <= 55
         print(f"{s['id']:10} {rel['q']:5.2f} {rel['r']:5.2f} {rel['b']:5.2f} {rel['n']:5.2f}{flag(n_ok)} "
-              f"{rel['p']:5.2f} {pb:5.2f}{flag(0.82 <= round(pb, 2) <= 0.88)} {gap:4.0f}{flag(gap >= 10)}")
+              f"{rel['p']:5.2f} {pb:5.2f}{flag(0.82 <= round(pb, 2) <= 0.88)} {gap:4.1f}{flag(gap >= 3.5)} | "
+              f"{k[0]:3d}x{k[1]:3d}{flag(k_ok)} " + " ".join(f"{hw(q)[0]:3d}x{hw(q)[1]:3d}" for q in ("wq", "wr", "wb", "wn"))
+              + f" {p[0]:3d}x{p[1]:3d}{flag(p_ok)} {feet * 100:4.1f}{flag(5 <= round(feet * 100, 1) <= 7)}")
     return 1 if bad else 0
 
 

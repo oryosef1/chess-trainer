@@ -35,7 +35,7 @@ grain = 0.0
 
 [painted.outline]
 color = "ink"
-width = [6.0, 6.0]
+width = [10.0, 10.0]        # over a cell wide: the contour survives the cut to the grid wherever it falls
 taper = 1.0
 wobble = 0.0
 inner = 0.6

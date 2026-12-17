@@ -9,7 +9,7 @@ GB = Style(
     steps=2, soft=0.0,
     shine=None, seams=False, inner=False,
     rim={"b": "gb_2"},
-    sx=1.32, sy=0.98, knight_sx=1.08,
+    sx=1.32, sy=0.98, knight_sx=1.04,
     detail=False,                        # no fine marks on a 28 px grid: the knight keeps its eye and its mane line
 )
 
