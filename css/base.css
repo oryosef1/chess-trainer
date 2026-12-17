@@ -463,6 +463,7 @@ html.rtl .rvprice{box-shadow:inset -3px 0 0 var(--acc)}
 .rvtab th,.rvtab td{padding:5px 12px;font-size:15px;text-align:center}.rvtab th:first-child,.rvtab td:first-child{text-align:start}.rvtab th{color:var(--soft);font-weight:600}
 .rvtab tr+tr td{border-top:var(--line-w) solid var(--line)}
 .rvtab .cnt{min-height:34px;min-width:44px;padding:0 10px;border-radius:99px;background:var(--tonal-2);color:var(--ink);font-size:15px}
+@media (max-width:600px){.rvtab .cnt{min-height:44px}} /* a tap target on a phone (the looks' 44px rule; e2e/looks.mjs) */
 .rvtab .zero{color:var(--soft)}
 .rvl{display:inline-flex;align-items:center;gap:8px}.rvl .lb{margin:0}
 body.session .actions #rv-next{flex:2 1 0}
