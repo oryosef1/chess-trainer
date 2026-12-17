@@ -2705,6 +2705,7 @@ function pieceRun(run, sess, done) {
     if (!sess.redo) { gradeCard(T, asks.get(k), 1); sess.slips.push({ T, P: run.P, id: asks.get(k), ply: k }); }
   };
   async function step() {
+    board.disable(); // no input while his moves and the known start play by themselves: a tap there is not a slip (enabled again below)
     await br.idle(); if (sidP !== SID) return;
     while (k <= lastAsk && !asks.has(k)) {
       paint(); await new Promise(r => setTimeout(r, moveWait())); if (sidP !== SID) return; await br.idle(); if (sidP !== SID) return;
@@ -2832,6 +2833,7 @@ function piece(P0, mode, done) {
     $('#why').innerHTML = r ? `<div class="helpbox"><p><b>${esc(heLabel(n))}${after ? '' : ' (your move)'}</b></p><p>${esc(r)}</p></div>` : '';
   };
   async function step() {
+    board.disable(); // no input while his moves and the known start play by themselves: a tap there is not a slip (enabled again below)
     // his moves play by themselves; you play your own moves (from memory: only the new ones)
     await br.idle(); if (sidP !== SID) return;
     while (k < ucis.length && (k % 2 !== mine || (round !== 'guided' && k < newFirst))) {
@@ -4242,7 +4244,7 @@ function sparSummary(sess, { again = false } = {}) {
     const M = sparMeta();
     M.log.push({ at: Date.now(), scope: sess.scope.id, fmt: sess.fmt, lines: n, clean, slips: rs.reduce((a, r) => a + r.slips.length, 0), mistakes: played.map(r => r.verdict.mistakes.length) });
     if (M.log.length > 100) M.log.splice(0, M.log.length - 100);
-    const dl = daily(); dl.spar = (dl.spar || 0) + 1; dl.sparLines = (dl.sparLines || 0) + n; dl.sparScopes = [...new Set([...(dl.sparScopes || []), sess.scope.id])];
+    const dl = daily(); dl.spar = (dl.spar || 0) + 1; dl.sparLines = (dl.sparLines || 0) + n; if (n >= sess.queue.length) dl.sparScopes = [...new Set([...(dl.sparScopes || []), sess.scope.id])]; // a must-do counts only a session played to its end (every line of its queue), not one line
     saveMeta();
   }
   const slipped = rs.filter(r => r.slips.length);
