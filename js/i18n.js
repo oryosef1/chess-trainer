@@ -58,9 +58,9 @@ const heDate = k => { const m = k.match(DATE_ONLY); if (!m) return null; const m
 let namesKey = '', namesRe = '';
 let keyWords = null; // words the Hebrew keys already use ("Maroczy Bind"): a player with such a name is left alone, or the sentences that name it would lose their Hebrew
 export function setNames(list) {
-  if (!keyWords) keyWords = new Set(Object.keys(HE).join(' ').match(/[A-Za-z][\w'’-]*/g) || []);
+  if (!keyWords) keyWords = new Set([...Object.keys(HE), ...Object.keys(DICT)].join(' ').match(/[A-Za-z][\w'’-]*/g) || []); // the word list too: a player named "Hint" leaves the Hint button alone
   const ns = [...new Set(list.map(x => String(x || '')).filter(x => x.length >= 3 && /[A-Za-z]/.test(x) && !keyWords.has(x) && !/^(?:the|you|your|him|his|white|black|today|none)$/i.test(x)))].sort((a, b) => b.length - a.length);
-  const key = ns.length + ':' + (ns[0] || '') + ':' + (ns[ns.length - 1] || '') + ':' + ns.length; if (key === namesKey) return; namesKey = key;
+  const key = ns.join('\n'); if (key === namesKey) return; namesKey = key;
   namesRe = ns.length ? `(?<![\\w-])(?:${ns.map(x => x.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|')})(?![\\w-])|` : ''; TOK = tokRe();
 }
 const tokRe = () => new RegExp(`${namesRe}${DATE}|${MV}(?:\\s+${MV})*|\\b(?:king|queen|rook|bishop|knight|pawn)\\b(?![\\w'’])|\\d+(?:[.:]\\d+)?%?`, 'g');

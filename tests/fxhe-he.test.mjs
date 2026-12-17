@@ -19,6 +19,10 @@ test('opponent names and short dates are placeholders', () => {
   assert.deepEqual(mask('Last game in the app: Mirnuiy, 15 Dec. Games you already have are skipped.').t, 'Last game in the app: ⟦0⟧, ⟦1⟧. Games you already have are skipped.');
   assert.equal(mask('Mark 5 may 5').t, 'Mark ⟦0⟧ may ⟦1⟧');
 });
+test('a player named like a word-list button (Hint, Next) is not made a placeholder', () => {
+  setNames(['Hint', 'Next', 'neilnxe']); assert.equal(mask('Hint').t, 'Hint'); assert.equal(mask('Next').t, 'Next'); assert.equal(mask('Against neilnxe').t, 'Against ⟦0⟧');
+  setNames(['aaa1', 'bbb22', 'ccc333']); setNames(['aaa1', 'xyz22', 'ccc333']); assert.equal(mask('Against xyz22').t, 'Against ⟦0⟧', 'a new middle name is picked up');
+});
 test('a name that Hebrew keys already use (Maroczy) is not made a placeholder', () => {
   setNames(['Maroczy']); assert.equal(mask('Maroczy Bind').t, 'Maroczy Bind');
 });
