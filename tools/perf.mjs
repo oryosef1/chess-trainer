@@ -56,13 +56,14 @@ for (const d of ['pc1440', 'pc3440']) TARGET[d] = Object.fromEntries(Object.entr
 
 // ---- in the page (every document, top frame only): long tasks, Today usable, navigation timing ----
 const INSTR = () => {
-  if (window.top !== window) return;
+  if (window.top !== window || location.href === 'about:blank') return;
   const P = window.__perf = { lt: [], dom: null, paint: null, usable: null };
   try { new PerformanceObserver(l => { for (const e of l.getEntries()) P.lt.push({ s: Math.round(e.startTime), d: Math.round(e.duration) }); }).observe({ type: 'longtask', buffered: true }); } catch (e) { /* none */ }
   performance.mark('__perf_sync');
   // the next frame, then the next task: what a tap needs to be answered
   const after = f => requestAnimationFrame(() => { const paint = performance.now(), ch = new MessageChannel(); ch.port1.onmessage = () => f(paint, performance.now()); ch.port2.postMessage(0); });
-  P.today = () => { const v = document.getElementById('view'); return !!v && !v.hidden && !v.querySelector('.skel') && !!v.querySelector('.pagehead h1') && !!v.querySelector('button, a.item') && /^(#today)?$/.test(location.hash); };
+  // Today with its buttons, drawn once the start has loaded everything (window.__boot '': a Today drawn earlier by background work does not count)
+  P.today = () => { const v = document.getElementById('view'); return window.__boot === '' && !!v && !v.hidden && !v.querySelector('.skel') && !!v.querySelector('.pagehead h1') && !!v.querySelector('button, a.item') && /^(#today)?$/.test(location.hash); };
   const mo = new MutationObserver(() => { if (P.dom == null && P.today()) { P.dom = performance.now(); mo.disconnect(); after((paint, t) => { P.paint = paint; P.usable = t; }); } });
   mo.observe(document, { childList: true, subtree: true });
   P.nav = (act, ready, timeout = 30000) => new Promise(res => {
@@ -103,7 +104,7 @@ const kb = b => Math.round(b / 1024);
 const CATS = ['-*', 'devtools.timeline', 'disabled-by-default-devtools.timeline', 'disabled-by-default-v8.cpu_profiler', 'blink.user_timing', 'v8.execute'];
 function analyzeTrace(file, { origin }) {
   const raw = JSON.parse(readFileSync(file, 'utf8')); const ev = raw.traceEvents || raw;
-  const marks = ev.filter(e => e.name === '__perf_sync' && e.args && e.args.data).sort((a, b) => a.ts - b.ts);
+  const marks = ev.filter(e => e.name === '__perf_sync' && e.args && e.args.data).sort((a, b) => a.ts - b.ts); // (the app's document: about:blank marks nothing)
   if (!marks.length) return { tasks: [], err: 'no sync mark' };
   const mk = marks[0], pid = mk.pid, tid = mk.tid, toMs = ts => (ts - mk.ts) / 1000 + mk.args.data.startTime;
   const prof = ev.find(e => e.name === 'Profile' && e.pid === pid && e.tid === tid);
@@ -152,6 +153,8 @@ function analyzeTrace(file, { origin }) {
 async function traced(browser, page, name, fn) {
   const file = join(OUT, name + '.trace.json');
   await browser.startTracing(page, { path: file, categories: CATS });
+  // a trace of a page already open gets its own mark (the document's clock); a new document marks itself (INSTR)
+  if (page.url() !== 'about:blank') await page.evaluate(() => performance.mark('__perf_sync')).catch(() => {});
   let r; try { r = await fn(); } finally { await browser.stopTracing(); }
   return { r, file };
 }
@@ -294,10 +297,18 @@ async function runOnce({ root, label, server, devName, runNo }) {
       server.setNet(null);
       await Promise.race([page.evaluate(() => navigator.serviceWorker && navigator.serviceWorker.ready).catch(() => null), sleep(60000)]);
       for (let i = 0; i < 240; i++) { const busy = server.log.some(e => !e.tEnd && !e.aborted), last = server.log.reduce((m, e) => Math.max(m, e.tEnd || e.t0), 0); if ((!busy && server.now() - last > 3000) || i === 239) break; await sleep(1000); }
-      R.engineBeforeWarm = await engineInfo(page);
-      server.setNet(dev.net);
       R.swControlled = await page.evaluate(() => !!(navigator.serviceWorker && navigator.serviceWorker.controller));
       await page.close();
+      // the first load is not cross-origin isolated (no service worker yet), so its engine is the one-thread build; a later start (isolated)
+      // uses the threaded one, another download: one start with the network let go fetches it (and keeps what a start keeps), as on his phone
+      ({ page, cdp, errs } = await newPage(ctx, { ...dev, cpu: 1 }));
+      await page.goto(origin + '/#today', { waitUntil: 'commit', timeout: 120000 }); await waitUsable(page).catch(() => null);
+      await Promise.race([page.evaluate(async () => { const e = await import('/js/engine.js'); await e.start(); }).catch(() => null), sleep(180000)]);
+      await sleep(26000); // the derived data is kept 20 s after the first screen (js/app.js dcKeep)
+      for (let i = 0; i < 240; i++) { const busy = server.log.some(e => !e.tEnd && !e.aborted), last = server.log.reduce((m, e) => Math.max(m, e.tEnd || e.t0), 0); if ((!busy && server.now() - last > 3000) || i === 239) break; await sleep(1000); }
+      R.engineBeforeWarm = await engineInfo(page);
+      await page.close();
+      server.setNet(dev.net);
       ({ page, cdp, errs } = await newPage(ctx, dev));
       server.mark();
       const tw = await traced(browser, page, `${label}-${devName}-${runNo}-warm`, async () => {

@@ -2,7 +2,7 @@
 // Positions are compared by posKey (placement, side to move, castling), so a transposition counts. `moves` is a list of SAN from the start position,
 // or from `startFen` when one is given. A tree is { key, name, side, P } like the app's TREES; its pieces have id, name, moves, from, why.
 import { Chess } from '../lib/chess.js';
-import { posKey, fnv } from './cards.js';
+import { posKey, fnv, walkPiece } from './cards.js';
 
 // the position keys along a line: keys[i] = the position after i moves (stops at the first illegal move)
 function path(moves, startFen) {
@@ -32,7 +32,8 @@ function indexOf(T) {
   if (ix) return ix;
   ix = new Map();
   for (const P of T.P) {
-    const m = P.moves.split(' '), keys = path(m);
+    // the positions of the piece's line: the move cards' walk (made at the start, shared prefixes replayed once), or a replay of its own
+    const m = P.moves.split(' '); let keys; try { keys = walkPiece(P).pos; } catch (e) { keys = path(m); }
     keys.forEach((k, i) => {
       let e = ix.get(k); if (!e) ix.set(k, e = { next: new Map(), at: [] });
       e.at.push({ P, i });

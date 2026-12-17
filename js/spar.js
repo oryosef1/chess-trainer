@@ -233,15 +233,16 @@ export function treeIndex(T) {
   return (T.idx = idx);
 }
 // A game's moves walked through a tree (the walk caroMatch did): -> { P, L: plies in book, who: 'me' | 'him' | 'end', book, played, short }, or null.
-export function bookWalk(T, san) {
-  const idx = treeIndex(T), mine = T.side === 'w' ? 0 : 1, c = new Chess();
+// fens: the game's positions from the start position when they are known (core.js fensOf): then its moves are not played again.
+export function bookWalk(T, san, fens = null) {
+  const idx = treeIndex(T), mine = T.side === 'w' ? 0 : 1, c = fens ? null : new Chess();
   for (let i = 0; ; i++) {
-    const e = idx.get(posKey(c));
+    const e = idx.get(fens ? (fens[i] !== undefined ? posKey(fens[i]) : null) : posKey(c));
     if (!e) return null;
     const P = e.teach.find(p => p.moves.split(' ')[i] === san[i]) || e.teach[0] || e.ends[0];
     if (i >= san.length || !e.next.size) return { P: e.ends[0] || P, L: i, who: 'end', short: e.next.size > 0 }; // short: the game ended while the line went on
     if (!e.next.has(san[i])) return { P, L: i, who: i % 2 === mine ? 'me' : 'him', book: [...e.next].join(' or '), played: san[i] };
-    try { c.move(san[i]); } catch (err) { return null; }
+    if (fens) { if (fens[i + 1] === undefined) return null; } else try { c.move(san[i]); } catch (err) { return null; }
   }
 }
 // The Measure: his own moves in book over these games (newest first). -> { n, median (his moves), leftByMe (share 0..1) } or null

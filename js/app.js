@@ -6,9 +6,9 @@ import * as TB from './tb.js';
 import { labelCounts, labelGame, labelMove, accuracy, keyMovesFound, quickPlies, QUICK_DEPTH, makeBook, LABV, OWN_BAD, TABLE, LABEL_SYM, LABEL_COLOR, keyMoments, reviewState, graphPoints, evShow, priceOfD5, openingName, LABELS, keyOrder, fixMoments, lostMiss, mistakePlies } from './review.js';
 import { monthUrls, pickNew, keyIndex, addKey, findSame, seedFresh, analyseQuick, due as syncDue, relabelInChunks, splitSaved, exportable, savePendingGame } from './sync.js';
 import { T as RT, LABEL_EN } from './reviewtext.js';
-import { weekOf, weekAt, argOfKey, keyOfArg, weekGames, roastWeek, weekRows, labelsOf, labelsReady, compactLabels, primeLabels, dateText, MIN_GAMES, MOTIF, pickMotif } from './roast.js';
+import { weekOf, weekAt, argOfKey, keyOfArg, weekGames, roastWeek, weekRows, labelsOf, labelsOfAsync, labelsReady, compactLabels, primeLabels, dateText, MIN_GAMES, MOTIF, pickMotif } from './roast.js';
 import { stat as RSTAT } from './roasttext.js';
-import { classifyGame, recheckPlies, fensOf, goodMoves, uciToSan, pvToSan, winFor, resultScore, KINDS, nullMoveFen, PIECE_NAME, pvLoss, pvGain, evalText, attacksFrom, CLSV, wantGame, threefold, captureNet, takenOf, RECHECK_RULE, creditOf, spotKey, replayLine } from './core.js';
+import { classifyGame, classifyGameAsync, setFensFrom, recheckPlies, fensOf, goodMoves, uciToSan, pvToSan, winFor, resultScore, KINDS, nullMoveFen, PIECE_NAME, pvLoss, pvGain, evalText, attacksFrom, CLSV, wantGame, threefold, captureNet, takenOf, RECHECK_RULE, creditOf, spotKey, replayLine } from './core.js';
 import { dropLine, dangerOf, winningWords, refuteOk, quizPly, otherLineWith } from './truth.js';
 import { ANAV, repairGame } from './pv.js';
 import { narrate, explain, explainBetter, lessBest, whyNotText } from './explain.js';
@@ -30,6 +30,8 @@ import * as PL from './plan.js';
 import * as SP from './spar.js';
 import { T as SPT } from './spartext.js';
 import { installKeys } from './keys.js';
+import { idleWait, slicer } from './idle.js';
+import { dcLoad, dcSave, movesSig } from './dcache.js';
 import { anaArgs, lineShown, gameLineTo, prefixTo, START as ANA_START, posOf as anaPos } from './anahere.js';
 window.__appStarted = true;
 // step-by-step lessons go right after the Fundamentals, so they come up early
@@ -60,6 +62,17 @@ const OWNER = 'oryosef2030';
 // games already analyzed offline, so a profile starts with its history
 const SEEDS = { oryosef2030: 'data/games-seed.json', 'bi-p': 'data/games-seed-bi-p.json' };
 let USER = '';
+// The seed file of a profile, requested once and taken by loadSeed: the request starts as soon as the profile is known (decideUser, before the
+// move cards are made), or at once when this device last opened a profile with a seed (its Chess.com name is kept per profile), so the
+// download runs while the sign-in check and the saved games load.
+let seedReq = null;
+function seedFetch(u) {
+  if (seedReq && seedReq.u === u) return seedReq.p;
+  const p = fetch(SEEDS[u]).then(r => r.json());
+  seedReq = { u, p }; p.catch(() => { if (seedReq && seedReq.p === p) seedReq = null; });
+  return p;
+}
+try { const u = localStorage.getItem('ccUser:' + store.currentProfile()); if (u && SEEDS[u]) seedFetch(u).catch(() => {}); } catch (e) { /* no storage */ }
 // Opening repertoires that exist, by Chess.com username. Other profiles have none until one is built for them.
 const REP_OWNERS = [OWNER, 'bi-p'];
 // which games come in: 'rapid' (10 minutes and more) or 'blitz' (rapid and blitz from 3 minutes; never bullet). Import and the background sync both go through parsePgn.
@@ -247,8 +260,9 @@ const moveSound = mv => (mv && /[+#]/.test(mv.san || '') ? sfx.check : mv && mv.
 /* ---------------- loading ---------------- */
 // Bump when core.js classification changes, so stored results get recomputed.
 async function load() {
-  // the stored games and the saved progress load at the same time
+  // the stored games and the saved progress load at the same time (and the list of profiles with them: the start waits for it after)
   const mode = await store.open();
+  S.profilesP = store.loadProfiles();
   if (mode === 'db') await loadSaved();
   if (!S.loadError) await decideUser();
 }
@@ -259,12 +273,14 @@ async function decideUser() {
   USER = (m.ccUser || (mode !== 'db' || old ? OWNER : '')).toLowerCase();
   if (USER) try { localStorage.setItem('ccUser:' + store.currentProfile(), USER); } catch (e) { /* no storage */ }
   if (mode === 'db' && USER && !m.ccUser && !S.loadError) { S.meta.ccUser = USER; saveMeta(); }
+  if (SEEDS[USER] && !S.seedCount) seedFetch(USER).catch(() => {}); // downloads while the move cards are made
   applyRep(); ensureCards();
   if (SEEDS[USER] && !S.seedCount) await loadSeed();
   S.games.sort((a, b) => b.end - a.end);
 }
 async function loadSeed() {
-  const seed = await (await fetch(SEEDS[USER])).json();
+  const p = seedFetch(USER); seedReq = null; // taken: its games become the app's (a later load fetches afresh)
+  const seed = await p;
   S.seedCount = seed.length;
   const fresh = new Set(seedFresh(seed, S.games)); // the same game already stored under another id (a pasted one) is not added twice
   const idx = keyIndex(S.games), later = [];
@@ -478,7 +494,7 @@ function quickKick() {
         const g = S.byId[id]; if (!g) { QK.todo.delete(id); continue; }
         const r = await quickCheck(g, { stale: () => S.byId[id] !== g });
         if (!r) continue;
-        if (r.k) { setLabels(g); store.put('games', g.id, gameDoc(g)).catch(() => {}); changed++; dead = 0; }
+        if (r.k) { await bgDo(g, { lab: true }); setLabels(g); store.put('games', g.id, gameDoc(g)).catch(() => {}); changed++; dead = 0; } // (labelled again in slices)
         else if (r.failed) { if (++dead >= 5) break; }
         if (!quickPlies(labelsOf(g)).some(p => !QK.bad.has(g.id + ':' + p))) QK.todo.delete(id); // what is left failed: tried again at the next start
       }
@@ -511,10 +527,51 @@ function addGame(g, cls, { lazy = false } = {}) {
 // The one-time labelling of games stored before js/review.js (about 15-50 ms each): in idle slices after the first screen, each saved with its
 // labels; then the lists on screen are drawn again with the real counts. A game labelled meanwhile (opened, deepened) is left alone.
 function relabelLater(list) {
-  relabelInChunks(list, g => {
+  bgAll(list, g => { const l = S.labels[g.id]; return S.byId[g.id] === g && !!l && l.lazy ? { lab: true } : null; }, g => {
     const l = S.labels[g.id]; if (S.byId[g.id] !== g || !l || !l.lazy) return;
     setLabels(g); store.put('games', g.id, gameDoc(g)).catch(() => {});
-  }, { onDone: () => { if (list.length && ['today', 'games', 'me', 'progress'].includes(location.hash.slice(1) || 'today')) routeIdle(); quickKick(); } });
+  }, () => { if (list.length && ['today', 'games', 'me', 'progress'].includes(location.hash.slice(1) || 'today')) routeIdle(); quickKick(); });
+}
+// ---- the background classifications and labels, in slices (docs/notes/2026-12-18-perf.md) ----
+// One queue, one game at a time, after the page is idle: the game is copied (its moves, lines and threat searches as they are now), classified
+// and/or labelled a move at a time (classifyGameAsync / labelsOfAsync with js/idle.js slicer: no task over about BG_MS ms), and the answer is
+// taken only when nobody classified the game meanwhile (a screen does it at once, from newer data: that answer stands). The same answers as
+// classifyGame / labelsOf at the moment of the copy. bgDo(g, { cls, lab }) -> a promise of { cls } (cls: the new classification, or null).
+const BG_MS = 25, BGQ = { q: [], running: null };
+function gameCopy(g) {
+  const c = { ...g, ...structuredClone({ ev: g.ev, thr: g.thr }) };
+  Object.defineProperty(c, '_fens', { value: fensOf(g), enumerable: false });
+  return c;
+}
+function bgDo(g, want) {
+  let job = BGQ.q.find(j => j.g === g);
+  if (job) { job.cls ||= !!want.cls; job.lab ||= !!want.lab; } else BGQ.q.push(job = { g, cls: !!want.cls, lab: !!want.lab, done: [] });
+  const p = new Promise(r => job.done.push(r));
+  if (!BGQ.running) BGQ.running = (async () => {
+    try {
+      while (BGQ.q.length) {
+        const j = BGQ.q.shift(); let out = { cls: null, ok: false };
+        try {
+          await idleWait();
+          const was = S.cls[j.g.id], copy = gameCopy(j.g), pause = slicer(BG_MS);
+          if (j.cls) { const c = await classifyGameAsync(copy, pause); if (S.byId[j.g.id] === j.g && S.cls[j.g.id] === was) { S.cls[j.g.id] = c; out.cls = c; } }
+          if (j.lab) await labelsOfAsync(j.g, null, pause, copy);
+          out.ok = true;
+        } catch (e) { /* one bad game must not stop the rest */ }
+        for (const r of j.done) r(out);
+      }
+    } finally { BGQ.running = null; }
+  })();
+  return p;
+}
+// each game of `list` that still needs it (want(g) -> { cls, lab } or null) through the queue, then each(g) once its turn is done; then onDone
+function bgAll(list, want, each, onDone) {
+  if (!list.length) { if (onDone) idleWait().then(onDone); return; }
+  let left = list.length;
+  for (const g of list) {
+    const w = want(g);
+    (w ? bgDo(g, w) : Promise.resolve({ cls: null, ok: true })).then(r => { try { each(g, r); } catch (e) { /* one bad game must not stop the rest */ } if (--left === 0 && onDone) onDone(); });
+  }
 }
 // The one-time repair of the games analysed before lines of 6+ plies (js/pv.js, ANAV 1): in a stored game, a first line that the search
 // cut short (a bound line, 1-2 plies) is extended from where it ends; its moves and evaluation stay, so only what reads the line changes
@@ -541,7 +598,7 @@ function repairKick() {
         const n = await repairGame(g, { more, stale: () => S.byId[g.id] !== g });
         if (n < 0) { RP.left--; continue; }
         RP.tried.add(g.id);
-        if (n) { await idleTick(); S.cls[g.id] = classifyGame(g); setLabels(g); changed++; }
+        if (n) { const r = await bgDo(g, { cls: true, lab: true }); if (r.ok) S.clsStale.delete(g.id); setLabels(g); changed++; }
         store.put('games', g.id, gameDoc(g)).catch(() => {});
         RP.games++; RP.plies += Math.max(0, n); RP.left--;
       }
@@ -561,8 +618,8 @@ const gameDoc = g => ({ ...g, cls: S.cls[g.id], clsv: S.clsStale.has(g.id) ? 0 :
 function clsLater(list) {
   if (!list.length) return;
   for (const g of list) S.clsStale.add(g.id);
-  relabelInChunks(list, g => { S.clsStale.delete(g.id); if (S.byId[g.id] !== g) return; S.cls[g.id] = classifyGame(g); store.put('games', g.id, gameDoc(g)).catch(() => {}); },
-    { size: 1, onDone: () => { S.thrVer = (S.thrVer || 0) + 1; if (['today', 'games', 'me', 'progress'].includes(location.hash.slice(1) || 'today')) routeIdle(); } });
+  bgAll(list, g => (S.byId[g.id] === g ? { cls: true } : null), (g, r) => { if (S.byId[g.id] !== g) { S.clsStale.delete(g.id); return; } if (r.ok) S.clsStale.delete(g.id); store.put('games', g.id, gameDoc(g)).catch(() => {}); },
+    () => { S.thrVer = (S.thrVer || 0) + 1; if (['today', 'games', 'me', 'progress'].includes(location.hash.slice(1) || 'today')) routeIdle(); });
 }
 // The one blunder number (Blunder plus Miss with a loss of 20 or more) for the games list, the week, the streak, the XP and the import message.
 const nBl = g => (S.labels[g.id] || {}).blunders || 0;
@@ -708,15 +765,17 @@ function punServes(g, e) {
 // (a missed threat), drill A, Missed positions, His threats. Drill A's pool, the missed positions, drill D's pool and His threats all ask it.
 const deckHas = id => !!S.deck[id];
 const ownerNow = (g, e) => ownerOf(g, e, deckHas, { punServes });
-function positionCandidates() {
+function positionCandidates({ any = false } = {}) {
   const out = [];
   for (const g of S.games) for (const e of S.cls[g.id].events) {
     if (!counted(e) || !e.visible) continue;
     const id = `p-${g.id}-${e.ply}`;
-    if (!S.deck[id] && ownerNow(g, e) === 'pos') out.push({ id, g, e }); // one owner (existing p- items keep their schedule)
+    if (!S.deck[id] && ownerNow(g, e) === 'pos') { out.push({ id, g, e }); if (any) return out; } // one owner (existing p- items keep their schedule)
   }
   return out;
 }
+// is there any? (Today and Train ask only that: the scan stops at the first)
+const hasPositionCandidate = () => positionCandidates({ any: true }).length > 0;
 function daily() {
   const d = localDate();
   if (!S.meta.daily || S.meta.daily.date !== d) {
@@ -793,8 +852,9 @@ const LEAVERS = new Set(); // things a screen undoes when it is left (a key list
 function cleanup() { ANAFN = null; DEMO = null; ONFLIP.clear(); if (rvKeyH) { document.removeEventListener('keydown', rvKeyH); rvKeyH = null; } SID++; for (const f of LEAVERS) f(); LEAVERS.clear(); S.guard = null; releaseEngine(); const lb = document.getElementById('leavebar'); if (lb) lb.remove(); engine.cancelAll(); if (board) { board.destroy(); board = null; } }
 const NEW_FEATURES = ['surprise', 'refute', 'convert', 'rush', 'vision', 'blind', 'spar', 'models', 'dtree', 'trades', 'rookend', 'dragon', 'grtree'];
 // nav: a real navigation (a hashchange, go(), leaving a session) animates; 1 = deeper, -1 = shallower. A redraw (routeIdle, a language change) passes nothing.
-let lastDepth = 0;
+let lastDepth = 0, routed = false;
 function route(nav) {
+  routed = true;
   anaShut(); // leaving for another page from the analysis board: the screen under it goes too (its pace counted up to when it was left)
   FLIPPED = false; // a new page: its boards in their own orientation
   inSession = null; paceStop(PACE && PACE.count ? PACE.count() : 0);
@@ -822,7 +882,7 @@ function route(nav) {
 }
 // Background work (the analysis of a new game, the relabelling) draws the list screens again: never while a drill or a game is open on the
 // same address (a drill started from Today keeps #today), as route() would wipe it
-function routeIdle() { if (inSession || S.guard || view.querySelector('.topbar')) return; route(); }
+function routeIdle() { if (!routed || inSession || S.guard || view.querySelector('.topbar')) return; route(); } // (not before the start draws the first screen: it has the data then)
 let skipPop = false;
 // drills that own their address (no session entry of their own): leaving one by a button replaces it, so Back never lands in it again (D1)
 const OWNED = ['bcdrill', 'thrdrill', 'bforce', 'swapdrill', 'pundrill', 'calc'];
@@ -960,7 +1020,7 @@ function vToday() {
   const dl = daily(), P = puzState();
   const tg = todayGames(), lossRun = lossRunToday(), unrev = lastLossUnreviewed();
   const v = topVillain();
-  const dueP = dueItems('pos').length + (positionCandidates().length ? Math.max(0, 5 - dl.newPos) : 0);
+  const dueP = dueItems('pos').length + (hasPositionCandidate() ? Math.max(0, 5 - dl.newPos) : 0);
   const boss = todaysBoss();
   const pz = dl.puzzles || 0;
   const must = focusSpots();
@@ -2206,7 +2266,7 @@ function playOut({ startFen, color, lastUci = null, title = 'Play it out', onExi
 function trainGroups() {
   const dl = daily(), P = puzState(), C = S.meta.calc, bcDueN = bcDueCount();
   const v = topVillain(), dueZ = dueItems('puz').length;
-  const dueP = dueItems('pos').length + (positionCandidates().length ? Math.max(0, 5 - dl.newPos) : 0);
+  const dueP = dueItems('pos').length + (hasPositionCandidate() ? Math.max(0, 5 - dl.newPos) : 0);
   const rq = refuteQueue(10).length, rDue = dueItems('ref').length;
   const conv = convertCandidates().length, boss = todaysBoss();
   const rushBest = S.meta.rush ? Math.max(S.meta.rush.r3 || 0, S.meta.rush.r5 || 0, S.meta.rush.surv || 0) : 0;
@@ -2631,7 +2691,7 @@ function caroMatch(g) {
   if (!g.san) return null;
   if (matchCache.has(g.id)) return matchCache.get(g.id);
   const T = treeForGame(g);
-  const w = T ? SP.bookWalk(T, g.san) : null; // the walk lives in js/spar.js (the Measure and the unit tests use it in node)
+  const w = T ? SP.bookWalk(T, g.san, g.startFen ? null : fensOf(g)) : null; // the walk lives in js/spar.js (the Measure and the unit tests use it in node); his positions are known
   const res = w ? { T, ...w } : null;
   matchCache.set(g.id, res);
   return res;
@@ -5681,8 +5741,8 @@ function thrCourse(L) {
 // budget. Then it is classified again and stored (thr goes through gameDoc), and the pools and stats see it (S.thrVer). -> true when something was searched
 async function thrSearch(g) {
   if (!g || !g.ev || g.pending || !S.cls[g.id]) return false;
-  const r = await thrSearchGame(g, S.cls[g.id].events, (fen, o) => thrEngine(fen, { nodes: engine.budget(o.kind === 'r' ? 'deep' : 'recheck'), multipv: o.multipv, bg: true }));
-  if (r.changed || r.done) { S.clsStale.delete(g.id); S.cls[g.id] = classifyGame(g); S.thrVer = (S.thrVer || 0) + 1; store.put('games', g.id, gameDoc(g)).catch(() => {}); }
+  const r = await thrSearchGame(g, S.cls[g.id].events, (fen, o) => thrEngine(fen, { nodes: engine.budget(o.kind === 'r' ? 'deep' : 'recheck'), multipv: o.multipv, bg: true }), { pause: slicer(BG_MS) });
+  if (r.changed || r.done) { const q = await bgDo(g, { cls: true }); if (q.ok) S.clsStale.delete(g.id); S.thrVer = (S.thrVer || 0) + 1; store.put('games', g.id, gameDoc(g)).catch(() => {}); } // classified again in slices
   return r.changed;
 }
 // the catch-up pass: the last 40 stored games whose searches are not complete, one game per idle slice (after the first screen)
@@ -6021,8 +6081,9 @@ const punState = () => {
   return D;
 };
 let CONV_OK = null;   // data/conv-ok.json: { games, items: { id: { top, lines, t? } } }
+let convOkP = null; // the one request for the file (the start asks for it early, then waits for it before the first screen)
 async function ensureConvOk() {
-  if (!CONV_OK) { let j = null; try { j = await (await fetch('data/conv-ok.json')).json(); } catch (e) { j = null; } CONV_OK = j && j.items ? j : { games: [], items: {} }; CONV_OK.cov = new Set(CONV_OK.games); }
+  if (!CONV_OK) await (convOkP ||= (async () => { let j = null; try { j = await (await fetch('data/conv-ok.json')).json(); } catch (e) { j = null; } if (!CONV_OK) { CONV_OK = j && j.items ? j : { games: [], items: {} }; CONV_OK.cov = new Set(CONV_OK.games); } })());
   return CONV_OK;
 }
 const convBad = () => (Array.isArray(S.meta.convBad) ? S.meta.convBad : (S.meta.convBad = []));
@@ -7741,6 +7802,8 @@ function parsePgn(pgn) {
   const color = white.toLowerCase() === USER ? 'w' : black.toLowerCase() === USER ? 'b' : null;
   const tc = header(pgn, 'TimeControl'); if (!color || !wantGame(tc, gamesMode())) return null;
   const link = header(pgn, 'Link');
+  // a game the app already has (by its Chess.com id) is not read move by move: pickNew asks only its id (the month's file, every start)
+  { const lid = link.split('/').pop(); if (lid && (S.byId[lid] || S.queue.some(x => x.id === lid))) return { id: lid }; }
   const c = new Chess();
   try { c.loadPgn(pgn); } catch (err) { try { c.loadPgn(pgn.replace(/(1-0|0-1|1\/2-1\/2|\*)[^\]\n]*$/, '$1')); } catch (e2) { return null; } }
   // a game pasted without its Chess.com link gets an id made from its players, date and moves
@@ -7933,10 +7996,36 @@ window.addEventListener('error', e => showError(e.message || 'unknown error'));
 window.addEventListener('unhandledrejection', e => showError((e.reason && (e.reason.message || e.reason.code)) || String(e.reason)));
 
 /* ---------------- start ---------------- */
+// The head start (docs/notes/2026-12-18-perf.md): while the sign-in check and the saved games load, the page mostly waits on the network. The
+// work the first screen needs anyway is done meanwhile, in idle slices (js/idle.js): the walks of the trees (the move cards' registries) and,
+// once the seed file is in, its games' positions and the facts of their moments that Today's pools ask (kept by js/memo.js). The same answers,
+// only earlier. Only for the profile this device opened last (its seed); it stops once the first screen is drawn (warmStop).
+let warmStop = false;
+// the derived data of the last start (js/dcache.js): his games' positions and the memo caches, when the code is the same
+const dcReady = (async () => { const d = await dcLoad(); if (d) setFensFrom(g => { const e = d.fens.get(g.id); return e && e.sig === movesSig(g) ? e.fens : null; }); return d; })().catch(() => null);
+let dcSaved = 0;
+function dcKeep() { if (Date.now() - dcSaved < 30000) return; dcSaved = Date.now(); idleWait(3000).then(() => dcSave(S.games)).catch(() => {}); }
+async function bootWarm() {
+  let u = null; try { u = localStorage.getItem('ccUser:' + store.currentProfile()); } catch (e) { u = null; }
+  if (!u) return;
+  const sp = seedReq && seedReq.u === u ? seedReq.p : null, pause = slicer(BG_MS);
+  try {
+    if (u === OWNER) for (const T of activeTrees()) for (const P of T.P) { if (warmStop) return; CD.walkPiece(P); await pause(); }
+    await dcReady; // (its positions and answers first: then only what it lacks is worked out)
+    const seed = sp && await sp.catch(() => null); if (!seed) return;
+    for (const g of seed) {
+      if (warmStop) return;
+      fensOf(g); await pause();
+      const evs = (S.cls[g.id] || g.cls || {}).events || [];
+      for (const e of evs) { if (warmStop) return; punishItem(g, e); blunderItem(g, e); if (g.thr && g.thr.p && g.thr.p[e.ply]) thrItemAt(g, evs, e.ply); await pause(); }
+    }
+  } catch (e) { /* only a head start: the screens do the same work themselves */ }
+}
 (async () => {
   const step = s => { window.__boot = s; };
   if (/[?&]dev\b/.test(location.search)) window.__ct = { S, routeIdle, roastCheck, PZ, blunderCount, nBl, bookNow, loadOpenings, finishGame, surpriseScan, surDue, dueItems, grade, localDate, addDays, syncKick, fetchNew, pumpQueue, peekSaved: (c, id) => store.peek(c, id), repairKick, repairState: () => ({ running: !!RP.running, games: RP.games, plies: RP.plies, left: RP.left, err: RP.err }) }; // dev only: for the e2e tests
-  initI18n(); applyDir();
+  const langReady = initI18n(); applyDir(); // (Hebrew: its dictionary loads meanwhile; the first screen waits for it below)
+  ensureConvOk().catch(() => {}); bootWarm(); // drill D's file is requested now, and the first screen's work starts while the network is busy
   for (const ev of ['pointerdown', 'keydown', 'touchstart']) document.addEventListener(ev, () => { if (PACE) PACE.t.touch(Date.now()); }, { passive: true, capture: true });
   step('sign-in check'); await store.finishRedirect();
   step('your account');
@@ -7948,7 +8037,7 @@ window.addEventListener('unhandledrejection', e => showError((e.reason && (e.rea
   catch (e) { view.innerHTML = `<p class="banner stop">Could not load your games: ${esc(e.message)}</p>`; return; }
   if (S.loadError && !(await loadFailedScreen())) return;
   step('profiles');
-  { const pl = await store.loadProfiles(); S.profilesOk = pl !== null; S.profiles = pl || []; }
+  { const pl = await (S.profilesP || store.loadProfiles()); S.profilesP = null; S.profilesOk = pl !== null; S.profiles = pl || []; }
   step('');
   // for the browser tests, on localhost ?dev only: the state and the card functions
   if (location.hostname === 'localhost' && /dev/.test(location.search)) Object.assign(window.__ct ||= {}, { swapCourse, lessonFinish, lessonDue, punServes, positionCandidates, convRecSync, convBad, punRun, punPick, punDue, punState, convPoolNow, ensureConvOk, convRec, convPick: punPick, finishCourse, convertCandidates, swapRun, swapMig, weakSpots, swapBuilt, swapPoolNow, swapPick, swapDue, swapState, bcCounts, bcPick, bcDue, bcPoolNow, drillState, S, CD, TREES, activeTrees, regOf, cardsOf, treeDue, nowCtx, daily, learnBlock, newMovesLeft, pieceItem, treeNext, PL, paceStart, paceStop, dayHours, caroMatch, bossCandidates, reviewMoves, PREF, ana: () => ({ open: !!ANA, now: anaNow() }), engineWaiting: () => engine.waiting(), SP, sparScope, sparTargets, sparPlanScope, learnChain, focusSpots, focusDone, forceSpots: list => { FORCED_SPOTS = Array.isArray(list) ? list : null; }, ensureCards, bcPuzzles, replyRateLine, focusList, focusGraded, bforceLeft, markSeen, puzState, thrPoolNow, thrDue, thrDay, thrState, thrSearch, thrCatchUp, refMig, thrMissedOpen, thrPickNew, thrDueCount, ownerNow, villainStats, loadSeed, storeGame: g => store.put('games', g.id, gameDoc(g)), thrRunList: list => { S.thrList = list; go('thrdrill-list'); } });
@@ -7956,6 +8045,8 @@ window.addEventListener('unhandledrejection', e => showError((e.reason && (e.rea
   await ensureConvOk().catch(() => {}); // drill D's cached lines: loaded once before the first screen, so Today, the weak spots and the missed positions agree on what drill D serves
   refMig(); // once: the Find his reply items move to their owners (after drill D's lines: the owner rule asks what drill D serves)
   if (!USER && S.loadError) { try { USER = localStorage.getItem('ccUser:' + store.currentProfile()) || OWNER; } catch (e) { USER = OWNER; } applyRep(); if (SEEDS[USER] && !S.seedCount) await loadSeed(); }
+  await langReady;
+  await Promise.race([dcReady, new Promise(r => setTimeout(r, 1500))]); // the kept positions, unless the browser's storage is slow
   if (!USER) await setupScreen();
   window.addEventListener('hashchange', () => route(true));
   // the back button in the top bar works like the phone's Back when there is an app page to go back to
@@ -8015,7 +8106,14 @@ window.addEventListener('unhandledrejection', e => showError((e.reason && (e.rea
     if (e.defaultPrevented) return; // the link handled its own tap (a tree line, say)
     if (a && a.getAttribute('href') === location.hash) { e.preventDefault(); route(); window.scrollTo(0, 0); }
   });
-  route();
+  warmStop = true; route();
+  window.dispatchEvent(new Event('ct-ready')); // the first screen is up: index.html registers the service worker once the page is idle
+  // the puzzles (4 MB; Today's plan, drill A and the tactics use them every day) are read once the page is idle, in slices, so the first
+  // drill that needs them finds them ready (on the database; memory mode, localhost ?dev, keeps its tests as they were)
+  if (store.storageMode() === 'db') setTimeout(() => idleWait(5000).then(() => PZ.load(null, { background: true })).catch(() => {}), 5000);
+  // the derived data (js/dcache.js) is kept for the next start: once the first background work is likely done, and whenever the page is hidden
+  setTimeout(dcKeep, 20000);
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') dcKeep(); });
   if (store.storageMode() === 'db') { syncKick(); repairKick(); quickKick(); } // (memory mode starts them after a backup is loaded, see loadBackupMemory)
   if (thrAuto()) setTimeout(thrCatchUp, 4000); // the threat searches his games still lack, after the first screen
   // not signed in (the dev mode, or a real visitor without an account): said for 5 s, then gone, so it never sits on the buttons of a session

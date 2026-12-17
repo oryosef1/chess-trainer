@@ -3,7 +3,7 @@
 // are in roasttext.js. Every claim a line makes comes from a fact of a card: the situation of a line is chosen by those facts.
 import { Chess } from '../lib/chess.js';
 import { fensOf, winFor, resultScore, spotKey } from './core.js';
-import { labelGame, labelCounts, accuracy, openingName } from './review.js';
+import { labelGame, labelGameAsync, labelCounts, accuracy, openingName } from './review.js';
 import { say, stat } from './roasttext.js';
 
 /* ---------- the week: Sunday 00:00 to Saturday 23:59, device local time ---------- */
@@ -55,6 +55,14 @@ const sigOf = g => g.ev.length + ':' + g.ev.reduce((n, e) => n + (e && e.d ? 1 :
 export function labelsOf(g, book = null) {
   const c = LCACHE.get(g); if (c && c.sig === sigOf(g)) return c.L;
   const L = labelGame(g, { book }); LCACHE.set(g, { L, sig: sigOf(g) }); return L;
+}
+// The same in the background (the queue in js/app.js, bgDo): labelled a move at a time (pause, js/idle.js) on `copy`, a copy of g taken now; kept
+// for g only while g's signature has not changed meanwhile. -> the labels
+export async function labelsOfAsync(g, book = null, pause, copy = g) {
+  const c = LCACHE.get(g), sig = sigOf(g); if (c && c.sig === sig) return c.L;
+  const L = await labelGameAsync(copy, { book }, pause);
+  if (sigOf(g) === sig) LCACHE.set(g, { L, sig });
+  return L;
 }
 export const labelsReady = g => { const c = LCACHE.get(g); return !!c && c.sig === sigOf(g); };
 const LCODE = { brilliant: 'B', great: 'G', best: 'b', excellent: 'e', good: 'g', book: 'k', forced: 'f', inaccuracy: 'i', mistake: 'm', miss: 'x', blunder: '?' };

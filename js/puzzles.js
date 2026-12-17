@@ -1,4 +1,5 @@
 // Lichess puzzle subset (CC0): [id, fen, moves (uci, first is the opponent's), rating, themes]
+import { slicer } from './idle.js';
 let all = null, byTheme = null, loading = null;
 
 export const THEME_NAMES = {
@@ -27,8 +28,13 @@ export const DRILL_THEMES = ['fork', 'pin', 'skewer', 'discoveredAttack', 'hangi
   'backRankMate', 'mateIn2', 'mateIn3', 'smotheredMate', 'defensiveMove', 'quietMove', 'intermezzo', 'trappedPiece',
   'pawnEndgame', 'rookEndgame'];
 
-export function load(onProgress) {
+// load({ background: true }) (the app, once the first screen is up and the page is idle): the same set, read in slices (js/idle.js slicer: a row
+// per line, about 25 ms a slice), so no task is long; a screen that asks for it meanwhile (load()) makes the rest go at once (urgent).
+let urgent = false;
+export function load(onProgress, { background = false } = {}) {
+  if (!background) urgent = true;
   if (loading) return loading;
+  const sl = background ? slicer(25) : null, pause = () => (urgent || !sl ? null : sl());
   loading = (async () => {
     const res = await fetch('data/puzzles.json');
     let text = '';
@@ -37,12 +43,31 @@ export function load(onProgress) {
       for (;;) { const { done, value } = await reader.read(); if (done) break; got += value.length; text += dec.decode(value, { stream: true }); if (onProgress) onProgress(got); }
       text += dec.decode();
     } else text = await res.text();
-    all = JSON.parse(text).map(r => ({ id: r[0], fen: r[1], moves: r[2].split(' '), rating: r[3], themes: r[4].split(' ') }));
-    byTheme = {};
-    for (const p of all) for (const t of p.themes) (byTheme[t] ||= []).push(p);
+    let rows; try { rows = await rowsOf(text, pause); } catch (e) { rows = JSON.parse(text); }
+    const list = [], idx = {};
+    for (let i = 0; i < rows.length; i++) {
+      const r = rows[i], p = { id: r[0], fen: r[1], moves: r[2].split(' '), rating: r[3], themes: r[4].split(' ') };
+      list.push(p); for (const t of p.themes) (idx[t] ||= []).push(p);
+      if (i % 500 === 499) { const w = pause(); if (w) await w; }
+    }
+    all = list; byTheme = idx;
     return all;
   })();
+  { const p = loading; if (background) p.catch(() => { if (loading === p) { loading = null; urgent = false; } }); } // a failed early load leaves the screen's own try
   return loading;
+}
+// The rows of the file: one JSON.parse per line when it is written a row per line (data/puzzles.json is: "[", the rows, "]"), so the work can
+// pause between rows; else (or a line that is not one row) the caller parses the whole text. The same rows either way.
+async function rowsOf(text, pause) {
+  if (!text.startsWith('[\n') || !/\n\]\s*$/.test(text)) return JSON.parse(text);
+  const L = text.split('\n'), out = [];
+  for (let i = 1; i < L.length; i++) {
+    let s = L[i].trim(); if (!s || s === ']') continue;
+    if (s.endsWith(',')) s = s.slice(0, -1);
+    out.push(JSON.parse(s));
+    if (i % 300 === 0) { const w = pause(); if (w) await w; }
+  }
+  return out;
 }
 // extra sets, loaded only for players who need them: easier (under 900) or harder (2300 and up)
 const extras = {};

@@ -122,9 +122,13 @@ export function labelMove({ fen, fenAfter, uci, ev, evNext, prevLoss = null, pre
 }
 
 // -> one entry per ply: { ply, color, label, loss, wb, wa, san, uci } (label null when that ply is not analysed)
-export function labelGame(g, { book = null } = {}) {
+export function labelGame(g, opts) { const it = labelSteps(g, opts); for (;;) { const r = it.next(); if (r.done) return r.value; } }
+// The same, a move at a time: pause() is awaited between moves (the background jobs; js/idle.js slicer). The same answer as labelGame.
+export async function labelGameAsync(g, opts, pause) { const it = labelSteps(g, opts); for (;;) { const r = it.next(); if (r.done) return r.value; await pause(); } }
+function* labelSteps(g, { book = null } = {}) {
   const fens = fensOf(g), N = g.san.length, out = [];
   for (let i = 0; i < N; i++) {
+    if (i) yield;
     const mover = fens[i].split(' ')[1];
     const e = { ply: i, color: mover, label: null, loss: null, wb: null, wa: null, san: g.san[i], uci: g.uci[i] };
     out.push(e);

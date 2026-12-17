@@ -146,3 +146,29 @@ How much material a line wins is said by one helper, `js/trade.js`: a trade is n
 
 `e2e/fixb.mjs` checks the shuffled course answers, the lesson headers ("From a master game: ..."), the new endgame positions, `<html dir="rtl">` and the Hebrew sweep (`hebrewSweep`: lessons, endgames, review and game review, English left over except player and opening names). Hebrew for what the engine says is generated in `js/i18n-he-explain.js` (one key per way the sentence can be put together); the rest of lane B is in `js/i18n-he-fixb.js`.
 
+
+## Performance
+
+How fast the app loads and runs with Or's save, as one command (`tools/perf.mjs`; the report of 2026-12-18 and what was changed: `docs/notes/2026-12-18-perf.md`):
+
+    CT_BACKUP=~/Downloads/chess-trainer-backup-2026-12-15.json node tools/perf.mjs                  # this checkout: phone, 1440 and 3440 wide, 3 runs, medians
+    node tools/perf.mjs --root /path/to/other --label v42 --root . --label now --runs 3              # several checkouts, run back to back (same load)
+    node tools/perf.mjs --budget                                                                     # exit 1 when the last checkout misses a target
+    node tools/perf.mjs --devices phone --parts cold,warm --after 10                                 # fewer parts: cold,idle,warm,nav,mem; --idle 120 --use 300 --out DIR
+
+Each run is a fresh Chromium; `tools/perf/server.mjs` serves the checkout over HTTP/2 like GitHub Pages and emulates the network for the page,
+its service worker and its workers; `tools/perf/fakefb.js` stands in for `js/fb.js` so the app runs signed in (db mode, every background job)
+with the backup as its database. The phone is 390x844 with a 4x CPU throttle and Fast 4G; the computers are 1440 and 3440 wide, unthrottled.
+It writes a JSON and a markdown report (`tools/.perf-out/`): first paint, Today usable, bytes and the waterfall of a cold and a warm load, the
+long tasks with their JS functions (from a trace), the screens from the click to the next frame, memory after 5 minutes, the engine workers.
+Targets (`--budget`): phone cold load 3 s, warm 1.2 s, no task over 200 ms after Today is usable nor over 100 ms while idle, every screen
+in 300 ms; the computers three times faster.
+
+What keeps it fast (tests/perf.test.mjs checks each gives the same answers as the long way): pure chess helpers are kept by their arguments
+(`js/memo.js`: swapOf, seeGainSwap, looseOf, threatOf, replyLabel); background jobs (classification, labels, the threat pass, the puzzles)
+run in slices of about 25 ms when the page is idle (`js/idle.js`, the queue `bgDo` in `js/app.js`); `lib/chess.js` is patched to make a
+position's legal moves once per `moves()` call and has `playUci` (a move without its Move object); the Hebrew dictionary loads only in Hebrew;
+`index.html` preloads every module (keep its list in step with the imports) and registers the service worker after the first screen;
+his games' positions and the memo caches are kept across starts in IndexedDB (`js/dcache.js`, keyed by the text of the code that makes them,
+so a code change starts it empty), and while the first start waits on the network the trees are walked and the seed's moments worked out
+(`bootWarm`). A memoised function gets an `id` (kept by dcache) only when its module is in `CODE` of `js/dcache.js`.

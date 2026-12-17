@@ -5,6 +5,7 @@
 import { Chess } from '../lib/chess.js';
 import { fensOf, winFor } from './core.js';
 import { swapOf, replyOn, SEE_VAL } from './see.js';
+import { memo } from './memo.js';
 
 export const swapId = (gameId, ply) => `swap-${gameId}-${ply}`;
 export const staticId = n => `swap-p${n}`;
@@ -82,7 +83,8 @@ export const swapFacts = it => swapOf(it.fen, it.uci);
 // ---- pools ----
 export const TROUBLE_KINDS = ['miscount', 'trade'];
 // can the opponent take back on the square after his capture? (a cheap test: some piece of his attacks it)
-const canRetake = (g, ply) => { try { return new Chess(fensOf(g)[ply + 1]).attackers(g.uci[ply].slice(2, 4), g.color === 'w' ? 'b' : 'w').length > 0; } catch (e) { return false; } };
+const attacked = memo((fen, sq, by) => { try { return new Chess(fen).attackers(sq, by).length > 0; } catch (e) { return false; } }, { id: 'attacked' }); // (kept: js/memo.js)
+const canRetake = (g, ply) => { try { return attacked(fensOf(g)[ply + 1], g.uci[ply].slice(2, 4), g.color === 'w' ? 'b' : 'w'); } catch (e) { return false; } };
 // The candidates of these games (fast: no swap is played yet). eventsOf(g) -> the classified events of g.
 export function swapCandidates(games, eventsOf) {
   const trouble = [], fine = [];

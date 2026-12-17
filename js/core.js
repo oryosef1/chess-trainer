@@ -1,6 +1,7 @@
 // Pure chess logic shared by the app and the build scripts (no DOM).
 import { Chess } from '../lib/chess.js';
 import { seeGainSwap, swapOf } from './see.js';
+import { memo } from './memo.js';
 
 // The version of classifyGame's output: stored results with another version are classified again. 2: kinds miscount and trade.
 export const CLSV = 5; // 3: "back-rank mate" only for a rook or queen mating along the king's first rank (2026-12-17); 4: no event when he played the engine's move, "hung" only when his capture really wins (T1, T5); 5: the fields thr and prep (His threats, docs/specs/2026-12-18-his-threats.md)
@@ -48,11 +49,16 @@ const fenKey = fen => String(fen).split(' ').slice(0, 4).join(' ');
 // True when the last of `fens` (a game's positions, in order) has now occurred three times. The coach game keeps its own list: the board's
 // chess.js forgets its history every time the board is set (Take it back, Continue, Keep my move).
 export const threefold = fens => { const k = fenKey(fens[fens.length - 1]); return fens.filter(f => fenKey(f) === k).length >= 3; };
+// where the positions of a game may already be known (the app's derived-data cache, js/dcache.js: only for the same moves) -> fens or null
+let fensFrom = null;
+export const setFensFrom = f => { fensFrom = f; };
 export function fensOf(game) {
   if (game._fens) return game._fens;
+  if (fensFrom) { const f = fensFrom(game); if (f) { Object.defineProperty(game, '_fens', { value: f, enumerable: false }); return f; } }
   const c = new Chess(game.startFen || undefined);
-  const fens = [c.fen()];
-  for (const s of game.san) { c.move(s); fens.push(c.fen()); }
+  const fens = [c.fen()], uci = Array.isArray(game.uci) && game.uci.length === game.san.length ? game.uci : null;
+  // each move by its UCI when the game has them (playUci, lib/chess.js: no Move object made), else (or when that is not legal) by its SAN
+  for (let i = 0; i < game.san.length; i++) { if (!uci || !c.playUci(uci[i])) c.move(game.san[i]); fens.push(c.fen()); }
   Object.defineProperty(game, '_fens', { value: fens, enumerable: false });
   return fens;
 }
@@ -75,6 +81,8 @@ function moveFromUci(chess, u) {
   try { return chess.move({ from: u.slice(0, 2), to: u.slice(2, 4), promotion: u[4] || 'q' }); }
   catch (e) { return null; }
 }
+// the same move played without its Move object (lib/chess.js playUci): for the loops that only ask whether it was legal -> true | false
+const playUci = (chess, u) => { try { return chess.playUci(u, 'q'); } catch (e) { return false; } };
 
 // Material I lose along a PV (positive = I lose), settled at the end of the window, counted after my
 // replies. `at` is the first ply from which the loss stays at 2 or more.
@@ -83,7 +91,7 @@ export function pvLoss(fen, pv, me, plies = 6, credit = 0) {
   const c = new Chess(fen); const start = balance(c, me) - credit;
   const cps = []; const n = Math.min(plies, pv.length); let played = 0;
   for (let i = 0; i < n; i++) {
-    if (!moveFromUci(c, pv[i])) break;
+    if (!playUci(c, pv[i])) break;
     played = i + 1;
     if (i % 2 === 1) cps.push({ i, d: start - balance(c, me) });
   }
@@ -104,7 +112,7 @@ export function takenOf(fenBefore, uci) {
 // Material for `me` after the first `plies` moves of `pv` (from `fen`) minus before, signed and not clamped (pvLoss clamps at 0).
 export function pvNet(fen, pv, me, plies = 7) {
   const c = new Chess(fen), start = balance(c, me);
-  for (let i = 0; i < Math.min(plies, pv.length); i++) if (!moveFromUci(c, pv[i])) break;
+  for (let i = 0; i < Math.min(plies, pv.length); i++) if (!playUci(c, pv[i])) break;
   return balance(c, me) - start;
 }
 // Material I gain along a PV where I move first, settled at the end of the window.
@@ -112,7 +120,7 @@ export function pvGain(fen, pv, me, plies = 8) {
   const c = new Chess(fen); const start = balance(c, me);
   const cps = []; const n = Math.min(plies, pv.length); let played = 0;
   for (let i = 0; i < n; i++) {
-    if (!moveFromUci(c, pv[i])) break;
+    if (!playUci(c, pv[i])) break;
     played = i + 1;
     if (i % 2 === 1) cps.push({ i, g: balance(c, me) - start });
   }
@@ -269,7 +277,7 @@ function threatRules(nm, line, me, wb) {
 // -> null (he is in check, or no lines) | { nm, real, why, move, pv, loss, at, mate, cost, type, accepted }. `accepted`: the from-to of every answer that names
 // the threat (the lines within 5 points of the top for the opponent that are real threats themselves, and his captures in nm of the same piece on the
 // same square with captureNet >= 2).
-export function threatOf(fen, lines, me, wb) {
+function threatOf0(fen, lines, me, wb) {
   const nm = nullMoveFen(fen);
   if (!nm || !Array.isArray(lines) || !lines.length || !lines[0].pv || !lines[0].pv.length) return null;
   const top = lines[0], move = top.pv[0], opp = me === 'w' ? 'b' : 'w';
@@ -290,6 +298,8 @@ export function threatOf(fen, lines, me, wb) {
   }
   return { nm, real: R.real, why: R.why, move, pv: top.pv, loss: R.loss, at: R.at, mate: R.mate, cost: R.cost, type: R.type, accepted };
 }
+// pure in its arguments: kept (js/memo.js) by the position, the lines (as JSON), the side and the win chance
+export const threatOf = memo(threatOf0, { id: 'threatOf', key: (fen, lines, me, wb) => `${fen}\u0001${JSON.stringify(lines)}\u0001${me}\u0001${wb}` });
 // A no-threat position: the top line of the null-move search wins under 1 point, does not mate, and passing costs under 5 points
 // (the band from 5 to 10 is never asked). -> true | false | null (no search, or in check)
 export function quietOf(fen, lines, me, wb) {
@@ -330,13 +340,18 @@ export function resultScore(r) {
 }
 
 // Classify one analyzed game. Returns key moments for Or's moves, trophies and stats.
-export function classifyGame(g) {
+export function classifyGame(g) { const it = classifySteps(g); for (;;) { const r = it.next(); if (r.done) return r.value; } }
+// The same, a move at a time (the background jobs, docs/notes/2026-12-18-perf.md): pause() is awaited between moves (js/idle.js slicer: it gives
+// the page back once its slice of time is used), so a long game never holds the page. The same answer as classifyGame.
+export async function classifyGameAsync(g, pause) { const it = classifySteps(g); for (;;) { const r = it.next(); if (r.done) return r.value; await pause(); } }
+function* classifySteps(g) {
   const me = g.color, opp = me === 'w' ? 'b' : 'w';
   const fens = fensOf(g);
   const events = [], trophies = [];
   let oppBlunders = 0, missedPunish = 0, peak = 0;
   const inc = +(String(g.tc).split('+')[1] || 0);
   for (let i = 0; i < g.san.length; i++) {
+    if (i) yield;
     const before = g.ev[i]; if (!before || !before.l.length) continue;
     const myTurn = fens[i].split(' ')[1] === me;
     const after = g.ev[i + 1];
