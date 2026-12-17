@@ -51,9 +51,10 @@ test('repAt: Bini sees his own tree where he has one', () => {
   const o = repAt(OR, split('d4 Nf6 c4 g6')), b = repAt(BINI, split('d4 Nf6 c4 g6'));
   assert.equal(o.tree.key, 'gr'); assert.equal(b.tree.key, 'd'); assert.notEqual(o.tree.name, b.tree.name);
   assert.equal(repAt(BINI, SHOT).tree.key, 'dragon');
-  // his own order 2...g6 4...Nc6; the screenshot position (Or's order) is the same position, so it is his book too
+  // his own order 2...g6 4...Bg7 5...Nc6; the screenshot position (Or's order) is the same position, so it is his book too
   assert.equal(repAt(BINI, split('e4 c5 Nf3'), undefined, 'b').ourMove, 'g6'); assert.equal(repAt(OR, split('e4 c5 Nf3'), undefined, 'b').ourMove, 'Nc6');
-  assert.equal(repAt(BINI, split('e4 c5 Nf3 g6 d4 cxd4 Nxd4'), undefined, 'b').ourMove, 'Nc6');
+  assert.equal(repAt(BINI, split('e4 c5 Nf3 g6 d4 cxd4 Nxd4'), undefined, 'b').ourMove, 'Bg7');
+  assert.equal(repAt(BINI, split('e4 c5 Nf3 g6 d4 cxd4 Nxd4 Bg7 Nc3'), undefined, 'b').ourMove, 'Nc6');
   assert.equal(repAt(BINI, split('e4 c5 Nf3 g6 d4 cxd4 Qxd4'), undefined, 'b').ourMove, 'Nf6');
   const w = repAt(BINI, split('e4 e5 Nf3 Nc6'));
   assert.equal(w.tree.key, 'white'); assert.equal(w.ourMove, 'Bc4');
