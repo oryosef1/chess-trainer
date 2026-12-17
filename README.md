@@ -20,6 +20,10 @@ Check them with `tools/check.py js/dragon.js BINI_DRPIECES b --sf --only <ids>`.
 
 Opening moves are remembered one position at a time (spec: `docs/specs/2026-12-16-move-cards.md`). `js/cards.js` is pure (no DOM, no store) and holds the card ids, the registry of each tree, FSRS-4.5, the due rule, the run builder, the daily budget, "ensure cards" (moves old line progress over) and the game grader; `js/app.js` wires it to the tree page, review runs (`reviewMoves`, `pieceRun`), learning (`piece`), Today, sparring and games. A piece is still "learned" when its `k-<id>` marker exists; the schedule is in the cards, saved one document per tree in the `cards` collection (`store.putCards`, also in the backup). Hebrew for the new screens: `js/i18n-he-cards.js`. On `?dev` on localhost, `window.__ct` gives the e2e tests the state and card functions.
 
+## Opening sparring
+
+Pick a tree, a group or a line, recall it from memory, then (Spar) play 10 moves on against "Like your opponents" (spec: `docs/specs/2026-12-18-sparring.md`). `js/spar.js` is pure: scopes, end lines, the draw, `judge`, the calibrated opponent (`clubProbs`, tuned on `tests/fixtures/spar-opp.json`, made by `tools/make_spar_opp.mjs` with native Stockfish), the play-out `verdict`, and `bookWalk` (the walk `caroMatch` uses). Its words are in `js/spartext.js`, their Hebrew in `js/i18n-he-spar.js`. The screens are `vSpar`, `sparRound` and `sparShowVerdict` in `js/app.js`; the play-out is `playOut({ exam: true, maxMoves, onDone })`. Tests: `tests/spar.test.mjs`, `e2e/spar.mjs` (`CT_SPAR=main,learn,plan,bini,screens` picks parts).
+
 ## Checking lines
 
 Needs Stockfish (`brew install stockfish`) and python-chess (`python3 -m venv ~/chess-trainer-tools/.venv && ~/chess-trainer-tools/.venv/bin/pip install chess`).

@@ -13,9 +13,9 @@ export const BLOCKS = [
 ];
 // spare time goes to the open-ended queues in this order, up to this many minutes
 export const SPARE = [['tactics', 90], ['calc', 60], ['play', 90]];
-export const START_PACE = { card: 20, newmove: 60, puzzle: 75, missed: 60, calc: 240, bc: 45, swap: 60, pun: 60, convlesson: 900, position: 90, reply: 60, lesson: 1500, endgame: 900, review: 600, coach: 2700 };
+export const START_PACE = { card: 20, newmove: 60, puzzle: 75, missed: 60, calc: 240, bc: 45, swap: 60, pun: 60, convlesson: 900, position: 90, reply: 60, lesson: 1500, endgame: 900, review: 600, coach: 2700, spar: 330 };
 // the block each kind of session belongs to
-export const KIND_BLOCK = { card: 'openings', newmove: 'openings', calc: 'calc', bc: 'calc', swap: 'calc', pun: 'games', convlesson: 'games', puzzle: 'tactics', missed: 'tactics', position: 'games', reply: 'games', review: 'games', lesson: 'lesson', endgame: 'endgames', coach: 'play' };
+export const KIND_BLOCK = { card: 'openings', newmove: 'openings', calc: 'calc', bc: 'calc', swap: 'calc', pun: 'games', convlesson: 'games', puzzle: 'tactics', missed: 'tactics', position: 'games', reply: 'games', review: 'games', lesson: 'lesson', endgame: 'endgames', coach: 'play', spar: 'openings' };
 export const HOURS = [0.5, 1, 2, 3, 4, 5, 6];
 export const IDLE_SECS = 90;
 
@@ -30,7 +30,7 @@ export const roundMin = m => (m >= 10 ? Math.round(m / 5) * 5 : Math.max(m > 0 ?
 
 // Active time of one session: seconds between inputs count up to the idle limit each (a longer gap is a pause).
 // Calculation puzzles and coach games are thought about for minutes without a touch, so their limit is higher.
-export const IDLE = { calc: 300, coach: 300, swap: 120, pun: 120 };
+export const IDLE = { calc: 300, coach: 300, swap: 120, pun: 120, spar: 120 };
 export const idleOf = kind => IDLE[kind] || IDLE_SECS;
 export function makeTimer(kind, now) {
   const t = { kind, start: now, last: now, active: 0, items: 0, idle: idleOf(kind) };
