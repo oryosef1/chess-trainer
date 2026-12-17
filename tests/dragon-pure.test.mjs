@@ -18,7 +18,7 @@ const OLD = [
   { id: 'ad-nb3', requires: ['ad-nc3'], moves: NC3 + ' Nb3 O-O Qd2 d6 f3 Be6', from: 12 },
   { id: 'ad-nb3-oo', requires: ['ad-nb3'], moves: NC3 + ' Nb3 O-O Qd2 d6 f3 Be6 O-O-O Qc7 g4 Rfc8 Kb1 Ne5', from: 19 },
 ];
-const NEW = ['ad-bb3', 'ad-bb3-f3', 'ad-bb3-bxd5', 'ad-bb3-a4', 'ad-bb3-oo', 'ad-bb3-qd2', 'ad-be2-d5', 'ad-be2-nxc6', 'ad-nb3-a5', 'ad-nb3-exd5', 'ad-nb3-f3'];
+const NEW = ['ad-bb3', 'ad-bb3-f3', 'ad-bb3-bxd5', 'ad-bb3-a4', 'ad-bb3-oo', 'ad-bb3-oo-nxc6', 'ad-bb3-qd2', 'ad-be2-d5', 'ad-be2-nxc6', 'ad-nb3-a5', 'ad-nb3-exd5', 'ad-nb3-f3'];
 const OLDREQ = { 'ad-bc4-qd2': ['ad-bc4'], 'ad-be2-qd2': ['ad-be2'] };
 const NOW = new Date(2026, 11, 17, 12, 0, 0).getTime(), TODAY = CD.localDate(NOW);
 const tree = P => ({ key: 'dragon', P, side: 'b' });

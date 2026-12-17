@@ -453,12 +453,63 @@ export const DRPIECES = [
    "answer": 2
   },
   "plan": {
-   "text": "The queens are off and you have two bishops against his one. The game is about equal, and your bishops will be strong in the ending. If he plays 11.Qd1 instead, take the bishop with 11...Nxb3. If 11.Bxd4 Bxd4, your bishop on d4 is a monster.",
+   "text": "The queens are off and you have two bishops against his one. The game is about equal, and your bishops will be strong in the ending. If he plays 11.Qd1 instead, take the bishop with 11...Nxb3. If 11.Bxd4 Bxd4, your bishop on d4 is a monster. If he plays 10.Nxc6, see the next piece.",
    "q": "Why is 11...e6 good here?",
    "options": [
     "Your queen faces his, so the queens come off",
     "It wins a pawn",
     "It attacks his king"
+   ],
+   "answer": 0
+  },
+  "group": "Main line: 5.Nc3 Bg7 6.Be3 Nf6"
+ },
+ {
+  "id": "ad-bb3-oo-nxc6",
+  "name": "Main line: 9.O-O Ng4 10.Nxc6 dxc6",
+  "requires": [
+   "ad-bb3-oo"
+  ],
+  "moves": "e4 c5 Nf3 Nc6 d4 cxd4 Nxd4 g6 Nc3 Bg7 Be3 Nf6 Bc4 O-O Bb3 a5 O-O Ng4 Nxc6 dxc6 Qxd8 Rxd8 Bb6 Re8",
+  "from": 18,
+  "why": {
+   "dxc6": "Take back with the d-pawn. Your queen now hits his on the open d-file, and your knight still hits the bishop on e3.",
+   "Rxd8": "Take back with the rook. The queens are off and your rook owns the d-file.",
+   "Re8": "The bishop on b6 hits your rook. Step to e8, where the rook still guards the pawn on e7."
+  },
+  "quiz": {
+   "before": "dxc6",
+   "q": "White took your knight on c6 with 10.Nxc6. What do you play?",
+   "mark": [
+    "c6",
+    "g4"
+   ],
+   "options": [
+    {
+     "san": "bxc6",
+     "t": "...bxc6",
+     "why": "This loses a piece. After 11.Qxg4 your knight on g4 is gone, and nothing takes back."
+    },
+    {
+     "san": "dxc6",
+     "t": "...dxc6",
+     "why": "Right. The queens come off at once, and your knight on g4 still hits his bishop."
+    },
+    {
+     "san": "Qc7",
+     "t": "...Qc7",
+     "why": "This loses a lot. After 11.Nxe7+ Kh8 12.Qxg4 he has taken both your knights."
+    }
+   ],
+   "answer": 1
+  },
+  "plan": {
+   "text": "The queens are off and the game is equal. Bring the knight back with ...Ne5 or ...Nf6, and if he plays a4, the rook lift ...Ra6 chases his bishop. Against 9.a4 Ng4 10.Nxc6 the answer is different: 10...Nxe3.",
+   "q": "Why is 10...dxc6 good here?",
+   "options": [
+    "The queens come off and your knight still hits e3",
+    "It wins a piece",
+    "It opens the h-file for your rook"
    ],
    "answer": 0
   },
@@ -504,7 +555,7 @@ export const DRPIECES = [
    "answer": 0
   },
   "plan": {
-   "text": "Material is level. Your bishop on d4 rules the dark squares. Put a rook on c8 and bring your light bishop out. If he plays 10.Nxc6, take his bishop first with 10...Nxe3: after 11.Nxd8 Nxd1 the queens are gone. Against 9.a3 the same ...Ng4! works.",
+   "text": "Material is level. Your bishop on d4 rules the dark squares. Put a rook on c8 and bring your light bishop out. If he plays 10.Nxc6, take his bishop first with 10...Nxe3: after 11.Nxd8 Nxd1 the queens are gone, and after 11.Nxe7+ Qxe7 12.fxe3 Qh4+ you are fine. Against 9.a3 the same ...Ng4! works.",
    "q": "What makes your bishop on d4 so strong?",
    "options": [
     "White has no dark bishop left",
@@ -2574,6 +2625,7 @@ export const DRORDER = [
  "ad-bb3-bxd5",
  "ad-bc4-qd2",
  "ad-bb3-oo",
+ "ad-bb3-oo-nxc6",
  "ad-bb3-a4",
  "ad-bb3-qd2",
  "ad-f3",
