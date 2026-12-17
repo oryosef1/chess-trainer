@@ -2940,7 +2940,8 @@ function surpriseScan() {
   return added;
 }
 const surScanOnce = () => { if (!S.surScanned) { S.surScanned = true; surpriseScan(); } };
-const surDue = () => { surScanOnce(); return dueItems('sur'); };
+const surOn = x => !(TREES[x.tree] && TREES[x.tree].off);   // a surprise of a tree that is switched off is not asked or counted
+const surDue = () => { surScanOnce(); return dueItems('sur').filter(surOn); };
 async function surBest(item) {
   if (item.best && item.best.length) return item.best;
   const r = await engine.search(item.fen, { nodes: 500000, multipv: 3 });
@@ -2952,7 +2953,7 @@ async function surBest(item) {
 }
 function vSurprise() {
   setTab('train'); /* its own page: no extra history entry */
-  const all = Object.values(S.deck).filter(x => x.kind === 'sur' && !x.retired);
+  const all = Object.values(S.deck).filter(x => x.kind === 'sur' && !x.retired && surOn(x));
   const list = surDue().slice(0, 10);
   if (!list.length) {
     view.innerHTML = `${topbar('Opening surprises', { close: 'openings' })}<section class="hero" style="margin-top:12px"><h2>${all.length ? 'Nothing due right now' : 'No surprises yet'}</h2>
@@ -6546,7 +6547,7 @@ async function runImport2(text) {
   const newest = done[done.length - 1];
   const bl = done.reduce((s, g) => s + nBl(g), 0), clean = done.filter(g => !nBl(g)).length;
   sfx.good();
-  const freshIds = new Set(done.map(x => x.id)); const surN = Object.values(S.deck).filter(x => x.kind === 'sur' && freshIds.has(x.gameId) && x.reps === 0).length;
+  const freshIds = new Set(done.map(x => x.id)); const surN = Object.values(S.deck).filter(x => x.kind === 'sur' && surOn(x) && freshIds.has(x.gameId) && x.reps === 0).length;
   { const lg = $('#lastg'); if (lg && newest) lg.textContent = `Last game in the app: ${newest.opp}, ${shortDate(newest.end * 1000)}. Games you already have are skipped.`; }
   pr.innerHTML = `<p class="msg ok">${done.length} game${done.length > 1 ? 's' : ''} added. ${clean} of ${done.length} without a clear blunder${bl ? `; ${bl} blunder${bl > 1 ? 's' : ''} to fix` : ''}.</p>${surN ? `<p class="banner">${surN === 1 ? 'Your opponent played a move' : `Your opponents played ${surN} moves`} your lines don't cover. <a href="#surprise">Learn the answer${surN === 1 ? '' : 's'}</a>.</p>` : ''}
     <div class="row"><a href="#game-${newest.rid}"><button type="button">Review the newest game</button></a><a href="#today"><button type="button" class="alt">Today</button></a></div>`;
