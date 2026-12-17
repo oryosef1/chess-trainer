@@ -60,6 +60,10 @@ Lessons and Hebrew (fixes lane B):
 
     ~/chess-trainer-tools/.venv/bin/python tools/check_endgames.py --tb     # Stockfish depth 30 (and the Lichess tablebase): for each replaced endgame position the taught move holds/wins and every other legal move does not
     CT_GAMES=40 CT_STEP=3 node tools/explain_cover.mjs                      # every sentence js/explain.js makes on real games (and CT_BACKUP games) that has no Hebrew yet
+    node --test tests/facts.test.mjs                                        # the coach and the lessons tell material and pieces as the board has them (content review 2026-12-17)
+    node tools/make_facts_fixture.mjs ~/Downloads/chess-trainer-backup-2026-12-15.json   # rebuilds tests/fixtures/facts.json (the review's examples from the backup)
+
+How much material a line wins is said by one helper, `js/trade.js`: a trade is named by its pieces ("a bishop for a pawn", "the exchange (a rook for a knight)", "an even trade"), never told as a bare net count, and the piece your own move took counts. "Better" and "worse" in the coach are the absolute bands of `stands()` in js/explain.js. Hebrew: `js/i18n-he-facts.js`.
 
 `e2e/fixb.mjs` checks the shuffled course answers, the lesson headers ("From a master game: ..."), the new endgame positions, `<html dir="rtl">` and the Hebrew sweep (`hebrewSweep`: lessons, endgames, review and game review, English left over except player and opening names). Hebrew for what the engine says is generated in `js/i18n-he-explain.js` (one key per way the sentence can be put together); the rest of lane B is in `js/i18n-he-fixb.js`.
 

@@ -184,7 +184,7 @@ export async function review({ url, browser }) {
         const rid = await page.evaluate(() => { const g = window.__ct.S.games.find(x => x.id.startsWith('8492d411') && x.san[48] === 'Qg4'); return g ? g.rid : null; });
         if (rid) {
           await go(page, `#game-${rid}-49`, 2500);
-          const t = await text(page, '#rv-coach'), n = (t.match(/In the end he wins/g) || []).length;
+          const t = await text(page, '#rv-coach'), n = (t.match(/In the end (he wins|you get only)/g) || []).length;
           check(dev, 'G11: the coach box on 25.Qg4 names what he wins once', n <= 1 && /blunder check finds it/.test(t), `${n}x: ${t.replace(/\s+/g, ' ').slice(0, 200)}`);
         }
       }

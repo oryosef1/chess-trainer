@@ -14,6 +14,7 @@ export const T = {
   startReview: 'Start review', yourMistakes: 'Your mistakes', backSummary: 'Back to the summary',
   nextKey: 'Next key moment', noMoreKey: 'No more key moments.', showLine: 'Show line', retry: 'Retry', more: 'More',
   stepIntro: 'Tap ▶ to go through the game move by move. Every move gets a label and a short explanation.',
+  deepWait: 'This moment is being double-checked with a deeper search. Its explanation comes when that is done.',
   head: (label, san) => HEAD[label](san),
   bestWas: san => `Best was ${san}.`,
   brilliantLine: 'It gives something up, and it still comes out well.',
@@ -36,7 +37,7 @@ export function allSamples() {
   const out = [];
   for (const l of Object.keys(LABEL_EN)) { out.push(LABEL_EN[l], T.head(l, 'Nf3'), T.head(l, 'exd4'), T.head(l, 'O-O')); }
   for (const k of ['you', 'him', 'accuracy', 'accuracyHelp', 'chesscom', 'graphHint', 'startReview', 'yourMistakes', 'backSummary', 'nextKey', 'noMoreKey', 'showLine', 'retry', 'more', 'stepIntro',
-    'mateLine', 'drawLine', 'brilliantLine', 'greatLine', 'bookLine', 'forcedLine', 'found', 'retryRight', 'retryNot', 'priceAns']) out.push(T[k]);
+    'mateLine', 'drawLine', 'brilliantLine', 'greatLine', 'bookLine', 'forcedLine', 'found', 'retryRight', 'retryNot', 'priceAns', 'deepWait']) out.push(T[k]);
   out.push(T.bestWas('Nf3'), T.yourBest('Qxd4'), T.instead('Bb5+'), T.hisFall(62, 31), ...[[1, 1], [1, 2], [2, 1], [2, 2]].map(([b, m]) => T.blSplit(b + m, b, m)), T.retryPrompt('Qh5'), T.of(2, 3), T.price(39, 73, 49));
   return out;
 }
