@@ -1,0 +1,41 @@
+/* Motion for every look (js/motion.js). The tokens come from the look; the fallbacks are Classic's. All of it is off under reduced motion
+   (and the script adds nothing then). Nothing here changes layout. */
+@media (prefers-reduced-motion: no-preference) {
+  /* screen transitions: #view's children, never #view; a screen with a position:fixed child fades only */
+  @keyframes m-in { from { opacity: 0; transform: translateX(var(--m-dx, 8px)); } to { opacity: 1; transform: none; } }
+  @keyframes m-fade { from { opacity: 0; } to { opacity: 1; } }
+  #view[data-enter=move] > * { animation: m-in var(--dur-m, 220ms) var(--ease-out, cubic-bezier(.2,.8,.2,1)) both; }
+  #view[data-enter=fade] > * { animation: m-fade var(--dur-m, 220ms) var(--ease-out, cubic-bezier(.2,.8,.2,1)) both; }
+
+  /* the weekly roast's own enter (moved from index.html) */
+  @keyframes rin { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+  .roast .rbody { animation: rin .28s ease-out; }
+
+  /* label pop */
+  @keyframes m-pop { from { transform: scale(.6); } to { transform: scale(1); } }
+  .lb[data-pop] { animation: m-pop var(--dur-m, 220ms) var(--ease, cubic-bezier(.2,.8,.2,1)) both; }
+
+  /* wrong: the message shakes */
+  @keyframes m-shake { 0%, 100% { transform: none; } 20% { transform: translateX(-6px); } 40% { transform: translateX(5px); } 60% { transform: translateX(-4px); } 80% { transform: translateX(2px); } }
+  [data-mshake] { animation: m-shake 250ms ease-out; }
+
+  /* right: a ring of dots, in one fixed layer that ignores the pointer */
+  #m-fx { position: fixed; inset: 0; pointer-events: none; z-index: 60; overflow: hidden; }
+  .m-burst { position: absolute; width: 0; height: 0; }
+  .m-burst i { position: absolute; left: -4px; top: -4px; width: 8px; height: 8px; border-radius: 50%; background: var(--ok, #1b7f45); box-shadow: 0 0 0 1.5px var(--surface, #fff); animation: m-dot 400ms var(--ease-out, cubic-bezier(.2,.8,.2,1)) both; }
+  @keyframes m-dot { from { opacity: 1; transform: translate(var(--x0), var(--y0)) scale(.6); } to { opacity: 0; transform: translate(var(--x1), var(--y1)) scale(1); } }
+
+  /* skeletons: grey shapes with a soft shimmer */
+  .m-skel[data-on] .m-sk::after { content: ''; position: absolute; inset: 0; background: linear-gradient(90deg, transparent, rgba(255,255,255,.35), transparent); transform: translateX(-100%); animation: m-shim 1.4s ease-in-out infinite; }
+  @keyframes m-shim { to { transform: translateX(100%); } }
+}
+.m-sk { display: block; border-radius: 6px; background: var(--tonal, #e6e8e4); position: relative; overflow: hidden; }
+.m-skel { display: flex; flex-direction: column; gap: 12px; margin-top: 12px; }
+.m-sk-board { width: 100%; max-width: 420px; aspect-ratio: 1; border-radius: var(--r, 12px); }
+.m-sk-row { display: flex; gap: 12px; }
+.m-sk-row .m-sk { flex: 1; }
+.m-sk:not(.m-sk-board) { max-width: 100%; }
+
+/* count-ups: the real digits stay (final at once), transparent while the painted value counts over them */
+.m-cu { position: relative; color: transparent !important; display: inline-block; font-variant-numeric: tabular-nums; }
+.m-cu::after { content: attr(data-cv); position: absolute; inset-block-start: 0; inset-inline-start: 0; white-space: nowrap; color: var(--m-c, currentColor); }

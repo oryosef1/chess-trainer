@@ -28,6 +28,7 @@ window.__appStarted = true;
 // step-by-step lessons go right after the Fundamentals, so they come up early
 { const at = LESSONS.findIndex(L => L.track !== 'Fundamentals'); LESSONS.splice(at < 0 ? LESSONS.length : at, 0, ...COURSES.map(c => ({ ...c, kind: 'course', idea: [c.intro] })), { id: 'bcheck', track: T.lessonTrack, name: T.lesson, kind: 'course', idea: [T.lessonIdea], steps: [], practice: 'bcdrill', build: true }, { id: 'swap', track: ST.lessonTrack, name: ST.lesson, kind: 'course', idea: [ST.idea1a], steps: [], practice: 'swapdrill', build: true, calc: true }, { id: 'finish', track: CT.lessonTrack, name: CT.lesson, kind: 'course', idea: [CT.idea1a], steps: [], practice: 'pundrill', build: true, calc: true, concept: 'simplify' }); }
 import { initI18n, setLang, getLang, setNames } from './i18n.js';
+import * as motion from './motion.js';
 // Hebrew reads right to left: the page direction follows the language (the rtl class in index.html styles the screens)
 const applyDir = () => { document.documentElement.dir = getLang() === 'he' ? 'rtl' : 'ltr'; };
 import { nextStep } from './srs.js';
@@ -126,6 +127,8 @@ function applyPrefs() {
 function setPref(k, v) { PREF[k] = v; try { localStorage.setItem('prefs1', JSON.stringify(PREF)); } catch (e) { /* no storage */ } applyPrefs(); }
 applyPrefs();
 const buzz = ms => { if (PREF.vibe) try { navigator.vibrate && navigator.vibrate(ms); } catch (e) { /* not allowed */ } };
+// a primary button (not .alt, .ghost, a chip or a back arrow) gives an 8ms tick when the Vibration switch is on
+document.addEventListener('click', e => { const b = e.target.closest && e.target.closest('button'); if (b && !b.disabled && !b.matches('.alt, .ghost, .x, .bsz, .chips button, [role=tab]')) motion.tick(!!PREF.vibe); }, true);
 // a small chess piece as an icon (from the board's own piece set)
 const pi = (id, cls = '') => `<span class="pi ${cls}" aria-hidden="true"><svg viewBox="0 0 40 40"><use href="lib/cm-assets/pieces/staunty.svg#${id}"/></svg></span>`;
 
@@ -144,8 +147,8 @@ function tone(freq, dur = 0.07, type = 'triangle', vol = 0.22) {
 }
 const sfx = {
   move: () => tone(520), capture: () => tone(300, 0.09),
-  good: () => { tone(660, 0.09); setTimeout(() => tone(880, 0.12), 90); buzz(25); },
-  bad: () => { tone(180, 0.18, 'sawtooth', 0.12); buzz([60, 40, 60]); },
+  good: () => { tone(660, 0.09); setTimeout(() => tone(880, 0.12), 90); buzz(25); motion.good(); },
+  bad: () => { tone(180, 0.18, 'sawtooth', 0.12); buzz([60, 40, 60]); motion.bad(); },
 };
 const moveSound = mv => (mv && mv.captured ? sfx.capture : sfx.move)();
 
@@ -420,12 +423,13 @@ function addXP(n, why = '') {
   const up = xpLevel(X.total) > before;
   const t = document.createElement('div'); t.className = 'xptoast' + (up ? ' up' : '');
   t.textContent = up ? `Level ${xpLevel(X.total)}!  +${n} XP` : `+${n} XP${why ? ' · ' + why : ''}`;
+  if (!up) t.dataset.count = ''; // the +N counts up (js/motion.js)
   document.body.appendChild(t); setTimeout(() => t.remove(), up ? 2600 : 1500);
   if (up) sfx.good();
 }
 function levelChip() {
   const X = xp(), lv = xpLevel(X.total), a = xpFor(lv), b = xpFor(lv + 1), pct = Math.round((X.total - a) / (b - a) * 100);
-  return `<a class="lvchip" href="#me" aria-label="Level ${lv}, ${X.today} XP today"><span class="ring" style="--p:${pct}"><b>${lv}</b></span><span>${X.today} XP<br><small>today</small></span></a>`;
+  return `<a class="lvchip" href="#me" aria-label="Level ${lv}, ${X.today} XP today"><span class="ring" style="--p:${pct}"><b>${lv}</b></span><span><span data-count="xp-today">${X.today} XP</span><br><small>today</small></span></a>`;
 }
 function xpCard() {
   const X = xp(), lv = xpLevel(X.total), a = xpFor(lv), b = xpFor(lv + 1);
@@ -563,7 +567,9 @@ function releaseEngine() { if (holding) { holding = false; engine.release(); } }
 const LEAVERS = new Set(); // things a screen undoes when it is left (a key listener)
 function cleanup() { if (rvKeyH) { document.removeEventListener('keydown', rvKeyH); rvKeyH = null; } SID++; for (const f of LEAVERS) f(); LEAVERS.clear(); S.guard = null; releaseEngine(); const lb = document.getElementById('leavebar'); if (lb) lb.remove(); engine.cancelAll(); if (board) { board.destroy(); board = null; } }
 const NEW_FEATURES = ['surprise', 'refute', 'convert', 'rush', 'vision', 'blind', 'spar', 'models', 'dtree', 'trades', 'rookend', 'dragon', 'grtree'];
-function route() {
+// nav: a real navigation (a hashchange, go(), leaving a session) animates; 1 = deeper, -1 = shallower. A redraw (routeIdle, a language change) passes nothing.
+let lastDepth = 0;
+function route(nav) {
   inSession = null; paceStop(PACE && PACE.count ? PACE.count() : 0);
   setNames(S.games.map(g => g.opp));
   cleanup();
@@ -584,6 +590,8 @@ function route() {
   else (views[name] || vToday)(...args);
   window.scrollTo(0, 0);
   roastCheck();
+  const depth = S.navDepth || 0, dir = nav === -1 || (nav && depth < lastDepth) ? -1 : 1; lastDepth = depth;
+  if (nav) motion.enter(view, dir);
 }
 // Background work (the analysis of a new game, the relabelling) draws the list screens again: never while a drill or a game is open on the
 // same address (a drill started from Today keeps #today), as route() would wipe it
@@ -593,7 +601,7 @@ let skipPop = false;
 const OWNED = ['bcdrill', 'bforce', 'swapdrill', 'pundrill', 'calc'];
 const go = h => {
   const sess = inSession && inSession === location.hash, owned = OWNED.includes(location.hash.slice(1).split('-')[0]);
-  if (location.hash === '#' + h) { if (sess) { inSession = null; skipPop = true; try { history.back(); } catch (e) { skipPop = false; } } route(); }
+  if (location.hash === '#' + h) { if (sess) { inSession = null; skipPop = true; try { history.back(); } catch (e) { skipPop = false; } } route(sess ? -1 : 1); }
   else if (sess || owned) { inSession = null; location.replace('#' + h); }
   else location.hash = h;
 };
@@ -745,7 +753,7 @@ function vToday() {
   ${!S.meta.introDone && S.games.length ? `<a class="banner intro" href="#intro-1">${ic('spark', 'var(--acc)')}<span>See what your games say · 2 min</span></a>` : ''}
   <div class="todaygrid"><div>
   ${next ? `<section class="hero next ${next.urgent ? 'urgent' : ''}" style="--c:${GC[next.g]}">
-    <div class="eyebrow"><span>Next</span><span>${planMin ? `${doneMin} of ${planMin} min done` : `${doneN} of ${steps.length} done`}</span></div>
+    <div class="eyebrow"><span>Next</span><span${planMin ? ' data-count="min-done"' : ''}>${planMin ? `${doneMin} of ${planMin} min done` : `${doneN} of ${steps.length} done`}</span></div>
     <div class="progress plan-bar" aria-hidden="true"><i style="width:${planMin ? Math.min(100, Math.round(doneMin / planMin * 100)) : 0}%"></i></div>
     <div class="nx">${ic(GI[next.g], GC[next.g], 'big')}<div><h2>${esc(next.short)}${next.must ? ' <span class="musttag">Must</span>' : ''}</h2><p>${next.sHtml || esc(next.why || next.s)}</p>${next.blk ? `<p class="soft nxmin">${minTxt(next.minutes)}</p>` : ''}</div></div>
     ${next.href ? `<a href="${next.href}" tabindex="-1"><button type="button">Start</button></a>` : `<button type="button" data-blk="${next.blk}">Start</button>`}</section>`
@@ -911,7 +919,7 @@ let rvKeyH = null; // the Home/End listener of the open review (one at a time)
 const RV_RETRY = ['inaccuracy', 'mistake', 'miss', 'blunder'], RV_ARROW = ['good', 'inaccuracy', 'mistake', 'miss', 'blunder'];
 /* ---- the eval graph of the game review, shared with the analysis board: White's winning chances at positions 0..N ---- */
 // dots: [{ pos, label }] put on the graph (a position index and its label colour)
-const lbIconH = (l, cls = '') => `<i class="lb ${cls}" style="--c:${LABEL_COLOR[l]}" aria-hidden="true">${LABEL_SYM[l]}</i>`;
+const lbIconH = (l, cls = '', ply = '-') => `<i class="lb ${cls}" data-k="${ply}:${l}" style="--c:${LABEL_COLOR[l]}" aria-hidden="true">${LABEL_SYM[l]}</i>`;
 function rvGraphHtml(WP, N, cur, dots = []) {
   const W = 400, H = 90, pts = WP.map((w, i) => `${(i / Math.max(1, N) * W).toFixed(1)},${(H * (1 - w / 100)).toFixed(1)}`);
   return `<svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" aria-hidden="true"><rect class="gbg" width="${W}" height="${H}"/><polygon class="garea" points="0,${H} ${pts.join(' ')} ${W},${H}"/><line class="gmid" x1="0" y1="${H / 2}" x2="${W}" y2="${H / 2}"/></svg>`
@@ -943,7 +951,7 @@ function vGame(rid, plyArg) {
   const deep = /^\d+$/.test(String(plyArg ?? '')) && +plyArg >= 0 && +plyArg <= N ? +plyArg : null; // a deep link out of range opens the summary
   const resume = S.gamePly && S.gamePly.rid === rid ? S.gamePly.ply : deep; S.gamePly = null;
   const clampI = i => Math.max(0, Math.min(N, i));
-  const lbIcon = (l, cls = '') => `<i class="lb ${cls}" style="--c:${LABEL_COLOR[l]}" aria-hidden="true">${LABEL_SYM[l]}</i>`;
+  const lbIcon = (l, cls = '', ply = '-') => `<i class="lb ${cls}" data-k="${ply}:${l}" style="--c:${LABEL_COLOR[l]}" aria-hidden="true">${LABEL_SYM[l]}</i>`;
   const moveLabel = p => `${Math.floor(p / 2) + 1}${p % 2 ? '...' : '.'} ${g.san[p]}`;
   const head = () => topbar(`vs ${g.opp} (${g.oppElo})`, { subHtml: `<span>${c.score === 1 ? 'Won' : c.score === 0 ? 'Lost' : 'Draw'} with ${g.color === 'w' ? 'White' : 'Black'}${endWord(g, c.score) ? ` (${endWord(g, c.score)})` : ''}</span> · <span data-notr>${esc(shortDate(g.end * 1000))} · ${esc(fmtTc(g.tc))}</span>`, close: 'games' });
   const relabel = () => { LB = labelGame(g, { book: bookNow() }); WP = graphPoints(g); };
@@ -992,7 +1000,7 @@ function vGame(rid, plyArg) {
       <section id="rv-summary" class="rvsum">
         <p class="rvopen">${open ? `<span data-notr>${esc(open)}</span>` : ''}${g.url ? ` <a href="${esc(g.url)}" target="_blank" rel="noopener">${esc(RT.chesscom)}</a>` : ''}</p>
         ${priceHtml()}
-        <div class="rvacc"><div><b>${accN(ac.me)}</b><small>${esc(RT.you)}</small></div><div><b>${accN(ac.opp)}</b><small>${esc(RT.him)}</small></div></div>
+        <div class="rvacc"><div><b data-count="acc-me-${g.id}">${accN(ac.me)}</b><small>${esc(RT.you)}</small></div><div><b data-count="acc-opp-${g.id}">${accN(ac.opp)}</b><small>${esc(RT.him)}</small></div></div>
         <p class="note rvaccn"><span>${esc(RT.accuracy)}</span>. <span>${esc(RT.accuracyHelp)}</span></p>
         <table id="rv-table" class="rvtab"><thead><tr><th></th><th>${esc(RT.you)}</th><th>${esc(RT.him)}</th></tr></thead><tbody>${TABLE.map(l => `<tr><td><span class="rvl">${lbIcon(l)} <span>${esc(LABEL_EN[l])}</span></span></td><td>${cell(l, 'me')}</td><td>${cell(l, 'opp')}</td></tr>`).join('')}</tbody></table>
         <p class="soft" id="rv-bl">${blLine(ct)}</p>
@@ -1000,7 +1008,7 @@ function vGame(rid, plyArg) {
         ${op}
         ${turn ? `<button type="button" class="item" id="turnpt" style="margin:12px 0 0">${ic('crown', 'var(--acc)')}<span><b>Replay the turning point</b><br><small>Move ${turn.moveNo}: you were ${standWord(turn.wb)}. Play it again against the engine.</small></span></button>` : ''}
         <h3 style="margin:14px 0 8px">Key moments</h3>
-        ${km.length ? `<div class="list" id="rv-key">${km.map(e => `<button type="button" class="item" data-p="${e.ply}"><span>${lbIcon(e.label)} <b>${esc(moveLabel(e.ply))}</b> <small>${esc(LABEL_EN[e.label])}</small><br><small>${Math.round(e.wb)}% → ${Math.round(e.wa)}%</small></span></button>`).join('')}</div>` : '<p id="rv-key">No mistakes worth flagging in this game.</p>'}
+        ${km.length ? `<div class="list" id="rv-key">${km.map(e => `<button type="button" class="item" data-p="${e.ply}"><span>${lbIcon(e.label, '', e.ply)} <b>${esc(moveLabel(e.ply))}</b> <small>${esc(LABEL_EN[e.label])}</small><br><small>${Math.round(e.wb)}% → ${Math.round(e.wa)}%</small></span></button>`).join('')}</div>` : '<p id="rv-key">No mistakes worth flagging in this game.</p>'}
         <div class="row rvmore"><button type="button" class="alt" id="playhere">Play on</button><button type="button" class="alt" id="analyze">Analyze here</button></div>
         <p class="note deepnote" id="deepnote" hidden></p>
       </section>
@@ -1087,14 +1095,14 @@ function vGame(rid, plyArg) {
     if (cur === 0) { el.className = 'helpbox rvcoach'; el.innerHTML = `<p>${esc(RT.stepIntro)}</p>`; return; }
     const p = cur - 1, L = LB[p], d = coachData(p), e = evOf();
     el.className = `helpbox rvcoach ${d.warn ? 'warn' : ''}`;
-    el.innerHTML = `<div class="rvhead">${L.label ? lbIcon(L.label) : ''}<b>${esc(d.head)}</b><span class="evn rvevn">${esc(e ? e.text : '')}</span></div>${d.lines.map(rvLine).join('')}${d.more.length ? (moreOpen ? d.more.map(rvLine).join('') : `<p><button type="button" class="alt" id="rv-more">${esc(RT.more)}</button></p>`) : ''}${d.swap ? `<p><button type="button" class="alt" id="swapprac">${esc(ST.practise)}</button></p>` : ''}${d.pun ? `<p><button type="button" class="alt" id="punprac">${esc(CT.practise)}</button></p>` : ''}${d.bc && d.bc.length ? `<p class="bcfinds">${d.bc.map(t => `<span>${esc(t)}</span>`).join(' ')}</p>` : ''}`;
+    el.innerHTML = `<div class="rvhead">${L.label ? lbIcon(L.label, '', p) : ''}<b>${esc(d.head)}</b><span class="evn rvevn">${esc(e ? e.text : '')}</span></div>${d.lines.map(rvLine).join('')}${d.more.length ? (moreOpen ? d.more.map(rvLine).join('') : `<p><button type="button" class="alt" id="rv-more">${esc(RT.more)}</button></p>`) : ''}${d.swap ? `<p><button type="button" class="alt" id="swapprac">${esc(ST.practise)}</button></p>` : ''}${d.pun ? `<p><button type="button" class="alt" id="punprac">${esc(CT.practise)}</button></p>` : ''}${d.bc && d.bc.length ? `<p class="bcfinds">${d.bc.map(t => `<span>${esc(t)}</span>`).join(' ')}</p>` : ''}`;
     if ($('#rv-more')) $('#rv-more').onclick = () => { moreOpen = true; renderCoach(); };
     if ($('#swapprac')) $('#swapprac').onclick = () => { S.gamePly = { rid, ply: cur }; go('swapdrill'); };
     if ($('#punprac')) $('#punprac').onclick = () => { S.gamePly = { rid, ply: cur }; go('pundrill'); };
   }
   function renderMoves() {
     const mv = $('#mv'); if (!mv) return;
-    if (!mv.children.length) mv.innerHTML = g.san.map((s, i) => { const l = LB[i] && LB[i].label; return `<button type="button" data-i="${i + 1}" class="${l ? 'l-' + l : ''}">${i % 2 === 0 ? (i / 2 + 1) + '. ' : ''}${esc(s)}${l ? lbIcon(l, 'sm') : ''}</button>`; }).join('');
+    if (!mv.children.length) mv.innerHTML = g.san.map((s, i) => { const l = LB[i] && LB[i].label; return `<button type="button" data-i="${i + 1}" class="${l ? 'l-' + l : ''}">${i % 2 === 0 ? (i / 2 + 1) + '. ' : ''}${esc(s)}${l ? lbIcon(l, 'sm', i) : ''}</button>`; }).join('');
     for (const b of mv.querySelectorAll('button')) b.classList.toggle('cur', +b.dataset.i === cur);
     const cb = mv.querySelector('.cur');
     if (cb) mv.scrollTo({ left: cb.offsetLeft - mv.clientWidth / 2 + cb.offsetWidth / 2, top: cb.offsetTop - mv.clientHeight / 2 + cb.offsetHeight / 2, behavior: 'smooth' }); else mv.scrollTo({ left: 0, top: 0 });
@@ -1246,7 +1254,7 @@ function vGame(rid, plyArg) {
   if (rvKeyH) document.removeEventListener('keydown', rvKeyH);
   rvKeyH = onKey; document.addEventListener('keydown', onKey);
 
-  view.innerHTML = `${head()}<p class="soft" style="margin-top:12px">Loading…</p>`;
+  view.innerHTML = `${head()}${motion.skeleton('review')}`;
   loadOpenings().then(() => {
     if (sid !== SID) return;
     relabel();
@@ -3839,7 +3847,7 @@ function puzState() {
 function markSeen(id) { const P = puzState(); P.seen.push(id); if (P.seen.length > 3000) P.seen.splice(0, P.seen.length - 3000); }
 async function ensurePuzzles() {
   if (S.puzLoaded) return;
-  view.innerHTML = `${topbar('Puzzles', { close: 'train' })}<section class="hero" style="margin-top:12px"><h2>Loading puzzles</h2><p id="pl">This happens once per visit.</p></section>`;
+  view.innerHTML = `${topbar('Puzzles', { close: 'train' })}${motion.skeleton('drill')}`;
   await PZ.load(n => { const el = $('#pl'); if (el) el.textContent = `${(n / 1e6).toFixed(1)} MB`; });
   // stronger and weaker players get the extra sets, so puzzles never run out at their level
   const r = Math.max(puzState().rating, (S.meta.calc && S.meta.calc.rating) || 0), lo = Math.min(puzState().rating, (S.meta.calc && S.meta.calc.rating) || 9999);
@@ -4067,7 +4075,7 @@ window.addEventListener('popstate', () => {
   if (inSession && location.hash === inSession) {
     // a game in progress asks first
     if (S.guard) { pushSess(); return askLeave(); }
-    inSession = null; route();
+    inSession = null; route(-1);
   }
 });
 function askLeave() {
@@ -5085,7 +5093,7 @@ function vAnalysis() {
   const search = fen => cache[fen] || (cache[fen] = engine.search(fen, { nodes: NODES(), multipv: 3 }).then(r => { if (!r.l.length) delete cache[fen]; else done[fen] = r; return r; }, e => { delete cache[fen]; throw e; }));
   const paintMoves = () => {
     const f0 = line[0].fen.split(' '), st = f0[1], n0 = Math.max(1, parseInt(f0[5], 10) || 1); // the position's own move number
-    $('#mv').innerHTML = line.slice(1).map((h, i) => { const ply = st === 'w' ? i : i + 1; const l = h.lab && h.lab.label; return `<button type="button" data-i="${i + 1}" class="${i + 1 === cur ? 'cur' : ''} ${l ? 'l-' + l : ''}">${ply % 2 === 0 ? `${n0 + Math.floor(ply / 2)}. ` : i === 0 ? `${n0 + Math.floor(ply / 2)}... ` : ''}${esc(h.san)}${l ? lbIconH(l, 'sm') : ''}</button>`; }).join(''); $('#mvempty').hidden = line.length > 1; // outside .moves: the move list is never translated, this sentence is
+    $('#mv').innerHTML = line.slice(1).map((h, i) => { const ply = st === 'w' ? i : i + 1; const l = h.lab && h.lab.label; return `<button type="button" data-i="${i + 1}" class="${i + 1 === cur ? 'cur' : ''} ${l ? 'l-' + l : ''}">${ply % 2 === 0 ? `${n0 + Math.floor(ply / 2)}. ` : i === 0 ? `${n0 + Math.floor(ply / 2)}... ` : ''}${esc(h.san)}${l ? lbIconH(l, 'sm', ply) : ''}</button>`; }).join(''); $('#mvempty').hidden = line.length > 1; // outside .moves: the move list is never translated, this sentence is
     const c = $('#mv .cur'); if (c) $('#mv').scrollTo({ left: c.offsetLeft - 80, top: c.offsetTop - 60 });
   };
   async function show() {
@@ -5186,7 +5194,7 @@ function vAnalysis() {
     }
     const over = new Chess(h.fen).isGameOver();
     if (over) lines.push(new Chess(h.fen).isCheckmate() ? RT.mateLine : RT.drawLine);
-    const build = note => `<div class="helpbox rvcoach ${warn ? 'warn' : ''}"><div class="rvhead">${lbIconH(label)}<b>${esc(RT.head(label, h.san))}</b></div>${lines.map(rvl).join('')}${btn ? `<div class="row"><button type="button" class="alt" data-best="${L.best}" data-k="${k}">Show the better move</button></div>` : ''}${note}</div>`;
+    const build = note => `<div class="helpbox rvcoach ${warn ? 'warn' : ''}"><div class="rvhead">${lbIconH(label, '', k)}<b>${esc(RT.head(label, h.san))}</b></div>${lines.map(rvl).join('')}${btn ? `<div class="row"><button type="button" class="alt" data-best="${L.best}" data-k="${k}">Show the better move</button></div>` : ''}${note}</div>`;
     h.coach = build('');
     if (k === cur) { $('#coach').innerHTML = h.coach; paintMark(); }
     paintMoves(); paintAGraph();
@@ -5643,12 +5651,12 @@ async function vLesson(id) {
   if (id === 'ctrades' || id === 'simplify') return location.replace('#lesson-finish');
   const L = LESSONS.find(x => x.id === id); if (!L) return go('lessons');
   paceStart(L.id === 'bcheck' || L.id === 'swap' ? 'calc' : L.id === 'finish' ? 'convlesson' : 'lesson', 1); // the calculation lessons count in the Calculation block, this one in Your games
-  if (L.build && L.id === 'swap') { view.innerHTML = `${topbar(L.name, { sub: L.track, close: 'lessons' })}<p class="soft" style="margin-top:12px">Loading…</p>`; await ensureSwapStatic(); await ensurePuzzles(); if (location.hash !== '#lesson-swap') return; return vCourse(swapCourse(L)); }
-  if (L.build && L.id === 'finish') { view.innerHTML = `${topbar(L.name, { sub: L.track, close: 'lessons' })}<p class="soft" style="margin-top:12px">Loading…</p>`; const C = await finishCourse(L); if (location.hash !== '#lesson-finish') return; return vCourse(C); }
+  if (L.build && L.id === 'swap') { view.innerHTML = `${topbar(L.name, { sub: L.track, close: 'lessons' })}${motion.skeleton('lesson')}`; await ensureSwapStatic(); await ensurePuzzles(); if (location.hash !== '#lesson-swap') return; return vCourse(swapCourse(L)); }
+  if (L.build && L.id === 'finish') { view.innerHTML = `${topbar(L.name, { sub: L.track, close: 'lessons' })}${motion.skeleton('lesson')}`; const C = await finishCourse(L); if (location.hash !== '#lesson-finish') return; return vCourse(C); }
   if (L.build && L.id === 'bcheck') return vCourse(bcCourse(L));
   if (L.kind === 'course') return vCourse(L);
-  if (L.kind === 'threat') { view.innerHTML = `${topbar(L.name, { sub: L.track, close: 'lessons' })}<p class="soft" style="margin-top:12px">Loading…</p>`; return vThreatLesson(L); }
-  if (L.source === 'games') { view.innerHTML = `${topbar(L.name, { sub: L.track, close: 'lessons' })}<p class="soft" style="margin-top:12px">Loading…</p>`; return vGameLesson(L); }
+  if (L.kind === 'threat') { view.innerHTML = `${topbar(L.name, { sub: L.track, close: 'lessons' })}${motion.skeleton('lesson')}`; return vThreatLesson(L); }
+  if (L.source === 'games') { view.innerHTML = `${topbar(L.name, { sub: L.track, close: 'lessons' })}${motion.skeleton('lesson')}`; return vGameLesson(L); }
   view.innerHTML = `${topbar(L.name, { sub: L.track, close: 'lessons' })}<p class="soft" style="margin-top:12px">Loading puzzles…</p>`;
   await ensurePuzzles();
   if (location.hash !== '#lesson-' + id) return;
@@ -6065,7 +6073,7 @@ function ratingCard() {
   if (elo.length < 2) return '';
   const lo = Math.min(...elo), hi = Math.max(...elo), W = 320, H = 84, now = elo[elo.length - 1], d30 = elo[0];
   const pts = elo.map((e, i) => `${(i / (elo.length - 1) * W).toFixed(1)},${(H - 6 - (e - lo) / Math.max(1, hi - lo) * (H - 14)).toFixed(1)}`).join(' ');
-  return `<section class="card ratecard"><div class="row" style="justify-content:space-between;align-items:baseline"><div><span class="big">${now}</span> <span class="soft">${isBlitz() ? 'rapid and blitz' : 'rapid'}</span></div><span class="tag ${now >= d30 ? 'win' : 'loss'}">${now >= d30 ? '+' : ''}${now - d30} in ${elo.length} games</span></div>
+  return `<section class="card ratecard"><div class="row" style="justify-content:space-between;align-items:baseline"><div><span class="big" data-count="rating-now">${now}</span> <span class="soft">${isBlitz() ? 'rapid and blitz' : 'rapid'}</span></div><span class="tag ${now >= d30 ? 'win' : 'loss'}">${now >= d30 ? '+' : ''}${now - d30} in ${elo.length} games</span></div>
     <svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" style="width:100%;height:90px;display:block;margin-top:6px" role="img" aria-label="${isBlitz() ? 'Rapid and blitz' : 'Rapid'} rating over your last ${elo.length} games, from ${d30} to ${now}"><defs><linearGradient id="rg" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="var(--brand)" stop-opacity=".35"/><stop offset="1" stop-color="var(--brand)" stop-opacity="0"/></linearGradient></defs><polygon points="0,${H} ${pts} ${W},${H}" fill="url(#rg)"/><polyline points="${pts}" fill="none" stroke="var(--ok)" stroke-width="2.4" stroke-linejoin="round" vector-effect="non-scaling-stroke"/></svg>
     <p class="note" style="margin:4px 0 0">Low ${lo} · high ${hi}</p></section>`;
 }
@@ -6249,7 +6257,7 @@ function vProgress() {
   ${roastCard()}
   ${xpCard()}
   ${(() => { const m = focusSpots(); return m.length ? `<section class="card"><h2>This week's weak spots</h2><div class="list">${m.map(x => `<div class="item nochev">${ic('fire', 'var(--acc)')}<span><b>${esc(x.title)}</b><br><small>${esc(x.why)}</small></span></div>`).join('')}</div><p class="note" style="margin-top:6px">From your last ${Math.min(FOCUS_GAMES, S.games.length)} games. Each gets a must-do every day; new ones are picked on Sunday.</p></section>` : ''; })()}
-  <section class="card"><h2>Ratings</h2><div class="stat"><div><b>${P.rating}</b>puzzles</div><div><b>${S.meta.calc.rating}</b>calculation</div></div>
+  <section class="card"><h2>Ratings</h2><div class="stat"><div><b data-count="rating-puz">${P.rating}</b>puzzles</div><div><b data-count="rating-calc">${S.meta.calc.rating}</b>calculation</div></div>
     <div class="stat"><div><b>${streak()}</b>blunder-free games in a row</div></div>
     ${hasRep() ? `<div class="stat">${activeTrees().map(T => `<div><b>${treeLearned(T).length}/${T.P.length}</b>${esc(T.key === 'white' ? 'White lines' : T.key === 'd' ? (TREES.gr.off ? 'Black vs 1.d4 lines' : 'Slav lines') : T.name + ' lines')}</div>`).join('')}</div>` : ''}</section>
   ${weeklyCard()}
@@ -6658,7 +6666,7 @@ window.addEventListener('unhandledrejection', e => showError((e.reason && (e.rea
   await ensureConvOk().catch(() => {}); // drill D's cached lines: loaded once before the first screen, so Today, the weak spots and the missed positions agree on what drill D serves
   if (!USER && S.loadError) { try { USER = localStorage.getItem('ccUser:' + store.currentProfile()) || OWNER; } catch (e) { USER = OWNER; } applyRep(); if (SEEDS[USER] && !S.seedCount) await loadSeed(); }
   if (!USER) await setupScreen();
-  window.addEventListener('hashchange', route);
+  window.addEventListener('hashchange', () => route(true));
   // the back button in the top bar works like the phone's Back when there is an app page to go back to
   document.addEventListener('click', e => { const x = e.target.closest('.topbar .x'); if (!x) return; e.preventDefault(); if (S.navDepth > 0 || inSession) history.back(); else go(x.dataset.close); });
   // a villain row starts its drill
