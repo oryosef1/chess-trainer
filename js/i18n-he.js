@@ -32,6 +32,7 @@ import { HE_FIXUX } from './i18n-he-fixux.js';
 import { HE_ENDS } from './i18n-he-ends.js';
 import { HE_THR } from './i18n-he-thr.js';
 import { HE_FP } from './i18n-he-fp.js';
+import { HE_PREP } from './i18n-he-prep.js';
 // Hebrew for the game-review explanations, translated once and kept here (no translation service needed).
 // Keys are the English sentences with moves, numbers and piece names replaced by ⟦n⟧ (see mask() in i18n.js).
 const S = {
@@ -132,6 +133,7 @@ Object.assign(S, HE_FACTS); // the content review fixes (js/trade.js and the coa
 Object.assign(S, HE_ENDS); // the line-end extensions of the opening trees (2026-12-18)
 Object.assign(S, HE_THR); // His threats (docs/specs/2026-12-18-his-threats.md)
 Object.assign(S, HE_FP); // fair play: games against accounts Chess.com closed for cheating (js/fairplay.js)
+Object.assign(S, HE_PREP); // Prep for an opponent (docs/specs/2026-12-18-prep.md)
 // opening tree names, subtitles and counts (Openings and Me pages)
 Object.assign(S, {
   'Caro-Kann': 'קארו-קאן', 'Accelerated Dragon': 'הדרקון המואץ', 'Grünfeld': 'גרינפלד',
