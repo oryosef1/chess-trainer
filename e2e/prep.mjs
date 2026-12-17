@@ -136,6 +136,19 @@ export async function prep({ url, browser }) {
     const d1 = await page.evaluate(() => { const asked = window.__ct.prepDrill.asked, ids = new Set(window.__ct.prepDrill.ids), T = window.__ct.TREES; const cards = Object.assign({}, ...Object.keys(T).map(k => window.__ct.S.cards[k] || {})); return { asked, inside: asked.every(id => ids.has(id)), graded: asked.filter(id => cards[id] && cards[id].last && window.__ct.localDate(cards[id].last) === window.__ct.localDate()).length }; });
     check(dev, 'Drill asks only those lines\' cards', d1.asked.length >= 3 && d1.inside, JSON.stringify(d1));
     check(dev, 'Drill: a right answer is a normal review (the card was reviewed today)', d1.graded >= 3, JSON.stringify(d1));
+    // a second drill today: the cards reviewed today are asked again, say so, and are not graded twice
+    await go(page, 'prep-' + id, 1500);
+    await tap(page, '#pdrill', phone);
+    await waitFor(page, () => !!(window.__ct.run && window.__tb && window.__tb.inputOn), 20000);
+    const again = await page.evaluate(() => ({ id: window.__ct.run.id(), note: document.querySelector('#asknote')?.textContent || '' }));
+    const was = d1.asked.includes(again.id);
+    check(dev, 'Drill again: a card reviewed today says "Already reviewed today" in small print', !was || /^Already reviewed today/.test(again.note), JSON.stringify(again));
+    if (was) {
+      const st = await page.evaluate(() => { const r = window.__ct.run, T = window.__ct.TREES[r.tree], id = r.id(); return { san: window.__ct.regOf(T).cards.get(id).san, fen: window.__tb.fen(), tree: r.tree, card: JSON.stringify(window.__ct.cardsOf(T)[id]) }; });
+      await playUci(page, uciOf(st.fen, st.san)); await sleep(page, 700);
+      const after = await page.evaluate(([tk, cid]) => JSON.stringify(window.__ct.cardsOf(window.__ct.TREES[tk])[cid]), [st.tree, again.id]);
+      check(dev, 'Drill again: that card is not graded a second time', after === st.card, `${st.card} -> ${after}`);
+    }
 
     // Spar: his fixture move at his turn
     await go(page, 'prep-' + id, 1500);

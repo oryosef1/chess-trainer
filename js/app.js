@@ -2491,22 +2491,25 @@ async function vScout(site, ...rest) {
 
 /* ---- prep for an opponent (docs/specs/2026-12-18-prep.md): his likely lines against your trees, your readiness, a drill, spars against his moves ---- */
 // His games are kept per user for 24 h (no request meanwhile); offline the kept games are used however old. Only scout's own fetch, no new endpoint.
-const SCOUT_TTL = 864e5, SCOUT_KEEP = 4;
-const scoutKey = (site, user) => `scout1:${site}:${user.toLowerCase()}`;
-function scoutKept(site, user) { try { const x = JSON.parse(localStorage.getItem(scoutKey(site, user)) || 'null'); return x && Array.isArray(x.games) ? x : null; } catch (e) { return null; } }
-function scoutKeep(site, user, games) {
-  try {
-    const k = scoutKey(site, user), idx = (JSON.parse(localStorage.getItem('scout1:index') || '[]') || []).filter(x => x !== k);
-    idx.unshift(k); for (const old of idx.splice(SCOUT_KEEP)) localStorage.removeItem(old);
-    localStorage.setItem(k, JSON.stringify({ at: Date.now(), games: games.map(g => ({ color: g.color, score: g.score, san: g.san, speed: g.speed, end: g.end, hisElo: g.hisElo, oppElo: g.oppElo })) }));
-    localStorage.setItem('scout1:index', JSON.stringify(idx));
-  } catch (e) { /* storage full or blocked: the next scout fetches again */ }
-}
+// They live in the store's device cache (IndexedDB, per profile) as one record { order, users }: the last 4 users, most recent first. Its order
+// and its users are written together, so they always agree, and a failed write leaves the old record as it was.
+const SCOUT_TTL = 864e5, SCOUT_KEEP = 4, SCOUT_C = 'scout1';
+const scoutKey = (site, user) => `${site}:${user.toLowerCase()}`;
+async function scoutKept(site, user) { const c = await store.cacheGet(SCOUT_C), x = c && c.users && c.users[scoutKey(site, user)]; return x && Array.isArray(x.games) ? x : null; }
+// put (or, with games null, move to the front) one user's games; the oldest beyond 4 go
+let scoutChain = Promise.resolve();
+const scoutKeep = (site, user, games = null) => (scoutChain = scoutChain.then(async () => {
+  const k = scoutKey(site, user), c = (await store.cacheGet(SCOUT_C)) || { order: [], users: {} };
+  if (!games && !c.users[k]) return false;
+  const order = [k, ...c.order.filter(x => x !== k && c.users[x])].slice(0, SCOUT_KEEP), users = {};
+  for (const x of order) users[x] = x !== k ? c.users[x] : games ? { at: Date.now(), games: games.map(g => ({ color: g.color, score: g.score, san: g.san, speed: g.speed, end: g.end, hisElo: g.hisElo, oppElo: g.oppElo })) } : c.users[k];
+  return store.cachePut(SCOUT_C, { order, users });
+}).catch(() => false));
 async function scoutGames(site, user, onStep) {
-  const kept = scoutKept(site, user);
-  if (kept && Date.now() - kept.at < SCOUT_TTL) return kept.games;
-  try { const games = await SC.fetchGames(site, user, onStep); if (games.length) scoutKeep(site, user, games); return games; }
-  catch (e) { if (kept) return kept.games; throw e; }
+  const kept = await scoutKept(site, user);
+  if (kept && Date.now() - kept.at < SCOUT_TTL) { scoutKeep(site, user); return kept.games; }
+  try { const games = await SC.fetchGames(site, user, onStep); if (games.length) await scoutKeep(site, user, games); return games; }
+  catch (e) { if (kept) { scoutKeep(site, user); return kept.games; } throw e; }
 }
 let OPLINES = null; // data/opening-lines.json, loaded when first needed
 async function loadOpeningLines() { if (!OPLINES) OPLINES = (await (await fetch('./data/opening-lines.json')).json()).l; return OPLINES; }
@@ -2677,12 +2680,18 @@ function vPrep(id) {
 }
 // the engine's answers, in the background (the engine queue's background priority, cached on this device): the gaps' best answers, then
 // where he goes wrong
-const PREP_EV = 'prepEv1';
-const prepEvAll = () => { try { return JSON.parse(localStorage.getItem(PREP_EV) || '{}') || {}; } catch (e) { return {}; } };
-function prepEvPut(k, x) { try { const m = prepEvAll(); m[k] = x; const ks = Object.keys(m); for (const o of ks.slice(0, Math.max(0, ks.length - 400))) delete m[o]; localStorage.setItem(PREP_EV, JSON.stringify(m)); } catch (e) { /* storage full */ } }
+// in the store's device cache (per profile) as one record { key: check }, the most recently used last, at most 400 (a new or used check moves to
+// the end, the first ones go)
+const PREP_EV = 'prepEv1', PREP_EV_MAX = 400;
+let evChain = Promise.resolve();
+const prepEvPut = (k, x) => (evChain = evChain.then(async () => {
+  const m = { ...((await store.cacheGet(PREP_EV)) || {}) }; delete m[k]; m[k] = x;
+  const ks = Object.keys(m); for (const o of ks.slice(0, Math.max(0, ks.length - PREP_EV_MAX))) delete m[o];
+  return store.cachePut(PREP_EV, m);
+}).catch(() => false));
 // his move san at fen: { loss (win% he gives away), bestUci, bestSan (Or's best answer) }, or null
 async function prepEval(fen, san) {
-  const key = CD.posKey(fen) + ' ' + san, hit = prepEvAll()[key]; if (hit) return hit;
+  const key = CD.posKey(fen) + ' ' + san, hit = ((await store.cacheGet(PREP_EV)) || {})[key]; if (hit) { prepEvPut(key, hit); return hit; }
   const c = new Chess(fen), his = c.turn(); try { c.move(san); } catch (e) { return null; }
   if (c.isGameOver()) return null;
   const nodes = engine.budget('quick');
@@ -2702,7 +2711,7 @@ async function prepBackground(prep, sid) {
   }
   // where he goes wrong (mode 'games'): his games, if this device keeps them; else what an earlier check kept in the prep
   if (prep.mode !== 'games') return;
-  const kept = scoutKept(prep.site, prep.user);
+  const kept = await scoutKept(prep.site, prep.user); if (!alive()) return;
   for (const [pi, pt] of prep.parts.entries()) {
     const box = view.querySelector(`#pwrong-${pi} .pwrong`); if (!box) continue;
     const show = list => {
@@ -2755,9 +2764,13 @@ function prepDrill(prep) {
 function prepDrillRun(prep, { runs, total }) {
   enterSession(); paceStart('card', total);
   const today = localDate(), graded = new Set();
-  // a normal review: right first time G 3, a slip G 1; a card already reviewed today is left alone, so a second drill never pushes it twice
+  // a normal review: right first time G 3, a slip G 1, due or not (so a slip lapses a card that was not due: that is what a review does);
+  // a card already reviewed today (by a card session, or an earlier drill) is still asked but not graded again, and says so
+  const before = new Set();
+  for (const run of runs) { const T = TREES[run.tree]; for (const a of run.asks) { const c = cardsOf(T)[a.id]; if (c && c.last && CD.localDate(c.last) === today) before.add(a.id); } }
   const grade = (T, id, G) => { if (graded.has(id)) return; graded.add(id); const c = cardsOf(T)[id]; if (c && c.last && CD.localDate(c.last) === today) return; gradeCard(T, id, G); };
-  const sess = { total, answered: 0, right: 0, slips: [], redo: false, redoTotal: 0, redoDone: 0, close: 'prep-' + prep.id, grade, onAsk: id => { if (window.__ct && window.__ct.prepDrill) window.__ct.prepDrill.asked.push(id); } };
+  const sess = { total, answered: 0, right: 0, slips: [], redo: false, redoTotal: 0, redoDone: 0, close: 'prep-' + prep.id, grade,
+    askNote: id => (before.has(id) ? PT.reviewedToday : ''), onAsk: id => { if (window.__ct && window.__ct.prepDrill) window.__ct.prepDrill.asked.push(id); } };
   paceCount(() => sess.answered + sess.redoDone);
   let queue = runs.slice(), passes = 0;
   const regroup = list => { const by = new Map(); for (const x of list) { const key = x.T.key + ':' + x.P.id; (by.get(key) || by.set(key, { tree: x.T.key, P: x.P, asks: [] }).get(key)).asks.push({ id: x.id, ply: x.ply }); } return [...by.values()].map(r => { r.asks.sort((p, q) => p.ply - q.ply); r.start = Math.max(0, r.asks[0].ply - 4); return r; }); };
@@ -2787,7 +2800,7 @@ function prepDrillRun(prep, { runs, total }) {
 async function prepHisMoves(prep, side) {
   const his = side === 'w' ? 'b' : 'w', pt = prep.parts.find(p => p.side === side), small = pt.book || {};
   if (prep.mode === 'games') {
-    const kept = scoutKept(prep.site, prep.user), full = kept ? PR.hisBook(PR.pickGames(kept.games, his).games) : null;
+    const kept = await scoutKept(prep.site, prep.user), full = kept ? PR.hisBook(PR.pickGames(kept.games, his).games) : null;
     return fen => { const k = CD.posKey(fen), e = (full && full.get(k)) || small[k]; return e && e.moves && Object.keys(e.moves).length ? Object.entries(e.moves).map(([san, x]) => ({ san, p: typeof x === 'number' ? x : x.n })) : null; };
   }
   let lb = null; try { lb = prepOpenBook(await loadOpeningLines(), prep, his).book; } catch (e) { lb = null; }
@@ -3482,7 +3495,8 @@ function pieceRun(run, sess, done) {
     if (sess.onAsk) sess.onAsk(asks.get(k));
     curNote = noteOf(reg, asks.get(k), sess);
     if (curNote) { sess.noted.add(asks.get(k)); curNote.shown = (curNote.shown || 0) + 1; saveMeta(); }
-    $('#why').innerHTML = curNote ? notePrompt(curNote) : ''; $('#act').innerHTML = '<button type="button" class="alt" id="show">Show me</button>';
+    const askNote = !curNote && sess.askNote ? sess.askNote(asks.get(k)) : ''; // (the prep's drill: "Already reviewed today")
+    $('#why').innerHTML = curNote ? notePrompt(curNote) : askNote ? `<p class="note soft" id="asknote">${esc(askNote)}</p>` : ''; $('#act').innerHTML = '<button type="button" class="alt" id="show">Show me</button>';
     $('#show').onclick = () => reveal();
     board.enable(T.side);
   }

@@ -123,6 +123,30 @@ test('a prep tree: a Najdorf player meets it (6...e5, 6...e6, 6...Ng4); a 2...e6
   assert.ok(e6.lines.every(L => L.san[2] === 'c3' && !L.prep), e6.lines.map(L => L.san.slice(0, 4).join(' ')).join(' | '));
 });
 
+test('the book depth: a transposition reached late never caps the same position reached early', () => {
+  // X = 1.e4 e5 2.Nf3 Nc6, reached at ply 6 by 1.e3 e6 2.e4 e5 3.Nf3 Nc6 (looked at first) and at ply 4 by 1.e4 e5 2.Nf3 Nc6
+  const mk = (id, moves) => ({ id, name: id, group: '', requires: [], moves, from: 0, why: {}, quiz: null, plan: null });
+  const T = { key: 'tp', name: 'tp', side: 'w', slot: 'w', P: [mk('slow', 'e3 e6 e4 e5 Nf3 Nc6'), mk('main', 'e4 e5 Nf3 Nc6 Bb5 a6 Ba4 Nf6 O-O Be7')] };
+  const r = PR.predict({ trees: [T], side: 'w', maxPly: 10 });
+  const root = r.choices.find(x => x.path.length === 0), v = san => root.opts.find(o => o.san === san).v;
+  // by 1.e3: 5 plies to X at ply 6, then 4 before ply 10; by 1.e4: 3 plies to X at ply 4, then all 6 of its moves (a memo by position alone
+  // kept X's 4 from ply 6, and gave 1.e4 only 8)
+  assert.equal(v('e3'), 10); assert.equal(v('e4'), 10);
+  assert.equal(r.depth, 10);
+});
+test('a prep tree is never played for nothing: his own replies there leave it at once, so the tree with book after its move goes first', () => {
+  const mk = (id, moves) => ({ id, name: id, group: '', requires: [], moves, from: 0, why: {}, quiz: null, plan: null });
+  const W = { key: 'w', name: 'w', side: 'w', slot: 'w', P: [mk('w1', 'e4 e5 Nf3 Nc6'), mk('w2', 'e4 c5 c3 d5')] };
+  const P = { key: 'p', name: 'p', side: 'w', slot: 'prep', P: [mk('p1', 'e4 c5 Nf3 d6 d4 cxd4')] };
+  const games = Array.from({ length: 4 }, () => ({ color: 'b', score: 0.5, speed: 'rapid', san: sp('e4 c5 Nf3 Nc6') }));
+  const r = PR.predict({ trees: [W, P], side: 'w', book: PR.hisBook(games), style: null });
+  const at = r.choices.find(x => x.path.join(' ') === 'e4 c5');
+  // 2.c3: no games of his there, the style weights give 2...d5 (1 ply in book); 2.Nf3: he answers 2...Nc6, outside the prep tree (none)
+  assert.deepEqual(at.opts.map(o => [o.san, o.v]).sort(), [['Nf3', 1], ['c3', 2]]);
+  assert.equal(at.pick, 'c3');
+  assert.ok(r.lines.every(L => L.san[2] === 'c3' && !L.prep), r.lines.map(L => L.san.join(' ')).join(' | '));
+});
+
 /* ---------- readiness ---------- */
 test('readiness: the share of the line\'s moves known and not due; a move in two trees counts once', () => {
   const reg = CD.buildRegistry(WHITE), san = sp('e4 c5 c3 d6 d4 Nf6 Bd3 cxd4 cxd4 Nc6 Ne2 e5 d5');
@@ -234,7 +258,12 @@ test('every prep sentence has Hebrew with its placeholders; the service worker c
     assert.ok(!/\bקו\b|הקו/.test(v), 'a line is וריאנט: ' + k);
   }
   const sw = readFileSync(new URL('../sw.js', import.meta.url), 'utf8');
-  for (const f of ['./js/prep.js', './js/preptext.js', './js/i18n-he-prep.js', './data/opening-lines.json']) assert.ok(sw.includes(`'${f}'`), f);
+  const shell = sw.slice(sw.indexOf('const SHELL'), sw.indexOf('];', sw.indexOf('const SHELL')));
+  for (const f of ['./js/prep.js', './js/preptext.js', './js/i18n-he-prep.js']) assert.ok(shell.includes(`'${f}'`), f);
+  // the openings' lines (366 KB) are fetched on first use only, and kept by the runtime cache of /data/ (stale-while-revalidate)
+  assert.ok(!shell.includes('opening-lines.json'), 'not precached');
+  const route = sw.split('\n').find(l => l.includes(String.raw`/\/data\/|`));
+  assert.ok(route && route.includes('staleWhileRevalidate(req)'), 'the /data/ route is stale-while-revalidate');
   assert.match(sw, /const V = 'ct-v41'/); assert.match(sw, /const ART = 'art-ct-2'/);
   assert.ok(readFileSync(new URL('../js/i18n-he.js', import.meta.url), 'utf8').includes('HE_PREP'), 'merged in js/i18n-he.js');
 });

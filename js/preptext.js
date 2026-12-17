@@ -48,7 +48,7 @@ export const T = {
   habitWarn: (prep, usual, n, tot) => `Against him, play your prepared ${prep}. In your games you usually play ${usual} here (${n} of ${tot}).`,
   habitIntoOpening: 'That walks into his opening:',
   habitInto: (mv, p) => `He answers it with ${mv} in ${p}% of his games.`,
-  habitScore: (line, p, n) => `After ${line} you scored ${p}% in ${n} games.`,
+  habitScore: (line, p, n) => `In your games (against anyone), after ${line} you scored ${p}% in ${n} games.`,
   gapsHead: 'Moves outside your tree',
   surNote: 'Add one to your surprises to learn the answer: it comes back on a schedule until you know it.',
   gapGames: (mv, p) => `He plays ${mv} in ${p}% of games: not in your tree`,
@@ -77,6 +77,7 @@ export const T = {
   drillNone: 'No learned moves in these lines yet. Learn them on the tree screen first.',
   drillHead: (r, t) => `${r} of ${t} right first time`,
   drillAll: 'Every move of these lines answered right today.',
+  reviewedToday: 'Already reviewed today: this answer is not counted again.',
   backPrep: 'Back to the prep',
   // the spar
   sparTitle: 'Spar against him',

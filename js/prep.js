@@ -118,27 +118,40 @@ export function replyWeights({ replies = [], at = null, style = null, minN = MIN
 // trees: every active tree of Or's colour (side). book: his games' book (hisBook) or his openings' (linesBook); style: Map or null.
 // At his turn the replies are weighted (replyWeights); at Or's turn the walk plays the move whose book lasts longest against him (expected
 // plies in book), within half a ply a prep tree first, then tree order; a prep tree's move also when its book lasts half as long as the best.
-// -> { lines: [{ san, p, end, trees, prepKeys, prep (a move only a prep tree plays), reach }], gaps: [{ pos, fen, path, san, share, n, pts, p, replies }], visited: [pos], depth }
+// -> { lines: [{ san, p, end, trees, prepKeys, prep (a move only a prep tree plays), reach }], gaps: [{ pos, fen, path, san, share, n, pts, p, replies }], visited: [pos], depth,
+//      choices: [{ path, pick, opts: [{ san, v, prep }] }] (Or's choices on the walk, with each move's plies in book) }
 //    reach (games: true): { n, pts } of his games at the line's end, and last: { ply, n, pts }, the deepest position of it his games reached
 export function predict({ trees, side, book = null, style = null, minN = MIN_N, gapN = 2, blend = 0, maxPly = MAX_PLY, minP = MIN_P, gapMin = GAP_MIN, maxLines = MAX_LINES, games = true }) {
-  const idx = unionIndex(trees), memo = new Map(), visited = new Set();
+  const idx = unionIndex(trees), memo = new Map(), visited = new Set(), onPath = new Set();
   const weights = (k, e) => { visited.add(k); return replyWeights({ replies: e ? e.his : [], at: get(book, k), style, minN, blend }); };
+  // E: the plies a game from here stays in book (his weights at his turn, Or's best move at his), to maxPly. The memo is by position and ply,
+  // so a transposition reached late (near maxPly) never caps the same position reached early; a position already on the path (a repetition)
+  // ends the book there, and a value that met one is not kept.
+  let cuts = 0;
   const E = (c, ply) => {
     if (ply >= maxPly) return 0;
-    const k = posKey(c); if (memo.has(k)) return memo.get(k);
-    memo.set(k, 0);
+    const k = posKey(c), mk = k + '|' + ply;
+    if (memo.has(mk)) return memo.get(mk);
+    if (onPath.has(k)) { cuts++; return 0; }
+    onPath.add(k); const c0 = cuts;
     const e = idx.get(k); let v = 0;
     if (c.turn() === side) { if (e && e.mine.size) v = Math.max(...[...e.mine.keys()].map(m => 1 + E(after(c, m), ply + 1))); }
     else for (const x of weights(k, e).w) if (x.inTree && x.p > 0) v += x.p * (1 + E(after(c, x.san), ply + 1));
-    memo.set(k, v); return v;
+    onPath.delete(k);
+    if (cuts === c0) memo.set(mk, v);
+    return v;
   };
+  // Or's move: the one whose book lasts longest; within half a ply a prep tree's first. A prep tree is built for this kind of opponent, so its
+  // move is also played when the book after it lasts at least half as long as the best one's, but never for nothing: his replies must keep
+  // some of it in book (with no data of his there, the style weights decide that, as everywhere).
   const choose = (c, ply) => {
     const e = idx.get(posKey(c)); if (!e || !e.mine.size) return null;
     const opts = [...e.mine.entries()].map(([m, ts], i) => ({ m, ts, i, v: 1 + E(after(c, m), ply + 1), prep: ts.some(t => t.prep) }));
-    const best = Math.max(...opts.map(o => o.v));
-    // a prep tree is built for this kind of opponent: its move is played when its book lasts at least half as long as the best
-    return opts.filter(o => o.v >= best - 0.5 || (o.prep && o.v >= best / 2)).sort((a, b) => b.prep - a.prep || b.v - a.v || a.i - b.i)[0];
+    const best = Math.max(...opts.map(o => o.v)), bestAfter = best - 1;
+    const prepOk = o => o.prep && o.v - 1 > 0 && o.v - 1 >= bestAfter / 2;
+    return opts.filter(o => o.v >= best - 0.5 || prepOk(o)).sort((a, b) => prepOk(b) - prepOk(a) || b.v - a.v || a.i - b.i)[0];
   };
+  const choices = [];
   // used: the trees that play the line's moves; prepKeys: the prep trees that play a move of it no other tree plays there
   const lines = [], gaps = new Map();
   const walk = (c, path, p, ply, used, prepKeys) => {
@@ -147,6 +160,7 @@ export function predict({ trees, side, book = null, style = null, minN = MIN_N, 
     if (c.turn() === side) {
       const ch = choose(c, ply);
       if (!ch) { lines.push({ san: path, p, end: 'tree', trees: used, prepKeys }); return; }
+      if (choices.length < 200) choices.push({ path, pick: ch.m, opts: [...idx.get(k).mine.entries()].map(([m, ts]) => ({ san: m, v: 1 + E(after(c, m), ply + 1), prep: ts.some(t => t.prep) })) });
       const only = ch.ts.every(t => t.prep) ? ch.ts.map(t => t.key) : [];
       walk(after(c, ch.m), [...path, ch.m], p, ply + 1, [...new Set([...used, ...ch.ts.map(t => t.key)])], [...new Set([...prepKeys, ...only])]);
       return;
@@ -170,7 +184,7 @@ export function predict({ trees, side, book = null, style = null, minN = MIN_N, 
   walk(new Chess(), [], 1, 0, [], []);
   const top = lines.filter(L => L.san.length).sort((a, b) => b.p - a.p || b.san.length - a.san.length).slice(0, maxLines)
     .map(L => ({ ...L, prep: L.prepKeys.length > 0, reach: games && book ? reachOf(book, L.san) : null }));
-  return { lines: top, gaps: [...gaps.values()].sort((a, b) => b.p - a.p), visited: [...visited], depth };
+  return { lines: top, gaps: [...gaps.values()].sort((a, b) => b.p - a.p), visited: [...visited], depth, choices };
 }
 // how far his games went along a line: { n, pts } at its end, and last: the deepest ply his games reached ({ ply, n, pts }; ply = moves played)
 export function reachOf(book, san) {
