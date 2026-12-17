@@ -420,7 +420,7 @@ html[data-skin] input[type=file]::file-selector-button{color:var(--brand-ink)}
 [data-marks=lava]{
   --mk-from:#ff9a2e;--mk-to:#ff9a2e;--mk-last-op:0.38;--mk-sel:#ffd86b;--mk-sel-op:0.35;--mk-check:#ff4a1c;--mk-check-op:0.6;--mk-hint:#5ee8c8;--mk-hint-op:0.3;--mk-zone:#f05a14;--mk-zone-op:0.32;
   --mk-dot:#ffd86b;--mk-dot-op:0.9;--mk-cap:#ff9a2e;--mk-cap-op:0.9;--mk-halo:#0a0605;--mk-halo-w:4;--mk-fx:drop-shadow(0 0 3px);--mk-shape:round;--mk-render:auto;
-  --ar-good:#5ee8c8;--ar-bad:#ff4a1c;--ar-warn:#ffd86b;--ar-info:#9fb8ff;--ar-op:0.95;--ar-w:1;--ar-cap:round;--ar-dash:none;--ar-halo-w:0.16;
+  --ar-good:#5ee8c8;--ar-bad:#ff5f33;--ar-warn:#ffd86b;--ar-info:#9fb8ff;--ar-op:0.95;--ar-w:1;--ar-cap:round;--ar-dash:none;--ar-halo-w:0.16;
   --ar-fx:drop-shadow(0 0 4px);
   --rc-ok:var(--ar-good);--rc-bad:var(--ar-bad);--rc-info:var(--ar-info);--rc-warn:var(--ar-warn);--rc-op:0.95;
   --mk-promo:#1f1715;--mk-promo-op:0.92;--mk-promo-line:#f05a14;--mk-hover:#ff9a2e;--mk-ghost:drop-shadow(0 0 10px #f05a1499);--mk-badge:drop-shadow(0 0 3px #f05a14b3);--mk-lb-op:0.45;
@@ -510,7 +510,7 @@ html[data-skin] input[type=file]::file-selector-button{color:var(--brand-ink)}
 [data-marks=bauhaus]{
   --mk-from:#f2b705;--mk-to:#f2b705;--mk-last-op:0.5;--mk-sel:#1f4fa8;--mk-sel-op:0.3;--mk-check:#d7261e;--mk-check-op:0.6;--mk-hint:#1f4fa8;--mk-hint-op:0.35;--mk-zone:#d7261e;--mk-zone-op:0.35;
   --mk-dot:#111111;--mk-dot-op:0.8;--mk-cap:#111111;--mk-cap-op:0.8;--mk-halo:#111111;--mk-halo-w:0;--mk-fx:none;--mk-shape:round;--mk-render:auto;
-  --ar-good:#16307a;--ar-bad:#c0211a;--ar-warn:#8a5a00;--ar-info:#1f1f1f;--ar-op:1;--ar-w:1;--ar-cap:butt;--ar-dash:none;--ar-halo-w:0;
+  --ar-good:#132a6b;--ar-bad:#a81a14;--ar-warn:#704400;--ar-info:#1f1f1f;--ar-op:1;--ar-w:1;--ar-cap:butt;--ar-dash:none;--ar-halo-w:0;
   --ar-fx:none;
   --rc-ok:var(--ar-good);--rc-bad:var(--ar-bad);--rc-info:var(--ar-info);--rc-warn:var(--ar-warn);--rc-op:1;
   --mk-promo:#faf6ea;--mk-promo-op:0.92;--mk-promo-line:#111111;--mk-hover:#f2b705;--mk-ghost:drop-shadow(4px 4px 0 #11111166);--mk-badge:none;--mk-lb-op:0.4;
@@ -551,14 +551,14 @@ html[data-skin] input[type=file]::file-selector-button{color:var(--brand-ink)}
   --rc-ok:var(--ar-good);--rc-bad:var(--ar-bad);--rc-info:var(--ar-info);--rc-warn:var(--ar-warn);--rc-op:0.94;
   --mk-promo:#fbf8f0;--mk-promo-op:0.92;--mk-promo-line:#9b978d;--mk-hover:#c9c3b5;--mk-ghost:drop-shadow(0 6px 8px #12121259);--mk-badge:drop-shadow(0 1px 2px #12121266);--mk-lb-op:0.4;
 }
-/* Cyber: neon traces on the circuit board, acid green for go, hot red for danger, all glowing */
+/* Cyber: neon on the circuit board, all glowing and edged in a 1px chrome line: cyan for go (the green board would swallow a green arrow), hot red for danger, a holo-violet last move, acid-green dots */
 [data-marks=cyber]{
-  --mk-from:#a6ff00;--mk-to:#a6ff00;--mk-last-op:0.25;--mk-sel:#ff2bd6;--mk-sel-op:0.3;--mk-check:#ff2b6e;--mk-check-op:0.55;--mk-hint:#2fa36b;--mk-hint-op:0.5;--mk-zone:#ff2bd6;--mk-zone-op:0.25;
-  --mk-dot:#e3ff9e;--mk-dot-op:0.85;--mk-cap:#a6ff00;--mk-cap-op:0.9;--mk-halo:#05070a;--mk-halo-w:0;--mk-fx:drop-shadow(0 0 3px);--mk-shape:round;--mk-render:auto;
-  --ar-good:#a6ff00;--ar-bad:#ff5a8a;--ar-warn:#ffb000;--ar-info:#b57bff;--ar-op:0.95;--ar-w:1;--ar-cap:butt;--ar-dash:none;--ar-halo-w:0;
+  --mk-from:#b57bff;--mk-to:#b57bff;--mk-last-op:0.38;--mk-sel:#ff2bd6;--mk-sel-op:0.3;--mk-check:#ff2b6e;--mk-check-op:0.55;--mk-hint:#f0f5f8;--mk-hint-op:0.28;--mk-zone:#ffb000;--mk-zone-op:0.28;
+  --mk-dot:#e3ff9e;--mk-dot-op:0.85;--mk-cap:#a6ff00;--mk-cap-op:0.9;--mk-halo:#f0f5f8;--mk-halo-w:0;--mk-fx:drop-shadow(0 0 3px);--mk-shape:round;--mk-render:auto;
+  --ar-good:#2ff0ff;--ar-bad:#ff5a8a;--ar-warn:#ffb000;--ar-info:#cdd6de;--ar-op:0.95;--ar-w:1;--ar-cap:butt;--ar-dash:none;--ar-halo-w:0.1;
   --ar-fx:drop-shadow(0 0 2px) drop-shadow(0 0 6px);
   --rc-ok:var(--ar-good);--rc-bad:var(--ar-bad);--rc-info:var(--ar-info);--rc-warn:var(--ar-warn);--rc-op:0.95;
-  --mk-promo:#0d2016;--mk-promo-op:0.92;--mk-promo-line:#a6ff00;--mk-hover:#ff2bd6;--mk-ghost:drop-shadow(0 0 10px #a6ff0080);--mk-badge:drop-shadow(0 0 4px #a6ff00b3);--mk-lb-op:0.45;
+  --mk-promo:#0d2016;--mk-promo-op:0.92;--mk-promo-line:#a6ff00;--mk-hover:#ff2bd6;--mk-ghost:drop-shadow(0 0 10px #2ff0ff80);--mk-badge:drop-shadow(0 0 4px #2ff0ffb3);--mk-lb-op:0.45;
 }
 /* Halloween: a pumpkin glow for the last move, ghost green for go, blood red for danger, everything glowing in the dark */
 [data-marks=spooky]{
