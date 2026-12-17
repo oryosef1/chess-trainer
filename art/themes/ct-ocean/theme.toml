@@ -1,0 +1,41 @@
+# ct-ocean: White is pearl, softly iridescent (pink to blue in its light), Black is the deep sea with
+# glowing plankton dots. The board: two waters, shallow and deep, with soft caustic light.
+name = "ct-ocean"
+mode = "painted"
+light = "top-left"
+
+[colors]
+ink      = "#06141c"
+pearl_0  = "#8f8aa0"
+pearl_1  = "#c7c1d6"
+pearl_2  = "#e9e3ef"
+pearl_3  = "#fbf8fd"
+iris_p   = "#f6d6e6"
+iris_b   = "#d3ecf6"
+deep_0   = "#031320"
+deep_1   = "#062a40"
+deep_2   = "#0b4663"
+deep_3   = "#14698c"
+plank    = "#7ff7e8"
+sea_0    = "#1f7a99"
+sea_1    = "#3e9fbd"
+sea_2    = "#7fd2e0"
+sea_3    = "#b9ecf2"
+
+[materials]
+pearl = ["pearl_0", "pearl_1", "pearl_2", "pearl_3"]
+deep  = ["deep_0", "deep_1", "deep_2", "deep_3"]
+sea   = ["sea_0", "sea_1", "sea_2", "sea_3"]
+
+[painted]
+backdrop = "sea_1"
+fog = "sea_3"
+glow = ["plank", "pearl_3"]
+grain = 0.0
+
+[painted.outline]
+color = "ink"
+width = [1.6, 2.2]
+taper = 0.8
+wobble = 0.0
+inner = 0.45

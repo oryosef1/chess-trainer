@@ -1,0 +1,45 @@
+# ct-cyber: White is pale chrome with acid-green neon edges, Black is holographic purple with magenta
+# neon edges; glowing seams. The board: a dark circuit board with traces and pads.
+name = "ct-cyber"
+mode = "painted"
+light = "top-left"
+
+[colors]
+ink      = "#05070a"
+chr_0    = "#5d6670"
+chr_1    = "#9aa6b2"
+chr_2    = "#cdd6de"
+chr_3    = "#f0f5f8"
+acid_0   = "#3f6b00"
+acid_1   = "#a6ff00"
+acid_2   = "#e3ff9e"
+holo_0   = "#140827"
+holo_1   = "#2e1260"
+holo_2   = "#5b21a8"
+holo_3   = "#9b3fe0"
+mag_0    = "#8a0f74"
+mag_1    = "#ff2bd6"
+pcb_0    = "#061a10"
+pcb_1    = "#0b2a1a"
+pcb_2    = "#124027"
+trace    = "#2fa36b"
+
+[materials]
+chr  = ["chr_0", "chr_1", "chr_2", "chr_3"]
+acid = ["acid_0", "acid_1", "acid_2"]
+holo = ["holo_0", "holo_1", "holo_2", "holo_3"]
+mag  = ["mag_0", "mag_1"]
+pcb  = ["pcb_0", "pcb_1", "pcb_2", "trace"]
+
+[painted]
+backdrop = "pcb_1"
+fog = "pcb_2"
+glow = ["acid_1", "mag_1", "acid_2"]
+grain = 0.0
+
+[painted.outline]
+color = "ink"
+width = [1.6, 2.0]
+taper = 1.0
+wobble = 0.0
+inner = 0.5

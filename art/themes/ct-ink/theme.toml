@@ -1,0 +1,40 @@
+# ct-ink: sumi-e. White pieces are rice paper edged with a grey wash, Black pieces are black ink
+# thinning at the edge; a tapering brush line, cherry-blossom pink on the royals. A rice-paper board.
+name = "ct-ink"
+mode = "painted"
+light = "top-left"
+
+[colors]
+ink      = "#121212"
+sumi_0   = "#1b1b1d"
+sumi_1   = "#2e2e31"
+sumi_2   = "#4a4a4e"
+sumi_3   = "#6f6f74"
+wash_0   = "#9b978d"
+wash_1   = "#c9c3b5"
+wash_2   = "#ebe5d6"
+wash_3   = "#faf6ec"
+sak_0    = "#c45a78"
+sak_1    = "#ef9db3"
+sak_2    = "#fbd3de"
+paper_0  = "#d9cfba"
+paper_1  = "#efe7d4"
+
+[materials]
+sumi  = ["ink", "sumi_0", "sumi_1", "sumi_2", "sumi_3"]
+wash  = ["wash_0", "wash_1", "wash_2", "wash_3"]
+sak   = ["sak_0", "sak_1", "sak_2"]
+paper = ["paper_0", "paper_1"]
+
+[painted]
+backdrop = "paper_1"
+fog = "wash_3"
+glow = ["sak_2"]
+grain = 0.008
+
+[painted.outline]
+color = "ink"
+width = [1.2, 4.2]
+taper = 0.5
+wobble = 0.18
+inner = 0.5

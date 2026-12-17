@@ -1,0 +1,10 @@
+name = "chess-cyber"
+pitch = "Cyber: white pieces with acid-green neon edges against holographic purple with magenta edges, on a circuit board."
+genre = "board-game"
+camera = "top-down"
+resolution = [1920, 1080]
+ppu = 100
+theme = "ct-cyber"
+unity_project = "~/ct-wt/art/art/out-unused"
+references = []
+bar = []
