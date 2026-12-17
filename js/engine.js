@@ -1,4 +1,5 @@
 // Stockfish in a worker, with a one-at-a-time queue.
+import { pickLines, fillLines } from './pv.js';
 // Two engines: 'lite' (2 MB, small evaluation net) and 'full' (100 MB, the strong net, downloaded once).
 // Searches are node-limited; how many nodes each kind of search gets depends on this device's measured speed.
 let worker = null, listeners = [], ready = null, kindNow = null;
@@ -93,11 +94,11 @@ async function calibrate() {
 }
 const clamp = (x, a, b) => Math.max(a, Math.min(b, Math.round(x)));
 // Node budgets by job, aimed at a time per position on this device.
-//  quick: the first pass over a whole game; deep: the re-check of a key moment; play: an opponent's reply
+//  quick: the first pass over a whole game (and the extension of a short line); deep: the re-check of a key moment; play: an opponent's reply
 export function budget(job) {
   const k = kind(), nps = speed(k) || (k === 'full' ? 150000 : 300000);
+  // the first pass: every position of a game, his and his opponent's alike (3 lines for his, 1 for the opponent's)
   if (job === 'quick') return clamp(nps * 0.35, 80000, 2500000);
-  if (job === 'quickOpp') return clamp(nps * 0.22, 60000, 1500000);
   if (job === 'deep') return clamp(nps * (isPhone() ? 4 : 7), 700000, 30000000);
   // a second, closer look at a move the quick check didn't like: about 1.5 s per position on a phone, 2.5 s on a PC
   if (job === 'recheck') return clamp(nps * (isPhone() ? 1.5 : 2.5), 400000, 8000000);
@@ -125,13 +126,21 @@ function kick() {
   running = job;
   run(job).then(() => { running = null; kick(); });
 }
-export function search(fen, { nodes = 60000, multipv = 1, keep = false, bg = false } = {}) {
+// `full`: every line is made long enough to read (js/pv.js lineOk: 6+ plies, or it ends the game): a line still short after the search
+// is extended from where it ends by a one-line search (budget 'quick', at most the search's own nodes), queued ahead of the others.
+// The stored analysis (analyseQuick, deepCheck, the repair) asks for it.
+export function search(fen, { nodes = 60000, multipv = 1, keep = false, bg = false, full = false, front = false } = {}) {
   if (typeof fen !== 'string' || fen.split(' ').length < 4) return Promise.reject(new Error('No position to analyse'));
-  return new Promise((resolve, reject) => {
-    (bg ? bgQ : fgQ).push({ fen, nodes, multipv, keep, bg, gen, resolve, reject, preempt: false, sent: false });
+  const p = new Promise((resolve, reject) => {
+    const q = bg ? bgQ : fgQ, job = { fen, nodes, multipv, keep, bg, gen, resolve, reject, preempt: false, sent: false };
+    if (front) q.unshift(job); else q.push(job);
     if (!bg) stopBg();
     kick();
   });
+  if (!full) return p;
+  const ext = Math.min(nodes, budget('quick'));
+  const more = f => search(f, { nodes: ext, multipv: 1, keep, bg, front: true }).then(r => r.l[0] || null);
+  return p.then(async r => (r.l.length ? { ...r, l: await fillLines(fen, r.l, more) } : r));
 }
 const requeue = job => { job.preempt = false; job.sent = false; bgQ.unshift(job); };
 async function run(job) {
@@ -142,10 +151,8 @@ async function run(job) {
     if (job.preempt) return requeue(job);
     await calibrate();
     if (job.preempt) return requeue(job);
-    const lines = {};
-    const f = l => {
-      if (l.startsWith('info') && l.includes(' pv ') && l.includes(' score ')) lines[+((/ multipv (\d+)/.exec(l) || [])[1] || 1)] = l;
-    };
+    const infos = []; // every info line with a PV, in order: pickLines chooses (a bound line's short PV is not kept)
+    const f = l => { if (l.startsWith('info') && l.includes(' pv ') && l.includes(' score ')) infos.push(l); };
     listeners.push(f);
     const done = waitFor(l => l.startsWith('bestmove'));
     send('setoption name MultiPV value ' + multipv);
@@ -165,15 +172,7 @@ async function run(job) {
       });
     } finally { listeners = listeners.filter(x => x !== f); }
     if (job.preempt) return requeue(job); // stopped for a screen (or a hold): its half answer is thrown away
-    const sgn = fen.split(' ')[1] === 'w' ? 1 : -1;
-    const l = [];
-    for (let k = 1; k <= multipv; k++) {
-      const s = lines[k]; if (!s) continue;
-      const m = /score (cp|mate) (-?\d+)/.exec(s);
-      const dm = / depth (\d+)/.exec(s);
-      l.push({ t: m[1] === 'mate' ? 'm' : 'c', v: +m[2] * sgn, pv: s.split(' pv ')[1].trim().split(' ').slice(0, 8), dp: dm ? +dm[1] : undefined });
-    }
-    job.resolve({ b: bm.split(' ')[1], l });
+    job.resolve({ b: bm.split(' ')[1], l: pickLines(infos, fen, multipv) });
   } catch (e) { job.reject(e); }
 }
 // what this device can do, for the settings screen and for checking from a distance

@@ -48,6 +48,13 @@ On `?dev` the "Bring over your progress" card (Today) and the backup input (Sett
 
 Games that arrive by themselves (`js/sync.js`, `fetchNew`/`pumpQueue` in `js/app.js`): in memory mode (`?dev`) the fetch only runs with `?dev&sync` and after a backup is loaded; chess.com is mocked in the browser tests by request interception (`e2e/sync.mjs`). `engine.search(fen, { bg: true })` is a background search: screens are served first, `engine.hold()`/`release()` keep background work out while a coach game or a timed drill is open.
 
+Engine lines (`js/pv.js`): a node-limited search often stops on a bound info line (`lowerbound`/`upperbound`) whose PV is 1-2 plies; `pickLines` keeps the last exact line of the same move instead, and `engine.search(fen, { full: true })` (the stored analysis: `analyseQuick`, `deepCheck`) extends any line still under 6 plies from where it ends (`lineOk`: 6+ plies, a tablebase line, or it ends the game). The quick pass gives his and his opponent's positions the same budget (`quick`), and the deep re-check judges both sides' moves by the same rule (`recheckPlies` rule 3). Stored games analysed before carry no `anav`: `repairKick` in `js/app.js` extends their short first lines once in the background (`repairGame`; memory mode only with `?dev&repair`, `e2e/pvfix.mjs`). The seed files are repaired offline with native Stockfish:
+
+    node tools/repair_pv.mjs --shard 0/6   # ... to 5/6, in the background; resumable (tools/.pv-cache/)
+    node tools/repair_pv.mjs --status      # short lines left without a cached search
+    node tools/repair_pv.mjs --apply       # extends the seeds' lines, stamps anav, classifies again (cls, lab, labm)
+    node tools/make_pv_fixture.mjs         # rebuilds tests/fixtures/pv-bound.json (the app's lite engine in node, tools/sfnode.mjs)
+
 Calculation and blunder checks (Part 3, module 1, `docs/specs/2026-12-16-calculation.md`):
 
     node --test tests/forcing.test.mjs tests/bc.test.mjs tests/calc-he.test.mjs         # forcingMoves vs python-chess, the drill A builder (CT_BACKUP adds the real-data count), Hebrew for every sentence

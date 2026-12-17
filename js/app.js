@@ -8,8 +8,9 @@ import { monthUrls, pickNew, keyIndex, addKey, findSame, seedFresh, analyseQuick
 import { T as RT, LABEL_EN } from './reviewtext.js';
 import { weekOf, weekAt, argOfKey, keyOfArg, weekGames, roastWeek, weekRows, labelsOf, labelsReady, compactLabels, primeLabels, dateText, MIN_GAMES, MOTIF, pickMotif } from './roast.js';
 import { stat as RSTAT } from './roasttext.js';
-import { classifyGame, recheckPlies, fensOf, goodMoves, uciToSan, pvToSan, winFor, resultScore, KINDS, nullMoveFen, PIECE_NAME, pvLoss, pvGain, evalText, attacksFrom, CLSV, wantGame, threefold, captureNet, creditOf } from './core.js';
+import { classifyGame, recheckPlies, RECHECK_RULE, fensOf, goodMoves, uciToSan, pvToSan, winFor, resultScore, KINDS, nullMoveFen, PIECE_NAME, pvLoss, pvGain, evalText, attacksFrom, CLSV, wantGame, threefold, captureNet, creditOf } from './core.js';
 import { dropLine, dangerOf, winningWords, refuteOk, quizPly, otherLineWith } from './truth.js';
+import { ANAV, repairGame } from './pv.js';
 import { narrate, explain, explainBetter, lessBest } from './explain.js';
 import { PIECES } from './caro.js';
 import { WPIECES, WORDER } from './white.js';
@@ -216,9 +217,10 @@ async function loadSeed() {
     if (have) {
       if (have.id === g.id) S.imported.delete(g.id);
       // a stored copy from before the deeper check takes the seed's deeper analysis
-      if (g.deep && !have.deep) { have.ev = g.ev; have.deep = g.deep; S.cls[have.id] = classifyGame(have); setLabels(have); store.put('games', have.id, gameDoc(have)).catch(() => {}); }
+      if (g.deep && !have.deep) { have.ev = g.ev; have.deep = g.deep; if (g.anav) have.anav = g.anav; S.cls[have.id] = classifyGame(have); setLabels(have); store.put('games', have.id, gameDoc(have)).catch(() => {}); }
       continue;
     }
+    Object.defineProperty(g, 'seed', { value: true }); // from the seed file, never stored: its lines are repaired offline (tools/repair_pv.mjs), not by repairKick
     addGame(g, g.clsv === CLSV ? g.cls : undefined);
   }
   S.games.sort((a, b) => b.end - a.end);
@@ -281,6 +283,7 @@ async function loadBackupMemory(data) {
   if (!SEEDS[USER]) S.seedCount = 0;
   pruneDeck();
   syncKick(); // (only with ?sync)
+  repairKick(); // (only with ?repair)
   window.__backupLoaded = { games: all.games.length, deck: all.deck.length, reviews: all.reviews.length, at: Date.now() }; // for the e2e tests
 }
 // First visit by someone new: ask for their Chess.com username, so imports pick their side of each game.
@@ -370,14 +373,14 @@ async function deepCheck(g, onStep = null, sid = null, { save = null, stale = nu
       if (stale && stale()) return -1;
       if (onStep) onStep(++k, total);
       const mine = fens[i].split(' ')[1] === g.color;
-      const r = await engine.search(fens[i], { nodes: engine.budget('deep'), multipv: mine ? 3 : 1, bg: true });
+      const r = await engine.search(fens[i], { nodes: engine.budget('deep'), multipv: mine ? 3 : 1, bg: true, full: true }); // the same budget for both sides; lines of 6+ plies (js/pv.js)
       if (!r.l.length) return -1; // cancelled
       g.ev[i] = { ...r, d: 1 };
       if (save && k % 3 === 0) save(g);
     }
   }
-  const oldRule = g.deep && !(g.deep.r >= 2); // a game first checked with the older rule stays on it (recheckPlies), so opening it never starts a new round of deep work
-  g.deep = { engine: engine.kind(), at: Date.now(), ...(oldRule ? {} : { r: 2 }) }; // r: 2 = checked with the rule that also looks at his losing moves of 10
+  const rule = !g.deep ? RECHECK_RULE : g.deep.r >= 2 ? g.deep.r : null; // a game first checked with an older rule stays on it (recheckPlies), so opening it never starts a new round of deep work
+  g.deep = { engine: engine.kind(), at: Date.now(), ...(rule ? { r: rule } : {}) }; // r: 2 = checked with the rule that also looks at his losing moves of 10; 3 = his moves by the same rule as yours
   const dv = S.meta.devices && S.meta.devices[engine.isPhone() ? 'phone' : 'pc'];
   if (!dv || dv.kind !== engine.kind() || Date.now() - dv.at > 7 * DAY) noteDevice();
   return k;
@@ -408,6 +411,40 @@ function relabelLater(list) {
     const l = S.labels[g.id]; if (S.byId[g.id] !== g || !l || !l.lazy) return;
     setLabels(g); store.put('games', g.id, gameDoc(g)).catch(() => {});
   }, { onDone: () => { if (list.length && ['today', 'games', 'me', 'progress'].includes(location.hash.slice(1) || 'today')) routeIdle(); } });
+}
+// The one-time repair of the games analysed before lines of 6+ plies (js/pv.js, ANAV 1): in a stored game, a first line that the search
+// cut short (a bound line, 1-2 plies) is extended from where it ends; its moves and evaluation stay, so only what reads the line changes
+// (the kinds of the key moments, the coach's words). Background searches (screens are served first, a hold keeps them out), one game at a
+// time, after any game being analysed, with the classification in an idle slice; each game is saved with anav once done. Seed games are
+// repaired in the seed file. (Memory mode, localhost ?dev: only with ?repair.)
+const repairOn = () => store.storageMode() === 'db' || /[?&]repair\b/.test(location.search);
+const RP = { running: null, games: 0, plies: 0, left: 0, err: null };
+const idleTick = () => new Promise(r => (typeof requestIdleCallback === 'function' ? requestIdleCallback(() => r(), { timeout: 1000 }) : setTimeout(r, 25)));
+function repairKick() {
+  if (!repairOn() || RP.running || S.loadError) return RP.running;
+  const list = S.games.filter(g => !g.seed && g.anav !== ANAV && g.ev && g.ev.length);
+  if (!list.length) return null;
+  RP.left = list.length; RP.err = null;
+  const more = f => engine.search(f, { nodes: engine.budget('quick'), multipv: 1, bg: true }).then(r => r.l[0] || null); // the same budget for both sides
+  return RP.running = (async () => {
+    let changed = 0;
+    try {
+      for (const g of list) {
+        while (S.sync.running) await S.sync.running; // a game being analysed goes first
+        await idleTick();
+        if (S.byId[g.id] !== g || g.anav === ANAV) { RP.left--; continue; }
+        const n = await repairGame(g, { more, stale: () => S.byId[g.id] !== g });
+        if (n < 0) { RP.left--; continue; }
+        if (n) { await idleTick(); S.cls[g.id] = classifyGame(g); setLabels(g); changed++; }
+        store.put('games', g.id, gameDoc(g)).catch(() => {});
+        RP.games++; RP.plies += Math.max(0, n); RP.left--;
+      }
+    } catch (e) { RP.err = e.message || String(e); } // the engine failed: the games left keep no anav and are tried at the next start
+    finally {
+      RP.running = null;
+      if (changed && ['today', 'games', 'me', 'progress'].includes(location.hash.slice(1) || 'today')) routeIdle();
+    }
+  })();
 }
 // The stored document of a game: the game, its classification and its label counts.
 const gameDoc = g => ({ ...g, cls: S.cls[g.id], clsv: CLSV, lab: S.labels[g.id], labv: LABV, ...(labmOk(g) ? { labm: S.labm[g.id].c } : {}) });
@@ -6685,7 +6722,7 @@ function syncKick() {
   pumpQueue();
   fetchNew().then(() => pumpQueue()).catch(() => {}).finally(() => { if (!S.roast.sync) { S.roast.sync = true; roastCheck(); } }); // the roast waits for the first fetch and its analysis
 }
-document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') syncKick(); });
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') { syncKick(); repairKick(); } });
 
 // The Import screen's own view of the queue: the games waiting, a bar, and what the engine is doing.
 function tickImport() {
@@ -6758,7 +6795,7 @@ window.addEventListener('unhandledrejection', e => showError((e.reason && (e.rea
 /* ---------------- start ---------------- */
 (async () => {
   const step = s => { window.__boot = s; };
-  if (/[?&]dev\b/.test(location.search)) window.__ct = { S, routeIdle, roastCheck, PZ, blunderCount, nBl, bookNow, loadOpenings, finishGame, surpriseScan, surDue, dueItems, grade, localDate, addDays, syncKick, fetchNew, pumpQueue, peekSaved: (c, id) => store.peek(c, id) }; // dev only: for the e2e tests
+  if (/[?&]dev\b/.test(location.search)) window.__ct = { S, routeIdle, roastCheck, PZ, blunderCount, nBl, bookNow, loadOpenings, finishGame, surpriseScan, surDue, dueItems, grade, localDate, addDays, syncKick, fetchNew, pumpQueue, peekSaved: (c, id) => store.peek(c, id), repairKick, repairState: () => ({ running: !!RP.running, games: RP.games, plies: RP.plies, left: RP.left, err: RP.err }) }; // dev only: for the e2e tests
   initI18n(); applyDir();
   for (const ev of ['pointerdown', 'keydown', 'touchstart']) document.addEventListener(ev, () => { if (PACE) PACE.t.touch(Date.now()); }, { passive: true, capture: true });
   step('sign-in check'); await store.finishRedirect();
@@ -6822,7 +6859,7 @@ window.addEventListener('unhandledrejection', e => showError((e.reason && (e.rea
     if (a && a.getAttribute('href') === location.hash) { e.preventDefault(); route(); window.scrollTo(0, 0); }
   });
   route();
-  if (store.storageMode() === 'db') syncKick(); // (memory mode starts it after a backup is loaded, see loadBackupMemory)
+  if (store.storageMode() === 'db') { syncKick(); repairKick(); } // (memory mode starts them after a backup is loaded, see loadBackupMemory)
   if (store.storageMode() !== 'db') { const el = statusLine(); el.className = 'savestate bad'; el.textContent = 'Not signed in: nothing is saved.'; }
 })();
 

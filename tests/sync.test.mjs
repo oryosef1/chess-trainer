@@ -95,7 +95,16 @@ test('recheckPlies: his move that loses 10 is rechecked at both ends, but not in
   assert.deepEqual(recheckPlies(g2(52, 52, 63, { at: 1 })), [], 'a game checked with the older rule keeps 12');
   assert.deepEqual(recheckPlies(g2(52, 52, 63, { at: 1, r: 2 })), [1, 2]);
   assert.deepEqual(recheckPlies(g2(95, 95, 99.5)), [], 'already decided (he stood at 5 or worse)');
-  assert.deepEqual(recheckPlies(g2(52, 52, 60)), [], 'under 10');
+  assert.deepEqual(recheckPlies(g2(52, 52, 60, { at: 1, r: 2 })), [], 'under 10, in a game checked with rule 2');
+});
+test('recheckPlies rule 3: his moves by the same rule as yours (6 or more lost for the side that moved, not decided for it), old games keep theirs', () => {
+  assert.deepEqual(recheckPlies(g2(52, 52, 60)), [1, 2], 'he loses 8: rechecked like a move of yours (a game not checked yet)');
+  assert.deepEqual(recheckPlies(g2(52, 52, 60, { at: 1, r: 3 })), [1, 2]);
+  assert.deepEqual(recheckPlies(g2(52, 52, 57)), [], 'he loses 5: under 6');
+  assert.deepEqual(recheckPlies(g2(2, 2, 9)), [], 'decided for him: he stood at 98 and still has 91');
+  assert.deepEqual(recheckPlies(g2(52, 52, 60, { at: 1 })), [], 'an older game keeps its rule');
+  // your own moves: unchanged (ply 0 is yours: white goes from 60 to 52)
+  assert.deepEqual(recheckPlies(g2(60, 52, 52)), [0, 1]);
 });
 
 /* ---------- engine priority, on a fake worker ---------- */
