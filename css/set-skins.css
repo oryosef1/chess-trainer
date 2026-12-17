@@ -91,7 +91,7 @@ html[data-skin=ice]{
   --a-lessons:#6a4fb0;--a-lessons-ink:#ffffff;--a-lessons-edge:#523d8a;
   --a-play:#2a7a4f;--a-play-ink:#ffffff;--a-play-edge:#205e3d;
   --a-openings:#2f6a8e;--a-openings-ink:#ffffff;--a-openings-edge:#24526e;
-  --sq-light:#dff4fc;--sq-dark:#7caec8;--sq-last:#5fc4ec73;
+  --sq-light:#dff4fc;--sq-dark:#7caec8;--sq-last:#ffc94d80;
   --sk-hero:#0e2a42;--sk-hero-hi:#2f6a8e;--sk-hero-ink:#f4fcff;--sk-hero-soft:#a9cfe3;--sk-hero-acc:#9fe3ff;
   --sk-font:"Rubik Gemstones",var(--f-head);
 }
@@ -361,7 +361,7 @@ html[data-skin=ocean]{
   --a-lessons:#a8457a;--a-lessons-ink:#ffffff;--a-lessons-edge:#863761;
   --a-play:#2f7a3a;--a-play-ink:#ffffff;--a-play-edge:#25602d;
   --a-openings:#14698c;--a-openings-ink:#ffffff;--a-openings-edge:#0f526e;
-  --sq-light:#85d5e2;--sq-dark:#3fa0bd;--sq-last:#7ff7e88c;
+  --sq-light:#85d5e2;--sq-dark:#3fa0bd;--sq-last:#ffe08a99;
   --sk-hero:#062a40;--sk-hero-hi:#0b4663;--sk-hero-ink:#f2fbfd;--sk-hero-soft:#a9d3e0;--sk-hero-acc:#7ff7e8;
   --sk-font:"Varela Round",var(--f-head);
 }

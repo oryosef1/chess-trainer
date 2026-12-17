@@ -13,7 +13,7 @@ char_1   = "#333230"
 red      = "#d7261e"
 blue     = "#1f4fa8"
 yellow   = "#f2b705"
-board_0  = "#cfc5ab"
+board_0  = "#c0b594"          # the dark squares: far enough from board_1 to read apart (readcheck)
 board_1  = "#ebe3cd"
 
 [materials]

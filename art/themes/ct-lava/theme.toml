@@ -12,15 +12,17 @@ obs_2    = "#231b1a"
 obs_3    = "#3a2e2c"
 obs_4    = "#5e4a45"
 magma_0  = "#5a0e04"
+char     = "#3a1208"         # White's few crust flakes: dark charred red-brown
 magma_1  = "#b3260a"
 magma_2  = "#f05a14"
 magma_3  = "#ff9a2e"
 magma_4  = "#ffd86b"
 magma_5  = "#fff4c2"
-bas_0    = "#120d0c"
-bas_1    = "#1f1715"
+bas_0    = "#1b0904"
+bas_1    = "#261410"
 bas_2    = "#2f2421"
-bas_3    = "#43342f"
+bas_3    = "#4c312c"
+bas_4    = "#63423c"         # warm ash: the light squares' mottle (readcheck); bas_0-4 lean red-brown (+6 chroma)
 
 [materials]
 obs   = ["obs_0", "obs_1", "obs_2", "obs_3", "obs_4"]

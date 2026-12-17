@@ -9,9 +9,10 @@ ink   = "#0f380f"
 gb_1  = "#306230"
 gb_2  = "#8bac0f"
 gb_3  = "#c4d36a"
+gb_4  = "#e4efb0"          # White's fill: a shade lighter than the light square, so a piece is never hollow
 
 [materials]
-gb = ["ink", "gb_1", "gb_2", "gb_3"]
+gb = ["ink", "gb_1", "gb_2", "gb_3", "gb_4"]
 
 [painted]
 backdrop = "gb_2"
@@ -21,7 +22,7 @@ grain = 0.0
 
 [painted.outline]
 color = "ink"
-width = [7.0, 7.0]
+width = [10.0, 10.0]        # over one grid pixel wide at 28 px: the contour stays unbroken
 taper = 1.0
 wobble = 0.0
 inner = 0.6

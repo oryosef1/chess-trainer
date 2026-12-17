@@ -4,7 +4,7 @@
 --tabs-h:62px;--top-h:52px;--bar-h:76px;
 --on-fill:#ffffff;--on-fill-ink:#14201a;--black:#000000;--dot-w:#ffffff;--dot-b:#222222;
 --bt-green-l:#eeeed2;--bt-green-d:#769656;--bt-brown-l:#f0d9b5;--bt-brown-d:#b58863;--bt-blue-l:#dee3e6;--bt-blue-d:#8ca2ad;--bt-grey-l:#e4e4e0;--bt-grey-d:#9a9a94;
---mk-last:#f6f669;--mk-sel:#f6f669;--mk-hint:#5aa2ff;--mk-zone:#3b82f6;--mk-dot:#000000;--mk-check:#e5383b;
+--mk-last:#f6f669;--mk-last-gb:#0f380f;--mk-sel:#f6f669;--mk-hint:#5aa2ff;--mk-zone:#3b82f6;--mk-dot:#000000;--mk-check:#e5383b;
 --ar-good:#15803d;--ar-bad:#dc2626;--ar-warn:#f59e0b;--ar-info:#2563eb;
 --ev-dark:#3a423c;--ev-light:#f4f4ef;--ev-area:#f1f1ec;--ev-mid:#8a948c;--ev-ring:light-dark(#3a423c,#55605a);
 --rb-cover:#1d5a33;--rb-worst:#8e1f1a;--rb-fast:#8a4b00;--rb-thrown:#5b2a86;--rb-miss:#0f5f6e;--rb-tilt:#7a2150;--rb-opening:#5a4313;--rb-trend:#2a3f7a;--rb-fix:#22262b;--rg-good:#a5f2bc;--rg-bad:#ffbdb3}
@@ -548,6 +548,8 @@ body.roasting main{padding:0}
 .cm-chessboard.set-dark .markers .marker.mk-dot{fill:var(--dot-w);opacity:.32}.cm-chessboard.set-dark .markers .marker.mk-cap{stroke:var(--dot-w);opacity:.32}
 /* the look's own set takes the look's last-move tint */
 .cm-chessboard.set-own .markers .marker.mk-last{fill:var(--sq-last);opacity:1}
+/* Game Boy's yellow-green squares hide the default yellow tint: its darkest green instead (art/readcheck.py; a set skin's own tint still wins) */
+.cm-chessboard[data-set=gameboy] .markers .marker.mk-last{fill:var(--mk-last-gb);opacity:.3}
 
 /* ---- the Look card in Settings and the one-time picker ---- */
 /* ---- Board and pieces: the gallery of sets (3 across on a phone, more on a computer), Classic's four board colours under it ---- */

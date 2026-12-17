@@ -8,7 +8,7 @@ from _chess import Style
 
 def surface(role, form, color, p):
     if color == "b":
-        return Mottle(p, "neb_0", scale=26.0, threshold=0.6, strength=0.55, seed=2)
+        return Mottle(p, "neb_0", scale=26.0, threshold=0.6, strength=0.3, seed=2)          # a calm nebula: no lumps
     return Mottle(p, "moon_1", scale=5.0, threshold=0.62, strength=0.3, seed=6)
 
 
@@ -36,8 +36,8 @@ def detail(c, body, parts, outline, color, rng):
 SPACE = Style(
     body={"w": ("moon", 0.1, 1.0), "b": ("gal", 0.0, 1.0)},
     shine="lacquer", shine_col={"moon": "moon_4", "gal": "gal_3"},
-    rim={"b": "neb_1"},
-    glow={"b": ("neb_1", 1.4, 5.0)},
+    rim={"b": "lav"},
+    glow={"b": ("lav", 1.4, 5.0)},
     texture=surface, extras=detail,
     sx=1.22,
 )

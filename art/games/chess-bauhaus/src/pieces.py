@@ -1,7 +1,8 @@
 """Bauhaus pieces: each built from circles, triangles and squares, flat primary colours and a thick
 black line. Its own geometry (not the shared Staunton): the shapes still say the piece (a cross for
 the king, a coronet of circles for the queen, battlements for the rook, a slit mitre for the bishop,
-a horse's head of a quarter circle and an ear for the knight, a ball for the pawn)."""
+a horse's head thrust forward from a quarter-disc neck, with an ear and a mane, for the knight, a ball
+for the pawn)."""
 from lib import asset
 from lib.paint import Flat, Path
 
@@ -39,11 +40,15 @@ def shapes(piece):
         mitre = tri((CX - 42, 150), (CX + 42, 150), (CX, 40)).cut(Path.poly([(CX + 2, 92), (CX + 40, 118), (CX + 40, 128), (CX - 2, 102)]))
         return [(foot(), "foot"), (rect(CX - 30, 146, CX + 30, BASE - 26), "body"), (mitre, "b"), (circ(CX, 34, 13), "a")]
     if piece == "n":
-        neck = rect(CX - 14, 118, CX + 50, BASE - 26)
-        head = circ(CX + 50, 122, 100).intersect(rect(CX - 50, 22, CX + 50, 122))       # a quarter circle: crown to muzzle
-        muzzle = rect(CX - 78, 92, CX - 20, 132)
-        ear = tri((CX + 18, 30), (CX + 50, 30), (CX + 46, 0))
-        return [(foot(), "foot"), (neck, "body"), (head.union(muzzle), "body"), (ear, "b"), (circ(CX + 6, 70, 10), "a")]
+        # a horse from flat shapes: a quarter disc for the arched neck, a wedge of a head thrust forward
+        # to a square muzzle, a triangle ear up and back, a red quarter ring for the mane, a round eye
+        top = BASE - 26
+        neck = circ(CX - 34, top, 104).intersect(rect(CX - 34, top - 104, CX + 70, top))
+        head = Path.poly([(CX + 20, 56), (CX - 26, 44), (CX - 92, 106), (CX - 88, 136), (CX + 14, 140)])
+        head = head.cut(tri((CX - 94, 122), (CX - 66, 125), (CX - 94, 129)))                       # the mouth
+        mane = circ(CX - 34, top, 104).cut(circ(CX - 34, top, 86)).intersect(rect(CX - 10, top - 104, CX + 70, top))
+        ear = tri((CX - 2, 52), (CX + 24, 60), (CX + 16, 22))
+        return [(foot(), "foot"), (neck.union(head), "body"), (mane, "b"), (ear, "b"), (circ(CX - 22, 75, 10), "a")]
     if piece == "q":
         return [(foot(), "foot"), (tri((CX - 50, BASE - 26), (CX + 50, BASE - 26), (CX, 82)), "body"),
                 (rect(CX - 46, 70, CX + 46, 96), "b")] + [(circ(CX + dx, 56, 11), "a") for dx in (-34, 0, 34)]
