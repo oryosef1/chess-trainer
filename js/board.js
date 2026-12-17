@@ -5,6 +5,7 @@ import { Markers } from '../lib/cm-chessboard-src/extensions/markers/Markers.js'
 import { Arrows, ARROW_TYPE } from '../lib/cm-chessboard-src/extensions/arrows/Arrows.js';
 import { PromotionDialog } from '../lib/cm-chessboard-src/extensions/promotion-dialog/PromotionDialog.js';
 import { RightClickAnnotator } from '../lib/cm-chessboard-src/extensions/right-click-annotator/RightClickAnnotator.js';
+import { resolveSet, coordColours, darkSet } from './looks.js';
 
 const MK = {
   last: { class: 'mk-last', slice: 'markerSquare' },
@@ -23,17 +24,35 @@ const ARROWS = {
 // the look's piece glide (--glide, a plain number of ms), read when a board is created
 const glideMs = () => { try { const v = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--glide')); return v >= 0 ? v : 160; } catch (e) { return 160; } };
 
+// ---- the board and piece set (our own art): img/sets/sets.json lists the sets; a set with a board image shows it under transparent squares,
+// one without (Study) fills the squares with its colours, Classic is the old pieces on the PREF.board colours (body bt-*).
+// Every board follows the app's set (body data-set = PREF.set, the look's own resolved by html data-look) unless it is given its own (opts.set).
+const SETS = new Map(); // id -> { id, name, board, light, dark, pixel }
+const LIVE = new Set(); // the boards on screen, restyled at once when the set or the look changes
+export const setsReady = fetch(new URL('../img/sets/sets.json', import.meta.url)).then(r => r.json()).then(list => { for (const s of list) SETS.set(s.id, s); restyleBoards(); return list; }).catch(() => []);
+export const setList = () => [...SETS.values()];
+// pref: 'look' | 'classic' | a set id -> what a board draws
+function artOf(pref) {
+  const id = resolveSet(pref, document.documentElement.dataset.look, SETS.size ? [...SETS.keys()] : null);
+  return { id, own: pref === 'look', file: `pieces/${id === 'classic' ? 'standard' : id}.svg`, s: SETS.get(id) || null };
+}
+export function restyleBoards() { for (const b of LIVE) if (b.el.isConnected && b.cb) b.restyle(); else LIVE.delete(b); }
+
 export class Board {
-  constructor(el, { fen, orientation = 'w', onMove = null, coords = true } = {}) {
+  // set: this board's own set (an id, 'classic' or 'look'); none = the app's set, followed when it changes
+  constructor(el, { fen, orientation = 'w', onMove = null, coords = true, set = null } = {}) {
     this.chess = new Chess(fen); window.__tb = this; // lets the automated tests read the position
     this.el = el; this.orient = orientation;
     this.onMove = onMove;
+    this.ownSet = set; this.art = artOf(this.setPref());
+    // assetsCache off: with it on, the first sprite loaded served every board on the page (a set switch or a second set showed the wrong pieces)
     this.cb = new Chessboard(el, {
       position: this.chess.fen(), orientation: orientation === 'w' ? COLOR.white : COLOR.black,
-      assetsUrl: './lib/cm-assets/',
-      style: { cssClass: 'trainer', showCoordinates: coords && document.body.dataset.coords !== 'off', animationDuration: glideMs(), pieces: { file: `pieces/${document.body.dataset.pieces === 'standard' ? 'standard' : 'staunty'}.svg` } },
+      assetsUrl: './lib/cm-assets/', assetsCache: false,
+      style: { cssClass: 'trainer', showCoordinates: coords && document.body.dataset.coords !== 'off', animationDuration: glideMs(), pieces: { file: this.art.file } },
       extensions: [{ class: Markers, props: { autoMarkers: null } }, { class: Arrows }, { class: PromotionDialog }, { class: RightClickAnnotator }],
     });
+    this.paintSet(); LIVE.add(this);
     // right-click and drag draws your own arrows and circles (Shift: red, Alt: blue); a left click clears them
     this.onDown = e => { if (e.button === 0 && this.cb && this.cb.setAnnotations) try { this.cb.setAnnotations({}); } catch (err) { /* board gone */ } };
     el.addEventListener('mousedown', this.onDown);
@@ -41,6 +60,25 @@ export class Board {
     this.showCheck();
   }
   fen() { return this.chess.fen(); }
+  setPref() { return this.ownSet || document.body.dataset.set || 'look'; }
+  // the set's look on the board's svg: classes (set-img: a board image under transparent squares, set-flat: the set's square colours,
+  // set-classic: the bt-* colours, set-px: pixelated, set-own: the look's own last-move tint, set-dark: light move dots), the board image, the colours for squares and coordinates
+  paintSet() {
+    const svg = this.cb && this.cb.view && this.cb.view.svg; if (!svg) return;
+    const { id, own, s } = this.art, cl = svg.classList;
+    cl.toggle('set-classic', id === 'classic'); cl.toggle('set-img', !!(s && s.board)); cl.toggle('set-flat', !!(s && !s.board));
+    cl.toggle('set-px', !!(s && s.pixel)); cl.toggle('set-own', own); cl.toggle('set-dark', !!(s && darkSet(s.light)));
+    svg.dataset.set = id;
+    svg.style.backgroundImage = s && s.board ? `url("img/boards/${id}.webp")` : '';
+    if (s) { const c = coordColours(s.light, s.dark); svg.style.setProperty('--set-l', s.light); svg.style.setProperty('--set-d', s.dark); svg.style.setProperty('--co-l', c.onLight); svg.style.setProperty('--co-d', c.onDark); }
+    else for (const k of ['--set-l', '--set-d', '--co-l', '--co-d']) svg.style.removeProperty(k);
+  }
+  // the app's set or the look changed (or sets.json arrived): the same board, its pieces redrawn from the new sprite
+  restyle() {
+    const was = this.art.file; this.art = artOf(this.setPref());
+    this.cb.props.style.pieces.file = this.art.file; this.paintSet();
+    if (this.art.file !== was) this.cb.view.redrawPieces();
+  }
   // busy: the move or position that is still being drawn; view() and the move browser wait for it
   set(fen, animate = true) {
     const run = (async () => {
@@ -161,5 +199,5 @@ export class Board {
     })();
     this.busy = run.catch(() => {}); return run;
   }
-  destroy() { this.el.removeEventListener('mousedown', this.onDown); try { this.cb.destroy(); } catch (e) { /* ignore */ } }
+  destroy() { LIVE.delete(this); this.el.removeEventListener('mousedown', this.onDown); try { this.cb.destroy(); } catch (e) { /* ignore */ } }
 }

@@ -10,7 +10,8 @@ import { chromium } from 'playwright';
 import { existsSync } from 'node:fs';
 import { serve } from './serve.mjs';
 import { seedLook, errors, shot } from './helpers.mjs';
-import { LOOKS, LOOK_IDS, bootBg, fontHref } from '../js/looks.js';
+import { readFileSync } from 'node:fs';
+import { LOOKS, LOOK_IDS, bootBg, fontHref, LOOK_SET } from '../js/looks.js';
 
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const SUNDAY = new Date(2026, 11, 13, 10, 0, 0);
@@ -18,6 +19,7 @@ const VPS = { phone: { w: 390, h: 844, phone: true }, computer: { w: 1440, h: 90
 const FIRST_FONT = { club: 'Assistant', arcade: 'Rubik', study: 'IBM Plex Sans Hebrew', classic: 'Figtree' };
 const FAMILIES = { club: ['Frank Ruhl Libre', 'Assistant'], arcade: ['Fredoka', 'Rubik'], study: ['IBM Plex Sans Hebrew', 'Cascadia Mono'], classic: ['Figtree', 'Heebo'] };
 const rgbOf = hex => { const h = hex.replace('#', ''); return `rgb(${[0, 2, 4].map(i => parseInt(h.slice(i, i + 2), 16)).join(', ')})`; };
+const SETS = JSON.parse(readFileSync(new URL('../img/sets/sets.json', import.meta.url), 'utf8'));
 
 async function newCtx(browser, url, { vp, lang = 'en', look, mode = 'dark', sw = 'block' }) {
   const v = VPS[vp];
@@ -58,15 +60,19 @@ export async function looks({ url, browser }) {
       check(dev, 'four live previews, each with its own data-look', JSON.stringify(await page.$$eval('#lookcard .lp', e => e.map(x => x.dataset.look))) === JSON.stringify(LOOK_IDS), '');
       for (const id of ['arcade', 'study', 'club', 'classic']) {
         await page.click(`#lookcard [data-pick="${id}"]`); await sleep(500);
+        const own = LOOK_SET[id], file = `pieces/${own === 'classic' ? 'standard' : own}.svg`, set = SETS.find(s => s.id === own);
+        await page.waitForFunction(f => (document.querySelector('.setprev svg .pieces use')?.getAttribute('href') || '').includes(f), file, { timeout: 15000 }).catch(() => {});
         const r = await page.evaluate(() => {
           const probe = document.createElement('div'); probe.style.cssText = 'position:absolute;background:var(--sq-light);color:var(--sq-dark)'; document.body.append(probe);
           const cs = getComputedStyle(probe), want = { l: cs.backgroundColor, d: cs.color }; probe.remove();
-          const sq = document.querySelector('.setprev .square.white'), sd = document.querySelector('.setprev .square.black');
-          return { look: document.documentElement.dataset.look, font: getComputedStyle(document.body).fontFamily, board: document.body.className, l: sq && getComputedStyle(sq).fill, d: sd && getComputedStyle(sd).fill, want, on: document.querySelector('#lookcard .lookopt.on')?.dataset.pick };
+          const svg = document.querySelector('.setprev svg.cm-chessboard'), sq = document.querySelector('.setprev .square.white'), sd = document.querySelector('.setprev .square.black');
+          return { look: document.documentElement.dataset.look, font: getComputedStyle(document.body).fontFamily, set: JSON.parse(localStorage.getItem('prefs1')).set, href: svg?.querySelector('.pieces use')?.getAttribute('href') || '', bg: svg ? getComputedStyle(svg).backgroundImage : '', l: sq && getComputedStyle(sq).fill, d: sd && getComputedStyle(sd).fill, want, on: document.querySelector('#lookcard .lookopt.on')?.dataset.pick };
         });
         check(dev, `${id}: data-look changes at once`, r.look === id && r.on === id, JSON.stringify(r));
         check(dev, `${id}: the body font starts with the look's font`, r.font.replace(/"/g, '').startsWith(FIRST_FONT[id]), r.font);
-        check(dev, `${id}: the board squares use the look's colours (board option "look")`, /bt-look/.test(r.board) && r.l === r.want.l && r.d === r.want.d, JSON.stringify({ l: r.l, d: r.d, want: r.want }));
+        // the board follows the look: its own set (Our own art: club, arcade with their board images, study in its colours, classic on the green board = Classic's --sq-*)
+        const boardOk = r.set === 'look' && r.href.includes(file) && (set && set.board ? r.bg.includes(`img/boards/${own}.webp`) : set ? r.l === rgbOf(set.light) && r.d === rgbOf(set.dark) : r.l === r.want.l && r.d === r.want.d);
+        check(dev, `${id}: the board shows the look's own set`, boardOk, JSON.stringify({ href: r.href, bg: r.bg, l: r.l, d: r.d, want: r.want }));
       }
       // colours: Light, Dark
       await page.click('#lookcard [data-pick="club"]'); await sleep(300);
@@ -76,14 +82,14 @@ export async function looks({ url, browser }) {
       await page.click('#modeopts [data-v="dark"]'); await sleep(400);
       t = await page.evaluate(() => ({ th: document.documentElement.dataset.theme, bg: getComputedStyle(document.body).backgroundColor }));
       check(dev, 'Colours: Dark applies at once', t.th === 'dark' && t.bg === rgbOf(bootBg('club', 'dark')), JSON.stringify(t));
-      // the pick of a board colour still works next to "the look's own"
-      await page.click('.opt[data-k="board"][data-v="brown"]'); await sleep(300);
-      check(dev, 'a classic board colour is still one tap away', await page.evaluate(() => document.body.classList.contains('bt-brown') && !document.body.classList.contains('bt-look')));
-      await page.click('.opt[data-k="board"][data-v="look"]'); await sleep(200);
+      // a Classic board colour is still at hand (Board and pieces -> Classic -> Wood), then back to the look's own
+      await page.click('#setcard [data-set="classic"]'); await sleep(300); await page.click('#classicbt .opt[data-k="board"][data-v="brown"]'); await sleep(300);
+      check(dev, 'a classic board colour is still at hand', await page.evaluate(() => document.body.classList.contains('bt-brown') && getComputedStyle(document.querySelector('.setprev .square.white')).fill === 'rgb(240, 217, 181)'));
+      await page.click('#classicbt .opt[data-k="board"][data-v="green"]'); await sleep(200); await page.click('#setcard [data-set="look"]'); await sleep(200);
       // arcade + dark persist across a reload, and the first paint (before app.js runs) already has the look's colour
       await page.click('#lookcard [data-pick="arcade"]'); await sleep(300);
       const saved = await page.evaluate(() => JSON.parse(localStorage.getItem('prefs1')));
-      check(dev, 'prefs1 holds look, mode and lookAsked', saved.look === 'arcade' && saved.mode === 'dark' && saved.lookAsked === true && saved.board === 'look', JSON.stringify(saved));
+      check(dev, 'prefs1 holds look, mode and lookAsked (and the look\'s own set)', saved.look === 'arcade' && saved.mode === 'dark' && saved.lookAsked === true && saved.set === 'look', JSON.stringify(saved));
       const log = await page.evaluate(() => window.__ct.S.meta.lookLog);
       check(dev, 'S.meta.lookLog has the changes (date, from, to)', Array.isArray(log) && log.length >= 4 && log.every(x => x.date && x.from && x.to) && log.length <= 20, JSON.stringify(log).slice(0, 160));
       await page.reload(); await page.waitForFunction(() => window.__boot === '' && document.querySelector('#view')?.children.length > 0); await sleep(500);

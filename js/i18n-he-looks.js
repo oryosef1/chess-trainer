@@ -1,4 +1,5 @@
-// Hebrew for the looks (docs/specs/2026-12-17-looks.md): the Settings card, the one-time picker. Look names (Club Night, Arcade, Study, Classic) stay English, inside data-notr, like other names.
+// Hebrew for the looks (docs/specs/2026-12-17-looks.md): the Settings card, the one-time picker, the "Board and pieces" gallery.
+// Look and set names (Club Night, Arcade, Study, Neon, ...) stay English, inside data-notr, like other names; the Classic set is named in Hebrew (HE_UI).
 export const HE_LOOKS = {
   "Look": "מראה",
   "Colours": "צבעים",
@@ -10,4 +11,6 @@ export const HE_LOOKS = {
   "Bright, chunky, playful": "בהיר, עבה ומשחקי",
   "Quiet paper and graphite": "נייר וגרפיט שקטים",
   "The original look": "המראה המקורי",
+  "Board and pieces": "לוח וכלים",
+  "Board colours": "צבעי הלוח",
 };

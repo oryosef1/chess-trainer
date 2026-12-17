@@ -1,5 +1,5 @@
 import { Chess } from '../lib/chess.js';
-import { Board } from './board.js';
+import { Board, restyleBoards, setsReady, setList } from './board.js';
 import * as store from './store.js';
 import * as engine from './engine.js';
 import * as TB from './tb.js';
@@ -29,7 +29,7 @@ import * as PL from './plan.js';
 window.__appStarted = true;
 // step-by-step lessons go right after the Fundamentals, so they come up early
 { const at = LESSONS.findIndex(L => L.track !== 'Fundamentals'); LESSONS.splice(at < 0 ? LESSONS.length : at, 0, ...COURSES.map(c => ({ ...c, kind: 'course', idea: [c.intro] })), { id: 'bcheck', track: T.lessonTrack, name: T.lesson, kind: 'course', idea: [T.lessonIdea], steps: [], practice: 'bcdrill', build: true }, { id: 'swap', track: ST.lessonTrack, name: ST.lesson, kind: 'course', idea: [ST.idea1a], steps: [], practice: 'swapdrill', build: true, calc: true }, { id: 'finish', track: CT.lessonTrack, name: CT.lesson, kind: 'course', idea: [CT.idea1a], steps: [], practice: 'pundrill', build: true, calc: true, concept: 'simplify' }); }
-import { migratePrefs, needsPicker, LOOKS, LOOK_IDS, fontHref, bootBg, logLook } from './looks.js';
+import { migratePrefs, needsPicker, LOOKS, LOOK_IDS, fontHref, bootBg, logLook, resolveSet, classicBoard, LOOK_SET } from './looks.js';
 import { initI18n, setLang, getLang, setNames } from './i18n.js';
 import * as motion from './motion.js';
 import { rankOf, rankAt, nextRankLevel, RANK_IDS, rankImg } from './rank.js';
@@ -125,7 +125,7 @@ const S = { games: [], queue: [], byId: {}, byRid: {}, cls: {}, labels: {}, labm
 const PREF = (() => {
   let raw = {}; try { raw = JSON.parse(localStorage.getItem('prefs1') || '{}') || {}; } catch (e) { raw = {}; }
   const p = migratePrefs(raw);
-  if (!('look' in raw)) try { localStorage.setItem('prefs1', JSON.stringify(p)); } catch (e) { /* no storage */ } // the migration runs once
+  if (!('look' in raw) || !('set' in raw) || 'pieces' in raw) try { localStorage.setItem('prefs1', JSON.stringify(p)); } catch (e) { /* no storage */ } // the migrations run once
   return p;
 })();
 const darkNow = () => PREF.mode === 'dark' || (PREF.mode === 'auto' && !!window.matchMedia && matchMedia('(prefers-color-scheme: dark)').matches);
@@ -138,9 +138,10 @@ function lookFont(id, extra = false) {
 function applyPrefs() {
   const b = document.body, h = document.documentElement;
   for (const c of [...b.classList]) if (/^(bt|tx)-/.test(c)) b.classList.remove(c);
-  b.classList.add('bt-' + PREF.board, 'tx-' + PREF.text);
-  b.dataset.pieces = PREF.pieces; b.dataset.coords = PREF.coords ? 'on' : 'off';
+  b.classList.add('bt-' + classicBoard(PREF.board), 'tx-' + PREF.text); // bt-*: the Classic set's board colours
+  b.dataset.set = PREF.set; b.dataset.coords = PREF.coords ? 'on' : 'off';
   h.dataset.look = PREF.look; if (PREF.mode === 'auto') delete h.dataset.theme; else h.dataset.theme = PREF.mode;
+  restyleBoards(); // the boards on screen show the new set (or the new look's own) at once
   h.style.removeProperty('background'); // the head script's boot colour gives way to the look's --band
   const m = document.querySelector('meta[name=theme-color]'); if (m) m.content = bootBg(PREF.look, darkNow() ? 'dark' : 'light');
   lookFont(PREF.look);
@@ -166,8 +167,8 @@ const areaOfHash = () => { const n = (location.hash.replace('#', '') || 'today')
 const buzz = ms => { if (PREF.vibe) try { navigator.vibrate && navigator.vibrate(ms); } catch (e) { /* not allowed */ } };
 // a primary button (not .alt, .ghost, a chip or a back arrow) gives an 8ms tick when the Vibration switch is on
 document.addEventListener('click', e => { const b = e.target.closest && e.target.closest('button'); if (b && !b.disabled && !b.matches('.alt, .ghost, .x, .bsz, .chips button, [role=tab]')) motion.tick(!!PREF.vibe); }, true);
-// a small chess piece as an icon (from the board's own piece set)
-const pi = (id, cls = '') => `<span class="pi ${cls}" aria-hidden="true"><svg viewBox="0 0 40 40"><use href="lib/cm-assets/pieces/staunty.svg#${id}"/></svg></span>`;
+// a small chess piece as an icon (the Classic pieces: vector, they read at icon size on every look)
+const pi = (id, cls = '') => `<span class="pi ${cls}" aria-hidden="true"><svg viewBox="0 0 40 40"><use href="lib/cm-assets/pieces/standard.svg#${id}"/></svg></span>`;
 
 /* ---------------- sound ---------------- */
 // Classic is today's synthesized tones; the club, arcade and study packs are sounds/<pack>/<cue>.wav played through Web Audio
@@ -1020,7 +1021,7 @@ let rvKeyH = null; // the Home/End listener of the open review (one at a time)
 const RV_RETRY = ['inaccuracy', 'mistake', 'miss', 'blunder'], RV_ARROW = ['good', 'inaccuracy', 'mistake', 'miss', 'blunder'];
 /* ---- the eval graph of the game review, shared with the analysis board: White's winning chances at positions 0..N ---- */
 // dots: [{ pos, label }] put on the graph (a position index and its label colour)
-const lbIconH = (l, cls = '', ply = '-') => `<i class="lb ${cls}" data-k="${ply}:${l}" style="--c:var(--lb-${l})" aria-hidden="true">${LABEL_SYM[l]}</i>`;
+const lbIconH = (l, cls = '', ply = '-') => `<i class="lb ${cls}" data-k="${ply}:${l}" data-label="${l}" style="--c:var(--lb-${l})" aria-hidden="true">${LABEL_SYM[l]}</i>`;
 function rvGraphHtml(WP, N, cur, dots = []) {
   const W = 400, H = 90, pts = WP.map((w, i) => `${(i / Math.max(1, N) * W).toFixed(1)},${(H * (1 - w / 100)).toFixed(1)}`);
   return `<svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" aria-hidden="true"><rect class="gbg" width="${W}" height="${H}"/><polygon class="garea" points="0,${H} ${pts.join(' ')} ${W},${H}"/><line class="gmid" x1="0" y1="${H / 2}" x2="${W}" y2="${H / 2}"/></svg>`
@@ -1054,7 +1055,7 @@ function vGame(rid, plyArg) {
   const deep = /^\d+$/.test(String(plyArg ?? '')) && +plyArg >= 0 && +plyArg <= N ? +plyArg : null; // a deep link out of range opens the summary
   const resume = S.gamePly && S.gamePly.rid === rid ? S.gamePly.ply : deep; S.gamePly = null;
   const clampI = i => Math.max(0, Math.min(N, i));
-  const lbIcon = (l, cls = '', ply = '-') => `<i class="lb ${cls}" data-k="${ply}:${l}" style="--c:var(--lb-${l})" aria-hidden="true">${LABEL_SYM[l]}</i>`;
+  const lbIcon = (l, cls = '', ply = '-') => `<i class="lb ${cls}" data-k="${ply}:${l}" data-label="${l}" style="--c:var(--lb-${l})" aria-hidden="true">${LABEL_SYM[l]}</i>`;
   const moveLabel = p => `${Math.floor(p / 2) + 1}${p % 2 ? '...' : '.'} ${g.san[p]}`;
   const head = () => topbar(`vs ${g.opp} (${g.oppElo})`, { subHtml: `<span>${c.score === 1 ? 'Won' : c.score === 0 ? 'Lost' : 'Draw'} with ${g.color === 'w' ? 'White' : 'Black'}${endWord(g, c.score) ? ` (${endWord(g, c.score)})` : ''}</span> · <span data-notr>${esc(shortDate(g.end * 1000))} · ${esc(fmtTc(g.tc))}</span>`, close: 'games' });
   const relabel = () => { LB = labelGame(g, { book: bookNow() }); WP = graphPoints(g); };
@@ -6471,10 +6472,33 @@ function noteDevice() {
 // Settings -> Sounds: which pack plays ("The look's own" follows the look), each with a play button; the Sounds switch under Comfort stays the master
 const soundsCard = () => `<section class="card" id="soundcard"><h2>Sounds</h2><div class="sndrows">${SOUND_CHOICES.map(v => { const on = (PREF.sounds || 'look') === v, nm = v === 'look' ? "The look's own" : LOOKS[v].name; return `<div class="sndrow"><button type="button" class="opt sndopt ${on ? 'on' : ''}" data-k="sounds" data-v="${v}" aria-pressed="${on}"><span ${v === 'look' ? '' : 'data-notr'}>${nm}</span></button><button type="button" class="sndplay" data-play="${v}" aria-label="Play ${nm}">▶</button></div>`; }).join('')}</div></section>`;
 const gameRules = () => S.meta.rules ?? (USER === OWNER);
+/* ---- Board and pieces: our own sets (img/sets/sets.json), the look's own first, Classic last (the old pieces on four board colours) ---- */
+const curSet = () => resolveSet(PREF.set, PREF.look, setList().map(s => s.id));
+// Classic's tile: the corner of a board in its colours with the old pieces, like the sets' own tiles
+function classicTile() {
+  const b = classicBoard(PREF.board), P = ['br', 'bn', 'bb', 'bq', 'bp', 'bp', 'bp', 'bp', '', '', '', '', 'wp', 'wp', 'wp', 'wp'];
+  return `<svg class="cltile" viewBox="0 0 160 160" style="--a:var(--bt-${b}-l);--b:var(--bt-${b}-d)">${P.map((p, i) => { const x = i % 4 * 40, y = Math.floor(i / 4) * 40; return `<rect class="${(i % 4 + Math.floor(i / 4)) % 2 ? 'd' : 'l'}" x="${x}" y="${y}" width="40" height="40"/>${p ? `<use href="lib/cm-assets/pieces/standard.svg#${p}" x="${x}" y="${y}" width="40" height="40"/>` : ''}`; }).join('')}</svg>`;
+}
+const setArt = id => id === 'classic' ? classicTile() : `<img src="img/sets/${id}.webp" alt="" width="160" height="160" decoding="async">`;
+const setTile = (id, name, art, notr = true) => `<button type="button" class="opt settile ${PREF.set === id ? 'on' : ''}" data-set="${id}" aria-pressed="${PREF.set === id}"><span class="stimg" aria-hidden="true">${art}</span><span class="stnm"${notr ? ' data-notr' : ''}>${esc(name)}</span></button>`;
+const BOARD_COLOURS = [['green', 'Green'], ['brown', 'Wood'], ['blue', 'Blue'], ['grey', 'Stone']];
+const setTiles = () => setTile('look', "The look's own", setArt(LOOK_SET[PREF.look] || 'club'), false) + setList().map(s => setTile(s.id, s.name, setArt(s.id))).join('') + setTile('classic', 'Classic', classicTile(), false);
+function setCard() {
+  const on = classicBoard(PREF.board);
+  return `<section class="card" id="setcard"><h2>Board and pieces</h2><div class="setgal">${setTiles()}</div>
+    <div id="classicbt" ${curSet() === 'classic' ? '' : 'hidden'}><h3 class="sectitle">Board colours</h3><div class="opts">${BOARD_COLOURS.map(([v, l]) => `<button type="button" class="opt ${on === v ? 'on' : ''}" data-k="board" data-v="${v}" aria-pressed="${on === v}"><i class="sw4" style="--a:var(--bt-${v}-l);--b:var(--bt-${v}-d)"></i><span>${l}</span></button>`).join('')}</div></div></section>`;
+}
+// after a pick, a look change or a board colour: the marked tile, the look's own tile art, Classic's colours (shown while Classic is on the board)
+function markSets() {
+  const card = $('#setcard'); if (!card) return;
+  for (const o of card.querySelectorAll('[data-set]')) { const on = o.dataset.set === PREF.set; o.classList.toggle('on', on); o.setAttribute('aria-pressed', on); }
+  const own = card.querySelector('[data-set="look"] .stimg'); if (own) own.innerHTML = setArt(LOOK_SET[PREF.look] || 'club');
+  const cl = card.querySelector('[data-set="classic"] .stimg'); if (cl) cl.innerHTML = classicTile();
+  card.querySelector('#classicbt').hidden = curSet() !== 'classic';
+}
 function vSettings() {
   const opt = (k, v, label, extra = '') => `<button type="button" class="opt ${PREF[k] === v ? 'on' : ''}" data-k="${k}" data-v="${v}" aria-pressed="${PREF[k] === v}">${extra}<span>${label}</span></button>`;
   const sw = (k, label, sub) => `<button type="button" class="item nochev sw" data-sw="${k}" role="switch" aria-checked="${!!PREF[k]}"><span><b>${label}</b><br><small>${sub}</small></span><span class="switch"><i></i></span></button>`;
-  const BT = [['look', "The look's own", 'var(--sq-light)', 'var(--sq-dark)'], ['green', 'Green', 'var(--bt-green-l)', 'var(--bt-green-d)'], ['brown', 'Wood', 'var(--bt-brown-l)', 'var(--bt-brown-d)'], ['blue', 'Blue', 'var(--bt-blue-l)', 'var(--bt-blue-d)'], ['grey', 'Stone', 'var(--bt-grey-l)', 'var(--bt-grey-d)']];
   const cur = store.currentProfile(), plist = S.profiles && S.profiles.length ? S.profiles : [{ id: '', name: 'Me' }];
   const profOn = store.storageMode() === 'db' && S.profilesOk;
   loadPreviewFonts();
@@ -6490,8 +6514,7 @@ function vSettings() {
   <div id="profform"></div>
   <p class="note" style="margin-top:8px">Each profile has its own games, progress and settings for openings. Anyone signed in with this Google account can open every profile. Someone with their own Google account doesn't need a profile: they sign in with their own.</p></section>
   <div class="setprev"><div class="board" id="b"></div></div>
-  <section class="card"><h2>Board</h2><div class="opts five">${BT.map(([v, l, a, b]) => opt('board', v, l, `<i class="sw4" style="--a:${a};--b:${b}"></i>`)).join('')}</div></section>
-  <section class="card"><h2>Pieces</h2><div class="opts two">${opt('pieces', 'staunty', 'Modern', '<svg class="pv" viewBox="0 0 40 40"><use href="lib/cm-assets/pieces/staunty.svg#wn"/></svg>')}${opt('pieces', 'standard', 'Classic', '<svg class="pv" viewBox="0 0 40 40"><use href="lib/cm-assets/pieces/standard.svg#wn"/></svg>')}</div></section>
+  ${setCard()}
   <section class="card"><h2>Text size</h2><div class="opts two">${opt('text', 'm', 'Normal', '<b class="aa" data-notr>Aa</b>')}${opt('text', 'l', 'Large', '<b class="aa big2" data-notr>Aa</b>')}</div></section>
   <section class="card"><h2>Comfort</h2><div class="list">
     ${sw('sound', 'Sounds', 'Moves, right and wrong answers')}
@@ -6521,15 +6544,18 @@ function vSettings() {
   for (const b of view.querySelectorAll('.lookopt[data-pick]')) b.onclick = () => {
     setLook(b.dataset.pick);
     for (const o of view.querySelectorAll('.lookopt')) { o.classList.toggle('on', o === b); o.setAttribute('aria-pressed', o === b); }
-    draw();
+    draw(); markSets();
   };
   for (const b of view.querySelectorAll('.opt[data-k]')) b.onclick = () => {
     setPref(b.dataset.k, b.dataset.v);
     for (const o of view.querySelectorAll(`.opt[data-k="${b.dataset.k}"]`)) { o.classList.toggle('on', o === b); o.setAttribute('aria-pressed', o === b); }
-    if (b.dataset.k === 'pieces') draw();
+    if (b.dataset.k === 'board') markSets();
     if (b.dataset.k === 'sounds') preloadPack();
   };
   for (const b of view.querySelectorAll('[data-play]')) b.onclick = () => previewPack(packFor(b.dataset.play === 'look' ? PREF.look : b.dataset.play, PREF.look));
+  // Board and pieces: a pick applies to the boards on screen at once (board.js restyles them in place)
+  $('#setcard').onclick = e => { const t = e.target.closest('[data-set]'); if (t) { setPref('set', t.dataset.set); markSets(); } };
+  if (!setList().length) setsReady.then(() => { const g = $('#setcard .setgal'); if (g) { g.innerHTML = setTiles(); markSets(); } }); // sets.json still on its way
   for (const b of view.querySelectorAll('[data-sw]')) b.onclick = () => {
     const k = b.dataset.sw; setPref(k, !PREF[k]); b.setAttribute('aria-checked', !!PREF[k]);
     if (k === 'coords') draw(); if (k === 'sound' && PREF.sound) sfx.move(); if (k === 'vibe') buzz(40);
