@@ -75,3 +75,9 @@ miscount or trade), drill A had about a hundred unsafe items, the calculation bo
 - **The line in the head.** In a calculation puzzle the board keeps the start position; the line is entered by tapping a piece where it
   stands in the line, then its square, and is listed as text. Peek shows the line's position for 3 s: a solved line then gets half the
   rating gain and half the XP, does not count as solved, and comes back tomorrow.
+
+## Measure
+
+- **Prep blunders** (added by His threats, docs/specs/2026-12-18-his-threats.md): the share of his counted blunders (blunder, not `deep`) whose
+  stored refutation needed the opponent's last move (`classifyGame` event field `prep`), by week; `tools/threat_measure.mjs` prints it
+  (`prep %`). Drill A owns these: before his move the refutation did not work, so only checking his replies after the move finds them.

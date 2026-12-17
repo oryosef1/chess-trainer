@@ -24,13 +24,32 @@ Opening moves are remembered one position at a time (spec: `docs/specs/2026-12-1
 
 Pick a tree, a group or a line, recall it from memory, then (Spar) play 10 moves on against "Like your opponents" (spec: `docs/specs/2026-12-18-sparring.md`). `js/spar.js` is pure: scopes, end lines, the draw, `judge`, the calibrated opponent (`clubProbs`, tuned on `tests/fixtures/spar-opp.json`, made by `tools/make_spar_opp.mjs` with native Stockfish), the play-out `verdict`, and `bookWalk` (the walk `caroMatch` uses). Its words are in `js/spartext.js`, their Hebrew in `js/i18n-he-spar.js`. The screens are `vSpar`, `sparRound` and `sparShowVerdict` in `js/app.js`; the play-out is `playOut({ exam: true, maxMoves, onDone })`. Tests: `tests/spar.test.mjs`, `e2e/spar.mjs` (`CT_SPAR=main,learn,plan,bini,screens` picks parts).
 
+## Analyze from here
+
+On the screens where he learns or practises moves (a tree line's guided and from-memory rounds, `piece`; move cards, `pieceRun`; surprises; sparring rounds, play-outs and the verdict; a line page and its trap; lesson and course boards; a puzzle once solved or shown, "Is it safe?" once answered) the top bar has an analysis button (A on a computer). A screen registers what its board shows with `anaHere(fn)` (`fn() -> { start, moves, color }`, or null while a question is open); `js/anahere.js` is the pure part (the moves from move 1, `anaArgs`, `lineShown`, `prefixTo`, `gameLineTo`; `tests/anahere.test.mjs`), and a step-through (`boardDemo`) on the same board counts as what it shows. `anaOpen` keeps the screen as it is (its `<main id="view">` hidden with its board, closures and counters; its flow waits in `anaIdle`/the move browser; its pace timer paused), draws the analysis board in a second `<main id="anaview">` (`anaBoard`, which the `#analysis` page uses too) and pushes a history entry: Back (the phone's, the top bar's, Esc) pops it and the screen is back at the same move (`anaClose`); going anywhere else from it leaves both (`route` calls `anaShut`). Nothing is graded meanwhile. `e2e/analyzehere.mjs` tests it (`CT_AH=line,cards,spar,puzzle,flip,steppers`), with the steppers check: ◀ ▶ of a step-through keep the page where it is.
+
+Flip board: the top bar's Flip (F on a computer) on every screen with a board turns it (`Board.flip()`: cm-chessboard's `setOrientation`, never during a drag; a half-made tap move is dropped, input comes back). `FLIPPED` lasts while the screen is open, and a new board of the same drill session comes turned too (`flipHook` in `js/board.js`); `route` turns it back. The analysis board turns itself (`#aflip`, `noFlip` boards; a set-up position turns it back); what a screen paints over its board by square registers in `ONFLIP` (the review's badges).
+
 ## Checking lines
 
 Needs Stockfish (`brew install stockfish`) and python-chess (`python3 -m venv ~/chess-trainer-tools/.venv && ~/chess-trainer-tools/.venv/bin/pip install chess`).
 
     ~/chess-trainer-tools/.venv/bin/python tools/check.py js/caro.js PIECES b          # shape, legal moves, quiz answers
     ~/chess-trainer-tools/.venv/bin/python tools/check.py js/dragon.js DRPIECES b --sf # plus Stockfish on every taught move, wrong option and line end
+    ~/chess-trainer-tools/.venv/bin/python tools/check.py js/dragon.js DRPIECES b --sf --ends   # plus the line-end check (below)
     node tools/he_missing.mjs js/dragon.js DRPIECES                                     # English with no Hebrew yet (keys as js/i18n.js looks them up)
+
+Line ends (`tools/check_line_ends.py`, notes in `docs/notes/2026-12-18-line-ends.md`): a line must not stop right before the opponent's forcing reply.
+At each line's end (the opponent to move; Stockfish depth 22, MultiPV 2) a piece is flagged when his best reply is a capture or a check and
+in the next 4-6 plies the material changes by a pawn or more (`material`), the eval moves 0.6 or more from the line end's (`swing`), or it is the
+move the app's "Like your opponents" search plays first and not a plain recapture (`tricky`). A reply another piece plays from that position counts
+as shown. When his reply wins material from you, go on through it to a quiet position (the piece keeps its id: only the new moves get cards);
+otherwise naming the reply by its SAN, written as his move ("...Nxe5", or "12...Nxe5" when that SAN is also an earlier move of his in the line), and your
+answer in the plan text (or the why of your last move) is enough, and `--ends` reports it as ok. Every tree,
+in the background (cache `tools/.ends-cache/`):
+
+    ~/chess-trainer-tools/.venv/bin/python tools/check_line_ends.py --shard 0/4    # ... to 3/4 (resumable); --status shows what is left; --all adds the trees that are off
+    ~/chess-trainer-tools/.venv/bin/python tools/check_line_ends.py --report lineends.md --strict   # exit 1 while a line end still needs moves or a sentence
 
 Hebrew for a tree lives in `js/i18n-he-<tree>.js`, wired in `js/i18n-he.js`. New files also go in the `SHELL` list of `sw.js` (and bump `V`).
 
@@ -84,6 +103,29 @@ Calculation and blunder checks (Part 3, module 1, `docs/specs/2026-12-16-calcula
 `js/forcing.js` (checks and captures), `js/bc.js` (drill A items, pure), `js/bctext.js` (every sentence, one finite sentence each; Hebrew in `js/i18n-he-calc.js`). Drill A items are deck kind `bc` (`bc-<gameId>-<ply>`); the drill rating is `S.meta.calcDrill`. `__ct.bcCounts()` returns `{ due, blunders, safeCandidates, pool }` (the safe count is an upper bound until each candidate is tested).
 Since the learning review (2026-12-17): drill A's unsafe items also come from Lichess puzzles (`puzzleItem` in `js/bc.js`: the position before `moves[0]`, rated 1300-2000, not veryLong, 3+ legal moves; id `bc-pz-<puzzleId>`; about 14,000 in `data/puzzles.json`; one leaves the drill once answered right). A new session is half safe items from his games, half unsafe (at most 2 of his own blunders, the rest puzzles); drill A opens the Calculation block every day, then drill B (`#bforce-5`, kind `bforce`). The calculation puzzle's board stays still while the line is entered by taps (`js/calcline.js`); Peek shows the line's position for 3 s for half credit. Must-do positions are fixed after right answers on two different days (`fixStep` in `js/srs.js`); tactics lessons pick puzzles from 100 under to 150 over his puzzle rating (`pickLesson` in `js/puzzles.js`).
 
+His threats (Part 3, module 4, `docs/specs/2026-12-18-his-threats.md`): "what does his last move want?", put as a move.
+
+    node --test tests/threat.test.mjs tests/thr-he.test.mjs                  # threatOf on hand-checked positions, CLSV 5 (thr, prep), spotKey, ownerOf, the items, Or's seed counts, the day cap, Hebrew
+    ~/chess-trainer-tools/.venv/bin/python tools/make_threat_fixture.py       # rebuilds tests/fixtures/threats.json (Stockfish 19, depth 20; names of positions search only those)
+    node tools/threat_plies.mjs nm > nm.json                                   # the seeds' moments to search (threatPlies); then the shards, the merge, the real positions:
+    ~/chess-trainer-tools/.venv/bin/python tools/threat_verify.py nm.json --shard 0 --of 4   # 1M nodes, MultiPV 3, resumable; --merge folds the shards into ~/chess-trainer-tools/thr-cache.json
+    node tools/threat_plies.mjs r ~/chess-trainer-tools/thr-cache.json > r.json   # the real positions step 2 may need, searched the same way
+    node tools/reclassify_seeds.mjs --thr ~/chess-trainer-tools/thr-cache.json    # writes g.thr into both seed files and classifies them (clsv 5)
+    CT_BACKUP=~/Downloads/chess-trainer-backup-<date>.json node tools/threat_measure.mjs --merge <date>   # the Measure: missed and created shares by week
+
+`threatOf`/`quietOf`/`spotKey` live in `js/core.js` (a threat is the top line of the null-move search, with four rules); `js/threat.js` is pure: the
+searched plies, the one owner of a moment (`ownerOf`: drill D, His threats for a missed threat, drill A, Missed positions, His threats), the items, the
+coach's facts, the day cap (`thrQueue`) and the move of the old "Find his reply" items (`refMoves`, once, `S.meta.refMig`, only after drill D's file is loaded; what moved, stayed or
+was dropped with a deleted game is in `S.meta.refMigLog`). A game's searches are
+`g.thr = { v, k, p: { ply: { nm, r } }, done }`: the seeds carry them; other games get them from background searches (`thrCatchUp`, after the first
+screen; on `?dev` only with `?thr` or from the e2e). Deck kind `thr` (`thr-<gameId>-<ply>`), drill rating `S.meta.thrDrill`, habit log `S.meta.thrLog`.
+Two regimes in the stats: a missed threat counts under "ignored" (`spotKey`) only where `g.thr` has searched that moment; games without a
+threat search count by their old kind, so the weak spots, the villains and the roast's fix shift as the catch-up pass fills games (each pass bumps
+`S.thrVer`; those screens read `S.cls` afresh). A stored game whose classification is older than `CLSV` (and a stored copy that took the seed's
+searches) is classified again one game per idle slice after the first screen (`clsLater`); until then it shows what it had, and is stored as stale.
+Sentences in `js/thrtext.js`, Hebrew in `js/i18n-he-thr.js`. E2E: `CT_E2E=threats npm run e2e` (with `CT_BACKUP`; the engine is stubbed through
+`window.__ct.thrEngine`).
+
 Lessons and Hebrew (fixes lane B):
 
     ~/chess-trainer-tools/.venv/bin/python tools/check_endgames.py --tb     # Stockfish depth 30 (and the Lichess tablebase): for each replaced endgame position the taught move holds/wins and every other legal move does not
@@ -95,7 +137,8 @@ Lessons and Hebrew (fixes lane B):
     node tools/acc_eval.mjs --cache DIR [--fixture 15]    # accuracy formulas x objective tests (who won, 189939130130, one player's spread, chess.com); rebuilds tests/fixtures/acc-games.json
     node tools/quick_labels.mjs [--redo] [--apply]        # strict Brilliant and Great: the quick search for the seeds (tools/quicklib.mjs, cached), counts, every Brilliant
 
-The seeds' labels: run `repair_pv.mjs --apply` (longer lines), then `reclassify_seeds.mjs`, then `quick_labels.mjs --apply`. Each of them
+The seeds' labels: run `repair_pv.mjs --apply` (longer lines), then `reclassify_seeds.mjs` (`--thr <cache>` when his threats were searched
+again; without it the seeds keep their `g.thr`), then `quick_labels.mjs --apply`. Each of them
 fills the quick search (`ev.q`, tools/quicklib.mjs: the app's own lite engine, one thread, a cleared hash, depth 4) before it stamps the labels,
 so any one of them alone leaves no Brilliant or Great waiting; `quick_labels.mjs --redo --apply` searches every stored `q` again.
 
