@@ -86,6 +86,17 @@ export async function flow({ url, browser }) {
     check('T3: the fix screen goes back to its game', await page.$eval('.topbar .x', x => x.dataset.close) === 'game-' + g.rid);
   }
 
+  // T9: Import's "Check for new games" gives up when Chess.com never answers (the timeout is shortened here)
+  if (on('T9')) {
+    await go(page, 'import', 900);
+    await page.evaluate(() => { __ct.S.fetchMs = 1500; });
+    await page.route('https://api.chess.com/**', () => { /* never answers */ });
+    await page.click('#fetchcc'); await sleep(4000);
+    const r = await page.evaluate(() => ({ btn: document.querySelector('#fetchcc')?.textContent, off: document.querySelector('#fetchcc')?.disabled, msg: document.querySelector('#prog')?.innerText || '' }));
+    check('T9: the button is back and a message says Chess.com did not answer', r.btn === 'Check for new games' && !r.off && /did not answer/.test(r.msg), JSON.stringify(r));
+    await page.unroute('https://api.chess.com/**');
+  }
+
   // T2: the top-bar back after a Back does not close the app (deep link, ‹, phone Back, ‹ again)
   if (on('T2')) {
     for (const first of ['settings', 'week']) {

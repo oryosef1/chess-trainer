@@ -6381,11 +6381,15 @@ function vImport() {
     try {
       const months = now.getDate() <= 3 ? [prevM, now] : [now];
       let text = '';
-      for (const d of months) { const r = await fetch(url(d)); if (r.ok) text += (await r.text()) + '\n\n'; else if (r.status !== 404) throw new Error('Chess.com answered ' + r.status); }
+      for (const d of months) {   // every request gives up after 20 seconds, as the background fetch does
+        const ac = new AbortController(), t = setTimeout(() => ac.abort(), S.fetchMs || 20000);
+        try { const r = await fetch(url(d), { signal: ac.signal }); if (r.ok) text += (await r.text()) + '\n\n'; else if (r.status !== 404) throw new Error('Chess.com answered ' + r.status); }
+        finally { clearTimeout(t); }
+      }
       bt.textContent = 'Check for new games'; bt.disabled = false; S.meta.lastFetch = Date.now(); saveMeta();
       if (!text.trim()) { $('#prog').innerHTML = '<p class="msg">No rapid games this month yet.</p>'; return; }
       runImport(text);
-    } catch (e) { bt.disabled = false; bt.textContent = 'Check for new games'; $('#prog').innerHTML = `<p class="msg bad">Couldn't reach Chess.com: ${esc(e.message)}. Try again, or use a downloaded file.</p>`; }
+    } catch (e) { bt.disabled = false; bt.textContent = 'Check for new games'; $('#prog').innerHTML = e.name === 'AbortError' ? '<p class="msg bad">Chess.com did not answer. Try again, or use a downloaded file.</p>' : `<p class="msg bad">Couldn't reach Chess.com: ${esc(e.message)}. Try again, or use a downloaded file.</p>`; }
   };
   $('#file').onchange = async ev => { const f = ev.target.files && ev.target.files[0]; if (f) { runImport(await f.text()); ev.target.value = ''; } };
   $('#go').onclick = () => { const t = $('#paste').value.trim(); if (t) { $('#prog').scrollIntoView({ block: 'center' }); runImport(t); } };

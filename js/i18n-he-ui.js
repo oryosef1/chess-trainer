@@ -79,6 +79,7 @@ export const HE_UI = {
   "Lesson: Good and bad bishops": "שיעור: רצים טובים ורצים רעים",
   "Warm-up before a game": "חימום לפני משחק",
   "Rated games: after your must-dos": "משחקים מדורגים: אחרי משימות החובה",
+  "Chess.com did not answer. Try again, or use a downloaded file.": "Chess.com לא ענה. נסה שוב, או השתמש בקובץ שהורדת.",
   "Rated games: after your last-loss review": "משחקים מדורגים: אחרי סקירת ההפסד האחרון",
   "First review your last loss, while you remember it.": "קודם סקור את ההפסד האחרון שלך, כל עוד אתה זוכר אותו.",
   "You walk into mating attacks · You miss wins · Your endgames go wrong": "אתה נופל להתקפות מט · אתה מפספס ניצחונות · הסיומים שלך משתבשים",
