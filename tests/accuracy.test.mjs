@@ -10,14 +10,28 @@ const read = f => JSON.parse(readFileSync(new URL(f, import.meta.url), 'utf8'));
 const F = read('./fixtures/acc-games.json'), book = makeBook({ openings: read('../data/openings.json') });
 const appGame = x => ({ id: x.id, color: x.color || 'w', startFen: x.startFen, san: x.san, uci: x.uci, ev: x.ev, clk: [], tc: x.tc || '600' });
 
-// 189939130130 (Or Black, lost): searched deep (1.5M nodes a position, as the app's deeper check), Lichess's formula gives White 99.1 and
-// Black 90.0. Every candidate that brought Black to 80 failed another test (tools/acc_eval.mjs, the builder's report of 2026-12-18): the
-// deep search finds three real mistakes of his (7...Nf6, 15...Ne5, 16...Rad8) and the engine's own moves after them.
-test('189939130130: White, who made no mistake, near 100; Black clearly lower', () => {
-  const s = F.sanity, a = accuracy(appGame({ ...s, color: 'b' }), { book });
-  assert.ok(a.w >= 95, `White ${a.w.toFixed(1)}`);
-  assert.ok(a.w - a.b >= 5, `White ${a.w.toFixed(1)}, Black ${a.b.toFixed(1)}`);
-  assert.ok(Math.abs(a.b - s.lichess.b) < 1e-9 && Math.abs(a.w - s.lichess.w) < 1e-9, 'the app is the formula the fixture was measured with');
+// 189939130130 (Or Black, lost): searched deep (1.5M nodes a position, as the app's deeper check). Every candidate that brought Black to 80
+// failed another test (tools/acc_eval.mjs, the builder's report of 2026-12-18): the deep search finds three real mistakes of his (7...Nf6,
+// 15...Ne5, 16...Rad8) and the engine's own moves after them. Measured: White 99.1, Black 90.0.
+test('189939130130: White (no mistake) at 97 or more, Black (Or) between 88 and 92', () => {
+  const a = accuracy(appGame({ ...F.sanity, color: 'b' }), { book });
+  assert.ok(a.w >= 97, `White ${a.w.toFixed(1)}`);
+  assert.ok(a.b >= 88 && a.b <= 92, `Black ${a.b.toFixed(1)}`);
+});
+
+// One move's accuracy, worked out by hand from the formula for a drop of d win% points: 103.1668100711649 e^(-0.04354415386753951 d)
+// - 3.166924740191411 + 1. d = 5: e^(-0.21772) = 0.804343, 103.16681 x 0.804343 = 82.9815, minus 2.16692 = 80.8146; d = 15: 51.5208;
+// d = 30: 25.7720. A 2-ply game where White's one move drops d and Black's keeps it: White's accuracy is that one move's (its weighted mean
+// and its harmonic mean are both the one value).
+const cpOfWin = w => Math.round(2 / 0.00368208 * Math.atanh((w - 50) / 50) * 1e6) / 1e6; // the inverse of the app's win% curve
+const oneMove = d => ({ id: 'd' + d, color: 'w', san: ['e4', 'e5'], uci: ['e2e4', 'e7e5'], clk: [], tc: '600',
+  ev: [50, 50 - d, 50 - d].map((w, i) => ({ b: ['e2e4', 'e7e5', 'g1f3'][i], l: [{ t: 'c', v: cpOfWin(w), pv: [['e2e4', 'e7e5', 'g1f3'][i]] }] })) });
+test('one move\'s accuracy for a drop of 5, 15 and 30 win% points, worked out by hand', () => {
+  for (const [d, want] of [[5, 80.8146], [15, 51.5208], [30, 25.7720]]) {
+    const a = accuracy(oneMove(d));
+    assert.ok(Math.abs(a.w - want) < 1e-3, `drop ${d}: ${a.w}`);
+    assert.equal(a.b, 100);
+  }
 });
 
 test('a game with no mistakes stays at 95 or more', () => {

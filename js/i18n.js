@@ -133,6 +133,8 @@ function walk(root) {
 // does this English text have a static Hebrew form? (the word list, or the sentence with its moves, numbers, names and dates masked)
 export const hasHebrew = str => { const s = str.trim(); if (!s || !latin(s)) return true; if (DICT[s]) return true; const { t } = mask(s); if (!/[A-Za-z]{2}/.test(t)) return true; if (HE[t]) return true; const lead = t.match(/^[:.,;·]\s+(\S[\s\S]*)$/); return !!(lead && HE[lead[1]]); };
 export const getLang = () => lang;
+// One string in the current language, for text the page walk does not reach (an aria-label): the word list, else the dictionary by its key.
+export function trNow(s) { if (lang !== 'he') return s; if (DICT[s]) return DICT[s]; const { t, keep } = mask(s); return HE[t] ? unmaskHe(HE[t], keep) : s; }
 export function setLang(l) {
   lang = l === 'he' ? 'he' : 'en';
   try { localStorage.setItem('lang', lang); } catch (e) { /* none */ }

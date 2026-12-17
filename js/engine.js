@@ -130,12 +130,10 @@ function kick() {
 // and every line is made long enough to read (js/pv.js lineOk: 6+ plies, or it ends the game): a line still short is extended from
 // where it ends by a one-line search (budget 'quick', at most the search's own nodes). Both are queued ahead of the others; when one of
 // them fails, the search answers with what it had.
-// `depth` (the quick search of the labels, js/review.js QUICK_DEPTH): a search to that depth instead of a node count; `fresh`: the hash is
-// cleared first (ucinewgame), so what deeper searches of the same position left in it does not leak into a shallow one.
-export function search(fen, { nodes = 60000, multipv = 1, keep = false, bg = false, full = false, front = false, depth = 0, fresh = false } = {}) {
+export function search(fen, { nodes = 60000, multipv = 1, keep = false, bg = false, full = false, front = false } = {}) {
   if (typeof fen !== 'string' || fen.split(' ').length < 4) return Promise.reject(new Error('No position to analyse'));
   const p = new Promise((resolve, reject) => {
-    const q = bg ? bgQ : fgQ, job = { fen, nodes, multipv, keep, bg, gen, resolve, reject, preempt: false, sent: false, depth, fresh };
+    const q = bg ? bgQ : fgQ, job = { fen, nodes, multipv, keep, bg, gen, resolve, reject, preempt: false, sent: false };
     if (front) q.unshift(job); else q.push(job);
     if (!bg) stopBg();
     kick();
@@ -162,10 +160,9 @@ async function run(job) {
     const infos = []; // every info line with a PV, in order: pickLines chooses (a bound line's short PV is not kept)
     const f = l => { if (l.startsWith('info') && l.includes(' pv ') && l.includes(' score ')) infos.push(l); };
     listeners.push(f);
-    if (job.fresh) { const r = waitFor(l => l === 'readyok'); send('ucinewgame'); send('isready'); await r; if (job.preempt) { listeners = listeners.filter(x => x !== f); return requeue(job); } }
     const done = waitFor(l => l.startsWith('bestmove'));
     send('setoption name MultiPV value ' + multipv);
-    send('position fen ' + fen); send(job.depth ? 'go depth ' + job.depth : 'go nodes ' + nodes);
+    send('position fen ' + fen); send('go nodes ' + nodes);
     job.sent = true;
     if (job.preempt) send('stop');
     // a node-limited search takes seconds; long past its expected time, ask it to stop, then give up on the worker
@@ -188,4 +185,49 @@ async function run(job) {
 export function deviceInfo() {
   return { phone: isPhone(), cores: navigator.hardwareConcurrency || null, mem: navigator.deviceMemory || null, isolated: !!self.crossOriginIsolated,
     kind: kind(), threads: THREADS, fullFailed: fullFailed(), npsLite: speed('lite'), npsFull: speed('full') };
+}
+
+/* ---------- the quick search of the labels (js/review.js QUICK_DEPTH, "a glance"): an engine of its own ---------- */
+// One small worker of the lite single-thread build (Threads 1, Hash 16 MB), made when first needed and ended after QUICK_IDLE ms without work.
+// Every search clears its hash first (ucinewgame) and goes to a fixed depth, so the same position gives the same move on every device and in
+// tools/ (tools/quicklib.mjs runs the same build in node). The main engine, its queue and its hash are never touched.
+const QFILE = 'engine/stockfish-19-lite-single.js', QUICK_IDLE = 30000, QUICK_LIMIT = 15000;
+let qw = null, qLs = [], qUp = null, qChain = Promise.resolve(), qIdle = null;
+const qSend = c => qw.postMessage(c);
+const qWait = pred => new Promise(res => { const f = l => { if (pred(l)) { qLs = qLs.filter(x => x !== f); res(l); } }; qLs.push(f); });
+function qKill() { try { qw && qw.terminate(); } catch (e) { /* gone */ } qw = null; qLs = []; qUp = null; }
+function qStart() {
+  if (qUp) return qUp;
+  return qUp = new Promise((resolve, reject) => {
+    try { qw = new Worker(QFILE); } catch (e) { qUp = null; reject(e); return; }
+    qw.onmessage = e => { const l = String(e.data); for (const f of [...qLs]) f(l); };
+    qw.onerror = e => { if (e.preventDefault) e.preventDefault(); qKill(); reject(new Error(e.message || 'quick engine error')); };
+    const t = setTimeout(() => { qKill(); reject(new Error('The quick engine did not start')); }, 20000);
+    qWait(l => l === 'uciok').then(async () => {
+      qSend('setoption name Threads value 1'); qSend('setoption name Hash value 16');
+      const r = qWait(l => l === 'readyok'); qSend('isready'); await r; clearTimeout(t); resolve();
+    });
+    qSend('uci');
+  });
+}
+// -> the move (uci) the quick search chooses in `fen` at `depth`; rejects when the engine fails or takes longer than QUICK_LIMIT ms (a
+// depth-limited search: a fixed limit, not the node-based one of search()).
+export function quickMove(fen, depth) {
+  const run = async () => {
+    clearTimeout(qIdle);
+    await qStart();
+    let t = null;
+    try {
+      const ok = qWait(l => l === 'readyok'); qSend('ucinewgame'); qSend('isready'); await ok;
+      const done = qWait(l => l.startsWith('bestmove'));
+      qSend('position fen ' + fen); qSend('go depth ' + depth);
+      const bm = await Promise.race([done, new Promise((_, rej) => { t = setTimeout(() => rej(new Error('The quick search took too long')), QUICK_LIMIT); })]);
+      const m = bm.split(' ')[1];
+      if (!m || m === '(none)') throw new Error('No move from the quick search');
+      return m;
+    } catch (e) { qKill(); throw e; } // a stuck or broken worker is thrown away; the next search starts a fresh one
+    finally { clearTimeout(t); clearTimeout(qIdle); qIdle = setTimeout(qKill, QUICK_IDLE); }
+  };
+  const p = qChain.then(run, run); qChain = p.catch(() => {});
+  return p;
 }

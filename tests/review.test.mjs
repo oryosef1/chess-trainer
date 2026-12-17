@@ -103,14 +103,16 @@ test('Miss: only after the opponent lost 10 or more, and with a loss of 10 or mo
   assert.equal(labelCounts(g).blunders, 0);
 });
 
-test('Great: Or only, 2 lines with a gap of 15, the engine move, missed by the quick search, and never a recapture', () => {
-  const g = (o = {}) => mk({ san: ['e4'], wps: [60, 60], second: { 0: 40 }, q: { 0: 'd2d4' }, ...o });
+test('Great: Or only, 2 lines with a gap of 20, the engine move, not a check, a winning capture or a recapture', () => {
+  const g = (o = {}) => mk({ san: ['e4'], wps: [60, 60], second: { 0: 39.9 }, pv: { 1: ['e7e5', 'g1f3', 'b8c6'] }, ...o });
   assert.equal(label(g())[0], 'great');
-  assert.equal(label(g({ q: { 0: 'e2e4' } }))[0], 'best'); // the quick search plays it too: a glance sees it
-  assert.equal(label(g({ q: {} }))[0], 'best'); // the quick search has not run: Best until it has
-  assert.equal(labelGame(g({ q: {} }))[0].quick, 'great');
+  // the line after it is 1 ply: it could still be a Brilliant, so it stays Best and waits for a longer line
+  const short = labelGame(g({ pv: { 1: ['e7e5'] } }))[0];
+  assert.equal(short.label, 'best'); assert.equal(short.retry, 'line');
+  assert.equal(label(g({ q: { 0: 'e2e4' } }))[0], 'great'); // the quick search plays it too: no matter for a Great
+  assert.equal(labelGame(g())[0].quick, undefined); // and a Great never waits on it
   assert.equal(label(g({ second: { 0: 46 } }))[0], 'best'); // the second line is only 14 worse
-  assert.equal(label(g({ second: { 0: 44.9 } }))[0], 'great'); // 15 is enough
+  assert.equal(label(g({ second: { 0: 40.1 } }))[0], 'best'); // 19.9 is not enough
   assert.equal(label(g({ second: {} }))[0], 'best'); // one line
   assert.equal(label(g({ wps: [96, 96] }))[0], 'best'); // already above 95
   assert.equal(label(g({ color: 'b' }))[0], 'best'); // his move: never Great
@@ -118,15 +120,19 @@ test('Great: Or only, 2 lines with a gap of 15, the engine move, missed by the q
   assert.equal(label(g({ wps: [60, 57.5] }))[0], 'best'); // the engine's move, but a loss of 2.5: Best, not Great
   assert.equal(label(g({ wps: [60, 59.2], best: { 0: 'd2d4' } }))[0], 'best'); // a loss under 1 but not the engine's move: another move is as good, so not the only one
   // a recapture on the square just taken: Qxd5 after exd5
-  const rec = mk({ san: ['e4', 'd5', 'exd5', 'Qxd5'], wps: [50, 50, 50, 50, 50], color: 'b', second: { 3: 70 }, q: { 3: 'g8f6' } }); // his second line is 20 worse (white 70 = black 30)
+  const rec = mk({ san: ['e4', 'd5', 'exd5', 'Qxd5'], wps: [50, 50, 50, 50, 50], color: 'b', second: { 3: 71 }, pv: { 4: ['b1c3', 'd5a5', 'd2d4'] } }); // his second line is 21 worse (white 71 = black 29)
   assert.equal(label(rec)[3], 'best');
   // the same second-line gap on a move that is not a recapture is Great
-  const notRec = mk({ san: ['e4', 'd5', 'exd5', 'Nf6'], wps: [50, 50, 50, 50, 50], color: 'b', second: { 3: 70 }, q: { 3: 'd8d5' } });
+  const notRec = mk({ san: ['e4', 'd5', 'exd5', 'Nf6'], wps: [50, 50, 50, 50, 50], color: 'b', second: { 3: 71 }, pv: { 4: ['f1b5', 'c7c6', 'd5c6'] } });
   assert.equal(label(notRec)[3], 'great');
-  // a position with only 2 legal moves is not a Great
+  // a check evasion with only 2 legal moves is not a Great (the queen on c3 checks the king on a1)
   const two = 'k7/8/8/8/8/2q5/8/K7 w - - 0 1';
   assert.deepEqual(new Chess(two).moves(), ['Ka2', 'Kb1']);
-  assert.equal(label(mk({ san: ['Ka2'], wps: [60, 60], startFen: two, second: { 0: 40 }, q: { 0: 'a1b1' } }))[0], 'best');
+  assert.equal(label(mk({ san: ['Ka2'], wps: [60, 60], startFen: two, second: { 0: 39 }, pv: { 1: ['c3c4', 'a2b1'] } }))[0], 'best');
+  // 2 legal moves without a check can be Great (the a-pawn is blocked, the rook on g8 keeps the king off g1 and g2)
+  const boxed = 'k5r1/8/8/8/4P3/p7/P7/7K w - - 0 1';
+  assert.deepEqual(new Chess(boxed).moves().sort(), ['Kh2', 'e5']);
+  assert.equal(label(mk({ san: ['e5'], wps: [60, 60], startFen: boxed, second: { 0: 39 }, pv: { 1: ['a8b7', 'e5e6', 'b7c7'] } }))[0], 'great');
 });
 
 test('Brilliant: a real sacrifice, the only good move, missed by the quick search; never a plain trade', () => {
@@ -134,9 +140,9 @@ test('Brilliant: a real sacrifice, the only good move, missed by the quick searc
   const startFen = '4k3/8/8/3p4/8/2N5/8/4K3 w - - 0 1';
   const B = (o = {}) => mk({ san: ['Ne4'], wps: [60, 62], startFen, second: { 0: 45 }, q: { 0: 'c3b5' }, pv: { 1: ['d5e4', 'e1d2', 'e8d7'] }, ...o });
   assert.equal(label(B())[0], 'brilliant');
-  assert.equal(label(B({ q: { 0: 'c3e4' } }))[0], 'best'); // the quick search plays it: not hard to find
+  assert.equal(label(B({ q: { 0: 'c3e4' } }))[0], 'best'); // the quick search plays it: not hard to find (and only 15 better: not Great)
   assert.equal(label(B({ second: { 0: 55 } }))[0], 'best'); // the next best only 5 worse: not the only good move
-  assert.equal(label(B({ pv: { 1: ['e8d7', 'e4c5'] }, second: { 0: 44 } }))[0], 'great'); // the knight is not taken in the line: no sacrifice; the only move (16 better): Great
+  assert.equal(label(B({ pv: { 1: ['e8d7', 'e4c5'] }, second: { 0: 39 } }))[0], 'great'); // the knight is not taken in the line: no sacrifice; the only move (21 better): Great
   assert.equal(label(B({ wps: [90, 92] }))[0], 'great'); // already winning (above 85): not Brilliant; still the only move, so Great
   assert.equal(label(B({ wps: [60, 45] }))[0], 'best'); // the engine's move, but a loss of 15: no Brilliant
   assert.equal(label(B({ wps: [60, 45], best: { 0: 'c3b5' } }))[0], 'mistake');

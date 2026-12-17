@@ -93,7 +93,11 @@ Lessons and Hebrew (fixes lane B):
     node tools/acc_calibrate.mjs --fetch --cache DIR      # chess.com's accuracies for Or's and Bini's games (cached; plain User-Agent, one request at a time)
     node tools/acc_calibrate.mjs --shard 0/4 --cache DIR  # ... to 3/4, niced in the background: Stockfish for the games not in the backup or the seeds
     node tools/acc_eval.mjs --cache DIR [--fixture 15]    # accuracy formulas x objective tests (who won, 189939130130, one player's spread, chess.com); rebuilds tests/fixtures/acc-games.json
-    node tools/quick_labels.mjs [--apply]                 # strict Brilliant and Great: the depth-4 quick search for the seeds (tools/.quick-cache/), counts before and after, every Brilliant
+    node tools/quick_labels.mjs [--redo] [--apply]        # strict Brilliant and Great: the quick search for the seeds (tools/quicklib.mjs, cached), counts, every Brilliant
+
+The seeds' labels: run `repair_pv.mjs --apply` (longer lines), then `reclassify_seeds.mjs`, then `quick_labels.mjs --apply`. Each of them
+fills the quick search (`ev.q`, tools/quicklib.mjs: the app's own lite engine, one thread, a cleared hash, depth 4) before it stamps the labels,
+so any one of them alone leaves no Brilliant or Great waiting; `quick_labels.mjs --redo --apply` searches every stored `q` again.
 
 How much material a line wins is said by one helper, `js/trade.js`: a trade is named by its pieces ("a bishop for a pawn", "the exchange (a rook for a knight)", "an even trade"), never told as a bare net count, and the piece your own move took counts. "Better" and "worse" in the coach are the absolute bands of `stands()` in js/explain.js. Hebrew: `js/i18n-he-facts.js`.
 

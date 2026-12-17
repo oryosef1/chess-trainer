@@ -42,6 +42,24 @@ export async function review({ url, browser }) {
           fixUci: fixes.map(p => x.g.uci[p]), only: R.keyMovesFound(x.g, x.L) };
       });
       check(dev, 'a lost, unreviewed game with a blunder exists in the backup', !!pick && !!pick.blunder, JSON.stringify(pick));
+      // the cost of the quick search of the labels (js/engine.js quickMove, its own worker): every loaded game with its stored q set aside,
+      // the moves that wait on it found and searched (phone, English: once)
+      if (phone && en) {
+        const qc = await page.evaluate(async () => {
+          const { S } = window.__ct, R = await import('./js/review.js'), E = await import('./js/engine.js'), C = await import('./js/core.js');
+          let label = 0, search = 0, n = 0, failed = 0; const t0 = performance.now();
+          for (const g of S.games) {
+            if (!g.ev || g.ev.length !== g.san.length + 1) continue;
+            const h = { ...g, ev: g.ev.map(e => (e ? { ...e, q: undefined } : e)) }, t1 = performance.now(), ps = R.quickPlies(R.labelGame(h)); label += performance.now() - t1;
+            const fens = C.fensOf(h);
+            for (const p of ps) { const t2 = performance.now(); try { await E.quickMove(fens[p], R.QUICK_DEPTH); n++; } catch (e) { failed++; } search += performance.now() - t2; }
+          }
+          const games = S.games.filter(g => g.ev && g.ev.length === g.san.length + 1).length, total = performance.now() - t0;
+          return { games, n, failed, label: Math.round(label), search: Math.round(search), total: Math.round(total), per500: Math.round(total / games * 500) };
+        });
+        console.log('quick search cost:', JSON.stringify(qc));
+        check(dev, 'the quick search of every loaded game runs on its own worker without a failure', qc.games > 100 && qc.n > 0 && qc.failed === 0, JSON.stringify(qc));
+      }
       if (!pick || !pick.blunder) { await close(); continue; }
       const ign = [...opponentNames(), pick.opp.toLowerCase()];
       const he = async name => { if (lang !== 'he') return; const t = await visibleEnglish(page, ign); check(dev, `no English on ${name}`, t.length === 0, t.slice(0, 3).join(' | ')); };
@@ -79,11 +97,13 @@ export async function review({ url, browser }) {
       await he('the opened numbers'); await shot(page, `review-summary-open-${sfx}${en ? '' : '-he'}`);
       // the "?" next to the accuracy: one line on what the numbers measure, hidden until asked
       {
-        const q0 = await page.evaluate(() => ({ hidden: document.querySelector('#rv-qn')?.hidden, only: document.querySelector('#rv-only')?.textContent || '' }));
+        const q0 = await page.evaluate(() => ({ hidden: document.querySelector('#rv-qn')?.hidden, label: document.querySelector('#rv-q')?.getAttribute('aria-label') || '',
+          once: document.body.innerText.split(/Only moves found|מסעים יחידים שמצאת/).length - 1 }));
         await page.click('#rv-q'); await sleep(page, 200);
         const q1 = await page.evaluate(() => ({ shown: !!document.querySelector('#rv-qn')?.checkVisibility(), text: document.querySelector('#rv-qn')?.textContent || '', exp: document.querySelector('#rv-q')?.getAttribute('aria-expanded') }));
-        check(dev, 'the ? opens one line on what accuracy and only moves measure', q0.hidden === true && q1.shown && q1.exp === 'true' && (en ? /^Accuracy: how close your moves came to the engine's best/.test(q1.text) && /Only moves:/.test(q1.text) : /[֐-׿]/.test(q1.text) && /דיוק/.test(q1.text)), JSON.stringify(q1).slice(0, 110));
-        check(dev, 'only moves found next to the accuracy', en ? q0.only === (pick.only.of ? `Only moves found: ${pick.only.found} of ${pick.only.of}` : 'No only moves in this game.') : /[֐-׿]/.test(q0.only), q0.only);
+        check(dev, 'the ? opens one line on what accuracy and only moves measure', q0.hidden === true && q1.shown && q1.exp === 'true' && (en ? /^Accuracy: how close your moves came to the engine's best/.test(q1.text) && /clearly better than the rest \(by 10 points or more\)/.test(q1.text) : /[֐-׿]/.test(q1.text) && /דיוק/.test(q1.text)), JSON.stringify(q1).slice(0, 110));
+        check(dev, 'the ? has a spoken name in the language of the page', en ? q0.label === 'What these numbers mean' : q0.label === 'מה המספרים האלה אומרים', q0.label);
+        check(dev, 'only moves found is shown once (the folded line)', q0.once === (pick.only.of ? 1 : 0), String(q0.once));
         await he('the accuracy note'); await noScroll('the accuracy note');
         await page.evaluate(() => { const el = document.querySelector('#rv-fold'), top = document.querySelector('.topbar'); if (el) window.scrollTo(0, el.getBoundingClientRect().top + window.scrollY - (top ? top.getBoundingClientRect().height : 0) - 12); });
         await sleep(page, 150); await shot(page, `acc-summary-${sfx}${en ? '' : '-he'}`);

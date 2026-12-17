@@ -33,18 +33,30 @@ line; Or's positions have 3 lines, his 1):
      - the only good move: the second stored line is 10 or more worse for the mover;
      - a real sacrifice (`sacrifice()`): along the first line after the move, the opponent's first reply leaves the mover down 2 or more
        points of material, and his next move in the line does not win it back (2 positions in a row). The balance is counted against
-       the position before the move, or before an exchange still going on when that was lower (the 1 or 2 positions before it);
-     - hard to find: the quick search (Stockfish to depth `QUICK_DEPTH` = 4 with a fresh hash, "a glance") does not choose it. It is
-       stored on the position as `ev[i].q`; a move that needs it and has none is Best until it comes (`labelMove` returns `quick`);
+       the position before the move, or before an exchange still going on when that was lower (the 1 or 2 positions before it). A line
+       under 2 plies cannot tell: the move is Best for now, marked `retry: 'line'`, and labelled again when the repair of short lines
+       brings a longer one;
+     - hard to find: the quick search does not choose it (below);
      - not decided: the mover is at most 85% before and at least 40% after.
-  4. **Great** (Or's moves only; his column shows "–"): the engine's move with `L < 2`, the second line 15 or more worse, hard to
-     find by the same quick search, below 95% before, more than 2 legal moves (so never a check evasion with 2), not a recapture on
-     the square just taken, and not the capture of a piece that hangs (`seeGain` on the square wins all of it). A pseudo-sacrifice
-     (material straight back) is Great at most.
-     Measured on the 471 seed and backup games (`tools/quick_labels.mjs`): Brilliant 71 → 2 (15.1 → 0.4 per 100 games), Great
-     459 → 17 (97.5 → 3.6 per 100 games). The quick search runs where the labels are made: after a game's analysis, when a review
-     opens, in a background job for stored games (`quickKick`, `g.qp` marks a game still waiting), on the analysis board and in
-     sparring; the seeds carry it (`tools/quick_labels.mjs --apply`).
+  4. **Great** (Or's moves only; his column shows "–"; relaxed 2026-12-18 after Or's "only 17? We are harsh now"): the only good move,
+     well found and not obvious: the engine's move with `L < 2`, the second line `GREAT_GAP` (20) or more worse, below 95% before; not a
+     check; not a capture that wins material (`seeGain` on the square comes out ahead; en passant: the pawn that took cannot be won
+     back); not a recapture (`recapture()`: it takes on the square just taken, where the piece that took stands, or it takes something and
+     so wins back what that capture took); not a check evasion with 2 legal moves or fewer. No quick search. A Brilliant candidate that
+     a glance finds is Great when it meets these. Measured on 471 games (per 100 games): with depth-4 "hard to find" 5.7, depth 2 7.6,
+     no hard-to-find at gap 15 70.3 (many checks and winning captures), gap 10 106.4; this rule 37.2, inside the 25–50 aimed at.
+  - **The quick search** ("a glance", `QUICK_DEPTH` 4): Stockfish 19 lite (the WASM build), one thread, Hash 16 MB, the hash cleared before
+    every search, to depth 4. In the app it is an engine of its own (`engine.quickMove`: a small worker made when needed and ended when
+    idle), so the main engine's queue and hash are never touched; in the tools the same build runs in node (`tools/quicklib.mjs`), so a
+    seed's move is the app's. Its move is stored on the position as `ev[i].q`, and the stored one wins: native Stockfish or another
+    build may choose differently at depth 4 (native Stockfish 19 plays c3 where the lite build plays 9.f4 in 187409677638). A move that
+    needs it and has none is Best until it comes (`labelMove` returns `quick`). Only Brilliant uses it. It runs after a game's analysis, when a review opens (the
+    screen is drawn again in place, and only when a label changed), in a background job for stored games (`quickKick`: `g.qp` marks a
+    game still waiting; a failed position is skipped and tried at the next start; each game is saved with its counts as it gets a
+    result), on the analysis board (kept beside the cached search) and in sparring. The tools that stamp labels fill it first:
+    `tools/repair_pv.mjs --apply`, `tools/reclassify_seeds.mjs`, `tools/quick_labels.mjs --apply`.
+  - Measured on the 471 seed and backup games (`tools/quick_labels.mjs`): Brilliant 71 → 2 (15.1 → 0.4 per 100 games), Great 459 → 175
+    (97.5 → 37.2 per 100 games).
   5. **Miss**: the opponent's previous move (ply i − 1) had `L >= 10` and this move has `L >= 10`.
   6. **Best** `L < 1` or the engine's move; **Excellent** `L < 2`; **Good** `L < 5`; **Inaccuracy** `L < 10`; **Mistake** `L < 20`;
      **Blunder** `L >= 20`.
