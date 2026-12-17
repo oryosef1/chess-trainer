@@ -59,3 +59,9 @@ E2E (`npm run e2e`, Or's backup):
 5. Phone and computer, English and Hebrew (strings in `js/i18n-he-calc.js`): no console errors, no horizontal
    scroll, no English sentence in the Hebrew sweep.
 6. Screenshots `calc-lesson`, `drill-a-ask`, `drill-a-wrong`, `drill-b-missed`, judged by the lead before merge.
+
+## Measure
+
+- **Prep blunders** (added by His threats, docs/specs/2026-12-18-his-threats.md): the share of his counted blunders (blunder, not `deep`) whose
+  stored refutation needed the opponent's last move (`classifyGame` event field `prep`), by week; `tools/threat_measure.mjs` prints it
+  (`prep %`). Drill A owns these: before his move the refutation did not work, so only checking his replies after the move finds them.

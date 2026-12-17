@@ -2,7 +2,7 @@
 // roastWeek reads his games, their classification (core.js classifyGame, S.cls) and the labels of every move (review.js labelGame); the words
 // are in roasttext.js. Every claim a line makes comes from a fact of a card: the situation of a line is chosen by those facts.
 import { Chess } from '../lib/chess.js';
-import { fensOf, winFor, resultScore } from './core.js';
+import { fensOf, winFor, resultScore, spotKey } from './core.js';
 import { labelGame, labelCounts, accuracy, openingName } from './review.js';
 import { say, stat } from './roasttext.js';
 
@@ -104,8 +104,8 @@ export function openingGroup(name) {
 
 /* ---------- the roast ---------- */
 const MATE = ['mate', 'back-rank mate', 'mating attack'];
-// kind of a blunder event -> the key of the weak spot of the Today list (weakSpots in app.js)
-export const FIX_KEY = e => (e.kind === 'miscount' || e.kind === 'trade' ? 'miscount' : e.kind === 'missed' ? (e.oppJustBlundered ? 'punish' : 'missed') : e.kind);
+// kind of a blunder event -> the key of the weak spot of the Today list (weakSpots in app.js); built on spotKey (js/core.js): a missed threat is 'ignored'
+export const FIX_KEY = e => { const k = spotKey(e); return k === 'miscount' || k === 'trade' ? 'miscount' : k === 'missed' ? (e.oppJustBlundered ? 'punish' : 'missed') : k; };
 const avg = xs => (xs.length ? xs.reduce((a, b) => a + b, 0) / xs.length : null);
 export const MIN_GAMES = 3;
 // the kind of tactic against him (classifyGame's event.tactic) as a motif of the puzzles: the same grouping as the weak spots of Today

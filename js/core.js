@@ -3,7 +3,7 @@ import { Chess } from '../lib/chess.js';
 import { seeGainSwap, swapOf } from './see.js';
 
 // The version of classifyGame's output: stored results with another version are classified again. 2: kinds miscount and trade.
-export const CLSV = 4; // 3: "back-rank mate" only for a rook or queen mating along the king's first rank (2026-12-17); 4: no event when he played the engine's move, "hung" only when his capture really wins (T1, T5)
+export const CLSV = 5; // 3: "back-rank mate" only for a rook or queen mating along the king's first rank (2026-12-17); 4: no event when he played the engine's move, "hung" only when his capture really wins (T1, T5); 5: the fields thr and prep (His threats, docs/specs/2026-12-18-his-threats.md)
 
 export const VAL = { p: 1, n: 3, b: 3, r: 5, q: 9, k: 0 };
 export const PIECE_NAME = { p: 'pawn', n: 'knight', b: 'bishop', r: 'rook', q: 'queen', k: 'king' };
@@ -227,6 +227,85 @@ export function pvToSan(fen, pv, n = 6) {
   return out;
 }
 
+/* ---------- his threats (docs/specs/2026-12-18-his-threats.md) ---------- */
+// A threat is what the opponent would play if Or passed: the stored search of the null-move position.
+const isMateFor = (line, side) => !!line && line.t === 'm' && line.v !== 0 && ((line.v > 0) === (side === 'w'));
+const CASTLES = new Set(['e1g1', 'e1c1', 'e8g8', 'e8c8']);
+// Play up to `n` moves of `line` from `fen` while they are legal. -> { n played, loss for `me` (pvLoss of the played part), mate: `me` is mated at the end }
+export function replayLine(fen, line, me, n = 6) {
+  let c; try { c = new Chess(fen); } catch (e) { return { n: 0, loss: 0, mate: false }; }
+  const ok = []; for (const u of (line || []).slice(0, n)) { if (!moveFromUci(c, u)) break; ok.push(u); }
+  return { n: ok.length, loss: ok.length ? pvLoss(fen, ok, me, n).loss : 0, mate: c.isCheckmate() && c.turn() === me };
+}
+// The first of `me`'s pieces his side takes along `pv` (his moves are the even plies, from `fen` with him to move), within 6 plies: { sq, piece } | null.
+function firstTaken(fen, pv, me) {
+  let c; try { c = new Chess(fen); } catch (e) { return null; }
+  for (let k = 0; k < Math.min(6, pv.length); k++) { const m = moveFromUci(c, pv[k]); if (!m) break; if (k % 2 === 0 && m.captured && m.color !== me) return { sq: m.to, piece: m.captured }; }
+  return null;
+}
+// The rules of a real threat for one line of the null-move position `nm`. -> { real, why, loss, at, mate, cost, type }
+function threatRules(nm, line, me, wb) {
+  const opp = me === 'w' ? 'b' : 'w', pv = line.pv || [], move = pv[0];
+  const mate = isMateFor(line, opp), L = pvLoss(nm, pv, me, 6), cost = wb - winFor(line, me);
+  let type = 'other'; try { type = tacticOf(nm, move, me).type; } catch (e) { type = 'other'; }
+  const out = { real: false, why: 'none', loss: L.loss, at: L.at, mate, cost, type };
+  if (!((mate || L.loss >= 2) && cost >= 10)) return out;
+  let castle = false; try { const p = new Chess(nm).get(move.slice(0, 2)); castle = CASTLES.has(move.slice(0, 4)) && !!p && p.type === 'k'; } catch (e) { castle = false; }
+  if (castle) return { ...out, why: 'castle' };
+  if (!mate && L.at > 3) return { ...out, why: 'late' };
+  if (type === 'quiet' && !mate) {
+    // a quiet threat attacks the piece it wins: the first piece of Or's taken in the line stands on a square the moved piece attacks after the move
+    const c = new Chess(nm); moveFromUci(c, move);
+    const t = firstTaken(nm, pv, me);
+    if (!t || !attacksFrom(c, move.slice(2, 4)).includes(t.sq)) return { ...out, why: 'quiet-far' };
+  }
+  return { ...out, real: true, why: null };
+}
+// threatOf(fen, lines, me, wb): `fen` has Or (`me`) to move, `lines` the stored search of nullMoveFen(fen) (MultiPV 3, white POV), `wb` his win chance in `fen`.
+// -> null (he is in check, or no lines) | { nm, real, why, move, pv, loss, at, mate, cost, type, accepted }. `accepted`: the from-to of every answer that names
+// the threat (the lines within 5 points of the top for the opponent that are real threats themselves, and his captures in nm of the same piece on the
+// same square with captureNet >= 2).
+export function threatOf(fen, lines, me, wb) {
+  const nm = nullMoveFen(fen);
+  if (!nm || !Array.isArray(lines) || !lines.length || !lines[0].pv || !lines[0].pv.length) return null;
+  const top = lines[0], move = top.pv[0], opp = me === 'w' ? 'b' : 'w';
+  const R = threatRules(nm, top, me, wb);
+  const accepted = [];
+  if (R.real) {
+    accepted.push(move.slice(0, 4));
+    const topW = winFor(top, opp);
+    for (const l of lines.slice(1)) {
+      if (!l.pv || !l.pv.length || topW - winFor(l, opp) > 5) continue;
+      if (threatRules(nm, l, me, wb).real && !accepted.includes(l.pv[0].slice(0, 4))) accepted.push(l.pv[0].slice(0, 4));
+    }
+    const t = firstTaken(nm, top.pv, me);
+    if (t) {
+      let ms = []; try { ms = new Chess(nm).moves({ verbose: true }); } catch (e) { ms = []; }
+      for (const m of ms) if (m.to === t.sq && m.captured === t.piece && !accepted.includes(m.from + m.to) && captureNet(nm, m.from + m.to + (m.promotion || '')) >= 2) accepted.push(m.from + m.to);
+    }
+  }
+  return { nm, real: R.real, why: R.why, move, pv: top.pv, loss: R.loss, at: R.at, mate: R.mate, cost: R.cost, type: R.type, accepted };
+}
+// A no-threat position: the top line of the null-move search wins under 1 point, does not mate, and passing costs under 5 points
+// (the band from 5 to 10 is never asked). -> true | false | null (no search, or in check)
+export function quietOf(fen, lines, me, wb) {
+  const nm = nullMoveFen(fen);
+  if (!nm || !Array.isArray(lines) || !lines.length || !lines[0].pv) return null;
+  const top = lines[0], opp = me === 'w' ? 'b' : 'w';
+  return !isMateFor(top, opp) && pvLoss(nm, top.pv, me, 6).loss < 1 && wb - winFor(top, me) < 5;
+}
+// The weak-spot key of an event: a missed threat counts under 'ignored' whatever its kind, so every event counts under exactly one key.
+export const spotKey = e => (e.thr === 'missed' ? 'ignored' : e.kind);
+// Did the opponent's last move make the refutation of his move possible? Take that move back, let him play the same move, replay the refutation.
+// -> true (it needs the last move) | false (it worked before it too, or it cannot be told)
+function prepared(g, fens, i, me, refPv) {
+  if (i < 1 || !refPv || !refPv.length) return false;
+  const nmPrev = nullMoveFen(fens[i - 1]); if (!nmPrev) return false;
+  const c = new Chess(nmPrev); if (!moveFromUci(c, g.uci[i])) return false;
+  const r = replayLine(c.fen(), refPv, me);
+  return r.n === 0 || !(r.loss >= 2 || r.mate);
+}
+
 /* ---------- classification ---------- */
 export const KINDS = {
   hung: 'Hung a piece',
@@ -328,12 +407,29 @@ export function classifyGame(g) {
     // visible = the refutation or the missed win shows within 3 plies
     const visible = kind === 'missed' ? (gainInfo.at >= 0 && gainInfo.at <= 3) || oppJustBlundered
       : (mateAgainst ? Math.abs(after.l[0].v) <= 2 : (lossInfo.at >= 0 && lossInfo.at <= 3));
-    events.push({
+    const ev = {
       ply: i, moveNo: Math.floor(i / 2) + 1, san: g.san[i], uci: g.uci[i], best: before.l[0].pv[0],
       drop: Math.round(drop * 10) / 10, wb: Math.round(wb), wa: Math.round(wa), sev, kind,
       tactic: tactic && tactic.type, visible, endgame: isEndgame(board), clk, spent,
       oppJustBlundered,
-    });
+    };
+    // His threats (CLSV 5): was a real threat on the board before his move, and did he lose to it? (only where g.thr holds a search of this ply)
+    const matEv = !!(mateAgainst || lossInfo.loss >= 2), refPv = after && after.l.length ? after.l[0].pv || [] : [];
+    const thrL = g.thr && g.thr.p && g.thr.p[i] && g.thr.p[i].nm;
+    const T = thrL ? threatOf(fens[i], thrL, me, wb) : null;
+    if (T) {
+      let missed = false;
+      if (T.real && matEv && refPv.length) {
+        const r0 = refPv[0], tgt = r0.slice(2, 4) === T.move.slice(2, 4) && (() => { const p = new Chess(T.nm).get(T.move.slice(2, 4)); return !!p && p.color === me; })();
+        const rb = replayLine(T.nm, refPv, me);
+        missed = r0.slice(0, 4) === T.move.slice(0, 4) || tgt || (rb.n >= 1 && (rb.loss >= 2 || rb.mate)) || (T.mate && !!mateAgainst);
+      }
+      if (missed) ev.thr = 'missed';
+      else if (!T.real) ev.thr = 'none';
+      else { const r = replayLine(fens[i + 1], T.pv, me); ev.thr = r.n >= 1 && (r.loss >= 2 || r.mate) ? 'open' : 'parried'; }
+    }
+    if (matEv && prepared(g, fens, i, me, refPv)) ev.prep = true;
+    events.push(ev);
   }
   const blunders = events.filter(e => e.sev === 'blunder');
   return {

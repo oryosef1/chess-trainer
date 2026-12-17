@@ -56,6 +56,24 @@ Calculation and blunder checks (Part 3, module 1, `docs/specs/2026-12-16-calcula
 
 `js/forcing.js` (checks and captures), `js/bc.js` (drill A items, pure), `js/bctext.js` (every sentence, one finite sentence each; Hebrew in `js/i18n-he-calc.js`). Drill A items are deck kind `bc` (`bc-<gameId>-<ply>`); the drill rating is `S.meta.calcDrill`. `__ct.bcCounts()` returns `{ due, blunders, safeCandidates, pool }` (the safe count is an upper bound until each candidate is tested).
 
+His threats (Part 3, module 4, `docs/specs/2026-12-18-his-threats.md`): "what does his last move want?", put as a move.
+
+    node --test tests/threat.test.mjs tests/thr-he.test.mjs                  # threatOf on hand-checked positions, CLSV 5 (thr, prep), spotKey, ownerOf, the items, Or's seed counts, the day cap, Hebrew
+    ~/chess-trainer-tools/.venv/bin/python tools/make_threat_fixture.py       # rebuilds tests/fixtures/threats.json (Stockfish 19, depth 20; names of positions search only those)
+    node tools/threat_plies.mjs nm > nm.json                                   # the seeds' moments to search (threatPlies); then the shards, the merge, the real positions:
+    ~/chess-trainer-tools/.venv/bin/python tools/threat_verify.py nm.json --shard 0 --of 4   # 1M nodes, MultiPV 3, resumable; --merge folds the shards into ~/chess-trainer-tools/thr-cache.json
+    node tools/threat_plies.mjs r ~/chess-trainer-tools/thr-cache.json > r.json   # the real positions step 2 may need, searched the same way
+    node tools/reclassify_seeds.mjs --thr ~/chess-trainer-tools/thr-cache.json    # writes g.thr into both seed files and classifies them (clsv 5)
+    CT_BACKUP=~/Downloads/chess-trainer-backup-<date>.json node tools/threat_measure.mjs --merge <date>   # the Measure: missed and created shares by week
+
+`threatOf`/`quietOf`/`spotKey` live in `js/core.js` (a threat is the top line of the null-move search, with four rules); `js/threat.js` is pure: the
+searched plies, the one owner of a moment (`ownerOf`: drill D, His threats for a missed threat, drill A, Missed positions, His threats), the items, the
+coach's facts, the day cap (`thrQueue`) and the move of the old "Find his reply" items (`refMoves`, once, `S.meta.refMig`). A game's searches are
+`g.thr = { v, k, p: { ply: { nm, r } }, done }`: the seeds carry them; other games get them from background searches (`thrCatchUp`, after the first
+screen; on `?dev` only with `?thr` or from the e2e). Deck kind `thr` (`thr-<gameId>-<ply>`), drill rating `S.meta.thrDrill`, habit log `S.meta.thrLog`.
+Sentences in `js/thrtext.js`, Hebrew in `js/i18n-he-thr.js`. E2E: `CT_E2E=threats npm run e2e` (with `CT_BACKUP`; the engine is stubbed through
+`window.__ct.thrEngine`).
+
 Lessons and Hebrew (fixes lane B):
 
     ~/chess-trainer-tools/.venv/bin/python tools/check_endgames.py --tb     # Stockfish depth 30 (and the Lichess tablebase): for each replaced endgame position the taught move holds/wins and every other legal move does not

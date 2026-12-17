@@ -1,0 +1,271 @@
+// Drill T, "His threats" (docs/specs/2026-12-18-his-threats.md): the pure item builder (no DOM, no store).
+// chess.js, core.js, see.js, forcing.js, bc.js and conv.js only. A moment is (game, ply) of one of his moves; the position and the engine
+// lines are always re-read from the game: g.thr = { v: 1, k: [plies searched], p: { [ply]: { nm: lines, r: lines } } } (nm: the null-move
+// position, r: the real one, both MultiPV 3, white POV like g.ev).
+import { Chess } from '../lib/chess.js';
+import { fensOf, winFor, nullMoveFen, captureNet, threatOf, quietOf, pvLoss, pvGain, replayLine, attacksFrom, uciToSan, pvToSan, VAL, PIECE_NAME } from './core.js';
+import { forcingMoves } from './forcing.js';
+import { blunderItem } from './bc.js';
+import { punishItem } from './conv.js';
+
+export const THR_V = 1;
+export const thrId = (gameId, ply) => `thr-${gameId}-${ply}`;
+// a small stable hash of a string (the same list of searched moments every time, on every device)
+const hashOf = t => { let h = 2166136261; for (let i = 0; i < t.length; i++) { h ^= t.charCodeAt(i); h = Math.imul(h, 16777619) >>> 0; } return h; };
+const mv = (c, u) => { try { return c.move({ from: u.slice(0, 2), to: u.slice(2, 4), promotion: u[4] || 'q' }); } catch (e) { return null; } };
+const isMateFor = (line, side) => !!line && line.t === 'm' && line.v !== 0 && ((line.v > 0) === (side === 'w'));
+
+/* ---------- which positions are searched ---------- */
+// threatPlies(g, events): every event ply that is not in check; up to 6 other moments of his (ply 8 or later, win chance 10 to 95) where in the
+// null-move position the opponent has a capture with captureNet >= 2 or a check; up to 3 where his captures all net 0 or less (he has one, and
+// no check): no-threat candidates. Chosen by a hash of gameId:ply. -> plies, ascending.
+export function threatPlies(g, events) {
+  if (!g || !g.ev || !g.san) return [];
+  const fens = fensOf(g), me = g.color, out = new Set(), evPly = new Set();
+  for (const e of events || []) { evPly.add(e.ply); if (e.ply < g.san.length && nullMoveFen(fens[e.ply])) out.add(e.ply); }
+  const tc = [], nc = [];
+  for (let i = 8; i < g.san.length; i++) {
+    if (evPly.has(i) || fens[i].split(' ')[1] !== me) continue;
+    const b = g.ev[i]; if (!b || !b.l || !b.l.length) continue;
+    const wb = winFor(b.l[0], me); if (wb < 10 || wb > 95) continue;
+    const nm = nullMoveFen(fens[i]); if (!nm) continue;
+    const f = forcingMoves(nm), nets = f.filter(m => m.capture).map(m => captureNet(nm, m.uci));
+    if (f.some(m => m.check) || nets.some(x => x >= 2)) tc.push(i);
+    else if (nets.length && nets.every(x => x <= 0)) nc.push(i);
+  }
+  const byHash = a => a.map(i => [hashOf(`${g.id}:${i}`), i]).sort((x, y) => x[0] - y[0] || x[1] - y[1]).map(x => x[1]);
+  for (const i of byHash(tc).slice(0, 6)) out.add(i);
+  for (const i of byHash(nc).slice(0, 3)) out.add(i);
+  return [...out].sort((a, b) => a - b);
+}
+// The plies of threatPlies that have no search yet (nm), or no real-position search where step 2 may need one. -> plies
+export function thrMissing(g, events, plies = threatPlies(g, events)) {
+  const P = (g.thr && g.thr.p) || {};
+  return plies.filter(i => !P[i] || !Array.isArray(P[i].nm));
+}
+
+/* ---------- the threat of a moment ---------- */
+// The win chance of his own (Or's) side before his move at `ply`, from the stored quick line.
+const wbAt = (g, ply) => (g.ev && g.ev[ply] && g.ev[ply].l && g.ev[ply].l.length ? winFor(g.ev[ply].l[0], g.color) : null);
+// The threat at `ply` (threatOf on the stored null-move lines) or null.
+export function threatAt(g, ply) {
+  const L = g.thr && g.thr.p && g.thr.p[ply]; if (!L || !Array.isArray(L.nm)) return null;
+  const wb = wbAt(g, ply); if (wb == null) return null;
+  return threatOf(fensOf(g)[ply], L.nm, g.color, wb);
+}
+// The best line of the real position: the deep search (r) when there is one, else the stored first pass.
+export const bestLines = (g, ply) => { const r = g.thr && g.thr.p && g.thr.p[ply] && g.thr.p[ply].r; return Array.isArray(r) && r.length ? r : (g.ev[ply] && g.ev[ply].l) || []; };
+// Step 2 is asked when the best line keeps the material (pvLoss under 2), does not get him mated, he stands at 25 or more, and the moment is not
+// of kind missed and not one where the opponent had just blundered (there his best move is his own win).
+export function step2Of(g, ply, e, lines = bestLines(g, ply)) {
+  if (!lines.length || !lines[0].pv || !lines[0].pv.length) return false;
+  if (e && (e.kind === 'missed' || e.oppJustBlundered)) return false;
+  const me = g.color, opp = me === 'w' ? 'b' : 'w', wb = wbAt(g, ply);
+  return wb != null && wb >= 25 && !isMateFor(lines[0], opp) && pvLoss(fensOf(g)[ply], lines[0].pv, me, 6).loss < 2;
+}
+// Does this searched moment need the real position searched too (tools/threat_plies.mjs r, and the app after its nm search)?
+export function needsReal(g, ply, e, nmLines) {
+  if (ply < 8) return false;
+  const wb = wbAt(g, ply); if (wb == null || wb < 25 || wb > 95) return false;
+  const T = threatOf(fensOf(g)[ply], nmLines, g.color, wb);
+  return !!T && T.real && step2Of(g, ply, e, g.ev[ply].l);
+}
+
+/* ---------- one owner for every moment ---------- */
+// ownerOf(g, e, deckHas): which drill owns the moment of event `e` (or { ply } for a move that is no event). deckHas(id) -> is it in the deck.
+// 1. a moment already in a deck stays with that drill; 2. drill D when its punish item serves it (opts.punServes, default: punishItem gives one);
+// 3. His threats when e.thr is 'missed'; 4. drill A when blunderItem gives an item, else Missed positions when a counted, visible blunder;
+// 5. His threats. -> 'thr' | 'bc' | 'pos' | 'pun' | 'ref'
+export const DECK_IDS = { thr: (g, p) => thrId(g, p), bc: (g, p) => `bc-${g}-${p}`, pos: (g, p) => `p-${g}-${p}`, pun: (g, p) => `pun-${g}-${p}`, ref: (g, p) => `r-${g}-${p}` };
+export function ownerOf(g, e, deckHas = () => false, { punServes = null, rule1 = true } = {}) {
+  const ply = e.ply;
+  if (rule1) for (const k of ['thr', 'bc', 'pos', 'pun', 'ref']) if (deckHas(DECK_IDS[k](g.id, ply))) return k;
+  if (e.sev) {
+    if (e.oppJustBlundered && e.ply > 0 && (punServes ? punServes(g, e) : !!punishItem(g, e))) return 'pun';
+    if (e.thr === 'missed') return 'thr';
+    if (blunderItem(g, e)) return 'bc';
+    if (e.sev === 'blunder' && e.kind !== 'deep' && e.visible) return 'pos';
+  }
+  return 'thr';
+}
+
+/* ---------- items ---------- */
+// The tier of a threat item: 1 a capture threat right after the opponent captured (1,250); 2 a fork, double attack, discovered attack, a check
+// that wins material, or a threat that was there before his last move (1,450); 3 his last move was quiet and made the threat, or a mate threat (1,650).
+const TACTIC2 = ['knight fork', 'pawn fork', 'double attack', 'discovered attack', 'check that wins material'];
+export const TIER_R = { 1: 1250, 2: 1450, 3: 1650 };
+// was the threat line already working before the opponent's last move?
+export const oldThreat = (g, ply, T) => ply >= 1 && (r => r.n >= 1 && (r.loss >= 2 || r.mate))(replayLine(fensOf(g)[ply - 1], T.pv, g.color));
+export function tierOf(g, ply, T) {
+  const last = g.san[ply - 1] || '', lastCap = last.includes('x'), lastQuiet = !lastCap && !/[+#]/.test(last);
+  if (T.mate) return 3;
+  if (T.type === 'capture' && lastCap) return 1;
+  if (TACTIC2.includes(T.type) || oldThreat(g, ply, T)) return 2;
+  return lastQuiet ? 3 : 2;
+}
+// The item's rating: its tier, minus 3 per point of cost over 20 (cost capped at 60). No-threat items 1,450.
+export const thrRating = it => (it.kind === 'none' ? 1450 : Math.round(TIER_R[it.tier] - 3 * Math.max(0, Math.min(it.cost, 60) - 20)));
+
+// The temptation of a no-threat moment: his capture in the null-move position with captureNet <= 0 that takes the most (then the lowest from-to).
+export function temptOf(nm) {
+  let best = null;
+  for (const m of forcingMoves(nm)) {
+    if (!m.capture) continue;
+    const net = captureNet(nm, m.uci); if (net > 0) return null; // a capture that wins something: not a no-threat moment
+    const c = new Chess(nm), x = c.get(m.to), v = x ? VAL[x.type] : 1;
+    if (!best || v > best.v || (v === best.v && m.uci < best.uci)) best = { uci: m.uci, net, v };
+  }
+  return best;
+}
+// thrItem(g, ply, e): the item of a moment (e = its event or undefined), or null.
+//   { id, kind: 'threat', gameId, ply, src: 'missed'|'mistake'|'seen', step2, move, cost, type, mate, tier, rating }
+//   { id, kind: 'none', gameId, ply, src: 'seen', tempt, net, rating }
+// A threat item: ply 8 or later, not in check, win chance 10 to 95, a real threat, and not only the recapture (the opponent's last move took on a
+// square and the best move, on the deep line, takes back there). A no-threat item: a move of his that is no event, no threat (quietOf), and a temptation.
+export function thrItem(g, ply, e) {
+  if (!g || !g.ev || !g.san || ply < 8 || ply >= g.san.length) return null;
+  const fens = fensOf(g), me = g.color;
+  if (fens[ply].split(' ')[1] !== me) return null;
+  const L = g.thr && g.thr.p && g.thr.p[ply]; if (!L || !Array.isArray(L.nm) || !L.nm.length) return null;
+  const wb = wbAt(g, ply); if (wb == null || wb < 10 || wb > 95) return null;
+  const T = threatOf(fens[ply], L.nm, me, wb); if (!T) return null;
+  const id = thrId(g.id, ply);
+  if (T.real) {
+    const best = bestLines(g, ply)[0], last = g.uci[ply - 1];
+    if (best && best.pv && best.pv[0] && last && g.san[ply - 1].includes('x') && best.pv[0].slice(2, 4) === last.slice(2, 4)) return null;
+    const tier = tierOf(g, ply, T);
+    const it = { id, kind: 'threat', gameId: g.id, ply, src: e ? (e.thr === 'missed' ? 'missed' : 'mistake') : 'seen', step2: step2Of(g, ply, e), move: T.move, cost: Math.round(T.cost), type: T.type, mate: T.mate, tier };
+    return { ...it, rating: thrRating(it) };
+  }
+  if (e || !quietOf(fens[ply], L.nm, me, wb)) return null;
+  const t = temptOf(T.nm); if (!t) return null;
+  return { id, kind: 'none', gameId: g.id, ply, src: 'seen', tempt: t.uci, net: t.net, rating: 1450 };
+}
+export const thrItemAt = (g, events, ply) => thrItem(g, ply, (events || []).find(x => x.ply === ply));
+// thrPool(games, eventsOf, deckHas, opts): the items His threats owns (ownerOf) in these games. -> { threats, nones }
+export function thrPool(games, eventsOf, deckHas = () => false, opts = {}) {
+  const threats = [], nones = [];
+  for (const g of games) {
+    if (!g.thr || !g.thr.p || !g.ev) continue;
+    const evs = eventsOf(g) || [];
+    for (const k of Object.keys(g.thr.p)) {
+      const ply = +k, e = evs.find(x => x.ply === ply);
+      if (!deckHas(thrId(g.id, ply)) && ownerOf(g, e || { ply }, deckHas, opts) !== 'thr') continue;
+      const it = thrItem(g, ply, e); if (!it) continue;
+      (it.kind === 'threat' ? threats : nones).push(it);
+    }
+  }
+  return { threats, nones };
+}
+// thrPick(pool, rating, n): items within 200 of the rating (shuffled), then the nearest ones fill the rest. Never none when the pool has items.
+export function thrPick(pool, rating, n, rnd = Math.random) {
+  const near = [], far = [];
+  for (const it of pool) (Math.abs(it.rating - rating) <= 200 ? near : far).push(it);
+  for (let i = near.length - 1; i > 0; i--) { const j = Math.floor(rnd() * (i + 1)); [near[i], near[j]] = [near[j], near[i]]; }
+  far.sort((a, b) => Math.abs(a.rating - rating) - Math.abs(b.rating - rating) || (a.id < b.id ? -1 : 1));
+  return [...near, ...far].slice(0, Math.max(0, n));
+}
+
+/* ---------- the coach's facts ---------- */
+// Which way his move deals with the threat (fen: the real position, Or to move; T: threatOf; uci: his move; line: the engine line that starts with it,
+// when known). -> 'take' (it lands on the threat's from-square) | 'move' (the target moves away) | 'hit' (a check, or its own line wins 2 or more)
+// | 'guard' (the target gains a defender) | 'block' (it lands between the threat piece and where it goes) | 'stop'
+export function parryKind(fen, T, uci, line = null) {
+  const me = fen.split(' ')[1];
+  let c; try { c = new Chess(fen); } catch (e) { return 'stop'; }
+  const m = mv(c, uci); if (!m) return 'stop';
+  const from = T.move.slice(0, 2), to = T.move.slice(2, 4), tgt = targetOf(T, me);
+  if (m.to === from) return 'take';
+  if (tgt && m.from === tgt.sq) return 'move';
+  if (/[+#]/.test(m.san) || (line && line.length && line[0].slice(0, 4) === uci.slice(0, 4) && pvGain(fen, line, me, 8).gain >= 2)) return 'hit';
+  if (tgt && tgt.sq !== m.to) {
+    const def = b => { let n = 0; for (const row of b.board()) for (const p of row) if (p && p.color === me && p.square !== tgt.sq && attacksFrom(b, p.square).includes(tgt.sq)) n++; return n; };
+    if (def(c) > def(new Chess(fen))) return 'guard';
+  }
+  if (between(from, to).includes(m.to)) return 'block';
+  return 'stop';
+}
+// the squares strictly between two squares on one line (none when they are not on a rank, file or diagonal)
+export function between(a, b) {
+  const fa = a.charCodeAt(0), ra = +a[1], fb = b.charCodeAt(0), rb = +b[1], df = Math.sign(fb - fa), dr = Math.sign(rb - ra);
+  if (!(fa === fb || ra === rb || Math.abs(fb - fa) === Math.abs(rb - ra))) return [];
+  const out = []; let f = fa + df, r = ra + dr;
+  while (f !== fb || r !== rb) { out.push(String.fromCharCode(f) + r); f += df; r += dr; }
+  return out;
+}
+// the target of a threat: the first piece of Or's taken along its line ({ sq, piece }), else (a mate threat) his king
+export function targetOf(T, me) {
+  let c; try { c = new Chess(T.nm); } catch (e) { return null; }
+  for (let k = 0; k < Math.min(6, T.pv.length); k++) { const m = mv(c, T.pv[k]); if (!m) break; if (k % 2 === 0 && m.captured) return { sq: m.to, piece: m.captured }; }
+  if (T.mate) { const b = new Chess(T.nm); for (const row of b.board()) for (const p of row) if (p && p.type === 'k' && p.color === me) return { sq: p.square, piece: 'k' }; }
+  return null;
+}
+// What his last move did for the threat (fenBefore: the position before it, the opponent to move; lastUci: that move). ->
+//   { role: 'moved', piece, sq, target, tsq } the moved piece makes the threat by taking on tsq | { role: 'line', piece, sq } a line piece whose line passes
+//   the moved piece's from-square | { role: 'guard', piece, sq } it took a piece that guarded the target | { role: 'old' } the threat worked before it | null
+export function lastMoveRole(fenBefore, lastUci, T) {
+  if (!lastUci || !T) return null;
+  const me = T.nm.split(' ')[1] === 'w' ? 'b' : 'w', lf = lastUci.slice(0, 2), lt = lastUci.slice(2, 4), from = T.move.slice(0, 2), to = T.move.slice(2, 4);
+  const nm = new Chess(T.nm), tp = nm.get(to), piece = nm.get(from);
+  if (from === lt && tp && tp.color === me && piece) return { role: 'moved', piece: piece.type, sq: lt, target: tp.type, tsq: to };
+  if (piece && 'brq'.includes(piece.type) && between(from, to).includes(lf)) return { role: 'line', piece: piece.type, sq: from };
+  const tgt = targetOf(T, me);
+  if (tgt && tgt.piece !== 'k') {
+    try {
+      const b = new Chess(fenBefore), cap = b.get(lt);
+      if (cap && cap.color === me && attacksFrom(b, lt).includes(tgt.sq)) return { role: 'guard', piece: tgt.piece, sq: tgt.sq };
+    } catch (e) { /* none */ }
+  }
+  const r = replayLine(fenBefore, T.pv, me);
+  return r.n >= 1 && (r.loss >= 2 || r.mate) ? { role: 'old' } : null;
+}
+// Every fact the coach says about an item. -> { lastSan, threatSan, line (the threat line as SAN), type, typeFacts, role, amount, game: { mineSan, replySan } , tempt... }
+export function thrFacts(g, it) {
+  const fens = fensOf(g), me = g.color, ply = it.ply, out = { lastSan: g.san[ply - 1], mineSan: g.san[ply], replySan: g.san[ply + 1] || null, kind: it.kind };
+  const T = threatAt(g, ply); if (!T) return out;
+  out.nm = T.nm; out.threatSan = uciToSan(T.nm, T.move); out.line = pvToSan(T.nm, T.pv, 6); out.T = T;
+  if (it.kind === 'none') {
+    out.temptSan = uciToSan(T.nm, it.tempt); out.net = it.net; return out;
+  }
+  const n = T.loss;
+  out.amount = n >= 9 ? 'a queen\'s worth of material' : n >= 5 ? 'a rook\'s worth of material' : n >= 3 ? 'a piece' : n >= 2 ? 'two pawns' : 'a pawn';
+  const c = new Chess(T.nm), m = mv(c, T.move), check = !!m && /[+#]/.test(m.san);
+  let type = null;
+  if (T.mate) type = 'mate';
+  else if (check && n >= 1) type = 'check';
+  else if (m && /fork|double attack/.test(T.type)) {
+    const tgts = [];
+    for (const sq of attacksFrom(c, m.to)) { const p = c.get(sq); if (p && p.color === me && (p.type === 'k' || VAL[p.type] >= 3)) tgts.push({ sq, p: PIECE_NAME[p.type] }); }
+    if (tgts.length >= 2) { type = 'fork'; out.p1 = tgts[0].p; out.s1 = tgts[0].sq; out.p2 = tgts[1].p; out.s2 = tgts[1].sq; }
+  }
+  if (!type && m && m.captured) { type = 'capture'; out.piece = PIECE_NAME[m.captured]; out.sq = m.to; }
+  if (!type && m && !check && n >= 1) type = 'quiet';
+  out.type = type || 'other';
+  out.role = ply >= 1 ? lastMoveRole(fens[ply - 1], g.uci[ply - 1], T) : null;
+  return out;
+}
+
+/* ---------- the day ---------- */
+// At most 10 items a day: the due ones first, then new ones only in the room left, at most 4.
+// due: items due now; poolNew: new items that exist; doneToday: items answered today; newToday: new items answered today. -> { due, new }
+export const THR_DAY = 10, THR_NEW = 4;
+export function thrQueue({ due = 0, poolNew = 0, doneToday = 0, newToday = 0 }) {
+  const room = Math.max(0, THR_DAY - doneToday), d = Math.min(due, room);
+  return { due: d, new: Math.max(0, Math.min(THR_NEW - newToday, room - d, poolNew)) };
+}
+// "Find his reply" leaves the plan (S.meta.refMig): each `ref` item moves to the owner of its moment by rules 2 to 5 of ownerOf, with its step, due,
+// reps and lapses; a moment with no game or no event is dropped, and so is one whose new id is already in the deck (that item keeps its own schedule).
+// deck: the deck items; gameOf(id) -> g; eventsOf(g) -> events. -> [{ from: ref item, to: new item | null }]
+export function refMoves(deck, gameOf, eventsOf, deckHas = () => false, opts = {}) {
+  const out = [];
+  for (const d of deck) {
+    if (d.kind !== 'ref') continue;
+    const g = gameOf(d.gameId), e = g && (eventsOf(g) || []).find(x => x.ply === d.ply);
+    if (!g || !e) { out.push({ from: d, to: null }); continue; }
+    const k = ownerOf(g, e, deckHas, { ...opts, rule1: false }), id = DECK_IDS[k](g.id, d.ply);
+    if (deckHas(id)) { out.push({ from: d, to: null }); continue; }
+    const to = { id, kind: k, gameId: g.id, ply: d.ply, due: d.due, step: d.step, reps: d.reps || 0, lapses: d.lapses || 0, ...(d.last ? { last: d.last } : {}) };
+    out.push({ from: d, to });
+  }
+  return out;
+}
