@@ -95,3 +95,27 @@ test('the Hebrew of the extensions keeps every move, square and piece, and no He
     assert.doesNotMatch(v, /⟧[א-ת]/, `a Hebrew ending on a placeholder: ${v}`);
   }
 });
+
+// The why of 11.Qxd2 in w-fr-cxd4 says what 11.Kxd2? costs. Checked on the board (lines from Stockfish, depth 22): after 11...Qb4+
+// every reply loses material. 12.Kc1 is best, and there the knight on a4 is still guarded by the queen on d1 (12...Qxa4?? 13.Qxa4),
+// so Black takes the d4 pawn instead; 12.Nc3 drops the rook on a1 and 12.Kc2 the knight.
+test('w-fr-cxd4: 11.Kxd2? Qb4+ loses material whatever White does, as its why says', async () => {
+  const { Chess } = await import('../lib/chess.js');
+  const P = WPIECES.find(p => p.id === 'w-fr-cxd4');
+  const VAL = { p: 1, n: 3, b: 3, r: 5, q: 9, k: 0 };
+  const mat = c => c.board().flat().filter(Boolean).reduce((a, x) => a + (x.color === 'w' ? 1 : -1) * VAL[x.type], 0);
+  const c = new Chess(); for (const m of P.moves.split(' ').slice(0, -1)) c.move(m);
+  c.move('Kxd2'); c.move('Qb4+');
+  assert.equal(c.fen().split(' ').slice(0, 4).join(' '), 'r1b1k2r/pp3ppp/2n1p3/3pPn2/Nq1P3P/5N2/PP1K1PP1/R2Q1B1R w kq -');
+  assert.ok(c.inCheck());
+  const lines = { Kc1: 'Kc1 Nfxd4 Nxd4 Nxd4 Nc3', Nc3: 'Nc3 Qxb2+ Qc2 Qxa1', Kc2: 'Kc2 Qxa4+ b3 Qb4', Kd3: 'Kd3 Ncxd4 Nc3 Bd7 Nxd4 Qxd4+', Ke2: 'Ke2 Bd7 g4 Ncxd4+ Nxd4 Nxd4+' };
+  assert.deepEqual(c.moves().sort(), Object.keys(lines).sort(), 'these are all of White\'s replies');
+  const start = mat(c);
+  for (const [reply, line] of Object.entries(lines)) {
+    const x = new Chess(c.fen()); for (const m of line.split(' ')) assert.ok(x.move(m), `${line}: ${m}`);
+    assert.ok(mat(x) <= start - 1, `${reply}: White loses material (${mat(x) - start})`);
+  }
+  const k = new Chess(c.fen()); k.move('Kc1'); k.move('Qxa4');
+  assert.ok(k.move('Qxa4'), 'after 12.Kc1 the a4 knight is guarded: 12...Qxa4?? 13.Qxa4');
+  assert.match(P.why.Qxd2, /12\.Kc1 Nfxd4/); assert.match(P.why.Qxd2, /12\.Nc3 Qxb2\+/);
+});

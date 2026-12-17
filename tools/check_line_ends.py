@@ -294,15 +294,19 @@ def line_of(p, r, fl, shown):
 
 # ---------------- the report ----------------
 def plan_names(p, r, side):
-    """Does the piece tell his reply: the plan text or the why of your last move names it as a move ('e5' is not found in 'Qe5'),
-    or, for a capture, the plan text says he takes (or trades) on its square?"""
+    """Does the piece tell his reply? The plan text or the why of your last move must name it as a move: its SAN (piece and square),
+    written as his move ('...Nxe5' for Black, a bare or numbered 'Nxe5' for White; 'e5' is not found in 'Qe5'). When the same SAN
+    is also one of his moves earlier in the line, only the numbered form ('12...Nxe5', '13.Nxc6') counts."""
     import re
-    mv = p['moves'].split(); mine = [s for i, s in enumerate(mv) if i >= p.get('from', 0) and (i % 2 == 0) == (side == 'w')]
+    mv = p['moves'].split(); his_white = side == 'b'
+    mine = [s for i, s in enumerate(mv) if i >= p.get('from', 0) and (i % 2 == 0) == (side == 'w')]
     texts = [(p.get('plan') or {}).get('text') or '', (p.get('why') or {}).get(mine[-1], '') if mine else '']
-    m = r['best'].rstrip('+#')
-    if any(re.search(r'(?<![A-Za-z0-9])' + re.escape(m) + r'(?![0-9=])', t) for t in texts): return True
-    sq = chess.square_name(chess.Move.from_uci(r['best_uci']).to_square)
-    return bool(r.get('capture') and re.search(r'\b(?:takes?|captures?|trades?|exchanges?)(?: back)? on ' + sq + r'\b', texts[0]))
+    san = re.escape(r['best'].rstrip('+#')); tail = r'(?![\w=])'
+    n = chess.Board(r['fen']).fullmove_number
+    numbered = (rf'(?<!\d){n}\.(?!\.)\s*' if his_white else rf'(?<!\d){n}(?:\.\.\.|…)\s*') + san + tail
+    bare = (r'(?<![\w.…])' if his_white else r'(?<![\w\d])(?:\.\.\.|…)') + san + tail
+    in_line = r['best'].rstrip('+#') in {s.rstrip('+#') for i, s in enumerate(mv) if (i % 2 == 0) == his_white}
+    return any(re.search(numbered, t) or (not in_line and re.search(bare, t)) for t in texts)
 
 
 def md_row(p, r, fl, side):

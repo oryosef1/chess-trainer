@@ -1536,7 +1536,7 @@ export const DRPIECES = [
    "answer": 2
   },
   "plan": {
-   "text": "If White pushes e5, your knight goes to e4 and you trade. If he takes on c6 you take back with the pawn and keep a good centre. If he plays 6.e5 you answer ...Nd5.",
+   "text": "If White pushes e5, your knight goes to e4 and you trade. If he takes 8.Bxc6, take back with ...bxc6 and keep a good centre. If he plays 6.e5 you answer ...Nd5.",
    "q": "What do you do when White builds a big centre?",
    "options": [
     "Hit it with ...d5",
@@ -1968,7 +1968,7 @@ export const DRPIECES = [
    "answer": 1
   },
   "plan": {
-   "text": "If White takes on e6, take back with the f-pawn: ...fxe6. Then castle and play ...d5. If he plays 6.d3, play ...Nge7 and ...d5.",
+   "text": "If White takes 7.fxe6, take back with the f-pawn: ...fxe6. Then castle and play ...d5. If he plays 6.d3, play ...Nge7 and ...d5.",
    "q": "What does ...e6 do?",
    "options": [
     "Wins a pawn",

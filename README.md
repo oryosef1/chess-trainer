@@ -38,7 +38,8 @@ At each line's end (the opponent to move; Stockfish depth 22, MultiPV 2) a piece
 in the next 4-6 plies the material changes by a pawn or more (`material`), the eval moves 0.6 or more from the line end's (`swing`), or it is the
 move the app's "Like your opponents" search plays first and not a plain recapture (`tricky`). A reply another piece plays from that position counts
 as shown. When his reply wins material from you, go on through it to a quiet position (the piece keeps its id: only the new moves get cards);
-otherwise naming the reply and your answer in the plan text (or the why of your last move) is enough, and `--ends` reports it as ok. Every tree,
+otherwise naming the reply by its SAN, written as his move ("...Nxe5", or "12...Nxe5" when that SAN is also an earlier move of his in the line), and your
+answer in the plan text (or the why of your last move) is enough, and `--ends` reports it as ok. Every tree,
 in the background (cache `tools/.ends-cache/`):
 
     ~/chess-trainer-tools/.venv/bin/python tools/check_line_ends.py --shard 0/4    # ... to 3/4 (resumable); --status shows what is left; --all adds the trees that are off

@@ -3,7 +3,8 @@ every wrong quiz option and every line end.
   ~/chess-trainer-tools/.venv/bin/python tools/check.py js/caro.js PIECES b [--sf] [--depth 18] [--only id1,id2] [--ends]
 --ends adds the line-end check (tools/check_line_ends.py, depth 22 or --depth if deeper): a line that stops right before the
 opponent's forcing reply (a capture or check that changes material, swings the eval or is the natural move) is a WARN unless
-another piece of the tree plays that reply, or the plan text or the why of your last move names it; when the reply wins material
+another piece of the tree plays that reply, or the plan text or the why of your last move names it by its SAN (tools/check_line_ends.py
+plan_names); when the reply wins material
 from you, only more moves (through the reply to a quiet position) clear it.
 Exit code 1 on any ERROR. WARN lines are for a human to judge."""
 import sys, json, subprocess, argparse, chess, chess.engine

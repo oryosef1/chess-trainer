@@ -4541,7 +4541,7 @@ export const WPIECES = [
    "answer": 0
   },
   "plan": {
-   "text": "Black's king is stuck on f8 and he cannot castle. You have won the d4 pawn back and you are better (engine: about +0.7). Now your queen and rooks take over the centre.",
+   "text": "Black's king is stuck on f8 and he cannot castle. You have won the d4 pawn back and you are better (engine: about +0.8). Now your queen and rooks take over the centre.",
    "q": "Why can't Black castle?",
    "options": [
     "The king has already moved to f8",
@@ -5143,7 +5143,7 @@ export const WPIECES = [
    "h4": "Get ready for g4, which chases the f5 knight.",
    "Na4": "Hit the queen and keep an eye on b6.",
    "Bd2": "Block the check and develop.",
-   "Qxd2": "Take back with the queen. After 11.Kxd2? Qb4+ the king must move, and Black wins the d4 pawn with ...Nfxd4."
+   "Qxd2": "Take back with the queen. After 11.Kxd2? Qb4+ is check and hits the knight on a4: 12.Kc1 Nfxd4 wins your d4 pawn with an attack on your king (engine: Black about +4.6), and 12.Nc3 Qxb2+ wins your rook."
   },
   "quiz": {
    "before": "h4",
