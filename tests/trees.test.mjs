@@ -8,11 +8,11 @@ const { HE } = await import('../js/i18n-he.js');
 const { PIECES } = await import('../js/caro.js');
 const { WPIECES } = await import('../js/white.js');
 const { DPIECES } = await import('../js/dtree.js');
-const { DRPIECES } = await import('../js/dragon.js');
+const { DRPIECES, BINI_DRPIECES } = await import('../js/dragon.js');
 const { GPIECES } = await import('../js/grunfeld.js');
 
 const TREES = [
-  { name: 'caro', P: PIECES, side: 'b' }, { name: 'dragon', P: DRPIECES, side: 'b' }, { name: 'dtree', P: DPIECES, side: 'b' },
+  { name: 'caro', P: PIECES, side: 'b' }, { name: 'dragon', P: DRPIECES, side: 'b' }, { name: 'dragon (Bini, 2...g6)', P: BINI_DRPIECES, side: 'b' }, { name: 'dtree', P: DPIECES, side: 'b' },
   { name: 'grunfeld', P: GPIECES, side: 'b' }, { name: 'white', P: WPIECES, side: 'w' },
 ];
 

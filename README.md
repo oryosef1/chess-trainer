@@ -11,6 +11,10 @@ White with 1.e4 (`js/white.js`), the Caro-Kann (`js/caro.js`) and the Accelerate
 the Slav tree (`js/dtree.js`) and the Grünfeld (`js/grunfeld.js`, built from Bini's tree in `js/rep_bini.js`) against 1.d4 and the rest.
 `TREES` in `js/app.js` lists them; a game goes to the tree of its first moves (Black's reply decides between two trees for the same move).
 Progress is kept per piece id, so a changed line gets a new id.
+Bini's Dragon is Or's through his own move order (`binisDragon` in `js/dragon.js`, used by `applyRep`): 1.e4 c5 2.Nf3 g6 3.d4 cxd4 4.Nxd4 Bg7 5.X Nc6
+is Or's 4...g6 5.X Bg7 (5.Nc3, 5.c4, 5.Be2), so every piece from there is shared (same id and cards; `BINI_FIFTH` gives his 5...Nc6 its reason and quiz);
+his own pieces (`BINI_DR`, ids `adg-*`) add 4.Qxd4, 3.c3 d5, 3.Nc3, 3.Bc4, 3.c4, 5.Be3 and 5.Nb3, and the 2...Nc6-only lines are left out.
+Check them with `tools/check.py js/dragon.js BINI_DRPIECES b --sf --only <ids>`.
 
 ## Move cards
 
