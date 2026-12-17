@@ -140,6 +140,27 @@ def main():
             out = ROOT / "img" / "ranks" / f"{rid}.webp"
             out.write_bytes(webp(img, 90))
             made.append(out)
+    (ROOT / "img" / "stickers").mkdir(parents=True, exist_ok=True)
+    for sid in ("cover", "worst", "fast", "thrown", "miss", "tilt", "opening", "good", "trend", "fix"):
+        img = built("chess-stickers", sid)
+        if img is not None:
+            out = ROOT / "img" / "stickers" / f"{sid}.webp"
+            out.write_bytes(webp(img, 90))
+            made.append(out)
+    (ROOT / "img" / "crests").mkdir(parents=True, exist_ok=True)
+    for cid in ("dragon", "e4", "grunfeld", "slav", "caro", "scandi"):
+        img = built("chess-crests", cid)
+        if img is not None:
+            out = ROOT / "img" / "crests" / f"{cid}.webp"
+            out.write_bytes(webp(img, 90))
+            made.append(out)
+    (ROOT / "img" / "mascot").mkdir(parents=True, exist_ok=True)
+    for mid in ("neutral", "happy", "proud", "shocked", "thinking", "sad"):
+        img = built("chess-mascot", mid)
+        if img is not None:
+            out = ROOT / "img" / "mascot" / f"{mid}.webp"
+            out.write_bytes(webp(img, 90))
+            made.append(out)
     for pack in ("club", "arcade", "study"):
         (ROOT / "sounds" / pack).mkdir(parents=True, exist_ok=True)
         for cue in ("move", "capture", "check", "good", "bad"):

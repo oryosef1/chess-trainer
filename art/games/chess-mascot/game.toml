@@ -1,0 +1,10 @@
+name = "chess-mascot"
+pitch = "The coach mascot for the chess trainer: a friendly knight whose face reacts to the move just judged, read at 56 px beside the coach box."
+genre = "board-game"
+camera = "top-down"
+resolution = [1920, 1080]
+ppu = 100
+theme = "ct-mascot"
+unity_project = "~/ct-wt/art/art/out-unused"
+references = []
+bar = []

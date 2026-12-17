@@ -1,0 +1,63 @@
+# ct-stickers: the weekly roast's stickers. Die-cut vinyl stickers: a thick white border, a dark ink
+# line, flat two-step cel colour, loud and cheeky. One sticker per roast card.
+name = "ct-stickers"
+mode = "painted"
+light = "top-left"
+
+[colors]
+ink      = "#1b1020"
+paper    = "#ffffff"
+fire_0   = "#8f1410"
+fire_1   = "#e0361b"
+fire_2   = "#ff8a1f"
+fire_3   = "#ffd23f"
+fire_4   = "#fff4b8"
+steel_0  = "#3c4350"
+steel_1  = "#6b7586"
+steel_2  = "#a3adbd"
+steel_3  = "#dde3ea"
+gold_0   = "#7a4e05"
+gold_1   = "#c98a12"
+gold_2   = "#f2c13a"
+gold_3   = "#ffe89a"
+blue_0   = "#173d8a"
+blue_1   = "#2f6fe0"
+blue_2   = "#7fb0ff"
+pink_0   = "#9c1f5e"
+pink_1   = "#ec4899"
+pink_2   = "#ffb3d6"
+green_0  = "#155a2c"
+green_1  = "#25a24a"
+green_2  = "#8be3a4"
+wood_0   = "#4a2a14"
+wood_1   = "#8a5a32"
+wood_2   = "#c9945d"
+cream_0  = "#c9b994"
+cream_1  = "#f6ecd4"
+night_0  = "#141018"
+night_1  = "#2c2434"
+night_2  = "#4a3f57"
+
+[materials]
+fire  = ["fire_0", "fire_1", "fire_2", "fire_3", "fire_4"]
+steel = ["steel_0", "steel_1", "steel_2", "steel_3"]
+gold  = ["gold_0", "gold_1", "gold_2", "gold_3"]
+blue  = ["blue_0", "blue_1", "blue_2"]
+pink  = ["pink_0", "pink_1", "pink_2"]
+green = ["green_0", "green_1", "green_2"]
+wood  = ["wood_0", "wood_1", "wood_2"]
+cream = ["cream_0", "cream_1"]
+night = ["night_0", "night_1", "night_2"]
+
+[painted]
+backdrop = "cream_1"
+fog = "cream_1"
+glow = ["fire_4", "gold_3"]
+grain = 0.0
+
+[painted.outline]
+color = "ink"
+width = [3.6, 4.2]
+taper = 0.9
+wobble = 0.0
+inner = 0.5

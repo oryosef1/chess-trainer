@@ -1,0 +1,101 @@
+# The weekly roast's stickers, one per card id in js/roast.js; 256 x 256, centred.
+
+[[asset]]
+id = "cover"
+type = "sprite"
+batch = "heroes"
+source = "src/stickers.py"
+unity_path = "Assets/stickers/cover.png"
+size = [256, 256]
+pivot = [0.5, 0.5]
+notes = "The roast cover: a pawn on fire."
+
+[[asset]]
+id = "worst"
+type = "sprite"
+batch = "heroes"
+source = "src/stickers.py"
+unity_path = "Assets/stickers/worst.png"
+size = [256, 256]
+pivot = [0.5, 0.5]
+notes = "Worst move of the week: a king on fire, cracked."
+
+[[asset]]
+id = "fast"
+type = "sprite"
+batch = "heroes"
+source = "src/stickers.py"
+unity_path = "Assets/stickers/fast.png"
+size = [256, 256]
+pivot = [0.5, 0.5]
+notes = "Fastest blunder: a stopwatch struck by lightning."
+
+[[asset]]
+id = "thrown"
+type = "sprite"
+batch = "heroes"
+source = "src/stickers.py"
+unity_path = "Assets/stickers/thrown.png"
+size = [256, 256]
+pivot = [0.5, 0.5]
+notes = "Thrown wins: a trophy in the bin."
+
+[[asset]]
+id = "miss"
+type = "sprite"
+batch = "heroes"
+source = "src/stickers.py"
+unity_path = "Assets/stickers/miss.png"
+size = [256, 256]
+pivot = [0.5, 0.5]
+notes = "No thanks: a gift box, refused."
+
+[[asset]]
+id = "tilt"
+type = "sprite"
+batch = "heroes"
+source = "src/stickers.py"
+unity_path = "Assets/stickers/tilt.png"
+size = [256, 256]
+pivot = [0.5, 0.5]
+notes = "Tilt: a tilted pawn letting off steam."
+
+[[asset]]
+id = "opening"
+type = "sprite"
+batch = "heroes"
+source = "src/stickers.py"
+unity_path = "Assets/stickers/opening.png"
+size = [256, 256]
+pivot = [0.5, 0.5]
+notes = "The opening that betrayed you: a book with a dagger in it."
+
+[[asset]]
+id = "good"
+type = "sprite"
+batch = "heroes"
+source = "src/stickers.py"
+unity_path = "Assets/stickers/good.png"
+size = [256, 256]
+pivot = [0.5, 0.5]
+notes = "Fine, this one was good: a gold star."
+
+[[asset]]
+id = "trend"
+type = "sprite"
+batch = "heroes"
+source = "src/stickers.py"
+unity_path = "Assets/stickers/trend.png"
+size = [256, 256]
+pivot = [0.5, 0.5]
+notes = "Against last week: a chart arrow."
+
+[[asset]]
+id = "fix"
+type = "sprite"
+batch = "heroes"
+source = "src/stickers.py"
+unity_path = "Assets/stickers/fix.png"
+size = [256, 256]
+pivot = [0.5, 0.5]
+notes = "The fix: a wrench."

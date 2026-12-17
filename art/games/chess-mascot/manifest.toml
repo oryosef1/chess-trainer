@@ -1,0 +1,61 @@
+# The coach mascot: one knight, six faces; 192 x 192, the bust standing on the bottom edge.
+
+[[asset]]
+id = "neutral"
+type = "sprite"
+batch = "heroes"
+source = "src/mascot.py"
+unity_path = "Assets/mascot/neutral.png"
+size = [192, 192]
+pivot = [0.5, 0.0]
+notes = "Listening: open eyes, a small smile."
+
+[[asset]]
+id = "happy"
+type = "sprite"
+batch = "heroes"
+source = "src/mascot.py"
+unity_path = "Assets/mascot/happy.png"
+size = [192, 192]
+pivot = [0.5, 0.0]
+notes = "A good move: happy closed eyes, a big smile."
+
+[[asset]]
+id = "proud"
+type = "sprite"
+batch = "heroes"
+source = "src/mascot.py"
+unity_path = "Assets/mascot/proud.png"
+size = [192, 192]
+pivot = [0.5, 0.0]
+notes = "Brilliant: a raised brow, a grin, a sparkle."
+
+[[asset]]
+id = "shocked"
+type = "sprite"
+batch = "heroes"
+source = "src/mascot.py"
+unity_path = "Assets/mascot/shocked.png"
+size = [192, 192]
+pivot = [0.5, 0.0]
+notes = "A blunder: wide eyes, tiny pupils, an open mouth, a sweat drop."
+
+[[asset]]
+id = "thinking"
+type = "sprite"
+batch = "heroes"
+source = "src/mascot.py"
+unity_path = "Assets/mascot/thinking.png"
+size = [192, 192]
+pivot = [0.5, 0.0]
+notes = "Thinking: eyes up to the side, a flat mouth."
+
+[[asset]]
+id = "sad"
+type = "sprite"
+batch = "heroes"
+source = "src/mascot.py"
+unity_path = "Assets/mascot/sad.png"
+size = [192, 192]
+pivot = [0.5, 0.0]
+notes = "A mistake: sad brows, a small frown."
