@@ -1,15 +1,19 @@
 // Chess trainer service worker: makes the app open fast and work offline.
 // - The page and code: from the network when it answers within 2.5 s (so updates show at once), else from the cache.
-// - Data files, board pieces and the Firebase code: from the cache at once, refreshed in the background.
+// - Data files, images (the move-label badges, the set tiles) and the Firebase code: from the cache at once, refreshed in the background.
+// - The piece sprites and board images of the sets (2.3 MB, not precached): cached when first used, from the cache after that (ART, kept across versions).
 // - The engine files: from the cache only once downloaded (they never change; new versions get new names).
-const V = 'ct-v41';
-const SHELL = ['./', './index.html', './js/app.js', './js/looks.js', './js/motion.js', './js/i18n-he-looks.js', './css/base.css', './css/look-classic.css', './css/look-club.css', './css/look-arcade.css', './css/look-study.css', './css/motion.css', './js/srs.js', './js/bc.js', './js/bctext.js', './js/forcing.js', './js/see.js', './js/review.js', './js/sync.js', './js/i18n-he-sync.js', './js/reviewtext.js', './js/i18n-he-review.js', './js/roast.js', './js/roasttext.js', './js/i18n-he-roast.js', './js/i18n-he-fxhe.js', './js/i18n-he-bini.js', './data/openings.json', './js/swap.js', './js/swaptext.js', './js/i18n-he-swap.js', './data/swaps.json', './js/conv.js', './js/convtext.js', './js/convlesson.js', './js/i18n-he-conv.js', './data/conv-ok.json', './data/conv-lesson.json', './js/board.js', './js/store.js', './js/cards.js', './js/plan.js', './js/fb.js', './js/firebase-config.js', './js/core.js', './js/truth.js', './js/i18n-he-truth.js', './js/engine.js', './js/explain.js', './js/endgames.js', './js/lessons.js', './js/courses.js', './js/puzzles.js', './js/i18n.js', './js/caro.js', './js/white.js', './js/dtree.js', './js/rep_bini.js', './js/tb.js', './js/scout.js', './js/i18n-he.js', './js/i18n-he-lessons.js', './js/i18n-he-caro.js', './js/i18n-he-dtree.js', './js/i18n-he-white.js', './js/dragon.js', './js/grunfeld.js', './js/i18n-he-dragon.js', './js/i18n-he-caro2.js', './js/i18n-he-grunfeld.js', './js/i18n-he-dtree2.js', './js/i18n-he-white2.js', './js/i18n-he-ui.js', './js/i18n-he-cards.js', './js/i18n-he-fixa.js', './js/i18n-he-fixb.js', './js/i18n-he-explain.js', './js/i18n-he-plan.js', './js/i18n-he-calc.js', './js/i18n-he-fxlearn.js', './lib/chess.js', './manifest.json', './icon-192.png'];
+const V = 'ct-v42';
+const ART = 'art-ct-1'; // bump when a sprite or a board image changes (cache-first: the cached copy is served until then)
+const SHELL = ['./', './index.html', './js/app.js', './js/looks.js', './js/motion.js', './js/i18n-he-looks.js', './css/base.css', './css/look-classic.css', './css/look-club.css', './css/look-arcade.css', './css/look-study.css', './css/motion.css', './js/srs.js', './js/bc.js', './js/bctext.js', './js/forcing.js', './js/see.js', './js/review.js', './js/sync.js', './js/i18n-he-sync.js', './js/reviewtext.js', './js/i18n-he-review.js', './js/roast.js', './js/roasttext.js', './js/i18n-he-roast.js', './js/i18n-he-fxhe.js', './js/i18n-he-bini.js', './data/openings.json', './js/swap.js', './js/swaptext.js', './js/i18n-he-swap.js', './data/swaps.json', './js/conv.js', './js/convtext.js', './js/convlesson.js', './js/i18n-he-conv.js', './data/conv-ok.json', './data/conv-lesson.json', './js/board.js', './js/store.js', './js/cards.js', './js/plan.js', './js/fb.js', './js/firebase-config.js', './js/core.js', './js/truth.js', './js/i18n-he-truth.js', './js/engine.js', './js/explain.js', './js/endgames.js', './js/lessons.js', './js/courses.js', './js/puzzles.js', './js/i18n.js', './js/caro.js', './js/white.js', './js/dtree.js', './js/rep_bini.js', './js/tb.js', './js/scout.js', './js/i18n-he.js', './js/i18n-he-lessons.js', './js/i18n-he-caro.js', './js/i18n-he-dtree.js', './js/i18n-he-white.js', './js/dragon.js', './js/grunfeld.js', './js/i18n-he-dragon.js', './js/i18n-he-caro2.js', './js/i18n-he-grunfeld.js', './js/i18n-he-dtree2.js', './js/i18n-he-white2.js', './js/i18n-he-ui.js', './js/i18n-he-cards.js', './js/i18n-he-fixa.js', './js/i18n-he-fixb.js', './js/i18n-he-explain.js', './js/i18n-he-plan.js', './js/i18n-he-calc.js', './js/i18n-he-fxlearn.js', './lib/chess.js', './manifest.json', './icon-192.png',
+  './img/sets/sets.json', './img/sets/club.webp', './img/sets/arcade.webp', './img/sets/study.webp', './img/sets/neon.webp', './img/sets/marble.webp', './img/sets/lava.webp', './img/sets/metal.webp', './img/sets/ice.webp', './img/sets/glass.webp', './img/sets/candy.webp', './img/sets/pixel.webp', './img/sets/gameboy.webp', './img/sets/blueprint.webp', './img/sets/chalk.webp', './img/sets/comic.webp', './img/sets/bauhaus.webp', './img/sets/jade.webp', './img/sets/steam.webp', './img/sets/space.webp', './img/sets/ink.webp', './img/sets/cyber.webp', './img/sets/spooky.webp', './img/sets/ocean.webp',
+  './img/marks/brilliant.webp', './img/marks/great.webp', './img/marks/best.webp', './img/marks/excellent.webp', './img/marks/good.webp', './img/marks/book.webp', './img/marks/forced.webp', './img/marks/inaccuracy.webp', './img/marks/mistake.webp', './img/marks/miss.webp', './img/marks/blunder.webp'];
 
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(V).then(c => Promise.all(SHELL.map(u => c.add(u).catch(() => {})))).then(() => self.skipWaiting()));
 });
 self.addEventListener('activate', e => {
-  e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k.startsWith('ct-') && k !== V && k !== 'fonts-ct').map(k => caches.delete(k)))).then(() => self.clients.claim()));
+  e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => (k.startsWith('ct-') && k !== V && k !== 'fonts-ct') || (k.startsWith('art-ct') && k !== ART)).map(k => caches.delete(k)))).then(() => self.clients.claim()));
 });
 
 const timeout = (p, ms) => Promise.race([p, new Promise((_, rej) => setTimeout(() => rej(new Error('slow')), ms))]);
@@ -34,6 +38,16 @@ async function staleWhileRevalidate(req) {
 async function cacheFirst(req) {
   const c = await caches.open(V);
   const hit = await c.match(req);
+  if (hit) return hit;
+  const r = await fetch(req);
+  if (r.ok) c.put(req, r.clone());
+  return r;
+}
+
+// The sets' piece sprites and board images: cache-first into ART, which activate keeps until ART is bumped. Only ok responses are stored.
+async function cacheFirstArt(req) {
+  const c = await caches.open(ART);
+  const hit = await c.match(req, { ignoreSearch: true });
   if (hit) return hit;
   const r = await fetch(req);
   if (r.ok) c.put(req, r.clone());
@@ -70,7 +84,7 @@ self.addEventListener('fetch', e => {
   if (url.origin === location.origin) {
     const own = req.mode === 'navigate' ? /[?&](signin|noiso)\b/.test(url.search) : null;
     const p = url.pathname;
-    const pick = () => /\/engine\//.test(p) ? fetch(req) : (req.mode === 'navigate' || /\.(js|html|css|json)$/.test(p) && !/\/data\//.test(p)) ? networkFirst(req) : /\/data\/|\/lib\/|\.(png|svg)$/.test(p) ? staleWhileRevalidate(req) : fetch(req);
+    const pick = () => /\/engine\//.test(p) ? fetch(req) : /\/lib\/cm-assets\/pieces\/|\/img\/boards\//.test(p) ? cacheFirstArt(req) : (req.mode === 'navigate' || /\.(js|html|css|json)$/.test(p) && !/\/data\//.test(p)) ? networkFirst(req) : /\/data\/|\/lib\/|\.(png|svg|webp)$/.test(p) ? staleWhileRevalidate(req) : fetch(req);
     e.respondWith((own !== null ? Promise.resolve(own) : clientNoIso(e)).then(no => isolate(pick(), no)));
     return;
   }

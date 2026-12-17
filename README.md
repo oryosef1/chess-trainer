@@ -36,6 +36,12 @@ Four looks (Club Night, Arcade, Study, Classic), each light and dark, picked in 
 tokens under `[data-look=<id>]` (Classic's also under `:where(:root)`, the fallback); `css/base.css` uses only those tokens. `js/looks.js` holds the names, boot
 colours, font links and the prefs migration; the head script in `index.html` sets `data-look`/`data-theme` before first paint. `CT_LOOK=<id>` runs any e2e file under a look.
 
+Board and pieces (Settings): 23 sets drawn in code in `art/` (artgen2, exported by `art/export_app.py`; the app never runs Python): sprites `lib/cm-assets/pieces/<id>.svg`,
+boards `img/boards/<id>.webp`, tiles and the list `img/sets/` (`sets.json`, gallery order), move-label badges `img/marks/<label>.webp`. `PREF.set` is `look` (the look's own:
+club, arcade, study, or Classic for the Classic look), `classic` (the old pieces on `PREF.board`) or a set id; `js/board.js` resolves it with `data-look`, shows the board image
+under transparent squares and restyles the boards on screen when the set or the look changes (`assetsCache: false`). `sw.js` caches sprites and boards when first used in
+`ART` (kept across versions): bump `ART` when the art is re-exported. `e2e/art.mjs` tests it.
+
 ## Tests
 
     npm install                                  # playwright 1.64.1 (Chromium comes from ~/Library/Caches/ms-playwright, or: npx playwright install chromium)

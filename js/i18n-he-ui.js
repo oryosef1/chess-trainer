@@ -162,7 +162,6 @@ export const HE_UI = {
   "Blue": "כחול",
   "Stone": "אבן",
   "Pieces": "כלים",
-  "Modern": "מודרני",
   "Classic": "קלאסי",
   "Text size": "גודל טקסט",
   "Normal": "רגיל",
