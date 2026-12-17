@@ -1,0 +1,10 @@
+name = "chess-stickers"
+pitch = "The weekly roast's stickers: one die-cut vinyl sticker per card, loud and cheeky, read at 120 px on a phone."
+genre = "board-game"
+camera = "top-down"
+resolution = [1920, 1080]
+ppu = 100
+theme = "ct-stickers"
+unity_project = "~/ct-wt/art/art/out-unused"
+references = []
+bar = []

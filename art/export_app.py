@@ -140,6 +140,13 @@ def main():
             out = ROOT / "img" / "ranks" / f"{rid}.webp"
             out.write_bytes(webp(img, 90))
             made.append(out)
+    (ROOT / "img" / "stickers").mkdir(parents=True, exist_ok=True)
+    for sid in ("cover", "worst", "fast", "thrown", "miss", "tilt", "opening", "good", "trend", "fix"):
+        img = built("chess-stickers", sid)
+        if img is not None:
+            out = ROOT / "img" / "stickers" / f"{sid}.webp"
+            out.write_bytes(webp(img, 90))
+            made.append(out)
     for pack in ("club", "arcade", "study"):
         (ROOT / "sounds" / pack).mkdir(parents=True, exist_ok=True)
         for cue in ("move", "capture", "check", "good", "bad"):
