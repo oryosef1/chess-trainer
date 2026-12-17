@@ -1,0 +1,10 @@
+name = "chess-marks"
+pitch = "The chess trainer's move-label badges (Brilliant to Blunder) for the board corner, the move list and the review: a shape per label, readable at 20 px."
+genre = "board-game"
+camera = "top-down"
+resolution = [1920, 1080]
+ppu = 100
+theme = "ct-marks"
+unity_project = "~/ct-wt/art/art/out-unused"
+references = []
+bar = []

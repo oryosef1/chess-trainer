@@ -1,0 +1,131 @@
+# The neon set: 12 pieces (256 x 256, standing on the bottom edge) and its board (1024 x 1024).
+
+[[asset]]
+id = "wk"
+type = "sprite"
+batch = "heroes"
+source = "src/pieces.py"
+unity_path = "Assets/pieces/neon/wk.png"
+size = [256, 256]
+pivot = [0.5, 0.0]
+notes = "White king."
+
+[[asset]]
+id = "wq"
+type = "sprite"
+batch = "heroes"
+source = "src/pieces.py"
+unity_path = "Assets/pieces/neon/wq.png"
+size = [256, 256]
+pivot = [0.5, 0.0]
+notes = "White queen."
+
+[[asset]]
+id = "wr"
+type = "sprite"
+batch = "heroes"
+source = "src/pieces.py"
+unity_path = "Assets/pieces/neon/wr.png"
+size = [256, 256]
+pivot = [0.5, 0.0]
+notes = "White rook."
+
+[[asset]]
+id = "wb"
+type = "sprite"
+batch = "heroes"
+source = "src/pieces.py"
+unity_path = "Assets/pieces/neon/wb.png"
+size = [256, 256]
+pivot = [0.5, 0.0]
+notes = "White bishop."
+
+[[asset]]
+id = "wn"
+type = "sprite"
+batch = "heroes"
+source = "src/pieces.py"
+unity_path = "Assets/pieces/neon/wn.png"
+size = [256, 256]
+pivot = [0.5, 0.0]
+notes = "White knight."
+
+[[asset]]
+id = "wp"
+type = "sprite"
+batch = "heroes"
+source = "src/pieces.py"
+unity_path = "Assets/pieces/neon/wp.png"
+size = [256, 256]
+pivot = [0.5, 0.0]
+notes = "White pawn."
+
+[[asset]]
+id = "bk"
+type = "sprite"
+batch = "heroes"
+source = "src/pieces.py"
+unity_path = "Assets/pieces/neon/bk.png"
+size = [256, 256]
+pivot = [0.5, 0.0]
+notes = "Black king."
+
+[[asset]]
+id = "bq"
+type = "sprite"
+batch = "heroes"
+source = "src/pieces.py"
+unity_path = "Assets/pieces/neon/bq.png"
+size = [256, 256]
+pivot = [0.5, 0.0]
+notes = "Black queen."
+
+[[asset]]
+id = "br"
+type = "sprite"
+batch = "heroes"
+source = "src/pieces.py"
+unity_path = "Assets/pieces/neon/br.png"
+size = [256, 256]
+pivot = [0.5, 0.0]
+notes = "Black rook."
+
+[[asset]]
+id = "bb"
+type = "sprite"
+batch = "heroes"
+source = "src/pieces.py"
+unity_path = "Assets/pieces/neon/bb.png"
+size = [256, 256]
+pivot = [0.5, 0.0]
+notes = "Black bishop."
+
+[[asset]]
+id = "bn"
+type = "sprite"
+batch = "heroes"
+source = "src/pieces.py"
+unity_path = "Assets/pieces/neon/bn.png"
+size = [256, 256]
+pivot = [0.5, 0.0]
+notes = "Black knight."
+
+[[asset]]
+id = "bp"
+type = "sprite"
+batch = "heroes"
+source = "src/pieces.py"
+unity_path = "Assets/pieces/neon/bp.png"
+size = [256, 256]
+pivot = [0.5, 0.0]
+notes = "Black pawn."
+
+[[asset]]
+id = "board"
+type = "sprite"
+batch = "heroes"
+source = "src/board.py"
+unity_path = "Assets/boards/neon.png"
+size = [1024, 1024]
+pivot = [0.5, 0.0]
+notes = "The board: 8 x 8 squares of 128 px, a1 dark at the bottom left."

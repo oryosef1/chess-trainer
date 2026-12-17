@@ -1,0 +1,31 @@
+# ct-blueprint: technical drawings. White pieces are hollow (a faint white wash), Black are filled
+# navy; every line is white, even, thin. The board: two blues under a fine drafting grid.
+name = "ct-blueprint"
+mode = "painted"
+light = "top-left"
+
+[colors]
+ink      = "#08182e"
+navy_0   = "#0d2747"
+navy_1   = "#143a66"
+bp_0     = "#1f5590"
+bp_1     = "#2a69ad"
+bp_2     = "#3f80c4"
+line     = "#eaf4ff"
+
+[materials]
+navy = ["ink", "navy_0", "navy_1"]
+bp   = ["bp_0", "bp_1", "bp_2", "line"]
+
+[painted]
+backdrop = "bp_1"
+fog = "bp_2"
+glow = ["line"]
+grain = 0.0
+
+[painted.outline]
+color = "line"
+width = [2.0, 2.0]
+taper = 1.0
+wobble = 0.0
+inner = 0.7

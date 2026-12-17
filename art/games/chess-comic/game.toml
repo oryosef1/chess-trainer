@@ -1,0 +1,10 @@
+name = "chess-comic"
+pitch = "Comic: pop-art pieces with thick ink and halftone dots, yellow against blue, red trim, on a dotted board."
+genre = "board-game"
+camera = "top-down"
+resolution = [1920, 1080]
+ppu = 100
+theme = "ct-comic"
+unity_project = "~/ct-wt/art/art/out-unused"
+references = []
+bar = []

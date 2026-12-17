@@ -1,0 +1,10 @@
+name = "chess-glass"
+pitch = "Glass: clear glass against smoked glass, see-through with bright glints, on sand with light caustics."
+genre = "board-game"
+camera = "top-down"
+resolution = [1920, 1080]
+ppu = 100
+theme = "ct-glass"
+unity_project = "~/ct-wt/art/art/out-unused"
+references = []
+bar = []

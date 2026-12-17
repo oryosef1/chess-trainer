@@ -1,0 +1,10 @@
+name = "chess-spooky"
+pitch = "Halloween: glowing pumpkin pieces against witch-black pieces with a ghost-green glow, on a dark board with cobwebs."
+genre = "board-game"
+camera = "top-down"
+resolution = [1920, 1080]
+ppu = 100
+theme = "ct-spooky"
+unity_project = "~/ct-wt/art/art/out-unused"
+references = []
+bar = []

@@ -1,0 +1,10 @@
+name = "chess-steam"
+pitch = "Steampunk: polished brass against dark copper with rivets and a gear crown, on a riveted iron board."
+genre = "board-game"
+camera = "top-down"
+resolution = [1920, 1080]
+ppu = 100
+theme = "ct-steam"
+unity_project = "~/ct-wt/art/art/out-unused"
+references = []
+bar = []

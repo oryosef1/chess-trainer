@@ -1,0 +1,39 @@
+# ct-neon: black glass pieces lit by their own edges, cyan for White and hot pink for Black, on a
+# dark violet grid. The light is the edge: a crisp neon contour over a soft blurred halo.
+name = "ct-neon"
+mode = "painted"
+light = "top-left"
+
+[colors]
+ink     = "#06050c"
+void_0  = "#0b0a16"
+void_1  = "#151329"
+void_2  = "#221f40"
+void_3  = "#36315f"
+pink_0  = "#6e0f4c"
+pink_1  = "#ff2a93"
+pink_2  = "#ff9fd2"
+cyan_0  = "#0a5566"
+cyan_1  = "#14dcff"
+cyan_2  = "#a6f4ff"
+grid_0  = "#0e0c1e"
+grid_1  = "#1b1840"
+
+[materials]
+void = ["void_0", "void_1", "void_2", "void_3"]
+pink = ["pink_0", "pink_1", "pink_2"]
+cyan = ["cyan_0", "cyan_1", "cyan_2"]
+grid = ["grid_0", "grid_1"]
+
+[painted]
+backdrop = "void_1"
+fog = "void_3"
+glow = ["pink_1", "cyan_1", "pink_2", "cyan_2"]
+grain = 0.0
+
+[painted.outline]
+color = "ink"
+width = [2.2, 2.6]
+taper = 1.0
+wobble = 0.0
+inner = 0.55

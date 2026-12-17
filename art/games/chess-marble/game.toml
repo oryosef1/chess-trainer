@@ -1,0 +1,10 @@
+name = "chess-marble"
+pitch = "Marble: white Carrara and black Nero Marquina pieces with real veins and gold, on Carrara and verde antico slabs."
+genre = "board-game"
+camera = "top-down"
+resolution = [1920, 1080]
+ppu = 100
+theme = "ct-marble"
+unity_project = "~/ct-wt/art/art/out-unused"
+references = []
+bar = []

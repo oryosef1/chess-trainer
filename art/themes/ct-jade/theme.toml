@@ -1,0 +1,45 @@
+# ct-jade: carved stone from the East. White is pale celadon jade with soft cloudy inclusions, Black
+# is deep red coral; gold collars. The board: cream silk and indigo silk.
+name = "ct-jade"
+mode = "painted"
+light = "top-left"
+
+[colors]
+ink      = "#10140f"
+jade_0   = "#3d6b52"
+jade_1   = "#6c9c7c"
+jade_2   = "#a6cdb0"
+jade_3   = "#d6eedb"
+coral_0  = "#4a0d0d"
+coral_1  = "#7d1717"
+coral_2  = "#b02a22"
+coral_3  = "#d9573f"
+coral_4  = "#f39a7b"
+gold_0   = "#6b4a12"
+gold_1   = "#b68424"
+gold_2   = "#e6bd5c"
+gold_3   = "#fbe6a6"
+silk_0   = "#e9dcc0"
+silk_1   = "#f7efdc"
+indigo_0 = "#1f2a4a"
+indigo_1 = "#2e3d66"
+
+[materials]
+jade   = ["jade_0", "jade_1", "jade_2", "jade_3"]
+coral  = ["coral_0", "coral_1", "coral_2", "coral_3", "coral_4"]
+gold   = ["gold_0", "gold_1", "gold_2", "gold_3"]
+silk   = ["silk_0", "silk_1"]
+indigo = ["indigo_0", "indigo_1"]
+
+[painted]
+backdrop = "silk_1"
+fog = "silk_0"
+glow = ["gold_3"]
+grain = 0.003
+
+[painted.outline]
+color = "ink"
+width = [1.6, 2.2]
+taper = 0.8
+wobble = 0.0
+inner = 0.45

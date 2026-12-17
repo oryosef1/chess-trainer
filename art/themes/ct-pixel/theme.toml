@@ -1,0 +1,41 @@
+# ct-pixel: 16-bit pixel art. Drawn smooth here in three hard steps, then cut to a 32 px grid with
+# this palette only when exported (art/export_app.py): cream and plum pieces, a wood board.
+name = "ct-pixel"
+mode = "painted"
+light = "top-left"
+
+[colors]
+ink      = "#1a0f1f"
+cream_0  = "#a0705a"
+cream_1  = "#e0b088"
+cream_2  = "#fde3c0"
+cream_3  = "#fffaf0"
+plum_0   = "#2e1638"
+plum_1   = "#4f2a63"
+plum_2   = "#7a4a94"
+plum_3   = "#b07cc6"
+wood_0   = "#5a3420"
+wood_1   = "#8f5a3c"
+wood_2   = "#c99a6b"
+wood_3   = "#e8c79c"
+gold_1   = "#e8a628"
+gold_2   = "#ffe066"
+
+[materials]
+cream = ["cream_0", "cream_1", "cream_2", "cream_3"]
+plum  = ["plum_0", "plum_1", "plum_2", "plum_3"]
+wood  = ["wood_0", "wood_1", "wood_2", "wood_3"]
+gold  = ["gold_1", "gold_2"]
+
+[painted]
+backdrop = "wood_2"
+fog = "wood_3"
+glow = ["gold_2"]
+grain = 0.0
+
+[painted.outline]
+color = "ink"
+width = [6.0, 6.0]
+taper = 1.0
+wobble = 0.0
+inner = 0.6

@@ -1,0 +1,10 @@
+name = "chess-study"
+pitch = "Study's chess set for the chess trainer: flat diagram Staunton pieces in paper and graphite, one hard shade step and a thin even contour, quiet and fast to read from a 48 px square to a 170 px square."
+genre = "board-game"
+camera = "top-down"
+resolution = [1920, 1080]
+ppu = 100
+theme = "ct-study"
+unity_project = "~/ct-wt/art/art/out-unused"
+references = []
+bar = []

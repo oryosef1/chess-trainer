@@ -1,0 +1,10 @@
+name = "chess-chalk"
+pitch = "Chalkboard: chalk-drawn pieces, white chalk against pastel pink chalk, on a dusty slate board."
+genre = "board-game"
+camera = "top-down"
+resolution = [1920, 1080]
+ppu = 100
+theme = "ct-chalk"
+unity_project = "~/ct-wt/art/art/out-unused"
+references = []
+bar = []

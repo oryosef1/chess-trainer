@@ -1,0 +1,38 @@
+# ct-glass: clear glass against smoked glass, both see-through (the square shows inside them), a hard
+# white glint and a bright rim. The board: warm sand crossed by light caustics.
+name = "ct-glass"
+mode = "painted"
+light = "top-left"
+
+[colors]
+ink      = "#1a1d22"
+clear_0  = "#8a96a3"
+clear_1  = "#c4ced8"
+clear_2  = "#e6edf3"
+clear_3  = "#ffffff"
+smoke_0  = "#101215"
+smoke_1  = "#24282e"
+smoke_2  = "#3d434c"
+smoke_3  = "#6a737f"
+sand_0   = "#7d705e"
+sand_1   = "#9c8f7c"
+sand_2   = "#d8cfbf"
+sand_3   = "#efe9dd"
+
+[materials]
+clear = ["clear_0", "clear_1", "clear_2", "clear_3"]
+smoke = ["smoke_0", "smoke_1", "smoke_2", "smoke_3"]
+sand  = ["sand_0", "sand_1", "sand_2", "sand_3"]
+
+[painted]
+backdrop = "sand_2"
+fog = "sand_3"
+glow = ["clear_3"]
+grain = 0.0
+
+[painted.outline]
+color = "ink"
+width = [1.4, 1.8]
+taper = 0.9
+wobble = 0.0
+inner = 0.4

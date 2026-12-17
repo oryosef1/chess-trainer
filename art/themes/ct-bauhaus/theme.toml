@@ -1,0 +1,35 @@
+# ct-bauhaus: 1925. Pieces built from circles, triangles and squares, flat primary colours, a thick
+# black line. White is cream with yellow and red, Black is black with blue and red. A flat board.
+name = "ct-bauhaus"
+mode = "painted"
+light = "top-left"
+
+[colors]
+ink      = "#111111"
+cream_0  = "#d9cfb6"
+cream_1  = "#f3ecd9"
+char_0   = "#1f1f1f"
+char_1   = "#333230"
+red      = "#d7261e"
+blue     = "#1f4fa8"
+yellow   = "#f2b705"
+board_0  = "#cfc5ab"
+board_1  = "#ebe3cd"
+
+[materials]
+cream = ["cream_0", "cream_1"]
+char  = ["char_0", "char_1"]
+board = ["board_0", "board_1"]
+
+[painted]
+backdrop = "board_1"
+fog = "cream_1"
+glow = ["yellow"]
+grain = 0.0
+
+[painted.outline]
+color = "ink"
+width = [4.0, 4.0]
+taper = 1.0
+wobble = 0.0
+inner = 0.6

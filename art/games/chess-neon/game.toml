@@ -1,0 +1,10 @@
+name = "chess-neon"
+pitch = "Neon: black glass Staunton pieces with glowing edges, cyan for White and hot pink for Black, on a dark grid."
+genre = "board-game"
+camera = "top-down"
+resolution = [1920, 1080]
+ppu = 100
+theme = "ct-neon"
+unity_project = "~/ct-wt/art/art/out-unused"
+references = []
+bar = []

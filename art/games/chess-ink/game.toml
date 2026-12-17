@@ -1,0 +1,10 @@
+name = "chess-ink"
+pitch = "Ink Wash: sumi-e brush pieces, white rice paper against black ink, cherry-blossom pink trim, on rice paper."
+genre = "board-game"
+camera = "top-down"
+resolution = [1920, 1080]
+ppu = 100
+theme = "ct-ink"
+unity_project = "~/ct-wt/art/art/out-unused"
+references = []
+bar = []

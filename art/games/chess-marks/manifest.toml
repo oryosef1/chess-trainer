@@ -1,0 +1,111 @@
+# Move-label badges, 96 x 96, one per label in js/review.js LABELS; shown at 20-40 px.
+
+[[asset]]
+id = "brilliant"
+type = "sprite"
+batch = "heroes"
+source = "src/marks.py"
+unity_path = "Assets/marks/brilliant.png"
+size = [96, 96]
+pivot = [0.5, 0.5]
+notes = "The brilliant badge."
+
+[[asset]]
+id = "great"
+type = "sprite"
+batch = "heroes"
+source = "src/marks.py"
+unity_path = "Assets/marks/great.png"
+size = [96, 96]
+pivot = [0.5, 0.5]
+notes = "The great badge."
+
+[[asset]]
+id = "best"
+type = "sprite"
+batch = "heroes"
+source = "src/marks.py"
+unity_path = "Assets/marks/best.png"
+size = [96, 96]
+pivot = [0.5, 0.5]
+notes = "The best badge."
+
+[[asset]]
+id = "excellent"
+type = "sprite"
+batch = "heroes"
+source = "src/marks.py"
+unity_path = "Assets/marks/excellent.png"
+size = [96, 96]
+pivot = [0.5, 0.5]
+notes = "The excellent badge."
+
+[[asset]]
+id = "good"
+type = "sprite"
+batch = "heroes"
+source = "src/marks.py"
+unity_path = "Assets/marks/good.png"
+size = [96, 96]
+pivot = [0.5, 0.5]
+notes = "The good badge."
+
+[[asset]]
+id = "book"
+type = "sprite"
+batch = "heroes"
+source = "src/marks.py"
+unity_path = "Assets/marks/book.png"
+size = [96, 96]
+pivot = [0.5, 0.5]
+notes = "The book badge."
+
+[[asset]]
+id = "forced"
+type = "sprite"
+batch = "heroes"
+source = "src/marks.py"
+unity_path = "Assets/marks/forced.png"
+size = [96, 96]
+pivot = [0.5, 0.5]
+notes = "The forced badge."
+
+[[asset]]
+id = "inaccuracy"
+type = "sprite"
+batch = "heroes"
+source = "src/marks.py"
+unity_path = "Assets/marks/inaccuracy.png"
+size = [96, 96]
+pivot = [0.5, 0.5]
+notes = "The inaccuracy badge."
+
+[[asset]]
+id = "mistake"
+type = "sprite"
+batch = "heroes"
+source = "src/marks.py"
+unity_path = "Assets/marks/mistake.png"
+size = [96, 96]
+pivot = [0.5, 0.5]
+notes = "The mistake badge."
+
+[[asset]]
+id = "miss"
+type = "sprite"
+batch = "heroes"
+source = "src/marks.py"
+unity_path = "Assets/marks/miss.png"
+size = [96, 96]
+pivot = [0.5, 0.5]
+notes = "The miss badge."
+
+[[asset]]
+id = "blunder"
+type = "sprite"
+batch = "heroes"
+source = "src/marks.py"
+unity_path = "Assets/marks/blunder.png"
+size = [96, 96]
+pivot = [0.5, 0.5]
+notes = "The blunder badge."

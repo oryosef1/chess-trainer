@@ -1,0 +1,67 @@
+# ct-marks: the move labels (Brilliant ... Blunder), one set for every look: a badge per label whose
+# SHAPE says the label as much as its colour (a gem, a star, a stop sign), so the labels read for a
+# colour-blind player and stay ours, not another site's. The label colours are the app's own
+# (js/review.js LABEL_COLOR, the middle step of each ramp). A white sticker edge holds the badge on
+# any square; the symbol is white on the colour.
+name = "ct-marks"
+mode = "painted"
+light = "top-left"
+
+[colors]
+ink     = "#121418"
+ring    = "#ffffff"
+brilliant_0 = "#116b67"
+brilliant_1 = "#1baca6"
+brilliant_2 = "#50e4dd"
+great_0 = "#365770"
+great_1 = "#5c8bb0"
+great_2 = "#95b4cc"
+best_0 = "#4c6527"
+best_1 = "#7aa33f"
+best_2 = "#aacc7a"
+excellent_0 = "#567b2d"
+excellent_1 = "#8bbf4f"
+excellent_2 = "#b4d58d"
+good_0 = "#5e6a55"
+good_1 = "#98a58f"
+good_2 = "#bcc4b6"
+book_0 = "#6b543c"
+book_1 = "#a88865"
+book_2 = "#c6b29b"
+inaccuracy_0 = "#977318"
+inaccuracy_1 = "#e0b13a"
+inaccuracy_2 = "#ebcc7f"
+mistake_0 = "#965912"
+mistake_1 = "#e58f2a"
+mistake_2 = "#eeb675"
+miss_0 = "#9f371c"
+miss_1 = "#e06c4d"
+miss_2 = "#eb9f8b"
+blunder_0 = "#7d201e"
+blunder_1 = "#ca3431"
+blunder_2 = "#de7a78"
+
+[materials]
+brilliant = ["brilliant_0", "brilliant_1", "brilliant_2"]
+great = ["great_0", "great_1", "great_2"]
+best = ["best_0", "best_1", "best_2"]
+excellent = ["excellent_0", "excellent_1", "excellent_2"]
+good = ["good_0", "good_1", "good_2"]
+book = ["book_0", "book_1", "book_2"]
+inaccuracy = ["inaccuracy_0", "inaccuracy_1", "inaccuracy_2"]
+mistake = ["mistake_0", "mistake_1", "mistake_2"]
+miss = ["miss_0", "miss_1", "miss_2"]
+blunder = ["blunder_0", "blunder_1", "blunder_2"]
+
+[painted]
+backdrop = "good_1"
+fog = "good_2"
+glow = ["ring"]
+grain = 0.0
+
+[painted.outline]
+color = "ring"
+width = [2.6, 3.0]
+taper = 1.0
+wobble = 0.0
+inner = 0.5

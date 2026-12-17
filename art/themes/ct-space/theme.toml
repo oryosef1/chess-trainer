@@ -1,0 +1,42 @@
+# ct-space: White is pale moon rock with craters, Black is cut from a galaxy: deep violet with
+# nebula clouds and stars inside. The board: a dark starfield in two depths.
+name = "ct-space"
+mode = "painted"
+light = "top-left"
+
+[colors]
+ink      = "#05040c"
+moon_0   = "#5c5a60"
+moon_1   = "#8e8b91"
+moon_2   = "#bdbac0"
+moon_3   = "#e4e2e6"
+moon_4   = "#faf9fb"
+gal_0    = "#0b0720"
+gal_1    = "#1c1145"
+gal_2    = "#35207a"
+gal_3    = "#5b3cb4"
+neb_0    = "#b0388f"
+neb_1    = "#ff7ac8"
+star     = "#ffffff"
+sky_0    = "#070614"
+sky_1    = "#121032"
+sky_2    = "#1e1b4d"
+
+[materials]
+moon = ["moon_0", "moon_1", "moon_2", "moon_3", "moon_4"]
+gal  = ["gal_0", "gal_1", "gal_2", "gal_3"]
+neb  = ["neb_0", "neb_1"]
+sky  = ["sky_0", "sky_1", "sky_2"]
+
+[painted]
+backdrop = "sky_1"
+fog = "sky_2"
+glow = ["star", "neb_1", "moon_4"]
+grain = 0.0
+
+[painted.outline]
+color = "ink"
+width = [1.6, 2.2]
+taper = 0.8
+wobble = 0.0
+inner = 0.45

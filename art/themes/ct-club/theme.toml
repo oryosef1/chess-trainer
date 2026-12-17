@@ -1,0 +1,56 @@
+# ct-club: Club Night, a chess club after dark. Tournament Staunton pieces in boxwood and ebony,
+# a brass crown and collar for the royals, on a sage felt board. Calm and premium: smooth turned
+# wood (steps 0), one soft highlight per form, a thin warm-black contour so a piece reads on
+# both square colours at 48 px. Shadows lean cool, lights lean warm (lamp light).
+name = "ct-club"
+mode = "painted"
+light = "top-left"
+
+[colors]
+ink      = "#0e0d0c"
+# boxwood: the white pieces, a warm ivory
+box_0    = "#5d5850"
+box_1    = "#8f8574"
+box_2    = "#bcae93"
+box_3    = "#ddd1b6"
+box_4    = "#f3ead6"
+box_5    = "#fffaf0"
+# ebony: the black pieces, near-black wood with a cool sheen
+ebony_0  = "#151413"
+ebony_1  = "#27241f"
+ebony_2  = "#3d3831"
+ebony_3  = "#5c554b"
+ebony_4  = "#8a8173"
+# brass: crowns, collars, the felt's trim
+brass_0  = "#4e3a14"
+brass_1  = "#8e6a24"
+brass_2  = "#c8a45d"
+brass_3  = "#e8c987"
+brass_4  = "#fff1c9"
+# the felt board
+felt_0   = "#1f3a2e"
+felt_1   = "#335744"
+felt_2   = "#4f7360"
+felt_3   = "#7a9682"
+felt_4   = "#a3b4a0"
+felt_5   = "#c6d2c1"
+
+[materials]
+box   = ["box_0", "box_1", "box_2", "box_3", "box_4", "box_5"]
+ebony = ["ebony_0", "ebony_1", "ebony_2", "ebony_3", "ebony_4"]
+brass = ["brass_0", "brass_1", "brass_2", "brass_3", "brass_4"]
+felt  = ["felt_0", "felt_1", "felt_2", "felt_3", "felt_4", "felt_5"]
+
+[painted]
+backdrop = "felt_2"
+fog = "felt_4"
+glow = ["brass_4"]
+grain = 0.006
+
+[painted.outline]
+color = "ink"
+width = [1.6, 2.6]
+taper = 0.7
+wobble = 0.0
+inner = 0.45
+

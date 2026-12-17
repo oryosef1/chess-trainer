@@ -1,0 +1,42 @@
+# ct-metal: polished chrome against polished gold, each trimmed in the other; mirror metal shown as
+# hard bands of reflection (five steps), a white glint stripe. The board: deep red velvet.
+name = "ct-metal"
+mode = "painted"
+light = "top-left"
+
+[colors]
+ink       = "#0c0d10"
+chrome_0  = "#1c1f25"
+chrome_1  = "#3d434d"
+chrome_2  = "#79818e"
+chrome_3  = "#b9c0cb"
+chrome_4  = "#e9edf2"
+chrome_5  = "#ffffff"
+gold_0    = "#3d2603"
+gold_1    = "#7a4f0c"
+gold_2    = "#b9801c"
+gold_3    = "#e5b347"
+gold_4    = "#fbe39a"
+gold_5    = "#fff8de"
+velvet_0  = "#2a0711"
+velvet_1  = "#3f0d1b"
+velvet_2  = "#571527"
+velvet_3  = "#6e1f33"
+
+[materials]
+chrome = ["chrome_0", "chrome_1", "chrome_2", "chrome_3", "chrome_4", "chrome_5"]
+gold   = ["gold_0", "gold_1", "gold_2", "gold_3", "gold_4", "gold_5"]
+velvet = ["velvet_0", "velvet_1", "velvet_2", "velvet_3"]
+
+[painted]
+backdrop = "velvet_1"
+fog = "velvet_3"
+glow = ["chrome_5", "gold_5"]
+grain = 0.0
+
+[painted.outline]
+color = "ink"
+width = [1.6, 2.2]
+taper = 0.8
+wobble = 0.0
+inner = 0.45

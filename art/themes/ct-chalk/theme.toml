@@ -1,0 +1,36 @@
+# ct-chalk: chalk on slate. White chalk and pastel pink chalk, grainy fills where the slate shows
+# through, a wobbling chalk line. The board: two slates with chalk dust.
+name = "ct-chalk"
+mode = "painted"
+light = "top-left"
+
+[colors]
+ink      = "#141a18"
+slate_0  = "#1f2725"
+slate_1  = "#2b3532"
+slate_2  = "#3a4743"
+slate_3  = "#4d5c57"
+chalk_0  = "#9aa39f"
+chalk_1  = "#d3d8d4"
+chalk_2  = "#f4f6f2"
+pink_0   = "#b5717f"
+pink_1   = "#e2a0ad"
+pink_2   = "#f7c9d2"
+
+[materials]
+slate = ["slate_0", "slate_1", "slate_2", "slate_3"]
+chalk = ["chalk_0", "chalk_1", "chalk_2"]
+pink  = ["pink_0", "pink_1", "pink_2"]
+
+[painted]
+backdrop = "slate_1"
+fog = "slate_3"
+glow = ["chalk_2"]
+grain = 0.0
+
+[painted.outline]
+color = "chalk_2"
+width = [2.0, 3.2]
+taper = 0.6
+wobble = 0.14
+inner = 0.6

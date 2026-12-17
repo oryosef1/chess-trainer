@@ -1,0 +1,10 @@
+name = "chess-ocean"
+pitch = "Ocean: iridescent pearl pieces against deep-sea pieces with glowing dots, on rippling water."
+genre = "board-game"
+camera = "top-down"
+resolution = [1920, 1080]
+ppu = 100
+theme = "ct-ocean"
+unity_project = "~/ct-wt/art/art/out-unused"
+references = []
+bar = []

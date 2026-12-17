@@ -1,0 +1,186 @@
+[
+ {
+  "id": "club",
+  "name": "Club Night",
+  "board": true,
+  "light": "#a6b7a3",
+  "dark": "#4b6f5c",
+  "pixel": false
+ },
+ {
+  "id": "arcade",
+  "name": "Arcade",
+  "board": true,
+  "light": "#e8edff",
+  "dark": "#a2b3ef",
+  "pixel": false
+ },
+ {
+  "id": "study",
+  "name": "Study",
+  "board": false,
+  "light": "#e4e7eb",
+  "dark": "#a7b1bc",
+  "pixel": false
+ },
+ {
+  "id": "neon",
+  "name": "Neon",
+  "board": true,
+  "light": "#1b1840",
+  "dark": "#0e0c1e",
+  "pixel": false
+ },
+ {
+  "id": "marble",
+  "name": "Marble",
+  "board": true,
+  "light": "#e9e7e2",
+  "dark": "#1e4637",
+  "pixel": false
+ },
+ {
+  "id": "lava",
+  "name": "Lava",
+  "board": true,
+  "light": "#332724",
+  "dark": "#140e0d",
+  "pixel": false
+ },
+ {
+  "id": "metal",
+  "name": "Gold & Silver",
+  "board": true,
+  "light": "#681c30",
+  "dark": "#3b0c19",
+  "pixel": false
+ },
+ {
+  "id": "ice",
+  "name": "Ice",
+  "board": true,
+  "light": "#dff4fc",
+  "dark": "#7caec8",
+  "pixel": false
+ },
+ {
+  "id": "glass",
+  "name": "Glass",
+  "board": true,
+  "light": "#d9d1c2",
+  "dark": "#958b7d",
+  "pixel": false
+ },
+ {
+  "id": "candy",
+  "name": "Candy",
+  "board": true,
+  "light": "#ffdbe8",
+  "dark": "#60c7a9",
+  "pixel": false
+ },
+ {
+  "id": "pixel",
+  "name": "Pixel",
+  "board": true,
+  "light": "#e7c49a",
+  "dark": "#8e593c",
+  "pixel": true
+ },
+ {
+  "id": "gameboy",
+  "name": "Game Boy",
+  "board": true,
+  "light": "#c4d36a",
+  "dark": "#8bac0f",
+  "pixel": true
+ },
+ {
+  "id": "blueprint",
+  "name": "Blueprint",
+  "board": true,
+  "light": "#4886c7",
+  "dark": "#2a5e96",
+  "pixel": false
+ },
+ {
+  "id": "chalk",
+  "name": "Chalkboard",
+  "board": true,
+  "light": "#505f5a",
+  "dark": "#2b3532",
+  "pixel": false
+ },
+ {
+  "id": "comic",
+  "name": "Comic",
+  "board": true,
+  "light": "#fef4d2",
+  "dark": "#55c0ee",
+  "pixel": false
+ },
+ {
+  "id": "bauhaus",
+  "name": "Bauhaus",
+  "board": true,
+  "light": "#ebe3cd",
+  "dark": "#cfc5ab",
+  "pixel": false
+ },
+ {
+  "id": "jade",
+  "name": "Jade & Coral",
+  "board": true,
+  "light": "#f4ebd6",
+  "dark": "#2b3961",
+  "pixel": false
+ },
+ {
+  "id": "steam",
+  "name": "Steampunk",
+  "board": true,
+  "light": "#5c6368",
+  "dark": "#2a2e31",
+  "pixel": false
+ },
+ {
+  "id": "space",
+  "name": "Space",
+  "board": true,
+  "light": "#241d59",
+  "dark": "#080716",
+  "pixel": false
+ },
+ {
+  "id": "ink",
+  "name": "Ink Wash",
+  "board": true,
+  "light": "#ede5d3",
+  "dark": "#c3bdaf",
+  "pixel": false
+ },
+ {
+  "id": "cyber",
+  "name": "Cyber",
+  "board": true,
+  "light": "#124027",
+  "dark": "#092416",
+  "pixel": false
+ },
+ {
+  "id": "spooky",
+  "name": "Halloween",
+  "board": true,
+  "light": "#312748",
+  "dark": "#130c1d",
+  "pixel": false
+ },
+ {
+  "id": "ocean",
+  "name": "Ocean",
+  "board": true,
+  "light": "#85d5e2",
+  "dark": "#3fa0bd",
+  "pixel": false
+ }
+]

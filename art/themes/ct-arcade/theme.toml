@@ -1,0 +1,46 @@
+# ct-arcade: Arcade, training as a game. Chunky vinyl-toy Staunton pieces: snow white and navy,
+# gold on the royals, two-step cel shading with a hard gloss stripe, a thick round navy contour.
+# Bright, friendly and loud enough to feel like a level, still a set you can play on for hours.
+name = "ct-arcade"
+mode = "painted"
+light = "top-left"
+
+[colors]
+ink     = "#151c2b"
+snow_0  = "#7d8cab"
+snow_1  = "#aebbd4"
+snow_2  = "#d9e1ef"
+snow_3  = "#f3f6fb"
+snow_4  = "#ffffff"
+navy_0  = "#1d2337"
+navy_1  = "#2b3452"
+navy_2  = "#3c4870"
+navy_3  = "#56679a"
+navy_4  = "#8d9dd2"
+gold_0  = "#8a5200"
+gold_1  = "#d08f00"
+gold_2  = "#ffc200"
+gold_3  = "#ffe27a"
+sky_0   = "#7d8fd6"
+sky_1   = "#a2b3ef"
+sky_2   = "#c9d3f7"
+sky_3   = "#e8edff"
+
+[materials]
+snow = ["snow_0", "snow_1", "snow_2", "snow_3", "snow_4"]
+navy = ["navy_0", "navy_1", "navy_2", "navy_3", "navy_4"]
+gold = ["gold_0", "gold_1", "gold_2", "gold_3"]
+sky  = ["sky_0", "sky_1", "sky_2", "sky_3"]
+
+[painted]
+backdrop = "sky_1"
+fog = "sky_3"
+glow = ["gold_3"]
+grain = 0.0
+
+[painted.outline]
+color = "ink"
+width = [3.6, 4.4]
+taper = 0.9
+wobble = 0.0
+inner = 0.55

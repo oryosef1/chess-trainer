@@ -1,0 +1,10 @@
+name = "chess-bauhaus"
+pitch = "Bauhaus: pieces built from circles, triangles and squares in primary colours with a thick black line, on a flat board."
+genre = "board-game"
+camera = "top-down"
+resolution = [1920, 1080]
+ppu = 100
+theme = "ct-bauhaus"
+unity_project = "~/ct-wt/art/art/out-unused"
+references = []
+bar = []

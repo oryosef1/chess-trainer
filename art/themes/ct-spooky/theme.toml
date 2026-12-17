@@ -1,0 +1,42 @@
+# ct-spooky: Halloween. White is a glowing carved pumpkin (ribbed orange, a green stem trim), Black
+# is witch black with a ghost-green glow. The board: dark violet and black with cobwebs.
+name = "ct-spooky"
+mode = "painted"
+light = "top-left"
+
+[colors]
+ink      = "#0b0610"
+pump_0   = "#6e2a00"
+pump_1   = "#b84d00"
+pump_2   = "#f07a12"
+pump_3   = "#ffab4a"
+pump_4   = "#ffd89a"
+stem_0   = "#2c4a12"
+stem_1   = "#5c8a26"
+witch_0  = "#0d0914"
+witch_1  = "#1b1426"
+witch_2  = "#2d2240"
+witch_3  = "#463661"
+ghost    = "#9dff9a"
+night_0  = "#120c1c"
+night_1  = "#22183a"
+web      = "#d9d4e6"
+
+[materials]
+pump  = ["pump_0", "pump_1", "pump_2", "pump_3", "pump_4"]
+stem  = ["stem_0", "stem_1"]
+witch = ["witch_0", "witch_1", "witch_2", "witch_3"]
+night = ["night_0", "night_1"]
+
+[painted]
+backdrop = "night_1"
+fog = "witch_3"
+glow = ["ghost", "pump_3", "pump_4"]
+grain = 0.0
+
+[painted.outline]
+color = "ink"
+width = [2.0, 2.6]
+taper = 0.8
+wobble = 0.05
+inner = 0.5

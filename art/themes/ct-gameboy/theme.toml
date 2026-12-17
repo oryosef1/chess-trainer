@@ -1,0 +1,27 @@
+# ct-gameboy: the 1989 handheld's four greens and nothing else. Drawn smooth here in hard steps with a
+# heavy contour, cut to a 32 px grid on these four colours at export (art/export_app.py PIXEL).
+name = "ct-gameboy"
+mode = "painted"
+light = "top-left"
+
+[colors]
+ink   = "#0f380f"
+gb_1  = "#306230"
+gb_2  = "#8bac0f"
+gb_3  = "#c4d36a"
+
+[materials]
+gb = ["ink", "gb_1", "gb_2", "gb_3"]
+
+[painted]
+backdrop = "gb_2"
+fog = "gb_3"
+glow = ["gb_3"]
+grain = 0.0
+
+[painted.outline]
+color = "ink"
+width = [7.0, 7.0]
+taper = 1.0
+wobble = 0.0
+inner = 0.6

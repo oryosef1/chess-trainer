@@ -1,0 +1,31 @@
+"""Candy pieces: vanilla cream with rainbow sprinkles against glossy cherry with white sprinkles;
+a dark berry contour and a big soft gloss. Shared geometry (art/shared/_chess.py)."""
+from lib import asset
+from lib.paint import Flat, Path
+
+from _chess import Style
+
+RAINBOW = ["spr_b", "spr_y", "spr_g", "spr_p", "cherry_2"]
+
+
+def sprinkles(c, body, parts, outline, color, rng):
+    x0, y0, x1, y1 = outline.bounds
+    n = int((x1 - x0) * (y1 - y0) / 330)
+    for _ in range(n):
+        x, y = rng.uniform(x0, x1), rng.uniform(y0, y1)
+        rod = Path.rect(x - 5, y - 1.6, x + 5, y + 1.6, radius=1.6).rotated(float(rng.uniform(0, 180)), (x, y))
+        col = RAINBOW[int(rng.integers(len(RAINBOW)))] if color == "w" else ("van_3" if rng.random() < 0.7 else "spr_y")
+        body.fill(rod.intersect(outline), Flat(col))
+
+
+CANDY = Style(
+    body={"w": ("van", 0.1, 1.0), "b": ("cherry", 0.05, 0.85)},
+    shine="gloss", shine_col={"van": "van_3", "cherry": "cherry_4"},
+    extras=sprinkles,
+    sx=1.3, sy=0.96, knight_sx=1.06,
+    eye="cartoon", eye_white="van_3",
+)
+
+for col in "wb":
+    for piece in "kqrbnp":
+        asset(f"{col}{piece}")(lambda ctx, col=col, piece=piece: CANDY.render(ctx, piece, col))

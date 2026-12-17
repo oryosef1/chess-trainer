@@ -1,0 +1,41 @@
+# ct-lava: fire against stone. White is molten magma breaking through a dark crust and glowing; Black
+# is obsidian, glassy, split by cracks of light. The board is basalt seamed with lava.
+name = "ct-lava"
+mode = "painted"
+light = "top-left"
+
+[colors]
+ink      = "#0a0605"
+obs_0    = "#070505"
+obs_1    = "#141010"
+obs_2    = "#231b1a"
+obs_3    = "#3a2e2c"
+obs_4    = "#5e4a45"
+magma_0  = "#5a0e04"
+magma_1  = "#b3260a"
+magma_2  = "#f05a14"
+magma_3  = "#ff9a2e"
+magma_4  = "#ffd86b"
+magma_5  = "#fff4c2"
+bas_0    = "#120d0c"
+bas_1    = "#1f1715"
+bas_2    = "#2f2421"
+bas_3    = "#43342f"
+
+[materials]
+obs   = ["obs_0", "obs_1", "obs_2", "obs_3", "obs_4"]
+magma = ["magma_0", "magma_1", "magma_2", "magma_3", "magma_4", "magma_5"]
+bas   = ["bas_0", "bas_1", "bas_2", "bas_3"]
+
+[painted]
+backdrop = "bas_1"
+fog = "bas_3"
+glow = ["magma_2", "magma_3", "magma_4"]
+grain = 0.006
+
+[painted.outline]
+color = "ink"
+width = [1.8, 2.4]
+taper = 0.8
+wobble = 0.0
+inner = 0.45

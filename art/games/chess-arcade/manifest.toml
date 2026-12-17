@@ -1,0 +1,132 @@
+# Club Night pieces: 12 sprites (w/b x k q r b n p), 256 x 256, the piece standing on the bottom edge,
+# centred. Delivered as PNG into the app's piece sprite. Heroes: the king and the knight, both colours.
+
+[[asset]]
+id = "wk"
+type = "sprite"
+batch = "heroes"
+source = "src/pieces.py"
+unity_path = "Assets/pieces/arcade/wk.png"
+size = [256, 256]
+pivot = [0.5, 0.0]
+notes = "White king: the tallest piece, a brass cross; must read as king beside the queen at 48 px."
+
+[[asset]]
+id = "bk"
+type = "sprite"
+batch = "heroes"
+source = "src/pieces.py"
+unity_path = "Assets/pieces/arcade/bk.png"
+size = [256, 256]
+pivot = [0.5, 0.0]
+notes = "Black king: ebony, the same brass cross."
+
+[[asset]]
+id = "wn"
+type = "sprite"
+batch = "heroes"
+source = "src/pieces.py"
+unity_path = "Assets/pieces/arcade/wn.png"
+size = [256, 256]
+pivot = [0.5, 0.0]
+notes = "White knight: a carved horse head facing left, mane and ear break the outline."
+
+[[asset]]
+id = "bn"
+type = "sprite"
+batch = "heroes"
+source = "src/pieces.py"
+unity_path = "Assets/pieces/arcade/bn.png"
+size = [256, 256]
+pivot = [0.5, 0.0]
+notes = "Black knight."
+
+[[asset]]
+id = "wp"
+type = "sprite"
+batch = "heroes"
+source = "src/pieces.py"
+unity_path = "Assets/pieces/arcade/wp.png"
+size = [256, 256]
+pivot = [0.5, 0.0]
+notes = "White pawn: the smallest, a ball on a turned stem."
+
+[[asset]]
+id = "bp"
+type = "sprite"
+batch = "heroes"
+source = "src/pieces.py"
+unity_path = "Assets/pieces/arcade/bp.png"
+size = [256, 256]
+pivot = [0.5, 0.0]
+notes = "Black pawn."
+
+[[asset]]
+id = "wq"
+type = "sprite"
+batch = "heroes"
+source = "src/pieces.py"
+unity_path = "Assets/pieces/arcade/wq.png"
+size = [256, 256]
+pivot = [0.5, 0.0]
+notes = "White queen: the coronet of five brass balls and a brass finial; shorter than the king."
+
+[[asset]]
+id = "bq"
+type = "sprite"
+batch = "heroes"
+source = "src/pieces.py"
+unity_path = "Assets/pieces/arcade/bq.png"
+size = [256, 256]
+pivot = [0.5, 0.0]
+notes = "Black queen: the coronet of five brass balls and a brass finial; shorter than the king."
+
+[[asset]]
+id = "wb"
+type = "sprite"
+batch = "heroes"
+source = "src/pieces.py"
+unity_path = "Assets/pieces/arcade/wb.png"
+size = [256, 256]
+pivot = [0.5, 0.0]
+notes = "White bishop: a mitre with the diagonal cut and a brass finial."
+
+[[asset]]
+id = "bb"
+type = "sprite"
+batch = "heroes"
+source = "src/pieces.py"
+unity_path = "Assets/pieces/arcade/bb.png"
+size = [256, 256]
+pivot = [0.5, 0.0]
+notes = "Black bishop: a mitre with the diagonal cut and a brass finial."
+
+[[asset]]
+id = "wr"
+type = "sprite"
+batch = "heroes"
+source = "src/pieces.py"
+unity_path = "Assets/pieces/arcade/wr.png"
+size = [256, 256]
+pivot = [0.5, 0.0]
+notes = "White rook: a tower with three merlons, the shortest major piece."
+
+[[asset]]
+id = "br"
+type = "sprite"
+batch = "heroes"
+source = "src/pieces.py"
+unity_path = "Assets/pieces/arcade/br.png"
+size = [256, 256]
+pivot = [0.5, 0.0]
+notes = "Black rook: a tower with three merlons, the shortest major piece."
+
+[[asset]]
+id = "board"
+type = "sprite"
+batch = "heroes"
+source = "src/board.py"
+unity_path = "Assets/boards/arcade.png"
+size = [1024, 1024]
+pivot = [0.5, 0.0]
+notes = "The board: 8 x 8 squares of 128 px, a1 dark at the bottom left. Pieces and the app's highlights draw over it."
