@@ -42,6 +42,12 @@ club, arcade, study, or Classic for the Classic look), `classic` (the old pieces
 under transparent squares and restyles the boards on screen when the set or the look changes (`assetsCache: false`). `sw.js` caches sprites and boards when first used in
 `ART` (kept across versions): bump `ART` when the art is re-exported. `e2e/art.mjs` tests it.
 
+Set skins: with "Match the app to the set" on (`PREF.setSkin`, default on; Settings under Board and pieces) and one of the 20 extra sets chosen, `<html data-skin=<id>>`
+(the head script for the first paint, `applyPrefs` on a change) gives the whole app that set's colours over the look (`css/set-skins.css`, one hand-written block
+per set in plain hex, plus the looks' private colours mapped to it), the set's mode (`data-theme`; Settings -> Colours says "Set by <set>") and a display font for
+page titles, Today's headline and big numbers (`#skinfont`, a Google Fonts family with Hebrew). `SKINS` in `js/looks.js` holds each set's mode, boot colour and
+font; `tests/skins.test.mjs` checks every skin against the looks' contrast rules and the head script against `SKINS`; `e2e/skins.mjs` tests it (shots `skin-<id>-*`).
+
 ## Tests
 
     npm install                                  # playwright 1.64.1 (Chromium comes from ~/Library/Caches/ms-playwright, or: npx playwright install chromium)
