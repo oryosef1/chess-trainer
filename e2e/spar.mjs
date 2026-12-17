@@ -238,7 +238,13 @@ export async function spar({ url, browser }) {
       learned.splice(0, learned.length, ...s.learned);
       if (s.spar && s.learned.length === 4) break;
       // his move first (an answered question keeps its Continue on screen while the board waits); then the learn flow's buttons, clicked in the page
-      if (s.input) { const ply = plyOf(s.fen), san = nc3[ply]; if (san) { await playUci(page, uciOf(new Chess(s.fen).move(san))); await sleep(page, 450); continue; } }
+      if (s.input && s.fen.split(' ')[1] === 'b') { // only on his own turn, once the board has settled (the flow plays White's moves by itself)
+        await sleep(page, 300);
+        // from memory, the start of the line plays itself up to its first new move of his (piece(): newFirst), while the board can still take input
+        const again = await page.evaluate(() => { const t = document.querySelector('.topbar .tt b')?.textContent, P = window.__ct.TREES.dragon.P.find(p => p.name === t); let nf = P ? P.from : 0; while (P && nf % 2 !== 1) nf++; return { input: !!(window.__tb && window.__tb.inputOn), fen: window.__tb && window.__tb.fen(), memory: /memory/i.test(document.querySelector('#phase')?.textContent || ''), nf }; });
+        const ply = plyOf(s.fen), san = nc3[ply];
+        if (again.input && again.fen === s.fen && san && (!again.memory || ply >= again.nf)) { await playUci(page, uciOf(new Chess(s.fen).move(san))); await sleep(page, 450); continue; }
+      }
       const btn = await page.evaluate(() => {
         const qn = document.querySelector('#qnext'); if (qn) { qn.click(); qn.remove(); return 'qnext'; } // (it stays on screen after its click)
         const q = [...document.querySelectorAll('#qopts button:not([disabled])')]; if (q.length) { q[0].click(); return 'qopt'; }
