@@ -298,7 +298,18 @@ class Style:
                 body.fill(m, Flat(self.eye_white if kind == "eye" and self.eye == "light" else (line_col or "ink")))
         if self.extras:
             self.extras(c, body, parts, outline, color, rng_for(piece, color))
-        if self.ink_lines:
+        if self.ink_lines and self.opacity < 1.0:
+            # a see-through body would fade its own ink (ink recolours the layer's pixels): the lines go
+            # on a layer of their own, at full strength
+            lines = c.layer("lines")
+            lines.stroke(outline, 2.6, line_col or "ink")
+            if self.seams:
+                for s_ in g.seams:
+                    lines.stroke(xf(s_), 1.3, line_col or "ink")
+            for p_, _, _ in parts:
+                if self.inner:
+                    lines.stroke(p_, 1.2, line_col or "ink")
+        elif self.ink_lines:
             body.ink(outline, color=line_col)
         if self.glow.get(color):
             gname, gw, _ = self.glow[color]

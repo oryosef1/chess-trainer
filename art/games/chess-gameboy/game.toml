@@ -1,0 +1,10 @@
+name = "chess-gameboy"
+pitch = "Game Boy: the 1989 handheld's four greens, pixel pieces on a pixel board."
+genre = "board-game"
+camera = "top-down"
+resolution = [1920, 1080]
+ppu = 100
+theme = "ct-gameboy"
+unity_project = "~/ct-wt/art/art/out-unused"
+references = []
+bar = []

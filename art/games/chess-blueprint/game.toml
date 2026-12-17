@@ -1,0 +1,10 @@
+name = "chess-blueprint"
+pitch = "Blueprint: technical drawings, White hollow and Black filled, white lines on a gridded blueprint."
+genre = "board-game"
+camera = "top-down"
+resolution = [1920, 1080]
+ppu = 100
+theme = "ct-blueprint"
+unity_project = "~/ct-wt/art/art/out-unused"
+references = []
+bar = []

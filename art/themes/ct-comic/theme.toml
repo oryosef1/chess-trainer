@@ -1,0 +1,43 @@
+# ct-comic: pop art. Flat two-step fills, a thick black ink, halftone dots in the shade. Yellow (White)
+# against blue (Black), red trim. The board: cream and cyan squares printed in dots.
+name = "ct-comic"
+mode = "painted"
+light = "top-left"
+
+[colors]
+ink      = "#101010"
+yel_0    = "#d98a00"
+yel_1    = "#ffc21a"
+yel_2    = "#ffe45c"
+yel_3    = "#fff6c4"
+blue_0   = "#0d1f6e"
+blue_1   = "#1d3fbf"
+blue_2   = "#3d6cf0"
+blue_3   = "#8fb0ff"
+red_0    = "#8a0f14"
+red_1    = "#d62828"
+red_2    = "#ff6b5e"
+cream_0  = "#f2e3b3"
+cream_1  = "#fff6d5"
+cyan_0   = "#2d9fd4"
+cyan_1   = "#59c3f0"
+
+[materials]
+yel   = ["yel_0", "yel_1", "yel_2", "yel_3"]
+blue  = ["blue_0", "blue_1", "blue_2", "blue_3"]
+red   = ["red_0", "red_1", "red_2"]
+cream = ["cream_0", "cream_1"]
+cyan  = ["cyan_0", "cyan_1"]
+
+[painted]
+backdrop = "cream_1"
+fog = "yel_3"
+glow = ["yel_3"]
+grain = 0.0
+
+[painted.outline]
+color = "ink"
+width = [4.6, 5.4]
+taper = 0.9
+wobble = 0.0
+inner = 0.5

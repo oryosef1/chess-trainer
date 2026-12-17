@@ -7,7 +7,7 @@ from pathlib import Path
 import numpy as np
 from PIL import Image
 
-PIXEL = {"pixel": 32, "gameboy": 32}        # set id -> grid of a 256 px piece (the board: grid * 4)
+PIXEL = {"pixel": 32, "gameboy": 28}        # set id -> grid of a 256 px piece (the board: grid * 4)
 
 
 def palette(theme_dir: Path) -> np.ndarray:
