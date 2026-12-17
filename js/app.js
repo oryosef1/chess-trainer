@@ -709,8 +709,11 @@ const fpKind = g => FP.statusOf(S.meta.fp, g.opp);             // 'cheat' | 'clo
 const fpBadge = g => (fpKind(g) === 'cheat' ? `<span class="fpbadge">${esc(FP.T.badge)}</span>` : '');
 const resCls = (g, r) => `res ${r}${voidRes(g) ? ' void' : ''}`;
 const scoreG = g => S.cls[g.id].score;
-const FPS = { running: null, again: false, state: { last: 0 }, asked: 0, stopped: null };
-const fpGap = () => { const m = store.storageMode() !== 'db' && /[?&]fpgap=(\d+)/.exec(location.search); return m ? +m[1] : FP.GAP_MS; }; // (?fpgap: the e2e's shorter gap, memory mode only)
+const FPS = { running: null, again: false, state: { last: 0 }, asked: 0, stopped: null, fails: 0, timer: null };
+const devMs = (k, dflt) => { const m = store.storageMode() !== 'db' && new RegExp(`[?&]${k}=(\\d+)`).exec(location.search); return m ? +m[1] : dflt; };
+const fpGap = () => devMs('fpgap', FP.GAP_MS);              // (?fpgap, ?fpbackoff: the e2e's shorter waits, memory mode only)
+// the never-asked accounts asked today (FP.FIRST_CAP a day), kept with the cache
+const fpDay = () => { const d = localDate(), x = S.meta.fpDay; return x && x.d === d ? x : (S.meta.fpDay = { d, n: 0 }); };
 // One pass over the accounts due (FP.toCheck), one request at a time; again when asked while running (a new game, a loaded backup). Offline: silent.
 function fpKick() {
   if (!fpOn() || !USER || S.loadError || !store.canSave()) return;
@@ -719,19 +722,22 @@ function fpKick() {
     try {
       do {
         FPS.again = false;
-        const cache = (S.meta.fp ||= {}), names = FP.toCheck(S.games, cache);
+        const cache = (S.meta.fp ||= {}), names = FP.capFirst(FP.toCheck(S.games, cache), cache, FP.FIRST_CAP - fpDay().n);
         if (!names.length) break;
         let n = 0;
         const r = await FP.runPass(names, { cache, headers: FP.headersFor(), gap: fpGap(), state: FPS.state, stop: () => S.meta.fp !== cache || !fpOn(),
+          onAsk: (k, first) => { if (first) fpDay().n++; },
           onResult: (k, e, prev) => {
-            n++; FPS.asked++;
+            n++; FPS.asked++; FPS.fails = 0;
             const found = FP.kindOf(e.s) === 'cheat' && FP.kindOf(prev && prev.s) !== 'cheat';
             if (found || n % 10 === 0) saveMeta();
             if (found) fpFound();
           } });
         FPS.stopped = r.stopped;
-        if (n) saveMeta();
+        saveMeta();
         if (r.stopped === 'offline') break;
+        // a 429 or a server error: wait (1, 2, 4, 8, then 10 minutes) and go on in this session
+        if (r.stopped === 'busy') { FPS.fails++; clearTimeout(FPS.timer); FPS.timer = setTimeout(() => { FPS.timer = null; fpKick(); }, FP.backoffMs(FPS.fails, devMs('fpbackoff', FP.BACKOFF_MS))); break; }
       } while (FPS.again);
     } catch (e) { /* a status check never bothers him */ }
     finally { FPS.running = null; }
@@ -2753,13 +2759,15 @@ function openingPanel(el, { moves, startFen, color, exclude = null, fen, leftCol
     seenWaiter = () => { if (el.isConnected) openingPanel(el, { moves, startFen, color, exclude, fen, leftColor }); };
     if (!seenWarm.run) { seenWarm.run = true; const n = S.games.length; warmSeen(S.games, () => { seenWarm = { n, run: false }; const w = seenWaiter; seenWaiter = null; if (w) w(); }); }
   }
-  const gs = resGames(exclude ? S.games.filter(g => g.id !== exclude) : S.games); // a results line: a game against an account closed for cheating is left out
+  const gs = exclude ? S.games.filter(g => g.id !== exclude) : S.games;
   const sc = g => { const x = S.cls[g.id] && S.cls[g.id].score; return x === 1 ? 'win' : x === 0 ? 'loss' : 'draw'; };
-  const seen = cur > 0 && seenWarm.n === S.games.length ? seenIn(gs, fen, sc) : null;
+  // the games that reached it are all listed (one against an account closed for cheating with its badge); the wins, draws and losses count the rest
+  const seenAll = cur > 0 && seenWarm.n === S.games.length ? seenIn(gs, fen, sc) : null, seenR = seenAll ? seenIn(resGames(gs), fen, sc) : null;
+  const seen = seenAll && { ...seenR, n: seenAll.n, ids: seenAll.ids };
   if (seen && seen.n >= 2) {
     const open = el._seen === fen;
     h += `<p><button type="button" class="opnseen" id="opn-seen" aria-expanded="${open}"><span>You reached this position in</span> <span>${seen.n}</span> <span>games:</span> <span>${seen.w}</span> <span>${seen.w === 1 ? 'win' : 'wins'}</span>, <span>${seen.d}</span> <span>${seen.d === 1 ? 'draw' : 'draws'}</span>, <span>${seen.l}</span> <span>${seen.l === 1 ? 'loss' : 'losses'}</span></button></p>`;
-    if (open) h += `<div class="list opnlist">${seen.ids.slice(0, 20).map(id => { const g = S.byId[id]; return `<a class="item" href="#game-${g.rid}"><span class="res ${sc(g)}">${wld(sc(g))}</span><span><b data-notr>${esc(g.opp)}</b> <small data-notr>${esc(shortDateL(g.end * 1000))}</small></span></a>`; }).join('')}</div>`;
+    if (open) h += `<div class="list opnlist">${seen.ids.slice(0, 20).map(id => { const g = S.byId[id]; return `<a class="item" href="#game-${g.rid}"><span class="${resCls(g, sc(g))}">${wld(sc(g))}</span><span><b data-notr>${esc(g.opp)}</b> <small data-notr>${esc(shortDateL(g.end * 1000))}</small>${fpBadge(g) ? `<br>${fpBadge(g)}` : ''}</span></a>`; }).join('')}</div>`;
   }
   el.innerHTML = `<div class="opn helpbox" id="opening-panel">${h}</div>`;
   const b = el.querySelector('#opn-seen'); if (b) b.onclick = () => { el._seen = el._seen === fen ? null : fen; openingPanel(el, { moves, startFen, color, exclude, fen, leftColor }); };
@@ -3456,7 +3464,7 @@ function vConvert() {
     <section class="hero" style="margin-top:8px"><h2>${esc(CT.convertHero)}</h2><p>${esc(CT.convertText)}</p>
     ${list.find(x => !won.has(x.id)) ? '<button type="button" id="go">Play the next one</button>' : ''}</section>
     <section class="card"><h2>How to convert</h2><p class="note">Trade pieces, not pawns. Take away his counterplay before you grab more. Bring every piece in, then push. Before each move: what are his checks, captures and threats?</p></section>
-    <section class="card"><h2>Your positions</h2><div class="list">${list.map((x, k) => `<button type="button" class="item" data-k="${k}"><span><b>${esc(x.g.opp)}</b>, ${shortDate(x.g.end * 1000)}<br><small>You were +${(x.cp / 100).toFixed(1)} on move ${Math.floor(x.ply / 2) + 1}. ${x.lost ? (S.cls[x.g.id].score === 0 ? 'You lost.' : 'It ended in a draw.') : 'You won, but it nearly slipped.'}</small></span><span class="tag ${won.has(x.id) ? 'win' : ''}">${won.has(x.id) ? 'Won' : 'Play'}</span></button>`).join('')}</div></section>`;
+    <section class="card"><h2>Your positions</h2><div class="list">${list.map((x, k) => `<button type="button" class="item" data-k="${k}"><span><b>${esc(x.g.opp)}</b>, ${shortDate(x.g.end * 1000)}<br><small>You were +${(x.cp / 100).toFixed(1)} on move ${Math.floor(x.ply / 2) + 1}. ${x.lost ? (S.cls[x.g.id].score === 0 ? 'You lost.' : 'It ended in a draw.') : 'You won, but it nearly slipped.'}</small>${fpBadge(x.g) ? `<br>${fpBadge(x.g)}` : ''}</span><span class="tag ${won.has(x.id) ? 'win' : ''}">${won.has(x.id) ? 'Won' : 'Play'}</span></button>`).join('')}</div></section>`;
   const play = x => convertPlay(x);
   if ($('#go')) $('#go').onclick = () => play(list.find(x => !won.has(x.id)));
   for (const b of view.querySelectorAll('[data-k]')) b.onclick = () => play(list[+b.dataset.k]);
@@ -6561,7 +6569,7 @@ const lerp = (x, pts) => { if (x <= pts[0][0]) return pts[0][1]; for (let i = 1;
 const winForElo = e => Math.round(lerp(e, WIN_ELO));
 const eloForWin = w => lerp(-w, WIN_ELO.map(([e, x]) => [-x, e]));
 // your own level: the middle of your recent game ratings, else what you said at setup
-const myLevel = () => { const e = S.games.slice(0, 30).map(g => g.myElo).filter(Boolean).sort((a, b) => a - b); return e.length ? e[e.length >> 1] : S.meta.selfRating || null; };
+const myLevel = () => { const e = resGames(S.games).slice(0, 30).map(g => g.myElo).filter(Boolean).sort((a, b) => a - b); return e.length ? e[e.length >> 1] : S.meta.selfRating || null; };
 // the coach starts a little above your level, then moves with your results
 const coachWindow = () => S.meta.coachWindow ?? (myLevel() ? winForElo(myLevel() + 100) : 60);
 const coachStrength = () => { const w = coachWindow(); return w <= 3 ? 'near full strength' : `about ${Math.round(eloForWin(w) / 50) * 50}`; };
@@ -7367,7 +7375,7 @@ function bestTrophies(n) {
 function vTrophies() {
   const ts = bestTrophies(24);
   view.innerHTML = `${topbar('Trophy wall', { sub: 'Only-moves you found in real games', close: 'me' })}
-    <div class="trophies" style="margin-top:12px">${ts.map((t, i) => `<a href="#game-${t.g.rid}" style="text-decoration:none;color:inherit"><div class="mini" id="t${i}"></div><small><b>${esc(t.san)}</b> vs ${esc(t.g.opp)}, ${shortDate(t.g.end * 1000)}</small></a>`).join('')}</div>`;
+    <div class="trophies" style="margin-top:12px">${ts.map((t, i) => `<a href="#game-${t.g.rid}" style="text-decoration:none;color:inherit"><div class="mini" id="t${i}"></div><small><b>${esc(t.san)}</b> vs ${esc(t.g.opp)}, ${shortDate(t.g.end * 1000)}</small>${fpBadge(t.g) ? `<br>${fpBadge(t.g)}` : ''}</a>`).join('')}</div>`;
   const boards = ts.map((t, i) => { const b = new Board($('#t' + i), { fen: t.fen, orientation: t.g.color, coords: false }); b.arrow(t.g.uci[t.ply]); return b; });
   board = { destroy: () => boards.forEach(b => b.destroy()) };
 }
@@ -7385,7 +7393,7 @@ function ratingCard() {
 function weeksCard() {
   const wk = t => weekOf(t * 1000).start;
   const by = new Map();
-  for (const g of S.games) { const k = wk(g.end); const x = by.get(k) || { n: 0, bl: 0, pts: 0 }; x.n++; x.bl += nBl(g); x.pts += voidRes(g) ? 0 : S.cls[g.id].score; by.set(k, x); }
+  for (const g of S.games) { const k = wk(g.end); const x = by.get(k) || { n: 0, bl: 0 }; x.n++; x.bl += nBl(g); by.set(k, x); }
   const rows = [...by.entries()].sort((a, b) => a[0] - b[0]).slice(-8);
   if (rows.length < 2) return '';
   const max = Math.max(...rows.map(([, x]) => x.bl / x.n), 0.5), W = 320, H = 110, bw = W / rows.length;
@@ -7841,7 +7849,7 @@ function parsePgn(pgn) {
   return { id, url: link, end, tc, color, result: sc === 1 ? 'win' : sc === 0.5 ? 'agreed' : 'loss',
     opp: color === 'w' ? black : white, myElo: +(color === 'w' ? header(pgn, 'WhiteElo') : header(pgn, 'BlackElo')),
     oppElo: +(color === 'w' ? header(pgn, 'BlackElo') : header(pgn, 'WhiteElo')),
-    eco: header(pgn, 'ECOUrl').split('/').pop(), term: header(pgn, 'Termination'),
+    eco: header(pgn, 'ECOUrl').split('/').pop(), term: header(pgn, 'Termination'), ...(FP.pgnOnChessCom(pgn) ? { site: 'chess.com' } : {}), // (site: the fair-play check asks only about Chess.com games)
     san: hist.map(h => h.san), uci: hist.map(h => h.lan), clk, ev: [], engine: 'sf19-lite-single', nodes: [100000, 60000] };
 }
 async function runImport(text) {

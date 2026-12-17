@@ -6,6 +6,8 @@
 
 export const UA = 'chess-trainer/1.0 (personal study app)';
 export const GAP_MS = 4000;                 // at most one request every few seconds
+export const FIRST_CAP = 200;               // at most this many never-asked accounts a day (the first pass over his history takes a few days)
+export const BACKOFF_MS = 60000, BACKOFF_MAX = 10 * 60000; // a refusal (429) or a server error: wait 1, 2, 4, 8, then 10 minutes
 export const RECHECK_MS = 24 * 3600 * 1000; // an open account is asked again at most once a day ...
 export const RECENT_DAYS = 30;              // ... and only while it was his opponent in the last 30 days
 export const OPEN = ['basic', 'premium'];
@@ -21,8 +23,12 @@ export function kindOf(status) {
   return s === 'closed' || s.startsWith('closed:') ? 'closed' : 'open';
 }
 export const entryOf = (cache, name) => (cache && cache[nameKey(name)]) || null;
-// a game of his on Chess.com: its link is Chess.com's, or it has none (a pasted game, found by his Chess.com username); a game from another site is never asked about
-export const onChessCom = g => !!g && (!g.url || /(^|[/.])chess\.com\//i.test(String(g.url)));
+// A game of his on Chess.com: one with a Chess.com marker, its Link (g.url), its ECOUrl (g.eco, a Chess.com header: Lichess writes ECO) or a Chess.com
+// Site (g.site, set by the import). A game without one (a pasted Lichess game, say) is never asked about and never left out.
+const CC = /(^|[/.\s])chess\.com\b/i;
+export const onChessCom = g => !!g && (CC.test(String(g.url || '')) || !!g.eco || g.site === 'chess.com');
+// a PGN's own marker, for the import: its Link, ECOUrl or Site names Chess.com
+export const pgnOnChessCom = pgn => /\[(?:Link|ECOUrl|Site) "[^"]*chess\.com[^"]*"\]/i.test(String(pgn || ''));
 export const statusOf = (cache, name) => kindOf((entryOf(cache, name) || {}).s);
 export const isCheat = (cache, name) => statusOf(cache, name) === 'cheat';
 // does this game's result stay out? Yes when his opponent was closed for fair-play violations, unless he counts those games (Settings)
@@ -63,13 +69,15 @@ export function toCheck(games, cache = {}, now = Date.now()) {
 export const headersFor = (inBrowser = typeof window !== 'undefined') => (inBrowser ? null : { 'User-Agent': UA });
 export const playerUrl = name => `https://api.chess.com/pub/player/${encodeURIComponent(nameKey(name))}`;
 
-// One account: -> { s: status } ('missing' for a 404 or 410), or null when there is no answer to keep (offline, refused, rate-limited, unreadable).
+// One account: -> { s: status } ('missing' for a 404 or 410), { busy: http status } for a 429 or a server error (back off), or null when there is no
+// answer to keep (offline, another refusal, unreadable).
 export async function fetchStatus(name, { fetch: f = globalThis.fetch, headers = headersFor(), timeout = 20000 } = {}) {
   const ac = typeof AbortController === 'function' ? new AbortController() : null, t = ac ? setTimeout(() => ac.abort(), timeout) : null;
   try {
     const opts = {}; if (headers) opts.headers = headers; if (ac) opts.signal = ac.signal;
     const r = await f(playerUrl(name), opts);
     if (r.status === 404 || r.status === 410) return { s: 'missing' };
+    if (r.status === 429 || r.status >= 500) return { busy: r.status };
     if (!r.ok) return null;
     const j = await r.json();
     return j && typeof j.status === 'string' && j.status ? { s: j.status } : null;
@@ -77,24 +85,35 @@ export async function fetchStatus(name, { fetch: f = globalThis.fetch, headers =
 }
 
 // A pass over `names`: one request at a time, at least `gap` ms after the one before (state.last, kept across passes), each answer written in
-// the cache with its time, then onResult(name, entry, prev). It stops at the first request with no answer (offline: tried again next pass)
-// or when stop() says so. -> { asked, stopped: null | 'offline' | 'stop' }
-export async function runPass(names, { cache, fetch, headers, gap = GAP_MS, state = { last: 0 }, now = () => Date.now(), wait = ms => new Promise(r => setTimeout(r, ms)), stop = () => false, onResult = null } = {}) {
+// the cache with its time, then onResult(name, entry, prev); onAsk(name, first) before each request. It stops at the first request with no
+// answer (offline: tried again next pass; busy, a 429 or a server error: the caller backs off) or when stop() says so.
+// -> { asked, stopped: null | 'offline' | 'busy' | 'stop', status? }
+export async function runPass(names, { cache, fetch, headers, gap = GAP_MS, state = { last: 0 }, now = () => Date.now(), wait = ms => new Promise(r => setTimeout(r, ms)), stop = () => false, onResult = null, onAsk = null } = {}) {
   let asked = 0;
   for (const name of names) {
     if (stop()) return { asked, stopped: 'stop' };
     const d = state.last + gap - now(); if (d > 0) await wait(d);
     if (stop()) return { asked, stopped: 'stop' };
     state.last = now();
+    if (onAsk) onAsk(nameKey(name), !cache[nameKey(name)]);
     const r = await fetchStatus(name, { fetch, headers });
     asked++;
     if (!r) return { asked, stopped: 'offline' };
+    if (r.busy) return { asked, stopped: 'busy', status: r.busy };
     const k = nameKey(name), prev = cache[k] || null, e = { s: r.s, t: now() };
     cache[k] = e;
     if (onResult) onResult(k, e, prev);
   }
   return { asked, stopped: null };
 }
+
+// The accounts of a pass under the day's cap: never-asked ones only while `left` (of FIRST_CAP) lasts; rechecks are not capped
+export function capFirst(names, cache = {}, left = FIRST_CAP) {
+  let n = 0;
+  return names.filter(k => !!cache[nameKey(k)] || n++ < left);
+}
+// the wait after the k-th refusal in a row (k = 1, 2, ...): 1, 2, 4, 8 minutes, then 10
+export const backoffMs = (k, base = BACKOFF_MS) => Math.min(BACKOFF_MAX, base * 2 ** Math.max(0, k - 1));
 
 // games by opponent: -> [{ name, games (newest first) }], the newest game first
 export function byOpponent(games) {

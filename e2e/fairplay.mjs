@@ -3,7 +3,8 @@
 // closed for abuse, the rest open. Before the closure is answered the game counts; once it is, the Games list shows the badge and leaves the
 // result out of the day's points and the last 7 days, Today has its line, the toast comes once (no sound), the review still opens with the badge,
 // the abuse closure only gets a neutral note, the Settings switch counts the game again; requests come one at a time with the gap and no
-// User-Agent of the app's own. Then (computer, English) offline fails silently and resumes, and Bini's profile asks his own opponents.
+// User-Agent of the app's own. Then (computer, English) offline fails silently and resumes, a 429 or server error backs off and goes on by
+// itself, and Bini's profile asks his own opponents.
 // Shots: fairplay-list-phone[-he], fairplay-review-phone[-he], fairplay-toast-*, fairplay-today-* (and -computer).
 //   node e2e/fairplay.mjs      (CT_ONLY=phone-en,computer-he picks variants; CT_E2E=fairplay for npm run e2e)
 import { chromium } from 'playwright';
@@ -24,7 +25,7 @@ const CHEAT = low(CHEAT_G.opp), ABUSE = low(ABUSE_G.opp);
 const nums = t => (String(t).match(/\d+(?:\.\d+)?/g) || []).map(Number);
 
 // Chess.com, mocked: /pub/player/<name> answers its status (the cheater's answer waits for `gate`); anything else is a 404 (never asked)
-function mockApi(page, { status, gate = null, offline = () => false }) {
+function mockApi(page, { status, gate = null, offline = () => false, busy = () => 0 }) {
   const reqs = [], other = [];
   return page.route('https://api.chess.com/**', async route => {
     const u = route.request().url(), m = /\/pub\/player\/([^/?#]+)$/.exec(u);
@@ -32,13 +33,14 @@ function mockApi(page, { status, gate = null, offline = () => false }) {
     const name = decodeURIComponent(m[1]);
     reqs.push({ name, t: Date.now(), ua: route.request().headers()['user-agent'] || '' });
     if (offline()) return route.abort('internetdisconnected');
+    const code = busy(); if (code) return route.fulfill({ status: code, contentType: 'application/json', headers: { 'access-control-allow-origin': '*' }, body: '{}' });
     if (gate && name === gate.name) await gate.wait;
     route.fulfill({ status: 200, contentType: 'application/json', headers: { 'access-control-allow-origin': '*' }, body: JSON.stringify({ username: name, status: status(name) }) });
   }).then(() => ({ reqs, other }));
 }
 const statusOf = name => (name === CHEAT ? 'closed:fair_play_violations' : name === ABUSE ? 'closed:abuse' : 'basic');
-const boot = async (page, url, hash = 'today') => {
-  await page.goto(`${url}/?dev&fp&fpgap=${GAP}#${hash}`);
+const boot = async (page, url, hash = 'today', extra = '') => {
+  await page.goto(`${url}/?dev&fp&fpgap=${GAP}${extra}#${hash}`);
   await page.waitForFunction(() => window.__boot === '' && document.querySelector('#view')?.children.length > 0, null, { timeout: 30000 });
   await sleep(500);
 };
@@ -181,6 +183,24 @@ export async function fairplay({ url, browser }) {
       check(await waitFor(page, () => !!document.querySelector('.fpbadge'), 10000), 'back online: the badge');
       rows.push({ variant: 'offline', asked: api.reqs.length, seconds: Math.round((Date.now() - t0) / 1000) });
     } catch (e) { failures.push('offline: crashed: ' + e.message.split('\n')[0]); }
+    await close();
+  }
+
+  /* refused (429, then a 503): the pass waits, longer each time, and goes on by itself in the same session (computer, English) */
+  if (!process.env.CT_ONLY || process.env.CT_ONLY.split(',').includes('busy')) {
+    const { page, close } = await launch({ phone: false, lang: 'en', baseURL: url, browser });
+    const errs = errors(page), t0 = Date.now(), BACK = 400; let left = [429, 503];
+    const api = await mockApi(page, { status: statusOf, busy: () => left.shift() || 0 });
+    try {
+      await boot(page, url, 'today', `&fpbackoff=${BACK}`);
+      check(await waitFor(page, c => !!(window.__ct.S.meta.fp || {})[c], 25000, CHEAT), 'busy: after two refusals the pass goes on by itself and finds the closure');
+      const t = api.reqs.map(r => r.t), w1 = t[1] - t[0], w2 = t[2] - t[1];
+      check(api.reqs[0].name === api.reqs[1].name && api.reqs[1].name === api.reqs[2].name && w1 >= BACK - 50 && w2 >= 2 * BACK - 50, `busy: the same account asked again after ${w1} ms, then ${w2} ms (backing off from ${BACK})`);
+      check(await waitFor(page, () => !!document.querySelector('#fptoast'), 8000), 'busy: the notice once it is found');
+      const appErr = errs.list.filter(s => !/Failed to load resource|status of (429|503)/i.test(s));
+      check(appErr.length === 0, 'busy: no error of the app: ' + appErr.slice(0, 3).join(' | '));
+      rows.push({ variant: 'busy', asked: api.reqs.length, seconds: Math.round((Date.now() - t0) / 1000) });
+    } catch (e) { failures.push('busy: crashed: ' + e.message.split('\n')[0]); }
     await close();
   }
 

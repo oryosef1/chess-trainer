@@ -15,6 +15,7 @@ const { HE_FP } = await import('../js/i18n-he-fp.js');
 const read = f => JSON.parse(readFileSync(new URL(f, import.meta.url), 'utf8'));
 const DAY = 86400000, NOW = Date.UTC(2026, 11, 17, 12);
 const sec = ms => Math.round(ms / 1000);
+const cc = o => ({ url: `https://www.chess.com/game/live/${o.id || o.opp}`, ...o }); // a Chess.com game (its Link)
 // a mocked fetch: name -> status (a string), or a number (an HTTP status with no body), or 'offline' (throws); records each call
 function mockFetch(table) {
   const calls = [];
@@ -49,7 +50,8 @@ test('fetchStatus: the status from /pub/player/<name>, a 404 as missing, nothing
   assert.deepEqual(await FP.fetchStatus('abuser', { fetch: f }), { s: 'closed:abuse' });
   assert.deepEqual(await FP.fetchStatus('friend', { fetch: f }), { s: 'premium' });
   assert.deepEqual(await FP.fetchStatus('gone', { fetch: f }), { s: 'missing' });
-  for (const n of ['busy', 'down', 'junk', 'away']) assert.equal(await FP.fetchStatus(n, { fetch: f }), null, n);
+  assert.deepEqual(await FP.fetchStatus('busy', { fetch: f }), { busy: 429 }); assert.deepEqual(await FP.fetchStatus('down', { fetch: f }), { busy: 503 });
+  for (const n of ['junk', 'away']) assert.equal(await FP.fetchStatus(n, { fetch: f }), null, n);
 });
 
 test('the User-Agent: the plain one outside a browser; in a browser no custom header at all (never a made-up browser one)', async () => {
@@ -67,11 +69,11 @@ test('the User-Agent: the plain one outside a browser; in a browser no custom he
 /* ---------- the results left out ---------- */
 // his games: a win and a loss against the cheater, a win and a draw against an open account, a loss against an account closed for abuse
 const G = [
-  { id: 'g1', opp: 'rustamjanov_uzchess', end: sec(NOW - 1 * DAY), score: 1, myElo: 1500 },
-  { id: 'g2', opp: 'Rustamjanov_UzChess', end: sec(NOW - 2 * DAY), score: 0, myElo: 1510 },
-  { id: 'g3', opp: 'friend', end: sec(NOW - 3 * DAY), score: 1, myElo: 1490 },
-  { id: 'g4', opp: 'other', end: sec(NOW - 4 * DAY), score: 0.5, myElo: 1488 },
-  { id: 'g5', opp: 'abuser', end: sec(NOW - 5 * DAY), score: 0, myElo: 1495 },
+  cc({ id: 'g1', opp: 'rustamjanov_uzchess', end: sec(NOW - 1 * DAY), score: 1, myElo: 1500 }),
+  cc({ id: 'g2', opp: 'Rustamjanov_UzChess', end: sec(NOW - 2 * DAY), score: 0, myElo: 1510 }),
+  cc({ id: 'g3', opp: 'friend', end: sec(NOW - 3 * DAY), score: 1, myElo: 1490 }),
+  cc({ id: 'g4', opp: 'other', end: sec(NOW - 4 * DAY), score: 0.5, myElo: 1488 }),
+  cc({ id: 'g5', opp: 'abuser', end: sec(NOW - 5 * DAY), score: 0, myElo: 1495 }),
 ];
 const CACHE = { rustamjanov_uzchess: { s: 'closed:fair_play_violations', t: NOW }, friend: { s: 'basic', t: NOW }, other: { s: 'premium', t: NOW }, abuser: { s: 'closed:abuse', t: NOW } };
 const score = g => g.score;
@@ -117,10 +119,10 @@ test('the roast: a win against a cheater leaves the cover\'s wins and the week r
 /* ---------- the cache and the recheck rules ---------- */
 test('who is asked: never-asked accounts newest game first; open ones from the last 30 days once a day; a closed one never again', () => {
   const games = [
-    { opp: 'Old', end: sec(NOW - 200 * DAY) }, { opp: 'new1', end: sec(NOW - 1 * DAY) }, { opp: 'NEW1', end: sec(NOW - 9 * DAY) },
-    { opp: 'new2', end: sec(NOW - 2 * DAY) }, { opp: 'basicFresh', end: sec(NOW - 3 * DAY) }, { opp: 'basicStale', end: sec(NOW - 4 * DAY) },
-    { opp: 'premStale', end: sec(NOW - 5 * DAY) }, { opp: 'premOld', end: sec(NOW - 40 * DAY) }, { opp: 'cheat', end: sec(NOW - 6 * DAY) },
-    { opp: 'shut', end: sec(NOW - 6 * DAY) }, { opp: 'abuse', end: sec(NOW - 6 * DAY) }, { opp: 'staff1', end: sec(NOW - 6 * DAY) }, { opp: 'gone', end: sec(NOW - 6 * DAY) },
+    cc({ opp: 'Old', end: sec(NOW - 200 * DAY) }), cc({ opp: 'new1', end: sec(NOW - 1 * DAY) }), cc({ opp: 'NEW1', end: sec(NOW - 9 * DAY) }),
+    cc({ opp: 'new2', end: sec(NOW - 2 * DAY) }), cc({ opp: 'basicFresh', end: sec(NOW - 3 * DAY) }), cc({ opp: 'basicStale', end: sec(NOW - 4 * DAY) }),
+    cc({ opp: 'premStale', end: sec(NOW - 5 * DAY) }), cc({ opp: 'premOld', end: sec(NOW - 40 * DAY) }), cc({ opp: 'cheat', end: sec(NOW - 6 * DAY) }),
+    cc({ opp: 'shut', end: sec(NOW - 6 * DAY) }), cc({ opp: 'abuse', end: sec(NOW - 6 * DAY) }), cc({ opp: 'staff1', end: sec(NOW - 6 * DAY) }), cc({ opp: 'gone', end: sec(NOW - 6 * DAY) }),
   ];
   const cache = {
     basicfresh: { s: 'basic', t: NOW - 2 * 3600e3 }, basicstale: { s: 'basic', t: NOW - 25 * 3600e3 }, premstale: { s: 'premium', t: NOW - 3 * DAY },
@@ -131,14 +133,15 @@ test('who is asked: never-asked accounts newest game first; open ones from the l
   // once a day exactly
   assert.ok(!FP.toCheck(games, cache, NOW - 2 * 3600e3).includes('basicstale')); assert.ok(FP.toCheck(games, cache, NOW - 3600e3).includes('basicstale'));
   // a game from another site (a pasted Lichess game) is never asked about, nor left out; a pasted game without a link is his Chess.com game
-  const li = { opp: 'liName', end: sec(NOW - 1 * DAY), url: 'https://lichess.org/abcdef' }, pasted = { opp: 'pastedOpp', end: sec(NOW - 1 * DAY) };
-  assert.deepEqual(FP.toCheck([li, pasted, { opp: 'cc', end: sec(NOW - 2 * DAY), url: 'https://www.chess.com/game/live/1' }], {}, NOW), ['pastedopp', 'cc']);
-  assert.equal(FP.voided(li, { liname: { s: 'closed:fair_play_violations', t: NOW } }), false);
-  assert.equal(FP.voided(pasted, { pastedopp: { s: 'closed:fair_play_violations', t: NOW } }), true);
+  const li = { opp: 'liName', end: sec(NOW - 1 * DAY), url: 'https://lichess.org/abcdef' }, bare = { opp: 'bareOpp', end: sec(NOW - 1 * DAY) };
+  const eco = { opp: 'ecoOpp', end: sec(NOW - 1 * DAY), eco: 'Sicilian-Defense' }, site = { opp: 'siteOpp', end: sec(NOW - 1 * DAY), site: 'chess.com' };
+  assert.deepEqual(FP.toCheck([li, bare, eco, site, { opp: 'cc', end: sec(NOW - 2 * DAY), url: 'https://www.chess.com/game/live/1' }], {}, NOW), ['ecoopp', 'siteopp', 'cc']);
+  for (const g of [li, bare]) assert.equal(FP.voided(g, { [FP.nameKey(g.opp)]: { s: 'closed:fair_play_violations', t: NOW } }), false, g.opp);
+  assert.equal(FP.voided(site, { siteopp: { s: 'closed:fair_play_violations', t: NOW } }), true);
   // a game against an open account 31 days ago: not asked again; the same account with a new game: asked again
-  const g31 = [{ opp: 'p', end: sec(NOW - 31 * DAY) }], c31 = { p: { s: 'basic', t: NOW - 5 * DAY } };
+  const g31 = [cc({ opp: 'p', end: sec(NOW - 31 * DAY) })], c31 = { p: { s: 'basic', t: NOW - 5 * DAY } };
   assert.deepEqual(FP.toCheck(g31, c31, NOW), []);
-  assert.deepEqual(FP.toCheck([...g31, { opp: 'P', end: sec(NOW - 1 * DAY) }], c31, NOW), ['p']);
+  assert.deepEqual(FP.toCheck([...g31, cc({ opp: 'P', end: sec(NOW - 1 * DAY) })], c31, NOW), ['p']);
 });
 
 test('a pass: one request at a time, a gap between them (kept across passes), each answer cached with its time', async () => {
@@ -173,11 +176,11 @@ test('offline: the pass stops quietly at the first failed request, nothing is ca
   assert.deepEqual(r, { asked: 2, stopped: 'offline' });
   assert.deepEqual(Object.keys(cache), ['a']);
   assert.equal(f.calls.length, 2);
-  // rate-limited (429) counts the same: nothing kept, stop
+  // rate-limited (429): nothing kept, stop as busy (the app backs off)
   const r2 = await FP.runPass(['z'], { cache, fetch: mockFetch({ z: 429 }), gap: 10, now: () => now, wait: async ms => { now += ms; } });
-  assert.deepEqual(r2, { asked: 1, stopped: 'offline' }); assert.equal(cache.z, undefined);
+  assert.deepEqual(r2, { asked: 1, stopped: 'busy', status: 429 }); assert.equal(cache.z, undefined);
   // and the never-asked ones are still due
-  assert.deepEqual(FP.toCheck([{ opp: 'b', end: 1 }, { opp: 'c', end: 2 }, { opp: 'a', end: 3 }], cache, NOW), ['c', 'b']);
+  assert.deepEqual(FP.toCheck([cc({ opp: 'b', end: 1 }), cc({ opp: 'c', end: 2 }), cc({ opp: 'a', end: 3 })], cache, NOW), ['c', 'b']);
 });
 
 /* ---------- the notice and the line on Today ---------- */
@@ -230,4 +233,42 @@ test('sw.js SHELL covers the new files and keeps its versions; the app and the d
   assert.match(app, /from '\.\/fairplay\.js'/); assert.match(he, /from '\.\/i18n-he-fp\.js'/);
   // the app never sets a User-Agent of its own in the browser
   assert.ok(!/['"]User-Agent['"]\s*:/.test(app));
+});
+
+/* ---------- a pasted game without a Chess.com marker ---------- */
+test('a pasted Lichess PGN has no Chess.com marker: its opponent is never asked about and its result never left out', () => {
+  const lichess = `[Event "Rated Rapid game"]\n[Site "https://lichess.org/AbCdEfGh"]\n[Date "2026.12.16"]\n[White "oryosef2030"]\n[Black "SomeLichessName"]\n[Result "0-1"]\n[ECO "B12"]\n[TimeControl "900+10"]\n\n1. e4 c6 2. d4 d5 0-1\n`;
+  const chesscom = `[Event "Live Chess"]\n[Site "Chess.com"]\n[White "oryosef2030"]\n[Black "rustamjanov_uzchess"]\n[Result "0-1"]\n\n1. e4 c6 0-1\n`;
+  assert.equal(FP.pgnOnChessCom(lichess), false);
+  assert.equal(FP.pgnOnChessCom(chesscom), true);
+  assert.equal(FP.pgnOnChessCom('[Link "https://www.chess.com/game/live/189939130130"]'), true);
+  assert.equal(FP.pgnOnChessCom('[ECOUrl "https://www.chess.com/openings/Caro-Kann-Defense"]'), true);
+  // the game the import makes of it (js/app.js parsePgn: no Link, ECOUrl empty, no site)
+  const g = { id: 'p1', url: '', eco: '', opp: 'SomeLichessName', end: sec(NOW - DAY), ...(FP.pgnOnChessCom(lichess) ? { site: 'chess.com' } : {}) };
+  const cache = { somelichessname: { s: 'closed:fair_play_violations', t: NOW } };
+  assert.equal(FP.onChessCom(g), false);
+  assert.deepEqual(FP.toCheck([g], {}, NOW), []);
+  assert.equal(FP.voided(g, cache), false);
+  assert.deepEqual(FP.untold([g], cache, {}), []);
+});
+
+/* ---------- the day's cap, the back-off ---------- */
+test('the first pass asks at most 200 new accounts a day (rechecks are not capped); a refusal backs off 1, 2, 4, 8, then 10 minutes', () => {
+  assert.equal(FP.FIRST_CAP, 200);
+  const names = Array.from({ length: 250 }, (_, i) => 'n' + i), cache = { n5: { s: 'basic', t: 0 }, n240: { s: 'basic', t: 0 } };
+  const day = FP.capFirst(names, cache);
+  assert.equal(day.length, 202); assert.ok(day.includes('n240') && day.includes('n5') && !day.includes('n239'));
+  assert.deepEqual(FP.capFirst(names, cache, 0), ['n5', 'n240']);
+  assert.deepEqual(FP.capFirst(names, cache, -3), ['n5', 'n240']);
+  assert.deepEqual([1, 2, 3, 4, 5, 9].map(k => FP.backoffMs(k) / 60000), [1, 2, 4, 8, 10, 10]);
+});
+
+test('a pass stops as busy on a 429 or a server error, nothing kept for it; onAsk tells a first ask from a recheck', async () => {
+  let now = 0; const asks = [];
+  for (const code of [429, 500, 502, 503]) {
+    const cache = { a: { s: 'basic', t: 0 } };
+    const r = await FP.runPass(['a', 'b', 'c'], { cache, fetch: mockFetch({ a: 'basic', b: code, c: 'basic' }), gap: 1, now: () => now, wait: async ms => { now += ms; }, onAsk: (k, first) => asks.push([k, first]) });
+    assert.deepEqual(r, { asked: 2, stopped: 'busy', status: code }); assert.equal(cache.b, undefined); assert.equal(cache.c, undefined);
+  }
+  assert.deepEqual(asks.slice(0, 2), [['a', false], ['b', true]]);
 });
