@@ -211,6 +211,12 @@ body.bsz-a .board{width:min(100%,560px,calc(100svh - var(--top-h) - var(--bar-h)
   body.session main:has(> .boardwrap) .board,body.bsz-m main:has(> .boardwrap) .board,body.bsz-s main:has(> .boardwrap) .board{width:min(100%,calc(100vh - var(--top-h) - var(--bar-h) - 28px))}
   body.session main:has(> .boardwrap) .topbar .bsz{display:none}
 }
+/* a very wide screen (3440x1440): the board is 1360px tall, so the text beside it is larger too */
+@media (min-width:2200px) and (min-height:1000px){
+  body.session main:has(> .boardwrap) .panel p,body.session main:has(> .boardwrap) .panel li,body.session main:has(> .boardwrap) .helpbox p,body.session main:has(> .boardwrap) .msg,body.session main:has(> .boardwrap) .note{font-size:20px}
+  body.session main:has(> .boardwrap) .prompt{font-size:25px}
+  body.session main:has(> .boardwrap){padding-top:0;padding-bottom:0}
+}
 /* Hebrew: text right to left; the board, moves and evaluation stay left to right */
 html.rtl main,html.rtl .tabs{direction:rtl}
 html.rtl .boardwrap,html.rtl .moves,html.rtl .linemoves,html.rtl .evalrow,html.rtl #lines,html.rtl .nav{direction:ltr}
