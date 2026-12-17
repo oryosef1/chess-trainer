@@ -236,6 +236,7 @@ test('the speed of his moves: Fast 250, Normal 700 (the default), Slow 1200', ()
   assert.equal(CD.speedMs(undefined), 700);
   assert.equal(CD.speedMs('x'), 700);
   // the Me page's default is Normal
-  const app = readFileSync(new URL('../js/app.js', import.meta.url), 'utf8');
-  assert.match(app, /PREF_DEF = \{[^}]*speed: 'n'/);
+  // (the prefs defaults moved from app.js to js/looks.js with the looks work, so the migration is node-testable)
+  const looks = readFileSync(new URL('../js/looks.js', import.meta.url), 'utf8');
+  assert.match(looks, /PREF_DEF = \{[^}]*speed: 'n'/);
 });

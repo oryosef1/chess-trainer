@@ -9,12 +9,19 @@ export const SHOTS = join(HERE, 'shots');
 
 export const ROUTES = 'today,train,openings,games,me,settings,caro,dragon,white,dtree,grtree,spar,scout,surprise,lessons,endgames,tactics,rush,vision,blind,models,trades,rookend,refute,convert,deck,play,analysis,week,roast,trophies,villains,import,boss,patterns'.split(',');
 
+// The look every file runs under: CT_LOOK=club|arcade|study|classic (default club). The helpers seed prefs1 before load (only when the page has none yet,
+// so a test that changes a setting and reloads keeps it): lookAsked true (no picker) and the look. look: null seeds nothing (the picker tests).
+export const curLook = () => process.env.CT_LOOK || 'club';
+export const seedLook = (ctx, { look = curLook(), mode = 'auto', prefs = {} } = {}) => look === null ? Promise.resolve()
+  : ctx.addInitScript(p => { try { if (!localStorage.getItem('prefs1')) localStorage.setItem('prefs1', JSON.stringify(p)); } catch (e) { /* none */ } }, { lookAsked: true, look, mode, ...prefs });
+
 // -> { browser, ctx, page, close }. phone = 390x844 touch; otherwise 1280x900. lang 'en' | 'he'.
-export async function launch({ phone = false, lang = 'en', baseURL, browser } = {}) {
+export async function launch({ phone = false, lang = 'en', baseURL, browser, look = curLook(), mode = 'auto', scheme } = {}) {
   const br = browser || await chromium.launch();
   const ctx = await br.newContext(phone
-    ? { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, deviceScaleFactor: 2, serviceWorkers: 'block', baseURL }
-    : { viewport: { width: 1280, height: 900 }, serviceWorkers: 'block', baseURL });
+    ? { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, deviceScaleFactor: 2, serviceWorkers: 'block', baseURL, ...(scheme ? { colorScheme: scheme } : {}) }
+    : { viewport: { width: 1280, height: 900 }, serviceWorkers: 'block', baseURL, ...(scheme ? { colorScheme: scheme } : {}) });
+  await seedLook(ctx, { look, mode });
   await ctx.addInitScript(l => { try { localStorage.setItem('lang', l); } catch (e) { /* none */ } }, lang);
   const page = await ctx.newPage();
   return { browser: br, ctx, page, close: async () => { await ctx.close(); if (!browser) await br.close(); } };
@@ -55,10 +62,23 @@ export function errors(page) {
   return { list, clear: () => { list.length = 0; } };
 }
 
-export const noHorizontalScroll = page => page.evaluate(() => {
-  const d = document.documentElement;
-  return { ok: d.scrollWidth <= d.clientWidth + 1 && document.body.scrollWidth <= d.clientWidth + 1, scrollWidth: d.scrollWidth, clientWidth: d.clientWidth };
-});
+export const noHorizontalScroll = async page => {
+  const r = await page.evaluate(() => {
+    const d = document.documentElement;
+    const ok = d.scrollWidth <= d.clientWidth + 1 && document.body.scrollWidth <= d.clientWidth + 1;
+    let culprit = '';
+    if (!ok) { // the first visible element sticking out on the right (not inside a box that scrolls by itself)
+      for (const e of document.querySelectorAll('body *')) {
+        const b = e.getBoundingClientRect(); if (b.width === 0 || b.right <= d.clientWidth + 1 || e.closest('svg') ) continue;
+        let p = e.parentElement, boxed = false; while (p && p !== document.body) { const o = getComputedStyle(p).overflowX; if (o === 'auto' || o === 'scroll' || o === 'hidden' || o === 'clip') { boxed = true; break; } p = p.parentElement; }
+        if (!boxed) { culprit = `${e.tagName.toLowerCase()}${e.id ? '#' + e.id : ''}.${String(e.className).split(' ').join('.')} right=${Math.round(b.right)} "${(e.textContent || '').trim().slice(0, 30)}" in ${e.parentElement.tagName.toLowerCase()}.${String(e.parentElement.className).split(' ').join('.')} ${e.parentElement.outerHTML.slice(0, 200).replace(/\n/g, ' ')}`; break; }
+      }
+    }
+    return { ok, scrollWidth: d.scrollWidth, clientWidth: d.clientWidth, culprit };
+  });
+  if (!r.ok && r.culprit) console.log('  horizontal scroll caused by: ' + r.culprit);
+  return r;
+};
 
 export async function shot(page, name) {
   mkdirSync(SHOTS, { recursive: true });

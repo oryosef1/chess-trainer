@@ -1,0 +1,28 @@
+/* Classic: today's look exactly (Figtree, with Heebo after it for Hebrew letters). Also the fallback on :root (zero specificity, so every other look wins). */
+:where(:root),
+[data-look=classic]{
+  /* Surfaces */
+  --bg:light-dark(#f3f5f2,#0d120f);--surface:light-dark(#ffffff,#161c18);--tonal:light-dark(#e9eee9,#212a24);--tonal-2:light-dark(#dde5de,#2b352e);--line:light-dark(#e2e8e3,#232c26);--line-2:light-dark(#cdd6ce,#37423a);--band:var(--bg);--scrim:light-dark(#00000066,#000000a6);
+  /* Text */
+  --ink:light-dark(#14201a,#e9efe9);--soft:light-dark(#5a695f,#93a497);--faint:light-dark(#738278,#6f8074);
+  /* Brand */
+  --brand:#2e7d43;--brand-ink:#ffffff;--acc:#f2c94c;--acc-ink:#2a2200;--acc-hi:#f7d97a;--acc-text:light-dark(#8a6a00,#f2c94c);--glow:#f2c94c66;--shadow:#00000066;--knob:#ffffff;
+  /* States */
+  --ok:light-dark(#1b7f45,#62d394);--bad:light-dark(#b83229,#ff8b80);--warn:light-dark(#8a5a00,#ffd36b);--ok-ink:light-dark(#ffffff,#06210f);--bad-ink:light-dark(#ffffff,#2b0a07);
+  /* Areas */
+  --a-tactics:#f5a524;--a-tactics-ink:#14201a;--a-tactics-edge:#f5a524;
+  --a-calc:#4cb6f0;--a-calc-ink:#14201a;--a-calc-edge:#4cb6f0;
+  --a-mine:#f47a8a;--a-mine-ink:#14201a;--a-mine-edge:#f47a8a;
+  --a-endgames:#a88bfa;--a-endgames-ink:#14201a;--a-endgames-edge:#a88bfa;
+  --a-lessons:#34cfb5;--a-lessons-ink:#14201a;--a-lessons-edge:#34cfb5;
+  --a-play:#5fd38a;--a-play-ink:#14201a;--a-play-edge:#5fd38a;
+  --a-openings:#c3e05a;--a-openings-ink:#14201a;--a-openings-edge:#c3e05a;
+  /* Board */
+  --sq-light:#eeeed2;--sq-dark:#769656;--sq-last:#f6f66980;
+  /* Fonts */
+  --f-body:Figtree,Heebo,system-ui,sans-serif;--f-head:Figtree,Heebo,system-ui,sans-serif;--f-num:Figtree,Heebo,system-ui,sans-serif;--f-move:Figtree,Heebo,system-ui,sans-serif;
+  /* Shape */
+  --r:14px;--r-btn:12px;--r-chip:99px;--btn-edge:0px;--line-w:1px;
+  /* Motion */
+  --ease:ease-in-out;--ease-out:ease-out;--dur-s:150ms;--dur-m:250ms;--dur-l:400ms;--glide:160;
+}

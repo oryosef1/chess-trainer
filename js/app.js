@@ -27,6 +27,7 @@ import * as PL from './plan.js';
 window.__appStarted = true;
 // step-by-step lessons go right after the Fundamentals, so they come up early
 { const at = LESSONS.findIndex(L => L.track !== 'Fundamentals'); LESSONS.splice(at < 0 ? LESSONS.length : at, 0, ...COURSES.map(c => ({ ...c, kind: 'course', idea: [c.intro] })), { id: 'bcheck', track: T.lessonTrack, name: T.lesson, kind: 'course', idea: [T.lessonIdea], steps: [], practice: 'bcdrill', build: true }, { id: 'swap', track: ST.lessonTrack, name: ST.lesson, kind: 'course', idea: [ST.idea1a], steps: [], practice: 'swapdrill', build: true, calc: true }, { id: 'finish', track: CT.lessonTrack, name: CT.lesson, kind: 'course', idea: [CT.idea1a], steps: [], practice: 'pundrill', build: true, calc: true, concept: 'simplify' }); }
+import { migratePrefs, needsPicker, LOOKS, LOOK_IDS, fontHref, bootBg, logLook } from './looks.js';
 import { initI18n, setLang, getLang, setNames } from './i18n.js';
 import * as motion from './motion.js';
 // Hebrew reads right to left: the page direction follows the language (the rtl class in index.html styles the screens)
@@ -107,7 +108,8 @@ const ICONS = {
   clock: '<circle cx="12" cy="12" r="8.5"/><path d="M12 7v5l3.5 2"/>',
   check: '<path d="M5 12.5l4.5 4.5L19 7.5"/>',
 };
-const GC = { tactics: '#f5a524', calc: '#4cb6f0', mine: '#f47a8a', endgames: '#a88bfa', lessons: '#34cfb5', play: '#5fd38a', openings: '#c3e05a' };
+// the area colours are tokens of the look (--a-<key>, --a-<key>-ink, --a-<key>-edge)
+const GC = Object.fromEntries(['tactics', 'calc', 'mine', 'endgames', 'lessons', 'play', 'openings'].map(k => [k, `var(--a-${k})`]));
 const ic = (name, color = 'var(--soft)', cls = '') => `<span class="ic ${cls}" style="--c:${color}" aria-hidden="true"><svg viewBox="0 0 24 24">${ICONS[name] || ''}</svg></span>`;
 
 /* ---------------- state ---------------- */
@@ -116,16 +118,47 @@ const S = { games: [], queue: [], byId: {}, byRid: {}, cls: {}, labels: {}, labm
   sync: { running: null, cur: null, pct: 0, line: null, err: null, errAt: 0, ready: null, fetching: false, fetchErr: null, skip: new Map() } };
 
 /* ---------------- settings (per device) ---------------- */
-const PREF_DEF = { board: 'green', pieces: 'staunty', text: 'm', sound: true, vibe: true, coords: true, auto: false, speed: 'n' };
-const PREF = (() => { try { return { ...PREF_DEF, ...JSON.parse(localStorage.getItem('prefs1') || '{}') }; } catch (e) { return { ...PREF_DEF }; } })();
+const PREF = (() => {
+  let raw = {}; try { raw = JSON.parse(localStorage.getItem('prefs1') || '{}') || {}; } catch (e) { raw = {}; }
+  const p = migratePrefs(raw);
+  if (!('look' in raw)) try { localStorage.setItem('prefs1', JSON.stringify(p)); } catch (e) { /* no storage */ } // the migration runs once
+  return p;
+})();
+const darkNow = () => PREF.mode === 'dark' || (PREF.mode === 'auto' && !!window.matchMedia && matchMedia('(prefers-color-scheme: dark)').matches);
+// the look's font link (one per look, only the current look's fonts load); `previews` adds the others' for the look previews
+function lookFont(id, extra = false) {
+  const href = fontHref(id); let l = document.querySelector(extra ? `link[data-lookfont="${id}"]` : '#lookfont');
+  if (!l) { l = document.createElement('link'); l.rel = 'stylesheet'; l.crossOrigin = 'anonymous'; if (extra) l.dataset.lookfont = id; else l.id = 'lookfont'; document.head.appendChild(l); }
+  if (l.getAttribute('href') !== href) l.href = href;
+}
 function applyPrefs() {
-  const b = document.body;
+  const b = document.body, h = document.documentElement;
   for (const c of [...b.classList]) if (/^(bt|tx)-/.test(c)) b.classList.remove(c);
   b.classList.add('bt-' + PREF.board, 'tx-' + PREF.text);
   b.dataset.pieces = PREF.pieces; b.dataset.coords = PREF.coords ? 'on' : 'off';
+  h.dataset.look = PREF.look; if (PREF.mode === 'auto') delete h.dataset.theme; else h.dataset.theme = PREF.mode;
+  h.style.removeProperty('background'); // the head script's boot colour gives way to the look's --band
+  const m = document.querySelector('meta[name=theme-color]'); if (m) m.content = bootBg(PREF.look, darkNow() ? 'dark' : 'light');
+  lookFont(PREF.look);
 }
 function setPref(k, v) { PREF[k] = v; try { localStorage.setItem('prefs1', JSON.stringify(PREF)); } catch (e) { /* no storage */ } applyPrefs(); }
+// choose a look (Settings or the one-time picker): applies at once, remembers, logs the change in S.meta.lookLog
+function setLook(id) {
+  if (!LOOKS[id]) return;
+  const from = PREF.look; PREF.lookAsked = true; setPref('look', id);
+  if (from !== id) { logLook(S.meta, from, id); saveMeta(); }
+}
 applyPrefs();
+try { matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => { if (PREF.mode === 'auto') applyPrefs(); }); } catch (e) { /* old browser */ }
+// the move-label colours are data (js/review.js): written to CSS variables once, the same in every look
+for (const [k, v] of Object.entries(LABEL_COLOR)) document.documentElement.style.setProperty('--lb-' + k, v);
+// <body data-screen="<route name>">: a hook for the looks
+const setScreen = () => { const n = (location.hash.replace('#', '') || (S.meta.introDone ? 'today' : 'intro')).split('-')[0]; if (document.body.dataset.screen !== n) document.body.dataset.screen = n; };
+setScreen(); addEventListener('hashchange', setScreen); new MutationObserver(setScreen).observe(document.getElementById('view'), { childList: true });
+// the area a screen belongs to (its colour): the top bar of an area's screens carries data-area
+const AREA_OF = { tr: '', tactics: 'tactics', rush: 'tactics', vision: 'tactics', blind: 'tactics', patterns: 'tactics', villains: 'tactics', calc: 'calc', swapdrill: 'calc', bcdrill: 'calc', bforce: 'calc', trades: 'calc', refute: 'calc', convert: 'calc', pundrill: 'mine', game: 'mine', deck: 'mine', boss: 'mine', warmup: 'mine', fix: 'mine', endgames: 'endgames', eg: 'endgames', rookend: 'endgames', lessons: 'lessons', lesson: 'lessons', play: 'play', analysis: 'play',
+  caro: 'openings', white: 'openings', dtree: 'openings', dragon: 'openings', grtree: 'openings', spar: 'openings', surprise: 'openings', scout: 'openings', cards: 'openings', caroline: 'openings', whiteline: 'openings', dline: 'openings', dragonline: 'openings', grline: 'openings' };
+const areaOfHash = () => { const n = (location.hash.replace('#', '') || 'today').split('-'); return n[0] === 'tr' ? n[1] || '' : AREA_OF[n[0]] || ''; };
 const buzz = ms => { if (PREF.vibe) try { navigator.vibrate && navigator.vibrate(ms); } catch (e) { /* not allowed */ } };
 // a primary button (not .alt, .ghost, a chip or a back arrow) gives an 8ms tick when the Vibration switch is on
 document.addEventListener('click', e => { const b = e.target.closest && e.target.closest('button'); if (b && !b.disabled && !b.matches('.alt, .ghost, .x, .bsz, .chips button, [role=tab]')) motion.tick(!!PREF.vibe); }, true);
@@ -429,7 +462,7 @@ function addXP(n, why = '') {
 }
 function levelChip() {
   const X = xp(), lv = xpLevel(X.total), a = xpFor(lv), b = xpFor(lv + 1), pct = Math.round((X.total - a) / (b - a) * 100);
-  return `<a class="lvchip" href="#me" aria-label="Level ${lv}, ${X.today} XP today"><span class="ring" style="--p:${pct}"><b>${lv}</b></span><span><span data-count="xp-today">${X.today} XP</span><br><small>today</small></span></a>`;
+  return `<a class="lvchip" href="#me" aria-label="Level ${lv}, ${X.today} XP today"><span class="ring" style="--p:${pct}"><b class="num">${lv}</b></span><span><span data-count="xp-today">${X.today} XP</span><br><small>today</small></span></a>`;
 }
 function xpCard() {
   const X = xp(), lv = xpLevel(X.total), a = xpFor(lv), b = xpFor(lv + 1);
@@ -609,7 +642,7 @@ const go = h => {
 // Training screens share one layout: a top bar (leave, title, count, progress), the board,
 // a panel under it, and a fixed bar of actions at the bottom. The tabs are hidden meanwhile.
 function topbar(title, { sub = '', subName = '', subHtml = '', cnt = '', pct = null, close = 'today' } = {}) {
-  return `<header class="topbar"><button type="button" class="x" data-close="${esc(close)}" aria-label="Back"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button>
+  return `<header class="topbar"${areaOfHash() ? ` data-area="${areaOfHash()}"` : ''}><button type="button" class="x" data-close="${esc(close)}" aria-label="Back"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button>
     <div class="tt"><b>${esc(title)}</b>${subHtml ? `<small class="wrap2">${subHtml}</small>` : sub ? `<small class="wrap2">${esc(sub)}${subName ? ` <span data-notr>${esc(subName)}</span>` : ''}</small>` : ''}</div><button type="button" class="bsz" aria-label="Board size"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="4" width="16" height="16" rx="2"/><path d="M4 12h16M12 4v16"/></svg><span></span></button>${cnt ? `<span class="cnt">${esc(cnt)}</span>` : ''}
     ${pct != null ? `<div class="progress"><i style="width:${Math.round(pct)}%"></i></div>` : ''}</header>`;
 }
@@ -647,6 +680,7 @@ function bcNewCount() {
 }
 const bcLessonOpen = () => !!S.games.length && !S.deck['l-bcheck'];
 function vToday() {
+  if (needsPicker(PREF)) showLookPicker();
   caroCheckGames(); surScanOnce();
   const dl = daily(), P = puzState();
   const tg = todayGames(), lossRun = lossRunToday(), unrev = lastLossUnreviewed();
@@ -735,7 +769,7 @@ function vToday() {
   const minTxt = m => `about ${PL.roundMin(m)} min`;
   const GI = { mine: 'history', tactics: 'target', calc: 'eye', endgames: 'flag', lessons: 'book', play: 'board', openings: 'tree' };
   const check = x => `<span class="check">${x.done ? '<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12l5 5 9-10"/></svg>' : ''}</span>`;
-  const wrap = (x, inner, cls) => x.noact ? `<div class="item nochev ${cls}">${inner}</div>` : x.href ? `<a class="item ${cls}" href="${x.href}">${inner}</a>` : `<button type="button" class="item ${cls}" data-blk="${x.blk}">${inner}</button>`;
+  const wrap = (x, inner, cls) => x.noact ? `<div class="item nochev ${cls}" data-area="${x.g}">${inner}</div>` : x.href ? `<a class="item ${cls}" data-area="${x.g}" href="${x.href}">${inner}</a>` : `<button type="button" class="item ${cls}" data-area="${x.g}" data-blk="${x.blk}">${inner}</button>`;
   const rowHtml = x => {
     const cls = `${x.done ? 'done' : ''} ${x === next ? 'now' : ''} ${x.must ? 'must' : ''} ${x.wait ? 'wait' : ''}`;
     const tag = x.blk ? (x.done && x.more ? 'Keep going' : minTxt(x.minutes)) : x.gameMin ? minTxt(x.gameMin) : minTxt(x.tagMin);
@@ -752,7 +786,7 @@ function vToday() {
   ${!S.meta.movedIn && !S.meta.noMove && !((S.meta.xp || {}).total) && !S.imported.size ? `<section class="hero" style="--c:var(--acc)"><h2>Bring over your progress</h2><p>From the Claude version: there, go to Me and tap Save backup file. Then choose that file here.</p><div id="bkin3"></div><button type="button" class="ghost" id="nomove" style="margin-top:4px">I'm new: start fresh</button></section>` : ''}
   ${!S.meta.introDone && S.games.length ? `<a class="banner intro" href="#intro-1">${ic('spark', 'var(--acc)')}<span>See what your games say · 2 min</span></a>` : ''}
   <div class="todaygrid"><div>
-  ${next ? `<section class="hero next ${next.urgent ? 'urgent' : ''}" style="--c:${GC[next.g]}">
+  ${next ? `<section class="hero next ${next.urgent ? 'urgent' : ''}" data-area="${next.g}" style="--c:${GC[next.g]}">
     <div class="eyebrow"><span>Next</span><span${planMin ? ' data-count="min-done"' : ''}>${planMin ? `${doneMin} of ${planMin} min done` : `${doneN} of ${steps.length} done`}</span></div>
     <div class="progress plan-bar" aria-hidden="true"><i style="width:${planMin ? Math.min(100, Math.round(doneMin / planMin * 100)) : 0}%"></i></div>
     <div class="nx">${ic(GI[next.g], GC[next.g], 'big')}<div><h2>${esc(next.short)}${next.must ? ' <span class="musttag">Must</span>' : ''}</h2><p>${next.sHtml || esc(next.why || next.s)}</p>${next.blk ? `<p class="soft nxmin">${minTxt(next.minutes)}</p>` : ''}</div></div>
@@ -819,8 +853,8 @@ function villainRow(x) {
 function weeklyCard() {
   const a = weekly(0), b = weekly(7);
   return `<section class="card"><h2>This week</h2>
-  <div class="stat"><div><b>${a.perGame.toFixed(2)}</b>blunders a game<br>last week ${b.perGame.toFixed(2)}</div><div><b>${a.games}</b>${isBlitz() ? 'rapid and blitz games' : 'rapid games'}<br>last week ${b.games}</div></div>
-  <div class="stat"><div><b>${a.losses ? `${a.reviewed}/${a.losses}` : '–'}</b>losses reviewed</div><div><b>${a.clean}</b>blunder-free games</div></div></section>`;
+  <div class="stat"><div><b class="num">${a.perGame.toFixed(2)}</b>blunders a game<br>last week ${b.perGame.toFixed(2)}</div><div><b class="num">${a.games}</b>${isBlitz() ? 'rapid and blitz games' : 'rapid games'}<br>last week ${b.games}</div></div>
+  <div class="stat"><div><b class="num">${a.losses ? `${a.reviewed}/${a.losses}` : '–'}</b>losses reviewed</div><div><b class="num">${a.clean}</b>blunder-free games</div></div></section>`;
 }
 
 /* ---- first run ---- */
@@ -844,7 +878,7 @@ function vIntro(step = '1') {
   if (step === '1') {
     view.innerHTML = `<section class="card"><p class="soft">Your Chess.com rapid games, analyzed move by move</p>
       <p class="big">${st.n} games in ${st.days} days</p>
-      <div class="stat"><div><b>${st.perGame.toFixed(1)}</b>clear blunders a game</div>
+      <div class="stat"><div><b class="num">${st.perGame.toFixed(1)}</b>clear blunders a game</div>
       <div><b>${st.afterLoss} of ${st.afterLossN}</b>points in games started right after a loss (by rating you should have scored about ${Math.round(st.afterLossExp)})</div>
       ${USER === OWNER ? `<div><b>${st.scandPts} of ${st.scandN}</b>points with the old 2...Nf6 Scandinavian</div>` : ''}</div>
       <p>This app trains exactly these things, using your own games.</p>${next('Meet your villains')}</section>`;
@@ -919,11 +953,11 @@ let rvKeyH = null; // the Home/End listener of the open review (one at a time)
 const RV_RETRY = ['inaccuracy', 'mistake', 'miss', 'blunder'], RV_ARROW = ['good', 'inaccuracy', 'mistake', 'miss', 'blunder'];
 /* ---- the eval graph of the game review, shared with the analysis board: White's winning chances at positions 0..N ---- */
 // dots: [{ pos, label }] put on the graph (a position index and its label colour)
-const lbIconH = (l, cls = '', ply = '-') => `<i class="lb ${cls}" data-k="${ply}:${l}" style="--c:${LABEL_COLOR[l]}" aria-hidden="true">${LABEL_SYM[l]}</i>`;
+const lbIconH = (l, cls = '', ply = '-') => `<i class="lb ${cls}" data-k="${ply}:${l}" style="--c:var(--lb-${l})" aria-hidden="true">${LABEL_SYM[l]}</i>`;
 function rvGraphHtml(WP, N, cur, dots = []) {
   const W = 400, H = 90, pts = WP.map((w, i) => `${(i / Math.max(1, N) * W).toFixed(1)},${(H * (1 - w / 100)).toFixed(1)}`);
   return `<svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" aria-hidden="true"><rect class="gbg" width="${W}" height="${H}"/><polygon class="garea" points="0,${H} ${pts.join(' ')} ${W},${H}"/><line class="gmid" x1="0" y1="${H / 2}" x2="${W}" y2="${H / 2}"/></svg>`
-    + dots.map(d => `<i class="gdot" style="left:${(d.pos / Math.max(1, N) * 100).toFixed(2)}%;top:${(100 - WP[d.pos]).toFixed(1)}%;--c:${LABEL_COLOR[d.label]}"></i>`).join('')
+    + dots.map(d => `<i class="gdot" style="left:${(d.pos / Math.max(1, N) * 100).toFixed(2)}%;top:${(100 - WP[d.pos]).toFixed(1)}%;--c:var(--lb-${d.label})"></i>`).join('')
     + `<i class="gcur" id="rv-gcur" style="left:${(cur / Math.max(1, N) * 100).toFixed(2)}%"></i>`;
 }
 const rvGraphCursor = (i, N) => { const k = $('#rv-gcur'); if (k) k.style.left = (i / Math.max(1, N) * 100).toFixed(2) + '%'; };
@@ -951,7 +985,7 @@ function vGame(rid, plyArg) {
   const deep = /^\d+$/.test(String(plyArg ?? '')) && +plyArg >= 0 && +plyArg <= N ? +plyArg : null; // a deep link out of range opens the summary
   const resume = S.gamePly && S.gamePly.rid === rid ? S.gamePly.ply : deep; S.gamePly = null;
   const clampI = i => Math.max(0, Math.min(N, i));
-  const lbIcon = (l, cls = '', ply = '-') => `<i class="lb ${cls}" data-k="${ply}:${l}" style="--c:${LABEL_COLOR[l]}" aria-hidden="true">${LABEL_SYM[l]}</i>`;
+  const lbIcon = (l, cls = '', ply = '-') => `<i class="lb ${cls}" data-k="${ply}:${l}" style="--c:var(--lb-${l})" aria-hidden="true">${LABEL_SYM[l]}</i>`;
   const moveLabel = p => `${Math.floor(p / 2) + 1}${p % 2 ? '...' : '.'} ${g.san[p]}`;
   const head = () => topbar(`vs ${g.opp} (${g.oppElo})`, { subHtml: `<span>${c.score === 1 ? 'Won' : c.score === 0 ? 'Lost' : 'Draw'} with ${g.color === 'w' ? 'White' : 'Black'}${endWord(g, c.score) ? ` (${endWord(g, c.score)})` : ''}</span> · <span data-notr>${esc(shortDate(g.end * 1000))} · ${esc(fmtTc(g.tc))}</span>`, close: 'games' });
   const relabel = () => { LB = labelGame(g, { book: bookNow() }); WP = graphPoints(g); };
@@ -1037,7 +1071,7 @@ function vGame(rid, plyArg) {
     layer.innerHTML = '';
     if (mode !== 'step' || cur < 1 || lineOn || retry) return;
     const L = LB[cur - 1]; if (!L || !L.label) return;
-    const br = $('#b').getBoundingClientRect(), u = g.uci[cur - 1], col = LABEL_COLOR[L.label];
+    const br = $('#b').getBoundingClientRect(), u = g.uci[cur - 1], col = `var(--lb-${L.label})`;
     const box = sq => { const r = $(`#b rect[data-square="${sq}"]`); if (!r) return null; const q = r.getBoundingClientRect(); return { x: q.left - br.left, y: q.top - br.top, s: q.width }; };
     const a = box(u.slice(0, 2)), b = box(u.slice(2, 4)); if (!a || !b) return;
     const w = Math.max(14, b.s * 0.42);
@@ -1805,7 +1839,7 @@ function vTrain() {
 }
 function vGroup(k) {
   const g = trainGroups().find(x => x.k === k); if (!g) return go('train');
-  view.innerHTML = `<div class="pagehead sub"><a class="back" href="#train" aria-label="Back to Train"><svg class="ico" viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></a>${ic(g.icon, GC[k], 'big')}<div><h1>${esc(g.name)}</h1><small class="soft">${esc(g.status)}</small></div></div>
+  view.innerHTML = `<div class="pagehead sub" data-area="${k}"><a class="back" href="#train" aria-label="Back to Train"><svg class="ico" viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></a>${ic(g.icon, GC[k], 'big')}<div><h1>${esc(g.name)}</h1><small class="soft">${esc(g.status)}</small></div></div>
   <div class="list">${g.rows.map(x => trRow(x, GC[k])).join('')}</div>`;
   for (const b of view.querySelectorAll('[data-act]')) b.onclick = () => trainAct(b.dataset.act);
 }
@@ -3650,9 +3684,9 @@ function vWeek() {
   view.innerHTML = `${topbar('Weekly report', { sub: 'The last 7 days', close: 'me' })}
     <section class="hero" style="margin-top:8px"><h2>${a.n} rapid game${a.n === 1 ? '' : 's'}${a.pct != null ? `, ${a.pct}% score` : ''}</h2><p>${a.first && a.last ? `Rating ${a.first} → ${a.last} (${a.last - a.first >= 0 ? '+' : ''}${a.last - a.first}).` : 'No games this week yet.'} Last week: ${b.n} games${b.pct != null ? `, ${b.pct}%` : ''}.</p></section>
     ${spark ? `<section class="card"><h2>Your rating</h2>${spark}</section>` : ''}
-    <section class="card"><h2>Blunders</h2><div class="stat"><div><b>${fmt(a.bpg)}</b>a game this week</div><div><b>${fmt(b.bpg)}</b>a game last week</div></div>
+    <section class="card"><h2>Blunders</h2><div class="stat"><div><b class="num">${fmt(a.bpg)}</b>a game this week</div><div><b class="num">${fmt(b.bpg)}</b>a game last week</div></div>
       ${better ? `<p class="note">Better: <b>${esc(better.name)}</b> (${better.rate.toFixed(2)} a game, usually ${better.base.toFixed(2)}).</p>` : ''}${worse ? `<p class="note">Worse: <b>${esc(worse.name)}</b> (${worse.rate.toFixed(2)} a game, usually ${worse.base.toFixed(2)}).</p>` : ''}</section>
-    <section class="card"><h2>Training this week</h2><div class="stat"><div><b>${days.filter(([, x]) => Object.entries(x).some(([k2, v]) => k2 !== 'date' && typeof v === 'number' && v > 0)).length + (Object.entries(daily()).some(([k2, v]) => k2 !== 'date' && typeof v === 'number' && v > 0) ? 1 : 0)}</b>days trained</div><div><b>${sum('puzzles')}</b>puzzles</div></div><div class="stat"><div><b>${learned}</b>new lines and lessons</div><div><b>${sum('lesson')}</b>lessons played</div></div></section>
+    <section class="card"><h2>Training this week</h2><div class="stat"><div><b class="num">${days.filter(([, x]) => Object.entries(x).some(([k2, v]) => k2 !== 'date' && typeof v === 'number' && v > 0)).length + (Object.entries(daily()).some(([k2, v]) => k2 !== 'date' && typeof v === 'number' && v > 0) ? 1 : 0)}</b>days trained</div><div><b class="num">${sum('puzzles')}</b>puzzles</div></div><div class="stat"><div><b class="num">${learned}</b>new lines and lessons</div><div><b class="num">${sum('lesson')}</b>lessons played</div></div></section>
     <section class="card"><h2>Focus next week</h2><p>${worse ? `Your weak spot right now: <b>${esc(worse.name)}</b>. ${esc(worse.you)}. Do its villain drill every day, and the "Find his reply" drill.` : 'Keep the routine: Today\'s plan every day, and review every loss before the next game.'}</p>
       ${worse ? `<div class="row"><button type="button" id="wdrill">Start the drill</button></div>` : ''}</section>`;
   if ($('#wdrill')) $('#wdrill').onclick = () => drill({ title: worse.name, themes: PZ.VILLAIN_THEMES[worse.k], n: 20, showTheme: false });
@@ -5144,7 +5178,7 @@ function vAnalysis() {
   function paintMark() {
     const layer = $('#b .rvlayer'); if (!layer) return; layer.innerHTML = '';
     const h = line[cur], L = h && h.lab; if (!L || cur < 1) return;
-    const br = $('#b').getBoundingClientRect(), col = LABEL_COLOR[L.label], u = h.uci;
+    const br = $('#b').getBoundingClientRect(), col = `var(--lb-${L.label})`, u = h.uci;
     const box = sq => { const r = $(`#b rect[data-square="${sq}"]`); if (!r) return null; const q = r.getBoundingClientRect(); return { x: q.left - br.left, y: q.top - br.top, s: q.width }; };
     const a = box(u.slice(0, 2)), b = box(u.slice(2, 4)); if (!a || !b) return;
     const w = Math.max(14, b.s * 0.42);
@@ -6257,9 +6291,9 @@ function vProgress() {
   ${roastCard()}
   ${xpCard()}
   ${(() => { const m = focusSpots(); return m.length ? `<section class="card"><h2>This week's weak spots</h2><div class="list">${m.map(x => `<div class="item nochev">${ic('fire', 'var(--acc)')}<span><b>${esc(x.title)}</b><br><small>${esc(x.why)}</small></span></div>`).join('')}</div><p class="note" style="margin-top:6px">From your last ${Math.min(FOCUS_GAMES, S.games.length)} games. Each gets a must-do every day; new ones are picked on Sunday.</p></section>` : ''; })()}
-  <section class="card"><h2>Ratings</h2><div class="stat"><div><b data-count="rating-puz">${P.rating}</b>puzzles</div><div><b data-count="rating-calc">${S.meta.calc.rating}</b>calculation</div></div>
-    <div class="stat"><div><b>${streak()}</b>blunder-free games in a row</div></div>
-    ${hasRep() ? `<div class="stat">${activeTrees().map(T => `<div><b>${treeLearned(T).length}/${T.P.length}</b>${esc(T.key === 'white' ? 'White lines' : T.key === 'd' ? (TREES.gr.off ? 'Black vs 1.d4 lines' : 'Slav lines') : T.name + ' lines')}</div>`).join('')}</div>` : ''}</section>
+  <section class="card"><h2>Ratings</h2><div class="stat"><div><b class="num" data-count="rating-puz">${P.rating}</b>puzzles</div><div><b class="num" data-count="rating-calc">${S.meta.calc.rating}</b>calculation</div></div>
+    <div class="stat"><div><b class="num">${streak()}</b>blunder-free games in a row</div></div>
+    ${hasRep() ? `<div class="stat">${activeTrees().map(T => `<div><b class="num">${treeLearned(T).length}/${T.P.length}</b>${esc(T.key === 'white' ? 'White lines' : T.key === 'd' ? (TREES.gr.off ? 'Black vs 1.d4 lines' : 'Slav lines') : T.name + ' lines')}</div>`).join('')}</div>` : ''}</section>
   ${weeklyCard()}
   <div class="list" style="margin:-8px 0 16px"><a class="item" href="#week"><span><b>Weekly report</b><br><small>Rating, blunders, training and what to focus on next</small></span></a></div>
   ${clockCard()}
@@ -6290,6 +6324,23 @@ function vNoRep() {
 }
 
 /* ---- settings ---- */
+// a look preview: the look's own tokens (data-look on the element) give its background, card, accent and heading font
+const lookOpt = id => `<button type="button" class="opt lookopt ${PREF.look === id ? 'on' : ''}" data-pick="${id}" aria-pressed="${PREF.look === id}"><span class="lp" data-look="${id}" data-notr aria-hidden="true"><i class="lp-card"></i><i class="lp-acc"></i><b class="lp-aa">Aa אב</b></span><span class="lp-nm"><b data-notr>${LOOKS[id].name}</b><small>${LOOKS[id].blurb}</small></span></button>`;
+const loadPreviewFonts = () => { for (const id of LOOK_IDS) if (id !== PREF.look) lookFont(id, true); };
+// the one-time "Pick your look" sheet (Today, until lookAsked)
+function showLookPicker() {
+  if (document.getElementById('looksheet')) return;
+  loadPreviewFonts();
+  const el = document.createElement('div'); el.id = 'looksheet'; el.className = 'looksheet';
+  el.innerHTML = `<div class="sheet" role="dialog" aria-modal="true" aria-labelledby="lsh-t"><h2 id="lsh-t">Pick your look</h2><div class="lookopts">${LOOK_IDS.map(lookOpt).join('')}</div><p class="note">You can change it any time in Settings.</p><button type="button" class="ghost" id="lsh-x">Keep Club Night</button></div>`;
+  document.body.appendChild(el);
+  const onKey = e => { if (e.key === 'Escape') close(); };
+  const close = () => { el.remove(); document.removeEventListener('keydown', onKey); if (!PREF.lookAsked) setPref('lookAsked', true); };
+  document.addEventListener('keydown', onKey);
+  for (const b of el.querySelectorAll('[data-pick]')) b.onclick = () => { setLook(b.dataset.pick); close(); };
+  $('#lsh-x').onclick = close;
+  const first = el.querySelector('.lookopt.on') || el.querySelector('.lookopt'); if (first) first.focus();
+}
 // roughly how many moves (each side) a search of this size sees, from measured depths
 function depthWord(k, nodes) { return Math.round((14 + 1.8 * Math.log2(Math.max(1, nodes / 100000)) + (k === 'full' ? 1 : 0)) / 2); }
 // remember what each device can do, so it can be checked from a distance
@@ -6301,19 +6352,22 @@ const gameRules = () => S.meta.rules ?? (USER === OWNER);
 function vSettings() {
   const opt = (k, v, label, extra = '') => `<button type="button" class="opt ${PREF[k] === v ? 'on' : ''}" data-k="${k}" data-v="${v}" aria-pressed="${PREF[k] === v}">${extra}<span>${label}</span></button>`;
   const sw = (k, label, sub) => `<button type="button" class="item nochev sw" data-sw="${k}" role="switch" aria-checked="${!!PREF[k]}"><span><b>${label}</b><br><small>${sub}</small></span><span class="switch"><i></i></span></button>`;
-  const BT = [['green', 'Green', '#eeeed2', '#769656'], ['brown', 'Wood', '#f0d9b5', '#b58863'], ['blue', 'Blue', '#dee3e6', '#8ca2ad'], ['grey', 'Stone', '#e4e4e0', '#9a9a94']];
+  const BT = [['look', "The look's own", 'var(--sq-light)', 'var(--sq-dark)'], ['green', 'Green', 'var(--bt-green-l)', 'var(--bt-green-d)'], ['brown', 'Wood', 'var(--bt-brown-l)', 'var(--bt-brown-d)'], ['blue', 'Blue', 'var(--bt-blue-l)', 'var(--bt-blue-d)'], ['grey', 'Stone', 'var(--bt-grey-l)', 'var(--bt-grey-d)']];
   const cur = store.currentProfile(), plist = S.profiles && S.profiles.length ? S.profiles : [{ id: '', name: 'Me' }];
   const profOn = store.storageMode() === 'db' && S.profilesOk;
+  loadPreviewFonts();
   view.innerHTML = `${topbar('Settings', { close: 'me' })}
+  <section class="card" id="lookcard" style="margin-top:8px"><h2>Look</h2><div class="lookopts">${LOOK_IDS.map(lookOpt).join('')}</div>
+    <h3 class="sectitle">Colours</h3><div class="opts" id="modeopts">${[['auto', 'Auto'], ['light', 'Light'], ['dark', 'Dark']].map(([v, l]) => opt('mode', v, l, `<b class="aa" data-notr>${v === 'auto' ? '◐' : v === 'light' ? '○' : '●'}</b>`)).join('')}</div></section>
   ${!profOn ? `<p class="note" style="margin-top:8px">${store.storageMode() === 'db' ? 'Profiles could not be loaded right now. Reopen the app to manage them.' : 'Profiles need you to be signed in.'}</p>` : ''}
-  <section class="card" style="margin-top:8px" ${profOn ? '' : 'hidden'}><h2>Profiles</h2><div class="list" id="profs">
+  <section class="card" ${profOn ? '' : 'hidden'}><h2>Profiles</h2><div class="list" id="profs">
     ${plist.map(p => `<button type="button" class="item nochev" data-prof="${esc(p.id)}">${pi(p.id === cur ? 'wk' : 'wp')}<span><b>${esc(p.name)}</b>${p.id === cur ? ' <span class="tag win">Active</span>' : ''}<br><small>${p.id === cur ? `Chess.com: ${esc(USER)}` : 'Tap to switch'}</small></span></button>`).join('')}
     <button type="button" class="item nochev" id="addprof">${pi('wq')}<span><b>Add a profile</b><br><small>For someone else using this Google account</small></span></button>
   </div>
   <div id="profform"></div>
   <p class="note" style="margin-top:8px">Each profile has its own games, progress and settings for openings. Anyone signed in with this Google account can open every profile. Someone with their own Google account doesn't need a profile: they sign in with their own.</p></section>
   <div class="setprev"><div class="board" id="b"></div></div>
-  <section class="card"><h2>Board</h2><div class="opts">${BT.map(([v, l, a, b]) => opt('board', v, l, `<i class="sw4" style="--a:${a};--b:${b}"></i>`)).join('')}</div></section>
+  <section class="card"><h2>Board</h2><div class="opts five">${BT.map(([v, l, a, b]) => opt('board', v, l, `<i class="sw4" style="--a:${a};--b:${b}"></i>`)).join('')}</div></section>
   <section class="card"><h2>Pieces</h2><div class="opts two">${opt('pieces', 'staunty', 'Modern', '<svg class="pv" viewBox="0 0 40 40"><use href="lib/cm-assets/pieces/staunty.svg#wn"/></svg>')}${opt('pieces', 'standard', 'Classic', '<svg class="pv" viewBox="0 0 40 40"><use href="lib/cm-assets/pieces/standard.svg#wn"/></svg>')}</div></section>
   <section class="card"><h2>Text size</h2><div class="opts two">${opt('text', 'm', 'Normal', '<b class="aa" data-notr>Aa</b>')}${opt('text', 'l', 'Large', '<b class="aa big2" data-notr>Aa</b>')}</div></section>
   <section class="card"><h2>Comfort</h2><div class="list">
@@ -6341,6 +6395,11 @@ function vSettings() {
   const FEN = 'r1bqkb1r/pppp1ppp/2n2n2/4p2Q/2B1P3/8/PPPP1PPP/RNB1K1NR w KQkq - 4 4';
   const draw = () => { if (board) board.destroy(); board = new Board($('#b'), { fen: FEN, orientation: 'w' }); board.lastMove('d1h5'); board.arrow('h5f7', 'good'); };
   draw();
+  for (const b of view.querySelectorAll('.lookopt[data-pick]')) b.onclick = () => {
+    setLook(b.dataset.pick);
+    for (const o of view.querySelectorAll('.lookopt')) { o.classList.toggle('on', o === b); o.setAttribute('aria-pressed', o === b); }
+    draw();
+  };
   for (const b of view.querySelectorAll('.opt[data-k]')) b.onclick = () => {
     setPref(b.dataset.k, b.dataset.v);
     for (const o of view.querySelectorAll(`.opt[data-k="${b.dataset.k}"]`)) { o.classList.toggle('on', o === b); o.setAttribute('aria-pressed', o === b); }
