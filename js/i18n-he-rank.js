@@ -11,7 +11,6 @@ Object.assign(HE_RANK, {
   "Continue": "המשך",
   "Play": "נגן",
   "Club Night": "Club Night",
-  "Classic": "Classic",
   "Study": "Study",
   "Arcade": "Arcade",
   "Moves, captures, check, right and wrong": "מסעים, לקיחות, שח, נכון ולא נכון",
