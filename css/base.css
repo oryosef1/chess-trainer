@@ -550,6 +550,8 @@ body.roasting main{padding:0}
 .settile .stnm{font-size:13px;line-height:1.25;text-align:center;overflow-wrap:anywhere;min-height:2.5em;display:flex;align-items:center}
 .cltile .l{fill:var(--a)}.cltile .d{fill:var(--b)}
 #classicbt{margin-top:14px}#classicbt .sectitle{margin-top:0}
+#setcard .skinsw{margin-top:12px} /* "Match the app to the set" (css/set-skins.css) */
+#modeby{margin:-2px 0 8px}
 .lookopts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin:0 0 14px}
 @media (min-width:760px){.lookopts{grid-template-columns:repeat(4,minmax(0,1fr))}}
 .lookopt{align-items:stretch;text-align:start;gap:8px;padding:8px;min-height:120px}

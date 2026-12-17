@@ -16,7 +16,8 @@ export const fontHref = id => (LOOKS[id] || LOOKS.club).fonts;
 export const bootBg = (id, mode) => (LOOKS[id] || LOOKS.club).bg[mode === 'dark' ? 'dark' : 'light'];
 
 // set: the board and piece set ('look' = the look's own, 'classic' = the old pieces on PREF.board, or an id of img/sets/sets.json)
-export const PREF_DEF = { board: 'look', set: 'look', text: 'm', sound: true, vibe: true, coords: true, auto: false, speed: 'n', look: 'club', mode: 'auto', lookAsked: false };
+// setSkin: "Match the app to the set" (Settings, under Board and pieces): one of the 20 extra sets also colours the whole app (SKINS below)
+export const PREF_DEF = { board: 'look', set: 'look', setSkin: true, text: 'm', sound: true, vibe: true, coords: true, auto: false, speed: 'n', look: 'club', mode: 'auto', lookAsked: false };
 // saved prefs (any older shape) -> the prefs to use. Once, when the save has no `look` key: board 'green' (the old default) becomes 'look'.
 // Once, when it has no `set` key: pieces 'standard' becomes the set 'classic' (its board kept); Modern (removed: its licence forbids commercial use) and anything else the look's own.
 export function migratePrefs(saved) {
@@ -29,7 +30,7 @@ export function migratePrefs(saved) {
   if (!LOOKS[p.look]) p.look = PREF_DEF.look;
   if (!['auto', 'light', 'dark'].includes(p.mode)) p.mode = 'auto';
   if (!['look', 'green', 'brown', 'blue', 'grey'].includes(p.board)) p.board = 'look';
-  p.lookAsked = !!p.lookAsked;
+  p.lookAsked = !!p.lookAsked; p.setSkin = p.setSkin !== false;
   return p;
 }
 export const needsPicker = p => !p.lookAsked;
@@ -38,6 +39,40 @@ export function logLook(meta, from, to, date = new Date().toISOString().slice(0,
   const log = Array.isArray(meta.lookLog) ? meta.lookLog : [];
   log.push({ date, from, to }); meta.lookLog = log.slice(-20); return meta.lookLog;
 }
+
+// ---- set skins (lane F): each of the 20 extra sets also colours the whole app (css/set-skins.css, html[data-skin=<id>]) and gives the page titles,
+// Today's headline and the big numbers its display font (body text keeps the look's). mode: the set's own mode, which decides data-theme while its skin is on;
+// bg: its --bg (the boot colour); font: a Google Fonts family with a hebrew subset (checked 2026-12-17 with the css2 API); q: its css2 family parameter.
+// The head script of index.html repeats mode, bg and q (tests/skins.test.mjs checks they agree).
+export const SKINS = {
+  neon: { name: 'Neon', mode: 'dark', bg: '#0e0c1e', font: 'Rubik Vinyl' },
+  marble: { name: 'Marble', mode: 'light', bg: '#f2f1ed', font: 'Bellefair' },
+  lava: { name: 'Lava', mode: 'dark', bg: '#140e0d', font: 'Rubik Burned' },
+  metal: { name: 'Gold & Silver', mode: 'dark', bg: '#1d0910', font: 'Bona Nova SC', q: 'Bona+Nova+SC:wght@700' },
+  ice: { name: 'Ice', mode: 'light', bg: '#eaf6fb', font: 'Rubik Gemstones' },
+  glass: { name: 'Glass', mode: 'light', bg: '#efe9dd', font: 'Miriam Libre', q: 'Miriam+Libre:wght@700' },
+  candy: { name: 'Candy', mode: 'light', bg: '#fff1f5', font: 'Rubik Bubbles' },
+  pixel: { name: 'Pixel', mode: 'light', bg: '#fdf0dc', font: 'Handjet', q: 'Handjet:ELSH,wght@0..16,700' },
+  gameboy: { name: 'Game Boy', mode: 'light', bg: '#c8d67a', font: 'Handjet', q: 'Handjet:ELSH,wght@0..16,700' },
+  blueprint: { name: 'Blueprint', mode: 'dark', bg: '#163f6e', font: 'Rubik Iso' },
+  chalk: { name: 'Chalkboard', mode: 'dark', bg: '#232c29', font: 'Amatic SC', q: 'Amatic+SC:wght@700' },
+  comic: { name: 'Comic', mode: 'light', bg: '#fff6d5', font: 'Rubik Doodle Shadow' },
+  bauhaus: { name: 'Bauhaus', mode: 'light', bg: '#f3ecd9', font: 'Secular One' },
+  jade: { name: 'Jade & Coral', mode: 'light', bg: '#f7efdc', font: 'David Libre', q: 'David+Libre:wght@700' },
+  steam: { name: 'Steampunk', mode: 'dark', bg: '#1a1c1e', font: 'Suez One' },
+  space: { name: 'Space', mode: 'dark', bg: '#0b0a1e', font: 'Rubik Moonrocks' },
+  ink: { name: 'Ink Wash', mode: 'light', bg: '#f5f0e4', font: 'Gveret Levin' },
+  cyber: { name: 'Cyber', mode: 'dark', bg: '#08150e', font: 'Rubik Glitch' },
+  spooky: { name: 'Halloween', mode: 'dark', bg: '#120c1c', font: 'Rubik Wet Paint' },
+  ocean: { name: 'Ocean', mode: 'light', bg: '#e6f6fa', font: 'Varela Round' },
+};
+export const SKIN_IDS = Object.keys(SKINS);
+const skinQ = id => SKINS[id].q || SKINS[id].font.replace(/ /g, '+');
+export const skinFontHref = id => GF + 'family=' + skinQ(id) + '&display=swap';
+// the skin on screen for these prefs: the chosen set when it is one of the 20 and "Match the app to the set" is on, else none
+export const skinOf = p => p && p.setSkin !== false && Object.hasOwn(SKINS, p.set) ? p.set : null;
+// the head script's table K ({id: [mode, bg, q]}); index.html holds a copy (tests/skins.test.mjs)
+export const skinTable = () => Object.fromEntries(SKIN_IDS.map(id => [id, [SKINS[id].mode, SKINS[id].bg, skinQ(id)]]));
 
 // ---- board and piece sets (our own art, img/sets/sets.json)
 // the look's own set: Club Night, Arcade and Study have theirs; Classic's is the old pieces on PREF.board

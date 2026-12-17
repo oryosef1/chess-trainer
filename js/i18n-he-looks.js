@@ -1,4 +1,4 @@
-// Hebrew for the looks (docs/specs/2026-12-17-looks.md): the Settings card, the one-time picker, the "Board and pieces" gallery.
+// Hebrew for the looks (docs/specs/2026-12-17-looks.md): the Settings card, the one-time picker, the "Board and pieces" gallery and its set-skin switch.
 // Look and set names (Club Night, Arcade, Study, Neon, ...) stay English, inside data-notr, like other names; the Classic set is named in Hebrew (HE_UI).
 export const HE_LOOKS = {
   "Look": "מראה",
@@ -13,4 +13,7 @@ export const HE_LOOKS = {
   "The original look": "המראה המקורי",
   "Board and pieces": "לוח וכלים",
   "Board colours": "צבעי הלוח",
+  "Match the app to the set": "להתאים את האפליקציה לערכה",
+  "The whole app in the set's colours and heading font": "כל האפליקציה בצבעים ובגופן הכותרות של הערכה",
+  "Set by": "נקבע לפי",
 };

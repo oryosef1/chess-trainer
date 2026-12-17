@@ -33,7 +33,7 @@ import { installKeys } from './keys.js';
 window.__appStarted = true;
 // step-by-step lessons go right after the Fundamentals, so they come up early
 { const at = LESSONS.findIndex(L => L.track !== 'Fundamentals'); LESSONS.splice(at < 0 ? LESSONS.length : at, 0, ...COURSES.map(c => ({ ...c, kind: 'course', idea: [c.intro] })), { id: 'bcheck', track: T.lessonTrack, name: T.lesson, kind: 'course', idea: [T.lessonIdea], steps: [], practice: 'bcdrill', build: true }, { id: 'swap', track: ST.lessonTrack, name: ST.lesson, kind: 'course', idea: [ST.idea1a], steps: [], practice: 'swapdrill', build: true, calc: true }, { id: 'finish', track: CT.lessonTrack, name: CT.lesson, kind: 'course', idea: [CT.idea1a], steps: [], practice: 'pundrill', build: true, calc: true, concept: 'simplify' }); }
-import { migratePrefs, needsPicker, LOOKS, LOOK_IDS, fontHref, bootBg, logLook, resolveSet, classicBoard, LOOK_SET } from './looks.js';
+import { migratePrefs, needsPicker, LOOKS, LOOK_IDS, fontHref, bootBg, logLook, resolveSet, classicBoard, LOOK_SET, SKINS, skinOf, skinFontHref } from './looks.js';
 import { initI18n, setLang, getLang, setNames } from './i18n.js';
 import * as motion from './motion.js';
 import { rankOf, rankAt, nextRankLevel, RANK_IDS, rankImg } from './rank.js';
@@ -132,23 +132,34 @@ const PREF = (() => {
   if (!('look' in raw) || !('set' in raw) || 'pieces' in raw) try { localStorage.setItem('prefs1', JSON.stringify(p)); } catch (e) { /* no storage */ } // the migrations run once
   return p;
 })();
-const darkNow = () => PREF.mode === 'dark' || (PREF.mode === 'auto' && !!window.matchMedia && matchMedia('(prefers-color-scheme: dark)').matches);
+// the mode on screen: the set's own while its skin is on (one of the 20 extra sets with "Match the app to the set"), else Settings -> Colours
+const modeNow = () => { const sk = skinOf(PREF); return sk ? SKINS[sk].mode : PREF.mode; };
+const darkNow = () => modeNow() === 'dark' || (modeNow() === 'auto' && !!window.matchMedia && matchMedia('(prefers-color-scheme: dark)').matches);
 // the look's font link (one per look, only the current look's fonts load); `previews` adds the others' for the look previews
 function lookFont(id, extra = false) {
   const href = fontHref(id); let l = document.querySelector(extra ? `link[data-lookfont="${id}"]` : '#lookfont');
   if (!l) { l = document.createElement('link'); l.rel = 'stylesheet'; l.crossOrigin = 'anonymous'; if (extra) l.dataset.lookfont = id; else l.id = 'lookfont'; document.head.appendChild(l); }
   if (l.getAttribute('href') !== href) l.href = href;
 }
+// the skin's display font (one link, only the current skin's; none without a skin)
+function skinFont(sk) {
+  let l = document.getElementById('skinfont');
+  if (!sk) { if (l) l.remove(); return; }
+  if (!l) { l = document.createElement('link'); l.rel = 'stylesheet'; l.crossOrigin = 'anonymous'; l.id = 'skinfont'; document.head.appendChild(l); }
+  const href = skinFontHref(sk); if (l.getAttribute('href') !== href) l.href = href;
+}
 function applyPrefs() {
   const b = document.body, h = document.documentElement;
   for (const c of [...b.classList]) if (/^(bt|tx)-/.test(c)) b.classList.remove(c);
   b.classList.add('bt-' + classicBoard(PREF.board), 'tx-' + PREF.text); // bt-*: the Classic set's board colours
   b.dataset.set = PREF.set; b.dataset.coords = PREF.coords ? 'on' : 'off';
-  h.dataset.look = PREF.look; if (PREF.mode === 'auto') delete h.dataset.theme; else h.dataset.theme = PREF.mode;
+  const sk = skinOf(PREF), mode = modeNow(); // a set skin colours the whole app over the look and decides the mode
+  h.dataset.look = PREF.look; if (sk) h.dataset.skin = sk; else delete h.dataset.skin;
+  if (mode === 'auto') delete h.dataset.theme; else h.dataset.theme = mode;
   restyleBoards(); // the boards on screen show the new set (or the new look's own) at once
   h.style.removeProperty('background'); // the head script's boot colour gives way to the look's --band
-  const m = document.querySelector('meta[name=theme-color]'); if (m) m.content = bootBg(PREF.look, darkNow() ? 'dark' : 'light');
-  lookFont(PREF.look);
+  const m = document.querySelector('meta[name=theme-color]'); if (m) m.content = sk ? SKINS[sk].bg : bootBg(PREF.look, darkNow() ? 'dark' : 'light');
+  lookFont(PREF.look); skinFont(sk);
 }
 function setPref(k, v) { PREF[k] = v; try { localStorage.setItem('prefs1', JSON.stringify(PREF)); } catch (e) { /* no storage */ } applyPrefs(); }
 // choose a look (Settings or the one-time picker): applies at once, remembers, logs the change in S.meta.lookLog
@@ -158,7 +169,7 @@ function setLook(id) {
   if (from !== id) { logLook(S.meta, from, id); saveMeta(); }
 }
 applyPrefs();
-try { matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => { if (PREF.mode === 'auto') applyPrefs(); }); } catch (e) { /* old browser */ }
+try { matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => { if (modeNow() === 'auto') applyPrefs(); }); } catch (e) { /* old browser */ }
 // the move-label colours are data (js/review.js): written to CSS variables once, the same in every look
 for (const [k, v] of Object.entries(LABEL_COLOR)) document.documentElement.style.setProperty('--lb-' + k, v);
 // <body data-screen="<route name>">: a hook for the looks
@@ -6901,6 +6912,7 @@ const setTiles = () => setTile('look', "The look's own", setArt(LOOK_SET[PREF.lo
 function setCard() {
   const on = classicBoard(PREF.board);
   return `<section class="card" id="setcard"><h2>Board and pieces</h2><div class="setgal">${setTiles()}</div>
+    <div class="list skinsw"><button type="button" class="item nochev sw" data-sw="setSkin" role="switch" aria-checked="${!!PREF.setSkin}"><span><b>Match the app to the set</b><br><small>The whole app in the set's colours and heading font</small></span><span class="switch"><i></i></span></button></div>
     <div id="classicbt" ${curSet() === 'classic' ? '' : 'hidden'}><h3 class="sectitle">Board colours</h3><div class="opts">${BOARD_COLOURS.map(([v, l]) => `<button type="button" class="opt ${on === v ? 'on' : ''}" data-k="board" data-v="${v}" aria-pressed="${on === v}"><i class="sw4" style="--a:var(--bt-${v}-l);--b:var(--bt-${v}-d)"></i><span>${l}</span></button>`).join('')}</div></div></section>`;
 }
 // after a pick, a look change or a board colour: the marked tile, the look's own tile art, Classic's colours (shown while Classic is on the board)
@@ -6910,6 +6922,14 @@ function markSets() {
   const own = card.querySelector('[data-set="look"] .stimg'); if (own) own.innerHTML = setArt(LOOK_SET[PREF.look] || 'club');
   const cl = card.querySelector('[data-set="classic"] .stimg'); if (cl) cl.innerHTML = classicTile();
   card.querySelector('#classicbt').hidden = curSet() !== 'classic';
+  markMode();
+}
+// Settings -> Colours: while a set's skin is on, the set decides the mode (its mode marked, the options off, "Set by <set>")
+function markMode() {
+  const row = $('#modeopts'); if (!row) return;
+  const sk = skinOf(PREF), cur = sk ? SKINS[sk].mode : PREF.mode;
+  for (const o of row.querySelectorAll('.opt[data-k="mode"]')) { const on = o.dataset.v === cur; o.classList.toggle('on', on); o.setAttribute('aria-pressed', on); o.disabled = !!sk; }
+  const by = $('#modeby'); if (by) { by.hidden = !sk; by.querySelector('b').textContent = sk ? SKINS[sk].name : ''; }
 }
 function vSettings() {
   const opt = (k, v, label, extra = '') => `<button type="button" class="opt ${PREF[k] === v ? 'on' : ''}" data-k="${k}" data-v="${v}" aria-pressed="${PREF[k] === v}">${extra}<span>${label}</span></button>`;
@@ -6919,7 +6939,7 @@ function vSettings() {
   loadPreviewFonts();
   view.innerHTML = `${topbar('Settings', { close: 'me' })}
   <section class="card" id="lookcard" style="margin-top:8px"><h2>Look</h2><div class="lookopts">${LOOK_IDS.map(lookOpt).join('')}</div>
-    <h3 class="sectitle">Colours</h3><div class="opts" id="modeopts">${[['auto', 'Auto'], ['light', 'Light'], ['dark', 'Dark']].map(([v, l]) => opt('mode', v, l, `<b class="aa" data-notr>${v === 'auto' ? '◐' : v === 'light' ? '○' : '●'}</b>`)).join('')}</div></section>
+    <h3 class="sectitle">Colours</h3><p class="note" id="modeby" hidden>Set by <b data-notr></b></p><div class="opts" id="modeopts">${[['auto', 'Auto'], ['light', 'Light'], ['dark', 'Dark']].map(([v, l]) => opt('mode', v, l, `<b class="aa" data-notr>${v === 'auto' ? '◐' : v === 'light' ? '○' : '●'}</b>`)).join('')}</div></section>
   ${soundsCard()}
   ${!profOn ? `<p class="note" style="margin-top:8px">${store.storageMode() === 'db' ? 'Profiles could not be loaded right now. Reopen the app to manage them.' : 'Profiles need you to be signed in.'}</p>` : ''}
   <section class="card" ${profOn ? '' : 'hidden'}><h2>Profiles</h2><div class="list" id="profs">
@@ -6956,6 +6976,7 @@ function vSettings() {
   const FEN = 'r1bqkb1r/pppp1ppp/2n2n2/4p2Q/2B1P3/8/PPPP1PPP/RNB1K1NR w KQkq - 4 4';
   const draw = () => { if (board) board.destroy(); board = new Board($('#b'), { fen: FEN, orientation: 'w' }); board.lastMove('d1h5'); board.arrow('h5f7', 'good'); };
   draw();
+  markMode();
   for (const b of view.querySelectorAll('.lookopt[data-pick]')) b.onclick = () => {
     setLook(b.dataset.pick);
     for (const o of view.querySelectorAll('.lookopt')) { o.classList.toggle('on', o === b); o.setAttribute('aria-pressed', o === b); }
@@ -6973,7 +6994,7 @@ function vSettings() {
   if (!setList().length) setsReady.then(() => { const g = $('#setcard .setgal'); if (g) { g.innerHTML = setTiles(); markSets(); } }); // sets.json still on its way
   for (const b of view.querySelectorAll('[data-sw]')) b.onclick = () => {
     const k = b.dataset.sw; setPref(k, !PREF[k]); b.setAttribute('aria-checked', !!PREF[k]);
-    if (k === 'coords') draw(); if (k === 'sound' && PREF.sound) sfx.move(); if (k === 'vibe') buzz(40);
+    if (k === 'coords') draw(); if (k === 'sound' && PREF.sound) sfx.move(); if (k === 'vibe') buzz(40); if (k === 'setSkin') markMode();
   };
   $('#sout').onclick = async () => { await store.signOut(); location.hash = ''; location.reload(); };
   backupPicker($('#bkin2'));
