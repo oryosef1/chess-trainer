@@ -113,6 +113,13 @@ export const label = () => (kind() === 'full' ? 'Stockfish 19 (full)' : 'Stockfi
 let gen = 0, held = 0, running = null;
 const fgQ = [], bgQ = [];
 export function cancelAll() { gen++; }
+// The searches of one owner only (the analysis board opened over a screen, when it closes): the queued ones answer with no lines at once,
+// the running one is stopped and answers with no lines; everyone else's searches go on.
+export function cancelOwner(owner) {
+  if (!owner) return;
+  for (let i = fgQ.length - 1; i >= 0; i--) if (fgQ[i].owner === owner) { const [j] = fgQ.splice(i, 1); j.resolve({ b: null, l: [] }); }
+  if (running && running.owner === owner && !running.drop) { running.drop = true; if (running.sent) { try { send('stop'); } catch (e) { /* gone */ } } }
+}
 // hold() keeps background searches out of the engine (a coach game, a timed drill); every hold() needs a release()
 export function hold() { held++; stopBg(); }
 export function release() { held = Math.max(0, held - 1); kick(); }
@@ -130,10 +137,10 @@ function kick() {
 // and every line is made long enough to read (js/pv.js lineOk: 6+ plies, or it ends the game): a line still short is extended from
 // where it ends by a one-line search (budget 'quick', at most the search's own nodes). Both are queued ahead of the others; when one of
 // them fails, the search answers with what it had.
-export function search(fen, { nodes = 60000, multipv = 1, keep = false, bg = false, full = false, front = false } = {}) {
+export function search(fen, { nodes = 60000, multipv = 1, keep = false, bg = false, full = false, front = false, owner = null } = {}) {
   if (typeof fen !== 'string' || fen.split(' ').length < 4) return Promise.reject(new Error('No position to analyse'));
   const p = new Promise((resolve, reject) => {
-    const q = bg ? bgQ : fgQ, job = { fen, nodes, multipv, keep, bg, gen, resolve, reject, preempt: false, sent: false };
+    const q = bg ? bgQ : fgQ, job = { fen, nodes, multipv, keep, bg, gen, resolve, reject, preempt: false, sent: false, owner, drop: false };
     if (front) q.unshift(job); else q.push(job);
     if (!bg) stopBg();
     kick();
@@ -152,11 +159,12 @@ const requeue = job => { job.preempt = false; job.sent = false; bgQ.unshift(job)
 async function run(job) {
   const { fen, nodes, multipv } = job;
   try {
-    if (!job.bg && job.gen !== gen && !job.keep) return job.resolve({ b: null, l: [] });
+    if (job.drop || (!job.bg && job.gen !== gen && !job.keep)) return job.resolve({ b: null, l: [] });
     await start();
     if (job.preempt) return requeue(job);
     await calibrate();
     if (job.preempt) return requeue(job);
+    if (job.drop) return job.resolve({ b: null, l: [] });
     const infos = []; // every info line with a PV, in order: pickLines chooses (a bound line's short PV is not kept)
     const f = l => { if (l.startsWith('info') && l.includes(' pv ') && l.includes(' score ')) infos.push(l); };
     listeners.push(f);
@@ -164,7 +172,7 @@ async function run(job) {
     send('setoption name MultiPV value ' + multipv);
     send('position fen ' + fen); send('go nodes ' + nodes);
     job.sent = true;
-    if (job.preempt) send('stop');
+    if (job.preempt || job.drop) send('stop');
     // a node-limited search takes seconds; long past its expected time, ask it to stop, then give up on the worker
     const limit = Math.max(40000, nodes / ((speed() || 100000) / 1000) * 4);
     let bm;
@@ -178,6 +186,7 @@ async function run(job) {
       });
     } finally { listeners = listeners.filter(x => x !== f); }
     if (job.preempt) return requeue(job); // stopped for a screen (or a hold): its half answer is thrown away
+    if (job.drop) return job.resolve({ b: null, l: [] }); // its owner is gone (cancelOwner)
     job.resolve({ b: bm.split(' ')[1], l: pickLines(infos, fen, multipv) });
   } catch (e) { job.reject(e); }
 }

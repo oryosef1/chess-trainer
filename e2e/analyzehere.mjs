@@ -193,6 +193,14 @@ export async function analyzehere({ url, browser }) {
         }
         await waitFor(page, () => window.__tb.inputOn, 10000);
         const snap = () => page.evaluate(() => { const s = window.__ct.spar, r = s.sess.rounds[s.round]; return { round: s.round, ucis: r.ucis.join(' '), slips: r.slips.length, fen: window.__tb.fen(), input: window.__tb.inputOn, target: s.target.id }; });
+        // (first, on positions the engine has not seen: a quick Back)
+        const before0 = await snap();
+        // a quick Back: the analysis board's searches are dropped, so the engine is free for the round at once (its labels would take seconds)
+        await openAna(page, phone ? 'tap' : 'click'); const busy = await waitFor(page, () => !!window.__ct.engineWaiting().running, 5000); await sleep(page, 150);
+        await page.evaluate(() => history.back()); await waitFor(page, () => !document.querySelector('#anaview'), 5000);
+        const idle = busy && await waitFor(page, () => { const w = window.__ct.engineWaiting(); return w.screen === 0 && !w.running; }, 300);
+        await sleep(page, 400);
+        check(dev, `spar: after a quick Back the engine is free at once (within 300 ms), the round's own searches untouched`, idle && JSON.stringify(await snap()) === JSON.stringify(before0), JSON.stringify({ busy, idle }));
         const before = await snap();
         const opened = await openAna(page, phone ? 'tap' : 'click');
         await waitFor(page, () => !!document.querySelector('#anaview .opnname b'), 15000);
@@ -202,12 +210,17 @@ export async function analyzehere({ url, browser }) {
         const closed = await backAna(page, phone ? 'history' : 'topbar', phone);
         const after = await snap();
         check(dev, 'spar: Back returns to the same round and move, the board waiting', closed && JSON.stringify(after) === JSON.stringify(before), JSON.stringify({ before, after }));
+        // Forward into the closed analysis board: nothing happens (the round stays, still waiting)
+        await page.evaluate(() => history.forward()); await sleep(page, 900);
+        const fw = await snap();
+        check(dev, 'spar: browser Forward into the closed analysis board is nothing (the round stays)', !(await page.$('#anaview')) && JSON.stringify(fw) === JSON.stringify(before), JSON.stringify(fw));
         const right = await page.evaluate(() => { const s = window.__ct.spar; return s.target.moves.split(' ')[s.sess.rounds[s.round].ucis.length]; });
         if (right) { await playSan(page, before.fen, right); const on = await waitFor(page, n => window.__ct.spar.sess.rounds[window.__ct.spar.round].ucis.length > n, 8000, n); check(dev, 'spar: the round goes on from there', on); }
       }
 
       /* ---------- 4. a puzzle: no button while it is unanswered, then the solved position ---------- */
       if (want('puzzle')) {
+        await page.evaluate(() => { window.__ct.PREF.auto = true; }); // after a first-try solve the next puzzle starts by itself (1.3 s): not while he analyses it
         await go(page, 'tr-tactics', 1200); await page.click('[data-act="mix"]');
         await page.waitForFunction(() => document.body.dataset.puzzle && window.__tb && window.__tb.inputOn, null, { timeout: 60000 });
         await sleep(page, 400);
@@ -229,8 +242,13 @@ export async function analyzehere({ url, browser }) {
         await waitFor(page, () => !!document.querySelector('#anaview #evt') && document.querySelector('#anaview #evt').textContent !== '…', 60000);
         const a = await anaSt(page);
         check(dev, 'puzzle: the analysis board at the solved position, the puzzle\'s moves', opened && pos4(a.fen) === pos4(solvedFen) && a.moves === p.moves.length, JSON.stringify({ a, n: p.moves.length }));
+        await sleep(page, 1500); // past the advance's 1.3 s, with the analysis board open
+        const stayed = await page.evaluate(id => document.body.dataset.puzzle === id && !!document.querySelector('#anaview'), pid);
         const closed = await backAna(page, 'history', phone);
-        check(dev, 'puzzle: Back returns to the solved puzzle (Next puzzle waiting)', closed && (await page.evaluate(id => document.body.dataset.puzzle === id && !!document.querySelector('#nx'), pid)));
+        check(dev, 'puzzle: Back returns to the solved puzzle (Next puzzle waiting; Auto waited while the board was open)', stayed && closed && (await page.evaluate(id => document.body.dataset.puzzle === id && !!document.querySelector('#nx'), pid)));
+        const adv = await waitFor(page, id => document.body.dataset.puzzle && document.body.dataset.puzzle !== id, 4000, pid);
+        check(dev, 'puzzle: with Auto on, the next puzzle comes after Back (the advance is not lost)', adv);
+        await page.evaluate(() => { window.__ct.PREF.auto = false; });
       }
 
       if (!en) { const t = await visibleEnglish(page, ign, '#view'); check(dev, 'no English on the screen after the round trips', !t.some(x => /Analy[sz]e from here/.test(x)), t.slice(0, 3).join(' | ')); }

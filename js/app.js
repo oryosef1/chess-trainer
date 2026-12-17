@@ -4628,7 +4628,8 @@ function solvePuzzle(p, { header, note, showTheme, onResult, onNext }) {
     $('#nx').onclick = nx;
     showBelowBoard($('#msg'));
     // optional: after a first-try solve, the next puzzle starts by itself
-    if (PREF.auto && !failed) { const sid = SID; setTimeout(() => { if (sid === SID && $('#nx') && !ANA) nx(); }, 1300); } // (not while he analyses it)
+    // (while he analyses it the advance waits, and comes 1.3 s after he is back)
+    if (PREF.auto && !failed) { const sid = SID, tick = () => { if (sid !== SID || !$('#nx')) return; if (ANA) return anaIdle().then(() => setTimeout(tick, 1300)); nx(); }; setTimeout(tick, 1300); }
   };
   let busy = false;
   async function onMove(uci) {
@@ -4754,6 +4755,8 @@ function enterSession() { if (inSession === location.hash) return; inSession = l
 window.addEventListener('popstate', () => {
   // Back from the analysis board opened over a screen ("Analyze from here"): the screen again, where it was
   if (ANA && !(history.state && history.state.ana === ANA.id)) return anaClose();
+  // Forward into an analysis board already closed: nothing happens (back to the entry he was on, silently)
+  if (!ANA && history.state && history.state.ana) { skipPop = true; try { history.back(); } catch (e) { skipPop = false; } return; }
   if (skipPop) { skipPop = false; return; }
   if (inSession && location.hash === inSession) {
     // a game in progress asks first
@@ -5862,7 +5865,8 @@ function anaBoard(root, { start, startLast = null, color = 'w', back = 'train', 
   ensureLayer(); ro = new ResizeObserver(() => paintMark()); ro.observe($('#b')); if (!own) rvRO = ro;
   // every position: the games' depth class (engine.budget('quick')), 3 lines, kept per position; never below the 120k this board always used
   const NODES = () => Math.max(120000, engine.budget('quick'));
-  const search = fen => cache[fen] || (cache[fen] = engine.search(fen, { nodes: NODES(), multipv: 3 }).then(r => { if (!r.l.length) delete cache[fen]; else done[fen] = r; return r; }, e => { delete cache[fen]; throw e; }));
+  const owner = own ? {} : null; // over a screen: its searches are dropped when it closes (never the screen's own)
+  const search = fen => (!alive() ? Promise.resolve({ b: null, l: [] }) : cache[fen] || (cache[fen] = engine.search(fen, { nodes: NODES(), multipv: 3, owner }).then(r => { if (!r.l.length) delete cache[fen]; else done[fen] = r; return r; }, e => { delete cache[fen]; throw e; }))); // (gone: no more searches, its move labels stop)
   const paintMoves = () => {
     const f0 = line[0].fen.split(' '), st = f0[1], n0 = Math.max(1, parseInt(f0[5], 10) || 1); // the position's own move number
     $('#mv').innerHTML = line.slice(1).map((h, i) => { const ply = st === 'w' ? i : i + 1; const l = h.lab && h.lab.label; return `<button type="button" data-i="${i + 1}" class="${i + 1 === cur ? 'cur' : ''} ${l ? 'l-' + l : ''}">${ply % 2 === 0 ? `${n0 + Math.floor(ply / 2)}. ` : i === 0 ? `${n0 + Math.floor(ply / 2)}... ` : ''}${esc(h.san)}${l ? lbIconH(l, 'sm', ply) : ''}</button>`; }).join(''); $('#mvempty').hidden = line.length > 1; // outside .moves: the move list is never translated, this sentence is
@@ -5980,9 +5984,9 @@ function anaBoard(root, { start, startLast = null, color = 'w', back = 'train', 
     if (over || !after) return;
     // what does the side that just moved threaten now?
     const nf = nullMoveFen(h.fen);
-    if (nf) {
+    if (nf && alive()) {
       try {
-        const r = await engine.search(nf, { nodes: 60000, multipv: 1 });
+        const r = await engine.search(nf, { nodes: 60000, multipv: 1, owner });
         if (!r.l.length) throw 0;
         const t = r.l[0].pv[0], gain = winFor(r.l[0], mover) - winFor(after.l[0], mover);
         let tm = null; try { tm = new Chess(nf).move({ from: t.slice(0, 2), to: t.slice(2, 4), promotion: t[4] || 'q' }); } catch (e) { /* none */ }
@@ -6018,7 +6022,7 @@ function anaBoard(root, { start, startLast = null, color = 'w', back = 'train', 
     $('#pset').onclick = () => { const f = $('#pfen').value.trim(); try { new Chess(f); reset(f); } catch (e) { $('#pmsg').className = 'msg bad'; $('#pmsg').textContent = 'That isn\'t a valid position.'; } };
   };
   engine.start().then(() => { if (alive()) return show(); }).catch(e => { if (alive()) $('#lines').innerHTML = `<p class="msg bad">The engine could not start: ${esc(e.message)}</p>`; });
-  return () => { if (ro) ro.disconnect(); if (bd) bd.destroy(); };
+  return () => { if (owner) engine.cancelOwner(owner); if (ro) ro.disconnect(); if (bd) bd.destroy(); };
 }
 // moves (UCI from fen) and ply: the board opens with that game in its move list, at that ply (sparring's Analyse: the game from move 1, so the opening panel names it)
 const openAnalysis = (fen, color = 'w', back = here(), { moves = null, ply = null } = {}) => { S.analysisFen = fen; S.analysisColor = color; S.analysisBack = back; S.analysisMoves = moves; S.analysisPly = ply; go('analysis'); };
@@ -7502,7 +7506,7 @@ window.addEventListener('unhandledrejection', e => showError((e.reason && (e.rea
   step('');
   // for the browser tests, on localhost ?dev only: the state and the card functions
   if (location.hostname === 'localhost' && /dev/.test(location.search)) Object.assign(window.__ct ||= {}, { swapCourse, lessonFinish, lessonDue, punServes, positionCandidates, convRecSync, convBad, punRun, punPick, punDue, punState, convPoolNow, ensureConvOk, convRec, convPick: punPick, finishCourse, convertCandidates, swapRun, swapMig, weakSpots, swapBuilt, swapPoolNow, swapPick, swapDue, swapState, bcCounts, bcPick, bcDue, bcPoolNow, drillState, S, CD, TREES, activeTrees, regOf, cardsOf, treeDue, nowCtx, daily, learnBlock, newMovesLeft, pieceItem, treeNext, PL, paceStart, paceStop, dayHours, caroMatch, bossCandidates,
-    reviewMoves, ana: () => ({ open: !!ANA, now: anaNow() }),
+    reviewMoves, PREF, ana: () => ({ open: !!ANA, now: anaNow() }), engineWaiting: () => engine.waiting(),
     SP, sparScope, sparTargets, sparPlanScope, learnChain, focusSpots, focusDone, forceSpots: list => { FORCED_SPOTS = Array.isArray(list) ? list : null; }, ensureCards, bcPuzzles, replyRateLine, focusList, focusGraded, bforceLeft, markSeen, puzState });
   if (!USER) await decideUser();
   await ensureConvOk().catch(() => {}); // drill D's cached lines: loaded once before the first screen, so Today, the weak spots and the missed positions agree on what drill D serves
