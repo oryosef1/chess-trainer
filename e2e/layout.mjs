@@ -143,6 +143,32 @@ export async function layout({ url, browser }) {
       await ctx.close(); }
   }
 
+  // English left in Hebrew (L6, T8, G7, OP-6, learn L9): the screens and the first steps of the flows the hunters found half English
+  if (backup) {
+    const dev = 'phone-he'; const { ctx, page } = await ctxPage(browser, url, { w: 390, h: 844, lang: 'he', phone: true }); const errs = errors(page);
+    const BRAND = /^(?:\.\s*)?(?:Chess\.com|Lichess|Chess trainer)(?::.*)?$|^[A-Z][\w.'-]+ vs [A-Z][\w.'-]+(?:, \d{4})?$/;   // brand names and the masters' game titles stay as they are
+    const mv = (pick = 0) => page.evaluate(async pick => { const tb = window.__tb; if (!tb || !tb.onMove) return null; const { Chess } = await import('/lib/chess.js'); const ms = new Chess(tb.fen()).moves({ verbose: true }); if (!ms.length) return null; const m = ms[pick % ms.length]; tb.handle({ type: 'validateMoveInput', squareFrom: m.from, squareTo: m.to }); return m.san; }, pick);
+    try {
+      await openApp(page, 'today'); await loadBackup(page, backup);
+      const ign = opponentNames(); ign.push(...(await page.evaluate(() => window.__ct.S.games.map(g => String(g.opp).toLowerCase()))));
+      const bad = new Map(); const see = async where => { for (const x of await visibleEnglish(page, ign)) if (!BRAND.test(x)) { const e = bad.get(x) || new Set(); e.add(where); bad.set(x, e); } };
+      for (const r of ['today', 'train', 'openings', 'games', 'me', 'settings', 'week', 'villains', 'intro-1', 'intro-2', 'intro-3', 'intro-4', 'scout', 'rush', 'vision', 'trophies', 'import', 'dragon', 'white', 'warmup', 'tr-mine', 'boss', 'spar', 'models']) { await go(page, r, r === 'today' ? 2200 : 1500); await see(r); }
+      // Play the coach: setup, the game, a first move, the resign bar
+      await go(page, 'play', 1800); await see('play'); await page.click('#go').catch(() => {}); await sleep(page, 3500); await see('play-game'); await mv(1); await sleep(page, 3500); await see('play-move'); await page.click('#resign').catch(() => {}); await sleep(page, 400); await see('play-resign');
+      // learning a line: a wrong move first
+      await go(page, 'dragon', 1500); await page.click('main a.item[data-p]').catch(() => {}); await sleep(page, 1500); await see('learn'); await mv(9); await sleep(page, 900); await see('learn-wrong');
+      // Board vision and Rush: a first prompt each
+      for (const k of ['sq', 'col', 'kn', 'att', 'loose']) { await go(page, 'vision', 1200); await page.click(`[data-v="${k}"]`).catch(() => {}); await sleep(page, 2500); await see('vision-' + k); }
+      await go(page, 'rush', 1200); await page.click('main .list > .item').catch(() => {}); await sleep(page, 2500); await see('rush-run'); await mv(0); await sleep(page, 800); await see('rush-move');
+      await go(page, 'analysis', 2000); await see('analysis');
+      const list = [...bad].map(([t, w]) => `${t.slice(0, 90)} @${[...w].slice(0, 2).join(',')}`);
+      check(dev, 'no English left on these Hebrew screens and flows', list.length === 0, list.slice(0, 4).join(' | '));
+      if (list.length) console.log('English left in Hebrew:\n' + list.join('\n'));
+    } catch (e) { check(dev, 'run finished', false, String(e).slice(0, 160)); }
+    check(dev, 'no console errors', errs.list.length === 0, errs.list.slice(0, 2).join(' | '));
+    await ctx.close();
+  }
+
   console.table(rows);
   if (fails.length) console.log('FAILED:\n' + fails.join('\n'));
   return fails.length;
