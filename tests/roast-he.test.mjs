@@ -11,7 +11,7 @@ const { HE_ROAST } = await import('../js/i18n-he-roast.js');
 const { allSamples } = await import('../js/roasttext.js');
 const { WORDS } = await import('./fixtures/roast-words.mjs');
 
-const ph = s => (s.match(/⟦\d+⟧/g) || []).sort().join();
+const { keepsPlaceholders } = await import('./he-ph.mjs');
 
 test('every sentence and label of the roast has Hebrew in the app dictionary', () => {
   const miss = []; let n = 0;
@@ -20,7 +20,7 @@ test('every sentence and label of the roast has Hebrew in the app dictionary', (
 });
 test('the Hebrew keeps the placeholders of its English key, has Hebrew letters, and every key is used', () => {
   const used = new Set(allSamples().map(s => mask(s.text).t));
-  for (const [k, v] of Object.entries(HE_ROAST)) { assert.equal(ph(v), ph(k), k); assert.match(v, /[֐-׿]/, k); assert.ok(used.has(k), 'unused key ' + k); }
+  for (const [k, v] of Object.entries(HE_ROAST)) { assert.ok(keepsPlaceholders(k, v), k); assert.match(v, /[֐-׿]/, k); assert.ok(used.has(k), 'unused key ' + k); }
   for (const k of used) assert.ok(HE_ROAST[k], 'no Hebrew for ' + k);
 });
 test('no Hebrew line contains an insult or a swear word', () => {

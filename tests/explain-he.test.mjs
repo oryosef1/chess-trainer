@@ -8,11 +8,11 @@ const { HE_FIXB } = await import('../js/i18n-he-fixb.js');
 const { collect, loadGames, missing } = await import('../tools/explain_cover.mjs');
 const { narrate, lessBest } = await import('../js/explain.js');
 
-const ph = s => (s.match(/⟦\d+⟧/g) || []).sort().join();
+const { keepsPlaceholders, phHe, ph } = await import('./he-ph.mjs');
 
 test('every Hebrew string has the same placeholders as its key', () => {
   for (const [name, M] of [['i18n-he-explain', HE_EXPLAIN], ['i18n-he-fixb', HE_FIXB]]) {
-    const bad = Object.entries(M).filter(([k, v]) => ph(k) !== ph(v)).map(([k]) => k);
+    const bad = Object.entries(M).filter(([k, v]) => !keepsPlaceholders(k, v)).map(([k, v]) => `${k} (${phHe(k)} vs ${ph(v)})`);
     assert.deepEqual(bad, [], `${name}: placeholders differ in ${bad.slice(0, 3).join(' | ')}`);
     for (const v of Object.values(M)) assert.ok(/[א-ת]/.test(v), `${name}: no Hebrew in ${v}`);
   }

@@ -7,6 +7,7 @@ const { mask } = await import('../js/i18n.js');
 const { HE } = await import('../js/i18n-he.js');
 const { HE_CALC } = await import('../js/i18n-he-calc.js');
 const { allSamples } = await import('../js/bctext.js');
+const { keepsPlaceholders } = await import('./he-ph.mjs');
 
 test('every calculation sentence has Hebrew', () => {
   const miss = []; let n = 0;
@@ -15,8 +16,7 @@ test('every calculation sentence has Hebrew', () => {
 });
 test('Hebrew keeps the placeholders of its English key, and has Hebrew letters', () => {
   for (const [k, v] of Object.entries(HE_CALC)) {
-    const a = (k.match(/⟦\d+⟧/g) || []).sort().join(), b = (v.match(/⟦\d+⟧/g) || []).sort().join();
-    assert.equal(b, a, k); assert.match(v, /[֐-׿]/, k);
+    assert.ok(keepsPlaceholders(k, v), k); assert.match(v, /[֐-׿]/, k);
   }
 });
 test('the refutation story the lesson and drill A reuse has Hebrew', () => {

@@ -153,10 +153,10 @@ globalThis.localStorage = globalThis.localStorage || { getItem: () => null, setI
 const { HE } = await import('../js/i18n-he.js');
 const { HE_PLAN } = await import('../js/i18n-he-plan.js');
 const { mask } = await import('../js/i18n.js');
-const ph = s => (s.match(/⟦\d+⟧/g) || []).sort().join();
+const { keepsPlaceholders } = await import('./he-ph.mjs');
 
 test('Hebrew for the plan: every string keeps its placeholders and has Hebrew', () => {
-  for (const [k, v] of Object.entries(HE_PLAN)) { assert.equal(ph(k), ph(v), `placeholders differ in ${k}`); assert.ok(/[א-ת]/.test(v), `no Hebrew in ${v}`); }
+  for (const [k, v] of Object.entries(HE_PLAN)) { assert.ok(keepsPlaceholders(k, v), `placeholders differ in ${k}`); assert.ok(/[א-ת]/.test(v), `no Hebrew in ${v}`); }
 });
 
 test('Hebrew for the plan: the sentences Today makes (as masked by i18n.js) all have Hebrew', () => {
