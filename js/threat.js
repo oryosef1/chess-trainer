@@ -178,7 +178,7 @@ export function parryKind(fen, T, uci, line = null) {
   if (m.to === from) return 'take';
   if (tgt && m.from === tgt.sq) return 'move';
   if (/[+#]/.test(m.san) || (line && line.length && line[0].slice(0, 4) === uci.slice(0, 4) && pvGain(fen, line, me, 8).gain >= 2)) return 'hit';
-  if (tgt && tgt.sq !== m.to) {
+  if (tgt && tgt.piece !== 'k' && tgt.sq !== m.to) { // (a mate threat's king is not "guarded": it is blocked, or the mate is stopped)
     const def = b => { let n = 0; for (const row of b.board()) for (const p of row) if (p && p.color === me && p.square !== tgt.sq && attacksFrom(b, p.square).includes(tgt.sq)) n++; return n; };
     if (def(c) > def(new Chess(fen))) return 'guard';
   }

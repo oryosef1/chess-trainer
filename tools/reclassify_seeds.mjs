@@ -19,7 +19,8 @@ for (const f of ['games-seed.json', 'games-seed-bi-p.json']) {
     for (const e of (g.cls && g.cls.events) || []) before[e.kind] = (before[e.kind] || 0) + 1;
     if (cache) { // the searches of every moment threatPlies lists (the plies come from the events, which g.thr does not change)
       delete g.thr; const k = threatPlies(g, classifyGame(g).events), p = {}; let done = 1;
-      for (const ply of k) { const nm = cache[`${g.id}:${ply}:n`], r = cache[`${g.id}:${ply}:r`]; if (!Array.isArray(nm)) { done = 0; continue; } p[ply] = Array.isArray(r) ? { nm, r } : { nm }; }
+      const six = L => L.map(l => ({ t: l.t, v: l.v, pv: l.pv.slice(0, 6) })); // 6 plies: what the rules, the lines and the demos read (keeps the seed small)
+      for (const ply of k) { const nm = cache[`${g.id}:${ply}:n`], r = cache[`${g.id}:${ply}:r`]; if (!Array.isArray(nm)) { done = 0; continue; } p[ply] = Array.isArray(r) ? { nm: six(nm), r: six(r) } : { nm: six(nm) }; }
       g.thr = { v: THR_V, k, p, ...(done ? { done } : {}) };
     }
     const c = classifyGame(g);

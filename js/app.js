@@ -4873,7 +4873,7 @@ function thrCourse(L) {
   return { ...L, steps };
 }
 /* the searches of g.thr for games that are not seed games (his new games, the backup-only ones): background searches, idle slices */
-const thrLines = r => (r && Array.isArray(r.l) ? r.l.filter(l => l && l.pv && l.pv.length).map(l => ({ t: l.t, v: l.v, pv: l.pv.slice(0, 8) })) : null);
+const thrLines = r => (r && Array.isArray(r.l) ? r.l.filter(l => l && l.pv && l.pv.length).map(l => ({ t: l.t, v: l.v, pv: l.pv.slice(0, 6) })) : null);
 // one game: the null-move position of every moment threatPlies lists (MultiPV 3), then the real position where step 2 may need it.
 // Then it is classified again and stored (thr goes through gameDoc). -> true when something was searched
 async function thrSearch(g) {

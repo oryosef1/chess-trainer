@@ -5,6 +5,7 @@ import assert from 'node:assert/strict';
 import { existsSync, readFileSync } from 'node:fs';
 import { Chess } from '../lib/chess.js';
 import { classifyGame, CLSV, threatOf, quietOf, spotKey, winFor, fensOf, captureNet } from '../js/core.js';
+import { blunderItem } from '../js/bc.js';
 import { threatPlies, ownerOf, thrItem, thrItemAt, thrPool, thrPick, thrId, parryKind, lastMoveRole, thrQueue, refMoves, tierOf, threatAt, step2Of, temptOf } from '../js/threat.js';
 import { FIX_KEY } from '../js/roast.js';
 import { plan } from '../js/plan.js';
@@ -147,8 +148,8 @@ test('4. ownerOf follows the five rules', () => {
   // 4. a blunder drill A can ask, else a counted visible blunder for Missed positions
   const bl = SEED.flatMap(x => classifyGame(x).events.map(e => ({ g: x, e }))).find(({ e }) => e.sev === 'blunder' && e.kind === 'hung' && e.thr !== 'missed' && !e.oppJustBlundered);
   assert.equal(ownerOf(bl.g, bl.e, none, { punServes: () => false }), 'bc');
-  const sl = SEED.flatMap(x => classifyGame(x).events.map(e => ({ g: x, e }))).find(({ e }) => e.sev === 'blunder' && e.kind === 'slip' && e.visible && !e.oppJustBlundered);
-  assert.equal(ownerOf(sl.g, sl.e, none, { punServes: () => false }), 'pos');
+  const sl = SEED.flatMap(x => classifyGame(x).events.map(e => ({ g: x, e }))).find(({ g: x, e }) => e.sev === 'blunder' && e.kind !== 'deep' && e.visible && !e.oppJustBlundered && e.thr !== 'missed' && !blunderItem(x, e));
+  assert.ok(sl, 'a counted visible blunder drill A cannot ask'); assert.equal(ownerOf(sl.g, sl.e, none, { punServes: () => false }), 'pos');
   // 5. a good move of his
   assert.equal(ownerOf(g, { ply: 40 }, none), 'thr');
 });

@@ -222,8 +222,8 @@ export async function threats({ url, browser }) {
       const rv = await text(page);
       if (full) check(/A threat was on the board: Rxc1#\. Your move did not stop it\./.test(rv) && /His threats finds it: ask what his last move wants\./.test(rv), tag('the game review shows the missed-threat line'));
       check(!!(await page.$('#thrprac')), tag('the game review has the Practise button'));
-      await look('game review');
-      if (await page.$('#thrprac')) { await page.click('#thrprac'); check(await waitFor(page, () => /thrdrill/.test(location.hash), 10000), tag('Practise opens the drill')); }
+      await look('game review', `threats-review-${sfx}`);
+      if (await page.$('#thrprac')) { await page.$eval('#thrprac', b => window.scrollBy(0, b.getBoundingClientRect().top - window.innerHeight * 0.7)); await sleep(400); await page.click('#thrprac', { timeout: 10000 }); /* (as he would: scrolled to just above the bottom bar; on a phone the board stays on top) */ check(await waitFor(page, () => /thrdrill/.test(location.hash), 10000), tag('Practise opens the drill')); }
 
       /* 11. the Train hub row */
       await go(page, 'tr-calc', 1000); await look('calc hub');
