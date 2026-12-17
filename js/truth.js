@@ -41,3 +41,7 @@ export function winningWords(fen, uci) {
     return m && m.captured && captureNet(fen, uci) >= 1 ? `, winning the ${PIECE_NAME[m.captured]} on ${m.to}` : '';
   } catch (e) { return ''; }
 }
+
+// "Find his reply" asks for his best answer to my blunder, and its box explains his reply. A missed win is explained from the position before my move
+// (what I should have played), so those events are not for this drill (D3).
+export const refuteOk = e => e.sev === 'blunder' && !!e.visible && e.kind !== 'missed';

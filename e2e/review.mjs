@@ -102,6 +102,15 @@ export async function review({ url, browser }) {
       // the coach box: heading and at most 3 lines (+ More), the drills' ways in stay reachable
       const lines = await page.evaluate(() => ({ p: [...document.querySelectorAll('#rv-coach > p')].filter(p => !p.querySelector('button') && !p.classList.contains('bcfinds')).length, more: !!document.querySelector('#rv-more') }));
       check(dev, 'the coach box has at most 3 lines before More', lines.p <= 3, JSON.stringify(lines));
+      // G11: the coach box tells what he wins once: the blunder-check line adds how it finds the reply, never a second amount from another line
+      if (phone && en) {
+        const rid = await page.evaluate(() => { const g = window.__ct.S.games.find(x => x.id.startsWith('8492d411') && x.san[48] === 'Qg4'); return g ? g.rid : null; });
+        if (rid) {
+          await go(page, `#game-${rid}-49`, 2500);
+          const t = await text(page, '#rv-coach'), n = (t.match(/In the end he wins/g) || []).length;
+          check(dev, 'G11: the coach box on 25.Qg4 names what he wins once', n <= 1 && /blunder check finds it/.test(t), `${n}x: ${t.replace(/\s+/g, ' ').slice(0, 200)}`);
+        }
+      }
 
       // arrows: ←/→ keys, Home/End, a swipe on the board, a tap on the graph
       const at0 = await fen(page);

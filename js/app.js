@@ -9,7 +9,7 @@ import { T as RT, LABEL_EN } from './reviewtext.js';
 import { weekOf, weekAt, argOfKey, keyOfArg, weekGames, roastWeek, weekRows, labelsOf, labelsReady, compactLabels, primeLabels, dateText, MIN_GAMES, MOTIF } from './roast.js';
 import { stat as RSTAT } from './roasttext.js';
 import { classifyGame, recheckPlies, fensOf, goodMoves, uciToSan, pvToSan, winFor, resultScore, KINDS, nullMoveFen, PIECE_NAME, pvLoss, pvGain, evalText, attacksFrom, CLSV, wantGame, captureNet, creditOf } from './core.js';
-import { dropLine, dangerOf, winningWords } from './truth.js';
+import { dropLine, dangerOf, winningWords, refuteOk } from './truth.js';
 import { narrate, explain, explainBetter, lessBest } from './explain.js';
 import { PIECES } from './caro.js';
 import { WPIECES, WORDER } from './white.js';
@@ -1037,7 +1037,9 @@ function vGame(rid, plyArg) {
         const all = x.swap ? [x.headline, ...ls] : bestSan && differs && !named ? [RT.bestWas(bestSan), ...ls] : ls;
         d.lines = all.slice(0, 3); d.more = all.slice(3); d.swap = !!x.swap; d.pun = !!x.punD;
         const bcIt = g2 === g ? blunderItem(g, e) : null;
-        if (bcIt) d.bc = T.finds(uciToSan(fens[e.ply + 1], bcIt.answer), bcIt.label) + bcCons(g, bcIt).map(t => ' ' + t).join('');
+        // G11: the explanation above already tells what he wins (from its own line): the blunder check adds only how it finds the reply, never a second amount
+        const told = all.some(l => [].concat(l).some(t => /^In the end he wins|checkmate\.$|^The line .* wins |, and the line .* wins him /.test(t)));
+        if (bcIt) d.bc = [T.finds(uciToSan(fens[e.ply + 1], bcIt.answer), bcIt.label), ...(told ? [] : bcCons(g, bcIt))];
       } else if (bestSan && differs) d.lines = [RT.bestWas(bestSan)];
     } else { // his move: what it allows, and whether he took it
       d.warn = false;
@@ -1060,7 +1062,7 @@ function vGame(rid, plyArg) {
     if (cur === 0) { el.className = 'helpbox rvcoach'; el.innerHTML = `<p>${esc(RT.stepIntro)}</p>`; return; }
     const p = cur - 1, L = LB[p], d = coachData(p), e = evOf();
     el.className = `helpbox rvcoach ${d.warn ? 'warn' : ''}`;
-    el.innerHTML = `<div class="rvhead">${L.label ? lbIcon(L.label) : ''}<b>${esc(d.head)}</b><span class="evn rvevn">${esc(e ? e.text : '')}</span></div>${d.lines.map(rvLine).join('')}${d.more.length ? (moreOpen ? d.more.map(rvLine).join('') : `<p><button type="button" class="alt" id="rv-more">${esc(RT.more)}</button></p>`) : ''}${d.swap ? `<p><button type="button" class="alt" id="swapprac">${esc(ST.practise)}</button></p>` : ''}${d.pun ? `<p><button type="button" class="alt" id="punprac">${esc(CT.practise)}</button></p>` : ''}${d.bc ? `<p class="bcfinds">${esc(d.bc)}</p>` : ''}`;
+    el.innerHTML = `<div class="rvhead">${L.label ? lbIcon(L.label) : ''}<b>${esc(d.head)}</b><span class="evn rvevn">${esc(e ? e.text : '')}</span></div>${d.lines.map(rvLine).join('')}${d.more.length ? (moreOpen ? d.more.map(rvLine).join('') : `<p><button type="button" class="alt" id="rv-more">${esc(RT.more)}</button></p>`) : ''}${d.swap ? `<p><button type="button" class="alt" id="swapprac">${esc(ST.practise)}</button></p>` : ''}${d.pun ? `<p><button type="button" class="alt" id="punprac">${esc(CT.practise)}</button></p>` : ''}${d.bc && d.bc.length ? `<p class="bcfinds">${d.bc.map(t => `<span>${esc(t)}</span>`).join(' ')}</p>` : ''}`;
     if ($('#rv-more')) $('#rv-more').onclick = () => { moreOpen = true; renderCoach(); };
     if ($('#swapprac')) $('#swapprac').onclick = () => { S.gamePly = { rid, ply: cur }; go('swapdrill'); };
     if ($('#punprac')) $('#punprac').onclick = () => { S.gamePly = { rid, ply: cur }; go('pundrill'); };
@@ -2697,7 +2699,7 @@ function refuteCandidates() {
   for (const g of S.games) {
     const c = S.cls[g.id]; if (!c || !g.ev || !g.ev.length) continue;
     for (const e of c.events) {
-      if (e.sev !== 'blunder' || !e.visible) continue;
+      if (!refuteOk(e)) continue;
       const a = g.ev[e.ply + 1]; if (!a || !a.l || !a.l.length || !a.b) continue;
       out.push({ id: `r-${g.id}-${e.ply}`, g, e });
     }
@@ -4634,7 +4636,7 @@ function swapPlayout(it, F, { onNext }) {
   board.enable(me);
   let busy = false;
   const finish = async (lines = []) => {
-    board.disable(); const ok = playoutRight(st), rows = [ST.end(st.total), ST.best(F.bestStart.net), ...lines];
+    board.disable(); const ok = playoutRight(st), rows = [ST.end(st.total), ST.best(st.best), ...lines];
     ok ? sfx.good() : sfx.bad(); $('#msg').className = 'msg ' + (ok ? 'ok' : 'bad'); $('#msg').textContent = ok ? ST.playRight : ST.playWrong;
     $('#why').innerHTML = `<div class="helpbox ${ok ? '' : 'warn'}">${rows.map(t => `<p>${esc(t)}</p>`).join('')}</div>`;
     $('#act').innerHTML = `<button type="button" id="nx">${esc(ST.next)}</button>`; $('#nx').onclick = onNext; showBelowBoard($('#msg'));
