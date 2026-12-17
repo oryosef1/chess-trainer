@@ -25,3 +25,15 @@ test('a failure goes back to -1, due in 1 day, counts a lapse', () => {
 test('missing step is treated as new', () => {
   assert.equal(nextStep({}, true).days, 3);
 });
+
+// must-do positions (learning review 2026-12-17): fixed after right answers on two different days; a miss starts over
+test('a must-do position is fixed only after right answers on two different days', async () => {
+  const { fixStep, rightToday } = await import('../js/srs.js');
+  let r = fixStep(null, true, '2026-12-17'); assert.deepEqual(r, { days: ['2026-12-17'], fixed: false }, 'one right answer is not enough');
+  assert.ok(rightToday(r, '2026-12-17')); assert.ok(!rightToday(r, '2026-12-18'));
+  r = fixStep(r, true, '2026-12-17'); assert.deepEqual(r, { days: ['2026-12-17'], fixed: false }, 'twice on the same day is still one day');
+  const miss = fixStep(r, false, '2026-12-18'); assert.deepEqual(miss, { days: [], fixed: false }, 'a miss starts over');
+  r = fixStep(r, true, '2026-12-19'); assert.deepEqual(r, { days: ['2026-12-17', '2026-12-19'], fixed: true }, 'right on a later day: fixed');
+  assert.deepEqual(fixStep(fixStep(miss, true, '2026-12-19'), true, '2026-12-20').fixed, true);
+  assert.ok(!rightToday(undefined, '2026-12-17'));
+});

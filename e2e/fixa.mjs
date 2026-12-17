@@ -5,6 +5,12 @@ import { launch, openApp, loadBackup, errors, noHorizontalScroll, shot } from '.
 
 const mv = (page, from, to) => page.evaluate(([f, t]) => window.__tb.handle({ type: 'validateMoveInput', squareFrom: f, squareTo: t }), [from, to]);
 const mvUci = (page, u) => mv(page, u.slice(0, 2), u.slice(2, 4));
+// the calculation puzzle's board stays still and takes taps (a piece's square, then its target): a real tap on each square
+const tapSq = async (page, sq) => {
+  const pt = await page.evaluate(sq => { document.querySelector('#b').scrollIntoView({ block: 'center' }); const r = document.querySelector('#b svg').getBoundingClientRect(), black = window.__tb.orient === 'b'; let f = 'abcdefgh'.indexOf(sq[0]), k = +sq[1] - 1; if (black) { f = 7 - f; k = 7 - k; } return { x: r.left + (f + 0.5) * r.width / 8, y: r.top + (7 - k + 0.5) * r.height / 8 }; }, sq);
+  await page.mouse.click(pt.x, pt.y); await page.waitForTimeout(120);
+};
+const tapUci = async (page, u) => { await tapSq(page, u.slice(0, 2)); await tapSq(page, u.slice(2, 4)); };
 const text = (page, sel) => page.evaluate(s => document.querySelector(s)?.textContent || '', sel);
 const sleep = (page, ms) => page.waitForTimeout(ms);
 // go to a route even when the hash is already that one (a drill keeps the address of the page it started from)
@@ -62,13 +68,14 @@ export async function fixa({ url, browser }) {
       await nav(page, 'tr-calc'); await sleep(page, 1500); // Train > Calculation (the day plan's Calculation block opens the same session)
       await page.click('[data-act="calc"]');
       await page.waitForFunction(() => document.body.dataset.puzzle && window.__tb && /Work out the whole line/.test(document.querySelector('#prompt')?.textContent || ''), null, { timeout: 60000 });
+      await page.waitForFunction(() => window.__ct.calcLine && window.__ct.calcLine.ready(), null, { timeout: 20000 }).catch(() => {});
       await sleep(page, 1200);
       const cid = await page.evaluate(() => document.body.dataset.puzzle);
       const c0 = await page.evaluate(() => window.__ct.S.meta.calc.rating);
       const failCalc = async () => { // try a few poor first moves until the check says the line went wrong
         for (let n = 0; n < 8; n++) {
           const cand = await page.evaluate(([n, id]) => { const s = window.__ct.PZ.byId(id).moves[1]; const ms = window.__tb.chess.moves({ verbose: true }).filter(m => m.lan !== s); const order = ms.sort((a, b) => (b.captured ? 0 : 1) - (a.captured ? 0 : 1) || (a.piece === 'k' ? -1 : 0) - (b.piece === 'k' ? -1 : 0)); return order[n % order.length].lan; }, [n, cid]);
-          await mvUci(page, cand); await sleep(page, 300);
+          await tapUci(page, cand); await sleep(page, 300);
           await page.click('#check');
           const bc = await page.waitForSelector('#bcok', { timeout: 1500 }).catch(() => null); if (bc) await page.click('#bcok');
           await page.waitForFunction(() => /went wrong|Right so far|Rating/.test(document.querySelector('#msg')?.textContent || ''), null, { timeout: 60000 });

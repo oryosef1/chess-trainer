@@ -204,9 +204,9 @@ export async function swap({ url, browser }) {
       await go(page, 'train', 600); await go(page, 'today', 2000);
       const t2 = await text(page), order = await page.evaluate(() => (window.__ct.lastPlan.blocks.find(b => b.id === 'calc') || { entries: [] }).entries.map(e => e.id).join(','));
       if (full) check(/Count the swap: 4 due/.test(t2) && /Count the swap: \d+ new/.test(t2) && !/Lesson: Count the swap/.test(t2), tag('Today shows the due and new rows: ' + (t2.match(/Count the swap[^\n]*/g) || []).join(' | ')));
-      check(order === 'calc,bc,bclesson,bcnew,swaplesson,swap,swapnew,calcnew', tag('the Calculation block order: ' + order));
+      check(order === 'bc,bclesson,bcnew,bforce,calc,swaplesson,swap,swapnew,calcnew', tag('the Calculation block order: ' + order));
       await he('today'); await scroll('today'); if (full) await shot(page, `swap-today-${sfx}`);
-      const blk = await page.$('[data-blk="calc"]'); if (blk) { await blk.click(); await sleep(1500); check(await waitFor(page, () => /swapdrill|bcdrill|lesson-bcheck/.test(location.hash), 8000), tag('the block opens a drill: ' + await page.evaluate(() => location.hash))); }
+      const blk = await page.$('[data-blk="calc"]'); if (blk) { await blk.click(); await sleep(1500); check(await waitFor(page, () => /swapdrill|bcdrill|lesson-bcheck|bforce/.test(location.hash), 8000), tag('the block opens a drill: ' + await page.evaluate(() => location.hash))); }
       if (lang === 'he') check(await page.evaluate(() => document.documentElement.dir === 'rtl' || document.documentElement.classList.contains('rtl')), tag('Hebrew is right to left'));
       check(errs.list.length === 0, tag('console errors: ' + [...new Set(errs.list)].slice(0, 4).join(' | ')));
       row.seconds = Math.round((Date.now() - t0) / 1000);

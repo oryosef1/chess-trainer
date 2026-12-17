@@ -40,9 +40,10 @@ import { rankOf, rankAt, nextRankLevel, RANK_IDS, rankImg } from './rank.js';
 import { CUES, SOUND_CHOICES, packFor, cueFile } from './sounds.js';
 // Hebrew reads right to left: the page direction follows the language (the rtl class in index.html styles the screens)
 const applyDir = () => { document.documentElement.dir = getLang() === 'he' ? 'rtl' : 'ltr'; };
-import { nextStep } from './srs.js';
+import { nextStep, fixStep, rightToday } from './srs.js';
 import { forcingMoves, forcingPairs } from './forcing.js';
-import { bcActive, bcToRetire, bcId, blunderItem, blunderPool, safeCandidates, safeItem, itemAt, bcFacts, itemRating, drillRate, bcConsequence, amountWords, temptStored } from './bc.js';
+import { bcActive, bcToRetire, bcId, blunderItem, blunderPool, safeCandidates, safeItem, itemAt, bcFacts, itemRating, drillRate, bcConsequence, amountWords, temptStored, puzzleItem, pzAccepts, pzFacts, pzConsequence, pzPick, unsafeSplit, pzRetires, isPzBc, replyRate } from './bc.js';
+import { lineFen, canPick, tapMove, peekDelta, PEEK_MS } from './calcline.js';
 import { T } from './bctext.js';
 import { swapOf } from './see.js';
 import { swapId, staticId, gameItem, staticItem, itemAt as swapItemAt, swapChips, swapRating, swapCandidates, pickItems, playoutNew, playoutMoves, playoutPlay, playoutStop, playoutRight, needsTakeKeep, takeKeepAnswer, swapFacts } from './swap.js';
@@ -791,14 +792,16 @@ const PLAN_INFO = {
 };
 // where a weekly weak spot belongs: [block, kind of work, items per unit of its target]
 const MUST_AT = { miscount: ['calc', 'swap', 1], punish: ['games', 'pun', 1], missed: ['games', 'position', 1], hung: ['games', 'position', 1], ignored: ['games', 'position', 1], tactic: ['tactics', 'puzzle', 1], endgame: ['endgames', 'endgame', 1], slip: ['games', 'position', 3], fast: ['calc', 'calc', 1], clock: ['tactics', 'puzzle', 3], op: ['openings', 'card', 8], opspar: ['openings', 'spar', 3] };
-// Calculation drill A ("bc"): its due items are counted here, in the Calculation block (cheap: no position is rebuilt)
-const bcDueCount = () => dueItems('bc').filter(d => bcActive(d) && S.byId[d.gameId]).length;
-// one new drill A session a day (10 items) while unseen items remain: from cheap data (the pool size is cached in S.meta after its first build)
+// Calculation drill A ("bc"): its due items are counted here, in the Calculation block (cheap: no position is rebuilt; a puzzle item counts by its id)
+const bcDueCount = () => dueItems('bc').filter(d => bcActive(d) && (isPzBc(d) || S.byId[d.gameId])).length;
+// one new drill A session a day (10 items: half safe ones from his games, half unsafe ones, mostly from Lichess puzzles, which never run out)
 function bcNewCount() {
   if (!S.games.length || daily().bcNew) return 0;
-  const c = S.meta.bcPoolN, seen = Object.values(S.deck).filter(x => x.kind === 'bc' && bcActive(x)).length;
-  return c == null ? 10 : Math.max(0, Math.min(10, c - seen));
+  return 10;
 }
+// drill B "Forcing moves first": 5 puzzles a day in the Calculation block (it had no count and paced as a Tactics puzzle, so the plan never gave it)
+const BFORCE_DAY = 5;
+const bforceLeft = () => Math.max(0, BFORCE_DAY - (daily().bforce || 0));
 const bcLessonOpen = () => !!S.games.length && !S.deck['l-bcheck'];
 function vToday() {
   if (needsPicker(PREF)) showLookPicker(); else rankCheck();
@@ -827,7 +830,8 @@ function vToday() {
   const lsD = lessonDue(), lsPick = lsD[0] || lessonNext(), egD = egDue(), egPick = egD[0] || egNext();
   const queues = {
     openings: [...(hasRep() ? [{ id: 'cards', kind: 'card', n: oD, act: 'cards' }] : []), { id: 'sur', kind: 'card', n: sd, urgent: true, href: '#surprise' }, ...(sparSc ? [{ id: 'spar', kind: 'spar', n: 3, act: 'spar' }] : []), ...(hasRep() ? [{ id: 'new', kind: 'newmove', n: newT ? newLeft : 0, href: newT ? '#' + newT.route : '' }] : [])],
-    calc: [{ id: 'calc', kind: 'calc', n: dueItems('calc').length, act: 'calc' }, { id: 'bc', kind: 'bc', n: bcDueCount(), act: 'bc' }, { id: 'bclesson', kind: 'calc', n: bcLessonOpen() ? 1 : 0, href: '#lesson-bcheck' }, { id: 'bcnew', kind: 'bc', n: bcNewCount(), act: 'bcnew' }, { id: 'swaplesson', kind: 'calc', n: swapLessonOpen() ? 1 : 0, href: '#lesson-swap' }, { id: 'swap', kind: 'swap', n: swapDueCount(), act: 'swap' }, { id: 'swapnew', kind: 'swap', n: swapNewCount(), act: 'swapnew' }, { id: 'calcnew', kind: 'calc', open: true, act: 'calc' }],
+    // drill A comes first in the block every day (its due items, its lesson once, its 10 new items), then drill B, then the due calculation puzzles
+    calc: [{ id: 'bc', kind: 'bc', n: bcDueCount(), act: 'bc' }, { id: 'bclesson', kind: 'calc', n: bcLessonOpen() ? 1 : 0, href: '#lesson-bcheck' }, { id: 'bcnew', kind: 'bc', n: bcNewCount(), act: 'bcnew' }, { id: 'bforce', kind: 'bforce', n: bforceLeft(), act: 'bforce' }, { id: 'calc', kind: 'calc', n: dueItems('calc').length, act: 'calc' }, { id: 'swaplesson', kind: 'calc', n: swapLessonOpen() ? 1 : 0, href: '#lesson-swap' }, { id: 'swap', kind: 'swap', n: swapDueCount(), act: 'swap' }, { id: 'swapnew', kind: 'swap', n: swapNewCount(), act: 'swapnew' }, { id: 'calcnew', kind: 'calc', open: true, act: 'calc' }],
     tactics: [{ id: 'missed', kind: 'missed', n: pd, act: 'rev' }, { id: 'weak', kind: 'puzzle', n: v && !must.some(m => m.key === v.k) ? Math.max(0, 20 - pz) : 0, act: 'vil' }, { id: 'rating', kind: 'puzzle', open: true, act: 'puz' }],
     games: [{ id: 'loss', kind: 'review', n: unrev ? 1 : 0, urgent: true, first: true, href: unrev ? `#game-${unrev.rid}` : '' }, { id: 'convlesson', kind: 'convlesson', n: convLessonOpen() ? 1 : 0, href: '#lesson-finish' }, { id: 'pun', kind: 'pun', n: punD, act: 'pun' }, { id: 'punnew', kind: 'pun', n: punN, act: 'punnew' }, { id: 'games', kind: 'review', n: unrevGames.length, href: unrevGames[0] ? `#game-${unrevGames[0].rid}` : '' },
       { id: 'pos', kind: 'position', n: S.games.length ? dueP : 0, href: '#deck' }, { id: 'reply', kind: 'reply', n: rq, href: '#refute' }],
@@ -855,7 +859,7 @@ function vToday() {
     if (b.id === 'games' && n('loss')) sub.push(chip(`Review your last loss <span data-notr>· ${esc(unrev.opp)}</span>`, 'urg'));
     for (const e of b.entries) if (e.must && e.planned > 0) sub.push(chip(esc(e.label), 'mustc'));
     if (b.id === 'openings') { if (n('cards')) sub.push(chip(`Move cards: ${n('cards')}`)); if (n('sur')) sub.push(chip(`Surprises: ${n('sur')}`)); if (n('spar')) sub.push(chip(`${esc(SPT.planChip)} <span>${esc(sparSc.name)}</span> ${esc(SPT.planLines(3))}`)); if (n('new')) sub.push(chip(`New moves: ${n('new')}`)); }
-    if (b.id === 'calc') { if (n('calc')) sub.push(chip(`Calculation due: ${n('calc')}`)); if (n('bc')) sub.push(chip(`Is it safe?: ${n('bc')}`)); if (n('bclesson')) sub.push(chip(T.lessonRow)); if (n('bcnew')) sub.push(chip(T.newRow(n('bcnew')))); if (n('swaplesson')) sub.push(chip(ST.lessonRow)); if (n('swap')) sub.push(chip(ST.dueRow(n('swap')))); if (n('swapnew')) sub.push(chip(ST.newRow(n('swapnew')))); if (opn('calcnew')) sub.push(chip('Long puzzles')); }
+    if (b.id === 'calc') { if (n('calc')) sub.push(chip(`Calculation due: ${n('calc')}`)); if (n('bc')) sub.push(chip(`Is it safe?: ${n('bc')}`)); if (n('bclesson')) sub.push(chip(T.lessonRow)); if (n('bcnew')) sub.push(chip(T.newRow(n('bcnew')))); if (n('bforce')) sub.push(chip(T.bRow(n('bforce')))); if (n('swaplesson')) sub.push(chip(ST.lessonRow)); if (n('swap')) sub.push(chip(ST.dueRow(n('swap')))); if (n('swapnew')) sub.push(chip(ST.newRow(n('swapnew')))); if (opn('calcnew')) sub.push(chip('Long puzzles')); }
     if (b.id === 'tactics') { if (n('missed')) sub.push(chip(`Missed puzzles: ${n('missed')}`)); else if (!pd && (dl.missedRev || 0) > 0) sub.push(chip('Missed puzzles: done')); if (n('weak')) sub.push(chip(`Weak-spot puzzles: ${n('weak')}`)); if (opn('rating')) sub.push(chip('Puzzles at your level')); }
     if (b.id === 'games') { if (n('convlesson')) sub.push(chip(CT.lessonRow)); if (n('pun')) sub.push(chip(CT.drillDdue(n('pun')))); if (n('punnew')) sub.push(chip(CT.drillDnew(n('punnew')))); if (n('games')) sub.push(chip(`Games to review: ${n('games')}`)); if (n('pos')) sub.push(chip(`Missed positions: ${n('pos')}`)); if (n('reply')) sub.push(chip(`Find his reply: ${n('reply')}`)); }
     if (b.id === 'lesson') sub.push(lsD.length ? chip(`Lessons due: ${Math.max(1, n('lesson'))}`) : chip(`New lesson: <span>${esc(lsPick.name)}</span>`));
@@ -931,7 +935,7 @@ function vToday() {
     const pref = S.meta.coachPrefs || {}, color = pref.color === 'w' || pref.color === 'b' ? pref.color : Math.random() < 0.5 ? 'w' : 'b';
     coachGame({ color, mode: 'exam', routine: pref.routine === 'on', clock: '900+10' });
   };
-  const bcPlanned = () => { const b = PLAN.blocks.find(x => x.id === 'calc'); return !!b && b.entries.some(x => ['bc', 'bclesson', 'bcnew', 'swaplesson', 'swap', 'swapnew'].includes(x.id) && x.planned > 0); };
+  const bcPlanned = () => { const b = PLAN.blocks.find(x => x.id === 'calc'); return !!b && b.entries.some(x => ['bc', 'bclesson', 'bcnew', 'bforce', 'swaplesson', 'swap', 'swapnew'].includes(x.id) && x.planned > 0); };
   const startAct = e => {
     if (e.href) return go(e.href.slice(1));
     const a = e.act;
@@ -944,6 +948,7 @@ function vToday() {
     if (a === 'calc') return calcSession(5, null, e.id === 'calc' && bcPlanned());  // due calc items first (only those, when drill A comes after them)
     if (a === 'bc') return go('bcdrill-due');
     if (a === 'bcnew') return go('bcdrill-new');
+    if (a === 'bforce') return go('bforce-' + Math.max(1, Math.min(BFORCE_DAY, e.planned || e.n || 1)));
     if (a === 'swap') return go('swapdrill-due');
     if (a === 'swapnew') return go('swapdrill-new');
     if (a === 'pun') return go('pundrill-due');
@@ -3445,9 +3450,11 @@ function weakSpots() {
   // a must-do needs material to train on: positions not fixed yet, endgames not won yet, won positions not converted yet
   const avail = { punish: Math.max(0, convPoolNow().punish.length - (fz().punish || 0)), miscount: Math.max(0, swapPoolNow().trouble.length - (fz().miscount || 0)), missed: focusList('missed').length, hung: focusList('hung').length, ignored: focusList('ignored').length,
     endgame: egMoments().filter(x => !x.done).length, slip: convertCandidates().filter(x => !(S.meta.converted || []).includes(x.id)).length };
+  // positions answered right today wait for another day (two-day rule): the spot stays while any is unfixed, today's target counts the rest
+  const today = { missed: focusList('missed', { today: true }).length, hung: focusList('hung', { today: true }).length, ignored: focusList('ignored', { today: true }).length };
   const add = (key, score, title, why, task) => {
     if (score < 3) return;
-    if (key in avail) { if (!avail[key]) return; task = { ...task, target: Math.min(task.target, avail[key] + (fz()[key] || 0)) }; }
+    if (key in avail) { if (!avail[key]) return; task = { ...task, target: Math.min(task.target, (key in today ? today[key] : avail[key]) + (fz()[key] || 0)) }; }
     out.push({ key, score, title, why, task });
   };
   add('missed', cnt('missed'), 'You miss wins', `${cnt('missed')} times in your last ${n} games you missed a win of material or didn't punish his blunder.`,
@@ -3510,23 +3517,38 @@ function focusDone(x) {
   if (x.key === 'slip') return d.convert || 0;
   return fz()[x.key] || 0;
 }
-// positions from your own games with one kind of mistake: find the move you should have played
-function focusList(kind) {
-  const fixed = new Set(S.meta.fzFixed || []), out = [];
+// positions from your own games with one kind of mistake: find the move you should have played.
+// A position is fixed (S.meta.fzFixed) after right answers on two different days (S.meta.fzRight, fixStep in js/srs.js); `today`: leave
+// out the ones answered right today (they wait for another day). The weak spot counts them all, so it stays while they wait.
+function focusList(kind, { today = false } = {}) {
+  const fixed = new Set(S.meta.fzFixed || []), R = S.meta.fzRight || {}, d = localDate(), out = [];
   for (const g of S.games.slice(0, 120)) for (const e of S.cls[g.id].events) {
     if (e.sev !== 'blunder' || e.kind !== kind || !e.visible || (kind === 'missed' && e.oppJustBlundered)) continue;
-    const key = `${g.id}-${e.ply}`; if (!fixed.has(key)) out.push({ g, e, key });
+    const key = `${g.id}-${e.ply}`; if (!fixed.has(key) && !(today && rightToday(R[key], d))) out.push({ g, e, key });
   }
   return out;
 }
+// one answer to a must-do position: the two-day rule, and the review ladder (a miss goes on the Missed positions ladder, so it comes back
+// on schedule even after the weak spot leaves the week; a position another drill already holds stays with that drill)
+function focusGraded(g, e, key, ok) {
+  const R = S.meta.fzRight && typeof S.meta.fzRight === 'object' ? S.meta.fzRight : (S.meta.fzRight = {});
+  const r = fixStep(R[key], ok, localDate());
+  if (r.fixed) { delete R[key]; S.meta.fzFixed = [...new Set([...(S.meta.fzFixed || []), key])].slice(-600); }
+  else R[key] = { days: r.days };
+  { const ks = Object.keys(R); if (ks.length > 600) for (const k of ks.slice(0, ks.length - 600)) delete R[k]; }
+  const pid = `p-${g.id}-${e.ply}`, held = S.deck[pid];
+  if (held) grade(held, ok);
+  else if (!ok && !S.deck[bcId(g.id, e.ply)] && !punServes(g, e)) { const it = { id: pid, kind: 'pos', gameId: g.id, ply: e.ply, due: localDate(), step: -1, reps: 0, lapses: 0 }; S.deck[pid] = it; grade(it, false); }
+  saveMeta();
+}
 function focusMoments(kind) {
   const spot = weakSpots().find(x => x.key === kind);
-  const list = focusList(kind).slice(0, 5); if (list.length) paceStart('position', list.length);
+  const list = focusList(kind, { today: true }).slice(0, 5); if (list.length) paceStart('position', list.length);
   focusStep(list, 0, 0, spot ? spot.title : 'Your weak spot', kind);
 }
 function focusStep(list, i, right, title, kind) {
   cleanup(); setTab('today'); enterSession();
-  if (!list.length) { resultScreen(title, 'today', 'Nothing left here', '<p>You have fixed every position of this kind from your games. New ones come with your next imports.</p>', '<button type="button" id="hub">Done</button>'); $('#hub').onclick = () => go('today'); return; }
+  if (!list.length) { const waiting = focusList(kind).length; resultScreen(title, 'today', 'Nothing left here', waiting ? `<p>${esc(T.fzWait)}</p>` : '<p>You have fixed every position of this kind from your games. New ones come with your next imports.</p>', '<button type="button" id="hub">Done</button>'); $('#hub').onclick = () => go('today'); return; }
   if (i >= list.length) {
     resultScreen(title, 'today', `${right} of ${list.length} found first time`, '<p>These were your own mistakes. Seeing them again is how they stop happening in your games.</p>', '<button type="button" id="hub">Done</button>');
     $('#hub').onclick = () => go('today'); return;
@@ -3534,7 +3556,7 @@ function focusStep(list, i, right, title, kind) {
   const { g, e, key } = list[i];
   fixScreen(g, e, fensOf(g), {
     mode: 'deck', head: topbar(title, { sub: `Your game against ${g.opp}, move ${e.moveNo}`, cnt: `${i + 1} / ${list.length}`, pct: i / list.length * 100, close: 'today' }),
-    onGraded: ok => { fzAdd(kind); if (ok) { right++; addXP(10); S.meta.fzFixed = [...new Set([...(S.meta.fzFixed || []), key])].slice(-600); saveMeta(); } },
+    onGraded: ok => { fzAdd(kind); if (ok) { right++; addXP(10); } focusGraded(g, e, key, ok); },
     onDone: () => focusStep(list, i + 1, right, title, kind),
   });
 }
@@ -4680,14 +4702,16 @@ async function calcSession(n, onlyId = null, dueOnly = false) {
     }
     calcPuzzle(list[i], {
       header: topbar('Calculation', { sub: `Rating ${C.rating}`, cnt: `${i + 1} / ${list.length}`, pct: i / list.length * 100, close: here() }),
-      onResult: (ok, p) => {
-        if (ok) { right++; addXP(12); }
+      // a line solved after a peek gets half credit: half the rating gain and the XP, it does not count as solved, and it comes back tomorrow
+      onResult: (ok, p, { peeked = false } = {}) => {
+        if (ok) { right++; addXP(peeked ? 6 : 12); }
         daily().calc = (daily().calc || 0) + 1; const b = C.rating;
         const cid = 'c-' + p.id, cit = S.deck[cid];
         const replay = puzState().seen.includes(p.id) || !!cit || !!S.deck['z-' + p.id]; // read before markSeen: a replay does not move the rating
-        if (!replay) { C.rating = PZ.rate(C.rating, C.games, p.rating, ok); C.games++; }
-        if (ok) C.solved = (C.solved || 0) + 1;
-        if (cit) grade(cit, ok);
+        if (!replay) { C.rating = b + peekDelta(PZ.rate(C.rating, C.games, p.rating, ok) - b, ok, peeked); C.games++; }
+        if (ok && !peeked) C.solved = (C.solved || 0) + 1;
+        if (ok && peeked) { const item = cit || { id: cid, kind: 'calc', pid: p.id, step: -1, reps: 0, lapses: 0 }; item.due = addDays(localDate(), 1); item.last = Date.now(); S.deck[cid] = item; store.put('deck', cid, item).catch(() => {}); }
+        else if (cit) grade(cit, ok);
         else if (!ok) { const item = { id: cid, kind: 'calc', pid: p.id, due: addDays(localDate(), 1), step: -1, reps: 0, lapses: 1 }; S.deck[cid] = item; store.put('deck', cid, item).catch(() => {}); }
         markSeen(p.id); saveMeta(); return C.rating - b;
       },
@@ -4697,7 +4721,9 @@ async function calcSession(n, onlyId = null, dueOnly = false) {
   next();
 }
 
-// Enter the whole line (your moves and his replies) before anything is checked.
+// Enter the whole line (your moves and his replies) before anything is checked. The board stays still: the line is entered by tapping
+// a piece where it stands in the line, then its square, and is listed as text (js/calcline.js). Peek shows the line's position for
+// 3 seconds and halves the credit (learning review 2026-12-17: the pieces moved for him, so nothing was calculated in the head).
 function calcPuzzle(p, { header, onResult, onNext }) {
   puzzleLayout(header);
   document.body.dataset.puzzle = p.id;
@@ -4705,22 +4731,41 @@ function calcPuzzle(p, { header, onResult, onNext }) {
   const c0 = new Chess(p.fen); c0.move({ from: setup.slice(0, 2), to: setup.slice(2, 4), promotion: setup[4] || 'q' });
   const me = c0.turn(), startFen = c0.fen();
   const mineCount = Math.ceil(sol.length / 2);
-  const entered = [];
-  board = new Board($('#b'), { fen: p.fen, orientation: me, onMove: uci => { entered.push(uci); sfx.move(); show(); board.enable(null); } });
+  const entered = [], sid = SID;
+  let from = null, accepting = false, peeked = false, peeking = false;
+  board = new Board($('#b'), { fen: p.fen, orientation: me });
+  if (window.__ct) window.__ct.calcLine = { entered, startFen, sol, peeked: () => peeked, ready: () => accepting && !peeking };   // dev only: the e2e reads the line
   $('#prompt').textContent = `${me === 'w' ? 'White' : 'Black'} to move. Work out the whole line in your head: ${mineCount} moves for you, with his best replies.`;
   { // the checklist: shown before every puzzle until 20 are solved, then behind a button
     const chk = `<div class="helpbox"><p><b>${esc(T.before)}</b></p><ol class="checklist"><li>${esc(T.c1)}</li><li>${esc(T.c2)}</li><li>${esc(T.c3)}</li></ol></div>`;
     $('#why').innerHTML = (calcSolved() < 20 ? chk : `<button type="button" class="alt" id="howto">${esc(T.how)}</button><div id="howbox" hidden>${chk}</div>`)
-      + (S.calcMethodShown ? '' : '<p class="soft">Play your move, then his reply, then your next move, on the board. Nothing is checked until you tap Check.</p>') + '<p class="line" id="seq"></p>';
+      + (S.calcMethodShown ? '' : `<p class="soft" id="frozenhelp">${esc(T.frozen)}</p><p class="soft">${esc(T.peekHelp)}</p>`) + '<p class="line" id="seq"></p>';
     if ($('#howto')) $('#howto').onclick = () => { $('#howbox').hidden = !$('#howbox').hidden; };
   }
   S.calcMethodShown = true;
-  $('#act').innerHTML = '<button type="button" class="alt" id="undo">Undo</button><button type="button" class="alt" id="reset">Reset</button><button type="button" id="check">Check</button>';
+  $('#act').innerHTML = `<button type="button" class="alt" id="undo">Undo</button><button type="button" class="alt" id="reset">Reset</button><button type="button" class="alt" id="peek">${esc(T.peek)}</button><button type="button" id="check">Check</button>`;
   const show = () => { $('#seq').textContent = entered.length ? pvToSan(startFen, entered, 40).join(' ') : ''; };
-  const replay = async () => { const c = new Chess(startFen); for (const u of entered) c.move({ from: u.slice(0, 2), to: u.slice(2, 4), promotion: u[4] || 'q' }); await board.set(c.fen(), false); board.lastMove(entered[entered.length - 1] || setup); show(); board.enable(null); };
-  { const sid = SID; setTimeout(async () => { if (sid !== SID) return; const mv = await board.play(setup); moveSound(mv); board.enable(null); }, 500); }
-  $('#undo').onclick = () => { if (checking) return; entered.pop(); replay(); };
-  $('#reset').onclick = () => { if (checking) return; entered.length = 0; replay(); };
+  const unpick = () => { from = null; board.clearMarks('sel'); };
+  const say = (t, cls = 'msg warn') => { $('#msg').className = cls; $('#msg').textContent = t; };
+  // a tap: the first picks a piece of the side to move in the line's position, the second is its square (another own piece re-picks)
+  const offTap = board.onTap(sq => {
+    if (!accepting || peeking || checking || sid !== SID) return;
+    if (!from) { if (canPick(startFen, entered, sq)) { from = sq; board.mark(sq, 'sel'); } else say(T.noPiece); return; }
+    if (sq === from) { unpick(); return; }
+    const r = tapMove(startFen, entered, from, sq, sol[entered.length] || null);
+    if (r.error) { if (canPick(startFen, entered, sq)) { unpick(); from = sq; board.mark(sq, 'sel'); return; } unpick(); say(T.notLegal); return; }
+    unpick(); entered.push(r.uci); sfx.move(); show(); $('#msg').className = 'msg'; $('#msg').textContent = '';
+  });
+  LEAVERS.add(offTap);
+  { setTimeout(async () => { if (sid !== SID) return; const mv = await board.play(setup); moveSound(mv); accepting = true; }, 500); }
+  $('#undo').onclick = () => { if (checking || peeking) return; entered.pop(); unpick(); show(); };
+  $('#reset').onclick = () => { if (checking || peeking) return; entered.length = 0; unpick(); show(); };
+  $('#peek').onclick = async () => {
+    if (checking || peeking || !accepting || !entered.length) return;
+    peeked = true; peeking = true; unpick(); say(T.peekMsg, 'msg');
+    await board.view(lineFen(startFen, entered), entered[entered.length - 1], false);
+    setTimeout(async () => { if (sid !== SID) return; await board.unview(); peeking = false; if ($('#msg').textContent === T.peekMsg) $('#msg').textContent = ''; }, PEEK_MS);
+  };
   const uMove = (c, u) => c.move({ from: u.slice(0, 2), to: u.slice(2, 4), promotion: u[4] || 'q' });
   // my winning chances in a position, from the engine (or the rules, when the game is over)
   const chances = async fen => {
@@ -4742,15 +4787,16 @@ function calcPuzzle(p, { header, onResult, onNext }) {
   let checking = false, blunderCheck = false;
   $('#check').onclick = async () => {
     if (checking) return;
-    if (!entered.length) { $('#msg').className = 'msg warn'; $('#msg').textContent = 'Play your line on the board first: your move, his reply, your next move.'; return; }
+    if (peeking) return;
+    if (!entered.length) { $('#msg').className = 'msg warn'; $('#msg').textContent = T.enterFirst; return; }
     // once per puzzle: before the line is checked, look at the final position from his side (not needed after mate)
     const endsInMate = (() => { try { const c = new Chess(startFen); for (const u of entered) uMove(c, u); return c.isCheckmate(); } catch (e) { return false; } })();
     if (!blunderCheck && entered.length >= sol.length && !endsInMate) {
-      blunderCheck = true; board.disable();
+      blunderCheck = true; accepting = false; unpick();
       $('#msg').className = 'msg'; $('#msg').textContent = 'Blunder check first.';
       const sq = $('#seq').textContent;
       $('#why').insertAdjacentHTML('afterbegin', `<div class="helpbox warn" id="bc"><p><b>Look at the end of your line</b></p><p>Picture the position after ${esc(sq.split(' ').slice(-1)[0] || '')}. Does he have a check, a capture or a threat there? If yes, is your line still winning?</p><div class="row"><button type="button" class="alt" id="bcfix">Change my line</button><button type="button" id="bcok">It holds: check it</button></div></div>`);
-      $('#bcfix').onclick = () => { $('#bc').remove(); board.enable(null); $('#msg').textContent = 'Change what you need, then tap Check.'; };
+      $('#bcfix').onclick = () => { $('#bc').remove(); accepting = true; $('#msg').textContent = 'Change what you need, then tap Check.'; };
       $('#bcok').onclick = () => { $('#bc').remove(); $('#check').click(); };
       showBelowBoard($('#bc'));
       return;
@@ -4767,7 +4813,7 @@ function calcPuzzle(p, { header, onResult, onNext }) {
       const c = new Chess(pos); uMove(c, u);
       if (!diverged && u === sol[j]) { pos = c.fen(); continue; }
       if (mine && c.isCheckmate()) { pos = c.fen(); continue; }
-      if (!checking) { checking = true; board.disable(); $('#msg').className = 'msg'; $('#msg').textContent = 'Checking your line…'; }
+      if (!checking) { checking = true; accepting = false; unpick(); $('#msg').className = 'msg'; $('#msg').textContent = 'Checking your line…'; }
       let bestW, w;
       try { bestW = await chancesAfterBest(pos); w = await chances(c.fen()); } catch (e) { bestW = null; }
       if (bestW == null) { bad = j; break; }
@@ -4814,13 +4860,14 @@ function calcPuzzle(p, { header, onResult, onNext }) {
     if (sid0 !== SID) return;
     const finished = entered.length >= need || new Chess(pos).isCheckmate();
     if (bad < 0 && !finished) {
-      board.enable(null);
+      accepting = true;
       $('#msg').className = 'msg'; $('#msg').textContent = `Right so far. The line goes on: ${need - entered.length} more move${need - entered.length > 1 ? 's' : ''}.`; return;
     }
-    board.disable();
+    accepting = false; unpick();
     const ok = bad < 0;
-    const delta = onResult(ok, p);
-    if (ok) { sfx.good(); $('#msg').className = 'msg ok'; $('#msg').textContent = `You saw the whole line!${diverged ? ' Your version differs from the puzzle\'s, but it works just as well.' : ''}${S.calcAltNote || ''} Rating +${delta}.`; }
+    const delta = onResult(ok, p, { peeked });
+    if (ok && peeked) { sfx.good(); $('#msg').className = 'msg ok'; $('#msg').textContent = T.peekRight(delta); }
+    else if (ok) { sfx.good(); $('#msg').className = 'msg ok'; $('#msg').textContent = `You saw the whole line!${diverged ? ' Your version differs from the puzzle\'s, but it works just as well.' : ''}${S.calcAltNote || ''} Rating +${delta}.`; }
     else {
       sfx.bad();
       const who = bad % 2 === 0 ? 'your move' : 'his reply';
@@ -4859,10 +4906,25 @@ function bcCons(g, it) {
   const c = bcConsequence(g, it);
   return !c ? [] : c.mate ? [T.leadsMate] : [T.wins(c.words || amountWords(c.loss))];
 }
-// the due bc items that still qualify (a game or line that is gone is skipped)
-function bcDue() {
+// the same for a puzzle item (from the puzzle's own line)
+function pzCons(it) {
+  const c = pzConsequence(it);
+  return !c ? [] : c.mate ? [T.leadsMate] : [T.wins(c.words || amountWords(c.loss))];
+}
+// the due bc items that still qualify (a game or line that is gone is skipped). Puzzle items need the puzzles loaded (ensurePuzzles);
+// `own`: only positions from his games (the warm-up). A puzzle that no longer gives an item is put far ahead, as the missed puzzles are.
+function bcDue({ own = false } = {}) {
   const out = [];
-  for (const d of dueItems('bc')) { if (!bcActive(d)) continue; const g = S.byId[d.gameId]; if (!g || !S.cls[g.id]) continue; const it = itemAt(g, S.cls[g.id].events, d.ply); if (it) out.push(it); }
+  for (const d of dueItems('bc')) {
+    if (!bcActive(d)) continue;
+    if (isPzBc(d)) {
+      if (own || !S.puzLoaded) continue;
+      const p = PZ.byId(d.pid), it = p && puzzleItem(p);
+      if (it) out.push(it); else { d.due = addDays(localDate(), 3650); store.put('deck', d.id, d).catch(() => {}); }
+      continue;
+    }
+    const g = S.byId[d.gameId]; if (!g || !S.cls[g.id]) continue; const it = itemAt(g, S.cls[g.id].events, d.ply); if (it) out.push(it);
+  }
   return out;
 }
 // for the day plan: how many bc items are due, and how big the drill A pool is (safe items are an upper bound until each one is tested)
@@ -4870,20 +4932,30 @@ function bcCounts() {
   const P = bcPoolNow(), due = bcDueCount();
   return { due, blunders: P.blunders.length, safeCandidates: P.cands.length, pool: P.blunders.length + P.cands.length };
 }
-// n items: the due ones first, then new ones, half blunders and half safe (what exists, no padding)
-function bcPick(n, newOnly = false) {
-  const P = bcPoolNow(), out = newOnly ? [] : bcDue().slice(0, n), taken = new Set(out.map(x => x.id)), need = n - out.length;
+// n items: the due ones first, then new ones, half safe (from his games) and half unsafe (what exists, no padding).
+// The unsafe half: at most 2 of his own blunders, the rest from Lichess puzzles (learning review 2026-12-17: his games gave about
+// a hundred unsafe items in all). `puzzles` false (the warm-up): his own positions only.
+function bcPick(n, newOnly = false, { puzzles = false } = {}) {
+  const P = bcPoolNow(), out = newOnly ? [] : bcDue({ own: !puzzles }).slice(0, n), taken = new Set(out.map(x => x.id)), need = n - out.length;
   if (need <= 0) return out;
   const bl = shuffle(P.blunders.filter(x => !S.deck[x.id] && !taken.has(x.id))), cs = shuffle(P.cands.filter(c => !S.deck[bcId(c.g.id, c.ply)] && !taken.has(bcId(c.g.id, c.ply))));
-  let b = bl.slice(0, Math.ceil(need / 2)); const s = [];
-  for (const c of cs) { if (s.length >= need - b.length) break; const it = bcSafeAt(c); if (it) s.push(it); }
-  if (s.length < need - b.length) b = bl.slice(0, need - s.length);
-  return [...out, ...shuffle([...b, ...s])];
+  const half = Math.ceil(need / 2), s = [];
+  for (const c of cs) { if (s.length >= need - half) break; const it = bcSafeAt(c); if (it) s.push(it); }
+  const unsafe = need - s.length;   // safe items short: the unsafe ones fill the session
+  const pz = puzzles && S.puzLoaded ? bcPuzzles(unsafe, taken) : [];
+  const sp = unsafeSplit(unsafe, bl.length, pz.length);
+  return [...out, ...shuffle([...bl.slice(0, sp.own), ...pz.slice(0, sp.pz), ...s])];
+}
+// new unsafe items from the puzzles: not seen as a puzzle before, not in the deck, near his drill rating
+function bcPuzzles(n, taken = new Set()) {
+  const seen = new Set(puzState().seen);
+  return pzPick(PZ.allPuzzles(), n, { target: drillState().rating, skip: id => seen.has(id) || !!S.deck['bc-pz-' + id] || !!S.deck['z-' + id] || !!S.deck['c-' + id] || taken.has('bc-pz-' + id) });
 }
 // grade one answer: the deck item (ladder), the drill rating (only the first time an item is seen) and the day's count. -> rating change
 function bcGrade(it, ok, saidSafeOnBlunder) {
   const D = drillState(), had = S.deck[it.id];
-  const item = had || { id: it.id, kind: 'bc', gameId: it.gameId, ply: it.ply, due: localDate(), step: -1, reps: 0, lapses: 0 };
+  const item = had || (isPzBc(it) ? { id: it.id, kind: 'bc', pid: it.pid, due: localDate(), step: -1, reps: 0, lapses: 0 } : { id: it.id, kind: 'bc', gameId: it.gameId, ply: it.ply, due: localDate(), step: -1, reps: 0, lapses: 0 });
+  if (isPzBc(it)) { if (!had) markSeen(it.pid); if (pzRetires(it, ok)) item.retired = true; }   // a puzzle item is never served as a tactics puzzle; it leaves once he gets it right
   S.deck[it.id] = item; grade(item, ok);
   let delta = 0;
   if (!had) { const r0 = D.rating; D.rating = drillRate(D.rating, D.games, itemRating(it), ok, saidSafeOnBlunder ? 1.5 : 1); D.games++; if (ok) D.right++; delta = D.rating - r0; }
@@ -4893,13 +4965,20 @@ function bcGrade(it, ok, saidSafeOnBlunder) {
 }
 async function vBcDrill(mode) {
   setTab('train'); if (!location.hash.startsWith('#bcdrill')) enterSession();
+  { const h0 = location.hash, sid0 = SID; if (S.games.length) await ensurePuzzles(); if (location.hash !== h0 || SID !== sid0) return; }   // the unsafe items come from the puzzles
   if (mode === 'new') { daily().bcNew = true; saveMeta(); }
-  const due = mode === 'due' ? bcDue().slice(0, 10) : [], list = due.length ? due : bcPick(10, mode === 'new');
+  const due = mode === 'due' ? bcDue().slice(0, 10) : [], list = due.length ? due : bcPick(10, mode === 'new', { puzzles: true });
   if (!list.length) {
     view.innerHTML = `${topbar(T.drillA, { close: 'tr-calc' })}<section class="hero" style="margin-top:12px"><h2>${esc(S.games.length ? T.drillA : T.nothingYet)}</h2><p>${esc(S.games.length ? T.noneLeft : T.needGames)}</p></section>`;
     return;
   }
-  bcRun({ list, title: T.drillA, close: 'tr-calc', again: () => vBcDrill() });
+  bcRun({ list, title: T.drillA, close: 'tr-calc', again: () => vBcDrill(), rate: true });
+}
+// "Reply blunders per game" (his move allowed the opponent's winning reply): the line on drill A's end screen
+function replyRateLine() {
+  const r = replyRate(S.games, g => (S.cls[g.id] || {}).events || [], 20);
+  if (!r || r.n < 5) return '';
+  return r.prev == null ? T.replyRate(r.rate.toFixed(2), r.n) : T.replyRate2(r.rate.toFixed(2), r.n, r.prev.toFixed(2), r.prevN);
 }
 // one session of drill A: o.list of items; o.onFinish(right, n) replaces the end screen (the warm-up uses it)
 function bcRun(o) {
@@ -4910,12 +4989,13 @@ function bcRun(o) {
     if (i >= q.length) {
       paceStop(firsts);
       if (o.onFinish) return o.onFinish(right, firsts);
-      resultScreen(o.title, o.close, esc(T.rightOf(right, firsts)), `<p>${esc(T.ratingMove(D.rating, D.rating - start))}</p><p>${esc(T.askEvery)}</p>`,
+      const rr = o.rate ? replyRateLine() : '';
+      resultScreen(o.title, o.close, esc(T.rightOf(right, firsts)), `<p>${esc(T.ratingMove(D.rating, D.rating - start))}</p><p>${esc(T.askEvery)}</p>${rr ? `<p class="soft" id="replyrate">${esc(rr)}</p>` : ''}`,
         `<button type="button" class="alt" id="hub">${esc(T.done)}</button><button type="button" id="again">${esc(T.another(10))}</button>`);
       $('#hub').onclick = () => go(o.close); $('#again').onclick = o.again;
       return;
     }
-    const { it, replay } = q[i], g = S.byId[it.gameId];
+    const { it, replay } = q[i], g = isPzBc(it) ? null : S.byId[it.gameId];
     bcAsk(it, g, {
       header: topbar(o.title, { sub: T.drillRating(D.rating), cnt: `${i + 1} / ${q.length}`, pct: i / q.length * 100, close: o.close }),
       replay,
@@ -4926,21 +5006,25 @@ function bcRun(o) {
   next();
 }
 // one question: the board shows the position after his move, with his move as an arrow
+// (a puzzle item, it.src 'pz', has no game: its position and refutation come from the puzzle row, and it is always unsafe)
 function bcAsk(it, g, { header, replay, onGraded, onNext }) {
   puzzleLayout(header);
   document.body.dataset.bc = it.id;
-  const fens = fensOf(g), me = g.color, him = me === 'w' ? 'b' : 'w', fenAfter = fens[it.ply + 1];
-  const pv = g.ev[it.ply + 1].l[0].pv, accepted = goodMoves(g.ev[it.ply + 1], him).map(u => u.slice(0, 4));
-  const F = bcFacts(g, it), sid = SID;
+  const pz = isPzBc(it), fens = pz ? null : fensOf(g), me = pz ? it.color : g.color, him = me === 'w' ? 'b' : 'w', fenAfter = pz ? it.fenAfter : fens[it.ply + 1];
+  const pv = pz ? it.line : g.ev[it.ply + 1].l[0].pv, accepted = pz ? null : goodMoves(g.ev[it.ply + 1], him).map(u => u.slice(0, 4));
+  const right = uci => (pz ? pzAccepts(it, uci) : accepted.includes(uci.slice(0, 4)));
+  if (window.__ct) window.__ct.bcAsking = { ...it, accepted: pz ? [it.answer] : accepted };   // dev only: the e2e reads the item it is asked
+  const F = pz ? pzFacts(it) : bcFacts(g, it), sid = SID;
   board = new Board($('#b'), { fen: fenAfter, orientation: me, onMove: uci => answer(uci) });
   board.lastMove(it.mine); board.arrow(it.mine, 'warning');
-  $('#prompt').textContent = T.want(it.san);
+  $('#prompt').textContent = pz ? T.askPz(it.san) : T.want(it.san);
   $('#msg').className = 'msg'; $('#msg').textContent = T.askFirst;
+  if (pz) $('#why').innerHTML = `<p class="soft">${esc(T.pzSrc)}</p>`;
   $('#act').innerHTML = `<button type="button" class="alt" id="safe">${esc(T.safeBtn)}</button>`;
   board.enable(him);
   let done = false;
   $('#safe').onclick = () => finish(it.kind === 'safe', true, null);
-  const answer = uci => finish(it.kind === 'blunder' && accepted.includes(uci.slice(0, 4)), false, uci);
+  const answer = uci => finish(it.kind === 'blunder' && right(uci), false, uci);
   async function finish(ok, saidSafe, uci) {
     if (done) return; done = true; board.disable();
     const delta = onGraded(ok, saidSafe); ok ? sfx.good() : sfx.bad();
@@ -4948,9 +5032,9 @@ function bcAsk(it, g, { header, replay, onGraded, onNext }) {
     if (it.kind === 'safe') { $('#msg').className = 'msg'; $('#msg').textContent = T.checking; }
     if (it.kind === 'blunder') {
       $('#msg').textContent = ok ? (uci && uci.slice(0, 4) !== it.answer.slice(0, 4) ? T.rightAlt(best) : T.rightBlunder(best)) : (saidSafe ? T.wrongSafe(best) : T.wrongTap(best));
-      const story = bcStory(fenAfter, pv, me, takenOf(fens[it.ply], g.uci[it.ply]));
+      const story = bcStory(fenAfter, pv, me, pz ? takenOf(it.fen, it.mine) : takenOf(fens[it.ply], g.uci[it.ply]));
       rows.push(T.replyIs(best, F.label)); rows.push(...story);
-      if (!story.some(l => /checkmate\.$|^In the end (he wins|you get only)/.test(l))) rows.push(...bcCons(g, it));
+      if (!story.some(l => /checkmate\.$|^In the end (he wins|you get only)/.test(l))) rows.push(...(pz ? pzCons(it) : bcCons(g, it)));
     } else {
       const tv = await bcTemptVerdict(g, it, fenAfter, me, sid); if (sid !== SID) return;
       $('#msg').textContent = ok ? T.safeRight : T.safeWrong;
@@ -4990,26 +5074,36 @@ async function bcTemptVerdict(g, it, fenAfter, me, sid) {
   if (!out) { const L = S.meta.bcNoTempt = Array.isArray(S.meta.bcNoTempt) ? S.meta.bcNoTempt : []; if (!L.includes(it.id)) { L.push(it.id); if (L.length > 600) L.shift(); saveMeta(); } }
   return out;
 }
-/* drill B: find every check and capture, then solve the puzzle */
-async function vBForce() {
+/* drill B: find every check and capture, then solve the puzzle. A session is n puzzles (#bforce-5 from the day plan; #bforce is one) */
+async function vBForce(nArg) {
   setTab('train'); if (!location.hash.startsWith('#bforce')) enterSession();
   const h0 = location.hash, sid0 = SID;
   await ensurePuzzles();
   if (location.hash !== h0 || SID !== sid0) return;
-  const P = puzState(), C = S.meta.calc, target = Math.max(1300, Math.min(1800, C.rating));
-  const seen = new Set(P.seen);
-  let pz = null;
-  for (const spread of [150, 300, 500]) {
-    const cands = PZ.pick({ n: 40, target, spread, seen }).filter(p => p.rating >= 1300 && p.rating <= 1800);
-    pz = cands.find(p => { const c = new Chess(p.fen); try { c.move({ from: p.moves[0].slice(0, 2), to: p.moves[0].slice(2, 4), promotion: p.moves[0][4] || 'q' }); } catch (e) { return false; } const n = forcingPairs(c.fen()).length; return n >= 2 && n <= 8; });
-    if (pz) break;
-  }
-  if (!pz) { view.innerHTML = `${topbar(T.drillB, { close: 'tr-calc' })}<section class="hero" style="margin-top:12px"><h2>${esc(T.drillB)}</h2><p>${esc(T.bNoPuzzle)}</p></section>`; return; }
-  bForceStep1(pz);
+  const n = Math.max(1, Math.min(BFORCE_DAY, Math.round(+nArg) || 1)), list = bForcePick(n);
+  if (!list.length) { view.innerHTML = `${topbar(T.drillB, { close: 'tr-calc' })}<section class="hero" style="margin-top:12px"><h2>${esc(T.drillB)}</h2><p>${esc(T.bNoPuzzle)}</p></section>`; return; }
+  const run = { list, i: 0, found: 0, all: 0, solved: 0 };
+  paceStart('bforce', list.length); paceCount(() => run.i);
+  bForceStep1(run);
 }
-function bForceStep1(p) {
-  const P = puzState(); paceStart('puzzle', 1);
-  puzzleLayout(topbar(T.drillB, { sub: `Rating ${P.rating}`, close: 'tr-calc' }));
+// n puzzles (1300-1800, near his calculation rating) with 2 to 8 checks and captures for the side to move
+function bForcePick(n) {
+  const P = puzState(), C = S.meta.calc, target = Math.max(1300, Math.min(1800, C.rating)), seen = new Set(P.seen), out = [];
+  for (const spread of [150, 300, 500]) {
+    const cands = PZ.pick({ n: 40, target, spread, seen }).filter(p => p.rating >= 1300 && p.rating <= 1800 && !out.includes(p));
+    for (const p of cands) {
+      if (out.length >= n) break;
+      const c = new Chess(p.fen); try { c.move({ from: p.moves[0].slice(0, 2), to: p.moves[0].slice(2, 4), promotion: p.moves[0][4] || 'q' }); } catch (e) { continue; }
+      const k = forcingPairs(c.fen()).length; if (k >= 2 && k <= 8) out.push(p);
+    }
+    if (out.length >= n) break;
+  }
+  return out;
+}
+const bfHead = run => { const P = puzState(), n = run.list.length; return topbar(T.drillB, { sub: `Rating ${P.rating}`, cnt: n > 1 ? `${run.i + 1} / ${n}` : '', pct: n > 1 ? run.i / n * 100 : null, close: 'tr-calc' }); };
+function bForceStep1(run) {
+  const p = run.list[run.i]; cleanup();
+  puzzleLayout(bfHead(run));
   document.body.dataset.puzzle = p.id;
   const setup = p.moves[0], c0 = new Chess(p.fen); c0.move({ from: setup.slice(0, 2), to: setup.slice(2, 4), promotion: setup[4] || 'q' });
   const me = c0.turn(), fen = c0.fen(), all = forcingMoves(fen), pairs = forcingPairs(fen), found = new Set();
@@ -5041,16 +5135,18 @@ function bForceStep1(p) {
     $('#why').innerHTML = `<div class="helpbox ${missed.length ? 'warn' : ''}">${rows.map(t => `<p>${esc(t)}</p>`).join('')}</div>`;
     missed.length ? sfx.bad() : sfx.good();
     $('#act').innerHTML = `<button type="button" id="bsolve">${esc(T.bSolve)}</button>`;
-    $('#bsolve').onclick = () => bForceStep2(p, found.size, pairs.length);
+    run.found += found.size; run.all += pairs.length;
+    $('#bsolve').onclick = () => bForceStep2(run, found.size, pairs.length);
     showBelowBoard($('#msg'));
   };
 }
-function bForceStep2(p, nFound, nAll) {
+function bForceStep2(run, nFound, nAll) {
+  const p = run.list[run.i];
   cleanup(); const P = puzState(); let ok2 = false;
   solvePuzzle(p, {
-    header: topbar(T.drillB, { sub: `Rating ${P.rating}`, close: 'tr-calc' }),
+    header: bfHead(run),
     onResult: ok => {
-      ok2 = ok; if (ok) addXP(p.rating > P.rating ? 8 : 5);
+      ok2 = ok; if (ok) { run.solved++; addXP(p.rating > P.rating ? 8 : 5); }
       const before = P.rating, replay = P.seen.includes(p.id) || !!S.deck['z-' + p.id];
       if (!replay) { P.rating = PZ.rate(P.rating, P.games, p.rating, ok); P.games++; }
       if (ok) P.solved++;
@@ -5060,9 +5156,12 @@ function bForceStep2(p, nFound, nAll) {
       saveMeta(); return P.rating - before;
     },
     onNext: () => {
-      resultScreen(T.drillB, 'tr-calc', esc(T.bSummary(nFound, nAll)), `<p>${esc(ok2 ? T.bPuzzleOk : T.bPuzzleNo)}</p><p>${esc(T.askEvery)}</p>`,
-        `<button type="button" class="alt" id="hub">${esc(T.done)}</button><button type="button" id="again">${esc(T.another(1))}</button>`);
-      $('#hub').onclick = () => go('tr-calc'); $('#again').onclick = () => vBForce();
+      run.i++;
+      if (run.i < run.list.length) return bForceStep1(run);
+      const n = run.list.length;
+      resultScreen(T.drillB, 'tr-calc', esc(n > 1 ? T.bSummary(run.found, run.all) : T.bSummary(nFound, nAll)), `<p>${esc(n > 1 ? T.bPuzzles(run.solved, n) : ok2 ? T.bPuzzleOk : T.bPuzzleNo)}</p><p>${esc(T.askEvery)}</p>`,
+        `<button type="button" class="alt" id="hub">${esc(T.done)}</button><button type="button" id="again">${esc(T.another(n))}</button>`);
+      $('#hub').onclick = () => go('tr-calc'); $('#again').onclick = () => vBForce(n);
     },
   });
 }
@@ -5092,7 +5191,7 @@ function swapMig() {
   const bc = Object.values(S.deck).filter(x => x.kind === 'bc');
   const gone = bcToRetire(bc, id => S.cls[id]);
   for (const d of gone) { d.retired = true; store.put('deck', d.id, d).catch(() => {}); }
-  if (bc.every(d => S.byId[d.gameId])) { S.meta.swapMig = 1; saveMeta(); }
+  if (bc.every(d => isPzBc(d) || S.byId[d.gameId])) { S.meta.swapMig = 1; saveMeta(); }   // puzzle items have no game
 }
 /* ---- Part 3, module 2: count the swap (docs/specs/2026-12-16-safe-captures.md) ---- */
 // Drill C "Count the swap" (deck kind swap), the lesson, the weak spot. Items come from js/swap.js (the exchange is played by js/see.js), texts from js/swaptext.js.
@@ -6336,13 +6435,9 @@ function lessonSession(L, skipId) {
   const P = puzState();
   drill({
     title: L.name, themes: [L.theme], showTheme: true,
-    // eight puzzles from easy to hard, starting below your puzzle rating
-    preset: () => {
-      const seen = new Set([...P.seen, skipId]); const out = [];
-      const base = Math.max(900, P.rating - 400);
-      for (let k = 0; k < 8; k++) { const p = PZ.pick({ themes: [L.theme], n: 1, target: base + k * 90, spread: 60, seen })[0]; if (p) { out.push(p); seen.add(p.id); } }
-      return out;
-    },
+    // eight puzzles from easy to hard, around your puzzle rating: from 100 under it to 150 over it (js/puzzles.js pickLesson;
+    // learning review 2026-12-17: they started 400 under it, so a 1919 solver got puzzles of about 1520-1750)
+    preset: () => PZ.pickLesson(PZ.themeList(L.theme), P.rating, 8, new Set([...P.seen, skipId])),
     onFinish: (right, total, delta) => lessonFinish(L, right, total, `Puzzle rating ${delta >= 0 ? '+' : ''}${delta}.`),
   });
 }
@@ -7308,7 +7403,7 @@ window.addEventListener('unhandledrejection', e => showError((e.reason && (e.rea
   step('');
   // for the browser tests, on localhost ?dev only: the state and the card functions
   if (location.hostname === 'localhost' && /dev/.test(location.search)) Object.assign(window.__ct ||= {}, { swapCourse, lessonFinish, lessonDue, punServes, positionCandidates, convRecSync, convBad, punRun, punPick, punDue, punState, convPoolNow, ensureConvOk, convRec, convPick: punPick, finishCourse, convertCandidates, swapRun, swapMig, weakSpots, swapBuilt, swapPoolNow, swapPick, swapDue, swapState, bcCounts, bcPick, bcDue, bcPoolNow, drillState, S, CD, TREES, activeTrees, regOf, cardsOf, treeDue, nowCtx, daily, learnBlock, newMovesLeft, pieceItem, treeNext, PL, paceStart, paceStop, dayHours, caroMatch, bossCandidates,
-    SP, sparScope, sparTargets, sparPlanScope, learnChain, focusSpots, focusDone, forceSpots: list => { FORCED_SPOTS = Array.isArray(list) ? list : null; }, ensureCards });
+    SP, sparScope, sparTargets, sparPlanScope, learnChain, focusSpots, focusDone, forceSpots: list => { FORCED_SPOTS = Array.isArray(list) ? list : null; }, ensureCards, bcPuzzles, replyRateLine, focusList, focusGraded, bforceLeft, markSeen, puzState });
   if (!USER) await decideUser();
   await ensureConvOk().catch(() => {}); // drill D's cached lines: loaded once before the first screen, so Today, the weak spots and the missed positions agree on what drill D serves
   if (!USER && S.loadError) { try { USER = localStorage.getItem('ccUser:' + store.currentProfile()) || OWNER; } catch (e) { USER = OWNER; } applyRep(); if (SEEDS[USER] && !S.seedCount) await loadSeed(); }
