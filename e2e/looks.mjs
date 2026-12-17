@@ -4,7 +4,7 @@
 //     horizontal scroll, no new ellipsis truncation, the board as wide as Classic's, no text under 12px, buttons 44px tall on the phone.
 //  8  The picker shows once, applies a pick, never again.
 //  9  (CT_NET=1, needs the internet) every look's fonts load; offline after one online open, the look's font still loads from fonts-ct.
-//  Shots: looks-<id>-<mode>-<screen>-<phone|computer|wide>[-he] in e2e/shots/.
+//  Shots: looks-<id>-<mode>-<screen>-<phone|computer|wide>[-he] in e2e/shots/ (Study adds openings and me, with Classic as their baseline).
 //   CT_BACKUP=~/Downloads/chess-trainer-backup-2026-12-15.json node e2e/looks.mjs     (CT_LOOKS=club,classic  CT_ONLY=phone-en,wide-en  CT_MODES=dark  narrow the matrix)
 import { chromium } from 'playwright';
 import { existsSync } from 'node:fs';
@@ -178,6 +178,8 @@ export async function looks({ url, browser }) {
         await page.evaluate(() => { location.hash = 'deck'; }); await sleep(1800); await screen('drill');
       }
       await page.evaluate(() => { location.hash = 'settings'; }); await sleep(1500); await screen('settings');
+      // Study's lane also checks the Openings tab and Me (Classic measures them as the baseline when Study runs)
+      if (id === 'study' || (id === 'classic' && ids.includes('study'))) for (const r of ['openings', 'me']) { await page.evaluate(x => { location.hash = x; }, r); await sleep(1500); await screen(r); }
     } catch (e) { check(dev, 'run finished', false, e.stack || e); }
     check(dev, 'no console errors', errs.list.length === 0, errs.list.slice(0, 2).join(' | '));
     await ctx.close();
