@@ -160,6 +160,7 @@ export async function layout({ url, browser }) {
       // Board vision and Rush: a first prompt each
       for (const k of ['sq', 'col', 'kn', 'att', 'loose']) { await go(page, 'vision', 1200); await page.click(`[data-v="${k}"]`).catch(() => {}); await sleep(page, 2500); await see('vision-' + k); }
       await go(page, 'rush', 1200); await page.click('main .list > .item').catch(() => {}); await sleep(page, 2500); await see('rush-run'); await mv(0); await sleep(page, 800); await see('rush-move');
+      await go(page, 'endgames', 1500); await see('endgames'); await page.click('#mine').catch(() => {}); await sleep(page, 2500); await see('your-endgames'); await mv(2); await sleep(page, 3000); await see('your-endgames-move');
       await go(page, 'analysis', 2000); await see('analysis');
       const list = [...bad].map(([t, w]) => `${t.slice(0, 90)} @${[...w].slice(0, 2).join(',')}`);
       check(dev, 'no English left on these Hebrew screens and flows', list.length === 0, list.slice(0, 4).join(' | '));

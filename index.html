@@ -386,6 +386,7 @@ body.setup .tabs{display:none}
 @media (min-width:1000px){
   body:not(.session):not(.setup) .tabs{top:0;bottom:0;right:auto;width:232px;display:flex;flex-direction:column;gap:4px;padding:20px 14px;border-top:0;border-right:1px solid var(--line);background:var(--surface)}
   body:not(.session):not(.setup) .tabs::before{content:"Chess trainer";font-weight:800;font-size:18px;letter-spacing:-.01em;padding:4px 12px 18px;color:var(--ink)}
+  html.rtl body:not(.session):not(.setup) .tabs::before{content:"מאמן שחמט"}
   body:not(.session):not(.setup) .tabs a{flex-direction:row;justify-content:flex-start;gap:12px;height:46px;padding:0 12px;border-radius:12px;font-size:15px}
   body:not(.session):not(.setup) .tabs a .ico,body:not(.session):not(.setup) .tabs a[aria-current=page] .ico{width:24px;height:24px;padding:0;background:none}
   body:not(.session):not(.setup) .tabs a[aria-current=page]{background:color-mix(in srgb,var(--brand) 26%,transparent);color:var(--ink)}

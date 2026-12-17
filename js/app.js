@@ -60,6 +60,8 @@ const blitzOf = g => { const b = parseInt(g.tc, 10); return b > 0 && b < 600; };
 const fmtTc = tc => { const [b, i] = String(tc).split('+'); return +b ? `${Math.round(+b / 60)}+${i || 0}` : String(tc); };
 // inside a sentence the date is written "Dec 15" in Hebrew mode too: i18n.js mask() turns it into one placeholder and writes it the Hebrew way; shortDateL is for a date that stands alone (data-notr)
 const shortDate = t => new Date(t).toLocaleDateString(getLang() === 'he' ? 'en-US' : undefined, { day: 'numeric', month: 'short' });
+// the W / L / D badge of a game (Hebrew: won, lost, drawn)
+const wld = r => getLang() === 'he' ? (r === 'win' ? 'נ' : r === 'loss' ? 'ה' : 'ת') : (r === 'win' ? 'W' : r === 'loss' ? 'L' : 'D');
 const shortDateL = t => new Date(t).toLocaleDateString(getLang() === 'he' ? 'he-IL' : undefined, { day: 'numeric', month: 'short' });
 const mmss = s => { s = Math.round(s); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; };
 
@@ -875,7 +877,7 @@ function vGames() {
     return `<section class="card"><h2>${dayName(G.d)} · ${pts} of ${G.gs.length}</h2><div class="list">${G.gs.map(g => {
       const c = S.cls[g.id], r = c.score === 1 ? 'win' : c.score === 0 ? 'loss' : '';
       const rev = S.reviews[g.id] && S.reviews[g.id].done;
-      return `<a class="item" href="#game-${g.rid}"><span class="res ${r}">${r === 'win' ? 'W' : r === 'loss' ? 'L' : 'D'}</span><span><b>${esc(g.opp)}</b>${r === 'loss' && !rev && S.imported.has(g.id) ? ' <span class="tag loss">Review</span>' : ''} <small>${esc(g.oppElo)}</small><br><small>${g.color === 'w' ? 'White' : 'Black'}${blitzOf(g) ? ` · <span>Blitz</span> <span data-notr>${esc(fmtTc(g.tc))}</span>` : ''} · ${nBl(g) ? `${nBl(g)} blunder${nBl(g) === 1 ? '' : 's'}` : 'no blunders'}${rev ? ' · reviewed' : ''}</small></span></a>`;
+      return `<a class="item" href="#game-${g.rid}"><span class="res ${r}">${wld(r)}</span><span><b>${esc(g.opp)}</b>${r === 'loss' && !rev && S.imported.has(g.id) ? ' <span class="tag loss">Review</span>' : ''} <small>${esc(g.oppElo)}</small><br><small>${g.color === 'w' ? 'White' : 'Black'}${blitzOf(g) ? ` · <span>Blitz</span> <span data-notr>${esc(fmtTc(g.tc))}</span>` : ''} · ${nBl(g) ? `${nBl(g)} blunder${nBl(g) === 1 ? '' : 's'}` : 'no blunders'}${rev ? ' · reviewed' : ''}</small></span></a>`;
     }).join('')}</div></section>`;
   }).join('')}</div>
   ${S.games.filter(keep).length > 150 ? '<p class="note">Showing your newest 150 games.</p>' : ''}`;
@@ -2204,7 +2206,7 @@ function treeReport(T) {
     <div class="list">${rows.slice(0, T.side === 'w' ? 6 : 12).map(({ g, r }) => {
       const c = S.cls[g.id], res = c.score === 1 ? 'win' : c.score === 0 ? 'loss' : '';
       const what = r.who === 'end' ? `Followed ${r.P.name} to the end` : r.who === 'me' ? `You played ${plyLabel(r.L, r.played)}. Your line: ${plyLabel(r.L, r.book)}` : `He played ${plyLabel(r.L, r.played)}, which your tree doesn't cover yet`;
-      return `<div class="item nochev"><a href="#game-${g.rid}" style="display:flex;align-items:center;gap:12px;flex:1;min-width:0;color:inherit;text-decoration:none"><span class="res ${res}">${res === 'win' ? 'W' : res === 'loss' ? 'L' : 'D'}</span><span><b>${esc(g.opp)}</b><br><small><span>${esc(what)}</span> · <span data-notr>${esc(shortDateL(g.end * 1000))}</span></small></span></a><a class="tag" href="#${T.line}-${r.P.id}">Line</a></div>`;
+      return `<div class="item nochev"><a href="#game-${g.rid}" style="display:flex;align-items:center;gap:12px;flex:1;min-width:0;color:inherit;text-decoration:none"><span class="res ${res}">${wld(res)}</span><span><b>${esc(g.opp)}</b><br><small><span>${esc(what)}</span> · <span data-notr>${esc(shortDateL(g.end * 1000))}</span></small></span></a><a class="tag" href="#${T.line}-${r.P.id}">Line</a></div>`;
     }).join('')}</div>
     ${nl.length ? `<p class="note" style="margin-top:10px">Lines your opponents play that aren't in your tree yet: ${nl.map(([k, n]) => `${esc(k)}${n > 1 ? `, ${n} games` : ''}`).join('; ')}.</p>` : ''}</section>`;
 }
