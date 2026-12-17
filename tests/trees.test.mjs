@@ -10,10 +10,11 @@ const { WPIECES } = await import('../js/white.js');
 const { DPIECES } = await import('../js/dtree.js');
 const { DRPIECES, BINI_DRPIECES } = await import('../js/dragon.js');
 const { GPIECES } = await import('../js/grunfeld.js');
+const { NPIECES } = await import('../js/najdorf.js');
 
 const TREES = [
   { name: 'caro', P: PIECES, side: 'b' }, { name: 'dragon', P: DRPIECES, side: 'b' }, { name: 'dragon (Bini, 2...g6)', P: BINI_DRPIECES, side: 'b' }, { name: 'dtree', P: DPIECES, side: 'b' },
-  { name: 'grunfeld', P: GPIECES, side: 'b' }, { name: 'white', P: WPIECES, side: 'w' },
+  { name: 'grunfeld', P: GPIECES, side: 'b' }, { name: 'white', P: WPIECES, side: 'w' }, { name: 'najdorf (prep)', P: NPIECES, side: 'w' },
 ];
 
 // plays a SAN list from the start; returns the positions (fen before each move) or throws naming the bad move
