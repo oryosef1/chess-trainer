@@ -4134,7 +4134,7 @@ function sparSummary(sess, { again = false } = {}) {
   const slipped = rs.filter(r => r.slips.length);
   const rows = rs.map((r, k) => {
     const s0 = r.slips[0], mist = r.verdict ? SPT.rowMistakes(r.verdict.mistakes.length) : sess.fmt === 'spar' ? SPT.rowStopped : '';
-    return `<button type="button" class="item" data-r="${k}"><span><b>${esc(r.P.name)}</b><br><small class="${s0 ? 'lb2' : ''}">${esc(s0 ? SPT.rowSlip(SP.plyText(s0.ply, s0.right), SP.plyText(s0.ply, s0.played)) : SPT.clean)}</small>${mist ? `<br><small>${esc(mist)}</small>` : ''}</span><span class="tag ${s0 ? 'loss' : 'win'}">${esc(s0 ? SPT.slips(r.slips.length) : SPT.clean)}</span></button>`;
+    return `<button type="button" class="item" data-r="${k}" style="width:100%;min-width:0;margin-top:0"><span><b>${esc(r.P.name)}</b><br><small class="${s0 ? 'lb2' : ''}">${esc(s0 ? SPT.rowSlip(SP.plyText(s0.ply, s0.right), SP.plyText(s0.ply, s0.played)) : SPT.clean)}</small>${mist ? `<br><small>${esc(mist)}</small>` : ''}</span><span class="tag ${s0 ? 'loss' : 'win'}">${esc(s0 ? SPT.slips(r.slips.length) : SPT.clean)}</span></button>`;
   }).join('');
   const head = `<span>${esc(SPT.headClean(clean, n))}</span>${sess.fmt === 'spar' && played.length ? ` · <span>${esc(SPT.headPlay(good))}</span>` : ''}`;
   resultScreen(SPT.title, 'spar', head,
