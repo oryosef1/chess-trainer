@@ -138,7 +138,7 @@ export function roastWeek(games, cls, labels, { weekKey, prevWeek = null, book =
     const start = a.myElo || null, end = z.myElo || null, diff = start && end ? end - start : null;
     const sit = diff == null ? 'cover.noelo' : diff >= 5 ? 'cover.up' : diff <= -5 ? 'cover.down' : 'cover.flat';
     const dd = Math.abs(diff || 0), line = say(sit, seed('cover'), { d: dd >= 2 ? dd : null, n: gs.length, wins });
-    cards.push({ id: 'cover', stats: [{ n: gs.length, label: 'games' }, { n: wins, label: 'won' }, ...(diff != null ? [{ text: `${start} → ${end}`, label: 'rating' }] : [])], line, sit, start, end, wins, nGames: gs.length });
+    cards.push({ id: 'cover', stats: [{ n: gs.length, label: 'games' }, { n: wins, label: 'won' }, ...(diff != null ? [{ text: `\u2066${start} → ${end}\u2069`, label: 'rating' }] : [])], line, sit, start, end, wins, nGames: gs.length });
   }
 
   /* 2. the worst move */

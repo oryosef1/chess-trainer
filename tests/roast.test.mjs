@@ -119,6 +119,10 @@ test('the cover reads the rating from the first game to the next game after the 
   const c = card(roast(prep(fixtureGames())), 'cover');
   assert.equal(c.start, 1500); assert.equal(c.end, 1530); assert.equal(c.sit, 'cover.up'); assert.equal(c.nGames, 8);
 });
+test('the cover shows the rating change as one left-to-right unit, so Hebrew does not swap the two numbers (L3)', () => {
+  const c = card(roast(prep(fixtureGames())), 'cover'), r = c.stats.find(x => x.label === 'rating');
+  assert.equal(r.text, '\u20661500 → 1530\u2069');
+});
 test('a great move is the good one when there is no brilliant; a card with no data is skipped', () => {
   const r = roast(prep(fixtureGames())), g = card(r, 'good');
   assert.equal(g.sit, 'good.great'); assert.equal(g.move.gid, 'G3'); assert.equal(g.move.ply, 2);
