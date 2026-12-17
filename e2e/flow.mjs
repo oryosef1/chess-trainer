@@ -97,6 +97,23 @@ export async function flow({ url, browser }) {
     await page.unroute('https://api.chess.com/**');
   }
 
+  // T10, T12: Me's "This week" is the Sunday calendar week (as the weeks bars and the roast count it); a blitz profile never sees "rapid" alone
+  if ((on('T10') || on('T12')) && backup) {
+    await go(page, 'me', 1500);
+    const card = () => page.evaluate(() => { const c = [...document.querySelectorAll('section.card')].find(x => x.querySelector('h2')?.textContent === 'This week'); return c ? c.innerText.replace(/\s+/g, ' ') : ''; });
+    const want = await page.evaluate(() => { const d = new Date(), s = new Date(d.getFullYear(), d.getMonth(), d.getDate() - d.getDay()).getTime(); return __ct.S.games.filter(g => g.end * 1000 >= s && g.end * 1000 < s + 7 * 864e5).length; });
+    const t = await card();
+    check(`T10: This week counts the calendar week (${want} games)`, new RegExp(`\\b${want} rapid games`).test(t), t);
+    await page.evaluate(() => { __ct.S.meta.games = 'blitz'; }); await go(page, 'today', 1200); await go(page, 'me', 1200);
+    const t2 = await card(), me = await page.evaluate(() => document.querySelector('#view').innerText);
+    check('T12: Me says rapid and blitz games for a blitz profile', /\d+ rapid and blitz games/.test(t2) && !/\brapid games\b/.test(t2), t2);
+    check('T12: the rating card says rapid and blitz', !/\d{3,4}\s+rapid(?! and)/i.test(me.replace(/\n/g, ' ')), me.slice(0, 200));
+    await go(page, 'today', 1500);
+    const rated = await page.evaluate(() => [...document.querySelectorAll('#view .item')].map(x => x.innerText).filter(x => /Rated games/.test(x)).join(' | '));
+    check('T12: the Rated games row on Today names rapid or blitz', !/Rapid on Chess\.com/.test(rated), rated);
+    await page.evaluate(() => { __ct.S.meta.games = 'rapid'; });
+  }
+
   // T2: the top-bar back after a Back does not close the app (deep link, ‹, phone Back, ‹ again)
   if (on('T2')) {
     for (const first of ['settings', 'week']) {

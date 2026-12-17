@@ -55,6 +55,7 @@ export const HE_PLAN = {
   'After your break, from ⟦0⟧. Train meanwhile.': 'אחרי ההפסקה, מ־⟦0⟧. בינתיים תתאמן.',
   'Rated games: after ⟦0⟧': 'משחקים מדורגים: אחרי ⟦0⟧',
   'Rapid on Chess.com (⟦0⟧ min or more), then import it.': 'ראפיד ב־Chess.com (⟦0⟧ דקות או יותר), ואז ייבא אותו.',
+  'Rapid or blitz on Chess.com (⟦0⟧ min or more), then import it.': 'ראפיד או בליץ ב־Chess.com (⟦0⟧ דקות או יותר), ואז ייבא אותו.',
   'Play on Chess.com, then import them here.': 'שחק ב־Chess.com, ואז ייבא אותם לכאן.',
   '⟦0⟧ today': '⟦0⟧ היום',
   'Done today · ⟦0⟧': 'הושלמו היום · ⟦0⟧',

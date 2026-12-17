@@ -49,6 +49,7 @@ let USER = '';
 const REP_OWNERS = [OWNER, 'bi-p'];
 // which games come in: 'rapid' (10 minutes and more) or 'blitz' (rapid and blitz from 3 minutes; never bullet). Import and the background sync both go through parsePgn.
 const gamesMode = () => (S.meta && S.meta.games) || (USER === 'bi-p' ? 'blitz' : 'rapid');
+const isBlitz = () => gamesMode() === 'blitz';   // a blitz profile brings in rapid and blitz games: its screens never say "rapid" alone
 const hasRep = () => REP_OWNERS.includes(USER);
 const DAY = 86400000;
 const $ = s => document.querySelector(s);
@@ -447,9 +448,9 @@ function lastLossUnreviewed() {
   return g && S.cls[g.id].score === 0 && !(S.reviews[g.id] && S.reviews[g.id].done) ? g : null;
 }
 function lossRunToday() { let n = 0; for (const g of todayGames()) { if (S.cls[g.id].score === 0) n++; else break; } return n; }
+// the calendar week (Sunday to Saturday, js/roast.js weekOf), the one the weeks bars and the roast use; offsetDays 7 = the week before
 function weekly(offsetDays = 0) {
-  const now = Date.now() - offsetDays * DAY;
-  const gs = S.games.filter(g => now - g.end * 1000 < 7 * DAY && now - g.end * 1000 >= 0);
+  const gs = weekGames(S.games, weekAt(weekOf(Date.now()).key, -Math.round(offsetDays / 7)).key);
   const bl = gs.reduce((s, g) => s + nBl(g), 0);
   const losses = gs.filter(g => S.cls[g.id].score === 0 && S.imported.has(g.id));
   const reviewed = losses.filter(g => S.reviews[g.id] && S.reviews[g.id].done).length;
@@ -698,7 +699,7 @@ function vToday() {
   const hhmm = t => new Date(t).toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit', hour12: false });
   if (!RULES || (!(lossRun >= 2) && tg.length < 3)) extra.push({ href: '#warmup', short: 'Warm-up before a game', g: 'mine', s: `${3} of your recent mistakes, then your game checklist.`, tagMin: 3, done: (dl.warm || 0) > tg.length });
   if (!RULES) extra.push({ href: '#import', short: 'Rated games', g: 'play', s: 'Play on Chess.com, then import them here.', count: tg.length ? `${tg.length} today` : '', gameMin: 20, done: false });
-  else extra.push({ href: '#import', short: breakUntil ? `Rated games: after ${hhmm(breakUntil)}` : mustLeft ? 'Rated games: after your must-dos' : lossLeft ? 'Rated games: after your last-loss review' : 'Rated games', g: 'play', s: lossRun >= 2 ? 'Two losses in a row: done for today.' : breakUntil ? `After your break, from ${hhmm(breakUntil)}. Train meanwhile.` : mustLeft ? `First your ${mustLeft} must-do${mustLeft > 1 ? 's' : ''}.` : lossLeft ? 'First review your last loss, while you remember it.' : 'Rapid on Chess.com (10 min or more), then import it.', count: `${tg.length}/3`, gameMin: 20, done: tg.length >= 3 || lossRun >= 2, wait: !!breakUntil || mustLeft > 0 || lossLeft });
+  else extra.push({ href: '#import', short: breakUntil ? `Rated games: after ${hhmm(breakUntil)}` : mustLeft ? 'Rated games: after your must-dos' : lossLeft ? 'Rated games: after your last-loss review' : 'Rated games', g: 'play', s: lossRun >= 2 ? 'Two losses in a row: done for today.' : breakUntil ? `After your break, from ${hhmm(breakUntil)}. Train meanwhile.` : mustLeft ? `First your ${mustLeft} must-do${mustLeft > 1 ? 's' : ''}.` : lossLeft ? 'First review your last loss, while you remember it.' : (isBlitz() ? 'Rapid or blitz on Chess.com (3 min or more), then import it.' : 'Rapid on Chess.com (10 min or more), then import it.'), count: `${tg.length}/3`, gameMin: 20, done: tg.length >= 3 || lossRun >= 2, wait: !!breakUntil || mustLeft > 0 || lossLeft });
   // must-dos finished today: a line in the Done box, with the minutes they asked for
   const mustDone = mustAll.filter(m => m.todo === 0).map(m => ({ short: m.label, g: 'mine', must: true, sub: [], prog: [], tagMin: m.x.task.target * m.mult * PL.paceOf(pace, m.kind) / 60, done: true, noact: true, mustDone: true }));
   const steps = [...blockRows, ...extra];
@@ -792,7 +793,7 @@ function villainRow(x) {
 function weeklyCard() {
   const a = weekly(0), b = weekly(7);
   return `<section class="card"><h2>This week</h2>
-  <div class="stat"><div><b>${a.perGame.toFixed(2)}</b>blunders a game<br>last week ${b.perGame.toFixed(2)}</div><div><b>${a.games}</b>rapid games<br>last week ${b.games}</div></div>
+  <div class="stat"><div><b>${a.perGame.toFixed(2)}</b>blunders a game<br>last week ${b.perGame.toFixed(2)}</div><div><b>${a.games}</b>${isBlitz() ? 'rapid and blitz games' : 'rapid games'}<br>last week ${b.games}</div></div>
   <div class="stat"><div><b>${a.losses ? `${a.reviewed}/${a.losses}` : '–'}</b>losses reviewed</div><div><b>${a.clean}</b>blunder-free games</div></div></section>`;
 }
 
@@ -6020,8 +6021,8 @@ function ratingCard() {
   if (elo.length < 2) return '';
   const lo = Math.min(...elo), hi = Math.max(...elo), W = 320, H = 84, now = elo[elo.length - 1], d30 = elo[0];
   const pts = elo.map((e, i) => `${(i / (elo.length - 1) * W).toFixed(1)},${(H - 6 - (e - lo) / Math.max(1, hi - lo) * (H - 14)).toFixed(1)}`).join(' ');
-  return `<section class="card ratecard"><div class="row" style="justify-content:space-between;align-items:baseline"><div><span class="big">${now}</span> <span class="soft">rapid</span></div><span class="tag ${now >= d30 ? 'win' : 'loss'}">${now >= d30 ? '+' : ''}${now - d30} in ${elo.length} games</span></div>
-    <svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" style="width:100%;height:90px;display:block;margin-top:6px" role="img" aria-label="Rapid rating over your last ${elo.length} games, from ${d30} to ${now}"><defs><linearGradient id="rg" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="var(--brand)" stop-opacity=".35"/><stop offset="1" stop-color="var(--brand)" stop-opacity="0"/></linearGradient></defs><polygon points="0,${H} ${pts} ${W},${H}" fill="url(#rg)"/><polyline points="${pts}" fill="none" stroke="var(--ok)" stroke-width="2.4" stroke-linejoin="round" vector-effect="non-scaling-stroke"/></svg>
+  return `<section class="card ratecard"><div class="row" style="justify-content:space-between;align-items:baseline"><div><span class="big">${now}</span> <span class="soft">${isBlitz() ? 'rapid and blitz' : 'rapid'}</span></div><span class="tag ${now >= d30 ? 'win' : 'loss'}">${now >= d30 ? '+' : ''}${now - d30} in ${elo.length} games</span></div>
+    <svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" style="width:100%;height:90px;display:block;margin-top:6px" role="img" aria-label="${isBlitz() ? 'Rapid and blitz' : 'Rapid'} rating over your last ${elo.length} games, from ${d30} to ${now}"><defs><linearGradient id="rg" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="var(--brand)" stop-opacity=".35"/><stop offset="1" stop-color="var(--brand)" stop-opacity="0"/></linearGradient></defs><polygon points="0,${H} ${pts} ${W},${H}" fill="url(#rg)"/><polyline points="${pts}" fill="none" stroke="var(--ok)" stroke-width="2.4" stroke-linejoin="round" vector-effect="non-scaling-stroke"/></svg>
     <p class="note" style="margin:4px 0 0">Low ${lo} · high ${hi}</p></section>`;
 }
 // blunders per game, week by week (Sunday to Saturday), for the last 8 weeks with games
@@ -6387,7 +6388,7 @@ function vImport() {
         finally { clearTimeout(t); }
       }
       bt.textContent = 'Check for new games'; bt.disabled = false; S.meta.lastFetch = Date.now(); saveMeta();
-      if (!text.trim()) { $('#prog').innerHTML = '<p class="msg">No rapid games this month yet.</p>'; return; }
+      if (!text.trim()) { $('#prog').innerHTML = `<p class="msg">${isBlitz() ? 'No rapid or blitz games this month yet.' : 'No rapid games this month yet.'}</p>`; return; }
       runImport(text);
     } catch (e) { bt.disabled = false; bt.textContent = 'Check for new games'; $('#prog').innerHTML = e.name === 'AbortError' ? '<p class="msg bad">Chess.com did not answer. Try again, or use a downloaded file.</p>' : `<p class="msg bad">Couldn't reach Chess.com: ${esc(e.message)}. Try again, or use a downloaded file.</p>`; }
   };
@@ -6545,7 +6546,7 @@ async function runImport2(text) {
       <div class="list">${dups.slice(0, 5).map(g => `<a class="item" href="#game-${g.rid}"><span><b>${esc(g.opp)}</b><br><small>${shortDate(g.end * 1000)} · open its review</small></span></a>`).join('')}</div>`;
     else if (S.queue.length) { prog.innerHTML = '<div id="qprog"></div>'; tickImport(); }
     else if (/https?:\/\//.test(text) && !/\[Event /.test(text)) prog.innerHTML = `<p class="msg bad">That's a link, not the game itself.</p><p>The app can't open Chess.com. In the Chess.com app, open the game, tap Share, choose PGN and copy it, then paste it here. Or send the link to Claude in your chat, and Claude can import it for you.</p>`;
-    else if (skipped) prog.innerHTML = `<p class="msg bad">No rapid games in this text.</p><p>Only your own games at 10 minutes or longer are imported; blitz and bullet are skipped.</p>`;
+    else if (skipped) prog.innerHTML = isBlitz() ? `<p class="msg bad">No rapid or blitz games in this text.</p><p>Only your own games at 3 minutes or longer are imported; bullet is skipped.</p>` : `<p class="msg bad">No rapid games in this text.</p><p>Only your own games at 10 minutes or longer are imported; blitz and bullet are skipped.</p>`;
     else prog.innerHTML = `<p class="msg bad">No game found in this text.</p><p>Paste the full PGN: it starts with lines like [Event "Live Chess"] followed by the moves.</p>`;
     return;
   }
