@@ -15,7 +15,7 @@ def board(ctx):
         for f in range(8):
             light = (r + f) % 2 == 0
             sky.fill(Path.rect(f * SQ, r * SQ, (f + 1) * SQ, (r + 1) * SQ),
-                     Mottle(Flat("sky_2" if light else "sky_0"), "gal_2" if light else "sky_1", scale=60.0, threshold=0.55,
+                     Mottle(Flat("sky_3" if light else "sky_0"), "gal_2" if light else "sky_1", scale=60.0, threshold=0.55,
                             strength=0.35, seed=r * 8 + f))
     rng = rng_for("stars")
     stars = c.layer("stars")

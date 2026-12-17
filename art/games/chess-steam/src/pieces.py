@@ -28,6 +28,7 @@ STEAM = Style(
     steps=4, soft=0.05,
     shine="gloss", shine_col={"brass": "brass_4", "cop": "cop_4", "iron": "iron_4"},
     extras=rivets,
+    outline={"b": "cop_4"},              # a bright copper edge: Black reads on the dark plates too
     sx=1.24,
 )
 

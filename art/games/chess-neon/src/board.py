@@ -1,4 +1,5 @@
-"""Neon's board: dark violet squares and a faint glowing grid between them (a synthwave floor)."""
+"""Neon's board: violet and near-black squares (far enough apart to read at a glance) and a faint
+glowing grid between them (a synthwave floor)."""
 from lib import asset
 from lib.paint import Flat, Path
 
@@ -15,7 +16,7 @@ def board(ctx):
     floor = c.layer("floor")
     for r in range(8):
         for f in range(8):
-            floor.fill(Path.rect(f * SQ, r * SQ, (f + 1) * SQ, (r + 1) * SQ), Flat("grid_1" if (r + f) % 2 == 0 else "grid_0"))
+            floor.fill(Path.rect(f * SQ, r * SQ, (f + 1) * SQ, (r + 1) * SQ), Flat("grid_2" if (r + f) % 2 == 0 else "grid_0"))
     halo = c.layer("halo")
     lines = [line(k * SQ, 0, k * SQ, 8 * SQ) for k in range(1, 8)] + [line(0, k * SQ, 8 * SQ, k * SQ) for k in range(1, 8)]
     for ln in lines:

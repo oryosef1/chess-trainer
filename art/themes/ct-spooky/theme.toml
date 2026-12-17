@@ -20,6 +20,7 @@ witch_3  = "#463661"
 ghost    = "#9dff9a"
 night_0  = "#120c1c"
 night_1  = "#22183a"
+night_2  = "#33255a"         # the light squares (readcheck)
 web      = "#d9d4e6"
 
 [materials]

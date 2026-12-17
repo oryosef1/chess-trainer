@@ -21,6 +21,7 @@ bas_0    = "#120d0c"
 bas_1    = "#1f1715"
 bas_2    = "#2f2421"
 bas_3    = "#43342f"
+bas_4    = "#5a463f"         # warm ash: the light squares' mottle (readcheck)
 
 [materials]
 obs   = ["obs_0", "obs_1", "obs_2", "obs_3", "obs_4"]

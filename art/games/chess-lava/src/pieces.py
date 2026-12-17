@@ -28,7 +28,8 @@ LAVA = Style(
     body={"w": ("magma", 0.3, 1.0), "b": ("obs", 0.0, 0.8)},
     accent={"w": ("magma", 0.5, 1.0), "b": ("magma", 0.2, 0.8)},
     shine="lacquer", shine_col={"obs": "obs_4", "magma": "magma_5"},
-    glow={"w": ("magma_2", 2.0, 7.0), "b": ("magma_1", 1.6, 5.0)},
+    glow={"w": ("magma_2", 2.0, 7.0), "b": ("magma_2", 1.4, 5.0)},
+    outline={"b": "magma_2"},            # obsidian edged in lava light: Black reads on both basalt squares
     texture=crust, extras=cracks,
     sx=1.22,
 )

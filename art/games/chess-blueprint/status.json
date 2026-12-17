@@ -72,7 +72,7 @@
     },
     "board": {
       "approved_fingerprint": null,
-      "fingerprint": "sha256:52529adf044a97feb459e920072c78f85e2738cfd56f5d73d7a458cc2dae3804",
+      "fingerprint": "sha256:977d0989e516ff9819346a7607ceda8a19d07e47f875c530243c667bc00be44f",
       "game_exemplar": false,
       "history": [
         [
@@ -82,6 +82,14 @@
         [
           "built",
           "2026-12-17T10:13:18Z"
+        ],
+        [
+          "built",
+          "2026-12-17T16:39:24Z"
+        ],
+        [
+          "built",
+          "2026-12-17T16:43:03Z"
         ]
       ],
       "inputs": {},

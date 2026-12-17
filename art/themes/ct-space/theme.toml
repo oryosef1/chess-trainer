@@ -21,6 +21,7 @@ star     = "#ffffff"
 sky_0    = "#070614"
 sky_1    = "#121032"
 sky_2    = "#1e1b4d"
+sky_3    = "#2a2668"         # the light squares: deep space, lighter than sky_0 at a glance (readcheck)
 
 [materials]
 moon = ["moon_0", "moon_1", "moon_2", "moon_3", "moon_4"]

@@ -538,6 +538,8 @@ body.roasting main{padding:0}
 .cm-chessboard.set-dark .markers .marker.mk-dot{fill:var(--dot-w);opacity:.32}.cm-chessboard.set-dark .markers .marker.mk-cap{stroke:var(--dot-w);opacity:.32}
 /* the look's own set takes the look's last-move tint */
 .cm-chessboard.set-own .markers .marker.mk-last{fill:var(--sq-last);opacity:1}
+/* Game Boy's yellow-green squares hide the default yellow tint: its darkest green instead (art/readcheck.py; a set skin's own tint still wins) */
+.cm-chessboard[data-set=gameboy] .markers .marker.mk-last{fill:#0f380f;opacity:.3}
 
 /* ---- the Look card in Settings and the one-time picker ---- */
 /* ---- Board and pieces: the gallery of sets (3 across on a phone, more on a computer), Classic's four board colours under it ---- */
