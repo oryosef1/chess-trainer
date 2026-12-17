@@ -133,6 +133,15 @@ Lessons and Hebrew (fixes lane B):
     node --test tests/facts.test.mjs                                        # the coach and the lessons tell material and pieces as the board has them (content review 2026-12-17)
     node tools/make_facts_fixture.mjs ~/Downloads/chess-trainer-backup-2026-12-15.json   # rebuilds tests/fixtures/facts.json (the review's examples from the backup)
     node tools/explain_diff.mjs --a-code <ref> --a-seeds <ref> [--bc] [--all]  # what the coach (and with --bc drill A and its lesson) says before and after a change, on every seed event: texts that turn into "beyond what you can see", change a material claim or use the amount words
+    node tools/acc_calibrate.mjs --fetch --cache DIR      # chess.com's accuracies for Or's and Bini's games (cached; plain User-Agent, one request at a time)
+    node tools/acc_calibrate.mjs --shard 0/4 --cache DIR  # ... to 3/4, niced in the background: Stockfish for the games not in the backup or the seeds
+    node tools/acc_eval.mjs --cache DIR [--fixture 15]    # accuracy formulas x objective tests (who won, 189939130130, one player's spread, chess.com); rebuilds tests/fixtures/acc-games.json
+    node tools/quick_labels.mjs [--redo] [--apply]        # strict Brilliant and Great: the quick search for the seeds (tools/quicklib.mjs, cached), counts, every Brilliant
+
+The seeds' labels: run `repair_pv.mjs --apply` (longer lines), then `reclassify_seeds.mjs` (`--thr <cache>` when his threats were searched
+again; without it the seeds keep their `g.thr`), then `quick_labels.mjs --apply`. Each of them
+fills the quick search (`ev.q`, tools/quicklib.mjs: the app's own lite engine, one thread, a cleared hash, depth 4) before it stamps the labels,
+so any one of them alone leaves no Brilliant or Great waiting; `quick_labels.mjs --redo --apply` searches every stored `q` again.
 
 How much material a line wins is said by one helper, `js/trade.js`: a trade is named by its pieces ("a bishop for a pawn", "the exchange (a rook for a knight)", "an even trade"), a clean win too ("a rook", "a rook and a pawn"; a lone knight or bishop is "a piece"), never told as a bare net count, and the piece your own move took counts. A loss he can see at once counts even when the engine line gives the material back later (`visibleLoss` in js/explain.js: the end of the capture sequence, confirmed by the evaluation, not won back by force). "Better" and "worse" in the coach are the absolute bands of `stands()` in js/explain.js. Hebrew: `js/i18n-he-facts.js`.
 

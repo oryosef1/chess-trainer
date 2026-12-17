@@ -10,7 +10,7 @@ def ribs(c, body, parts, outline, color, rng):
     if color != "w":
         return
     for p, role, form in parts:
-        if role == "accent" or form not in ("turn", "dome"):
+        if role == "accent" or form not in ("turn", "dome", "ball"):
             continue
         x0, y0, x1, y1 = p.bounds
         w = x1 - x0

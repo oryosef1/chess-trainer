@@ -1,10 +1,12 @@
-"""Cyber's board: a dark circuit board, two greens, traces running square to square with pads."""
+"""Cyber's board: a dark circuit board, two greens, faint traces running square to square with pads
+(etched into the board, never bright enough to read as a move arrow)."""
 from lib import asset
 from lib.paint import Flat, Path
 
 from _chess import rng_for, ribbon
 
 SQ = 128
+TRACE = 0.22                 # a trace's opacity (its pads a little more)
 
 
 @asset("board")
@@ -26,10 +28,10 @@ def board(ctx):
             pts.append((x, y))
         for a, b in zip(pts, pts[1:]):
             seg = Path.smooth([a, ((a[0] + b[0]) / 2, (a[1] + b[1]) / 2), b], closed=False)
-            band = ribbon(seg, 3.0)
+            band = ribbon(seg, 2.6)
             if band is not None:
-                pcb.fill(band, Flat("trace"), 0.55)
+                pcb.fill(band, Flat("trace"), TRACE)
         for p in (pts[0], pts[-1]):
-            pcb.fill(Path.ellipse(p, 6, 6), Flat("trace"), 0.7)
+            pcb.fill(Path.ellipse(p, 5, 5), Flat("trace"), TRACE * 1.3)
             pcb.fill(Path.ellipse(p, 2.4, 2.4), Flat("pcb_0"))
     return c

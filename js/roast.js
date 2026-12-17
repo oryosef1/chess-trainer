@@ -47,10 +47,11 @@ export function startOf(g) {
 export const scoreOf = (g, cls) => (cls && cls[g.id] ? cls[g.id].score : resultScore(g.result));
 export const resultFact = (g, score) => (lostOnTime(g, score) ? 'f.lostTime' : score === 1 ? 'f.won' : score === 0.5 ? 'f.drawn' : 'f.lost');
 
-// Labels of every move of a game, made once per game (about 15-50 ms) and kept; a deeper check of the game (more entries with d) makes them again.
+// Labels of every move of a game, made once per game (about 15-50 ms) and kept; a deeper check of the game (more entries with d) or a quick search
+// for a Brilliant or Great (more entries with q, js/review.js) makes them again.
 // Stored with the game as a code string (labm: one character per ply), so opening the roast labels only the games that have none.
 const LCACHE = new WeakMap();
-const sigOf = g => g.ev.length + ':' + g.ev.reduce((n, e) => n + (e && e.d ? 1 : 0), 0);
+const sigOf = g => g.ev.length + ':' + g.ev.reduce((n, e) => n + (e && e.d ? 1 : 0), 0) + ':' + g.ev.reduce((n, e) => n + (e && e.q ? 1 : 0), 0);
 export function labelsOf(g, book = null) {
   const c = LCACHE.get(g); if (c && c.sig === sigOf(g)) return c.L;
   const L = labelGame(g, { book }); LCACHE.set(g, { L, sig: sigOf(g) }); return L;

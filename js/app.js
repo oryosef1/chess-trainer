@@ -3,7 +3,7 @@ import { Board, restyleBoards, setsReady, setList, flipHook } from './board.js';
 import * as store from './store.js';
 import * as engine from './engine.js';
 import * as TB from './tb.js';
-import { labelCounts, labelGame, labelMove, accuracy, makeBook, LABV, OWN_BAD, TABLE, LABEL_SYM, LABEL_COLOR, keyMoments, reviewState, graphPoints, evShow, priceOfD5, openingName, LABELS, keyOrder, fixMoments, lostMiss, mistakePlies } from './review.js';
+import { labelCounts, labelGame, labelMove, accuracy, keyMovesFound, quickPlies, QUICK_DEPTH, makeBook, LABV, OWN_BAD, TABLE, LABEL_SYM, LABEL_COLOR, keyMoments, reviewState, graphPoints, evShow, priceOfD5, openingName, LABELS, keyOrder, fixMoments, lostMiss, mistakePlies } from './review.js';
 import { monthUrls, pickNew, keyIndex, addKey, findSame, seedFresh, analyseQuick, due as syncDue, relabelInChunks, splitSaved, exportable, savePendingGame } from './sync.js';
 import { T as RT, LABEL_EN } from './reviewtext.js';
 import { weekOf, weekAt, argOfKey, keyOfArg, weekGames, roastWeek, weekRows, labelsOf, labelsReady, compactLabels, primeLabels, dateText, MIN_GAMES, MOTIF, pickMotif } from './roast.js';
@@ -35,7 +35,7 @@ window.__appStarted = true;
 // step-by-step lessons go right after the Fundamentals, so they come up early
 { const at = LESSONS.findIndex(L => L.track !== 'Fundamentals'); LESSONS.splice(at < 0 ? LESSONS.length : at, 0, ...COURSES.map(c => ({ ...c, kind: 'course', idea: [c.intro] })), { id: 'bcheck', track: T.lessonTrack, name: T.lesson, kind: 'course', idea: [T.lessonIdea], steps: [], practice: 'bcdrill', build: true }, { id: 'histhreats', track: TT.lessonTrack, name: TT.lesson, kind: 'course', idea: [TT.lessonIdea], steps: [], practice: 'thrdrill', build: true, calc: true }, { id: 'swap', track: ST.lessonTrack, name: ST.lesson, kind: 'course', idea: [ST.idea1a], steps: [], practice: 'swapdrill', build: true, calc: true }, { id: 'finish', track: CT.lessonTrack, name: CT.lesson, kind: 'course', idea: [CT.idea1a], steps: [], practice: 'pundrill', build: true, calc: true, concept: 'simplify' }); }
 import { migratePrefs, needsPicker, LOOKS, LOOK_IDS, fontHref, bootBg, logLook, resolveSet, classicBoard, LOOK_SET, SKINS, skinOf, skinFontHref } from './looks.js';
-import { initI18n, setLang, getLang, setNames } from './i18n.js';
+import { initI18n, setLang, getLang, setNames, trNow } from './i18n.js';
 import * as motion from './motion.js';
 import { rankOf, rankAt, nextRankLevel, RANK_IDS, rankImg } from './rank.js';
 import { CUES, SOUND_CHOICES, packFor, cueFile } from './sounds.js';
@@ -345,7 +345,7 @@ async function loadBackupMemory(data) {
   if (!SEEDS[USER]) S.seedCount = 0;
   pruneDeck(); await ensureConvOk(); refMig(); // (the owner rule needs drill D's file)
   syncKick(); // (only with ?sync)
-  repairKick(); // (only with ?repair)
+  repairKick(); quickKick(); // (only with ?repair; ?quick)
   window.__backupLoaded = { games: all.games.length, deck: all.deck.length, reviews: all.reviews.length, at: Date.now() }; // for the e2e tests
 }
 // First visit by someone new: ask for their Chess.com username, so imports pick their side of each game.
@@ -448,6 +448,46 @@ async function deepCheck(g, onStep = null, sid = null, { save = null, stale = nu
   if (!dv || dv.kind !== engine.kind() || Date.now() - dv.at > 7 * DAY) noteDevice();
   return k;
 }
+// The quick search of the labels (js/review.js QUICK_DEPTH; js/engine.js quickMove, an engine of its own: the main engine's hash is never
+// touched): every move whose Brilliant or Great waits on it gets ev.q, the move the quick search chooses there. A position whose search fails
+// is skipped for this session (QK.bad, logged) and the rest go on. -> { k: positions searched, failed }, or null when stopped (`stale`).
+async function quickCheck(g, { stale = null } = {}) {
+  const ps = quickPlies(labelGame(g)), fens = fensOf(g); let k = 0, failed = 0;
+  for (const i of ps) {
+    if (stale && stale()) return null;
+    const key = g.id + ':' + i; if (QK.bad.has(key) || !g.ev[i]) continue;
+    try { g.ev[i].q = await engine.quickMove(fens[i], QUICK_DEPTH); k++; }
+    catch (e) { QK.bad.add(key); failed++; console.warn('quick search failed', key, e && e.message); }
+  }
+  return { k, failed };
+}
+// The games whose labels wait on the quick search (QK.todo, ids; g.qp is stored with a game while any of its moves waits): one game at a time
+// in the background, after a game being analysed and the repair; each game is saved with its labels as soon as it has a new result, so the
+// lists' counts change only then. A failed position is skipped; after 5 games in a row with nothing but failures the job stops until the next
+// start (the quick engine does not work here). Started at load, when the app comes back and after the one-time relabelling.
+const QK = { todo: new Set(), running: null, bad: new Set() };
+const quickOn = () => store.storageMode() === 'db' || /[?&]quick\b/.test(location.search);
+function quickKick() {
+  if (!quickOn() || QK.running || S.loadError || !QK.todo.size) return QK.running;
+  return QK.running = (async () => {
+    let changed = 0, dead = 0;
+    try {
+      for (const id of [...QK.todo]) {
+        while (S.sync.running || RP.running) await (S.sync.running || RP.running); // a game being analysed and the repair go first
+        await idleTick();
+        const g = S.byId[id]; if (!g) { QK.todo.delete(id); continue; }
+        const r = await quickCheck(g, { stale: () => S.byId[id] !== g });
+        if (!r) continue;
+        if (r.k) { setLabels(g); store.put('games', g.id, gameDoc(g)).catch(() => {}); changed++; dead = 0; }
+        else if (r.failed) { if (++dead >= 5) break; }
+        if (!quickPlies(labelsOf(g)).some(p => !QK.bad.has(g.id + ':' + p))) QK.todo.delete(id); // what is left failed: tried again at the next start
+      }
+    } finally {
+      QK.running = null;
+      if (changed && ['today', 'games', 'me', 'progress'].includes(location.hash.slice(1) || 'today')) routeIdle();
+    }
+  })();
+}
 // Labels (js/review.js): the counts per label, cached in S.labels[id] and stored with the game (lab, labv) so a start does not label every game again.
 // The cached counts are made without the book (the book only splits Best from Book); the review makes the full labels itself.
 // `lazy`: the label counts are not made now but later (relabelLater); until then they are all zero.
@@ -455,6 +495,7 @@ async function deepCheck(g, onStep = null, sid = null, { save = null, stale = nu
 // while it belongs to the counts it was made with (a game labelled again elsewhere drops it from the stored document).
 function setLabels(g) {
   const L = labelsOf(g); S.labels[g.id] = labelCounts(g, { labels: L }); S.labm[g.id] = { c: compactLabels(L), counts: S.labels[g.id] };
+  if (quickPlies(L).length) { g.qp = 1; QK.todo.add(g.id); } else { delete g.qp; QK.todo.delete(g.id); } // labels that wait on the quick search
 }
 const labmOk = g => { const m = S.labm[g.id], l = S.labels[g.id]; return !!m && m.counts === l && !(l && l.lazy); };
 function addGame(g, cls, { lazy = false } = {}) {
@@ -462,7 +503,7 @@ function addGame(g, cls, { lazy = false } = {}) {
   Object.defineProperty(g, 'rid', { value: rid, enumerable: false, configurable: true });
   if (cls && g.cls) delete g.cls;
   S.games.push(g); S.byId[g.id] = g; S.byRid[rid] = g; S.cls[g.id] = cls || classifyGame(g);
-  if (g.lab && g.labv === LABV) { S.labels[g.id] = g.lab; if (typeof g.labm === 'string') S.labm[g.id] = { c: g.labm, counts: g.lab }; }
+  if (g.lab && g.labv === LABV) { S.labels[g.id] = g.lab; if (typeof g.labm === 'string') S.labm[g.id] = { c: g.labm, counts: g.lab }; if (g.qp) QK.todo.add(g.id); }
   else if (lazy) { S.labels[g.id] = { ...Object.fromEntries([...LABELS, 'blunders'].map(k => [k, 0])), opp: Object.fromEntries([...LABELS, 'blunders'].map(k => [k, 0])) }; Object.defineProperty(S.labels[g.id], 'lazy', { value: true }); }
   else setLabels(g);
   delete g.lab; delete g.labv; delete g.labm;
@@ -473,7 +514,7 @@ function relabelLater(list) {
   relabelInChunks(list, g => {
     const l = S.labels[g.id]; if (S.byId[g.id] !== g || !l || !l.lazy) return;
     setLabels(g); store.put('games', g.id, gameDoc(g)).catch(() => {});
-  }, { onDone: () => { if (list.length && ['today', 'games', 'me', 'progress'].includes(location.hash.slice(1) || 'today')) routeIdle(); } });
+  }, { onDone: () => { if (list.length && ['today', 'games', 'me', 'progress'].includes(location.hash.slice(1) || 'today')) routeIdle(); quickKick(); } });
 }
 // The one-time repair of the games analysed before lines of 6+ plies (js/pv.js, ANAV 1): in a stored game, a first line that the search
 // cut short (a bound line, 1-2 plies) is extended from where it ends; its moves and evaluation stay, so only what reads the line changes
@@ -512,7 +553,8 @@ function repairKick() {
   })();
 }
 // The stored document of a game: the game, its classification and its label counts.
-const gameDoc = g => ({ ...g, cls: S.cls[g.id], clsv: S.clsStale.has(g.id) ? 0 : CLSV, lab: S.labels[g.id], labv: LABV, ...(labmOk(g) ? { labm: S.labm[g.id].c } : {}) }); // (a classification waiting for clsLater is stored as stale)
+// Counts not made yet (lazy) are stored without the version, so they are made at the next start (and g.qp with them).
+const gameDoc = g => ({ ...g, cls: S.cls[g.id], clsv: S.clsStale.has(g.id) ? 0 : CLSV, lab: S.labels[g.id], labv: S.labels[g.id] && !S.labels[g.id].lazy ? LABV : 0, ...(labmOk(g) ? { labm: S.labm[g.id].c } : {}) }); // (a classification waiting for clsLater is stored as stale)
 // Games whose classification is older than CLSV, or that just took the seed's threat searches: classified again one game per idle slice after the
 // first screen (about 17 ms a game on a computer, 70 ms at a quarter of the speed), and stored. Until then they show what they had. Then the pools
 // (S.thrVer) and the list screens are drawn again.
@@ -1265,7 +1307,7 @@ function vGame(rid, plyArg) {
     mode = 'sum'; lineOn = false; retry = null; fix = null;
     if (rvRO) { rvRO.disconnect(); rvRO = null; }
     if (board) { board.destroy(); board = null; }
-    const ct = labelCounts(g, { labels: LB }), ac = accuracy(g, { labels: LB }), open = openingName(g, S.openings);
+    const ct = labelCounts(g, { labels: LB }), ac = accuracy(g, { labels: LB }), open = openingName(g, S.openings), om = keyMovesFound(g, LB);
     const accN = x => x == null ? '–' : x.toFixed(1);
     const blLine = c0 => { const n = nBl(g), b = c0.blunder, m = LB.filter(e => e.color === me && e.label === 'miss' && e.loss >= 20).length; return !n ? 'No blunders.' : n === b ? `Blunders: ${n}.` : RT.blSplit(n, b, m); };
     // key moments: the 3 biggest drops first, then the rest in move order; a Miss in a game already lost is left out (and counted in a note)
@@ -1285,9 +1327,10 @@ function vGame(rid, plyArg) {
       <section id="rv-summary" class="rvsum">
         <p class="rvopen">${open ? `<span data-notr>${esc(open)}</span>` : ''}${g.url ? ` <a href="${esc(g.url)}" target="_blank" rel="noopener">${esc(RT.chesscom)}</a>` : ''}</p>
         ${priceHtml()}
-        <details class="rvfold" id="rv-fold"><summary><span>${esc(RT.accuracy)}</span> <b>${accN(ac.me)}</b> · <span>${esc(RT.foldBl(nBl(g)))}</span>${ct.mistake ? ` · <span>${esc(RT.foldMi(ct.mistake))}</span>` : ''} <span class="rvfm"><span>${esc(RT.more)}</span> <span class="rvfa" aria-hidden="true">▾</span></span></summary>
+        <details class="rvfold" id="rv-fold"><summary><span>${esc(RT.accuracy)}</span> <b>${accN(ac.me)}</b>${om.of ? ` · <span id="rv-onlyf">${esc(RT.onlyMoves(om.found, om.of))}</span>` : ''} · <span>${esc(RT.foldBl(nBl(g)))}</span>${ct.mistake ? ` · <span>${esc(RT.foldMi(ct.mistake))}</span>` : ''} <span class="rvfm"><span>${esc(RT.more)}</span> <span class="rvfa" aria-hidden="true">▾</span></span></summary>
         <div class="rvacc"><div><b data-count="acc-me-${g.id}">${accN(ac.me)}</b><small>${esc(RT.you)}</small></div><div><b data-count="acc-opp-${g.id}">${accN(ac.opp)}</b><small>${esc(RT.him)}</small></div></div>
-        <p class="note rvaccn"><span>${esc(RT.accuracy)}</span>. <span>${esc(RT.accuracyHelp)}</span></p>
+        <p class="rvaccq"><button type="button" class="rvq" id="rv-q" aria-expanded="false" aria-controls="rv-qn" aria-label="${esc(trNow(RT.accQ))}">?</button></p>
+        <p class="note rvaccn" id="rv-qn" hidden><span>${esc(RT.accuracyHelp)}</span></p>
         <table id="rv-table" class="rvtab"><thead><tr><th></th><th>${esc(RT.you)}</th><th>${esc(RT.him)}</th></tr></thead><tbody>${TABLE.map(l => `<tr><td><span class="rvl">${lbIcon(l)} <span>${esc(LABEL_EN[l])}</span></span></td><td>${cell(l, 'me')}</td><td>${cell(l, 'opp')}</td></tr>`).join('')}</tbody></table>
         <p class="soft" id="rv-bl">${blLine(ct)}</p></details>
         <div id="rv-graph" class="rvgraph" role="img" aria-label="White's winning chances"></div><p class="note">${esc(RT.graphHint)}</p>
@@ -1301,6 +1344,7 @@ function vGame(rid, plyArg) {
       <div class="actions">${fixOn ? `<button type="button" id="rv-fix">${esc(RT.fixMine(nFix))}</button><button type="button" class="alt" id="rv-start">${esc(RT.startReview)}</button>`
         : `<button type="button" id="rv-start">${esc(RT.startReview)}</button>${first ? `<button type="button" class="alt" id="rv-mine">${esc(RT.yourMistakes)}</button>` : ''}`}</div>`;
     setDeep(deepMsg); paintGraph(); hookGraph();
+    $('#rv-q').onclick = () => { const n = $('#rv-qn'), b = $('#rv-q'); n.hidden = !n.hidden; b.setAttribute('aria-expanded', String(!n.hidden)); };
     $('#rv-start').onclick = () => renderStep(1);
     if ($('#rv-fix')) $('#rv-fix').onclick = startFix;
     if ($('#rv-mine')) $('#rv-mine').onclick = () => renderStep(first.ply + 1);
@@ -1613,8 +1657,31 @@ function vGame(rid, plyArg) {
     relabel();
     if (resume != null) renderStep(resume); else renderSummary();
   });
+  // a Brilliant or Great that waits on the quick search (js/review.js QUICK_DEPTH): searched now, after the deeper check (it may change the
+  // lines). Until it answers the move shows as Best; when a label changes, the screen is drawn again in place (the fold, the note and the
+  // scroll kept), and the game is saved with its new counts at the same moment.
+  const quickNeeded = () => quickPlies(labelGame(g)).length > 0;
+  const quickNow = () => {
+    if (!quickNeeded()) return;
+    const before = compactLabels(LB);
+    quickCheck(g, { stale: () => sid !== SID }).then(r => {
+      if (!r || !r.k) return;
+      setLabels(g); store.put('games', id, gameDoc(g)).catch(() => {});
+      if (sid !== SID || mode === 'load') return;
+      relabel(); if (compactLabels(LB) === before) return;
+      if (mode === 'sum') summaryInPlace(); else if (mode === 'step' && !retry && !lineOn) decorate();
+    });
+  };
+  function summaryInPlace() {
+    const f = $('#rv-fold'), n = $('#rv-qn'), keep = { open: !!(f && f.open), note: !!(n && !n.hidden), y: window.scrollY };
+    renderSummary();
+    if (keep.open && $('#rv-fold')) $('#rv-fold').open = true;
+    if (keep.note && $('#rv-qn')) { $('#rv-qn').hidden = false; $('#rv-q').setAttribute('aria-expanded', 'true'); }
+    window.scrollTo(0, keep.y);
+  }
   // games analyzed before the deeper check: check their key moments now, while you look
-  if (recheckPlies(g).length || fens.some((f, i) => g.ev[i] && !g.ev[i].tb && TB.pieces(f) <= 7)) {
+  if (!(recheckPlies(g).length || fens.some((f, i) => g.ev[i] && !g.ev[i].tb && TB.pieces(f) <= 7))) quickNow();
+  else {
     deepPend = new Set(recheckPlies(g));
     const unhold = () => { if (!deepPend) return; deepPend = null; if (sid === SID && mode === 'step' && !retry && !lineOn) renderCoach(); }; // the check stopped: say what the quick evals say
     engine.start().then(() => deepCheck(g, (k, n) => setDeep(n ? `Double-checking the key moments deeper (${k} of ${n})…` : 'Checking the endgame with the tablebase…'), sid)).then(n => {
@@ -1622,12 +1689,13 @@ function vGame(rid, plyArg) {
       deepPend = null;
       const before = c.events.map(e => e.ply + e.sev).join();
       c = S.cls[id] = classifyGame(g);
-      S.labels[id] = labelCounts(g); store.put('games', id, gameDoc(g)).catch(() => {});
+      setLabels(g); store.put('games', id, gameDoc(g)).catch(() => {}); // (setLabels: a move that now waits on the quick search marks the game, g.qp)
       if (g.thr && before !== c.events.map(e => e.ply + e.sev).join()) { delete g.thr.k; delete g.thr.done; if (thrAuto()) thrCatchUp(); } // new key moments: their threats are searched too
       setDeep(before === c.events.map(e => e.ply + e.sev).join() ? 'Double-checked deeper: the key moments hold.' : 'Double-checked deeper: the key moments were corrected.');
       if (mode === 'load') return;
       relabel(); checkDone(); // the labels may have changed: reviewed is checked against the new ones
       if (mode === 'sum') renderSummary(); else if (mode === 'step' && !retry && !lineOn) decorate();
+      quickNow();
     }).catch(() => { setDeep(''); unhold(); });
   }
 }
@@ -4385,6 +4453,11 @@ async function sparVerdict(sess, round, rec, why, more) {
     return;
   } $('#prompt').textContent = ''; $('#msg').className = 'msg'; $('#msg').textContent = SPT.checking;
   let v = SP.verdict(rec, bookNow());
+  // a Brilliant or Great of his waits on the quick search (js/review.js QUICK_DEPTH): a few short searches, then the verdict again
+  const qs = v.labels.filter(e => e.quick && e.color === color);
+  for (const e of qs) { const x = rec.plies[e.i]; try { x.ev = { ...x.ev, q: await engine.quickMove(x.fen, QUICK_DEPTH) }; } catch (err) { /* this one stays Best */ } }
+  if (sid !== SID) return;
+  if (qs.length) v = SP.verdict(rec, bookNow());
   const checked = new Set();
   for (let k = 0; k < 2; k++) {
     const cand = v.mistakes.filter(e => !checked.has(e.i)).sort((a, b) => b.loss - a.loss)[0]; if (!cand) break;
@@ -6195,7 +6268,7 @@ function anaBoard(root, { start, startLast = null, color = 'w', back = 'train', 
     }
   }
   let showAll = false;
-  const cache = {}, done = {}; // the search of each position (a promise), and its result
+  const cache = {}, done = {}, quickOf = {}; // the search of each position (a promise), its result, and the quick search's move there (labels)
   loadOpenings(); // the book for the Book label: loaded in a moment; a move labelled before that is not Book
   if (!own && rvRO) { rvRO.disconnect(); rvRO = null; }
   root.innerHTML = `${topbar('Analysis board', { sub: 'Move pieces for both sides', close: back })}
@@ -6268,8 +6341,14 @@ function anaBoard(root, { start, startLast = null, color = 'w', back = 'train', 
       const pl = k >= 2 ? await labelAt(k - 1) : null;
       const before = await search(prev.fen), over = new Chess(h.fen).isGameOver(), after = over ? null : await search(h.fen);
       if (!alive() || line[k] !== h || line[k - 1] !== prev || !before.l.length || (after && !after.l.length)) return null;
-      const r = labelMove({ fen: prev.fen, fenAfter: h.fen, uci: h.uci, ev: before, evNext: after, ply: k - 1, book: bookNow(), greatOK: true,
-        prevLoss: pl ? pl.loss : null, prevCapTo: k >= 2 && line[k - 1].san && line[k - 1].san.includes('x') ? line[k - 1].uci.slice(2, 4) : null });
+      const args = { fen: prev.fen, fenAfter: h.fen, uci: h.uci, ev: before, evNext: after, ply: k - 1, book: bookNow(), greatOK: true,
+        prevLoss: pl ? pl.loss : null, prevCapTo: k >= 2 && line[k - 1].san && line[k - 1].san.includes('x') ? line[k - 1].uci.slice(2, 4) : null,
+        prevFens: [line[k - 2] && line[k - 2].fen, line[k - 3] && line[k - 3].fen] };
+      let r = labelMove(args);
+      if (r && r.quick) { // a Brilliant or Great waits on the quick search (js/review.js QUICK_DEPTH): its move is kept beside the cached search
+        try { const q = quickOf[prev.fen] || (quickOf[prev.fen] = await engine.quickMove(prev.fen, QUICK_DEPTH)); r = labelMove({ ...args, ev: { ...before, q } }); } catch (e) { /* stays Best */ }
+        if (!alive() || line[k] !== h) return null;
+      }
       if (!r) return null;
       h.lab = { ...r, before, after, best: before.l[0].pv[0] };
       return h.lab;
@@ -7730,7 +7809,9 @@ async function analyseGame(g) {
   const ok = await analyseQuick(g, { stale, search: engine.search, budget: engine.budget, save: savePending, progress: (k, n) => setProg(g, 0.6 * k / n, { move: Math.ceil(k / 2), of: Math.ceil((n - 1) / 2) }) });
   if (!ok) return false;
   const r = await deepCheck(g, (k, n) => setProg(g, 0.6 + 0.4 * (n ? k / n : 0), n ? { key: k, of: n } : { tb: 1 }), null, { save: savePending, stale });
-  return r >= 0;
+  if (r < 0) return false;
+  await quickCheck(g, { stale }); // a label that still waits (stopped here, or a failed search) is done by quickKick later
+  return true;
 }
 function pumpQueue() {
   const Y = S.sync;
@@ -7758,7 +7839,7 @@ function pumpQueue() {
     } catch (e) { Y.err = e.message || String(e); Y.errAt = Date.now(); }
     finally {
       Y.running = null; Y.cur = null; Y.line = null;
-      if (any) { caroCheckGames(); surpriseScan(); }
+      if (any) { caroCheckGames(); surpriseScan(); quickKick(); }
       refreshPill();
       if (any && ['today', 'games'].includes(location.hash.slice(1) || 'today')) routeIdle(); // the list and Today show the new game
     }
@@ -7770,7 +7851,7 @@ function syncKick() {
   pumpQueue();
   fetchNew().then(() => pumpQueue()).catch(() => {}).finally(() => { if (!S.roast.sync) { S.roast.sync = true; roastCheck(); } }); // the roast waits for the first fetch and its analysis
 }
-document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') { syncKick(); repairKick(); } });
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') { syncKick(); repairKick(); quickKick(); } });
 
 // The Import screen's own view of the queue: the games waiting, a bar, and what the engine is doing.
 function tickImport() {
@@ -7924,7 +8005,7 @@ window.addEventListener('unhandledrejection', e => showError((e.reason && (e.rea
     if (a && a.getAttribute('href') === location.hash) { e.preventDefault(); route(); window.scrollTo(0, 0); }
   });
   route();
-  if (store.storageMode() === 'db') { syncKick(); repairKick(); } // (memory mode starts them after a backup is loaded, see loadBackupMemory)
+  if (store.storageMode() === 'db') { syncKick(); repairKick(); quickKick(); } // (memory mode starts them after a backup is loaded, see loadBackupMemory)
   if (thrAuto()) setTimeout(thrCatchUp, 4000); // the threat searches his games still lack, after the first screen
   // not signed in (the dev mode, or a real visitor without an account): said for 5 s, then gone, so it never sits on the buttons of a session
   if (store.storageMode() !== 'db') { const el = statusLine(), t = String(Date.now()); el.className = 'savestate bad'; el.textContent = 'Not signed in: nothing is saved.'; el.dataset.t = t; setTimeout(() => { if (el.dataset.t === t) el.textContent = ''; }, 5000); }

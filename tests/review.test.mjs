@@ -14,16 +14,17 @@ const BACKUP = process.env.CT_BACKUP && existsSync(process.env.CT_BACKUP) ? proc
 // centipawns (white's view) for a white win% (the inverse of winW)
 const cp = w => w <= 0 ? -1000 : w >= 100 ? 1000 : Math.round(2 / 0.00368208 * Math.atanh((w - 50) / 50) * 1e6) / 1e6;
 // A game from `san` with white's win% at every position (wps[i] before ply i; null = the game ended, as the app stores it).
-// best[i]: the engine's move at ply i when it is not the played one (uci). second[i]: white win% of a second line there.
-function mk({ san, wps, color = 'w', startFen, best = {}, second = {} }) {
+// best[i]: the engine's move at ply i when it is not the played one (uci). second[i]: white win% of a second line there. pv[i]: the first line's
+// moves at position i (default: its best move). q[i]: the quick search's move at position i (js/review.js QUICK_DEPTH).
+function mk({ san, wps, color = 'w', startFen, best = {}, second = {}, pv = {}, q = {} }) {
   const c = new Chess(startFen), uci = [];
   for (const s of san) { const m = c.move(s); uci.push(m.from + m.to + (m.promotion || '')); }
   const ev = wps.map((w, i) => {
     if (w === null) return null;
-    const b = best[i] || uci[i];
-    const l = [{ t: 'c', v: cp(w), pv: [b] }];
+    const b = best[i] || uci[i] || (pv[i] && pv[i][0]);
+    const l = [{ t: 'c', v: cp(w), pv: pv[i] || [b] }];
     if (second[i] != null) l.push({ t: 'c', v: cp(second[i]), pv: ['h2h3'] });
-    return { b, l };
+    return { b, l, ...(q[i] ? { q: q[i] } : {}) };
   });
   return { id: 'x', startFen, color, san, uci, clk: [], tc: '600', result: 'loss', ev };
 }
@@ -102,44 +103,56 @@ test('Miss: only after the opponent lost 10 or more, and with a loss of 10 or mo
   assert.equal(labelCounts(g).blunders, 0);
 });
 
-test('Great: Or only, 2 lines with a gap of 15, best, and never a recapture', () => {
-  const g = (o = {}) => mk({ san: ['e4'], wps: [60, 60], second: { 0: 40 }, ...o });
+test('Great: Or only, 2 lines with a gap of 20, the engine move, not a check, a winning capture or a recapture', () => {
+  const g = (o = {}) => mk({ san: ['e4'], wps: [60, 60], second: { 0: 39.9 }, pv: { 1: ['e7e5', 'g1f3', 'b8c6'] }, ...o });
   assert.equal(label(g())[0], 'great');
+  // the line after it is 1 ply: it could still be a Brilliant, so it stays Best and waits for a longer line
+  const short = labelGame(g({ pv: { 1: ['e7e5'] } }))[0];
+  assert.equal(short.label, 'best'); assert.equal(short.retry, 'line');
+  assert.equal(label(g({ q: { 0: 'e2e4' } }))[0], 'great'); // the quick search plays it too: no matter for a Great
+  assert.equal(labelGame(g())[0].quick, undefined); // and a Great never waits on it
   assert.equal(label(g({ second: { 0: 46 } }))[0], 'best'); // the second line is only 14 worse
-  assert.equal(label(g({ second: { 0: 44.9 } }))[0], 'great'); // 15 is enough
+  assert.equal(label(g({ second: { 0: 40.1 } }))[0], 'best'); // 19.9 is not enough
   assert.equal(label(g({ second: {} }))[0], 'best'); // one line
   assert.equal(label(g({ wps: [96, 96] }))[0], 'best'); // already above 95
   assert.equal(label(g({ color: 'b' }))[0], 'best'); // his move: never Great
   assert.equal(label(g({ wps: [60, 59.5] }))[0], 'great'); // the engine's move with a loss under 2
   assert.equal(label(g({ wps: [60, 57.5] }))[0], 'best'); // the engine's move, but a loss of 2.5: Best, not Great
-  assert.equal(label(g({ wps: [60, 59.2], best: { 0: 'd2d4' } }))[0], 'great'); // not the engine's move but a loss under 1 counts as best
+  assert.equal(label(g({ wps: [60, 59.2], best: { 0: 'd2d4' } }))[0], 'best'); // a loss under 1 but not the engine's move: another move is as good, so not the only one
   // a recapture on the square just taken: Qxd5 after exd5
-  const rec = mk({ san: ['e4', 'd5', 'exd5', 'Qxd5'], wps: [50, 50, 50, 50, 50], color: 'b', second: { 3: 70 } }); // his second line is 20 worse (white 70 = black 30)
+  const rec = mk({ san: ['e4', 'd5', 'exd5', 'Qxd5'], wps: [50, 50, 50, 50, 50], color: 'b', second: { 3: 71 }, pv: { 4: ['b1c3', 'd5a5', 'd2d4'] } }); // his second line is 21 worse (white 71 = black 29)
   assert.equal(label(rec)[3], 'best');
   // the same second-line gap on a move that is not a recapture is Great
-  const notRec = mk({ san: ['e4', 'd5', 'exd5', 'Nf6'], wps: [50, 50, 50, 50, 50], color: 'b', second: { 3: 70 } });
+  const notRec = mk({ san: ['e4', 'd5', 'exd5', 'Nf6'], wps: [50, 50, 50, 50, 50], color: 'b', second: { 3: 71 }, pv: { 4: ['f1b5', 'c7c6', 'd5c6'] } });
   assert.equal(label(notRec)[3], 'great');
-  // a position with only 2 legal moves is not a Great
+  // a check evasion with only 2 legal moves is not a Great (the queen on c3 checks the king on a1)
   const two = 'k7/8/8/8/8/2q5/8/K7 w - - 0 1';
   assert.deepEqual(new Chess(two).moves(), ['Ka2', 'Kb1']);
-  assert.equal(label(mk({ san: ['Ka2'], wps: [60, 60], startFen: two, second: { 0: 40 } }))[0], 'best');
+  assert.equal(label(mk({ san: ['Ka2'], wps: [60, 60], startFen: two, second: { 0: 39 }, pv: { 1: ['c3c4', 'a2b1'] } }))[0], 'best');
+  // 2 legal moves without a check can be Great (the a-pawn is blocked, the rook on g8 keeps the king off g1 and g2)
+  const boxed = 'k5r1/8/8/8/4P3/p7/P7/7K w - - 0 1';
+  assert.deepEqual(new Chess(boxed).moves().sort(), ['Kh2', 'e5']);
+  assert.equal(label(mk({ san: ['e5'], wps: [60, 60], startFen: boxed, second: { 0: 39 }, pv: { 1: ['a8b7', 'e5e6', 'b7c7'] } }))[0], 'great');
 });
 
-test('Brilliant: a real sacrifice, never a plain trade', () => {
-  // Ne4 puts a knight on a square the d5 pawn takes, and nothing takes back: a gift of 3
+test('Brilliant: a real sacrifice, the only good move, missed by the quick search; never a plain trade', () => {
+  // Ne4 puts a knight on a square the d5 pawn takes, and nothing takes back: a gift of 3 (the line after it: dxe4, then a king move)
   const startFen = '4k3/8/8/3p4/8/2N5/8/4K3 w - - 0 1';
-  const g = mk({ san: ['Ne4'], wps: [60, 62], startFen });
-  assert.equal(label(g)[0], 'brilliant');
-  assert.equal(label(mk({ san: ['Ne4'], wps: [90, 92], startFen }))[0], 'best'); // already winning (above 85)
-  assert.equal(label(mk({ san: ['Ne4'], wps: [60, 45], startFen }))[0], 'best'); // the engine's move, but the win% after is below 50: no Brilliant
-  assert.equal(label(mk({ san: ['Ne4'], wps: [60, 45], startFen, best: { 0: 'c3b5' } }))[0], 'mistake');
-  assert.equal(label(mk({ san: ['Ne4'], wps: [60, 62], startFen, best: { 0: 'c3b5' } }))[0], 'brilliant'); // not the engine's move, but a loss under 1 counts as best
-  assert.equal(label(mk({ san: ['Ne4'], wps: [60, 55], startFen, best: { 0: 'c3b5' } }))[0], 'inaccuracy'); // loss 5: not best
+  const B = (o = {}) => mk({ san: ['Ne4'], wps: [60, 62], startFen, second: { 0: 45 }, q: { 0: 'c3b5' }, pv: { 1: ['d5e4', 'e1d2', 'e8d7'] }, ...o });
+  assert.equal(label(B())[0], 'brilliant');
+  assert.equal(label(B({ q: { 0: 'c3e4' } }))[0], 'best'); // the quick search plays it: not hard to find (and only 15 better: not Great)
+  assert.equal(label(B({ second: { 0: 55 } }))[0], 'best'); // the next best only 5 worse: not the only good move
+  assert.equal(label(B({ pv: { 1: ['e8d7', 'e4c5'] }, second: { 0: 39 } }))[0], 'great'); // the knight is not taken in the line: no sacrifice; the only move (21 better): Great
+  assert.equal(label(B({ wps: [90, 92] }))[0], 'great'); // already winning (above 85): not Brilliant; still the only move, so Great
+  assert.equal(label(B({ wps: [60, 45] }))[0], 'best'); // the engine's move, but a loss of 15: no Brilliant
+  assert.equal(label(B({ wps: [60, 45], best: { 0: 'c3b5' } }))[0], 'mistake');
+  assert.equal(label(B({ wps: [60, 62], best: { 0: 'c3b5' } }))[0], 'best'); // not the engine's move: another move is as good, so not the only one
+  assert.equal(label(B({ wps: [60, 55], best: { 0: 'c3b5' } }))[0], 'inaccuracy'); // loss 5: not best
   // Qxd8+ Kxd8: a queen trade gives nothing
-  const trade = mk({ san: ['Qxd8+'], wps: [60, 62], startFen: '3qk3/8/8/8/8/8/8/3QK3 w - - 0 1' });
-  assert.equal(label(trade)[0], 'best');
+  const trade = mk({ san: ['Qxd8+'], wps: [60, 62], startFen: '3qk3/8/8/8/8/8/8/3QK3 w - - 0 1', second: { 0: 40 }, q: { 0: 'e1e2' }, pv: { 1: ['e8d8', 'e1e2'] } });
+  assert.notEqual(label(trade)[0], 'brilliant');
   // a promotion is never Brilliant
-  const promo = mk({ san: ['b8=Q'], wps: [60, 62], startFen: '4k3/1P6/8/3p4/8/8/8/4K3 w - - 0 1' });
+  const promo = mk({ san: ['b8=Q'], wps: [60, 62], startFen: '4k3/1P6/8/3p4/8/8/8/4K3 w - - 0 1', second: { 0: 40 }, q: { 0: 'e1e2' }, pv: { 1: ['e8d7', 'b8b5'] } });
   assert.notEqual(label(promo)[0], 'brilliant');
 });
 

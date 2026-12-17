@@ -14,7 +14,7 @@ BP = Style(
 
 
 def render(ctx, piece, col):
-    BP.opacity = 0.35 if col == "w" else 1.0
+    BP.opacity = 0.6 if col == "w" else 1.0              # White: drawn film, solid enough not to look ghostly
     return BP.render(ctx, piece, col)
 
 

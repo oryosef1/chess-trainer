@@ -18,6 +18,7 @@ cyan_1  = "#14dcff"
 cyan_2  = "#a6f4ff"
 grid_0  = "#0e0c1e"
 grid_1  = "#1b1840"
+grid_2  = "#2e2868"          # the light squares: a violet that reads apart from grid_0 (readcheck)
 
 [materials]
 void = ["void_0", "void_1", "void_2", "void_3"]
