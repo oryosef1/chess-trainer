@@ -4,7 +4,6 @@
 import { PIECE_NAME } from './core.js';
 
 const name = p => PIECE_NAME[p] || 'piece';
-const amount = n => n >= 9 ? "a queen's worth of material" : n >= 5 ? "a rook's worth of material" : n >= 3 ? 'a piece' : n >= 2 ? 'two pawns' : 'a pawn';
 
 export const T = {
   // drill D
@@ -22,7 +21,7 @@ export const T = {
   isCapture: san => `The punishment is a capture: ${san}. After his mistake, look at your captures.`,
   isCheck: san => `The punishment is a check: ${san}. After his mistake, look at your checks first.`,
   isQuiet: san => `The punishment is a quiet move: ${san}. Not every punishment is a capture or a check.`,
-  lineWins: (line, n) => `The line ${line} wins ${amount(n)}.`,
+  lineWins: (line, w) => `The line ${line} wins ${w}.`, // w: js/trade.js wonWords (a trade is named, never a bare net count)
   yourMove: (san, a, b) => `In the game you played ${san}: your chances fell from ${a}% to ${b}%.`,
   yourMoveNow: (san, a, b) => `${san} drops your chances from ${a}% to ${b}%.`,
   temptHead: san => `${san} looks tempting, but it does not pay: the exchange comes out even or behind.`,
@@ -111,7 +110,7 @@ export function allSamples() {
       case 'want': case 'rightPunish': case 'rightOther': case 'bestWas': case 'rightSound': case 'wrongMove': case 'wrongWeak': case 'wrongTempt': case 'answerIs': case 'isCapture': case 'isCheck': case 'isQuiet': case 'temptHead': case 'bestHere': case 'exFindPunish': add(v('Nxd4')); break;
       case 'looseFree': case 'looseLine': for (const p of ['p', 'n', 'b', 'r', 'q']) add(v(p, 'd4', 'Bxd4')); break;
       case 'looseHalf': case 'looseLineHalf': add(v('n', 'd4', 'exd4', 1), v('n', 'd4', 'exd4', 2)); break;
-      case 'lineWins': for (const n of [1, 2, 3, 5, 9]) add(v('Bxd4 exd4 Qxd4', n)); break;
+      case 'lineWins': for (const w of ['a pawn', 'two pawns', 'a piece', "a rook's worth of material", "a queen's worth of material", 'a knight for a pawn', 'the exchange (a rook for a bishop)']) add(v('Bxd4 exd4 Qxd4', w)); break;
       case 'yourMove': case 'yourMoveNow': case 'temptCost': case 'temptCostLow': add(v('Bg4', 92, 25)); break;
       case 'notMistake': case 'holdNote': case 'holdMove': add(v(84, 75)); break;
       case 'rightOf': add(v(3, 10)); break;

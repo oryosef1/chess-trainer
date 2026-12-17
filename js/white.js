@@ -102,7 +102,7 @@ export const WPIECES = [
  },
  {
   "id": "w-ml-nxe4",
-  "name": "Max Lange: 5...Nxe4 6.Re1 d5 7.Bxd5",
+  "name": "Anderssen Attack: 5...Nxe4 6.Re1 d5 7.Bxd5",
   "requires": [
    "w-tk-d4"
   ],
@@ -154,7 +154,7 @@ export const WPIECES = [
  },
  {
   "id": "w-ml-qa5",
-  "name": "Max Lange: 8...Qa5 9.Nxe4 Be6 10.Neg5",
+  "name": "Anderssen Attack: 8...Qa5 9.Nxe4 Be6 10.Neg5",
   "requires": [
    "w-ml-nxe4"
   ],
@@ -207,7 +207,7 @@ export const WPIECES = [
  },
  {
   "id": "w-ml-qd7",
-  "name": "Max Lange: 8...Qd7 9.Nxe4 Be7 10.Bg5",
+  "name": "Anderssen Attack: 8...Qd7 9.Nxe4 Be7 10.Bg5",
   "requires": [
    "w-ml-nxe4"
   ],
@@ -260,7 +260,7 @@ export const WPIECES = [
  },
  {
   "id": "w-ml-qc4",
-  "name": "Max Lange: 8...Qc4 9.Nd2",
+  "name": "Anderssen Attack: 8...Qc4 9.Nd2",
   "requires": [
    "w-ml-nxe4"
   ],
@@ -312,7 +312,7 @@ export const WPIECES = [
  },
  {
   "id": "w-ml-qh5",
-  "name": "Max Lange: 8...Qh5 9.Nxe4 Be6 10.Bg5",
+  "name": "Anderssen Attack: 8...Qh5 9.Nxe4 Be6 10.Bg5",
   "requires": [
    "w-ml-nxe4"
   ],
@@ -365,7 +365,7 @@ export const WPIECES = [
  },
  {
   "id": "w-ml-qd8",
-  "name": "Max Lange: 8...Qd8 9.Rxe4+",
+  "name": "Anderssen Attack: 8...Qd8 9.Rxe4+",
   "requires": [
    "w-ml-nxe4"
   ],
@@ -4362,7 +4362,7 @@ export const WPIECES = [
  },
  {
   "id": "w-ml-qg6",
-  "name": "Max Lange: 8...Qd6 9.Nxe4 Qg6? 10.Nf6+",
+  "name": "Anderssen Attack: 8...Qd6 9.Nxe4 Qg6? 10.Nf6+",
   "requires": [
    "w-ml-nxe4"
   ],
@@ -4601,7 +4601,7 @@ export const WPIECES = [
  },
  {
   "id": "w-ml-qa5-be7",
-  "name": "Max Lange: 8...Qa5 9.Nxe4 Be6 10.Neg5 O-O-O 11.Nxe6 fxe6 12.Rxe6 Be7",
+  "name": "Anderssen Attack: 8...Qa5 9.Nxe4 Be6 10.Neg5 O-O-O 11.Nxe6 fxe6 12.Rxe6 Be7",
   "requires": [
    "w-ml-qa5"
   ],

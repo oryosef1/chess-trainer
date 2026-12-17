@@ -97,6 +97,10 @@ export function pvLoss(fen, pv, me, plies = 6, credit = 0) {
 export function creditOf(fenBefore, uci) {
   try { const m = moveFromUci(new Chess(fenBefore), uci); return m && m.captured ? VAL[m.captured] : 0; } catch (e) { return 0; }
 }
+// The piece (p, n, b, r, q) taken by `uci` in `fenBefore`, '' when it takes nothing: the credit as a piece, so a trade can be named (js/trade.js).
+export function takenOf(fenBefore, uci) {
+  try { const m = moveFromUci(new Chess(fenBefore), uci); return m && m.captured ? m.captured : ''; } catch (e) { return ''; }
+}
 // Material for `me` after the first `plies` moves of `pv` (from `fen`) minus before, signed and not clamped (pvLoss clamps at 0).
 export function pvNet(fen, pv, me, plies = 7) {
   const c = new Chess(fen), start = balance(c, me);

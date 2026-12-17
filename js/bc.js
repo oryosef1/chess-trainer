@@ -1,7 +1,8 @@
 // Drill A, "Is it safe?" (docs/specs/2026-12-16-calculation.md): pure item builder (no DOM, chess.js and core.js only).
 // An item is one of his moves from a stored game. The position and the engine lines are always re-read from the game.
 import { Chess } from '../lib/chess.js';
-import { fensOf, winFor, seeGain, uciToSan, pvToSan, pvLoss, creditOf } from './core.js';
+import { fensOf, winFor, seeGain, uciToSan, pvToSan, pvLoss, creditOf, takenOf } from './core.js';
+import { tradeOf, wonWords, amountWords } from './trade.js';
 import { forcingMoves } from './forcing.js';
 
 export const BC_KINDS = ['hung', 'ignored', 'tactic']; // the kinds of blunder the drill can teach (not missed, slip, endgame, deep)
@@ -114,15 +115,15 @@ export function drillRate(rating, games, itemR, ok, mult = 1) {
   return Math.round(rating + k * ((ok ? 1 : 0) - exp));
 }
 
-// What the stored line says his best reply leads to, for a blunder item: { mate: true } | { loss: n (material in pawns, 1 or more) } | null.
-// Nothing is claimed when the line shows neither.
+// What the stored line says his best reply leads to, for a blunder item: { mate: true } | { loss: n (material in pawns, 1 or more), words } | null.
+// Nothing is claimed when the line shows neither. `words` names a trade ("a knight for a pawn", js/trade.js), never a bare net count.
 export function bcConsequence(g, it) {
   const fens = fensOf(g), line = g.ev[it.ply + 1].l[0], me = g.color;
   if (line.t === 'm' && (line.v < 0) === (me === 'w')) return { mate: true };
   const loss = pvLoss(fens[it.ply + 1], line.pv, me, 6, creditOf(fens[it.ply], g.uci[it.ply])).loss; // his own capture counted, as explain.js does
-  return loss >= 1 ? { loss } : null;
+  return loss >= 1 ? { loss, words: wonWords(tradeOf(fens[it.ply + 1], line.pv, me, 6, takenOf(fens[it.ply], g.uci[it.ply]))) || amountWords(loss) } : null;
 }
-export const amountWords = n => n >= 9 ? 'a queen\'s worth of material' : n >= 5 ? 'a rook\'s worth of material' : n >= 3 ? 'a piece' : n >= 2 ? 'two pawns' : 'a pawn';
+export { amountWords };
 
 // Is the tempting reply clearly worse for him than his best (10 win-chance points or more) according to a stored line?
 // -> { answer (uci), winAfter (my chances, 0-100) } or null (then the app asks the engine).

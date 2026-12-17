@@ -8,9 +8,10 @@ import { monthUrls, pickNew, keyIndex, addKey, findSame, seedFresh, analyseQuick
 import { T as RT, LABEL_EN } from './reviewtext.js';
 import { weekOf, weekAt, argOfKey, keyOfArg, weekGames, roastWeek, weekRows, labelsOf, labelsReady, compactLabels, primeLabels, dateText, MIN_GAMES, MOTIF, pickMotif } from './roast.js';
 import { stat as RSTAT } from './roasttext.js';
-import { classifyGame, recheckPlies, fensOf, goodMoves, uciToSan, pvToSan, winFor, resultScore, KINDS, nullMoveFen, PIECE_NAME, pvLoss, pvGain, evalText, attacksFrom, CLSV, wantGame, threefold, captureNet, creditOf } from './core.js';
+import { classifyGame, recheckPlies, fensOf, goodMoves, uciToSan, pvToSan, winFor, resultScore, KINDS, nullMoveFen, PIECE_NAME, pvLoss, pvGain, evalText, attacksFrom, CLSV, wantGame, threefold, captureNet, takenOf } from './core.js';
 import { dropLine, dangerOf, winningWords, refuteOk, quizPly, otherLineWith } from './truth.js';
-import { narrate, explain, explainBetter, lessBest } from './explain.js';
+import { narrate, explain, explainBetter, lessBest, whyNotText } from './explain.js';
+import { tradeOf, wonWords } from './trade.js';
 import { PIECES } from './caro.js';
 import { WPIECES, WORDER } from './white.js';
 import { DPIECES, DORDER } from './dtree.js';
@@ -983,6 +984,8 @@ function vGame(rid, plyArg) {
   if (rvRO) { rvRO.disconnect(); rvRO = null; }
   let seenT = null, dragging = false;
   let LB = [], WP = [], cur = 0, mode = 'load', tok = 0, retry = null, lineOn = false, filt = null, deepMsg = '', moreOpen = false;
+  // plies the deeper check has still to look at (content review S5): their quick evals can be wrong, so the coach says nothing about them until it is done
+  let deepPend = null;
   const deep = /^\d+$/.test(String(plyArg ?? '')) && +plyArg >= 0 && +plyArg <= N ? +plyArg : null; // a deep link out of range opens the summary
   const resume = S.gamePly && S.gamePly.rid === rid ? S.gamePly.ply : deep; S.gamePly = null;
   const clampI = i => Math.max(0, Math.min(N, i));
@@ -1084,6 +1087,7 @@ function vGame(rid, plyArg) {
     const L = LB[p], san = g.san[p], mine = L.color === me, label = L.label, d = { head: san, lines: [], more: [], warn: false, swap: false, pun: false, bc: '' };
     if (!label) return d;
     d.head = RT.head(label, san);
+    if (deepPend && (deepPend.has(p) || deepPend.has(p + 1))) { d.lines = [RT.deepWait]; return d; }
     const b4 = g.ev[p] && g.ev[p].l[0] ? g.ev[p].l[0].pv[0] : null, bestSan = b4 ? uciToSan(fens[p], b4) : null, differs = b4 && b4.slice(0, 4) !== g.uci[p].slice(0, 4);
     if (label === 'brilliant') d.lines = [RT.brilliantLine];
     else if (label === 'great') d.lines = [RT.greatLine];
@@ -1106,7 +1110,7 @@ function vGame(rid, plyArg) {
         d.lines = all.slice(0, 3); d.more = all.slice(3); d.swap = !!x.swap; d.pun = !!x.punD;
         const bcIt = g2 === g ? blunderItem(g, e) : null;
         // G11: the explanation above already tells what he wins (from its own line): the blunder check adds only how it finds the reply, never a second amount
-        const told = all.some(l => [].concat(l).some(t => /^In the end he wins|checkmate\.$|^The line .* wins |, and the line .* wins him /.test(t)));
+        const told = all.some(l => [].concat(l).some(t => /^In the end (he wins|you get only)|checkmate\.$|^The line .* wins |, and the line .* wins him /.test(t)));
         if (bcIt) d.bc = [T.finds(uciToSan(fens[e.ply + 1], bcIt.answer), bcIt.label), ...(told ? [] : bcCons(g, bcIt))];
       } else if (bestSan && differs) d.lines = [RT.bestWas(bestSan)];
     } else { // his move: what it allows, and whether he took it
@@ -1299,8 +1303,11 @@ function vGame(rid, plyArg) {
   });
   // games analyzed before the deeper check: check their key moments now, while you look
   if (recheckPlies(g).length || fens.some((f, i) => g.ev[i] && !g.ev[i].tb && TB.pieces(f) <= 7)) {
+    deepPend = new Set(recheckPlies(g));
+    const unhold = () => { if (!deepPend) return; deepPend = null; if (sid === SID && mode === 'step' && !retry && !lineOn) renderCoach(); }; // the check stopped: say what the quick evals say
     engine.start().then(() => deepCheck(g, (k, n) => setDeep(n ? `Double-checking the key moments deeper (${k} of ${n})…` : 'Checking the endgame with the tablebase…'), sid)).then(n => {
-      if (n < 0 || sid !== SID) return;
+      if (n < 0 || sid !== SID) return unhold();
+      deepPend = null;
       const before = c.events.map(e => e.ply + e.sev).join();
       c = S.cls[id] = classifyGame(g);
       S.labels[id] = labelCounts(g); store.put('games', id, gameDoc(g)).catch(() => {});
@@ -1308,7 +1315,7 @@ function vGame(rid, plyArg) {
       if (mode === 'load') return;
       relabel(); checkDone(); // the labels may have changed: reviewed is checked against the new ones
       if (mode === 'sum') renderSummary(); else if (mode === 'step' && !retry && !lineOn) decorate();
-    }).catch(() => setDeep(''));
+    }).catch(() => { setDeep(''); unhold(); });
   }
 }
 
@@ -1708,7 +1715,7 @@ function playOut({ startFen, color, lastUci = null, title = 'Play it out', onExi
     }
     const showPunish = !(tries === 1 && ev && ev.kind === 'missed');
     // show his line up to the point where the material is really lost (it can be 6 or 8 moves deep), not just 4 moves
-    const fullPv = reply.l[0].pv || [], nx = narrate(after, fullPv, color, 16, creditOf(before, uci));
+    const fullPv = reply.l[0].pv || [], nx = narrate(after, fullPv, color, 16, takenOf(before, uci));
     const pv = fullPv.slice(0, nx.loss >= 1 && nx.end >= 0 ? Math.min(12, Math.max(4, nx.end + 2)) : 4);
     let betterWhy = [];
     if (tries >= 2) betterWhy = explainBetter({ fenBefore: before, best: mine.l[0].pv[0], betterLine: mine.l[0].pv, betterEval: mine.l[0], me: color, afterBadLine: reply.l[0], punishFirst: pv[0], punishSan: pv[0] ? uciToSan(after, pv[0]) : '', fenAfterBad: after });
@@ -4367,7 +4374,7 @@ const bcSafeAt = c => { const P = bcPoolNow(), id = bcId(c.g.id, c.ply); if (Arr
 // what the stored line says his best reply leads to, as sentences (nothing when the line shows neither mate nor material)
 function bcCons(g, it) {
   const c = bcConsequence(g, it);
-  return !c ? [] : c.mate ? [T.leadsMate] : [T.wins(amountWords(c.loss))];
+  return !c ? [] : c.mate ? [T.leadsMate] : [T.wins(c.words || amountWords(c.loss))];
 }
 // the due bc items that still qualify (a game or line that is gone is skipped)
 function bcDue() {
@@ -4458,9 +4465,9 @@ function bcAsk(it, g, { header, replay, onGraded, onNext }) {
     if (it.kind === 'safe') { $('#msg').className = 'msg'; $('#msg').textContent = T.checking; }
     if (it.kind === 'blunder') {
       $('#msg').textContent = ok ? (uci && uci.slice(0, 4) !== it.answer.slice(0, 4) ? T.rightAlt(best) : T.rightBlunder(best)) : (saidSafe ? T.wrongSafe(best) : T.wrongTap(best));
-      const story = bcStory(fenAfter, pv, me);
+      const story = bcStory(fenAfter, pv, me, takenOf(fens[it.ply], g.uci[it.ply]));
       rows.push(T.replyIs(best, F.label)); rows.push(...story);
-      if (!story.some(l => /checkmate\.$|^In the end he wins/.test(l))) rows.push(...bcCons(g, it));
+      if (!story.some(l => /checkmate\.$|^In the end (he wins|you get only)/.test(l))) rows.push(...bcCons(g, it));
     } else {
       const tv = await bcTemptVerdict(g, it, fenAfter, me, sid); if (sid !== SID) return;
       $('#msg').textContent = ok ? T.safeRight : T.safeWrong;
@@ -4479,10 +4486,10 @@ function bcAsk(it, g, { header, replay, onGraded, onNext }) {
   }
 }
 
-// the engine's refutation in words (explain.js); after a mate the "he wins material" line is left out
-function bcStory(fenAfter, pv, me) {
-  const lines = narrate(fenAfter, pv, me).lines, mated = lines.some(l => /is checkmate\.$/.test(l));
-  return lines.filter(l => !(mated && /^In the end he wins/.test(l)));
+// the engine's refutation in words (explain.js); after a mate the "he wins material" line is left out. `credit`: the piece my move took.
+function bcStory(fenAfter, pv, me, credit = '') {
+  const lines = narrate(fenAfter, pv, me, 16, credit).lines, mated = lines.some(l => /is checkmate\.$/.test(l));
+  return lines.filter(l => !(mated && /^In the end (he wins|you get only)/.test(l)));
 }
 // Does his tempting reply really fail? From a stored line, else from the engine (about 300k nodes). It must be 10 win-chance points
 // worse for him than his best reply. -> { answer, winAfter, fenT } or null (then the item is remembered in S.meta.bcNoTempt).
@@ -4584,7 +4591,7 @@ function bcCourse(L) {
   const steps = [{ t: 'show', title: T.ideaTitle, text: [T.idea1, T.idea2, T.idea3, ...(ex.length ? [T.idea4] : [])] }];
   ex.forEach((it, k) => {
     const g = S.byId[it.gameId], fens = fensOf(g), fenAfter = fens[it.ply + 1], me = g.color, him = me === 'w' ? 'b' : 'w', ev1 = g.ev[it.ply + 1], pv = ev1.l[0].pv;
-    const good4 = goodMoves(ev1, him).map(u => u.slice(0, 4)), accept = new Chess(fenAfter).moves({ verbose: true }).filter(m => good4.includes(m.from + m.to)).map(m => m.san), F = bcFacts(g, it), N = narrate(fenAfter, pv, me); N.lines = bcStory(fenAfter, pv, me);
+    const good4 = goodMoves(ev1, him).map(u => u.slice(0, 4)), accept = new Chess(fenAfter).moves({ verbose: true }).filter(m => good4.includes(m.from + m.to)).map(m => m.san), F = bcFacts(g, it), cr = takenOf(fens[it.ply], g.uci[it.ply]), N = narrate(fenAfter, pv, me, 16, cr); N.lines = bcStory(fenAfter, pv, me, cr);
     steps.push({ t: 'find', fen: fenAfter, me: him, flip: true, last: it.mine, arrows: [[it.mine, 'warning']], title: T.exTitle(k + 1, ex.length), text: [T.exText(Math.floor(it.ply / 2) + 1, it.san)],
       ask: T.exAsk, accept, why: [T.replyIs(F.replySan, F.label), ...bcCons(g, it)], hint: T.exHint, hintSq: [it.answer.slice(0, 2)] });
     steps.push({ t: 'show', fen: fenAfter, me, title: T.exAfter, text: N.lines, moves: pvToSan(fenAfter, pv, Math.max(2, Math.min(6, N.end + 1))), last: it.mine });
@@ -5071,7 +5078,7 @@ function punWhy(it, g, rec) {
   else if (it.label === 'check') rows.push(CT.isCheck(san));
   else {
     rows.push(CT.isQuiet(san));
-    const gain = pvGain(fen, pv, me, pv.length).gain; if (gain >= 1) rows.push(CT.lineWins(pvToSan(fen, pv, 6).join(' '), gain));
+    const gain = pvGain(fen, pv, me, pv.length).gain; if (gain >= 1) rows.push(CT.lineWins(pvToSan(fen, pv, 6).join(' '), wonWords(tradeOf(fen, pv, me === 'w' ? 'b' : 'w', pv.length))));
   }
   const N = convNumbers(g, it, rec);
   if (N.after != null && N.before - N.after >= 8) rows.push(CT.yourMove(it.san, N.before, N.after));
@@ -5865,22 +5872,14 @@ function lessonFinish(L, right, total, extra = '') {
 }
 
 // What is wrong with a move, in a sentence, if it is clearly bad (a near-miss gets no explanation,
-// so the exercise isn't given away). Returns '' when the move is fine or only slightly worse.
-const lossWords = n => n >= 9 ? 'a queen\'s worth of material' : n >= 5 ? 'a rook\'s worth' : n >= 3 ? 'a piece' : n >= 2 ? 'two pawns' : 'a pawn';
+// so the exercise isn't given away). Returns '' when the move is fine or only slightly worse. The words: whyNotText (js/explain.js).
 async function whyNotMove(fen, uci, me, bestW = null, force = false, bestUci = null) {
-  const c = new Chess(fen); let m;
-  try { m = c.move({ from: uci.slice(0, 2), to: uci.slice(2, 4), promotion: uci[4] || 'q' }); } catch (e) { return ''; }
+  const c = new Chess(fen);
+  try { c.move({ from: uci.slice(0, 2), to: uci.slice(2, 4), promotion: uci[4] || 'q' }); } catch (e) { return ''; }
   if (c.isGameOver()) return '';
   let r; try { r = await engine.search(c.fen(), { nodes: 150000, multipv: 1 }); } catch (e) { return ''; }
   if (!r.l.length) return '';
-  const line = r.l[0], w = winFor(line, me), rs = uciToSan(c.fen(), line.pv[0]);
-  const loss = pvLoss(c.fen(), line.pv, me).loss;
-  if (line.t === 'm' && w < 50) return `${m.san}? He has ${rs}, and it leads to mate.`;
-  if (loss >= 1 && (w < 45 || (bestW != null && bestW - w >= 10))) return `${m.san}? He answers ${rs} and wins ${lossWords(loss)}.`;
-  if (bestW != null && bestW - w >= 15) return `${m.san} is clearly weaker: he answers ${rs} and your position gets worse.`;
-  if (force && bestUci && bestW != null && bestW - w < 3) return `Close to the best, but ${uciToSan(fen, bestUci)} is better.`;
-  if (force) return `${m.san} is not the best: he answers ${rs}${bestW != null ? `, and your chances fall from ${Math.round(bestW)}% to ${Math.round(w)}%` : ''}.`; // always one line, with the engine's reply
-  return '';
+  return whyNotText({ fen, uci, me, line: r.l[0], bestW, force, bestSan: bestUci ? uciToSan(fen, bestUci) : '' });
 }
 
 /* ---- is it safe to take? ---- */
