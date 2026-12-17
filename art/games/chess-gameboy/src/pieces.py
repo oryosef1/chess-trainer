@@ -5,11 +5,12 @@ from lib import asset
 from _chess import Style
 
 GB = Style(
-    body={"w": ("gb", 0.45, 1.0), "b": ("gb", 0.0, 0.45)},
+    body={"w": ("gb", 1.0, 1.0), "b": ("gb", 0.0, 0.34)},          # White filled lighter than the light square
     steps=2, soft=0.0,
     shine=None, seams=False, inner=False,
     rim={"b": "gb_2"},
     sx=1.32, sy=0.98, knight_sx=1.08,
+    detail=False,                        # no fine marks on a 28 px grid: the knight keeps its eye and its mane line
 )
 
 for col in "wb":

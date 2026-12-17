@@ -18,6 +18,7 @@ from lib.paint import Flat, Path, Shaded
 CX = 128.0
 BASE = 246.0
 MANE_SHADE = 0.22          # how much darker than the head the mane is painted (a share of the ramp's range)
+KNIGHT_SCALE = 0.88        # the horse about its neck's foot: about 1.15 x the king's ink, the ear well under the cross
 
 
 # ---- curves -------------------------------------------------------------------------------------
@@ -130,7 +131,8 @@ def rng_for(*keys):
 class Shape:
     parts: list
     seams: list = field(default_factory=list)
-    marks: list = field(default_factory=list)      # (path, "fill" | "line" | "eye")
+    marks: list = field(default_factory=list)      # (path, "fill" | "line" | "eye" | "dot" | "detail"): a dot or a
+                                                   # detail line is dropped by a style without fine detail
     wide: bool = True                              # turned pieces take the style's widening
 
 
@@ -179,15 +181,15 @@ def rook():
 
 
 def pawn():
-    """A chunky tournament pawn, about 1.4 times as tall as it is wide: a low plinth and one ring (about
-    15% of its height), a concave cone rising to a thin collar, and a big ball (about 0.42 of the base's
-    width) seated on it; the ball's form "ball" keeps it round in every set."""
-    base = lathe([(220, 37), (223, 42.5), (226.5, 45), (230, 42.5), (232, 41), (234.5, 47), (238, 51), (243, 51),
-                  (BASE, 48.5)])
-    body = lathe([(136, 15.5), (150, 17), (167, 20.5), (186, 25), (202, 30), (214, 34.5), (223, 38)])
-    return Shape([(base, "body", "turn"), (body, "body", "turn"), (disc(125, 138, 28.5, round_=0.7), "body", "turn"),
-                  (Path.ellipse((CX, 105), 24, 24), "body", "ball")],
-                 [seam(232, 41, sag=2.0), seam(221.5, 38, sag=2.0)])
+    """A chunky tournament pawn, about 1.4 times as tall as it is wide: a wide plinth under two thin
+    rings (about 17% of its height), a concave cone rising to a thin collar, and a big ball (about
+    0.4 of the base's width) seated on it; the ball's form "ball" keeps it round in every set."""
+    base = lathe([(215, 38), (217.5, 42.5), (220.5, 44.5), (223.5, 42), (225.5, 41), (227.5, 46.5), (230, 48.5),
+                  (232, 46.5), (233.5, 47), (236.5, 54), (239.5, 56), (243, 56), (BASE, 53.5)])
+    body = lathe([(136, 17), (150, 18.8), (167, 22.5), (186, 27.5), (200, 32.5), (210, 36.5), (217, 39)])
+    return Shape([(base, "body", "turn"), (body, "body", "turn"), (disc(125, 138, 30.5, round_=0.7), "body", "turn"),
+                  (Path.ellipse((CX, 103.5), 25.5, 25.5), "body", "ball")],
+                 [seam(225.5, 41, sag=2.0), seam(233.5, 47, sag=2.0), seam(215.5, 36.5, sag=2.0)])
 
 
 def almond(a, b, top, bottom):
@@ -252,11 +254,13 @@ def knight():
     head = head.cut(Path.poly(MOUTH))
     band = mane(head)
     marks = [(almond((97, 64), (118, 55), 5.5, 3.5), "eye"),
-             (Path.ellipse((55, 136), 4.8, 2.9).rotated(-60, (55, 136)), "fill"),            # the nostril
-             (Path.smooth([(60, 157.5), (67, 157), (73, 154)], closed=False), "line"),         # the mouth
-             (Path.smooth([(104, 76), (95, 98), (100, 122), (116, 136)], closed=False), "line"),   # the cheek
-             (Path.smooth([(149, 36), (151, 24), (155, 13)], closed=False), "line")]             # inside the ear
-    return Shape([(head, "body", "head"), (band, "mane", "mane"), (f, "body", "turn")], seams, marks, wide=False)
+             (Path.ellipse((55, 136), 4.8, 2.9).rotated(-60, (55, 136)), "dot"),             # the nostril
+             (Path.smooth([(60, 157.5), (67, 157), (73, 154)], closed=False), "detail"),       # the mouth
+             (Path.smooth([(104, 76), (95, 98), (100, 122), (116, 136)], closed=False), "detail"),   # the cheek
+             (Path.smooth([(149, 36), (151, 24), (155, 13)], closed=False), "detail")]           # inside the ear
+    k = lambda p: p.scaled(KNIGHT_SCALE, KNIGHT_SCALE, about=(138.0, 206.0))     # the horse, about its neck's foot
+    return Shape([(k(head), "body", "head"), (k(band), "mane", "mane"), (f, "body", "turn")], seams,
+                 [(k(m), kind) for m, kind in marks], wide=False)
 
 
 GEOM = {"k": king, "q": queen, "r": rook, "b": bishop, "n": knight, "p": pawn}
@@ -287,6 +291,8 @@ class Style:
     inner: bool = True
     eye: str = "ink"
     eye_white: str | None = None
+    detail: bool = True                  # False: no fine marks (the knight's nostril, mouth, cheek, ear lines): pixel grids
+    mane_ink: dict = field(default_factory=dict)  # colour -> the mane edge's line colour (default the contour's)
     flat: bool = False
     opacity: float = 1.0                 # body fill opacity (glass, ice: the square shows through)
     texture: object = None               # (role, form, color, paint) -> paint: marble, lava, galaxy fills
@@ -338,14 +344,20 @@ class Style:
         if self.rim.get(color):
             body.rim(outline, 2.5, self.rim[color], 0.85)
         line_col = self.outline.get(color)
-        if self.inner and self.ink_lines:
-            for p, _, _ in parts:
-                body.ink(p, inner=True, color=line_col)
+        if self.ink_lines:
+            for p, role, _ in parts:
+                if role == "mane":                                      # the mane's edge, even in a style without inner lines
+                    body.ink(p, inner=True, color=self.mane_ink.get(color, line_col))
+                elif self.inner:
+                    body.ink(p, inner=True, color=line_col)
         if self.seams and self.ink_lines:
             for s in g.seams:
                 body.ink(xf(s), inner=True, color=line_col)
         line_col = self.outline.get(color)
         for m, kind in g.marks:
+            if kind in ("dot", "detail") and not self.detail:
+                continue
+            kind = {"dot": "fill", "detail": "line"}.get(kind, kind)
             m = xf(m)
             if kind == "line":
                 body.ink(m, inner=True, color=line_col)

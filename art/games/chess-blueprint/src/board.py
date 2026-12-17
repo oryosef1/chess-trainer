@@ -21,7 +21,7 @@ def board(ctx):
             paper.fill(Path.rect(f * SQ, r * SQ, (f + 1) * SQ, (r + 1) * SQ), Flat("bp_2" if (r + f) % 2 == 0 else "bp_0"))
     grid = c.layer("grid")
     for k in range(1, 32):
-        w, op = (1.6, 0.5) if k % 4 == 0 else (0.8, 0.22)          # square lines, then the fine quarters
+        w, op = (1.6, 0.6) if k % 4 == 0 else (0.8, 0.32)          # square lines, then the fine quarters
         for ln in (line(k * 32, 0, k * 32, 1024), line(0, k * 32, 1024, k * 32)):
             grid.fill(ribbon(ln, w), Flat("line"), op)
     return c

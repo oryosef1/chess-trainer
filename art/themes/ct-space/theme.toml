@@ -17,6 +17,7 @@ gal_2    = "#35207a"
 gal_3    = "#5b3cb4"
 neb_0    = "#b0388f"
 neb_1    = "#ff7ac8"
+lav      = "#cdbcff"         # Black's lit rim: lavender, bright enough to edge it on the light squares (readcheck)
 star     = "#ffffff"
 sky_0    = "#070614"
 sky_1    = "#121032"

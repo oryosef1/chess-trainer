@@ -13,10 +13,11 @@ def veined(c, body, parts, outline, color, rng):
 
 
 MARBLE = Style(
-    body={"w": ("carr", 0.1, 1.0), "b": ("nero", 0.0, 0.55)},     # Nero kept dark: it never matches the green squares
+    body={"w": ("carr", 0.1, 1.0), "b": ("nero", 0.0, 0.45)},     # Nero kept dark: it never matches the green squares
     accent=("gold", 0.05, 1.0),
     shine="lacquer", shine_col={"carr": "carr_4", "nero": "nero_4", "gold": "gold_3"},
     rim={"b": "nero_4"},
+    mane_ink={"b": "nero_3"},            # the mane's edge low, not a pale stripe
     outline={"b": "carr_0"},             # a polished grey edge on Nero: it reads on the green squares too
     extras=veined,
     sx=1.22,

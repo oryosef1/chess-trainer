@@ -17,8 +17,9 @@ Lightness is CIE L* (0-100); colour distance is CIE76 delta E.
    difference| within 2 px (a hairline counts by its width); its 10th percentile (90% of the outline
    reaches it); the median over the 32 squares; the weakest of the six pieces.
 3. noise: the decoration's lines inside a square, away from the pieces (outside every piece's
-   footprint): L* minus its 2 px blur (fine lines: cracks, veins, seams) and its 2 px blur minus its
-   8 px blur (glows); per square, the 98th percentile of the larger; the worst square.
+   footprint; the board image's outer FRAME px are its frame, not a square): L* minus its 2 px blur
+   (fine lines: cracks, veins, seams) and its 2 px blur minus its 8 px blur (glows); per square, the
+   98th percentile of the larger; the worst square.
 4. overlays: delta E between a square and the same square under the last-move tint (the default and
    the set's own), a move dot and the green and orange arrows; the weaker square colour.
 
@@ -31,7 +32,10 @@ measured before this check existed:
 - noise <= 12: about twice the busiest of the three (Marble's veins, 5.6);
 - overlays: tints >= 13 (two thirds of Club's own tint, 19.8), dots >= 4 (two thirds of Marble's
   6.4, a dark dot on dark green), arrows >= 20 (two thirds of Club's green arrow, 30.6).
-Prints a table; exits 1 if a set fails."""
+Prints a table; exits 1 if a set fails. Then a size table: each piece's ink (its alpha, summed) against
+the king's, the pawn against the bishop, and how far under the king's top the knight's ear stops
+(targets, marked "!" when missed, not failed: knight 1.10-1.20 x the king, pawn 0.82-0.88 x the
+bishop, the ear at least 10 px of a 256 px sprite under the king's top)."""
 import base64
 import io
 import json
@@ -52,6 +56,8 @@ OFF = (round(S * 1 / 40), round(S * 0.6 / 40))
 FLOOR = {"squares": 13.0, "edge": 10.0, "noise": 12.0, "tint": 13.0, "dot": 4.0, "arrow": 20.0}   # noise: a ceiling
 KIND = {"last": "tint", "last*": "tint", "dot": "dot", "good": "arrow", "warn": "arrow"}
 PIECES = [c + p for c in "wb" for p in "kqrbnp"]
+OWN_GEOMETRY = {"bauhaus"}               # sets that draw their own pieces: no knight-size target (Bauhaus's was 1.01 before)
+FRAME = 8                                 # px at the board image's edge: its frame (Lava's molten rim), not a square
 
 
 # ---- colour ----------------------------------------------------------------------------------------
@@ -221,7 +227,17 @@ def measure(s):
     for i, l in enumerate(L):
         b2 = blur(l, 2.0)
         hf = np.maximum(np.abs(l - b2), np.abs(b2 - blur(l, 8.0)))
-        v = float(np.percentile(hf[away], 98))
+        inside = away.copy()
+        r, f = divmod(i, 8)
+        if r == 0:
+            inside[:FRAME] = False
+        if r == 7:
+            inside[-FRAME:] = False
+        if f == 0:
+            inside[:, :FRAME] = False
+        if f == 7:
+            inside[:, -FRAME:] = False
+        v = float(np.percentile(hf[inside], 98))
         if v > worst:
             worst, where = v, "abcdefgh"[i % 8] + str(8 - i // 8)
     over = {}
@@ -234,6 +250,17 @@ def measure(s):
         over[name] = float(min(de))
     return {"squares": float(lit - drk), "light": float(lit), "dark": float(drk), "edge": edge, "noise": worst,
             "noise_at": where, "over": over}
+
+
+def size_row(s):
+    """Ink ratios and the knight's ear against the king's top (in 256 px sprite rows)."""
+    pcs = pieces(s)
+    ink = {pid: float(a.sum()) for pid, (_, a) in pcs.items()}
+    k = (ink["wk"] + ink["bk"]) / 2
+    rel = {q: (ink["w" + q] + ink["b" + q]) / 2 / k for q in "qrbnp"}
+    top = lambda pid: int(np.argmax(pcs[pid][1].max(axis=1) > 0.5))
+    gap = (top("wn") - top("wk")) * 256 / K
+    return rel, (ink["wp"] + ink["bp"]) / (ink["wb"] + ink["bb"]), gap
 
 
 def verdict(m):
@@ -272,6 +299,17 @@ def main():
               + " ".join(f"{o[k]:5.1f}" if k in o else f"{'-':>5}" for k in ("last", "last*", "dot", "good", "warn"))
               + f" | {'ok' if not f else 'FAIL: ' + ', '.join(f)}")
     print(f"{bad} set(s) fail")
+    print("\nsizes: ink against the king's (Q R B N P), the pawn against the bishop, the knight's ear under the king's top "
+          "(px of 256); ! = off target (N 1.10-1.20, P/B 0.82-0.88, ear >= 10)")
+    print(f"{'set':10} {'Q':>5} {'R':>5} {'B':>5} {'N':>6} {'P':>5} {'P/B':>6} {'ear':>5}")
+    for s in SETS:
+        if ONLY and s["id"] not in ONLY:
+            continue
+        rel, pb, gap = size_row(s)
+        flag = lambda ok: " " if ok else "!"
+        n_ok = s["id"] in OWN_GEOMETRY or 1.10 <= round(rel["n"], 2) <= 1.20
+        print(f"{s['id']:10} {rel['q']:5.2f} {rel['r']:5.2f} {rel['b']:5.2f} {rel['n']:5.2f}{flag(n_ok)} "
+              f"{rel['p']:5.2f} {pb:5.2f}{flag(0.82 <= round(pb, 2) <= 0.88)} {gap:4.0f}{flag(gap >= 10)}")
     return 1 if bad else 0
 
 

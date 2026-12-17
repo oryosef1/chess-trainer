@@ -36,15 +36,15 @@
   "name": "Marble",
   "board": true,
   "light": "#e9e7e2",
-  "dark": "#1e4637",
+  "dark": "#2b5243",
   "pixel": false
  },
  {
   "id": "lava",
   "name": "Lava",
   "board": true,
-  "light": "#473732",
-  "dark": "#140e0d",
+  "light": "#50342f",
+  "dark": "#1c0a06",
   "pixel": false
  },
  {
@@ -99,8 +99,8 @@
   "id": "blueprint",
   "name": "Blueprint",
   "board": true,
-  "light": "#4181c5",
-  "dark": "#215791",
+  "light": "#4282c5",
+  "dark": "#225792",
   "pixel": false
  },
  {

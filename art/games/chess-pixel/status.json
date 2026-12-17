@@ -46,7 +46,7 @@
     },
     "bn": {
       "approved_fingerprint": null,
-      "fingerprint": "sha256:9763c744745d810e3769abe3e2cff46f2f014196aa0297d2a1b5285afc6b9e8d",
+      "fingerprint": "sha256:635ff33aadade7a628ca7f12093692172089226f5f6ec0818f269a88c62610c0",
       "game_exemplar": false,
       "history": [
         [
@@ -60,6 +60,10 @@
         [
           "built",
           "2026-12-17T16:03:42Z"
+        ],
+        [
+          "built",
+          "2026-12-17T18:05:27Z"
         ]
       ],
       "inputs": {},
@@ -94,7 +98,7 @@
     },
     "bp": {
       "approved_fingerprint": null,
-      "fingerprint": "sha256:512d095cc34adb62a258749051d84cfdb4bf20c4e11e428f0e87565580c3f5ed",
+      "fingerprint": "sha256:c7865420a7c6e1bd386311a682f2e498264413d62921f0a14f3bf1c302151fb6",
       "game_exemplar": false,
       "history": [
         [
@@ -108,6 +112,14 @@
         [
           "built",
           "2026-12-17T16:03:43Z"
+        ],
+        [
+          "built",
+          "2026-12-17T18:05:28Z"
+        ],
+        [
+          "built",
+          "2026-12-17T18:08:59Z"
         ]
       ],
       "inputs": {},
@@ -208,7 +220,7 @@
     },
     "wn": {
       "approved_fingerprint": null,
-      "fingerprint": "sha256:24f81fbda3e15107b327d5215c23bb9e3ec229ce7e75d91e765d3b34107bd766",
+      "fingerprint": "sha256:a6a0827707c9b53cdebc05a0ad21f4940b2d686b4f05b0553fb296f341cd08d0",
       "game_exemplar": false,
       "history": [
         [
@@ -222,6 +234,10 @@
         [
           "built",
           "2026-12-17T16:03:41Z"
+        ],
+        [
+          "built",
+          "2026-12-17T18:05:26Z"
         ]
       ],
       "inputs": {},
@@ -234,7 +250,7 @@
     },
     "wp": {
       "approved_fingerprint": null,
-      "fingerprint": "sha256:dca9de571be3fad8650d7b23acdcfa0ec67aa113ec589bed26a54a442535bd0d",
+      "fingerprint": "sha256:b4cf4d0a230e6b0e9d41087df0b702d703d857f33ef6a955a43495d942e459e7",
       "game_exemplar": false,
       "history": [
         [
@@ -248,6 +264,14 @@
         [
           "built",
           "2026-12-17T16:03:41Z"
+        ],
+        [
+          "built",
+          "2026-12-17T18:05:27Z"
+        ],
+        [
+          "built",
+          "2026-12-17T18:08:59Z"
         ]
       ],
       "inputs": {},
