@@ -162,7 +162,8 @@ export async function art({ url, browser }) {
             return null;
           });
           check(dev, 'a game of his with a blunder', !!pk, '');
-          const toBlunder = async () => { await page.evaluate(r => { location.hash = 'game-' + r; }, pk); await sleep(2600); await page.click('#rv-table [data-lb="blunder"][data-side="me"]'); await sleep(1800); };
+          // the label table is folded under "More" since the review restructure (fix-ux): open it first
+          const toBlunder = async () => { await page.evaluate(r => { location.hash = 'game-' + r; }, pk); await sleep(2600); if (!(await page.$('#rv-fold[open]'))) { await page.click('#rv-fold > summary'); await sleep(400); } await page.click('#rv-table [data-lb="blunder"][data-side="me"]'); await sleep(1800); };
           if (pk) {
             await toBlunder();
             const bd = await page.evaluate(() => {

@@ -90,7 +90,7 @@ html[data-look=arcade]{background:var(--bg)}
 [data-look=arcade] .hero,[data-look=arcade] .helpbox.helpbox,[data-look=arcade] .wdl,[data-look=arcade] .xpbar,[data-look=arcade] .stat,[data-look=arcade] .compare,[data-look=arcade] .rvtab,[data-look=arcade] .rvacc > div,[data-look=arcade] .leavebar,[data-look=arcade] .syncpill,[data-look=arcade] .banner.intro{border:var(--line-w) solid var(--line);border-bottom-width:4px;box-shadow:none}
 [data-look=arcade] .hero{background:var(--surface);background-image:none;border-radius:20px}
 [data-look=arcade] .rvtab{border-collapse:separate;border-spacing:0}
-[data-look=arcade] .rvtab .cnt{background:var(--tonal);border:var(--line-w) solid var(--line);font-family:var(--f-num);font-weight:600}
+[data-look=arcade] .rvtab .cnt{background-color:var(--tonal);box-shadow:inset 0 0 0 var(--line-w) var(--line);font-family:var(--f-num);font-weight:600} /* the edge drawn inside: the 5px transparent borders are the tap target (base.css) */
 [data-look=arcade] .stat b{font-size:26px}
 /* the coach box: a stripe on the reading side (green, red for a mistake) */
 [data-look=arcade] .helpbox.helpbox{border-inline-start:6px solid var(--ok);border-radius:18px}

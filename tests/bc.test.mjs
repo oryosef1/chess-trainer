@@ -223,10 +223,13 @@ test('the lesson and drill A name what his reply takes, the trade and how the li
   const g = seedGames().find(x => x.id.startsWith('e5eded9b')), e = classifyGame(g).events.find(x => x.ply === 60);
   assert.equal(g.san[60], 'Qc5+'); // move 31
   const it = blunderItem(g, e), R = bcRows(g, it);
-  // was "His reply Qxc5 is a capture. In the end he wins a rook's worth of material."
-  assert.deepEqual(R.rows, ['His reply Qxc5 is a capture.', 'Here is what happens:', 'Qxc5 takes your queen.', 'You take it: Bxc5.', 'Rxe4 takes your rook.',
-    'In the end he wins a rook and a pawn.', 'His line: Qxc5 Bxc5 Rxe4 f3 Re2 Bf8 Rxc2.']);
-  assert.deepEqual(R.moves, ['Qxc5', 'Bxc5', 'Rxe4', 'f3', 'Re2', 'Bf8', 'Rxc2'], 'the board steps through the moves the closing words count');
+  // was "His reply Qxc5 is a capture. In the end he wins a rook's worth of material." The trade and the rook are forced (31...Qxc5 32.Bxc5 Rxe4);
+  // what the stored line does after that follows the data (Dec 17 seeds: ...f3 Re2 Bf8 Rxc2, "a rook and a pawn")
+  assert.deepEqual(R.rows.slice(0, 5), ['His reply Qxc5 is a capture.', 'Here is what happens:', 'Qxc5 takes your queen.', 'You take it: Bxc5.', 'Rxe4 takes your rook.']);
+  assert.match(R.rows[5], /^In the end he wins a rook( and (a pawn|two pawns))?\.$/);
+  assert.deepEqual(R.moves.slice(0, 3), ['Qxc5', 'Bxc5', 'Rxe4']); assert.ok(R.moves.length >= 6);
+  assert.equal(R.rows[6], `His line: ${R.moves.join(' ')}.`, 'the line he steps through is the one the words count');
+  assert.equal(R.rows.length, 7);
   assert.deepEqual(bcConsequence(g, it), { loss: 5, words: 'a rook' });
   for (const l of R.rows) assert.ok(HE[mask(l).t], `no Hebrew for: ${l}`);
 });

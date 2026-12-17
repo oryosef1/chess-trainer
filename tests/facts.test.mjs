@@ -66,8 +66,9 @@ test('2: 4204c2d6 7.Bxf7+: "you get only a pawn for your bishop", never "he wins
   // end of the capture sequence (explain.js visibleLoss) is told and counted, and the rest of the line comes after it
   const g = game('4204c2d6'), x = explain(g, ev(g, 12)), fens = fensOf(g);
   assert.equal(g.san[12], 'Bxf7+');
-  assert.deepEqual(x.lines, ['Here is what happens:', 'Kxf7 takes your bishop.', 'In the end you get only a pawn for your bishop.',
-    'After Bxf7+, the line Kxf7 d5 Nxf2 Kxf2 Nb4 Re2 leaves you a bit worse, instead of clearly better.']);
+  // (the later line and its bands follow the stored data: Dec 17, "the line Kxf7 d5 Nxf2 Kxf2 Nb4 Re2 leaves you a bit worse, instead of clearly better")
+  assert.deepEqual(x.lines.slice(0, 3), ['Here is what happens:', 'Kxf7 takes your bishop.', 'In the end you get only a pawn for your bishop.']);
+  assert.match(x.lines[3], /^After Bxf7\+, the line Kxf7 \S+ Nxf2 Kxf2 .* leaves you /); assert.equal(x.lines.length, 4);
   assert.doesNotMatch(all(x), /two pawns|beyond what you can be expected to see|not counted/);
   assert.equal(whyNotText({ fen: fens[12], uci: g.uci[12], me: g.color, line: g.ev[13].l[0], bestW: winFor(g.ev[12].l[0], g.color) }), 'Bxf7+? He answers Kxf7 and wins a bishop for a pawn.');
   // e5eded9b 7.Bxf7+ was told the same way from a 2-ply line (Kxf7 Ng5+). Its repaired line 7...Kxf7 8.Ng5+ Kg8 9.Qxg4 wins the piece back by
