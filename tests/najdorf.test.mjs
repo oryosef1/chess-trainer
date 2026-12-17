@@ -67,6 +67,10 @@ test('najdorf: the main branches reach about move 12 and the deviations are ther
   const starts = NPIECES.map(P => P.moves);
   for (const s of ['e4 c5 Nf3 d6 d4 cxd4 Nxd4 Nf6 Nc3 a6 Be3 e5', 'e4 c5 Nf3 d6 d4 cxd4 Nxd4 Nf6 Nc3 a6 Be3 e6', 'e4 c5 Nf3 d6 d4 cxd4 Nxd4 Nf6 Nc3 a6 Be3 Ng4'])
     assert.ok(starts.some(m => m.startsWith(s + ' ')), `a line through ${s}`);
+  // a short piece for each of his other tries, so he is never lost: 2...Nc6, 2...e6, 3...Nf6, 4...e5, the Dragon, 6...Nbd7, 6...b5, 6...Qb6
+  for (const s of ['e4 c5 Nf3 Nc6', 'e4 c5 Nf3 e6', 'e4 c5 Nf3 d6 d4 Nf6', 'e4 c5 Nf3 d6 d4 cxd4 Nxd4 e5', 'e4 c5 Nf3 d6 d4 cxd4 Nxd4 Nf6 Nc3 g6',
+    'e4 c5 Nf3 d6 d4 cxd4 Nxd4 Nf6 Nc3 a6 Be3 Nbd7', 'e4 c5 Nf3 d6 d4 cxd4 Nxd4 Nf6 Nc3 a6 Be3 b5', 'e4 c5 Nf3 d6 d4 cxd4 Nxd4 Nf6 Nc3 a6 Be3 Qb6'])
+    assert.ok(NPIECES.some(P => P.moves.startsWith(s + ' ') && split(P.moves).length - split(s).length >= 2), `a short piece after ${s}`);
 });
 
 test('najdorf: every name, why, quiz and plan has Hebrew, with its moves kept and no ending glued to a move', () => {
