@@ -2,6 +2,7 @@
 // analysis pass that saves itself and resumes. Pure of the DOM and the store: app.js gives it what it needs.
 import { Chess } from '../lib/chess.js';
 import { fensOf } from './core.js';
+import { ANAV } from './pv.js';
 
 export const EVERY = 10 * 60 * 1000; // a fetch at most this often
 export const SAVE_EVERY = 10;        // plies between saves of a game being analysed
@@ -44,17 +45,21 @@ export function pickNew(text, parse, games, queue = []) {
 }
 
 // The first, quick pass over a game: one search per position, from where `g.ev` ends (a game saved at ply 20 goes on at 20).
+// Every position gets the same budget ('quick'), his and his opponent's, so both sides' moves are judged from lines of the same kind;
+// his positions get 3 lines, his opponent's 1. Lines are made long enough to read (`full`, js/pv.js). A game started here is stamped
+// with ANAV; a game resumed from an older pass keeps what it had (the repair in app.js looks at it).
 // deps: search(fen, opts), budget(job), save(g) (every SAVE_EVERY plies and at the end), progress(done, total), stale() -> true to stop.
 // -> true when every position has its evaluation, false when stopped.
 export async function analyseQuick(g, { search, budget, save, progress, stale }) {
   const fens = fensOf(g), total = fens.length;
+  if (!g.ev.length) g.anav = ANAV;
   while (g.ev.length < total) {
     if (stale && stale()) return false;
     const i = g.ev.length, c = new Chess(fens[i]);
     if (c.isGameOver()) g.ev.push(null);
     else {
       const mine = c.turn() === g.color;
-      const r = await search(fens[i], mine ? { nodes: budget('quick'), multipv: 3, bg: true } : { nodes: budget('quickOpp'), multipv: 1, bg: true });
+      const r = await search(fens[i], { nodes: budget('quick'), multipv: mine ? 3 : 1, bg: true, full: true });
       if (stale && stale()) return false;
       g.ev.push(r);
     }

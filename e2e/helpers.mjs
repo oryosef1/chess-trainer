@@ -30,9 +30,10 @@ export async function launch({ phone = false, lang = 'en', baseURL, browser, loo
 // Open the app in dev (memory) mode at #hash and wait until the first screen has rendered.
 // caro: switch the Caro-Kann tree back on (it is off for Or and Bini), for the tests of its content (?dev&caro)
 // motion: the animations run under webdriver too (?dev&motion), for e2e/motion.mjs
-export async function openApp(page, hash = 'today', { wait = 900, caro = false, motion = false } = {}) {
+// repair: the one-time repair of short engine lines runs in memory mode too (?dev&repair), for e2e/pvfix.mjs
+export async function openApp(page, hash = 'today', { wait = 900, caro = false, motion = false, repair = false } = {}) {
   const base = page.context()._options?.baseURL || '';
-  await page.goto(`${base}/?dev${caro ? '&caro' : ''}${motion ? '&motion' : ''}#${hash}`);
+  await page.goto(`${base}/?dev${caro ? '&caro' : ''}${motion ? '&motion' : ''}${repair ? '&repair' : ''}#${hash}`);
   await page.waitForFunction(() => window.__boot === '' && document.querySelector('#view')?.children.length > 0, null, { timeout: 30000 });
   await page.waitForTimeout(wait);
 }

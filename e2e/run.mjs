@@ -13,6 +13,7 @@ import { sync } from './sync.mjs';
 import { review } from './review.mjs';
 import { roast } from './roast.mjs';
 import { analysis } from './analysis.mjs';
+import { pvfix } from './pvfix.mjs';
 import { gfix } from './gfix.mjs';
 import { fixlearn } from './fixlearn.mjs';
 import { flow } from './flow.mjs';
@@ -29,7 +30,7 @@ import { opening } from './opening.mjs';
 const s = await serve(); const browser = await chromium.launch();
 const results = [];
 const only = process.env.CT_E2E ? process.env.CT_E2E.split(',') : null; // CT_E2E=calc,plan,smoke runs just those files
-for (const [name, fn] of [['smoke', smoke], ['fixa', fixa], ['cards', cards], ['fixb', fixb], ['plan', plan], ['calc', calc], ['swap', swap], ['conv', conv], ['sync', sync], ['review', review], ['roast', roast], ['analysis', analysis], ['gfix', gfix], ['art', art], ['opening', opening], ['motion', motion], ['fixlearn', fixlearn], ['flow', flow], ['layout', layout], ['truth', truth], ['looks', looks], ['rank', rank], ['layout4', layout4]]) {
+for (const [name, fn] of [['smoke', smoke], ['fixa', fixa], ['cards', cards], ['fixb', fixb], ['plan', plan], ['calc', calc], ['swap', swap], ['conv', conv], ['sync', sync], ['review', review], ['roast', roast], ['analysis', analysis], ['gfix', gfix], ['pvfix', pvfix], ['art', art], ['opening', opening], ['motion', motion], ['fixlearn', fixlearn], ['flow', flow], ['layout', layout], ['truth', truth], ['looks', looks], ['rank', rank], ['layout4', layout4]]) {
   if (only && !only.includes(name)) continue;
   if (name === 'layout4' && !only) continue; // the same sweep as layout, four times: asked for by name
   console.log(`\n== ${name} ==`);
