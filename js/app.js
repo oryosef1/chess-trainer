@@ -1148,12 +1148,18 @@ function vGame(rid, plyArg) {
     layer.innerHTML = [a, b].map(q => `<i class="rvhl" style="left:${q.x}px;top:${q.y}px;width:${q.s}px;height:${q.s}px;--c:${col}"></i>`).join('')
       + `<i class="rvbadge" data-label="${L.label}" style="left:${b.x + b.s - w - 1}px;top:${b.y + 1}px;width:${w}px;height:${w}px;font-size:${Math.round(w * 0.48)}px;--c:${col}">${LABEL_SYM[L.label]}</i>`;
   }
-  // what the coach says about the move at ply p: { head, lines, more, warn, swap, pun, bc }
+  // what the coach says about the move at ply p, with a small note while a deeper search re-checks that moment (the text is shown at
+  // once, from the quick search, and redrawn if the deeper search changes it): never an empty coach box that waits
   function coachData(p) {
+    const d = coachData0(p);
+    if (deepPend && (deepPend.has(p) || deepPend.has(p + 1)) && d.lines.length) d.lines = [RT.deepNote, ...d.lines];
+    return d;
+  }
+  // { head, lines, more, warn, swap, pun, bc }
+  function coachData0(p) {
     const L = LB[p], san = g.san[p], mine = L.color === me, label = L.label, d = { head: san, lines: [], more: [], warn: false, swap: false, pun: false, bc: '' };
     if (!label) return d;
     d.head = RT.head(label, san);
-    if (deepPend && (deepPend.has(p) || deepPend.has(p + 1))) { d.lines = [RT.deepWait]; return d; }
     const b4 = g.ev[p] && g.ev[p].l[0] ? g.ev[p].l[0].pv[0] : null, bestSan = b4 ? uciToSan(fens[p], b4) : null, differs = b4 && b4.slice(0, 4) !== g.uci[p].slice(0, 4);
     if (label === 'brilliant') d.lines = [RT.brilliantLine];
     else if (label === 'great') d.lines = [RT.greatLine];

@@ -15,6 +15,7 @@ export const T = {
   nextKey: 'Next key moment', noMoreKey: 'No more key moments.', showLine: 'Show line', retry: 'Retry', more: 'More',
   stepIntro: 'Tap ▶ to go through the game move by move. Every move gets a label and a short explanation.',
   deepWait: 'This moment is being double-checked with a deeper search. Its explanation comes when that is done.',
+  deepNote: 'Double-checking this moment with a deeper search…',
   head: (label, san) => HEAD[label](san),
   bestWas: san => `Best was ${san}.`,
   brilliantLine: 'It gives something up, and it still comes out well.',
