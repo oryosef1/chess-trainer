@@ -621,7 +621,7 @@ export const HE_WHITE2 = {
  "Black blocks with ...⟦0⟧, which develops his ⟦1⟧ with tempo, and the check has gained you nothing. You end up worse (engine: Black about +⟦2⟧).": "השחור חוסם עם ...⟦0⟧, שמפתח את ה⟦1⟧ שלו בקצב, והשח לא הרוויח לך כלום. אתה מגיע לעמדה גרועה יותר (המנוע: לשחור בערך +⟦2⟧).",
  "...⟦0⟧ or ...⟦1⟧ and your ⟦2⟧ is lost for a ⟦3⟧ (engine: Black about +⟦4⟧).": "...⟦0⟧ או ...⟦1⟧ וה⟦2⟧ שלך הולך לאיבוד תמורת ⟦3⟧ (המנוע: לשחור בערך +⟦4⟧).",
  "After ⟦0⟧ Black has only two good answers: ⟦1⟧ and ⟦2⟧ (next pieces). Everything else loses fast, for example ⟦3⟧, ⟦4⟧ and ⟦5⟧.": "אחרי ⟦0⟧ לשחור יש רק שתי תשובות טובות: ⟦1⟧ ו־⟦2⟧ (בקטעים הבאים). כל השאר מפסיד מהר, למשל ⟦3⟧, ⟦4⟧ ו־⟦5⟧.",
- "Check on the open e-file. Black has to move the ⟦0⟧ or block, and his ⟦1⟧ stays in the open.": "שח על הקו הפתוח. השחור חייב להזיז את ה⟦0⟧ או לחסום, וה⟦1⟧ שלו נשאר חשוף.",
+ "Check on the open e-file. Black has to move the ⟦0⟧ or block, and his ⟦1⟧ stays in the open.": "שח בטור e הפתוח. השחור חייב להזיז את ה⟦0⟧ או לחסום, וה⟦1⟧ שלו נשאר חשוף.",
  "Right. Black's best answer is ...⟦0⟧, and then he can never castle. ⟦1⟧ gives you the initiative.": "נכון. התשובה הטובה ביותר של השחור היא ...⟦0⟧, ואז הוא לא יכול לבצע צריחה לעולם. ⟦1⟧ נותן לך את היוזמה.",
  "...⟦0⟧ and the ⟦1⟧ ⟦2⟧ falls. You are worse (engine: Black about +⟦3⟧).": "...⟦0⟧ וה⟦2⟧ ב־⟦1⟧ נופל. אתה במצב גרוע יותר (המנוע: לשחור בערך +⟦3⟧).",
  "If Black takes back with the ⟦0⟧, ⟦1⟧ wins the ⟦2⟧ ⟦3⟧ back and hits the ⟦4⟧ ⟦5⟧ and the ⟦6⟧ square at once. You are clearly better (engine: about +⟦7⟧).": "אם השחור לוקח בחזרה עם ה⟦0⟧, ⟦1⟧ מחזיר את ה⟦3⟧ ב־⟦2⟧ ותוקף את ה⟦5⟧ ב־⟦4⟧ ואת המשבצת ⟦6⟧ בבת אחת. אתה טוב יותר בבירור (המנוע: בערך +⟦7⟧).",

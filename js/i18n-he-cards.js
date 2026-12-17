@@ -82,11 +82,11 @@ export const HE_CARDS = {
   'His best answer: ⟦0⟧.': 'התשובה הטובה ביותר שלו: ⟦0⟧.',
   '⟦0⟧ is not your line here. Your line is ⟦1⟧:': '⟦0⟧ הוא לא הווריאנט שלך כאן. הווריאנט שלך הוא ⟦1⟧:',
   '⟦0⟧ is not your line here. Your line is ⟦1⟧.': '⟦0⟧ הוא לא הווריאנט שלך כאן. הווריאנט שלך הוא ⟦1⟧.',
-  '⟦0⟧ is your move in': '⟦0⟧ הוא המסע שלך בקו',
+  '⟦0⟧ is your move in': '⟦0⟧ הוא המסע שלך בווריאנט',
   'Here': 'כאן',
   'his ⟦0⟧ is on ⟦1⟧, not ⟦2⟧': 'ה⟦0⟧ שלו ב־⟦1⟧ ולא ב־⟦2⟧',
   'your ⟦0⟧ is on ⟦1⟧, not ⟦2⟧': 'ה⟦0⟧ שלך ב־⟦1⟧ ולא ב־⟦2⟧',
-  'Line': 'קו',
+  'Line': 'וריאנט',
   // browsing a line, the replay and the speed of his moves
   'Viewing ⟦0⟧. Tap the last move or press → to go back.': 'צופה ב־⟦0⟧. לחץ על המסע האחרון או לחץ → כדי לחזור.',
   'Viewing the start position. Tap the last move or press → to go back.': 'צופה בעמדת הפתיחה. לחץ על המסע האחרון או לחץ → כדי לחזור.',

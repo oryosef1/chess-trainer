@@ -22,7 +22,7 @@ export const HE_REVIEW = {
   'Tap or drag the graph to jump to a move.': 'לחץ או גרור על הגרף כדי לקפוץ למסע.',
   'Start review': 'התחל סקירה', 'Your mistakes': 'הטעויות שלך', 'Back to the summary': 'חזרה לסיכום',
   'Next key moment': 'הרגע הבא', 'No more key moments.': 'אין עוד רגעים חשובים.',
-  'Show line': 'הראה קו', 'Retry': 'נסה שוב', 'More': 'עוד',
+  'Show line': 'הראה וריאנט', 'Retry': 'נסה שוב', 'More': 'עוד',
   'Tap ▶ to go through the game move by move. Every move gets a label and a short explanation.': 'לחץ על ▶ כדי לעבור על המשחק מסע אחר מסע. כל מסע מקבל תווית והסבר קצר.',
   'It gives something up, and it still comes out well.': 'הוא מוותר על משהו, ובכל זאת יוצא טוב.',
   'The next best move was clearly worse.': 'המסע הבא בטיבו היה גרוע בהרבה.',

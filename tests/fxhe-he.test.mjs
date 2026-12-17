@@ -103,3 +103,7 @@ test('a sentence about any piece reads right for the queen too (feminine)', asyn
     assert.ok(!/מלכה[^.:]*(?:היה|מותקף|בטוח|אותו)/.test(he), he);
   }
 });
+test('a line is וריאנט on the review button too, as in the text under it', () => {
+  assert.match(HE['Show line'], /וריאנט/); assert.match(HE['Line'], /וריאנט/);
+  assert.deepEqual(offenders(/(?<![א-ת])ווריאנט/), [], 'וריאנט takes a double vav only after a prefix');
+});
