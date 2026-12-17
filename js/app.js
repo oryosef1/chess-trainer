@@ -14,7 +14,7 @@ import { narrate, explain, explainBetter, lessBest } from './explain.js';
 import { PIECES } from './caro.js';
 import { WPIECES, WORDER } from './white.js';
 import { DPIECES, DORDER } from './dtree.js';
-import { DRPIECES, DRORDER } from './dragon.js';
+import { DRPIECES, DRORDER, BINI_DRPIECES, BINI_DRORDER } from './dragon.js';
 import { GPIECES, GORDER } from './grunfeld.js';
 import * as SC from './scout.js';
 import { binifyRep } from './rep_bini.js';
@@ -2063,6 +2063,8 @@ function applyRep() {
   // Bini too has switched to the Accelerated Dragon against 1.e4 (Or, 2026-12-16): his Scandinavian tree is kept but off, like Or's Caro-Kann
   TREES.caro.off = !DEV_CARO;
   TREES.dragon.off = false;
+  // his own move order, 2...g6 (Or, 2026-12-18): the same Dragon through 2...g6 3.d4 cxd4 4.Nxd4 Nc6, plus his tries (js/dragon.js binisDragon). Or's tree is untouched.
+  Object.assign(TREES.dragon, { P: BINI_DRPIECES, order: BINI_DRORDER }); delete TREES.dragon.idx;
   TREES.gr.off = true; // Or's Grünfeld
   matchCache.clear();
 }

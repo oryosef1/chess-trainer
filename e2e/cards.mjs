@@ -644,9 +644,57 @@ export async function cards({ url, browser }) {
     } catch (e) { failures.push('14: ' + e.message.split('\n')[0]); }
     await close();
   }
+  /* 15. Bini's Dragon (Or, 2026-12-18): his profile, from his own seed games, shows the Accelerated Dragon through his move order 2...g6
+     (no backup needed: a backup with only his username loads data/games-seed-bi-p.json) */
+  if (want(15)) {
+    const { writeFileSync, mkdtempSync } = await import('node:fs'), { tmpdir } = await import('node:os'), { join } = await import('node:path');
+    const file = join(mkdtempSync(join(tmpdir(), 'ct-bini-g6-')), 'bini-only.json');
+    writeFileSync(file, JSON.stringify({ exported: Date.now(), meta: { ccUser: 'bi-p' }, reviews: {}, deck: {}, games: [] }));
+    for (const lang of ['en', 'he']) {
+      const { page, close } = await launch({ phone: true, lang, baseURL: url, browser });
+      const errs = errors(page);
+      try {
+        await openApp(page, 'today'); await loadBackup(page, file);
+        // his own games: the app keeps the seed it loaded first (Or's, in dev memory mode), so his seed file is read here and matched against his tree
+        const info = await ct(page, async () => {
+          const seed = await (await fetch('data/games-seed-bi-p.json')).json();
+          const T = __ct.TREES.dragon, mine = seed.filter(g => g.color === 'b' && g.san.slice(0, 4).join(' ') === 'e4 c5 Nf3 g6');
+          return { user: __ct.S.meta.ccUser, seed: seed.length, start: T.P.slice(0, 3).map(P => P.moves), nc6: T.P.filter(P => P.moves.startsWith('e4 c5 Nf3 Nc6')).map(P => P.id),
+            ids: T.P.map(P => P.id), order: T.order.slice(0, 4), next: (__ct.treeNext(T) || {}).id, games: mine.length, inBook: mine.map(g => (__ct.caroMatch(g) || { L: 0 }).L) };
+        });
+        check(info.user === 'bi-p' && info.seed > 100, `${lang}: Bini's profile with his seed games: ` + JSON.stringify({ user: info.user, seed: info.seed }));
+        check(JSON.stringify(info.start) === JSON.stringify(['e4 c5', 'e4 c5 Nf3 g6', 'e4 c5 Nf3 g6 d4 cxd4 Nxd4 Nc6']) && !info.nc6.length, `${lang}: his Dragon starts 2...g6 3.d4 cxd4 4.Nxd4 Nc6 and has no 2...Nc6 line: ` + JSON.stringify(info.start) + ' ' + info.nc6.join());
+        check(['adg-qxd4', 'adg-c4', 'adg-c3', 'adg-nc3', 'adg-bc4', 'ad-nc3', 'ad-maroczy'].every(id => info.ids.includes(id)) && info.order.join() === 'ad-start,adg-nf3,adg-trunk,adg-qxd4', `${lang}: his tries and the shared lines are in his tree: ` + info.order.join());
+        check(info.next === 'ad-start' || info.next === 'adg-nf3', `${lang}: the next line to learn is his start: ` + info.next);
+        // his own games with 2...g6 now stay in the book past move 3 (with Or's tree they left it at 2...g6)
+        check(info.games >= 5 && info.inBook.every(L => L >= 6), `${lang}: his 2...g6 games stay in his tree past move 3: ` + JSON.stringify(info.inBook));
+        await page.evaluate(() => { location.hash = 'dragon'; }); await page.waitForTimeout(1200);
+        const t = await page.innerText('#view');
+        if (lang === 'en') {
+          check(/Developing: 2\.Nf3 g6/.test(t) && /Against 4\.Qxd4/.test(t) && /Other third moves: 3\.c3, 3\.Nc3, 3\.Bc4, 3\.c4/.test(t) && !/Rossolimo|2\.Nf3 Nc6/.test(t), 'his Dragon screen shows his start and his tries, no 2...Nc6 line: ' + t.slice(0, 300).replace(/\n/g, ' / '));
+          await shot(page, 'bini-dragon-tree');
+        } else {
+          await page.waitForTimeout(600);
+          const en = (await visibleEnglish(page)).filter(x => !/^[\w-]+$/.test(x)); check(!en.length, `he: English left on his Dragon screen: ${JSON.stringify(en.slice(0, 6))}`);
+        }
+        // a shared line through his order, and one of his own lines
+        for (const [id, starts] of [['ad-nc3', '1.e4 c5 2.Nf3 g6 3.d4 cxd4 4.Nxd4 Nc6 5.Nc3 Bg7 6.Be3 Nf6'], ['adg-qxd4', '1.e4 c5 2.Nf3 g6 3.d4 cxd4 4.Qxd4 Nf6']]) {
+          await page.evaluate(h => { location.hash = h; }, 'dragonline-' + id); await page.waitForTimeout(1200);
+          const lm = await page.evaluate(() => document.querySelector('.linemoves')?.textContent || '');
+          check(lm.startsWith(starts), `${lang}: the ${id} line page plays his order: ${lm.slice(0, 80)}`);
+          if (lang === 'he') { await page.waitForTimeout(500); const en = (await visibleEnglish(page)).filter(x => !/^[\w-]+$/.test(x)); check(!en.length, `he: English left on the ${id} line page: ${JSON.stringify(en.slice(0, 6))}`); }
+          else if (id === 'adg-qxd4') await shot(page, 'bini-dragon-qxd4');
+        }
+        const sc = await noHorizontalScroll(page); check(sc.ok, `${lang}: no horizontal scroll on Bini's Dragon`);
+        check(errs.list.length === 0, `${lang}: errors on Bini's Dragon: ` + errs.list.join(' | '));
+        rows.push({ test: '15 Bini 2...g6 ' + lang, cards: info.ids.length });
+      } catch (e) { failures.push(`15 ${lang}: ` + e.message.split('\n')[0]); }
+      await close();
+    }
+  }
   console.table(rows);
   for (const f of failures) console.log('FAIL ' + f);
-  const nb = !process.env.CT_CARDS || process.env.CT_CARDS.split(',').includes('book') ? await book({ url, browser }) : 0;
+  const nb =!process.env.CT_CARDS || process.env.CT_CARDS.split(',').includes('book') ? await book({ url, browser }) : 0;
   return failures.length + nb;
 }
 

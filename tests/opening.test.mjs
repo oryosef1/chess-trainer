@@ -5,7 +5,7 @@ import { existsSync, readFileSync } from 'node:fs';
 import { Chess } from '../lib/chess.js';
 import { nameOf, repAt, leftAt, seenIn } from '../js/opening.js';
 globalThis.localStorage = { getItem: () => null, setItem: () => {} };
-const { DRPIECES } = await import('../js/dragon.js');
+const { DRPIECES, BINI_DRPIECES } = await import('../js/dragon.js');
 const { WPIECES, WORDER } = await import('../js/white.js');
 const { GPIECES } = await import('../js/grunfeld.js');
 const { binifyRep } = await import('../js/rep_bini.js');
@@ -19,7 +19,8 @@ const white = { key: 'white', name: 'White with 1.e4', side: 'w', P: WPIECES };
 const gr = { key: 'gr', name: 'Grünfeld', side: 'b', P: GPIECES };
 const R = binifyRep({ WPIECES, WORDER });
 const biniWhite = { key: 'white', name: R.white.name, side: 'w', P: R.white.P }, biniD = { key: 'd', name: R.d.name, side: 'b', P: R.d.P };
-const OR = [white, dragon, gr], BINI = [biniWhite, dragon, biniD];
+const biniDragon = { ...dragon, P: BINI_DRPIECES }; // his own move order, 2...g6 (js/dragon.js binisDragon)
+const OR = [white, dragon, gr], BINI = [biniWhite, biniDragon, biniD];
 
 test('nameOf: the screenshot position is the Accelerated Dragon', () => {
   const n = nameOf(SHOT, openings);
@@ -50,6 +51,10 @@ test('repAt: Bini sees his own tree where he has one', () => {
   const o = repAt(OR, split('d4 Nf6 c4 g6')), b = repAt(BINI, split('d4 Nf6 c4 g6'));
   assert.equal(o.tree.key, 'gr'); assert.equal(b.tree.key, 'd'); assert.notEqual(o.tree.name, b.tree.name);
   assert.equal(repAt(BINI, SHOT).tree.key, 'dragon');
+  // his own order 2...g6 4...Nc6; the screenshot position (Or's order) is the same position, so it is his book too
+  assert.equal(repAt(BINI, split('e4 c5 Nf3'), undefined, 'b').ourMove, 'g6'); assert.equal(repAt(OR, split('e4 c5 Nf3'), undefined, 'b').ourMove, 'Nc6');
+  assert.equal(repAt(BINI, split('e4 c5 Nf3 g6 d4 cxd4 Nxd4'), undefined, 'b').ourMove, 'Nc6');
+  assert.equal(repAt(BINI, split('e4 c5 Nf3 g6 d4 cxd4 Qxd4'), undefined, 'b').ourMove, 'Nf6');
   const w = repAt(BINI, split('e4 e5 Nf3 Nc6'));
   assert.equal(w.tree.key, 'white'); assert.equal(w.ourMove, 'Bc4');
 });
