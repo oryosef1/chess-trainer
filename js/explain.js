@@ -260,9 +260,10 @@ export function explainBetter({ fenBefore, best, betterLine, betterEval, me, aft
   if (c.inCheck()) did.push('gives check');
   // pieces of his now attacked by the moved piece that can be won
   const hits = [];
+  const was = new Set(attacksFrom(new Chess(fenBefore), mv.from)); // what the piece already attacked before it moved is no news ("Rc4 attacks his knight on b4" from d4)
   for (const sq of attacksFrom(c, mv.to)) {
     const p = c.get(sq);
-    if (p && p.color === them && p.type !== 'k' && seeGain(fenAfterBest, sq) >= 2) hits.push(`${PIECE_NAME[p.type]} on ${sq}`);
+    if (p && p.color === them && p.type !== 'k' && seeGain(fenAfterBest, sq) >= 2 && !was.has(sq)) hits.push(`${PIECE_NAME[p.type]} on ${sq}`);
   }
   if (hits.length) did.push(`attacks his ${hits.join(' and ')}`);
   // pins: a line piece that hits one of his pieces with his king or queen behind it

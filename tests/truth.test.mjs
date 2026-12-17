@@ -4,7 +4,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { Chess } from '../lib/chess.js';
-import { classifyGame, fensOf, replyWins, goodMoves, VAL } from '../js/core.js';
+import { classifyGame, fensOf, replyWins, goodMoves, attacksFrom, VAL } from '../js/core.js';
 import { explain, explainBetter } from '../js/explain.js';
 
 const read = f => JSON.parse(readFileSync(new URL(f, import.meta.url), 'utf8'));
@@ -80,3 +80,20 @@ test('T7: "pins his bishop to his queen" is not said when the bishop just takes 
   assert.ok(n > 0, 'no pin sentence in the seeds');
 });
 
+
+test('"X attacks his knight on b4" is said only when the moved piece did not attack it before (explainBetter)', () => {
+  let n = 0;
+  for (const g of seed) {
+    const fens = fensOf(g);
+    for (const e of classifyGame(g).events) {
+      const b = g.ev[e.ply], a = g.ev[e.ply + 1];
+      const out = explainBetter({ fenBefore: fens[e.ply], best: e.best, betterLine: b.l[0].pv, betterEval: b.l[0], me: g.color, afterBadLine: a && a.l[0], punishFirst: a && a.l[0] ? a.l[0].pv[0] : null, punishSan: '', fenAfterBad: fens[e.ply + 1] });
+      for (const l of out) {
+        const m = /^(\S+) .*attacks his (.+?)(?: and takes| and gives| and pins|\.$)/.exec(l); if (!m) continue;
+        const c0 = new Chess(fens[e.ply]), mv = c0.move(m[1]), was = new Set(attacksFrom(new Chess(fens[e.ply]), mv.from));
+        for (const x of m[2].split(' and ')) { const sq = x.split(' on ')[1]; if (sq) { assert.ok(!was.has(sq), `${g.id} ply ${e.ply}: ${l}`); n++; } }
+      }
+    }
+  }
+  assert.ok(n > 10, 'attack sentences: ' + n);
+});
