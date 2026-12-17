@@ -7,11 +7,14 @@
 // The marks' tokens come from the CSS: a set's from the block whose selector names [data-marks=<id>] (css/set-skins.css, and the look
 // files for club, arcade, study and classic), a look's from its [data-look=<id>] blocks. Every colour is #rrggbb, every opacity a number.
 // What is checked, against every square the mark can sit on (the set's light and dark colours of img/sets/sets.json, and for a set with a
-// board image the mean colour of each of its 64 squares and of each square's centre; the Classic boards' four colour pairs; a look also on
-// its own --sq-light/--sq-dark in both modes):
-//   tints (last move from and to, selected, check, hint, zone): the mark at its opacity over the square differs from it by CIEDE2000 >= 10
-//   lines (the four arrow kinds, the right-click arrows and circles, move dots, capture rings): WCAG contrast >= 3 of the mark at its
-//     opacity, or of its outline (--mk-halo: arrows when --ar-halo-w > 0, dots and rings when --mk-halo-w > 0), against the square
+// board image, for each of its 64 squares, the mean colour of the square, of its centre, and of its darkest and its lightest 10% of pixels
+// (a textured board's cracks, veins and grid lines); the Classic boards' four colour pairs; a look's default marks on its own set's board):
+//   tints (last move from and to, selected, check, hint, zone; they fill a square, so against its mean colours): the mark at its opacity over
+//     the square differs from it by CIEDE2000 >= 10 (Game Boy's last move >= 14: tests/marks.test.mjs)
+//   lines (the four arrow kinds, the right-click arrows and circles, move dots, capture rings; thin, so also against the darkest and the lightest
+//     10% of each square's pixels): WCAG contrast >= 3 of the mark, or of its outline (--mk-halo: arrows when --ar-halo-w > 0, dots and rings
+//     when --mk-halo-w > 0; arrows also of their rim, --ar-rim, outside the outline); and the mark's own fill >= 1.5 against the square's colours, so the colour itself shows, not just its edge. Mark and outline both at the mark's opacity: it is the opacity of the
+//     arrow's group (the outline drawn inside it) and of the dot's or ring's <use> (the outline is its stroke)
 //   meanings: the four arrow kinds differ pairwise by CIEDE2000 >= 20; good and bad differ in L* by >= 15 (colour-blind safety);
 //     bad is a danger hue (red to orange, or red-magenta) and good a go hue (yellow-green to violet-blue), both with chroma >= 20
 import { readFileSync, writeFileSync, existsSync } from 'node:fs';
@@ -32,11 +35,11 @@ export const OPACITY = ['mk-last-op', 'mk-sel-op', 'mk-check-op', 'mk-hint-op', 
 // (glow, bevel, rough edge), the dots' and rings'
 // outline width (sprite units, 40 a square) and filter, the shapes (round, or pixel: square dots and stepped heads), shape-rendering,
 // the drag ghost's filter, the move-label badge's filter on the board and the opacity of its square highlights
-export const STYLE = ['ar-w', 'ar-cap', 'ar-dash', 'ar-halo-w', 'ar-fx', 'mk-halo-w', 'mk-fx', 'mk-shape', 'mk-render', 'mk-ghost', 'mk-badge', 'mk-lb-op'];
+export const STYLE = ['ar-w', 'ar-cap', 'ar-dash', 'ar-halo-w', 'ar-rim', 'ar-fx', 'mk-halo-w', 'mk-fx', 'mk-shape', 'mk-render', 'mk-ghost', 'mk-badge', 'mk-lb-op'];
 export const TOKENS = [...COLOURS, ...OPACITY, ...STYLE];
 const OP_OF = { 'mk-from': 'mk-last-op', 'mk-to': 'mk-last-op', 'mk-sel': 'mk-sel-op', 'mk-check': 'mk-check-op', 'mk-hint': 'mk-hint-op', 'mk-zone': 'mk-zone-op',
   'mk-dot': 'mk-dot-op', 'mk-cap': 'mk-cap-op', ...Object.fromEntries(ARROWS.map(a => [a, 'ar-op'])), ...Object.fromEntries(RCLICK.map(a => [a, 'rc-op'])) };
-export const LIMITS = { tint: 10, line: 3, kinds: 20, light: 15, chroma: 20 };
+export const LIMITS = { tint: 10, line: 3, fill: 1.5, kinds: 20, light: 15, chroma: 20 };
 
 // ---- colour maths (sRGB, D65)
 const hex = h => { const m = /^#([0-9a-f]{6})$/i.exec(String(h).trim()); return m ? [0, 2, 4].map(i => parseInt(m[1].slice(i, i + 2), 16)) : null; };
@@ -92,16 +95,6 @@ export function tokensFor(sel, all = blocks()) {
   const res = (v, seen = []) => { const m = /^var\(--([\w-]+)\)$/.exec(v); return m && raw[m[1]] !== undefined && !seen.includes(m[1]) ? res(raw[m[1]], [...seen, m[1]]) : v; };
   return Object.fromEntries(Object.entries(raw).map(([k, v]) => [k, res(v)]));
 }
-// a look's contract tokens (for its --sq-light/--sq-dark): light-dark() picked per mode
-function lookSquares(id, all) {
-  const t = {};
-  for (const b of all) if (b.sels.some(s => s === `[data-look=${id}]`)) for (const d of b.body.split(';')) { const i = d.indexOf(':'); if (i > 0) t[d.slice(0, i).trim()] = d.slice(i + 1).trim(); }
-  const pick = (v, mode) => { const m = /^light-dark\(\s*(#[0-9a-f]{6})[0-9a-f]{0,2}\s*,\s*(#[0-9a-f]{6})[0-9a-f]{0,2}\s*\)$/i.exec(v || ''); return m ? (mode === 'light' ? m[1] : m[2]) : (v || '').slice(0, 7); };
-  const out = [];
-  for (const mode of ['light', 'dark']) { out.push({ c: hex(pick(t['--sq-light'], mode)), sq: 'L', at: `--sq-light ${mode}` }); out.push({ c: hex(pick(t['--sq-dark'], mode)), sq: 'D', at: `--sq-dark ${mode}` }); }
-  return out.filter(x => x.c);
-}
-
 // ---- the squares a mark can sit on
 export const SETS = () => JSON.parse(read('img/sets/sets.json'));
 export const CLASSIC_BOARDS = { green: ['#eeeed2', '#769656'], wood: ['#f0d9b5', '#b58863'], blue: ['#dee3e6', '#8ca2ad'], stone: ['#e4e4e0', '#9a9a94'] };
@@ -109,7 +102,7 @@ export const LOOK_SET = { club: 'club', arcade: 'arcade', study: 'study', classi
 const sha = f => createHash('sha1').update(readFileSync(ROOT + f)).digest('hex').slice(0, 16);
 export const loadSamples = () => existsSync(ROOT + SAMPLES) ? JSON.parse(read(SAMPLES)) : {};
 // board ids whose image is missing from the samples or changed since
-export const staleBoards = (samples = loadSamples()) => SETS().filter(s => s.board && (!samples[s.id] || samples[s.id].sha !== sha(`img/boards/${s.id}.webp`))).map(s => s.id);
+export const staleBoards = (samples = loadSamples()) => SETS().filter(s => s.board && (!samples[s.id] || !samples[s.id].lo || samples[s.id].sha !== sha(`img/boards/${s.id}.webp`))).map(s => s.id);
 function squaresOfSet(id, samples) {
   if (id === 'classic') return Object.entries(CLASSIC_BOARDS).flatMap(([n, [l, d]]) => [{ c: hex(l), sq: 'L', at: n }, { c: hex(d), sq: 'D', at: n }]);
   const s = SETS().find(x => x.id === id); if (!s) throw new Error('no set ' + id);
@@ -119,6 +112,7 @@ function squaresOfSet(id, samples) {
     for (let i = 0; i < 64; i++) {
       const r = i >> 3, f = i & 7, sq = (r + f) % 2 === 0 ? 'L' : 'D', name = 'abcdefgh'[f] + (8 - r);
       out.push({ c: hex(sm.sq[i]), sq, at: name }); out.push({ c: hex(sm.core[i]), sq, at: name + ' centre' });
+      out.push({ c: hex(sm.lo[i]), sq, at: name + ' darkest 10%', px: true }); out.push({ c: hex(sm.hi[i]), sq, at: name + ' lightest 10%', px: true });
     }
   }
   return out;
@@ -134,12 +128,16 @@ export function checkTokens(tok, squares) {
   const op = n => +tok[OP_OF[n]], H = hex(tok['mk-halo']);
   const haloOn = n => ARROWS.includes(n) || RCLICK.includes(n) ? +tok['ar-halo-w'] > 0 : +tok['mk-halo-w'] > 0;
   const note = (k, v, at) => { if (!worst[k] || v < worst[k].v) worst[k] = { v, at }; };
-  for (const n of TINTS) for (const s of squares) { const d = de2000(over(hex(tok[n]), op(n), s.c), s.c); note('tint', d, `${n} on ${s.sq} ${s.at}`); if (d < LIMITS.tint) fails.push(`--${n} on the ${s.sq === 'L' ? 'light' : 'dark'} square (${s.at}, ${toHex(s.c)}): ΔE ${d.toFixed(1)} < ${LIMITS.tint}`); }
+  const mark = {}; // the worst value per token (tests/marks.test.mjs: Game Boy's last move)
+  const noteMark = (n, v) => { if (mark[n] === undefined || v < mark[n]) mark[n] = v; };
+  for (const n of TINTS) for (const s of squares.filter(q => !q.px)) { const d = de2000(over(hex(tok[n]), op(n), s.c), s.c); noteMark(n, d); note('tint', d, `${n} on ${s.sq} ${s.at}`); if (d < LIMITS.tint) fails.push(`--${n} on the ${s.sq === 'L' ? 'light' : 'dark'} square (${s.at}, ${toHex(s.c)}): ΔE ${d.toFixed(1)} < ${LIMITS.tint}`); }
   const LINES = ['mk-dot', 'mk-cap', ...ARROWS, ...RCLICK];
   for (const n of LINES) for (const s of squares) {
-    const a = op(n), fill = contrast(over(hex(tok[n]), a, s.c), s.c), halo = haloOn(n) ? contrast(over(H, a, s.c), s.c) : 0, v = Math.max(fill, halo);
-    note('line', v, `${n} on ${s.sq} ${s.at}${halo > fill ? ' (outline)' : ''}`);
+    const a = op(n), fill = contrast(over(hex(tok[n]), a, s.c), s.c), halo = haloOn(n) ? contrast(over(H, a, s.c), s.c) : 0;
+    const rim = (ARROWS.includes(n) || RCLICK.includes(n)) && haloOn(n) && hex(tok['ar-rim']) ? contrast(over(hex(tok['ar-rim']), a, s.c), s.c) : 0, v = Math.max(fill, halo, rim);
+    note('line', v, `${n} on ${s.sq} ${s.at}${halo > fill ? ' (outline)' : ''}`); if (!s.px) note('fill', fill, `${n} on ${s.sq} ${s.at}`); noteMark(n, v);
     if (v < LIMITS.line) fails.push(`--${n} on the ${s.sq === 'L' ? 'light' : 'dark'} square (${s.at}, ${toHex(s.c)}): contrast ${v.toFixed(2)} < ${LIMITS.line}`);
+    if (!s.px && fill < LIMITS.fill) fails.push(`--${n} on the ${s.sq === 'L' ? 'light' : 'dark'} square (${s.at}, ${toHex(s.c)}): its fill alone ${fill.toFixed(2)} < ${LIMITS.fill}`);
   }
   for (let i = 0; i < 4; i++) for (let j = i + 1; j < 4; j++) {
     const d = de2000(hex(tok[ARROWS[i]]), hex(tok[ARROWS[j]])); note('kinds', d, `${ARROWS[i]}/${ARROWS[j]}`);
@@ -150,14 +148,15 @@ export function checkTokens(tok, squares) {
   if (dl < LIMITS.light) fails.push(`--ar-good and --ar-bad differ in L* by ${dl.toFixed(1)} < ${LIMITS.light}`);
   if (!isDanger(b[2]) || b[1] < LIMITS.chroma) fails.push(`--ar-bad ${tok['ar-bad']} is not a danger colour (hue ${b[2].toFixed(0)}, chroma ${b[1].toFixed(0)})`);
   if (!isGo(g[2]) || g[1] < LIMITS.chroma) fails.push(`--ar-good ${tok['ar-good']} is not a go colour (hue ${g[2].toFixed(0)}, chroma ${g[1].toFixed(0)})`);
-  return { fails, worst };
+  return { fails, worst, mark };
 }
 
 // every row: the 23 sets (sets.json order) and the 4 looks
 export function checkAll(samples = loadSamples()) {
   const all = blocks(), rows = [];
   for (const s of SETS()) rows.push({ kind: 'set', id: s.id, ...checkTokens(tokensFor(`[data-marks=${s.id}]`, all), squaresOfSet(s.id, samples)) });
-  for (const id of Object.keys(LOOK_SET)) rows.push({ kind: 'look', id, ...checkTokens(tokensFor(`[data-look=${id}]`, all), [...lookSquares(id, all), ...squaresOfSet(LOOK_SET[id], samples)]) });
+  // a look's own block (its default marks) against the board it draws on: its own set's (the look's --sq-light/--sq-dark are no longer drawn)
+  for (const id of Object.keys(LOOK_SET)) rows.push({ kind: 'look', id, ...checkTokens(tokensFor(`[data-look=${id}]`, all), squaresOfSet(LOOK_SET[id], samples)) });
   return rows;
 }
 
@@ -171,21 +170,25 @@ export async function sampleBoards(ids) {
       const r = await page.evaluate(async src => {
         const im = new Image(); im.src = src; await im.decode();
         const n = im.naturalWidth, cv = new OffscreenCanvas(n, n), cx = cv.getContext('2d'); cx.drawImage(im, 0, 0);
-        const px = cx.getImageData(0, 0, n, n).data, q = n / 8, sq = [], core = [];
+        const px = cx.getImageData(0, 0, n, n).data, q = n / 8, sq = [], core = [], lo = [], hi = [];
+        // the mean colour of the darkest and of the lightest 10% of a square's pixels (by luma)
+        const ends = (x0, y0) => { const p = []; for (let y = Math.floor(y0); y < y0 + q; y++) for (let x = Math.floor(x0); x < x0 + q; x++) { const i = (y * n + x) * 4; p.push([px[i], px[i + 1], px[i + 2], 0.2126 * px[i] + 0.7152 * px[i + 1] + 0.0722 * px[i + 2]]); }
+          p.sort((a, b) => a[3] - b[3]); const k = Math.max(1, Math.floor(p.length / 10)), avg = list => [0, 1, 2].map(j => list.reduce((t, v) => t + v[j], 0) / list.length);
+          return [avg(p.slice(0, k)), avg(p.slice(-k))]; };
         const mean = (x0, y0, x1, y1) => { let r = 0, g = 0, b = 0, k = 0; for (let y = Math.floor(y0); y < y1; y++) for (let x = Math.floor(x0); x < x1; x++) { const i = (y * n + x) * 4; r += px[i]; g += px[i + 1]; b += px[i + 2]; k++; } return [r / k, g / k, b / k]; };
-        for (let rr = 0; rr < 8; rr++) for (let f = 0; f < 8; f++) { sq.push(mean(f * q, rr * q, (f + 1) * q, (rr + 1) * q)); core.push(mean((f + 0.25) * q, (rr + 0.25) * q, (f + 0.75) * q, (rr + 0.75) * q)); }
-        return { n, sq, core };
+        for (let rr = 0; rr < 8; rr++) for (let f = 0; f < 8; f++) { sq.push(mean(f * q, rr * q, (f + 1) * q, (rr + 1) * q)); core.push(mean((f + 0.25) * q, (rr + 0.25) * q, (f + 0.75) * q, (rr + 0.75) * q)); const [l, h] = ends(f * q, rr * q); lo.push(l); hi.push(h); }
+        return { n, sq, core, lo, hi };
       }, url);
-      out[id] = { sha: sha(`img/boards/${id}.webp`), size: r.n, sq: r.sq.map(toHex), core: r.core.map(toHex) };
+      out[id] = { sha: sha(`img/boards/${id}.webp`), size: r.n, sq: r.sq.map(toHex), core: r.core.map(toHex), lo: r.lo.map(toHex), hi: r.hi.map(toHex) };
     }
   } finally { await browser.close(); }
   return out;
 }
 
 export function table(rows) {
-  const f = (w, k) => w[k] ? `${w[k].v.toFixed(k === 'line' ? 2 : 1).padStart(5)} ${w[k].at}` : '';
-  const lines = [`${'row'.padEnd(16)} ${'ok'.padEnd(4)} ${'min tint ΔE (≥10)'.padEnd(34)} ${'min line contrast (≥3)'.padEnd(46)} ${'min kinds ΔE (≥20)'.padEnd(30)} good/bad ΔL* (≥15)`];
-  for (const r of rows) lines.push(`${(r.kind + ' ' + r.id).padEnd(16)} ${(r.fails.length ? 'FAIL' : 'ok').padEnd(4)} ${f(r.worst, 'tint').padEnd(34)} ${f(r.worst, 'line').padEnd(46)} ${f(r.worst, 'kinds').padEnd(30)} ${r.worst.light ? r.worst.light.v.toFixed(1) : ''}`);
+  const f = (w, k) => w[k] ? `${w[k].v.toFixed(k === 'line' || k === 'fill' ? 2 : 1).padStart(5)} ${w[k].at}` : '';
+  const lines = [`${'row'.padEnd(16)} ${'ok'.padEnd(4)} ${'min tint ΔE (≥10)'.padEnd(40)} ${'min line contrast (≥3)'.padEnd(52)} ${'min fill alone (≥1.5)'.padEnd(46)} ${'min kinds ΔE (≥20)'.padEnd(30)} good/bad ΔL* (≥15)`];
+  for (const r of rows) lines.push(`${(r.kind + ' ' + r.id).padEnd(16)} ${(r.fails.length ? 'FAIL' : 'ok').padEnd(4)} ${f(r.worst, 'tint').padEnd(40)} ${f(r.worst, 'line').padEnd(52)} ${f(r.worst, 'fill').padEnd(46)} ${f(r.worst, 'kinds').padEnd(30)} ${r.worst.light ? r.worst.light.v.toFixed(1) : ''}`);
   return lines.join('\n');
 }
 

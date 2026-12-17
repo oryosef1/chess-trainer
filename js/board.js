@@ -7,17 +7,20 @@ import { PromotionDialog } from '../lib/cm-chessboard-src/extensions/promotion-d
 import { RightClickAnnotator } from '../lib/cm-chessboard-src/extensions/right-click-annotator/RightClickAnnotator.js';
 import { resolveSet, coordColours, darkSet } from './looks.js';
 
-// the marks' sprites: round (lib/cm-assets/extensions/markers/marks.svg: dots, rings that take an outline, the check disc) or pixel (square dots,
-// square rings, a stepped check and arrowheads), picked by the set's --mk-shape
-const SPRITES = { round: ['extensions/markers/marks.svg', 'extensions/arrows/heads.svg'], pixel: ['extensions/markers/marks-px.svg', 'extensions/arrows/heads-px.svg'] };
+// the marks' sprites: round (lib/cm-assets/extensions/markers/marks.svg: dots, rings that take an outline, the check disc), pixel (square dots,
+// square rings, a stepped check and arrowheads) or brush (round marks, a rough hand-drawn arrowhead for Chalkboard and Ink Wash), by the set's --mk-shape
+const SPRITES = { round: ['extensions/markers/marks.svg', 'extensions/arrows/heads.svg'], pixel: ['extensions/markers/marks-px.svg', 'extensions/arrows/heads-px.svg'],
+  brush: ['extensions/markers/marks.svg', 'extensions/arrows/heads-brush.svg'] };
+const shapeOf = el => { const v = cssVar(el, '--mk-shape'); return SPRITES[v] ? v : 'round'; };
 const cssVar = (el, n) => { try { return getComputedStyle(el).getPropertyValue(n).trim(); } catch (e) { return ''; } };
-// arrows drawn at the set's width (--ar-w, x cm-chessboard's) and dashes (--ar-dash, in widths), with the set's outline (--ar-halo-w, in widths; --mk-halo):
+// arrows drawn at the set's width (--ar-w, x cm-chessboard's) and dashes (--ar-dash: dash and gap lengths in widths, uneven for chalk or a dry brush),
+// with the set's outline (--ar-halo-w, in widths; --mk-halo) and, on a busy board, a rim outside it (--ar-rim, a colour or none):
 // the same line and head again under the arrow, wider on each side (real geometry, so it shows in every browser), read once per redraw
 class MarkArrows extends Arrows {
   onRedrawBoard() {
     const svg = this.chessboard.view && this.chessboard.view.svg, v = n => svg ? cssVar(svg, n) : '';
-    this.k = parseFloat(v('--ar-w')) || 1; this.halo = parseFloat(v('--ar-halo-w')) || 0; this.px = v('--mk-shape') === 'pixel';
-    const d = v('--ar-dash').split(/\s+/).map(Number); this.dash = d.length === 2 && d.every(x => x > 0) ? d : null;
+    this.k = parseFloat(v('--ar-w')) || 1; this.halo = parseFloat(v('--ar-halo-w')) || 0; this.px = v('--mk-shape') === 'pixel'; this.rim = /^#/.test(v('--ar-rim'));
+    const d = v('--ar-dash').split(/\s+/).map(Number); this.dash = d.length >= 2 && d.every(x => x > 0) ? d : null;
     super.onRedrawBoard();
   }
   drawArrow(arrow, index) {
@@ -25,28 +28,24 @@ class MarkArrows extends Arrows {
     const g = this.arrowGroup.lastChild, line = g && g.querySelector('.arrow-line'), head = g && g.querySelector('marker'); if (!line || !head) return;
     const w = parseFloat(line.getAttribute('stroke-width')) * (this.k || 1);
     line.setAttribute('stroke-width', w + 'px');
-    if (this.dash) line.setAttribute('stroke-dasharray', `${this.dash[0] * w} ${this.dash[1] * w}`);
+    if (this.dash) line.setAttribute('stroke-dasharray', this.dash.map(x => x * w).join(' '));
     if (!(this.halo > 0)) return;
-    const h = this.halo * w, hw = w + 2 * h, hm = head.cloneNode(true), hl = line.cloneNode(false);
-    // the outline's head: the same head (its marker scaled back to the arrow's size, as markers scale with the wider line) with a stroke of 2h
-    hm.id = head.id + '-h'; hm.setAttribute('class', 'arrow-halo-head');
-    for (const a of ['markerWidth', 'markerHeight']) hm.setAttribute(a, String(this.props.headSize * w / hw));
-    hm.setAttribute('stroke-width', String(2 * h * 40 / (this.props.headSize * w))); hm.setAttribute('stroke-linejoin', this.px ? 'miter' : 'round');
-    head.parentNode.appendChild(hm);
-    hl.setAttribute('class', 'arrow-halo'); hl.setAttribute('stroke-width', hw + 'px'); hl.setAttribute('marker-end', `url(#${hm.id})`);
-    g.insertBefore(hl, line);
+    const h = this.halo * w;
+    // one outline layer e wide: the line again, wider by e on each side, and its head (the marker scaled back to the arrow's size, as markers
+    // scale with the wider line) with a stroke of 2e; drawn just under the arrow, so a rim added first ends up under the outline
+    const layer = (cls, e) => {
+      const hw = w + 2 * e, hm = head.cloneNode(true), hl = line.cloneNode(false);
+      hm.id = `${head.id}-${cls}`; hm.setAttribute('class', cls + '-head');
+      for (const a of ['markerWidth', 'markerHeight']) hm.setAttribute(a, String(this.props.headSize * w / hw));
+      hm.setAttribute('stroke-width', String(2 * e * 40 / (this.props.headSize * w))); hm.setAttribute('stroke-linejoin', this.px ? 'miter' : 'round');
+      head.parentNode.appendChild(hm);
+      hl.setAttribute('class', cls); hl.setAttribute('stroke-width', hw + 'px'); hl.setAttribute('marker-end', `url(#${hm.id})`);
+      g.insertBefore(hl, line);
+    };
+    if (this.rim) layer('arrow-rim', 2 * h);
+    layer('arrow-halo', h);
   }
 }
-// the chalky, brushed edge some sets give their arrows (--ar-fx: url(#mk-rough)): one filter for the page, over the whole board (in user space:
-// a filter sized by the arrow's box would hide a straight vertical or horizontal arrow, whose box is 0 wide)
-function roughFilter() {
-  if (document.getElementById('mk-defs')) return;
-  const d = document.createElementNS('http://www.w3.org/2000/svg', 'svg'); d.id = 'mk-defs'; d.setAttribute('aria-hidden', 'true'); d.setAttribute('width', '0'); d.setAttribute('height', '0');
-  d.style.cssText = 'position:absolute;width:0;height:0;overflow:hidden;pointer-events:none';
-  d.innerHTML = '<filter id="mk-rough" filterUnits="userSpaceOnUse" x="0" y="0" width="100%" height="100%"><feTurbulence type="fractalNoise" baseFrequency=".8" numOctaves="2" seed="7"/><feDisplacementMap in="SourceGraphic" scale="3.2" xChannelSelector="R" yChannelSelector="G"/></filter>';
-  document.body.appendChild(d);
-}
-
 // the marks' colours, opacities and styles are the board's set's tokens (css: [data-marks=<id>], docs/specs/2026-12-17-looks.md "Board marks");
 // last move: two markers, from and to, both also .mk-last
 const MK = {
@@ -80,6 +79,16 @@ function artOf(pref) {
   return { id, own: pref === 'look', file: `pieces/${id === 'classic' ? 'standard' : id}.svg`, s: SETS.get(id) || null };
 }
 export function restyleBoards() { for (const b of LIVE) if (b.el.isConnected && b.cb) b.restyle(); else LIVE.delete(b); }
+// any change that can change a board's tokens without a call to restyleBoards (the system's light or dark, the look, the mode, the skin, the app's
+// set): the boards re-read them (marks drawn from js read them once per redraw: arrow width, dashes, outline, shapes), once per frame
+let restyleQueued = false;
+const restyleSoon = () => { if (restyleQueued) return; restyleQueued = true; requestAnimationFrame(() => { restyleQueued = false; restyleBoards(); }); };
+try { matchMedia('(prefers-color-scheme: dark)').addEventListener('change', restyleSoon); } catch (e) { /* old browser */ }
+try {
+  new MutationObserver(restyleSoon).observe(document.documentElement, { attributes: true, attributeFilter: ['data-look', 'data-theme', 'data-skin'] });
+  const watchBody = () => new MutationObserver(restyleSoon).observe(document.body, { attributes: true, attributeFilter: ['data-set'] });
+  if (document.body) watchBody(); else addEventListener('DOMContentLoaded', watchBody);
+} catch (e) { /* no DOM (node) */ }
 
 export class Board {
   // set: this board's own set (an id, 'classic' or 'look'); none = the app's set, followed when it changes
@@ -88,8 +97,8 @@ export class Board {
     this.el = el; this.orient = orientation;
     this.onMove = onMove;
     this.ownSet = set; this.art = artOf(this.setPref());
-    el.dataset.marks = this.art.id; roughFilter(); // the set's mark tokens reach the svg and the review's label layer before the first draw
-    this.shape = cssVar(el, '--mk-shape') === 'pixel' ? 'pixel' : 'round';
+    el.dataset.marks = this.art.id; // the set's mark tokens reach the svg and the review's label layer before the first draw
+    this.shape = shapeOf(el);
     // assetsCache off: with it on, the first sprite loaded served every board on the page (a set switch or a second set showed the wrong pieces)
     this.cb = new Chessboard(el, {
       position: this.chess.fen(), orientation: orientation === 'w' ? COLOR.white : COLOR.black,
@@ -113,7 +122,7 @@ export class Board {
     const svg = this.cb && this.cb.view && this.cb.view.svg; if (!svg) return;
     const { id, own, s } = this.art, cl = svg.classList;
     this.el.dataset.marks = id;
-    const shape = cssVar(this.el, '--mk-shape') === 'pixel' ? 'pixel' : 'round', mk = this.cb.getExtension(Markers), ar = this.cb.getExtension(Arrows);
+    const shape = shapeOf(this.el), mk = this.cb.getExtension(Markers), ar = this.cb.getExtension(Arrows);
     if (shape !== this.shape) { this.shape = shape; if (mk) mk.props.sprite = SPRITES[shape][0]; if (ar) ar.props.sprite = SPRITES[shape][1]; }
     if (mk) mk.onRedrawBoard(); if (ar) ar.onRedrawBoard();
     cl.toggle('set-classic', id === 'classic'); cl.toggle('set-img', !!(s && s.board)); cl.toggle('set-flat', !!(s && !s.board));

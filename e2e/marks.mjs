@@ -16,6 +16,25 @@ const rgb = hex => `rgb(${[1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16)).
 // black in check by the bishop that just came to b5; the knight on a7 can block on c6 (a dot) or take on b5 (a ring)
 const FEN = 'r1bqkbnr/npp2ppp/3p4/1B2p3/4P3/5N2/PPPP1PPP/RNBQK2R b KQkq - 1 4';
 const PHONE = ['neon', 'lava', 'gameboy', 'chalk', 'bauhaus', 'club'];
+const PERF_SETS = ['neon', 'lava', 'ice'];
+// in the page: put the open position on the app's board, then 9 times: reset the input, tap the queen on d4 (mousedown on its square, mouseup), wait two frames
+const TAP = async () => {
+  const b = window.__tb, two = () => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)));
+  await b.set('1k6/6p1/8/8/p2Q4/8/8/7K w - - 0 1', false); b.enable(null); await two();
+  const t = []; let dots = 0, caps = 0;
+  for (let i = 0; i < 9; i++) {
+    b.disable(); b.enable(null); await two(); await new Promise(r => setTimeout(r, 60));
+    const sq = b.el.querySelector('rect[data-square="d4"]'), r = sq.getBoundingClientRect(), o = { bubbles: true, cancelable: true, clientX: r.x + r.width / 2, clientY: r.y + r.height / 2, button: 0 };
+    performance.mark('mk-tap'); const t0 = performance.now();
+    sq.dispatchEvent(new MouseEvent('mousedown', o)); window.dispatchEvent(new MouseEvent('mouseup', o));
+    await two(); performance.mark('mk-drawn'); performance.measure('mk-redraw', 'mk-tap', 'mk-drawn');
+    t.push(performance.now() - t0);
+    dots = b.el.querySelectorAll('.marker.mk-dot').length; caps = b.el.querySelectorAll('.marker.mk-cap').length;
+  }
+  b.disable();
+  t.sort((x, y) => x - y);
+  return { ms: t[4], all: t.map(x => Math.round(x)), dots, caps };
+};
 const CLASSIC = tokensFor('[data-marks=classic]');
 const OLD = ['#f6f669', '#000000', '#e5383b', '#15803d', '#dc2626', '#5aa2ff', '#3b82f6', '#f59e0b', '#2563eb'].map(rgb); // the one palette every set used before
 
@@ -72,8 +91,8 @@ export async function marks({ url, browser }) {
         const clash = Object.keys(KEY).filter(k => r[k] === rgb(CLASSIC[KEY[k]]) || OLD.includes(r[k]));
         check(dev, `${name}: none of them is the Classic or the old one-for-all palette`, clash.length === 0, clash.map(k => `${k} ${r[k]}`).join(' | '));
         if (+T['mk-halo-w'] > 0) check(dev, `${name}: the dots take the set's outline (${T['mk-halo']})`, r.halo === rgb(T['mk-halo']), r.halo);
-        const px = T['mk-shape'] === 'pixel';
-        check(dev, `${name}: ${px ? 'pixel' : 'round'} shapes (dot and arrowhead sprites)`, px ? r.dotHref.includes('marks-px.svg') && r.headHref.includes('heads-px.svg') : r.dotHref.includes('/marks.svg') && r.headHref.includes('/heads.svg'), `${r.dotHref} ${r.headHref}`);
+        const shape = T['mk-shape'], sprite = { pixel: ['marks-px.svg', 'heads-px.svg'], round: ['/marks.svg', '/heads.svg'], brush: ['/marks.svg', '/heads-brush.svg'] }[shape];
+        check(dev, `${name}: ${shape} shapes (dot and arrowhead sprites)`, r.dotHref.includes(sprite[0]) && r.headHref.includes(sprite[1]), `${r.dotHref} ${r.headHref}`);
         check(dev, `${name}: the drag ghost is ${SET[id].pixel ? 'pixelated' : 'smooth'}`, r.ghostIr === (SET[id].pixel ? 'pixelated' : 'auto'), r.ghostIr);
         check(dev, `${name}: the arrows at the set's opacity (${T['ar-op']})`, Math.abs(+r.arrowOp - +T['ar-op']) < 0.01, r.arrowOp);
         await page.evaluate(() => window.scrollTo(0, 0)); await sleep(150);
@@ -82,6 +101,13 @@ export async function marks({ url, browser }) {
           // the promotion dialog: the set's panel
           const pr = await page.evaluate(async () => { const b = window.__tb; b.clearSelection(); b.cb.showPromotionDialog('e8', 'w', () => {}); await new Promise(r => setTimeout(r, 400)); const d = b.el.querySelector('rect.promotion-dialog'); return d ? getComputedStyle(d).fill : ''; });
           check(dev, `${name}: the promotion dialog is the set's panel (${T['mk-promo']})`, pr === rgb(T['mk-promo']), pr);
+          // a theme change the app does not route through restyleBoards (the system's dark mode, the look attribute): the arrows are drawn again
+          const redrawn = async fn => { await page.evaluate(() => { for (const g of document.querySelectorAll('#b g.arrow')) g.__old = 1; }); await fn(); await sleep(400); return page.evaluate(() => { const g = [...document.querySelectorAll('#b g.arrow')]; return g.length > 0 && g.every(x => !x.__old); }); };
+          check(dev, 'the system turning dark redraws the arrows (their tokens re-read)', await redrawn(() => page.emulateMedia({ colorScheme: 'dark' })), '');
+          const look0 = await page.evaluate(() => document.documentElement.dataset.look);
+          check(dev, 'a change of look redraws them too', await redrawn(() => page.evaluate(() => { const h = document.documentElement; h.dataset.look = h.dataset.look === 'club' ? 'study' : 'club'; })), '');
+          await page.evaluate(l => { document.documentElement.dataset.look = l; }, look0);
+          await page.emulateMedia({ colorScheme: 'light' });
           // "Match the app to the set" off: the app takes the look's colours, the board keeps Neon's marks
           await page.evaluate(() => { location.hash = 'settings'; }); await sleep(1300);
           await page.click('[data-sw="setSkin"]'); await sleep(500);
@@ -139,6 +165,30 @@ export async function marks({ url, browser }) {
       check(dev, 'the sets do not share one palette (at least 15 different good-arrow colours)', kinds >= 15, kinds);
       await shot(page, 'marks-grid-computer');
     } catch (e) { check(dev, 'run finished', false, String(e.message || e).replace(/\x1b\[\d+m/g, '').slice(0, 900)); await shot(page, 'marks-fail-grid').catch(() => {}); }
+    check(dev, 'no console errors', errs.list.length === 0, errs.list.slice(0, 2).join(' | '));
+    await close();
+  }
+  // ---- the cost of the marks: a phone at 4x CPU throttle taps a queen with 26 moves (2 captures) in an open position; the time from the tap to the
+  // frame after it (two animation frames), median of 9, on Club Night (the baseline) and the glowing or outlined sets. Target: <= 16 ms over Club.
+  if (!only || only.includes('perf')) {
+    const dev = 'perf';
+    const { page, close } = await launch({ phone: true, baseURL: url, browser, look: 'club' });
+    const errs = errors(page);
+    try {
+      await openApp(page, 'settings', { wait: 1500 });
+      const cdp = await page.context().newCDPSession(page); await cdp.send('Emulation.setCPUThrottlingRate', { rate: 4 });
+      const ms = {};
+      for (const id of ['club', ...PERF_SETS]) {
+        await page.evaluate(() => { location.hash = 'settings'; }); await sleep(1500);
+        await page.click(`#setcard [data-set="${id === 'club' ? 'look' : id}"]`); await sleep(600);
+        await page.evaluate(() => { location.hash = 'analysis'; }); await sleep(3000);
+        ms[id] = await page.evaluate(TAP);
+      }
+      await cdp.send('Emulation.setCPUThrottlingRate', { rate: 1 });
+      console.log('  tap a queen (26 moves), ms from tap to the next frame, median of 9 at 4x throttle: ' + Object.entries(ms).map(([k, v]) => `${k} ${v.ms.toFixed(1)} (${v.dots} dots, ${v.caps} rings)`).join(', '));
+      check(dev, 'the tap drew the selection: 24 dots and 2 rings', Object.values(ms).every(v => v.dots === 24 && v.caps === 2), JSON.stringify(ms));
+      for (const id of PERF_SETS) check(dev, `${id}: the marks cost at most 16 ms more than Club's (${(ms[id].ms - ms.club.ms).toFixed(1)} ms)`, ms[id].ms - ms.club.ms <= 16, JSON.stringify(ms[id]));
+    } catch (e) { check(dev, 'run finished', false, String(e.message || e).replace(/\x1b\[\d+m/g, '').slice(0, 900)); }
     check(dev, 'no console errors', errs.list.length === 0, errs.list.slice(0, 2).join(' | '));
     await close();
   }

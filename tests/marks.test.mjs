@@ -7,7 +7,7 @@ import { TOKENS, COLOURS, OPACITY, LIMITS, LOOK_SET, SETS, tokensFor, checkAll, 
 const read = f => readFileSync(new URL('../' + f, import.meta.url), 'utf8');
 const strip = css => css.replace(/\/\*[\s\S]*?\*\//g, '');
 const LOOKS = Object.keys(LOOK_SET);
-const FILTER = /^(none|((url\(#mk-rough\)|drop-shadow\([^()]*(\(--mk-halo\)[^()]*)?\))\s*)+)$/;
+const FILTER = /^(none|(drop-shadow\([^()]*\)\s*)+)$/; // drop-shadows only: no SVG filter (feTurbulence and the like) on any mark
 
 test('marks 1. every set and every look defines every overlay token, each a valid value', () => {
   const rows = [...SETS().map(s => [`set ${s.id}`, tokensFor(`[data-marks=${s.id}]`)]), ...LOOKS.map(id => [`look ${id}`, tokensFor(`[data-look=${id}]`)])];
@@ -18,13 +18,15 @@ test('marks 1. every set and every look defines every overlay token, each a vali
     for (const n of COLOURS) if (t[n] !== undefined && !/^#[0-9a-f]{6}$/i.test(t[n])) bad.push(`${name}: --${n} is not #rrggbb (${t[n]})`);
     for (const n of [...OPACITY, 'mk-lb-op']) if (t[n] !== undefined && !(+t[n] >= 0 && +t[n] <= 1)) bad.push(`${name}: --${n} is not an opacity (${t[n]})`);
     if (!['round', 'square', 'butt'].includes(t['ar-cap'])) bad.push(`${name}: --ar-cap ${t['ar-cap']}`);
-    if (!(t['ar-dash'] === 'none' || /^[\d.]+ [\d.]+$/.test(t['ar-dash']))) bad.push(`${name}: --ar-dash ${t['ar-dash']}`);
+    if (!(t['ar-dash'] === 'none' || /^([\d.]+ )+[\d.]+$/.test(t['ar-dash']))) bad.push(`${name}: --ar-dash ${t['ar-dash']}`);
+    if (!(t['ar-rim'] === 'none' || /^#[0-9a-f]{6}$/i.test(t['ar-rim']))) bad.push(`${name}: --ar-rim ${t['ar-rim']}`);
     if (!(+t['ar-w'] >= 0.6 && +t['ar-w'] <= 1.6)) bad.push(`${name}: --ar-w ${t['ar-w']}`);
     if (!(+t['mk-halo-w'] >= 0 && +t['mk-halo-w'] <= 6)) bad.push(`${name}: --mk-halo-w ${t['mk-halo-w']}`);
     if (!(+t['ar-halo-w'] >= 0 && +t['ar-halo-w'] <= 0.4)) bad.push(`${name}: --ar-halo-w ${t['ar-halo-w']}`);
-    if (!['round', 'pixel'].includes(t['mk-shape'])) bad.push(`${name}: --mk-shape ${t['mk-shape']}`);
+    if (!['round', 'pixel', 'brush'].includes(t['mk-shape'])) bad.push(`${name}: --mk-shape ${t['mk-shape']}`);
     if (!['auto', 'crispEdges'].includes(t['mk-render'])) bad.push(`${name}: --mk-render ${t['mk-render']}`);
-    for (const n of ['ar-fx', 'mk-fx', 'mk-ghost', 'mk-badge']) if (!FILTER.test(t[n])) bad.push(`${name}: --${n} is not none, drop-shadows or the rough filter (${t[n]})`);
+    for (const n of ['ar-fx', 'mk-fx', 'mk-ghost', 'mk-badge']) if (!FILTER.test(t[n])) bad.push(`${name}: --${n} is not none or drop-shadows (${t[n]})`);
+    for (const n of ['ar-fx', 'mk-fx']) if ((t[n].match(/drop-shadow/g) || []).length > 1) bad.push(`${name}: --${n} stacks ${t[n].match(/drop-shadow/g).length} filters (one at most: it is drawn per ring, check and arrow)`);
   }
   assert.deepEqual(bad, []);
 });
@@ -43,13 +45,18 @@ test("marks 2. the looks' own sets (and Classic) draw the look's marks: one bloc
 });
 
 test('marks 3. markcheck: all 23 sets and the 4 looks pass (tints, outlines and contrast, distinct kinds, colour-blind lightness, meanings)', () => {
-  assert.deepEqual(LIMITS, { tint: 10, line: 3, kinds: 20, light: 15, chroma: 20 }, 'the limits are the brief\'s');
+  assert.deepEqual(LIMITS, { tint: 10, line: 3, fill: 1.5, kinds: 20, light: 15, chroma: 20 }, 'the limits are the brief\'s');
   const stale = staleBoards();
   assert.deepEqual(stale, [], `board images changed since they were sampled: run node tools/markcheck.mjs (${stale.join(' ')})`);
   const rows = checkAll(loadSamples());
   assert.equal(rows.length, 27);
   const fails = rows.filter(r => r.fails.length).map(r => `${r.kind} ${r.id}: ${r.fails.slice(0, 3).join('; ')}`);
   assert.deepEqual(fails, [], '\n' + table(rows));
+  // Game Boy's last move on its yellow-green squares: the weakest tint once, now >= 14
+  const gb = rows.find(r => r.kind === 'set' && r.id === 'gameboy');
+  for (const n of ['mk-from', 'mk-to']) assert.ok(gb.mark[n] >= 14, `gameboy --${n}: ΔE ${gb.mark[n].toFixed(1)} < 14`);
+  // the samples hold the darkest and the lightest 10% of each square's pixels (textured boards)
+  const sm = loadSamples(); for (const s of SETS().filter(x => x.board)) assert.ok(sm[s.id].lo.length === 64 && sm[s.id].hi.length === 64, `${s.id}: worst-10% samples`);
 });
 
 test('marks 4. the colour maths: CIEDE2000 on Sharma, Wu and Dalal\'s published pairs, WCAG contrast', () => {
@@ -64,14 +71,14 @@ test('marks 5. the pixel sets draw pixel shapes (square dots and rings, stepped 
   for (const s of SETS()) {
     const t = tokensFor(`[data-marks=${s.id}]`);
     if (s.pixel) assert.ok(t['mk-shape'] === 'pixel' && t['mk-render'] === 'crispEdges' && t['ar-cap'] === 'square', `${s.id}: pixel shapes`);
-    else assert.equal(t['mk-shape'], 'round', `${s.id}: round shapes`);
+    else assert.ok(['round', 'brush'].includes(t['mk-shape']), `${s.id}: round shapes (brush: a hand-drawn head)`);
   }
 });
 
 test('marks 6. the sprites: both shapes have every id the board uses, valid XML comments, no colours of their own; precached', () => {
   const sw = read('sw.js'), shell = sw.slice(sw.indexOf('const SHELL'), sw.indexOf('];', sw.indexOf('const SHELL')));
   const files = { 'lib/cm-assets/extensions/markers/marks.svg': ['markerSquare', 'markerDot', 'markerCircle', 'markerCircleFilled'], 'lib/cm-assets/extensions/markers/marks-px.svg': ['markerSquare', 'markerDot', 'markerCircle', 'markerCircleFilled'],
-    'lib/cm-assets/extensions/arrows/heads.svg': ['arrowDefault'], 'lib/cm-assets/extensions/arrows/heads-px.svg': ['arrowDefault'] };
+    'lib/cm-assets/extensions/arrows/heads.svg': ['arrowDefault'], 'lib/cm-assets/extensions/arrows/heads-px.svg': ['arrowDefault'], 'lib/cm-assets/extensions/arrows/heads-brush.svg': ['arrowDefault'] };
   for (const [f, ids] of Object.entries(files)) {
     assert.ok(existsSync(new URL('../' + f, import.meta.url)), f);
     const svg = read(f);
@@ -84,6 +91,20 @@ test('marks 6. the sprites: both shapes have every id the board uses, valid XML 
   assert.match(bj, /extensions\/markers\/marks\.svg/); assert.match(bj, /extensions\/markers\/marks-px\.svg/);
   assert.match(bj, /dataset\.marks = /, 'the board puts data-marks on its container');
   assert.ok(!/#[0-9a-f]{6}\b/i.test(bj), 'no colour in js/board.js');
+  // no SVG filter anywhere for the marks (the rough edge is a dash pattern and a hand-drawn head sprite)
+  // (the mark tokens themselves are checked in marks 1: drop-shadows or none)
+  for (const f of ['js/board.js', 'css/base.css']) assert.ok(!/mk-rough|feTurbulence|feDisplacement|<filter/.test(read(f)) && (f.endsWith('.js') || !/url\(#/.test(read(f))), `${f}: no SVG filter`);
+  // a theme change the app does not route through restyleBoards still makes the boards re-read their tokens
+  assert.match(bj, /matchMedia\('\(prefers-color-scheme: dark\)'\)\.addEventListener\('change', restyleSoon\)/);
+  assert.match(bj, /MutationObserver\(restyleSoon\)\.observe\(document\.documentElement, \{ attributes: true, attributeFilter: \['data-look', 'data-theme', 'data-skin'\] \}\)/);
+});
+
+test('marks 8. glow only where it is cheap: never on move dots; one drop-shadow per ring, check and arrow', () => {
+  const base = strip(read('css/base.css'));
+  const dotRule = base.match(/use\.marker:is\(\.mk-dot,[^)]*\)\{([^}]*)\}/); assert.ok(dotRule, 'the dots-and-rings rule');
+  assert.ok(!/filter/.test(dotRule[1]), 'no filter on the rule that holds the move dots');
+  const glow = base.match(/use\.marker:is\(([^)]*)\)\{filter:var\(--mk-fx\)\}/); assert.ok(glow, 'the glow rule');
+  assert.ok(!glow[1].includes('mk-dot') && glow[1].includes('mk-cap') && glow[1].includes('mk-check'), `the glow is on rings and the check, not dots: ${glow[1]}`);
 });
 
 test("marks 7. the right-click annotator's four kinds, the promotion dialog, the drag ghost and the label badge take the set's tokens", () => {

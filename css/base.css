@@ -130,9 +130,9 @@ body.session #act > a,body.session #actions > a{display:flex}body.session #act >
 /* ---- board marks (docs/specs/2026-12-17-looks.md, "Board marks"): every overlay takes the tokens of its board's set. js/board.js puts
    data-marks=<set id> on the board's container, so the svg, its markers and arrows and the review's label layer (.rvlayer) inherit the set's block
    ([data-marks=<id>]: css/look-<id>.css for the looks' own sets and Classic, css/set-skins.css for the 20 others), with or without the set's skin.
-   Tints (last move, selection, check, hint, zone) fill their square; dots and rings take an outline (--mk-halo under the fill) and a glow (--mk-fx,
-   in their own colour); arrows their kind's colour, the set's opacity and cap, (js/board.js) width, dashes and outline (an .arrow-halo line and head
-   under the arrow, in --mk-halo), and a filter for glow, bevel or a rough edge (--ar-fx). ---- */
+   Tints (last move, selection, check, hint, zone) fill their square; dots and rings take an outline (--mk-halo under the fill); rings and the check a
+   glow (--mk-fx, one drop-shadow in their own colour; dots never: they come 27 at a time); arrows their kind's colour, the set's opacity and cap,
+   (js/board.js) width, dashes and outline (an .arrow-halo line and head under the arrow, in --mk-halo), and one filter each for glow or bevel (--ar-fx). ---- */
 .cm-chessboard .markers use.marker{stroke:none}
 .cm-chessboard .markers use.marker.mk-last{opacity:var(--mk-last-op)}
 .cm-chessboard .markers use.marker.mk-from{fill:var(--mk-from)}
@@ -141,7 +141,9 @@ body.session #act > a,body.session #actions > a{display:flex}body.session #act >
 .cm-chessboard .markers use.marker.mk-hint{fill:var(--mk-hint);opacity:var(--mk-hint-op)}
 .cm-chessboard .markers use.marker.mk-zone{fill:var(--mk-zone);opacity:var(--mk-zone-op)}
 .cm-chessboard .markers use.marker.mk-check{fill:var(--mk-check);opacity:var(--mk-check-op);shape-rendering:var(--mk-render)}
-.cm-chessboard .markers use.marker:is(.mk-dot,.mk-cap,.marker-circle-success,.marker-circle-danger,.marker-circle-info,.marker-circle-warning){fill:var(--k);color:var(--k);stroke:var(--mk-halo);stroke-width:calc(var(--mk-halo-w) * 1px);paint-order:stroke fill;stroke-linejoin:round;filter:var(--mk-fx);shape-rendering:var(--mk-render)}
+.cm-chessboard .markers use.marker:is(.mk-dot,.mk-cap,.marker-circle-success,.marker-circle-danger,.marker-circle-info,.marker-circle-warning){fill:var(--k);color:var(--k);stroke:var(--mk-halo);stroke-width:calc(var(--mk-halo-w) * 1px);paint-order:stroke fill;stroke-linejoin:round;shape-rendering:var(--mk-render)}
+/* the glow (--mk-fx, one drop-shadow in the mark's own colour) on rings and the check only: never on move dots (a queen shows 27 of them) */
+.cm-chessboard .markers use.marker:is(.mk-cap,.mk-check,.marker-circle-success,.marker-circle-danger,.marker-circle-info,.marker-circle-warning){filter:var(--mk-fx)}.cm-chessboard .markers use.marker.mk-check{color:var(--mk-check)}
 .cm-chessboard .markers use.marker.mk-dot{--k:var(--mk-dot);opacity:var(--mk-dot-op)}
 .cm-chessboard .markers use.marker.mk-cap{--k:var(--mk-cap);opacity:var(--mk-cap-op)}
 .cm-chessboard .markers use.marker.marker-circle-success{--k:var(--rc-ok);opacity:var(--rc-op)}
@@ -152,6 +154,7 @@ body.session #act > a,body.session #actions > a{display:flex}body.session #act >
 .cm-chessboard g.arrow .arrow-line{stroke:var(--k);opacity:1;stroke-linecap:var(--ar-cap);shape-rendering:var(--mk-render)}
 .cm-chessboard g.arrow .arrow-head{fill:var(--k);shape-rendering:var(--mk-render)}
 .cm-chessboard g.arrow .arrow-halo{stroke:var(--mk-halo);stroke-linecap:var(--ar-cap);shape-rendering:var(--mk-render)}.cm-chessboard g.arrow .arrow-halo-head{fill:var(--mk-halo);stroke:var(--mk-halo);shape-rendering:var(--mk-render)}
+.cm-chessboard g.arrow .arrow-rim{stroke:var(--ar-rim);stroke-linecap:var(--ar-cap);shape-rendering:var(--mk-render)}.cm-chessboard g.arrow .arrow-rim-head{fill:var(--ar-rim);stroke:var(--ar-rim);shape-rendering:var(--mk-render)}
 .cm-chessboard g.arrow.ar-good{--k:var(--ar-good)}.cm-chessboard g.arrow.ar-bad{--k:var(--ar-bad)}.cm-chessboard g.arrow.ar-warn{--k:var(--ar-warn)}.cm-chessboard g.arrow.ar-info{--k:var(--ar-info)}
 /* right-click arrows (cm-chessboard's annotator: plain, Shift, Alt, Shift+Alt) */
 .cm-chessboard g.arrow.arrow-success{--k:var(--rc-ok);opacity:var(--rc-op)}.cm-chessboard g.arrow.arrow-danger{--k:var(--rc-bad);opacity:var(--rc-op)}

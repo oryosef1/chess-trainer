@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+The chess trainer's arrowhead for the hand-drawn sets (Chalkboard, Ink Wash): a rough, uneven head like a stroke of chalk or a brush, drawn as a
+plain path (no filter), the same footprint as the round head: its back at x 15, centred on the line (refY 20). js/board.js picks this sprite
+when the set's mark shape is brush; the colour comes from the arrow's kind.
+-->
+<svg width="40px" height="40px" viewBox="0 0 40 40" version="1.1" xmlns="http://www.w3.org/2000/svg">
+    <title>chess trainer arrowheads, brush</title>
+    <g id="arrowDefault">
+        <path d="M14.6,11.3 L16.3,12.2 L17.2,11.8 L18.9,13.5 L19.9,13.4 L21.8,15.4 L22.9,15.6 L24.6,17.6 L25.9,18.5 L27.1,19.6 L26.8,20.6 L25.3,21.5 L24.4,22.3 L22.6,23.8 L21.3,24.2 L19.8,25.8 L18.6,25.9 L17.0,27.6 L15.8,27.4 L14.8,28.6 L15.3,25.6 L14.6,22.9 L15.2,20.1 L14.5,17.2 L15.1,14.4 Z"/>
+    </g>
+</svg>
