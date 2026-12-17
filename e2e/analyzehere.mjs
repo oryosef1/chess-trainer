@@ -24,6 +24,28 @@ const playUci = (page, u) => page.evaluate(([f, t, pr]) => {
 const playSan = async (page, fen, san) => playUci(page, uciOf(new Chess(fen).move(san)));
 const tap = async (page, sel, phone) => { if (phone) await page.tap(sel); else await page.click(sel); };
 const HE = /[֐-׿]/;
+// The chip-tap flicker (Or 2026-12-18): what happens while he taps the played moves. watch() starts counting in the page: the board node,
+// new piece <use> elements drawn from the external sprite file (each one fetched the file again and drew nothing until it came: the
+// piece flicker, fixed by the coordinator's sprite hotfix, e2e/flicker.mjs), frames with a piece missing, layout shifts, the chips' row.
+// spriteFix(): the hotfix is in (pieces drawn from an inlined sprite, "#..."): only then are the sprite counts asserted here.
+// (ls: the layout shift score as CLS counts it, without the shifts right after a tap; lsAll: all of them; moved: how far the chips' row moved)
+// (vp: the row's place on the screen, not on the page: where the browser keeps it by scrolling as the text above it changes, the review)
+const watch = (page, anchor = null, vp = false) => page.evaluate(([anchor, vp]) => {
+  const W = window.__fw = { vp, b: document.querySelector('#view #b'), svg: document.querySelector('#view #b svg'), ext: 0, frames: 0, missing: 0, ls: 0, lsAll: 0, lsList: [], y: scrollY, on: true, lo: Infinity, hi: -Infinity, anchor };
+  new MutationObserver(ms => { for (const m of ms) for (const n of m.addedNodes) if (n.nodeType === 1) for (const u of n.matches('use') ? [n] : n.querySelectorAll ? n.querySelectorAll('use') : []) if (!(u.getAttribute('href') || '').startsWith('#')) W.ext++; }).observe(W.b, { childList: true, subtree: true });
+  new PerformanceObserver(l => { for (const e of l.getEntries()) { W.lsAll += e.value; if (!e.hadRecentInput) W.ls += e.value; W.lsList.push(`${e.value.toFixed(4)}${e.hadRecentInput ? 'r' : ''}:${e.sources.map(x => x.node ? String(x.node.id || x.node.className || x.node.nodeName).slice(0, 20) : '?').join('+')}`); } }).observe({ type: 'layout-shift', buffered: false });
+  const pieces = fen => fen.split(' ')[0].replace(/[^a-zA-Z]/g, '').length;
+  (function loop() {
+    if (!W.on) return; W.frames++;
+    const us = [...document.querySelectorAll('#view #b .pieces use.piece, #view #b g[data-piece] > use')], tb = window.__tb, want = tb ? pieces(tb.fen()) : 0;
+    let blank = 0; for (const u of us) { try { if (!u.getBBox().width) blank++; } catch (e) { blank++; } }
+    if (blank || (tb && us.length < want - 1)) W.missing++;
+    if (W.anchor) { const a = document.querySelector(W.anchor); if (a) { const t = a.getBoundingClientRect().top + (W.vp ? 0 : scrollY); W.lo = Math.min(W.lo, t); W.hi = Math.max(W.hi, t); } }
+    requestAnimationFrame(loop);
+  })();
+}, [anchor, vp]);
+const spriteFix = page => page.evaluate(() => (document.querySelector('#view #b .pieces use')?.getAttribute('href') || '').startsWith('#'));
+const unwatch = page => page.evaluate(() => { const W = window.__fw; W.on = false; return { same: W.b === document.querySelector('#view #b') && W.svg === document.querySelector('#view #b svg'), ext: W.ext, frames: W.frames, missing: W.missing, ls: +W.ls.toFixed(4), lsAll: +W.lsAll.toFixed(4), lsList: W.lsList.slice(0, 8), dy: Math.round(scrollY - W.y), moved: W.anchor ? Math.round(W.hi - W.lo) : 0 }; });
 // where a1 is on a board (root: '#view' or '#anaview'): right/top halves
 const a1At = (page, root) => page.evaluate(r => { const sv = document.querySelector(`${r} #b svg`), q = document.querySelector(`${r} #b rect[data-square="a1"]`); if (!sv || !q) return null; const b = sv.getBoundingClientRect(), a = q.getBoundingClientRect(); return { right: a.left + a.width / 2 > b.left + b.width / 2, top: a.top + a.height / 2 < b.top + b.height / 2 }; }, root);
 const turned = (c0, c1) => !!c0 && !!c1 && c0.right !== c1.right && c0.top !== c1.top;
@@ -65,6 +87,7 @@ export async function analyzehere({ url, browser }) {
     if (only && !only.includes(dev)) continue;
     const { page, close } = await launch({ phone, lang, baseURL: url, browser });
     const errs = errors(page);
+    const art = []; page.on('request', r => { const u = r.url(); if (u.includes('/pieces/') || u.includes('/img/') || u.includes('cm-assets/extensions')) art.push(u.split('/').slice(-2).join('/')); });
     try {
       await openApp(page, 'today'); await loadBackup(page, backup); errs.clear();
 
@@ -183,6 +206,68 @@ export async function analyzehere({ url, browser }) {
         }
       }
 
+      /* ---------- 1b. ◀ ▶ under the board on a tree line; no flicker (Or 2026-12-18) ---------- */
+      if (want('lineui')) {
+        await page.evaluate(() => { const t = __ct.CD.addDays(__ct.nowCtx().today, 1); for (const T of __ct.activeTrees()) for (const c of Object.values(__ct.cardsOf(T))) { c.due = t; delete c.at; } __ct.daily().newMoves = 0; });
+        const pk = await page.evaluate(() => { const learned = P => !!P && !!__ct.pieceItem(P); for (const T of __ct.activeTrees()) { const P = T.P.find(P => !learned(P) && P.requires.length && P.requires.every(r => learned(T.P.find(x => x.id === r))) && P.from >= 6 && P.moves.split(' ').length >= P.from + 4); if (P) return { tree: T.key, id: P.id, line: T.line, side: T.side, moves: P.moves.split(' ') }; } return null; });
+        await go(page, 'openings', 600); await go(page, `${pk.line}-${pk.id}`, 1200); await tap(page, '#rev', phone);
+        await waitFor(page, () => !!(window.__ct.line && window.__tb), 10000);
+        const L = () => page.evaluate(() => ({ k: window.__ct.line.k(), errors: window.__ct.line.errors(), round: window.__ct.line.round(), fen: window.__tb.fen(), input: window.__tb.inputOn, shown: window.__tb.cb.getPosition(), viewing: window.__tb.viewing, now: !!document.querySelector('#lm span.now'),
+          nav: [...document.querySelectorAll('#bnav button')].map(b => ({ id: b.id, off: b.disabled, hidden: b.hidden, w: Math.round(b.getBoundingClientRect().width), h: Math.round(b.getBoundingClientRect().height) })) }));
+        const navB = (st, id) => st.nav.find(b => b.id === id);
+        const press = async (id, key) => { if (!phone && key) await page.keyboard.press(key); else if (!(await page.$eval('#' + id, b => b.disabled))) await tap(page, '#' + id, phone); await sleep(page, 650); }; // (a disabled button takes no tap)
+        const answerQuiz = async () => { for (let g = 0; g < 8 && (await page.$('#qopts')) && !(await page.$('#qnext')); g++) { for (const b of await page.$$('#qopts button:not([disabled])')) { if (await page.$('#qnext')) break; await b.click().catch(() => {}); await sleep(page, 150); } } if (await page.$('#qnext')) { await page.click('#qnext'); await sleep(page, 300); } };
+        // play his moves (the start he knows, then the new ones) up to 4 moves in
+        for (let g = 0; g < 80; g++) { if (await page.$('#qopts')) { await answerQuiz(); continue; } const st = await L(); if (!st.input) { await sleep(page, 150); continue; } if (st.k >= 4) break; await playSan(page, st.fen, pk.moves[st.k]); await sleep(page, 350); }
+        let a = await L();
+        check(dev, 'lineui: ◀ ▶ |◀ ▶| under the board, 44 px, ▶ ready to show the next move, the current chip marked', a.nav.length === 5 && a.nav.filter(b => b.id !== 'nnow').every(b => b.w >= 44 && b.h >= 44) && !navB(a, 'nprev').off && !navB(a, 'nnext').off && navB(a, 'nlast').off && navB(a, 'nnow').hidden && a.now && a.input, JSON.stringify(a.nav));
+        await page.evaluate(() => window.scrollTo(0, 0)); await shot(page, `lineui-${phone ? 'phone' : 'computer'}${en ? '' : '-he'}`);
+        // ◀ twice: the position two moves back, read-only; the round's move and slips untouched
+        await press('nprev', 'ArrowLeft'); await press('nprev', 'ArrowLeft');
+        let b = await L();
+        check(dev, `lineui: ◀ ◀ ${phone ? '' : '(←) '}shows the position 2 moves back, the round untouched, "Back to the current move" shown`, b.viewing && pos4(b.shown + ' w - -').split(' ')[0] === fenAfter(pk.moves.slice(0, a.k - 2)).split(' ')[0] && b.k === a.k && b.errors === a.errors && !b.input && !navB(b, 'nnow').hidden && b.now, JSON.stringify({ k: b.k, shown: b.shown, nav: b.nav.map(x => x.id + (x.off ? '-' : '+') + (x.hidden ? 'h' : '')).join(' ') }));
+        if (phone && en) await shot(page, 'lineui-browse-phone');
+        await press('nnext', 'ArrowRight');
+        b = await L();
+        check(dev, 'lineui: ▶ steps forward one move while browsing', b.viewing && b.shown.split(' ')[0] === fenAfter(pk.moves.slice(0, a.k - 1)).split(' ')[0], b.shown);
+        await tap(page, '#nnow', phone); await sleep(page, 600);
+        b = await L();
+        check(dev, 'lineui: "Back to the current move" returns to the live position, his move waited for', !b.viewing && b.input && b.k === a.k && b.fen === a.fen && navB(b, 'nnow').hidden, JSON.stringify({ k: b.k, input: b.input }));
+        if (!phone) {
+          await page.keyboard.press('Home'); await sleep(page, 600); const h = await L();
+          await page.keyboard.press('End'); await sleep(page, 600); const e = await L();
+          check(dev, 'lineui: Home shows the start position, End the live one', h.viewing && h.shown.split(' ')[0] === new Chess().fen().split(' ')[0] && !e.viewing && e.input, JSON.stringify({ h: h.shown, e: e.viewing }));
+        }
+        // the chips tapped back and forth: no flicker (the same board node, no sprite or image request, no layout shift, no scroll)
+        if (phone) {
+          await waitFor(page, () => window.__tb.inputOn, 5000); const n0 = art.length; await watch(page, '#lm');
+          const nk = (await L()).k;
+          for (const n of [1, 3, 0, Math.max(0, nk - 2), 2, Math.max(0, nk - 3)]) { await page.tap(`#lm span[data-n="${n}"]`); await sleep(page, 650); }
+          const w = await unwatch(page);
+          const sf = await spriteFix(page);
+          check(dev, `flicker: 6 chip taps on a tree line: the same board, the chips still, layout shift ${w.ls} (${w.lsAll} with the taps'), scroll ${w.dy}${sf ? ', no sprite fetch, no missing piece' : ' (the sprite counts wait for the hotfix)'}`, w.same && w.moved === 0 && w.ls < 0.01 && w.dy === 0 && (!sf || (w.ext === 0 && art.length === n0 && w.missing === 0)), JSON.stringify({ ...w, req: art.slice(n0) }));
+          await tap(page, '#nnow', phone); await sleep(page, 600);
+        }
+        // ▶ on the live position in the learn step plays the next move for him; walk on with ▶ (each move drawn without a missing piece)
+        a = await L();
+        await press('nnext', 'ArrowRight'); await waitFor(page, k => window.__ct.line.k() > k, 6000, a.k);
+        b = await L();
+        check(dev, 'lineui: in the learn step ▶ plays the next move of the line for him (no slip)', b.k > a.k && b.errors === a.errors && b.round === 'guided', JSON.stringify({ a: a.k, b: b.k, round: b.round }));
+        // on to the from-memory step with ▶ (the whole line), then ▶ stops at his move
+        for (let g = 0; g < 80; g++) {
+          if (await page.$('#qopts')) { await answerQuiz(); continue; }
+          const st = await L(); if (st.round !== 'guided') break;
+          if (await page.$('#go2')) break;
+          if (st.input && !navB(st, 'nnext').off) { await tap(page, '#nnext', phone); await sleep(page, 400); } else await sleep(page, 200);
+        }
+        if (await page.$('#go2')) { await page.click('#go2'); await sleep(page, 500); }
+        await waitFor(page, () => window.__ct.line.round() === 'memory' && window.__tb.inputOn, 20000);
+        a = await L();
+        check(dev, 'lineui: ▶ walked the whole learn step to the from-memory step', a.round === 'memory' && a.input, JSON.stringify({ round: a.round, k: a.k }));
+        check(dev, 'lineui: from memory ▶ stops at his move (it never shows it)', navB(a, 'nnext').off && navB(a, 'nlast').off, JSON.stringify(a.nav));
+        if (a.k > 0) { await press('nprev', 'ArrowLeft'); await press('nnext', 'ArrowRight'); await press('nnext', 'ArrowRight'); b = await L(); check(dev, 'lineui: from memory ◀ then ▶ ▶ comes back to his move and no further', !b.viewing && b.k === a.k && b.input && b.fen === a.fen, JSON.stringify({ k: b.k, viewing: b.viewing })); }
+      }
+
       /* ---------- 2. a card session (pieceRun) ---------- */
       if (want('cards')) {
         const tree = await page.evaluate(() => {
@@ -212,6 +297,22 @@ export async function analyzehere({ url, browser }) {
         const closed = await backAna(page, phone ? 'topbar' : 'history', phone);
         const after = await snap();
         check(dev, `cards: ${phone ? 'the top bar back' : 'Back'} returns to the same card, the same slip, nothing graded`, closed && JSON.stringify(after) === JSON.stringify(before), JSON.stringify({ before, after }));
+        { // ◀ ▶ on a card: ◀ looks back, ▶ comes back and stops at the move he is asked (never shows it); nothing graded
+          const offOf = () => page.evaluate(() => Object.fromEntries([...document.querySelectorAll('#bnav button')].map(b => [b.id, b.disabled])));
+          const o0 = await offOf();
+          if (phone) await page.tap('#nprev'); else await page.keyboard.press('ArrowLeft'); await sleep(page, 650);
+          const v = await page.evaluate(() => window.__tb.viewing);
+          if (phone) await page.tap('#nnext'); else await page.keyboard.press('ArrowRight'); await sleep(page, 650);
+          const o1 = await offOf(), c1 = await snap();
+          check(dev, 'cards: ◀ looks back, ▶ comes back to the card and stops there, nothing graded', v && o0.nnext && !o0.nprev && o1.nnext && JSON.stringify(c1) === JSON.stringify(before), JSON.stringify({ v, o0, o1 }));
+          if (phone && await page.$('#lm span.done')) {
+            const n0 = art.length, done = await page.evaluate(() => [...document.querySelectorAll('#lm span.done')].map(x => +x.dataset.n)); await watch(page, '#lm');
+            for (const n of [done[0], done[done.length - 1], done[0], done[Math.floor(done.length / 2)], done[done.length - 1], done[0]]) { await page.tap(`#lm span[data-n="${n}"]`); await sleep(page, 650); }
+            const w = await unwatch(page);
+            const sf = await spriteFix(page);
+            check(dev, `flicker: 6 chip taps on a card: the same board, the chips still, layout shift ${w.ls} (${w.lsAll} with the taps'), scroll ${w.dy}${sf ? ', no sprite fetch, no missing piece' : ' (the sprite counts wait for the hotfix)'}`, w.same && w.moved === 0 && w.ls < 0.01 && w.dy === 0 && (!sf || (w.ext === 0 && art.length === n0 && w.missing === 0)), JSON.stringify({ ...w, req: art.slice(n0) }));
+          }
+        }
       }
 
       /* ---------- 3. a sparring round ---------- */
@@ -308,6 +409,16 @@ export async function analyzehere({ url, browser }) {
         const rid = await page.evaluate(() => window.__ct.S.games[0].rid);
         await go(page, 'game-' + rid, 2500); await page.click('#rv-start'); await sleep(page, 1500);
         await page.evaluate(() => document.querySelector('#rv-next:not([hidden])')?.click()); await sleep(page, 1200); // a key moment: its badge on the board
+        if (phone) { // the review's move list tapped back and forth: no flicker
+          await page.evaluate(() => { const m = document.querySelector('#mv'), top = (document.querySelector('#view .topbar')?.offsetHeight || 0) + (document.querySelector('#view .boardwrap')?.offsetHeight || 0); window.scrollTo(0, m.getBoundingClientRect().top + scrollY - top - 20); }); await sleep(page, 500);
+          const n0 = art.length; await watch(page, '#mv', true);
+          const nmv = await page.evaluate(() => document.querySelectorAll('#mv button').length);
+          for (const i of [3, 8, 2, 10, 5, 12].map(x => Math.min(x, nmv))) { await page.tap(`#mv button[data-i="${i}"]`); await sleep(page, 650); }
+          const w = await unwatch(page);
+          const sf = await spriteFix(page);
+          check(dev, `flicker: 6 move taps in the review: the same board, the move list still on screen (the page keeps it: scroll ${w.dy}), layout shift ${w.ls} (${w.lsAll} with the taps')${sf ? ', no sprite fetch, no missing piece' : ' (the sprite counts wait for the hotfix)'}`, w.same && w.moved <= 2 && w.ls < 0.01 && (!sf || (w.ext === 0 && art.length === n0 && w.missing === 0)), JSON.stringify({ ...w, req: art.slice(n0) }));
+          await page.evaluate(() => document.querySelector('#rv-next:not([hidden])')?.click()); await sleep(page, 1000);
+        }
         const badgeSq = () => page.evaluate(() => { const b = document.querySelector('#b .rvbadge'); if (!b) return null; const q = b.getBoundingClientRect(), x = q.left + q.width / 2, y = q.top + q.height / 2; for (const r of document.querySelectorAll('#b rect[data-square]')) { const a = r.getBoundingClientRect(); if (x >= a.left && x <= a.right && y >= a.top && y <= a.bottom) return r.dataset.square; } return '?'; });
         const evSide = () => page.evaluate(() => ({ flip: document.querySelector('#view .rvwrap').classList.contains('rvflip'), orient: window.__tb.orient }));
         const e0 = await evSide();

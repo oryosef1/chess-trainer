@@ -790,7 +790,7 @@ let holding = false;
 function holdEngine() { if (!holding) { holding = true; engine.hold(); } }
 function releaseEngine() { if (holding) { holding = false; engine.release(); } }
 const LEAVERS = new Set(); // things a screen undoes when it is left (a key listener)
-function cleanup() { ANAFN = null; DEMO = null; ONFLIP.clear(); if (rvKeyH) { document.removeEventListener('keydown', rvKeyH); rvKeyH = null; } SID++; for (const f of LEAVERS) f(); LEAVERS.clear(); S.guard = null; releaseEngine(); const lb = document.getElementById('leavebar'); if (lb) lb.remove(); engine.cancelAll(); if (board) { board.destroy(); board = null; } }
+function cleanup() { ANAFN = null; DEMO = null; NAVP = null; ONFLIP.clear(); if (rvKeyH) { document.removeEventListener('keydown', rvKeyH); rvKeyH = null; } SID++; for (const f of LEAVERS) f(); LEAVERS.clear(); S.guard = null; releaseEngine(); const lb = document.getElementById('leavebar'); if (lb) lb.remove(); engine.cancelAll(); if (board) { board.destroy(); board = null; } }
 const NEW_FEATURES = ['surprise', 'refute', 'convert', 'rush', 'vision', 'blind', 'spar', 'models', 'dtree', 'trades', 'rookend', 'dragon', 'grtree'];
 // nav: a real navigation (a hashchange, go(), leaving a session) animates; 1 = deeper, -1 = shallower. A redraw (routeIdle, a language change) passes nothing.
 let lastDepth = 0;
@@ -921,7 +921,7 @@ async function flipNow() {
 }
 // the top bar's buttons: Analyze while the screen gives a position, Flip while a board is on screen
 function barPaint() {
-  anaPaint();
+  anaPaint(); if (NAVP) NAVP();
   for (const root of [view, ANA && ANA.ov].filter(Boolean)) {
     const b = root.querySelector('.topbar .flip'); if (!b) continue;
     const off = !(root.querySelector('#aflip') || (root === view && board && board.el && board.el.isConnected && board.el.getClientRects().length));
@@ -1516,7 +1516,13 @@ function vGame(rid, plyArg) {
     evSide(); ONFLIP.add(evSide);
     setDeep(deepMsg); paintGraph(); hookGraph();
     $('#first').onclick = () => showPos(0); $('#prev').onclick = () => showPos(cur - 1); $('#nextm').onclick = () => showPos(cur + 1); $('#last').onclick = () => showPos(N);
-    $('#mv').onclick = e => { const b = e.target.closest('button'); if (b) showPos(+b.dataset.i); };
+    // a tapped move keeps its place on the screen: the coach and the opening panel above the list change height with each move, so the
+    // page is scrolled by as much (Or 2026-12-18: the list jumped under his finger, up to 200 px)
+    $('#mv').onclick = e => {
+      const b = e.target.closest('button'); if (!b) return;
+      const mv = $('#mv'), y0 = mv.getBoundingClientRect().top;
+      showPos(+b.dataset.i).then(() => { if (!mv.isConnected) return; const dy = mv.getBoundingClientRect().top - y0; if (Math.abs(dy) > 1) window.scrollBy(0, dy); });
+    };
     $('#rv-next').onclick = () => { const nx = keyPlies().find(p => p + 1 > cur); if (nx != null) showPos(nx + 1); };
     $('#rv-filter').onclick = () => { filt = null; renderBar(); };
     $('#rv-sum').onclick = () => renderSummary();
@@ -1863,6 +1869,7 @@ function boardDemo(el, { start, moves, me, firstLast = null, notes = null, marks
     } else el.querySelector('.dt').innerHTML = `${note}${notes ? '' : `End of the line: ${esc(sans.join(' '))}.`}`;
     el.querySelector('.di').textContent = `${k} of ${played.length}`;
   };
+  draw.at = () => k; draw.n = () => steps.length - 1; // (the ◀ ▶ under the board drive the same steps)
   el.querySelector('.dp').onclick = () => draw(k - 1);
   el.querySelector('.dn').onclick = () => draw(k + 1);
   return draw;
@@ -2763,7 +2770,7 @@ function vCaroLine(...parts) {
   const wrong = Q.options.filter((o, i) => i !== Q.answer && typeof o === 'object');
   const trap = TRAPS[P.id] || P0.trap;
   view.innerHTML = `${topbar(P.name, { sub: it ? `Learned · ${!st.n ? 'no moves yet' : st.due ? `${st.due} of ${st.n} moves due` : `next move ${egDaysLike(st.nextDue)}`}` : 'Not learned yet', close: T.route })}
-    <div class="boardwrap"><div class="board" id="b"></div></div>
+    <div class="boardwrap"><div class="board" id="b"></div>${navHtml()}</div>
     <section class="panel"><p class="linemoves">${moves.map((m, n) => `${n % 2 === 0 ? (n / 2 + 1) + '.' : ''}${m}`).join(' ')}</p>
       <div class="helpbox"><p><b>The plan from here</b></p><p>${esc(P.plan.text)}</p></div>
       ${wrong.length ? `<h3 style="margin:16px 0 8px">Natural moves that are wrong</h3><div class="list">${wrong.map((o, i) => `<button type="button" class="item" data-w="${i}"><span><b>${esc(o.t)}</b></span></button>`).join('')}</div><div id="wwhy"></div>` : ''}
@@ -2774,6 +2781,9 @@ function vCaroLine(...parts) {
   board.lastMove(end.u[end.u.length - 1]);
   let shownU = end.u; // the moves from move 1 to the position on the board (the trap's steps: boardDemo's from)
   anaHere(() => ({ moves: shownU, color: T.side }));
+  // ◀ ▶ under the board: the line's moves, from move 1 to its end
+  const lfens = fensFrom(ANA_START, end.u); let lat = end.u.length;
+  boardNav({ at: () => lat, n: () => end.u.length, noLive: true, go: async p => { lat = Math.max(0, Math.min(p, end.u.length)); shownU = end.u.slice(0, lat); await board.set(lfens[lat], true); board.lastMove(lat ? end.u[lat - 1] : null); } });
   for (const b of view.querySelectorAll('[data-w]')) b.onclick = async () => {
     const o = wrong[+b.dataset.w]; shownU = end.u.slice(0, qk);
     await board.set(qfen, false); if (qk > 0) board.lastMove(sanLine(moves.slice(0, qk).join(' ')).u[qk - 1]);
@@ -2886,6 +2896,53 @@ function noteBox(T, reg, id, n) {
 }
 // How long the board waits between moves it plays by itself (his moves, the replay): Fast 250 ms, Normal 700 ms, Slow 1200 ms. Set on the Me page.
 const moveWait = () => CD.speedMs(PREF.speed);
+/* ---- ◀ ▶ under the board (Or 2026-12-18: "Learning an opening I need ◀ ▶ buttons"), as the review has them ---- */
+// navHtml(): the row, inside .boardwrap under the board. boardNav(api): api = { at() (the step shown while he browses back, null = the live
+// position), n() (the live step), go(p), live(), more() (▶ on the live position may show the next move: the learn step), show(),
+// noLive (a step-through with no live position: ▶| is its end), yieldToDemo (← → are a step-through's on screen when there is one) }.
+// ◀ ▶ |◀ ▶| and ← → Home End on a computer; "Back to the current move" while he browses. Browsing never changes the round, slips or grades.
+let NAVP = null; // the shown row's paint (barPaint calls it after a change on screen)
+const navHtml = (off = false) => `<div class="nav bnav" id="bnav"><button type="button" id="nfirst" aria-label="Start"${off ? ' disabled' : ''}>|◀</button><button type="button" id="nprev" aria-label="Back"${off ? ' disabled' : ''}>◀</button><button type="button" class="nnow" id="nnow" hidden>Back to the current move</button><button type="button" id="nnext" aria-label="Forward"${off ? ' disabled' : ''}>▶</button><button type="button" id="nlast" aria-label="End"${off ? ' disabled' : ''}>▶|</button></div>`;
+function boardNav(api) {
+  const el = $('#bnav'); if (!el) return null;
+  const q = id => el.querySelector('#' + id), bF = q('nfirst'), bP = q('nprev'), bN = q('nnext'), bL = q('nlast'), bNow = q('nnow');
+  const live = () => !api.noLive && api.at() == null;
+  const cur = () => { const a = api.at(); return a == null ? api.n() : a; };
+  const paint = () => {
+    if (!el.isConnected) return;
+    const c = cur(), n = api.n(), lv = live(), more = !!(lv && api.more && api.more()), off = !!(api.off && api.off());
+    bF.disabled = bP.disabled = off || c <= 0;
+    bN.disabled = off || (api.noLive ? c >= n : lv && !more); bL.disabled = off || (api.noLive ? c >= n : lv);
+    bNow.hidden = off || api.noLive || lv;
+  };
+  const after = async f => { await f(); paint(); };
+  bF.onclick = () => after(() => api.go(0));
+  bP.onclick = () => after(() => api.go(cur() - 1));
+  bN.onclick = () => after(async () => { if (!live()) return api.go(cur() + 1); if (api.more && api.more()) return api.show(); });
+  bL.onclick = () => after(() => (api.noLive ? api.go(api.n()) : api.live()));
+  bNow.onclick = () => after(() => api.live());
+  const key = e => {
+    if (!el.isConnected) { document.removeEventListener('keydown', key, true); return; }
+    if (e.metaKey || e.ctrlKey || e.altKey || /input|textarea|select/i.test((e.target && e.target.tagName) || '')) return;
+    if (api.yieldToDemo && document.querySelector('#view .demo')) return; // (a step-through on screen keeps ← →)
+    const b = { ArrowLeft: bP, ArrowRight: bN, Home: bF, End: bL }[e.key]; if (!b) return;
+    e.preventDefault(); e.stopImmediatePropagation(); if (!b.disabled) b.click();
+  };
+  document.addEventListener('keydown', key, true); LEAVERS.add(() => document.removeEventListener('keydown', key, true));
+  NAVP = paint; paint();
+  return paint;
+}
+// a read-only walk through positions (fens[0..n], n = the live one) with Board.view/unview: the surprise after its answer
+function viewWalk(fens, ucis) {
+  let at = null, token = 0;
+  const api = {
+    at: () => at, n: () => fens.length - 1,
+    async go(p) { p = Math.max(0, Math.min(p, fens.length - 1)); if (p >= fens.length - 1) return api.live(); const t = ++token; await board.busy; if (t !== token) return; at = p; await board.view(fens[p], p ? ucis[p - 1] : null, true); },
+    async live() { ++token; if (at == null) return; at = null; await board.unview(); },
+  };
+  return api;
+}
+const fensFrom = (start, ucis) => { const c = new Chess(start), out = [c.fen()]; for (const u of ucis) { try { c.move({ from: u.slice(0, 2), to: u.slice(2, 4), promotion: u[4] || 'q' }); } catch (e) { break; } out.push(c.fen()); } return out; };
 // Browsing a line: its played moves are chips. A tap shows that position, read-only (input off); the live position, its marks and
 // its input come back untouched (Board.view / unview). The line's own flow pauses meanwhile (`idle()`), so nothing is graded or skipped.
 function lineBrowser({ board, fenAt, ucis, heLabel, getK, repaint }) {
@@ -2908,7 +2965,7 @@ function lineBrowser({ board, fenAt, ucis, heLabel, getK, repaint }) {
       if (p >= k) return api.live();
       hold(); at = p; // (set in the same breath as the wait ends, so the line's flow does not slip past)
       say(p ? `Viewing ${heLabel(p - 1)}. Tap the last move or press → to go back.` : 'Viewing the start position. Tap the last move or press → to go back.');
-      repaint();
+      repaint(); if (NAVP) NAVP();
       await board.view(fenAt(p), p ? ucis[p - 1] : null, true);
       if (t !== token) strayView();
     },
@@ -2918,7 +2975,7 @@ function lineBrowser({ board, fenAt, ucis, heLabel, getK, repaint }) {
       if (at == null && !board.viewing) return;
       at = null;
       if (saved) { msg.className = saved.cls; msg.innerHTML = saved.html; saved = null; }
-      repaint();
+      repaint(); if (NAVP) NAVP();
       await board.unview();
     },
     async replay() {
@@ -2971,7 +3028,7 @@ function pieceRun(run, sess, done) {
   sess.noted ||= new Set();
   const total = sess.redo ? sess.redoTotal : sess.total, doneN = sess.redo ? sess.redoDone : sess.answered;
   view.innerHTML = `${topbar(T.name, { sub: sess.redo ? 'One more look at the ones you missed' : `You play ${T.you}`, cnt: `${Math.min(doneN + 1, total)} / ${total}`, pct: doneN / total * 100, close: T.route })}
-    <div class="boardwrap"><div class="board" id="b"></div></div>
+    <div class="boardwrap"><div class="board" id="b"></div>${navHtml()}</div>
     <section class="panel"><p class="linemoves br" id="lm">${moves.map((m, n) => `<span data-n="${n}"></span>`).join(' ')}</p>
     ${run.start > 0 ? '<button type="button" class="alt replay" id="rp">▶ Replay from move 1</button>' : ''}
     <p class="msg" id="msg"></p><div id="why" class="explain"></div><div class="row" id="act"></div></section>`;
@@ -2979,6 +3036,7 @@ function pieceRun(run, sess, done) {
   if (k > 0) board.lastMove(ucis[k - 1]);
   const br = lineBrowser({ board, fenAt, ucis, heLabel, getK: () => k, repaint: () => paint() });
   anaHere(() => ({ moves: lineShown({ ucis, k, at: br.at() }), color: T.side })); // the line from move 1 up to the card (or the browsed move)
+  boardNav({ at: () => br.at(), n: () => k, go: p => br.go(p), live: () => br.live(), yieldToDemo: true }); // a card: ▶ stops at the move he is asked
   if (window.__ct) window.__ct.run = { k: () => k, tries: () => tries, slipped: () => slipped, sess, id: () => asks.get(k), tree: T.key };
   view.querySelector('.topbar').classList.toggle('redo', sess.redo);
   const paint = () => {
@@ -3095,7 +3153,7 @@ function piece(P0, mode, done) {
   let slipped = false, streak = 0;
   const NEED = 2;
   view.innerHTML = `${topbar(P.name, { sub: `You play ${T.you}`, close: T.route })}
-    <div class="boardwrap"><div class="board" id="b"></div></div>
+    <div class="boardwrap"><div class="board" id="b"></div>${navHtml()}</div>
     <section class="panel"><p class="note" id="phase" style="margin:0 0 4px"></p><p class="linemoves br" id="lm">${moves.map((m, n) => `<span data-n="${n}"></span>`).join(' ')}</p>
     <button type="button" class="alt replay" id="rp" hidden>▶ Replay from move 1</button>
     <p class="msg" id="msg"></p><div id="why" class="explain"></div><div class="row" id="act"></div></section>`;
@@ -3103,6 +3161,10 @@ function piece(P0, mode, done) {
   const startAt = () => (round === 'guided' ? 0 : memStart);
   const br = lineBrowser({ board, fenAt, ucis, heLabel, getK: () => k, repaint: () => paint() });
   anaHere(() => (asking ? null : { moves: lineShown({ ucis, k, at: br.at() }), color: T.side }));
+  // ◀ ▶: in the learn step ▶ on the move he is to play plays it for him (walk the whole line with ▶); from memory it stops there
+  const showable = () => round === 'guided' && !asking && !quizOn && k < ucis.length && k % 2 === mine && board.inputOn && br.at() == null;
+  boardNav({ at: () => br.at(), n: () => k, go: p => br.go(p), live: () => br.live(), yieldToDemo: true,
+    more: showable, show: async () => { if (!showable()) return; const u = ucis[k]; board.disable(); await board.play(u, true); return onMove(u); } });
   if (window.__ct) window.__ct.line = { k: () => k, errors: () => errors, round: () => round, streak: () => streak, id: P0.id, tree: T.key };
   const toStart = async () => { k = round === 'guided' ? 0 : memStart; await board.set(fenAt(k), false); if (k > 0) board.lastMove(ucis[k - 1]); };
   const phase = () => {
@@ -3140,7 +3202,7 @@ function piece(P0, mode, done) {
     if (round === 'guided' && k < P.from) { if (!$('#msg').classList.contains('bad')) { $('#msg').className = 'msg'; $('#msg').textContent = `${played()}Your move: you know this part already.`; } }
     else if (round === 'guided') { board.arrow(ucis[k], 'good'); showWhy(k); $('#msg').className = 'msg'; $('#msg').textContent = `${played()}Play ${moves[k]} (green arrow).`; }
     else { if (!$('#msg').classList.contains('bad')) { $('#msg').className = 'msg'; $('#msg').textContent = `${played()}Your move.`; } }
-    board.enable(T.side);
+    board.enable(T.side); if (NAVP) NAVP();
   }
   async function onMove(uci) {
     if (uci === ucis[k]) {
@@ -3156,17 +3218,17 @@ function piece(P0, mode, done) {
       if (other) {
         sfx.bad(); await board.set(fenAt(k), false); if (k > 0) board.lastMove(ucis[k - 1]);
         $('#msg').className = 'msg warn'; $('#msg').innerHTML = `That is your move in <b>${esc(other.name)}</b> too. This line goes on with ${esc(moves[k])}.`;
-        board.enable(T.side); return;
+        board.enable(T.side); if (NAVP) NAVP(); return;
       }
       sfx.bad(); errors++;
       $('#msg').className = 'msg bad'; $('#msg').textContent = `Not this one. The move is ${moves[k]}.`;
       showWhy(k);
-      await board.set(fenAt(k), false); if (k > 0) board.lastMove(ucis[k - 1]); board.arrow(ucis[k], 'good'); board.enable(T.side);
+      await board.set(fenAt(k), false); if (k > 0) board.lastMove(ucis[k - 1]); board.arrow(ucis[k], 'good'); board.enable(T.side); if (NAVP) NAVP();
     }
   }
   // the question before a move; `hide`: the line's name and the next move stay hidden until it is answered
   function quiz(Q, then, hide = false) {
-    board.disable(); asking = true;
+    board.disable(); asking = true; if (NAVP) NAVP();
     const title = view.querySelector('.topbar .tt b');
     if (hide) { quizOn = true; if (title) title.textContent = 'A new line'; paint(); }
     const fen = fenAt(k);
@@ -3517,7 +3579,7 @@ function surStep(list, i, right) {
     return;
   }
   const item = list[i], me = item.fen.split(' ')[1], sid = SID, T = TREES[item.tree];
-  puzzleLayout(topbar('Opening surprises', { sub: T ? T.name : 'Your openings', cnt: `${i + 1} / ${list.length}`, pct: i / list.length * 100, close: S.lastPage || 'train' }));
+  puzzleLayout(topbar('Opening surprises', { sub: T ? T.name : 'Your openings', cnt: `${i + 1} / ${list.length}`, pct: i / list.length * 100, close: S.lastPage || 'train' }), '', { nav: true });
   board = new Board($('#b'), { fen: item.fen, orientation: me, onMove: uci => onMove(uci) });
   board.lastMove(item.lastUci);
   $('#prompt').innerHTML = `<span data-notr>${esc(item.opp)}</span> played ${esc(item.his)}. Your lines expect ${esc(item.book)}. Find the best answer.`; // the name apart, so one Hebrew sentence fits every opponent
@@ -3525,6 +3587,8 @@ function surStep(list, i, right) {
   let tries = 0, done = false, best = null, shownUci = null;
   const gline = () => gameLineTo(S.byId[item.gameId], item.fen);
   anaHere(() => (done ? { start: gline().start, moves: [...gline().moves, ...(shownUci ? [shownUci] : [])], color: me } : null)); // not while the question is open
+  let walk = null; // ◀ ▶ after the answer: his game's moves up to the surprise (read-only)
+  boardNav({ off: () => !walk, at: () => (walk ? walk.at() : null), n: () => (walk ? walk.n() : 0), go: p => walk && walk.go(p), live: () => walk && walk.live() });
   surBest(item).then(b => {
     if (sid !== SID) return;
     // an old item whose move was in fact fine: done without asking
@@ -3550,6 +3614,7 @@ function surStep(list, i, right) {
     if (item.mine) { const m = best.find(x => uciToSan(item.fen, x.uci) === item.mine); inGame = `<p>In your game against ${esc(item.opp)} you played ${esc(item.mine)}${m && m.w >= b0.w - 3 ? ', which was good.' : m ? ', which is playable but not the best.' : ', which the engine doesn\'t rank among the best moves.'}</p>`; }
     $('#why').innerHTML = `<div class="helpbox"><p><b>The line: ${esc(pvToSan(item.fen, b0.pv, 8).join(' '))}</b> (${esc(b0.ev)})</p>${others.length ? `<p class="note">Also good: ${esc(others.join(', '))}.</p>` : ''}${inGame}<div id="sd"></div></div>`;
     boardDemo($('#sd'), { start: item.fen, moves: b0.pv.slice(0, 8), me, firstLast: item.lastUci })(0);
+    { const gl = gline(); walk = viewWalk(fensFrom(gl.start, gl.moves), gl.moves); if (NAVP) NAVP(); }
     $('#act').innerHTML = `${g ? '<button type="button" class="alt" id="yg">Your game</button>' : ''}<button type="button" class="alt" id="po">Play it out</button><button type="button" id="nx">Next</button>`;
     if (g) $('#yg').onclick = () => go('game-' + g.rid);
     $('#nx').onclick = () => surStep(list, i + 1, right);
@@ -4728,8 +4793,8 @@ async function drill({ title, themes, n = 10, showTheme, review = false, preset 
   next();
 }
 
-function puzzleLayout(header, note = '') {
-  view.innerHTML = `${header}<div class="boardwrap"><div class="board" id="b"></div></div>
+function puzzleLayout(header, note = '', { nav = false } = {}) {
+  view.innerHTML = `${header}<div class="boardwrap"><div class="board" id="b"></div>${nav ? navHtml(true) : ''}</div>
     <section class="panel"><p class="prompt" id="prompt"></p><p class="msg" id="msg"></p><div id="why" class="explain"></div>${note ? `<p class="note">${esc(note)}</p>` : ''}<div class="row" id="act"></div></section>`;
 }
 
@@ -6894,14 +6959,14 @@ async function vLesson(id) {
   const c = new Chess(ex.fen); const s0 = ex.moves[0]; c.move({ from: s0.slice(0, 2), to: s0.slice(2, 4), promotion: s0[4] || 'q' });
   const me = c.turn();
   view.innerHTML = `${topbar(L.name, { sub: L.track, close: 'lessons' })}
-    <div class="boardwrap"><div class="board" id="b"></div></div>
+    <div class="boardwrap"><div class="board" id="b"></div>${navHtml()}</div>
     <section class="panel"><p class="prompt">The idea</p>${L.idea.map(t => `<p>${esc(t)}</p>`).join('')}
     <div class="helpbox"><p><b>An example: ${me === 'w' ? 'White' : 'Black'} to move</b></p><div id="demo"></div></div></section>
     <div class="actions"><button type="button" id="start">Solve 8 puzzles</button></div>`;
   board = new Board($('#b'), { fen: c.fen(), orientation: me });
   board.lastMove(s0);
   anaHere(() => ({ start: ex.fen, moves: [s0], color: me }));
-  boardDemo($('#demo'), { start: c.fen(), moves: ex.moves.slice(1), me, firstLast: s0 })(0);
+  { const dr = boardDemo($('#demo'), { start: c.fen(), moves: ex.moves.slice(1), me, firstLast: s0 }); dr(0); boardNav({ at: () => dr.at(), n: () => dr.n(), go: p => dr(p), noLive: true }); }
   $('#start').onclick = () => lessonSession(L, ex.id);
 }
 
@@ -6912,7 +6977,7 @@ function vCourse(L, i = 0, score = { by: {} }) {
   const n = L.steps.length;
   const me = st.me || (st.fen ? st.fen.split(' ')[1] : 'w');
   view.innerHTML = `${topbar(L.name, { sub: L.track, cnt: `${i + 1} / ${n}`, pct: i / n * 100, close: 'lessons' })}
-    ${st.fen ? '<div class="boardwrap"><div class="board" id="b"></div></div>' : ''}
+    ${st.fen ? `<div class="boardwrap"><div class="board" id="b"></div>${st.t === 'show' && st.moves ? navHtml() : ''}</div>` : ''}
     <section class="panel">${st.title ? `<p class="prompt">${esc(st.title)}</p>` : ''}${(st.text || []).map(t => `<p>${esc(t)}</p>`).join('')}
       ${st.t === 'show' && st.moves ? '<div class="helpbox"><div id="demo"></div></div>' : ''}
       ${st.t === 'find' ? `<p class="msg" id="msg">${esc(st.ask || (me === 'w' ? 'White to move. Find the move.' : 'Black to move. Find the move.'))}</p><div id="why" class="explain"></div>` : ''}
@@ -6944,7 +7009,8 @@ function vCourse(L, i = 0, score = { by: {} }) {
   if (st.t === 'show' && st.moves) {
     const c = new Chess(st.fen), ucis = [];
     for (const m of st.moves) { const mv = c.move(m); ucis.push(mv.from + mv.to + (mv.promotion || '')); }
-    boardDemo($('#demo'), { start: st.fen, moves: ucis, me, notes: st.notes, marks: st.marks })(0);
+    const dr = boardDemo($('#demo'), { start: st.fen, moves: ucis, me, notes: st.notes, marks: st.marks }); dr(0);
+    boardNav({ at: () => dr.at(), n: () => dr.n(), go: p => dr(p), noLive: true });
   }
   let tries = 0, hinted = false;
   async function onMove(uci) {
