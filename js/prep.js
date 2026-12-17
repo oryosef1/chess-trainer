@@ -254,7 +254,8 @@ export function habit({ games, lines, side, his = null, min = HABIT_MIN }) {
 
 /* ---------- where he goes wrong ---------- */
 // His moves (his turn) on the prep's lines, and up to `past` plies after a game that reached a line's end left them, played `min` or more
-// times. -> [{ key, pos, fen, san, n, pts, ply, path }] (most played first)
+// times; his first move is an opening choice, not a candidate. -> [{ key, pos, fen, san, n, pts, ply, path }], the ones he lost most after
+// first (games minus his points), the deeper first on a tie
 export function wrongCands({ games, lines, side, past = PAST, plies = 24, min = 2 }) {
   const on = new Set(), ends = new Set();
   for (const L of lines) { const c = new Chess(); on.add(posKey(c)); for (const m of L.san) { c.move(m); on.add(posKey(c)); } ends.add(posKey(c)); }
@@ -266,14 +267,14 @@ export function wrongCands({ games, lines, side, past = PAST, plies = 24, min = 
       if (ends.has(k)) deep = true;
       if (!on.has(k) && left < 0) left = i;
       if (left >= 0 && (!deep || i - left >= past)) break;
-      if (c.turn() !== side) {
+      if (c.turn() !== side && i >= 2) {
         const key = k + ' ' + g.san[i], x = agg.get(key) || agg.set(key, { key, pos: k, fen: c.fen(), san: g.san[i], n: 0, pts: 0, ply: i, path: g.san.slice(0, i) }).get(key);
         x.n++; x.pts += g.score || 0;
       }
       try { c.move(g.san[i]); } catch (e) { break; }
     }
   }
-  return [...agg.values()].filter(x => x.n >= min).sort((a, b) => b.n - a.n || a.ply - b.ply);
+  return [...agg.values()].filter(x => x.n >= min).sort((a, b) => (b.n - b.pts) - (a.n - a.pts) || b.ply - a.ply || b.n - a.n);
 }
 // evals: Map(key -> { loss (his win% given away), bestSan (Or's best answer after his move) }). A move counts when it loses lossMin or more,
 // or he scored scoreMax or less with it in nMin or more games. Worst first: games x (loss / 10 + 2 x (0.5 - score)). -> up to max

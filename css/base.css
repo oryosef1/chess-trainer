@@ -620,6 +620,7 @@ body.session .fptoast{bottom:calc(var(--bar-h) + 10px)}
 .prepline .meter{display:block;margin:6px 0 0;height:5px}
 .prepline > span:first-child{min-width:0;flex:1}
 .prepgap small,.prept small{overflow-wrap:anywhere}
+.prepgaps > .row{margin:0;padding:0 14px 12px}
 .prept{margin-top:12px}
 .prept .pdis,#bchips .ghost{min-height:40px;min-width:40px;padding:0 10px;font-size:20px;line-height:1}
 .psug .item{min-height:48px}

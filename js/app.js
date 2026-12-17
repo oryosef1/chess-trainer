@@ -2652,10 +2652,10 @@ function vPrep(id) {
         if (h.reply && h.score && h.score.n >= 3) out.push(`<p>${esc(PT.habitScore(lineText([h.usual, h.reply.san], h.ply), pct0(h.score.pts, h.score.n), h.score.n))}</p>`);
         return `<div class="helpbox warn" id="habit">${out.join('')}</div>`;
       })() : '';
-    const gaps = pt.gaps.length ? `<section class="card"><h2>${esc(PT.gapsHead)}</h2><p class="note">${esc(PT.surNote)}</p><div class="list">${pt.gaps.map((g, k) => {
+    const gaps = pt.gaps.length ? `<section class="card"><h2>${esc(PT.gapsHead)}</h2><p class="note">${esc(PT.surNote)}</p><div class="list prepgaps">${pt.gaps.map((g, k) => {
       const mv = SP.plyText(g.path.length, g.san), have = !!S.deck[prepSurId(g)];
       return `<div class="item nochev prepgap" data-gap="${pi}:${k}"><span><small data-notr>${esc(lineText(g.path))}</small><br><b>${esc(prep.mode === 'games' ? PT.gapGames(mv, Math.round(g.share * 100)) : PT.gapOpening(mv))}</b><br><small class="gbest">${esc(PT.finding)}</small></span></div>
-        <div class="row" style="margin:0 0 10px"><button type="button" class="alt" data-gsur="${pi}:${k}"${have ? ' disabled' : ''}>${esc(have ? PT.inSur : PT.addSur)}</button><button type="button" class="alt" data-gan="${pi}:${k}">${esc(PT.openBoard)}</button></div>`;
+        <div class="row"><button type="button" class="alt" data-gsur="${pi}:${k}"${have ? ' disabled' : ''}>${esc(have ? PT.inSur : PT.addSur)}</button><button type="button" class="alt" data-gan="${pi}:${k}">${esc(PT.openBoard)}</button></div>`;
     }).join('')}</div></section>` : '';
     const wrong = prep.mode === 'games' ? `<section class="card" id="pwrong-${pi}"><h2>${esc(PT.wrongHead)}</h2><div class="list pwrong"><p class="soft">${esc(PT.wrongWait)}</p></div></section>` : '';
     return `<section class="card"><h2>${esc(t)}</h2>${habit}${pt.lines.length ? `<p class="note">${esc(PT.linesNote)}</p><div class="list">${rows}</div>` : `<p class="soft">${esc(PT.noLines)}</p>`}</section>${gaps}${wrong}`;
@@ -2711,7 +2711,7 @@ async function prepBackground(prep, sid) {
     };
     if (!kept) { if (prep.wrong && prep.wrong[pt.side]) show(prep.wrong[pt.side]); else box.innerHTML = `<p class="soft">${esc(PT.wrongOffline)}</p>`; continue; }
     const his = pt.side === 'w' ? 'b' : 'w', games = PR.pickGames(kept.games, his).games;
-    const cands = PR.wrongCands({ games, lines: pt.lines, side: pt.side }).slice(0, 10), evals = new Map();
+    const cands = PR.wrongCands({ games, lines: pt.lines, side: pt.side }).slice(0, 12), evals = new Map();
     for (const [i, x] of cands.entries()) {
       const p = box.querySelector('p.soft'); if (p) p.textContent = PT.wrongChecking(i + 1, cands.length);
       let ev = null; try { ev = await prepEval(x.fen, x.san); } catch (e) { ev = null; } if (!alive()) return;

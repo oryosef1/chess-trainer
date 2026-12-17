@@ -199,7 +199,9 @@ test('wrongCands and wrongRank: his moves on the lines and past their end; a los
   const cands = PR.wrongCands({ games: BLACK, lines: r.lines, side: 'w' });
   const k = (path, san) => posAfter(sp(path)) + ' ' + san;
   const byKey = new Map(cands.map(x => [x.key, x]));
-  assert.equal(byKey.get(k('e4', 'c5')).n, 20);
+  assert.ok(!byKey.has(k('e4', 'c5')), 'his first move is an opening choice');
+  // the ones he lost most after first: the 2...d5 line (9 games, 4.5 points), deepest first; then 6...Nc6 (3 games, 0 points)
+  assert.deepEqual(cands.slice(0, 5).map(x => x.san), ['Bg4', 'Nf6', 'Qxd5', 'd5', 'Nc6']);
   assert.equal(byKey.get(k('e4 c5 c3', 'a6')).n, 2); // his move off the lines (the position is on them)
   assert.equal(byKey.get(k('e4 c5 c3 d5 exd5 Qxd5 d4 Nf6 Nf3 Bg4 Be2', 'Nc6')).n, 3);
   assert.ok(!cands.some(x => x.path.slice(0, 12).join(' ') === 'e4 c5 c3 d5 exd5 Qxd5 d4 Nf6 Nf3 Bg4 Be2 Nc6'), 'past a gap that is not a line end: not counted');
