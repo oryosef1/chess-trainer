@@ -47,7 +47,7 @@ export const HE_SPAR = {
   'Move ⟦0⟧ of ⟦1⟧ · like your opponents': 'מסע ⟦0⟧ מתוך ⟦1⟧ · כמו היריבים שלך',
   'Move ⟦0⟧ · like your opponents': 'מסע ⟦0⟧ · כמו היריבים שלך',
   'Stop here': 'עצור כאן',
-  'Keep playing': 'המשך לשחק עד הסוף',
+  'Keep playing': 'שחק עד הסוף',
   'Analyse': 'נתח',
   'Practise it': 'תרגל את זה',
   'Looking at your moves again…': 'בודק שוב את המסעים שלך…',

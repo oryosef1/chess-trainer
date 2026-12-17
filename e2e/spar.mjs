@@ -233,18 +233,23 @@ export async function spar({ url, browser }) {
     const nc3 = 'e4 c5 Nf3 Nc6 d4 cxd4 Nxd4 g6 Nc3 Bg7 Be3 Nf6'.split(' ');
     await page.click('[data-learn="ad-nc3"]'); await sleep(page, 1200);
     const learned = [];
-    for (let i = 0; i < 400; i++) {
+    for (let i = 0, t0 = Date.now(); i < 1500 && Date.now() - t0 < 600000; i++) {
       const s = await page.evaluate(() => ({ spar: !!(window.__ct.spar && window.__ct.spar.target && window.__ct.spar.target.id === 'ad-nc3' && !window.__ct.spar.done && location.hash.startsWith('#spar')), learned: ['ad-start', 'ad-nf3', 'ad-trunk', 'ad-nc3'].filter(id => window.__ct.S.deck['k-' + id]), input: !!(window.__tb && window.__tb.inputOn), fen: window.__tb && window.__tb.fen() }));
       learned.splice(0, learned.length, ...s.learned);
       if (s.spar && s.learned.length === 4) break;
-      if (await page.$('#qopts')) { for (const b of await page.$$('#qopts button')) { if (await page.$('#qnext')) break; await b.click().catch(() => {}); await sleep(page, 150); } if (await page.$('#qnext')) await page.click('#qnext').catch(() => {}); await sleep(page, 300); continue; }
-      if (await page.$('#pq')) { await page.click('#pq').catch(() => {}); await sleep(page, 300); continue; }
-      if (await page.$('#go2')) { await page.click('#go2').catch(() => {}); await sleep(page, 300); continue; }
-      if (await page.$('#nx')) { await page.click('#nx').catch(() => {}); await sleep(page, 500); continue; }
+      // his move first (an answered question keeps its Continue on screen while the board waits); then the learn flow's buttons, clicked in the page
       if (s.input) { const ply = plyOf(s.fen), san = nc3[ply]; if (san) { await playUci(page, uciOf(new Chess(s.fen).move(san))); await sleep(page, 450); continue; } }
+      const btn = await page.evaluate(() => {
+        const qn = document.querySelector('#qnext'); if (qn) { qn.click(); qn.remove(); return 'qnext'; } // (it stays on screen after its click)
+        const q = [...document.querySelectorAll('#qopts button:not([disabled])')]; if (q.length) { q[0].click(); return 'qopt'; }
+        for (const id of ['#pq', '#go2', '#nx']) if (document.querySelector(id)) { document.querySelector(id).click(); return id; }
+        return null;
+      });
+      if (btn) { await sleep(page, 400); continue; }
       await sleep(page, 250);
     }
     st = await sparState(page);
+    if (!(st && st.target.id === 'ad-nc3')) { await shot(page, 'spar-learn-debug'); console.log('learn flow stopped at: ' + (await page.evaluate(() => (document.querySelector('#view')?.innerText || '').slice(0, 400))).replace(/\n/g, ' / ')); }
     check(dev, '12. it runs the learn flow for ad-start → ad-nc3, then 2 Spar rounds of ad-nc3', learned.length === 4 && st && st.fmt === 'spar' && st.total === 2 && st.target.id === 'ad-nc3' && st.scope === 'dragon-p-ad-nc3', JSON.stringify({ learned, st }));
     // with the Dragon cards due, the button offers the fix and runs that review
     await go(page, 'openings', 800);
