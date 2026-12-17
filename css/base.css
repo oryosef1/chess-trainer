@@ -185,6 +185,13 @@ input[type=file]::file-selector-button{font:inherit;font-weight:600;border:0;bor
 /* board size button in the top bar (only when a board is on screen) */
 .topbar .bsz{width:auto;min-height:40px;padding:0 8px;background:transparent;color:var(--soft);display:flex;align-items:center;gap:3px;font-size:13px;font-weight:700}
 .topbar .bsz .ico{width:20px;height:20px}
+/* Analyze from here: the top bar's analysis button (shown while the screen gives a position); the screen stays under the analysis board, hidden */
+/* Flip board: the same kind of button, shown while a board is on screen */
+.topbar .ana,.topbar .flip{width:44px;min-width:44px;min-height:44px;padding:0;background:transparent;color:var(--soft);display:grid;place-items:center}
+.topbar .ana[hidden],.topbar .flip[hidden]{display:none}
+.topbar .ana .ico,.topbar .flip .ico{width:22px;height:22px}
+@media (max-width:400px){.topbar .ana,.topbar .flip{width:38px;min-width:38px}}
+#view[hidden]{display:none!important}
 main:not(:has(.boardwrap)) .topbar .bsz{display:none}
 body.bsz-m .board{width:min(76%,560px)}
 body.bsz-s .board{width:min(66%,560px)}
