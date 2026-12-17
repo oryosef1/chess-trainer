@@ -12,6 +12,15 @@ the Slav tree (`js/dtree.js`) and the Grünfeld (`js/grunfeld.js`, built from Bi
 `TREES` in `js/app.js` lists them; a game goes to the tree of its first moves (Black's reply decides between two trees for the same move).
 Progress is kept per piece id, so a changed line gets a new id.
 
+A prep tree is for one game against one opponent, next to the repertoire, not in it: `TREES.najdorf` (`js/najdorf.js`, "vs the Najdorf: English Attack",
+Or 2026-12-18; Hebrew `js/i18n-he-najdorf.js`), `slot: 'prep'`. His White repertoire keeps 2.c3 against the Sicilian; the prep claims the games it was made
+for (`match`: 2.Nf3 d6 3.d4 and 5...a6, `najdorfGame`). It has its own card under Prep on the Openings page, its tree and line screens (`#najdorf`,
+`#najline-<id>`) and its cards (`cards.najdorf`); a switch on its card (`S.meta.prepOff[key]`, default on) puts it in the daily plan (Today, the moves due,
+the new-move budget; `planTrees()`) or leaves it out (`activeTrees()` is the repertoire, `allTrees()` adds the preps). Where his repertoire and a prep answer
+the same position differently, the opening panel shows both, the prep one labelled. Checked like the others, and the result kept for the unit test:
+
+    ~/chess-trainer-tools/.venv/bin/python tools/check.py js/najdorf.js NPIECES w --sf --depth 22 --ends --json tests/fixtures/najdorf-check.json [--cache FILE]
+
 ## Move cards
 
 Opening moves are remembered one position at a time (spec: `docs/specs/2026-12-16-move-cards.md`). `js/cards.js` is pure (no DOM, no store) and holds the card ids, the registry of each tree, FSRS-4.5, the due rule, the run builder, the daily budget, "ensure cards" (moves old line progress over) and the game grader; `js/app.js` wires it to the tree page, review runs (`reviewMoves`, `pieceRun`), learning (`piece`), Today, sparring and games. A piece is still "learned" when its `k-<id>` marker exists; the schedule is in the cards, saved one document per tree in the `cards` collection (`store.putCards`, also in the backup). Hebrew for the new screens: `js/i18n-he-cards.js`. On `?dev` on localhost, `window.__ct` gives the e2e tests the state and card functions.
