@@ -1,0 +1,38 @@
+# ct-study: Study, clean and dense, built for long sessions on a big monitor. Flat diagram pieces:
+# paper and graphite, one hard shade step for form, no shine, a thin even graphite contour.
+# Quiet and fast to read: the position matters, not the wood.
+name = "ct-study"
+mode = "painted"
+light = "top-left"
+
+[colors]
+ink      = "#141517"
+paper_0  = "#a9adb4"
+paper_1  = "#d5d8dd"
+paper_2  = "#f1f2f4"
+paper_3  = "#ffffff"
+graph_0  = "#1b1c1f"
+graph_1  = "#2b2d31"
+graph_2  = "#3d4046"
+graph_3  = "#5b5f67"
+slate_0  = "#6c7886"
+slate_1  = "#a7b1bc"
+slate_2  = "#e4e7eb"
+
+[materials]
+paper = ["paper_0", "paper_1", "paper_2", "paper_3"]
+graph = ["graph_0", "graph_1", "graph_2", "graph_3"]
+slate = ["slate_0", "slate_1", "slate_2"]
+
+[painted]
+backdrop = "slate_1"
+fog = "slate_2"
+glow = ["paper_3"]
+grain = 0.0
+
+[painted.outline]
+color = "ink"
+width = [2.0, 2.2]
+taper = 1.0
+wobble = 0.0
+inner = 0.6

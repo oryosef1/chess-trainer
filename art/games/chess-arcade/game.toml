@@ -1,0 +1,10 @@
+name = "chess-arcade"
+pitch = "Arcade's chess set for the chess trainer: chunky vinyl-toy Staunton pieces, snow and navy with gold royals, cel shaded with a gloss stripe and a thick contour, from a 48 px phone square to a 170 px square."
+genre = "board-game"
+camera = "top-down"
+resolution = [1920, 1080]
+ppu = 100
+theme = "ct-arcade"
+unity_project = "~/ct-wt/art/art/out-unused"
+references = []
+bar = []

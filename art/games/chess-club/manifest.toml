@@ -1,0 +1,122 @@
+# Club Night pieces: 12 sprites (w/b x k q r b n p), 256 x 256, the piece standing on the bottom edge,
+# centred. Delivered as PNG into the app's piece sprite. Heroes: the king and the knight, both colours.
+
+[[asset]]
+id = "wk"
+type = "sprite"
+batch = "heroes"
+source = "src/pieces.py"
+unity_path = "Assets/pieces/club/wk.png"
+size = [256, 256]
+pivot = [0.5, 0.0]
+notes = "White king: the tallest piece, a brass cross; must read as king beside the queen at 48 px."
+
+[[asset]]
+id = "bk"
+type = "sprite"
+batch = "heroes"
+source = "src/pieces.py"
+unity_path = "Assets/pieces/club/bk.png"
+size = [256, 256]
+pivot = [0.5, 0.0]
+notes = "Black king: ebony, the same brass cross."
+
+[[asset]]
+id = "wn"
+type = "sprite"
+batch = "heroes"
+source = "src/pieces.py"
+unity_path = "Assets/pieces/club/wn.png"
+size = [256, 256]
+pivot = [0.5, 0.0]
+notes = "White knight: a carved horse head facing left, mane and ear break the outline."
+
+[[asset]]
+id = "bn"
+type = "sprite"
+batch = "heroes"
+source = "src/pieces.py"
+unity_path = "Assets/pieces/club/bn.png"
+size = [256, 256]
+pivot = [0.5, 0.0]
+notes = "Black knight."
+
+[[asset]]
+id = "wp"
+type = "sprite"
+batch = "heroes"
+source = "src/pieces.py"
+unity_path = "Assets/pieces/club/wp.png"
+size = [256, 256]
+pivot = [0.5, 0.0]
+notes = "White pawn: the smallest, a ball on a turned stem."
+
+[[asset]]
+id = "bp"
+type = "sprite"
+batch = "heroes"
+source = "src/pieces.py"
+unity_path = "Assets/pieces/club/bp.png"
+size = [256, 256]
+pivot = [0.5, 0.0]
+notes = "Black pawn."
+
+[[asset]]
+id = "wq"
+type = "sprite"
+batch = "heroes"
+source = "src/pieces.py"
+unity_path = "Assets/pieces/club/wq.png"
+size = [256, 256]
+pivot = [0.5, 0.0]
+notes = "White queen: the coronet of five brass balls and a brass finial; shorter than the king."
+
+[[asset]]
+id = "bq"
+type = "sprite"
+batch = "heroes"
+source = "src/pieces.py"
+unity_path = "Assets/pieces/club/bq.png"
+size = [256, 256]
+pivot = [0.5, 0.0]
+notes = "Black queen: the coronet of five brass balls and a brass finial; shorter than the king."
+
+[[asset]]
+id = "wb"
+type = "sprite"
+batch = "heroes"
+source = "src/pieces.py"
+unity_path = "Assets/pieces/club/wb.png"
+size = [256, 256]
+pivot = [0.5, 0.0]
+notes = "White bishop: a mitre with the diagonal cut and a brass finial."
+
+[[asset]]
+id = "bb"
+type = "sprite"
+batch = "heroes"
+source = "src/pieces.py"
+unity_path = "Assets/pieces/club/bb.png"
+size = [256, 256]
+pivot = [0.5, 0.0]
+notes = "Black bishop: a mitre with the diagonal cut and a brass finial."
+
+[[asset]]
+id = "wr"
+type = "sprite"
+batch = "heroes"
+source = "src/pieces.py"
+unity_path = "Assets/pieces/club/wr.png"
+size = [256, 256]
+pivot = [0.5, 0.0]
+notes = "White rook: a tower with three merlons, the shortest major piece."
+
+[[asset]]
+id = "br"
+type = "sprite"
+batch = "heroes"
+source = "src/pieces.py"
+unity_path = "Assets/pieces/club/br.png"
+size = [256, 256]
+pivot = [0.5, 0.0]
+notes = "Black rook: a tower with three merlons, the shortest major piece."

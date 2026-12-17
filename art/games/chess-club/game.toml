@@ -1,0 +1,10 @@
+name = "chess-club"
+pitch = "Club Night's chess set for the chess trainer web app: tournament Staunton pieces in boxwood and ebony with brass on the royals, read on a sage felt board from a 48 px phone square to a 170 px square on a 3440 monitor."
+genre = "board-game"
+camera = "top-down"
+resolution = [1920, 1080]
+ppu = 100
+theme = "ct-club"
+unity_project = "~/ct-wt/art/art/out-unused"
+references = []
+bar = []
