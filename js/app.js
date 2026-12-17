@@ -2542,6 +2542,7 @@ function prepMake({ mode, name, site = null, user = null, color, date = null, op
     const keep = {};
     const put = k => { const e = book.get(k); if (e && Object.keys(e.moves).length) keep[k] = { n: e.n, moves: Object.fromEntries(Object.entries(e.moves).map(([m, x]) => [m, x.n])) }; };
     for (const k of r.visited) put(k);
+    if (habit) { const c = new Chess(); for (const m of habit.path) c.move(m); c.move(habit.usual); put(CD.posKey(c)); }
     // the reason in one line (mode 'opening'): the tree's first replies that are his opening's own moves
     let why = [];
     if (mode === 'opening') {
