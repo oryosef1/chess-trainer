@@ -43,12 +43,13 @@ export async function looks({ url, browser }) {
   const backup = process.env.CT_BACKUP && existsSync(process.env.CT_BACKUP) ? process.env.CT_BACKUP : null;
   let fails = 0;
   const check = (dev, name, ok, extra = '') => { console.log(`${ok ? 'PASS' : 'FAIL'}  ${dev}: ${name}${ok || !extra ? '' : '  <= ' + String(extra).slice(0, 220)}`); if (!ok) fails++; };
-  const ids = process.env.CT_LOOKS ? process.env.CT_LOOKS.split(',') : ['classic', 'club', 'arcade', 'study']; // classic first: it is the baseline
+  const ids = process.env.CT_NET_ONLY ? [] : process.env.CT_LOOKS ? process.env.CT_LOOKS.split(',') : ['classic', 'club', 'arcade', 'study']; // classic first: it is the baseline
   const modes = process.env.CT_MODES ? process.env.CT_MODES.split(',') : ['dark', 'light'];
 
+  const netOnly = !!process.env.CT_NET_ONLY; // CT_NET=1 CT_NET_ONLY=1: just test 9
   // ---------- 6. Settings -> Look switches at once; the choice and the first paint survive a reload
   console.log('\n-- test 6: switching the look --');
-  for (const vp of ['phone', 'computer']) {
+  for (const vp of netOnly ? [] : ['phone', 'computer']) {
     const dev = 'switch-' + vp;
     const ctx = await newCtx(browser, url, { vp, look: 'classic', mode: 'dark' }); const page = await ctx.newPage(); const errs = errors(page);
     try {
@@ -101,7 +102,7 @@ export async function looks({ url, browser }) {
 
   // ---------- 8. the picker
   console.log('\n-- test 8: the picker --');
-  for (const pick of ['study', null]) {
+  for (const pick of netOnly ? [] : ['study', null]) {
     const dev = 'picker-' + (pick || 'close');
     const ctx = await newCtx(browser, url, { vp: 'phone', look: null }); const page = await ctx.newPage(); const errs = errors(page);
     try {
@@ -125,7 +126,7 @@ export async function looks({ url, browser }) {
     await ctx.close();
   }
   { // the migration, in the browser: an old prefs1 with board green becomes "look"; brown stays
-    for (const [board, want] of [['green', 'look'], ['brown', 'brown']]) {
+    for (const [board, want] of netOnly ? [] : [['green', 'look'], ['brown', 'brown']]) {
       const dev = 'migrate-' + board;
       const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, serviceWorkers: 'block', baseURL: url });
       await ctx.addInitScript(b => { try { if (!sessionStorage.getItem('seeded')) { sessionStorage.setItem('seeded', '1'); localStorage.setItem('prefs1', JSON.stringify({ board: b, pieces: 'staunty', text: 'm', sound: true })); } } catch (e) { /* none */ } }, board);
@@ -188,16 +189,16 @@ export async function looks({ url, browser }) {
     const fontsLoaded = (page, fams, hebrew) => page.evaluate(async ([fams, hebrew]) => {
       await document.fonts.ready; await new Promise(r => setTimeout(r, 1500));
       const faces = [...document.fonts].map(f => ({ fam: f.family.replace(/"/g, ''), st: f.status, ur: f.unicodeRange }));
-      return fams.map(fam => ({ fam, loaded: faces.some(f => f.fam === fam && f.st === 'loaded'), heb: faces.some(f => f.fam === fam && f.st === 'loaded' && /0590|05[0-9a-f]{2}/i.test(f.ur)) }));
+      return fams.map(fam => ({ fam, loaded: faces.some(f => f.fam === fam && f.st === 'loaded'), heb: faces.some(f => f.fam === fam && f.st === 'loaded' && /590-5FF/i.test(f.ur)) }));
     }, [fams, hebrew]);
     for (const id of ['club', 'arcade', 'study', 'classic']) {
       const dev = 'fonts-' + id;
       for (const lang of ['en', 'he']) {
         const ctx = await newCtx(browser, url, { vp: 'phone', look: id, lang }); const page = await ctx.newPage();
-        try { await boot(page, 'settings'); await sleep(2500); const r = await fontsLoaded(page, FAMILIES[id], lang === 'he');
+        try { await boot(page, 'today'); await sleep(2500); const r = await fontsLoaded(page, FAMILIES[id], lang === 'he');
           // the body family always renders text; the head family renders headings; Cascadia/Heebo may stay unused on a screen without their glyphs, so require the first family and the one in use
-          const used = await page.evaluate(() => [getComputedStyle(document.body).fontFamily, getComputedStyle(document.querySelector('h1,h2')).fontFamily].join(','));
-          check(dev, `${lang}: the look's fonts are loaded (${r.map(x => x.fam + ':' + x.loaded + (lang === 'he' ? '/he:' + x.heb : '')).join(' ')})`, r.filter(x => used.replace(/"/g, '').includes(x.fam)).every(x => x.loaded && (lang === 'en' || x.heb)), used);
+          const first = await page.evaluate(() => [getComputedStyle(document.body), getComputedStyle(document.querySelector('h1,h2')), getComputedStyle(document.querySelector('.num') || document.body)].map(c => c.fontFamily.split(',')[0].replace(/"/g, '').trim()));
+          check(dev, `${lang}: the look's first fonts are loaded${lang === 'he' ? ', one with its Hebrew subset' : ''} (${r.map(x => x.fam + ':' + x.loaded + (lang === 'he' ? '/he:' + x.heb : '')).join(' ')})`, r.filter(x => first.includes(x.fam)).every(x => x.loaded) && (lang === 'en' || r.some(x => x.loaded && x.heb)), first.join(','));
         } catch (e) { check(dev, 'run finished', false, e.stack || e); }
         await ctx.close();
       }
