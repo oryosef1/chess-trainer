@@ -38,3 +38,26 @@ test('the sentences the hunters found in English have Hebrew', () => {
     'You ended the run. Your best: 20.', 'Endgame lessons', 'Win or hold against the engine', "Guess the master's move",
   ]) assert.ok(hasHebrew(s), mask(s).t);
 });
+
+// OP-7: Bini's own White lines (js/rep_bini.js) have Hebrew for every name, reason, question, answer and plan
+const { HE_BINI } = await import('../js/i18n-he-bini.js');
+const { HE } = await import('../js/i18n-he.js');
+test('Bini: every Hebrew string keeps the placeholders of its key', () => {
+  for (const [k, v] of Object.entries(HE_BINI)) { assert.equal(ph(v), ph(k), k); assert.match(v, /[֐-׿]/, k); }
+});
+test("Bini's White tree is fully translated: names, reasons, quizzes, plans and the tree texts", async () => {
+  const { WPIECES, WORDER } = await import('../js/white.js');
+  const { binifyRep } = await import('../js/rep_bini.js');
+  const R = binifyRep({ WPIECES, WORDER });
+  const miss = [], need = s => { if (s && !hasHebrew(s)) miss.push(s.slice(0, 80)); };
+  for (const p of R.white.P) {
+    need(p.name); need(p.group);
+    for (const w of Object.values(p.why || {})) need(w);
+    if (p.quiz) { need(p.quiz.q); for (const o of p.quiz.options) typeof o === 'string' ? need(o) : (need(o.t), need(o.why)); }
+    if (p.plan) { need(p.plan.text); need(p.plan.q); for (const o of p.plan.options || []) typeof o === 'string' ? need(o) : (need(o.t), need(o.why)); }
+    if (p.trap) need(p.trap.text);
+  }
+  for (const s of [R.white.name, R.white.sub, R.d.name, R.d.sub, R.caro.name, R.caro.sub]) need(s);
+  assert.deepEqual([...new Set(miss)], []);
+  void HE;
+});
