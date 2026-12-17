@@ -530,3 +530,9 @@ body.bt-look .cm-chessboard .markers .marker.mk-last{fill:var(--sq-last);opacity
 .sheet h2{margin:0 0 14px;font-size:22px}
 .sheet .ghost{width:100%;margin-top:6px}
 @media (min-width:760px){.looksheet{align-items:center}.sheet{border-radius:calc(var(--r) * 1.4);padding-bottom:20px}}
+
+/* the opening panel (analysis board, review step) */
+.opn{margin:8px 0}.opn p{margin:4px 0}.opn .opnk{color:var(--soft);text-transform:uppercase;letter-spacing:.06em;font-size:12px}.opn .opnname{font-size:16px}.opn small{color:var(--soft)}.opn1{padding:2px 2px;margin:6px 0}.opn1 .opnname{margin:0;font-size:15px}
+.opn .opnleft{padding-top:4px;border-top:1px solid var(--line)}.opn .opnseen{all:unset;cursor:pointer;color:var(--brand);text-decoration:underline;text-underline-offset:3px;min-height:32px;display:inline-block}.opn .opnseen:focus-visible{outline:2px solid var(--brand);outline-offset:2px}.opn .opnlist{margin-top:6px}.opn .opngo{display:inline-block;text-decoration:none}
+html.rtl .opn bdi{unicode-bidi:isolate}
+@media (max-width:700px){.opn a,.opn button{scroll-margin-top:58vh;scroll-margin-bottom:14vh}} /* the sticky board above and the action bar below: a scrolled-to link or tap lands in the free band between them */
