@@ -11,6 +11,15 @@ White with 1.e4 (`js/white.js`), the Caro-Kann (`js/caro.js`) and the Accelerate
 the Slav tree (`js/dtree.js`) and the Grünfeld (`js/grunfeld.js`, built from Bini's tree in `js/rep_bini.js`) against 1.d4 and the rest.
 `TREES` in `js/app.js` lists them; a game goes to the tree of its first moves (Black's reply decides between two trees for the same move).
 Progress is kept per piece id, so a changed line gets a new id.
+
+A prep tree is for one game against one opponent, next to the repertoire, not in it: `TREES.najdorf` (`js/najdorf.js`, "vs the Najdorf: English Attack",
+Or 2026-12-18; Hebrew `js/i18n-he-najdorf.js`), `slot: 'prep'`. His White repertoire keeps 2.c3 against the Sicilian; the prep claims the games it was made
+for (`match`: 2.Nf3 d6 3.d4 and 5...a6, `najdorfGame`). It has its own card under Prep on the Openings page, its tree and line screens (`#najdorf`,
+`#najline-<id>`) and its cards (`cards.najdorf`); a switch on its card (`S.meta.prepOff[key]`, default on) puts it in the daily plan (Today, the moves due,
+the new-move budget; `planTrees()`) or leaves it out (`activeTrees()` is the repertoire, `allTrees()` adds the preps). Where his repertoire and a prep answer
+the same position differently, the opening panel shows both, the prep one labelled. Checked like the others, and the result kept for the unit test:
+
+    ~/chess-trainer-tools/.venv/bin/python tools/check.py js/najdorf.js NPIECES w --sf --depth 22 --ends --json tests/fixtures/najdorf-check.json [--cache FILE]
 Bini's Dragon is Or's through his own move order (`binisDragon` in `js/dragon.js`, used by `applyRep`): 1.e4 c5 2.Nf3 g6 3.d4 cxd4 4.Nxd4 Bg7 5.X Nc6
 is Or's 4...g6 5.X Bg7 (5.Nc3, 5.c4, 5.Be2), so every piece from there is shared (same id and cards; `BINI_FIFTH` gives his 5...Nc6 its reason and quiz);
 his own pieces (`BINI_DR`, ids `adg-*`) add 4.Qxd4, 3.c3 d5, 3.Nc3, 3.Bc4, 3.c4, 5.Be3 and 5.Nb3, and the 2...Nc6-only lines are left out.
@@ -27,6 +36,8 @@ Pick a tree, a group or a line, recall it from memory, then (Spar) play 10 moves
 ## Analyze from here
 
 On the screens where he learns or practises moves (a tree line's guided and from-memory rounds, `piece`; move cards, `pieceRun`; surprises; sparring rounds, play-outs and the verdict; a line page and its trap; lesson and course boards; a puzzle once solved or shown, "Is it safe?" once answered) the top bar has an analysis button (A on a computer). A screen registers what its board shows with `anaHere(fn)` (`fn() -> { start, moves, color }`, or null while a question is open); `js/anahere.js` is the pure part (the moves from move 1, `anaArgs`, `lineShown`, `prefixTo`, `gameLineTo`; `tests/anahere.test.mjs`), and a step-through (`boardDemo`) on the same board counts as what it shows. `anaOpen` keeps the screen as it is (its `<main id="view">` hidden with its board, closures and counters; its flow waits in `anaIdle`/the move browser; its pace timer paused), draws the analysis board in a second `<main id="anaview">` (`anaBoard`, which the `#analysis` page uses too) and pushes a history entry: Back (the phone's, the top bar's, Esc) pops it and the screen is back at the same move (`anaClose`); going anywhere else from it leaves both (`route` calls `anaShut`). Nothing is graded meanwhile. `e2e/analyzehere.mjs` tests it (`CT_AH=line,cards,spar,puzzle,flip,steppers`), with the steppers check: ◀ ▶ of a step-through keep the page where it is.
+
+◀ ▶ under the board (`boardNav`, `navHtml` in `js/app.js`): on a tree line (`piece`, every step), move cards (`pieceRun`), a surprise after its answer (`viewWalk`), the line page and lesson/course lines (a step-through's steps); ← → Home End on a computer. ◀ looks back (read-only, `lineBrowser`/`Board.view`), ▶ comes back and stops at the move he is asked; in the learn step ▶ on the live position plays the line's next move for him. "Back to the current move" while he looks back. On a phone the review's move list sits right under the board.
 
 Flip board: the top bar's Flip (F on a computer) on every screen with a board turns it (`Board.flip()`: cm-chessboard's `setOrientation`, never during a drag; a half-made tap move is dropped, input comes back). `FLIPPED` lasts while the screen is open, and a new board of the same drill session comes turned too (`flipHook` in `js/board.js`); `route` turns it back. The analysis board turns itself (`#aflip`, `noFlip` boards; a set-up position turns it back); what a screen paints over its board by square registers in `ONFLIP` (the review's badges).
 
