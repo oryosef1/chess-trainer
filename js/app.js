@@ -3304,12 +3304,12 @@ async function vRookEnd(idArg) {
     <section class="hero" style="margin-top:8px"><h2>Rook endings from real games</h2><p>${esc(CT.rookHero)}</p>
     <button type="button" id="go">Play the next one</button></section>
     <section class="card"><h2>The rules</h2><p class="note">${esc(ROOK_RULES)}</p></section>
-    <section class="card"><h2>Positions</h2><div class="list">${all.map((x, i) => `<a class="item" href="#rookend-${i}"><span><b>${x.goal === 'convert' ? CT.rookConvert : 'Hold the draw'}</b><br><small>${esc(x.src === 'master' ? x.title : 'Your game against ' + x.title.split('|')[0])}</small></span><span class="tag ${done.has(i) ? 'win' : ''}">${done.has(i) ? 'Done' : x.me === 'w' ? 'White' : 'Black'}</span></a>`).join('')}</div></section>`;
+    <section class="card"><h2>Positions</h2><div class="list">${all.map((x, i) => `<a class="item" href="#rookend-${i}"><span><b>${x.goal === 'convert' ? CT.rookConvert : 'Hold the draw'}</b><br><small>${esc(x.src === 'master' ? x.title : ownGames() ? 'Your game against ' + x.title.split('|')[0] : 'A real game')}</small></span><span class="tag ${done.has(i) ? 'win' : ''}">${done.has(i) ? 'Done' : x.me === 'w' ? 'White' : 'Black'}</span></a>`).join('')}</div></section>`;
   $('#go').onclick = () => { const i = all.findIndex((_, j) => !done.has(j)); go('rookend-' + (i < 0 ? 0 : i)); };
 }
 function rookPlay(all, i) {
   const x = all[i];
-  view.innerHTML = `${topbar(x.goal === 'convert' ? CT.rookConvert : CT.rookHold, { sub: x.src === 'master' ? x.title : 'Your game against ' + x.title.split('|')[0], close: 'rookend' })}
+  view.innerHTML = `${topbar(x.goal === 'convert' ? CT.rookConvert : CT.rookHold, { sub: x.src === 'master' ? x.title : ownGames() ? 'Your game against ' + x.title.split('|')[0] : 'A real game', close: 'rookend' })}
     <div class="boardwrap"><div class="board" id="b"></div></div>
     <section class="panel"><p class="prompt" id="prompt"></p><p class="msg" id="msg"></p><div id="exp" class="explain"></div>
     <p class="note"><span>${x.goal === 'convert' ? CT.rookNote : 'You are worse. Hold for 30 moves without dropping below 25%.'}</span> <span>${esc(ROOK_RULES)}</span></p><div class="row" id="actions"></div></section>`;
@@ -5746,7 +5746,9 @@ const srcLine = x => x.src === 'master' ? `From <span data-notr>${esc(x.title)}<
 /* ---- what does he want? spot the threat, then stop it ---- */
 async function vThreatLesson(L) {
   const all = (await loadL2()).threat || []; if (location.hash !== '#lesson-' + L.id) return;
+const ownGames = () => USER === OWNER;   // the "mine" positions in the data come from Or's games only: for anyone else they are just real games
   if (all.length < 4) { resultScreen(L.name, 'lessons', 'Coming soon', '<p>The positions for this lesson are still being prepared.</p>', '<button type="button" id="hub">Back</button>'); $('#hub').onclick = () => go('lessons'); return; }
+const srcLine2 = x => x.src === 'master' || ownGames() ? srcLine(x) : 'From a real game';
   const mine = all.filter(x => x.src === 'mine'), ms = all.filter(x => x.src !== 'mine');
   const list = shuffle([...shuffle(mine).slice(0, 3), ...shuffle(ms).slice(0, 5)]);
   lessonIntro(L, list[0], () => threatStep(L, list, 0, 0), `${list.length} positions: his threat, then your answer`);
@@ -5756,7 +5758,7 @@ function threatStep(L, list, i, right) {
   if (i >= list.length) return lessonFinish(L, right, list.length);
   const x = list[i], him = x.me === 'w' ? 'b' : 'w';
   let stage = 1, okAll = true;
-  puzzleLayout(topbar(L.name, { subHtml: srcLine(x), cnt: `${i + 1} / ${list.length}`, pct: i / list.length * 100, close: 'lesson-' + L.id }));
+  puzzleLayout(topbar(L.name, { subHtml: srcLine2(x), cnt: `${i + 1} / ${list.length}`, pct: i / list.length * 100, close: 'lesson-' + L.id }));
   board = new Board($('#b'), { fen: x.nullFen, orientation: x.me, onMove: uci => move(uci) });
   $('#prompt').textContent = `Step 1: If it were his move, what would he play? Move his piece.`;
   $('#msg').className = 'msg'; $('#msg').textContent = 'Look for his checks, captures and attacks.';
@@ -5829,33 +5831,34 @@ async function vGameLesson(L) {
   if (location.hash !== '#lesson-' + L.id) return;
   // positions you got wrong in the game first, then the clearest ones
   // your own misses first (up to 4), then a mix from your games and master games
-  const missed = all.filter(x => x.src !== 'master' && (x.game.lost || 0) >= 40).sort((a, b) => b.game.lost - a.game.lost).slice(0, 4);
-  const list = [...missed, ...shuffle(all.filter(x => !missed.includes(x)))].slice(0, 8);
-  const ex = list[list.length - 1];
+  const missed = all.filter(x => x.src !== 'master' && ownGames() && (x.game.lost || 0) >= 40).sort((a, b) => b.game.lost - a.game.lost).slice(0, 4);
+  const picked = [...missed, ...shuffle(all.filter(x => !missed.includes(x)))].slice(0, 9);
+  const ex = picked[picked.length - 1];   // the intro's example is never also a graded question
+  const list = picked.length > 1 ? picked.slice(0, -1) : picked;
   view.innerHTML = `${topbar(L.name, { sub: L.track, close: 'lessons' })}
     <div class="boardwrap"><div class="board" id="b"></div></div>
     <section class="panel"><p class="prompt">The idea</p>${L.idea.map(t => `<p>${esc(t)}</p>`).join('')}
-    <div class="helpbox"><p><b>An example ${ex.src === 'master' ? `from <span data-notr>${esc(ex.title)}</span>` : `from your game against <span data-notr>${esc(ex.game.opp)}</span>`}</b></p><p>${esc(ex.why)}</p></div>
-    <p class="note">The ${list.length} positions come from your own games and from master games.</p></section>
+    <div class="helpbox"><p><b>An example ${ex.src === 'master' ? `from <span data-notr>${esc(ex.title)}</span>` : ownGames() ? `from your game against <span data-notr>${esc(ex.game.opp)}</span>` : 'from a real game'}</b></p><p>${esc(ex.why)}</p></div>
+    <p class="note">${ownGames() ? `The ${list.length} positions come from your own games and from master games.` : `The ${list.length} positions come from real games.`}</p></section>
     <div class="actions"><button type="button" id="start">Solve ${list.length} positions</button></div>`;
   board = new Board($('#b'), { fen: ex.fen, orientation: ex.color });
   if (ex.last) board.lastMove(ex.last);
   board.arrow(ex.best, 'good');
-  $('#start').onclick = () => gameLessonSession(L, list.filter(x => x !== ex).concat([ex]), 0, 0);
+  $('#start').onclick = () => gameLessonSession(L, list, 0, 0);
 }
 function gameLessonSession(L, list, i, right) {
   cleanup();
   if (i >= list.length) return lessonFinish(L, right, list.length);
   const x = list[i];
   let tries = 0, done = false;
-  view.innerHTML = `${topbar(L.name, { sub: x.src === 'master' ? 'From a master game:' : 'From your own games', subName: x.src === 'master' ? x.title : '', cnt: `${i + 1} / ${list.length}`, pct: i / list.length * 100, close: 'lesson-' + L.id })}
+  view.innerHTML = `${topbar(L.name, { sub: x.src === 'master' ? 'From a master game:' : ownGames() ? 'From your own games' : 'From a real game', subName: x.src === 'master' ? x.title : '', cnt: `${i + 1} / ${list.length}`, pct: i / list.length * 100, close: 'lesson-' + L.id })}
     <div class="boardwrap"><div class="board" id="b"></div></div>
-    <section class="panel"><p class="prompt">${x.src === 'master' ? `<span data-notr>${esc(x.title)}</span>` : `Your game against <span data-notr>${esc(x.game.opp)}</span>`}, move ${x.game ? x.game.moveNo : x.moveNo}. ${x.color === 'w' ? 'White' : 'Black'} to move: find the best move.</p>
+    <section class="panel"><p class="prompt">${x.src === 'master' ? `<span data-notr>${esc(x.title)}</span>` : ownGames() ? `Your game against <span data-notr>${esc(x.game.opp)}</span>` : 'A real game'}, move ${x.game ? x.game.moveNo : x.moveNo}. ${x.color === 'w' ? 'White' : 'Black'} to move: find the best move.</p>
     <p class="msg" id="msg"></p><div id="why" class="explain"></div><div class="row" id="act"></div></section>`;
   board = new Board($('#b'), { fen: x.fen, orientation: x.color, onMove: uci => attempt(uci) });
   if (x.last) board.lastMove(x.last);
   board.enable(x.color);
-  const played = () => x.src === 'master' ? '' : x.game.lost != null && x.game.lost >= 20 ? `<p class="note">In the game you played ${esc(x.game.playedSan)}, about ${(x.game.lost / 100).toFixed(1)} pawns worse.</p>` : x.game.played === x.best ? '<p class="note">You found it in the game too.</p>' : '';
+  const played = () => x.src === 'master' || !ownGames() ? '' : x.game.lost != null && x.game.lost >= 20 ? `<p class="note">In the game you played ${esc(x.game.playedSan)}, about ${(x.game.lost / 100).toFixed(1)} pawns worse.</p>` : x.game.played === x.best ? '<p class="note">You found it in the game too.</p>' : '';
   const finish = ok => {
     done = true; board.disable();
     if (ok) { right++; addXP(8); }
