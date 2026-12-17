@@ -39,7 +39,7 @@ const SKIP = '.board, .moves, .linemoves, #seq, #pmoves, #lm, svg, textarea, inp
 let lang = 'en', sample = null, cache = {}, queue = new Map(), timer = null, busy = false;
 const orig = new WeakMap();
 const touched = new Set();
-const setv = (node, v) => { touched.add(node); if (touched.size > 4000) for (const n of touched) if (!n.isConnected) touched.delete(n); if (node.nodeValue !== v) node.nodeValue = v; };
+const setv = (node, v) => { v = isolateSigns(v); touched.add(node); if (touched.size > 4000) for (const n of touched) if (!n.isConnected) touched.delete(n); if (node.nodeValue !== v) node.nodeValue = v; };
 const KEY = 'trHE1';
 try { cache = JSON.parse(localStorage.getItem(KEY) || '{}'); } catch (e) { cache = {}; }
 const save = () => { try { const ks = Object.keys(cache); if (ks.length > 8000) for (const k of ks.slice(0, ks.length - 8000)) delete cache[k]; localStorage.setItem(KEY, JSON.stringify(cache)); } catch (e) { /* storage full or blocked */ } };
@@ -48,20 +48,46 @@ const save = () => { try { const ks = Object.keys(cache); if (ks.length > 8000) 
 // so one translated sentence fits every game: "your ⟦1⟧ on ⟦2⟧" -> "ה⟦1⟧ שלך ב־⟦2⟧"
 const PIECE_HE = { king: 'מלך', queen: 'מלכה', rook: 'צריח', bishop: 'רץ', knight: 'פרש', pawn: 'רגלי' };
 const MV = `(?:\\d+\\.+\\s*)?(?:${SAN.source})`;
-const TOK = new RegExp(`${MV}(?:\\s+${MV})*|\\b(?:king|queen|rook|bishop|knight|pawn)\\b(?![\\w'’])|\\d+(?:[.:]\\d+)?%?`, 'g');
+// a short date ("Dec 15", "15 Dec") is one placeholder, so "Against ⟦0⟧, ⟦1⟧" is one sentence for every game; in Hebrew it is written the Hebrew way
+const MON = 'Jan(?:uary)?|Feb(?:ruary)?|Mar(?:ch)?|Apr(?:il)?|May|June?|July?|Aug(?:ust)?|Sep(?:t(?:ember)?)?|Oct(?:ober)?|Nov(?:ember)?|Dec(?:ember)?';
+const DATE = `\\b(?:(?:${MON})\\.?\\s+\\d{1,2}|\\d{1,2}\\s+(?:${MON}))\\b`;
+const DATE_ONLY = new RegExp(`^(?:(${MON})\\.?\\s+(\\d{1,2})|(\\d{1,2})\\s+(${MON}))$`);
+const MON_I = m => ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'].indexOf(m.slice(0, 3));
+const heDate = k => { const m = k.match(DATE_ONLY); if (!m) return null; const mi = MON_I(m[1] || m[4]), d = +(m[2] || m[3]); return mi < 0 ? null : new Date(2001, mi, d).toLocaleDateString('he-IL', { day: 'numeric', month: 'short' }); };
+// player names (his opponents) are placeholders too, so the sentences around them translate once: "Against ⟦0⟧, ⟦1⟧"
+let namesKey = '', namesRe = '';
+let keyWords = null; // words the Hebrew keys already use ("Maroczy Bind"): a player with such a name is left alone, or the sentences that name it would lose their Hebrew
+export function setNames(list) {
+  if (!keyWords) keyWords = new Set(Object.keys(HE).join(' ').match(/[A-Za-z][\w'’-]*/g) || []);
+  const ns = [...new Set(list.map(x => String(x || '')).filter(x => x.length >= 3 && /[A-Za-z]/.test(x) && !keyWords.has(x) && !/^(?:the|you|your|him|his|white|black|today|none)$/i.test(x)))].sort((a, b) => b.length - a.length);
+  const key = ns.length + ':' + (ns[0] || '') + ':' + (ns[ns.length - 1] || '') + ':' + ns.length; if (key === namesKey) return; namesKey = key;
+  namesRe = ns.length ? `(?<![\\w-])(?:${ns.map(x => x.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|')})(?![\\w-])|` : ''; TOK = tokRe();
+}
+const tokRe = () => new RegExp(`${namesRe}${DATE}|${MV}(?:\\s+${MV})*|\\b(?:king|queen|rook|bishop|knight|pawn)\\b(?![\\w'’])|\\d+(?:[.:]\\d+)?%?`, 'g');
+let TOK = tokRe();
 export function mask(s) { const keep = []; const t = s.replace(TOK, m => `⟦${keep.push(m) - 1}⟧`); return { t, keep }; }
-const unmask = (t, keep) => t.replace(/⟦(\d+)⟧/g, (_, i) => { const k = keep[+i]; if (k == null) return ''; if (lang !== 'he') return k; if (PIECE_HE[k]) return PIECE_HE[k]; return /[A-Za-z]/.test(k) ? `\u2066${k}\u2069` : k; });
+const unmask = (t, keep) => t.replace(/⟦(\d+)⟧/g, (_, i) => { const k = keep[+i]; if (k == null) return ''; if (lang !== 'he') return k; if (PIECE_HE[k]) return PIECE_HE[k]; const d = heDate(k); if (d) return d; return /[A-Za-z]/.test(k) ? `\u2066${k}\u2069` : k; });
 const latin = s => /[A-Za-z]{2}/.test(s) && !/[֐-׿]/.test(s);
+// a signed number ("+4", "−56") is one left-to-right unit: in right-to-left text the sign would otherwise land after its number
+export const isolateSigns = v => v.replace(/(^|[^\w\u2066])([+−](?=\d)[\d.,:]*%?)/g, '$1\u2066$2\u2069');
 function apply(node) {
   const raw = orig.get(node) ?? node.nodeValue; const s = raw.trim();
-  if (!s || !latin(s)) return;
+  if (!s) return;
+  if (!latin(s)) { // already Hebrew, or only numbers and moves: nothing to translate, but keep signs with their numbers
+    const el = node.parentElement; if (!el || el.closest(SKIP)) return;
+    const w = isolateSigns(node.nodeValue); if (w !== node.nodeValue) { if (!orig.has(node)) orig.set(node, node.nodeValue); setv(node, w); }
+    return;
+  }
   const el = node.parentElement; if (!el || el.closest(SKIP)) return;
   if (!orig.has(node)) orig.set(node, raw);
   if (DICT[s]) { setv(node, raw.replace(s, DICT[s])); return; }
   const { t, keep } = mask(s);
-  if (!/[A-Za-z]{2}/.test(t)) return; // only moves and numbers
+  if (!/[A-Za-z]{2}/.test(t)) { if (keep.some(heDate)) setv(node, raw.replace(s, unmask(t, keep))); return; } // only moves and numbers (and dates, which are written the Hebrew way)
   const pre = HE[t] || cache[t];
   if (pre) { setv(node, raw.replace(s, unmask(pre, keep))); return; }
+  // a sentence that follows a bold name: ". You don't save a piece." or ": Take space in the centre."
+  const lead = t.match(/^([:.,;·]\s+)(\S[\s\S]*)$/), pre2 = lead && (HE[lead[2]] || cache[lead[2]]);
+  if (pre2) { setv(node, raw.replace(s, lead[1] + unmask(pre2, keep))); return; }
   if (!sample) return;
   if (!queue.has(t)) queue.set(t, []);
   queue.get(t).push({ node, raw, s, keep });
@@ -96,6 +122,8 @@ function walk(root) {
   const nodes = []; while (w.nextNode()) nodes.push(w.currentNode);
   for (const n of nodes) apply(n);
 }
+// does this English text have a static Hebrew form? (the word list, or the sentence with its moves, numbers, names and dates masked)
+export const hasHebrew = str => { const s = str.trim(); if (!s || !latin(s)) return true; if (DICT[s]) return true; const { t } = mask(s); if (!/[A-Za-z]{2}/.test(t)) return true; if (HE[t]) return true; const lead = t.match(/^[:.,;·]\s+(\S[\s\S]*)$/); return !!(lead && HE[lead[1]]); };
 export const getLang = () => lang;
 export function setLang(l) {
   lang = l === 'he' ? 'he' : 'en';

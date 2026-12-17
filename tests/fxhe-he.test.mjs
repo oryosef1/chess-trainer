@@ -1,0 +1,63 @@
+// Hebrew for the bug hunt of 2026-12-17 (js/i18n-he-fxhe.js): placeholders match their key, the sentences the hunters found in English now have Hebrew,
+// and opponents' names and short dates are placeholders, so one sentence serves every game.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+globalThis.localStorage = { getItem: () => null, setItem: () => {} };
+globalThis.document = { documentElement: { classList: { toggle() {} } }, addEventListener() {} };
+const { mask, setNames, hasHebrew } = await import('../js/i18n.js');
+const { HE_FXHE } = await import('../js/i18n-he-fxhe.js');
+
+const ph = s => (s.match(/⟦\d+⟧/g) || []).sort().join();
+test('every Hebrew string keeps the placeholders of its key and has Hebrew letters', () => {
+  for (const [k, v] of Object.entries(HE_FXHE)) { assert.equal(ph(v), ph(k), k); assert.match(v, /[֐-׿]/, k); }
+});
+test('opponent names and short dates are placeholders', () => {
+  setNames(['Mirnuiy', 'Anand_mini', 'abdol1963']);
+  assert.deepEqual(mask('Against Mirnuiy, Dec 15').t, 'Against ⟦0⟧, ⟦1⟧');
+  assert.deepEqual(mask('Your game against Anand_mini, move 14').t, 'Your game against ⟦0⟧, move ⟦1⟧');
+  assert.deepEqual(mask('vs abdol1963 (1742)').t, 'vs ⟦0⟧ (⟦1⟧)');
+  assert.deepEqual(mask('Last game in the app: Mirnuiy, 15 Dec. Games you already have are skipped.').t, 'Last game in the app: ⟦0⟧, ⟦1⟧. Games you already have are skipped.');
+  assert.equal(mask('Mark 5 may 5').t, 'Mark ⟦0⟧ may ⟦1⟧');
+});
+test('a name that Hebrew keys already use (Maroczy) is not made a placeholder', () => {
+  setNames(['Maroczy']); assert.equal(mask('Maroczy Bind').t, 'Maroczy Bind');
+});
+test('the sentences the hunters found in English have Hebrew', () => {
+  setNames(['Mirnuiy']);
+  for (const s of [
+    'You play White', 'vs Mirnuiy (1742)', 'From your game against Mirnuiy', 'Against Mirnuiy, Dec 15', 'Your game against Mirnuiy, Dec 11', 'Coached · engine about 1750',
+    'Your move: this is in your repertoire.', 'Score 0', 'White to move', 'Tap e6 (you are Black)', 'Make a move on the board.', 'Your move. The engine plays at about 1800.', 'You are White. Play your line.',
+    'Resign…', 'Next question', 'Meet your villains', 'Weak-spot puzzles', 'Forks, pins, mates…', '3 min, 5 min or Survival', 'Best 20', 'Back on schedule', 'Move freely, the coach explains', 'Scouted before',
+    "You take where the swap loses material. 4 in the last 7 days: 0.10 a game, 0.06 before that.", '9 times in your last 40 games a winning position slipped away.', '13 times in your last 40 games he had a tactic against you.',
+    ". You don't save a piece that is already attacked. Do its villain drill every day, and the \"Find his reply\" drill.", 'Last game in the app: Mirnuiy, Dec 15. Games you already have are skipped.',
+    'Step 2 of 3: play it from memory.', 'White played 1.e4. Play c5 (green arrow).', 'Now play it again, from memory.', 'Not this one. The move is c5.', 'From memory: 0 of 2 clean in a row.',
+    '1 slip. Back to 0 of 2: once more, from memory.', 'Clean! 1 of 2 in a row.', 'Step 3 of 3: the plan.', 'Clean from memory!', 'Check the plan', 'Try another answer.', 'The right move is c5.',
+    'Out of your repertoire', 'Blunder check: a4', 'Mistake: one retry', 'Keep my move', 'Your game, played on from here', "Why Ba6 doesn't work", 'Try another move', 'Play the book move',
+    'Your Chess.com rapid games, analyzed move by move', 'Your villains', 'Fix your most painful one', 'Your first trophy', 'Start training', 'Safe', "Na6 isn't your line. Here you play Nf6.", "Na6 isn't your line. Here you play Nf6 or Nc6.",
+    '3 key moments left. Step through, or jump to the next question.', 'The plan in this structure', 'c2: light or dark?', 'Knight from a1 to d1: how many moves?', 'How many white pieces attack the pawn on g6?', '8 right, 4 wrong', 'New best!',
+    'You ended the run. Your best: 20.', 'Endgame lessons', 'Win or hold against the engine', "Guess the master's move",
+  ]) assert.ok(hasHebrew(s), mask(s).t);
+});
+
+// OP-7: Bini's own White lines (js/rep_bini.js) have Hebrew for every name, reason, question, answer and plan
+const { HE_BINI } = await import('../js/i18n-he-bini.js');
+const { HE } = await import('../js/i18n-he.js');
+test('Bini: every Hebrew string keeps the placeholders of its key', () => {
+  for (const [k, v] of Object.entries(HE_BINI)) { assert.equal(ph(v), ph(k), k); assert.match(v, /[֐-׿]/, k); }
+});
+test("Bini's White tree is fully translated: names, reasons, quizzes, plans and the tree texts", async () => {
+  const { WPIECES, WORDER } = await import('../js/white.js');
+  const { binifyRep } = await import('../js/rep_bini.js');
+  const R = binifyRep({ WPIECES, WORDER });
+  const miss = [], need = s => { if (s && !hasHebrew(s)) miss.push(s.slice(0, 80)); };
+  for (const p of R.white.P) {
+    need(p.name); need(p.group);
+    for (const w of Object.values(p.why || {})) need(w);
+    if (p.quiz) { need(p.quiz.q); for (const o of p.quiz.options) typeof o === 'string' ? need(o) : (need(o.t), need(o.why)); }
+    if (p.plan) { need(p.plan.text); need(p.plan.q); for (const o of p.plan.options || []) typeof o === 'string' ? need(o) : (need(o.t), need(o.why)); }
+    if (p.trap) need(p.trap.text);
+  }
+  for (const s of [R.white.name, R.white.sub, R.d.name, R.d.sub, R.caro.name, R.caro.sub]) need(s);
+  assert.deepEqual([...new Set(miss)], []);
+  void HE;
+});

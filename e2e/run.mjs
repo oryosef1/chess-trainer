@@ -16,11 +16,12 @@ import { analysis } from './analysis.mjs';
 import { gfix } from './gfix.mjs';
 import { fixlearn } from './fixlearn.mjs';
 import { flow } from './flow.mjs';
+import { layout } from './layout.mjs';
 
 const s = await serve(); const browser = await chromium.launch();
 const results = [];
 const only = process.env.CT_E2E ? process.env.CT_E2E.split(',') : null; // CT_E2E=calc,plan,smoke runs just those files
-for (const [name, fn] of [['smoke', smoke], ['fixa', fixa], ['cards', cards], ['fixb', fixb], ['plan', plan], ['calc', calc], ['swap', swap], ['conv', conv], ['sync', sync], ['review', review], ['roast', roast], ['analysis', analysis], ['gfix', gfix], ['fixlearn', fixlearn], ['flow', flow]]) {
+for (const [name, fn] of [['smoke', smoke], ['fixa', fixa], ['cards', cards], ['fixb', fixb], ['plan', plan], ['calc', calc], ['swap', swap], ['conv', conv], ['sync', sync], ['review', review], ['roast', roast], ['analysis', analysis], ['gfix', gfix], ['fixlearn', fixlearn], ['flow', flow], ['layout', layout]]) {
   if (only && !only.includes(name)) continue;
   console.log(`\n== ${name} ==`);
   const t = Date.now(); let failed;
