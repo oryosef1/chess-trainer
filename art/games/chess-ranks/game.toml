@@ -1,0 +1,10 @@
+name = "chess-ranks"
+pitch = "Rank emblems for the chess trainer: Pawn I to King III and Grandmaster, a medal per rank, its frame growing with the rank, the tier in its metal."
+genre = "board-game"
+camera = "top-down"
+resolution = [1920, 1080]
+ppu = 100
+theme = "ct-ranks"
+unity_project = "~/ct-wt/art/art/out-unused"
+references = []
+bar = []

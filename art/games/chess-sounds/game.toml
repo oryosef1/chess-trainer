@@ -1,0 +1,13 @@
+name = "chess-sounds"
+pitch = "The chess trainer's sound packs, one per look: a move, a capture, a check, a right answer and a wrong one. Club Night is wood and a vibraphone, Arcade is chiptune, Study is quiet clicks and a soft chime. Short (under 0.5 s), heard hundreds of times a day for hours: never shrill, never tiring."
+genre = "board-game"
+camera = "ui-only"
+resolution = [1920, 1080]
+ppu = 100
+theme = "ct-marks"
+unity_project = "~/ct-wt/art/art/out-unused"
+references = []
+bar = []
+
+[audio]
+headroom_db = -7.0

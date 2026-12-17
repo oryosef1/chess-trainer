@@ -131,6 +131,23 @@ def main():
         out = ROOT / "img" / "marks" / f"{label}.webp"
         out.write_bytes(webp(built("chess-marks", label), 92))
         made.append(out)
+    # the rank emblems (192 px) and the sound packs (16-bit mono WAV, a few KB each)
+    (ROOT / "img" / "ranks").mkdir(parents=True, exist_ok=True)
+    ranks = [f"{p}{t}" for p in ("pawn", "knight", "bishop", "rook", "queen", "king") for t in (1, 2, 3)] + ["grandmaster"]
+    for rid in ranks:
+        img = built("chess-ranks", rid)
+        if img is not None:
+            out = ROOT / "img" / "ranks" / f"{rid}.webp"
+            out.write_bytes(webp(img, 90))
+            made.append(out)
+    for pack in ("club", "arcade", "study"):
+        (ROOT / "sounds" / pack).mkdir(parents=True, exist_ok=True)
+        for cue in ("move", "capture", "check", "good", "bad"):
+            src = ART / "games" / "chess-sounds" / "build" / f"{pack}_{cue}" / f"{pack}_{cue}.wav"
+            if src.exists():
+                out = ROOT / "sounds" / pack / f"{cue}.wav"
+                out.write_bytes(src.read_bytes())
+                made.append(out)
     total = sum(p.stat().st_size for p in made)
     print(f"{len(made)} files, {total // 1024} KB; sets: {len(listing)}")
 

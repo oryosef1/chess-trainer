@@ -1,0 +1,181 @@
+# The sound packs: per look (club, arcade, study) the five cues the app plays (sfx.move/capture/check/good/bad).
+
+[[asset]]
+id = "club_move"
+type = "sfx"
+batch = "heroes"
+source = "src/sounds.py"
+unity_path = "Assets/sounds/club/move.wav"
+max_duration = 0.18
+intent = { family = "move", brightness = "dark", motion = "flat", punch = "sharp" }
+loudness = -30.0
+concurrency = 2
+notes = "A piece set down on the board."
+
+[[asset]]
+id = "club_capture"
+type = "sfx"
+batch = "heroes"
+source = "src/sounds.py"
+unity_path = "Assets/sounds/club/capture.wav"
+max_duration = 0.25
+intent = { family = "capture", brightness = "dark", motion = "flat", punch = "sharp" }
+loudness = -28.5
+concurrency = 2
+notes = "A piece taking another: heavier than a move."
+
+[[asset]]
+id = "club_check"
+type = "sfx"
+batch = "heroes"
+source = "src/sounds.py"
+unity_path = "Assets/sounds/club/check.wav"
+max_duration = 0.45
+intent = { family = "check", brightness = "mid", motion = "rising", punch = "sharp" }
+loudness = -29.0
+concurrency = 1
+notes = "A check: an alert, short, not alarming."
+
+[[asset]]
+id = "club_good"
+type = "sfx"
+batch = "heroes"
+source = "src/sounds.py"
+unity_path = "Assets/sounds/club/good.wav"
+max_duration = 0.6
+intent = { family = "good", brightness = "dark", motion = "rising", punch = "soft" }
+loudness = -29.5
+concurrency = 2
+notes = "A right answer: warm, rising, rewarding, heard 200 times a day."
+
+[[asset]]
+id = "club_bad"
+type = "sfx"
+batch = "heroes"
+source = "src/sounds.py"
+unity_path = "Assets/sounds/club/bad.wav"
+max_duration = 0.35
+intent = { family = "bad", brightness = "dark", motion = "rising", punch = "sharp" }
+loudness = -30.5
+concurrency = 1
+notes = "A wrong answer: low and short, a nudge, never a punishment."
+
+[[asset]]
+id = "arcade_move"
+type = "sfx"
+batch = "heroes"
+source = "src/sounds.py"
+unity_path = "Assets/sounds/arcade/move.wav"
+max_duration = 0.18
+intent = { family = "move", brightness = "mid", motion = "flat", punch = "sharp" }
+loudness = -30.0
+concurrency = 2
+notes = "A piece set down on the board."
+
+[[asset]]
+id = "arcade_capture"
+type = "sfx"
+batch = "heroes"
+source = "src/sounds.py"
+unity_path = "Assets/sounds/arcade/capture.wav"
+max_duration = 0.25
+intent = { family = "capture", brightness = "mid", motion = "falling", punch = "sharp" }
+loudness = -28.5
+concurrency = 2
+notes = "A piece taking another: heavier than a move."
+
+[[asset]]
+id = "arcade_check"
+type = "sfx"
+batch = "heroes"
+source = "src/sounds.py"
+unity_path = "Assets/sounds/arcade/check.wav"
+max_duration = 0.45
+intent = { family = "check", brightness = "mid", motion = "flat", punch = "sharp" }
+loudness = -29.0
+concurrency = 1
+notes = "A check: an alert, short, not alarming."
+
+[[asset]]
+id = "arcade_good"
+type = "sfx"
+batch = "heroes"
+source = "src/sounds.py"
+unity_path = "Assets/sounds/arcade/good.wav"
+max_duration = 0.5
+intent = { family = "good", brightness = "mid", motion = "rising", punch = "sharp" }
+loudness = -29.5
+concurrency = 2
+notes = "A right answer: warm, rising, rewarding, heard 200 times a day."
+
+[[asset]]
+id = "arcade_bad"
+type = "sfx"
+batch = "heroes"
+source = "src/sounds.py"
+unity_path = "Assets/sounds/arcade/bad.wav"
+max_duration = 0.35
+intent = { family = "bad", brightness = "dark", motion = "falling", punch = "sharp" }
+loudness = -30.5
+concurrency = 1
+notes = "A wrong answer: low and short, a nudge, never a punishment."
+
+[[asset]]
+id = "study_move"
+type = "sfx"
+batch = "heroes"
+source = "src/sounds.py"
+unity_path = "Assets/sounds/study/move.wav"
+max_duration = 0.18
+intent = { family = "move", brightness = "mid", motion = "flat", punch = "sharp" }
+loudness = -30.0
+concurrency = 2
+notes = "A piece set down on the board."
+
+[[asset]]
+id = "study_capture"
+type = "sfx"
+batch = "heroes"
+source = "src/sounds.py"
+unity_path = "Assets/sounds/study/capture.wav"
+max_duration = 0.25
+intent = { family = "capture", brightness = "mid", motion = "flat", punch = "medium" }
+loudness = -28.5
+concurrency = 2
+notes = "A piece taking another: heavier than a move."
+
+[[asset]]
+id = "study_check"
+type = "sfx"
+batch = "heroes"
+source = "src/sounds.py"
+unity_path = "Assets/sounds/study/check.wav"
+max_duration = 0.45
+intent = { family = "check", brightness = "mid", motion = "flat", punch = "sharp" }
+loudness = -29.0
+concurrency = 1
+notes = "A check: an alert, short, not alarming."
+
+[[asset]]
+id = "study_good"
+type = "sfx"
+batch = "heroes"
+source = "src/sounds.py"
+unity_path = "Assets/sounds/study/good.wav"
+max_duration = 0.5
+intent = { family = "good", brightness = "mid", motion = "rising", punch = "sharp" }
+loudness = -29.5
+concurrency = 2
+notes = "A right answer: warm, rising, rewarding, heard 200 times a day."
+
+[[asset]]
+id = "study_bad"
+type = "sfx"
+batch = "heroes"
+source = "src/sounds.py"
+unity_path = "Assets/sounds/study/bad.wav"
+max_duration = 0.35
+intent = { family = "bad", brightness = "dark", motion = "flat", punch = "sharp" }
+loudness = -30.5
+concurrency = 1
+notes = "A wrong answer: low and short, a nudge, never a punishment."
