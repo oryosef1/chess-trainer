@@ -1,0 +1,10 @@
+name = "chess-crests"
+pitch = "Opening crests for the chess trainer: a heraldic shield per opening of the repertoires, read at 48 px on a tree card and at 120 px on the opening panel."
+genre = "board-game"
+camera = "top-down"
+resolution = [1920, 1080]
+ppu = 100
+theme = "ct-crests"
+unity_project = "~/ct-wt/art/art/out-unused"
+references = []
+bar = []

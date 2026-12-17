@@ -1,0 +1,67 @@
+# ct-crests: one heraldic crest per opening in the repertoires: a shield in a metal rim, an enamel
+# field, the opening's emblem on it (a dragon, crossed swords and a pawn, a bishop over a green field,
+# a fortress, a brick wall, a horned helmet). Same family as the rank emblems.
+name = "ct-crests"
+mode = "painted"
+light = "top-left"
+
+[colors]
+ink      = "#120e0a"
+gold_0   = "#5e3f05"
+gold_1   = "#a8770f"
+gold_2   = "#e3b23c"
+gold_3   = "#fde59a"
+silver_0 = "#4b5058"
+silver_1 = "#8c939c"
+silver_2 = "#c9ced4"
+silver_3 = "#f6f7f9"
+red_0    = "#4f0d10"
+red_1    = "#8f1d20"
+red_2    = "#c9362c"
+green_0  = "#11351f"
+green_1  = "#22603a"
+green_2  = "#3f8f58"
+green_3  = "#8fd19e"
+blue_0   = "#10284d"
+blue_1   = "#1f4a8a"
+blue_2   = "#3c6fbf"
+purple_0 = "#2a1446"
+purple_1 = "#4c2a80"
+purple_2 = "#7651b3"
+brick_0  = "#5a2a18"
+brick_1  = "#9a4a2a"
+brick_2  = "#cf7a4c"
+ivory_0  = "#b8ad94"
+ivory_1  = "#e9e2cf"
+ivory_2  = "#fffaf0"
+dragon_0 = "#0e2a1c"
+dragon_1 = "#1d5236"
+dragon_2 = "#3b8a55"
+dragon_3 = "#7cc98a"
+fire_1   = "#ff8a1f"
+fire_2   = "#ffd23f"
+
+[materials]
+gold    = ["gold_0", "gold_1", "gold_2", "gold_3"]
+silver  = ["silver_0", "silver_1", "silver_2", "silver_3"]
+red     = ["red_0", "red_1", "red_2"]
+green   = ["green_0", "green_1", "green_2", "green_3"]
+blue    = ["blue_0", "blue_1", "blue_2"]
+purple  = ["purple_0", "purple_1", "purple_2"]
+brick   = ["brick_0", "brick_1", "brick_2"]
+ivory   = ["ivory_0", "ivory_1", "ivory_2"]
+dragon  = ["dragon_0", "dragon_1", "dragon_2", "dragon_3"]
+fire    = ["fire_1", "fire_2"]
+
+[painted]
+backdrop = "silver_1"
+fog = "silver_2"
+glow = ["fire_2", "gold_3"]
+grain = 0.0
+
+[painted.outline]
+color = "ink"
+width = [2.0, 2.4]
+taper = 0.9
+wobble = 0.0
+inner = 0.5
