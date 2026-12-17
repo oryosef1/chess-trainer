@@ -19,6 +19,7 @@ JADE = Style(
     accent=("gold", 0.05, 1.0),
     shine="lacquer", shine_col={"jade": "jade_3", "coral": "coral_4", "gold": "gold_3"},
     texture=stone,
+    outline={"b": "coral_3"},            # a lighter coral edge: Black reads on the indigo squares too
     sx=1.22,
 )
 

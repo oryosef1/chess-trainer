@@ -12,7 +12,7 @@ test('Enter, H and Esc; nothing while typing, with a modifier or a key held down
   assert.equal(keyOf({ key: 'h' }, { typing: true }), null);
   assert.equal(keyOf({ key: 'Enter', repeat: true }), null, 'a held key does not run through the screens');
   for (const m of ['ctrlKey', 'metaKey', 'altKey']) assert.equal(keyOf({ key: 'h', [m]: true }), null, m);
-  for (const key of ['ArrowLeft', 'ArrowRight', 'Home', 'End', ' ', 'a', 'Tab']) assert.equal(keyOf({ key }), null, key);
+  for (const key of ['ArrowLeft', 'ArrowRight', 'Home', 'End', ' ', 'b', 'Tab']) assert.equal(keyOf({ key }), null, key); // (A is 'analyze': tests/anahere.test.mjs)
 });
 
 test('the primary button: a marked one, else the last of the action bar, else the only one', () => {

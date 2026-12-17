@@ -29,7 +29,7 @@ export async function review({ url, browser }) {
       const pick = await page.evaluate(async () => {
         const { S, nBl, loadOpenings, bookNow } = window.__ct, R = await import('./js/review.js'); await loadOpenings();
         const day = 86400000, ok = g => S.imported.has(g.id) && S.cls[g.id].score === 0 && Date.now() - g.end * 1000 > 2 * day && Date.now() - g.end * 1000 < 7 * day && !(S.reviews[g.id] && S.reviews[g.id].done) && nBl(g) > 0;
-        const cands = S.games.filter(ok).map(g => { const L = R.labelGame(g, { book: bookNow() }); return { g, L, mist: R.mistakePlies(g, L).length }; }).filter(x => x.mist >= 1 && x.mist <= 14).sort((a, b) => a.mist - b.mist);
+        const cands = S.games.filter(ok).map(g => { const L = R.labelGame(g, { book: bookNow() }); return { g, L, mist: R.mistakePlies(g, L).length }; }).filter(x => x.mist >= 1 && x.mist <= 14 && !R.quickPlies(x.L).length).sort((a, b) => a.mist - b.mist); // (no label waiting on the quick search: it would change the labels while the checks run)
         const x = cands[0]; if (!x) return null;
         const blunder = x.L.find(e => e.label === 'blunder' && e.color === x.g.color);
         // worked out here, not by the app's helpers: a Miss is left out when his chances before his move, or before the slip he missed, were under 30
@@ -39,9 +39,27 @@ export async function review({ url, browser }) {
         return { rid: x.g.rid, mist: x.mist, nBl: nBl(x.g), blunder: blunder ? { ply: blunder.ply, uci: blunder.uci } : null, N: x.g.san.length,
           keys: R.keyMoments(x.g, x.L).length, mistakeAt: R.mistakePlies(x.g, x.L)[0] + 1, opp: x.g.opp, best: blunder ? x.g.ev[blunder.ply].l[0].pv[0] : null,
           nFix: bad.length, top3: top.slice(0, 3).map(e => e.ply), lostPlies: L.filter(e => e.color === me && lost(e)).map(e => e.ply), fixes, firstBad: Math.min(...bad.map(e => e.ply)),
-          fixUci: fixes.map(p => x.g.uci[p]) };
+          fixUci: fixes.map(p => x.g.uci[p]), only: R.keyMovesFound(x.g, x.L) };
       });
       check(dev, 'a lost, unreviewed game with a blunder exists in the backup', !!pick && !!pick.blunder, JSON.stringify(pick));
+      // the cost of the quick search of the labels (js/engine.js quickMove, its own worker): every loaded game with its stored q set aside,
+      // the moves that wait on it found and searched (phone, English: once)
+      if (phone && en) {
+        const qc = await page.evaluate(async () => {
+          const { S } = window.__ct, R = await import('./js/review.js'), E = await import('./js/engine.js'), C = await import('./js/core.js');
+          let label = 0, search = 0, n = 0, failed = 0; const t0 = performance.now();
+          for (const g of S.games) {
+            if (!g.ev || g.ev.length !== g.san.length + 1) continue;
+            const h = { ...g, ev: g.ev.map(e => (e ? { ...e, q: undefined } : e)) }, t1 = performance.now(), ps = R.quickPlies(R.labelGame(h)); label += performance.now() - t1;
+            const fens = C.fensOf(h);
+            for (const p of ps) { const t2 = performance.now(); try { await E.quickMove(fens[p], R.QUICK_DEPTH); n++; } catch (e) { failed++; } search += performance.now() - t2; }
+          }
+          const games = S.games.filter(g => g.ev && g.ev.length === g.san.length + 1).length, total = performance.now() - t0;
+          return { games, n, failed, label: Math.round(label), search: Math.round(search), total: Math.round(total), per500: Math.round(total / games * 500) };
+        });
+        console.log('quick search cost:', JSON.stringify(qc));
+        check(dev, 'the quick search of every loaded game runs on its own worker without a failure', qc.games > 100 && qc.n > 0 && qc.failed === 0, JSON.stringify(qc));
+      }
       if (!pick || !pick.blunder) { await close(); continue; }
       const ign = [...opponentNames(), pick.opp.toLowerCase()];
       const he = async name => { if (lang !== 'he') return; const t = await visibleEnglish(page, ign); check(dev, `no English on ${name}`, t.length === 0, t.slice(0, 3).join(' | ')); };
@@ -61,7 +79,8 @@ export async function review({ url, browser }) {
         order: [...document.querySelectorAll('#rv-key [data-p]')].map(b => +b.dataset.p), lostNote: document.querySelector('#rv-klost')?.textContent || '' }));
       check(dev, 'summary: accuracy for both sides, ten label rows, graph with dots, key moments', sm.acc.length === 2 && sm.acc.every(a => /^\d+\.\d$/.test(a)) && sm.rows === 10 && sm.gsvg && sm.dots >= 1 && sm.keys === pick.keys, JSON.stringify(sm).slice(0, 200));
       check(dev, 'a lost game: the primary button is Fix my mistakes (n), Start review is the grey one, no Your mistakes', !!sm.fix && sm.hasStart && !sm.mine && (en ? sm.fix === `Fix my mistakes (${pick.nFix})` : sm.fix.includes(`(${pick.nFix})`) && /[֐-׿]/.test(sm.fix)), `${sm.fix} (want ${pick.nFix})`);
-      check(dev, 'the numbers fold into one line, the table hidden until More', !sm.open && !sm.tableShown && (en ? new RegExp(`^Accuracy \\d+\\.\\d · (No blunders|${pick.nBl} blunders?)( · \\d+ mistakes?)? More ▾$`).test(sm.fold) : /[֐-׿]/.test(sm.fold) && !/[A-Za-z]{3}/.test(sm.fold)), sm.fold);
+      const onlyTxt = pick.only.of ? ` · Only moves found: ${pick.only.found} of ${pick.only.of}` : '';
+      check(dev, 'the numbers fold into one line (accuracy, only moves found, blunders), the table hidden until More', !sm.open && !sm.tableShown && (en ? new RegExp(`^Accuracy \\d+\\.\\d${onlyTxt} · (No blunders|${pick.nBl} blunders?)( · \\d+ mistakes?)? More ▾$`).test(sm.fold) : /[֐-׿]/.test(sm.fold) && !/[A-Za-z]{3}/.test(sm.fold)), `${sm.fold} (only ${JSON.stringify(pick.only)})`);
       check(dev, 'key moments: the 3 biggest drops first, then the rest; no Miss of a game already lost', JSON.stringify(sm.order.slice(0, pick.top3.length)) === JSON.stringify(pick.top3) && !sm.order.some(p => pick.lostPlies.includes(p)) && sm.order.length === pick.keys && (pick.lostPlies.length ? !!sm.lostNote : !sm.lostNote),
         `${sm.order.join(',')} want ${pick.top3.join(',')} first; lost ${pick.lostPlies.join(',')}; note "${sm.lostNote}"`);
       // the header: the date is its own node, and in Hebrew it is written the Hebrew way
@@ -76,6 +95,21 @@ export async function review({ url, browser }) {
       await page.click('#rv-fold > summary'); await sleep(page, 300);
       check(dev, 'More opens the accuracy and the ten label rows', await page.evaluate(() => !!document.querySelector('#rv-fold[open]') && [...document.querySelectorAll('#rv-table tbody tr')].filter(r => r.checkVisibility()).length === 10), '');
       await he('the opened numbers'); await shot(page, `review-summary-open-${sfx}${en ? '' : '-he'}`);
+      // the "?" next to the accuracy: one line on what the numbers measure, hidden until asked
+      {
+        const q0 = await page.evaluate(() => ({ hidden: document.querySelector('#rv-qn')?.hidden, label: document.querySelector('#rv-q')?.getAttribute('aria-label') || '',
+          once: document.body.innerText.split(/Only moves found|מסעים יחידים שמצאת/).length - 1 }));
+        await page.click('#rv-q'); await sleep(page, 200);
+        const q1 = await page.evaluate(() => ({ shown: !!document.querySelector('#rv-qn')?.checkVisibility(), text: document.querySelector('#rv-qn')?.textContent || '', exp: document.querySelector('#rv-q')?.getAttribute('aria-expanded') }));
+        check(dev, 'the ? opens one line on what accuracy and only moves measure', q0.hidden === true && q1.shown && q1.exp === 'true' && (en ? /^Accuracy: how close your moves came to the engine's best/.test(q1.text) && /clearly better than the rest \(by 10 points or more\)/.test(q1.text) : /[֐-׿]/.test(q1.text) && /דיוק/.test(q1.text)), JSON.stringify(q1).slice(0, 110));
+        check(dev, 'the ? has a spoken name in the language of the page', en ? q0.label === 'What these numbers mean' : q0.label === 'מה המספרים האלה אומרים', q0.label);
+        check(dev, 'only moves found is shown once (the folded line)', q0.once === (pick.only.of ? 1 : 0), String(q0.once));
+        await he('the accuracy note'); await noScroll('the accuracy note');
+        await page.evaluate(() => { const el = document.querySelector('#rv-fold'), top = document.querySelector('.topbar'); if (el) window.scrollTo(0, el.getBoundingClientRect().top + window.scrollY - (top ? top.getBoundingClientRect().height : 0) - 12); });
+        await sleep(page, 150); await shot(page, `acc-summary-${sfx}${en ? '' : '-he'}`);
+        await page.click('#rv-q'); await sleep(page, 150);
+        check(dev, 'the ? closes the note again', await page.evaluate(() => document.querySelector('#rv-qn')?.hidden === true), '');
+      }
       const openFold = async () => { if (!(await page.$('#rv-fold[open]'))) { await page.click('#rv-fold > summary'); await sleep(page, 250); } };
 
       // reviewed: every own Mistake, Miss and Blunder shown -> Games to review drops by one, +15 XP once

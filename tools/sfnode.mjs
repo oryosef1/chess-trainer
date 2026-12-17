@@ -38,7 +38,8 @@ export class LiteWorker {
 }
 LiteWorker.all = new Set();
 
-// A UCI engine with one call: go(fen, nodes, multipv) -> { infos (every info line with a PV, in order), bestmove }.
+// A UCI engine with one call: go(fen, nodes, multipv) -> { infos (every info line with a PV, in order), bestmove }. { fresh: true } clears the
+// hash first (ucinewgame); { depth: n } searches to that depth instead of a node count.
 export async function uci(kind = 'native', { hash = 64, threads = 1 } = {}) {
   const c = child(kind); let waiters = [];
   c.onLine = l => { for (const w of [...waiters]) w(l); };
@@ -48,11 +49,11 @@ export async function uci(kind = 'native', { hash = 64, threads = 1 } = {}) {
   if (threads > 1) send('setoption name Threads value ' + threads);
   send('setoption name Hash value ' + hash); send('isready'); await until(l => l === 'readyok');
   return {
-    async go(fen, nodes, multipv = 1, { fresh = false } = {}) {
+    async go(fen, nodes, multipv = 1, { fresh = false, depth = 0 } = {}) {
       const infos = []; const f = l => { if (l.startsWith('info') && l.includes(' pv ')) infos.push(l); }; waiters.push(f);
       if (fresh) { send('ucinewgame'); send('isready'); await until(l => l === 'readyok'); }
       const done = until(l => l.startsWith('bestmove'));
-      send('setoption name MultiPV value ' + multipv); send('position fen ' + fen); send('go nodes ' + nodes);
+      send('setoption name MultiPV value ' + multipv); send('position fen ' + fen); send(depth ? 'go depth ' + depth : 'go nodes ' + nodes);
       const bm = await done; waiters = waiters.filter(x => x !== f);
       return { infos, bestmove: bm.split(' ')[1] };
     },

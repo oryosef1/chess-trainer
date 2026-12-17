@@ -1,6 +1,7 @@
 // The seed files' one-time repair (js/pv.js, ANAV 1), offline with native Stockfish: the same repair the app runs on stored games
 // (repairGame: every first line that fails the 6-ply rule is extended from where it ends; moves and evaluations stay), one budget for
-// both sides. Then the seeds are classified again (cls, clsv, lab, labv, labm), as tools/reclassify_seeds.mjs does.
+// both sides. Then the seeds are classified again (cls, clsv, lab, labv, labm), as tools/reclassify_seeds.mjs does, after the quick search of the
+// moves whose Brilliant or Great waits on it (tools/quicklib.mjs).
 //   node tools/repair_pv.mjs --shard 0/6              searches the games of shard 0 of 6 (run the 6 in the background); resumable:
 //                                                     every search is appended to tools/.pv-cache/<shard>.jsonl and never made twice
 //   node tools/repair_pv.mjs --status                 how many short plies are left without a cached search
@@ -14,6 +15,7 @@ import { labelCounts, LABV } from '../js/review.js';
 import { labelsOf, compactLabels } from '../js/roast.js';
 import { pickLines, repairGame, shortPlies, ANAV } from '../js/pv.js';
 import { uci } from './sfnode.mjs';
+import { quickEngine, fillQuick } from './quicklib.mjs';
 
 const arg = (k, d = null) => { const i = process.argv.indexOf(k); return i > 0 ? process.argv[i + 1] : d; };
 const has = k => process.argv.includes(k);
@@ -63,18 +65,20 @@ if (has('--shard')) {
     console.log(`${f}: ${short} short plies, ${open} still short with the cache (${cache.size} searches cached, ${NODES} nodes)`);
   }
 } else if (has('--apply')) {
+  const qe = await quickEngine(); // labels are stamped only after the quick search of the moves that wait on it (tools/quicklib.mjs)
   for (const f of FILES) {
     const path = dataPath(f), text = readFileSync(path, 'utf8'), games = JSON.parse(text);
     let plies = 0, left = 0, kinds0 = {}, kinds1 = {};
     for (const g of games) {
       for (const e of classifyGame(g).events) kinds0[e.kind] = (kinds0[e.kind] || 0) + 1;
       plies += await repairGame(g, { more: fromCache }); left += shortPlies(g).length; g.anav = ANAV; delete g.anavTry; // a seed is never repaired in the app
-      restamp(g);
+      await fillQuick(g, qe); restamp(g);
       for (const e of g.cls.events) kinds1[e.kind] = (kinds1[e.kind] || 0) + 1;
     }
     writeFileSync(path, '[\n' + games.map(g => JSON.stringify(g)).join(',\n') + '\n]' + (text.endsWith('\n') ? '\n' : ''));
     console.log(`${f}: ${games.length} games, ${plies} plies repaired, ${left} still short (no line could make them longer)\n  his kinds before ${JSON.stringify(kinds0)}\n  his kinds after  ${JSON.stringify(kinds1)}`);
   }
+  qe.quit();
 } else if (has('--in')) {
   const src = JSON.parse(readFileSync(arg('--in'), 'utf8')), games = (src.games || src).filter(g => g.ev && g.ev.length);
   const made = await searchAll(games, new URL('in.jsonl', DIR));

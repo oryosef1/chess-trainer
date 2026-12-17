@@ -30,10 +30,12 @@ test('a week is Sunday to Saturday in local time: Saturday 23:59 and Sunday 00:0
 const cp = w => w <= 0 ? -1000 : w >= 100 ? 1000 : Math.round(2 / 0.00368208 * Math.atanh((w - 50) / 50) * 1e6) / 1e6;
 const SAN = 'e4 e5 Nf3 Nc6 Bc4 Bc5 c3 Nf6 d4 exd4'.split(' ');
 // A game of 10 plies with white's win% before every ply (wps), the seconds spent on every ply (sp), `best` (uci differing from his move at a ply) and `second`.
-function fx({ id, end, result = 'loss', wps, sp, color = 'w', san = SAN, best = {}, second = {}, eco = 'Italian-Game', myElo = 1500, tc = '600' }) {
+// q: the quick search's move at a ply (js/review.js QUICK_DEPTH: a Brilliant needs one that is not the move played).
+// pv: a longer first line at a position (a Brilliant needs 2 plies after the move to tell a sacrifice).
+function fx({ id, end, result = 'loss', wps, sp, color = 'w', san = SAN, best = {}, second = {}, q = {}, pv = {}, eco = 'Italian-Game', myElo = 1500, tc = '600' }) {
   const c = new Chess(), uci = [];
   for (const s of san) { const m = c.move(s); uci.push(m.from + m.to + (m.promotion || '')); }
-  const ev = wps.map((w, i) => { const b = best[i] || uci[i], l = [{ t: 'c', v: cp(w), pv: [b] }]; if (second[i] != null) l.push({ t: 'c', v: cp(second[i]), pv: ['h2h3'] }); return { b, l }; });
+  const ev = wps.map((w, i) => { const b = best[i] || uci[i], l = [{ t: 'c', v: cp(w), pv: pv[i] || [b] }]; if (second[i] != null) l.push({ t: 'c', v: cp(second[i]), pv: ['h2h3'] }); return { b, l, ...(q[i] ? { q: q[i] } : {}) }; });
   const clk = []; san.forEach((_, i) => { clk.push((i >= 2 ? clk[i - 2] : 600) - sp[i]); });
   return { id, url: 'u' + id, end: Math.round(end / 1000), tc, color, result, opp: 'opp' + id, myElo, oppElo: 1480, eco, san, uci, clk, ev };
 }
@@ -47,7 +49,7 @@ function fixtureGames() {
   g.push(fx({ id: 'G8', end: at(6, 0, 8), result: 'win', wps: FLAT, sp: spAll(), myElo: 1500 }));                                      // 18 minutes after it: a tilt game (the loss is last week's)
   g.push(fx({ id: 'G1', end: at(7, 12, 0), result: 'resigned', eco: 'Sicilian-Defense-Open', wps: [50, 55, 85, 85, 85, 85, 85, 30, 30, 30, 30], best: { 6: B }, sp: spAll({ 6: 3 }), myElo: 1498 })); // worst move: ply 6, L 55, 3 s
   g.push(fx({ id: 'G2', end: at(7, 12, 15), result: 'win', wps: [50, 55, 85, 85, 85, 60, 60, 60, 60, 60, 60], best: { 4: B }, sp: spAll({ 4: 7 }), myElo: 1510 })); // won, two moves at 85: not a thrown win; tilt (G1 lost)
-  g.push(fx({ id: 'G3', end: at(7, 12, 30), result: 'agreed', wps: [50, 55, 60, 60, 60, 60, 60, 38, 38, 38, 38], best: { 6: B }, sp: spAll({ 6: 2.4 }), myElo: 1505, second: { 2: 40 } })); // a great move at ply 2; blunder 22 in 2.4 s
+  g.push(fx({ id: 'G3', end: at(7, 12, 30), result: 'agreed', wps: [50, 55, 60, 60, 60, 60, 60, 38, 38, 38, 38], best: { 6: B }, sp: spAll({ 6: 2.4 }), myElo: 1505, second: { 2: 39 }, pv: { 3: ['b8c6', 'f1c4', 'f8c5'] } })); // a great move at ply 2 (the only move: the next best 21 worse); blunder 22 in 2.4 s
   g.push(fx({ id: 'G4', end: at(8, 12, 0), result: 'resigned', eco: 'Sicilian-Defense-Open', wps: [50, 50, 60, 20, 20, 20, 20, 20, 20, 20, 20], best: { 2: B }, sp: spAll({ 2: 0.5 }), myElo: 1495 })); // a blunder in half a second: a premove
   g.push(fx({ id: 'G5', end: at(8, 12, 20), result: 'resigned', eco: 'Sicilian-Defense-Open', wps: [50, 20, 20, 20, 20, 20, 20, 20, 20, 20, 20], best: { 0: B }, sp: spAll({ 0: 1.5 }), myElo: 1485 })); // a blunder at ply 0
   g.push(fx({ id: 'G6', end: at(8, 12, 40), result: 'resigned', eco: 'Sicilian-Defense-Open', wps: [50, 52, 82, 80, 70, 68, 66, 64, 62, 60, 58], sp: spAll(), myElo: 1480 })); // one move at 82: not a thrown win

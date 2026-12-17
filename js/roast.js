@@ -2,7 +2,7 @@
 // roastWeek reads his games, their classification (core.js classifyGame, S.cls) and the labels of every move (review.js labelGame); the words
 // are in roasttext.js. Every claim a line makes comes from a fact of a card: the situation of a line is chosen by those facts.
 import { Chess } from '../lib/chess.js';
-import { fensOf, winFor, resultScore } from './core.js';
+import { fensOf, winFor, resultScore, spotKey } from './core.js';
 import { labelGame, labelCounts, accuracy, openingName } from './review.js';
 import { say, stat } from './roasttext.js';
 
@@ -47,10 +47,11 @@ export function startOf(g) {
 export const scoreOf = (g, cls) => (cls && cls[g.id] ? cls[g.id].score : resultScore(g.result));
 export const resultFact = (g, score) => (lostOnTime(g, score) ? 'f.lostTime' : score === 1 ? 'f.won' : score === 0.5 ? 'f.drawn' : 'f.lost');
 
-// Labels of every move of a game, made once per game (about 15-50 ms) and kept; a deeper check of the game (more entries with d) makes them again.
+// Labels of every move of a game, made once per game (about 15-50 ms) and kept; a deeper check of the game (more entries with d) or a quick search
+// for a Brilliant or Great (more entries with q, js/review.js) makes them again.
 // Stored with the game as a code string (labm: one character per ply), so opening the roast labels only the games that have none.
 const LCACHE = new WeakMap();
-const sigOf = g => g.ev.length + ':' + g.ev.reduce((n, e) => n + (e && e.d ? 1 : 0), 0);
+const sigOf = g => g.ev.length + ':' + g.ev.reduce((n, e) => n + (e && e.d ? 1 : 0), 0) + ':' + g.ev.reduce((n, e) => n + (e && e.q ? 1 : 0), 0);
 export function labelsOf(g, book = null) {
   const c = LCACHE.get(g); if (c && c.sig === sigOf(g)) return c.L;
   const L = labelGame(g, { book }); LCACHE.set(g, { L, sig: sigOf(g) }); return L;
@@ -104,8 +105,8 @@ export function openingGroup(name) {
 
 /* ---------- the roast ---------- */
 const MATE = ['mate', 'back-rank mate', 'mating attack'];
-// kind of a blunder event -> the key of the weak spot of the Today list (weakSpots in app.js)
-export const FIX_KEY = e => (e.kind === 'miscount' || e.kind === 'trade' ? 'miscount' : e.kind === 'missed' ? (e.oppJustBlundered ? 'punish' : 'missed') : e.kind);
+// kind of a blunder event -> the key of the weak spot of the Today list (weakSpots in app.js); built on spotKey (js/core.js): a missed threat is 'ignored'
+export const FIX_KEY = e => { const k = spotKey(e); return k === 'miscount' || k === 'trade' ? 'miscount' : k === 'missed' ? (e.oppJustBlundered ? 'punish' : 'missed') : k; };
 const avg = xs => (xs.length ? xs.reduce((a, b) => a + b, 0) / xs.length : null);
 export const MIN_GAMES = 3;
 // the kind of tactic against him (classifyGame's event.tactic) as a motif of the puzzles: the same grouping as the weak spots of Today

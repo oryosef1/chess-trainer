@@ -38,12 +38,20 @@
     },
     "bn": {
       "approved_fingerprint": null,
-      "fingerprint": "sha256:5b4105dda04a9c488abe0a052e367ae8af48f178ec5ea7aa770b7d270af9ce9e",
+      "fingerprint": "sha256:2d8b45b69c20d254be5f3386feb121fd3cd92b7e5726c908b3510ddfcc488ac6",
       "game_exemplar": false,
       "history": [
         [
           "built",
           "2026-12-17T10:04:00Z"
+        ],
+        [
+          "built",
+          "2026-12-17T16:03:22Z"
+        ],
+        [
+          "built",
+          "2026-12-17T18:05:11Z"
         ]
       ],
       "inputs": {},
@@ -74,12 +82,24 @@
     },
     "bp": {
       "approved_fingerprint": null,
-      "fingerprint": "sha256:ba418f4253f3745fe75385bcf3c2498895e46e4c1f56dbd022c883e949e59d48",
+      "fingerprint": "sha256:6b6848f08f4a572e7896554becb89d5a5a360cc2116a34b66162bbcac2ad6fd0",
       "game_exemplar": false,
       "history": [
         [
           "built",
           "2026-12-17T10:04:00Z"
+        ],
+        [
+          "built",
+          "2026-12-17T16:03:23Z"
+        ],
+        [
+          "built",
+          "2026-12-17T18:05:11Z"
+        ],
+        [
+          "built",
+          "2026-12-17T18:08:53Z"
         ]
       ],
       "inputs": {},
@@ -164,12 +184,20 @@
     },
     "wn": {
       "approved_fingerprint": null,
-      "fingerprint": "sha256:29d5540d33742345d8a91f04e2f5a9072e1711831221bc50b6aeb95876fdb320",
+      "fingerprint": "sha256:d05e19ddfcbb1227182bab2bc6c9af1dc4181c8a6f03469f63c0ea37b76de8e0",
       "game_exemplar": false,
       "history": [
         [
           "built",
           "2026-12-17T10:03:58Z"
+        ],
+        [
+          "built",
+          "2026-12-17T16:03:21Z"
+        ],
+        [
+          "built",
+          "2026-12-17T18:05:10Z"
         ]
       ],
       "inputs": {},
@@ -182,12 +210,24 @@
     },
     "wp": {
       "approved_fingerprint": null,
-      "fingerprint": "sha256:348d36565da7e51384eeef1543d965774dfedd06ce11cda620640891be1cba3c",
+      "fingerprint": "sha256:324c021c4a89b97ebbbcb7652238b7525a2a11d6e1107336cecf55fda007efe6",
       "game_exemplar": false,
       "history": [
         [
           "built",
           "2026-12-17T10:03:58Z"
+        ],
+        [
+          "built",
+          "2026-12-17T16:03:22Z"
+        ],
+        [
+          "built",
+          "2026-12-17T18:05:10Z"
+        ],
+        [
+          "built",
+          "2026-12-17T18:08:52Z"
         ]
       ],
       "inputs": {},

@@ -28,13 +28,35 @@ line; Or's positions have 3 lines, his 1):
 - In this order, the first that applies:
   1. **Book**: ply < 30, `L <= 5`, and the position before the move and the move are in the book (below).
   2. **Forced**: the only legal move.
-  3. **Brilliant**: the move is the engine's (`ev[i].b`) or `L < 1`; the mover's win% before is at most 85 and after at least 50; not a
-     promotion; and the move **gives** 2 or more: for the moved piece, `seeGain(after, to)` minus the value it captured; for each other
-     piece of the mover, `seeGain(after, sq) - seeGain(before, sq)`; the largest of these is at least 2. (Measured: 29 in 234 games,
-     14 of them Or's.)
-  4. **Great** (Or's moves only; his column shows "–"): best as in 3, `L < 2`, 2 or more stored lines, the second line 15 or more worse
-     for him, he is below 95% before, more than 2 legal moves, and not a recapture on the square just taken (the `trophies` rule in
-     `classifyGame`). (Measured: 3.2% of his moves.)
+  3. **Brilliant** (strict, 2026-12-18, `LABV` 2): all of
+     - the engine's move (`ev[i].b` or the first line's move) and `L < 1`;
+     - the only good move: the second stored line is 10 or more worse for the mover;
+     - a real sacrifice (`sacrifice()`): along the first line after the move, the opponent's first reply leaves the mover down 2 or more
+       points of material, and his next move in the line does not win it back (2 positions in a row). The balance is counted against
+       the position before the move, or before an exchange still going on when that was lower (the 1 or 2 positions before it). A line
+       under 2 plies cannot tell: the move is Best for now, marked `retry: 'line'`, and labelled again when the repair of short lines
+       brings a longer one;
+     - hard to find: the quick search does not choose it (below);
+     - not decided: the mover is at most 85% before and at least 40% after.
+  4. **Great** (Or's moves only; his column shows "–"; relaxed 2026-12-18 after Or's "only 17? We are harsh now"): the only good move,
+     well found and not obvious: the engine's move with `L < 2`, the second line `GREAT_GAP` (20) or more worse, below 95% before; not a
+     check; not a capture that wins material (`seeGain` on the square comes out ahead; en passant: the pawn that took cannot be won
+     back); not a recapture (`recapture()`: it takes on the square just taken, where the piece that took stands, or it takes something and
+     so wins back what that capture took); not a check evasion with 2 legal moves or fewer. No quick search. A Brilliant candidate that
+     a glance finds is Great when it meets these. Measured on 471 games (per 100 games): with depth-4 "hard to find" 5.7, depth 2 7.6,
+     no hard-to-find at gap 15 70.3 (many checks and winning captures), gap 10 106.4; this rule 37.2, inside the 25–50 aimed at.
+  - **The quick search** ("a glance", `QUICK_DEPTH` 4): Stockfish 19 lite (the WASM build), one thread, Hash 16 MB, the hash cleared before
+    every search, to depth 4. In the app it is an engine of its own (`engine.quickMove`: a small worker made when needed and ended when
+    idle), so the main engine's queue and hash are never touched; in the tools the same build runs in node (`tools/quicklib.mjs`), so a
+    seed's move is the app's. Its move is stored on the position as `ev[i].q`, and the stored one wins: native Stockfish or another
+    build may choose differently at depth 4 (native Stockfish 19 plays c3 where the lite build plays 9.f4 in 187409677638). A move that
+    needs it and has none is Best until it comes (`labelMove` returns `quick`). Only Brilliant uses it. It runs after a game's analysis, when a review opens (the
+    screen is drawn again in place, and only when a label changed), in a background job for stored games (`quickKick`: `g.qp` marks a
+    game still waiting; a failed position is skipped and tried at the next start; each game is saved with its counts as it gets a
+    result), on the analysis board (kept beside the cached search) and in sparring. The tools that stamp labels fill it first:
+    `tools/repair_pv.mjs --apply`, `tools/reclassify_seeds.mjs`, `tools/quick_labels.mjs --apply`.
+  - Measured on the 471 seed and backup games (`tools/quick_labels.mjs`): Brilliant 71 → 2 (15.1 → 0.4 per 100 games), Great 459 → 175
+    (97.5 → 37.2 per 100 games).
   5. **Miss**: the opponent's previous move (ply i − 1) had `L >= 10` and this move has `L >= 10`.
   6. **Best** `L < 1` or the engine's move; **Excellent** `L < 2`; **Good** `L < 5`; **Inaccuracy** `L < 10`; **Mistake** `L < 20`;
      **Blunder** `L >= 20`.
@@ -54,7 +76,17 @@ line; Or's positions have 3 lines, his 1):
   * (before − after)) − 3.166924740191411 + 1, 0, 100)` (the `+ 1` is lila's "uncertainty bonus"; the builder checks it against the
   lila source and records the commit).
 - Per side: `(Σ acc·weight / Σ weight + n / Σ (1 / max(1, acc))) / 2`. Book and Forced moves get `acc` 100 and keep their weight.
-- Shown as "Accuracy 84.3". It will not equal chess.com's number; the help line says so once.
+- Shown as "Accuracy 84.3", with "Only moves found: k of n" (`keyMovesFound`: his positions where the first stored line is 10 or more
+  better than the second, Book and Forced left out; found = the engine's move or a loss under 2) and a "?" that opens one line on what
+  both measure (English and Hebrew).
+- **Kept after an objective test (2026-12-18, `tools/acc_eval.mjs`, 737 of our games, 468 with chess.com's numbers, held out 70/30 by
+  game).** Tests: (1) the side with the higher accuracy won (decided on the board), (2) the game 189939130130 (Or Black, lost: Black at
+  most about 80, White high), (3) the spread of one player's own accuracy against the gap between winners and losers, (4) the mean
+  difference from chess.com (reported only). A logistic curve fitted to our games (k 0.0031: +5 is 82%, not 86%) was better on 1 and 3
+  but left Black at 90.5 on the deep search of 189939130130 (Lichess: 90.0); leaving out Book, Forced, recaptures and decided moves
+  brought him to 86.8 but was worse on 1 and 3; a harsher move curve reached 80.4 only by putting every number 19 points under
+  chess.com's. None beat Lichess on 1 and 2 without losing on 3, so the formula stays. The deep search finds three real mistakes of his
+  in that game (7...Nf6, 15...Ne5, 16...Rad8) and the engine's own moves after them: the material he lost later was their consequence.
 
 ### One blunder number everywhere
 
@@ -74,7 +106,7 @@ is why one source matters.)
 ### R1. The summary (what opens when he taps a game)
 
 - Header: opponent and rating, result, date, time control, opening name, "Open on chess.com" (the game's `url`).
-- **Accuracy** for both sides, large.
+- **Accuracy** for both sides, large; under it "Only moves found: k of n" and a "?" that opens one line on what they measure.
 - **Label table**: rows Brilliant, Great, Best, Excellent, Good, Book, Inaccuracy, Mistake, Miss, Blunder; columns you and him, with icon
   and colour. Tapping a count steps through those moves.
 - (UX review 2026-12-17) The accuracy, the table and the blunder line fold into one line, "Accuracy 74.7 · 2 blunders · 1 mistake ·

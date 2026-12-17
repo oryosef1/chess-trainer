@@ -250,9 +250,9 @@ export const SETS = {
     'The drill: spot his tactic before he plays it.',
   ],
   'fix.ignored': [
-    'He made a threat and you did not see it. See his threat first, then make your move.',
-    'A piece was already attacked and you played something else. Ask what he is attacking.',
-    'The drill: his threat first, your plan second.',
+    'A threat was on the board and your move did not stop it. His threats: ten minutes a day.',
+    'Before every move, ask what his last move wants. His threats: ten minutes a day.',
+    'The drill: His threats, ten minutes a day. His threat first, your plan second.',
   ],
   'fix.endgame': [
     'Your endgames let you down. Practise the endings you actually play.',

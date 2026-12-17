@@ -1,14 +1,14 @@
 import { Chess } from '../lib/chess.js';
-import { Board, restyleBoards, setsReady, setList } from './board.js';
+import { Board, restyleBoards, setsReady, setList, flipHook } from './board.js';
 import * as store from './store.js';
 import * as engine from './engine.js';
 import * as TB from './tb.js';
-import { labelCounts, labelGame, labelMove, accuracy, makeBook, LABV, OWN_BAD, TABLE, LABEL_SYM, LABEL_COLOR, keyMoments, reviewState, graphPoints, evShow, priceOfD5, openingName, LABELS, keyOrder, fixMoments, lostMiss, mistakePlies } from './review.js';
+import { labelCounts, labelGame, labelMove, accuracy, keyMovesFound, quickPlies, QUICK_DEPTH, makeBook, LABV, OWN_BAD, TABLE, LABEL_SYM, LABEL_COLOR, keyMoments, reviewState, graphPoints, evShow, priceOfD5, openingName, LABELS, keyOrder, fixMoments, lostMiss, mistakePlies } from './review.js';
 import { monthUrls, pickNew, keyIndex, addKey, findSame, seedFresh, analyseQuick, due as syncDue, relabelInChunks, splitSaved, exportable, savePendingGame } from './sync.js';
 import { T as RT, LABEL_EN } from './reviewtext.js';
 import { weekOf, weekAt, argOfKey, keyOfArg, weekGames, roastWeek, weekRows, labelsOf, labelsReady, compactLabels, primeLabels, dateText, MIN_GAMES, MOTIF, pickMotif } from './roast.js';
 import { stat as RSTAT } from './roasttext.js';
-import { classifyGame, recheckPlies, fensOf, goodMoves, uciToSan, pvToSan, winFor, resultScore, KINDS, nullMoveFen, PIECE_NAME, pvLoss, pvGain, evalText, attacksFrom, CLSV, wantGame, threefold, captureNet, takenOf, RECHECK_RULE, creditOf } from './core.js';
+import { classifyGame, recheckPlies, fensOf, goodMoves, uciToSan, pvToSan, winFor, resultScore, KINDS, nullMoveFen, PIECE_NAME, pvLoss, pvGain, evalText, attacksFrom, CLSV, wantGame, threefold, captureNet, takenOf, RECHECK_RULE, creditOf, spotKey, replayLine } from './core.js';
 import { dropLine, dangerOf, winningWords, refuteOk, quizPly, otherLineWith } from './truth.js';
 import { ANAV, repairGame } from './pv.js';
 import { narrate, explain, explainBetter, lessBest, whyNotText } from './explain.js';
@@ -30,11 +30,12 @@ import * as PL from './plan.js';
 import * as SP from './spar.js';
 import { T as SPT } from './spartext.js';
 import { installKeys } from './keys.js';
+import { anaArgs, lineShown, gameLineTo, prefixTo, START as ANA_START, posOf as anaPos } from './anahere.js';
 window.__appStarted = true;
 // step-by-step lessons go right after the Fundamentals, so they come up early
-{ const at = LESSONS.findIndex(L => L.track !== 'Fundamentals'); LESSONS.splice(at < 0 ? LESSONS.length : at, 0, ...COURSES.map(c => ({ ...c, kind: 'course', idea: [c.intro] })), { id: 'bcheck', track: T.lessonTrack, name: T.lesson, kind: 'course', idea: [T.lessonIdea], steps: [], practice: 'bcdrill', build: true }, { id: 'swap', track: ST.lessonTrack, name: ST.lesson, kind: 'course', idea: [ST.idea1a], steps: [], practice: 'swapdrill', build: true, calc: true }, { id: 'finish', track: CT.lessonTrack, name: CT.lesson, kind: 'course', idea: [CT.idea1a], steps: [], practice: 'pundrill', build: true, calc: true, concept: 'simplify' }); }
+{ const at = LESSONS.findIndex(L => L.track !== 'Fundamentals'); LESSONS.splice(at < 0 ? LESSONS.length : at, 0, ...COURSES.map(c => ({ ...c, kind: 'course', idea: [c.intro] })), { id: 'bcheck', track: T.lessonTrack, name: T.lesson, kind: 'course', idea: [T.lessonIdea], steps: [], practice: 'bcdrill', build: true }, { id: 'histhreats', track: TT.lessonTrack, name: TT.lesson, kind: 'course', idea: [TT.lessonIdea], steps: [], practice: 'thrdrill', build: true, calc: true }, { id: 'swap', track: ST.lessonTrack, name: ST.lesson, kind: 'course', idea: [ST.idea1a], steps: [], practice: 'swapdrill', build: true, calc: true }, { id: 'finish', track: CT.lessonTrack, name: CT.lesson, kind: 'course', idea: [CT.idea1a], steps: [], practice: 'pundrill', build: true, calc: true, concept: 'simplify' }); }
 import { migratePrefs, needsPicker, LOOKS, LOOK_IDS, fontHref, bootBg, logLook, resolveSet, classicBoard, LOOK_SET, SKINS, skinOf, skinFontHref } from './looks.js';
-import { initI18n, setLang, getLang, setNames } from './i18n.js';
+import { initI18n, setLang, getLang, setNames, trNow } from './i18n.js';
 import * as motion from './motion.js';
 import { rankOf, rankAt, nextRankLevel, RANK_IDS, rankImg } from './rank.js';
 import { CUES, SOUND_CHOICES, packFor, cueFile } from './sounds.js';
@@ -51,6 +52,8 @@ import { T as ST, swapSteps, swapExplain } from './swaptext.js';
 import { servedByDrill, convId, punishItem, punishPool, controlCandidates, controlItem, convItemAt, idGame, acceptedOf, judgeMove, recordOk, legalCount, convNumbers, convRating, pickConv, looseFree, looseOf, holdFloor, holdStep, HOLD_MOVES, capturesOfMoved } from './conv.js';
 import { T as CT } from './convtext.js';
 import { convLessonSteps } from './convlesson.js';
+import { threatAt, thrItemAt, thrPool, thrPick, thrId, thrFacts, parryKind, ownerOf, thrQueue, refMoves, thrSearchGame, THR_V } from './threat.js';
+import { T as TT } from './thrtext.js';
 
 // Whose games these are: the Chess.com username, kept in the saved data. The owner's own games ship with the app.
 const OWNER = 'oryosef2030';
@@ -80,7 +83,7 @@ const mmss = s => { s = Math.round(s); return `${Math.floor(s / 60)}:${String(s 
 
 export const VILLAINS = {
   hung: { name: 'Hanging pieces', what: 'leaves a piece where it can be taken', you: 'You leave a piece where it can be taken' },
-  ignored: { name: 'Ignored threats', what: "doesn't answer a piece that is already attacked", you: "You don't save a piece that is already attacked" },
+  ignored: { name: 'Ignored threats', what: TT.villain, you: TT.villainYou },
   miscount: { name: 'Miscounted captures', what: 'takes where the swap loses material', you: 'You take where the swap loses material' },
   trade: { name: 'Trades that cost your edge', what: 'makes an even trade that gives the edge away', you: 'You make an even trade that gives your edge away' },
   tactic: { name: 'Walking into tactics', what: 'walks into a fork, check or mating attack', you: 'You walk into a fork, check or mating attack' },
@@ -122,7 +125,7 @@ const GC = Object.fromEntries(['tactics', 'calc', 'mine', 'endgames', 'lessons',
 const ic = (name, color = 'var(--soft)', cls = '') => `<span class="ic ${cls}" style="--c:${color}" aria-hidden="true"><svg viewBox="0 0 24 24">${ICONS[name] || ''}</svg></span>`;
 
 /* ---------------- state ---------------- */
-const S = { games: [], queue: [], byId: {}, byRid: {}, cls: {}, labels: {}, labm: {}, openings: null, reviews: {}, deck: {}, cards: {}, meta: {}, imported: new Set(), seedCount: 0,
+const S = { games: [], queue: [], byId: {}, byRid: {}, cls: {}, clsStale: new Set(), labels: {}, labm: {}, openings: null, reviews: {}, deck: {}, cards: {}, meta: {}, imported: new Set(), seedCount: 0,
   roast: { sync: false, popped: false }, // the weekly roast: has the first sync of this session finished, was the pop-up shown
   sync: { running: null, cur: null, pct: 0, line: null, err: null, errAt: 0, ready: null, fetching: false, fetchErr: null, skip: new Map() } };
 
@@ -177,7 +180,7 @@ for (const [k, v] of Object.entries(LABEL_COLOR)) document.documentElement.style
 const setScreen = () => { const n = (location.hash.replace('#', '') || (S.meta.introDone ? 'today' : 'intro')).split('-')[0]; if (document.body.dataset.screen !== n) document.body.dataset.screen = n; };
 setScreen(); addEventListener('hashchange', setScreen); new MutationObserver(setScreen).observe(document.getElementById('view'), { childList: true });
 // the area a screen belongs to (its colour): the top bar of an area's screens carries data-area
-const AREA_OF = { tr: '', tactics: 'tactics', rush: 'tactics', vision: 'tactics', blind: 'tactics', patterns: 'tactics', villains: 'tactics', calc: 'calc', swapdrill: 'calc', bcdrill: 'calc', bforce: 'calc', trades: 'calc', refute: 'calc', convert: 'calc', pundrill: 'mine', game: 'mine', deck: 'mine', boss: 'mine', warmup: 'mine', fix: 'mine', endgames: 'endgames', eg: 'endgames', rookend: 'endgames', lessons: 'lessons', lesson: 'lessons', play: 'play', analysis: 'play',
+const AREA_OF = { tr: '', tactics: 'tactics', rush: 'tactics', vision: 'tactics', blind: 'tactics', patterns: 'tactics', villains: 'tactics', calc: 'calc', swapdrill: 'calc', bcdrill: 'calc', thrdrill: 'calc', bforce: 'calc', trades: 'calc', refute: 'calc', convert: 'calc', pundrill: 'mine', game: 'mine', deck: 'mine', boss: 'mine', warmup: 'mine', fix: 'mine', endgames: 'endgames', eg: 'endgames', rookend: 'endgames', lessons: 'lessons', lesson: 'lessons', play: 'play', analysis: 'play',
   caro: 'openings', white: 'openings', dtree: 'openings', dragon: 'openings', grtree: 'openings', spar: 'openings', surprise: 'openings', scout: 'openings', cards: 'openings', caroline: 'openings', whiteline: 'openings', dline: 'openings', dragonline: 'openings', grline: 'openings' };
 const areaOfHash = () => { const n = (location.hash.replace('#', '') || 'today').split('-'); return n[0] === 'tr' ? n[1] || '' : AREA_OF[n[0]] || ''; };
 const buzz = ms => { if (PREF.vibe) try { navigator.vibrate && navigator.vibrate(ms); } catch (e) { /* not allowed */ } };
@@ -264,20 +267,25 @@ async function loadSeed() {
   const seed = await (await fetch(SEEDS[USER])).json();
   S.seedCount = seed.length;
   const fresh = new Set(seedFresh(seed, S.games)); // the same game already stored under another id (a pasted one) is not added twice
-  const idx = keyIndex(S.games);
+  const idx = keyIndex(S.games), later = [];
   for (const g of seed) {
     const have = S.byId[g.id] || (fresh.has(g) ? null : findSame(idx, g)); // by id, or the same game stored under another id
     if (!have && !fresh.has(g)) continue;
     if (have) {
       if (have.id === g.id) S.imported.delete(g.id);
-      // a stored copy from before the deeper check takes the seed's deeper analysis
+      // a stored copy from before the deeper check takes the seed's deeper analysis; one without the seed's threat searches takes them (they depend
+      // only on the positions, so a copy whose ev was replaced keeps them too)
+      let took = false;
+      if (g.thr && g.thr.p) { const P = (have.thr ||= { v: THR_V, p: {} }).p; for (const [k, v] of Object.entries(g.thr.p)) if (!P[k]) { P[k] = v; took = true; } }
       if (g.deep && !have.deep) { have.ev = g.ev; have.deep = g.deep; if (g.anav) have.anav = g.anav; S.cls[have.id] = classifyGame(have); setLabels(have); store.put('games', have.id, gameDoc(have)).catch(() => {}); }
+      else if (took) later.push(have); // classified again (and stored) in idle slices after the first screen
       continue;
     }
     Object.defineProperty(g, 'seed', { value: true }); // from the seed file, never stored: its lines are repaired offline (tools/repair_pv.mjs), not by repairKick
     addGame(g, g.clsv === CLSV ? g.cls : undefined);
   }
   S.games.sort((a, b) => b.end - a.end);
+  clsLater(later);
 }
 // ---- web version: Google sign-in ----
 import * as fbmod from './fb.js';
@@ -335,9 +343,9 @@ async function loadBackupMemory(data) {
   if (SEEDS[USER] && !S.seedCount) await loadSeed();
   S.games.sort((a, b) => b.end - a.end);
   if (!SEEDS[USER]) S.seedCount = 0;
-  pruneDeck();
+  pruneDeck(); await ensureConvOk(); refMig(); // (the owner rule needs drill D's file)
   syncKick(); // (only with ?sync)
-  repairKick(); // (only with ?repair)
+  repairKick(); quickKick(); // (only with ?repair; ?quick)
   window.__backupLoaded = { games: all.games.length, deck: all.deck.length, reviews: all.reviews.length, at: Date.now() }; // for the e2e tests
 }
 // First visit by someone new: ask for their Chess.com username, so imports pick their side of each game.
@@ -375,16 +383,17 @@ async function loadSaved() {
     S.meta = all.meta || {};
     const sp0 = splitSaved(all.games, { queue: S.queue, cur: S.sync.cur, byId: S.byId }); // a game still being analysed waits in the queue, never in the games list
     S.queue = sp0.queue;
-    const relabel = []; // games stored before the labels: they get them after the first screen, a few at a time (see relabelLater)
+    const relabel = [], reclass = []; // games stored before the labels: they get them after the first screen, a few at a time (see relabelLater); reclass: the same for an older classification
     const keys0 = keyIndex(S.games);
     for (const g of sp0.finished) {
       if (S.byId[g.id] || findSame(keys0, g)) continue; // the same game stored twice under two ids shows once
       addKey(keys0, g);
-      const fresh = g.clsv === CLSV ? g.cls : null, needLab = g.labv !== LABV;
-      addGame(g, fresh || undefined, { lazy: needLab }); S.imported.add(g.id);
-      if (needLab) relabel.push(g); else if (!fresh) store.put('games', g.id, gameDoc(g)).catch(() => {}); // keep the result for next time
+      const fresh = g.clsv === CLSV ? g.cls : null, needLab = g.labv !== LABV, stale = !fresh && g.cls && Array.isArray(g.cls.events) ? g.cls : null;
+      addGame(g, fresh || stale || undefined, { lazy: needLab }); S.imported.add(g.id);
+      if (stale) reclass.push(g); // an older classification: shown until it is classified again, after the first screen (clsLater)
+      if (needLab) relabel.push(g); else if (!fresh && !stale) store.put('games', g.id, gameDoc(g)).catch(() => {}); // keep the result for next time
     }
-    relabelLater(relabel);
+    relabelLater(relabel); clsLater(reclass);
     for (const r of all.reviews) S.reviews[r.id] = r;
     { const sp = store.splitCards(all.deck); S.deck = {}; for (const d of sp.deck) S.deck[d.id] = d; S.cards = sp.cards; } // the card documents are kept out of the deck
     S.games.sort((a, b) => b.end - a.end);
@@ -398,7 +407,7 @@ function pruneDeck() {
   const items = Object.values(S.deck);
   if (items.length < 12000) return;
   const old = Date.now() - 30 * DAY;
-  const drop = items.filter(x => ((x.kind === 'puz' || x.kind === 'calc' || x.kind === 'bc' || x.kind === 'swap' || x.kind === 'pun') && x.step >= 2 && (x.last || 0) < old) || ((x.kind === 'ref' || x.kind === 'trd') && x.step >= 4 && (x.last || 0) < old)).slice(0, 150);
+  const drop = items.filter(x => ((x.kind === 'puz' || x.kind === 'calc' || x.kind === 'bc' || x.kind === 'swap' || x.kind === 'pun' || x.kind === 'thr') && x.step >= 2 && (x.last || 0) < old) || ((x.kind === 'ref' || x.kind === 'trd') && x.step >= 4 && (x.last || 0) < old)).slice(0, 150);
   for (const x of drop) { delete S.deck[x.id]; store.remove('deck', x.id).catch(() => {}); }
 }
 // Re-check a game's key moments with a deep search (see recheckPlies in core.js), round after round,
@@ -439,6 +448,46 @@ async function deepCheck(g, onStep = null, sid = null, { save = null, stale = nu
   if (!dv || dv.kind !== engine.kind() || Date.now() - dv.at > 7 * DAY) noteDevice();
   return k;
 }
+// The quick search of the labels (js/review.js QUICK_DEPTH; js/engine.js quickMove, an engine of its own: the main engine's hash is never
+// touched): every move whose Brilliant or Great waits on it gets ev.q, the move the quick search chooses there. A position whose search fails
+// is skipped for this session (QK.bad, logged) and the rest go on. -> { k: positions searched, failed }, or null when stopped (`stale`).
+async function quickCheck(g, { stale = null } = {}) {
+  const ps = quickPlies(labelGame(g)), fens = fensOf(g); let k = 0, failed = 0;
+  for (const i of ps) {
+    if (stale && stale()) return null;
+    const key = g.id + ':' + i; if (QK.bad.has(key) || !g.ev[i]) continue;
+    try { g.ev[i].q = await engine.quickMove(fens[i], QUICK_DEPTH); k++; }
+    catch (e) { QK.bad.add(key); failed++; console.warn('quick search failed', key, e && e.message); }
+  }
+  return { k, failed };
+}
+// The games whose labels wait on the quick search (QK.todo, ids; g.qp is stored with a game while any of its moves waits): one game at a time
+// in the background, after a game being analysed and the repair; each game is saved with its labels as soon as it has a new result, so the
+// lists' counts change only then. A failed position is skipped; after 5 games in a row with nothing but failures the job stops until the next
+// start (the quick engine does not work here). Started at load, when the app comes back and after the one-time relabelling.
+const QK = { todo: new Set(), running: null, bad: new Set() };
+const quickOn = () => store.storageMode() === 'db' || /[?&]quick\b/.test(location.search);
+function quickKick() {
+  if (!quickOn() || QK.running || S.loadError || !QK.todo.size) return QK.running;
+  return QK.running = (async () => {
+    let changed = 0, dead = 0;
+    try {
+      for (const id of [...QK.todo]) {
+        while (S.sync.running || RP.running) await (S.sync.running || RP.running); // a game being analysed and the repair go first
+        await idleTick();
+        const g = S.byId[id]; if (!g) { QK.todo.delete(id); continue; }
+        const r = await quickCheck(g, { stale: () => S.byId[id] !== g });
+        if (!r) continue;
+        if (r.k) { setLabels(g); store.put('games', g.id, gameDoc(g)).catch(() => {}); changed++; dead = 0; }
+        else if (r.failed) { if (++dead >= 5) break; }
+        if (!quickPlies(labelsOf(g)).some(p => !QK.bad.has(g.id + ':' + p))) QK.todo.delete(id); // what is left failed: tried again at the next start
+      }
+    } finally {
+      QK.running = null;
+      if (changed && ['today', 'games', 'me', 'progress'].includes(location.hash.slice(1) || 'today')) routeIdle();
+    }
+  })();
+}
 // Labels (js/review.js): the counts per label, cached in S.labels[id] and stored with the game (lab, labv) so a start does not label every game again.
 // The cached counts are made without the book (the book only splits Best from Book); the review makes the full labels itself.
 // `lazy`: the label counts are not made now but later (relabelLater); until then they are all zero.
@@ -446,6 +495,7 @@ async function deepCheck(g, onStep = null, sid = null, { save = null, stale = nu
 // while it belongs to the counts it was made with (a game labelled again elsewhere drops it from the stored document).
 function setLabels(g) {
   const L = labelsOf(g); S.labels[g.id] = labelCounts(g, { labels: L }); S.labm[g.id] = { c: compactLabels(L), counts: S.labels[g.id] };
+  if (quickPlies(L).length) { g.qp = 1; QK.todo.add(g.id); } else { delete g.qp; QK.todo.delete(g.id); } // labels that wait on the quick search
 }
 const labmOk = g => { const m = S.labm[g.id], l = S.labels[g.id]; return !!m && m.counts === l && !(l && l.lazy); };
 function addGame(g, cls, { lazy = false } = {}) {
@@ -453,7 +503,7 @@ function addGame(g, cls, { lazy = false } = {}) {
   Object.defineProperty(g, 'rid', { value: rid, enumerable: false, configurable: true });
   if (cls && g.cls) delete g.cls;
   S.games.push(g); S.byId[g.id] = g; S.byRid[rid] = g; S.cls[g.id] = cls || classifyGame(g);
-  if (g.lab && g.labv === LABV) { S.labels[g.id] = g.lab; if (typeof g.labm === 'string') S.labm[g.id] = { c: g.labm, counts: g.lab }; }
+  if (g.lab && g.labv === LABV) { S.labels[g.id] = g.lab; if (typeof g.labm === 'string') S.labm[g.id] = { c: g.labm, counts: g.lab }; if (g.qp) QK.todo.add(g.id); }
   else if (lazy) { S.labels[g.id] = { ...Object.fromEntries([...LABELS, 'blunders'].map(k => [k, 0])), opp: Object.fromEntries([...LABELS, 'blunders'].map(k => [k, 0])) }; Object.defineProperty(S.labels[g.id], 'lazy', { value: true }); }
   else setLabels(g);
   delete g.lab; delete g.labv; delete g.labm;
@@ -464,7 +514,7 @@ function relabelLater(list) {
   relabelInChunks(list, g => {
     const l = S.labels[g.id]; if (S.byId[g.id] !== g || !l || !l.lazy) return;
     setLabels(g); store.put('games', g.id, gameDoc(g)).catch(() => {});
-  }, { onDone: () => { if (list.length && ['today', 'games', 'me', 'progress'].includes(location.hash.slice(1) || 'today')) routeIdle(); } });
+  }, { onDone: () => { if (list.length && ['today', 'games', 'me', 'progress'].includes(location.hash.slice(1) || 'today')) routeIdle(); quickKick(); } });
 }
 // The one-time repair of the games analysed before lines of 6+ plies (js/pv.js, ANAV 1): in a stored game, a first line that the search
 // cut short (a bound line, 1-2 plies) is extended from where it ends; its moves and evaluation stay, so only what reads the line changes
@@ -503,7 +553,17 @@ function repairKick() {
   })();
 }
 // The stored document of a game: the game, its classification and its label counts.
-const gameDoc = g => ({ ...g, cls: S.cls[g.id], clsv: CLSV, lab: S.labels[g.id], labv: LABV, ...(labmOk(g) ? { labm: S.labm[g.id].c } : {}) });
+// Counts not made yet (lazy) are stored without the version, so they are made at the next start (and g.qp with them).
+const gameDoc = g => ({ ...g, cls: S.cls[g.id], clsv: S.clsStale.has(g.id) ? 0 : CLSV, lab: S.labels[g.id], labv: S.labels[g.id] && !S.labels[g.id].lazy ? LABV : 0, ...(labmOk(g) ? { labm: S.labm[g.id].c } : {}) }); // (a classification waiting for clsLater is stored as stale)
+// Games whose classification is older than CLSV, or that just took the seed's threat searches: classified again one game per idle slice after the
+// first screen (about 17 ms a game on a computer, 70 ms at a quarter of the speed), and stored. Until then they show what they had. Then the pools
+// (S.thrVer) and the list screens are drawn again.
+function clsLater(list) {
+  if (!list.length) return;
+  for (const g of list) S.clsStale.add(g.id);
+  relabelInChunks(list, g => { S.clsStale.delete(g.id); if (S.byId[g.id] !== g) return; S.cls[g.id] = classifyGame(g); store.put('games', g.id, gameDoc(g)).catch(() => {}); },
+    { size: 1, onDone: () => { S.thrVer = (S.thrVer || 0) + 1; if (['today', 'games', 'me', 'progress'].includes(location.hash.slice(1) || 'today')) routeIdle(); } });
+}
 // The one blunder number (Blunder plus Miss with a loss of 20 or more) for the games list, the week, the streak, the XP and the import message.
 const nBl = g => (S.labels[g.id] || {}).blunders || 0;
 // The book (his active trees and data/openings.json), for the labels in the review.
@@ -543,6 +603,12 @@ function xp() {
     S.meta.xp = { total: start, day: localDate(), today: 0 };
   }
   const X = S.meta.xp; if (X.day !== localDate()) { X.day = localDate(); X.today = 0; } return X; }
+// The toasts (XP, board size) stand just under the top bar of a session, over the board's top edge, never on the screen's title; on a page
+// without a top bar, under its heading while that is on screen (else at the top).
+function toastAt(t) {
+  const bar = document.querySelector('.topbar'), head = !bar && document.querySelector('.pagehead'), r = (bar || head) && (bar || head).getBoundingClientRect();
+  t.style.top = Math.round(r && r.bottom > 0 ? r.bottom + 6 : 12) + 'px';
+}
 function addXP(n, why = '') {
   if (!n) return;
   const X = xp(), before = xpLevel(X.total);
@@ -551,7 +617,7 @@ function addXP(n, why = '') {
   const t = document.createElement('div'); t.className = 'xptoast' + (up ? ' up' : '');
   t.textContent = up ? `Level ${xpLevel(X.total)}!  +${n} XP` : `+${n} XP${why ? ' · ' + why : ''}`;
   if (!up) t.dataset.count = ''; // the +N counts up (js/motion.js)
-  document.body.appendChild(t); setTimeout(() => t.remove(), up ? 2600 : 1500);
+  toastAt(t); document.body.appendChild(t); setTimeout(() => t.remove(), up ? 2600 : 1500);
   if (up) sfx.good();
 }
 function levelChip() {
@@ -602,7 +668,7 @@ function villainStats() {
   const out = [];
   for (const k of Object.keys(VILLAINS)) {
     let total = 0, rec = 0, last = 0;
-    for (const g of all) for (const e of S.cls[g.id].events) if (counted(e) && e.kind === k) {
+    for (const g of all) for (const e of S.cls[g.id].events) if (counted(e) && spotKey(e) === k) {
       total++; if (now - g.end * 1000 < 7 * DAY) rec++; last = Math.max(last, g.end * 1000);
     }
     const older = all.length - recent.length, base = older > 0 ? (total - rec) / older : all.length ? total / all.length : 0, rate = recent.length ? rec / recent.length : 0;
@@ -638,12 +704,16 @@ function punServes(g, e) {
   if (!e.oppJustBlundered || !(e.ply > 0)) return false;
   const it = punishItem(g, e); return !!it && servedByDrill(it, { file: CONV_OK, bad: convBad(), hasRec: !!convRecSync(it) });
 }
+// One owner for every moment (js/threat.js ownerOf, docs/specs/2026-12-18-his-threats.md): a moment in a deck stays there; else drill D, His threats
+// (a missed threat), drill A, Missed positions, His threats. Drill A's pool, the missed positions, drill D's pool and His threats all ask it.
+const deckHas = id => !!S.deck[id];
+const ownerNow = (g, e) => ownerOf(g, e, deckHas, { punServes });
 function positionCandidates() {
   const out = [];
   for (const g of S.games) for (const e of S.cls[g.id].events) {
     if (!counted(e) || !e.visible) continue;
     const id = `p-${g.id}-${e.ply}`;
-    if (!S.deck[id] && !punServes(g, e)) out.push({ id, g, e }); // a position goes to drill D or stays here, never neither and never both (existing p- items keep their schedule)
+    if (!S.deck[id] && ownerNow(g, e) === 'pos') out.push({ id, g, e }); // one owner (existing p- items keep their schedule)
   }
   return out;
 }
@@ -720,16 +790,18 @@ let holding = false;
 function holdEngine() { if (!holding) { holding = true; engine.hold(); } }
 function releaseEngine() { if (holding) { holding = false; engine.release(); } }
 const LEAVERS = new Set(); // things a screen undoes when it is left (a key listener)
-function cleanup() { if (rvKeyH) { document.removeEventListener('keydown', rvKeyH); rvKeyH = null; } SID++; for (const f of LEAVERS) f(); LEAVERS.clear(); S.guard = null; releaseEngine(); const lb = document.getElementById('leavebar'); if (lb) lb.remove(); engine.cancelAll(); if (board) { board.destroy(); board = null; } }
+function cleanup() { ANAFN = null; DEMO = null; ONFLIP.clear(); if (rvKeyH) { document.removeEventListener('keydown', rvKeyH); rvKeyH = null; } SID++; for (const f of LEAVERS) f(); LEAVERS.clear(); S.guard = null; releaseEngine(); const lb = document.getElementById('leavebar'); if (lb) lb.remove(); engine.cancelAll(); if (board) { board.destroy(); board = null; } }
 const NEW_FEATURES = ['surprise', 'refute', 'convert', 'rush', 'vision', 'blind', 'spar', 'models', 'dtree', 'trades', 'rookend', 'dragon', 'grtree'];
 // nav: a real navigation (a hashchange, go(), leaving a session) animates; 1 = deeper, -1 = shallower. A redraw (routeIdle, a language change) passes nothing.
 let lastDepth = 0;
 function route(nav) {
+  anaShut(); // leaving for another page from the analysis board: the screen under it goes too (its pace counted up to when it was left)
+  FLIPPED = false; // a new page: its boards in their own orientation
   inSession = null; paceStop(PACE && PACE.count ? PACE.count() : 0);
   setNames(S.games.map(g => g.opp));
   cleanup();
   const h = location.hash.replace('#', '') || (S.meta.introDone ? 'today' : 'intro-1');
-  const TAB = { analysis: 'train', bcdrill: 'train', swapdrill: 'train', pundrill: 'train', bforce: 'train', lessons: 'train', lesson: 'train', caroline: 'openings', spar: 'openings', tr: 'train', vision: 'train', blind: 'train', week: 'me', rush: 'train', roast: 'me', rookend: 'train', models: 'train', model: 'train', dtree: 'openings', dline: 'openings', dragon: 'openings', dragonline: 'openings', grtree: 'openings', grline: 'openings', trades: 'train', refute: 'train', convert: 'train', whiteline: 'openings', white: 'openings', play: 'train', endgames: 'train', eg: 'train', deck: 'train', boss: 'train', caro: 'openings', tactics: 'train', patterns: 'train', calc: 'train', trophies: 'me', fix: 'games', game: 'games', import: 'games', villains: 'me', progress: 'me', settings: 'me', surprise: 'openings', scout: 'openings', warmup: 'today', intro: 'today' };
+  const TAB = { analysis: 'train', bcdrill: 'train', thrdrill: 'train', swapdrill: 'train', pundrill: 'train', bforce: 'train', lessons: 'train', lesson: 'train', caroline: 'openings', spar: 'openings', tr: 'train', vision: 'train', blind: 'train', week: 'me', rush: 'train', roast: 'me', rookend: 'train', models: 'train', model: 'train', dtree: 'openings', dline: 'openings', dragon: 'openings', dragonline: 'openings', grtree: 'openings', grline: 'openings', trades: 'train', refute: 'train', convert: 'train', whiteline: 'openings', white: 'openings', play: 'train', endgames: 'train', eg: 'train', deck: 'train', boss: 'train', caro: 'openings', tactics: 'train', patterns: 'train', calc: 'train', trophies: 'me', fix: 'games', game: 'games', import: 'games', villains: 'me', progress: 'me', settings: 'me', surprise: 'openings', scout: 'openings', warmup: 'today', intro: 'today' };
   const tab = TAB[h.split('-')[0]] || h.split('-')[0];
   if (['today', 'train', 'openings', 'games', 'me'].includes(h)) { S.lastPage = h; S.fromPlan = false; }
   document.body.classList.toggle('norep', !hasRep());
@@ -739,7 +811,7 @@ function route(nav) {
   if (name !== 'fix' && name !== 'intro') S.introNext = null;   // the intro's "find better" detour ends when the intro or the fix screen is left
   if (HOLD_ROUTES.includes(name)) holdEngine();
   if (NEW_FEATURES.includes(name) && !(S.meta.seenFeat || []).includes(name)) { S.meta.seenFeat = [...(S.meta.seenFeat || []), name]; saveMeta(); }
-  const views = { roast: vRoast, analysis: vAnalysis, lessons: vLessons, lesson: vLesson, caroline: vCaroLine, spar: vSpar, vision: vVision, blind: vBlind, week: vWeek, bcdrill: vBcDrill, swapdrill: vSwapDrill, pundrill: vPunDrill, bforce: vBForce, rush: vRush, rookend: vRookEnd, models: vModels, model: vModel, dtree: vDTree, dline: vWhiteLine, dragon: () => vTree(TREES.dragon), dragonline: vWhiteLine, grtree: () => vTree(TREES.gr), grline: vWhiteLine, trades: vTrades, refute: vRefute, convert: vConvert, whiteline: vWhiteLine, white: vWhite, play: vPlay, endgames: vEndgames, eg: vEg, calc: (id) => calcSession(5, id || null), me: vProgress, settings: vSettings, surprise: vSurprise, scout: vScout, warmup: vWarmup, tactics: vTrain, tr: vGroup, openings: vOpenings, patterns: vPatterns, today: vToday, intro: vIntro, games: vGames, game: vGame, fix: vFix, train: vTrain, deck: vDeck, boss: vBoss, caro: vCaro, villains: vVillains, trophies: vTrophies, progress: vProgress, import: vImport };
+  const views = { roast: vRoast, analysis: vAnalysis, lessons: vLessons, lesson: vLesson, caroline: vCaroLine, spar: vSpar, vision: vVision, blind: vBlind, week: vWeek, bcdrill: vBcDrill, thrdrill: vThrDrill, swapdrill: vSwapDrill, pundrill: vPunDrill, bforce: vBForce, rush: vRush, rookend: vRookEnd, models: vModels, model: vModel, dtree: vDTree, dline: vWhiteLine, dragon: () => vTree(TREES.dragon), dragonline: vWhiteLine, grtree: () => vTree(TREES.gr), grline: vWhiteLine, trades: vTrades, refute: vRefute, convert: vConvert, whiteline: vWhiteLine, white: vWhite, play: vPlay, endgames: vEndgames, eg: vEg, calc: (id) => calcSession(5, id || null), me: vProgress, settings: vSettings, surprise: vSurprise, scout: vScout, warmup: vWarmup, tactics: vTrain, tr: vGroup, openings: vOpenings, patterns: vPatterns, today: vToday, intro: vIntro, games: vGames, game: vGame, fix: vFix, train: vTrain, deck: vDeck, boss: vBoss, caro: vCaro, villains: vVillains, trophies: vTrophies, progress: vProgress, import: vImport };
   if (!hasRep() && ['caro', 'white', 'dtree', 'caroline', 'whiteline', 'dline', 'dragon', 'dragonline', 'grtree', 'grline', 'spar', 'surprise'].includes(name)) vNoRep();
   else if (['caro', 'caroline', 'dragon', 'dragonline', 'grtree', 'grline', 'dtree', 'dline'].includes(name) && TREES[name.startsWith('dragon') ? 'dragon' : name.startsWith('gr') ? 'gr' : name.startsWith('caro') ? 'caro' : 'd'].off) go('openings');
   else (views[name] || vToday)(...args);
@@ -753,7 +825,7 @@ function route(nav) {
 function routeIdle() { if (inSession || S.guard || view.querySelector('.topbar')) return; route(); }
 let skipPop = false;
 // drills that own their address (no session entry of their own): leaving one by a button replaces it, so Back never lands in it again (D1)
-const OWNED = ['bcdrill', 'bforce', 'swapdrill', 'pundrill', 'calc'];
+const OWNED = ['bcdrill', 'thrdrill', 'bforce', 'swapdrill', 'pundrill', 'calc'];
 const go = h => {
   const sess = inSession && inSession === location.hash, owned = OWNED.includes(location.hash.slice(1).split('-')[0]);
   if (location.hash === '#' + h) { if (sess) { inSession = null; skipPop = true; try { history.back(); } catch (e) { skipPop = false; } } route(sess ? -1 : undefined); }
@@ -765,9 +837,15 @@ const go = h => {
 // a panel under it, and a fixed bar of actions at the bottom. The tabs are hidden meanwhile.
 function topbar(title, { sub = '', subName = '', subHtml = '', cnt = '', pct = null, close = 'today' } = {}) {
   return `<header class="topbar"${areaOfHash() ? ` data-area="${areaOfHash()}"` : ''}><button type="button" class="x" data-close="${esc(close)}" aria-label="Back"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button>
-    <div class="tt"><b>${esc(title)}</b>${subHtml ? `<small class="wrap2">${subHtml}</small>` : sub ? `<small class="wrap2">${esc(sub)}${subName ? ` <span data-notr>${esc(subName)}</span>` : ''}</small>` : ''}</div><button type="button" class="bsz" aria-label="Board size"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="4" width="16" height="16" rx="2"/><path d="M4 12h16M12 4v16"/></svg><span></span></button>${cnt ? `<span class="cnt">${esc(cnt)}</span>` : ''}
+    <div class="tt"><b>${esc(title)}</b>${subHtml ? `<small class="wrap2">${subHtml}</small>` : sub ? `<small class="wrap2">${esc(sub)}${subName ? ` <span data-notr>${esc(subName)}</span>` : ''}</small>` : ''}</div>${anaBtn()}${flipBtn()}<button type="button" class="bsz" aria-label="Board size"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="4" width="16" height="16" rx="2"/><path d="M4 12h16M12 4v16"/></svg><span></span></button>${cnt ? `<span class="cnt">${esc(cnt)}</span>` : ''}
     ${pct != null ? `<div class="progress"><i style="width:${Math.round(pct)}%"></i></div>` : ''}</header>`;
 }
+// "Analyze from here": a magnifier over a line of play; shown only while the screen gives a position (anaHere). A computer shows its key.
+const anaLabel = () => (getLang() === 'he' ? 'נתח מכאן' : 'Analyze from here');
+const anaBtn = () => `<button type="button" class="ana" hidden aria-label="${anaLabel()}" title="${anaLabel()}"${window.matchMedia && matchMedia('(pointer: fine)').matches ? ' aria-keyshortcuts="A"' : ''}><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5L21 21"/><path d="M7 12l2-2.5 2 1.5 2.5-3"/></svg></button>`;
+// Flip: two arrows turning; shown while the screen has a board on it (barPaint). A computer shows its key, F.
+const flipLabel = () => (getLang() === 'he' ? 'הפוך לוח' : 'Flip board');
+const flipBtn = () => `<button type="button" class="flip" hidden aria-label="${flipLabel()}" title="${flipLabel()}"${window.matchMedia && matchMedia('(pointer: fine)').matches ? ' aria-keyshortcuts="F"' : ''}><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4v13"/><path d="M4 14l3 3 3-3"/><path d="M17 20V7"/><path d="M14 10l3-3 3 3"/></svg></button>`;
 // end of a session: what happened, then the next actions in the bottom bar
 const resultScreen = (title, close, headline, body, actions) => {
   paceStop();
@@ -777,6 +855,79 @@ const resultScreen = (title, close, headline, body, actions) => {
 // the page a drill was started from (drills don't change the address)
 const here = () => location.hash.slice(1) || 'today';
 const pageHead = (title, right = '') => `<div class="pagehead"><h1>${esc(title)}</h1>${right}</div>`;
+
+/* ---- Analyze from here: the analysis board over the screen he learns on, and Back to the same move (README "Analyze from here") ---- */
+// A screen that shows a position registers it: anaHere(fn), fn() -> { start, moves, color } (the moves as UCI from the start position, or from a
+// set-up one) or null while a question is open (the analysis would give the answer away). cleanup() drops it, so each screen registers its own.
+// Opening it keeps the screen as it is: its DOM is hidden, not torn down, with its board, closures, counters and slips; its flow waits (anaIdle),
+// its pace timer is paused, and the analysis board is drawn in a second <main> after it (anaBoard, with its own board). Back (the phone's, the
+// top bar's, Esc) pops the history entry the analysis board pushed and shows the screen again exactly where it was. Nothing is graded meanwhile.
+let ANAFN = null, ANA = null, anaSeq = 0, DEMO = null; // DEMO: the step-through (boardDemo) last drawn on the screen's board
+const anaHere = fn => { ANAFN = fn; barPaint(); };
+// a screen's flow (his opponent's next move, the line's auto-play) waits here while the analysis board is open
+const anaIdle = async () => { while (ANA) await new Promise(r => setTimeout(r, 80)); };
+// The position as shown: the screen's own line, or the step-through he is stepping on the same board (a solution, a trap, a refutation):
+// then the screen's line up to where the demo starts (or the demo's own `from`) and the demo's moves up to its step.
+function anaNow() {
+  if (!ANAFN) return null; let a = null; try { a = ANAFN(); } catch (e) { a = null; } if (!a) return null;
+  const x = anaArgs(a), d = DEMO, now = board && board.fen && board.fen();
+  if (d && d.el.isConnected && now && anaPos(now) !== anaPos(x.end) && anaPos(now) === anaPos(d.steps[d.k])) {
+    const tail = d.played.slice(0, d.k);
+    if (d.from) return anaArgs({ start: d.from.start, moves: [...d.from.moves, ...tail], color: x.color });
+    const n = prefixTo(x.fen, x.moves, d.start);
+    return n >= 0 ? anaArgs({ start: x.fen, moves: [...x.moves.slice(0, n), ...tail], color: x.color }) : anaArgs({ start: d.start, moves: tail, color: x.color });
+  }
+  return x;
+}
+function anaPaint() { const b = view.querySelector('.topbar .ana'); if (b) { const off = !anaNow(); if (b.hidden !== off) b.hidden = off; } }
+function anaOpen() {
+  if (ANA || view.hidden) return; const a = anaNow(); if (!a) return;
+  const id = ++anaSeq, ov = document.createElement('main');
+  ov.id = 'anaview';
+  ANA = { id, ov, fn: ANAFN, y: window.scrollY, pace: PACE, tb: window.__tb, done: null };
+  if (PACE) PACE.t.touch(Date.now()); PACE = null; // the time away is not the session's: paused
+  view.hidden = true; view.after(ov);
+  try { history.pushState({ ana: id, d: (S.navDepth || 0) + 1 }, '', location.href); } catch (e) { /* not allowed here */ }
+  navSync();
+  window.scrollTo(0, 0);
+  ANA.done = anaBoard(ov, { start: a.fen, color: FLIPPED ? (a.color === 'w' ? 'b' : 'w') : a.color, moves: a.moves, ply: a.ply, back: here(), alive: () => !!ANA && ANA.id === id, own: true });
+  { const z = view.querySelector('.bsz span'), oz = ov.querySelector('.bsz span'); if (z && oz) oz.textContent = z.textContent; }
+  barPaint();
+  if (window.__ct) window.__ct.anaOpenAt = Date.now();
+}
+// the analysis board gone, the screen back (its pace timer goes on from now); -> the suspended state, or null
+function anaShut() {
+  const A = ANA; if (!A) return null; ANA = null;
+  try { if (A.done) A.done(); } catch (e) { /* already gone */ }
+  A.ov.remove(); view.hidden = false;
+  if (A.pace) { A.pace.t.last = Date.now(); PACE = A.pace; }
+  if (A.tb) window.__tb = A.tb;
+  return A;
+}
+function anaClose() { const A = anaShut(); if (!A) return; barPaint(); window.scrollTo(0, A.y); }
+
+/* ---- Flip the board (the top bar's, F), on every screen with a board ---- */
+// FLIPPED: the boards are turned from their screen's own orientation. It lasts while the screen is open: the next board of the same drill
+// session comes turned too (board.js flipHook); a new page (route) turns them back. The analysis board turns itself (#aflip, its own
+// orientation; a set-up position turns it back). ONFLIP: what a screen paints over its board by square (the review's badges), painted again.
+let FLIPPED = false;
+const ONFLIP = new Set();
+flipHook(() => FLIPPED);
+async function flipNow() {
+  const root = ANA ? ANA.ov : view, af = root.querySelector('#aflip');
+  if (af) { af.click(); return; }
+  if (!board || !board.el || !board.el.isConnected) return;
+  if (await board.flip()) { FLIPPED = !FLIPPED; for (const f of ONFLIP) { try { f(); } catch (e) { /* its screen is gone */ } } }
+}
+// the top bar's buttons: Analyze while the screen gives a position, Flip while a board is on screen
+function barPaint() {
+  anaPaint();
+  for (const root of [view, ANA && ANA.ov].filter(Boolean)) {
+    const b = root.querySelector('.topbar .flip'); if (!b) continue;
+    const off = !(root.querySelector('#aflip') || (root === view && board && board.el && board.el.isConnected && board.el.getClientRects().length));
+    if (b.hidden !== off) b.hidden = off;
+  }
+}
 
 
 /* ---------------- views ---------------- */
@@ -791,7 +942,7 @@ const PLAN_INFO = {
   play: { t: 'Play', g: 'play', why: 'Use it in a real game against the coach.' },
 };
 // where a weekly weak spot belongs: [block, kind of work, items per unit of its target]
-const MUST_AT = { miscount: ['calc', 'swap', 1], punish: ['games', 'pun', 1], missed: ['games', 'position', 1], hung: ['games', 'position', 1], ignored: ['games', 'position', 1], tactic: ['tactics', 'puzzle', 1], endgame: ['endgames', 'endgame', 1], slip: ['games', 'position', 3], fast: ['calc', 'calc', 1], clock: ['tactics', 'puzzle', 3], op: ['openings', 'card', 8], opspar: ['openings', 'spar', 3] };
+const MUST_AT = { miscount: ['calc', 'swap', 1], punish: ['games', 'pun', 1], missed: ['games', 'position', 1], hung: ['games', 'position', 1], ignored: ['calc', 'thr', 1], tactic: ['tactics', 'puzzle', 1], endgame: ['endgames', 'endgame', 1], slip: ['games', 'position', 3], fast: ['calc', 'calc', 1], clock: ['tactics', 'puzzle', 3], op: ['openings', 'card', 8], opspar: ['openings', 'spar', 3] };
 // Calculation drill A ("bc"): its due items are counted here, in the Calculation block (cheap: no position is rebuilt; a puzzle item counts by its id)
 const bcDueCount = () => dueItems('bc').filter(d => bcActive(d) && (isPzBc(d) || S.byId[d.gameId])).length;
 // one new drill A session a day (10 items: half safe ones from his games, half unsafe ones, mostly from Lichess puzzles, which never run out)
@@ -826,15 +977,15 @@ function vToday() {
   const sparSc = must.some(x => x.task.spar && focusDone(x) < x.task.target) ? null : sparPlanScope();
   const unrevGames = S.games.filter(g => !(unrev && g.id === unrev.id) && S.imported.has(g.id) && Date.now() - g.end * 1000 < 7 * DAY && !(S.reviews[g.id] && S.reviews[g.id].done))
     .sort((a, b) => (S.cls[a.id].score === 0 ? 0 : 1) - (S.cls[b.id].score === 0 ? 0 : 1));
-  const rq = refuteQueue(30).length, pd = dueItems('puz').length, punD = punDueCount(), punN = punNewCount();
+  const pd = dueItems('puz').length, punD = punDueCount(), punN = punNewCount(), thrQ = thrDay();
   const lsD = lessonDue(), lsPick = lsD[0] || lessonNext(), egD = egDue(), egPick = egD[0] || egNext();
   const queues = {
     openings: [...(hasRep() ? [{ id: 'cards', kind: 'card', n: oD, act: 'cards' }] : []), { id: 'sur', kind: 'card', n: sd, urgent: true, href: '#surprise' }, ...(sparSc ? [{ id: 'spar', kind: 'spar', n: 3, act: 'spar' }] : []), ...(hasRep() ? [{ id: 'new', kind: 'newmove', n: newT ? newLeft : 0, href: newT ? '#' + newT.route : '' }] : [])],
     // drill A comes first in the block every day (its due items, its lesson once, its 10 new items), then drill B, then the due calculation puzzles
-    calc: [{ id: 'bc', kind: 'bc', n: bcDueCount(), act: 'bc' }, { id: 'bclesson', kind: 'calc', n: bcLessonOpen() ? 1 : 0, href: '#lesson-bcheck' }, { id: 'bcnew', kind: 'bc', n: bcNewCount(), act: 'bcnew' }, { id: 'bforce', kind: 'bforce', n: bforceLeft(), act: 'bforce' }, { id: 'calc', kind: 'calc', n: dueItems('calc').length, act: 'calc' }, { id: 'swaplesson', kind: 'calc', n: swapLessonOpen() ? 1 : 0, href: '#lesson-swap' }, { id: 'swap', kind: 'swap', n: swapDueCount(), act: 'swap' }, { id: 'swapnew', kind: 'swap', n: swapNewCount(), act: 'swapnew' }, { id: 'calcnew', kind: 'calc', open: true, act: 'calc' }],
+    calc: [{ id: 'bc', kind: 'bc', n: bcDueCount(), act: 'bc' }, { id: 'bclesson', kind: 'calc', n: bcLessonOpen() ? 1 : 0, href: '#lesson-bcheck' }, { id: 'bcnew', kind: 'bc', n: bcNewCount(), act: 'bcnew' }, { id: 'thrlesson', kind: 'calc', n: thrLessonOpen() ? 1 : 0, href: '#lesson-histhreats' }, { id: 'thr', kind: 'thr', n: thrQ.due, act: 'thr' }, { id: 'thrnew', kind: 'thr', n: thrQ.new, act: 'thrnew' }, { id: 'bforce', kind: 'bforce', n: bforceLeft(), act: 'bforce' }, { id: 'calc', kind: 'calc', n: dueItems('calc').length, act: 'calc' }, { id: 'swaplesson', kind: 'calc', n: swapLessonOpen() ? 1 : 0, href: '#lesson-swap' }, { id: 'swap', kind: 'swap', n: swapDueCount(), act: 'swap' }, { id: 'swapnew', kind: 'swap', n: swapNewCount(), act: 'swapnew' }, { id: 'calcnew', kind: 'calc', open: true, act: 'calc' }],
     tactics: [{ id: 'missed', kind: 'missed', n: pd, act: 'rev' }, { id: 'weak', kind: 'puzzle', n: v && !must.some(m => m.key === v.k) ? Math.max(0, 20 - pz) : 0, act: 'vil' }, { id: 'rating', kind: 'puzzle', open: true, act: 'puz' }],
     games: [{ id: 'loss', kind: 'review', n: unrev ? 1 : 0, urgent: true, first: true, href: unrev ? `#game-${unrev.rid}` : '' }, { id: 'convlesson', kind: 'convlesson', n: convLessonOpen() ? 1 : 0, href: '#lesson-finish' }, { id: 'pun', kind: 'pun', n: punD, act: 'pun' }, { id: 'punnew', kind: 'pun', n: punN, act: 'punnew' }, { id: 'games', kind: 'review', n: unrevGames.length, href: unrevGames[0] ? `#game-${unrevGames[0].rid}` : '' },
-      { id: 'pos', kind: 'position', n: S.games.length ? dueP : 0, href: '#deck' }, { id: 'reply', kind: 'reply', n: rq, href: '#refute' }],
+      { id: 'pos', kind: 'position', n: S.games.length ? dueP : 0, href: '#deck' }],
     lesson: lsPick ? [{ id: 'lesson', kind: 'lesson', n: lsD.length || 1, href: `#lesson-${lsPick.id}` }] : [],
     endgames: egPick ? [{ id: 'eg', kind: 'endgame', n: egD.length || 1, href: `#eg-${egPick.id}` }] : [],
     play: [{ id: 'coach', kind: 'coach', open: true, act: 'play' }],
@@ -859,9 +1010,9 @@ function vToday() {
     if (b.id === 'games' && n('loss')) sub.push(chip(`Review your last loss <span data-notr>· ${esc(unrev.opp)}</span>`, 'urg'));
     for (const e of b.entries) if (e.must && e.planned > 0) sub.push(chip(esc(e.label), 'mustc'));
     if (b.id === 'openings') { if (n('cards')) sub.push(chip(`Move cards: ${n('cards')}`)); if (n('sur')) sub.push(chip(`Surprises: ${n('sur')}`)); if (n('spar')) sub.push(chip(`${esc(SPT.planChip)} <span>${esc(sparSc.name)}</span> ${esc(SPT.planLines(3))}`)); if (n('new')) sub.push(chip(`New moves: ${n('new')}`)); }
-    if (b.id === 'calc') { if (n('calc')) sub.push(chip(`Calculation due: ${n('calc')}`)); if (n('bc')) sub.push(chip(`Is it safe?: ${n('bc')}`)); if (n('bclesson')) sub.push(chip(T.lessonRow)); if (n('bcnew')) sub.push(chip(T.newRow(n('bcnew')))); if (n('bforce')) sub.push(chip(T.bRow(n('bforce')))); if (n('swaplesson')) sub.push(chip(ST.lessonRow)); if (n('swap')) sub.push(chip(ST.dueRow(n('swap')))); if (n('swapnew')) sub.push(chip(ST.newRow(n('swapnew')))); if (opn('calcnew')) sub.push(chip('Long puzzles')); }
+    if (b.id === 'calc') { if (n('calc')) sub.push(chip(`Calculation due: ${n('calc')}`)); if (n('bc')) sub.push(chip(`Is it safe?: ${n('bc')}`)); if (n('bclesson')) sub.push(chip(T.lessonRow)); if (n('bcnew')) sub.push(chip(T.newRow(n('bcnew')))); if (n('thrlesson')) sub.push(chip(TT.lessonRow)); if (n('thr')) sub.push(chip(TT.dueRow(n('thr')))); if (n('thrnew')) sub.push(chip(TT.newRow(n('thrnew')))); if (n('bforce')) sub.push(chip(T.bRow(n('bforce')))); if (n('swaplesson')) sub.push(chip(ST.lessonRow)); if (n('swap')) sub.push(chip(ST.dueRow(n('swap')))); if (n('swapnew')) sub.push(chip(ST.newRow(n('swapnew')))); if (opn('calcnew')) sub.push(chip('Long puzzles')); }
     if (b.id === 'tactics') { if (n('missed')) sub.push(chip(`Missed puzzles: ${n('missed')}`)); else if (!pd && (dl.missedRev || 0) > 0) sub.push(chip('Missed puzzles: done')); if (n('weak')) sub.push(chip(`Weak-spot puzzles: ${n('weak')}`)); if (opn('rating')) sub.push(chip('Puzzles at your level')); }
-    if (b.id === 'games') { if (n('convlesson')) sub.push(chip(CT.lessonRow)); if (n('pun')) sub.push(chip(CT.drillDdue(n('pun')))); if (n('punnew')) sub.push(chip(CT.drillDnew(n('punnew')))); if (n('games')) sub.push(chip(`Games to review: ${n('games')}`)); if (n('pos')) sub.push(chip(`Missed positions: ${n('pos')}`)); if (n('reply')) sub.push(chip(`Find his reply: ${n('reply')}`)); }
+    if (b.id === 'games') { if (n('convlesson')) sub.push(chip(CT.lessonRow)); if (n('pun')) sub.push(chip(CT.drillDdue(n('pun')))); if (n('punnew')) sub.push(chip(CT.drillDnew(n('punnew')))); if (n('games')) sub.push(chip(`Games to review: ${n('games')}`)); if (n('pos')) sub.push(chip(`Missed positions: ${n('pos')}`)); }
     if (b.id === 'lesson') sub.push(lsD.length ? chip(`Lessons due: ${Math.max(1, n('lesson'))}`) : chip(`New lesson: <span>${esc(lsPick.name)}</span>`));
     if (b.id === 'endgames') sub.push(egD.length ? chip(`Endgames due: ${Math.max(1, n('eg'))}`) : chip(`New endgame: <span>${esc(egPick.name)}</span>`));
     if (b.id === 'play' && opn('coach')) sub.push(chip('A game against the coach, exam mode'));
@@ -935,7 +1086,7 @@ function vToday() {
     const pref = S.meta.coachPrefs || {}, color = pref.color === 'w' || pref.color === 'b' ? pref.color : Math.random() < 0.5 ? 'w' : 'b';
     coachGame({ color, mode: 'exam', routine: pref.routine === 'on', clock: '900+10' });
   };
-  const bcPlanned = () => { const b = PLAN.blocks.find(x => x.id === 'calc'); return !!b && b.entries.some(x => ['bc', 'bclesson', 'bcnew', 'bforce', 'swaplesson', 'swap', 'swapnew'].includes(x.id) && x.planned > 0); };
+  const bcPlanned = () => { const b = PLAN.blocks.find(x => x.id === 'calc'); return !!b && b.entries.some(x => ['bc', 'bclesson', 'bcnew', 'thrlesson', 'thr', 'thrnew', 'bforce', 'swaplesson', 'swap', 'swapnew'].includes(x.id) && x.planned > 0); };
   const startAct = e => {
     if (e.href) return go(e.href.slice(1));
     const a = e.act;
@@ -948,6 +1099,8 @@ function vToday() {
     if (a === 'calc') return calcSession(5, null, e.id === 'calc' && bcPlanned());  // due calc items first (only those, when drill A comes after them)
     if (a === 'bc') return go('bcdrill-due');
     if (a === 'bcnew') return go('bcdrill-new');
+    if (a === 'thr') return go('thrdrill-due');
+    if (a === 'thrnew') return go('thrdrill-new');
     if (a === 'bforce') return go('bforce-' + Math.max(1, Math.min(BFORCE_DAY, e.planned || e.n || 1)));
     if (a === 'swap') return go('swapdrill-due');
     if (a === 'swapnew') return go('swapdrill-new');
@@ -1154,7 +1307,7 @@ function vGame(rid, plyArg) {
     mode = 'sum'; lineOn = false; retry = null; fix = null;
     if (rvRO) { rvRO.disconnect(); rvRO = null; }
     if (board) { board.destroy(); board = null; }
-    const ct = labelCounts(g, { labels: LB }), ac = accuracy(g, { labels: LB }), open = openingName(g, S.openings);
+    const ct = labelCounts(g, { labels: LB }), ac = accuracy(g, { labels: LB }), open = openingName(g, S.openings), om = keyMovesFound(g, LB);
     const accN = x => x == null ? '–' : x.toFixed(1);
     const blLine = c0 => { const n = nBl(g), b = c0.blunder, m = LB.filter(e => e.color === me && e.label === 'miss' && e.loss >= 20).length; return !n ? 'No blunders.' : n === b ? `Blunders: ${n}.` : RT.blSplit(n, b, m); };
     // key moments: the 3 biggest drops first, then the rest in move order; a Miss in a game already lost is left out (and counted in a note)
@@ -1174,9 +1327,10 @@ function vGame(rid, plyArg) {
       <section id="rv-summary" class="rvsum">
         <p class="rvopen">${open ? `<span data-notr>${esc(open)}</span>` : ''}${g.url ? ` <a href="${esc(g.url)}" target="_blank" rel="noopener">${esc(RT.chesscom)}</a>` : ''}</p>
         ${priceHtml()}
-        <details class="rvfold" id="rv-fold"><summary><span>${esc(RT.accuracy)}</span> <b>${accN(ac.me)}</b> · <span>${esc(RT.foldBl(nBl(g)))}</span>${ct.mistake ? ` · <span>${esc(RT.foldMi(ct.mistake))}</span>` : ''} <span class="rvfm"><span>${esc(RT.more)}</span> <span class="rvfa" aria-hidden="true">▾</span></span></summary>
+        <details class="rvfold" id="rv-fold"><summary><span>${esc(RT.accuracy)}</span> <b>${accN(ac.me)}</b>${om.of ? ` · <span id="rv-onlyf">${esc(RT.onlyMoves(om.found, om.of))}</span>` : ''} · <span>${esc(RT.foldBl(nBl(g)))}</span>${ct.mistake ? ` · <span>${esc(RT.foldMi(ct.mistake))}</span>` : ''} <span class="rvfm"><span>${esc(RT.more)}</span> <span class="rvfa" aria-hidden="true">▾</span></span></summary>
         <div class="rvacc"><div><b data-count="acc-me-${g.id}">${accN(ac.me)}</b><small>${esc(RT.you)}</small></div><div><b data-count="acc-opp-${g.id}">${accN(ac.opp)}</b><small>${esc(RT.him)}</small></div></div>
-        <p class="note rvaccn"><span>${esc(RT.accuracy)}</span>. <span>${esc(RT.accuracyHelp)}</span></p>
+        <p class="rvaccq"><button type="button" class="rvq" id="rv-q" aria-expanded="false" aria-controls="rv-qn" aria-label="${esc(trNow(RT.accQ))}">?</button></p>
+        <p class="note rvaccn" id="rv-qn" hidden><span>${esc(RT.accuracyHelp)}</span></p>
         <table id="rv-table" class="rvtab"><thead><tr><th></th><th>${esc(RT.you)}</th><th>${esc(RT.him)}</th></tr></thead><tbody>${TABLE.map(l => `<tr><td><span class="rvl">${lbIcon(l)} <span>${esc(LABEL_EN[l])}</span></span></td><td>${cell(l, 'me')}</td><td>${cell(l, 'opp')}</td></tr>`).join('')}</tbody></table>
         <p class="soft" id="rv-bl">${blLine(ct)}</p></details>
         <div id="rv-graph" class="rvgraph" role="img" aria-label="White's winning chances"></div><p class="note">${esc(RT.graphHint)}</p>
@@ -1190,6 +1344,7 @@ function vGame(rid, plyArg) {
       <div class="actions">${fixOn ? `<button type="button" id="rv-fix">${esc(RT.fixMine(nFix))}</button><button type="button" class="alt" id="rv-start">${esc(RT.startReview)}</button>`
         : `<button type="button" id="rv-start">${esc(RT.startReview)}</button>${first ? `<button type="button" class="alt" id="rv-mine">${esc(RT.yourMistakes)}</button>` : ''}`}</div>`;
     setDeep(deepMsg); paintGraph(); hookGraph();
+    $('#rv-q').onclick = () => { const n = $('#rv-qn'), b = $('#rv-q'); n.hidden = !n.hidden; b.setAttribute('aria-expanded', String(!n.hidden)); };
     $('#rv-start').onclick = () => renderStep(1);
     if ($('#rv-fix')) $('#rv-fix').onclick = startFix;
     if ($('#rv-mine')) $('#rv-mine').onclick = () => renderStep(first.ply + 1);
@@ -1251,7 +1406,12 @@ function vGame(rid, plyArg) {
         // the story of a refutation ("Here is what happens: ...") is one line of the coach: a paragraph of short sentences
         const ls = []; x.lines.forEach((l, i) => { if (/not counted against you/.test(l)) return; if (x.storyAt != null && i >= x.storyAt && i < x.storyAt + x.storyLen) { if (i === x.storyAt) ls.push(x.lines.slice(i, i + x.storyLen)); } else ls.push(l); });
         const named = ls.slice(0, 2).some(l => bestSan && [].concat(l).some(t => t.includes(bestSan)));
-        const all = x.swap ? [x.headline, ...ls] : bestSan && differs && !named ? [RT.bestWas(bestSan), ...ls] : ls;
+        let all = x.swap ? [x.headline, ...ls] : bestSan && differs && !named ? [RT.bestWas(bestSan), ...ls] : ls;
+        // His threats: a threat was on the board and his move lost to it (it opens the coach); or his last move set the refutation up
+        const thr0 = g2 === g && e.thr === 'missed' ? threatAt(g, e.ply) : null;
+        if (thr0) all = [TT.revMissed(uciToSan(thr0.nm, thr0.move)), ...all];
+        d.thr = !!thr0;
+        d.prep = g2 === g && e.prep && !thr0 && p > 0 && g.ev[p + 1] && g.ev[p + 1].l.length && g.ev[p + 1].l[0].pv[0] ? TT.revPrep(g.san[p - 1], uciToSan(fens[p + 1], g.ev[p + 1].l[0].pv[0])) : null;
         d.lines = all.slice(0, 3); d.more = all.slice(3); d.swap = !!x.swap; d.pun = !!x.punD;
         const bcIt = g2 === g ? blunderItem(g, e) : null;
         // G11: the explanation above already tells what he wins (from its own line): the blunder check adds only how it finds the reply, never a second amount
@@ -1279,8 +1439,9 @@ function vGame(rid, plyArg) {
     if (cur === 0) { el.className = 'helpbox rvcoach'; el.innerHTML = `<p>${esc(RT.stepIntro)}</p>`; return; }
     const p = cur - 1, L = LB[p], d = coachData(p), e = evOf();
     el.className = `helpbox rvcoach ${d.warn ? 'warn' : ''}`;
-    el.innerHTML = `<div class="rvhead">${L.label ? lbIcon(L.label, '', p) : ''}<b>${esc(d.head)}</b><span class="evn rvevn">${esc(e ? e.text : '')}</span></div>${d.lines.map(rvLine).join('')}${d.more.length ? (moreOpen ? d.more.map(rvLine).join('') : `<p><button type="button" class="alt" id="rv-more">${esc(RT.more)}</button></p>`) : ''}${d.swap ? `<p><button type="button" class="alt" id="swapprac">${esc(ST.practise)}</button></p>` : ''}${d.pun ? `<p><button type="button" class="alt" id="punprac">${esc(CT.practise)}</button></p>` : ''}${d.bc && d.bc.length ? `<p class="bcfinds">${d.bc.map(t => `<span>${esc(t)}</span>`).join(' ')}</p>` : ''}`;
+    el.innerHTML = `<div class="rvhead">${L.label ? lbIcon(L.label, '', p) : ''}<b>${esc(d.head)}</b><span class="evn rvevn">${esc(e ? e.text : '')}</span></div>${d.lines.map(rvLine).join('')}${d.more.length ? (moreOpen ? d.more.map(rvLine).join('') : `<p><button type="button" class="alt" id="rv-more">${esc(RT.more)}</button></p>`) : ''}${d.swap ? `<p><button type="button" class="alt" id="swapprac">${esc(ST.practise)}</button></p>` : ''}${d.pun ? `<p><button type="button" class="alt" id="punprac">${esc(CT.practise)}</button></p>` : ''}${d.bc && d.bc.length ? `<p class="bcfinds">${d.bc.map(t => `<span>${esc(t)}</span>`).join(' ')}</p>` : ''}${d.prep ? `<p class="thrprep">${esc(d.prep)}</p>` : ''}${d.thr ? `<p class="thrfinds">${esc(TT.revFinds)}</p><p><button type="button" class="alt" id="thrprac">${esc(TT.practise)}</button></p>` : ''}`;
     if ($('#rv-more')) $('#rv-more').onclick = () => { moreOpen = true; renderCoach(); };
+    if ($('#thrprac')) $('#thrprac').onclick = () => go('thrdrill-fz');
     if ($('#swapprac')) $('#swapprac').onclick = () => { S.gamePly = { rid, ply: cur }; go('swapdrill'); };
     if ($('#punprac')) $('#punprac').onclick = () => { S.gamePly = { rid, ply: cur }; go('pundrill'); };
   }
@@ -1349,7 +1510,10 @@ function vGame(rid, plyArg) {
     const at0 = fix ? fix.list[fix.k] : cur; // Fix my mistakes opens on the position before his move
     board = new Board($('#b'), { fen: fens[at0], orientation: me, onMove: uci => retryMove(uci) });
     const bd = $('#b'), layer = document.createElement('div'); layer.className = 'rvlayer'; bd.appendChild(layer);
-    rvRO = new ResizeObserver(() => paintLayer()); rvRO.observe(bd);
+    rvRO = new ResizeObserver(() => paintLayer()); rvRO.observe(bd); ONFLIP.add(paintLayer);
+    // the eval bars turn with the board: White's part at White's side (rvflip: Black at the bottom), as on chess.com
+    const evSide = () => { const w = $('.rvwrap'); if (w && board) w.classList.toggle('rvflip', board.orient === 'b'); };
+    evSide(); ONFLIP.add(evSide);
     setDeep(deepMsg); paintGraph(); hookGraph();
     $('#first').onclick = () => showPos(0); $('#prev').onclick = () => showPos(cur - 1); $('#nextm').onclick = () => showPos(cur + 1); $('#last').onclick = () => showPos(N);
     $('#mv').onclick = e => { const b = e.target.closest('button'); if (b) showPos(+b.dataset.i); };
@@ -1475,7 +1639,7 @@ function vGame(rid, plyArg) {
     const layer = $('#b .rvlayer'); if (layer) layer.innerHTML = '';
     if (board.inputOn) board.disable();
     window.scrollTo({ top: 0, behavior: 'smooth' });
-    playOut({ startFen: fens[at], color: me, lastUci: at > 0 ? g.uci[at - 1] : null, title: 'Your game, played on from here', onExit: () => { if (sid === SID) renderStep(at); } });
+    playOut({ startFen: fens[at], color: me, lastUci: at > 0 ? g.uci[at - 1] : null, from: { start: g.startFen || ANA_START, moves: g.uci.slice(0, at) }, title: 'Your game, played on from here', onExit: () => { if (sid === SID) renderStep(at); } });
   }
 
   // Home and End (the arrow keys are the app's: they press the buttons under the board)
@@ -1493,8 +1657,31 @@ function vGame(rid, plyArg) {
     relabel();
     if (resume != null) renderStep(resume); else renderSummary();
   });
+  // a Brilliant or Great that waits on the quick search (js/review.js QUICK_DEPTH): searched now, after the deeper check (it may change the
+  // lines). Until it answers the move shows as Best; when a label changes, the screen is drawn again in place (the fold, the note and the
+  // scroll kept), and the game is saved with its new counts at the same moment.
+  const quickNeeded = () => quickPlies(labelGame(g)).length > 0;
+  const quickNow = () => {
+    if (!quickNeeded()) return;
+    const before = compactLabels(LB);
+    quickCheck(g, { stale: () => sid !== SID }).then(r => {
+      if (!r || !r.k) return;
+      setLabels(g); store.put('games', id, gameDoc(g)).catch(() => {});
+      if (sid !== SID || mode === 'load') return;
+      relabel(); if (compactLabels(LB) === before) return;
+      if (mode === 'sum') summaryInPlace(); else if (mode === 'step' && !retry && !lineOn) decorate();
+    });
+  };
+  function summaryInPlace() {
+    const f = $('#rv-fold'), n = $('#rv-qn'), keep = { open: !!(f && f.open), note: !!(n && !n.hidden), y: window.scrollY };
+    renderSummary();
+    if (keep.open && $('#rv-fold')) $('#rv-fold').open = true;
+    if (keep.note && $('#rv-qn')) { $('#rv-qn').hidden = false; $('#rv-q').setAttribute('aria-expanded', 'true'); }
+    window.scrollTo(0, keep.y);
+  }
   // games analyzed before the deeper check: check their key moments now, while you look
-  if (recheckPlies(g).length || fens.some((f, i) => g.ev[i] && !g.ev[i].tb && TB.pieces(f) <= 7)) {
+  if (!(recheckPlies(g).length || fens.some((f, i) => g.ev[i] && !g.ev[i].tb && TB.pieces(f) <= 7))) quickNow();
+  else {
     deepPend = new Set(recheckPlies(g));
     const unhold = () => { if (!deepPend) return; deepPend = null; if (sid === SID && mode === 'step' && !retry && !lineOn) renderCoach(); }; // the check stopped: say what the quick evals say
     engine.start().then(() => deepCheck(g, (k, n) => setDeep(n ? `Double-checking the key moments deeper (${k} of ${n})…` : 'Checking the endgame with the tablebase…'), sid)).then(n => {
@@ -1502,11 +1689,13 @@ function vGame(rid, plyArg) {
       deepPend = null;
       const before = c.events.map(e => e.ply + e.sev).join();
       c = S.cls[id] = classifyGame(g);
-      S.labels[id] = labelCounts(g); store.put('games', id, gameDoc(g)).catch(() => {});
+      setLabels(g); store.put('games', id, gameDoc(g)).catch(() => {}); // (setLabels: a move that now waits on the quick search marks the game, g.qp)
+      if (g.thr && before !== c.events.map(e => e.ply + e.sev).join()) { delete g.thr.k; delete g.thr.done; if (thrAuto()) thrCatchUp(); } // new key moments: their threats are searched too
       setDeep(before === c.events.map(e => e.ply + e.sev).join() ? 'Double-checked deeper: the key moments hold.' : 'Double-checked deeper: the key moments were corrected.');
       if (mode === 'load') return;
       relabel(); checkDone(); // the labels may have changed: reviewed is checked against the new ones
       if (mode === 'sum') renderSummary(); else if (mode === 'step' && !retry && !lineOn) decorate();
+      quickNow();
     }).catch(() => { setDeep(''); unhold(); });
   }
 }
@@ -1652,15 +1841,17 @@ function fixScreen(g, e, fens, { mode, onDone, onGraded, head = '' }) {
 
 
 /* ---- step through a line on the board: green arrows for your moves, red for his ---- */
-function boardDemo(el, { start, moves, me, firstLast = null, notes = null, marks = null }) {
+// from: { start, moves } leading to start (the line from move 1, for "Analyze from here"), when the screen's own line does not
+function boardDemo(el, { start, moves, me, firstLast = null, notes = null, marks = null, from = null }) {
   const steps = [start], played = [];
   const c = new Chess(start);
   for (const u of moves) { try { c.move({ from: u.slice(0, 2), to: u.slice(2, 4), promotion: u[4] || 'q' }); steps.push(c.fen()); played.push(u); } catch (err) { break; } }
   const sans = pvToSan(start, played, played.length);
   el.innerHTML = `<div class="demo"><button type="button" class="dp" aria-label="Back">◀</button><span class="di"></span><button type="button" class="dn" aria-label="Forward">▶</button></div><p class="soft dt"></p>`;
   let k = 0;
+  const d = { el, start, steps, played, k: 0, from };
   const draw = async n => {
-    k = Math.max(0, Math.min(steps.length - 1, n));
+    k = Math.max(0, Math.min(steps.length - 1, n)); d.k = k; DEMO = d; // the last demo stepped is what the board shows (Analyze from here)
     await board.set(steps[k], true);
     board.lastMove(k === 0 ? firstLast : played[k - 1]);
     for (const sq of marks || []) board.mark(sq, 'zone');
@@ -1704,7 +1895,8 @@ function pickReply(res, fen, lvKey = level()) {
 // on to the end of the game: mate, a draw, or 3 searches in a row at 97% or more or at 3% or less. The record holds every ply:
 // { color, startPly, plies: [{ fen, fenAfter, uci, san, ev, evNext }] } (ev: the search before the move, evNext after it, null = game over).
 // countText(k, max) fills the move counter (k = the move he is about to play).
-function playOut({ startFen, color, lastUci = null, title = 'Play it out', onExit, goal = null, strength = null, exitLabel = 'Done', exam = false, maxMoves = Infinity, onDone = null, countText = null }) {
+// from: { start, moves } leading to startFen (the game from move 1, for "Analyze from here"; else the analysis starts at startFen)
+function playOut({ startFen, color, lastUci = null, title = 'Play it out', onExit, goal = null, strength = null, exitLabel = 'Done', exam = false, maxMoves = Infinity, onDone = null, countText = null, from = null }) {
   const lvk = () => strength || level();
   const f0 = startFen.split(' '), rec = { color, startPly: (Math.max(1, parseInt(f0[5], 10) || 1) - 1) * 2 + (f0[1] === 'b' ? 1 : 0), plies: [] };
   let examDone = false, streak = 0, unlimited = false;
@@ -1722,6 +1914,14 @@ function playOut({ startFen, color, lastUci = null, title = 'Play it out', onExi
   const hist = [{ fen: startFen, uci: lastUci }];
   let busy = false, mine = null, tries = 0, helped = false, ended = false, lastPair = null, explainOnReturn = null, hold = null;
   const goal0 = goal;
+  // Analyze from here: the moves so far, and his move while it is on the board but not played yet (checked, or explained after a mistake)
+  let shownTry = null;
+  const anaReg = () => anaHere(() => {
+    const ms = hist.slice(1).map(h => h.uci), top = hist[hist.length - 1].fen, t = shownTry ? anaArgs({ start: top, moves: [shownTry] }) : null;
+    if (t && t.ply && myBoard && anaPos(t.end) === anaPos(myBoard.fen())) ms.push(shownTry);
+    return { start: from ? from.start : startFen, moves: [...(from ? from.moves : []), ...ms], color };
+  });
+  anaReg();
   $('#prompt').textContent = title;
   if (exam) $('#exp').innerHTML = '<div id="help"></div><p class="soft" id="pocount"></p><p class="soft" id="pmoves"></p>';
   else $('#exp').innerHTML = `<div id="help"></div>
@@ -1836,6 +2036,7 @@ function playOut({ startFen, color, lastUci = null, title = 'Play it out', onExi
   };
   const engineMove = async (res, fen) => {
     if (gone() || !res.l.length) return;
+    await anaIdle(); if (gone()) return; // his reply waits while the analysis board is open
     let u = lvk() === 'club' ? sparReply(fen, res) : pickReply(res, fen, lvk());
     { const fx = window.__ct && window.__ct.fixedReply; if (Array.isArray(fx) && fx.length) { const c = fx.shift(); if (new Chess(fen).moves({ verbose: true }).some(m => m.from + m.to + (m.promotion || '') === c)) u = c; } } // dev only: a seeded reply for the e2e
     const mv = await board.play(u); moveSound(mv);
@@ -1845,6 +2046,7 @@ function playOut({ startFen, color, lastUci = null, title = 'Play it out', onExi
   };
   board.onMove = async (uci, san, mv) => {
     if (busy || !mine || ended) return;
+    shownTry = uci;
     busy = true; board.disable(); moveSound(mv); delete document.body.dataset.poReady;
     const before = hist[hist.length - 1].fen, after = board.fen();
     if (over(after)) { hist.push({ fen: after, uci }); movesText(); busy = false; if (exam) { rec.plies.push({ fen: before, fenAfter: after, uci, san, ev: mine, evNext: null }); examEnd('over'); } return; }
@@ -1965,7 +2167,7 @@ function playOut({ startFen, color, lastUci = null, title = 'Play it out', onExi
     busy = false;
   };
   const resume = async () => {
-    $('#help').innerHTML = ''; say(''); ended = false;
+    $('#help').innerHTML = ''; say(''); ended = false; anaReg(); // (after Keep playing too: the verdict had its own)
     const top = hist[hist.length - 1];
     if (new Chess(top.fen).isGameOver()) { await board.set(top.fen, false); board.lastMove(top.uci); movesText(); over(top.fen); board.disable(); return; }
     if (new Chess(top.fen).turn() !== color) {
@@ -2022,6 +2224,8 @@ function trainGroups() {
       // a lesson row says it is the lesson: "Count the swap" is also the name of its drill (UX review 2026-12-17)
       { href: '#lesson-bcheck', icon: 'book', t: T.lessonRow, sub: T.lessonSub, right: lessonItem(LESSONS.find(L => L.id === 'bcheck') || {}) ? '' : 'New' },
       S.games.length && { href: '#bcdrill', icon: 'shield', t: T.drillA, sub: T.drillAsub, right: bcDueN ? `${bcDueN} due` : `${drillState().rating}` },
+      { href: '#lesson-histhreats', icon: 'book', t: TT.lessonRow, sub: TT.lessonIdea, right: lessonItem(LESSONS.find(L => L.id === 'histhreats') || {}) ? '' : 'New' },
+      S.games.length && { href: '#thrdrill', icon: 'eye', t: TT.drill, sub: TT.sub, right: thrDueCount() ? `${thrDueCount()} due` : `${thrState().rating}` },
       { href: '#lesson-swap', icon: 'book', t: ST.lessonRow, sub: ST.lessonSub, right: lessonItem(LESSONS.find(L => L.id === 'swap') || {}) ? '' : 'New' },
       S.games.length && { href: '#swapdrill', icon: 'layers', t: ST.drillC, sub: ST.drillCsub, right: swapDueCount() ? `${swapDueCount()} due` : `${swapState().rating}` },
       { href: '#bforce', icon: 'search', t: T.drillB, sub: T.drillBsub },
@@ -2236,7 +2440,7 @@ function vBoss() {
     <p class="note">You were here with ${e.wb}% winning chances and the game slipped away. Checkmate him or reach +6 to win. Below 60% the boss escapes.</p><div class="row" id="actions"></div></section>`;
   board = new Board($('#b'), { fen: fens[e.ply], orientation: g.color });
   playOut({
-    startFen: fens[e.ply], color: g.color, lastUci: e.ply > 0 ? g.uci[e.ply - 1] : null, title: 'Your move: convert it',
+    startFen: fens[e.ply], color: g.color, lastUci: e.ply > 0 ? g.uci[e.ply - 1] : null, from: { start: g.startFen || ANA_START, moves: g.uci.slice(0, e.ply) }, title: 'Your move: convert it',
     onExit: () => go('today'),
     goal: { boss: true, onEnd: async won => {
       dl.bossDone = true;
@@ -2568,8 +2772,10 @@ function vCaroLine(...parts) {
     <div class="actions"><button type="button" class="alt" id="sparit">${esc(SPT.sparIt)}</button><button type="button" class="alt" id="rev">${it ? 'Review it' : 'Learn it'}</button><button type="button" id="play">Play on from here</button></div>`;
   board = new Board($('#b'), { fen: end.fen, orientation: T.side });
   board.lastMove(end.u[end.u.length - 1]);
+  let shownU = end.u; // the moves from move 1 to the position on the board (the trap's steps: boardDemo's from)
+  anaHere(() => ({ moves: shownU, color: T.side }));
   for (const b of view.querySelectorAll('[data-w]')) b.onclick = async () => {
-    const o = wrong[+b.dataset.w];
+    const o = wrong[+b.dataset.w]; shownU = end.u.slice(0, qk);
     await board.set(qfen, false); if (qk > 0) board.lastMove(sanLine(moves.slice(0, qk).join(' ')).u[qk - 1]);
     try { const m = new Chess(qfen).move(o.san); board.arrow(m.from + m.to, 'bad'); } catch (e) { /* not a move */ }
     $('#wwhy').innerHTML = `<div class="helpbox warn"><p><b>${qk > 0 ? `After ${esc(label(qk - 1))}: ` : ''}${esc(o.t)}?</b></p><p>${esc(o.why)}</p><p>The right move is ${esc(Q.before)}.</p></div>`;
@@ -2577,8 +2783,8 @@ function vCaroLine(...parts) {
   };
   if (trap) {
     const st = sanLine(trap.start), tm = sanLine(trap.moves, new Chess(st.fen));
-    boardDemo($('#trap'), { start: st.fen, moves: tm.u, me: T.side, firstLast: st.u[st.u.length - 1] });
-    $('#trap').addEventListener('click', () => window.scrollTo({ top: 0, behavior: 'smooth' }));
+    boardDemo($('#trap'), { start: st.fen, moves: tm.u, me: T.side, firstLast: st.u[st.u.length - 1], from: { start: ANA_START, moves: st.u } });
+    // (◀ ▶ keep the page where it is: the board above is sticky, so it is in view; a jump to the top on each tap was Or's complaint, 2026-12-18)
   }
   $('#rev').onclick = () => (it ? reviewMoves({ only: new Set([P0.id]), nothing: 'Nothing from this line is due.' }) : startLearn(P0));
   $('#sparit').onclick = () => (it ? go(`spar-${T.key}-p-${P0.id}`) : learnThenSpar(T, P0));
@@ -2588,7 +2794,7 @@ function vCaroLine(...parts) {
       <div class="boardwrap"><div class="board" id="b"></div></div>
       <section class="panel"><p class="prompt" id="prompt"></p><p class="msg" id="msg"></p><div id="exp" class="explain"></div><p class="note"><b>The plan:</b> ${esc(P.plan.text)}</p><div class="row" id="actions"></div></section>`;
     board = new Board($('#b'), { fen: end.fen, orientation: T.side });
-    playOut({ startFen: end.fen, color: T.side, lastUci: end.u[end.u.length - 1], title: 'The line is over: now play the middlegame.', onExit: () => go(T.line + '-' + P.id) });
+    playOut({ startFen: end.fen, color: T.side, lastUci: end.u[end.u.length - 1], from: { start: ANA_START, moves: end.u }, title: 'The line is over: now play the middlegame.', onExit: () => go(T.line + '-' + P.id) });
   };
 }
 const egDaysLike = due => { const days = CD.daysBetween(localDate(), due); return days <= 0 ? 'due now' : days === 1 ? 'tomorrow' : `in ${days} days`; };
@@ -2730,7 +2936,7 @@ function lineBrowser({ board, fenAt, ucis, heLabel, getK, repaint }) {
       await api.live();
     },
     // the line's own flow waits here while a position is being viewed
-    async idle() { while ((at != null || pend > 0) && alive()) await sleep(80); },
+    async idle() { while ((at != null || pend > 0 || ANA) && alive()) await sleep(80); }, // (and while the analysis board is open over it)
   };
   lm.addEventListener('click', e => { const sp = e.target.closest('span[data-n]'); if (sp && +sp.dataset.n < getK()) api.go(+sp.dataset.n + 1); });
   lm.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { const sp = e.target.closest('span[data-n]'); if (sp && +sp.dataset.n < getK()) { e.preventDefault(); api.go(+sp.dataset.n + 1); } } });
@@ -2772,6 +2978,8 @@ function pieceRun(run, sess, done) {
   board = new Board($('#b'), { fen: fenAt(k), orientation: T.side, onMove: (uci, san) => onMove(uci, san) });
   if (k > 0) board.lastMove(ucis[k - 1]);
   const br = lineBrowser({ board, fenAt, ucis, heLabel, getK: () => k, repaint: () => paint() });
+  anaHere(() => ({ moves: lineShown({ ucis, k, at: br.at() }), color: T.side })); // the line from move 1 up to the card (or the browsed move)
+  if (window.__ct) window.__ct.run = { k: () => k, tries: () => tries, slipped: () => slipped, sess, id: () => asks.get(k), tree: T.key };
   view.querySelector('.topbar').classList.toggle('redo', sess.redo);
   const paint = () => {
     for (const sp of $('#lm').querySelectorAll('span')) {
@@ -2882,7 +3090,7 @@ function piece(P0, mode, done) {
   // from memory, only the new moves are played by you: the known start plays itself, from two of your moves before the first new one
   let newFirst = P.from; while (newFirst < moves.length && newFirst % 2 !== mine) newFirst++;
   const memStart = Math.max(0, newFirst - 4);
-  let round = 'guided', k = 0, errors = 0, quizDone = false, quizOn = false;
+  let round = 'guided', k = 0, errors = 0, quizDone = false, quizOn = false, asking = false; // asking: a question is open (no analysis meanwhile)
   // after any slip, the new moves have to be played clean twice in a row
   let slipped = false, streak = 0;
   const NEED = 2;
@@ -2894,6 +3102,8 @@ function piece(P0, mode, done) {
   board = new Board($('#b'), { fen: fenAt(0), orientation: T.side, onMove: uci => onMove(uci) });
   const startAt = () => (round === 'guided' ? 0 : memStart);
   const br = lineBrowser({ board, fenAt, ucis, heLabel, getK: () => k, repaint: () => paint() });
+  anaHere(() => (asking ? null : { moves: lineShown({ ucis, k, at: br.at() }), color: T.side }));
+  if (window.__ct) window.__ct.line = { k: () => k, errors: () => errors, round: () => round, streak: () => streak, id: P0.id, tree: T.key };
   const toStart = async () => { k = round === 'guided' ? 0 : memStart; await board.set(fenAt(k), false); if (k > 0) board.lastMove(ucis[k - 1]); };
   const phase = () => {
     $('#phase').textContent = round === 'guided' ? 'Step 1 of 3: learn it. Each move comes with its reason.'
@@ -2956,7 +3166,7 @@ function piece(P0, mode, done) {
   }
   // the question before a move; `hide`: the line's name and the next move stay hidden until it is answered
   function quiz(Q, then, hide = false) {
-    board.disable();
+    board.disable(); asking = true;
     const title = view.querySelector('.topbar .tt b');
     if (hide) { quizOn = true; if (title) title.textContent = 'A new line'; paint(); }
     const fen = fenAt(k);
@@ -2971,7 +3181,7 @@ function piece(P0, mode, done) {
       const i = +b.dataset.i, o = opts[i];
       show(i);
       if (o.ok) {
-        sfx.good(); b.style.borderColor = 'var(--ok)';
+        sfx.good(); b.style.borderColor = 'var(--ok)'; asking = false;
         for (const x of $('#qopts').querySelectorAll('button')) x.disabled = true;
         $('#qwhy').innerHTML = `<p class="ok"><b>${esc(o.why || 'Right.')}</b></p><div class="row"><button type="button" id="qnext">Continue</button></div>`;
         $('#qnext').onclick = () => { board.clearArrows && board.clearArrows(); board.clearMarks && board.clearMarks('hint'); if (hide) { quizOn = false; if (title) title.textContent = P.name; paint(); } then(); };
@@ -3086,8 +3296,7 @@ function refuteSession(list, i, right) {
     let res = await best; if (sid !== SID) return;
     if (!res || !res.l || !res.l.length) res = stored;
     const line = res.l[0], pv = line.pv.slice(0, 5);
-    const item = S.deck[id] || { id, kind: 'ref', gameId: g.id, ply: e.ply, due: localDate(), step: -1, reps: 0, lapses: 0 };
-    S.deck[id] = item; grade(item, ok);
+    void id; // free practice since His threats (docs/specs/2026-12-18-his-threats.md): no deck item, its moments belong to the other drills
     daily().ref = (daily().ref || 0) + 1; saveMeta();
     if (ok) { right++; sfx.good(); addXP(6, 'found his reply'); } else sfx.bad();
     const bestSan = uciToSan(fen, line.pv[0]);
@@ -3313,7 +3522,9 @@ function surStep(list, i, right) {
   board.lastMove(item.lastUci);
   $('#prompt').innerHTML = `<span data-notr>${esc(item.opp)}</span> played ${esc(item.his)}. Your lines expect ${esc(item.book)}. Find the best answer.`; // the name apart, so one Hebrew sentence fits every opponent
   $('#msg').className = 'msg'; $('#msg').textContent = 'Think about the center, development and his threats first.';
-  let tries = 0, done = false, best = null;
+  let tries = 0, done = false, best = null, shownUci = null;
+  const gline = () => gameLineTo(S.byId[item.gameId], item.fen);
+  anaHere(() => (done ? { start: gline().start, moves: [...gline().moves, ...(shownUci ? [shownUci] : [])], color: me } : null)); // not while the question is open
   surBest(item).then(b => {
     if (sid !== SID) return;
     // an old item whose move was in fact fine: done without asking
@@ -3327,7 +3538,7 @@ function surStep(list, i, right) {
   $('#act').innerHTML = '<button type="button" class="alt" id="show">Show the answer</button>';
   $('#show').onclick = () => { if (best && !done) finish(false, null); };
   const finish = async (ok, uci) => {
-    done = true; board.disable(); grade(item, ok && tries === 0);
+    done = true; shownUci = ok ? uci : null; board.disable(); grade(item, ok && tries === 0);
     if (ok && tries === 0) { right++; addXP(8, 'opening answer'); sfx.good(); }
     const b0 = best[0], bestSan = uciToSan(item.fen, b0.uci);
     const yours = uci ? uciToSan(item.fen, uci) : null;
@@ -3348,7 +3559,7 @@ function surStep(list, i, right) {
         <div class="boardwrap"><div class="board" id="b"></div></div>
         <section class="panel"><p class="prompt" id="prompt"></p><p class="msg" id="msg"></p><div id="exp" class="explain"></div><div class="row" id="actions"></div></section>`;
       board = new Board($('#b'), { fen: item.fen, orientation: me });
-      playOut({ startFen: item.fen, color: me, lastUci: item.lastUci, title: 'Play the position', exitLabel: 'Next surprise', onExit: () => surStep(list, i + 1, right) });
+      playOut({ startFen: item.fen, color: me, lastUci: item.lastUci, from: gline(), title: 'Play the position', exitLabel: 'Next surprise', onExit: () => surStep(list, i + 1, right) });
     };
     showBelowBoard($('#msg'));
   };
@@ -3451,10 +3662,10 @@ function weakSpots() {
   if (FORCED_SPOTS) return FORCED_SPOTS.map(f => { const [, tk, k] = f.key.split(':'), T = activeTrees().find(t => t.key === tk); return T ? opSpot(T, k, f.n || 12, f.sc ?? 0.42) : null; }).filter(Boolean);
   const gs = S.games.slice(0, FOCUS_GAMES); if (gs.length < 8) return [];
   const ev = []; for (const g of gs) for (const e of S.cls[g.id].events) if (e.sev === 'blunder' && e.kind !== 'deep') ev.push({ g, e });
-  const n = gs.length, cnt = k => ev.filter(x => x.e.kind === k && !(k === 'missed' && x.e.oppJustBlundered)).length;
+  const n = gs.length, cnt = k => ev.filter(x => spotKey(x.e) === k && !(k === 'missed' && x.e.oppJustBlundered)).length;
   const out = [];
   // a must-do needs material to train on: positions not fixed yet, endgames not won yet, won positions not converted yet
-  const avail = { punish: Math.max(0, convPoolNow().punish.length - (fz().punish || 0)), miscount: Math.max(0, swapPoolNow().trouble.length - (fz().miscount || 0)), missed: focusList('missed').length, hung: focusList('hung').length, ignored: focusList('ignored').length,
+  const avail = { punish: Math.max(0, convPoolNow().punish.length - (fz().punish || 0)), miscount: Math.max(0, swapPoolNow().trouble.length - (fz().miscount || 0)), missed: focusList('missed').length, hung: focusList('hung').length, ignored: thrMissedOpen().length,
     endgame: egMoments().filter(x => !x.done).length, slip: convertCandidates().filter(x => !(S.meta.converted || []).includes(x.id)).length };
   // positions answered right today wait for another day (two-day rule): the spot stays while any is unfixed, today's target counts the rest
   const today = { missed: focusList('missed', { today: true }).length, hung: focusList('hung', { today: true }).length, ignored: focusList('ignored', { today: true }).length };
@@ -3467,13 +3678,12 @@ function weakSpots() {
     { label: 'Find the win you missed', target: 5, unit: 'positions from your games', start: () => focusMoments('missed') });
   { const pn = []; for (const g of gs) for (const e of S.cls[g.id].events) if (e.oppJustBlundered && e.ply > 0 && punishItem(g, e)) pn.push(e);
     add('punish', pn.length, CT.weak, CT.weakWhy(pn.length, n), { label: CT.weakLabel, target: 5, unit: CT.weakUnit, start: () => go('pundrill-fz') }); }
-  { const mc = []; for (const g of gs) for (const e of S.cls[g.id].events) if (e.kind === 'miscount' || e.kind === 'trade') mc.push(e);
+  { const mc = []; for (const g of gs) for (const e of S.cls[g.id].events) if (spotKey(e) === 'miscount' || spotKey(e) === 'trade') mc.push(e);
     add('miscount', mc.length, ST.weak, ST.weakWhy(mc.length, n), { label: ST.weakLabel, target: 5, unit: ST.weakUnit, start: () => go('swapdrill-fz') }); }
   add('hung', cnt('hung'), 'You leave pieces loose', `${cnt('hung')} times in your last ${n} games you left a piece where it could be taken.`,
     { label: 'Blunder check: save the loose piece', target: 5, unit: 'positions from your games', start: () => focusMoments('hung') });
-  add('ignored', cnt('ignored'), 'You miss his threats', `${cnt('ignored')} times in your last ${n} games a piece was already attacked and you didn't save it.`,
-    { label: 'See his threat first', target: 5, unit: 'positions from your games', start: () => focusMoments('ignored') });
-  { const tac = ev.filter(x => x.e.kind === 'tactic'); const m = {}; for (const x of tac) { const k = MOTIF(x.e.tactic); m[k] = (m[k] || 0) + 1; }
+  add('ignored', cnt('ignored'), TT.weakTitle, TT.weakWhy(cnt('ignored'), n), { label: TT.weakLabel, target: 5, unit: TT.weakUnit, start: () => go('thrdrill-fz') });
+  { const tac = ev.filter(x => spotKey(x.e) === 'tactic'); const m = {}; for (const x of tac) { const k = MOTIF(x.e.tactic); m[k] = (m[k] || 0) + 1; }
     const top = pickMotif(m, tac.length); // strictly the most common motif, at least a third of them (not a tie, not 2 of 21)
     const motif = top ? top[0] : null;
     add('tactic', tac.length, `You walk into ${MOTIF_WORDS[motif || 'other']}`, `${tac.length} times in your last ${n} games he had a tactic against you${motif ? `, ${top[1]} of them ${MOTIF_WORDS[motif]}` : ''}.`,
@@ -3529,7 +3739,7 @@ function focusDone(x) {
 function focusList(kind, { today = false } = {}) {
   const fixed = new Set(S.meta.fzFixed || []), R = S.meta.fzRight || {}, d = localDate(), out = [];
   for (const g of S.games.slice(0, 120)) for (const e of S.cls[g.id].events) {
-    if (e.sev !== 'blunder' || e.kind !== kind || !e.visible || (kind === 'missed' && e.oppJustBlundered)) continue;
+    if (e.sev !== 'blunder' || spotKey(e) !== kind || !e.visible || (kind === 'missed' && e.oppJustBlundered)) continue;
     const key = `${g.id}-${e.ply}`; if (!fixed.has(key) && !(today && rightToday(R[key], d))) out.push({ g, e, key });
   }
   return out;
@@ -4156,6 +4366,7 @@ function sparRound({ T, scope, target, fmt, sess }) {
   sparLayout(topbar(SPT.title, { sub: scope.name, cnt: `${i + 1} / ${total}`, pct: i / total * 100, close: 'spar' }));
   board = new Board($('#b'), { fen: c.fen(), orientation: me, onMove: uci => mine(uci) });
   if (round.ucis.length) board.lastMove(round.ucis[round.ucis.length - 1]);
+  anaHere(() => ({ moves: round.ucis.slice(), color: me })); // the round's game from move 1
   $('#prompt').textContent = ply ? SPT.after(lineText(setupSans)) : SPT.youAre(me);
   const moves = () => P.moves.split(' ');
   const step = async () => {
@@ -4163,6 +4374,7 @@ function sparRound({ T, scope, target, fmt, sess }) {
     if (ply >= moves().length) return lineEnd();
     if (!CD.isMine(me, ply)) {
       await new Promise(res => setTimeout(res, moveWait())); if (sid !== SID) return;
+      await anaIdle(); if (sid !== SID) return; // his move waits while the analysis board is open
       const mv = c.move(moves()[ply]); ply++; round.ucis.push(mv.lan); await board.play(mv.lan, true); moveSound(mv);
       return step();
     }
@@ -4225,7 +4437,7 @@ const sparNext = sess => { sess.i++; if (sess.i >= sess.queue.length) return spa
 function sparPlayOut(sess, round, fen) {
   const sid = SID;
   $('#act').innerHTML = ''; $('#why').innerHTML = ''; $('#msg').className = 'msg'; $('#msg').textContent = '';
-  playOut({ startFen: fen, color: round.T.side, lastUci: round.ucis[round.ucis.length - 1] || null, title: SPT.poPrompt, strength: 'club', exam: true, maxMoves: 10, exitLabel: SPT.stop,
+  playOut({ startFen: fen, color: round.T.side, lastUci: round.ucis[round.ucis.length - 1] || null, from: { start: ANA_START, moves: round.ucis.slice() }, title: SPT.poPrompt, strength: 'club', exam: true, maxMoves: 10, exitLabel: SPT.stop,
     countText: (k, max) => (max === Infinity ? SPT.poMoveFree(k) : SPT.poMove(k, max)),
     onDone: (rec, why, more) => { if (sid === SID) sparVerdict(sess, round, rec, why, more); } });
 }
@@ -4241,6 +4453,11 @@ async function sparVerdict(sess, round, rec, why, more) {
     return;
   } $('#prompt').textContent = ''; $('#msg').className = 'msg'; $('#msg').textContent = SPT.checking;
   let v = SP.verdict(rec, bookNow());
+  // a Brilliant or Great of his waits on the quick search (js/review.js QUICK_DEPTH): a few short searches, then the verdict again
+  const qs = v.labels.filter(e => e.quick && e.color === color);
+  for (const e of qs) { const x = rec.plies[e.i]; try { x.ev = { ...x.ev, q: await engine.quickMove(x.fen, QUICK_DEPTH) }; } catch (err) { /* this one stays Best */ } }
+  if (sid !== SID) return;
+  if (qs.length) v = SP.verdict(rec, bookNow());
   const checked = new Set();
   for (let k = 0; k < 2; k++) {
     const cand = v.mistakes.filter(e => !checked.has(e.i)).sort((a, b) => b.loss - a.loss)[0]; if (!cand) break;
@@ -4299,6 +4516,7 @@ function sparShowVerdict(sess, round, { more = null, restored = false } = {}) {
       ${v.startW != null && v.endW != null ? `<p class="soft">${esc(SPT.winFact(Math.round(v.startW), Math.round(v.endW)))}</p><div class="rvgraph small" role="img">${rvGraphHtml(WP, N, N, v.labels.filter(e => e.color === color && OWN_BAD.includes(e.label)).map(e => ({ pos: e.i + 1, label: e.label })))}</div>` : ''}
       ${tm.length ? `<p class="note"><span>${esc(SPT.treeMove(tm[0].text))}</span> <b>${esc(tm[0].P.name)}</b></p>` : ''}</div>
     ${wst && wst.best ? `<div class="helpbox" id="spworst"><p><b>${esc(SPT.worstHead)}</b></p><p><b>${esc(SPT.worstArrows(wst.w.text, wst.bestSan))}</b></p>${wst.lines.map(l => `<p>${esc(l)}</p>`).join('')}${wst.practice ? `<div class="row"><button type="button" class="alt" id="spprac">${esc(SPT.practise)}</button></div>` : ''}</div>` : ''}`;
+  anaHere(() => ({ moves: [...round.ucis, ...rec.plies.slice(0, wst && wst.best ? wst.w.i : N).map(x => x.uci)], color }));
   if (wst && wst.best && board) { board.disable(); board.set(wst.x.fen, false).then(() => { const prev = rec.plies[wst.w.i - 1]; board.lastMove(prev ? prev.uci : round.ucis[round.ucis.length - 1]); board.arrow(wst.x.uci, 'bad'); board.arrow(wst.best, 'good'); }); }
   $('#act').innerHTML = `${more && !restored ? `<button type="button" class="alt" id="spkeep">${esc(SPT.keep)}</button>` : ''}<button type="button" class="alt" id="spana">${esc(SPT.analyse)}</button><button type="button" id="nx">${esc(last ? SPT.results : SPT.nextLine)}</button>`;
   $('#actions').style.display = 'none'; // playOut's Stop here waits there for Keep playing
@@ -4328,6 +4546,7 @@ function sparBack() {
   board = new Board($('#b'), { fen, orientation: round.T.side });
   sparHook(sess, round);
   if (round.verdict) return sparShowVerdict(sess, round, { restored: true });
+  anaHere(() => ({ moves: round.ucis.slice(), color: round.T.side }));
   $('#msg').className = 'msg ' + (round.slips.length ? 'bad' : 'ok');
   $('#msg').innerHTML = `<b>${esc(round.slips.length ? SPT.slips(round.slips.length) : SPT.clean)}</b> · <span>${esc(round.P.name)}</span>`;
   $('#act').innerHTML = `<button type="button" id="nx">${esc(sess.i + 1 >= sess.queue.length ? SPT.results : SPT.nextLine)}</button>`;
@@ -4521,9 +4740,11 @@ function solvePuzzle(p, { header, note, showTheme, onResult, onNext }) {
   const c0 = new Chess(p.fen); c0.move({ from: setup.slice(0, 2), to: setup.slice(2, 4), promotion: setup[4] || 'q' });
   const me = c0.turn();
   let k = 0, failed = false, finished = false, posFen = c0.fen(), lastUci = setup;
+  const played = [], wrong = { u: null }; // the moves on the board from the puzzle's position; his wrong move while it is shown
   board = new Board($('#b'), { fen: p.fen, orientation: me, onMove: uci => onMove(uci) });
+  anaHere(() => (finished ? { start: p.fen, moves: [...played, ...(wrong.u ? [wrong.u] : [])], color: me } : null)); // only once it is solved or shown
   $('#prompt').textContent = `${me === 'w' ? 'White' : 'Black'} to move${showTheme ? ': ' + PZ.themeWords(p).slice(0, 2).join(', ') : ''}. Find the best move.`;
-  { const sid = SID; setTimeout(async () => { if (sid !== SID) return; const mv = await board.play(setup); moveSound(mv); board.enable(me); }, 500); }
+  { const sid = SID; setTimeout(async () => { if (sid !== SID) return; played.push(setup); const mv = await board.play(setup); moveSound(mv); board.enable(me); }, 500); }
   // a hint marks the piece to move; it counts as a miss for the rating
   $('#act').innerHTML = '<button type="button" class="alt" id="hintb">Hint</button>';
   let hintAt = -1, replying = false, hinted = false;
@@ -4547,7 +4768,8 @@ function solvePuzzle(p, { header, note, showTheme, onResult, onNext }) {
     $('#nx').onclick = nx;
     showBelowBoard($('#msg'));
     // optional: after a first-try solve, the next puzzle starts by itself
-    if (PREF.auto && !failed) { const sid = SID; setTimeout(() => { if (sid === SID && $('#nx')) nx(); }, 1300); }
+    // (while he analyses it the advance waits, and comes 1.3 s after he is back)
+    if (PREF.auto && !failed) { const sid = SID, tick = () => { if (sid !== SID || !$('#nx')) return; if (ANA) return anaIdle().then(() => setTimeout(tick, 1300)); nx(); }; setTimeout(tick, 1300); }
   };
   let busy = false;
   async function onMove(uci) {
@@ -4557,11 +4779,11 @@ function solvePuzzle(p, { header, note, showTheme, onResult, onNext }) {
     if (uci === expected || mate) {
       board.clearMarks(); board.clearArrows(); if ($('#hintb')) $('#hintb').textContent = 'Hint';
       moveSound(new Chess(posFen).move({ from: uci.slice(0, 2), to: uci.slice(2, 4), promotion: uci[4] || 'q' }));
-      k++;
+      played.push(uci); k++;
       if (mate || k >= sol.length) return finish(true);
       board.disable(); replying = true;
       await new Promise(r => setTimeout(r, 350));
-      const mv = await board.play(sol[k]); moveSound(mv); lastUci = sol[k]; k++; replying = false;
+      played.push(sol[k]); const mv = await board.play(sol[k]); moveSound(mv); lastUci = sol[k]; k++; replying = false;
       posFen = board.fen();
       if (k >= sol.length) return finish(true);
       $('#msg').className = 'msg ok'; $('#msg').textContent = 'Good. Keep going.';
@@ -4569,7 +4791,7 @@ function solvePuzzle(p, { header, note, showTheme, onResult, onNext }) {
       return;
     }
     // Wrong move: ask the engine whether it is actually bad, or just not the winning one.
-    board.disable(); busy = true;
+    board.disable(); busy = true; wrong.u = uci;
     const after = board.fen(), mv = new Chess(posFen).move({ from: uci.slice(0, 2), to: uci.slice(2, 4), promotion: uci[4] || 'q' });
     moveSound(mv);
     $('#msg').className = 'msg'; $('#msg').textContent = 'Checking your move…';
@@ -4589,10 +4811,11 @@ function solvePuzzle(p, { header, note, showTheme, onResult, onNext }) {
     if (mateWas ? (stillMate || new Chess(after).isCheckmate()) : (w1 >= 85 && w0 - w1 < 4)) {
       // a second winning move: count it
       $('#why').innerHTML = '<p class="soft">That wins too, just by a different route than the puzzle had in mind.</p>';
+      played.push(uci); wrong.u = null;
       return finish(true);
     }
     sfx.bad(); failed = true; if ($('#hintb')) $('#act').innerHTML = '';
-    const restore = async () => { $('#why').innerHTML = ''; await board.set(posFen, false); board.lastMove(lastUci); board.enable(me); };
+    const restore = async () => { $('#why').innerHTML = ''; wrong.u = null; await board.set(posFen, false); board.lastMove(lastUci); board.enable(me); };
     const solutionBtn = () => {
       $('#show').onclick = () => {
         board.disable(); $('#act').innerHTML = '';
@@ -4642,7 +4865,7 @@ function solvePuzzle(p, { header, note, showTheme, onResult, onNext }) {
 // Scroll so that `el` sits just under the sticky board, and is not hidden by the bottom tabs.
 function showBelowBoard(el) {
   if (!el) return;
-  const bw = $('.boardwrap'), tb = $('.topbar');
+  const m = el.closest('main') || document, bw = m.querySelector('.boardwrap'), tb = m.querySelector('.topbar'); // its own page's (the analysis board over a screen has a second one)
   const beside = bw && bw.getBoundingClientRect().right <= el.getBoundingClientRect().left + 1; // wide screen: board in its own column
   const h = (bw && !beside ? bw.offsetHeight : 0) + (tb ? tb.offsetHeight : 0);
   // keep the question at the top of the panel in view too, when it fits together with the answer
@@ -4670,6 +4893,10 @@ function pushSess() { try { history.pushState({ s: 1, d: (S.navDepth || 0) + 1 }
 let inSession = null;
 function enterSession() { if (inSession === location.hash) return; inSession = location.hash; pushSess(); }
 window.addEventListener('popstate', () => {
+  // Back from the analysis board opened over a screen ("Analyze from here"): the screen again, where it was
+  if (ANA && !(history.state && history.state.ana === ANA.id)) return anaClose();
+  // Forward into an analysis board already closed: nothing happens (back to the entry he was on, silently)
+  if (!ANA && history.state && history.state.ana) { skipPop = true; try { history.back(); } catch (e) { skipPop = false; } return; }
   if (skipPop) { skipPop = false; return; }
   if (inSession && location.hash === inSession) {
     // a game in progress asks first
@@ -4899,10 +5126,11 @@ const drillState = () => {
 const calcSolved = () => (S.meta.calc && Number.isFinite(S.meta.calc.solved) ? S.meta.calc.solved : 0);
 let bcCache = null;
 function bcPoolNow() {
-  const key = S.games.length + ':' + (S.games[0] ? S.games[0].id : '') + ':' + S.games.reduce((a, g) => a + ((S.cls[g.id] || {}).events || []).length, 0);
+  const key = S.games.length + ':' + (S.games[0] ? S.games[0].id : '') + ':' + S.games.reduce((a, g) => a + ((S.cls[g.id] || {}).events || []).length, 0) + ':' + (S.thrVer || 0);
   if (bcCache && bcCache.key === key) return bcCache;
   const eventsOf = g => (S.cls[g.id] || {}).events || [];
-  bcCache = { key, blunders: blunderPool(S.games, eventsOf), cands: safeCandidates(S.games, eventsOf), safe: new Map() };
+  const mine = g => eventsOf(g).filter(e => S.deck[bcId(g.id, e.ply)] || ownerNow(g, e) === 'bc'); // one owner: a missed threat is His threats', a punished blunder drill D's
+  bcCache = { key, blunders: blunderPool(S.games, mine), cands: safeCandidates(S.games, eventsOf), safe: new Map() };
   const size = bcCache.blunders.length + bcCache.cands.length; if (S.meta.bcPoolN !== size) { S.meta.bcPoolN = size; saveMeta(); }
   return bcCache;
 }
@@ -4944,7 +5172,7 @@ function bcCounts() {
 function bcPick(n, newOnly = false, { puzzles = false } = {}) {
   const P = bcPoolNow(), out = newOnly ? [] : bcDue({ own: !puzzles }).slice(0, n), taken = new Set(out.map(x => x.id)), need = n - out.length;
   if (need <= 0) return out;
-  const bl = shuffle(P.blunders.filter(x => !S.deck[x.id] && !taken.has(x.id))), cs = shuffle(P.cands.filter(c => !S.deck[bcId(c.g.id, c.ply)] && !taken.has(bcId(c.g.id, c.ply))));
+  const bl = shuffle(P.blunders.filter(x => !S.deck[x.id] && !taken.has(x.id))), cs = shuffle(P.cands.filter(c => !S.deck[bcId(c.g.id, c.ply)] && !S.deck[thrId(c.g.id, c.ply)] && !taken.has(bcId(c.g.id, c.ply))));
   const half = Math.ceil(need / 2), s = [];
   for (const c of cs) { if (s.length >= need - half) break; const it = bcSafeAt(c); if (it) s.push(it); }
   const unsafe = need - s.length;   // safe items short: the unsafe ones fill the session
@@ -5023,12 +5251,13 @@ function bcAsk(it, g, { header, replay, onGraded, onNext }) {
   const F = pz ? pzFacts(it) : bcFacts(g, it), sid = SID;
   board = new Board($('#b'), { fen: fenAfter, orientation: me, onMove: uci => answer(uci) });
   board.lastMove(it.mine); board.arrow(it.mine, 'warning');
+  let done = false;
+  anaHere(() => (!done ? null : pz ? { start: it.fen, moves: [it.mine], color: me } : { start: g.startFen || ANA_START, moves: g.uci.slice(0, it.ply + 1), color: me })); // only after the answer
   $('#prompt').textContent = pz ? T.askPz(it.san) : T.want(it.san);
   $('#msg').className = 'msg'; $('#msg').textContent = T.askFirst;
   if (pz) $('#why').innerHTML = `<p class="soft">${esc(T.pzSrc)}</p>`;
   $('#act').innerHTML = `<button type="button" class="alt" id="safe">${esc(T.safeBtn)}</button>`;
   board.enable(him);
-  let done = false;
   $('#safe').onclick = () => finish(it.kind === 'safe', true, null);
   const answer = uci => finish(it.kind === 'blunder' && right(uci), false, uci);
   async function finish(ok, saidSafe, uci) {
@@ -5041,6 +5270,8 @@ function bcAsk(it, g, { header, replay, onGraded, onNext }) {
       const story = bcStory(fenAfter, pv, me, pz ? takenOf(it.fen, it.mine) : takenOf(fens[it.ply], g.uci[it.ply]));
       rows.push(T.replyIs(best, F.label)); rows.push(...story);
       if (!story.some(l => /checkmate\.$|^In the end (he wins|you get only)/.test(l))) rows.push(...(pz ? pzCons(it) : bcCons(g, it)));
+      const ev0 = !pz && g ? ((S.cls[g.id] || {}).events || []).find(x => x.ply === it.ply) : null;
+      if (ev0 && ev0.prep && ev0.thr !== 'missed' && it.ply > 0) rows.push(TT.revPrep(g.san[it.ply - 1], best)); // his last move set it up (His threats)
     } else {
       const tv = await bcTemptVerdict(g, it, fenAfter, me, sid); if (sid !== SID) return;
       $('#msg').textContent = ok ? T.safeRight : T.safeWrong;
@@ -5189,6 +5420,298 @@ function bcCourse(L) {
   steps.push(q(T.q2, T.q2a, T.q2b, T.q2c, T.q2a_why, T.q2b_why, T.q2c_why));
   steps.push({ t: 'sum', points: [T.sum1, T.sum2, T.sum3, T.sum4] });
   return { ...L, steps };
+}
+
+/* ---- Part 3, module 4: His threats (docs/specs/2026-12-18-his-threats.md) ---- */
+// Drill T (deck kind thr): step 1 names his threat (the board holds the null-move position, he moves the opponent's pieces), step 2 deals with it
+// on the real position, graded on a deep search. Items from js/threat.js, sentences from js/thrtext.js (Hebrew in js/i18n-he-thr.js).
+const thrState = () => {
+  const D = S.meta.thrDrill && typeof S.meta.thrDrill === 'object' ? S.meta.thrDrill : (S.meta.thrDrill = {});
+  if (!Number.isFinite(D.rating)) D.rating = 1200; if (!Number.isFinite(D.games)) D.games = 0; if (!Number.isFinite(D.right)) D.right = 0;
+  return D;
+};
+// the engine for the threat searches (the e2e tests stub it on ?dev with fixture lines)
+const thrEngine = (fen, o) => (window.__ct && window.__ct.thrEngine ? Promise.resolve(window.__ct.thrEngine(fen, o)) : engine.search(fen, o));
+let thrCache = null;
+function thrPoolNow() {
+  const key = S.games.length + ':' + (S.games[0] ? S.games[0].id : '') + ':' + S.games.reduce((a, g) => a + ((S.cls[g.id] || {}).events || []).length, 0) + ':' + (S.thrVer || 0);
+  if (thrCache && thrCache.key === key) return thrCache;
+  const P = thrPool(S.games, g => (S.cls[g.id] || {}).events || [], deckHas, { punServes });
+  thrCache = { key, ...P };
+  const size = P.threats.length + P.nones.length; if (S.meta.thrPoolN !== size) { S.meta.thrPoolN = size; saveMeta(); }
+  return thrCache;
+}
+const thrActive = d => !(d && d.retired);
+const thrDueCount = () => dueItems('thr').filter(d => thrActive(d) && S.byId[d.gameId]).length;
+// new items not seen yet (from the cached pool size, as drill A: cheap)
+function thrNewLeft() {
+  if (!S.games.length) return 0;
+  const c = S.meta.thrPoolN, seen = Object.values(S.deck).filter(x => x.kind === 'thr').length;
+  return c == null ? 4 : Math.max(0, c - seen);
+}
+// today's two rows: at most 10 items a day, the due ones first, new ones only in the room left (at most 4)
+const thrDay = () => { const dl = daily(); return thrQueue({ due: thrDueCount(), poolNew: thrNewLeft(), doneToday: dl.thr || 0, newToday: dl.thrNew || 0 }); };
+const thrLessonOpen = () => !!S.games.length && !S.deck['l-histhreats'];
+function thrDue() {
+  const out = [];
+  for (const d of dueItems('thr')) { if (!thrActive(d)) continue; const g = S.byId[d.gameId]; if (!g || !S.cls[g.id]) continue; const it = thrItemAt(g, S.cls[g.id].events, d.ply); if (it) out.push(it); }
+  return out;
+}
+// his missed threats that His threats owns and he has not answered right yet (the weak spot's material; from the events, cheap)
+function thrMissedOpen() {
+  const out = [];
+  for (const g of S.games) for (const e of (S.cls[g.id] || {}).events || []) {
+    if (e.thr !== 'missed' || (S.deck[thrId(g.id, e.ply)] || {}).reps > 0 || ownerNow(g, e) !== 'thr') continue;
+    const it = thrItemAt(g, S.cls[g.id].events, e.ply); if (it) out.push(it);
+  }
+  return out;
+}
+// n new items: 7 threats to 3 no-threat (what exists: one kind fills in for the other), near his drill rating
+function thrPickNew(n, taken = new Set()) {
+  if (n <= 0) return [];
+  const P = thrPoolNow(), D = thrState(), fresh = x => !S.deck[x.id] && !taken.has(x.id) && !S.deck[bcId(x.gameId, x.ply)] && !S.deck[`p-${x.gameId}-${x.ply}`] && !S.deck[`pun-${x.gameId}-${x.ply}`];
+  const th = P.threats.filter(fresh), no = P.nones.filter(fresh), nNo = Math.min(no.length, Math.round(n * 0.3)), nTh = Math.min(th.length, n - nNo);
+  return shuffle([...thrPick(th, D.rating, nTh), ...thrPick(no, D.rating, Math.min(no.length, n - nTh))]);
+}
+async function vThrDrill(mode) {
+  setTab('train'); if (!location.hash.startsWith('#thrdrill')) enterSession();
+  const h0 = location.hash, close = mode === 'fz' ? 'today' : 'tr-calc';
+  view.innerHTML = `${topbar(TT.drill, { close })}${motion.skeleton('lesson')}`;
+  await new Promise(r => setTimeout(r, 30)); if (location.hash !== h0) return; // the pool is built once: the skeleton shows meanwhile
+  let list;
+  if (mode === 'due') list = thrDue().slice(0, thrDay().due);
+  else if (mode === 'new') list = thrPickNew(thrDay().new);
+  else if (mode === 'list' && S.thrList) { list = S.thrList; S.thrList = null; } // (the e2e tests: a chosen list)
+  else if (mode === 'fz') { const m = thrMissedOpen().slice(0, 10); list = [...m, ...thrDue().filter(x => !m.some(y => y.id === x.id)).slice(0, 10 - m.length)]; list = [...list, ...thrPickNew(10 - list.length, new Set(list.map(x => x.id)))]; }
+  else { const due = thrDue().slice(0, 10); list = [...due, ...thrPickNew(10 - due.length, new Set(due.map(x => x.id)))]; }
+  if (!list.length) {
+    const searched = S.games.some(g => g.thr && g.thr.p && Object.keys(g.thr.p).length);
+    view.innerHTML = `${topbar(TT.drill, { close })}<section class="hero" style="margin-top:12px"><h2>${esc(S.games.length ? TT.drill : TT.nothingYet)}</h2><p>${esc(!S.games.length ? TT.needGames : searched ? TT.noneLeft : TT.stillChecking)}</p></section>`;
+    return;
+  }
+  thrRun({ list, title: TT.drill, close, fz: mode === 'fz', again: () => vThrDrill() });
+}
+// one session: the items, and the wrong ones once more at the end (a replay: no rating, no XP)
+function thrRun(o) {
+  const D = thrState(), q = o.list.map(it => ({ it, replay: false })), start = D.rating, repeated = new Set(); let i = 0, right = 0, firsts = 0;
+  paceStart('thr', o.list.length); paceCount(() => firsts);
+  const next = () => {
+    cleanup();
+    if (i >= q.length) {
+      paceStop(firsts);
+      resultScreen(o.title, o.close, esc(TT.rightOf(right, firsts)), `<p>${esc(TT.ratingMove(D.rating, D.rating - start))}</p><p>${esc(TT.endLine)}</p>`,
+        `<button type="button" class="alt" id="hub">${esc(TT.done)}</button><button type="button" id="again">${esc(TT.another(10))}</button>`);
+      $('#hub').onclick = () => go(o.close); $('#again').onclick = o.again;
+      return;
+    }
+    const { it, replay } = q[i], g = S.byId[it.gameId];
+    thrAsk(it, g, {
+      header: topbar(o.title, { sub: TT.drillRating(D.rating), cnt: `${i + 1} / ${q.length}`, pct: i / q.length * 100, close: o.close }),
+      replay,
+      onGraded: (ok, mult, log) => { if (replay) return; firsts++; if (ok) right++; thrGrade(it, ok, mult, log); if (o.fz) fzAdd('ignored'); if (!ok && !repeated.has(it.id)) { repeated.add(it.id); q.push({ it, replay: true }); } },
+      onNext: () => { i++; next(); },
+    });
+  };
+  next();
+}
+// the ladder, the drill rating (first sight only), the day's counts and the habit log (S.meta.thrLog, the Measure)
+function thrGrade(it, ok, mult = 1, { s1 = false, s2 = false, secs = null } = {}) {
+  const D = thrState(), had = S.deck[it.id];
+  const item = had || { id: it.id, kind: 'thr', gameId: it.gameId, ply: it.ply, due: localDate(), step: -1, reps: 0, lapses: 0 };
+  S.deck[it.id] = item; grade(item, ok);
+  if ((it.src === 'seen' || it.kind === 'none') && item.step >= 3 && !item.retired) { item.retired = true; store.put('deck', item.id, item).catch(() => {}); } // three rights in a row: retired
+  if (!had) { D.rating = drillRate(D.rating, D.games, it.rating, ok, mult); D.games++; if (ok) D.right++; }
+  const dl = daily(); dl.thr = (dl.thr || 0) + 1; if (!had) dl.thrNew = (dl.thrNew || 0) + 1;
+  const L = (S.meta.thrLog ||= {}), d = (L[dl.date] ||= { items: 0, step1First: 0, step2First: 0, medianSecs: null, secs: [] });
+  d.items++; if (s1) d.step1First++; if (s2) d.step2First++;
+  if (Number.isFinite(secs)) { d.secs.push(Math.round(secs)); if (d.secs.length > 60) d.secs.shift(); const a = [...d.secs].sort((x, y) => x - y); d.medianSecs = a[a.length >> 1]; }
+  for (const k of Object.keys(L).sort().slice(0, -120)) delete L[k];
+  saveMeta();
+}
+// the coach's sentences of the threat: what kind of threat, and what his last move did
+function thrTypeRows(F) {
+  const out = [];
+  if (F.type === 'capture') out.push(TT.typeCapture(F.threatSan, F.piece, F.sq));
+  else if (F.type === 'fork') out.push(TT.typeFork(F.threatSan, F.p1, F.s1, F.p2, F.s2));
+  else if (F.type === 'check') out.push(TT.typeCheck(F.threatSan, F.amount));
+  else if (F.type === 'mate') out.push(TT.typeMate(F.line.join(' ')));
+  else if (F.type === 'quiet') out.push(TT.typeQuiet(F.threatSan, F.amount));
+  const R = F.role;
+  if (R && R.role === 'moved') out.push(TT.roleMoved(PIECE_NAME[R.piece], R.sq, PIECE_NAME[R.target], R.tsq));
+  else if (R && R.role === 'line') out.push(TT.roleLine(PIECE_NAME[R.piece], R.sq));
+  else if (R && R.role === 'guard') out.push(TT.roleGuard(PIECE_NAME[R.piece], R.sq));
+  else if (R && R.role === 'old') out.push(TT.roleOld);
+  return out;
+}
+const thrGameRow = (it, F) => (it.kind === 'none' ? TT.gamePlayed(F.mineSan) : it.src === 'missed' && F.replySan ? TT.gameMissed(F.mineSan, F.replySan) : it.src === 'seen' ? TT.gameSeen(F.mineSan) : TT.gamePlayed(F.mineSan));
+// step 1: the position after his move with Or to move, held as the null-move position: Or plays the opponent's threat, or taps No threat
+function thrAsk(it, g, { header, replay, onGraded, onNext }) {
+  puzzleLayout(header);
+  document.body.dataset.thr = it.id; if (window.__ct) window.__ct.asking = it;
+  const fens = fensOf(g), me = g.color, him = me === 'w' ? 'b' : 'w', fen = fens[it.ply], last = g.uci[it.ply - 1];
+  const T0 = threatAt(g, it.ply), F = thrFacts(g, it), sid = SID, t0 = Date.now();
+  const wb = winFor(g.ev[it.ply].l[0], me), topW = winFor(g.thr.p[it.ply].nm[0], me);
+  // step 2's deep search starts at once, so it is ready when he gets there
+  const deep = it.kind === 'threat' && it.step2 ? thrEngine(fen, { nodes: engine.budget('deep'), multipv: 5 }).catch(() => null) : null;
+  board = new Board($('#b'), { fen: T0.nm, orientation: me, onMove: uci => answer(uci) });
+  board.lastMove(last);
+  $('#prompt').textContent = TT.step1(F.lastSan);
+  $('#msg').className = 'msg'; $('#msg').textContent = TT.youMove;
+  $('#act').innerHTML = `<button type="button" class="alt" id="nothr">${esc(TT.noThreat)}</button>`;
+  board.enable(him);
+  let done = false;
+  $('#nothr').onclick = () => finish(it.kind === 'none' ? 'right' : 'wrong', null, 1.5);
+  async function answer(uci) {
+    if (done) return; board.disable();
+    if (it.kind === 'none') return finish('wrong', uci, 1);
+    if (T0.accepted.includes(uci.slice(0, 4))) return finish('right', uci, 1);
+    done = true; $('#msg').className = 'msg'; $('#msg').textContent = TT.checking; // another move: one search after it
+    const c = new Chess(T0.nm); try { c.move({ from: uci.slice(0, 2), to: uci.slice(2, 4), promotion: uci[4] || 'q' }); } catch (e) { done = false; board.enable(him); return; }
+    let w = null;
+    if (c.isCheckmate()) w = 0; else if (c.isGameOver()) w = 50;
+    else { const r = await thrEngine(c.fen(), { nodes: engine.budget('deep'), multipv: 1 }).catch(() => null); if (sid !== SID) return; w = r && r.l && r.l.length ? winFor(r.l[0], me) : null; }
+    done = false;
+    if (w != null && w <= topW + 5) return finish('right', uci, 1);
+    if (w != null && wb - w >= 10) return finish('half', uci, 0.5); // a smaller real threat: wrong for the ladder, half for the rating
+    return finish('wrong', uci, 1);
+  }
+  async function finish(res, uci, mult) {
+    if (done) return; done = true; board.disable();
+    const ok1 = res === 'right', secs = (Date.now() - t0) / 1000, ts = F.threatSan;
+    ok1 ? sfx.good() : sfx.bad();
+    if (ok1 && !replay) addXP(6, TT.xp);
+    const msg = it.kind === 'none' ? (ok1 ? TT.noneRight : TT.noneWrong) : uci == null ? TT.noneOnThreat(ts) : res === 'right' ? (uci.slice(0, 4) === T0.move.slice(0, 4) ? TT.right(ts) : TT.rightAlt(ts)) : res === 'half' ? TT.half(ts) : TT.wrong(ts);
+    $('#msg').className = 'msg ' + (ok1 ? 'ok' : 'bad'); $('#msg').textContent = msg;
+    const rows = it.kind === 'none' ? [(F.net < 0 ? TT.temptLoses : TT.temptEven)(F.temptSan)] : [...thrTypeRows(F), ...narrate(T0.nm, T0.pv, me).lines];
+    const two = it.kind === 'threat' && it.step2;
+    if (!two) { rows.push(thrGameRow(it, F)); if (!ok1 && !replay) rows.push(TT.comesBack); onGraded(ok1, mult, { s1: ok1, s2: false, secs }); }
+    $('#why').innerHTML = `<div class="helpbox ${ok1 ? '' : 'warn'}">${rows.map(t => `<p>${esc(t)}</p>`).join('')}<div id="sd"></div></div>`;
+    await board.set(T0.nm, false); if (sid !== SID) return; board.lastMove(last);
+    if (it.kind === 'threat') boardDemo($('#sd'), { start: T0.nm, moves: T0.pv.slice(0, 6), me, firstLast: last })(0);
+    else if (it.tempt) board.arrow(it.tempt, 'warning');
+    $('#act').innerHTML = two ? `<button type="button" id="nx2">${esc(TT.toStep2)}</button>` : `<button type="button" id="nx">${esc(TT.next)}</button>`;
+    if (two) $('#nx2').onclick = () => thrStop(it, g, { T0, F, deep, ok1, mult, secs, replay, onGraded, onNext });
+    else $('#nx').onclick = onNext;
+    showBelowBoard($('#msg'));
+  }
+}
+// step 2: the real position, his threat as a red arrow; graded on the deep lines (the search started with step 1, and g.thr's 1M-node search)
+function thrStop(it, g, { T0, F, deep, ok1, mult, secs, replay, onGraded, onNext }) {
+  const fens = fensOf(g), me = g.color, fen = fens[it.ply], last = g.uci[it.ply - 1], sid = SID;
+  delete document.body.dataset.thr; document.body.dataset.thr2 = it.id;
+  $('#prompt').textContent = TT.step2; $('#msg').className = 'msg'; $('#msg').textContent = TT.arrowIs; $('#why').innerHTML = ''; $('#act').innerHTML = '';
+  let done = false;
+  board.onMove = uci => answer(uci);
+  board.set(fen, false).then(() => { if (sid !== SID) return; board.lastMove(last); board.arrow(T0.move, 'bad'); board.enable(me); });
+  async function answer(uci) {
+    if (done) return; done = true; board.disable();
+    $('#msg').className = 'msg'; $('#msg').textContent = TT.checking;
+    const r1 = deep ? await deep : null; if (sid !== SID) return;
+    const R = (g.thr.p[it.ply] || {}).r, sets = [r1 && r1.l && r1.l.length ? r1.l : null, Array.isArray(R) && R.length ? R : null].filter(Boolean);
+    let best = null, bestUci = null; for (const ls of sets) { const w = winFor(ls[0], me); if (best == null || w > best) { best = w; bestUci = ls[0].pv[0]; } }
+    const u4 = uci.slice(0, 4), c = new Chess(fen); let m = null; try { m = c.move({ from: uci.slice(0, 2), to: uci.slice(2, 4), promotion: uci[4] || 'q' }); } catch (e) { m = null; }
+    if (!m) { done = false; board.enable(me); return; }
+    let w = null, line = null;
+    for (const ls of sets) { const hit = ls.find(l => l.pv[0].slice(0, 4) === u4); if (hit && (w == null || winFor(hit, me) > w)) { w = winFor(hit, me); line = hit.pv; } }
+    if (w == null) { // a move in neither: one search after it, at the same budget
+      if (c.isCheckmate()) { w = 100; line = [uci]; } else if (c.isGameOver()) { w = 50; line = [uci]; }
+      else { const r = await thrEngine(c.fen(), { nodes: engine.budget('deep'), multipv: 1 }).catch(() => null); if (sid !== SID) return; if (r && r.l && r.l.length) { w = winFor(r.l[0], me); line = [uci, ...r.l[0].pv]; } }
+    }
+    if (best == null) best = w;
+    const rr = replayLine(c.fen(), T0.pv, me), dealt = !(rr.n >= 1 && (rr.loss >= 2 || rr.mate));
+    const ok2 = w != null && w >= best - 5, san = m.san, ok = ok1 && ok2;
+    ok2 ? sfx.good() : sfx.bad();
+    if (ok2 && !replay) addXP(4, TT.xp);
+    const rows = [];
+    if (ok2) {
+      const k = parryKind(fen, T0, uci, line);
+      if (k === 'hit') $('#msg').textContent = TT.rightHit(san);
+      else if (!dealt) $('#msg').textContent = TT.rightOk(san);
+      else {
+        $('#msg').textContent = TT.rightStop(san);
+        const tg = F.T && thrTarget(F);
+        if (k === 'move' && tg) rows.push(TT.wayMove(san, PIECE_NAME[tg.piece]));
+        else if (k === 'guard' && tg) rows.push(TT.wayGuard(san, PIECE_NAME[tg.piece], tg.sq));
+        else if (k === 'block') rows.push(TT.wayBlock(san));
+        else if (k === 'take') rows.push(TT.wayTake(san));
+      }
+    } else {
+      const bestSan = bestUci ? uciToSan(fen, bestUci) : null, reply = line && line[1] ? uciToSan(c.fen(), line[1]) : F.threatSan;
+      $('#msg').textContent = dealt && bestSan && w != null ? TT.half2(san, bestSan, Math.round(best), Math.round(w)) : TT.notDealt(san, reply);
+    }
+    $('#msg').className = 'msg ' + (ok2 ? 'ok' : 'bad');
+    rows.push(thrGameRow(it, F));
+    if (!ok && !replay) rows.push(TT.comesBack);
+    onGraded(ok, ok1 ? 1 : mult, { s1: ok1, s2: ok2, secs });
+    $('#why').innerHTML = `<div class="helpbox ${ok2 ? '' : 'warn'}">${rows.map(t => `<p>${esc(t)}</p>`).join('')}<div id="sd"></div></div>`;
+    await board.set(fen, false); if (sid !== SID) return; board.lastMove(last);
+    if (line && line.length > 1) boardDemo($('#sd'), { start: fen, moves: line.slice(0, 6), me, firstLast: last })(0);
+    else board.arrow(uci, ok2 ? 'good' : 'bad');
+    if (!ok2 && bestUci) board.arrow(bestUci, 'good');
+    $('#act').innerHTML = `<button type="button" id="nx">${esc(TT.next)}</button>`; $('#nx').onclick = onNext;
+    showBelowBoard($('#msg'));
+  }
+}
+// the piece the threat wins (for "moves your X", "guards your X on sq")
+function thrTarget(F) {
+  const T0 = F.T, me = T0.nm.split(' ')[1] === 'w' ? 'b' : 'w', c = new Chess(T0.nm);
+  for (let k = 0; k < Math.min(6, T0.pv.length); k++) { let m; try { m = c.move({ from: T0.pv[k].slice(0, 2), to: T0.pv[k].slice(2, 4), promotion: T0.pv[k][4] || 'q' }); } catch (e) { break; } if (k % 2 === 0 && m.captured && m.color !== me) return { sq: m.to, piece: m.captured }; }
+  return null;
+}
+/* the lesson "His threats": three of his missed threats with the largest cost (one per game) */
+function thrCourse(L) {
+  const P = thrPoolNow(), seenG = new Set(), ex = [];
+  for (const it of P.threats.filter(x => x.src === 'missed').sort((a, b) => b.cost - a.cost)) { if (seenG.has(it.gameId)) continue; seenG.add(it.gameId); ex.push(it); if (ex.length === 3) break; }
+  const steps = [{ t: 'show', title: TT.ideaTitle, text: [TT.idea1, TT.idea2, TT.idea3, TT.idea4, ...(ex.length ? [TT.idea5] : [])] }];
+  ex.forEach((it, k) => {
+    const g = S.byId[it.gameId], T0 = threatAt(g, it.ply), F = thrFacts(g, it), me = g.color, him = me === 'w' ? 'b' : 'w', last = g.uci[it.ply - 1];
+    const accept = new Chess(T0.nm).moves({ verbose: true }).filter(m => T0.accepted.includes(m.from + m.to)).map(m => m.san);
+    steps.push({ t: 'find', fen: T0.nm, me: him, flip: true, last, title: TT.exTitle(k + 1, ex.length), text: [TT.exText(Math.floor((it.ply - 1) / 2) + 1, F.lastSan)],
+      ask: TT.exAsk, accept, why: [TT.right(F.threatSan), ...thrTypeRows(F)], hint: TT.exHint, hintSq: [T0.move.slice(0, 2)] });
+    steps.push({ t: 'show', fen: T0.nm, me, title: TT.exAfter, text: [TT.gameMissed(F.mineSan, F.replySan || F.threatSan), ...narrate(T0.nm, T0.pv, me).lines], moves: pvToSan(T0.nm, T0.pv, 6), last });
+  });
+  const q = (q, a, b, c, aw, bw, cw) => ({ t: 'pick', q, options: [{ t: a, ok: true, why: aw }, { t: b, ok: false, why: bw }, { t: c, ok: false, why: cw }] });
+  steps.push(q(TT.q1, TT.q1a, TT.q1b, TT.q1c, TT.q1a_why, TT.q1b_why, TT.q1c_why));
+  steps.push(q(TT.q2, TT.q2a, TT.q2b, TT.q2c, TT.q2a_why, TT.q2b_why, TT.q2c_why));
+  steps.push({ t: 'sum', points: [TT.sum1, TT.sum2, TT.sum3, TT.sum4, TT.sum5] });
+  return { ...L, steps };
+}
+/* the searches of g.thr for games that are not seed games (his new games, the backup-only ones): background searches, idle slices */
+// one game (js/threat.js thrSearchGame): MultiPV 3 background searches, the null-move positions at the recheck budget, the real ones at the deep
+// budget. Then it is classified again and stored (thr goes through gameDoc), and the pools and stats see it (S.thrVer). -> true when something was searched
+async function thrSearch(g) {
+  if (!g || !g.ev || g.pending || !S.cls[g.id]) return false;
+  const r = await thrSearchGame(g, S.cls[g.id].events, (fen, o) => thrEngine(fen, { nodes: engine.budget(o.kind === 'r' ? 'deep' : 'recheck'), multipv: o.multipv, bg: true }));
+  if (r.changed || r.done) { S.clsStale.delete(g.id); S.cls[g.id] = classifyGame(g); S.thrVer = (S.thrVer || 0) + 1; store.put('games', g.id, gameDoc(g)).catch(() => {}); }
+  return r.changed;
+}
+// the catch-up pass: the last 40 stored games whose searches are not complete, one game per idle slice (after the first screen)
+let thrBusy = null;
+// (on the database; in memory mode, localhost ?dev, only with ?thr or when an e2e test calls it: the other tests keep the engine to themselves)
+const thrAuto = () => store.storageMode() === 'db' || /[?&]thr\b/.test(location.search);
+const idleSlice = () => new Promise(r => (typeof requestIdleCallback === 'function' ? requestIdleCallback(() => r(), { timeout: 3000 }) : setTimeout(r, 60)));
+function thrCatchUp() {
+  if (thrBusy || S.loadError) return thrBusy || Promise.resolve();
+  return thrBusy = (async () => {
+    try { for (const g of S.games.slice(0, 40)) { if (!g.ev || g.pending || (g.thr && g.thr.done)) continue; await idleSlice(); await thrSearch(g); } }
+    catch (e) { /* the engine stopped: the next start goes on */ }
+    finally { thrBusy = null; }
+  })();
+}
+// once: "Find his reply" leaves the plan; each of its deck items moves to the owner of its moment with its schedule (js/threat.js refMoves).
+// Only once drill D's file is loaded (ensureConvOk): the owner rule asks what drill D serves, and without the file every punish moment looks served.
+// What happened to each item is kept in S.meta.refMigLog (moved, kept, dropped).
+function refMig() {
+  if (S.loadError || S.meta.refMig || !CONV_OK) return;
+  if (!S.meta.thrStart) S.meta.thrStart = localDate(); // the Measure's start (the merge)
+  const log = { moved: [], kept: [], dropped: [] };
+  for (const x of refMoves(Object.values(S.deck), id => S.byId[id], g => (S.cls[g.id] || {}).events || [], deckHas, { punServes })) {
+    if (x.act === 'keep') { log.kept.push(x.from.id); continue; }
+    delete S.deck[x.from.id]; store.remove('deck', x.from.id).catch(() => {});
+    if (x.act === 'move') { S.deck[x.to.id] = x.to; store.put('deck', x.to.id, x.to).catch(() => {}); log.moved.push(`${x.from.id} -> ${x.to.id}`); }
+    else log.dropped.push(x.from.id);
+  }
+  S.meta.refMig = localDate(); S.meta.refMigLog = log; saveMeta();
 }
 
 // once: the drill A items whose event is now a miscount or a trade are retired (drill C teaches them); no progress is copied
@@ -5545,10 +6068,10 @@ const convWarm = it => { if (it && !convRecSync(it) && !convBad().includes(it.id
 
 let punCache = null;
 function convPoolNow() {
-  const key = S.games.length + ':' + (S.games[0] ? S.games[0].id : '') + ':' + S.games.reduce((a, g) => a + ((S.cls[g.id] || {}).events || []).length, 0) + ':' + (CONV_OK ? 1 : 0);
+  const key = S.games.length + ':' + (S.games[0] ? S.games[0].id : '') + ':' + S.games.reduce((a, g) => a + ((S.cls[g.id] || {}).events || []).length, 0) + ':' + (CONV_OK ? 1 : 0) + ':' + (S.thrVer || 0);
   if (punCache && punCache.key === key) return punCache;
   const eventsOf = g => (S.cls[g.id] || {}).events || [];
-  const punish = punishPool(S.games, eventsOf).filter(convKnown);
+  const punish = punishPool(S.games, eventsOf).filter(convKnown).filter(it => { const g = S.byId[it.gameId], e = eventsOf(g).find(x => x.ply === it.ply); return S.deck[it.id] || !e || ownerNow(g, e) === 'pun'; });
   // controls: the written ones of the file (known by id), and the candidates of games the file has not seen (built one by one when needed)
   const byTempt = { t: [], p: [] }, open = [];
   let nFile = 0;
@@ -5736,15 +6259,19 @@ function evalWords(line) {
   return a < 0.5 ? `About equal (${n})` : a < 1.5 ? `Slightly better for ${side} (${n})` : a < 3 ? `Better for ${side} (${n})` : `Winning for ${side} (${n})`;
 }
 function vAnalysis() {
-  const start = S.analysisFen || new Chess().fen();
-  const startLast = S.analysisLast || null; S.analysisLast = null;
-  const flipFrom = S.analysisColor || 'w';
-  let back = S.analysisBack || 'train';
-  S.analysisFen = null; S.analysisColor = null; S.analysisBack = null;
+  const start = S.analysisFen || new Chess().fen(), startLast = S.analysisLast || null, color = S.analysisColor || 'w', back = S.analysisBack || 'train', moves = S.analysisMoves, ply = S.analysisPly;
+  S.analysisFen = null; S.analysisColor = null; S.analysisBack = null; S.analysisLast = null; S.analysisMoves = null; S.analysisPly = null;
+  const sid = SID;
+  anaBoard(view, { start, startLast, color, back, moves, ply, alive: () => sid === SID });
+}
+// The analysis board in root: the #analysis page (root = #view, its board the app's `board`), or over a screen ("Analyze from here": root = #anaview,
+// own: its own board and badge observer, so the screen's board stays as it is). alive(): it is still on screen. -> a function that takes it down (own).
+function anaBoard(root, { start, startLast = null, color = 'w', back = 'train', moves: am = null, ply: ap = null, alive, own = false }) {
+  const $ = q => root.querySelector(q);
+  let bd = null, ro = null; const setBd = b => { bd = b; if (!own) board = b; };
   let line = [{ fen: start, uci: startLast, san: null }];
-  let cur = 0, orient = flipFrom, token = 0;
+  let cur = 0, orient = color, token = 0;
   { // a whole game handed over (openAnalysis ... { moves, ply }): its moves from the start, at that ply
-    const am = S.analysisMoves, ap = S.analysisPly; S.analysisMoves = null; S.analysisPly = null;
     if (Array.isArray(am) && am.length) {
       const c = new Chess(start);
       for (const u of am) { let mv; try { mv = c.move({ from: u.slice(0, 2), to: u.slice(2, 4), promotion: u[4] }); } catch (e) { break; } line.push({ fen: c.fen(), uci: mv.lan, san: mv.san }); }
@@ -5752,11 +6279,10 @@ function vAnalysis() {
     }
   }
   let showAll = false;
-  const sidA = SID;
-  const cache = {}, done = {}; // the search of each position (a promise), and its result
+  const cache = {}, done = {}, quickOf = {}; // the search of each position (a promise), its result, and the quick search's move there (labels)
   loadOpenings(); // the book for the Book label: loaded in a moment; a move labelled before that is not Book
-  if (rvRO) { rvRO.disconnect(); rvRO = null; }
-  view.innerHTML = `${topbar('Analysis board', { sub: 'Move pieces for both sides', close: back })}
+  if (!own && rvRO) { rvRO.disconnect(); rvRO = null; }
+  root.innerHTML = `${topbar('Analysis board', { sub: 'Move pieces for both sides', close: back })}
     <div class="boardwrap"><div class="board" id="b" style="position:relative"></div></div>
     <section class="panel">
       <div class="evalrow"><div class="evalbar" role="img" aria-label="White's winning chances"><i id="evw"></i></div><b id="evt" style="font-size:14px">…</b></div>
@@ -5767,14 +6293,16 @@ function vAnalysis() {
       <div id="pos" style="margin-top:12px"></div>
     </section>
     <div class="actions"><button type="button" class="alt" id="aprev" aria-label="Back">◀</button><button type="button" class="alt" id="anext" aria-label="Forward">▶</button><button type="button" class="alt" id="aflip">Flip</button><button type="button" class="alt" id="apos">Position</button></div>`;
-  board = new Board($('#b'), { fen: start, orientation: orient, onMove: uci => moved(uci) });
-  board.enable(null);
+  setBd(new Board($('#b'), { fen: start, orientation: orient, onMove: uci => moved(uci), noFlip: true }));
+  const evSide = () => { const e = $('.evalbar'); if (e) e.classList.toggle('bdown', orient === 'b'); }; evSide(); // White's part on White's side of the board
+  bd.enable(null);
   // the badge layer of the game review, over the board
-  const ensureLayer = () => { const bd = $('#b'); if (bd && !bd.querySelector('.rvlayer')) { const l = document.createElement('div'); l.className = 'rvlayer'; bd.appendChild(l); } };
-  ensureLayer(); rvRO = new ResizeObserver(() => paintMark()); rvRO.observe($('#b'));
+  const ensureLayer = () => { const el = $('#b'); if (el && !el.querySelector('.rvlayer')) { const l = document.createElement('div'); l.className = 'rvlayer'; el.appendChild(l); } };
+  ensureLayer(); ro = new ResizeObserver(() => paintMark()); ro.observe($('#b')); if (!own) rvRO = ro;
   // every position: the games' depth class (engine.budget('quick')), 3 lines, kept per position; never below the 120k this board always used
   const NODES = () => Math.max(120000, engine.budget('quick'));
-  const search = fen => cache[fen] || (cache[fen] = engine.search(fen, { nodes: NODES(), multipv: 3 }).then(r => { if (!r.l.length) delete cache[fen]; else done[fen] = r; return r; }, e => { delete cache[fen]; throw e; }));
+  const owner = own ? {} : null; // over a screen: its searches are dropped when it closes (never the screen's own)
+  const search = fen => (!alive() ? Promise.resolve({ b: null, l: [] }) : cache[fen] || (cache[fen] = engine.search(fen, { nodes: NODES(), multipv: 3, owner }).then(r => { if (!r.l.length) delete cache[fen]; else done[fen] = r; return r; }, e => { delete cache[fen]; throw e; }))); // (gone: no more searches, its move labels stop)
   const paintMoves = () => {
     const f0 = line[0].fen.split(' '), st = f0[1], n0 = Math.max(1, parseInt(f0[5], 10) || 1); // the position's own move number
     $('#mv').innerHTML = line.slice(1).map((h, i) => { const ply = st === 'w' ? i : i + 1; const l = h.lab && h.lab.label; return `<button type="button" data-i="${i + 1}" class="${i + 1 === cur ? 'cur' : ''} ${l ? 'l-' + l : ''}">${ply % 2 === 0 ? `${n0 + Math.floor(ply / 2)}. ` : i === 0 ? `${n0 + Math.floor(ply / 2)}... ` : ''}${esc(h.san)}${l ? lbIconH(l, 'sm', ply) : ''}</button>`; }).join(''); $('#mvempty').hidden = line.length > 1; // outside .moves: the move list is never translated, this sentence is
@@ -5786,18 +6314,18 @@ function vAnalysis() {
     const init = line[0].fen.startsWith(new Chess().fen().split(' ').slice(0, 3).join(' '));
     openingPanel(el, { moves: line.slice(1, cur + 1).map(x => x.san), startFen: init ? undefined : line[0].fen, color: orient, leftColor: orient, fen: line[cur].fen }); // out of book only for the side he looks from, and only where a tree of that side has the position
   }
-  loadOpenings().then(() => { if (sidA === SID) paintOpening(); });
+  loadOpenings().then(() => { if (alive()) paintOpening(); });
   async function show() {
     const my = ++token, h = line[cur];
-    await board.set(h.fen, true); board.lastMove(h.uci); board.enable(null);
+    await bd.set(h.fen, true); bd.lastMove(h.uci); bd.enable(null);
     paintMoves(); paintMark(); paintAGraph(); paintOpening();
     $('#coach').innerHTML = h.coach || '';
     if (cur > 0 && !h.coach) coach(cur);
     $('#lines').innerHTML = '<p class="note" style="padding:12px 14px">Thinking…</p>';
     const c = new Chess(h.fen);
     if (c.isGameOver()) { $('#evt').textContent = c.isCheckmate() ? 'Checkmate' : 'Draw'; $('#lines').innerHTML = ''; return; }
-    let res; try { res = await search(h.fen); } catch (e) { if (sidA === SID) $('#lines').innerHTML = `<p class="msg bad">${esc(e.message)}</p>`; return; }
-    if (sidA !== SID || !res.l.length) return;
+    let res; try { res = await search(h.fen); } catch (e) { if (alive()) $('#lines').innerHTML = `<p class="msg bad">${esc(e.message)}</p>`; return; }
+    if (!alive() || !res.l.length) return;
     if (my !== token) return;
     const w = winFor(res.l[0], 'w');
     $('#evw').style.width = Math.round(w) + '%';
@@ -5823,9 +6351,15 @@ function vAnalysis() {
     return h.labP = (async () => {
       const pl = k >= 2 ? await labelAt(k - 1) : null;
       const before = await search(prev.fen), over = new Chess(h.fen).isGameOver(), after = over ? null : await search(h.fen);
-      if (sidA !== SID || line[k] !== h || line[k - 1] !== prev || !before.l.length || (after && !after.l.length)) return null;
-      const r = labelMove({ fen: prev.fen, fenAfter: h.fen, uci: h.uci, ev: before, evNext: after, ply: k - 1, book: bookNow(), greatOK: true,
-        prevLoss: pl ? pl.loss : null, prevCapTo: k >= 2 && line[k - 1].san && line[k - 1].san.includes('x') ? line[k - 1].uci.slice(2, 4) : null });
+      if (!alive() || line[k] !== h || line[k - 1] !== prev || !before.l.length || (after && !after.l.length)) return null;
+      const args = { fen: prev.fen, fenAfter: h.fen, uci: h.uci, ev: before, evNext: after, ply: k - 1, book: bookNow(), greatOK: true,
+        prevLoss: pl ? pl.loss : null, prevCapTo: k >= 2 && line[k - 1].san && line[k - 1].san.includes('x') ? line[k - 1].uci.slice(2, 4) : null,
+        prevFens: [line[k - 2] && line[k - 2].fen, line[k - 3] && line[k - 3].fen] };
+      let r = labelMove(args);
+      if (r && r.quick) { // a Brilliant or Great waits on the quick search (js/review.js QUICK_DEPTH): its move is kept beside the cached search
+        try { const q = quickOf[prev.fen] || (quickOf[prev.fen] = await engine.quickMove(prev.fen, QUICK_DEPTH)); r = labelMove({ ...args, ev: { ...before, q } }); } catch (e) { /* stays Best */ }
+        if (!alive() || line[k] !== h) return null;
+      }
       if (!r) return null;
       h.lab = { ...r, before, after, best: before.l[0].pv[0] };
       return h.lab;
@@ -5841,8 +6375,8 @@ function vAnalysis() {
     const w = Math.max(14, b.s * 0.42);
     layer.innerHTML = [a, b].map(q => `<i class="rvhl" style="left:${q.x}px;top:${q.y}px;width:${q.s}px;height:${q.s}px;--c:${col}"></i>`).join('')
       + `<i class="rvbadge" data-label="${L.label}" style="left:${b.x + b.s - w - 1}px;top:${b.y + 1}px;width:${w}px;height:${w}px;font-size:${Math.round(w * 0.48)}px;--c:${col}">${LABEL_SYM[L.label]}</i>`;
-    board.lastMove(null); board.clearArrows();
-    if (RV_ARROW.includes(L.label) && L.best.slice(0, 4) !== u.slice(0, 4)) board.arrow(L.best, 'good');
+    bd.lastMove(null); bd.clearArrows();
+    if (RV_ARROW.includes(L.label) && L.best.slice(0, 4) !== u.slice(0, 4)) bd.arrow(L.best, 'good');
   }
   // the graph of the moves played here (White's winning chances), from the 4th move on; tap or drag jumps
   function paintAGraph() {
@@ -5859,7 +6393,7 @@ function vAnalysis() {
     h.coach = `<div class="helpbox rvcoach"><div class="rvhead"><b>${esc(h.san)}</b> <span class="soft">…</span></div></div>`;
     if (k === cur) $('#coach').innerHTML = h.coach;
     const L = await labelAt(k);
-    if (sidA !== SID || line[k] !== h || line[k - 1] !== prev || !L) return;
+    if (!alive() || line[k] !== h || line[k - 1] !== prev || !L) return;
     const { before, after, label } = L, bestSan = uciToSan(prev.fen, L.best), differs = L.best.slice(0, 4) !== h.uci.slice(0, 4);
     const rvl = l => Array.isArray(l) ? `<p>${l.map(t => `<span>${esc(t)}</span>`).join(' ')}</p>` : `<p>${esc(l)}</p>`;
     let lines = [], extra = '', warn = false, btn = false;
@@ -5892,13 +6426,13 @@ function vAnalysis() {
     if (over || !after) return;
     // what does the side that just moved threaten now?
     const nf = nullMoveFen(h.fen);
-    if (nf) {
+    if (nf && alive()) {
       try {
-        const r = await engine.search(nf, { nodes: 60000, multipv: 1 });
+        const r = await engine.search(nf, { nodes: 60000, multipv: 1, owner });
         if (!r.l.length) throw 0;
         const t = r.l[0].pv[0], gain = winFor(r.l[0], mover) - winFor(after.l[0], mover);
         let tm = null; try { tm = new Chess(nf).move({ from: t.slice(0, 2), to: t.slice(2, 4), promotion: t[4] || 'q' }); } catch (e) { /* none */ }
-        if (tm && gain >= 12 && sidA === SID && line[k] === h) {
+        if (tm && gain >= 12 && alive() && line[k] === h) {
           h.coach = build(`<p class="note">Threat: ${who + ' now threatens'} ${esc(tm.san)}${tm.captured ? winningWords(nf, t) : r.l[0].t === 'm' ? ', with mate coming' : ''}.</p>`);
           if (k === cur) $('#coach').innerHTML = h.coach;
         }
@@ -5910,26 +6444,28 @@ function vAnalysis() {
     const k = +b.dataset.k, h = line[k]; cur = k - 1; await show();
     if (line[k] !== h || cur !== k - 1) return; // he went elsewhere meanwhile
     // show() painted the badge, highlight and arrow of the move before this one: only the better move's arrow belongs here, and the coach keeps talking about his move
-    const layer = $('#b .rvlayer'); if (layer) layer.innerHTML = ''; board.clearArrows(); board.lastMove(null);
-    board.arrow(b.dataset.best, 'good'); if (h.coach) $('#coach').innerHTML = h.coach; window.scrollTo({ top: 0, behavior: 'smooth' });
+    const layer = $('#b .rvlayer'); if (layer) layer.innerHTML = ''; bd.clearArrows(); bd.lastMove(null);
+    bd.arrow(b.dataset.best, 'good'); if (h.coach) $('#coach').innerHTML = h.coach; window.scrollTo({ top: 0, behavior: 'smooth' });
   };
   $('#mv').onclick = e => { const b = e.target.closest('button'); if (b) { cur = +b.dataset.i; show(); } };
   $('#aprev').onclick = () => { if (cur > 0) { cur--; show(); } };
   $('#morel').onclick = () => { showAll = !showAll; $('#morel').textContent = showAll ? 'Show 1' : 'Show 3'; show(); };
   $('#anext').onclick = () => { if (cur < line.length - 1) { cur++; show(); } };
-  $('#aflip').onclick = async () => { orient = orient === 'w' ? 'b' : 'w'; board.destroy(); board = new Board($('#b'), { fen: line[cur].fen, orientation: orient, onMove: uci => moved(uci) }); ensureLayer(); board.lastMove(line[cur].uci); board.enable(null); paintMark(); };
+  const turnTo = o => { orient = o; evSide(); bd.destroy(); setBd(new Board($('#b'), { fen: line[cur].fen, orientation: orient, onMove: uci => moved(uci), noFlip: true })); ensureLayer(); bd.lastMove(line[cur].uci); bd.enable(null); paintMark(); };
+  $('#aflip').onclick = () => turnTo(orient === 'w' ? 'b' : 'w');
   $('#apos').onclick = () => {
     const recent = S.games.slice(0, 8);
     $('#pos').innerHTML = `${recent.length ? `<div class="helpbox"><p><b>Review one of your games</b></p><div class="list">${recent.map(x => `<button type="button" class="item" data-rv="${x.rid}"><span><b>${esc(x.opp)}</b> <small>${shortDate(x.end * 1000)} · ${S.cls[x.id].score === 1 ? 'won' : S.cls[x.id].score === 0 ? 'lost' : 'draw'}</small></span></button>`).join('')}</div></div>` : ''}<div class="helpbox"><p><b>Set up a position</b></p><div class="row"><button type="button" class="alt" id="pstart">Start position</button><button type="button" class="alt" id="pcopy">Copy position</button></div>
       <p class="note" style="margin-top:8px">Or paste a position (FEN):</p><textarea id="pfen" style="min-height:60px"></textarea><div class="row" style="margin-top:6px"><button type="button" id="pset">Use it</button></div><p class="msg" id="pmsg"></p></div>`;
     showBelowBoard($('#pos'));
-    const reset = fen => { line.length = 0; line.push({ fen, uci: null, san: null }); cur = 0; $('#pos').innerHTML = ''; show(); };
+    const reset = fen => { line.length = 0; line.push({ fen, uci: null, san: null }); cur = 0; $('#pos').innerHTML = ''; if (orient !== color) turnTo(color); show(); }; // (a set-up position: its own orientation again)
     for (const b of $('#pos').querySelectorAll('[data-rv]')) b.onclick = () => openReview(b.dataset.rv);
     $('#pstart').onclick = () => reset(new Chess().fen());
     $('#pcopy').onclick = async () => { try { await navigator.clipboard.writeText(line[cur].fen); $('#pmsg').textContent = 'Copied.'; } catch (e) { $('#pmsg').textContent = line[cur].fen; } };
     $('#pset').onclick = () => { const f = $('#pfen').value.trim(); try { new Chess(f); reset(f); } catch (e) { $('#pmsg').className = 'msg bad'; $('#pmsg').textContent = 'That isn\'t a valid position.'; } };
   };
-  engine.start().then(show).catch(e => { $('#lines').innerHTML = `<p class="msg bad">The engine could not start: ${esc(e.message)}</p>`; });
+  engine.start().then(() => { if (alive()) return show(); }).catch(e => { if (alive()) $('#lines').innerHTML = `<p class="msg bad">The engine could not start: ${esc(e.message)}</p>`; });
+  return () => { if (owner) engine.cancelOwner(owner); if (ro) ro.disconnect(); if (bd) bd.destroy(); };
 }
 // moves (UCI from fen) and ply: the board opens with that game in its move list, at that ply (sparring's Analyse: the game from move 1, so the opening panel names it)
 const openAnalysis = (fen, color = 'w', back = here(), { moves = null, ply = null } = {}) => { S.analysisFen = fen; S.analysisColor = color; S.analysisBack = back; S.analysisMoves = moves; S.analysisPly = ply; go('analysis'); };
@@ -6342,10 +6878,11 @@ async function vLesson(id) {
   if (id === 'safetake') return location.replace('#lesson-swap');
   if (id === 'ctrades' || id === 'simplify') return location.replace('#lesson-finish');
   const L = LESSONS.find(x => x.id === id); if (!L) return go('lessons');
-  paceStart(L.id === 'bcheck' || L.id === 'swap' ? 'calc' : L.id === 'finish' ? 'convlesson' : 'lesson', 1); // the calculation lessons count in the Calculation block, this one in Your games
+  paceStart(L.id === 'bcheck' || L.id === 'swap' || L.id === 'histhreats' ? 'calc' : L.id === 'finish' ? 'convlesson' : 'lesson', 1); // the calculation lessons count in the Calculation block, this one in Your games
   if (L.build && L.id === 'swap') { view.innerHTML = `${topbar(L.name, { sub: L.track, close: 'lessons' })}${motion.skeleton('lesson')}`; await ensureSwapStatic(); await ensurePuzzles(); if (location.hash !== '#lesson-swap') return; return vCourse(swapCourse(L)); }
   if (L.build && L.id === 'finish') { view.innerHTML = `${topbar(L.name, { sub: L.track, close: 'lessons' })}${motion.skeleton('lesson')}`; const C = await finishCourse(L); if (location.hash !== '#lesson-finish') return; return vCourse(C); }
   if (L.build && L.id === 'bcheck') return vCourse(bcCourse(L));
+  if (L.build && L.id === 'histhreats') return vCourse(thrCourse(L));
   if (L.kind === 'course') return vCourse(L);
   if (L.kind === 'threat') { view.innerHTML = `${topbar(L.name, { sub: L.track, close: 'lessons' })}${motion.skeleton('lesson')}`; return vThreatLesson(L); }
   if (L.source === 'games') { view.innerHTML = `${topbar(L.name, { sub: L.track, close: 'lessons' })}${motion.skeleton('lesson')}`; return vGameLesson(L); }
@@ -6363,6 +6900,7 @@ async function vLesson(id) {
     <div class="actions"><button type="button" id="start">Solve 8 puzzles</button></div>`;
   board = new Board($('#b'), { fen: c.fen(), orientation: me });
   board.lastMove(s0);
+  anaHere(() => ({ start: ex.fen, moves: [s0], color: me }));
   boardDemo($('#demo'), { start: c.fen(), moves: ex.moves.slice(1), me, firstLast: s0 })(0);
   $('#start').onclick = () => lessonSession(L, ex.id);
 }
@@ -6383,6 +6921,8 @@ function vCourse(L, i = 0, score = { by: {} }) {
     </section>
     <div class="actions"><button type="button" class="alt" id="cprev" ${i ? '' : 'disabled'}>Back</button>${st.t === 'find' ? '<button type="button" class="alt" id="chint">Hint</button>' : ''}<button type="button" id="cnext" ${st.t === 'find' || st.t === 'pick' ? 'disabled' : ''}>${i === n - 1 ? 'Finish' : 'Next'}</button></div>`;
   const rec = f => { if (!score.by[i]) score.by[i] = { f }; };   // a step is scored once, by its first try, however often you come back to it
+  // Analyze from here: a shown position at once; a question (find the move, pick the idea) once it is answered or the move is shown
+  let open = st.t === 'find' || st.t === 'pick', shownU = null;
   $('#cprev').onclick = () => vCourse(L, i - 1, score);
   $('#cnext').onclick = () => vCourse(L, i + 1, score);
   if (st.t === 'pick') {
@@ -6393,11 +6933,12 @@ function vCourse(L, i = 0, score = { by: {} }) {
       b.classList.add(o.ok ? 'right' : 'wrong'); o.ok ? sfx.good() : sfx.bad(); buzz(o.ok ? 30 : 80);
       { const w = [].concat(o.why); $('#why').innerHTML = `<div class="helpbox ${o.ok ? '' : 'warn'}"><p><b>${o.ok ? 'Right.' : 'Not quite.'}</b> ${esc(w[0])}</p>${w.slice(1).map(t => `<p>${esc(t)}</p>`).join('')}</div>`; }
       if (o.san && board) { board.clearArrows && board.clearArrows(); const c = new Chess(st.fen); try { const mv = c.move(o.san); board.arrow(mv.from + mv.to, o.ok ? 'good' : 'bad'); } catch (e) { /* not a move */ } }
-      if (o.ok) { for (const x of view.querySelectorAll('#qopts button')) x.disabled = true; $('#cnext').disabled = false; showBelowBoard($('#why')); }
+      if (o.ok) { open = false; for (const x of view.querySelectorAll('#qopts button')) x.disabled = true; $('#cnext').disabled = false; showBelowBoard($('#why')); }
     };
   }
   if (!st.fen) return;
   board = new Board($('#b'), { fen: st.fen, orientation: st.flip ? (me === 'w' ? 'b' : 'w') : me, onMove: uci => onMove(uci) });
+  anaHere(() => (open ? null : { start: st.fen, moves: shownU ? [shownU] : [], color: st.flip ? (me === 'w' ? 'b' : 'w') : me }));
   const paint = () => { for (const [u, k] of st.arrows || []) board.arrow(u, k || 'info'); for (const q of st.marks || []) board.mark(q, 'zone'); if (st.last) board.lastMove(st.last); };
   paint();
   if (st.t === 'show' && st.moves) {
@@ -6411,7 +6952,7 @@ function vCourse(L, i = 0, score = { by: {} }) {
     try { mv = c.move({ from: uci.slice(0, 2), to: uci.slice(2, 4), promotion: uci[4] || 'q' }); } catch (e) { return; }
     board.disable();
     if (st.accept.includes(mv.san)) {
-      rec(tries ? 0 : 1);
+      rec(tries ? 0 : 1); open = false; shownU = mv.from + mv.to + (mv.promotion || '');
       sfx.good(); buzz(30); await board.play(uci, false);
       $('#msg').className = 'msg ok'; $('#msg').textContent = `${mv.san}: right.`;
       $('#why').innerHTML = `<div class="helpbox">${[].concat(st.why).map(t => `<p>${esc(t)}</p>`).join('')}</div>`;
@@ -6424,7 +6965,7 @@ function vCourse(L, i = 0, score = { by: {} }) {
     $('#msg').textContent = (st.wrong && st.wrong[mv.san]) || `${mv.san} is not it. Look again.`;
     if (tries >= 2) $('#msg').textContent += ` The move is ${st.accept[0]} (green arrow).`;
     await board.set(st.fen, false); paint();   // set() clears the arrows and marks, so the green arrow and the hint squares go on after it
-    if (tries >= 2) { const a = new Chess(st.fen).move(st.accept[0]); board.arrow(a.from + a.to, 'good'); }
+    if (tries >= 2) { const a = new Chess(st.fen).move(st.accept[0]); board.arrow(a.from + a.to, 'good'); open = false; } // the move is shown: the question is over
     if (hinted) for (const q of st.hintSq || []) board.mark(q, 'hint');
     board.enable(me);
   }
@@ -6458,7 +6999,7 @@ function lessonFinish(L, right, total, extra = '') {
   const nx = lessonDue().filter(x => x !== L)[0] || lessonNext();
   resultScreen(L.name, 'lessons', `${right} of ${total} solved`,
     `<p>${ok ? 'You have the idea. It comes back in a few days so it stays.' : 'Not solid yet: this lesson comes back tomorrow.'} ${extra}</p>`,
-    `<button type="button" class="alt" id="back">All lessons</button>${L.practice ? `<button type="button" id="prac">${esc(L.id === 'swap' ? ST.practice : L.id === 'finish' ? CT.practise : T.practice)}</button>` : ''}${nx ? `<button type="button" id="nxl">Next: <span>${esc(nx.name)}</span></button>` : ''}`);
+    `<button type="button" class="alt" id="back">All lessons</button>${L.practice ? `<button type="button" id="prac">${esc(L.id === 'swap' ? ST.practice : L.id === 'finish' ? CT.practise : L.id === 'histhreats' ? TT.practise : T.practice)}</button>` : ''}${nx ? `<button type="button" id="nxl">Next: <span>${esc(nx.name)}</span></button>` : ''}`);
   $('#back').onclick = () => go('lessons');
   if (L.practice) $('#prac').onclick = () => go(L.practice);
   if (nx) $('#nxl').onclick = () => go('lesson-' + nx.id);
@@ -6682,7 +7223,7 @@ function egMine(list, i, wins) {
   board = new Board($('#b'), { fen: fens[e.ply], orientation: g.color });
   let result;
   playOut({
-    startFen: fens[e.ply], color: g.color, lastUci: e.ply > 0 ? g.uci[e.ply - 1] : null, strength: 'full', exitLabel: i + 1 < list.length ? 'Next' : 'Finish',
+    startFen: fens[e.ply], color: g.color, lastUci: e.ply > 0 ? g.uci[e.ply - 1] : null, from: { start: g.startFen || ANA_START, moves: g.uci.slice(0, e.ply) }, strength: 'full', exitLabel: i + 1 < list.length ? 'Next' : 'Finish',
     title: win ? `Move ${e.moveNo}: you had ${Math.round(e.wb)}% here. Win it: reach +6 or mate.` : `Move ${e.moveNo}: about equal here. Hold at least the draw for 15 moves.`,
     goal: { ...(win ? { type: 'convert', max: 40 } : { type: 'draw', max: 15 }), hint: 'activate your king, and before every move check his checks, captures and threats.',
       onEnd: won => { if (result === undefined) { result = won; if (won) addXP(15); if (S.fzEg) fzAdd('endgame'); } if (won) { S.meta.egGames = [...new Set([...(S.meta.egGames || []), key])].slice(-500); saveMeta(); } } },
@@ -7279,7 +7820,9 @@ async function analyseGame(g) {
   const ok = await analyseQuick(g, { stale, search: engine.search, budget: engine.budget, save: savePending, progress: (k, n) => setProg(g, 0.6 * k / n, { move: Math.ceil(k / 2), of: Math.ceil((n - 1) / 2) }) });
   if (!ok) return false;
   const r = await deepCheck(g, (k, n) => setProg(g, 0.6 + 0.4 * (n ? k / n : 0), n ? { key: k, of: n } : { tb: 1 }), null, { save: savePending, stale });
-  return r >= 0;
+  if (r < 0) return false;
+  await quickCheck(g, { stale }); // a label that still waits (stopped here, or a failed search) is done by quickKick later
+  return true;
 }
 function pumpQueue() {
   const Y = S.sync;
@@ -7301,13 +7844,13 @@ function pumpQueue() {
         }
         dropFromQueue(g);
         if (Y.skip.has(g.id)) { adoptStored(Y.skip.get(g.id)); Y.skip.delete(g.id); continue; }
-        finishGame(g, { scan: false }); any = true;
+        finishGame(g, { scan: false }); any = true; if (thrAuto()) thrCatchUp(); // its threat searches, in the background
         Y.ready = { rid: g.rid, opp: g.opp };
       }
     } catch (e) { Y.err = e.message || String(e); Y.errAt = Date.now(); }
     finally {
       Y.running = null; Y.cur = null; Y.line = null;
-      if (any) { caroCheckGames(); surpriseScan(); }
+      if (any) { caroCheckGames(); surpriseScan(); quickKick(); }
       refreshPill();
       if (any && ['today', 'games'].includes(location.hash.slice(1) || 'today')) routeIdle(); // the list and Today show the new game
     }
@@ -7319,7 +7862,7 @@ function syncKick() {
   pumpQueue();
   fetchNew().then(() => pumpQueue()).catch(() => {}).finally(() => { if (!S.roast.sync) { S.roast.sync = true; roastCheck(); } }); // the roast waits for the first fetch and its analysis
 }
-document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') { syncKick(); repairKick(); } });
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') { syncKick(); repairKick(); quickKick(); } });
 
 // The Import screen's own view of the queue: the games waiting, a bar, and what the engine is doing.
 function tickImport() {
@@ -7408,10 +7951,10 @@ window.addEventListener('unhandledrejection', e => showError((e.reason && (e.rea
   { const pl = await store.loadProfiles(); S.profilesOk = pl !== null; S.profiles = pl || []; }
   step('');
   // for the browser tests, on localhost ?dev only: the state and the card functions
-  if (location.hostname === 'localhost' && /dev/.test(location.search)) Object.assign(window.__ct ||= {}, { swapCourse, lessonFinish, lessonDue, punServes, positionCandidates, convRecSync, convBad, punRun, punPick, punDue, punState, convPoolNow, ensureConvOk, convRec, convPick: punPick, finishCourse, convertCandidates, swapRun, swapMig, weakSpots, swapBuilt, swapPoolNow, swapPick, swapDue, swapState, bcCounts, bcPick, bcDue, bcPoolNow, drillState, S, CD, TREES, activeTrees, regOf, cardsOf, treeDue, nowCtx, daily, learnBlock, newMovesLeft, pieceItem, treeNext, PL, paceStart, paceStop, dayHours, caroMatch, bossCandidates,
-    SP, sparScope, sparTargets, sparPlanScope, learnChain, focusSpots, focusDone, forceSpots: list => { FORCED_SPOTS = Array.isArray(list) ? list : null; }, ensureCards, bcPuzzles, replyRateLine, focusList, focusGraded, bforceLeft, markSeen, puzState });
+  if (location.hostname === 'localhost' && /dev/.test(location.search)) Object.assign(window.__ct ||= {}, { swapCourse, lessonFinish, lessonDue, punServes, positionCandidates, convRecSync, convBad, punRun, punPick, punDue, punState, convPoolNow, ensureConvOk, convRec, convPick: punPick, finishCourse, convertCandidates, swapRun, swapMig, weakSpots, swapBuilt, swapPoolNow, swapPick, swapDue, swapState, bcCounts, bcPick, bcDue, bcPoolNow, drillState, S, CD, TREES, activeTrees, regOf, cardsOf, treeDue, nowCtx, daily, learnBlock, newMovesLeft, pieceItem, treeNext, PL, paceStart, paceStop, dayHours, caroMatch, bossCandidates, reviewMoves, PREF, ana: () => ({ open: !!ANA, now: anaNow() }), engineWaiting: () => engine.waiting(), SP, sparScope, sparTargets, sparPlanScope, learnChain, focusSpots, focusDone, forceSpots: list => { FORCED_SPOTS = Array.isArray(list) ? list : null; }, ensureCards, bcPuzzles, replyRateLine, focusList, focusGraded, bforceLeft, markSeen, puzState, thrPoolNow, thrDue, thrDay, thrState, thrSearch, thrCatchUp, refMig, thrMissedOpen, thrPickNew, thrDueCount, ownerNow, villainStats, loadSeed, storeGame: g => store.put('games', g.id, gameDoc(g)), thrRunList: list => { S.thrList = list; go('thrdrill-list'); } });
   if (!USER) await decideUser();
   await ensureConvOk().catch(() => {}); // drill D's cached lines: loaded once before the first screen, so Today, the weak spots and the missed positions agree on what drill D serves
+  refMig(); // once: the Find his reply items move to their owners (after drill D's lines: the owner rule asks what drill D serves)
   if (!USER && S.loadError) { try { USER = localStorage.getItem('ccUser:' + store.currentProfile()) || OWNER; } catch (e) { USER = OWNER; } applyRep(); if (SEEDS[USER] && !S.seedCount) await loadSeed(); }
   if (!USER) await setupScreen();
   window.addEventListener('hashchange', () => route(true));
@@ -7429,6 +7972,20 @@ window.addEventListener('unhandledrejection', e => showError((e.reason && (e.rea
   });
   // PC: Enter = the screen's primary button, H = the hint, Esc = back (js/keys.js); Enter waits while the board takes his move
   installKeys({ root: view, boardWaits: () => !!(board && board.inputOn) });
+  // Analyze from here: the top bar's button (or A) opens the analysis board over the screen; the button shows while the screen gives a position
+  document.addEventListener('click', e => { if (e.target.closest('.topbar .ana')) { e.preventDefault(); anaOpen(); } else if (e.target.closest('.topbar .flip')) { e.preventDefault(); flipNow(); } });
+  { let t = null; new MutationObserver(() => { if (!t) t = setTimeout(() => { t = null; barPaint(); }, 90); }).observe(view, { childList: true, subtree: true, attributes: true, attributeFilter: ['hidden'] }); }
+  // while it is open, the screen under it takes no keys (its move browser, Enter, H): ◀ ▶ step the analysis, Esc is Back
+  window.addEventListener('keydown', e => {
+    if (!ANA) return;
+    if ([...ANA.ov.querySelectorAll('[role="dialog"]')].some(d => d.childElementCount > 0)) return; // the promotion picker keeps its keys
+    e.stopImmediatePropagation();
+    if (e.ctrlKey || e.metaKey || e.altKey || /input|textarea|select/i.test((e.target && e.target.tagName) || '')) return;
+    const click = q => { const b = ANA.ov.querySelector(q); if (b && !b.disabled) { e.preventDefault(); b.click(); } };
+    if (e.key === 'ArrowLeft') click('#aprev'); else if (e.key === 'ArrowRight') click('#anext');
+    else if ((e.key === 'f' || e.key === 'F' || e.code === 'KeyF') && !e.repeat) click('#aflip');
+    else if (e.key === 'Escape' && !e.repeat) { e.preventDefault(); history.back(); }
+  }, true);
   // board size, per device: large, medium or small (small leaves the most room for text on a phone)
   // Auto (the default) keeps room for a few lines of text under the board on any screen height
   const SIZES = ['a', 'l', 'm', 's'], SNAME = { a: 'Board: auto size', l: 'Board: large', m: 'Board: medium', s: 'Board: small' }, SLABEL = { a: 'Auto', l: 'L', m: 'M', s: 'S' };
@@ -7439,7 +7996,7 @@ window.addEventListener('unhandledrejection', e => showError((e.reason && (e.rea
     const b = e.target.closest('.topbar .bsz'); if (!b) return;
     size = SIZES[(SIZES.indexOf(size) + 1) % SIZES.length]; setSize(size);
     for (const o of document.querySelectorAll('.xptoast.sz')) o.remove();
-    const t = document.createElement('div'); t.className = 'xptoast sz'; t.textContent = SNAME[size]; document.body.appendChild(t); setTimeout(() => t.remove(), 1200);
+    const t = document.createElement('div'); t.className = 'xptoast sz'; t.textContent = SNAME[size]; toastAt(t); document.body.appendChild(t); setTimeout(() => t.remove(), 1200);
     try { localStorage.setItem('boardSize2', size); } catch (err) { /* no storage */ }
   });
   new MutationObserver(() => setSize(size)).observe(view, { childList: true });
@@ -7459,7 +8016,8 @@ window.addEventListener('unhandledrejection', e => showError((e.reason && (e.rea
     if (a && a.getAttribute('href') === location.hash) { e.preventDefault(); route(); window.scrollTo(0, 0); }
   });
   route();
-  if (store.storageMode() === 'db') { syncKick(); repairKick(); } // (memory mode starts them after a backup is loaded, see loadBackupMemory)
+  if (store.storageMode() === 'db') { syncKick(); repairKick(); quickKick(); } // (memory mode starts them after a backup is loaded, see loadBackupMemory)
+  if (thrAuto()) setTimeout(thrCatchUp, 4000); // the threat searches his games still lack, after the first screen
   // not signed in (the dev mode, or a real visitor without an account): said for 5 s, then gone, so it never sits on the buttons of a session
   if (store.storageMode() !== 'db') { const el = statusLine(), t = String(Date.now()); el.className = 'savestate bad'; el.textContent = 'Not signed in: nothing is saved.'; el.dataset.t = t; setTimeout(() => { if (el.dataset.t === t) el.textContent = ''; }, 5000); }
 })();

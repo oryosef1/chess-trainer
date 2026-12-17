@@ -1,11 +1,11 @@
 // Labels for every move, accuracy and counts (docs/specs/2026-12-16-game-review.md, lane 0). Pure: no DOM, no store.
 // A label per ply from the stored analysis g.ev (ev[i] = the position before ply i), for both sides.
 import { Chess } from '../lib/chess.js';
-import { fensOf, winFor, seeGain, VAL } from './core.js';
+import { fensOf, winFor, seeGain, material } from './core.js';
 import { posKey, fnv } from './cards.js';
 
 // The version of the stored label counts (lab, labv on a game document): stored counts with another version are made again. Bump it with any rule change.
-export const LABV = 1;
+export const LABV = 2; // 2: strict Brilliant and Great (a real sacrifice, the only good move, hard to find by the quick search; 2026-12-18)
 export const LABELS = ['brilliant', 'great', 'best', 'excellent', 'good', 'book', 'forced', 'inaccuracy', 'mistake', 'miss', 'blunder'];
 const clamp = (x, a, b) => Math.min(b, Math.max(a, x));
 
@@ -28,54 +28,97 @@ function winsOf(evB, evA, fenAfter, mover) {
   else return null;
   return { wb: winFor(evB.l[0], mover), wa };
 }
-// Could the opponent win material by capturing on `sq`? A cheap test before the exact count (seeGain): it needs an attacker, and either
-// the piece has fewer than two defenders or the cheapest attacker is worth no more than the piece.
-function hangs(a, sq, owner, opp) {
-  const att = a.attackers(sq, opp); if (!att.length) return false;
-  if (a.attackers(sq, owner).length < 2) return true; // one defender may be pinned: leave that to seeGain
-  const V = VAL[a.get(sq).type];
-  return att.some(s => (a.get(s).type === 'k' ? 99 : VAL[a.get(s).type]) <= V);
-}
-// What the move gives away: the moved piece (what the opponent wins on its square, minus what it took) or any other piece of the mover that
-// became more exposed. The king is left out.
-function gives(fenBefore, fenAfter, mv) {
-  let best = 0;
-  const b = new Chess(fenBefore), a = new Chess(fenAfter), opp = mv.color === 'w' ? 'b' : 'w';
-  if (mv.piece !== 'k' && VAL[mv.piece] - (VAL[mv.captured] || 0) >= 2 && hangs(a, mv.to, mv.color, opp)) best = seeGain(fenAfter, mv.to) - (VAL[mv.captured] || 0);
-  for (const row of a.board()) for (const p of row) {
-    if (!p || p.color !== mv.color || p.type === 'k' || p.type === 'p' || p.square === mv.to) continue; // a pawn is worth 1: it can never give 2
-    const q = b.get(p.square);
-    if (!q || q.type !== p.type || q.color !== p.color || !hangs(a, p.square, mv.color, opp)) continue; // only an attacked piece can be given away
-    const ga = seeGain(fenAfter, p.square);
-    if (ga >= 2) best = Math.max(best, ga - seeGain(fenBefore, p.square));
+// A real sacrifice (2026-12-18): along the opponent's best reply line after the move, his first reply leaves the mover down 2 or more points of
+// material and the mover's next move in the line does not win it back (2 positions in a row). The balance is counted against the position
+// before the move, or before an exchange still going on when that was lower (`prev`: the 1 or 2 positions before it, most recent first), so
+// a piece taken back late or left in an unfinished exchange is no sacrifice. A piece offered and not taken is none either.
+// `line` is the first line of the position after the move (null: the game is over). -> { sac: true | false | null (the line is under 2
+// plies: not known until a longer line comes), deficits: [after the move, after reply 1, after his next move] }
+const balOf = (fen, me) => { const c = new Chess(fen); return material(c, me) - material(c, me === 'w' ? 'b' : 'w'); };
+export function sacrifice(fen, fenAfter, line, prev = []) {
+  const me = fen.split(' ')[1], ref = Math.min(balOf(fen, me), ...prev.filter(Boolean).map(f => balOf(f, me))), c = new Chess(fenAfter);
+  const deficits = [ref - (material(c, me) - material(c, me === 'w' ? 'b' : 'w'))];
+  for (const u of ((line && line.pv) || []).slice(0, 2)) {
+    try { c.move({ from: u.slice(0, 2), to: u.slice(2, 4), promotion: u[4] }); } catch (e) { break; }
+    deficits.push(ref - (material(c, me) - material(c, me === 'w' ? 'b' : 'w')));
+    if (c.isGameOver()) break;
   }
-  return best;
+  if (deficits.length < 3) return { sac: line && !c.isGameOver() ? null : false, deficits };
+  return { sac: deficits[1] >= 2 && deficits[2] >= 2, deficits };
 }
-
+// A recapture: the move takes on the square the opponent just took on (the piece that made the capture stands there), or it takes something
+// and so wins back what that capture took (the balance after it is no worse than before the opponent's capture; `prev` is the position
+// before it).
+export function recapture(fen, fenAfter, uci, prevCapTo, prev) {
+  if (!prevCapTo) return false;
+  if (uci.slice(2, 4) === prevCapTo) return true;
+  const me = fen.split(' ')[1];
+  return !!prev && balOf(fenAfter, me) > balOf(fen, me) && balOf(fenAfter, me) >= balOf(prev, me);
+}
+// Hard to find: the quick search does not choose the move. The quick search is "a glance": Stockfish 19 lite, one thread, its hash cleared,
+// to QUICK_DEPTH plies (js/engine.js quickMove in the app, tools/quicklib.mjs for the seeds: the same build, so the same move). It is stored on
+// the position before the move as ev.q (its move, uci) and the stored one wins; a move that needs it and has none waits for it (labelMove's `quick`).
+export const QUICK_DEPTH = 4;
+// Brilliant or Great (docs/specs/2026-12-16-game-review.md, labels of 2026-12-18). -> { kind: 'brilliant' (it still needs the quick search not
+// to choose it), 'great' or null, great: whether it is Great when it is not Brilliant, line: true when it could be Brilliant but the line after
+// it is too short to tell (retried when a longer line comes) }
+//  Brilliant: the engine's move, losing under 1; the second line at least 10 worse; a real sacrifice; not decided (wb <= 85, wa >= 40); and
+//  hard to find (labelMove: ev.q, the quick search's move, is another move).
+//  Great (his own moves, greatOK): the only good move, well found and not obvious: the engine's move, losing under 2; the second line
+//  GREAT_GAP (20) or more worse; wb < 95; not a check, not a capture that wins material (the exchange on the square comes out ahead; en
+//  passant: the pawn that took is not lost back), not a recapture (recapture()), not a check evasion with 2 legal moves or fewer. No quick
+//  search: measured on 471 games, the depth-4 test left 5.7 Greats per 100 games and depth 2 left 7.6; this rule gives 36.9.
+export const GREAT_GAP = 20;
+function special({ fen, fenAfter, uci, ev, evNext, w, L, nLegal, prevCapTo, greatOK, prevFens, greatGap = GREAT_GAP }) {
+  const mover = fen.split(' ')[1], top = ev.l[0], none = { kind: null, great: false, line: false };
+  if (!(uci === ev.b || uci === top.pv[0]) || ev.l.length < 2 || ev.l[1].pv[0] === uci || nLegal < 2) return none;
+  const gap = w.wb - winFor(ev.l[1], mover);
+  const great = greatOK && L < 2 && gap >= greatGap && w.wb < 95 && notObvious(fen, fenAfter, uci, nLegal, prevCapTo, prevFens);
+  if (L < 1 && gap >= 10 && w.wb <= 85 && w.wa >= 40) {
+    const s = sacrifice(fen, fenAfter, evNext && evNext.l.length ? evNext.l[0] : null, prevFens || []).sac;
+    if (s) return { kind: 'brilliant', great, line: false };
+    if (s === null) return { kind: null, great: false, line: true }; // could be Brilliant: Best until a longer line tells
+  }
+  return great ? { kind: 'great', great, line: false } : none;
+}
+// Not one of the obvious moves a Great leaves out: a check, a capture that wins material, a recapture, a check evasion with 2 legal moves or fewer.
+function notObvious(fen, fenAfter, uci, nLegal, prevCapTo, prevFens) {
+  const c = new Chess(fen);
+  if (c.inCheck() && nLegal <= 2) return false;
+  if (recapture(fen, fenAfter, uci, prevCapTo, prevFens && prevFens[0])) return false;
+  let mv = null; try { mv = c.move({ from: uci.slice(0, 2), to: uci.slice(2, 4), promotion: uci[4] }); } catch (e) { return false; }
+  if (/[+#]/.test(mv.san)) return false;
+  if (mv.captured && (mv.flags.includes('e') ? seeGain(fenAfter, mv.to) < 1 : seeGain(fen, mv.to) > 0)) return false;
+  return true;
+}
 // The label of ONE move: the single rule set behind labelGame (every move of a game) and the analysis board (every move he plays there).
 // { fen, fenAfter, uci } the position before, after and the move (e2e4, e7e8q); { ev, evNext } the engine's results for the position before and after
-// ({ b, l: lines in White's view } each; evNext null = game over); prevLoss = the loss of the move just before (null when there is none);
-// prevCapTo = the square a piece was just taken on (null when the last move took nothing); ply < 30 allows Book; greatOK = Great may be given
-// (the games: his own moves only). -> { label, loss, wb, wa }, or null when either position is not analysed.
-export function labelMove({ fen, fenAfter, uci, ev, evNext, prevLoss = null, prevCapTo = null, ply = 99, book = null, greatOK = false }) {
+// ({ b, l: lines in White's view, q: the quick search's move } each; evNext null = game over); prevLoss = the loss of the move just before (null when there is none);
+// prevCapTo = the square a piece was just taken on (null when the last move took nothing); prevFens = the 1 or 2 positions before `fen`, most recent
+// first (for the sacrifice's balance); ply < 30 allows Book; greatOK = Great may be given (the games: his own moves only); greatGap = Great's
+// only-move gap (GREAT_GAP). -> { label, loss, wb, wa, quick?, retry? }, or null when either position is not analysed. `quick` ('brilliant'):
+// the move is Brilliant if the quick search does not choose it, and ev.q is not there yet; until it is, the move is Best. `retry: 'line'`: it may be
+// Brilliant but the line after it is under 2 plies; it is Best now and is labelled again when a longer line comes (the repair of short lines).
+export function labelMove({ fen, fenAfter, uci, ev, evNext, prevLoss = null, prevCapTo = null, prevFens = null, ply = 99, book = null, greatOK = false, greatGap = GREAT_GAP }) {
   const mover = fen.split(' ')[1], w = winsOf(ev, evNext, fenAfter, mover);
   if (!w) return null;
   const L = Math.max(0, w.wb - w.wa);
   const isBest = uci === ev.b || uci === ev.l[0].pv[0] || L < 1;
   const c = new Chess(fen), nLegal = c.moves().length;
-  let label;
+  let label = null, quick = null, retryLine = false;
   if (ply < 30 && L <= 5 && book && book.has(posKey(fen)) && book.has(posKey(fenAfter))) label = 'book';
   else if (nLegal === 1) label = 'forced';
   else {
-    let mv = null;
-    if (isBest && w.wb <= 85 && w.wa >= 50) try { mv = c.move({ from: uci.slice(0, 2), to: uci.slice(2, 4), promotion: uci[4] }); } catch (e) { mv = null; }
-    if (mv && !mv.promotion && gives(fen, fenAfter, mv) >= 2) label = 'brilliant';
-    else if (greatOK && isBest && L < 2 && ev.l.length >= 2 && w.wb - winFor(ev.l[1], mover) >= 15 && w.wb < 95 && nLegal > 2 && !(prevCapTo && uci.slice(2, 4) === prevCapTo)) label = 'great';
-    else if (L >= 10 && prevLoss != null && prevLoss >= 10) label = 'miss';
-    else if (isBest) label = 'best';
-    else label = L < 2 ? 'excellent' : L < 5 ? 'good' : L < 10 ? 'inaccuracy' : L < 20 ? 'mistake' : 'blunder';
+    const sp = special({ fen, fenAfter, uci, ev, evNext, w, L, nLegal, prevCapTo, greatOK, prevFens, greatGap });
+    // a Brilliant waits on the quick search and is Best until it comes (then Brilliant, or Great when a glance finds it and it is Great)
+    if (sp.kind === 'brilliant' && ev.q) label = ev.q !== uci ? 'brilliant' : sp.great ? 'great' : null;
+    else if (sp.kind === 'great') label = 'great';
+    if (!label) label = L >= 10 && prevLoss != null && prevLoss >= 10 ? 'miss' : isBest ? 'best'
+      : L < 2 ? 'excellent' : L < 5 ? 'good' : L < 10 ? 'inaccuracy' : L < 20 ? 'mistake' : 'blunder';
+    if (sp.kind === 'brilliant' && !ev.q) quick = 'brilliant';
+    if (sp.line) { retryLine = true; if (!ev.q) quick = 'brilliant'; }
   }
-  return { label, loss: L, wb: w.wb, wa: w.wa };
+  return { label, loss: L, wb: w.wb, wa: w.wa, ...(quick ? { quick } : {}), ...(retryLine ? { retry: 'line' } : {}) };
 }
 
 // -> one entry per ply: { ply, color, label, loss, wb, wa, san, uci } (label null when that ply is not analysed)
@@ -85,12 +128,15 @@ export function labelGame(g, { book = null } = {}) {
     const mover = fens[i].split(' ')[1];
     const e = { ply: i, color: mover, label: null, loss: null, wb: null, wa: null, san: g.san[i], uci: g.uci[i] };
     out.push(e);
-    const r = labelMove({ fen: fens[i], fenAfter: fens[i + 1], uci: g.uci[i], ev: g.ev[i], evNext: g.ev[i + 1], ply: i, book, greatOK: mover === g.color,
+    const r = labelMove({ fen: fens[i], fenAfter: fens[i + 1], uci: g.uci[i], ev: g.ev[i], evNext: g.ev[i + 1], ply: i, book, greatOK: mover === g.color, prevFens: [fens[i - 1], fens[i - 2]],
       prevLoss: i > 0 ? out[i - 1].loss : null, prevCapTo: i > 0 && g.san[i - 1].includes('x') ? g.uci[i - 1].slice(2, 4) : null });
-    if (r) { e.label = r.label; e.loss = r.loss; e.wb = r.wb; e.wa = r.wa; }
+    if (r) { e.label = r.label; e.loss = r.loss; e.wb = r.wb; e.wa = r.wa; if (r.quick) e.quick = r.quick; if (r.retry) e.retry = r.retry; }
   }
   return out;
 }
+// The plies whose label waits on the quick search (labelMove's `quick`): the caller searches them (QUICK_DEPTH, a fresh hash), stores the move as
+// g.ev[ply].q and labels the game again.
+export const quickPlies = labels => labels.filter(e => e.quick).map(e => e.ply);
 
 /* ---------- counts ---------- */
 const zero = () => Object.fromEntries([...LABELS, 'blunders'].map(k => [k, 0]));
@@ -108,6 +154,8 @@ export function labelCounts(g, { book = null, labels = null } = {}) {
 }
 
 /* ---------- accuracy (Lichess AccuracyPercent, modules/analyse/src/main/AccuracyPercent.scala, file last changed in lila commit 7245313a) ---------- */
+// Kept after the 2026-12-18 test (tools/acc_eval.mjs on 737 of our games): a curve fitted to our games, leaving out recaptures and decided
+// moves, and harsher move curves were each worse on one of: who won, the game 189939130130, the spread of one player's accuracy.
 // Lichess's fromWinPercents adds 1 to the fitted curve ("uncertainty bonus (due to imperfect analysis)") before clamping to 0..100: confirmed.
 const accOf = (before, after) => after >= before ? 100 : clamp(103.1668100711649 * Math.exp(-0.04354415386753951 * (before - after)) - 3.166924740191411 + 1, 0, 100);
 const stddev = xs => { const m = xs.reduce((a, b) => a + b, 0) / xs.length; return Math.sqrt(xs.reduce((a, b) => a + (b - m) ** 2, 0) / xs.length); };
@@ -136,6 +184,21 @@ export function accuracy(g, { book = null, labels = null } = {}) {
   const side = s => s[3] ? (s[0] / s[1] + s[3] / s[2]) / 2 : null;
   const r = { w: side(sum.w), b: side(sum.b) };
   return { ...r, me: g.color === 'w' ? r.w : r.b, opp: g.color === 'w' ? r.b : r.w };
+}
+
+/* ---------- only moves (the review summary, 2026-12-18) ---------- */
+// His positions where the engine's best move was clearly better than its second (by KEY_GAP win% or more, from the stored lines; Book and Forced
+// left out), and how many of them he found: the engine's move, or one that lost under 2. -> { found, of }
+export const KEY_GAP = 10;
+export function keyMovesFound(g, labels) {
+  let of = 0, found = 0;
+  for (const e of labels) {
+    if (e.color !== g.color || !e.label || e.label === 'book' || e.label === 'forced') continue;
+    const ev = g.ev[e.ply]; if (!ev || !ev.l || ev.l.length < 2) continue;
+    if (winFor(ev.l[0], e.color) - winFor(ev.l[1], e.color) < KEY_GAP) continue;
+    of++; if (g.uci[e.ply] === ev.b || g.uci[e.ply] === ev.l[0].pv[0] || e.loss < 2) found++;
+  }
+  return { found, of };
 }
 
 /* ---------- opening name ---------- */

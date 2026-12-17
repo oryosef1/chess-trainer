@@ -78,6 +78,10 @@ function artOf(pref) {
   const id = resolveSet(pref, document.documentElement.dataset.look, SETS.size ? [...SETS.keys()] : null);
   return { id, own: pref === 'look', file: `pieces/${id === 'classic' ? 'standard' : id}.svg`, s: SETS.get(id) || null };
 }
+// Flip (the top bar's, F): the app says whether its boards are turned from their screen's own orientation (a new board of the same
+// drill session comes turned too); a board made with noFlip (the analysis board, which turns itself) never is
+let flippedNow = () => false;
+export const flipHook = f => { flippedNow = f; };
 export function restyleBoards() { for (const b of LIVE) if (b.el.isConnected && b.cb) b.restyle(); else LIVE.delete(b); }
 // any change that can change a board's tokens without a call to restyleBoards (the system's light or dark, the look, the mode, the skin, the app's
 // set): the boards re-read them (marks drawn from js read them once per redraw: arrow width, dashes, outline, shapes), once per frame
@@ -92,8 +96,9 @@ try {
 
 export class Board {
   // set: this board's own set (an id, 'classic' or 'look'); none = the app's set, followed when it changes
-  constructor(el, { fen, orientation = 'w', onMove = null, coords = true, set = null } = {}) {
+  constructor(el, { fen, orientation = 'w', onMove = null, coords = true, set = null, noFlip = false } = {}) {
     this.chess = new Chess(fen); window.__tb = this; // lets the automated tests read the position
+    if (!noFlip && flippedNow()) orientation = orientation === 'w' ? 'b' : 'w';
     this.el = el; this.orient = orientation;
     this.onMove = onMove;
     this.ownSet = set; this.art = artOf(this.setPref());
@@ -110,6 +115,9 @@ export class Board {
     // right-click and drag draws your own arrows and circles (plain, Shift, Alt, Shift+Alt: the set's --rc-ok, --rc-bad, --rc-info, --rc-warn); a left click clears them
     this.onDown = e => { if (e.button === 0 && this.cb && this.cb.setAnnotations) try { this.cb.setAnnotations({}); } catch (err) { /* board gone */ } };
     el.addEventListener('mousedown', this.onDown);
+    // a finger or the mouse held on the board (a drag): the board is never turned under it
+    this.held = false; this.onHold = () => { this.held = true; }; this.onFree = () => { this.held = false; };
+    el.addEventListener('pointerdown', this.onHold); window.addEventListener('pointerup', this.onFree); window.addEventListener('pointercancel', this.onFree);
     this.inputOn = false; this.busy = Promise.resolve(); this.want = null; this.snap = null; // want: the colour input is meant to be on for (kept while a position is only being viewed)
     this.showCheck();
   }
@@ -265,5 +273,18 @@ export class Board {
     })();
     this.busy = run.catch(() => {}); return run;
   }
-  destroy() { LIVE.delete(this); this.el.removeEventListener('mousedown', this.onDown); try { this.cb.destroy(); } catch (e) { /* ignore */ } }
+  // Turn the board (coordinates, pieces, arrows and marks redrawn by cm-chessboard). Never during a drag; a half-made tap move is dropped
+  // and his input comes back as it was. -> true when it turned
+  async flip() {
+    if (this.held || this.turning || !this.cb || this.cb.boardTurning) return false;
+    this.turning = true;
+    const on = this.inputOn, want = this.want;
+    if (on) { this.cb.disableMoveInput(); this.inputOn = false; }
+    this.clearSelection();
+    this.orient = this.orient === 'w' ? 'b' : 'w';
+    try { await this.cb.setOrientation(this.orient === 'w' ? COLOR.white : COLOR.black, false); } finally { this.turning = false; }
+    if (on && want != null) this.enable(want === 'any' ? null : want);
+    return true;
+  }
+  destroy() { LIVE.delete(this); this.el.removeEventListener('mousedown', this.onDown); this.el.removeEventListener('pointerdown', this.onHold); window.removeEventListener('pointerup', this.onFree); window.removeEventListener('pointercancel', this.onFree); try { this.cb.destroy(); } catch (e) { /* ignore */ } }
 }

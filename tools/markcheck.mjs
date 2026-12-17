@@ -172,10 +172,12 @@ export async function sampleBoards(ids) {
         const n = im.naturalWidth, cv = new OffscreenCanvas(n, n), cx = cv.getContext('2d'); cx.drawImage(im, 0, 0);
         const px = cx.getImageData(0, 0, n, n).data, q = n / 8, sq = [], core = [], lo = [], hi = [];
         // the mean colour of the darkest and of the lightest 10% of a square's pixels (by luma)
-        const ends = (x0, y0) => { const p = []; for (let y = Math.floor(y0); y < y0 + q; y++) for (let x = Math.floor(x0); x < x0 + q; x++) { const i = (y * n + x) * 4; p.push([px[i], px[i + 1], px[i + 2], 0.2126 * px[i] + 0.7152 * px[i + 1] + 0.0722 * px[i + 2]]); }
+        const ends = (x0, y0) => { const p = [], [xa, ya, xb, yb] = [x0, y0, x0 + q, y0 + q].map(clip); for (let y = Math.floor(ya); y < yb; y++) for (let x = Math.floor(xa); x < xb; x++) { const i = (y * n + x) * 4; p.push([px[i], px[i + 1], px[i + 2], 0.2126 * px[i] + 0.7152 * px[i + 1] + 0.0722 * px[i + 2]]); }
           p.sort((a, b) => a[3] - b[3]); const k = Math.max(1, Math.floor(p.length / 10)), avg = list => [0, 1, 2].map(j => list.reduce((t, v) => t + v[j], 0) / list.length);
           return [avg(p.slice(0, k)), avg(p.slice(-k))]; };
-        const mean = (x0, y0, x1, y1) => { let r = 0, g = 0, b = 0, k = 0; for (let y = Math.floor(y0); y < y1; y++) for (let x = Math.floor(x0); x < x1; x++) { const i = (y * n + x) * 4; r += px[i]; g += px[i + 1]; b += px[i + 2]; k++; } return [r / k, g / k, b / k]; };
+        // a board image may have a frame round its edge (the outer 8 px at 1024, as art/readcheck.py takes it): it is not a square, so it is left out
+        const F = Math.round(n * 8 / 1024), clip = v => Math.min(n - F, Math.max(F, v));
+        const mean = (x0, y0, x1, y1) => { [x0, y0, x1, y1] = [x0, y0, x1, y1].map(clip); let r = 0, g = 0, b = 0, k = 0; for (let y = Math.floor(y0); y < y1; y++) for (let x = Math.floor(x0); x < x1; x++) { const i = (y * n + x) * 4; r += px[i]; g += px[i + 1]; b += px[i + 2]; k++; } return [r / k, g / k, b / k]; };
         for (let rr = 0; rr < 8; rr++) for (let f = 0; f < 8; f++) { sq.push(mean(f * q, rr * q, (f + 1) * q, (rr + 1) * q)); core.push(mean((f + 0.25) * q, (rr + 0.25) * q, (f + 0.75) * q, (rr + 0.75) * q)); const [l, h] = ends(f * q, rr * q); lo.push(l); hi.push(h); }
         return { n, sq, core, lo, hi };
       }, url);

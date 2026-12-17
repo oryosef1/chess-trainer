@@ -25,6 +25,8 @@ verde_0 = "#0f2a22"
 verde_1 = "#1d4436"
 verde_2 = "#2e5e4b"
 verde_3 = "#4f7d68"
+verde_4  = "#2a5142"          # the dark squares: verde_1 lightened 5 L*, so Nero reads on them (readcheck)
+verde_5  = "#3a6a57"          # and their cloud
 
 [materials]
 carr  = ["carr_0", "carr_1", "carr_2", "carr_3", "carr_4"]
