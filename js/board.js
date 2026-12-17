@@ -27,6 +27,7 @@ class MarkArrows extends Arrows {
     super.drawArrow(arrow, index);
     const g = this.arrowGroup.lastChild, line = g && g.querySelector('.arrow-line'), head = g && g.querySelector('marker'); if (!line || !head) return;
     const w = parseFloat(line.getAttribute('stroke-width')) * (this.k || 1);
+    if (!(w > 0)) return; // a board not laid out yet (0 wide): drawn again at its first resize
     line.setAttribute('stroke-width', w + 'px');
     if (this.dash) line.setAttribute('stroke-dasharray', this.dash.map(x => x * w).join(' '));
     if (!(this.halo > 0)) return;

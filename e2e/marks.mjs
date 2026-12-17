@@ -164,6 +164,15 @@ export async function marks({ url, browser }) {
       const kinds = new Set(all.map(r => r.good)).size;
       check(dev, 'the sets do not share one palette (at least 15 different good-arrow colours)', kinds >= 15, kinds);
       await shot(page, 'marks-grid-computer');
+      // a board that is not laid out yet (0 wide, like a hidden panel) takes an arrow without NaN sizes; it gets its outline once shown
+      const hidden = await page.evaluate(async () => {
+        const { Board } = await import('./js/board.js'); const d = document.createElement('div'); d.style.cssText = 'display:none;width:200px;height:200px'; document.body.append(d);
+        const b = new Board(d, { fen: '4k3/8/8/8/8/8/8/4K3 w - - 0 1', set: 'marble' }); b.arrow('e1e2', 'good');
+        d.style.display = 'block'; await new Promise(r => setTimeout(r, 400)); window.dispatchEvent(new Event('resize')); await new Promise(r => setTimeout(r, 400));
+        const out = { halo: d.querySelectorAll('g.arrow .arrow-halo').length, nan: [...d.querySelectorAll('marker')].some(m => /NaN/.test(m.getAttribute('markerWidth'))) };
+        b.destroy(); d.remove(); return out;
+      });
+      check(dev, 'an arrow on a board not laid out yet: no NaN, its outline drawn once it is shown', !hidden.nan && hidden.halo === 1, JSON.stringify(hidden));
     } catch (e) { check(dev, 'run finished', false, String(e.message || e).replace(/\x1b\[\d+m/g, '').slice(0, 900)); await shot(page, 'marks-fail-grid').catch(() => {}); }
     check(dev, 'no console errors', errs.list.length === 0, errs.list.slice(0, 2).join(' | '));
     await close();
