@@ -488,6 +488,8 @@ function daily() {
 /* ---- pace: seconds per item for each kind of work, and the time done in each block today (docs/specs/2026-12-16-day-plan.md) ---- */
 let PACE = null; // the running session: { t: timer from plan.js, n: items it will have }
 const paceStart = (kind, n = 0) => { paceStop(0); PACE = { t: PL.makeTimer(kind, Date.now()), n }; };
+// a session says how many items it has answered so far: leaving it early (route) counts them, not 0
+const paceCount = f => { if (PACE) PACE.count = f; };
 function paceStop(items) {
   if (!PACE) return;
   const { t, n } = PACE; PACE = null;
@@ -549,7 +551,7 @@ const LEAVERS = new Set(); // things a screen undoes when it is left (a key list
 function cleanup() { if (rvKeyH) { document.removeEventListener('keydown', rvKeyH); rvKeyH = null; } SID++; for (const f of LEAVERS) f(); LEAVERS.clear(); S.guard = null; releaseEngine(); const lb = document.getElementById('leavebar'); if (lb) lb.remove(); engine.cancelAll(); if (board) { board.destroy(); board = null; } }
 const NEW_FEATURES = ['surprise', 'refute', 'convert', 'rush', 'vision', 'blind', 'spar', 'models', 'dtree', 'trades', 'rookend', 'dragon', 'grtree'];
 function route() {
-  inSession = null; paceStop(0);
+  inSession = null; paceStop(PACE && PACE.count ? PACE.count() : 0);
   cleanup();
   const h = location.hash.replace('#', '') || (S.meta.introDone ? 'today' : 'intro-1');
   const TAB = { analysis: 'train', bcdrill: 'train', swapdrill: 'train', pundrill: 'train', bforce: 'train', lessons: 'train', lesson: 'train', caroline: 'openings', spar: 'openings', tr: 'train', vision: 'train', blind: 'train', week: 'me', rush: 'train', roast: 'me', rookend: 'train', models: 'train', model: 'train', dtree: 'openings', dline: 'openings', dragon: 'openings', dragonline: 'openings', grtree: 'openings', grline: 'openings', trades: 'train', refute: 'train', convert: 'train', whiteline: 'openings', white: 'openings', play: 'train', endgames: 'train', eg: 'train', deck: 'train', boss: 'train', caro: 'openings', tactics: 'train', patterns: 'train', calc: 'train', trophies: 'me', fix: 'games', game: 'games', import: 'games', villains: 'me', progress: 'me', settings: 'me', surprise: 'openings', scout: 'openings', warmup: 'today', intro: 'today' };
@@ -1903,6 +1905,7 @@ async function vDeck() {
   await ensureNewPositions();
   const queue = dueItems('pos'); if (queue.length) paceStart('position', queue.length);
   let i = 0, right = 0;
+  paceCount(() => i);
   const kinds = {};
   const next = () => {
     cleanup();
@@ -2312,6 +2315,7 @@ function reviewMoves({ only = null, treeKeys = null, pending = false, nothing = 
 function reviewSession({ runs, total }) {
   enterSession(); paceStart('card', total);
   const sess = { total, answered: 0, right: 0, slips: [], redo: false, redoTotal: 0, redoDone: 0 };
+  paceCount(() => sess.answered);
   let queue = runs.slice();
   const endScreen = () => {
     cleanup();
@@ -2723,7 +2727,7 @@ function vRefute() {
   paceStart('reply', list.length); refuteSession(list, 0, 0);
 }
 function refuteSession(list, i, right) {
-  cleanup();
+  cleanup(); paceCount(() => i);
   const back = 'train';
   if (i >= list.length) {
     const left = refuteQueue(10).length;
@@ -2969,7 +2973,7 @@ function vSurprise() {
   paceStart('card', list.length); surStep(list, 0, 0);
 }
 function surStep(list, i, right) {
-  cleanup();
+  cleanup(); paceCount(() => i);
   if (i >= list.length) {
     resultScreen('Opening surprises', 'train', `${right} of ${list.length} found first time`, '<p>Each answer comes back on a schedule until you know it. New surprises are added when you import games.</p>', '<button type="button" id="hub">Done</button>');
     $('#hub').onclick = () => go(S.lastPage || 'train');
@@ -3828,6 +3832,7 @@ async function drill({ title, themes, n = 10, showTheme, review = false, preset 
   if (list.length && !onFinish) paceStart(review ? 'missed' : 'puzzle', list.length); // lessons keep their own timer
   if (!list.length) { view.innerHTML = `${topbar(title, { close: 'train' })}<section class="hero" style="margin-top:12px"><h2>Nothing left here right now</h2><p>${review ? 'No missed puzzles are due. They come back on their own schedule.' : 'You have seen every puzzle near your rating for this pattern.'}</p></section>`; return; }
   const start = P.rating; let right = 0, i = 0; const missed = {};
+  paceCount(() => i);
   const next = () => {
     cleanup();
     if (i >= list.length) {
@@ -4054,6 +4059,7 @@ async function calcSession(n, onlyId = null, dueOnly = false) {
   const list = onlyId ? [PZ.byId(onlyId)].filter(Boolean) : [...dueCalc, ...(!dueOnly && n - dueCalc.length > 0 ? PZ.pick({ n: n - dueCalc.length, target: C.rating, seen: new Set(puzState().seen), long: true }) : [])];
   let i = 0, right = 0; const start = C.rating;
   if (list.length) paceStart('calc', list.length);
+  paceCount(() => i);
   const next = () => {
     cleanup();
     if (i >= list.length) {
@@ -4288,7 +4294,7 @@ async function vBcDrill(mode) {
 // one session of drill A: o.list of items; o.onFinish(right, n) replaces the end screen (the warm-up uses it)
 function bcRun(o) {
   const D = drillState(), q = o.list.map(it => ({ it, replay: false })), start = D.rating, repeated = new Set(); let i = 0, right = 0, firsts = 0;
-  paceStart('bc', o.list.length);
+  paceStart('bc', o.list.length); paceCount(() => firsts);
   const next = () => {
     cleanup();
     if (i >= q.length) {
@@ -4571,7 +4577,7 @@ async function vSwapDrill(mode) {
 // one session of drill C: the items, then each one he got wrong again, to play out
 function swapRun(o) {
   const D = swapState(), q = o.list.map(it => ({ it, replay: false })), start = D.rating, repeated = new Set(); let i = 0, right = 0, firsts = 0;
-  paceStart('swap', o.list.length);
+  paceStart('swap', o.list.length); paceCount(() => firsts);
   const next = () => {
     cleanup();
     if (i >= q.length) {
@@ -4901,7 +4907,7 @@ async function vPunDrill(mode) {
 // one session of drill D: the items, then each one he got wrong again (as an ordinary question, counted once for the rating)
 function punRun(o) {
   const D = punState(), q = o.list.map(it => ({ it, replay: false })), start = D.rating, repeated = new Set(); let i = 0, right = 0, firsts = 0;
-  paceStart('pun', o.list.length);
+  paceStart('pun', o.list.length); paceCount(() => firsts);
   const next = async () => {
     cleanup();
     if (i >= q.length) {

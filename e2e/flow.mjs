@@ -114,6 +114,17 @@ export async function flow({ url, browser }) {
     await page.evaluate(() => { __ct.S.meta.games = 'rapid'; });
   }
 
+  // T5: a session left before its end counts the items answered (Today's "Done: X of Y", the pace)
+  if (on('T5') && backup) {
+    await go(page, 'today', 800); await go(page, 'bcdrill', 3500);
+    const before = await page.evaluate(() => (__ct.daily().blockItems || {}).calc || 0);
+    for (let k = 0; k < 3; k++) { await page.click('#safe'); await sleep(500); await page.click('#nx'); await sleep(600); }
+    await sleep(1500);
+    await page.click('.topbar .x'); await sleep(1500);
+    const after = await page.evaluate(() => (__ct.daily().blockItems || {}).calc || 0);
+    check(`T5: three answered items of a session left early are counted (${before} -> ${after})`, after - before === 3);
+  }
+
   // T2: the top-bar back after a Back does not close the app (deep link, ‹, phone Back, ‹ again)
   if (on('T2')) {
     for (const first of ['settings', 'week']) {
