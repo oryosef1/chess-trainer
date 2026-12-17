@@ -1,4 +1,6 @@
-/* Arcade: white base, one colour per area, chunky 4px pressable edges. Tokens only; component rules come with lane B. */
+/* Arcade: white base, one colour per area, chunky 4px pressable edges. Training as a game: Fredoka for headings, numbers and buttons,
+   Rubik for text, 2px lines, bars for progress, dark inks on bright colours (readable for hours). Component rules are all under [data-look=arcade];
+   base.css loads after this file, so every override here is more specific than the base rule it replaces. */
 [data-look=arcade]{
   /* Surfaces */
   --bg:light-dark(#ffffff,#131f24);--surface:light-dark(#ffffff,#18272e);--tonal:light-dark(#f0f3f6,#21333b);--tonal-2:light-dark(#e1e6eb,#2d4049);--line:light-dark(#e1e6eb,#2d4049);--line-2:light-dark(#cfd7df,#3a525d);--band:light-dark(#e9f2fa,#0a1317);--scrim:light-dark(#2b364099,#000000b3);
@@ -26,4 +28,205 @@
   --ease:cubic-bezier(.34,1.56,.64,1);--ease-out:cubic-bezier(.2,.9,.3,1);--dur-s:180ms;--dur-m:320ms;--dur-l:500ms;--glide:200;
   /* Private to this look */
   --arcade-flame:#ff7a00;--arcade-tint-g:light-dark(#d7ffb8,#21391a);--arcade-tint-o:light-dark(#fff1dc,#3a2a14);--arcade-edge:light-dark(#cfd7df,#0b1519);
+  --arcade-tint-y:light-dark(#fff5cc,#3a3214);--arcade-tint-r:light-dark(#ffe3e3,#3d1b1e);
+  --arcade-brand-edge:#46a302;--arcade-acc-edge:#e0a800;--arcade-shine:#ffffff59;--arcade-shine2:#ffffff26;--arcade-dot:#0000001a;--arcade-drop:#00000040;
+  --arcade-tile-ink:#000000b3;--arcade-tile-edge:#00000033;
+  --arcade-sel:light-dark(#0a6fa6,#1cb0f6);--arcade-sel-line:#1cb0f6;--arcade-sel-edge:#1899d6;--arcade-sel-tint:light-dark(#ddf4ff,#15364a);
+  --arcade-frame:#3a4566;--arcade-frame-edge:#1f2738;--arcade-sticker:#ffffff;--arcade-sticker-ink:#2b3640;
+}
+
+/* ---- the colour of an area: Today's hero and plan rows, the top bar and page head of an area's screens ---- */
+[data-look=arcade] [data-area=tactics]{--arcade-c:var(--a-tactics);--arcade-c-ink:var(--a-tactics-ink);--arcade-c-edge:var(--a-tactics-edge)}
+[data-look=arcade] [data-area=calc]{--arcade-c:var(--a-calc);--arcade-c-ink:var(--a-calc-ink);--arcade-c-edge:var(--a-calc-edge)}
+[data-look=arcade] [data-area=mine]{--arcade-c:var(--a-mine);--arcade-c-ink:var(--a-mine-ink);--arcade-c-edge:var(--a-mine-edge)}
+[data-look=arcade] [data-area=endgames]{--arcade-c:var(--a-endgames);--arcade-c-ink:var(--a-endgames-ink);--arcade-c-edge:var(--a-endgames-edge)}
+[data-look=arcade] [data-area=lessons]{--arcade-c:var(--a-lessons);--arcade-c-ink:var(--a-lessons-ink);--arcade-c-edge:var(--a-lessons-edge)}
+[data-look=arcade] [data-area=play]{--arcade-c:var(--a-play);--arcade-c-ink:var(--a-play-ink);--arcade-c-edge:var(--a-play-edge)}
+[data-look=arcade] [data-area=openings]{--arcade-c:var(--a-openings);--arcade-c-ink:var(--a-openings-ink);--arcade-c-edge:var(--a-openings-edge)}
+
+/* the page: one white (or night) sheet; the band colour never shows as a strip under a short screen */
+html[data-look=arcade]{background:var(--bg)}
+
+/* ---- type ---- */
+[data-look=arcade] h1{letter-spacing:0}
+[data-look=arcade] .card > h2,[data-look=arcade] .card > h3,[data-look=arcade] .sectitle,[data-look=arcade] .donebox summary h2{font-family:var(--f-head);font-size:14px;font-weight:600;letter-spacing:.07em;text-transform:uppercase;color:var(--soft)}
+[data-look=arcade] .item b,[data-look=arcade] .tile b,[data-look=arcade] .group b,[data-look=arcade] .tcard b,[data-look=arcade] .hero h2,[data-look=arcade] .xpbar b,[data-look=arcade] .wdl b{font-family:var(--f-head);font-weight:600}
+[data-look=arcade] .tag{font-family:var(--f-head);font-weight:600}
+[data-look=arcade] .big,[data-look=arcade] .stat b,[data-look=arcade] .rvacc b{font-weight:700;letter-spacing:-.01em}
+[data-look=arcade] .msg.ok,[data-look=arcade] .msg.bad,[data-look=arcade] .msg.warn{font-family:var(--f-head);font-weight:600}
+[data-look=arcade] .prompt{font-weight:500}
+[data-look=arcade] :is(button,a,textarea,input,[tabindex]):focus-visible{outline-color:var(--arcade-sel-line)}
+
+/* ---- buttons: chunky, a pressable bottom edge that flattens on press (springy on release). --arcade-be is the edge colour ---- */
+[data-look=arcade] button:where(:not(.item,.opt,.x,.bsz,.rx,.ghost,.cnt,.lookopt,.tile,.moves button,.errbar button)){--arcade-be:var(--arcade-brand-edge);font-family:var(--f-head);font-weight:600;letter-spacing:.01em;box-shadow:0 var(--btn-edge) 0 var(--arcade-be);transition:transform var(--dur-m) var(--ease),box-shadow var(--dur-m) var(--ease),filter var(--dur-s)}
+[data-look=arcade] button.alt{--arcade-be:var(--arcade-edge);background:var(--surface);color:var(--arcade-sel);border:var(--line-w) solid var(--line)}
+[data-look=arcade] button.acc{--arcade-be:var(--arcade-acc-edge)}
+[data-look=arcade] button.ghost{font-family:var(--f-head);font-weight:600;color:var(--arcade-sel)}
+[data-look=arcade] .chips button{--arcade-be:var(--arcade-edge);background:var(--surface);color:var(--ink);border:var(--line-w) solid var(--line);font-weight:600}
+[data-look=arcade] .chips button.on,[data-look=arcade] .rvmore .chip{--arcade-be:var(--arcade-sel-edge);background:var(--arcade-sel-tint);color:var(--arcade-sel);border:var(--line-w) solid var(--arcade-sel-line)}
+[data-look=arcade] .nav button,[data-look=arcade] .demo button,[data-look=arcade] .replay,[data-look=arcade] .rvmore button:not(.chip){--arcade-be:var(--arcade-edge);background:var(--surface);color:var(--ink);border:var(--line-w) solid var(--line)}
+[data-look=arcade] #qopts button{--arcade-be:var(--arcade-edge);background:var(--surface);color:var(--ink);border:var(--line-w) solid var(--line);font-family:var(--f-body);font-weight:500;letter-spacing:0}
+[data-look=arcade] #qopts button.right{--arcade-be:var(--ok);box-shadow:0 var(--btn-edge) 0 var(--arcade-be);background:var(--arcade-tint-g);border-color:var(--ok)}
+[data-look=arcade] #qopts button.wrong{--arcade-be:var(--bad);box-shadow:0 var(--btn-edge) 0 var(--arcade-be);background:var(--arcade-tint-r);border-color:var(--bad)}
+/* the big actions (the hero's Start, the action bar) shout in capitals; Hebrew has no case and stays as it is */
+[data-look=arcade] :is(.hero,.actions,#act,#actions) > button,[data-look=arcade] :is(.hero,#act,#actions) > a > button{text-transform:uppercase;letter-spacing:.05em;font-weight:700}
+[data-look=arcade] body.session :is(.actions,#act,#actions) > button,[data-look=arcade] body.session :is(#act,#actions) > a > button{font-size:14px;letter-spacing:.03em}
+[data-look=arcade] button:where(:not(.item,.opt,.x,.bsz,.rx,.ghost,.cnt,.lookopt,.tile,.moves button,.errbar button)):active:where(:not(:disabled)){transform:translateY(var(--btn-edge));box-shadow:0 0 0 var(--arcade-be);transition-duration:60ms;transition-timing-function:ease-out}
+[data-look=arcade] button:disabled{box-shadow:none}
+@media (hover:hover){[data-look=arcade] button:where(:not(.item,.opt,.x,.bsz,.rx,.cnt,.lookopt,.tile,.moves button,.errbar button)):hover:where(:not(:disabled)){filter:brightness(1.06)}}
+[data-look=arcade] .btnlink{border-radius:var(--r-btn);color:var(--brand-ink);box-shadow:0 var(--btn-edge) 0 var(--arcade-brand-edge);font-family:var(--f-head);transition:transform var(--dur-m) var(--ease),box-shadow var(--dur-m) var(--ease)}
+[data-look=arcade] .btnlink:active{transform:translateY(var(--btn-edge));box-shadow:0 0 0 var(--arcade-brand-edge);transition-duration:60ms}
+[data-look=arcade] .btnlink span{background:var(--arcade-shine)}
+[data-look=arcade] .topbar .x .ico,[data-look=arcade] .back .ico{stroke-width:2.6}
+[data-look=arcade] .topbar .x,[data-look=arcade] .topbar .bsz{color:var(--soft)}
+[data-look=arcade] .topbar .bsz{font-family:var(--f-head)}
+
+/* ---- cards and lists: 2px lines, a 4px bottom edge ---- */
+[data-look=arcade] .list:not(.plan){border:var(--line-w) solid var(--line);border-bottom-width:4px;border-radius:var(--r)}
+[data-look=arcade] .item{border:var(--line-w) solid var(--line);border-bottom-width:4px}
+[data-look=arcade] .list:not(.plan) > .item{border:0;border-radius:0}
+[data-look=arcade] .list:not(.plan) > .item + .item{border-top:var(--line-w) solid var(--line)}
+[data-look=arcade] a.item[href]::after,[data-look=arcade] button.item::after{border-width:0 3px 3px 0;border-radius:0 0 2px 0;width:9px;height:9px}
+[data-look=arcade] .hero,[data-look=arcade] .helpbox.helpbox,[data-look=arcade] .wdl,[data-look=arcade] .xpbar,[data-look=arcade] .stat,[data-look=arcade] .compare,[data-look=arcade] .rvtab,[data-look=arcade] .rvacc > div,[data-look=arcade] .leavebar,[data-look=arcade] .syncpill,[data-look=arcade] .banner.intro{border:var(--line-w) solid var(--line);border-bottom-width:4px;box-shadow:none}
+[data-look=arcade] .hero{background:var(--surface);background-image:none;border-radius:20px}
+[data-look=arcade] .rvtab{border-collapse:separate;border-spacing:0}
+[data-look=arcade] .rvtab .cnt{background:var(--tonal);border:var(--line-w) solid var(--line);font-family:var(--f-num);font-weight:600}
+[data-look=arcade] .stat b{font-size:26px}
+/* the coach box: a stripe on the reading side (green, red for a mistake) */
+[data-look=arcade] .helpbox.helpbox{border-inline-start:6px solid var(--ok);border-radius:18px}
+[data-look=arcade] .helpbox.warn{border-inline-start-color:var(--bad)}
+[data-look=arcade] .rvcoach .rvhead b{font-family:var(--f-head);font-weight:700;font-size:18px}
+[data-look=arcade] .rvwrap .evh .evbar{height:12px;box-shadow:inset 0 0 0 2px var(--ev-ring)}
+[data-look=arcade] .rvcoach .rvevn,[data-look=arcade] .rvwrap .evh .evn{font-family:var(--f-num);font-weight:600}
+[data-look=arcade] .rvprice.rvprice{border:var(--line-w) solid var(--line);border-inline-start:6px solid var(--acc);border-bottom-width:4px;box-shadow:none}
+/* clickable cards press down */
+[data-look=arcade] .group,[data-look=arcade] .tcard,[data-look=arcade] .tile{border:var(--line-w) solid var(--line);border-bottom-width:4px;background:var(--surface);transition:transform var(--dur-m) var(--ease)}
+[data-look=arcade] .group::before{display:none}
+[data-look=arcade] :is(.group,.tcard,.tile,a.item,button.item):active{transform:translateY(2px);transition-duration:60ms}
+[data-look=arcade] .group b{font-size:18px}
+
+/* ---- icon tiles: one bold colour, a dark ink icon, a pressed edge inside ---- */
+[data-look=arcade] .ic{background:var(--c);color:var(--arcade-tile-ink);border-radius:12px;box-shadow:inset 0 -4px 0 var(--arcade-tile-edge)}
+[data-look=arcade] .ic svg{stroke-width:2.4;margin-top:-3px}
+[data-look=arcade] .ic.big{border-radius:14px}
+[data-look=arcade] [data-area] .ic{background:var(--arcade-c);color:var(--arcade-c-ink);box-shadow:inset 0 -4px 0 var(--arcade-c-edge)}
+[data-look=arcade] .pi{border-radius:12px;box-shadow:inset 0 -3px 0 var(--line)}
+
+/* ---- the tab bar: the current tab is a box in the selection blue ---- */
+[data-look=arcade] .tabs{border-top:var(--line-w) solid var(--line);background:var(--bg);padding-inline:4px}
+[data-look=arcade] .tabs a{font-family:var(--f-head);font-weight:600;font-size:12px;letter-spacing:.02em;height:calc(var(--tabs-h) - 10px);margin:5px 2px;border-radius:14px;border:var(--line-w) solid transparent;gap:1px}
+[data-look=arcade] .tabs a .ico{stroke-width:2.3}
+[data-look=arcade] .tabs a[aria-current=page]{color:var(--arcade-sel);background:var(--arcade-sel-tint);border-color:var(--arcade-sel-line)}
+[data-look=arcade] .tabs a[aria-current=page] .ico{color:var(--arcade-sel);background:none;stroke-width:2.6}
+
+/* ---- the top bar of a training screen: an area-coloured chunky progress bar ---- */
+[data-look=arcade] .topbar .tt b{font-family:var(--f-head);font-weight:600}
+[data-look=arcade] .topbar .cnt{font-family:var(--f-num);font-weight:700;font-size:15px;color:var(--ink)}
+[data-look=arcade] .topbar .progress{height:6px;background:var(--tonal-2);box-shadow:none}
+[data-look=arcade] .topbar .progress i{background:var(--arcade-c,var(--acc));box-shadow:none}
+
+/* ---- progress bars and the level: chunky bars with a shine on top and an edge below ---- */
+[data-look=arcade] .progress,[data-look=arcade] .meter{height:12px;border-radius:99px;background:var(--tonal);box-shadow:inset 0 0 0 2px var(--line)}
+[data-look=arcade] .progress i,[data-look=arcade] .meter i{border-radius:99px;box-shadow:inset 0 -4px 0 var(--arcade-tile-edge),inset 0 3px 0 var(--arcade-shine)}
+[data-look=arcade] .meter i.good{background:var(--ok)}
+[data-look=arcade] .tcard .meter i.good{background:var(--a-openings)}
+[data-look=arcade] .xpbar .progress,[data-look=arcade] .tcard .meter{height:12px}
+[data-look=arcade] .hero .plan-bar{height:14px;margin:4px 0 12px}
+[data-look=arcade] .hero .plan-bar i{background:var(--arcade-c,var(--acc))}
+[data-look=arcade] .wdlbar{height:12px;gap:4px}
+[data-look=arcade] .wdlbar i{border-radius:99px;box-shadow:inset 0 -4px 0 var(--arcade-tile-edge),inset 0 3px 0 var(--arcade-shine)}
+/* the level chip: the level on a yellow tile, the way to the next level as a chunky bar under the XP */
+[data-look=arcade] .lvchip{position:relative;gap:10px;padding:4px 14px 15px 4px;border:var(--line-w) solid var(--line);border-bottom-width:4px;border-radius:16px;font-family:var(--f-head);font-weight:600;font-size:15px}
+html.rtl[data-look=arcade] .lvchip{padding:4px 4px 15px 14px}
+[data-look=arcade] .lvchip > span:last-child{min-width:64px}
+[data-look=arcade] .lvchip small{font-family:var(--f-body);font-weight:500}
+[data-look=arcade] .ring{width:40px;height:40px;border-radius:12px;background:var(--acc);box-shadow:inset 0 -4px 0 var(--arcade-acc-edge),inset 0 3px 0 var(--arcade-shine)}
+[data-look=arcade] .ring b{width:auto;height:auto;background:none;color:var(--acc-ink);font-size:19px;margin-top:-3px}
+[data-look=arcade] .ring::after{content:"";position:absolute;inset-inline:54px 14px;bottom:6px;height:8px;border-radius:99px;background:linear-gradient(90deg,var(--acc) calc(var(--p) * 1%),var(--tonal-2) 0);box-shadow:inset 0 -2px 0 var(--arcade-tile-edge)}
+html.rtl[data-look=arcade] .ring::after{background:linear-gradient(270deg,var(--acc) calc(var(--p) * 1%),var(--tonal-2) 0)}
+[data-look=arcade] .gear{border:var(--line-w) solid var(--line);border-bottom-width:4px;font-family:var(--f-head);font-weight:600}
+
+/* ---- Today: the Next hero in its area's colour, plan rows as cards ---- */
+[data-look=arcade] .hero.next{background:var(--surface);background-image:none;border-color:var(--arcade-c,var(--line));border-bottom-color:var(--arcade-c-edge,var(--line))}
+[data-look=arcade] .hero.urgent{box-shadow:0 0 0 3px var(--bg),0 0 0 6px var(--acc)}
+[data-look=arcade] .hero.next .eyebrow{align-items:center;font-family:var(--f-head);font-weight:600}
+[data-look=arcade] .hero.next .eyebrow span:first-child{font-size:13px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;padding:3px 10px;border-radius:9px;background:var(--arcade-c,var(--acc));color:var(--arcade-c-ink,var(--acc-ink));box-shadow:inset 0 -3px 0 var(--arcade-c-edge,var(--arcade-acc-edge))}
+[data-look=arcade] .hero.next .nx h2{font-weight:700}
+[data-look=arcade] .hero.next .nxmin{font-family:var(--f-head);font-weight:600}
+[data-look=arcade] .list.plan{background:transparent;overflow:visible;display:flex;flex-direction:column;gap:8px;border-radius:0}
+[data-look=arcade] .list.plan > .item{border:var(--line-w) solid var(--line);border-bottom-width:4px;border-radius:var(--r)}
+[data-look=arcade] .list.plan .item.now{box-shadow:none;border-color:var(--arcade-c,var(--acc));border-bottom-color:var(--arcade-c-edge,var(--arcade-acc-edge))}
+[data-look=arcade] .plan .brk{border-top:0;padding:0 14px}
+[data-look=arcade] .plan .check{border-radius:9px;border-color:var(--arcade-c,var(--line-2));border-width:var(--line-w)}
+[data-look=arcade] .plan .done .check{background:var(--arcade-c,var(--brand));border-color:var(--arcade-c,var(--brand));color:var(--arcade-c-ink,var(--brand-ink));box-shadow:inset 0 -3px 0 var(--arcade-c-edge,var(--arcade-brand-edge))}
+[data-look=arcade] .plan .item .tag{font-size:13px;padding:5px 10px;border-radius:99px;background:var(--tonal);color:var(--soft)}
+[data-look=arcade] .plan .item.now .tag{background:var(--arcade-c,var(--acc));color:var(--arcade-c-ink,var(--acc-ink));box-shadow:inset 0 -3px 0 var(--arcade-c-edge,var(--arcade-acc-edge))}
+[data-look=arcade] .plan .pb .urg{display:inline-block;padding:2px 9px;margin:2px 0;border-radius:9px;background:var(--a-mine);color:var(--a-mine-ink);box-shadow:inset 0 -3px 0 var(--a-mine-edge)}
+[data-look=arcade] .musttag{font-family:var(--f-head);font-weight:700;font-size:12px;letter-spacing:.04em;padding:2px 8px;border-radius:8px;background:var(--acc);color:var(--acc-ink);box-shadow:inset 0 -2px 0 var(--arcade-acc-edge)}
+[data-look=arcade] .tag.acc{padding:3px 10px;border-radius:99px;background:var(--acc);color:var(--acc-ink);box-shadow:inset 0 -3px 0 var(--arcade-acc-edge)}
+[data-look=arcade] .res{border-radius:10px;font-family:var(--f-num)}
+[data-look=arcade] .res.win{background:var(--ok);color:var(--ok-ink)}
+[data-look=arcade] .res.loss{background:var(--bad);color:var(--bad-ink)}
+
+/* ---- options and switches ---- */
+[data-look=arcade] .opt{background:var(--surface);border:var(--line-w) solid var(--line);border-bottom-width:4px;border-radius:var(--r);box-shadow:none;font-family:var(--f-head);font-weight:600;transition:transform var(--dur-m) var(--ease)}
+[data-look=arcade] .opt:active{transform:translateY(2px);transition-duration:60ms}
+[data-look=arcade] .opt.on{background:var(--arcade-sel-tint);border-color:var(--arcade-sel-line);border-bottom-color:var(--arcade-sel-edge);box-shadow:none;color:var(--arcade-sel)}
+[data-look=arcade] .sw4{border-radius:10px;box-shadow:inset 0 -3px 0 var(--arcade-tile-edge)}
+[data-look=arcade] .switch{width:52px;height:30px;background:var(--tonal-2);box-shadow:inset 0 3px 0 var(--arcade-tile-edge)}
+[data-look=arcade] .switch i{top:3px;width:24px;height:24px;background:var(--knob);box-shadow:0 2px 0 var(--line-2);transition:transform var(--dur-m) var(--ease)}
+[data-look=arcade] .sw[aria-checked=true] .switch{background:var(--brand)}
+[data-look=arcade] .sw[aria-checked=true] .switch i{transform:translateX(22px);box-shadow:0 2px 0 var(--arcade-brand-edge)}
+/* the look previews in Settings and the picker */
+.lp[data-look=arcade]{border-bottom-width:4px}
+.lp[data-look=arcade] .lp-card{border-bottom-width:4px}
+.lp[data-look=arcade] .lp-acc{height:10px;box-shadow:inset 0 -3px 0 var(--arcade-acc-edge)}
+[data-look=arcade] .setprev .board{border-radius:14px;box-shadow:0 0 0 4px var(--arcade-frame),0 8px 0 4px var(--arcade-frame-edge)}
+
+/* ---- the board frame (never its size or padding): on a wide screen a navy frame with a chunky base ---- */
+@media (min-width:601px){
+  [data-look=arcade] main .board{border-radius:14px}
+  [data-look=arcade] main .boardwrap .board{box-shadow:0 0 0 3px var(--arcade-frame),0 7px 0 3px var(--arcade-frame-edge)}
+}
+[data-look=arcade] .moves button{border:var(--line-w) solid var(--line);border-radius:10px}
+[data-look=arcade] .moves button.cur{background:var(--acc);border-color:var(--arcade-acc-edge);box-shadow:inset 0 -3px 0 var(--arcade-acc-edge)}
+[data-look=arcade] .moves button.flag{box-shadow:inset 0 -4px 0 var(--bad)}
+[data-look=arcade] .linemoves .now,[data-look=arcade] .linemoves span.view{border-radius:8px;box-shadow:inset 0 -3px 0 var(--arcade-acc-edge)}
+[data-look=arcade] .ck{font-family:var(--f-num);border-radius:10px;box-shadow:inset 0 -3px 0 var(--arcade-tile-edge)}
+
+/* ---- banners, toasts, inputs, the sheet ---- */
+[data-look=arcade] .banner{background:var(--arcade-tint-y);border:var(--line-w) solid var(--acc);border-bottom:4px solid var(--arcade-acc-edge);font-family:var(--f-head);font-weight:600}
+[data-look=arcade] .banner.stop{background:var(--arcade-tint-r);border-color:var(--bad)}
+[data-look=arcade] .banner.intro{background:var(--surface);border-color:var(--line)}
+[data-look=arcade] .syncpill.ready{background:var(--arcade-tint-y);border-color:var(--acc)}
+[data-look=arcade] .xptoast{font-family:var(--f-head);font-weight:700;box-shadow:0 4px 0 var(--arcade-acc-edge),0 8px 20px var(--shadow)}
+[data-look=arcade] .savestate,[data-look=arcade] .errbar{border:var(--line-w) solid var(--line);border-bottom-width:3px;font-family:var(--f-head);font-weight:500}
+[data-look=arcade] .field,[data-look=arcade] textarea{border-radius:12px;border-width:var(--line-w)}
+[data-look=arcade] .field:focus,[data-look=arcade] textarea:focus{border-color:var(--arcade-sel-line);outline:none}
+[data-look=arcade] input[type=file]{border-width:var(--line-w);border-radius:14px}
+[data-look=arcade] input[type=file]::file-selector-button{font-family:var(--f-head);background:var(--brand);color:var(--brand-ink);border-radius:12px;box-shadow:inset 0 -4px 0 var(--arcade-brand-edge)}
+[data-look=arcade] .sheet{border:var(--line-w) solid var(--line);border-bottom:0}
+
+/* ---- the weekly roast: bright cards with dots, a sticker for the kicker, chunky numbers; the cover in the games orange with a dark ink ---- */
+[data-look=arcade] .roast{background-image:radial-gradient(circle at 88% 14%,var(--arcade-shine2) 0 90px,transparent 91px),radial-gradient(circle at 6% 82%,var(--arcade-shine2) 0 120px,transparent 121px),radial-gradient(var(--arcade-dot) 2px,transparent 2.5px);background-size:auto,auto,18px 18px}
+[data-look=arcade] .roast.rc-cover{--rbg:var(--a-mine);--on-fill:var(--a-mine-ink)}
+[data-look=arcade] .rkick{align-self:flex-start;padding:8px 13px;border-radius:12px;background:var(--arcade-sticker);color:var(--arcade-sticker-ink);opacity:1;font-family:var(--f-head);font-size:14px;transform:rotate(-3deg);box-shadow:0 4px 0 var(--arcade-drop)}
+[data-look=arcade] .rnum,[data-look=arcade] .rtext,[data-look=arcade] .rstat b{font-family:var(--f-num);font-weight:700;text-shadow:0 5px 0 var(--arcade-drop)}
+[data-look=arcade] .rc-cover :is(.rnum,.rtext,.rstat b){text-shadow:0 5px 0 var(--a-mine-edge)}
+[data-look=arcade] .rline,[data-look=arcade] .rname,[data-look=arcade] .runit,[data-look=arcade] .rmin{font-family:var(--f-head);font-weight:600}
+[data-look=arcade] .rhint{opacity:.85}
+[data-look=arcade] .rbars i{height:6px}
+[data-look=arcade] .rx{background:var(--arcade-shine2);border:var(--line-w) solid var(--arcade-shine);font-family:var(--f-head);font-size:28px}
+[data-look=arcade] .rboard{border-radius:14px;box-shadow:0 6px 0 var(--arcade-drop)}
+[data-look=arcade] .rfix{--arcade-be:var(--arcade-drop);font-family:var(--f-head);font-weight:700}
+
+/* ---- a computer: the sidebar ---- */
+@media (min-width:1000px){
+  [data-look=arcade] body:not(.session):not(.setup) .tabs{border-right:var(--line-w) solid var(--line);background:var(--bg);padding:20px 14px}
+  html.rtl[data-look=arcade] body:not(.session):not(.setup) .tabs{border-right:0;border-left:var(--line-w) solid var(--line)}
+  [data-look=arcade] body:not(.session):not(.setup) .tabs::before{font-family:var(--f-head);font-weight:700;font-size:22px}
+  [data-look=arcade] body:not(.session):not(.setup) .tabs a{height:50px;margin:0;font-size:16px;border-radius:14px}
+  [data-look=arcade] body:not(.session):not(.setup) .tabs a[aria-current=page]{background:var(--arcade-sel-tint);color:var(--arcade-sel);border-color:var(--arcade-sel-line);border-bottom-width:4px}
+  [data-look=arcade] body:not(.session):not(.setup) .tabs a:hover:not([aria-current=page]){background:var(--tonal)}
+  [data-look=arcade] :is(a.item,button.item,.group,.tcard):hover{filter:none;border-color:var(--line-2)}
 }
