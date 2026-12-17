@@ -58,7 +58,7 @@ const localDate = (t = Date.now()) => { const d = new Date(t); return `${d.getFu
 const addDays = (dateStr, n) => { const [y, m, d] = dateStr.split('-').map(Number); return localDate(new Date(y, m - 1, d + n).getTime()); };
 const blitzOf = g => { const b = parseInt(g.tc, 10); return b > 0 && b < 600; };
 const fmtTc = tc => { const [b, i] = String(tc).split('+'); return +b ? `${Math.round(+b / 60)}+${i || 0}` : String(tc); };
-const shortDate = t => new Date(t).toLocaleDateString(undefined, { day: 'numeric', month: 'short' });
+const shortDate = t => new Date(t).toLocaleDateString(getLang() === 'he' ? 'he-IL' : undefined, { day: 'numeric', month: 'short' });
 const mmss = s => { s = Math.round(s); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; };
 
 export const VILLAINS = {
@@ -579,7 +579,7 @@ const go = h => {
 // a panel under it, and a fixed bar of actions at the bottom. The tabs are hidden meanwhile.
 function topbar(title, { sub = '', subName = '', subHtml = '', cnt = '', pct = null, close = 'today' } = {}) {
   return `<header class="topbar"><button type="button" class="x" data-close="${esc(close)}" aria-label="Back"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button>
-    <div class="tt"><b>${esc(title)}</b>${subHtml ? `<small>${subHtml}</small>` : sub ? `<small${subName ? ' class="wrap2"' : ''}>${esc(sub)}${subName ? ` <span data-notr>${esc(subName)}</span>` : ''}</small>` : ''}</div><button type="button" class="bsz" aria-label="Board size"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="4" width="16" height="16" rx="2"/><path d="M4 12h16M12 4v16"/></svg><span></span></button>${cnt ? `<span class="cnt">${esc(cnt)}</span>` : ''}
+    <div class="tt"><b>${esc(title)}</b>${subHtml ? `<small class="wrap2">${subHtml}</small>` : sub ? `<small class="wrap2">${esc(sub)}${subName ? ` <span data-notr>${esc(subName)}</span>` : ''}</small>` : ''}</div><button type="button" class="bsz" aria-label="Board size"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="4" width="16" height="16" rx="2"/><path d="M4 12h16M12 4v16"/></svg><span></span></button>${cnt ? `<span class="cnt">${esc(cnt)}</span>` : ''}
     ${pct != null ? `<div class="progress"><i style="width:${Math.round(pct)}%"></i></div>` : ''}</header>`;
 }
 // end of a session: what happened, then the next actions in the bottom bar
@@ -2080,7 +2080,7 @@ function vTree(T) {
     const tag = it ? (st.due ? `${st.due} due` : `${st.recall}%`) : P === next ? 'Next' : 'Learn';
     const sub = it && st.n ? `<br><small>${st.due ? `${st.due} of ${st.n} moves due · ` : ''}recall ${st.recall}%</small>` : '';
     const depth = T.P.some(x => x.group) ? Math.max(0, treeDepth(T, P) - 1) : treeDepth(T, P);
-    return `<a class="item" href="#${T.route}" data-p="${P.id}" style="padding-left:${14 + Math.min(depth, 2) * 18}px"><span><b>${esc(P.name)}</b>${sub}</span><span class="tag ${it ? (st.due ? 'acc' : 'win') : ''}">${tag}</span></a>`;
+    return `<a class="item" href="#${T.route}" data-p="${P.id}" style="padding-inline-start:${14 + Math.min(depth, 2) * 18}px"><span><b>${esc(P.name)}</b>${sub}</span><span class="tag ${it ? (st.due ? 'acc' : 'win') : ''}">${tag}</span></a>`;
   };
   const groups = [...new Set(T.P.map(P => P.group || ''))];
   const tree = groups.map(gname => {

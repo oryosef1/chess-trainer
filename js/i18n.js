@@ -39,7 +39,7 @@ const SKIP = '.board, .moves, .linemoves, #seq, #pmoves, #lm, svg, textarea, inp
 let lang = 'en', sample = null, cache = {}, queue = new Map(), timer = null, busy = false;
 const orig = new WeakMap();
 const touched = new Set();
-const setv = (node, v) => { touched.add(node); if (touched.size > 4000) for (const n of touched) if (!n.isConnected) touched.delete(n); if (node.nodeValue !== v) node.nodeValue = v; };
+const setv = (node, v) => { v = isolateSigns(v); touched.add(node); if (touched.size > 4000) for (const n of touched) if (!n.isConnected) touched.delete(n); if (node.nodeValue !== v) node.nodeValue = v; };
 const KEY = 'trHE1';
 try { cache = JSON.parse(localStorage.getItem(KEY) || '{}'); } catch (e) { cache = {}; }
 const save = () => { try { const ks = Object.keys(cache); if (ks.length > 8000) for (const k of ks.slice(0, ks.length - 8000)) delete cache[k]; localStorage.setItem(KEY, JSON.stringify(cache)); } catch (e) { /* storage full or blocked */ } };
@@ -52,9 +52,16 @@ const TOK = new RegExp(`${MV}(?:\\s+${MV})*|\\b(?:king|queen|rook|bishop|knight|
 export function mask(s) { const keep = []; const t = s.replace(TOK, m => `⟦${keep.push(m) - 1}⟧`); return { t, keep }; }
 const unmask = (t, keep) => t.replace(/⟦(\d+)⟧/g, (_, i) => { const k = keep[+i]; if (k == null) return ''; if (lang !== 'he') return k; if (PIECE_HE[k]) return PIECE_HE[k]; return /[A-Za-z]/.test(k) ? `\u2066${k}\u2069` : k; });
 const latin = s => /[A-Za-z]{2}/.test(s) && !/[֐-׿]/.test(s);
+// a signed number ("+4", "−56") is one left-to-right unit: in right-to-left text the sign would otherwise land after its number
+export const isolateSigns = v => v.replace(/(^|[^\w\u2066])([+−](?=\d)[\d.,:]*%?)/g, '$1\u2066$2\u2069');
 function apply(node) {
   const raw = orig.get(node) ?? node.nodeValue; const s = raw.trim();
-  if (!s || !latin(s)) return;
+  if (!s) return;
+  if (!latin(s)) { // already Hebrew, or only numbers and moves: nothing to translate, but keep signs with their numbers
+    const el = node.parentElement; if (!el || el.closest(SKIP)) return;
+    const w = isolateSigns(node.nodeValue); if (w !== node.nodeValue) { if (!orig.has(node)) orig.set(node, node.nodeValue); setv(node, w); }
+    return;
+  }
   const el = node.parentElement; if (!el || el.closest(SKIP)) return;
   if (!orig.has(node)) orig.set(node, raw);
   if (DICT[s]) { setv(node, raw.replace(s, DICT[s])); return; }
