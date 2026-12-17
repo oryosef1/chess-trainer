@@ -1,0 +1,43 @@
+# ct-mascot: the coach, a friendly knight. Ivory coat, a chestnut mane, a teal scarf; big cartoon eyes
+# carry the feeling (neutral, happy, proud, shocked, thinking, sad). Soft two-step shading, a warm
+# dark line. One coach for every look.
+name = "ct-mascot"
+mode = "painted"
+light = "top-left"
+
+[colors]
+ink      = "#1e1410"
+coat_0   = "#a8987a"
+coat_1   = "#d6c9a8"
+coat_2   = "#f1e8d2"
+coat_3   = "#fffaf0"
+mane_0   = "#4a2414"
+mane_1   = "#7d3e1e"
+mane_2   = "#b5642e"
+scarf_0  = "#0d4a4f"
+scarf_1  = "#1a7a80"
+scarf_2  = "#3fb0b0"
+eye      = "#ffffff"
+iris     = "#3a2a1e"
+blush    = "#f2a08a"
+mouth    = "#7a2a2a"
+spark    = "#ffd23f"
+sweat    = "#8fd3ff"
+
+[materials]
+coat  = ["coat_0", "coat_1", "coat_2", "coat_3"]
+mane  = ["mane_0", "mane_1", "mane_2"]
+scarf = ["scarf_0", "scarf_1", "scarf_2"]
+
+[painted]
+backdrop = "coat_1"
+fog = "coat_2"
+glow = ["spark"]
+grain = 0.0
+
+[painted.outline]
+color = "ink"
+width = [2.6, 3.4]
+taper = 0.85
+wobble = 0.0
+inner = 0.5
