@@ -49,6 +49,7 @@ let USER = '';
 const REP_OWNERS = [OWNER, 'bi-p'];
 // which games come in: 'rapid' (10 minutes and more) or 'blitz' (rapid and blitz from 3 minutes; never bullet). Import and the background sync both go through parsePgn.
 const gamesMode = () => (S.meta && S.meta.games) || (USER === 'bi-p' ? 'blitz' : 'rapid');
+const isBlitz = () => gamesMode() === 'blitz';   // a blitz profile brings in rapid and blitz games: its screens never say "rapid" alone
 const hasRep = () => REP_OWNERS.includes(USER);
 const DAY = 86400000;
 const $ = s => document.querySelector(s);
@@ -363,7 +364,7 @@ function relabelLater(list) {
   relabelInChunks(list, g => {
     const l = S.labels[g.id]; if (S.byId[g.id] !== g || !l || !l.lazy) return;
     setLabels(g); store.put('games', g.id, gameDoc(g)).catch(() => {});
-  }, { onDone: () => { if (list.length && ['today', 'games', 'me', 'progress'].includes(location.hash.slice(1) || 'today')) route(); } });
+  }, { onDone: () => { if (list.length && ['today', 'games', 'me', 'progress'].includes(location.hash.slice(1) || 'today')) routeIdle(); } });
 }
 // The stored document of a game: the game, its classification and its label counts.
 const gameDoc = g => ({ ...g, cls: S.cls[g.id], clsv: CLSV, lab: S.labels[g.id], labv: LABV, ...(labmOk(g) ? { labm: S.labm[g.id].c } : {}) });
@@ -453,9 +454,9 @@ function lastLossUnreviewed() {
   return g && S.cls[g.id].score === 0 && !(S.reviews[g.id] && S.reviews[g.id].done) ? g : null;
 }
 function lossRunToday() { let n = 0; for (const g of todayGames()) { if (S.cls[g.id].score === 0) n++; else break; } return n; }
+// the calendar week (Sunday to Saturday, js/roast.js weekOf), the one the weeks bars and the roast use; offsetDays 7 = the week before
 function weekly(offsetDays = 0) {
-  const now = Date.now() - offsetDays * DAY;
-  const gs = S.games.filter(g => now - g.end * 1000 < 7 * DAY && now - g.end * 1000 >= 0);
+  const gs = weekGames(S.games, weekAt(weekOf(Date.now()).key, -Math.round(offsetDays / 7)).key);
   const bl = gs.reduce((s, g) => s + nBl(g), 0);
   const losses = gs.filter(g => S.cls[g.id].score === 0 && S.imported.has(g.id));
   const reviewed = losses.filter(g => S.reviews[g.id] && S.reviews[g.id].done).length;
@@ -493,6 +494,8 @@ function daily() {
 /* ---- pace: seconds per item for each kind of work, and the time done in each block today (docs/specs/2026-12-16-day-plan.md) ---- */
 let PACE = null; // the running session: { t: timer from plan.js, n: items it will have }
 const paceStart = (kind, n = 0) => { paceStop(0); PACE = { t: PL.makeTimer(kind, Date.now()), n }; };
+// a session says how many items it has answered so far: leaving it early (route) counts them, not 0
+const paceCount = f => { if (PACE) PACE.count = f; };
 function paceStop(items) {
   if (!PACE) return;
   const { t, n } = PACE; PACE = null;
@@ -555,7 +558,7 @@ const LEAVERS = new Set(); // things a screen undoes when it is left (a key list
 function cleanup() { if (rvKeyH) { document.removeEventListener('keydown', rvKeyH); rvKeyH = null; } SID++; for (const f of LEAVERS) f(); LEAVERS.clear(); S.guard = null; releaseEngine(); const lb = document.getElementById('leavebar'); if (lb) lb.remove(); engine.cancelAll(); if (board) { board.destroy(); board = null; } }
 const NEW_FEATURES = ['surprise', 'refute', 'convert', 'rush', 'vision', 'blind', 'spar', 'models', 'dtree', 'trades', 'rookend', 'dragon', 'grtree'];
 function route() {
-  inSession = null; paceStop(0);
+  inSession = null; paceStop(PACE && PACE.count ? PACE.count() : 0);
   cleanup();
   const h = location.hash.replace('#', '') || (S.meta.introDone ? 'today' : 'intro-1');
   const TAB = { analysis: 'train', bcdrill: 'train', swapdrill: 'train', pundrill: 'train', bforce: 'train', lessons: 'train', lesson: 'train', caroline: 'openings', spar: 'openings', tr: 'train', vision: 'train', blind: 'train', week: 'me', rush: 'train', roast: 'me', rookend: 'train', models: 'train', model: 'train', dtree: 'openings', dline: 'openings', dragon: 'openings', dragonline: 'openings', grtree: 'openings', grline: 'openings', trades: 'train', refute: 'train', convert: 'train', whiteline: 'openings', white: 'openings', play: 'train', endgames: 'train', eg: 'train', deck: 'train', boss: 'train', caro: 'openings', tactics: 'train', patterns: 'train', calc: 'train', trophies: 'me', fix: 'games', game: 'games', import: 'games', villains: 'me', progress: 'me', settings: 'me', surprise: 'openings', scout: 'openings', warmup: 'today', intro: 'today' };
@@ -565,6 +568,7 @@ function route() {
   for (const a of document.querySelectorAll('.tabs a')) a.toggleAttribute('aria-current', a.getAttribute('href') === '#' + tab);
   for (const a of document.querySelectorAll('.tabs a')) if (a.hasAttribute('aria-current')) a.setAttribute('aria-current', 'page');
   const [name, ...args] = h.split('-');
+  if (name !== 'fix' && name !== 'intro') S.introNext = null;   // the intro's "find better" detour ends when the intro or the fix screen is left
   if (HOLD_ROUTES.includes(name)) holdEngine();
   if (NEW_FEATURES.includes(name) && !(S.meta.seenFeat || []).includes(name)) { S.meta.seenFeat = [...(S.meta.seenFeat || []), name]; saveMeta(); }
   const views = { roast: vRoast, analysis: vAnalysis, lessons: vLessons, lesson: vLesson, caroline: vCaroLine, spar: vSpar, vision: vVision, blind: vBlind, week: vWeek, bcdrill: vBcDrill, swapdrill: vSwapDrill, pundrill: vPunDrill, bforce: vBForce, rush: vRush, rookend: vRookEnd, models: vModels, model: vModel, dtree: vDTree, dline: vWhiteLine, dragon: () => vTree(TREES.dragon), dragonline: vWhiteLine, grtree: () => vTree(TREES.gr), grline: vWhiteLine, trades: vTrades, refute: vRefute, convert: vConvert, whiteline: vWhiteLine, white: vWhite, play: vPlay, endgames: vEndgames, eg: vEg, calc: (id) => calcSession(5, id || null), me: vProgress, settings: vSettings, surprise: vSurprise, scout: vScout, warmup: vWarmup, tactics: vTrain, tr: vGroup, openings: vOpenings, patterns: vPatterns, today: vToday, intro: vIntro, games: vGames, game: vGame, fix: vFix, train: vTrain, deck: vDeck, boss: vBoss, caro: vCaro, villains: vVillains, trophies: vTrophies, progress: vProgress, import: vImport };
@@ -574,6 +578,9 @@ function route() {
   window.scrollTo(0, 0);
   roastCheck();
 }
+// Background work (the analysis of a new game, the relabelling) draws the list screens again: never while a drill or a game is open on the
+// same address (a drill started from Today keeps #today), as route() would wipe it
+function routeIdle() { if (inSession || S.guard || view.querySelector('.topbar')) return; route(); }
 let skipPop = false;
 const go = h => {
   const sess = inSession && inSession === location.hash;
@@ -661,12 +668,14 @@ function vToday() {
   // Rated games wait only for the must-dos Today offers (a must-do that did not fit shows as "tomorrow")
   const hiddenMust = PLAN.blocks.filter(b => b.minutes === 0).reduce((a, b) => a + b.entries.filter(e => e.must).length, 0);
   const mustLeft = PLAN.blocks.reduce((a, b) => a + b.entries.filter(e => e.must && e.planned > 0).length, 0);
+  // the review of the last loss is planned and not done: the next rated game waits for it too
+  const lossLeft = PLAN.blocks.some(b => b.entries.some(e => e.id === 'loss' && e.planned > 0));
   // ---- the rows
   const chip = (t, cls = '') => `<span${cls ? ` class="${cls}"` : ''}>${t}</span>`;
   const blockRows = PLAN.blocks.filter(b => b.minutes > 0).map(b => {
     const I = PLAN_INFO[b.id], secs = secsOf(b.id), items = (dl.blockItems || {})[b.id] || 0;
     // only what is planned is listed: an entry that got no time today shows as "tomorrow" in the count
-    const n = id => { const e = b.entries.find(x => x.id === id); return e && e.planned > 0 ? e.n : 0; };
+    const n = id => { const e = b.entries.find(x => x.id === id); return e && e.planned > 0 ? e.planned : 0; };   // the planned count: the queue is longer than today's time (the rest is in +N tomorrow)
     const opn = id => { const e = b.entries.find(x => x.id === id); return !!e && e.open && e.minutes >= 5; };
     const sub = [];
     if (b.id === 'games' && n('loss')) sub.push(chip(`Review your last loss <span data-notr>· ${esc(unrev.opp)}</span>`, 'urg'));
@@ -675,8 +684,8 @@ function vToday() {
     if (b.id === 'calc') { if (n('calc')) sub.push(chip(`Calculation due: ${n('calc')}`)); if (n('bc')) sub.push(chip(`Is it safe?: ${n('bc')}`)); if (n('bclesson')) sub.push(chip(T.lessonRow)); if (n('bcnew')) sub.push(chip(T.newRow(n('bcnew')))); if (n('swaplesson')) sub.push(chip(ST.lessonRow)); if (n('swap')) sub.push(chip(ST.dueRow(n('swap')))); if (n('swapnew')) sub.push(chip(ST.newRow(n('swapnew')))); if (opn('calcnew')) sub.push(chip('Long puzzles')); }
     if (b.id === 'tactics') { if (n('missed')) sub.push(chip(`Missed puzzles: ${n('missed')}`)); else if (!pd && (dl.missedRev || 0) > 0) sub.push(chip('Missed puzzles: done')); if (n('weak')) sub.push(chip(`Weak-spot puzzles: ${n('weak')}`)); if (opn('rating')) sub.push(chip('Puzzles at your level')); }
     if (b.id === 'games') { if (n('convlesson')) sub.push(chip(CT.lessonRow)); if (n('pun')) sub.push(chip(CT.drillDdue(n('pun')))); if (n('punnew')) sub.push(chip(CT.drillDnew(n('punnew')))); if (n('games')) sub.push(chip(`Games to review: ${n('games')}`)); if (n('pos')) sub.push(chip(`Missed positions: ${n('pos')}`)); if (n('reply')) sub.push(chip(`Find his reply: ${n('reply')}`)); }
-    if (b.id === 'lesson') sub.push(lsD.length ? chip(`Lessons due: ${lsD.length}`) : chip(`New lesson: <span>${esc(lsPick.name)}</span>`));
-    if (b.id === 'endgames') sub.push(egD.length ? chip(`Endgames due: ${egD.length}`) : chip(`New endgame: <span>${esc(egPick.name)}</span>`));
+    if (b.id === 'lesson') sub.push(lsD.length ? chip(`Lessons due: ${Math.max(1, n('lesson'))}`) : chip(`New lesson: <span>${esc(lsPick.name)}</span>`));
+    if (b.id === 'endgames') sub.push(egD.length ? chip(`Endgames due: ${Math.max(1, n('eg'))}`) : chip(`New endgame: <span>${esc(egPick.name)}</span>`));
     if (b.id === 'play' && opn('coach')) sub.push(chip('A game against the coach, exam mode'));
     const rawLeft = b.entries.reduce((a, e) => a + (e.open ? 0 : e.n), 0);
     const actionable = b.entries.some(e => e.open || e.planned > 0);
@@ -684,7 +693,8 @@ function vToday() {
     const prog = [];
     if (secs >= 30 || items) prog.push(chip(`Done: ${items} of ${items + rawLeft}`));
     if (secs >= 30) prog.push(chip(`${Math.max(1, Math.round(secs / 60))} min done`));
-    if (b.overflow) prog.push(chip(`+${b.overflow} tomorrow`, 'over'));
+    const over = b.entries.reduce((a, e) => a + (e.planned > 0 ? e.over : 0), 0);   // only what has a chip on the row: a row with no time today is not counted
+    if (over) prog.push(chip(`+${over} tomorrow`, 'over'));
     const hasMust = b.entries.some(e => e.must && e.planned > 0);
     return { blk: b.id, short: I.t, g: I.g, must: hasMust, urgent: b.entries.some(e => e.urgent && e.n > 0), sub, prog, minutes: b.minutes, secs, done, more, wait: false,
       why: hasMust ? 'A weak spot from your recent games comes first.' : b.id === 'games' && unrev ? 'Review your last loss first, while you remember it.' : I.why };
@@ -698,7 +708,7 @@ function vToday() {
   const hhmm = t => new Date(t).toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit', hour12: false });
   if (!RULES || (!(lossRun >= 2) && tg.length < 3)) extra.push({ href: '#warmup', short: 'Warm-up before a game', g: 'mine', s: `${3} of your recent mistakes, then your game checklist.`, tagMin: 3, done: (dl.warm || 0) > tg.length });
   if (!RULES) extra.push({ href: '#import', short: 'Rated games', g: 'play', s: 'Play on Chess.com, then import them here.', count: tg.length ? `${tg.length} today` : '', gameMin: 20, done: false });
-  else extra.push({ href: '#import', short: breakUntil ? `Rated games: after ${hhmm(breakUntil)}` : mustLeft ? 'Rated games: after your must-dos' : 'Rated games', g: 'play', s: lossRun >= 2 ? 'Two losses in a row: done for today.' : breakUntil ? `After your break, from ${hhmm(breakUntil)}. Train meanwhile.` : mustLeft ? `First your ${mustLeft} must-do${mustLeft > 1 ? 's' : ''}.` : 'Rapid on Chess.com (10 min or more), then import it.', count: `${tg.length}/3`, gameMin: 20, done: tg.length >= 3 || lossRun >= 2, wait: !!breakUntil || mustLeft > 0 });
+  else extra.push({ href: '#import', short: breakUntil ? `Rated games: after ${hhmm(breakUntil)}` : mustLeft ? 'Rated games: after your must-dos' : lossLeft ? 'Rated games: after your last-loss review' : 'Rated games', g: 'play', s: lossRun >= 2 ? 'Two losses in a row: done for today.' : breakUntil ? `After your break, from ${hhmm(breakUntil)}. Train meanwhile.` : mustLeft ? `First your ${mustLeft} must-do${mustLeft > 1 ? 's' : ''}.` : lossLeft ? 'First review your last loss, while you remember it.' : (isBlitz() ? 'Rapid or blitz on Chess.com (3 min or more), then import it.' : 'Rapid on Chess.com (10 min or more), then import it.'), count: `${tg.length}/3`, gameMin: 20, done: tg.length >= 3 || lossRun >= 2, wait: !!breakUntil || mustLeft > 0 || lossLeft });
   // must-dos finished today: a line in the Done box, with the minutes they asked for
   const mustDone = mustAll.filter(m => m.todo === 0).map(m => ({ short: m.label, g: 'mine', must: true, sub: [], prog: [], tagMin: m.x.task.target * m.mult * PL.paceOf(pace, m.kind) / 60, done: true, noact: true, mustDone: true }));
   const steps = [...blockRows, ...extra];
@@ -792,7 +802,7 @@ function villainRow(x) {
 function weeklyCard() {
   const a = weekly(0), b = weekly(7);
   return `<section class="card"><h2>This week</h2>
-  <div class="stat"><div><b>${a.perGame.toFixed(2)}</b>blunders a game<br>last week ${b.perGame.toFixed(2)}</div><div><b>${a.games}</b>rapid games<br>last week ${b.games}</div></div>
+  <div class="stat"><div><b>${a.perGame.toFixed(2)}</b>blunders a game<br>last week ${b.perGame.toFixed(2)}</div><div><b>${a.games}</b>${isBlitz() ? 'rapid and blitz games' : 'rapid games'}<br>last week ${b.games}</div></div>
   <div class="stat"><div><b>${a.losses ? `${a.reviewed}/${a.losses}` : '–'}</b>losses reviewed</div><div><b>${a.clean}</b>blunder-free games</div></div></section>`;
 }
 
@@ -1570,6 +1580,7 @@ function playOut({ startFen, color, lastUci = null, title = 'Play it out', onExi
       const st = goal.stage2 ? (w1h < hold.floor ? 'fail' : 'continue') : holdStep({ startWin: hold.startWin, floor: hold.floor, movesDone: done, w: w1h });
       if (st === 'fail') { busy = false; finish(false, CT.holdFail(w1h, hold.floor, san)); return; }
       if (st === 'pass') {
+        { const h = $('#holdinfo'); if (h) h.textContent = CT.holdMove(done, hold.floor); }   // "Move 10 of 10", not the stale "Move 9 of 10" under the pass message
         busy = false; finish(true, CT.holdPass);
         $('#help').innerHTML = `<div class="helpbox"><p>${esc(CT.holdMoreNote)}</p><div class="row"><button type="button" id="holdmore">${esc(CT.holdMore)}</button></div></div>`;
         $('#holdmore').onclick = () => { goal = { ...goal, stage2: true }; ended = false; $('#help').innerHTML = ''; say(''); const h = $('#holdinfo'); if (h) h.textContent = CT.holdMoreNote; engineMove(reply, after); };
@@ -1902,6 +1913,7 @@ async function vDeck() {
   await ensureNewPositions();
   const queue = dueItems('pos'); if (queue.length) paceStart('position', queue.length);
   let i = 0, right = 0;
+  paceCount(() => i);
   const kinds = {};
   const next = () => {
     cleanup();
@@ -2311,6 +2323,7 @@ function reviewMoves({ only = null, treeKeys = null, pending = false, nothing = 
 function reviewSession({ runs, total }) {
   enterSession(); paceStart('card', total);
   const sess = { total, answered: 0, right: 0, slips: [], redo: false, redoTotal: 0, redoDone: 0 };
+  paceCount(() => sess.answered);
   let queue = runs.slice();
   const endScreen = () => {
     cleanup();
@@ -2723,7 +2736,7 @@ function vRefute() {
   paceStart('reply', list.length); refuteSession(list, 0, 0);
 }
 function refuteSession(list, i, right) {
-  cleanup();
+  cleanup(); paceCount(() => i);
   const back = 'train';
   if (i >= list.length) {
     const left = refuteQueue(10).length;
@@ -2970,7 +2983,7 @@ function vSurprise() {
   paceStart('card', list.length); surStep(list, 0, 0);
 }
 function surStep(list, i, right) {
-  cleanup();
+  cleanup(); paceCount(() => i);
   if (i >= list.length) {
     resultScreen('Opening surprises', 'train', `${right} of ${list.length} found first time`, '<p>Each answer comes back on a schedule until you know it. New surprises are added when you import games.</p>', '<button type="button" id="hub">Done</button>');
     $('#hub').onclick = () => go(S.lastPage || 'train');
@@ -3831,6 +3844,7 @@ async function drill({ title, themes, n = 10, showTheme, review = false, preset 
   if (list.length && !onFinish) paceStart(review ? 'missed' : 'puzzle', list.length); // lessons keep their own timer
   if (!list.length) { view.innerHTML = `${topbar(title, { close: 'train' })}<section class="hero" style="margin-top:12px"><h2>Nothing left here right now</h2><p>${review ? 'No missed puzzles are due. They come back on their own schedule.' : 'You have seen every puzzle near your rating for this pattern.'}</p></section>`; return; }
   const start = P.rating; let right = 0, i = 0; const missed = {};
+  paceCount(() => i);
   const next = () => {
     cleanup();
     if (i >= list.length) {
@@ -4016,13 +4030,25 @@ function showBelowBoard(el) {
   window.scrollTo({ top: Math.max(0, target.getBoundingClientRect().top + window.scrollY - h - 12), behavior: 'smooth' });
 }
 // Drills that don't change the address get a history entry, so the phone's Back gesture returns to the page you came from
+// How many app pages are behind this one: kept in history.state ({ d }), so a reload, a popstate or a replace cannot make it drift
+// (counting events did: a Back made the top-bar ‹ call history.back() on the first entry and close the app)
+let histLen = history.length;
+function navSync() {
+  const st = history.state; let d;
+  if (st && typeof st.d === 'number') d = st.d;
+  else { d = history.length > histLen ? (S.navDepth || 0) + 1 : (S.navDepth || 0); try { history.replaceState({ ...(st || {}), d }, '', location.href); } catch (e) { /* not allowed here */ } }
+  S.navDepth = d; histLen = history.length;
+}
+navSync();
+window.addEventListener('popstate', navSync); window.addEventListener('hashchange', navSync);
+function pushSess() { try { history.pushState({ s: 1, d: (S.navDepth || 0) + 1 }, '', location.href); } catch (e) { /* not allowed here */ } navSync(); }
 let inSession = null;
-function enterSession() { if (inSession === location.hash) return; inSession = location.hash; try { history.pushState({ s: 1 }, '', location.href); } catch (e) { /* not allowed here */ } }
+function enterSession() { if (inSession === location.hash) return; inSession = location.hash; pushSess(); }
 window.addEventListener('popstate', () => {
   if (skipPop) { skipPop = false; return; }
   if (inSession && location.hash === inSession) {
     // a game in progress asks first
-    if (S.guard) { try { history.pushState({ s: 1 }, '', location.href); } catch (e) { /* ignore */ } return askLeave(); }
+    if (S.guard) { pushSess(); return askLeave(); }
     inSession = null; route();
   }
 });
@@ -4046,6 +4072,7 @@ async function calcSession(n, onlyId = null, dueOnly = false) {
   const list = onlyId ? [PZ.byId(onlyId)].filter(Boolean) : [...dueCalc, ...(!dueOnly && n - dueCalc.length > 0 ? PZ.pick({ n: n - dueCalc.length, target: C.rating, seen: new Set(puzState().seen), long: true }) : [])];
   let i = 0, right = 0; const start = C.rating;
   if (list.length) paceStart('calc', list.length);
+  paceCount(() => i);
   const next = () => {
     cleanup();
     if (i >= list.length) {
@@ -4268,7 +4295,7 @@ function bcGrade(it, ok, saidSafeOnBlunder) {
   return delta;
 }
 async function vBcDrill(mode) {
-  setTab('train'); enterSession();
+  setTab('train'); if (!location.hash.startsWith('#bcdrill')) enterSession();
   if (mode === 'new') { daily().bcNew = true; saveMeta(); }
   const due = mode === 'due' ? bcDue().slice(0, 10) : [], list = due.length ? due : bcPick(10, mode === 'new');
   if (!list.length) {
@@ -4280,7 +4307,7 @@ async function vBcDrill(mode) {
 // one session of drill A: o.list of items; o.onFinish(right, n) replaces the end screen (the warm-up uses it)
 function bcRun(o) {
   const D = drillState(), q = o.list.map(it => ({ it, replay: false })), start = D.rating, repeated = new Set(); let i = 0, right = 0, firsts = 0;
-  paceStart('bc', o.list.length);
+  paceStart('bc', o.list.length); paceCount(() => firsts);
   const next = () => {
     cleanup();
     if (i >= q.length) {
@@ -4368,7 +4395,7 @@ async function bcTemptVerdict(g, it, fenAfter, me, sid) {
 }
 /* drill B: find every check and capture, then solve the puzzle */
 async function vBForce() {
-  setTab('train'); enterSession();
+  setTab('train'); if (!location.hash.startsWith('#bforce')) enterSession();
   const h0 = location.hash, sid0 = SID;
   await ensurePuzzles();
   if (location.hash !== h0 || SID !== sid0) return;
@@ -4548,7 +4575,7 @@ function swapGrade(it, ok, saidWinOnLoss) {
   return delta;
 }
 async function vSwapDrill(mode) {
-  setTab('train'); enterSession();
+  setTab('train'); if (!location.hash.startsWith('#swapdrill')) enterSession();
   const h0 = location.hash, sid0 = SID;
   await ensureSwapStatic(); if (location.hash !== h0 || SID !== sid0) return;
   if (mode === 'new') { daily().swapNew = true; saveMeta(); }
@@ -4563,7 +4590,7 @@ async function vSwapDrill(mode) {
 // one session of drill C: the items, then each one he got wrong again, to play out
 function swapRun(o) {
   const D = swapState(), q = o.list.map(it => ({ it, replay: false })), start = D.rating, repeated = new Set(); let i = 0, right = 0, firsts = 0;
-  paceStart('swap', o.list.length);
+  paceStart('swap', o.list.length); paceCount(() => firsts);
   const next = () => {
     cleanup();
     if (i >= q.length) {
@@ -4880,7 +4907,7 @@ function punGrade(it, ok, saidNothingOnPunish) {
   return delta;
 }
 async function vPunDrill(mode) {
-  setTab('train'); enterSession();
+  setTab('train'); if (!location.hash.startsWith('#pundrill')) enterSession();
   const h0 = location.hash, sid0 = SID;
   await ensureConvOk(); if (location.hash !== h0 || SID !== sid0) return;
   const list = mode === 'due' ? punDue().slice(0, 10) : mode === 'fz' ? punPick(5, { onlyPunish: true }) : punPick(mode === 'new' ? 4 : 6, { newOnly: mode === 'new' });
@@ -4893,10 +4920,16 @@ async function vPunDrill(mode) {
 // one session of drill D: the items, then each one he got wrong again (as an ordinary question, counted once for the rating)
 function punRun(o) {
   const D = punState(), q = o.list.map(it => ({ it, replay: false })), start = D.rating, repeated = new Set(); let i = 0, right = 0, firsts = 0;
-  paceStart('pun', o.list.length);
+  paceStart('pun', o.list.length); paceCount(() => firsts);
   const next = async () => {
     cleanup();
     if (i >= q.length) {
+      if (!firsts && o.list.length) { // every live check timed out: nothing was asked, so no "0 of 0 right" and the waiting does not count as training time
+        PACE = null;
+        resultScreen(o.title, o.close, esc(CT.noCheckH), `<p>${esc(CT.noCheck)}</p>`, `<button type="button" class="alt" id="hub">${esc(CT.done)}</button><button type="button" id="again">${esc(CT.another(6))}</button>`);
+        $('#hub').onclick = () => go(o.close); $('#again').onclick = o.again;
+        return;
+      }
       paceStop(firsts);
       resultScreen(o.title, o.close, esc(CT.rightOf(right, firsts)), `<p>${esc(CT.ratingMove(D.rating, D.rating - start))}</p><p>${esc(CT.askEvery)}</p>`,
         `<button type="button" class="alt" id="hub">${esc(CT.done)}</button><button type="button" id="again">${esc(CT.another(6))}</button>`);
@@ -5292,8 +5325,7 @@ function coachGame({ color, mode, routine = false, clock = null, resume = null }
   const stalled = retry => { busy = false; say('The engine did not answer.', 'bad'); $('#gact').innerHTML = '<button type="button" id="eretry">Retry</button>'; $('#eretry').onclick = () => { resignBar(); say(''); retry(); }; };
 
   function gameOver() {
-    S.guard = null;
-    const c = board.chess, rep3 = threefold(hist.map(h => h.fen)); // from the game's own list: board.chess forgets its history on every board.set
+    const c = board.chess, rep3 = threefold(hist.map(h => h.fen)); // from the game's own list: board.chess forgets its history on every board.set; the leave guard stays while the game goes on: it is cleared by end()
     if (!c.isGameOver() && !rep3) { if (myMoves() >= 120) { end(0.5, 'Move 120: called a draw.'); return true; } return false; }
     if (c.isCheckmate()) end(c.turn() === color ? 0 : 1, c.turn() === color ? 'Checkmate. He won this one.' : 'Checkmate! You won.');
     else end(0.5, c.isStalemate() ? 'Stalemate: a draw.' : rep3 || c.isThreefoldRepetition() ? 'Draw by repetition.' : 'Draw.');
@@ -5517,7 +5549,7 @@ function coachGame({ color, mode, routine = false, clock = null, resume = null }
   }
   function end(score, text) {
     if (ended) return;
-    stopClock(); if (tick) clearInterval(tick);
+    S.guard = null; stopClock(); if (tick) clearInterval(tick);
     ended = true; busy = true; board.disable(); board.onMove = null; coachForget();
     if (score === 1) sfx.good(); else if (score === 0) sfx.bad();
     S.meta.coachWindow = Math.max(0, Math.min(260, coachWindow() + (score === 1 ? -15 : score === 0 ? 20 : 0)));
@@ -5549,7 +5581,7 @@ function coachGame({ color, mode, routine = false, clock = null, resume = null }
       <p>Next game the engine plays ${coachStrength()}.</p>${clockReport()}
       ${top.length ? `<h3 style="margin:14px 0 8px">Your biggest swings</h3><div class="list">${top.map((sw, i) => `<button type="button" class="item" data-sw="${i}"><span><b>${esc(sw.san)}</b> <small>instead of ${esc(sw.bestSan)}</small></span><span class="tag loss">−${Math.round(sw.drop)}%</span></button>`).join('')}</div><div id="swing"></div>` : '<p>No big swings: a clean game.</p>'}`;
     $('#gact').innerHTML = `${practice ? '<button type="button" class="alt" id="prac">Practise it</button>' : '<button type="button" class="alt" id="done">Done</button>'}<button type="button" id="again">New game</button>`;
-    $('#again').onclick = () => vPlay();
+    $('#again').onclick = () => go('play');   // (not vPlay(): the session's history entry would stay, and Back would need two taps)
     if ($('#learnmet')) $('#learnmet').onclick = () => { const T = treeOf(toLearn[0]); const nx = treeNext(T); startLearn(nx || toLearn[0]); };
     if ($('#done')) $('#done').onclick = () => go('train');
     if (practice) $('#prac').onclick = () => drill({ title: `Practice: ${VILLAINS[practice].name}`, themes: PZ.VILLAIN_THEMES[practice], n: 10, showTheme: true });
@@ -6024,8 +6056,8 @@ function ratingCard() {
   if (elo.length < 2) return '';
   const lo = Math.min(...elo), hi = Math.max(...elo), W = 320, H = 84, now = elo[elo.length - 1], d30 = elo[0];
   const pts = elo.map((e, i) => `${(i / (elo.length - 1) * W).toFixed(1)},${(H - 6 - (e - lo) / Math.max(1, hi - lo) * (H - 14)).toFixed(1)}`).join(' ');
-  return `<section class="card ratecard"><div class="row" style="justify-content:space-between;align-items:baseline"><div><span class="big">${now}</span> <span class="soft">rapid</span></div><span class="tag ${now >= d30 ? 'win' : 'loss'}">${now >= d30 ? '+' : ''}${now - d30} in ${elo.length} games</span></div>
-    <svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" style="width:100%;height:90px;display:block;margin-top:6px" role="img" aria-label="Rapid rating over your last ${elo.length} games, from ${d30} to ${now}"><defs><linearGradient id="rg" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="var(--brand)" stop-opacity=".35"/><stop offset="1" stop-color="var(--brand)" stop-opacity="0"/></linearGradient></defs><polygon points="0,${H} ${pts} ${W},${H}" fill="url(#rg)"/><polyline points="${pts}" fill="none" stroke="var(--ok)" stroke-width="2.4" stroke-linejoin="round" vector-effect="non-scaling-stroke"/></svg>
+  return `<section class="card ratecard"><div class="row" style="justify-content:space-between;align-items:baseline"><div><span class="big">${now}</span> <span class="soft">${isBlitz() ? 'rapid and blitz' : 'rapid'}</span></div><span class="tag ${now >= d30 ? 'win' : 'loss'}">${now >= d30 ? '+' : ''}${now - d30} in ${elo.length} games</span></div>
+    <svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" style="width:100%;height:90px;display:block;margin-top:6px" role="img" aria-label="${isBlitz() ? 'Rapid and blitz' : 'Rapid'} rating over your last ${elo.length} games, from ${d30} to ${now}"><defs><linearGradient id="rg" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="var(--brand)" stop-opacity=".35"/><stop offset="1" stop-color="var(--brand)" stop-opacity="0"/></linearGradient></defs><polygon points="0,${H} ${pts} ${W},${H}" fill="url(#rg)"/><polyline points="${pts}" fill="none" stroke="var(--ok)" stroke-width="2.4" stroke-linejoin="round" vector-effect="non-scaling-stroke"/></svg>
     <p class="note" style="margin:4px 0 0">Low ${lo} · high ${hi}</p></section>`;
 }
 // blunders per game, week by week (Sunday to Saturday), for the last 8 weeks with games
@@ -6385,11 +6417,15 @@ function vImport() {
     try {
       const months = now.getDate() <= 3 ? [prevM, now] : [now];
       let text = '';
-      for (const d of months) { const r = await fetch(url(d)); if (r.ok) text += (await r.text()) + '\n\n'; else if (r.status !== 404) throw new Error('Chess.com answered ' + r.status); }
+      for (const d of months) {   // every request gives up after 20 seconds, as the background fetch does
+        const ac = new AbortController(), t = setTimeout(() => ac.abort(), S.fetchMs || 20000);
+        try { const r = await fetch(url(d), { signal: ac.signal }); if (r.ok) text += (await r.text()) + '\n\n'; else if (r.status !== 404) throw new Error('Chess.com answered ' + r.status); }
+        finally { clearTimeout(t); }
+      }
       bt.textContent = 'Check for new games'; bt.disabled = false; S.meta.lastFetch = Date.now(); saveMeta();
-      if (!text.trim()) { $('#prog').innerHTML = '<p class="msg">No rapid games this month yet.</p>'; return; }
+      if (!text.trim()) { $('#prog').innerHTML = `<p class="msg">${isBlitz() ? 'No rapid or blitz games this month yet.' : 'No rapid games this month yet.'}</p>`; return; }
       runImport(text);
-    } catch (e) { bt.disabled = false; bt.textContent = 'Check for new games'; $('#prog').innerHTML = `<p class="msg bad">Couldn't reach Chess.com: ${esc(e.message)}. Try again, or use a downloaded file.</p>`; }
+    } catch (e) { bt.disabled = false; bt.textContent = 'Check for new games'; $('#prog').innerHTML = e.name === 'AbortError' ? '<p class="msg bad">Chess.com did not answer. Try again, or use a downloaded file.</p>' : `<p class="msg bad">Couldn't reach Chess.com: ${esc(e.message)}. Try again, or use a downloaded file.</p>`; }
   };
   $('#file').onchange = async ev => { const f = ev.target.files && ev.target.files[0]; if (f) { runImport(await f.text()); ev.target.value = ''; } };
   $('#go').onclick = () => { const t = $('#paste').value.trim(); if (t) { $('#prog').scrollIntoView({ block: 'center' }); runImport(t); } };
@@ -6509,7 +6545,7 @@ function pumpQueue() {
       Y.running = null; Y.cur = null; Y.line = null;
       if (any) { caroCheckGames(); surpriseScan(); }
       refreshPill();
-      if (any && ['today', 'games'].includes(location.hash.slice(1) || 'today')) route(); // the list and Today show the new game
+      if (any && ['today', 'games'].includes(location.hash.slice(1) || 'today')) routeIdle(); // the list and Today show the new game
     }
   })();
 }
@@ -6545,7 +6581,7 @@ async function runImport2(text) {
       <div class="list">${dups.slice(0, 5).map(g => `<a class="item" href="#game-${g.rid}"><span><b>${esc(g.opp)}</b><br><small>${shortDate(g.end * 1000)} · open its review</small></span></a>`).join('')}</div>`;
     else if (S.queue.length) { prog.innerHTML = '<div id="qprog"></div>'; tickImport(); }
     else if (/https?:\/\//.test(text) && !/\[Event /.test(text)) prog.innerHTML = `<p class="msg bad">That's a link, not the game itself.</p><p>The app can't open Chess.com. In the Chess.com app, open the game, tap Share, choose PGN and copy it, then paste it here. Or send the link to Claude in your chat, and Claude can import it for you.</p>`;
-    else if (skipped) prog.innerHTML = `<p class="msg bad">No rapid games in this text.</p><p>Only your own games at 10 minutes or longer are imported; blitz and bullet are skipped.</p>`;
+    else if (skipped) prog.innerHTML = isBlitz() ? `<p class="msg bad">No rapid or blitz games in this text.</p><p>Only your own games at 3 minutes or longer are imported; bullet is skipped.</p>` : `<p class="msg bad">No rapid games in this text.</p><p>Only your own games at 10 minutes or longer are imported; blitz and bullet are skipped.</p>`;
     else prog.innerHTML = `<p class="msg bad">No game found in this text.</p><p>Paste the full PGN: it starts with lines like [Event "Live Chess"] followed by the moves.</p>`;
     return;
   }
@@ -6592,7 +6628,7 @@ window.addEventListener('unhandledrejection', e => showError((e.reason && (e.rea
 /* ---------------- start ---------------- */
 (async () => {
   const step = s => { window.__boot = s; };
-  if (/[?&]dev\b/.test(location.search)) window.__ct = { S, roastCheck, PZ, blunderCount, nBl, bookNow, loadOpenings, finishGame, surpriseScan, surDue, dueItems, grade, localDate, addDays, syncKick, fetchNew, pumpQueue, peekSaved: (c, id) => store.peek(c, id) }; // dev only: for the e2e tests
+  if (/[?&]dev\b/.test(location.search)) window.__ct = { S, routeIdle, roastCheck, PZ, blunderCount, nBl, bookNow, loadOpenings, finishGame, surpriseScan, surDue, dueItems, grade, localDate, addDays, syncKick, fetchNew, pumpQueue, peekSaved: (c, id) => store.peek(c, id) }; // dev only: for the e2e tests
   initI18n(); applyDir();
   for (const ev of ['pointerdown', 'keydown', 'touchstart']) document.addEventListener(ev, () => { if (PACE) PACE.t.touch(Date.now()); }, { passive: true, capture: true });
   step('sign-in check'); await store.finishRedirect();
@@ -6616,8 +6652,6 @@ window.addEventListener('unhandledrejection', e => showError((e.reason && (e.rea
   window.addEventListener('hashchange', route);
   // the back button in the top bar works like the phone's Back when there is an app page to go back to
   document.addEventListener('click', e => { const x = e.target.closest('.topbar .x'); if (!x) return; e.preventDefault(); if (S.navDepth > 0 || inSession) history.back(); else go(x.dataset.close); });
-  window.addEventListener('hashchange', () => { S.navDepth = (S.navDepth || 0) + 1; });
-  window.addEventListener('popstate', () => { S.navDepth = Math.max(0, (S.navDepth || 0) - 2); });
   // a villain row starts its drill
   document.addEventListener('click', e => { const r = e.target.closest('[data-vk]'); if (!r) return; const v = villainStats().find(x => x.k === r.dataset.vk); if (v && v.k === 'missed') return go('pundrill'); if (v && PZ.VILLAIN_THEMES[v.k]) drill({ title: v.name, themes: PZ.VILLAIN_THEMES[v.k], n: 20, showTheme: false }); });
   // a one-row move list: the mouse wheel scrolls it sideways

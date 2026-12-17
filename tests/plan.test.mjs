@@ -166,7 +166,7 @@ test('Hebrew for the plan: the sentences Today makes (as masked by i18n.js) all 
     'Endgames due: 6', 'New endgame:', 'A game against the coach, exam mode', 'Due reviews first: they fade fastest.', 'Hard thinking while your mind is fresh.', 'The puzzles you missed come back first.',
     'Learn from your own games while you remember them.', 'One idea, then positions to check it stuck.', 'Small skills that turn draws into wins.', 'Use it in a real game against the coach.',
     'A weak spot from your recent games comes first.', 'Review your last loss first, while you remember it.', '3 of your recent mistakes, then your game checklist.', 'First your 1 must-do.', 'First your 3 must-dos.',
-    'Two losses in a row: done for today.', 'After your break, from 14:30. Train meanwhile.', 'Rated games: after 14:30', 'Rapid on Chess.com (10 min or more), then import it.', 'Play on Chess.com, then import them here.', '2 today', 'Done today · 4',
+    'Two losses in a row: done for today.', 'After your break, from 14:30. Train meanwhile.', 'Rated games: after 14:30', 'Rated games: after your last-loss review', 'First review your last loss, while you remember it.', 'Rapid on Chess.com (10 min or more), then import it.', 'Play on Chess.com, then import them here.', '2 today', 'Done today · 4',
     'You leave pieces loose', 'You miss his threats', 'You walk into forks', 'You walk into discovered attacks', 'You walk into mating attacks', 'You walk into tactics', 'You let won games slip', 'You blunder when you move fast',
     'Time trouble costs you', 'Your results after 1.e4 c5', 'Blunder check: save the loose piece', 'See his threat first', 'Puzzles: tactics against you', 'Puzzles: Forks', 'Puzzles: Discovered attacks', 'Puzzles: Back-rank mates',
     'Calculation: see the whole line first', 'Puzzle Rush: fast and accurate', 'Caro-Kann: learn or review a line', 'Accelerated Dragon: learn or review a line', 'Grünfeld: learn or review a line', 'White with 1.e4: learn or review a line',
@@ -192,4 +192,24 @@ test('drill D in Your games (docs/specs/2026-12-16-converting.md): unrevGames = 
   // the 30-minute day: the rows are hidden (only must-dos and opening cards stay)
   const p3 = plan({ hours: 0.5, queues: { ...small(), games: games(true) } });
   assert.equal(by(p3, 'games').minutes, 0); assert.equal(by(p3, 'games').entries.length, 0);
+});
+
+test('T6: the urgent review of the last loss is funded on 1- and 2-hour days, before the blocks ahead of it', () => {
+  for (const h of [1, 2, 3]) {
+    const q = full(); q.games = q.games.map(e => e.id === 'loss' ? { ...e, first: true } : e);
+    const p = plan({ hours: h, queues: q, mustDos: [{ id: 'm', block: 'tactics', kind: 'puzzle', n: 10 }, { id: 'm2', block: 'calc', kind: 'calc', n: 3 }] });
+    const loss = by(p, 'games').entries.find(e => e.id === 'loss');
+    assert.ok(loss && loss.planned === 1 && by(p, 'games').minutes >= 10, `${h} h: ${JSON.stringify(by(p, 'games'))}`);
+    assert.ok(sum(p) <= h * 60, `${h} h sum ${sum(p)}`);
+  }
+});
+
+test('T11: the minutes of the blocks never add up to more than the day, and a block never plans more lessons than it holds', () => {
+  const must = [{ id: 'a', block: 'tactics', kind: 'puzzle', n: 10 }, { id: 'b', block: 'games', kind: 'position', n: 5 }];   // 12.5 minutes each at the start pace
+  for (const h of [1, 2, 3, 4, 5, 6]) {
+    const p = plan({ hours: h, queues: full(), mustDos: must });
+    assert.ok(sum(p) <= h * 60, `${h} h gave ${sum(p)}`);
+    const l = by(p, 'lesson'), ls = l.entries.find(e => e.id === 'lesson');
+    if (l.minutes) assert.ok(ls.planned * START_PACE.lesson / 60 <= l.minutes + 1e-9 || ls.planned === 1, `${h} h: ${ls.planned} lessons in ${l.minutes} min`);
+  }
 });

@@ -37,6 +37,7 @@ export const T = {
   askEvery: 'When his last move was a mistake, ask first what it left loose or open: your checks, then your captures, then threats against the piece he just moved.',
   done: 'Done', another: n => `Another ${n}`, next: 'Next', practise: 'Practise: Punish his mistake',
   skipped: 'This position could not be checked in time, so it is skipped for now.',
+  noCheckH: 'Could not check these now', noCheck: 'None of these positions could be checked in time. Try again in a little while.',
   // the weak spot and Today
   weak: 'You miss his mistakes', weakWhy: (n, g) => `${n} times in your last ${g} games he made a mistake and you did not punish it.`,
   weakLabel: 'Punish his mistake: his blunders in your games', weakUnit: 'positions from your games',

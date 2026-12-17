@@ -111,6 +111,7 @@ export async function holdSection(page, { full, heavy, sfx, tag, check, scroll, 
       if (k < 10) ok = await waitFor(page, k2 => new RegExp(`Move ${k2} of 10|מסע ${k2} מתוך 10`).test(document.querySelector('#holdinfo')?.textContent || ''), 40000, k);
     }
     const done = await waitFor(page, () => /kept the win for 10 moves/.test(document.querySelector('#msg')?.textContent || '') || /שמרת על הניצחון/.test(document.querySelector('#msg')?.textContent || ''), 40000);
+    check(/Move 10 of 10|מסע 10 מתוך 10/.test(await page.evaluate(() => document.querySelector('#holdinfo')?.textContent || '')), tag('the info line says move 10 of 10 after the pass'));
     check(done, tag(`ten engine moves pass the hold at ${c.cp}: ${(await text(page)).slice(0, 160).replace(/\n/g, ' ')}`));
     const after = await page.evaluate(id => ({ conv: (window.__ct.S.meta.converted || []).includes(id), n: (window.__ct.daily().convert || 0) }), c.id);
     check(after.conv && after.n === before + 1, tag(`a pass counts the position and the day: ${JSON.stringify(after)} (was ${before})`));
