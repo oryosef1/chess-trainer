@@ -1,0 +1,10 @@
+name = "chess-ice"
+pitch = "Ice: clear ice crystal pieces against deep frozen blue with frost and white cracks, on frosted ice."
+genre = "board-game"
+camera = "top-down"
+resolution = [1920, 1080]
+ppu = 100
+theme = "ct-ice"
+unity_project = "~/ct-wt/art/art/out-unused"
+references = []
+bar = []

@@ -87,6 +87,15 @@ def wander(rng, x0, y0, x1, y1, steps=6, jitter=14.0):
     return Path.smooth(pts, closed=False, tension=0.5)
 
 
+def clipped(band, clip):
+    """band inside clip; a band that crosses itself can defeat the path op: then it is filled
+    unclipped (the caller's clip is the canvas or a square, where that is harmless)."""
+    try:
+        return band.intersect(clip)
+    except RuntimeError:
+        return band
+
+
 def veins(layer, clip, color, rng, n=3, width=(2.4, 0.6), opacity=0.7, branch=0.5):
     """Marble veins or lava cracks: n wandering bands across the clip's bounds, a few short
     branches, each clipped to the shape."""
@@ -98,7 +107,7 @@ def veins(layer, clip, color, rng, n=3, width=(2.4, 0.6), opacity=0.7, branch=0.
         main = wander(rng, *a, *b, steps=7, jitter=max(h, w) * 0.08)
         band = ribbon(main, *width)
         if band is not None:
-            layer.fill(band.intersect(clip), Flat(color), opacity)
+            layer.fill(clipped(band, clip), Flat(color), opacity)
         if rng.random() < branch:
             pts, _, _ = main.sample(4.0)
             s = pts[rng.integers(len(pts) // 4, max(len(pts) // 4 + 1, 3 * len(pts) // 4))]
@@ -106,7 +115,7 @@ def veins(layer, clip, color, rng, n=3, width=(2.4, 0.6), opacity=0.7, branch=0.
                           float(s[1] + rng.uniform(0.15, 0.4) * h * rng.choice([-1, 1])), steps=4, jitter=6.0)
             band = ribbon(twig, width[0] * 0.6, width[1])
             if band is not None:
-                layer.fill(band.intersect(clip), Flat(color), opacity * 0.85)
+                layer.fill(clipped(band, clip), Flat(color), opacity * 0.85)
 
 
 def rng_for(*keys):

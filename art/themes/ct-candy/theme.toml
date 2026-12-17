@@ -1,0 +1,44 @@
+# ct-candy: sweets. White is vanilla cream with rainbow sprinkles, Black is glossy cherry with white
+# sprinkles; a dark berry contour, big soft gloss. The board: pink and mint candy stripes.
+name = "ct-candy"
+mode = "painted"
+light = "top-left"
+
+[colors]
+ink       = "#3a1424"
+van_0     = "#c9a27a"
+van_1     = "#ecd2ae"
+van_2     = "#fff1d6"
+van_3     = "#fffaf0"
+cherry_0  = "#5e0718"
+cherry_1  = "#a3112c"
+cherry_2  = "#e0284a"
+cherry_3  = "#ff6f8a"
+cherry_4  = "#ffc2cf"
+spr_b     = "#3ec5ff"
+spr_y     = "#ffd23e"
+spr_g     = "#5be37d"
+spr_p     = "#c77dff"
+pink_0    = "#f08ab6"
+pink_1    = "#ffd3e6"
+mint_0    = "#4fbf9f"
+mint_1    = "#a3e6d2"
+
+[materials]
+van    = ["van_0", "van_1", "van_2", "van_3"]
+cherry = ["cherry_0", "cherry_1", "cherry_2", "cherry_3", "cherry_4"]
+pink   = ["pink_0", "pink_1"]
+mint   = ["mint_0", "mint_1"]
+
+[painted]
+backdrop = "pink_1"
+fog = "van_3"
+glow = ["van_3"]
+grain = 0.0
+
+[painted.outline]
+color = "ink"
+width = [2.4, 3.0]
+taper = 0.9
+wobble = 0.0
+inner = 0.5

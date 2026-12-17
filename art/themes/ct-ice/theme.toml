@@ -1,0 +1,35 @@
+# ct-ice: White is clear ice, see-through, faceted in three hard steps with white glints; Black is
+# deep frozen blue under frost with white cracks. The board: frosted pale ice and deep blue ice.
+name = "ct-ice"
+mode = "painted"
+light = "top-left"
+
+[colors]
+ink     = "#0b1a26"
+ice_0   = "#6fa3bf"
+ice_1   = "#a9d6ea"
+ice_2   = "#d7f1fb"
+ice_3   = "#f4fcff"
+deep_0  = "#071827"
+deep_1  = "#0e2a42"
+deep_2  = "#1b4565"
+deep_3  = "#2f6a8e"
+deep_4  = "#5d9bbf"
+frost   = "#ffffff"
+
+[materials]
+ice  = ["ice_0", "ice_1", "ice_2", "ice_3"]
+deep = ["deep_0", "deep_1", "deep_2", "deep_3", "deep_4"]
+
+[painted]
+backdrop = "deep_2"
+fog = "ice_2"
+glow = ["frost", "ice_3"]
+grain = 0.0
+
+[painted.outline]
+color = "ink"
+width = [1.6, 2.0]
+taper = 0.9
+wobble = 0.0
+inner = 0.45

@@ -1,0 +1,10 @@
+name = "chess-pixel"
+pitch = "Pixel: 16-bit pixel-art Staunton pieces, cream and plum, on a pixel wood board."
+genre = "board-game"
+camera = "top-down"
+resolution = [1920, 1080]
+ppu = 100
+theme = "ct-pixel"
+unity_project = "~/ct-wt/art/art/out-unused"
+references = []
+bar = []

@@ -1,0 +1,10 @@
+name = "chess-candy"
+pitch = "Candy: vanilla pieces with rainbow sprinkles against glossy cherry red, on pink and mint candy stripes."
+genre = "board-game"
+camera = "top-down"
+resolution = [1920, 1080]
+ppu = 100
+theme = "ct-candy"
+unity_project = "~/ct-wt/art/art/out-unused"
+references = []
+bar = []
