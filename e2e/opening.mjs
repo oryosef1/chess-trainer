@@ -98,6 +98,19 @@ export async function opening({ url, browser }) {
         t = await text(page, '#rv-open');
         check(dev, 'review: later in the game only the name is left', !/You left|Practise|prep/.test(t) && t.split('\n').filter(Boolean).length <= 2, t.replace(/\n/g, ' | '));
       }
+      // the Najdorf prep (Or, 2026-12-18): after 1.e4 c5 his White repertoire plays 2.c3 and the prep 2.Nf3, so both show, the prep one labelled;
+      // after 2.Nf3 d6 3.d4 only the prep has the position
+      await go(page, 'today', 800); await go(page, 'analysis', 1000);
+      await play(page, ['e2e4', 'c7c5']);
+      await page.waitForSelector('#opening-panel', { timeout: 20000 });
+      t = await text(page, '#opening-panel');
+      const prepN = await page.$$eval('#opening-panel .opnprep', x => x.length);
+      check(dev, 'prep: after 1.e4 c5 both trees answer, the prep one labelled', prepN === 1 && (en ? /In your\s*White with 1\.e4/.test(t) && /Your move here:\s*c3/.test(t) && /Prep\s*In your\s*vs the Najdorf: English Attack/.test(t) && /Your move here:\s*Nf3/.test(t) : HE.test(t) && /c3/.test(t) && /Nf3/.test(t)), t.replace(/\n/g, ' | '));
+      if (phone && en) { await page.evaluate(() => document.querySelector('#opening').scrollIntoView({ block: 'center' })); await sleep(page, 300); await shot(page, 'najdorf-panel-phone'); }
+      if (!en) { const e = await visibleEnglish(page, opponentNames(), '#opening'); check(dev, 'prep: no English in the panel', e.length === 0, e.join(' | ')); }
+      await play(page, ['g1f3', 'd7d6', 'd2d4']);
+      t = await text(page, '#opening-panel');
+      check(dev, 'prep: after 3.d4 only the prep has it, and its link opens its line', /#najline-/.test(await page.evaluate(() => document.querySelector('#opening-panel a.opngo')?.getAttribute('href') || '')) && (en ? /vs the Najdorf/.test(t) && !/White with 1\.e4/.test(t) : HE.test(t)), t.replace(/\n/g, ' | '));
       check(dev, 'no console errors', errs.list.length === 0, errs.list.slice(0, 2).join(' | '));
     } catch (e) { check(dev, 'ran without crashing', false, e.message); }
     await close();

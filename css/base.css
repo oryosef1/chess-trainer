@@ -373,6 +373,11 @@ body.norep .tabs{grid-template-columns:repeat(4,1fr)}body.norep .tabs .tab-op{di
 .tcard .tc-top{display:flex;justify-content:space-between;gap:10px;align-items:baseline}
 .tcard b{font-size:17px}.tcard small{color:var(--soft);font-size:13px;display:block}
 .tcard .meter{margin:10px 0 4px;height:6px}.tcard .meter i.good{background:var(--a-openings)}
+/* a prep tree's card (Openings, under Prep): the link part and the switch that puts it in the daily plan */
+#prephead{margin:-8px 0 8px}
+.prepcard .tclink{display:block;color:inherit;text-decoration:none}
+.prepcard .prepsw{min-height:0;margin:12px 0 0;padding:10px 0 0;background:none;border:0;border-top:1px solid color-mix(in srgb,var(--soft) 25%,transparent);border-radius:0;box-shadow:none;outline-offset:2px}
+.prepcard .prepsw b{font:600 15px/1.35 var(--f-body);letter-spacing:0}.prepcard .prepsw small{font-size:13px}
 .tag.acc{color:var(--acc-text)}
 .hero.next{background:var(--surface);border:1px solid color-mix(in srgb,var(--c,var(--brand)) 28%,transparent);background-image:radial-gradient(120% 90% at 100% 0%,color-mix(in srgb,var(--c,var(--brand)) 20%,transparent),transparent 60%)}
 .hero.next .nx{display:flex;gap:14px;align-items:flex-start;margin:4px 0 2px}
