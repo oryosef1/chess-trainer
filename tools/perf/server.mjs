@@ -82,7 +82,8 @@ export async function perfServe({ root, backup = null, maxAge = 30 }) {
     return undefined;
   };
 
-  // one shared download rate for every stream (the link), sent round-robin in small chunks
+  // one shared download rate for every stream (the link), sent in small chunks: the most urgent streams first (as an HTTP/2 server that
+  // honours the browser's priorities does: the page and its stylesheets, then scripts, then the rest), round-robin among equals
   const gone = res => (res.stream ? res.stream.destroyed || res.stream.closed : res.destroyed);
   const active = []; let credit = 0, last = 0, timer = null;
   function pump() {
@@ -91,7 +92,9 @@ export async function perfServe({ root, backup = null, maxAge = 30 }) {
     if (!net) { for (const s of active.splice(0)) { s.res.end(s.buf.subarray(s.off)); s.done(); } return; }
     credit = Math.min(credit + (now - last) * net.down / 1000, net.down * 0.03); last = now;
     while (credit >= 1 && active.length) {
+      const u = Math.min(...active.map(s => s.u));
       for (let i = 0; i < active.length && credit >= 1;) {
+        if (active[i].u !== u) { i++; continue; }
         const s = active[i], n = Math.min(16384, s.buf.length - s.off, Math.floor(credit));
         if (gone(s.res)) { active.splice(i, 1); s.done(true); continue; }
         s.res.write(s.buf.subarray(s.off, s.off + n)); s.off += n; credit -= n;
@@ -100,10 +103,10 @@ export async function perfServe({ root, backup = null, maxAge = 30 }) {
     }
     if (active.length) timer = setTimeout(pump, 4);
   }
-  function send(res, buf, done) {
+  function send(res, buf, done, u = 2) {
     if (!net || !buf.length) { res.end(buf); done(); return; }
     if (!active.length && !timer) { last = performance.now(); credit = 0; }
-    active.push({ res, buf, off: 0, done });
+    active.push({ res, buf, off: 0, done, u });
     if (!timer) timer = setTimeout(pump, 0);
   }
 
@@ -130,7 +133,8 @@ export async function perfServe({ root, backup = null, maxAge = 30 }) {
       const body = gz ? e.gz : e.body;
       entry.bytes = body.length; entry.raw = e.body.length;
       head(200, { 'content-type': MIME[e.ext] || 'application/octet-stream', 'cache-control': cache, etag: e.etag, 'content-length': body.length, ...(gz ? { 'content-encoding': 'gzip' } : {}) });
-      send(res, body, finish);
+      const dest = h['sec-fetch-dest'] || '';
+      send(res, body, finish, dest === 'document' || dest === 'style' ? 0 : dest === 'script' || dest === 'empty' || dest === 'worker' ? 1 : 2); // (Chrome: CSS highest; scripts and fetch() high; images low)
     }, net ? net.latency : 0);
   });
   await new Promise(ok => server.listen(0, '127.0.0.1', ok));
