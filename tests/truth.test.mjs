@@ -40,14 +40,15 @@ test('T5: no mistake is made of the engine\'s own move (7fe30856 7.Nxd4)', () =>
   for (const s of seed) for (const e of classifyGame(s).events) { const h = explain(s, e).headline; const m = /^You played (\S+)\. Better was (\S+)\.$/.exec(h); if (m) assert.notEqual(m[1], m[2], h); }
 });
 
-const AMOUNT = { 'a pawn': 1, 'two pawns': 2, 'a piece': 3, 'a rook\'s worth of material': 5, 'a queen\'s worth of material': 9 };
+// (a clean win of one rook or one queen is named since 2026-12-17: "a rook", "a queen", js/trade.js wonWords)
+const AMOUNT = { 'a pawn': 1, 'two pawns': 2, 'a piece': 3, 'a rook\'s worth of material': 5, 'a queen\'s worth of material': 9, 'a rook': 5, 'a queen': 9 };
 test('T6: "The line A B C D wins X" shows the moves that win X (d09264a7 and e561904b)', () => {
   let n = 0;
   for (const g of seed) {
     const fens = fensOf(g);
     for (const e of classifyGame(g).events) {
       for (const l of explain(g, e).lines) {
-        const m = /^The line (.+) wins (a pawn|two pawns|a piece|a rook's worth of material|a queen's worth of material)\.$/.exec(l); if (!m) continue;
+        const m = /^The line (.+) wins (a pawn|two pawns|a piece|a rook's worth of material|a queen's worth of material|a rook|a queen)\.$/.exec(l); if (!m) continue;
         const c = new Chess(fens[e.ply]), start = bal(c, g.color);
         for (const san of m[1].split(' ')) c.move(san);
         assert.ok(bal(c, g.color) - start >= AMOUNT[m[2]], `${g.id} ply ${e.ply}: "${l}" but those moves win ${bal(c, g.color) - start}`); n++;

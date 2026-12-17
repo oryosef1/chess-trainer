@@ -94,6 +94,23 @@ try {
   const watchBody = () => new MutationObserver(restyleSoon).observe(document.body, { attributes: true, attributeFilter: ['data-set'] });
   if (document.body) watchBody(); else addEventListener('DOMContentLoaded', watchBody);
 } catch (e) { /* no DOM (node) */ }
+// The pieces' sprites, inlined into the page once per set, every id prefixed with the set ("ct-neon-wk"), so a piece is <use href="#ct-neon-wk">.
+// As an external file (assetsCache off) every new piece element re-resolved the file and its embedded images, and the pieces flickered on each
+// move (Or, 2026-12-18). Prefixed ids let two sets live on one page. -> the prefix for `file` ("pieces/neon.svg" -> "ct-neon-").
+const PIECE_SPRITES = new Map();
+export const spritePrefix = file => 'ct-' + file.replace(/^.*\//, '').replace(/\.svg$/, '').replace(/[^a-z0-9-]/gi, '') + '-';
+function ensureSprite(file) {
+  const prefix = spritePrefix(file);
+  if (!PIECE_SPRITES.has(file)) {
+    const wrap = document.createElement('div'); wrap.id = prefix + 'sprite'; wrap.setAttribute('aria-hidden', 'true');
+    wrap.style.cssText = 'position:absolute;width:0;height:0;overflow:hidden';
+    document.body.appendChild(wrap);
+    PIECE_SPRITES.set(file, fetch(new URL('../lib/cm-assets/' + file, import.meta.url)).then(r => r.ok ? r.text() : Promise.reject(r.status)).then(txt => {
+      wrap.innerHTML = txt.replace(/^<\?xml[^>]*>\s*/, '').replace(/\bid="([^"]+)"/g, `id="${prefix}$1"`).replace(/((?:xlink:)?href)="#([^"]+)"/g, `$1="#${prefix}$2"`);
+    }).catch(() => { PIECE_SPRITES.delete(file); wrap.remove(); }));
+  }
+  return prefix;
+}
 
 export class Board {
   // set: this board's own set (an id, 'classic' or 'look'); none = the app's set, followed when it changes
@@ -105,11 +122,11 @@ export class Board {
     this.ownSet = set; this.art = artOf(this.setPref());
     el.dataset.marks = this.art.id; // the set's mark tokens reach the svg and the review's label layer before the first draw
     this.shape = shapeOf(el);
-    // assetsCache off: with it on, the first sprite loaded served every board on the page (a set switch or a second set showed the wrong pieces)
+    // assetsCache off for markers and arrows (their sprites stay files); the pieces use their set's inlined sprite (ensureSprite): no flicker on moves
     this.cb = new Chessboard(el, {
       position: this.chess.fen(), orientation: orientation === 'w' ? COLOR.white : COLOR.black,
       assetsUrl: './lib/cm-assets/', assetsCache: false,
-      style: { cssClass: 'trainer', showCoordinates: coords && document.body.dataset.coords !== 'off', animationDuration: glideMs(), pieces: { file: this.art.file } },
+      style: { cssClass: 'trainer', showCoordinates: coords && document.body.dataset.coords !== 'off', animationDuration: glideMs(), pieces: { file: this.art.file, inline: ensureSprite(this.art.file) } },
       extensions: [{ class: Markers, props: { autoMarkers: null, sprite: SPRITES[this.shape][0] } }, { class: MarkArrows, props: { sprite: SPRITES[this.shape][1] } }, { class: PromotionDialog }, { class: RightClickAnnotator }],
     });
     this.paintSet(); LIVE.add(this);
@@ -144,7 +161,7 @@ export class Board {
   // the app's set or the look changed (or sets.json arrived): the same board, its pieces redrawn from the new sprite
   restyle() {
     const was = this.art.file; this.art = artOf(this.setPref());
-    this.cb.props.style.pieces.file = this.art.file; this.paintSet();
+    this.cb.props.style.pieces.file = this.art.file; this.cb.props.style.pieces.inline = ensureSprite(this.art.file); this.paintSet();
     if (this.art.file !== was) this.cb.view.redrawPieces();
   }
   // busy: the move or position that is still being drawn; view() and the move browser wait for it

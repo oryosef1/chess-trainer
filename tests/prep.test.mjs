@@ -97,7 +97,10 @@ test('style: a Najdorf player against 2.c3 gets 2...d6 and 2...Nf6 first, then 2
   const w = PR.replyWeights({ replies: e.his, at: null, style });
   assert.equal(w.how, 'style');
   assert.deepEqual(w.w.slice(0, 3).map(x => x.san), ['d6', 'Nf6', 'd5']);
-  assert.ok(Math.abs(w.w.reduce((a, x) => a + x.p, 0) - 1) < 1e-9);
+  // a guess leaves a share for moves outside the tree; the lines (other: 0) share the tree's replies among themselves
+  const sum = ws => ws.w.reduce((a, x) => a + x.p, 0);
+  assert.ok(sum(w) < 0.95 && sum(w) > 0.5, sum(w));
+  assert.ok(Math.abs(sum(PR.replyWeights({ replies: e.his, at: null, style, other: 0 })) - 1) < 1e-9);
   // the walk: his opening's own moves where its lines go (1...c5), then the style at 2.c3; the top line is 2...d6
   const r = PR.predict({ trees: [WHITE], side: 'w', book: PR.linesBook(ol, 'b'), style, minN: 1, gapN: 1, games: false });
   assert.equal(r.lines[0].san.slice(0, 4).join(' '), 'e4 c5 c3 d6');
@@ -127,7 +130,9 @@ test('the book depth: a transposition reached late never caps the same position 
   // X = 1.e4 e5 2.Nf3 Nc6, reached at ply 6 by 1.e3 e6 2.e4 e5 3.Nf3 Nc6 (looked at first) and at ply 4 by 1.e4 e5 2.Nf3 Nc6
   const mk = (id, moves) => ({ id, name: id, group: '', requires: [], moves, from: 0, why: {}, quiz: null, plan: null });
   const T = { key: 'tp', name: 'tp', side: 'w', slot: 'w', P: [mk('slow', 'e3 e6 e4 e5 Nf3 Nc6'), mk('main', 'e4 e5 Nf3 Nc6 Bb5 a6 Ba4 Nf6 O-O Be7')] };
-  const r = PR.predict({ trees: [T], side: 'w', maxPly: 10 });
+  // his games follow both lines, so every reply of his is his own (no guesses)
+  const games = ['e3 e6 e4 e5 Nf3 Nc6', 'e4 e5 Nf3 Nc6 Bb5 a6 Ba4 Nf6 O-O Be7'].flatMap(m => [0, 1].map(() => ({ color: 'b', score: 0.5, speed: 'rapid', san: sp(m) })));
+  const r = PR.predict({ trees: [T], side: 'w', book: PR.hisBook(games), maxPly: 10 });
   const root = r.choices.find(x => x.path.length === 0), v = san => root.opts.find(o => o.san === san).v;
   // by 1.e3: 5 plies to X at ply 6, then 4 before ply 10; by 1.e4: 3 plies to X at ply 4, then all 6 of its moves (a memo by position alone
   // kept X's 4 from ply 6, and gave 1.e4 only 8)
@@ -141,10 +146,23 @@ test('a prep tree is never played for nothing: his own replies there leave it at
   const games = Array.from({ length: 4 }, () => ({ color: 'b', score: 0.5, speed: 'rapid', san: sp('e4 c5 Nf3 Nc6') }));
   const r = PR.predict({ trees: [W, P], side: 'w', book: PR.hisBook(games), style: null });
   const at = r.choices.find(x => x.path.join(' ') === 'e4 c5');
-  // 2.c3: no games of his there, the style weights give 2...d5 (1 ply in book); 2.Nf3: he answers 2...Nc6, outside the prep tree (none)
-  assert.deepEqual(at.opts.map(o => [o.san, o.v]).sort(), [['Nf3', 1], ['c3', 2]]);
+  // 2.c3: no games of his there, a guess (2...d5, with a share left for other moves: half a ply); 2.Nf3: he answers 2...Nc6, outside the
+  // prep tree (nothing after the move itself)
+  assert.deepEqual(at.opts.map(o => [o.san, o.v]).sort(), [['Nf3', 1], ['c3', 1.5]]);
   assert.equal(at.pick, 'c3');
   assert.ok(r.lines.every(L => L.san[2] === 'c3' && !L.prep), r.lines.map(L => L.san.join(' ')).join(' | '));
+});
+
+test('the real Najdorf prep tree (js/najdorf.js, slot prep): a Najdorf player\'s lines go 2.Nf3 into it, 6...e5, 6...e6 and 6...Ng4', async () => {
+  const { NPIECES } = await import('../js/najdorf.js');
+  const NAJDORF = { key: 'najdorf', name: 'vs the Najdorf: English Attack', side: 'w', slot: 'prep', P: NPIECES };
+  const ol = najdorf();
+  const r = PR.predict({ trees: [WHITE, NAJDORF], side: 'w', book: PR.linesBook(ol, 'b'), style: PR.styleOf(ol, 'b'), minN: 1, gapN: 1, blend: 0.3, games: false });
+  assert.ok(r.lines.length >= 3 && r.lines.every(L => L.san.slice(0, 11).join(' ') === 'e4 c5 Nf3 d6 d4 cxd4 Nxd4 Nf6 Nc3 a6 Be3' && L.prepKeys.includes('najdorf')), r.lines.map(L => L.san.slice(0, 12).join(' ')).join(' | '));
+  for (const m of ['e5', 'e6', 'Ng4']) assert.ok(r.lines.some(L => L.san[11] === m), m);
+  // and his games of 2.c3 lines only (the fixture): no data of his after 2.Nf3, so the prep tree gets no preference and 2.c3 stays
+  const g = PR.predict({ trees: [WHITE, NAJDORF], side: 'w', book: BOOK, style: PR.styleFromGames(BLACK, 'b') });
+  assert.ok(g.lines.every(L => L.san[2] === 'c3' && !L.prep));
 });
 
 /* ---------- readiness ---------- */

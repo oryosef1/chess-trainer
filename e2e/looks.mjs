@@ -61,12 +61,12 @@ export async function looks({ url, browser }) {
       for (const id of ['arcade', 'study', 'club', 'classic']) {
         await page.click(`#lookcard [data-pick="${id}"]`); await sleep(500);
         const own = LOOK_SET[id], file = `pieces/${own === 'classic' ? 'standard' : own}.svg`, set = SETS.find(s => s.id === own);
-        await page.waitForFunction(f => (document.querySelector('.setprev svg .pieces use')?.getAttribute('href') || '').includes(f), file, { timeout: 15000 }).catch(() => {});
+        await page.waitForFunction(f => (h => { const m = /^#ct-(.+)-[wb][kqrbnp]$/.exec(h || ''); return m ? 'pieces/' + m[1] + '.svg' : (h || '').split('#')[0].replace(/^\.\/lib\/cm-assets\//, ''); })(document.querySelector('.setprev svg .pieces use')?.getAttribute('href')).includes(f), file, { timeout: 15000 }).catch(() => {});
         const r = await page.evaluate(() => {
           const probe = document.createElement('div'); probe.style.cssText = 'position:absolute;background:var(--sq-light);color:var(--sq-dark)'; document.body.append(probe);
           const cs = getComputedStyle(probe), want = { l: cs.backgroundColor, d: cs.color }; probe.remove();
           const svg = document.querySelector('.setprev svg.cm-chessboard'), sq = document.querySelector('.setprev .square.white'), sd = document.querySelector('.setprev .square.black');
-          return { look: document.documentElement.dataset.look, font: getComputedStyle(document.body).fontFamily, set: JSON.parse(localStorage.getItem('prefs1')).set, href: svg?.querySelector('.pieces use')?.getAttribute('href') || '', bg: svg ? getComputedStyle(svg).backgroundImage : '', l: sq && getComputedStyle(sq).fill, d: sd && getComputedStyle(sd).fill, want, on: document.querySelector('#lookcard .lookopt.on')?.dataset.pick };
+          return { look: document.documentElement.dataset.look, font: getComputedStyle(document.body).fontFamily, set: JSON.parse(localStorage.getItem('prefs1')).set, href: (h => { const m = /^#ct-(.+)-[wb][kqrbnp]$/.exec(h || ''); return m ? 'pieces/' + m[1] + '.svg' : (h || '').split('#')[0].replace(/^\.\/lib\/cm-assets\//, ''); })(svg?.querySelector('.pieces use')?.getAttribute('href')), bg: svg ? getComputedStyle(svg).backgroundImage : '', l: sq && getComputedStyle(sq).fill, d: sd && getComputedStyle(sd).fill, want, on: document.querySelector('#lookcard .lookopt.on')?.dataset.pick };
         });
         check(dev, `${id}: data-look changes at once`, r.look === id && r.on === id, JSON.stringify(r));
         check(dev, `${id}: the body font starts with the look's font`, r.font.replace(/"/g, '').startsWith(FIRST_FONT[id]), r.font);

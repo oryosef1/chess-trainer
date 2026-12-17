@@ -1,10 +1,13 @@
-// Drill A, "Is it safe?" (docs/specs/2026-12-16-calculation.md): pure item builder (no DOM, chess.js and core.js only).
+// Drill A, "Is it safe?" (docs/specs/2026-12-16-calculation.md): pure item builder (no DOM, no store).
 // An item is one of his moves from a stored game (the position and the engine lines are always re-read from the game),
 // or the first move of a Lichess puzzle (an unsafe item, `puzzleItem` below: the puzzle row holds the position and the refutation).
+// What the drill and the lesson say after his reply (bcRows) is told by js/explain.js (narrate, visibleLoss) in the sentences of js/bctext.js.
 import { Chess } from '../lib/chess.js';
 import { fensOf, winFor, seeGain, uciToSan, pvToSan, pvLoss, creditOf, takenOf } from './core.js';
 import { tradeOf, wonWords, amountWords } from './trade.js';
 import { forcingMoves } from './forcing.js';
+import { tellLoss, visibleLoss, cpDropOf, giveBackLines } from './explain.js';
+import { T } from './bctext.js';
 
 export const BC_KINDS = ['hung', 'ignored', 'tactic']; // the kinds of blunder the drill can teach (not missed, slip, endgame, deep)
 export const bcId = (gameId, ply) => `bc-${gameId}-${ply}`;
@@ -117,14 +120,55 @@ export function drillRate(rating, games, itemR, ok, mult = 1) {
 }
 
 // What the stored line says his best reply leads to, for a blunder item: { mate: true } | { loss: n (material in pawns, 1 or more), words } | null.
-// Nothing is claimed when the line shows neither. `words` names a trade ("a knight for a pawn", js/trade.js), never a bare net count.
+// Nothing is claimed when the line shows neither. `words` names the pieces ("a rook", "a knight for a pawn", js/trade.js), never a bare net
+// count. A loss he sees at the end of the captures counts even when the line gives it back later (explain.js visibleLoss), as the coach says.
 export function bcConsequence(g, it) {
-  const fens = fensOf(g), line = g.ev[it.ply + 1].l[0], me = g.color;
+  const fens = fensOf(g), line = g.ev[it.ply + 1].l[0], me = g.color, cr = takenOf(fens[it.ply], g.uci[it.ply]), fen = fens[it.ply + 1];
   if (line.t === 'm' && (line.v < 0) === (me === 'w')) return { mate: true };
-  const loss = pvLoss(fens[it.ply + 1], line.pv, me, 6, creditOf(fens[it.ply], g.uci[it.ply])).loss; // his own capture counted, as explain.js does
-  return loss >= 1 ? { loss, words: wonWords(tradeOf(fens[it.ply + 1], line.pv, me, 6, takenOf(fens[it.ply], g.uci[it.ply]))) || amountWords(loss) } : null;
+  const loss6 = pvLoss(fen, line.pv, me, 6, creditOf(fens[it.ply], g.uci[it.ply])).loss; // his own capture counted, as explain.js does
+  const vis = visibleLoss(fen, line.pv, me, cr, bcDrop(g, it), loss6);
+  // "In the end he wins ___": the end of the line, so a visible loss he gives some of back later is told by what stays (explain.js giveBackLines)
+  if (vis && vis.final < vis.loss) { const w = wonWords(vis.full); return w ? { loss: vis.final, words: w } : null; }
+  const loss = vis ? vis.loss : loss6;
+  return loss >= 1 ? { loss, words: wonWords(vis ? vis.trade : tradeOf(fen, line.pv, me, 6, cr)) || amountWords(loss) } : null;
 }
 export { amountWords };
+// What his move cost in the evaluation, in centipawns (the confirmation of a loss he can see at once): null for a puzzle item.
+const bcDrop = (g, it) => (g && g.ev[it.ply] && g.ev[it.ply + 1] ? cpDropOf(g.ev[it.ply].l[0], g.ev[it.ply + 1].l[0], g.color) : null);
+
+// The refutation in words (js/explain.js narrate through tellLoss): each capture named, a capture he gets back at once told as the trade it is,
+// and the closing words naming what he wins over the real line ("In the end he wins a rook and a pawn."); after a mate the "he wins" line
+// is left out. -> { lines, end (the last ply told) }
+export function bcStory(fenAfter, pv, me, credit = '', cpDrop = null) {
+  const N = tellLoss(fenAfter, pv, me, credit, cpDrop), mated = N.lines.some(l => /is checkmate\.$/.test(l));
+  // a visible loss he gives some of back later: what he gives back and where the line ends (explain.js giveBackLines)
+  return { lines: [...N.lines.filter(l => !(mated && /^In the end (he wins|you get only)/.test(l))), ...(mated ? [] : giveBackLines(N.vis))], end: N.end };
+}
+// What drill A and the lesson say once his best reply is known (a game item with its game `g`, or a puzzle item with g null): the kind of
+// reply, the story of the refutation (bcStory), what it wins when the story did not say it (the consequence), and the line as moves
+// (Or, 2026-12-17: "His reply Qxc5 is a capture. In the end he wins a rook's worth of material." was "tough to understand").
+// -> { rows, end, moves (the line's moves the board steps through) }
+export function bcRows(g, it) {
+  const pz = !g, fens = pz ? null : fensOf(g), me = pz ? it.color : g.color, fenAfter = pz ? it.fenAfter : fens[it.ply + 1];
+  const pv = pz ? it.line : g.ev[it.ply + 1].l[0].pv, credit = pz ? takenOf(it.fen, it.mine) : takenOf(fens[it.ply], g.uci[it.ply]);
+  const F = pz ? pzFacts(it) : bcFacts(g, it), S = bcStory(fenAfter, pv, me, credit, bcDrop(g, it)), c = pz ? pzConsequence(it) : bcConsequence(g, it);
+  // a line that ends in mate says so, never what material falls on the way (28.Rff7 c1=R+ Rf1 Rxf1#)
+  const lines = c && c.mate ? S.lines.filter(l => !/^In the end (he wins|you get only)/.test(l)) : S.lines, rows = [T.replyIs(F.replySan, F.label), ...lines];
+  if (c && !lines.some(l => /checkmate\.$|^In the end (he wins|you get only)/.test(l))) rows.push(c.mate ? T.leadsMate : T.wins(c.words || amountWords(c.loss)));
+  const moves = lineMoves(fenAfter, pv);
+  if (moves.length > 1) rows.push(T.lineIs(moves.join(' ')));
+  return { rows, end: S.end, moves };
+}
+// The line's moves (SAN) up to its last capture or promotion in the first 16 plies, 6 at least: the moves the closing words count, so the
+// line he steps through on the board ends where "In the end he wins ..." is true.
+function lineMoves(fen, pv) {
+  const c = new Chess(fen); let last = -1;
+  for (let i = 0; i < Math.min(16, pv.length); i++) {
+    let m; try { m = c.move({ from: pv[i].slice(0, 2), to: pv[i].slice(2, 4), promotion: pv[i][4] || 'q' }); } catch (e) { break; }
+    if (m.captured || m.promotion) last = i;
+  }
+  return pvToSan(fen, pv, Math.max(6, last + 1));
+}
 
 // Is the tempting reply clearly worse for him than his best (10 win-chance points or more) according to a stored line?
 // -> { answer (uci), winAfter (my chances, 0-100) } or null (then the app asks the engine).
@@ -217,7 +261,8 @@ export const pzRetires = (it, ok) => isPzBc(it) && ok;
 
 /* ---- reply blunders: his blunders where his move allowed the opponent's winning reply (the leak drill A trains) ----
    classifyGame's kinds for "the reply after his move wins material or mates": hung, ignored, tactic, miscount, trade
-   (missed is his own missed win; slip, endgame and deep are not about the reply). In his 234 games: 129 of 278 counted blunders. */
+   (missed is his own missed win; slip, endgame and deep are not about the reply). In his 234 games: 153 of 290 counted blunders with CLSV 6
+   (150 of 288 with CLSV 5, 129 of 278 before the engine lines were repaired to 6+ plies; 2026-12-17: tests/bc.test.mjs). */
 export const REPLY_KINDS = ['hung', 'ignored', 'tactic', 'miscount', 'trade'];
 export const replyBlunders = events => (events || []).filter(e => e.sev === 'blunder' && REPLY_KINDS.includes(e.kind)).length;
 // Per game over his last n analysed games (newest first) and the n before: { rate, n, prev, prevN } (prev null when fewer than 5 games before).

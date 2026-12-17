@@ -12,6 +12,7 @@ export const GAP_MIN = 0.05;  // a gap: a move he plays in 5% or more of the gam
 export const PAST = 8;        // Spar: his moves after the game leaves the prep's lines; Where he goes wrong: plies past a line's end
 export const HABIT_MIN = 5;   // Or's own games at a position before his habit there counts
 export const MAX_LINES = 6;
+export const OTHER = 0.5;     // with no data of his at a tree position: the weight left for moves outside the tree
 const SLOW = new Set(['rapid', 'classical', 'daily', 'correspondence']);
 export const isSlow = s => SLOW.has(s);
 const get = (b, k) => (!b ? null : b instanceof Map ? b.get(k) : b[k]);
@@ -97,13 +98,17 @@ export function unionIndex(trees) {
   return idx;
 }
 // His weights at his turn. at: the book's entry here (his games or his openings' lines). With minN or more there, his own choices (every move
-// he played, in the tree or not); else the tree's replies by style: 0.5 x 0.8^rank (tree order) + style(san). blend (his openings' lines,
+// he played, in the tree or not); else the tree's replies by style: 0.5 x 0.8^rank (tree order) + style(san), with OTHER left for the moves
+// outside the tree. blend (his openings' lines,
 // which name lines rather than count games): that share of the weight goes to the style weights of the tree's replies where the book has the
 // position but its lines split (no move in 90% of them). -> { how: 'book' | 'style' | 'none', N, w: [{ san, p, n, pts, inTree }] } (most likely first)
-export function replyWeights({ replies = [], at = null, style = null, minN = MIN_N, blend = 0 }) {
+export function replyWeights({ replies = [], at = null, style = null, minN = MIN_N, blend = 0, other = OTHER }) {
   const N = at ? Object.values(at.moves).reduce((a, x) => a + x.n, 0) : 0;
   const raw = replies.map((san, r) => 0.5 * 0.8 ** r + ((style && style.get(san)) || 0)), tot = raw.reduce((a, b) => a + b, 0);
   const sty = new Map(replies.map((san, r) => [san, raw[r] / tot]));
+  // with no data of his here, a share is left for moves outside the tree (`other`, as much as an unliked first reply): a guess never
+  // promises that he stays in book, so a line his games back goes before one only his style backs
+  const styOut = new Map(replies.map((san, r) => [san, raw[r] / (tot + other)]));
   if (N >= minN) {
     const b = replies.length && Math.max(...Object.values(at.moves).map(x => x.n)) < 0.9 * N ? blend : 0; // not where the lines agree (1.e4 c5)
     const w = new Map(Object.entries(at.moves).map(([san, x]) => [san, { san, p: (1 - b) * x.n / N, n: x.n, pts: x.pts, inTree: replies.includes(san) }]));
@@ -111,7 +116,7 @@ export function replyWeights({ replies = [], at = null, style = null, minN = MIN
     return { how: 'book', N, w: [...w.values()].sort((a, b2) => b2.p - a.p) };
   }
   if (!replies.length) return { how: 'none', N, w: [] };
-  return { how: 'style', N, w: replies.map(san => ({ san, p: sty.get(san), n: 0, pts: 0, inTree: true })).sort((a, b) => b.p - a.p) };
+  return { how: 'style', N, w: replies.map(san => ({ san, p: styOut.get(san), n: 0, pts: 0, inTree: true })).sort((a, b) => b.p - a.p) };
 }
 
 /* ---------- the predicted lines ---------- */
@@ -123,7 +128,9 @@ export function replyWeights({ replies = [], at = null, style = null, minN = MIN
 //    reach (games: true): { n, pts } of his games at the line's end, and last: { ply, n, pts }, the deepest position of it his games reached
 export function predict({ trees, side, book = null, style = null, minN = MIN_N, gapN = 2, blend = 0, maxPly = MAX_PLY, minP = MIN_P, gapMin = GAP_MIN, maxLines = MAX_LINES, games = true }) {
   const idx = unionIndex(trees), memo = new Map(), visited = new Set(), onPath = new Set();
-  const weights = (k, e) => { visited.add(k); return replyWeights({ replies: e ? e.his : [], at: get(book, k), style, minN, blend }); };
+  // E values Or's choices with a share left for moves outside the tree where he has no data (a guess never promises he stays in book); the
+  // lines' probabilities share the tree's replies by his style there (they say which of the tree's lines he goes into)
+  const weights = (k, e, other = 0) => { visited.add(k); return replyWeights({ replies: e ? e.his : [], at: get(book, k), style, minN, blend, other }); };
   // E: the plies a game from here stays in book (his weights at his turn, Or's best move at his), to maxPly. The memo is by position and ply,
   // so a transposition reached late (near maxPly) never caps the same position reached early; a position already on the path (a repetition)
   // ends the book there, and a value that met one is not kept.
@@ -136,19 +143,21 @@ export function predict({ trees, side, book = null, style = null, minN = MIN_N, 
     onPath.add(k); const c0 = cuts;
     const e = idx.get(k); let v = 0;
     if (c.turn() === side) { if (e && e.mine.size) v = Math.max(...[...e.mine.keys()].map(m => 1 + E(after(c, m), ply + 1))); }
-    else for (const x of weights(k, e).w) if (x.inTree && x.p > 0) v += x.p * (1 + E(after(c, x.san), ply + 1));
+    else for (const x of weights(k, e, OTHER).w) if (x.inTree && x.p > 0) v += x.p * (1 + E(after(c, x.san), ply + 1));
     onPath.delete(k);
     if (cuts === c0) memo.set(mk, v);
     return v;
   };
   // Or's move: the one whose book lasts longest; within half a ply a prep tree's first. A prep tree is built for this kind of opponent, so its
-  // move is also played when the book after it lasts at least half as long as the best one's, but never for nothing: his replies must keep
-  // some of it in book (with no data of his there, the style weights decide that, as everywhere).
+  // move is also played when the book after it lasts at least half as long as the best one's, but never for nothing: his own data (his
+  // games, his openings' lines) must reach the position after it, and his replies must keep some of it in book. Without his data there, the
+  // prep tree's move is valued by the style weights like any other and gets no preference.
   const choose = (c, ply) => {
     const e = idx.get(posKey(c)); if (!e || !e.mine.size) return null;
     const opts = [...e.mine.entries()].map(([m, ts], i) => ({ m, ts, i, v: 1 + E(after(c, m), ply + 1), prep: ts.some(t => t.prep) }));
     const best = Math.max(...opts.map(o => o.v)), bestAfter = best - 1;
-    const prepOk = o => o.prep && o.v - 1 > 0 && o.v - 1 >= bestAfter / 2;
+    const hasData = o => { const at = get(book, posKey(after(c, o.m))); return !!at && Object.values(at.moves).reduce((a, x) => a + x.n, 0) >= minN; };
+    const prepOk = o => o.prep && o.v - 1 > 0 && o.v - 1 >= bestAfter / 2 && hasData(o);
     return opts.filter(o => o.v >= best - 0.5 || prepOk(o)).sort((a, b) => prepOk(b) - prepOk(a) || b.v - a.v || a.i - b.i)[0];
   };
   const choices = [];

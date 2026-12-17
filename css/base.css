@@ -117,6 +117,11 @@ body.session #act > a,body.session #actions > a{display:flex}body.session #act >
 .nav{display:flex;gap:8px;justify-content:center;padding:8px 16px 0}
 .nav[hidden]{display:none}
 .nav button{flex:1;max-width:84px;background:var(--tonal);color:var(--ink)}
+/* the ◀ ▶ under a learning board (boardNav): 44 px targets; "Back to the current move" takes the middle while he browses (the row keeps its height) */
+.bnav button{min-height:44px;min-width:44px;padding:0 6px}
+.bnav .nnow{flex:2 1 auto;max-width:none;font-size:13px;line-height:1.15;white-space:normal;background:transparent;color:var(--brand);box-shadow:inset 0 0 0 var(--line-w,1px) var(--line)}
+.bnav .nnow[hidden]{display:block;visibility:hidden} /* (kept in the row: ◀ ▶ never move when it comes and goes) */
+.bnav button:disabled{opacity:.4}
 .stepinfo{align-self:center;color:var(--soft);min-width:64px;text-align:center;font-size:14px}
 
 /* board look */
@@ -368,6 +373,11 @@ body.norep .tabs{grid-template-columns:repeat(4,1fr)}body.norep .tabs .tab-op{di
 .tcard .tc-top{display:flex;justify-content:space-between;gap:10px;align-items:baseline}
 .tcard b{font-size:17px}.tcard small{color:var(--soft);font-size:13px;display:block}
 .tcard .meter{margin:10px 0 4px;height:6px}.tcard .meter i.good{background:var(--a-openings)}
+/* a prep tree's card (Openings, under Prep): the link part and the switch that puts it in the daily plan */
+#prephead{margin:-8px 0 8px}
+.prepcard .tclink{display:block;color:inherit;text-decoration:none}
+.prepcard .prepsw{min-height:0;margin:12px 0 0;padding:10px 0 0;background:none;border:0;border-top:1px solid color-mix(in srgb,var(--soft) 25%,transparent);border-radius:0;box-shadow:none;outline-offset:2px}
+.prepcard .prepsw b{font:600 15px/1.35 var(--f-body);letter-spacing:0}.prepcard .prepsw small{font-size:13px}
 .tag.acc{color:var(--acc-text)}
 .hero.next{background:var(--surface);border:1px solid color-mix(in srgb,var(--c,var(--brand)) 28%,transparent);background-image:radial-gradient(120% 90% at 100% 0%,color-mix(in srgb,var(--c,var(--brand)) 20%,transparent),transparent 60%)}
 .hero.next .nx{display:flex;gap:14px;align-items:flex-start;margin:4px 0 2px}
@@ -475,8 +485,9 @@ html.rtl .rvprice{box-shadow:inset -3px 0 0 var(--acc)}
 .rvtab{width:100%;border-collapse:collapse;background:var(--surface);border-radius:var(--r);overflow:hidden;margin:6px 0}
 .rvtab th,.rvtab td{padding:5px 12px;font-size:15px;text-align:center}.rvtab th:first-child,.rvtab td:first-child{text-align:start}.rvtab th{color:var(--soft);font-weight:600}
 .rvtab tr+tr td{border-top:var(--line-w) solid var(--line)}
-.rvtab .cnt{min-height:34px;min-width:44px;padding:0 10px;border-radius:99px;background:var(--tonal-2);color:var(--ink);font-size:15px}
-@media (max-width:600px){.rvtab .cnt{min-height:44px}} /* a tap target on a phone (the looks' 44px rule; e2e/looks.mjs) */
+/* the count pill looks 34px tall, but its tap target is 44px: 5px transparent borders above and below (the background and any inset outline
+   stay in the padding box), taken back by -5px margins so the table rows keep their height */
+.rvtab .cnt{min-height:44px;min-width:44px;margin:-5px 0;padding:0 10px;border:solid transparent;border-width:5px 0;background-clip:padding-box;border-radius:99px;background-color:var(--tonal-2);color:var(--ink);font-size:15px}
 .rvtab .zero{color:var(--soft)}
 .rvl{display:inline-flex;align-items:center;gap:8px}.rvl .lb{margin:0}
 body.session .actions #rv-next{flex:2 1 0}

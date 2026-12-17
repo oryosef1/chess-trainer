@@ -94,7 +94,8 @@ export async function spar({ url, browser }) {
     const sfx = dev.replace('-en', '').replace('-he', '-he');
     await go(page, 'spar', 2500);
     const p = await page.evaluate(() => ({ fmt: document.querySelectorAll('[data-fmt]').length, all: !!document.querySelector('[data-sc="all"]'), trees: [...document.querySelectorAll('details.sptree')].map(d => ({ t: d.dataset.t, open: d.open })) }));
-    check(dev, '11. the first screen: the format toggle, Everything and 3 closed trees', p.fmt === 2 && p.all && p.trees.length === 3 && p.trees.every(t => !t.open), JSON.stringify(p));
+    // his 3 repertoire trees, then his prep (the Najdorf prep tree, 2026-12-18) last
+    check(dev, '11. the first screen: the format toggle, Everything, 3 closed trees and the prep', p.fmt === 2 && p.all && p.trees.length === 4 && p.trees.filter(t => t.t !== 'najdorf').length === 3 && p.trees[3].t === 'najdorf' && p.trees.every(t => !t.open), JSON.stringify(p));
     if (phone) { const s = await noHorizontalScroll(page); check(dev, 'picker: no sideways scroll', s.ok, `${s.scrollWidth}>${s.clientWidth}`); }
     await shot(page, `spar-picker-${sfx}`);
     if (!en) await noEnglish(dev, 'picker', page);

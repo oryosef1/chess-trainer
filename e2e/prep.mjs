@@ -184,9 +184,11 @@ export async function prep({ url, browser }) {
     check(dev, 'by opening: Make the prep opens its page', op);
     await sleep(page, 800);
     const bo = await page.evaluate(() => ({ prep: window.__ct.prep.prep, rows: [...document.querySelectorAll('.prepline')].map(b => b.innerText), why: document.querySelector('.prepwhy')?.innerText || '', habit: document.querySelector('#habit')?.innerText || '', tree: document.querySelector('#preptree')?.innerText || '',
-      prepTree: Object.values(window.__ct.TREES).some(T => T && !T.off && T.slot === 'prep' && T.side === 'w') }));
-    if (bo.prepTree) check(dev, 'by opening, with a prep tree on: "You have a prep tree for this"', /You have a prep tree for this/.test(bo.tree), bo.tree);
-    else {
+      prepTree: Object.values(window.__ct.TREES).some(T => T && !T.off && T.slot === 'prep' && T.side === 'w' && !(window.__ct.S.meta.prepOff || {})[T.key]) }));
+    if (bo.prepTree) {
+      check(dev, 'by opening, with the Najdorf prep tree on: "You have a prep tree for this: vs the Najdorf: English Attack", no habit warning', /You have a prep tree for this:\s*vs the Najdorf: English Attack/.test(bo.tree) && !bo.habit, bo.tree + ' | ' + bo.habit);
+      check(dev, 'by opening, with the Najdorf prep tree on: the lines go 2.Nf3 into it (6...e5, 6...e6 or 6...Ng4 among them)', bo.rows.every(r => /^1\.e4 c5 2\.Nf3 d6 3\.d4 cxd4 4\.Nxd4 Nf6 5\.Nc3 a6 6\.Be3/.test(r)) && ['e5', 'e6', 'Ng4'].every(m => bo.prep.parts[0].lines.some(L => L.san[11] === m)), bo.rows.map(r => r.split('\n')[0]).join(' | '));
+    } else {
       check(dev, 'by opening: the lines start 1.e4 c5 2.c3 d6, then 2...Nf6 (Najdorf style)', /^1\.e4 c5 2\.c3 d6/.test(bo.rows[0]) && bo.rows.slice(0, 3).every(r => /^1\.e4 c5 2\.c3 (d6|Nf6)/.test(r)), bo.rows.slice(0, 3).join(' | '));
       check(dev, 'by opening: the reason in one line: "Najdorf: Its players like ...d6 and ...Nf6"', /Najdorf/.test(bo.why) && /\.\.\.d6 and \.\.\.Nf6/.test(bo.why), bo.why);
       check(dev, 'by opening: his habit from his own games: 2.Nf3, not the prepared 2.c3', /play your prepared 2\.c3\. In your games you usually play 2\.Nf3 here \(\d+ of \d+\)/.test(bo.habit) && /walks into his opening/.test(bo.habit), bo.habit);

@@ -60,13 +60,44 @@ test('2: the trade helper names what changed hands', () => {
   assert.equal(wonWords({ mine: { q: 0, r: 0, b: 0, n: 1, p: 0 }, his: { q: 0, r: 0, b: 0, n: 0, p: 0 }, net: 3, promo: false }), 'a piece', 'a clean win keeps its words');
   assert.ok(isEven({ mine: { q: 0, r: 0, b: 1, n: 0, p: 0 }, his: { q: 0, r: 0, b: 0, n: 1, p: 0 }, net: 0, promo: false }));
 });
-test('2: 4204c2d6 and e5eded9b 7.Bxf7+: "you get only a pawn for your bishop", never "he wins two pawns"', () => {
-  for (const id of ['4204c2d6', 'e5eded9b']) {
-    const g = game(id), x = explain(g, ev(g, 12));
-    assert.equal(g.san[12], 'Bxf7+');
-    assert.ok(x.lines.includes('In the end you get only a pawn for your bishop.'), all(x));
-    assert.doesNotMatch(all(x), /two pawns/);
+test('2: 4204c2d6 7.Bxf7+: "you get only a pawn for your bishop", never "he wins two pawns" nor "beyond what you can see"', () => {
+  // The repaired line (fix-pv) is 7...Kxf7 8.d5 Nxf2 9.Kxf2 Nb4 (-1.32; SF19 depth 20: -1.22, the same moves): Black gives the knight back on
+  // move 8, so a sum over the whole line is even, but after the forced reply he has simply given a bishop for a pawn: the loss he can see at the
+  // end of the capture sequence (explain.js visibleLoss) is told and counted, and the rest of the line comes after it
+  const g = game('4204c2d6'), x = explain(g, ev(g, 12)), fens = fensOf(g);
+  assert.equal(g.san[12], 'Bxf7+');
+  // then what he gives back (8...Nxf2 9.Kxf2: a knight for a pawn) and where the whole line ends, so the first capture's amount is never the
+  // last word (CLSV 6 counts it: a miscount); the later line and its bands follow the stored data
+  assert.equal(ev(g, 12).kind, 'miscount', 'counted, not "deep"');
+  assert.deepEqual(x.lines.slice(0, 5), ['Here is what happens:', 'Kxf7 takes your bishop.', 'In the end you get only a pawn for your bishop.',
+    'Later he gives back a knight for a pawn.', 'At the end of the line the material is even.']);
+  assert.match(x.lines[5], /^After Bxf7\+, the line Kxf7 \S+ Nxf2 Kxf2 .* leaves you /); assert.equal(x.lines.length, 6);
+  assert.doesNotMatch(all(x), /two pawns|beyond what you can be expected to see|not counted/);
+  assert.equal(whyNotText({ fen: fens[12], uci: g.uci[12], me: g.color, line: g.ev[13].l[0], bestW: winFor(g.ev[12].l[0], g.color) }), 'Bxf7+? He answers Kxf7 and wins a bishop for a pawn. He gives some of it back later.');
+  // e5eded9b 7.Bxf7+ was told the same way from a 2-ply line (Kxf7 Ng5+). Its repaired line 7...Kxf7 8.Ng5+ Kg8 9.Qxg4 wins the piece back by
+  // force (SF19 depth 20: -0.09, the same moves; stored +0.63 -> -0.34, an 8.9% mistake), so the move loses no material and the coach claims none
+  const h = game('e5eded9b'), y = explain(h, ev(h, 12));
+  assert.equal(h.san[12], 'Bxf7+');
+  assert.ok(!y.lines.some(l => /you get only|he wins|wins him/.test(l)), all(y));
+  assert.doesNotMatch(all(y), /two pawns/);
+});
+test('2: 95d2ff79 23...Reb8: the rook he takes at once, then the exchange he gives back, and the end result (a piece), never "a rook" alone', () => {
+  const g = game('95d2ff79'), x = explain(g, ev(g, 45));
+  assert.equal(g.san[45], 'Reb8'); // Bxb8 b5 Bd6 Bf7 Rxf7 Kxf7: a rook at once, the exchange back later, a piece in the end
+  assert.ok(x.lines.includes('Later he gives back the exchange (a rook for a bishop).') && x.lines.includes('At the end of the line he has won a piece.'), all(x));
+});
+test('2: every visible loss that the line partly gives back ends with where the line ends (seed events)', () => {
+  let n = 0;
+  for (const s of seed) for (const e of classifyGame(s).events) {
+    const ls = explain(s, e).lines, i = ls.findIndex(l => /^Later he gives back /.test(l)); if (i < 0) continue;
+    assert.match(ls[i + 1] || '', /^At the end of the line (he has won .+|the material is even|you are ahead in material)\.$/, `${s.id} ${e.ply}: ${ls.join(' | ')}`); n++;
   }
+  assert.ok(n >= 2, `${n} give-backs told`);
+});
+test('2: "not counted against you" is said only of events classifyGame does not count (kind deep, CLSV 6)', () => {
+  let n = 0;
+  for (const s of seed) for (const e of classifyGame(s).events) if (explain(s, e).lines.some(l => /not counted against you/.test(l))) { assert.equal(e.kind, 'deep', `${s.id} ${e.ply}`); n++; }
+  assert.ok(n > 5, `${n} deep events say it`);
 });
 test('2: p19bv8s0 20...Nf6: he wins the exchange (Nxf8 took a rook, a knight came back)', () => {
   const { game: g, event: e } = fx('p19bv8s0-39'), x = explain(g, e);
@@ -159,7 +190,8 @@ test('4: worseWords in every case', () => {
 test('10: e5eded9b 31.Qc5+ is a queen trade, and the rook on e4 is what falls', () => {
   const g = game('e5eded9b'), x = explain(g, ev(g, 60));
   assert.doesNotMatch(all(x), /queen on c5 can be taken/);
-  assert.deepEqual(x.lines, ['After Qc5+, he can take your queen on c5, but you take back: Qxc5 Bxc5.', "Then Rxe4 takes your rook on e4, and the line wins him a rook's worth of material."]);
+  // a clean win names its pieces: "a rook", not "a rook's worth of material" (Or, 2026-12-17: "tough to understand")
+  assert.deepEqual(x.lines, ['After Qc5+, he can take your queen on c5, but you take back: Qxc5 Bxc5.', 'Then Rxe4 takes your rook on e4, and the line wins him a rook.']);
 });
 
 /* ---------- 5 and 7. lesson facts on the board ---------- */

@@ -11,6 +11,15 @@ White with 1.e4 (`js/white.js`), the Caro-Kann (`js/caro.js`) and the Accelerate
 the Slav tree (`js/dtree.js`) and the Grünfeld (`js/grunfeld.js`, built from Bini's tree in `js/rep_bini.js`) against 1.d4 and the rest.
 `TREES` in `js/app.js` lists them; a game goes to the tree of its first moves (Black's reply decides between two trees for the same move).
 Progress is kept per piece id, so a changed line gets a new id.
+
+A prep tree is for one game against one opponent, next to the repertoire, not in it: `TREES.najdorf` (`js/najdorf.js`, "vs the Najdorf: English Attack",
+Or 2026-12-18; Hebrew `js/i18n-he-najdorf.js`), `slot: 'prep'`. His White repertoire keeps 2.c3 against the Sicilian; the prep claims the games it was made
+for (`match`: 2.Nf3 d6 3.d4 and 5...a6, `najdorfGame`). It has its own card under Prep on the Openings page, its tree and line screens (`#najdorf`,
+`#najline-<id>`) and its cards (`cards.najdorf`); a switch on its card (`S.meta.prepOff[key]`, default on) puts it in the daily plan (Today, the moves due,
+the new-move budget; `planTrees()`) or leaves it out (`activeTrees()` is the repertoire, `allTrees()` adds the preps). Where his repertoire and a prep answer
+the same position differently, the opening panel shows both, the prep one labelled. Checked like the others, and the result kept for the unit test:
+
+    ~/chess-trainer-tools/.venv/bin/python tools/check.py js/najdorf.js NPIECES w --sf --depth 22 --ends --json tests/fixtures/najdorf-check.json [--cache FILE]
 Bini's Dragon is Or's through his own move order (`binisDragon` in `js/dragon.js`, used by `applyRep`): 1.e4 c5 2.Nf3 g6 3.d4 cxd4 4.Nxd4 Bg7 5.X Nc6
 is Or's 4...g6 5.X Bg7 (5.Nc3, 5.c4, 5.Be2), so every piece from there is shared (same id and cards; `BINI_FIFTH` gives his 5...Nc6 its reason and quiz);
 his own pieces (`BINI_DR`, ids `adg-*`) add 4.Qxd4, 3.c3 d5, 3.Nc3, 3.Bc4, 3.c4, 5.Be3 and 5.Nb3, and the 2...Nc6-only lines are left out.
@@ -27,6 +36,8 @@ Pick a tree, a group or a line, recall it from memory, then (Spar) play 10 moves
 ## Analyze from here
 
 On the screens where he learns or practises moves (a tree line's guided and from-memory rounds, `piece`; move cards, `pieceRun`; surprises; sparring rounds, play-outs and the verdict; a line page and its trap; lesson and course boards; a puzzle once solved or shown, "Is it safe?" once answered) the top bar has an analysis button (A on a computer). A screen registers what its board shows with `anaHere(fn)` (`fn() -> { start, moves, color }`, or null while a question is open); `js/anahere.js` is the pure part (the moves from move 1, `anaArgs`, `lineShown`, `prefixTo`, `gameLineTo`; `tests/anahere.test.mjs`), and a step-through (`boardDemo`) on the same board counts as what it shows. `anaOpen` keeps the screen as it is (its `<main id="view">` hidden with its board, closures and counters; its flow waits in `anaIdle`/the move browser; its pace timer paused), draws the analysis board in a second `<main id="anaview">` (`anaBoard`, which the `#analysis` page uses too) and pushes a history entry: Back (the phone's, the top bar's, Esc) pops it and the screen is back at the same move (`anaClose`); going anywhere else from it leaves both (`route` calls `anaShut`). Nothing is graded meanwhile. `e2e/analyzehere.mjs` tests it (`CT_AH=line,cards,spar,puzzle,flip,steppers`), with the steppers check: ◀ ▶ of a step-through keep the page where it is.
+
+◀ ▶ under the board (`boardNav`, `navHtml` in `js/app.js`): on a tree line (`piece`, every step), move cards (`pieceRun`), a surprise after its answer (`viewWalk`), the line page and lesson/course lines (a step-through's steps); ← → Home End on a computer. ◀ looks back (read-only, `lineBrowser`/`Board.view`), ▶ comes back and stops at the move he is asked; in the learn step ▶ on the live position plays the line's next move for him. "Back to the current move" while he looks back. On a phone the review's move list sits right under the board.
 
 Flip board: the top bar's Flip (F on a computer) on every screen with a board turns it (`Board.flip()`: cm-chessboard's `setOrientation`, never during a drag; a half-made tap move is dropped, input comes back). `FLIPPED` lasts while the screen is open, and a new board of the same drill session comes turned too (`flipHook` in `js/board.js`); `route` turns it back. The analysis board turns itself (`#aflip`, `noFlip` boards; a set-up position turns it back); what a screen paints over its board by square registers in `ONFLIP` (the review's badges).
 
@@ -143,6 +154,7 @@ Lessons and Hebrew (fixes lane B):
     CT_GAMES=40 CT_STEP=3 node tools/explain_cover.mjs                      # every sentence js/explain.js makes on real games (and CT_BACKUP games) that has no Hebrew yet
     node --test tests/facts.test.mjs                                        # the coach and the lessons tell material and pieces as the board has them (content review 2026-12-17)
     node tools/make_facts_fixture.mjs ~/Downloads/chess-trainer-backup-2026-12-15.json   # rebuilds tests/fixtures/facts.json (the review's examples from the backup)
+    node tools/explain_diff.mjs --a-code <ref> --a-seeds <ref> [--bc] [--all]  # what the coach (and with --bc drill A and its lesson) says before and after a change, on every seed event: texts that turn into "beyond what you can see", change a material claim or use the amount words
     node tools/acc_calibrate.mjs --fetch --cache DIR      # chess.com's accuracies for Or's and Bini's games (cached; plain User-Agent, one request at a time)
     node tools/acc_calibrate.mjs --shard 0/4 --cache DIR  # ... to 3/4, niced in the background: Stockfish for the games not in the backup or the seeds
     node tools/acc_eval.mjs --cache DIR [--fixture 15]    # accuracy formulas x objective tests (who won, 189939130130, one player's spread, chess.com); rebuilds tests/fixtures/acc-games.json
@@ -153,7 +165,7 @@ again; without it the seeds keep their `g.thr`), then `quick_labels.mjs --apply`
 fills the quick search (`ev.q`, tools/quicklib.mjs: the app's own lite engine, one thread, a cleared hash, depth 4) before it stamps the labels,
 so any one of them alone leaves no Brilliant or Great waiting; `quick_labels.mjs --redo --apply` searches every stored `q` again.
 
-How much material a line wins is said by one helper, `js/trade.js`: a trade is named by its pieces ("a bishop for a pawn", "the exchange (a rook for a knight)", "an even trade"), never told as a bare net count, and the piece your own move took counts. "Better" and "worse" in the coach are the absolute bands of `stands()` in js/explain.js. Hebrew: `js/i18n-he-facts.js`.
+How much material a line wins is said by one helper, `js/trade.js`: a trade is named by its pieces ("a bishop for a pawn", "the exchange (a rook for a knight)", "an even trade"), a clean win too ("a rook", "a rook and a pawn"; a lone knight or bishop is "a piece"), never told as a bare net count, and the piece your own move took counts. A loss he can see at once counts even when the engine line gives the material back later (`visibleLoss` in js/core.js: the end of the capture sequence, confirmed by the evaluation and in its size band, not won back by force); the coach, drill A and `classifyGame` (CLSV 6) all use it, and when the line gives part of it back the text says so and names where the line ends (`giveBackLines` in js/explain.js). "Better" and "worse" in the coach are the absolute bands of `stands()` in js/explain.js. Hebrew: `js/i18n-he-facts.js`.
 
 `e2e/fixb.mjs` checks the shuffled course answers, the lesson headers ("From a master game: ..."), the new endgame positions, `<html dir="rtl">` and the Hebrew sweep (`hebrewSweep`: lessons, endgames, review and game review, English left over except player and opening names). Hebrew for what the engine says is generated in `js/i18n-he-explain.js` (one key per way the sentence can be put together); the rest of lane B is in `js/i18n-he-fixb.js`.
 

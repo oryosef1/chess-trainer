@@ -30,6 +30,7 @@ import { HE_FACTS } from './i18n-he-facts.js';
 import { HE_SPAR } from './i18n-he-spar.js';
 import { HE_FIXUX } from './i18n-he-fixux.js';
 import { HE_ENDS } from './i18n-he-ends.js';
+import { HE_NAJDORF } from './i18n-he-najdorf.js';
 import { HE_THR } from './i18n-he-thr.js';
 import { HE_FP } from './i18n-he-fp.js';
 import { HE_PREP } from './i18n-he-prep.js';
@@ -134,6 +135,7 @@ Object.assign(S, HE_ENDS); // the line-end extensions of the opening trees (2026
 Object.assign(S, HE_THR); // His threats (docs/specs/2026-12-18-his-threats.md)
 Object.assign(S, HE_FP); // fair play: games against accounts Chess.com closed for cheating (js/fairplay.js)
 Object.assign(S, HE_PREP); // Prep for an opponent (docs/specs/2026-12-18-prep.md)
+Object.assign(S, HE_NAJDORF); // the Najdorf prep tree and its Prep card (2026-12-18)
 // opening tree names, subtitles and counts (Openings and Me pages)
 Object.assign(S, {
   'Caro-Kann': 'קארו-קאן', 'Accelerated Dragon': 'הדרקון המואץ', 'Grünfeld': 'גרינפלד',

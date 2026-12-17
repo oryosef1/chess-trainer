@@ -12,20 +12,36 @@ sys.stdout.reconfigure(line_buffering=True)  # print as it goes, also when run i
 ap = argparse.ArgumentParser()
 ap.add_argument('file'); ap.add_argument('export'); ap.add_argument('side', choices=['w', 'b'])
 ap.add_argument('--sf', action='store_true'); ap.add_argument('--depth', type=int, default=18)
-ap.add_argument('--only', default=''); ap.add_argument('--ends', action='store_true'); ap.add_argument('--loss-warn', type=float, default=0.6); ap.add_argument('--loss-err', type=float, default=1.3)
+ap.add_argument('--only', default=''); ap.add_argument('--ends', action='store_true'); ap.add_argument('--json', default='', help='write each piece\'s result (moves, errors, warnings, line end) to this file'); ap.add_argument('--cache', default='', help='keep the searches in this file (JSON lines), so shards (--only) and reruns search each position once'); ap.add_argument('--loss-warn', type=float, default=0.6); ap.add_argument('--loss-err', type=float, default=1.3)
 a = ap.parse_args()
 pieces = json.loads(subprocess.check_output(['node', 'tools/dump.mjs', a.file, a.export]))
 me = chess.WHITE if a.side == 'w' else chess.BLACK
 only = set(x for x in a.only.split(',') if x)
 errs = warns = 0
+res = {}  # --json: piece id -> {moves, errors, warns, end (eval for you), ends (the line-end verdict)}
+def R(pid): return res.setdefault(pid, {'errors': [], 'warns': []})
 def E(pid, msg):
-    global errs; errs += 1; print(f'ERROR {pid}: {msg}')
+    global errs; errs += 1; print(f'ERROR {pid}: {msg}'); R(pid)['errors'].append(msg)
 def W(pid, msg):
-    global warns; warns += 1; print(f'WARN  {pid}: {msg}')
+    global warns; warns += 1; print(f'WARN  {pid}: {msg}'); R(pid)['warns'].append(msg)
 ids = [p['id'] for p in pieces]
 byid = {p['id']: p for p in pieces}
 for d in {i for i in ids if ids.count(i) > 1}: E(d, 'duplicate id')
 eng = None; cache = {}
+cfile = None
+ctag = f'{a.depth}{a.side}'  # a search's value is from your side's view, so the key has the depth and the side
+if a.cache:  # searches from earlier runs (keys: <depth><side>|[best|pv|]fen)
+    import os
+    if os.path.exists(a.cache):
+        for ln in open(a.cache):
+            try:
+                r = json.loads(ln); d, k = r['k'].split('|', 1)
+                if d == ctag: cache[k] = r['v']
+            except Exception: pass  # a line cut by a killed run
+    cfile = open(a.cache, 'a')
+def keep(k, v):
+    cache[k] = v
+    if cfile: cfile.write(json.dumps({'k': f'{ctag}|{k}', 'v': v}) + '\n'); cfile.flush()
 if a.sf:
     eng = chess.engine.SimpleEngine.popen_uci('/opt/homebrew/bin/stockfish'); import os; eng.configure({'Threads': int(os.environ.get('SF_THREADS', '2')), 'Hash': int(os.environ.get('SF_HASH', '256'))})
 def ev(b):
@@ -37,19 +53,20 @@ def ev(b):
         else:
             sc = eng.analyse(b, chess.engine.Limit(depth=a.depth))['score'].pov(me)
             s = (100 if sc.mate() > 0 else -100) if sc.is_mate() else sc.score() / 100
-        cache[k] = s
+        keep(k, s)
     return cache[k]
 def best(b):
     """best achievable eval for the side to move, from MY view."""
     k = 'best|' + b.fen()
     if k not in cache:
         info = eng.analyse(b, chess.engine.Limit(depth=a.depth))
-        sc = info['score'].pov(me); cache[k] = (100 if sc.mate() > 0 else -100) if sc.is_mate() else sc.score() / 100
-        cache['pv|' + b.fen()] = b.san(info['pv'][0]) if info.get('pv') else '?'
+        sc = info['score'].pov(me); keep('pv|' + b.fen(), b.san(info['pv'][0]) if info.get('pv') else '?')
+        keep(k, (100 if sc.mate() > 0 else -100) if sc.is_mate() else sc.score() / 100)
     return cache[k]
 for p in pieces:
     pid = p['id']
     if only and pid not in only: continue
+    R(pid)['moves'] = p['moves']
     for r in p.get('requires', []):
         if r not in byid: E(pid, f'requires unknown id {r}')
     mv = p['moves'].split(); b = chess.Board(); boards = []; sans = []
@@ -109,7 +126,7 @@ for p in pieces:
             bb = boards[i]; bv = best(bb); x = bb.copy(); x.push_san(mv[i]); pv = ev(x); loss = bv - pv
             if loss > a.loss_err: E(pid, f'{mv[i]} loses {loss:.2f} (best {cache["pv|"+bb.fen()]} {bv:+.2f}, played {pv:+.2f})')
             elif loss > a.loss_warn: W(pid, f'{mv[i]} loses {loss:.2f} (best {cache["pv|"+bb.fen()]} {bv:+.2f}, played {pv:+.2f})')
-        ve = ev(end)
+        ve = ev(end); R(pid)['end'] = ve
         msg = f'line end {ve:+.2f} for you'
         if ve < -1.0: W(pid, msg)
         else: print(f'  ok {pid}: {msg}')
@@ -120,6 +137,7 @@ if a.ends:
     nflag = ntold = 0
     for p, r, fl, shown in LE.check_tree(pieces, a.side, S, only=only, log=None):
         pid = p['id']
+        R(pid)['ends'] = {'best': r.get('best'), 'e0': r.get('e0'), 'flags': fl, 'shown': shown, 'verdict': LE.verdict(r, fl) if fl else ('skip' if 'skip' in r else 'ok')}
         if 'skip' in r: print(f'  -- {pid}: line end not checked: {r["skip"]}'); continue
         if shown: print(f'  ok {pid}: line end: his {r["best"]} is shown in {", ".join(shown)}'); continue
         if not fl: print(f'  ok {pid}: line end: his best {r["best"]} {"(quiet)" if not r.get("forcing") else "is forcing but changes nothing"}'); continue
@@ -133,4 +151,6 @@ if a.ends:
     print(f'line ends: {nflag} pieces stop before a forcing reply, {ntold} of them told by the plan text, {nflag - ntold} warned')
 if eng: eng.quit()
 print(f'{len(pieces)} pieces, {errs} errors, {warns} warnings')
+if a.json:
+    with open(a.json, 'w') as fh: json.dump({'depth': a.depth, 'ends': a.ends, 'pieces': res}, fh, indent=1)
 sys.exit(1 if errs else 0)

@@ -16,6 +16,7 @@ export const HE_CALC = {
   'The blunder check finds it: his reply ⟦0⟧ is a check.': 'בדיקת הטעויות מוצאת את זה: התשובה שלו ⟦0⟧ היא שח.',
   'The blunder check finds it: his reply ⟦0⟧ is a capture.': 'בדיקת הטעויות מוצאת את זה: התשובה שלו ⟦0⟧ היא לקיחה.',
   "This is the engine's best line for him. Step through it with the arrows.": 'זה הווריאנט הטוב ביותר שלו לפי המנוע. עבור עליו מסע אחר מסע עם החצים.',
+  'His line: ⟦0⟧.': 'הווריאנט שלו: ⟦0⟧.',
   'This one comes back at the end of the session.': 'את זה תקבל שוב בסוף התרגול.',
   'Nothing to practise yet': 'עוד אין מה לתרגל',
   'Import your games first: this drill uses positions from your own games.': 'קודם ייבא את המשחקים שלך: התרגיל הזה משתמש בעמדות מהמשחקים שלך.',
