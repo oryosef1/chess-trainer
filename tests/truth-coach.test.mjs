@@ -59,5 +59,5 @@ test('Hebrew: every sentence dropLine can make has a static Hebrew entry with th
   const { HE_TRUTH } = await import('../js/i18n-he-truth.js');
   const made = new Set();
   for (let a = 0; a <= 100; a += 1.5) for (let b = 0; b < a; b += 1.5) for (const suffix of ['', ' Watch why on the board.']) made.add(mask(dropLine('Nf3', a, b) + suffix).t);
-  for (const k of Object.keys(HE_TRUTH)) assert.ok(made.has(k), 'unused key ' + k);
+  for (const k of Object.keys(HE_TRUTH).filter(k => k.startsWith('⟦0⟧'))) assert.ok(made.has(k), 'unused key ' + k);
 });

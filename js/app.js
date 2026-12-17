@@ -6,7 +6,7 @@ import * as TB from './tb.js';
 import { labelCounts, labelGame, labelMove, accuracy, makeBook, LABV, OWN_BAD, TABLE, LABEL_SYM, LABEL_COLOR, keyMoments, reviewState, graphPoints, evShow, priceOfD5, openingName, LABELS } from './review.js';
 import { monthUrls, pickNew, analyseQuick, due as syncDue, relabelInChunks, splitSaved, exportable, savePendingGame } from './sync.js';
 import { T as RT, LABEL_EN } from './reviewtext.js';
-import { weekOf, weekAt, argOfKey, keyOfArg, weekGames, roastWeek, weekRows, labelsOf, labelsReady, compactLabels, primeLabels, dateText, MIN_GAMES, MOTIF } from './roast.js';
+import { weekOf, weekAt, argOfKey, keyOfArg, weekGames, roastWeek, weekRows, labelsOf, labelsReady, compactLabels, primeLabels, dateText, MIN_GAMES, MOTIF, pickMotif } from './roast.js';
 import { stat as RSTAT } from './roasttext.js';
 import { classifyGame, recheckPlies, fensOf, goodMoves, uciToSan, pvToSan, winFor, resultScore, KINDS, nullMoveFen, PIECE_NAME, pvLoss, pvGain, evalText, attacksFrom, CLSV, wantGame, captureNet, creditOf } from './core.js';
 import { dropLine, dangerOf, winningWords, refuteOk, quizPly, otherLineWith } from './truth.js';
@@ -3102,6 +3102,8 @@ const FOCUS_GAMES = 40;
 const fz = () => { const d = daily(); d.fz ||= {}; return d.fz; };
 const fzAdd = (key, n = 1) => { const f = fz(); f[key] = (f[key] || 0) + n; saveMeta(); };
 const MOTIF_THEMES = { fork: ['fork'], discovered: ['discoveredAttack'], mate: ['backRankMate', 'mateIn2', 'kingsideAttack'] };
+// the drill's name for a motif: "Mating attacks" for the mate drill (its first puzzle theme is only back-rank mates)
+const motifName = m => (m === 'mate' ? 'Mating attacks' : PZ.THEME_NAMES[MOTIF_THEMES[m][0]]);
 const MOTIF_WORDS = { fork: 'forks', discovered: 'discovered attacks', mate: 'mating attacks', other: 'tactics' };
 function weakSpots() {
   const gs = S.games.slice(0, FOCUS_GAMES); if (gs.length < 8) return [];
@@ -3127,10 +3129,10 @@ function weakSpots() {
   add('ignored', cnt('ignored'), 'You miss his threats', `${cnt('ignored')} times in your last ${n} games a piece was already attacked and you didn't save it.`,
     { label: 'See his threat first', target: 5, unit: 'positions from your games', start: () => focusMoments('ignored') });
   { const tac = ev.filter(x => x.e.kind === 'tactic'); const m = {}; for (const x of tac) { const k = MOTIF(x.e.tactic); m[k] = (m[k] || 0) + 1; }
-    const top = Object.entries(m).filter(([k]) => k !== 'other').sort((a, b) => b[1] - a[1])[0];
-    const motif = top && top[1] >= 2 ? top[0] : null;
+    const top = pickMotif(m, tac.length); // strictly the most common motif, at least a third of them (not a tie, not 2 of 21)
+    const motif = top ? top[0] : null;
     add('tactic', tac.length, `You walk into ${MOTIF_WORDS[motif || 'other']}`, `${tac.length} times in your last ${n} games he had a tactic against you${motif ? `, ${top[1]} of them ${MOTIF_WORDS[motif]}` : ''}.`,
-      { label: `Puzzles: ${motif ? PZ.THEME_NAMES[MOTIF_THEMES[motif][0]] : 'tactics against you'}`, target: 10, unit: 'puzzles', start: () => drill({ title: motif ? PZ.THEME_NAMES[MOTIF_THEMES[motif][0]] : 'Tactics', themes: motif ? MOTIF_THEMES[motif] : PZ.VILLAIN_THEMES.tactic, n: 10, showTheme: true, focusKey: 'tactic' }) }); }
+      { label: `Puzzles: ${motif ? motifName(motif) : 'tactics against you'}`, target: 10, unit: 'puzzles', start: () => drill({ title: motif ? motifName(motif) : 'Tactics', themes: motif ? MOTIF_THEMES[motif] : PZ.VILLAIN_THEMES.tactic, n: 10, showTheme: true, focusKey: 'tactic' }) }); }
   add('endgame', cnt('endgame'), 'Your endgames go wrong', `${cnt('endgame')} of your mistakes in your last ${n} games came in the endgame.`,
     { label: 'Replay your own endgames', target: 2, unit: 'endgames from your games', start: () => { S.fzEg = true; egMine(egMoments().slice(0, 2), 0, 0); } });
   add('slip', cnt('slip'), 'You let won games slip', `${cnt('slip')} times in your last ${n} games a winning position slipped away.`,
@@ -6061,7 +6063,7 @@ const fixFacts = f => [f.key === 'tactic' ? RSTAT(f.n === 1 ? 'f.tacN1' : 'f.tac
   ...(f.types || []).map(t => RSTAT(t.k, { a: t.n, k: t.piece })), RSTAT('f.fixD', { a: f.drop })].map(t => `<span>${esc(t)}</span>`).join('<span class="rdot" aria-hidden="true"> · </span>');
 // the drill of a tactic fix: the week's own top motif (2 or more cases), else tactics in general
 function tacticSpot(f) {
-  const m = f.motif, name = m ? PZ.THEME_NAMES[MOTIF_THEMES[m][0]] : null;
+  const m = f.motif, name = m ? motifName(m) : null;
   return { key: 'tactic', title: `You walk into ${MOTIF_WORDS[m || 'other']}`, task: { label: `Puzzles: ${name || 'tactics against you'}`,
     start: () => drill({ title: name || 'Tactics', themes: m ? MOTIF_THEMES[m] : PZ.VILLAIN_THEMES.tactic, n: 10, showTheme: true, focusKey: 'tactic' }) } };
 }

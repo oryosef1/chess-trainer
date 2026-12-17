@@ -14,3 +14,7 @@ BANDS.forEach((a, i) => {
   if (i <= 2) for (const [s, h] of [['', ''], [WATCH, WATCH_HE]]) HE_TRUTH[`⟦0⟧: you are still ${a}, but your winning chances fall from ⟦1⟧ to ⟦2⟧.${s}`] = `⟦0⟧: אתה עדיין ${YOU[i]}, אבל סיכויי הניצחון שלך יורדים מ־⟦1⟧ ל־⟦2⟧.${h}`;
 });
 for (const [s, h] of [['', ''], [WATCH, WATCH_HE]]) HE_TRUTH[`⟦0⟧ makes your position worse: your chances fall from ⟦1⟧ to ⟦2⟧.${s}`] = `⟦0⟧ מרע את העמדה שלך: הסיכויים שלך יורדים מ־⟦1⟧ ל־⟦2⟧.${h}`;
+
+// the mate drill of the roast and the plan is named for what the headline says (T7)
+HE_TRUTH['Mating attacks'] = 'התקפות מט';
+HE_TRUTH['Puzzles: Mating attacks'] = 'חידות: התקפות מט';
