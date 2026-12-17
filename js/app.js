@@ -3672,7 +3672,7 @@ function vSpar() {
     </div>`;
   for (const b of view.querySelectorAll('[data-s]')) b.onclick = () => {
     const trees = (b.dataset.s === 'w' ? [TREES.white] : b.dataset.s === 'b' ? blackTrees : activeTrees()).filter(t => n(t));
-    if (!trees.length) { b.querySelector('small').textContent = 'Learn a few lines first: open the tree in Train, then Openings.'; return; }
+    if (!trees.length) { b.querySelector('small').textContent = 'Learn a few lines first: open a tree on the Openings tab.'; return; }
     sparRound(trees, 0, 0, 10);
   };
 }
