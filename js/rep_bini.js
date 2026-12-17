@@ -815,7 +815,7 @@ const D_PIECES = [
     quiz: { before: 'Nc6', q: 'White played 2.e4, taking two big pawns to the centre. What is your move?', mark: ['c6', 'e5'],
       options: [
         { san: 'Nc6', t: 'Nc6, develop', why: 'Right. Protect e5 and develop. Then ...Bc5 and ...d6.' },
-        { san: 'f6', t: 'f6, support e5', why: 'It takes f6 away from your g8 knight and weakens the e8-h5 diagonal. White is clearly better (engine: about +0.6).' },
+        { san: 'f6', t: 'f6, support e5', why: 'It takes f6 away from your g8 knight and weakens the e8-h5 diagonal. White is a bit better (engine: about +0.6).' },
         { san: 'Qh4', t: 'Qh4, the queen out', why: 'Nf3 hits the queen: after ...Qxe4+ Be2 you have won a pawn, but your queen keeps getting chased while White develops (engine: White about +0.9).' },
       ], answer: 0 },
     plan: { text: 'White has two big pawns, c4 and e4. Do not fight them head on: develop with ...Nc6, ...Bc5 and ...d6, then jump to d4 with a knight.',

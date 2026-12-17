@@ -1,8 +1,9 @@
 // Hebrew for the sentences js/truth.js makes (dropLine): one entry for every pair of wordings, built here so none is missing.
 // Keys are the English sentences with the move and the percentages masked as ⟦n⟧ (mask() in i18n.js); the app also appends " Watch why on the board." to the first one.
 import { BANDS } from './truth.js';
-const POS = ['מנצחת', 'עדיפה בבירור', 'עדיפה קצת', 'שווה בערך', 'קצת פחות טובה', 'פחות טובה בבירור', 'מפסידה']; // "the position is ..."
-const YOU = ['מנצח', 'עדיף בבירור', 'עדיף קצת']; // "you are still ..."
+// the same words as the review card (js/i18n-he-explain.js EVAL), because both appear on one screen
+const POS = ['מנצחת', 'עדיפה בבירור', 'עדיפה מעט', 'שקולה בערך', 'נחותה מעט', 'נחותה בבירור', 'מפסידה']; // "the position is ..."
+const YOU = ['בעמדה מנצחת', 'בעמדה עדיפה בבירור', 'בעמדה עדיפה מעט']; // "you are still ..."
 const WATCH = ' Watch why on the board.', WATCH_HE = ' תראה על הלוח למה.';
 export const HE_TRUTH = {};
 BANDS.forEach((a, i) => {

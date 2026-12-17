@@ -7,6 +7,7 @@ const { mask } = await import('../js/i18n.js');
 const { HE } = await import('../js/i18n-he.js');
 const { HE_SWAP } = await import('../js/i18n-he-swap.js');
 const { allSamples } = await import('../js/swaptext.js');
+const { keepsPlaceholders } = await import('./he-ph.mjs');
 
 test('every sentence of Count the swap has Hebrew', () => {
   const miss = []; let n = 0;
@@ -16,7 +17,7 @@ test('every sentence of Count the swap has Hebrew', () => {
 test('Hebrew keeps the placeholders of its English key, has Hebrew letters, and every key is used', () => {
   const used = new Set(allSamples().map(s => mask(s).t));
   for (const [k, v] of Object.entries(HE_SWAP)) {
-    assert.equal((v.match(/⟦\d+⟧/g) || []).sort().join(), (k.match(/⟦\d+⟧/g) || []).sort().join(), k); assert.match(v, /[֐-׿]/, k);
+    assert.ok(keepsPlaceholders(k, v), k); assert.match(v, /[֐-׿]/, k);
     assert.ok(used.has(k) || HE[k], 'unused key ' + k);
   }
 });

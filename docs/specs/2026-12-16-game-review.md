@@ -77,12 +77,20 @@ is why one source matters.)
 - **Accuracy** for both sides, large.
 - **Label table**: rows Brilliant, Great, Best, Excellent, Good, Book, Inaccuracy, Mistake, Miss, Blunder; columns you and him, with icon
   and colour. Tapping a count steps through those moves.
+- (UX review 2026-12-17) The accuracy, the table and the blunder line fold into one line, "Accuracy 74.7 · 2 blunders · 1 mistake ·
+  More ▾" (`#rv-fold`, a `<details>`), so the line box, the turning point and the key moments are on the first screen.
 - **Eval graph**: White's win% per ply (SVG area, full width, about 90 px tall on a phone; `touch-action: pan-y`); dots on Mistakes,
   Misses and Blunders; tap snaps to the nearest ply, drag scrubs.
-- **Key moments**: his own Mistakes, Misses and Blunders plus his Great and Brilliant moves, in move order, with label and win% before
-  and after.
+- **Key moments**: his own Mistakes, Misses and Blunders plus his Great and Brilliant moves, with label and win% before
+  and after. (2026-12-17) His 3 biggest drops first, then the rest in move order (`keyOrder`). A Miss in a game already lost is left
+  out, with a note counting them: his chances under the lost band (`LOST_W` = 30%) before his move or before the slip he missed
+  (`lostMiss`). It is left out of what "reviewed" needs too (`mistakePlies`).
 - Kept from today: the "you left your line" box (`caroMatch`) and, after a loss, "Replay the turning point".
 - Buttons: **Start review** (move 1), **Your mistakes** (first key moment), **Play on**, **Analyze here**.
+- (2026-12-17) A lost game: the primary button is **Fix my mistakes (n)** (n = his mistakes that matter; Start review is the grey one).
+  It opens his 1 or 2 biggest drops (`fixMoments`) as a retry first: the position before his move, one try or Skip, and only after
+  the try the engine's move (named, and a green arrow; his wrong try in red). A tried moment counts as seen. Then the step-through
+  from his first mistake. Ids `#rv-fix`, `#rv-skip`, `#rv-fnext`.
 - The self-review step (`selfPanel`, the reason buttons, `#doneSelf`) is removed; old `rev.flags` stay in saved data, unused.
 
 ### R2. The step-through
@@ -106,7 +114,8 @@ is why one source matters.)
   the best (the same rule as `vFix`), else a live check with `budget('recheck')`, MultiPV 3; wrong shows "Not this one" with Try again /
   Show me; nothing graded.
 - Move list with label icons, tap to jump; ←/→, Home/End; **swipe left/right on the board only while board input is off** (not in
-  Retry); "Next key moment".
+  Retry); "Next key moment". On a computer (2026-12-17, `js/keys.js`, every screen): Enter presses the primary button, H the hint,
+  Esc the top bar's back; not while typing in a field, and no Enter while the board takes his move.
 - New element ids (for tests): `#rv-summary`, `#rv-table`, `#rv-graph`, `#rv-key`, `#rv-coach`, `#rv-next`, `#rv-retry`, `#rv-line`.
 
 ### R3. Reviewed, Today, XP

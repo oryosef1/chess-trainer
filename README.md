@@ -11,10 +11,18 @@ White with 1.e4 (`js/white.js`), the Caro-Kann (`js/caro.js`) and the Accelerate
 the Slav tree (`js/dtree.js`) and the Grünfeld (`js/grunfeld.js`, built from Bini's tree in `js/rep_bini.js`) against 1.d4 and the rest.
 `TREES` in `js/app.js` lists them; a game goes to the tree of its first moves (Black's reply decides between two trees for the same move).
 Progress is kept per piece id, so a changed line gets a new id.
+Bini's Dragon is Or's through his own move order (`binisDragon` in `js/dragon.js`, used by `applyRep`): 1.e4 c5 2.Nf3 g6 3.d4 cxd4 4.Nxd4 Bg7 5.X Nc6
+is Or's 4...g6 5.X Bg7 (5.Nc3, 5.c4, 5.Be2), so every piece from there is shared (same id and cards; `BINI_FIFTH` gives his 5...Nc6 its reason and quiz);
+his own pieces (`BINI_DR`, ids `adg-*`) add 4.Qxd4, 3.c3 d5, 3.Nc3, 3.Bc4, 3.c4, 5.Be3 and 5.Nb3, and the 2...Nc6-only lines are left out.
+Check them with `tools/check.py js/dragon.js BINI_DRPIECES b --sf --only <ids>`.
 
 ## Move cards
 
 Opening moves are remembered one position at a time (spec: `docs/specs/2026-12-16-move-cards.md`). `js/cards.js` is pure (no DOM, no store) and holds the card ids, the registry of each tree, FSRS-4.5, the due rule, the run builder, the daily budget, "ensure cards" (moves old line progress over) and the game grader; `js/app.js` wires it to the tree page, review runs (`reviewMoves`, `pieceRun`), learning (`piece`), Today, sparring and games. A piece is still "learned" when its `k-<id>` marker exists; the schedule is in the cards, saved one document per tree in the `cards` collection (`store.putCards`, also in the backup). Hebrew for the new screens: `js/i18n-he-cards.js`. On `?dev` on localhost, `window.__ct` gives the e2e tests the state and card functions.
+
+## Opening sparring
+
+Pick a tree, a group or a line, recall it from memory, then (Spar) play 10 moves on against "Like your opponents" (spec: `docs/specs/2026-12-18-sparring.md`). `js/spar.js` is pure: scopes, end lines, the draw, `judge`, the calibrated opponent (`clubProbs`, tuned on `tests/fixtures/spar-opp.json`, made by `tools/make_spar_opp.mjs` with native Stockfish), the play-out `verdict`, and `bookWalk` (the walk `caroMatch` uses). Its words are in `js/spartext.js`, their Hebrew in `js/i18n-he-spar.js`. The screens are `vSpar`, `sparRound` and `sparShowVerdict` in `js/app.js`; the play-out is `playOut({ exam: true, maxMoves, onDone })`. Tests: `tests/spar.test.mjs`, `e2e/spar.mjs` (`CT_SPAR=main,learn,plan,bini,screens` picks parts).
 
 ## Checking lines
 
@@ -36,6 +44,18 @@ Four looks (Club Night, Arcade, Study, Classic), each light and dark, picked in 
 tokens under `[data-look=<id>]` (Classic's also under `:where(:root)`, the fallback); `css/base.css` uses only those tokens. `js/looks.js` holds the names, boot
 colours, font links and the prefs migration; the head script in `index.html` sets `data-look`/`data-theme` before first paint. `CT_LOOK=<id>` runs any e2e file under a look.
 
+Board and pieces (Settings): 23 sets drawn in code in `art/` (artgen2, exported by `art/export_app.py`; the app never runs Python): sprites `lib/cm-assets/pieces/<id>.svg`,
+boards `img/boards/<id>.webp`, tiles and the list `img/sets/` (`sets.json`, gallery order), move-label badges `img/marks/<label>.webp`. `PREF.set` is `look` (the look's own:
+club, arcade, study, or Classic for the Classic look), `classic` (the old pieces on `PREF.board`) or a set id; `js/board.js` resolves it with `data-look`, shows the board image
+under transparent squares and restyles the boards on screen when the set or the look changes (`assetsCache: false`). `sw.js` caches sprites and boards when first used in
+`ART` (kept across versions): bump `ART` when the art is re-exported. `e2e/art.mjs` tests it.
+
+Set skins: with "Match the app to the set" on (`PREF.setSkin`, default on; Settings under Board and pieces) and one of the 20 extra sets chosen, `<html data-skin=<id>>`
+(the head script for the first paint, `applyPrefs` on a change) gives the whole app that set's colours over the look (`css/set-skins.css`, one hand-written block
+per set in plain hex, plus the looks' private colours mapped to it), the set's mode (`data-theme`; Settings -> Colours says "Set by <set>") and a display font for
+page titles, Today's headline and big numbers (`#skinfont`, a Google Fonts family with Hebrew). `SKINS` in `js/looks.js` holds each set's mode, boot colour and
+font; `tests/skins.test.mjs` checks every skin against the looks' contrast rules and the head script against `SKINS`; `e2e/skins.mjs` tests it (shots `skin-<id>-*`).
+
 ## Tests
 
     npm install                                  # playwright 1.64.1 (Chromium comes from ~/Library/Caches/ms-playwright, or: npx playwright install chromium)
@@ -48,6 +68,13 @@ On `?dev` the "Bring over your progress" card (Today) and the backup input (Sett
 
 Games that arrive by themselves (`js/sync.js`, `fetchNew`/`pumpQueue` in `js/app.js`): in memory mode (`?dev`) the fetch only runs with `?dev&sync` and after a backup is loaded; chess.com is mocked in the browser tests by request interception (`e2e/sync.mjs`). `engine.search(fen, { bg: true })` is a background search: screens are served first, `engine.hold()`/`release()` keep background work out while a coach game or a timed drill is open.
 
+Engine lines (`js/pv.js`): a node-limited search often stops on a bound info line (`lowerbound`/`upperbound`) whose PV is 1-2 plies; `pickLines` keeps the last exact line of the same move and multipv instead when it is at most 2 plies shallower, else the bound line stays, flagged `bnd: 'lower'|'upper'` (White's point of view). `engine.search(fen, { full: true })` (the stored analysis: `analyseQuick`, `deepCheck`) searches a bound first line again (`exactFirst`) and extends any line still under 6 plies from where it ends (`lineOk`: 6+ plies, a tablebase line, or it ends the game); a failing extra search leaves the search's own answer. The quick pass gives his and his opponent's positions the same budget (`quick`), and the deep re-check also takes his moves by the rule for Or's (`recheckPlies` rule 3, at most 4 extra positions a game). Stored games analysed before carry no `anav`: `repairKick` in `js/app.js` extends their short first lines in the background (`repairGame`; stamped when none is left, else tried again at up to 2 later starts, `anavTry`; memory mode only with `?dev&repair`, `e2e/pvfix.mjs`). The seed files are repaired offline with native Stockfish:
+
+    node tools/repair_pv.mjs --shard 0/6   # ... to 5/6, in the background; resumable (tools/.pv-cache/)
+    node tools/repair_pv.mjs --status      # short lines left without a cached search
+    node tools/repair_pv.mjs --apply       # extends the seeds' lines, stamps anav, classifies again (cls, lab, labm); --cache DIR reuses another checkout's searches
+    node tools/make_pv_fixture.mjs         # rebuilds tests/fixtures/pv-bound.json (the app's lite engine in node, tools/sfnode.mjs)
+
 Calculation and blunder checks (Part 3, module 1, `docs/specs/2026-12-16-calculation.md`):
 
     node --test tests/forcing.test.mjs tests/bc.test.mjs tests/calc-he.test.mjs         # forcingMoves vs python-chess, the drill A builder (CT_BACKUP adds the real-data count), Hebrew for every sentence
@@ -55,6 +82,7 @@ Calculation and blunder checks (Part 3, module 1, `docs/specs/2026-12-16-calcula
     CT_BACKUP=~/Downloads/chess-trainer-backup-2026-12-15.json node e2e/calc.mjs        # lesson, drill A (right, wrong, safe on a blunder), drill B, checklist, warm-up, review line; CT_ONLY=phone-en,computer-he picks variants; CT_E2E=calc,smoke does the same for `npm run e2e`
 
 `js/forcing.js` (checks and captures), `js/bc.js` (drill A items, pure), `js/bctext.js` (every sentence, one finite sentence each; Hebrew in `js/i18n-he-calc.js`). Drill A items are deck kind `bc` (`bc-<gameId>-<ply>`); the drill rating is `S.meta.calcDrill`. `__ct.bcCounts()` returns `{ due, blunders, safeCandidates, pool }` (the safe count is an upper bound until each candidate is tested).
+Since the learning review (2026-12-17): drill A's unsafe items also come from Lichess puzzles (`puzzleItem` in `js/bc.js`: the position before `moves[0]`, rated 1300-2000, not veryLong, 3+ legal moves; id `bc-pz-<puzzleId>`; about 14,000 in `data/puzzles.json`; one leaves the drill once answered right). A new session is half safe items from his games, half unsafe (at most 2 of his own blunders, the rest puzzles); drill A opens the Calculation block every day, then drill B (`#bforce-5`, kind `bforce`). The calculation puzzle's board stays still while the line is entered by taps (`js/calcline.js`); Peek shows the line's position for 3 s for half credit. Must-do positions are fixed after right answers on two different days (`fixStep` in `js/srs.js`); tactics lessons pick puzzles from 100 under to 150 over his puzzle rating (`pickLesson` in `js/puzzles.js`).
 
 His threats (Part 3, module 4, `docs/specs/2026-12-18-his-threats.md`): "what does his last move want?", put as a move.
 
@@ -83,6 +111,10 @@ Lessons and Hebrew (fixes lane B):
 
     ~/chess-trainer-tools/.venv/bin/python tools/check_endgames.py --tb     # Stockfish depth 30 (and the Lichess tablebase): for each replaced endgame position the taught move holds/wins and every other legal move does not
     CT_GAMES=40 CT_STEP=3 node tools/explain_cover.mjs                      # every sentence js/explain.js makes on real games (and CT_BACKUP games) that has no Hebrew yet
+    node --test tests/facts.test.mjs                                        # the coach and the lessons tell material and pieces as the board has them (content review 2026-12-17)
+    node tools/make_facts_fixture.mjs ~/Downloads/chess-trainer-backup-2026-12-15.json   # rebuilds tests/fixtures/facts.json (the review's examples from the backup)
+
+How much material a line wins is said by one helper, `js/trade.js`: a trade is named by its pieces ("a bishop for a pawn", "the exchange (a rook for a knight)", "an even trade"), never told as a bare net count, and the piece your own move took counts. "Better" and "worse" in the coach are the absolute bands of `stands()` in js/explain.js. Hebrew: `js/i18n-he-facts.js`.
 
 `e2e/fixb.mjs` checks the shuffled course answers, the lesson headers ("From a master game: ..."), the new endgame positions, `<html dir="rtl">` and the Hebrew sweep (`hebrewSweep`: lessons, endgames, review and game review, English left over except player and opening names). Hebrew for what the engine says is generated in `js/i18n-he-explain.js` (one key per way the sentence can be put together); the rest of lane B is in `js/i18n-he-fixb.js`.
 

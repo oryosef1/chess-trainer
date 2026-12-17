@@ -1,7 +1,9 @@
 // Drill A, "Is it safe?" (docs/specs/2026-12-16-calculation.md): pure item builder (no DOM, chess.js and core.js only).
-// An item is one of his moves from a stored game. The position and the engine lines are always re-read from the game.
+// An item is one of his moves from a stored game (the position and the engine lines are always re-read from the game),
+// or the first move of a Lichess puzzle (an unsafe item, `puzzleItem` below: the puzzle row holds the position and the refutation).
 import { Chess } from '../lib/chess.js';
-import { fensOf, winFor, seeGain, uciToSan, pvToSan, pvLoss, creditOf } from './core.js';
+import { fensOf, winFor, seeGain, uciToSan, pvToSan, pvLoss, creditOf, takenOf } from './core.js';
+import { tradeOf, wonWords, amountWords } from './trade.js';
 import { forcingMoves } from './forcing.js';
 
 export const BC_KINDS = ['hung', 'ignored', 'tactic']; // the kinds of blunder the drill can teach (not missed, slip, endgame, deep)
@@ -97,7 +99,7 @@ export function bcPool(games, eventsOf) {
 }
 
 // Difficulty of an item as a rating, for the drill rating: a bigger swing is easier to see.
-export const itemRating = it => it.kind === 'blunder' && Number.isFinite(it.swing) ? Math.round(1900 - Math.min(it.swing, 60) * 8) : 1500;
+export const itemRating = it => it.src === 'pz' && Number.isFinite(it.rating) ? it.rating : it.kind === 'blunder' && Number.isFinite(it.swing) ? Math.round(1900 - Math.min(it.swing, 60) * 8) : 1500;
 
 // What to say about an item. All facts come from the stored line; every sentence is one of a fixed set (js/i18n-he-calc.js).
 export function bcFacts(g, it) {
@@ -114,15 +116,15 @@ export function drillRate(rating, games, itemR, ok, mult = 1) {
   return Math.round(rating + k * ((ok ? 1 : 0) - exp));
 }
 
-// What the stored line says his best reply leads to, for a blunder item: { mate: true } | { loss: n (material in pawns, 1 or more) } | null.
-// Nothing is claimed when the line shows neither.
+// What the stored line says his best reply leads to, for a blunder item: { mate: true } | { loss: n (material in pawns, 1 or more), words } | null.
+// Nothing is claimed when the line shows neither. `words` names a trade ("a knight for a pawn", js/trade.js), never a bare net count.
 export function bcConsequence(g, it) {
   const fens = fensOf(g), line = g.ev[it.ply + 1].l[0], me = g.color;
   if (line.t === 'm' && (line.v < 0) === (me === 'w')) return { mate: true };
   const loss = pvLoss(fens[it.ply + 1], line.pv, me, 6, creditOf(fens[it.ply], g.uci[it.ply])).loss; // his own capture counted, as explain.js does
-  return loss >= 1 ? { loss } : null;
+  return loss >= 1 ? { loss, words: wonWords(tradeOf(fens[it.ply + 1], line.pv, me, 6, takenOf(fens[it.ply], g.uci[it.ply]))) || amountWords(loss) } : null;
 }
-export const amountWords = n => n >= 9 ? 'a queen\'s worth of material' : n >= 5 ? 'a rook\'s worth of material' : n >= 3 ? 'a piece' : n >= 2 ? 'two pawns' : 'a pawn';
+export { amountWords };
 
 // Is the tempting reply clearly worse for him than his best (10 win-chance points or more) according to a stored line?
 // -> { answer (uci), winAfter (my chances, 0-100) } or null (then the app asks the engine).
@@ -134,6 +136,95 @@ export function temptStored(g, it) {
     if (w - best >= 10) return { answer: l.pv[1], winAfter: w };
   }
   return null;
+}
+
+/* ---- Drill A items from Lichess puzzles (data/puzzles*.json, CC0; learning review 2026-12-17) ----
+   A puzzle's FEN is the position before the opponent's move moves[0]; moves[0] is a mistake that the solver punishes with moves[1].
+   So moves[0] is an "unsafe" item from the side that plays it: "Is it safe to play moves[0]?", and moves[1] is the refutation.
+   His own games keep the safe items (and some of the unsafe ones), so the answer is not always "unsafe". */
+export const PZ_BC = { min: 1300, max: 2000 };   // natural-looking mistakes at his level (the puzzle rating is how hard the refutation is to see)
+export const pzBcId = pid => `bc-pz-${pid}`;
+export const isPzBc = d => !!d && (!!d.pid || /^bc-pz-/.test(d.id || ''));
+const rowOf = p => Array.isArray(p) ? { id: p[0], fen: p[1], moves: String(p[2]).split(' '), rating: p[3], themes: String(p[4] || '').split(' ') } : p;
+// Why a puzzle gives no drill A item: 'rating' (outside 1300-2000), 'long' (veryLong: a refutation of 7 plies or more is not a blunder
+// check), 'forced' (fewer than 3 legal moves: no real choice), 'bad' (illegal or missing moves). null = it qualifies.
+// Kept on purpose: mates in one ("does my move allow a mate?" is the first question of the blunder check, and at 1300+ solvers missed
+// the mate often), answers to a check with 3 or more legal moves, and recaptures (the automatic recapture is what the check should stop;
+// Lichess makes a puzzle only where moves[0] turned a position that was not lost into a lost one, so something else was playable).
+export function pzSkip(p) {
+  const r = rowOf(p);
+  if (!r || !Array.isArray(r.moves) || r.moves.length < 2) return 'bad';
+  if (!(r.rating >= PZ_BC.min && r.rating <= PZ_BC.max)) return 'rating';
+  if ((r.themes || []).includes('veryLong')) return 'long';
+  let c; try { c = new Chess(r.fen); } catch (e) { return 'bad'; }
+  const legal = c.moves({ verbose: true }); if (legal.length < 3) return 'forced';
+  const u = r.moves[0], m = legal.find(x => x.from + x.to === u.slice(0, 4) && (!x.promotion || x.promotion === (u[4] || 'q')));
+  if (!m) return 'bad';
+  c.move({ from: m.from, to: m.to, promotion: m.promotion });
+  if (!replyLabel(c.fen(), r.moves[1])) return 'bad';
+  return null;
+}
+// The drill A item of a puzzle (a row of data/puzzles*.json or a loaded puzzle { id, fen, moves, rating, themes }), or null (see pzSkip).
+// It is always unsafe: kind 'blunder', src 'pz'; `color` is the side that plays moves[0] (the side he plays here).
+export function puzzleItem(p) {
+  if (pzSkip(p)) return null;
+  const r = rowOf(p), c = new Chess(r.fen), u = r.moves[0];
+  const m = c.move({ from: u.slice(0, 2), to: u.slice(2, 4), promotion: u[4] || 'q' }), fenAfter = c.fen();
+  return { id: pzBcId(r.id), kind: 'blunder', src: 'pz', pid: r.id, rating: r.rating, fen: r.fen, fenAfter, color: m.color, mine: m.from + m.to + (m.promotion || ''), san: m.san,
+    answer: r.moves[1], label: replyLabel(fenAfter, r.moves[1]), line: r.moves.slice(1), mate: (r.themes || []).includes('mate') };
+}
+// Is `uci` (his reply, played for the opponent) right? The puzzle's move, or any move that mates at once (Lichess accepts every mate in one).
+export function pzAccepts(it, uci) {
+  if (!uci) return false;
+  if (uci.slice(0, 4) === it.answer.slice(0, 4)) return true;
+  try { const c = new Chess(it.fenAfter); c.move({ from: uci.slice(0, 2), to: uci.slice(2, 4), promotion: uci[4] || 'q' }); return c.isCheckmate(); } catch (e) { return false; }
+}
+// The facts drill A says about a puzzle item (as bcFacts does for a game item).
+export function pzFacts(it) {
+  const reply = pvToSan(it.fenAfter, it.line, 6);
+  return { reply, replySan: reply[0], label: it.label, mineSan: it.san };
+}
+// What the refutation leads to: { mate: true } | { loss, words } | null (as bcConsequence; his own capture counted).
+export function pzConsequence(it) {
+  if (it.mate) return { mate: true };
+  const loss = pvLoss(it.fenAfter, it.line, it.color, 6, creditOf(it.fen, it.mine)).loss;
+  return loss >= 1 ? { loss, words: wonWords(tradeOf(it.fenAfter, it.line, it.color, 6, takenOf(it.fen, it.mine))) || amountWords(loss) } : null;
+}
+// n puzzle items for a new session: unseen puzzles (`skip(id)` true for seen ones and those in the deck) near `target` (his drill rating),
+// widening the band until n are found. `pool` is the loaded puzzle list; `rnd` makes the order testable.
+export function pzPick(pool, n, { target = 1500, skip = () => false, rnd = Math.random } = {}) {
+  const inWin = pool.filter(p => p.rating >= PZ_BC.min && p.rating <= PZ_BC.max && !skip(p.id));
+  const t = Math.max(PZ_BC.min, Math.min(PZ_BC.max, target)), out = [], used = new Set();
+  for (const band of [150, 300, 700]) {
+    if (out.length >= n) break;
+    const c = inWin.filter(p => !used.has(p.id) && Math.abs(p.rating - t) <= band);
+    for (let i = c.length - 1; i > 0; i--) { const j = Math.floor(rnd() * (i + 1)); [c[i], c[j]] = [c[j], c[i]]; }
+    for (const p of c) { if (out.length >= n) break; used.add(p.id); const it = puzzleItem(p); if (it) out.push(it); }
+  }
+  return out;
+}
+// The unsafe half of a new session: at most `ownMax` of his own blunders (his games come first, but there are few of them), the rest
+// from puzzles; with too few puzzles (not loaded) his own blunders fill it. No padding: fewer items when both run short. -> { own, pz }
+export function unsafeSplit(half, ownLeft, pzLeft, ownMax = 2) {
+  let own = Math.min(ownLeft, ownMax, half);
+  const pz = Math.min(pzLeft, half - own);
+  own = Math.min(ownLeft, half - pz);
+  return { own, pz };
+}
+// A puzzle item leaves the drill after its first right answer (fresh positions train the habit; the pool has thousands);
+// a missed one stays on the ladder until he gets it right on a later day. His own positions keep the whole ladder.
+export const pzRetires = (it, ok) => isPzBc(it) && ok;
+
+/* ---- reply blunders: his blunders where his move allowed the opponent's winning reply (the leak drill A trains) ----
+   classifyGame's kinds for "the reply after his move wins material or mates": hung, ignored, tactic, miscount, trade
+   (missed is his own missed win; slip, endgame and deep are not about the reply). In his 234 games: 129 of 278 counted blunders. */
+export const REPLY_KINDS = ['hung', 'ignored', 'tactic', 'miscount', 'trade'];
+export const replyBlunders = events => (events || []).filter(e => e.sev === 'blunder' && REPLY_KINDS.includes(e.kind)).length;
+// Per game over his last n analysed games (newest first) and the n before: { rate, n, prev, prevN } (prev null when fewer than 5 games before).
+export function replyRate(games, eventsOf, n = 20) {
+  const gs = games.filter(g => g.ev && g.ev.length), a = gs.slice(0, n), b = gs.slice(n, 2 * n);
+  const per = xs => xs.reduce((s, g) => s + replyBlunders(eventsOf(g)), 0) / xs.length;
+  return a.length ? { rate: per(a), n: a.length, prev: b.length >= 5 ? per(b) : null, prevN: b.length } : null;
 }
 
 // A bc item the swap change retired (its event is now a miscount or a trade: drill C teaches it). No progress is copied.

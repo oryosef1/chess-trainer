@@ -1,6 +1,8 @@
 // The game review (docs/specs/2026-12-16-game-review.md, lane R; tests 7, 8 and 11) against Or's real backup (env CT_BACKUP).
-// A lost game: the summary (accuracy, table, graph, key moments), the step-through (badge, arrow, coach, show line, retry, keys, swipe, graph tap),
-// reviewed + XP once, the price of 1...d5. Phone and computer in English, then Hebrew. Shots go to e2e/shots/.
+// A lost game: the summary (the numbers folded into one line, graph, key moments with the biggest drops first and no Miss of a lost game),
+// Fix my mistakes (the biggest moments as a retry first: one try or Skip, the engine's arrow only after the try, then the step-through),
+// the step-through (badge, arrow, coach, show line, retry, keys, swipe, graph tap), reviewed + XP once, the price of 1...d5, the header's date in Hebrew.
+// Phone and computer in English, then Hebrew. Shots go to e2e/shots/.
 import { chromium } from 'playwright';
 import { existsSync } from 'node:fs';
 import { launch, openApp, loadBackup, errors, noHorizontalScroll, shot, visibleEnglish, opponentNames } from './helpers.mjs';
@@ -30,8 +32,14 @@ export async function review({ url, browser }) {
         const cands = S.games.filter(ok).map(g => { const L = R.labelGame(g, { book: bookNow() }); return { g, L, mist: R.mistakePlies(g, L).length }; }).filter(x => x.mist >= 1 && x.mist <= 14).sort((a, b) => a.mist - b.mist);
         const x = cands[0]; if (!x) return null;
         const blunder = x.L.find(e => e.label === 'blunder' && e.color === x.g.color);
+        // worked out here, not by the app's helpers: a Miss is left out when his chances before his move, or before the slip he missed, were under 30
+        const L = x.L, me = x.g.color, lost = e => e.label === 'miss' && Math.min(e.wb, e.ply > 0 && L[e.ply - 1].wb != null ? 100 - L[e.ply - 1].wb : 100) < 30;
+        const bad = L.filter(e => e.color === me && ['mistake', 'miss', 'blunder'].includes(e.label) && !lost(e));
+        const top = bad.slice().sort((a, b) => b.loss - a.loss || a.ply - b.ply), fixes = top.filter(e => x.g.ev[e.ply] && x.g.ev[e.ply].l.length).slice(0, 2).map(e => e.ply);
         return { rid: x.g.rid, mist: x.mist, nBl: nBl(x.g), blunder: blunder ? { ply: blunder.ply, uci: blunder.uci } : null, N: x.g.san.length,
-          keys: R.keyMoments(x.g, x.L).length, mistakeAt: R.mistakePlies(x.g, x.L)[0] + 1, opp: x.g.opp, best: blunder ? x.g.ev[blunder.ply].l[0].pv[0] : null };
+          keys: R.keyMoments(x.g, x.L).length, mistakeAt: R.mistakePlies(x.g, x.L)[0] + 1, opp: x.g.opp, best: blunder ? x.g.ev[blunder.ply].l[0].pv[0] : null,
+          nFix: bad.length, top3: top.slice(0, 3).map(e => e.ply), lostPlies: L.filter(e => e.color === me && lost(e)).map(e => e.ply), fixes, firstBad: Math.min(...bad.map(e => e.ply)),
+          fixUci: fixes.map(p => x.g.uci[p]) };
       });
       check(dev, 'a lost, unreviewed game with a blunder exists in the backup', !!pick && !!pick.blunder, JSON.stringify(pick));
       if (!pick || !pick.blunder) { await close(); continue; }
@@ -47,14 +55,28 @@ export async function review({ url, browser }) {
       const sm = await page.evaluate(() => ({
         acc: [...document.querySelectorAll('#rv-summary .rvacc b')].map(b => b.textContent), rows: document.querySelectorAll('#rv-table tbody tr').length,
         gsvg: !!document.querySelector('#rv-graph svg polygon'), dots: document.querySelectorAll('#rv-graph .gdot').length, keys: document.querySelectorAll('#rv-key [data-p]').length,
-        bl: document.querySelector('#rv-bl')?.textContent || '', hasStart: !!document.querySelector('#rv-start'), mine: !!document.querySelector('#rv-mine') }));
-      check(dev, 'summary: accuracy for both sides, ten label rows, graph with dots, key moments', sm.acc.length === 2 && sm.acc.every(a => /^\d+\.\d$/.test(a)) && sm.rows === 10 && sm.gsvg && sm.dots >= 1 && sm.keys === pick.keys && sm.hasStart && sm.mine, JSON.stringify(sm));
+        bl: document.querySelector('#rv-bl')?.textContent || '', hasStart: !!document.querySelector('#rv-start.alt'), mine: !!document.querySelector('#rv-mine'),
+        fix: document.querySelector('.actions #rv-fix:not(.alt)')?.textContent || '', fold: document.querySelector('#rv-fold > summary')?.textContent.replace(/\s+/g, ' ').trim() || '',
+        open: !!document.querySelector('#rv-fold[open]'), tableShown: !!document.querySelector('#rv-table')?.checkVisibility(),
+        order: [...document.querySelectorAll('#rv-key [data-p]')].map(b => +b.dataset.p), lostNote: document.querySelector('#rv-klost')?.textContent || '' }));
+      check(dev, 'summary: accuracy for both sides, ten label rows, graph with dots, key moments', sm.acc.length === 2 && sm.acc.every(a => /^\d+\.\d$/.test(a)) && sm.rows === 10 && sm.gsvg && sm.dots >= 1 && sm.keys === pick.keys, JSON.stringify(sm).slice(0, 200));
+      check(dev, 'a lost game: the primary button is Fix my mistakes (n), Start review is the grey one, no Your mistakes', !!sm.fix && sm.hasStart && !sm.mine && (en ? sm.fix === `Fix my mistakes (${pick.nFix})` : sm.fix.includes(`(${pick.nFix})`) && /[֐-׿]/.test(sm.fix)), `${sm.fix} (want ${pick.nFix})`);
+      check(dev, 'the numbers fold into one line, the table hidden until More', !sm.open && !sm.tableShown && (en ? new RegExp(`^Accuracy \\d+\\.\\d · (No blunders|${pick.nBl} blunders?)( · \\d+ mistakes?)? More ▾$`).test(sm.fold) : /[֐-׿]/.test(sm.fold) && !/[A-Za-z]{3}/.test(sm.fold)), sm.fold);
+      check(dev, 'key moments: the 3 biggest drops first, then the rest; no Miss of a game already lost', JSON.stringify(sm.order.slice(0, pick.top3.length)) === JSON.stringify(pick.top3) && !sm.order.some(p => pick.lostPlies.includes(p)) && sm.order.length === pick.keys && (pick.lostPlies.length ? !!sm.lostNote : !sm.lostNote),
+        `${sm.order.join(',')} want ${pick.top3.join(',')} first; lost ${pick.lostPlies.join(',')}; note "${sm.lostNote}"`);
+      // the header: the date is its own node, and in Hebrew it is written the Hebrew way
+      const hd = await page.evaluate(() => document.querySelector('.topbar .rvdate')?.textContent.trim() || '');
+      check(dev, 'the header date stands alone' + (en ? '' : ' and is Hebrew'), en ? /^[A-Z][a-z]{2} \d{1,2}$/.test(hd) : /[֐-׿]/.test(hd) && !/[A-Za-z]/.test(hd), hd);
       if (en) {
         const n = (/Blunders: (\d+)/.exec(sm.bl) || [])[1] || (/No blunders/.test(sm.bl) ? 0 : -1);
         check(dev, 'the summary blunder number equals the games list row', +n === pick.nBl && new RegExp(`${pick.nBl} blunder`).test(row), `${sm.bl} | ${row}`);
       }
       await he('the summary'); await noScroll('the summary');
       await page.evaluate(() => window.scrollTo(0, 0)); await shot(page, `review-summary-${sfx}${en ? '' : '-he'}`);
+      await page.click('#rv-fold > summary'); await sleep(page, 300);
+      check(dev, 'More opens the accuracy and the ten label rows', await page.evaluate(() => !!document.querySelector('#rv-fold[open]') && [...document.querySelectorAll('#rv-table tbody tr')].filter(r => r.checkVisibility()).length === 10), '');
+      await he('the opened numbers'); await shot(page, `review-summary-open-${sfx}${en ? '' : '-he'}`);
+      const openFold = async () => { if (!(await page.$('#rv-fold[open]'))) { await page.click('#rv-fold > summary'); await sleep(page, 250); } };
 
       // reviewed: every own Mistake, Miss and Blunder shown -> Games to review drops by one, +15 XP once
       if (en) {
@@ -62,7 +84,7 @@ export async function review({ url, browser }) {
         // the queue of games to review (the chip shows only today's planned share of it, capped by the day's time)
         const todayN = async () => { const n = await page.evaluate(() => { const b = (window.__ct.lastPlan?.blocks || []).find(x => x.id === 'games'), e = b && b.entries.find(x => x.id === 'games'); return e ? e.n : -1; }); const chipN = +((/Games to review: (\d+)/.exec(await text(page, '#view')) || [])[1] ?? 0); return chipN <= n ? n : -2; };
         const n0 = await todayN(), x0 = await page.evaluate(() => window.__ct.S.meta.xp.total);
-        await go(page, 'game-' + pick.rid, 2200); await page.click('#rv-mine'); await sleep(page, 600);
+        await go(page, 'game-' + pick.rid, 2200); await page.click(`#rv-key [data-p="${pick.mistakeAt - 1}"]`); await sleep(page, 600);
         const seenNow = () => page.evaluate(r => { const v = window.__ct.S.reviews[window.__ct.S.byRid[r].id]; return (v && v.seen || []).length; }, pick.rid);
         check(dev, 'a mistake that has been on screen under 1.5 s is not seen yet', (await seenNow()) === 0, '');
         // a drag on the graph that rests on the mistake does not count, however long it is held
@@ -72,9 +94,9 @@ export async function review({ url, browser }) {
         await page.mouse.move(gg.x + gg.width * (pick.mistakeAt / pick.N), gg.y + 10, { steps: 4 }); await sleep(page, 2000);
         check(dev, 'a graph drag held on a mistake does not count as reading it', (await seenNow()) === 0, '');
         await page.mouse.move(gg.x + 2, gg.y + 10); await page.mouse.up(); await sleep(page, 300);
-        await page.click('#rv-sum'); await sleep(page, 600); await page.click('#rv-mine'); await sleep(page, 1900);
+        await page.click('#rv-sum'); await sleep(page, 600); await page.click(`#rv-key [data-p="${pick.mistakeAt - 1}"]`); await sleep(page, 1900);
         check(dev, 'the same mistake counts after 1.5 s on a settled position', (await seenNow()) >= 1, '');
-        await page.click('#rv-sum'); await sleep(page, 400); await page.click('#rv-mine'); await sleep(page, 300);
+        await page.click('#rv-sum'); await sleep(page, 400); await page.click(`#rv-key [data-p="${pick.mistakeAt - 1}"]`); await sleep(page, 300);
         // fast steps through the key moments do not count
         const reviewed = () => page.evaluate(r => { const v = window.__ct.S.reviews[window.__ct.S.byRid[r].id]; return !!(v && v.done); }, pick.rid);
         check(dev, 'not reviewed before all key moments are seen', !(await reviewed()), '');
@@ -85,14 +107,14 @@ export async function review({ url, browser }) {
         await go(page, 'today', 2200);
         const n1 = await todayN(), x1 = await page.evaluate(() => window.__ct.S.meta.xp.total);
         check(dev, 'Games to review drops by one and the XP rises by 15', n0 > 0 && n1 === n0 - 1 && x1 === x0 + 15, `${n0}->${n1} xp ${x0}->${x1}`);
-        await go(page, 'game-' + pick.rid, 2200); await page.click('#rv-mine'); await sleep(page, 1200);
+        await go(page, 'game-' + pick.rid, 2200); await page.click(`#rv-key [data-p="${pick.mistakeAt - 1}"]`); await sleep(page, 1200);
         for (let k = 0; k < 12; k++) { const nx = await page.$('#rv-next:not([disabled]):not([hidden])'); if (!nx) break; await nx.click(); await sleep(page, 250); }
         check(dev, 'a second walk through gives no more XP', (await page.evaluate(() => window.__ct.S.meta.xp.total)) === x1, '');
       }
       if (en) { await page.click('#rv-sum'); await sleep(page, 900); }
 
       // tapping the Blunder count lands on that move: badge, arrow, coach text
-      await page.click('#rv-table [data-lb="blunder"][data-side="me"]'); await sleep(page, 1800);
+      await openFold(); await page.click('#rv-table [data-lb="blunder"][data-side="me"]'); await sleep(page, 1800);
       const st = await page.evaluate(() => ({ badge: document.querySelector('#b .rvbadge')?.dataset.label, arrow: !!document.querySelector('#b g.arrow.ar-good'), coach: document.querySelector('#rv-coach')?.innerText || '', info: document.querySelector('#moveinfo')?.textContent || '', filt: !document.querySelector('#rv-filter')?.hidden,
         badgeBox: (() => { const b = document.querySelector('#b .rvbadge')?.getBoundingClientRect(), br = document.querySelector('#b')?.getBoundingClientRect(); return b && br ? b.left >= br.left && b.right <= br.right && b.top >= br.top && b.bottom <= br.bottom : false; })() }));
       check(dev, 'the Blunder count lands on a blunder: badge inside the board, green arrow, coach text', st.badge === 'blunder' && st.arrow && st.badgeBox && (en ? /is a blunder/.test(st.coach) : /[֐-׿]/.test(st.coach)) && st.filt, JSON.stringify(st).slice(0, 200));
@@ -132,7 +154,7 @@ export async function review({ url, browser }) {
 
       // back to the blunder: show line plays and restores
       await page.click('#rv-sum'); await sleep(page, 800);
-      await page.click('#rv-table [data-lb="blunder"][data-side="me"]'); await sleep(page, 1500);
+      await openFold(); await page.click('#rv-table [data-lb="blunder"][data-side="me"]'); await sleep(page, 1500);
       const f0 = await fen(page);
       await page.click('#rv-line'); await sleep(page, 900);
       const ln = await page.evaluate(() => ({ demo: !!document.querySelector('#rv-linebox .demo'), badge: !!document.querySelector('#b .rvbadge') }));
@@ -168,23 +190,79 @@ export async function review({ url, browser }) {
       // the drills' ways in: the practise buttons come with the explanation (they exist on some events; none must be broken)
       await he('the coach');
 
+      // Fix my mistakes (a lost game): his 1 or 2 biggest moments as a retry first, one try (or Skip), the engine's move and arrow only after the try,
+      // then the step-through from his first mistake. A fresh review, so the moments the retry marks as seen can be read.
+      await page.evaluate(r => { const S = window.__ct.S; delete S.reviews[S.byRid[r].id]; }, pick.rid);
+      await go(page, 'games', 1000); await go(page, 'game-' + pick.rid, 2500); // (the same address again would not open it anew)
+      const fensOf = async () => page.evaluate(async r => { const { fensOf: f } = await import('./js/core.js'); return f(window.__ct.S.byRid[r]); }, pick.rid);
+      const FENS = await fensOf(), n = pick.fixes.length;
+      await page.click('#rv-fix');
+      await page.waitForFunction(() => window.__tb && window.__tb.inputOn && document.querySelector('#rv-coach .rvfixk'), null, { timeout: 15000 }).catch(() => {});
+      await sleep(page, 400);
+      const fa = await page.evaluate(() => ({ input: window.__tb.inputOn, fen: window.__tb.fen(), arrows: document.querySelectorAll('#b g.arrow').length, coach: document.querySelector('#rv-coach')?.innerText.replace(/\s+/g, ' ') || '',
+        skip: !document.querySelector('#rv-skip').hidden, fnext: !document.querySelector('#rv-fnext').hidden, next: !document.querySelector('#rv-next').hidden, nav: document.querySelector('#prev').disabled }));
+      check(dev, 'Fix my mistakes opens his biggest moment as a retry: the position before his move, the board takes a move, no arrow, Skip', n >= 1 && fa.input && fa.fen === FENS[pick.fixes[0]] && fa.arrows === 0 && fa.skip && !fa.fnext && !fa.next && fa.nav
+        && (en ? new RegExp(`^Mistake 1 of ${n} Find a better move than \\S+\\. One try, then the engine shows its move\\.$`).test(fa.coach.trim()) && !/Best was/.test(fa.coach) : /[֐-׿]/.test(fa.coach)), JSON.stringify(fa).slice(0, 220));
+      if (!phone) { await page.keyboard.press('Enter'); await sleep(page, 500); check(dev, 'Enter does nothing while the board waits for his move', await page.evaluate(() => window.__tb.inputOn && !document.querySelector('#rv-coach .msg')), ''); }
+      await he('Fix my mistakes (the retry)'); await noScroll('Fix my mistakes'); await page.evaluate(() => window.scrollTo(0, 0)); await shot(page, `review-fix-ask-${sfx}${en ? '' : '-he'}`);
+      // his own move again: not accepted; one try only (no Try again), the engine's move named and drawn, his try in red; the moment counts as seen
+      await mv(page, pick.fixUci[0].slice(0, 2), pick.fixUci[0].slice(2, 4));
+      await page.waitForFunction(() => document.querySelector('#rv-coach .msg'), null, { timeout: 90000 }).catch(() => {});
+      await sleep(page, 700);
+      const fw = await page.evaluate(r => { const S = window.__ct.S, v = S.reviews[S.byRid[r].id]; return { msg: document.querySelector('#rv-coach .msg')?.className || '', coach: document.querySelector('#rv-coach')?.innerText.replace(/\s+/g, ' ') || '',
+        good: document.querySelectorAll('#b g.arrow.ar-good').length, bad: document.querySelectorAll('#b g.arrow.ar-bad').length, again: !!document.querySelector('#rv-again, #rv-showme'), input: window.__tb.inputOn,
+        fnext: !document.querySelector('#rv-fnext').hidden, fnextT: document.querySelector('#rv-fnext').textContent, skip: !document.querySelector('#rv-skip').hidden, seen: (v && v.seen) || [] }; }, pick.rid);
+      check(dev, 'his own move again: Not this one, the best move named and drawn green, his try red, no second try, Next', /bad/.test(fw.msg) && fw.good === 1 && fw.bad === 1 && !fw.again && !fw.input && fw.fnext && !fw.skip
+        && (en ? /Not this one\. Best was \S+\./.test(fw.coach) && fw.fnextT === (n > 1 ? 'Next mistake' : 'Go through the game') : /[֐-׿]/.test(fw.coach)), JSON.stringify(fw).slice(0, 240));
+      check(dev, 'the retried moment counts as seen', fw.seen.includes(pick.fixes[0]), JSON.stringify(fw.seen));
+      await he('Fix my mistakes (the answer)'); await page.evaluate(() => window.scrollTo(0, 0)); await shot(page, `review-fix-answer-${sfx}${en ? '' : '-he'}`);
+      if (!phone) { await page.waitForFunction(() => document.querySelector('#rv-fnext')?.title === 'Enter', null, { timeout: 3000 }).catch(() => {}); check(dev, 'the Next button shows its key (Enter) in its title', await page.evaluate(() => document.querySelector('#rv-fnext').title === 'Enter'), ''); await page.keyboard.press('Enter'); }
+      else await page.click('#rv-fnext');
+      await sleep(page, 1200);
+      if (n > 1) {
+        const f2 = await page.evaluate(() => ({ fen: window.__tb.fen(), coach: document.querySelector('#rv-coach')?.innerText || '', skip: !document.querySelector('#rv-skip').hidden }));
+        check(dev, (phone ? 'Next' : 'Enter') + ' opens the second moment as a retry', f2.fen === FENS[pick.fixes[1]] && f2.skip && (en ? /Mistake 2 of 2/.test(f2.coach) : true), JSON.stringify(f2).slice(0, 160));
+        await page.click('#rv-skip'); await sleep(page, 1500);
+      }
+      const st2 = await page.evaluate(r => { const S = window.__ct.S, v = S.reviews[S.byRid[r].id]; return { fen: window.__tb.fen(), input: window.__tb.inputOn, fix: !!document.querySelector('#rv-coach .rvfixk'), badge: document.querySelector('#b .rvbadge')?.dataset.label || '',
+        skip: !document.querySelector('#rv-skip').hidden, fnext: !document.querySelector('#rv-fnext').hidden, seen: (v && v.seen) || [] }; }, pick.rid);
+      check(dev, 'then the step-through from his first mistake (the badge on the board, no retry buttons)' + (n > 1 ? '; a skipped moment is not seen' : ''), st2.fen === FENS[pick.firstBad + 1] && !st2.input && !st2.fix && !!st2.badge && !st2.skip && !st2.fnext && (n < 2 || !st2.seen.includes(pick.fixes[1]) || pick.fixes[1] === pick.firstBad),
+        JSON.stringify(st2).slice(0, 200));
+
       // the price of 1...d5 (your-book part C)
       const d5 = await page.evaluate(() => { const S = window.__ct.S, f = g => g.color === 'b' && g.san[0] === 'e4' && g.san[1] === 'd5', caro = S.games.find(g => g.color === 'b' && g.san[0] === 'e4' && g.san[1] === 'c6' && S.imported.has(g.id)); const d = S.games.find(g => f(g) && Date.now() - g.end * 1000 < 20 * 86400000) || S.games.find(f) || {}; return { d5: d.rid, opp: d.opp, caro: caro && caro.rid }; });
       if (d5.opp) ign.push(d5.opp.toLowerCase());
       if (d5.d5) {
-        await go(page, 'game-' + d5.d5, 2500);
+        await go(page, 'games', 1000); await go(page, 'game-' + d5.d5, 2500); // (it can be the game open now: the same address would not open it anew)
         const pr = await text(page, '#rv-price');
         check(dev, 'a 1.e4 d5 game shows the price line', en ? /^1\.\.\.d5 again\. In your last 60 days you scored \d+% in \d+ games with 1\.e4 d5, and \d+% in your other Black games\./.test(pr) && /Accelerated Dragon/.test(pr) : /[֐-׿]/.test(pr), pr);
         await he('the price line'); await page.evaluate(() => window.scrollTo(0, 0)); await shot(page, `review-price-${sfx}${en ? '' : '-he'}`);
       } else check(dev, 'a 1.e4 d5 game exists in the backup', false, '');
       if (d5.caro) { await go(page, 'game-' + d5.caro, 2200); check(dev, 'a Caro-Kann game shows no price line', !(await page.$('#rv-price')), ''); }
 
+      // a loss with Misses in a position already lost (his chances under 30 before his move or before the slip): left out, and a note says how many
+      const lg = await page.evaluate(async () => {
+        const { S, bookNow } = window.__ct, R = await import('./js/review.js');
+        for (const g of S.games) { if (!S.cls[g.id] || S.cls[g.id].score !== 0) continue; const L = R.labelGame(g, { book: bookNow() });
+          const lost = L.filter(e => e.color === g.color && e.label === 'miss' && Math.min(e.wb, e.ply > 0 && L[e.ply - 1].wb != null ? 100 - L[e.ply - 1].wb : 100) < 30).map(e => e.ply);
+          if (lost.length) return { rid: g.rid, lost, opp: g.opp }; }
+        return null;
+      });
+      if (lg) {
+        ign.push(lg.opp.toLowerCase());
+        await go(page, 'games', 1000); await go(page, 'game-' + lg.rid, 2500);
+        const kl = await page.evaluate(() => ({ order: [...document.querySelectorAll('#rv-key [data-p]')].map(b => +b.dataset.p), note: document.querySelector('#rv-klost')?.textContent || '' }));
+        check(dev, 'a Miss in a position already lost is not a key moment, and the note counts them', !kl.order.some(p => lg.lost.includes(p)) && (en ? kl.note === (lg.lost.length === 1 ? 'Not shown: 1 miss in a position that was already lost.' : `Not shown: ${lg.lost.length} misses in positions that were already lost.`) : /[֐-׿]/.test(kl.note)),
+          `${kl.order.join(',')} | lost ${lg.lost.join(',')} | ${kl.note}`);
+        await he('a summary with lost Misses');
+      } else check(dev, 'a loss with a Miss in a lost position exists in the backup', false, '');
+
       // G11: the coach box tells what he wins once: the blunder-check line adds how it finds the reply, never a second amount from another line
       if (phone && en) {
         const rid = await page.evaluate(() => { const g = window.__ct.S.games.find(x => x.id.startsWith('8492d411') && x.san[48] === 'Qg4'); return g ? g.rid : null; });
         if (rid) {
           await go(page, `#game-${rid}-49`, 2500);
-          const t = await text(page, '#rv-coach'), n = (t.match(/In the end he wins/g) || []).length;
+          const t = await text(page, '#rv-coach'), n = (t.match(/In the end (he wins|you get only)/g) || []).length;
           check(dev, 'G11: the coach box on 25.Qg4 names what he wins once', n <= 1 && /blunder check finds it/.test(t), `${n}x: ${t.replace(/\s+/g, ' ').slice(0, 200)}`);
         }
       }

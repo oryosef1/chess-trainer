@@ -97,6 +97,10 @@ export function pvLoss(fen, pv, me, plies = 6, credit = 0) {
 export function creditOf(fenBefore, uci) {
   try { const m = moveFromUci(new Chess(fenBefore), uci); return m && m.captured ? VAL[m.captured] : 0; } catch (e) { return 0; }
 }
+// The piece (p, n, b, r, q) taken by `uci` in `fenBefore`, '' when it takes nothing: the credit as a piece, so a trade can be named (js/trade.js).
+export function takenOf(fenBefore, uci) {
+  try { const m = moveFromUci(new Chess(fenBefore), uci); return m && m.captured ? m.captured : ''; } catch (e) { return ''; }
+}
 // Material for `me` after the first `plies` moves of `pv` (from `fen`) minus before, signed and not clamped (pvLoss clamps at 0).
 export function pvNet(fen, pv, me, plies = 7) {
   const c = new Chess(fen), start = balance(c, me);
@@ -450,17 +454,33 @@ export function goodMoves(ev, color) {
 // The first pass is quick (about 13-15 plies) and can be wrong exactly where it matters.
 // These are the positions whose evaluation decides a key moment: around each of your moves that
 // lost 6%+ winning chances, and around each of his moves that lost 10%+ for him (a possible missed win; both ends, so a quick
-// evaluation never sits next to a deep one in a label).
+// evaluation never sits next to a deep one in a label). Rule 3 (g.deep.r 3, every game checked from now on): also his moves that the
+// rule for yours would take (6%+ lost for the side that moved, not decided for it), both ends, so both sides' key moments are judged from
+// the same deep search; at most RECHECK_EXTRA such positions per game (rounds included), the biggest drops first, a move only whole.
+// Measured on Or's last 40 games before the cap: 0-14 extra positions per game (mean 4.5); a phone's deep search is about 4 s.
+export const RECHECK_RULE = 3, RECHECK_EXTRA = 4;
 export function recheckPlies(g) {
-  const me = g.color, fens = fensOf(g), out = new Set();
-  // 10 for a game not checked yet or checked with this rule (g.deep.r 2); a game checked before keeps 12, so opening an old game does not deepen it all again
-  const gain = !g.deep || g.deep.r >= 2 ? 10 : 12;
+  const me = g.color, fens = fensOf(g), out = new Set(), extra = [];
+  // 10 for a game not checked yet or checked with rule 2 or later (g.deep.r); a game checked before keeps 12, so opening an old game does not deepen it all again
+  const gain = !g.deep || g.deep.r >= 2 ? 10 : 12, same = !g.deep || g.deep.r >= 3;
+  const lost = (b, a) => b - a >= 6 && !(b > 97 && a > 90) && b >= 5; // the mover's win% before and after its move
   for (let i = 0; i < g.san.length; i++) {
     const b = g.ev[i], a = g.ev[i + 1];
     if (!b || !b.l.length || !a || !a.l.length) continue;
     const myTurn = fens[i].split(' ')[1] === me;
     const wb = winFor(b.l[0], me), wa = winFor(a.l[0], me);
-    if (myTurn ? wb - wa >= 6 && !(wb > 97 && wa > 90) && wb >= 5 : wa - wb >= gain && wb < 90) { out.add(i); out.add(i + 1); if (!myTurn && g.ev[i + 2]) out.add(i + 2); }
+    if (myTurn ? lost(wb, wa) : wa - wb >= gain && wb < 90) { out.add(i); out.add(i + 1); if (!myTurn && g.ev[i + 2]) out.add(i + 2); }
+    else if (!myTurn && same && lost(100 - wb, 100 - wa)) extra.push({ drop: wa - wb, plies: [i, i + 1] });
+  }
+  // rule 3's own positions: those already checked deep count against the cap (an earlier round), then the biggest drops that still fit
+  extra.sort((x, y) => y.drop - x.drop);
+  const own = new Set(extra.flatMap(x => x.plies).filter(i => !out.has(i)));
+  let spent = [...own].filter(i => g.ev[i] && g.ev[i].d).length;
+  for (const x of extra) {
+    const add = x.plies.filter(i => !out.has(i) && g.ev[i] && !g.ev[i].d);
+    if (!add.length || spent + add.length > RECHECK_EXTRA) continue;
+    for (const i of add) out.add(i);
+    spent += add.length;
   }
   return [...out].filter(i => g.ev[i] && !g.ev[i].d).sort((x, y) => x - y);
 }

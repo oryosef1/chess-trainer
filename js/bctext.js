@@ -26,6 +26,11 @@ export const T = {
   rightOf: (r, n) => `${r} of ${n} right`,
   ratingMove: (r, d) => `Drill rating ${r} (${d >= 0 ? '+' : '-'}${Math.abs(d)}).`,
   askEvery: 'Before every move, ask: what are his checks and captures after my move?',
+  // drill A items from Lichess puzzles, and the line on its end screen (learning review 2026-12-17)
+  askPz: san => `Is it safe to play ${san}?`, pzSrc: 'A position from another player\'s game.',
+  replyRate: (a, n) => `Reply blunders per game (his winning reply to your move): ${a} in your last ${n} games.`,
+  fzWait: 'The rest come back on another day: a position counts as fixed after right answers on two different days.',
+  replyRate2: (a, n, b, m) => `Reply blunders per game (his winning reply to your move): ${a} in your last ${n} games, ${b} in the ${m} before.`,
   done: 'Done', another: n => `Another ${n}`, next: 'Next',
   // drill B
   drillB: 'Forcing moves first', drillBsub: 'Find every check and capture',
@@ -37,10 +42,17 @@ export const T = {
   bColors: 'Green arrows are the ones you found. Orange arrows are the ones you missed.',
   bAll: 'You found them all.', bThreat: 'Threats are not counted here, but look for them too: a quiet move can threaten something.',
   bSolve: 'Now solve the puzzle', bDone: 'Done', bPuzzleOk: 'Puzzle solved.', bPuzzleNo: 'Puzzle missed.', bNoPuzzle: 'No puzzle is ready. Try again in a moment.',
-  bSummary: (a, b) => `Forcing moves: ${a} of ${b} found.`, 
+  bSummary: (a, b) => `Forcing moves: ${a} of ${b} found.`, bRow: n => `Forcing moves first: ${n}`, bPuzzles: (k, n) => `${k} of ${n} puzzles solved.`,
   // calculation puzzles
   before: 'Before you move', c1: 'List your checks and captures first.', c2: 'For each move you like, look at his checks and captures.', c3: 'At the end of your line, look again.',
   how: 'How to calculate',
+  // the line in the head: the board stays still while he enters the line (learning review 2026-12-17)
+  frozen: 'The pieces stay still: picture your line. Tap a piece where it stands in your line, then its new square: your move, his reply, your next move. Nothing is checked until you tap Check.',
+  peekHelp: 'Peek shows the position after your line for 3 seconds, for half credit.',
+  enterFirst: 'Enter your line first: your move, his reply, your next move.',
+  noPiece: 'In your line, no piece of the side to move stands there.', notLegal: 'That move is not legal in your line.',
+  peek: 'Peek', peekMsg: 'Your line on the board for 3 seconds. A peek gives half credit.',
+  peekRight: d => `You saw the whole line, with a peek: half credit. Rating +${d}.`,
   // the lesson
   lesson: 'The blunder check', lessonIdea: 'Before you move, look at his checks and captures after your move.', lessonTrack: 'Calculation',
   ideaTitle: 'Look at his replies',
@@ -67,7 +79,7 @@ export function allSamples() {
   const out = [];
   for (const [k, v] of Object.entries(T)) {
     if (typeof v === 'string') { out.push(v); continue; }
-    const args = { rightBlunder: ['Qxd5'], newRow: [10], bestOnly: ['Qxd5'], wins: ['a pawn'], want: ['Qxd5'], rightAlt: ['Qxd5'], wrongTap: ['Qxd5'], wrongSafe: ['Qxd5'], drillRating: [1400], verdict: [60, 58], rightOf: [3, 10], another: [10], bFound: [2], bNot: ['Qxd5'], bAlready: ['Qxd5'], bResult: [2, 3], bSummary: [2, 3], exTitle: [1, 3], exText: [14, 'Nxg5'] }[k];
+    const args = { rightBlunder: ['Qxd5'], newRow: [10], bestOnly: ['Qxd5'], wins: ['a pawn'], want: ['Qxd5'], rightAlt: ['Qxd5'], wrongTap: ['Qxd5'], wrongSafe: ['Qxd5'], drillRating: [1400], verdict: [60, 58], rightOf: [3, 10], another: [10], bFound: [2], bNot: ['Qxd5'], bAlready: ['Qxd5'], bResult: [2, 3], bSummary: [2, 3], exTitle: [1, 3], exText: [14, 'Nxg5'], askPz: ['Qxd5'], replyRate: ['0.55', 20], replyRate2: ['0.55', 20, '0.90', 20], bRow: [5], bPuzzles: [3, 5], peekRight: [6] }[k];
     if (k === 'ratingMove') { out.push(v(1412, 12), v(1388, -12)); continue; }
     if (k === 'bPrompt') { out.push(v('w'), v('b')); continue; }
     if (k === 'bMissed') { out.push(v('Qxd5', true, false), v('Qxd5', false, true), v('Qxd5', true, true)); continue; }

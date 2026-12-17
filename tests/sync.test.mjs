@@ -95,7 +95,27 @@ test('recheckPlies: his move that loses 10 is rechecked at both ends, but not in
   assert.deepEqual(recheckPlies(g2(52, 52, 63, { at: 1 })), [], 'a game checked with the older rule keeps 12');
   assert.deepEqual(recheckPlies(g2(52, 52, 63, { at: 1, r: 2 })), [1, 2]);
   assert.deepEqual(recheckPlies(g2(95, 95, 99.5)), [], 'already decided (he stood at 5 or worse)');
-  assert.deepEqual(recheckPlies(g2(52, 52, 60)), [], 'under 10');
+  assert.deepEqual(recheckPlies(g2(52, 52, 60, { at: 1, r: 2 })), [], 'under 10, in a game checked with rule 2');
+});
+test('recheckPlies rule 3: his moves by the same rule as yours (6 or more lost for the side that moved, not decided for it), old games keep theirs', () => {
+  assert.deepEqual(recheckPlies(g2(52, 52, 60)), [1, 2], 'he loses 8: rechecked like a move of yours (a game not checked yet)');
+  assert.deepEqual(recheckPlies(g2(52, 52, 60, { at: 1, r: 3 })), [1, 2]);
+  assert.deepEqual(recheckPlies(g2(52, 52, 57)), [], 'he loses 5: under 6');
+  assert.deepEqual(recheckPlies(g2(2, 2, 9)), [], 'decided for him: he stood at 98 and still has 91');
+  assert.deepEqual(recheckPlies(g2(52, 52, 60, { at: 1 })), [], 'an older game keeps its rule');
+  // your own moves: unchanged (ply 0 is yours: white goes from 60 to 52)
+  assert.deepEqual(recheckPlies(g2(60, 52, 52)), [0, 1]);
+});
+test('recheckPlies rule 3 adds at most 4 positions per game for his moves, the biggest drops first, rounds included', () => {
+  // white's win% after each ply: his moves (1, 3, 5, 7) lose him 7, 9, 8, 9; yours lose 0 or 5 (under 6)
+  const w = [40, 40, 47, 42, 51, 46, 54, 49, 58], san = ['e4', 'e5', 'Nf3', 'Nc6', 'Bc4', 'Bc5', 'd3', 'd6'];
+  const c = new Chess(), uci = san.map(m => c.move(m).lan);
+  const g = { color: 'w', san, uci, ev: w.map(x => ({ b: 'x', l: [{ t: 'c', v: cp2(x), pv: ['x'] }] })) };
+  assert.deepEqual(recheckPlies(g), [3, 4, 7, 8], 'the two drops of 9, both ends; the 8 and the 7 do not fit');
+  for (const i of [3, 4, 7, 8]) g.ev[i].d = 1; // checked deep in the first round
+  assert.deepEqual(recheckPlies(g), [], 'a later round adds none: the 4 are spent');
+  g.ev[7].d = 0; g.ev[8].d = 0; g.ev[4].d = 0; g.ev[3].d = 1;
+  assert.deepEqual(recheckPlies({ ...g, deep: { at: 1, r: 2 } }), [], 'rule 2 games add none');
 });
 
 /* ---------- engine priority, on a fake worker ---------- */

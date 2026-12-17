@@ -11,7 +11,7 @@
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
 html{-webkit-tap-highlight-color:transparent;background:var(--band)}
-body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 var(--f-body);overflow-x:clip}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 var(--f-body);overflow-x:clip;min-height:100svh} /* the page colour reaches the bottom of short screens: no strip of the band under them */
 h1,h2,h3{font-family:var(--f-head);line-height:1.2;margin:0;font-weight:700;letter-spacing:-.01em}
 h1{font-size:26px}h2{font-size:20px}h3{font-size:17px}
 p{margin:0 0 8px}
@@ -276,17 +276,17 @@ html.rtl p,html.rtl small,html.rtl .helpbox,html.rtl .prompt,html.rtl .msg,html.
 .opt{display:flex;flex-direction:column;align-items:center;gap:6px;min-height:84px;padding:10px 6px;border-radius:14px;background:var(--surface);color:var(--ink);font-weight:600;font-size:14px;box-shadow:inset 0 0 0 2px transparent}
 .opt.on{box-shadow:inset 0 0 0 2px var(--brand);background:color-mix(in srgb,var(--brand) 14%,var(--surface))}
 .sw4{width:36px;height:36px;border-radius:8px;background:conic-gradient(var(--a) 0 25%,var(--b) 0 50%,var(--a) 0 75%,var(--b) 0)}
-.opt .pv{width:38px;height:38px}.aa{font-size:18px;line-height:38px}.aa.big2{font-size:24px}
+.aa{font-size:18px;line-height:38px}.aa.big2{font-size:24px}
 .switch{flex:none;width:48px;height:28px;border-radius:99px;background:var(--tonal-2);position:relative;transition:background .15s}
 .switch i{position:absolute;top:3px;left:3px;width:22px;height:22px;border-radius:50%;background:var(--on-fill);transition:transform .15s}
 .sw[aria-checked=true] .switch{background:var(--brand)}.sw[aria-checked=true] .switch i{transform:translateX(20px)}
-/* board colours */
-body.bt-brown .cm-chessboard.trainer .board .square.white{fill:var(--bt-brown-l)}body.bt-brown .cm-chessboard.trainer .board .square.black,body.bt-brown .cm-chessboard.trainer .board .border{fill:var(--bt-brown-d)}
-body.bt-brown .cm-chessboard.trainer .coordinates .coordinate.black{fill:var(--bt-brown-l)}body.bt-brown .cm-chessboard.trainer .coordinates .coordinate.white{fill:var(--bt-brown-d)}
-body.bt-blue .cm-chessboard.trainer .board .square.white{fill:var(--bt-blue-l)}body.bt-blue .cm-chessboard.trainer .board .square.black,body.bt-blue .cm-chessboard.trainer .board .border{fill:var(--bt-blue-d)}
-body.bt-blue .cm-chessboard.trainer .coordinates .coordinate.black{fill:var(--bt-blue-l)}body.bt-blue .cm-chessboard.trainer .coordinates .coordinate.white{fill:var(--bt-blue-d)}
-body.bt-grey .cm-chessboard.trainer .board .square.white{fill:var(--bt-grey-l)}body.bt-grey .cm-chessboard.trainer .board .square.black,body.bt-grey .cm-chessboard.trainer .board .border{fill:var(--bt-grey-d)}
-body.bt-grey .cm-chessboard.trainer .coordinates .coordinate.black{fill:var(--bt-grey-l)}body.bt-grey .cm-chessboard.trainer .coordinates .coordinate.white{fill:var(--bt-grey-d)}
+/* the Classic set's board colours (body bt-*, Settings -> Board and pieces -> Classic); green is the default above */
+body.bt-brown .cm-chessboard.set-classic .board .square.white{fill:var(--bt-brown-l)}body.bt-brown .cm-chessboard.set-classic .board .square.black,body.bt-brown .cm-chessboard.set-classic .board .border{fill:var(--bt-brown-d)}
+body.bt-brown .cm-chessboard.set-classic .coordinates .coordinate.black{fill:var(--bt-brown-l)}body.bt-brown .cm-chessboard.set-classic .coordinates .coordinate.white{fill:var(--bt-brown-d)}
+body.bt-blue .cm-chessboard.set-classic .board .square.white{fill:var(--bt-blue-l)}body.bt-blue .cm-chessboard.set-classic .board .square.black,body.bt-blue .cm-chessboard.set-classic .board .border{fill:var(--bt-blue-d)}
+body.bt-blue .cm-chessboard.set-classic .coordinates .coordinate.black{fill:var(--bt-blue-l)}body.bt-blue .cm-chessboard.set-classic .coordinates .coordinate.white{fill:var(--bt-blue-d)}
+body.bt-grey .cm-chessboard.set-classic .board .square.white{fill:var(--bt-grey-l)}body.bt-grey .cm-chessboard.set-classic .board .square.black,body.bt-grey .cm-chessboard.set-classic .board .border{fill:var(--bt-grey-d)}
+body.bt-grey .cm-chessboard.set-classic .coordinates .coordinate.black{fill:var(--bt-grey-l)}body.bt-grey .cm-chessboard.set-classic .coordinates .coordinate.white{fill:var(--bt-grey-d)}
 /* large text */
 body.tx-l{font-size:18px}
 body.tx-l .item small,body.tx-l .note,body.tx-l .tag,body.tx-l .tile small,body.tx-l .stat > div{font-size:16px}
@@ -434,6 +434,10 @@ html.rtl .rvprice{box-shadow:inset -3px 0 0 var(--acc)}
 .rvacc{display:flex;gap:12px;margin:12px 0 4px}.rvacc>div{flex:1;background:var(--surface);border-radius:var(--r);padding:12px 14px;text-align:center}
 .rvacc b{display:block;font-size:34px;line-height:1.1;direction:ltr}.rvacc small{color:var(--soft)}
 .rvaccn{margin:4px 0 10px}
+.rvfold{margin:4px 0 10px}.rvfold>summary{list-style:none;cursor:pointer;display:flex;flex-wrap:wrap;align-items:center;gap:4px 6px;min-height:48px;padding:6px 14px;background:var(--surface);border-radius:var(--r);font-size:15px;color:var(--soft)}
+.rvfold>summary::-webkit-details-marker{display:none}.rvfold>summary b{color:var(--ink);font-family:var(--f-num);font-variant-numeric:tabular-nums}
+.rvfold .rvfm{margin-inline-start:auto;color:var(--ink);font-weight:600;white-space:nowrap}.rvfold .rvfa{display:inline-block;transition:transform .15s}.rvfold[open] .rvfa{transform:rotate(180deg)}
+.rvkrest{margin:12px 0 6px}.rvfixk{margin:0 0 4px;color:var(--soft);font-size:14px}
 .rvtab{width:100%;border-collapse:collapse;background:var(--surface);border-radius:var(--r);overflow:hidden;margin:6px 0}
 .rvtab th,.rvtab td{padding:5px 12px;font-size:15px;text-align:center}.rvtab th:first-child,.rvtab td:first-child{text-align:start}.rvtab th{color:var(--soft);font-weight:600}
 .rvtab tr+tr td{border-top:var(--line-w) solid var(--line)}
@@ -441,7 +445,7 @@ html.rtl .rvprice{box-shadow:inset -3px 0 0 var(--acc)}
 .rvtab .zero{color:var(--soft)}
 .rvl{display:inline-flex;align-items:center;gap:8px}.rvl .lb{margin:0}
 body.session .actions #rv-next{flex:2 1 0}
-.lb{display:inline-grid;place-items:center;width:20px;height:20px;border-radius:50%;background:var(--c);color:var(--on-fill);font-style:normal;font-weight:800;font-size:10px;line-height:1;vertical-align:-5px;margin-inline-end:6px;direction:ltr}
+.lb{display:inline-grid;place-items:center;width:20px;height:20px;background:center/contain no-repeat;color:transparent;font-style:normal;font-weight:800;font-size:10px;line-height:1;vertical-align:-5px;margin-inline-end:6px;direction:ltr;overflow:hidden;user-select:none}
 .lb.sm{width:14px;height:14px;font-size:8px;margin:0 0 0 3px;vertical-align:-2px}
 .rvgraph{position:relative;height:90px;border-radius:var(--r);overflow:hidden;margin:10px 0 4px;touch-action:pan-y;cursor:pointer;direction:ltr;background:var(--ev-dark)}
 .rvgraph.small{height:64px;margin:10px 0}
@@ -460,8 +464,20 @@ body.session .actions #rv-next{flex:2 1 0}
 .rvbd .board{position:relative}
 .rvlayer{position:absolute;inset:0;pointer-events:none;z-index:3}
 .rvhl{position:absolute;background:var(--c);opacity:.4}
-.rvbadge{position:absolute;display:grid;place-items:center;border-radius:50%;background:var(--c);color:var(--on-fill);font-style:normal;font-weight:800;line-height:1;box-shadow:0 1px 3px var(--shadow);border:1.5px solid color-mix(in srgb,var(--on-fill) 67%,transparent);box-sizing:border-box}
+.rvbadge{position:absolute;display:grid;place-items:center;background:center/contain no-repeat;color:transparent;font-style:normal;font-weight:800;line-height:1;filter:drop-shadow(0 1px 2px var(--shadow));overflow:hidden;user-select:none}
 .rvbd .board{touch-action:pan-y}
+/* the move-label badges are images (img/marks, drawn in art/), the same in every look; the symbol stays in the DOM, transparent (tests, copy) */
+.lb[data-label=brilliant],.rvbadge[data-label=brilliant]{background-image:url(../img/marks/brilliant.webp)}
+.lb[data-label=great],.rvbadge[data-label=great]{background-image:url(../img/marks/great.webp)}
+.lb[data-label=best],.rvbadge[data-label=best]{background-image:url(../img/marks/best.webp)}
+.lb[data-label=excellent],.rvbadge[data-label=excellent]{background-image:url(../img/marks/excellent.webp)}
+.lb[data-label=good],.rvbadge[data-label=good]{background-image:url(../img/marks/good.webp)}
+.lb[data-label=book],.rvbadge[data-label=book]{background-image:url(../img/marks/book.webp)}
+.lb[data-label=forced],.rvbadge[data-label=forced]{background-image:url(../img/marks/forced.webp)}
+.lb[data-label=inaccuracy],.rvbadge[data-label=inaccuracy]{background-image:url(../img/marks/inaccuracy.webp)}
+.lb[data-label=mistake],.rvbadge[data-label=mistake]{background-image:url(../img/marks/mistake.webp)}
+.lb[data-label=miss],.rvbadge[data-label=miss]{background-image:url(../img/marks/miss.webp)}
+.lb[data-label=blunder],.rvbadge[data-label=blunder]{background-image:url(../img/marks/blunder.webp)}
 @media (min-width:760px),(orientation:landscape) and (min-width:560px){
   .rvwrap .evh{display:none}
   .rvbd .evv{display:block;width:14px;flex:none}
@@ -509,14 +525,33 @@ body.roasting main{padding:0}
 .num,.stat b,.rvacc b,.rstat b,.rnum,.big,.ring b{font-family:var(--f-num);font-variant-numeric:tabular-nums}
 .moves button,.linemoves,.ck,.clocks,.stepinfo,.rvtab .cnt{font-family:var(--f-move)}
 .chips button,.musttag,.lvchip,.gear,#qopts.chips button,.rvmore .chip,.xptoast{border-radius:var(--r-chip)}
-body.bt-look .cm-chessboard.trainer .board .square.white{fill:var(--sq-light)}
-body.bt-look .cm-chessboard.trainer .board .square.black,body.bt-look .cm-chessboard.trainer .board .border{fill:var(--sq-dark)}
-body.bt-look .cm-chessboard.trainer .coordinates .coordinate.black{fill:var(--sq-light)}body.bt-look .cm-chessboard.trainer .coordinates .coordinate.white{fill:var(--sq-dark)}
-body.bt-look .cm-chessboard .markers .marker.mk-last{fill:var(--sq-last);opacity:1}
+/* ---- our own sets (docs/specs/2026-12-17-looks.md, "Our own art"; js/board.js paints the board's svg) ----
+   set-img: the set's board image (img/boards) under transparent squares (still hit by taps and clicks; every marker, arrow and dialog draws above);
+   set-flat: a set without a board image fills the squares with its colours; coordinates in colours that read on them (--co-l on light squares) */
+.cm-chessboard.trainer.set-img{background-size:100% 100%;background-repeat:no-repeat;background-position:0 0}
+.cm-chessboard.trainer.set-img .board .square.white,.cm-chessboard.trainer.set-img .board .square.black,.cm-chessboard.trainer.set-img .board .border{fill:transparent}
+.cm-chessboard.trainer.set-flat .board .square.white{fill:var(--set-l)}
+.cm-chessboard.trainer.set-flat .board .square.black,.cm-chessboard.trainer.set-flat .board .border{fill:var(--set-d)}
+.cm-chessboard.trainer:is(.set-img,.set-flat) .coordinates .coordinate.white{fill:var(--co-l)}
+.cm-chessboard.trainer:is(.set-img,.set-flat) .coordinates .coordinate.black{fill:var(--co-d)}
+.cm-chessboard.set-px{image-rendering:pixelated}
+.cm-chessboard.set-dark .markers .marker.mk-dot{fill:var(--dot-w);opacity:.32}.cm-chessboard.set-dark .markers .marker.mk-cap{stroke:var(--dot-w);opacity:.32}
+/* the look's own set takes the look's last-move tint */
+.cm-chessboard.set-own .markers .marker.mk-last{fill:var(--sq-last);opacity:1}
 
 /* ---- the Look card in Settings and the one-time picker ---- */
-.opts.five{grid-template-columns:repeat(3,minmax(0,1fr))}
-@media (min-width:1000px){.opts.five{grid-template-columns:repeat(5,minmax(0,1fr))}}
+/* ---- Board and pieces: the gallery of sets (3 across on a phone, more on a computer), Classic's four board colours under it ---- */
+.setgal{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+@media (min-width:560px){.setgal{grid-template-columns:repeat(4,minmax(0,1fr))}}
+@media (min-width:1000px){.setgal{grid-template-columns:repeat(6,minmax(0,1fr))}}
+.settile{gap:6px;padding:6px;min-height:0;justify-content:flex-start}
+.settile .stimg{display:block;width:100%;aspect-ratio:1;border-radius:calc(var(--r) * .6);overflow:hidden;background:var(--tonal)}
+.settile .stimg img,.settile .stimg svg{display:block;width:100%;height:100%}
+.settile .stnm{font-size:13px;line-height:1.25;text-align:center;overflow-wrap:anywhere;min-height:2.5em;display:flex;align-items:center}
+.cltile .l{fill:var(--a)}.cltile .d{fill:var(--b)}
+#classicbt{margin-top:14px}#classicbt .sectitle{margin-top:0}
+#setcard .skinsw{margin-top:12px} /* "Match the app to the set" (css/set-skins.css) */
+#modeby{margin:-2px 0 8px}
 .lookopts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin:0 0 14px}
 @media (min-width:760px){.lookopts{grid-template-columns:repeat(4,minmax(0,1fr))}}
 .lookopt{align-items:stretch;text-align:start;gap:8px;padding:8px;min-height:120px}

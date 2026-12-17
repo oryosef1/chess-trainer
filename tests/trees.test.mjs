@@ -8,11 +8,11 @@ const { HE } = await import('../js/i18n-he.js');
 const { PIECES } = await import('../js/caro.js');
 const { WPIECES } = await import('../js/white.js');
 const { DPIECES } = await import('../js/dtree.js');
-const { DRPIECES } = await import('../js/dragon.js');
+const { DRPIECES, BINI_DRPIECES } = await import('../js/dragon.js');
 const { GPIECES } = await import('../js/grunfeld.js');
 
 const TREES = [
-  { name: 'caro', P: PIECES, side: 'b' }, { name: 'dragon', P: DRPIECES, side: 'b' }, { name: 'dtree', P: DPIECES, side: 'b' },
+  { name: 'caro', P: PIECES, side: 'b' }, { name: 'dragon', P: DRPIECES, side: 'b' }, { name: 'dragon (Bini, 2...g6)', P: BINI_DRPIECES, side: 'b' }, { name: 'dtree', P: DPIECES, side: 'b' },
   { name: 'grunfeld', P: GPIECES, side: 'b' }, { name: 'white', P: WPIECES, side: 'w' },
 ];
 
@@ -73,3 +73,27 @@ for (const T of TREES) {
     assert.equal(out.size, 0, `${out.size} strings have no Hebrew in ${T.name}; first: ${[...out].slice(0, 3).map(s => JSON.stringify(s.slice(0, 90))).join(', ')} (full list: node tools/he_missing.mjs)`);
   });
 }
+
+// Hebrew review 2 (2026-12-17): every sentence of the trees, the lessons, the courses and the endgames, with its moves, squares and pieces put back,
+// keeps Hebrew spelling around them: a prefix takes a maqaf before a move or a square ("ב־d4", not "בd4" or "הd4 רגלי") and none before a piece word ("ברץ", not "ב־רץ").
+const { unmaskHe } = await import('../js/i18n.js');
+const BAD = [[/[א-ת]־(?:מלך|מלכה|צריח|רץ|פרש|רגלי)(?![א-ת])/, 'a maqaf before a piece word'], [/[א-ת]⁦/, 'a Hebrew letter glued to a move or a square']];
+const heProblems = strs => {
+  const out = new Set();
+  for (const s of strs) {
+    if (typeof s !== 'string' || !s.trim()) continue;
+    const { t, keep } = mask(s.trim()); if (!HE[t]) continue;
+    const he = unmaskHe(HE[t], keep);
+    for (const [re, what] of BAD) if (re.test(he)) out.add(`${what}: ${he.replace(/[⁦⁩]/g, '')}   (${s.slice(0, 60)})`);
+  }
+  return [...out];
+};
+const treeStrings = P => P.flatMap(p => [p.name, p.group, ...Object.values(p.why || {}), p.quiz?.q, ...(p.quiz?.options || []).flatMap(o => [o.t, o.why]), p.plan?.text, p.plan?.q, ...(p.plan?.options || []), p.trap?.text]);
+for (const T of TREES) test(`${T.name}: the Hebrew keeps its spelling around moves, squares and pieces`, () => assert.deepEqual(heProblems(treeStrings(T.P)), []));
+test('lessons, courses and endgames: the Hebrew keeps its spelling around moves, squares and pieces', async () => {
+  const strs = [], seen = new Set();
+  const walk = o => { if (typeof o === 'string') return strs.push(o); if (!o || typeof o !== 'object' || seen.has(o)) return; seen.add(o); for (const v of Object.values(o)) walk(v); };
+  for (const f of ['lessons.js', 'courses.js', 'endgames.js']) walk(await import(`../js/${f}`));
+  assert.ok(strs.length > 300, `only ${strs.length} strings`);
+  assert.deepEqual(heProblems(strs), []);
+});

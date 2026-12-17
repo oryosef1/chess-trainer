@@ -60,6 +60,22 @@ E2E (`npm run e2e`, Or's backup):
    scroll, no English sentence in the Hebrew sweep.
 6. Screenshots `calc-lesson`, `drill-a-ask`, `drill-a-wrong`, `drill-b-missed`, judged by the lead before merge.
 
+## Changes after the learning review (2026-12-17)
+
+The review (`learning.md`): his biggest leak is not checking the reply (129 of his 278 counted blunders are hung, ignored, tactic,
+miscount or trade), drill A had about a hundred unsafe items, the calculation board moved the pieces for him, and drill B was never planned.
+- **Drill A from puzzles.** A Lichess puzzle's `moves[0]` is a mistake its solver punishes with `moves[1]`: drill A asks "Is it safe to play
+  {moves[0]}?" from that side, on the position after it (as for his own items), and `moves[1]` (or any mate in one) is the answer. Rated
+  1300-2000, not veryLong, at least 3 legal moves; mates in one, answers to checks and recaptures stay. Ids `bc-pz-<puzzleId>`; the puzzle is
+  marked seen (never a tactics puzzle after); right once and it retires, missed and it stays on the ladder until right on a later day.
+  A new session (10): half safe items from his games (as before), half unsafe: at most 2 of his own blunders, the rest puzzles.
+- **The day.** The Calculation block opens with drill A (due, the lesson once, 10 new a day), then drill B (5 a day, one session
+  `#bforce-5`, kind `bforce`, 100 s an item), then the due calculation puzzles; the block's minutes are unchanged (`js/plan.js`).
+  Drill A's end screen shows "Reply blunders per game" over his last 20 games and the 20 before.
+- **The line in the head.** In a calculation puzzle the board keeps the start position; the line is entered by tapping a piece where it
+  stands in the line, then its square, and is listed as text. Peek shows the line's position for 3 s: a solved line then gets half the
+  rating gain and half the XP, does not count as solved, and comes back tomorrow.
+
 ## Measure
 
 - **Prep blunders** (added by His threats, docs/specs/2026-12-18-his-threats.md): the share of his counted blunders (blunder, not `deep`) whose

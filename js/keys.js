@@ -1,0 +1,76 @@
+// Keys on a computer (UX review 2026-12-17, finding 3): Enter presses the screen's primary button, H the hint, Esc the top bar's back or close.
+// Never while he types in a field, never a key held down; Enter never while the board waits for his move (no key answers for him).
+// A dialog (the roast, the look picker) keeps its own keys; the "Leave?" bar takes only Esc (Stay). Each key shows in its button's title.
+// The choosing is pure (keyOf, pickPrimary: tests/keys.test.mjs); the rest reads the page.
+
+// Which of the three a keydown is: 'enter' | 'hint' | 'back' | null. H by its key or by the key's place (a Hebrew layout types י there).
+export function keyOf({ key, code, ctrlKey, metaKey, altKey, repeat }, { typing = false } = {}) {
+  if (typing || repeat || ctrlKey || metaKey || altKey) return null;
+  if (key === 'Enter') return 'enter';
+  if (key === 'Escape') return 'back';
+  if (key === 'h' || key === 'H' || code === 'KeyH') return 'hint';
+  return null;
+}
+
+// The primary among the candidates, in page order ({ marked: data-key="enter", bar: in the bottom action bar }): a marked one,
+// else the last one of the action bar (its forward step: "Next in plan" after "Again"), else the only one. Two or more elsewhere: none.
+export function pickPrimary(cands) {
+  const k = cands.findIndex(c => c.marked); if (k >= 0) return k;
+  for (let i = cands.length - 1; i >= 0; i--) if (cands[i].bar) return i;
+  return cands.length === 1 ? 0 : -1;
+}
+
+// what is not the primary action: the secondary buttons, list rows, chips and the controls of the board, the move list and the top bar
+const SECONDARY = '.alt, .ghost, .item, .chip, .x, .bsz, .cnt, .rx, .opt, .dp, .dn, .opnseen';
+const NOT_HERE = '.nav, .moves, .chips, .board, .demo, .tabs, .topbar, .linemoves, .pagehead, [role="dialog"]';
+const HINT = '[data-key="h"], #hintb, #hint, #chint';
+// on screen: a box, and no hidden ancestor (a closed <details> keeps its content laid out but hidden, which only checkVisibility sees)
+const shown = el => !!el && (el.checkVisibility ? el.checkVisibility({ visibilityProperty: true }) : el.getClientRects().length > 0 && getComputedStyle(el).visibility !== 'hidden');
+const usable = b => !b.disabled && shown(b);
+
+export function primaryButton(root) {
+  const bs = [...root.querySelectorAll('button')].filter(b => !b.matches(SECONDARY) && !b.closest(NOT_HERE) && usable(b));
+  const i = pickPrimary(bs.map(b => ({ marked: b.dataset.key === 'enter', bar: !!b.closest('.actions') })));
+  return i < 0 ? null : bs[i];
+}
+export const hintButton = root => [...root.querySelectorAll(HINT)].find(usable) || null;
+export function backButton() {
+  const lb = document.getElementById('leavebar'); if (lb) return lb.querySelector('#lstay');
+  for (const q of ['.topbar .x', '.pagehead a.back']) { const b = document.querySelector(q); if (b && shown(b)) return b; }
+  return null;
+}
+
+const TITLE = { enter: 'Enter', hint: 'H', back: 'Esc' }, ARIA = { enter: 'Enter', hint: 'H', back: 'Escape' };
+// root: the page (#view); boardWaits(): the board takes a move now
+export function installKeys({ root, boardWaits = () => false }) {
+  const typingIn = t => !!(t && t.closest && t.closest('input, textarea, select, [contenteditable=""], [contenteditable="true"]'));
+  // an open dialog: a page one on screen, or the board's promotion picker (an SVG group, always there, with content only while open)
+  const dialog = () => [...document.querySelectorAll('[role="dialog"]')].some(d => d instanceof SVGElement ? d.childElementCount > 0 : shown(d));
+  const target = k => k === 'back' ? backButton() : document.getElementById('leavebar') ? null : k === 'hint' ? hintButton(root) : boardWaits() ? null : primaryButton(root);
+  document.addEventListener('keydown', e => {
+    const k = keyOf(e, { typing: typingIn(e.target) });
+    if (!k || e.defaultPrevented || dialog()) return;
+    // focus moved there with the keyboard (Tab): Enter is that button's own
+    const f = e.target && e.target.closest && e.target.closest('button, a[href], summary, [role="button"]');
+    if (k === 'enter' && f && f.matches(':focus-visible')) return;
+    const b = target(k);
+    if (!b || b.style.pointerEvents === 'none') return; // a Next that just appeared waits a moment (the double-tap guard), for a key too
+    e.preventDefault();
+    (b.closest('a[href]') || b).click();
+  });
+  // the key in the title of its button (a computer only: a phone shows no titles)
+  if (!(window.matchMedia && matchMedia('(pointer: fine)').matches)) return;
+  let t = null;
+  const mark = () => {
+    t = null;
+    for (const el of document.querySelectorAll('[data-keyhint]')) { el.removeAttribute('title'); el.removeAttribute('aria-keyshortcuts'); delete el.dataset.keyhint; }
+    if (dialog()) return;
+    for (const k of ['enter', 'hint', 'back']) {
+      const b = target(k); if (!b || (b.hasAttribute('title') && !b.dataset.keyhint)) continue;
+      b.title = TITLE[k]; b.setAttribute('aria-keyshortcuts', ARIA[k]); b.dataset.keyhint = k;
+    }
+  };
+  new MutationObserver(() => { if (!t) t = setTimeout(mark, 120); })
+    .observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ['hidden', 'disabled', 'open'] });
+  mark();
+}

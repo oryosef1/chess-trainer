@@ -12,3 +12,13 @@ export function nextStep(item, ok) {
   }
   return { step: -1, days: 1, reps: item.reps || 0, lapses: (item.lapses || 0) + 1 };
 }
+
+// A must-do position from his games (a weekly weak spot) is fixed after right answers on two different days; a miss starts over
+// (learning review 2026-12-17: one right answer retired it for good). rec: { days: [local dates of right answers in a row] }.
+// -> { days, fixed }
+export function fixStep(rec, ok, today) {
+  const days = ok ? [...new Set([...((rec && rec.days) || []), today])].slice(-2) : [];
+  return { days, fixed: days.length >= 2 };
+}
+// answered right today: it waits for another day (the second right answer must be on a later day)
+export const rightToday = (rec, today) => !!(rec && Array.isArray(rec.days) && rec.days.includes(today));

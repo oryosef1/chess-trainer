@@ -153,10 +153,10 @@ globalThis.localStorage = globalThis.localStorage || { getItem: () => null, setI
 const { HE } = await import('../js/i18n-he.js');
 const { HE_PLAN } = await import('../js/i18n-he-plan.js');
 const { mask } = await import('../js/i18n.js');
-const ph = s => (s.match(/⟦\d+⟧/g) || []).sort().join();
+const { keepsPlaceholders } = await import('./he-ph.mjs');
 
 test('Hebrew for the plan: every string keeps its placeholders and has Hebrew', () => {
-  for (const [k, v] of Object.entries(HE_PLAN)) { assert.equal(ph(k), ph(v), `placeholders differ in ${k}`); assert.ok(/[א-ת]/.test(v), `no Hebrew in ${v}`); }
+  for (const [k, v] of Object.entries(HE_PLAN)) { assert.ok(keepsPlaceholders(k, v), `placeholders differ in ${k}`); assert.ok(/[א-ת]/.test(v), `no Hebrew in ${v}`); }
 });
 
 test('Hebrew for the plan: the sentences Today makes (as masked by i18n.js) all have Hebrew', () => {
@@ -223,4 +223,20 @@ test('T11: the minutes of the blocks never add up to more than the day, and a bl
     const l = by(p, 'lesson'), ls = l.entries.find(e => e.id === 'lesson');
     if (l.minutes) assert.ok(ls.planned * START_PACE.lesson / 60 <= l.minutes + 1e-9 || ls.planned === 1, `${h} h: ${ls.planned} lessons in ${l.minutes} min`);
   }
+});
+
+// learning review 2026-12-17: 12 lessons in 35 minutes (about 175 s each) were all ignored by the pace (the floor was 225 s a lesson)
+test('pace samples: a short real session counts; a few seconds still do not', async () => {
+  const { sampleOk, SAMPLE_FLOOR } = await import('../js/plan.js');
+  assert.equal(SAMPLE_FLOOR, 60);
+  assert.ok(sampleOk('lesson', 35 * 60 / 12, 1), 'a lesson of about 3 minutes');
+  assert.ok(!sampleOk('lesson', 20, 1), 'a lesson opened and closed in 20 s');
+  assert.ok(sampleOk('endgame', 70, 1) && sampleOk('coach', 300, 1) && sampleOk('review', 61, 1));
+  assert.ok(!sampleOk('card', 0.7, 1) && sampleOk('card', 3.5, 1), 'the short kinds keep 15% of their pace (3 s a card)');
+  assert.ok(!sampleOk('lesson', 10000, 1), 'someone walked away: over 6 times the pace');
+  assert.ok(!sampleOk('lesson', 200, 0), 'no items');
+});
+test('drill B "Forcing moves first" is a kind of the Calculation block', async () => {
+  const { KIND_BLOCK, START_PACE: SP } = await import('../js/plan.js');
+  assert.equal(KIND_BLOCK.bforce, 'calc'); assert.equal(SP.bforce, 100);
 });

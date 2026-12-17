@@ -62,6 +62,7 @@ export function loadExtra(which) {
   return extras[which];
 }
 export const themeList = t => (byTheme && byTheme[t]) || [];
+export const allPuzzles = () => all || [];   // the loaded set (main and extras), for pickers outside this file (drill A's puzzle items)
 let index = null;
 export const byId = id => { if (!all) return null; if (!index) index = new Map(all.map(p => [p.id, p])); return index.get(id); };
 
@@ -86,3 +87,24 @@ export function rate(rating, games, puzzleRating, won) {
   return Math.round(rating + k * ((won ? 1 : 0) - exp));
 }
 export const themeWords = p => p.themes.filter(t => THEME_NAMES[t] && !['long', 'veryLong'].includes(t)).map(t => THEME_NAMES[t]);
+
+// A theme lesson's puzzles (learning review 2026-12-17: they ran about 1520-1750 against his 1919): from 100 under his puzzle rating
+// to 150 over it, easy to hard. -> the n target ratings
+export const LESSON_WINDOW = [-100, 150];
+export function lessonTargets(rating, n = 8) {
+  const lo = Math.max(900, rating + LESSON_WINDOW[0]), hi = Math.max(lo, rating + LESSON_WINDOW[1]);
+  return Array.from({ length: n }, (_, k) => Math.round(lo + (hi - lo) * k / Math.max(1, n - 1)));
+}
+// n puzzles of a theme's `pool` for a lesson, one per target: a random unseen one within 40 of the target, else the closest unseen one
+// inside the window, else the closest unseen one at all (a theme with nothing near his rating). No very long lines. Easy to hard.
+export function pickLesson(pool, rating, n = 8, seen = new Set(), rnd = Math.random) {
+  const ts = lessonTargets(rating, n), lo = ts[0], hi = ts[ts.length - 1], used = new Set(seen), out = [];
+  const ok = p => !used.has(p.id) && !p.themes.includes('veryLong');
+  for (const t of ts) {
+    const near = pool.filter(p => ok(p) && Math.abs(p.rating - t) <= 40);
+    let p = near.length ? near[Math.floor(rnd() * near.length)] : null;
+    if (!p) { const inWin = pool.filter(q => ok(q) && q.rating >= lo && q.rating <= hi), any = inWin.length ? inWin : pool.filter(ok); p = any.sort((a, b) => Math.abs(a.rating - t) - Math.abs(b.rating - t))[0] || null; }
+    if (p) { out.push(p); used.add(p.id); }
+  }
+  return out.sort((a, b) => a.rating - b.rating);
+}
