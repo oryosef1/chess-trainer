@@ -60,3 +60,18 @@ export function quizPly(moves, from, mine, quiz) {
   }
   return first;
 }
+
+// Another line of the tree that plays `san` for me from this very position (a move order the board cannot show), or null. (OP-4)
+const fenKey = fen => fen.split(' ').slice(0, 4).join(' ');
+export function otherLineWith(pieces, P0, fen, san, mine) {
+  const key = fenKey(fen);
+  for (const Q of pieces) {
+    if (Q === P0 || Q.id === P0.id) continue;
+    const c = new Chess(), moves = Q.moves.split(' ');
+    for (let i = 0; i < moves.length; i++) {
+      if (i % 2 === mine && moves[i] === san && fenKey(c.fen()) === key) return Q;
+      try { c.move(moves[i]); } catch (e) { break; }
+    }
+  }
+  return null;
+}

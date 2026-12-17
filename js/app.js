@@ -9,7 +9,7 @@ import { T as RT, LABEL_EN } from './reviewtext.js';
 import { weekOf, weekAt, argOfKey, keyOfArg, weekGames, roastWeek, weekRows, labelsOf, labelsReady, compactLabels, primeLabels, dateText, MIN_GAMES, MOTIF } from './roast.js';
 import { stat as RSTAT } from './roasttext.js';
 import { classifyGame, recheckPlies, fensOf, goodMoves, uciToSan, pvToSan, winFor, resultScore, KINDS, nullMoveFen, PIECE_NAME, pvLoss, pvGain, evalText, attacksFrom, CLSV, wantGame, captureNet, creditOf } from './core.js';
-import { dropLine, dangerOf, winningWords, refuteOk, quizPly } from './truth.js';
+import { dropLine, dangerOf, winningWords, refuteOk, quizPly, otherLineWith } from './truth.js';
 import { narrate, explain, explainBetter, lessBest } from './explain.js';
 import { PIECES } from './caro.js';
 import { WPIECES, WORDER } from './white.js';
@@ -2609,6 +2609,14 @@ function piece(P0, mode, done) {
       else if (round !== 'guided') $('#why').innerHTML = '';
       $('#msg').className = 'msg'; k++; await step();
     } else {
+      // the move of another line of yours from this position (the same position by another move order): not a slip (OP-4)
+      let san = null; try { san = new Chess(fenAt(k)).move({ from: uci.slice(0, 2), to: uci.slice(2, 4), promotion: uci[4] || 'q' }).san; } catch (e) { san = null; }
+      const other = san && san !== moves[k] ? otherLineWith(T.P, P0, fenAt(k), san, mine) : null;
+      if (other) {
+        sfx.bad(); await board.set(fenAt(k), false); if (k > 0) board.lastMove(ucis[k - 1]);
+        $('#msg').className = 'msg warn'; $('#msg').innerHTML = `That is your move in <b>${esc(other.name)}</b> too. This line goes on with ${esc(moves[k])}.`;
+        board.enable(T.side); return;
+      }
       sfx.bad(); errors++;
       $('#msg').className = 'msg bad'; $('#msg').textContent = `Not this one. The move is ${moves[k]}.`;
       showWhy(k);
