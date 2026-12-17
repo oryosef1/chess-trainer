@@ -68,9 +68,14 @@ His threats (Part 3, module 4, `docs/specs/2026-12-18-his-threats.md`): "what do
 
 `threatOf`/`quietOf`/`spotKey` live in `js/core.js` (a threat is the top line of the null-move search, with four rules); `js/threat.js` is pure: the
 searched plies, the one owner of a moment (`ownerOf`: drill D, His threats for a missed threat, drill A, Missed positions, His threats), the items, the
-coach's facts, the day cap (`thrQueue`) and the move of the old "Find his reply" items (`refMoves`, once, `S.meta.refMig`). A game's searches are
+coach's facts, the day cap (`thrQueue`) and the move of the old "Find his reply" items (`refMoves`, once, `S.meta.refMig`, only after drill D's file is loaded; what moved, stayed or
+was dropped with a deleted game is in `S.meta.refMigLog`). A game's searches are
 `g.thr = { v, k, p: { ply: { nm, r } }, done }`: the seeds carry them; other games get them from background searches (`thrCatchUp`, after the first
 screen; on `?dev` only with `?thr` or from the e2e). Deck kind `thr` (`thr-<gameId>-<ply>`), drill rating `S.meta.thrDrill`, habit log `S.meta.thrLog`.
+Two regimes in the stats: a missed threat counts under "ignored" (`spotKey`) only where `g.thr` has searched that moment; games without a
+threat search count by their old kind, so the weak spots, the villains and the roast's fix shift as the catch-up pass fills games (each pass bumps
+`S.thrVer`; those screens read `S.cls` afresh). A stored game whose classification is older than `CLSV` (and a stored copy that took the seed's
+searches) is classified again one game per idle slice after the first screen (`clsLater`); until then it shows what it had, and is stored as stale.
 Sentences in `js/thrtext.js`, Hebrew in `js/i18n-he-thr.js`. E2E: `CT_E2E=threats npm run e2e` (with `CT_BACKUP`; the engine is stubbed through
 `window.__ct.thrEngine`).
 

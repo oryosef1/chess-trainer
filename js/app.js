@@ -43,7 +43,7 @@ import { T as ST, swapSteps, swapExplain } from './swaptext.js';
 import { servedByDrill, convId, punishItem, punishPool, controlCandidates, controlItem, convItemAt, idGame, acceptedOf, judgeMove, recordOk, legalCount, convNumbers, convRating, pickConv, looseFree, looseOf, holdFloor, holdStep, HOLD_MOVES, capturesOfMoved } from './conv.js';
 import { T as CT } from './convtext.js';
 import { convLessonSteps } from './convlesson.js';
-import { threatPlies, threatAt, thrItemAt, thrPool, thrPick, thrId, thrFacts, parryKind, ownerOf, thrQueue, refMoves, needsReal, THR_V } from './threat.js';
+import { threatAt, thrItemAt, thrPool, thrPick, thrId, thrFacts, parryKind, ownerOf, thrQueue, refMoves, thrSearchGame, THR_V } from './threat.js';
 import { T as TT } from './thrtext.js';
 
 // Whose games these are: the Chess.com username, kept in the saved data. The owner's own games ship with the app.
@@ -116,7 +116,7 @@ const GC = Object.fromEntries(['tactics', 'calc', 'mine', 'endgames', 'lessons',
 const ic = (name, color = 'var(--soft)', cls = '') => `<span class="ic ${cls}" style="--c:${color}" aria-hidden="true"><svg viewBox="0 0 24 24">${ICONS[name] || ''}</svg></span>`;
 
 /* ---------------- state ---------------- */
-const S = { games: [], queue: [], byId: {}, byRid: {}, cls: {}, labels: {}, labm: {}, openings: null, reviews: {}, deck: {}, cards: {}, meta: {}, imported: new Set(), seedCount: 0,
+const S = { games: [], queue: [], byId: {}, byRid: {}, cls: {}, clsStale: new Set(), labels: {}, labm: {}, openings: null, reviews: {}, deck: {}, cards: {}, meta: {}, imported: new Set(), seedCount: 0,
   roast: { sync: false, popped: false }, // the weekly roast: has the first sync of this session finished, was the pop-up shown
   sync: { running: null, cur: null, pct: 0, line: null, err: null, errAt: 0, ready: null, fetching: false, fetchErr: null, skip: new Map() } };
 
@@ -211,7 +211,7 @@ async function loadSeed() {
   const seed = await (await fetch(SEEDS[USER])).json();
   S.seedCount = seed.length;
   const fresh = new Set(seedFresh(seed, S.games)); // the same game already stored under another id (a pasted one) is not added twice
-  const idx = keyIndex(S.games);
+  const idx = keyIndex(S.games), later = [];
   for (const g of seed) {
     const have = S.byId[g.id] || (fresh.has(g) ? null : findSame(idx, g)); // by id, or the same game stored under another id
     if (!have && !fresh.has(g)) continue;
@@ -219,15 +219,16 @@ async function loadSeed() {
       if (have.id === g.id) S.imported.delete(g.id);
       // a stored copy from before the deeper check takes the seed's deeper analysis; one without the seed's threat searches takes them (they depend
       // only on the positions, so a copy whose ev was replaced keeps them too)
-      let changed = false;
-      if (g.deep && !have.deep) { have.ev = g.ev; have.deep = g.deep; changed = true; }
-      if (g.thr && g.thr.p) { const P = (have.thr ||= { v: THR_V, p: {} }).p; for (const [k, v] of Object.entries(g.thr.p)) if (!P[k]) { P[k] = v; changed = true; } }
-      if (changed) { S.cls[have.id] = classifyGame(have); setLabels(have); store.put('games', have.id, gameDoc(have)).catch(() => {}); }
+      let took = false;
+      if (g.thr && g.thr.p) { const P = (have.thr ||= { v: THR_V, p: {} }).p; for (const [k, v] of Object.entries(g.thr.p)) if (!P[k]) { P[k] = v; took = true; } }
+      if (g.deep && !have.deep) { have.ev = g.ev; have.deep = g.deep; S.cls[have.id] = classifyGame(have); setLabels(have); store.put('games', have.id, gameDoc(have)).catch(() => {}); }
+      else if (took) later.push(have); // classified again (and stored) in idle slices after the first screen
       continue;
     }
     addGame(g, g.clsv === CLSV ? g.cls : undefined);
   }
   S.games.sort((a, b) => b.end - a.end);
+  clsLater(later);
 }
 // ---- web version: Google sign-in ----
 import * as fbmod from './fb.js';
@@ -285,7 +286,7 @@ async function loadBackupMemory(data) {
   if (SEEDS[USER] && !S.seedCount) await loadSeed();
   S.games.sort((a, b) => b.end - a.end);
   if (!SEEDS[USER]) S.seedCount = 0;
-  pruneDeck(); refMig();
+  pruneDeck(); await ensureConvOk(); refMig(); // (the owner rule needs drill D's file)
   syncKick(); // (only with ?sync)
   window.__backupLoaded = { games: all.games.length, deck: all.deck.length, reviews: all.reviews.length, at: Date.now() }; // for the e2e tests
 }
@@ -324,16 +325,17 @@ async function loadSaved() {
     S.meta = all.meta || {};
     const sp0 = splitSaved(all.games, { queue: S.queue, cur: S.sync.cur, byId: S.byId }); // a game still being analysed waits in the queue, never in the games list
     S.queue = sp0.queue;
-    const relabel = []; // games stored before the labels: they get them after the first screen, a few at a time (see relabelLater)
+    const relabel = [], reclass = []; // games stored before the labels: they get them after the first screen, a few at a time (see relabelLater); reclass: the same for an older classification
     const keys0 = keyIndex(S.games);
     for (const g of sp0.finished) {
       if (S.byId[g.id] || findSame(keys0, g)) continue; // the same game stored twice under two ids shows once
       addKey(keys0, g);
-      const fresh = g.clsv === CLSV ? g.cls : null, needLab = g.labv !== LABV;
-      addGame(g, fresh || undefined, { lazy: needLab }); S.imported.add(g.id);
-      if (needLab) relabel.push(g); else if (!fresh) store.put('games', g.id, gameDoc(g)).catch(() => {}); // keep the result for next time
+      const fresh = g.clsv === CLSV ? g.cls : null, needLab = g.labv !== LABV, stale = !fresh && g.cls && Array.isArray(g.cls.events) ? g.cls : null;
+      addGame(g, fresh || stale || undefined, { lazy: needLab }); S.imported.add(g.id);
+      if (stale) reclass.push(g); // an older classification: shown until it is classified again, after the first screen (clsLater)
+      if (needLab) relabel.push(g); else if (!fresh && !stale) store.put('games', g.id, gameDoc(g)).catch(() => {}); // keep the result for next time
     }
-    relabelLater(relabel);
+    relabelLater(relabel); clsLater(reclass);
     for (const r of all.reviews) S.reviews[r.id] = r;
     { const sp = store.splitCards(all.deck); S.deck = {}; for (const d of sp.deck) S.deck[d.id] = d; S.cards = sp.cards; } // the card documents are kept out of the deck
     S.games.sort((a, b) => b.end - a.end);
@@ -416,7 +418,16 @@ function relabelLater(list) {
   }, { onDone: () => { if (list.length && ['today', 'games', 'me', 'progress'].includes(location.hash.slice(1) || 'today')) routeIdle(); } });
 }
 // The stored document of a game: the game, its classification and its label counts.
-const gameDoc = g => ({ ...g, cls: S.cls[g.id], clsv: CLSV, lab: S.labels[g.id], labv: LABV, ...(labmOk(g) ? { labm: S.labm[g.id].c } : {}) });
+const gameDoc = g => ({ ...g, cls: S.cls[g.id], clsv: S.clsStale.has(g.id) ? 0 : CLSV, lab: S.labels[g.id], labv: LABV, ...(labmOk(g) ? { labm: S.labm[g.id].c } : {}) }); // (a classification waiting for clsLater is stored as stale)
+// Games whose classification is older than CLSV, or that just took the seed's threat searches: classified again one game per idle slice after the
+// first screen (about 17 ms a game on a computer, 70 ms at a quarter of the speed), and stored. Until then they show what they had. Then the pools
+// (S.thrVer) and the list screens are drawn again.
+function clsLater(list) {
+  if (!list.length) return;
+  for (const g of list) S.clsStale.add(g.id);
+  relabelInChunks(list, g => { S.clsStale.delete(g.id); if (S.byId[g.id] !== g) return; S.cls[g.id] = classifyGame(g); store.put('games', g.id, gameDoc(g)).catch(() => {}); },
+    { size: 1, onDone: () => { S.thrVer = (S.thrVer || 0) + 1; if (['today', 'games', 'me', 'progress'].includes(location.hash.slice(1) || 'today')) routeIdle(); } });
+}
 // The one blunder number (Blunder plus Miss with a loss of 20 or more) for the games list, the week, the streak, the XP and the import message.
 const nBl = g => (S.labels[g.id] || {}).blunders || 0;
 // The book (his active trees and data/openings.json), for the labels in the review.
@@ -4873,25 +4884,13 @@ function thrCourse(L) {
   return { ...L, steps };
 }
 /* the searches of g.thr for games that are not seed games (his new games, the backup-only ones): background searches, idle slices */
-const thrLines = r => (r && Array.isArray(r.l) ? r.l.filter(l => l && l.pv && l.pv.length).map(l => ({ t: l.t, v: l.v, pv: l.pv.slice(0, 6) })) : null);
-// one game: the null-move position of every moment threatPlies lists (MultiPV 3), then the real position where step 2 may need it.
-// Then it is classified again and stored (thr goes through gameDoc). -> true when something was searched
+// one game (js/threat.js thrSearchGame): MultiPV 3 background searches, the null-move positions at the recheck budget, the real ones at the deep
+// budget. Then it is classified again and stored (thr goes through gameDoc), and the pools and stats see it (S.thrVer). -> true when something was searched
 async function thrSearch(g) {
   if (!g || !g.ev || g.pending || !S.cls[g.id]) return false;
-  const T = (g.thr ||= { v: THR_V, p: {} }), fens = fensOf(g); T.p ||= {};
-  if (!Array.isArray(T.k)) T.k = threatPlies(g, S.cls[g.id].events);
-  let changed = false, ok = true;
-  for (const ply of T.k) {
-    const nm = nullMoveFen(fens[ply]); if (!nm) continue;
-    const P = (T.p[ply] ||= {});
-    if (!Array.isArray(P.nm)) { const L = thrLines(await thrEngine(nm, { nodes: engine.budget('recheck'), multipv: 3, bg: true }).catch(() => null)); if (!L) { ok = false; break; } P.nm = L; changed = true; }
-    if (!Array.isArray(P.r) && needsReal(g, ply, S.cls[g.id].events.find(e => e.ply === ply), P.nm)) {
-      const L = thrLines(await thrEngine(fens[ply], { nodes: engine.budget('deep'), multipv: 3, bg: true }).catch(() => null)); if (!L) { ok = false; break; } P.r = L; changed = true;
-    }
-  }
-  if (ok) T.done = 1;
-  if (changed || ok) { S.cls[g.id] = classifyGame(g); S.thrVer = (S.thrVer || 0) + 1; store.put('games', g.id, gameDoc(g)).catch(() => {}); }
-  return changed;
+  const r = await thrSearchGame(g, S.cls[g.id].events, (fen, o) => thrEngine(fen, { nodes: engine.budget(o.kind === 'r' ? 'deep' : 'recheck'), multipv: o.multipv, bg: true }));
+  if (r.changed || r.done) { S.clsStale.delete(g.id); S.cls[g.id] = classifyGame(g); S.thrVer = (S.thrVer || 0) + 1; store.put('games', g.id, gameDoc(g)).catch(() => {}); }
+  return r.changed;
 }
 // the catch-up pass: the last 40 stored games whose searches are not complete, one game per idle slice (after the first screen)
 let thrBusy = null;
@@ -4906,15 +4905,20 @@ function thrCatchUp() {
     finally { thrBusy = null; }
   })();
 }
-// once: "Find his reply" leaves the plan; each of its deck items moves to the owner of its moment with its schedule (js/threat.js refMoves)
+// once: "Find his reply" leaves the plan; each of its deck items moves to the owner of its moment with its schedule (js/threat.js refMoves).
+// Only once drill D's file is loaded (ensureConvOk): the owner rule asks what drill D serves, and without the file every punish moment looks served.
+// What happened to each item is kept in S.meta.refMigLog (moved, kept, dropped).
 function refMig() {
-  if (S.loadError || S.meta.refMig) return;
+  if (S.loadError || S.meta.refMig || !CONV_OK) return;
   if (!S.meta.thrStart) S.meta.thrStart = localDate(); // the Measure's start (the merge)
-  for (const { from, to } of refMoves(Object.values(S.deck), id => S.byId[id], g => (S.cls[g.id] || {}).events || [], deckHas, { punServes })) {
-    delete S.deck[from.id]; store.remove('deck', from.id).catch(() => {});
-    if (to) { S.deck[to.id] = to; store.put('deck', to.id, to).catch(() => {}); }
+  const log = { moved: [], kept: [], dropped: [] };
+  for (const x of refMoves(Object.values(S.deck), id => S.byId[id], g => (S.cls[g.id] || {}).events || [], deckHas, { punServes })) {
+    if (x.act === 'keep') { log.kept.push(x.from.id); continue; }
+    delete S.deck[x.from.id]; store.remove('deck', x.from.id).catch(() => {});
+    if (x.act === 'move') { S.deck[x.to.id] = x.to; store.put('deck', x.to.id, x.to).catch(() => {}); log.moved.push(`${x.from.id} -> ${x.to.id}`); }
+    else log.dropped.push(x.from.id);
   }
-  S.meta.refMig = localDate(); saveMeta();
+  S.meta.refMig = localDate(); S.meta.refMigLog = log; saveMeta();
 }
 
 // once: the drill A items whose event is now a miscount or a trade are retired (drill C teaches them); no progress is copied

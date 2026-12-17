@@ -62,8 +62,21 @@ export async function threats({ url, browser }) {
         const after = await page.evaluate(async id => { const d = await __ct.peekSaved('games', id); return { thr: !!(d && d.thr && d.thr.p && d.thr.p[52]), cls: d && d.cls && (d.cls.events.find(e => e.ply === 52) || {}).thr }; }, s8.id);
         check(after.thr && after.cls === 'missed', tag(`the stored document keeps thr and the events their thr fields: ${JSON.stringify(after)}`));
         // a copy that lost thr gets the seed's back (loadSeed), and is classified again
-        const back = await page.evaluate(async id => { const { S } = __ct, g = S.byId[id]; delete g.thr; S.cls[id] = (await import('/js/core.js')).classifyGame(g); await __ct.loadSeed(); return { thr: !!(g.thr && g.thr.p[52]), ev: (S.cls[id].events.find(e => e.ply === 52) || {}).thr }; }, s8.id);
-        check(back.thr && back.ev === 'missed', tag(`loadSeed copies the seed's thr into a stored copy that lacks it: ${JSON.stringify(back)}`));
+        const back = await page.evaluate(async id => { const { S } = __ct, g = S.byId[id]; delete g.thr; S.cls[id] = (await import('/js/core.js')).classifyGame(g); await __ct.loadSeed(); return { thr: !!(g.thr && g.thr.p[52]) }; }, s8.id);
+        // the copy is classified again in an idle slice after the first screen (clsLater), then stored
+        const backEv = await waitFor(page, id => (__ct.S.cls[id].events.find(e => e.ply === 52) || {}).thr === 'missed', 20000, s8.id);
+        check(back.thr && backEv, tag(`loadSeed copies the seed's thr into a stored copy that lacks it, and it is classified again: ${JSON.stringify(back)}`));
+        // the stats follow a game's threat searches (S.thrVer): without g.thr its missed threat counts by its old kind, with it under ignored
+        const st = await page.evaluate(async id => {
+          const { S } = __ct, { classifyGame } = await import('/js/core.js'), { roastWeek, weekOf } = await import('/js/roast.js'), g = S.byId[id], wk = weekOf(g.end * 1000).key;
+          const read = () => { const v = __ct.villainStats(), r = roastWeek(S.games, S.cls, S.labels, { weekKey: wk, trend: false }), f = r && r.cards.find(c => c.id === 'fix');
+            return { ign: v.find(x => x.k === 'ignored').total, tac: v.find(x => x.k === 'tactic').total, fixIgn: f ? (f.fixes.find(x => x.key === 'ignored') || { n: 0 }).n : 0, fixTac: f ? (f.fixes.find(x => x.key === 'tactic') || { n: 0 }).n : 0 }; };
+          const a = read(), keep = g.thr; delete g.thr; S.cls[id] = classifyGame(g); S.thrVer = (S.thrVer || 0) + 1;
+          const b = read(); g.thr = keep; S.cls[id] = classifyGame(g); S.thrVer++;
+          const c = read(); return { a, b, c };
+        }, s8.id);
+        check(st.b.ign === st.a.ign - 1 && st.b.tac === st.a.tac + 1 && st.c.ign === st.a.ign && st.c.tac === st.a.tac, tag(`villainStats recounts after a threat search: ${JSON.stringify(st)}`));
+        check(st.b.fixIgn === st.a.fixIgn - 1 && st.b.fixTac === st.a.fixTac + 1, tag(`the roast's fix recounts after a threat search: ${JSON.stringify(st)}`));
         // the catch-up pass: a backup game without thr gets every moment of threatPlies searched (engine stubbed)
         const cu = await page.evaluate(async () => {
           const { S } = __ct, g = S.games.slice(0, 40).find(x => !x.thr && x.ev && x.ev.length && S.imported.has(x.id));

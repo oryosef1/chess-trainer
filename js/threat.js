@@ -44,6 +44,27 @@ export function thrMissing(g, events, plies = threatPlies(g, events)) {
   return plies.filter(i => !P[i] || !Array.isArray(P[i].nm));
 }
 
+// The searches of one game (the app's catch-up pass): the null-move position of every moment threatPlies lists (g.thr.k), then the real position
+// where step 2 may need it. search(fen, { kind: 'nm' | 'r', multipv: 3 }) -> { l: lines } (or a promise of it). A position with no legal move,
+// or a search that answers no line, is recorded with no lines: it never blocks the game. A search that fails (null, or it throws) ends the pass
+// with done false (the next pass goes on from there). Lines are kept to 6 plies. -> { changed, done }
+export async function thrSearchGame(g, events, search) {
+  const T = (g.thr ||= { v: THR_V, p: {} }), fens = fensOf(g); T.p ||= {};
+  if (!Array.isArray(T.k)) T.k = threatPlies(g, events);
+  const lines = r => (r && Array.isArray(r.l) ? r.l.filter(l => l && l.pv && l.pv.length).map(l => ({ t: l.t, v: l.v, pv: l.pv.slice(0, 6) })) : null);
+  const ask = async (fen, kind) => { try { return lines(await search(fen, { kind, multipv: 3 })); } catch (e) { return null; } };
+  const over = f => { try { return new Chess(f).isGameOver(); } catch (e) { return true; } };
+  let changed = false;
+  for (const ply of T.k) {
+    const nm = nullMoveFen(fens[ply]); if (!nm) continue;
+    const P = (T.p[ply] ||= {});
+    if (!Array.isArray(P.nm)) { const L = over(nm) ? [] : await ask(nm, 'nm'); if (!L) return { changed, done: false }; P.nm = L; changed = true; }
+    if (!Array.isArray(P.r) && needsReal(g, ply, (events || []).find(e => e.ply === ply), P.nm)) { const L = await ask(fens[ply], 'r'); if (!L) return { changed, done: false }; P.r = L; changed = true; }
+  }
+  T.done = 1;
+  return { changed, done: true };
+}
+
 /* ---------- the threat of a moment ---------- */
 // The win chance of his own (Or's) side before his move at `ply`, from the stored quick line.
 const wbAt = (g, ply) => (g.ev && g.ev[ply] && g.ev[ply].l && g.ev[ply].l.length ? winFor(g.ev[ply].l[0], g.color) : null);
@@ -254,18 +275,21 @@ export function thrQueue({ due = 0, poolNew = 0, doneToday = 0, newToday = 0 }) 
   return { due: d, new: Math.max(0, Math.min(THR_NEW - newToday, room - d, poolNew)) };
 }
 // "Find his reply" leaves the plan (S.meta.refMig): each `ref` item moves to the owner of its moment by rules 2 to 5 of ownerOf, with its step, due,
-// reps and lapses; a moment with no game or no event is dropped, and so is one whose new id is already in the deck (that item keeps its own schedule).
-// deck: the deck items; gameOf(id) -> g; eventsOf(g) -> events. -> [{ from: ref item, to: new item | null }]
+// reps and lapses. Nothing is lost: an item whose game is gone is dropped (nothing can ask it again); one whose event is missing (a newer
+// classification no longer makes it) or whose new id is already in the deck is kept as it is (the Train row "Find his reply" still asks it).
+// deck: the deck items; gameOf(id) -> g; eventsOf(g) -> events. -> [{ from: ref item, act: 'move' | 'keep' | 'drop', to: new item (move), why }]
 export function refMoves(deck, gameOf, eventsOf, deckHas = () => false, opts = {}) {
   const out = [];
   for (const d of deck) {
     if (d.kind !== 'ref') continue;
-    const g = gameOf(d.gameId), e = g && (eventsOf(g) || []).find(x => x.ply === d.ply);
-    if (!g || !e) { out.push({ from: d, to: null }); continue; }
+    const g = gameOf(d.gameId);
+    if (!g) { out.push({ from: d, act: 'drop', why: 'no game' }); continue; }
+    const e = (eventsOf(g) || []).find(x => x.ply === d.ply);
+    if (!e) { out.push({ from: d, act: 'keep', why: 'no event' }); continue; }
     const k = ownerOf(g, e, deckHas, { ...opts, rule1: false }), id = DECK_IDS[k](g.id, d.ply);
-    if (deckHas(id)) { out.push({ from: d, to: null }); continue; }
+    if (deckHas(id)) { out.push({ from: d, act: 'keep', why: 'in the deck: ' + id }); continue; }
     const to = { id, kind: k, gameId: g.id, ply: d.ply, due: d.due, step: d.step, reps: d.reps || 0, lapses: d.lapses || 0, ...(d.last ? { last: d.last } : {}) };
-    out.push({ from: d, to });
+    out.push({ from: d, act: 'move', to });
   }
   return out;
 }

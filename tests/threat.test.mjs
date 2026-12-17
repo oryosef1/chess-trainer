@@ -6,7 +6,7 @@ import { existsSync, readFileSync } from 'node:fs';
 import { Chess } from '../lib/chess.js';
 import { classifyGame, CLSV, threatOf, quietOf, spotKey, winFor, fensOf, captureNet } from '../js/core.js';
 import { blunderItem } from '../js/bc.js';
-import { threatPlies, ownerOf, thrItem, thrItemAt, thrPool, thrPick, thrId, parryKind, lastMoveRole, thrQueue, refMoves, tierOf, threatAt, step2Of, temptOf } from '../js/threat.js';
+import { threatPlies, ownerOf, thrItem, thrItemAt, thrPool, thrPick, thrId, parryKind, lastMoveRole, thrQueue, refMoves, tierOf, threatAt, step2Of, temptOf, thrSearchGame } from '../js/threat.js';
 import { FIX_KEY } from '../js/roast.js';
 import { plan } from '../js/plan.js';
 
@@ -219,12 +219,30 @@ test('6. refMig moves a ref item to its owner with its step and due', () => {
   const g = bl.g, e = bl.e;
   const ref = { id: `r-${g.id}-${e.ply}`, kind: 'ref', gameId: g.id, ply: e.ply, due: '2026-12-20', step: 2, reps: 3, lapses: 1, last: 1765000000000 };
   const lost = { id: 'r-nogame-5', kind: 'ref', gameId: 'nogame', ply: 5, due: '2026-12-20', step: 0, reps: 1, lapses: 0 };
-  const moves = refMoves([ref, lost, { id: 'x', kind: 'bc' }], id => SEED.find(x => x.id === id), x => x.cls.events, () => false, { punServes: () => false });
-  assert.equal(moves.length, 2);
+  const free = [...g.san.keys()].find(p => !g.cls.events.some(x => x.ply === p)); // (a ply with no event: as if a newer classification dropped it)
+  const noEvent = { id: `r-${g.id}-${free}`, kind: 'ref', gameId: g.id, ply: free, due: '2026-12-21', step: 1, reps: 1, lapses: 0 };
+  const moves = refMoves([ref, lost, noEvent, { id: 'x', kind: 'bc' }], id => SEED.find(x => x.id === id), x => x.cls.events, () => false, { punServes: () => false });
+  assert.equal(moves.length, 3);
+  assert.equal(moves[0].act, 'move');
   assert.deepEqual(moves[0].to, { id: `bc-${g.id}-${e.ply}`, kind: 'bc', gameId: g.id, ply: e.ply, due: '2026-12-20', step: 2, reps: 3, lapses: 1, last: 1765000000000 });
-  assert.equal(moves[1].to, null);
-  // an id that is in the deck already keeps its own schedule: the ref item is dropped
-  assert.equal(refMoves([ref], id => SEED.find(x => x.id === id), x => x.cls.events, id => id === `bc-${g.id}-${e.ply}`, { punServes: () => false })[0].to, null);
+  assert.equal(moves[1].act, 'drop');   // its game is gone: nothing can ask it
+  assert.equal(moves[2].act, 'keep');   // no event any more: kept as it is, never lost
+  // an id that is in the deck already keeps its own schedule: the ref item is kept too
+  assert.equal(refMoves([ref], id => SEED.find(x => x.id === id), x => x.cls.events, id => id === `bc-${g.id}-${e.ply}`, { punServes: () => false })[0].act, 'keep');
+});
+test('6. the search of a game never blocks on a position with no line: it is recorded empty and the game is done', async () => {
+  // White to move; after his pass Black has no legal move (stalemate): no search at all, recorded with no lines
+  const stale = { id: 'stale', startFen: 'k7/2Q5/8/8/8/8/8/K7 w - - 0 1', color: 'w', san: ['Kb1'], uci: ['a1b2'], ev: [], thr: { v: 1, k: [0], p: {} } };
+  let calls = 0; const r0 = await thrSearchGame(stale, [], () => { calls++; return { l: [] }; });
+  assert.deepEqual(r0, { changed: true, done: true }); assert.equal(calls, 0); assert.deepEqual(stale.thr.p[0].nm, []); assert.equal(stale.thr.done, 1);
+  // a search that answers no line is recorded empty too; a search that throws ends the pass (not done), and the next pass goes on from there
+  const g = JSON.parse(JSON.stringify(game('79fd2d56'))), k = g.thr.k.slice(0, 3); g.thr = { v: 1, k, p: {} };
+  const ok = { l: [{ t: 'c', v: 0, pv: ['a2a3', 'a7a6', 'b2b3', 'b7b6', 'c2c3', 'c7c6', 'd2d3', 'd7d6'] }] };
+  const r1 = await thrSearchGame(g, g.cls.events, () => { throw new Error('engine gone'); });
+  assert.deepEqual(r1, { changed: false, done: false }); assert.ok(!g.thr.done); assert.equal(Object.values(g.thr.p).filter(p => Array.isArray(p.nm)).length, 0);
+  let n = 0; const r2 = await thrSearchGame(g, g.cls.events, () => (n++ === 1 ? { b: null, l: [] } : ok));
+  assert.equal(r2.done, true); assert.equal(g.thr.done, 1); assert.deepEqual(g.thr.p[k[1]].nm, []); assert.ok(k.every(p => Array.isArray(g.thr.p[p].nm)));
+  assert.ok(g.thr.p[k[0]].nm[0].pv.length <= 6, 'lines are kept to 6 plies');
 });
 test('6. thrItemAt rebuilds a stored item, and thrId names it', () => {
   const g = game('79fd2d56'), it = thrItemAt(g, classifyGame(g).events, 52);
