@@ -6,6 +6,7 @@ import { existsSync, readFileSync } from 'node:fs';
 import { Chess } from '../lib/chess.js';
 import { winW } from '../js/core.js';
 import { labelGame, keyMoments, mistakePlies, reviewState, graphPoints, evShow, priceOfD5, TABLE, LABEL_SYM, LABEL_COLOR, LABELS } from '../js/review.js';
+import * as R from '../js/review.js';
 
 const cp = w => w <= 0 ? -1000 : w >= 100 ? 1000 : Math.round(2 / 0.00368208 * Math.atanh((w - 50) / 50) * 1e6) / 1e6;
 function mk({ san, wps, color = 'w' }) {
@@ -49,6 +50,46 @@ test('reviewed is checked again after a re-label', () => {
   assert.ok(need.length > seen.length, JSON.stringify([seen, need]));
   assert.equal(reviewState(g2, after, { seen }).done, false);
   assert.equal(reviewState(g2, after, { seen: need }).done, true);
+});
+
+// labels made by hand (he is White): { ply, color, label, loss, wb, wa }, wb and wa the mover's chances before and after
+const lab = (ply, label, wb, wa) => ({ ply, color: ply % 2 ? 'b' : 'w', label, loss: Math.max(0, wb - wa), wb, wa });
+const HAND = [
+  lab(0, 'best', 50, 50), lab(1, 'best', 50, 50),
+  lab(2, 'great', 55, 56), lab(3, 'mistake', 44, 30),
+  lab(4, 'miss', 70, 55),      // he had 56 before the slip, 70 before his move: kept (loss 15)
+  lab(5, 'blunder', 45, 10),
+  lab(6, 'blunder', 90, 40),   // loss 50
+  lab(7, 'mistake', 60, 45),
+  lab(8, 'mistake', 55, 35),   // loss 20
+  lab(9, 'mistake', 65, 50),
+  lab(10, 'miss', 50, 38),     // 35 before the slip: not lost (loss 12)
+  lab(11, 'miss', 62, 60),
+  lab(12, 'miss', 40, 26),     // 38 before the slip, 40 before his move: not lost
+  lab(13, 'miss', 74, 62),
+  lab(14, 'miss', 38, 20),     // 26 before the slip (what 12 left him): lost, left out
+  lab(15, 'miss', 80, 70),
+  lab(16, 'miss', 29, 12),     // 29 before his own move: lost, left out
+];
+const lined = (ls, skip = -1) => ({ color: 'w', ev: ls.map((x, i) => ({ l: i === skip ? [] : [{ t: 'c', v: 0, pv: ['a2a3'] }] })) });
+test('a Miss in a game he had already lost (under the lost band before his move or before the slip) is left out', () => {
+  const g = lined(HAND);
+  assert.equal(R.LOST_W, 30);
+  assert.deepEqual(HAND.filter(e => R.lostMiss(e, HAND)).map(e => e.ply), [14, 16]);
+  assert.equal(R.lostMiss(HAND[6], HAND), false, 'only a Miss is ever left out');
+  assert.deepEqual(keyMoments(g, HAND).map(e => e.ply), [2, 4, 6, 8, 10, 12], 'in move order, the Great move kept, the lost Misses gone');
+  assert.deepEqual(mistakePlies(g, HAND), [4, 6, 8, 10, 12]);
+  assert.equal(reviewState(g, HAND, { seen: [4, 6, 8, 10, 12] }).done, true, 'reviewed without the lost Misses');
+});
+test('key moments: the 3 biggest drops first, then the rest in move order; Fix my mistakes retries the 1 or 2 biggest', () => {
+  const g = lined(HAND), o = R.keyOrder(g, HAND);
+  assert.deepEqual(o.top.map(e => e.ply), [6, 8, 4], 'the 3 biggest drops, largest first');
+  assert.deepEqual(o.rest.map(e => e.ply), [2, 10, 12], 'then the rest in move order');
+  assert.deepEqual(R.fixMoments(g, HAND).map(e => e.ply), [6, 8], 'the 2 biggest');
+  assert.deepEqual(R.fixMoments(lined(HAND, 6), HAND).map(e => e.ply), [8, 4], "a position without the engine's line is not retried");
+  const one = HAND.slice(0, 7).map(e => e.ply === 4 ? { ...e, label: 'best' } : e);
+  assert.deepEqual(R.fixMoments(lined(one), one).map(e => e.ply), [6], 'one mistake: one retry');
+  assert.deepEqual(R.fixMoments(lined(HAND.slice(0, 3)), HAND.slice(0, 3)), [], 'none: nothing to retry');
 });
 
 test('the graph has a point for every position, and the eval text says +, M and the result', () => {

@@ -43,4 +43,13 @@ export const HE_REVIEW = {
   'Blunders: ⟦0⟧ (⟦1⟧ blunders and ⟦2⟧ misses that lost ⟦3⟧ or more).': 'טעויות גסות: ⟦0⟧ (⟦1⟧ טעויות גסות ו־⟦2⟧ החמצות שהפסידו ⟦3⟧ או יותר).',
   '⟦0⟧ of ⟦1⟧': '⟦0⟧ מתוך ⟦1⟧',
   '⟦0⟧ again. In your last ⟦1⟧ days you scored ⟦2⟧ in ⟦3⟧ games with ⟦4⟧, and ⟦5⟧ in your other Black games.': '⟦0⟧ שוב. ב־⟦1⟧ הימים האחרונים קיבלת ⟦2⟧ מהנקודות ב־⟦3⟧ משחקים עם ⟦4⟧, ו־⟦5⟧ בשאר המשחקים שלך בשחור.',
+  // Fix my mistakes (a lost game), the folded numbers line, the key moments
+  'Fix my mistakes (⟦0⟧)': 'תקן את הטעויות שלי (⟦0⟧)', 'Mistake ⟦0⟧ of ⟦1⟧': 'טעות ⟦0⟧ מתוך ⟦1⟧',
+  'One try, then the engine shows its move.': 'ניסיון אחד, ואז המנוע מראה את המסע שלו.',
+  'Skip': 'דלג', 'Next mistake': 'הטעות הבאה', 'Go through the game': 'עבור על המשחק',
+  'No blunders': 'בלי טעויות גסות', '⟦0⟧ blunder': 'טעות גסה אחת', '⟦0⟧ blunders': '⟦0⟧ טעויות גסות',
+  '⟦0⟧ mistake': 'טעות אחת', '⟦0⟧ mistakes': '⟦0⟧ טעויות',
+  'The rest, in move order': 'השאר, לפי סדר המסעים',
+  'Not shown: ⟦0⟧ miss in a position that was already lost.': 'לא מוצגת: החמצה אחת בעמדה שכבר הייתה אבודה.',
+  'Not shown: ⟦0⟧ misses in positions that were already lost.': 'לא מוצגות: ⟦0⟧ החמצות בעמדות שכבר היו אבודות.',
 };

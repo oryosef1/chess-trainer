@@ -31,13 +31,22 @@ export const T = {
   of: (k, n) => `${k} of ${n}`,
   price: (p, n, p2) => `1...d5 again. In your last 60 days you scored ${p}% in ${n} games with 1.e4 d5, and ${p2}% in your other Black games.`,
   priceAns: 'Your answer to 1.e4:',
+  // a lost game (UX and learning reviews 2026-12-17): Fix my mistakes retries his biggest moments first, one try each, then the step-through
+  fixMine: n => `Fix my mistakes (${n})`, fixOf: (k, n) => `Mistake ${k} of ${n}`, fixOnce: 'One try, then the engine shows its move.',
+  skip: 'Skip', nextMistake: 'Next mistake', fixGo: 'Go through the game',
+  // the summary's numbers folded into one line; the key moments
+  foldBl: n => n === 0 ? 'No blunders' : n === 1 ? '1 blunder' : `${n} blunders`, foldMi: n => n === 1 ? '1 mistake' : `${n} mistakes`,
+  kmRest: 'The rest, in move order',
+  kmLost: n => n === 1 ? 'Not shown: 1 miss in a position that was already lost.' : `Not shown: ${n} misses in positions that were already lost.`,
 };
 // every sentence the templates can make, for the Hebrew test
 export function allSamples() {
   const out = [];
   for (const l of Object.keys(LABEL_EN)) { out.push(LABEL_EN[l], T.head(l, 'Nf3'), T.head(l, 'exd4'), T.head(l, 'O-O')); }
   for (const k of ['you', 'him', 'accuracy', 'accuracyHelp', 'chesscom', 'graphHint', 'startReview', 'yourMistakes', 'backSummary', 'nextKey', 'noMoreKey', 'showLine', 'retry', 'more', 'stepIntro',
-    'mateLine', 'drawLine', 'brilliantLine', 'greatLine', 'bookLine', 'forcedLine', 'found', 'retryRight', 'retryNot', 'priceAns', 'deepWait']) out.push(T[k]);
+    'mateLine', 'drawLine', 'brilliantLine', 'greatLine', 'bookLine', 'forcedLine', 'found', 'retryRight', 'retryNot', 'priceAns', 'deepWait',
+    'fixOnce', 'skip', 'nextMistake', 'fixGo', 'kmRest']) out.push(T[k]);
   out.push(T.bestWas('Nf3'), T.yourBest('Qxd4'), T.instead('Bb5+'), T.hisFall(62, 31), ...[[1, 1], [1, 2], [2, 1], [2, 2]].map(([b, m]) => T.blSplit(b + m, b, m)), T.retryPrompt('Qh5'), T.of(2, 3), T.price(39, 73, 49));
+  out.push(T.fixMine(3), T.fixOf(1, 2), ...[0, 1, 2].map(T.foldBl), ...[1, 3].map(T.foldMi), ...[1, 4].map(T.kmLost));
   return out;
 }
