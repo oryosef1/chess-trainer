@@ -4219,7 +4219,7 @@ export const WPIECES = [
   "id": "w-tk-nxe4-d5",
   "name": "Two Knights: 4...Nxe4 5.dxe5 d5 6.Qxd5",
   "requires": [
-   "w-tk-d4"
+   "w-tk-nxe4"
   ],
   "moves": "e4 e5 Nf3 Nc6 Bc4 Nf6 d4 Nxe4 dxe5 d5 Qxd5 Qxd5 Bxd5 Nc5 Bxc6+ bxc6 Nc3",
   "from": 9,
@@ -4267,7 +4267,7 @@ export const WPIECES = [
   "id": "w-tk-nxe4-d6",
   "name": "Two Knights: 4...Nxe4 5.dxe5 d6 6.Bxf7+",
   "requires": [
-   "w-tk-d4"
+   "w-tk-nxe4"
   ],
   "moves": "e4 e5 Nf3 Nc6 Bc4 Nf6 d4 Nxe4 dxe5 d6 Bxf7+ Kxf7 Qd5+ Be6 Qxe4 h6 Nc3",
   "from": 9,

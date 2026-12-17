@@ -6,9 +6,10 @@ import * as TB from './tb.js';
 import { labelCounts, labelGame, labelMove, accuracy, makeBook, LABV, OWN_BAD, TABLE, LABEL_SYM, LABEL_COLOR, keyMoments, reviewState, graphPoints, evShow, priceOfD5, openingName, LABELS } from './review.js';
 import { monthUrls, pickNew, gameKey, seedFresh, analyseQuick, due as syncDue, relabelInChunks, splitSaved, exportable, savePendingGame } from './sync.js';
 import { T as RT, LABEL_EN } from './reviewtext.js';
-import { weekOf, weekAt, argOfKey, keyOfArg, weekGames, roastWeek, weekRows, labelsOf, labelsReady, compactLabels, primeLabels, dateText, MIN_GAMES, MOTIF } from './roast.js';
+import { weekOf, weekAt, argOfKey, keyOfArg, weekGames, roastWeek, weekRows, labelsOf, labelsReady, compactLabels, primeLabels, dateText, MIN_GAMES, MOTIF, pickMotif } from './roast.js';
 import { stat as RSTAT } from './roasttext.js';
-import { classifyGame, recheckPlies, fensOf, goodMoves, uciToSan, pvToSan, winFor, resultScore, KINDS, nullMoveFen, PIECE_NAME, pvLoss, pvGain, evalText, attacksFrom, CLSV, wantGame, threefold } from './core.js';
+import { classifyGame, recheckPlies, fensOf, goodMoves, uciToSan, pvToSan, winFor, resultScore, KINDS, nullMoveFen, PIECE_NAME, pvLoss, pvGain, evalText, attacksFrom, CLSV, wantGame, threefold, captureNet, creditOf } from './core.js';
+import { dropLine, dangerOf, winningWords, refuteOk, quizPly, otherLineWith } from './truth.js';
 import { narrate, explain, explainBetter, lessBest } from './explain.js';
 import { PIECES } from './caro.js';
 import { WPIECES, WORDER } from './white.js';
@@ -1058,7 +1059,9 @@ function vGame(rid, plyArg) {
         const all = x.swap ? [x.headline, ...ls] : bestSan && differs && !named ? [RT.bestWas(bestSan), ...ls] : ls;
         d.lines = all.slice(0, 3); d.more = all.slice(3); d.swap = !!x.swap; d.pun = !!x.punD;
         const bcIt = g2 === g ? blunderItem(g, e) : null;
-        if (bcIt) d.bc = T.finds(uciToSan(fens[e.ply + 1], bcIt.answer), bcIt.label) + bcCons(g, bcIt).map(t => ' ' + t).join('');
+        // G11: the explanation above already tells what he wins (from its own line): the blunder check adds only how it finds the reply, never a second amount
+        const told = all.some(l => [].concat(l).some(t => /^In the end he wins|checkmate\.$|^The line .* wins |, and the line .* wins him /.test(t)));
+        if (bcIt) d.bc = [T.finds(uciToSan(fens[e.ply + 1], bcIt.answer), bcIt.label), ...(told ? [] : bcCons(g, bcIt))];
       } else if (bestSan && differs) d.lines = [RT.bestWas(bestSan)];
     } else { // his move: what it allows, and whether he took it
       d.warn = false;
@@ -1081,7 +1084,7 @@ function vGame(rid, plyArg) {
     if (cur === 0) { el.className = 'helpbox rvcoach'; el.innerHTML = `<p>${esc(RT.stepIntro)}</p>`; return; }
     const p = cur - 1, L = LB[p], d = coachData(p), e = evOf();
     el.className = `helpbox rvcoach ${d.warn ? 'warn' : ''}`;
-    el.innerHTML = `<div class="rvhead">${L.label ? lbIcon(L.label) : ''}<b>${esc(d.head)}</b><span class="evn rvevn">${esc(e ? e.text : '')}</span></div>${d.lines.map(rvLine).join('')}${d.more.length ? (moreOpen ? d.more.map(rvLine).join('') : `<p><button type="button" class="alt" id="rv-more">${esc(RT.more)}</button></p>`) : ''}${d.swap ? `<p><button type="button" class="alt" id="swapprac">${esc(ST.practise)}</button></p>` : ''}${d.pun ? `<p><button type="button" class="alt" id="punprac">${esc(CT.practise)}</button></p>` : ''}${d.bc ? `<p class="bcfinds">${esc(d.bc)}</p>` : ''}`;
+    el.innerHTML = `<div class="rvhead">${L.label ? lbIcon(L.label) : ''}<b>${esc(d.head)}</b><span class="evn rvevn">${esc(e ? e.text : '')}</span></div>${d.lines.map(rvLine).join('')}${d.more.length ? (moreOpen ? d.more.map(rvLine).join('') : `<p><button type="button" class="alt" id="rv-more">${esc(RT.more)}</button></p>`) : ''}${d.swap ? `<p><button type="button" class="alt" id="swapprac">${esc(ST.practise)}</button></p>` : ''}${d.pun ? `<p><button type="button" class="alt" id="punprac">${esc(CT.practise)}</button></p>` : ''}${d.bc && d.bc.length ? `<p class="bcfinds">${d.bc.map(t => `<span>${esc(t)}</span>`).join(' ')}</p>` : ''}`;
     if ($('#rv-more')) $('#rv-more').onclick = () => { moreOpen = true; renderCoach(); };
     if ($('#swapprac')) $('#swapprac').onclick = () => { S.gamePly = { rid, ply: cur }; go('swapdrill'); };
     if ($('#punprac')) $('#punprac').onclick = () => { S.gamePly = { rid, ply: cur }; go('pundrill'); };
@@ -1649,7 +1652,7 @@ function playOut({ startFen, color, lastUci = null, title = 'Play it out', onExi
       // explain why it fails, without giving away the better move
       why = x ? lessBest(x, bestSan) : [];
       if (!why.length || (ev && ev.kind === 'missed')) why = ['There is something much stronger here.', 'Before moving, list every check, capture and threat, for you and for him.'];
-      say(`${san} throws away your advantage: you go from ${standWord(w0)} to ${standWord(w1)}. Watch why on the board.`, 'bad');
+      say(`${dropLine(san, w0, w1)} Watch why on the board.`, 'bad');
     } else {
       helped = true;
       why = x ? x.lines : [];
@@ -1657,7 +1660,7 @@ function playOut({ startFen, color, lastUci = null, title = 'Play it out', onExi
     }
     const showPunish = !(tries === 1 && ev && ev.kind === 'missed');
     // show his line up to the point where the material is really lost (it can be 6 or 8 moves deep), not just 4 moves
-    const fullPv = reply.l[0].pv || [], nx = narrate(after, fullPv, color);
+    const fullPv = reply.l[0].pv || [], nx = narrate(after, fullPv, color, 16, creditOf(before, uci));
     const pv = fullPv.slice(0, nx.loss >= 1 && nx.end >= 0 ? Math.min(12, Math.max(4, nx.end + 2)) : 4);
     let betterWhy = [];
     if (tries >= 2) betterWhy = explainBetter({ fenBefore: before, best: mine.l[0].pv[0], betterLine: mine.l[0].pv, betterEval: mine.l[0], me: color, afterBadLine: reply.l[0], punishFirst: pv[0], punishSan: pv[0] ? uciToSan(after, pv[0]) : '', fenAfterBad: after });
@@ -2250,11 +2253,8 @@ function vCaroLine(...parts) {
   const label = n => `${n % 2 === 0 ? (n / 2 + 1) + '.' : (n - 1) / 2 + 1 + '...'}${moves[n]}`;
   const it = pieceItem(P0), st = it ? pieceStats(T, P0) : null;
   // the quiz comes before the first of my own moves with that name (the same move name can come earlier for the other side)
-  const Q = P.quiz; let qk = moves.indexOf(Q.before, P.from);
-  for (let i = qk; i >= 0 && i < moves.length; i = moves.indexOf(Q.before, i + 1)) {
-    const c = new Chess(sanLine(moves.slice(0, i).join(' ')).fen);
-    if (Q.options.every(o => { try { return !!c.move(typeof o === 'object' ? o.san : o); } catch (e) { return false; } })) { qk = i; break; }
-  }
+  const Q = P.quiz; let qk = quizPly(moves, P0.from, T.side === 'w' ? 0 : 1, Q); // the same rule as piece(): my own move, from the line's first new move on (OP-2)
+  if (qk < 0) qk = Math.max(0, moves.indexOf(Q.before));
   const qfen = sanLine(moves.slice(0, qk).join(' ')).fen;
   const wrong = Q.options.filter((o, i) => i !== Q.answer && typeof o === 'object');
   const trap = TRAPS[P.id] || P0.trap;
@@ -2635,6 +2635,14 @@ function piece(P0, mode, done) {
       else if (round !== 'guided') $('#why').innerHTML = '';
       $('#msg').className = 'msg'; k++; await step();
     } else {
+      // the move of another line of yours from this position (the same position by another move order): not a slip (OP-4)
+      let san = null; try { san = new Chess(fenAt(k)).move({ from: uci.slice(0, 2), to: uci.slice(2, 4), promotion: uci[4] || 'q' }).san; } catch (e) { san = null; }
+      const other = san && san !== moves[k] ? otherLineWith(T.P, P0, fenAt(k), san, mine) : null;
+      if (other) {
+        sfx.bad(); await board.set(fenAt(k), false); if (k > 0) board.lastMove(ucis[k - 1]);
+        $('#msg').className = 'msg warn'; $('#msg').innerHTML = `That is your move in <b>${esc(other.name)}</b> too. This line goes on with ${esc(moves[k])}.`;
+        board.enable(T.side); return;
+      }
       sfx.bad(); errors++;
       $('#msg').className = 'msg bad'; $('#msg').textContent = `Not this one. The move is ${moves[k]}.`;
       showWhy(k);
@@ -2722,7 +2730,7 @@ function refuteCandidates() {
   for (const g of S.games) {
     const c = S.cls[g.id]; if (!c || !g.ev || !g.ev.length) continue;
     for (const e of c.events) {
-      if (e.sev !== 'blunder' || !e.visible) continue;
+      if (!refuteOk(e)) continue;
       const a = g.ev[e.ply + 1]; if (!a || !a.l || !a.l.length || !a.b) continue;
       out.push({ id: `r-${g.id}-${e.ply}`, g, e });
     }
@@ -3121,6 +3129,8 @@ const FOCUS_GAMES = 40;
 const fz = () => { const d = daily(); d.fz ||= {}; return d.fz; };
 const fzAdd = (key, n = 1) => { const f = fz(); f[key] = (f[key] || 0) + n; saveMeta(); };
 const MOTIF_THEMES = { fork: ['fork'], discovered: ['discoveredAttack'], mate: ['backRankMate', 'mateIn2', 'kingsideAttack'] };
+// the drill's name for a motif: "Mating attacks" for the mate drill (its first puzzle theme is only back-rank mates)
+const motifName = m => (m === 'mate' ? 'Mating attacks' : PZ.THEME_NAMES[MOTIF_THEMES[m][0]]);
 const MOTIF_WORDS = { fork: 'forks', discovered: 'discovered attacks', mate: 'mating attacks', other: 'tactics' };
 function weakSpots() {
   const gs = S.games.slice(0, FOCUS_GAMES); if (gs.length < 8) return [];
@@ -3146,10 +3156,10 @@ function weakSpots() {
   add('ignored', cnt('ignored'), 'You miss his threats', `${cnt('ignored')} times in your last ${n} games a piece was already attacked and you didn't save it.`,
     { label: 'See his threat first', target: 5, unit: 'positions from your games', start: () => focusMoments('ignored') });
   { const tac = ev.filter(x => x.e.kind === 'tactic'); const m = {}; for (const x of tac) { const k = MOTIF(x.e.tactic); m[k] = (m[k] || 0) + 1; }
-    const top = Object.entries(m).filter(([k]) => k !== 'other').sort((a, b) => b[1] - a[1])[0];
-    const motif = top && top[1] >= 2 ? top[0] : null;
+    const top = pickMotif(m, tac.length); // strictly the most common motif, at least a third of them (not a tie, not 2 of 21)
+    const motif = top ? top[0] : null;
     add('tactic', tac.length, `You walk into ${MOTIF_WORDS[motif || 'other']}`, `${tac.length} times in your last ${n} games he had a tactic against you${motif ? `, ${top[1]} of them ${MOTIF_WORDS[motif]}` : ''}.`,
-      { label: `Puzzles: ${motif ? PZ.THEME_NAMES[MOTIF_THEMES[motif][0]] : 'tactics against you'}`, target: 10, unit: 'puzzles', start: () => drill({ title: motif ? PZ.THEME_NAMES[MOTIF_THEMES[motif][0]] : 'Tactics', themes: motif ? MOTIF_THEMES[motif] : PZ.VILLAIN_THEMES.tactic, n: 10, showTheme: true, focusKey: 'tactic' }) }); }
+      { label: `Puzzles: ${motif ? motifName(motif) : 'tactics against you'}`, target: 10, unit: 'puzzles', start: () => drill({ title: motif ? motifName(motif) : 'Tactics', themes: motif ? MOTIF_THEMES[motif] : PZ.VILLAIN_THEMES.tactic, n: 10, showTheme: true, focusKey: 'tactic' }) }); }
   add('endgame', cnt('endgame'), 'Your endgames go wrong', `${cnt('endgame')} of your mistakes in your last ${n} games came in the endgame.`,
     { label: 'Replay your own endgames', target: 2, unit: 'endgames from your games', start: () => { S.fzEg = true; egMine(egMoments().slice(0, 2), 0, 0); } });
   add('slip', cnt('slip'), 'You let won games slip', `${cnt('slip')} times in your last ${n} games a winning position slipped away.`,
@@ -4677,7 +4687,7 @@ function swapPlayout(it, F, { onNext }) {
   board.enable(me);
   let busy = false;
   const finish = async (lines = []) => {
-    board.disable(); const ok = playoutRight(st), rows = [ST.end(st.total), ST.best(F.bestStart.net), ...lines];
+    board.disable(); const ok = playoutRight(st), rows = [ST.end(st.total), ST.best(st.best), ...lines];
     ok ? sfx.good() : sfx.bad(); $('#msg').className = 'msg ' + (ok ? 'ok' : 'bad'); $('#msg').textContent = ok ? ST.playRight : ST.playWrong;
     $('#why').innerHTML = `<div class="helpbox ${ok ? '' : 'warn'}">${rows.map(t => `<p>${esc(t)}</p>`).join('')}</div>`;
     $('#act').innerHTML = `<button type="button" id="nx">${esc(ST.next)}</button>`; $('#nx').onclick = onNext; showBelowBoard($('#msg'));
@@ -5187,7 +5197,7 @@ function vAnalysis() {
         const t = r.l[0].pv[0], gain = winFor(r.l[0], mover) - winFor(after.l[0], mover);
         let tm = null; try { tm = new Chess(nf).move({ from: t.slice(0, 2), to: t.slice(2, 4), promotion: t[4] || 'q' }); } catch (e) { /* none */ }
         if (tm && gain >= 12 && sidA === SID && line[k] === h) {
-          h.coach = build(`<p class="note">Threat: ${who + ' now threatens'} ${esc(tm.san)}${tm.captured ? `, winning the ${PIECE_NAME[tm.captured]} on ${tm.to}` : r.l[0].t === 'm' ? ', with mate coming' : ''}.</p>`);
+          h.coach = build(`<p class="note">Threat: ${who + ' now threatens'} ${esc(tm.san)}${tm.captured ? winningWords(nf, t) : r.l[0].t === 'm' ? ', with mate coming' : ''}.</p>`);
           if (k === cur) $('#coach').innerHTML = h.coach;
         }
       } catch (e) { /* skip */ }
@@ -5395,7 +5405,7 @@ function coachGame({ color, mode, routine = false, clock = null, resume = null }
       const mateThreat = r.l[0].t === 'm' && winFor(r.l[0], color) < 50;
       if (mv && winFor(mine.l[0], color) - winFor(r.l[0], color) >= 12) {
         if (mateThreat) threat = { uci: u, san: mv.san, sq: kingSq(), mate: true };
-        else if (mv.captured) threat = { uci: u, san: mv.san, sq: mv.to, piece: mv.captured };
+        else if (mv.captured && captureNet(nf, u) >= 1) threat = { uci: u, san: mv.san, sq: mv.to, piece: mv.captured }; // only a capture that really wins (a trade is no threat)
         else return; // a quiet threat: too vague for a tap question, so skip it
       }
     }
@@ -5441,19 +5451,9 @@ function coachGame({ color, mode, routine = false, clock = null, resume = null }
       const r = await replyP; if (gone()) return;
       let danger = null, line = null, dangerLine = null;
       if (r && r.l.length) {
-        const top = r.l[0]; line = top;
-        const c = new Chess(after);
-        if (top.t === 'm' && winFor(top, color) < 50) { for (const row of c.board()) for (const p of row) if (p && p.type === 'k' && p.color === color) danger = p.square; }
-        else if (pvLoss(after, top.pv, color).loss >= 1) {
-          // his capture within his first two moves of the line, of a piece of yours that stands there NOW (not one that moves there later
-          // in the line: "your pawn on a5" when the pawn is still on a6 made no sense)
-          const sans = [];
-          for (const u of top.pv.slice(0, 3)) {
-            let m; try { m = c.move({ from: u.slice(0, 2), to: u.slice(2, 4), promotion: u[4] || 'q' }); } catch (e) { break; }
-            sans.push(m.san);
-            if (m.color !== color && m.captured) { const p = pieceOn(after, m.to); if (p && p.color === color) { danger = m.to; dangerLine = sans.slice(); } break; }
-          }
-        }
+        line = r.l[0];
+        const dg = dangerOf(after, line, color); // a piece is named only when his capture really wins it (the retake counted)
+        if (dg) { danger = dg.sq; dangerLine = dg.line; }
       }
       checks++;
       const right = danger ? sq === danger : sq === null;
@@ -5532,7 +5532,7 @@ function coachGame({ color, mode, routine = false, clock = null, resume = null }
       if (!why.length) why = blunder ? ['There is something much stronger here. Look at every check, capture and threat, for both sides.']
         : [`After ${san}, his best answer is ${uciToSan(after, reply.l[0].pv[0])}, and your position gets worse: ${evalWords(reply.l[0])}.`, 'Think about your worst piece, his weak squares, and what your pawns want to do.'];
       prompt(blunder ? 'Blunder: one retry' : 'Mistake: one retry');
-      say(`${san} throws away your advantage: you go from ${standWord(w0)} to ${standWord(w1)}.`, 'bad');
+      say(dropLine(san, w0, w1), 'bad');
       $('#exp').innerHTML = `<div class="helpbox warn"><p><b>Why ${esc(san)} doesn't work</b></p>${why.map(l => `<p>${esc(l)}</p>`).join('')}<div id="demoBad"></div></div>`;
       $('#gact').innerHTML = '<button type="button" class="alt" id="keepit">Keep my move</button><button type="button" id="retry">Try again</button>';
       boardDemo($('#demoBad'), { start: after, moves: (reply.l[0].pv || []).slice(0, 4), me: color, firstLast: uci })(0);
@@ -6123,7 +6123,7 @@ const fixFacts = f => [f.key === 'tactic' ? RSTAT(f.n === 1 ? 'f.tacN1' : 'f.tac
   ...(f.types || []).map(t => RSTAT(t.k, { a: t.n, k: t.piece })), RSTAT('f.fixD', { a: f.drop })].map(t => `<span>${esc(t)}</span>`).join('<span class="rdot" aria-hidden="true"> · </span>');
 // the drill of a tactic fix: the week's own top motif (2 or more cases), else tactics in general
 function tacticSpot(f) {
-  const m = f.motif, name = m ? PZ.THEME_NAMES[MOTIF_THEMES[m][0]] : null;
+  const m = f.motif, name = m ? motifName(m) : null;
   return { key: 'tactic', title: `You walk into ${MOTIF_WORDS[m || 'other']}`, task: { label: `Puzzles: ${name || 'tactics against you'}`,
     start: () => drill({ title: name || 'Tactics', themes: m ? MOTIF_THEMES[m] : PZ.VILLAIN_THEMES.tactic, n: 10, showTheme: true, focusKey: 'tactic' }) } };
 }

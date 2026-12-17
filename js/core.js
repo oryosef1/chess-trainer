@@ -1,9 +1,9 @@
 // Pure chess logic shared by the app and the build scripts (no DOM).
 import { Chess } from '../lib/chess.js';
-import { seeGainSwap } from './see.js';
+import { seeGainSwap, swapOf } from './see.js';
 
 // The version of classifyGame's output: stored results with another version are classified again. 2: kinds miscount and trade.
-export const CLSV = 3; // 3: "back-rank mate" only for a rook or queen mating along the king's first rank (2026-12-17)
+export const CLSV = 4; // 3: "back-rank mate" only for a rook or queen mating along the king's first rank (2026-12-17); 4: no event when he played the engine's move, "hung" only when his capture really wins (T1, T5)
 
 export const VAL = { p: 1, n: 3, b: 3, r: 5, q: 9, k: 0 };
 export const PIECE_NAME = { p: 'pawn', n: 'knight', b: 'bishop', r: 'rook', q: 'queen', k: 'king' };
@@ -78,8 +78,9 @@ function moveFromUci(chess, u) {
 
 // Material I lose along a PV (positive = I lose), settled at the end of the window, counted after my
 // replies. `at` is the first ply from which the loss stays at 2 or more.
-export function pvLoss(fen, pv, me, plies = 6) {
-  const c = new Chess(fen); const start = balance(c, me);
+// `credit`: the value of the piece my own move just took (the position `fen` is after that move), so a capture and its retake are not counted as a plain loss.
+export function pvLoss(fen, pv, me, plies = 6, credit = 0) {
+  const c = new Chess(fen); const start = balance(c, me) - credit;
   const cps = []; const n = Math.min(plies, pv.length); let played = 0;
   for (let i = 0; i < n; i++) {
     if (!moveFromUci(c, pv[i])) break;
@@ -91,6 +92,10 @@ export function pvLoss(fen, pv, me, plies = 6) {
   let at = -1;
   if (final >= 2) { at = cps[cps.length - 1].i; for (let j = cps.length - 1; j >= 0 && cps[j].d >= 2; j--) at = cps[j].i; }
   return { loss: Math.max(0, final), at };
+}
+// The value of the piece taken by `uci` in `fenBefore` (0 when it takes nothing): the `credit` of pvLoss for the position after it.
+export function creditOf(fenBefore, uci) {
+  try { const m = moveFromUci(new Chess(fenBefore), uci); return m && m.captured ? VAL[m.captured] : 0; } catch (e) { return 0; }
 }
 // Material for `me` after the first `plies` moves of `pv` (from `fen`) minus before, signed and not clamped (pvLoss clamps at 0).
 export function pvNet(fen, pv, me, plies = 7) {
@@ -123,6 +128,20 @@ export function nullMoveFen(fen) {
   try { const c = new Chess(f); return c.inCheck() ? null : f; } catch (e) { return null; }
 }
 
+// What the capture `uci` nets for the side that makes it, once the retake is counted (the swap on that square, played with legal moves).
+// A capture that gives check cannot be swapped (swapOf is null): then its retake is looked for by hand.
+export function captureNet(fen, uci) {
+  let s = null; try { s = swapOf(fen, uci); } catch (e) { s = null; }
+  if (s) return s.net;
+  try {
+    const c = new Chess(fen), m = moveFromUci(c, uci); if (!m || !m.captured) return 0;
+    const got = VAL[m.captured];
+    const back = c.moves({ verbose: true }).filter(x => x.captured && x.to === m.to);
+    return back.length ? got - VAL[m.piece] : got;
+  } catch (e) { return 0; }
+}
+// Does his capture `uci` win at least two points on its square once the retake is counted?
+export const replyWins = (fen, uci) => captureNet(fen, uci) >= 2;
 // What the opponent's reply does, after my move (board_after has opponent to move).
 export function tacticOf(fenAfter, reply, me) {
   const c = new Chess(fenAfter);
@@ -268,10 +287,12 @@ export function classifyGame(g) {
     }
     const decided = (wb > 97 && wa > 90) || wb < 5;
     if (drop < 8 || decided) continue;
+    // T5: he played the engine's own move (or one the drill accepts): the drop is two quick evaluations disagreeing, not a mistake
+    if (g.uci[i] === before.l[0].pv[0] || goodMoves(before, me).includes(g.uci[i])) continue;
     const sev = drop >= 15 ? 'blunder' : 'mistake';
     const fenAfter = fens[i + 1];
     const reply = after && after.b;
-    const lossInfo = after && after.l.length ? pvLoss(fenAfter, after.l[0].pv, me) : { loss: 0, at: -1 };
+    const lossInfo = after && after.l.length ? pvLoss(fenAfter, after.l[0].pv, me) : { loss: 0, at: -1 }; // not credited with his own capture: the swap test below needs the plain loss
     const gainInfo = pvGain(fens[i], before.l[0].pv, me);
     const mateAgainst = after && after.l.length && after.l[0].t === 'm' && ((after.l[0].v < 0) === (me === 'w'));
     const oppJustBlundered = i > 0 && g.ev[i - 1] && g.ev[i - 1].l.length &&
@@ -292,7 +313,8 @@ export function classifyGame(g) {
       let swapNet = null;
       if (!mateAgainst && g.san[i].includes('x') && after.l[0].pv.length && after.l[0].pv[0].slice(2, 4) === g.uci[i].slice(2, 4)) swapNet = pvNet(fens[i], [g.uci[i], ...after.l[0].pv], me, 7);
       if (swapNet !== null && swapNet <= 0) kind = swapNet < 0 ? 'miscount' : 'trade';
-      else if (tactic.type === 'capture' && seeGain(fenAfter, reply.slice(2, 4)) >= 2) kind = preExisting ? 'ignored' : 'hung';
+      // T1: "hung" only when his actual capture wins material on that square (his retake counted) and my own capture, if any, did not come out ahead
+      else if (tactic.type === 'capture' && replyWins(fenAfter, reply) && !(swapNet !== null && swapNet > 0)) kind = preExisting ? 'ignored' : 'hung';
       else { kind = 'tactic'; if (tactic.type === 'capture') tactic = { ...tactic, type: 'combination' }; }
     } else if (gainInfo.gain >= 2 || oppJustBlundered) {
       kind = 'missed';

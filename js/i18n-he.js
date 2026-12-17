@@ -22,6 +22,7 @@ import { HE_ROAST } from './i18n-he-roast.js';
 import { HE_FXLEARN } from './i18n-he-fxlearn.js';
 import { HE_FXHE } from './i18n-he-fxhe.js';
 import { HE_BINI } from './i18n-he-bini.js';
+import { HE_TRUTH } from './i18n-he-truth.js';
 // Hebrew for the game-review explanations, translated once and kept here (no translation service needed).
 // Keys are the English sentences with moves, numbers and piece names replaced by ⟦n⟧ (see mask() in i18n.js).
 const S = {
@@ -115,7 +116,8 @@ S['Key moments'] = 'רגעים חשובים';
 S['Start position'] = 'עמדת פתיחה';
 S['Open the line'] = 'פתח את הווריאנט';
 S['You left your line with ⟦0⟧. The line goes ⟦1⟧.'] = 'יצאת מהווריאנט שלך עם ⟦0⟧. הווריאנט ממשיך ⟦1⟧.';
-Object.assign(S, HE_LESSONS, HE_CARO, HE_DTREE, HE_WHITE, HE_DRAGON, HE_CARO2, HE_GRUNFELD, HE_DTREE2, HE_WHITE2, HE_UI, HE_CARDS, HE_FIXA, HE_FIXB, HE_EXPLAIN, HE_PLAN, HE_CALC, HE_SWAP, HE_CONV, HE_SYNC, HE_REVIEW, HE_ROAST, HE_FXLEARN, HE_FXHE, HE_BINI);
+Object.assign(S, HE_LESSONS, HE_CARO, HE_DTREE, HE_WHITE, HE_DRAGON, HE_CARO2, HE_GRUNFELD, HE_DTREE2, HE_WHITE2, HE_UI, HE_CARDS, HE_FIXA, HE_FIXB, HE_EXPLAIN, HE_PLAN, HE_CALC, HE_SWAP, HE_CONV, HE_SYNC, HE_REVIEW, HE_ROAST, HE_FXLEARN, HE_FXHE, HE_BINI, HE_ROAST);
+Object.assign(S, HE_TRUTH);
 // opening tree names, subtitles and counts (Openings and Me pages)
 Object.assign(S, {
   'Caro-Kann': 'קארו-קאן', 'Accelerated Dragon': 'הדרקון המואץ', 'Grünfeld': 'גרינפלד',

@@ -1,7 +1,7 @@
 // Drill A, "Is it safe?" (docs/specs/2026-12-16-calculation.md): pure item builder (no DOM, chess.js and core.js only).
 // An item is one of his moves from a stored game. The position and the engine lines are always re-read from the game.
 import { Chess } from '../lib/chess.js';
-import { fensOf, winFor, seeGain, uciToSan, pvToSan, pvLoss } from './core.js';
+import { fensOf, winFor, seeGain, uciToSan, pvToSan, pvLoss, creditOf } from './core.js';
 import { forcingMoves } from './forcing.js';
 
 export const BC_KINDS = ['hung', 'ignored', 'tactic']; // the kinds of blunder the drill can teach (not missed, slip, endgame, deep)
@@ -119,7 +119,7 @@ export function drillRate(rating, games, itemR, ok, mult = 1) {
 export function bcConsequence(g, it) {
   const fens = fensOf(g), line = g.ev[it.ply + 1].l[0], me = g.color;
   if (line.t === 'm' && (line.v < 0) === (me === 'w')) return { mate: true };
-  const loss = pvLoss(fens[it.ply + 1], line.pv, me).loss;
+  const loss = pvLoss(fens[it.ply + 1], line.pv, me, 6, creditOf(fens[it.ply], g.uci[it.ply])).loss; // his own capture counted, as explain.js does
   return loss >= 1 ? { loss } : null;
 }
 export const amountWords = n => n >= 9 ? 'a queen\'s worth of material' : n >= 5 ? 'a rook\'s worth of material' : n >= 3 ? 'a piece' : n >= 2 ? 'two pawns' : 'a pawn';

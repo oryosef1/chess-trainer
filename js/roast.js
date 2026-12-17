@@ -110,6 +110,13 @@ const avg = xs => (xs.length ? xs.reduce((a, b) => a + b, 0) / xs.length : null)
 export const MIN_GAMES = 3;
 // the kind of tactic against him (classifyGame's event.tactic) as a motif of the puzzles: the same grouping as the weak spots of Today
 export const MOTIF = t => /fork|double attack/.test(t || '') ? 'fork' : /discovered/.test(t || '') ? 'discovered' : /\bmate\b|mating/.test(t || '') ? 'mate' : 'other';
+// The motif of a week's tactics ({ fork: 3, mate: 2, other: 15 }, n tactics): the named one that is strictly the most common, with at least 2 cases and at least
+// a third of all the tactics. Ties and thin motifs name nothing: the fix is then "tactics against you". -> [motif, count] | null
+export function pickMotif(motifs, n) {
+  const r = Object.entries(motifs || {}).filter(([k]) => k !== 'other').sort((a, b) => b[1] - a[1]); // "other" is only what is left over
+  const [k, c] = r[0] || [];
+  return k && c >= 2 && c * 3 >= n && !(r[1] && r[1][1] === c) ? [k, c] : null;
+}
 const TM = { combination: 'tm.combination', quiet: 'tm.quiet', 'check that wins material': 'tm.check', 'mating attack': 'tm.mating', 'knight fork': 'tm.knightfork', mate: 'tm.mate', 'double attack': 'tm.double', 'back-rank mate': 'tm.backrank', 'pawn fork': 'tm.pawnfork', 'discovered attack': 'tm.discovered' };
 // who plays an opening, by its name: a Defense, or one of the Black systems, belongs to Black; the rest (Opening, Game, Attack, Gambit, System) to White
 export const openingSide = name => (/Defen[cs]e$|^(Englund|Benko|Budapest|Albin|Latvian|Elephant|Indian Game|Old Indian)/.test(name) ? 'b' : 'w');
@@ -308,7 +315,9 @@ export function roastWeek(games, cls, labels, { weekKey, prevWeek = null, book =
     const tac = x => {
       if (x.key !== 'tactic') return {};
       const types = Object.entries(x.types).sort((a, b) => b[1] - a[1]).slice(0, 4).map(([t, n]) => ({ k: TM[t] || 'tm.other', n, piece: t === 'knight fork' ? 'knight' : t === 'pawn fork' ? 'pawn' : null }));
-      const top = Object.entries(x.motifs).filter(([k, n]) => k !== 'other' && n >= 2).sort((a, b) => b[1] - a[1])[0];
+      const top = pickMotif(x.motifs, x.n);
+      // the motif's own kinds come first, so the facts under the headline list what the headline names
+      if (top) { const all = Object.entries(x.types).sort((a, b) => b[1] - a[1]); const mine = t => MOTIF(t) === top[0]; types.splice(0, types.length, ...[...all.filter(([t]) => mine(t)), ...all.filter(([t]) => !mine(t))].slice(0, 4).map(([t, n]) => ({ k: TM[t] || 'tm.other', n, piece: t === 'knight fork' ? 'knight' : t === 'pawn fork' ? 'pawn' : null }))); }
       return { types, motif: top ? top[0] : null, motifN: top ? top[1] : 0 };
     };
     const fixes = [...by.values()].sort((a, b) => b.drop - a.drop).map(x => ({ ...x, ...tac(x), types: tac(x).types, motifs: undefined, drop: Math.round(x.drop), line: say('fix.' + x.key, seed('fix:' + x.key), {}) })).filter(x => x.line);

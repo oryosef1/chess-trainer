@@ -148,7 +148,8 @@ export const takeKeepAnswer = it => (it.keep ? 'keep' : 'take');
 
 // ---- the play-out: the board before the capture, he plays any capture on the square, the app answers ----
 const val = p => SEE_VAL[p];
-export function playoutNew(fen, sq, best) { return { c: new Chess(fen), sq, best, total: 0, over: false, log: [] }; }
+// `best`: what the best first capture nets. Not taking at all (stop at once) ends even, so no result is ever better than that or worse than 0 as a target (D4).
+export function playoutNew(fen, sq, best) { return { c: new Chess(fen), sq, best: Math.max(0, best), total: 0, over: false, log: [] }; }
 export const playoutMoves = st => st.over ? [] : st.c.moves({ verbose: true }).filter(m => m.to === st.sq && m.captured && !m.promotion);
 // he plays `uci` (a capture on the square). -> { san, reply: { san } | null, stopped: bool, none: bool, over }
 export function playoutPlay(st, uci) {

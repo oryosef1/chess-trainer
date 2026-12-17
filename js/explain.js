@@ -1,6 +1,6 @@
 // Turns checked facts into short sentences. Every sentence states a computed fact.
 import { Chess } from '../lib/chess.js';
-import { PIECE_NAME, goodMoves, fensOf, uciToSan, pvToSan, pvLoss, pvGain, tacticOf, attacksFrom, seeGain, winFor } from './core.js';
+import { PIECE_NAME, creditOf, goodMoves, fensOf, uciToSan, pvToSan, pvLoss, pvGain, tacticOf, attacksFrom, seeGain, winFor } from './core.js';
 import { swapOf } from './see.js';
 import { verify } from './swap.js';
 import { T as ST, swapReview, swapExplain } from './swaptext.js';
@@ -84,11 +84,11 @@ function answerLine(fenAfter, reply, me) {
 // Tell the refutation move by move, up to the point where he has won the material:
 // "Nd4 attacks your queen on e2, you have to move it: Qe3, then Qg4, then Nf3+ gives check and also hits your bishop on d2 ..."
 const VAL = { p: 1, n: 3, b: 3, r: 5, q: 9, k: 100 };
-export function narrate(fen, pv, me, maxPlies = 16) {
+export function narrate(fen, pv, me, maxPlies = 16, credit = 0) {
   const out = { lines: [], loss: 0, at: -1, end: -1, storyLen: 0 };
   if (!pv || !pv.length) return out;
   const him = me === 'w' ? 'b' : 'w';
-  const pl = pvLoss(fen, pv, me, maxPlies);
+  const pl = pvLoss(fen, pv, me, maxPlies, credit);
   out.loss = pl.loss; out.at = pl.at;
   const end = pl.loss >= 1 && pl.at >= 0 ? Math.min(pl.at, maxPlies - 1) : Math.min(pv.length, 4) - 1;
   const c = new Chess(fen), parts = []; let lastHit = [], lastTo = '';
@@ -148,7 +148,8 @@ export function explain(g, e) {
   out.punish = pvToSan(fenAfter, reply, 6);
   out.better = pvToSan(fenBefore, before.l[0].pv, 6);
   const replySan = out.punish[0];
-  const loss = reply.length ? pvLoss(fenAfter, reply, me).loss : 0;
+  const credit = creditOf(fenBefore, e.uci || g.uci[e.ply]);
+  const loss = reply.length ? pvLoss(fenAfter, reply, me, 6, credit).loss : 0;
   const amount = n => n >= 9 ? 'a queen\'s worth of material' : n >= 5 ? 'a rook\'s worth of material' : n >= 3 ? 'a piece' : n >= 2 ? 'two pawns' : n >= 1 ? 'a pawn' : '';
   const lossWords = amount(loss);
 
@@ -197,7 +198,7 @@ export function explain(g, e) {
     } else if (t.type === 'check that wins material') {
       out.lines.push(`After ${e.san}, ${replySan} comes with check, and the follow-up ${lossWords ? `wins him ${lossWords}` : 'leaves you worse'}.`);
     } else {
-      const N = narrate(fenAfter, reply, me);
+      const N = narrate(fenAfter, reply, me, 16, credit);
       if (N.loss >= 1) pushStory(out, N);
       else {
         const ans = answerLine(fenAfter, reply[0], me);
@@ -210,11 +211,11 @@ export function explain(g, e) {
     const gainWords = amount(gain);
     if (e.oppJustBlundered && e.ply > 0) { if (!looseLine) out.lines.push(`His last move, ${g.san[e.ply - 1]}, was a mistake, and ${bestSan} punishes it.`); }
     else out.lines.push(`${bestSan} was there for you.`);
-    out.lines.push(gainWords ? `The line ${out.better.slice(0, 4).join(' ')} wins ${gainWords}.` : `After the line ${out.better.slice(0, 4).join(' ')} you are ${stands(before.l[0], me, fenBefore)}.`);
+    out.lines.push(gainWords ? `The line ${pvToSan(fenBefore, before.l[0].pv, 8).join(' ')} wins ${gainWords}.` : `After the line ${out.better.slice(0, 4).join(' ')} you are ${stands(before.l[0], me, fenBefore)}.`);
   } else if (e.kind === 'slip' || e.kind === 'endgame') {
     { const w0 = stands(before.l[0], me, fenBefore), w1 = stands(after && after.l[0], me, fenAfter);
       out.lines.push(w0 === w1 ? `${e.kind === 'endgame' ? 'In this endgame you were' : 'You were'} ${w0}. After ${e.san} you still are, but by much less.` : `${e.kind === 'endgame' ? 'In this endgame you were' : 'You were'} ${w0}. After ${e.san} you are ${w1}.`); }
-    const N = narrate(fenAfter, reply, me);
+    const N = narrate(fenAfter, reply, me, 16, credit);
     if (N.loss >= 1) pushStory(out, N);
     else {
       const ans = answerLine(fenAfter, reply[0], me); if (ans) out.lines.push(ans);
@@ -223,11 +224,11 @@ export function explain(g, e) {
     const v = before.l[0].t === 'm' ? ((before.l[0].v > 0) === (me === 'w') ? 999 : -999) : (me === 'w' ? before.l[0].v : -before.l[0].v);
     out.lines.push(`${bestSan} ${v >= 100 ? 'kept the advantage' : v > -100 ? 'kept the balance' : 'held on best'}: ${out.better.slice(0, 6).join(' ')}.`);
   } else {
-    const N = narrate(fenAfter, reply, me);
+    const N = narrate(fenAfter, reply, me, 16, credit);
     if (N.loss >= 1) { pushStory(out, N); if (N.at > 2) out.lines.push('This one is beyond what you can be expected to see, so it is not counted against you.'); return finishOut(); }
     const ans = answerLine(fenAfter, reply[0], me); if (ans) out.lines.push(ans);
-    const pl = reply.length ? pvLoss(fenAfter, reply, me) : { loss: 0, at: -1 };
-    if (pl.loss >= 1 && pl.at >= 0 && pl.at <= 2) out.lines.push(`He answers ${replySan}, and the line ${out.punish.slice(0, 4).join(' ')} ${lossWords ? `wins him ${lossWords}` : 'leaves you worse'}.`);
+    const pl = reply.length ? pvLoss(fenAfter, reply, me, 6, credit) : { loss: 0, at: -1 };
+    if (pl.loss >= 1 && pl.at >= 0 && pl.at <= 2) out.lines.push(`He answers ${replySan}, and the line ${out.punish.slice(0, 6).join(' ')} ${lossWords ? `wins him ${lossWords}` : 'leaves you worse'}.`);
     else out.lines.push(`The problem only shows a few moves later: ${out.punish.slice(0, 5).join(' ')}.`);
     if (!(pl.loss >= 1 && pl.at >= 0 && pl.at <= 2)) out.lines.push('This one is beyond what you can be expected to see, so it is not counted against you.');
   }
@@ -259,9 +260,10 @@ export function explainBetter({ fenBefore, best, betterLine, betterEval, me, aft
   if (c.inCheck()) did.push('gives check');
   // pieces of his now attacked by the moved piece that can be won
   const hits = [];
+  const was = new Set(attacksFrom(new Chess(fenBefore), mv.from)); // what the piece already attacked before it moved is no news ("Rc4 attacks his knight on b4" from d4)
   for (const sq of attacksFrom(c, mv.to)) {
     const p = c.get(sq);
-    if (p && p.color === them && p.type !== 'k' && seeGain(fenAfterBest, sq) >= 2) hits.push(`${PIECE_NAME[p.type]} on ${sq}`);
+    if (p && p.color === them && p.type !== 'k' && seeGain(fenAfterBest, sq) >= 2 && !was.has(sq)) hits.push(`${PIECE_NAME[p.type]} on ${sq}`);
   }
   if (hits.length) did.push(`attacks his ${hits.join(' and ')}`);
   // pins: a line piece that hits one of his pieces with his king or queen behind it
@@ -273,7 +275,10 @@ export function explainBetter({ fenBefore, best, betterLine, betterEval, me, aft
       const sq = String.fromCharCode(97 + f) + (r + 1), p = c.get(sq);
       if (p) {
         if (!first) { if (p.color !== them || p.type === 'k') break; first = { sq, p }; }
-        else { if (p.color === them && (p.type === 'k' || (p.type === 'q' && mv.piece !== 'q'))) did.push(`pins his ${PIECE_NAME[first.p.type]} on ${first.sq} to his ${PIECE_NAME[p.type]}`); break; }
+        else { // pinned to the king or queen: only if the pinned piece cannot just take the pinner (it may, along the pin line)
+          if (p.color === them && (p.type === 'k' || (p.type === 'q' && mv.piece !== 'q')) && !c.moves({ verbose: true }).some(m => m.from === first.sq && m.to === mv.to)) did.push(`pins his ${PIECE_NAME[first.p.type]} on ${first.sq} to his ${PIECE_NAME[p.type]}`);
+          break;
+        }
       }
       f += df; r += dr;
     }
