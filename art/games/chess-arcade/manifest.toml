@@ -120,3 +120,13 @@ unity_path = "Assets/pieces/arcade/br.png"
 size = [256, 256]
 pivot = [0.5, 0.0]
 notes = "Black rook: a tower with three merlons, the shortest major piece."
+
+[[asset]]
+id = "board"
+type = "sprite"
+batch = "heroes"
+source = "src/board.py"
+unity_path = "Assets/boards/arcade.png"
+size = [1024, 1024]
+pivot = [0.5, 0.0]
+notes = "The board: 8 x 8 squares of 128 px, a1 dark at the bottom left. Pieces and the app's highlights draw over it."

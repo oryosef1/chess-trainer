@@ -66,6 +66,24 @@
       "self_review": null,
       "state": "built"
     },
+    "board": {
+      "approved_fingerprint": null,
+      "fingerprint": "sha256:a8f071baa41467f65a2432566af176ff9dcde2bf1d76d461c19f6b689f81a6c0",
+      "game_exemplar": false,
+      "history": [
+        [
+          "built",
+          "2026-12-17T09:48:32Z"
+        ]
+      ],
+      "inputs": {},
+      "maps_fingerprint": null,
+      "maps_inputs": {},
+      "note": null,
+      "rejected_fingerprints": [],
+      "self_review": null,
+      "state": "built"
+    },
     "bp": {
       "approved_fingerprint": null,
       "fingerprint": "sha256:b2a633f61aab3f0fb514296fcb6de9c2e6bfc6e9e236d8a820ac9601bb844572",
