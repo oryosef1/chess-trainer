@@ -106,6 +106,17 @@ test('recheckPlies rule 3: his moves by the same rule as yours (6 or more lost f
   // your own moves: unchanged (ply 0 is yours: white goes from 60 to 52)
   assert.deepEqual(recheckPlies(g2(60, 52, 52)), [0, 1]);
 });
+test('recheckPlies rule 3 adds at most 4 positions per game for his moves, the biggest drops first, rounds included', () => {
+  // white's win% after each ply: his moves (1, 3, 5, 7) lose him 7, 9, 8, 9; yours lose 0 or 5 (under 6)
+  const w = [40, 40, 47, 42, 51, 46, 54, 49, 58], san = ['e4', 'e5', 'Nf3', 'Nc6', 'Bc4', 'Bc5', 'd3', 'd6'];
+  const c = new Chess(), uci = san.map(m => c.move(m).lan);
+  const g = { color: 'w', san, uci, ev: w.map(x => ({ b: 'x', l: [{ t: 'c', v: cp2(x), pv: ['x'] }] })) };
+  assert.deepEqual(recheckPlies(g), [3, 4, 7, 8], 'the two drops of 9, both ends; the 8 and the 7 do not fit');
+  for (const i of [3, 4, 7, 8]) g.ev[i].d = 1; // checked deep in the first round
+  assert.deepEqual(recheckPlies(g), [], 'a later round adds none: the 4 are spent');
+  g.ev[7].d = 0; g.ev[8].d = 0; g.ev[4].d = 0; g.ev[3].d = 1;
+  assert.deepEqual(recheckPlies({ ...g, deep: { at: 1, r: 2 } }), [], 'rule 2 games add none');
+});
 
 /* ---------- engine priority, on a fake worker ---------- */
 class FakeWorker {

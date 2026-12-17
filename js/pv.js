@@ -25,23 +25,40 @@ export function readInfo(s) {
 }
 
 // The lines of a finished search, from its info lines in the order they came: line k is the last info line of multipv k, except that
-// a bound line is replaced by the last exact line of the same move (its score, PV and depth belong together). The move stays the
-// engine's, so `bestmove` and the first line agree. Scores in White's point of view, like the stored analysis.
+// a bound line is replaced by the last exact line of the same move in the same multipv, when that one is at most BOUND_DEPTH plies
+// shallower (its score, PV and depth belong together). An older exact line is not taken (a depth-3 score is no answer to a depth-14
+// bound): the bound line stays, flagged `bnd`, its score being only an edge of the search window, in White's point of view 'lower'
+// (the value is at least v) or 'upper' (at most v); fillLines lengthens its PV, and engine.search({ full }) searches a bound first
+// line again (exactFirst). The move stays the engine's, so `bestmove` and the first line agree. Scores in White's point of view.
+export const BOUND_DEPTH = 2;
 export function pickLines(infos, fen, multipv = 1) {
   const sgn = String(fen).split(' ')[1] === 'w' ? 1 : -1;
-  const last = {}, exact = new Map();
+  const last = {}, exact = {}; // per multipv: its last line, and the last exact line of each move
   for (const s of infos) {
     const x = typeof s === 'string' ? readInfo(s) : s; if (!x) continue;
     last[x.k] = x;
-    if (!x.bound) exact.set(x.pv[0], x);
+    if (!x.bound) (exact[x.k] ||= new Map()).set(x.pv[0], x);
   }
   const out = [];
   for (let k = 1; k <= multipv; k++) {
     let x = last[k]; if (!x) continue;
-    if (x.bound && exact.has(x.pv[0])) x = exact.get(x.pv[0]);
-    out.push({ t: x.t, v: x.v * sgn, pv: x.pv.slice(0, KEEP_PV), dp: x.depth });
+    if (x.bound) { const e = exact[k] && exact[k].get(x.pv[0]); if (e && (e.depth || 0) >= (x.depth || 0) - BOUND_DEPTH) x = e; }
+    const line = { t: x.t, v: x.v * sgn, pv: x.pv.slice(0, KEEP_PV), dp: x.depth };
+    if (x.bound) line.bnd = (x.bound === 'lowerbound') === (sgn > 0) ? 'lower' : 'upper';
+    out.push(line);
   }
   return out;
+}
+// A search whose first line is only a bound (bnd) is made again (`again()`: the same search; the engine's hash takes it deeper), up to
+// `tries` times, until its first line is exact: the first line's evaluation decides the labels. -> the first result with an exact first
+// line, else the last one. A search that fails or comes back empty keeps what there was.
+export async function exactFirst(r, again, { tries = 2 } = {}) {
+  for (let k = 0; k < tries && r && r.l && r.l.length && r.l[0].bnd; k++) {
+    let r2 = null; try { r2 = await again(); } catch (e) { return r; }
+    if (!r2 || !r2.l || !r2.l.length) return r;
+    r = r2;
+  }
+  return r;
 }
 
 // Where a line ends: -> { fen, over } (over: mate, stalemate, a draw, or a position the line has already been in, where the engine
@@ -93,7 +110,10 @@ export function shortPlies(g) {
   return out;
 }
 // The one-time repair: only the short plies, each first line extended from where it ends (fillLines; its moves and evaluation stay, the
-// other lines are untouched). Stamps g.anav. -> how many plies changed, or -1 when `stale()` stopped it (then nothing is stamped).
+// other lines are untouched). g.anav is stamped when no short ply is left; otherwise the attempt is counted (g.anavTry) and the game is
+// tried again at a later start, REPAIR_TRIES times in all, then stamped as it is. -> how many plies changed, or -1 when `stale()` stopped
+// it (then nothing is stamped or counted). A failing search throws (nothing stamped or counted either).
+export const REPAIR_TRIES = 3;
 export async function repairGame(g, { more, stale = null } = {}) {
   const fens = fensOf(g); let n = 0;
   for (const i of shortPlies(g)) {
@@ -103,6 +123,7 @@ export async function repairGame(g, { more, stale = null } = {}) {
     if (g.ev[i] !== e) continue; // searched again meanwhile (a deep check of the game on screen): that line is newer
     if (l0.pv.length !== e.l[0].pv.length) { g.ev[i] = { ...e, l: [l0, ...e.l.slice(1)] }; n++; }
   }
-  g.anav = ANAV;
+  const tries = (g.anavTry || 0) + 1;
+  if (!shortPlies(g).length || tries >= REPAIR_TRIES) { g.anav = ANAV; delete g.anavTry; } else g.anavTry = tries;
   return n;
 }

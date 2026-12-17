@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { Chess } from '../lib/chess.js';
 import { fensOf } from '../js/core.js';
-import { readInfo, pickLines, lineOk, pvEnd, fillLines, shortPlies, repairGame, ANAV, MIN_PV, KEEP_PV } from '../js/pv.js';
+import { readInfo, pickLines, lineOk, pvEnd, fillLines, shortPlies, repairGame, exactFirst, ANAV, MIN_PV, KEEP_PV, BOUND_DEPTH, REPAIR_TRIES } from '../js/pv.js';
 import { analyseQuick } from '../js/sync.js';
 import { LiteWorker, haveLite } from '../tools/sfnode.mjs';
 
@@ -34,7 +34,8 @@ test('pickLines keeps the last exact line of the same move: 6+ plies, an exact s
       assert.ok(l.pv.length >= MIN_PV && l.pv.length <= KEEP_PV, `${p.fen}: ${l.pv.join(' ')}`);
       assert.ok(pvEnd(p.fen, l.pv), 'every move of it plays');
     }
-    const ex = p.infos.map(readInfo).filter(x => x && !x.bound && x.pv[0] === p.bestmove).pop();
+    const ex = p.infos.map(readInfo).filter(x => x && x.k === 1 && !x.bound && x.pv[0] === p.bestmove).pop();
+    assert.ok(ex.depth >= lastLine(p.infos, 1).depth - BOUND_DEPTH, 'the exact line is at most 2 plies shallower'); assert.equal(lines[0].bnd, undefined);
     const sgn = p.fen.split(' ')[1] === 'w' ? 1 : -1;
     assert.equal(lines[0].v, ex.v * sgn, 'the score is the exact line\'s, not the window edge'); assert.equal(lines[0].dp, ex.depth);
     assert.deepEqual(new Set(lines.map(l => l.pv[0])).size, lines.length, 'no move twice');
@@ -48,6 +49,30 @@ test('pickLines: an exact last line is kept as it is; a bound line with no exact
   assert.deepEqual(pickLines([ex[0], 'info depth 10 multipv 1 score cp 40 upperbound nodes 3 pv e2e4 c7c5'], fen, 1)[0], { t: 'c', v: 30, pv: ['e2e4', 'e7e5', 'g1f3', 'b8c6', 'f1b5', 'a7a6', 'b5a4', 'g8f6'], dp: 9 });
   assert.deepEqual(pickLines(['info depth 5 multipv 1 score mate -2 nodes 9 pv a7a6 d1h5'], '4k3/8/8/8/8/8/8/4K3 b - - 0 1', 1)[0], { t: 'm', v: 2, pv: ['a7a6', 'd1h5'], dp: 5 }, 'black to move: White\'s point of view');
   assert.equal(readInfo('info depth 3 currmove e2e4 currmovenumber 1'), null); assert.equal(readInfo('bestmove e2e4'), null);
+});
+test('pickLines takes an exact line only from at most 2 plies shallower and the same multipv; else the bound stays, flagged bnd', () => {
+  const fen = new Chess().fen(), black = 'rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b KQkq - 0 1';
+  // a depth-3 score is no answer to a depth-14 bound: the bound's move and score stay
+  assert.deepEqual(pickLines(['info depth 3 multipv 1 score cp -10 pv e2e4 e7e5 g1f3 b8c6', 'info depth 14 multipv 1 score cp 300 lowerbound pv e2e4'], fen, 1),
+    [{ t: 'c', v: 300, pv: ['e2e4'], dp: 14, bnd: 'lower' }]);
+  assert.deepEqual(pickLines(['info depth 12 multipv 1 score cp 41 pv e2e4 e7e5 g1f3 b8c6 f1b5 a7a6', 'info depth 14 multipv 1 score cp 60 lowerbound pv e2e4 e7e5'], fen, 1)[0],
+    { t: 'c', v: 41, pv: ['e2e4', 'e7e5', 'g1f3', 'b8c6', 'f1b5', 'a7a6'], dp: 12 }, 'two plies shallower: taken');
+  // the exact line of that move in another multipv is not taken; a multipv line that is only a bound is flagged
+  const two = pickLines(['info depth 13 multipv 1 score cp 30 pv d2d4 d7d5 c2c4 e7e6 b1c3 g8f6', 'info depth 13 multipv 2 score cp 25 pv e2e4 e7e5 g1f3 b8c6 f1b5 a7a6',
+    'info depth 14 multipv 1 score cp 31 pv d2d4 d7d5 c2c4 e7e6 b1c3 g8f6', 'info depth 14 multipv 2 score cp 30 upperbound pv c2c4 e7e5', 'info depth 14 multipv 3 score cp 20 upperbound pv e2e4 c7c5'], fen, 3);
+  assert.equal(two[0].bnd, undefined); assert.deepEqual(two[1], { t: 'c', v: 30, pv: ['c2c4', 'e7e5'], dp: 14, bnd: 'upper' }, 'bound only');
+  assert.deepEqual(two[2], { t: 'c', v: 20, pv: ['e2e4', 'c7c5'], dp: 14, bnd: 'upper' }, 'its exact line is in multipv 2: not taken');
+  // Black to move: a lower bound for Black is an upper bound in White's point of view
+  assert.deepEqual(pickLines(['info depth 14 multipv 1 score cp 50 lowerbound pv c7c5'], black, 1)[0], { t: 'c', v: -50, pv: ['c7c5'], dp: 14, bnd: 'upper' });
+});
+test('exactFirst searches a bound first line again, twice at most, and keeps what it had when a search fails', async () => {
+  const bound = { b: 'e2e4', l: [{ t: 'c', v: 300, pv: ['e2e4'], dp: 14, bnd: 'lower' }] }, exact = { b: 'e2e4', l: [{ t: 'c', v: 280, pv: ['e2e4', 'e7e5'], dp: 15 }] };
+  let n = 0; assert.equal(await exactFirst(bound, async () => (++n === 1 ? bound : exact)), exact); assert.equal(n, 2);
+  n = 0; const r = await exactFirst(bound, async () => { n++; return { ...bound }; }); assert.equal(n, 2, 'twice at most'); assert.equal(r.l[0].bnd, 'lower', 'still flagged');
+  assert.equal(await exactFirst(bound, async () => { throw new Error('gone'); }), bound); assert.equal(await exactFirst(bound, async () => ({ b: null, l: [] })), bound);
+  n = 0; assert.equal(await exactFirst(exact, async () => { n++; return bound; }), exact); assert.equal(n, 0, 'an exact first line is not searched again');
+  const second = { b: 'e2e4', l: [exact.l[0], { t: 'c', v: 0, pv: ['d2d4'], bnd: 'upper' }] };
+  assert.equal(await exactFirst(second, async () => { n++; return bound; }), second); assert.equal(n, 0, 'a bound second line is only flagged');
 });
 
 /* ---------- the 6-ply rule ---------- */
@@ -120,9 +145,19 @@ test('the repair extends only those plies, keeps every evaluation and move, re-r
   }
   assert.deepEqual(shortPlies(g), [], 'nothing left'); assert.equal(await repairGame(g, { more }), 0, 'a second run searches nothing'); assert.equal(asked.length, 3);
 });
+test('a game with a line no search could lengthen is not stamped: tried again at later starts, 3 times in all, then stamped', async () => {
+  const g = gameWith([3, 18]), fens = fensOf(g);
+  const more = async f => (f === pvEnd(fens[18], g.ev[18].l[0].pv).fen ? null : { t: 'c', v: 0, pv: pvOf(f, 8) }); // the end of ply 18's line gets no answer
+  assert.equal(await repairGame(g, { more }), 1); assert.deepEqual(shortPlies(g), [18]);
+  assert.equal(g.anav, undefined); assert.equal(g.anavTry, 1, 'one attempt counted');
+  assert.equal(await repairGame(g, { more }), 0); assert.equal(g.anav, undefined); assert.equal(g.anavTry, 2);
+  assert.equal(await repairGame(g, { more }), 0); assert.equal(g.anav, ANAV, `stamped after ${REPAIR_TRIES} tries`); assert.equal(g.anavTry, undefined);
+  const h = gameWith([3]); h.anavTry = 1; await repairGame(h, { more: async f => ({ t: 'c', v: 0, pv: pvOf(f, 8) }) });
+  assert.equal(h.anav, ANAV, 'a later try that repairs everything stamps'); assert.equal(h.anavTry, undefined);
+});
 test('a repair cut short stamps nothing; a failing engine leaves the game as it was', async () => {
   const g = gameWith([3, 18]); let k = 0;
-  assert.equal(await repairGame(g, { more: async f => ({ t: 'c', v: 0, pv: pvOf(f, 8) }), stale: () => k++ > 0 }), -1); assert.equal(g.anav, undefined);
+  assert.equal(await repairGame(g, { more: async f => ({ t: 'c', v: 0, pv: pvOf(f, 8) }), stale: () => k++ > 0 }), -1); assert.equal(g.anav, undefined); assert.equal(g.anavTry, undefined);
   const h = gameWith([3]); await assert.rejects(repairGame(h, { more: async () => { throw new Error('engine gone'); } }), /engine gone/); assert.equal(h.anav, undefined);
   // a ply searched again while the repair waits (the deep check of the game on screen) keeps the newer entry
   const d = gameWith([3, 18]), fresh = { b: 'x', l: [{ t: 'c', v: 77, pv: pvOf(fensOf(d)[18], 8) }], d: 1 };

@@ -84,7 +84,7 @@ export async function pvfix({ url, browser }) {
       const ms = await waitRepair(page, 40 * 60000);
       const b = await look(page), short1 = b.games.reduce((s, g) => s + g.short, 0);
       console.log(`  backup: ${short0} short plies before, ${short1} after, ${b.st.plies} repaired in ${Math.round(ms / 1000)} s`);
-      check(dev, 'every game stamped, at most 1% of the short lines left (a line no search could lengthen)', b.games.every(g => g.anav === 1) && short1 <= Math.ceil(short0 / 100) && !b.st.err, JSON.stringify(b.st) + ' left ' + short1);
+      check(dev, 'every game stamped unless a line is left short (tried again at a later start), at most 1% of the short lines left', b.games.every(g => g.anav === 1 || g.short > 0) && short1 <= Math.ceil(short0 / 100) && !b.st.err, JSON.stringify(b.st) + ' left ' + short1);
       check(dev, 'no page errors', !errs.list.length, errs.list.join(' | '));
     } catch (e) { check(dev, 'ran', false, e.message); }
     finally { await close(); }

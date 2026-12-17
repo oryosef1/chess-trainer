@@ -6,7 +6,8 @@
 //   node tools/repair_pv.mjs --status                 how many short plies are left without a cached search
 //   node tools/repair_pv.mjs --apply                  applies the cache to data/games-seed.json and data/games-seed-bi-p.json
 //   node tools/repair_pv.mjs --in a.json --out b.json  a backup file (its games): searches what is missing and writes a repaired copy
-// Options: --nodes N (default 100000, the seeds' own quick budget), --files a.json,b.json (under data/), CT_STOCKFISH=path.
+// Options: --nodes N (default 100000, the seeds' own quick budget), --files a.json,b.json (under data/), --cache DIR (another checkout's
+// tools/.pv-cache, so --apply on a merged branch reuses its searches), CT_STOCKFISH=path.
 import { readFileSync, writeFileSync, appendFileSync, existsSync, mkdirSync, readdirSync } from 'node:fs';
 import { classifyGame, CLSV } from '../js/core.js';
 import { labelCounts, LABV } from '../js/review.js';
@@ -18,7 +19,8 @@ const arg = (k, d = null) => { const i = process.argv.indexOf(k); return i > 0 ?
 const has = k => process.argv.includes(k);
 const NODES = +arg('--nodes', 100000);
 const FILES = (arg('--files') || 'games-seed.json,games-seed-bi-p.json').split(',');
-const DIR = new URL('./.pv-cache/', import.meta.url);
+const DIR = arg('--cache') ? new URL('file://' + absDir(arg('--cache')) + '/') : new URL('./.pv-cache/', import.meta.url);
+function absDir(p) { return p.startsWith('/') ? p.replace(/\/$/, '') : process.cwd() + '/' + p.replace(/\/$/, ''); }
 mkdirSync(DIR, { recursive: true });
 
 // the cache: position at a line's end -> the first line of a one-line search there (White's point of view)
@@ -66,7 +68,7 @@ if (has('--shard')) {
     let plies = 0, left = 0, kinds0 = {}, kinds1 = {};
     for (const g of games) {
       for (const e of classifyGame(g).events) kinds0[e.kind] = (kinds0[e.kind] || 0) + 1;
-      plies += await repairGame(g, { more: fromCache }); left += shortPlies(g).length; g.anav = ANAV;
+      plies += await repairGame(g, { more: fromCache }); left += shortPlies(g).length; g.anav = ANAV; delete g.anavTry; // a seed is never repaired in the app
       restamp(g);
       for (const e of g.cls.events) kinds1[e.kind] = (kinds1[e.kind] || 0) + 1;
     }

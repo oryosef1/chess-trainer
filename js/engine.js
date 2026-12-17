@@ -1,5 +1,5 @@
 // Stockfish in a worker, with a one-at-a-time queue.
-import { pickLines, fillLines } from './pv.js';
+import { pickLines, fillLines, exactFirst } from './pv.js';
 // Two engines: 'lite' (2 MB, small evaluation net) and 'full' (100 MB, the strong net, downloaded once).
 // Searches are node-limited; how many nodes each kind of search gets depends on this device's measured speed.
 let worker = null, listeners = [], ready = null, kindNow = null;
@@ -126,9 +126,10 @@ function kick() {
   running = job;
   run(job).then(() => { running = null; kick(); });
 }
-// `full`: every line is made long enough to read (js/pv.js lineOk: 6+ plies, or it ends the game): a line still short after the search
-// is extended from where it ends by a one-line search (budget 'quick', at most the search's own nodes), queued ahead of the others.
-// The stored analysis (analyseQuick, deepCheck, the repair) asks for it.
+// `full` (the stored analysis: analyseQuick, deepCheck): a first line that is only a bound is searched again, twice at most (exactFirst),
+// and every line is made long enough to read (js/pv.js lineOk: 6+ plies, or it ends the game): a line still short is extended from
+// where it ends by a one-line search (budget 'quick', at most the search's own nodes). Both are queued ahead of the others; when one of
+// them fails, the search answers with what it had.
 export function search(fen, { nodes = 60000, multipv = 1, keep = false, bg = false, full = false, front = false } = {}) {
   if (typeof fen !== 'string' || fen.split(' ').length < 4) return Promise.reject(new Error('No position to analyse'));
   const p = new Promise((resolve, reject) => {
@@ -139,8 +140,13 @@ export function search(fen, { nodes = 60000, multipv = 1, keep = false, bg = fal
   });
   if (!full) return p;
   const ext = Math.min(nodes, budget('quick'));
+  const again = () => search(fen, { nodes, multipv, keep, bg, front: true });
   const more = f => search(f, { nodes: ext, multipv: 1, keep, bg, front: true }).then(r => r.l[0] || null);
-  return p.then(async r => (r.l.length ? { ...r, l: await fillLines(fen, r.l, more) } : r));
+  return p.then(async r0 => {
+    if (!r0.l.length) return r0;
+    const r = await exactFirst(r0, again);
+    try { return { ...r, l: await fillLines(fen, r.l, more) }; } catch (e) { return r; }
+  });
 }
 const requeue = job => { job.preempt = false; job.sent = false; bgQ.unshift(job); };
 async function run(job) {

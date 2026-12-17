@@ -415,14 +415,15 @@ function relabelLater(list) {
 // The one-time repair of the games analysed before lines of 6+ plies (js/pv.js, ANAV 1): in a stored game, a first line that the search
 // cut short (a bound line, 1-2 plies) is extended from where it ends; its moves and evaluation stay, so only what reads the line changes
 // (the kinds of the key moments, the coach's words). Background searches (screens are served first, a hold keeps them out), one game at a
-// time, after any game being analysed, with the classification in an idle slice; each game is saved with anav once done. Seed games are
+// time, after any game being analysed, with the classification in an idle slice; each game is saved, with anav once no short line is left
+// (or after 3 starts' tries, g.anavTry). Seed games are
 // repaired in the seed file. (Memory mode, localhost ?dev: only with ?repair.)
 const repairOn = () => store.storageMode() === 'db' || /[?&]repair\b/.test(location.search);
-const RP = { running: null, games: 0, plies: 0, left: 0, err: null };
+const RP = { running: null, games: 0, plies: 0, left: 0, err: null, tried: new Set() }; // tried: once a start (a game left short is tried again at a later one, js/pv.js REPAIR_TRIES)
 const idleTick = () => new Promise(r => (typeof requestIdleCallback === 'function' ? requestIdleCallback(() => r(), { timeout: 1000 }) : setTimeout(r, 25)));
 function repairKick() {
   if (!repairOn() || RP.running || S.loadError) return RP.running;
-  const list = S.games.filter(g => !g.seed && g.anav !== ANAV && g.ev && g.ev.length);
+  const list = S.games.filter(g => !g.seed && g.anav !== ANAV && !RP.tried.has(g.id) && g.ev && g.ev.length);
   if (!list.length) return null;
   RP.left = list.length; RP.err = null;
   const more = f => engine.search(f, { nodes: engine.budget('quick'), multipv: 1, bg: true }).then(r => r.l[0] || null); // the same budget for both sides
@@ -435,6 +436,7 @@ function repairKick() {
         if (S.byId[g.id] !== g || g.anav === ANAV) { RP.left--; continue; }
         const n = await repairGame(g, { more, stale: () => S.byId[g.id] !== g });
         if (n < 0) { RP.left--; continue; }
+        RP.tried.add(g.id);
         if (n) { await idleTick(); S.cls[g.id] = classifyGame(g); setLabels(g); changed++; }
         store.put('games', g.id, gameDoc(g)).catch(() => {});
         RP.games++; RP.plies += Math.max(0, n); RP.left--;
