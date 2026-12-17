@@ -99,6 +99,7 @@ for (const [en, n] of Object.entries(MOVES)) {
 
 // ---- the review coach while the deeper check runs (content review S5)
 add('This moment is being double-checked with a deeper search. Its explanation comes when that is done.', 'הרגע הזה נבדק שוב בחיפוש עמוק יותר. ההסבר שלו יגיע כשהבדיקה תסתיים.');
+add('Double-checking this moment with a deeper search…', 'בודק את הרגע הזה שוב בחיפוש עמוק יותר…');
 
 // ---- corrected lesson texts: the rook on the 7th (data/positional.json), the space course (js/courses.js), the Anderssen Attack (js/white.js), Bini
 Object.assign(E, {
