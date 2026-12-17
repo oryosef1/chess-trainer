@@ -5413,7 +5413,8 @@ function coachGame({ color, mode, routine = false, clock = null, resume = null }
       if (right) checksRight++;
       const reply = line ? uciToSan(after, line.pv[0]) : '';
       if (!danger) {
-        if (right) { sfx.good(); say('Right: nothing of yours hangs.', 'ok'); } else { say(`Nothing hangs on ${sq}: it is safe. Good that you looked.`, ''); }
+        // the verdict is kept through his reply (commit clears the message): myTurn shows it with the next prompt
+        if (right) { sfx.good(); carry = { t: 'Right: nothing of yours hangs.', cls: 'ok' }; } else carry = { t: `Nothing hangs on ${sq}: it is safe. Good that you looked.`, cls: '' };
         resignBar(); busy = false; return commit(uci, san, mv, true, r);
       }
       board.arrow(line.pv[0], 'bad'); board.mark(danger, 'hint');

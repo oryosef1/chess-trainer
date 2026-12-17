@@ -42,6 +42,29 @@ export async function gfix({ url, browser }) {
       await sleep(page, 1200);
       check('G2 a swipe on the board leaves the played-on game alone', (await fen()) === f0 && await page.evaluate(() => window.__tb.inputOn));
     }
+    if (on('G4')) {
+      await go(page, 'play', 1500);
+      await page.evaluate(() => { const cl = (g, v) => document.querySelector(`.chips[data-g="${g}"] [data-v="${v}"]`).click(); cl('color', 'w'); cl('mode', 'exam'); cl('routine', 'on'); cl('clock', 'off'); document.querySelector('#go').click(); });
+      await sleep(page, 600);
+      await page.evaluate(() => { window.__msgs = []; const o = new MutationObserver(() => { const t = document.getElementById('msg')?.textContent || ''; if (t && window.__msgs[window.__msgs.length - 1] !== t) window.__msgs.push(t); }); o.observe(document.querySelector('#view'), { subtree: true, childList: true, characterData: true }); });
+      // play quiet moves (answering his threat questions) until the Blunder check asks; then tap Safe
+      const idle = () => page.waitForFunction(() => window.__tb.inputOn || document.querySelector('#nothing, #safe, #keepit, #cont'), null, { timeout: 120000 });
+      const quiet = fen => page.evaluate(async f => { const { Chess } = await import('./lib/chess.js'); const c = new Chess(f); const ms = c.moves({ verbose: true }).filter(m => !m.captured && m.piece === 'p' && ['a', 'h', 'b', 'g'].includes(m.from[0])); const m = ms[0] || c.moves({ verbose: true })[0]; return m.from + m.to; }, fen);
+      let asked = false;
+      for (let k = 0; k < 8 && !asked; k++) {
+        await idle();
+        if (await page.$('#nothing')) { await page.click('#nothing'); await sleep(page, 600); await page.click('#cont'); await idle(); }
+        if (await page.$('#keepit')) { await page.click('#keepit'); await idle(); }
+        const u = await quiet(await page.evaluate(() => window.__tb.fen()));
+        await mv(page, u.slice(0, 2), u.slice(2, 4)); await sleep(page, 700);
+        if (await page.$('#safe')) { asked = true; await page.click('#safe'); }
+      }
+      if (!asked) throw new Error('the Blunder check never asked');
+      await page.waitForFunction(() => !document.querySelector('#safe') && window.__tb.inputOn, null, { timeout: 120000 }).catch(() => {});
+      await sleep(page, 300);
+      const msgs = await page.evaluate(() => window.__msgs), now = await page.evaluate(() => document.querySelector('#msg')?.textContent);
+      check('G4 the Safe verdict shows ("Right: nothing of yours hangs.")', msgs.some(m => /^Right: nothing of yours hangs\.$/.test(m)) && /nothing of yours hangs/.test(now), JSON.stringify(msgs.slice(-3)));
+    }
   } catch (e) { check('crash', false, e.message.split('\n')[0]); }
   if (errs.list.length) check('no page errors', false, errs.list[0]);
   await close();
