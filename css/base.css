@@ -146,6 +146,7 @@ body.session #act > a,body.session #actions > a{display:flex}body.session #act >
 .demo{display:flex;gap:8px;align-items:center;margin:8px 0}.demo button{flex:none;width:64px;background:var(--tonal);color:var(--ink)}.demo span{flex:1;text-align:center;font-weight:600}
 .evalrow{display:flex;gap:10px;align-items:center;margin:4px 0 8px}
 .evalbar{flex:1;height:10px;border-radius:99px;background:var(--ev-dark);overflow:hidden;box-shadow:inset 0 0 0 1px var(--ev-ring)}.evalbar i{display:block;height:100%;width:50%;background:var(--on-fill);transition:width .3s}
+.evalbar.bdown i{margin-left:auto} /* the analysis board with Black at the bottom: White's part from the right */
 .moves{position:relative;display:flex;flex-wrap:nowrap;gap:4px;overflow-x:auto;scrollbar-width:none;padding:2px 0 6px;scroll-snap-type:x proximity}
 .moves::-webkit-scrollbar{display:none}
 .moves button{flex:none;min-height:36px;padding:0 10px;background:transparent;color:var(--ink);font-weight:500;font-size:15px;border-radius:8px}

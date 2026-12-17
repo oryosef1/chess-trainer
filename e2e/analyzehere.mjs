@@ -120,7 +120,8 @@ export async function analyzehere({ url, browser }) {
           const o0 = await a1At(page, '#anaview'), fs = await flipBtnSt(page, '#anaview');
           if (phone) await page.tap('#anaview .topbar .flip'); else await page.keyboard.press('f');
           await sleep(page, 700); const o1 = await a1At(page, '#anaview');
-          check(dev, `flip: the analysis board turns (${phone ? 'its Flip button' : 'F'})`, fs && fs.shown && turned(o0, o1), JSON.stringify({ fs, o0, o1 }));
+          const eb = await page.evaluate(() => ({ bdown: document.querySelector('#anaview .evalbar').classList.contains('bdown'), orient: window.__tb.orient }));
+          check(dev, `flip: the analysis board turns (${phone ? 'its Flip button' : 'F'}), its eval bar with it`, fs && fs.shown && turned(o0, o1) && eb.bdown === (eb.orient === 'b'), JSON.stringify({ fs, o0, o1, eb }));
           await page.click('#anaview #aflip'); await sleep(page, 500);
         }
         if (phone) { const s = await noHorizontalScroll(page); check(dev, 'analysis board: no sideways scroll', s.ok, `${s.scrollWidth}>${s.clientWidth}`); }
@@ -308,11 +309,14 @@ export async function analyzehere({ url, browser }) {
         await go(page, 'game-' + rid, 2500); await page.click('#rv-start'); await sleep(page, 1500);
         await page.evaluate(() => document.querySelector('#rv-next:not([hidden])')?.click()); await sleep(page, 1200); // a key moment: its badge on the board
         const badgeSq = () => page.evaluate(() => { const b = document.querySelector('#b .rvbadge'); if (!b) return null; const q = b.getBoundingClientRect(), x = q.left + q.width / 2, y = q.top + q.height / 2; for (const r of document.querySelectorAll('#b rect[data-square]')) { const a = r.getBoundingClientRect(); if (x >= a.left && x <= a.right && y >= a.top && y <= a.bottom) return r.dataset.square; } return '?'; });
+        const evSide = () => page.evaluate(() => ({ flip: document.querySelector('#view .rvwrap').classList.contains('rvflip'), orient: window.__tb.orient }));
+        const e0 = await evSide();
         const r0 = await a1At(page, '#view'), fs = await flipBtnSt(page), s0 = await badgeSq();
         if (phone) await page.tap('#view .topbar .flip'); else await page.click('#view .topbar .flip');
         await sleep(page, 800);
         const r1 = await a1At(page, '#view');
-        const s1 = await badgeSq();
+        const s1 = await badgeSq(), e1 = await evSide();
+        check(dev, 'flip: the review\'s eval bar turns with the board (White\'s part on White\'s side)', e0.flip === (e0.orient === 'b') && e1.flip === (e1.orient === 'b') && e0.flip !== e1.flip, JSON.stringify({ e0, e1 }));
         check(dev, 'flip: the review\'s board turns, its badge stays on its square', fs && fs.shown && turned(r0, r1) && s0 !== '?' && s0 === s1, JSON.stringify({ fs, r0, r1, s0, s1 }));
         await page.evaluate(() => window.scrollTo(0, 0)); if (!phone && en) await shot(page, 'flip-review-computer');
         if (!phone) { await page.keyboard.press('f'); await sleep(page, 800); const r2 = await a1At(page, '#view'); check(dev, 'flip: F turns the review back', turned(r1, r2), JSON.stringify({ r1, r2 })); }

@@ -1432,6 +1432,9 @@ function vGame(rid, plyArg) {
     board = new Board($('#b'), { fen: fens[at0], orientation: me, onMove: uci => retryMove(uci) });
     const bd = $('#b'), layer = document.createElement('div'); layer.className = 'rvlayer'; bd.appendChild(layer);
     rvRO = new ResizeObserver(() => paintLayer()); rvRO.observe(bd); ONFLIP.add(paintLayer);
+    // the eval bars turn with the board: White's part at White's side (rvflip: Black at the bottom), as on chess.com
+    const evSide = () => { const w = $('.rvwrap'); if (w && board) w.classList.toggle('rvflip', board.orient === 'b'); };
+    evSide(); ONFLIP.add(evSide);
     setDeep(deepMsg); paintGraph(); hookGraph();
     $('#first').onclick = () => showPos(0); $('#prev').onclick = () => showPos(cur - 1); $('#nextm').onclick = () => showPos(cur + 1); $('#last').onclick = () => showPos(N);
     $('#mv').onclick = e => { const b = e.target.closest('button'); if (b) showPos(+b.dataset.i); };
@@ -5887,6 +5890,7 @@ function anaBoard(root, { start, startLast = null, color = 'w', back = 'train', 
     </section>
     <div class="actions"><button type="button" class="alt" id="aprev" aria-label="Back">◀</button><button type="button" class="alt" id="anext" aria-label="Forward">▶</button><button type="button" class="alt" id="aflip">Flip</button><button type="button" class="alt" id="apos">Position</button></div>`;
   setBd(new Board($('#b'), { fen: start, orientation: orient, onMove: uci => moved(uci), noFlip: true }));
+  const evSide = () => { const e = $('.evalbar'); if (e) e.classList.toggle('bdown', orient === 'b'); }; evSide(); // White's part on White's side of the board
   bd.enable(null);
   // the badge layer of the game review, over the board
   const ensureLayer = () => { const el = $('#b'); if (el && !el.querySelector('.rvlayer')) { const l = document.createElement('div'); l.className = 'rvlayer'; el.appendChild(l); } };
@@ -6037,7 +6041,7 @@ function anaBoard(root, { start, startLast = null, color = 'w', back = 'train', 
   $('#aprev').onclick = () => { if (cur > 0) { cur--; show(); } };
   $('#morel').onclick = () => { showAll = !showAll; $('#morel').textContent = showAll ? 'Show 1' : 'Show 3'; show(); };
   $('#anext').onclick = () => { if (cur < line.length - 1) { cur++; show(); } };
-  const turnTo = o => { orient = o; bd.destroy(); setBd(new Board($('#b'), { fen: line[cur].fen, orientation: orient, onMove: uci => moved(uci), noFlip: true })); ensureLayer(); bd.lastMove(line[cur].uci); bd.enable(null); paintMark(); };
+  const turnTo = o => { orient = o; evSide(); bd.destroy(); setBd(new Board($('#b'), { fen: line[cur].fen, orientation: orient, onMove: uci => moved(uci), noFlip: true })); ensureLayer(); bd.lastMove(line[cur].uci); bd.enable(null); paintMark(); };
   $('#aflip').onclick = () => turnTo(orient === 'w' ? 'b' : 'w');
   $('#apos').onclick = () => {
     const recent = S.games.slice(0, 8);
