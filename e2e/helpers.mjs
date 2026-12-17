@@ -61,10 +61,23 @@ export function errors(page) {
   return { list, clear: () => { list.length = 0; } };
 }
 
-export const noHorizontalScroll = page => page.evaluate(() => {
-  const d = document.documentElement;
-  return { ok: d.scrollWidth <= d.clientWidth + 1 && document.body.scrollWidth <= d.clientWidth + 1, scrollWidth: d.scrollWidth, clientWidth: d.clientWidth };
-});
+export const noHorizontalScroll = async page => {
+  const r = await page.evaluate(() => {
+    const d = document.documentElement;
+    const ok = d.scrollWidth <= d.clientWidth + 1 && document.body.scrollWidth <= d.clientWidth + 1;
+    let culprit = '';
+    if (!ok) { // the first visible element sticking out on the right (not inside a box that scrolls by itself)
+      for (const e of document.querySelectorAll('body *')) {
+        const b = e.getBoundingClientRect(); if (b.width === 0 || b.right <= d.clientWidth + 1 || e.closest('svg') ) continue;
+        let p = e.parentElement, boxed = false; while (p && p !== document.body) { const o = getComputedStyle(p).overflowX; if (o === 'auto' || o === 'scroll' || o === 'hidden' || o === 'clip') { boxed = true; break; } p = p.parentElement; }
+        if (!boxed) { culprit = `${e.tagName.toLowerCase()}${e.id ? '#' + e.id : ''}.${String(e.className).split(' ').join('.')} right=${Math.round(b.right)} "${(e.textContent || '').trim().slice(0, 30)}" in ${e.parentElement.tagName.toLowerCase()}.${String(e.parentElement.className).split(' ').join('.')} ${e.parentElement.outerHTML.slice(0, 200).replace(/\n/g, ' ')}`; break; }
+      }
+    }
+    return { ok, scrollWidth: d.scrollWidth, clientWidth: d.clientWidth, culprit };
+  });
+  if (!r.ok && r.culprit) console.log('  horizontal scroll caused by: ' + r.culprit);
+  return r;
+};
 
 export async function shot(page, name) {
   mkdirSync(SHOTS, { recursive: true });

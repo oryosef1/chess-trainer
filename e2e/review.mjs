@@ -78,7 +78,8 @@ export async function review({ url, browser }) {
         // fast steps through the key moments do not count
         const reviewed = () => page.evaluate(r => { const v = window.__ct.S.reviews[window.__ct.S.byRid[r].id]; return !!(v && v.done); }, pick.rid);
         check(dev, 'not reviewed before all key moments are seen', !(await reviewed()), '');
-        for (let k = 0; k < 40; k++) { if (await reviewed()) break; const nx = await page.$('#rv-next:not([disabled]):not([hidden])'); if (!nx) break; await nx.click(); await sleep(page, 1700); }
+        const glide = await page.evaluate(() => parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--glide')) || 160); // the piece glide of the look counts into the 1.5 s
+        for (let k = 0; k < 40; k++) { if (await reviewed()) break; const nx = await page.$('#rv-next:not([disabled]):not([hidden])'); if (!nx) break; await nx.click(); await sleep(page, 1700 + glide); }
         const done = await reviewed();
         check(dev, 'after the last mistake is shown the game is reviewed', done, '');
         await go(page, 'today', 2200);

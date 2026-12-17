@@ -163,6 +163,7 @@ body.session #act > a,body.session #actions > a{display:flex}body.session #act >
 textarea{width:100%;min-height:90px;border-radius:12px;border:var(--line-w) solid var(--line);background:var(--surface);color:var(--ink);padding:10px;font-size:16px}
 .linemoves{font-weight:600;line-height:1.9;margin:0}.linemoves span{padding:1px 4px;border-radius:6px}.linemoves .done{color:var(--soft)}.linemoves .now{background:var(--acc);color:var(--acc-ink)}
 .linemoves.br span.done{cursor:pointer;padding:5px 7px;margin:1px 0;display:inline-block;line-height:1.3;min-height:30px}.linemoves.br span.done:hover{background:var(--surface)}
+.linemoves span:empty{padding:0}
 .linemoves span.last{color:var(--ink);box-shadow:inset 0 -2px 0 var(--soft)}.linemoves span.view{background:var(--acc);color:var(--acc-ink);box-shadow:none}
 .replay{margin:6px 0 2px;min-height:44px;padding:0 14px;font-size:14px}
 #qopts{display:grid;gap:8px}#qopts button{background:var(--tonal);color:var(--ink);font-weight:500;text-align:start;padding:10px 14px;min-height:52px;line-height:1.35}
