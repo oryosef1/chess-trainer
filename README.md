@@ -37,11 +37,12 @@ Line ends (`tools/check_line_ends.py`, notes in `docs/notes/2026-12-18-line-ends
 At each line's end (the opponent to move; Stockfish depth 22, MultiPV 2) a piece is flagged when his best reply is a capture or a check and
 in the next 4-6 plies the material changes by a pawn or more (`material`), the eval moves 0.6 or more from the line end's (`swing`), or it is the
 move the app's "Like your opponents" search plays first and not a plain recapture (`tricky`). A reply another piece plays from that position counts
-as shown. Fix a flagged piece by going on through the reply to a quiet position (the piece keeps its id: only the new moves get cards), or, for a
-small one, by naming the reply and your answer in the plan text (or the why of your last move); `--ends` then reports it as ok. Every tree, in the background (cache `tools/.ends-cache/`):
+as shown. When his reply wins material from you, go on through it to a quiet position (the piece keeps its id: only the new moves get cards);
+otherwise naming the reply and your answer in the plan text (or the why of your last move) is enough, and `--ends` reports it as ok. Every tree,
+in the background (cache `tools/.ends-cache/`):
 
     ~/chess-trainer-tools/.venv/bin/python tools/check_line_ends.py --shard 0/4    # ... to 3/4 (resumable); --status shows what is left; --all adds the trees that are off
-    ~/chess-trainer-tools/.venv/bin/python tools/check_line_ends.py --report lineends.md
+    ~/chess-trainer-tools/.venv/bin/python tools/check_line_ends.py --report lineends.md --strict   # exit 1 while a line end still needs moves or a sentence
 
 Hebrew for a tree lives in `js/i18n-he-<tree>.js`, wired in `js/i18n-he.js`. New files also go in the `SHELL` list of `sw.js` (and bump `V`).
 
