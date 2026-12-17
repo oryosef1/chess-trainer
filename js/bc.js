@@ -6,7 +6,7 @@ import { Chess } from '../lib/chess.js';
 import { fensOf, winFor, seeGain, uciToSan, pvToSan, pvLoss, creditOf, takenOf } from './core.js';
 import { tradeOf, wonWords, amountWords } from './trade.js';
 import { forcingMoves } from './forcing.js';
-import { tellLoss, visibleLoss, cpDropOf } from './explain.js';
+import { tellLoss, visibleLoss, cpDropOf, giveBackLines } from './explain.js';
 import { T } from './bctext.js';
 
 export const BC_KINDS = ['hung', 'ignored', 'tactic']; // the kinds of blunder the drill can teach (not missed, slip, endgame, deep)
@@ -126,7 +126,10 @@ export function bcConsequence(g, it) {
   const fens = fensOf(g), line = g.ev[it.ply + 1].l[0], me = g.color, cr = takenOf(fens[it.ply], g.uci[it.ply]), fen = fens[it.ply + 1];
   if (line.t === 'm' && (line.v < 0) === (me === 'w')) return { mate: true };
   const loss6 = pvLoss(fen, line.pv, me, 6, creditOf(fens[it.ply], g.uci[it.ply])).loss; // his own capture counted, as explain.js does
-  const vis = visibleLoss(fen, line.pv, me, cr, bcDrop(g, it), loss6), loss = vis ? vis.loss : loss6;
+  const vis = visibleLoss(fen, line.pv, me, cr, bcDrop(g, it), loss6);
+  // "In the end he wins ___": the end of the line, so a visible loss he gives some of back later is told by what stays (explain.js giveBackLines)
+  if (vis && vis.final < vis.loss) { const w = wonWords(vis.full); return w ? { loss: vis.final, words: w } : null; }
+  const loss = vis ? vis.loss : loss6;
   return loss >= 1 ? { loss, words: wonWords(vis ? vis.trade : tradeOf(fen, line.pv, me, 6, cr)) || amountWords(loss) } : null;
 }
 export { amountWords };
@@ -138,7 +141,8 @@ const bcDrop = (g, it) => (g && g.ev[it.ply] && g.ev[it.ply + 1] ? cpDropOf(g.ev
 // is left out. -> { lines, end (the last ply told) }
 export function bcStory(fenAfter, pv, me, credit = '', cpDrop = null) {
   const N = tellLoss(fenAfter, pv, me, credit, cpDrop), mated = N.lines.some(l => /is checkmate\.$/.test(l));
-  return { lines: N.lines.filter(l => !(mated && /^In the end (he wins|you get only)/.test(l))), end: N.end };
+  // a visible loss he gives some of back later: what he gives back and where the line ends (explain.js giveBackLines)
+  return { lines: [...N.lines.filter(l => !(mated && /^In the end (he wins|you get only)/.test(l))), ...(mated ? [] : giveBackLines(N.vis))], end: N.end };
 }
 // What drill A and the lesson say once his best reply is known (a game item with its game `g`, or a puzzle item with g null): the kind of
 // reply, the story of the refutation (bcStory), what it wins when the story did not say it (the consequence), and the line as moves
@@ -257,8 +261,8 @@ export const pzRetires = (it, ok) => isPzBc(it) && ok;
 
 /* ---- reply blunders: his blunders where his move allowed the opponent's winning reply (the leak drill A trains) ----
    classifyGame's kinds for "the reply after his move wins material or mates": hung, ignored, tactic, miscount, trade
-   (missed is his own missed win; slip, endgame and deep are not about the reply). In his 234 games: 150 of 288 counted blunders (129 of 278
-   before the engine lines were repaired to 6+ plies, 2026-12-17: tests/bc.test.mjs). */
+   (missed is his own missed win; slip, endgame and deep are not about the reply). In his 234 games: 153 of 290 counted blunders with CLSV 6
+   (150 of 288 with CLSV 5, 129 of 278 before the engine lines were repaired to 6+ plies; 2026-12-17: tests/bc.test.mjs). */
 export const REPLY_KINDS = ['hung', 'ignored', 'tactic', 'miscount', 'trade'];
 export const replyBlunders = events => (events || []).filter(e => e.sev === 'blunder' && REPLY_KINDS.includes(e.kind)).length;
 // Per game over his last n analysed games (newest first) and the n before: { rate, n, prev, prevN } (prev null when fewer than 5 games before).

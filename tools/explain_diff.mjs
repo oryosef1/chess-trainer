@@ -21,8 +21,9 @@ const git = (...a) => execFileSync('git', a, { cwd: ROOT, maxBuffer: 1 << 30 });
 // the code of a ref: a folder holding its js/ and lib/
 function codeDir(ref) {
   if (ref === '.') return ROOT;
-  const dir = mkdtempSync(join(tmpdir(), `ct-code-${ref.replace(/\W/g, '')}-`));
-  execFileSync('tar', ['-x', '-C', dir], { input: git('archive', ref, 'js', 'lib') });
+  const dir = mkdtempSync(join(tmpdir(), `ct-code-${ref.replace(/\W/g, '')}-`)), tar = join(dir, 'code.tar');
+  git('archive', '-o', tar, ref, 'js', 'lib/chess.js'); // (through a file: lib/ holds the piece sets, too big for a pipe)
+  execFileSync('tar', ['-xf', tar, '-C', dir]);
   return dir;
 }
 const seedsOf = ref => SEEDS.map(f => ({ f, games: JSON.parse(ref === '.' ? readFileSync(join(ROOT, 'data', f), 'utf8') : git('show', `${ref}:data/${f}`).toString()) }));

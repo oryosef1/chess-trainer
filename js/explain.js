@@ -1,6 +1,6 @@
 // Turns checked facts into short sentences. Every sentence states a computed fact.
 import { Chess } from '../lib/chess.js';
-import { PIECE_NAME, takenOf, nullMoveFen, goodMoves, fensOf, uciToSan, pvToSan, pvLoss, pvGain, tacticOf, attacksFrom, seeGain, winFor, cpOf, capturePlies } from './core.js';
+import { PIECE_NAME, takenOf, nullMoveFen, goodMoves, fensOf, uciToSan, pvToSan, pvLoss, pvGain, tacticOf, attacksFrom, seeGain, winFor, visibleLoss, cpDropOf, cpFor } from './core.js';
 import { tradeOf, wonWords, endWords, isEven, amountWords } from './trade.js';
 import { swapOf } from './see.js';
 import { verify } from './swap.js';
@@ -170,55 +170,19 @@ export function narrate(fen, pv, me, maxPlies = 16, credit = '') {
   return out;
 }
 
-// The loss he can see (2026-12-17): what `me` is down at the end of the immediate capture sequence (core.js capturePlies: the reply, then
-// captures, and checks answered by captures; a quiet move ends it), with `credit` (the piece his own move took). A window summed over the whole
-// engine line hides a loss when he gives material back later: 4204c2d6 7.Bxf7+ Kxf7 8.d5 Nxf2 9.Kxf2 is a bishop for a pawn after one move,
-// the knight comes back three moves later, and the 6-ply sum read "even". It counts when it is more than the window's own loss and
-// - the evaluation confirms it: the drop (`cpDrop`, centipawns for `me`, before his move minus after) is at least 50 per pawn of the visible
-//   loss plus the window's, and 100 at least;
-// - he gives it back, it is not won back by force: where the loss falls under it for good (counted after each of my moves, a capture of mine
-//   after his retake of it, and not on the last move, where the line stops inside an exchange), his move was a capture and mine took back on
-//   that square (8...Nxf2 9.Kxf2). A capture of mine after a quiet move of his wins it back (e5eded9b 7.Bxf7+ Kxf7 8.Ng5+ Kg8 9.Qxg4: no
-//   loss; also only -0.97 in the evaluation);
-// - unless `more` is allowed, the line does not take more later (then the later loss is the story, as before: 49479c14 9...Bh5 Nxe5 ... Bxh5).
-// `floor`: the loss counts as won back only under this many pawns (default: under the visible loss itself; 1 asks only whether any of it stays).
-// -> { plies (moves of the sequence), loss (pawns), trade (js/trade.js tradeOf over the sequence), more (the line takes more later) } or null.
-export function visibleLoss(fen, pv, me, credit, cpDrop, windowLoss = 0, { more: allowMore = false, floor = null } = {}) {
-  if (!pv || !pv.length || cpDrop == null) return null;
-  const n = capturePlies(fen, pv); if (!n) return null;
-  const loss = pvLoss(fen, pv, me, n, VAL[credit] || 0).loss;
-  if (loss < 1 || loss <= windowLoss || cpDrop < Math.max(100, 50 * (loss + Math.min(windowLoss, loss)))) return null;
-  // the rest of the line, as far as narrate tells it: what I am down after each of my moves
-  const c = new Chess(fen), moves = [], cps = [];
-  let d = -(VAL[credit] || 0);
-  for (let i = 0; i < Math.min(pv.length, 16); i++) {
-    let m; try { m = c.move({ from: pv[i].slice(0, 2), to: pv[i].slice(2, 4), promotion: pv[i][4] || 'q' }); } catch (e) { break; }
-    if (m.captured) d += (m.color === me ? -1 : 1) * VAL[m.captured];
-    if (m.promotion) d += (m.color === me ? -1 : 1) * (VAL[m.promotion] - 1);
-    moves.push({ m, d });
-  }
-  // settled after each of my moves: a capture of mine he takes back at once counts after his retake, and one on the last move is not counted
-  // (the line stops inside that exchange)
-  moves.forEach(({ m, d }, i) => {
-    if (i < n || m.color !== me) return;
-    const nx = moves[i + 1];
-    if (m.captured && !nx) return;
-    cps.push({ i, d: m.captured && nx.m.captured && nx.m.to === m.to ? nx.d : d });
-  });
-  const more = cps.some(x => x.d > loss), under = floor == null ? loss : Math.min(floor, loss);
-  let k = cps.length; while (k > 0 && cps[k - 1].d < under) k--;
-  if (k < cps.length) { // from cps[k] on the loss stays under the visible one: how did it come back?
-    const i = cps[k].i, mine = moves[i].m, his = moves[i - 1] && moves[i - 1].m;
-    if (!(mine.captured && his && his.captured && his.to === mine.to)) return null; // won back by force: not a loss he has to see
-  }
-  if (more && !allowMore) return null;
-  return { plies: n, loss, trade: tradeOf(fen, pv, me, n, credit), more };
-}
-// Centipawns for `me` (a mate is 10000), and the centipawns of a winning chance (the inverse of core.js winW, within +-1000).
-const cpFor = (l, me) => { const c = cpOf(l); return c == null ? null : me === 'w' ? c : -c; };
-// What his move cost in the evaluation (centipawns for `me`, the best line before it minus the line after it), null without both lines.
-export const cpDropOf = (beforeLine, afterLine, me) => (beforeLine && afterLine ? cpFor(beforeLine, me) - cpFor(afterLine, me) : null);
+// The centipawns of a winning chance (the inverse of core.js winW, within +-1000). visibleLoss, cpFor and cpDropOf live in core.js (classifyGame
+// uses them too) and are exported from here as before.
+export { visibleLoss, cpDropOf };
 const cpOfWin = w => { const x = Math.max(-0.95, Math.min(0.95, (w - 50) / 50)); return Math.max(-1000, Math.min(1000, Math.log((1 + x) / (1 - x)) / 0.00368208)); };
+// When the line gives some of a visible loss back (visibleLoss: final under loss): what he gives back, and where the whole line ends
+// (95d2ff79 23...Reb8 Bxb8 b5 Bd6 Bf7 Rxf7 Kxf7: "Later he gives back the exchange (a rook for a bishop). At the end of the line he has won a
+// piece."). Every branch that tells a visible loss adds them, so the end result is never left at the first capture's amount. [] otherwise.
+export function giveBackLines(v) {
+  if (!v || !(v.final < v.loss) || !v.back) return [];
+  const back = wonWords(v.back); if (!back) return [];
+  const w = wonWords(v.full);
+  return [`Later he gives back ${back}.`, w ? `At the end of the line he has won ${w}.` : v.full.net <= -1 ? 'At the end of the line you are ahead in material.' : 'At the end of the line the material is even.'];
+}
 // The story of the refutation (narrate), told to the end of the visible capture sequence when that is where the loss is
 // (visibleLoss: a line that gives the material back later), else over 16 plies. `vis` set when the sequence told it.
 export function tellLoss(fen, pv, me, credit, cpDrop) {
@@ -260,8 +224,9 @@ export function explain(g, e) {
   const lossWords = loss >= 1 ? wonWords(trade) || amountWords(loss) : '';
   const clean = !lossWords || lossWords === amountWords(loss); // a clean win, told by its value words ("a piece")
   const worse = () => worseWords(before.l[0], after && after.l[0], me, fenBefore, fenAfter);
-  // after a story told to the end of the capture sequence: where the engine's whole line leaves him (it gives some material back)
-  const laterLine = () => `After ${e.san}, the line ${out.punish.slice(0, 6).join(' ')} leaves you ${worse()}.`;
+  // after a story told to the end of the capture sequence: what he gives back later, and where the engine's whole line leaves him
+  let gbDone = false;
+  const laterLine = v => { gbDone = true; return [...giveBackLines(v), `After ${e.san}, the line ${out.punish.slice(0, 6).join(' ')} leaves you ${worse()}.`]; };
 
   // Finishing a won game: his last move was a mistake and left a piece loose: that is the first line, whatever the kind of the event
   let looseLine = false;
@@ -315,7 +280,7 @@ export function explain(g, e) {
       out.lines.push(`After ${e.san}, ${replySan} comes with check, and the follow-up ${lossWords ? `wins him ${lossWords}` : `leaves you ${worse()}`}.`);
     } else {
       const N = tellLoss(fenAfter, reply, me, credit, cpDrop);
-      if (N.loss >= 1) { pushStory(out, N); if (N.vis) out.lines.push(laterLine()); }
+      if (N.loss >= 1) { pushStory(out, N); if (N.vis) out.lines.push(...laterLine(N.vis)); }
       else {
         const ans = answerLine(fenAfter, reply[0], me);
         if (ans && !ans.startsWith('His best answer')) out.lines.push(ans);
@@ -335,8 +300,8 @@ export function explain(g, e) {
   } else if (e.kind === 'slip' || e.kind === 'endgame') {
     { const w0 = stands(before.l[0], me, fenBefore), w1 = stands(after && after.l[0], me, fenAfter);
       out.lines.push(w0 === w1 ? `${e.kind === 'endgame' ? 'In this endgame you were' : 'You were'} ${w0}. After ${e.san} you still are, but by much less.` : `${e.kind === 'endgame' ? 'In this endgame you were' : 'You were'} ${w0}. After ${e.san} you are ${w1}.`); }
-    const N = tellLoss(fenAfter, reply, me, credit, cpDrop); // (the first line already says where the move leaves him: no later line)
-    if (N.loss >= 1) pushStory(out, N);
+    const N = tellLoss(fenAfter, reply, me, credit, cpDrop); // (the first line already says where the move leaves him: only what he gives back)
+    if (N.loss >= 1) { pushStory(out, N); if (N.vis) { gbDone = true; out.lines.push(...giveBackLines(N.vis)); } }
     else {
       const ans = answerLine(fenAfter, reply[0], me); if (ans) out.lines.push(ans);
       for (const l of endgameWhy(fenBefore, fenAfter, reply, before.l[0].pv, me, e.kind === 'endgame')) out.lines.push(l);
@@ -348,7 +313,7 @@ export function explain(g, e) {
     // you can see" is only for a loss that really comes later in the line
     const N = tellLoss(fenAfter, reply, me, credit, cpDrop);
     // (a story whose first loss he sees at once, confirmed by the evaluation, is not "beyond" either, even when the line wins more later)
-    if (N.loss >= 1) { pushStory(out, N); if (N.vis) out.lines.push(laterLine()); else if (N.at > 2 && !visibleLoss(fenAfter, reply, me, credit, cpDrop, 0, { more: true, floor: 1 })) out.lines.push('This one is beyond what you can be expected to see, so it is not counted against you.'); return finishOut(); }
+    if (N.loss >= 1) { pushStory(out, N); if (N.vis) out.lines.push(...laterLine(N.vis)); else if (N.at > 2 && !visibleLoss(fenAfter, reply, me, credit, cpDrop, 0, { more: true, floor: 1 })) out.lines.push('This one is beyond what you can be expected to see, so it is not counted against you.'); return finishOut(); }
     const ans = answerLine(fenAfter, reply[0], me); if (ans) out.lines.push(ans);
     const pl = vis ? { loss: vis.loss, at: 0 } : reply.length ? pvLoss(fenAfter, reply, me, 6, VAL[credit] || 0) : { loss: 0, at: -1 };
     if (pl.loss >= 1 && pl.at >= 0 && pl.at <= 2) out.lines.push(`He answers ${replySan}, and the line ${out.punish.slice(0, 6).join(' ')} ${lossWords ? `wins him ${lossWords}` : `leaves you ${worse()}`}.`);
@@ -357,6 +322,8 @@ export function explain(g, e) {
   }
   return finishOut();
   function finishOut() {
+    // a visible loss told in words of its own (lossWords) that the line partly gives back: the end result too
+    if (vis && !gbDone && lossWords && out.lines.some(l => l.includes(lossWords))) out.lines.push(...giveBackLines(vis));
     // a tactic that is a capture with a long swap (3 or more captures) the stored lines confirm: add the swap
     if (e.kind === 'tactic' && swapS && swapS.seq.length >= 3 && swapS.stopAt >= 2 && swapS.net < 0 && verify(g, e.ply, swapS) === 'ok') {
       const R = swapReview(swapS, { kind: 'miscount', san: e.san }, me, { fen: fenBefore });
@@ -467,7 +434,7 @@ export function whyNotText({ fen, uci, me, line, bestW = null, force = false, be
   const loss = vis ? vis.loss : loss6, t = vis ? vis.trade : tradeOf(after, line.pv, me, 6, taken);
   const bad = w < 45 || (bestW != null && bestW - w >= 10);
   if (line.t === 'm' && w < 50) return `${m.san}? He has ${rs}, and it leads to mate.`;
-  if (loss >= 1 && bad) return `${m.san}? He answers ${rs} and wins ${wonWords(t) || amountWords(loss)}.`;
+  if (loss >= 1 && bad) return `${m.san}? He answers ${rs} and wins ${wonWords(t) || amountWords(loss)}.${vis && vis.final < vis.loss ? ' He gives some of it back later.' : ''}`;
   if (taken && isEven(t) && bad) return bestW != null && bestW - w >= 10
     ? `${m.san} is an even trade after ${rs}, but your chances fall from ${Math.round(bestW)}% to ${Math.round(w)}%.`
     : `${m.san} is an even trade after ${rs}, but it leaves you ${stands(line, me, after)}.`;

@@ -201,7 +201,9 @@ test('reply blunders: the kinds where his move allowed the winning reply, per ga
 // 7db300f9 20...R6d7 +6.72, 314cf46f 10...Nxa1 +3.01, 0d52f1cf 7...Bb4 +5.31 and 4740c640 15...Be6 +6.27 lose a piece or more; 24222340 6.d3
 // -0.83 (6...Ng4 wins the e3 pawn: smaller than the stored line's, still a real tactic). The counts follow the data (the seeds are regenerated
 // by other lanes): hand-checked bounds, the five checked events pinned, and replyBlunders equal to a count by hand.
-test('real data: reply blunders are about half of the counted blunders in his games (150 of 288 in 234 on Dec 17)', { skip: !BACKUP && 'CT_BACKUP not set' }, () => {
+// CLSV 6 (a loss he sees at once counts, core.js visibleLoss): 153 of 290. 4204c2d6 7.Bxf7+ deep -> miscount, 3166fab2 18...Re8 deep -> tactic
+// (the exchange, at the end of a 7-ply capture sequence), e3f06e5e 10...Qd5 missed -> tactic (Be4 wins a knight for a pawn).
+test('real data: reply blunders are about half of the counted blunders in his games (153 of 290 in 234, CLSV 6)', { skip: !BACKUP && 'CT_BACKUP not set' }, () => {
   const { replyBlunders, REPLY_KINDS } = pzMod;
   const seed = JSON.parse(readFileSync(new URL('../data/games-seed.json', import.meta.url), 'utf8'));
   const bk = JSON.parse(readFileSync(BACKUP, 'utf8')).games, have = new Set(seed.map(g => g.id));
@@ -217,6 +219,8 @@ test('real data: reply blunders are about half of the counted blunders in his ga
     const g = seed.find(x => x.id.startsWith(id)), e = g && classifyGame(g).events.find(x => x.ply === ply);
     assert.ok(e && e.sev === 'blunder' && REPLY_KINDS.includes(e.kind), `${id} ${ply}: ${e && e.kind}`);
   }
+  const bx = seed.find(x => x.id.startsWith('4204c2d6')), b12 = classifyGame(bx).events.find(x => x.ply === 12);
+  assert.equal(b12.kind, 'miscount', '7.Bxf7+ gives a bishop for a pawn at once: counted (CLSV 6), not "deep"');
 });
 test('the lesson and drill A name what his reply takes, the trade and how the line ends (e5eded9b 31.Qc5+; Or, 2026-12-17)', async () => {
   const { bcRows } = pzMod, { mask } = await import('../js/i18n.js'), { HE } = await import('../js/i18n-he.js');

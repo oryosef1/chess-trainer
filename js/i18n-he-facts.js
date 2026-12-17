@@ -47,7 +47,16 @@ const WIN_FRAMES = [
   [`The line ${ph(0)} wins `, `הווריאנט ${ph(0)} מרוויח `, '.', '.', 1, 1, false],
   [`${ph(0)}? He answers ${ph(1)} and wins `, `${ph(0)}? הוא עונה ${ph(1)} ומרוויח `, '.', '.', 2, 2, false],
   [`Then ${ph(0)} takes your ${ph(1)} on ${ph(2)}, and the line wins him `, `אחר כך ${ph(0)} לוקח את ה${ph(1)} שלך ב־${ph(2)}, והווריאנט מרוויח לו `, '.', '.', 3, 1, true],
+  // His threats: what the threat wins, named by its pieces (js/threat.js thrFacts; the value-word forms are in js/i18n-he-thr.js)
+  [`${ph(0)} gives check, and then he wins `, `${ph(0)} נותן שח, ואחר כך הוא זוכה ב`, '.', '.', 1, 1, true],
+  [`${ph(0)} is a quiet move, and then he wins `, `${ph(0)} הוא מסע שקט, ואחר כך הוא זוכה ב`, '.', '.', 1, 1, true],
+  // a visible loss he gives some of back later (explain.js giveBackLines, whyNotText; 2026-12-17)
+  ['Later he gives back ', 'אחר כך הוא מחזיר ', '.', '.', 0, 0, true],
+  ['At the end of the line he has won ', 'בסוף הווריאנט הוא הרוויח ', '.', '.', 0, 0, true],
+  [`${ph(0)}? He answers ${ph(1)} and wins `, `${ph(0)}? הוא עונה ${ph(1)} ומרוויח `, '. He gives some of it back later.', '. אחר כך הוא מחזיר חלק מזה.', 2, 2, true],
 ];
+add('At the end of the line the material is even.', 'בסוף הווריאנט החומר שווה.');
+add('At the end of the line you are ahead in material.', 'בסוף הווריאנט אתה ביתרון חומרי.');
 const MOVES = {}; // per key: how many leading placeholders are moves (for the castling-with-check variants below)
 // a clean win names its pieces ("a rook", "a rook and a pawn", "two knights": js/trade.js wonWords, 2026-12-17): the lists in every frame
 for (const [en0, he0, en1, he1, n, moves, fresh] of WIN_FRAMES) for (const w of [...(fresh ? WON : TRADES), ...LISTS]) { const [en, he] = w(n); add(en0 + en + en1, he0 + he + he1); MOVES[en0 + en + en1] = moves; }
