@@ -36,6 +36,7 @@
 /* ---- the page: paper to the bottom (the band shows only beside the computer sidebar); type */
 html[data-look=study] body{min-height:100vh;min-height:100dvh}
 html[data-look=study] body:not(.tx-l){font-size:15px}
+html[data-look=study] :where(small){font-size:max(12px,.84em)} /* a bare small under the denser body text stays 12px or more */
 html[data-look=study] h1,html[data-look=study] h2,html[data-look=study] h3{font-weight:600;letter-spacing:-.015em}
 html[data-look=study] h1{font-size:24px;letter-spacing:-.025em}
 html[data-look=study] h2{font-size:18px}
@@ -265,6 +266,7 @@ html[data-look=study] .roast .rfix{background:var(--acc);color:var(--acc-ink);bo
   html[data-look=study] .list.plan > .item{padding:6px 6px;min-height:44px}
   html[data-look=study] .hero,html[data-look=study] .hero.next{padding:18px 20px}
   html[data-look=study] .hero.next .nx h2{font-size:22px}
+  html[data-look=study] .hero button{min-height:40px}
   html[data-look=study] .opt:not(.lookopt){min-height:64px}
   html[data-look=study] .group{min-height:120px}
   html[data-look=study] .card{margin-bottom:18px}
