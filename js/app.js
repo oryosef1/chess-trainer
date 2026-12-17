@@ -3358,8 +3358,9 @@ async function rushRun(mode) {
   const saveRun = () => {
     over = true; clearInterval(timer);
     const R = S.meta.rush || {}; best = R[mode] || 0; newBest = score > best;
-    S.meta.rush = { ...R, [mode]: Math.max(best, score), runs: (R.runs || 0) + 1 };
-    daily().rush = (daily().rush || 0) + 1;
+    const played = score + strikes > 0;   // a run left at once, before one puzzle, is not a run
+    S.meta.rush = { ...R, [mode]: Math.max(best, score), runs: (R.runs || 0) + (played ? 1 : 0) };
+    if (played && mode === 'r3') daily().rush = (daily().rush || 0) + 1;   // the weekly task asks for a three-minute run
     for (const p of missed) { const id = 'z-' + p.id; if (!S.deck[id]) { const it = { id, kind: 'puz', pid: p.id, due: addDays(localDate(), 1), step: -1, reps: 0, lapses: 1 }; S.deck[id] = it; store.put('deck', id, it).catch(() => {}); } }
     for (const id of seen) if (!seen0.has(id)) markSeen(id);
     if (score) addXP(Math.min(60, score * 2), 'puzzle rush');
