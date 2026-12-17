@@ -657,6 +657,8 @@ function vToday() {
   // Rated games wait only for the must-dos Today offers (a must-do that did not fit shows as "tomorrow")
   const hiddenMust = PLAN.blocks.filter(b => b.minutes === 0).reduce((a, b) => a + b.entries.filter(e => e.must).length, 0);
   const mustLeft = PLAN.blocks.reduce((a, b) => a + b.entries.filter(e => e.must && e.planned > 0).length, 0);
+  // the review of the last loss is planned and not done: the next rated game waits for it too
+  const lossLeft = PLAN.blocks.some(b => b.entries.some(e => e.id === 'loss' && e.planned > 0));
   // ---- the rows
   const chip = (t, cls = '') => `<span${cls ? ` class="${cls}"` : ''}>${t}</span>`;
   const blockRows = PLAN.blocks.filter(b => b.minutes > 0).map(b => {
@@ -694,7 +696,7 @@ function vToday() {
   const hhmm = t => new Date(t).toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit', hour12: false });
   if (!RULES || (!(lossRun >= 2) && tg.length < 3)) extra.push({ href: '#warmup', short: 'Warm-up before a game', g: 'mine', s: `${3} of your recent mistakes, then your game checklist.`, tagMin: 3, done: (dl.warm || 0) > tg.length });
   if (!RULES) extra.push({ href: '#import', short: 'Rated games', g: 'play', s: 'Play on Chess.com, then import them here.', count: tg.length ? `${tg.length} today` : '', gameMin: 20, done: false });
-  else extra.push({ href: '#import', short: breakUntil ? `Rated games: after ${hhmm(breakUntil)}` : mustLeft ? 'Rated games: after your must-dos' : 'Rated games', g: 'play', s: lossRun >= 2 ? 'Two losses in a row: done for today.' : breakUntil ? `After your break, from ${hhmm(breakUntil)}. Train meanwhile.` : mustLeft ? `First your ${mustLeft} must-do${mustLeft > 1 ? 's' : ''}.` : 'Rapid on Chess.com (10 min or more), then import it.', count: `${tg.length}/3`, gameMin: 20, done: tg.length >= 3 || lossRun >= 2, wait: !!breakUntil || mustLeft > 0 });
+  else extra.push({ href: '#import', short: breakUntil ? `Rated games: after ${hhmm(breakUntil)}` : mustLeft ? 'Rated games: after your must-dos' : lossLeft ? 'Rated games: after your last-loss review' : 'Rated games', g: 'play', s: lossRun >= 2 ? 'Two losses in a row: done for today.' : breakUntil ? `After your break, from ${hhmm(breakUntil)}. Train meanwhile.` : mustLeft ? `First your ${mustLeft} must-do${mustLeft > 1 ? 's' : ''}.` : lossLeft ? 'First review your last loss, while you remember it.' : 'Rapid on Chess.com (10 min or more), then import it.', count: `${tg.length}/3`, gameMin: 20, done: tg.length >= 3 || lossRun >= 2, wait: !!breakUntil || mustLeft > 0 || lossLeft });
   // must-dos finished today: a line in the Done box, with the minutes they asked for
   const mustDone = mustAll.filter(m => m.todo === 0).map(m => ({ short: m.label, g: 'mine', must: true, sub: [], prog: [], tagMin: m.x.task.target * m.mult * PL.paceOf(pace, m.kind) / 60, done: true, noact: true, mustDone: true }));
   const steps = [...blockRows, ...extra];

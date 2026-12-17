@@ -56,18 +56,21 @@ export function plan({ hours = 5, queues = {}, pace = {}, mustDos = [], done = {
     return { id: b.id, max: b.max, entries, doneMin: (done[b.id] || 0) / 60, mustMin: 0, minutes: 0, spare: 0 };
   });
   // 1. every must-do, first
+  // (the urgent `first` entry, the review of the last loss, is funded with them and before them: it is never squeezed out by the blocks before it)
   let pool = half ? 15 : total;
-  for (const b of info) for (const e of b.entries) {
-    if (!e.must || e.n <= 0) continue;
+  for (const pass of [0, 1]) for (const b of info) for (const e of b.entries) {
+    if (!(pass ? e.must : e.first && !e.must) || e.n <= 0) continue;
     const want = Math.max(e.n * paceOf(pace, e.kind) / 60 + (b.mustMin === 0 ? b.doneMin : 0), MIN_SHOWN), room = Math.max(0, b.max - b.mustMin);
     const g = Math.min(want, pool, room);
     if (g < MIN_SHOWN || g < Math.min(want, paceOf(pace, e.kind) / 60) - 1e-9) { e.grant = 0; continue; }   // at least 5 minutes, and room for one whole item
     e.grant = g; b.mustMin += g; pool -= g;
   }
-  let remaining = half ? total - info.reduce((a, b) => a + b.mustMin, 0) : pool;
+  // whole minutes from here on: the blocks show their must minutes rounded, so the pool is counted rounded too (else 12.5 + 12.5 shows as 26 of 25)
+  const mustRound = info.reduce((a, b) => a + Math.round(b.mustMin), 0);
+  let remaining = half ? total - mustRound : Math.max(0, total - mustRound);
   // 2. the normal queues, in order
   for (const b of info) {
-    const normal = b.entries.filter(e => !e.must), nd = need(normal, pace), carry = Math.max(0, b.doneMin - b.mustMin);
+    const normal = b.entries.filter(e => !e.must && !e.first), nd = need(normal, pace), carry = Math.max(0, b.doneMin - b.mustMin);
     let alloc = 0;
     if (half) { if (b.id === 'openings') { const c = nd + carry; alloc = c > 0 ? Math.min(15, Math.max(c, MIN_SHOWN)) : 0; } }
     else if (nd <= 0) alloc = Math.min(Math.floor(carry), Math.max(0, b.max - b.mustMin));              // finished: exactly the minutes done
@@ -94,9 +97,10 @@ export function plan({ hours = 5, queues = {}, pace = {}, mustDos = [], done = {
       if (e.open) return { ...e, planned: 0, over: 0, minutes: 0 };
       const per = paceOf(pace, e.kind) / 60;
       let planned;
-      if (e.must) { const g = e.grant || 0; planned = g > 0 ? Math.min(e.n, Math.max(1, Math.floor(g / per + 1e-9))) : 0; }
-      else planned = Math.min(e.n, Math.max(0, Math.round(normLeft / per + 1e-9)));
-      if (!e.must) normLeft -= planned * per;
+      const funded = e.must || e.first;
+      if (funded) { const g = e.grant || 0; planned = g > 0 ? Math.min(e.n, Math.max(1, Math.floor(g / per + 1e-9))) : 0; }
+      else { const k = normLeft / per + 1e-9; planned = Math.min(e.n, Math.max(0, k >= 1 ? Math.floor(k) : Math.round(k))); }   // never more than the block holds (2 lessons in a block of 45 minutes)
+      if (!funded) normLeft -= planned * per;
       return { ...e, planned, over: e.n - planned, minutes: r1(planned * per) };
     });
     const open = entries.find(e => e.open); if (open) open.minutes = r1(Math.max(0, normLeft));
