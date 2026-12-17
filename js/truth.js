@@ -45,3 +45,18 @@ export function winningWords(fen, uci) {
 // "Find his reply" asks for his best answer to my blunder, and its box explains his reply. A missed win is explained from the position before my move
 // (what I should have played), so those events are not for this drill (D3).
 export const refuteOk = e => e.sev === 'blunder' && !!e.visible && e.kind !== 'missed';
+
+// Where the quiz of a line is asked: before the first of MY moves (the side's parity) from the first new move on (`from`: the line's own, not the
+// teaching start of a locked line) that is the answer, and where every option is a legal move (each tried on its own board). (OP-2)
+// -> the index into `moves`, or -1.
+export function quizPly(moves, from, mine, quiz) {
+  const fresh = n => { const c = new Chess(); for (let j = 0; j < n; j++) c.move(moves[j]); return c; };
+  const legal = (n, o) => { try { return !!fresh(n).move(typeof o === 'object' ? o.san : o); } catch (e) { return false; } };
+  let first = -1;
+  for (let i = Math.max(0, from); i < moves.length; i++) {
+    if (i % 2 !== mine || moves[i] !== quiz.before) continue;
+    if (first < 0) first = i;
+    if (quiz.options.every(o => legal(i, o))) return i;
+  }
+  return first;
+}

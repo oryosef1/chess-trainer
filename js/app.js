@@ -9,7 +9,7 @@ import { T as RT, LABEL_EN } from './reviewtext.js';
 import { weekOf, weekAt, argOfKey, keyOfArg, weekGames, roastWeek, weekRows, labelsOf, labelsReady, compactLabels, primeLabels, dateText, MIN_GAMES, MOTIF } from './roast.js';
 import { stat as RSTAT } from './roasttext.js';
 import { classifyGame, recheckPlies, fensOf, goodMoves, uciToSan, pvToSan, winFor, resultScore, KINDS, nullMoveFen, PIECE_NAME, pvLoss, pvGain, evalText, attacksFrom, CLSV, wantGame, captureNet, creditOf } from './core.js';
-import { dropLine, dangerOf, winningWords, refuteOk } from './truth.js';
+import { dropLine, dangerOf, winningWords, refuteOk, quizPly } from './truth.js';
 import { narrate, explain, explainBetter, lessBest } from './explain.js';
 import { PIECES } from './caro.js';
 import { WPIECES, WORDER } from './white.js';
@@ -2229,11 +2229,8 @@ function vCaroLine(...parts) {
   const label = n => `${n % 2 === 0 ? (n / 2 + 1) + '.' : (n - 1) / 2 + 1 + '...'}${moves[n]}`;
   const it = pieceItem(P0), st = it ? pieceStats(T, P0) : null;
   // the quiz comes before the first of my own moves with that name (the same move name can come earlier for the other side)
-  const Q = P.quiz; let qk = moves.indexOf(Q.before, P.from);
-  for (let i = qk; i >= 0 && i < moves.length; i = moves.indexOf(Q.before, i + 1)) {
-    const c = new Chess(sanLine(moves.slice(0, i).join(' ')).fen);
-    if (Q.options.every(o => { try { return !!c.move(typeof o === 'object' ? o.san : o); } catch (e) { return false; } })) { qk = i; break; }
-  }
+  const Q = P.quiz; let qk = quizPly(moves, P0.from, T.side === 'w' ? 0 : 1, Q); // the same rule as piece(): my own move, from the line's first new move on (OP-2)
+  if (qk < 0) qk = Math.max(0, moves.indexOf(Q.before));
   const qfen = sanLine(moves.slice(0, qk).join(' ')).fen;
   const wrong = Q.options.filter((o, i) => i !== Q.answer && typeof o === 'object');
   const trap = TRAPS[P.id] || P0.trap;
