@@ -180,8 +180,8 @@ export async function fixa({ url, browser }) {
         const f = 'rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b KQkq - 0 1';
         for (const k of Object.keys(S.deck)) if (k.startsWith('sur-')) delete S.deck[k];
         const g = S.games[0];
-        S.deck['sur-t1'] = { id: 'sur-t1', kind: 'sur', fen: f, his: '1.e4', book: '1.d4', tree: 'caro', gameId: g.id, opp: g.opp, lastUci: 'e2e4', mine: 'e5', due: localDate(), step: -1, reps: 0, lapses: 0 };
-        S.deck['sur-t2'] = { id: 'sur-t2', kind: 'sur', fen: f, his: '1.e4', book: '1.d4', tree: 'caro', gameId: g.id, opp: g.opp, lastUci: 'e2e4', mine: 'f6', due: localDate(), step: -1, reps: 0, lapses: 0 };
+        S.deck['sur-t1'] = { id: 'sur-t1', kind: 'sur', fen: f, his: '1.e4', book: '1.d4', tree: 'dragon', gameId: g.id, opp: g.opp, lastUci: 'e2e4', mine: 'e5', due: localDate(), step: -1, reps: 0, lapses: 0 };
+        S.deck['sur-t2'] = { id: 'sur-t2', kind: 'sur', fen: f, his: '1.e4', book: '1.d4', tree: 'dragon', gameId: g.id, opp: g.opp, lastUci: 'e2e4', mine: 'f6', due: localDate(), step: -1, reps: 0, lapses: 0 };
         S.surScanned = true;
       });
       await nav(page, 'surprise');
