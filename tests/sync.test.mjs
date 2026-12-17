@@ -202,3 +202,10 @@ test('G1: a seed game already stored under a pasted id is not added again', () =
   const real = JSON.parse(readFileSync(new URL('../data/games-seed.json', import.meta.url), 'utf8'));
   assert.equal(seedFresh(real, real.slice(0, 5)).length, real.length - 5);
 });
+test('G1: the same moves against the same opponent hours apart are two games (a rematch); minutes apart, one', () => {
+  const a = { id: 'a', opp: 'ann', san: ['e4', 'e5', 'Qh5', 'Nc6', 'Bc4', 'Nf6', 'Qxf7#'], end: 1797100000 };
+  assert.deepEqual(seedFresh([{ ...a, id: 'b', end: a.end + 714 }], [a]).map(g => g.id), [], 'a pasted copy 12 minutes off is the same game');
+  assert.deepEqual(seedFresh([{ ...a, id: 'c', end: a.end + 3 * 3600 }], [a]).map(g => g.id), ['c'], 'a rematch 3 hours later is kept');
+  const text = [pgn('1', 'ann', '1. e4 e5 2. Qh5 Nc6 3. Bc4 Nf6 4. Qxf7#', '2026.12.10'), pgn('2', 'ann', '1. e4 e5 2. Qh5 Nc6 3. Bc4 Nf6 4. Qxf7#', '2026.12.12')].join('\n\n');
+  assert.equal(pickNew(text, parse, [], []).fresh.length, 2, 'two days apart: both imported');
+});

@@ -37,6 +37,9 @@ test('T4 and G5: the words for a drop match the numbers', () => {
   assert.equal(dropLine('Ba6', 50, 20), 'Ba6 makes your position worse: from about equal to losing.');
   assert.equal(dropLine('a4', 50, 40), 'a4 makes your position worse: from about equal to a bit worse.');
   assert.equal(dropLine('Nf3', 80, 40), 'Nf3 throws away your advantage: you go from winning to a bit worse.');
+  assert.equal(dropLine('Nf3', 76, 62.9), 'Nf3 gives back part of your advantage: you go from winning to a bit better (76% to 63%).'); // still better after it: never "throws away"
+  assert.equal(dropLine('Nf3', 70, 56), 'Nf3 gives back part of your advantage: you go from clearly better to a bit better (70% to 56%).');
+  for (let a = 55; a <= 100; a += 0.5) for (let b = 55; b < a; b += 0.5) assert.ok(!dropLine('Nf3', a, b).includes('throws away'), `${a} -> ${b}`);
   assert.equal(dropLine('Bc1', 30, 28), 'Bc1 makes your position worse: your chances fall from 30% to 28%.');
   for (let a = 0; a <= 100; a += 3) for (let b = 0; b < a; b += 3) {
     const t = dropLine('Nf3', a, b);

@@ -49,24 +49,30 @@ const r1 = x => Math.round(x * 10) / 10;
 export function plan({ hours = 5, queues = {}, pace = {}, mustDos = [], done = {} }) {
   const total = Math.round(hours * 60), half = total <= 30;
   const info = BLOCKS.map(b => {
-    // an entry marked `first` (the review of the last loss) goes before the must-dos; the must-dos open the rest of the block
+    // an entry marked `first` (the review of the last loss) is shown before the must-dos; the must-dos open the rest of the block
     const q = queues[b.id] || [];
     let entries = [...q.filter(e => e.first), ...mustDos.filter(m => m.block === b.id).map(m => ({ ...m, must: true })), ...q.filter(e => !e.first)];
     if (half) entries = entries.filter(e => e.must || (b.id === 'openings' && e.kind === 'card'));   // the 30-minute day: due opening cards and must-dos
     return { id: b.id, max: b.max, entries, doneMin: (done[b.id] || 0) / 60, mustMin: 0, minutes: 0, spare: 0 };
   });
   // 1. every must-do, first
-  // (the urgent `first` entry, the review of the last loss, is funded with them and before them: it is never squeezed out by the blocks before it)
+  // (the urgent `first` entry, the review of the last loss, is funded right after them, before any normal queue: it is never squeezed out
+  // by the blocks before it, and it never pushes a must-do out)
   let pool = half ? 15 : total;
-  for (const pass of [0, 1]) for (const b of info) for (const e of b.entries) {
+  for (const pass of [1, 0]) for (const b of info) for (const e of b.entries) {
     if (!(pass ? e.must : e.first && !e.must) || e.n <= 0) continue;
     const want = Math.max(e.n * paceOf(pace, e.kind) / 60 + (b.mustMin === 0 ? b.doneMin : 0), MIN_SHOWN), room = Math.max(0, b.max - b.mustMin);
     const g = Math.min(want, pool, room);
     if (g < MIN_SHOWN || g < Math.min(want, paceOf(pace, e.kind) / 60) - 1e-9) { e.grant = 0; continue; }   // at least 5 minutes, and room for one whole item
     e.grant = g; b.mustMin += g; pool -= g;
   }
-  // whole minutes from here on: the blocks show their must minutes rounded, so the pool is counted rounded too (else 12.5 + 12.5 shows as 26 of 25)
-  const mustRound = info.reduce((a, b) => a + Math.round(b.mustMin), 0);
+  // whole minutes from here on: the blocks show their must minutes rounded, so the pool is counted rounded too (else 12.5 + 12.5 shows as 26 of 25).
+  // Largest remainder: the rounded minutes add up to the rounded sum, never over the pool (40 + 12.5 + 7.5 shows as 60, not 61).
+  const mustSum = Math.min(half ? 15 : total, Math.round(info.reduce((a, b) => a + b.mustMin, 0)));
+  for (const b of info) b.mustR = Math.floor(b.mustMin + 1e-9);
+  let extra = mustSum - info.reduce((a, b) => a + b.mustR, 0);
+  for (const b of [...info].sort((x, y) => (y.mustMin - y.mustR) - (x.mustMin - x.mustR))) { if (extra <= 0) break; if (b.mustMin - b.mustR > 1e-9) { b.mustR++; extra--; } }
+  const mustRound = info.reduce((a, b) => a + b.mustR, 0);
   let remaining = half ? total - mustRound : Math.max(0, total - mustRound);
   // 2. the normal queues, in order
   for (const b of info) {
@@ -80,18 +86,18 @@ export function plan({ hours = 5, queues = {}, pace = {}, mustDos = [], done = {
     }
     b.norm = Math.round(alloc); remaining = Math.max(0, remaining - b.norm);
   }
-  if (half) remaining = total - info.reduce((a, b) => a + b.norm + Math.round(b.mustMin), 0);
+  if (half) remaining = total - info.reduce((a, b) => a + b.norm + b.mustR, 0);
   // 3. spare time: the open-ended queues, in order
   if (!half) for (const [id, cap] of SPARE) {
     const b = info.find(x => x.id === id);
     if (!b.entries.some(e => e.open) || remaining <= 0) continue;
-    const room = cap - (b.norm + Math.round(b.mustMin)); if (room <= 0) continue;
+    const room = cap - (b.norm + b.mustR); if (room <= 0) continue;
     const add = Math.min(room, remaining);
     if (b.norm + b.mustMin === 0 && add < MIN_BLOCK) continue;
     b.spare = add; remaining -= add;
   }
   const blocks = info.map(b => {
-    const minutes = Math.round(b.mustMin) + b.norm + b.spare;
+    const minutes = b.mustR + b.norm + b.spare;
     let mustLeft = b.mustMin, normLeft = Math.max(0, b.norm + b.spare - Math.max(0, b.doneMin - b.mustMin));
     const entries = b.entries.map(e => {
       if (e.open) return { ...e, planned: 0, over: 0, minutes: 0 };

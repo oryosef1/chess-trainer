@@ -7,10 +7,12 @@ export const BANDS = ['winning', 'clearly better', 'a bit better', 'about equal'
 export const standWord = w => w >= 75 ? 'winning' : w >= 63 ? 'clearly better' : w >= 54.6 ? 'a bit better' : w > 45.4 ? 'about equal' : w > 37 ? 'a bit worse' : w > 25 ? 'clearly worse' : 'losing';
 
 // The sentence for a move that cost win chance (w0 before, w1 after, for the player). "Throws away your advantage" only when he had one
-// and the wording changes; the same wording says what the numbers say.
+// and is no longer better after it; still better but a band lower is "gives back part of it"; the same wording says what the numbers say.
 export function dropLine(san, w0, w1) {
   const a = standWord(w0), b = standWord(w1), p0 = Math.round(w0), p1 = Math.round(w1);
-  if (w0 >= 54.6) return a === b ? `${san}: you are still ${a}, but your winning chances fall from ${p0}% to ${p1}%.` : `${san} throws away your advantage: you go from ${a} to ${b}.`;
+  if (w0 >= 54.6 && a === b) return `${san}: you are still ${a}, but your winning chances fall from ${p0}% to ${p1}%.`;
+  if (w0 >= 54.6 && w1 >= 54.6) return `${san} gives back part of your advantage: you go from ${a} to ${b} (${p0}% to ${p1}%).`; // still better after it
+  if (w0 >= 54.6) return `${san} throws away your advantage: you go from ${a} to ${b}.`;
   return a === b ? `${san} makes your position worse: your chances fall from ${p0}% to ${p1}%.` : `${san} makes your position worse: from ${a} to ${b}.`;
 }
 

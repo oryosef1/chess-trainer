@@ -30,6 +30,10 @@ export async function flow({ url, browser }) {
     await page.click('.topbar .x'); await sleep(2000);
     const w = await where(page);
     check(`D1 ${sel}: the top-bar back leaves the drill`, w.hash === '#' + from && !w.topbar, JSON.stringify(w));
+    await page.goBack(); await sleep(2000);
+    const w1 = await where(page);
+    check(`D1 ${sel}: Back after leaving by a button does not open the drill again`, !w1.hash.startsWith('#' + sel) && !w1.topbar, JSON.stringify(w1));
+    await go(page, from, 900);
     await page.click(`a[href="#${sel}"]`); await sleep(3000);
     await page.goBack(); await sleep(2000);
     const w2 = await where(page);

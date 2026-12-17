@@ -15,24 +15,29 @@ export const splitPgn = text => String(text || '').replace(/\r/g, '').split(/\n(
 // The games in `text` that are not in `games` (the list) or `queue`: -> { fresh (oldest first), dups (already in the list), read, skipped }.
 // The same game seen once without its link and once with it counts once.
 export const gameKey = g => g.opp + '|' + g.san.join(' ');
-// The seed games that are not in `have` yet, by id or by opponent + moves (a pasted game has its own id: the same game under two ids
+// One game under two ids (pasted, and from chess.com): same opponent, same moves, and end times under an hour apart (a pasted copy's
+// end differs by minutes). A rematch that repeats every move hours or days later is another game.
+export const SAME_GAME_S = 3600;
+export const keyIndex = games => { const m = new Map(); for (const g of games) addKey(m, g); return m; };
+export function addKey(idx, g) { const k = gameKey(g); if (!idx.has(k)) idx.set(k, []); idx.get(k).push(g); }
+export const findSame = (idx, g) => (idx.get(gameKey(g)) || []).find(x => !(x.end && g.end) || Math.abs(x.end - g.end) < SAME_GAME_S) || null;
+// The seed games that are not in `have` yet, by id or as the same game (a pasted game has its own id: the same game under two ids
 // would show twice in the list).
 export function seedFresh(seed, have) {
-  const ids = new Set(have.map(g => g.id)), keys = new Set(have.map(gameKey));
-  return seed.filter(g => !ids.has(g.id) && !keys.has(gameKey(g)));
+  const ids = new Set(have.map(g => g.id)), idx = keyIndex(have);
+  return seed.filter(g => !ids.has(g.id) && !findSame(idx, g));
 }
 export function pickNew(text, parse, games, queue = []) {
   const ids = new Set([...games, ...queue].map(g => g.id)), fresh = [], dups = [];
-  const key = gameKey;
-  const seen = new Map([...games, ...queue].map(g => [key(g), g]));
+  const seen = keyIndex([...games, ...queue]);
   let read = 0, skipped = 0;
   for (const b of splitPgn(text)) {
     let g = null; try { g = parse(b); } catch (e) { /* unreadable */ }
     if (!g) { if (/\[Event /.test(b)) skipped++; continue; }
     read++;
-    const same = ids.has(g.id) ? [...games, ...queue].find(x => x.id === g.id) : seen.get(key(g));
+    const same = ids.has(g.id) ? [...games, ...queue].find(x => x.id === g.id) : findSame(seen, g);
     if (same) { if (games.includes(same)) dups.push(same); continue; }
-    ids.add(g.id); seen.set(key(g), g); fresh.push(g);
+    ids.add(g.id); addKey(seen, g); fresh.push(g);
   }
   fresh.sort((a, b) => a.end - b.end);
   return { fresh, dups, read, skipped };

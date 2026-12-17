@@ -8,7 +8,8 @@ export const HE_TRUTH = {};
 BANDS.forEach((a, i) => {
   BANDS.forEach((b, j) => {
     if (j <= i) return;
-    if (i <= 2) for (const [s, h] of [['', ''], [WATCH, WATCH_HE]]) HE_TRUTH[`⟦0⟧ throws away your advantage: you go from ${a} to ${b}.${s}`] = `⟦0⟧ מבזבז את היתרון שלך: העמדה שלך הייתה ${POS[i]} ועכשיו היא ${POS[j]}.${h}`;
+    if (i <= 2 && j <= 2) for (const [s, h] of [['', ''], [WATCH, WATCH_HE]]) HE_TRUTH[`⟦0⟧ gives back part of your advantage: you go from ${a} to ${b} (⟦1⟧ to ⟦2⟧).${s}`] = `⟦0⟧ מחזיר חלק מהיתרון שלך: העמדה שלך הייתה ${POS[i]} ועכשיו היא ${POS[j]} (מ־⟦1⟧ ל־⟦2⟧).${h}`;
+    else if (i <= 2) for (const [s, h] of [['', ''], [WATCH, WATCH_HE]]) HE_TRUTH[`⟦0⟧ throws away your advantage: you go from ${a} to ${b}.${s}`] = `⟦0⟧ מבזבז את היתרון שלך: העמדה שלך הייתה ${POS[i]} ועכשיו היא ${POS[j]}.${h}`;
     else for (const [s, h] of [['', ''], [WATCH, WATCH_HE]]) HE_TRUTH[`⟦0⟧ makes your position worse: from ${a} to ${b}.${s}`] = `⟦0⟧ מרע את העמדה שלך: העמדה הייתה ${POS[i]} ועכשיו היא ${POS[j]}.${h}`;
   });
   if (i <= 2) for (const [s, h] of [['', ''], [WATCH, WATCH_HE]]) HE_TRUTH[`⟦0⟧: you are still ${a}, but your winning chances fall from ⟦1⟧ to ⟦2⟧.${s}`] = `⟦0⟧: אתה עדיין ${YOU[i]}, אבל סיכויי הניצחון שלך יורדים מ־⟦1⟧ ל־⟦2⟧.${h}`;

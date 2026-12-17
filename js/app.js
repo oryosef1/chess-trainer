@@ -4,7 +4,7 @@ import * as store from './store.js';
 import * as engine from './engine.js';
 import * as TB from './tb.js';
 import { labelCounts, labelGame, labelMove, accuracy, makeBook, LABV, OWN_BAD, TABLE, LABEL_SYM, LABEL_COLOR, keyMoments, reviewState, graphPoints, evShow, priceOfD5, openingName, LABELS } from './review.js';
-import { monthUrls, pickNew, gameKey, seedFresh, analyseQuick, due as syncDue, relabelInChunks, splitSaved, exportable, savePendingGame } from './sync.js';
+import { monthUrls, pickNew, keyIndex, addKey, findSame, seedFresh, analyseQuick, due as syncDue, relabelInChunks, splitSaved, exportable, savePendingGame } from './sync.js';
 import { T as RT, LABEL_EN } from './reviewtext.js';
 import { weekOf, weekAt, argOfKey, keyOfArg, weekGames, roastWeek, weekRows, labelsOf, labelsReady, compactLabels, primeLabels, dateText, MIN_GAMES, MOTIF, pickMotif } from './roast.js';
 import { stat as RSTAT } from './roasttext.js';
@@ -172,11 +172,12 @@ async function loadSeed() {
   const seed = await (await fetch(SEEDS[USER])).json();
   S.seedCount = seed.length;
   const fresh = new Set(seedFresh(seed, S.games)); // the same game already stored under another id (a pasted one) is not added twice
+  const idx = keyIndex(S.games);
   for (const g of seed) {
-    const have = S.byId[g.id];
+    const have = S.byId[g.id] || (fresh.has(g) ? null : findSame(idx, g)); // by id, or the same game stored under another id
     if (!have && !fresh.has(g)) continue;
     if (have) {
-      S.imported.delete(g.id);
+      if (have.id === g.id) S.imported.delete(g.id);
       // a stored copy from before the deeper check takes the seed's deeper analysis
       if (g.deep && !have.deep) { have.ev = g.ev; have.deep = g.deep; S.cls[have.id] = classifyGame(have); setLabels(have); store.put('games', have.id, gameDoc(have)).catch(() => {}); }
       continue;
@@ -228,10 +229,10 @@ async function loadBackupMemory(data) {
   for (const g of S.games.filter(x => S.imported.has(x.id))) { delete S.byId[g.id]; delete S.byRid[g.rid]; delete S.cls[g.id]; delete S.labels[g.id]; }
   S.games = S.games.filter(x => !S.imported.has(x.id)); S.imported = new Set(); S.queue = [];
   const sp0 = splitSaved(all.games, { byId: S.byId }); S.queue = sp0.queue; // a game still being analysed waits in the queue, never in the games list
-  const keys0 = new Set(S.games.map(gameKey));
+  const keys0 = keyIndex(S.games);
   for (const g of sp0.finished) {
-    if (S.byId[g.id] || keys0.has(gameKey(g))) continue; // the same game stored twice under two ids shows once
-    keys0.add(gameKey(g));
+    if (S.byId[g.id] || findSame(keys0, g)) continue; // the same game stored twice under two ids shows once
+    addKey(keys0, g);
     addGame(g, g.clsv === CLSV ? g.cls : undefined); S.imported.add(g.id);
   }
   S.reviews = {}; for (const r of all.reviews) S.reviews[r.id] = r;
@@ -281,10 +282,10 @@ async function loadSaved() {
     const sp0 = splitSaved(all.games, { queue: S.queue, cur: S.sync.cur, byId: S.byId }); // a game still being analysed waits in the queue, never in the games list
     S.queue = sp0.queue;
     const relabel = []; // games stored before the labels: they get them after the first screen, a few at a time (see relabelLater)
-    const keys0 = new Set(S.games.map(gameKey));
+    const keys0 = keyIndex(S.games);
     for (const g of sp0.finished) {
-      if (S.byId[g.id] || keys0.has(gameKey(g))) continue; // the same game stored twice under two ids shows once
-      keys0.add(gameKey(g));
+      if (S.byId[g.id] || findSame(keys0, g)) continue; // the same game stored twice under two ids shows once
+      addKey(keys0, g);
       const fresh = g.clsv === CLSV ? g.cls : null, needLab = g.labv !== LABV;
       addGame(g, fresh || undefined, { lazy: needLab }); S.imported.add(g.id);
       if (needLab) relabel.push(g); else if (!fresh) store.put('games', g.id, gameDoc(g)).catch(() => {}); // keep the result for next time
@@ -588,10 +589,12 @@ function route() {
 // same address (a drill started from Today keeps #today), as route() would wipe it
 function routeIdle() { if (inSession || S.guard || view.querySelector('.topbar')) return; route(); }
 let skipPop = false;
+// drills that own their address (no session entry of their own): leaving one by a button replaces it, so Back never lands in it again (D1)
+const OWNED = ['bcdrill', 'bforce', 'swapdrill', 'pundrill', 'calc'];
 const go = h => {
-  const sess = inSession && inSession === location.hash;
+  const sess = inSession && inSession === location.hash, owned = OWNED.includes(location.hash.slice(1).split('-')[0]);
   if (location.hash === '#' + h) { if (sess) { inSession = null; skipPop = true; try { history.back(); } catch (e) { skipPop = false; } } route(); }
-  else if (sess) { inSession = null; location.replace('#' + h); }
+  else if (sess || owned) { inSession = null; location.replace('#' + h); }
   else location.hash = h;
 };
 
@@ -3859,7 +3862,7 @@ async function drill({ title, themes, n = 10, showTheme, review = false, preset 
   if (list.length && !onFinish) paceStart(review ? 'missed' : 'puzzle', list.length); // lessons keep their own timer
   if (!list.length) { view.innerHTML = `${topbar(title, { close: 'train' })}<section class="hero" style="margin-top:12px"><h2>Nothing left here right now</h2><p>${review ? 'No missed puzzles are due. They come back on their own schedule.' : 'You have seen every puzzle near your rating for this pattern.'}</p></section>`; return; }
   const start = P.rating; let right = 0, i = 0; const missed = {};
-  paceCount(() => i);
+  if (!onFinish) paceCount(() => i); // a lesson's puzzles are counted by the lesson's own timer, not as puzzles
   const next = () => {
     cleanup();
     if (i >= list.length) {
@@ -5337,7 +5340,7 @@ function coachGame({ color, mode, routine = false, clock = null, resume = null }
   resignBar();
   const kingSq = () => { for (const row of new Chess(hist[hist.length - 1].fen).board()) for (const p of row) if (p && p.type === 'k' && p.color === color) return p.square; return null; };
   const safe = p => p.catch(() => ({ b: null, l: [] }));
-  const stalled = retry => { busy = false; say('The engine did not answer.', 'bad'); $('#gact').innerHTML = '<button type="button" id="eretry">Retry</button>'; $('#eretry').onclick = () => { resignBar(); say(''); retry(); }; };
+  const stalled = retry => { carry = null; busy = false; say('The engine did not answer.', 'bad'); $('#gact').innerHTML = '<button type="button" id="eretry">Retry</button>'; $('#eretry').onclick = () => { resignBar(); say(''); retry(); }; };
 
   function gameOver() {
     const c = board.chess, rep3 = threefold(hist.map(h => h.fen)); // from the game's own list: board.chess forgets its history on every board.set; the leave guard stays while the game goes on: it is cleared by end()
@@ -5491,7 +5494,7 @@ function coachGame({ color, mode, routine = false, clock = null, resume = null }
       if (!coached && !bookHere.next.has(san) && !bookLeft) { const { P } = bookWhy(bookHere, ply, books[0]); bookLeft = { ply, san, bk: books[0], P }; if (P) metLines.add(P.id); }
       if (bookHere.next.has(san)) {
         const { why } = bookWhy(bookHere, ply, san);
-        if (coached && why) carry = { t: `Book move ✓ ${why}`, cls: 'ok' };
+        if (coached && why) { const note = `Book move ✓ ${why}`; if (carry) carry.html = (carry.html || '') + `<p class="note">${esc(note)}</p>`; else carry = { t: note, cls: 'ok' }; } // the blunder-check verdict stays the headline
       } else if (coached) {
         const bk = books[0], { P, why } = bookWhy(bookHere, ply, bk);
         bookLeft = { ply, san, bk, P }; if (P) metLines.add(P.id);
@@ -5517,8 +5520,9 @@ function coachGame({ color, mode, routine = false, clock = null, resume = null }
       prevW = w1;
       if (coached && !wasBook && drop >= 4 && !blunder && uci !== best && !(w0 > 97 && w1 > 90)) {
         const bw = explainBetter({ fenBefore: before, best, betterLine: mine.l[0].pv, betterEval: mine.l[0], me: color, afterBadLine: reply.l[0], punishFirst: reply.l[0].pv[0], punishSan: uciToSan(after, reply.l[0].pv[0]), fenAfterBad: after });
-        carry = { t: `${san} ${drop >= 8 ? 'was a mistake' : 'was a little inaccurate'} (−${Math.round(drop)}%). Better was ${bestSan}.`, cls: 'warn',
-          html: `<div class="helpbox"><p><b>Why ${esc(bestSan)} was better</b></p>${bw.map(l => `<p>${esc(l)}</p>`).join('')}</div>` };
+        const t = `${san} ${drop >= 8 ? 'was a mistake' : 'was a little inaccurate'} (−${Math.round(drop)}%). Better was ${bestSan}.`;
+        const html = `<div class="helpbox"><p><b>Why ${esc(bestSan)} was better</b></p>${bw.map(l => `<p>${esc(l)}</p>`).join('')}</div>`;
+        carry = carry ? { ...carry, html: `<p class="note">${esc(t)}</p>${html}` } : { t, cls: 'warn', html }; // a blunder-check verdict stays the headline
       } else if (!blunder && !wasBook) say('');
       await engineTurn(reply);
     };

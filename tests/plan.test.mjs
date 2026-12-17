@@ -204,6 +204,17 @@ test('T6: the urgent review of the last loss is funded on 1- and 2-hour days, be
   }
 });
 
+test('T6: funding the last-loss review never pushes a must-do out (1-hour day, 3 must-dos)', () => {
+  const md = [{ id: 'm', block: 'tactics', kind: 'puzzle', n: 10 }, { id: 'm2', block: 'calc', kind: 'calc', n: 10 }, { id: 'm3', block: 'games', kind: 'position', n: 10 }];
+  const q = full(), q2 = full(); q2.games = q2.games.map(e => e.id === 'loss' ? { ...e, first: true } : e);
+  const without = plan({ hours: 1, queues: q, mustDos: md }), withLoss = plan({ hours: 1, queues: q2, mustDos: md });
+  for (const m of md) {
+    const a = by(without, m.block).entries.find(e => e.id === m.id), b = by(withLoss, m.block).entries.find(e => e.id === m.id);
+    assert.equal(b.planned, a.planned, `${m.id}: ${a.planned} planned without the loss review, ${b.planned} with it`);
+  }
+  assert.ok(sum(withLoss) <= 60);
+});
+
 test('T11: the minutes of the blocks never add up to more than the day, and a block never plans more lessons than it holds', () => {
   const must = [{ id: 'a', block: 'tactics', kind: 'puzzle', n: 10 }, { id: 'b', block: 'games', kind: 'position', n: 5 }];   // 12.5 minutes each at the start pace
   for (const h of [1, 2, 3, 4, 5, 6]) {
