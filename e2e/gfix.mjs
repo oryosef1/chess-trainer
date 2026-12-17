@@ -88,6 +88,18 @@ export async function gfix({ url, browser }) {
       const st = await page.evaluate(() => ({ arrows: document.querySelectorAll('#b g.arrow').length, head: document.querySelector('#coach .rvhead b')?.textContent, badge: !!document.querySelector('#b .rvbadge') }));
       check('G9 Show the better move: one arrow, no old badge, the coach still on his move', st.arrows === 1 && st.head === before && /f6/.test(before) && !st.badge, JSON.stringify({ before, ...st }));
     }
+    if (on('G10')) {
+      await go(page, 'play', 1500);
+      await page.evaluate(() => { const cl = (g, v) => document.querySelector(`.chips[data-g="${g}"] [data-v="${v}"]`).click(); cl('color', 'b'); cl('mode', 'coached'); cl('routine', 'off'); cl('clock', 'off'); document.querySelector('#go').click(); });
+      await sleep(page, 600);
+      await page.waitForFunction(() => window.__tb && window.__tb.inputOn, null, { timeout: 120000 });
+      const first = await page.evaluate(() => document.querySelector('#pmoves')?.textContent);
+      await mv(page, 'h7', 'h6'); // not in any line of his repertoire
+      await page.waitForSelector('#keepit', { timeout: 120000 }); await page.click('#keepit');
+      await page.waitForFunction(() => window.__tb.inputOn, null, { timeout: 120000 }); await sleep(page, 500);
+      const exp = await page.evaluate(() => document.querySelector('#exp')?.innerText || '');
+      check('G10 after Keep my move off the book, no plan of the line he did not play', !/Out of the book/.test(exp), first + ' | ' + exp.slice(0, 80));
+    }
   } catch (e) { check('crash', false, e.message.split('\n')[0]); }
   if (errs.list.length) check('no page errors', false, errs.list[0]);
   await close();

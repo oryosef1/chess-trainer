@@ -5458,7 +5458,7 @@ function coachGame({ color, mode, routine = false, clock = null, resume = null }
         $('#gact').innerHTML = '<button type="button" class="alt" id="keepit">Keep my move</button><button type="button" id="usebook">Play the book move</button>';
         const mvB = new Chess(before).move(bk);
         $('#usebook').onclick = async () => { bookLeft = null; $('#exp').innerHTML = ''; say(''); resignBar(); await board.set(before, false); board.lastMove(hist[hist.length - 1].uci); board.arrow(mvB.from + mvB.to, 'good'); prompt(`Play ${bk} (green arrow).`); busy = false; board.enable(color); };
-        $('#keepit').onclick = async () => { $('#exp').innerHTML = ''; say(''); resignBar(); bookTree = null; await board.set(after, false); board.lastMove(uci); busy = false; bookHere = null; busy = true; await afterChecks(); };
+        $('#keepit').onclick = async () => { $('#exp').innerHTML = ''; say(''); resignBar(); bookTree = null; bookPlan = null; /* the plan of the line he did not play */ await board.set(after, false); board.lastMove(uci); busy = false; bookHere = null; busy = true; await afterChecks(); };
         showBelowBoard($('#msg'));
         return;
       }
