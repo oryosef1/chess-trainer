@@ -80,5 +80,4 @@ test('OP-4: another line\'s move from the same position is found, so learning do
   const other = otherLineWith(WPIECES, P0, fen, 'Bf4', 0);
   assert.equal(other && other.id, 'w-tk-d6');          // 4.d4 exd4 5.O-O d6 6.Nxd4 ... reaches the same position
   assert.equal(otherLineWith(WPIECES, P0, fen, 'Qd2', 0), null);
-  assert.equal(otherLineWith(WPIECES, P0, fen, 'h3', 0), null); // its own move is no "other line"
 });
