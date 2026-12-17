@@ -76,6 +76,16 @@ export async function flow({ url, browser }) {
     }
   }
 
+  // T3: the intro's detour ends when it is left: a later "find better" screen goes back to its game, not to the trophy page
+  if (on('T3') && backup) {
+    await go(page, 'today', 1000);
+    await page.evaluate(() => { __ct.S.introNext = 'intro-4'; }); await go(page, 'games', 800);
+    check('T3: introNext is cleared by leaving to another screen', await page.evaluate(() => __ct.S.introNext == null));
+    const g = await page.evaluate(() => { const x = __ct.S.games.find(q => __ct.S.cls[q.id].events.length); return { rid: x.rid, ply: __ct.S.cls[x.id].events[0].ply }; });
+    await go(page, `fix-${g.rid}-${g.ply}`, 1200);
+    check('T3: the fix screen goes back to its game', await page.$eval('.topbar .x', x => x.dataset.close) === 'game-' + g.rid);
+  }
+
   // T2: the top-bar back after a Back does not close the app (deep link, ‹, phone Back, ‹ again)
   if (on('T2')) {
     for (const first of ['settings', 'week']) {
