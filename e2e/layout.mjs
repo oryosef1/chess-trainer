@@ -1,7 +1,7 @@
 // Hebrew, right-to-left and layout checks (bug hunt layout.md L1-L14, today T8/T13, games G14, learn L8):
 // the wide-screen action bar, the selected move's contrast, bidi reading order of counts and dates, row alignment, mirrored cues, tap targets, board size on a huge screen.
 // Most checks need Or's backup (CT_BACKUP) for real games; the pure-CSS ones run without it.
-import { openApp, loadBackup, errors, visibleEnglish, opponentNames, hebrewSweep } from './helpers.mjs';
+import { openApp, loadBackup, errors, visibleEnglish, opponentNames, hebrewSweep, seedLook } from './helpers.mjs';
 import { existsSync } from 'node:fs';
 
 const sleep = (page, ms) => page.waitForTimeout(ms);
@@ -9,6 +9,7 @@ const go = async (page, h, ms = 1400) => { await page.evaluate(x => { location.h
 async function ctxPage(browser, url, { w, h, lang = 'en', scheme = 'dark', phone = false }) {
   const ctx = await browser.newContext({ viewport: { width: w, height: h }, colorScheme: scheme, serviceWorkers: 'block', baseURL: url, ...(phone ? { isMobile: true, hasTouch: true, deviceScaleFactor: 2 } : {}) });
   await ctx.addInitScript(l => { try { localStorage.setItem('lang', l); } catch (e) { /* none */ } }, lang);
+  await seedLook(ctx);
   return { ctx, page: await ctx.newPage() };
 }
 // WCAG contrast of an element's text colour on an opaque background colour, both read from computed style

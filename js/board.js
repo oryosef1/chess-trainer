@@ -20,6 +20,9 @@ const ARROWS = {
   warning: { class: 'ar-warn' }, info: { class: 'ar-info' },
 };
 
+// the look's piece glide (--glide, a plain number of ms), read when a board is created
+const glideMs = () => { try { const v = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--glide')); return v >= 0 ? v : 160; } catch (e) { return 160; } };
+
 export class Board {
   constructor(el, { fen, orientation = 'w', onMove = null, coords = true } = {}) {
     this.chess = new Chess(fen); window.__tb = this; // lets the automated tests read the position
@@ -28,7 +31,7 @@ export class Board {
     this.cb = new Chessboard(el, {
       position: this.chess.fen(), orientation: orientation === 'w' ? COLOR.white : COLOR.black,
       assetsUrl: './lib/cm-assets/',
-      style: { cssClass: 'trainer', showCoordinates: coords && document.body.dataset.coords !== 'off', animationDuration: 160, pieces: { file: `pieces/${document.body.dataset.pieces === 'standard' ? 'standard' : 'staunty'}.svg` } },
+      style: { cssClass: 'trainer', showCoordinates: coords && document.body.dataset.coords !== 'off', animationDuration: glideMs(), pieces: { file: `pieces/${document.body.dataset.pieces === 'standard' ? 'standard' : 'staunty'}.svg` } },
       extensions: [{ class: Markers, props: { autoMarkers: null } }, { class: Arrows }, { class: PromotionDialog }, { class: RightClickAnnotator }],
     });
     // right-click and drag draws your own arrows and circles (Shift: red, Alt: blue); a left click clears them

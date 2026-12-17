@@ -3,7 +3,7 @@
 // - Data files, board pieces and the Firebase code: from the cache at once, refreshed in the background.
 // - The engine files: from the cache only once downloaded (they never change; new versions get new names).
 const V = 'ct-v41';
-const SHELL = ['./', './index.html', './js/app.js', './js/srs.js', './js/bc.js', './js/bctext.js', './js/forcing.js', './js/see.js', './js/review.js', './js/sync.js', './js/i18n-he-sync.js', './js/reviewtext.js', './js/i18n-he-review.js', './js/roast.js', './js/roasttext.js', './js/i18n-he-roast.js', './js/i18n-he-fxhe.js', './js/i18n-he-bini.js', './data/openings.json', './js/swap.js', './js/swaptext.js', './js/i18n-he-swap.js', './data/swaps.json', './js/conv.js', './js/convtext.js', './js/convlesson.js', './js/i18n-he-conv.js', './data/conv-ok.json', './data/conv-lesson.json', './js/board.js', './js/store.js', './js/cards.js', './js/plan.js', './js/fb.js', './js/firebase-config.js', './js/core.js', './js/truth.js', './js/i18n-he-truth.js',
+const SHELL = ['./', './index.html', './js/app.js', './js/looks.js', './js/motion.js', './js/i18n-he-looks.js', './css/base.css', './css/look-classic.css', './css/look-club.css', './css/look-arcade.css', './css/look-study.css', './css/motion.css', './js/srs.js', './js/bc.js', './js/bctext.js', './js/forcing.js', './js/see.js', './js/review.js', './js/sync.js', './js/i18n-he-sync.js', './js/reviewtext.js', './js/i18n-he-review.js', './js/roast.js', './js/roasttext.js', './js/i18n-he-roast.js', './js/i18n-he-fxhe.js', './js/i18n-he-bini.js', './data/openings.json', './js/swap.js', './js/swaptext.js', './js/i18n-he-swap.js', './data/swaps.json', './js/conv.js', './js/convtext.js', './js/convlesson.js', './js/i18n-he-conv.js', './data/conv-ok.json', './data/conv-lesson.json', './js/board.js', './js/store.js', './js/cards.js', './js/plan.js', './js/fb.js', './js/firebase-config.js', './js/core.js', './js/truth.js', './js/i18n-he-truth.js',
   './js/engine.js', './js/explain.js', './js/endgames.js', './js/lessons.js', './js/courses.js', './js/puzzles.js', './js/i18n.js',
   './js/caro.js', './js/white.js', './js/dtree.js', './js/rep_bini.js', './js/tb.js', './js/scout.js', './js/i18n-he.js', './js/i18n-he-lessons.js', './js/i18n-he-caro.js', './js/i18n-he-dtree.js', './js/i18n-he-white.js', './js/dragon.js', './js/grunfeld.js', './js/i18n-he-dragon.js', './js/i18n-he-caro2.js', './js/i18n-he-grunfeld.js', './js/i18n-he-dtree2.js', './js/i18n-he-white2.js', './js/i18n-he-ui.js', './js/i18n-he-cards.js', './js/i18n-he-fixa.js', './js/i18n-he-fixb.js', './js/i18n-he-explain.js', './js/i18n-he-plan.js', './js/i18n-he-calc.js', './js/i18n-he-fxlearn.js', './lib/chess.js', './manifest.json', './icon-192.png'];
 
@@ -11,7 +11,7 @@ self.addEventListener('install', e => {
   e.waitUntil(caches.open(V).then(c => Promise.all(SHELL.map(u => c.add(u).catch(() => {})))).then(() => self.skipWaiting()));
 });
 self.addEventListener('activate', e => {
-  e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k.startsWith('ct-') && k !== V).map(k => caches.delete(k)))).then(() => self.clients.claim()));
+  e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k.startsWith('ct-') && k !== V && k !== 'fonts-ct').map(k => caches.delete(k)))).then(() => self.clients.claim()));
 });
 
 const timeout = (p, ms) => Promise.race([p, new Promise((_, rej) => setTimeout(() => rej(new Error('slow')), ms))]);
@@ -35,6 +35,16 @@ async function staleWhileRevalidate(req) {
 }
 async function cacheFirst(req) {
   const c = await caches.open(V);
+  const hit = await c.match(req);
+  if (hit) return hit;
+  const r = await fetch(req);
+  if (r.ok) c.put(req, r.clone());
+  return r;
+}
+
+// Google Fonts (the look's font link and its font files): cache-first into fonts-ct, which activate keeps. Only ok responses are stored.
+async function cacheFirstFonts(req) {
+  const c = await caches.open('fonts-ct');
   const hit = await c.match(req);
   if (hit) return hit;
   const r = await fetch(req);
@@ -68,6 +78,7 @@ self.addEventListener('fetch', e => {
   }
   // Firebase's own traffic (sign-in, database) and Chess.com / Lichess always go to the network untouched
   if (url.origin !== location.origin) {
+    if (url.hostname === 'fonts.googleapis.com' || url.hostname === 'fonts.gstatic.com') { e.respondWith(cacheFirstFonts(req)); return; }
     if (url.hostname === 'www.gstatic.com' && url.pathname.startsWith('/firebasejs/')) e.respondWith(cacheFirst(req));
     return;
   }

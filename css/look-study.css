@@ -1,0 +1,29 @@
+/* Study: paper and graphite, thin lines, the current item marked with the highlighter. Tokens only; component rules come with lane C. */
+[data-look=study]{
+  /* Surfaces */
+  --bg:light-dark(#f7f7f6,#0f1011);--surface:light-dark(#ffffff,#161719);--tonal:light-dark(#efefed,#1d1e21);--tonal-2:light-dark(#e3e3e0,#2a2c30);--line:light-dark(#e3e3e0,#24262a);--line-2:light-dark(#cfcfcb,#33363b);--band:light-dark(#e8e8e6,#070808);--scrim:light-dark(#17181a66,#000000b3);
+  /* Text */
+  --ink:light-dark(#17181a,#e8e9eb);--soft:light-dark(#5a5e64,#8d9299);--faint:light-dark(#85888e,#60656c);
+  /* Brand */
+  --brand:light-dark(#17181a,#e8e9eb);--brand-ink:light-dark(#f7f7f6,#0f1011);--acc:#ffd60a;--acc-ink:#17181a;--acc-hi:light-dark(#fff2a3,#3a340f);--acc-text:light-dark(#6e5400,#ffd60a);--glow:light-dark(#ffd60a59,#ffd60a40);--shadow:light-dark(#17181a2e,#00000099);--knob:light-dark(#ffffff,#e8e9eb);
+  /* States */
+  --ok:light-dark(#15803d,#4ade80);--bad:light-dark(#d92d20,#f87171);--warn:light-dark(#b86e00,#fbbf24);--ok-ink:light-dark(#ffffff,#052e16);--bad-ink:light-dark(#ffffff,#2b0a0a);
+  /* Areas */
+  --a-tactics:light-dark(#e9e5de,#2f2b26);--a-tactics-ink:light-dark(#17181a,#e8e9eb);--a-tactics-edge:var(--line-2);
+  --a-calc:light-dark(#e3e7ea,#262c31);--a-calc-ink:light-dark(#17181a,#e8e9eb);--a-calc-edge:var(--line-2);
+  --a-mine:light-dark(#ece4e4,#2e2828);--a-mine-ink:light-dark(#17181a,#e8e9eb);--a-mine-edge:var(--line-2);
+  --a-endgames:light-dark(#e5e9e2,#272c25);--a-endgames-ink:light-dark(#17181a,#e8e9eb);--a-endgames-edge:var(--line-2);
+  --a-lessons:light-dark(#e8e4ec,#2a262e);--a-lessons-ink:light-dark(#17181a,#e8e9eb);--a-lessons-edge:var(--line-2);
+  --a-play:light-dark(#e1ebe3,#242e27);--a-play-ink:light-dark(#17181a,#e8e9eb);--a-play-edge:var(--line-2);
+  --a-openings:light-dark(#e2e8ee,#232a31);--a-openings-ink:light-dark(#17181a,#e8e9eb);--a-openings-edge:var(--line-2);
+  /* Board */
+  --sq-light:light-dark(#e4e7eb,#b6bec7);--sq-dark:light-dark(#a7b1bc,#6c7886);--sq-last:light-dark(#ffd60a70,#ffd60a5c);
+  /* Fonts */
+  --f-body:"IBM Plex Sans Hebrew","Segoe UI",system-ui,sans-serif;--f-head:"IBM Plex Sans Hebrew","Segoe UI",system-ui,sans-serif;--f-num:"Cascadia Mono",ui-monospace,"SF Mono",Menlo,Consolas,monospace;--f-move:"Cascadia Mono",ui-monospace,"SF Mono",Menlo,Consolas,monospace;
+  /* Shape */
+  --r:8px;--r-btn:6px;--r-chip:6px;--btn-edge:0px;--line-w:1px;
+  /* Motion */
+  --ease:cubic-bezier(.2,0,0,1);--ease-out:cubic-bezier(.2,0,0,1);--dur-s:90ms;--dur-m:140ms;--dur-l:240ms;--glide:110;
+  /* Private to this look */
+  --study-hl:#ffd60a;--study-hl-ink:#17181a;--study-hls:light-dark(#fff2a3,#3a340f);--study-dot-tactics:#d9822b;--study-dot-calc:#3b82c4;--study-dot-mine:#c4566a;--study-dot-endgames:#7c6bd0;--study-dot-lessons:#8a5fc0;--study-dot-play:#2f9a63;--study-dot-openings:#6a9a2f;
+}

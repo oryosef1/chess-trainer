@@ -30,6 +30,12 @@ Hebrew for a tree lives in `js/i18n-he-<tree>.js`, wired in `js/i18n-he.js`. New
 
 Today is built from seven blocks (Openings, Calculation, Tactics, Your games, Lesson, Endgames, Play) that get minutes for the hours he picks (spec: `docs/specs/2026-12-16-day-plan.md`). `js/plan.js` is pure: `plan({ hours, queues, pace, mustDos, done })`, `ewma`, the active-time timer. `js/app.js` builds the queues in `vToday`, and every session calls `paceStart(kind, items)` / `paceStop(items)` (`resultScreen` and a route change stop it). Saved in `S.meta.dayHours`, `S.meta.pace` and `daily().blockSecs` / `blockItems`; all default safely when absent. Calculation drill A plugs in at `bcDueCount` in `vToday`. Hebrew: `js/i18n-he-plan.js`.
 
+## Looks
+
+Four looks (Club Night, Arcade, Study, Classic), each light and dark, picked in Settings (`docs/specs/2026-12-17-looks.md`). A look is `css/look-<id>.css`:
+tokens under `[data-look=<id>]` (Classic's also under `:where(:root)`, the fallback); `css/base.css` uses only those tokens. `js/looks.js` holds the names, boot
+colours, font links and the prefs migration; the head script in `index.html` sets `data-look`/`data-theme` before first paint. `CT_LOOK=<id>` runs any e2e file under a look.
+
 ## Tests
 
     npm install                                  # playwright 1.64.1 (Chromium comes from ~/Library/Caches/ms-playwright, or: npx playwright install chromium)

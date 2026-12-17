@@ -1,0 +1,29 @@
+/* Arcade: white base, one colour per area, chunky 4px pressable edges. Tokens only; component rules come with lane B. */
+[data-look=arcade]{
+  /* Surfaces */
+  --bg:light-dark(#ffffff,#131f24);--surface:light-dark(#ffffff,#18272e);--tonal:light-dark(#f0f3f6,#21333b);--tonal-2:light-dark(#e1e6eb,#2d4049);--line:light-dark(#e1e6eb,#2d4049);--line-2:light-dark(#cfd7df,#3a525d);--band:light-dark(#e9f2fa,#0a1317);--scrim:light-dark(#2b364099,#000000b3);
+  /* Text */
+  --ink:light-dark(#2b3640,#f1f7fa);--soft:light-dark(#566370,#90a4ae);--faint:light-dark(#7d8996,#6f8691);
+  /* Brand */
+  --brand:#58cc02;--brand-ink:#0e2406;--acc:#ffc800;--acc-ink:#3b2a00;--acc-hi:#ffdd55;--acc-text:light-dark(#8a5f00,#ffc800);--glow:light-dark(#ffc80059,#ffc80066);--shadow:light-dark(#2b364033,#00000080);--knob:#ffffff;
+  /* States */
+  --ok:light-dark(#2c7a0a,#7ddc3b);--bad:light-dark(#d32f2f,#ff7a7a);--warn:light-dark(#b86e00,#ffc800);--ok-ink:light-dark(#ffffff,#0e2406);--bad-ink:light-dark(#ffffff,#2a0707);
+  /* Areas */
+  --a-tactics:#ff4b4b;--a-tactics-ink:#2b0707;--a-tactics-edge:#d63a3a;
+  --a-calc:#a58bf8;--a-calc-ink:#1b1040;--a-calc-edge:#8668e0;
+  --a-mine:#ff9600;--a-mine-ink:#2b1800;--a-mine-edge:#d97f00;
+  --a-endgames:#14b8a6;--a-endgames-ink:#02302b;--a-endgames-edge:#0f968a;
+  --a-lessons:#ec4899;--a-lessons-ink:#3a0420;--a-lessons-edge:#c93a80;
+  --a-play:#58cc02;--a-play-ink:#0e2406;--a-play-edge:#46a302;
+  --a-openings:#1cb0f6;--a-openings-ink:#06283a;--a-openings-edge:#1593cf;
+  /* Board */
+  --sq-light:light-dark(#e8edff,#c9d3f7);--sq-dark:light-dark(#a2b3ef,#7d8fd6);--sq-last:light-dark(#ffd84d8c,#ffd84d73);
+  /* Fonts */
+  --f-body:"Rubik","Heebo",system-ui,sans-serif;--f-head:"Fredoka","Rubik","Heebo",system-ui,sans-serif;--f-num:"Fredoka","Rubik","Heebo",system-ui,sans-serif;--f-move:"Rubik","Heebo",system-ui,sans-serif;
+  /* Shape */
+  --r:16px;--r-btn:14px;--r-chip:99px;--btn-edge:4px;--line-w:2px;
+  /* Motion */
+  --ease:cubic-bezier(.34,1.56,.64,1);--ease-out:cubic-bezier(.2,.9,.3,1);--dur-s:180ms;--dur-m:320ms;--dur-l:500ms;--glide:200;
+  /* Private to this look */
+  --arcade-flame:#ff7a00;--arcade-tint-g:light-dark(#d7ffb8,#21391a);--arcade-tint-o:light-dark(#fff1dc,#3a2a14);--arcade-edge:light-dark(#cfd7df,#0b1519);
+}

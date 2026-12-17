@@ -1,0 +1,29 @@
+/* Club Night: charcoal and felt, brass only on the next step, the big numbers and the active tab. Tokens only; component rules come with lane A. */
+[data-look=club]{
+  /* Surfaces */
+  --bg:light-dark(#eef0ec,#121413);--surface:light-dark(#ffffff,#1a1d1b);--tonal:light-dark(#e2e6e0,#262b28);--tonal-2:light-dark(#d2d8d1,#333a36);--line:light-dark(#d2d8d1,#2c312e);--line-2:light-dark(#bcc4bb,#3d4540);--band:light-dark(#d9ded8,#0b0c0b);--scrim:light-dark(#1f2b2480,#000000b3);
+  /* Text */
+  --ink:light-dark(#15201a,#ece6d6);--soft:light-dark(#4d5a51,#90968e);--faint:light-dark(#6c786f,#6f766f);
+  /* Brand */
+  --brand:light-dark(#8e6a24,#c8a45d);--brand-ink:light-dark(#ffffff,#1b1509);--acc:light-dark(#c8a45d,#e8c987);--acc-ink:#1b1509;--acc-hi:light-dark(#a97d2c,#f1d9a5);--acc-text:light-dark(#7a5a1c,#e8c987);--glow:light-dark(#c8a45d59,#c8a45d66);--shadow:light-dark(#1f2b2440,#000000b3);--knob:light-dark(#ffffff,#ece6d6);
+  /* States */
+  --ok:light-dark(#177040,#74d39b);--bad:light-dark(#c13b28,#e8684f);--warn:light-dark(#8a5a00,#e0b86a);--ok-ink:light-dark(#ffffff,#0b2417);--bad-ink:light-dark(#ffffff,#1d0a05);
+  /* Areas */
+  --a-tactics:light-dark(#8a6d1f,#d6b25e);--a-tactics-ink:light-dark(#ffffff,#17130a);--a-tactics-edge:light-dark(#6f5616,#b79643);
+  --a-calc:light-dark(#2f7566,#86b5a2);--a-calc-ink:light-dark(#ffffff,#0d1a15);--a-calc-edge:light-dark(#245a4e,#6b9a87);
+  --a-mine:light-dark(#935a34,#d0a77f);--a-mine-ink:light-dark(#ffffff,#1f130a);--a-mine-edge:light-dark(#764527,#b08a63);
+  --a-endgames:light-dark(#56703f,#9cb08b);--a-endgames-ink:light-dark(#ffffff,#121a0d);--a-endgames-edge:light-dark(#42562f,#80957a);
+  --a-lessons:light-dark(#746540,#b5a98a);--a-lessons-ink:light-dark(#ffffff,#17140c);--a-lessons-edge:light-dark(#5a4d2f,#988c6e);
+  --a-play:light-dark(#2a7547,#7fbf94);--a-play-ink:light-dark(#ffffff,#0b1d12);--a-play-edge:light-dark(#205a37,#62a07a);
+  --a-openings:light-dark(#587a30,#a9c28a);--a-openings-ink:light-dark(#ffffff,#142009);--a-openings-edge:light-dark(#445f24,#8ba66d);
+  /* Board */
+  --sq-light:light-dark(#c6d2c1,#a3b4a0);--sq-dark:light-dark(#6a8a74,#4f7360);--sq-last:light-dark(#e0b65b70,#e8c98770);
+  /* Fonts */
+  --f-body:"Assistant","Segoe UI",system-ui,sans-serif;--f-head:"Frank Ruhl Libre","Times New Roman",serif;--f-num:"Frank Ruhl Libre","Times New Roman",serif;--f-move:"Assistant","Segoe UI",system-ui,sans-serif;
+  /* Shape */
+  --r:14px;--r-btn:999px;--r-chip:999px;--btn-edge:0px;--line-w:1px;
+  /* Motion */
+  --ease:cubic-bezier(.2,.8,.2,1);--ease-out:cubic-bezier(.2,.8,.2,1);--dur-s:160ms;--dur-m:260ms;--dur-l:420ms;--glide:220;
+  /* Private to this look */
+  --club-felt:light-dark(#24473a,#1f3a2e);--club-felt-ink:light-dark(#eef0e6,#ebeadf);--club-felt-soft:light-dark(#b4c6b6,#a9b9a8);--club-glow-bad:light-dark(#c13b2840,#e8684f80);
+}

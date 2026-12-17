@@ -9,12 +9,19 @@ export const SHOTS = join(HERE, 'shots');
 
 export const ROUTES = 'today,train,openings,games,me,settings,caro,dragon,white,dtree,grtree,spar,scout,surprise,lessons,endgames,tactics,rush,vision,blind,models,trades,rookend,refute,convert,deck,play,analysis,week,roast,trophies,villains,import,boss,patterns'.split(',');
 
+// The look every file runs under: CT_LOOK=club|arcade|study|classic (default club). The helpers seed prefs1 before load (only when the page has none yet,
+// so a test that changes a setting and reloads keeps it): lookAsked true (no picker) and the look. look: null seeds nothing (the picker tests).
+export const curLook = () => process.env.CT_LOOK || 'club';
+export const seedLook = (ctx, { look = curLook(), mode = 'auto', prefs = {} } = {}) => look === null ? Promise.resolve()
+  : ctx.addInitScript(p => { try { if (!localStorage.getItem('prefs1')) localStorage.setItem('prefs1', JSON.stringify(p)); } catch (e) { /* none */ } }, { lookAsked: true, look, mode, ...prefs });
+
 // -> { browser, ctx, page, close }. phone = 390x844 touch; otherwise 1280x900. lang 'en' | 'he'.
-export async function launch({ phone = false, lang = 'en', baseURL, browser } = {}) {
+export async function launch({ phone = false, lang = 'en', baseURL, browser, look = curLook(), mode = 'auto', scheme } = {}) {
   const br = browser || await chromium.launch();
   const ctx = await br.newContext(phone
-    ? { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, deviceScaleFactor: 2, serviceWorkers: 'block', baseURL }
-    : { viewport: { width: 1280, height: 900 }, serviceWorkers: 'block', baseURL });
+    ? { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, deviceScaleFactor: 2, serviceWorkers: 'block', baseURL, ...(scheme ? { colorScheme: scheme } : {}) }
+    : { viewport: { width: 1280, height: 900 }, serviceWorkers: 'block', baseURL, ...(scheme ? { colorScheme: scheme } : {}) });
+  await seedLook(ctx, { look, mode });
   await ctx.addInitScript(l => { try { localStorage.setItem('lang', l); } catch (e) { /* none */ } }, lang);
   const page = await ctx.newPage();
   return { browser: br, ctx, page, close: async () => { await ctx.close(); if (!browser) await br.close(); } };
