@@ -517,12 +517,13 @@ async function grade(item, ok) {
 }
 
 /* ---------------- boss ---------------- */
+const BOSS_WB_MAX = 88;   // +6 is about 90% winning chances: a position above this is already won
 function bossCandidates() {
   const out = [];
   for (const g of S.games) {
     const c = S.cls[g.id];
     if (c.score === 1 || c.peak < 85) continue;
-    const e = c.events.filter(x => x.wb >= 75).sort((a, b) => b.wb - a.wb)[0];
+    const e = c.events.filter(x => x.wb >= 75 && x.wb < BOSS_WB_MAX).sort((a, b) => b.wb - a.wb)[0];   // a boss starts short of the +6 that beats it
     if (e) out.push({ id: `${g.id}-${e.ply}`, g, e });
   }
   return out;
@@ -1519,7 +1520,7 @@ function playOut({ startFen, color, lastUci = null, title = 'Play it out', onExi
       return false;
     }
     const cp = line.t === 'm' ? (w > 50 ? 9999 : -9999) : (color === 'w' ? line.v : -line.v);
-    if (cp >= 600) { finish(true, `You reached a clearly won position (${cp > 9000 ? 'forced mate' : '+' + (cp / 100).toFixed(1)}).${goal.boss ? ' Boss beaten!' : ' Well played!'}`); return true; }
+    if (cp >= 600 && !(goal.boss && myMoves() === 0)) { finish(true, `You reached a clearly won position (${cp > 9000 ? 'forced mate' : '+' + (cp / 100).toFixed(1)}).${goal.boss ? ' Boss beaten!' : ' Well played!'}`); return true; }
     if (w < 60) { finish(false, `The advantage is gone (${Math.round(w)}% winning chances).`); return true; }
     if (myMoves() >= 40) { finish(false, '40 moves and still not won. Retry, or start over.'); return true; }
     return false;
