@@ -430,4 +430,6 @@ export const HE_UI = {
   "Right: after ⟦0⟧, the line ⟦1⟧ wins your ⟦2⟧ on ⟦3⟧. Still want it?": "נכון: אחרי ⟦0⟧, הווריאנט ⟦1⟧ זוכה ב⟦2⟧ שלך ב־⟦3⟧. עדיין רוצה לשחק את זה?",
   "Careful: after ⟦0⟧, ⟦1⟧ and it leads to mate.": "זהירות: אחרי ⟦0⟧, ⟦1⟧ וזה מוביל למט.",
   "Right: after ⟦0⟧, ⟦1⟧ and it leads to mate. Still want it?": "נכון: אחרי ⟦0⟧, ⟦1⟧ וזה מוביל למט. עדיין רוצה לשחק את זה?",
+  // the ◀ ▶ under a learning board (boardNav in js/app.js)
+  "Back to the current move": "חזרה למסע הנוכחי",
 };
