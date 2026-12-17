@@ -32,6 +32,8 @@ window.__appStarted = true;
 import { migratePrefs, needsPicker, LOOKS, LOOK_IDS, fontHref, bootBg, logLook } from './looks.js';
 import { initI18n, setLang, getLang, setNames } from './i18n.js';
 import * as motion from './motion.js';
+import { rankOf, rankAt, nextRankLevel, RANK_IDS, rankImg } from './rank.js';
+import { CUES, SOUND_CHOICES, packFor, cueFile } from './sounds.js';
 // Hebrew reads right to left: the page direction follows the language (the rtl class in index.html styles the screens)
 const applyDir = () => { document.documentElement.dir = getLang() === 'he' ? 'rtl' : 'ltr'; };
 import { nextStep } from './srs.js';
@@ -168,24 +170,59 @@ document.addEventListener('click', e => { const b = e.target.closest && e.target
 const pi = (id, cls = '') => `<span class="pi ${cls}" aria-hidden="true"><svg viewBox="0 0 40 40"><use href="lib/cm-assets/pieces/staunty.svg#${id}"/></svg></span>`;
 
 /* ---------------- sound ---------------- */
-let ac = null;
+// Classic is today's synthesized tones; the club, arcade and study packs are sounds/<pack>/<cue>.wav played through Web Audio
+// (decoded once, the buffer reused; a quick repeat restarts the cue and never more than two play at once).
+let ac = null, forced = false;
+const audioCtx = () => { ac = ac || new (window.AudioContext || window.webkitAudioContext)(); if (ac.state === 'suspended') ac.resume(); return ac; };
 function tone(freq, dur = 0.07, type = 'triangle', vol = 0.22) {
-  if (!PREF.sound) return;
+  if (!PREF.sound && !forced) return;
   try {
-    ac = ac || new (window.AudioContext || window.webkitAudioContext)();
-    if (ac.state === 'suspended') ac.resume();
-    const o = ac.createOscillator(), g = ac.createGain();
+    const c = audioCtx(), o = c.createOscillator(), g = c.createGain();
     o.type = type; o.frequency.value = freq;
-    g.gain.setValueAtTime(vol, ac.currentTime); g.gain.exponentialRampToValueAtTime(0.001, ac.currentTime + dur);
-    o.connect(g); g.connect(ac.destination); o.start(); o.stop(ac.currentTime + dur);
+    g.gain.setValueAtTime(vol, c.currentTime); g.gain.exponentialRampToValueAtTime(0.001, c.currentTime + dur);
+    o.connect(g); g.connect(c.destination); o.start(); o.stop(c.currentTime + dur);
   } catch (e) { /* no sound */ }
 }
-const sfx = {
+const SYNTH = {
   move: () => tone(520), capture: () => tone(300, 0.09),
-  good: () => { tone(660, 0.09); setTimeout(() => tone(880, 0.12), 90); buzz(25); motion.good(); },
-  bad: () => { tone(180, 0.18, 'sawtooth', 0.12); buzz([60, 40, 60]); motion.bad(); },
+  check: () => { tone(700, 0.06); setTimeout(() => tone(520, 0.1), 70); },
+  good: () => { tone(660, 0.09); setTimeout(() => tone(880, 0.12), 90); },
+  bad: () => tone(180, 0.18, 'sawtooth', 0.12),
 };
-const moveSound = mv => (mv && mv.captured ? sfx.capture : sfx.move)();
+const bufs = new Map(), pend = new Map(), voices = [];
+const soundPack = () => packFor(PREF.sounds, PREF.look);
+function loadCue(pack, cue) {
+  const k = pack + '/' + cue; if (bufs.has(k)) return Promise.resolve(bufs.get(k)); if (pend.has(k)) return pend.get(k);
+  const p = fetch(cueFile(pack, cue)).then(r => r.ok ? r.arrayBuffer() : Promise.reject(new Error('no file'))).then(b => audioCtx().decodeAudioData(b))
+    .then(buf => { bufs.set(k, buf); pend.delete(k); return buf; }).catch(() => { pend.delete(k); return null; });
+  pend.set(k, p); return p;
+}
+const preloadPack = () => { const pk = soundPack(); if (pk !== 'classic' && PREF.sound) for (const c of CUES) loadCue(pk, c); };
+function playBuf(buf, cue) {
+  try {
+    const c = audioCtx(), src = c.createBufferSource(), g = c.createGain(); src.buffer = buf; g.gain.value = 0.9; src.connect(g); g.connect(c.destination);
+    for (const v of voices.filter(v => v.cue === cue)) { v.dead = true; try { v.src.stop(); } catch (e) { /* ended */ } }
+    while (voices.filter(v => !v.dead).length >= 2) { const v = voices.find(v => !v.dead); v.dead = true; try { v.src.stop(); } catch (e) { /* ended */ } }
+    const v = { cue, src, dead: false }; voices.push(v); src.onended = () => { v.dead = true; const i = voices.indexOf(v); if (i >= 0) voices.splice(i, 1); };
+    src.start();
+  } catch (e) { /* no sound */ }
+}
+function playCue(cue, pack = soundPack(), force = false) {
+  if (!PREF.sound && !force) return;
+  const syn = () => { forced = force; try { SYNTH[cue](); } finally { forced = false; } };
+  if (pack === 'classic') return syn();
+  const buf = bufs.get(pack + '/' + cue);
+  if (buf) return playBuf(buf, cue);
+  loadCue(pack, cue).then(b => b ? playBuf(b, cue) : syn());
+}
+const previewPack = pack => { playCue('good', pack, true); setTimeout(() => playCue('move', pack, true), 450); };
+document.addEventListener('pointerdown', preloadPack, { once: true, capture: true });
+const sfx = {
+  move: () => playCue('move'), capture: () => playCue('capture'), check: () => playCue('check'),
+  good: () => { playCue('good'); buzz(25); motion.good(); },
+  bad: () => { playCue('bad'); buzz([60, 40, 60]); motion.bad(); },
+};
+const moveSound = mv => (mv && /[+#]/.test(mv.san || '') ? sfx.check : mv && mv.captured ? sfx.capture : sfx.move)();
 
 /* ---------------- loading ---------------- */
 // Bump when core.js classification changes, so stored results get recomputed.
@@ -455,7 +492,7 @@ function addXP(n, why = '') {
   if (!n) return;
   const X = xp(), before = xpLevel(X.total);
   X.total += n; X.today += n; saveMeta();
-  const up = xpLevel(X.total) > before;
+  const up = xpLevel(X.total) > before; // a new rank shows its card on Today or Me (rankCheck), not in the middle of a drill
   const t = document.createElement('div'); t.className = 'xptoast' + (up ? ' up' : '');
   t.textContent = up ? `Level ${xpLevel(X.total)}!  +${n} XP` : `+${n} XP${why ? ' · ' + why : ''}`;
   if (!up) t.dataset.count = ''; // the +N counts up (js/motion.js)
@@ -463,8 +500,36 @@ function addXP(n, why = '') {
   if (up) sfx.good();
 }
 function levelChip() {
-  const X = xp(), lv = xpLevel(X.total), a = xpFor(lv), b = xpFor(lv + 1), pct = Math.round((X.total - a) / (b - a) * 100);
-  return `<a class="lvchip" href="#me" aria-label="Level ${lv}, ${X.today} XP today"><span class="ring" style="--p:${pct}"><b class="num">${lv}</b></span><span><span data-count="xp-today">${X.today} XP</span><br><small>today</small></span></a>`;
+  const X = xp(), lv = xpLevel(X.total), a = xpFor(lv), b = xpFor(lv + 1), pct = Math.round((X.total - a) / (b - a) * 100), rk = rankOf(lv);
+  return `<a class="lvchip" href="#me" aria-label="${rk.name}, level ${lv}, ${X.today} XP today" title="Level ${lv}"><span class="ring" style="--p:${pct}"><b class="num"><img class="rkimg" src="${rankImg(rk.id)}" alt="" width="28" height="28" data-rank="${rk.id}"></b></span><span><span data-count="xp-today">${X.today} XP</span><br><small>today</small></span></a>`;
+}
+// Me: the Rank card (emblem, name, XP to the next rank, the ladder of all 19: earned in colour, the next outlined, the rest dimmed)
+function rankCard() {
+  const X = xp(), lv = xpLevel(X.total), rk = rankOf(lv), nl = nextRankLevel(lv), nx = nl ? rankOf(nl) : null;
+  const lad = RANK_IDS.map((id, i) => { const r = rankAt(i), st = i <= rk.index ? 'earned' : nx && i === nx.index ? 'next' : 'locked'; return `<li class="rk ${st}${i === rk.index ? ' cur' : ''}" data-rank="${id}" data-state="${st}"><img src="${rankImg(id)}" alt="" width="40" height="40" loading="lazy"><small>${r.name}</small></li>`; }).join('');
+  return `<section class="card rankcard" id="rankcard"><div class="rkhead"><img class="rkbig" src="${rankImg(rk.id)}" alt="" width="72" height="72"><div><h2>Rank</h2><b class="rkname">${rk.name}</b><br><small class="soft">${nx ? `<span>${xpFor(nl) - X.total} XP to</span> <b>${nx.name}</b>` : 'Top rank'}</small></div></div>
+    <ul class="rkladder" id="rkladder" aria-label="Rank ladder">${lad}</ul></section>`;
+}
+function ladderToCurrent() {
+  const l = $('#rkladder'), c = l && l.querySelector('.cur'); if (!c) return;
+  const a = l.getBoundingClientRect(), b = c.getBoundingClientRect(); l.scrollLeft += (b.left + b.width / 2) - (a.left + a.width / 2);
+}
+// a new rank (not just a new level) shows a card once, kept in S.meta.rankSeen; the first look only records the rank
+function rankCheck() {
+  if (S.meta.rankSeen === undefined) { S.meta.rankSeen = rankOf(xpLevel(xp().total)).index; saveMeta(); return; }
+  const rk = rankOf(xpLevel(xp().total));
+  if (rk.index > S.meta.rankSeen) { S.meta.rankSeen = rk.index; saveMeta(); showRankUp(rk); }
+}
+function showRankUp(rk) {
+  if (document.getElementById('rankup')) return;
+  const nl = nextRankLevel(rk.index + 1), nx = nl ? rankOf(nl) : null;
+  const el = document.createElement('div'); el.id = 'rankup'; el.className = 'looksheet';
+  el.innerHTML = `<div class="sheet rankup" role="dialog" aria-modal="true" aria-labelledby="ru-t"><img class="rkbig ${motion.on() ? 'rkpop' : ''}" src="${rankImg(rk.id)}" alt="" width="144" height="144"><h2 id="ru-t"><span>You reached</span> <b>${rk.name}</b></h2>${nx ? `<p class="note"><span>Next rank</span>: <b>${nx.name}</b></p>` : ''}<button type="button" class="ghost" id="ru-x">Continue</button></div>`;
+  document.body.appendChild(el);
+  const onKey = e => { if (e.key === 'Escape') close(); };
+  const close = () => { el.remove(); document.removeEventListener('keydown', onKey); };
+  document.addEventListener('keydown', onKey); el.addEventListener('click', close);
+  sfx.good(); $('#ru-x').focus();
 }
 function xpCard() {
   const X = xp(), lv = xpLevel(X.total), a = xpFor(lv), b = xpFor(lv + 1);
@@ -682,7 +747,7 @@ function bcNewCount() {
 }
 const bcLessonOpen = () => !!S.games.length && !S.deck['l-bcheck'];
 function vToday() {
-  if (needsPicker(PREF)) showLookPicker();
+  if (needsPicker(PREF)) showLookPicker(); else rankCheck();
   caroCheckGames(); surScanOnce();
   const dl = daily(), P = puzState();
   const tg = todayGames(), lossRun = lossRunToday(), unrev = lastLossUnreviewed();
@@ -6343,6 +6408,7 @@ function vProgress() {
   ${weeksCard()}
   ${roastCard()}
   ${xpCard()}
+  ${rankCard()}
   ${(() => { const m = focusSpots(); return m.length ? `<section class="card"><h2>This week's weak spots</h2><div class="list">${m.map(x => `<div class="item nochev">${ic('fire', 'var(--acc)')}<span><b>${esc(x.title)}</b><br><small>${esc(x.why)}</small></span></div>`).join('')}</div><p class="note" style="margin-top:6px">From your last ${Math.min(FOCUS_GAMES, S.games.length)} games. Each gets a must-do every day; new ones are picked on Sunday.</p></section>` : ''; })()}
   <section class="card"><h2>Ratings</h2><div class="stat"><div><b class="num" data-count="rating-puz">${P.rating}</b>puzzles</div><div><b class="num" data-count="rating-calc">${S.meta.calc.rating}</b>calculation</div></div>
     <div class="stat"><div><b class="num">${streak()}</b>blunder-free games in a row</div></div>
@@ -6361,6 +6427,7 @@ function vProgress() {
     catch (e) { $('#emsg').textContent = 'Not saved: ' + (e.code || e.message) + '. Use Copy instead.'; }
   };
   $('#cp').onclick = async () => { try { await navigator.clipboard.writeText(payload()); $('#emsg').textContent = 'Copied.'; } catch (e) { $('#emsg').textContent = 'Copy failed.'; } };
+  ladderToCurrent(); rankCheck();
 }
 
 /* ---- profiles ---- */
@@ -6401,6 +6468,8 @@ function noteDevice() {
   const info = engine.deviceInfo(); info.at = Date.now();
   S.meta.devices = S.meta.devices || {}; S.meta.devices[info.phone ? 'phone' : 'pc'] = info; saveMeta();
 }
+// Settings -> Sounds: which pack plays ("The look's own" follows the look), each with a play button; the Sounds switch under Comfort stays the master
+const soundsCard = () => `<section class="card" id="soundcard"><h2>Sounds</h2><div class="sndrows">${SOUND_CHOICES.map(v => { const on = (PREF.sounds || 'look') === v, nm = v === 'look' ? "The look's own" : LOOKS[v].name; return `<div class="sndrow"><button type="button" class="opt sndopt ${on ? 'on' : ''}" data-k="sounds" data-v="${v}" aria-pressed="${on}"><span ${v === 'look' ? '' : 'data-notr'}>${nm}</span></button><button type="button" class="sndplay" data-play="${v}" aria-label="Play ${nm}">▶</button></div>`; }).join('')}</div></section>`;
 const gameRules = () => S.meta.rules ?? (USER === OWNER);
 function vSettings() {
   const opt = (k, v, label, extra = '') => `<button type="button" class="opt ${PREF[k] === v ? 'on' : ''}" data-k="${k}" data-v="${v}" aria-pressed="${PREF[k] === v}">${extra}<span>${label}</span></button>`;
@@ -6412,6 +6481,7 @@ function vSettings() {
   view.innerHTML = `${topbar('Settings', { close: 'me' })}
   <section class="card" id="lookcard" style="margin-top:8px"><h2>Look</h2><div class="lookopts">${LOOK_IDS.map(lookOpt).join('')}</div>
     <h3 class="sectitle">Colours</h3><div class="opts" id="modeopts">${[['auto', 'Auto'], ['light', 'Light'], ['dark', 'Dark']].map(([v, l]) => opt('mode', v, l, `<b class="aa" data-notr>${v === 'auto' ? '◐' : v === 'light' ? '○' : '●'}</b>`)).join('')}</div></section>
+  ${soundsCard()}
   ${!profOn ? `<p class="note" style="margin-top:8px">${store.storageMode() === 'db' ? 'Profiles could not be loaded right now. Reopen the app to manage them.' : 'Profiles need you to be signed in.'}</p>` : ''}
   <section class="card" ${profOn ? '' : 'hidden'}><h2>Profiles</h2><div class="list" id="profs">
     ${plist.map(p => `<button type="button" class="item nochev" data-prof="${esc(p.id)}">${pi(p.id === cur ? 'wk' : 'wp')}<span><b>${esc(p.name)}</b>${p.id === cur ? ' <span class="tag win">Active</span>' : ''}<br><small>${p.id === cur ? `Chess.com: ${esc(USER)}` : 'Tap to switch'}</small></span></button>`).join('')}
@@ -6457,7 +6527,9 @@ function vSettings() {
     setPref(b.dataset.k, b.dataset.v);
     for (const o of view.querySelectorAll(`.opt[data-k="${b.dataset.k}"]`)) { o.classList.toggle('on', o === b); o.setAttribute('aria-pressed', o === b); }
     if (b.dataset.k === 'pieces') draw();
+    if (b.dataset.k === 'sounds') preloadPack();
   };
+  for (const b of view.querySelectorAll('[data-play]')) b.onclick = () => previewPack(packFor(b.dataset.play === 'look' ? PREF.look : b.dataset.play, PREF.look));
   for (const b of view.querySelectorAll('[data-sw]')) b.onclick = () => {
     const k = b.dataset.sw; setPref(k, !PREF[k]); b.setAttribute('aria-checked', !!PREF[k]);
     if (k === 'coords') draw(); if (k === 'sound' && PREF.sound) sfx.move(); if (k === 'vibe') buzz(40);
