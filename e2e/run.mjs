@@ -30,11 +30,12 @@ import { opening } from './opening.mjs';
 import { spar } from './spar.mjs';
 import { keys } from './keys.mjs';
 import { analyzehere } from './analyzehere.mjs';
+import { threats } from './threats.mjs';
 
 const s = await serve(); const browser = await chromium.launch();
 const results = [];
 const only = process.env.CT_E2E ? process.env.CT_E2E.split(',') : null; // CT_E2E=calc,plan,smoke runs just those files
-for (const [name, fn] of [['smoke', smoke], ['fixa', fixa], ['cards', cards], ['fixb', fixb], ['plan', plan], ['calc', calc], ['swap', swap], ['conv', conv], ['sync', sync], ['review', review], ['roast', roast], ['analysis', analysis], ['gfix', gfix], ['skins', skins], ['keys', keys], ['spar', spar], ['analyzehere', analyzehere], ['pvfix', pvfix], ['art', art], ['opening', opening], ['motion', motion], ['fixlearn', fixlearn], ['flow', flow], ['layout', layout], ['truth', truth], ['looks', looks], ['rank', rank], ['layout4', layout4]]) {
+for (const [name, fn] of [['smoke', smoke], ['fixa', fixa], ['cards', cards], ['fixb', fixb], ['plan', plan], ['calc', calc], ['swap', swap], ['conv', conv], ['sync', sync], ['review', review], ['roast', roast], ['analysis', analysis], ['gfix', gfix], ['threats', threats], ['skins', skins], ['keys', keys], ['spar', spar], ['analyzehere', analyzehere], ['pvfix', pvfix], ['art', art], ['opening', opening], ['motion', motion], ['fixlearn', fixlearn], ['flow', flow], ['layout', layout], ['truth', truth], ['looks', looks], ['rank', rank], ['layout4', layout4]]) {
   if (only && !only.includes(name)) continue;
   if (name === 'layout4' && !only) continue; // the same sweep as layout, four times: asked for by name
   console.log(`\n== ${name} ==`);

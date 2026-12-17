@@ -112,6 +112,8 @@ export async function calc({ url, browser }) {
       check(counts.drill.rating >= 700, tag('the drill rating has a default'));
       row.blunders = counts.blunders; row.safeCand = counts.safeCandidates;
 
+      // (His threats moved Or's old "Find his reply" items to their owners, some of them into drill A's deck and due: they wait, so the practice session after the lesson is the new mix)
+      await page.evaluate(() => { const t = __ct.addDays(__ct.localDate(), 5); for (const d of Object.values(__ct.S.deck)) if (d.kind === 'bc') d.due = t; });
       /* the lesson */
       const L = await lesson(page, { shots: full ? sfx : '', onStep: async k => { await he(`lesson step ${k}`); await scroll(`lesson step ${k}`); } });
       check(L.find === 3 && L.pick === 2, tag(`the lesson has 3 worked examples and 2 questions, got ${JSON.stringify(L)}`));
@@ -273,6 +275,8 @@ export async function calc({ url, browser }) {
         check(await waitFor(page, () => !!document.body.dataset.bc && !!document.querySelector('#safe'), 8000), tag('the warm-up asks blunder-check items'));
       }
       /* the day plan: due blunder checks sit in the Calculation block, after the due calc items, and starting the block opens drill A */
+      // no weekly weak spot here: a must-do opens its block first (His threats' 'ignored' spot is a Calculation must-do), and this test is about the block's own order
+      await page.evaluate(() => __ct.forceSpots([]));
       {
         const n = await page.evaluate(() => { const P = __ct.bcPoolNow(); for (const it of P.blunders.slice(20, 32)) __ct.S.deck[it.id] = { id: it.id, kind: 'bc', gameId: it.gameId, ply: it.ply, due: __ct.localDate(), step: -1, reps: 0, lapses: 0 }; return __ct.dueItems('bc').filter(d => __ct.S.byId[d.gameId]).length; });
         const ms = await page.evaluate(() => { const t = performance.now(); for (let i = 0; i < 20; i++) __ct.bcCounts; return 0; });
@@ -294,7 +298,7 @@ export async function calc({ url, browser }) {
         const t2 = await text(page);
         if (full) check(/Lesson: The blunder check/.test(t2) && /Is it safe\?: \d+ new/.test(t2) && !/Is it safe\?: \d+\s/.test(t2.replace(/Is it safe\?: \d+ new/, '')), tag('the Calculation block shows the lesson row and the new drill A row'));
         const order = await page.evaluate(() => (__ct.lastPlan.blocks.find(b => b.id === 'calc') || { entries: [] }).entries.map(e => e.id).join(','));
-        check(order === 'bc,bclesson,bcnew,bforce,calc,swaplesson,swap,swapnew,calcnew', tag('the Calculation block order (drill A first, then drill B): ' + order));
+        check(order === 'bc,bclesson,bcnew,thrlesson,thr,thrnew,bforce,calc,swaplesson,swap,swapnew,calcnew', tag('the Calculation block order (drill A first, His threats after its new row, then drill B): ' + order));
         await he('today lesson and new rows'); await scroll('today 2');
         if (full) await shot(page, `today-calc-block2-${sfx}`);
         await (await page.$('[data-blk="calc"]')).click(); await sleep(1200);
@@ -307,7 +311,8 @@ export async function calc({ url, browser }) {
         await go(page, 'train', 600); await go(page, 'today', 1800);
         check(!/new/.test((await text(page)).match(/Is it safe\?: [^\n]*/g)?.join(' ') || ''), tag('after that session the new row is gone for today'));
         /* drill B "Forcing moves first": 5 a day in the Calculation block, after drill A; starting the block opens a session of 5 */
-        await page.evaluate(() => { __ct.daily().bforce = 0; });
+        // His threats comes between drill A and drill B: its day is done here (10 answered), so the block goes on to drill B
+        await page.evaluate(() => { __ct.daily().bforce = 0; __ct.daily().thr = 10; __ct.S.deck['l-histhreats'] = { id: 'l-histhreats', kind: 'lesson', lesson: 'histhreats', due: __ct.addDays(__ct.localDate(), 3), step: 1, reps: 1, lapses: 0 }; });
         await go(page, 'train', 600); await go(page, 'today', 1800);
         const bfe = await page.evaluate(() => (__ct.lastPlan.blocks.find(b => b.id === 'calc') || { entries: [] }).entries.find(e => e.id === 'bforce'));
         check(!!bfe && bfe.n === 5 && bfe.planned > 0, tag('drill B is planned: ' + JSON.stringify(bfe && { n: bfe.n, planned: bfe.planned })));
