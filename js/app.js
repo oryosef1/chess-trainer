@@ -2494,6 +2494,7 @@ function pieceRun(run, sess, done) {
       if (!slipped && !sess.redo) { gradeCard(T, id, 3); sess.right++; addXP(3, 'opening moves'); }
       if (sess.redo) sess.redoDone++; else sess.answered++;
       $('#act').innerHTML = ''; k++; paint(); board.clearArrows(); board.clearMarks('hint');
+      { const dn = sess.redo ? sess.redoDone : sess.answered, cn = view.querySelector('.topbar .cnt'), pb = view.querySelector('.topbar .progress i'); if (cn) cn.textContent = `${Math.min(dn + 1, total)} / ${total}`; if (pb) pb.style.width = Math.round(dn / total * 100) + '%'; }   // the counter and the bar move with each answer
       if (k > lastAsk) { const tt = view.querySelector('.topbar .tt b'); if (tt) tt.textContent = P.name; } // the line's name only once its last move is answered
       // a card with a note does not move on by itself: the box says what his game allowed, and Continue goes on
       if (curNote) {
@@ -3227,6 +3228,7 @@ async function vModel(idx) {
   let k = 0, asking = null, found = 0, asked = 0, tries = 0;
   const qs = new Map(m.moments.map(x => [x.ply, x]));
   view.innerHTML = `${topbar(`${m.w} vs ${m.b}`, { sub: K.name, close: 'models' })}
+  const answered = new Set();   // plies already asked: stepping back never asks (or counts) a moment twice
     <div class="boardwrap"><div class="board" id="b"></div></div>
     <section class="panel"><p class="prompt" id="prompt"></p><p class="msg" id="msg"></p><div id="why" class="explain"></div>
     <p class="linemoves" id="lm" style="max-height:72px;overflow:auto"></p>
@@ -3237,7 +3239,7 @@ async function vModel(idx) {
   const paint = () => {
     $('#lm').innerHTML = m.san.slice(0, k).map((s, n) => `<span class="${qs.has(n) ? 'now' : ''}">${esc(label(n))}</span>`).join(' ');
     $('#lm').scrollTop = 1e6;
-    const left = m.moments.filter(x => x.ply >= k).length;
+    const left = m.moments.filter(x => x.ply >= k && !answered.has(x.ply)).length;
     $('#prompt').textContent = asking ? `Move ${Math.floor(k / 2) + 1}: what did ${winName} play?` : k >= m.san.length ? `Game over: ${m.result}.` : `${left} key moment${left === 1 ? '' : 's'} left. Step through, or jump to the next question.`;
   };
   const show = async (n, animate = false) => {
@@ -3245,7 +3247,7 @@ async function vModel(idx) {
     k = n; if (k > 0) board.lastMove(ucis[k - 1]); paint();
   };
   const ask = () => {
-    asking = qs.get(k); tries = 0; asked++;
+    asking = qs.get(k); tries = 0; asked++; answered.add(k);
     $('#msg').className = 'msg'; $('#msg').textContent = 'Find the move. Think about the plan of this structure.';
     $('#why').innerHTML = ''; paint(); board.enable(m.winner);
   };
@@ -3255,7 +3257,7 @@ async function vModel(idx) {
     $('#msg').className = 'msg ' + (ok ? 'ok' : 'bad');
     $('#msg').textContent = ok ? (x.accept[0] === x.uci || ok === 'exact' ? `Yes: ${x.san}.` : `Good, that works too. ${winName} played ${x.san}.`) : `${winName} played ${x.san}.`;
     $('#why').innerHTML = `<div class="helpbox">${why ? `<p>${esc(why)}</p>` : ''}<p>${esc(x.note)}</p></div>`;
-    show(k + 1, true);
+    (async () => { if (ok === true) await board.set(fens[k], false); await show(k + 1, true); })();   // an accepted move other than the master's is on the board: show the game's own move
     showBelowBoard($('#msg'));
   };
   async function guess(uci) {
@@ -3279,10 +3281,10 @@ async function vModel(idx) {
     $('#nextq').textContent = 'All master games'; $('#nextq').onclick = () => go('models');
   };
   $('#back').onclick = () => { if (asking || k === 0) return; show(k - 1); };
-  $('#fwd').onclick = async () => { if (asking) return; if (k >= m.san.length) return finish(); await show(k + 1, true); if (qs.has(k)) ask(); else if (k >= m.san.length) finish(); };
+  $('#fwd').onclick = async () => { if (asking) return; if (k >= m.san.length) return finish(); await show(k + 1, true); if (qs.has(k) && !answered.has(k)) ask(); else if (k >= m.san.length) finish(); };
   $('#nextq').onclick = async () => {
     if (asking) return;
-    const nx = m.moments.find(x => x.ply >= k);
+    const nx = m.moments.find(x => x.ply >= k && !answered.has(x.ply));
     if (!nx) { await show(m.san.length); return finish(); }
     await show(nx.ply); ask();
   };
