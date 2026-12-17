@@ -24,14 +24,14 @@ const CLEAR = /^(rgba\(0, 0, 0, 0\)|transparent)$/;
 // what a board shows: its sprite files, background, rendering, square colours, and whether a piece is drawn (an external <use> has a box once its sprite loaded)
 const boardState = (page, sel) => page.evaluate(s => {
   const svg = document.querySelector(s + ' svg.cm-chessboard'); if (!svg) return null;
-  const uses = [...svg.querySelectorAll('.pieces use')], hrefs = uses.map(u => u.getAttribute('href'));
+  const uses = [...svg.querySelectorAll('.pieces use')], hrefs = uses.map(u => (h => { const m = /^#ct-(.+)-[wb][kqrbnp]$/.exec(h || ''); return m ? 'pieces/' + m[1] + '.svg' : (h || '').split('#')[0].replace(/^\.\/lib\/cm-assets\//, ''); })(u.getAttribute('href')));
   const sq = svg.querySelector('.square.white'), sd = svg.querySelector('.square.black'), cs = getComputedStyle(svg);
   let drawn = 0; try { drawn = uses.length ? uses[0].getBBox().width : 0; } catch (e) { drawn = -1; }
-  return { files: [...new Set(hrefs.map(h => h.split('#')[0].replace(/^\.\/lib\/cm-assets\//, '')))], n: uses.length, bg: cs.backgroundImage, px: cs.imageRendering, upx: uses[0] ? getComputedStyle(uses[0]).imageRendering : '',
+  return { files: [...new Set(hrefs)], n: uses.length, bg: cs.backgroundImage, px: cs.imageRendering, upx: uses[0] ? getComputedStyle(uses[0]).imageRendering : '',
     l: getComputedStyle(sq).fill, d: getComputedStyle(sd).fill, set: svg.dataset.set || '', cache: !!document.getElementById('cm-chessboard-sprite'), drawn, tag: svg.__artTag || '' };
 }, sel);
 const imgOk = (page, src) => page.evaluate(u => new Promise(res => { const i = new Image(); i.onload = () => res(i.naturalWidth); i.onerror = () => res(0); i.src = u; }), src);
-const waitDrawn = (page, sel, file) => page.waitForFunction(([s, f]) => { const u = document.querySelector(s + ' svg.cm-chessboard .pieces use'); if (!u || !u.getAttribute('href').includes(f)) return false; try { return u.getBBox().width > 0; } catch (e) { return false; } }, [sel, file], { timeout: 20000 }).then(() => true, () => false);
+const waitDrawn = (page, sel, file) => page.waitForFunction(([s, f]) => { const u = document.querySelector(s + ' svg.cm-chessboard .pieces use'); if (!u || !(h => { const m = /^#ct-(.+)-[wb][kqrbnp]$/.exec(h || ''); return m ? 'pieces/' + m[1] + '.svg' : (h || '').split('#')[0].replace(/^\.\/lib\/cm-assets\//, ''); })(u.getAttribute('href')).includes(f)) return false; try { return u.getBBox().width > 0; } catch (e) { return false; } }, [sel, file], { timeout: 20000 }).then(() => true, () => false);
 
 export async function art({ url, browser }) {
   const backup = process.env.CT_BACKUP && existsSync(process.env.CT_BACKUP) ? process.env.CT_BACKUP : null;
@@ -138,7 +138,7 @@ export async function art({ url, browser }) {
           const dotFill = svg.querySelector('.marker.mk-dot') ? getComputedStyle(svg.querySelector('.marker.mk-dot')).fill : '';
           b.clearSelection();
           b.cb.showPromotionDialog('b8', 'w', () => {}); await new Promise(r => setTimeout(r, 300));
-          const promo = [...svg.querySelectorAll('.promotion-dialog-button-group use')].map(u => u.getAttribute('href').split('#')[0]);
+          const promo = [...svg.querySelectorAll('.promotion-dialog-button-group use')].map(u => (h => { const m = /^#ct-(.+)-[wb][kqrbnp]$/.exec(h || ''); return m ? 'pieces/' + m[1] + '.svg' : (h || '').split('#')[0].replace(/^\.\/lib\/cm-assets\//, ''); })(u.getAttribute('href')));
           const dlg = svg.querySelector('rect.promotion-dialog'); const dlgFill = dlg ? getComputedStyle(dlg).fill : '';
           return { sel, dots, dotFill, promo, dlgFill };
         });
