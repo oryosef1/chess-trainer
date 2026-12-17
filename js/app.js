@@ -8,7 +8,8 @@ import { monthUrls, pickNew, analyseQuick, due as syncDue, relabelInChunks, spli
 import { T as RT, LABEL_EN } from './reviewtext.js';
 import { weekOf, weekAt, argOfKey, keyOfArg, weekGames, roastWeek, weekRows, labelsOf, labelsReady, compactLabels, primeLabels, dateText, MIN_GAMES, MOTIF } from './roast.js';
 import { stat as RSTAT } from './roasttext.js';
-import { classifyGame, recheckPlies, fensOf, goodMoves, uciToSan, pvToSan, winFor, resultScore, KINDS, nullMoveFen, PIECE_NAME, pvLoss, pvGain, evalText, attacksFrom, CLSV, wantGame } from './core.js';
+import { classifyGame, recheckPlies, fensOf, goodMoves, uciToSan, pvToSan, winFor, resultScore, KINDS, nullMoveFen, PIECE_NAME, pvLoss, pvGain, evalText, attacksFrom, CLSV, wantGame, captureNet, creditOf } from './core.js';
+import { dropLine, dangerOf, winningWords } from './truth.js';
 import { narrate, explain, explainBetter, lessBest } from './explain.js';
 import { PIECES } from './caro.js';
 import { WPIECES, WORDER } from './white.js';
@@ -1626,7 +1627,7 @@ function playOut({ startFen, color, lastUci = null, title = 'Play it out', onExi
       // explain why it fails, without giving away the better move
       why = x ? lessBest(x, bestSan) : [];
       if (!why.length || (ev && ev.kind === 'missed')) why = ['There is something much stronger here.', 'Before moving, list every check, capture and threat, for you and for him.'];
-      say(`${san} throws away your advantage: you go from ${standWord(w0)} to ${standWord(w1)}. Watch why on the board.`, 'bad');
+      say(`${dropLine(san, w0, w1)} Watch why on the board.`, 'bad');
     } else {
       helped = true;
       why = x ? x.lines : [];
@@ -1634,7 +1635,7 @@ function playOut({ startFen, color, lastUci = null, title = 'Play it out', onExi
     }
     const showPunish = !(tries === 1 && ev && ev.kind === 'missed');
     // show his line up to the point where the material is really lost (it can be 6 or 8 moves deep), not just 4 moves
-    const fullPv = reply.l[0].pv || [], nx = narrate(after, fullPv, color);
+    const fullPv = reply.l[0].pv || [], nx = narrate(after, fullPv, color, 16, creditOf(before, uci));
     const pv = fullPv.slice(0, nx.loss >= 1 && nx.end >= 0 ? Math.min(12, Math.max(4, nx.end + 2)) : 4);
     let betterWhy = [];
     if (tries >= 2) betterWhy = explainBetter({ fenBefore: before, best: mine.l[0].pv[0], betterLine: mine.l[0].pv, betterEval: mine.l[0], me: color, afterBadLine: reply.l[0], punishFirst: pv[0], punishSan: pv[0] ? uciToSan(after, pv[0]) : '', fenAfterBad: after });
@@ -5137,7 +5138,7 @@ function vAnalysis() {
         const t = r.l[0].pv[0], gain = winFor(r.l[0], mover) - winFor(after.l[0], mover);
         let tm = null; try { tm = new Chess(nf).move({ from: t.slice(0, 2), to: t.slice(2, 4), promotion: t[4] || 'q' }); } catch (e) { /* none */ }
         if (tm && gain >= 12 && sidA === SID && line[k] === h) {
-          h.coach = build(`<p class="note">Threat: ${who + ' now threatens'} ${esc(tm.san)}${tm.captured ? `, winning the ${PIECE_NAME[tm.captured]} on ${tm.to}` : r.l[0].t === 'm' ? ', with mate coming' : ''}.</p>`);
+          h.coach = build(`<p class="note">Threat: ${who + ' now threatens'} ${esc(tm.san)}${tm.captured ? winningWords(nf, t) : r.l[0].t === 'm' ? ', with mate coming' : ''}.</p>`);
           if (k === cur) $('#coach').innerHTML = h.coach;
         }
       } catch (e) { /* skip */ }
@@ -5342,7 +5343,7 @@ function coachGame({ color, mode, routine = false, clock = null, resume = null }
       const mateThreat = r.l[0].t === 'm' && winFor(r.l[0], color) < 50;
       if (mv && winFor(mine.l[0], color) - winFor(r.l[0], color) >= 12) {
         if (mateThreat) threat = { uci: u, san: mv.san, sq: kingSq(), mate: true };
-        else if (mv.captured) threat = { uci: u, san: mv.san, sq: mv.to, piece: mv.captured };
+        else if (mv.captured && captureNet(nf, u) >= 1) threat = { uci: u, san: mv.san, sq: mv.to, piece: mv.captured }; // only a capture that really wins (a trade is no threat)
         else return; // a quiet threat: too vague for a tap question, so skip it
       }
     }
@@ -5388,19 +5389,9 @@ function coachGame({ color, mode, routine = false, clock = null, resume = null }
       const r = await replyP; if (gone()) return;
       let danger = null, line = null, dangerLine = null;
       if (r && r.l.length) {
-        const top = r.l[0]; line = top;
-        const c = new Chess(after);
-        if (top.t === 'm' && winFor(top, color) < 50) { for (const row of c.board()) for (const p of row) if (p && p.type === 'k' && p.color === color) danger = p.square; }
-        else if (pvLoss(after, top.pv, color).loss >= 1) {
-          // his capture within his first two moves of the line, of a piece of yours that stands there NOW (not one that moves there later
-          // in the line: "your pawn on a5" when the pawn is still on a6 made no sense)
-          const sans = [];
-          for (const u of top.pv.slice(0, 3)) {
-            let m; try { m = c.move({ from: u.slice(0, 2), to: u.slice(2, 4), promotion: u[4] || 'q' }); } catch (e) { break; }
-            sans.push(m.san);
-            if (m.color !== color && m.captured) { const p = pieceOn(after, m.to); if (p && p.color === color) { danger = m.to; dangerLine = sans.slice(); } break; }
-          }
-        }
+        line = r.l[0];
+        const dg = dangerOf(after, line, color); // a piece is named only when his capture really wins it (the retake counted)
+        if (dg) { danger = dg.sq; dangerLine = dg.line; }
       }
       checks++;
       const right = danger ? sq === danger : sq === null;
@@ -5478,7 +5469,7 @@ function coachGame({ color, mode, routine = false, clock = null, resume = null }
       if (!why.length) why = blunder ? ['There is something much stronger here. Look at every check, capture and threat, for both sides.']
         : [`After ${san}, his best answer is ${uciToSan(after, reply.l[0].pv[0])}, and your position gets worse: ${evalWords(reply.l[0])}.`, 'Think about your worst piece, his weak squares, and what your pawns want to do.'];
       prompt(blunder ? 'Blunder: one retry' : 'Mistake: one retry');
-      say(`${san} throws away your advantage: you go from ${standWord(w0)} to ${standWord(w1)}.`, 'bad');
+      say(dropLine(san, w0, w1), 'bad');
       $('#exp').innerHTML = `<div class="helpbox warn"><p><b>Why ${esc(san)} doesn't work</b></p>${why.map(l => `<p>${esc(l)}</p>`).join('')}<div id="demoBad"></div></div>`;
       $('#gact').innerHTML = '<button type="button" class="alt" id="keepit">Keep my move</button><button type="button" id="retry">Try again</button>';
       boardDemo($('#demoBad'), { start: after, moves: (reply.l[0].pv || []).slice(0, 4), me: color, firstLast: uci })(0);
