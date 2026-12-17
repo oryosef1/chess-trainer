@@ -93,4 +93,5 @@ export const HE_SPAR = {
   'Grunfeld and the rest: spar your lines after ⟦0⟧': 'גרינפלד והשאר: ספארינג על הווריאנטים שלך אחרי ⟦0⟧',
   'Scandinavian (⟦0⟧): spar your lines after ⟦1⟧': 'סקנדינבית (⟦0⟧): ספארינג על הווריאנטים שלך אחרי ⟦1⟧',
   'No learned lines here yet.': 'עוד אין כאן וריאנטים שלמדת.',
+  '+⟦0⟧ XP · opening sparring': '+⟦0⟧ נק׳ ניסיון · ספארינג בפתיחה',
 };

@@ -87,6 +87,7 @@ export const T = {
   planLines: n => `· ${n} lines`,
   must: (tree, moves) => `${tree}: spar your lines after ${moves}`,
   noTargets: 'No learned lines here yet.',
+  xpWhy: 'opening sparring', // the XP toast: "+3 XP · opening sparring"
 };
 
 // every sentence the screens can show, for the Hebrew test
@@ -94,6 +95,7 @@ export function allSamples() {
   const out = [];
   const add = (...a) => out.push(...a);
   for (const [k, v] of Object.entries(T)) {
+    if (k === 'xpWhy') { add(`+3 XP · ${v}`); continue; }
     if (typeof v === 'string') { add(v); continue; }
     switch (k) {
       case 'weakestSub': case 'everythingSub': case 'toLearn': case 'newMoves': case 'bookStay': case 'slips': case 'goesOn': case 'noMistakes': case 'rowMistakes': case 'headPlay': case 'planLines': case 'poMoveFree':
