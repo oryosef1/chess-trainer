@@ -8,6 +8,8 @@ and ink. The piece stands on the canvas's bottom edge (y = BASE), centred on CX,
 256 x 256 canvas. Linked into each chess game's src/ as _chess.py (art/shared is the one copy)."""
 from dataclasses import dataclass, field
 
+import zlib
+
 import numpy as np
 
 from lib.paint import Flat, Path, Shaded
@@ -62,6 +64,53 @@ def union(paths):
     for p in paths[1:]:
         u = u.union(p)
     return u
+
+
+def ribbon(path, w0, w1=None):
+    """A band of width w0 (tapering to w1) along an open path: a vein, a crack, a stripe."""
+    pts, normals, _ = path.sample(1.0)
+    if len(pts) < 2:
+        return None
+    t = np.linspace(0, 1, len(pts))[:, None]
+    w = (w0 + ((w0 if w1 is None else w1) - w0) * t) / 2
+    left, right = pts + normals * w, pts - normals * w
+    return Path.poly([tuple(p) for p in left] + [tuple(p) for p in right[::-1]])
+
+
+def wander(rng, x0, y0, x1, y1, steps=6, jitter=14.0):
+    """A random wandering open path from (x0, y0) to (x1, y1)."""
+    pts = [(x0, y0)]
+    for k in range(1, steps):
+        t = k / steps
+        pts.append((x0 + (x1 - x0) * t + rng.normal(0, jitter * 0.4), y0 + (y1 - y0) * t + rng.normal(0, jitter)))
+    pts.append((x1, y1))
+    return Path.smooth(pts, closed=False, tension=0.5)
+
+
+def veins(layer, clip, color, rng, n=3, width=(2.4, 0.6), opacity=0.7, branch=0.5):
+    """Marble veins or lava cracks: n wandering bands across the clip's bounds, a few short
+    branches, each clipped to the shape."""
+    x0, y0, x1, y1 = clip.bounds
+    w, h = x1 - x0, y1 - y0
+    for _ in range(n):
+        a = (x0 - 4, y0 + h * rng.uniform(0.05, 0.95))
+        b = (x1 + 4, y0 + h * rng.uniform(0.05, 0.95))
+        main = wander(rng, *a, *b, steps=7, jitter=max(h, w) * 0.08)
+        band = ribbon(main, *width)
+        if band is not None:
+            layer.fill(band.intersect(clip), Flat(color), opacity)
+        if rng.random() < branch:
+            pts, _, _ = main.sample(4.0)
+            s = pts[rng.integers(len(pts) // 4, max(len(pts) // 4 + 1, 3 * len(pts) // 4))]
+            twig = wander(rng, float(s[0]), float(s[1]), float(s[0] + rng.uniform(-0.3, 0.3) * w),
+                          float(s[1] + rng.uniform(0.15, 0.4) * h * rng.choice([-1, 1])), steps=4, jitter=6.0)
+            band = ribbon(twig, width[0] * 0.6, width[1])
+            if band is not None:
+                layer.fill(band.intersect(clip), Flat(color), opacity * 0.85)
+
+
+def rng_for(*keys):
+    return np.random.default_rng(zlib.crc32("|".join(map(str, keys)).encode()))
 
 
 # ---- geometry: (path, role, form) parts bottom to top, seams, marks ------------------------------
@@ -177,16 +226,25 @@ class Style:
     eye: str = "ink"
     eye_white: str | None = None
     flat: bool = False
+    opacity: float = 1.0                 # body fill opacity (glass, ice: the square shows through)
+    texture: object = None               # (role, form, color, paint) -> paint: marble, lava, galaxy fills
+    outline: dict = field(default_factory=dict)   # colour -> the contour's colour (default the theme ink)
+    glow: dict = field(default_factory=dict)      # colour -> (colour name, width, blur): a neon edge
+    ink_lines: bool = True               # False: no contour at all (chalk, ink wash draw their own)
+    extras: object = None                # (canvas, body, parts, outline, color) -> None: cracks, sprinkles, rivets
 
     def paint(self, role, form, color):
-        ramp, a, b = self.body[color] if role != "accent" or self.accent is None else self.accent
+        acc = self.accent[color] if isinstance(self.accent, dict) else self.accent
+        ramp, a, b = self.body[color] if role != "accent" or acc is None else acc
         if role == "mane":
             b = a + (b - a) * 0.45
         if self.flat:
-            return Shaded(ramp, "flat", t0=a, t1=b)
-        kind = {"turn": "cylinder", "flat": "flat", "dome": "dome", "head": "dome", "mane": "cylinder"}[form]
-        axis = (0.3, 1.0) if form == "mane" else (0.0, 1.0)
-        return Shaded(ramp, kind, steps=self.steps, soft=self.soft, t0=a, t1=b, axis=axis)
+            p = Shaded(ramp, "flat", t0=a, t1=b)
+        else:
+            kind = {"turn": "cylinder", "flat": "flat", "dome": "dome", "head": "dome", "mane": "cylinder"}[form]
+            axis = (0.3, 1.0) if form == "mane" else (0.0, 1.0)
+            p = Shaded(ramp, kind, steps=self.steps, soft=self.soft, t0=a, t1=b, axis=axis)
+        return self.texture(role, form, color, p) if self.texture else p
 
     def render(self, ctx, piece, color):
         g = GEOM[piece]()
@@ -198,22 +256,29 @@ class Style:
 
         parts = [(xf(p), role, form) for p, role, form in g.parts]
         outline = union([p for p, _, _ in parts])
+        if self.glow.get(color):                                        # a neon edge: blurred under, crisp over
+            gname, gw, gblur = self.glow[color]
+            halo = c.layer("halo")
+            halo.stroke(outline, gw * 2.2, gname)
+            halo.blur(gblur)
         body = c.layer("body")
         for p, role, form in parts:
-            body.fill(p, self.paint(role, form, color))
+            body.fill(p, self.paint(role, form, color), self.opacity)
         self._shine(body, parts, color)
         if self.rim.get(color):
             body.rim(outline, 2.5, self.rim[color], 0.85)
-        if self.inner:
+        line_col = self.outline.get(color)
+        if self.inner and self.ink_lines:
             for p, _, _ in parts:
-                body.ink(p, inner=True)
-        if self.seams:
+                body.ink(p, inner=True, color=line_col)
+        if self.seams and self.ink_lines:
             for s in g.seams:
-                body.ink(xf(s), inner=True)
+                body.ink(xf(s), inner=True, color=line_col)
+        line_col = self.outline.get(color)
         for m, kind in g.marks:
             m = xf(m)
             if kind == "line":
-                body.ink(m, inner=True)
+                body.ink(m, inner=True, color=line_col)
             elif kind == "eye" and self.eye == "cartoon":
                 x0, y0, x1, y1 = m.bounds
                 white = Path.ellipse(((x0 + x1) / 2, (y0 + y1) / 2), (x1 - x0) * 0.75, (y1 - y0) * 1.05)
@@ -221,8 +286,14 @@ class Style:
                 body.ink(white, inner=True)
                 body.fill(Path.ellipse(((x0 + x1) / 2 - 2, (y0 + y1) / 2), (x1 - x0) * 0.28, (y1 - y0) * 0.5), Flat("ink"))
             else:
-                body.fill(m, Flat("ink"))
-        body.ink(outline)
+                body.fill(m, Flat(self.eye_white if kind == "eye" and self.eye == "light" else (line_col or "ink")))
+        if self.extras:
+            self.extras(c, body, parts, outline, color, rng_for(piece, color))
+        if self.ink_lines:
+            body.ink(outline, color=line_col)
+        if self.glow.get(color):
+            gname, gw, _ = self.glow[color]
+            c.layer("edge").stroke(outline, gw, gname)
         return c
 
     def _shine(self, body, parts, color):
@@ -231,7 +302,8 @@ class Style:
         for p, role, form in parts:
             if form in ("head", "mane"):
                 continue
-            ramp = (self.accent if role == "accent" and self.accent else self.body[color])[0]
+            acc = self.accent[color] if isinstance(self.accent, dict) else self.accent
+            ramp = (acc if role == "accent" and acc else self.body[color])[0]
             col = self.shine_col.get(ramp)
             if not col:
                 continue

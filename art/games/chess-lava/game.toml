@@ -1,0 +1,10 @@
+name = "chess-lava"
+pitch = "Lava: molten magma pieces with dark crust for White, obsidian with glowing cracks for Black, on a basalt board seamed with lava."
+genre = "board-game"
+camera = "top-down"
+resolution = [1920, 1080]
+ppu = 100
+theme = "ct-lava"
+unity_project = "~/ct-wt/art/art/out-unused"
+references = []
+bar = []

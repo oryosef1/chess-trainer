@@ -1,0 +1,10 @@
+name = "chess-metal"
+pitch = "Gold & Silver: polished chrome pieces with gold trim against polished gold with chrome trim, banded mirror reflections, on deep red velvet."
+genre = "board-game"
+camera = "top-down"
+resolution = [1920, 1080]
+ppu = 100
+theme = "ct-metal"
+unity_project = "~/ct-wt/art/art/out-unused"
+references = []
+bar = []

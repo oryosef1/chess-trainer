@@ -1,0 +1,46 @@
+# ct-marble: carved stone. White Carrara with soft grey veins, black Nero Marquina with white veins,
+# gold collars; polished, one soft highlight. The board: Carrara and verde antico slabs.
+name = "ct-marble"
+mode = "painted"
+light = "top-left"
+
+[colors]
+ink     = "#141312"
+carr_0  = "#7d7a75"
+carr_1  = "#aba8a1"
+carr_2  = "#d4d1ca"
+carr_3  = "#ecebe6"
+carr_4  = "#fbfaf7"
+nero_0  = "#0b0b0d"
+nero_1  = "#19191d"
+nero_2  = "#2b2b31"
+nero_3  = "#47474f"
+nero_4  = "#6e6e78"
+vein_w  = "#e6dcc4"
+gold_0  = "#6b4a12"
+gold_1  = "#a87a26"
+gold_2  = "#d9ab4f"
+gold_3  = "#f4d68a"
+verde_0 = "#0f2a22"
+verde_1 = "#1d4436"
+verde_2 = "#2e5e4b"
+verde_3 = "#4f7d68"
+
+[materials]
+carr  = ["carr_0", "carr_1", "carr_2", "carr_3", "carr_4"]
+nero  = ["nero_0", "nero_1", "nero_2", "nero_3", "nero_4"]
+gold  = ["gold_0", "gold_1", "gold_2", "gold_3"]
+verde = ["verde_0", "verde_1", "verde_2", "verde_3"]
+
+[painted]
+backdrop = "carr_2"
+fog = "carr_3"
+glow = ["gold_3"]
+grain = 0.004
+
+[painted.outline]
+color = "ink"
+width = [1.6, 2.2]
+taper = 0.8
+wobble = 0.0
+inner = 0.45
