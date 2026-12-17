@@ -434,6 +434,8 @@ html.rtl .rvprice{box-shadow:inset -3px 0 0 var(--acc)}
 .rvacc{display:flex;gap:12px;margin:12px 0 4px}.rvacc>div{flex:1;background:var(--surface);border-radius:var(--r);padding:12px 14px;text-align:center}
 .rvacc b{display:block;font-size:34px;line-height:1.1;direction:ltr}.rvacc small{color:var(--soft)}
 .rvaccn{margin:4px 0 10px}
+.rvaccq{display:flex;align-items:center;justify-content:center;gap:8px;margin:2px 0 4px;color:var(--soft);font-size:15px}
+.rvq{min-width:44px;min-height:44px;padding:0;border-radius:50%;font-weight:700;font-size:15px;line-height:1;background:var(--surface);color:var(--ink);border:1px solid var(--line)}
 .rvfold{margin:4px 0 10px}.rvfold>summary{list-style:none;cursor:pointer;display:flex;flex-wrap:wrap;align-items:center;gap:4px 6px;min-height:48px;padding:6px 14px;background:var(--surface);border-radius:var(--r);font-size:15px;color:var(--soft)}
 .rvfold>summary::-webkit-details-marker{display:none}.rvfold>summary b{color:var(--ink);font-family:var(--f-num);font-variant-numeric:tabular-nums}
 .rvfold .rvfm{margin-inline-start:auto;color:var(--ink);font-weight:600;white-space:nowrap}.rvfold .rvfa{display:inline-block;transition:transform .15s}.rvfold[open] .rvfa{transform:rotate(180deg)}

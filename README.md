@@ -90,6 +90,10 @@ Lessons and Hebrew (fixes lane B):
     CT_GAMES=40 CT_STEP=3 node tools/explain_cover.mjs                      # every sentence js/explain.js makes on real games (and CT_BACKUP games) that has no Hebrew yet
     node --test tests/facts.test.mjs                                        # the coach and the lessons tell material and pieces as the board has them (content review 2026-12-17)
     node tools/make_facts_fixture.mjs ~/Downloads/chess-trainer-backup-2026-12-15.json   # rebuilds tests/fixtures/facts.json (the review's examples from the backup)
+    node tools/acc_calibrate.mjs --fetch --cache DIR      # chess.com's accuracies for Or's and Bini's games (cached; plain User-Agent, one request at a time)
+    node tools/acc_calibrate.mjs --shard 0/4 --cache DIR  # ... to 3/4, niced in the background: Stockfish for the games not in the backup or the seeds
+    node tools/acc_eval.mjs --cache DIR [--fixture 15]    # accuracy formulas x objective tests (who won, 189939130130, one player's spread, chess.com); rebuilds tests/fixtures/acc-games.json
+    node tools/quick_labels.mjs [--apply]                 # strict Brilliant and Great: the depth-4 quick search for the seeds (tools/.quick-cache/), counts before and after, every Brilliant
 
 How much material a line wins is said by one helper, `js/trade.js`: a trade is named by its pieces ("a bishop for a pawn", "the exchange (a rook for a knight)", "an even trade"), never told as a bare net count, and the piece your own move took counts. "Better" and "worse" in the coach are the absolute bands of `stands()` in js/explain.js. Hebrew: `js/i18n-he-facts.js`.
 

@@ -184,15 +184,16 @@ export const plyText = (ply, san) => `${Math.floor(ply / 2) + 1}${ply % 2 ? '...
 const BAD = new Set(['mistake', 'miss', 'blunder']), PUNISH = new Set(['brilliant', 'great', 'best', 'excellent', 'good']);
 // record: { color, startPly (plies before the first one here), plies: [{ fen, fenAfter, uci, san, ev, evNext }] } (ev: the search before the
 // move, evNext after it, null = game over). book: a makeBook() book or null.
-// -> { color, labels: [{ i, ply, color, label, loss, san, uci, text }], mine: { label: n }, myMoves, mistakes, worst, oppErrors: [{ i, ply, loss, text, punished }],
+// -> { color, labels: [{ i, ply, color, label, loss, san, uci, text, quick? (js/review.js labelMove: the label waits on the quick search) }], mine: { label: n }, myMoves, mistakes, worst, oppErrors: [{ i, ply, loss, text, punished }],
 //      startW, endW, sentence, oppSentence }
 export function verdict(record, book = null) {
   const { color, startPly = 0, plies } = record, labels = [];
   let prevLoss = null, prevCapTo = null;
   plies.forEach((x, i) => {
     const mover = x.fen.split(' ')[1], ply = startPly + i;
-    const r = labelMove({ fen: x.fen, fenAfter: x.fenAfter, uci: x.uci, ev: x.ev, evNext: x.evNext, ply, book, greatOK: mover === color, prevLoss, prevCapTo });
-    labels.push({ i, ply, color: mover, label: r ? r.label : null, loss: r ? r.loss : null, wb: r ? r.wb : null, wa: r ? r.wa : null, san: x.san, uci: x.uci, text: plyText(ply, x.san) });
+    const r = labelMove({ fen: x.fen, fenAfter: x.fenAfter, uci: x.uci, ev: x.ev, evNext: x.evNext, ply, book, greatOK: mover === color, prevLoss, prevCapTo,
+      prevFens: [plies[i - 1] && plies[i - 1].fen, plies[i - 2] && plies[i - 2].fen] });
+    labels.push({ i, ply, color: mover, label: r ? r.label : null, loss: r ? r.loss : null, wb: r ? r.wb : null, wa: r ? r.wa : null, san: x.san, uci: x.uci, text: plyText(ply, x.san), ...(r && r.quick ? { quick: r.quick } : {}) });
     prevLoss = r ? r.loss : null; prevCapTo = x.san && x.san.includes('x') ? x.uci.slice(2, 4) : null;
   });
   const mineL = labels.filter(e => e.color === color), mine = {};

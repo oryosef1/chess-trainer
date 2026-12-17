@@ -130,10 +130,12 @@ function kick() {
 // and every line is made long enough to read (js/pv.js lineOk: 6+ plies, or it ends the game): a line still short is extended from
 // where it ends by a one-line search (budget 'quick', at most the search's own nodes). Both are queued ahead of the others; when one of
 // them fails, the search answers with what it had.
-export function search(fen, { nodes = 60000, multipv = 1, keep = false, bg = false, full = false, front = false } = {}) {
+// `depth` (the quick search of the labels, js/review.js QUICK_DEPTH): a search to that depth instead of a node count; `fresh`: the hash is
+// cleared first (ucinewgame), so what deeper searches of the same position left in it does not leak into a shallow one.
+export function search(fen, { nodes = 60000, multipv = 1, keep = false, bg = false, full = false, front = false, depth = 0, fresh = false } = {}) {
   if (typeof fen !== 'string' || fen.split(' ').length < 4) return Promise.reject(new Error('No position to analyse'));
   const p = new Promise((resolve, reject) => {
-    const q = bg ? bgQ : fgQ, job = { fen, nodes, multipv, keep, bg, gen, resolve, reject, preempt: false, sent: false };
+    const q = bg ? bgQ : fgQ, job = { fen, nodes, multipv, keep, bg, gen, resolve, reject, preempt: false, sent: false, depth, fresh };
     if (front) q.unshift(job); else q.push(job);
     if (!bg) stopBg();
     kick();
@@ -160,9 +162,10 @@ async function run(job) {
     const infos = []; // every info line with a PV, in order: pickLines chooses (a bound line's short PV is not kept)
     const f = l => { if (l.startsWith('info') && l.includes(' pv ') && l.includes(' score ')) infos.push(l); };
     listeners.push(f);
+    if (job.fresh) { const r = waitFor(l => l === 'readyok'); send('ucinewgame'); send('isready'); await r; if (job.preempt) { listeners = listeners.filter(x => x !== f); return requeue(job); } }
     const done = waitFor(l => l.startsWith('bestmove'));
     send('setoption name MultiPV value ' + multipv);
-    send('position fen ' + fen); send('go nodes ' + nodes);
+    send('position fen ' + fen); send(job.depth ? 'go depth ' + job.depth : 'go nodes ' + nodes);
     job.sent = true;
     if (job.preempt) send('stop');
     // a node-limited search takes seconds; long past its expected time, ask it to stop, then give up on the worker

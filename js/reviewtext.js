@@ -8,7 +8,9 @@ const HEAD = {
 };
 export const T = {
   you: 'You', him: 'Him',
-  accuracy: 'Accuracy', accuracyHelp: "Worked out the way Lichess does it, so it will not match chess.com's number.",
+  accuracy: 'Accuracy',
+  accuracyHelp: "Accuracy: how close your moves came to the engine's best, worked out the way Lichess does it. Only moves: positions where one move was clearly best, and how many of them you found.",
+  onlyMoves: (k, n) => `Only moves found: ${k} of ${n}`, onlyNone: 'No only moves in this game.',
   chesscom: 'Open on chess.com',
   graphHint: 'Tap or drag the graph to jump to a move.',
   startReview: 'Start review', yourMistakes: 'Your mistakes', backSummary: 'Back to the summary',
@@ -46,7 +48,8 @@ export function allSamples() {
   for (const l of Object.keys(LABEL_EN)) { out.push(LABEL_EN[l], T.head(l, 'Nf3'), T.head(l, 'exd4'), T.head(l, 'O-O')); }
   for (const k of ['you', 'him', 'accuracy', 'accuracyHelp', 'chesscom', 'graphHint', 'startReview', 'yourMistakes', 'backSummary', 'nextKey', 'noMoreKey', 'showLine', 'retry', 'more', 'stepIntro',
     'mateLine', 'drawLine', 'brilliantLine', 'greatLine', 'bookLine', 'forcedLine', 'found', 'retryRight', 'retryNot', 'priceAns', 'deepWait',
-    'fixOnce', 'skip', 'nextMistake', 'fixGo', 'kmRest']) out.push(T[k]);
+    'fixOnce', 'skip', 'nextMistake', 'fixGo', 'kmRest', 'onlyNone']) out.push(T[k]);
+  out.push(T.onlyMoves(2, 5));
   out.push(T.bestWas('Nf3'), T.yourBest('Qxd4'), T.instead('Bb5+'), T.hisFall(62, 31), ...[[1, 1], [1, 2], [2, 1], [2, 2]].map(([b, m]) => T.blSplit(b + m, b, m)), T.retryPrompt('Qh5'), T.of(2, 3), T.price(39, 73, 49));
   out.push(T.fixMine(3), T.fixOf(1, 2), ...[0, 1, 2].map(T.foldBl), ...[1, 3].map(T.foldMi), ...[1, 4].map(T.kmLost));
   return out;

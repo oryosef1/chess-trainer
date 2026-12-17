@@ -28,13 +28,23 @@ line; Or's positions have 3 lines, his 1):
 - In this order, the first that applies:
   1. **Book**: ply < 30, `L <= 5`, and the position before the move and the move are in the book (below).
   2. **Forced**: the only legal move.
-  3. **Brilliant**: the move is the engine's (`ev[i].b`) or `L < 1`; the mover's win% before is at most 85 and after at least 50; not a
-     promotion; and the move **gives** 2 or more: for the moved piece, `seeGain(after, to)` minus the value it captured; for each other
-     piece of the mover, `seeGain(after, sq) - seeGain(before, sq)`; the largest of these is at least 2. (Measured: 29 in 234 games,
-     14 of them Or's.)
-  4. **Great** (Or's moves only; his column shows "–"): best as in 3, `L < 2`, 2 or more stored lines, the second line 15 or more worse
-     for him, he is below 95% before, more than 2 legal moves, and not a recapture on the square just taken (the `trophies` rule in
-     `classifyGame`). (Measured: 3.2% of his moves.)
+  3. **Brilliant** (strict, 2026-12-18, `LABV` 2): all of
+     - the engine's move (`ev[i].b` or the first line's move) and `L < 1`;
+     - the only good move: the second stored line is 10 or more worse for the mover;
+     - a real sacrifice (`sacrifice()`): along the first line after the move, the opponent's first reply leaves the mover down 2 or more
+       points of material, and his next move in the line does not win it back (2 positions in a row). The balance is counted against
+       the position before the move, or before an exchange still going on when that was lower (the 1 or 2 positions before it);
+     - hard to find: the quick search (Stockfish to depth `QUICK_DEPTH` = 4 with a fresh hash, "a glance") does not choose it. It is
+       stored on the position as `ev[i].q`; a move that needs it and has none is Best until it comes (`labelMove` returns `quick`);
+     - not decided: the mover is at most 85% before and at least 40% after.
+  4. **Great** (Or's moves only; his column shows "–"): the engine's move with `L < 2`, the second line 15 or more worse, hard to
+     find by the same quick search, below 95% before, more than 2 legal moves (so never a check evasion with 2), not a recapture on
+     the square just taken, and not the capture of a piece that hangs (`seeGain` on the square wins all of it). A pseudo-sacrifice
+     (material straight back) is Great at most.
+     Measured on the 471 seed and backup games (`tools/quick_labels.mjs`): Brilliant 71 → 2 (15.1 → 0.4 per 100 games), Great
+     459 → 17 (97.5 → 3.6 per 100 games). The quick search runs where the labels are made: after a game's analysis, when a review
+     opens, in a background job for stored games (`quickKick`, `g.qp` marks a game still waiting), on the analysis board and in
+     sparring; the seeds carry it (`tools/quick_labels.mjs --apply`).
   5. **Miss**: the opponent's previous move (ply i − 1) had `L >= 10` and this move has `L >= 10`.
   6. **Best** `L < 1` or the engine's move; **Excellent** `L < 2`; **Good** `L < 5`; **Inaccuracy** `L < 10`; **Mistake** `L < 20`;
      **Blunder** `L >= 20`.
@@ -54,7 +64,17 @@ line; Or's positions have 3 lines, his 1):
   * (before − after)) − 3.166924740191411 + 1, 0, 100)` (the `+ 1` is lila's "uncertainty bonus"; the builder checks it against the
   lila source and records the commit).
 - Per side: `(Σ acc·weight / Σ weight + n / Σ (1 / max(1, acc))) / 2`. Book and Forced moves get `acc` 100 and keep their weight.
-- Shown as "Accuracy 84.3". It will not equal chess.com's number; the help line says so once.
+- Shown as "Accuracy 84.3", with "Only moves found: k of n" (`keyMovesFound`: his positions where the first stored line is 10 or more
+  better than the second, Book and Forced left out; found = the engine's move or a loss under 2) and a "?" that opens one line on what
+  both measure (English and Hebrew).
+- **Kept after an objective test (2026-12-18, `tools/acc_eval.mjs`, 737 of our games, 468 with chess.com's numbers, held out 70/30 by
+  game).** Tests: (1) the side with the higher accuracy won (decided on the board), (2) the game 189939130130 (Or Black, lost: Black at
+  most about 80, White high), (3) the spread of one player's own accuracy against the gap between winners and losers, (4) the mean
+  difference from chess.com (reported only). A logistic curve fitted to our games (k 0.0031: +5 is 82%, not 86%) was better on 1 and 3
+  but left Black at 90.5 on the deep search of 189939130130 (Lichess: 90.0); leaving out Book, Forced, recaptures and decided moves
+  brought him to 86.8 but was worse on 1 and 3; a harsher move curve reached 80.4 only by putting every number 19 points under
+  chess.com's. None beat Lichess on 1 and 2 without losing on 3, so the formula stays. The deep search finds three real mistakes of his
+  in that game (7...Nf6, 15...Ne5, 16...Rad8) and the engine's own moves after them: the material he lost later was their consequence.
 
 ### One blunder number everywhere
 
@@ -74,7 +94,7 @@ is why one source matters.)
 ### R1. The summary (what opens when he taps a game)
 
 - Header: opponent and rating, result, date, time control, opening name, "Open on chess.com" (the game's `url`).
-- **Accuracy** for both sides, large.
+- **Accuracy** for both sides, large; under it "Only moves found: k of n" and a "?" that opens one line on what they measure.
 - **Label table**: rows Brilliant, Great, Best, Excellent, Good, Book, Inaccuracy, Mistake, Miss, Blunder; columns you and him, with icon
   and colour. Tapping a count steps through those moves.
 - (UX review 2026-12-17) The accuracy, the table and the blunder line fold into one line, "Accuracy 74.7 · 2 blunders · 1 mistake ·

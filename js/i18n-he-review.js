@@ -17,7 +17,9 @@ export const HE_REVIEW = {
   '⟦0⟧ is a blunder': '⟦0⟧ הוא טעות גסה',
   'You': 'אתה', 'Him': 'הוא',
   'Accuracy': 'דיוק',
-  "Worked out the way Lichess does it, so it will not match chess.com's number.": 'מחושב כמו ב־Lichess, אז המספר לא יהיה זהה לזה של chess.com.',
+  "Accuracy: how close your moves came to the engine's best, worked out the way Lichess does it. Only moves: positions where one move was clearly best, and how many of them you found.":
+    'דיוק: כמה קרובים היו המסעים שלך למסע הטוב ביותר של המנוע, מחושב כמו ב־Lichess. מסעים יחידים: עמדות שבהן מסע אחד היה טוב בבירור מכל השאר, וכמה מהם מצאת.',
+  'Only moves found: ⟦0⟧ of ⟦1⟧': 'מסעים יחידים שמצאת: ⟦0⟧ מתוך ⟦1⟧', 'No only moves in this game.': 'במשחק הזה לא היו מסעים יחידים.',
   'Open on chess.com': 'פתח ב־chess.com',
   'Tap or drag the graph to jump to a move.': 'לחץ או גרור על הגרף כדי לקפוץ למסע.',
   'Start review': 'התחל סקירה', 'Your mistakes': 'הטעויות שלך', 'Back to the summary': 'חזרה לסיכום',
