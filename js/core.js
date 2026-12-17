@@ -2,9 +2,10 @@
 import { Chess } from '../lib/chess.js';
 import { seeGainSwap, swapOf } from './see.js';
 import { memo } from './memo.js';
+import { tradeOf } from './trade.js';
 
 // The version of classifyGame's output: stored results with another version are classified again. 2: kinds miscount and trade.
-export const CLSV = 5; // 3: "back-rank mate" only for a rook or queen mating along the king's first rank (2026-12-17); 4: no event when he played the engine's move, "hung" only when his capture really wins (T1, T5); 5: the fields thr and prep (His threats, docs/specs/2026-12-18-his-threats.md)
+export const CLSV = 6; // 3: "back-rank mate" only for a rook or queen mating along the king's first rank (2026-12-17); 4: no event when he played the engine's move, "hung" only when his capture really wins (T1, T5); 5: the fields thr and prep (His threats, docs/specs/2026-12-18-his-threats.md); 6: a loss he sees at once counts (visibleLoss: the end of the capture sequence, given back later in the line)
 
 export const VAL = { p: 1, n: 3, b: 3, r: 5, q: 9, k: 0 };
 export const PIECE_NAME = { p: 'pawn', n: 'knight', b: 'bishop', r: 'rook', q: 'queen', k: 'king' };
@@ -85,9 +86,9 @@ function moveFromUci(chess, u) {
 const playUci = (chess, u) => { try { return chess.playUci(u, 'q'); } catch (e) { return false; } };
 
 // Material I lose along a PV (positive = I lose), settled at the end of the window, counted after my
-// replies. `at` is the first ply from which the loss stays at 2 or more.
+// replies. `at` is the first ply from which the loss stays at 2 or more (at `atMin` or more).
 // `credit`: the value of the piece my own move just took (the position `fen` is after that move), so a capture and its retake are not counted as a plain loss.
-export function pvLoss(fen, pv, me, plies = 6, credit = 0) {
+export function pvLoss(fen, pv, me, plies = 6, credit = 0, atMin = 2) {
   const c = new Chess(fen); const start = balance(c, me) - credit;
   const cps = []; const n = Math.min(plies, pv.length); let played = 0;
   for (let i = 0; i < n; i++) {
@@ -98,8 +99,75 @@ export function pvLoss(fen, pv, me, plies = 6, credit = 0) {
   if (played % 2 === 1) cps.push({ i: played - 1, d: start - balance(c, me) });
   const final = cps.length ? cps[cps.length - 1].d : 0;
   let at = -1;
-  if (final >= 2) { at = cps[cps.length - 1].i; for (let j = cps.length - 1; j >= 0 && cps[j].d >= 2; j--) at = cps[j].i; }
+  if (final >= atMin) { at = cps[cps.length - 1].i; for (let j = cps.length - 1; j >= 0 && cps[j].d >= atMin; j--) at = cps[j].i; }
   return { loss: Math.max(0, final), at };
+}
+// How many moves of `pv` (from `fen`, the position after his move) the immediate capture sequence takes: the reply always, then every
+// capture (or promotion), and a check answered by a capture (both moves); the first other move ends it. What a player sees at once,
+// before the engine line goes on (explain.js visibleLoss). 0 for an empty or illegal line.
+export function capturePlies(fen, pv) {
+  const c = new Chess(fen); let n = 0;
+  for (let i = 0; i < (pv || []).length; i++) {
+    const m = moveFromUci(c, pv[i]); if (!m) break;
+    if (i === 0 || m.captured || m.promotion) { n = i + 1; continue; }
+    if (c.inCheck() && i + 1 < pv.length) { const r = moveFromUci(c, pv[i + 1]); if (r && r.captured) { n = i + 2; i++; continue; } }
+    break;
+  }
+  return n;
+}
+// Centipawns for `me` (a mate is 10000), and what his move cost in the evaluation (the best line before it minus the line after it, for `me`).
+export const cpFor = (l, me) => { const c = cpOf(l); return c == null ? null : me === 'w' ? c : -c; };
+export const cpDropOf = (beforeLine, afterLine, me) => (beforeLine && afterLine ? cpFor(beforeLine, me) - cpFor(afterLine, me) : null);
+// The loss he can see (2026-12-17): what `me` is down at the end of the immediate capture sequence (capturePlies: the reply, then captures,
+// and checks answered by captures; a quiet move ends it), with `credit` (the piece letter his own move took). A window summed over the whole
+// engine line hides a loss when he gives material back later: 4204c2d6 7.Bxf7+ Kxf7 8.d5 Nxf2 9.Kxf2 is a bishop for a pawn after one move,
+// the knight comes back three moves later, and the 6-ply sum read "even". It counts when it is more than the window's own loss (`windowLoss`) and
+// - the evaluation confirms it: the drop (`cpDrop`, centipawns for `me`) is at least 50 per pawn of the visible loss plus the window's, and
+//   in the size band of the claim: 100 per pawn less one pawn (a rook needs 4 pawns of drop, a piece 2), and 100 at least;
+// - he gives it back, it is not won back by force: where the loss falls under it for good (counted after each of my moves, a capture of mine
+//   after his retake of it, and not on the last move, where the line stops inside an exchange), his move was a capture and mine took back on
+//   that square (8...Nxf2 9.Kxf2). A capture of mine after a quiet move of his wins it back (e5eded9b 7.Bxf7+ Kxf7 8.Ng5+ Kg8 9.Qxg4: no
+//   loss; also only -0.97 in the evaluation);
+// - unless `more` is allowed, the line does not take more later (then the later loss is the story: 49479c14 9...Bh5 Nxe5 ... Bxh5).
+// `floor`: the loss counts as won back only under this many pawns (default: under the visible loss itself; 1 asks only whether any of it stays).
+// -> { plies (moves of the sequence), loss (pawns), trade (js/trade.js tradeOf over the sequence), more (the line takes more later), final (what
+//    `me` is down at the end of the line, as far as it is settled), back (tradeOf of the rest of the line with HIS losses as `mine`: what he
+//    gives back), full (tradeOf of the whole settled line) } or null. Used by the coach (explain.js), drill A (bc.js) and classifyGame.
+export function visibleLoss(fen, pv, me, credit, cpDrop, windowLoss = 0, { more: allowMore = false, floor = null } = {}) {
+  if (!pv || !pv.length || cpDrop == null) return null;
+  const n = capturePlies(fen, pv); if (!n) return null;
+  const cr = VAL[credit] || 0, loss = pvLoss(fen, pv, me, n, cr).loss;
+  if (loss < 1 || loss <= windowLoss || cpDrop < Math.max(100, 50 * (loss + Math.min(windowLoss, loss)), 100 * loss - 100)) return null;
+  // the rest of the line, as far as narrate tells it: what I am down after each of my moves
+  const c = new Chess(fen), moves = [], cps = [];
+  let d = -cr, fenSeq = n === 0 ? fen : null;
+  for (let i = 0; i < Math.min(pv.length, 16); i++) {
+    const m = moveFromUci(c, pv[i]); if (!m) break;
+    if (m.captured) d += (m.color === me ? -1 : 1) * VAL[m.captured];
+    if (m.promotion) d += (m.color === me ? -1 : 1) * (VAL[m.promotion] - 1);
+    moves.push({ m, d });
+    if (i === n - 1) fenSeq = c.fen();
+  }
+  // settled after each of my moves: a capture of mine he takes back at once counts after his retake, and one on the last move is not counted
+  // (the line stops inside that exchange)
+  moves.forEach(({ m, d }, i) => {
+    if (i < n || m.color !== me) return;
+    const nx = moves[i + 1];
+    if (m.captured && !nx) { if (i - 1 >= n) cps.push({ i: i - 1, d: moves[i - 1].d }); return; } // (counted before it: 53deeb6c 37.Ne6 ...Rxh2 Rxg6)
+    const back = m.captured && nx.m.captured && nx.m.to === m.to;
+    cps.push({ i: back ? i + 1 : i, d: back ? nx.d : d });
+  });
+  const more = cps.some(x => x.d > loss), under = floor == null ? loss : Math.min(floor, loss);
+  let k = cps.length; while (k > 0 && cps[k - 1].d < under) k--;
+  if (k < cps.length) { // from cps[k] on the loss stays under the visible one: how did it come back?
+    const i = cps[k].i, j = moves[i].m.color === me ? i : i - 1, mine = moves[j] && moves[j].m, his = moves[j - 1] && moves[j - 1].m;
+    if (!mine) return null;
+    if (!(mine.captured && his && his.captured && his.to === mine.to)) return null; // won back by force: not a loss he has to see
+  }
+  if (more && !allowMore) return null;
+  const end = cps.length ? cps[cps.length - 1].i + 1 : n, final = cps.length ? cps[cps.length - 1].d : loss;
+  return { plies: n, loss, trade: tradeOf(fen, pv, me, n, credit), more, final,
+    back: fenSeq && end > n ? tradeOf(fenSeq, pv.slice(n, end), me === 'w' ? 'b' : 'w', end - n) : null, full: tradeOf(fen, pv, me, end, credit) };
 }
 // The value of the piece taken by `uci` in `fenBefore` (0 when it takes nothing): the `credit` of pvLoss for the position after it.
 export function creditOf(fenBefore, uci) {
@@ -403,13 +471,19 @@ function* classifySteps(g) {
       preExisting = !!(mv && mv.captured);
     }
     const board = new Chess(fens[i]);
+    // CLSV 6: a loss he sees at once (visibleLoss, the coach's own rule: the end of the capture sequence, confirmed by the evaluation, not won
+    // back by force) counts like any material loss, even when the engine line gives it back later (4204c2d6 7.Bxf7+ Kxf7: a bishop for a pawn)
+    const taken = takenOf(fens[i], g.uci[i]);
+    const vis = !mateAgainst && after && after.l.length ? visibleLoss(fenAfter, after.l[0].pv, me, taken, cpDropOf(before.l[0], after.l[0], me), pvLoss(fenAfter, after.l[0].pv, me, 6, VAL[taken] || 0).loss) : null;
+    const visMat = !!vis && vis.loss >= 2;
     let kind, tactic = null;
-    if (mateAgainst || lossInfo.loss >= 2) {
+    if (mateAgainst || lossInfo.loss >= 2 || visMat) {
       tactic = reply ? tacticOf(fenAfter, reply, me) : { type: 'other' };
       if (mateAgainst && tactic.type !== 'mate' && tactic.type !== 'back-rank mate') tactic = { ...tactic, type: 'mating attack' };
-      // his own capture and the retake on the same square: count the swap (the window starts before his move, so his capture is in it)
+      // his own capture and the retake on the same square: count the swap (the window starts before his move, so his capture is in it);
+      // with a visible loss, at the end of the capture sequence (what he gives back later is not part of the swap)
       let swapNet = null;
-      if (!mateAgainst && g.san[i].includes('x') && after.l[0].pv.length && after.l[0].pv[0].slice(2, 4) === g.uci[i].slice(2, 4)) swapNet = pvNet(fens[i], [g.uci[i], ...after.l[0].pv], me, 7);
+      if (!mateAgainst && g.san[i].includes('x') && after.l[0].pv.length && after.l[0].pv[0].slice(2, 4) === g.uci[i].slice(2, 4)) swapNet = vis ? -vis.loss : pvNet(fens[i], [g.uci[i], ...after.l[0].pv], me, 7);
       if (swapNet !== null && swapNet <= 0) kind = swapNet < 0 ? 'miscount' : 'trade';
       // T1: "hung" only when his actual capture wins material on that square (his retake counted) and my own capture, if any, did not come out ahead
       else if (tactic.type === 'capture' && replyWins(fenAfter, reply) && !(swapNet !== null && swapNet > 0)) kind = preExisting ? 'ignored' : 'hung';
@@ -425,7 +499,7 @@ function* classifySteps(g) {
     }
     // visible = the refutation or the missed win shows within 3 plies
     const visible = kind === 'missed' ? (gainInfo.at >= 0 && gainInfo.at <= 3) || oppJustBlundered
-      : (mateAgainst ? Math.abs(after.l[0].v) <= 2 : (lossInfo.at >= 0 && lossInfo.at <= 3));
+      : (mateAgainst ? Math.abs(after.l[0].v) <= 2 : (lossInfo.at >= 0 && lossInfo.at <= 3) || visMat);
     const ev = {
       ply: i, moveNo: Math.floor(i / 2) + 1, san: g.san[i], uci: g.uci[i], best: before.l[0].pv[0],
       drop: Math.round(drop * 10) / 10, wb: Math.round(wb), wa: Math.round(wa), sev, kind,
@@ -433,7 +507,7 @@ function* classifySteps(g) {
       oppJustBlundered,
     };
     // His threats (CLSV 5): was a real threat on the board before his move, and did he lose to it? (only where g.thr holds a search of this ply)
-    const matEv = !!(mateAgainst || lossInfo.loss >= 2), refPv = after && after.l.length ? after.l[0].pv || [] : [];
+    const matEv = !!(mateAgainst || lossInfo.loss >= 2 || visMat), refPv = after && after.l.length ? after.l[0].pv || [] : [];
     const thrL = g.thr && g.thr.p && g.thr.p[i] && g.thr.p[i].nm;
     const T = thrL ? threatOf(fens[i], thrL, me, wb) : null;
     if (T) {

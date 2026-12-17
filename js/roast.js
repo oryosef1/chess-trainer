@@ -131,12 +131,15 @@ const TM = { combination: 'tm.combination', quiet: 'tm.quiet', 'check that wins 
 export const openingSide = name => (/Defen[cs]e$|^(Englund|Benko|Budapest|Albin|Latvian|Elephant|Indian Game|Old Indian)/.test(name) ? 'b' : 'w');
 
 // games: his analysed games (any weeks); cls: id -> classifyGame result; labels: id -> label counts (labelCounts).
-// opts: weekKey (required), prevWeek (key, default the week before), book (review.js makeBook), openings (data/openings.json), owner (false when an active answer to 1.e4 covers 1...d5: no 1...d5 card).
+// opts: weekKey (required), prevWeek (key, default the week before), book (review.js makeBook), openings (data/openings.json), owner (false when an active answer to 1.e4 covers 1...d5: no 1...d5 card),
+// voidIds (a Set of game ids whose result is left out, js/fairplay.js: a game against an account closed for cheating; its moves still count).
 // -> null (fewer than 3 games), else { key, from, to, n, wins, cards: [{ id, big, label, line, sit, tpl, facts, board, ... }] }
-export function roastWeek(games, cls, labels, { weekKey, prevWeek = null, book = null, openings = null, owner = true, trend = true } = {}) {
+export function roastWeek(games, cls, labels, { weekKey, prevWeek = null, book = null, openings = null, owner = true, trend = true, voidIds = null } = {}) {
   const W = weekAt(weekKey), all = games.filter(g => g.ev && !g.pending && cls[g.id]).slice().sort((a, b) => a.end - b.end);
   const gs = all.filter(g => g.end * 1000 >= W.start && g.end * 1000 < W.end);
   if (gs.length < MIN_GAMES) return null;
+  // the results lines (the cover's wins and rating, tilt, the opening's score) read only the games whose result counts; the move cards read every game
+  const counts = g => !(voidIds && voidIds.has(g.id)), allR = all.filter(counts), rgs = gs.filter(counts);
   const used = new Set(), useMove = (g, ply) => used.add(g.id + ':' + ply), isUsed = (g, ply) => used.has(g.id + ':' + ply);
   const seed = k => weekKey + ':' + k;
   const L = new Map(gs.map(g => [g.id, labelsOf(g, book)]));
@@ -150,8 +153,8 @@ export function roastWeek(games, cls, labels, { weekKey, prevWeek = null, book =
 
   /* 1. cover */
   {
-    const wins = gs.filter(g => sc.get(g.id) === 1).length, a = gs[0], z = all.find(g => g.end * 1000 >= W.end) || gs[gs.length - 1];
-    const start = a.myElo || null, end = z.myElo || null, diff = start && end ? end - start : null;
+    const wins = rgs.filter(g => sc.get(g.id) === 1).length, a = rgs[0], z = allR.find(g => g.end * 1000 >= W.end) || rgs[rgs.length - 1];
+    const start = (a && a.myElo) || null, end = (z && z.myElo) || null, diff = start && end ? end - start : null;
     const sit = diff == null ? 'cover.noelo' : diff >= 5 ? 'cover.up' : diff <= -5 ? 'cover.down' : 'cover.flat';
     const dd = Math.abs(diff || 0), line = say(sit, seed('cover'), { d: dd >= 2 ? dd : null, n: gs.length, wins });
     cards.push({ id: 'cover', stats: [{ n: gs.length, label: 'games' }, { n: wins, label: 'won' }, ...(diff != null ? [{ text: `\u2066${start} → ${end}\u2069`, label: 'rating' }] : [])], line, sit, start, end, wins, nGames: gs.length });
@@ -234,27 +237,27 @@ export function roastWeek(games, cls, labels, { weekKey, prevWeek = null, book =
 
   /* 6. tilt: games that started within 30 minutes after the end of a loss (the loss may be last week's) */
   {
-    const idx = new Map(all.map((g, i) => [g.id, i])), tilt = [];
+    const idx = new Map(allR.map((g, i) => [g.id, i])), tilt = [];
     let quick = null;
-    for (const g of gs) {
-      const i = idx.get(g.id), prev = i > 0 ? all[i - 1] : null, st = startOf(g);
+    for (const g of rgs) {
+      const i = idx.get(g.id), prev = i > 0 ? allR[i - 1] : null, st = startOf(g);
       if (!prev || st == null || scoreOf(prev, cls) !== 0) continue;
       const gap = st - prev.end;
       if (gap <= 1800) { tilt.push(g); const mins = Math.max(0, Math.round(gap / 60)); if (quick == null || mins < quick) quick = mins; }
     }
-    const others = gs.filter(g => !tilt.includes(g));
+    const others = rgs.filter(g => !tilt.includes(g));
     if (tilt.length >= 3 && others.length) {
       const p = 100 * avg(tilt.map(g => sc.get(g.id))), q = 100 * avg(others.map(g => sc.get(g.id))), gap = Math.round(q) - Math.round(p), sit = gap >= 5 ? 'tilt.worse' : gap <= -5 ? 'tilt.ok' : 'tilt.even';
       const line = say(sit, seed('tilt'), { n: tilt.length, p: pct(p), q: pct(q), t: 30 });
       cards.push({ id: 'tilt', big: { n: tilt.length, unit: 'u.tilt' }, line, sit, tilt: tilt.map(g => g.id), p: Math.round(p), q: Math.round(q), stats: [{ text: pct(p), label: 'afterLoss' }, { text: pct(q), label: 'theRest' }],
-        facts: [{ t: 'f.tiltN', a: tilt.length, b: gs.length }, ...(quick != null && quick >= 1 ? [quick === 1 ? { t: 'f.restart1' } : { t: 'f.restart', a: quick }] : [])] });
+        facts: [{ t: 'f.tiltN', a: tilt.length, b: rgs.length }, ...(quick != null && quick >= 1 ? [quick === 1 ? { t: 'f.restart1' } : { t: 'f.restart', a: quick }] : [])] });
     }
   }
 
   /* 7. the opening that betrayed you: by his colour and the opening, one he plays or one he faces */
   {
     const by = new Map();
-    for (const g of gs) {
+    for (const g of rgs) {
       const name = g.color === 'b' && g.san[0] === 'e4' && g.san[1] === 'd5' ? 'Scandinavian Defense' : openingGroup(openingName(g, openings)); // 1.e4 d5 is the Scandinavian whatever the name says
       if (!name) continue;
       const k = g.color + '|' + name, x = by.get(k) || { name, color: g.color, gs: [] }; x.gs.push(g); by.set(k, x);
@@ -333,19 +336,19 @@ export function roastWeek(games, cls, labels, { weekKey, prevWeek = null, book =
     if (fixes.length) cards.push({ id: 'fix', fixes, minutes: 10 });
   }
 
-  return { key: weekKey, from: W.start, to: W.last, n: gs.length, wins: gs.filter(g => sc.get(g.id) === 1).length, cards };
+  return { key: weekKey, from: W.start, to: W.last, n: gs.length, wins: rgs.filter(g => sc.get(g.id) === 1).length, cards };
 }
 
 export const dateText = (t, lang = 'en') => new Date(t).toLocaleDateString(lang === 'he' ? 'he-IL' : 'en-US', { day: 'numeric', month: 'short' });
 
 /* ---------- the past weeks list (only S.cls and S.labels: no labelling) ---------- */
-// -> [{ key, n, wins, blPerGame }] newest first, the last `max` weeks with games
-export function weekRows(games, cls, labels, max = 8) {
+// -> [{ key, n, wins, blPerGame }] newest first, the last `max` weeks with games; voidIds as for roastWeek (their wins are not counted)
+export function weekRows(games, cls, labels, max = 8, voidIds = null) {
   const by = new Map();
   for (const g of games) {
     if (!g.ev || g.pending || !cls[g.id]) continue;
     const k = weekOf(g.end * 1000).key, x = by.get(k) || { key: k, n: 0, wins: 0, bl: 0 };
-    x.n++; if (scoreOf(g, cls) === 1) x.wins++; x.bl += (labels[g.id] || {}).blunders || 0; by.set(k, x);
+    x.n++; if (scoreOf(g, cls) === 1 && !(voidIds && voidIds.has(g.id))) x.wins++; x.bl += (labels[g.id] || {}).blunders || 0; by.set(k, x);
   }
   return [...by.values()].sort((a, b) => (a.key < b.key ? 1 : -1)).slice(0, max).map(x => ({ key: x.key, n: x.n, wins: x.wins, blPerGame: x.n ? x.bl / x.n : 0 }));
 }

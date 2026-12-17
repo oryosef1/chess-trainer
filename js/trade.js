@@ -44,25 +44,28 @@ export function settle(t) {
 }
 const groups = s => ORDER.filter(k => s[k] > 0).map(k => [k, s[k]]);
 // a side's pieces in words, or null when the words do not cover them (then the sentence says the value): one kind ("a rook", "two pawns",
-// "three pawns", "two knights"), or two kinds with one of the first ("a rook and a pawn", "a bishop and two pawns"). `your`: one kind only.
+// "three pawns", "two knights"), two kinds with one of the first ("a rook and a pawn", "a bishop and two pawns"), or three kinds with one of
+// each of the first two ("a rook, a bishop and a pawn", "a rook, a knight and two pawns"). `your`: one kind only.
 function listWords(s, your = false) {
   const gs = groups(s);
-  if (!gs.length || gs.length > 2 || (your && gs.length > 1)) return null;
+  if (!gs.length || gs.length > 3 || (your && gs.length > 1)) return null;
   const one = ([k, n]) => n === 1 ? `${your ? 'your' : 'a'} ${NAME[k]}` : PLURALS[k + ',' + n] ? `${your ? 'your ' : ''}${PLURALS[k + ',' + n]}` : null;
   if (gs.length === 1) return one(gs[0]);
-  const [a, b] = gs;
-  if (a[1] !== 1 || !(b[1] === 1 || (b[0] === 'p' && b[1] === 2))) return null;
-  return `${one(a)} and ${one(b)}`;
+  const last = gs[gs.length - 1], lead = gs.slice(0, -1);
+  if (lead.some(g => g[1] !== 1) || !(last[1] === 1 || (last[0] === 'p' && last[1] === 2))) return null;
+  return gs.length === 2 ? `${one(lead[0])} and ${one(last)}` : `${one(lead[0])}, ${one(lead[1])} and ${one(last)}`;
 }
 
-// What `me` loses along the line, for "he wins ___" or "the line wins him ___": a clean win keeps the value words ("a piece", "two pawns");
-// a trade names both sides ("a bishop for a pawn", "the exchange (a rook for a knight)"), or, when it is too mixed to say in a few words,
-// says its value as a value ("material worth 2 pawns"): never the value words of a clean win. '' when the line wins nothing.
+// What `me` loses along the line, for "he wins ___" or "the line wins him ___": a clean win names the pieces ("a rook", "a queen", "two pawns",
+// "a rook and a pawn"; a lone knight or bishop is "a piece"), and only pieces too mixed to name keep the value words ("a rook's worth of
+// material": Or, 2026-12-17, "tough to understand" when the rook his line won was told that way); a trade names both sides ("a bishop for a
+// pawn", "the exchange (a rook for a knight)"), or, when it is too mixed to say in a few words, says its value as a value ("material worth 2
+// pawns"): never the value words of a clean win. '' when the line wins nothing.
 export function wonWords(t) {
   if (!t || t.net < 1) return '';
   if (t.promo) return amountWords(t.net);
   const { m, h } = settle(t), gh = groups(h), gm = groups(m);
-  if (!gh.length) return amountWords(t.net);
+  if (!gh.length) return gm.length === 1 && gm[0][1] === 1 && 'nb'.includes(gm[0][0]) ? amountWords(t.net) : listWords(m) || amountWords(t.net);
   if (gm.length === 1 && gm[0][0] === 'r' && gm[0][1] === 1 && gh.length === 1 && gh[0][1] === 1 && 'nb'.includes(gh[0][0])) return `the exchange (a rook for a ${NAME[gh[0][0]]})`;
   const a = listWords(m), b = listWords(h);
   return a && b ? `${a} for ${b}` : worthWords(t.net);

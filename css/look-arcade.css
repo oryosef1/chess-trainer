@@ -90,7 +90,7 @@ html[data-look=arcade]{background:var(--bg)}
 [data-look=arcade] .hero,[data-look=arcade] .helpbox.helpbox,[data-look=arcade] .wdl,[data-look=arcade] .xpbar,[data-look=arcade] .stat,[data-look=arcade] .compare,[data-look=arcade] .rvtab,[data-look=arcade] .rvacc > div,[data-look=arcade] .leavebar,[data-look=arcade] .syncpill,[data-look=arcade] .banner.intro{border:var(--line-w) solid var(--line);border-bottom-width:4px;box-shadow:none}
 [data-look=arcade] .hero{background:var(--surface);background-image:none;border-radius:20px}
 [data-look=arcade] .rvtab{border-collapse:separate;border-spacing:0}
-[data-look=arcade] .rvtab .cnt{background:var(--tonal);border:var(--line-w) solid var(--line);font-family:var(--f-num);font-weight:600}
+[data-look=arcade] .rvtab .cnt{background-color:var(--tonal);box-shadow:inset 0 0 0 var(--line-w) var(--line);font-family:var(--f-num);font-weight:600} /* the edge drawn inside: the 5px transparent borders are the tap target (base.css) */
 [data-look=arcade] .stat b{font-size:26px}
 /* the coach box: a stripe on the reading side (green, red for a mistake) */
 [data-look=arcade] .helpbox.helpbox{border-inline-start:6px solid var(--ok);border-radius:18px}
@@ -229,4 +229,15 @@ html.rtl[data-look=arcade] .ring::after{background:linear-gradient(270deg,var(--
   [data-look=arcade] body:not(.session):not(.setup) .tabs a[aria-current=page]{background:var(--arcade-sel-tint);color:var(--arcade-sel);border-color:var(--arcade-sel-line);border-bottom-width:4px}
   [data-look=arcade] body:not(.session):not(.setup) .tabs a:hover:not([aria-current=page]){background:var(--tonal)}
   [data-look=arcade] :is(a.item,button.item,.group,.tcard):hover{filter:none;border-color:var(--line-2)}
+}
+
+/* ---- board marks: Arcade's own (its set's board wherever it is shown, and the look's default; docs/specs/2026-12-17-looks.md, "Board marks") ---- */
+/* Arcade: chunky toy marks, thick and bright with a navy contour like its pieces; white sticker dots */
+[data-look=arcade],[data-marks=arcade]{
+  --mk-from:#ffd84d;--mk-to:#ffd84d;--mk-last-op:0.6;--mk-sel:#ffc800;--mk-sel-op:0.55;--mk-check:#ff4b4b;--mk-check-op:0.7;--mk-hint:#1cb0f6;--mk-hint-op:0.45;--mk-zone:#ff9600;--mk-zone-op:0.4;
+  --mk-dot:#2b3452;--mk-dot-op:0.95;--mk-cap:#b38b03;--mk-cap-op:0.95;--mk-halo:#1d2337;--mk-halo-w:5;--mk-fx:none;--mk-shape:round;--mk-render:auto;
+  --ar-good:#419607;--ar-bad:#b60617;--ar-warn:#cb7705;--ar-info:#0672a1;--ar-op:0.95;--ar-w:1.2;--ar-cap:round;--ar-dash:none;--ar-halo-w:0.22;--ar-rim:none;
+  --ar-fx:none;
+  --rc-ok:var(--ar-good);--rc-bad:var(--ar-bad);--rc-info:var(--ar-info);--rc-warn:var(--ar-warn);--rc-op:0.95;
+  --mk-promo:#ffffff;--mk-promo-op:0.92;--mk-promo-line:#1d2337;--mk-hover:#1cb0f6;--mk-ghost:drop-shadow(0 6px 0 #1d233766);--mk-badge:drop-shadow(0 1px 2px #00000066);--mk-lb-op:0.4;
 }

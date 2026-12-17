@@ -26,3 +26,15 @@
   /* Motion */
   --ease:ease-in-out;--ease-out:ease-out;--dur-s:150ms;--dur-m:250ms;--dur-l:400ms;--glide:160;
 }
+
+/* ---- board marks: Classic's (the old pieces on green, wood, blue or stone), and on :root the fallback for every board
+   (docs/specs/2026-12-17-looks.md, "Board marks"; the 20 other sets' are in css/set-skins.css) ---- */
+/* Classic: the old pieces on green, wood, blue or stone. chess.com's yellow last move, dark move dots; arrows lighter, outlined in near-black so each reads on both squares of all four boards */
+:where(:root),[data-look=classic],[data-marks=classic]{
+  --mk-from:#f6f669;--mk-to:#f6f669;--mk-last-op:0.5;--mk-sel:#f6f669;--mk-sel-op:0.75;--mk-check:#e5383b;--mk-check-op:0.7;--mk-hint:#5aa2ff;--mk-hint-op:0.45;--mk-zone:#3b82f6;--mk-zone-op:0.4;
+  --mk-dot:#142014;--mk-dot-op:0.8;--mk-cap:#142014;--mk-cap-op:0.8;--mk-halo:#111a12;--mk-halo-w:0;--mk-fx:none;--mk-shape:round;--mk-render:auto;
+  --ar-good:#035520;--ar-bad:#d42d31;--ar-warn:#9e5a05;--ar-info:#0f55ba;--ar-op:0.92;--ar-w:1;--ar-cap:round;--ar-dash:none;--ar-halo-w:0.16;--ar-rim:none;
+  --ar-fx:none;
+  --rc-ok:var(--ar-good);--rc-bad:var(--ar-bad);--rc-info:var(--ar-info);--rc-warn:var(--ar-warn);--rc-op:0.92;
+  --mk-promo:#ffffff;--mk-promo-op:0.92;--mk-promo-line:#6b6b6b;--mk-hover:#000000;--mk-ghost:drop-shadow(0 6px 8px #00000066);--mk-badge:drop-shadow(0 1px 2px #00000066);--mk-lb-op:0.4;
+}
