@@ -197,16 +197,16 @@ export const DRPIECES = [
   "group": "Main line: 5.Nc3 Bg7 6.Be3 Nf6"
  },
  {
-  "id": "ad-bc4",
-  "name": "Main line: 7.Bc4 O-O 8.Bb3 d6",
+  "id": "ad-bb3",
+  "name": "Main line: 7.Bc4 O-O 8.Bb3 a5",
   "requires": [
    "ad-nc3"
   ],
-  "moves": "e4 c5 Nf3 Nc6 d4 cxd4 Nxd4 g6 Nc3 Bg7 Be3 Nf6 Bc4 O-O Bb3 d6",
+  "moves": "e4 c5 Nf3 Nc6 d4 cxd4 Nxd4 g6 Nc3 Bg7 Be3 Nf6 Bc4 O-O Bb3 a5",
   "from": 12,
   "why": {
    "O-O": "King safe first. The bishop on c4 stares at f7, so do not leave your king in the middle.",
-   "d6": "Guard e5, so White cannot push e5 with tempo, and give your bishop on c8 room."
+   "a5": "The Accelerated way. The pawn runs on to a4 and chases the bishop on b3, and with your d-pawn still at home, ...d5 stays open to you in one move."
   },
   "quiz": {
    "before": "O-O",
@@ -229,18 +229,18 @@ export const DRPIECES = [
     {
      "san": "Nxd4",
      "t": "...Nxd4, trade knights",
-     "why": "You have not castled yet. After 8.Bxd4 d6 9.Qe2 O-O 10.O-O-O White's pieces are all active, his bishop eyes your f6 knight, and he attacks first."
+     "why": "You have not castled yet. After 8.Bxd4 White's pieces are all active, his bishop eyes your f6 knight, and with Qe2 and O-O-O he attacks first."
     }
    ],
    "answer": 1
   },
   "plan": {
-   "text": "White has two main ideas: 9.f3 (answer ...Bd7, see the next piece) and 9.Qd2 (answer ...Ng4 to trade his dark bishop). Once that bishop is gone, his attack loses its sting. If he plays 8.Qd2 or 8.f3 at move eight, there are pieces for those too.",
-   "q": "Which white piece do you want to trade in this line?",
+   "text": "White has four main tries. Against 9.f3, hit the centre with ...d5 at once (next piece). Against 9.a4, 9.a3 or 9.O-O, the trick ...Ng4! works: if Qxg4, then ...Nxd4 wins the piece back and hits the bishop on b3. Against 9.Qd2?, ...a4! wins the pawn on e4.",
+   "q": "Why do you play ...a5 here?",
    "options": [
-    "The dark bishop on e3",
-    "The knight on c3",
-    "The king"
+    "To chase the bishop on b3 with ...a4",
+    "To castle queenside",
+    "To open the h-file for your rook"
    ],
    "answer": 0
   },
@@ -252,112 +252,108 @@ export const DRPIECES = [
   "group": "Main line: 5.Nc3 Bg7 6.Be3 Nf6"
  },
  {
-  "id": "ad-bc4-f3",
-  "name": "Main line: 9.f3 Bd7 10.Qd2 Rc8 11.O-O-O",
+  "id": "ad-bb3-f3",
+  "name": "Main line: 8...a5 9.f3 d5 10.exd5 Nb4",
   "requires": [
-   "ad-bc4"
+   "ad-bb3"
   ],
-  "moves": "e4 c5 Nf3 Nc6 d4 cxd4 Nxd4 g6 Nc3 Bg7 Be3 Nf6 Bc4 O-O Bb3 d6 f3 Bd7 Qd2 Rc8 O-O-O Nxd4 Bxd4 b5",
+  "moves": "e4 c5 Nf3 Nc6 d4 cxd4 Nxd4 g6 Nc3 Bg7 Be3 Nf6 Bc4 O-O Bb3 a5 f3 d5 exd5 Nb4 Nde2 a4 Nxa4 Nfxd5 Bf2 b5",
   "from": 16,
   "why": {
-   "Bd7": "Develop the bishop, free c8 for your rook and guard the knight on c6.",
-   "Rc8": "Put the rook on the c-file now. White will castle long, and his king will face it.",
-   "Nxd4": "White castled long, so attack at once. Take his knight, and his bishop has to take back into your long diagonal.",
-   "b5": "Start your own attack. Next comes ...b4, which kicks the knight on c3 and opens lines towards his king."
+   "d5": "White played f3 for a Yugoslav attack, so hit the centre before it starts. You skipped ...d6, so the break takes one move.",
+   "Nb4": "Do not take back yet. The knight hits the pawn on d5 and eyes the c2 square, and your queen joins in on the open d-file.",
+   "a4": "Chase the bishop again. If he takes with Nxa4 you are a pawn down for a while, but your pieces become very active.",
+   "Nfxd5": "Take back on d5. The knight in the centre hits his bishop on e3 and watches b4 and c3.",
+   "b5": "Hit the knight on a4. He has to trade or step back, and the open lines on the queenside are yours."
   },
   "quiz": {
-   "before": "Nxd4",
-   "q": "White has castled long and wants to push his h-pawn. How do you fight for the initiative?",
+   "before": "d5",
+   "q": "White played 9.f3. He wants Qd2, O-O-O and a pawn storm. What do you play?",
    "mark": [
-    "d4",
-    "c6"
+    "d5",
+    "e4"
    ],
    "options": [
     {
-     "san": "Nxd4",
-     "t": "...Nxd4",
-     "why": "Right. You trade off his best knight, and after Bxd4 your bishop on g7 stares at his bishop. Then ...b5 comes with speed."
+     "san": "d6",
+     "t": "...d6, the slow Dragon",
+     "why": "This is the slow Dragon. After 10.Ndb5 Nd7 11.Qe2 Nc5 12.Bd5 his knight sits on b5 and he is better. Your ...a5 left that square weak."
     },
     {
-     "san": "h5",
-     "t": "...h5",
-     "why": "This is too slow. After 12.Kb1 a6 13.h4 Ne5 14.g4 hxg4 15.h5 his pawns are faster than yours."
+     "san": "d5",
+     "t": "...d5",
+     "why": "Right. You hit the centre before his attack starts. This is why you skipped ...d6."
     },
     {
-     "san": "Ne5",
-     "t": "...Ne5",
-     "why": "This is too slow too. After 12.Kb1 a6 13.h4 h5 14.g4 hxg4 15.h5 Nxh5 his attack comes first."
+     "san": "a4",
+     "t": "...a4, chase the bishop",
+     "why": "This is too early. After 10.Bxa4 Na5 11.Qe2 d5 12.e5 Nd7 13.f4 you have lost a pawn for nothing."
     }
    ],
-   "answer": 0
+   "answer": 1
   },
   "plan": {
-   "text": "After 12.Bxd4 play ...b5. If White trades with 13.Nd5 Nxd5 14.Bxg7 Kxg7 15.exd5, push ...a5. If he plays 13.Kb1, play ...b4 or ...a5. Your queenside attack is as fast as his.",
-   "q": "Which pawn do you push to start your attack in this line?",
+   "text": "You are a pawn down for a moment, but your pieces are very active. After 14.Nb6 Nxb6 15.Qxd8 Rxd8 16.Bxb6 Re8 you win a pawn back on the queenside, and the game is equal. If he plays 10.Bxd5 instead, see the next piece.",
+   "q": "What does 13...b5 attack?",
    "options": [
-    "The b-pawn",
-    "The h-pawn",
-    "The f-pawn"
+    "The knight on a4",
+    "The bishop on f2",
+    "The pawn on f3"
    ],
    "answer": 0
   },
   "group": "Main line: 5.Nc3 Bg7 6.Be3 Nf6"
  },
  {
-  "id": "ad-bc4-h4",
-  "name": "Main line: 9.f3 Bd7 10.h4 h5 11.Qd2",
+  "id": "ad-bb3-bxd5",
+  "name": "Main line: 9.f3 d5 10.Bxd5 Nxd5 11.exd5 Nb4",
   "requires": [
-   "ad-bc4-f3"
+   "ad-bb3-f3"
   ],
-  "moves": "e4 c5 Nf3 Nc6 d4 cxd4 Nxd4 g6 Nc3 Bg7 Be3 Nf6 Bc4 O-O Bb3 d6 f3 Bd7 h4 h5 Qd2 Rc8 O-O-O Ne5 Bh6 Qa5 Kb1 Nc4",
-  "from": 19,
+  "moves": "e4 c5 Nf3 Nc6 d4 cxd4 Nxd4 g6 Nc3 Bg7 Be3 Nf6 Bc4 O-O Bb3 a5 f3 d5 Bxd5 Nxd5 exd5 Nb4 Nde2 e6 Qd2 exd5 O-O Bf5",
+  "from": 18,
   "why": {
-   "h5": "Stop his h-pawn right here. If it reaches h5 your king is in real danger.",
-   "Rc8": "Put the rook on the c-file before his king gets there.",
-   "Ne5": "A strong knight in the centre. It watches c4 and f3, and White cannot easily chase it away.",
-   "Qa5": "Leave the bishop on h6 alone. Hit the knight on c3 and the pawn on a2 instead, and keep your dragon bishop.",
-   "Nc4": "Attack the queen on d2. The knight also eyes b2, and you get time for your own attack."
+   "Nxd5": "Take back with the knight. White gave up his good bishop for it.",
+   "Nb4": "Hit the pawn on d5 again. The knight also eyes c2, and your bishop on g7 looks at b2.",
+   "e6": "Hit the pawn a third time. It cannot be held, and when it falls your bishops have open lines.",
+   "exd5": "Take the pawn back. Material is level and your pieces are more active than his.",
+   "Bf5": "Develop with a threat. The bishop eyes c2, and your rooks come to c8 and e8 next."
   },
   "quiz": {
-   "before": "Ne5",
-   "q": "White has castled long and his h-pawn is stopped. What is your best move?",
+   "before": "Nb4",
+   "q": "White took on d5 with the bishop and then with the pawn. He is a pawn up for now. What do you play?",
    "mark": [
-    "e5",
-    "d4"
+    "b4",
+    "d5"
    ],
    "options": [
+    {
+     "san": "Nxd4",
+     "t": "...Nxd4, trade knights",
+     "why": "This helps White. After 12.Bxd4 e5 13.Bc5 Re8 14.O-O the pawn on d5 stays, and he is a clean pawn up."
+    },
     {
      "san": "Ne5",
      "t": "...Ne5",
-     "why": "Right. The knight sits on a great square, and White has no good way to take it."
+     "why": "This does not win the pawn back. After 12.Qe2 e6 13.dxe6 Bxe6 14.Nxe6 fxe6 your pawns are weak and he is better."
     },
     {
-     "san": "Qa5",
-     "t": "...Qa5",
-     "why": "This is too early. After 13.Kb1 Rfd8 14.Qf2 Ne5 15.Nd5 White gets the better of it."
-    },
-    {
-     "san": "Nxd4",
-     "t": "...Nxd4",
-     "why": "This helps White. After 13.Bxd4 b5 14.e5 dxe5 15.Bxe5 b4 16.Nd5 his pieces are very active."
+     "san": "Nb4",
+     "t": "...Nb4",
+     "why": "Right. The knight hits d5, ...e6 comes next, and the pawn cannot be held."
     }
    ],
-   "answer": 0
+   "answer": 2
   },
   "plan": {
-   "text": "If White plays Bh6, keep your bishop: play ...Qa5 and then ...Nc4, to trade your knight for his light bishop. You may take on h6, but then you must play ...Rxc3 and never ...Nc4?, because g4! hxg4 e5 wins for him.",
-   "q": "White puts his bishop on h6. What is the best answer here?",
+   "text": "You win the pawn back and the game is equal. If he takes back with 11.Nxd5 instead, play 11...f5!: it hits e4, and the f-file opens for your rook.",
+   "q": "After 10.Bxd5 Nxd5 11.Nxd5, what is your answer?",
    "options": [
-    "Keep your bishop and play ...Qa5",
-    "Take it and then play ...Nc4",
-    "Run away with the king"
+    "...f5, hitting e4",
+    "...Nxd4, trading knights",
+    "...Ra6, the rook lift"
    ],
    "answer": 0
-  },
-  "trap": {
-   "start": "e4 c5 Nf3 Nc6 d4 cxd4 Nxd4 g6 Nc3 Bg7 Be3 Nf6 Bc4 O-O Bb3 d6 f3 Bd7 h4 h5 Qd2 Rc8 O-O-O Ne5 Bh6",
-   "moves": "Bxh6 Qxh6 Nc4 g4 hxg4 e5",
-   "text": "After 13.Bh6, taking with 13...Bxh6 14.Qxh6 can be played (14...Rxc3 is the move), but 14...Nc4? runs into 15.g4! hxg4 16.e5 and White wins."
   },
   "group": "Main line: 5.Nc3 Bg7 6.Be3 Nf6"
  },
@@ -365,7 +361,7 @@ export const DRPIECES = [
   "id": "ad-bc4-qd2",
   "name": "Main line: 7.Bc4 O-O 8.Qd2 Ng4",
   "requires": [
-   "ad-bc4"
+   "ad-bb3"
   ],
   "moves": "e4 c5 Nf3 Nc6 d4 cxd4 Nxd4 g6 Nc3 Bg7 Be3 Nf6 Bc4 O-O Qd2 Ng4 Nxc6 dxc6 Qxd8 Rxd8 Bf4 b5 Be2 Be6",
   "from": 15,
@@ -415,51 +411,208 @@ export const DRPIECES = [
   "group": "Main line: 5.Nc3 Bg7 6.Be3 Nf6"
  },
  {
-  "id": "ad-bc4-h3",
-  "name": "Main line: 7.Bc4 O-O 8.Bb3 d6 9.h3 Na5",
+  "id": "ad-bb3-oo",
+  "name": "Main line: 8...a5 9.O-O Ng4",
   "requires": [
-   "ad-bc4"
+   "ad-bb3"
   ],
-  "moves": "e4 c5 Nf3 Nc6 d4 cxd4 Nxd4 g6 Nc3 Bg7 Be3 Nf6 Bc4 O-O Bb3 d6 h3 Na5 O-O a6 f4 Qc7",
-  "from": 17,
+  "moves": "e4 c5 Nf3 Nc6 d4 cxd4 Nxd4 g6 Nc3 Bg7 Be3 Nf6 Bc4 O-O Bb3 a5 O-O Ng4 Qxg4 Nxd4 Qh4 e6 Qxd8 Rxd8 Rfd1 Nxb3 axb3 d5",
+  "from": 16,
   "why": {
-   "Na5": "Hit the bishop on b3. If he trades, his best attacking bishop is gone.",
-   "a6": "Prepare ...b5. The pawn also stops Nb5.",
-   "Qc7": "Get ready for ...b5 and ...Rac8. The queen is safe here and eyes the c-file."
+   "Ng4": "The same trick as against 9.a4. If his queen takes the knight, ...Nxd4 wins the piece back.",
+   "Nxd4": "Take the piece back. The knight hits the bishop on b3.",
+   "e6": "Open the diagonal from d8 to h4. Your queen now faces his, and his attack needs the queen.",
+   "Rxd8": "Take back with the rook. The queens are off and your rook is already on the d-file.",
+   "Nxb3": "Take his light bishop. You keep both of your bishops against his one.",
+   "d5": "The Accelerated break, now with the queens off. Your bishops get open lines."
   },
   "quiz": {
-   "before": "Na5",
-   "q": "White played a quiet 9.h3. What is a good plan?",
+   "before": "Nxd4",
+   "q": "White took your knight with 10.Qxg4. What now?",
    "mark": [
-    "a5",
-    "b3"
+    "d4",
+    "g4"
    ],
    "options": [
     {
-     "san": "Na5",
-     "t": "...Na5",
-     "why": "Right. The knight hits the bishop, and ...a6 and ...b5 follow."
+     "san": "Bxd4",
+     "t": "...Bxd4",
+     "why": "This gives away your dragon bishop. After 11.Qg3 and f4 White is more active and he is better."
     },
     {
-     "san": "Nxe4",
-     "t": "...Nxe4",
-     "why": "This loses a piece. 10.Nxe4 d5 11.Nc3 e5 12.Nxc6 bxc6 13.Bc5 and the pawn does not pay for it."
+     "san": "d5",
+     "t": "...d5, hit the centre",
+     "why": "This loses a piece. After 11.Qd1 Bxd4 12.Bxd4 dxe4 13.Be3 you never get it back."
     },
     {
      "san": "Nxd4",
      "t": "...Nxd4",
-     "why": "This helps White. After 10.Bxd4 Bd7 11.a4 Bc6 12.f3 a6 13.a5 White has more space."
+     "why": "Right. You win the piece back at once, and the knight hits the bishop on b3."
+    }
+   ],
+   "answer": 2
+  },
+  "plan": {
+   "text": "The queens are off and you have two bishops against his one. The game is about equal, and your bishops will be strong in the ending. If he plays 11.Qd1 instead, take the bishop with 11...Nxb3. If 11.Bxd4 Bxd4, your bishop on d4 is a monster. If he plays 10.Nxc6, see the next piece.",
+   "q": "Why is 11...e6 good here?",
+   "options": [
+    "Your queen faces his, so the queens come off",
+    "It wins a pawn",
+    "It attacks his king"
+   ],
+   "answer": 0
+  },
+  "group": "Main line: 5.Nc3 Bg7 6.Be3 Nf6"
+ },
+ {
+  "id": "ad-bb3-oo-nxc6",
+  "name": "Main line: 9.O-O Ng4 10.Nxc6 dxc6",
+  "requires": [
+   "ad-bb3-oo"
+  ],
+  "moves": "e4 c5 Nf3 Nc6 d4 cxd4 Nxd4 g6 Nc3 Bg7 Be3 Nf6 Bc4 O-O Bb3 a5 O-O Ng4 Nxc6 dxc6 Qxd8 Rxd8 Bb6 Re8",
+  "from": 18,
+  "why": {
+   "dxc6": "Take back with the d-pawn. Your queen now hits his on the open d-file, and your knight still hits the bishop on e3.",
+   "Rxd8": "Take back with the rook. The queens are off and your rook owns the d-file.",
+   "Re8": "The bishop on b6 hits your rook. Step to e8, where the rook still guards the pawn on e7."
+  },
+  "quiz": {
+   "before": "dxc6",
+   "q": "White took your knight on c6 with 10.Nxc6. What do you play?",
+   "mark": [
+    "c6",
+    "g4"
+   ],
+   "options": [
+    {
+     "san": "bxc6",
+     "t": "...bxc6",
+     "why": "This loses a piece. After 11.Qxg4 your knight on g4 is gone, and nothing takes back."
+    },
+    {
+     "san": "dxc6",
+     "t": "...dxc6",
+     "why": "Right. The queens come off at once, and your knight on g4 still hits his bishop."
+    },
+    {
+     "san": "Qc7",
+     "t": "...Qc7",
+     "why": "This loses a lot. After 11.Nxe7+ Kh8 12.Qxg4 he has taken both your knights."
+    }
+   ],
+   "answer": 1
+  },
+  "plan": {
+   "text": "The queens are off and the game is equal. Bring the knight back with ...Ne5 or ...Nf6, and if he plays a4, the rook lift ...Ra6 chases his bishop. Against 9.a4 Ng4 10.Nxc6 the answer is different: 10...Nxe3.",
+   "q": "Why is 10...dxc6 good here?",
+   "options": [
+    "The queens come off and your knight still hits e3",
+    "It wins a piece",
+    "It opens the h-file for your rook"
+   ],
+   "answer": 0
+  },
+  "group": "Main line: 5.Nc3 Bg7 6.Be3 Nf6"
+ },
+ {
+  "id": "ad-bb3-a4",
+  "name": "Main line: 8...a5 9.a4 Ng4",
+  "requires": [
+   "ad-bb3"
+  ],
+  "moves": "e4 c5 Nf3 Nc6 d4 cxd4 Nxd4 g6 Nc3 Bg7 Be3 Nf6 Bc4 O-O Bb3 a5 a4 Ng4 Qxg4 Nxd4 Bxd4 Bxd4",
+  "from": 16,
+  "why": {
+   "Ng4": "A trick. His queen can take the knight, but then ...Nxd4 wins the piece back at once. If he does not take, you trade off his dark bishop.",
+   "Nxd4": "Take the piece back. The knight on d4 hits the bishop on b3.",
+   "Bxd4": "Take back with the bishop. It is a monster on d4, and White has no dark bishop left to fight it."
+  },
+  "quiz": {
+   "before": "Ng4",
+   "q": "White stopped your pawn with 9.a4. What is your best move?",
+   "mark": [
+    "g4",
+    "e3"
+   ],
+   "options": [
+    {
+     "san": "Ng4",
+     "t": "...Ng4",
+     "why": "Right. 10.Qxg4 Nxd4 wins the piece back at once, and your dark bishop becomes the best piece on the board."
+    },
+    {
+     "san": "d6",
+     "t": "...d6, the slow Dragon",
+     "why": "This is the slow Dragon. After 10.Ndb5 Nd7 11.Qe2 Nc5 12.Bc4 his knight sits on b5 and he is better."
+    },
+    {
+     "san": "Nxd4",
+     "t": "...Nxd4, trade knights",
+     "why": "This helps White. After 10.Bxd4 his bishop fights yours on the long diagonal, and he is better."
     }
    ],
    "answer": 0
   },
   "plan": {
-   "text": "White plays slowly, so you play ...b5 and ...Rac8 and your queenside attack runs first. Watch for his f4 and e5 ideas.",
-   "q": "White plays slowly with h3. What should you do?",
+   "text": "Material is level. Your bishop on d4 rules the dark squares. Put a rook on c8 and bring your light bishop out. If he plays 10.Nxc6, take his bishop first with 10...Nxe3: after 11.Nxd8 Nxd1 the queens are gone, and after 11.Nxe7+ Qxe7 12.fxe3 Qh4+ you are fine. Against 9.a3 the same ...Ng4! works.",
+   "q": "What makes your bishop on d4 so strong?",
    "options": [
-    "Start your queenside plan",
-    "Run with the king",
-    "Trade all the pieces"
+    "White has no dark bishop left",
+    "It attacks his king",
+    "It guards your pawn on a5"
+   ],
+   "answer": 0
+  },
+  "group": "Main line: 5.Nc3 Bg7 6.Be3 Nf6"
+ },
+ {
+  "id": "ad-bb3-qd2",
+  "name": "Main line: 8...a5 9.Qd2 a4",
+  "requires": [
+   "ad-bb3"
+  ],
+  "moves": "e4 c5 Nf3 Nc6 d4 cxd4 Nxd4 g6 Nc3 Bg7 Be3 Nf6 Bc4 O-O Bb3 a5 Qd2 a4 Bc4 Nxe4 Nxe4 d5 Nxc6 bxc6",
+  "from": 16,
+  "why": {
+   "a4": "Chase the bishop. Once it leaves b3, the pawn on e4 is guarded only by the knight on c3.",
+   "Nxe4": "Take the pawn. If 11.Nxe4, the fork ...d5 wins the piece back.",
+   "d5": "The fork trick: the pawn hits the bishop on c4 and the knight on e4 at once.",
+   "bxc6": "Take back. Your pawn on d5 still hits his bishop and his knight, so you win one of them and stay a pawn up."
+  },
+  "quiz": {
+   "before": "a4",
+   "q": "White played 9.Qd2 and wants to castle long. Your pawn is on a5. What do you play?",
+   "mark": [
+    "a4",
+    "b3"
+   ],
+   "options": [
+    {
+     "san": "Ng4",
+     "t": "...Ng4",
+     "why": "This lets him keep his centre. After 10.Ndb5 Nxe3 11.Qxe3 he is a little better."
+    },
+    {
+     "san": "a4",
+     "t": "...a4",
+     "why": "Right. The bishop is chased, and then ...Nxe4 and the fork ...d5 win a pawn."
+    },
+    {
+     "san": "d6",
+     "t": "...d6, the slow Dragon",
+     "why": "This is the slow Dragon. After 10.f3 he has the Yugoslav set-up he wanted, and he is better."
+    }
+   ],
+   "answer": 1
+  },
+  "plan": {
+   "text": "You are a pawn up with a strong centre. If he takes with 10.Nxa4 or 10.Bxa4 instead, 10...Nxe4 is strong too. Against an early Qd2, always ask: can ...a4 chase the bishop?",
+   "q": "What does the fork ...d5 attack?",
+   "options": [
+    "The bishop on c4 and the knight on e4",
+    "The queen and the king",
+    "The rook on a1"
    ],
    "answer": 0
   },
@@ -685,30 +838,34 @@ export const DRPIECES = [
   "group": "Main line: 5.Nc3 Bg7 6.Be3 Nf6"
  },
  {
-  "id": "ad-be2",
-  "name": "Main line: 7.Be2 O-O 8.O-O d6",
+  "id": "ad-be2-d5",
+  "name": "Main line: 7.Be2 O-O 8.O-O d5",
   "requires": [
    "ad-nc3"
   ],
-  "moves": "e4 c5 Nf3 Nc6 d4 cxd4 Nxd4 g6 Nc3 Bg7 Be3 Nf6 Be2 O-O O-O d6 Qd2 Bd7",
+  "moves": "e4 c5 Nf3 Nc6 d4 cxd4 Nxd4 g6 Nc3 Bg7 Be3 Nf6 Be2 O-O O-O d5 exd5 Nxd5 Nxd5 Nxd4 Bxd4 Qxd5 Bxg7 Qxd1 Rfxd1 Kxg7",
   "from": 12,
   "why": {
    "O-O": "Castle. The same plan every time: bishop out, king safe.",
-   "d6": "Guard e5 and give your bishop on c8 room.",
-   "Bd7": "Free c8 for your rook and get ready for ...Nxd4 and ...Qa5. It also guards the c6 knight."
+   "d5": "White plays quietly, so open the centre at once. You skipped ...d6, so the break takes one move.",
+   "Nxd5": "Take back with the knight. It sits well in the middle.",
+   "Nxd4": "Trade knights first. If 11.Bxd4, your queen takes back on d5.",
+   "Qxd5": "Take the knight back. The dark bishops face each other on the long diagonal.",
+   "Qxd1": "Take his queen first! If you take the bishop, his queen takes yours on d5.",
+   "Kxg7": "Take the bishop back. Everything is level, and the ending is equal."
   },
   "quiz": {
-   "before": "d6",
+   "before": "d5",
    "q": "Both sides have castled and played quietly. What is your next move?",
    "mark": [
-    "d6",
-    "e5"
+    "d5",
+    "e4"
    ],
    "options": [
     {
-     "san": "d6",
-     "t": "...d6",
-     "why": "Right. It is solid, it covers e5, and it frees your bishop on c8."
+     "san": "d5",
+     "t": "...d5",
+     "why": "Right. You open the centre in one move, because you skipped ...d6. The pieces come off and the game is equal."
     },
     {
      "san": "Nxe4",
@@ -724,14 +881,14 @@ export const DRPIECES = [
    "answer": 0
   },
   "plan": {
-   "text": "You trade knights on d4, put the queen on a5 or c7 and a rook on c8. Your bishop on g7 and the c-file are your assets. Do not hurry to push e5.",
-   "q": "Where do your rooks go in this line?",
+   "text": "This line is very forcing: the pieces come off and the ending is level. If White plays 9.Nxc6 instead, see the next piece. Against 9.Nxd5 or 9.Bf3, take on e4 with the knight.",
+   "q": "Why does ...d5 take only one move here?",
    "options": [
-    "They stay at home",
-    "The c-file",
-    "The h-file"
+    "You skipped ...d6",
+    "White has no queen",
+    "Your king is in the middle"
    ],
-   "answer": 1
+   "answer": 0
   },
   "trap": {
    "start": "e4 c5 Nf3 Nc6 d4 cxd4 Nxd4 g6 Nc3 Bg7 Be3 Nf6 Be2 O-O O-O",
@@ -741,52 +898,53 @@ export const DRPIECES = [
   "group": "Main line: 5.Nc3 Bg7 6.Be3 Nf6"
  },
  {
-  "id": "ad-be2-d4",
-  "name": "Main line: 7.Be2 O-O 8.O-O d6 9.Qd2 Bd7 10.Rfd1",
+  "id": "ad-be2-nxc6",
+  "name": "Main line: 8.O-O d5 9.Nxc6 bxc6 10.e5",
   "requires": [
-   "ad-be2"
+   "ad-be2-d5"
   ],
-  "moves": "e4 c5 Nf3 Nc6 d4 cxd4 Nxd4 g6 Nc3 Bg7 Be3 Nf6 Be2 O-O O-O d6 Qd2 Bd7 Rfd1 Nxd4 Bxd4 Bc6 Bf3 Nd7 Bxg7 Kxg7",
-  "from": 19,
+  "moves": "e4 c5 Nf3 Nc6 d4 cxd4 Nxd4 g6 Nc3 Bg7 Be3 Nf6 Be2 O-O O-O d5 Nxc6 bxc6 e5 Ne8 f4 f6 exf6 Bxf6 Qd2 Bf5",
+  "from": 16,
   "why": {
-   "Nxd4": "Trade his best knight. His bishop has to take back, and you can fight for the long diagonal.",
-   "Bc6": "Hit the e4 pawn and strengthen the long diagonal with your two bishops.",
-   "Nd7": "Unblock the dragon bishop and offer to trade the dark bishops.",
-   "Kxg7": "Take back. You traded his best bishop, and you are solid and comfortable."
+   "bxc6": "Take back towards the centre. The pawn on c6 guards d5, and the b-file opens for your rook.",
+   "Ne8": "The knight steps back for now. It comes to d6 later, and your f-pawn is free to hit e5.",
+   "f6": "Hit the pawn on e5 at once and open the f-file for your rook.",
+   "Bxf6": "Take back with the bishop. It still looks down the long diagonal, and the knight on e8 can come to d6.",
+   "Bf5": "Develop with a purpose. The bishop takes the light squares, and the knight comes to d6 next."
   },
   "quiz": {
-   "before": "Bc6",
-   "q": "White took back on d4 with the bishop. What is your plan?",
+   "before": "Ne8",
+   "q": "White chased your knight with 10.e5. Where does it go?",
    "mark": [
-    "c6",
-    "e4"
+    "e5",
+    "f6"
    ],
    "options": [
     {
-     "san": "Bc6",
-     "t": "...Bc6",
-     "why": "Right. The bishop hits e4 and your pieces work together."
+     "san": "Ng4",
+     "t": "...Ng4",
+     "why": "This loses a piece. After 11.Bxg4 Bxg4 12.Qxg4 you are a piece down."
     },
     {
-     "san": "Nxe4",
-     "t": "...Nxe4",
-     "why": "This loses a piece. 12.Nxe4 Bxd4 13.Qxd4 Qb6 14.Qxb6 axb6 and White is a piece up."
+     "san": "Nh5",
+     "t": "...Nh5",
+     "why": "This spoils your pawns. After 11.Bxh5 gxh5 12.Qxh5 you lose a pawn and your king is open."
     },
     {
-     "san": "e5",
-     "t": "...e5",
-     "why": "This weakens d5 and d6. After 12.Be3 Be6 13.f3 a6 14.a4 Re8 15.Qxd6 you lose the d6 pawn."
+     "san": "Ne8",
+     "t": "...Ne8",
+     "why": "Right. The knight is safe on e8, and ...f6 comes next to break up his centre."
     }
    ],
-   "answer": 0
+   "answer": 2
   },
   "plan": {
-   "text": "You are solid and a little behind in space. Plan: ...Rc8, ...a5 and ...Qb6. If he puts a knight on d5, take it with ...Bxd5, then play ...Rc8. The game stays level.",
-   "q": "What do you do if a white knight lands on d5?",
+   "text": "The game is level. Bring the knight to d6, put a rook on b8 against b2 and use the half-open f-file. His pawn on f4 leaves the e4 square weak, and your pawn on d5 controls it.",
+   "q": "Which weak points do your pieces aim at?",
    "options": [
-    "Take it with the bishop",
-    "Ignore it",
-    "Run with the king"
+    "The pawn on b2 and the e4 square",
+    "The pawn on h2",
+    "His king on g1"
    ],
    "answer": 0
   },
@@ -796,7 +954,7 @@ export const DRPIECES = [
   "id": "ad-be2-qd2",
   "name": "Main line: 7.Be2 O-O 8.Qd2 d5",
   "requires": [
-   "ad-be2"
+   "ad-be2-d5"
   ],
   "moves": "e4 c5 Nf3 Nc6 d4 cxd4 Nxd4 g6 Nc3 Bg7 Be3 Nf6 Be2 O-O Qd2 d5 exd5 Nxd5 Nxc6 bxc6 Nxd5 Qxd5 Qxd5 cxd5",
   "from": 15,
@@ -950,53 +1108,56 @@ export const DRPIECES = [
   "group": "Other third moves: Rossolimo, 3.c3, 3.Nc3, 3.Bc4"
  },
  {
-  "id": "ad-nb3",
-  "name": "Main line: 7.Nb3 O-O 8.Qd2 d6",
+  "id": "ad-nb3-a5",
+  "name": "Main line: 7.Nb3 O-O 8.Qd2 a5",
   "requires": [
    "ad-nc3"
   ],
-  "moves": "e4 c5 Nf3 Nc6 d4 cxd4 Nxd4 g6 Nc3 Bg7 Be3 Nf6 Nb3 O-O Qd2 d6 f3 Be6",
+  "moves": "e4 c5 Nf3 Nc6 d4 cxd4 Nxd4 g6 Nc3 Bg7 Be3 Nf6 Nb3 O-O Qd2 a5 a4 d5 O-O-O Nxe4 Nxe4 dxe4 Qxd8 Rxd8",
   "from": 12,
   "why": {
    "O-O": "Castle. White's knight went back, so he has not started an attack yet.",
-   "d6": "A solid move. It makes room for the bishop on c8 and covers e5.",
-   "Be6": "The bishop hits the knight on b3. White's knight must watch it, and you are ready for ...Qc7 and ...Rfc8."
+   "a5": "The knight on b3 is a target. Next comes ...a4 to chase it again, and if he stops the pawn with a4, the b4 square becomes yours.",
+   "d5": "His a4 cost him a move, so hit the centre now. You skipped ...d6, so the break takes one move.",
+   "Nxe4": "Take the pawn. If 11.Nxe4, your d-pawn takes back.",
+   "dxe4": "Take back. The d-file is open and the queens face each other.",
+   "Rxd8": "Take back with the rook. The queens are off, and your rook faces his on the d-file."
   },
   "quiz": {
-   "before": "d6",
-   "q": "White's knight went back to b3 and his queen came to d2. What is your plan?",
+   "before": "d5",
+   "q": "White stopped your pawn with 9.a4. What do you play?",
    "mark": [
-    "d6",
-    "c8"
+    "d5",
+    "e4"
    ],
    "options": [
     {
      "san": "d6",
-     "t": "...d6",
-     "why": "Right. It is safe and flexible. Your bishop on c8 comes out next, and you keep all your plans."
+     "t": "...d6, the slow Dragon",
+     "why": "This is the slow Dragon. After 10.f3 d5 11.exd5 Nb4 12.O-O-O you have spent two moves on the d-pawn, and White is better."
+    },
+    {
+     "san": "Nb4",
+     "t": "...Nb4",
+     "why": "This is too early. After 10.O-O-O d5 11.f3 his centre holds and your knight on b4 does little."
     },
     {
      "san": "d5",
      "t": "...d5",
-     "why": "This is too early here. After 9.exd5 Nb4 10.Rd1 Bf5 11.Nd4 your knight is stuck on b4 and White is better."
-    },
-    {
-     "san": "Nxe4",
-     "t": "...Nxe4",
-     "why": "This loses a piece. After 9.Nxe4 d5 10.Ng3 h5 11.Bb5 h4 12.Ne2 h3 13.O-O-O White has won a knight for a pawn."
+     "why": "Right. You hit the centre before he can castle long and attack."
     }
    ],
-   "answer": 0
+   "answer": 2
   },
   "plan": {
-   "text": "White will castle long and push g4 and h4. You answer with ...Qc7, ...Rfc8 and ...Ne5, and you attack on the c-file. Both sides race, so count the moves.",
-   "q": "Which plan beats a pawn storm?",
+   "text": "The queens are off and the game is equal. If 13.Rxd8+ Nxd8, bring your bishop out with ...Bd7 and ...Bc6, and your bishop on g7 eyes b2. If he takes with 10.exd5 instead, see the next piece. Against 9.f3 or 9.O-O-O, push ...a4! at once.",
+   "q": "What does ...a5 aim at?",
    "options": [
-    "Trading all the pieces",
-    "Counterplay on the open c-file",
-    "Hiding in the corner"
+    "The knight on b3, with ...a4",
+    "The bishop on e3",
+    "His king"
    ],
-   "answer": 1
+   "answer": 0
   },
   "trap": {
    "start": "e4 c5 Nf3 Nc6 d4 cxd4 Nxd4 g6 Nc3 Bg7 Be3 Nf6 Nb3 O-O Qd2",
@@ -1006,51 +1167,105 @@ export const DRPIECES = [
   "group": "Main line: 5.Nc3 Bg7 6.Be3 Nf6"
  },
  {
-  "id": "ad-nb3-oo",
-  "name": "Main line: 7.Nb3 O-O 8.Qd2 d6 9.f3 Be6 10.O-O-O",
+  "id": "ad-nb3-exd5",
+  "name": "Main line: 9.a4 d5 10.exd5 Nb4",
   "requires": [
-   "ad-nb3"
+   "ad-nb3-a5"
   ],
-  "moves": "e4 c5 Nf3 Nc6 d4 cxd4 Nxd4 g6 Nc3 Bg7 Be3 Nf6 Nb3 O-O Qd2 d6 f3 Be6 O-O-O Qc7 g4 Rfc8 Kb1 Ne5",
-  "from": 19,
+  "moves": "e4 c5 Nf3 Nc6 d4 cxd4 Nxd4 g6 Nc3 Bg7 Be3 Nf6 Nb3 O-O Qd2 a5 a4 d5 exd5 Nb4 Bc4 Qc7 Bb5 Bf5 O-O Bxc2",
+  "from": 18,
   "why": {
-   "Qc7": "Put the queen on the c-file. Your rook joins it next, and the queen also eyes the knight on c3.",
-   "Rfc8": "Put the rook on the c-file, next to his king. Your attack is on the way.",
-   "Ne5": "A strong knight in the centre. It hits g4 and c4."
+   "Nb4": "Do not take back yet. The knight jumps into the hole on b4 that a4 left, and it hits d5 and c2.",
+   "Qc7": "Hit the bishop on c4 and the pawn on c2 at once. White has no time to keep his extra pawn.",
+   "Bf5": "Pile up on c2. Your knight, bishop and queen all hit it.",
+   "Bxc2": "Win the pawn back. Material is level and your pieces are very active."
   },
   "quiz": {
-   "before": "Rfc8",
-   "q": "White pushed 11.g4 and wants to storm your king. What do you do?",
+   "before": "Nb4",
+   "q": "White took on d5 with the pawn. How do you get it back?",
    "mark": [
-    "c8",
-    "g4"
+    "b4",
+    "d5"
    ],
    "options": [
     {
-     "san": "Rfc8",
-     "t": "...Rfc8",
-     "why": "Right. You aim at his king and start your own attack. Both sides race."
+     "san": "Nb4",
+     "t": "...Nb4",
+     "why": "Right. The knight hits d5 and c2, and his a4 gave you the b4 square."
     },
     {
-     "san": "Bxg4",
-     "t": "...Bxg4",
-     "why": "This gives a bishop for two pawns. After 12.fxg4 Nxg4 13.Nd5 Qd8 14.Bg5 you are in big trouble."
+     "san": "Nxd5",
+     "t": "...Nxd5",
+     "why": "This loses a piece. After 11.Nxd5 your queen cannot take back, because 11...Qxd5 12.Qxd5 drops it."
     },
     {
-     "san": "h5",
-     "t": "...h5",
-     "why": "This opens your own king. After 12.gxh5 Nxh5 13.Rg1 Bxc3 14.bxc3 Rfd8 15.Rg5 White is better."
+     "san": "Na7",
+     "t": "...Na7",
+     "why": "This is too slow. After 11.O-O-O Bd7 12.Nc5 White keeps his extra pawn."
     }
    ],
    "answer": 0
   },
   "plan": {
-   "text": "Both sides attack. Yours is ...b5 and ...Nc4, and his is g5 and h4. Count the moves and stay one step ahead.",
-   "q": "Which rook move aims at White's king in this line?",
+   "text": "Material is level and you have the easier game. If he plays 11.Bb5 instead, play 11...Bf5 too. Against 11.Be2, take back with 11...Nfxd5.",
+   "q": "Which square did 9.a4 give your knight?",
    "options": [
-    "...Rfc8",
-    "...Rae8",
-    "...Rh8"
+    "b4",
+    "d4",
+    "e5"
+   ],
+   "answer": 0
+  },
+  "group": "Main line: 5.Nc3 Bg7 6.Be3 Nf6"
+ },
+ {
+  "id": "ad-nb3-f3",
+  "name": "Main line: 8...a5 9.f3 a4",
+  "requires": [
+   "ad-nb3-a5"
+  ],
+  "moves": "e4 c5 Nf3 Nc6 d4 cxd4 Nxd4 g6 Nc3 Bg7 Be3 Nf6 Nb3 O-O Qd2 a5 f3 a4 Nd4 d5 O-O-O a3 b3 Nxd4 Bxd4 dxe4",
+  "from": 16,
+  "why": {
+   "a4": "Chase the knight at once. It has to leave b3, and you gain time for ...d5.",
+   "d5": "Now hit the centre, while his king is still in the middle.",
+   "a3": "Push on. After b3 the squares around his king are weak, and your bishop on g7 aims at them.",
+   "Nxd4": "Trade knights, so his bishop has to take back on d4.",
+   "dxe4": "Take the pawn. The centre opens and your pieces point at his king."
+  },
+  "quiz": {
+   "before": "a4",
+   "q": "White played 9.f3 and wants to castle long. What do you play?",
+   "mark": [
+    "a4",
+    "b3"
+   ],
+   "options": [
+    {
+     "san": "d6",
+     "t": "...d6, the slow Dragon",
+     "why": "This is the slow Dragon. After 10.a4 d5 11.exd5 Nb4 12.O-O-O you have spent two moves on the d-pawn, and White is better."
+    },
+    {
+     "san": "a4",
+     "t": "...a4",
+     "why": "Right. The knight is chased again, and his set-up falls apart."
+    },
+    {
+     "san": "d5",
+     "t": "...d5",
+     "why": "This is one move too early. After 10.exd5 Nb4 11.Rd1 e6 12.Bc5 his bishop hits your rook on f8 and he is better."
+    }
+   ],
+   "answer": 1
+  },
+  "plan": {
+   "text": "His knight has been chased twice and your attack comes first. Against 9.O-O-O the same ...a4! works: after 10.Nd4 a3 11.b3 the squares around his king are weak.",
+   "q": "Why is ...a4 so strong here?",
+   "options": [
+    "The knight on b3 has to move again",
+    "It wins the rook on a1",
+    "It guards your king"
    ],
    "answer": 0
   },
@@ -2405,22 +2620,26 @@ export const DRORDER = [
  "ad-nf3",
  "ad-trunk",
  "ad-nc3",
- "ad-bc4",
- "ad-bc4-f3",
- "ad-bc4-h4",
+ "ad-bb3",
+ "ad-bb3-f3",
+ "ad-bb3-bxd5",
  "ad-bc4-qd2",
- "ad-bc4-h3",
+ "ad-bb3-oo",
+ "ad-bb3-oo-nxc6",
+ "ad-bb3-a4",
+ "ad-bb3-qd2",
  "ad-f3",
  "ad-f3-exd5",
  "ad-f3-oo",
  "ad-f3-bc4",
- "ad-be2",
- "ad-be2-d4",
+ "ad-be2-d5",
+ "ad-be2-nxc6",
  "ad-be2-qd2",
  "ad-ross",
  "ad-ross-2",
- "ad-nb3",
- "ad-nb3-oo",
+ "ad-nb3-a5",
+ "ad-nb3-exd5",
+ "ad-nb3-f3",
  "ad-alapin",
  "ad-alapin-2",
  "ad-alapin-e5",

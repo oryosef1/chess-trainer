@@ -28,7 +28,7 @@ test('OP-2: the cases of the report', () => {
   const find = (T, id) => T.P.find(p => p.id === id);
   const at = (T, id) => { const P = find(T, id), moves = P.moves.split(' '); return { P, moves, k: quizPly(moves, P.from, T.side === 'w' ? 0 : 1, P.quiz) }; };
   // locked line: the old search began at 0 (the teaching start) and took Black's earlier ...cxd4
-  const a = at(TREES[1], 'ad-bc4-f3'); assert.equal(a.moves[a.k], a.P.quiz.before); assert.ok(a.k >= a.P.from, `ad-bc4-f3 quiz at ${a.k}, line from ${a.P.from}`);
+  const a = at(TREES[1], 'ad-bb3-oo'); assert.equal(a.moves[a.k], a.P.quiz.before); assert.ok(a.k >= a.P.from, `ad-bb3-oo quiz at ${a.k}, line from ${a.P.from}`);
   const b = at(TREES[4], 'w-ml-nxe5'); assert.ok(b.k % 2 === 0 && b.k >= b.P.from, `w-ml-nxe5 at ${b.k}`);
 });
 
