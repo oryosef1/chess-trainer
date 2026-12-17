@@ -262,7 +262,7 @@ export async function spar({ url, browser }) {
     const nDue = await page.evaluate(() => { const T = window.__ct.TREES.dragon, m = window.__ct.cardsOf(T), today = window.__ct.nowCtx().today; for (const c of Object.values(m)) { c.due = today; delete c.at; } return window.__ct.treeDue(T).length; });
     await go(page, 'openings', 600); await go(page, 'spar', 1800);
     await page.evaluate(() => { const t = document.querySelector('details.sptree[data-t="dragon"]'); t.open = true; const g = t.querySelector('details[data-g="dragon-g1"]'); g.open = true; g.querySelector('details.splearn').open = true; }); await sleep(page, 300);
-    // ad-bb3 (7.Bc4 O-O 8.Bb3 a5) is the line that was ad-bc4 before the Dragon-pure lane (4f39f2e) renamed it: a line after ad-nc3 still to learn
+    // (ad-bb3, 7.Bc4 O-O 8.Bb3 a5: the next main line after ad-nc3; it was ad-bc4 before the Dragon's 7.Bc4 lines were renamed in 4f39f2e)
     const fix = await page.evaluate(() => document.querySelector('[data-learn="ad-bb3"]')?.textContent || '');
     check(dev, `12. with ${nDue} Dragon moves due the button offers the review`, new RegExp(`^Review first: ${nDue} due in this tree\\.$`).test(fix), fix);
     await page.click('[data-learn="ad-bb3"]'); await sleep(page, 1500);

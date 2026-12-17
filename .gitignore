@@ -11,3 +11,4 @@ art/themes/*/refs/
 art/**/__pycache__/
 art/samples
 tools/.pv-cache/
+tools/.ends-cache/

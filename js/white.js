@@ -4509,13 +4509,14 @@ export const WPIECES = [
   "requires": [
    "w-ml-ng4"
   ],
-  "moves": "e4 e5 Nf3 Nc6 Bc4 Nf6 d4 exd4 O-O Bc5 e5 Ng4 Bf4 d6 exd6 Bxd6 Re1+ Kf8 Bxd6+ Qxd6 h3 Nf6 Nbd2 Bf5 Bb5 Rd8 Nb3 Bd7 Bxc6",
+  "moves": "e4 e5 Nf3 Nc6 Bc4 Nf6 d4 exd4 O-O Bc5 e5 Ng4 Bf4 d6 exd6 Bxd6 Re1+ Kf8 Bxd6+ Qxd6 h3 Nf6 Nbd2 Bf5 Bb5 Rd8 Nb3 Bd7 Bxc6 Bxc6 Nfxd4",
   "from": 21,
   "why": {
    "Nbd2": "Bring the last knight to the centre and aim at d4.",
    "Bb5": "Attack the c6 knight, which guards d4.",
    "Nb3": "Go after the d4 pawn. Black cannot hold it.",
-   "Bxc6": "Take the knight that guards d4. After ...Bxc6 Nxd4 you win the pawn back."
+   "Bxc6": "Take the knight that guards d4. After ...Bxc6 Nxd4 you win the pawn back.",
+   "Nfxd4": "Win the pawn back with the f3 knight: material is level, and Black's king on f8 still cannot castle."
   },
   "quiz": {
    "before": "Bb5",
@@ -4540,7 +4541,7 @@ export const WPIECES = [
    "answer": 0
   },
   "plan": {
-   "text": "Black's king is stuck on f8 and he cannot castle. You will win the d4 pawn back and then your rooks take over the centre.",
+   "text": "Black's king is stuck on f8 and he cannot castle. You have won the d4 pawn back and you are better (engine: about +0.8). Now your queen and rooks take over the centre.",
    "q": "Why can't Black castle?",
    "options": [
     "The king has already moved to f8",
@@ -4925,7 +4926,7 @@ export const WPIECES = [
    "answer": 0
   },
   "plan": {
-   "text": "You have a big space edge: Black's pieces are cramped. Keep it that way: b4, a4 and Ba3 aiming at the d6 pawn.",
+   "text": "You have a big space edge: Black's pieces are cramped. Keep it that way: b4, a4 and Ba3 aiming at the d6 pawn. If he takes back 11...Qxa5, play Qc1 or Qc2 and then Qb2: the b7 pawn is weak, and you stay clearly better.",
    "q": "Why is Black cramped?",
    "options": [
     "Your d5 pawn takes e6 and c6 away from the knights",
@@ -5021,7 +5022,7 @@ export const WPIECES = [
    "answer": 0
   },
   "plan": {
-   "text": "You have more space and your pieces are ready. Castle, play Re1 and keep the e5 pawn alive. If Black takes ...fxe5, take back with dxe5.",
+   "text": "You have more space and your pieces are ready. Castle, play Re1 and keep the e5 pawn alive. If Black takes ...fxe5, take back with dxe5. If he takes 11...Bxf3, take back with the queen: 12.Qxf3, and you have two bishops.",
    "q": "What do you do if Black takes ...fxe5?",
    "options": [
     "Take back with the d-pawn",
@@ -5134,14 +5135,15 @@ export const WPIECES = [
   "requires": [
    "w-fr-adv"
   ],
-  "moves": "e4 e6 d4 d5 e5 c5 c3 Nc6 Nf3 cxd4 cxd4 Nge7 Nc3 Nf5 h4 Qb6 Na4 Bb4+ Bd2",
+  "moves": "e4 e6 d4 d5 e5 c5 c3 Nc6 Nf3 cxd4 cxd4 Nge7 Nc3 Nf5 h4 Qb6 Na4 Bb4+ Bd2 Bxd2+ Qxd2",
   "from": 9,
   "why": {
    "cxd4": "Take back with the pawn. You keep the d4-e5 chain.",
    "Nc3": "Develop and hit the d5 pawn.",
    "h4": "Get ready for g4, which chases the f5 knight.",
    "Na4": "Hit the queen and keep an eye on b6.",
-   "Bd2": "Block the check and develop."
+   "Bd2": "Block the check and develop.",
+   "Qxd2": "Take back with the queen. After 11.Kxd2? Qb4+ is check and hits the knight on a4: 12.Kc1 Nfxd4 wins your d4 pawn with an attack on your king (engine: Black about +4.6), and 12.Nc3 Qxb2+ wins your rook."
   },
   "quiz": {
    "before": "h4",
@@ -5166,7 +5168,7 @@ export const WPIECES = [
    "answer": 0
   },
   "plan": {
-   "text": "You have space and a strong centre. Keep d4 guarded: Bd3, Be3 or Bd2, O-O. Black will try ...Qb6 and ...Bb4+; answer with Bd2 or Kf1 and never lose d4.",
+   "text": "You have space and a strong centre. Keep d4 guarded: Bd3, Be3 or Bd2, O-O. Black will try ...Qb6 and ...Bb4+; answer with Bd2 or Kf1 and never lose d4. After 11...Qb4 trade queens: 12.Qxb4 Nxb4 13.Kd2, and the ending is level, with your extra space.",
    "q": "What is the main target for Black?",
    "options": [
     "Your d4 pawn",
@@ -5792,7 +5794,7 @@ export const WPIECES = [
    "answer": 0
   },
   "plan": {
-   "text": "You have two bishops and more space. Your king goes long and you push on the kingside with Ne5. Take care of the a3 pawn.",
+   "text": "You have two bishops and more space. Your king goes long and you push on the kingside with Ne5. Take care of the a3 pawn. If he takes 12...Nxe5, take back with the pawn: 13.dxe5 hits the knight on f6, and after ...Nd5 your bishop goes to d4.",
    "q": "What is the idea of a3?",
    "options": [
     "To ask the bishop and win the pair",
