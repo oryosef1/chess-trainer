@@ -44,7 +44,6 @@ export const HE_THR = {
   '⟦0⟧ takes the piece that attacks.': '⟦0⟧ אוכל את הכלי שתוקף.',
   '⟦0⟧ does not deal with it: he plays ⟦1⟧.': '⟦0⟧ לא מטפל בזה: הוא משחק ⟦1⟧.',
   '⟦0⟧ deals with it, but ⟦1⟧ is better: ⟦2⟧ for you against ⟦3⟧.': '⟦0⟧ מטפל בזה, אבל ⟦1⟧ טוב יותר: ⟦2⟧ בשבילך לעומת ⟦3⟧.',
-  '⟦0⟧ is not good enough: ⟦1⟧ keeps ⟦2⟧ for you, ⟦3⟧ gives ⟦4⟧.': '⟦0⟧ לא מספיק טוב: ⟦1⟧ שומר לך ⟦2⟧, ⟦3⟧ נותן ⟦4⟧.',
   'In the game you played ⟦0⟧, and he answered ⟦1⟧.': 'במשחק שיחקת ⟦0⟧, והוא ענה ⟦1⟧.',
   'In the game you dealt with it: ⟦0⟧.': 'במשחק טיפלת בזה: ⟦0⟧.',
   'In the game you played ⟦0⟧.': 'במשחק שיחקת ⟦0⟧.',
