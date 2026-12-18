@@ -8450,6 +8450,8 @@ async function vRoast(arg) {
   const onKey = e => { if (e.key === 'Escape') close(); };
   document.addEventListener('keydown', onKey); LEAVERS.add(() => document.removeEventListener('keydown', onKey));
   if (!key) return;
+  performance.mark('roast-open'); // (e2e/roast.mjs counts the long tasks from here)
+  const tick = () => new Promise(r => setTimeout(r, 0)); // one task each for the openings, the cards, the weak spots and the focus: the cover's first open is cold and ran as one 120 ms task on a phone (4x CPU)
   // The labels of the week (kept with each game as a code string: only a game without them is labelled now, in idle slices, with its progress), then the cards.
   // The week before only matters for the trend card: it is read after the first cards are up.
   const labelWeek = async (list, onN) => {
@@ -8464,16 +8466,17 @@ async function vRoast(arg) {
   const ready = g => g.ev && !g.pending;
   await labelWeek(weekGames(S.games, key).filter(ready), (k, n) => { const el = $('#rload'); if (el && n) el.textContent = RSTAT('loadingN', { a: k, b: n }); });
   if (SID !== sid) return;
-  await loadOpenings(); if (SID !== sid) return;
+  await loadOpenings(); await tick(); if (SID !== sid) return;
   // the 1...d5 card follows the same rule as the game page's price line: only when no active answer to 1.e4 covers 1...d5
   const d5c = new Chess(); d5c.move('e4'); d5c.move('d5');
   const e4T = activeTrees().filter(x => x.slot === 'e4');
   const opts = { weekKey: key, openings: S.openings, owner: hasRep() && e4T.length > 0 && !e4T.some(x => treeIndex(x).has(posKey(d5c))), voidIds: voidIds() };
   const R = roastWeek(S.games, S.cls, S.labels, { ...opts, trend: false });
+  await tick(); if (SID !== sid) return;
   if (!R) { $('#rload').textContent = RSTAT('nothing'); return; }
   // the last card is one of your 3 focus spots (docs/specs/2026-12-19-one-truth.md D4): the costliest of the week's kinds that is one of them
   // (a tactic with the week's own motif), else the first of them; with no focus yet, the first of the week's kinds that has a weak spot
-  const spots = weakSpots(), focus = focusSpots(), fixes = (R.cards.find(c => c.id === 'fix') || { fixes: [] }).fixes;
+  const spots = weakSpots(); await tick(); if (SID !== sid) return; const focus = focusSpots(); await tick(); if (SID !== sid) return; const fixes = (R.cards.find(c => c.id === 'fix') || { fixes: [] }).fixes;
   let fixItem = null, fixSpot = null;
   if (focus.length) {
     const f = fixes.find(x => focus.some(y => y.key === x.key));
