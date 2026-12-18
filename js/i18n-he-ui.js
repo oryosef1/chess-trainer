@@ -198,6 +198,7 @@ export const HE_UI = {
   ". Chess.com:": ". Chess.com:",
   ". These settings are kept on this device; your training progress is in your Google account.": ". ההגדרות האלה נשמרות במכשיר הזה; ההתקדמות באימון שלך נמצאת בחשבון Google שלך.",
   "Sign out": "התנתק",
+  "Tap again to sign out": "לחץ שוב כדי להתנתק",
   "Bring over progress from a backup file": "העבר התקדמות מקובץ גיבוי",
   "Replaces this profile's progress with the backup's.": "מחליף את ההתקדמות של הפרופיל הזה בהתקדמות מהגיבוי.",
   "⟦0⟧ of ⟦1⟧ lines learned · you play Black": "⟦0⟧ מתוך ⟦1⟧ וריאנטים נלמדו · אתה משחק שחור",

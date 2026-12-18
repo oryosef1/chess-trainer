@@ -95,6 +95,10 @@ a.item[href]::after,button.item::after{content:"";width:8px;height:8px;border-ri
 /* training screens: top bar, board, panel, bottom action bar */
 .topbar{position:sticky;top:0;z-index:6;height:var(--top-h);display:flex;align-items:center;gap:6px;margin:0 -16px;padding:0 8px 0 4px;background:var(--bg)}
 .topbar .x{width:44px;min-height:44px;padding:0;background:transparent;color:var(--ink);display:grid;place-items:center}
+.topbar .home{width:44px;min-width:44px;min-height:44px;padding:0;background:transparent;color:var(--soft);display:grid;place-items:center}
+.topbar .home .ico{width:22px;height:22px}
+@media (max-width:400px){.topbar .home{width:38px;min-width:38px}}
+.rx .ico{width:24px;height:24px}
 .topbar .tt{flex:1;display:flex;flex-direction:column;line-height:1.2}
 .topbar .tt b{font-size:calc(16px*var(--desk-scale,1));font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .topbar .tt small{font-size:calc(13px*var(--desk-scale,1));color:var(--soft)}
