@@ -23,14 +23,14 @@ def circ(x, y, r):
     return Path.ellipse((x, y), r, r)
 
 
-def foot():
-    return rect(CX - 62, BASE - 26, CX + 62, BASE)
+def foot(w=62):
+    return rect(CX - w, BASE - 26, CX + w, BASE)
 
 
 def shapes(piece):
     """[(path, role)] bottom to top; role: body, a (first colour), b (second), foot."""
     if piece == "p":
-        return [(foot(), "foot"), (tri((CX - 44, BASE - 26), (CX + 44, BASE - 26), (CX, 120)), "body"), (circ(CX, 110, 30), "a")]
+        return [(foot(), "foot"), (tri((CX - 44, BASE - 26), (CX + 44, BASE - 26), (CX, 108)), "body"), (circ(CX, 100, 28), "a")]
     if piece == "r":
         top = rect(CX - 54, 62, CX + 54, 104)
         for x in (-30, 0, 30):
@@ -43,18 +43,18 @@ def shapes(piece):
         # a horse from flat shapes: a quarter disc for the arched neck, a wedge of a head thrust forward
         # to a square muzzle, a triangle ear up and back, a red quarter ring for the mane, a round eye
         top = BASE - 26
-        neck = circ(CX - 34, top, 104).intersect(rect(CX - 34, top - 104, CX + 70, top))
-        head = Path.poly([(CX + 20, 56), (CX - 26, 44), (CX - 92, 106), (CX - 88, 136), (CX + 14, 140)])
-        head = head.cut(tri((CX - 94, 122), (CX - 66, 125), (CX - 94, 129)))                       # the mouth
-        mane = circ(CX - 34, top, 104).cut(circ(CX - 34, top, 86)).intersect(rect(CX - 10, top - 104, CX + 70, top))
-        ear = tri((CX - 2, 52), (CX + 24, 60), (CX + 16, 22))
-        return [(foot(), "foot"), (neck.union(head), "body"), (mane, "b"), (ear, "b"), (circ(CX - 22, 75, 10), "a")]
+        neck = circ(CX - 30, top, 94).intersect(rect(CX - 30, top - 94, CX + 64, top))
+        head = Path.poly([(CX + 20, 60), (CX - 24, 48), (CX - 82, 106), (CX - 78, 134), (CX + 14, 138)])
+        head = head.cut(tri((CX - 84, 121), (CX - 58, 124), (CX - 84, 128)))                       # the mouth
+        mane = circ(CX - 30, top, 94).cut(circ(CX - 30, top, 78)).intersect(rect(CX - 6, top - 94, CX + 64, top))
+        ear = tri((CX - 2, 56), (CX + 22, 64), (CX + 16, 26))
+        return [(foot(), "foot"), (neck.union(head), "body"), (mane, "b"), (ear, "b"), (circ(CX - 20, 78, 9), "a")]
     if piece == "q":
-        return [(foot(), "foot"), (tri((CX - 50, BASE - 26), (CX + 50, BASE - 26), (CX, 82)), "body"),
+        return [(foot(74), "foot"), (tri((CX - 54, BASE - 26), (CX + 54, BASE - 26), (CX, 82)), "body"),
                 (rect(CX - 46, 70, CX + 46, 96), "b")] + [(circ(CX + dx, 56, 11), "a") for dx in (-34, 0, 34)]
     if piece == "k":
         cross = rect(CX - 9, 8, CX + 9, 66).union(rect(CX - 28, 22, CX + 28, 40))
-        return [(foot(), "foot"), (rect(CX - 44, 86, CX + 44, BASE - 26), "body"), (rect(CX - 54, 66, CX + 54, 90), "b"), (cross, "a")]
+        return [(foot(78), "foot"), (rect(CX - 48, 86, CX + 48, BASE - 26), "body"), (rect(CX - 60, 66, CX + 60, 90), "b"), (cross, "a")]
     raise KeyError(piece)
 
 

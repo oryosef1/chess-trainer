@@ -86,10 +86,11 @@ export function resolveSet(set, look, ids = null) {
 // the Classic set's board: PREF.board when it is one of the four, else green (the default, and what 'look' meant for Classic)
 export const CLASSIC_BOARDS = ['green', 'brown', 'blue', 'grey'];
 export const classicBoard = b => CLASSIC_BOARDS.includes(b) ? b : 'green';
-// coordinates that read on a set's squares: the other square's colour when it stands out enough (as on the Classic boards), else near-white or near-black
+// coordinates that read on a set's squares: the other square's colour when it stands out at 4.5:1 (as on the Classic boards), else near-white or
+// near-black, whichever stands out more (they are small: 8 of the square's 40 units; art/readcheck.py checks every set)
 const lumOf = h => { const f = v => { v /= 255; return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; }; const [r, g, b] = [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16)); return 0.2126 * f(r) + 0.7152 * f(g) + 0.0722 * f(b); };
 const contrast = (a, b) => { const x = lumOf(a), y = lumOf(b); return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05); };
-const onSquare = (sq, other) => contrast(other, sq) >= 2.5 ? other : contrast('#f4f4f0', sq) >= contrast('#16181a', sq) ? '#f4f4f0' : '#16181a';
+const onSquare = (sq, other) => contrast(other, sq) >= 4.5 ? other : contrast('#f4f4f0', sq) >= contrast('#16181a', sq) ? '#f4f4f0' : '#16181a';
 export function coordColours(light, dark) { return { onLight: onSquare(light, dark), onDark: onSquare(dark, light) }; }
 // a set whose squares are both dark (Neon, Lava, Space, ...): the move dots are drawn light
 export const darkSet = light => lumOf(light) < 0.15;

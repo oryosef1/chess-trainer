@@ -201,3 +201,38 @@ export function importBackupMemory(data) {
 export const signOut = () => fb.signOut();
 export const signIn = () => fb.signIn();
 export const finishRedirect = () => fb.finishRedirect();
+
+/* ---- a small cache on this device (IndexedDB 'ct-cache', object store 'kv'), per profile ----
+   For data that can be fetched or computed again (a scouted player's games, engine checks): never synced, never part of a backup.
+   A read keeps the value in memory; a write changes the memory copy only once IndexedDB has it, so the two never disagree. Without
+   IndexedDB (a private window, node) it keeps the values in memory for the session. */
+let cdb = null;
+const cmem = new Map();
+const cacheKey = k => `${currentProfile() || 'app'}:${k}`;
+function cacheDb() {
+  if (!cdb) cdb = new Promise(res => {
+    try {
+      if (typeof indexedDB === 'undefined') return res(null);
+      const r = indexedDB.open('ct-cache', 1);
+      r.onupgradeneeded = () => r.result.createObjectStore('kv');
+      r.onsuccess = () => res(r.result); r.onerror = () => res(null); r.onblocked = () => res(null);
+    } catch (e) { res(null); }
+  });
+  return cdb;
+}
+// -> the value kept under k for this profile, or null
+export async function cacheGet(k) {
+  const key = cacheKey(k); if (cmem.has(key)) return cmem.get(key);
+  const db = await cacheDb(); if (!db) return null;
+  const v = await new Promise(res => { try { const q = db.transaction('kv').objectStore('kv').get(key); q.onsuccess = () => res(q.result ?? null); q.onerror = () => res(null); } catch (e) { res(null); } });
+  if (!cmem.has(key)) cmem.set(key, v);
+  return cmem.get(key);
+}
+// -> true when kept. On a failed write the memory copy stays as it was.
+export async function cachePut(k, v) {
+  const key = cacheKey(k), db = await cacheDb();
+  if (!db) { cmem.set(key, v); return true; }
+  const ok = await new Promise(res => { try { const tx = db.transaction('kv', 'readwrite'); tx.objectStore('kv').put(v, key); tx.oncomplete = () => res(true); tx.onerror = tx.onabort = () => res(false); } catch (e) { res(false); } });
+  if (ok) cmem.set(key, v);
+  return ok;
+}

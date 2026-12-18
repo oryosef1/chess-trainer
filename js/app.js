@@ -20,6 +20,8 @@ import { DRPIECES, DRORDER, BINI_DRPIECES, BINI_DRORDER } from './dragon.js';
 import { GPIECES, GORDER } from './grunfeld.js';
 import { NPIECES, NORDER, najdorfGame } from './najdorf.js';
 import * as SC from './scout.js';
+import * as PR from './prep.js';
+import { T as PT } from './preptext.js';
 import { binifyRep } from './rep_bini.js';
 import { nameOf, repAt, leftAt, seenIn, warmSeen } from './opening.js';
 import * as PZ from './puzzles.js';
@@ -196,7 +198,7 @@ const setScreen = () => { const n = (location.hash.replace('#', '') || (S.meta.i
 setScreen(); addEventListener('hashchange', setScreen); new MutationObserver(setScreen).observe(document.getElementById('view'), { childList: true });
 // the area a screen belongs to (its colour): the top bar of an area's screens carries data-area
 const AREA_OF = { tr: '', tactics: 'tactics', rush: 'tactics', vision: 'tactics', blind: 'tactics', patterns: 'tactics', villains: 'tactics', calc: 'calc', swapdrill: 'calc', bcdrill: 'calc', thrdrill: 'calc', bforce: 'calc', trades: 'calc', refute: 'calc', convert: 'calc', pundrill: 'mine', game: 'mine', deck: 'mine', boss: 'mine', warmup: 'mine', fix: 'mine', endgames: 'endgames', eg: 'endgames', rookend: 'endgames', lessons: 'lessons', lesson: 'lessons', play: 'play', analysis: 'play',
-  caro: 'openings', white: 'openings', dtree: 'openings', dragon: 'openings', grtree: 'openings', spar: 'openings', surprise: 'openings', scout: 'openings', cards: 'openings', caroline: 'openings', whiteline: 'openings', dline: 'openings', dragonline: 'openings', grline: 'openings', najdorf: 'openings', najline: 'openings' };
+  caro: 'openings', white: 'openings', dtree: 'openings', dragon: 'openings', grtree: 'openings', spar: 'openings', surprise: 'openings', scout: 'openings', prep: 'openings', cards: 'openings', caroline: 'openings', whiteline: 'openings', dline: 'openings', dragonline: 'openings', grline: 'openings', najdorf: 'openings', najline: 'openings' };
 const areaOfHash = () => { const n = (location.hash.replace('#', '') || 'today').split('-'); return n[0] === 'tr' ? n[1] || '' : AREA_OF[n[0]] || ''; };
 const buzz = ms => { if (PREF.vibe) try { navigator.vibrate && navigator.vibrate(ms); } catch (e) { /* not allowed */ } };
 // a primary button (not .alt, .ghost, a chip or a back arrow) gives an 8ms tick when the Vibration switch is on
@@ -949,7 +951,7 @@ function route(nav) {
   setNames(S.games.map(g => g.opp));
   cleanup();
   const h = location.hash.replace('#', '') || (S.meta.introDone ? 'today' : 'intro-1');
-  const TAB = { analysis: 'train', bcdrill: 'train', thrdrill: 'train', swapdrill: 'train', pundrill: 'train', bforce: 'train', lessons: 'train', lesson: 'train', caroline: 'openings', spar: 'openings', tr: 'train', vision: 'train', blind: 'train', week: 'me', rush: 'train', roast: 'me', rookend: 'train', models: 'train', model: 'train', dtree: 'openings', dline: 'openings', dragon: 'openings', dragonline: 'openings', grtree: 'openings', grline: 'openings', najdorf: 'openings', najline: 'openings', trades: 'train', refute: 'train', convert: 'train', whiteline: 'openings', white: 'openings', play: 'train', endgames: 'train', eg: 'train', deck: 'train', boss: 'train', caro: 'openings', tactics: 'train', patterns: 'train', calc: 'train', trophies: 'me', fix: 'games', game: 'games', import: 'games', villains: 'me', progress: 'me', settings: 'me', surprise: 'openings', scout: 'openings', warmup: 'today', intro: 'today' };
+  const TAB = { analysis: 'train', bcdrill: 'train', thrdrill: 'train', swapdrill: 'train', pundrill: 'train', bforce: 'train', lessons: 'train', lesson: 'train', caroline: 'openings', spar: 'openings', tr: 'train', vision: 'train', blind: 'train', week: 'me', rush: 'train', roast: 'me', rookend: 'train', models: 'train', model: 'train', dtree: 'openings', dline: 'openings', dragon: 'openings', dragonline: 'openings', grtree: 'openings', grline: 'openings', najdorf: 'openings', najline: 'openings', trades: 'train', refute: 'train', convert: 'train', whiteline: 'openings', white: 'openings', play: 'train', endgames: 'train', eg: 'train', deck: 'train', boss: 'train', caro: 'openings', tactics: 'train', patterns: 'train', calc: 'train', trophies: 'me', fix: 'games', game: 'games', import: 'games', villains: 'me', progress: 'me', settings: 'me', surprise: 'openings', scout: 'openings', prep: 'openings', warmup: 'today', intro: 'today' };
   const tab = TAB[h.split('-')[0]] || h.split('-')[0];
   if (['today', 'train', 'openings', 'games', 'me'].includes(h)) { S.lastPage = h; S.fromPlan = false; }
   document.body.classList.toggle('norep', !hasRep());
@@ -959,8 +961,8 @@ function route(nav) {
   if (name !== 'fix' && name !== 'intro') S.introNext = null;   // the intro's "find better" detour ends when the intro or the fix screen is left
   if (HOLD_ROUTES.includes(name)) holdEngine();
   if (NEW_FEATURES.includes(name) && !(S.meta.seenFeat || []).includes(name)) { S.meta.seenFeat = [...(S.meta.seenFeat || []), name]; saveMeta(); }
-  const views = { roast: vRoast, analysis: vAnalysis, lessons: vLessons, lesson: vLesson, caroline: vCaroLine, spar: vSpar, vision: vVision, blind: vBlind, week: vWeek, bcdrill: vBcDrill, thrdrill: vThrDrill, swapdrill: vSwapDrill, pundrill: vPunDrill, bforce: vBForce, rush: vRush, rookend: vRookEnd, models: vModels, model: vModel, dtree: vDTree, dline: vWhiteLine, dragon: () => vTree(TREES.dragon), dragonline: vWhiteLine, grtree: () => vTree(TREES.gr), grline: vWhiteLine, najdorf: () => vTree(TREES.najdorf), najline: vWhiteLine, trades: vTrades, refute: vRefute, convert: vConvert, whiteline: vWhiteLine, white: vWhite, play: vPlay, endgames: vEndgames, eg: vEg, calc: (id) => calcSession(5, id || null), me: vProgress, settings: vSettings, surprise: vSurprise, scout: vScout, warmup: vWarmup, tactics: vTrain, tr: vGroup, openings: vOpenings, patterns: vPatterns, today: vToday, intro: vIntro, games: vGames, game: vGame, fix: vFix, train: vTrain, deck: vDeck, boss: vBoss, caro: vCaro, villains: vVillains, trophies: vTrophies, progress: vProgress, import: vImport };
-  if (!hasRep() && ['caro', 'white', 'dtree', 'caroline', 'whiteline', 'dline', 'dragon', 'dragonline', 'grtree', 'grline', 'najdorf', 'najline', 'spar', 'surprise'].includes(name)) vNoRep();
+  const views = { roast: vRoast, analysis: vAnalysis, lessons: vLessons, lesson: vLesson, caroline: vCaroLine, spar: vSpar, vision: vVision, blind: vBlind, week: vWeek, bcdrill: vBcDrill, thrdrill: vThrDrill, swapdrill: vSwapDrill, pundrill: vPunDrill, bforce: vBForce, rush: vRush, rookend: vRookEnd, models: vModels, model: vModel, dtree: vDTree, dline: vWhiteLine, dragon: () => vTree(TREES.dragon), dragonline: vWhiteLine, grtree: () => vTree(TREES.gr), grline: vWhiteLine, najdorf: () => vTree(TREES.najdorf), najline: vWhiteLine, trades: vTrades, refute: vRefute, convert: vConvert, whiteline: vWhiteLine, white: vWhite, play: vPlay, endgames: vEndgames, eg: vEg, calc: (id) => calcSession(5, id || null), me: vProgress, settings: vSettings, surprise: vSurprise, scout: vScout, prep: vPrep, warmup: vWarmup, tactics: vTrain, tr: vGroup, openings: vOpenings, patterns: vPatterns, today: vToday, intro: vIntro, games: vGames, game: vGame, fix: vFix, train: vTrain, deck: vDeck, boss: vBoss, caro: vCaro, villains: vVillains, trophies: vTrophies, progress: vProgress, import: vImport };
+  if (!hasRep() && ['caro', 'white', 'dtree', 'caroline', 'whiteline', 'dline', 'dragon', 'dragonline', 'grtree', 'grline', 'najdorf', 'najline', 'spar', 'surprise', 'prep'].includes(name)) vNoRep();
   else if (['caro', 'caroline', 'dragon', 'dragonline', 'grtree', 'grline', 'dtree', 'dline', 'najdorf', 'najline'].includes(name) && TREES[name.startsWith('dragon') ? 'dragon' : name.startsWith('gr') ? 'gr' : name.startsWith('caro') ? 'caro' : name.startsWith('naj') ? 'najdorf' : 'd'].off) go('openings');
   else (views[name] || vToday)(...args);
   window.scrollTo(0, 0);
@@ -1212,6 +1214,7 @@ function vToday() {
   ${RULES && lossRun >= 2 ? '<p class="banner stop">Two losses today. No more rated games: train instead.</p>' : breakUntil ? `<p class="banner stop">Break after your loss: next rated game after ${hhmm(breakUntil)}.</p>` : ''}
   ${!S.meta.movedIn && !S.meta.noMove && !((S.meta.xp || {}).total) && !S.imported.size ? `<section class="hero" style="--c:var(--acc)"><h2>Bring over your progress</h2><p>From the Claude version: there, go to Me and tap Save backup file. Then choose that file here.</p><div id="bkin3"></div><button type="button" class="ghost" id="nomove" style="margin-top:4px">I'm new: start fresh</button></section>` : ''}
   ${!S.meta.introDone && S.games.length ? `<a class="banner intro" href="#intro-1">${ic('spark', 'var(--acc)')}<span>See what your games say · 2 min</span></a>` : ''}
+  ${prepTodayHtml()}
   <div class="todaygrid"><div>
   ${next ? `<section class="hero next ${next.urgent ? 'urgent' : ''}" data-area="${next.g}" style="--c:${GC[next.g]}">
     <div class="eyebrow"><span>Next</span><span${planMin ? ' data-count="min-done"' : ''}>${planMin ? `${doneMin} of ${planMin} min done` : `${doneN} of ${steps.length} done`}</span></div>
@@ -1229,6 +1232,7 @@ function vToday() {
   ${must.length ? `<a class="item wkline" href="#me">${ic('fire', 'var(--acc)')}<span><b>This week's weak spots</b><br><small class="wks">${must.map(x => `<span>${esc(x.title)}</span>`).join('')}</small></span></a>` : ''}
   </div></div>`;
   if ($('#bkin3')) { backupPicker($('#bkin3')); $('#nomove').onclick = () => { S.meta.noMove = true; saveMeta(); vToday(); }; }
+  prepTodayWire();
   for (const b of view.querySelectorAll('#hrs button')) b.onclick = () => { S.meta.dayHours = Number(b.dataset.v); saveMeta(); vToday(); };
   const play = () => {
     const sv = coachSaved(); if (sv) return coachGame({ ...sv, resume: sv });
@@ -2055,8 +2059,11 @@ function pickReply(res, fen, lvKey = level()) {
 // { color, startPly, plies: [{ fen, fenAfter, uci, san, ev, evNext }] } (ev: the search before the move, evNext after it, null = game over).
 // countText(k, max) fills the move counter (k = the move he is about to play).
 // from: { start, moves } leading to startFen (the game from move 1, for "Analyze from here"; else the analysis starts at startFen)
-function playOut({ startFen, color, lastUci = null, title = 'Play it out', onExit, goal = null, strength = null, exitLabel = 'Done', exam = false, maxMoves = Infinity, onDone = null, countText = null, from = null }) {
+// reply(fen, res) -> uci | null: the opponent's move from elsewhere first (a prep's spar: his own moves), else the level's. limit(rec) -> the
+// exam's end as a count of his moves, asked after each of them (a prep's spar: 8 after the game leaves the prep's lines); maxMoves still caps it.
+function playOut({ startFen, color, lastUci = null, title = 'Play it out', onExit, goal = null, strength = null, exitLabel = 'Done', exam = false, maxMoves = Infinity, onDone = null, countText = null, from = null, reply: replyFn = null, limit = null }) {
   const lvk = () => strength || level();
+  const maxNow = () => (limit && maxMoves !== Infinity ? Math.min(maxMoves, limit(rec)) : maxMoves);
   const f0 = startFen.split(' '), rec = { color, startPly: (Math.max(1, parseInt(f0[5], 10) || 1) - 1) * 2 + (f0[1] === 'b' ? 1 : 0), plies: [] };
   let examDone = false, streak = 0, unlimited = false;
   // exam: the end, and the way on
@@ -2100,7 +2107,7 @@ function playOut({ startFen, color, lastUci = null, title = 'Play it out', onExi
     const c = new Chess(startFen); const out = [];
     for (const h of hist.slice(1)) { try { const w = c.turn() === 'w', n = c.moveNumber(), m = c.move({ from: h.uci.slice(0, 2), to: h.uci.slice(2, 4), promotion: h.uci[4] || 'q' }); out.push((w ? `${n}.` : out.length ? '' : `${n}...`) + m.san); } catch (err) { break; } }
     $('#pmoves').textContent = out.length ? out.join(' ') : exam ? '' : `Your move. The engine plays at ${LEVELS[lvk()].label === 'Full' ? 'full strength' : 'about ' + LEVELS[lvk()].label}.`;
-    if (exam && countText && $('#pocount')) $('#pocount').textContent = countText(Math.min(myMoves() + 1, maxMoves), maxMoves);
+    if (exam && countText && $('#pocount')) $('#pocount').textContent = countText(Math.min(myMoves() + 1, maxNow()), maxNow());
   };
   const setBar = line => { const w = winFor(line, color); if (!$('#evw')) return w; $('#evw').style.width = Math.round(w) + '%'; $('#evt').textContent = `${Math.round(w)}% for you`; return w; };
   const finish = (won, text) => {
@@ -2196,7 +2203,7 @@ function playOut({ startFen, color, lastUci = null, title = 'Play it out', onExi
   const engineMove = async (res, fen) => {
     if (gone() || !res.l.length) return;
     await anaIdle(); if (gone()) return; // his reply waits while the analysis board is open
-    let u = lvk() === 'club' ? sparReply(fen, res) : pickReply(res, fen, lvk());
+    let u = (replyFn && replyFn(fen, res)) || (lvk() === 'club' ? sparReply(fen, res) : pickReply(res, fen, lvk()));
     { const fx = window.__ct && window.__ct.fixedReply; if (Array.isArray(fx) && fx.length) { const c = fx.shift(); if (new Chess(fen).moves({ verbose: true }).some(m => m.from + m.to + (m.promotion || '') === c)) u = c; } } // dev only: a seeded reply for the e2e
     const mv = await board.play(u); moveSound(mv);
     hist.push({ fen: board.fen(), uci: u });
@@ -2216,7 +2223,7 @@ function playOut({ startFen, color, lastUci = null, title = 'Play it out', onExi
       rec.plies.push({ fen: before, fenAfter: after, uci, san, ev: mine, evNext: reply });
       hist.push({ fen: after, uci }); movesText(); busy = false;
       if (noteSearch(reply.l[0])) return;
-      if (myMoves() >= maxMoves) return examEnd('max');
+      if (myMoves() >= maxNow()) return examEnd('max');
       return engineMove(reply, after);
     }
     if (goal && goal.type === 'hold') { // no takeback: the floor decides, after each of his moves
@@ -2462,6 +2469,7 @@ function vOpenings() {
     ${trRow({ href: '#surprise', icon: 'spark', t: 'Opening surprises', sub: 'Moves outside your lines', right: sd ? `${sd} due` : '' }, GC.openings)}
     ${trRow({ href: '#spar', icon: 'swords', t: SPT.title, sub: SPT.entrySub }, GC.openings)}
     ${trRow({ href: '#scout', icon: 'search', t: 'Scout an opponent', sub: 'His Chess.com or Lichess games against your lines' }, GC.openings)}
+    ${trRow({ href: '#prep', icon: 'target', t: PT.openingsRow, sub: PT.openingsSub, right: prepsOpen().length ? String(prepsOpen().length) : '' }, GC.openings)}
   </div></section>`;
   for (const b of view.querySelectorAll('.prepsw')) b.onclick = () => {
     const off = (S.meta.prepOff ||= {}), k = b.dataset.prep;
@@ -2524,8 +2532,9 @@ async function vScout(site, ...rest) {
     <input id="scu" class="field" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Username" value="${esc(user || '')}" aria-label="Username">
     <div class="row"><button type="button" id="scgo">Scout him</button></div><p class="msg" id="scmsg"></p></section>`;
   const list = recent.length ? `<section class="card"><h2>Scouted before</h2><div class="list">${recent.map(x => `<a class="item" href="#scout-${x.site}-${esc(x.user)}">${ic('search', 'var(--soft)')}<span><b>${esc(x.user)}</b><br><small>${x.site === 'lichess' ? 'Lichess' : 'Chess.com'}${x.note ? ' · ' + esc(x.note) : ''}</small></span></a>`).join('')}</div></section>` : '';
-  view.innerHTML = `${topbar('Scout an opponent', { close: 'openings' })}<div id="scform">${form}</div><div id="scout"></div>${user ? '' : list}
+  view.innerHTML = `${topbar('Scout an opponent', { close: 'openings' })}<div id="scform">${form}</div><div id="scout"></div>${user ? '' : prepByOpeningHtml() + list}
     <p class="note">Only use usernames people share with you or show on their own profile.</p>`;
+  if (!user) prepByOpeningWire();
   let pick = site === 'lichess' ? 'lichess' : 'chesscom';
   for (const b of view.querySelectorAll('[data-site]')) b.onclick = () => { pick = b.dataset.site; for (const o of view.querySelectorAll('[data-site]')) { o.classList.toggle('on', o === b); o.setAttribute('aria-pressed', o === b); } };
   const goScout = () => { const u = $('#scu').value.trim().replace(/^@/, ''); if (!/^[A-Za-z0-9_-]{2,30}$/.test(u)) { $('#scmsg').className = 'msg bad'; $('#scmsg').textContent = 'Type a username: letters, numbers, - and _ only.'; return; } go(`scout-${pick}-${u}`); };
@@ -2537,7 +2546,7 @@ async function vScout(site, ...rest) {
   let A = scoutCache.get(key);
   try {
     if (!A) {
-      const games = await SC.fetchGames(pick, user, t => { const el = $('#scstep'); if (el) el.textContent = t; });
+      const games = await scoutGames(pick, user, t => { const el = $('#scstep'); if (el) el.textContent = t; });
       if (location.hash !== h0) return;
       if (!games.length) { out.innerHTML = `<p class="msg warn">No games found for ${esc(user)} (bullet and variants are left out).</p>`; return; }
       A = SC.analyze(games); scoutCache.set(key, A);
@@ -2559,8 +2568,390 @@ async function vScout(site, ...rest) {
   }
   if (!firsts.length) blocks.push(`<section class="card"><h2>When you have Black</h2><p class="soft">Not enough games with White to see a pattern.</p></section>`);
   const weak = A.weak.length ? `<section class="card"><h2>Where he scores badly</h2><p class="soft">Lines he played at least 3 times and scored 40% or less. Steer the game there if you can.</p><div class="list">${A.weak.map(w => `<div class="item"><span><b>${esc(lineText(w.san))}</b><br><small>He was ${w.color === 'w' ? 'White' : 'Black'} · ${Math.round(w.pts / w.n * 100)}% in ${w.n} games</small></span></div>`).join('')}</div></section>` : '';
-  out.innerHTML = head + blocks.join('') + weak;
+  out.innerHTML = head + prepForHtml() + blocks.join('') + weak;
+  prepForWire(pick, user);
   for (const b of out.querySelectorAll('[data-an]')) b.onclick = () => { S.analysisFen = b.dataset.an; S.analysisColor = b.closest('section').querySelector('h2').textContent.includes('White') ? 'w' : 'b'; S.analysisBack = location.hash.slice(1); go('analysis'); };
+}
+
+/* ---- prep for an opponent (docs/specs/2026-12-18-prep.md): his likely lines against your trees, your readiness, a drill, spars against his moves ---- */
+// His games are kept per user for 24 h (no request meanwhile); offline the kept games are used however old. Only scout's own fetch, no new endpoint.
+// They live in the store's device cache (IndexedDB, per profile) as one record { order, users }: the last 4 users, most recent first. Its order
+// and its users are written together, so they always agree, and a failed write leaves the old record as it was.
+const SCOUT_TTL = 864e5, SCOUT_KEEP = 4, SCOUT_C = 'scout1';
+const scoutKey = (site, user) => `${site}:${user.toLowerCase()}`;
+async function scoutKept(site, user) { const c = await store.cacheGet(SCOUT_C), x = c && c.users && c.users[scoutKey(site, user)]; return x && Array.isArray(x.games) ? x : null; }
+// put (or, with games null, move to the front) one user's games; the oldest beyond 4 go
+let scoutChain = Promise.resolve();
+const scoutKeep = (site, user, games = null) => (scoutChain = scoutChain.then(async () => {
+  const k = scoutKey(site, user), c = (await store.cacheGet(SCOUT_C)) || { order: [], users: {} };
+  if (!games && !c.users[k]) return false;
+  const order = [k, ...c.order.filter(x => x !== k && c.users[x])].slice(0, SCOUT_KEEP), users = {};
+  for (const x of order) users[x] = x !== k ? c.users[x] : games ? { at: Date.now(), games: games.map(g => ({ color: g.color, score: g.score, san: g.san, speed: g.speed, end: g.end, hisElo: g.hisElo, oppElo: g.oppElo })) } : c.users[k];
+  return store.cachePut(SCOUT_C, { order, users });
+}).catch(() => false));
+async function scoutGames(site, user, onStep) {
+  const kept = await scoutKept(site, user);
+  if (kept && Date.now() - kept.at < SCOUT_TTL) { scoutKeep(site, user); return kept.games; }
+  try { const games = await SC.fetchGames(site, user, onStep); if (games.length) await scoutKeep(site, user, games); return games; }
+  catch (e) { if (kept) { scoutKeep(site, user); return kept.games; } throw e; }
+}
+let OPLINES = null; // data/opening-lines.json, loaded when first needed
+async function loadOpeningLines() { if (!OPLINES) OPLINES = (await (await fetch('./data/opening-lines.json')).json()).l; return OPLINES; }
+
+// S.meta.preps: [{ id, mode: 'games' | 'opening', name, site, user, color, date, openings, at, dismissed, parts: [{ side, lines, gaps, book, style, habit, prepTree, n, slow, all, why }], wrong }]
+const prepsAll = () => (S.meta.preps ||= []);
+const prepById = id => prepsAll().find(p => p.id === id);
+const prepsOpen = () => prepsAll().filter(p => !p.date || p.date >= localDate());
+const prepsToday = () => prepsAll().filter(p => p.date && p.date >= localDate() && !p.dismissed);
+// the trees a prep walks: the repertoire and the prep trees that are switched on (planTrees: prepTrees() and prepOn, whatever their keys)
+const oppTrees = () => planTrees();
+const sideTrees = side => oppTrees().filter(T => T.side === side);
+const treeByKey = k => oppTrees().find(T => T.key === k) || TREES[k];
+const sanUcis = sans => { const c = new Chess(), out = []; for (const m of sans) { const mv = c.move(m); out.push(mv.from + mv.to + (mv.promotion || '')); } return out; };
+const prepDaysLeft = p => (p.date ? CD.daysBetween(localDate(), p.date) : null);
+const pct0 = (a, b) => (b ? Math.round(a / b * 100) : 0);
+// his openings' lines and book (mode 'opening')
+const prepOpenBook = (rows, prep, his) => { const ol = PR.openLinesFor(rows, prep.openings); return { ol, book: PR.linesBook(ol, his), style: PR.styleOf(ol, his) }; };
+
+// Build a prep. games: his games (mode 'games'); rows: data/opening-lines.json's lines (mode 'opening').
+function prepMake({ mode, name, site = null, user = null, color, date = null, openings = [], games = [], rows = null }) {
+  const sides = color === 'both' ? ['w', 'b'] : [color];
+  const parts = sides.map(side => {
+    const his = side === 'w' ? 'b' : 'w', trees = sideTrees(side);
+    let pick = null, book, style, ol = null;
+    if (mode === 'games') { pick = PR.pickGames(games, his); book = PR.hisBook(pick.games); style = PR.styleFromGames(pick.games, his); }
+    else ({ ol, book, style } = prepOpenBook(rows, { openings }, his));
+    const r = PR.predict({ trees, side, book, style, games: mode === 'games', ...(mode === 'opening' ? { minN: 1, gapN: 1, blend: 0.3 } : {}), maxLines: color === 'both' ? 3 : PR.MAX_LINES });
+    const usedPrep = trees.find(T => T.slot === 'prep' && r.lines.some(L => L.prepKeys.includes(T.key)));
+    const mine = S.games.filter(g => g.color === side && g.san && g.san.length).slice(0, 200).map(g => ({ san: g.san, score: S.cls[g.id] ? S.cls[g.id].score : 0 }));
+    const habit = usedPrep ? null : PR.habit({ games: mine, lines: r.lines, side, his: book });
+    // his book at the positions the walk weighed (and his first answers to Or's habit), so Spar and the page work without his games
+    const keep = {};
+    const put = k => { const e = book.get(k); if (e && Object.keys(e.moves).length) keep[k] = { n: e.n, moves: Object.fromEntries(Object.entries(e.moves).map(([m, x]) => [m, x.n])) }; };
+    for (const k of r.visited) put(k);
+    if (habit) { const c = new Chess(); for (const m of habit.path) c.move(m); c.move(habit.usual); put(CD.posKey(c)); }
+    // the reason in one line (mode 'opening'): the tree's first replies that are his opening's own moves
+    let why = [];
+    if (mode === 'opening') {
+      const idx = PR.unionIndex(trees), firstHis = r.lines.length ? (() => { const c = new Chess(); for (const m of r.lines[0].san) { if (c.turn() === his && idx.get(CD.posKey(c)) && !book.get(CD.posKey(c))) return CD.posKey(c); c.move(m); } return null; })() : null;
+      const e = firstHis && idx.get(firstHis);
+      if (e) why = e.his.filter(m => (style.get(m) || 0) >= 1).sort((a, b) => style.get(b) - style.get(a)).slice(0, 2);
+    }
+    return {
+      side, lines: r.lines.map(L => ({ san: L.san, p: L.p, end: L.end, trees: L.trees, prepKeys: L.prepKeys, prep: L.prep, reach: L.reach })),
+      gaps: r.gaps.slice(0, 5).map(g => ({ path: g.path, san: g.san, share: g.share, n: g.n, pts: g.pts, fen: g.fen, replies: g.replies })),
+      book: keep, style: mode === 'opening' ? Object.fromEntries([...style].filter(([, v]) => v >= 0.05)) : null,
+      habit, prepTree: usedPrep ? usedPrep.name : null, n: pick ? pick.games.length : 0, slow: pick ? pick.slow : false, all: pick ? pick.all : 0, why,
+    };
+  });
+  return { id: 'p' + Date.now().toString(36), mode, name, site, user, color, date: date || null, openings, at: Date.now(), dismissed: false, parts, wrong: {} };
+}
+function prepSave(prep) { const L = prepsAll(); const i = L.findIndex(p => p.id === prep.id); if (i >= 0) L[i] = prep; else L.unshift(prep); if (L.length > 12) L.splice(12); saveMeta(); }
+
+// readiness: per line, and over the whole prep (each move once)
+function prepReady(prep) {
+  const ctx = nowCtx(), all = [], allCards = Object.fromEntries(oppTrees().map(T => [T.key, cardsOf(T)]));
+  const per = prep.parts.map(pt => {
+    const regs = Object.fromEntries(sideTrees(pt.side).map(T => [T.key, regOf(T)]));
+    return pt.lines.map(L => { const mv = PR.lineCards(regs, L.san, pt.side); all.push(...mv); return { moves: mv, r: PR.readiness(mv, allCards, ctx.today, ctx.now) }; });
+  });
+  return { per, all: PR.readiness(all, allCards, ctx.today, ctx.now), moves: all, n: prep.parts.reduce((a, pt) => a + pt.lines.length, 0) };
+}
+
+/* -- the entries -- */
+// on a scout's result: Prep for him (his games)
+const prepForHtml = () => `<section class="card" id="prepfor"><h2>${esc(PT.prepFor)}</h2><p class="soft">${esc(PT.prepForSub)}</p>
+  <label class="soft" for="pdate">${esc(PT.dateLabel)}</label><input type="date" id="pdate" class="field" min="${localDate()}">
+  <div class="row"><button type="button" data-pc="w">${esc(PT.imWhite)}</button><button type="button" class="alt" data-pc="b">${esc(PT.imBlack)}</button><button type="button" class="alt" data-pc="both">${esc(PT.both)}</button></div><p class="msg" id="pmsg"></p></section>`;
+function prepForWire(site, user) {
+  for (const b of view.querySelectorAll('[data-pc]')) b.onclick = async () => {
+    $('#pmsg').className = 'msg'; $('#pmsg').textContent = PT.making;
+    let games; try { games = await scoutGames(site, user); } catch (e) { $('#pmsg').className = 'msg bad'; $('#pmsg').textContent = e.message; return; }
+    await new Promise(r => setTimeout(r, 30));
+    const prep = prepMake({ mode: 'games', name: user, site, user, color: b.dataset.pc, date: $('#pdate').value || null, games });
+    prepSave(prep); go('prep-' + prep.id);
+  };
+}
+// "No username? Tell me what he plays": his name, your colour, a date, his openings by name
+const prepByOpeningHtml = () => `<section class="card" id="byop"><h2>${esc(PT.byHead)}</h2><p class="soft">${esc(PT.bySub)}</p>
+  <input id="bname" class="field" autocomplete="off" maxlength="40" placeholder="${esc(trNow(PT.byName))}" aria-label="${esc(trNow(PT.byName))}">
+  <div class="chips" role="group" id="bcol"><button type="button" class="on" data-c="w">${esc(PT.imWhite)}</button><button type="button" data-c="b">${esc(PT.imBlack)}</button></div>
+  <label class="soft" for="bdate">${esc(PT.dateLabel)}</label><input type="date" id="bdate" class="field" min="${localDate()}">
+  <input id="bq" class="field" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="${esc(trNow(PT.byOpening))}" aria-label="${esc(trNow(PT.byOpening))}">
+  <div class="list psug" id="bsug"></div><div id="bchips"></div>
+  <div class="row"><button type="button" id="bgo">${esc(PT.byGo)}</button></div><p class="msg" id="bmsg"></p></section>`;
+function prepByOpeningWire() {
+  let color = 'w'; const picked = [];
+  for (const b of view.querySelectorAll('#bcol [data-c]')) b.onclick = () => { color = b.dataset.c; for (const o of view.querySelectorAll('#bcol [data-c]')) o.classList.toggle('on', o === b); };
+  const chips = () => { $('#bchips').innerHTML = picked.length ? `<p class="soft" style="margin:6px 0 0">${esc(PT.byPicked)}</p><div class="list">${picked.map((n, i) => `<div class="item nochev"><span><b data-notr>${esc(n)}</b></span><button type="button" class="ghost" data-rm="${i}" aria-label="${esc(trNow(PT.remove))}">×</button></div>`).join('')}</div>` : '';
+    for (const x of view.querySelectorAll('[data-rm]')) x.onclick = () => { picked.splice(+x.dataset.rm, 1); chips(); }; };
+  const suggest = async () => {
+    const q = $('#bq').value.trim(), el = $('#bsug'); if (!el) return;
+    if (q.length < 2) { el.innerHTML = ''; return; }
+    if (!OPLINES) { el.innerHTML = `<p class="soft">${esc(PT.byLoading)}</p>`; try { await loadOpeningLines(); } catch (e) { el.innerHTML = `<p class="msg bad">${esc(PT.byLoadFail)}</p>`; return; } }
+    if (!$('#bq') || $('#bq').value.trim() !== q) return;
+    const hits = PR.searchOpenings(OPLINES, q, 8).filter(h => !picked.includes(h.name));
+    el.innerHTML = hits.length ? hits.map(h => `<button type="button" class="item" data-on="${esc(h.name)}"><span><b data-notr>${esc(h.name)}</b><br><small data-notr>${esc(h.eco)}</small></span></button>`).join('') : `<p class="soft">${esc(PT.byNone)}</p>`;
+    for (const b of el.querySelectorAll('[data-on]')) b.onclick = () => { picked.push(b.dataset.on); $('#bq').value = ''; el.innerHTML = ''; chips(); };
+  };
+  $('#bq').oninput = suggest; $('#bq').onfocus = () => { loadOpeningLines().catch(() => {}); };
+  $('#bgo').onclick = async () => {
+    const name = $('#bname').value.trim().replace(/\s+/g, ' ');
+    if (!name || !picked.length) { $('#bmsg').className = 'msg bad'; $('#bmsg').textContent = PT.byNeed; return; }
+    $('#bmsg').className = 'msg'; $('#bmsg').textContent = PT.making;
+    let rows; try { rows = await loadOpeningLines(); } catch (e) { $('#bmsg').className = 'msg bad'; $('#bmsg').textContent = PT.byLoadFail; return; }
+    await new Promise(r => setTimeout(r, 30));
+    const prep = prepMake({ mode: 'opening', name, color, date: $('#bdate').value || null, openings: picked.slice(), rows });
+    prepSave(prep); go('prep-' + prep.id);
+  };
+}
+
+/* -- the page -- */
+function vPrep(id) {
+  if (!id) return vPrepList();
+  const prep = prepById(id); if (!prep) return go('prep');
+  const sid = SID, back = 'prep-' + prep.id, R = prepReady(prep), dl = prepDaysLeft(prep);
+  const when = prep.date ? (dl === 0 ? PT.gameToday : dl === 1 ? PT.gameTomorrow : dl > 1 ? PT.daysLeft(dl) : PT.gamePast) : '';
+  const src = prep.mode === 'games'
+    ? `<span class="tag" data-notr>${prep.site === 'lichess' ? 'Lichess' : 'Chess.com'}</span>`
+    : '';
+  const srcLine = prep.mode === 'games' ? `<p class="soft">${esc(PT.fromGames(prep.parts[0].n, prep.parts[0].slow))}</p>`
+    : `<p class="soft"><span>${esc(PT.fromOpenings)}</span> <span data-notr>${esc(prep.openings.join(' · '))}</span></p>`;
+  const reason = prep.mode === 'opening' ? prep.parts.filter(pt => pt.why && pt.why.length).map(pt => `<p class="soft prepwhy"><b><bdi data-notr>${esc(PR.shortName(prep.openings[0]))}</bdi></b><span>:</span> <span>${esc(PT.why(pt.why.map(m => '...' + m)))}</span></p>`).join('') : '';
+  const head = `<section class="card prephead"><div class="prep-top"><b data-notr>${esc(prep.name)}</b>${src}</div>${srcLine}${reason}
+    ${when ? `<p class="soft" id="pwhen">${esc(when)}</p>` : ''}
+    <p><b>${esc(PT.head(R.n, R.all.pct))}</b></p><div class="meter"><i class="good" style="width:${R.all.pct}%"></i></div>
+    <div class="row"><button type="button" id="pdrill">${esc(PT.drill)}</button><button type="button" class="alt" id="pspar">${esc(PT.spar)}</button></div>
+    <p class="note">${esc(PT.drillSub)}</p><p class="note">${esc(PT.sparSub)}</p></section>`;
+  const parts = prep.parts.map((pt, pi) => {
+    const t = prep.parts.length > 1 ? (pt.side === 'w' ? PT.whenWhite : PT.whenBlack) : PT.linesHead;
+    const rows = pt.lines.map((L, k) => {
+      const r = R.per[pi][k].r, re = L.reach;
+      const reach = re ? (re.n ? PT.reached(re.n, pct0(re.pts, re.n)) : re.last && re.last.ply > 0 ? PT.stopsAt(SP.plyText(re.last.ply - 1, L.san[re.last.ply - 1]), re.last.n, pct0(re.last.pts, re.last.n)) : PT.noneReached) : '';
+      const shown = L.san.length > 16 ? lineText(L.san.slice(0, 16)) + ' …' : lineText(L.san);
+      return `<button type="button" class="item prepline" data-line="${pi}:${k}"><span><span class="pl-moves" data-notr>${esc(shown)}</span>${reach ? `<br><small>${esc(reach)}</small>` : ''}<br><small>${esc(PT.readyRow(r.pct, r.known, r.total, r.due))}</small><span class="meter"><i class="good" style="width:${r.pct}%"></i></span></span><span class="tag">${Math.max(1, Math.round(L.p * 100))}%</span></button>`;
+    }).join('');
+    const habit = pt.prepTree ? `<div class="helpbox" id="preptree"><p><span>${esc(PT.prepTree)}</span> <b data-notr>${esc(pt.prepTree)}</b></p></div>`
+      : pt.habit ? (() => {
+        const h = pt.habit, out = [`<p><b>${esc(PT.habitWarn(SP.plyText(h.ply, h.prep), SP.plyText(h.ply, h.usual), h.n, h.total))}</b></p>`];
+        if (h.reply && prep.mode === 'opening') out.push(`<p><span>${esc(PT.habitIntoOpening)}</span> <b data-notr>${esc(PR.shortName(prep.openings[0]))}</b></p>`);
+        else if (h.reply) out.push(`<p>${esc(PT.habitInto(SP.plyText(h.ply + 1, h.reply.san), Math.round(h.reply.share * 100)))}</p>`);
+        if (h.reply && h.score && h.score.n >= 3) out.push(`<p>${esc(PT.habitScore(lineText([h.usual, h.reply.san], h.ply), pct0(h.score.pts, h.score.n), h.score.n))}</p>`);
+        return `<div class="helpbox warn" id="habit">${out.join('')}</div>`;
+      })() : '';
+    const gaps = pt.gaps.length ? `<section class="card"><h2>${esc(PT.gapsHead)}</h2><p class="note">${esc(PT.surNote)}</p><div class="list prepgaps">${pt.gaps.map((g, k) => {
+      const mv = SP.plyText(g.path.length, g.san), have = !!S.deck[prepSurId(g)];
+      return `<div class="item nochev prepgap" data-gap="${pi}:${k}"><span><small data-notr>${esc(lineText(g.path))}</small><br><b>${esc(prep.mode === 'games' ? PT.gapGames(mv, Math.round(g.share * 100)) : PT.gapOpening(mv))}</b><br><small class="gbest">${esc(PT.finding)}</small></span></div>
+        <div class="row"><button type="button" class="alt" data-gsur="${pi}:${k}"${have ? ' disabled' : ''}>${esc(have ? PT.inSur : PT.addSur)}</button><button type="button" class="alt" data-gan="${pi}:${k}">${esc(PT.openBoard)}</button></div>`;
+    }).join('')}</div></section>` : '';
+    const wrong = prep.mode === 'games' ? `<section class="card" id="pwrong-${pi}"><h2>${esc(PT.wrongHead)}</h2><div class="list pwrong"><p class="soft">${esc(PT.wrongWait)}</p></div></section>` : '';
+    return `<section class="card"><h2>${esc(t)}</h2>${habit}${pt.lines.length ? `<p class="note">${esc(PT.linesNote)}</p><div class="list">${rows}</div>` : `<p class="soft">${esc(PT.noLines)}</p>`}</section>${gaps}${wrong}`;
+  }).join('');
+  const notLearned = R.all.total - R.all.known;
+  const foot = `<section class="card"><label class="soft" for="pdate2">${esc(PT.dateLabel)}</label><input type="date" id="pdate2" class="field" value="${esc(prep.date || '')}">
+    <div class="row">${prep.date && !prep.dismissed && dl >= 0 ? `<button type="button" class="alt" id="phide">${esc(PT.dismiss)}</button>` : ''}<button type="button" class="ghost" id="pdel">${esc(PT.del)}</button></div></section>`;
+  view.innerHTML = `${topbar(PT.title, { sub: PT.against, subName: prep.name, close: 'prep' })}${head}${notLearned ? `<p class="note" id="pnotl">${esc(PT.notLearned(notLearned))}</p>` : ''}${parts}${foot}`;
+  if (window.__ct) window.__ct.prep = { id: prep.id, prep, ready: R };
+  $('#pdrill').onclick = () => prepDrill(prep);
+  $('#pspar').onclick = () => prepSparStart(prep);
+  for (const b of view.querySelectorAll('[data-line]')) b.onclick = () => { const [pi, k] = b.dataset.line.split(':').map(Number), pt = prep.parts[pi], L = pt.lines[k]; openAnalysis(new Chess().fen(), pt.side, back, { moves: sanUcis(L.san), ply: L.san.length }); };
+  for (const b of view.querySelectorAll('[data-gan]')) b.onclick = () => { const [pi, k] = b.dataset.gan.split(':').map(Number), pt = prep.parts[pi], g = pt.gaps[k]; openAnalysis(new Chess().fen(), pt.side, back, { moves: sanUcis([...g.path, g.san]), ply: g.path.length + 1 }); };
+  for (const b of view.querySelectorAll('[data-gsur]')) b.onclick = () => { const [pi, k] = b.dataset.gsur.split(':').map(Number); prepAddSurprise(prep, prep.parts[pi], prep.parts[pi].gaps[k]); b.disabled = true; b.textContent = PT.inSur; };
+  $('#pdate2').onchange = () => { prep.date = $('#pdate2').value || null; prep.dismissed = false; prepSave(prep); vPrep(prep.id); };
+  if ($('#phide')) $('#phide').onclick = () => { prep.dismissed = true; prepSave(prep); vPrep(prep.id); };
+  $('#pdel').onclick = () => { const b = $('#pdel'); if (!b.dataset.sure) { b.dataset.sure = '1'; b.textContent = PT.delSure; return; } S.meta.preps = prepsAll().filter(p => p.id !== prep.id); saveMeta(); go('prep'); };
+  prepBackground(prep, sid);
+}
+// the engine's answers, in the background (the engine queue's background priority, cached on this device): the gaps' best answers, then
+// where he goes wrong
+// in the store's device cache (per profile) as one record { key: check }, the most recently used last, at most 400 (a new or used check moves to
+// the end, the first ones go)
+const PREP_EV = 'prepEv1', PREP_EV_MAX = 400;
+let evChain = Promise.resolve();
+const prepEvPut = (k, x) => (evChain = evChain.then(async () => {
+  const m = { ...((await store.cacheGet(PREP_EV)) || {}) }; delete m[k]; m[k] = x;
+  const ks = Object.keys(m); for (const o of ks.slice(0, Math.max(0, ks.length - PREP_EV_MAX))) delete m[o];
+  return store.cachePut(PREP_EV, m);
+}).catch(() => false));
+// his move san at fen: { loss (win% he gives away), bestUci, bestSan (Or's best answer) }, or null
+async function prepEval(fen, san) {
+  const key = CD.posKey(fen) + ' ' + san, hit = ((await store.cacheGet(PREP_EV)) || {})[key]; if (hit) { prepEvPut(key, hit); return hit; }
+  const c = new Chess(fen), his = c.turn(); try { c.move(san); } catch (e) { return null; }
+  if (c.isGameOver()) return null;
+  const nodes = engine.budget('quick');
+  const b = await engine.search(fen, { nodes, multipv: 1, bg: true }), a = await engine.search(c.fen(), { nodes, multipv: 1, bg: true });
+  if (!b.l.length || !a.l.length || !a.l[0].pv || !a.l[0].pv[0]) return null;
+  const x = { loss: Math.max(0, Math.round(winFor(b.l[0], his) - winFor(a.l[0], his))), bestUci: a.l[0].pv[0], bestSan: uciToSan(c.fen(), a.l[0].pv[0]) };
+  prepEvPut(key, x); return x;
+}
+async function prepBackground(prep, sid) {
+  const alive = () => sid === SID && location.hash === '#prep-' + prep.id;
+  await new Promise(r => setTimeout(r, 600)); if (!alive()) return;
+  // the gaps
+  for (const [pi, pt] of prep.parts.entries()) for (const [k, g] of pt.gaps.entries()) {
+    let x = null; try { x = await prepEval(g.fen, g.san); } catch (e) { x = null; } if (!alive()) return;
+    const el = view.querySelector(`[data-gap="${pi}:${k}"] .gbest`);
+    if (el) el.textContent = x ? PT.best(SP.plyText(g.path.length + 1, x.bestSan)) : PT.noBest;
+  }
+  // where he goes wrong (mode 'games'): his games, if this device keeps them; else what an earlier check kept in the prep
+  if (prep.mode !== 'games') return;
+  const kept = await scoutKept(prep.site, prep.user); if (!alive()) return;
+  for (const [pi, pt] of prep.parts.entries()) {
+    const box = view.querySelector(`#pwrong-${pi} .pwrong`); if (!box) continue;
+    const show = list => {
+      box.innerHTML = list.length ? list.map((x, k) => `<button type="button" class="item" data-wr="${pi}:${k}"><span><small data-notr>${esc(lineText(x.path))}</small><br><b>${esc(PT.wrongRow(SP.plyText(x.ply, x.san), x.n, pct0(x.pts, x.n)))}</b><br><small>${esc(PT.best(SP.plyText(x.ply + 1, x.bestSan)))}</small></span></button>`).join('') : `<p class="soft">${esc(PT.wrongNone)}</p>`;
+      for (const b of box.querySelectorAll('[data-wr]')) b.onclick = () => { const x = list[+b.dataset.wr.split(':')[1]]; openAnalysis(new Chess().fen(), pt.side, 'prep-' + prep.id, { moves: sanUcis([...x.path, x.san]), ply: x.path.length + 1 }); };
+    };
+    if (!kept) { if (prep.wrong && prep.wrong[pt.side]) show(prep.wrong[pt.side]); else box.innerHTML = `<p class="soft">${esc(PT.wrongOffline)}</p>`; continue; }
+    const his = pt.side === 'w' ? 'b' : 'w', games = PR.pickGames(kept.games, his).games;
+    const cands = PR.wrongCands({ games, lines: pt.lines, side: pt.side }).slice(0, 12), evals = new Map();
+    for (const [i, x] of cands.entries()) {
+      const p = box.querySelector('p.soft'); if (p) p.textContent = PT.wrongChecking(i + 1, cands.length);
+      let ev = null; try { ev = await prepEval(x.fen, x.san); } catch (e) { ev = null; } if (!alive()) return;
+      if (ev) evals.set(x.key, ev);
+    }
+    const list = PR.wrongRank(cands, evals).map(x => ({ path: x.path, san: x.san, n: x.n, pts: x.pts, ply: x.ply, bestSan: x.ev.bestSan, loss: x.ev.loss }));
+    prep.wrong = { ...(prep.wrong || {}), [pt.side]: list }; prepSave(prep);
+    show(list);
+  }
+}
+// a gap, as an Opening surprises item: his move, your tree's moves there, the best answer learned once and back on its schedule
+const prepSurId = g => { const c = new Chess(g.fen); c.move(g.san); return 'sur-' + strHash(posKey(c)); };
+function prepAddSurprise(prep, pt, g) {
+  const id = prepSurId(g); if (S.deck[id]) return;
+  const c = new Chess(g.fen), mv = c.move(g.san), L = g.path.length;
+  const T = sideTrees(pt.side).find(t => treeIndex(t).has(CD.posKey(g.fen))) || sideTrees(pt.side)[0];
+  const item = { id, kind: 'sur', fen: c.fen(), his: plyLabel(L, g.san), book: g.replies.map(m => plyLabel(L, m)).join(' or '), tree: treeKey(T) || T.key, gameId: null, opp: prep.name, lastUci: mv.from + mv.to + (mv.promotion || ''), mine: null, due: localDate(), step: -1, reps: 0, lapses: 0, prep: prep.id };
+  S.deck[id] = item; store.put('deck', id, item).catch(() => {});
+}
+function vPrepList() {
+  const L = prepsAll();
+  view.innerHTML = `${topbar(PT.listTitle, { close: 'openings' })}
+    <div class="list" style="margin-top:12px"><a class="item" href="#scout">${ic('search', 'var(--a-openings)')}<span><b>${esc(PT.listNew)}</b><br><small>${esc(PT.listNewSub)}</small></span></a></div>
+    ${L.length ? `<section class="card"><div class="list">${L.map(p => { const R = prepReady(p), dl = prepDaysLeft(p); return `<a class="item" href="#prep-${p.id}"><span><b data-notr>${esc(p.name)}</b><br><small>${esc(PT.head(R.n, R.all.pct))}</small>${p.date ? `<br><small>${esc(dl === 0 ? PT.gameToday : dl === 1 ? PT.gameTomorrow : dl > 1 ? PT.daysLeft(dl) : PT.gamePast)}</small>` : ''}</span></a>`; }).join('')}</div></section>` : `<p class="soft">${esc(PT.listEmpty)}</p>`}`;
+}
+
+/* -- Drill: exactly these lines' cards, due or not, until each is right once; a card is graded at most once a day (a normal review) -- */
+function prepDrill(prep) {
+  const R = prepReady(prep), cards = Object.fromEntries(oppTrees().map(T => [T.key, cardsOf(T)]));
+  const picks = PR.drillCards(R.moves, cards);
+  if (!picks.length) return sparBanner(PT.drillNone);
+  const byTree = new Map(); for (const x of picks) (byTree.get(x.key) || byTree.set(x.key, []).get(x.key)).push(x.id);
+  const regs = [...byTree.keys()].map(k => regOf(treeByKey(k))), only = new Set();
+  for (const reg of regs) for (const id of byTree.get(reg.key)) for (const p of reg.cards.get(id).pieces) only.add(p.P.id);
+  const fake = Object.fromEntries([...byTree].map(([k, ids]) => [k, Object.fromEntries(ids.map(id => [id, { due: '0000-01-01' }]))]));
+  const learned = new Set(oppTrees().flatMap(T => treeLearned(T).map(P => P.id)));
+  const out = CD.buildRuns({ regs, cards: fake, learned, ...nowCtx(), max: 1000, only });
+  if (window.__ct) window.__ct.prepDrill = { ids: picks.map(x => x.id), asked: [] };
+  prepDrillRun(prep, out);
+}
+function prepDrillRun(prep, { runs, total }) {
+  enterSession(); paceStart('card', total);
+  const today = localDate(), graded = new Set();
+  // a normal review: right first time G 3, a slip G 1, due or not (so a slip lapses a card that was not due: that is what a review does);
+  // a card already reviewed today (by a card session, or an earlier drill) is still asked but not graded again, and says so
+  const before = new Set();
+  for (const run of runs) { const T = TREES[run.tree]; for (const a of run.asks) { const c = cardsOf(T)[a.id]; if (c && c.last && CD.localDate(c.last) === today) before.add(a.id); } }
+  const grade = (T, id, G) => { if (graded.has(id)) return; graded.add(id); const c = cardsOf(T)[id]; if (c && c.last && CD.localDate(c.last) === today) return; gradeCard(T, id, G); };
+  const sess = { total, answered: 0, right: 0, slips: [], redo: false, redoTotal: 0, redoDone: 0, close: 'prep-' + prep.id, grade,
+    askNote: id => (before.has(id) ? PT.reviewedToday : ''), onAsk: id => { if (window.__ct && window.__ct.prepDrill) window.__ct.prepDrill.asked.push(id); } };
+  paceCount(() => sess.answered + sess.redoDone);
+  let queue = runs.slice(), passes = 0;
+  const regroup = list => { const by = new Map(); for (const x of list) { const key = x.T.key + ':' + x.P.id; (by.get(key) || by.set(key, { tree: x.T.key, P: x.P, asks: [] }).get(key)).asks.push({ id: x.id, ply: x.ply }); } return [...by.values()].map(r => { r.asks.sort((p, q) => p.ply - q.ply); r.start = Math.max(0, r.asks[0].ply - 4); return r; }); };
+  const end = () => {
+    cleanup(); for (const t of document.querySelectorAll('.xptoast')) t.remove();
+    prep.drilled = today; prepSave(prep);
+    resultScreen(PT.drillTitle, 'prep-' + prep.id, esc(PT.drillHead(sess.right, sess.total)), `<p>${esc(PT.drillAll)}</p>`,
+      `<button type="button" class="alt" id="hub">${esc(PT.backPrep)}</button><button type="button" id="pspar2">${esc(PT.spar)}</button>`);
+    $('#hub').onclick = () => go('prep-' + prep.id);
+    $('#pspar2').onclick = () => prepSparStart(prep);
+  };
+  const next = () => {
+    cleanup();
+    if (!queue.length) {
+      // the ones missed in this pass once more, until a pass has none (each card answered right once)
+      const miss = sess.redo ? (sess.redoSlips || []) : sess.slips;
+      if (miss.length && passes < 8) { passes++; sess.redo = true; sess.redoTotal = miss.length; sess.redoDone = 0; queue = regroup(miss); sess.redoSlips = []; }
+    }
+    if (!queue.length) return end();
+    pieceRun(queue.shift(), sess, next);
+  };
+  next();
+}
+
+/* -- Spar against him: from move 1, his moves from his games (or his openings) while he has them, then "Like your opponents"; three games -- */
+// -> fen -> [{ san, p }] | null: his weights at his turn
+async function prepHisMoves(prep, side) {
+  const his = side === 'w' ? 'b' : 'w', pt = prep.parts.find(p => p.side === side), small = pt.book || {};
+  if (prep.mode === 'games') {
+    const kept = await scoutKept(prep.site, prep.user), full = kept ? PR.hisBook(PR.pickGames(kept.games, his).games) : null;
+    return fen => { const k = CD.posKey(fen), e = (full && full.get(k)) || small[k]; return e && e.moves && Object.keys(e.moves).length ? Object.entries(e.moves).map(([san, x]) => ({ san, p: typeof x === 'number' ? x : x.n })) : null; };
+  }
+  let lb = null; try { lb = prepOpenBook(await loadOpeningLines(), prep, his).book; } catch (e) { lb = null; }
+  const idx = PR.unionIndex(sideTrees(side)), style = new Map(Object.entries(pt.style || {}));
+  return fen => {
+    const k = CD.posKey(fen), e = idx.get(k), at = (lb && lb.get(k)) || (small[k] ? { n: small[k].n, moves: Object.fromEntries(Object.entries(small[k].moves).map(([m, n]) => [m, { n }])) } : null);
+    const W = PR.replyWeights({ replies: e ? e.his : [], at, style, minN: 1, blend: 0.3 });
+    return W.how === 'none' ? null : W.w.filter(x => x.p > 0);
+  };
+}
+function prepSparStart(prep) {
+  const lines = prep.parts.flatMap(pt => pt.lines.map(L => ({ ...L, side: pt.side }))).sort((a, b) => b.p - a.p);
+  if (!lines.length) return sparBanner(PT.noLines);
+  const queue = [0, 1, 2].map(k => lines[k % lines.length]);
+  const sess = S.sparSess = { kind: 'prep', prep, scope: { id: 'prep-' + prep.id, name: prep.name }, fmt: 'spar', queue, i: 0, rounds: [], graded: new Set(), done: false,
+    title: PT.sparTitle, sub: PT.against, subName: prep.name, close: 'prep-' + prep.id, next: prepSparNext, summary: prepSparSummary };
+  prepSparRound(sess);
+}
+const prepSparNext = sess => { sess.i++; if (sess.i >= sess.queue.length) return prepSparSummary(sess); prepSparRound(sess); };
+async function prepSparRound(sess) {
+  enterSession(); cleanup();
+  const sid = SID, i = sess.i, L = sess.queue[i], side = L.side, prep = sess.prep;
+  const T = sideTrees(side).find(t => L.trees.includes(t.key)) || sideTrees(side)[0];
+  const round = sess.rounds[i] = { T, P: { id: 'prep-line', name: lineText(L.san.slice(0, 8)), moves: L.san.join(' ') }, start: 0, slips: [], ended: true, verdict: null, record: null, ucis: [], fen: new Chess().fen() };
+  sparLayout(topbar(PT.sparTitle, { sub: PT.against, subName: prep.name, cnt: `${i + 1} / ${sess.queue.length}`, pct: i / sess.queue.length * 100, close: 'prep-' + prep.id }));
+  board = new Board($('#b'), { fen: new Chess().fen(), orientation: side });
+  sparHook(sess, round);
+  const his = await prepHisMoves(prep, side); if (sid !== SID) return;
+  const lines = prep.parts.find(p => p.side === side).lines;
+  const dev = window.__ct && Number.isFinite(window.__ct.prepSeed) ? window.__ct.prepSeed : null, rng = dev != null ? PR.rngOf(dev + i) : Math.random;
+  const log = []; if (window.__ct) window.__ct.prepSpar = { round: i, side, log };
+  playOut({ startFen: new Chess().fen(), color: side, title: prep.mode === 'games' ? PT.sparPromptGames : PT.sparPromptOpening, strength: 'club', exam: true, maxMoves: 99, exitLabel: SPT.stop,
+    limit: rec => PR.prepLimit(lines, rec.plies.map(x => x.san), side),
+    reply: fen => { const ws = his(fen), san = ws ? PR.sampleMove(ws, rng) : null; let u = null; if (san) { try { const m = new Chess(fen).move(san); u = m.from + m.to + (m.promotion || ''); } catch (e) { u = null; } } log.push({ fen, san: u ? san : null, his: !!u }); return u; },
+    countText: (k, max) => PT.sparMove(k, max),
+    onDone: (rec, why, more) => { if (sid === SID) sparVerdict(sess, round, rec, why, more); } });
+}
+function prepSparSummary(sess) {
+  enterSession(); cleanup();
+  const prep = sess.prep, rs = sess.rounds, played = rs.filter(r => r.verdict), good = played.filter(r => !r.verdict.mistakes.length).length;
+  if (!sess.done) {
+    sess.done = true; addXP(good * 5, PT.xpWhy);
+    prep.spars = [...(prep.spars || []), { at: Date.now(), games: rs.length, mistakes: played.map(r => r.verdict.mistakes.length) }].slice(-20); prepSave(prep);
+  }
+  const rows = rs.map((r, k) => `<button type="button" class="item" data-r="${k}" style="width:100%;min-width:0;margin-top:0"><span><b>${esc(PT.sparRow(k + 1))}</b><br><small data-notr>${esc(r.record ? lineText(r.record.plies.slice(0, 8).map(x => x.san)) : '')}</small><br><small>${esc(r.verdict ? r.verdict.sentence : PT.sparStopped)}</small></span></button>`).join('');
+  resultScreen(PT.sparTitle, 'prep-' + prep.id, esc(PT.sparHead(good, rs.length)), `<p class="note">${esc(PT.sparTap)}</p><div class="list">${rows}</div>`,
+    `<button type="button" class="alt" id="spagain">${esc(PT.sparAgain)}</button><button type="button" id="hub">${esc(PT.backPrep)}</button>`);
+  if (window.__ct) window.__ct.spar = { ...(window.__ct.spar || {}), done: true, sess };
+  $('#hub').onclick = () => go('prep-' + prep.id);
+  $('#spagain').onclick = () => prepSparStart(prep);
+  for (const b of view.querySelectorAll('[data-r]')) b.onclick = () => { const r = rs[+b.dataset.r]; if (r.record) { sess.i = +b.dataset.r; sparAnalyse(sess, r); } };
+}
+
+/* -- Today: a dated prep until its day -- */
+function prepTodayHtml() {
+  const list = prepsToday(); if (!list.length || !hasRep()) return '';
+  return list.map(p => {
+    const R = prepReady(p), dl = prepDaysLeft(p);
+    return `<section class="card prept" data-prep="${p.id}"><div class="prep-top"><a href="#prep-${p.id}"><b><span>${esc(PT.todayHead)}</span> <span data-notr>${esc(p.name)}</span></b></a><button type="button" class="ghost pdis" data-pdis="${p.id}" aria-label="${esc(trNow(PT.dismiss))}">×</button></div>
+      <p class="soft"><span>${esc(PT.head(R.n, R.all.pct))}</span> · <span>${esc(dl === 0 ? PT.gameToday : dl === 1 ? PT.gameTomorrow : PT.daysLeft(dl))}</span></p><div class="meter"><i class="good" style="width:${R.all.pct}%"></i></div>
+      <div class="row"><button type="button" data-pdrill="${p.id}">${esc(PT.drill)}</button><button type="button" class="alt" data-pspar="${p.id}">${esc(PT.spar)}</button></div></section>`;
+  }).join('');
+}
+function prepTodayWire() {
+  for (const b of view.querySelectorAll('[data-pdis]')) b.onclick = () => { const p = prepById(b.dataset.pdis); if (p) { p.dismissed = true; prepSave(p); } vToday(); };
+  for (const b of view.querySelectorAll('[data-pdrill]')) b.onclick = () => { const p = prepById(b.dataset.pdrill); if (p) prepDrill(p); };
+  for (const b of view.querySelectorAll('[data-pspar]')) b.onclick = () => { const p = prepById(b.dataset.pspar); if (p) prepSparStart(p); };
 }
 
 function vPatterns() {
@@ -3215,7 +3606,7 @@ function pieceRun(run, sess, done) {
   let k = run.start, tries = 0, slipped = false, wrong = [], curNote = null;
   sess.noted ||= new Set();
   const total = sess.redo ? sess.redoTotal : sess.total, doneN = sess.redo ? sess.redoDone : sess.answered;
-  view.innerHTML = `${topbar(T.name, { sub: sess.redo ? 'One more look at the ones you missed' : `You play ${T.you}`, cnt: `${Math.min(doneN + 1, total)} / ${total}`, pct: doneN / total * 100, close: T.route })}
+  view.innerHTML = `${topbar(T.name, { sub: sess.redo ? 'One more look at the ones you missed' : `You play ${T.you}`, cnt: `${Math.min(doneN + 1, total)} / ${total}`, pct: doneN / total * 100, close: sess.close || T.route })}
     <div class="boardwrap"><div class="board" id="b"></div>${navHtml()}</div>
     <section class="panel"><p class="linemoves br" id="lm">${moves.map((m, n) => `<span data-n="${n}"></span>`).join(' ')}</p>
     ${run.start > 0 ? '<button type="button" class="alt replay" id="rp">▶ Replay from move 1</button>' : ''}
@@ -3236,9 +3627,11 @@ function pieceRun(run, sess, done) {
     }
   };
   const say = (t, cls = '') => { $('#msg').className = 'msg ' + cls; $('#msg').textContent = t; };
+  const grade = sess.grade || gradeCard; // the prep's drill grades a card at most once a day (docs/specs/2026-12-18-prep.md D7)
   const slip = () => {
     if (slipped) return; slipped = true;
-    if (!sess.redo) { gradeCard(T, asks.get(k), 1); sess.slips.push({ T, P: run.P, id: asks.get(k), ply: k }); }
+    if (!sess.redo) { grade(T, asks.get(k), 1); sess.slips.push({ T, P: run.P, id: asks.get(k), ply: k }); }
+    else (sess.redoSlips ||= []).push({ T, P: run.P, id: asks.get(k), ply: k }); // (the prep's drill asks these again until they come right)
   };
   async function step() {
     board.disable(); // no input while his moves and the known start play by themselves: a tap there is not a slip (enabled again below)
@@ -3254,9 +3647,11 @@ function pieceRun(run, sess, done) {
     board.clearArrows(); board.clearMarks('hint');
     tries = 0; slipped = false; wrong = [];
     say(`${k > 0 ? `${T.him} played ${heLabel(k - 1)}. ` : ''}Your move.`);
+    if (sess.onAsk) sess.onAsk(asks.get(k));
     curNote = noteOf(reg, asks.get(k), sess);
     if (curNote) { sess.noted.add(asks.get(k)); curNote.shown = (curNote.shown || 0) + 1; saveMeta(); }
-    $('#why').innerHTML = curNote ? notePrompt(curNote) : ''; $('#act').innerHTML = '<button type="button" class="alt" id="show">Show me</button>';
+    const askNote = !curNote && sess.askNote ? sess.askNote(asks.get(k)) : ''; // (the prep's drill: "Already reviewed today")
+    $('#why').innerHTML = curNote ? notePrompt(curNote) : askNote ? `<p class="note soft" id="asknote">${esc(askNote)}</p>` : ''; $('#act').innerHTML = '<button type="button" class="alt" id="show">Show me</button>';
     $('#show').onclick = () => reveal();
     board.enable(T.side);
   }
@@ -3274,7 +3669,7 @@ function pieceRun(run, sess, done) {
     const id = asks.get(k);
     if (uci === ucis[k]) {
       sfx.move(); board.disable();
-      if (!slipped && !sess.redo) { gradeCard(T, id, 3); sess.right++; addXP(3, 'opening moves'); }
+      if (!slipped && !sess.redo) { grade(T, id, 3); sess.right++; addXP(3, 'opening moves'); }
       if (sess.redo) sess.redoDone++; else sess.answered++;
       { const dn = sess.redo ? sess.redoDone : sess.answered, cn = view.querySelector('.topbar .cnt'), pb = view.querySelector('.topbar .progress i'); if (cn) cn.textContent = `${Math.min(dn + 1, total)} / ${total}`; if (pb) pb.style.width = Math.round(dn / total * 100) + '%'; }   // the counter and the bar move with each answer
       $('#act').innerHTML = ''; k++; paint(); board.clearArrows(); board.clearMarks('hint');
@@ -4685,7 +5080,7 @@ function sparLineDone(sess, round) {
   M.lines[round.P.id] = { n: x.n + 1, clean: x.clean + (round.slips.length ? 0 : 1), at: Date.now(), slips: round.slips.length };
   saveMeta();
 }
-const sparNext = sess => { sess.i++; if (sess.i >= sess.queue.length) return sparSummary(sess); const t = sess.queue[sess.i]; sparRound({ T: t.T, scope: sess.scope, target: t, fmt: sess.fmt, sess }); };
+const sparNext = sess => { if (sess.next) return sess.next(sess); sess.i++; if (sess.i >= sess.queue.length) return sparSummary(sess); const t = sess.queue[sess.i]; sparRound({ T: t.T, scope: sess.scope, target: t, fmt: sess.fmt, sess }); };
 // The play-out (D6): 10 of his moves against "Like your opponents", exam rules
 function sparPlayOut(sess, round, fen) {
   const sid = SID;
@@ -4791,10 +5186,11 @@ function sparAnalyse(sess, round) {
 function sparBack() {
   const sess = S.sparSess;
   if (!sess) return vSpar();
-  if (sess.done) return sparSummary(sess, { again: true });
+  if (sess.done) return (sess.summary || sparSummary)(sess, { again: true });
   const round = sess.rounds[sess.i]; if (!round || !round.ended) return vSpar();
   enterSession(); cleanup();
-  sparLayout(topbar(SPT.title, { sub: sess.scope.name, cnt: `${sess.i + 1} / ${sess.queue.length}`, pct: (sess.i + 1) / sess.queue.length * 100, close: 'spar' }));
+  // (a prep's spar, docs/specs/2026-12-18-prep.md D8, brings its own title, sub and way back)
+  sparLayout(topbar(sess.title || SPT.title, { sub: sess.sub || sess.scope.name, subName: sess.subName || '', cnt: `${sess.i + 1} / ${sess.queue.length}`, pct: (sess.i + 1) / sess.queue.length * 100, close: sess.close || 'spar' }));
   const fen = round.record ? round.record.plies[round.record.plies.length - 1].fenAfter : round.fen;
   board = new Board($('#b'), { fen, orientation: round.T.side });
   sparHook(sess, round);
@@ -8228,7 +8624,7 @@ async function bootWarm() {
   { const pl = await (S.profilesP || store.loadProfiles()); S.profilesP = null; S.profilesOk = pl !== null; S.profiles = pl || []; }
   step('');
   // for the browser tests, on localhost ?dev only: the state and the card functions
-  if (location.hostname === 'localhost' && /dev/.test(location.search)) Object.assign(window.__ct ||= {}, { swapCourse, lessonFinish, lessonDue, punServes, positionCandidates, convRecSync, convBad, punRun, punPick, punDue, punState, convPoolNow, ensureConvOk, convRec, convPick: punPick, finishCourse, convertCandidates, swapRun, swapMig, weakSpots, swapBuilt, swapPoolNow, swapPick, swapDue, swapState, bcCounts, bcPick, bcDue, bcPoolNow, drillState, S, CD, TREES, activeTrees, prepTrees, allTrees, planTrees, prepOn, allDueN, regOf, cardsOf, treeDue, nowCtx, daily, learnBlock, newMovesLeft, pieceItem, treeNext, PL, paceStart, paceStop, dayHours, caroMatch, bossCandidates, reviewMoves, PREF, ana: () => ({ open: !!ANA, now: anaNow() }), engineWaiting: () => engine.waiting(), SP, sparScope, sparTargets, sparPlanScope, learnChain, focusSpots, focusDone, forceSpots: list => { FORCED_SPOTS = Array.isArray(list) ? list : null; }, ensureCards, bcPuzzles, replyRateLine, focusList, focusGraded, bforceLeft, markSeen, puzState, thrPoolNow, thrDue, thrDay, thrState, thrSearch, thrCatchUp, refMig, thrMissedOpen, thrPickNew, thrDueCount, ownerNow, villainStats, loadSeed, storeGame: g => store.put('games', g.id, gameDoc(g)), thrRunList: list => { S.thrList = list; go('thrdrill-list'); } });
+  if (location.hostname === 'localhost' && /dev/.test(location.search)) Object.assign(window.__ct ||= { }, { swapCourse, lessonFinish, lessonDue, punServes, positionCandidates, convRecSync, convBad, punRun, punPick, punDue, punState, convPoolNow, ensureConvOk, convRec, convPick: punPick, finishCourse, convertCandidates, swapRun, swapMig, weakSpots, swapBuilt, swapPoolNow, swapPick, swapDue, swapState, bcCounts, bcPick, bcDue, bcPoolNow, drillState, S, CD, TREES, activeTrees, prepTrees, allTrees, planTrees, prepOn, allDueN, regOf, cardsOf, treeDue, nowCtx, daily, learnBlock, newMovesLeft, pieceItem, treeNext, PL, paceStart, paceStop, dayHours, caroMatch, bossCandidates, reviewMoves, PREF, ana: () => ({ open: !!ANA, now: anaNow() }), engineWaiting: () => engine.waiting(), SP, sparScope, sparTargets, sparPlanScope, learnChain, PR, prepById, prepMake, prepSave, prepReady, scoutKept, focusSpots, focusDone, forceSpots: list => { FORCED_SPOTS = Array.isArray(list) ? list : null; }, ensureCards, bcPuzzles, replyRateLine, focusList, focusGraded, bforceLeft, markSeen, puzState, thrPoolNow, thrDue, thrDay, thrState, thrSearch, thrCatchUp, refMig, thrMissedOpen, thrPickNew, thrDueCount, ownerNow, villainStats, loadSeed, storeGame: g => store.put('games', g.id, gameDoc(g)), thrRunList: list => { S.thrList = list; go('thrdrill-list'); } });
   if (!USER) await decideUser();
   await ensureConvOk().catch(() => {}); // drill D's cached lines: loaded once before the first screen, so Today, the weak spots and the missed positions agree on what drill D serves
   refMig(); // once: the Find his reply items move to their owners (after drill D's lines: the owner rule asks what drill D serves)

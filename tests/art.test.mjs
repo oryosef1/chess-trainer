@@ -92,12 +92,12 @@ test('the set a board shows: the look\'s own by data-look, Classic, a picked set
   assert.equal(classicBoard('look'), 'green'); assert.equal(classicBoard(undefined), 'green');
 });
 
-test('coordinates read on every set: at least 2.5:1 on the square they sit on', () => {
+test('coordinates read on every set: at least 4.5:1 on the square they sit on (they are small)', () => {
   for (const s of SETS) {
     const c = coordColours(s.light, s.dark);
     assert.match(c.onLight, HEX); assert.match(c.onDark, HEX);
-    assert.ok(ratio(c.onLight, s.light) >= 2.5, `${s.id}: ${c.onLight} on ${s.light} = ${ratio(c.onLight, s.light).toFixed(2)}`);
-    assert.ok(ratio(c.onDark, s.dark) >= 2.5, `${s.id}: ${c.onDark} on ${s.dark} = ${ratio(c.onDark, s.dark).toFixed(2)}`);
+    assert.ok(ratio(c.onLight, s.light) >= 4.5, `${s.id}: ${c.onLight} on ${s.light} = ${ratio(c.onLight, s.light).toFixed(2)}`);
+    assert.ok(ratio(c.onDark, s.dark) >= 4.5, `${s.id}: ${c.onDark} on ${s.dark} = ${ratio(c.onDark, s.dark).toFixed(2)}`);
   }
   // the move dots: light on the boards whose squares are both dark
   assert.deepEqual(SETS.filter(s => darkSet(s.light)).map(s => s.id).sort(), ['chalk', 'cyber', 'lava', 'metal', 'neon', 'space', 'spooky', 'steam']);

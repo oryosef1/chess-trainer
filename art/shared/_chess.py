@@ -18,7 +18,7 @@ from lib.paint import Flat, Path, Shaded
 CX = 128.0
 BASE = 246.0
 MANE_SHADE = 0.22          # how much darker than the head the mane is painted (a share of the ramp's range)
-KNIGHT_SCALE = 0.88        # the horse about its neck's foot: about 1.15 x the king's ink, the ear well under the cross
+KNIGHT_SCALE = 0.89        # the horse about its neck's foot: about 1.13 x the king's ink, the ear well under the cross
 
 
 # ---- curves -------------------------------------------------------------------------------------
@@ -145,7 +145,7 @@ def foot(r, top):
 
 
 def king():
-    f, seams = foot(64.0, 194.0)
+    f, seams = foot(68.0, 194.0)                       # the broadest foot: the king is never the skinny piece
     cross = Path.rect(CX - 6, 6, CX + 6, 46, radius=2).union(Path.rect(CX - 17, 15, CX + 17, 27, radius=2))
     return Shape([(f, "body", "turn"), (lathe([(92, 21), (120, 19), (160, 26), (186, 37), (198, 44)]), "body", "turn"),
                   (disc(178, 194, 44), "accent", "turn"), (lathe([(46, 30), (58, 27), (74, 20), (86, 18)]), "body", "turn"),
@@ -153,7 +153,7 @@ def king():
 
 
 def queen():
-    f, seams = foot(62.0, 194.0)
+    f, seams = foot(66.0, 194.0)
     points = [(Path.ellipse((CX + dx, 50 - abs(dx) * 0.12), 6.5, 6.5), "accent", "dome") for dx in (-28, -14, 0, 14, 28)]
     return Shape([(f, "body", "turn"), (lathe([(96, 19), (124, 18), (162, 25), (186, 35), (198, 43)]), "body", "turn"),
                   (disc(178, 192, 42), "accent", "turn"), (lathe([(52, 31), (62, 27), (78, 19), (92, 17)]), "body", "turn"),
@@ -186,9 +186,9 @@ def pawn():
     0.4 of the base's width) seated on it; the ball's form "ball" keeps it round in every set."""
     base = lathe([(215, 38), (217.5, 42.5), (220.5, 44.5), (223.5, 42), (225.5, 41), (227.5, 46.5), (230, 48.5),
                   (232, 46.5), (233.5, 47), (236.5, 54), (239.5, 56), (243, 56), (BASE, 53.5)])
-    body = lathe([(136, 17), (150, 18.8), (167, 22.5), (186, 27.5), (200, 32.5), (210, 36.5), (217, 39)])
-    return Shape([(base, "body", "turn"), (body, "body", "turn"), (disc(125, 138, 30.5, round_=0.7), "body", "turn"),
-                  (Path.ellipse((CX, 103.5), 25.5, 25.5), "body", "ball")],
+    body = lathe([(132, 17), (147, 18.8), (165, 22.5), (185, 27.5), (200, 32.5), (210, 36.5), (217, 39)])
+    return Shape([(base, "body", "turn"), (body, "body", "turn"), (disc(121, 134, 30.5, round_=0.7), "body", "turn"),
+                  (Path.ellipse((CX, 99.5), 25.5, 25.5), "body", "ball")],
                  [seam(225.5, 41, sag=2.0), seam(233.5, 47, sag=2.0), seam(215.5, 36.5, sag=2.0)])
 
 
@@ -287,6 +287,7 @@ class Style:
     sx: float = 1.2
     sy: float = 1.0
     knight_sx: float = 1.0
+    pawn_sx: float = 1.0                 # the pawn's own extra widening (a pixel grid's cut can leave it a cell thin)
     seams: bool = True
     inner: bool = True
     eye: str = "ink"
@@ -318,7 +319,7 @@ class Style:
     def render(self, ctx, piece, color):
         g = GEOM[piece]()
         c = ctx.canvas()
-        sx, sy = (self.sx, self.sy) if g.wide else (self.knight_sx, self.sy)
+        sx, sy = (self.sx * (self.pawn_sx if piece == "p" else 1.0), self.sy) if g.wide else (self.knight_sx, self.sy)
 
         def xf(p, form=None):
             if form != "ball":

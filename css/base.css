@@ -623,3 +623,16 @@ body.session .fptoast{bottom:calc(var(--bar-h) + 10px)}
 .fptoast .fpl{flex:1;min-width:0}.fptoast p{margin:0}.fptoast p+p{margin-top:6px}
 .fptoast .fpx{min-height:36px;width:36px;padding:0;background:transparent;color:var(--ink);flex:none}
 .fplist{margin:0 0 16px}.fpline .fpbadge{margin:0 0 4px}
+
+/* prep for an opponent (docs/specs/2026-12-18-prep.md) */
+.prep-top{display:flex;justify-content:space-between;gap:10px;align-items:center}
+.prep-top a{color:inherit;text-decoration:none;min-width:0}
+.prepline .pl-moves{font-size:14px;line-height:1.4;overflow-wrap:anywhere}
+.prepline .meter{display:block;margin:6px 0 0;height:5px}
+.prepline > span:first-child{min-width:0;flex:1}
+.prepgap small,.prept small{overflow-wrap:anywhere}
+.prepgaps > .row{margin:0;padding:0 14px 12px}
+.prept{margin-top:12px}
+.prept .pdis,#bchips .ghost{min-height:40px;min-width:40px;padding:0 10px;font-size:20px;line-height:1}
+.psug .item{min-height:48px}
+input[type=date].field{max-width:100%;min-width:0}

@@ -3,7 +3,8 @@
     cd ~/ag2-chess && uv run python ~/ct-wt/art/art/export_app.py ~/ct-wt/art
 
 - lib/cm-assets/pieces/<set>.svg: a cm-chessboard piece sprite per set (40 x 40, a <g id="wk"> ... per
-  piece, each an embedded WebP); pixel sets are cut to their grid first (pixelate.py);
+  piece, each an embedded WebP of the whole tile: the set fitted to the square by fit.py, the king
+  about 88% high, a common baseline); pixel sets are cut to their grid after the fit (pixelate.py);
 - img/boards/<set>.webp: the set's board (1024 px), for every set that has one;
 - img/sets/<set>.webp: a 160 px preview tile (a corner of the board with pieces), for the gallery;
 - img/sets/sets.json: the list the app reads: id, name, whether it has a board, and the colours of
@@ -22,6 +23,7 @@ from PIL import Image
 ROOT = Path(sys.argv[1]).expanduser() if len(sys.argv) > 1 else Path.cwd()
 ART = ROOT / "art"
 sys.path.insert(0, str(ART))
+from fit import params, place  # noqa: E402
 from pixelate import PIXEL, palette, pixelate  # noqa: E402
 
 # id: (game, name), in gallery order: the three looks' own sets first
@@ -60,11 +62,25 @@ def load(sid, aid):
     return img
 
 
+def fitted(sid):
+    """The set's 12 pieces as whole tiles (fit.py); a pixel set cut to its grid after the fit."""
+    game = SETS[sid][0]
+    raw = {pid: built(game, pid) for pid in PIECES}
+    if any(v is None for v in raw.values()):
+        return None
+    s, sx, foot = params(raw["wk"], raw["wp"], sid)
+    out = {pid: place(img, s, sx, foot) for pid, img in raw.items()}
+    if sid in PIXEL:                                       # cut to the grid after the fit, cells as big as before
+        pal = palette(ART / "themes" / f"ct-{sid}")
+        out = {pid: pixelate(img, round(PIXEL[sid] * 40 / 38), pal) for pid, img in out.items()}
+    return out
+
+
 def sprite(sid, pieces):
     groups = []
     for pid in PIECES:
         data = base64.b64encode(webp(pieces[pid], 100 if sid in PIXEL else 88)).decode()
-        groups.append(f'  <g id="{pid}"><image x="1" y="0.6" width="38" height="38" href="data:image/webp;base64,{data}"'
+        groups.append(f'  <g id="{pid}"><image x="0" y="0" width="40" height="40" href="data:image/webp;base64,{data}"'
                       f'{" style=&quot;image-rendering:pixelated&quot;" if sid in PIXEL else ""}/></g>')
     svg = ('<?xml version="1.0" encoding="UTF-8"?>\n'
            f'<!-- Chess trainer "{SETS[sid][1]}" pieces, drawn in code with artgen2 (art/games/{SETS[sid][0]}); our own work. -->\n'
@@ -108,8 +124,8 @@ def main():
     for d in ("img/boards", "img/sets", "img/marks"):
         (ROOT / d).mkdir(parents=True, exist_ok=True)
     for sid, (game, name) in SETS.items():
-        pieces = {pid: load(sid, pid) for pid in PIECES}
-        if any(v is None for v in pieces.values()):
+        pieces = fitted(sid)
+        if pieces is None:
             print(f"skip {sid}: not built")
             continue
         made.append(sprite(sid, pieces))

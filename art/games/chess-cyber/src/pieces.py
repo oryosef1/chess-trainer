@@ -11,7 +11,7 @@ CYBER = Style(
     shine="gloss", shine_col={"chr": "chr_3", "holo": "holo_3", "acid": "acid_2", "mag": "mag_1"},
     outline={"w": "acid_0", "b": "mag_0"},
     glow={"w": ("acid_1", 2.0, 6.0), "b": ("mag_1", 2.0, 6.0)},
-    sx=1.24,
+    sx=1.24, knight_sx=1.02,             # the knight about 1.1 x the king's ink (its glow widens the king more)
 )
 
 for col in "wb":
