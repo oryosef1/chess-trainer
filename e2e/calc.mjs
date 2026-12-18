@@ -4,7 +4,7 @@
 //   CT_BACKUP=~/Downloads/chess-trainer-backup-2026-12-15.json node e2e/calc.mjs      (CT_ONLY=phone-en,computer-he picks variants)
 import { chromium } from 'playwright';
 import { existsSync } from 'node:fs';
-import { launch, openApp, loadBackup, errors, noHorizontalScroll, shot, visibleEnglish, opponentNames } from './helpers.mjs';
+import { launch, openApp, loadBackup, errors, noHorizontalScroll, shot, visibleEnglish, opponentNames, openBlock, startBlock, todayEnglish } from './helpers.mjs';
 
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const go = async (page, h, wait = 900) => { await page.evaluate(h => { location.hash = h; }, h); await page.waitForTimeout(wait); };
@@ -48,8 +48,8 @@ const askInfo = page => page.evaluate(async () => {
 const settled = page => waitFor(page, () => !!document.querySelector('#nx') && !!document.querySelector('#msg.ok, #msg.bad'), 15000);
 
 // the English that is still showing in Hebrew mode (names and moves ignored)
-async function leftover(page, where, sink, ign) {
-  for (const s of await visibleEnglish(page, ign)) sink.push(`${where}: ${s}`);
+async function leftover(page, where, sink, ign) {   // (on Today every block is opened in turn: their tasks are checked too)
+  for (const s of (await page.evaluate(() => location.hash)) === '#today' && await page.$('.plan .pbh') ? await todayEnglish(page, ign) : await visibleEnglish(page, ign)) sink.push(`${where}: ${s}`);
 }
 
 // the lesson, end to end. -> the lesson ended on the summary and the practice button
@@ -281,7 +281,7 @@ export async function calc({ url, browser }) {
         const n = await page.evaluate(() => { const P = __ct.bcPoolNow(); for (const it of P.blunders.slice(20, 32)) __ct.S.deck[it.id] = { id: it.id, kind: 'bc', gameId: it.gameId, ply: it.ply, due: __ct.localDate(), step: -1, reps: 0, lapses: 0 }; return __ct.dueItems('bc').filter(d => __ct.S.byId[d.gameId]).length; });
         const ms = await page.evaluate(() => { const t = performance.now(); for (let i = 0; i < 20; i++) __ct.bcCounts; return 0; });
         void ms;
-        await go(page, 'train', 600); await go(page, 'today', 1800);
+        await go(page, 'train', 600); await go(page, 'today', 1800); await openBlock(page, 'calc');   // (its tasks show once the block is open; it stays open)
         const t = await text(page);
         if (full) check(new RegExp(`Is it safe\\?: ${n}`).test(t), tag('the Calculation block lists "Is it safe?: ' + n + '"'));
         await he('today with blunder checks'); await scroll('today');
@@ -289,8 +289,7 @@ export async function calc({ url, browser }) {
         const cost = await page.evaluate(() => { const t0 = performance.now(); for (let i = 0; i < 50; i++) __ct.dueItems('bc').filter(d => __ct.S.byId[d.gameId]).length; return (performance.now() - t0) / 50; });
         row.bcDueMs = Math.round(cost * 100) / 100;
         check(cost < 5, tag(`counting due blunder checks on Today is cheap (${cost} ms)`));
-        const blk = await page.$('[data-blk="calc"]');
-        if (blk) { await blk.click(); await sleep(1500); check(await waitFor(page, () => /bcdrill/.test(location.hash) && !!document.body.dataset.bc, 8000), tag('starting the Calculation block opens drill A with the due items (drill A is first in the block)')); }
+        if (await startBlock(page, 'calc')) { await sleep(1500); check(await waitFor(page, () => /bcdrill/.test(location.hash) && !!document.body.dataset.bc, 8000), tag('starting the Calculation block opens drill A with the due items (drill A is first in the block)')); }
         else failures.push(tag('no Calculation block on Today'));
         /* with nothing due: the lesson row first (once), then one new drill A session a day, in that order */
         await page.evaluate(() => { const t = __ct.addDays(__ct.localDate(), 5); for (const d of Object.values(__ct.S.deck)) if (d.kind === 'bc') d.due = t; delete __ct.S.deck['l-bcheck']; __ct.daily().bcNew = false; });
@@ -301,11 +300,11 @@ export async function calc({ url, browser }) {
         check(order === 'bc,bclesson,bcnew,thrlesson,thr,thrnew,bforce,calc,swaplesson,swap,swapnew,calcnew', tag('the Calculation block order (drill A first, His threats after its new row, then drill B): ' + order));
         await he('today lesson and new rows'); await scroll('today 2');
         if (full) await shot(page, `today-calc-block2-${sfx}`);
-        await (await page.$('[data-blk="calc"]')).click(); await sleep(1200);
+        await startBlock(page, 'calc'); await sleep(1200);
         check(await page.evaluate(() => location.hash === '#lesson-bcheck'), tag('starting the block opens the lesson first'));
         await page.evaluate(() => { __ct.S.deck['l-bcheck'] = { id: 'l-bcheck', kind: 'lesson', lesson: 'bcheck', due: __ct.addDays(__ct.localDate(), 3), step: 1, reps: 1, lapses: 0 }; });
         await go(page, 'train', 600); await go(page, 'today', 1800);
-        await (await page.$('[data-blk="calc"]')).click(); await sleep(1500);
+        await startBlock(page, 'calc'); await sleep(1500);
         check(await waitFor(page, () => /bcdrill-new/.test(location.hash) && !!document.body.dataset.bc, 8000), tag('then it opens a new drill A session'));
         check(await page.evaluate(() => !!__ct.daily().bcNew), tag('the new session is counted for today'));
         await go(page, 'train', 600); await go(page, 'today', 1800);
@@ -318,7 +317,7 @@ export async function calc({ url, browser }) {
         check(!!bfe && bfe.n === 5 && bfe.planned > 0, tag('drill B is planned: ' + JSON.stringify(bfe && { n: bfe.n, planned: bfe.planned })));
         if (full) check(/Forcing moves first: \d/.test(await text(page)), tag('the Calculation block lists "Forcing moves first"'));
         await he('today drill B row');
-        await (await page.$('[data-blk="calc"]')).click(); await sleep(1500);
+        await startBlock(page, 'calc'); await sleep(1500);
         check(await waitFor(page, () => /^#bforce-\d/.test(location.hash) && !!document.querySelector('#bdone'), 30000), tag('starting the block opens drill B'));
         check(/^1 \/ [2-5]$/.test(await page.evaluate(() => document.querySelector('.topbar .cnt')?.textContent || '')), tag('drill B from the plan is a session of several puzzles'));
         await page.click('#bdone'); await sleep(600);

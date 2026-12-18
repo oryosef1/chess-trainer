@@ -236,7 +236,6 @@ body.bsz-a .board{width:min(100%,560px,calc(100svh - var(--top-h) - var(--bar-h)
   body.session main:has(> .boardwrap) .topbar .bsz{display:none}
 }
 /* (a very wide screen: desktop mode at the end of this file scales the text with --desk-scale) */
-}
 /* Hebrew: text right to left; the board, moves and evaluation stay left to right */
 html.rtl main,html.rtl .tabs{direction:rtl}
 html.rtl .boardwrap,html.rtl .setprev,html.rtl .moves,html.rtl .linemoves,html.rtl .evalrow,html.rtl #lines,html.rtl .nav{direction:ltr}
@@ -396,6 +395,35 @@ body.norep .tabs{grid-template-columns:repeat(4,1fr)}body.norep .tabs .tab-op{di
 .plan .tag{text-align:end}
 .plan .brk{font-size:calc(12px*var(--desk-scale,1));color:var(--soft);text-align:center;padding:5px 14px;border-top:var(--line-w) dashed var(--line)}
 .plancard .hrs{margin:2px 0 10px;gap:6px}.plancard .hrs button{min-height:44px;padding:0 12px;font-size:calc(14px*var(--desk-scale,1))}
+/* Today as a plan (docs/specs/2026-12-19-today-plan.md): the hours in the header, each block one line that opens on a tap */
+.phr{display:flex;align-items:center;gap:8px}
+.hrswrap{position:relative}
+.hrsbtn{display:flex;align-items:center;gap:6px;width:auto;min-height:44px;padding:0 14px;border-radius:var(--r-chip,99px);background:var(--surface);color:var(--ink);font-weight:600;font-size:calc(15px*var(--desk-scale,1));white-space:nowrap}
+.hrsbtn .caret{font-size:calc(11px*var(--desk-scale,1));color:var(--soft)}
+.hrsmenu{position:absolute;inset-inline-end:0;top:calc(100% + 6px);z-index:20;flex-direction:column;align-items:stretch;gap:4px;margin:0;padding:6px;min-width:136px;background:var(--surface);border-radius:var(--r);box-shadow:0 8px 30px var(--shadow)}
+.hrsmenu:not([hidden]){display:flex}
+.hrsmenu button{width:100%;text-align:start}
+.list.plan > .pblock > .item{border-radius:0}
+.list.plan > .pblock + .pblock,.list.plan > .pblock + .item,.list.plan > .item + .pblock{border-top:var(--line-w) solid var(--line)}
+.pblock.now{box-shadow:none}
+.list.plan > .pblock.now > .pbh,.list.plan > .pblock.now > .pbb{box-shadow:inset 3px 0 0 var(--acc)}
+html.rtl .list.plan > .pblock.now > .pbh,html.rtl .list.plan > .pblock.now > .pbb{box-shadow:inset -3px 0 0 var(--acc)}
+.list.plan > .pblock > .pbb{background:var(--surface)}
+.list.plan .pbh::after{transform:rotate(45deg);margin:-4px 2px 0 4px}
+.list.plan .pbh[aria-expanded=true]::after{transform:rotate(-135deg);margin-top:4px}
+.pbb{display:flex;flex-direction:column;gap:8px;padding:0 14px 14px 48px}
+.pbb[hidden]{display:none}
+html.rtl .pbb{padding:0 48px 14px 14px}
+.pbb .sub{display:flex;flex-direction:column;gap:5px;font-size:calc(14px*var(--desk-scale,1));line-height:1.35;color:var(--soft)}
+.pbb .sub .urg{color:var(--ink);font-weight:600}.pbb .sub .mustc{color:var(--ink)}
+.pbb .prog{display:flex;flex-wrap:wrap;gap:0 12px;font-size:calc(13px*var(--desk-scale,1));color:var(--soft)}.pbb .prog .over{color:var(--acc-text);font-weight:600}
+.pbb .pgo{align-self:flex-start;width:auto;min-width:150px;min-height:44px}
+.plan .pnote{display:flex;flex-direction:column;font-size:calc(13px*var(--desk-scale,1));line-height:1.35;color:var(--soft)}
+.plan .pnote span:first-child{color:var(--acc-text);font-weight:600}
+.hero.next .brk{margin:0 0 10px;padding:0;border:0;text-align:start;font-size:calc(14px*var(--desk-scale,1));color:var(--soft)}
+.topbar .tt small.plancap{font-size:calc(12px*var(--desk-scale,1));line-height:1.15;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:var(--acc-text)}
+.topbar .tt:has(.plancap) small.wrap2{-webkit-line-clamp:1}
+html body .topbar .tt:has(.plancap) > b{line-height:1.1}html body .topbar .tt:has(.plancap) > small{line-height:1.1}
 .plancard .lighter{margin:10px 2px 2px}
 .plan-bar{margin:0 0 12px;height:6px}
 .wkline .wks{display:flex;flex-wrap:wrap;gap:0 12px}

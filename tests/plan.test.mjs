@@ -29,7 +29,8 @@ test('1. full queues: 5 hours sums to 300 +- 15, 6 hours to 360 +- 15', () => {
   for (const [h, want] of [[5, 300], [6, 360], [4, 240], [3, 180]]) {
     const p = plan({ hours: h, queues: full() });
     assert.ok(Math.abs(sum(p) - want) <= 15, `${h} h gave ${sum(p)}`);
-    for (const b of p.blocks) if (b.minutes) assert.ok(b.minutes >= 15, `${b.id} has ${b.minutes}`);
+    // a block that gets time gets 15 minutes or more; the one exception is the Openings floor (10, docs/specs/2026-12-19-today-plan.md D3)
+    for (const b of p.blocks) if (b.minutes) assert.ok(b.minutes >= 15 || (b.id === 'openings' && b.minutes >= 10), `${b.id} has ${b.minutes}`);
     assert.equal(p.light, false);
   }
   const p5 = plan({ hours: 5, queues: full() });
@@ -37,11 +38,14 @@ test('1. full queues: 5 hours sums to 300 +- 15, 6 hours to 360 +- 15', () => {
   for (const b of p5.blocks) assert.ok(b.minutes <= (b.id === 'tactics' ? 90 : b.id === 'play' ? 90 : b.max + 0), `${b.id} ${b.minutes}`);
 });
 
-test('1b. the order of the blocks: earlier blocks are funded first', () => {
+test('1b. the order of the blocks: earlier blocks are funded first (calc, tactics, games, endgames, lesson, openings, play)', () => {
+  assert.deepEqual(BLOCKS.map(b => b.id), ['calc', 'tactics', 'games', 'endgames', 'lesson', 'openings', 'play']);
   const p = plan({ hours: 1, queues: full() });
-  assert.equal(by(p, 'openings').minutes, 45);
-  assert.equal(by(p, 'calc').minutes, 15);
+  assert.equal(by(p, 'calc').minutes, 60);
   assert.equal(by(p, 'tactics').minutes, 0);
+  assert.equal(by(p, 'openings').minutes, 0, 'no floor under 2 hours');
+  const p2 = plan({ hours: 2, queues: full() });
+  assert.equal(by(p2, 'calc').minutes, 60); assert.equal(by(p2, 'tactics').minutes, 50); assert.equal(by(p2, 'openings').minutes, 10, 'the Openings floor at 2 hours');
 });
 
 test('2. small queues: spare time goes to Tactics, Calculation, Play in that order, then the lighter note', () => {

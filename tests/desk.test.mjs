@@ -64,3 +64,11 @@ test('no literal px font size written by js/*.js (style attributes, .style.fontS
   for (const f of jsFiles()) readFileSync(f, 'utf8').split('\n').forEach((l, i) => { if (JS_PX.test(l)) found.push(`${f.split('/').pop()}:${i + 1}`); });
   assert.deepEqual(found, []);
 });
+
+test('every stylesheet has its braces balanced (a stray } drops the rule after it)', () => {
+  for (const f of cssFiles()) {
+    const css = readFileSync(f, 'utf8').replace(/\/\*[^]*?\*\//g, ''); let d = 0, min = 0;
+    for (const ch of css) { if (ch === '{') d++; else if (ch === '}') { d--; min = Math.min(min, d); } }
+    assert.deepEqual([d, min], [0, 0], f.split('/').pop());
+  }
+});

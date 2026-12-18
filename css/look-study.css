@@ -165,8 +165,9 @@ html[data-look=study] .hero.next .nxmin{font-size:calc(13px*var(--desk-scale,1))
 html[data-look=study] .segs i{height:4px}
 html[data-look=study] .plancard .hrs{gap:6px}
 html[data-look=study] .list.plan{background:transparent;border:0;border-block:var(--line-w) solid var(--line);border-radius:0;overflow:visible}
-html[data-look=study] .list.plan > .item{background:transparent;padding:8px 6px;border-radius:0}
-html[data-look=study] .list.plan > .item.now{background:var(--acc-hi);border-radius:4px;box-shadow:none}
+html[data-look=study] .list.plan > .item,html[data-look=study] .list.plan > .pblock > .item{background:transparent;padding:8px 6px;border-radius:0}
+html[data-look=study] .list.plan > .item.now,html[data-look=study] .list.plan > .pblock.now > .item{background:var(--acc-hi);border-radius:4px;box-shadow:none}
+html[data-look=study] .pbb{padding-inline:36px 6px}
 html.rtl[data-look=study] .list.plan > .item.now{box-shadow:none}
 html[data-look=study] .list.plan > .item.now + .item,html[data-look=study] .list.plan > .item.now + .brk{border-top-color:transparent}
 html[data-look=study] .plan .pt > b{font-size:calc(15px*var(--desk-scale,1));font-weight:600}
@@ -293,3 +294,6 @@ html[data-look=study] .roast .rfix{background:var(--acc);color:var(--acc-ink);bo
   --rc-ok:var(--ar-good);--rc-bad:var(--ar-bad);--rc-info:var(--ar-info);--rc-warn:var(--ar-warn);--rc-op:0.92;
   --mk-promo:#ffffff;--mk-promo-op:0.92;--mk-promo-line:#a7b1bc;--mk-hover:#ffd60a;--mk-ghost:drop-shadow(0 4px 6px #00000040);--mk-badge:drop-shadow(0 1px 1px #00000059);--mk-lb-op:0.4;
 }
+/* Today's blocks (docs/specs/2026-12-19-today-plan.md): the block, not its rows, carries the look's mark for the next one */
+html[data-look=study] .list.plan > .pblock.now > .pbh,html[data-look=study] .list.plan > .pblock.now > .pbb{box-shadow:none}
+html[data-look=study] .list.plan > .pblock > .pbb{background:transparent}

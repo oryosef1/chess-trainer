@@ -129,7 +129,8 @@ test('"Show the coach": on by default, kept in the prefs, a switch in Settings w
   assert.match(app, /sw\('coach', 'Show the coach', "The knight beside the coach's words and on end screens"\)/);
   assert.match(app, /b\.dataset\.coach = PREF\.coach === false \? 'off' : 'on'/);
   const he = read('js/i18n-he-looks.js');
-  assert.match(he, /"Show the coach": "[֐-׿ ]+"/); assert.match(he, /"The knight beside the coach's words and on end screens": "[֐-׿ ]+"/);
+  // (keyed as js/i18n.js looks it up: a piece name is masked, "knight" is ⟦0⟧; the literal key never matched, e2e/cards found English left in Settings)
+  assert.match(he, /"Show the coach": "[֐-׿ ]+"/); assert.match(he, /"The ⟦0⟧ beside the coach's words and on end screens": "ה⟦0⟧ [֐-׿ ]+"/);
 });
 
 test('the effects (js/motion.js): each one is off without motion, keyed once, short, and drawn by CSS from its age', async () => {
