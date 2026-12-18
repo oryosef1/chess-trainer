@@ -212,7 +212,7 @@ export const HE_BINI = {
   "Take space and shut the ⟦0⟧ bishop's view of the centre. White is better.": "תיקח מרחב ותסגור את הראייה של הרץ ב־⟦0⟧ אל המרכז. ללבן עדיפות.",
   "Black's ⟦0⟧ jumped to ⟦1⟧. What is simplest?": "ה⟦0⟧ של השחור קפץ ל־⟦1⟧. מה הכי פשוט?",
   "Right. After ...⟦0⟧ Black's ⟦1⟧ ⟦2⟧ is weak and you get the centre.": "נכון. אחרי ...⟦0⟧ ה⟦2⟧ של השחור ב־⟦1⟧ חלש ואתה מקבל את המרכז.",
-  "After ...⟦0⟧ Black gets active play on the queenside. About equal.": "אחרי ...⟦0⟧ השחור מקבל משחק פעיל באגף המלכה. שקול בערך.",
+  "After ...⟦0⟧ Black gets active play on the queenside. About equal.": "אחרי ...⟦0⟧ השחור מקבל משחק פעיל באגף המלכה. שקולה.",
   "After ...⟦0⟧ Black has won your ⟦1⟧.": "אחרי ...⟦0⟧ השחור לקח את ה⟦1⟧ שלך.",
   "Big centre with ⟦0⟧ and ⟦1⟧, then ⟦2⟧ to gain space. Develop with ⟦3⟧ or ⟦4⟧ later, ⟦5⟧, and play on the kingside or with ⟦6⟧ against ⟦7⟧.": "מרכז גדול עם ⟦0⟧ ו־⟦1⟧, ואז ⟦2⟧ כדי להרוויח מרחב. תפתח עם ⟦3⟧ או ⟦4⟧ בהמשך, ⟦5⟧, ותשחק באגף המלך או עם ⟦6⟧ נגד ⟦7⟧.",
   "Why did you play ⟦0⟧ at once?": "למה שיחקת ⟦0⟧ מיד?",

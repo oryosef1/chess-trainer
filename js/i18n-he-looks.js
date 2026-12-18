@@ -3,7 +3,7 @@
 export const HE_LOOKS = {
   "Look": "מראה",
   "Colours": "צבעים",
-  "The look's own": "של המראה",
+  "The look's own": "לפי המראה",
   "Pick your look": "בחר את המראה שלך",
   "You can change it any time in Settings.": "אפשר לשנות בכל רגע בהגדרות.",
   "Keep Club Night": "להישאר עם Club Night",

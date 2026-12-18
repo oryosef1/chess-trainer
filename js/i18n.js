@@ -23,7 +23,7 @@ const DICT = {
   'Boss of the day': 'הבוס של היום', 'Rated games': 'משחקים מדורגים', 'Find his reply': 'מצא את התשובה שלו',
   'Win the won position': 'נצח את העמדה המנצחת', 'Puzzle Rush': 'מרוץ חידות', 'Board vision': 'ראיית לוח', 'Blindfold': 'שחמט עיוור',
   'Mixed puzzles': 'חידות מעורבות', 'One pattern': 'דפוס אחד', 'Puzzles you missed': 'חידות שפספסת', 'Long lines': 'וריאנטים ארוכים',
-  'Master games': 'משחקי אמנים', 'Game review': 'סקירת משחק', 'Analysis board': 'לוח ניתוח', 'Play the engine': 'שחק נגד המנוע',
+  'Master games': 'משחקי מאסטרים', 'Game review': 'סקירת משחק', 'Analysis board': 'לוח ניתוח', 'Play the engine': 'שחק נגד המנוע',
   'Weekly report': 'דוח שבועי', 'Villains': 'נבלים', 'Villains to watch': 'נבלים שצריך לשים לב אליהם', 'All villains': 'כל הנבלים',
   'Ratings': 'דירוגים', 'puzzles': 'חידות', 'calculation': 'חישוב', 'level': 'רמה', 'This week': 'השבוע',
   'The tree': 'העץ', 'Your games': 'המשחקים שלך', 'The plan from here': 'התוכנית מכאן', 'Not learned yet': 'עוד לא נלמד', 'Auto': 'אוטומטי', 'Board: auto size': 'לוח: גודל אוטומטי', 'Board: large': 'לוח: גדול', 'Board: medium': 'לוח: בינוני', 'Board: small': 'לוח: קטן', 'Natural moves that are wrong': 'מסעים טבעיים ושגויים',
@@ -46,7 +46,7 @@ const SKIP = '.board, .moves, .linemoves, #seq, #pmoves, #lm, svg, textarea, inp
 let lang = 'en', sample = null, cache = {}, queue = new Map(), timer = null, busy = false;
 const orig = new WeakMap();
 const touched = new Set();
-const setv = (node, v) => { v = isolateMoves(isolateSigns(v)); touched.add(node); if (touched.size > 4000) for (const n of touched) if (!n.isConnected) touched.delete(n); if (node.nodeValue !== v) node.nodeValue = v; };
+const setv = (node, v) => { v = punctIn(isolateMoves(isolateSigns(v))); touched.add(node); if (touched.size > 4000) for (const n of touched) if (!n.isConnected) touched.delete(n); if (node.nodeValue !== v) node.nodeValue = v; };
 const KEY = 'trHE1';
 try { cache = JSON.parse(localStorage.getItem(KEY) || '{}'); } catch (e) { cache = {}; }
 const save = () => { try { const ks = Object.keys(cache); if (ks.length > 8000) for (const k of ks.slice(0, ks.length - 8000)) delete cache[k]; localStorage.setItem(KEY, JSON.stringify(cache)); } catch (e) { /* storage full or blocked */ } };
@@ -106,8 +106,10 @@ export const queenFix = (t, keep) => {
   }
   return t;
 };
+// A full stop, colon, "!" or "?" right after an isolate ("...נגד Mirnuiy.") goes inside it: left outside, right-to-left text puts it at the far side of the name ("Mirnuiy" with the dot in front).
+export const punctIn = v => v.replace(/\u2069([.:!?]+)(?=\s|$|[\u0590-\u05ff])/g, '$1\u2069');
 // a "?" or "!" right after a move is the move's own mark ("9...Qd5?"): it goes inside the isolate, or right-to-left text puts it on the wrong side
-const fill = (t, keep, show) => queenFix(t, keep).replace(/(\.\.\.|…)?⟦(\d+)⟧([?!]{1,2})?/g, (_, d = '', i, mark = '') => { const k = keep[+i]; if (k == null) return d + mark; const mv = /[A-Za-z]/.test(k) && !PIECE_HE[k] && !heDate(k); return (DOTS.test(k) ? '' : d) + show(mv ? k + mark : k) + (mv ? '' : mark); });
+const fill = (t, keep, show) => punctIn(queenFix(t, keep).replace(/(\.\.\.|…)?⟦(\d+)⟧([?!]{1,2})?/g, (_, d = '', i, mark = '') => { const k = keep[+i]; if (k == null) return d + mark; const mv = /[A-Za-z]/.test(k) && !PIECE_HE[k] && !heDate(k); return (DOTS.test(k) ? '' : d) + show(mv ? k + mark : k) + (mv ? '' : mark); }));
 // the Hebrew string with its moves, squares, pieces, names and dates put back (moves isolated left-to-right, pieces and dates in Hebrew)
 export const unmaskHe = (t, keep) => fill(t, keep, heOf);
 const unmask = (t, keep) => fill(t, keep, lang === 'he' ? heOf : k => k);
@@ -164,15 +166,29 @@ async function flush() {
   busy = false;
   if (queue.size) setTimeout(flush, 100);
 }
+// A comma or full stop that follows a name (<bdi>Mirnuiy</bdi>, 15 בדצמ׳) is moved into the name's isolate: outside it, right-to-left text puts it on the far side of the name.
+function hug(node) {
+  const m = /^([.,:;]+)([\s\S]*)$/.exec(node.nodeValue); if (!m) return;
+  const p = node.previousSibling; if (!p || p.nodeType !== 1) return;
+  const t = p.tagName === 'BDI' ? p : (p.lastElementChild && p.lastElementChild.tagName === 'BDI' && !p.lastElementChild.nextSibling ? p.lastElementChild : null);
+  if (!t || !t.lastChild || t.lastChild.nodeType !== 3 || /[֐-׿]/.test(t.textContent)) return;
+  t.lastChild.nodeValue += m[1]; node.nodeValue = m[2];
+}
 function walk(root) {
   if (lang !== 'he' || !root) return;
-  if (root.nodeType === 3) return apply(root);
+  if (root.nodeType === 3) { if (root.parentElement) hug(root); return apply(root); }
   const w = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
   const nodes = []; while (w.nextNode()) nodes.push(w.currentNode);
-  for (const n of nodes) apply(n);
+  for (const n of nodes) { if (n.parentElement) hug(n); apply(n); }
 }
 // does this English text have a static Hebrew form? (the word list, or the sentence with its moves, numbers, names and dates masked)
 export const hasHebrew = str => { const s = str.trim(); if (!s || !latin(s)) return true; if (DICT[s]) return true; const { t } = mask(s); if (!/[A-Za-z]{2}/.test(t)) return true; if (HE[t]) return true; const lead = t.match(/^[:.,;·]\s+(\S[\s\S]*)$/); return !!(lead && HE[lead[1]]); };
+// hours as Hebrew says them: שעה, שעה וחצי, שעתיים, שעתיים וחצי, 3 שעות (the plural helper for the Today hours: never "2 שעות" or "1 שעות")
+export const heHours = h => h === 0.5 ? 'חצי שעה' : h === 1 ? 'שעה' : h === 1.5 ? 'שעה וחצי' : h === 2 ? 'שעתיים' : h === 2.5 ? 'שעתיים וחצי' : `${h} שעות`;
+// the names of the looks and board sets, in Hebrew (they are proper names, so the dictionary does not touch them)
+const SET_HE = { club: 'ליל מועדון', arcade: 'ארקייד', study: 'חדר עיון', classic: 'קלאסי', neon: 'ניאון', marble: 'שיש', lava: 'לבה', metal: 'זהב וכסף', ice: 'קרח', glass: 'זכוכית', candy: 'ממתקים', pixel: 'פיקסלים',
+  gameboy: 'גיים בוי', blueprint: 'שרטוט', chalk: 'לוח גיר', comic: 'קומיקס', bauhaus: 'באוהאוס', jade: 'ירקן ואלמוג', steam: 'סטימפאנק', space: 'חלל', ink: 'דיו', cyber: 'סייבר', spooky: 'ליל כל הקדושים', ocean: 'אוקיינוס' };
+export const setName = (id, en) => lang === 'he' && SET_HE[id] ? SET_HE[id] : en;
 export const getLang = () => lang;
 // One string in the current language, for text the page walk does not reach (an aria-label): the word list, else the dictionary by its key.
 export function trNow(s) { if (lang !== 'he') return s; if (DICT[s]) return DICT[s]; const { t, keep } = mask(s); return HE[t] ? unmaskHe(HE[t], keep) : s; }

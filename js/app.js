@@ -42,7 +42,7 @@ window.__appStarted = true;
 // step-by-step lessons go right after the Fundamentals, so they come up early
 { const at = LESSONS.findIndex(L => L.track !== 'Fundamentals'); LESSONS.splice(at < 0 ? LESSONS.length : at, 0, ...COURSES.map(c => ({ ...c, kind: 'course', idea: [c.intro] })), { id: 'bcheck', track: T.lessonTrack, name: T.lesson, kind: 'course', idea: [T.lessonIdea], steps: [], practice: 'bcdrill', build: true }, { id: 'histhreats', track: TT.lessonTrack, name: TT.lesson, kind: 'course', idea: [TT.lessonIdea], steps: [], practice: 'thrdrill', build: true, calc: true }, { id: 'swap', track: ST.lessonTrack, name: ST.lesson, kind: 'course', idea: [ST.idea1a], steps: [], practice: 'swapdrill', build: true, calc: true }, { id: 'finish', track: CT.lessonTrack, name: CT.lesson, kind: 'course', idea: [CT.idea1a], steps: [], practice: 'pundrill', build: true, calc: true, concept: 'simplify' }); }
 import { migratePrefs, needsPicker, LOOKS, LOOK_IDS, fontHref, bootBg, logLook, resolveSet, classicBoard, LOOK_SET, SKINS, skinOf, skinFontHref } from './looks.js';
-import { initI18n, setLang, getLang, setNames, trNow } from './i18n.js';
+import { initI18n, setLang, getLang, setNames, trNow, heHours, setName } from './i18n.js';
 import * as motion from './motion.js';
 import * as PICS from './pics.js';
 import { rankOf, rankAt, nextRankLevel, RANK_IDS, rankImg } from './rank.js';
@@ -324,9 +324,10 @@ function signInScreen(msg = '') {
 }
 // bring over the progress saved in the Claude version (Me, Save backup file there)
 function backupPicker(el, after) {
-  el.innerHTML = `<input type="file" id="bkf" accept=".json,application/json"><p class="msg" id="bkm"></p>`;
+  // (the browser's own "Choose File / No file chosen" is English whatever the app's language: a styled button and the chosen file's name instead)
+  el.innerHTML = `<label class="btnlink" for="bkf"><span>Choose backup file</span></label><input type="file" id="bkf" accept=".json,application/json" style="position:absolute;width:1px;height:1px;opacity:0"><p class="soft" id="bkname" data-notr></p><p class="msg" id="bkm"></p>`;
   $('#bkf').onchange = async () => {
-    const f = $('#bkf').files[0]; if (!f) return;
+    const f = $('#bkf').files[0]; if (!f) return; $('#bkname').textContent = f.name;
     let data; try { data = JSON.parse(await f.text()); } catch (e) { $('#bkm').className = 'msg bad'; $('#bkm').textContent = "That file isn't a backup from Chess trainer."; return; }
     if (!data.meta) { $('#bkm').className = 'msg bad'; $('#bkm').textContent = "That file isn't a backup from Chess trainer."; return; }
     $('#bkf').disabled = true; $('#bkm').className = 'msg';
@@ -1321,7 +1322,7 @@ function vToday() {
       why: hasMust ? 'A weak spot from your recent games comes first.' : b.id === 'games' && unrev ? (unrevLoss ? 'Review your last loss first, while you remember it.' : 'Review your last game first, while you remember it.') : n('skill') ? KT.weekWhy : I.why };
   });
   const extra = [];
-  if (boss) extra.push({ href: '#boss', short: 'Boss of the day', g: 'mine', sHtml: `You once had this won against <span data-notr>${nm(boss.g.opp)}.</span> <span>Win it now.</span>`, s: 'You once had this won against someone. Win it now.', tagMin: 10, done: !!dl.bossDone });
+  if (boss) extra.push({ href: '#boss', short: 'Boss of the day', g: 'mine', sHtml: `You once had this won against <span data-notr><bdi>${esc(boss.g.opp)}.</bdi></span> <span>Win it now.</span>`, s: 'You once had this won against someone. Win it now.', tagMin: 10, done: !!dl.bossDone });
   // after a loss: an hour's break before the next rated game (your games right after a loss go badly)
   // the game rules (review your last game before the next, stop after 2 losses, an hour's break after a loss) are a choice per profile
   const RULES = gameRules();
@@ -1365,9 +1366,9 @@ function vToday() {
   // the break, once: after a block ends (the last block worked on today is done) and before the next one is started
   const lastB = dl.lastBlk && blockRows.find(r => r.blk === dl.lastBlk);
   const brk = !!(next && next.blk && lastB && lastB.done && lastB !== next && next.secs < 30);
-  const hrsLabel = h => (h === 0.5 ? '30 min' : getLang() === 'he' ? `${h} ש׳` : `${h} h`);   // ("5 h" has one Latin letter: the dictionary would leave it)
+  const hrsLabel = h => (getLang() === 'he' ? heHours(h) : h === 0.5 ? '30 min' : `${h} h`);   // ("5 h" has one Latin letter: the dictionary would leave it)
   const hoursHtml = `<div class="hrswrap"><button type="button" class="hrsbtn" id="hrsbtn" aria-haspopup="true" aria-expanded="false" aria-controls="hrs" aria-label="Training today"><span>${hrsLabel(hours)}</span><span class="caret" aria-hidden="true">▾</span></button>
-    <div class="chips hrs hrsmenu" id="hrs" role="group" aria-label="Training today" hidden>${PL.HOURS.map(h => `<button type="button" data-v="${h}" class="${h === hours ? 'on' : ''}" aria-pressed="${h === hours}">${h === 0.5 ? '30 min' : h === 1 ? '1 hour' : h + ' hours'}</button>`).join('')}</div></div>`;
+    <div class="chips hrs hrsmenu" id="hrs" role="group" aria-label="Training today" hidden>${PL.HOURS.map(h => `<button type="button" data-v="${h}" class="${h === hours ? 'on' : ''}" aria-pressed="${h === hours}">${getLang() === 'he' ? heHours(h) : h === 0.5 ? '30 min' : h === 1 ? '1 hour' : h + ' hours'}</button>`).join('')}</div></div>`;
   view.innerHTML = `${pageHead('Today', `<div class="phr">${hoursHtml}${levelChip()}</div>`)}${syncPill()}${fpTodayHtml()}
   ${RULES && lossRun >= 2 ? '<p class="banner stop">Two losses today. No more rated games: train instead.</p>' : breakUntil ? `<p class="banner stop">Break after your loss: next rated game after ${hhmm(breakUntil)}.</p>` : ''}
   ${!S.meta.movedIn && !S.meta.noMove && !((S.meta.xp || {}).total) && !S.imported.size ? `<section class="hero" style="--c:var(--acc)"><h2>Bring over your progress</h2><p>From the Claude version: there, go to Me and tap Save backup file. Then choose that file here.</p><div id="bkin3"></div><button type="button" class="ghost" id="nomove" style="margin-top:4px">I'm new: start fresh</button></section>` : ''}
@@ -1821,7 +1822,7 @@ function vGame(rid, plyArg, { preview = false } = {}) {
     const lk = $('#rv-lback'); if (lk) lk.hidden = !lineOn;
     const more = $('#rv-panel .rvmore'); if (more) more.hidden = lineOn;
     for (const k of ['first', 'prev', 'nextm', 'last']) { const b = $('#' + k); if (b) b.disabled = !!retry; }
-    const fc = $('#rv-filter'); if (fc) { fc.hidden = !filt; if (filt) { const k = filt.plies.indexOf(cur - 1); fc.innerHTML = `<span>${esc(LABEL_EN[filt.label])}</span> <span>${k >= 0 ? esc(RT.of(k + 1, filt.plies.length)) : ''}</span> <span aria-hidden="true">×</span>`; } }
+    const fc = $('#rv-filter'); if (fc) { fc.hidden = !filt; if (filt) { const k = filt.plies.indexOf(cur - 1); fc.innerHTML = `${getLang() === 'he' ? '<span>מסנן:</span> ' : ''}<span>${esc(LABEL_EN[filt.label])}</span> <span>${k >= 0 ? esc(RT.of(k + 1, filt.plies.length)) : ''}</span> <span aria-hidden="true">×</span>`; } }
   }
   // a key-moment ply counts as read only when its coach has stayed on a settled position for 1.5 s: no drag, no quick taps or held keys
   function markSeen() {
@@ -7305,7 +7306,7 @@ function anaBoard(root, { start, startLast = null, color = 'w', back = 'train', 
       <h3 style="margin:12px 0 6px;font-size:calc(15px*var(--desk-scale,1));color:var(--soft)">Engine's best move <button type="button" class="ghost" id="morel" style="min-height:32px;padding:0 10px;font-size:calc(13px*var(--desk-scale,1))">Show 3</button></h3><div class="list" id="lines"></div>
       <div id="pos" style="margin-top:12px"></div>
     </section>
-    <div class="actions"><button type="button" class="alt" id="aprev" aria-label="Back">◀</button><button type="button" class="alt" id="anext" aria-label="Forward">▶</button><button type="button" class="alt" id="aflip">Flip</button><button type="button" class="alt" id="apos">Position</button></div>`;
+    <div class="actions"><button type="button" class="alt" id="aprev" aria-label="Back">◀</button><button type="button" class="alt" id="anext" aria-label="Forward">▶</button><button type="button" class="alt" id="aflip">Flip</button><button type="button" class="alt" id="apos">Set up position</button></div>`;
   setBd(new Board($('#b'), { fen: start, orientation: orient, onMove: uci => moved(uci), noFlip: true }));
   const evSide = () => { const e = $('.evalbar'); if (e) e.classList.toggle('bdown', orient === 'b'); }; evSide(); // White's part on White's side of the board
   bd.enable(null);
@@ -8164,7 +8165,9 @@ function gameLessonSession(L, list, i, right) {
   let tries = 0, done = false;
   view.innerHTML = `${topbar(L.name, { sub: x.src === 'master' ? 'From a master game:' : ownGames() ? 'From your own games' : 'From a real game', subName: x.src === 'master' ? x.title : '', cnt: `${i + 1} / ${list.length}`, pct: i / list.length * 100, close: 'lesson-' + L.id })}
     <div class="boardwrap"><div class="board" id="b"></div></div>
-    <section class="panel"><p class="prompt">${x.src === 'master' ? `<span data-notr>${esc(x.title)}</span>` : ownGames() ? `Your game against <span data-notr>${nm(x.game.opp)}</span>` : 'A real game'}, move ${x.game ? x.game.moveNo : x.moveNo}. ${x.color === 'w' ? 'White' : 'Black'} to move: find the best move.</p>
+    <section class="panel"><p class="prompt">${getLang() === 'he'   // Hebrew order, the names in one isolate with their full stop: "מסע 11 במשחק Capablanca vs Euwe, 1938." (a name between commas and a colon turned the line inside out)
+      ? `<span>Move ${x.game ? x.game.moveNo : x.moveNo} in ${x.src === 'master' ? 'the game' : ownGames() ? 'your game against' : 'a real game'}</span>${x.src === 'master' ? ` <bdi data-notr>${esc(x.title)}.</bdi>` : ownGames() ? ` <bdi data-notr>${esc(x.game.opp)}.</bdi>` : '.'} <span>${x.color === 'w' ? 'White' : 'Black'} to move: find the best move.</span>`
+      : `${x.src === 'master' ? `<span data-notr>${esc(x.title)}</span>` : ownGames() ? `Your game against <span data-notr>${nm(x.game.opp)}</span>` : 'A real game'}, move ${x.game ? x.game.moveNo : x.moveNo}. ${x.color === 'w' ? 'White' : 'Black'} to move: find the best move.`}</p>
     <p class="msg" id="msg"></p><div id="why" class="explain"></div><div class="row" id="act"></div></section>`;
   board = new Board($('#b'), { fen: x.fen, orientation: x.color, onMove: uci => attempt(uci) });
   if (x.last) board.lastMove(x.last);
@@ -8903,7 +8906,7 @@ function vNoRep() {
 
 /* ---- settings ---- */
 // a look preview: the look's own tokens (data-look on the element) give its background, card, accent and heading font
-const lookOpt = id => `<button type="button" class="opt lookopt ${PREF.look === id ? 'on' : ''}" data-pick="${id}" aria-pressed="${PREF.look === id}"><span class="lp" data-look="${id}" data-notr aria-hidden="true"><i class="lp-card"></i><i class="lp-acc"></i><b class="lp-aa">Aa אב</b></span><span class="lp-nm"><b data-notr>${LOOKS[id].name}</b><small>${LOOKS[id].blurb}</small></span></button>`;
+const lookOpt = id => `<button type="button" class="opt lookopt ${PREF.look === id ? 'on' : ''}" data-pick="${id}" aria-pressed="${PREF.look === id}"><span class="lp" data-look="${id}" data-notr aria-hidden="true"><i class="lp-card"></i><i class="lp-acc"></i><b class="lp-aa">Aa אב</b></span><span class="lp-nm"><b data-notr>${setName(id, LOOKS[id].name)}</b><small>${LOOKS[id].blurb}</small></span></button>`;
 const loadPreviewFonts = () => { for (const id of LOOK_IDS) if (id !== PREF.look) lookFont(id, true); };
 // the one-time "Pick your look" sheet (Today, until lookAsked)
 function showLookPicker() {
@@ -8927,7 +8930,7 @@ function noteDevice() {
   S.meta.devices = S.meta.devices || {}; S.meta.devices[info.phone ? 'phone' : 'pc'] = info; saveMeta();
 }
 // Settings -> Sounds: which pack plays ("The look's own" follows the look), each with a play button; the Sounds switch under Comfort stays the master
-const soundsCard = () => `<section class="card" id="soundcard"><h2>Sounds</h2><div class="sndrows">${SOUND_CHOICES.map(v => { const on = (PREF.sounds || 'look') === v, nm = v === 'look' ? "The look's own" : LOOKS[v].name; return `<div class="sndrow"><button type="button" class="opt sndopt ${on ? 'on' : ''}" data-k="sounds" data-v="${v}" aria-pressed="${on}"><span ${v === 'look' ? '' : 'data-notr'}>${nm}</span></button><button type="button" class="sndplay" data-play="${v}" aria-label="Play ${nm}">▶</button></div>`; }).join('')}</div></section>`;
+const soundsCard = () => `<section class="card" id="soundcard"><h2>Sounds</h2><div class="sndrows">${SOUND_CHOICES.map(v => { const on = (PREF.sounds || 'look') === v, nm = v === 'look' ? "The look's own" : setName(v, LOOKS[v].name); return `<div class="sndrow"><button type="button" class="opt sndopt ${on ? 'on' : ''}" data-k="sounds" data-v="${v}" aria-pressed="${on}"><span ${v === 'look' ? '' : 'data-notr'}>${nm}</span></button><button type="button" class="sndplay" data-play="${v}" aria-label="Play ${nm}">▶</button></div>`; }).join('')}</div></section>`;
 const gameRules = () => S.meta.rules ?? (USER === OWNER);
 /* ---- Board and pieces: our own sets (img/sets/sets.json), the look's own first, Classic last (the old pieces on four board colours) ---- */
 const curSet = () => resolveSet(PREF.set, PREF.look, setList().map(s => s.id));
@@ -8939,7 +8942,7 @@ function classicTile() {
 const setArt = id => id === 'classic' ? classicTile() : `<img src="img/sets/${id}.webp" alt="" width="160" height="160" decoding="async">`;
 const setTile = (id, name, art, notr = true) => `<button type="button" class="opt settile ${PREF.set === id ? 'on' : ''}" data-set="${id}" aria-pressed="${PREF.set === id}"><span class="stimg" aria-hidden="true">${art}</span><span class="stnm"${notr ? ' data-notr' : ''}>${esc(name)}</span></button>`;
 const BOARD_COLOURS = [['green', 'Green'], ['brown', 'Wood'], ['blue', 'Blue'], ['grey', 'Stone']];
-const setTiles = () => setTile('look', "The look's own", setArt(LOOK_SET[PREF.look] || 'club'), false) + setList().map(s => setTile(s.id, s.name, setArt(s.id))).join('') + setTile('classic', 'Classic', classicTile(), false);
+const setTiles = () => setTile('look', "The look's own", setArt(LOOK_SET[PREF.look] || 'club'), false) + setList().map(s => setTile(s.id, setName(s.id, s.name), setArt(s.id))).join('') + setTile('classic', getLang() === 'he' ? 'קלאסי' : 'Classic', classicTile(), false);
 function setCard() {
   const on = classicBoard(PREF.board);
   return `<section class="card" id="setcard"><h2>Board and pieces</h2><div class="setgal">${setTiles()}</div>
@@ -8960,7 +8963,7 @@ function markMode() {
   const row = $('#modeopts'); if (!row) return;
   const sk = skinOf(PREF), cur = sk ? SKINS[sk].mode : PREF.mode;
   for (const o of row.querySelectorAll('.opt[data-k="mode"]')) { const on = o.dataset.v === cur; o.classList.toggle('on', on); o.setAttribute('aria-pressed', on); o.disabled = !!sk; }
-  const by = $('#modeby'); if (by) { by.hidden = !sk; by.querySelector('b').textContent = sk ? SKINS[sk].name : ''; }
+  const by = $('#modeby'); if (by) { by.hidden = !sk; by.querySelector('b').textContent = sk ? setName(sk, SKINS[sk].name) : ''; }
 }
 function vSettings() {
   const opt = (k, v, label, extra = '') => `<button type="button" class="opt ${PREF[k] === v ? 'on' : ''}" data-k="${k}" data-v="${v}" aria-pressed="${PREF[k] === v}">${extra}<span>${label}</span></button>`;

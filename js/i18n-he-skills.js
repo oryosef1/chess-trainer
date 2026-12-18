@@ -79,7 +79,7 @@ export const HE_SKILLS = {
     'הפער הוא בכמה טוב או גרוע יותר הצלחת בדו־קרבות האלה ממה שהדירוג שלך צפה, משחק אחרי משחק: ⟦0⟧ זו הרמה שלך.',
   // what trains each (the drills' own names the app did not have)
   'Everything you train': 'כל מה שאתה מתאמן עליו', 'Move cards': 'כרטיסי מסעים', 'New moves': 'מסעים חדשים', 'Surprises': 'הפתעות', 'Puzzles you missed': 'חידות שפספסת',
-  'Find his reply': 'מצא את התשובה שלו', 'Long lines': 'וריאנטים ארוכים', 'Positional play lessons': 'שיעורי משחק עמדתי', 'Pawn structure lessons': 'שיעורי מבנה רגלים', 'Master games': 'משחקי אמנים',
+  'Find his reply': 'מצא את התשובה שלו', 'Long lines': 'וריאנטים ארוכים', 'Positional play lessons': 'שיעורי משחק עמדתי', 'Pawn structure lessons': 'שיעורי מבנה רגלים', 'Master games': 'משחקי מאסטרים',
   'Your endgames': 'הסיומים שלך', 'Rook endings': 'סיומי צריחים', 'Hold the win': 'שמור על הניצחון', 'Boss of the day': 'הבוס של היום', 'Puzzle Rush': 'מרוץ חידות',
   'Puzzle rating': 'דירוג החידות', 'Is it safe? rating': 'הדירוג ב"האם זה בטוח?"', 'Calculation rating': 'דירוג החישוב', 'Punish his mistake rating': 'הדירוג ב"להעניש את הטעות שלו"',
   // how a thrown win went

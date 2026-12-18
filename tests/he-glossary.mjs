@@ -7,8 +7,7 @@ export const BANNED = [
   [/עמודה|עמודת|עמודות/, 'file is טור'],
   [/(?<![\u05d0-\u05ea])[הבלמו]?מהל(?:ך|כים)(?![\u05d0-\u05ea])/, 'move is מסע (not מהלך)'],
   [/(?<![\u05d0-\u05ea])ווריאנט/, 'variation is וריאנט (one vav)'],
-  [/(?<![\u05d0-\u05ea])אוכל (?:עם|את|ב|גם|אותו|אותה)/, 'capture is לוקח, not אוכל'],
-  [/אכילה/, 'capture is לקיחה'],
+  [/(?<![\u05d0-\u05ea])[והלבכמש]*(?:אכל|אכיל|אכול|אוכל|הכא)[\u05d0-\u05ea]*/, 'capture is לקיחה / לוקח: no inflection of the root א־כ־ל, and not הכאה'],
   [/מגול/, 'discovered is נגלית'],
   [/טעות חמורה|טעויות חמורות/, 'blunder is טעות גסה'],
   [/רפיד/, 'rapid is ראפיד'],
@@ -16,6 +15,11 @@ export const BANNED = [
   [/להמיר|המרה/, 'convert is לממש יתרון'],
   [/נגד־משחק/, 'counterplay is משחק נגדי'],
   [/(?:^|\s)הקש(?:\s|$)/, 'tap is לחץ'],
+  [/רוסט/, 'the weekly roast is סיכום שבועי'],
+  [/מאולץ/, 'forced is כפוי'],
+  [/מהספר|מספר הפתיחות|מסע הספר|נשאר בהכנה/, 'in book is בתיאוריה / מהתיאוריה (הכנה is Prep only)'],
+  [/אמנים/, 'master games are משחקי מאסטרים'],
+  [/לא מדויק(?! מ)/, 'the label is אי־דיוק'],
 ];
 // a number written as a digit next to a noun that must be plural / singular: "1 טעויות", "3 טעות", "2 שעה"
 const SING = '(?:טעות גסה|טעות|שעה|נקודה|משחק|פספוס|דקה|שיעור|יום|שבוע|מסע|עמדה|רגע|תרגיל|חידה|סיום|פתיחה|וריאנט)';

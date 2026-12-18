@@ -164,7 +164,7 @@ add('⟦0⟧ is not the best: he answers ⟦1⟧, and your chances fall from ⟦
 add('⟦0⟧ is not the best: he answers ⟦1⟧.', '⟦0⟧ זה לא הכי טוב: הוא עונה ⟦1⟧.');
 add('⟦0⟧ is an even trade after ⟦1⟧, but it leaves you winning.', '⟦0⟧ היא החלפה שווה אחרי ⟦1⟧, אבל היא משאירה אותך מנצח.');
 add('⟦0⟧ is an even trade after ⟦1⟧, but it leaves you clearly better.', '⟦0⟧ היא החלפה שווה אחרי ⟦1⟧, אבל היא משאירה אותך טוב יותר בבירור.');
-add('⟦0⟧ is an even trade after ⟦1⟧, but it leaves you a bit better.', '⟦0⟧ היא החלפה שווה אחרי ⟦1⟧, אבל היא משאירה אותך קצת טוב יותר.');
+add('⟦0⟧ is an even trade after ⟦1⟧, but it leaves you a bit better.', '⟦0⟧ היא החלפה שווה אחרי ⟦1⟧, אבל היא משאירה אותך עדיפה מעט.');
 add('⟦0⟧ is an even trade after ⟦1⟧, but it leaves you about equal.', '⟦0⟧ היא החלפה שווה אחרי ⟦1⟧, אבל היא משאירה אותך בשוויון בערך.');
 add('⟦0⟧ is an even trade after ⟦1⟧, but it leaves you a bit worse.', '⟦0⟧ היא החלפה שווה אחרי ⟦1⟧, אבל היא משאירה אותך קצת גרוע יותר.');
 add('⟦0⟧ is an even trade after ⟦1⟧, but it leaves you clearly worse.', '⟦0⟧ היא החלפה שווה אחרי ⟦1⟧, אבל היא משאירה אותך גרוע יותר בבירור.');

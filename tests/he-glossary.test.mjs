@@ -2,7 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { HE } from '../js/i18n-he.js';
-import { isolateMoves, unmaskHe, mask } from '../js/i18n.js';
+import { isolateMoves, unmaskHe, mask, punctIn, heHours } from '../js/i18n.js';
 import { BANNED, badPlural } from './he-glossary.mjs';
 
 test('no banned chess word is in any Hebrew string', () => {
@@ -52,4 +52,22 @@ test('the queen is feminine: the predicate after her takes its feminine form, th
   assert.equal(unmaskHe('ה⟦0⟧ שלך ב־⟦1⟧ כבר היה מותקף', ['queen', 'e4']), 'המלכה שלך ב־⁦e4⁩ כבר הייתה מותקפת');
   assert.equal(unmaskHe('ה⟦0⟧ מותקף.', ['rook']), 'הצריח מותקף.');
   assert.equal(unmaskHe('ה⟦0⟧ והפרש הוא שם', ['queen']), 'המלכה והפרש הוא שם');
+});
+
+test('the banned words are caught in every inflection (the regexes themselves)', () => {
+  const hit = w => BANNED.some(([re]) => re.test(w));
+  for (const w of ['אכילות', 'שלא אוכל כלום', 'אוכל לך את', 'אכול את התוקף', 'לאכול', 'הכאה', 'והאכילה', 'רוסט שבועי', 'מט מאולץ', 'מסע מהספר', 'מסע מספר הפתיחות', 'נשאר בהכנה', 'משחקי אמנים', 'לא מדויק']) assert.ok(hit(w), w);
+  for (const w of ['לוקח', 'לקיחות', 'סיכום שבועי', 'מט כפוי', 'מסע מהתיאוריה', 'משחקי מאסטרים', 'אי־דיוק', 'הכנה ליריב']) assert.ok(!hit(w), w);
+});
+
+test('hours: 1 is שעה, 2 is שעתיים, otherwise N שעות (the Today hours pill and menu)', () => {
+  assert.deepEqual([0.5, 1, 1.5, 2, 2.5, 3, 5, 8].map(heHours), ['חצי שעה', 'שעה', 'שעה וחצי', 'שעתיים', 'שעתיים וחצי', '3 שעות', '5 שעות', '8 שעות']);
+  assert.ok(![...Array(9).keys()].map(h => heHours(h + 1)).some(t => /(?:^|\s)[12] שעות/.test(t)));
+});
+
+test('a full stop, colon, ! or ? after a name or move goes inside its isolate; a comma stays outside', () => {
+  assert.equal(punctIn('נגד \u2066Mirnuiy\u2069. תור'), 'נגד \u2066Mirnuiy.\u2069 תור');
+  assert.equal(unmaskHe('נגד ⟦0⟧.', ['Mirnuiy']), 'נגד \u2066Mirnuiy.\u2069');
+  assert.equal(unmaskHe('שיחקת ⟦0⟧, ואז', ['Qf3']), 'שיחקת \u2066Qf3\u2069, ואז');
+  assert.equal(punctIn('\u2066Qf3\u2069.5'), '\u2066Qf3\u2069.5');
 });

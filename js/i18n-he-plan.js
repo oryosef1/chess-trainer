@@ -65,7 +65,7 @@ export const HE_PLAN = {
   'You walk into forks': 'אתה נופל למזלגות',
   'You walk into discovered attacks': 'אתה נופל להתקפות נגליות',
   'You walk into tactics': 'אתה נופל לטקטיקות',
-  'You let won games slip': 'אתה מפספס משחקים מנצחים',
+  'You let won games slip': 'אתה מפספס עמדות מנצחות',
   'You blunder when you move fast': 'אתה טועה כשאתה משחק מהר',
   'Time trouble costs you': 'מצוקת זמן עולה לך ביוקר',
   'Your results after ⟦0⟧': 'התוצאות שלך אחרי ⟦0⟧',

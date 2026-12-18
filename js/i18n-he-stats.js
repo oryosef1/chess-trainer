@@ -5,7 +5,7 @@ import { NAMES, FOCUS_TITLE, LV_NOTE, MUST_NOTE, focusNote } from './stats.js';
 
 // the one name of each idea, and what it is (the names the app already had keep their Hebrew)
 export const HE_NAMES = {
-  punish: ['טעויות שלו שלא הענשת', 'הוא טעה ואתה הנחת לזה לעבור'],
+  punish: ['טעויות היריב שלא ניצלת', 'הוא טעה ואתה הנחת לזה לעבור'],
   missed: ['ניצחונות שפספסת', 'אתה מפספס זכייה בחומר'],
   slip: ['משחקים מנצחים שחמקו', 'אתה מאבד עמדה מנצחת'],
   tactic: ['נפילה לטקטיקות', 'אתה נכנס למזלג, לשח או להתקפת מט'],
@@ -32,7 +32,7 @@ export const HE_STATS = {
   'Better this week': 'טוב יותר השבוע', 'Worse this week': 'גרוע יותר השבוע',
   // Me › Details and its pages
   'Details': 'פרטים', 'Weak spots': 'נקודות חולשה', 'Every weak spot, the mistakes you repeat, your clock': 'כל נקודות החולשה, הטעויות שאתה חוזר עליהן, השעון שלך',
-  'Blunders a game and the roast, week by week': 'טעויות גסות למשחק והרוסט, שבוע אחרי שבוע', 'Puzzles ⟦0⟧ · calculation ⟦1⟧': 'חידות ⟦0⟧ · חישוב ⟦1⟧',
+  'Blunders a game and the roast, week by week': 'טעויות גסות למשחק והסיכום השבועי, שבוע אחרי שבוע', 'Puzzles ⟦0⟧ · calculation ⟦1⟧': 'חידות ⟦0⟧ · חישוב ⟦1⟧',
   'Level and rank': 'רמה ודרגה', 'Lines': 'וריאנטים', 'Your opening lines learned': 'וריאנטי הפתיחה שלמדת', 'Backup, and your Chess.com account': 'גיבוי, והחשבון שלך ב־Chess.com',
   'Rating, blunders, training and your focus': 'דירוג, טעויות גסות, אימון והמיקוד שלך',
   'Blunders a game, by week': 'טעויות גסות למשחק, לפי שבוע', 'Lower is better. The newest week is yellow.': 'נמוך יותר זה טוב יותר. השבוע האחרון בצהוב.',
