@@ -129,7 +129,9 @@ export async function plan({ url, browser }) {
         if (pr.minutes > 0 && phone) {
           await startBlock(page, 'openings'); await page.waitForTimeout(2000);
           const w = await page.evaluate(() => ({ title: document.querySelector('.topbar .tt b')?.textContent || '', names: __ct.TREES.najdorf.P.map(P => P.name), tree: __ct.TREES.najdorf.name }));
-          check(`${dev}: starting Openings learns the prep tree's next line (${w.title})`, w.names.some(n => w.title.includes(n)) || w.title.includes(w.tree), JSON.stringify(w.title));
+          // (in Hebrew the line's name is translated: its moves stay, so they must all be in the title)
+          const bare = w.title.replace(/[\u2066-\u2069]/g, ''), movesOf = n => n.match(/\d+\.[^\s,]+(?: [^\s,\d][^\s,]*)*/g) || [];
+          check(`${dev}: starting Openings learns the prep tree's next line (${w.title})`, w.names.some(n => bare.includes(n) || (movesOf(n).length > 0 && movesOf(n).every(m => bare.includes(m)))) || bare.includes(w.tree), JSON.stringify(w.title));
           await redraw(page);
         }
       } else console.log('   (the prep tree is off or learned: its check is skipped)');
