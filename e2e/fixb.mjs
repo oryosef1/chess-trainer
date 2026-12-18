@@ -193,7 +193,8 @@ export async function fixb({ url, browser }) {
     await shot(page, `endgame-philidor-play-${dev}`);
     await go(page, 'lesson-ctriangle', 900);
     for (let k = 0; k < 8; k++) { await page.evaluate(() => { const b = document.querySelector('#cnext'); if (b) { b.disabled = false; b.click(); } }); await page.waitForTimeout(500); if (await page.$('#msg') && !(await page.$('#qopts'))) break; }
-    check(`B1 ${dev}: triangulation shows the new position`, (await page.evaluate(() => window.__tb.fen())).startsWith('1k6/2p5/K1P5/3P4/8/8/8/8 w'));
+    const triOk = await page.waitForFunction(() => window.__tb && window.__tb.fen().startsWith('1k6/2p5/K1P5/3P4/8/8/8/8 w'), null, { timeout: 8000 }).then(() => true, () => false); // (the board is set after the step draws: under load that lands later)
+    check(`B1 ${dev}: triangulation shows the new position`, triOk, await page.evaluate(() => window.__tb.fen()));
 
     if (phone) { const s = await noHorizontalScroll(page); check('no horizontal scroll (phone)', s.ok, JSON.stringify(s)); }
     check(`${dev}: no console errors in English`, errs.list.length === 0, errs.list.slice(0, 3).join(' | '));
