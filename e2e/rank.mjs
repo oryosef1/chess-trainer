@@ -27,8 +27,10 @@ export async function rank({ url, browser }) {
       check(dev, 'the ring still fills (--p set)', await page.evaluate(() => /^\d+$/.test(document.querySelector('.lvchip .ring').style.getPropertyValue('--p'))));
       await shot(page, `rank-chip-${sfx}`);
       check(dev, 'the backup first lands silently: no rank-up card, rankSeen recorded', !(await page.$('#rankup')) && await page.evaluate(() => __ct.S.meta.rankSeen) === 7);
-      // Me
+      // Me › Level and rank (changed 2026-12-19, docs/specs/2026-12-19-one-truth.md D6: the Rank card moved from Me to its Details page; Me shows "Lv 8")
       await go('me');
+      check(dev, 'Me: the Lv link opens Level and rank', await page.evaluate(() => { const a = document.querySelector('#me-top [data-st="lv"]'); return !!a && a.getAttribute('href') === '#me-level' && a.dataset.v === '8'; }));
+      await go('me-level');
       const me = await page.evaluate(() => ({ name: document.querySelector('#rankcard .rkname')?.textContent.trim(), n: document.querySelectorAll('#rkladder .rk').length,
         earned: document.querySelectorAll('#rkladder .rk.earned').length, next: [...document.querySelectorAll('#rkladder .rk.next')].map(e => e.dataset.rank), locked: document.querySelectorAll('#rkladder .rk.locked').length,
         cur: document.querySelector('#rkladder .rk.cur')?.dataset.rank, scrolls: (l => l.scrollWidth > l.clientWidth)(document.getElementById('rkladder')) }));
