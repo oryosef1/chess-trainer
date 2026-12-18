@@ -708,7 +708,7 @@ input[type=date].field{max-width:100%;min-width:0}
    --desk-scale scales every font size (tools/desk_scale.mjs keeps the stylesheets that way), never on a board. The ids (#view, the page;
    #anaview, the analysis board over a screen) outweigh the narrower layouts above. ---- */
 @media (min-width:1600px) and (min-height:1000px){:root{--desk-scale:1.1}}
-@media (min-width:1600px) and (min-height:1300px){:root{--desk-scale:1.25}}
+@media (min-width:1600px) and (min-height:1300px){:root{--desk-scale:1.4}}
 .board,.cm-chessboard,.setprev,.rboard{--desk-scale:1}
 .rvmore[hidden]{display:none}
 .demo.rvline button{display:none} /* a shown line in the review: the ◀ ▶ under the board step it (every size) */
@@ -718,10 +718,13 @@ input[type=date].field{max-width:100%;min-width:0}
      the column is taller than the screen) */
   body.session main:is(#view,#anaview):has(> .boardwrap){--gap:40px;--bx:0px;--hh:calc(52px * var(--desk-scale,1) + 8px);--bw:min(calc(100vh - 32px - var(--hh) - var(--bx)),calc(100vw - 3 * var(--gap) - 440px));
     --tw:min(72ch,calc(100vw - var(--bw) - 3 * var(--gap)));
-    display:grid;grid-template-columns:var(--bw) var(--tw);grid-template-rows:repeat(40,auto) 1fr;column-gap:var(--gap);row-gap:0;align-items:start;
+    display:grid;grid-template-columns:var(--bw) var(--tw);grid-template-rows:auto 1fr repeat(40,auto) 1.2fr;column-gap:var(--gap);row-gap:0;align-items:start;
     max-width:none;width:calc(var(--bw) + var(--gap) + var(--tw));margin:0 auto;padding:16px 0}
   body.session main:is(#view,#anaview):has(> .boardwrap > :not(.board):not([hidden])){--bx:70px}
   body.session main:is(#view,#anaview):has(> .boardwrap) > *{grid-column:2}
+  /* a panel shorter than the board: its block (text, lines, buttons, action bar) sits at the optical centre of the board's height, not under the header with a void below: two spacer rows (1fr above, 1.2fr below) take the free height; a tall panel leaves them at 0 */
+  body.session main:is(#view,#anaview):has(> .boardwrap)::before{content:"";grid-column:2;grid-row:2}
+  body.session main:is(#view,#anaview):has(> .boardwrap)::after{content:"";grid-column:2;grid-row:43}
   body.session main:is(#view,#anaview):has(> .boardwrap) > .topbar{grid-column:1/-1;grid-row:1;margin:0;padding:0 0 8px;height:auto;min-height:calc(52px * var(--desk-scale,1))}
   /* the header spans board and panel: back, title and the board's own buttons (zoom, flip, analyse) over the board, the count over the panel */
   body.session main:is(#view,#anaview):has(> .boardwrap) > .topbar{position:relative;z-index:6;padding-inline:0 calc(var(--tw) + var(--gap));direction:ltr}
@@ -729,6 +732,8 @@ input[type=date].field{max-width:100%;min-width:0}
   html.rtl body.session main:is(#view,#anaview):has(> .boardwrap) > .topbar .tt{direction:rtl;text-align:right}
   html.rtl body.session main:is(#view,#anaview):has(> .boardwrap) > .topbar .x svg{transform:none}
   body.session main:is(#view,#anaview):has(> .boardwrap) > .topbar .cnt{position:absolute;right:0;top:50%;transform:translateY(-50%);padding:0}
+  /* Hebrew: the header stays left to right (the board is on the left), and the title sits right beside the back arrow: its box is as wide as its text, the board's buttons stay at the right edge */
+  html.rtl body.session main:is(#view,#anaview):has(> .boardwrap) > .topbar .tt{flex:0 1 auto;margin-right:auto}
   body.session main:is(#view,#anaview):has(> .boardwrap) > .boardwrap{grid-column:1;grid-row:2/-1;position:sticky;top:16px;margin:0;align-self:start}
   body.session main:is(#view,#anaview):has(> .boardwrap) > .boardwrap .board{width:100%;min-width:0}
   body.session main:is(#view,#anaview):has(> .boardwrap) > .boardwrap .rvbd .board{width:calc(100% - 18px)}
@@ -746,15 +751,29 @@ input[type=date].field{max-width:100%;min-width:0}
   body:not(.session):not(.setup) main#view > *{max-width:calc(1080px * var(--desk-scale,1))}
   body:not(.session):not(.setup) main#view > .sectitle{margin-left:auto;margin-right:auto;width:100%}
   .tcard .tc-top{flex-wrap:wrap}
-  body:not(.session):not(.setup) main#view:has(> .todaygrid) > *{max-width:calc(1560px * var(--desk-scale,1))}
+  /* the tab pages use the width (a dashboard, not a column): Today, Train and Openings up to 1900 px of the unscaled design, centred; no line of text runs past
+     75ch (a card or a list row is only as wide as its column) */
+  body:not(.session):not(.setup) main#view:is(:has(> .todaygrid),:has(> .groups),:has(> .tcards)) > *{max-width:calc(1900px * var(--desk-scale,1))}
   /* by role: the Next card's container left, the plan's (its blocks, any number of .pblock) in the middle, every other container (the side
      cards) stacked on the right; with no side card the right column takes no room */
-  main#view > .todaygrid{grid-template-columns:minmax(0,1fr) minmax(0,1.25fr) fit-content(30%);column-gap:32px}
+  main#view > .todaygrid{grid-template-columns:minmax(0,.85fr) minmax(0,1.3fr) minmax(0,.85fr);column-gap:40px}
+  main#view > .todaygrid > :is(.today-next,:has(> .hero.next)){position:sticky;top:32px}
+  /* Train: the six groups in one row on an ultrawide, three across otherwise */
+  main#view > .groups .group{min-height:calc(190px * var(--desk-scale,1))}
+  main#view > .groups .group b{font-size:calc(21px * var(--desk-scale,1))}
+  @media (min-width:2800px){main#view > .groups{grid-template-columns:repeat(6,minmax(0,1fr))}}
+  /* Openings: the trees and the prep cards on the left, the practice list on the right */
+  body:not(.session):not(.setup) .tabs::before{font-size:calc(15px * var(--desk-scale,1));white-space:nowrap}
+  body:not(.session):not(.setup) main#view:has(> .tcards){display:grid;grid-template-columns:minmax(0,calc(1100px * var(--desk-scale,1))) minmax(0,calc(760px * var(--desk-scale,1)));column-gap:48px;justify-content:center;align-items:start}
+  body:not(.session):not(.setup) main#view:has(> .tcards) > *{grid-column:1;max-width:none;margin:0}
+  body:not(.session):not(.setup) main#view:has(> .tcards) > .pagehead{grid-column:1/-1;margin:4px 0 16px}
+  body:not(.session):not(.setup) main#view:has(> .tcards) > section.card{grid-column:2;grid-row:2/span 4}
+  main#view > .tcards{grid-template-columns:repeat(auto-fill,minmax(calc(300px * var(--desk-scale,1)),1fr))}
   main#view > .todaygrid > *{grid-column:3}
   main#view > .todaygrid > :is(.today-next,:has(> .hero.next)){grid-column:1;grid-row:1/-1}
   main#view > .todaygrid > :is(.today-plan,:has(.plancard,.pblock)){grid-column:2;grid-row:1/-1}
   /* Games and Me: the list page in an aside (js/app.js deskSplit), its detail beside it */
-  body.dsk-split main#view{display:grid;grid-template-columns:minmax(0,calc(500px * var(--desk-scale,1))) minmax(0,72ch);grid-template-rows:repeat(30,auto) 1fr;
+  body.dsk-split main#view{display:grid;grid-template-columns:minmax(0,calc(1160px * var(--desk-scale,1))) minmax(0,72ch);grid-template-rows:repeat(30,auto) 1fr;
     column-gap:48px;row-gap:0;justify-content:center;align-items:start;padding-top:0}
   body.dsk-split main#view > *{grid-column:2;max-width:none;margin-left:0;margin-right:0}
   body.dsk-split main#view > .dsk-list{grid-column:1;grid-row:1/-1;position:sticky;top:0;max-height:100vh;overflow-y:auto;overscroll-behavior:contain;padding:32px 8px 32px 0;scrollbar-width:thin}
@@ -765,6 +784,10 @@ input[type=date].field{max-width:100%;min-width:0}
   body.dsk-split .dsk-list > .topbar{position:static;margin:0 0 8px;padding:0;height:auto;min-height:calc(52px * var(--desk-scale,1))}
   body.dsk-split .dsk-list > .topbar .x{visibility:hidden}
   body.dsk-split .dsk-list .daycols{columns:1}
+  /* the list in two columns (days in Games, cards on Me), the way a dashboard fills the width; a sub-page's list (Skills) stays one column */
+  body.dsk-split .dsk-list:not(:has(> .topbar)) :is(.daycols,.mepage){columns:2;column-gap:40px}
+  body.dsk-split .dsk-list .daycols > .card,body.dsk-split .dsk-list .mepage > .card{break-inside:avoid}
+  body.dsk-split main#view:has(> .dsk-list > .topbar){grid-template-columns:minmax(0,calc(500px * var(--desk-scale,1))) minmax(0,72ch)}
   body.dsk-split .dsk-list a.dsk-cur{background:color-mix(in srgb,var(--brand) 16%,var(--surface));box-shadow:inset 4px 0 0 var(--brand)}
   html.rtl body.dsk-split .dsk-list a.dsk-cur{box-shadow:inset -4px 0 0 var(--brand)}
   body.dsk-split main#view .rvsum{max-width:none;padding-bottom:0}
@@ -778,6 +801,15 @@ input[type=date].field{max-width:100%;min-width:0}
   .rbody{width:min(100%,calc(620px * var(--desk-scale,1)))}
   .rnum{font-size:calc(96px*var(--desk-scale,1))}.rtext{font-size:calc(54px*var(--desk-scale,1))}.rline{font-size:calc(30px*var(--desk-scale,1))}
   .rkick{font-size:calc(16px*var(--desk-scale,1))}.rfacts,.rhint{font-size:calc(17px*var(--desk-scale,1))}
-  .rboard{width:min(100%,520px,calc(100vh - 520px))}
+  /* (a board sets --desk-scale back to 1, so its own width cannot use it: one size per height step) */
+  .roast .rboard.board{width:min(100%,520px,calc(100vh - 430px));min-width:0}
+  @media (min-height:1000px){.roast .rboard.board{width:min(100%,640px,calc(100vh - 520px))}}
+  @media (min-height:1300px){.roast .rboard.board{width:min(100%,760px,calc(100vh - 640px))}}
+  /* the smallest designed sizes (12 px) read 16.8 px at 1.4: the sub-lines of a header and of the level chip take the 13 px step (18 px) */
+  html[data-look] :is(.topbar .tt small.wrap2,.topbar .tt small.plancap,.lvchip small,.musttag,.sktag,.fpbadge,.opn .opnk,.plan .brk,.rk small,.topbar .bsz span){font-size:calc(13px * var(--desk-scale,1))}
+  /* the stat cells fill the card (two cells are two halves, not two of four), the divider on the side of the next cell, the number on the side of its label */
+  .stat{grid-template-columns:repeat(auto-fit,minmax(calc(130px * var(--desk-scale,1)),1fr))}
+  html.rtl .stat > div + div{border-left:0;border-right:var(--line-w) solid var(--line)}
+  html.rtl .stat b{text-align:right}
   .leavebar{left:50%;right:auto;bottom:24px;width:min(calc(100vw - 32px),calc(560px * var(--desk-scale,1)));transform:translateX(-50%)}
 }

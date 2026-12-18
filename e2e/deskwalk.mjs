@@ -65,6 +65,13 @@ export async function walk(page, { on, only }) {
   await route('settings', 'settings', 1500);
   await route('import', 'import', 1500);
   await route('roast', 'roast', 2500);
+  // the roast's cards with a board (the worst move, a miss): the board scales with the screen (e2e/desktop.mjs checks its size)
+  if (!only || only.includes('roast')) {
+    const next = (await page.evaluate(() => document.documentElement.classList.contains('rtl'))) ? 'ArrowLeft' : 'ArrowRight'; // (right to left: the arrows are turned round)
+    for (let k = 0; k < 10 && !(await page.$('.rboard')); k++) { await page.keyboard.press(next); await sleep(page, 500); }
+    if (!(await page.$('.rboard'))) throw new Error('no roast card with a board');
+    await sleep(page, 700); await at('roast-board', {});
+  }
   await route('endgames', 'endgames', 1500);
   await route('lessons', 'lessons', 1500);
   await route('tactics', 'tactics', 1500);
