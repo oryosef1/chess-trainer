@@ -10,6 +10,15 @@ export const DIR = { sticker: 'stickers', crest: 'crests', mascot: 'mascot' };
 export const NATURAL = { sticker: 256, crest: 192, mascot: 192 }; // the files' own size (px); shown smaller, sharp on a 2x-3x screen
 export const src = (kind, id) => `img/${DIR[kind]}/${id}.webp`;
 
+// every face of the coach and every opening crest, fetched once (12 files, ~60 KB) when a screen with a coach box opens (the review): a face swap on a tap then finds its picture
+// in the cache, and never fetches or shifts the page (the <img> keeps its width and height). No DOM in node: a no-op there.
+let preloaded = false; const KEPT = []; // kept alive: a freed picture is fetched again by the next <img> (the test server sends no-store)
+export function preloadReviewArt() {
+  if (preloaded || typeof Image === 'undefined') return;
+  preloaded = true;
+  for (const [kind, ids] of [['mascot', FACES], ['crest', CRESTS]]) for (const id of ids) { const i = new Image(); i.decoding = 'async'; i.src = src(kind, id); KEPT.push(i); }
+}
+
 /* ---- the coach's face ---- */
 // a move's label -> the face. mine: the move is his. On the review an opponent's move reads the other way round: his blunder is your chance.
 const MINE = { brilliant: 'proud', great: 'proud', best: 'happy', excellent: 'happy', good: 'happy', inaccuracy: 'thinking', mistake: 'shocked', miss: 'shocked', blunder: 'sad' };
@@ -71,9 +80,9 @@ export const ALT = {
 export const altOf = (kind, id, lang = 'en') => ((ALT[lang === 'he' ? 'he' : 'en'][kind] || {})[id]) || '';
 
 const attr = s => String(s).replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;');
-// <img> of a picture: lazy, its width and height (the size it is shown at, px), the alt in the language. cls: its classes.
+// <img> of a picture: lazy (eager: the coach beside a review's words, below the fold but swapped on every tap: a lazy one is fetched at the first tap), its width and height (the size it is shown at, px), the alt in the language. cls: its classes.
 // data-pic="<kind>:<id>" lets a screen (and the tests) find it; data-notr keeps the alt out of the dictionary's way (it is written in the language).
-export function img(kind, id, { size = NATURAL[kind], lang = 'en', cls = '' } = {}) {
+export function img(kind, id, { size = NATURAL[kind], lang = 'en', cls = '', eager = false } = {}) {
   if (!DIR[kind] || !id) return '';
-  return `<img class="pic pic-${kind}${cls ? ' ' + cls : ''}" src="${src(kind, id)}" width="${size}" height="${size}" loading="lazy" decoding="async" alt="${attr(altOf(kind, id, lang))}" data-pic="${kind}:${id}" data-notr draggable="false">`;
+  return `<img class="pic pic-${kind}${cls ? ' ' + cls : ''}" src="${src(kind, id)}" width="${size}" height="${size}" loading="${eager ? 'eager' : 'lazy'}" decoding="async" alt="${attr(altOf(kind, id, lang))}" data-pic="${kind}:${id}" data-notr draggable="false">`;
 }

@@ -29,6 +29,7 @@ export const HE_SYNC = {
   'Lichess did not answer. Try again, or use a downloaded file.': 'Lichess לא ענה. נסה שוב, או השתמש בקובץ שהורדת.',
   'Where they come from': 'מאיפה הם מגיעים',
   'Main site': 'האתר הראשי',
+  'Playing on Lichess?': 'משחק ב־Lichess?', 'Set your Lichess username in Settings': 'הגדר את שם המשתמש שלך ב־Lichess בהגדרות',
   "Your rating numbers follow this site. The other one's rating shows beside them on Me.": 'מספרי הדירוג שלך הולכים לפי האתר הזה. הדירוג באתר השני מופיע לידם בעמוד אני.',
   'Speed': 'מהירות',
   'Both': 'שניהם',

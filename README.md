@@ -20,10 +20,22 @@ the new-move budget; `planTrees()`) or leaves it out (`activeTrees()` is the rep
 the same position differently, the opening panel shows both, the prep one labelled. Checked like the others, and the result kept for the unit test:
 
     ~/chess-trainer-tools/.venv/bin/python tools/check.py js/najdorf.js NPIECES w --sf --depth 22 --ends --json tests/fixtures/najdorf-check.json [--cache FILE]
-Bini's Dragon is Or's through his own move order (`binisDragon` in `js/dragon.js`, used by `applyRep`): 1.e4 c5 2.Nf3 g6 3.d4 cxd4 4.Nxd4 Bg7 5.X Nc6
+Bini's Dragon is Or's through his own move order (`binisDragon` in `js/dragon.js`, his `dragon-b` in `js/repcat.js`): 1.e4 c5 2.Nf3 g6 3.d4 cxd4 4.Nxd4 Bg7 5.X Nc6
 is Or's 4...g6 5.X Bg7 (5.Nc3, 5.c4, 5.Be2), so every piece from there is shared (same id and cards; `BINI_FIFTH` gives his 5...Nc6 its reason and quiz);
 his own pieces (`BINI_DR`, ids `adg-*`) add 4.Qxd4, 3.c3 d5, 3.Nc3, 3.Bc4, 3.c4, 5.Be3 and 5.Nb3, and the 2...Nc6-only lines are left out.
 Check them with `tools/check.py js/dragon.js BINI_DRPIECES b --sf --only <ids>`.
+
+## Profiles and their config
+
+Each profile's choices live in its saved data (`S.meta`; spec `docs/specs/2026-12-19-new-users.md` section 0): `rep` (its trees by catalogue id,
+`js/repcat.js`: `{ w, e4, d, prep, kept }`), `games` (rapid, or rapid and blitz), `rules` (the game rules), `seed` (games analysed offline that ship
+with the app), `owner` (the lessons' own-game positions are his: they ship without the opponents' names, his own games name them), `legacy` (the
+claude.ai version's texts) and `cfg` (the config's version). `js/profile.js` `configure` writes it once (`applyConfig` in `js/app.js`): a legacy
+profile's own, else the defaults (no trees, no seed, rapid, no rules) once the profile has a username or progress; a fresh profile sees a welcome
+card on Today (the username form, a backup file) until the first run is built. A save without a username takes the one its games name
+(`inferUser`). The device keeps a copy of the config (`ctCfg:<profile>`) for a start whose saved data does not load. `js/legacy.js` is the one
+file that knows Or's and Bini's names (`migrate`); `tests/deor.test.mjs` fails when another file in `js/` names them. `?dev` opens as Or (the
+backups' player), `?dev&fresh` as a stranger, `?dev&loadfail` as a start whose saved data did not load (`CT_E2E=stranger,deor npm run e2e`).
 
 ## Move cards
 
@@ -40,6 +52,21 @@ On the screens where he learns or practises moves (a tree line's guided and from
 ◀ ▶ under the board (`boardNav`, `navHtml` in `js/app.js`): on a tree line (`piece`, every step), move cards (`pieceRun`), a surprise after its answer (`viewWalk`), the line page and lesson/course lines (a step-through's steps); ← → Home End on a computer. ◀ looks back (read-only, `lineBrowser`/`Board.view`), ▶ comes back and stops at the move he is asked; in the learn step ▶ on the live position plays the line's next move for him. "Back to the current move" while he looks back. On a phone the review's move list sits right under the board.
 
 Flip board: the top bar's Flip (F on a computer) on every screen with a board turns it (`Board.flip()`: cm-chessboard's `setOrientation`, never during a drag; a half-made tap move is dropped, input comes back). `FLIPPED` lasts while the screen is open, and a new board of the same drill session comes turned too (`flipHook` in `js/board.js`); `route` turns it back. The analysis board turns itself (`#aflip`, `noFlip` boards; a set-up position turns it back); what a screen paints over its board by square registers in `ONFLIP` (the review's badges).
+
+## The review's Retry
+
+Retry (and "Fix my mistakes", which reuses it) grades the move he tries against the best one with both values from one search, so both are at the same depth (`js/retry.js` `gradeMove`, `tests/retry.test.mjs`): the stored lines when they hold his move and reach the depth floor, else one search of his move and the best one together (`engine.search(fen, { depth, movetime, multipv: 2, only: [best, uci] })`, UCI `searchmoves`), again to the floor if it stopped shallower; a stored value counts only at the floor or deeper. Right within 5 win % of the best (the rule of `goodMoves`). A search that fails, comes back empty, stays below the floor, or has not answered 3 s (full) / 4 s (lite) after his tap says "Couldn't check that move. Try again.", never "Not this one". The review's deep check, stopped by a Retry's search, goes on where it stopped (`engine.search(..., { resume: true })`; only the review's check asks for it, other background searches start over). Wrong: his move stays on the board with his opponent's best reply as an arrow and one sentence why (`whyNotText`), then Try again (Enter) or Show me; right: "Yes, that works", the engine's move as "Also good", Next mistake (N). Off his mistakes the button reads "Retry a mistake" and opens the nearest one. `e2e/retry.mjs` tests it.
+
+The depth (`engine.retryDepth()`): full engine depth 16, floor 14; lite depth 14, floor 12; at most 1.5 s. Measured by `tools/retry_depth.mjs` (24 positions of his own mistakes from his backup, a two-move search, one thread, fresh hash, in Chromium, 2026-12-18), median / 90th percentile ms to finish a depth:
+
+| depth | full (1 thread) | lite (1 thread) |
+|---|---|---|
+| 12 | 73 / 137 | 38 / 89 |
+| 14 | 160 / 584 | 103 / 212 |
+| 16 | 515 / 1339 | 349 / 737 |
+| 18 | 1286 / 3167 | 823 / 2039 |
+
+Depth 16 fits 1.5 s at the 90th percentile on both; 18 does not. His phone (full, 6 threads, 1.1 M nodes/s) is faster than these single threads. `tests/fixtures/retry-reject.json`: two moves of his the lite engine must grade wrong at its depth, one that hangs a piece (game phr8le7, a4?) and one that loses the exchange only at the 6th ply (game p19bv8s0, ...Nf6?).
 
 ## Checking lines
 
@@ -134,6 +161,15 @@ week's A -> B, the rating line, the skills' anchor, the roast's cover) reads the
 `S.meta.mainSite`, Settings' Main site, by default the one with the most rated games in 90 days, kept); Me shows the other site's rating small beside
 it (`js/stats.js` `onSite`, `siteRating`, `mainSiteOf`). Tests: `tests/lichess.test.mjs` (the recorded fixture
 `tests/fixtures/lichess-penguingim1.ndjson`; no network), `e2e/lichess.mjs` (lichess.org mocked).
+
+## Desktop mode
+
+From 1600×760 px (`DESK_QUERY` in `js/desk.js`; `docs/specs/2026-12-19-desktop.md`), tuned for a 3440×1440 monitor: board screens put the board top to bottom on
+the left and the top bar, text and action bar in one 72ch column on the right (the bar right under the text; the board stays left in Hebrew); lists in a session
+are one 72ch column with their bar; Today has three columns (`.today-next`, `.today-plan`, `.today-side`); Games and Me show their page in an aside beside the
+detail it opens (`deskSplit`/`deskAttach` in `js/app.js`: a game's summary, the weekly report and the `ME_PAGES`). Text scales with the height: every font size
+is `calc(Npx*var(--desk-scale,1))`, 1 below desktop mode, so after adding CSS with a px font size run `node tools/desk_scale.mjs` (`tests/desk.test.mjs` fails
+until then). `e2e/desktop.mjs` checks every route at 3440, 2560 and 1920 (shots `desktop-<screen>-3440[-he]`).
 
 ## Tests
 

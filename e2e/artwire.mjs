@@ -71,6 +71,9 @@ const finishDay = page => page.evaluate(() => {
   for (const b of (__ct.lastPlan || { blocks: [] }).blocks) dl.blockSecs[b.id] = 6 * 3600;
   for (const id of ['openings', 'calc', 'tactics', 'games', 'lesson', 'endgames', 'play']) dl.blockSecs[id] = 6 * 3600;
   __ct.S.meta.rules = true;
+  if (__ct.S.meta.focus) __ct.S.meta.focus.keys = []; // no must-dos left this week: the rated games wait for them (js/plan.js ratedGate 'must')
+  if (__ct.S.games[0]) __ct.S.games[0].end = Math.floor(Date.now() / 1000) - 7200; // the hour's break after a loss has passed (js/app.js breakUntil)
+  for (const g of __ct.S.games) { const r = __ct.S.reviews[g.id] ||= {}; r.done = true; } // the rated-games step waits for the last game's review (js/plan.js ratedGate)
 });
 
 export async function artwire({ url, browser }) {
@@ -172,7 +175,7 @@ export async function artwire({ url, browser }) {
             const fb = await coachFace(page);
             check(dev, 'a blunder of his: the coach is sad', fb && fb.pic === 'mascot:sad' && fb.done && fb.shown, JSON.stringify(fb));
             const cf = await pics(page, '#rv-coach .coachfig');
-            check(dev, 'the coach in the box: 52 px, lazy, alt in the language, the first thing in the box', cf.length === 1 && cf[0].aw === 52 && cf[0].lazy && altOk(cf[0].alt) && await page.evaluate(() => document.querySelector('#rv-coach').firstElementChild.classList.contains('coachfig')), JSON.stringify(cf));
+            check(dev, 'the coach in the box: 52 px, eager (preloaded with the review, so a face swap on a tap never waits), alt in the language, the first thing in the box', cf.length === 1 && cf[0].aw === 52 && !cf[0].lazy && altOk(cf[0].alt) && await page.evaluate(() => document.querySelector('#rv-coach').firstElementChild.classList.contains('coachfig')), JSON.stringify(cf));
             check(dev, 'without ?motion the blunder badge does not crack', noFx(await fxNodes(page)) && (await fxAnims(page)).length === 0, JSON.stringify(await fxNodes(page)));
             if (phone) { await page.evaluate(() => window.scrollTo(0, 0)); await sleep(300); await shot(page, `artwire-coach-blunder-${sfx}`); } // (the board is sticky on a phone: the box sits right under it)
             // stepping on keeps the same <img> (its picture swapped): a step never blinks

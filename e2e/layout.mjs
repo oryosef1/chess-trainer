@@ -51,7 +51,7 @@ export async function layout({ url, browser }) {
       for (const r of ['analysis', 'boss', 'refute', 'trades']) {
         await go(page, r, 1800);
         const m = await page.evaluate(() => {
-          const b = document.querySelector('main .board'); const bar = [...document.querySelectorAll('#act, #actions, .actions')].find(e => getComputedStyle(e).position === 'fixed' && e.getBoundingClientRect().height > 0);
+          const b = document.querySelector('main .board'); const bar = [...document.querySelectorAll('#act, #actions, .actions')].find(e => ['fixed', 'sticky'].includes(getComputedStyle(e).position) && e.getBoundingClientRect().height > 0); // (sticky: desktop mode puts it in the text column)
           if (!b) return { none: 'board' }; if (!bar) return { none: 'bar' };
           const br = b.getBoundingClientRect(); const sq = br.width / 8; let hidden = 0;
           for (let f = 0; f < 8; f++) for (let rk = 0; rk < 2; rk++) { const el = document.elementFromPoint(br.left + sq * (f + .5), br.bottom - sq * (rk + .5)); if (el && bar.contains(el)) hidden++; }

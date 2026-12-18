@@ -17,13 +17,15 @@ import { tradeOf, wonWords } from './trade.js';
 import { PIECES } from './caro.js';
 import { WPIECES, WORDER } from './white.js';
 import { DPIECES, DORDER } from './dtree.js';
-import { DRPIECES, DRORDER, BINI_DRPIECES, BINI_DRORDER } from './dragon.js';
+import { DRPIECES, DRORDER } from './dragon.js';
 import { GPIECES, GORDER } from './grunfeld.js';
 import { NPIECES, NORDER, najdorfGame } from './najdorf.js';
 import * as SC from './scout.js';
 import * as PR from './prep.js';
 import { T as PT } from './preptext.js';
-import { binifyRep } from './rep_bini.js';
+import * as RC from './repcat.js';
+import * as LEG from './legacy.js';
+import * as PF from './profile.js';
 import { nameOf, repAt, leftAt, seenIn, warmSeen } from './opening.js';
 import * as PZ from './puzzles.js';
 import { ENDGAMES } from './endgames.js';
@@ -34,9 +36,11 @@ import * as PL from './plan.js';
 import * as SP from './spar.js';
 import { T as SPT } from './spartext.js';
 import { installKeys } from './keys.js';
+import { gradeMove, retryPlies, nextPly, nearestPly, sameMove } from './retry.js';
 import { idleWait, slicer } from './idle.js';
 import { dcLoad, dcSave, movesSig } from './dcache.js';
 import { anaArgs, lineShown, gameLineTo, prefixTo, START as ANA_START, posOf as anaPos } from './anahere.js';
+import * as DK from './desk.js';
 window.__appStarted = true;
 // step-by-step lessons go right after the Fundamentals, so they come up early
 { const at = LESSONS.findIndex(L => L.track !== 'Fundamentals'); LESSONS.splice(at < 0 ? LESSONS.length : at, 0, ...COURSES.map(c => ({ ...c, kind: 'course', idea: [c.intro] })), { id: 'bcheck', track: T.lessonTrack, name: T.lesson, kind: 'course', idea: [T.lessonIdea], steps: [], practice: 'bcdrill', build: true }, { id: 'histhreats', track: TT.lessonTrack, name: TT.lesson, kind: 'course', idea: [TT.lessonIdea], steps: [], practice: 'thrdrill', build: true, calc: true }, { id: 'swap', track: ST.lessonTrack, name: ST.lesson, kind: 'course', idea: [ST.idea1a], steps: [], practice: 'swapdrill', build: true, calc: true }, { id: 'finish', track: CT.lessonTrack, name: CT.lesson, kind: 'course', idea: [CT.idea1a], steps: [], practice: 'pundrill', build: true, calc: true, concept: 'simplify' }); }
@@ -65,26 +69,35 @@ import * as FP from './fairplay.js';
 import * as SX from './stats.js'; // one truth about him (docs/specs/2026-12-19-one-truth.md): every stat label, its window and the one name of each weak spot
 import { K as KT, WORD as SKW, WINDOW as SKWIN, HOW as SKHOW, TRAINERS as SKTR, RATING_OF as SKRAT, THROWN_KIND, BOOK_NAMES, insightText } from './skilltext.js'; // the skill card's words (docs/specs/2026-12-18-skills.md)
 
-// Whose games these are: the Chess.com username, kept in the saved data. The owner's own games ship with the app.
-const OWNER = 'oryosef2030';
-// games already analyzed offline, so a profile starts with its history
-const SEEDS = { oryosef2030: 'data/games-seed.json', 'bi-p': 'data/games-seed-bi-p.json' };
+// Whose games these are: the Chess.com username, kept in the saved data (S.meta.ccUser).
 let USER = '';
-// The seed file of a profile, requested once and taken by loadSeed: the request starts as soon as the profile is known (decideUser, before the
-// move cards are made), or at once when this device last opened a profile with a seed (its Chess.com name is kept per profile), so the
-// download runs while the sign-in check and the saved games load.
+// The profile's config, in its saved data (S.meta; docs/specs/2026-12-19-new-users.md section 0):
+//   rep     its opening trees, by catalogue id (js/repcat.js): none until he picks them
+//   games   which games come in: 'rapid' (10 minutes and more, the default) or 'blitz' (rapid and blitz from 3 minutes; never bullet)
+//   rules   the game rules (3 rated games a day, stop after 2 losses, an hour's break after a loss): off by default
+//   seed    games analysed offline that ship with the app (js/legacy.js seedUrl): none by default
+//   owner   the lessons' "mine" positions come from this profile's games (they ship without the opponents' names: his own games name them)
+//   legacy  the texts of the claude.ai version (bringing over its backup, "Send Claude a screenshot", a repertoire built in a chat)
+//   cfg     the config's version. Written once at a start (applyConfig, js/profile.js configure): Or's and Bini's profiles get theirs
+//           (js/legacy.js), any other profile with a username or saved progress the defaults above. A fresh profile (no username, nothing
+//           saved) has none: Today welcomes it (vWelcome) until the first run is built. This device keeps a copy (keepCfg) for a start whose
+//           saved data does not load.
+const configured = () => !!S.meta.cfg;
+const seedUrl = () => LEG.seedUrl(S.meta.seed);
+// localhost ?dev (memory mode, nothing saved) opens as the browser tests' player (js/legacy.js), ?dev&fresh as a stranger with no username
+// (?dev&loadfail: the saved data "does not load", for the e2e of training without saving: e2e/deor.mjs)
+const devUser = () => (/[?&](fresh|loadfail)\b/.test(location.search) ? '' : LEG.DEV_USER);
+// The seed file of a profile, requested once and taken by loadSeed: the request starts as soon as the profile's saved settings are read
+// (store.loadAll's onMeta, while its games, reviews and cards still load), so the download runs meanwhile. Never for a profile without one.
 let seedReq = null;
-function seedFetch(u) {
-  if (seedReq && seedReq.u === u) return seedReq.p;
-  const p = fetch(SEEDS[u]).then(r => r.json());
-  seedReq = { u, p }; p.catch(() => { if (seedReq && seedReq.p === p) seedReq = null; });
+function seedFetch(url) {
+  if (seedReq && seedReq.url === url) return seedReq.p;
+  const p = fetch(url).then(r => r.json());
+  seedReq = { url, p }; p.catch(() => { if (seedReq && seedReq.p === p) seedReq = null; });
   return p;
 }
-try { const u = localStorage.getItem('ccUser:' + store.currentProfile()); if (u && SEEDS[u]) seedFetch(u).catch(() => {}); } catch (e) { /* no storage */ }
-// Opening repertoires that exist, by Chess.com username. Other profiles have none until one is built for them.
-const REP_OWNERS = [OWNER, 'bi-p'];
-// which games come in: 'rapid' (10 minutes and more) or 'blitz' (rapid and blitz from 3 minutes; never bullet). Import and the background sync both go through parsePgn.
-const gamesMode = () => (S.meta && S.meta.games) || (USER === 'bi-p' ? 'blitz' : 'rapid');
+// which games come in (S.meta.games). Import and the background sync both go through parsePgn.
+const gamesMode = () => (S.meta && S.meta.games) || 'rapid';
 const isBlitz = () => gamesMode() === 'blitz';   // a blitz profile brings in rapid and blitz games: its screens never say "rapid" alone
 // Where a profile's games come from (Settings, kept in S.meta): S.meta.source 'chesscom' (the default), 'lichess' or 'both' (js/sites.js), the
 // Chess.com username in S.meta.ccUser (USER) and the Lichess one in S.meta.liUser. Sync and Import ask the sites of the source.
@@ -100,7 +113,7 @@ function mainSite() {
 }
 // his usernames as the screens show them ("Chess.com: name", "Lichess: name", or both); site and name are never translated
 const acctHtml = (tag = 'b') => LI.sitesOf(S.meta).map(k => `<span data-notr>${k === 'lichess' ? 'Lichess' : 'Chess.com'}: </span><${tag} data-notr>${esc(k === 'lichess' ? liUser() : USER)}</${tag}>`).join('<span data-notr> · </span>');
-const hasRep = () => REP_OWNERS.includes(USER);
+const hasRep = () => RC.hasRep(S.meta && S.meta.rep);
 const DAY = 86400000;
 const $ = s => document.querySelector(s);
 const view = $('#view');
@@ -276,26 +289,71 @@ const moveSound = mv => (mv && /[+#]/.test(mv.san || '') ? sfx.check : mv && mv.
 async function load() {
   // the stored games and the saved progress load at the same time (and the list of profiles with them: the start waits for it after)
   const mode = await store.open();
+  forgetOtherAccount(); // (another account on this device: nothing of the last one's profiles is used)
   S.profilesP = store.loadProfiles();
   if (mode === 'db') await loadSaved();
+  else if (/[?&]loadfail\b/.test(location.search)) S.loadError = 'unavailable (?dev&loadfail)';
   if (!S.loadError) await decideUser();
 }
 async function decideUser() {
   const m = S.meta || {}, mode = store.storageMode();
-  // older saved data from before usernames existed is the owner's; a page that can't save shows the owner's games
-  const old = m.xp || m.puz || S.imported.size || Object.keys(S.deck).length;
-  USER = (m.ccUser || (m.liUser ? '' : mode !== 'db' || old ? OWNER : '')).toLowerCase(); // (a profile with only a Lichess name is nobody's on Chess.com)
-  if (USER) try { localStorage.setItem('ccUser:' + store.currentProfile(), USER); } catch (e) { /* no storage */ }
-  if (mode === 'db' && USER && !m.ccUser && !S.loadError) { S.meta.ccUser = USER; saveMeta(); }
-  if (SEEDS[USER] && !S.seedCount) seedFetch(USER).catch(() => {}); // downloads while the move cards are made
-  applyRep(); ensureCards();
-  if (SEEDS[USER] && !S.seedCount) await loadSeed();
+  // the username is in the saved data; a save from before usernames (an old backup) names it in its games (js/profile.js inferUser); a page
+  // that can't save is ?dev. A fresh profile has none until the welcome asks it; a name its games give is asked once there (S.inferred).
+  const inferred = m.ccUser || m.liUser ? '' : PF.inferUser(S.games); // (a profile with a Lichess name only: its games name his Lichess account)
+  USER = (m.ccUser || (inferred || m.liUser ? '' : mode !== 'db' ? devUser() : '')).toLowerCase(); // (a profile with only a Lichess name is nobody's on Chess.com)
+  S.inferred = USER ? '' : inferred;
+  if (USER && uidNow()) try { localStorage.setItem(devKey('ccUser'), USER); } catch (e) { /* no storage */ }
+  applyConfig();
+  if (seedUrl() && !S.seedCount) seedFetch(seedUrl()).catch(() => {}); // downloads while the move cards are made
+  ensureCards();
+  if (seedUrl() && !S.seedCount) await loadSeed();
   S.games.sort((a, b) => b.end - a.end);
 }
+// The profile's config (see `configured`): written once (js/profile.js configure: a legacy profile's own, else the defaults once it has a
+// username or saved progress) and saved; this device keeps a copy; the trees follow it.
+function applyConfig() {
+  const data = !!(S.games.length || S.imported.size || Object.keys(S.deck).length || (S.meta.xp || {}).total);
+  if (!S.inferred && PF.configure(S.meta, USER, { data }) && !S.loadError) saveMeta(); // (a name its games give waits for his yes)
+  if (!S.loadError) keepCfg(S.meta, USER);
+  applyRep();
+}
+// this device's copy of the profile's config and username (js/profile.js cfgCopy), kept each time its saved data loads
+const keepCfg = (meta, user) => { if (uidNow()) try { localStorage.setItem(devKey('ctCfg'), JSON.stringify(PF.cfgCopy(meta, user))); } catch (e) { /* no storage */ } };
+const cfgKept = () => { if (!uidNow()) return null; try { return JSON.parse(localStorage.getItem(devKey('ctCfg')) || 'null'); } catch (e) { return null; } };
+// What this device keeps of a profile (its config copy, ctCfg; its username, ccUser) is keyed by the signed-in account (its Firebase uid;
+// ?dev: 'dev', or ?dev&uid=<x> for the e2e) and the profile, and goes when he signs out or another account signs in on this device.
+const devUid = () => { const m = /[?&]uid=([\w-]+)/.exec(location.search); return m ? m[1] : 'dev'; };
+const uidNow = () => (store.user && store.user.uid) || (store.storageMode() === 'memory' ? devUid() : '');
+const devKey = k => `${k}:${uidNow()}:${store.currentProfile()}`;
+function forgetAccount() { try { for (const k of Object.keys(localStorage)) if (/^(ctCfg|ccUser):/.test(k)) localStorage.removeItem(k); localStorage.removeItem('ctUid'); } catch (e) { /* no storage */ } }
+function forgetOtherAccount() { const uid = uidNow(); let last = null; try { last = localStorage.getItem('ctUid'); } catch (e) { /* no storage */ } if (last === uid) return; forgetAccount(); try { localStorage.setItem('ctUid', uid); } catch (e) { /* no storage */ } }
+// the texts of the claude.ai version: for a legacy profile (before its saved data is in: as this device last saw it)
+const legacyNow = () => !!(S.meta.cfg ? S.meta.legacy : (cfgKept() || {}).legacy);
+// The saved progress did not load and he trains without saving: as the profile this device last opened, with its config as this device
+// kept it (its username alone on a device from before the copy), so his trees and seed are there. Nothing is saved meanwhile.
+async function offlineProfile() {
+  let c = cfgKept();
+  if (!c && uidNow()) try { const u = localStorage.getItem(devKey('ccUser')); if (u) c = { ccUser: u }; } catch (e) { /* no storage */ }
+  PF.cfgRestore(S.meta, c);
+  USER = String(S.meta.ccUser || '').toLowerCase();
+  applyConfig();
+  if (seedUrl() && !S.seedCount) await loadSeed();
+}
+// The saved settings are in and the games still loading (store.loadAll): a profile whose config names a seed starts its download now, and
+// the head start walks its trees (bootWarm). The config is read as applyConfig will make it (a legacy profile's first start too), on a copy.
+function metaEarly(meta) {
+  const m = JSON.parse(JSON.stringify(meta || {}));
+  LEG.migrate(m, m.ccUser);
+  if (m.ccUser || m.cfg) keepCfg(m); // (read before the games: kept even when they then fail to load)
+  const url = LEG.seedUrl(m.seed);
+  if (url && !S.seedCount) seedFetch(url).catch(() => {});
+  bootWarm(m.rep, url);
+}
 async function loadSeed() {
-  const p = seedFetch(USER); seedReq = null; // taken: its games become the app's (a later load fetches afresh)
+  const p = seedFetch(seedUrl()); seedReq = null; // taken: its games become the app's (a later load fetches afresh)
   const seed = await p;
   S.seedCount = seed.length;
+  S.seedOpp = new Map(seed.map(g => [g.end, g.opp])); S.gamesV = (S.gamesV || 0) + 1; // (the lessons' own-game positions: oppOfEnd)
   const fresh = new Set(seedFresh(seed, S.games)); // the same game already stored under another id (a pasted one) is not added twice
   const idx = keyIndex(S.games), later = [];
   for (const g of seed) {
@@ -358,7 +416,7 @@ async function loadBackupMemory(data) {
   const all = store.importBackupMemory(data);
   S.meta = all.meta;
   for (const g of S.games.filter(x => S.imported.has(x.id))) { delete S.byId[g.id]; delete S.byRid[g.rid]; delete S.cls[g.id]; delete S.labels[g.id]; }
-  S.games = S.games.filter(x => !S.imported.has(x.id)); S.imported = new Set(); S.queue = [];
+  S.games = S.games.filter(x => !S.imported.has(x.id)); S.imported = new Set(); S.queue = []; S.gamesV = (S.gamesV || 0) + 1;
   const sp0 = splitSaved(all.games, { byId: S.byId }); S.queue = sp0.queue; // a game still being analysed waits in the queue, never in the games list
   const keys0 = keyIndex(S.games);
   for (const g of sp0.finished) {
@@ -368,47 +426,64 @@ async function loadBackupMemory(data) {
   }
   S.reviews = {}; for (const r of all.reviews) S.reviews[r.id] = r;
   { const sp = store.splitCards(all.deck); S.deck = {}; for (const d of sp.deck) S.deck[d.id] = d; S.cards = sp.cards; }
-  USER = (S.meta.ccUser || (S.meta.liUser ? '' : OWNER)).toLowerCase();
-  applyRep(); ensureCards();
-  if (SEEDS[USER] && !S.seedCount) await loadSeed();
+  const inferred = S.meta.ccUser || S.meta.liUser ? '' : PF.inferUser(all.games); // a backup from before usernames: its games name him, asked once on the welcome
+  USER = (S.meta.ccUser || (inferred || S.meta.liUser ? '' : devUser())).toLowerCase();
+  S.inferred = USER ? '' : inferred;
+  applyConfig(); ensureCards();
+  if (seedUrl() && !S.seedCount) await loadSeed();
   S.games.sort((a, b) => b.end - a.end);
-  if (!SEEDS[USER]) S.seedCount = 0;
+  if (!seedUrl()) S.seedCount = 0;
   pruneDeck(); await ensureConvOk(); refMig(); // (the owner rule needs drill D's file)
   syncKick(); // (only with ?sync)
   repairKick(); quickKick(); // (only with ?repair; ?quick)
   window.__backupLoaded = { games: all.games.length, deck: all.deck.length, reviews: all.reviews.length, at: Date.now() }; // for the e2e tests
 }
-// First visit by someone new: ask for their Chess.com username, so imports pick their side of each game.
-function setupScreen() {
-  document.body.classList.add('setup');
-  return new Promise(done0 => {
-    const done = () => { document.body.classList.remove('setup'); done0(); };
-    view.innerHTML = `<section class="card" style="margin-top:24px"><h2>Welcome to Chess trainer</h2>
-      <details class="helpbox" style="margin:0 0 14px"><summary><b>Coming from the Claude version? Bring over your progress</b></summary><p>In the old app: Me, then Save backup file. Then choose that file here.</p><div id="bkin"></div></details>
-      <p>Your progress is saved to your Google account, in this profile.</p>
+// Today for a fresh profile (no username, nothing saved): the first run (docs/specs/2026-12-19-new-users.md D1-D5) is not built yet, so a
+// welcome card with the username form, which imports need to pick his side of each game, and the backup file of an earlier save. The
+// first-run lane replaces it. Once the name is saved the profile has its config (the defaults) and Today is its plan.
+function vWelcome() {
+  const ask = S.inferred;
+  view.innerHTML = `${pageHead('Today')}<section class="card" id="welcome"><h2>Welcome to Chess trainer</h2>
+      <p>It trains you on your own games.</p>
+      ${ask ? `<div class="helpbox" id="whoask"><p><b>Is this your Chess.com username?</b></p><p class="big" data-notr>${esc(ask)}</p>
+        <div class="row"><button type="button" id="whoyes">Yes</button><button type="button" class="alt" id="whochange">Change</button></div></div>` : ''}
+      <div id="whoform" ${ask ? 'hidden' : ''}>
+      <p>The first-run setup (your games, your level and your openings) is coming soon. Meanwhile, tell the app your Chess.com username.</p>
       <label for="ccu"><b>Your Chess.com username</b></label>
-      <input id="ccu" autocomplete="off" autocapitalize="off" spellcheck="false" style="width:100%;min-height:48px;font-size:16px;margin:8px 0;padding:0 12px;border-radius:10px;border:1px solid var(--line);background:var(--surface);color:var(--ink)">
+      <input id="ccu" class="field" autocomplete="off" autocapitalize="off" spellcheck="false" value="${esc(USER || ask || '')}">
       <p class="soft">The app uses it to find your side in the games you import (rapid, 10 minutes or more).</p>
       <label for="ccr"><b>Your rapid rating, roughly</b></label>
-      <input id="ccr" inputmode="numeric" placeholder="for example 1200" autocomplete="off" class="field">
+      <input id="ccr" inputmode="numeric" placeholder="${esc(trNow('for example 1200'))}" autocomplete="off" class="field" value="${S.meta.selfRating || ''}">
       <p class="soft">Puzzles and the engine start at your level. If you don't know, leave it empty.</p>
-      <div class="row"><button type="button" id="ccgo">Start</button></div><p class="msg bad" id="ccmsg"></p></section>`;
-    const go1 = async () => {
-      const u = $('#ccu').value.trim().toLowerCase();
-      if (!/^[a-z0-9_-]{3,25}$/.test(u)) { $('#ccmsg').textContent = 'Type your username as it shows on Chess.com.'; return; }
-      const rr = +($('#ccr').value || '').replace(/\D/g, ''); if (rr >= 300 && rr <= 3200) S.meta.selfRating = rr;
-      USER = u; S.meta.ccUser = u; if (!S.loadError) saveMeta();
-      applyRep(); ensureCards();
-      if (SEEDS[u] && !S.seedCount) await loadSeed();
-      location.hash = S.games.length && !S.meta.introDone ? '#intro-1' : '#import'; done();
-    };
-    backupPicker($('#bkin'));
-    $('#ccgo').onclick = go1; $('#ccu').onkeydown = e => { if (e.key === 'Enter') go1(); };
-  });
+      <div class="row"><button type="button" id="ccgo">Start</button></div><p class="msg bad" id="ccmsg"></p>
+      <p class="soft" id="welli"><span>Playing on Lichess?</span> <a href="#settings">Set your Lichess username in Settings</a>.</p>
+      <details class="helpbox" style="margin-top:12px"><summary><b>Bring over progress from a backup file</b></summary><p>Replaces this profile's progress with the backup's.</p><div id="bkin"></div></details></div></section>`;
+  const done = () => { const h = S.games.length && !S.meta.introDone ? '#intro-1' : '#today'; if (location.hash === h) route(); else location.hash = h; };
+  const go1 = async () => {
+    const u = $('#ccu').value.trim().toLowerCase();
+    if (!/^[a-z0-9_-]{3,25}$/.test(u)) { $('#ccmsg').textContent = trNow('Type your username as it shows on Chess.com.'); return; }
+    $('#ccgo').disabled = true;
+    const rr = +($('#ccr').value || '').replace(/\D/g, ''); if (rr >= 300 && rr <= 3200) S.meta.selfRating = rr;
+    await setUsername(u); done();
+  };
+  $('#ccgo').onclick = go1; $('#ccu').onkeydown = e => { if (e.key === 'Enter') go1(); };
+  if (ask) { $('#whoyes').onclick = async () => { $('#whoyes').disabled = true; await setUsername(ask); done(); }; $('#whochange').onclick = () => { $('#whoask').hidden = true; $('#whoform').hidden = false; $('#ccu').focus(); }; }
+  backupPicker($('#bkin'));
+}
+// A username saved (the welcome, its yes, Settings). A profile without a config gets one (a legacy name its own, any other the defaults);
+// one that has a config keeps it, unless the new name is a legacy one and the profile has no trees or seed of its own yet: then it takes that
+// legacy config (a typo of a legacy name fixed in Settings; js/legacy.js adopt).
+async function setUsername(u) {
+  USER = u; S.meta.ccUser = u; S.inferred = '';
+  if (uidNow()) try { localStorage.setItem(devKey('ccUser'), u); } catch (e) { /* no storage */ }
+  if (S.meta.cfg && !RC.hasRep(S.meta.rep) && !S.meta.seed) LEG.adopt(S.meta, u);
+  if (!S.loadError) saveMeta();
+  applyConfig(); ensureCards(); // (a stranger's name gives the defaults, a legacy one its own config)
+  if (seedUrl() && !S.seedCount) await loadSeed();
 }
 async function loadSaved() {
   try {
-    const all = await store.loadAll();
+    const all = await store.loadAll(metaEarly);
     S.loadError = null;
     S.meta = all.meta || {};
     const sp0 = splitSaved(all.games, { queue: S.queue, cur: S.sync.cur, byId: S.byId }); // a game still being analysed waits in the queue, never in the games list
@@ -443,7 +518,8 @@ function pruneDeck() {
 // Re-check a game's key moments with a deep search (see recheckPlies in core.js), round after round,
 // because a deeper eval can reveal a new key moment. Marks checked positions with d:1. Returns how many changed.
 // Its searches are background ones (the engine serves screens first). `save(g)` keeps a game being analysed in the background (a pending game).
-async function deepCheck(g, onStep = null, sid = null, { save = null, stale = null } = {}) {
+// resume: its searches go on after a stop instead of starting over (the review's check, which a Retry's search stops; js/engine.js requeue)
+async function deepCheck(g, onStep = null, sid = null, { save = null, stale = null, resume = false } = {}) {
   if (onStep) onStep(0, 0);
   const fens = fensOf(g); let k = 0, total = 0;
   // endgames with 7 pieces or fewer: the tablebase's exact result replaces the engine's guess
@@ -468,7 +544,7 @@ async function deepCheck(g, onStep = null, sid = null, { save = null, stale = nu
       if (stale && stale()) return -1;
       if (onStep) onStep(++k, total);
       const mine = fens[i].split(' ')[1] === g.color;
-      const r = await engine.search(fens[i], { nodes: engine.budget('deep'), multipv: mine ? 3 : 1, bg: true, full: true }); // the same budget for both sides; lines of 6+ plies (js/pv.js)
+      const r = await engine.search(fens[i], { nodes: engine.budget('deep'), multipv: mine ? 3 : 1, bg: true, full: true, resume }); // the same budget for both sides; lines of 6+ plies (js/pv.js)
       if (!r.l.length) return -1; // cancelled
       g.ev[i] = { ...r, d: 1 };
       if (save && k % 3 === 0) save(g);
@@ -517,7 +593,7 @@ function quickKick() {
       }
     } finally {
       QK.running = null;
-      if (changed && ['today', 'games', 'me', 'progress'].includes(location.hash.slice(1) || 'today')) routeIdle();
+      if (changed && listPage(['today', 'games', 'me', 'progress'])) routeIdle();
     }
   })();
 }
@@ -536,7 +612,7 @@ function addGame(g, cls, { lazy = false } = {}) {
   const rid = g.id.replace(/[^A-Za-z0-9]/g, '');
   Object.defineProperty(g, 'rid', { value: rid, enumerable: false, configurable: true });
   if (cls && g.cls) delete g.cls;
-  S.games.push(g); S.byId[g.id] = g; S.byRid[rid] = g; S.cls[g.id] = cls || classifyGame(g);
+  S.games.push(g); S.gamesV = (S.gamesV || 0) + 1; S.byId[g.id] = g; S.byRid[rid] = g; S.cls[g.id] = cls || classifyGame(g);
   if (SX.SK.factsFresh(g.skf, g.skfv, g)) S.skf[g.id] = g.skf; delete g.skf; delete g.skfv; // the skill facts kept with the game (made again when its rules or labels changed)
   if (g.lab && g.labv === LABV) { S.labels[g.id] = g.lab; if (typeof g.labm === 'string') S.labm[g.id] = { c: g.labm, counts: g.lab }; if (g.qp) QK.todo.add(g.id); }
   else if (lazy) { S.labels[g.id] = { ...Object.fromEntries([...LABELS, 'blunders'].map(k => [k, 0])), opp: Object.fromEntries([...LABELS, 'blunders'].map(k => [k, 0])) }; Object.defineProperty(S.labels[g.id], 'lazy', { value: true }); }
@@ -550,7 +626,7 @@ function relabelLater(list) {
   bgAll(list, g => { const l = S.labels[g.id]; return S.byId[g.id] === g && !!l && l.lazy ? { lab: true } : null; }, g => {
     const l = S.labels[g.id]; if (S.byId[g.id] !== g || !l || !l.lazy) return;
     setLabels(g); store.put('games', g.id, gameDoc(g)).catch(() => {});
-  }, () => { if (list.length && ['today', 'games', 'me', 'progress'].includes(location.hash.slice(1) || 'today')) routeIdle(); quickKick(); });
+  }, () => { if (list.length && listPage(['today', 'games', 'me', 'progress'])) routeIdle(); quickKick(); });
 }
 // ---- the background classifications and labels, in slices (docs/notes/2026-12-18-perf.md) ----
 // One queue, one game at a time, after the page is idle: the game is copied (its moves, lines and threat searches as they are now), classified
@@ -625,7 +701,7 @@ function repairKick() {
     } catch (e) { RP.err = e.message || String(e); } // the engine failed: the games left keep no anav and are tried at the next start
     finally {
       RP.running = null;
-      if (changed && ['today', 'games', 'me', 'progress'].includes(location.hash.slice(1) || 'today')) routeIdle();
+      if (changed && listPage(['today', 'games', 'me', 'progress'])) routeIdle();
     }
   })();
 }
@@ -639,7 +715,7 @@ function clsLater(list) {
   if (!list.length) return;
   for (const g of list) S.clsStale.add(g.id);
   bgAll(list, g => (S.byId[g.id] === g ? { cls: true } : null), (g, r) => { if (S.byId[g.id] !== g) { S.clsStale.delete(g.id); return; } if (r.ok) S.clsStale.delete(g.id); store.put('games', g.id, gameDoc(g)).catch(() => {}); },
-    () => { S.thrVer = (S.thrVer || 0) + 1; if (['today', 'games', 'me', 'progress'].includes(location.hash.slice(1) || 'today')) routeIdle(); });
+    () => { S.thrVer = (S.thrVer || 0) + 1; if (listPage(['today', 'games', 'me', 'progress'])) routeIdle(); });
 }
 // The one blunder number (Blunder plus Miss with a loss of 20 or more) for the games list, the week, the streak, the XP and the import message.
 const nBl = g => SX.blundersOf(g, S.labels);
@@ -807,7 +883,7 @@ function fpKick() {
 }
 // a game newly left out: the list screens show it at once, and the notice is given once
 function fpFound() {
-  if (['today', 'games'].includes(location.hash.slice(1) || 'today')) routeIdle();
+  if (listPage(['today', 'games'])) routeIdle();
   fpNotice();
 }
 // The one-time notice: a toast on a main page (never in a drill), once per game (S.meta.fpSeen: game id -> when he was told). No sound.
@@ -957,7 +1033,7 @@ function route(nav) {
   inSession = null; paceStop(PACE && PACE.count ? PACE.count() : 0); CAPNOTE = null;
   setNames(S.games.map(g => g.opp));
   cleanup();
-  const h = location.hash.replace('#', '') || (S.meta.introDone ? 'today' : 'intro-1');
+  const h = location.hash.replace('#', '') || (S.meta.introDone || !configured() || !S.games.length ? 'today' : 'intro-1');
   const TAB = { analysis: 'train', bcdrill: 'train', thrdrill: 'train', swapdrill: 'train', pundrill: 'train', bforce: 'train', lessons: 'train', lesson: 'train', caroline: 'openings', spar: 'openings', tr: 'train', vision: 'train', blind: 'train', week: 'me', rush: 'train', roast: 'me', rookend: 'train', models: 'train', model: 'train', dtree: 'openings', dline: 'openings', dragon: 'openings', dragonline: 'openings', grtree: 'openings', grline: 'openings', najdorf: 'openings', najline: 'openings', trades: 'train', refute: 'train', convert: 'train', whiteline: 'openings', white: 'openings', play: 'train', endgames: 'train', eg: 'train', deck: 'train', boss: 'train', caro: 'openings', tactics: 'train', patterns: 'train', calc: 'train', trophies: 'me', fix: 'games', game: 'games', import: 'games', villains: 'me', progress: 'me', skill: 'me', settings: 'me', surprise: 'openings', scout: 'openings', prep: 'openings', warmup: 'today', intro: 'today' };
   const tab = TAB[h.split('-')[0]] || h.split('-')[0];
   if (['today', 'train', 'openings', 'games', 'me'].includes(h)) { S.lastPage = h; S.fromPlan = false; S.planCap = null; }
@@ -971,7 +1047,7 @@ function route(nav) {
   const views = { roast: vRoast, analysis: vAnalysis, lessons: vLessons, lesson: vLesson, caroline: vCaroLine, spar: vSpar, vision: vVision, blind: vBlind, week: vWeek, bcdrill: vBcDrill, thrdrill: vThrDrill, swapdrill: vSwapDrill, pundrill: vPunDrill, bforce: vBForce, rush: vRush, rookend: vRookEnd, models: vModels, model: vModel, dtree: vDTree, dline: vWhiteLine, dragon: () => vTree(TREES.dragon), dragonline: vWhiteLine, grtree: () => vTree(TREES.gr), grline: vWhiteLine, najdorf: () => vTree(TREES.najdorf), najline: vWhiteLine, trades: vTrades, refute: vRefute, convert: vConvert, whiteline: vWhiteLine, white: vWhite, play: vPlay, endgames: vEndgames, eg: vEg, calc: (id) => calcSession(5, id || null), me: vProgress, settings: vSettings, surprise: vSurprise, scout: vScout, prep: vPrep, warmup: vWarmup, tactics: vTrain, tr: vGroup, openings: vOpenings, patterns: vPatterns, today: vToday, intro: vIntro, games: vGames, game: vGame, fix: vFix, train: vTrain, deck: vDeck, boss: vBoss, caro: vCaro, villains: vSpots, trophies: vTrophies, progress: vProgress, skill: vSkill, import: vImport };
   if (!hasRep() && ['caro', 'white', 'dtree', 'caroline', 'whiteline', 'dline', 'dragon', 'dragonline', 'grtree', 'grline', 'najdorf', 'najline', 'spar', 'surprise', 'prep'].includes(name)) vNoRep();
   else if (['caro', 'caroline', 'dragon', 'dragonline', 'grtree', 'grline', 'dtree', 'dline', 'najdorf', 'najline'].includes(name) && TREES[name.startsWith('dragon') ? 'dragon' : name.startsWith('gr') ? 'gr' : name.startsWith('caro') ? 'caro' : name.startsWith('naj') ? 'najdorf' : 'd'].off) go('openings');
-  else (views[name] || vToday)(...args);
+  else if (!deskSplit(h, views)) (views[name] || vToday)(...args);
   window.scrollTo(0, 0);
   roastCheck(); fpNotice();
   const depth = S.navDepth || 0, dir = nav === -1 || (nav && depth < lastDepth) ? -1 : 1; lastDepth = depth;
@@ -979,7 +1055,99 @@ function route(nav) {
 }
 // Background work (the analysis of a new game, the relabelling) draws the list screens again: never while a drill or a game is open on the
 // same address (a drill started from Today keeps #today), as route() would wipe it
-function routeIdle() { if (!routed || inSession || S.guard || view.querySelector('.topbar')) return; route(); } // (not before the start draws the first screen: it has the data then)
+function routeIdle() {
+  if (!routed || inSession || S.guard) return; // (not before the start draws the first screen: it has the data then)
+  if (SPLIT && SPLIT.hash === curHash()) return deskRefreshSoon(); // a computer's list beside its detail: the list alone, in place
+  if (view.querySelector('.topbar')) return;
+  route();
+}
+
+/* ---- desktop mode (docs/specs/2026-12-19-desktop.md): Games and Me as a list with a detail pane beside it ---- */
+const DESKQ = window.matchMedia ? matchMedia(DK.DESK_QUERY) : { matches: false };
+// SPLIT: the list page (vGames, vProgress) drawn as it is and kept in an <aside class="dsk-list">, while the detail route draws into the page
+// beside it as on its own page. A detail that draws itself again (the review's summary after its step-through, Settings) gets the aside back
+// (deskAttach, from the page's observer); a board screen, a drill or another address leaves it out.
+let SPLIT = null;
+const curHash = () => location.hash.replace('#', '') || 'today';
+// background work redraws these pages (routeIdle): the page on screen, or (a computer) the list beside a detail (#game-…, #week, #me-…)
+const listPage = pages => pages.includes(curHash()) || (!!SPLIT && SPLIT.hash === curHash() && pages.includes(SPLIT.list));
+// the focus goes somewhere outside the list: nothing of the list to give it back to
+document.addEventListener('focusin', e => { if (SPLIT && !SPLIT.aside.contains(e.target)) SPLIT.fk = null; });
+function deskSplit(h, views) {
+  const sp = DESKQ.matches ? DK.splitOf(h) : null, was = SPLIT;
+  SPLIT = null;
+  if (!sp) { deskAttach(); return false; }
+  const rid = sp.list === 'games' && !sp.detail ? deskPick() : null;
+  const det = sp.detail || DK.defaultDetail(sp.list, rid);
+  if (!det || !views[det[0]]) { deskAttach(); return false; } // Games with no game yet: the list alone
+  const lr = DK.LISTS[sp.list], render = () => views[lr[0]](...lr.slice(1));
+  render();
+  const aside = document.createElement('aside');
+  aside.className = 'dsk-list'; aside.dataset.list = sp.list; aside.setAttribute('aria-label', sp.list === 'games' ? 'Games' : sp.list === 'skills' ? 'Skills' : 'Me');
+  aside.append(...view.childNodes);
+  const href = '#' + det.join('-');
+  for (const a of aside.querySelectorAll('a[href]')) if (a.getAttribute('href') === href) { a.setAttribute('aria-current', 'true'); a.classList.add('dsk-cur'); }
+  // st: where the list is scrolled (an element taken off the page and put back starts at its top: the detail draws itself again)
+  // auto: the game Games picked by itself, picked again once if the games were still being classified (S.clsStale) at the first paint
+  const S0 = SPLIT = { list: sp.list, hash: h, top: !sp.detail, aside, st: 0, render, stale: false, picked: false,
+    auto: rid ? { rid, provisional: S.clsStale.size > 0 } : null };
+  aside.addEventListener('scroll', () => { if (aside.isConnected) S0.st = aside.scrollTop; }, { passive: true });
+  // fk: what has the focus in the list (a row, a chip), to give it back when the detail draws itself again and takes the aside off the page
+  aside.addEventListener('focusin', () => { S0.fk = focusKey(aside); });
+  // the game Games opens by itself is a preview (no review starts); a game he picked is his review, as on a phone
+  views[det[0]](...det.slice(1), ...(det[0] === 'game' && !sp.detail ? [undefined, { preview: true }] : []));
+  deskAttach();
+  // the list keeps its place when a row of it opens the next detail; the game Games opens with brings its row into view (Me starts at its top)
+  if (was && was.list === sp.list) aside.scrollTop = S0.st = was.st;
+  else if (sp.list === 'games') { const c = aside.querySelector('.dsk-cur'); if (c && c.offsetTop + c.offsetHeight > aside.clientHeight) aside.scrollTop = S0.st = c.offsetTop - aside.clientHeight / 3; }
+  return true;
+}
+// the game Games opens by itself: the newest loss not reviewed yet, else the newest game (js/desk.js pickGame)
+const deskPick = () => DK.pickGame(S.games, { lost: g => S.cls[g.id] && S.cls[g.id].score === 0, reviewed: g => !S.imported.has(g.id) || !!(S.reviews[g.id] && S.reviews[g.id].done) });
+// the aside in the page while its split is the screen; the body's classes: session (a training screen: no tabs, the bottom bar), dsk-split, dsk-top
+function deskAttach() {
+  const on = !!SPLIT && SPLIT.hash === curHash() && !inSession && !view.querySelector(':scope > .boardwrap');
+  document.body.classList.toggle('dsk-split', on);
+  document.body.classList.toggle('dsk-top', on && SPLIT.top);
+  document.body.classList.toggle('session', !on && !!view.querySelector('.topbar'));
+  if (on && SPLIT.aside.parentNode !== view) {
+    view.prepend(SPLIT.aside); SPLIT.aside.scrollTop = SPLIT.st; // (after the classes: it scrolls only in the split's layout)
+    const ae = document.activeElement, fe = SPLIT.fk && (!ae || ae === document.body) && SPLIT.aside.querySelector(SPLIT.fk);
+    if (fe) fe.focus({ preventScroll: true }); // the focus it had (taken off the page with it): Enter stays the row's or the chip's
+    if (SPLIT.stale) { SPLIT.stale = false; deskRefreshSoon(); } // background work finished while a board screen had the page
+  }
+  if (!on && SPLIT && SPLIT.aside.parentNode === view) SPLIT.aside.remove();
+}
+// Background work (a game analysed, the labels redone) draws the list again beside the detail, which stays as it is (its nodes, its state):
+// the list page is drawn into the page for a moment and moved into the same aside, its scroll and its marked row kept.
+// Many games finish one after another while the analysis runs: one redraw for all that finish within about 400 ms (and in an animation frame).
+let DRL = 0;
+function deskRefreshSoon() { if (!DRL) DRL = setTimeout(() => requestAnimationFrame(() => { DRL = 0; deskRefreshList(); }), 400); }
+// what has the focus in the list, as a selector that finds it again after the redraw (a row by its link, a chip by its filter, else its id)
+function focusKey(root) {
+  const f = document.activeElement; if (!f || f === document.body || !root.contains(f)) return null;
+  const h = f.getAttribute('href'), d = f.dataset || {};
+  return h ? `[href="${CSS.escape(h)}"]` : d.f ? `[data-f="${CSS.escape(d.f)}"]` : f.id ? '#' + CSS.escape(f.id) : null;
+}
+function deskRefreshList() {
+  const sp = SPLIT; if (!sp || sp !== SPLIT) return;
+  if (sp.aside.parentNode !== view) { sp.stale = true; return; } // a board screen has the page: when the list comes back
+  // the game Games picked by itself before the games were classified: picked again, once, unless he has opened or started one himself
+  if (sp.top && sp.auto && sp.auto.provisional && !S.clsStale.size) {
+    sp.auto.provisional = false;
+    if (!sp.picked && deskPick() !== sp.auto.rid) { route(); return; }
+  }
+  const st = sp.aside.scrollTop, y = window.scrollY, cur = sp.aside.querySelector('.dsk-cur'), fk = focusKey(sp.aside);
+  const href = cur && cur.getAttribute('href'), keep = [...view.childNodes].filter(n => n !== sp.aside);
+  sp.render();
+  sp.aside.replaceChildren(...view.childNodes);
+  view.replaceChildren(sp.aside, ...keep);
+  if (href) for (const a of sp.aside.querySelectorAll('a[href]')) if (a.getAttribute('href') === href) { a.setAttribute('aria-current', 'true'); a.classList.add('dsk-cur'); }
+  sp.aside.scrollTop = sp.st = st; if (window.scrollY !== y) window.scrollTo(0, y);
+  const fe = fk && sp.aside.querySelector(fk); if (fe) fe.focus({ preventScroll: true }); // (the focus where it was: Enter stays the row's or the chip's)
+}
+// the window crosses 1600 px (or the height 760): a list page draws again in its own layout
+if (DESKQ.addEventListener) DESKQ.addEventListener('change', () => { if (routed && !inSession && !ANA && DK.splitOf(curHash()) && !view.querySelector(':scope > .boardwrap')) route(); });
 let skipPop = false;
 // drills that own their address (no session entry of their own): leaving one by a button replaces it, so Back never lands in it again (D1)
 const OWNED = ['bcdrill', 'thrdrill', 'bforce', 'swapdrill', 'pundrill', 'calc'];
@@ -1144,6 +1312,7 @@ const newLessonsN = () => LESSONS.filter(L => !lessonItem(L) && !L.calc).length;
 let hrsOutside = false;
 const prepLine = (n, d) => (d == null ? `Prep: ${n} new today` : `Prep: ${n} new today (game in ${d} days)`);
 function vToday() {
+  if (!configured()) return vWelcome(); // a stranger, until the first run is built
   if (needsPicker(PREF)) showLookPicker(); else rankCheck();
   skillWeekCheck();
   caroCheckGames(); surScanOnce(); if (!ROOKEND) loadRookEnd().catch(() => {});
@@ -1259,7 +1428,7 @@ function vToday() {
   const gate = PL.ratedGate({ rules: RULES, lossRun, breakUntil, mustLeft, lastUnreviewed: !!unrev });
   if (!RULES || !(lossRun >= 2)) extra.push({ href: '#warmup', short: 'Warm-up before a game', g: 'mine', s: `${3} of your recent mistakes, then your game checklist.`, tagMin: 3, done: (dl.warm || 0) > tg.length });
   if (!RULES) extra.push({ href: '#import', short: 'Rated games', g: 'play', s: 'Play on Chess.com, then import them here.', count: tg.length ? `${tg.length} today` : '', gameMin: 20, done: false });
-  else extra.push({ href: gate.why === 'review' ? `#game-${unrev.rid}` : '#import', g: 'play', gameMin: 20, done: gate.done, wait: gate.wait, count: tg.length ? `${tg.length} today` : '',
+  else extra.push({ href: gate.why === 'review' ? `#game-${unrev.rid}` : '#import', g: 'play', gameMin: 20, done: gate.done || tg.length >= 1, wait: gate.wait, count: tg.length ? `${tg.length} today` : '',
     short: gate.why === 'break' ? `Rated games: after ${hhmm(breakUntil)}` : gate.why === 'must' ? 'Rated games: after your must-dos' : gate.why === 'review' ? (unrevLoss ? 'Rated games: after your last-loss review' : 'Rated games: after your last-game review') : 'Rated games',
     s: gate.why === 'stop' ? 'Two losses in a row: done for today.' : gate.why === 'break' ? `After your break, from ${hhmm(breakUntil)}. Train meanwhile.` : gate.why === 'must' ? `First your ${mustLeft} must-do${mustLeft > 1 ? 's' : ''}.` : gate.why === 'review' ? (unrevLoss ? 'First review your last loss, while you remember it.' : 'First review your last game, while you remember it.') : (isBlitz() ? 'Rapid or blitz on Chess.com (3 min or more), then import it.' : 'Rapid on Chess.com (10 min or more), then import it.') });
   // must-dos finished today: a line in the Done box, with the minutes they asked for
@@ -1299,19 +1468,19 @@ function vToday() {
     <div class="chips hrs hrsmenu" id="hrs" role="group" aria-label="Training today" hidden>${PL.HOURS.map(h => `<button type="button" data-v="${h}" class="${h === hours ? 'on' : ''}" aria-pressed="${h === hours}">${h === 0.5 ? '30 min' : h === 1 ? '1 hour' : h + ' hours'}</button>`).join('')}</div></div>`;
   view.innerHTML = `${pageHead('Today', `<div class="phr">${hoursHtml}${levelChip()}</div>`)}${syncPill()}${fpTodayHtml()}
   ${RULES && lossRun >= 2 ? '<p class="banner stop">Two losses today. No more rated games: train instead.</p>' : breakUntil ? `<p class="banner stop">Break after your loss: next rated game after ${hhmm(breakUntil)}.</p>` : ''}
-  ${!S.meta.movedIn && !S.meta.noMove && !((S.meta.xp || {}).total) && !S.imported.size ? `<section class="hero" style="--c:var(--acc)"><h2>Bring over your progress</h2><p>From the Claude version: there, go to Me and tap Save backup file. Then choose that file here.</p><div id="bkin3"></div><button type="button" class="ghost" id="nomove" style="margin-top:4px">I'm new: start fresh</button></section>` : ''}
+  ${S.meta.legacy && !S.meta.movedIn && !S.meta.noMove && !((S.meta.xp || {}).total) && !S.imported.size ? `<section class="hero" style="--c:var(--acc)"><h2>Bring over your progress</h2><p>From the Claude version: there, go to Me and tap Save backup file. Then choose that file here.</p><div id="bkin3"></div><button type="button" class="ghost" id="nomove" style="margin-top:4px">I'm new: start fresh</button></section>` : ''}
   ${!S.meta.introDone && S.games.length ? `<a class="banner intro" href="#intro-1">${ic('spark', 'var(--acc)')}<span>See what your games say · 2 min</span></a>` : ''}
   ${prepTodayHtml()}
-  <div class="todaygrid"><div>
+  <div class="todaygrid"><div class="today-next">
   ${next ? `<section class="hero next ${next.urgent ? 'urgent' : ''}" data-area="${next.g}" style="--c:${GC[next.g]}">
     <div class="eyebrow"><span>Next</span><span${planMin ? ' data-count="min-done"' : ''}>${planMin ? `${doneMin} of ${planMin} min done` : `${doneN} of ${steps.length} done`}</span></div>
     <div class="progress plan-bar" aria-hidden="true"><i style="width:${planMin ? Math.min(100, Math.round(doneMin / planMin * 100)) : 0}%"></i></div>
     ${brk ? '<p class="brk" id="brk">Break: 5 minutes. Stand up, drink water.</p>' : ''}
     <div class="nx">${ic(GI[next.g], GC[next.g], 'big')}<div><h2>${esc(next.short)}${next.must ? ' <span class="musttag">Must</span>' : ''}</h2><p>${next.sHtml || esc(next.why || next.s)}</p>${next.blk ? `<p class="soft nxmin">${minTxt(next.minutes)}</p>` : ''}</div></div>
     ${next.href ? `<a href="${next.href}" tabindex="-1"><button type="button">Start</button></a>` : `<button type="button" data-go="${next.blk}">${goLabel(next)}</button>`}</section>`
-    : open.length ? `<section class="hero next"><div class="eyebrow"><span>Training done</span></div><h2>Rated games: wait a little</h2><p>${esc(open[0].s)}</p></section>`
+    : open.length ? `<section class="hero next"><div class="eyebrow"><span>Training done</span></div><h2>${esc(open[0].short)}</h2><p>${esc(open[0].s)}</p>${open[0].wait && open[0].href && open[0].href.startsWith('#game-') ? `<a href="${open[0].href}" tabindex="-1"><button type="button">Review it now</button></a>` : ''}</section>`
     : `<section class="hero next" id="plandone"><div class="eyebrow"><span>All ${steps.length} done</span></div><h2>Today's plan is complete</h2><p>Anything more is a bonus. Pick something in Train.</p></section>`}
-  </div><div>
+  </div><div class="today-plan">
   <section class="card plancard"><h2>Training today</h2>
   ${open.length ? `<div class="list plan">${open.map(rowHtml).join('')}</div>` : ''}
   ${hiddenMust ? `<p class="note lighter">Must-dos left for tomorrow: ${hiddenMust}</p>` : ''}
@@ -1319,6 +1488,7 @@ function vToday() {
   ${PLAN.light ? `<p class="note lighter">Your plan is lighter today: ${PLAN.free} minutes free.</p>` : ''}
   ${blockRows.some(r => r.must && !r.done) ? `<p class="note lighter mustnote">${esc(SX.MUST_NOTE)}</p>` : ''}</section>
   ${shut.length + mustDone.length ? `<details class="card donebox"><summary><h2>Done today · ${shut.length + mustDone.length}</h2></summary><div class="list plan">${[...shut, ...mustDone].map(rowHtml).join('')}</div></details>` : ''}
+  </div><div class="today-side">
   ${must.length ? `<a class="item wkline" href="#me">${ic('fire', 'var(--acc)')}<span><b>${esc(SX.FOCUS_TITLE)}</b><br><small class="wks">${must.map(x => `<span>${esc(x.title)}</span>`).join('')}</small></span></a>` : ''}
   </div></div>`;
   if ($('#bkin3')) { backupPicker($('#bkin3')); $('#nomove').onclick = () => { S.meta.noMove = true; saveMeta(); vToday(); }; }
@@ -1417,7 +1587,7 @@ function vIntro(step = '1') {
       <p class="big">${st.n} games in ${st.days} days</p>
       <div class="stat"><div><b class="num">${st.perGame.toFixed(1)}</b>clear blunders a game</div>
       <div><b>${st.afterLoss} of ${st.afterLossN}</b>points in games started right after a loss (by rating you should have scored about ${Math.round(st.afterLossExp)})</div>
-      ${USER === OWNER ? `<div><b>${st.scandPts} of ${st.scandN}</b>points with the old 2...Nf6 Scandinavian</div>` : ''}</div>
+      ${S.meta.owner ? `<div><b>${st.scandPts} of ${st.scandN}</b>points with the old 2...Nf6 Scandinavian</div>` : ''}</div>
       <p>This app trains exactly these things, using your own games.</p>${next('Meet your villains')}</section>`;
     $('#next').onclick = () => go('intro-2');
   } else if (step === '2') {
@@ -1481,12 +1651,14 @@ function vGames() {
     }).join('')}</div></section>`;
   }).join('')}</div>
   ${S.games.filter(keep).length > 150 ? '<p class="note">Showing your newest 150 games.</p>' : ''}`;
-  for (const b of view.querySelectorAll('#gf [data-f]')) b.onclick = () => { S.gameFilter = b.dataset.f; vGames(); };
+  // (on a computer the list sits beside a game: both again, the focus back on the chip so Enter stays the chip's, never the summary's primary)
+  for (const b of view.querySelectorAll('#gf [data-f]')) b.onclick = () => { S.gameFilter = b.dataset.f; if (!SPLIT) return vGames(); route(); const c = document.querySelector(`.dsk-list #gf [data-f="${CSS.escape(b.dataset.f)}"]`); if (c) c.focus({ preventScroll: true }); };
 }
 
 /* ---- the review (docs/specs/2026-12-16-game-review.md, lane R): the summary of a game, then the game move by move ---- */
 let rvRO = null; // watches the board, so the badge follows its size
 let rvKeyH = null; // the Home/End listener of the open review (one at a time)
+let RETRY_KEY = null; // the review's N (Next mistake) listener while it is open
 const RV_RETRY = ['inaccuracy', 'mistake', 'miss', 'blunder'], RV_ARROW = ['good', 'inaccuracy', 'mistake', 'miss', 'blunder'];
 /* ---- the eval graph of the game review, shared with the analysis board: White's winning chances at positions 0..N ---- */
 // dots: [{ pos, label }] put on the graph (a position index and its label colour)
@@ -1494,15 +1666,16 @@ const RV_RETRY = ['inaccuracy', 'mistake', 'miss', 'blunder'], RV_ARROW = ['good
 // so a step never blinks. holder: the box (.rvcoach) or the element the box is drawn into. face: PICS.FACES.
 function coachFig(holder, face) {
   const box = holder && (holder.matches('.rvcoach') ? holder : holder.querySelector('.rvcoach')); if (!box) return;
+  PICS.preloadReviewArt();
   let f = holder._fig;
-  if (!f || f.dataset.lang !== getLang()) { const t = document.createElement('template'); t.innerHTML = PICS.img('mascot', face, { size: 52, lang: getLang(), cls: 'coachfig' }); f = holder._fig = t.content.firstElementChild; f.dataset.lang = getLang(); }
+  if (!f || f.dataset.lang !== getLang()) { const t = document.createElement('template'); t.innerHTML = PICS.img('mascot', face, { size: 52, lang: getLang(), cls: 'coachfig', eager: true }); f = holder._fig = t.content.firstElementChild; f.dataset.lang = getLang(); }
   else if (f.dataset.pic !== 'mascot:' + face) { f.src = PICS.src('mascot', face); f.alt = PICS.altOf('mascot', face, getLang()); f.dataset.pic = 'mascot:' + face; }
   if (box.firstChild !== f) box.prepend(f);
 }
 const lbIconH = (l, cls = '', ply = '-') => `<i class="lb ${cls}" data-k="${ply}:${l}" data-label="${l}" style="--c:var(--lb-${l})" aria-hidden="true">${LABEL_SYM[l]}</i>`;
 function rvGraphHtml(WP, N, cur, dots = []) {
   const W = 400, H = 90, pts = WP.map((w, i) => `${(i / Math.max(1, N) * W).toFixed(1)},${(H * (1 - w / 100)).toFixed(1)}`);
-  return `<svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" aria-hidden="true"><rect class="gbg" width="${W}" height="${H}"/><polygon class="garea" points="0,${H} ${pts.join(' ')} ${W},${H}"/><line class="gmid" x1="0" y1="${H / 2}" x2="${W}" y2="${H / 2}"/></svg>`
+  return `<svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" aria-hidden="true"><rect class="gbg" width="${W}" height="${H}"/><polygon class="garea" points="0,${H} ${pts.join(' ')} ${W},${H}"/><line class="gmid" x1="0" y1="${H / 2}" x2="${W}" y2="${H / 2}"/><polyline class="gline" points="${pts.join(' ')}"/></svg>`
     + dots.map(d => `<i class="gdot" style="left:${(d.pos / Math.max(1, N) * 100).toFixed(2)}%;top:${(100 - WP[d.pos]).toFixed(1)}%;--c:var(--lb-${d.label})"></i>`).join('')
     + `<i class="gcur" id="rv-gcur" style="left:${(cur / Math.max(1, N) * 100).toFixed(2)}%"></i>`;
 }
@@ -1517,17 +1690,24 @@ function rvGraphHook(el, N, { down: onDown, move: onMove, up: onUp, cancel: onCa
   el.addEventListener('pointerup', e => { if (!isDown) return; isDown = false; onUp(at(e)); });
   el.addEventListener('pointercancel', () => { isDown = false; onCancel(); });
 }
-function vGame(rid, plyArg) {
+// preview: the summary the Games page opens by itself beside its list on a computer (desktop mode): no review timer, nothing seen or reviewed,
+// until he starts the step-through (Start review, Fix my mistakes, a key moment, the graph: renderStep)
+function vGame(rid, plyArg, { preview = false } = {}) {
   const g = S.byRid[rid]; if (!g) return go('games');
   const id = g.id; S.lastGame = rid;
   const sid = SID, fens = fensOf(g), N = g.san.length, me = g.color;
   let c = S.cls[id];
   const rev = S.reviews[id] || { id, flags: {}, done: false };
-  const track = S.imported.has(id); // only the games he imported count as reviewed (and give XP)
+  let track = S.imported.has(id) && !preview; // only the games he imported count as reviewed (and give XP)
+  const engage = () => { if (!preview) return; preview = false; track = S.imported.has(id); if (track && !rev.done) paceStart('review', 1); if (SPLIT && SPLIT.top) SPLIT.picked = true; };
   if (track && !rev.done) paceStart('review', 1);
   if (rvRO) { rvRO.disconnect(); rvRO = null; }
   let seenT = null, dragging = false;
-  let LB = [], WP = [], cur = 0, mode = 'load', tok = 0, retry = null, lineOn = false, filt = null, deepMsg = '', moreOpen = false;
+  let LB = [], WP = [], cur = 0, mode = 'load', tok = 0, retry = null, lineOn = false, lineDraw = null, filt = null, deepMsg = '', moreOpen = false;
+  // his mistakes whose best move may be drawn: Retry is offered there, so the green arrow waits for a try that failed (or was right), Show me,
+  // or his stepping on past the move (UX review finding 7: the arrow gave the answer the coach's hint kept back)
+  const revealed = new Set();
+  let lateDeep = false; // a deep result came while a Retry was open (taken when it ends)
   let fix = null; // Fix my mistakes (a lost game): { list: the plies retried first, k: the one on the board }
   // plies the deeper check has still to look at (content review S5): their quick evals can be wrong, so the coach says nothing about them until it is done
   let deepPend = null;
@@ -1569,7 +1749,10 @@ function vGame(rid, plyArg) {
     const pr = priceOfD5(resGames(S.games), x => S.cls[x.id].score);
     return pr ? `<p class="rvprice" id="rv-price"><span>${esc(RT.price(pr.p, pr.n, pr.p2))}</span> <span>${esc(RT.priceAns)}</span> ${e4.map(x => `<b>${esc(x.name)}</b>`).join(' · ')}</p>` : '';
   }
+  // a deep result that came while a Retry was open: its labels now (the screen is drawn right after)
+  function flushLate() { if (!lateDeep) return; lateDeep = false; relabel(); checkDone(); quickNow(); }
   function renderSummary() {
+    flushLate();
     mode = 'sum'; lineOn = false; retry = null; fix = null;
     if (rvRO) { rvRO.disconnect(); rvRO = null; }
     if (board) { board.destroy(); board = null; }
@@ -1725,14 +1908,17 @@ function vGame(rid, plyArg) {
   // the key moments list, can always be finished with Next: the Today plan's rated games wait for it, docs/specs/2026-12-19-today-plan.md)
   const nextKey = () => { const k = keyPlies().find(p => p + 1 > cur); if (k != null) return k; const seen = new Set(rev.seen || []); return track && !rev.done ? mistakePlies(g, LB).find(p => !seen.has(p) && p + 1 !== cur) : undefined; };
   function renderBar() {
-    const L = cur > 0 ? LB[cur - 1] : null, busy = !!retry || lineOn, fx = !!(retry && retry.fix), tried = fx && (retry.state === 'right' || retry.state === 'wrong');
+    // a shown line (finding 14 of the UX review): the ◀ ▶ under the board step through it, and the bar holds only "Back to the game"
+    const L = cur > 0 ? LB[cur - 1] : null, fx = !!(retry && retry.fix), tried = fx && (retry.state === 'right' || retry.state === 'wrong');
     const nx = nextKey();
-    const bn = $('#rv-next'); if (bn) { bn.hidden = nx == null || fx; bn.disabled = !!retry; bn.textContent = RT.nextKey; }
+    const bn = $('#rv-next'); if (bn) { bn.hidden = nx == null || fx || lineOn; bn.disabled = !!retry; bn.textContent = RT.nextKey; }
     const sk = $('#rv-skip'); if (sk) sk.hidden = !fx || tried;
     const fn = $('#rv-fnext'); if (fn) { fn.hidden = !tried; fn.textContent = fix && fix.k + 1 < fix.list.length ? RT.nextMistake : RT.fixGo; }
-    const rb = $('#rv-retry'); if (rb) rb.hidden = !(L && L.color === me && RV_RETRY.includes(L.label) && !retry);
-    const lb = $('#rv-line'); if (lb) lb.hidden = !(cur > 0 && g.ev[cur - 1] && g.ev[cur - 1].l.length) || !!retry;
-    for (const k of ['first', 'prev', 'nextm', 'last']) { const b = $('#' + k); if (b) b.disabled = busy; }
+    const rb = $('#rv-retry'); if (rb) { const here = !!(L && L.color === me && RV_RETRY.includes(L.label)); rb.hidden = !!retry || lineOn || (!here && !retryPlies(LB, me).length); rb.textContent = here ? RT.retry : RT.retryAny; } // never a dead button
+    const lb = $('#rv-line'); if (lb) lb.hidden = !(cur > 0 && g.ev[cur - 1] && g.ev[cur - 1].l.length) || !!retry || lineOn;
+    const lk = $('#rv-lback'); if (lk) lk.hidden = !lineOn;
+    const more = $('#rv-panel .rvmore'); if (more) more.hidden = lineOn;
+    for (const k of ['first', 'prev', 'nextm', 'last']) { const b = $('#' + k); if (b) b.disabled = !!retry; }
     const fc = $('#rv-filter'); if (fc) { fc.hidden = !filt; if (filt) { const k = filt.plies.indexOf(cur - 1); fc.innerHTML = `<span>${esc(LABEL_EN[filt.label])}</span> <span>${k >= 0 ? esc(RT.of(k + 1, filt.plies.length)) : ''}</span> <span aria-hidden="true">×</span>`; } }
   }
   // a key-moment ply counts as read only when its coach has stayed on a settled position for 1.5 s: no drag, no quick taps or held keys
@@ -1753,11 +1939,16 @@ function vGame(rid, plyArg) {
     if (board && cur > 0 && !lineOn && !retry) {
       const L = LB[cur - 1], p = cur - 1;
       if (!L || !L.label) board.lastMove(g.uci[p]);
-      else if (RV_ARROW.includes(L.label) && g.ev[p] && g.ev[p].l.length && g.ev[p].l[0].pv[0].slice(0, 4) !== g.uci[p].slice(0, 4)) board.arrow(g.ev[p].l[0].pv[0], 'good');
+      else if (RV_ARROW.includes(L.label) && g.ev[p] && g.ev[p].l.length && g.ev[p].l[0].pv[0].slice(0, 4) !== g.uci[p].slice(0, 4)) {
+        const asked = L.color === me && RV_RETRY.includes(L.label) && !revealed.has(p); // a retry moment: the answer stays hidden
+        if (!asked) board.arrow(g.ev[p].l[0].pv[0], 'good'); else board.lastMove(g.uci[p]);
+      }
     }
   }
   async function showPos(i, anim = true) {
+    if (cur > 0 && clampI(i) > cur) revealed.add(cur - 1); // stepping on past a move: its best move may be drawn when he comes back
     const my = ++tok; cur = clampI(i); lineOn = false; retry = null; moreOpen = false; fix = null; // moving through the game ends Fix my mistakes
+    flushLate();
     if (!board) return;
     if (board.inputOn) board.disable();
     await board.set(fens[cur], anim);
@@ -1765,6 +1956,8 @@ function vGame(rid, plyArg) {
     decorate();
   }
   async function renderStep(at) {
+    flushLate();
+    engage(); // (a preview becomes his review here)
     mode = 'step'; lineOn = false; retry = null; moreOpen = false; cur = clampI(at);
     if (rvRO) { rvRO.disconnect(); rvRO = null; }
     if (board) { board.destroy(); board = null; }
@@ -1777,16 +1970,20 @@ function vGame(rid, plyArg) {
         <div id="rv-open"></div>
         <div id="rv-graph" class="rvgraph small" role="img" aria-label="White's winning chances"></div>
         <div class="moves" id="mv"></div><p class="note deepnote" id="deepnote" hidden></p></section>
-      <div class="actions" id="gameact"><button type="button" class="alt" id="rv-retry">${esc(RT.retry)}</button><button type="button" class="alt" id="rv-line">${esc(RT.showLine)}</button><button type="button" id="rv-next">${esc(RT.nextKey)}</button><button type="button" class="alt" id="rv-skip" hidden>${esc(RT.skip)}</button><button type="button" id="rv-fnext" hidden>${esc(RT.nextMistake)}</button></div>`;
+      <div class="actions" id="gameact"><button type="button" class="alt" id="rv-retry">${esc(RT.retry)}</button><button type="button" class="alt" id="rv-line">${esc(RT.showLine)}</button><button type="button" id="rv-next">${esc(RT.nextKey)}</button><button type="button" class="alt" id="rv-skip" hidden>${esc(RT.skip)}</button><button type="button" id="rv-fnext" hidden>${esc(RT.nextMistake)}</button><button type="button" id="rv-lback" data-key="enter" data-esc hidden>Back to the game</button></div>`;
     const at0 = fix ? fix.list[fix.k] : cur; // Fix my mistakes opens on the position before his move
     board = new Board($('#b'), { fen: fens[at0], orientation: me, onMove: uci => retryMove(uci) });
+    if (window.__ct) window.__ct.review = { g, fens, me, LB, labels: () => LB, lateDeep: () => lateDeep, cur: () => cur, retry: () => retry, plies: () => retryPlies(LB, me) }; // dev only: for the e2e
     const bd = $('#b'), layer = document.createElement('div'); layer.className = 'rvlayer'; bd.appendChild(layer);
-    rvRO = new ResizeObserver(() => paintLayer()); rvRO.observe(bd); ONFLIP.add(paintLayer);
+    // the board redraws its squares a moment after a resize (cm-chessboard defers it with setTimeout): the labels follow after it, not before
+    rvRO = new ResizeObserver(() => setTimeout(paintLayer, 0)); rvRO.observe(bd); ONFLIP.add(paintLayer);
     // the eval bars turn with the board: White's part at White's side (rvflip: Black at the bottom), as on chess.com
     const evSide = () => { const w = $('.rvwrap'); if (w && board) w.classList.toggle('rvflip', board.orient === 'b'); };
     evSide(); ONFLIP.add(evSide);
     setDeep(deepMsg); paintGraph(); hookGraph();
-    $('#first').onclick = () => showPos(0); $('#prev').onclick = () => showPos(cur - 1); $('#nextm').onclick = () => showPos(cur + 1); $('#last').onclick = () => showPos(N);
+    // while a line shows they step through the line (lineDraw: its boardDemo), else through the game
+    $('#first').onclick = () => lineOn && lineDraw ? lineDraw(0) : showPos(0); $('#prev').onclick = () => lineOn && lineDraw ? lineDraw(lineDraw.at() - 1) : showPos(cur - 1);
+    $('#nextm').onclick = () => lineOn && lineDraw ? lineDraw(lineDraw.at() + 1) : showPos(cur + 1); $('#last').onclick = () => lineOn && lineDraw ? lineDraw(lineDraw.n()) : showPos(N);
     // a tapped move keeps its place on the screen: the coach and the opening panel above the list change height with each move, so the
     // page is scrolled by as much (Or 2026-12-18: the list jumped under his finger, up to 200 px)
     $('#mv').onclick = e => {
@@ -1797,7 +1994,7 @@ function vGame(rid, plyArg) {
     $('#rv-next').onclick = () => { const nx = nextKey(); if (nx != null) showPos(nx + 1); };
     $('#rv-filter').onclick = () => { filt = null; renderBar(); };
     $('#rv-sum').onclick = () => renderSummary();
-    $('#rv-retry').onclick = startRetry; $('#rv-line').onclick = showLine;
+    $('#rv-retry').onclick = retryHere; $('#rv-line').onclick = showLine; $('#rv-lback').onclick = () => showPos(cur);
     $('#rv-skip').onclick = fixNext; $('#rv-fnext').onclick = fixNext;
     $('#playhere').onclick = playOn; $('#analyze').onclick = () => { S.gamePly = { rid, ply: cur }; S.analysisLast = cur > 0 ? g.uci[cur - 1] : null; openAnalysis(fens[cur], me, 'game-' + rid); };
     // a swipe on the board steps through the game (only while the board takes no moves)
@@ -1827,51 +2024,97 @@ function vGame(rid, plyArg) {
     lineOn = true; retry = null; ++tok;
     paintLayer(); renderBar();
     $('#rv-coach').className = 'helpbox rvcoach';
-    $('#rv-coach').innerHTML = '<div id="rv-linebox"></div><p><button type="button" class="alt" id="rv-lback">Back to the game</button></p>';
-    boardDemo($('#rv-linebox'), { start: fens[p], moves: pv, me, firstLast: p > 0 ? g.uci[p - 1] : null })(0);
-    $('#rv-lback').onclick = () => showPos(cur);
+    $('#rv-coach').innerHTML = '<div id="rv-linebox"></div>';
+    lineDraw = boardDemo($('#rv-linebox'), { start: fens[p], moves: pv, me, firstLast: p > 0 ? g.uci[p - 1] : null });
+    $('#rv-linebox .demo').classList.add('rvline'); // its own ◀ ▶ go: the ones under the board step the line
+    lineDraw(0);
   }
 
   /* ----- retry: find a better move than the one you played ----- */
+  // (Or 2026-12-18, "Retry last move doesn't work well"): the button always does something; his tried move is graded by its own value
+  // (the stored lines, his game move's line, else one short search of that move alone), right within 5 % of the best (js/retry.js);
+  // wrong: his move on the board, his opponent's best reply as an arrow and one sentence why; right: "Also good" and Next mistake.
+  function retryHere() {
+    const L = cur > 0 ? LB[cur - 1] : null;
+    if (L && L.color === me && RV_RETRY.includes(L.label)) return startRetry();
+    const p = nearestPly(retryPlies(LB, me), cur); if (p == null) return;
+    showPos(p + 1).then(() => { if (cur === p + 1) startRetry(); });
+  }
   function startRetry() {
     const p = cur - 1, L = LB[p]; if (!L || L.color !== me || !RV_RETRY.includes(L.label)) return;
     retry = { p, state: 'ask' }; lineOn = false; ++tok;
-    paintLayer();
-    board.set(fens[p], false).then(() => { if (retry && retry.p === p && sid === SID) { board.enable(me); } });
+    paintLayer(); retryKeys();
+    board.set(fens[p], false).then(() => { if (retry && retry.p === p && sid === SID) { if (p > 0) board.lastMove(g.uci[p - 1]); board.enable(me); } });
     renderCoach(); renderBar();
+  }
+  // N: Next mistake (the computer); Enter is Try again (data-key)
+  function retryKeys() {
+    if (RETRY_KEY) return;
+    RETRY_KEY = e => {
+      // the same guards as js/keys.js: a key already handled, a modifier or a held key, typing in a field, an open dialog
+      if (e.defaultPrevented || e.metaKey || e.ctrlKey || e.altKey || e.repeat) return;
+      if (e.target && e.target.closest && e.target.closest('input, textarea, select, [contenteditable=""], [contenteditable="true"]')) return;
+      if ([...document.querySelectorAll('[role="dialog"]')].some(d => (d instanceof SVGElement ? d.childElementCount > 0 : d.getClientRects().length > 0))) return;
+      if (!(e.key === 'n' || e.key === 'N' || e.code === 'KeyN')) return;
+      const b = [...document.querySelectorAll('#rv-rnext, #rv-fnext')].find(x => !x.hidden && x.offsetParent); if (b) { e.preventDefault(); b.click(); }
+    };
+    document.addEventListener('keydown', RETRY_KEY); LEAVERS.add(() => { document.removeEventListener('keydown', RETRY_KEY); RETRY_KEY = null; });
+  }
+  function nextRetry() {
+    const n = nextPly(retryPlies(LB, me), retry ? retry.p : cur - 1); if (n == null) return;
+    showPos(n + 1).then(() => { if (cur === n + 1) startRetry(); });
   }
   function renderRetry(el) {
     el.className = 'helpbox rvcoach';
-    const san = g.san[retry.p], s = retry.state;
+    const p = retry.p, san = g.san[p], s = retry.state, bestSan = retry.best ? uciToSan(fens[p], retry.best) : null;
+    const differs = !!(retry.best && retry.tried && !sameMove(retry.best, retry.tried));
+    const checking = `<p class="note rvcheck"><span>${esc(RT.checkingMove)}</span> <span class="rvprog" aria-hidden="true"><i></i></span></p>`;
     if (retry.fix) {
-      const L = LB[retry.p], best = retry.best ? uciToSan(fens[retry.p], retry.best) : null, same = !!(retry.best && retry.tried && retry.best.slice(0, 4) === retry.tried.slice(0, 4));
-      el.innerHTML = `<p class="rvfixk"><b>${esc(RT.fixOf(fix.k + 1, fix.list.length))}</b></p>` + (s === 'ask' ? `<p>${esc(RT.retryPrompt(san))}</p><p class="note">${esc(RT.fixOnce)}</p>` : s === 'check' ? '<p>Checking…</p>'
-        : `<p class="msg ${s === 'right' ? 'ok' : 'bad'}">${esc(s === 'right' ? RT.retryRight : RT.retryNot)}</p>${best && !same ? `<p>${esc(RT.bestWas(best))}</p>` : ''}<p><span>${esc(RT.head(L.label, san))}</span> <span data-notr>${Math.round(L.wb)}% → ${Math.round(L.wa)}%</span></p>`);
+      const L = LB[p];
+      el.innerHTML = `<p class="rvfixk"><b>${esc(RT.fixOf(fix.k + 1, fix.list.length))}</b></p>` + (s === 'ask' ? `<p>${esc(RT.retryPrompt(san))}</p><p class="note">${esc(RT.fixOnce)}</p>` : s === 'check' ? checking
+        : s === 'unknown' ? `<p class="msg warn" id="rv-unknown">${esc(RT.retryUnknown)}</p><p class="row"><button type="button" id="rv-again" data-key="enter">Try again</button></p>`
+        : `<p class="msg ${s === 'right' ? 'ok' : 'bad'}">${esc(s === 'right' ? RT.retryRight : RT.retryNot)}</p>${bestSan && differs ? `<p>${esc(s === 'right' ? RT.alsoGood(bestSan) : RT.bestWas(bestSan))}</p>` : ''}${s === 'wrong' && retry.why ? `<p>${esc(retry.why)}</p>` : ''}<p><span>${esc(RT.head(L.label, san))}</span> <span data-notr>${Math.round(L.wb)}% → ${Math.round(L.wa)}%</span></p>`);
+      if ($('#rv-again')) $('#rv-again').onclick = () => { retry.state = 'ask'; board.set(fens[p], false).then(() => { if (retry && retry.p === p) { if (p > 0) board.lastMove(g.uci[p - 1]); board.enable(me); } }); renderCoach(); }; // (couldn't check: try again)
       return;
     }
-    el.innerHTML = (s === 'ask' ? `<p>${esc(RT.retryPrompt(san))}</p>` : s === 'check' ? '<p>Checking…</p>' : s === 'right' ? `<p class="msg ok">${esc(RT.retryRight)}</p>`
-      : s === 'shown' ? `<p>${esc(RT.bestWas(uciToSan(fens[retry.p], retry.best)))}</p>` : `<p class="msg bad">${esc(RT.retryNot)}</p>`)
-      + (s === 'wrong' ? '<p class="row"><button type="button" id="rv-again">Try again</button><button type="button" class="alt" id="rv-showme">Show me</button></p>' : '')
+    const nx = nextPly(retryPlies(LB, me), p), key = window.matchMedia && matchMedia('(pointer: fine)').matches;
+    el.innerHTML = (s === 'ask' ? `<p>${esc(RT.retryPrompt(san))}</p>` : s === 'check' ? checking
+      : s === 'right' ? `<p class="msg ok">${esc(RT.retryRight)}</p>${differs && bestSan ? `<p>${esc(RT.alsoGood(bestSan))}</p>` : ''}`
+      : s === 'shown' ? `<p>${esc(RT.bestWas(bestSan))}</p>`
+      : s === 'unknown' ? `<p class="msg warn" id="rv-unknown">${esc(RT.retryUnknown)}</p>`
+      : `<p class="msg bad">${esc(RT.retryNot)}</p>${retry.why ? `<p class="rvwhy">${esc(retry.why)}</p>` : ''}`)
+      + (s === 'wrong' ? `<p class="row"><button type="button" id="rv-again" data-key="enter">Try again</button><button type="button" class="alt" id="rv-showme">Show me</button></p>` : '')
+      + (s === 'unknown' ? `<p class="row"><button type="button" id="rv-again" data-key="enter">Try again</button></p>` : '')
+      + ((s === 'right' || s === 'shown') && nx != null ? `<p class="row"><button type="button" id="rv-rnext"${key ? ' title="N" aria-keyshortcuts="N"' : ''}>${esc(RT.nextMistake)}</button></p>` : '')
       + '<p><button type="button" class="alt" id="rv-rback">Back to the game</button></p>';
     $('#rv-rback').onclick = () => showPos(cur);
-    if ($('#rv-again')) $('#rv-again').onclick = () => { retry.state = 'ask'; board.set(fens[retry.p], false).then(() => { if (retry) board.enable(me); }); renderCoach(); };
-    if ($('#rv-showme')) $('#rv-showme').onclick = () => { const e = g.ev[retry.p]; retry.best = e && e.l.length ? e.l[0].pv[0] : null; if (!retry.best) return; retry.state = 'shown'; board.set(fens[retry.p], false).then(() => board.arrow(retry.best, 'good')); renderCoach(); };
+    if ($('#rv-rnext')) $('#rv-rnext').onclick = nextRetry;
+    if ($('#rv-again')) $('#rv-again').onclick = () => { retry.state = 'ask'; retry.why = ''; board.set(fens[p], false).then(() => { if (retry && retry.p === p) { if (p > 0) board.lastMove(g.uci[p - 1]); board.enable(me); } }); renderCoach(); };
+    if ($('#rv-showme')) $('#rv-showme').onclick = () => { if (!retry.best) return; retry.state = 'shown'; revealed.add(p); board.set(fens[p], false).then(() => { if (p > 0) board.lastMove(g.uci[p - 1]); board.arrow(retry.best, 'good'); }); renderCoach(); };
   }
   async function retryMove(uci) {
     if (!retry || retry.state !== 'ask') return;
-    const p = retry.p; board.disable(); retry.state = 'check'; renderCoach();
-    const ev = g.ev[p]; let right = !!ev && ev.l.length > 0 && goodMoves(ev, me).includes(uci);
-    if (!right) { // not within 5 of the best in the stored lines: ask the engine, 3 lines
-      try {
-        const r = await engine.search(fens[p], { nodes: engine.budget('recheck'), multipv: 3 });
-        if (sid !== SID || !retry || retry.p !== p) return;
-        if (r.l.length) { const top = winFor(r.l[0], me); right = r.l.some(l => l.pv[0] === uci && top - winFor(l, me) <= 5); }
-      } catch (e) { if (sid !== SID) return; }
-    }
+    const p = retry.p, t0 = Date.now(); board.disable(); retry.state = 'check'; renderCoach();
+    let end = null; { const c = new Chess(fens[p]); try { c.move({ from: uci.slice(0, 2), to: uci.slice(2, 4), promotion: uci[4] || 'q' }); end = c.isCheckmate() ? 'mate' : c.isDraw() ? 'draw' : null; } catch (e) { /* not a move */ } }
+    const ev = g.ev[p];
+    // his move and the best one, from one search at one depth (js/retry.js gradeMove, js/engine.js retryDepth); a failed search: "couldn't check"
+    // (?dev: window.__ct.retrySearch stands in for the engine, so the e2e can make a search fail)
+    const search = (window.__ct && window.__ct.retrySearch) || ((f, o) => engine.search(f, o));
+    const gr = await gradeMove({ fen: fens[p], uci, me, lines: ev && ev.l ? ev.l : [], end, search, ...engine.retryDepth(), start: t0 });
+    if (sid !== SID) return;
     if (!retry || retry.p !== p) return;
-    retry.state = right ? 'right' : 'wrong'; if (right) sfx.good(); else sfx.bad();
+    if (gr.right == null) { retry.state = 'unknown'; retry.tried = uci; if (window.__ct) window.__ct.retry = { right: null, ms: Date.now() - t0, uci, error: gr.error || 'no lines' }; renderCoach(); renderBar(); return; }
+    const right = gr.right === true;
+    retry.state = right ? 'right' : 'wrong'; retry.tried = uci; retry.best = ev && ev.l.length ? ev.l[0].pv[0] : null; revealed.add(p);
+    retry.why = !right && gr.after && gr.after.pv && gr.after.pv.length ? whyNotText({ fen: fens[p], uci, me, line: gr.after, bestW: gr.best, force: true, bestSan: retry.best ? uciToSan(fens[p], retry.best) : '' }) : '';
+    if (window.__ct) window.__ct.retry = { right, tried: gr.tried, best: gr.best, from: gr.from, depth: gr.depth, ms: Date.now() - t0, uci, reply: gr.after && gr.after.pv ? gr.after.pv[0] : null };
+    if (right) sfx.good(); else sfx.bad();
     if (retry.fix) return fixShow(uci);
-    renderCoach();
+    renderCoach(); renderBar();
+    // the board keeps his move; a wrong one gets his opponent's best reply as an arrow
+    const reply = !right && gr.after && gr.after.pv ? gr.after.pv[0] : null, my = tok;
+    await board.busy; if (my !== tok || sid !== SID || !retry || retry.p !== p || retry.state !== 'wrong') return;
+    board.lastMove(uci); if (reply) board.arrow(reply, 'bad');
   }
 
   /* ----- Fix my mistakes (a lost game; UX and learning reviews 2026-12-17): his 1 or 2 biggest moments as a retry first, one try each
@@ -1922,8 +2165,8 @@ function vGame(rid, plyArg) {
   // Home and End (the arrow keys are the app's: they press the buttons under the board)
   const onKey = e => {
     if (sid !== SID) { document.removeEventListener('keydown', onKey); return; }
-    if (mode !== 'step' || retry || lineOn || /input|textarea/i.test((e.target && e.target.tagName) || '')) return;
-    if (e.key === 'Home') { e.preventDefault(); showPos(0); } else if (e.key === 'End') { e.preventDefault(); showPos(N); }
+    if (mode !== 'step' || retry || /input|textarea/i.test((e.target && e.target.tagName) || '')) return;
+    if (e.key === 'Home') { e.preventDefault(); $('#first').click(); } else if (e.key === 'End') { e.preventDefault(); $('#last').click(); } // (a shown line: its start and end)
   };
   if (rvKeyH) document.removeEventListener('keydown', rvKeyH);
   rvKeyH = onKey; document.addEventListener('keydown', onKey);
@@ -1961,7 +2204,7 @@ function vGame(rid, plyArg) {
   else {
     deepPend = new Set(recheckPlies(g));
     const unhold = () => { if (!deepPend) return; deepPend = null; if (sid === SID && mode === 'step' && !retry && !lineOn) renderCoach(); }; // the check stopped: say what the quick evals say
-    engine.start().then(() => deepCheck(g, (k, n) => setDeep(n ? `Double-checking the key moments deeper (${k} of ${n})…` : 'Checking the endgame with the tablebase…'), sid)).then(n => {
+    engine.start().then(() => deepCheck(g, (k, n) => setDeep(n ? `Double-checking the key moments deeper (${k} of ${n})…` : 'Checking the endgame with the tablebase…'), sid, { resume: true })).then(n => {
       if (n < 0 || sid !== SID) return unhold();
       deepPend = null;
       const before = c.events.map(e => e.ply + e.sev).join();
@@ -1970,8 +2213,11 @@ function vGame(rid, plyArg) {
       if (g.thr && before !== c.events.map(e => e.ply + e.sev).join()) { delete g.thr.k; delete g.thr.done; if (thrAuto()) thrCatchUp(); } // new key moments: their threats are searched too
       setDeep(before === c.events.map(e => e.ply + e.sev).join() ? 'Double-checked deeper: the key moments hold.' : 'Double-checked deeper: the key moments were corrected.');
       if (mode === 'load') return;
-      relabel(); checkDone(); // the labels may have changed: reviewed is checked against the new ones
-      if (mode === 'sum') renderSummary(); else if (mode === 'step' && !retry && !lineOn) decorate();
+      // the labels may have changed: reviewed is checked against the new ones. While a Retry is open the screen keeps its labels and its
+      // panel (a late deep result never redraws it); they are taken when the Retry ends (flushLate: showPos, renderStep, renderSummary)
+      if (retry) { lateDeep = true; return; }
+      relabel(); checkDone();
+      if (mode === 'sum') renderSummary(); else if (mode === 'step' && !lineOn) decorate();
       quickNow();
     }).catch(() => { setDeep(''); unhold(); });
   }
@@ -1989,6 +2235,7 @@ function vFix(rid, plyStr, mode = 'review') {
 }
 function fixScreen(g, e, fens, { mode, onDone, onGraded, head = '' }) {
   const accepted = goodMoves(g.ev[e.ply], g.color);
+  if (window.__ct) window.__ct.fixNow = { accepted, best: e.best }; // (for the e2e: the moves this screen accepts)
   let tries = 0, finished = false, firstTry = null;
   view.innerHTML = `${head}<div class="boardwrap"><div class="board" id="b"></div><div class="nav" id="scrub" hidden><button type="button" id="sb" aria-label="Back">◀</button><span id="stepinfo" class="stepinfo"></span><button type="button" id="sf" aria-label="Forward">▶</button></div></div>
     <section class="panel"><p class="prompt" id="prompt"></p><p class="msg" id="msg"></p><div id="exp" class="explain"></div><div class="row" id="actions"></div></section>`;
@@ -3144,25 +3391,25 @@ function vBoss() {
 
 /* ---- opening trees: the Caro-Kann (Black) and 1.e4 (White) ---- */
 const TREES = {
-  // Or's Caro-Kann tree is off: the Accelerated Dragon replaces it (Or, 2026-12-16: "it looks more comfy"). Bini's Scandinavian lives in this tree and is off too.
-  // Their progress (k-* markers, cards.caro, game notes) is kept, so turning it back on restores it.
+  // Which trees are this profile's, and whose lines they hold, comes from its config (S.meta.rep, js/repcat.js; applyRep): every tree is off
+  // until then. A tree it kept but switched off (Or's Caro-Kann and Slav, Bini's Scandinavian) keeps its progress (k-* markers, its
+  // move cards, game notes), so picking it again restores it.
   caro: { key: 'caro', name: 'Caro-Kann', sub: 'Your answer to 1.e4', P: PIECES, side: 'b', route: 'caro', line: 'caroline', you: 'Black', him: 'White', slot: 'e4', off: true },
-  dragon: { key: 'dragon', name: 'Accelerated Dragon', sub: 'Your answer to 1.e4', P: DRPIECES, side: 'b', route: 'dragon', line: 'dragonline', you: 'Black', him: 'White', order: DRORDER, slot: 'e4' },
-  white: { key: 'white', name: 'White with 1.e4', sub: 'Max Lange, Alapin, Advance', P: WPIECES, side: 'w', route: 'white', line: 'whiteline', you: 'White', him: 'Black', order: WORDER, slot: 'w' },
-  // Or's Slav tree is off: the Grünfeld replaces it (Or, 2026-12-16: "grunfeld is meant to be instead of what i do now against d4").
-  // His Slav progress (k-d-* markers, cards.d) is kept, so turning it back on restores it. Bini's d tree is switched on in applyRep.
+  dragon: { key: 'dragon', name: 'Accelerated Dragon', sub: 'Your answer to 1.e4', P: DRPIECES, side: 'b', route: 'dragon', line: 'dragonline', you: 'Black', him: 'White', order: DRORDER, slot: 'e4', off: true },
+  white: { key: 'white', name: 'White with 1.e4', sub: 'Max Lange, Alapin, Advance', P: WPIECES, side: 'w', route: 'white', line: 'whiteline', you: 'White', him: 'Black', order: WORDER, slot: 'w', off: true },
   d: { key: 'd', name: 'Black against 1.d4 and the rest', sub: 'Slav, London, 1.c4, 1.Nf3', P: DPIECES, side: 'b', route: 'dtree', line: 'dline', you: 'Black', him: 'White', order: DORDER, slot: 'd', off: true },
-  // Or's answer to 1.d4 and the rest: Bini's engine-checked Grünfeld tree (js/grunfeld.js)
-  gr: { key: 'gr', name: 'Grünfeld', sub: 'Your answer to 1.d4, 1.c4 and 1.Nf3', P: GPIECES, side: 'b', route: 'grtree', line: 'grline', you: 'Black', him: 'White', order: GORDER, slot: 'd' },
-  // A prep tree (Or, 2026-12-18): for one game against one opponent, next to his repertoire, not in it. It has no slot of its own (his White
+  // an answer to 1.d4 and the rest: Bini's engine-checked Grünfeld tree (js/grunfeld.js)
+  gr: { key: 'gr', name: 'Grünfeld', sub: 'Your answer to 1.d4, 1.c4 and 1.Nf3', P: GPIECES, side: 'b', route: 'grtree', line: 'grline', you: 'Black', him: 'White', order: GORDER, slot: 'd', off: true },
+  // A prep tree (Or, 2026-12-18): for one game against one opponent, next to his repertoire, not in it. It has no slot of its own (Or's White
   // repertoire stays 2.c3 against the Sicilian); a game goes to it by `match` (2.Nf3 d6 3.d4 ... 5...a6). It shows under Prep on the Openings page
   // and is in the daily plan (Today, the moves due, the new-move budget) only while its switch is on (S.meta.prepOff[key], default on).
-  najdorf: { key: 'najdorf', name: 'vs the Najdorf: English Attack', sub: 'For your game against the Najdorf player', P: NPIECES, side: 'w', route: 'najdorf', line: 'najline', you: 'White', him: 'Black', order: NORDER, slot: 'prep', prep: true, match: najdorfGame },
+  najdorf: { key: 'najdorf', name: 'vs the Najdorf: English Attack', sub: 'For your game against the Najdorf player', P: NPIECES, side: 'w', route: 'najdorf', line: 'najline', you: 'White', him: 'Black', order: NORDER, slot: 'prep', prep: true, match: najdorfGame, off: true },
 };
 // the trees this profile has, in the order the Openings page shows them (a tree with .off is not this profile's)
 const DEV_CARO = typeof location !== 'undefined' && location.hostname === 'localhost' && /[?&]dev\b/.test(location.search) && /[?&]caro\b/.test(location.search);
-const activeTrees = () => ['white', 'caro', 'dragon', 'd', 'gr'].map(k => TREES[k]).filter(T => !T.off);
-// the prep trees this profile has (Or's only), and the switch that puts one in the daily plan
+const REP_ORDER = ['white', 'caro', 'dragon', 'd', 'gr'];
+const activeTrees = () => REP_ORDER.map(k => TREES[k]).filter(T => !T.off);
+// the prep trees this profile has (rep.prep), and the switch that puts one in the daily plan
 const prepTrees = () => ['najdorf'].map(k => TREES[k]).filter(T => !T.off);
 const prepOn = T => !(S.meta.prepOff || {})[T.key];
 // every tree of the profile (finding a piece, its cards, the book), and the trees of the daily plan (the repertoire and the preps that are on)
@@ -3190,21 +3437,19 @@ function slotBook(slot) {
   const k = ts.map(T => T.key).join('+');
   return (slotBooks[k] ||= { key: k, name: ts.map(T => T.name).join(' / '), P: ts.flatMap(T => T.P), side: ts[0].side, slot });
 }
-// Another player's repertoire: the same three slots (Black against 1.e4, White, Black against the rest) with his own lines.
+// The trees of this profile's config (S.meta.rep, js/repcat.js): each tree it picked is switched on with its lines (Bini's own lines in the
+// trees under Or's keys), a kept one stays off with its lines, and the rest are off with their own. Done again from the trees' first
+// form each time (a backup of another profile loaded in ?dev), so nothing of the last profile stays.
+const TREE_BASE = Object.fromEntries(Object.entries(TREES).map(([k, T]) => [k, { ...T }]));
 function applyRep() {
-  if (DEV_CARO) TREES.caro.off = false; // e2e only: tests of the Caro content ask for it with ?dev&caro
-  const R = USER === 'bi-p' ? binifyRep({ WPIECES, WORDER }) : null;
-  if (!R) return;
-  for (const k of ['caro', 'white', 'd']) { Object.assign(TREES[k], R[k]); delete TREES[k].idx; }
-  TREES.d.off = false; // Bini's own answer to 1.d4 (the Grünfeld) lives in his d tree
-  // Bini too has switched to the Accelerated Dragon against 1.e4 (Or, 2026-12-16): his Scandinavian tree is kept but off, like Or's Caro-Kann
-  TREES.caro.off = !DEV_CARO;
-  TREES.dragon.off = false;
-  // his own move order, 2...g6 (Or, 2026-12-18): the same Dragon through 2...g6 3.d4 cxd4 4.Nxd4 Bg7 5...Nc6, plus his tries (js/dragon.js binisDragon). Or's tree is untouched.
-  Object.assign(TREES.dragon, { P: BINI_DRPIECES, order: BINI_DRORDER }); delete TREES.dragon.idx;
-  TREES.gr.off = true; // Or's Grünfeld
-  TREES.najdorf.off = true; // Or's prep for one game
-  matchCache.clear();
+  const want = RC.repTrees(S.meta.rep);
+  if (DEV_CARO && want.caro) want.caro.on = true; // e2e only: tests of the Caro content ask for it with ?dev&caro
+  for (const [k, T] of Object.entries(TREES)) {
+    const w = want[k];
+    for (const f of Object.keys(T)) delete T[f]; // a swapped tree's own fields, and the index of its old lines (idx)
+    Object.assign(T, TREE_BASE[k], (w && w.lines) || {}, { off: !(w && w.on) });
+  }
+  matchCache.clear(); for (const k of Object.keys(slotBooks)) delete slotBooks[k];
 }
 const pieceItem = P => S.deck['k-' + P.id]; // the marker that a piece is learned; the schedule lives in the move cards
 const treeLearned = T => T.P.filter(P => pieceItem(P));
@@ -3356,7 +3601,7 @@ function vTree(T) {
     const ps = T.P.filter(P => (P.group || '') === gname), n = ps.filter(pieceItem).length;
     if (!gname) return `<div class="list">${ps.map(rowOf).join('')}</div>`;
     const open = ps.includes(next) || ps.some(P => stats.get(P).due);
-    const spar = SP.endLines(ps, pieceItem).length >= 2 ? `<button type="button" class="alt gspar" data-spar="${T.key}-g${groups.indexOf(gname)}" style="min-height:34px;padding:0 14px;font-size:14px">${esc(SPT.spar)}</button>` : '';
+    const spar = SP.endLines(ps, pieceItem).length >= 2 ? `<button type="button" class="alt gspar" data-spar="${T.key}-g${groups.indexOf(gname)}" style="min-height:34px;padding:0 14px;font-size:calc(14px*var(--desk-scale,1))">${esc(SPT.spar)}</button>` : '';
     return `<details class="tgroup" ${open ? 'open' : ''}><summary><b>${esc(gname)}</b><span style="display:flex;gap:8px;align-items:center;flex:none">${spar}<span class="tag ${n === ps.length ? 'win' : ''}">${n} of ${ps.length}</span></span></summary><div class="list">${ps.map(rowOf).join('')}</div></details>`;
   }).join('');
   const cardN = Object.keys(m).filter(id => reg.cards.has(id)).length;
@@ -4738,7 +4983,7 @@ async function vModel(idx) {
 
 /* ---- practical rook endings from real games: win them or hold them ---- */
 let ROOKEND = null;
-async function loadRookEnd() { if (!ROOKEND) ROOKEND = await (await fetch('data/rookend.json')).json(); return ROOKEND; }
+async function loadRookEnd() { if (!ROOKEND) ROOKEND = await (await fetch('data/rookend.json')).json(); await seedOppReady(); return ROOKEND; }
 const ROOK_RULES = 'Rook behind passed pawns, yours and his. An active rook is worth a pawn. Cut his king off along a file or rank. Bring your king up. When defending, keep checking from far away.';
 async function vRookEnd(idArg) {
   const all = await loadRookEnd(); if (!location.hash.startsWith('#rookend')) return;
@@ -4749,13 +4994,13 @@ async function vRookEnd(idArg) {
     <section class="hero" style="margin-top:8px"><h2>Rook endings from real games</h2><p>${esc(CT.rookHero)}</p>
     <button type="button" id="go">Play the next one</button></section>
     <section class="card"><h2>The rules</h2><p class="note">${esc(ROOK_RULES)}</p></section>
-    <section class="card"><h2>Positions</h2><div class="list">${all.map((x, i) => `<a class="item" href="#rookend-${i}"><span><b>${x.goal === 'convert' ? CT.rookConvert : 'Hold the draw'}</b><br><small>${esc(x.src === 'master' ? x.title : ownGames() ? 'Your game against ' + x.title.split('|')[0] : 'A real game')}</small></span><span class="tag ${done.has(i) ? 'win' : ''}">${done.has(i) ? 'Done' : x.me === 'w' ? 'White' : 'Black'}</span></a>`).join('')}</div></section>`;
+    <section class="card"><h2>Positions</h2><div class="list">${all.map((x, i) => `<a class="item" href="#rookend-${i}"><span><b>${x.goal === 'convert' ? CT.rookConvert : 'Hold the draw'}</b><br><small>${esc(x.src === 'master' ? x.title : ownGames() && mineOpp(x) ? 'Your game against ' + mineOpp(x) : 'A real game')}</small></span><span class="tag ${done.has(i) ? 'win' : ''}">${done.has(i) ? 'Done' : x.me === 'w' ? 'White' : 'Black'}</span></a>`).join('')}</div></section>`;
   $('#go').onclick = () => { const i = all.findIndex((_, j) => !done.has(j)); go('rookend-' + (i < 0 ? 0 : i)); };
 }
 function rookPlay(all, i) {
   const x = all[i], fromPlan = S.fromPlan, played = () => { const d = daily(); d.rookend = (d.rookend || 0) + 1; saveMeta(); };   // one a day in Today's Endgames block
   paceStart('rookend', 1);
-  view.innerHTML = `${topbar(x.goal === 'convert' ? CT.rookConvert : CT.rookHold, { sub: x.src === 'master' ? x.title : ownGames() ? 'Your game against ' + x.title.split('|')[0] : 'A real game', close: 'rookend' })}
+  view.innerHTML = `${topbar(x.goal === 'convert' ? CT.rookConvert : CT.rookHold, { sub: x.src === 'master' ? x.title : ownGames() && mineOpp(x) ? 'Your game against ' + mineOpp(x) : 'A real game', close: 'rookend' })}
     <div class="boardwrap"><div class="board" id="b"></div></div>
     <section class="panel"><p class="prompt" id="prompt"></p><p class="msg" id="msg"></p><div id="exp" class="explain"></div>
     <p class="note"><span>${x.goal === 'convert' ? CT.rookNote : 'You are worse. Hold for 30 moves without dropping below 25%.'}</span> <span>${esc(ROOK_RULES)}</span></p><div class="row" id="actions"></div></section>`;
@@ -4934,7 +5179,7 @@ async function visionRun(kind) {
     } else if (kind === 'col') {
       if (round === 1) { $('.boardwrap').hidden = true; }
       const target = rndOf(SQS), dark = (target.charCodeAt(0) - 97 + +target[1]) % 2 === 1;
-      $('#prompt').textContent = `${target}: light or dark?`; $('#prompt').style.fontSize = '28px';
+      $('#prompt').textContent = `${target}: light or dark?`; $('#prompt').style.fontSize = 'calc(28px*var(--desk-scale,1))';
       buttons(['Light', 'Dark'], a => { const ok = (a === 'Dark') === dark; flash(ok, ok ? '✓' : `✕ ${target} is ${dark ? 'dark' : 'light'}`); next(); });
     } else if (kind === 'kn') {
       let a, b, d; do { a = rndOf(SQS); b = rndOf(SQS); d = knightDist(a, b); } while (d < 1 || d > 5);
@@ -7150,11 +7395,11 @@ function anaBoard(root, { start, startLast = null, color = 'w', back = 'train', 
   root.innerHTML = `${topbar('Analysis board', { sub: 'Move pieces for both sides', close: back })}
     <div class="boardwrap"><div class="board" id="b" style="position:relative"></div></div>
     <section class="panel">
-      <div class="evalrow"><div class="evalbar" role="img" aria-label="White's winning chances"><i id="evw"></i></div><b id="evt" style="font-size:14px">…</b></div>
+      <div class="evalrow"><div class="evalbar" role="img" aria-label="White's winning chances"><i id="evw"></i></div><b id="evt" style="font-size:calc(14px*var(--desk-scale,1))">…</b></div>
       <div id="opening"></div><div id="coach"></div>
       <div id="rv-graph" class="rvgraph small" role="img" aria-label="White's winning chances" hidden></div>
       <div class="moves" id="mv" style="margin-top:10px"></div><p class="note" id="mvempty" style="margin-top:10px">Make a move on the board.</p>
-      <h3 style="margin:12px 0 6px;font-size:15px;color:var(--soft)">Engine's best move <button type="button" class="ghost" id="morel" style="min-height:32px;padding:0 10px;font-size:13px">Show 3</button></h3><div class="list" id="lines"></div>
+      <h3 style="margin:12px 0 6px;font-size:calc(15px*var(--desk-scale,1));color:var(--soft)">Engine's best move <button type="button" class="ghost" id="morel" style="min-height:32px;padding:0 10px;font-size:calc(13px*var(--desk-scale,1))">Show 3</button></h3><div class="list" id="lines"></div>
       <div id="pos" style="margin-top:12px"></div>
     </section>
     <div class="actions"><button type="button" class="alt" id="aprev" aria-label="Back">◀</button><button type="button" class="alt" id="anext" aria-label="Forward">▶</button><button type="button" class="alt" id="aflip">Flip</button><button type="button" class="alt" id="apos">Position</button></div>`;
@@ -7163,7 +7408,7 @@ function anaBoard(root, { start, startLast = null, color = 'w', back = 'train', 
   bd.enable(null);
   // the badge layer of the game review, over the board
   const ensureLayer = () => { const el = $('#b'); if (el && !el.querySelector('.rvlayer')) { const l = document.createElement('div'); l.className = 'rvlayer'; el.appendChild(l); } };
-  ensureLayer(); ro = new ResizeObserver(() => paintMark()); ro.observe($('#b')); if (!own) rvRO = ro;
+  ensureLayer(); ro = new ResizeObserver(() => setTimeout(() => { if (alive()) paintMark(); }, 0)); ro.observe($('#b')); if (!own) rvRO = ro; // (after the board's own deferred redraw)
   // every position: the games' depth class (engine.budget('quick')), 3 lines, kept per position; never below the 120k this board always used
   const NODES = () => Math.max(120000, engine.budget('quick'));
   const owner = own ? {} : null; // over a screen: its searches are dropped when it closes (never the screen's own)
@@ -7792,7 +8037,7 @@ function vCourse(L, i = 0, score = { by: {} }) {
     <section class="panel">${st.title ? `<p class="prompt">${esc(st.title)}</p>` : ''}${(st.text || []).map(t => `<p>${esc(t)}</p>`).join('')}
       ${st.t === 'show' && st.moves ? '<div class="helpbox"><div id="demo"></div></div>' : ''}
       ${st.t === 'find' ? `<p class="msg" id="msg">${esc(st.ask || (me === 'w' ? 'White to move. Find the move.' : 'Black to move. Find the move.'))}</p><div id="why" class="explain"></div>` : ''}
-      ${st.t === 'pick' ? `<p class="prompt" style="font-size:17px">${esc(st.q)}</p><div id="qopts"${st.chips ? ' class="chips" dir="ltr"' : ''}>${shuffle(st.options.map((o, k) => k)).map(k => `<button type="button" data-k="${k}">${esc(st.options[k].t)}</button>`).join('')}</div><div id="why" class="explain"></div>` : ''}
+      ${st.t === 'pick' ? `<p class="prompt" style="font-size:calc(17px*var(--desk-scale,1))">${esc(st.q)}</p><div id="qopts"${st.chips ? ' class="chips" dir="ltr"' : ''}>${shuffle(st.options.map((o, k) => k)).map(k => `<button type="button" data-k="${k}">${esc(st.options[k].t)}</button>`).join('')}</div><div id="why" class="explain"></div>` : ''}
       ${st.t === 'sum' ? `<div class="helpbox"><p><b>Remember</b></p>${st.points.map(t => `<p><span data-notr>• </span>${esc(t)}</p>`).join('')}</div>` : ''}
     </section>
     <div class="actions"><button type="button" class="alt" id="cprev" ${i ? '' : 'disabled'}>Back</button>${st.t === 'find' ? '<button type="button" class="alt" id="chint">Hint</button>' : ''}<button type="button" id="cnext" ${st.t === 'find' || st.t === 'pick' ? 'disabled' : ''}>${i === n - 1 ? 'Finish' : 'Next'}</button></div>`;
@@ -7896,7 +8141,7 @@ async function whyNotMove(fen, uci, me, bestW = null, force = false, bestUci = n
 
 /* ---- is it safe to take? ---- */
 let L2 = null;
-async function loadL2() { if (!L2) L2 = await (await fetch('data/lessons2.json')).json(); return L2; }
+async function loadL2() { if (!L2) L2 = await (await fetch('data/lessons2.json')).json(); await seedOppReady(); return L2; }
 function lessonIntro(L, ex, start, label) {
   view.innerHTML = `${topbar(L.name, { sub: L.track, close: 'lessons' })}
     <div class="boardwrap"><div class="board" id="b"></div></div>
@@ -7905,9 +8150,22 @@ function lessonIntro(L, ex, start, label) {
   board = new Board($('#b'), { fen: ex.fen, orientation: ex.me });
   $('#start').onclick = start;
 }
-const ownGames = () => USER === OWNER;   // the "mine" positions in the data come from Or's games only: for anyone else they are just real games
-const srcLine = x => x.src === 'master' ? `From <span data-notr>${esc(x.title)}</span>` : `From your game against <span data-notr>${esc(x.title.split('|')[0])}</span>`;
-const srcLine2 = x => x.src === 'master' || ownGames() ? srcLine(x) : 'From a real game';
+// The lessons' "mine" positions (data/lessons2.json, positional.json, rookend.json) come from the owner's games (S.meta.owner): for anyone
+// else they are just real games. They ship without his opponents' names, only the game's end time: his own copy of the game names them,
+// from one map of end time -> opponent over his games and his seed file (a pruned game is still named), made again when the games change.
+const ownGames = () => !!S.meta.owner;
+let OPPS = null;
+function oppOfEnd(end) {
+  if (!OPPS || OPPS.v !== (S.gamesV || 0)) { const m = new Map(S.seedOpp || []); for (const g of S.games) if (!m.has(g.end)) m.set(g.end, g.opp); OPPS = { v: S.gamesV || 0, m }; }
+  return OPPS.m.get(end) || '';
+}
+const mineOpp = x => oppOfEnd(x.end || (x.game && x.game.end));
+// the owner's seed names his games even before its games are in (its file is read once; loadSeed takes the same request)
+async function seedOppReady() {
+  if (!ownGames() || S.seedOpp || !seedUrl()) return;
+  try { const seed = await seedFetch(seedUrl()); if (!S.seedOpp) { S.seedOpp = new Map(seed.map(g => [g.end, g.opp])); S.gamesV = (S.gamesV || 0) + 1; } } catch (e) { /* named from his games alone */ }
+}
+const srcLine2 = x => x.src === 'master' ? `From <span data-notr>${esc(x.title)}</span>` : ownGames() && mineOpp(x) ? `From your game against <span data-notr>${esc(mineOpp(x))}</span>` : 'From a real game';
 /* ---- what does he want? spot the threat, then stop it ---- */
 async function vThreatLesson(L) {
   const all = (await loadL2()).threat || []; if (location.hash !== '#lesson-' + L.id) return;
@@ -7987,7 +8245,7 @@ function threatStep(L, list, i, right) {
 
 // Positional lessons: positions from your own games
 let POSITIONAL = null;
-async function loadPositional() { if (!POSITIONAL) POSITIONAL = await (await fetch('data/positional.json')).json(); return POSITIONAL; }
+async function loadPositional() { if (!POSITIONAL) POSITIONAL = await (await fetch('data/positional.json')).json(); await seedOppReady(); return POSITIONAL; }
 const CONCEPT_HINT = { openfile: 'Which file has none of your pawns on it?', break: 'Which pawn move would attack one of his pawns?', isolated: 'Which of his pawns has no pawns next to it?', chain: 'Which of his chain pawns has no pawn protecting it?', storm: 'Which pawn or piece goes towards his king?', develop: 'Which piece is still at home, or is your king still in the middle?', outpost: 'Which square can his pawns never attack?', rook7: 'Can a rook reach your 7th rank (his second)?', simplify: 'You are ahead: which trade makes the win easier?' };
 async function vGameLesson(L) {
   const all = (await loadPositional()).filter(x => x.concept === L.concept);
@@ -8001,7 +8259,7 @@ async function vGameLesson(L) {
   view.innerHTML = `${topbar(L.name, { sub: L.track, close: 'lessons' })}
     <div class="boardwrap"><div class="board" id="b"></div></div>
     <section class="panel"><p class="prompt">The idea</p>${L.idea.map(t => `<p>${esc(t)}</p>`).join('')}
-    <div class="helpbox"><p><b>An example ${ex.src === 'master' ? `from <span data-notr>${esc(ex.title)}</span>` : ownGames() ? `from your game against <span data-notr>${esc(ex.game.opp)}</span>` : 'from a real game'}</b></p><p>${esc(ex.why)}</p></div>
+    <div class="helpbox"><p><b>An example ${ex.src === 'master' ? `from <span data-notr>${esc(ex.title)}</span>` : ownGames() && mineOpp(ex) ? `from your game against <span data-notr>${esc(mineOpp(ex))}</span>` : 'from a real game'}</b></p><p>${esc(ex.why)}</p></div>
     <p class="note">${ownGames() ? `The ${list.length} positions come from your own games and from master games.` : `The ${list.length} positions come from real games.`}</p></section>
     <div class="actions"><button type="button" id="start">Solve ${list.length} positions</button></div>`;
   board = new Board($('#b'), { fen: ex.fen, orientation: ex.color });
@@ -8016,7 +8274,7 @@ function gameLessonSession(L, list, i, right) {
   let tries = 0, done = false;
   view.innerHTML = `${topbar(L.name, { sub: x.src === 'master' ? 'From a master game:' : ownGames() ? 'From your own games' : 'From a real game', subName: x.src === 'master' ? x.title : '', cnt: `${i + 1} / ${list.length}`, pct: i / list.length * 100, close: 'lesson-' + L.id })}
     <div class="boardwrap"><div class="board" id="b"></div></div>
-    <section class="panel"><p class="prompt">${x.src === 'master' ? `<span data-notr>${esc(x.title)}</span>` : ownGames() ? `Your game against <span data-notr>${esc(x.game.opp)}</span>` : 'A real game'}, move ${x.game ? x.game.moveNo : x.moveNo}. ${x.color === 'w' ? 'White' : 'Black'} to move: find the best move.</p>
+    <section class="panel"><p class="prompt">${x.src === 'master' ? `<span data-notr>${esc(x.title)}</span>` : ownGames() && mineOpp(x) ? `Your game against <span data-notr>${esc(mineOpp(x))}</span>` : 'A real game'}, move ${x.game ? x.game.moveNo : x.moveNo}. ${x.color === 'w' ? 'White' : 'Black'} to move: find the best move.</p>
     <p class="msg" id="msg"></p><div id="why" class="explain"></div><div class="row" id="act"></div></section>`;
   board = new Board($('#b'), { fen: x.fen, orientation: x.color, onMove: uci => attempt(uci) });
   if (x.last) board.lastMove(x.last);
@@ -8179,10 +8437,13 @@ const gamesWord = (n = 2) => (n === 1 ? (isBlitz() ? 'rapid or blitz game' : 'ra
 const rangeHtml = (from, last) => `<span data-notr>${esc(SX.rangeText(from, last, getLang()))}</span>`;
 const sign = d => `${d >= 0 ? '+' : ''}${d}`;
 // the rating line of your last 40 games (counted games, js/stats.js ratingRecent): Me and the report draw the same one
+// (each its own gradient id: on a computer the Me page and the report are on screen together, desktop mode)
+let rgN = 0;
 function ratingLine(R, h = 84) {
   if (R.elo.length < 2) return '';
+  const rg = 'rg' + (++rgN);
   const W = 320, H = h, pts = R.elo.map((e, i) => `${(i / (R.elo.length - 1) * W).toFixed(1)},${(H - 6 - (e - R.lo) / Math.max(1, R.hi - R.lo) * (H - 14)).toFixed(1)}`).join(' ');
-  return `<svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" style="width:100%;height:${H + 6}px;display:block;margin-top:6px" role="img" aria-label="${isBlitz() ? 'Rapid and blitz' : 'Rapid'} rating over your last ${R.n} games, from ${R.from} to ${R.now}"><defs><linearGradient id="rg" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="var(--brand)" stop-opacity=".35"/><stop offset="1" stop-color="var(--brand)" stop-opacity="0"/></linearGradient></defs><polygon points="0,${H} ${pts} ${W},${H}" fill="url(#rg)"/><polyline points="${pts}" fill="none" stroke="var(--ok)" stroke-width="2.4" stroke-linejoin="round" vector-effect="non-scaling-stroke"/></svg>`;
+  return `<svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" style="width:100%;height:${H + 6}px;display:block;margin-top:6px" role="img" aria-label="${isBlitz() ? 'Rapid and blitz' : 'Rapid'} rating over your last ${R.n} games, from ${R.from} to ${R.now}"><defs><linearGradient id="${rg}" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="var(--brand)" stop-opacity=".35"/><stop offset="1" stop-color="var(--brand)" stop-opacity="0"/></linearGradient></defs><polygon points="0,${H} ${pts} ${W},${H}" fill="url(#${rg})"/><polyline points="${pts}" fill="none" stroke="var(--ok)" stroke-width="2.4" stroke-linejoin="round" vector-effect="non-scaling-stroke"/></svg>`;
 }
 // Me's top: rating now, +N in your last 40 games, the line, and Lv (it opens Level and rank)
 // for a player on both sites: the other site's rating, a small figure beside the main one (never mixed into its numbers)
@@ -8307,6 +8568,8 @@ async function vRoast(arg) {
   const onKey = e => { if (e.key === 'Escape') close(); };
   document.addEventListener('keydown', onKey); LEAVERS.add(() => document.removeEventListener('keydown', onKey));
   if (!key) return;
+  performance.mark('roast-open'); // (e2e/roast.mjs counts the long tasks from here)
+  const tick = () => new Promise(r => setTimeout(r, 0)); // one task each for the openings, the cards, the weak spots and the focus: the cover's first open is cold and ran as one 120 ms task on a phone (4x CPU)
   // The labels of the week (kept with each game as a code string: only a game without them is labelled now, in idle slices, with its progress), then the cards.
   // The week before only matters for the trend card: it is read after the first cards are up.
   const labelWeek = async (list, onN) => {
@@ -8321,16 +8584,17 @@ async function vRoast(arg) {
   const ready = g => g.ev && !g.pending;
   await labelWeek(weekGames(S.games, key).filter(ready), (k, n) => { const el = $('#rload'); if (el && n) el.textContent = RSTAT('loadingN', { a: k, b: n }); });
   if (SID !== sid) return;
-  await loadOpenings(); if (SID !== sid) return;
+  await loadOpenings(); await tick(); if (SID !== sid) return;
   // the 1...d5 card follows the same rule as the game page's price line: only when no active answer to 1.e4 covers 1...d5
   const d5c = new Chess(); d5c.move('e4'); d5c.move('d5');
   const e4T = activeTrees().filter(x => x.slot === 'e4');
   const opts = { weekKey: key, openings: S.openings, owner: hasRep() && e4T.length > 0 && !e4T.some(x => treeIndex(x).has(posKey(d5c))), voidIds: voidIds(), site: mainSite() };
   const R = roastWeek(S.games, S.cls, S.labels, { ...opts, trend: false });
+  await tick(); if (SID !== sid) return;
   if (!R) { $('#rload').textContent = RSTAT('nothing'); return; }
   // the last card is one of your 3 focus spots (docs/specs/2026-12-19-one-truth.md D4): the costliest of the week's kinds that is one of them
   // (a tactic with the week's own motif), else the first of them; with no focus yet, the first of the week's kinds that has a weak spot
-  const spots = weakSpots(), focus = focusSpots(), fixes = (R.cards.find(c => c.id === 'fix') || { fixes: [] }).fixes;
+  const spots = weakSpots(); await tick(); if (SID !== sid) return; const focus = focusSpots(); await tick(); if (SID !== sid) return; const fixes = (R.cards.find(c => c.id === 'fix') || { fixes: [] }).fixes;
   let fixItem = null, fixSpot = null;
   if (focus.length) {
     const f = fixes.find(x => focus.some(y => y.key === x.key));
@@ -8749,8 +9013,8 @@ async function switchTo(id) {
 }
 function vNoRep() {
   view.innerHTML = `${topbar('Openings', { close: 'today' })}<section class="hero" style="margin-top:12px">${emptyFig()}<h2>Your repertoire isn't built yet</h2>
-    <p>The opening trees in this app are built for one player, from his games, with every move checked by the engine.</p>
-    <p>To get yours: in your chat with Claude, say "build the opening repertoire for ${esc(USER)}". Claude looks at what you play and what your opponents play against you, then builds your lines.</p></section>`;
+    ${S.meta.legacy ? `<p>The opening trees in this app are built for one player, from his games, with every move checked by the engine.</p>
+    <p>To get yours: in your chat with Claude, say "build the opening repertoire for ${esc(USER)}". Claude looks at what you play and what your opponents play against you, then builds your lines.</p>` : '<p>Soon you pick your openings here: a few trees of lines, every move checked by the engine.</p>'}</section>`;
 }
 
 /* ---- settings ---- */
@@ -8780,7 +9044,7 @@ function noteDevice() {
 }
 // Settings -> Sounds: which pack plays ("The look's own" follows the look), each with a play button; the Sounds switch under Comfort stays the master
 const soundsCard = () => `<section class="card" id="soundcard"><h2>Sounds</h2><div class="sndrows">${SOUND_CHOICES.map(v => { const on = (PREF.sounds || 'look') === v, nm = v === 'look' ? "The look's own" : LOOKS[v].name; return `<div class="sndrow"><button type="button" class="opt sndopt ${on ? 'on' : ''}" data-k="sounds" data-v="${v}" aria-pressed="${on}"><span ${v === 'look' ? '' : 'data-notr'}>${nm}</span></button><button type="button" class="sndplay" data-play="${v}" aria-label="Play ${nm}">▶</button></div>`; }).join('')}</div></section>`;
-const gameRules = () => S.meta.rules ?? (USER === OWNER);
+const gameRules = () => S.meta.rules ?? false; // (the profile's config: off by default)
 /* ---- Board and pieces: our own sets (img/sets/sets.json), the look's own first, Classic last (the old pieces on four board colours) ---- */
 const curSet = () => resolveSet(PREF.set, PREF.look, setList().map(s => s.id));
 // Classic's tile: the corner of a board in its colours with the old pieces, like the sets' own tiles
@@ -8821,7 +9085,7 @@ function srcCard() {
   const opt = (k, t) => `<button type="button" class="opt ${src === k ? 'on' : ''}" data-src="${k}" aria-pressed="${src === k}" style="min-height:52px;justify-content:center"><b${k === 'both' ? '' : ' data-notr'}>${t}</b></button>`;
   const field = (id, site, label, v) => `<div class="srcname" data-site="${site}" style="margin-top:12px" ${sites.includes(site) ? '' : 'hidden'}><label for="${id}"><b>${label}</b></label><input id="${id}" class="field" value="${esc(v)}" autocomplete="off" autocapitalize="off" spellcheck="false"></div>`;
   return `<h3 class="sectitle">Where they come from</h3><div class="opts" id="srcopts" role="group" aria-label="Where your games come from" style="grid-template-columns:repeat(3,minmax(0,1fr))">${opt('chesscom', 'Chess.com')}${opt('lichess', 'Lichess')}${opt('both', 'Both')}</div>
-    ${field('ccname', 'chesscom', 'Your Chess.com username', USER)}${field('liname', 'lichess', 'Your Lichess username', liUser())}
+    ${field('liname', 'lichess', 'Your Lichess username', liUser())}
     <div id="mainrow" style="margin-top:12px" ${src === 'both' ? '' : 'hidden'}><b>Main site</b><div class="opts" id="mainopts" role="group" aria-label="Main site" style="grid-template-columns:repeat(2,minmax(0,1fr));margin-top:6px">${['chesscom', 'lichess'].map(k => `<button type="button" class="opt ${main === k ? 'on' : ''}" data-main="${k}" aria-pressed="${main === k}" style="min-height:52px;justify-content:center"><b data-notr>${k === 'lichess' ? 'Lichess' : 'Chess.com'}</b></button>`).join('')}</div>
     <p class="note" style="margin-top:6px">Your rating numbers follow this site. The other one's rating shows beside them on Me.</p></div>
     <div class="row"><button type="button" class="alt" id="srcsave">Save</button></div><p class="msg" id="srcmsg"></p><h3 class="sectitle">Speed</h3>`;
@@ -8839,8 +9103,8 @@ function srcWire() {
   };
   $('#srcsave').onclick = async () => {
     const msg = $('#srcmsg'), bt = $('#srcsave'), bad = t => { msg.className = 'msg bad'; msg.textContent = t; };
-    const cc = $('#ccname').value.trim().toLowerCase(), li = $('#liname').value.trim().toLowerCase(), needCc = src !== 'lichess', needLi = src !== 'chesscom';
-    if (needCc && !/^[a-z0-9_-]{3,25}$/.test(cc)) return bad('Type your username as it shows on Chess.com.');
+    const li = $('#liname').value.trim().toLowerCase(), needCc = src !== 'lichess', needLi = src !== 'chesscom';
+    if (needCc && !USER) { const c = $('#ccn'); if (c) c.focus(); return bad('Type your username as it shows on Chess.com.'); } // (the Chess.com username has its own card: setUsername)
     if (needLi && !LI.LI_NAME.test(li)) return bad('Type your username as it shows on Lichess.');
     const liNew = needLi && li !== liUser();
     if (liNew) { // is there such a player? (offline or busy: kept; the import says it if the name is wrong)
@@ -8850,11 +9114,11 @@ function srcWire() {
       if (u && u.missing) { msg.className = 'msg bad'; msg.innerHTML = `<span>No Lichess player called</span> <b data-notr>${esc(li)}</b>.`; return; }
       if (u && (u.disabled || u.closed)) return bad('That Lichess account is closed.');
     }
+    // the profile's config (js/profile.js CFG_FIELDS: source, liUser, mainSite): a profile with only a Lichess name gets the defaults now
     S.meta.source = src; if (src === 'both') S.meta.mainSite = main; // (the series his rating numbers read: js/stats.js)
     if (needLi) S.meta.liUser = li;
     if (liNew) S.meta.liCur = { u: li, t: null }; // a new account: its last 90 days, as a first import
-    if (needCc && cc !== USER) { USER = cc; S.meta.ccUser = cc; try { localStorage.setItem('ccUser:' + store.currentProfile(), cc); } catch (e) { /* no storage */ } applyRep(); ensureCards(); }
-    S.meta.lastFetch = 0; saveMeta();
+    S.meta.lastFetch = 0; saveMeta(); applyConfig(); ensureCards();
     msg.className = 'msg ok'; msg.textContent = 'Saved. Your new games come in by themselves.';
     const note = $('#gmnote'); if (note) note.textContent = src === 'chesscom' ? 'Which of your Chess.com games are imported and arrive by themselves. Bullet never comes in. Games already in your list stay.' : 'Which of your games are imported and arrive by themselves. Bullet never comes in. Games already in your list stay.';
     if (syncOn()) fetchNew({ force: true }).then(() => pumpQueue()).catch(() => {});
@@ -8901,6 +9165,9 @@ function vSettings() {
     <div class="opts two">${['full', 'lite'].map(k => `<button type="button" class="opt ${engine.wanted() === k ? 'on' : ''}" data-eng="${k}" aria-pressed="${engine.wanted() === k}"><b class="aa">${k === 'full' ? 'Full' : 'Lite'}</b><span>${k === 'full' ? 'Strongest · 100 MB once' : 'Small · fast'}</span></button>`).join('')}</div>
     <p class="note" id="engstat" style="margin-top:8px"></p>
     <div class="row"><button type="button" class="alt" id="engtest">Test it on this device</button></div></section>
+  <section class="card" id="namecard"><h2>Chess.com username</h2><p class="note">Your games are found by this name.</p>
+    <input id="ccn" class="field" autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="Chess.com username" value="${esc(USER)}">
+    <div class="row"><button type="button" class="alt" id="ccnsave">Save</button></div><p class="msg" id="ccnmsg"></p></section>
   <section class="card"><h2>Account</h2><p class="note">Signed in as <b>${esc((store.user && store.user.email) || '')}</b>. ${acctHtml()}. These settings are kept on this device; your training progress is in your Google account.</p>
     <div class="row"><button type="button" class="alt" id="sout">Sign out</button></div>
     <details class="helpbox" style="margin-top:12px"><summary><b>Bring over progress from a backup file</b></summary><p>Replaces this profile's progress with the backup's.</p><div id="bkin2"></div></details></section>`;
@@ -8927,8 +9194,15 @@ function vSettings() {
     const k = b.dataset.sw; setPref(k, !PREF[k]); b.setAttribute('aria-checked', !!PREF[k]);
     if (k === 'coords') draw(); if (k === 'sound' && PREF.sound) sfx.move(); if (k === 'vibe') buzz(40); if (k === 'setSkin') markMode();
   };
-  $('#sout').onclick = async () => { await store.signOut(); location.hash = ''; location.reload(); };
+  $('#sout').onclick = async () => { forgetAccount(); await store.signOut(); location.hash = ''; location.reload(); };
   backupPicker($('#bkin2'));
+  $('#ccnsave').onclick = async () => {
+    const u = $('#ccn').value.trim().toLowerCase(), msg = $('#ccnmsg');
+    if (!/^[a-z0-9_-]{3,25}$/.test(u)) { msg.className = 'msg bad'; msg.textContent = trNow('Type your username as it shows on Chess.com.'); return; }
+    if (u !== USER) await setUsername(u);
+    document.body.classList.toggle('norep', !hasRep());
+    msg.className = 'msg ok'; msg.textContent = trNow('Saved.');
+  };
   $('#rules').onclick = () => { S.meta.rules = !gameRules(); saveMeta(); $('#rules').setAttribute('aria-checked', !!S.meta.rules); };
   $('#fpcount').onclick = () => { S.meta.fpCount = !fpCountThem(); saveMeta(); $('#fpcount').setAttribute('aria-checked', fpCountThem()); }; // fair play (js/fairplay.js): per profile
   for (const b of view.querySelectorAll('#langs [data-l]')) b.onclick = () => { setLang(b.dataset.l); applyDir(); route(); };
@@ -9205,7 +9479,7 @@ function pumpQueue() {
       Y.running = null; Y.cur = null; Y.line = null;
       if (any) { caroCheckGames(); surpriseScan(); quickKick(); fpKick(); } // (fpKick: the new games' opponents)
       refreshPill();
-      if (any && ['today', 'games'].includes(location.hash.slice(1) || 'today')) routeIdle(); // the list and Today show the new game
+      if (any && listPage(['today', 'games'])) routeIdle(); // the list and Today show the new game
     }
   })();
 }
@@ -9243,7 +9517,7 @@ async function runImport2(text, li = null) {
     if (dups.length) prog.innerHTML = `<p class="msg ok">${dups.length === 1 ? 'This game is already in your games.' : `All ${dups.length} games are already in your games.`}</p>
       <div class="list">${dups.slice(0, 5).map(g => `<a class="item" href="#game-${g.rid}"><span><b>${esc(g.opp)}</b><br><small>${shortDate(g.end * 1000)} · open its review</small></span></a>`).join('')}</div>`;
     else if (S.queue.length) { prog.innerHTML = '<div id="qprog"></div>'; tickImport(); }
-    else if (/https?:\/\//.test(text) && !/\[Event /.test(text)) prog.innerHTML = `<p class="msg bad">That's a link, not the game itself.</p><p>The app can't open Chess.com. In the Chess.com app, open the game, tap Share, choose PGN and copy it, then paste it here. Or send the link to Claude in your chat, and Claude can import it for you.</p>`;
+    else if (/https?:\/\//.test(text) && !/\[Event /.test(text)) prog.innerHTML = `<p class="msg bad">That's a link, not the game itself.</p><p>The app can't open Chess.com. In the Chess.com app, open the game, tap Share, choose PGN and copy it, then paste it here.${S.meta.legacy ? ' Or send the link to Claude in your chat, and Claude can import it for you.' : ''}</p>`;
     else if (skipped) prog.innerHTML = isBlitz() ? `<p class="msg bad">No rapid or blitz games in this text.</p><p>Only your own games at 3 minutes or longer are imported; bullet is skipped.</p>` : `<p class="msg bad">No rapid games in this text.</p><p>Only your own games at 10 minutes or longer are imported; blitz and bullet are skipped.</p>`;
     else prog.innerHTML = `<p class="msg bad">No game found in this text.</p><p>Paste the full PGN: it starts with lines like [Event "Live Chess"] followed by the moves.</p>`;
     return;
@@ -9273,7 +9547,7 @@ function statusLine() {
 }
 store.onSaveState((n, err) => {
   const el = statusLine();
-  if (err && n > 0) { el.textContent = (err.code === 'invalid_argument' || err.code === 'quota_exceeded') ? `Couldn't save (${err.code}). Send Claude a screenshot.` : `Couldn't save just now (${err.code || err.message}). Retrying by itself…`; el.className = 'savestate bad'; }
+  if (err && n > 0) { el.textContent = (err.code === 'invalid_argument' || err.code === 'quota_exceeded') ? `Couldn't save (${err.code}). ${legacyNow() ? 'Send Claude a screenshot.' : 'Try again later.'}` : `Couldn't save just now (${err.code || err.message}). Retrying by itself…`; el.className = 'savestate bad'; }
   else if (n > 0) { el.textContent = 'Saving…'; el.className = 'savestate'; }
   else { el.textContent = 'Saved'; el.className = 'savestate ok'; const t = Date.now(); el.dataset.t = t; setTimeout(() => { if (el.dataset.t === String(t)) el.textContent = ''; }, 1500); }
 });
@@ -9282,28 +9556,29 @@ function showError(msg) {
   let p = document.getElementById('errbar');
   if (!p) { p = document.createElement('div'); p.id = 'errbar'; p.className = 'errbar'; p.setAttribute('role', 'alert'); document.body.appendChild(p); }
   p.innerHTML = `<span></span><button type="button" aria-label="Close">✕</button>`;
-  p.querySelector('span').textContent = 'Something went wrong: ' + msg + '. Send Claude a screenshot of this.';
+  p.querySelector('span').textContent = 'Something went wrong: ' + msg + (legacyNow() ? '. Send Claude a screenshot of this.' : '. Try again, or reload the app.');
   p.querySelector('button').onclick = () => p.remove();
 }
 window.addEventListener('error', e => showError(e.message || 'unknown error'));
 window.addEventListener('unhandledrejection', e => showError((e.reason && (e.reason.message || e.reason.code)) || String(e.reason)));
 
 /* ---------------- start ---------------- */
-// The head start (docs/notes/2026-12-18-perf.md): while the sign-in check and the saved games load, the page mostly waits on the network. The
-// work the first screen needs anyway is done meanwhile, in idle slices (js/idle.js): the walks of the trees (the move cards' registries) and,
-// once the seed file is in, its games' positions and the facts of their moments that Today's pools ask (kept by js/memo.js). The same answers,
-// only earlier. Only for the profile this device opened last (its seed); it stops once the first screen is drawn (warmStop).
+// The head start (docs/notes/2026-12-18-perf.md): while the saved games load, the page mostly waits on the network. The work the first
+// screen needs anyway is done meanwhile, in idle slices (js/idle.js): the walks of the profile's trees (the move cards' registries) and,
+// once its seed file is in, its games' positions and the facts of their moments that Today's pools ask (kept by js/memo.js). The same
+// answers, only earlier. It starts when the profile's saved settings are read (metaEarly) and stops once the first screen is drawn (warmStop).
 let warmStop = false;
 // the derived data of the last start (js/dcache.js): his games' positions and the memo caches, when the code is the same
 const dcReady = (async () => { const d = await dcLoad(); if (d) setFensFrom(g => { const e = d.fens.get(g.id); return e && e.sig === movesSig(g) ? e.fens : null; }); return d; })().catch(() => null);
 let dcSaved = 0;
 function dcKeep() { if (Date.now() - dcSaved < 30000) return; dcSaved = Date.now(); idleWait(3000).then(() => dcSave(S.games)).catch(() => {}); }
-async function bootWarm() {
-  let u = null; try { u = localStorage.getItem('ccUser:' + store.currentProfile()); } catch (e) { u = null; }
-  if (!u) return;
-  const sp = seedReq && seedReq.u === u ? seedReq.p : null, pause = slicer(BG_MS);
+// rep, url: the profile's trees (S.meta.rep) and seed file, as its config will be; once a start
+let warmed = false;
+async function bootWarm(rep, url) {
+  if (warmed || warmStop) return; warmed = true;
+  const sp = url && seedReq && seedReq.url === url ? seedReq.p : null, pause = slicer(BG_MS), want = RC.repTrees(rep);
   try {
-    if (u === OWNER) for (const T of activeTrees()) for (const P of T.P) { if (warmStop) return; CD.walkPiece(P); await pause(); }
+    for (const k of REP_ORDER) { const w = want[k]; if (w && w.on) for (const P of (w.lines || TREE_BASE[k]).P) { if (warmStop) return; CD.walkPiece(P); await pause(); } }
     await dcReady; // (its positions and answers first: then only what it lacks is worked out)
     const seed = sp && await sp.catch(() => null); if (!seed) return;
     for (const g of seed) {
@@ -9318,7 +9593,7 @@ async function bootWarm() {
   const step = s => { window.__boot = s; };
   if (/[?&]dev\b/.test(location.search)) window.__ct = { S, routeIdle, roastCheck, fpKick, fpNotice, fpState: () => ({ running: !!FPS.running, asked: FPS.asked, stopped: FPS.stopped, void: [...voidIds()] }), PZ, blunderCount, nBl, bookNow, loadOpenings, finishGame, surpriseScan, surDue, dueItems, grade, localDate, addDays, syncKick, fetchNew, pumpQueue, peekSaved: (c, id) => store.peek(c, id), repairKick, repairState: () => ({ running: !!RP.running, games: RP.games, plies: RP.plies, left: RP.left, err: RP.err }) }; // dev only: for the e2e tests
   const langReady = initI18n(); applyDir(); // (Hebrew: its dictionary loads meanwhile; the first screen waits for it below)
-  ensureConvOk().catch(() => {}); bootWarm(); // drill D's file is requested now, and the first screen's work starts while the network is busy
+  ensureConvOk().catch(() => {}); // drill D's file is requested now, while the network is busy (bootWarm starts once the saved settings are read)
   for (const ev of ['pointerdown', 'keydown', 'touchstart']) document.addEventListener(ev, () => { if (PACE) PACE.t.touch(Date.now()); }, { passive: true, capture: true });
   step('sign-in check'); await store.finishRedirect();
   step('your account');
@@ -9334,16 +9609,15 @@ async function bootWarm() {
   { const pl = await (S.profilesP || store.loadProfiles()); S.profilesP = null; S.profilesOk = pl !== null; S.profiles = pl || []; }
   step('');
   // for the browser tests, on localhost ?dev only: the state and the card functions
-  if (location.hostname === 'localhost' && /dev/.test(location.search)) Object.assign(window.__ct ||= { }, { swapCourse, lessonFinish, lessonDue, punServes, positionCandidates, convRecSync, convBad, punRun, punPick, punDue, punState, convPoolNow, ensureConvOk, convRec, convPick: punPick, finishCourse, convertCandidates, swapRun, swapMig, weakSpots, swapBuilt, swapPoolNow, swapPick, swapDue, swapState, bcCounts, bcPick, bcDue, bcPoolNow, drillState, S, CD, TREES, activeTrees, prepTrees, allTrees, planTrees, prepOn, allDueN, regOf, cardsOf, treeDue, nowCtx, daily, learnBlock, newMovesLeft, dayNewLimit, treeBudget, lastGameUnreviewed, pieceItem, treeNext, PL, paceStart, paceStop, dayHours, caroMatch, bossCandidates, reviewMoves, PREF, ana: () => ({ open: !!ANA, now: anaNow() }), engineWaiting: () => engine.waiting(), SP, sparScope, sparTargets, sparPlanScope, learnChain, PR, prepById, prepMake, prepSave, prepReady, scoutKept, focusSpots, focusDone, forceSpots: list => { FORCED_SPOTS = Array.isArray(list) ? list : null; }, ensureCards, bcPuzzles, replyRateLine, focusList, focusGraded, bforceLeft, markSeen, puzState, thrPoolNow, thrDue, thrDay, thrState, thrSearch, thrCatchUp, refMig, thrMissedOpen, thrPickNew, thrDueCount, ownerNow, villainStats, loadSeed, storeGame: g => store.put('games', g.id, gameDoc(g)), thrRunList: list => { S.thrList = list; go('thrdrill-list'); }, snapshot: () => SX.snapshot(saveOf()), saveOf, SX });
+  if (location.hostname === 'localhost' && /dev/.test(location.search)) Object.assign(window.__ct ||= { }, { setupScreen: vWelcome, swapCourse, lessonFinish, lessonDue, punServes, positionCandidates, convRecSync, convBad, punRun, punPick, punDue, punState, convPoolNow, ensureConvOk, convRec, convPick: punPick, finishCourse, convertCandidates, swapRun, swapMig, weakSpots, swapBuilt, swapPoolNow, swapPick, swapDue, swapState, bcCounts, bcPick, bcDue, bcPoolNow, drillState, S, CD, TREES, activeTrees, prepTrees, allTrees, planTrees, prepOn, allDueN, regOf, cardsOf, treeDue, nowCtx, daily, learnBlock, newMovesLeft, dayNewLimit, treeBudget, lastGameUnreviewed, pieceItem, treeNext, PL, paceStart, paceStop, dayHours, caroMatch, bossCandidates, reviewMoves, PREF, ana: () => ({ open: !!ANA, now: anaNow() }), engineWaiting: () => engine.waiting(), SP, sparScope, sparTargets, sparPlanScope, learnChain, PR, prepById, prepMake, prepSave, prepReady, scoutKept, focusSpots, focusDone, forceSpots: list => { FORCED_SPOTS = Array.isArray(list) ? list : null; }, ensureCards, bcPuzzles, replyRateLine, focusList, focusGraded, bforceLeft, markSeen, puzState, thrPoolNow, thrDue, thrDay, thrState, thrSearch, thrCatchUp, refMig, thrMissedOpen, thrPickNew, thrDueCount, ownerNow, villainStats, loadSeed, storeGame: g => store.put('games', g.id, gameDoc(g)), thrRunList: list => { S.thrList = list; go('thrdrill-list'); }, snapshot: () => SX.snapshot(saveOf()), saveOf, SX });
   if (location.hostname === 'localhost' && /dev/.test(location.search)) Object.assign(window.__ct, { resultScreen, lessonList: () => LESSONS }); // dev only: the end screens' coach and confetti (e2e/artwire.mjs)
   if (location.hostname === 'localhost' && /dev/.test(location.search)) Object.assign(window.__ct, { skillData: () => skillData(), skillFacts: () => S.skf, SKQ, setSkill, skillWeekCheck, skillClear: () => { S.skf = {}; skillDirty(); for (const g of S.games) setSkill(g); }, skillSetWeek: sw => { S.meta.skillWeek = sw; saveMeta(); }, skillPlanEntry: () => skillPlanEntry(focusSpots()) }); // dev only: the skills (e2e/skills.mjs)
   if (!USER) await decideUser();
   await ensureConvOk().catch(() => {}); // drill D's cached lines: loaded once before the first screen, so Today, the weak spots and the missed positions agree on what drill D serves
   refMig(); // once: the Find his reply items move to their owners (after drill D's lines: the owner rule asks what drill D serves)
-  if (!USER && S.loadError) { try { USER = localStorage.getItem('ccUser:' + store.currentProfile()) || OWNER; } catch (e) { USER = OWNER; } applyRep(); if (SEEDS[USER] && !S.seedCount) await loadSeed(); }
+  if (!USER && S.loadError) await offlineProfile(); // (training without saving: the profile as this device kept it)
   await langReady;
   await Promise.race([dcReady, new Promise(r => setTimeout(r, 1500))]); // the kept positions, unless the browser's storage is slow
-  if (!USER && !liUser()) await setupScreen(); // (a profile with a Lichess username only has no Chess.com one)
   window.addEventListener('hashchange', () => route(true));
   // the back button in the top bar works like the phone's Back when there is an app page to go back to
   document.addEventListener('click', e => { const x = e.target.closest('.topbar .x'); if (!x) return; e.preventDefault(); if (S.navDepth > 0 || inSession) history.back(); else go(x.dataset.close); });
@@ -9395,7 +9669,7 @@ async function bootWarm() {
       for (const b of bs) { b.style.pointerEvents = 'none'; setTimeout(() => { b.style.pointerEvents = ''; }, 450); }
     }
   }).observe(view, { childList: true, subtree: true });
-  new MutationObserver(() => document.body.classList.toggle('session', !!view.querySelector('.topbar'))).observe(view, { childList: true });
+  new MutationObserver(deskAttach).observe(view, { childList: true }); // session (a top bar: a training screen) or, on a computer, a list and its detail
   // tapping the tab of the page you're already on (or a link to it) still opens it fresh
   document.addEventListener('click', e => {
     const a = e.target.closest('a[href^="#"]');
@@ -9421,7 +9695,7 @@ async function bootWarm() {
 // If saved progress didn't load, nothing may be saved (it would overwrite the real progress).
 // Offer to try again; training without saving is allowed, with a reminder on screen.
 function loadFailedScreen() {
-  if (/permission/.test(String(S.loadError))) { signInScreen("This Google account can't use the app yet. Ask Or to add it, or sign in with another account."); store.signOut(); return Promise.resolve(false); }
+  if (/permission/.test(String(S.loadError))) { signInScreen(legacyNow() ? "This Google account can't use the app yet. Ask Or to add it, or sign in with another account." : "This Google account can't use the app yet. Sign in with another account."); store.signOut(); return Promise.resolve(false); }
   return new Promise(resolve => {
     const draw = msg => {
       view.innerHTML = `<section class="hero" style="margin-top:24px"><h2>Your saved progress didn't load</h2>

@@ -147,11 +147,15 @@ export async function review({ url, browser }) {
       }
       if (en) { await page.click('#rv-sum'); await sleep(page, 900); }
 
-      // tapping the Blunder count lands on that move: badge, arrow, coach text
+      // tapping the Blunder count lands on that move: badge, arrow, coach text. (The review is opened afresh first, so what was walked
+      // through before does not count: his blunder's best move is not drawn yet, e2e/retry.mjs)
+      await go(page, 'today', 1200); await go(page, 'game-' + pick.rid, 2200);
       await openFold(); await page.click('#rv-table [data-lb="blunder"][data-side="me"]'); await sleep(page, 1800);
       const st = await page.evaluate(() => ({ badge: document.querySelector('#b .rvbadge')?.dataset.label, arrow: !!document.querySelector('#b g.arrow.ar-good'), coach: document.querySelector('#rv-coach')?.innerText || '', info: document.querySelector('#moveinfo')?.textContent || '', filt: !document.querySelector('#rv-filter')?.hidden,
         badgeBox: (() => { const b = document.querySelector('#b .rvbadge')?.getBoundingClientRect(), br = document.querySelector('#b')?.getBoundingClientRect(); return b && br ? b.left >= br.left && b.right <= br.right && b.top >= br.top && b.bottom <= br.bottom : false; })() }));
-      check(dev, 'the Blunder count lands on a blunder: badge inside the board, green arrow, coach text', st.badge === 'blunder' && st.arrow && st.badgeBox && (en ? /is a blunder/.test(st.coach) : /[֐-׿]/.test(st.coach)) && st.filt, JSON.stringify(st).slice(0, 200));
+      // (his blunder is a Retry moment: its best move is drawn only once he has tried it, asked for it, or stepped on past it: UX review
+      // finding 7. Not on arrival; after a step on and back it is, below)
+      check(dev, 'the Blunder count lands on a blunder: badge inside the board, coach text, no green arrow before he went past it', st.badge === 'blunder' && !st.arrow && st.badgeBox && (en ? /is a blunder/.test(st.coach) : /[֐-׿]/.test(st.coach)) && st.filt, JSON.stringify(st).slice(0, 200));
       const fenAtBlunder = await fen(page);
       check(dev, 'the board shows the position after his blunder', (await page.evaluate(([r, p]) => { const S = window.__ct.S; return S.byRid[r]; }, [pick.rid, pick.blunder.ply])) !== null && fenAtBlunder.split(' ').length >= 4, fenAtBlunder);
       await he('a blunder'); await noScroll('a blunder');
@@ -166,6 +170,7 @@ export async function review({ url, browser }) {
       const f1 = await fen(page); check(dev, 'the right arrow key steps forward', f1 !== at0, '');
       await page.keyboard.press('ArrowLeft'); await sleep(page, 700);
       check(dev, 'the left arrow key steps back', (await fen(page)) === at0, '');
+      check(dev, 'back on his blunder after stepping past it, its best move is drawn (green arrow)', at0 === fenAtBlunder && (await page.evaluate(() => !!document.querySelector('#b g.arrow.ar-good'))), '');
       await page.keyboard.press('Home'); await sleep(page, 700);
       check(dev, 'Home goes to the start', (await fen(page)).startsWith('rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR'), '');
       await page.keyboard.press('End'); await sleep(page, 700);
@@ -192,7 +197,7 @@ export async function review({ url, browser }) {
       const f0 = await fen(page);
       await page.click('#rv-line'); await sleep(page, 900);
       const ln = await page.evaluate(() => ({ demo: !!document.querySelector('#rv-linebox .demo'), badge: !!document.querySelector('#b .rvbadge') }));
-      await page.click('#rv-linebox .dn'); await sleep(page, 700);
+      await page.click('#nextm'); await sleep(page, 700); // (the ▶ under the board steps a shown line: finding 14)
       const fl = await fen(page);
       check(dev, 'Show line plays the best line: demo controls, the badge hides, the board moves', ln.demo && !ln.badge && fl !== f0, JSON.stringify(ln));
       await page.keyboard.press('ArrowRight'); await sleep(page, 700);

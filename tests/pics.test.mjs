@@ -8,6 +8,7 @@ import { STICKERS, CRESTS, FACES, DIR, NATURAL, src, faceOf, scoreOf, cheers, en
 import { roastWeek } from '../js/roast.js';
 import { LABELS } from '../js/review.js';
 import { PREF_DEF, migratePrefs } from '../js/looks.js';
+import { V as VJS } from '../js/version.js'; // the one version (bumped at each release); tests compare to it, never to a literal
 
 const read = f => readFileSync(new URL('../' + f, import.meta.url), 'utf8');
 const HE = /[֐-׿]/;
@@ -88,6 +89,7 @@ test('alt text for every picture, in English and in Hebrew', () => {
 test('<img> markup: lazy, async decoding, its width and height, its alt in the language, findable by data-pic', () => {
   const h = img('mascot', 'sad', { size: 52, lang: 'he', cls: 'coachfig' });
   assert.match(h, /^<img class="pic pic-mascot coachfig" src="img\/mascot\/sad\.webp" width="52" height="52" loading="lazy" decoding="async" alt="[^"]*[֐-׿][^"]*" data-pic="mascot:sad" data-notr/);
+  assert.match(img('mascot', 'sad', { size: 52, eager: true }), /width="52" height="52" loading="eager"/, 'the review coach is eager: no fetch at the first tap');
   assert.match(img('sticker', 'worst'), /width="256" height="256"/, 'the file size by default');
   assert.match(img('crest', 'e4', { size: 26 }), /alt="1\.e4 crest"/);
   assert.equal(img('nope', 'x'), ''); assert.equal(img('crest', ''), '');
@@ -100,7 +102,7 @@ test('the service worker caches the pictures when first used (ART, kept), never 
   assert.ok(shell.includes("'./js/pics.js'") && shell.includes("'./css/pics.css'"), 'the code and the styles are in SHELL');
   const pick = sw.slice(sw.indexOf('const pick = '), sw.indexOf('\n', sw.indexOf('const pick = ')));
   assert.match(pick, /img\\\/\(\?:stickers\|crests\|mascot\)\\\/[^?]*\? cacheFirstArt\(req\)/, 'the three folders go to cacheFirstArt');
-  assert.equal((/const V = '([\w-]+)'/.exec(sw) || [])[1], 'ct-v41'); assert.equal((/const ART = '([\w-]+)'/.exec(sw) || [])[1], 'art-ct-3');
+  assert.equal((/const V = '([\w-]+)'/.exec(sw) || [])[1], VJS, 'sw.js V is js/version.js V'); assert.equal((/const ART = '([\w-]+)'/.exec(sw) || [])[1], 'art-ct-3');
   const html = read('index.html');
   assert.ok(html.includes('<link rel="modulepreload" href="js/pics.js">') && html.includes('<link rel="stylesheet" href="css/pics.css">'));
 });
