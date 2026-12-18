@@ -1328,7 +1328,7 @@ function vToday() {
   const gate = PL.ratedGate({ rules: RULES, lossRun, breakUntil, mustLeft, lastUnreviewed: !!unrev });
   if (!RULES || !(lossRun >= 2)) extra.push({ href: '#warmup', short: 'Warm-up before a game', g: 'mine', s: `${3} of your recent mistakes, then your game checklist.`, tagMin: 3, done: (dl.warm || 0) > tg.length });
   if (!RULES) extra.push({ href: '#import', short: 'Rated games', g: 'play', s: 'Play on Chess.com, then import them here.', count: tg.length ? `${tg.length} today` : '', gameMin: 20, done: false });
-  else extra.push({ href: gate.why === 'review' ? `#game-${unrev.rid}` : '#import', g: 'play', gameMin: 20, done: gate.done, wait: gate.wait, count: tg.length ? `${tg.length} today` : '',
+  else extra.push({ href: gate.why === 'review' ? `#game-${unrev.rid}` : '#import', g: 'play', gameMin: 20, done: gate.done || tg.length >= 1, wait: gate.wait, count: tg.length ? `${tg.length} today` : '',
     short: gate.why === 'break' ? `Rated games: after ${hhmm(breakUntil)}` : gate.why === 'must' ? 'Rated games: after your must-dos' : gate.why === 'review' ? (unrevLoss ? 'Rated games: after your last-loss review' : 'Rated games: after your last-game review') : 'Rated games',
     s: gate.why === 'stop' ? 'Two losses in a row: done for today.' : gate.why === 'break' ? `After your break, from ${hhmm(breakUntil)}. Train meanwhile.` : gate.why === 'must' ? `First your ${mustLeft} must-do${mustLeft > 1 ? 's' : ''}.` : gate.why === 'review' ? (unrevLoss ? 'First review your last loss, while you remember it.' : 'First review your last game, while you remember it.') : (isBlitz() ? 'Rapid or blitz on Chess.com (3 min or more), then import it.' : 'Rapid on Chess.com (10 min or more), then import it.') });
   // must-dos finished today: a line in the Done box, with the minutes they asked for
@@ -1378,7 +1378,7 @@ function vToday() {
     ${brk ? '<p class="brk" id="brk">Break: 5 minutes. Stand up, drink water.</p>' : ''}
     <div class="nx">${ic(GI[next.g], GC[next.g], 'big')}<div><h2>${esc(next.short)}${next.must ? ' <span class="musttag">Must</span>' : ''}</h2><p>${next.sHtml || esc(next.why || next.s)}</p>${next.blk ? `<p class="soft nxmin">${minTxt(next.minutes)}</p>` : ''}</div></div>
     ${next.href ? `<a href="${next.href}" tabindex="-1"><button type="button">Start</button></a>` : `<button type="button" data-go="${next.blk}">${goLabel(next)}</button>`}</section>`
-    : open.length ? `<section class="hero next"><div class="eyebrow"><span>Training done</span></div><h2>Rated games: wait a little</h2><p>${esc(open[0].s)}</p></section>`
+    : open.length ? `<section class="hero next"><div class="eyebrow"><span>Training done</span></div><h2>${esc(open[0].short)}</h2><p>${esc(open[0].s)}</p>${open[0].wait && open[0].href && open[0].href.startsWith('#game-') ? `<a href="${open[0].href}" tabindex="-1"><button type="button">Review it now</button></a>` : ''}</section>`
     : `<section class="hero next" id="plandone"><div class="eyebrow"><span>All ${steps.length} done</span></div><h2>Today's plan is complete</h2><p>Anything more is a bonus. Pick something in Train.</p></section>`}
   </div><div class="today-plan">
   <section class="card plancard"><h2>Training today</h2>
@@ -1566,8 +1566,9 @@ const RV_RETRY = ['inaccuracy', 'mistake', 'miss', 'blunder'], RV_ARROW = ['good
 // so a step never blinks. holder: the box (.rvcoach) or the element the box is drawn into. face: PICS.FACES.
 function coachFig(holder, face) {
   const box = holder && (holder.matches('.rvcoach') ? holder : holder.querySelector('.rvcoach')); if (!box) return;
+  PICS.preloadReviewArt();
   let f = holder._fig;
-  if (!f || f.dataset.lang !== getLang()) { const t = document.createElement('template'); t.innerHTML = PICS.img('mascot', face, { size: 52, lang: getLang(), cls: 'coachfig' }); f = holder._fig = t.content.firstElementChild; f.dataset.lang = getLang(); }
+  if (!f || f.dataset.lang !== getLang()) { const t = document.createElement('template'); t.innerHTML = PICS.img('mascot', face, { size: 52, lang: getLang(), cls: 'coachfig', eager: true }); f = holder._fig = t.content.firstElementChild; f.dataset.lang = getLang(); }
   else if (f.dataset.pic !== 'mascot:' + face) { f.src = PICS.src('mascot', face); f.alt = PICS.altOf('mascot', face, getLang()); f.dataset.pic = 'mascot:' + face; }
   if (box.firstChild !== f) box.prepend(f);
 }

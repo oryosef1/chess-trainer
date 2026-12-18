@@ -91,6 +91,8 @@ export const HE_PLAN = {
   '⟦0⟧ for today': '⟦0⟧ להיום',
   'Review your last game': 'סקור את המשחק האחרון שלך',
   'Review your last game first, while you remember it.': 'קודם סקור את המשחק האחרון שלך, כל עוד אתה זוכר אותו.',
+  'Training done': 'האימון הסתיים',
+  'Review it now': 'סקור עכשיו',
   'Rated games: after your last-game review': 'משחקים מדורגים: אחרי סקירת המשחק האחרון',
   'First review your last game, while you remember it.': 'קודם סקור את המשחק האחרון שלך, כל עוד אתה זוכר אותו.',
   'Prep: ⟦0⟧ new today': 'הכנה: ⟦0⟧ מסעים חדשים היום',
