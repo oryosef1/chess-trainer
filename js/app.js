@@ -37,6 +37,7 @@ import { gradeTry, retryPlies, nextPly, nearestPly, sameMove } from './retry.js'
 import { idleWait, slicer } from './idle.js';
 import { dcLoad, dcSave, movesSig } from './dcache.js';
 import { anaArgs, lineShown, gameLineTo, prefixTo, START as ANA_START, posOf as anaPos } from './anahere.js';
+import * as DK from './desk.js';
 window.__appStarted = true;
 // step-by-step lessons go right after the Fundamentals, so they come up early
 { const at = LESSONS.findIndex(L => L.track !== 'Fundamentals'); LESSONS.splice(at < 0 ? LESSONS.length : at, 0, ...COURSES.map(c => ({ ...c, kind: 'course', idea: [c.intro] })), { id: 'bcheck', track: T.lessonTrack, name: T.lesson, kind: 'course', idea: [T.lessonIdea], steps: [], practice: 'bcdrill', build: true }, { id: 'histhreats', track: TT.lessonTrack, name: TT.lesson, kind: 'course', idea: [TT.lessonIdea], steps: [], practice: 'thrdrill', build: true, calc: true }, { id: 'swap', track: ST.lessonTrack, name: ST.lesson, kind: 'course', idea: [ST.idea1a], steps: [], practice: 'swapdrill', build: true, calc: true }, { id: 'finish', track: CT.lessonTrack, name: CT.lesson, kind: 'course', idea: [CT.idea1a], steps: [], practice: 'pundrill', build: true, calc: true, concept: 'simplify' }); }
@@ -373,7 +374,7 @@ function setupScreen() {
       <details class="helpbox" style="margin:0 0 14px"><summary><b>Coming from the Claude version? Bring over your progress</b></summary><p>In the old app: Me, then Save backup file. Then choose that file here.</p><div id="bkin"></div></details>
       <p>Your progress is saved to your Google account, in this profile.</p>
       <label for="ccu"><b>Your Chess.com username</b></label>
-      <input id="ccu" autocomplete="off" autocapitalize="off" spellcheck="false" style="width:100%;min-height:48px;font-size:16px;margin:8px 0;padding:0 12px;border-radius:10px;border:1px solid var(--line);background:var(--surface);color:var(--ink)">
+      <input id="ccu" autocomplete="off" autocapitalize="off" spellcheck="false" style="width:100%;min-height:48px;font-size:calc(16px*var(--desk-scale,1));margin:8px 0;padding:0 12px;border-radius:10px;border:1px solid var(--line);background:var(--surface);color:var(--ink)">
       <p class="soft">The app uses it to find your side in the games you import (rapid, 10 minutes or more).</p>
       <label for="ccr"><b>Your rapid rating, roughly</b></label>
       <input id="ccr" inputmode="numeric" placeholder="for example 1200" autocomplete="off" class="field">
@@ -501,7 +502,7 @@ function quickKick() {
       }
     } finally {
       QK.running = null;
-      if (changed && ['today', 'games', 'me', 'progress'].includes(location.hash.slice(1) || 'today')) routeIdle();
+      if (changed && listPage(['today', 'games', 'me', 'progress'])) routeIdle();
     }
   })();
 }
@@ -534,7 +535,7 @@ function relabelLater(list) {
   bgAll(list, g => { const l = S.labels[g.id]; return S.byId[g.id] === g && !!l && l.lazy ? { lab: true } : null; }, g => {
     const l = S.labels[g.id]; if (S.byId[g.id] !== g || !l || !l.lazy) return;
     setLabels(g); store.put('games', g.id, gameDoc(g)).catch(() => {});
-  }, () => { if (list.length && ['today', 'games', 'me', 'progress'].includes(location.hash.slice(1) || 'today')) routeIdle(); quickKick(); });
+  }, () => { if (list.length && listPage(['today', 'games', 'me', 'progress'])) routeIdle(); quickKick(); });
 }
 // ---- the background classifications and labels, in slices (docs/notes/2026-12-18-perf.md) ----
 // One queue, one game at a time, after the page is idle: the game is copied (its moves, lines and threat searches as they are now), classified
@@ -609,7 +610,7 @@ function repairKick() {
     } catch (e) { RP.err = e.message || String(e); } // the engine failed: the games left keep no anav and are tried at the next start
     finally {
       RP.running = null;
-      if (changed && ['today', 'games', 'me', 'progress'].includes(location.hash.slice(1) || 'today')) routeIdle();
+      if (changed && listPage(['today', 'games', 'me', 'progress'])) routeIdle();
     }
   })();
 }
@@ -623,7 +624,7 @@ function clsLater(list) {
   if (!list.length) return;
   for (const g of list) S.clsStale.add(g.id);
   bgAll(list, g => (S.byId[g.id] === g ? { cls: true } : null), (g, r) => { if (S.byId[g.id] !== g) { S.clsStale.delete(g.id); return; } if (r.ok) S.clsStale.delete(g.id); store.put('games', g.id, gameDoc(g)).catch(() => {}); },
-    () => { S.thrVer = (S.thrVer || 0) + 1; if (['today', 'games', 'me', 'progress'].includes(location.hash.slice(1) || 'today')) routeIdle(); });
+    () => { S.thrVer = (S.thrVer || 0) + 1; if (listPage(['today', 'games', 'me', 'progress'])) routeIdle(); });
 }
 // The one blunder number (Blunder plus Miss with a loss of 20 or more) for the games list, the week, the streak, the XP and the import message.
 const nBl = g => SX.blundersOf(g, S.labels);
@@ -782,7 +783,7 @@ function fpKick() {
 }
 // a game newly left out: the list screens show it at once, and the notice is given once
 function fpFound() {
-  if (['today', 'games'].includes(location.hash.slice(1) || 'today')) routeIdle();
+  if (listPage(['today', 'games'])) routeIdle();
   fpNotice();
 }
 // The one-time notice: a toast on a main page (never in a drill), once per game (S.meta.fpSeen: game id -> when he was told). No sound.
@@ -946,7 +947,7 @@ function route(nav) {
   const views = { roast: vRoast, analysis: vAnalysis, lessons: vLessons, lesson: vLesson, caroline: vCaroLine, spar: vSpar, vision: vVision, blind: vBlind, week: vWeek, bcdrill: vBcDrill, thrdrill: vThrDrill, swapdrill: vSwapDrill, pundrill: vPunDrill, bforce: vBForce, rush: vRush, rookend: vRookEnd, models: vModels, model: vModel, dtree: vDTree, dline: vWhiteLine, dragon: () => vTree(TREES.dragon), dragonline: vWhiteLine, grtree: () => vTree(TREES.gr), grline: vWhiteLine, najdorf: () => vTree(TREES.najdorf), najline: vWhiteLine, trades: vTrades, refute: vRefute, convert: vConvert, whiteline: vWhiteLine, white: vWhite, play: vPlay, endgames: vEndgames, eg: vEg, calc: (id) => calcSession(5, id || null), me: vProgress, settings: vSettings, surprise: vSurprise, scout: vScout, prep: vPrep, warmup: vWarmup, tactics: vTrain, tr: vGroup, openings: vOpenings, patterns: vPatterns, today: vToday, intro: vIntro, games: vGames, game: vGame, fix: vFix, train: vTrain, deck: vDeck, boss: vBoss, caro: vCaro, villains: vSpots, trophies: vTrophies, progress: vProgress, skill: vSkill, import: vImport };
   if (!hasRep() && ['caro', 'white', 'dtree', 'caroline', 'whiteline', 'dline', 'dragon', 'dragonline', 'grtree', 'grline', 'najdorf', 'najline', 'spar', 'surprise', 'prep'].includes(name)) vNoRep();
   else if (['caro', 'caroline', 'dragon', 'dragonline', 'grtree', 'grline', 'dtree', 'dline', 'najdorf', 'najline'].includes(name) && TREES[name.startsWith('dragon') ? 'dragon' : name.startsWith('gr') ? 'gr' : name.startsWith('caro') ? 'caro' : name.startsWith('naj') ? 'najdorf' : 'd'].off) go('openings');
-  else (views[name] || vToday)(...args);
+  else if (!deskSplit(h, views)) (views[name] || vToday)(...args);
   window.scrollTo(0, 0);
   roastCheck(); fpNotice();
   const depth = S.navDepth || 0, dir = nav === -1 || (nav && depth < lastDepth) ? -1 : 1; lastDepth = depth;
@@ -954,7 +955,99 @@ function route(nav) {
 }
 // Background work (the analysis of a new game, the relabelling) draws the list screens again: never while a drill or a game is open on the
 // same address (a drill started from Today keeps #today), as route() would wipe it
-function routeIdle() { if (!routed || inSession || S.guard || view.querySelector('.topbar')) return; route(); } // (not before the start draws the first screen: it has the data then)
+function routeIdle() {
+  if (!routed || inSession || S.guard) return; // (not before the start draws the first screen: it has the data then)
+  if (SPLIT && SPLIT.hash === curHash()) return deskRefreshSoon(); // a computer's list beside its detail: the list alone, in place
+  if (view.querySelector('.topbar')) return;
+  route();
+}
+
+/* ---- desktop mode (docs/specs/2026-12-19-desktop.md): Games and Me as a list with a detail pane beside it ---- */
+const DESKQ = window.matchMedia ? matchMedia(DK.DESK_QUERY) : { matches: false };
+// SPLIT: the list page (vGames, vProgress) drawn as it is and kept in an <aside class="dsk-list">, while the detail route draws into the page
+// beside it as on its own page. A detail that draws itself again (the review's summary after its step-through, Settings) gets the aside back
+// (deskAttach, from the page's observer); a board screen, a drill or another address leaves it out.
+let SPLIT = null;
+const curHash = () => location.hash.replace('#', '') || 'today';
+// background work redraws these pages (routeIdle): the page on screen, or (a computer) the list beside a detail (#game-…, #week, #me-…)
+const listPage = pages => pages.includes(curHash()) || (!!SPLIT && SPLIT.hash === curHash() && pages.includes(SPLIT.list));
+// the focus goes somewhere outside the list: nothing of the list to give it back to
+document.addEventListener('focusin', e => { if (SPLIT && !SPLIT.aside.contains(e.target)) SPLIT.fk = null; });
+function deskSplit(h, views) {
+  const sp = DESKQ.matches ? DK.splitOf(h) : null, was = SPLIT;
+  SPLIT = null;
+  if (!sp) { deskAttach(); return false; }
+  const rid = sp.list === 'games' && !sp.detail ? deskPick() : null;
+  const det = sp.detail || DK.defaultDetail(sp.list, rid);
+  if (!det || !views[det[0]]) { deskAttach(); return false; } // Games with no game yet: the list alone
+  const lr = DK.LISTS[sp.list], render = () => views[lr[0]](...lr.slice(1));
+  render();
+  const aside = document.createElement('aside');
+  aside.className = 'dsk-list'; aside.dataset.list = sp.list; aside.setAttribute('aria-label', sp.list === 'games' ? 'Games' : sp.list === 'skills' ? 'Skills' : 'Me');
+  aside.append(...view.childNodes);
+  const href = '#' + det.join('-');
+  for (const a of aside.querySelectorAll('a[href]')) if (a.getAttribute('href') === href) { a.setAttribute('aria-current', 'true'); a.classList.add('dsk-cur'); }
+  // st: where the list is scrolled (an element taken off the page and put back starts at its top: the detail draws itself again)
+  // auto: the game Games picked by itself, picked again once if the games were still being classified (S.clsStale) at the first paint
+  const S0 = SPLIT = { list: sp.list, hash: h, top: !sp.detail, aside, st: 0, render, stale: false, picked: false,
+    auto: rid ? { rid, provisional: S.clsStale.size > 0 } : null };
+  aside.addEventListener('scroll', () => { if (aside.isConnected) S0.st = aside.scrollTop; }, { passive: true });
+  // fk: what has the focus in the list (a row, a chip), to give it back when the detail draws itself again and takes the aside off the page
+  aside.addEventListener('focusin', () => { S0.fk = focusKey(aside); });
+  // the game Games opens by itself is a preview (no review starts); a game he picked is his review, as on a phone
+  views[det[0]](...det.slice(1), ...(det[0] === 'game' && !sp.detail ? [undefined, { preview: true }] : []));
+  deskAttach();
+  // the list keeps its place when a row of it opens the next detail; the game Games opens with brings its row into view (Me starts at its top)
+  if (was && was.list === sp.list) aside.scrollTop = S0.st = was.st;
+  else if (sp.list === 'games') { const c = aside.querySelector('.dsk-cur'); if (c && c.offsetTop + c.offsetHeight > aside.clientHeight) aside.scrollTop = S0.st = c.offsetTop - aside.clientHeight / 3; }
+  return true;
+}
+// the game Games opens by itself: the newest loss not reviewed yet, else the newest game (js/desk.js pickGame)
+const deskPick = () => DK.pickGame(S.games, { lost: g => S.cls[g.id] && S.cls[g.id].score === 0, reviewed: g => !S.imported.has(g.id) || !!(S.reviews[g.id] && S.reviews[g.id].done) });
+// the aside in the page while its split is the screen; the body's classes: session (a training screen: no tabs, the bottom bar), dsk-split, dsk-top
+function deskAttach() {
+  const on = !!SPLIT && SPLIT.hash === curHash() && !inSession && !view.querySelector(':scope > .boardwrap');
+  document.body.classList.toggle('dsk-split', on);
+  document.body.classList.toggle('dsk-top', on && SPLIT.top);
+  document.body.classList.toggle('session', !on && !!view.querySelector('.topbar'));
+  if (on && SPLIT.aside.parentNode !== view) {
+    view.prepend(SPLIT.aside); SPLIT.aside.scrollTop = SPLIT.st; // (after the classes: it scrolls only in the split's layout)
+    const ae = document.activeElement, fe = SPLIT.fk && (!ae || ae === document.body) && SPLIT.aside.querySelector(SPLIT.fk);
+    if (fe) fe.focus({ preventScroll: true }); // the focus it had (taken off the page with it): Enter stays the row's or the chip's
+    if (SPLIT.stale) { SPLIT.stale = false; deskRefreshSoon(); } // background work finished while a board screen had the page
+  }
+  if (!on && SPLIT && SPLIT.aside.parentNode === view) SPLIT.aside.remove();
+}
+// Background work (a game analysed, the labels redone) draws the list again beside the detail, which stays as it is (its nodes, its state):
+// the list page is drawn into the page for a moment and moved into the same aside, its scroll and its marked row kept.
+// Many games finish one after another while the analysis runs: one redraw for all that finish within about 400 ms (and in an animation frame).
+let DRL = 0;
+function deskRefreshSoon() { if (!DRL) DRL = setTimeout(() => requestAnimationFrame(() => { DRL = 0; deskRefreshList(); }), 400); }
+// what has the focus in the list, as a selector that finds it again after the redraw (a row by its link, a chip by its filter, else its id)
+function focusKey(root) {
+  const f = document.activeElement; if (!f || f === document.body || !root.contains(f)) return null;
+  const h = f.getAttribute('href'), d = f.dataset || {};
+  return h ? `[href="${CSS.escape(h)}"]` : d.f ? `[data-f="${CSS.escape(d.f)}"]` : f.id ? '#' + CSS.escape(f.id) : null;
+}
+function deskRefreshList() {
+  const sp = SPLIT; if (!sp || sp !== SPLIT) return;
+  if (sp.aside.parentNode !== view) { sp.stale = true; return; } // a board screen has the page: when the list comes back
+  // the game Games picked by itself before the games were classified: picked again, once, unless he has opened or started one himself
+  if (sp.top && sp.auto && sp.auto.provisional && !S.clsStale.size) {
+    sp.auto.provisional = false;
+    if (!sp.picked && deskPick() !== sp.auto.rid) { route(); return; }
+  }
+  const st = sp.aside.scrollTop, y = window.scrollY, cur = sp.aside.querySelector('.dsk-cur'), fk = focusKey(sp.aside);
+  const href = cur && cur.getAttribute('href'), keep = [...view.childNodes].filter(n => n !== sp.aside);
+  sp.render();
+  sp.aside.replaceChildren(...view.childNodes);
+  view.replaceChildren(sp.aside, ...keep);
+  if (href) for (const a of sp.aside.querySelectorAll('a[href]')) if (a.getAttribute('href') === href) { a.setAttribute('aria-current', 'true'); a.classList.add('dsk-cur'); }
+  sp.aside.scrollTop = sp.st = st; if (window.scrollY !== y) window.scrollTo(0, y);
+  const fe = fk && sp.aside.querySelector(fk); if (fe) fe.focus({ preventScroll: true }); // (the focus where it was: Enter stays the row's or the chip's)
+}
+// the window crosses 1600 px (or the height 760): a list page draws again in its own layout
+if (DESKQ.addEventListener) DESKQ.addEventListener('change', () => { if (routed && !inSession && !ANA && DK.splitOf(curHash()) && !view.querySelector(':scope > .boardwrap')) route(); });
 let skipPop = false;
 // drills that own their address (no session entry of their own): leaving one by a button replaces it, so Back never lands in it again (D1)
 const OWNED = ['bcdrill', 'thrdrill', 'bforce', 'swapdrill', 'pundrill', 'calc'];
@@ -1277,7 +1370,7 @@ function vToday() {
   ${!S.meta.movedIn && !S.meta.noMove && !((S.meta.xp || {}).total) && !S.imported.size ? `<section class="hero" style="--c:var(--acc)"><h2>Bring over your progress</h2><p>From the Claude version: there, go to Me and tap Save backup file. Then choose that file here.</p><div id="bkin3"></div><button type="button" class="ghost" id="nomove" style="margin-top:4px">I'm new: start fresh</button></section>` : ''}
   ${!S.meta.introDone && S.games.length ? `<a class="banner intro" href="#intro-1">${ic('spark', 'var(--acc)')}<span>See what your games say · 2 min</span></a>` : ''}
   ${prepTodayHtml()}
-  <div class="todaygrid"><div>
+  <div class="todaygrid"><div class="today-next">
   ${next ? `<section class="hero next ${next.urgent ? 'urgent' : ''}" data-area="${next.g}" style="--c:${GC[next.g]}">
     <div class="eyebrow"><span>Next</span><span${planMin ? ' data-count="min-done"' : ''}>${planMin ? `${doneMin} of ${planMin} min done` : `${doneN} of ${steps.length} done`}</span></div>
     <div class="progress plan-bar" aria-hidden="true"><i style="width:${planMin ? Math.min(100, Math.round(doneMin / planMin * 100)) : 0}%"></i></div>
@@ -1286,7 +1379,7 @@ function vToday() {
     ${next.href ? `<a href="${next.href}" tabindex="-1"><button type="button">Start</button></a>` : `<button type="button" data-go="${next.blk}">${goLabel(next)}</button>`}</section>`
     : open.length ? `<section class="hero next"><div class="eyebrow"><span>Training done</span></div><h2>Rated games: wait a little</h2><p>${esc(open[0].s)}</p></section>`
     : `<section class="hero next" id="plandone"><div class="eyebrow"><span>All ${steps.length} done</span></div><h2>Today's plan is complete</h2><p>Anything more is a bonus. Pick something in Train.</p></section>`}
-  </div><div>
+  </div><div class="today-plan">
   <section class="card plancard"><h2>Training today</h2>
   ${open.length ? `<div class="list plan">${open.map(rowHtml).join('')}</div>` : ''}
   ${hiddenMust ? `<p class="note lighter">Must-dos left for tomorrow: ${hiddenMust}</p>` : ''}
@@ -1294,6 +1387,7 @@ function vToday() {
   ${PLAN.light ? `<p class="note lighter">Your plan is lighter today: ${PLAN.free} minutes free.</p>` : ''}
   ${blockRows.some(r => r.must && !r.done) ? `<p class="note lighter mustnote">${esc(SX.MUST_NOTE)}</p>` : ''}</section>
   ${shut.length + mustDone.length ? `<details class="card donebox"><summary><h2>Done today · ${shut.length + mustDone.length}</h2></summary><div class="list plan">${[...shut, ...mustDone].map(rowHtml).join('')}</div></details>` : ''}
+  </div><div class="today-side">
   ${must.length ? `<a class="item wkline" href="#me">${ic('fire', 'var(--acc)')}<span><b>${esc(SX.FOCUS_TITLE)}</b><br><small class="wks">${must.map(x => `<span>${esc(x.title)}</span>`).join('')}</small></span></a>` : ''}
   </div></div>`;
   if ($('#bkin3')) { backupPicker($('#bkin3')); $('#nomove').onclick = () => { S.meta.noMove = true; saveMeta(); vToday(); }; }
@@ -1456,7 +1550,8 @@ function vGames() {
     }).join('')}</div></section>`;
   }).join('')}</div>
   ${S.games.filter(keep).length > 150 ? '<p class="note">Showing your newest 150 games.</p>' : ''}`;
-  for (const b of view.querySelectorAll('#gf [data-f]')) b.onclick = () => { S.gameFilter = b.dataset.f; vGames(); };
+  // (on a computer the list sits beside a game: both again, the focus back on the chip so Enter stays the chip's, never the summary's primary)
+  for (const b of view.querySelectorAll('#gf [data-f]')) b.onclick = () => { S.gameFilter = b.dataset.f; if (!SPLIT) return vGames(); route(); const c = document.querySelector(`.dsk-list #gf [data-f="${CSS.escape(b.dataset.f)}"]`); if (c) c.focus({ preventScroll: true }); };
 }
 
 /* ---- the review (docs/specs/2026-12-16-game-review.md, lane R): the summary of a game, then the game move by move ---- */
@@ -1493,17 +1588,20 @@ function rvGraphHook(el, N, { down: onDown, move: onMove, up: onUp, cancel: onCa
   el.addEventListener('pointerup', e => { if (!isDown) return; isDown = false; onUp(at(e)); });
   el.addEventListener('pointercancel', () => { isDown = false; onCancel(); });
 }
-function vGame(rid, plyArg) {
+// preview: the summary the Games page opens by itself beside its list on a computer (desktop mode): no review timer, nothing seen or reviewed,
+// until he starts the step-through (Start review, Fix my mistakes, a key moment, the graph: renderStep)
+function vGame(rid, plyArg, { preview = false } = {}) {
   const g = S.byRid[rid]; if (!g) return go('games');
   const id = g.id; S.lastGame = rid;
   const sid = SID, fens = fensOf(g), N = g.san.length, me = g.color;
   let c = S.cls[id];
   const rev = S.reviews[id] || { id, flags: {}, done: false };
-  const track = S.imported.has(id); // only the games he imported count as reviewed (and give XP)
+  let track = S.imported.has(id) && !preview; // only the games he imported count as reviewed (and give XP)
+  const engage = () => { if (!preview) return; preview = false; track = S.imported.has(id); if (track && !rev.done) paceStart('review', 1); if (SPLIT && SPLIT.top) SPLIT.picked = true; };
   if (track && !rev.done) paceStart('review', 1);
   if (rvRO) { rvRO.disconnect(); rvRO = null; }
   let seenT = null, dragging = false;
-  let LB = [], WP = [], cur = 0, mode = 'load', tok = 0, retry = null, lineOn = false, filt = null, deepMsg = '', moreOpen = false;
+  let LB = [], WP = [], cur = 0, mode = 'load', tok = 0, retry = null, lineOn = false, lineDraw = null, filt = null, deepMsg = '', moreOpen = false;
   // his mistakes whose best move may be drawn: Retry is offered there, so the green arrow waits for a try that failed (or was right), Show me,
   // or his stepping on past the move (UX review finding 7: the arrow gave the answer the coach's hint kept back)
   const revealed = new Set();
@@ -1704,14 +1802,17 @@ function vGame(rid, plyArg) {
   // the key moments list, can always be finished with Next: the Today plan's rated games wait for it, docs/specs/2026-12-19-today-plan.md)
   const nextKey = () => { const k = keyPlies().find(p => p + 1 > cur); if (k != null) return k; const seen = new Set(rev.seen || []); return track && !rev.done ? mistakePlies(g, LB).find(p => !seen.has(p) && p + 1 !== cur) : undefined; };
   function renderBar() {
-    const L = cur > 0 ? LB[cur - 1] : null, busy = !!retry || lineOn, fx = !!(retry && retry.fix), tried = fx && (retry.state === 'right' || retry.state === 'wrong');
+    // a shown line (finding 14 of the UX review): the ◀ ▶ under the board step through it, and the bar holds only "Back to the game"
+    const L = cur > 0 ? LB[cur - 1] : null, fx = !!(retry && retry.fix), tried = fx && (retry.state === 'right' || retry.state === 'wrong');
     const nx = nextKey();
-    const bn = $('#rv-next'); if (bn) { bn.hidden = nx == null || fx; bn.disabled = !!retry; bn.textContent = RT.nextKey; }
+    const bn = $('#rv-next'); if (bn) { bn.hidden = nx == null || fx || lineOn; bn.disabled = !!retry; bn.textContent = RT.nextKey; }
     const sk = $('#rv-skip'); if (sk) sk.hidden = !fx || tried;
     const fn = $('#rv-fnext'); if (fn) { fn.hidden = !tried; fn.textContent = fix && fix.k + 1 < fix.list.length ? RT.nextMistake : RT.fixGo; }
-    const rb = $('#rv-retry'); if (rb) { const here = !!(L && L.color === me && RV_RETRY.includes(L.label)); rb.hidden = !!retry || (!here && !retryPlies(LB, me).length); rb.textContent = here ? RT.retry : RT.retryAny; } // never a dead button
-    const lb = $('#rv-line'); if (lb) lb.hidden = !(cur > 0 && g.ev[cur - 1] && g.ev[cur - 1].l.length) || !!retry;
-    for (const k of ['first', 'prev', 'nextm', 'last']) { const b = $('#' + k); if (b) b.disabled = busy; }
+    const rb = $('#rv-retry'); if (rb) { const here = !!(L && L.color === me && RV_RETRY.includes(L.label)); rb.hidden = !!retry || lineOn || (!here && !retryPlies(LB, me).length); rb.textContent = here ? RT.retry : RT.retryAny; } // never a dead button
+    const lb = $('#rv-line'); if (lb) lb.hidden = !(cur > 0 && g.ev[cur - 1] && g.ev[cur - 1].l.length) || !!retry || lineOn;
+    const lk = $('#rv-lback'); if (lk) lk.hidden = !lineOn;
+    const more = $('#rv-panel .rvmore'); if (more) more.hidden = lineOn;
+    for (const k of ['first', 'prev', 'nextm', 'last']) { const b = $('#' + k); if (b) b.disabled = !!retry; }
     const fc = $('#rv-filter'); if (fc) { fc.hidden = !filt; if (filt) { const k = filt.plies.indexOf(cur - 1); fc.innerHTML = `<span>${esc(LABEL_EN[filt.label])}</span> <span>${k >= 0 ? esc(RT.of(k + 1, filt.plies.length)) : ''}</span> <span aria-hidden="true">×</span>`; } }
   }
   // a key-moment ply counts as read only when its coach has stayed on a settled position for 1.5 s: no drag, no quick taps or held keys
@@ -1748,6 +1849,7 @@ function vGame(rid, plyArg) {
     decorate();
   }
   async function renderStep(at) {
+    engage(); // (a preview becomes his review here)
     mode = 'step'; lineOn = false; retry = null; moreOpen = false; cur = clampI(at);
     if (rvRO) { rvRO.disconnect(); rvRO = null; }
     if (board) { board.destroy(); board = null; }
@@ -1760,17 +1862,20 @@ function vGame(rid, plyArg) {
         <div id="rv-open"></div>
         <div id="rv-graph" class="rvgraph small" role="img" aria-label="White's winning chances"></div>
         <div class="moves" id="mv"></div><p class="note deepnote" id="deepnote" hidden></p></section>
-      <div class="actions" id="gameact"><button type="button" class="alt" id="rv-retry">${esc(RT.retry)}</button><button type="button" class="alt" id="rv-line">${esc(RT.showLine)}</button><button type="button" id="rv-next">${esc(RT.nextKey)}</button><button type="button" class="alt" id="rv-skip" hidden>${esc(RT.skip)}</button><button type="button" id="rv-fnext" hidden>${esc(RT.nextMistake)}</button></div>`;
+      <div class="actions" id="gameact"><button type="button" class="alt" id="rv-retry">${esc(RT.retry)}</button><button type="button" class="alt" id="rv-line">${esc(RT.showLine)}</button><button type="button" id="rv-next">${esc(RT.nextKey)}</button><button type="button" class="alt" id="rv-skip" hidden>${esc(RT.skip)}</button><button type="button" id="rv-fnext" hidden>${esc(RT.nextMistake)}</button><button type="button" id="rv-lback" data-key="enter" data-esc hidden>Back to the game</button></div>`;
     const at0 = fix ? fix.list[fix.k] : cur; // Fix my mistakes opens on the position before his move
     board = new Board($('#b'), { fen: fens[at0], orientation: me, onMove: uci => retryMove(uci) });
     if (window.__ct) window.__ct.review = { g, fens, me, LB, cur: () => cur, retry: () => retry, plies: () => retryPlies(LB, me) }; // dev only: for the e2e
     const bd = $('#b'), layer = document.createElement('div'); layer.className = 'rvlayer'; bd.appendChild(layer);
-    rvRO = new ResizeObserver(() => paintLayer()); rvRO.observe(bd); ONFLIP.add(paintLayer);
+    // the board redraws its squares a moment after a resize (cm-chessboard defers it with setTimeout): the labels follow after it, not before
+    rvRO = new ResizeObserver(() => setTimeout(paintLayer, 0)); rvRO.observe(bd); ONFLIP.add(paintLayer);
     // the eval bars turn with the board: White's part at White's side (rvflip: Black at the bottom), as on chess.com
     const evSide = () => { const w = $('.rvwrap'); if (w && board) w.classList.toggle('rvflip', board.orient === 'b'); };
     evSide(); ONFLIP.add(evSide);
     setDeep(deepMsg); paintGraph(); hookGraph();
-    $('#first').onclick = () => showPos(0); $('#prev').onclick = () => showPos(cur - 1); $('#nextm').onclick = () => showPos(cur + 1); $('#last').onclick = () => showPos(N);
+    // while a line shows they step through the line (lineDraw: its boardDemo), else through the game
+    $('#first').onclick = () => lineOn && lineDraw ? lineDraw(0) : showPos(0); $('#prev').onclick = () => lineOn && lineDraw ? lineDraw(lineDraw.at() - 1) : showPos(cur - 1);
+    $('#nextm').onclick = () => lineOn && lineDraw ? lineDraw(lineDraw.at() + 1) : showPos(cur + 1); $('#last').onclick = () => lineOn && lineDraw ? lineDraw(lineDraw.n()) : showPos(N);
     // a tapped move keeps its place on the screen: the coach and the opening panel above the list change height with each move, so the
     // page is scrolled by as much (Or 2026-12-18: the list jumped under his finger, up to 200 px)
     $('#mv').onclick = e => {
@@ -1781,7 +1886,7 @@ function vGame(rid, plyArg) {
     $('#rv-next').onclick = () => { const nx = nextKey(); if (nx != null) showPos(nx + 1); };
     $('#rv-filter').onclick = () => { filt = null; renderBar(); };
     $('#rv-sum').onclick = () => renderSummary();
-    $('#rv-retry').onclick = retryHere; $('#rv-line').onclick = showLine;
+    $('#rv-retry').onclick = retryHere; $('#rv-line').onclick = showLine; $('#rv-lback').onclick = () => showPos(cur);
     $('#rv-skip').onclick = fixNext; $('#rv-fnext').onclick = fixNext;
     $('#playhere').onclick = playOn; $('#analyze').onclick = () => { S.gamePly = { rid, ply: cur }; S.analysisLast = cur > 0 ? g.uci[cur - 1] : null; openAnalysis(fens[cur], me, 'game-' + rid); };
     // a swipe on the board steps through the game (only while the board takes no moves)
@@ -1811,9 +1916,10 @@ function vGame(rid, plyArg) {
     lineOn = true; retry = null; ++tok;
     paintLayer(); renderBar();
     $('#rv-coach').className = 'helpbox rvcoach';
-    $('#rv-coach').innerHTML = '<div id="rv-linebox"></div><p><button type="button" class="alt" id="rv-lback">Back to the game</button></p>';
-    boardDemo($('#rv-linebox'), { start: fens[p], moves: pv, me, firstLast: p > 0 ? g.uci[p - 1] : null })(0);
-    $('#rv-lback').onclick = () => showPos(cur);
+    $('#rv-coach').innerHTML = '<div id="rv-linebox"></div>';
+    lineDraw = boardDemo($('#rv-linebox'), { start: fens[p], moves: pv, me, firstLast: p > 0 ? g.uci[p - 1] : null });
+    $('#rv-linebox .demo').classList.add('rvline'); // its own ◀ ▶ go: the ones under the board step the line
+    lineDraw(0);
   }
 
   /* ----- retry: find a better move than the one you played ----- */
@@ -1943,8 +2049,8 @@ function vGame(rid, plyArg) {
   // Home and End (the arrow keys are the app's: they press the buttons under the board)
   const onKey = e => {
     if (sid !== SID) { document.removeEventListener('keydown', onKey); return; }
-    if (mode !== 'step' || retry || lineOn || /input|textarea/i.test((e.target && e.target.tagName) || '')) return;
-    if (e.key === 'Home') { e.preventDefault(); showPos(0); } else if (e.key === 'End') { e.preventDefault(); showPos(N); }
+    if (mode !== 'step' || retry || /input|textarea/i.test((e.target && e.target.tagName) || '')) return;
+    if (e.key === 'Home') { e.preventDefault(); $('#first').click(); } else if (e.key === 'End') { e.preventDefault(); $('#last').click(); } // (a shown line: its start and end)
   };
   if (rvKeyH) document.removeEventListener('keydown', rvKeyH);
   rvKeyH = onKey; document.addEventListener('keydown', onKey);
@@ -3377,7 +3483,7 @@ function vTree(T) {
     const ps = T.P.filter(P => (P.group || '') === gname), n = ps.filter(pieceItem).length;
     if (!gname) return `<div class="list">${ps.map(rowOf).join('')}</div>`;
     const open = ps.includes(next) || ps.some(P => stats.get(P).due);
-    const spar = SP.endLines(ps, pieceItem).length >= 2 ? `<button type="button" class="alt gspar" data-spar="${T.key}-g${groups.indexOf(gname)}" style="min-height:34px;padding:0 14px;font-size:14px">${esc(SPT.spar)}</button>` : '';
+    const spar = SP.endLines(ps, pieceItem).length >= 2 ? `<button type="button" class="alt gspar" data-spar="${T.key}-g${groups.indexOf(gname)}" style="min-height:34px;padding:0 14px;font-size:calc(14px*var(--desk-scale,1))">${esc(SPT.spar)}</button>` : '';
     return `<details class="tgroup" ${open ? 'open' : ''}><summary><b>${esc(gname)}</b><span style="display:flex;gap:8px;align-items:center;flex:none">${spar}<span class="tag ${n === ps.length ? 'win' : ''}">${n} of ${ps.length}</span></span></summary><div class="list">${ps.map(rowOf).join('')}</div></details>`;
   }).join('');
   const cardN = Object.keys(m).filter(id => reg.cards.has(id)).length;
@@ -4955,7 +5061,7 @@ async function visionRun(kind) {
     } else if (kind === 'col') {
       if (round === 1) { $('.boardwrap').hidden = true; }
       const target = rndOf(SQS), dark = (target.charCodeAt(0) - 97 + +target[1]) % 2 === 1;
-      $('#prompt').textContent = `${target}: light or dark?`; $('#prompt').style.fontSize = '28px';
+      $('#prompt').textContent = `${target}: light or dark?`; $('#prompt').style.fontSize = 'calc(28px*var(--desk-scale,1))';
       buttons(['Light', 'Dark'], a => { const ok = (a === 'Dark') === dark; flash(ok, ok ? '✓' : `✕ ${target} is ${dark ? 'dark' : 'light'}`); next(); });
     } else if (kind === 'kn') {
       let a, b, d; do { a = rndOf(SQS); b = rndOf(SQS); d = knightDist(a, b); } while (d < 1 || d > 5);
@@ -7171,11 +7277,11 @@ function anaBoard(root, { start, startLast = null, color = 'w', back = 'train', 
   root.innerHTML = `${topbar('Analysis board', { sub: 'Move pieces for both sides', close: back })}
     <div class="boardwrap"><div class="board" id="b" style="position:relative"></div></div>
     <section class="panel">
-      <div class="evalrow"><div class="evalbar" role="img" aria-label="White's winning chances"><i id="evw"></i></div><b id="evt" style="font-size:14px">…</b></div>
+      <div class="evalrow"><div class="evalbar" role="img" aria-label="White's winning chances"><i id="evw"></i></div><b id="evt" style="font-size:calc(14px*var(--desk-scale,1))">…</b></div>
       <div id="opening"></div><div id="coach"></div>
       <div id="rv-graph" class="rvgraph small" role="img" aria-label="White's winning chances" hidden></div>
       <div class="moves" id="mv" style="margin-top:10px"></div><p class="note" id="mvempty" style="margin-top:10px">Make a move on the board.</p>
-      <h3 style="margin:12px 0 6px;font-size:15px;color:var(--soft)">Engine's best move <button type="button" class="ghost" id="morel" style="min-height:32px;padding:0 10px;font-size:13px">Show 3</button></h3><div class="list" id="lines"></div>
+      <h3 style="margin:12px 0 6px;font-size:calc(15px*var(--desk-scale,1));color:var(--soft)">Engine's best move <button type="button" class="ghost" id="morel" style="min-height:32px;padding:0 10px;font-size:calc(13px*var(--desk-scale,1))">Show 3</button></h3><div class="list" id="lines"></div>
       <div id="pos" style="margin-top:12px"></div>
     </section>
     <div class="actions"><button type="button" class="alt" id="aprev" aria-label="Back">◀</button><button type="button" class="alt" id="anext" aria-label="Forward">▶</button><button type="button" class="alt" id="aflip">Flip</button><button type="button" class="alt" id="apos">Position</button></div>`;
@@ -7184,7 +7290,7 @@ function anaBoard(root, { start, startLast = null, color = 'w', back = 'train', 
   bd.enable(null);
   // the badge layer of the game review, over the board
   const ensureLayer = () => { const el = $('#b'); if (el && !el.querySelector('.rvlayer')) { const l = document.createElement('div'); l.className = 'rvlayer'; el.appendChild(l); } };
-  ensureLayer(); ro = new ResizeObserver(() => paintMark()); ro.observe($('#b')); if (!own) rvRO = ro;
+  ensureLayer(); ro = new ResizeObserver(() => setTimeout(() => { if (alive()) paintMark(); }, 0)); ro.observe($('#b')); if (!own) rvRO = ro; // (after the board's own deferred redraw)
   // every position: the games' depth class (engine.budget('quick')), 3 lines, kept per position; never below the 120k this board always used
   const NODES = () => Math.max(120000, engine.budget('quick'));
   const owner = own ? {} : null; // over a screen: its searches are dropped when it closes (never the screen's own)
@@ -7813,7 +7919,7 @@ function vCourse(L, i = 0, score = { by: {} }) {
     <section class="panel">${st.title ? `<p class="prompt">${esc(st.title)}</p>` : ''}${(st.text || []).map(t => `<p>${esc(t)}</p>`).join('')}
       ${st.t === 'show' && st.moves ? '<div class="helpbox"><div id="demo"></div></div>' : ''}
       ${st.t === 'find' ? `<p class="msg" id="msg">${esc(st.ask || (me === 'w' ? 'White to move. Find the move.' : 'Black to move. Find the move.'))}</p><div id="why" class="explain"></div>` : ''}
-      ${st.t === 'pick' ? `<p class="prompt" style="font-size:17px">${esc(st.q)}</p><div id="qopts"${st.chips ? ' class="chips" dir="ltr"' : ''}>${shuffle(st.options.map((o, k) => k)).map(k => `<button type="button" data-k="${k}">${esc(st.options[k].t)}</button>`).join('')}</div><div id="why" class="explain"></div>` : ''}
+      ${st.t === 'pick' ? `<p class="prompt" style="font-size:calc(17px*var(--desk-scale,1))">${esc(st.q)}</p><div id="qopts"${st.chips ? ' class="chips" dir="ltr"' : ''}>${shuffle(st.options.map((o, k) => k)).map(k => `<button type="button" data-k="${k}">${esc(st.options[k].t)}</button>`).join('')}</div><div id="why" class="explain"></div>` : ''}
       ${st.t === 'sum' ? `<div class="helpbox"><p><b>Remember</b></p>${st.points.map(t => `<p><span data-notr>• </span>${esc(t)}</p>`).join('')}</div>` : ''}
     </section>
     <div class="actions"><button type="button" class="alt" id="cprev" ${i ? '' : 'disabled'}>Back</button>${st.t === 'find' ? '<button type="button" class="alt" id="chint">Hint</button>' : ''}<button type="button" id="cnext" ${st.t === 'find' || st.t === 'pick' ? 'disabled' : ''}>${i === n - 1 ? 'Finish' : 'Next'}</button></div>`;
@@ -8200,10 +8306,13 @@ const gamesWord = (n = 2) => (n === 1 ? (isBlitz() ? 'rapid or blitz game' : 'ra
 const rangeHtml = (from, last) => `<span data-notr>${esc(SX.rangeText(from, last, getLang()))}</span>`;
 const sign = d => `${d >= 0 ? '+' : ''}${d}`;
 // the rating line of your last 40 games (counted games, js/stats.js ratingRecent): Me and the report draw the same one
+// (each its own gradient id: on a computer the Me page and the report are on screen together, desktop mode)
+let rgN = 0;
 function ratingLine(R, h = 84) {
   if (R.elo.length < 2) return '';
+  const rg = 'rg' + (++rgN);
   const W = 320, H = h, pts = R.elo.map((e, i) => `${(i / (R.elo.length - 1) * W).toFixed(1)},${(H - 6 - (e - R.lo) / Math.max(1, R.hi - R.lo) * (H - 14)).toFixed(1)}`).join(' ');
-  return `<svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" style="width:100%;height:${H + 6}px;display:block;margin-top:6px" role="img" aria-label="${isBlitz() ? 'Rapid and blitz' : 'Rapid'} rating over your last ${R.n} games, from ${R.from} to ${R.now}"><defs><linearGradient id="rg" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="var(--brand)" stop-opacity=".35"/><stop offset="1" stop-color="var(--brand)" stop-opacity="0"/></linearGradient></defs><polygon points="0,${H} ${pts} ${W},${H}" fill="url(#rg)"/><polyline points="${pts}" fill="none" stroke="var(--ok)" stroke-width="2.4" stroke-linejoin="round" vector-effect="non-scaling-stroke"/></svg>`;
+  return `<svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" style="width:100%;height:${H + 6}px;display:block;margin-top:6px" role="img" aria-label="${isBlitz() ? 'Rapid and blitz' : 'Rapid'} rating over your last ${R.n} games, from ${R.from} to ${R.now}"><defs><linearGradient id="${rg}" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="var(--brand)" stop-opacity=".35"/><stop offset="1" stop-color="var(--brand)" stop-opacity="0"/></linearGradient></defs><polygon points="0,${H} ${pts} ${W},${H}" fill="url(#${rg})"/><polyline points="${pts}" fill="none" stroke="var(--ok)" stroke-width="2.4" stroke-linejoin="round" vector-effect="non-scaling-stroke"/></svg>`;
 }
 // Me's top: rating now, +N in your last 40 games, the line, and Lv (it opens Level and rank)
 function meTop(sn) {
@@ -9116,7 +9225,7 @@ function pumpQueue() {
       Y.running = null; Y.cur = null; Y.line = null;
       if (any) { caroCheckGames(); surpriseScan(); quickKick(); fpKick(); } // (fpKick: the new games' opponents)
       refreshPill();
-      if (any && ['today', 'games'].includes(location.hash.slice(1) || 'today')) routeIdle(); // the list and Today show the new game
+      if (any && listPage(['today', 'games'])) routeIdle(); // the list and Today show the new game
     }
   })();
 }
@@ -9302,7 +9411,7 @@ async function bootWarm() {
       for (const b of bs) { b.style.pointerEvents = 'none'; setTimeout(() => { b.style.pointerEvents = ''; }, 450); }
     }
   }).observe(view, { childList: true, subtree: true });
-  new MutationObserver(() => document.body.classList.toggle('session', !!view.querySelector('.topbar'))).observe(view, { childList: true });
+  new MutationObserver(deskAttach).observe(view, { childList: true }); // session (a top bar: a training screen) or, on a computer, a list and its detail
   // tapping the tab of the page you're already on (or a link to it) still opens it fresh
   document.addEventListener('click', e => {
     const a = e.target.closest('a[href^="#"]');

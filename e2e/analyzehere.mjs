@@ -477,7 +477,7 @@ export async function analyzehere({ url, browser }) {
       await stepper('the game review step-through', '#nextm', '#nextm', { bar: true });
       // a key moment's line in the review (the same step-through as the trap's)
       await page.evaluate(() => document.querySelector('#rv-next:not([hidden])')?.click()); await sleep(page, 1200);
-      if (await page.evaluate(() => { const b = document.querySelector('#rv-line'); return !!b && !b.hidden && b.getClientRects().length > 0; })) { await page.click('#rv-line'); await sleep(page, 800); await stepper('a key moment\'s line in the review', '#rv-linebox .demo', '#rv-linebox .demo .dn'); }
+      if (await page.evaluate(() => { const b = document.querySelector('#rv-line'); return !!b && !b.hidden && b.getClientRects().length > 0; })) { await page.click('#rv-line'); await sleep(page, 800); await stepper('a key moment\'s line in the review (the ▶ under the board steps it: finding 14)', '#rv-linebox .demo', '#nextm'); }
       else console.log('  (no key moment with a line in the first game: that check is skipped)');
       // a master game
       await go(page, 'model-0', 2000);
