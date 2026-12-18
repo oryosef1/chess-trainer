@@ -237,7 +237,7 @@ export async function desktop({ url, browser }) {
           if (await page.$('#rv-line:not([hidden])')) {
             await page.click('#rv-line'); await sleep(page, 1200);
             const ln = () => page.evaluate(() => ({ di: document.querySelector('#rv-linebox .di')?.textContent || '', own: [...document.querySelectorAll('#rv-linebox .demo button')].filter(b => b.getClientRects().length).length,
-              bar: [...document.querySelectorAll('#gameact button')].filter(b => b.getClientRects().length).map(b => b.id), more: !!document.querySelector('#rv-panel .rvmore')?.getClientRects().length, nav: [...document.querySelectorAll('.boardwrap .nav button')].every(b => !b.disabled), title: document.querySelector('#rv-lback')?.title || '' }));
+              bar: [...document.querySelectorAll('#gameact button')].filter(b => b.getClientRects().length).map(b => b.id), more: !!document.querySelector('#rv-sheet')?.getClientRects().length, nav: [...document.querySelectorAll('.boardwrap .nav button')].every(b => !b.disabled), title: document.querySelector('#rv-lback')?.title || '' }));
             const l0 = await ln(); await page.click('#nextm'); await sleep(page, 900); const l1 = await ln(); await page.keyboard.press('ArrowRight'); await sleep(page, 900); const l2 = await ln();
             await page.keyboard.press('ArrowLeft'); await sleep(page, 900); const l3 = await ln();
             check(dev, 'line mode: the main ▶ and → step the line, its own ◀ ▶ and the other buttons go, one "Back to the game"', l0.own === 0 && l0.nav && !l0.more && l0.bar.join() === 'rv-lback' && /^0 /.test(l0.di) && /^1 /.test(l1.di) && /^2 /.test(l2.di) && /^1 /.test(l3.di), JSON.stringify({ l0, l1: l1.di, l2: l2.di, l3: l3.di }));

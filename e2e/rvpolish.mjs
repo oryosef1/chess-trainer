@@ -4,7 +4,7 @@
 // arcade, light and dark. Shots: e2e/shots/rvpolish-{summary,step,blunder,clocks}-{phone,3440}[-arcade][-dark][-he].
 import { existsSync, mkdirSync } from 'node:fs';
 import { join } from 'node:path';
-import { openApp, loadBackup, errors, noHorizontalScroll, shot, seedLook, visibleEnglish, opponentNames, SHOTS } from './helpers.mjs';
+import { openApp, loadBackup, errors, noHorizontalScroll, shot, seedLook, visibleEnglish, opponentNames, tapMore, SHOTS } from './helpers.mjs';
 
 const sleep = (page, ms) => page.waitForTimeout(ms);
 const go = async (page, h, ms = 1800) => { await page.evaluate(x => { location.hash = x; }, h); await sleep(page, ms); };
@@ -31,6 +31,87 @@ const fontsOf = page => page.evaluate(() => {
   }
   return [...out];
 });
+
+// The phone's review at a key moment (Or 2026-12-19: the free strip between the pinned board and the bar was 200 px, and Back to the summary / Play on /
+// Analyze here sat under one or the other): on 412x915 and 390x844, English and Hebrew, with the clocks showing.
+//  - at scroll 0 the coach's heading and first two lines, and every button of the bar, are on screen and hit-testable (nothing covers them)
+//  - "⋯ More" opens a sheet above the bar with the three buttons, all hit-testable; a real tap on Analyze here opens the analysis
+//  - a scroll down shrinks the pinned board to about 60%, a scroll back up (or a tap on an empty square) restores it, and a move played on the shrunk board by two taps is a move
+// Shots: e2e/shots/rvphone-{full,more,small}-{412,390}[-he].
+const hit = (page, sel, which = 'all') => page.evaluate(([q, w]) => {
+  const els = [...document.querySelectorAll(q)].filter(e => !e.hidden && e.checkVisibility()), out = [];
+  for (const e of els) { const r = e.getBoundingClientRect(), top = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2); out.push({ id: e.id || e.className, ok: r.top >= 0 && r.bottom <= innerHeight && r.width > 8 && !!top && (top === e || e.contains(top)) }); }
+  return w === 'n' ? out.length : out;
+}, [sel, which]);
+export async function phoneStrip({ url, browser, backup, fails, check }) {
+  for (const size of [{ w: 412, h: 915 }, { w: 390, h: 844 }]) for (const lang of ['en', 'he']) {
+    const dev = `phone-strip ${size.w}x${size.h} ${lang}`, nm = k => `rvphone-${k}-${size.w}${lang === 'he' ? '-he' : ''}`;
+    const ctx = await browser.newContext({ viewport: { width: size.w, height: size.h }, isMobile: true, hasTouch: true, deviceScaleFactor: 2, serviceWorkers: 'block', baseURL: url });
+    await seedLook(ctx, { look: 'club' }); await ctx.addInitScript(l => { try { localStorage.setItem('lang', l); } catch (e) { /* none */ } }, lang);
+    const page = await ctx.newPage(); const errs = errors(page);
+    try {
+      await openApp(page, 'today'); await loadBackup(page, backup);
+      const pick = await page.evaluate(async () => {
+        const { S, nBl, loadOpenings, bookNow } = window.__ct, R = await import('./js/review.js'), T = await import('./js/rvtime.js'); await loadOpenings();
+        const lost = S.games.filter(g => S.imported.has(g.id) && T.hasClocks(g) && g.ev && g.ev.length === g.san.length + 1 && S.cls[g.id].score === 0 && nBl(g) > 0 && g.san.length > 24 && g.san.length < 90);
+        const g = lost[0], L = R.labelGame(g, { book: bookNow() }); return { rid: g.rid, blunder: L.find(e => e.color === g.color && e.label === 'blunder').ply };
+      });
+      await go(page, `game-${pick.rid}-${pick.blunder + 1}`, 2800);
+      await page.evaluate(() => window.scrollTo(0, 0)); await sleep(page, 300);
+      // 1. scroll 0: the coach's first lines and the bar
+      const c0 = await page.evaluate(() => {
+        const el = document.querySelector('#rv-coach'), bar = document.querySelector('#gameact').getBoundingClientRect(), ps = [...el.querySelectorAll('.rvhead, p')].slice(0, 3), out = [];
+        for (const e of ps) { const r = e.getBoundingClientRect(), t = document.elementFromPoint(r.left + Math.min(40, r.width / 2), r.top + r.height / 2); out.push({ tag: e.tagName, bottom: Math.round(r.bottom), ok: r.bottom <= bar.top - 2 && r.top >= 0 && !!t && el.contains(t) }); }
+        return { lines: out, barTop: Math.round(bar.top), clocks: [...document.querySelectorAll('.rvwrap .rvclk')].filter(e => e.checkVisibility()).length, y: scrollY };
+      });
+      check(dev, 'scroll 0, clocks showing: the coach heading and its first two lines are on screen and nothing covers them', c0.clocks === 2 && c0.lines.length === 3 && c0.lines.every(l => l.ok) && c0.y === 0, JSON.stringify(c0));
+      const bar0 = await hit(page, '#gameact button');
+      check(dev, 'scroll 0: every button of the action bar is on screen and hit-testable (Retry, Show line, Next key moment, More)', bar0.length === 4 && bar0.every(b => b.ok), JSON.stringify(bar0));
+      check(dev, 'scroll 0: Back to the summary / Play on / Analyze here are not in the text any more', (await hit(page, '#rv-sum,#playhere,#analyze', 'n')) === 0, '');
+      await shot(page, nm('full'));
+      // 2. More: a sheet above the bar with the three buttons; Esc closes it; a tap outside closes it; a real tap on Analyze here
+      await page.tap('#rv-opts'); await sleep(page, 400);
+      const sh = await hit(page, '#rv-sum,#playhere,#analyze'), geo = await page.evaluate(() => { const s = document.querySelector('#rv-sheet').getBoundingClientRect(), b = document.querySelector('#gameact').getBoundingClientRect(); return { gap: Math.round(b.top - s.bottom), w: Math.round(s.width), ex: document.querySelector('#rv-opts').getAttribute('aria-expanded') }; });
+      check(dev, 'More opens a sheet above the bar: three hit-testable buttons, aria-expanded', sh.length === 3 && sh.every(b => b.ok) && geo.gap >= 0 && geo.gap <= 24 && geo.ex === 'true', JSON.stringify([sh, geo]));
+      await shot(page, nm('more'));
+      await page.keyboard.press('Escape'); await sleep(page, 300);
+      check(dev, 'Esc closes the sheet and stays in the review', (await hit(page, '#analyze', 'n')) === 0 && /^#game-/.test(await page.evaluate(() => location.hash)), '');
+      await page.tap('#rv-opts'); await sleep(page, 300); await page.tap('#rv-scrim', { position: { x: 20, y: 120 } }); await sleep(page, 300);
+      check(dev, 'a tap outside closes the sheet', (await hit(page, '#analyze', 'n')) === 0, '');
+      await page.tap('#rv-opts'); await sleep(page, 300); await page.tap('#rv-opts'); await sleep(page, 300);
+      check(dev, 'a second tap on More closes it', (await hit(page, '#analyze', 'n')) === 0, '');
+      // 3. the board shrinks when the panel scrolls down and comes back
+      const bw = () => page.evaluate(() => Math.round(document.querySelector('#b').getBoundingClientRect().width));
+      const w0 = await bw(); await page.mouse.move(size.w / 2, size.h * 0.8); await page.mouse.wheel(0, 140); await sleep(page, 700);
+      const w1 = await bw(), cls1 = await page.evaluate(() => document.querySelector('.rvwrap').classList.contains('rvsmall')), sq = await page.evaluate(() => document.querySelector('#b rect[data-square]').getBoundingClientRect().width);
+      check(dev, 'a scroll down shrinks the pinned board to about 60%, its squares still 25 px or more', cls1 && Math.abs(w1 / w0 - 0.6) < 0.03 && sq >= 25, JSON.stringify({ w0, w1, sq }));
+      const room = await page.evaluate(() => Math.round(document.querySelector('#gameact').getBoundingClientRect().top - document.querySelector('.rvwrap').getBoundingClientRect().bottom));
+      check(dev, 'the free strip between the pinned board and the bar is 300 px or more once it is small', room >= 300, room);
+      await shot(page, nm('small'));
+      await noHorizontalScroll(page).then(r => check(dev, 'no horizontal scroll', r.ok, `${r.scrollWidth}>${r.clientWidth}`));
+      // a move on the shrunk board: two taps, a piece of the side to move and a square it can go to (the board takes a move for either side)
+      const mvv = await page.evaluate(() => { const c = window.__tb.chess, m = c.moves({ verbose: true }).find(x => !x.captured && !x.promotion && x.piece === 'p') || c.moves({ verbose: true })[0], q = s => { const r = document.querySelector(`#b rect[data-square="${s}"]`).getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 }; }; return { from: q(m.from), to: q(m.to), fen: c.fen() }; });
+      await page.touchscreen.tap(mvv.from.x, mvv.from.y); await sleep(page, 300); await page.touchscreen.tap(mvv.to.x, mvv.to.y); await sleep(page, 900);
+      const mo = await page.evaluate(() => ({ inLine: window.__ct.review.rv.inLine(), fen: window.__tb.fen(), small: document.querySelector('.rvwrap').classList.contains('rvsmall') }));
+      check(dev, 'a move played by two taps on the shrunk board is made (a line opens) and the board stays small', mo.inLine && mo.fen !== mvv.fen && mo.small, JSON.stringify(mo));
+      await page.tap('#rv-lback'); await sleep(page, 900); await page.evaluate(() => window.scrollTo(0, 0)); await sleep(page, 400); // (Back to the game: More and the rest of the bar come back)
+      check(dev, 'Back to the game from the line brings More back', await page.isVisible('#rv-opts') && (await hit(page, '#gameact button', 'n')) === 4, '');
+      await page.mouse.move(size.w / 2, size.h * 0.8); await page.mouse.wheel(0, 140); await sleep(page, 700);
+      await page.mouse.wheel(0, -120); await sleep(page, 700);
+      const w2 = await bw(); check(dev, 'a scroll back up restores the full board', Math.abs(w2 - w0) <= 2, JSON.stringify({ w0, w2 }));
+      await page.mouse.wheel(0, 140); await sleep(page, 700);
+      const tapAt = await page.evaluate(() => { const c = window.__tb.chess; for (const q of ['d5', 'e5', 'c5', 'd4', 'e4', 'f5']) if (!c.get(q)) { const r = document.querySelector(`#b rect[data-square="${q}"]`).getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 }; } return null; });
+      await page.touchscreen.tap(tapAt.x, tapAt.y); await sleep(page, 700);
+      const w3 = await bw(); check(dev, 'a tap on the shrunk board (an empty square) restores it', Math.abs(w3 - w0) <= 2, JSON.stringify({ w0, w3 }));
+      // 4. a real tap on More, then Analyze here
+      await page.evaluate(() => window.scrollTo(0, 0)); await sleep(page, 600);
+      await tapMore(page, '#analyze'); await sleep(page, 1800);
+      check(dev, 'More, then a real tap on Analyze here, opens the analysis board', await page.evaluate(() => !!document.querySelector('#anaview, #lines') || /analysis/.test(location.hash)), await page.evaluate(() => location.hash));
+      check(dev, 'no page errors', errs.list.length === 0, errs.list.slice(0, 2).join(' | '));
+    } catch (e) { check(dev, 'run completes', false, e.message.slice(0, 220)); }
+    await ctx.close();
+  }
+}
 
 export async function rvpolish({ url, browser }) {
   const backup = process.env.CT_BACKUP && existsSync(process.env.CT_BACKUP) ? process.env.CT_BACKUP : null;
@@ -177,6 +258,7 @@ export async function rvpolish({ url, browser }) {
     } catch (e) { check(dev, 'run completes', false, e.message.slice(0, 200)); }
     await ctx.close();
   }
+  await phoneStrip({ url, browser, backup, fails, check });
   console.table(rows.filter(r => r.ok !== 'yes').length ? rows.filter(r => r.ok !== 'yes') : [{ all: rows.length + ' checks', ok: 'yes' }]);
   if (fails.length) console.log('FAILED:\n' + fails.join('\n'));
   return fails.length;
