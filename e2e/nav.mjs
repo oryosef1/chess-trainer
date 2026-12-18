@@ -51,10 +51,13 @@ const HEALTH = () => {
   return { ...st, leavebar: !!document.getElementById('leavebar'), anaview: !!document.getElementById('anaview'), viewHidden: !!document.getElementById('view').hidden, roasting: document.body.classList.contains('roasting') && !document.getElementById('roast') };
 };
 
-export async function nav({ url, browser }) {
+// run.mjs: 'nav' is the crawl, 'nav-flows' the hand-played flows; node e2e/nav.mjs runs both
+export const navCrawl = a => nav({ ...a, parts: ['crawl'] });
+export const navFlows = a => nav({ ...a, parts: ['flows'] });
+export async function nav({ url, browser, parts: parts0 = null }) {
   const backup = process.env.CT_BACKUP && existsSync(process.env.CT_BACKUP) ? process.env.CT_BACKUP : null;
   if (!backup) { console.log('nav: CT_BACKUP is not set'); return 1; }
-  const only = process.env.CT_NAV ? process.env.CT_NAV.split(',') : null, parts = process.env.CT_NAV_PART ? process.env.CT_NAV_PART.split(',') : ['crawl', 'flows'];
+  const only = process.env.CT_NAV ? process.env.CT_NAV.split(',') : null, parts = process.env.CT_NAV_PART ? process.env.CT_NAV_PART.split(',') : parts0 || ['crawl', 'flows'];
   const cap = +(process.env.CT_NAV_CAP || 1), d0cap = +(process.env.CT_NAV_D0 || 10), d1cap = +(process.env.CT_NAV_D1 || 4);
   const fails = []; let flowTurn = Promise.resolve();
   const report = (dev, where, what) => { fails.push(`${dev} ${where}: ${what}`); console.log(`FAIL ${dev} ${where}: ${what}`); };

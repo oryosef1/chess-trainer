@@ -1026,9 +1026,8 @@ function cleanup() { ANAFN = null; DEMO = null; NAVP = null; ONFLIP.clear(); if 
 const NEW_FEATURES = ['surprise', 'refute', 'convert', 'rush', 'vision', 'blind', 'spar', 'models', 'dtree', 'trades', 'rookend', 'dragon', 'grtree'];
 // nav: a real navigation (a hashchange, go(), leaving a session) animates; 1 = deeper, -1 = shallower. A redraw (routeIdle, a language change) passes nothing.
 let lastDepth = 0, routed = false;
-let routedHash = '';
 function route(nav) {
-  routed = true; routedHash = location.hash;
+  routed = true; LIVE_SESS = null; // (a session's history entry belongs to the session that pushed it: see pushSess)
   anaShut(); // leaving for another page from the analysis board: the screen under it goes too (its pace counted up to when it was left)
   FLIPPED = false; // a new page: its boards in their own orientation
   inSession = null; paceStop(PACE && PACE.count ? PACE.count() : 0); CAPNOTE = null;
@@ -2441,7 +2440,8 @@ function playOut({ startFen, color, lastUci = null, title = 'Play it out', onExi
   // exam: the end, and the way on
   const examEnd = why => {
     if (examDone) return; examDone = true; ended = true; busy = false; board.disable(); delete document.body.dataset.poReady;
-    const more = why === 'max' || why === 'stop' ? () => { examDone = false; ended = false; unlimited = true; maxMoves = Infinity; streak = 0; resume(); } : null;
+    const more = why === 'max' || why === 'stop' ? () => { if (!examDone) return; /* once per verdict: a second call would start a second reply */ examDone = false; ended = false; unlimited = true; maxMoves = Infinity; streak = 0; resume(); } : null;
+    if (window.__ct && window.__ct.badRecord && rec.plies.length > 1) rec.plies[rec.plies.length - 1].uci = 'a1a1'; // dev only: a record that does not replay (e2e/nav-flows.mjs)
     if (onDone) onDone(rec, why, more);
   };
   // exam: a search seen from his side; after Keep playing, 3 in a row at 97% or more (or 3% or less) decide the game
@@ -2557,6 +2557,7 @@ function playOut({ startFen, color, lastUci = null, title = 'Play it out', onExi
     return false;
   };
   const yourTurn = async () => {
+    if (examDone) return; // the exam ended (Stop, the last move) while his reply was on its way: the verdict has the board
     const top = hist[hist.length - 1];
     await board.set(top.fen, true); board.lastMove(top.uci); movesText();
     if (over(top.fen)) { board.disable(); if (exam) { const lp = rec.plies[rec.plies.length - 1]; if (lp && lp.evNext === undefined) lp.evNext = null; examEnd('over'); } return; }
@@ -2575,10 +2576,11 @@ function playOut({ startFen, color, lastUci = null, title = 'Play it out', onExi
   };
   const engineMove = async (res, fen) => {
     if (gone() || !res.l.length) return;
-    await anaIdle(); if (gone()) return; // his reply waits while the analysis board is open
+    await anaIdle(); if (gone() || examDone || ended) return; // his reply waits while the analysis board is open
     let u = (replyFn && replyFn(fen, res)) || (lvk() === 'club' ? sparReply(fen, res) : pickReply(res, fen, lvk()));
     { const fx = window.__ct && window.__ct.fixedReply; if (Array.isArray(fx) && fx.length) { const c = fx.shift(); if (new Chess(fen).moves({ verbose: true }).some(m => m.from + m.to + (m.promotion || '') === c)) u = c; } } // dev only: a seeded reply for the e2e
     const mv = await board.play(u); moveSound(mv);
+    if (gone() || examDone) return;
     hist.push({ fen: board.fen(), uci: u });
     if (exam) rec.plies.push({ fen, fenAfter: board.fen(), uci: u, san: mv ? mv.san : uciToSan(fen, u), ev: res, evNext: undefined });
     await yourTurn();
@@ -2594,7 +2596,7 @@ function playOut({ startFen, color, lastUci = null, title = 'Play it out', onExi
     if (!reply.l.length) { await board.set(before, false); busy = false; board.enable(color); say('The engine did not answer. Try your move again.', 'bad'); return; }
     if (exam) { // as in a real game: the move stands, nothing is checked or said
       rec.plies.push({ fen: before, fenAfter: after, uci, san, ev: mine, evNext: reply });
-      hist.push({ fen: after, uci }); movesText(); busy = false;
+      hist.push({ fen: after, uci }); movesText(); // (busy stays on through his reply: Stop is refused meanwhile, or it would end the exam with a reply still to be played)
       if (noteSearch(reply.l[0])) return;
       if (myMoves() >= maxNow()) return examEnd('max');
       return engineMove(reply, after);
@@ -5564,10 +5566,35 @@ function sparPlayOut(sess, round, fen) {
     onDone: (rec, why, more) => { if (sid === SID) sparVerdict(sess, round, rec, why, more); } });
 }
 // the verdict of a play-out: his worst move searched again deeper first (at most 2 rechecks), then the panel
+// how many plies of a play-out record replay: each move legal in its position, each position the one the move before it made
+function sparGoodPlies(rec) {
+  const key = f => f.split(' ').slice(0, 4).join(' ');
+  for (let k = 0; k < rec.plies.length; k++) {
+    const x = rec.plies[k];
+    try { const c = new Chess(x.fen); if (!c.playUci(x.uci) || key(c.fen()) !== key(x.fenAfter)) return k; } catch (e) { return k; }
+    if (k + 1 < rec.plies.length && key(rec.plies[k + 1].fen) !== key(x.fenAfter)) return k + 1;
+  }
+  return rec.plies.length;
+}
+function sparNoReview(sess, round) {
+  const rec = round.record, color = round.T.side;
+  $('#msg').className = 'msg bad'; $('#msg').textContent = SPT.noReview; $('#prompt').textContent = '';
+  $('#exp').innerHTML = `<div class="helpbox"><p>${esc(SPT.noReviewSub)}</p></div>`;
+  anaHere(() => ({ moves: [...round.ucis, ...rec.plies.map(x => x.uci)], color }));
+  $('#act').innerHTML = `<button type="button" class="alt" id="spana">${esc(SPT.analyse)}</button><button type="button" id="nx">${esc(sess.i + 1 >= sess.queue.length ? SPT.results : SPT.nextLine)}</button>`;
+  $('#actions').style.display = 'none';
+  $('#spana').onclick = () => sparAnalyse(sess, round); $('#nx').onclick = () => sparNext(sess);
+}
 async function sparVerdict(sess, round, rec, why, more) {
   const sid = SID, color = round.T.side;
   round.record = rec; round.why = why;
   $('#actions').style.display = 'none';
+  { const good = sparGoodPlies(rec);
+    if (good < rec.plies.length) { // a record that does not replay: nothing is judged from it (no chips, no counts); the way on stays
+      console.warn('spar: the play-out record does not replay after ply ' + good);
+      rec.plies.length = good; round.verdict = null; round.bad = true; round.endText = SPT.noReview;
+      return sparNoReview(sess, round);
+    } }
   if (!rec.plies.some(x => x.fen.split(' ')[1] === color)) { // stopped before any move of his: nothing to judge
     round.record = null; round.verdict = null; round.endText = SPT.stopped;
     $('#msg').className = 'msg'; $('#msg').textContent = SPT.stopped; $('#prompt').textContent = '';
@@ -5659,7 +5686,7 @@ function sparAnalyse(sess, round) {
   const ucis = [...round.ucis, ...(round.record ? round.record.plies.map(x => x.uci) : [])];
   const wst = round.verdict && round.verdict.worst, ply = round.record && wst && round.verdict.mistakes.length ? round.record.startPly + wst.i + 1 : ucis.length;
   sess.hash0 = location.hash === '#spar-back' ? (sess.hash0 || '#spar') : location.hash; // the session's own address, put back by sparBack
-  inSession = null;
+  inSession = null; if (history.state && history.state.s) RESUME_SESS.add(history.state.s);
   try { history.replaceState(history.state, '', '#spar-back'); } catch (e) { /* not allowed here */ }
   openAnalysis(new Chess().fen(), round.T.side, 'spar-back', { moves: ucis, ply });
 }
@@ -5669,6 +5696,7 @@ function sparBack() {
   // the entry he returned to was the session's own: it gets its address back (not a second entry, not "#spar-back" for the rest of the session,
   // which made Back land on a stale address and the top bar's arrow loop)
   const home = (sess && sess.hash0) || '#spar';
+  { const t = history.state && history.state.s; if (t) { RESUME_SESS.delete(t); LIVE_SESS = t; } }
   try { history.replaceState(history.state, '', home); } catch (e) { /* not allowed here */ }
   if (!sess) return vSpar();
   inSession = home;
@@ -5680,6 +5708,7 @@ function sparBack() {
   const fen = round.record ? round.record.plies[round.record.plies.length - 1].fenAfter : round.fen;
   board = new Board($('#b'), { fen, orientation: round.T.side });
   sparHook(sess, round);
+  if (round.bad) return sparNoReview(sess, round);
   if (round.verdict) return sparShowVerdict(sess, round, { restored: true });
   anaHere(() => ({ moves: round.ucis.slice(), color: round.T.side }));
   $('#msg').className = 'msg ' + (round.slips.length ? 'bad' : 'ok');
@@ -6026,7 +6055,10 @@ function navSync() {
 }
 navSync();
 window.addEventListener('popstate', navSync); window.addEventListener('hashchange', navSync);
-function pushSess() { try { history.pushState({ s: 1, d: (S.navDepth || 0) + 1 }, '', location.href); } catch (e) { /* not allowed here */ } navSync(); }
+// A session entry carries a token of the session that pushed it (this page load's nonce + a counter). Forward into an entry whose session is gone
+// (it was left, or the page was reloaded since) cannot show it: it goes back to the entry he was on.
+const SESS_NONCE = Math.random().toString(36).slice(2) + Date.now().toString(36); let SESS_N = 0, LIVE_SESS = null; const RESUME_SESS = new Set(); // (RESUME_SESS: a session left for the analysis board, whose entry comes back to life at sparBack)
+function pushSess() { LIVE_SESS = SESS_NONCE + ':' + (++SESS_N); try { history.pushState({ s: LIVE_SESS, d: (S.navDepth || 0) + 1 }, '', location.href); } catch (e) { /* not allowed here */ } navSync(); }
 let inSession = null;
 function enterSession() { if (inSession === location.hash) return; inSession = location.hash; pushSess(); }
 window.addEventListener('popstate', () => {
@@ -6037,7 +6069,7 @@ window.addEventListener('popstate', () => {
   if (skipPop) { skipPop = false; return; }
   // Forward into a session's entry after he left it: the session is gone and the address is the screen he is on, so the entry cannot be shown
   // (it showed the page under it, with the session's history on top, and Back then landed on the wrong page): back to the entry he was on
-  if (!inSession && history.state && history.state.s && location.hash === routedHash) { skipPop = true; try { history.back(); } catch (e) { skipPop = false; } return; }
+  if (!inSession && history.state && history.state.s && history.state.s !== LIVE_SESS && !RESUME_SESS.has(history.state.s)) { skipPop = true; try { history.back(); } catch (e) { skipPop = false; } return; }
   if (inSession && location.hash === inSession) {
     // a game in progress asks first
     if (S.guard && !(S.guard.idle && S.guard.idle())) { pushSess(); return askLeave(); }
@@ -7656,7 +7688,7 @@ function vPlay() {
 }
 function coachGame({ color, mode, routine = false, clock = null, resume = null }) {
   enterSession(); cleanup(); paceStart('coach', 1);
-  S.guard = { msg: 'Leave this game? You can continue it later from Play the coach.', idle: () => hist.length < 2 && !resume }; holdEngine(); // (idle: no move made yet, so nothing to lose: Back leaves without asking)
+  S.guard = { msg: 'Leave this game? You can continue it later from Play the coach.', idle: () => !hist.slice(1).some((h, k) => new Chess(hist[k].fen).turn() === color) }; holdEngine(); // (idle: none of HIS moves made yet (a Black player's game begins with the engine's), so nothing to lose: Back leaves without asking)
   const coached = mode === 'coached';
   LEVELS.coach = { label: 'adaptive', window: coachWindow() };
   const startFen = new Chess().fen();
@@ -8590,7 +8622,7 @@ async function vRoast(arg) {
   const sid = SID, key = keyOfArg(arg) || roastLatest(), rtl = getLang() === 'he';
   document.body.classList.add('roasting'); LEAVERS.add(() => document.body.classList.remove('roasting'));
   const close = () => { if ((S.navDepth || 0) > 0) history.back(); else go(S.lastPage || 'today'); };
-  view.innerHTML = `<div class="roast rc-cover" id="roast" role="dialog" aria-label="${esc(RSTAT('me.row'))}"><button type="button" class="rx" id="rhome" style="inset-inline-end:64px" aria-label="${homeLabel()}" title="${homeLabel()}">${HOME_SVG}</button><button type="button" class="rx" id="rx" aria-label="${esc(RSTAT('close'))}">×</button><div class="rbody" id="rbody"><p class="rline" id="rload">${RSTAT(key ? 'loading' : 'nothing')}</p></div></div>`;
+  view.innerHTML = `<div class="roast rc-cover" id="roast" role="dialog" aria-label="${esc(RSTAT('me.row'))}"><button type="button" class="rx rhome" id="rhome" aria-label="${homeLabel()}" title="${homeLabel()}">${HOME_SVG}</button><button type="button" class="rx" id="rx" aria-label="${esc(RSTAT('close'))}">×</button><div class="rbody" id="rbody"><p class="rline" id="rload">${RSTAT(key ? 'loading' : 'nothing')}</p></div></div>`;
   $('#rx').onclick = close;
   const onKey = e => { if (e.key === 'Escape') close(); };
   document.addEventListener('keydown', onKey); LEAVERS.add(() => document.removeEventListener('keydown', onKey));
@@ -8648,7 +8680,7 @@ async function vRoast(arg) {
     if (rb) { rb.destroy(); rb = null; }
     ov.className = `roast rc-${c.id}`; ov.dataset.card = c.id; ov.dataset.idx = String(i);
     ov.innerHTML = `${barsHtml()}
-      <button type="button" class="rx" id="rhome" style="inset-inline-end:64px" aria-label="${homeLabel()}" title="${homeLabel()}">${HOME_SVG}</button><button type="button" class="rx" id="rx" aria-label="${esc(RSTAT('close'))}">×</button><div class="rbody has-stk" id="rbody">${PICS.img('sticker', c.id, { size: 132, lang: getLang(), cls: 'rstk' })}${roastCardHtml(c, R, fixSpot, fixItem)}</div>`;
+      <button type="button" class="rx rhome" id="rhome" aria-label="${homeLabel()}" title="${homeLabel()}">${HOME_SVG}</button><button type="button" class="rx" id="rx" aria-label="${esc(RSTAT('close'))}">×</button><div class="rbody has-stk" id="rbody">${PICS.img('sticker', c.id, { size: 132, lang: getLang(), cls: 'rstk' })}${roastCardHtml(c, R, fixSpot, fixItem)}</div>`;
     $('#rx').onclick = close;
     { const st = ov.querySelector('.rstk'); if (st) { if (st.complete && st.naturalWidth) motion.slap(st); else st.addEventListener('load', () => motion.slap(st), { once: true }); } } // slapped on when it is there to see
     if (c.board) {

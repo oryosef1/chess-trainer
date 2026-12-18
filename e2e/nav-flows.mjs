@@ -11,7 +11,7 @@ const playUci = (page, u) => page.evaluate(([f, t, pr]) => {
 }, [u.slice(0, 2), u.slice(2, 4), u[4]]);
 
 export async function flows(c) {
-  const { page, dev, phone, lang, report, settle, probe, health, checkHealth, tabWorks, sleep, goHash, Chess } = c;
+  const { page, dev, phone, lang, report, settle, probe, health, checkHealth, tabWorks, sleep, goHash, Chess, boot } = c;
   const he = lang === 'he';
   const tap = sel => page.click(sel, { timeout: 5000 });
   const sparHash = async (where, want = '#spar') => { const h = await page.evaluate(() => location.hash); if (h !== want) report(dev, where, `the address is ${h}, not ${want}`); return h; };
@@ -54,6 +54,20 @@ export async function flows(c) {
   if (!he || process.env.CT_NAV_HE_FLOWS) {
     const start = async () => { await goHash('today'); await page.evaluate(() => { window.__ct.S.meta.spar && (window.__ct.S.meta.spar.last = { scope: 'white', fmt: 'spar' }); }); await goHash('spar-white-p-w-al-nf6'); await sleep(page, 1200); };
     const toPlayOut = async w => { if (!(await playLine())) { report(dev, w, 'the line did not end'); return false; } await tap('#playon'); await waitFor(page, () => document.body.dataset.poReady === '1', 150000); return true; };
+
+    // the analysis board open over a sparring line ("Analyze from here"): Home from it leaves both
+    await start();
+    if (await playLine()) {
+      const ab = await waitFor(page, () => !!document.querySelector('.topbar .ana:not([hidden])'), 20000);
+      if (ab) await page.click('.topbar .ana:not([hidden])').catch(() => {});
+      await sleep(page, 900);
+      if (await page.$('#anaview')) {
+        await page.click('#anaview .topbar .home', { timeout: 3000 }).catch(e => report(dev, 'analysis overlay', '(h) Home cannot be tapped: ' + e.message.split('\n')[0]));
+        const q = await settle(900);
+        if (q.hash !== '#today' || q.len < 30) report(dev, 'analysis overlay (Home)', `(h) Home landed on ${q.hash}, not on Today`);
+        await checkHealth('analysis overlay (Home)', q); await tabWorks('analysis overlay (Home)');
+      } else report(dev, 'analysis overlay', 'the analysis board would not open over a sparring line');
+    }
 
     // one: Stop after 3 moves, then every way out of the verdict
     await start(); await sparHash('spar: start');
@@ -113,6 +127,53 @@ export async function flows(c) {
       }
     }
 
+    // one c: Stop hammered through his reply window: the record replays, nothing is pushed behind the verdict, Keep playing starts one reply
+    const chain = () => page.evaluate(() => { const ss = window.__ct.spar.sess, r = ss.rounds[ss.i], p = r.record ? r.record.plies : [], k = f => f.split(' ').slice(0, 4).join(' '); let bad = -1; for (let i = 0; i + 1 < p.length; i++) if (k(p[i].fenAfter) !== k(p[i + 1].fen)) { bad = i; break; } return { n: p.length, bad, flagged: !!r.bad, input: !!(window.__tb && window.__tb.inputOn), verdict: !!document.querySelector('#spverdict') }; });
+    const oneMove = async () => { // his first legal move by SAN, the reply seeded
+      await waitFor(page, () => document.body.dataset.poReady === '1', 150000);
+      const cc = new Chess(await page.evaluate(() => window.__tb.fen())), m = cc.moves({ verbose: true }).sort((a, b) => (a.san < b.san ? -1 : 1))[0]; cc.move(m);
+      const r = cc.isGameOver() ? null : cc.moves({ verbose: true }).sort((a, b) => (a.san < b.san ? -1 : 1))[0];
+      await page.evaluate(u => { window.__ct.fixedReply = u ? [u] : []; }, r ? uciOf(r) : null);
+      await playUci(page, uciOf(m));
+    };
+    await start();
+    if (await toPlayOut('stopwin: line')) {
+      await oneMove();
+      for (let k = 0; k < 40; k++) { await page.evaluate(() => document.querySelector('#exit') && document.querySelector('#exit').click()); await sleep(page, 60); if (await page.$('#spverdict')) break; }
+      const ok = await waitFor(page, () => !!document.querySelector('#spverdict') || !!document.querySelector('#act #nx'), 240000);
+      if (!ok) report(dev, 'stopwin: Stop', 'no verdict after Stop was pressed through the reply window');
+      else {
+        const c1 = await chain(); await sleep(page, 2500); const c2 = await chain();
+        if (c1.bad >= 0 || c1.flagged) report(dev, 'stopwin: record', 'the record does not replay: ' + JSON.stringify(c1));
+        if (c2.n !== c1.n) report(dev, 'stopwin: record', `a ply was pushed behind the verdict (${c1.n} -> ${c2.n})`);
+        if (c2.input) report(dev, 'stopwin: board', 'the board takes moves behind the verdict');
+        if (!c2.verdict && !(await page.$('#act #nx'))) report(dev, 'stopwin: verdict', 'the verdict was replaced');
+        if (await page.$('#spkeep')) {
+          await tap('#spkeep'); await oneMove(); await waitFor(page, () => document.body.dataset.poReady === '1' || !!document.querySelector('#spverdict'), 150000);
+          await sleep(page, 400); await page.evaluate(() => document.querySelector('#exit') && document.querySelector('#exit').click());
+          await waitFor(page, () => !!document.querySelector('#spverdict'), 240000); await sleep(page, 1500);
+          const c3 = await chain(); if (c3.bad >= 0 || c3.flagged) report(dev, 'stopwin: after Keep playing', 'the record does not replay: ' + JSON.stringify(c3));
+        }
+      }
+    }
+    // one d: a record that does not replay is not judged: a note, no chips, Analyse at the last good ply
+    await start();
+    if (await toPlayOut('badrec: line')) {
+      await page.evaluate(() => { window.__ct.badRecord = true; });
+      await oneMove(); await waitFor(page, () => document.body.dataset.poReady === '1', 150000); await sleep(page, 300);
+      await stop('badrec: Stop'); await sleep(page, 800);
+      const st = await page.evaluate(() => { const ss = window.__ct.spar.sess, r = ss.rounds[ss.i]; return { msg: document.querySelector('#msg')?.textContent, chips: !!document.querySelector('.spchips'), btns: [...document.querySelectorAll('#act button')].map(b => b.id), bad: !!r.bad, want: r.ucis.length + (r.record ? r.record.plies.length : 0) }; });
+      await page.evaluate(() => { window.__ct.badRecord = false; });
+      if (!st.bad || !/review this line/.test(st.msg || '') || st.chips || !st.btns.includes('spana') || !st.btns.includes('nx')) report(dev, 'badrec: verdict', 'a corrupt record is not shown as "couldn\'t review": ' + JSON.stringify(st));
+      else {
+        await tap('#spana'); await waitFor(page, () => location.hash === '#analysis' && !!document.querySelector('#mv button'), 30000); await sleep(page, 1000);
+        const cur = await page.evaluate(() => +(document.querySelector('#mv .cur')?.dataset.i ?? -1));
+        if (cur !== st.want) report(dev, 'badrec: Analyse', `opened at ply ${cur}, not the last good ply ${st.want}`);
+        await tap('.topbar .x'); await sleep(page, 1500);
+        if (!/review this line/.test(await page.evaluate(() => document.querySelector('#msg')?.textContent || ''))) report(dev, 'badrec: Back from Analyse', 'the note did not come back');
+      }
+    }
+
     // two: the whole session to Results, then its buttons
     await start();
     if (await toPlayOut('spar2: line')) {
@@ -135,6 +196,69 @@ export async function flows(c) {
       } else report(dev, 'spar2: round 2', 'the line did not end');
     }
     await goHash('today'); await checkHealth('after sparring', await probe()); await tabWorks('after sparring');
+  }
+
+  // ---------- Home: from a coach game, an analysis board, a timed drill, the roast ----------
+  {
+    const landed = async (where, q) => { if (q.hash !== '#today' || q.len < 30) report(dev, where, `(h) Home landed on ${q.hash} "${q.title}", not on Today`); await checkHealth(where, q); await tabWorks(where); };
+    const coach = async (colour, withMove) => {
+      const where = `coach ${colour}${withMove ? ' with a move' : ''}`;
+      await goHash('today'); await page.evaluate(k => { window.__ct.S.meta.coachPrefs = { color: k, mode: 'exam', routine: 'off', clock: 'off' }; }, colour);
+      await goHash('play'); await sleep(page, 600); await tap('#go');
+      if (!(await waitFor(page, () => !!(window.__tb && window.__tb.inputOn), 60000))) { report(dev, where, 'his turn never came'); return; }
+      if (withMove) { const fen = await page.evaluate(() => window.__tb.fen()); const cc = new Chess(fen), m = cc.moves({ verbose: true }).sort((a, b) => (a.san < b.san ? -1 : 1))[0]; await playUci(page, uciOf(m)); await sleep(page, 800); }
+      for (const via of ['arrow', 'home']) {
+        const sel = via === 'arrow' ? '.topbar .x' : '.topbar .home';
+        await tap(sel); await sleep(page, 700);
+        const bar = !!(await page.$('#leavebar'));
+        if (withMove && !bar) report(dev, where, `(${via}) left a game with his moves in it without asking`);
+        if (!withMove && bar) report(dev, where, `(${via}) asked "Leave?" with none of his moves made`);
+        if (bar) { await tap('#lstay'); await sleep(page, 300); if (await page.$('#leavebar')) report(dev, where, 'Stay did not close the leave bar'); await tap(sel); await sleep(page, 500); await tap('#lgo'); await sleep(page, 1200); }
+        const q = await probe();
+        if (via === 'home') await landed(where + ' (Home)', q);
+        else { if (q.hash === '#play' && !!(await page.$('#gact'))) report(dev, where, '(arrow) did not leave the game'); await checkHealth(where + ' (arrow)', q); if (via === 'arrow') { await goHash('play'); await sleep(page, 600); if (await page.$('#resume')) { await tap('#drop'); await sleep(page, 500); } await tap('#go'); await waitFor(page, () => !!(window.__tb && window.__tb.inputOn), 60000); if (withMove) { const fen = await page.evaluate(() => window.__tb.fen()); const cc = new Chess(fen), m = cc.moves({ verbose: true }).sort((a, b) => (a.san < b.san ? -1 : 1))[0]; await playUci(page, uciOf(m)); await sleep(page, 800); } } }
+      }
+    };
+    await coach('w', false); await coach('w', true); await coach('b', false);
+
+    // an open analysis board (the review's "Analyze from here" over the screen) and the analysis page
+    await goHash('analysis'); await page.click('.topbar .home', { timeout: 3000 }).catch(e => report(dev, 'analysis page', '(h) Home cannot be tapped')); await landed('analysis page (Home)', await settle(900));
+
+    // a timed drill: Home stops the clock and the engine
+    await goHash('rush'); const rp = await probe(); const rb = rp.btns.find(b => b.kind.includes('item'));
+    if (rb) {
+      await page.click(`[data-nvi="${rb.i}"]`).catch(() => {}); await sleep(page, 2500);
+      if (!(await page.$('.topbar .cnt'))) report(dev, 'timed drill', 'the drill did not start');
+      await page.click('.topbar .home', { timeout: 3000 }).catch(() => {}); const q = await settle(900); await landed('timed drill (Home)', q);
+      await sleep(page, 1500);
+      const w = await page.evaluate(() => window.__ct.engineWaiting && window.__ct.engineWaiting());
+      if (w && (w.screen || w.background || w.running)) report(dev, 'timed drill', '(h) an engine search is still running after Home: ' + JSON.stringify(w));
+      if (await page.$('.topbar .cnt')) report(dev, 'timed drill', 'the drill header is still there after Home');
+    }
+
+    // the roast: Home beside Close, never over it
+    await goHash('roast'); await waitFor(page, () => !!document.querySelector('#rhome'), 20000);
+    const rr = await page.evaluate(() => { const a = document.querySelector('#rx')?.getBoundingClientRect(), b = document.querySelector('#rhome')?.getBoundingClientRect(); if (!a || !b) return null; return { overlap: !(a.right <= b.left || b.right <= a.left || a.bottom <= b.top || b.bottom <= a.top), inside: b.left >= 0 && b.right <= innerWidth && a.left >= 0 && a.right <= innerWidth, a: [a.left, a.right], b: [b.left, b.right] }; });
+    if (!rr) report(dev, 'roast', 'no Home button in the roast'); else {
+      if (rr.overlap) report(dev, 'roast', 'Home overlaps Close ' + JSON.stringify(rr)); if (!rr.inside) report(dev, 'roast', 'Home or Close is off the screen ' + JSON.stringify(rr));
+      await page.click('#rhome', { timeout: 3000 }).catch(() => {}); await landed('roast (Home)', await settle(900));
+    }
+  }
+
+  // ---------- history entries of a session that is gone, and a reload ----------
+  {
+    await goHash('today'); await sleep(page, 400);
+    await page.evaluate(() => { history.pushState({ s: 'old-page:1', d: 1 }, '', location.href); });
+    await page.goBack().catch(() => {}); await sleep(page, 500); await page.goForward().catch(() => {}); await sleep(page, 900);
+    const st = await page.evaluate(() => ({ s: history.state && history.state.s, hash: location.hash }));
+    if (st.s) report(dev, 'forward into a dead session entry', 'Forward landed on an entry of a session that no longer exists: ' + JSON.stringify(st));
+    await checkHealth('after a Forward into a dead entry', await probe());
+    // a real reload in the middle of a session, then Back and Forward: no error, never a blank view
+    await goHash('vision'); const vp = await probe(); const vb = vp.btns.find(b => b.kind.includes('item'));
+    if (vb) { await page.click(`[data-nvi="${vb.i}"]`).catch(() => {}); await sleep(page, 1500); }
+    await page.reload(); await page.waitForFunction(() => window.__boot === '' && document.querySelector('#view')?.children.length > 0, null, { timeout: 30000 }).catch(() => {}); await sleep(page, 1200);
+    for (const dir of ['goBack', 'goForward', 'goBack']) { await page[dir]().catch(() => {}); const q = await settle(1000); if (q.len < 30 && !q.skel) report(dev, 'reload then ' + dir, `a blank view at ${q.hash}`); }
+    await boot(); // (the reload dropped the backup: bring it back for the rest)
   }
 
   // ---------- a lesson: start, steps, finish ----------

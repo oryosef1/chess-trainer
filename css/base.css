@@ -99,6 +99,7 @@ a.item[href]::after,button.item::after{content:"";width:8px;height:8px;border-ri
 .topbar .home .ico{width:22px;height:22px}
 @media (max-width:400px){.topbar .home{width:38px;min-width:38px}}
 .rx .ico{width:24px;height:24px}
+.rx.rhome{inset-inline-end:calc(10px + 48px + 6px)} /* beside the close button, never over it: 48 wide, 6 apart, from the same edge in both directions */
 .topbar .tt{flex:1;display:flex;flex-direction:column;line-height:1.2}
 .topbar .tt b{font-size:calc(16px*var(--desk-scale,1));font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .topbar .tt small{font-size:calc(13px*var(--desk-scale,1));color:var(--soft)}
