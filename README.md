@@ -30,10 +30,12 @@ Check them with `tools/check.py js/dragon.js BINI_DRPIECES b --sf --only <ids>`.
 Each profile's choices live in its saved data (`S.meta`; spec `docs/specs/2026-12-19-new-users.md` section 0): `rep` (its trees by catalogue id,
 `js/repcat.js`: `{ w, e4, d, prep, kept }`), `games` (rapid, or rapid and blitz), `rules` (the game rules), `seed` (games analysed offline that ship
 with the app), `owner` (the lessons' own-game positions are his: they ship without the opponents' names, his own games name them), `legacy` (the
-claude.ai version's texts) and `cfg` (the config's version). A profile without `cfg` is a stranger's: no trees, no seed, rapid, no rules, and Today
-is a welcome card with the username form until the first run is built. `js/legacy.js` is the one file that knows Or's and Bini's names: it writes
-their config once (`migrate`, called by `applyConfig` in `js/app.js`); `tests/deor.test.mjs` fails when another file in `js/` names them.
-`?dev` opens as Or (the backups' player), `?dev&fresh` as a stranger (`CT_E2E=stranger npm run e2e`).
+claude.ai version's texts) and `cfg` (the config's version). `js/profile.js` `configure` writes it once (`applyConfig` in `js/app.js`): a legacy
+profile's own, else the defaults (no trees, no seed, rapid, no rules) once the profile has a username or progress; a fresh profile sees a welcome
+card on Today (the username form, a backup file) until the first run is built. A save without a username takes the one its games name
+(`inferUser`). The device keeps a copy of the config (`ctCfg:<profile>`) for a start whose saved data does not load. `js/legacy.js` is the one
+file that knows Or's and Bini's names (`migrate`); `tests/deor.test.mjs` fails when another file in `js/` names them. `?dev` opens as Or (the
+backups' player), `?dev&fresh` as a stranger, `?dev&loadfail` as a start whose saved data did not load (`CT_E2E=stranger,deor npm run e2e`).
 
 ## Move cards
 

@@ -1,10 +1,11 @@
 // A stranger (docs/specs/2026-12-19-new-users.md section 0): a fresh profile with no config (?dev&fresh), then a made-up Chess.com username.
-// On a phone and a computer, in English and Hebrew: Today is the welcome card with the username form (the first run is not built yet); a bad
-// name is refused; a good one is kept and the defaults hold (no opening trees, no seed, rapid, no game rules); every route opens with no page
-// or console error and no sideways scroll on the phone (on the phone also before the name is given); no screen shows the claude.ai version's
-// texts; and the app never asks for Or's or Bini's seed files (data/games-seed*.json). Outside the app the network is mocked: Chess.com knows
-// the made-up player and has no games for him, Lichess answers nothing.
-//   CT_E2E=stranger npm run e2e      (shots: e2e/shots/stranger-welcome-*.png)
+// On a phone and a computer, in English and Hebrew: Today is the welcome card with the username form and the backup file (the first run is
+// not built yet); a bad name is refused in his language; a good one is kept, the profile gets its config with the defaults (no opening
+// trees, no seed, rapid, no game rules) and Today is his plan; every route opens with no page or console error and no sideways scroll on
+// the phone (on the phone also before the name is given); no screen shows the claude.ai version's texts; and the app never asks for Or's
+// or Bini's seed files (data/games-seed*.json). Outside the app the network is mocked: Chess.com knows the made-up player and has no games
+// for him, Lichess answers nothing.
+//   CT_E2E=stranger npm run e2e      (shots: e2e/shots/stranger-welcome-*.png, stranger-today-*.png)
 import { chromium } from 'playwright';
 import { launch, errors, noHorizontalScroll, ROUTES, shot } from './helpers.mjs';
 
@@ -46,22 +47,24 @@ export async function stranger({ url, browser }) {
       await page.goto(`${url}/?dev&fresh#today`);
       await page.waitForFunction(() => window.__boot === '' && document.querySelector('#view')?.children.length > 0, null, { timeout: 30000 });
       await page.waitForTimeout(1200);
-      const st = () => page.evaluate(() => { const S = window.__ct.S; return { welcome: !!document.querySelector('#welcome'), form: !!document.querySelector('#welcome #ccu'), user: S.meta.ccUser || '', cfg: S.meta.cfg || 0, rep: S.meta.rep || null, trees: window.__ct.allTrees().length, seed: S.seedCount, games: S.games.length, mode: S.meta.games || 'rapid', rules: !!S.meta.rules, rating: S.meta.selfRating || 0, hash: location.hash, h2: (document.querySelector('#welcome h2') || {}).textContent || '' }; });
+      const st = () => page.evaluate(() => { const S = window.__ct.S; return { welcome: !!document.querySelector('#welcome'), form: !!document.querySelector('#welcome #ccu'), backup: !!document.querySelector('#welcome #bkin input[type=file]'), plan: !!document.querySelector('#view .todaygrid') && !!document.querySelector('#view [data-block], #view .hero.next'), user: S.meta.ccUser || '', cfg: S.meta.cfg || 0, rep: S.meta.rep || null, trees: window.__ct.allTrees().length, seed: S.seedCount, games: S.games.length, mode: S.meta.games || 'rapid', rules: !!S.meta.rules, rating: S.meta.selfRating || 0, hash: location.hash, h2: (document.querySelector('#welcome h2') || {}).textContent || '' }; });
       const w = await st();
-      check(`${tag}: Today is the welcome card with the username form; no config, no trees, no seed games`, w.welcome && w.form && !w.user && !w.cfg && !w.rep && w.trees === 0 && w.seed === 0 && w.games === 0, JSON.stringify(w));
+      check(`${tag}: Today is the welcome card with the username form and a backup file's input; no config, no trees, no seed games`, w.welcome && w.form && w.backup && !w.user && !w.cfg && !w.rep && w.trees === 0 && w.seed === 0 && w.games === 0, JSON.stringify(w));
       check(`${tag}: the welcome is in ${lang === 'he' ? 'Hebrew' : 'English'}`, lang === 'he' ? /[֐-׿]/.test(w.h2) : w.h2 === 'Welcome to Chess trainer', w.h2);
       await page.evaluate(() => window.scrollTo(0, 0)); await shot(page, `stranger-welcome-${tag}`);
       if (phone) await walk('no username', true);
       await page.evaluate(() => { location.hash = 'today'; }); await page.waitForTimeout(1200);
       await page.fill('#ccu', 'x y'); await page.click('#ccgo'); await page.waitForTimeout(300);
-      check(`${tag}: a name that cannot be a Chess.com username is refused`, (await page.textContent('#ccmsg')).trim().length > 0 && !(await st()).user);
+      const refused = (await page.textContent('#ccmsg')).trim();
+      check(`${tag}: a name that cannot be a Chess.com username is refused, in ${lang === 'he' ? 'Hebrew' : 'English'}`, refused.length > 0 && !(await st()).user && (lang === 'he' ? /[֐-׿]/.test(refused) && !/[A-Za-z]{4}/.test(refused.replace(/Chess\.com/g, '')) : /^Type your username/.test(refused)), refused);
       await page.fill('#ccu', NAME); await page.fill('#ccr', '1350'); await page.click('#ccgo'); await page.waitForTimeout(1500);
       const a = await st();
-      check(`${tag}: his name and rating are kept, then Import opens; the defaults hold (rapid, no rules, no trees)`, a.user === NAME && a.rating === 1350 && a.hash === '#import' && !a.cfg && a.trees === 0 && a.seed === 0 && a.mode === 'rapid' && !a.rules, JSON.stringify(a));
+      check(`${tag}: his name and rating are kept; his config has the defaults (rapid, no rules, no trees, no seed); Today is his plan`, a.user === NAME && a.rating === 1350 && a.hash === '#today' && a.cfg === 1 && JSON.stringify(a.rep) === '{}' && a.trees === 0 && a.seed === 0 && a.mode === 'rapid' && !a.rules && !a.welcome && a.plan, JSON.stringify(a));
+      await page.evaluate(() => window.scrollTo(0, 0)); await shot(page, `stranger-today-${tag}`);
       await walk('with a username', phone);
       await page.evaluate(() => { location.hash = 'today'; }); await page.waitForTimeout(1500);
       const t = await st();
-      check(`${tag}: Today is still the welcome, his name in the form`, t.welcome && (await page.inputValue('#ccu')) === NAME, JSON.stringify(t));
+      check(`${tag}: Today is still his plan after every route`, !t.welcome && t.plan, JSON.stringify(t));
       check(`${tag}: no request for a seed file`, seeds.length === 0, seeds.join(' '));
       check(`${tag}: nothing asked Chess.com for Or's or Bini's games`, !api.some(u => /oryosef2030|bi-p/.test(u)), api.join(' '));
     } catch (e) { check(`${tag}: the walk ran`, false, e.message.split('\n')[0]); }

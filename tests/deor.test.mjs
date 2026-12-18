@@ -3,13 +3,16 @@
 // 1 the guard: no file in js/ but js/legacy.js names them or their seed files; 2 the migration gives each of them the config that keeps
 // their app as it was, keeps their own later choices and never touches a stranger; 3 their picks give the same trees, lines and on/off as
 // before; 4 the lessons' own-game positions ship without opponents' names, and every one is a game of Or's seed (his texts still name them).
-// The stranger's walk through every screen is e2e/stranger.mjs.
+// 5 js/profile.js: a stranger's config once he has a name or progress, the device's copy for a start that does not load, the username of a
+// save from before usernames. The stranger's walk through every screen is e2e/stranger.mjs; training without saving and an old backup are
+// e2e/deor.mjs.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync, readdirSync, statSync, existsSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import * as LEG from '../js/legacy.js';
+import * as PF from '../js/profile.js';
 import { REPCAT, repTrees, hasRep } from '../js/repcat.js';
 import { binifyRep } from '../js/rep_bini.js';
 import { WPIECES, WORDER } from '../js/white.js';
@@ -100,4 +103,41 @@ test('4 the lessons\' positions from Or\'s games ship without opponents\' names;
     }
   }
   assert.equal(own, 131 + 95 + 4);
+});
+
+test('5 a profile that is not a legacy one gets the defaults once it has a username or progress; a fresh one gets nothing', () => {
+  const fresh = {}; assert.equal(PF.configure(fresh, ''), false); assert.deepEqual(fresh, {}, 'the welcome asks first');
+  const named = { ccUser: 'bob123', games: 'blitz' };
+  assert.equal(PF.configure(named, 'bob123'), true);
+  assert.deepEqual(named, { ccUser: 'bob123', games: 'blitz', rep: {}, rules: false, cfg: LEG.CFG_V }, 'no trees, no rules, no seed; his own choice of games kept');
+  assert.equal(PF.configure(named, 'bob123'), false, 'once');
+  const busy = { xp: { total: 40 } }; assert.equal(PF.configure(busy, '', { data: true }), true); assert.equal(busy.cfg, LEG.CFG_V);
+  assert.equal(busy.games, 'rapid');
+  const or = {}; PF.configure(or, 'oryosef2030'); assert.equal(or.owner, 1, 'a legacy name gets its own config'); assert.equal(or.rules, true);
+});
+
+test('5 the device keeps a copy of the config and username; a start whose saved data does not load takes it', () => {
+  const m = { ccUser: 'OrYosef2030', xp: { total: 9 } }; PF.configure(m, 'oryosef2030');
+  const c = JSON.parse(JSON.stringify(PF.cfgCopy(m)));
+  assert.deepEqual(Object.keys(c).sort(), ['ccUser', 'cfg', 'legacy', 'owner', 'rep', 'rules', 'seed']);
+  assert.equal(c.ccUser, 'oryosef2030'); assert.equal(c.xp, undefined, 'only the config: no progress on the device');
+  const empty = PF.cfgRestore({}, c);
+  assert.deepEqual(empty.rep, m.rep); assert.equal(LEG.seedUrl(empty.seed), 'data/games-seed.json'); assert.equal(empty.ccUser, 'oryosef2030');
+  const kept = PF.cfgRestore({ rules: false }, c); assert.equal(kept.rules, false, 'what the meta has wins');
+  assert.deepEqual(PF.cfgRestore({}, null), {}); assert.deepEqual(PF.cfgRestore({}, 'x'), {});
+});
+
+test('5 a save without a username: its games name him (the winner Chess.com names in nearly all his wins)', () => {
+  // Or's backup (CT_BACKUP, when given): its 15 games name him
+  if (process.env.CT_BACKUP && existsSync(process.env.CT_BACKUP)) assert.equal(PF.inferUser(JSON.parse(readFileSync(process.env.CT_BACKUP, 'utf8')).games), 'oryosef2030');
+  assert.equal(PF.inferUser(JSON.parse(read('data/games-seed-bi-p.json'))), 'bi-p');
+  assert.equal(PF.inferUser(JSON.parse(read('data/games-seed.json'))), 'oryosef2030');
+  const g = (r, term, opp = 'x') => ({ result: r, term, opp });
+  const mine = n => Array.from({ length: n }, () => g('win', 'bob_1 won by resignation'));
+  assert.equal(PF.inferUser([...mine(3), g('loss', 'zed won on time', 'zed')]), 'bob_1', 'a loss names the opponent and is not counted');
+  assert.equal(PF.inferUser(mine(2)), '', 'too few');
+  assert.equal(PF.inferUser([...mine(3), g('win', 'amy won on time'), g('win', 'amy won on time')]), '', 'not nearly all');
+  assert.equal(PF.inferUser([...mine(4), g('win', 'Game drawn by repetition')]), 'bob_1');
+  assert.equal(PF.inferUser([...mine(4), g('loss', 'bob_1 won by checkmate', 'bob_1')]), '', 'a name of his opponents is never his');
+  assert.equal(PF.inferUser([]), ''); assert.equal(PF.inferUser(undefined), '');
 });

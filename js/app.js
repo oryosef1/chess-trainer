@@ -24,6 +24,7 @@ import * as PR from './prep.js';
 import { T as PT } from './preptext.js';
 import * as RC from './repcat.js';
 import * as LEG from './legacy.js';
+import * as PF from './profile.js';
 import { nameOf, repAt, leftAt, seenIn, warmSeen } from './opening.js';
 import * as PZ from './puzzles.js';
 import { ENDGAMES } from './endgames.js';
@@ -75,12 +76,15 @@ let USER = '';
 //   seed    games analysed offline that ship with the app (js/legacy.js seedUrl): none by default
 //   owner   the lessons' "mine" positions come from this profile's games (they ship without the opponents' names: his own games name them)
 //   legacy  the texts of the claude.ai version (bringing over its backup, "Send Claude a screenshot", a repertoire built in a chat)
-//   cfg     the config's version. A profile without one (a stranger) has the defaults above and Today is the welcome (vWelcome) until
-//           the first run is built; Or's and Bini's profiles get theirs once (js/legacy.js migrate, in applyConfig)
+//   cfg     the config's version. Written once at a start (applyConfig, js/profile.js configure): Or's and Bini's profiles get theirs
+//           (js/legacy.js), any other profile with a username or saved progress the defaults above. A fresh profile (no username, nothing
+//           saved) has none: Today welcomes it (vWelcome) until the first run is built. This device keeps a copy (keepCfg) for a start whose
+//           saved data does not load.
 const configured = () => !!S.meta.cfg;
 const seedUrl = () => LEG.seedUrl(S.meta.seed);
 // localhost ?dev (memory mode, nothing saved) opens as the browser tests' player (js/legacy.js), ?dev&fresh as a stranger with no username
-const devUser = () => (/[?&]fresh\b/.test(location.search) ? '' : LEG.DEV_USER);
+// (?dev&loadfail: the saved data "does not load", for the e2e of training without saving: e2e/deor.mjs)
+const devUser = () => (/[?&](fresh|loadfail)\b/.test(location.search) ? '' : LEG.DEV_USER);
 // The seed file of a profile, requested once and taken by loadSeed: the request starts as soon as the profile's saved settings are read
 // (store.loadAll's onMeta, while its games, reviews and cards still load), so the download runs meanwhile. Never for a profile without one.
 let seedReq = null;
@@ -271,12 +275,15 @@ async function load() {
   const mode = await store.open();
   S.profilesP = store.loadProfiles();
   if (mode === 'db') await loadSaved();
+  else if (/[?&]loadfail\b/.test(location.search)) S.loadError = 'unavailable (?dev&loadfail)';
   if (!S.loadError) await decideUser();
 }
 async function decideUser() {
   const m = S.meta || {}, mode = store.storageMode();
-  // the username is in the saved data (a profile without one is a stranger's, before the welcome asks it); a page that can't save is ?dev
-  USER = (m.ccUser || (mode !== 'db' ? devUser() : '')).toLowerCase();
+  // the username is in the saved data; a save from before usernames (an old backup) names it in its games (js/profile.js inferUser); a page
+  // that can't save is ?dev. A fresh profile has none until the welcome asks it.
+  USER = (m.ccUser || PF.inferUser(S.games) || (mode !== 'db' ? devUser() : '')).toLowerCase();
+  if (mode === 'db' && USER && !m.ccUser && !S.loadError) { S.meta.ccUser = USER; saveMeta(); }
   if (USER) try { localStorage.setItem('ccUser:' + store.currentProfile(), USER); } catch (e) { /* no storage */ }
   applyConfig();
   if (seedUrl() && !S.seedCount) seedFetch(seedUrl()).catch(() => {}); // downloads while the move cards are made
@@ -284,19 +291,35 @@ async function decideUser() {
   if (seedUrl() && !S.seedCount) await loadSeed();
   S.games.sort((a, b) => b.end - a.end);
 }
-// The profile's config (see `configured`): a legacy profile gets its own once (js/legacy.js, then saved), and the trees follow it. A device
-// that opened a legacy profile remembers it, for the texts shown before any profile is loaded (legacyNow).
+// The profile's config (see `configured`): written once (js/profile.js configure: a legacy profile's own, else the defaults once it has a
+// username or saved progress) and saved; this device keeps a copy; the trees follow it.
 function applyConfig() {
-  if (LEG.migrate(S.meta, USER) && !S.loadError) saveMeta();
-  if (S.meta.legacy) try { localStorage.setItem('ctLegacy', '1'); } catch (e) { /* no storage */ }
+  const data = !!(S.games.length || S.imported.size || Object.keys(S.deck).length || (S.meta.xp || {}).total);
+  if (PF.configure(S.meta, USER, { data }) && !S.loadError) saveMeta();
+  if (!S.loadError) keepCfg(S.meta, USER);
   applyRep();
 }
-const legacyNow = () => { if (S.meta.cfg) return !!S.meta.legacy; try { return localStorage.getItem('ctLegacy') === '1'; } catch (e) { return false; } };
+// this device's copy of the profile's config and username (js/profile.js cfgCopy), kept each time its saved data loads
+const keepCfg = (meta, user) => { try { localStorage.setItem('ctCfg:' + store.currentProfile(), JSON.stringify(PF.cfgCopy(meta, user))); } catch (e) { /* no storage */ } };
+const cfgKept = () => { try { return JSON.parse(localStorage.getItem('ctCfg:' + store.currentProfile()) || 'null'); } catch (e) { return null; } };
+// the texts of the claude.ai version: for a legacy profile (before its saved data is in: as this device last saw it)
+const legacyNow = () => !!(S.meta.cfg ? S.meta.legacy : (cfgKept() || {}).legacy);
+// The saved progress did not load and he trains without saving: as the profile this device last opened, with its config as this device
+// kept it (its username alone on a device from before the copy), so his trees and seed are there. Nothing is saved meanwhile.
+async function offlineProfile() {
+  let c = cfgKept();
+  if (!c) try { const u = localStorage.getItem('ccUser:' + store.currentProfile()); if (u) c = { ccUser: u }; } catch (e) { /* no storage */ }
+  PF.cfgRestore(S.meta, c);
+  USER = String(S.meta.ccUser || '').toLowerCase();
+  applyConfig();
+  if (seedUrl() && !S.seedCount) await loadSeed();
+}
 // The saved settings are in and the games still loading (store.loadAll): a profile whose config names a seed starts its download now, and
 // the head start walks its trees (bootWarm). The config is read as applyConfig will make it (a legacy profile's first start too), on a copy.
 function metaEarly(meta) {
   const m = JSON.parse(JSON.stringify(meta || {}));
   LEG.migrate(m, m.ccUser);
+  if (m.ccUser || m.cfg) keepCfg(m); // (read before the games: kept even when they then fail to load)
   const url = LEG.seedUrl(m.seed);
   if (url && !S.seedCount) seedFetch(url).catch(() => {});
   bootWarm(m.rep, url);
@@ -305,6 +328,7 @@ async function loadSeed() {
   const p = seedFetch(seedUrl()); seedReq = null; // taken: its games become the app's (a later load fetches afresh)
   const seed = await p;
   S.seedCount = seed.length;
+  S.seedOpp = new Map(seed.map(g => [g.end, g.opp])); S.gamesV = (S.gamesV || 0) + 1; // (the lessons' own-game positions: oppOfEnd)
   const fresh = new Set(seedFresh(seed, S.games)); // the same game already stored under another id (a pasted one) is not added twice
   const idx = keyIndex(S.games), later = [];
   for (const g of seed) {
@@ -367,7 +391,7 @@ async function loadBackupMemory(data) {
   const all = store.importBackupMemory(data);
   S.meta = all.meta;
   for (const g of S.games.filter(x => S.imported.has(x.id))) { delete S.byId[g.id]; delete S.byRid[g.rid]; delete S.cls[g.id]; delete S.labels[g.id]; }
-  S.games = S.games.filter(x => !S.imported.has(x.id)); S.imported = new Set(); S.queue = [];
+  S.games = S.games.filter(x => !S.imported.has(x.id)); S.imported = new Set(); S.queue = []; S.gamesV = (S.gamesV || 0) + 1;
   const sp0 = splitSaved(all.games, { byId: S.byId }); S.queue = sp0.queue; // a game still being analysed waits in the queue, never in the games list
   const keys0 = keyIndex(S.games);
   for (const g of sp0.finished) {
@@ -377,7 +401,8 @@ async function loadBackupMemory(data) {
   }
   S.reviews = {}; for (const r of all.reviews) S.reviews[r.id] = r;
   { const sp = store.splitCards(all.deck); S.deck = {}; for (const d of sp.deck) S.deck[d.id] = d; S.cards = sp.cards; }
-  USER = (S.meta.ccUser || devUser()).toLowerCase();
+  USER = (S.meta.ccUser || PF.inferUser(all.games) || devUser()).toLowerCase();
+  if (!S.meta.ccUser && PF.inferUser(all.games)) { S.meta.ccUser = USER; saveMeta(); } // a backup from before usernames: its games name him
   applyConfig(); ensureCards();
   if (seedUrl() && !S.seedCount) await loadSeed();
   S.games.sort((a, b) => b.end - a.end);
@@ -387,9 +412,9 @@ async function loadBackupMemory(data) {
   repairKick(); quickKick(); // (only with ?repair; ?quick)
   window.__backupLoaded = { games: all.games.length, deck: all.deck.length, reviews: all.reviews.length, at: Date.now() }; // for the e2e tests
 }
-// Today for a profile without its config (a stranger): the first run (docs/specs/2026-12-19-new-users.md D1-D5) is not built yet, so a
-// welcome card with the username form, which imports need to pick his side of each game. The first-run lane replaces it. The rest of the
-// app works meanwhile, with the defaults (no opening trees, no seed, rapid games, no game rules).
+// Today for a fresh profile (no username, nothing saved): the first run (docs/specs/2026-12-19-new-users.md D1-D5) is not built yet, so a
+// welcome card with the username form, which imports need to pick his side of each game, and the backup file of an earlier save. The
+// first-run lane replaces it. Once the name is saved the profile has its config (the defaults) and Today is its plan.
 function vWelcome() {
   view.innerHTML = `${pageHead('Today')}<section class="card" id="welcome"><h2>Welcome to Chess trainer</h2>
       <p>It trains you on your own games.</p>
@@ -400,19 +425,22 @@ function vWelcome() {
       <label for="ccr"><b>Your rapid rating, roughly</b></label>
       <input id="ccr" inputmode="numeric" placeholder="${esc(trNow('for example 1200'))}" autocomplete="off" class="field" value="${S.meta.selfRating || ''}">
       <p class="soft">Puzzles and the engine start at your level. If you don't know, leave it empty.</p>
-      <div class="row"><button type="button" id="ccgo">Start</button></div><p class="msg bad" id="ccmsg"></p></section>`;
+      <div class="row"><button type="button" id="ccgo">Start</button></div><p class="msg bad" id="ccmsg"></p>
+      <details class="helpbox" style="margin-top:12px"><summary><b>Bring over progress from a backup file</b></summary><p>Replaces this profile's progress with the backup's.</p><div id="bkin"></div></details></section>`;
   const go1 = async () => {
     const u = $('#ccu').value.trim().toLowerCase();
-    if (!/^[a-z0-9_-]{3,25}$/.test(u)) { $('#ccmsg').textContent = 'Type your username as it shows on Chess.com.'; return; }
+    if (!/^[a-z0-9_-]{3,25}$/.test(u)) { $('#ccmsg').textContent = trNow('Type your username as it shows on Chess.com.'); return; }
     $('#ccgo').disabled = true;
     const rr = +($('#ccr').value || '').replace(/\D/g, ''); if (rr >= 300 && rr <= 3200) S.meta.selfRating = rr;
     USER = u; S.meta.ccUser = u; if (!S.loadError) saveMeta();
     try { localStorage.setItem('ccUser:' + store.currentProfile(), u); } catch (e) { /* no storage */ }
-    applyConfig(); ensureCards();
+    applyConfig(); ensureCards(); // (a stranger's name gives the defaults, a legacy one its own config)
     if (seedUrl() && !S.seedCount) await loadSeed();
-    location.hash = S.games.length && !S.meta.introDone ? '#intro-1' : '#import';
+    const h = S.games.length && !S.meta.introDone ? '#intro-1' : '#today';
+    if (location.hash === h) route(); else location.hash = h;
   };
   $('#ccgo').onclick = go1; $('#ccu').onkeydown = e => { if (e.key === 'Enter') go1(); };
+  backupPicker($('#bkin'));
 }
 async function loadSaved() {
   try {
@@ -542,7 +570,7 @@ function addGame(g, cls, { lazy = false } = {}) {
   const rid = g.id.replace(/[^A-Za-z0-9]/g, '');
   Object.defineProperty(g, 'rid', { value: rid, enumerable: false, configurable: true });
   if (cls && g.cls) delete g.cls;
-  S.games.push(g); S.byId[g.id] = g; S.byRid[rid] = g; S.cls[g.id] = cls || classifyGame(g);
+  S.games.push(g); S.gamesV = (S.gamesV || 0) + 1; S.byId[g.id] = g; S.byRid[rid] = g; S.cls[g.id] = cls || classifyGame(g);
   if (SX.SK.factsFresh(g.skf, g.skfv, g)) S.skf[g.id] = g.skf; delete g.skf; delete g.skfv; // the skill facts kept with the game (made again when its rules or labels changed)
   if (g.lab && g.labv === LABV) { S.labels[g.id] = g.lab; if (typeof g.labm === 'string') S.labm[g.id] = { c: g.labm, counts: g.lab }; if (g.qp) QK.todo.add(g.id); }
   else if (lazy) { S.labels[g.id] = { ...Object.fromEntries([...LABELS, 'blunders'].map(k => [k, 0])), opp: Object.fromEntries([...LABELS, 'blunders'].map(k => [k, 0])) }; Object.defineProperty(S.labels[g.id], 'lazy', { value: true }); }
@@ -954,7 +982,7 @@ function route(nav) {
   inSession = null; paceStop(PACE && PACE.count ? PACE.count() : 0); CAPNOTE = null;
   setNames(S.games.map(g => g.opp));
   cleanup();
-  const h = location.hash.replace('#', '') || (S.meta.introDone || !configured() ? 'today' : 'intro-1');
+  const h = location.hash.replace('#', '') || (S.meta.introDone || !configured() || !S.games.length ? 'today' : 'intro-1');
   const TAB = { analysis: 'train', bcdrill: 'train', thrdrill: 'train', swapdrill: 'train', pundrill: 'train', bforce: 'train', lessons: 'train', lesson: 'train', caroline: 'openings', spar: 'openings', tr: 'train', vision: 'train', blind: 'train', week: 'me', rush: 'train', roast: 'me', rookend: 'train', models: 'train', model: 'train', dtree: 'openings', dline: 'openings', dragon: 'openings', dragonline: 'openings', grtree: 'openings', grline: 'openings', najdorf: 'openings', najline: 'openings', trades: 'train', refute: 'train', convert: 'train', whiteline: 'openings', white: 'openings', play: 'train', endgames: 'train', eg: 'train', deck: 'train', boss: 'train', caro: 'openings', tactics: 'train', patterns: 'train', calc: 'train', trophies: 'me', fix: 'games', game: 'games', import: 'games', villains: 'me', progress: 'me', skill: 'me', settings: 'me', surprise: 'openings', scout: 'openings', prep: 'openings', warmup: 'today', intro: 'today' };
   const tab = TAB[h.split('-')[0]] || h.split('-')[0];
   if (['today', 'train', 'openings', 'games', 'me'].includes(h)) { S.lastPage = h; S.fromPlan = false; S.planCap = null; }
@@ -4839,7 +4867,7 @@ async function vModel(idx) {
 
 /* ---- practical rook endings from real games: win them or hold them ---- */
 let ROOKEND = null;
-async function loadRookEnd() { if (!ROOKEND) ROOKEND = await (await fetch('data/rookend.json')).json(); return ROOKEND; }
+async function loadRookEnd() { if (!ROOKEND) ROOKEND = await (await fetch('data/rookend.json')).json(); await seedOppReady(); return ROOKEND; }
 const ROOK_RULES = 'Rook behind passed pawns, yours and his. An active rook is worth a pawn. Cut his king off along a file or rank. Bring your king up. When defending, keep checking from far away.';
 async function vRookEnd(idArg) {
   const all = await loadRookEnd(); if (!location.hash.startsWith('#rookend')) return;
@@ -7997,7 +8025,7 @@ async function whyNotMove(fen, uci, me, bestW = null, force = false, bestUci = n
 
 /* ---- is it safe to take? ---- */
 let L2 = null;
-async function loadL2() { if (!L2) L2 = await (await fetch('data/lessons2.json')).json(); return L2; }
+async function loadL2() { if (!L2) L2 = await (await fetch('data/lessons2.json')).json(); await seedOppReady(); return L2; }
 function lessonIntro(L, ex, start, label) {
   view.innerHTML = `${topbar(L.name, { sub: L.track, close: 'lessons' })}
     <div class="boardwrap"><div class="board" id="b"></div></div>
@@ -8007,9 +8035,20 @@ function lessonIntro(L, ex, start, label) {
   $('#start').onclick = start;
 }
 // The lessons' "mine" positions (data/lessons2.json, positional.json, rookend.json) come from the owner's games (S.meta.owner): for anyone
-// else they are just real games. They ship without his opponents' names, only the game's end time: his own copy of the game names them.
+// else they are just real games. They ship without his opponents' names, only the game's end time: his own copy of the game names them,
+// from one map of end time -> opponent over his games and his seed file (a pruned game is still named), made again when the games change.
 const ownGames = () => !!S.meta.owner;
-const mineOpp = x => { const end = x.end || (x.game && x.game.end), g = end && S.games.find(y => y.end === end); return g ? g.opp : ''; };
+let OPPS = null;
+function oppOfEnd(end) {
+  if (!OPPS || OPPS.v !== (S.gamesV || 0)) { const m = new Map(S.seedOpp || []); for (const g of S.games) if (!m.has(g.end)) m.set(g.end, g.opp); OPPS = { v: S.gamesV || 0, m }; }
+  return OPPS.m.get(end) || '';
+}
+const mineOpp = x => oppOfEnd(x.end || (x.game && x.game.end));
+// the owner's seed names his games even before its games are in (its file is read once; loadSeed takes the same request)
+async function seedOppReady() {
+  if (!ownGames() || S.seedOpp || !seedUrl()) return;
+  try { const seed = await seedFetch(seedUrl()); if (!S.seedOpp) { S.seedOpp = new Map(seed.map(g => [g.end, g.opp])); S.gamesV = (S.gamesV || 0) + 1; } } catch (e) { /* named from his games alone */ }
+}
 const srcLine2 = x => x.src === 'master' ? `From <span data-notr>${esc(x.title)}</span>` : ownGames() && mineOpp(x) ? `From your game against <span data-notr>${esc(mineOpp(x))}</span>` : 'From a real game';
 /* ---- what does he want? spot the threat, then stop it ---- */
 async function vThreatLesson(L) {
@@ -8090,7 +8129,7 @@ function threatStep(L, list, i, right) {
 
 // Positional lessons: positions from your own games
 let POSITIONAL = null;
-async function loadPositional() { if (!POSITIONAL) POSITIONAL = await (await fetch('data/positional.json')).json(); return POSITIONAL; }
+async function loadPositional() { if (!POSITIONAL) POSITIONAL = await (await fetch('data/positional.json')).json(); await seedOppReady(); return POSITIONAL; }
 const CONCEPT_HINT = { openfile: 'Which file has none of your pawns on it?', break: 'Which pawn move would attack one of his pawns?', isolated: 'Which of his pawns has no pawns next to it?', chain: 'Which of his chain pawns has no pawn protecting it?', storm: 'Which pawn or piece goes towards his king?', develop: 'Which piece is still at home, or is your king still in the middle?', outpost: 'Which square can his pawns never attack?', rook7: 'Can a rook reach your 7th rank (his second)?', simplify: 'You are ahead: which trade makes the win easier?' };
 async function vGameLesson(L) {
   const all = (await loadPositional()).filter(x => x.concept === L.concept);
@@ -9333,7 +9372,7 @@ async function bootWarm(rep, url) {
   if (!USER) await decideUser();
   await ensureConvOk().catch(() => {}); // drill D's cached lines: loaded once before the first screen, so Today, the weak spots and the missed positions agree on what drill D serves
   refMig(); // once: the Find his reply items move to their owners (after drill D's lines: the owner rule asks what drill D serves)
-  if (!USER && S.loadError) { try { USER = localStorage.getItem('ccUser:' + store.currentProfile()) || ''; } catch (e) { USER = ''; } applyConfig(); if (seedUrl() && !S.seedCount) await loadSeed(); } // (training without saving: the username this device last used)
+  if (!USER && S.loadError) await offlineProfile(); // (training without saving: the profile as this device kept it)
   await langReady;
   await Promise.race([dcReady, new Promise(r => setTimeout(r, 1500))]); // the kept positions, unless the browser's storage is slow
   window.addEventListener('hashchange', () => route(true));
