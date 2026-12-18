@@ -11,14 +11,27 @@ const lsRaw = k => { try { return localStorage.getItem(k); } catch (e) { return 
 const lsSet = (k, v) => { try { localStorage.setItem(k, v); } catch (e) { /* no storage */ } };
 if (lsRaw(BOOT)) { const b = lsRaw(BOOT); lsSet(BOOT, ''); lsSet('engineCrash', b + '@' + Date.now()); if (/full/.test(b)) lsSet('engineFail:full', String(Date.now())); if (/mt/.test(b)) lsSet('engineNoMT', '1'); }
 export const crashed = () => !!lsRaw('engineCrash');
-// The build is decided once a start, from what this page can run: threaded when the page is cross-origin isolated and SharedArrayBuffer works,
-// else one thread. Only that build is ever downloaded (see kind() for the first visit).
+// What this page can run: threads when it is cross-origin isolated and SharedArrayBuffer works.
 const MT = typeof self !== 'undefined' && !!self.crossOriginIsolated && typeof SharedArrayBuffer === 'function' && (navigator.hardwareConcurrency || 1) > 1 && !lsRaw('engineNoMT');
 // a service worker controls this page: its isolation is what every later start has (the first visit has none yet)
 const SW_ON = typeof navigator !== 'undefined' && !!(navigator.serviceWorker && navigator.serviceWorker.controller);
-const FILES = MT ? { lite: 'engine/sf19-lite-mt.js', full: 'engine/sf19-full-mt.js' } : { lite: 'engine/stockfish-19-lite-single.js', full: 'engine/sf19-full.js' };
+const FILES = { lite: { mt: 'engine/sf19-lite-mt.js', single: 'engine/stockfish-19-lite-single.js' }, full: { mt: 'engine/sf19-full-mt.js', single: 'engine/sf19-full.js' } };
+// The full engine's build (100 MB) is decided once on a device and kept (engineFullBuild): the threaded one where the page is isolated, else
+// the one-thread one where isolation never comes though a service worker runs (or he chose Full himself). The first visit (no service worker
+// yet, so no isolation) would download the one-thread build that later starts replace: it runs the lite engine until the full one is
+// downloaded by a start that can keep it. A start that cannot run the kept build (threaded, but not isolated now) runs lite too: never both.
+function fullBuild() {
+  const b = lsRaw('engineFullBuild');
+  if (b === 'mt') return MT ? 'mt' : null;
+  if (b === 'single') return 'single';
+  return MT ? 'mt' : SW_ON || lsRaw('engineKind') === 'full' ? 'single' : null;
+}
+const buildOf = k => (k === 'full' ? fullBuild() || 'single' : MT ? 'mt' : 'single');
 // leave a core or two for the page; phones get fewer threads to stay cool
-export const THREADS = MT ? Math.max(1, Math.min((navigator.hardwareConcurrency || 2) - (isPhoneUA() ? 3 : 2), isPhoneUA() ? 6 : 8)) : 1;
+const MAX_THREADS = Math.max(1, Math.min(((typeof navigator !== 'undefined' && navigator.hardwareConcurrency) || 2) - (isPhoneUA() ? 3 : 2), isPhoneUA() ? 6 : 8));
+const threadsOf = k => (buildOf(k) === 'mt' ? MAX_THREADS : 1);
+// the threads of the engine this start runs
+export const threads = () => threadsOf(kind());
 function isPhoneUA() { return /Android|iPhone|iPad|Mobile/i.test((typeof navigator !== 'undefined' && navigator.userAgent) || ''); }
 const ls = { get: k => { try { return localStorage.getItem(k); } catch (e) { return null; } }, set: (k, v) => { try { localStorage.setItem(k, v); } catch (e) { /* no storage */ } } };
 
@@ -27,16 +40,13 @@ function waitFor(pred) {
   return new Promise(res => { const f = l => { if (pred(l)) { listeners = listeners.filter(x => x !== f); res(l); } }; listeners.push(f); });
 }
 export const isPhone = () => /Android|iPhone|iPad|Mobile/i.test(navigator.userAgent || '');
-// which engine this device should use: the user's choice, else full on a computer and lite on a phone. On a phone the lite engine (1.8 MB,
-// the small net) chose the full engine's (100 MB) move in 9 of 10 of his key positions at the analysis board's budget and 10 of 10 at the
-// review's deep check, each with the nodes the phone searches in the same time (tools/engine_quality.mjs, 2026-12-18).
-export function wanted() { const p = ls.get('engineKind'); return p === 'full' || p === 'lite' ? p : isPhone() ? 'lite' : 'full'; }
+// which engine this device should use: the user's choice, else full on a computer and lite on a phone with less than 6 GB
+// (tools/engine_quality.mjs measures how the two differ at the app's budgets: docs/notes/2026-12-18-perf.md)
+export function wanted() { const p = ls.get('engineKind'); return p === 'full' || p === 'lite' ? p : isPhone() && !((navigator.deviceMemory || 0) >= 6) ? 'lite' : 'full'; }
 export function choose(k) { ls.set('engineKind', k); ls.set('engineFail:full', ''); ls.set('engineNoMT', ''); ls.set('engineCrash', ''); if (kindNow && kindNow !== k) reset(new Error('Switching engine')); }
-// The first visit (no service worker yet, so no isolation): the full engine would be its one-thread build, and every later start downloads the
-// threaded one again (100 MB each). That visit uses the lite engine; the full one is downloaded once, by a start that runs its threaded build
-// (or, where isolation never comes though a service worker runs, its one-thread build).
-const firstVisit = () => !MT && !SW_ON;
-export const kind = () => kindNow || (ls.get('engineFail:full') ? 'lite' : wanted() === 'full' && firstVisit() ? 'lite' : wanted());
+export const kind = () => kindNow || (ls.get('engineFail:full') ? 'lite' : wanted() === 'full' && !fullBuild() ? 'lite' : wanted());
+// this start runs the lite engine only until the full one can be downloaded (the first visit): Settings says so
+export const fullLater = () => wanted() === 'full' && !ls.get('engineFail:full') && !fullBuild() && !MT && !SW_ON;
 export const fullFailed = () => !!ls.get('engineFail:full');
 // progress of the one-time download: a function that gets (done, total)
 let onProgress = null;
@@ -54,17 +64,19 @@ function terminate() { try { worker && worker.terminate(); } catch (e) { /* alre
 function boot(k) {
   return new Promise((resolve, reject) => {
     let up = false;
-    if (isPhoneUA()) ls.set(BOOT, k + (THREADS > 1 ? '-mt' : ''));
-    try { worker = new Worker(FILES[k]); } catch (e) { ls.set(BOOT, ''); reject(e); return; }
+    const T = threadsOf(k);
+    if (isPhoneUA()) ls.set(BOOT, k + (T > 1 ? '-mt' : ''));
+    try { worker = new Worker(FILES[k][buildOf(k)]); } catch (e) { ls.set(BOOT, ''); reject(e); return; }
     worker.onmessage = e => { const l = String(e.data); const m = /^info string download (\d+)\/(\d+)/.exec(l); if (m && onProgress) onProgress(+m[1], +m[2]); for (const f of [...listeners]) f(l); };
     // before it is up, start() handles a failure; after, a crash throws the worker away
     worker.onerror = e => { if (e.preventDefault) e.preventDefault(); const err = new Error(e.message || 'engine error'); ls.set(BOOT, ''); if (up) reset(err); else reject(err); };
     // the full engine may have to download first: give it time
     const t = setTimeout(() => { ls.set(BOOT, ''); reject(new Error('Engine did not start')); }, k === 'full' ? 240000 : 20000);
     waitFor(l => l === 'uciok').then(async () => {
-      if (THREADS > 1) send('setoption name Threads value ' + THREADS);
-      send('setoption name Hash value ' + (k === 'full' ? (THREADS > 1 ? (isPhoneUA() ? 128 : 256) : 64) : 32));
+      if (T > 1) send('setoption name Threads value ' + T);
+      send('setoption name Hash value ' + (k === 'full' ? (T > 1 ? (isPhoneUA() ? 128 : 256) : 64) : 32));
       const r = waitFor(l => l === 'readyok'); send('isready'); await r;
+      if (k === 'full' && !lsRaw('engineFullBuild')) ls.set('engineFullBuild', buildOf(k)); // kept: this device's one full build
       clearTimeout(t); up = true; kindNow = k; ls.set(BOOT, ''); resolve();
     });
     send('uci');
@@ -91,13 +103,13 @@ export function start() {
 
 // how fast this engine is on this device (nodes per second), measured once and kept
 const CAL_FEN = 'r2q1rk1/1b1nbppp/p2ppn2/1p6/3NPP2/2N1B3/PPPQB1PP/R4RK1 w - - 0 12';
-const spKey = k => 'enps2:' + k + (THREADS > 1 ? '-t' + THREADS : '');
+const spKey = k => 'enps2:' + k + (threadsOf(k) > 1 ? '-t' + threadsOf(k) : '');
 export const speed = (k = kind()) => +(ls.get(spKey(k)) || 0) || null;
 async function calibrate() {
   const k = kindNow; if (!k || speed(k)) return;
   const t0 = performance.now();
   const done = waitFor(l => l.startsWith('bestmove'));
-  const N = THREADS > 1 ? 800000 : 150000;
+  const N = threadsOf(k) > 1 ? 800000 : 150000;
   send('setoption name MultiPV value 1'); send('position fen ' + CAL_FEN); send('go nodes ' + N);
   await done;
   const nps = Math.round(N / Math.max(0.05, (performance.now() - t0) / 1000));
@@ -115,7 +127,7 @@ export function budget(job) {
   if (job === 'recheck') return clamp(nps * (isPhone() ? 1.5 : 2.5), 400000, 8000000);
   return clamp(nps * 0.3, 60000, 500000);
 }
-export const label = () => (kind() === 'full' ? 'Stockfish 19 (full)' : 'Stockfish 19 lite') + (THREADS > 1 ? `, ${THREADS} cores` : '');
+export const label = () => (kind() === 'full' ? 'Stockfish 19 (full)' : 'Stockfish 19 lite') + (threads() > 1 ? `, ${threads()} cores` : '');
 
 // Lines come back in White's point of view, like the stored analysis.
 // Priority: a screen's search runs before any queued background search (`bg: true`); a background search that is running when a screen
@@ -134,20 +146,28 @@ export function cancelOwner(owner) {
 // hold() keeps background searches out of the engine (a coach game, a timed drill); every hold() needs a release()
 export function hold() { held++; stopBg(); }
 // Background searches never start the engine at startup: they wait for allowBackground() (the app: once the first screen is up and the page
-// is idle), and a full engine whose files are not in the browser's cache waits for a screen to start it (its 100 MB is downloaded only when
-// a screen needs the engine). Once the engine is up, or starting, background searches go as before.
+// is idle); then a full engine whose files are not in the browser's cache is downloaded for them only on a computer not saving data
+// (mayFetchFull); a phone waits for a screen to start it (its 100 MB comes only when a screen needs the engine). Once the engine is up, or
+// starting, background searches go as before.
 let bgAllowed = false, fullHere = null;
 const fullCached = () => fullHere || (fullHere = (async () => {
-  try { const c = await caches.open(MT ? 'sf19-full-mt-v1' : 'sf19-full-v1'); return !!(await c.match(new URL(`engine/sf19-full${MT ? '-mt' : ''}-3.wasm`, location.href).href)); } catch (e) { return false; }
+  const mt = buildOf('full') === 'mt';
+  try { const c = await caches.open(mt ? 'sf19-full-mt-v1' : 'sf19-full-v1'); return !!(await c.match(new URL(`engine/sf19-full${mt ? '-mt' : ''}-3.wasm`, location.href).href)); } catch (e) { return false; }
 })());
 let bgReady = false, started = false; // started: the engine was started in this page (a restart after a crash keeps background work going)
 const bgWaiters = [];
 async function checkBg() {
   if (bgReady || !bgAllowed) return;
-  if (kind() === 'full' && !(await fullCached())) return;
+  if (kind() === 'full' && !(await fullCached()) && !mayFetchFull()) return;
   bgReady = true; for (const f of bgWaiters.splice(0)) f(); kick();
 }
 export function allowBackground() { bgAllowed = true; checkBg(); }
+// a computer that is not saving data may download the full engine for background work (a phone, or a connection on mobile data or with
+// Save-Data, waits for a screen)
+function mayFetchFull() {
+  const c = typeof navigator !== 'undefined' && navigator.connection;
+  return !isPhone() && !(c && (c.saveData || c.type === 'cellular'));
+}
 // -> a promise that is done when background work may start the engine (or it is up)
 export const backgroundReady = () => (bgReady || started ? Promise.resolve() : new Promise(r => bgWaiters.push(r)));
 // the engine for background work: started once allowed (above)
@@ -223,7 +243,7 @@ async function run(job) {
 // what this device can do, for the settings screen and for checking from a distance
 export function deviceInfo() {
   return { phone: isPhone(), cores: navigator.hardwareConcurrency || null, mem: navigator.deviceMemory || null, isolated: !!self.crossOriginIsolated,
-    kind: kind(), threads: THREADS, fullFailed: fullFailed(), npsLite: speed('lite'), npsFull: speed('full') };
+    kind: kind(), threads: threads(), fullFailed: fullFailed(), npsLite: speed('lite'), npsFull: speed('full') };
 }
 
 /* ---------- the quick search of the labels (js/review.js QUICK_DEPTH, "a glance"): an engine of its own ---------- */

@@ -178,3 +178,23 @@ test('js/version.js V is sw.js V (the derived cache\'s key names the code a page
   const sw = readFileSync(new URL('../sw.js', import.meta.url), 'utf8'), { V } = await import('../js/version.js');
   assert.equal(V, /const V = '([^']+)'/.exec(sw)[1]);
 });
+
+// js/engine.js: which build a start runs (each case a fresh import of the module under its own page state)
+async function engineIn({ isolated = false, sw = false, phone = false, mem = 8, store = {} }) {
+  const m = new Map(Object.entries(store)), keep = { self: globalThis.self, nav: Object.getOwnPropertyDescriptor(globalThis, 'navigator'), ls: globalThis.localStorage };
+  globalThis.self = { crossOriginIsolated: isolated };
+  Object.defineProperty(globalThis, 'navigator', { configurable: true, value: { userAgent: phone ? 'Mozilla/5.0 (Linux; Android 14) Mobile' : 'Mozilla/5.0 (Macintosh)', hardwareConcurrency: 10, deviceMemory: mem, serviceWorker: sw ? { controller: {} } : { controller: null } } });
+  globalThis.localStorage = { getItem: k => m.get(k) ?? null, setItem: (k, v) => m.set(k, String(v)) };
+  try { const E = await import('../js/engine.js?case=' + Math.random()); return { kind: E.kind(), threads: E.threads(), later: E.fullLater() }; }
+  finally { globalThis.self = keep.self; if (keep.nav) Object.defineProperty(globalThis, 'navigator', keep.nav); globalThis.localStorage = keep.ls; }
+}
+test('engine build: decided once, never both full builds; lite on phones under 6 GB; the first visit runs lite until the full one can stay', async () => {
+  assert.deepEqual(await engineIn({}), { kind: 'lite', threads: 1, later: true }, 'a computer\'s first visit (no service worker): lite, the full engine later');
+  assert.deepEqual(await engineIn({ store: { engineKind: 'full' } }), { kind: 'full', threads: 1, later: false }, 'his own choice of Full is honoured');
+  assert.deepEqual(await engineIn({ isolated: true, sw: true }), { kind: 'full', threads: 8, later: false }, 'isolated: the threaded full engine');
+  assert.deepEqual(await engineIn({ sw: true }), { kind: 'full', threads: 1, later: false }, 'a service worker but no isolation: the one-thread full engine');
+  assert.deepEqual(await engineIn({ isolated: true, sw: true, store: { engineFullBuild: 'single' } }), { kind: 'full', threads: 1, later: false }, 'the kept one-thread build stays');
+  assert.equal((await engineIn({ sw: true, store: { engineFullBuild: 'mt' } })).kind, 'lite', 'the kept threaded build cannot run here: lite, not a second download');
+  assert.equal((await engineIn({ phone: true, mem: 4, isolated: true, sw: true })).kind, 'lite', 'a phone under 6 GB: lite');
+  assert.deepEqual(await engineIn({ phone: true, mem: 8, isolated: true, sw: true }), { kind: 'full', threads: 6, later: false }, 'a phone with 8 GB: full, as before');
+});

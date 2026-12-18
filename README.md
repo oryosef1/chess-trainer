@@ -199,6 +199,10 @@ guarded by `tests/perf.test.mjs` ("lib/chess.js patch: verbose moves, move() and
 his games' positions and the memo caches are kept across starts in IndexedDB (`js/dcache.js`, keyed by the text of the code that makes them,
 so a code change starts it empty), and while the first start waits on the network the trees are walked and the seed's moments worked out
 (`bootWarm`). A memoised function gets an `id` (kept by dcache) only when its module is in `CODE` of `js/dcache.js`; the cache's key starts
-with `js/version.js` V, which a release bumps with `sw.js` V (the test checks they agree). The engine: lite on phones, the full engine on
-computers, one build a start (threaded when isolated), downloaded only when a screen needs it (`engine.allowBackground`, `startBackground`;
-`tools/engine_quality.mjs` compares the two builds at the phone's budgets).
+with `js/version.js` V, which a release bumps with `sw.js` V (the test checks they agree). The engine (`js/engine.js`): the full engine
+on computers and on phones with 6 GB or more, lite on smaller phones (or as chosen in Settings); the full engine's build is decided once per
+device (`engineFullBuild`: threaded where the page is isolated) and never downloaded twice; the first visit (no service worker, so no
+isolation) runs lite until the full one is cached. Nothing downloads at startup: background work waits for `engine.allowBackground()` (the
+first screen up and the page idle); on a returning computer whose full engine is not cached yet it may download it then, unless the
+connection is cellular or saving data, while a phone's background analysis waits for the first screen that needs the engine (the analysis
+board, a review, a game). `tools/engine_quality.mjs` measures the two builds at the app's budgets (docs/notes/2026-12-18-perf.md).
