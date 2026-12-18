@@ -53,6 +53,21 @@ On the screens where he learns or practises moves (a tree line's guided and from
 
 Flip board: the top bar's Flip (F on a computer) on every screen with a board turns it (`Board.flip()`: cm-chessboard's `setOrientation`, never during a drag; a half-made tap move is dropped, input comes back). `FLIPPED` lasts while the screen is open, and a new board of the same drill session comes turned too (`flipHook` in `js/board.js`); `route` turns it back. The analysis board turns itself (`#aflip`, `noFlip` boards; a set-up position turns it back); what a screen paints over its board by square registers in `ONFLIP` (the review's badges).
 
+## The review's Retry
+
+Retry (and "Fix my mistakes", which reuses it) grades the move he tries against the best one with both values from one search, so both are at the same depth (`js/retry.js` `gradeMove`, `tests/retry.test.mjs`): the stored lines when they hold his move and reach the depth floor, else one search of his move and the best one together (`engine.search(fen, { depth, movetime, multipv: 2, only: [best, uci] })`, UCI `searchmoves`), again to the floor if it stopped shallower; a stored value counts only at the floor or deeper. Right within 5 win % of the best (the rule of `goodMoves`). A search that fails, comes back empty, stays below the floor, or has not answered 3 s (full) / 4 s (lite) after his tap says "Couldn't check that move. Try again.", never "Not this one". The review's deep check, stopped by a Retry's search, goes on where it stopped (`engine.search(..., { resume: true })`; only the review's check asks for it, other background searches start over). Wrong: his move stays on the board with his opponent's best reply as an arrow and one sentence why (`whyNotText`), then Try again (Enter) or Show me; right: "Yes, that works", the engine's move as "Also good", Next mistake (N). Off his mistakes the button reads "Retry a mistake" and opens the nearest one. `e2e/retry.mjs` tests it.
+
+The depth (`engine.retryDepth()`): full engine depth 16, floor 14; lite depth 14, floor 12; at most 1.5 s. Measured by `tools/retry_depth.mjs` (24 positions of his own mistakes from his backup, a two-move search, one thread, fresh hash, in Chromium, 2026-12-18), median / 90th percentile ms to finish a depth:
+
+| depth | full (1 thread) | lite (1 thread) |
+|---|---|---|
+| 12 | 73 / 137 | 38 / 89 |
+| 14 | 160 / 584 | 103 / 212 |
+| 16 | 515 / 1339 | 349 / 737 |
+| 18 | 1286 / 3167 | 823 / 2039 |
+
+Depth 16 fits 1.5 s at the 90th percentile on both; 18 does not. His phone (full, 6 threads, 1.1 M nodes/s) is faster than these single threads. `tests/fixtures/retry-reject.json`: two moves of his the lite engine must grade wrong at its depth, one that hangs a piece (game phr8le7, a4?) and one that loses the exchange only at the 6th ply (game p19bv8s0, ...Nf6?).
+
 ## Checking lines
 
 Needs Stockfish (`brew install stockfish`) and python-chess (`python3 -m venv ~/chess-trainer-tools/.venv && ~/chess-trainer-tools/.venv/bin/pip install chess`).

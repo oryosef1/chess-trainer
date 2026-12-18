@@ -34,6 +34,7 @@ import { spar } from './spar.mjs';
 import { prep } from './prep.mjs';
 import { keys } from './keys.mjs';
 import { analyzehere } from './analyzehere.mjs';
+import { retry } from './retry.mjs';
 import { threats } from './threats.mjs';
 import { fairplay } from './fairplay.mjs';
 import { artwire } from './artwire.mjs';
@@ -44,7 +45,7 @@ import { deor } from './deor.mjs';
 const s = await serve(); const browser = await chromium.launch();
 const results = [];
 const only = process.env.CT_E2E ? process.env.CT_E2E.split(',') : null; // CT_E2E=calc,plan,smoke runs just those files
-for (const [name, fn] of [['smoke', smoke], ['fixa', fixa], ['cards', cards], ['fixb', fixb], ['plan', plan], ['calc', calc], ['swap', swap], ['conv', conv], ['sync', sync], ['fairplay', fairplay], ['review', review], ['roast', roast], ['analysis', analysis], ['gfix', gfix], ['flicker', flicker], ['threats', threats], ['skins', skins], ['keys', keys], ['spar', spar], ['prep', prep], ['analyzehere', analyzehere], ['pvfix', pvfix], ['art', art], ['artwire', artwire], ['marks', marks], ['opening', opening], ['motion', motion], ['fixlearn', fixlearn], ['flow', flow], ['layout', layout], ['desktop', desktop], ['truth', truth], ['skills', skills], ['looks', looks], ['rank', rank], ['layout4', layout4], ['stranger', stranger], ['deor', deor]]) {
+for (const [name, fn] of [['smoke', smoke], ['fixa', fixa], ['cards', cards], ['fixb', fixb], ['plan', plan], ['calc', calc], ['swap', swap], ['conv', conv], ['sync', sync], ['fairplay', fairplay], ['review', review], ['roast', roast], ['analysis', analysis], ['gfix', gfix], ['flicker', flicker], ['threats', threats], ['skins', skins], ['keys', keys], ['spar', spar], ['prep', prep], ['analyzehere', analyzehere], ['retry', retry], ['pvfix', pvfix], ['art', art], ['artwire', artwire], ['marks', marks], ['opening', opening], ['motion', motion], ['fixlearn', fixlearn], ['flow', flow], ['layout', layout], ['desktop', desktop], ['truth', truth], ['skills', skills], ['looks', looks], ['rank', rank], ['layout4', layout4], ['stranger', stranger], ['deor', deor]]) {
   if (only && !only.includes(name)) continue;
   if (name === 'layout4' && !only) continue; // the same sweep as layout, four times: asked for by name
   console.log(`\n== ${name} ==`);

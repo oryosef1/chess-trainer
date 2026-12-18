@@ -71,6 +71,9 @@ const finishDay = page => page.evaluate(() => {
   for (const b of (__ct.lastPlan || { blocks: [] }).blocks) dl.blockSecs[b.id] = 6 * 3600;
   for (const id of ['openings', 'calc', 'tactics', 'games', 'lesson', 'endgames', 'play']) dl.blockSecs[id] = 6 * 3600;
   __ct.S.meta.rules = true;
+  if (__ct.S.meta.focus) __ct.S.meta.focus.keys = []; // no must-dos left this week: the rated games wait for them (js/plan.js ratedGate 'must')
+  if (__ct.S.games[0]) __ct.S.games[0].end = Math.floor(Date.now() / 1000) - 7200; // the hour's break after a loss has passed (js/app.js breakUntil)
+  for (const g of __ct.S.games) { const r = __ct.S.reviews[g.id] ||= {}; r.done = true; } // the rated-games step waits for the last game's review (js/plan.js ratedGate)
 });
 
 export async function artwire({ url, browser }) {

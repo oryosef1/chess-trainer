@@ -54,7 +54,9 @@ export function onDownload(f) { onProgress = f; }
 
 // If the worker dies or stops answering (it can, on a phone short of memory), throw it away
 // so the next search starts a fresh one instead of waiting forever.
-let current = null;
+let current = null, specNow = null;
+// the engine that runs: its file, hash (MB) and threads, for checking from a distance (e2e/retry.mjs runs the same one beside it)
+export const spec = () => specNow;
 function reset(err) {
   try { worker && worker.terminate(); } catch (e) { /* already gone */ }
   worker = null; ready = null; listeners = []; kindNow = null;
@@ -67,6 +69,7 @@ function boot(k) {
     const T = threadsOf(k);
     if (isPhoneUA()) ls.set(BOOT, k + (T > 1 ? '-mt' : ''));
     try { worker = new Worker(FILES[k][buildOf(k)]); } catch (e) { ls.set(BOOT, ''); reject(e); return; }
+    specNow = { file: FILES[k][buildOf(k)], hash: k === 'full' ? (T > 1 ? (isPhoneUA() ? 128 : 256) : 64) : 32, threads: T };
     worker.onmessage = e => { const l = String(e.data); const m = /^info string download (\d+)\/(\d+)/.exec(l); if (m && onProgress) onProgress(+m[1], +m[2]); for (const f of [...listeners]) f(l); };
     // before it is up, start() handles a failure; after, a crash throws the worker away
     worker.onerror = e => { if (e.preventDefault) e.preventDefault(); const err = new Error(e.message || 'engine error'); ls.set(BOOT, ''); if (up) reset(err); else reject(err); };
@@ -74,7 +77,7 @@ function boot(k) {
     const t = setTimeout(() => { ls.set(BOOT, ''); reject(new Error('Engine did not start')); }, k === 'full' ? 240000 : 20000);
     waitFor(l => l === 'uciok').then(async () => {
       if (T > 1) send('setoption name Threads value ' + T);
-      send('setoption name Hash value ' + (k === 'full' ? (T > 1 ? (isPhoneUA() ? 128 : 256) : 64) : 32));
+      send('setoption name Hash value ' + specNow.hash);
       const r = waitFor(l => l === 'readyok'); send('isready'); await r;
       if (k === 'full' && !lsRaw('engineFullBuild')) ls.set('engineFullBuild', buildOf(k)); // kept: this device's one full build
       clearTimeout(t); up = true; kindNow = k; ls.set(BOOT, ''); resolve();
@@ -127,6 +130,13 @@ export function budget(job) {
   if (job === 'recheck') return clamp(nps * (isPhone() ? 1.5 : 2.5), 400000, 8000000);
   return clamp(nps * 0.3, 60000, 500000);
 }
+// The review's Retry: his move and the best one in one search (multipv 2, searchmoves), to this depth within movetime ms, and again to
+// `floor` if that came back shallower. Measured with tools/retry_depth.mjs on 24 positions of his own mistakes (Or's backup), one thread,
+// fresh hash, on a loaded Mac (2026-12-18): the full engine finishes depth 14 in 160 ms median / 584 ms p90, depth 16 in 515 / 1339 ms;
+// the lite engine depth 12 in 38 / 89 ms, depth 14 in 103 / 212 ms, depth 16 in 349 / 737 ms. So: full 16 (floor 14), lite 14 (floor 12),
+// within 1.5 s; his phone (full, 6 threads, 1.1M nodes/s) is faster than that one thread, and a slow phone on lite still gets 12.
+// total: every search of one grading ends this long after his tap (3 s full, 4 s lite: a slow phone's lite engine); past it, "couldn't check".
+export const retryDepth = () => (kind() === 'full' ? { depth: 16, floor: 14, movetime: 1500, total: 3000 } : { depth: 14, floor: 12, movetime: 1500, total: 4000 });
 export const label = () => (kind() === 'full' ? 'Stockfish 19 (full)' : 'Stockfish 19 lite') + (threads() > 1 ? `, ${threads()} cores` : '');
 
 // Lines come back in White's point of view, like the stored analysis.
@@ -174,7 +184,14 @@ export const backgroundReady = () => (bgReady || started ? Promise.resolve() : n
 export async function startBackground() { await backgroundReady(); return start(); }
 export function release() { held = Math.max(0, held - 1); kick(); }
 export const holds = () => held;
-export const waiting = () => ({ screen: fgQ.length, background: bgQ.length, running: running ? (running.bg ? 'background' : 'screen') : null });
+// For checking from a distance: resumes counts the background searches that went on after a stop (it only grows); resumed: the last of
+// them once answered ({ fen, nodes, multipv, runs, first: the nodes of its first run, spent: of all its runs, depth }); progress: the running
+// search's nodes so far (at: by its last info line; est: that and its speed since).
+let resumes = 0;
+const resumed = [];
+export const waiting = () => ({ screen: fgQ.length, background: bgQ.length, running: running ? (running.bg ? 'background' : 'screen') : null,
+  progress: running ? { bg: running.bg, fen: running.fen, nodes: running.nodes, resume: running.resume, at: running.spent + (running.at || 0),
+    est: Math.round(running.spent + (running.at || 0) + (running.nps || 0) * (Date.now() - (running.atT || Date.now())) / 1000) } : null, resumes, resumed: resumed.slice() });
 function stopBg() { if (running && running.bg && !running.preempt) { running.preempt = true; if (running.sent) { try { send('stop'); } catch (e) { /* gone */ } } } }
 function kick() {
   if (running) return;
@@ -187,25 +204,43 @@ function kick() {
 // and every line is made long enough to read (js/pv.js lineOk: 6+ plies, or it ends the game): a line still short is extended from
 // where it ends by a one-line search (budget 'quick', at most the search's own nodes). Both are queued ahead of the others; when one of
 // them fails, the search answers with what it had.
-export function search(fen, { nodes = 60000, multipv = 1, keep = false, bg = false, full = false, front = false, owner = null } = {}) {
+// only: [uci, ...] searches those moves alone (UCI searchmoves); depth (with movetime, its cap in ms) searches to that depth instead of a node
+// count: the review's Retry grades his move and the best one in one search, both to the same depth.
+// resume (a background search): stopped for a screen's search, it goes on later with the nodes it has left instead of starting again
+// (requeue); the review's deep check asks for it, so a Retry never sends it back to the start. Without it a stopped search starts over.
+export function search(fen, { nodes = 60000, multipv = 1, keep = false, bg = false, full = false, front = false, owner = null, only = null, depth = 0, movetime = 0, resume = false } = {}) {
   if (typeof fen !== 'string' || fen.split(' ').length < 4) return Promise.reject(new Error('No position to analyse'));
   const p = new Promise((resolve, reject) => {
-    const q = bg ? bgQ : fgQ, job = { fen, nodes, multipv, keep, bg, gen, resolve, reject, preempt: false, sent: false, owner, drop: false };
+    const q = bg ? bgQ : fgQ, job = { fen, nodes, multipv, keep, bg, gen, resolve, reject, preempt: false, sent: false, owner, drop: false, only: Array.isArray(only) && only.length ? only : null, depth, movetime, resume: !!(bg && resume), done: 0, spent: 0, runs: 0, prev: null };
     if (front) q.unshift(job); else q.push(job);
     if (!bg) stopBg();
     kick();
   });
   if (!full) return p;
   const ext = Math.min(nodes, budget('quick'));
-  const again = () => search(fen, { nodes, multipv, keep, bg, front: true });
-  const more = f => search(f, { nodes: ext, multipv: 1, keep, bg, front: true }).then(r => r.l[0] || null);
+  const again = () => search(fen, { nodes, multipv, keep, bg, front: true, resume });
+  const more = f => search(f, { nodes: ext, multipv: 1, keep, bg, front: true, resume }).then(r => r.l[0] || null);
   return p.then(async r0 => {
     if (!r0.l.length) return r0;
     const r = await exactFirst(r0, again);
     try { return { ...r, l: await fillLines(fen, r.l, more) }; } catch (e) { return r; }
   });
 }
-const requeue = job => { job.preempt = false; job.sent = false; bgQ.unshift(job); };
+// A background search stopped for a screen (or a hold) goes back to the front of its queue. With `resume` it goes on later: the nodes it
+// searched count (the engine's hash keeps their work, so the rest goes on from about where it stopped; 90 % of them, the rest paying for
+// the shallow iterations searched again) and its deepest lines so far are kept (deeper()), so a Retry never sends the review's deep check
+// back to the start (2026-12-18, the Retry review). Without it, its half answer is thrown away and it starts over.
+const requeue = (job, infos = null, nodesDone = 0) => {
+  job.preempt = false; job.sent = false;
+  if (!job.spent) job.first = nodesDone;
+  job.spent += nodesDone;
+  if (job.resume && infos && infos.length) { job.prev = deeper(job.prev, infos); job.done = Math.min(job.nodes * 0.8, job.done + nodesDone * 0.9); }
+  bgQ.unshift(job);
+};
+// the depth of a run's info lines: its last exact first line
+export const infoDepth = xs => { let m = -1; for (const s of xs || []) { const mm = / depth (\d+) /.exec(s); if (mm && !/ (lower|upper)bound /.test(s) && !/ multipv [2-9]/.test(s)) m = Math.max(m, +mm[1]); } return m; };
+// the deeper of two runs' info lines
+export function deeper(a, b) { return !a || !a.length ? b : !b || !b.length ? a : infoDepth(b) >= infoDepth(a) ? b : a; }
 async function run(job) {
   const { fen, nodes, multipv } = job;
   try {
@@ -216,15 +251,18 @@ async function run(job) {
     if (job.preempt) return requeue(job);
     if (job.drop) return job.resolve({ b: null, l: [] });
     const infos = []; // every info line with a PV, in order: pickLines chooses (a bound line's short PV is not kept)
-    const f = l => { if (l.startsWith('info') && l.includes(' pv ') && l.includes(' score ')) infos.push(l); };
+    const f = l => { if (l.startsWith('info') && l.includes(' pv ') && l.includes(' score ')) { infos.push(l); const m = / nodes (\d+) /.exec(l), v = / nps (\d+) /.exec(l); if (m) { job.at = +m[1]; job.nps = v ? +v[1] : 0; job.atT = Date.now(); } } };
     listeners.push(f);
     const done = waitFor(l => l.startsWith('bestmove'));
     send('setoption name MultiPV value ' + multipv);
-    send('position fen ' + fen); send('go nodes ' + nodes);
+    const left = Math.max(Math.round(nodes * 0.2), Math.round(nodes - job.done)); // (a resumed background search: what it has not searched yet)
+    if (job.done > 0) resumes++;
+    job.runs++; job.at = 0; job.nps = 0; job.atT = Date.now();
+    send('position fen ' + fen); send((job.depth ? 'go depth ' + job.depth + (job.movetime ? ' movetime ' + job.movetime : '') : 'go nodes ' + left) + (job.only ? ' searchmoves ' + job.only.join(' ') : ''));
     job.sent = true;
     if (job.preempt || job.drop) send('stop');
     // a node-limited search takes seconds; long past its expected time, ask it to stop, then give up on the worker
-    const limit = Math.max(40000, nodes / ((speed() || 100000) / 1000) * 4);
+    const limit = job.depth ? Math.max(40000, (job.movetime || 10000) * 3) : Math.max(40000, left / ((speed() || 100000) / 1000) * 4);
     let bm;
     try {
       bm = await new Promise((resolve, reject) => {
@@ -235,9 +273,11 @@ async function run(job) {
         done.then(l => { clearTimeout(t1); clearTimeout(t2); current = null; resolve(l); });
       });
     } finally { listeners = listeners.filter(x => x !== f); }
-    if (job.preempt) return requeue(job); // stopped for a screen (or a hold): its half answer is thrown away
+    if (job.preempt) { const nm = / nodes (\d+) /.exec(infos[infos.length - 1] || ''); return requeue(job, infos, nm ? +nm[1] : 0); } // stopped for a screen (or a hold): it goes on later
     if (job.drop) return job.resolve({ b: null, l: [] }); // its owner is gone (cancelOwner)
-    job.resolve({ b: bm.split(' ')[1], l: pickLines(infos, fen, multipv) });
+    const use = job.prev ? deeper(job.prev, infos) : infos; // (a resumed search: the deeper of its runs)
+    if (job.runs > 1 && job.resume) { resumed.push({ fen, nodes, multipv, runs: job.runs, first: job.first, spent: job.spent + (job.at || 0), depth: infoDepth(use) }); if (resumed.length > 10) resumed.shift(); }
+    job.resolve({ b: use === infos ? bm.split(' ')[1] : (pickLines(use, fen, 1)[0] || {}).pv?.[0] || bm.split(' ')[1], l: pickLines(use, fen, multipv) });
   } catch (e) { job.reject(e); }
 }
 // what this device can do, for the settings screen and for checking from a distance
