@@ -663,7 +663,16 @@ html.rtl .opn bdi{unicode-bidi:isolate}
 body.session .fptoast{bottom:calc(var(--bar-h) + 10px)}
 .fptoast .fpl{flex:1;min-width:0}.fptoast p{margin:0}.fptoast p+p{margin-top:6px}
 .fptoast .fpx{min-height:36px;width:36px;padding:0;background:transparent;color:var(--ink);flex:none}
-.fplist{margin:0 0 16px}.fpline .fpbadge{margin:0 0 4px}
+.fprow{display:flex;align-items:center;margin:0 0 10px;min-height:40px;background:color-mix(in srgb,var(--bad) 10%,var(--surface));border-radius:var(--r);border-inline-start:4px solid var(--bad)}
+.fprow button{all:unset;box-sizing:border-box;cursor:pointer;min-height:40px;display:flex;align-items:center;font-size:calc(14px*var(--desk-scale,1));line-height:1.25;color:var(--ink)}
+.fprow button:focus-visible{outline:2px solid var(--brand);outline-offset:-2px}
+.fprow .fpopen{flex:1;min-width:0;gap:8px;padding:4px 4px 4px 10px;padding-inline:10px 4px}
+.fprow .fpflag{color:var(--bad);font-weight:700}.fprow .fptxt{flex:1;min-width:0;font-weight:600}
+.fprow .fpchev{width:7px;height:7px;border-right:2px solid var(--soft);border-bottom:2px solid var(--soft);transform:rotate(-45deg);flex:none;transition:transform .15s}
+.fprow .fpopen[aria-expanded="true"] .fpchev{transform:rotate(45deg)}
+html.rtl .fprow .fpchev{transform:rotate(135deg)}html.rtl .fprow .fpopen[aria-expanded="true"] .fpchev{transform:rotate(45deg)}
+.fprow .fpdis{width:44px;justify-content:center;font-size:calc(20px*var(--desk-scale,1));color:var(--soft)}
+.fpdet{margin:-4px 0 12px}.fpdet[hidden]{display:none}.fpdet .note{margin:0;padding:10px 14px 4px}
 
 /* prep for an opponent (docs/specs/2026-12-18-prep.md) */
 .prep-top{display:flex;justify-content:space-between;gap:10px;align-items:center}

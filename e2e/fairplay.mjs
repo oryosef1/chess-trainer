@@ -5,7 +5,8 @@
 // the abuse closure only gets a neutral note, the Settings switch counts the game again; requests come one at a time with the gap and no
 // User-Agent of the app's own. Then (computer, English) offline fails silently and resumes, a 429 or server error backs off and goes on by
 // itself, and Bini's profile asks his own opponents.
-// Shots: fairplay-list-phone[-he], fairplay-review-phone[-he], fairplay-toast-*, fairplay-today-* (and -computer).
+// Today: one compact row (details on a tap, x dismisses it, back for a new closure, gone after two days), the Next card above the fold at 412x915.
+// Shots: fairplay-list-phone[-he], fairplay-review-phone[-he], fairplay-toast-*, fp-today-* (phone-en, phone-he, computer ...).
 //   node e2e/fairplay.mjs      (CT_ONLY=phone-en,computer-he picks variants; CT_E2E=fairplay for npm run e2e)
 import { chromium } from 'playwright';
 import { readFileSync, writeFileSync, mkdtempSync } from 'node:fs';
@@ -108,12 +109,6 @@ export async function fairplay({ url, browser }) {
       await shot(page, `fairplay-list-${sfx}`);
       const seen = await page.evaluate(c => (__ct.S.meta.fpSeen || {})[c], CHEAT_G.id);
       check(!!seen, tag('the game is marked as told'));
-      /* Today: the line; the toast does not come again */
-      await go(page, 'today', 1200);
-      const line = await page.evaluate(r => { const a = document.querySelector('.fpline'); return a ? { href: a.getAttribute('href'), text: a.innerText } : null; }, ids.c);
-      check(line && line.href === `#game-${ids.c}` && (he ? /נחסם על רמאות/.test(line.text) : /Opponent closed for cheating/.test(line.text) && /no longer counts/.test(line.text)), tag('Today has the line: ' + JSON.stringify(line)));
-      await heCheck('Today'); await scroll('Today');
-      await shot(page, `fairplay-today-${sfx}`);
       for (const h of ['games', 'me', 'today']) await go(page, h, 700);
       await page.evaluate(() => window.__ct.fpNotice());
       check(await page.evaluate(() => window.__ct.fpToasts) === 1 && !(await page.$('#fptoast')), tag('the toast came once: ' + await page.evaluate(() => window.__ct.fpToasts)));
@@ -157,6 +152,53 @@ export async function fairplay({ url, browser }) {
       check(new Set(rq.map(r => r.name)).size === rq.length, tag('no account asked twice in a pass'));
       check(rq.every(r => r.ua === ua && !/chess-trainer/.test(r.ua)), tag('the browser sends its own User-Agent, nothing made up: ' + (rq[0] && rq[0].ua)));
       check(calls.length >= rq.length && calls.every(c => !c.headers), tag('the app sets no header of its own on these requests: ' + [...new Set(calls.map(c => c.headers))].join(' ')));
+      /* Today: ONE compact row (not a card per opponent), above the fold; the Next card stays the first big card */
+      if (phone) await page.setViewportSize({ width: 412, height: 915 });
+      await go(page, 'today', 1200);
+      const rowOf = () => page.evaluate(() => { const r = document.querySelector('#fprow'), n = document.querySelector('.hero.next'), d = document.querySelector('#fpdet');
+        const rr = r && r.getBoundingClientRect(), nr = n && n.getBoundingClientRect();
+        return { rows: document.querySelectorAll('#fprow').length, old: document.querySelectorAll('.fpline').length, text: r ? r.innerText.trim() : '', h: rr ? Math.round(rr.height) : 0, nextTop: nr ? Math.round(nr.top) : -1, vh: innerHeight,
+          open: !!d && !d.hidden, det: d && !d.hidden ? d.innerText : '', links: d ? [...d.querySelectorAll('a')].map(a => a.getAttribute('href')) : [], voidRes: d ? d.querySelectorAll('.res.void').length : 0, big: !!document.querySelector('.fplist') }; });
+      const r1 = await rowOf();
+      check(r1.rows === 1 && !r1.old && !r1.big && (he ? /נחסם על רמאות/.test(r1.text) : /^⚑\s*Opponent closed for cheating on \w{3} \d{1,2}$/.test(r1.text.replace(/\s+/g, ' ').replace(/×$/, '').trim())), tag('Today has one grouped row naming the date (one opponent): ' + JSON.stringify(r1.text)));
+      check(r1.h > 0 && r1.h <= 48, tag('the row is about one line tall: ' + r1.h + ' px'));
+      check(r1.nextTop > 0 && r1.nextTop < r1.vh * 0.6, tag(`the Next card starts inside the first screen: top ${r1.nextTop} of ${r1.vh} px`));
+      check(!r1.open, tag('the details start closed'));
+      await heCheck('Today'); await scroll('Today');
+      await shot(page, `fp-today-${name}`);
+      await page.click('#fpopen'); await sleep(250);
+      const r2 = await rowOf();
+      check(r2.open && r2.links.includes(`#game-${ids.c}`) && r2.voidRes === 1 && (he || /no longer count/.test(r2.det)), tag('a tap on the row opens the details (the game, its result left out): ' + JSON.stringify({ links: r2.links, v: r2.voidRes })));
+      await heCheck('the row details'); await scroll('the row details');
+      await shot(page, `fp-today-open-${name}`);
+      await page.click('#fpopen'); await sleep(200);
+      check(!(await rowOf()).open, tag('a second tap closes the details'));
+      /* a second opponent closed: the row counts both (with the right plural) */
+      const other = SEED.find(g => low(g.opp) !== CHEAT && low(g.opp) !== ABUSE && g.end < Date.now() / 1000);
+      await page.evaluate(o => { __ct.S.meta.fp[o] = { s: 'closed:fair_play_violations', t: Date.now() }; __ct.routeIdle(); }, low(other.opp));
+      await sleep(900);
+      const r3 = await rowOf();
+      check(r3.rows === 1 && (he ? /^\D*2\D*נחסמו על רמאות/.test(r3.text.replace(/\s+/g, ' ')) : /2 opponents were closed for cheating/.test(r3.text)), tag('two opponents: one row, the count 2: ' + JSON.stringify(r3.text)));
+      await shot(page, `fp-today-two-${name}`);
+      /* dismissed with the x: gone, kept in the profile, still gone after a reload; a new closure brings it back */
+      await page.click('#fpdis'); await sleep(500);
+      check((await rowOf()).rows === 0, tag('x hides the row'));
+      const keep = await page.evaluate(() => ({ fp: __ct.S.meta.fp, seen: __ct.S.meta.fpSeen, row: __ct.S.meta.fpRow }));
+      check(Object.values(keep.row || {}).filter(v => v === 'x').length >= 2, tag('the dismissal is kept per profile in S.meta: ' + JSON.stringify(keep.row)));
+      await boot(page, url);
+      await page.evaluate(k => { __ct.S.meta.fp = k.fp; __ct.S.meta.fpSeen = k.seen; __ct.S.meta.fpRow = k.row; __ct.routeIdle(); }, keep);
+      await sleep(900);
+      check((await rowOf()).rows === 0, tag('after a reload the row stays hidden'));
+      const third = SEED.find(g => ![CHEAT, ABUSE, low(other.opp)].includes(low(g.opp)) && g.end < Date.now() / 1000);
+      await page.evaluate(o => { __ct.S.meta.fp[o] = { s: 'closed:fair_play_violations', t: Date.now() }; __ct.routeIdle(); }, low(third.opp));
+      await sleep(900);
+      const r4 = await rowOf();
+      check(r4.rows === 1 && (he ? /נחסם על רמאות/.test(r4.text) : /^⚑\s*Opponent closed for cheating on/.test(r4.text.replace(/\s+/g, ' '))), tag('a new closure brings the row back, for the new one only: ' + JSON.stringify(r4.text)));
+      /* seen on two days: it stays away on the third */
+      await page.evaluate(() => { const r = __ct.S.meta.fpRow; for (const k of Object.keys(r)) if (Array.isArray(r[k])) r[k] = ['2000-01-01', '2000-01-02']; __ct.routeIdle(); });
+      await sleep(700);
+      check((await rowOf()).rows === 0, tag('shown on two days: it stays away after them'));
+      if (phone) await page.setViewportSize({ width: 390, height: 844 });
       check(errs.list.length === 0, tag('console errors: ' + [...new Set(errs.list)].slice(0, 4).join(' | ')));
       row.asked = rq.length; row.seconds = Math.round((Date.now() - t0) / 1000);
     } catch (e) { failures.push(tag('crashed: ' + e.message.split('\n').slice(0, 3).join(' / '))); try { await shot(page, `fairplay-crash-${name}`); } catch (e2) { /* none */ } }
