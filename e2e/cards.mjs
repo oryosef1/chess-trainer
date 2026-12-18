@@ -657,7 +657,7 @@ export async function cards({ url, browser }) {
         await openApp(page, 'today'); await loadBackup(page, file);
         // his own games: the app keeps the seed it loaded first (Or's, in dev memory mode), so his seed file is read here and matched against his tree
         const info = await ct(page, async () => {
-          const seed = await (await fetch('data/games-seed-bi-p.json')).json();
+          const seed = (await (await fetch('data/games-seed-bi-p.json')).json()).filter(g => parseInt(g.tc, 10) >= 600 && g.end <= 1797170984); // his rapid games to Dec 13, the ones his tree was built from (his blitz since leaves the book sooner)
           const T = __ct.TREES.dragon, mine = seed.filter(g => g.color === 'b' && g.san.slice(0, 4).join(' ') === 'e4 c5 Nf3 g6');
           return { user: __ct.S.meta.ccUser, seed: seed.length, start: T.P.slice(0, 3).map(P => P.moves), nc6: T.P.filter(P => P.moves.startsWith('e4 c5 Nf3 Nc6')).map(P => P.id),
             ids: T.P.map(P => P.id), order: T.order.slice(0, 4), next: (__ct.treeNext(T) || {}).id, games: mine.length, inBook: mine.map(g => (__ct.caroMatch(g) || { L: 0 }).L),
