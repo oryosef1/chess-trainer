@@ -995,22 +995,24 @@ function deskSplit(h, views) {
   aside.append(...view.childNodes);
   const href = '#' + det.join('-');
   for (const a of aside.querySelectorAll('a[href]')) if (a.getAttribute('href') === href) { a.setAttribute('aria-current', 'true'); a.classList.add('dsk-cur'); }
-  SPLIT = { list: sp.list, hash: h, top: !sp.detail, aside };
+  // st: where the list is scrolled (an element taken off the page and put back starts at its top: the detail draws itself again)
+  const S0 = SPLIT = { list: sp.list, hash: h, top: !sp.detail, aside, st: 0 };
+  aside.addEventListener('scroll', () => { if (aside.isConnected) S0.st = aside.scrollTop; }, { passive: true });
   views[det[0]](...det.slice(1));
   deskAttach();
   // the list keeps its place when a row of it opens the next detail; the game Games opens with brings its row into view (Me starts at its top)
-  if (was && was.list === sp.list) aside.scrollTop = was.aside.scrollTop;
-  else if (sp.list === 'games') { const c = aside.querySelector('.dsk-cur'); if (c && c.offsetTop + c.offsetHeight > aside.clientHeight) aside.scrollTop = c.offsetTop - aside.clientHeight / 3; }
+  if (was && was.list === sp.list) aside.scrollTop = S0.st = was.st;
+  else if (sp.list === 'games') { const c = aside.querySelector('.dsk-cur'); if (c && c.offsetTop + c.offsetHeight > aside.clientHeight) aside.scrollTop = S0.st = c.offsetTop - aside.clientHeight / 3; }
   return true;
 }
 // the aside in the page while its split is the screen; the body's classes: session (a training screen: no tabs, the bottom bar), dsk-split, dsk-top
 function deskAttach() {
   const on = !!SPLIT && SPLIT.hash === curHash() && !inSession && !view.querySelector(':scope > .boardwrap');
-  if (on && SPLIT.aside.parentNode !== view) view.prepend(SPLIT.aside);
-  if (!on && SPLIT && SPLIT.aside.parentNode === view) SPLIT.aside.remove();
   document.body.classList.toggle('dsk-split', on);
   document.body.classList.toggle('dsk-top', on && SPLIT.top);
   document.body.classList.toggle('session', !on && !!view.querySelector('.topbar'));
+  if (on && SPLIT.aside.parentNode !== view) { view.prepend(SPLIT.aside); SPLIT.aside.scrollTop = SPLIT.st; } // (after the classes: it scrolls only in the split's layout)
+  if (!on && SPLIT && SPLIT.aside.parentNode === view) SPLIT.aside.remove();
 }
 // the window crosses 1600 px (or the height 760): a list page draws again in its own layout
 if (DESKQ.addEventListener) DESKQ.addEventListener('change', () => { if (routed && !inSession && !ANA && DK.splitOf(curHash()) && !view.querySelector(':scope > .boardwrap')) route(); });

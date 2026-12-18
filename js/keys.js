@@ -54,12 +54,16 @@ export function installKeys({ root, boardWaits = () => false }) {
   // an open dialog: a page one on screen, or the board's promotion picker (an SVG group, always there, with content only while open)
   const dialog = () => [...document.querySelectorAll('[role="dialog"]')].some(d => d instanceof SVGElement ? d.childElementCount > 0 : shown(d));
   const target = k => k === 'back' ? backButton() : document.getElementById('leavebar') ? null : k === 'hint' ? hintButton(root) : k === 'analyze' ? analyzeButton() : k === 'flip' ? flipButton() : boardWaits() ? null : primaryButton(root);
+  // focus that came with Tab (not a click: a clicked ◀ ▶ keeps the focus, and Chrome shows it as :focus-visible after the next key)
+  let viaTab = false;
+  document.addEventListener('keydown', e => { if (e.key === 'Tab') viaTab = true; }, true);
+  document.addEventListener('pointerdown', () => { viaTab = false; }, true);
   document.addEventListener('keydown', e => {
     const k = keyOf(e, { typing: typingIn(e.target) });
     if (!k || e.defaultPrevented || dialog()) return;
     // focus moved there with the keyboard (Tab): Enter is that button's own
     const f = e.target && e.target.closest && e.target.closest('button, a[href], summary, [role="button"]');
-    if (k === 'enter' && f && f.matches(':focus-visible')) return;
+    if (k === 'enter' && f && viaTab && f.matches(':focus-visible')) return;
     const b = target(k);
     if (!b || b.style.pointerEvents === 'none') return; // a Next that just appeared waits a moment (the double-tap guard), for a key too
     e.preventDefault();

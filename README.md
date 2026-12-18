@@ -86,6 +86,15 @@ per set in plain hex, plus the looks' private colours mapped to it), the set's m
 page titles, Today's headline and big numbers (`#skinfont`, a Google Fonts family with Hebrew). `SKINS` in `js/looks.js` holds each set's mode, boot colour and
 font; `tests/skins.test.mjs` checks every skin against the looks' contrast rules and the head script against `SKINS`; `e2e/skins.mjs` tests it (shots `skin-<id>-*`).
 
+## Desktop mode
+
+From 1600×760 px (`DESK_QUERY` in `js/desk.js`; `docs/specs/2026-12-19-desktop.md`), tuned for a 3440×1440 monitor: board screens put the board top to bottom on
+the left and the top bar, text and action bar in one 72ch column on the right (the bar right under the text; the board stays left in Hebrew); lists in a session
+are one 72ch column with their bar; Today has three columns (`.today-next`, `.today-plan`, `.today-side`); Games and Me show their page in an aside beside the
+detail it opens (`deskSplit`/`deskAttach` in `js/app.js`: a game's summary, the weekly report and the `ME_PAGES`). Text scales with the height: every font size
+is `calc(Npx*var(--desk-scale,1))`, 1 below desktop mode, so after adding CSS with a px font size run `node tools/desk_scale.mjs` (`tests/desk.test.mjs` fails
+until then). `e2e/desktop.mjs` checks every route at 3440, 2560 and 1920 (shots `desktop-<screen>-3440[-he]`).
+
 ## Tests
 
     npm install                                  # playwright 1.64.1 (Chromium comes from ~/Library/Caches/ms-playwright, or: npx playwright install chromium)

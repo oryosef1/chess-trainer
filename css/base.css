@@ -647,10 +647,11 @@ input[type=date].field{max-width:100%;min-width:0}
 .rvmore[hidden]{display:none}
 .demo.rvline button{display:none} /* a shown line in the review: the ◀ ▶ under the board step it (every size) */
 @media (min-width:1600px) and (min-height:760px){
-  /* board screens: the board on the left from top to bottom (--bw, less what sits under it: --bx); on the right one column (--tw, 75ch at
-     its text size): the top bar, the text, the action bar right under it (sticky to the bottom when the column is taller than the screen) */
+  /* board screens: the board on the left from top to bottom (--bw, less what sits under it: --bx); on the right one column (--tw, 72ch of
+     its own text, so every look reads at the same measure): the top bar, the text, the action bar right under it (sticky to the bottom when
+     the column is taller than the screen) */
   body.session main:is(#view,#anaview):has(> .boardwrap){--gap:40px;--bx:0px;--bw:min(calc(100vh - 32px - var(--bx)),calc(100vw - 3 * var(--gap) - 440px));
-    --tw:min(calc(640px * var(--desk-scale,1)),calc(100vw - var(--bw) - 3 * var(--gap)));
+    --tw:min(72ch,calc(100vw - var(--bw) - 3 * var(--gap)));
     display:grid;grid-template-columns:var(--bw) var(--tw);grid-template-rows:repeat(40,auto) 1fr;column-gap:var(--gap);row-gap:0;align-items:start;
     max-width:none;width:calc(var(--bw) + var(--gap) + var(--tw));margin:0 auto;padding:16px 0}
   body.session main:is(#view,#anaview):has(> .boardwrap > :not(.board):not([hidden])){--bx:70px}
@@ -662,8 +663,8 @@ input[type=date].field{max-width:100%;min-width:0}
   body.session main:is(#view,#anaview):has(> .boardwrap) :is(#act,#actions,.actions){position:sticky;bottom:0;left:auto;right:auto;order:1;z-index:5;margin:12px 0 0;padding:12px 0 16px;border:0;border-radius:0;background:var(--bg)}
   body.session main:is(#view,#anaview):has(> .boardwrap) #rv-panel{padding-bottom:0}
   body.session main:is(#view,#anaview):has(> .boardwrap) .moves{max-height:45vh}
-  /* lists and results in a session: one column of 75ch, its action bar the column's width (finding 16) */
-  body.session main#view:not(:has(> .boardwrap)){max-width:calc(640px * var(--desk-scale,1) + 32px);padding-bottom:24px}
+  /* lists and results in a session: one column of 72ch, its action bar the column's width (finding 16) */
+  body.session main#view:not(:has(> .boardwrap)){max-width:calc(72ch + 32px);padding-bottom:24px}
   body.session main#view:not(:has(> .boardwrap)) :is(#act,#actions,.actions){position:sticky;bottom:0;left:auto;right:auto;z-index:5;margin:16px 0 0;padding:12px 0 16px;border-top:0;background:var(--bg)}
   /* the pages beside the sidebar: their content scales; Today in three columns (Next, the plan, the week) */
   body:not(.session):not(.setup) main#view > *{max-width:calc(1080px * var(--desk-scale,1))}
@@ -673,7 +674,7 @@ input[type=date].field{max-width:100%;min-width:0}
   main#view > .todaygrid > .today-plan{grid-column:2;grid-row:1}
   main#view > .todaygrid > .today-side{grid-column:3;grid-row:1}
   /* Games and Me: the list page in an aside (js/app.js deskSplit), its detail beside it */
-  body.dsk-split main#view{display:grid;grid-template-columns:minmax(0,calc(480px * var(--desk-scale,1))) minmax(0,calc(760px * var(--desk-scale,1)));grid-template-rows:repeat(30,auto) 1fr;
+  body.dsk-split main#view{display:grid;grid-template-columns:minmax(0,calc(500px * var(--desk-scale,1))) minmax(0,72ch);grid-template-rows:repeat(30,auto) 1fr;
     column-gap:48px;row-gap:0;justify-content:center;align-items:start;padding-top:0}
   body.dsk-split main#view > *{grid-column:2;max-width:none;margin-left:0;margin-right:0}
   body.dsk-split main#view > .dsk-list{grid-column:1;grid-row:1/-1;position:sticky;top:0;max-height:100vh;overflow-y:auto;overscroll-behavior:contain;padding:32px 8px 32px 0;scrollbar-width:thin}
@@ -687,6 +688,7 @@ input[type=date].field{max-width:100%;min-width:0}
   body.dsk-split main#view > .setprev{max-width:calc(260px * var(--desk-scale,1));margin:8px auto 18px}
   body.dsk-split main#view > :is(#act,#actions,.actions){position:sticky;bottom:0;z-index:5;display:flex;gap:8px;margin:16px 0 0;padding:12px 0 16px;background:var(--bg)}
   body.dsk-split main#view > :is(#act,#actions,.actions) > *{flex:1 1 0}
-  /* the roast's story card */
+  /* the roast's story card; the "Leave?" card in the middle at the bottom, not across the whole screen */
   .rbody{width:min(100%,calc(460px * var(--desk-scale,1)))}
+  .leavebar{left:50%;right:auto;bottom:24px;width:min(calc(100vw - 32px),calc(560px * var(--desk-scale,1)));transform:translateX(-50%)}
 }
