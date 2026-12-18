@@ -89,6 +89,7 @@ test('alt text for every picture, in English and in Hebrew', () => {
 test('<img> markup: lazy, async decoding, its width and height, its alt in the language, findable by data-pic', () => {
   const h = img('mascot', 'sad', { size: 52, lang: 'he', cls: 'coachfig' });
   assert.match(h, /^<img class="pic pic-mascot coachfig" src="img\/mascot\/sad\.webp" width="52" height="52" loading="lazy" decoding="async" alt="[^"]*[֐-׿][^"]*" data-pic="mascot:sad" data-notr/);
+  assert.match(img('mascot', 'sad', { size: 52, eager: true }), /width="52" height="52" loading="eager"/, 'the review coach is eager: no fetch at the first tap');
   assert.match(img('sticker', 'worst'), /width="256" height="256"/, 'the file size by default');
   assert.match(img('crest', 'e4', { size: 26 }), /alt="1\.e4 crest"/);
   assert.equal(img('nope', 'x'), ''); assert.equal(img('crest', ''), '');
