@@ -99,7 +99,8 @@ export async function hebrewSweep(page, { games = 8, steps = 10, parts = 'lesson
   if (want.has('endgames')) for (const id of egs) {
     const where = 'eg-' + id;
     await go(page, where); await see(where);
-    for (let k = 0; k < 20; k++) { const n = await page.$('.dn'); if (!n) break; await n.click(); await page.waitForTimeout(250); if (k % 2 === 0 || k < 4) await see(where + '#demo'); }
+    // (the last step disables Forward: stop there)
+    for (let k = 0; k < 20; k++) { const n = await page.$('.dn'); if (!n || await n.isDisabled()) break; await n.click(); await page.waitForTimeout(250); if (k % 2 === 0 || k < 4) await see(where + '#demo'); }
     const start = await page.$('#start'); if (!start) continue;
     await start.click({ timeout: 5000 }).catch(() => {}); await page.waitForTimeout(900); await see(where + '#session');
   }

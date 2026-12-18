@@ -23,7 +23,7 @@ const UNIT_HE = { position: 'עמדה', positions: 'עמדות', puzzle: 'חיד
 export const HE_STATS = {
   [FOCUS_TITLE]: 'המיקוד שלך',
   [focusNote('⟦0⟧')]: 'מ־⟦0⟧ המשחקים האחרונים שלך · חדשים ביום ראשון',
-  [MUST_NOTE]: '"חובה" בדף היום מסמן משימה מהמיקוד שלך. עשה אותן לפני המשחקים המדורגים שלך.',
+  [MUST_NOTE]: '"חובה" בדף היום מסמן משימה מהמיקוד שלך. תעשה אותן לפני המשחקים המדורגים שלך.',
   [LV_NOTE]: 'הרמה שלך עולה עם נקודות ניסיון: פתרונות בניסיון הראשון, סקירות נקיות ומשחקים בלי טעויות גסות.',
   'Lv ⟦0⟧': 'רמה ⟦0⟧',
   'in your last ⟦0⟧ games': 'ב־⟦0⟧ המשחקים האחרונים שלך',
@@ -55,10 +55,10 @@ export const HE_STATS = {
   'Your ⟦0⟧ costly moves:': 'המסעים היקרים שלך (⟦0⟧):',
   'Results after ⟦0⟧': 'התוצאות אחרי ⟦0⟧',
   // the warm-up's tip for the first focus spot
-  'Every move, look for your own checks, captures and threats first: the win may be there.': 'בכל מסע, חפש קודם את השחים, הלקיחות והאיומים שלך: אולי הניצחון שם.',
-  'When he makes a mistake, stop and look for the punishment: checks, captures, threats for you.': 'כשהוא טועה, עצור וחפש את העונש: שחים, לקיחות ואיומים שלך.',
-  'Before you take, count the swap to the end: who takes last, and what is left?': 'לפני שאתה לוקח, ספור את החילוף עד הסוף: מי לוקח אחרון, ומה נשאר?',
-  'Play your known lines and look for his threats first.': 'שחק את הווריאנטים שאתה מכיר וחפש קודם את האיומים שלו.',
+  'Every move, look for your own checks, captures and threats first: the win may be there.': 'בכל מסע, תחפש קודם את השחים, הלקיחות והאיומים שלך: אולי הניצחון שם.',
+  'When he makes a mistake, stop and look for the punishment: checks, captures, threats for you.': 'כשהוא טועה, תעצור ותחפש את העונש: שחים, לקיחות ואיומים שלך.',
+  'Before you take, count the swap to the end: who takes last, and what is left?': 'לפני שאתה לוקח, תספור את החילוף עד הסוף: מי לוקח אחרון, ומה נשאר?',
+  'Play your known lines and look for his threats first.': 'תשחק את הווריאנטים שאתה מכיר ותחפש קודם את האיומים שלו.',
 };
 for (const [k, x] of Object.entries(NAMES)) {
   const [name, you] = HE_NAMES[k];
