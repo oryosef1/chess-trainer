@@ -523,7 +523,7 @@ export const HE_WHITE2 = {
  "...⟦0⟧ and Black trades his bad ⟦1⟧. That helps him.": "...⟦0⟧ והשחור מחליף את ה⟦1⟧ הרע שלו. זה עוזר לו.",
  "You have more space. Keep ⟦0⟧ and ⟦1⟧ safe, and play ⟦2⟧ and ⟦3⟧ when ready. Black's knights will try to take on ⟦4⟧ or ⟦5⟧.": "יש לך יותר מקום. תשמור על ⟦0⟧ ועל ⟦1⟧ בטוחים, ותשחק ⟦2⟧ ו־⟦3⟧ כשאתה מוכן. הפרשים של השחור ינסו לקחת ב־⟦4⟧ או ב־⟦5⟧.",
  "What is the key square for Black's ⟦0⟧?": "מהי המשבצת המרכזית של ה⟦0⟧ של השחור?",
- "Scandinavian: ⟦0⟧: ⟦1⟧": "סקנדינבי: ⟦0⟧: ⟦1⟧",
+ "Scandinavian: ⟦0⟧: ⟦1⟧": "סקנדינבית: ⟦0⟧: ⟦1⟧",
  "Take with the ⟦0⟧. The c-file opens and your ⟦1⟧ ⟦2⟧ takes space.": "תיקח עם ה⟦0⟧. טור c נפתח וה⟦2⟧ שלך ב־⟦1⟧ מרוויח מקום.",
  "Take the ⟦0⟧. Black's ⟦1⟧ is gone and you have the pair.": "תיקח את ה⟦0⟧. ה⟦1⟧ של השחור נעלם ויש לך את הזוג.",
  "Put the ⟦0⟧ on a great diagonal, aiming at the ⟦1⟧ ⟦2⟧.": "תשים את ה⟦0⟧ על אלכסון מצוין, מכוון אל ה⟦2⟧ ב־⟦1⟧.",

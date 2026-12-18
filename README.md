@@ -78,6 +78,7 @@ in the background (cache `tools/.ends-cache/`):
     ~/chess-trainer-tools/.venv/bin/python tools/check_line_ends.py --report lineends.md --strict   # exit 1 while a line end still needs moves or a sentence
 
 Hebrew for a tree lives in `js/i18n-he-<tree>.js`, wired in `js/i18n-he.js`. New files also go in the `SHELL` list of `sw.js` (and bump `V`).
+The Hebrew words are one list, `docs/he-glossary.md` (its banned words are code in `tests/he-glossary.mjs`, tested by `tests/he-glossary.test.mjs`). `js/i18n.js` isolates every move left-to-right (`isolateMoves`, with its `?` and `!`), keeps player names untouched (`nm()` in app.js: `<bdi data-notr>`) and makes the queen's predicate feminine (`queenFix`). A Hebrew string for an English singular that exists only for 1 ("⟦0⟧ new move") has no number: "מסע חדש אחד". `e2e/he.mjs` reads the phone screens in Hebrew with his backup (`CT_HE_DUMP=<file>` writes every line for reading); every other e2e file's Hebrew sessions are watched too (`HE_WATCH`, printed by run.mjs).
 
 ## The day plan
 

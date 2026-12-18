@@ -39,11 +39,13 @@ import { threats } from './threats.mjs';
 import { fairplay } from './fairplay.mjs';
 import { artwire } from './artwire.mjs';
 import { skills } from './skills.mjs';
+import { he } from './he.mjs';
+import { HE_WATCH } from './helpers.mjs';
 
 const s = await serve(); const browser = await chromium.launch();
 const results = [];
 const only = process.env.CT_E2E ? process.env.CT_E2E.split(',') : null; // CT_E2E=calc,plan,smoke runs just those files
-for (const [name, fn] of [['smoke', smoke], ['fixa', fixa], ['cards', cards], ['fixb', fixb], ['plan', plan], ['calc', calc], ['swap', swap], ['conv', conv], ['sync', sync], ['fairplay', fairplay], ['review', review], ['roast', roast], ['analysis', analysis], ['gfix', gfix], ['flicker', flicker], ['threats', threats], ['skins', skins], ['keys', keys], ['spar', spar], ['prep', prep], ['analyzehere', analyzehere], ['retry', retry], ['pvfix', pvfix], ['art', art], ['artwire', artwire], ['marks', marks], ['opening', opening], ['motion', motion], ['fixlearn', fixlearn], ['flow', flow], ['layout', layout], ['desktop', desktop], ['truth', truth], ['skills', skills], ['looks', looks], ['rank', rank], ['layout4', layout4]]) {
+for (const [name, fn] of [['smoke', smoke], ['fixa', fixa], ['cards', cards], ['fixb', fixb], ['plan', plan], ['calc', calc], ['swap', swap], ['conv', conv], ['sync', sync], ['fairplay', fairplay], ['review', review], ['roast', roast], ['analysis', analysis], ['gfix', gfix], ['flicker', flicker], ['threats', threats], ['skins', skins], ['keys', keys], ['spar', spar], ['prep', prep], ['analyzehere', analyzehere], ['retry', retry], ['pvfix', pvfix], ['art', art], ['artwire', artwire], ['marks', marks], ['opening', opening], ['motion', motion], ['fixlearn', fixlearn], ['flow', flow], ['layout', layout], ['desktop', desktop], ['truth', truth], ['skills', skills], ['he', he], ['looks', looks], ['rank', rank], ['layout4', layout4]]) {
   if (only && !only.includes(name)) continue;
   if (name === 'layout4' && !only) continue; // the same sweep as layout, four times: asked for by name
   console.log(`\n== ${name} ==`);
@@ -52,5 +54,9 @@ for (const [name, fn] of [['smoke', smoke], ['fixa', fixa], ['cards', cards], ['
   results.push({ file: name, failures: failed, seconds: Math.round((Date.now() - t) / 1000) });
 }
 await browser.close(); await s.close();
+// every Hebrew session of every file above was watched: a move not isolated, a banned word or a wrong plural in what it showed fails the run
+if (HE_WATCH.size) { console.log(`\nHebrew watch: ${HE_WATCH.size} faults seen in Hebrew sessions`); for (const [m, n] of [...HE_WATCH].slice(0, 40)) console.log(`   ${m}  (x${n})`); }
+else console.log('\nHebrew watch: nothing wrong seen in the Hebrew sessions');
+results.push({ file: 'hebrew-watch', failures: HE_WATCH.size, seconds: 0 });
 console.log('\n'); console.table(results);
 process.exit(results.some(r => r.failures) ? 1 : 0);

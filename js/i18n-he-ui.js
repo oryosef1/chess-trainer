@@ -191,7 +191,7 @@ export const HE_UI = {
   "The download is about ⟦0⟧ MB, once; use Wi-Fi.": "ההורדה היא בערך ⟦0⟧ MB, פעם אחת; השתמש ב־Wi-Fi.",
   "This first visit runs the lite engine; the full one is downloaded at a later start, when a screen first needs it.": "בביקור הראשון הזה פועל המנוע הקל; המלא יורד בפתיחה מאוחרת יותר, כשמסך יצטרך מנוע בפעם הראשונה.",
   "The full engine didn't load on this device, so the lite one is used. Test again on Wi-Fi to retry.": "המנוע המלא לא נטען במכשיר הזה, אז משתמשים במנוע הקל. נסה שוב ב־Wi-Fi.",
-  "The app closed while the engine was starting (the phone ran out of memory), so a safer setup is used now. To try the strong one again, tap Full and reopen the app.": "האפליקציה נסגרה בזמן שהמנוע עלה (לטלפון נגמר הזיכרון), אז עכשיו משתמשים בהגדרה בטוחה יותר. כדי לנסות שוב את החזק, הקש מלא ופתח את האפליקציה מחדש.",
+  "The app closed while the engine was starting (the phone ran out of memory), so a safer setup is used now. To try the strong one again, tap Full and reopen the app.": "האפליקציה נסגרה בזמן שהמנוע עלה (לטלפון נגמר הזיכרון), אז עכשיו משתמשים בהגדרה בטוחה יותר. כדי לנסות שוב את החזק, לחץ ואחר כך ופתח את האפליקציה מחדש.",
   "Test it on this device": "בדוק את זה במכשיר הזה",
   "Account": "חשבון",
   "Signed in as": "מחובר בתור",

@@ -92,6 +92,8 @@ const DAY = 86400000;
 const $ = s => document.querySelector(s);
 const view = $('#view');
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+// a player's name or username: never translated, and isolated so a Latin name cannot flip the Hebrew line around it
+const nm = v => `<bdi data-notr>${esc(v)}</bdi>`;
 const localDate = (t = Date.now()) => { const d = new Date(t); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
 const addDays = (dateStr, n) => { const [y, m, d] = dateStr.split('-').map(Number); return localDate(new Date(y, m - 1, d + n).getTime()); };
 const blitzOf = g => { const b = parseInt(g.tc, 10); return b > 0 && b < 600; };
@@ -637,8 +639,8 @@ const bookNow = () => makeBook({ openings: S.openings, regs: hasRep() ? allTrees
 const syncPill = () => `<div id="syncslot" class="syncslot">${pillInner().html}</div>`;
 function pillInner() {
   const Y = S.sync;
-  if (Y.cur) return { key: 'busy' + Y.cur.id, html: `<div class="syncpill busy" role="status"><span class="dot" aria-hidden="true"></span><span class="pt"><span>Analysing your game vs</span> <b data-notr>${esc(Y.cur.opp)}</b></span><span class="pct" data-notr>${Y.pct}%</span></div>` };
-  if (Y.ready) return { key: 'ready' + Y.ready.rid, html: `<a class="syncpill ready" href="#game-${esc(Y.ready.rid)}" id="syncready" role="status"><span class="dot" aria-hidden="true"></span><span class="pt"><span>Your game vs</span> <b data-notr>${esc(Y.ready.opp)}</b> <span>is ready</span></span></a>` };
+  if (Y.cur) return { key: 'busy' + Y.cur.id, html: `<div class="syncpill busy" role="status"><span class="dot" aria-hidden="true"></span><span class="pt"><span>Analysing your game vs</span> <b data-notr>${nm(Y.cur.opp)}</b></span><span class="pct" data-notr>${Y.pct}%</span></div>` };
+  if (Y.ready) return { key: 'ready' + Y.ready.rid, html: `<a class="syncpill ready" href="#game-${esc(Y.ready.rid)}" id="syncready" role="status"><span class="dot" aria-hidden="true"></span><span class="pt"><span>Your game vs</span> <b data-notr>${nm(Y.ready.opp)}</b> <span>is ready</span></span></a>` };
   return { key: '', html: '' };
 }
 let pillKey = null;
@@ -1295,7 +1297,7 @@ function vToday() {
     const n = id => { const e = b.entries.find(x => x.id === id); return e && e.planned > 0 ? e.planned : 0; };   // the planned count: the queue is longer than today's time (the rest is in +N tomorrow)
     const opn = id => { const e = b.entries.find(x => x.id === id); return !!e && e.open && e.minutes >= 5; };
     const sub = [];
-    if (b.id === 'games' && n('last')) sub.push(chip(`${unrevLoss ? 'Review your last loss' : 'Review your last game'} <span data-notr>· ${esc(unrev.opp)}</span>`, 'urg'));
+    if (b.id === 'games' && n('last')) sub.push(chip(`${unrevLoss ? 'Review your last loss' : 'Review your last game'} <span data-notr>· ${nm(unrev.opp)}</span>`, 'urg'));
     for (const e of b.entries) if (e.must && e.planned > 0) sub.push(chip(esc(e.label) + skillSpotTag(e.id), 'mustc'));
     if (b.id === 'openings') { if (n('prepnew')) sub.push(chip(esc(prepNote), 'urg')); if (n('prepspar')) sub.push(chip(`Spar against <span data-notr>${esc(prepRec.name)}</span>`, 'urg')); if (n('cards')) sub.push(chip(`Move cards: ${n('cards')}`)); if (n('sur')) sub.push(chip(`Surprises: ${n('sur')}`)); if (n('spar')) sub.push(chip(`${esc(SPT.planChip)} <span>${esc(sparSc.name)}</span> ${esc(SPT.planLines(3))}`)); if (n('new')) sub.push(chip(`New moves: ${n('new')}`)); }
     if (b.id === 'calc') { if (n('calc')) sub.push(chip(`Calculation due: ${n('calc')}`)); if (n('bc')) sub.push(chip(`Is it safe?: ${n('bc')}`)); if (n('bclesson')) sub.push(chip(T.lessonRow)); if (n('bcnew')) sub.push(chip(T.newRow(n('bcnew')))); if (n('thrlesson')) sub.push(chip(TT.lessonRow)); if (n('thr')) sub.push(chip(TT.dueRow(n('thr')))); if (n('thrnew')) sub.push(chip(TT.newRow(n('thrnew')))); if (n('bforce')) sub.push(chip(T.bRow(n('bforce')))); if (n('swaplesson')) sub.push(chip(ST.lessonRow)); if (n('swap')) sub.push(chip(ST.dueRow(n('swap')))); if (n('swapnew')) sub.push(chip(ST.newRow(n('swapnew')))); if (opn('calcnew')) sub.push(chip('Long puzzles')); }
@@ -1319,7 +1321,7 @@ function vToday() {
       why: hasMust ? 'A weak spot from your recent games comes first.' : b.id === 'games' && unrev ? (unrevLoss ? 'Review your last loss first, while you remember it.' : 'Review your last game first, while you remember it.') : n('skill') ? KT.weekWhy : I.why };
   });
   const extra = [];
-  if (boss) extra.push({ href: '#boss', short: 'Boss of the day', g: 'mine', sHtml: `You once had this won against <span data-notr>${esc(boss.g.opp)}.</span> <span>Win it now.</span>`, s: 'You once had this won against someone. Win it now.', tagMin: 10, done: !!dl.bossDone });
+  if (boss) extra.push({ href: '#boss', short: 'Boss of the day', g: 'mine', sHtml: `You once had this won against <span data-notr>${nm(boss.g.opp)}.</span> <span>Win it now.</span>`, s: 'You once had this won against someone. Win it now.', tagMin: 10, done: !!dl.bossDone });
   // after a loss: an hour's break before the next rated game (your games right after a loss go badly)
   // the game rules (review your last game before the next, stop after 2 losses, an hour's break after a loss) are a choice per profile
   const RULES = gameRules();
@@ -1547,7 +1549,7 @@ function vGames() {
     return `<section class="card"><h2>${dayName(G.d)}${dt.n ? ` · ${dt.pts} of ${dt.n}` : ''}</h2><div class="list">${G.gs.map(g => {
       const c = S.cls[g.id], r = c.score === 1 ? 'win' : c.score === 0 ? 'loss' : '';
       const rev = S.reviews[g.id] && S.reviews[g.id].done;
-      return `<a class="item" href="#game-${g.rid}"><span class="${resCls(g, r)}">${wld(r)}</span><span><b>${esc(g.opp)}</b>${r === 'loss' && !rev && S.imported.has(g.id) ? ' <span class="tag loss">Review</span>' : ''} <small>${esc(g.oppElo)}</small><br><small>${g.color === 'w' ? 'White' : 'Black'}${blitzOf(g) ? ` · <span>Blitz</span> <span data-notr>${esc(fmtTc(g.tc))}</span>` : ''} · ${nBl(g) ? `${nBl(g)} blunder${nBl(g) === 1 ? '' : 's'}` : 'no blunders'}${rev ? ' · reviewed' : ''}</small>${fpBadge(g) ? `<br>${fpBadge(g)}` : ''}</span></a>`;
+      return `<a class="item" href="#game-${g.rid}"><span class="${resCls(g, r)}">${wld(r)}</span><span><b>${nm(g.opp)}</b>${r === 'loss' && !rev && S.imported.has(g.id) ? ' <span class="tag loss">Review</span>' : ''} <small>${esc(g.oppElo)}</small><br><small>${g.color === 'w' ? 'White' : 'Black'}${blitzOf(g) ? ` · <span>Blitz</span> <span data-notr>${esc(fmtTc(g.tc))}</span>` : ''} · ${nBl(g) ? `${nBl(g)} blunder${nBl(g) === 1 ? '' : 's'}` : 'no blunders'}${rev ? ' · reviewed' : ''}</small>${fpBadge(g) ? `<br>${fpBadge(g)}` : ''}</span></a>`;
     }).join('')}</div></section>`;
   }).join('')}</div>
   ${S.games.filter(keep).length > 150 ? '<p class="note">Showing your newest 150 games.</p>' : ''}`;
@@ -2803,7 +2805,7 @@ async function vScout(site, ...rest) {
     <div class="row" role="group" aria-label="Site" id="sites"><button type="button" class="opt ${site !== 'lichess' ? 'on' : ''}" data-site="chesscom" aria-pressed="${site !== 'lichess'}">Chess.com</button><button type="button" class="opt ${site === 'lichess' ? 'on' : ''}" data-site="lichess" aria-pressed="${site === 'lichess'}">Lichess</button></div>
     <input id="scu" class="field" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Username" value="${esc(user || '')}" aria-label="Username">
     <div class="row"><button type="button" id="scgo">Scout him</button></div><p class="msg" id="scmsg"></p></section>`;
-  const list = recent.length ? `<section class="card"><h2>Scouted before</h2><div class="list">${recent.map(x => `<a class="item" href="#scout-${x.site}-${esc(x.user)}">${ic('search', 'var(--soft)')}<span><b>${esc(x.user)}</b><br><small>${x.site === 'lichess' ? 'Lichess' : 'Chess.com'}${x.note ? ' · ' + esc(x.note) : ''}</small></span></a>`).join('')}</div></section>` : '';
+  const list = recent.length ? `<section class="card"><h2>Scouted before</h2><div class="list">${recent.map(x => `<a class="item" href="#scout-${x.site}-${esc(x.user)}">${ic('search', 'var(--soft)')}<span><b>${nm(x.user)}</b><br><small>${x.site === 'lichess' ? 'Lichess' : 'Chess.com'}${x.note ? ' · ' + esc(x.note) : ''}</small></span></a>`).join('')}</div></section>` : '';
   view.innerHTML = `${topbar('Scout an opponent', { close: 'openings' })}<div id="scform">${form}</div><div id="scout"></div>${user ? '' : prepByOpeningHtml() + list}
     <p class="note">Only use usernames people share with you or show on their own profile.</p>`;
   if (!user) prepByOpeningWire();
@@ -2829,7 +2831,7 @@ async function vScout(site, ...rest) {
   $('#scform').innerHTML = '';
   const start = new Chess(), firsts = SC.choices(A, start).filter(x => x.share >= 0.15).slice(0, 3);
   const sp = Object.entries(A.speeds).sort((a, b) => b[1] - a[1]).map(([k, v]) => `${v} ${k}`).join(', ');
-  const head = `<section class="card"><div class="tc-top"><b>${esc(user)}</b><span class="tag">${pick === 'lichess' ? 'Lichess' : 'Chess.com'}${A.rating ? ' · ' + A.rating : ''}</span></div>
+  const head = `<section class="card"><div class="tc-top"><b>${nm(user)}</b><span class="tag">${pick === 'lichess' ? 'Lichess' : 'Chess.com'}${A.rating ? ' · ' + A.rating : ''}</span></div>
     <p class="soft">${A.n} games (${esc(sp)}). As White he scores ${A.scoreW ?? '–'}%, as Black ${A.scoreB ?? '–'}%.${A.last ? ` Last game ${shortDate(A.last * 1000)}.` : ''}</p>
     <div class="row"><a class="btnlink" href="#scout">Scout someone else</a></div></section>`;
   const blocks = [];
@@ -3590,7 +3592,7 @@ function openingPanel(el, { moves, startFen, color, exclude = null, fen, leftCol
   if (seen && seen.n >= 2) {
     const open = el._seen === fen;
     h += `<p><button type="button" class="opnseen" id="opn-seen" aria-expanded="${open}"><span>You reached this position in</span> <span>${seen.n}</span> <span>games:</span> <span>${seen.w}</span> <span>${seen.w === 1 ? 'win' : 'wins'}</span>, <span>${seen.d}</span> <span>${seen.d === 1 ? 'draw' : 'draws'}</span>, <span>${seen.l}</span> <span>${seen.l === 1 ? 'loss' : 'losses'}</span></button></p>`;
-    if (open) h += `<div class="list opnlist">${seen.ids.slice(0, 20).map(id => { const g = S.byId[id]; return `<a class="item" href="#game-${g.rid}"><span class="${resCls(g, sc(g))}">${wld(sc(g))}</span><span><b data-notr>${esc(g.opp)}</b> <small data-notr>${esc(shortDateL(g.end * 1000))}</small>${fpBadge(g) ? `<br>${fpBadge(g)}` : ''}</span></a>`; }).join('')}</div>`;
+    if (open) h += `<div class="list opnlist">${seen.ids.slice(0, 20).map(id => { const g = S.byId[id]; return `<a class="item" href="#game-${g.rid}"><span class="${resCls(g, sc(g))}">${wld(sc(g))}</span><span><b data-notr>${nm(g.opp)}</b> <small data-notr>${esc(shortDateL(g.end * 1000))}</small>${fpBadge(g) ? `<br>${fpBadge(g)}` : ''}</span></a>`; }).join('')}</div>`;
   }
   el.innerHTML = `<div class="opn helpbox" id="opening-panel">${h}</div>`;
   const b = el.querySelector('#opn-seen'); if (b) b.onclick = () => { el._seen = el._seen === fen ? null : fen; openingPanel(el, { moves, startFen, color, exclude, fen, leftColor }); };
@@ -3646,7 +3648,7 @@ function treeReport(T) {
     <div class="list">${rows.slice(0, T.side === 'w' ? 6 : 12).map(({ g, r }) => {
       const c = S.cls[g.id], res = c.score === 1 ? 'win' : c.score === 0 ? 'loss' : '';
       const what = r.who === 'end' ? (r.short ? `The game ended after ${plyLabel(r.L - 1, g.san[r.L - 1])}, still inside your lines` : ['Played your line to the end', r.P.name]) : r.who === 'me' ? `You played ${plyLabel(r.L, r.played)}. Your line: ${plyLabel(r.L, r.book)}` : `He played ${plyLabel(r.L, r.played)}, which your tree doesn't cover yet`;
-      return `<div class="item nochev"><a href="#game-${g.rid}" style="display:flex;align-items:center;gap:12px;flex:1;min-width:0;color:inherit;text-decoration:none"><span class="${resCls(g, res)}">${wld(res)}</span><span><b>${esc(g.opp)}</b><br><small>${(Array.isArray(what) ? what : [what]).map(x => `<span>${esc(x)}</span>`).join(' · ')} · <span data-notr>${esc(shortDateL(g.end * 1000))}</span></small>${fpBadge(g) ? `<br>${fpBadge(g)}` : ''}</span></a><a class="tag" href="#${T.line}-${r.P.id}">Line</a></div>`;
+      return `<div class="item nochev"><a href="#game-${g.rid}" style="display:flex;align-items:center;gap:12px;flex:1;min-width:0;color:inherit;text-decoration:none"><span class="${resCls(g, res)}">${wld(res)}</span><span><b>${nm(g.opp)}</b><br><small>${(Array.isArray(what) ? what : [what]).map(x => `<span>${esc(x)}</span>`).join(' · ')} · <span data-notr>${esc(shortDateL(g.end * 1000))}</span></small>${fpBadge(g) ? `<br>${fpBadge(g)}` : ''}</span></a><a class="tag" href="#${T.line}-${r.P.id}">Line</a></div>`;
     }).join('')}</div>
     ${nl.length ? `<p class="note" style="margin-top:10px">Lines your opponents play that aren't in your tree yet: ${nl.map(([k, n]) => `${esc(k)}${n > 1 ? `, ${n} games` : ''}`).join('; ')}.</p>` : ''}</section>`;
 }
@@ -3788,7 +3790,7 @@ function reviewSession({ runs, total }) {
 // ---- the game note on a card (docs/specs/2026-12-16-your-book.md) ----
 // The note of a card in this run, when it should still be shown (not shown twice in a session, never after two sessions).
 const noteOf = (reg, id, sess) => { const n = (S.meta.devs || {})[id]; return n && reg.cards.has(id) && (n.shown || 0) < 2 && !(sess.noted && sess.noted.has(id)) ? n : null; };
-const notePrompt = n => `<div class="helpbox note" id="note"><p>In your game against <span data-notr>${esc(n.opp)}</span> on <span data-notr>${esc(shortDateL(n.end * 1000))}</span> you played ${esc(n.played)} here${n.n > 1 ? `, in ${n.n} games` : ''}.</p></div>`;
+const notePrompt = n => `<div class="helpbox note" id="note"><p>In your game against <span data-notr>${nm(n.opp)}</span> on <span data-notr>${esc(shortDateL(n.end * 1000))}</span> you played ${esc(n.played)} here${n.n > 1 ? `, in ${n.n} games` : ''}.</p></div>`;
 // What the note says after the answer: the quiz reason, the cost, or "not your line", then maybe the look-alike line. -> { html, demo }
 function noteBox(T, reg, id, n) {
   const b = CD.noteBranch({ reg, id, note: n, learned: P => !!pieceItem(P), whyOf: fullWhy });
@@ -4347,7 +4349,7 @@ function vConvert() {
     <section class="hero" style="margin-top:8px"><h2>${esc(CT.convertHero)}</h2><p>${esc(CT.convertText)}</p>
     ${list.find(x => !won.has(x.id)) ? '<button type="button" id="go">Play the next one</button>' : ''}</section>
     <section class="card"><h2>How to convert</h2><p class="note">Trade pieces, not pawns. Take away his counterplay before you grab more. Bring every piece in, then push. Before each move: what are his checks, captures and threats?</p></section>
-    <section class="card"><h2>Your positions</h2><div class="list">${list.map((x, k) => `<button type="button" class="item" data-k="${k}"><span><b>${esc(x.g.opp)}</b>, ${shortDate(x.g.end * 1000)}<br><small>You were +${(x.cp / 100).toFixed(1)} on move ${Math.floor(x.ply / 2) + 1}. ${x.lost ? (S.cls[x.g.id].score === 0 ? 'You lost.' : 'It ended in a draw.') : 'You won, but it nearly slipped.'}</small>${fpBadge(x.g) ? `<br>${fpBadge(x.g)}` : ''}</span><span class="tag ${won.has(x.id) ? 'win' : ''}">${won.has(x.id) ? 'Won' : 'Play'}</span></button>`).join('')}</div></section>`;
+    <section class="card"><h2>Your positions</h2><div class="list">${list.map((x, k) => `<button type="button" class="item" data-k="${k}"><span><b>${nm(x.g.opp)}</b>, ${shortDate(x.g.end * 1000)}<br><small>You were +${(x.cp / 100).toFixed(1)} on move ${Math.floor(x.ply / 2) + 1}. ${x.lost ? (S.cls[x.g.id].score === 0 ? 'You lost.' : 'It ended in a draw.') : 'You won, but it nearly slipped.'}</small>${fpBadge(x.g) ? `<br>${fpBadge(x.g)}` : ''}</span><span class="tag ${won.has(x.id) ? 'win' : ''}">${won.has(x.id) ? 'Won' : 'Play'}</span></button>`).join('')}</div></section>`;
   const play = x => convertPlay(x);
   if ($('#go')) $('#go').onclick = () => play(list.find(x => !won.has(x.id)));
   for (const b of view.querySelectorAll('[data-k]')) b.onclick = () => play(list[+b.dataset.k]);
@@ -4495,7 +4497,7 @@ function surStep(list, i, right) {
   puzzleLayout(topbar('Opening surprises', { sub: T ? T.name : 'Your openings', cnt: `${i + 1} / ${list.length}`, pct: i / list.length * 100, close: S.lastPage || 'train' }), '', { nav: true });
   board = new Board($('#b'), { fen: item.fen, orientation: me, onMove: uci => onMove(uci) });
   board.lastMove(item.lastUci);
-  $('#prompt').innerHTML = `<span data-notr>${esc(item.opp)}</span> played ${esc(item.his)}. Your lines expect ${esc(item.book)}. Find the best answer.`; // the name apart, so one Hebrew sentence fits every opponent
+  $('#prompt').innerHTML = `<span data-notr>${nm(item.opp)}</span> played ${esc(item.his)}. Your lines expect ${esc(item.book)}. Find the best answer.`; // the name apart, so one Hebrew sentence fits every opponent
   $('#msg').className = 'msg'; $('#msg').textContent = 'Think about the center, development and his threats first.';
   let tries = 0, done = false, best = null, shownUci = null;
   const gline = () => gameLineTo(S.byId[item.gameId], item.fen);
@@ -7469,7 +7471,7 @@ function anaBoard(root, { start, startLast = null, color = 'w', back = 'train', 
   $('#aflip').onclick = () => turnTo(orient === 'w' ? 'b' : 'w');
   $('#apos').onclick = () => {
     const recent = S.games.slice(0, 8);
-    $('#pos').innerHTML = `${recent.length ? `<div class="helpbox"><p><b>Review one of your games</b></p><div class="list">${recent.map(x => `<button type="button" class="item" data-rv="${x.rid}"><span><b>${esc(x.opp)}</b> <small>${shortDate(x.end * 1000)} · ${S.cls[x.id].score === 1 ? 'won' : S.cls[x.id].score === 0 ? 'lost' : 'draw'}</small>${fpBadge(x) ? `<br>${fpBadge(x)}` : ''}</span></button>`).join('')}</div></div>` : ''}<div class="helpbox"><p><b>Set up a position</b></p><div class="row"><button type="button" class="alt" id="pstart">Start position</button><button type="button" class="alt" id="pcopy">Copy position</button></div>
+    $('#pos').innerHTML = `${recent.length ? `<div class="helpbox"><p><b>Review one of your games</b></p><div class="list">${recent.map(x => `<button type="button" class="item" data-rv="${x.rid}"><span><b>${nm(x.opp)}</b> <small>${shortDate(x.end * 1000)} · ${S.cls[x.id].score === 1 ? 'won' : S.cls[x.id].score === 0 ? 'lost' : 'draw'}</small>${fpBadge(x) ? `<br>${fpBadge(x)}` : ''}</span></button>`).join('')}</div></div>` : ''}<div class="helpbox"><p><b>Set up a position</b></p><div class="row"><button type="button" class="alt" id="pstart">Start position</button><button type="button" class="alt" id="pcopy">Copy position</button></div>
       <p class="note" style="margin-top:8px">Or paste a position (FEN):</p><textarea id="pfen" style="min-height:60px"></textarea><div class="row" style="margin-top:6px"><button type="button" id="pset">Use it</button></div><p class="msg" id="pmsg"></p></div>`;
     showBelowBoard($('#pos'));
     const reset = fen => { line.length = 0; line.push({ fen, uci: null, san: null }); cur = 0; $('#pos').innerHTML = ''; if (orient !== color) turnTo(color); show(); }; // (a set-up position: its own orientation again)
@@ -8147,9 +8149,9 @@ async function vGameLesson(L) {
   view.innerHTML = `${topbar(L.name, { sub: L.track, close: 'lessons' })}
     <div class="boardwrap"><div class="board" id="b"></div></div>
     <section class="panel"><p class="prompt">The idea</p>${L.idea.map(t => `<p>${esc(t)}</p>`).join('')}
-    <div class="helpbox"><p><b>An example ${ex.src === 'master' ? `from <span data-notr>${esc(ex.title)}</span>` : ownGames() ? `from your game against <span data-notr>${esc(ex.game.opp)}</span>` : 'from a real game'}</b></p><p>${esc(ex.why)}</p></div>
+    <div class="helpbox"><p><b>An example ${ex.src === 'master' ? `from <span data-notr>${esc(ex.title)}</span>` : ownGames() ? `from your game against <span data-notr>${nm(ex.game.opp)}</span>` : 'from a real game'}</b></p><p>${esc(ex.why)}</p></div>
     <p class="note">${ownGames() ? `The ${list.length} positions come from your own games and from master games.` : `The ${list.length} positions come from real games.`}</p></section>
-    <div class="actions"><button type="button" id="start">Solve ${list.length} positions</button></div>`;
+    <div class="actions"><button type="button" id="start">Solve ${list.length} position${list.length === 1 ? '' : 's'}</button></div>`;
   board = new Board($('#b'), { fen: ex.fen, orientation: ex.color });
   if (ex.last) board.lastMove(ex.last);
   board.arrow(ex.best, 'good');
@@ -8162,7 +8164,7 @@ function gameLessonSession(L, list, i, right) {
   let tries = 0, done = false;
   view.innerHTML = `${topbar(L.name, { sub: x.src === 'master' ? 'From a master game:' : ownGames() ? 'From your own games' : 'From a real game', subName: x.src === 'master' ? x.title : '', cnt: `${i + 1} / ${list.length}`, pct: i / list.length * 100, close: 'lesson-' + L.id })}
     <div class="boardwrap"><div class="board" id="b"></div></div>
-    <section class="panel"><p class="prompt">${x.src === 'master' ? `<span data-notr>${esc(x.title)}</span>` : ownGames() ? `Your game against <span data-notr>${esc(x.game.opp)}</span>` : 'A real game'}, move ${x.game ? x.game.moveNo : x.moveNo}. ${x.color === 'w' ? 'White' : 'Black'} to move: find the best move.</p>
+    <section class="panel"><p class="prompt">${x.src === 'master' ? `<span data-notr>${esc(x.title)}</span>` : ownGames() ? `Your game against <span data-notr>${nm(x.game.opp)}</span>` : 'A real game'}, move ${x.game ? x.game.moveNo : x.moveNo}. ${x.color === 'w' ? 'White' : 'Black'} to move: find the best move.</p>
     <p class="msg" id="msg"></p><div id="why" class="explain"></div><div class="row" id="act"></div></section>`;
   board = new Board($('#b'), { fen: x.fen, orientation: x.color, onMove: uci => attempt(uci) });
   if (x.last) board.lastMove(x.last);
@@ -8262,7 +8264,7 @@ function vEg(id) {
     <div class="boardwrap"><div class="board" id="b"></div></div>
     <section class="panel"><div class="helpbox"><p><b>Watch it on the board</b></p><p class="soft">Tap ▶ to go through the moves.</p><div id="demo"></div></div>
     <p class="prompt">The idea</p>${L.idea.map(t => `<p>${esc(t)}</p>`).join('')}</section>
-    <div class="actions"><button type="button" id="start">Play ${L.positions.length} positions</button></div>`;
+    <div class="actions"><button type="button" id="start">Play ${L.positions.length} position${L.positions.length === 1 ? '' : 's'}</button></div>`;
   board = new Board($('#b'), { fen: L.demo.fen, orientation: me });
   boardDemo($('#demo'), { start: L.demo.fen, moves: L.demo.moves.split(' '), me: L.demo.fen.split(' ')[1], notes: L.demo.notes, marks: L.marks })(0);
   $('#start').onclick = () => egSession(L, 0, []);
@@ -8863,13 +8865,13 @@ function vSkill(id) {
     head = `<p class="skbig">${esc(c.n ? KT.winConv(c.won, c.n, c.drew) : KT.convNone)}</p>${T.length ? `<p>${esc(KT.thrownN(T.length, c.lost, c.drew))}</p><p class="skkinds">${Object.entries(kinds).sort((a, b) => b[1] - a[1]).map(([k, n]) => `<span class="skchip"><b>${n}</b> <span>${esc(THROWN_KIND[k] || THROWN_KIND.none)}</span></span>`).join('')}</p>` : ''}`;
     how = `<p>${esc(SKHOW.converting)}</p>`;
     const list = SX.skillDuels(save, id).slice(0, 12);
-    games = { sub: KT.thrownSub, rows: list.map(x => `<a class="item" href="#game-${x.g.rid}${x.ply != null ? '-' + x.ply : ''}" data-ply="${x.ply ?? ''}"><span><b data-notr>${esc(x.g.opp)}</b> ${dt(x.g)}<br><small><span>${res(x.g)}</span> · <span>${esc(THROWN_KIND[x.kind] || THROWN_KIND.none)}</span></small></span></a>`) };
+    games = { sub: KT.thrownSub, rows: list.map(x => `<a class="item" href="#game-${x.g.rid}${x.ply != null ? '-' + x.ply : ''}" data-ply="${x.ply ?? ''}"><span><b data-notr>${nm(x.g.opp)}</b> ${dt(x.g)}<br><small><span>${res(x.g)}</span> · <span>${esc(THROWN_KIND[x.kind] || THROWN_KIND.none)}</span></small></span></a>`) };
   } else {
     const r = R.rows[id];
     head = `<p class="skbig ${r.word}" data-word="${r.word}">${esc(SKW[r.word])}</p>${r.n >= SKL.MIN_DUELS ? `<p><b>${esc(KT.gap(r.D, r.se))}</b> · <span>${esc(KT.playsLike(Math.round((R.rating || 0) + r.D)))}</span></p>` : ''}<p class="note">${esc(SKWIN[id](r.n))}</p>${skTrack(r, skPast(R, id), SX.skillName(id))}`;
     how = `<p>${esc(SKHOW[id])}</p><p>${esc(SKHOW.gap)}</p><p class="skrec">${esc(KT.record(r.l, r.w, r.d))}</p>`;
     const list = SX.skillDuels(save, id).filter(x => x.s === 0).slice(0, 12);
-    games = { sub: KT.gamesSub, rows: list.map(x => `<a class="item" href="#game-${x.g.rid}${x.ply != null ? '-' + x.ply : ''}" data-ply="${x.ply ?? ''}"><span><b data-notr>${esc(x.g.opp)}</b> ${dt(x.g)}<br><small><span>${res(x.g)}</span> · <span>${esc(KT.lossVs(Math.round(x.a), Math.round(x.b)))}</span></small></span></a>`) };
+    games = { sub: KT.gamesSub, rows: list.map(x => `<a class="item" href="#game-${x.g.rid}${x.ply != null ? '-' + x.ply : ''}" data-ply="${x.ply ?? ''}"><span><b data-notr>${nm(x.g.opp)}</b> ${dt(x.g)}<br><small><span>${res(x.g)}</span> · <span>${esc(KT.lossVs(Math.round(x.a), Math.round(x.b)))}</span></small></span></a>`) };
   }
   const mins = skillMinutes(id), rk = SKRAT[id], ch = rk ? skillRateChange(rk[0]) : null;
   const moves = `<p class="note">${esc(KT.movesGames)}</p><p class="skkinds"><span>${esc(KT.trainers)}</span> ${SKTR[id].map(t => `<span class="skchip">${esc(t)}</span>`).join('')}</p>
@@ -9267,7 +9269,7 @@ function tickImport() {
   const line = Y.line, txt = !line ? '' : line.move ? `Move ${line.move} of ${line.of}` : line.key ? `Double-checking key moment ${line.key} of ${line.of}` : 'Checking the endgame with the tablebase';
   if (prog.dataset.k !== Y.cur.id + ':' + n) {
     prog.dataset.k = Y.cur.id + ':' + n;
-    prog.innerHTML = `<p><b>${n === 1 ? '1 game waiting.' : `${n} games waiting.`}</b> <span>Analysing the game vs</span> <b data-notr>${esc(Y.cur.opp)}</b>. <span>It goes on in the background: you can leave this screen.</span></p><div class="progress"><i id="pbar" style="width:${Y.pct}%"></i></div><p class="soft" id="ptext"></p>`;
+    prog.innerHTML = `<p><b>${n === 1 ? '1 game waiting.' : `${n} games waiting.`}</b> <span>Analysing the game vs</span> <b data-notr>${nm(Y.cur.opp)}</b>. <span>It goes on in the background: you can leave this screen.</span></p><div class="progress"><i id="pbar" style="width:${Y.pct}%"></i></div><p class="soft" id="ptext"></p>`;
   }
   const pb = prog.querySelector('#pbar'), pt = prog.querySelector('#ptext');
   if (pb) pb.style.width = Y.pct + '%';
@@ -9280,7 +9282,7 @@ async function runImport2(text) {
   const { fresh, dups, skipped } = pickNew(text, parsePgn, S.games, S.queue);
   if (!fresh.length) {
     if (dups.length) prog.innerHTML = `<p class="msg ok">${dups.length === 1 ? 'This game is already in your games.' : `All ${dups.length} games are already in your games.`}</p>
-      <div class="list">${dups.slice(0, 5).map(g => `<a class="item" href="#game-${g.rid}"><span><b>${esc(g.opp)}</b><br><small>${shortDate(g.end * 1000)} · open its review</small></span></a>`).join('')}</div>`;
+      <div class="list">${dups.slice(0, 5).map(g => `<a class="item" href="#game-${g.rid}"><span><b>${nm(g.opp)}</b><br><small>${shortDate(g.end * 1000)} · open its review</small></span></a>`).join('')}</div>`;
     else if (S.queue.length) { prog.innerHTML = '<div id="qprog"></div>'; tickImport(); }
     else if (/https?:\/\//.test(text) && !/\[Event /.test(text)) prog.innerHTML = `<p class="msg bad">That's a link, not the game itself.</p><p>The app can't open Chess.com. In the Chess.com app, open the game, tap Share, choose PGN and copy it, then paste it here. Or send the link to Claude in your chat, and Claude can import it for you.</p>`;
     else if (skipped) prog.innerHTML = isBlitz() ? `<p class="msg bad">No rapid or blitz games in this text.</p><p>Only your own games at 3 minutes or longer are imported; bullet is skipped.</p>` : `<p class="msg bad">No rapid games in this text.</p><p>Only your own games at 10 minutes or longer are imported; blitz and bullet are skipped.</p>`;

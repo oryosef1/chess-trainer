@@ -3,6 +3,9 @@ import { chromium } from 'playwright';
 import { readFileSync, mkdirSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { join } from 'node:path';
+import { watchScript, checkWatched } from './hecheck.mjs';
+// what every Hebrew session showed wrong (a move not isolated left-to-right, a banned word, a wrong plural): run.mjs prints it and fails on it
+export const HE_WATCH = new Map();
 
 const HERE = fileURLToPath(new URL('.', import.meta.url));
 export const SHOTS = join(HERE, 'shots');
@@ -23,8 +26,11 @@ export async function launch({ phone = false, lang = 'en', baseURL, browser, loo
     : { viewport: { width: 1280, height: 900 }, serviceWorkers: 'block', baseURL, ...(scheme ? { colorScheme: scheme } : {}) });
   await seedLook(ctx, { look, mode });
   await ctx.addInitScript(l => { try { localStorage.setItem('lang', l); } catch (e) { /* none */ } }, lang);
+  if (lang === 'he') await ctx.addInitScript(watchScript());
   const page = await ctx.newPage();
-  return { browser: br, ctx, page, close: async () => { await ctx.close(); if (!browser) await br.close(); } };
+  return { browser: br, ctx, page, close: async () => {
+    if (lang === 'he') { try { for (const m of checkWatched(await page.evaluate(() => window.__hewatch || {}))) HE_WATCH.set(m, (HE_WATCH.get(m) || 0) + 1); } catch (e) { /* page already closed */ } }
+    await ctx.close(); if (!browser) await br.close(); } };
 }
 
 // Open the app in dev (memory) mode at #hash and wait until the first screen has rendered.
