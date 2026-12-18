@@ -7890,9 +7890,12 @@ function vSettings() {
   for (const b of view.querySelectorAll('#langs [data-l]')) b.onclick = () => { setLang(b.dataset.l); applyDir(); route(); };
   const engStat = () => {
     const k = engine.kind(), nps = engine.speed(k), w = engine.wanted();
-    $('#engstat').textContent = (engine.crashed() ? 'The app closed while the engine was starting (the phone ran out of memory), so a safer setup is used now. To try the strong one again, tap Full and reopen the app. ' : w === 'full' && engine.fullFailed() ? "The full engine didn't load on this device, so the lite one is used. Test again on Wi-Fi to retry. " : '')
-      + `Now: ${engine.label()}.` + (nps ? ` On this device a deep check takes about ${Math.round(engine.budget('deep') / nps)} s and looks about ${depthWord(k, engine.budget('deep'))} moves ahead.` : ' Not measured on this device yet.')
-      + (w === 'full' ? ' The download is about 100 MB, once; use Wi-Fi.' : '');
+    // one sentence a span, so each has its Hebrew (js/i18n-he-ui.js)
+    const says = [engine.crashed() ? 'The app closed while the engine was starting (the phone ran out of memory), so a safer setup is used now. To try the strong one again, tap Full and reopen the app.' : w === 'full' && engine.fullFailed() ? "The full engine didn't load on this device, so the lite one is used. Test again on Wi-Fi to retry." : '',
+      `Now: ${engine.label()}.`, nps ? `On this device a deep check takes about ${Math.round(engine.budget('deep') / nps)} s and looks about ${depthWord(k, engine.budget('deep'))} moves ahead.` : 'Not measured on this device yet.',
+      w === 'full' && k === 'lite' && !engine.fullFailed() && !engine.crashed() ? 'The full engine comes at the next start.' : '', // (the first visit runs the lite one: js/engine.js kind)
+      w === 'full' ? 'The download is about 100 MB, once; use Wi-Fi.' : ''].filter(Boolean);
+    $('#engstat').innerHTML = says.map(x => `<span>${esc(x)}</span>`).join(' ');
   };
   engStat();
   for (const b of view.querySelectorAll('[data-nm]')) b.onclick = () => {
