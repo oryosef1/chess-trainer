@@ -72,6 +72,10 @@ Today is built from seven blocks (Calculation, Tactics, Your games, Endgames, Le
 (`S.planCap`, `planTake`), says "3 for today (20 waiting)" and ends on "Next in plan". The prep tree's new moves come first in Openings, paced to a dated
 prep's game (`treeBudget`). `js/plan.js` is pure: `plan({ hours, queues, pace, mustDos, done })`, `ewma`, the active-time timer. `js/app.js` builds the queues in `vToday`, and every session calls `paceStart(kind, items)` / `paceStop(items)` (`resultScreen` and a route change stop it). Saved in `S.meta.dayHours`, `S.meta.pace` and `daily().blockSecs` / `blockItems`; all default safely when absent. Calculation drill A plugs in at `bcDueCount` in `vToday`. Hebrew: `js/i18n-he-plan.js`.
 
+## One truth about him
+
+Every number the screens show about the player, and the one name of each weak spot, come from `js/stats.js` (spec: `docs/specs/2026-12-19-one-truth.md`). It is pure: `snapshot(save)` gives This week (today and the 6 days before, its dates shown) and Last week, the rating line of the last 40 games (`ratingRecent`), the villains (each weak-spot kind this week against usually) and Past weeks (calendar weeks, `calWeeks`, which the roast's cover and trend read too). The rating of a window is A → B: after the last game before it, then after its last game (`ratingSpan`; `myElo` is the rating after the game). "blunders a game" is `blundersOf` (labelCounts); a weak spot's "times" are costly moves by `FIX_KEY` (`kindOf`, `kindCounts`). `NAMES` is the glossary (one name per idea, Hebrew in `js/i18n-he-stats.js`), `mustLabel` Today's Must chip, `lvText`, `LV_NOTE` and `MUST_NOTE` the level and Must wording. `app.js` builds the save (`saveOf()`) and formats; it counts nothing itself (`tests/stats.test.mjs` guards that). Me is the rating, Your focus (`focusSpots()`, one tap to each drill), This week and Details (`#me-spots`, `#me-weeks`, `#me-ratings`, `#me-level`, `#me-lines`, `#me-data`). Tests: `tests/stats.test.mjs` (Or's numbers with `CT_BACKUP`), `e2e/truth.mjs` part 2.
+
 ## Looks
 
 Four looks (Club Night, Arcade, Study, Classic), each light and dark, picked in Settings (`docs/specs/2026-12-17-looks.md`). A look is `css/look-<id>.css`:
@@ -89,6 +93,19 @@ Set skins: with "Match the app to the set" on (`PREF.setSkin`, default on; Setti
 per set in plain hex, plus the looks' private colours mapped to it), the set's mode (`data-theme`; Settings -> Colours says "Set by <set>") and a display font for
 page titles, Today's headline and big numbers (`#skinfont`, a Google Fonts family with Hebrew). `SKINS` in `js/looks.js` holds each set's mode, boot colour and
 font; `tests/skins.test.mjs` checks every skin against the looks' contrast rules and the head script against `SKINS`; `e2e/skins.mjs` tests it (shots `skin-<id>-*`).
+
+Our own pictures (drawn in `art/`, exported by `art/export_app.py`): the weekly roast's stickers `img/stickers/<card id>.webp` (256 px), the opening crests
+`img/crests/<id>.webp` and the coach, a knight with a teal scarf, `img/mascot/<face>.webp` (192 px). `js/pics.js` is pure: which picture goes where (`crestOf`
+a tree: Or's caro, d, dragon, gr, white, Bini's Scandinavian and Grünfeld, the Najdorf prep reuses e4; `faceOf` a move label, read from his side on the review;
+`scoreOf`/`endFace`/`cheers` an end screen's headline), the alt text in English and Hebrew and the `<img>` (lazy, its width and height, `data-pic`); styles
+`css/pics.css` (frames and borders in tokens; the pictures keep their colours). Each roast card has its sticker; the tree cards, the opening panel (beside the
+tree's name) and the prep page's part titles their crests; the coach sits in the coach box of the review and the analysis board (one `<img>` per box, its
+picture swapped: `coachFig`), on end screens (`resultScreen`: proud from 80%, happy from half, thinking below) and empty states; Settings -> Comfort ->
+"Show the coach" (`PREF.coach`, default on; `body[data-coach=off]`). The effects are in `js/motion.js` (off under reduced motion, and under webdriver
+without `?motion`): the sticker's slap, sparkles on a Brilliant badge and a crack on a Blunder badge (once per move), confetti (a drill session with 80% or
+more right, a lesson's first finish or a repeat at 100%, a rank-up (once per rank), a won sparring play-out), a flame on Today when the day's plan is done; CSS animations from a few nodes, no work per frame.
+The service worker caches the pictures when first used (ART), never in the precache. Tests: `tests/pics.test.mjs`, `e2e/artwire.mjs` (shots `artwire-*`);
+`node tools/perf.mjs --parts cold,fx --devices phone --runs 1` fires each effect with motion on and reports its long tasks.
 
 ## Tests
 

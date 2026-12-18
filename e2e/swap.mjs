@@ -184,7 +184,8 @@ export async function swap({ url, browser }) {
       } else failures.push(tag('no miscount event with a swap in the games'));
 
       /* the weak spot, the retired bc items and Today's rows */
-      const ws = await page.evaluate(() => { const S = window.__ct.S, n = S.games.slice(0, 40).reduce((a, g) => a + S.cls[g.id].events.filter(e => e.kind === 'miscount' || e.kind === 'trade').length, 0); return { n, has: window.__ct.weakSpots().some(x => x.key === 'miscount') }; });
+      // Changed 2026-12-19 (docs/specs/2026-12-19-one-truth.md D4): the weak spot counts its costly moves (js/stats.js kindCounts), the rule of every kind
+      const ws = await page.evaluate(() => { const S = window.__ct.S, n = window.__ct.SX.kindCounts(S.games.slice(0, 40), S.cls).miscount || 0; return { n, has: window.__ct.weakSpots().some(x => x.key === 'miscount') }; });
       check(ws.n < 3 || ws.has, tag(`the weak spot shows with ${ws.n} events: ${ws.has}`));
       const ret = await page.evaluate(() => {
         const S = window.__ct.S; let hit = null;

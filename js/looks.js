@@ -17,7 +17,7 @@ export const bootBg = (id, mode) => (LOOKS[id] || LOOKS.club).bg[mode === 'dark'
 
 // set: the board and piece set ('look' = the look's own, 'classic' = the old pieces on PREF.board, or an id of img/sets/sets.json)
 // setSkin: "Match the app to the set" (Settings, under Board and pieces): one of the 20 extra sets also colours the whole app (SKINS below)
-export const PREF_DEF = { board: 'look', set: 'look', setSkin: true, text: 'm', sound: true, vibe: true, coords: true, auto: false, speed: 'n', look: 'club', mode: 'auto', lookAsked: false };
+export const PREF_DEF = { board: 'look', set: 'look', setSkin: true, text: 'm', sound: true, vibe: true, coords: true, coach: true, auto: false, speed: 'n', look: 'club', mode: 'auto', lookAsked: false };
 // saved prefs (any older shape) -> the prefs to use. Once, when the save has no `look` key: board 'green' (the old default) becomes 'look'.
 // Once, when it has no `set` key: pieces 'standard' becomes the set 'classic' (its board kept); Modern (removed: its licence forbids commercial use) and anything else the look's own.
 export function migratePrefs(saved) {

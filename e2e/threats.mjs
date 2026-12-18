@@ -229,7 +229,8 @@ export async function threats({ url, browser }) {
       check(await waitFor(page, () => !!document.body.dataset.thr, 20000) && /^1 \/ 10$/.test(await page.evaluate(() => document.querySelector('.topbar .cnt')?.textContent || '')), tag('the due session holds 10'));
       // the weak spot (its task is the roast's fix button too): fz, missed items first
       const ws = await page.evaluate(() => { delete document.body.dataset.thr; __ct.asking = null; const s = __ct.weakSpots().find(x => x.key === 'ignored'); if (s) s.task.start(); else location.hash = 'thrdrill-fz'; return s ? { label: s.task.label, title: s.title, why: s.why } : null; });
-      if (ws && full) check(ws.label === 'His threats: the ones you missed' && /a threat was on the board and your move did not stop it/.test(ws.why), tag('the weak spot: ' + JSON.stringify(ws)));
+      // Changed 2026-12-19 (docs/specs/2026-12-19-one-truth.md D3): the weak spot is named by the glossary, and its task (Today's Must chip) is that name and its target
+      if (ws && full) check(ws.title === 'Ignored threats' && /^Ignored threats: \d+ positions?$/.test(ws.label) && /a threat was on the board and your move did not stop it/.test(ws.why), tag('the weak spot: ' + JSON.stringify(ws)));
       check(await waitFor(page, () => /thrdrill-fz/.test(location.hash) && !!document.body.dataset.thr, 20000), tag('the weak spot opens the drill in fz mode'));
       check(await waitFor(page, () => !!window.__ct.asking, 20000) && await page.evaluate(() => window.__ct.asking.src === 'missed'), tag('fz: a missed item first'));
       // the roast's fix card for `ignored` uses the same weak spot (its button runs task.start)

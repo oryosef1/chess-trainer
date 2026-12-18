@@ -16,4 +16,6 @@ export const HE_LOOKS = {
   "Match the app to the set": "להתאים את האפליקציה לערכה",
   "The whole app in the set's colours and heading font": "כל האפליקציה בצבעים ובגופן הכותרות של הערכה",
   "Set by": "נקבע לפי",
+  "Show the coach": "להציג את המאמן",
+  "The knight beside the coach's words and on end screens": "הפרש לצד דברי המאמן ובמסכי הסיום",
 };

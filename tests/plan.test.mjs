@@ -157,6 +157,7 @@ globalThis.localStorage = globalThis.localStorage || { getItem: () => null, setI
 const { HE } = await import('../js/i18n-he.js');
 const { HE_PLAN } = await import('../js/i18n-he-plan.js');
 const { mask } = await import('../js/i18n.js');
+const { NAMES: SXN, mustLabel, FOCUS_TITLE } = await import('../js/stats.js');
 const { keepsPlaceholders } = await import('./he-ph.mjs');
 
 test('Hebrew for the plan: every string keeps its placeholders and has Hebrew', () => {
@@ -171,9 +172,9 @@ test('Hebrew for the plan: the sentences Today makes (as masked by i18n.js) all 
     'Learn from your own games while you remember them.', 'One idea, then positions to check it stuck.', 'Small skills that turn draws into wins.', 'Use it in a real game against the coach.',
     'A weak spot from your recent games comes first.', 'Review your last loss first, while you remember it.', '3 of your recent mistakes, then your game checklist.', 'First your 1 must-do.', 'First your 3 must-dos.',
     'Two losses in a row: done for today.', 'After your break, from 14:30. Train meanwhile.', 'Rated games: after 14:30', 'Rated games: after your last-loss review', 'First review your last loss, while you remember it.', 'Rapid on Chess.com (10 min or more), then import it.', 'Play on Chess.com, then import them here.', '2 today', 'Done today · 4',
-    'You leave pieces loose', 'You miss his threats', 'You walk into forks', 'You walk into discovered attacks', 'You walk into mating attacks', 'You walk into tactics', 'You let won games slip', 'You blunder when you move fast',
-    'Time trouble costs you', 'Your results after 1.e4 c5', 'Blunder check: save the loose piece', 'See his threat first', 'Puzzles: tactics against you', 'Puzzles: Forks', 'Puzzles: Discovered attacks', 'Puzzles: Back-rank mates',
-    'Calculation: see the whole line first', 'Puzzle Rush: fast and accurate', 'Caro-Kann: learn or review a line', 'Accelerated Dragon: learn or review a line', 'Grünfeld: learn or review a line', 'White with 1.e4: learn or review a line',
+    // Changed 2026-12-19 (docs/specs/2026-12-19-one-truth.md D3): Today names a weak spot by the glossary's one name, and its Must chip is that name and its target
+    ...Object.keys(SXN).flatMap(k => [SXN[k].name, mustLabel(k, 1), mustLabel(k, 5)]), FOCUS_TITLE, 'Results after 1.e4 c5', 'See his threat first',
+    'Puzzles: tactics against you', 'Puzzles: Forks', 'Puzzles: Discovered attacks', 'Puzzles: Back-rank mates', 'Caro-Kann: learn or review a line', 'Accelerated Dragon: learn or review a line', 'Grünfeld: learn or review a line', 'White with 1.e4: learn or review a line',
     'Black against 1.d4 and the rest: learn or review a line'];
   const DICT_OK = new Set(['Openings', 'Calculation', 'Tactics', 'Your games', 'Lesson', 'Endgames', 'Play', 'Next']);   // whole words kept in the fixed list of js/i18n.js
   const miss = made.filter(s => !DICT_OK.has(s)).map(s => mask(s.trim()).t).filter(t => !HE[t]);

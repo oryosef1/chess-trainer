@@ -21,6 +21,7 @@ export const VILLAIN_THEMES = {
   ignored: ['defensiveMove', 'intermezzo', 'hangingPiece'],
   tactic: ['fork', 'pin', 'skewer', 'discoveredAttack', 'doubleCheck', 'backRankMate'],
   missed: ['hangingPiece', 'fork', 'pin', 'discoveredAttack', 'attraction', 'deflection'],
+  punish: ['hangingPiece', 'fork', 'pin', 'discoveredAttack', 'attraction', 'deflection'], // his mistake, unpunished (js/stats.js FIX_KEY)
   slip: ['defensiveMove', 'quietMove', 'advancedPawn', 'promotion'],
   endgame: ['pawnEndgame', 'rookEndgame', 'queenEndgame', 'bishopEndgame', 'knightEndgame'],
 };

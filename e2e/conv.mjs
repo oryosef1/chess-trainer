@@ -351,7 +351,8 @@ export async function conv({ url, browser }) {
         check(r3.retired.every(Boolean) && !r3.due.includes('ctrades') && !r3.due.includes('simplify') && !r3.due.includes('finish'), tag('finishing retires the old lessons: ' + JSON.stringify(r3)));
         await page.evaluate(() => { const S = window.__ct.S; delete S.deck['l-finish']; delete S.deck['l-ctrades']; delete S.deck['l-simplify']; });
       }
-      const ws = await page.evaluate(() => { const S = window.__ct.S; return { has: window.__ct.weakSpots().some(x => x.key === 'punish'), n: S.games.slice(0, 40).reduce((a, g) => a + S.cls[g.id].events.filter(e => e.oppJustBlundered && e.ply > 0).length, 0) }; });
+      // Changed 2026-12-19 (docs/specs/2026-12-19-one-truth.md D4): the weak spot counts its costly moves (js/stats.js kindCounts), the rule of every kind
+      const ws = await page.evaluate(() => { const S = window.__ct.S; return { has: window.__ct.weakSpots().some(x => x.key === 'punish'), n: window.__ct.SX.kindCounts(S.games.slice(0, 40), S.cls).punish || 0 }; });
       check(ws.n < 3 || ws.has, tag(`the weak spot shows with ${ws.n} events: ${ws.has}`));
       if (ws.has) {
         await page.evaluate(() => { const x = window.__ct.weakSpots().find(y => y.key === 'punish'); x.task.start(); });

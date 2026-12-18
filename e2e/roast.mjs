@@ -103,18 +103,22 @@ export async function roast({ url, browser }) {
       await page.evaluate(() => { location.hash = 'today'; }); await sleep(900);
       await page.evaluate(() => { __ct.syncKick(); __ct.roastCheck(); }); await sleep(700);
       check(dev, 'it does not pop up again in the same page', (await roastUp()) === null);
+      // Changed 2026-12-19 (docs/specs/2026-12-19-one-truth.md D6): the roast row is in Me's This week card, the past weeks are Me › Details › Past weeks
       await page.evaluate(() => { location.hash = 'me'; }); await sleep(1500);
-      const me = await page.evaluate(() => ({ card: !!document.querySelector('#roastcard'), top: document.querySelector('#roastcard a[href="#roast"]')?.innerText || '', past: [...document.querySelectorAll('#roastcard a[href^="#roast-"]')].map(a => ({ h: a.getAttribute('href'), t: a.innerText.replace(/\s+/g, ' ') })) }));
-      check(dev, 'the Me page has the Weekly roast row and past weeks', me.card && !!me.top && me.past.length >= 2 && me.past.length <= 8, JSON.stringify(me));
-      await noScroll('the Me page'); await english('the roast card on the Me page', '#roastcard');
-      await page.evaluate(() => { location.hash = 'me'; }); await sleep(700);
+      const top = await page.evaluate(() => document.querySelector('#me-week a[href="#roast"]')?.innerText || '');
+      await page.evaluate(() => { location.hash = 'me-weeks'; }); await sleep(1200);
+      const me = await page.evaluate(() => ({ card: !!document.querySelector('#roastcard'), past: [...document.querySelectorAll('#roastcard a[href^="#roast-"]')].map(a => ({ h: a.getAttribute('href'), t: a.innerText.replace(/\s+/g, ' ') })) }));
+      check(dev, 'the Me page has the Weekly roast row and Past weeks lists the weeks', me.card && !!top && me.past.length >= 2 && me.past.length <= 8, JSON.stringify({ top, ...me }));
+      await noScroll('Past weeks'); await english('the past weeks', '#roastcard');
       await page.click(`#roastcard a[href^="#roast-"]:not([href="${WEEK}"])`); await page.waitForSelector('#roast[data-card="cover"]', { timeout: 120000 }); await sleep(600);
       const h1 = await hash();
       check(dev, 'a past week opens from the list', /^#roast-\d{8}$/.test(h1) && h1 !== WEEK, h1);
-      // × goes back to where he was (Me), then the row opens the latest week
+      // × goes back to where he was (Past weeks), then Me's row opens the latest week
       await page.click('#rx'); await sleep(700);
-      check(dev, '× goes back to the Me page', (await roastUp()) === null && (await hash()) === '#me', await hash());
-      await page.click('#roastcard a[href="#roast"]'); await page.waitForSelector('#roast[data-card="cover"]', { timeout: 120000 }); await sleep(500);
+      check(dev, '× goes back to Past weeks', (await roastUp()) === null && (await hash()) === '#me-weeks', await hash());
+      await page.evaluate(() => { location.hash = 'me'; }); await sleep(1200);
+      await noScroll('the Me page'); await english('the roast row on the Me page', '#me-week');
+      await page.click('#me-week a[href="#roast"]'); await page.waitForSelector('#roast[data-card="cover"]', { timeout: 120000 }); await sleep(500);
       check(dev, 'the row opens the latest week', (await hash()) === '#roast', await hash());
       await page.keyboard.press('Escape'); await sleep(600);
       check(dev, 'Escape closes it', (await roastUp()) === null && (await hash()) === '#me', await hash());
