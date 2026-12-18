@@ -69,6 +69,7 @@ import { convLessonSteps } from './convlesson.js';
 import { threatAt, thrItemAt, thrPool, thrPick, thrId, thrFacts, parryKind, ownerOf, thrQueue, refMoves, thrSearchGame, THR_V } from './threat.js';
 import { T as TT } from './thrtext.js';
 import * as FP from './fairplay.js';
+import * as RM from './remind.js'; // the daily reminder as a calendar file (no server)
 import * as SX from './stats.js'; // one truth about him (docs/specs/2026-12-19-one-truth.md): every stat label, its window and the one name of each weak spot
 import { K as KT, WORD as SKW, WINDOW as SKWIN, HOW as SKHOW, TRAINERS as SKTR, RATING_OF as SKRAT, THROWN_KIND, BOOK_NAMES, insightText } from './skilltext.js'; // the skill card's words (docs/specs/2026-12-18-skills.md)
 
@@ -1512,7 +1513,7 @@ function vToday() {
     <div class="nx">${ic(GI[next.g], GC[next.g], 'big')}<div><h2>${esc(next.short)}${next.must ? ' <span class="musttag">Must</span>' : ''}</h2><p>${next.sHtml || esc(next.why || next.s)}</p>${next.blk ? `<p class="soft nxmin">${minTxt(next.minutes)}</p>` : ''}</div></div>
     ${next.href ? `<a href="${next.href}" tabindex="-1"><button type="button">Start</button></a>` : `<button type="button" data-go="${next.blk}">${goLabel(next)}</button>`}</section>`
     : open.length ? `<section class="hero next"><div class="eyebrow"><span>Training done</span></div><h2>${esc(open[0].short)}</h2><p>${esc(open[0].s)}</p>${open[0].wait && open[0].href && open[0].href.startsWith('#game-') ? `<a href="${open[0].href}" tabindex="-1"><button type="button">Review it now</button></a>` : ''}</section>`
-    : `<section class="hero next" id="plandone"><div class="eyebrow"><span>All ${steps.length} done</span></div><h2>Today's plan is complete</h2><p>Anything more is a bonus. Pick something in Train.</p></section>`}
+    : `<section class="hero next" id="plandone"><div class="eyebrow"><span>All ${steps.length} done</span></div><h2>Today's plan is complete</h2><p>Anything more is a bonus. Pick something in Train.</p>${remindHtml('remind-t')}</section>`}
   </div><div class="today-plan">
   <section class="card plancard"><h2>Training today</h2>
   ${open.length ? `<div class="list plan">${open.map(rowHtml).join('')}</div>` : ''}
@@ -1525,6 +1526,7 @@ function vToday() {
   ${must.length ? `<a class="item wkline" href="#me">${ic('fire', 'var(--acc)')}<span><b>${esc(SX.FOCUS_TITLE)}</b><br><small class="wks">${must.map(x => `<span>${esc(x.title)}</span>`).join('')}</small></span></a>` : ''}
   </div></div>`;
   if ($('#bkin3')) { backupPicker($('#bkin3')); $('#nomove').onclick = () => { S.meta.noMove = true; saveMeta(); vToday(); }; }
+  remindWire($('#remind-t'));
   motion.flame($('#plandone'), 'flame:' + localDate()); // the day's plan is done (lit once a day; steady on a redraw)
   prepTodayWire(); fpTodayWire();
   // the hours: one button in the header, a menu of the choices (a tap outside it closes it)
@@ -9359,6 +9361,42 @@ function srcWire() {
     if (syncOn()) fetchNew({ force: true }).then(() => pumpQueue()).catch(() => {});
   };
 }
+// ---- the daily reminder as a calendar file (docs/specs/2026-12-19-new-users.md section 2: no server, so no push) ----
+// The time is kept on this device (PREF.remindAt). One widget, used in Settings and on Today when the day's plan is done.
+const remindAt = () => (RM.validTime(PREF.remindAt) ? PREF.remindAt : RM.DEFAULT_AT);
+const remindHtml = id => `<div class="remind" id="${id}"><div class="row" style="align-items:center;gap:10px"><input type="time" class="field remindat" value="${remindAt()}" aria-label="Reminder time" data-notr style="width:auto" step="900"><button type="button" class="alt remindbtn">Add a daily reminder to my calendar</button></div><p class="msg remindmsg" role="status"></p></div>`;
+function remindWire(root) {
+  if (!root) return;
+  const inp = root.querySelector('.remindat'), msg = root.querySelector('.remindmsg');
+  inp.onchange = () => { if (RM.validTime(inp.value)) setPref('remindAt', inp.value); else inp.value = remindAt(); };
+  root.querySelector('.remindbtn').onclick = () => {
+    if (RM.validTime(inp.value)) setPref('remindAt', inp.value);
+    const url = location.origin + location.pathname.replace(/index\.html$/, '') + '#today';
+    const ok = RM.downloadIcs(RM.icsReminder({ at: remindAt(), lang: getLang(), url }));
+    msg.className = 'msg remindmsg ' + (ok ? 'ok' : 'bad'); msg.textContent = trNow(ok ? 'Reminder file saved. Open it to add it to your calendar.' : 'The reminder file could not be made.');
+  };
+}
+// ---- Delete my data (Settings). Behind a localhost-only flag (?deldata) until the product decision to ship it. ----
+const DELDATA = typeof location !== 'undefined' && location.hostname === 'localhost' && /[?&]deldata\b/.test(location.search);
+function deleteDataWire() {
+  const open = $('#deldata'); if (!open) return;
+  const box = $('#delbox');
+  open.onclick = () => {
+    open.hidden = true;
+    box.innerHTML = `<div class="helpbox" role="alertdialog" aria-labelledby="delq"><p id="delq"><b>Delete everything saved for this profile? This cannot be undone, and you will be signed out.</b></p>
+      <div class="row"><button type="button" class="alt" id="delyes">Yes, delete everything</button><button type="button" class="alt" id="delno">Keep my data</button></div><p class="msg" id="delmsg" role="status"></p></div>`;
+    $('#delno').onclick = () => { box.innerHTML = ''; open.hidden = false; open.focus(); };
+    $('#delyes').onclick = async () => {
+      const yes = $('#delyes'), no = $('#delno'), m = $('#delmsg'); yes.disabled = no.disabled = true; m.className = 'msg'; m.textContent = trNow('Deleting…');
+      try {
+        const n = await store.eraseProfile(); await store.eraseLocal(); window.__deleted = n; // (window.__deleted: what went, for the browser test)
+        m.className = 'msg ok'; m.textContent = trNow('Deleted. Signing you out…');
+        forgetAccount(); try { await store.signOut(); } catch (e) { /* not signed in (memory mode) */ }
+        setTimeout(() => { location.hash = ''; location.reload(); }, DELDATA && /[?&]nodelreload\b/.test(location.search) ? 3.6e6 : 900);
+      } catch (e) { yes.disabled = no.disabled = false; m.className = 'msg bad'; m.textContent = trNow('Not everything was deleted. Try again.') + (e && e.code ? ' (' + e.code + ')' : ''); }
+    };
+  };
+}
 function vSettings() {
   const opt = (k, v, label, extra = '') => `<button type="button" class="opt ${PREF[k] === v ? 'on' : ''}" data-k="${k}" data-v="${v}" aria-pressed="${PREF[k] === v}">${extra}<span>${label}</span></button>`;
   const sw = (k, label, sub) => `<button type="button" class="item nochev sw" data-sw="${k}" role="switch" aria-checked="${!!PREF[k]}"><span><b>${label}</b><br><small>${sub}</small></span><span class="switch"><i></i></span></button>`;
@@ -9403,9 +9441,11 @@ function vSettings() {
   <section class="card" id="namecard"><h2>Chess.com username</h2><p class="note">Your games are found by this name.</p>
     <input id="ccn" class="field" autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="Chess.com username" value="${esc(USER)}">
     <div class="row"><button type="button" class="alt" id="ccnsave">Save</button></div><p class="msg" id="ccnmsg"></p></section>
+  <section class="card" id="remindcard"><h2>Daily reminder</h2>${remindHtml('remind-s')}<p class="note">Saves a calendar file with one event a day. Open it to add it to your calendar. Nothing is sent anywhere.</p></section>
   <section class="card"><h2>Account</h2><p class="note">Signed in as <b>${esc((store.user && store.user.email) || '')}</b>. ${acctHtml()}. These settings are kept on this device; your training progress is in your Google account.</p>
     <div class="row"><button type="button" class="alt" id="sout">Sign out</button></div>
-    <details class="helpbox" style="margin-top:12px"><summary><b>Bring over progress from a backup file</b></summary><p>Replaces this profile's progress with the backup's.</p><div id="bkin2"></div></details></section>`;
+    <details class="helpbox" style="margin-top:12px"><summary><b>Bring over progress from a backup file</b></summary><p>Replaces this profile's progress with the backup's.</p><div id="bkin2"></div></details></section>
+  ${DELDATA ? `<section class="card" id="delcard"><h2>Delete my data</h2><p class="note">Deletes this profile's games, reviews and opening cards from your account and signs you out. Backup files you saved stay where you put them.</p><div class="row"><button type="button" class="alt" id="deldata">Delete my data</button></div><div id="delbox"></div></section>` : ''}`;
   const FEN = 'r1bqkb1r/pppp1ppp/2n2n2/4p2Q/2B1P3/8/PPPP1PPP/RNB1K1NR w KQkq - 4 4';
   const draw = () => { if (board) board.destroy(); board = new Board($('#b'), { fen: FEN, orientation: 'w' }); board.lastMove('d1h5'); board.arrow('h5f7', 'good'); };
   draw();
@@ -9434,6 +9474,7 @@ function vSettings() {
     forgetAccount(); await store.signOut(); location.hash = ''; location.reload();
   };
   backupPicker($('#bkin2'));
+  remindWire($('#remind-s')); deleteDataWire();
   $('#ccnsave').onclick = async () => {
     const u = $('#ccn').value.trim().toLowerCase(), msg = $('#ccnmsg');
     if (!/^[a-z0-9_-]{3,25}$/.test(u)) { msg.className = 'msg bad'; msg.textContent = trNow('Type your username as it shows on Chess.com.'); return; }
@@ -9847,7 +9888,7 @@ async function bootWarm(rep, url) {
   { const pl = await (S.profilesP || store.loadProfiles()); S.profilesP = null; S.profilesOk = pl !== null; S.profiles = pl || []; }
   step('');
   // for the browser tests, on localhost ?dev only: the state and the card functions
-  if (location.hostname === 'localhost' && /dev/.test(location.search)) Object.assign(window.__ct ||= { }, { setupScreen: vWelcome, swapCourse, lessonFinish, lessonDue, punServes, positionCandidates, convRecSync, convBad, punRun, punPick, punDue, punState, convPoolNow, ensureConvOk, convRec, convPick: punPick, finishCourse, convertCandidates, swapRun, swapMig, weakSpots, swapBuilt, swapPoolNow, swapPick, swapDue, swapState, bcCounts, bcPick, bcDue, bcPoolNow, drillState, S, CD, TREES, activeTrees, prepTrees, allTrees, planTrees, prepOn, allDueN, regOf, cardsOf, treeDue, nowCtx, daily, learnBlock, newMovesLeft, dayNewLimit, treeBudget, lastGameUnreviewed, pieceItem, treeNext, PL, paceStart, paceStop, dayHours, caroMatch, bossCandidates, reviewMoves, PREF, ana: () => ({ open: !!ANA, now: anaNow() }), engineWaiting: () => engine.waiting(), SP, sparScope, sparTargets, sparPlanScope, learnChain, PR, prepById, prepMake, prepSave, prepReady, scoutKept, focusSpots, focusDone, forceSpots: list => { FORCED_SPOTS = Array.isArray(list) ? list : null; }, ensureCards, bcPuzzles, replyRateLine, focusList, focusGraded, bforceLeft, markSeen, puzState, thrPoolNow, thrDue, thrDay, thrState, thrSearch, thrCatchUp, refMig, thrMissedOpen, thrPickNew, thrDueCount, ownerNow, villainStats, loadSeed, storeGame: g => store.put('games', g.id, gameDoc(g)), thrRunList: list => { S.thrList = list; go('thrdrill-list'); }, snapshot: () => SX.snapshot(saveOf()), saveOf, SX });
+  if (location.hostname === 'localhost' && /dev/.test(location.search)) Object.assign(window.__ct ||= { }, { store, setupScreen: vWelcome, swapCourse, lessonFinish, lessonDue, punServes, positionCandidates, convRecSync, convBad, punRun, punPick, punDue, punState, convPoolNow, ensureConvOk, convRec, convPick: punPick, finishCourse, convertCandidates, swapRun, swapMig, weakSpots, swapBuilt, swapPoolNow, swapPick, swapDue, swapState, bcCounts, bcPick, bcDue, bcPoolNow, drillState, S, CD, TREES, activeTrees, prepTrees, allTrees, planTrees, prepOn, allDueN, regOf, cardsOf, treeDue, nowCtx, daily, learnBlock, newMovesLeft, dayNewLimit, treeBudget, lastGameUnreviewed, pieceItem, treeNext, PL, paceStart, paceStop, dayHours, caroMatch, bossCandidates, reviewMoves, PREF, ana: () => ({ open: !!ANA, now: anaNow() }), engineWaiting: () => engine.waiting(), SP, sparScope, sparTargets, sparPlanScope, learnChain, PR, prepById, prepMake, prepSave, prepReady, scoutKept, focusSpots, focusDone, forceSpots: list => { FORCED_SPOTS = Array.isArray(list) ? list : null; }, ensureCards, bcPuzzles, replyRateLine, focusList, focusGraded, bforceLeft, markSeen, puzState, thrPoolNow, thrDue, thrDay, thrState, thrSearch, thrCatchUp, refMig, thrMissedOpen, thrPickNew, thrDueCount, ownerNow, villainStats, loadSeed, storeGame: g => store.put('games', g.id, gameDoc(g)), thrRunList: list => { S.thrList = list; go('thrdrill-list'); }, snapshot: () => SX.snapshot(saveOf()), saveOf, SX });
   if (location.hostname === 'localhost' && /dev/.test(location.search)) Object.assign(window.__ct, { resultScreen, lessonList: () => LESSONS, navState: () => ({ inSession, guard: !!S.guard, ana: !!ANA, depth: S.navDepth || 0 }) }); // dev only: the end screens' coach and confetti (e2e/artwire.mjs)
   if (location.hostname === 'localhost' && /dev/.test(location.search)) Object.assign(window.__ct, { skillData: () => skillData(), skillFacts: () => S.skf, SKQ, setSkill, skillWeekCheck, skillClear: () => { S.skf = {}; skillDirty(); for (const g of S.games) setSkill(g); }, skillSetWeek: sw => { S.meta.skillWeek = sw; saveMeta(); }, skillPlanEntry: () => skillPlanEntry(focusSpots()) }); // dev only: the skills (e2e/skills.mjs)
   if (!USER) await decideUser();
