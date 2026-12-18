@@ -8,6 +8,7 @@ import { classifyGame, CLSV, threatOf, quietOf, spotKey, winFor, fensOf, capture
 import { blunderItem } from '../js/bc.js';
 import { threatPlies, ownerOf, thrItem, thrItemAt, thrPool, thrPick, thrId, parryKind, lastMoveRole, thrQueue, refMoves, tierOf, threatAt, step2Of, temptOf, thrSearchGame } from '../js/threat.js';
 import { FIX_KEY } from '../js/roast.js';
+import { kindCounts } from '../js/stats.js';
 import { plan } from '../js/plan.js';
 
 const read = f => JSON.parse(readFileSync(new URL(f, import.meta.url), 'utf8'));
@@ -121,9 +122,13 @@ test('3. a tactic event that is a missed threat counts under ignored only (weak 
   assert.equal(spotKey(e), 'ignored'); assert.equal(FIX_KEY(e), 'ignored');
   assert.equal(spotKey({ kind: 'tactic', thr: 'none' }), 'tactic'); assert.equal(spotKey({ kind: 'tactic' }), 'tactic');
   assert.equal(FIX_KEY({ kind: 'missed', oppJustBlundered: true }), 'punish'); assert.equal(FIX_KEY({ kind: 'trade' }), 'miscount');
-  // app.js counts by spotKey in weakSpots, villainStats and focusList
-  const src = readFileSync(new URL('../js/app.js', import.meta.url), 'utf8');
-  assert.match(src, /counted\(e\) && spotKey\(e\) === k/); assert.match(src, /spotKey\(x\.e\) === k/); assert.match(src, /spotKey\(x\.e\) === 'tactic'/); assert.match(src, /spotKey\(e\) !== kind/);
+  // Changed 2026-12-19 (docs/specs/2026-12-19-one-truth.md D1): the weak spots and the villains count in js/stats.js (kindOf = counted, then FIX_KEY,
+  // which is built on spotKey); app.js reads those counts and keeps spotKey only in focusList. The same event counts under ignored there too.
+  const src = readFileSync(new URL('../js/app.js', import.meta.url), 'utf8'), sx = readFileSync(new URL('../js/stats.js', import.meta.url), 'utf8');
+  assert.match(sx, /export const FIX_KEY = e => \{ const k = spotKey\(e\)/); assert.match(sx, /export const kindOf = e => \(counted\(e\) \? FIX_KEY\(e\) : null\)/);
+  assert.match(sx, /const k = kindOf\(e\); if \(!k \|\| !by\[k\]\) continue;/); // villains
+  assert.match(src, /SX\.kindCounts\(gs, S\.cls\)/); assert.match(src, /SX\.kindOf\(x\.e\) === 'tactic'/); assert.match(src, /spotKey\(e\) !== kind/);
+  assert.deepEqual(kindCounts([{ id: 'x' }], { x: { events: [e, { kind: 'tactic', thr: 'none', sev: 'blunder' }, { kind: 'tactic', sev: 'mistake' }] } }), { ignored: 1, tactic: 1 });
 });
 
 /* ---------- 4. js/threat.js on fixture games ---------- */

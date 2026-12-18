@@ -275,12 +275,10 @@ export const STATIC = {
   'u.points': 'points of winning chance lost',
   'h.worst': 'The worst move of the week',
   'h.fast': 'The fastest blunder',
-  'h.thrown': 'Thrown wins',
-  'h.miss': 'No thanks',
   'h.tilt': 'Back in the chair',
   'h.opening': 'The opening that betrayed you',
   'h.good': 'Fine, this one was good',
-  'h.trend': 'Against last week',
+  'h.trend': 'Against the week before', // the columns are the two weeks' dates (docs/specs/2026-12-19-one-truth.md D2)
   'h.fix': 'The fix',
   seconds: 'seconds', second: 'second',
   scored: 'score', afterLoss: 'after a loss', theRest: 'the rest',
@@ -289,7 +287,8 @@ export const STATIC = {
   'f.against': 'against',
   'f.won': 'game won', 'f.drawn': 'game drawn', 'f.lost': 'game lost', 'f.lostTime': 'lost on time',
   'f.tiltN': '{a} of {b} games',
-  'f.fixN': '{a} blunders of this kind', 'f.fixN1': 'one blunder of this kind', 'f.tacN': '{a} tactics against you', 'f.tacN1': 'one tactic against you',
+  // a weak spot's "times" are costly moves, never "blunders" (docs/specs/2026-12-19-one-truth.md D2)
+  'f.fixN': '{a} costly moves of this kind', 'f.fixN1': 'one costly move of this kind', 'f.tacN': '{a} tactics against you', 'f.tacN1': 'one tactic against you',
   'f.fixD': '{a} points of winning chance lost',
   'f.opening': '{a} games, {b} score',
   'f.misses': 'the most expensive one',
@@ -297,7 +296,6 @@ export const STATIC = {
   'f.great': 'the only good move',
   'f.brilliant': 'a sacrifice that worked',
   accuracy: 'Accuracy', blPerGame: 'Blunders a game', missPerGame: 'Misses a game',
-  lastWeek: 'Last week', thisWeek: 'This week',
   minutes: 'Do this {m} minutes a day this week.',
   // the Me page
   'me.row': 'Weekly roast',

@@ -7,7 +7,7 @@ import { join } from 'node:path';
 const HERE = fileURLToPath(new URL('.', import.meta.url));
 export const SHOTS = join(HERE, 'shots');
 
-export const ROUTES = 'today,train,openings,games,me,settings,caro,dragon,white,dtree,grtree,najdorf,spar,scout,surprise,lessons,endgames,tactics,rush,vision,blind,models,trades,rookend,refute,convert,deck,play,analysis,week,roast,trophies,villains,import,boss,patterns'.split(',');
+export const ROUTES = 'today,train,openings,games,me,settings,caro,dragon,white,dtree,grtree,najdorf,spar,scout,surprise,lessons,endgames,tactics,rush,vision,blind,models,trades,rookend,refute,convert,deck,play,analysis,week,roast,trophies,villains,me-spots,me-weeks,me-ratings,me-level,me-lines,me-data,import,boss,patterns'.split(',');
 
 // The look every file runs under: CT_LOOK=club|arcade|study|classic (default club). The helpers seed prefs1 before load (only when the page has none yet,
 // so a test that changes a setting and reloads keeps it): lookAsked true (no picker) and the look. look: null seeds nothing (the picker tests).

@@ -105,9 +105,9 @@ export async function motion({ url, browser }) {
         await page.click('.tabs a[href="#today"]'); await frames(page, 2);
         check(dev, 'tapping the current tab adds no enter animation', (await viewAnims(page)).length === 0 && !(await page.evaluate(() => document.getElementById('view').dataset.enter)), (await allAnims(page)).join(','));
 
-        // count-up: ratings on Me
+        // count-up: the puzzle rating on Me › Ratings (changed 2026-12-19, docs/specs/2026-12-19-one-truth.md D6: the ratings moved to their Details page)
         await page.evaluate(() => { window.__cw = 0; window.__cmo = new MutationObserver(ms => { for (const m of ms) if (m.type === 'characterData' && m.target.parentElement && m.target.parentElement.closest('[data-count]')) window.__cw++; }); window.__cmo.observe(document.body, { characterData: true, subtree: true }); });
-        await hash(page, 'me'); await frames(page, 3);
+        await hash(page, 'me-ratings'); await frames(page, 3);
         const c1 = await page.evaluate(() => { const el = document.querySelector('[data-count="rating-puz"]'); if (!el) return null; const real = el.textContent, cv = el.getAttribute('data-cv'), painted = getComputedStyle(el, '::after').content.replace(/"/g, ''); const rect = () => { const r = el.getBoundingClientRect(), q = el.parentElement.getBoundingClientRect(); return [r.x - q.x, r.y - q.y, r.width, r.height].map(v => Math.round(v * 10) / 10).join(','); };
           const during = rect(), cls = el.className; el.className = cls.replace(/\bm-(cu|rel)\b/g, '').trim(); const before = rect(); el.className = cls; // the layout as if no count were running
           window.__rects = { before, during }; return { real, cv, painted, run: el.classList.contains('m-cu') }; });
@@ -118,7 +118,7 @@ export async function motion({ url, browser }) {
         check(dev, `the painted value reaches the final within --dur-l (${durL}ms) + 100ms`, !c2.run && c2.cv === null && c2.real === c1.real, JSON.stringify(c2));
         check(dev, 'the counted element has the same rect before, during and after the count', c2.rects.before === c2.rects.during && c2.rects.during === c2.rects.after, JSON.stringify(c2.rects));
         check(dev, 'the i18n observer saw no write to the counted text', c2.writes === 0, c2.writes);
-        await hash(page, 'today'); await sleep(900); await hash(page, 'me'); await frames(page, 3);
+        await hash(page, 'today'); await sleep(900); await hash(page, 'me-ratings'); await frames(page, 3);
         check(dev, 'the same value does not count again on a redraw', await page.evaluate(() => !document.querySelector('.m-cu')));
 
         // label pop: a review step
@@ -209,7 +209,7 @@ export async function motion({ url, browser }) {
         await hash(page, 'train'); await frames(page, 2); await none('a navigation');
         await page.evaluate(() => history.back()); await frames(page, 2); await none('Back');
         await hash(page, 'today'); await sleep(1200); await page.evaluate(() => __ct.routeIdle()); await frames(page, 2); await none('a routeIdle redraw');
-        await hash(page, 'me'); await frames(page, 3); await none('opening Me (count-ups)');
+        await hash(page, 'me-ratings'); await frames(page, 3); await none('opening Me › Ratings (count-ups)');
         check(d, 'the count-up text is final and nothing is painted over it', await page.evaluate(() => !document.querySelector('.m-cu, [data-cv]') && !!document.querySelector('[data-count="rating-puz"]')));
         const where = await page.evaluate(() => { const it = __ct.bcPoolNow().blunders[0], g = __ct.S.byId[it.gameId]; return { rid: g.rid || g.id, ply: it.ply }; });
         await hash(page, `game-${where.rid}-${where.ply + 1}`); await sleep(1500); await none('a review step (label badges)');

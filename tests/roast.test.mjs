@@ -117,13 +117,15 @@ test('the opening card needs 3 games under 50%; 1...d5 only for the owner', () =
   assert.equal(card(roast(mkD5(), { owner: false }), 'opening').sit, 'opening.any');
   assert.equal(openingGroup('Queen\'s Pawn Opening Zukertort Variation'), 'Queen\'s Pawn Opening'); assert.equal(openingGroup('Ruy Lopez Berlin Defense'), 'Ruy Lopez'); assert.equal(openingGroup(''), '');
 });
-test('the cover reads the rating from the first game to the next game after the week', () => {
+// Changed 2026-12-19 (docs/specs/2026-12-19-one-truth.md D2): myElo is the rating after the game, so the week runs from P0's 1490 (after the last
+// game before it) to G7's 1510 (after its last game); the old rule (G8's 1500 to N1's 1530) was one game off at each end.
+test('the cover reads the rating from after the last game before the week to after its last game (the A → B rule)', () => {
   const c = card(roast(prep(fixtureGames())), 'cover');
-  assert.equal(c.start, 1500); assert.equal(c.end, 1530); assert.equal(c.sit, 'cover.up'); assert.equal(c.nGames, 8);
+  assert.equal(c.start, 1490); assert.equal(c.end, 1510); assert.equal(c.sit, 'cover.up'); assert.equal(c.nGames, 8);
 });
 test('the cover shows the rating change as one left-to-right unit, so Hebrew does not swap the two numbers (L3)', () => {
   const c = card(roast(prep(fixtureGames())), 'cover'), r = c.stats.find(x => x.label === 'rating');
-  assert.equal(r.text, '\u20661500 → 1530\u2069');
+  assert.equal(r.text, '\u20661490 → 1510\u2069'); // the A → B endpoints of the one-truth spec (D2), was 1500 → 1530
 });
 test('a great move is the good one when there is no brilliant; a card with no data is skipped', () => {
   const r = roast(prep(fixtureGames())), g = card(r, 'good');
