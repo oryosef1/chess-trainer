@@ -10,6 +10,7 @@ import { calc } from './calc.mjs';
 import { swap } from './swap.mjs';
 import { conv } from './conv.mjs';
 import { sync } from './sync.mjs';
+import { lichess } from './lichess.mjs';
 import { review } from './review.mjs';
 import { roast } from './roast.mjs';
 import { analysis } from './analysis.mjs';
@@ -41,7 +42,7 @@ import { skills } from './skills.mjs';
 const s = await serve(); const browser = await chromium.launch();
 const results = [];
 const only = process.env.CT_E2E ? process.env.CT_E2E.split(',') : null; // CT_E2E=calc,plan,smoke runs just those files
-for (const [name, fn] of [['smoke', smoke], ['fixa', fixa], ['cards', cards], ['fixb', fixb], ['plan', plan], ['calc', calc], ['swap', swap], ['conv', conv], ['sync', sync], ['fairplay', fairplay], ['review', review], ['roast', roast], ['analysis', analysis], ['gfix', gfix], ['flicker', flicker], ['threats', threats], ['skins', skins], ['keys', keys], ['spar', spar], ['prep', prep], ['analyzehere', analyzehere], ['pvfix', pvfix], ['art', art], ['artwire', artwire], ['marks', marks], ['opening', opening], ['motion', motion], ['fixlearn', fixlearn], ['flow', flow], ['layout', layout], ['truth', truth], ['skills', skills], ['looks', looks], ['rank', rank], ['layout4', layout4]]) {
+for (const [name, fn] of [['smoke', smoke], ['fixa', fixa], ['cards', cards], ['fixb', fixb], ['plan', plan], ['calc', calc], ['swap', swap], ['conv', conv], ['sync', sync], ['lichess', lichess], ['fairplay', fairplay], ['review', review], ['roast', roast], ['analysis', analysis], ['gfix', gfix], ['flicker', flicker], ['threats', threats], ['skins', skins], ['keys', keys], ['spar', spar], ['prep', prep], ['analyzehere', analyzehere], ['pvfix', pvfix], ['art', art], ['artwire', artwire], ['marks', marks], ['opening', opening], ['motion', motion], ['fixlearn', fixlearn], ['flow', flow], ['layout', layout], ['truth', truth], ['skills', skills], ['looks', looks], ['rank', rank], ['layout4', layout4]]) {
   if (only && !only.includes(name)) continue;
   if (name === 'layout4' && !only) continue; // the same sweep as layout, four times: asked for by name
   console.log(`\n== ${name} ==`);

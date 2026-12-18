@@ -80,10 +80,19 @@ export const lvText = lv => `Lv ${lv}`;
 export const LV_NOTE = 'Lv is your level: XP from first-try solves, clean reviews and blunder-free games.';
 export const MUST_NOTE = 'Must on Today marks a task from your focus. Do these before your rated games.';
 
-/* ---------- the rating (Chess.com's, written in the game: the rating after it) ---------- */
+/* ---------- the rating (the site's, written in the game: the rating after it) ---------- */
 const countsOf = (save, g) => !(save.voided && save.voided.has(g.id));
+// A rating belongs to its site (Chess.com and Lichess ratings are different scales): with games from both (S.meta.source 'both'), every rating
+// number reads the games of the site of his newest rated game. A game is Lichess's by its site (js/sites.js), else Chess.com's.
+const siteOf = g => (g.site === 'lichess' ? 'lichess' : 'chesscom');
+export function ratedSite(games) {
+  let newest = null, mixed = false;
+  for (const g of games) { if (!g.myElo) continue; if (newest && siteOf(newest) !== siteOf(g)) mixed = true; if (!newest || g.end > newest.end) newest = g; }
+  return mixed ? games.filter(g => siteOf(g) === siteOf(newest)) : games;
+}
 // the rating after the newest counted game that ended before t (ms); null when there is none
 export function ratingAt(games, t, voided = null) {
+  games = ratedSite(games);
   let best = null;
   for (const g of games) if (g.myElo && g.end * 1000 < t && !(voided && voided.has(g.id)) && (!best || g.end > best.end)) best = g;
   return best ? best.myElo : null;
@@ -91,6 +100,7 @@ export function ratingAt(games, t, voided = null) {
 // "rating A → B" over [from, to): A = after the last counted game before the window (else after its first game), B = after its last game.
 // -> { from, to, diff } (nulls when no counted game has a rating in the window)
 export function ratingSpan(games, from, to, voided = null) {
+  games = ratedSite(games);
   let first = null, last = null;
   for (const g of games) {
     if (!g.myElo || g.end * 1000 < from || g.end * 1000 >= to || (voided && voided.has(g.id))) continue;
@@ -102,7 +112,7 @@ export function ratingSpan(games, from, to, voided = null) {
 }
 // your last 40 games: the line of their ratings (counted games, oldest first), "rating now" and "+N in your last 40 games" (the A → B rule)
 export function ratingRecent(save, n = RECENT) {
-  const all = [...save.games].sort((a, b) => b.end - a.end), gs = all.slice(0, n);
+  const all = ratedSite([...save.games]).sort((a, b) => b.end - a.end), gs = all.slice(0, n);
   const pts = gs.filter(g => g.myElo && countsOf(save, g)).reverse();
   if (!pts.length) return { n: gs.length, elo: [], now: null, from: null, diff: null, lo: null, hi: null };
   const elo = pts.map(g => g.myElo), oldest = gs[gs.length - 1];
@@ -198,6 +208,7 @@ export function mainTc(games) {
   const top = Object.entries(n).sort((a, b) => b[1] - a[1])[0]; return top ? top[0] : null;
 }
 export function skillRating(games, voided = null) {
+  games = ratedSite(games);
   const tc = mainTc(games); let best = null;
   for (const g of games) if (g.myElo && (!tc || g.tc === tc) && !(voided && voided.has(g.id)) && (!best || g.end > best.end)) best = g;
   return best ? best.myElo : null;

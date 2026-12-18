@@ -4,7 +4,8 @@ import * as store from './store.js';
 import * as engine from './engine.js';
 import * as TB from './tb.js';
 import { labelCounts, labelGame, labelMove, accuracy, keyMovesFound, quickPlies, QUICK_DEPTH, makeBook, LABV, OWN_BAD, TABLE, LABEL_SYM, LABEL_COLOR, keyMoments, reviewState, graphPoints, evShow, priceOfD5, openingName, LABELS, keyOrder, fixMoments, lostMiss, mistakePlies } from './review.js';
-import { monthUrls, pickNew, keyIndex, addKey, findSame, seedFresh, analyseQuick, due as syncDue, relabelInChunks, splitSaved, exportable, savePendingGame } from './sync.js';
+import { monthUrls, pickNew, pickFresh, keyIndex, addKey, findSame, seedFresh, analyseQuick, due as syncDue, relabelInChunks, splitSaved, exportable, savePendingGame } from './sync.js';
+import * as LI from './sites.js'; // games from Lichess (docs/specs/2026-12-19-new-users.md D2)
 import { T as RT, LABEL_EN } from './reviewtext.js';
 import { weekOf, weekAt, argOfKey, keyOfArg, weekGames, roastWeek, labelsOf, labelsOfAsync, labelsReady, compactLabels, primeLabels, MIN_GAMES, MOTIF, pickMotif } from './roast.js';
 import { stat as RSTAT } from './roasttext.js';
@@ -85,6 +86,12 @@ const REP_OWNERS = [OWNER, 'bi-p'];
 // which games come in: 'rapid' (10 minutes and more) or 'blitz' (rapid and blitz from 3 minutes; never bullet). Import and the background sync both go through parsePgn.
 const gamesMode = () => (S.meta && S.meta.games) || (USER === 'bi-p' ? 'blitz' : 'rapid');
 const isBlitz = () => gamesMode() === 'blitz';   // a blitz profile brings in rapid and blitz games: its screens never say "rapid" alone
+// Where a profile's games come from (Settings, kept in S.meta): S.meta.source 'chesscom' (the default), 'lichess' or 'both' (js/sites.js), the
+// Chess.com username in S.meta.ccUser (USER) and the Lichess one in S.meta.liUser. Sync and Import ask the sites of the source.
+const liUser = () => String((S.meta && S.meta.liUser) || '').toLowerCase();
+const fromSite = k => LI.sitesOf(S.meta).includes(k) && (k === 'lichess' ? !!liUser() : !!USER);
+// his usernames as the screens show them ("Chess.com: name", "Lichess: name", or both); site and name are never translated
+const acctHtml = (tag = 'b') => LI.sitesOf(S.meta).map(k => `<span data-notr>${k === 'lichess' ? 'Lichess' : 'Chess.com'}: </span><${tag} data-notr>${esc(k === 'lichess' ? liUser() : USER)}</${tag}>`).join('<span data-notr> · </span>');
 const hasRep = () => REP_OWNERS.includes(USER);
 const DAY = 86400000;
 const $ = s => document.querySelector(s);
@@ -269,7 +276,7 @@ async function decideUser() {
   const m = S.meta || {}, mode = store.storageMode();
   // older saved data from before usernames existed is the owner's; a page that can't save shows the owner's games
   const old = m.xp || m.puz || S.imported.size || Object.keys(S.deck).length;
-  USER = (m.ccUser || (mode !== 'db' || old ? OWNER : '')).toLowerCase();
+  USER = (m.ccUser || (m.liUser ? '' : mode !== 'db' || old ? OWNER : '')).toLowerCase(); // (a profile with only a Lichess name is nobody's on Chess.com)
   if (USER) try { localStorage.setItem('ccUser:' + store.currentProfile(), USER); } catch (e) { /* no storage */ }
   if (mode === 'db' && USER && !m.ccUser && !S.loadError) { S.meta.ccUser = USER; saveMeta(); }
   if (SEEDS[USER] && !S.seedCount) seedFetch(USER).catch(() => {}); // downloads while the move cards are made
@@ -353,7 +360,7 @@ async function loadBackupMemory(data) {
   }
   S.reviews = {}; for (const r of all.reviews) S.reviews[r.id] = r;
   { const sp = store.splitCards(all.deck); S.deck = {}; for (const d of sp.deck) S.deck[d.id] = d; S.cards = sp.cards; }
-  USER = (S.meta.ccUser || OWNER).toLowerCase();
+  USER = (S.meta.ccUser || (S.meta.liUser ? '' : OWNER)).toLowerCase();
   applyRep(); ensureCards();
   if (SEEDS[USER] && !S.seedCount) await loadSeed();
   S.games.sort((a, b) => b.end - a.end);
@@ -444,7 +451,9 @@ async function deepCheck(g, onStep = null, sid = null, { save = null, stale = nu
     g.ev[i] = { b: res.best ? res.best.uci : null, l: lines, d: 1, tb: 1 };
   }
   for (let round = 0; round < 3; round++) {
-    const plies = recheckPlies(g); if (!plies.length) break;
+    const plies = recheckPlies(g);
+    if (!round && g.lev) { for (const i of LI.levPlies(g)) if (!plies.includes(i)) plies.push(i); plies.sort((x, y) => x - y); } // where Lichess's deeper look flags a move the quick pass did not (js/sites.js)
+    if (!plies.length) break;
     total += plies.length;
     for (const i of plies) {
       if (sid != null && sid !== SID) return -1;
@@ -1477,7 +1486,7 @@ function vGame(rid, plyArg) {
     const cell = (l, side) => { const n = side === 'me' ? ct[l] : ct.opp[l]; return l === 'great' && side === 'opp' ? '<span class="zero">–</span>' : n ? `<button type="button" class="cnt" data-lb="${l}" data-side="${side}">${n}</button>` : '<span class="zero">0</span>'; };
     view.innerHTML = `${head()}
       <section id="rv-summary" class="rvsum">${fpHead()}
-        <p class="rvopen">${open ? `<span data-notr>${esc(open)}</span>` : ''}${g.url ? ` <a href="${esc(g.url)}" target="_blank" rel="noopener">${esc(RT.chesscom)}</a>` : ''}</p>
+        <p class="rvopen">${open ? `<span data-notr>${esc(open)}</span>` : ''}${g.url ? ` <a href="${esc(g.url)}" target="_blank" rel="noopener">${esc(LI.isLi(g) ? RT.lichess : RT.chesscom)}</a>` : ''}</p>
         ${priceHtml()}
         <details class="rvfold" id="rv-fold"><summary><span>${esc(RT.accuracy)}</span> <b>${accN(ac.me)}</b>${om.of ? ` · <span id="rv-onlyf">${esc(RT.onlyMoves(om.found, om.of))}</span>` : ''} · <span>${esc(RT.foldBl(nBl(g)))}</span>${ct.mistake ? ` · <span>${esc(RT.foldMi(ct.mistake))}</span>` : ''} <span class="rvfm"><span>${esc(RT.more)}</span> <span class="rvfa" aria-hidden="true">▾</span></span></summary>
         <div class="rvacc"><div><b data-count="acc-me-${g.id}">${accN(ac.me)}</b><small>${esc(RT.you)}</small></div><div><b data-count="acc-opp-${g.id}">${accN(ac.opp)}</b><small>${esc(RT.him)}</small></div></div>
@@ -7120,7 +7129,7 @@ const lerp = (x, pts) => { if (x <= pts[0][0]) return pts[0][1]; for (let i = 1;
 const winForElo = e => Math.round(lerp(e, WIN_ELO));
 const eloForWin = w => lerp(-w, WIN_ELO.map(([e, x]) => [-x, e]));
 // your own level: the middle of your recent game ratings, else what you said at setup
-const myLevel = () => { const e = resGames(S.games).slice(0, 30).map(g => g.myElo).filter(Boolean).sort((a, b) => a - b); return e.length ? e[e.length >> 1] : S.meta.selfRating || null; };
+const myLevel = () => { const e = SX.ratedSite(resGames(S.games)).slice(0, 30).map(g => g.myElo).filter(Boolean).sort((a, b) => a - b); return e.length ? e[e.length >> 1] : S.meta.selfRating || null; };
 // the coach starts a little above your level, then moves with your results
 const coachWindow = () => S.meta.coachWindow ?? (myLevel() ? winForElo(myLevel() + 100) : 60);
 const coachStrength = () => { const w = coachWindow(); return w <= 3 ? 'near full strength' : `about ${Math.round(eloForWin(w) / 50) * 50}`; };
@@ -8193,7 +8202,7 @@ function meSub(sub) {
   }
   if (sub === 'data') {
     view.innerHTML = `${head('Your data')}<div style="margin-top:12px"></div>
-  <section class="card"><h2>Your data</h2><p class="note">Chess.com: <b data-notr>${esc(USER)}</b>. ${S.games.length} games, ${S.imported.size} imported here. Progress is saved ${store.storageMode() === 'db' ? 'to your Google account' : 'only until you close this page'}.</p>
+  <section class="card"><h2>Your data</h2><p class="note">${acctHtml()}. ${S.games.length} games, ${S.imported.size} imported here. Progress is saved ${store.storageMode() === 'db' ? 'to your Google account' : 'only until you close this page'}.</p>
   <div class="row"><button type="button" class="alt" id="cp">Copy backup</button><button type="button" class="alt" id="exp">Save backup file</button></div><p class="msg" id="emsg"></p></section>
 `;
   const payload = () => JSON.stringify({ exported: new Date().toString(), meta: S.meta, reviews: S.reviews, deck: { ...S.deck, ...Object.fromEntries(Object.entries(S.cards).map(([k, m]) => [store.cardsDocId(k), store.packCards(k, m)])) }, games: exportable(S.games, S.imported) }); // a game still being analysed is in S.queue, not here
@@ -8573,6 +8582,46 @@ function markMode() {
   for (const o of row.querySelectorAll('.opt[data-k="mode"]')) { const on = o.dataset.v === cur; o.classList.toggle('on', on); o.setAttribute('aria-pressed', on); o.disabled = !!sk; }
   const by = $('#modeby'); if (by) { by.hidden = !sk; by.querySelector('b').textContent = sk ? SKINS[sk].name : ''; }
 }
+// Settings, Games to bring in: where his games come from (S.meta.source) and his username on each site. A new Lichess name is checked with Lichess
+// first (one request, through the queue: js/sites.js). Saved: the next sync asks the sites at once.
+function srcCard() {
+  const src = LI.sourceOf(S.meta), sites = LI.sitesOf(S.meta);
+  const opt = (k, t) => `<button type="button" class="opt ${src === k ? 'on' : ''}" data-src="${k}" aria-pressed="${src === k}" style="min-height:52px;justify-content:center"><b${k === 'both' ? '' : ' data-notr'}>${t}</b></button>`;
+  const field = (id, site, label, v) => `<div class="srcname" data-site="${site}" style="margin-top:12px" ${sites.includes(site) ? '' : 'hidden'}><label for="${id}"><b>${label}</b></label><input id="${id}" class="field" value="${esc(v)}" autocomplete="off" autocapitalize="off" spellcheck="false"></div>`;
+  return `<h3 class="sectitle">Where they come from</h3><div class="opts" id="srcopts" role="group" aria-label="Where your games come from" style="grid-template-columns:repeat(3,minmax(0,1fr))">${opt('chesscom', 'Chess.com')}${opt('lichess', 'Lichess')}${opt('both', 'Both')}</div>
+    ${field('ccname', 'chesscom', 'Your Chess.com username', USER)}${field('liname', 'lichess', 'Your Lichess username', liUser())}
+    <div class="row"><button type="button" class="alt" id="srcsave">Save</button></div><p class="msg" id="srcmsg"></p><h3 class="sectitle">Speed</h3>`;
+}
+function srcWire() {
+  let src = LI.sourceOf(S.meta);
+  const show = () => { const sites = src === 'both' ? ['chesscom', 'lichess'] : [src]; for (const el of view.querySelectorAll('.srcname')) el.hidden = !sites.includes(el.dataset.site); };
+  for (const b of view.querySelectorAll('[data-src]')) b.onclick = () => {
+    src = b.dataset.src; show();
+    for (const o of view.querySelectorAll('[data-src]')) { o.classList.toggle('on', o === b); o.setAttribute('aria-pressed', o === b); }
+  };
+  $('#srcsave').onclick = async () => {
+    const msg = $('#srcmsg'), bt = $('#srcsave'), bad = t => { msg.className = 'msg bad'; msg.textContent = t; };
+    const cc = $('#ccname').value.trim().toLowerCase(), li = $('#liname').value.trim().toLowerCase(), needCc = src !== 'lichess', needLi = src !== 'chesscom';
+    if (needCc && !/^[a-z0-9_-]{3,25}$/.test(cc)) return bad('Type your username as it shows on Chess.com.');
+    if (needLi && !LI.LI_NAME.test(li)) return bad('Type your username as it shows on Lichess.');
+    const liNew = needLi && li !== liUser();
+    if (liNew) { // is there such a player? (offline or busy: kept; the import says it if the name is wrong)
+      msg.className = 'msg'; msg.textContent = 'Checking Lichess…'; bt.disabled = true;
+      let u = null; try { u = await LI.LIQ.run(LI.userUrl(li), { headers: { Accept: 'application/json' } }, async r => (r.status === 404 ? { missing: true } : r.ok ? r.json() : null)); } catch (e) { u = null; }
+      bt.disabled = false;
+      if (u && u.missing) { msg.className = 'msg bad'; msg.innerHTML = `<span>No Lichess player called</span> <b data-notr>${esc(li)}</b>.`; return; }
+      if (u && (u.disabled || u.closed)) return bad('That Lichess account is closed.');
+    }
+    S.meta.source = src;
+    if (needLi) S.meta.liUser = li;
+    if (liNew) { S.meta.liAgain = 1; delete S.meta.liSeen; } // a new account: its last 90 days, as a first import
+    if (needCc && cc !== USER) { USER = cc; S.meta.ccUser = cc; try { localStorage.setItem('ccUser:' + store.currentProfile(), cc); } catch (e) { /* no storage */ } applyRep(); ensureCards(); }
+    S.meta.lastFetch = 0; saveMeta();
+    msg.className = 'msg ok'; msg.textContent = 'Saved. Your new games come in by themselves.';
+    const note = $('#gmnote'); if (note) note.textContent = src === 'chesscom' ? 'Which of your Chess.com games are imported and arrive by themselves. Bullet never comes in. Games already in your list stay.' : 'Which of your games are imported and arrive by themselves. Bullet never comes in. Games already in your list stay.';
+    if (syncOn()) fetchNew({ force: true }).then(() => pumpQueue()).catch(() => {});
+  };
+}
 function vSettings() {
   const opt = (k, v, label, extra = '') => `<button type="button" class="opt ${PREF[k] === v ? 'on' : ''}" data-k="${k}" data-v="${v}" aria-pressed="${PREF[k] === v}">${extra}<span>${label}</span></button>`;
   const sw = (k, label, sub) => `<button type="button" class="item nochev sw" data-sw="${k}" role="switch" aria-checked="${!!PREF[k]}"><span><b>${label}</b><br><small>${sub}</small></span><span class="switch"><i></i></span></button>`;
@@ -8585,7 +8634,7 @@ function vSettings() {
   ${soundsCard()}
   ${!profOn ? `<p class="note" style="margin-top:8px">${store.storageMode() === 'db' ? 'Profiles could not be loaded right now. Reopen the app to manage them.' : 'Profiles need you to be signed in.'}</p>` : ''}
   <section class="card" ${profOn ? '' : 'hidden'}><h2>Profiles</h2><div class="list" id="profs">
-    ${plist.map(p => `<button type="button" class="item nochev" data-prof="${esc(p.id)}">${pi(p.id === cur ? 'wk' : 'wp')}<span><b>${esc(p.name)}</b>${p.id === cur ? ' <span class="tag win">Active</span>' : ''}<br><small>${p.id === cur ? `Chess.com: ${esc(USER)}` : 'Tap to switch'}</small></span></button>`).join('')}
+    ${plist.map(p => `<button type="button" class="item nochev" data-prof="${esc(p.id)}">${pi(p.id === cur ? 'wk' : 'wp')}<span><b>${esc(p.name)}</b>${p.id === cur ? ' <span class="tag win">Active</span>' : ''}<br><small>${p.id === cur ? acctHtml('span') : 'Tap to switch'}</small></span></button>`).join('')}
     <button type="button" class="item nochev" id="addprof">${pi('wq')}<span><b>Add a profile</b><br><small>For someone else using this Google account</small></span></button>
   </div>
   <div id="profform"></div>
@@ -8605,8 +8654,8 @@ function vSettings() {
     <p class="note" style="margin-top:8px">How long the board waits between moves when it plays his side of a line, and in the replay from move 1.</p></section>
   <section class="card" ${hasRep() ? '' : 'hidden'}><h2>New opening moves a day</h2><div class="opts" id="nmopts">${[15, 25, 40].map(n => `<button type="button" class="opt ${newLimit() === n ? 'on' : ''}" data-nm="${n}" aria-pressed="${newLimit() === n}"><b class="aa">${n}</b><span>${n === 25 ? 'Usual' : n < 25 ? 'Slower' : 'Faster'}</span></button>`).join('')}</div>
     <p class="note" style="margin-top:8px">How many new moves of your lines you learn each day. It halves when 60 moves are due and stops at 120. Each move comes back again and again, further apart as you know it better.</p></section>
-  <section class="card"><h2>Games to bring in</h2><div class="opts two" id="gmopts">${[['rapid', 'Rapid only', 'Ten minutes and up'], ['blitz', 'Rapid and blitz', 'From three minutes']].map(([k, t, sub]) => `<button type="button" class="opt ${gamesMode() === k ? 'on' : ''}" data-gm="${k}" aria-pressed="${gamesMode() === k}"><b>${t}</b><span>${sub}</span></button>`).join('')}</div>
-    <p class="note" style="margin-top:8px">Which of your Chess.com games are imported and arrive by themselves. Bullet never comes in. Games already in your list stay.</p>
+  <section class="card" id="gamescard"><h2>Games to bring in</h2>${srcCard()}<div class="opts two" id="gmopts">${[['rapid', 'Rapid only', 'Ten minutes and up'], ['blitz', 'Rapid and blitz', 'From three minutes']].map(([k, t, sub]) => `<button type="button" class="opt ${gamesMode() === k ? 'on' : ''}" data-gm="${k}" aria-pressed="${gamesMode() === k}"><b>${t}</b><span>${sub}</span></button>`).join('')}</div>
+    <p class="note" style="margin-top:8px" id="gmnote">${LI.sourceOf(S.meta) === 'chesscom' ? 'Which of your Chess.com games are imported and arrive by themselves. Bullet never comes in. Games already in your list stay.' : 'Which of your games are imported and arrive by themselves. Bullet never comes in. Games already in your list stay.'}</p>
     <div class="list" style="margin-top:10px"><button type="button" class="item nochev sw" id="fpcount" role="switch" aria-checked="${fpCountThem()}"><span><b>${esc(FP.T.setting)}</b><br><small>${esc(FP.T.settingSub)}</small></span><span class="switch"><i></i></span></button></div></section>
   <section class="card"><h2>Language</h2><div class="opts two" id="langs" data-notr><button type="button" data-l="en" class="opt ${getLang() === 'en' ? 'on' : ''}"><b class="aa">En</b><span>English</span></button><button type="button" data-l="he" class="opt ${getLang() === 'he' ? 'on' : ''}"><b class="aa">עב</b><span>עברית</span></button></div>
     <p class="note" data-notr style="margin-top:8px">${getLang() === 'he' ? 'התפריטים, השיעורים, הסיומים, הפתיחות שלך וההסברים בסקירת המשחקים בעברית. רק שמות של שחקנים ושל פתיחות נשארים באנגלית.' : 'Menus, lessons, endgames, your opening lines and game-review explanations switch to Hebrew. Only names of players and openings stay in English.'}</p></section>
@@ -8614,7 +8663,7 @@ function vSettings() {
     <div class="opts two">${['full', 'lite'].map(k => `<button type="button" class="opt ${engine.wanted() === k ? 'on' : ''}" data-eng="${k}" aria-pressed="${engine.wanted() === k}"><b class="aa">${k === 'full' ? 'Full' : 'Lite'}</b><span>${k === 'full' ? 'Strongest · 100 MB once' : 'Small · fast'}</span></button>`).join('')}</div>
     <p class="note" id="engstat" style="margin-top:8px"></p>
     <div class="row"><button type="button" class="alt" id="engtest">Test it on this device</button></div></section>
-  <section class="card"><h2>Account</h2><p class="note">Signed in as <b>${esc((store.user && store.user.email) || '')}</b>. Chess.com: <b data-notr>${esc(USER)}</b>. These settings are kept on this device; your training progress is in your Google account.</p>
+  <section class="card"><h2>Account</h2><p class="note">Signed in as <b>${esc((store.user && store.user.email) || '')}</b>. ${acctHtml()}. These settings are kept on this device; your training progress is in your Google account.</p>
     <div class="row"><button type="button" class="alt" id="sout">Sign out</button></div>
     <details class="helpbox" style="margin-top:12px"><summary><b>Bring over progress from a backup file</b></summary><p>Replaces this profile's progress with the backup's.</p><div id="bkin2"></div></details></section>`;
   const FEN = 'r1bqkb1r/pppp1ppp/2n2n2/4p2Q/2B1P3/8/PPPP1PPP/RNB1K1NR w KQkq - 4 4';
@@ -8659,7 +8708,9 @@ function vSettings() {
     S.meta.newMoves = +b.dataset.nm; saveMeta();
     for (const o of view.querySelectorAll('[data-nm]')) { o.classList.toggle('on', o === b); o.setAttribute('aria-pressed', o === b); }
   };
+  srcWire();
   for (const b of view.querySelectorAll('[data-gm]')) b.onclick = () => {
+    if (S.meta.games !== b.dataset.gm && fromSite('lichess')) { S.meta.liAgain = 1; delete S.meta.liSeen; S.meta.lastFetch = 0; } // Lichess is asked again from the start (the speeds it left out)
     S.meta.games = b.dataset.gm; saveMeta();
     for (const o of view.querySelectorAll('[data-gm]')) { o.classList.toggle('on', o === b); o.setAttribute('aria-pressed', o === b); }
   };
@@ -8704,45 +8755,66 @@ function vSettings() {
 }
 
 /* ---- import ---- */
+// The import screen asks the profile's sites (S.meta.source): Chess.com's month file, Lichess's export (read as it arrives), or both.
 function vImport() {
   const now = new Date(), ym = d => `${d.getFullYear()}/${String(d.getMonth() + 1).padStart(2, '0')}`;
   const url = d => `https://api.chess.com/pub/player/${USER}/games/${ym(d)}/pgn`;
   const prevM = new Date(now.getFullYear(), now.getMonth() - 1, 15);
   const last = S.games.slice().sort((a, b) => b.end - a.end)[0];
+  const li = fromSite('lichess'), cc = fromSite('chesscom') || !li;
+  const liFile = `${LI.LI}/api/games/user/${encodeURIComponent(liUser())}?max=${LI.SYNC_MAX}&perfType=${LI.perfsOf(gamesMode()).join(',')}&clocks=true&evals=true&opening=true`; // (a PGN file)
   view.innerHTML = `${topbar('Import games', { close: 'games' })}<section class="card" style="margin-top:8px">
-    <h2>New games from Chess.com</h2>
+    <h2>${cc && li ? 'New games from Chess.com and Lichess' : li ? 'New games from Lichess' : 'New games from Chess.com'}</h2>
     <p class="note" id="lastg">${last ? `Last game in the app: ${esc(last.opp)}, ${shortDate(last.end * 1000)}. ` : ''}Games you already have are skipped.</p>
     <button type="button" id="fetchcc" style="width:100%">Check for new games</button>
     <details style="margin-top:10px"><summary class="soft">Or from a downloaded file</summary>
-    <a class="btnlink" href="${url(now)}" target="_blank" rel="noopener"><span>1</span>Download this month's games</a>
+    ${cc ? `<a class="btnlink" href="${url(now)}" target="_blank" rel="noopener"><span>1</span>Download this month's games</a>` : ''}
+    ${li ? `<a class="btnlink" href="${esc(liFile)}" target="_blank" rel="noopener" id="lifile"><span>1</span>Download your newest Lichess games</a>` : ''}
     <label class="btnlink" for="file"><span>2</span>Choose the downloaded file</label>
     <input type="file" id="file" accept=".pgn,text/plain,application/x-chess-pgn,application/vnd.chess-pgn,*/*" style="position:absolute;width:1px;height:1px;opacity:0"></details>
     <div id="prog" style="margin-top:12px">${S.queue.length || S.sync.cur ? '<div id="qprog"></div>' : ''}</div></section>
     <section class="card"><details><summary><b>Or paste one game</b></summary>
-    <p class="soft">In the Chess.com app: open the game, Share, PGN, Copy.</p><textarea id="paste"></textarea>
+    ${cc ? '<p class="soft">In the Chess.com app: open the game, Share, PGN, Copy.</p>' : ''}${li ? '<p class="soft">On Lichess: open the game, then Share & export, and copy its PGN.</p>' : ''}<textarea id="paste"></textarea>
     <div class="row" style="margin-top:8px"><button type="button" id="go">Import pasted text</button></div></details></section>`;
-  // straight from Chess.com: this month, and last month in the first days of a new month
   tickImport();
+  // straight from the sites: Chess.com's month (and last month in the first days of a new month), Lichess's games after the newest one here
   $('#fetchcc').onclick = async () => {
-    const bt = $('#fetchcc'); bt.disabled = true; bt.textContent = 'Getting your games from Chess.com…';
-    try {
+    const bt = $('#fetchcc'); bt.disabled = true;
+    let text = '', liGames = null; const errs = [];
+    if (cc) try {
+      bt.textContent = 'Getting your games from Chess.com…';
       const months = now.getDate() <= 3 ? [prevM, now] : [now];
-      let text = '';
       for (const d of months) {   // every request gives up after 20 seconds, as the background fetch does
         const ac = new AbortController(), t = setTimeout(() => ac.abort(), S.fetchMs || 20000);
         try { const r = await fetch(url(d), { signal: ac.signal }); if (r.ok) text += (await r.text()) + '\n\n'; else if (r.status !== 404) throw new Error('Chess.com answered ' + r.status); }
         finally { clearTimeout(t); }
       }
-      bt.textContent = 'Check for new games'; bt.disabled = false; S.meta.lastFetch = Date.now(); saveMeta();
-      if (!text.trim()) { $('#prog').innerHTML = `<p class="msg">${isBlitz() ? 'No rapid or blitz games this month yet.' : 'No rapid games this month yet.'}</p>`; return; }
-      runImport(text);
-    } catch (e) { bt.disabled = false; bt.textContent = 'Check for new games'; $('#prog').innerHTML = e.name === 'AbortError' ? '<p class="msg bad">Chess.com did not answer. Try again, or use a downloaded file.</p>' : `<p class="msg bad">Couldn't reach Chess.com: ${esc(e.message)}. Try again, or use a downloaded file.</p>`; }
+    } catch (e) { errs.push(e.name === 'AbortError' ? '<p class="msg bad">Chess.com did not answer. Try again, or use a downloaded file.</p>' : `<p class="msg bad">Couldn't reach Chess.com: ${esc(e.message)}. Try again, or use a downloaded file.</p>`); }
+    if (li) try {
+      bt.textContent = 'Getting your games from Lichess…';
+      const r = await fetchLichess(n => { const p = $('#prog'); if (p) p.innerHTML = `<p class="msg" id="liread">Reading Lichess: ${n} games</p>`; });
+      liGames = r.games;
+    } catch (e) { errs.push(`<p class="msg bad" id="lierr">${liErrHtml(e)}</p>`); }
+    bt.textContent = 'Check for new games'; bt.disabled = false;
+    if (errs.length < (cc ? 1 : 0) + (li ? 1 : 0)) { S.meta.lastFetch = Date.now(); saveMeta(); }
+    const pr = $('#prog'); if (!pr) return;
+    if (!text.trim() && !(liGames && liGames.length)) {
+      pr.innerHTML = errs.join('') + (errs.length === (cc ? 1 : 0) + (li ? 1 : 0) ? '' : [cc && !text.trim() ? `<p class="msg">${isBlitz() ? 'No rapid or blitz games this month yet.' : 'No rapid games this month yet.'}</p>` : '', li ? '<p class="msg" id="linone">No new games on Lichess.</p>' : ''].join(''));
+      return;
+    }
+    runImport(text, liGames);
+    if (errs.length) pr.insertAdjacentHTML('afterbegin', errs.join(''));
   };
   $('#file').onchange = async ev => { const f = ev.target.files && ev.target.files[0]; if (f) { runImport(await f.text()); ev.target.value = ''; } };
   $('#go').onclick = () => { const t = $('#paste').value.trim(); if (t) { $('#prog').scrollIntoView({ block: 'center' }); runImport(t); } };
 }
 const header = (pgn, k) => { const m = new RegExp('\\[' + k + ' "([^"]*)"\\]').exec(pgn); return m ? m[1] : ''; };
 function parsePgn(pgn) {
+  if (LI.pgnIsLichess(pgn)) { // a Lichess game (pasted, or a downloaded file): read as its export line would be (js/sites.js), his side by either username
+    const lid = LI.pgnGameId(pgn), id = lid && LI.idOf(lid);
+    if (id && (S.byId[id] || S.queue.some(x => x.id === id))) return { id };
+    return LI.gameOfPgn(pgn, [liUser(), USER], gamesMode());
+  }
   const white = header(pgn, 'White'), black = header(pgn, 'Black');
   const color = white.toLowerCase() === USER ? 'w' : black.toLowerCase() === USER ? 'b' : null;
   const tc = header(pgn, 'TimeControl'); if (!color || !wantGame(tc, gamesMode())) return null;
@@ -8767,16 +8839,16 @@ function parsePgn(pgn) {
     eco: header(pgn, 'ECOUrl').split('/').pop(), term: header(pgn, 'Termination'), ...(FP.pgnOnChessCom(pgn) ? { site: 'chess.com' } : {}), // (site: the fair-play check asks only about Chess.com games)
     san: hist.map(h => h.san), uci: hist.map(h => h.lan), clk, ev: [], engine: 'sf19-lite-single', nodes: [100000, 60000] };
 }
-async function runImport(text) {
+async function runImport(text, li = null) {
   if (S.importing) { const pr = $('#prog'); if (pr) pr.insertAdjacentHTML('afterbegin', '<p class="msg warn">An import is already running. Wait for it to finish.</p>'); return; }
   S.importing = true;
-  try { await runImport2(text); } finally { S.importing = false; }
+  try { await runImport2(text, li); } finally { S.importing = false; }
 }
 // A game whose analysis is done: it joins the games, gets its labels and XP, is saved and feeds the line checks and the surprise scan.
 // `scan: false` leaves the two scans to the caller (an import of several games scans once at the end).
 function finishGame(g, { scan = true } = {}) {
   addGame(g); S.imported.add(g.id); S.games.sort((a, b) => b.end - a.end);
-  delete g.pending;
+  delete g.pending; delete g.lev; // (Lichess's evaluations were a first look: the app's own analysis replaces them)
   addXP(nBl(g) ? 10 : 50, nBl(g) ? 'game imported' : 'blunder-free game');
   store.put('games', g.id, gameDoc(g)).catch(() => {});
   if (scan) { caroCheckGames(); surpriseScan(); }
@@ -8801,25 +8873,60 @@ function enqueue(fresh) {
   for (const g of fresh) { if (S.byId[g.id] || S.queue.some(x => x.id === g.id)) continue; g.pending = true; S.queue.push(g); savePending(g); }
   if (fresh.length) pumpQueue();
 }
-// Fetch this month (last month too in a month's first days) and queue the games not seen yet. -> how many. `force` ignores the 10 minutes.
-// Not before the saved games are loaded (they decide what is new), and every request gives up after 20 seconds.
+// Fetch the new games of the profile's sites and queue the ones not seen yet: Chess.com's month file (this month, and last month in a month's
+// first days) and Lichess's export (js/sites.js: the games after the newest one here). -> how many. `force` ignores the 10 minutes.
+// Not before the saved games are loaded (they decide what is new). A site that fails does not stop the other one.
 async function fetchNew({ force = false } = {}) {
-  const Y = S.sync;
-  if (Y.fetching || !USER || S.loadError || !store.canSave() || (!force && !syncDue(S.meta.lastFetch))) return 0;
+  const Y = S.sync, cc = fromSite('chesscom'), li = fromSite('lichess');
+  if (Y.fetching || !(cc || li) || S.loadError || !store.canSave() || (!force && !syncDue(S.meta.lastFetch))) return 0;
   Y.fetching = true; Y.fetchErr = null;
   try {
-    let text = '';
-    for (const u of monthUrls(USER)) {
-      const ac = new AbortController(), t = setTimeout(() => ac.abort(), 20000);
-      try { const r = await fetch(u, { signal: ac.signal }); if (r.ok) text += (await r.text()) + '\n\n'; else if (r.status !== 404) throw new Error('Chess.com answered ' + r.status); }
-      finally { clearTimeout(t); }
-    }
-    S.meta.lastFetch = Date.now(); saveMeta();
-    const { fresh } = pickNew(text, parsePgn, S.games, S.queue);
-    enqueue(fresh);
-    return fresh.length;
-  } catch (e) { Y.fetchErr = e.name === 'AbortError' ? 'Chess.com did not answer' : e.message || String(e); if (force) throw new Error(Y.fetchErr); return 0; } // a failed fetch is silent: the Import screen asks with force
+    let n = 0, err = null, ok = false;
+    if (cc) try { const fresh = await fetchChessCom(); enqueue(fresh); n += fresh.length; ok = true; } catch (e) { err = e.name === 'AbortError' ? 'Chess.com did not answer' : e.message || String(e); }
+    if (li) try { const r = await fetchLichess(); enqueue(LI.queueOrder(r.fresh)); n += r.fresh.length; ok = true; } catch (e) { err = err || e.message || String(e); }
+    if (ok) { S.meta.lastFetch = Date.now(); saveMeta(); }
+    if (err) throw new Error(err);
+    return n;
+  } catch (e) { Y.fetchErr = e.message || String(e); if (force) throw new Error(Y.fetchErr); return 0; } // a failed fetch is silent: the Import screen asks with force
   finally { Y.fetching = false; }
+}
+// Chess.com: this month's games (and last month's in a month's first days), every request giving up after 20 seconds. -> the games not seen yet.
+async function fetchChessCom() {
+  let text = '';
+  for (const u of monthUrls(USER)) {
+    const ac = new AbortController(), t = setTimeout(() => ac.abort(), S.fetchMs || 20000);
+    try { const r = await fetch(u, { signal: ac.signal }); if (r.ok) text += (await r.text()) + '\n\n'; else if (r.status !== 404) throw new Error('Chess.com answered ' + r.status); }
+    finally { clearTimeout(t); }
+  }
+  return pickNew(text, parsePgn, S.games, S.queue).fresh;
+}
+// What went wrong with Lichess, in words that have their Hebrew (the name stays as it is)
+function liErrHtml(e) {
+  const c = e && e.code;
+  if (c === 'li-404') return `<span>No Lichess player called</span> <b data-notr>${esc(e.user)}</b>. <span>Check your username in Settings.</span>`;
+  if (c === 'li-429') return '<span>Lichess asked the app to slow down. Try again later.</span>';
+  if (c === 'li-status') return `<span>Lichess answered ${+e.status}. Try again, or use a downloaded file.</span>`;
+  return '<span>Lichess did not answer. Try again, or use a downloaded file.</span>';
+}
+// Lichess: his games after the newest Lichess game here (the first time, the last 90 days), read as they arrive; one request at a time through the
+// queue Lichess's rules ask for (js/sites.js LIQ: a 429 waits a minute and asks once more). onRead(n): how many games have come so far.
+// -> { games (every one of his, mapped), fresh, dups, read }
+async function fetchLichess(onRead = null) {
+  const u = liUser(), mode = gamesMode(), games = [];
+  const url = LI.gamesUrl(u, { mode, since: S.meta.liAgain ? null : LI.sinceOf([...S.games, ...S.queue], { user: u, seen: S.meta.liSeen }) }); // (liAgain: a new name or speed asks as a first import)
+  let read = 0, seen = 0;
+  await LI.LIQ.run(url, { headers: LI.headersFor() }, async r => {
+    if (r.status === 404) throw Object.assign(new Error(`No Lichess player called ${u}`), { code: 'li-404', user: u });
+    if (!r.ok) throw Object.assign(new Error('Lichess answered ' + r.status), { code: 'li-status', status: r.status });
+    await LI.readNdjson(r, j => {
+      read++; if (j && j.createdAt) seen = Math.max(seen, j.createdAt + 1);
+      const g = LI.gameOf(j, u, mode); if (g) games.push(g);
+      if (onRead) onRead(read);
+    });
+  });
+  if (seen) { const was = S.meta.liSeen && S.meta.liSeen.u === u ? S.meta.liSeen.t : 0; S.meta.liSeen = { u, t: Math.max(seen, was) }; }
+  if (seen || S.meta.liAgain) { delete S.meta.liAgain; saveMeta(); }
+  return { games, read, ...pickFresh(games, S.games, S.queue) };
 }
 // where the analysis of the game on screen is (0..1): the quick pass is about 60% of the time, the deeper check of its key moments the rest
 function setProg(g, frac, line) { const Y = S.sync; Y.cur = g; Y.pct = Math.min(99, Math.round(frac * 100)); Y.line = line; refreshPill(); }
@@ -8886,11 +8993,14 @@ function tickImport() {
   if (pb) pb.style.width = Y.pct + '%';
   if (pt && pt.dataset.t !== txt) { pt.dataset.t = txt; pt.textContent = txt; }
 }
-// Import (a pasted text, a file or Chess.com): the new games join the queue and this screen follows it to the end.
-async function runImport2(text) {
+// Import (a pasted text, a file, Chess.com, or `li`: the games Lichess's export gave, js/sites.js): the new games join the queue and this screen
+// follows it to the end.
+async function runImport2(text, li = null) {
   surScanOnce(); // the older games are scanned first, so the count after the import is only the new games
   const prog = $('#prog');
-  const { fresh, dups, skipped } = pickNew(text, parsePgn, S.games, S.queue);
+  const c = text ? pickNew(text, parsePgn, S.games, S.queue) : { fresh: [], dups: [], skipped: 0 };
+  const l = li ? pickFresh(li, S.games, [...S.queue, ...c.fresh]) : { fresh: [], dups: [] };
+  const fresh = [...c.fresh, ...l.fresh].sort((a, b) => a.end - b.end), dups = [...c.dups, ...l.dups], skipped = c.skipped;
   if (!fresh.length) {
     if (dups.length) prog.innerHTML = `<p class="msg ok">${dups.length === 1 ? 'This game is already in your games.' : `All ${dups.length} games are already in your games.`}</p>
       <div class="list">${dups.slice(0, 5).map(g => `<a class="item" href="#game-${g.rid}"><span><b>${esc(g.opp)}</b><br><small>${shortDate(g.end * 1000)} · open its review</small></span></a>`).join('')}</div>`;
@@ -8901,7 +9011,7 @@ async function runImport2(text) {
     return;
   }
   prog.innerHTML = '<div id="qprog"></div>';
-  enqueue(fresh);
+  enqueue([...c.fresh, ...LI.queueOrder(l.fresh)]); // (Lichess's games where it saw a big mistake of his first)
   tickImport();
   if (S.sync.running) await S.sync.running; else await pumpQueue();
   const pr = $('#prog'); if (!pr || !pr.isConnected) return;
@@ -8981,6 +9091,7 @@ async function bootWarm() {
   try { await load(); }
   catch (e) { view.innerHTML = `<p class="banner stop">Could not load your games: ${esc(e.message)}</p>`; return; }
   if (S.loadError && !(await loadFailedScreen())) return;
+  LI.LIQ.wait = devMs('li429', LI.WAIT_429); // (?li429=ms: the e2e's shorter wait after a 429, memory mode only)
   step('profiles');
   { const pl = await (S.profilesP || store.loadProfiles()); S.profilesP = null; S.profilesOk = pl !== null; S.profiles = pl || []; }
   step('');
@@ -8994,7 +9105,7 @@ async function bootWarm() {
   if (!USER && S.loadError) { try { USER = localStorage.getItem('ccUser:' + store.currentProfile()) || OWNER; } catch (e) { USER = OWNER; } applyRep(); if (SEEDS[USER] && !S.seedCount) await loadSeed(); }
   await langReady;
   await Promise.race([dcReady, new Promise(r => setTimeout(r, 1500))]); // the kept positions, unless the browser's storage is slow
-  if (!USER) await setupScreen();
+  if (!USER && !liUser()) await setupScreen(); // (a profile with a Lichess username only has no Chess.com one)
   window.addEventListener('hashchange', () => route(true));
   // the back button in the top bar works like the phone's Back when there is an app page to go back to
   document.addEventListener('click', e => { const x = e.target.closest('.topbar .x'); if (!x) return; e.preventDefault(); if (S.navDepth > 0 || inSession) history.back(); else go(x.dataset.close); });

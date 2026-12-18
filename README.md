@@ -112,6 +112,21 @@ more right, a lesson's first finish or a repeat at 100%, a rank-up (once per ran
 The service worker caches the pictures when first used (ART), never in the precache. Tests: `tests/pics.test.mjs`, `e2e/artwire.mjs` (shots `artwire-*`);
 `node tools/perf.mjs --parts cold,fx --devices phone --runs 1` fires each effect with motion on and reports its long tasks.
 
+## Games from Lichess
+
+A profile's games come from Chess.com, Lichess or both (Settings, Games to bring in: `S.meta.source`, `S.meta.ccUser`, `S.meta.liUser`; a new Lichess
+name is checked with `GET /api/user/<name>` first). Spec: `docs/specs/2026-12-19-new-users.md` D2. `js/sites.js` is pure: the export's URL
+(`gamesUrl`: the first import asks for the last 90 days, 100 games, newest first; a sync asks `since` the newest Lichess game here + 1 ms, 30 games,
+oldest first; `pgnInJson`, `clocks`, `evals`, `accuracy`, `opening`, `perfType` from the speed setting), the NDJSON body read as it arrives
+(`readNdjson`), one request to Lichess at a time shared with the scout (`LIQ`: a 429 waits a minute and asks once more, a second one stops it for the
+session; `?dev&li429=ms` shortens the wait), a game mapped to the app's shape (`gameOf` from the export, `gameOfPgn` from a pasted or downloaded PGN:
+id `li-<id>`, `site: 'lichess'` so fair play leaves it alone, the termination in Chess.com's words, Lichess's opening name in `g.opening`) and
+Lichess's own evaluations (`evalsOf` -> `g.lev`, the app's line format: centipawns and mates from White's side, one position later than Lichess
+numbers them). `g.lev` orders a batch (`queueOrder`: the games where Lichess saw a big mistake of his first) and seeds the deep check (`levPlies`:
+the positions Lichess flags and the quick pass does not); the app's own analysis always runs and replaces it. With games from both sites the rating
+numbers read the site of his newest rated game (`ratedSite` in `js/stats.js`). Tests: `tests/lichess.test.mjs` (the recorded fixture
+`tests/fixtures/lichess-penguingim1.ndjson`; no network), `e2e/lichess.mjs` (lichess.org mocked).
+
 ## Tests
 
     npm install                                  # playwright 1.64.1 (Chromium comes from ~/Library/Caches/ms-playwright, or: npx playwright install chromium)
