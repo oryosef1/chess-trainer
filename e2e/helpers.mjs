@@ -117,17 +117,23 @@ export async function hebrewSweep(page, routes = ROUTES, { wait = 1200 } = {}) {
   const found = new Map(), ign = opponentNames();
   for (const r of routes) {
     await page.evaluate(h => { location.hash = h; }, r); await page.waitForTimeout(r === 'today' ? 2000 : wait);
-    for (const s of await visibleEnglish(page, ign)) { const e = found.get(s) || new Set(); e.add(r); found.set(s, e); }
+    for (const s of r === 'today' ? await todayEnglish(page, ign) : await visibleEnglish(page, ign)) { const e = found.get(s) || new Set(); e.add(r); found.set(s, e); }
   }
   return found;
 }
 
 // Today (docs/specs/2026-12-19-today-plan.md): each block is one line that opens on a tap (one open at a time, kept open across redraws);
 // its Start is inside. The hours are a button in the header with a menu.
+// (robust to a redraw: the block is found again by its data-blk each try, and it counts as open only when its tasks are on screen)
 export async function openBlock(page, blk) {
-  const h = await page.$(`.plan .pbh[data-blk="${blk}"]`); if (!h) return false;
-  if (await h.getAttribute('aria-expanded') !== 'true') { await h.click(); await page.waitForTimeout(150); }
-  return true;
+  for (let k = 0; k < 4; k++) {
+    const st = await page.evaluate(b => { const h = document.querySelector(`.plan .pbh[data-blk="${b}"]`), d = document.getElementById('pbb-' + b); return !h ? 'none' : h.getAttribute('aria-expanded') === 'true' && d && !d.hidden ? 'open' : 'closed'; }, blk);
+    if (st === 'none') return false;
+    if (st === 'open') return true;
+    await page.click(`.plan .pbh[data-blk="${blk}"]`).catch(() => {});
+    if (await page.waitForFunction(b => { const d = document.getElementById('pbb-' + b); return !!d && !d.hidden; }, blk, { timeout: 1500 }).then(() => true, () => false)) return true;
+  }
+  return false;
 }
 export async function startBlock(page, blk) {
   if (!(await openBlock(page, blk))) return false;
@@ -136,6 +142,17 @@ export async function startBlock(page, blk) {
 export async function setHours(page, h) {
   await page.click('#hrsbtn'); await page.waitForTimeout(100);
   await page.click(`#hrs button[data-v="${h}"]`); await page.waitForTimeout(500);
+}
+// The English left on Today in Hebrew mode, with every block opened in turn (a closed block's tasks are hidden from a plain sweep).
+// The block that was open is opened again at the end.
+export async function todayEnglish(page, ignore = []) {
+  const was = await page.evaluate(() => document.querySelector('.plan .pbh[aria-expanded="true"]')?.dataset.blk || null);
+  const blks = await page.evaluate(() => [...document.querySelectorAll('.plan .pbh')].map(h => h.dataset.blk));
+  const out = new Set(await visibleEnglish(page, ignore));
+  for (const b of blks) { if (await openBlock(page, b)) for (const s of await visibleEnglish(page, ignore)) out.add(s); }
+  if (was) await openBlock(page, was);
+  else { const o = await page.$('.plan .pbh[aria-expanded="true"]'); if (o) { await o.click(); await page.waitForTimeout(150); } }
+  return [...out];
 }
 // Today's rows: a block (its line and its tasks, open or not) or a single row (warm-up, rated games)
 export const todayRows = page => page.evaluate(() => [...document.querySelectorAll('.plancard .list.plan > .pblock, .plancard .list.plan > .item')].map(r => {

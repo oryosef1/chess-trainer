@@ -5,7 +5,7 @@
 // threats-lesson-<dev> (dev = phone, computer, phone-he, computer-he) and threats-today-phone.
 //   CT_BACKUP=~/Downloads/chess-trainer-backup-2026-12-15.json node e2e/run.mjs   with CT_E2E=threats   (CT_ONLY=phone-en,computer-he picks variants)
 import { existsSync } from 'node:fs';
-import { launch, openApp, loadBackup, errors, noHorizontalScroll, shot, visibleEnglish, opponentNames, openBlock } from './helpers.mjs';
+import { launch, openApp, loadBackup, errors, noHorizontalScroll, shot, visibleEnglish, opponentNames, openBlock, todayEnglish } from './helpers.mjs';
 
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const go = async (page, h, wait = 900) => { await page.evaluate(h => { location.hash = h; }, h); await page.waitForTimeout(wait); };
@@ -41,7 +41,7 @@ export async function threats({ url, browser }) {
     const full = lang === 'en', tag = s => `${name}: ${s}`, row = { variant: name }, t0 = Date.now();
     const { page, close } = await launch({ phone, lang, baseURL: url, browser });
     const errs = errors(page);
-    const he = async where => { if (lang === 'he') for (const s of await visibleEnglish(page, ign)) englishLeft.push(`${name} ${where}: ${s}`); };
+    const he = async where => { if (lang === 'he') for (const s of (await page.evaluate(() => location.hash)) === '#today' && await page.$('.plan .pbh') ? await todayEnglish(page, ign) : await visibleEnglish(page, ign)) englishLeft.push(`${name} ${where}: ${s}`); };   // (on Today every block is opened in turn)
     const scroll = async where => { const s = await noHorizontalScroll(page); check(s.ok, tag(`horizontal scroll at ${where}: ${s.scrollWidth}>${s.clientWidth}`)); };
     const look = async (where, shotName = null) => { await he(where); await scroll(where); if (shotName) await shot(page, shotName); };
     try {

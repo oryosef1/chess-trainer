@@ -143,17 +143,23 @@ export const blockTasks = b => b.entries.filter(e => (e.open ? e.minutes >= MIN_
 export const blockLeft = b => b.entries.reduce((a, e) => a + (e.open ? 0 : e.planned), 0);
 
 // D3 (3): the new moves a tree gives today. A tree under 30 days old: at most 10 (his setting if lower). A prep tree with a dated game:
-// the moves it had left this morning over the days before the game, the day before the game kept for review (none that day, nor on the day).
-export const YOUNG_DAYS = 30, YOUNG_LIMIT = 10, DEEP_PLY = 20;
+// the moves it had left this morning over the days before the game, at most 40 a day; the day before the game is kept for review (none
+// that day, nor on the day).
+export const YOUNG_DAYS = 30, YOUNG_LIMIT = 10, DEEP_PLY = 20, PREP_MAX = 40;
 export function treeNewCap({ limit = 25, ageDays = 0, daysLeft = null, left = 0 }) {
-  if (daysLeft != null) return daysLeft <= 1 ? 0 : Math.ceil(left / (daysLeft - 1));
+  if (daysLeft != null) return daysLeft <= 1 ? 0 : Math.min(PREP_MAX, Math.ceil(left / (daysLeft - 1)));
   return ageDays < YOUNG_DAYS ? Math.min(limit, YOUNG_LIMIT) : limit;
 }
+// D4: the prep's moves that cannot be learned before the game at 40 a day (said on Openings: learn the main lines first)
+export const prepWontFit = ({ daysLeft = null, left = 0 }) => (daysLeft == null ? 0 : Math.max(0, left - PREP_MAX * Math.max(0, daysLeft - 1)));
 // D3 (3): a line whose own moves start past ply 20 waits until his games reach the position it starts from (prep trees and the lines his games asked for are exempt)
 export const deepWaits = ({ from = 0, reached = 0, exempt = false }) => !exempt && from >= DEEP_PLY && !(reached > 0);
 
 // D3 (8): at most 2 new lessons a day; the placement test: up to 5 untouched lessons of puzzles from the basic tracks, one puzzle each
-export const NEW_LESSONS_DAY = 2, PLACE_N = 5, PLACE_TRACKS = ['Tactics', 'Mating patterns'];
+// The placement test asks 2 puzzles of each lesson's theme; a lesson is placed only after both are solved first time (theme hidden)
+export const NEW_LESSONS_DAY = 2, PLACE_N = 5, PLACE_PER = 2, PLACE_TRACKS = ['Tactics', 'Mating patterns'];
+// answers: [{ lesson, ok }] -> the lessons with PLACE_PER first-try solves
+export const placedLessons = (answers, per = PLACE_PER) => { const n = {}; for (const a of answers) if (a.ok) n[a.lesson] = (n[a.lesson] || 0) + 1; return Object.keys(n).filter(k => n[k] >= per); };
 export const newLessonsLeft = done => Math.max(0, NEW_LESSONS_DAY - (done || 0));
 export const placeLessons = (lessons, has) => lessons.filter(L => L.theme && PLACE_TRACKS.includes(L.track) && !has(L)).slice(0, PLACE_N);
 // the kind of a lesson for its pace: a lesson of puzzles, or the others
@@ -169,3 +175,5 @@ export function ratedGate({ rules = true, lossRun = 0, breakUntil = 0, mustLeft 
   if (lastUnreviewed) return { done: false, wait: true, why: 'review' };
   return { done: false, wait: false, why: '' };
 }
+// D3 (10): a game that reviews itself: under 10 moves, or abandoned or aborted (nothing to learn, and the review could never be finished)
+export const reviewsItself = g => !g || !g.san || g.san.length < 20 || /abandon|abort/i.test(`${g.term || ''} ${g.result || ''}`);

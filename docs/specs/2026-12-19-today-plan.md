@@ -73,6 +73,21 @@ new moves that day (nor on the day), only the due cards and one "Spar against <n
 
 New strings and their Hebrew go in js/i18n-he-plan.js. V stays 'ct-v41' and ART stays 'art-ct-3'.
 
+## Build review fixes (lead, 2026-12-19)
+
+- **New moves never starve:** the day's limit uses the fewer of the morning's and the current due moves. It may rise as he clears
+  them, never fall.
+- **Which prep holds other trees back:** only a dated prep with its game ahead holds the other trees' new moves back. An undated prep
+  tree, or one whose game is past, takes its 10 first, and the other trees share the rest of the day's limit.
+- **Placement:** a lesson is placed after 2 first-try solves of its theme (10 puzzles). It goes in at step 0, due in 3 days.
+- **Review gate:** it waits on the newest imported, analysed game since he started. A game under 10 moves, or one abandoned or
+  aborted, reviews itself (`reviewsItself`). Past the last key moment, "Next key moment" goes to the first mistake not yet seen, so
+  a review started in the middle can always be finished.
+- **Prep cap:** at most 40 new moves a day. The line says how many won't fit before the game ("Prep: 40 new today; 23 won't fit
+  before the game. Learn the main lines first.") and when the count is above his usual ("above your usual 10").
+- **Prep order:** a prep tree learns the prep's predicted lines first, by probability.
+- **Hebrew sweeps:** on Today they open every block in turn.
+
 ## Acceptance tests
 
 - **Unit** (tests/plan.test.mjs, tests/today.test.mjs):

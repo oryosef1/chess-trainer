@@ -4,7 +4,7 @@
 //   CT_BACKUP=~/Downloads/chess-trainer-backup-2026-12-15.json node e2e/calc.mjs      (CT_ONLY=phone-en,computer-he picks variants)
 import { chromium } from 'playwright';
 import { existsSync } from 'node:fs';
-import { launch, openApp, loadBackup, errors, noHorizontalScroll, shot, visibleEnglish, opponentNames, openBlock, startBlock } from './helpers.mjs';
+import { launch, openApp, loadBackup, errors, noHorizontalScroll, shot, visibleEnglish, opponentNames, openBlock, startBlock, todayEnglish } from './helpers.mjs';
 
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const go = async (page, h, wait = 900) => { await page.evaluate(h => { location.hash = h; }, h); await page.waitForTimeout(wait); };
@@ -48,8 +48,8 @@ const askInfo = page => page.evaluate(async () => {
 const settled = page => waitFor(page, () => !!document.querySelector('#nx') && !!document.querySelector('#msg.ok, #msg.bad'), 15000);
 
 // the English that is still showing in Hebrew mode (names and moves ignored)
-async function leftover(page, where, sink, ign) {
-  for (const s of await visibleEnglish(page, ign)) sink.push(`${where}: ${s}`);
+async function leftover(page, where, sink, ign) {   // (on Today every block is opened in turn: their tasks are checked too)
+  for (const s of (await page.evaluate(() => location.hash)) === '#today' && await page.$('.plan .pbh') ? await todayEnglish(page, ign) : await visibleEnglish(page, ign)) sink.push(`${where}: ${s}`);
 }
 
 // the lesson, end to end. -> the lesson ended on the summary and the practice button

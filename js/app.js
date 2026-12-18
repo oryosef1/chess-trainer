@@ -1093,11 +1093,12 @@ function bcNewCount() {
 const BFORCE_DAY = 5;
 const bforceLeft = () => Math.max(0, BFORCE_DAY - (daily().bforce || 0));
 const bcLessonOpen = () => !!S.games.length && !S.deck['l-bcheck'];
-// the last game since he started (or today's), whatever its result, when it is not reviewed yet: the next rated game waits for its review
-// (learning review 2026-12-17, finding 10; only an imported game can be reviewed)
+// The newest imported game since he started (or today's), whatever its result, when it is not reviewed yet: the next rated game waits
+// for its review (learning review 2026-12-17, finding 10). Only an imported game can be marked reviewed, and only once it is analysed,
+// so the gate is always one he can clear. A game under 10 moves, or one abandoned or aborted, counts as reviewed by itself.
 function lastGameUnreviewed() {
-  const g = (S.meta.startedAt ? newSinceStart() : todayGames())[0];
-  return g && S.imported.has(g.id) && !(S.reviews[g.id] && S.reviews[g.id].done) ? g : null;
+  const g = (S.meta.startedAt ? newSinceStart() : todayGames()).find(x => S.imported.has(x.id) && !x.pending && S.cls[x.id]);
+  return g && !PL.reviewsItself(g) && !(S.reviews[g.id] && S.reviews[g.id].done) ? g : null;
 }
 // one real rook ending a day in the Endgames block (learning review, finding 11): while one is left that he has not passed
 const rookToday = () => (daily().rookend || (ROOKEND && ROOKEND.every((_, i) => (S.meta.rookDone || []).includes(i))) ? 0 : 1);
@@ -1123,13 +1124,15 @@ function vToday() {
   const flagged = new Set(S.meta.learnFirst || []);
   // the prep tree first (D4): while it has a line to learn its new moves open Openings, ahead of the due cards, and the other trees' new
   // moves wait. A dated prep paces them to the game; the day before the game (and the day) is for its due cards and one spar.
+  // Only a dated prep with its game still ahead holds the other trees' new moves back; an undated one (or one whose game is past) takes its
+  // 10 first and the other trees share the rest of the day's limit (treeBudget).
   const prepT = TS.find(T => T.prep && treeNext(T)) || null, prepB = prepT ? treeBudget(prepT) : null;
   const prepRec = TS.filter(T => T.prep).map(prepFor).find(Boolean) || null, prepDays = prepRec ? prepDaysLeft(prepRec) : null;
   const prepReview = !!prepRec && prepDays <= 1;
   // then the trees with a line his games asked for
   const learnable = TS.filter(t => !t.prep && treeNext(t)).sort((a, b) => (b.P.some(P => flagged.has(P.id) && !pieceItem(P)) ? 1 : 0) - (a.P.some(P => flagged.has(P.id) && !pieceItem(P)) ? 1 : 0));
   const newC = dl.newMoves || 0;
-  const newT = prepT || prepReview || !learnable.length ? null : learnable[Math.floor(newC / 8) % learnable.length];
+  const newT = prepRec || !learnable.length ? null : learnable[Math.floor(newC / 8) % learnable.length];
   const sd = surDue().length;
   // opening sparring (docs/specs/2026-12-18-sparring.md D9): a session of 3 lines when no sparring must-do is open
   const sparSc = must.some(x => x.task.spar && focusDone(x) < x.task.target) ? null : sparPlanScope();
@@ -1149,7 +1152,7 @@ function vToday() {
     // the due "Trade or keep?" questions, one real rook ending, then the due endgames or the next one (learning review, finding 11: the
     // quick practice first, so a day with two endgame lessons due still plays them)
     endgames: [{ id: 'trd', kind: 'trd', n: trdD, href: '#trades' }, { id: 'rookend', kind: 'rookend', n: rookToday(), act: 'rookend' }, ...(egPick ? [{ id: 'eg', kind: 'endgame', n: egD.length || 1, href: `#eg-${egPick.id}` }] : [])],
-    lesson: [...(place.length >= PL.PLACE_N ? [{ id: 'place', kind: 'place', n: place.length, act: 'place' }] : []),
+    lesson: [...(place.length >= PL.PLACE_N ? [{ id: 'place', kind: 'place', n: place.length * PL.PLACE_PER, act: 'place' }] : []),
       ...(lsD.length ? [{ id: 'lesson', kind: PL.lessonKind(lsD[0]), n: lsD.length, href: `#lesson-${lsD[0].id}` }] : []),
       ...(lsNext ? [{ id: 'lessonnew', kind: PL.lessonKind(lsNext), n: lsNewN, href: `#lesson-${lsNext.id}` }] : [])],
     openings: [...(prepT && !prepReview ? [{ id: 'prepnew', kind: 'newmove', n: prepB.left, act: 'learn', tree: prepT.key }] : []),
@@ -1170,7 +1173,13 @@ function vToday() {
   const mustLeft = PLAN.blocks.reduce((a, b) => a + b.entries.filter(e => e.must && e.planned > 0).length, 0);
   // the prep's new moves that do not fit in the day (D4): one line
   const prepE = entryOf('prepnew'), prepFull = prepE && prepE.n > prepE.planned ? `Prep needs ~${PL.roundMin(prepE.n * PL.paceOf(pace, 'newmove') / 60)} min; your day is full` : '';
-  const prepNote = prepT && !prepReview ? (prepE && prepE.planned > 0 ? prepLine(prepE.planned, prepRec ? prepDays : null) : '') : prepReview ? (prepDays === 0 ? 'Prep: review day (game today)' : 'Prep: review day (game tomorrow)') : '';
+  // what the prep's line says: today's count; the moves that will not fit before the game (learn the main lines first: its lines come in
+  // the tree's own order, main lines first); a count above his usual daily limit, said so
+  const prepNote = prepReview ? (prepDays === 0 ? 'Prep: review day (game today)' : 'Prep: review day (game tomorrow)')
+    : !prepT || !prepE || !prepE.planned ? ''
+    : prepB.prep && prepB.wontFit > 0 ? `Prep: ${prepE.planned} new today; ${prepB.wontFit} won't fit before the game. Learn the main lines first.`
+    : prepB.prep && prepE.planned > prepB.usual ? `Prep: ${prepE.planned} new today (game in ${prepDays} days, above your usual ${prepB.usual})`
+    : prepLine(prepE.planned, prepRec ? prepDays : null);
   // ---- the rows
   const chip = (t, cls = '') => `<span${cls ? ` class="${cls}"` : ''}>${t}</span>`;
   const blockRows = PLAN.blocks.filter(b => b.minutes > 0).map(b => {
@@ -1672,9 +1681,12 @@ function vGame(rid, plyArg) {
     if (cb) mv.scrollTo({ left: cb.offsetLeft - mv.clientWidth / 2 + cb.offsetWidth / 2, top: cb.offsetTop - mv.clientHeight / 2 + cb.offsetHeight / 2, behavior: 'smooth' }); else mv.scrollTo({ left: 0, top: 0 });
   }
   const keyPlies = () => filt ? filt.plies : keyMoments(g, LB).map(e => e.ply);
+  // the next key moment after this move; past the last one, the first of his mistakes not seen yet (a review started in the middle, from
+  // the key moments list, can always be finished with Next: the Today plan's rated games wait for it, docs/specs/2026-12-19-today-plan.md)
+  const nextKey = () => { const k = keyPlies().find(p => p + 1 > cur); if (k != null) return k; const seen = new Set(rev.seen || []); return track && !rev.done ? mistakePlies(g, LB).find(p => !seen.has(p) && p + 1 !== cur) : undefined; };
   function renderBar() {
     const L = cur > 0 ? LB[cur - 1] : null, busy = !!retry || lineOn, fx = !!(retry && retry.fix), tried = fx && (retry.state === 'right' || retry.state === 'wrong');
-    const nx = keyPlies().find(p => p + 1 > cur);
+    const nx = nextKey();
     const bn = $('#rv-next'); if (bn) { bn.hidden = nx == null || fx; bn.disabled = !!retry; bn.textContent = RT.nextKey; }
     const sk = $('#rv-skip'); if (sk) sk.hidden = !fx || tried;
     const fn = $('#rv-fnext'); if (fn) { fn.hidden = !tried; fn.textContent = fix && fix.k + 1 < fix.list.length ? RT.nextMistake : RT.fixGo; }
@@ -1742,7 +1754,7 @@ function vGame(rid, plyArg) {
       const mv = $('#mv'), y0 = mv.getBoundingClientRect().top;
       showPos(+b.dataset.i).then(() => { if (!mv.isConnected) return; const dy = mv.getBoundingClientRect().top - y0; if (Math.abs(dy) > 1) window.scrollBy(0, dy); });
     };
-    $('#rv-next').onclick = () => { const nx = keyPlies().find(p => p + 1 > cur); if (nx != null) showPos(nx + 1); };
+    $('#rv-next').onclick = () => { const nx = nextKey(); if (nx != null) showPos(nx + 1); };
     $('#rv-filter').onclick = () => { filt = null; renderBar(); };
     $('#rv-sum').onclick = () => renderSummary();
     $('#rv-retry').onclick = startRetry; $('#rv-line').onclick = showLine;
@@ -3179,17 +3191,27 @@ const treeAge = T => { const t = treeStart(T); return t ? Math.max(0, CD.daysBet
 const treeMovesLeft = T => { const m = cardsOf(T); let n = 0; for (const id of regOf(T).cards.keys()) if (!m[id]) n++; return n; };
 // the dated prep (S.meta.preps, not dismissed, its game today or later) whose lines go through this prep tree: the nearest game
 const prepFor = T => (T && T.prep ? prepsToday().filter(p => (p.parts || []).some(pt => pt.prepTree === T.name)).sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : 0))[0] || null : null);
-// -> { cap, left, daysLeft, prep }: cap = the most new moves this tree gives today, left = how many it can still give.
-// The day's limit (his setting, halved or 0 under a pile of due moves) is fixed by the day's first plan, so New moves does not climb as the
-// due cards fall (UX review, finding 5). A dated prep: the moves it had left this morning over the days before the game, outside that limit.
-// (the due count of the day's first plan is kept, not the limit: a change of his setting applies at once)
+// -> { cap, eff, left, daysLeft, prep, wontFit, usual }: cap = the most new moves this tree gives today, left = how many it can still give.
+// eff, the day's limit: his setting, halved or 0 under a pile of due moves, judged by the fewer of the morning's and the current due moves:
+// it may rise as he clears them during the day, never fall (UX review, finding 5; build review 2026-12-19).
+// A dated prep (game still ahead): the moves it had left this morning over the days before the game, at most 40 a day, outside the limit.
+// An undated prep tree (or one whose game is past): its 10 a day first, and the other trees share the rest of the day's limit.
+const dayNewLimit = () => {
+  const dl = daily(), now = allDueN();
+  if (dl.dueAt0 == null) { dl.dueAt0 = now; saveMeta(); }
+  return CD.budget({ limit: newLimit(), dueNow: Math.min(dl.dueAt0, now) }).limit;
+};
+// an undated prep tree's moves still to come today (its 10 come first)
+function prepPending(eff) {
+  const dl = daily(), P = planTrees().find(t => t.prep && !prepFor(t) && treeNext(t)); if (!P) return 0;
+  const by = (dl.newBy || {})[P.key] || 0;
+  return Math.max(0, Math.min(PL.treeNewCap({ limit: eff, ageDays: 0 }) - by, eff - (dl.newMoves || 0)));
+}
 function treeBudget(T) {
-  const dl = daily();
-  if (dl.dueAt0 == null) { dl.dueAt0 = allDueN(); saveMeta(); }
-  const eff = CD.budget({ limit: newLimit(), dueNow: dl.dueAt0 }).limit, by = (dl.newBy || {})[T.key] || 0, p = prepFor(T);
-  if (p) { const daysLeft = prepDaysLeft(p), cap = PL.treeNewCap({ daysLeft, left: treeMovesLeft(T) + by }); return { cap, eff, left: Math.max(0, cap - by), daysLeft, prep: p }; }
-  const cap = PL.treeNewCap({ limit: eff, ageDays: treeAge(T) });
-  return { cap, eff, left: Math.max(0, Math.min(cap - by, eff - (dl.newMoves || 0))), daysLeft: null, prep: null };
+  const dl = daily(), eff = dayNewLimit(), by = (dl.newBy || {})[T.key] || 0, p = prepFor(T), usual = PL.treeNewCap({ limit: eff, ageDays: T.prep ? 0 : treeAge(T) });
+  if (p) { const daysLeft = prepDaysLeft(p), left0 = treeMovesLeft(T) + by, cap = PL.treeNewCap({ daysLeft, left: left0 }); return { cap, eff, usual, left: Math.max(0, cap - by), daysLeft, prep: p, wontFit: PL.prepWontFit({ daysLeft, left: left0 }) }; }
+  const free = Math.max(0, eff - (dl.newMoves || 0) - (T.prep ? 0 : prepPending(eff)));
+  return { cap: usual, eff, usual, left: Math.max(0, Math.min(usual - by, free)), daysLeft: null, prep: null, wontFit: 0 };
 }
 const gradeCard = (T, id, G, dueToday = false) => { const m = cardsOf(T); if (!m[id]) return; m[id] = CD.review(m[id], G, { ...nowCtx(), id, dueToday }); saveCards(T); };
 // Cards for every learned piece of this profile's trees: moves old progress over once, then fills in cards for lines that grew.
@@ -3207,8 +3229,10 @@ function learnBlock(T) {
   if (!planTrees().includes(T)) return ''; // a prep that is switched off is outside the daily budget
   const dueAll = allDueN(), b = treeBudget(T);
   if (b.left > 0) return '';
+  const dl = daily(), by = (dl.newBy || {})[T.key] || 0;
   if (b.prep && b.daysLeft <= 1) return 'The day before your game is for review: no new moves.';
-  if (!b.prep && (daily().newMoves || 0) < b.eff) return `A new tree: ${b.cap} new moves a day for its first 30 days. More tomorrow.`;
+  if (!b.prep && by >= b.cap && b.cap < b.eff) return `A new tree: ${b.cap} new moves a day for its first 30 days. More tomorrow.`;
+  if (!b.prep && !T.prep && (dl.newMoves || 0) < b.eff && prepPending(b.eff) > 0) return "Your prep's new moves come first today.";
   return dueAll >= 120 ? `Review first: ${dueAll} moves are due.` : `Daily limit reached: ${b.prep ? b.cap : b.eff} new moves today. More tomorrow.`;
 }
 // the new moves left today from the trees of the plan (each tree's own cap; the prep tree's first)
@@ -3235,6 +3259,18 @@ function treeReach(T) {
   reachCache[T.key] = { k, m };
   return m;
 }
+// a prep tree learns the lines its opponent is most likely to play first (the prep's predicted lines, by probability): along each line,
+// the line of the tree that brings its first move not learned yet (docs/specs/2026-12-19-today-plan.md D4: "learn the main lines first")
+function prepMainNext(T) {
+  const rec = prepFor(T) || prepsOpen().find(p => !p.dismissed && (p.parts || []).some(pt => pt.prepTree === T.name)); if (!rec) return null;
+  const reg = regOf(T), lines = (rec.parts || []).filter(pt => pt.side === T.side).flatMap(pt => pt.lines || []).sort((a, b) => (b.p || 0) - (a.p || 0));
+  for (const L of lines) for (const mv of PR.lineCards({ [T.key]: reg }, L.san || [], T.side)) for (const c of mv.cards) {
+    const own = reg.cards.get(c.id).pieces.find(x => x.ply >= (x.P.from || 0)); if (!own || pieceItem(own.P)) continue;
+    let P = own.P; for (let n = 0; P && !treeUnlocked(T, P) && n < 8; n++) P = T.P.find(x => x.id === P.requires.find(r => !pieceItem(T.P.find(y => y.id === r))));
+    if (P && !pieceItem(P)) return P;
+  }
+  return null;
+}
 const treeNext = T => {
   for (const id of S.meta.learnFirst || []) {
     let P = T.P.find(x => x.id === id); if (!P || pieceItem(P)) continue;
@@ -3242,6 +3278,7 @@ const treeNext = T => {
     for (let n = 0; P && !treeUnlocked(T, P) && n < 8; n++) P = T.P.find(x => x.id === P.requires.find(r => !pieceItem(T.P.find(y => y.id === r))));
     if (P && !pieceItem(P)) return P;
   }
+  if (T.prep) { const P = prepMainNext(T); if (P) return P; }
   // then the piece your games reach most often, then the tree's own order; a line starting past ply 20 waits until your games reach
   // the position it starts from (learning review 2026-12-17, finding 3; a prep tree is for one game and is learned whole)
   const reach = treeReach(T), reg = regOf(T);
@@ -4528,18 +4565,22 @@ async function tacticMust(motif) {
   if (!bcList.length) return part2();
   bcRun({ list: bcList, title, close: 'today', paceKind: 'bctac', focusKey: 'tactic', onFinish: () => part2() });
 }
-// The placement test (docs/specs/2026-12-19-today-plan.md D3 (8)): one puzzle at his puzzle rating for each of 5 untouched lessons of
-// puzzles, the theme hidden. A puzzle solved first time marks its lesson known: a review in 7 days instead of a new lesson. Taken once.
+// The placement test (docs/specs/2026-12-19-today-plan.md D3 (8)): 2 puzzles at his puzzle rating for each of 5 untouched lessons of
+// puzzles, shuffled, the theme hidden. A lesson is placed only after both of its puzzles are solved first time; it goes in at a low step,
+// due in 3 days, so a lucky pass is checked soon. Taken once.
 function placeTest() {
   const Ls = placeNow(); if (!Ls.length) return go('lessons');
-  const byPz = new Map();
+  const byPz = new Map(), answers = [];
   drill({ title: 'Placement test', showTheme: false, paceKind: 'place',
-    preset: () => { const P = puzState(), skip = new Set(P.seen); for (const L of Ls) { const p = PZ.pick({ themes: [L.theme], n: 1, target: P.rating, seen: skip })[0]; if (p && !byPz.has(p.id)) { byPz.set(p.id, L); skip.add(p.id); } } return [...byPz.keys()].map(id => PZ.byId(id)).filter(Boolean); },
-    onEach: (p, ok) => { const L = byPz.get(p.id); if (ok && L && !lessonItem(L)) { const it = { id: 'l-' + L.id, kind: 'lesson', lesson: L.id, due: addDays(localDate(), 7), step: 2, reps: 1, lapses: 0, learnedAt: Date.now(), placed: true }; S.deck[it.id] = it; store.put('deck', it.id, it).catch(() => {}); } },
+    preset: () => { const P = puzState(), skip = new Set(P.seen); for (const L of Ls) for (const p of PZ.pick({ themes: [L.theme], n: PL.PLACE_PER, target: P.rating, seen: skip })) { if (!byPz.has(p.id)) { byPz.set(p.id, L); skip.add(p.id); } } return planCut(shuffle([...byPz.keys()].map(id => PZ.byId(id)).filter(Boolean)), 'place'); },
+    onEach: (p, ok) => {
+      const L = byPz.get(p.id); if (!L) return; answers.push({ lesson: L.id, ok });
+      if (PL.placedLessons(answers).includes(L.id) && !lessonItem(L)) { const it = { id: 'l-' + L.id, kind: 'lesson', lesson: L.id, due: addDays(localDate(), 3), step: 0, reps: 1, lapses: 0, learnedAt: Date.now(), placed: true }; S.deck[it.id] = it; store.put('deck', it.id, it).catch(() => {}); }
+    },
     onFinish: (right, total) => {
       S.meta.placeDone = localDate(); saveMeta();
-      const known = [...byPz.values()].filter(L => lessonItem(L) && lessonItem(L).placed).map(L => L.name);
-      resultScreen('Placement test', 'lessons', `${right} of ${total} solved`, known.length ? `<p>You know these already: they come back as reviews in a week.</p>${known.map(n => `<p><b>${esc(n)}</b></p>`).join('')}` : '<p>These lessons stay new: they come one or two a day.</p>', '<button type="button" id="hub">All lessons</button>');
+      const known = Ls.filter(L => lessonItem(L) && lessonItem(L).placed).map(L => L.name);
+      resultScreen('Placement test', 'lessons', `${right} of ${total} solved`, known.length ? `<p>You know these already: they come back as a review in 3 days.</p>${known.map(n => `<p><b>${esc(n)}</b></p>`).join('')}` : '<p>These lessons stay new: they come one or two a day.</p>', '<button type="button" id="hub">All lessons</button>');
       $('#hub').onclick = () => go('lessons');
     } });
 }
@@ -8842,7 +8883,7 @@ async function bootWarm() {
   { const pl = await (S.profilesP || store.loadProfiles()); S.profilesP = null; S.profilesOk = pl !== null; S.profiles = pl || []; }
   step('');
   // for the browser tests, on localhost ?dev only: the state and the card functions
-  if (location.hostname === 'localhost' && /dev/.test(location.search)) Object.assign(window.__ct ||= { }, { swapCourse, lessonFinish, lessonDue, punServes, positionCandidates, convRecSync, convBad, punRun, punPick, punDue, punState, convPoolNow, ensureConvOk, convRec, convPick: punPick, finishCourse, convertCandidates, swapRun, swapMig, weakSpots, swapBuilt, swapPoolNow, swapPick, swapDue, swapState, bcCounts, bcPick, bcDue, bcPoolNow, drillState, S, CD, TREES, activeTrees, prepTrees, allTrees, planTrees, prepOn, allDueN, regOf, cardsOf, treeDue, nowCtx, daily, learnBlock, newMovesLeft, pieceItem, treeNext, PL, paceStart, paceStop, dayHours, caroMatch, bossCandidates, reviewMoves, PREF, ana: () => ({ open: !!ANA, now: anaNow() }), engineWaiting: () => engine.waiting(), SP, sparScope, sparTargets, sparPlanScope, learnChain, PR, prepById, prepMake, prepSave, prepReady, scoutKept, focusSpots, focusDone, forceSpots: list => { FORCED_SPOTS = Array.isArray(list) ? list : null; }, ensureCards, bcPuzzles, replyRateLine, focusList, focusGraded, bforceLeft, markSeen, puzState, thrPoolNow, thrDue, thrDay, thrState, thrSearch, thrCatchUp, refMig, thrMissedOpen, thrPickNew, thrDueCount, ownerNow, villainStats, loadSeed, storeGame: g => store.put('games', g.id, gameDoc(g)), thrRunList: list => { S.thrList = list; go('thrdrill-list'); }, snapshot: () => SX.snapshot(saveOf()), saveOf, SX });
+  if (location.hostname === 'localhost' && /dev/.test(location.search)) Object.assign(window.__ct ||= { }, { swapCourse, lessonFinish, lessonDue, punServes, positionCandidates, convRecSync, convBad, punRun, punPick, punDue, punState, convPoolNow, ensureConvOk, convRec, convPick: punPick, finishCourse, convertCandidates, swapRun, swapMig, weakSpots, swapBuilt, swapPoolNow, swapPick, swapDue, swapState, bcCounts, bcPick, bcDue, bcPoolNow, drillState, S, CD, TREES, activeTrees, prepTrees, allTrees, planTrees, prepOn, allDueN, regOf, cardsOf, treeDue, nowCtx, daily, learnBlock, newMovesLeft, dayNewLimit, treeBudget, lastGameUnreviewed, pieceItem, treeNext, PL, paceStart, paceStop, dayHours, caroMatch, bossCandidates, reviewMoves, PREF, ana: () => ({ open: !!ANA, now: anaNow() }), engineWaiting: () => engine.waiting(), SP, sparScope, sparTargets, sparPlanScope, learnChain, PR, prepById, prepMake, prepSave, prepReady, scoutKept, focusSpots, focusDone, forceSpots: list => { FORCED_SPOTS = Array.isArray(list) ? list : null; }, ensureCards, bcPuzzles, replyRateLine, focusList, focusGraded, bforceLeft, markSeen, puzState, thrPoolNow, thrDue, thrDay, thrState, thrSearch, thrCatchUp, refMig, thrMissedOpen, thrPickNew, thrDueCount, ownerNow, villainStats, loadSeed, storeGame: g => store.put('games', g.id, gameDoc(g)), thrRunList: list => { S.thrList = list; go('thrdrill-list'); }, snapshot: () => SX.snapshot(saveOf()), saveOf, SX });
   if (location.hostname === 'localhost' && /dev/.test(location.search)) Object.assign(window.__ct, { resultScreen, lessonList: () => LESSONS }); // dev only: the end screens' coach and confetti (e2e/artwire.mjs)
   if (!USER) await decideUser();
   await ensureConvOk().catch(() => {}); // drill D's cached lines: loaded once before the first screen, so Today, the weak spots and the missed positions agree on what drill D serves

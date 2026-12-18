@@ -6,7 +6,7 @@
 //   CT_BACKUP=~/Downloads/chess-trainer-backup-2026-12-15.json node e2e/plan.mjs      (CT_ONLY=phone-en,computer-he picks devices)
 import { chromium } from 'playwright';
 import { existsSync, mkdirSync } from 'node:fs';
-import { launch, openApp, loadBackup, errors, noHorizontalScroll, SHOTS, visibleEnglish, openBlock, startBlock, setHours, todayRows } from './helpers.mjs';
+import { launch, openApp, loadBackup, errors, noHorizontalScroll, SHOTS, visibleEnglish, todayEnglish, openBlock, startBlock, setHours, todayRows } from './helpers.mjs';
 import { join } from 'node:path';
 
 export async function plan({ url, browser }) {
@@ -87,13 +87,6 @@ export async function plan({ url, browser }) {
         if (!phone && lang === 'en') { await full(page, 'plan-5h'); await view(page, 'today-computer'); }
         if (phone && lang === 'en') { await full(page, 'plan-phone-5h'); await view(page, 'today-phone'); }
         if (phone && lang === 'he') { await full(page, 'plan-phone-he'); await view(page, 'today-phone-he'); }
-        if (lang === 'he') {
-          // a block open in Hebrew: its tasks read in Hebrew too
-          await openBlock(page, 'games');
-          const left = (await visibleEnglish(page, [])).filter((s, i, a) => a.indexOf(s) === i);
-          check(`${dev} 5h: an open block has no English sentence (${left.length})`, left.length === 0, left.slice(0, 6).join(' | '));
-          await page.click('.plan .pbh[data-blk="games"]'); await page.waitForTimeout(200);
-        }
         if (phone && lang === 'en') {
           await openBlock(page, 'games'); await page.evaluate(() => document.querySelector('.pblock[data-block="games"]').scrollIntoView({ block: 'start' })); await page.waitForTimeout(200);
           await view(page, 'today-block-open-phone', false);
@@ -112,18 +105,21 @@ export async function plan({ url, browser }) {
       }
       if (phone) { const s = await noHorizontalScroll(page); check(`${dev} ${tag}: no horizontal scroll`, s.ok, JSON.stringify(s)); }
       if (lang === 'he') {
-        const left = (await visibleEnglish(page, [])).filter((s, i, a) => a.indexOf(s) === i);
-        check(`${dev} ${tag}: the Hebrew sweep finds no English sentence (${left.length})`, left.length === 0, left.slice(0, 6).join(' | '));
+        // every block opened in turn: the tasks of a closed block are checked too
+        const left = await todayEnglish(page, []);
+        check(`${dev} ${tag}: the Hebrew sweep (every block opened) finds no English sentence (${left.length})`, left.length === 0, left.slice(0, 6).join(' | '));
       }
       check(`${dev} ${tag}: no console errors`, errs.list.length === 0, errs.list.slice(0, 3).join(' | '));
     }
     await setHours(page, 5);
 
-    // the prep tree (D4): while it is on and has a line to learn, its new moves open Openings; the other trees' new moves wait
+    // the prep tree (D4): while it is on and has a line to learn, its new moves open Openings. Undated, it takes its 10 first and the other
+    // trees share the rest of the day's new-move limit (only a dated prep with its game ahead holds them back)
     if (backup) {
-      const pr = await page.evaluate(() => { const o = __ct.lastPlan.blocks.find(b => b.id === 'openings'), T = __ct.TREES.najdorf; return { on: !!T && !T.off && __ct.prepOn(T) && !!__ct.treeNext(T), ids: o.entries.map(e => e.id), first: o.entries[0], newE: o.entries.find(e => e.id === 'new'), minutes: o.minutes }; });
+      const pr = await page.evaluate(() => { const o = __ct.lastPlan.blocks.find(b => b.id === 'openings'), T = __ct.TREES.najdorf; return { on: !!T && !T.off && __ct.prepOn(T) && !!__ct.treeNext(T), ids: o.entries.map(e => e.id), first: o.entries[0], newE: o.entries.find(e => e.id === 'new'), minutes: o.minutes, eff: __ct.dayNewLimit(), done: __ct.daily().newMoves || 0 }; });
       if (pr.on) {
-        check(`${dev}: the prep tree's new moves open Openings (${pr.ids})`, pr.ids[0] === 'prepnew' && pr.first.n > 0 && pr.first.n <= 10 && (!pr.newE || pr.newE.n === 0), JSON.stringify(pr));
+        check(`${dev}: the prep tree's new moves open Openings, its 10 first (${pr.ids})`, pr.ids[0] === 'prepnew' && pr.first.n > 0 && pr.first.n <= 10, JSON.stringify(pr));
+        check(`${dev}: the other trees share the rest of the day's limit (${pr.newE ? pr.newE.n : 0} + ${pr.first.n} of ${pr.eff})`, !pr.newE || pr.newE.n + pr.first.n + pr.done <= pr.eff, JSON.stringify(pr));
         const note = await page.evaluate(() => document.querySelector('.pblock[data-block="openings"] .pbh .pnote')?.textContent.trim() || '');
         check(`${dev}: the Openings line says "Prep: N new today" (${note})`, pr.minutes === 0 || (lang === 'en' ? /^Prep: \d+ new today/.test(note) : /^הכנה: \d+ /.test(note)), note);
         if (pr.minutes > 0 && phone) {
@@ -185,6 +181,43 @@ export async function plan({ url, browser }) {
       check(`${dev}: the break is gone once the next block has started`, await page.$$eval('#brk', b => b.length) === 0);
       await page.evaluate(() => { __ct.forceSpots(null); __ct.S.meta.focus = null; __ct.daily().blockSecs = {}; });
       check(`${dev}: no console errors in the plan session`, errs.list.length === 0, errs.list.slice(0, 3).join(' | '));
+    }
+
+    // the review gate (D3 (10)): the next rated game waits for the review of the newest imported game; a review left halfway still holds
+    // it, and finishing that review frees it. (The newest imported game here: the newest one with two or more mistakes of his.)
+    if (backup && dev === 'phone-en') {
+      const g = await page.evaluate(() => {
+        const c = __ct, S = c.S; c.forceSpots([]); S.meta.focus = null;
+        const i = S.games.findIndex(x => S.cls[x.id] && S.cls[x.id].events.filter(e => e.sev === 'blunder' || e.sev === 'mistake').length >= 2 && x.san.length >= 30);
+        window.__keptImp = S.games.slice(0, i).filter(x => S.imported.has(x.id)).map(x => x.id); for (const id of window.__keptImp) S.imported.delete(id);
+        const x = S.games[i]; S.imported.add(x.id); S.reviews[x.id] = { id: x.id, flags: {}, done: false }; S.meta.startedAt = 1;
+        return { id: x.id, rid: x.rid, i };
+      });
+      const rated = () => page.evaluate(() => { const a = [...document.querySelectorAll('.plancard .list.plan > a.item')].find(x => /Rated games/.test(x.textContent)); return a ? { href: a.getAttribute('href'), text: a.textContent.replace(/\s+/g, ' ').trim(), wait: a.classList.contains('wait') } : null; });
+      await redraw(page);
+      const r0 = await rated();
+      check(`review gate: the newest imported game not reviewed holds the next rated game (${r0 && r0.text.slice(0, 60)})`, !!r0 && r0.wait && /after your last-(loss|game) review/.test(r0.text) && r0.href === '#game-' + g.rid, JSON.stringify(r0));
+      // open its review from that row, see one key moment, leave: the review is halfway
+      await page.click(`.plancard a.item[href="#game-${g.rid}"]`); await page.waitForTimeout(2500);
+      await page.waitForSelector('#rv-key [data-p]', { timeout: 30000 }).catch(() => {});
+      const firstKey = await page.$('#rv-key [data-p]');
+      if (firstKey) { await firstKey.click(); await page.waitForTimeout(2200); }
+      const half = await page.evaluate(id => { const v = __ct.S.reviews[id] || {}; return { seen: (v.seen || []).length, done: !!v.done }; }, g.id);
+      await page.click('.topbar .x').catch(() => {}); await page.waitForTimeout(1000); await redraw(page);
+      const r1 = await rated();
+      check(`review gate: a review left halfway (${half.seen} seen) still holds it`, half.seen >= 1 && !half.done && !!r1 && r1.wait && r1.href === '#game-' + g.rid, JSON.stringify([half, r1]));
+      // finish it: every key moment shown; then the next rated game is free
+      await page.click(`.plancard a.item[href="#game-${g.rid}"]`); await page.waitForTimeout(2500);
+      await page.waitForSelector('#rv-key [data-p]', { timeout: 30000 }).catch(() => {});
+      { const k = await page.$('#rv-key [data-p]'); if (k) { await k.click(); await page.waitForTimeout(1900); } }
+      const reviewed = () => page.evaluate(id => !!(__ct.S.reviews[id] && __ct.S.reviews[id].done), g.id);
+      for (let k = 0; k < 40; k++) { if (await reviewed()) break; const nx = await page.$('#rv-next:not([disabled]):not([hidden])'); if (!nx) break; await nx.click(); await page.waitForTimeout(1900); }
+      check('review gate: the review can be finished (every key moment shown)', await reviewed());
+      await page.click('.topbar .x').catch(() => {}); await page.waitForTimeout(1000); await redraw(page);
+      const r2 = await rated();
+      check(`review gate: once it is reviewed the next rated game is free (${r2 && r2.text.slice(0, 50)})`, !!r2 && !r2.wait && r2.href === '#import', JSON.stringify(r2));
+      await page.evaluate(() => { const S = __ct.S; for (const id of window.__keptImp || []) S.imported.add(id); __ct.forceSpots(null); S.meta.focus = null; });
+      check(`${dev}: no console errors in the review gate`, errs.list.length === 0, errs.list.slice(0, 3).join(' | '));
     }
 
     // the pace and the time done in a block (the hooks every session calls)

@@ -108,7 +108,7 @@ export const HE_PLAN = {
   '⟦0⟧ new lessons today. More tomorrow.': '⟦0⟧ שיעורים חדשים היום. עוד מחר.',
   'Ideas stick better spaced out: this one is first in line tomorrow. Your lesson reviews are open any time.': 'רעיונות נקלטים טוב יותר במרווחים: השיעור הזה ראשון בתור מחר. החזרות על שיעורים פתוחות תמיד.',
   'Ideas stick better spaced out. Your lesson reviews are open any time.': 'רעיונות נקלטים טוב יותר במרווחים. החזרות על שיעורים פתוחות תמיד.',
-  'You know these already: they come back as reviews in a week.': 'את אלה אתה כבר יודע: הם חוזרים כחזרה בעוד שבוע.',
+  'You know these already: they come back as a review in ⟦0⟧ days.': 'את אלה אתה כבר יודע: הם חוזרים לחזרה בעוד ⟦0⟧ ימים.',
   'These lessons stay new: they come one or two a day.': 'השיעורים האלה נשארים חדשים: הם מגיעים אחד או שניים ביום.',
   'The day before your game is for review: no new moves.': 'היום שלפני המשחק מוקדש לחזרה: אין מסעים חדשים.',
   'A new tree: ⟦0⟧ new moves a day for its first ⟦1⟧ days. More tomorrow.': 'עץ חדש: ⟦0⟧ מסעים חדשים ביום ב־⟦1⟧ הימים הראשונים שלו. עוד מחר.',
@@ -117,4 +117,7 @@ export const HE_PLAN = {
   'Started ⟦0⟧ · ⟦1⟧ of ⟦2⟧ moves known': 'התחלת ב־⟦0⟧ · ⟦1⟧ מתוך ⟦2⟧ מסעים ידועים',
   'Review your last game before the next one, stop after ⟦0⟧ losses, ⟦1⟧ hour break after a loss. For this profile.': 'סקור את המשחק האחרון לפני הבא, עצור אחרי ⟦0⟧ הפסדים, הפסקה של שעה אחת אחרי הפסד. לפרופיל הזה.',
   'From now on: play rapid games, import them here, and review each game before your next one.': 'מעכשיו: שחק משחקי ראפיד, ייבא אותם לכאן, וסקור כל משחק לפני הבא.',
+  "Your prep's new moves come first today.": 'המסעים החדשים של ההכנה קודמים היום.',
+  'Prep: ⟦0⟧ new today; ⟦1⟧ won\'t fit before the game. Learn the main lines first.': 'הכנה: ⟦0⟧ מסעים חדשים היום; ⟦1⟧ לא ייכנסו לפני המשחק. למד קודם את הקווים הראשיים.',
+  'Prep: ⟦0⟧ new today (game in ⟦1⟧ days, above your usual ⟦2⟧)': 'הכנה: ⟦0⟧ מסעים חדשים היום (המשחק בעוד ⟦1⟧ ימים, מעל ⟦2⟧ הרגילים שלך)',
 };
