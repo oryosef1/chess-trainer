@@ -115,6 +115,7 @@ export async function rvpolish({ url, browser }) {
       const col = pick.me, ot = col === 'w' ? 'b' : 'w', moverAfter = (pick.stepP + 1) % 2 === 0 ? 'w' : 'b';
       check(dev, 'step: a clock chip above and below the board, each with a time; the side to move is lit; his side at the bottom', clockRe.test(st.top) && clockRe.test(st.bot) && st.on.length === 1 && st.on[0] === moverAfter && st.botC === col && st.topC === ot, JSON.stringify(st).slice(0, 220));
       check(dev, 'step: names are isolates and the move is a chip with its label, an eval pill and a time pill (no "spent" or "left" text line)', !!st.topName && !!st.botName && /^\d+\.(\.\.)? \S+$/.test(st.mv) && !!st.label && /^[+-]\d+\.\d$|^-?M\d+$|^0\.0$/.test(st.ev) && !!st.adv && !!st.spent && !/spent|left/.test(st.info), JSON.stringify(st).slice(0, 220));
+      check(dev, run.dev === '3440' || run.phone ? 'step: the chips are by the board (a phone, a screen 1300 px high)' : 'step: the chips are in the text column on a short computer', run.dev === '3440' || run.phone ? st.byBoard : !st.byBoard, JSON.stringify({ byBoard: st.byBoard }));
       if (st.geo) {
         const G = st.geo;
         check(dev, 'step: the chips by the board sit against it (2-14 px), as wide as it, and the board and both chips fit the screen', G.gapTop >= 2 && G.gapTop <= 14 && G.gapBot >= 2 && G.gapBot <= 14 && Math.abs(G.wBoard - G.wChip) <= 3 && Math.abs(G.xBoard - G.xChip) <= 3 && (run.phone || G.chipBottom <= G.vh), JSON.stringify(G));

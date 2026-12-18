@@ -31,13 +31,13 @@ html[data-look=study] #view :is(.rvsum,.rvwrap,#rv-panel,.moves){--f-num:var(--f
   #view .rvclkrow{display:flex;gap:8px;margin:4px 0 2px}
   #view .rvclkrow .rvclk{flex:1 1 0;margin:0;min-height:calc(36px*var(--desk-scale,1))}
 }
-@media ((min-width:760px),(orientation:landscape) and (min-width:560px)) and (min-height:1300px){
+@media (min-width:760px) and (min-height:1300px),(orientation:landscape) and (min-width:560px) and (min-height:1300px){
   #view .rvclkrow{display:none}
   #view .rvwrap .rvclk{display:flex;margin:2px 0 2px 18px;min-height:calc(32px*var(--desk-scale,1));width:calc(min(100%,100vh - var(--top-h) - 20px - var(--bx,0px)) - 18px)}
   #view .rvwrap .rvclk:empty{display:none}
   body.session main#view:has(> .boardwrap.rvwrap.rvwrap.rvwrap){--bx:calc(74px + 64px*var(--desk-scale,1))}
 }
-@media ((min-width:1600px) and (min-height:760px)) and (min-height:1300px){
+@media (min-width:1600px) and (min-height:1300px){
   #view .rvwrap .rvclk{width:calc(100% - 18px)}
 }
 
