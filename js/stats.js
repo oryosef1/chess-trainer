@@ -4,6 +4,7 @@
 // js/fairplay.js), reviews (id -> { done }), imported (Set of ids), now (ms) }.
 import { spotKey } from './core.js';
 import { tally } from './fairplay.js';
+import * as SK from './skills.js';
 
 export const DAY = 864e5;
 export const RECENT = 40; // "your last 40 games": the focus, the weak spots and the rating line
@@ -172,4 +173,74 @@ export function pickFocus(spots, saved, weekKey) {
 export function snapshot(save) {
   const now = save.now ?? Date.now(), s = { ...save, now }, wk = rollingWeek(now, 0), pv = rollingWeek(now, 1);
   return { now, week: { ...wk, ...weekStats(s, wk) }, prev: { ...pv, ...weekStats(s, pv) }, recent: ratingRecent(s), villains: villains(s), weeks: calWeeks(s, 8) };
+}
+
+/* ---------- skills (docs/specs/2026-12-18-skills.md): their windows and names here; the computations are js/skills.js's (SK) ---------- */
+export { SK };
+export const SKILL_DAYS = 28;  // "your last 4 weeks": one window for every skill
+export const SKILL_HALF = 14;  // the two halves the fell / rose insights compare
+export const SKILL_WEEKS = 8;  // the week ends of the trend
+export const SKILL_KEEP = 12;  // the week ends whose z is kept (S.meta.skillWeeks), for Measure
+export const SKILL_BOOK_ON = 30; // the book insight reads a tree switched on (its first learned card) this many days before the week end
+export const SKILL_TITLE = 'Your skills', SKILL_WINDOW = 'last 4 weeks';
+// the one name of each skill (the card, its details, the plan's entry, the sentences)
+export const SKILL_NAMES = { all: 'All moves', openings: 'Openings', tactics: 'Tactics', threats: 'His threats', calculation: 'Calculation', positional: 'Positional play', endgames: 'Endgames', converting: 'Converting', time: 'Time use' };
+export const skillName = id => SKILL_NAMES[id] || id;
+// the last n week ends up to `now`, oldest first: each a Sunday 00:00, the end of the calendar week before it (weekOf)
+export function weekEnds(now, n = SKILL_WEEKS) {
+  const out = []; for (let w = weekOf(now); out.length < n; w = weekAt(w.key, -1)) out.unshift(w.start);
+  return out;
+}
+// the profile's main time control: the most common among his last 60 games with clocks (the rule of the clock card); rating now: the rating
+// after his latest counted game of it (fair play: a voided game's rating is left out)
+export function mainTc(games) {
+  const n = {}; for (const g of [...games].sort((a, b) => b.end - a.end).filter(g => g.clk && g.clk.length > 20 && /^\d+(\+\d+)?$/.test(g.tc || '')).slice(0, 60)) n[g.tc] = (n[g.tc] || 0) + 1;
+  const top = Object.entries(n).sort((a, b) => b[1] - a[1])[0]; return top ? top[0] : null;
+}
+export function skillRating(games, voided = null) {
+  const tc = mainTc(games); let best = null;
+  for (const g of games) if (g.myElo && (!tc || g.tc === tc) && !(voided && voided.has(g.id)) && (!best || g.end > best.end)) best = g;
+  return best ? best.myElo : null;
+}
+const factsOf = save => g => (save.skf && save.skf[g.id]) || null;
+// The card and the details: every row over your last 4 weeks, the trend at the week ends that have games, rating now, and how many games
+// still wait for their facts (the first pass: "Reading your games: k of n"). save as for snapshot, plus skf (id -> facts).
+export function skillsNow(save) {
+  const now = save.now ?? Date.now(), fo = factsOf(save), gs = save.games.filter(SK.skillGame);
+  const cur = SK.skillsAt(gs, fo, { at: now, DAYS: SKILL_DAYS, voided: save.voided });
+  const trend = SK.skillTrend(gs, fo, { ends: weekEnds(now), DAYS: SKILL_DAYS, voided: save.voided }).filter(p => p.n > 0);
+  return { ...cur, trend, rating: skillRating(gs, save.voided), total: gs.length, read: gs.filter(g => fo(g)).length };
+}
+// a skill's duels of your last 4 weeks, his worst first (the games of its detail); Converting: the thrown wins
+export function skillDuels(save, id) {
+  const now = save.now ?? Date.now(), { W } = SK.windowOf(save.games, factsOf(save), now - SKILL_DAYS * DAY, now);
+  if (id === 'converting') return SK.convOf(W, save.voided).thrown.sort((a, b) => b.g.end - a.g.end);
+  return SK.duelsIn(W, id).sort((a, b) => (b.a - b.b) - (a.a - a.b));
+}
+const z2 = z => (z == null ? null : Math.round(z * 100) / 100);
+// The week change (Sunday 00:00): once a week, with the games up to the week end, the skill of the week (SK.weeklyPick) and the insights; kept all
+// week, nothing recomputes it mid-week. saved: S.meta.skillWeek. book({ from, to, onBy }): his trees switched on by onBy and their games of
+// [from, to) for the book insight (js/skills.js insights).
+// -> saved when it is this week's, else { week, at, pick, z, prevZ, insights, fresh (the insight keys not in last week's set), zs (z of every row) }
+export function skillWeek(save, saved, { book = null } = {}) {
+  const now = save.now ?? Date.now(), W = weekOf(now);
+  if (saved && saved.week === W.key) return saved;
+  const at = W.start, prevAt = weekAt(W.key, -1).start, fo = factsOf(save), gs = save.games.filter(SK.skillGame), o = { DAYS: SKILL_DAYS, voided: save.voided };
+  const cur = SK.skillsAt(gs, fo, { at, ...o }), prev = SK.skillsAt(gs, fo, { at: prevAt, ...o }), pk = SK.weeklyPick(cur, prev);
+  const ins = SK.insights({ games: gs, factsOf: fo, at, prevAt, HALF: SKILL_HALF, pick: pk, cur, prev, book: book ? book({ from: at - SKILL_DAYS * DAY, to: at, onBy: at - SKILL_BOOK_ON * DAY }) : [], ...o });
+  const had = new Set(((saved && saved.insights) || []).map(x => x.key));
+  return { week: W.key, at, pick: pk.pick, z: z2(pk.z), prevZ: z2(pk.prevZ), insights: ins.map(x => ({ ...x, z: z2(x.z) })), fresh: ins.filter(x => !had.has(x.key)).map(x => x.key),
+    zs: Object.fromEntries(SK.TRACK.map(id => [id, cur.rows[id].n >= SK.MIN_DUELS ? z2(cur.rows[id].z) : null])) };
+}
+// The z of every row at the last SKILL_KEEP week ends with games, and the pick each week change would have made (S.meta.skillWeeks, backfilled
+// from his games on the first run): -> [{ week (the key of the week that starts at that week end), zs, pick }] oldest first
+export function skillHistory(save, n = SKILL_KEEP) {
+  const now = save.now ?? Date.now(), fo = factsOf(save), gs = save.games.filter(SK.skillGame), o = { DAYS: SKILL_DAYS, voided: save.voided }, out = [];
+  let prev = null;
+  for (const t of weekEnds(now, n + 1)) {
+    const cur = SK.skillsAt(gs, fo, { at: t, ...o });
+    if (cur.n && prev) out.push({ week: weekOf(t).key, zs: Object.fromEntries(SK.TRACK.map(id => [id, cur.rows[id].n >= SK.MIN_DUELS ? z2(cur.rows[id].z) : null])), pick: SK.weeklyPick(cur, prev).pick });
+    prev = cur;
+  }
+  return out;
 }
