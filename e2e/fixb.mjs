@@ -191,9 +191,16 @@ export async function fixb({ url, browser }) {
     const fen1 = await page.evaluate(() => window.__tb.fen());
     check(`B1 ${dev}: Philidor starts with the rook ending (${fen1})`, fen1.startsWith('8/5k2/3K4/4P2r/8/8/R7/8 b'));
     await shot(page, `endgame-philidor-play-${dev}`);
+    // (the new-lesson pacing allows 2 new lessons a day, f167b7e; B3 has just started some: today's count is cleared so the lesson opens)
+    await page.evaluate(() => { const d = window.__ct.daily(); d.lessonNew = 0; });
     await go(page, 'lesson-ctriangle', 900);
     for (let k = 0; k < 8; k++) { await page.evaluate(() => { const b = document.querySelector('#cnext'); if (b) { b.disabled = false; b.click(); } }); await page.waitForTimeout(500); if (await page.$('#msg') && !(await page.$('#qopts'))) break; }
-    check(`B1 ${dev}: triangulation shows the new position`, (await page.evaluate(() => window.__tb.fen())).startsWith('1k6/2p5/K1P5/3P4/8/8/8/8 w'));
+    // read the lesson's own board as he sees it (the pieces drawn in #b), not the test hook window.__tb, which under load can still name the
+    // board of the screen before (the Philidor ending); the position: Black Kb8 and c7, White Ka6, c6 and d5, nothing else
+    const triSeen = () => page.evaluate(() => [...document.querySelectorAll('#b svg.cm-chessboard .pieces g[data-square]')].map(g => g.getAttribute('data-square') + ':' + g.getAttribute('data-piece')).sort().join(' '));
+    const triWant = ['a6:wk', 'b8:bk', 'c6:wp', 'c7:bp', 'd5:wp'].sort().join(' ');
+    const triOk = await page.waitForFunction(w => [...document.querySelectorAll('#b svg.cm-chessboard .pieces g[data-square]')].map(g => g.getAttribute('data-square') + ':' + g.getAttribute('data-piece')).sort().join(' ') === w, triWant, { timeout: 8000 }).then(() => true, () => false);
+    check(`B1 ${dev}: triangulation shows the new position`, triOk, `${await triSeen()} | hook: ${await page.evaluate(() => window.__tb && window.__tb.fen())} | at: ${await page.evaluate(() => location.hash + ' ' + (document.querySelector('#view')?.innerText || '').replace(/\s+/g, ' ').slice(0, 220))}`);
 
     if (phone) { const s = await noHorizontalScroll(page); check('no horizontal scroll (phone)', s.ok, JSON.stringify(s)); }
     check(`${dev}: no console errors in English`, errs.list.length === 0, errs.list.slice(0, 3).join(' | '));
