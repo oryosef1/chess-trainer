@@ -9,6 +9,7 @@
 // The game screens need CT_BACKUP (Or's backup); the route sweep runs without it. Shots: e2e/shots/desktop-<screen>-3440[-he].
 import { openApp, loadBackup, errors, noHorizontalScroll, shot, seedLook, ROUTES } from './helpers.mjs';
 import { existsSync } from 'node:fs';
+import { walk } from './deskwalk.mjs';
 
 const sleep = (page, ms) => page.waitForTimeout(ms);
 const go = async (page, h, ms = 1500) => { await page.evaluate(x => { location.hash = x; }, h); await sleep(page, ms); };
@@ -52,11 +53,21 @@ const look = page => page.evaluate(async () => {
   pass('.topbar');
   window.scrollTo(0, 0); await new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)));
   const B = board ? box(board) : null, W = bw ? box(bw) : null;
-  const panel = bw ? [...root.children].filter(e => e !== bw && vis(e)).map(box) : [];
+  const panel = bw ? [...root.children].filter(e => e !== bw && !e.matches('.topbar') && vis(e)).map(box) : [];
+  // layout faults (Or 2026-12-20, "a lot of issues in big screen"): the header spans board and panel, the actions sit under their content, the graphs draw
+  const bar = root.querySelector(':scope > .topbar'), act = [...root.children].find(e => e.matches('#act, #actions, .actions') && vis(e));
+  const pn = bw ? [...root.children].filter(e => e !== bw && !e.matches('.topbar') && vis(e)) : [];
+  const px = pn.length ? Math.max(...pn.map(e => box(e).r)) : 0, pl = pn.length ? Math.min(...pn.map(e => box(e).x)) : 0;
+  const hdr = bar && B ? { l: Math.round(box(bar).x - box(bw).x), r: Math.round(px - box(bar).r), bot: Math.round(box(bw).y - box(bar).b) } : null;
+  const before = act ? pn.filter(e => e !== act && box(e).b <= box(act).y + 1) : [];
+  const flat = document.documentElement.scrollHeight <= innerHeight + 2;
+  const gap = act && before.length && flat ? Math.round(box(act).y - Math.max(...before.map(e => box(e).b))) : null;
+  const graphs = [...root.querySelectorAll('.rvgraph')].filter(g => g.getClientRects().length && !g.hidden).map(g => { const l = g.querySelector('.gline'); return { h: Math.round(g.getBoundingClientRect().height), line: !!l && getComputedStyle(l).display !== 'none' && (l.getAttribute('points') || '').split(' ').length >= 2 && parseFloat(getComputedStyle(l).strokeWidth) >= 2 }; });
+  const panelW = bw ? Math.round(px - pl) : null;
   const ids = [...root.querySelectorAll('[id]')].map(e => e.id), dup = ids.filter((x, i) => ids.indexOf(x) !== i);
   return { kind, board: B && { w: Math.round(B.w), h: Math.round(B.h), x: Math.round(B.x) }, wrapBottom: W && Math.round(W.b), vh: innerHeight, vw: innerWidth,
     panelX: panel.length ? Math.round(Math.min(...panel.map(p => p.x))) : null, chs: column && ch ? +(column / ch).toFixed(1) : null, overlaps: [...new Set(overlaps)].slice(0, 3), out: out.slice(0, 2),
-    dup: [...new Set(dup)].slice(0, 3), dir: getComputedStyle(root.querySelector(':scope > :not(.boardwrap):not(.dsk-list)') || root).direction };
+    dup: [...new Set(dup)].slice(0, 3), hdr, gap, graphs, panelW, dir: getComputedStyle(root.querySelector(':scope > :not(.boardwrap):not(.dsk-list):not(.topbar)') || root).direction };
 });
 
 export async function desktop({ url, browser }) {
@@ -75,6 +86,12 @@ export async function desktop({ url, browser }) {
       if (L.board.h < 0.8 * L.vh) bad.push(`board ${L.board.h} < 80% of ${L.vh}`);
       if (L.wrapBottom > L.vh + 1) bad.push(`the board and its row end at ${L.wrapBottom} > ${L.vh}`);
     }
+    if (L.kind === 'board') {
+      if (L.hdr && (L.hdr.l < -4 || L.hdr.l > 4 || L.hdr.r < -4 || L.hdr.r > 4 || L.hdr.bot < -2)) bad.push(`the header does not span the board and the panel (left ${L.hdr.l}, right ${L.hdr.r}, above the board by ${L.hdr.bot})`);
+      if (L.gap != null && L.gap > 56) bad.push(`its actions sit ${L.gap}px under the content`);
+      if (L.panelW < 480) bad.push(`panel ${L.panelW}px wide`);
+    }
+    for (const g of L.graphs) if (g.h < 64 || !g.line) bad.push(`a graph ${g.h}px high ${g.line ? '' : 'with no line drawn'}`);
     if ((L.kind === 'board' || L.kind === 'list' || L.kind === 'split') && L.chs > 75) bad.push(`text column ${L.chs}ch`);
     check(dev, what, !bad.length, bad.join(' | ') || `${L.kind}${L.board ? ' board ' + L.board.h : ''}${L.chs ? ' ' + L.chs + 'ch' : ''}`);
     return L;
@@ -246,6 +263,9 @@ export async function desktop({ url, browser }) {
           check(dev, 'keys: H gives the hint on a board screen', ha.msg !== hb || ha.marks > 0, JSON.stringify(ha));
         }
       }
+      if (backup) { // every screen and session state (e2e/deskwalk.mjs): the same checks, shots big-<screen>-3440
+        await walk(page, { on: async (name, o) => { await screen(page, dev, `walk ${name}`, { needBoard: !!o.board }); if (big) await shot(page, `big-${name}-3440`); } });
+      }
     } catch (e) { check(dev, 'run finished', false, String(e).slice(0, 200)); await shot(page, `desktop-crash-${dev}`).catch(() => {}); }
     check(dev, 'no console errors', errs.list.length === 0, errs.list.slice(0, 2).join(' | '));
     await ctx.close();
@@ -273,6 +293,7 @@ export async function desktop({ url, browser }) {
         check(dev, 'Hebrew: the review board on the left', R.board && R.panelX > R.board.x + R.board.w, JSON.stringify(R.board) + ' ' + R.panelX);
         await go(page, 'me', 2500); await screen(page, dev, 'Me (list and report)'); await shot(page, 'desktop-me-3440-he');
       }
+      if (backup) await walk(page, { on: async (name, o) => { await screen(page, dev, `walk ${name}`, { needBoard: !!o.board }); await shot(page, `big-${name}-3440-he`); } });
     } catch (e) { check(dev, 'run finished', false, String(e).slice(0, 200)); await shot(page, 'desktop-crash-he').catch(() => {}); }
     check(dev, 'no console errors', errs.list.length === 0, errs.list.slice(0, 2).join(' | '));
     await ctx.close(); }
