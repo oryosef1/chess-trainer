@@ -33,6 +33,12 @@ test('nameOf: the screenshot position is the Accelerated Dragon', () => {
   assert.equal(nameOf(SHOT.slice(6), openings, c.fen()).name, n.name);
 });
 
+// The analysis board drew its panel before data/openings.json had loaded when the engine was already up (a warm engine answers at once):
+// nameOf(..., null) was null, openingPanel's nm.name threw, and the board said "The engine could not start: Cannot read properties of null (reading 'name')".
+test('nameOf: with the book not loaded yet, no name (never null)', () => {
+  for (const m of [[], SHOT]) assert.deepEqual(nameOf(m, null), { name: '', eco: '', ply: -1, bookPly: -1 });
+});
+
 test('repAt: Or\'s Dragon at several depths, with the move and the replies', () => {
   const a = repAt(OR, split('e4'), undefined, 'b');
   assert.equal(a.tree.key, 'dragon'); assert.equal(a.mine, true); assert.equal(a.ourMove, 'c5');

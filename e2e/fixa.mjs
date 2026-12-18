@@ -142,7 +142,9 @@ export async function fixa({ url, browser }) {
         // (the summary can be drawn again once its labels are in: read and open it by selector, never through a handle that may be detached)
         const fold = await page.waitForSelector('#rv-fold > summary', { timeout: 30000 }).catch(() => null);
         const sum = fold ? await page.$eval('#rv-fold > summary', e => e.textContent.replace(/\s+/g, ' ').trim()).catch(() => null) : null;
-        if (fold && !(await page.$('#rv-fold[open]'))) await page.click('#rv-fold > summary');
+        // the summary may redraw when a background search lands (it keeps the fold's open state): click through a locator, which
+        // re-finds the element, instead of a handle that a redraw detaches
+        if (fold && !(await page.$('#rv-fold[open]'))) await page.locator('#rv-fold > summary').click({ timeout: 30000 }).catch(() => {});
         const el = fold ? await page.waitForSelector('#rv-bl', { timeout: 30000 }).catch(() => null) : null;
         agree.push({ opp: o.opp, n: o.n, t: el ? (await el.textContent()).trim() : null, sum });
       }
