@@ -91,8 +91,9 @@ export async function marks({ url, browser }) {
         const clash = Object.keys(KEY).filter(k => r[k] === rgb(CLASSIC[KEY[k]]) || OLD.includes(r[k]));
         check(dev, `${name}: none of them is the Classic or the old one-for-all palette`, clash.length === 0, clash.map(k => `${k} ${r[k]}`).join(' | '));
         if (+T['mk-halo-w'] > 0) check(dev, `${name}: the dots take the set's outline (${T['mk-halo']})`, r.halo === rgb(T['mk-halo']), r.halo);
-        const shape = T['mk-shape'], sprite = { pixel: ['marks-px.svg', 'heads-px.svg'], round: ['/marks.svg', '/heads.svg'], brush: ['/marks.svg', '/heads-brush.svg'] }[shape];
-        check(dev, `${name}: ${shape} shapes (dot and arrowhead sprites)`, r.dotHref.includes(sprite[0]) && r.headHref.includes(sprite[1]), `${r.dotHref} ${r.headHref}`);
+        // the sprites are inlined once per file (js/board.js markPrefix): the href's prefix names the file, "#ct-x-marks-px-markerDot"
+        const shape = T['mk-shape'], sprite = { pixel: ['#ct-x-marks-px-', '#ct-x-heads-px-'], round: ['#ct-x-marks-', '#ct-x-heads-'], brush: ['#ct-x-marks-', '#ct-x-heads-brush-'] }[shape];
+        check(dev, `${name}: ${shape} shapes (dot and arrowhead sprites)`, r.dotHref === sprite[0] + 'markerDot' && r.headHref === sprite[1] + 'arrowDefault', `${r.dotHref} ${r.headHref}`);
         check(dev, `${name}: the drag ghost is ${SET[id].pixel ? 'pixelated' : 'smooth'}`, r.ghostIr === (SET[id].pixel ? 'pixelated' : 'auto'), r.ghostIr);
         check(dev, `${name}: the arrows at the set's opacity (${T['ar-op']})`, Math.abs(+r.arrowOp - +T['ar-op']) < 0.01, r.arrowOp);
         await page.evaluate(() => window.scrollTo(0, 0)); await sleep(150);

@@ -32,7 +32,7 @@ const HE = /[֐-׿]/;
 // (vp: the row's place on the screen, not on the page: where the browser keeps it by scrolling as the text above it changes, the review)
 const watch = (page, anchor = null, vp = false) => page.evaluate(([anchor, vp]) => {
   const W = window.__fw = { vp, b: document.querySelector('#view #b'), svg: document.querySelector('#view #b svg'), ext: 0, frames: 0, missing: 0, ls: 0, lsAll: 0, lsList: [], y: scrollY, on: true, lo: Infinity, hi: -Infinity, anchor };
-  new MutationObserver(ms => { for (const m of ms) for (const n of m.addedNodes) if (n.nodeType === 1) for (const u of n.matches('use') ? [n] : n.querySelectorAll ? n.querySelectorAll('use') : []) if (!(u.getAttribute('href') || '').startsWith('#')) W.ext++; }).observe(W.b, { childList: true, subtree: true });
+  new MutationObserver(ms => { for (const m of ms) for (const n of m.addedNodes) if (n.nodeType === 1) for (const u of n.matches('use') ? [n] : n.querySelectorAll ? n.querySelectorAll('use') : []) if (u.closest('.pieces') && !(u.getAttribute('href') || '').startsWith('#')) W.ext++; }).observe(W.b, { childList: true, subtree: true });
   new PerformanceObserver(l => { for (const e of l.getEntries()) { W.lsAll += e.value; if (!e.hadRecentInput) W.ls += e.value; W.lsList.push(`${e.value.toFixed(4)}${e.hadRecentInput ? 'r' : ''}:${e.sources.map(x => x.node ? String(x.node.id || x.node.className || x.node.nodeName).slice(0, 20) : '?').join('+')}`); } }).observe({ type: 'layout-shift', buffered: false });
   const pieces = fen => fen.split(' ')[0].replace(/[^a-zA-Z]/g, '').length;
   (function loop() {
@@ -87,7 +87,8 @@ export async function analyzehere({ url, browser }) {
     if (only && !only.includes(dev)) continue;
     const { page, close } = await launch({ phone, lang, baseURL: url, browser });
     const errs = errors(page);
-    const art = []; page.on('request', r => { const u = r.url(); if (u.includes('/pieces/') || u.includes('/img/') || u.includes('cm-assets/extensions')) art.push(u.split('/').slice(-2).join('/')); });
+    // the pieces' sprites and images (art), and the marks' sprites apart (marks: markers and arrows keep their external files, set-marks)
+    const art = [], marks = []; page.on('request', r => { const u = r.url(); if (u.includes('/pieces/') || u.includes('/img/')) art.push(u.split('/').slice(-2).join('/')); else if (u.includes('cm-assets/extensions')) marks.push(u.split('/').slice(-2).join('/')); });
     try {
       await openApp(page, 'today'); await loadBackup(page, backup); errs.clear();
 
@@ -245,7 +246,7 @@ export async function analyzehere({ url, browser }) {
           for (const n of [1, 3, 0, Math.max(0, nk - 2), 2, Math.max(0, nk - 3)]) { await page.tap(`#lm span[data-n="${n}"]`); await sleep(page, 650); }
           const w = await unwatch(page);
           const sf = await spriteFix(page);
-          check(dev, `flicker: 6 chip taps on a tree line: the same board, the chips still, layout shift ${w.ls} (${w.lsAll} with the taps'), scroll ${w.dy}${sf ? ', no sprite fetch, no missing piece' : ' (the sprite counts wait for the hotfix)'}`, w.same && w.moved === 0 && w.ls < 0.01 && w.dy === 0 && (!sf || (w.ext === 0 && art.length === n0 && w.missing === 0)), JSON.stringify({ ...w, req: art.slice(n0) }));
+          check(dev, `flicker: 6 chip taps on a tree line: the same board, the chips still, layout shift ${w.ls} (${w.lsAll} with the taps'), scroll ${w.dy}${sf ? ', no sprite fetch, no missing piece' : ' (the sprite counts wait for the hotfix)'}`, w.same && w.moved === 0 && w.ls < 0.01 && w.dy === 0 && (!sf || (w.ext === 0 && art.length === n0 && w.missing === 0)), JSON.stringify({ ...w, req: art.slice(n0), marksReq: marks.length }));
           await tap(page, '#nnow', phone); await sleep(page, 600);
         }
         // ▶ on the live position in the learn step plays the next move for him; walk on with ▶ (each move drawn without a missing piece)
@@ -310,7 +311,7 @@ export async function analyzehere({ url, browser }) {
             for (const n of [done[0], done[done.length - 1], done[0], done[Math.floor(done.length / 2)], done[done.length - 1], done[0]]) { await page.tap(`#lm span[data-n="${n}"]`); await sleep(page, 650); }
             const w = await unwatch(page);
             const sf = await spriteFix(page);
-            check(dev, `flicker: 6 chip taps on a card: the same board, the chips still, layout shift ${w.ls} (${w.lsAll} with the taps'), scroll ${w.dy}${sf ? ', no sprite fetch, no missing piece' : ' (the sprite counts wait for the hotfix)'}`, w.same && w.moved === 0 && w.ls < 0.01 && w.dy === 0 && (!sf || (w.ext === 0 && art.length === n0 && w.missing === 0)), JSON.stringify({ ...w, req: art.slice(n0) }));
+            check(dev, `flicker: 6 chip taps on a card: the same board, the chips still, layout shift ${w.ls} (${w.lsAll} with the taps'), scroll ${w.dy}${sf ? ', no sprite fetch, no missing piece' : ' (the sprite counts wait for the hotfix)'}`, w.same && w.moved === 0 && w.ls < 0.01 && w.dy === 0 && (!sf || (w.ext === 0 && art.length === n0 && w.missing === 0)), JSON.stringify({ ...w, req: art.slice(n0), marksReq: marks.length }));
           }
         }
       }
@@ -416,7 +417,7 @@ export async function analyzehere({ url, browser }) {
           for (const i of [3, 8, 2, 10, 5, 12].map(x => Math.min(x, nmv))) { await page.tap(`#mv button[data-i="${i}"]`); await sleep(page, 650); }
           const w = await unwatch(page);
           const sf = await spriteFix(page);
-          check(dev, `flicker: 6 move taps in the review: the same board, the move list still on screen (the page keeps it: scroll ${w.dy}), layout shift ${w.ls} (${w.lsAll} with the taps')${sf ? ', no sprite fetch, no missing piece' : ' (the sprite counts wait for the hotfix)'}`, w.same && w.moved <= 2 && w.ls < 0.01 && (!sf || (w.ext === 0 && art.length === n0 && w.missing === 0)), JSON.stringify({ ...w, req: art.slice(n0) }));
+          check(dev, `flicker: 6 move taps in the review: the same board, the move list still on screen (the page keeps it: scroll ${w.dy}), layout shift ${w.ls} (${w.lsAll} with the taps')${sf ? ', no sprite fetch, no missing piece' : ' (the sprite counts wait for the hotfix)'}`, w.same && w.moved <= 2 && w.ls < 0.01 && (!sf || (w.ext === 0 && art.length === n0 && w.missing === 0)), JSON.stringify({ ...w, req: art.slice(n0), marksReq: marks.length }));
           await page.evaluate(() => document.querySelector('#rv-next:not([hidden])')?.click()); await sleep(page, 1000);
         }
         const badgeSq = () => page.evaluate(() => { const b = document.querySelector('#b .rvbadge'); if (!b) return null; const q = b.getBoundingClientRect(), x = q.left + q.width / 2, y = q.top + q.height / 2; for (const r of document.querySelectorAll('#b rect[data-square]')) { const a = r.getBoundingClientRect(); if (x >= a.left && x <= a.right && y >= a.top && y <= a.bottom) return r.dataset.square; } return '?'; });
