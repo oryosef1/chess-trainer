@@ -36,6 +36,7 @@ import { installKeys } from './keys.js';
 import { idleWait, slicer } from './idle.js';
 import { dcLoad, dcSave, movesSig } from './dcache.js';
 import { anaArgs, lineShown, gameLineTo, prefixTo, START as ANA_START, posOf as anaPos } from './anahere.js';
+import * as DK from './desk.js';
 window.__appStarted = true;
 // step-by-step lessons go right after the Fundamentals, so they come up early
 { const at = LESSONS.findIndex(L => L.track !== 'Fundamentals'); LESSONS.splice(at < 0 ? LESSONS.length : at, 0, ...COURSES.map(c => ({ ...c, kind: 'course', idea: [c.intro] })), { id: 'bcheck', track: T.lessonTrack, name: T.lesson, kind: 'course', idea: [T.lessonIdea], steps: [], practice: 'bcdrill', build: true }, { id: 'histhreats', track: TT.lessonTrack, name: TT.lesson, kind: 'course', idea: [TT.lessonIdea], steps: [], practice: 'thrdrill', build: true, calc: true }, { id: 'swap', track: ST.lessonTrack, name: ST.lesson, kind: 'course', idea: [ST.idea1a], steps: [], practice: 'swapdrill', build: true, calc: true }, { id: 'finish', track: CT.lessonTrack, name: CT.lesson, kind: 'course', idea: [CT.idea1a], steps: [], practice: 'pundrill', build: true, calc: true, concept: 'simplify' }); }
@@ -377,7 +378,7 @@ function setupScreen() {
       <details class="helpbox" style="margin:0 0 14px"><summary><b>Coming from the Claude version? Bring over your progress</b></summary><p>In the old app: Me, then Save backup file. Then choose that file here.</p><div id="bkin"></div></details>
       <p>Your progress is saved to your Google account, in this profile.</p>
       <label for="ccu"><b>Your Chess.com username</b></label>
-      <input id="ccu" autocomplete="off" autocapitalize="off" spellcheck="false" style="width:100%;min-height:48px;font-size:16px;margin:8px 0;padding:0 12px;border-radius:10px;border:1px solid var(--line);background:var(--surface);color:var(--ink)">
+      <input id="ccu" autocomplete="off" autocapitalize="off" spellcheck="false" style="width:100%;min-height:48px;font-size:calc(16px*var(--desk-scale,1));margin:8px 0;padding:0 12px;border-radius:10px;border:1px solid var(--line);background:var(--surface);color:var(--ink)">
       <p class="soft">The app uses it to find your side in the games you import (rapid, 10 minutes or more).</p>
       <label for="ccr"><b>Your rapid rating, roughly</b></label>
       <input id="ccr" inputmode="numeric" placeholder="for example 1200" autocomplete="off" class="field">
@@ -964,7 +965,7 @@ function route(nav) {
   const views = { roast: vRoast, analysis: vAnalysis, lessons: vLessons, lesson: vLesson, caroline: vCaroLine, spar: vSpar, vision: vVision, blind: vBlind, week: vWeek, bcdrill: vBcDrill, thrdrill: vThrDrill, swapdrill: vSwapDrill, pundrill: vPunDrill, bforce: vBForce, rush: vRush, rookend: vRookEnd, models: vModels, model: vModel, dtree: vDTree, dline: vWhiteLine, dragon: () => vTree(TREES.dragon), dragonline: vWhiteLine, grtree: () => vTree(TREES.gr), grline: vWhiteLine, najdorf: () => vTree(TREES.najdorf), najline: vWhiteLine, trades: vTrades, refute: vRefute, convert: vConvert, whiteline: vWhiteLine, white: vWhite, play: vPlay, endgames: vEndgames, eg: vEg, calc: (id) => calcSession(5, id || null), me: vProgress, settings: vSettings, surprise: vSurprise, scout: vScout, prep: vPrep, warmup: vWarmup, tactics: vTrain, tr: vGroup, openings: vOpenings, patterns: vPatterns, today: vToday, intro: vIntro, games: vGames, game: vGame, fix: vFix, train: vTrain, deck: vDeck, boss: vBoss, caro: vCaro, villains: vVillains, trophies: vTrophies, progress: vProgress, import: vImport };
   if (!hasRep() && ['caro', 'white', 'dtree', 'caroline', 'whiteline', 'dline', 'dragon', 'dragonline', 'grtree', 'grline', 'najdorf', 'najline', 'spar', 'surprise', 'prep'].includes(name)) vNoRep();
   else if (['caro', 'caroline', 'dragon', 'dragonline', 'grtree', 'grline', 'dtree', 'dline', 'najdorf', 'najline'].includes(name) && TREES[name.startsWith('dragon') ? 'dragon' : name.startsWith('gr') ? 'gr' : name.startsWith('caro') ? 'caro' : name.startsWith('naj') ? 'najdorf' : 'd'].off) go('openings');
-  else (views[name] || vToday)(...args);
+  else if (!deskSplit(h, views)) (views[name] || vToday)(...args);
   window.scrollTo(0, 0);
   roastCheck(); fpNotice();
   const depth = S.navDepth || 0, dir = nav === -1 || (nav && depth < lastDepth) ? -1 : 1; lastDepth = depth;
@@ -973,6 +974,46 @@ function route(nav) {
 // Background work (the analysis of a new game, the relabelling) draws the list screens again: never while a drill or a game is open on the
 // same address (a drill started from Today keeps #today), as route() would wipe it
 function routeIdle() { if (!routed || inSession || S.guard || view.querySelector('.topbar')) return; route(); } // (not before the start draws the first screen: it has the data then)
+
+/* ---- desktop mode (docs/specs/2026-12-19-desktop.md): Games and Me as a list with a detail pane beside it ---- */
+const DESKQ = window.matchMedia ? matchMedia(DK.DESK_QUERY) : { matches: false };
+// SPLIT: the list page (vGames, vProgress) drawn as it is and kept in an <aside class="dsk-list">, while the detail route draws into the page
+// beside it as on its own page. A detail that draws itself again (the review's summary after its step-through, Settings) gets the aside back
+// (deskAttach, from the page's observer); a board screen, a drill or another address leaves it out.
+let SPLIT = null;
+const curHash = () => location.hash.replace('#', '') || 'today';
+function deskSplit(h, views) {
+  const sp = DESKQ.matches ? DK.splitOf(h) : null, was = SPLIT;
+  SPLIT = null;
+  if (!sp) { deskAttach(); return false; }
+  const rid = sp.list === 'games' && !sp.detail ? DK.pickGame(S.games, { lost: g => S.cls[g.id] && S.cls[g.id].score === 0, reviewed: g => !S.imported.has(g.id) || !!(S.reviews[g.id] && S.reviews[g.id].done) }) : null;
+  const det = sp.detail || DK.defaultDetail(sp.list, rid);
+  if (!det || !views[det[0]]) { deskAttach(); return false; } // Games with no game yet: the list alone
+  views[sp.list]();
+  const aside = document.createElement('aside');
+  aside.className = 'dsk-list'; aside.dataset.list = sp.list; aside.setAttribute('aria-label', sp.list === 'games' ? 'Games' : 'Me');
+  aside.append(...view.childNodes);
+  const href = '#' + det.join('-');
+  for (const a of aside.querySelectorAll('a[href]')) if (a.getAttribute('href') === href) { a.setAttribute('aria-current', 'true'); a.classList.add('dsk-cur'); }
+  SPLIT = { list: sp.list, hash: h, top: !sp.detail, aside };
+  views[det[0]](...det.slice(1));
+  deskAttach();
+  // the list keeps its place when a row of it opens the next detail; the game Games opens with brings its row into view (Me starts at its top)
+  if (was && was.list === sp.list) aside.scrollTop = was.aside.scrollTop;
+  else if (sp.list === 'games') { const c = aside.querySelector('.dsk-cur'); if (c && c.offsetTop + c.offsetHeight > aside.clientHeight) aside.scrollTop = c.offsetTop - aside.clientHeight / 3; }
+  return true;
+}
+// the aside in the page while its split is the screen; the body's classes: session (a training screen: no tabs, the bottom bar), dsk-split, dsk-top
+function deskAttach() {
+  const on = !!SPLIT && SPLIT.hash === curHash() && !inSession && !view.querySelector(':scope > .boardwrap');
+  if (on && SPLIT.aside.parentNode !== view) view.prepend(SPLIT.aside);
+  if (!on && SPLIT && SPLIT.aside.parentNode === view) SPLIT.aside.remove();
+  document.body.classList.toggle('dsk-split', on);
+  document.body.classList.toggle('dsk-top', on && SPLIT.top);
+  document.body.classList.toggle('session', !on && !!view.querySelector('.topbar'));
+}
+// the window crosses 1600 px (or the height 760): a list page draws again in its own layout
+if (DESKQ.addEventListener) DESKQ.addEventListener('change', () => { if (routed && !inSession && !ANA && DK.splitOf(curHash()) && !view.querySelector(':scope > .boardwrap')) route(); });
 let skipPop = false;
 // drills that own their address (no session entry of their own): leaving one by a button replaces it, so Back never lands in it again (D1)
 const OWNED = ['bcdrill', 'thrdrill', 'bforce', 'swapdrill', 'pundrill', 'calc'];
@@ -1215,7 +1256,7 @@ function vToday() {
   ${!S.meta.movedIn && !S.meta.noMove && !((S.meta.xp || {}).total) && !S.imported.size ? `<section class="hero" style="--c:var(--acc)"><h2>Bring over your progress</h2><p>From the Claude version: there, go to Me and tap Save backup file. Then choose that file here.</p><div id="bkin3"></div><button type="button" class="ghost" id="nomove" style="margin-top:4px">I'm new: start fresh</button></section>` : ''}
   ${!S.meta.introDone && S.games.length ? `<a class="banner intro" href="#intro-1">${ic('spark', 'var(--acc)')}<span>See what your games say · 2 min</span></a>` : ''}
   ${prepTodayHtml()}
-  <div class="todaygrid"><div>
+  <div class="todaygrid"><div class="today-next">
   ${next ? `<section class="hero next ${next.urgent ? 'urgent' : ''}" data-area="${next.g}" style="--c:${GC[next.g]}">
     <div class="eyebrow"><span>Next</span><span${planMin ? ' data-count="min-done"' : ''}>${planMin ? `${doneMin} of ${planMin} min done` : `${doneN} of ${steps.length} done`}</span></div>
     <div class="progress plan-bar" aria-hidden="true"><i style="width:${planMin ? Math.min(100, Math.round(doneMin / planMin * 100)) : 0}%"></i></div>
@@ -1223,12 +1264,13 @@ function vToday() {
     ${next.href ? `<a href="${next.href}" tabindex="-1"><button type="button">Start</button></a>` : `<button type="button" data-blk="${next.blk}">Start</button>`}</section>`
     : open.length ? `<section class="hero next"><div class="eyebrow"><span>Training done</span></div><h2>Rated games: wait a little</h2><p>${esc(open[0].s)}</p></section>`
     : `<section class="hero next"><div class="eyebrow"><span>All ${steps.length} done</span></div><h2>Today's plan is complete</h2><p>Anything more is a bonus. Pick something in Train.</p></section>`}
-  </div><div>
+  </div><div class="today-plan">
   <section class="card plancard"><h2>Training today</h2>${hoursHtml}
   ${open.length ? `<div class="list plan">${planHtml}</div>` : ''}
   ${hiddenMust ? `<p class="note lighter">Must-dos left for tomorrow: ${hiddenMust}</p>` : ''}
   ${PLAN.light ? `<p class="note lighter">Your plan is lighter today: ${PLAN.free} minutes free.</p>` : ''}</section>
   ${shut.length + mustDone.length ? `<details class="card donebox"><summary><h2>Done today · ${shut.length + mustDone.length}</h2></summary><div class="list plan">${[...shut, ...mustDone].map(rowHtml).join('')}</div></details>` : ''}
+  </div><div class="today-side">
   ${must.length ? `<a class="item wkline" href="#me">${ic('fire', 'var(--acc)')}<span><b>This week's weak spots</b><br><small class="wks">${must.map(x => `<span>${esc(x.title)}</span>`).join('')}</small></span></a>` : ''}
   </div></div>`;
   if ($('#bkin3')) { backupPicker($('#bkin3')); $('#nomove').onclick = () => { S.meta.noMove = true; saveMeta(); vToday(); }; }
@@ -1380,7 +1422,7 @@ function vGames() {
     }).join('')}</div></section>`;
   }).join('')}</div>
   ${S.games.filter(keep).length > 150 ? '<p class="note">Showing your newest 150 games.</p>' : ''}`;
-  for (const b of view.querySelectorAll('#gf [data-f]')) b.onclick = () => { S.gameFilter = b.dataset.f; vGames(); };
+  for (const b of view.querySelectorAll('#gf [data-f]')) b.onclick = () => { S.gameFilter = b.dataset.f; if (SPLIT) route(); else vGames(); }; // (on a computer the list sits beside a game: both again)
 }
 
 /* ---- the review (docs/specs/2026-12-16-game-review.md, lane R): the summary of a game, then the game move by move ---- */
@@ -1417,7 +1459,7 @@ function vGame(rid, plyArg) {
   if (track && !rev.done) paceStart('review', 1);
   if (rvRO) { rvRO.disconnect(); rvRO = null; }
   let seenT = null, dragging = false;
-  let LB = [], WP = [], cur = 0, mode = 'load', tok = 0, retry = null, lineOn = false, filt = null, deepMsg = '', moreOpen = false;
+  let LB = [], WP = [], cur = 0, mode = 'load', tok = 0, retry = null, lineOn = false, lineDraw = null, filt = null, deepMsg = '', moreOpen = false;
   let fix = null; // Fix my mistakes (a lost game): { list: the plies retried first, k: the one on the board }
   // plies the deeper check has still to look at (content review S5): their quick evals can be wrong, so the coach says nothing about them until it is done
   let deepPend = null;
@@ -1610,14 +1652,17 @@ function vGame(rid, plyArg) {
   }
   const keyPlies = () => filt ? filt.plies : keyMoments(g, LB).map(e => e.ply);
   function renderBar() {
-    const L = cur > 0 ? LB[cur - 1] : null, busy = !!retry || lineOn, fx = !!(retry && retry.fix), tried = fx && (retry.state === 'right' || retry.state === 'wrong');
+    // a shown line (finding 14 of the UX review): the ◀ ▶ under the board step through it, and the bar holds only "Back to the game"
+    const L = cur > 0 ? LB[cur - 1] : null, fx = !!(retry && retry.fix), tried = fx && (retry.state === 'right' || retry.state === 'wrong');
     const nx = keyPlies().find(p => p + 1 > cur);
-    const bn = $('#rv-next'); if (bn) { bn.hidden = nx == null || fx; bn.disabled = !!retry; bn.textContent = RT.nextKey; }
+    const bn = $('#rv-next'); if (bn) { bn.hidden = nx == null || fx || lineOn; bn.disabled = !!retry; bn.textContent = RT.nextKey; }
     const sk = $('#rv-skip'); if (sk) sk.hidden = !fx || tried;
     const fn = $('#rv-fnext'); if (fn) { fn.hidden = !tried; fn.textContent = fix && fix.k + 1 < fix.list.length ? RT.nextMistake : RT.fixGo; }
-    const rb = $('#rv-retry'); if (rb) rb.hidden = !(L && L.color === me && RV_RETRY.includes(L.label) && !retry);
-    const lb = $('#rv-line'); if (lb) lb.hidden = !(cur > 0 && g.ev[cur - 1] && g.ev[cur - 1].l.length) || !!retry;
-    for (const k of ['first', 'prev', 'nextm', 'last']) { const b = $('#' + k); if (b) b.disabled = busy; }
+    const rb = $('#rv-retry'); if (rb) rb.hidden = !(L && L.color === me && RV_RETRY.includes(L.label) && !retry) || lineOn;
+    const lb = $('#rv-line'); if (lb) lb.hidden = !(cur > 0 && g.ev[cur - 1] && g.ev[cur - 1].l.length) || !!retry || lineOn;
+    const lk = $('#rv-lback'); if (lk) lk.hidden = !lineOn;
+    const more = $('#rv-panel .rvmore'); if (more) more.hidden = lineOn;
+    for (const k of ['first', 'prev', 'nextm', 'last']) { const b = $('#' + k); if (b) b.disabled = !!retry; }
     const fc = $('#rv-filter'); if (fc) { fc.hidden = !filt; if (filt) { const k = filt.plies.indexOf(cur - 1); fc.innerHTML = `<span>${esc(LABEL_EN[filt.label])}</span> <span>${k >= 0 ? esc(RT.of(k + 1, filt.plies.length)) : ''}</span> <span aria-hidden="true">×</span>`; } }
   }
   // a key-moment ply counts as read only when its coach has stayed on a settled position for 1.5 s: no drag, no quick taps or held keys
@@ -1662,16 +1707,19 @@ function vGame(rid, plyArg) {
         <div id="rv-open"></div>
         <div id="rv-graph" class="rvgraph small" role="img" aria-label="White's winning chances"></div>
         <div class="moves" id="mv"></div><p class="note deepnote" id="deepnote" hidden></p></section>
-      <div class="actions" id="gameact"><button type="button" class="alt" id="rv-retry">${esc(RT.retry)}</button><button type="button" class="alt" id="rv-line">${esc(RT.showLine)}</button><button type="button" id="rv-next">${esc(RT.nextKey)}</button><button type="button" class="alt" id="rv-skip" hidden>${esc(RT.skip)}</button><button type="button" id="rv-fnext" hidden>${esc(RT.nextMistake)}</button></div>`;
+      <div class="actions" id="gameact"><button type="button" class="alt" id="rv-retry">${esc(RT.retry)}</button><button type="button" class="alt" id="rv-line">${esc(RT.showLine)}</button><button type="button" id="rv-next">${esc(RT.nextKey)}</button><button type="button" class="alt" id="rv-skip" hidden>${esc(RT.skip)}</button><button type="button" id="rv-fnext" hidden>${esc(RT.nextMistake)}</button><button type="button" id="rv-lback" data-key="enter" data-esc hidden>Back to the game</button></div>`;
     const at0 = fix ? fix.list[fix.k] : cur; // Fix my mistakes opens on the position before his move
     board = new Board($('#b'), { fen: fens[at0], orientation: me, onMove: uci => retryMove(uci) });
     const bd = $('#b'), layer = document.createElement('div'); layer.className = 'rvlayer'; bd.appendChild(layer);
-    rvRO = new ResizeObserver(() => paintLayer()); rvRO.observe(bd); ONFLIP.add(paintLayer);
+    // the board redraws its squares a moment after a resize (cm-chessboard defers it with setTimeout): the labels follow after it, not before
+    rvRO = new ResizeObserver(() => setTimeout(paintLayer, 0)); rvRO.observe(bd); ONFLIP.add(paintLayer);
     // the eval bars turn with the board: White's part at White's side (rvflip: Black at the bottom), as on chess.com
     const evSide = () => { const w = $('.rvwrap'); if (w && board) w.classList.toggle('rvflip', board.orient === 'b'); };
     evSide(); ONFLIP.add(evSide);
     setDeep(deepMsg); paintGraph(); hookGraph();
-    $('#first').onclick = () => showPos(0); $('#prev').onclick = () => showPos(cur - 1); $('#nextm').onclick = () => showPos(cur + 1); $('#last').onclick = () => showPos(N);
+    // while a line shows they step through the line (lineDraw: its boardDemo), else through the game
+    $('#first').onclick = () => lineOn && lineDraw ? lineDraw(0) : showPos(0); $('#prev').onclick = () => lineOn && lineDraw ? lineDraw(lineDraw.at() - 1) : showPos(cur - 1);
+    $('#nextm').onclick = () => lineOn && lineDraw ? lineDraw(lineDraw.at() + 1) : showPos(cur + 1); $('#last').onclick = () => lineOn && lineDraw ? lineDraw(lineDraw.n()) : showPos(N);
     // a tapped move keeps its place on the screen: the coach and the opening panel above the list change height with each move, so the
     // page is scrolled by as much (Or 2026-12-18: the list jumped under his finger, up to 200 px)
     $('#mv').onclick = e => {
@@ -1682,7 +1730,7 @@ function vGame(rid, plyArg) {
     $('#rv-next').onclick = () => { const nx = keyPlies().find(p => p + 1 > cur); if (nx != null) showPos(nx + 1); };
     $('#rv-filter').onclick = () => { filt = null; renderBar(); };
     $('#rv-sum').onclick = () => renderSummary();
-    $('#rv-retry').onclick = startRetry; $('#rv-line').onclick = showLine;
+    $('#rv-retry').onclick = startRetry; $('#rv-line').onclick = showLine; $('#rv-lback').onclick = () => showPos(cur);
     $('#rv-skip').onclick = fixNext; $('#rv-fnext').onclick = fixNext;
     $('#playhere').onclick = playOn; $('#analyze').onclick = () => { S.gamePly = { rid, ply: cur }; S.analysisLast = cur > 0 ? g.uci[cur - 1] : null; openAnalysis(fens[cur], me, 'game-' + rid); };
     // a swipe on the board steps through the game (only while the board takes no moves)
@@ -1712,9 +1760,10 @@ function vGame(rid, plyArg) {
     lineOn = true; retry = null; ++tok;
     paintLayer(); renderBar();
     $('#rv-coach').className = 'helpbox rvcoach';
-    $('#rv-coach').innerHTML = '<div id="rv-linebox"></div><p><button type="button" class="alt" id="rv-lback">Back to the game</button></p>';
-    boardDemo($('#rv-linebox'), { start: fens[p], moves: pv, me, firstLast: p > 0 ? g.uci[p - 1] : null })(0);
-    $('#rv-lback').onclick = () => showPos(cur);
+    $('#rv-coach').innerHTML = '<div id="rv-linebox"></div>';
+    lineDraw = boardDemo($('#rv-linebox'), { start: fens[p], moves: pv, me, firstLast: p > 0 ? g.uci[p - 1] : null });
+    $('#rv-linebox .demo').classList.add('rvline'); // its own ◀ ▶ go: the ones under the board step the line
+    lineDraw(0);
   }
 
   /* ----- retry: find a better move than the one you played ----- */
@@ -1807,8 +1856,8 @@ function vGame(rid, plyArg) {
   // Home and End (the arrow keys are the app's: they press the buttons under the board)
   const onKey = e => {
     if (sid !== SID) { document.removeEventListener('keydown', onKey); return; }
-    if (mode !== 'step' || retry || lineOn || /input|textarea/i.test((e.target && e.target.tagName) || '')) return;
-    if (e.key === 'Home') { e.preventDefault(); showPos(0); } else if (e.key === 'End') { e.preventDefault(); showPos(N); }
+    if (mode !== 'step' || retry || /input|textarea/i.test((e.target && e.target.tagName) || '')) return;
+    if (e.key === 'Home') { e.preventDefault(); $('#first').click(); } else if (e.key === 'End') { e.preventDefault(); $('#last').click(); } // (a shown line: its start and end)
   };
   if (rvKeyH) document.removeEventListener('keydown', rvKeyH);
   rvKeyH = onKey; document.addEventListener('keydown', onKey);
@@ -3175,7 +3224,7 @@ function vTree(T) {
     const ps = T.P.filter(P => (P.group || '') === gname), n = ps.filter(pieceItem).length;
     if (!gname) return `<div class="list">${ps.map(rowOf).join('')}</div>`;
     const open = ps.includes(next) || ps.some(P => stats.get(P).due);
-    const spar = SP.endLines(ps, pieceItem).length >= 2 ? `<button type="button" class="alt gspar" data-spar="${T.key}-g${groups.indexOf(gname)}" style="min-height:34px;padding:0 14px;font-size:14px">${esc(SPT.spar)}</button>` : '';
+    const spar = SP.endLines(ps, pieceItem).length >= 2 ? `<button type="button" class="alt gspar" data-spar="${T.key}-g${groups.indexOf(gname)}" style="min-height:34px;padding:0 14px;font-size:calc(14px*var(--desk-scale,1))">${esc(SPT.spar)}</button>` : '';
     return `<details class="tgroup" ${open ? 'open' : ''}><summary><b>${esc(gname)}</b><span style="display:flex;gap:8px;align-items:center;flex:none">${spar}<span class="tag ${n === ps.length ? 'win' : ''}">${n} of ${ps.length}</span></span></summary><div class="list">${ps.map(rowOf).join('')}</div></details>`;
   }).join('');
   const cardN = Object.keys(m).filter(id => reg.cards.has(id)).length;
@@ -6924,11 +6973,11 @@ function anaBoard(root, { start, startLast = null, color = 'w', back = 'train', 
   root.innerHTML = `${topbar('Analysis board', { sub: 'Move pieces for both sides', close: back })}
     <div class="boardwrap"><div class="board" id="b" style="position:relative"></div></div>
     <section class="panel">
-      <div class="evalrow"><div class="evalbar" role="img" aria-label="White's winning chances"><i id="evw"></i></div><b id="evt" style="font-size:14px">…</b></div>
+      <div class="evalrow"><div class="evalbar" role="img" aria-label="White's winning chances"><i id="evw"></i></div><b id="evt" style="font-size:calc(14px*var(--desk-scale,1))">…</b></div>
       <div id="opening"></div><div id="coach"></div>
       <div id="rv-graph" class="rvgraph small" role="img" aria-label="White's winning chances" hidden></div>
       <div class="moves" id="mv" style="margin-top:10px"></div><p class="note" id="mvempty" style="margin-top:10px">Make a move on the board.</p>
-      <h3 style="margin:12px 0 6px;font-size:15px;color:var(--soft)">Engine's best move <button type="button" class="ghost" id="morel" style="min-height:32px;padding:0 10px;font-size:13px">Show 3</button></h3><div class="list" id="lines"></div>
+      <h3 style="margin:12px 0 6px;font-size:calc(15px*var(--desk-scale,1));color:var(--soft)">Engine's best move <button type="button" class="ghost" id="morel" style="min-height:32px;padding:0 10px;font-size:calc(13px*var(--desk-scale,1))">Show 3</button></h3><div class="list" id="lines"></div>
       <div id="pos" style="margin-top:12px"></div>
     </section>
     <div class="actions"><button type="button" class="alt" id="aprev" aria-label="Back">◀</button><button type="button" class="alt" id="anext" aria-label="Forward">▶</button><button type="button" class="alt" id="aflip">Flip</button><button type="button" class="alt" id="apos">Position</button></div>`;
@@ -6937,7 +6986,7 @@ function anaBoard(root, { start, startLast = null, color = 'w', back = 'train', 
   bd.enable(null);
   // the badge layer of the game review, over the board
   const ensureLayer = () => { const el = $('#b'); if (el && !el.querySelector('.rvlayer')) { const l = document.createElement('div'); l.className = 'rvlayer'; el.appendChild(l); } };
-  ensureLayer(); ro = new ResizeObserver(() => paintMark()); ro.observe($('#b')); if (!own) rvRO = ro;
+  ensureLayer(); ro = new ResizeObserver(() => setTimeout(() => { if (alive()) paintMark(); }, 0)); ro.observe($('#b')); if (!own) rvRO = ro; // (after the board's own deferred redraw)
   // every position: the games' depth class (engine.budget('quick')), 3 lines, kept per position; never below the 120k this board always used
   const NODES = () => Math.max(120000, engine.budget('quick'));
   const owner = own ? {} : null; // over a screen: its searches are dropped when it closes (never the screen's own)
@@ -7556,7 +7605,7 @@ function vCourse(L, i = 0, score = { by: {} }) {
     <section class="panel">${st.title ? `<p class="prompt">${esc(st.title)}</p>` : ''}${(st.text || []).map(t => `<p>${esc(t)}</p>`).join('')}
       ${st.t === 'show' && st.moves ? '<div class="helpbox"><div id="demo"></div></div>' : ''}
       ${st.t === 'find' ? `<p class="msg" id="msg">${esc(st.ask || (me === 'w' ? 'White to move. Find the move.' : 'Black to move. Find the move.'))}</p><div id="why" class="explain"></div>` : ''}
-      ${st.t === 'pick' ? `<p class="prompt" style="font-size:17px">${esc(st.q)}</p><div id="qopts"${st.chips ? ' class="chips" dir="ltr"' : ''}>${shuffle(st.options.map((o, k) => k)).map(k => `<button type="button" data-k="${k}">${esc(st.options[k].t)}</button>`).join('')}</div><div id="why" class="explain"></div>` : ''}
+      ${st.t === 'pick' ? `<p class="prompt" style="font-size:calc(17px*var(--desk-scale,1))">${esc(st.q)}</p><div id="qopts"${st.chips ? ' class="chips" dir="ltr"' : ''}>${shuffle(st.options.map((o, k) => k)).map(k => `<button type="button" data-k="${k}">${esc(st.options[k].t)}</button>`).join('')}</div><div id="why" class="explain"></div>` : ''}
       ${st.t === 'sum' ? `<div class="helpbox"><p><b>Remember</b></p>${st.points.map(t => `<p><span data-notr>• </span>${esc(t)}</p>`).join('')}</div>` : ''}
     </section>
     <div class="actions"><button type="button" class="alt" id="cprev" ${i ? '' : 'disabled'}>Back</button>${st.t === 'find' ? '<button type="button" class="alt" id="chint">Hint</button>' : ''}<button type="button" id="cnext" ${st.t === 'find' || st.t === 'pick' ? 'disabled' : ''}>${i === n - 1 ? 'Finish' : 'Next'}</button></div>`;
@@ -8684,7 +8733,7 @@ async function bootWarm() {
       for (const b of bs) { b.style.pointerEvents = 'none'; setTimeout(() => { b.style.pointerEvents = ''; }, 450); }
     }
   }).observe(view, { childList: true, subtree: true });
-  new MutationObserver(() => document.body.classList.toggle('session', !!view.querySelector('.topbar'))).observe(view, { childList: true });
+  new MutationObserver(deskAttach).observe(view, { childList: true }); // session (a top bar: a training screen) or, on a computer, a list and its detail
   // tapping the tab of the page you're already on (or a link to it) still opens it fresh
   document.addEventListener('click', e => {
     const a = e.target.closest('a[href^="#"]');

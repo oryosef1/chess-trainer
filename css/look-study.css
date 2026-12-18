@@ -35,22 +35,22 @@
 
 /* ---- the page: paper to the bottom (the band shows only beside the computer sidebar); type */
 html[data-look=study] body{min-height:100vh;min-height:100dvh}
-html[data-look=study] body:not(.tx-l){font-size:15px}
+html[data-look=study] body:not(.tx-l){font-size:calc(15px*var(--desk-scale,1))}
 html[data-look=study] :where(small){font-size:max(12px,.84em)} /* a bare small under the denser body text stays 12px or more */
 html[data-look=study] h1,html[data-look=study] h2,html[data-look=study] h3{font-weight:600;letter-spacing:-.015em}
-html[data-look=study] h1{font-size:24px;letter-spacing:-.025em}
-html[data-look=study] h2{font-size:18px}
-html[data-look=study] h3{font-size:16px}
+html[data-look=study] h1{font-size:calc(24px*var(--desk-scale,1));letter-spacing:-.025em}
+html[data-look=study] h2{font-size:calc(18px*var(--desk-scale,1))}
+html[data-look=study] h3{font-size:calc(16px*var(--desk-scale,1))}
 html[data-look=study] .big{font-weight:600;letter-spacing:-.04em}
-html[data-look=study] .card > h2,html[data-look=study] .card > h3,html[data-look=study] .sectitle{font-size:12px;font-weight:600;color:var(--soft);text-transform:uppercase;letter-spacing:.07em;margin-bottom:8px}
-html.rtl[data-look=study] .card > h2,html.rtl[data-look=study] .card > h3,html.rtl[data-look=study] .sectitle{font-size:13px;letter-spacing:0}
+html[data-look=study] .card > h2,html[data-look=study] .card > h3,html[data-look=study] .sectitle{font-size:calc(12px*var(--desk-scale,1));font-weight:600;color:var(--soft);text-transform:uppercase;letter-spacing:.07em;margin-bottom:8px}
+html.rtl[data-look=study] .card > h2,html.rtl[data-look=study] .card > h3,html.rtl[data-look=study] .sectitle{font-size:calc(13px*var(--desk-scale,1));letter-spacing:0}
 html[data-look=study] .pagehead{margin-bottom:14px}
 /* times, counts and moves in the mono */
 html[data-look=study] .topbar .cnt,html[data-look=study] #moveinfo,html[data-look=study] .evn,html[data-look=study] .hero.next .eyebrow [data-count],
 html[data-look=study] .hero.next .nxmin,html[data-look=study] .plan .tag,html[data-look=study] .lvchip [data-count],
 html[data-look=study] .res,html[data-look=study] .xptoast,html[data-look=study] .syncpill .pct,html[data-look=study] .ckb{font-family:var(--f-num);font-variant-numeric:tabular-nums}
-html[data-look=study] .topbar .cnt{font-size:13px;font-weight:600;color:var(--soft)}
-html[data-look=study] #moveinfo{font-size:13px}
+html[data-look=study] .topbar .cnt{font-size:calc(13px*var(--desk-scale,1));font-weight:600;color:var(--soft)}
+html[data-look=study] #moveinfo{font-size:calc(13px*var(--desk-scale,1))}
 
 /* ---- buttons: primary graphite, .alt paper with a 1px line, the next step (the hero's and the action bar's primary) in highlighter.
    Pressing darkens; nothing scales. 44px on a phone, 36px with a mouse. */
@@ -72,12 +72,12 @@ html[data-look=study] .btnlink span{background:var(--tonal-2);color:var(--ink)}
 html[data-look=study] input[type=file]::file-selector-button{color:var(--brand-ink);border-radius:var(--r-btn)}
 
 /* ---- chips and tags */
-html[data-look=study] .chips button{background:var(--surface);color:var(--ink);box-shadow:inset 0 0 0 1px var(--line-2);font-size:14px;padding:0 12px}
+html[data-look=study] .chips button{background:var(--surface);color:var(--ink);box-shadow:inset 0 0 0 1px var(--line-2);font-size:calc(14px*var(--desk-scale,1));padding:0 12px}
 html[data-look=study] .chips button.on,html[data-look=study] .rvmore .chip{background:var(--ink);color:var(--bg);box-shadow:inset 0 0 0 1px var(--ink)}
 html[data-look=study] .musttag{border-radius:3px;background:var(--tonal-2);color:var(--ink);font-weight:600;padding:1px 6px;letter-spacing:.02em}
-html[data-look=study] body:not(.tx-l) .tag{font-size:13px}
+html[data-look=study] body:not(.tx-l) .tag{font-size:calc(13px*var(--desk-scale,1))}
 html[data-look=study] .tag{font-weight:500}
-html[data-look=study] .res{border-radius:4px;font-size:12px;font-weight:600}
+html[data-look=study] .res{border-radius:4px;font-size:calc(12px*var(--desk-scale,1));font-weight:600}
 
 /* ---- lists and cards: one surface, 1px lines, 8px corners */
 html[data-look=study] .list,html[data-look=study] .stat,html[data-look=study] .compare,html[data-look=study] .wdl,html[data-look=study] .xpbar,
@@ -85,7 +85,7 @@ html[data-look=study] .rvacc > div,html[data-look=study] .rvtab,html[data-look=s
 html[data-look=study] .item.wkline,html[data-look=study] .banner.intro,html[data-look=study] .syncpill{border:var(--line-w) solid var(--line);border-radius:var(--r)}
 html[data-look=study] .item{gap:10px;padding:8px 12px}
 html[data-look=study] .item:not(.lookopt){min-height:52px}
-html[data-look=study] body:not(.tx-l) .item small{font-size:13px}
+html[data-look=study] body:not(.tx-l) .item small{font-size:calc(13px*var(--desk-scale,1))}
 html[data-look=study] a.item[href]::after,html[data-look=study] button.item::after{width:6px;height:6px;border-width:0 1.5px 1.5px 0;border-color:var(--faint);opacity:1}
 html[data-look=study] .pi,html[data-look=study] .ic{border-radius:6px}
 html[data-look=study] .ic.big{border-radius:8px}
@@ -95,10 +95,10 @@ html[data-look=study] .card{margin-bottom:20px}
 html[data-look=study] .stat b{font-weight:600;letter-spacing:-.02em}
 html[data-look=study] .ratecard svg polyline{stroke:var(--ink);stroke-width:1.6}
 html[data-look=study] .tcard{padding:12px 14px}
-html[data-look=study] .tcard b{font-size:16px;font-weight:600}
+html[data-look=study] .tcard b{font-size:calc(16px*var(--desk-scale,1));font-weight:600}
 html[data-look=study] .group{background:var(--surface);min-height:116px;padding:14px}
 html[data-look=study] .group::before{display:none}
-html[data-look=study] .group b{font-size:16px;font-weight:600}
+html[data-look=study] .group b{font-size:calc(16px*var(--desk-scale,1));font-weight:600}
 html[data-look=study] .tile .pi{background:var(--tonal)}
 /* bars: 4px, square-ish, graphite on a line */
 html[data-look=study] .progress,html[data-look=study] .meter,html[data-look=study] .segs i,html[data-look=study] .wdlbar{border-radius:1px}
@@ -131,8 +131,8 @@ html[data-look=study] .tabs a[aria-current=page] .ico{background:none;color:var(
 html[data-look=study] .tabs a[aria-current=page]::before{content:"";position:absolute;top:-1px;left:30%;right:30%;height:2px;background:var(--acc)}
 @media (min-width:1000px){
   html[data-look=study] body:not(.session):not(.setup) .tabs{background:var(--band);gap:2px;padding:18px 12px}
-  html[data-look=study] body:not(.session):not(.setup) .tabs::before{font-size:15px;font-weight:600;padding:4px 10px 16px}
-  html[data-look=study] body:not(.session):not(.setup) .tabs a{height:36px;padding:0 10px;gap:10px;border-radius:6px;font-size:14px}
+  html[data-look=study] body:not(.session):not(.setup) .tabs::before{font-size:calc(15px*var(--desk-scale,1));font-weight:600;padding:4px 10px 16px}
+  html[data-look=study] body:not(.session):not(.setup) .tabs a{height:36px;padding:0 10px;gap:10px;border-radius:6px;font-size:calc(14px*var(--desk-scale,1))}
   html[data-look=study] body:not(.session):not(.setup) .tabs a .ico,html[data-look=study] body:not(.session):not(.setup) .tabs a[aria-current=page] .ico{width:18px;height:18px}
   html[data-look=study] body:not(.session):not(.setup) .tabs a[aria-current=page]{background:var(--surface);box-shadow:inset 0 0 0 1px var(--line)}
   html[data-look=study] body:not(.session):not(.setup) .tabs a[aria-current=page]::before{top:9px;bottom:9px;height:auto;width:2px;inset-inline-start:0;inset-inline-end:auto;border-radius:1px}
@@ -141,13 +141,13 @@ html[data-look=study] .tabs a[aria-current=page]::before{content:"";position:abs
 
 /* ---- top bar */
 html[data-look=study] .topbar{border-bottom:var(--line-w) solid var(--line)}
-html[data-look=study] .topbar .tt b{font-size:15px;font-weight:600}
+html[data-look=study] .topbar .tt b{font-size:calc(15px*var(--desk-scale,1));font-weight:600}
 html[data-look=study] .topbar .bsz{color:var(--soft);font-weight:500}
 
 /* ---- Today: the level chip, the hero ("Next"), the hours and the plan as a table */
 html[data-look=study] .lvchip{background:var(--surface);border:var(--line-w) solid var(--line);font-weight:600;padding:4px 10px 4px 4px}
 html[data-look=study] .ring{width:34px;height:34px;background:conic-gradient(var(--ink) calc(var(--p)*1%),var(--line-2) 0)}
-html[data-look=study] .ring b{width:30px;height:30px;font-size:13px;font-weight:600}
+html[data-look=study] .ring b{width:30px;height:30px;font-size:calc(13px*var(--desk-scale,1));font-weight:600}
 html[data-look=study] .gear{background:var(--surface);border:var(--line-w) solid var(--line);font-weight:500}
 html[data-look=study] .banner{background:var(--acc-hi);color:var(--ink);border-radius:var(--r-btn);font-weight:500;padding:10px 12px}
 html[data-look=study] .banner.stop{background:var(--surface);box-shadow:inset 0 0 0 1px var(--line)}
@@ -155,13 +155,13 @@ html[data-look=study] .banner.stop::before{content:"";display:inline-block;width
 html.rtl[data-look=study] .banner.stop::before{margin-inline-start:4px}
 html[data-look=study] .hero,html[data-look=study] .hero.next{background:var(--surface);background-image:none;border:var(--line-w) solid var(--line);border-radius:var(--r);box-shadow:none;padding:16px}
 html[data-look=study] .hero .eyebrow{color:var(--soft)}
-html[data-look=study] .hero.next .eyebrow{font-size:13px;align-items:center}
-html[data-look=study] .hero.next .eyebrow span:first-child{background:var(--acc);color:var(--acc-ink);font-size:12px;font-weight:600;line-height:1.5;padding:0 6px;border-radius:3px;text-transform:uppercase;letter-spacing:.06em}
+html[data-look=study] .hero.next .eyebrow{font-size:calc(13px*var(--desk-scale,1));align-items:center}
+html[data-look=study] .hero.next .eyebrow span:first-child{background:var(--acc);color:var(--acc-ink);font-size:calc(12px*var(--desk-scale,1));font-weight:600;line-height:1.5;padding:0 6px;border-radius:3px;text-transform:uppercase;letter-spacing:.06em}
 html.rtl[data-look=study] .hero.next .eyebrow span:first-child{letter-spacing:0}
 html[data-look=study] .hero.next .plan-bar{height:4px;margin-bottom:14px}
-html[data-look=study] .hero.next .nx h2{font-size:20px;letter-spacing:-.02em}
+html[data-look=study] .hero.next .nx h2{font-size:calc(20px*var(--desk-scale,1));letter-spacing:-.02em}
 html[data-look=study] .hero.urgent .nx h2::after{content:"";display:inline-block;width:7px;height:7px;border-radius:50%;background:var(--bad);margin-inline-start:8px;vertical-align:.2em}
-html[data-look=study] .hero.next .nxmin{font-size:13px}
+html[data-look=study] .hero.next .nxmin{font-size:calc(13px*var(--desk-scale,1))}
 html[data-look=study] .segs i{height:4px}
 html[data-look=study] .plancard .hrs{gap:6px}
 html[data-look=study] .list.plan{background:transparent;border:0;border-block:var(--line-w) solid var(--line);border-radius:0;overflow:visible}
@@ -169,15 +169,15 @@ html[data-look=study] .list.plan > .item{background:transparent;padding:8px 6px;
 html[data-look=study] .list.plan > .item.now{background:var(--acc-hi);border-radius:4px;box-shadow:none}
 html.rtl[data-look=study] .list.plan > .item.now{box-shadow:none}
 html[data-look=study] .list.plan > .item.now + .item,html[data-look=study] .list.plan > .item.now + .brk{border-top-color:transparent}
-html[data-look=study] .plan .pt > b{font-size:15px;font-weight:600}
+html[data-look=study] .plan .pt > b{font-size:calc(15px*var(--desk-scale,1));font-weight:600}
 html[data-look=study] .plan .check{width:18px;height:18px;border:1.5px solid var(--line-2)}
 html[data-look=study] .plan .done .check{background:transparent;border-color:transparent;color:var(--ok)}
 html[data-look=study] .plan .check .ico{width:16px;height:16px;stroke-width:2.6}
-html[data-look=study] .plan .tag{font-size:13px;font-weight:400;color:var(--soft)}
+html[data-look=study] .plan .tag{font-size:calc(13px*var(--desk-scale,1));font-weight:400;color:var(--soft)}
 html[data-look=study] .plan .now .tag{color:var(--ink);font-weight:600}
 html[data-look=study] .plan .pb .urg::before{content:"";display:inline-block;width:6px;height:6px;border-radius:50%;background:var(--bad);margin-inline-end:6px;vertical-align:.1em}
 html[data-look=study] .plan .brk{color:var(--soft);border-top-style:dashed}
-html[data-look=study] .donebox summary h2{font-size:16px}
+html[data-look=study] .donebox summary h2{font-size:calc(16px*var(--desk-scale,1))}
 
 /* ---- the board frame (never its size) */
 @media (min-width:601px){html[data-look=study] .board{border-radius:4px}}
@@ -187,17 +187,17 @@ html[data-look=study] .cm-chessboard.trainer .coordinates .coordinate{font-famil
 html[data-look=study] .rvwrap .evbar,html[data-look=study] .rvwrap .evh .evbar,html[data-look=study] .evalbar{border-radius:2px}
 
 /* ---- training panel: prompt, messages, the coach box, the move list */
-html[data-look=study] body:not(.tx-l) .prompt{font-size:17px}
+html[data-look=study] body:not(.tx-l) .prompt{font-size:calc(17px*var(--desk-scale,1))}
 html[data-look=study] .prompt{font-weight:600;letter-spacing:-.01em}
 html[data-look=study] .helpbox{background:var(--surface);border:var(--line-w) solid var(--line);border-inline-start:2px solid var(--ok);border-radius:var(--r)}
 html[data-look=study] body .helpbox{box-shadow:none}
 html[data-look=study] body .helpbox.warn{border-inline-start-color:var(--bad)}
-html[data-look=study] .rvcoach .rvhead b{font-size:16px;font-weight:600}
-html[data-look=study] .rvcoach .rvevn{font-size:13px;font-weight:600}
+html[data-look=study] .rvcoach .rvhead b{font-size:calc(16px*var(--desk-scale,1));font-weight:600}
+html[data-look=study] .rvcoach .rvevn{font-size:calc(13px*var(--desk-scale,1));font-weight:600}
 html[data-look=study] .rvprice{box-shadow:inset 0 0 0 1px var(--line);border-inline-start:2px solid var(--acc)}
 html.rtl[data-look=study] .rvprice{box-shadow:inset 0 0 0 1px var(--line)}
 html[data-look=study] .rvtab .cnt{border-radius:4px/9px} /* 4px corners on the 34px pill inside its 5px transparent borders (base.css) */
-html[data-look=study] .moves button{min-height:36px;border-radius:4px;font-size:14px;padding:0 8px}
+html[data-look=study] .moves button{min-height:36px;border-radius:4px;font-size:calc(14px*var(--desk-scale,1));padding:0 8px}
 html[data-look=study] .moves button.cur{font-weight:600}
 html[data-look=study] .linemoves span{border-radius:3px}
 html[data-look=study] #qopts button{background:var(--surface);box-shadow:inset 0 0 0 1px var(--line-2);border-radius:var(--r-btn)}
@@ -220,11 +220,11 @@ html[data-look=study] .field,html[data-look=study] textarea,html[data-look=study
 
 /* ---- toasts, bars, sheets */
 html[data-look=study] .xptoast{font-weight:600;box-shadow:0 1px 4px var(--shadow)}
-html[data-look=study] .savestate{border-radius:var(--r-btn);box-shadow:inset 0 0 0 1px var(--line);font-size:13px}
+html[data-look=study] .savestate{border-radius:var(--r-btn);box-shadow:inset 0 0 0 1px var(--line);font-size:calc(13px*var(--desk-scale,1))}
 html[data-look=study] .errbar{border-radius:var(--r-btn)}
 html[data-look=study] .leavebar{border-radius:var(--r);border:var(--line-w) solid var(--line);box-shadow:0 8px 24px var(--shadow)}
 html[data-look=study] .syncpill.ready{background:var(--acc-hi)}
-html[data-look=study] .sheet h2{font-size:20px}
+html[data-look=study] .sheet h2{font-size:calc(20px*var(--desk-scale,1))}
 
 /* ---- the weekly roast: a quiet paper page (the mock's), not coloured story cards */
 html[data-look=study] .roast{background:var(--bg);color:var(--ink)}
@@ -232,15 +232,15 @@ html[data-look=study] .roast .rbars i{height:2px;border-radius:0;background:var(
 html[data-look=study] .roast .rbars i.done{background:var(--ink)}
 html[data-look=study] .roast .rbars i.now{background:var(--acc)}
 html[data-look=study] .roast .rx{color:var(--ink);font-weight:400}
-html[data-look=study] .roast .rkick{font-size:12px;font-weight:600;letter-spacing:.1em;color:var(--soft);opacity:1}
-html.rtl[data-look=study] .roast .rkick{letter-spacing:0;font-size:13px}
+html[data-look=study] .roast .rkick{font-size:calc(12px*var(--desk-scale,1));font-weight:600;letter-spacing:.1em;color:var(--soft);opacity:1}
+html.rtl[data-look=study] .roast .rkick{letter-spacing:0;font-size:calc(13px*var(--desk-scale,1))}
 html[data-look=study] .roast .rnum,html[data-look=study] .roast .rstat b{font-family:var(--f-head);font-weight:400;letter-spacing:-.045em}
 html[data-look=study] .roast .rtext{font-weight:600;letter-spacing:-.03em}
 html[data-look=study] .roast .runit,html[data-look=study] .roast .rstat span{color:var(--soft);opacity:1;font-weight:500}
 html[data-look=study] .roast .rname{font-weight:600;opacity:1}
 html[data-look=study] .roast .rline{color:var(--ink);font-weight:500;letter-spacing:-.01em}
 html[data-look=study] .roast .rmin{font-weight:500;opacity:1;color:var(--soft)}
-html[data-look=study] .roast .rfacts{color:var(--soft);opacity:1;font-size:14px}
+html[data-look=study] .roast .rfacts{color:var(--soft);opacity:1;font-size:calc(14px*var(--desk-scale,1))}
 html[data-look=study] .roast .rhint{color:var(--soft);opacity:1}
 html[data-look=study] .roast .rtr{border-bottom-color:var(--line)}
 html[data-look=study] .roast .rtr.rth{color:var(--soft);opacity:1}
@@ -252,37 +252,37 @@ html[data-look=study] .roast .rfix{background:var(--acc);color:var(--acc-ink);bo
 
 /* ---- a computer: denser rows, smaller controls (a mouse, not a thumb) */
 @media (min-width:1000px){
-  html[data-look=study] :where(button:not([class]),button.alt,button.ghost,button.acc,button.chip){min-height:36px;font-size:14px}
-  html[data-look=study] body.session .actions button,html[data-look=study] body.session :is(#act,#actions) > *{min-height:40px;font-size:14px}
-  html[data-look=study] .chips button{min-height:32px;font-size:13px}
-  html[data-look=study] .plancard .hrs button{min-height:32px;font-size:13px;padding:0 10px}
-  html[data-look=study] .rvmore button{min-height:32px;font-size:13px}
+  html[data-look=study] :where(button:not([class]),button.alt,button.ghost,button.acc,button.chip){min-height:36px;font-size:calc(14px*var(--desk-scale,1))}
+  html[data-look=study] body.session .actions button,html[data-look=study] body.session :is(#act,#actions) > *{min-height:40px;font-size:calc(14px*var(--desk-scale,1))}
+  html[data-look=study] .chips button{min-height:32px;font-size:calc(13px*var(--desk-scale,1))}
+  html[data-look=study] .plancard .hrs button{min-height:32px;font-size:calc(13px*var(--desk-scale,1));padding:0 10px}
+  html[data-look=study] .rvmore button{min-height:32px;font-size:calc(13px*var(--desk-scale,1))}
   html[data-look=study] .nav button{min-height:36px}
-  html[data-look=study] body:not(.tx-l){font-size:14px}
-  html[data-look=study] .pagehead h1{font-size:26px}
+  html[data-look=study] body:not(.tx-l){font-size:calc(14px*var(--desk-scale,1))}
+  html[data-look=study] .pagehead h1{font-size:calc(26px*var(--desk-scale,1))}
   html[data-look=study] .item:not(.lookopt){min-height:44px}
   html[data-look=study] .item{padding:6px 12px}
-  html[data-look=study] body:not(.tx-l) .item b,html[data-look=study] body:not(.tx-l) .plan .pt > b{font-size:14px}
+  html[data-look=study] body:not(.tx-l) .item b,html[data-look=study] body:not(.tx-l) .plan .pt > b{font-size:calc(14px*var(--desk-scale,1))}
   html[data-look=study] .list.plan > .item{padding:6px 6px;min-height:44px}
   html[data-look=study] .hero,html[data-look=study] .hero.next{padding:18px 20px}
-  html[data-look=study] .hero.next .nx h2{font-size:22px}
+  html[data-look=study] .hero.next .nx h2{font-size:calc(22px*var(--desk-scale,1))}
   html[data-look=study] .hero button{min-height:40px}
   html[data-look=study] .opt:not(.lookopt){min-height:64px}
   html[data-look=study] .group{min-height:120px}
   html[data-look=study] .card{margin-bottom:18px}
-  html[data-look=study] .moves button{min-height:28px;font-size:13px;padding:0 6px}
+  html[data-look=study] .moves button{min-height:28px;font-size:calc(13px*var(--desk-scale,1));padding:0 6px}
   html[data-look=study] a.item:hover,html[data-look=study] button.item:hover,html[data-look=study] .group:hover,html[data-look=study] .tcard:hover{filter:none;background-color:var(--tonal)}
   html[data-look=study] .list.plan > .item.now:hover{background-color:var(--acc-hi)}
   html[data-look=study] body.session:has(main > .boardwrap) #act,html[data-look=study] body.session:has(main > .boardwrap) #actions,html[data-look=study] body.session:has(main > .boardwrap) .actions{border-radius:var(--r) var(--r) 0 0;border:var(--line-w) solid var(--line);border-bottom:0}
 }
 /* ---- a 3440x1440 screen: the board is 1360px tall, so the controls beside it grow with the text (base.css does the text) */
 @media (min-width:2200px) and (min-height:1000px){
-  html[data-look=study] body.session .actions button,html[data-look=study] body.session :is(#act,#actions) > *{min-height:48px;font-size:17px}
-  html[data-look=study] body.session main:has(> .boardwrap) :where(button:not([class]),button.alt,button.ghost,button.acc,button.chip){min-height:44px;font-size:16px}
-  html[data-look=study] body.session main:has(> .boardwrap) .rvmore button{min-height:40px;font-size:15px}
-  html[data-look=study] body.session main:has(> .boardwrap) .moves button{min-height:34px;font-size:16px}
-  html[data-look=study] body.session .topbar .tt b{font-size:17px}
-  html[data-look=study] body.session .topbar .cnt,html[data-look=study] body.session #moveinfo{font-size:15px}
+  html[data-look=study] body.session .actions button,html[data-look=study] body.session :is(#act,#actions) > *{min-height:48px;font-size:calc(17px*var(--desk-scale,1))}
+  html[data-look=study] body.session main:has(> .boardwrap) :where(button:not([class]),button.alt,button.ghost,button.acc,button.chip){min-height:44px;font-size:calc(16px*var(--desk-scale,1))}
+  html[data-look=study] body.session main:has(> .boardwrap) .rvmore button{min-height:40px;font-size:calc(15px*var(--desk-scale,1))}
+  html[data-look=study] body.session main:has(> .boardwrap) .moves button{min-height:34px;font-size:calc(16px*var(--desk-scale,1))}
+  html[data-look=study] body.session .topbar .tt b{font-size:calc(17px*var(--desk-scale,1))}
+  html[data-look=study] body.session .topbar .cnt,html[data-look=study] body.session #moveinfo{font-size:calc(15px*var(--desk-scale,1))}
 }
 
 /* ---- board marks: Study's own (its set's board wherever it is shown, and the look's default; docs/specs/2026-12-17-looks.md, "Board marks") ---- */

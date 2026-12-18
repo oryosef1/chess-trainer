@@ -49,7 +49,7 @@ html[data-look=arcade]{background:var(--bg)}
 
 /* ---- type ---- */
 [data-look=arcade] h1{letter-spacing:0}
-[data-look=arcade] .card > h2,[data-look=arcade] .card > h3,[data-look=arcade] .sectitle,[data-look=arcade] .donebox summary h2{font-family:var(--f-head);font-size:14px;font-weight:600;letter-spacing:.07em;text-transform:uppercase;color:var(--soft)}
+[data-look=arcade] .card > h2,[data-look=arcade] .card > h3,[data-look=arcade] .sectitle,[data-look=arcade] .donebox summary h2{font-family:var(--f-head);font-size:calc(14px*var(--desk-scale,1));font-weight:600;letter-spacing:.07em;text-transform:uppercase;color:var(--soft)}
 [data-look=arcade] .item b,[data-look=arcade] .tile b,[data-look=arcade] .group b,[data-look=arcade] .tcard b,[data-look=arcade] .hero h2,[data-look=arcade] .xpbar b,[data-look=arcade] .wdl b{font-family:var(--f-head);font-weight:600}
 [data-look=arcade] .tag{font-family:var(--f-head);font-weight:600}
 [data-look=arcade] .big,[data-look=arcade] .stat b,[data-look=arcade] .rvacc b{font-weight:700;letter-spacing:-.01em}
@@ -70,7 +70,7 @@ html[data-look=arcade]{background:var(--bg)}
 [data-look=arcade] #qopts button.wrong{--arcade-be:var(--bad);box-shadow:0 var(--btn-edge) 0 var(--arcade-be);background:var(--arcade-tint-r);border-color:var(--bad)}
 /* the big actions (the hero's Start, the action bar) shout in capitals; Hebrew has no case and stays as it is */
 [data-look=arcade] :is(.hero,.actions,#act,#actions) > button,[data-look=arcade] :is(.hero,#act,#actions) > a > button{text-transform:uppercase;letter-spacing:.05em;font-weight:700}
-[data-look=arcade] body.session :is(.actions,#act,#actions) > button,[data-look=arcade] body.session :is(#act,#actions) > a > button{font-size:14px;letter-spacing:.03em}
+[data-look=arcade] body.session :is(.actions,#act,#actions) > button,[data-look=arcade] body.session :is(#act,#actions) > a > button{font-size:calc(14px*var(--desk-scale,1));letter-spacing:.03em}
 [data-look=arcade] button:where(:not(.item,.opt,.x,.bsz,.ana,.flip,.rx,.ghost,.cnt,.lookopt,.tile,.moves button,.errbar button)):active:where(:not(:disabled)){transform:translateY(var(--btn-edge));box-shadow:0 0 0 var(--arcade-be);transition-duration:60ms;transition-timing-function:ease-out}
 [data-look=arcade] button:disabled{box-shadow:none}
 @media (hover:hover){[data-look=arcade] button:where(:not(.item,.opt,.x,.bsz,.ana,.flip,.rx,.cnt,.lookopt,.tile,.moves button,.errbar button)):hover:where(:not(:disabled)){filter:brightness(1.06)}}
@@ -91,11 +91,11 @@ html[data-look=arcade]{background:var(--bg)}
 [data-look=arcade] .hero{background:var(--surface);background-image:none;border-radius:20px}
 [data-look=arcade] .rvtab{border-collapse:separate;border-spacing:0}
 [data-look=arcade] .rvtab .cnt{background-color:var(--tonal);box-shadow:inset 0 0 0 var(--line-w) var(--line);font-family:var(--f-num);font-weight:600} /* the edge drawn inside: the 5px transparent borders are the tap target (base.css) */
-[data-look=arcade] .stat b{font-size:26px}
+[data-look=arcade] .stat b{font-size:calc(26px*var(--desk-scale,1))}
 /* the coach box: a stripe on the reading side (green, red for a mistake) */
 [data-look=arcade] .helpbox.helpbox{border-inline-start:6px solid var(--ok);border-radius:18px}
 [data-look=arcade] .helpbox.warn{border-inline-start-color:var(--bad)}
-[data-look=arcade] .rvcoach .rvhead b{font-family:var(--f-head);font-weight:700;font-size:18px}
+[data-look=arcade] .rvcoach .rvhead b{font-family:var(--f-head);font-weight:700;font-size:calc(18px*var(--desk-scale,1))}
 [data-look=arcade] .rvwrap .evh .evbar{height:12px;box-shadow:inset 0 0 0 2px var(--ev-ring)}
 [data-look=arcade] .rvcoach .rvevn,[data-look=arcade] .rvwrap .evh .evn{font-family:var(--f-num);font-weight:600}
 [data-look=arcade] .rvprice.rvprice{border:var(--line-w) solid var(--line);border-inline-start:6px solid var(--acc);border-bottom-width:4px;box-shadow:none}
@@ -103,7 +103,7 @@ html[data-look=arcade]{background:var(--bg)}
 [data-look=arcade] .group,[data-look=arcade] .tcard,[data-look=arcade] .tile{border:var(--line-w) solid var(--line);border-bottom-width:4px;background:var(--surface);transition:transform var(--dur-m) var(--ease)}
 [data-look=arcade] .group::before{display:none}
 [data-look=arcade] :is(.group,.tcard,.tile,a.item,button.item):active{transform:translateY(2px);transition-duration:60ms}
-[data-look=arcade] .group b{font-size:18px}
+[data-look=arcade] .group b{font-size:calc(18px*var(--desk-scale,1))}
 
 /* ---- icon tiles: one bold colour, a dark ink icon, a pressed edge inside ---- */
 [data-look=arcade] .ic{background:var(--c);color:var(--arcade-tile-ink);border-radius:12px;box-shadow:inset 0 -4px 0 var(--arcade-tile-edge)}
@@ -114,14 +114,14 @@ html[data-look=arcade]{background:var(--bg)}
 
 /* ---- the tab bar: the current tab is a box in the selection blue ---- */
 [data-look=arcade] .tabs{border-top:var(--line-w) solid var(--line);background:var(--bg);padding-inline:4px}
-[data-look=arcade] .tabs a{font-family:var(--f-head);font-weight:600;font-size:12px;letter-spacing:.02em;height:calc(var(--tabs-h) - 10px);margin:5px 2px;border-radius:14px;border:var(--line-w) solid transparent;gap:1px}
+[data-look=arcade] .tabs a{font-family:var(--f-head);font-weight:600;font-size:calc(12px*var(--desk-scale,1));letter-spacing:.02em;height:calc(var(--tabs-h) - 10px);margin:5px 2px;border-radius:14px;border:var(--line-w) solid transparent;gap:1px}
 [data-look=arcade] .tabs a .ico{stroke-width:2.3}
 [data-look=arcade] .tabs a[aria-current=page]{color:var(--arcade-sel);background:var(--arcade-sel-tint);border-color:var(--arcade-sel-line)}
 [data-look=arcade] .tabs a[aria-current=page] .ico{color:var(--arcade-sel);background:none;stroke-width:2.6}
 
 /* ---- the top bar of a training screen: an area-coloured chunky progress bar ---- */
 [data-look=arcade] .topbar .tt b{font-family:var(--f-head);font-weight:600}
-[data-look=arcade] .topbar .cnt{font-family:var(--f-num);font-weight:700;font-size:15px;color:var(--ink)}
+[data-look=arcade] .topbar .cnt{font-family:var(--f-num);font-weight:700;font-size:calc(15px*var(--desk-scale,1));color:var(--ink)}
 [data-look=arcade] .topbar .progress{height:6px;background:var(--tonal-2);box-shadow:none}
 [data-look=arcade] .topbar .progress i{background:var(--arcade-c,var(--acc));box-shadow:none}
 
@@ -136,12 +136,12 @@ html[data-look=arcade]{background:var(--bg)}
 [data-look=arcade] .wdlbar{height:12px;gap:4px}
 [data-look=arcade] .wdlbar i{border-radius:99px;box-shadow:inset 0 -4px 0 var(--arcade-tile-edge),inset 0 3px 0 var(--arcade-shine)}
 /* the level chip: the level on a yellow tile, the way to the next level as a chunky bar under the XP */
-[data-look=arcade] .lvchip{position:relative;gap:10px;padding:4px 14px 15px 4px;border:var(--line-w) solid var(--line);border-bottom-width:4px;border-radius:16px;font-family:var(--f-head);font-weight:600;font-size:15px}
+[data-look=arcade] .lvchip{position:relative;gap:10px;padding:4px 14px 15px 4px;border:var(--line-w) solid var(--line);border-bottom-width:4px;border-radius:16px;font-family:var(--f-head);font-weight:600;font-size:calc(15px*var(--desk-scale,1))}
 html.rtl[data-look=arcade] .lvchip{padding:4px 4px 15px 14px}
 [data-look=arcade] .lvchip > span:last-child{min-width:64px}
 [data-look=arcade] .lvchip small{font-family:var(--f-body);font-weight:500}
 [data-look=arcade] .ring{width:40px;height:40px;border-radius:12px;background:var(--acc);box-shadow:inset 0 -4px 0 var(--arcade-acc-edge),inset 0 3px 0 var(--arcade-shine)}
-[data-look=arcade] .ring b{width:auto;height:auto;background:none;color:var(--acc-ink);font-size:19px;margin-top:-3px}
+[data-look=arcade] .ring b{width:auto;height:auto;background:none;color:var(--acc-ink);font-size:calc(19px*var(--desk-scale,1));margin-top:-3px}
 [data-look=arcade] .ring::after{content:"";position:absolute;inset-inline:54px 14px;bottom:6px;height:8px;border-radius:99px;background:linear-gradient(90deg,var(--acc) calc(var(--p) * 1%),var(--tonal-2) 0);box-shadow:inset 0 -2px 0 var(--arcade-tile-edge)}
 html.rtl[data-look=arcade] .ring::after{background:linear-gradient(270deg,var(--acc) calc(var(--p) * 1%),var(--tonal-2) 0)}
 [data-look=arcade] .gear{border:var(--line-w) solid var(--line);border-bottom-width:4px;font-family:var(--f-head);font-weight:600}
@@ -150,7 +150,7 @@ html.rtl[data-look=arcade] .ring::after{background:linear-gradient(270deg,var(--
 [data-look=arcade] .hero.next{background:var(--surface);background-image:none;border-color:var(--arcade-c,var(--line));border-bottom-color:var(--arcade-c-edge,var(--line))}
 [data-look=arcade] .hero.urgent{box-shadow:0 0 0 3px var(--bg),0 0 0 6px var(--acc)}
 [data-look=arcade] .hero.next .eyebrow{align-items:center;font-family:var(--f-head);font-weight:600}
-[data-look=arcade] .hero.next .eyebrow span:first-child{font-size:13px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;padding:3px 10px;border-radius:9px;background:var(--arcade-c,var(--acc));color:var(--arcade-c-ink,var(--acc-ink));box-shadow:inset 0 -3px 0 var(--arcade-c-edge,var(--arcade-acc-edge))}
+[data-look=arcade] .hero.next .eyebrow span:first-child{font-size:calc(13px*var(--desk-scale,1));font-weight:700;letter-spacing:.08em;text-transform:uppercase;padding:3px 10px;border-radius:9px;background:var(--arcade-c,var(--acc));color:var(--arcade-c-ink,var(--acc-ink));box-shadow:inset 0 -3px 0 var(--arcade-c-edge,var(--arcade-acc-edge))}
 [data-look=arcade] .hero.next .nx h2{font-weight:700}
 [data-look=arcade] .hero.next .nxmin{font-family:var(--f-head);font-weight:600}
 [data-look=arcade] .list.plan{background:transparent;overflow:visible;display:flex;flex-direction:column;gap:8px;border-radius:0}
@@ -159,10 +159,10 @@ html.rtl[data-look=arcade] .ring::after{background:linear-gradient(270deg,var(--
 [data-look=arcade] .plan .brk{border-top:0;padding:0 14px}
 [data-look=arcade] .plan .check{border-radius:9px;border-color:var(--arcade-c,var(--line-2));border-width:var(--line-w)}
 [data-look=arcade] .plan .done .check{background:var(--arcade-c,var(--brand));border-color:var(--arcade-c,var(--brand));color:var(--arcade-c-ink,var(--brand-ink));box-shadow:inset 0 -3px 0 var(--arcade-c-edge,var(--arcade-brand-edge))}
-[data-look=arcade] .plan .item .tag{font-size:13px;padding:5px 10px;border-radius:99px;background:var(--tonal);color:var(--soft)}
+[data-look=arcade] .plan .item .tag{font-size:calc(13px*var(--desk-scale,1));padding:5px 10px;border-radius:99px;background:var(--tonal);color:var(--soft)}
 [data-look=arcade] .plan .item.now .tag{background:var(--arcade-c,var(--acc));color:var(--arcade-c-ink,var(--acc-ink));box-shadow:inset 0 -3px 0 var(--arcade-c-edge,var(--arcade-acc-edge))}
 [data-look=arcade] .plan .pb .urg{display:inline-block;padding:2px 9px;margin:2px 0;border-radius:9px;background:var(--a-mine);color:var(--a-mine-ink);box-shadow:inset 0 -3px 0 var(--a-mine-edge)}
-[data-look=arcade] .musttag{font-family:var(--f-head);font-weight:700;font-size:12px;letter-spacing:.04em;padding:2px 8px;border-radius:8px;background:var(--acc);color:var(--acc-ink);box-shadow:inset 0 -2px 0 var(--arcade-acc-edge)}
+[data-look=arcade] .musttag{font-family:var(--f-head);font-weight:700;font-size:calc(12px*var(--desk-scale,1));letter-spacing:.04em;padding:2px 8px;border-radius:8px;background:var(--acc);color:var(--acc-ink);box-shadow:inset 0 -2px 0 var(--arcade-acc-edge)}
 [data-look=arcade] .tag.acc{padding:3px 10px;border-radius:99px;background:var(--acc);color:var(--acc-ink);box-shadow:inset 0 -3px 0 var(--arcade-acc-edge)}
 [data-look=arcade] .res{border-radius:10px;font-family:var(--f-num)}
 [data-look=arcade] .res.win{background:var(--ok);color:var(--ok-ink)}
@@ -210,13 +210,13 @@ html.rtl[data-look=arcade] .ring::after{background:linear-gradient(270deg,var(--
 /* ---- the weekly roast: bright cards with dots, a sticker for the kicker, chunky numbers; the cover in the games orange with a dark ink ---- */
 [data-look=arcade] .roast{background-image:radial-gradient(circle at 88% 14%,var(--arcade-shine2) 0 90px,transparent 91px),radial-gradient(circle at 6% 82%,var(--arcade-shine2) 0 120px,transparent 121px),radial-gradient(var(--arcade-dot) 2px,transparent 2.5px);background-size:auto,auto,18px 18px}
 [data-look=arcade] .roast.rc-cover{--rbg:var(--a-mine);--on-fill:var(--a-mine-ink)}
-[data-look=arcade] .rkick{align-self:flex-start;padding:8px 13px;border-radius:12px;background:var(--arcade-sticker);color:var(--arcade-sticker-ink);opacity:1;font-family:var(--f-head);font-size:14px;transform:rotate(-3deg);box-shadow:0 4px 0 var(--arcade-drop)}
+[data-look=arcade] .rkick{align-self:flex-start;padding:8px 13px;border-radius:12px;background:var(--arcade-sticker);color:var(--arcade-sticker-ink);opacity:1;font-family:var(--f-head);font-size:calc(14px*var(--desk-scale,1));transform:rotate(-3deg);box-shadow:0 4px 0 var(--arcade-drop)}
 [data-look=arcade] .rnum,[data-look=arcade] .rtext,[data-look=arcade] .rstat b{font-family:var(--f-num);font-weight:700;text-shadow:0 5px 0 var(--arcade-drop)}
 [data-look=arcade] .rc-cover :is(.rnum,.rtext,.rstat b){text-shadow:0 5px 0 var(--a-mine-edge)}
 [data-look=arcade] .rline,[data-look=arcade] .rname,[data-look=arcade] .runit,[data-look=arcade] .rmin{font-family:var(--f-head);font-weight:600}
 [data-look=arcade] .rhint{opacity:.85}
 [data-look=arcade] .rbars i{height:6px}
-[data-look=arcade] .rx{background:var(--arcade-shine2);border:var(--line-w) solid var(--arcade-shine);font-family:var(--f-head);font-size:28px}
+[data-look=arcade] .rx{background:var(--arcade-shine2);border:var(--line-w) solid var(--arcade-shine);font-family:var(--f-head);font-size:calc(28px*var(--desk-scale,1))}
 [data-look=arcade] .rboard{border-radius:14px;box-shadow:0 6px 0 var(--arcade-drop)}
 [data-look=arcade] .rfix{--arcade-be:var(--arcade-drop);font-family:var(--f-head);font-weight:700}
 
@@ -224,8 +224,8 @@ html.rtl[data-look=arcade] .ring::after{background:linear-gradient(270deg,var(--
 @media (min-width:1000px){
   [data-look=arcade] body:not(.session):not(.setup) .tabs{border-right:var(--line-w) solid var(--line);background:var(--bg);padding:20px 14px}
   html.rtl[data-look=arcade] body:not(.session):not(.setup) .tabs{border-right:0;border-left:var(--line-w) solid var(--line)}
-  [data-look=arcade] body:not(.session):not(.setup) .tabs::before{font-family:var(--f-head);font-weight:700;font-size:22px}
-  [data-look=arcade] body:not(.session):not(.setup) .tabs a{height:50px;margin:0;font-size:16px;border-radius:14px}
+  [data-look=arcade] body:not(.session):not(.setup) .tabs::before{font-family:var(--f-head);font-weight:700;font-size:calc(22px*var(--desk-scale,1))}
+  [data-look=arcade] body:not(.session):not(.setup) .tabs a{height:50px;margin:0;font-size:calc(16px*var(--desk-scale,1));border-radius:14px}
   [data-look=arcade] body:not(.session):not(.setup) .tabs a[aria-current=page]{background:var(--arcade-sel-tint);color:var(--arcade-sel);border-color:var(--arcade-sel-line);border-bottom-width:4px}
   [data-look=arcade] body:not(.session):not(.setup) .tabs a:hover:not([aria-current=page]){background:var(--tonal)}
   [data-look=arcade] :is(a.item,button.item,.group,.tcard):hover{filter:none;border-color:var(--line-2)}

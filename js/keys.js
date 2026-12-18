@@ -1,4 +1,5 @@
-// Keys on a computer (UX review 2026-12-17, finding 3): Enter presses the screen's primary button, H the hint, Esc the top bar's back or close,
+// Keys on a computer (UX review 2026-12-17, finding 3): Enter presses the screen's primary button, H the hint, Esc a [data-esc] button (a state of the screen,
+// such as a shown line) or else the top bar's back or close,
 // A the top bar's "Analyze from here" (where the screen shows it; it works while the board waits for his move too), F its Flip board.
 // Never while he types in a field, never a key held down; Enter never while the board waits for his move (no key answers for him).
 // A dialog (the roast, the look picker) keeps its own keys; the "Leave?" bar takes only Esc (Stay). Each key shows in its button's title.
@@ -39,7 +40,8 @@ export function primaryButton(root) {
 export const hintButton = root => [...root.querySelectorAll(HINT)].find(usable) || null;
 export function backButton() {
   const lb = document.getElementById('leavebar'); if (lb) return lb.querySelector('#lstay');
-  for (const q of ['.topbar .x', '.pagehead a.back']) { const b = [...document.querySelectorAll(q)].find(shown); if (b) return b; }
+  // a button marked data-esc leaves a state of the screen first (the review's "Back to the game" from a shown line), then the top bar's back
+  for (const q of ['[data-esc]', '.topbar .x', '.pagehead a.back']) { const b = [...document.querySelectorAll(q)].find(q === '[data-esc]' ? usable : shown); if (b) return b; }
   return null;
 }
 export const analyzeButton = () => [...document.querySelectorAll('.topbar .ana')].find(usable) || null;
@@ -72,6 +74,7 @@ export function installKeys({ root, boardWaits = () => false }) {
     if (dialog()) return;
     for (const k of ['enter', 'hint', 'back']) {
       const b = target(k); if (!b || (b.hasAttribute('title') && !b.dataset.keyhint)) continue;
+      if (b.dataset.keyhint) { b.title += ', ' + TITLE[k]; b.setAttribute('aria-keyshortcuts', b.getAttribute('aria-keyshortcuts') + ' ' + ARIA[k]); continue; } // one button, two keys (Enter, Esc)
       b.title = TITLE[k]; b.setAttribute('aria-keyshortcuts', ARIA[k]); b.dataset.keyhint = k;
     }
   };
