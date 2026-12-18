@@ -113,12 +113,33 @@ export async function desktop({ url, browser }) {
         const g1 = await page.evaluate(() => ({ list: !!document.querySelector('main#view > .dsk-list'), sum: !!document.querySelector('main#view > #rv-summary'), cur: document.querySelector('.dsk-list a.dsk-cur')?.getAttribute('href') || '', tabs: getComputedStyle(document.querySelector('.tabs')).display !== 'none', x: (() => { const a = document.querySelector('.dsk-list')?.getBoundingClientRect(), b = document.querySelector('#rv-summary')?.getBoundingClientRect(); return a && b ? [Math.round(a.left), Math.round(b.left)] : null; })() }));
         check(dev, 'Games: the list on the left, the open game\'s summary beside it, its row marked, the sidebar shown', g1.list && g1.sum && /^#game-/.test(g1.cur) && g1.tabs && g1.x && g1.x[0] < g1.x[1], JSON.stringify(g1));
         await screen(page, dev, 'Games (list and summary)'); if (big) await shot(page, 'desktop-games-3440');
+        // the game Games opens by itself is a preview: 5 s later it is still not reviewed (no summary seen, nothing marked); Start review makes it his review
+        if (big) {
+          await sleep(page, 5000);
+          const rv = () => page.evaluate(() => { const rid = document.querySelector('.dsk-list a.dsk-cur')?.getAttribute('href').replace('#game-', ''), S = window.__ct.S, g = S.byRid[rid], r = g && S.reviews[g.id];
+            return { rid, loss: !!g && S.cls[g.id].score === 0, imported: !!g && S.imported.has(g.id), done: !!(r && r.done), sum: !!(r && r.sum), seen: (r && r.seen || []).length }; });
+          const p0 = await rv();
+          check(dev, 'Games: the loss it opens by itself is a preview, still not reviewed after 5 s', p0.loss && p0.imported && !p0.done && !p0.sum && !p0.seen, JSON.stringify(p0));
+          await page.click('#rv-start'); await sleep(page, 1500); await page.click('#rv-sum'); await sleep(page, 1500);
+          const p1 = await rv();
+          check(dev, 'Games: Start review makes the preview his review (the summary counts as seen)', p1.rid === p0.rid && p1.sum, JSON.stringify(p1));
+        }
         await page.evaluate(() => { const a = document.querySelector('.dsk-list'); a.scrollTop = 600; });
         const href = await page.evaluate(() => { const rows = [...document.querySelectorAll('.dsk-list a.item[href^="#game-"]')].filter(a => !a.classList.contains('dsk-cur')); const a = rows.find(r => r.getBoundingClientRect().top > 200 && r.getBoundingClientRect().bottom < innerHeight - 50) || rows[3]; return a.getAttribute('href'); });
         const st0 = await page.evaluate(() => document.querySelector('.dsk-list').scrollTop);
         await page.click(`.dsk-list a[href="${href}"]`); await sleep(page, 3500);
         const g2 = await page.evaluate(() => ({ hash: location.hash, cur: document.querySelector('.dsk-list a.dsk-cur')?.getAttribute('href'), st: document.querySelector('.dsk-list')?.scrollTop, sum: !!document.querySelector('main#view > #rv-summary'), x: !!document.querySelector('main#view > .topbar .x:not([hidden])') && getComputedStyle(document.querySelector('main#view > .topbar .x')).visibility }));
         check(dev, 'Games: a row opens its summary beside the same list, which keeps its place', g2.hash === href && g2.cur === href && g2.sum && Math.abs(g2.st - st0) < 2, JSON.stringify({ ...g2, st0, href }));
+        // background work (a game analysed): the list draws again in place, its scroll and marked row kept, the summary beside it untouched
+        const chg = await page.evaluate(() => {
+          const S = window.__ct.S, row = [...document.querySelectorAll('.dsk-list a.item[href^="#game-"]')].find(a => !a.classList.contains('dsk-cur') && /Review/.test(a.textContent));
+          if (!row) return null; const g = S.byRid[row.getAttribute('href').replace('#game-', '')];
+          S.reviews[g.id] = { id: g.id, flags: {}, done: true }; document.querySelector('#rv-summary').dataset.keep = '1';
+          window.__ct.routeIdle(); return row.getAttribute('href');
+        });
+        await sleep(page, 600);
+        const g3 = await page.evaluate(h => { const row = document.querySelector(`.dsk-list a[href="${h}"]`); return { row: row ? row.textContent.replace(/\s+/g, ' ').trim().slice(0, 80) : '', st: document.querySelector('.dsk-list')?.scrollTop, cur: document.querySelector('.dsk-list a.dsk-cur')?.getAttribute('href'), keep: document.querySelector('main#view > #rv-summary')?.dataset.keep || '', hash: location.hash }; }, chg);
+        check(dev, 'Games: background work redraws the list beside the summary in place (the row now reviewed; scroll, marked row and the summary kept)', !!chg && /reviewed/.test(g3.row) && Math.abs(g3.st - g2.st) < 2 && g3.cur === href && g3.keep === '1' && g3.hash === href, JSON.stringify({ chg, ...g3, st2: g2.st }));
         // the step-through is a board screen with no list; Back to the summary brings the list back
         await page.click(await page.$('#rv-mine') ? '#rv-mine' : '#rv-start'); await sleep(page, 2000);
         const L3 = await screen(page, dev, 'the review step', { needBoard: true });

@@ -500,7 +500,7 @@ function quickKick() {
       }
     } finally {
       QK.running = null;
-      if (changed && ['today', 'games', 'me', 'progress'].includes(location.hash.slice(1) || 'today')) routeIdle();
+      if (changed && listPage(['today', 'games', 'me', 'progress'])) routeIdle();
     }
   })();
 }
@@ -530,7 +530,7 @@ function relabelLater(list) {
   bgAll(list, g => { const l = S.labels[g.id]; return S.byId[g.id] === g && !!l && l.lazy ? { lab: true } : null; }, g => {
     const l = S.labels[g.id]; if (S.byId[g.id] !== g || !l || !l.lazy) return;
     setLabels(g); store.put('games', g.id, gameDoc(g)).catch(() => {});
-  }, () => { if (list.length && ['today', 'games', 'me', 'progress'].includes(location.hash.slice(1) || 'today')) routeIdle(); quickKick(); });
+  }, () => { if (list.length && listPage(['today', 'games', 'me', 'progress'])) routeIdle(); quickKick(); });
 }
 // ---- the background classifications and labels, in slices (docs/notes/2026-12-18-perf.md) ----
 // One queue, one game at a time, after the page is idle: the game is copied (its moves, lines and threat searches as they are now), classified
@@ -605,7 +605,7 @@ function repairKick() {
     } catch (e) { RP.err = e.message || String(e); } // the engine failed: the games left keep no anav and are tried at the next start
     finally {
       RP.running = null;
-      if (changed && ['today', 'games', 'me', 'progress'].includes(location.hash.slice(1) || 'today')) routeIdle();
+      if (changed && listPage(['today', 'games', 'me', 'progress'])) routeIdle();
     }
   })();
 }
@@ -619,7 +619,7 @@ function clsLater(list) {
   if (!list.length) return;
   for (const g of list) S.clsStale.add(g.id);
   bgAll(list, g => (S.byId[g.id] === g ? { cls: true } : null), (g, r) => { if (S.byId[g.id] !== g) { S.clsStale.delete(g.id); return; } if (r.ok) S.clsStale.delete(g.id); store.put('games', g.id, gameDoc(g)).catch(() => {}); },
-    () => { S.thrVer = (S.thrVer || 0) + 1; if (['today', 'games', 'me', 'progress'].includes(location.hash.slice(1) || 'today')) routeIdle(); });
+    () => { S.thrVer = (S.thrVer || 0) + 1; if (listPage(['today', 'games', 'me', 'progress'])) routeIdle(); });
 }
 // The one blunder number (Blunder plus Miss with a loss of 20 or more) for the games list, the week, the streak, the XP and the import message.
 const nBl = g => SX.blundersOf(g, S.labels);
@@ -781,7 +781,7 @@ function fpKick() {
 }
 // a game newly left out: the list screens show it at once, and the notice is given once
 function fpFound() {
-  if (['today', 'games'].includes(location.hash.slice(1) || 'today')) routeIdle();
+  if (listPage(['today', 'games'])) routeIdle();
   fpNotice();
 }
 // The one-time notice: a toast on a main page (never in a drill), once per game (S.meta.fpSeen: game id -> when he was told). No sound.
@@ -947,7 +947,12 @@ function route(nav) {
 }
 // Background work (the analysis of a new game, the relabelling) draws the list screens again: never while a drill or a game is open on the
 // same address (a drill started from Today keeps #today), as route() would wipe it
-function routeIdle() { if (!routed || inSession || S.guard || view.querySelector('.topbar')) return; route(); } // (not before the start draws the first screen: it has the data then)
+function routeIdle() {
+  if (!routed || inSession || S.guard) return; // (not before the start draws the first screen: it has the data then)
+  if (SPLIT && SPLIT.hash === curHash()) return deskRefreshList(); // a computer's list beside its detail: the list alone, in place
+  if (view.querySelector('.topbar')) return;
+  route();
+}
 
 /* ---- desktop mode (docs/specs/2026-12-19-desktop.md): Games and Me as a list with a detail pane beside it ---- */
 const DESKQ = window.matchMedia ? matchMedia(DK.DESK_QUERY) : { matches: false };
@@ -956,6 +961,8 @@ const DESKQ = window.matchMedia ? matchMedia(DK.DESK_QUERY) : { matches: false }
 // (deskAttach, from the page's observer); a board screen, a drill or another address leaves it out.
 let SPLIT = null;
 const curHash = () => location.hash.replace('#', '') || 'today';
+// background work redraws these pages (routeIdle): the page on screen, or (a computer) the list beside a detail (#game-…, #week, #me-…)
+const listPage = pages => pages.includes(curHash()) || (!!SPLIT && SPLIT.hash === curHash() && pages.includes(SPLIT.list));
 function deskSplit(h, views) {
   const sp = DESKQ.matches ? DK.splitOf(h) : null, was = SPLIT;
   SPLIT = null;
@@ -970,9 +977,10 @@ function deskSplit(h, views) {
   const href = '#' + det.join('-');
   for (const a of aside.querySelectorAll('a[href]')) if (a.getAttribute('href') === href) { a.setAttribute('aria-current', 'true'); a.classList.add('dsk-cur'); }
   // st: where the list is scrolled (an element taken off the page and put back starts at its top: the detail draws itself again)
-  const S0 = SPLIT = { list: sp.list, hash: h, top: !sp.detail, aside, st: 0 };
+  const S0 = SPLIT = { list: sp.list, hash: h, top: !sp.detail, aside, st: 0, render: views[sp.list], stale: false };
   aside.addEventListener('scroll', () => { if (aside.isConnected) S0.st = aside.scrollTop; }, { passive: true });
-  views[det[0]](...det.slice(1));
+  // the game Games opens by itself is a preview (no review starts); a game he picked is his review, as on a phone
+  views[det[0]](...det.slice(1), ...(det[0] === 'game' && !sp.detail ? [undefined, { preview: true }] : []));
   deskAttach();
   // the list keeps its place when a row of it opens the next detail; the game Games opens with brings its row into view (Me starts at its top)
   if (was && was.list === sp.list) aside.scrollTop = S0.st = was.st;
@@ -985,8 +993,24 @@ function deskAttach() {
   document.body.classList.toggle('dsk-split', on);
   document.body.classList.toggle('dsk-top', on && SPLIT.top);
   document.body.classList.toggle('session', !on && !!view.querySelector('.topbar'));
-  if (on && SPLIT.aside.parentNode !== view) { view.prepend(SPLIT.aside); SPLIT.aside.scrollTop = SPLIT.st; } // (after the classes: it scrolls only in the split's layout)
+  if (on && SPLIT.aside.parentNode !== view) {
+    view.prepend(SPLIT.aside); SPLIT.aside.scrollTop = SPLIT.st; // (after the classes: it scrolls only in the split's layout)
+    if (SPLIT.stale) { SPLIT.stale = false; setTimeout(deskRefreshList, 0); } // background work finished while a board screen had the page
+  }
   if (!on && SPLIT && SPLIT.aside.parentNode === view) SPLIT.aside.remove();
+}
+// Background work (a game analysed, the labels redone) draws the list again beside the detail, which stays as it is (its nodes, its state):
+// the list page is drawn into the page for a moment and moved into the same aside, its scroll and its marked row kept.
+function deskRefreshList() {
+  const sp = SPLIT; if (!sp) return;
+  if (sp.aside.parentNode !== view) { sp.stale = true; return; } // a board screen has the page: when the list comes back
+  const st = sp.aside.scrollTop, y = window.scrollY, cur = sp.aside.querySelector('.dsk-cur');
+  const href = cur && cur.getAttribute('href'), keep = [...view.childNodes].filter(n => n !== sp.aside);
+  sp.render();
+  sp.aside.replaceChildren(...view.childNodes);
+  view.replaceChildren(sp.aside, ...keep);
+  if (href) for (const a of sp.aside.querySelectorAll('a[href]')) if (a.getAttribute('href') === href) { a.setAttribute('aria-current', 'true'); a.classList.add('dsk-cur'); }
+  sp.aside.scrollTop = sp.st = st; if (window.scrollY !== y) window.scrollTo(0, y);
 }
 // the window crosses 1600 px (or the height 760): a list page draws again in its own layout
 if (DESKQ.addEventListener) DESKQ.addEventListener('change', () => { if (routed && !inSession && !ANA && DK.splitOf(curHash()) && !view.querySelector(':scope > .boardwrap')) route(); });
@@ -1434,13 +1458,16 @@ function rvGraphHook(el, N, { down: onDown, move: onMove, up: onUp, cancel: onCa
   el.addEventListener('pointerup', e => { if (!isDown) return; isDown = false; onUp(at(e)); });
   el.addEventListener('pointercancel', () => { isDown = false; onCancel(); });
 }
-function vGame(rid, plyArg) {
+// preview: the summary the Games page opens by itself beside its list on a computer (desktop mode): no review timer, nothing seen or reviewed,
+// until he starts the step-through (Start review, Fix my mistakes, a key moment, the graph: renderStep)
+function vGame(rid, plyArg, { preview = false } = {}) {
   const g = S.byRid[rid]; if (!g) return go('games');
   const id = g.id; S.lastGame = rid;
   const sid = SID, fens = fensOf(g), N = g.san.length, me = g.color;
   let c = S.cls[id];
   const rev = S.reviews[id] || { id, flags: {}, done: false };
-  const track = S.imported.has(id); // only the games he imported count as reviewed (and give XP)
+  let track = S.imported.has(id) && !preview; // only the games he imported count as reviewed (and give XP)
+  const engage = () => { if (!preview) return; preview = false; track = S.imported.has(id); if (track && !rev.done) paceStart('review', 1); };
   if (track && !rev.done) paceStart('review', 1);
   if (rvRO) { rvRO.disconnect(); rvRO = null; }
   let seenT = null, dragging = false;
@@ -1682,6 +1709,7 @@ function vGame(rid, plyArg) {
     decorate();
   }
   async function renderStep(at) {
+    engage(); // (a preview becomes his review here)
     mode = 'step'; lineOn = false; retry = null; moreOpen = false; cur = clampI(at);
     if (rvRO) { rvRO.disconnect(); rvRO = null; }
     if (board) { board.destroy(); board = null; }
@@ -8605,7 +8633,7 @@ function pumpQueue() {
       Y.running = null; Y.cur = null; Y.line = null;
       if (any) { caroCheckGames(); surpriseScan(); quickKick(); fpKick(); } // (fpKick: the new games' opponents)
       refreshPill();
-      if (any && ['today', 'games'].includes(location.hash.slice(1) || 'today')) routeIdle(); // the list and Today show the new game
+      if (any && listPage(['today', 'games'])) routeIdle(); // the list and Today show the new game
     }
   })();
 }
