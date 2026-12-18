@@ -7103,7 +7103,8 @@ function anaBoard(root, { start, startLast = null, color = 'w', back = 'train', 
     $('#pcopy').onclick = async () => { try { await navigator.clipboard.writeText(line[cur].fen); $('#pmsg').textContent = 'Copied.'; } catch (e) { $('#pmsg').textContent = line[cur].fen; } };
     $('#pset').onclick = () => { const f = $('#pfen').value.trim(); try { new Chess(f); reset(f); } catch (e) { $('#pmsg').className = 'msg bad'; $('#pmsg').textContent = 'That isn\'t a valid position.'; } };
   };
-  engine.start().then(() => { if (alive()) return show(); }).catch(e => { if (alive()) $('#lines').innerHTML = `<p class="msg bad">The engine could not start: ${esc(e.message)}</p>`; });
+  // (only a failed start says the engine could not start: an error of the board's own drawing is not the engine's)
+  engine.start().then(() => { if (alive()) return show(); }, e => { if (alive()) $('#lines').innerHTML = `<p class="msg bad">The engine could not start: ${esc(e.message)}</p>`; });
   return () => { if (owner) engine.cancelOwner(owner); if (ro) ro.disconnect(); if (bd) bd.destroy(); };
 }
 // moves (UCI from fen) and ply: the board opens with that game in its move list, at that ply (sparring's Analyse: the game from move 1, so the opening panel names it)
