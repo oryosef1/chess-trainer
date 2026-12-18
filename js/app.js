@@ -42,6 +42,7 @@ window.__appStarted = true;
 import { migratePrefs, needsPicker, LOOKS, LOOK_IDS, fontHref, bootBg, logLook, resolveSet, classicBoard, LOOK_SET, SKINS, skinOf, skinFontHref } from './looks.js';
 import { initI18n, setLang, getLang, setNames, trNow } from './i18n.js';
 import * as motion from './motion.js';
+import * as PICS from './pics.js';
 import { rankOf, rankAt, nextRankLevel, RANK_IDS, rankImg } from './rank.js';
 import { CUES, SOUND_CHOICES, packFor, cueFile } from './sounds.js';
 // Hebrew reads right to left: the page direction follows the language (the rtl class in index.html styles the screens)
@@ -173,7 +174,7 @@ function applyPrefs() {
   const b = document.body, h = document.documentElement;
   for (const c of [...b.classList]) if (/^(bt|tx)-/.test(c)) b.classList.remove(c);
   b.classList.add('bt-' + classicBoard(PREF.board), 'tx-' + PREF.text); // bt-*: the Classic set's board colours
-  b.dataset.set = PREF.set; b.dataset.coords = PREF.coords ? 'on' : 'off';
+  b.dataset.set = PREF.set; b.dataset.coords = PREF.coords ? 'on' : 'off'; b.dataset.coach = PREF.coach === false ? 'off' : 'on'; // Settings -> Show the coach (css/pics.css)
   const sk = skinOf(PREF), mode = modeNow(); // a set skin colours the whole app over the look and decides the mode
   h.dataset.look = PREF.look; if (sk) h.dataset.skin = sk; else delete h.dataset.skin;
   if (mode === 'auto') delete h.dataset.theme; else h.dataset.theme = mode;
@@ -712,7 +713,7 @@ function showRankUp(rk) {
   const onKey = e => { if (e.key === 'Escape') close(); };
   const close = () => { el.remove(); document.removeEventListener('keydown', onKey); };
   document.addEventListener('keydown', onKey); el.addEventListener('click', close);
-  sfx.good(); $('#ru-x').focus();
+  sfx.good(); $('#ru-x').focus(); motion.confetti();
 }
 function xpCard() {
   const X = xp(), lv = xpLevel(X.total), a = xpFor(lv), b = xpFor(lv + 1);
@@ -996,12 +997,17 @@ const anaBtn = () => `<button type="button" class="ana" hidden aria-label="${ana
 // Flip: two arrows turning; shown while the screen has a board on it (barPaint). A computer shows its key, F.
 const flipLabel = () => (getLang() === 'he' ? 'הפוך לוח' : 'Flip board');
 const flipBtn = () => `<button type="button" class="flip" hidden aria-label="${flipLabel()}" title="${flipLabel()}"${window.matchMedia && matchMedia('(pointer: fine)').matches ? ' aria-keyshortcuts="F"' : ''}><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4v13"/><path d="M4 14l3 3 3-3"/><path d="M17 20V7"/><path d="M14 10l3-3 3 3"/></svg></button>`;
-// end of a session: what happened, then the next actions in the bottom bar
-const resultScreen = (title, close, headline, body, actions) => {
+// end of a session: what happened, then the next actions in the bottom bar. The coach's face follows the score in the headline (js/pics.js);
+// confetti for a drill session with 80% or more right, or when o.cheer (a lesson finished). o.face: a face of its own.
+const resultScreen = (title, close, headline, body, actions, o = {}) => {
   paceStop();
-  view.innerHTML = `${topbar(title, { close })}<section class="hero" style="margin-top:12px"><h2>${headline}</h2>${body}</section><div class="actions">${actions}${S.fromPlan ? '<button type="button" id="plannext">Next in plan</button>' : ''}</div>`;
+  const sc = PICS.scoreOf(headline), face = o.face || PICS.endFace(sc, headline);
+  view.innerHTML = `${topbar(title, { close })}<section class="hero" style="margin-top:12px">${PICS.img('mascot', face, { size: 84, lang: getLang(), cls: 'coachfig endfig' })}<h2>${headline}</h2>${body}</section><div class="actions">${actions}${S.fromPlan ? '<button type="button" id="plannext">Next in plan</button>' : ''}</div>`;
   if ($('#plannext')) $('#plannext').onclick = () => { S.autoNext = true; go('today'); };
+  if (o.cheer || PICS.cheers(sc)) motion.confetti();
 };
+// an empty state's coach (a hero with nothing to do yet)
+const emptyFig = () => PICS.img('mascot', 'neutral', { size: 84, lang: getLang(), cls: 'coachfig endfig' });
 // the page a drill was started from (drills don't change the address)
 const here = () => location.hash.slice(1) || 'today';
 const pageHead = (title, right = '') => `<div class="pagehead"><h1>${esc(title)}</h1>${right}</div>`;
@@ -1222,7 +1228,7 @@ function vToday() {
     <div class="nx">${ic(GI[next.g], GC[next.g], 'big')}<div><h2>${esc(next.short)}${next.must ? ' <span class="musttag">Must</span>' : ''}</h2><p>${next.sHtml || esc(next.why || next.s)}</p>${next.blk ? `<p class="soft nxmin">${minTxt(next.minutes)}</p>` : ''}</div></div>
     ${next.href ? `<a href="${next.href}" tabindex="-1"><button type="button">Start</button></a>` : `<button type="button" data-blk="${next.blk}">Start</button>`}</section>`
     : open.length ? `<section class="hero next"><div class="eyebrow"><span>Training done</span></div><h2>Rated games: wait a little</h2><p>${esc(open[0].s)}</p></section>`
-    : `<section class="hero next"><div class="eyebrow"><span>All ${steps.length} done</span></div><h2>Today's plan is complete</h2><p>Anything more is a bonus. Pick something in Train.</p></section>`}
+    : `<section class="hero next" id="plandone"><div class="eyebrow"><span>All ${steps.length} done</span></div><h2>Today's plan is complete</h2><p>Anything more is a bonus. Pick something in Train.</p></section>`}
   </div><div>
   <section class="card plancard"><h2>Training today</h2>${hoursHtml}
   ${open.length ? `<div class="list plan">${planHtml}</div>` : ''}
@@ -1232,6 +1238,7 @@ function vToday() {
   ${must.length ? `<a class="item wkline" href="#me">${ic('fire', 'var(--acc)')}<span><b>This week's weak spots</b><br><small class="wks">${must.map(x => `<span>${esc(x.title)}</span>`).join('')}</small></span></a>` : ''}
   </div></div>`;
   if ($('#bkin3')) { backupPicker($('#bkin3')); $('#nomove').onclick = () => { S.meta.noMove = true; saveMeta(); vToday(); }; }
+  motion.flame($('#plandone'), 'flame:' + localDate()); // the day's plan is done (lit once a day; steady on a redraw)
   prepTodayWire();
   for (const b of view.querySelectorAll('#hrs button')) b.onclick = () => { S.meta.dayHours = Number(b.dataset.v); saveMeta(); vToday(); };
   const play = () => {
@@ -1389,6 +1396,15 @@ let rvKeyH = null; // the Home/End listener of the open review (one at a time)
 const RV_RETRY = ['inaccuracy', 'mistake', 'miss', 'blunder'], RV_ARROW = ['good', 'inaccuracy', 'mistake', 'miss', 'blunder'];
 /* ---- the eval graph of the game review, shared with the analysis board: White's winning chances at positions 0..N ---- */
 // dots: [{ pos, label }] put on the graph (a position index and its label colour)
+// The coach (js/pics.js) beside the words of a coach box: one <img> per box holder, kept across the box's redraws with only its picture swapped,
+// so a step never blinks. holder: the box (.rvcoach) or the element the box is drawn into. face: PICS.FACES.
+function coachFig(holder, face) {
+  const box = holder && (holder.matches('.rvcoach') ? holder : holder.querySelector('.rvcoach')); if (!box) return;
+  let f = holder._fig;
+  if (!f || f.dataset.lang !== getLang()) { const t = document.createElement('template'); t.innerHTML = PICS.img('mascot', face, { size: 52, lang: getLang(), cls: 'coachfig' }); f = holder._fig = t.content.firstElementChild; f.dataset.lang = getLang(); }
+  else if (f.dataset.pic !== 'mascot:' + face) { f.src = PICS.src('mascot', face); f.alt = PICS.altOf('mascot', face, getLang()); f.dataset.pic = 'mascot:' + face; }
+  if (box.firstChild !== f) box.prepend(f);
+}
 const lbIconH = (l, cls = '', ply = '-') => `<i class="lb ${cls}" data-k="${ply}:${l}" data-label="${l}" style="--c:var(--lb-${l})" aria-hidden="true">${LABEL_SYM[l]}</i>`;
 function rvGraphHtml(WP, N, cur, dots = []) {
   const W = 400, H = 90, pts = WP.map((w, i) => `${(i / Math.max(1, N) * W).toFixed(1)},${(H * (1 - w / 100)).toFixed(1)}`);
@@ -1531,6 +1547,7 @@ function vGame(rid, plyArg) {
     const w = Math.max(14, b.s * 0.42);
     layer.innerHTML = [a, b].map(q => `<i class="rvhl" style="left:${q.x}px;top:${q.y}px;width:${q.s}px;height:${q.s}px;--c:${col}"></i>`).join('')
       + `<i class="rvbadge" data-label="${L.label}" style="left:${b.x + b.s - w - 1}px;top:${b.y + 1}px;width:${w}px;height:${w}px;font-size:${Math.round(w * 0.48)}px;--c:${col}">${LABEL_SYM[L.label]}</i>`;
+    motion.badge(layer.querySelector('.rvbadge'), L.label, `rv:${id}:${cur - 1}`);
   }
   // what the coach says about the move at ply p, with a small note while a deeper search re-checks that moment (the text is shown at
   // once, from the quick search, and redrawn if the deeper search changes it): never an empty coach box that waits
@@ -1592,10 +1609,11 @@ function vGame(rid, plyArg) {
   function renderCoach() {
     const el = $('#rv-coach'); if (!el) return;
     if (retry) return renderRetry(el);
-    if (cur === 0) { el.className = 'helpbox rvcoach'; el.innerHTML = `<p>${esc(RT.stepIntro)}</p>`; return; }
+    if (cur === 0) { el.className = 'helpbox rvcoach'; el.innerHTML = `<p>${esc(RT.stepIntro)}</p>`; coachFig(el, 'neutral'); return; }
     const p = cur - 1, L = LB[p], d = coachData(p), e = evOf();
     el.className = `helpbox rvcoach ${d.warn ? 'warn' : ''}`;
     el.innerHTML = `<div class="rvhead">${L.label ? lbIcon(L.label, '', p) : ''}<b>${esc(d.head)}</b><span class="evn rvevn">${esc(e ? e.text : '')}</span></div>${d.lines.map(rvLine).join('')}${d.more.length ? (moreOpen ? d.more.map(rvLine).join('') : `<p><button type="button" class="alt" id="rv-more">${esc(RT.more)}</button></p>`) : ''}${d.swap ? `<p><button type="button" class="alt" id="swapprac">${esc(ST.practise)}</button></p>` : ''}${d.pun ? `<p><button type="button" class="alt" id="punprac">${esc(CT.practise)}</button></p>` : ''}${d.bc && d.bc.length ? `<p class="bcfinds">${d.bc.map(t => `<span>${esc(t)}</span>`).join(' ')}</p>` : ''}${d.prep ? `<p class="thrprep">${esc(d.prep)}</p>` : ''}${d.thr ? `<p class="thrfinds">${esc(TT.revFinds)}</p><p><button type="button" class="alt" id="thrprac">${esc(TT.practise)}</button></p>` : ''}`;
+    coachFig(el, PICS.faceOf(L.label, L.color === me)); // the face follows the moment, from his side (his opponent's blunder is his chance)
     if ($('#rv-more')) $('#rv-more').onclick = () => { moreOpen = true; renderCoach(); };
     if ($('#thrprac')) $('#thrprac').onclick = () => go('thrdrill-fz');
     if ($('#swapprac')) $('#swapprac').onclick = () => { S.gamePly = { rid, ply: cur }; go('swapdrill'); };
@@ -2448,15 +2466,16 @@ function vGroup(k) {
 // Openings: one card per tree, then the drills that mix them
 function vOpenings() {
   if (!hasRep()) return vNoRep();
+  const crest = T => { const id = PICS.crestOf(T); return id ? PICS.img('crest', id, { size: 52, lang: getLang(), cls: 'crest' }) : ''; };
   const card = T => {
-    const n = treeLearned(T).length, d = treeDue(T).length, nx = treeNext(T);
-    return `<a class="tcard" href="#${T.route}"><div class="tc-top"><b>${esc(T.name)}</b><span class="tag ${d ? 'acc' : ''}">${d ? `${d} move${d > 1 ? 's' : ''} due` : nx ? 'Next: new line' : 'All learned'}</span></div>
+    const n = treeLearned(T).length, d = treeDue(T).length, nx = treeNext(T), cr = crest(T);
+    return `<a class="tcard${cr ? ' wcrest' : ''}" href="#${T.route}" data-tree="${T.key}">${cr}<div class="tc-top"><b>${esc(T.name)}</b><span class="tag ${d ? 'acc' : ''}">${d ? `${d} move${d > 1 ? 's' : ''} due` : nx ? 'Next: new line' : 'All learned'}</span></div>
       <small>${esc(T.sub)} · you play ${T.you}</small><div class="meter"><i class="good" style="width:${Math.round(n / T.P.length * 100)}%"></i></div><small>${n} of ${T.P.length} lines learned</small></a>`;
   };
   // a prep tree (one game, one opponent): its own card under Prep, with the switch that puts it in the daily plan
   const prepCard = T => {
-    const n = treeLearned(T).length, d = treeDue(T).length, nx = treeNext(T), on = prepOn(T);
-    return `<div class="tcard prepcard" data-prep="${T.key}"><a class="tclink" href="#${T.route}"><div class="tc-top"><b>${esc(T.name)}</b><span class="tag ${d ? 'acc' : ''}">${d ? `${d} move${d > 1 ? 's' : ''} due` : nx ? 'Next: new line' : 'All learned'}</span></div>
+    const n = treeLearned(T).length, d = treeDue(T).length, nx = treeNext(T), on = prepOn(T), cr = crest(T);
+    return `<div class="tcard prepcard" data-prep="${T.key}"><a class="tclink${cr ? ' wcrest' : ''}" href="#${T.route}">${cr}<div class="tc-top"><b>${esc(T.name)}</b><span class="tag ${d ? 'acc' : ''}">${d ? `${d} move${d > 1 ? 's' : ''} due` : nx ? 'Next: new line' : 'All learned'}</span></div>
       <small>${esc(T.sub)} · you play ${T.you}</small><div class="meter"><i class="good" style="width:${Math.round(n / T.P.length * 100)}%"></i></div><small>${n} of ${T.P.length} lines learned</small></a>
       <button type="button" class="item nochev sw prepsw" data-prep="${T.key}" role="switch" aria-checked="${on}"><span><b>In your daily plan</b><br><small>${on ? 'Its moves come up on Today with your other openings.' : 'Off: its moves wait here and are not on Today.'}</small></span><span class="switch"><i></i></span></button></div>`;
   };
@@ -2745,7 +2764,9 @@ function vPrep(id) {
         <div class="row"><button type="button" class="alt" data-gsur="${pi}:${k}"${have ? ' disabled' : ''}>${esc(have ? PT.inSur : PT.addSur)}</button><button type="button" class="alt" data-gan="${pi}:${k}">${esc(PT.openBoard)}</button></div>`;
     }).join('')}</div></section>` : '';
     const wrong = prep.mode === 'games' ? `<section class="card" id="pwrong-${pi}"><h2>${esc(PT.wrongHead)}</h2><div class="list pwrong"><p class="soft">${esc(PT.wrongWait)}</p></div></section>` : '';
-    return `<section class="card"><h2>${esc(t)}</h2>${habit}${pt.lines.length ? `<p class="note">${esc(PT.linesNote)}</p><div class="list">${rows}</div>` : `<p class="soft">${esc(PT.noLines)}</p>`}</section>${gaps}${wrong}`;
+    // the crests of the trees its lines go through (else of his trees of that colour), beside the part's title
+    const tk = [...new Set(pt.lines.flatMap(L => L.trees || []))], crs = PICS.crestsOf(tk.length ? tk.map(k => TREES[k]) : sideTrees(pt.side)).slice(0, 2);
+    return `<section class="card prepart"><h2>${crs.map(id => PICS.img('crest', id, { size: 30, lang: getLang(), cls: 'crest' })).join('')}${esc(t)}</h2>${habit}${pt.lines.length ? `<p class="note">${esc(PT.linesNote)}</p><div class="list">${rows}</div>` : `<p class="soft">${esc(PT.noLines)}</p>`}</section>${gaps}${wrong}`;
   }).join('');
   const notLearned = R.all.total - R.all.known;
   const foot = `<section class="card"><label class="soft" for="pdate2">${esc(PT.dateLabel)}</label><input type="date" id="pdate2" class="field" value="${esc(prep.date || '')}">
@@ -3236,7 +3257,8 @@ function openingPanel(el, { moves, startFen, color, exclude = null, fen, leftCol
   let h = `<small class="opnk">Opening</small>${name}`;
   const repHtml = (r, prep) => {
     const T = r.tree, P = r.piece;
-    let x = `<p class="opnrep${prep ? ' opnprep' : ''}">${prep ? '<span class="tag acc">Prep</span> ' : ''}<span>In your</span> <b>${esc(T.name)}</b> · <span>${esc(P.name)}</span></p>`;
+    const cr = PICS.crestOf(T);
+    let x = `<p class="opnrep${prep ? ' opnprep' : ''}">${prep ? '<span class="tag acc">Prep</span> ' : ''}<span>In your</span> ${cr ? PICS.img('crest', cr, { size: 26, lang: getLang(), cls: 'crest' }) : ''}<b>${esc(T.name)}</b> · <span>${esc(P.name)}</span></p>`;
     if (r.ourMove) x += `<p><span>Your move here:</span> ${sans([r.ourMove])}${r.why ? `<br><small class="soft">${esc(r.why)}</small>` : ''}</p>`;
     else if (r.replies.length) x += `<p><span>He usually plays</span> ${sans(r.replies)}</p>`;
     return x + `<p><a class="tag opngo${prep ? ' opnprepgo' : ''}" href="#${T.line}-${P.id}">Practise this line</a></p>`;
@@ -4148,7 +4170,7 @@ function vSurprise() {
   const all = Object.values(S.deck).filter(x => x.kind === 'sur' && !x.retired && surOn(x));
   const list = surDue().slice(0, 10);
   if (!list.length) {
-    view.innerHTML = `${topbar('Opening surprises', { close: 'openings' })}<section class="hero" style="margin-top:12px"><h2>${all.length ? 'Nothing due right now' : 'No surprises yet'}</h2>
+    view.innerHTML = `${topbar('Opening surprises', { close: 'openings' })}<section class="hero" style="margin-top:12px">${emptyFig()}<h2>${all.length ? 'Nothing due right now' : 'No surprises yet'}</h2>
       <p>${all.length ? `You know the answers to all ${all.length}. They come back on a schedule.` : 'When an opponent plays a move your lines don\'t cover, it shows up here after you import the game: you learn the best answer once, and it comes back until you know it.'}</p></section>`;
     return;
   }
@@ -5159,6 +5181,7 @@ function sparShowVerdict(sess, round, { more = null, restored = false } = {}) {
   const chips = LABELS.filter(l => v.mine[l]).map(l => `<span class="tag spl">${lbIconH(l, 'sm')} <span>${esc(LABEL_EN[l])}</span> <b>${v.mine[l]}</b></span>`).join(' ');
   const wst = sparWorst(round), tm = sparTreeMoves(round);
   $('#prompt').textContent = round.endText || '';
+  if (!restored && (round.endText === SPT.wonMate || round.endText === SPT.decidedWin)) motion.confetti();
   $('#msg').className = 'msg ' + (v.mistakes.length ? 'bad' : 'ok'); $('#msg').textContent = v.sentence;
   $('#exp').innerHTML = `<div class="helpbox spv" id="spverdict"><p>${esc(v.oppSentence)}</p><p class="spchips" style="display:flex;flex-wrap:wrap;gap:6px">${chips}</p>
       ${v.startW != null && v.endW != null ? `<p class="soft">${esc(SPT.winFact(Math.round(v.startW), Math.round(v.endW)))}</p><div class="rvgraph small" role="img">${rvGraphHtml(WP, N, N, v.labels.filter(e => e.color === color && OWN_BAD.includes(e.label)).map(e => ({ pos: e.i + 1, label: e.label })))}</div>` : ''}
@@ -5335,7 +5358,7 @@ async function drill({ title, themes, n = 10, showTheme, review = false, preset 
   else if (review) { const due = dueItems('puz'); for (const it of due) if (!PZ.byId(it.pid)) { it.due = addDays(localDate(), 3650); store.put('deck', it.id, it).catch(() => {}); } list = due.map(it => PZ.byId(it.pid)).filter(Boolean).slice(0, 20); }
   else list = PZ.pick({ themes, n, target: P.rating - 50, seen: new Set(P.seen) });
   if (list.length && !onFinish) paceStart(review ? 'missed' : 'puzzle', list.length); // lessons keep their own timer
-  if (!list.length) { view.innerHTML = `${topbar(title, { close: 'train' })}<section class="hero" style="margin-top:12px"><h2>Nothing left here right now</h2><p>${review ? 'No missed puzzles are due. They come back on their own schedule.' : 'You have seen every puzzle near your rating for this pattern.'}</p></section>`; return; }
+  if (!list.length) { view.innerHTML = `${topbar(title, { close: 'train' })}<section class="hero" style="margin-top:12px">${emptyFig()}<h2>Nothing left here right now</h2><p>${review ? 'No missed puzzles are due. They come back on their own schedule.' : 'You have seen every puzzle near your rating for this pattern.'}</p></section>`; return; }
   const start = P.rating; let right = 0, i = 0; const missed = {};
   if (!onFinish) paceCount(() => i); // a lesson's puzzles are counted by the lesson's own timer, not as puzzles
   const next = () => {
@@ -6958,7 +6981,7 @@ function anaBoard(root, { start, startLast = null, color = 'w', back = 'train', 
     const my = ++token, h = line[cur];
     await bd.set(h.fen, true); bd.lastMove(h.uci); bd.enable(null);
     paintMoves(); paintMark(); paintAGraph(); paintOpening();
-    $('#coach').innerHTML = h.coach || '';
+    putCoach(h);
     if (cur > 0 && !h.coach) coach(cur);
     $('#lines').innerHTML = '<p class="note" style="padding:12px 14px">Thinking…</p>';
     const c = new Chess(h.fen);
@@ -7016,7 +7039,10 @@ function anaBoard(root, { start, startLast = null, color = 'w', back = 'train', 
       + `<i class="rvbadge" data-label="${L.label}" style="left:${b.x + b.s - w - 1}px;top:${b.y + 1}px;width:${w}px;height:${w}px;font-size:${Math.round(w * 0.48)}px;--c:${col}">${LABEL_SYM[L.label]}</i>`;
     bd.lastMove(null); bd.clearArrows();
     if (RV_ARROW.includes(L.label) && L.best.slice(0, 4) !== u.slice(0, 4)) bd.arrow(L.best, 'good');
+    motion.badge(layer.querySelector('.rvbadge'), L.label, `an:${h.fen}:${L.label}`);
   }
+  // the coach box of position h, with the coach's face (thinking while its move is labelled)
+  const putCoach = h => { const el = $('#coach'); if (!el) return; el.innerHTML = h.coach || ''; if (h.coach) coachFig(el, h.face || 'neutral'); };
   // the graph of the moves played here (White's winning chances), from the 4th move on; tap or drag jumps
   function paintAGraph() {
     const el = $('#rv-graph'); if (!el) return;
@@ -7029,8 +7055,8 @@ function anaBoard(root, { start, startLast = null, color = 'w', back = 'train', 
   // the coach's words on the move that led to position k: the label's heading, the best move, and the explanation
   async function coach(k) {
     const prev = line[k - 1], h = line[k], mover = prev.fen.split(' ')[1], who = mover === 'w' ? 'White' : 'Black';
-    h.coach = `<div class="helpbox rvcoach"><div class="rvhead"><b>${esc(h.san)}</b> <span class="soft">…</span></div></div>`;
-    if (k === cur) $('#coach').innerHTML = h.coach;
+    h.coach = `<div class="helpbox rvcoach"><div class="rvhead"><b>${esc(h.san)}</b> <span class="soft">…</span></div></div>`; h.face = 'thinking';
+    if (k === cur) putCoach(h);
     const L = await labelAt(k);
     if (!alive() || line[k] !== h || line[k - 1] !== prev || !L) return;
     const { before, after, label } = L, bestSan = uciToSan(prev.fen, L.best), differs = L.best.slice(0, 4) !== h.uci.slice(0, 4);
@@ -7059,8 +7085,8 @@ function anaBoard(root, { start, startLast = null, color = 'w', back = 'train', 
     const over = new Chess(h.fen).isGameOver();
     if (over) lines.push(new Chess(h.fen).isCheckmate() ? RT.mateLine : RT.drawLine);
     const build = note => `<div class="helpbox rvcoach ${warn ? 'warn' : ''}"><div class="rvhead">${lbIconH(label, '', k)}<b>${esc(RT.head(label, h.san))}</b></div>${lines.map(rvl).join('')}${btn ? `<div class="row"><button type="button" class="alt" data-best="${L.best}" data-k="${k}">Show the better move</button></div>` : ''}${note}</div>`;
-    h.coach = build('');
-    if (k === cur) { $('#coach').innerHTML = h.coach; paintMark(); }
+    h.coach = build(''); h.face = PICS.faceOf(label);
+    if (k === cur) { putCoach(h); paintMark(); }
     paintMoves(); paintAGraph();
     if (over || !after) return;
     // what does the side that just moved threaten now?
@@ -7073,7 +7099,7 @@ function anaBoard(root, { start, startLast = null, color = 'w', back = 'train', 
         let tm = null; try { tm = new Chess(nf).move({ from: t.slice(0, 2), to: t.slice(2, 4), promotion: t[4] || 'q' }); } catch (e) { /* none */ }
         if (tm && gain >= 12 && alive() && line[k] === h) {
           h.coach = build(`<p class="note">Threat: ${who + ' now threatens'} ${esc(tm.san)}${tm.captured ? winningWords(nf, t) : r.l[0].t === 'm' ? ', with mate coming' : ''}.</p>`);
-          if (k === cur) $('#coach').innerHTML = h.coach;
+          if (k === cur) putCoach(h);
         }
       } catch (e) { /* skip */ }
     }
@@ -7084,7 +7110,7 @@ function anaBoard(root, { start, startLast = null, color = 'w', back = 'train', 
     if (line[k] !== h || cur !== k - 1) return; // he went elsewhere meanwhile
     // show() painted the badge, highlight and arrow of the move before this one: only the better move's arrow belongs here, and the coach keeps talking about his move
     const layer = $('#b .rvlayer'); if (layer) layer.innerHTML = ''; bd.clearArrows(); bd.lastMove(null);
-    bd.arrow(b.dataset.best, 'good'); if (h.coach) $('#coach').innerHTML = h.coach; window.scrollTo({ top: 0, behavior: 'smooth' });
+    bd.arrow(b.dataset.best, 'good'); if (h.coach) putCoach(h); window.scrollTo({ top: 0, behavior: 'smooth' });
   };
   $('#mv').onclick = e => { const b = e.target.closest('button'); if (b) { cur = +b.dataset.i; show(); } };
   $('#aprev').onclick = () => { if (cur > 0) { cur--; show(); } };
@@ -7639,7 +7665,7 @@ function lessonFinish(L, right, total, extra = '') {
   const nx = lessonDue().filter(x => x !== L)[0] || lessonNext();
   resultScreen(L.name, 'lessons', `${right} of ${total} solved`,
     `<p>${ok ? 'You have the idea. It comes back in a few days so it stays.' : 'Not solid yet: this lesson comes back tomorrow.'} ${extra}</p>`,
-    `<button type="button" class="alt" id="back">All lessons</button>${L.practice ? `<button type="button" id="prac">${esc(L.id === 'swap' ? ST.practice : L.id === 'finish' ? CT.practise : L.id === 'histhreats' ? TT.practise : T.practice)}</button>` : ''}${nx ? `<button type="button" id="nxl">Next: <span>${esc(nx.name)}</span></button>` : ''}`);
+    `<button type="button" class="alt" id="back">All lessons</button>${L.practice ? `<button type="button" id="prac">${esc(L.id === 'swap' ? ST.practice : L.id === 'finish' ? CT.practise : L.id === 'histhreats' ? TT.practise : T.practice)}</button>` : ''}${nx ? `<button type="button" id="nxl">Next: <span>${esc(nx.name)}</span></button>` : ''}`, { cheer: true });
   $('#back').onclick = () => go('lessons');
   if (L.practice) $('#prac').onclick = () => go(L.practice);
   if (nx) $('#nxl').onclick = () => go('lesson-' + nx.id);
@@ -7906,7 +7932,7 @@ function egDone(L, results) {
   const nx = egDue()[0] || egNext();
   resultScreen(L.name, 'endgames', `${wins} of ${n} done on the first try`,
     `<p>${ok ? 'Clean. This lesson comes back for review later, so the technique sticks.' : 'The ones you missed come back tomorrow. Read the idea again before you replay them.'}</p>`,
-    `<button type="button" class="alt" id="back">All endgames</button>${nx ? `<button type="button" id="nxl">${egItem(nx) ? 'Review' : 'Next'}: ${esc(nx.name.split(':')[0])}</button>` : ''}`);
+    `<button type="button" class="alt" id="back">All endgames</button>${nx ? `<button type="button" id="nxl">${egItem(nx) ? 'Review' : 'Next'}: ${esc(nx.name.split(':')[0])}</button>` : ''}`, { cheer: true });
   $('#back').onclick = () => go('endgames');
   if (nx) $('#nxl').onclick = () => go('eg-' + nx.id);
 }
@@ -8069,8 +8095,9 @@ async function vRoast(arg) {
     if (rb) { rb.destroy(); rb = null; }
     ov.className = `roast rc-${c.id}`; ov.dataset.card = c.id; ov.dataset.idx = String(i);
     ov.innerHTML = `${barsHtml()}
-      <button type="button" class="rx" id="rx" aria-label="${esc(RSTAT('close'))}">×</button><div class="rbody" id="rbody">${roastCardHtml(c, R, fixSpot, fixItem)}</div>`;
+      <button type="button" class="rx" id="rx" aria-label="${esc(RSTAT('close'))}">×</button><div class="rbody has-stk" id="rbody">${PICS.img('sticker', c.id, { size: 132, lang: getLang(), cls: 'rstk' })}${roastCardHtml(c, R, fixSpot, fixItem)}</div>`;
     $('#rx').onclick = close;
+    { const st = ov.querySelector('.rstk'); if (st) { if (st.complete && st.naturalWidth) motion.slap(st); else st.addEventListener('load', () => motion.slap(st), { once: true }); } } // slapped on when it is there to see
     if (c.board) {
       rb = new Board($('#rboard'), { fen: c.board.fen, orientation: c.board.orientation, coords: false });
       if (c.board.best) rb.arrow(c.board.best, 'good'); if (c.board.bad) rb.arrow(c.board.bad, 'bad');
@@ -8147,7 +8174,7 @@ async function switchTo(id) {
   store.switchProfile(id); try { history.replaceState(null, '', '#today'); } catch (e) { /* ignore */ } location.reload();
 }
 function vNoRep() {
-  view.innerHTML = `${topbar('Openings', { close: 'today' })}<section class="hero" style="margin-top:12px"><h2>Your repertoire isn't built yet</h2>
+  view.innerHTML = `${topbar('Openings', { close: 'today' })}<section class="hero" style="margin-top:12px">${emptyFig()}<h2>Your repertoire isn't built yet</h2>
     <p>The opening trees in this app are built for one player, from his games, with every move checked by the engine.</p>
     <p>To get yours: in your chat with Claude, say "build the opening repertoire for ${esc(USER)}". Claude looks at what you play and what your opponents play against you, then builds your lines.</p></section>`;
 }
@@ -8237,6 +8264,7 @@ function vSettings() {
     ${sw('sound', 'Sounds', 'Moves, right and wrong answers')}
     ${sw('vibe', 'Vibration', 'A short buzz on right and wrong answers (Android)')}
     ${sw('coords', 'Coordinates', 'Letters and numbers on the board edge')}
+    ${sw('coach', 'Show the coach', "The knight beside the coach's words and on end screens")}
     ${sw('auto', 'Next puzzle automatically', 'After a first-try solve, the next puzzle starts by itself')}
     <button type="button" class="item nochev sw" id="rules" role="switch" aria-checked="${!!gameRules()}"><span><b>Game rules</b><br><small>3 rapid games a day, stop after 2 losses, 1 hour break after a loss. For this profile.</small></span><span class="switch"><i></i></span></button>
   </div><p class="note" style="margin-top:8px">Board size: tap the size button at the top of any board screen (Auto, L, M, S).</p></section>
@@ -8625,6 +8653,7 @@ async function bootWarm() {
   step('');
   // for the browser tests, on localhost ?dev only: the state and the card functions
   if (location.hostname === 'localhost' && /dev/.test(location.search)) Object.assign(window.__ct ||= { }, { swapCourse, lessonFinish, lessonDue, punServes, positionCandidates, convRecSync, convBad, punRun, punPick, punDue, punState, convPoolNow, ensureConvOk, convRec, convPick: punPick, finishCourse, convertCandidates, swapRun, swapMig, weakSpots, swapBuilt, swapPoolNow, swapPick, swapDue, swapState, bcCounts, bcPick, bcDue, bcPoolNow, drillState, S, CD, TREES, activeTrees, prepTrees, allTrees, planTrees, prepOn, allDueN, regOf, cardsOf, treeDue, nowCtx, daily, learnBlock, newMovesLeft, pieceItem, treeNext, PL, paceStart, paceStop, dayHours, caroMatch, bossCandidates, reviewMoves, PREF, ana: () => ({ open: !!ANA, now: anaNow() }), engineWaiting: () => engine.waiting(), SP, sparScope, sparTargets, sparPlanScope, learnChain, PR, prepById, prepMake, prepSave, prepReady, scoutKept, focusSpots, focusDone, forceSpots: list => { FORCED_SPOTS = Array.isArray(list) ? list : null; }, ensureCards, bcPuzzles, replyRateLine, focusList, focusGraded, bforceLeft, markSeen, puzState, thrPoolNow, thrDue, thrDay, thrState, thrSearch, thrCatchUp, refMig, thrMissedOpen, thrPickNew, thrDueCount, ownerNow, villainStats, loadSeed, storeGame: g => store.put('games', g.id, gameDoc(g)), thrRunList: list => { S.thrList = list; go('thrdrill-list'); } });
+  if (location.hostname === 'localhost' && /dev/.test(location.search)) Object.assign(window.__ct, { resultScreen, lessonList: () => LESSONS }); // dev only: the end screens' coach and confetti (e2e/artwire.mjs)
   if (!USER) await decideUser();
   await ensureConvOk().catch(() => {}); // drill D's cached lines: loaded once before the first screen, so Today, the weak spots and the missed positions agree on what drill D serves
   refMig(); // once: the Find his reply items move to their owners (after drill D's lines: the owner rule asks what drill D serves)

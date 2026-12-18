@@ -19,6 +19,8 @@
 //   nav : from the click to the next frame with content: a tree, a line, back, the games list, a review, the analysis board (and its first
 //         engine line), Today again, a move-card run, puzzles, "Is it safe?", Settings with the set gallery.
 //   mem : after --use s of use (the screens above, over and over): the page's JS heap after a GC, DOM nodes, renderer memory; the engine workers.
+//   fx  : (asked for by name) the art's effects (js/motion.js: sparkle, crack, confetti, flame, slap) with motion on, each fired alone on a quiet
+//         screen after nav: the call's own time and the long tasks (trace RunTask >= 50 ms, and the observer) from the call to its end. Target: none.
 import { chromium } from 'playwright';
 import { mkdirSync, readFileSync, writeFileSync, unlinkSync, existsSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
@@ -51,8 +53,8 @@ const DEV = {
   pc3440: { ctx: { viewport: { width: 3440, height: 1440 }, deviceScaleFactor: 1 }, cpu: 1, net: null },
 };
 // The targets (the brief of 2026-12-18): the phone's, and the computers' three times faster.
-const TARGET = { phone: { cold: 3000, warm: 1200, ltAfter: 200, ltIdle: 100, nav: 300 } };
-for (const d of ['pc1440', 'pc3440']) TARGET[d] = Object.fromEntries(Object.entries(TARGET.phone).map(([k, v]) => [k, Math.round(v / 3)]));
+const TARGET = { phone: { cold: 3000, warm: 1200, ltAfter: 200, ltIdle: 100, nav: 300, fx: 50 } };
+for (const d of ['pc1440', 'pc3440']) TARGET[d] = Object.fromEntries(Object.entries(TARGET.phone).map(([k, v]) => [k, k === 'fx' ? v : Math.round(v / 3)]));
 
 // ---- in the page (every document, top frame only): long tasks, Today usable, navigation timing ----
 const INSTR = () => {
@@ -146,7 +148,8 @@ function analyzeTrace(file, { origin }) {
       stacks.set(key, (stacks.get(key) || 0) + 1);
     }
     const top = (m, k) => [...m.entries()].sort((a, b) => b[1] - a[1]).slice(0, k).map(([f, c]) => ({ f, pct: n ? Math.round(100 * c / n) : 0 }));
-    tasks.push({ s: Math.round(toMs(e.ts)), d: Math.round(e.dur / 1000), what, gc: Math.round(gc), layout: Math.round(lay), self: top(self, 5), stacks: top(stacks, 3) });
+    // sync: the task holds the trace's sync mark (a trace started on an open page marks it then: that task is the tracer starting, not the app)
+    tasks.push({ s: Math.round(toMs(e.ts)), d: Math.round(e.dur / 1000), what, gc: Math.round(gc), layout: Math.round(lay), self: top(self, 5), stacks: top(stacks, 3), sync: mk.ts >= e.ts && mk.ts <= end });
   }
   return { tasks };
 }
@@ -250,6 +253,33 @@ async function navAll(page, dev, { quiet = false } = {}) {
   return out;
 }
 
+// ---- the art's effects, with motion on (the address gets `motion`: js/motion.js runs under webdriver only then) ----
+const FX = [['sparkle', 950], ['crack', 400], ['confetti', 2500], ['flame', 3000], ['slap', 600]];
+// Today with motion on, then quiet (what the screen started is done): not traced, so the trace holds the effects only
+async function fxPrep(page, dev) {
+  await page.evaluate(() => { location.hash = 'today'; }); await sleep(1500); await closeModals(page);
+  await page.evaluate(() => { if (!/[?&]motion\b/.test(location.search)) history.replaceState(history.state, '', location.pathname + (location.search ? location.search + '&' : '?') + 'motion' + location.hash); });
+  await sleep(dev.cpu > 1 ? 4000 : 2000);
+}
+async function fxAll(page) {
+  const out = [];
+  for (const [name, wait] of FX) {
+    out.push(await page.evaluate(async ([name, wait]) => {
+      const M = await import('/js/motion.js'), host = document.querySelector('#view .hero, #view .card, #view section') || document.body;
+      const pic = document.createElement('img'); pic.className = 'pic'; pic.src = 'img/crests/e4.webp'; pic.width = pic.height = 52; host.appendChild(pic);
+      await new Promise(r => { if (pic.complete) r(); else { pic.onload = pic.onerror = r; } });
+      const k = name + performance.now(), n0 = window.__perf.lt.length, t0 = performance.now();
+      if (name === 'sparkle') M.sparkle(pic, k); else if (name === 'crack') M.crack(pic, k); else if (name === 'confetti') M.confetti(k); else if (name === 'flame') M.flame(host, k); else M.slap(pic);
+      const spawn = Math.round((performance.now() - t0) * 10) / 10, anims = document.getAnimations().filter(a => /^m-/.test(a.animationName || '') && a.playState === 'running').length;
+      await new Promise(r => setTimeout(r, wait));
+      pic.remove(); host.querySelector('.m-flame')?.remove();
+      return { name, spawn, anims, at: [Math.round(t0), Math.round(performance.now())], lt: window.__perf.lt.slice(n0).filter(x => x.s >= t0 - 1).map(x => x.d) };
+    }, [name, wait]).catch(e => ({ name, err: e.message.slice(0, 120), lt: [] })));
+    const r = out[out.length - 1]; log(`   fx ${name}: ${r.err || `call ${r.spawn} ms, ${r.anims} animations running, long tasks ${r.lt.length ? r.lt.join(',') : 'none'}`}`);
+  }
+  return out;
+}
+
 async function runOnce({ root, label, server, devName, runNo }) {
   const dev = DEV[devName], tag = `--perf-run=${label}-${devName}-${runNo}-${Date.now()}`;
   const R = { label, device: devName, run: runNo, load: loadavg().map(x => Math.round(x * 10) / 10), cores: cpus().length };
@@ -295,7 +325,7 @@ async function runOnce({ root, label, server, devName, runNo }) {
     log(`   long tasks after usable: ${R.cold.ltAfterCount} (max ${R.cold.ltAfterMax} ms)${R.longTasksIdle ? `; idle: ${R.cold.ltIdleCount} (max ${R.cold.ltIdleMax} ms)` : ''}`);
     R.errors = errs.slice(0, 10);
     // ---- warm ----
-    if (PARTS.has('warm') || PARTS.has('nav') || PARTS.has('mem')) {
+    if (PARTS.has('warm') || PARTS.has('nav') || PARTS.has('mem') || PARTS.has('fx')) {
       // a later day: the service worker installed and the engine downloaded (the network is let go meanwhile, so the 100 MB full engine of a
       // phone that has 6 GB or more is in its cache as on his phone), then the app opened again in a new tab
       server.setNet(null);
@@ -328,6 +358,7 @@ async function runOnce({ root, label, server, devName, runNo }) {
       log(`  ${label} ${devName} #${runNo} warm: fcp ${R.warm.fcp} usable ${R.warm.usable} ms, ${kb(R.warm.bytesToUsable.total)} KB, ${R.warm.bytesToUsable.requests} requests, sw ${R.warm.controlled}`);
       const tUse = Date.now();
       if (PARTS.has('nav') || PARTS.has('mem')) { await sleep(dev.cpu > 1 ? 4000 : 1500); R.nav = await navAll(page, dev); }
+      if (PARTS.has('fx')) { await fxPrep(page, dev); const tf = await traced(browser, page, `${label}-${devName}-${runNo}-fx`, () => fxAll(page)); R.fx = tf.r; const tt = takeTrace(tf.file, origin).tasks; R.fxTrace = tt.filter(t => !t.sync); R.fxTraceStart = tt.filter(t => t.sync); }
       R.engineAfterNav = await engineInfo(page);
       R.day2 = dayBytes(server.log); // a later start and the screens
       if (PARTS.has('mem')) {
@@ -360,6 +391,7 @@ function summarize(results) {
       dayMB: g(r => Math.round((r.day1.kb + r.day2.kb) / 1024)), engineMB: g(r => Math.round((r.day1.engineKB + r.day2.engineKB) / 1024)),
       heapMB: g(r => r.mem.heapMB), nodes: g(r => r.mem.nodes), rendererMB: g(r => r.mem.rendererMB), cal: g(r => r.cold.cal),
       nav: Object.fromEntries(NAV.map(n => [n.id, g(r => r.nav[n.id].ms)])), engineLine: g(r => r.nav.analysis.firstEngineLineMs),
+      fx: Object.fromEntries(FX.map(([n]) => [n, g(r => Math.max(0, ...r.fx.find(x => x.name === n).lt))])), fxCall: g(r => Math.max(...r.fx.map(x => x.spawn || 0))), fxTrace: g(r => Math.max(0, ...r.fxTrace.map(t => t.d))),
     };
     s.load = s.runs.map(r => r.load[0]);
   }
@@ -372,6 +404,7 @@ function budgetOf(s) {
   if (PARTS.has('warm')) chk('warm usable', m.warmUsable, T.warm);
   if (PARTS.has('idle')) { chk('long task after usable', m.ltAfterMax, T.ltAfter); chk('long task while idle', m.ltIdleMax, T.ltIdle); }
   if (PARTS.has('nav')) for (const n of NAV) chk('nav ' + n.id, m.nav[n.id], T.nav);
+  if (PARTS.has('fx')) { for (const [n] of FX) chk('effect ' + n + ': longest task', m.fx[n] || null, T.fx - 1); chk('effects: longest task in the trace', m.fxTrace || null, T.fx - 1); }
   return miss;
 }
 function markdown(results, sums) {
@@ -384,6 +417,7 @@ function markdown(results, sums) {
   L.push(row('warm: first contentful paint', m => m.warmFcp, ' ms'), row('warm: Today usable', m => m.warmUsable, ' ms'), row('warm: KB / requests to usable', m => m.warmKB == null ? null : `${m.warmKB} / ${m.warmReq}`));
   L.push(row(`longest task, ${AFTER} s after usable (count)`, m => m.ltAfterMax == null ? null : `${m.ltAfterMax} ms (${m.ltAfterCount})`), row(`longest task, ${IDLE} s idle (count)`, m => m.ltIdleMax == null ? null : `${m.ltIdleMax} ms (${m.ltIdleCount})`));
   for (const n of NAV) L.push(row('nav: ' + n.label, m => m.nav[n.id], ' ms'));
+  if (PARTS.has('fx')) { for (const [n] of FX) L.push(row(`effect ${n}: longest task (0: none over 50 ms)`, m => m.fx[n], ' ms')); L.push(row('effects: the longest call', m => m.fxCall, ' ms'), row('effects: longest task in the trace', m => m.fxTrace, ' ms')); }
   L.push(row('first day: MB downloaded (the engines)', m => m.dayMB == null ? null : `${m.dayMB} (${m.engineMB})`), row('analysis board: first engine line', m => m.engineLine, ' ms'), row(`memory after ${Math.round(USE / 60)} min: JS heap`, m => m.heapMB, ' MB'), row('memory: DOM nodes', m => m.nodes), row('memory: renderer processes', m => m.rendererMB, ' MB'), row('CPU check (3M-step loop)', m => m.cal, ' ms'));
   L.push('');
   for (const s of sums) { const miss = budgetOf(s); L.push(`- **${s.label} ${s.device}** budget: ${miss.length ? 'missed: ' + miss.join('; ') : 'met'}`); }

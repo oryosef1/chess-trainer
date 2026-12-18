@@ -25,6 +25,35 @@
   .m-burst i { position: absolute; left: -4px; top: -4px; width: 8px; height: 8px; border-radius: 50%; background: var(--ok, #1b7f45); box-shadow: 0 0 0 1.5px var(--surface, #fff); animation: m-dot 400ms var(--ease-out, cubic-bezier(.2,.8,.2,1)) both; }
   @keyframes m-dot { from { opacity: 1; transform: translate(var(--x0), var(--y0)) scale(.6); } to { opacity: 0; transform: translate(var(--x1), var(--y1)) scale(1); } }
 
+  /* ---- the art's effects (js/motion.js sparkle, crack, confetti, flame, slap): drawn from their age, once; each fades in or out once, never flashes ---- */
+  /* the roast's sticker is slapped on: from big and faint to its place, a little past it */
+  @keyframes m-slap { 0% { scale: 1.7; opacity: 0; } 35% { opacity: 1; } 72% { scale: .93; } 100% { scale: 1; opacity: 1; } }
+  .pic[data-slap] { animation: m-slap calc(var(--dur-m, 220ms) + 140ms) var(--ease-out, cubic-bezier(.2,.8,.2,1)) both; }
+  /* Brilliant: a ring and eight sparkles out of the badge's square */
+  .m-spark { position: absolute; width: 0; height: 0; }
+  .m-spark b { position: absolute; left: calc(var(--rs, 24px) / -2); top: calc(var(--rs, 24px) / -2); width: var(--rs, 24px); height: var(--rs, 24px); border-radius: 50%; border: 2px solid var(--lb-brilliant, #26c2a3); animation: m-ring 460ms var(--ease-out, cubic-bezier(.2,.8,.2,1)) both; }
+  .m-spark i { position: absolute; left: -6px; top: -6px; width: 12px; height: 12px; background: var(--lb-brilliant, #26c2a3); clip-path: polygon(50% 0, 61% 39%, 100% 50%, 61% 61%, 50% 100%, 39% 61%, 0 50%, 39% 39%); animation: m-twinkle 620ms var(--ease-out, cubic-bezier(.2,.8,.2,1)) var(--dl, 0ms) both; }
+  .m-spark i:nth-child(odd) { background: var(--acc-hi, #f7d97a); }
+  @keyframes m-ring { from { transform: scale(.6); opacity: .9; } to { transform: scale(2.2); opacity: 0; } }
+  @keyframes m-twinkle { 0% { transform: translate(0, 0) scale(.2) rotate(0deg); opacity: 0; } 25% { opacity: 1; } 100% { transform: translate(var(--x1), var(--y1)) scale(var(--s, 1)) rotate(90deg); opacity: 0; } }
+  /* Blunder: the badge shakes (240ms) while a crack runs across it and fades (280ms) */
+  @keyframes m-crack { 0%, 100% { transform: none; } 18% { transform: translate(-2px, 1px) rotate(-9deg); } 38% { transform: translate(2px, -1px) rotate(7deg); } 58% { transform: translate(-1px, 0) rotate(-4deg); } 78% { transform: rotate(2deg); } }
+  .rvbadge[data-mcrack] { animation: m-crack 240ms ease-out; }
+  .m-crack { position: absolute; }
+  .m-crack svg { display: block; width: 100%; height: 100%; overflow: visible; fill: none; stroke-linecap: round; stroke-linejoin: round; }
+  .m-crack path { stroke: var(--ink, #1d211f); stroke-width: 2.2; stroke-dasharray: 1; stroke-dashoffset: 1; animation: m-draw 280ms ease-out both; }
+  .m-crack path.h { stroke: var(--surface, #fff); stroke-width: 4.4; }
+  @keyframes m-draw { 0% { stroke-dashoffset: 1; opacity: 1; } 40% { stroke-dashoffset: 0; opacity: 1; } 100% { stroke-dashoffset: 0; opacity: 0; } }
+  /* confetti: pieces in the look's colours fall from above the screen, drifting and turning */
+  .m-conf { position: absolute; inset: 0; }
+  .m-conf i { position: absolute; top: -16px; width: 7px; height: 12px; border-radius: 2px; background: var(--c, var(--acc, #f2c94c)); animation: m-fall var(--t, 1600ms) cubic-bezier(.25,.6,.45,1) var(--d, 0ms) both; }
+  .m-conf i.o { width: 8px; height: 8px; border-radius: 50%; }
+  @keyframes m-fall { 0% { transform: translate3d(0, 0, 0) rotate(0deg); opacity: 1; } 85% { opacity: 1; } 100% { transform: translate3d(var(--dx, 0px), calc(100vh + 40px), 0) rotate(var(--r, 360deg)); opacity: 0; } }
+  /* the flame of a finished day: it lights, flickers three times, then burns steady (no endless animation) */
+  @keyframes m-ignite { 0% { scale: .2; opacity: 0; } 60% { scale: 1.12; opacity: 1; } 100% { scale: 1; opacity: 1; } }
+  @keyframes m-flicker { 0%, 100% { transform: none; } 30% { transform: scaleY(1.08) skewX(-3deg); } 65% { transform: scaleY(.96) skewX(2deg); } }
+  .m-flame[data-lit] { animation: m-ignite 460ms var(--ease-out, cubic-bezier(.2,.8,.2,1)) both, m-flicker 760ms ease-in-out 460ms 3; }
+
   /* skeletons: grey shapes with a soft shimmer */
   .m-skel[data-on] .m-sk::after { content: ''; position: absolute; inset: 0; background: linear-gradient(90deg, transparent, rgba(255,255,255,.35), transparent); transform: translateX(-100%); animation: m-shim 1.4s ease-in-out infinite; }
   @keyframes m-shim { to { transform: translateX(100%); } }
@@ -35,6 +64,12 @@
 .m-sk-row { display: flex; gap: 12px; }
 .m-sk-row .m-sk { flex: 1; }
 .m-sk:not(.m-sk-board) { max-width: 100%; }
+
+/* the flame's shape (only ever added while motion is on): two tongues of fire in the look's ember and gold, a soft glow, in its box's corner */
+.m-flame { position: absolute; inset-block-start: 10px; inset-inline-end: 14px; width: 26px; height: 34px; pointer-events: none; transform-origin: 50% 100%; filter: drop-shadow(0 0 6px var(--glow, #f2c94c66)); }
+.m-flame svg { display: block; width: 100%; height: 100%; overflow: visible; }
+.m-flame .s0 { stop-color: var(--bad, #d64545); } .m-flame .s1 { stop-color: var(--acc, #f2c94c); } .m-flame .s2 { stop-color: var(--acc-hi, #f7d97a); }
+.m-flame .o { fill: url(#m-flame-g); } .m-flame .i { fill: var(--acc-hi, #f7d97a); opacity: .92; }
 
 /* count-ups: the real digits stay (final at once), transparent while the painted value counts over them */
 .m-cu { color: transparent !important; font-variant-numeric: tabular-nums; } /* the element keeps its own display; relative positioning moves nothing */

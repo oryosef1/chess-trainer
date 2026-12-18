@@ -86,6 +86,19 @@ per set in plain hex, plus the looks' private colours mapped to it), the set's m
 page titles, Today's headline and big numbers (`#skinfont`, a Google Fonts family with Hebrew). `SKINS` in `js/looks.js` holds each set's mode, boot colour and
 font; `tests/skins.test.mjs` checks every skin against the looks' contrast rules and the head script against `SKINS`; `e2e/skins.mjs` tests it (shots `skin-<id>-*`).
 
+Our own pictures (drawn in `art/`, exported by `art/export_app.py`): the weekly roast's stickers `img/stickers/<card id>.webp` (256 px), the opening crests
+`img/crests/<id>.webp` and the coach, a knight with a teal scarf, `img/mascot/<face>.webp` (192 px). `js/pics.js` is pure: which picture goes where (`crestOf`
+a tree: Or's caro, d, dragon, gr, white, Bini's Scandinavian and Grünfeld, the Najdorf prep reuses e4; `faceOf` a move label, read from his side on the review;
+`scoreOf`/`endFace`/`cheers` an end screen's headline), the alt text in English and Hebrew and the `<img>` (lazy, its width and height, `data-pic`); styles
+`css/pics.css` (frames and borders in tokens; the pictures keep their colours). Each roast card has its sticker; the tree cards, the opening panel (beside the
+tree's name) and the prep page's part titles their crests; the coach sits in the coach box of the review and the analysis board (one `<img>` per box, its
+picture swapped: `coachFig`), on end screens (`resultScreen`: proud from 80%, happy from half, thinking below) and empty states; Settings -> Comfort ->
+"Show the coach" (`PREF.coach`, default on; `body[data-coach=off]`). The effects are in `js/motion.js` (off under reduced motion, and under webdriver
+without `?motion`): the sticker's slap, sparkles on a Brilliant badge and a crack on a Blunder badge (once per move), confetti (a drill session with 80% or
+more right, a lesson, a rank-up, a won sparring play-out), a flame on Today when the day's plan is done; CSS animations from a few nodes, no work per frame.
+The service worker caches the pictures when first used (ART), never in the precache. Tests: `tests/pics.test.mjs`, `e2e/artwire.mjs` (shots `artwire-*`);
+`node tools/perf.mjs --parts cold,fx --devices phone --runs 1` fires each effect with motion on and reports its long tasks.
+
 ## Tests
 
     npm install                                  # playwright 1.64.1 (Chromium comes from ~/Library/Caches/ms-playwright, or: npx playwright install chromium)
