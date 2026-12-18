@@ -2365,7 +2365,8 @@ function playOut({ startFen, color, lastUci = null, title = 'Play it out', onExi
   };
   if ($('#restart')) $('#restart').onclick = async () => { if (busy) return; goal = goal0; hold = null; hist.length = 1; await resume(); };
   $('#exit').onclick = () => { if (exam) { if (busy || examDone || !mine) return; return examEnd('stop'); } exited = true; board.onMove = null; board.disable(); onExit(); };
-  engine.start().then(() => { if (!exited && $('#msg')) return resume(); }).catch(err => { if (!$('#msg')) return; say('The engine could not start: ' + err.message, 'bad'); });
+  // (the sentence apart from the browser's error, so the sentence has its Hebrew and the error stays as it came)
+  engine.start().then(() => { if (!exited && $('#msg')) return resume(); }).catch(err => { const m = $('#msg'); if (!m) return; m.className = 'msg bad'; m.innerHTML = `<span>The engine could not start:</span> <span data-notr>${esc(err.message)}</span>`; });
 }
 
 /* ---- train hub ---- */

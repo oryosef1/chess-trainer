@@ -745,4 +745,8 @@ export const HE_FIXB = {
   "You reached a clearly won position (+⟦0⟧). Boss beaten!": "הגעת לעמדה מנצחת בבירור (+⟦0⟧). ניצחת את הבוס!",
   "You reached a clearly won position (forced mate). Well played!": "הגעת לעמדה מנצחת בבירור (מט מאולץ). כל הכבוד!",
   "You reached a clearly won position (forced mate). Boss beaten!": "הגעת לעמדה מנצחת בבירור (מט מאולץ). ניצחת את הבוס!",
+  // and what playOut says on the way (the mate after he gave up his pieces; the engine's failures)
+  "Mate him within ⟦0⟧ moves. Wall with the ⟦1⟧, bring your ⟦2⟧, check when the kings face each other.": "תן לו מט בתוך ⟦0⟧ מסעים. בנה חומה עם ה⟦1⟧, הבא את ה⟦2⟧ שלך, ותן שח כשהמלכים עומדים זה מול זה.",
+  "The engine did not answer. Try your move again.": "המנוע לא ענה. נסה את המסע שלך שוב.",
+  "The engine could not start:": "המנוע לא הצליח לעלות:",
 };

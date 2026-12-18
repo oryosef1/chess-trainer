@@ -22,9 +22,12 @@ const ENDS = [
   'You reached a clearly won position (+6.2). Well played!', 'You reached a clearly won position (+6.2). Boss beaten!',
   'You reached a clearly won position (forced mate). Well played!', 'You reached a clearly won position (forced mate). Boss beaten!',
   'The advantage is gone (45% winning chances).', '40 moves and still not won. Retry, or start over.',
+  // what it says on the way: the mate after he gave up his pieces, and the engine's failures (the browser's error stays apart, data-notr)
+  'Mate him within 30 moves. Wall with the rook, bring your king, check when the kings face each other.',
+  'The engine did not answer. Try your move again.', 'The engine could not start:',
 ];
 
-test('every way a played-out position ends has Hebrew, with its placeholders', () => {
+test('every way a played-out position ends, and what it says on the way, has Hebrew, with its placeholders', () => {
   const miss = ENDS.map(s => mask(s).t).filter(t => !HE[t]);
   assert.deepEqual(miss, []);
   for (const s of ENDS) {
@@ -38,6 +41,8 @@ test('the list follows js/app.js: each wording is still written there', () => {
   for (const part of ['Checkmate. Boss beaten!', "'Checkmate!'", 'Draw! You held it.', 'check that his king still has a legal move.', 'The game ended in a draw. The win is gone.',
     'His pawn is gone and the win is safe. Well played!', 'winning chances). Undo and try again.', 'moves and his pawn is still there. Restart and look for a faster way.',
     'against a bare king is a win, so this counts as solved.', 'winning chances). Undo and find a better plan.', 'yet. Restart and look for a faster plan.',
-    'for you). Undo and try again.', 'moves. Draw!', 'You reached a clearly won position (', 'The advantage is gone (', '40 moves and still not won. Retry, or start over.'])
+    'for you). Undo and try again.', 'moves. Draw!', 'You reached a clearly won position (', 'The advantage is gone (', '40 moves and still not won. Retry, or start over.',
+    'Mate him within 30 moves. Wall with the rook, bring your king, check when the kings face each other.', 'The engine did not answer. Try your move again.',
+    '<span>The engine could not start:</span> <span data-notr>'])
     assert.ok(app.includes(part), part);
 });
