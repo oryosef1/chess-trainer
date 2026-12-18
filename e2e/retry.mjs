@@ -130,6 +130,15 @@ export async function retry({ url, browser }) {
         // 4. Next mistake (N on a computer): the next one, as a retry
         const nx = await page.evaluate(n => window.__ct.review.plies().find(x => x > n) ?? null, cand.p);
         if (nx != null) {
+          if (!phone) { // N is left alone when a key handler took it, while he types in a field, and under an open dialog (as js/keys.js)
+            const p1 = (await st(page)).p;
+            await page.evaluate(() => { const e = new KeyboardEvent('keydown', { key: 'n', code: 'KeyN', bubbles: true, cancelable: true }); e.preventDefault(); document.body.dispatchEvent(e); });
+            await page.evaluate(() => { const i = document.createElement('input'); i.id = 'e2e-typing'; document.body.append(i); i.focus(); }); await page.keyboard.press('n');
+            await page.evaluate(() => { document.querySelector('#e2e-typing').remove(); const d = document.createElement('div'); d.id = 'e2e-dialog'; d.setAttribute('role', 'dialog'); d.textContent = 'x'; document.body.append(d); });
+            await page.keyboard.press('n'); await sleep(page, 600);
+            const q = await st(page); await page.evaluate(() => document.querySelector('#e2e-dialog').remove());
+            check(dev, 'N does nothing when already handled, while typing in a field, or under an open dialog', q.p === p1 && q.state === 'right', JSON.stringify(q).slice(0, 160));
+          }
           if (!phone) await page.keyboard.press('n'); else await tap(page, '#rv-rnext', phone);
           await waitFor(page, n => window.__ct.review.retry()?.p === n && window.__tb.inputOn, 6000, nx); s = await st(page);
           check(dev, `Next mistake${phone ? '' : ' (N)'} opens the next one as a retry`, s.state === 'ask' && s.p === nx && s.fen === fens[nx] && s.input, JSON.stringify(s).slice(0, 160));

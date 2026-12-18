@@ -26,13 +26,12 @@ const tap = async (page, sel, phone) => { if (phone) await page.tap(sel); else a
 const HE = /[֐-׿]/;
 // The chip-tap flicker (Or 2026-12-18): what happens while he taps the played moves. watch() starts counting in the page: the board node,
 // new piece <use> elements drawn from the external sprite file (each one fetched the file again and drew nothing until it came: the
-// piece flicker, fixed by the coordinator's sprite hotfix, e2e/flicker.mjs), frames with a piece missing, layout shifts, the chips' row.
-// spriteFix(): the hotfix is in (pieces drawn from an inlined sprite, "#..."): only then are the sprite counts asserted here.
+// piece flicker: the sprites are inlined now, e2e/flicker.mjs), frames with a piece missing, layout shifts, the chips' row.
 // (ls: the layout shift score as CLS counts it, without the shifts right after a tap; lsAll: all of them; moved: how far the chips' row moved)
 // (vp: the row's place on the screen, not on the page: where the browser keeps it by scrolling as the text above it changes, the review)
 const watch = (page, anchor = null, vp = false) => page.evaluate(([anchor, vp]) => {
   const W = window.__fw = { vp, b: document.querySelector('#view #b'), svg: document.querySelector('#view #b svg'), ext: 0, frames: 0, missing: 0, ls: 0, lsAll: 0, lsList: [], y: scrollY, on: true, lo: Infinity, hi: -Infinity, anchor };
-  new MutationObserver(ms => { for (const m of ms) for (const n of m.addedNodes) if (n.nodeType === 1) for (const u of n.matches('use') ? [n] : n.querySelectorAll ? n.querySelectorAll('use') : []) if (u.closest('.pieces') && !(u.getAttribute('href') || '').startsWith('#')) W.ext++; }).observe(W.b, { childList: true, subtree: true });
+  new MutationObserver(ms => { for (const m of ms) for (const n of m.addedNodes) if (n.nodeType === 1) for (const u of n.matches('use') ? [n] : n.querySelectorAll ? n.querySelectorAll('use') : []) if (!(u.getAttribute('href') || '').startsWith('#')) W.ext++; }).observe(W.b, { childList: true, subtree: true });
   new PerformanceObserver(l => { for (const e of l.getEntries()) { W.lsAll += e.value; if (!e.hadRecentInput) W.ls += e.value; W.lsList.push(`${e.value.toFixed(4)}${e.hadRecentInput ? 'r' : ''}:${e.sources.map(x => x.node ? String(x.node.id || x.node.className || x.node.nodeName).slice(0, 20) : '?').join('+')}`); } }).observe({ type: 'layout-shift', buffered: false });
   const pieces = fen => fen.split(' ')[0].replace(/[^a-zA-Z]/g, '').length;
   (function loop() {
@@ -44,7 +43,6 @@ const watch = (page, anchor = null, vp = false) => page.evaluate(([anchor, vp]) 
     requestAnimationFrame(loop);
   })();
 }, [anchor, vp]);
-const spriteFix = page => page.evaluate(() => (document.querySelector('#view #b .pieces use')?.getAttribute('href') || '').startsWith('#'));
 const unwatch = page => page.evaluate(() => { const W = window.__fw; W.on = false; return { same: W.b === document.querySelector('#view #b') && W.svg === document.querySelector('#view #b svg'), ext: W.ext, frames: W.frames, missing: W.missing, ls: +W.ls.toFixed(4), lsAll: +W.lsAll.toFixed(4), lsList: W.lsList.slice(0, 8), dy: Math.round(scrollY - W.y), moved: W.anchor ? Math.round(W.hi - W.lo) : 0 }; });
 // where a1 is on a board (root: '#view' or '#anaview'): right/top halves
 const a1At = (page, root) => page.evaluate(r => { const sv = document.querySelector(`${r} #b svg`), q = document.querySelector(`${r} #b rect[data-square="a1"]`); if (!sv || !q) return null; const b = sv.getBoundingClientRect(), a = q.getBoundingClientRect(); return { right: a.left + a.width / 2 > b.left + b.width / 2, top: a.top + a.height / 2 < b.top + b.height / 2 }; }, root);
@@ -87,8 +85,8 @@ export async function analyzehere({ url, browser }) {
     if (only && !only.includes(dev)) continue;
     const { page, close } = await launch({ phone, lang, baseURL: url, browser });
     const errs = errors(page);
-    // the pieces' sprites and images (art), and the marks' sprites apart (marks: markers and arrows keep their external files, set-marks)
-    const art = [], marks = []; page.on('request', r => { const u = r.url(); if (u.includes('/pieces/') || u.includes('/img/')) art.push(u.split('/').slice(-2).join('/')); else if (u.includes('cm-assets/extensions')) marks.push(u.split('/').slice(-2).join('/')); });
+    // every sprite and image request (the pieces', the marks' and arrows', the pictures): none may come while he taps through moves
+    const art = []; page.on('request', r => { const u = r.url(); if (u.includes('/pieces/') || u.includes('/img/') || u.includes('cm-assets/extensions')) art.push(u.split('/').slice(-2).join('/')); });
     try {
       await openApp(page, 'today'); await loadBackup(page, backup); errs.clear();
 
@@ -245,8 +243,7 @@ export async function analyzehere({ url, browser }) {
           const nk = (await L()).k;
           for (const n of [1, 3, 0, Math.max(0, nk - 2), 2, Math.max(0, nk - 3)]) { await page.tap(`#lm span[data-n="${n}"]`); await sleep(page, 650); }
           const w = await unwatch(page);
-          const sf = await spriteFix(page);
-          check(dev, `flicker: 6 chip taps on a tree line: the same board, the chips still, layout shift ${w.ls} (${w.lsAll} with the taps'), scroll ${w.dy}${sf ? ', no sprite fetch, no missing piece' : ' (the sprite counts wait for the hotfix)'}`, w.same && w.moved === 0 && w.ls < 0.01 && w.dy === 0 && (!sf || (w.ext === 0 && art.length === n0 && w.missing === 0)), JSON.stringify({ ...w, req: art.slice(n0), marksReq: marks.length }));
+          check(dev, `flicker: 6 chip taps on a tree line: the same board, no external <use>, no sprite or image request, no missing piece, the chips still, layout shift ${w.ls} (${w.lsAll} with the taps'), scroll ${w.dy}`, w.same && w.ext === 0 && art.length === n0 && w.missing === 0 && w.moved === 0 && w.ls < 0.01 && w.dy === 0, JSON.stringify({ ...w, req: art.slice(n0) }));
           await tap(page, '#nnow', phone); await sleep(page, 600);
         }
         // ▶ on the live position in the learn step plays the next move for him; walk on with ▶ (each move drawn without a missing piece)
@@ -310,8 +307,7 @@ export async function analyzehere({ url, browser }) {
             const n0 = art.length, done = await page.evaluate(() => [...document.querySelectorAll('#lm span.done')].map(x => +x.dataset.n)); await watch(page, '#lm');
             for (const n of [done[0], done[done.length - 1], done[0], done[Math.floor(done.length / 2)], done[done.length - 1], done[0]]) { await page.tap(`#lm span[data-n="${n}"]`); await sleep(page, 650); }
             const w = await unwatch(page);
-            const sf = await spriteFix(page);
-            check(dev, `flicker: 6 chip taps on a card: the same board, the chips still, layout shift ${w.ls} (${w.lsAll} with the taps'), scroll ${w.dy}${sf ? ', no sprite fetch, no missing piece' : ' (the sprite counts wait for the hotfix)'}`, w.same && w.moved === 0 && w.ls < 0.01 && w.dy === 0 && (!sf || (w.ext === 0 && art.length === n0 && w.missing === 0)), JSON.stringify({ ...w, req: art.slice(n0), marksReq: marks.length }));
+            check(dev, `flicker: 6 chip taps on a card: the same board, no external <use>, no sprite or image request, no missing piece, the chips still, layout shift ${w.ls} (${w.lsAll} with the taps'), scroll ${w.dy}`, w.same && w.ext === 0 && art.length === n0 && w.missing === 0 && w.moved === 0 && w.ls < 0.01 && w.dy === 0, JSON.stringify({ ...w, req: art.slice(n0) }));
           }
         }
       }
@@ -413,14 +409,10 @@ export async function analyzehere({ url, browser }) {
         if (phone) { // the review's move list tapped back and forth: no flicker
           await page.evaluate(() => { const m = document.querySelector('#mv'), top = (document.querySelector('#view .topbar')?.offsetHeight || 0) + (document.querySelector('#view .boardwrap')?.offsetHeight || 0); window.scrollTo(0, m.getBoundingClientRect().top + scrollY - top - 20); }); await sleep(page, 500);
           const nmv = await page.evaluate(() => document.querySelectorAll('#mv button').length), taps = [3, 8, 2, 10, 5, 12].map(x => Math.min(x, nmv));
-          // (a first pass loads what these positions show for the first time, the coach's mascot; the second pass is the one measured)
-          for (const i of taps) { await page.tap(`#mv button[data-i="${i}"]`); await sleep(page, 400); }
-          await page.evaluate(() => { const m = document.querySelector('#mv'), top = (document.querySelector('#view .topbar')?.offsetHeight || 0) + (document.querySelector('#view .boardwrap')?.offsetHeight || 0); window.scrollTo(0, m.getBoundingClientRect().top + scrollY - top - 20); }); await sleep(page, 500);
           const n0 = art.length; await watch(page, '#mv', true);
           for (const i of taps) { await page.tap(`#mv button[data-i="${i}"]`); await sleep(page, 650); }
           const w = await unwatch(page);
-          const sf = await spriteFix(page);
-          check(dev, `flicker: 6 move taps in the review: the same board, the move list still on screen (the page keeps it: scroll ${w.dy}), layout shift ${w.ls} (${w.lsAll} with the taps')${sf ? ', no sprite fetch, no missing piece' : ' (the sprite counts wait for the hotfix)'}`, w.same && w.moved <= 2 && w.ls < 0.01 && (!sf || (w.ext === 0 && art.length === n0 && w.missing === 0)), JSON.stringify({ ...w, req: art.slice(n0), marksReq: marks.length }));
+          check(dev, `flicker: 6 move taps in the review: the same board, no external <use>, no sprite or image request, no missing piece, the move list still on screen (the page keeps it: scroll ${w.dy}), layout shift ${w.ls} (${w.lsAll} with the taps')`, w.same && w.ext === 0 && art.length === n0 && w.missing === 0 && w.moved <= 2 && w.ls < 0.01, JSON.stringify({ ...w, req: art.slice(n0) }));
           await page.evaluate(() => document.querySelector('#rv-next:not([hidden])')?.click()); await sleep(page, 1000);
         }
         const badgeSq = () => page.evaluate(() => { const b = document.querySelector('#b .rvbadge'); if (!b) return null; const q = b.getBoundingClientRect(), x = q.left + q.width / 2, y = q.top + q.height / 2; for (const r of document.querySelectorAll('#b rect[data-square]')) { const a = r.getBoundingClientRect(); if (x >= a.left && x <= a.right && y >= a.top && y <= a.bottom) return r.dataset.square; } return '?'; });
