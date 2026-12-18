@@ -206,15 +206,15 @@ const factsOf = save => g => (save.skf && save.skf[g.id]) || null;
 // The card and the details: every row over your last 4 weeks, the trend at the week ends that have games, rating now, and how many games
 // still wait for their facts (the first pass: "Reading your games: k of n"). save as for snapshot, plus skf (id -> facts).
 export function skillsNow(save) {
-  const now = save.now ?? Date.now(), fo = factsOf(save), gs = save.games.filter(SK.skillGame);
+  const now = save.now ?? Date.now(), fo = factsOf(save), gs = save.games.filter(g => SK.skillGame(g, save.voided));
   const cur = SK.skillsAt(gs, fo, { at: now, DAYS: SKILL_DAYS, voided: save.voided });
   const trend = SK.skillTrend(gs, fo, { ends: weekEnds(now), DAYS: SKILL_DAYS, voided: save.voided }).filter(p => p.n > 0);
   return { ...cur, trend, rating: skillRating(gs, save.voided), total: gs.length, read: gs.filter(g => fo(g)).length };
 }
 // a skill's duels of your last 4 weeks, his worst first (the games of its detail); Converting: the thrown wins
 export function skillDuels(save, id) {
-  const now = save.now ?? Date.now(), { W } = SK.windowOf(save.games, factsOf(save), now - SKILL_DAYS * DAY, now);
-  if (id === 'converting') return SK.convOf(W, save.voided).thrown.sort((a, b) => b.g.end - a.g.end);
+  const now = save.now ?? Date.now(), { W } = SK.windowOf(save.games, factsOf(save), now - SKILL_DAYS * DAY, now, save.voided);
+  if (id === 'converting') return SK.convOf(W).thrown.sort((a, b) => b.g.end - a.g.end);
   return SK.duelsIn(W, id).sort((a, b) => (b.a - b.b) - (a.a - a.b));
 }
 const z2 = z => (z == null ? null : Math.round(z * 100) / 100);
@@ -225,7 +225,7 @@ const z2 = z => (z == null ? null : Math.round(z * 100) / 100);
 export function skillWeek(save, saved, { book = null } = {}) {
   const now = save.now ?? Date.now(), W = weekOf(now);
   if (saved && saved.week === W.key) return saved;
-  const at = W.start, prevAt = weekAt(W.key, -1).start, fo = factsOf(save), gs = save.games.filter(SK.skillGame), o = { DAYS: SKILL_DAYS, voided: save.voided };
+  const at = W.start, prevAt = weekAt(W.key, -1).start, fo = factsOf(save), gs = save.games.filter(g => SK.skillGame(g, save.voided)), o = { DAYS: SKILL_DAYS, voided: save.voided };
   const cur = SK.skillsAt(gs, fo, { at, ...o }), prev = SK.skillsAt(gs, fo, { at: prevAt, ...o }), pk = SK.weeklyPick(cur, prev);
   const ins = SK.insights({ games: gs, factsOf: fo, at, prevAt, HALF: SKILL_HALF, pick: pk, cur, prev, book: book ? book({ from: at - SKILL_DAYS * DAY, to: at, onBy: at - SKILL_BOOK_ON * DAY }) : [], ...o });
   const had = new Set(((saved && saved.insights) || []).map(x => x.key));
@@ -235,7 +235,7 @@ export function skillWeek(save, saved, { book = null } = {}) {
 // The z of every row at the last SKILL_KEEP week ends with games, and the pick each week change would have made (S.meta.skillWeeks, backfilled
 // from his games on the first run): -> [{ week (the key of the week that starts at that week end), zs, pick }] oldest first
 export function skillHistory(save, n = SKILL_KEEP) {
-  const now = save.now ?? Date.now(), fo = factsOf(save), gs = save.games.filter(SK.skillGame), o = { DAYS: SKILL_DAYS, voided: save.voided }, out = [];
+  const now = save.now ?? Date.now(), fo = factsOf(save), gs = save.games.filter(g => SK.skillGame(g, save.voided)), o = { DAYS: SKILL_DAYS, voided: save.voided }, out = [];
   let prev = null;
   for (const t of weekEnds(now, n + 1)) {
     const cur = SK.skillsAt(gs, fo, { at: t, ...o });

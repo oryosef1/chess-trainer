@@ -8210,7 +8210,9 @@ function meSub(sub) {
 const SKL = SX.SK;
 // The facts of each game, one game at a time off the main thread (js/skillwork.js, a module worker); where module workers fail, a move at a
 // time in idle slices here. setSkill(g) asks for them again (every path that makes labels calls it); ver: an answer for an older ask is dropped.
-const SKQ = { q: [], ver: {}, running: null, worker: null, dead: false, wait: new Map(), t: 0, bad: new Set() };
+// The worker stops after idleMs without work and starts again on demand; a game it does not answer within ms is made in idle slices instead
+// (the worker is restarted for the next one), so the card never stays on "Reading your games". Three such games in a row: slices only.
+const SKQ = { q: [], ver: {}, running: null, worker: null, dead: false, wait: new Map(), t: 0, bad: new Set(), ms: 10000, idleMs: 30000, idle: 0, late: 0 };
 function setSkill(g) {
   if (!g || !g.ev || !g.ev.length || g.pending) return;
   SKQ.ver[g.id] = (SKQ.ver[g.id] || 0) + 1; SKQ.bad.delete(g.id);
@@ -8218,7 +8220,13 @@ function setSkill(g) {
   skillPump();
 }
 const skillMsg = g => ({ id: g.id, color: g.color, tc: g.tc, result: g.result, term: g.term, san: g.san, uci: g.uci, clk: g.clk, ev: g.ev, thr: g.thr, startFen: g.startFen, end: g.end });
+function skillWorkerStop() {
+  clearTimeout(SKQ.idle); SKQ.idle = 0;
+  const w = SKQ.worker; SKQ.worker = null; if (w) try { w.terminate(); } catch (e) { /* gone */ }
+  for (const r of SKQ.wait.values()) r(null); SKQ.wait.clear();
+}
 function skillWorker() {
+  clearTimeout(SKQ.idle); SKQ.idle = 0;
   if (SKQ.worker || SKQ.dead) return SKQ.worker;
   if (typeof Worker === 'undefined') { SKQ.dead = true; return null; }
   try {
@@ -8232,8 +8240,13 @@ function skillWorker() {
 async function skillFactsOf(g) {
   const w = skillWorker();
   if (w) {
-    const d = await new Promise(res => { SKQ.wait.set(g.id, res); try { w.postMessage({ id: g.id, g: skillMsg(g) }); } catch (e) { SKQ.wait.delete(g.id); res({ err: e.message }); } });
-    if (d) return d.f || null; // (d.err: this game failed; null: the worker failed to start, so the slices below)
+    const d = await new Promise(res => {
+      const to = setTimeout(() => { SKQ.wait.delete(g.id); res({ late: true }); }, SKQ.ms);
+      SKQ.wait.set(g.id, x => { clearTimeout(to); res(x); });
+      try { w.postMessage({ id: g.id, g: skillMsg(g) }); } catch (e) { clearTimeout(to); SKQ.wait.delete(g.id); res({ err: e.message }); }
+    });
+    if (d && d.late) { skillWorkerStop(); if (++SKQ.late >= 3) SKQ.dead = true; } // no answer in time: this game in slices, a fresh worker for the next
+    else if (d) { SKQ.late = 0; return d.f || null; } // (d.err: this game failed; null: the worker failed to start, so the slices below)
   }
   await idleWait();
   return SKL.factsOfGameAsync(gameCopy(g), slicer(BG_MS));
@@ -8253,7 +8266,10 @@ function skillPump() {
         if (S.imported.has(id)) store.put('games', id, gameDoc(g)).catch(() => {});
         skillDirty();
       }
-    } finally { SKQ.running = null; skillDirty(true); if (SKQ.q.length) skillPump(); else skillWeekCheck(); }
+    } finally {
+      SKQ.running = null; skillDirty(true);
+      if (SKQ.q.length) skillPump(); else { skillWeekCheck(); clearTimeout(SKQ.idle); SKQ.idle = setTimeout(skillWorkerStop, SKQ.idleMs); } // the worker stops when idle
+    }
   })();
 }
 // the card's numbers (js/stats.js skillsNow), made again after any game's facts change: at most once per idle slice, and the card on screen redrawn

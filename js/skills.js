@@ -9,7 +9,7 @@ import { LABV, sigOf, labelGame, labelGameAsync, accuracy } from './review.js';
 import { lineOk } from './pv.js';
 
 // the facts' own rule version: a change of it, of the classification (CLSV) or of the labels (LABV) makes every game's facts again
-export const SKV = 1;
+export const SKV = 2; // 2: the signature hashes the stored lines (factsSig); closed-account games left out of the duels
 export const SKFV = `${SKV}.${CLSV}.${LABV}`;
 const DAY = 864e5;
 
@@ -137,7 +137,7 @@ export function skillFacts(g, L, cls, ocls) {
   const score = resultScore(g.result), w = [at80(me) ? 1 : 0, at80(other(me)) ? 1 : 0, score];
   let q = null;
   if (w[0] && score < 1) { const top = cls.events.filter(e => e.wb >= 50).sort((a, b) => b.drop - a.drop)[0]; q = top ? [top.kind, top.ply] : ['none', null]; }
-  return { sig: sigOf(g), ok: pvOk(g, cls.events, ocls.events), x, o: pack(plies(e => e.ply < 20)), t: events(EV_LENS.t), h: events(EV_LENS.h), c: events(EV_LENS.c), p: events(EV_LENS.p),
+  return { sig: factsSig(g), ok: pvOk(g, cls.events, ocls.events), x, o: pack(plies(e => e.ply < 20)), t: events(EV_LENS.t), h: events(EV_LENS.h), c: events(EV_LENS.c), p: events(EV_LENS.p),
     e: eg.na >= 3 && eg.nb >= 3 ? pack(eg) : null, m, w, q, k };
 }
 // the same game from his opponent's side (the same code reads both): its positions are the game's
@@ -149,8 +149,22 @@ export async function factsOfGameAsync(g, pause) {
   const L = await labelGameAsync(g, {}, pause), c = await classifyGameAsync(g, pause), o = await classifyGameAsync(flipped(g), pause);
   return skillFacts(g, L, c, o);
 }
-// stored facts that still belong to the game: the same rules (skfv) and the same labels' signature
-export const factsFresh = (f, skfv, g) => !!f && skfv === SKFV && !!g.ev && f.sig === sigOf(g);
+// The facts' signature: the labels' (plies analysed, deep entries, quick searches) and a hash of every stored line, its moves and its score, the
+// engine's move and the quick search's move of each position. The repair of short lines (js/pv.js, tools/repair_pv.mjs) changes lines without
+// changing the counts: the hash sees it, so any change of the analysis makes the facts again.
+export function linesHash(g) {
+  let h = 0x811c9dc5;
+  const add = s => { s = String(s); for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 0x01000193) >>> 0; } h ^= 124; h = Math.imul(h, 0x01000193) >>> 0; };
+  for (const e of g.ev || []) {
+    if (!e) { add('-'); continue; }
+    add(e.b || ''); add(e.q || ''); add(e.d ? 'd' : ''); add(e.tb ? 't' : '');
+    for (const l of e.l || []) { add(l.t + l.v); for (const u of l.pv || []) add(u); add(l.tb ? 't' : ''); }
+  }
+  return h.toString(36);
+}
+export const factsSig = g => `${sigOf(g)}:${linesHash(g)}`;
+// stored facts that still belong to the game: the same rules (skfv) and the same analysis (factsSig)
+export const factsFresh = (f, skfv, g) => !!f && skfv === SKFV && !!g.ev && f.sig === factsSig(g);
 
 /* ---------- duels and the gap ---------- */
 // one skill's duel in a game: { a (his loss), b (his opponent's), ply (his costliest), s (1 he won it, 0.5 even, 0 lost) } or null
@@ -170,13 +184,14 @@ export function gapOf(list) {
   const D = dp(p) - anchor, se = 400 / (Math.LN10 * Math.sqrt(p * (1 - p) * n)), z = D / se;
   return { n, w, d, l, D, se, z, word: n < MIN_DUELS ? 'few' : z <= -2 ? 'below' : z >= 2 ? 'above' : 'level' };
 }
-// a game counts when it is analysed, not pending, with both ratings (coach games are never in the list)
-export const skillGame = g => !!(g && g.ev && g.ev.length && !g.pending && g.myElo && g.oppElo);
-// The games of [from, to) in ms with their facts: -> { W: [{ g, f }], pending (no facts yet), recheck (facts failing R) }
-export function windowOf(games, factsOf, from, to) {
+// a game counts when it is analysed, not pending, with both ratings (coach games are never in the list), and not against an account Chess.com
+// closed for fair play (`voided`, js/fairplay.js voidIds): like every results stat, a cheater's moves are no fair comparison
+export const skillGame = (g, voided = null) => !!(g && g.ev && g.ev.length && !g.pending && g.myElo && g.oppElo && !(voided && voided.has(g.id)));
+// The games of (from, to) in ms with their facts: -> { W: [{ g, f }], pending (no facts yet), recheck (facts failing R) }
+export function windowOf(games, factsOf, from, to, voided = null) {
   const W = []; let pending = 0, recheck = 0;
   for (const g of games) {
-    const t = g.end * 1000; if (t >= to || t <= from || !skillGame(g)) continue;
+    const t = g.end * 1000; if (t >= to || t <= from || !skillGame(g, voided)) continue;
     const f = factsOf(g); if (!f) { pending++; continue; } if (!f.ok) { recheck++; continue; }
     W.push({ g, f });
   }
@@ -185,18 +200,17 @@ export function windowOf(games, factsOf, from, to) {
 // a window's duels of one skill, newest first: [{ g, a, b, ply, s, d }]
 export const duelsIn = (W, id) => W.map(({ g, f }) => { const x = duelOf(f, id); return x && { g, ...x, d: g.myElo - g.oppElo }; }).filter(Boolean);
 // Converting, a plain rate: of his games at 80%+ before two of his moves, how many he won, drew and lost; the thrown ones with their kind.
-// `voided` (fair play): a game whose result is left out is not counted.
-export function convOf(W, voided = null) {
-  const mine = W.filter(({ g, f }) => f.w && f.w[0] && !(voided && voided.has(g.id)));
+export function convOf(W) {
+  const mine = W.filter(({ f }) => f.w && f.w[0]);
   const won = mine.filter(x => x.f.w[2] === 1).length, drew = mine.filter(x => x.f.w[2] === 0.5).length;
   const thrown = mine.filter(x => x.f.w[2] < 1).map(({ g, f }) => ({ g, kind: f.q ? f.q[0] : 'none', ply: f.q ? f.q[1] : null, s: f.w[2] }));
   return { n: mine.length, won, drew, lost: mine.length - won - drew, thrown };
 }
 // Every row over the DAYS days before `at` (ms): -> { at, from, n (games), pending, recheck, rows: { id: gapOf(...) }, conv }
 export function skillsAt(games, factsOf, { at, DAYS, voided = null }) {
-  const from = at - DAYS * DAY, { W, pending, recheck } = windowOf(games, factsOf, from, at), rows = {};
+  const from = at - DAYS * DAY, { W, pending, recheck } = windowOf(games, factsOf, from, at, voided), rows = {};
   for (const id of TRACK) rows[id] = gapOf(duelsIn(W, id));
-  return { at, from, n: W.length, pending, recheck, rows, conv: convOf(W, voided) };
+  return { at, from, n: W.length, pending, recheck, rows, conv: convOf(W) };
 }
 // The same at each week end in `ends` (ms, oldest first): the trend of the gap. A point needs MIN_DUELS duels (else null).
 export function skillTrend(games, factsOf, { ends, DAYS, voided = null }) {
@@ -244,9 +258,9 @@ export function bookFacts(trees, { from, to, onBy }) {
 const sideOf = v => (v < 0 ? 'b' : 'a'); // below / above his level
 export function insights(o) {
   const { games, factsOf, at, prevAt, DAYS, HALF, pick, cur, prev, voided = null, book = [] } = o, out = [];
-  const { W } = windowOf(games, factsOf, at - DAYS * DAY, at);
+  const { W } = windowOf(games, factsOf, at - DAYS * DAY, at, voided);
   // thrown wins: 6 or more, and one class 2/3 of them
-  { const T = convOf(W, voided).thrown, n = T.length, tac = T.filter(x => thrownClass(x.kind) === 'tac').length, a = Math.max(tac, n - tac);
+  { const T = convOf(W).thrown, n = T.length, tac = T.filter(x => thrownClass(x.kind) === 'tac').length, a = Math.max(tac, n - tac);
     if (n >= 6 && a / n >= 2 / 3) out.push({ id: 'thrown', skill: 'converting', key: tac >= n - tac ? 'thrown.tac' : 'thrown.quiet', params: { a, n, b: n - a }, z: (a / n - 0.5) / Math.sqrt(0.25 / n) }); }
   // the clock: 100+ low-clock moves; blunders from 4+ games, 2 at most from one; the capped rate 1.5x his other moves' or more
   { let lowN = 0, lowB = 0, gk = 0, hiN = 0, hiB = 0, all60 = true;
@@ -259,7 +273,7 @@ export function insights(o) {
       }
     } }
   // fell / rose: the last HALF days against the HALF before (no duel in both), 100+ apart at z 2.5+, at this week end and the one before
-  { const halves = t => { const A = windowOf(games, factsOf, t - HALF * DAY, t).W, B = windowOf(games, factsOf, t - 2 * HALF * DAY, t - HALF * DAY).W, r = {};
+  { const halves = t => { const A = windowOf(games, factsOf, t - HALF * DAY, t, voided).W, B = windowOf(games, factsOf, t - 2 * HALF * DAY, t - HALF * DAY, voided).W, r = {};
       for (const id of PICKABLE) { const a = gapOf(duelsIn(A, id)), b = gapOf(duelsIn(B, id)); if (a.n < MIN_DUELS || b.n < MIN_DUELS) continue; const d = a.D - b.D; r[id] = { a, b, d, z: d / Math.hypot(a.se, b.se) }; }
       return r; };
     const h1 = halves(at), h0 = halves(prevAt);

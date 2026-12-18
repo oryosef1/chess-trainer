@@ -92,6 +92,19 @@ test('2. both sides alike: on both seeds, the facts of the flipped game are the 
   }
   assert.ok(n > 400, 'games ' + n);
 });
+test('2. both sides alike: a miss right after the other side\'s blunder (oppJustBlundered) is in no Tactics loss, his or, on the flipped game, the opponent\'s', () => {
+  // a seed game where his opponent missed a win right after Or's own blunder: the opponent's Tactics loss leaves that event out
+  const r1 = x => Math.round(x * 10) / 10, tac = e => e.kind === 'tactic' || (e.kind === 'missed' && !e.oppJustBlundered);
+  const g = OR.find(x => classifyGame({ ...x, color: other(x.color) }).events.some(e => e.kind === 'missed' && e.oppJustBlundered && e.drop >= 8));
+  assert.ok(g, 'a game with such a miss');
+  const oev = classifyGame({ ...g, color: other(g.color) }).events, miss = oev.filter(e => e.kind === 'missed' && e.oppJustBlundered);
+  assert.equal(g.skf.t[1], r1(oev.filter(tac).reduce((a, e) => a + e.drop, 0)));
+  assert.notEqual(g.skf.t[1], r1(oev.filter(e => tac(e) || e.kind === 'missed').reduce((a, e) => a + e.drop, 0)));
+  // flipped, the same moves are his: the same events, flagged the same, out of his Tactics loss
+  const F = SK.factsOfGame(flip(g)), mine = classifyGame(flip(g)).events;
+  for (const e of miss) assert.ok(mine.some(x => x.ply === e.ply && x.kind === 'missed' && x.oppJustBlundered), 'ply ' + e.ply);
+  assert.equal(F.t[0], g.skf.t[1]); assert.equal(F.t[1], g.skf.t[0]);
+});
 test('2. R: on every game pvOk accepts, every lens event of both sides has a readable line after it; a short line after one side\'s event leaves the game out for both', () => {
   let n = 0, ev = 0;
   for (const g of [...OR, ...BINI]) {
@@ -147,8 +160,12 @@ test('4. skillsAt: one 28-day window for every skill, the gap with its anchor, t
   const cr = SK.skillsAt(cv.map(x => x.g), g => cv.find(x => x.g === g).f, { at: T, DAYS: 28 });
   assert.deepEqual({ n: cr.conv.n, won: cr.conv.won, drew: cr.conv.drew, lost: cr.conv.lost, thrown: cr.conv.thrown.length }, { n: 4, won: 2, drew: 1, lost: 1, thrown: 2 });
   assert.equal(cr.rows.converting, undefined); assert.equal('D' in cr.conv, false);
-  // voided (fair play): its result is left out of Converting
+  // voided (fair play): a game against a closed account is left out of Converting and of every duel
   assert.equal(SK.skillsAt(cv.map(x => x.g), g => cv.find(x => x.g === g).f, { at: T, DAYS: 28, voided: new Set(['a']) }).conv.won, 1);
+  const vd = SK.skillsAt(games, fo, { at: T, DAYS: 28, voided: new Set(['new']) });
+  assert.deepEqual([vd.n, vd.rows.endgames.n, vd.rows.endgames.w], [1, 1, 0]);
+  const vs = SX.skillsNow({ games, skf: Object.fromEntries(list.map(x => [x.g.id, x.f])), voided: new Set(['new']), now: T });
+  assert.deepEqual([vs.rows.endgames.n, vs.total], [1, 3]);
 });
 
 /* ---------- the weekly pick ---------- */
@@ -323,11 +340,19 @@ test('7. skillEntry: only a pick with material, first and never a must-do; none 
 /* ---------- fresh facts ---------- */
 test('8. facts are fresh: skfv or the labels\' signature changing makes them again; setLabels calls setSkill on every path; sw.js has the files', () => {
   const g = OR[0];
-  assert.ok(SK.factsFresh(g.skf, g.skfv, g)); assert.equal(g.skfv, SK.SKFV); assert.equal(g.skf.sig, sigOf(g));
+  assert.ok(SK.factsFresh(g.skf, g.skfv, g)); assert.equal(g.skfv, SK.SKFV); assert.equal(g.skf.sig, SK.factsSig(g)); assert.ok(g.skf.sig.startsWith(sigOf(g) + ':'));
   assert.equal(SK.factsFresh(g.skf, '0.6.2', g), false);
   const deeper = { ...g, ev: g.ev.map((e, i) => (i === 3 && e ? { ...e, d: 1 } : e)) }; assert.equal(SK.factsFresh(g.skf, g.skfv, deeper), false);
-  // the stored facts are what the worker makes from the game now
-  for (const x of [...OR.slice(0, 12), ...BINI.slice(0, 12)]) assert.deepEqual(SK.factsOfGame(x), x.skf, x.id);
+  // a line made longer (the repair of short lines: the counts stay the same) or a new quick search: not fresh either
+  const i = g.ev.findIndex(e => e && e.l.length && e.l[0].pv.length >= 2 && !e.d);
+  const longer = { ...g, ev: g.ev.map((e, k) => (k === i ? { ...e, l: [{ ...e.l[0], pv: [...e.l[0].pv, 'h2h3'] }, ...e.l.slice(1)] } : e)) };
+  assert.equal(sigOf(longer), sigOf(g)); assert.equal(SK.factsFresh(g.skf, g.skfv, longer), false);
+  const quick = { ...g, ev: g.ev.map((e, k) => (k === i ? { ...e, q: e.q === 'a2a3' ? 'a2a4' : 'a2a3' } : e)) }; assert.equal(SK.factsFresh(g.skf, g.skfv, quick), false);
+});
+test('8. every seed\'s stored facts are factsOfGame made now from its analysis (tools/seeds_all.mjs leaves none stale)', () => {
+  let n = 0;
+  for (const x of [...OR, ...BINI]) { if (!x.ev || !x.ev.length) continue; assert.equal(x.skfv, SK.SKFV, x.id); assert.deepEqual(x.skf, SK.factsOfGame(x), x.id); n++; }
+  assert.equal(n, OR.length + BINI.length);
 });
 test('8. where module workers fail: the facts made a move at a time in slices are the worker\'s', async () => {
   let waits = 0; const pause = () => (++waits % 5 ? null : Promise.resolve());

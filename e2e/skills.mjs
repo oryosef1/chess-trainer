@@ -145,6 +145,16 @@ export async function skills({ url, browser }) {
         // the observer works: an 80 ms task of our own is seen
         const seen = await page.evaluate(async () => { const n = window.__lt.length; setTimeout(() => { const t = performance.now(); while (performance.now() - t < 80); }, 0); await new Promise(r => setTimeout(r, 800)); return window.__lt.slice(n); });
         check(dev, 'the long-task observer sees a long task of 80 ms', seen.some(d => d >= 70), JSON.stringify(seen));
+        // a worker that does not answer in time: those games are made in idle slices, the pass ends; an idle worker stops
+        const late = await page.evaluate(async () => {
+          const Q = __ct.SKQ, F = __ct.skillFacts(), ids = __ct.S.games.slice(0, 2).map(g => g.id); Q.ms = 1; Q.idleMs = 400;
+          for (const id of ids) delete F[id];
+          for (const g of __ct.S.games.slice(0, 2)) __ct.setSkill(g);
+          const t0 = Date.now(); while ((Q.running || Q.q.length) && Date.now() - t0 < 120000) await new Promise(r => setTimeout(r, 100));
+          const got = ids.every(id => !!F[id]), running = !!Q.running; await new Promise(r => setTimeout(r, 1200));
+          const out = { got, running, worker: !!Q.worker, dead: Q.dead, card: document.querySelector('#me-skill')?.innerText || '' }; Q.ms = 10000; Q.idleMs = 30000; return out;
+        });
+        check(dev, 'a worker that does not answer in 10 s: the game is made in idle slices, the pass ends, the card leaves "Reading"; an idle worker stops', late.got && !late.running && !late.worker && !late.dead && !/Reading/.test(late.card), JSON.stringify(late));
         await cdp.send('Emulation.setCPUThrottlingRate', { rate: 1 });
         check(dev, `the first pass at 4x: ${lt.read} of ${lt.total} games in ${Math.round((Date.now() - t0) / 1000)} s in the worker, the card filled; the longest main-thread task ${Math.max(0, ...lt.lt)} ms (${lt.lt.length} over 50)`,
           !lt.dead && lt.read === lt.total && Math.max(0, ...lt.lt) <= 200 && /Every skill at your level/.test(lt.card) && /Reading your games/.test(mid), JSON.stringify({ lt: lt.lt.slice(0, 20), mid, card: lt.card }));

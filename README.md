@@ -78,7 +78,7 @@ Skill ratings and insights (spec: `docs/specs/2026-12-18-skills.md`). Each game'
 ends (`weekEnds`) and the names (`SKILL_NAMES`), and gives `skillsNow` (every row, the trend, Converting's rate), `skillDuels`, `skillWeek` (the skill of
 the week and the insights, once at the week change, `S.meta.skillWeek`) and `skillHistory` (`S.meta.skillWeeks`). Me has a compact card between Your
 focus and This week; the rows are on `#me-skills`, each skill's detail on `#skill-<id>`. The day plan's entry is `skillEntry` (first in its block, never a
-must-do), added through js/plan.js's one hook (`withSkill`). Words: `js/skilltext.js`, Hebrew `js/i18n-he-skills.js`. Seeds: `node tools/reclassify_seeds.mjs --skf`.
+must-do), added through js/plan.js's one hook (`withSkill`). Words: `js/skilltext.js`, Hebrew `js/i18n-he-skills.js`. Seeds: `node tools/seeds_all.mjs` (below).
 Tests: `tests/skills.test.mjs`, `tests/skills-he.test.mjs`, `e2e/skills.mjs`.
 
 ## Looks
@@ -186,8 +186,10 @@ Lessons and Hebrew (fixes lane B):
     node tools/acc_eval.mjs --cache DIR [--fixture 15]    # accuracy formulas x objective tests (who won, 189939130130, one player's spread, chess.com); rebuilds tests/fixtures/acc-games.json
     node tools/quick_labels.mjs [--redo] [--apply]        # strict Brilliant and Great: the quick search for the seeds (tools/quicklib.mjs, cached), counts, every Brilliant
 
-The seeds' labels: run `repair_pv.mjs --apply` (longer lines), then `reclassify_seeds.mjs` (`--thr <cache>` when his threats were searched
-again; without it the seeds keep their `g.thr`), then `quick_labels.mjs --apply`. Each of them
+The seeds' labels and skill facts: one command, `node tools/seeds_all.mjs [--thr <cache>]`, runs `repair_pv.mjs --apply` (longer lines),
+`reclassify_seeds.mjs` (`--thr <cache>` when his threats were searched again; without it the seeds keep their `g.thr`), `quick_labels.mjs
+--apply` and `reclassify_seeds.mjs --skf` (the skill facts of the analysis as it now is), in that order. Each of them also stamps the skill
+facts (`skf`, whose signature hashes every stored line, so a changed line never leaves them stale; tests/skills.test.mjs checks them). Each of them
 fills the quick search (`ev.q`, tools/quicklib.mjs: the app's own lite engine, one thread, a cleared hash, depth 4) before it stamps the labels,
 so any one of them alone leaves no Brilliant or Great waiting; `quick_labels.mjs --redo --apply` searches every stored `q` again.
 
