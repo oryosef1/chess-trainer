@@ -11,7 +11,7 @@ export const T = {
   accuracy: 'Accuracy',
   accuracyHelp: "Accuracy: how close your moves came to the engine's best, worked out the way Lichess does it. Only moves: moves where one move was clearly better than the rest (by 10 points or more), and how many of them you found. Great: such a move, by 20 points or more, that is not a check or a capture that wins material.",
   onlyMoves: (k, n) => `Only moves found: ${k} of ${n}`, accQ: 'What these numbers mean',
-  chesscom: 'Open on chess.com',
+  chesscom: 'Open on chess.com', lichess: 'Open on Lichess',
   graphHint: 'Tap or drag the graph to jump to a move.',
   startReview: 'Start review', yourMistakes: 'Your mistakes', backSummary: 'Back to the summary',
   nextKey: 'Next key moment', noMoreKey: 'No more key moments.', showLine: 'Show line', retry: 'Retry', more: 'More',
@@ -48,7 +48,7 @@ export const T = {
 export function allSamples() {
   const out = [];
   for (const l of Object.keys(LABEL_EN)) { out.push(LABEL_EN[l], T.head(l, 'Nf3'), T.head(l, 'exd4'), T.head(l, 'O-O')); }
-  for (const k of ['you', 'him', 'accuracy', 'accuracyHelp', 'chesscom', 'graphHint', 'startReview', 'yourMistakes', 'backSummary', 'nextKey', 'noMoreKey', 'showLine', 'retry', 'more', 'stepIntro',
+  for (const k of ['you', 'him', 'accuracy', 'accuracyHelp', 'chesscom', 'lichess', 'graphHint', 'startReview', 'yourMistakes', 'backSummary', 'nextKey', 'noMoreKey', 'showLine', 'retry', 'more', 'stepIntro',
     'mateLine', 'drawLine', 'brilliantLine', 'greatLine', 'bookLine', 'forcedLine', 'found', 'retryRight', 'retryNot', 'priceAns', 'deepWait',
     'fixOnce', 'skip', 'nextMistake', 'fixGo', 'kmRest', 'accQ', 'retryAny', 'checkingMove', 'retryUnknown']) out.push(T[k]);
   out.push(T.alsoGood('Nf3'));

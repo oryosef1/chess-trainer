@@ -20,10 +20,22 @@ the new-move budget; `planTrees()`) or leaves it out (`activeTrees()` is the rep
 the same position differently, the opening panel shows both, the prep one labelled. Checked like the others, and the result kept for the unit test:
 
     ~/chess-trainer-tools/.venv/bin/python tools/check.py js/najdorf.js NPIECES w --sf --depth 22 --ends --json tests/fixtures/najdorf-check.json [--cache FILE]
-Bini's Dragon is Or's through his own move order (`binisDragon` in `js/dragon.js`, used by `applyRep`): 1.e4 c5 2.Nf3 g6 3.d4 cxd4 4.Nxd4 Bg7 5.X Nc6
+Bini's Dragon is Or's through his own move order (`binisDragon` in `js/dragon.js`, his `dragon-b` in `js/repcat.js`): 1.e4 c5 2.Nf3 g6 3.d4 cxd4 4.Nxd4 Bg7 5.X Nc6
 is Or's 4...g6 5.X Bg7 (5.Nc3, 5.c4, 5.Be2), so every piece from there is shared (same id and cards; `BINI_FIFTH` gives his 5...Nc6 its reason and quiz);
 his own pieces (`BINI_DR`, ids `adg-*`) add 4.Qxd4, 3.c3 d5, 3.Nc3, 3.Bc4, 3.c4, 5.Be3 and 5.Nb3, and the 2...Nc6-only lines are left out.
 Check them with `tools/check.py js/dragon.js BINI_DRPIECES b --sf --only <ids>`.
+
+## Profiles and their config
+
+Each profile's choices live in its saved data (`S.meta`; spec `docs/specs/2026-12-19-new-users.md` section 0): `rep` (its trees by catalogue id,
+`js/repcat.js`: `{ w, e4, d, prep, kept }`), `games` (rapid, or rapid and blitz), `rules` (the game rules), `seed` (games analysed offline that ship
+with the app), `owner` (the lessons' own-game positions are his: they ship without the opponents' names, his own games name them), `legacy` (the
+claude.ai version's texts) and `cfg` (the config's version). `js/profile.js` `configure` writes it once (`applyConfig` in `js/app.js`): a legacy
+profile's own, else the defaults (no trees, no seed, rapid, no rules) once the profile has a username or progress; a fresh profile sees a welcome
+card on Today (the username form, a backup file) until the first run is built. A save without a username takes the one its games name
+(`inferUser`). The device keeps a copy of the config (`ctCfg:<profile>`) for a start whose saved data does not load. `js/legacy.js` is the one
+file that knows Or's and Bini's names (`migrate`); `tests/deor.test.mjs` fails when another file in `js/` names them. `?dev` opens as Or (the
+backups' player), `?dev&fresh` as a stranger, `?dev&loadfail` as a start whose saved data did not load (`CT_E2E=stranger,deor npm run e2e`).
 
 ## Move cards
 
@@ -131,6 +143,25 @@ without `?motion`): the sticker's slap, sparkles on a Brilliant badge and a crac
 more right, a lesson's first finish or a repeat at 100%, a rank-up (once per rank), a won sparring play-out), a flame on Today when the day's plan is done; CSS animations from a few nodes, no work per frame.
 The service worker caches the pictures when first used (ART), never in the precache. Tests: `tests/pics.test.mjs`, `e2e/artwire.mjs` (shots `artwire-*`);
 `node tools/perf.mjs --parts cold,fx --devices phone --runs 1` fires each effect with motion on and reports its long tasks.
+
+## Games from Lichess
+
+A profile's games come from Chess.com, Lichess or both (Settings, Games to bring in: `S.meta.source`, `S.meta.ccUser`, `S.meta.liUser`; a new Lichess
+name is checked with `GET /api/user/<name>` first). Spec: `docs/specs/2026-12-19-new-users.md` D2. `js/sites.js` is pure: the export's URL
+(`gamesUrl`: the first import asks for the last 90 days, 100 games, newest first; a sync asks `since` the cursor, 30 games, oldest first; `pgnInJson`,
+`clocks`, `evals`, `accuracy`, `opening`, `perfType` from the speed setting), the NDJSON body read as it arrives (`readNdjson`, which also says whether
+the body came whole), one request to Lichess at a time shared with the scout (`LIQ`: a 429 waits a minute, Today and Import say "Lichess asked us to
+slow down", then one more ask; a second 429 stops it for the session; `?dev&li429=ms` shortens the wait), a game mapped to the app's shape (`gameOf`
+from the export, `gameOfPgn` from a pasted or downloaded PGN: id `li-<id>`, `createdAt`, `site: 'lichess'` so fair play leaves it alone, the
+termination in Chess.com's words, Lichess's opening name in `g.opening`) and Lichess's own evaluations (`evalsOf` -> `g.lev`, the app's line format:
+centipawns and mates from White's side, one position later than Lichess numbers them). The cursor is by creation time, as Lichess's `since` is
+(`S.meta.liCur`, `sinceOf`), and moves only after a whole export (`nextCursor`: as many games as asked, or a body that ended cleanly); a new name or
+new speeds ask as a first import again. `g.lev` orders a batch (`queueOrder`) and seeds the deep check (`levPlies`: the positions Lichess flags and
+the quick pass does not); the app's own analysis always runs and replaces it. Each site is its own rating series: every rating number (Me, This
+week's A -> B, the rating line, the skills' anchor, the roast's cover) reads the main site's (`mainSite()`: the only site, or for a player on both
+`S.meta.mainSite`, Settings' Main site, by default the one with the most rated games in 90 days, kept); Me shows the other site's rating small beside
+it (`js/stats.js` `onSite`, `siteRating`, `mainSiteOf`). Tests: `tests/lichess.test.mjs` (the recorded fixture
+`tests/fixtures/lichess-penguingim1.ndjson`; no network), `e2e/lichess.mjs` (lichess.org mocked).
 
 ## Desktop mode
 

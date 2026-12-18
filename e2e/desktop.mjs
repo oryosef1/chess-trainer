@@ -9,7 +9,10 @@
 // The game screens need CT_BACKUP (Or's backup); the route sweep runs without it. Shots: e2e/shots/desktop-<screen>-3440[-he].
 import { openApp, loadBackup, errors, noHorizontalScroll, shot, seedLook, ROUTES } from './helpers.mjs';
 import { existsSync } from 'node:fs';
+import { walk } from './deskwalk.mjs';
 
+// the six tab pages: at 3440 each uses at least 70% of the viewport's width (Or 2026-12-21)
+const TABS = ['today', 'train', 'openings', 'games', 'me', 'settings'];
 const sleep = (page, ms) => page.waitForTimeout(ms);
 const go = async (page, h, ms = 1500) => { await page.evaluate(x => { location.hash = x; }, h); await sleep(page, ms); };
 async function ctxPage(browser, url, { w, h, lang = 'en' }) {
@@ -52,11 +55,45 @@ const look = page => page.evaluate(async () => {
   pass('.topbar');
   window.scrollTo(0, 0); await new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)));
   const B = board ? box(board) : null, W = bw ? box(bw) : null;
-  const panel = bw ? [...root.children].filter(e => e !== bw && vis(e)).map(box) : [];
+  const panel = bw ? [...root.children].filter(e => e !== bw && !e.matches('.topbar') && vis(e)).map(box) : [];
+  // layout faults (Or 2026-12-20, "a lot of issues in big screen"): the header spans board and panel, the actions sit under their content, the graphs draw
+  const bar = root.querySelector(':scope > .topbar'), act = [...root.children].find(e => e.matches('#act, #actions, .actions') && vis(e));
+  const pn = bw ? [...root.children].filter(e => e !== bw && !e.matches('.topbar') && vis(e)) : [];
+  const px = pn.length ? Math.max(...pn.map(e => box(e).r)) : 0, pl = pn.length ? Math.min(...pn.map(e => box(e).x)) : 0;
+  const hdr = bar && B ? { l: Math.round(box(bar).x - box(bw).x), r: Math.round(px - box(bar).r), bot: Math.round(box(bw).y - box(bar).b) } : null;
+  const before = act ? pn.filter(e => e !== act && box(e).b <= box(act).y + 1) : [];
+  const flat = document.documentElement.scrollHeight <= innerHeight + 2;
+  const gap = act && before.length && flat ? Math.round(box(act).y - Math.max(...before.map(e => box(e).b))) : null;
+  const graphs = [...root.querySelectorAll('.rvgraph')].filter(g => g.getClientRects().length && !g.hidden).map(g => { const l = g.querySelector('.gline'); return { h: Math.round(g.getBoundingClientRect().height), line: !!l && getComputedStyle(l).display !== 'none' && (l.getAttribute('points') || '').split(' ').length >= 2 && parseFloat(getComputedStyle(l).strokeWidth) >= 2 }; });
+  const panelW = bw ? Math.round(px - pl) : null;
+  const rb = document.querySelector('.roast .rboard'), roastBoard = rb ? { w: Math.round(rb.getBoundingClientRect().width), scroll: document.querySelector('.roast').scrollHeight > innerHeight + 2 } : null;
+  // (Or 2026-12-21, big-screen round 2) the panel beside the board: the empty height above and below its content block (text, lines, buttons, action bar)
+  const void_ = B && pn.length ? { above: Math.round(Math.min(...pn.map(e => box(e).y)) - B.y), below: Math.round(B.b - Math.max(...pn.map(e => box(e).b))) } : null;
+  // the header's title sits right beside the back arrow (English and Hebrew alike): the gap between the arrow's box and the title's box
+  const xb = bar && bar.querySelector('.x'), tt = bar && bar.querySelector('.tt');
+  const ttGap = B && xb && tt ? Math.round(Math.min(Math.abs(box(tt).x - box(xb).r), Math.abs(box(xb).x - box(tt).r))) : null;
+  // how much of the text is smaller than 17 px (counted in characters; the boards, svg, hidden things and the move-quality badges, which are symbols, are not text to read)
+  const tw = document.createTreeWalker(root, NodeFilter.SHOW_TEXT); let chars = 0, small = 0;
+  for (let n; (n = tw.nextNode());) { const t = n.textContent.trim(), pe = n.parentElement; if (!t || !pe || pe.closest('.board,svg,[hidden],script,style,.cm-chessboard,.lb') || !vis(pe)) continue; chars += t.length; if (parseFloat(getComputedStyle(pe).fontSize) < 17) small += t.length; }
+  // the stat cards (a number over its label): the cells fill the card, the number on the same side as its label
+  const rtl = document.documentElement.classList.contains('rtl'), statBad = [];
+  for (const st of root.querySelectorAll('.stat')) {
+    if (!vis(st)) continue; const cells = [...st.children].filter(vis), sw = st.getBoundingClientRect().width;
+    if (new Set(cells.map(c => Math.round(c.getBoundingClientRect().top))).size === 1 && cells.reduce((a, c) => a + c.getBoundingClientRect().width, 0) < sw * 0.97) statBad.push('cells fill ' + Math.round(cells.reduce((a, c) => a + c.getBoundingClientRect().width, 0)) + ' of ' + Math.round(sw));
+    for (const c of cells) {
+      const b = c.querySelector('b'), lab = [...c.childNodes].find(n => n.nodeType === 3 && n.textContent.trim()); if (!b || !lab) continue;
+      const r1 = document.createRange(); r1.selectNodeContents(b); const r2 = document.createRange(); r2.selectNode(lab);
+      const a = r1.getBoundingClientRect(), z = r2.getBoundingClientRect(), d = rtl ? Math.abs(a.right - z.right) : Math.abs(a.left - z.left);
+      if (d > 24) statBad.push(`number ${Math.round(d)}px off its label`);
+    }
+  }
+  // the width a page uses: from its first to its last block (the sidebar and the fixed bars are not part of it)
+  const blocks = [...root.children].filter(e => vis(e) && !e.matches('.topbar, .syncslot')).map(box);
+  const used = blocks.length ? Math.round(Math.max(...blocks.map(b => b.r)) - Math.min(...blocks.map(b => b.x))) : 0;
   const ids = [...root.querySelectorAll('[id]')].map(e => e.id), dup = ids.filter((x, i) => ids.indexOf(x) !== i);
   return { kind, board: B && { w: Math.round(B.w), h: Math.round(B.h), x: Math.round(B.x) }, wrapBottom: W && Math.round(W.b), vh: innerHeight, vw: innerWidth,
     panelX: panel.length ? Math.round(Math.min(...panel.map(p => p.x))) : null, chs: column && ch ? +(column / ch).toFixed(1) : null, overlaps: [...new Set(overlaps)].slice(0, 3), out: out.slice(0, 2),
-    dup: [...new Set(dup)].slice(0, 3), dir: getComputedStyle(root.querySelector(':scope > :not(.boardwrap):not(.dsk-list)') || root).direction };
+    dup: [...new Set(dup)].slice(0, 3), hdr, gap, graphs, panelW, void: void_, ttGap, bodyPx: parseFloat(getComputedStyle(document.body).fontSize), smallText: chars ? +(small / chars).toFixed(3) : 0, statBad: statBad.slice(0, 2), used, roastBoard, dir: getComputedStyle(root.querySelector(':scope > :not(.boardwrap):not(.dsk-list):not(.topbar)') || root).direction };
 });
 
 export async function desktop({ url, browser }) {
@@ -64,7 +101,7 @@ export async function desktop({ url, browser }) {
   const rows = [], fails = [];
   const check = (dev, name, ok, info = '') => { rows.push({ dev, check: name, ok: ok ? 'yes' : 'NO', info: String(info).slice(0, 120) }); if (!ok) fails.push(`${dev} ${name}: ${info}`); };
   // the checks every screen gets; -> its look
-  const screen = async (page, dev, what, { needBoard = false } = {}) => {
+  const screen = async (page, dev, what, { needBoard = false, wide = false } = {}) => {
     const s = await noHorizontalScroll(page), L = await look(page), bad = [];
     if (!s.ok) bad.push(`sideways scroll ${s.scrollWidth}>${s.clientWidth}`);
     if (L.overlaps.length) bad.push('overlap ' + L.overlaps.join(', '));
@@ -75,6 +112,26 @@ export async function desktop({ url, browser }) {
       if (L.board.h < 0.8 * L.vh) bad.push(`board ${L.board.h} < 80% of ${L.vh}`);
       if (L.wrapBottom > L.vh + 1) bad.push(`the board and its row end at ${L.wrapBottom} > ${L.vh}`);
     }
+    if (L.kind === 'board') {
+      if (L.hdr && (L.hdr.l < -4 || L.hdr.l > 4 || L.hdr.r < -4 || L.hdr.r > 4 || L.hdr.bot < -2)) bad.push(`the header does not span the board and the panel (left ${L.hdr.l}, right ${L.hdr.r}, above the board by ${L.hdr.bot})`);
+      if (L.gap != null && L.gap > 56) bad.push(`its actions sit ${L.gap}px under the content`);
+      if (L.panelW < 480) bad.push(`panel ${L.panelW}px wide`);
+    }
+    if (L.kind === 'board' && L.void) {
+      // a panel shorter than the board: its block sits in the middle of the board's height (empty above and below, neither more than 60% of the free height, none more than X = 700 px under it)
+      const free = L.void.above + L.void.below;
+      if (L.void.below > 700) bad.push(`${L.void.below}px of empty space under the panel`);
+      if (free > 300 && (L.void.below > 0.6 * free || L.void.above > 0.6 * free)) bad.push(`the panel's content is not centred beside the board (${L.void.above}px above, ${L.void.below}px below)`);
+    }
+    if (L.kind === 'board' && L.ttGap != null && L.ttGap > 40) bad.push(`the title sits ${L.ttGap}px from the back arrow`);
+    if (L.vw >= 3000) {
+      if (L.bodyPx < 17) bad.push(`body text ${L.bodyPx}px < 17`);
+      if (L.smallText > 0.1) bad.push(`${Math.round(L.smallText * 100)}% of the text is under 17px`);
+    }
+    if (L.roastBoard && (L.roastBoard.w < 0.5 * L.vh || L.roastBoard.scroll)) bad.push(`the roast's board is ${L.roastBoard.w}px (at least ${Math.round(0.5 * L.vh)})${L.roastBoard.scroll ? ' and the card scrolls' : ''}`);
+    if (L.statBad.length) bad.push('stat card: ' + L.statBad.join(', '));
+    if (wide && L.vw >= 3000 && L.used < 0.7 * L.vw) bad.push(`the page uses ${L.used}px of ${L.vw} (under 70%)`);
+    for (const g of L.graphs) if (g.h < 64 || !g.line) bad.push(`a graph ${g.h}px high ${g.line ? '' : 'with no line drawn'}`);
     if ((L.kind === 'board' || L.kind === 'list' || L.kind === 'split') && L.chs > 75) bad.push(`text column ${L.chs}ch`);
     check(dev, what, !bad.length, bad.join(' | ') || `${L.kind}${L.board ? ' board ' + L.board.h : ''}${L.chs ? ' ' + L.chs + 'ch' : ''}`);
     return L;
@@ -246,6 +303,9 @@ export async function desktop({ url, browser }) {
           check(dev, 'keys: H gives the hint on a board screen', ha.msg !== hb || ha.marks > 0, JSON.stringify(ha));
         }
       }
+      if (backup) { // every screen and session state (e2e/deskwalk.mjs): the same checks, shots big-<screen>-3440
+        await walk(page, { on: async (name, o) => { await screen(page, dev, `walk ${name}`, { needBoard: !!o.board, wide: TABS.includes(name) }); if (big) await shot(page, `big-${name}-3440`); } });
+      }
     } catch (e) { check(dev, 'run finished', false, String(e).slice(0, 200)); await shot(page, `desktop-crash-${dev}`).catch(() => {}); }
     check(dev, 'no console errors', errs.list.length === 0, errs.list.slice(0, 2).join(' | '));
     await ctx.close();
@@ -273,6 +333,7 @@ export async function desktop({ url, browser }) {
         check(dev, 'Hebrew: the review board on the left', R.board && R.panelX > R.board.x + R.board.w, JSON.stringify(R.board) + ' ' + R.panelX);
         await go(page, 'me', 2500); await screen(page, dev, 'Me (list and report)'); await shot(page, 'desktop-me-3440-he');
       }
+      if (backup) await walk(page, { on: async (name, o) => { await screen(page, dev, `walk ${name}`, { needBoard: !!o.board, wide: TABS.includes(name) }); await shot(page, `big-${name}-3440-he`); } });
     } catch (e) { check(dev, 'run finished', false, String(e).slice(0, 200)); await shot(page, 'desktop-crash-he').catch(() => {}); }
     check(dev, 'no console errors', errs.list.length === 0, errs.list.slice(0, 2).join(' | '));
     await ctx.close(); }

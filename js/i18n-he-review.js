@@ -20,7 +20,7 @@ export const HE_REVIEW = {
   "Accuracy: how close your moves came to the engine's best, worked out the way Lichess does it. Only moves: moves where one move was clearly better than the rest (by ⟦0⟧ points or more), and how many of them you found. Great: such a move, by ⟦1⟧ points or more, that is not a check or a capture that wins material.":
     'דיוק: כמה קרובים היו המסעים שלך למסע הטוב ביותר של המנוע, מחושב כמו ב־Lichess. מסעים יחידים: מסעים שבהם מסע אחד היה טוב בבירור מכל השאר (ב־⟦0⟧ נקודות או יותר), וכמה מהם מצאת. נהדר: מסע כזה, ב־⟦1⟧ נקודות או יותר, שאינו שח ואינו לקיחה שמרוויחה חומר.',
   'Only moves found: ⟦0⟧ of ⟦1⟧': 'מסעים יחידים שמצאת: ⟦0⟧ מתוך ⟦1⟧', 'What these numbers mean': 'מה המספרים האלה אומרים',
-  'Open on chess.com': 'פתח ב־chess.com',
+  'Open on chess.com': 'פתח ב־chess.com', 'Open on Lichess': 'פתח ב־Lichess',
   'Tap or drag the graph to jump to a move.': 'לחץ או גרור על הגרף כדי לקפוץ למסע.',
   'Start review': 'התחל סקירה', 'Your mistakes': 'הטעויות שלך', 'Back to the summary': 'חזרה לסיכום',
   'Next key moment': 'הרגע הבא', 'No more key moments.': 'אין עוד רגעים חשובים.',
