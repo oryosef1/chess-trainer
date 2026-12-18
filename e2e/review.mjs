@@ -122,7 +122,8 @@ export async function review({ url, browser }) {
         const seenNow = () => page.evaluate(r => { const v = window.__ct.S.reviews[window.__ct.S.byRid[r].id]; return (v && v.seen || []).length; }, pick.rid);
         check(dev, 'a mistake that has been on screen under 1.5 s is not seen yet', (await seenNow()) === 0, '');
         // a drag on the graph that rests on the mistake does not count, however long it is held
-        await page.evaluate(() => document.querySelector('#rv-graph').scrollIntoView({ block: 'center' }));
+        await page.evaluate(() => { const gr = document.querySelector('#rv-graph'); gr.scrollIntoView({ block: 'center' }); const nv = document.querySelector('.boardwrap .nav'), r = gr.getBoundingClientRect(), nb = nv ? nv.getBoundingClientRect().bottom : 0; if (r.top < nb + 8) window.scrollBy(0, r.top - nb - 12); }); // (clear of the sticky board and its ◀ ▶ on a phone)
+        await sleep(page, 150);
         const gg = await (await page.$('#rv-graph')).boundingBox();
         await page.mouse.move(gg.x + gg.width * 0.3, gg.y + 10); await page.mouse.down();
         await page.mouse.move(gg.x + gg.width * (pick.mistakeAt / pick.N), gg.y + 10, { steps: 4 }); await sleep(page, 2000);
@@ -263,9 +264,9 @@ export async function review({ url, browser }) {
         check(dev, (phone ? 'Next' : 'Enter') + ' opens the second moment as a retry', f2.fen === FENS[pick.fixes[1]] && f2.skip && (en ? /Mistake 2 of 2/.test(f2.coach) : true), JSON.stringify(f2).slice(0, 160));
         await page.click('#rv-skip'); await sleep(page, 1500);
       }
-      const st2 = await page.evaluate(r => { const S = window.__ct.S, v = S.reviews[S.byRid[r].id]; return { fen: window.__tb.fen(), input: window.__tb.inputOn, fix: !!document.querySelector('#rv-coach .rvfixk'), badge: document.querySelector('#b .rvbadge')?.dataset.label || '',
+      const st2 = await page.evaluate(r => { const S = window.__ct.S, v = S.reviews[S.byRid[r].id]; return { fen: window.__tb.fen(), input: window.__tb.inputOn, free: !!window.__tb.free, fix: !!document.querySelector('#rv-coach .rvfixk'), badge: document.querySelector('#b .rvbadge')?.dataset.label || '',
         skip: !document.querySelector('#rv-skip').hidden, fnext: !document.querySelector('#rv-fnext').hidden, seen: (v && v.seen) || [] }; }, pick.rid);
-      check(dev, 'then the step-through from his first mistake (the badge on the board, no retry buttons)' + (n > 1 ? '; a skipped moment is not seen' : ''), st2.fen === FENS[pick.firstBad + 1] && !st2.input && !st2.fix && !!st2.badge && !st2.skip && !st2.fnext && (n < 2 || !st2.seen.includes(pick.fixes[1]) || pick.fixes[1] === pick.firstBad),
+      check(dev, 'then the step-through from his first mistake (the badge on the board, no retry buttons)' + (n > 1 ? '; a skipped moment is not seen' : ''), st2.fen === FENS[pick.firstBad + 1] && (!st2.input || st2.free) && !st2.fix && !!st2.badge && !st2.skip && !st2.fnext && (n < 2 || !st2.seen.includes(pick.fixes[1]) || pick.fixes[1] === pick.firstBad),
         JSON.stringify(st2).slice(0, 200));
 
       // the price of 1...d5 (your-book part C)
