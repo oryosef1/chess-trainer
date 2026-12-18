@@ -22,3 +22,12 @@ Our own work, drawn in code with artgen2 (`art/shared/_chess.py`, family "studio
 
 None. A family from another source would need a licence that allows a paid commercial app (MIT, BSD, Apache-2.0, CC0, CC BY or CC BY-SA),
 checked in the primary licence text of its source repository, and a line here and in Settings. The Lichess sets are mostly CC BY-NC-SA, which does not.
+
+## The Human opponent's nets (`models/maia1/`)
+
+- Source: Maia-1, the University of Toronto CSSLab (McIlroy-Young, Sen, Kleinberg, Anderson, KDD 2020), <https://github.com/CSSLab/maia-chess>, folder `maia_weights/`
+  (`maia-1100.pb.gz` to `maia-1900.pb.gz`, unchanged; SHA-256 in `models/maia1/SHA256SUMS`).
+- Licence: **GNU GPL v3** (the repository's `LICENSE`; its README: "The software is available under the GPL License"). Same family as Stockfish, which the app already
+  ships and publishes the source for. `js/maia.js` (our reader and forward pass of the lc0 net format) is written for this app and is published with it.
+- Where it is used: `js/maia.js`, `js/human.js`, `js/maia-worker.js`: the "Human" opponent (docs/specs/2026-12-19-human-bot.md).
+- Not used: Maia-2 (MIT, weights only on Google Drive) and Maia-3 (AGPL-3.0, weights included).

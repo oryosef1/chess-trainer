@@ -35,7 +35,9 @@ import { COURSES } from './courses.js';
 import * as CD from './cards.js';
 import * as PL from './plan.js';
 import * as SP from './spar.js';
+import * as HU from './human.js'; // the "Human" opponent: Maia-1 picks the move a player of that rating would make (docs/specs/2026-12-19-human-bot.md)
 import { T as SPT } from './spartext.js';
+const HUT = { loading: 'Loading the human opponent…', after: 'After the book he plays:', club: 'Like your opponents', human: 'Like a human' };
 import { installKeys } from './keys.js';
 import { gradeMove, retryPlies, nextPly, nearestPly, sameMove } from './retry.js';
 import * as RVL from './rvlines.js';
@@ -2567,6 +2569,7 @@ function boardDemo(el, { start, moves, me, firstLast = null, notes = null, marks
 // Opponent levels: the engine's top moves, and how far below the best (centipawns) a reply may be.
 // club: "Like your opponents", the sparring play-out's opponent (js/spar.js clubProbs, calibrated on his real opponents); not a chip
 const LEVELS = { 1500: { label: '1500', window: 120 }, 1800: { label: '1800', window: 60 }, 2100: { label: '2100', window: 25 }, full: { label: 'Full', window: 0 }, club: { label: 'Like your opponents', window: 1, multipv: SP.MULTIPV } };
+for (const l of HU.HUMAN_LEVELS) LEVELS[HU.humanKey(l)] = { label: 'Human ' + l, window: 0, multipv: 5, human: l }; // h1100 .. h1900: Maia's move, the engine only judges (js/human.js)
 const levelMpv = k => LEVELS[k].multipv || (LEVELS[k].window ? 5 : 1);
 const level = () => LEVELS[S.meta.oppLevel] ? S.meta.oppLevel : '1800';
 function pickReply(res, fen, lvKey = level()) {
@@ -2627,10 +2630,12 @@ function playOut({ startFen, color, lastUci = null, title = 'Play it out', onExi
     <div class="evalrow"><div class="evalbar" role="img" aria-label="Winning chances"><i id="evw"></i></div><b id="evt">…</b></div>
     <p class="msg warn" id="fifty" hidden></p>
     ${goal && goal.type === 'hold' ? '<p class="note" id="holdinfo"></p>' : ''}<p class="soft" id="pmoves"></p>
-    <div class="chips" role="group" aria-label="Opponent strength" ${strength ? 'hidden' : ''}><small class="soft" style="align-self:center">Opponent:</small>${Object.entries(LEVELS).filter(([k]) => k !== 'coach' && k !== 'club').map(([k, v]) => `<button type="button" data-lv="${k}" class="${k === level() ? 'on' : ''}">${v.label}</button>`).join('')}</div>`;
+    <div class="chips" role="group" aria-label="Opponent strength" ${strength ? 'hidden' : ''}><small class="soft" style="align-self:center">Opponent:</small>${Object.entries(LEVELS).filter(([k]) => k !== 'coach' && k !== 'club' && !HU.isHuman(k)).map(([k, v]) => `<button type="button" data-lv="${k}" class="${k === level() ? 'on' : ''}">${v.label}</button>`).join('')}</div>
+    <div class="chips" role="group" aria-label="Plays like a human" ${strength ? 'hidden' : ''}><small class="soft" style="align-self:center">Plays like a human:</small>${HU.HUMAN_CHIPS.map(l => `<button type="button" data-lv="${HU.humanKey(l)}" class="${HU.humanKey(l) === level() ? 'on' : ''}">${l}</button>`).join('')}</div>`;
   $('#actions').innerHTML = exam ? `<button type="button" id="exit">${esc(exitLabel)}</button>` : `${goal && goal.type === 'hold' ? '' : '<button type="button" class="alt" id="undo">Undo</button>'}<button type="button" class="alt" id="restart">Restart</button><button type="button" id="exit">${esc(exitLabel)}</button>`;
   for (const b of $('#exp').querySelectorAll('[data-lv]')) b.onclick = () => {
     S.meta.oppLevel = b.dataset.lv; saveMeta();
+    if (HU.isHuman(b.dataset.lv)) HU.humanPreload(HU.humanLevel(b.dataset.lv)); // the 1.3 MB net starts downloading now
     for (const x of $('#exp').querySelectorAll('[data-lv]')) x.classList.toggle('on', x === b);
   };
   const say = (t, cls = '') => { const m = $('#msg'); if (!m) return; m.className = 'msg ' + cls; m.textContent = t; };
@@ -2640,7 +2645,7 @@ function playOut({ startFen, color, lastUci = null, title = 'Play it out', onExi
     for (const id of ['#undo', '#restart']) { const b = $(id); if (b) b.disabled = hist.length < 2; } // nothing played: nothing to undo or restart
     const c = new Chess(startFen); const out = [];
     for (const h of hist.slice(1)) { try { const w = c.turn() === 'w', n = c.moveNumber(), m = c.move({ from: h.uci.slice(0, 2), to: h.uci.slice(2, 4), promotion: h.uci[4] || 'q' }); out.push((w ? `${n}.` : out.length ? '' : `${n}...`) + m.san); } catch (err) { break; } }
-    $('#pmoves').textContent = out.length ? out.join(' ') : exam ? '' : `Your move. The engine plays at ${LEVELS[lvk()].label === 'Full' ? 'full strength' : 'about ' + LEVELS[lvk()].label}.`;
+    $('#pmoves').textContent = out.length ? out.join(' ') : exam ? '' : LEVELS[lvk()].human ? `Your move. It plays like a human rated about ${LEVELS[lvk()].human}.` : `Your move. The engine plays at ${LEVELS[lvk()].label === 'Full' ? 'full strength' : 'about ' + LEVELS[lvk()].label}.`;
     if (exam && countText && $('#pocount')) $('#pocount').textContent = countText(Math.min(myMoves() + 1, maxNow()), maxNow());
   };
   const setBar = line => { const w = winFor(line, color); if (!$('#evw')) return w; $('#evw').style.width = Math.round(w) + '%'; $('#evt').textContent = `${Math.round(w)}% for you`; return w; };
@@ -2735,10 +2740,20 @@ function playOut({ startFen, color, lastUci = null, title = 'Play it out', onExi
     if (checkGoal(mine.l[0])) return;
     board.enable(color); document.body.dataset.poReady = '1'; // dev: the e2e waits for it before its next move
   };
+  // the Human levels: the game's positions (from the first move when `from` leads here) go to Maia, which says what a player of that rating plays
+  const humanFens = fen => {
+    let pre = []; try { if (from) { const c = new Chess(from.start); pre = [c.fen()]; for (const u of from.moves) { c.move({ from: u.slice(0, 2), to: u.slice(2, 4), promotion: u[4] }); pre.push(c.fen()); } pre.pop(); } } catch (e) { pre = []; }
+    const fs = [...pre, ...hist.map(h => h.fen)]; if (fs[fs.length - 1] !== fen) fs.push(fen); return fs;
+  };
+  const humanReply = async fen => {
+    const wait = setTimeout(() => say(HUT.loading), 500);
+    try { return await HU.humanMove({ fens: humanFens(fen), level: HU.humanLevel(lvk()) }); } catch (e) { console.warn('human: ' + e.message); return null; } finally { clearTimeout(wait); if (!gone() && $('#msg') && $('#msg').textContent === HUT.loading) say(''); }
+  };
   const engineMove = async (res, fen) => {
     if (gone() || !res.l.length) return;
     await anaIdle(); if (gone() || examDone || ended) return; // his reply waits while the analysis board is open
-    let u = (replyFn && replyFn(fen, res)) || (lvk() === 'club' ? sparReply(fen, res) : pickReply(res, fen, lvk()));
+    let u = (replyFn && replyFn(fen, res)) || (HU.isHuman(lvk()) ? await humanReply(fen) : null) || (lvk() === 'club' ? sparReply(fen, res) : pickReply(res, fen, HU.isHuman(lvk()) ? '1500' : lvk()));
+    if (gone() || examDone || ended) return;
     { const fx = window.__ct && window.__ct.fixedReply; if (Array.isArray(fx) && fx.length) { const c = fx.shift(); if (new Chess(fen).moves({ verbose: true }).some(m => m.from + m.to + (m.promotion || '') === c)) u = c; } } // dev only: a seeded reply for the e2e
     const mv = await board.play(u); moveSound(mv);
     if (gone() || examDone) return;
@@ -3268,7 +3283,7 @@ function vPrep(id) {
   const head = `<section class="card prephead"><div class="prep-top"><b data-notr>${esc(prep.name)}</b>${src}</div>${srcLine}${reason}
     ${when ? `<p class="soft" id="pwhen">${esc(when)}</p>` : ''}
     <p><b>${esc(PT.head(R.n, R.all.pct))}</b></p><div class="meter"><i class="good" style="width:${R.all.pct}%"></i></div>
-    <div class="row"><button type="button" id="pdrill">${esc(PT.drill)}</button><button type="button" class="alt" id="pspar">${esc(PT.spar)}</button></div>
+    ${sparOppRow()}<div class="row"><button type="button" id="pdrill">${esc(PT.drill)}</button><button type="button" class="alt" id="pspar">${esc(PT.spar)}</button></div>
     <p class="note">${esc(PT.drillSub)}</p><p class="note">${esc(PT.sparSub)}</p></section>`;
   const parts = prep.parts.map((pt, pi) => {
     const t = prep.parts.length > 1 ? (pt.side === 'w' ? PT.whenWhite : PT.whenBlack) : PT.linesHead;
@@ -3302,7 +3317,7 @@ function vPrep(id) {
   view.innerHTML = `${topbar(PT.title, { sub: PT.against, subName: prep.name, close: 'prep' })}${head}${notLearned ? `<p class="note" id="pnotl">${esc(PT.notLearned(notLearned))}</p>` : ''}${parts}${foot}`;
   if (window.__ct) window.__ct.prep = { id: prep.id, prep, ready: R };
   $('#pdrill').onclick = () => prepDrill(prep);
-  $('#pspar').onclick = () => prepSparStart(prep);
+  wireSparOpp(view); $('#pspar').onclick = () => prepSparStart(prep);
   for (const b of view.querySelectorAll('[data-line]')) b.onclick = () => { const [pi, k] = b.dataset.line.split(':').map(Number), pt = prep.parts[pi], L = pt.lines[k]; openAnalysis(new Chess().fen(), pt.side, back, { moves: sanUcis(L.san), ply: L.san.length }); };
   for (const b of view.querySelectorAll('[data-gan]')) b.onclick = () => { const [pi, k] = b.dataset.gan.split(':').map(Number), pt = prep.parts[pi], g = pt.gaps[k]; openAnalysis(new Chess().fen(), pt.side, back, { moves: sanUcis([...g.path, g.san]), ply: g.path.length + 1 }); };
   for (const b of view.querySelectorAll('[data-gsur]')) b.onclick = () => { const [pi, k] = b.dataset.gsur.split(':').map(Number); prepAddSurprise(prep, prep.parts[pi], prep.parts[pi].gaps[k]); b.disabled = true; b.textContent = PT.inSur; };
@@ -3465,7 +3480,7 @@ async function prepSparRound(sess) {
   const lines = prep.parts.find(p => p.side === side).lines;
   const dev = window.__ct && Number.isFinite(window.__ct.prepSeed) ? window.__ct.prepSeed : null, rng = dev != null ? PR.rngOf(dev + i) : Math.random;
   const log = []; if (window.__ct) window.__ct.prepSpar = { round: i, side, log };
-  playOut({ startFen: new Chess().fen(), color: side, title: prep.mode === 'games' ? PT.sparPromptGames : PT.sparPromptOpening, strength: 'club', exam: true, maxMoves: 99, exitLabel: SPT.stop,
+  playOut({ startFen: new Chess().fen(), color: side, title: prep.mode === 'games' ? PT.sparPromptGames : PT.sparPromptOpening, strength: sparOpp(), exam: true, maxMoves: 99, exitLabel: SPT.stop,
     limit: rec => PR.prepLimit(lines, rec.plies.map(x => x.san), side),
     reply: fen => { const ws = his(fen), san = ws ? PR.sampleMove(ws, rng) : null; let u = null; if (san) { try { const m = new Chess(fen).move(san); u = m.from + m.to + (m.promotion || ''); } catch (e) { u = null; } } log.push({ fen, san: u ? san : null, his: !!u }); return u; },
     countText: (k, max) => PT.sparMove(k, max),
@@ -5520,6 +5535,10 @@ const sparMeta = () => { const m = (S.meta.spar ||= {}); m.lines ||= {}; m.log |
 const sparFmt = () => (sparMeta().last && sparMeta().last.fmt === 'recall' ? 'recall' : 'spar');
 // the slot for a later human-like model (Maia): the play-out opponent's reply to a position, from the search playOut already made
 function sparReply(fen, res) { return pickReply(res, fen, 'club'); }
+// who plays after the book in a sparring play-out (spar picker and prep page): "Like your opponents" (the calibrated engine lines) or "Like a human" (Maia 1500)
+const sparOpp = () => (S.meta.sparOpp === 'human' ? HU.humanKey(1500) : 'club');
+const sparOppRow = () => `<div class="chips sparopp" role="group" aria-label="${esc(HUT.after)}" style="margin:8px 0"><small class="soft" style="align-self:center">${esc(HUT.after)}</small><button type="button" data-opp="club" class="${S.meta.sparOpp === 'human' ? '' : 'on'}">${esc(HUT.club)}</button><button type="button" data-opp="human" class="${S.meta.sparOpp === 'human' ? 'on' : ''}">${esc(HUT.human)}</button></div>`;
+const wireSparOpp = root => { for (const b of root.querySelectorAll('[data-opp]')) b.onclick = () => { S.meta.sparOpp = b.dataset.opp; saveMeta(); if (b.dataset.opp === 'human') HU.humanPreload(1500); for (const x of root.querySelectorAll('[data-opp]')) x.classList.toggle('on', x === b); }; };
 const scopeCache = new WeakMap();
 const treeScopes = T => { let x = scopeCache.get(T.P); if (!x || x.key !== T.key) scopeCache.set(T.P, x = { key: T.key, list: SP.scopesOf(T) }); return x.list; };
 // An app scope: { id, kind: 'all' | 'weak' | 'tree' | 'group' | 'line' | 'start', name, T?, parts: [{ T, pieceIds, startSet }] }
@@ -5608,6 +5627,7 @@ function vSpar(...args) {
   }).join('');
   view.innerHTML = `${topbar(SPT.title, { sub: SPT.pickSub, close: 'openings' })}
     <div class="chips spfmt" role="group" style="margin:12px 0 4px"><button type="button" data-fmt="spar" class="${fmt === 'spar' ? 'on' : ''}"><b>${esc(SPT.fmtSpar)}</b> <small>${esc(SPT.fmtSparSub)}</small></button><button type="button" data-fmt="recall" class="${fmt === 'recall' ? 'on' : ''}"><b>${esc(SPT.fmtRecall)}</b> <small>${esc(SPT.fmtRecallSub)}</small></button></div>
+    ${sparOppRow()}
     <div class="list" style="margin-top:12px">
       ${lastSc ? `<button type="button" class="item" data-sc="${esc(lastSc.id)}" id="spagain"><span><b>${esc(SPT.again)}</b> <span>${esc(lastSc.name)}</span></span></button>` : ''}
       ${nEnds >= 4 ? row('weak', SPT.weakest, esc(SPT.weakestSub(nEnds))) : ''}
@@ -5615,6 +5635,7 @@ function vSpar(...args) {
     </div>
     <section class="card"><div class="sptrees">${trees.map(treeHtml).join('')}</div></section>
     <section class="card"><h2>${esc(SPT.measure)}</h2><div class="list">${measure}</div></section>`;
+  wireSparOpp(view);
   for (const b of view.querySelectorAll('[data-fmt]')) b.onclick = () => { M.last = { ...(M.last || {}), fmt: b.dataset.fmt }; saveMeta(); for (const x of view.querySelectorAll('[data-fmt]')) x.classList.toggle('on', x === b); };
   for (const b of view.querySelectorAll('[data-sc]')) b.onclick = () => { const sc = sparScope(b.dataset.sc); if (sc) sparStart(sc, sparFmt()); };
   for (const b of view.querySelectorAll('[data-learn]')) b.onclick = () => { const T = TREES[b.dataset.tree], P = T.P.find(x => x.id === b.dataset.learn); if (P) learnThenSpar(T, P); };
@@ -5722,7 +5743,7 @@ const sparNext = sess => { if (sess.next) return sess.next(sess); sess.i++; if (
 function sparPlayOut(sess, round, fen) {
   const sid = SID;
   $('#act').innerHTML = ''; $('#why').innerHTML = ''; $('#msg').className = 'msg'; $('#msg').textContent = '';
-  playOut({ startFen: fen, color: round.T.side, lastUci: round.ucis[round.ucis.length - 1] || null, from: { start: ANA_START, moves: round.ucis.slice() }, title: SPT.poPrompt, strength: 'club', exam: true, maxMoves: 10, exitLabel: SPT.stop,
+  playOut({ startFen: fen, color: round.T.side, lastUci: round.ucis[round.ucis.length - 1] || null, from: { start: ANA_START, moves: round.ucis.slice() }, title: SPT.poPrompt, strength: sparOpp(), exam: true, maxMoves: 10, exitLabel: SPT.stop,
     countText: (k, max) => (max === Infinity ? SPT.poMoveFree(k) : SPT.poMove(k, max)),
     onDone: (rec, why, more) => { if (sid === SID) sparVerdict(sess, round, rec, why, more); } });
 }
