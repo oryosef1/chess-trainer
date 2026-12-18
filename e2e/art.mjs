@@ -14,6 +14,8 @@ import { serve } from './serve.mjs';
 import { launch, openApp, loadBackup, errors, noHorizontalScroll, shot, visibleEnglish } from './helpers.mjs';
 
 const SETS = JSON.parse(readFileSync(new URL('../img/sets/sets.json', import.meta.url), 'utf8'));
+// the sets' Hebrew names (js/i18n.js SET_HE): in Hebrew a tile shows its set's Hebrew name, still as a name (data-notr)
+const SET_HE = Function('return ' + /const SET_HE = (\{[^}]*\})/.exec(readFileSync(new URL('../js/i18n.js', import.meta.url), 'utf8'))[1])();
 const LOOK_SET = { club: 'club', arcade: 'arcade', study: 'study', classic: 'classic' };
 const BT = { green: ['#eeeed2', '#769656'], brown: ['#f0d9b5', '#b58863'], blue: ['#dee3e6', '#8ca2ad'], grey: ['#e4e4e0', '#9a9a94'] };
 const rgb = hex => `rgb(${[1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16)).join(', ')})`;
@@ -65,7 +67,7 @@ export async function art({ url, browser, shape = 'studio' }) {
       check(dev, `its title is "${en ? 'Board and pieces' : he['Board and pieces']}"`, g.title === (en ? 'Board and pieces' : he['Board and pieces']), g.title);
       const ids = g.tiles.map(t => t.id);
       check(dev, "the tiles: the look's own first, the 23 sets in sets.json order, Classic last", JSON.stringify(ids) === JSON.stringify(['look', ...SETS.map(s => s.id), 'classic']), ids.join(','));
-      check(dev, 'each set tile shows its tile image and its name as a name (data-notr)', SETS.every(s => { const t = g.tiles.find(x => x.id === s.id); return t && t.src === `img/sets/${s.id}.webp` && t.name.trim() === s.name && t.notr; }), JSON.stringify(g.tiles.slice(1, 3)));
+      check(dev, 'each set tile shows its tile image and its name as a name (data-notr)', SETS.every(s => { const t = g.tiles.find(x => x.id === s.id); return t && t.src === `img/sets/${s.id}.webp` && t.name.trim() === (en ? s.name : SET_HE[s.id] || s.name) && t.notr; }), JSON.stringify(g.tiles.slice(1, 3)));
       const own = g.tiles[0], cl = g.tiles[g.tiles.length - 1];
       check(dev, "\"The look's own\" shows the look's tile (Club Night) and is the current one", own.src === 'img/sets/club.webp' && own.on && own.pressed === 'true' && own.name.trim() === (en ? "The look's own" : he["The look's own"]), JSON.stringify(own));
       check(dev, 'Classic is last, drawn with its own pieces, named in the language', cl.svg && cl.name.trim() === (en ? 'Classic' : he.Classic) && !cl.on, JSON.stringify(cl));

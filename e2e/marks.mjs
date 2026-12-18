@@ -178,6 +178,89 @@ export async function marks({ url, browser }) {
     check(dev, 'no console errors', errs.list.length === 0, errs.list.slice(0, 2).join(' | '));
     await close();
   }
+
+  // ---- Or 2026-12-18 ("the arrows overlap the pieces, they should be transparent, all the signals on the board"): every overlay is see-through
+  //  - computed opacity of every arrow kind (and the right-click ones) <= 0.75 in all 23 sets and the look's own, grid board
+  //  - square highlights (last move, selection, hint, zone, check, right-click circles) are drawn below the pieces' layer, or at alpha <= 0.6
+  //  - dots and rings are translucent (<= 0.8) and the piece under a long arrow stays visible (pixels of the rook with and without the arrow)
+  //  Shots: overlay-<set>-phone for comic, pixel, neon, chalk, club, study: a long arrow over a rook, the last move, the move dots of a knight.
+  if (!only || only.includes('overlay')) {
+    const dev = 'overlay';
+    const OV = ['comic', 'pixel', 'neon', 'chalk', 'club', 'study'];
+    const FEN_OV = '6k1/5rpp/8/8/8/8/6PP/1N3RK1 w - - 0 1'; // a white rook on f1 faces the black rook on f7; the knight on b1 has three moves
+    const { page, close } = await launch({ phone: true, baseURL: url, browser, look: 'club' });
+    const errs = errors(page);
+    try {
+      // computed opacity of every arrow in every set, on the grid boards
+      await openApp(page, 'today', { wait: 1200 });
+      const ids = SETS().map(s => s.id);
+      const grid = await page.evaluate(async list => {
+        const { Board, setsReady } = await import('./js/board.js'); await setsReady;
+        const { MARKER_TYPE } = await import('./lib/cm-chessboard-src/extensions/right-click-annotator/RightClickAnnotator.js');
+        const wrap = document.createElement('div'); wrap.id = 'ovgrid'; wrap.style.cssText = 'position:fixed;left:0;top:0;width:400px;opacity:0;pointer-events:none';
+        document.body.append(wrap); const out = [];
+        for (const id of list) {
+          const d = document.createElement('div'); d.style.cssText = 'width:300px;height:300px;position:relative'; wrap.append(d);
+          const b = new Board(d, { fen: '6k1/5rpp/8/8/8/8/6PP/1N3RK1 w - - 0 1', set: id, coords: false });
+          for (const k of ['good', 'bad', 'warning', 'info']) b.arrow('f1f7', k);
+          b.lastMove('e1f1'); b.mark('d4', 'hint'); b.mark('e4', 'zone'); b.handle({ type: 'moveInputStarted', squareFrom: 'b1' });
+          for (const t of ['success', 'danger', 'info', 'warning']) b.cb.addMarker(MARKER_TYPE[t], 'e5');
+          await new Promise(r => setTimeout(r, 120));
+          const svg = d.querySelector('svg.cm-chessboard'), cs = e => getComputedStyle(e);
+          const arrows = [...svg.querySelectorAll('g.arrow')].map(g => +cs(g).opacity);
+          const rc = [...d.querySelectorAll('g.arrow'), ...svg.querySelectorAll('.marker[class*=marker-circle]')].map(e => +cs(e).opacity);
+          // layers: the pieces' layer comes after the tints' (markersLayer) and before the dots' and arrows' (markersTopLayer)
+          const kids = [...svg.children], pieces = svg.querySelector('g.pieces-layer'), pi = kids.indexOf(pieces);
+          const under = e => { let n = e; while (n && n.parentNode !== svg) n = n.parentNode; return kids.indexOf(n) < pi; };
+          const tints = [...svg.querySelectorAll('.marker.mk-last,.marker.mk-sel,.marker.mk-hint,.marker.mk-zone,.marker.mk-check,.marker[class*=marker-circle]')].map(e => ({ c: e.getAttribute('class'), under: under(e), op: +cs(e).opacity }));
+          const dots = [...svg.querySelectorAll('.marker.mk-dot,.marker.mk-cap')].map(e => +cs(e).opacity);
+          out.push({ id, arrows, rc, tints, dots, pi, n: kids.length });
+          b.destroy(); d.remove();
+        }
+        wrap.remove(); return out;
+      }, ids);
+      const worstA = grid.map(g => ({ id: g.id, v: Math.max(...g.arrows, ...g.rc) })).filter(g => !(g.v <= 0.75));
+      check(dev, 'every arrow and right-click mark of all 23 sets has a computed opacity <= 0.75', worstA.length === 0 && grid.every(g => g.arrows.length === 4), JSON.stringify(worstA.slice(0, 4)));
+      const solid = grid.flatMap(g => g.tints.filter(t => !t.under && !(t.op <= 0.6)).map(t => g.id + ' ' + t.c + ' ' + t.op));
+      check(dev, 'square highlights sit under the pieces\' layer or have alpha <= 0.6, in every set', solid.length === 0 && grid.every(g => g.tints.length >= 8), solid.slice(0, 4).join(' | '));
+      const thick = grid.flatMap(g => g.dots.filter(o => !(o <= 0.8)).map(o => g.id + ' ' + o));
+      check(dev, 'move dots and capture rings are translucent (<= 0.8) in every set', thick.length === 0 && grid.every(g => g.dots.length >= 3), thick.slice(0, 4).join(' | '));
+      const kinds = grid.filter(g => new Set(g.arrows.map(o => o)).size).length;
+      check(dev, 'the grid drew 4 arrow kinds per set', kinds === 23, kinds);
+      // the six sets on a phone: shot + the pixels of the rook under the arrow
+      for (const id of OV) {
+        const L = await launch({ phone: true, baseURL: url, browser, look: 'club', prefs: { set: id === 'club' ? 'look' : id } }), page = L.page;
+        await openApp(page, 'analysis', { wait: 2200 });
+        await page.evaluate(async fen => { const b = window.__tb; await b.set(fen, false); b.lastMove('e1f1'); b.handle({ type: 'moveInputStarted', squareFrom: 'b1' }); b.arrow('f1f7', 'bad'); return true; }, FEN_OV);
+        await sleep(600);
+        const info = await page.evaluate(() => { const b = window.__tb, root = b.el; return { marks: root.dataset.marks, set: document.body.dataset.set }; });
+        // the rook on f7 with and without the arrow, and the same square with the rook gone: how much of the rook still shows through the arrow
+        const sq = await page.evaluate(() => { const r = window.__tb.el.querySelector('rect[data-square="f7"]').getBoundingClientRect(); return { x: r.x, y: r.y, width: r.width, height: r.height }; });
+        const snap = async (hideArrow, hidePieces) => {
+          await page.evaluate(([a, p]) => { const svg = window.__tb.el.querySelector('svg.cm-chessboard'); for (const g of svg.querySelectorAll('g.arrows')) g.style.visibility = a ? 'hidden' : ''; for (const g of svg.querySelectorAll('g.pieces')) g.style.visibility = p ? 'hidden' : ''; }, [hideArrow, hidePieces]);
+          await sleep(120); return (await page.screenshot({ clip: sq })).toString('base64');
+        };
+        const [A, B, C, D] = [await snap(false, false), await snap(true, false), await snap(false, true), await snap(true, true)];
+        await snap(false, false);
+        const vis = await page.evaluate(async imgs => {
+          const px = async b64 => { const im = new Image(); im.src = 'data:image/png;base64,' + b64; await im.decode(); const cv = new OffscreenCanvas(im.naturalWidth, im.naturalHeight), cx = cv.getContext('2d'); cx.drawImage(im, 0, 0); return cx.getImageData(0, 0, cv.width, cv.height).data; };
+          const [a, b, c, d] = await Promise.all(imgs.map(px)); let withA = 0, without = 0, n = 0;
+          // only the pixels the arrow covers (they differ with and without it): how much of the rook's own contrast there still shows
+          for (let i = 0; i < a.length; i += 4) { let x = 0, y = 0, z = 0; for (let k = 0; k < 3; k++) { x += Math.abs(a[i + k] - c[i + k]); y += Math.abs(b[i + k] - d[i + k]); z += Math.abs(a[i + k] - b[i + k]); } if (z > 30 && y > 60) { withA += x; without += y; n++; } }
+          return { kept: withA / Math.max(1, without), pixels: n };
+        }, [A, B, C, D]);
+        check(dev, `${id}: the rook under the arrow stays visible (${(vis.kept * 100).toFixed(0)}% of its contrast shows through where the arrow covers it, need >= 20%)`, vis.pixels >= 30 && vis.kept >= 0.2, JSON.stringify(vis));
+        const op = await page.evaluate(() => +getComputedStyle(window.__tb.el.querySelector('g.arrow')).opacity);
+        check(dev, `${id}: the arrow's computed opacity is ${op} (<= 0.75)`, op <= 0.75 && op > 0, op);
+        await page.evaluate(() => window.scrollTo(0, 0)); await sleep(150);
+        await shot(page, `overlay-${id}-phone`);
+        check(dev, `${id}: the board draws ${id === 'club' ? 'club' : id}'s marks`, info.marks === id, JSON.stringify(info));
+        await L.close();
+      }
+    } catch (e) { check(dev, 'run finished', false, String(e.message || e).replace(/\x1b\[\d+m/g, '').slice(0, 900)); await shot(page, 'overlay-fail-phone').catch(() => {}); }
+    check(dev, 'no console errors', errs.list.length === 0, errs.list.slice(0, 2).join(' | '));
+    await close();
+  }
   // ---- the cost of the marks: a phone at 4x CPU throttle taps a queen with 26 moves (2 captures) in an open position; the time from the tap to the
   // frame after it (two animation frames), median of 9, on Club Night (the baseline) and the glowing or outlined sets. Target: <= 16 ms over Club.
   if (!only || only.includes('perf')) {
