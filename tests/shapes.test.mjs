@@ -39,32 +39,17 @@ test('all 23 sets ship both families, 12 pieces each, and the shipped classic sp
   }
 });
 
-// edge: the outline colour of a piece colour, then any rings the classic family was given outside it (art/rim.py): a square is met when ONE of them
-// stands out from it at 3:1. The studio family is the earlier art, measured as it is; STUDIO_BELOW lists the pieces of it that do not meet 3:1 (a decision of
-// art, not of code: redrawing a set's outline). The list must stay exactly the failures: a fix or a new failure changes it.
-const STUDIO_BELOW = [
-  'club w on light', 'club w on dark', 'club b on dark', 'study w on light', 'study w on dark', 'marble w on light', 'marble b on dark', 'lava w on light', 'lava b on light',
-  'blueprint b on light', 'blueprint b on dark', 'jade w on light', 'jade b on dark', 'steam w on light', 'steam w on dark', 'steam b on light', 'space b on light',
-  'space b on dark', 'cyber b on light', 'spooky w on light', 'ocean w on light', 'ocean w on dark',
-];
+// edge: the outline colour of a piece colour, then any rings painted outside it (art/rim.py, in both families): a square is met when ONE of them
+// stands out from it at 3:1 (sets.json "edge", measured by art/export_app.py and art/rim_studio.py).
 const meets = (edge, sq) => edge.some(c => contrast(c, sq) >= 3);
-test('outline contrast: every set, both piece colours: the classic shapes stand out from the light and from the dark square by 3:1', () => {
+test('outline contrast: every set, both shapes, both piece colours: 3:1 from the light and from the dark square', () => {
   const low = [];
-  for (const s of SETS) for (const c of ['w', 'b']) {
-    const e = s.edge && s.edge.classic && s.edge.classic[c];
-    assert.ok(Array.isArray(e) && e.length >= 1 && e.every(x => /^#[0-9a-f]{6}$/.test(x)), `${s.id} classic ${c} has a measured edge`);
-    for (const [q, sq] of [['light', s.light], ['dark', s.dark]]) if (!meets(e, sq)) low.push(`${s.id} classic ${c} on ${q}`);
+  for (const s of SETS) for (const fam of SHAPES) for (const c of ['w', 'b']) {
+    const e = s.edge && s.edge[fam] && s.edge[fam][c];
+    assert.ok(Array.isArray(e) && e.length >= 1 && e.every(x => /^#[0-9a-f]{6}$/.test(x)), `${s.id} ${fam} ${c} has a measured edge`);
+    for (const [q, sq] of [['light', s.light], ['dark', s.dark]]) if (!meets(e, sq)) low.push(`${s.id} ${fam} ${c} on ${q}`);
   }
   assert.deepEqual(low, []);
-});
-test('outline contrast, studio shapes: the pieces below 3:1 are exactly the known list', () => {
-  const low = [];
-  for (const s of SETS) for (const c of ['w', 'b']) {
-    const e = s.edge && s.edge.studio && s.edge.studio[c];
-    assert.ok(Array.isArray(e) && e.length === 1, `${s.id} studio ${c} has a measured edge`);
-    for (const [q, sq] of [['light', s.light], ['dark', s.dark]]) if (!meets(e, sq)) low.push(`${s.id} ${c} on ${q}`);
-  }
-  assert.deepEqual(low, STUDIO_BELOW);
 });
 
 test('LICENSES.md names the cburnett source and its licence, and Settings shows the credit', () => {
