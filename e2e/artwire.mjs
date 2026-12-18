@@ -287,9 +287,13 @@ export async function artwire({ url, browser }) {
         check(dev, 'the confetti is gone after about 2.5 s', (await fxNodes(page)).conf === 0 && (await fxAnims(page)).length === 0, JSON.stringify(await fxNodes(page)));
         await page.evaluate(() => __ct.resultScreen('Test drill', 'today', '7 of 10 right first time', '<p>Test.</p>', '<button type="button" id="hub">Done</button>')); await sleep(150);
         check(dev, '7 of 10 right: no confetti', (await fxNodes(page)).conf === 0);
-        // a lesson finished: confetti whatever the score
-        await page.evaluate(() => { const L = __ct.lessonList()[0]; __ct.lessonFinish(L, 2, 8); }); await sleep(150);
-        check(dev, 'a lesson finished: confetti', (await fxNodes(page)).conf === 1, JSON.stringify(await fxNodes(page)));
+        // a lesson: confetti on its first finish (whatever the score), on a repeat only at 100% (never at 7 of 8: the drill rule does not apply)
+        const lesson = (r, t) => page.evaluate(([r, t]) => { window.__lid ||= __ct.lessonList().find(L => !__ct.S.deck['l-' + L.id]).id; __ct.lessonFinish(__ct.lessonList().find(L => L.id === window.__lid), r, t); }, [r, t]).then(() => sleep(150)).then(() => fxNodes(page));
+        check(dev, "a lesson's first finish (2 of 8): confetti", (await lesson(2, 8)).conf === 1, JSON.stringify(await fxNodes(page)));
+        await sleep(2500);
+        check(dev, 'the same lesson again, 2 of 8: no confetti', (await lesson(2, 8)).conf === 0);
+        check(dev, 'again, 7 of 8: no confetti (only 100% on a repeat)', (await lesson(7, 8)).conf === 0);
+        check(dev, 'again, 8 of 8: confetti', (await lesson(8, 8)).conf === 1);
         await sleep(2500);
         check(dev, 'the end screen coach is there with motion on too', (await pics(page, '#view .coachfig.endfig')).length === 1);
         if (backup) {
@@ -327,6 +331,9 @@ export async function artwire({ url, browser }) {
           await page.evaluate(() => { __ct.S.meta.rankSeen = 0; location.hash = 'today'; }); await page.waitForSelector('#rankup', { timeout: 6000 }).catch(() => {}); await sleep(120);
           check(dev, 'a rank-up: confetti', (await fxNodes(page)).conf === 1, JSON.stringify(await fxNodes(page)));
           await page.evaluate(() => document.getElementById('rankup')?.remove()); await sleep(2500);
+          await page.evaluate(() => { __ct.S.meta.rankSeen = 0; __ct.routeIdle(); }); await page.waitForSelector('#rankup', { timeout: 6000 }).catch(() => {}); await sleep(120);
+          check(dev, 'the same rank-up card shown again: no second confetti (once per rank)', !!(await page.$('#rankup')) && (await fxNodes(page)).conf === 0, JSON.stringify(await fxNodes(page)));
+          await page.evaluate(() => document.getElementById('rankup')?.remove());
           // the finished day: a flame lit once, steady on a redraw
           await finishDay(page);
           await page.evaluate(() => __ct.routeIdle()); await sleep(200);

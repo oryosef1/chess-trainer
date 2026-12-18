@@ -114,6 +114,15 @@ test('the styles: frames and borders are tokens; the switch hides the coach; the
   for (const sel of ['.rstk', '.tcard .crest', '.opnrep .crest', 'h2 .crest', '.coachfig']) assert.ok(css.includes(sel + '{') || css.includes(sel + ','), `css/pics.css styles ${sel}`);
 });
 
+test('confetti: a rank-up once per rank; a lesson on its first finish or a repeat at 100%, never on every repeat', () => {
+  const app = read('js/app.js');
+  assert.match(app, /motion\.confetti\('rank:' \+ rk\.index\)/);
+  assert.match(app, /if \(o\.cheer \?\? PICS\.cheers\(sc\)\) motion\.confetti\(\);/, 'o.cheer decides when given (false too)');
+  assert.match(app, /first = !lessonItem\(L\)[\s\S]*?\{ cheer: first \|\| \(total > 0 && right === total\) \}/);
+  assert.match(app, /const first = !egItem\(L\)[\s\S]*?\{ cheer: first \|\| ok \}/);
+  assert.doesNotMatch(app, /cheer: true/);
+});
+
 test('"Show the coach": on by default, kept in the prefs, a switch in Settings with its Hebrew', () => {
   assert.equal(PREF_DEF.coach, true); assert.equal(migratePrefs({}).coach, true); assert.equal(migratePrefs({ coach: false }).coach, false);
   const app = read('js/app.js');

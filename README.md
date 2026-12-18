@@ -95,7 +95,7 @@ tree's name) and the prep page's part titles their crests; the coach sits in the
 picture swapped: `coachFig`), on end screens (`resultScreen`: proud from 80%, happy from half, thinking below) and empty states; Settings -> Comfort ->
 "Show the coach" (`PREF.coach`, default on; `body[data-coach=off]`). The effects are in `js/motion.js` (off under reduced motion, and under webdriver
 without `?motion`): the sticker's slap, sparkles on a Brilliant badge and a crack on a Blunder badge (once per move), confetti (a drill session with 80% or
-more right, a lesson, a rank-up, a won sparring play-out), a flame on Today when the day's plan is done; CSS animations from a few nodes, no work per frame.
+more right, a lesson's first finish or a repeat at 100%, a rank-up (once per rank), a won sparring play-out), a flame on Today when the day's plan is done; CSS animations from a few nodes, no work per frame.
 The service worker caches the pictures when first used (ART), never in the precache. Tests: `tests/pics.test.mjs`, `e2e/artwire.mjs` (shots `artwire-*`);
 `node tools/perf.mjs --parts cold,fx --devices phone --runs 1` fires each effect with motion on and reports its long tasks.
 

@@ -713,7 +713,7 @@ function showRankUp(rk) {
   const onKey = e => { if (e.key === 'Escape') close(); };
   const close = () => { el.remove(); document.removeEventListener('keydown', onKey); };
   document.addEventListener('keydown', onKey); el.addEventListener('click', close);
-  sfx.good(); $('#ru-x').focus(); motion.confetti();
+  sfx.good(); $('#ru-x').focus(); motion.confetti('rank:' + rk.index); // once per rank: a reopen or a redraw does not throw it again
 }
 function xpCard() {
   const X = xp(), lv = xpLevel(X.total), a = xpFor(lv), b = xpFor(lv + 1);
@@ -998,13 +998,14 @@ const anaBtn = () => `<button type="button" class="ana" hidden aria-label="${ana
 const flipLabel = () => (getLang() === 'he' ? 'הפוך לוח' : 'Flip board');
 const flipBtn = () => `<button type="button" class="flip" hidden aria-label="${flipLabel()}" title="${flipLabel()}"${window.matchMedia && matchMedia('(pointer: fine)').matches ? ' aria-keyshortcuts="F"' : ''}><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4v13"/><path d="M4 14l3 3 3-3"/><path d="M17 20V7"/><path d="M14 10l3-3 3 3"/></svg></button>`;
 // end of a session: what happened, then the next actions in the bottom bar. The coach's face follows the score in the headline (js/pics.js);
-// confetti for a drill session with 80% or more right, or when o.cheer (a lesson finished). o.face: a face of its own.
+// confetti for a drill session with 80% or more right; o.cheer (true or false) decides instead (a lesson: its first finish, or a repeat at 100%).
+// o.face: a face of its own.
 const resultScreen = (title, close, headline, body, actions, o = {}) => {
   paceStop();
   const sc = PICS.scoreOf(headline), face = o.face || PICS.endFace(sc, headline);
   view.innerHTML = `${topbar(title, { close })}<section class="hero" style="margin-top:12px">${PICS.img('mascot', face, { size: 84, lang: getLang(), cls: 'coachfig endfig' })}<h2>${headline}</h2>${body}</section><div class="actions">${actions}${S.fromPlan ? '<button type="button" id="plannext">Next in plan</button>' : ''}</div>`;
   if ($('#plannext')) $('#plannext').onclick = () => { S.autoNext = true; go('today'); };
-  if (o.cheer || PICS.cheers(sc)) motion.confetti();
+  if (o.cheer ?? PICS.cheers(sc)) motion.confetti();
 };
 // an empty state's coach (a hero with nothing to do yet)
 const emptyFig = () => PICS.img('mascot', 'neutral', { size: 84, lang: getLang(), cls: 'coachfig endfig' });
@@ -7655,7 +7656,7 @@ function lessonSession(L, skipId) {
   });
 }
 function lessonFinish(L, right, total, extra = '') {
-  const ok = right >= Math.ceil(total * 0.75);
+  const ok = right >= Math.ceil(total * 0.75), first = !lessonItem(L); // first: its first finish (confetti then, or on a repeat at 100%)
   if (ok) addXP(20, 'lesson');
   let it = lessonItem(L);
   if (!it) { it = { id: 'l-' + L.id, kind: 'lesson', lesson: L.id, due: addDays(localDate(), ok ? 3 : 1), step: ok ? 1 : -1, reps: 1, lapses: ok ? 0 : 1, learnedAt: Date.now() }; S.deck[it.id] = it; store.put('deck', it.id, it).catch(() => {}); }
@@ -7665,7 +7666,7 @@ function lessonFinish(L, right, total, extra = '') {
   const nx = lessonDue().filter(x => x !== L)[0] || lessonNext();
   resultScreen(L.name, 'lessons', `${right} of ${total} solved`,
     `<p>${ok ? 'You have the idea. It comes back in a few days so it stays.' : 'Not solid yet: this lesson comes back tomorrow.'} ${extra}</p>`,
-    `<button type="button" class="alt" id="back">All lessons</button>${L.practice ? `<button type="button" id="prac">${esc(L.id === 'swap' ? ST.practice : L.id === 'finish' ? CT.practise : L.id === 'histhreats' ? TT.practise : T.practice)}</button>` : ''}${nx ? `<button type="button" id="nxl">Next: <span>${esc(nx.name)}</span></button>` : ''}`, { cheer: true });
+    `<button type="button" class="alt" id="back">All lessons</button>${L.practice ? `<button type="button" id="prac">${esc(L.id === 'swap' ? ST.practice : L.id === 'finish' ? CT.practise : L.id === 'histhreats' ? TT.practise : T.practice)}</button>` : ''}${nx ? `<button type="button" id="nxl">Next: <span>${esc(nx.name)}</span></button>` : ''}`, { cheer: first || (total > 0 && right === total) });
   $('#back').onclick = () => go('lessons');
   if (L.practice) $('#prac').onclick = () => go(L.practice);
   if (nx) $('#nxl').onclick = () => go('lesson-' + nx.id);
@@ -7925,6 +7926,7 @@ function egSession(L, k, results) {
 function egDone(L, results) {
   cleanup();
   const n = L.positions.length, wins = results.filter(Boolean).length, ok = wins === n;
+  const first = !egItem(L); // its first finish: confetti (a repeat only when every position is done on the first try)
   let it = egItem(L);
   if (!it) { it = { id: 'e-' + L.id, kind: 'eg', lesson: L.id, due: addDays(localDate(), 1), step: ok ? 0 : -1, reps: ok ? 1 : 0, lapses: ok ? 0 : 1, learnedAt: Date.now() }; S.deck[it.id] = it; store.put('deck', it.id, it).catch(() => {}); }
   else grade(it, ok);
@@ -7932,7 +7934,7 @@ function egDone(L, results) {
   const nx = egDue()[0] || egNext();
   resultScreen(L.name, 'endgames', `${wins} of ${n} done on the first try`,
     `<p>${ok ? 'Clean. This lesson comes back for review later, so the technique sticks.' : 'The ones you missed come back tomorrow. Read the idea again before you replay them.'}</p>`,
-    `<button type="button" class="alt" id="back">All endgames</button>${nx ? `<button type="button" id="nxl">${egItem(nx) ? 'Review' : 'Next'}: ${esc(nx.name.split(':')[0])}</button>` : ''}`, { cheer: true });
+    `<button type="button" class="alt" id="back">All endgames</button>${nx ? `<button type="button" id="nxl">${egItem(nx) ? 'Review' : 'Next'}: ${esc(nx.name.split(':')[0])}</button>` : ''}`, { cheer: first || ok });
   $('#back').onclick = () => go('endgames');
   if (nx) $('#nxl').onclick = () => go('eg-' + nx.id);
 }
