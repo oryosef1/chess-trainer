@@ -38,6 +38,18 @@ export async function retry({ url, browser }) {
       await go(page, 'game-' + rid, 2500); await tap(page, '#rv-start', phone); await sleep(page, 1500);
       await waitFor(page, () => !!window.__ct.review, 8000);
       const plies = await page.evaluate(() => window.__ct.review.plies());
+      // 0. on his mistake (Retry offered) the best move is not drawn: the coach's hint keeps it back (UX review finding 7)
+      // (a moment whose coach gives the hint, "The better move was a ... move", when the game has one; walking forward to it)
+      let m0 = null, hp = plies[0];
+      for (const q of plies.slice(0, 8)) {
+        await page.evaluate(n => document.querySelector(`#mv button[data-i="${n}"]`)?.click(), q + 1); await sleep(page, 900);
+        const m = await page.evaluate(() => ({ cur: window.__ct.review.cur(), good: document.querySelectorAll('#b g.arrow.ar-good').length, coach: document.querySelector('#rv-coach')?.innerText.replace(/\s+/g, ' ').trim().slice(0, 160) || '', retry: document.querySelector('#rv-retry')?.textContent || '' }));
+        if (!m0) { m0 = m; hp = q; } // the first one, unless a later one has the hint
+        if (/better move was a/i.test(m.coach)) { m0 = m; hp = q; break; }
+      }
+      const hint = /better move was a/i.test(m0.coach);
+      check(dev, `on his mistake no green arrow before a try (${hint ? 'the coach with its hint' : 'no hint-form moment in the first ones; the coach'}: "${m0.coach.slice(0, 60)}")`, m0.cur === hp + 1 && m0.good === 0 && (en ? m0.retry === 'Retry' : HE.test(m0.retry)), JSON.stringify(m0));
+      await page.evaluate(() => document.querySelector('#first').click()); await sleep(page, 500);
       // 1. never a dead button: on move 1 (not a mistake) it reads "Retry a mistake" and opens the nearest one
       await page.evaluate(() => document.querySelector('#first').click()); await sleep(page, 500); await page.evaluate(() => document.querySelector('#nextm').click()); await sleep(page, 700);
       const b0 = await page.evaluate(() => { const b = document.querySelector('#rv-retry'); return { shown: !!b && !b.hidden && b.getClientRects().length > 0, text: b ? b.textContent : '' }; });
@@ -57,9 +69,17 @@ export async function retry({ url, browser }) {
         s.state === 'wrong' && s.fen.split(' ')[0] === after0.split(' ')[0] && s.bad >= 1 && why.length > 10 && !!s.last.reply && (await page.$('#rv-again')) && (await page.$('#rv-showme')), JSON.stringify({ ...s, why }).slice(0, 260));
       if (!en) { const e = await visibleEnglish(page, ign, '#rv-coach'); check(dev, 'no English in the wrong answer', e.length === 0, e.join(' | ')); }
       await page.evaluate(() => window.scrollTo(0, 0)); await shot(page, `retry-wrong-${dev}`);
+      check(dev, 'a failed try: still no green arrow (only his move and the reply)', s.good === 0, JSON.stringify(s).slice(0, 120));
       if (!phone) { await page.keyboard.press('Enter'); } else await tap(page, '#rv-again', phone);
       await waitFor(page, () => window.__tb.inputOn, 5000); s = await st(page);
       check(dev, `Try again${phone ? '' : ' (Enter)'}: the position before his move, his move waited for`, s.state === 'ask' && s.fen === fens[p0] && s.input, JSON.stringify(s).slice(0, 160));
+      // his mistake once more, then Show me: now the best move is drawn, and it stays when he goes back to the game
+      await playUci(page, gm[p0]); await waitFor(page, () => window.__ct.review.retry()?.state === 'wrong', 15000); await sleep(page, 500);
+      await tap(page, '#rv-showme', phone); await sleep(page, 900); s = await st(page);
+      await tap(page, '#rv-rback', phone); await sleep(page, 1200);
+      const back = await page.evaluate(() => document.querySelectorAll('#b g.arrow.ar-good').length);
+      check(dev, 'Show me draws the best move, and back in the game it stays drawn', s.state === 'shown' && s.good >= 1 && back >= 1, JSON.stringify({ shown: s.good, back }));
+      await tap(page, '#rv-retry', phone); await waitFor(page, () => window.__tb.inputOn, 6000);
       // 3. a move outside the engine's top 3 but within 5 % is right: found with the app's engine (5 lines), then tried
       let cand = null;
       for (const p of plies.slice(0, 6)) {

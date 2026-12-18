@@ -1353,6 +1353,9 @@ function vGame(rid, plyArg) {
   if (rvRO) { rvRO.disconnect(); rvRO = null; }
   let seenT = null, dragging = false;
   let LB = [], WP = [], cur = 0, mode = 'load', tok = 0, retry = null, lineOn = false, filt = null, deepMsg = '', moreOpen = false;
+  // his mistakes whose best move may be drawn: Retry is offered there, so the green arrow waits for a try that failed (or was right), Show me,
+  // or his stepping on past the move (UX review finding 7: the arrow gave the answer the coach's hint kept back)
+  const revealed = new Set();
   let fix = null; // Fix my mistakes (a lost game): { list: the plies retried first, k: the one on the board }
   // plies the deeper check has still to look at (content review S5): their quick evals can be wrong, so the coach says nothing about them until it is done
   let deepPend = null;
@@ -1573,10 +1576,14 @@ function vGame(rid, plyArg) {
     if (board && cur > 0 && !lineOn && !retry) {
       const L = LB[cur - 1], p = cur - 1;
       if (!L || !L.label) board.lastMove(g.uci[p]);
-      else if (RV_ARROW.includes(L.label) && g.ev[p] && g.ev[p].l.length && g.ev[p].l[0].pv[0].slice(0, 4) !== g.uci[p].slice(0, 4)) board.arrow(g.ev[p].l[0].pv[0], 'good');
+      else if (RV_ARROW.includes(L.label) && g.ev[p] && g.ev[p].l.length && g.ev[p].l[0].pv[0].slice(0, 4) !== g.uci[p].slice(0, 4)) {
+        const asked = L.color === me && RV_RETRY.includes(L.label) && !revealed.has(p); // a retry moment: the answer stays hidden
+        if (!asked) board.arrow(g.ev[p].l[0].pv[0], 'good'); else board.lastMove(g.uci[p]);
+      }
     }
   }
   async function showPos(i, anim = true) {
+    if (cur > 0 && clampI(i) > cur) revealed.add(cur - 1); // stepping on past a move: its best move may be drawn when he comes back
     const my = ++tok; cur = clampI(i); lineOn = false; retry = null; moreOpen = false; fix = null; // moving through the game ends Fix my mistakes
     if (!board) return;
     if (board.inputOn) board.disable();
@@ -1706,7 +1713,7 @@ function vGame(rid, plyArg) {
     $('#rv-rback').onclick = () => showPos(cur);
     if ($('#rv-rnext')) $('#rv-rnext').onclick = nextRetry;
     if ($('#rv-again')) $('#rv-again').onclick = () => { retry.state = 'ask'; retry.why = ''; board.set(fens[p], false).then(() => { if (retry && retry.p === p) { if (p > 0) board.lastMove(g.uci[p - 1]); board.enable(me); } }); renderCoach(); };
-    if ($('#rv-showme')) $('#rv-showme').onclick = () => { if (!retry.best) return; retry.state = 'shown'; board.set(fens[p], false).then(() => { if (p > 0) board.lastMove(g.uci[p - 1]); board.arrow(retry.best, 'good'); }); renderCoach(); };
+    if ($('#rv-showme')) $('#rv-showme').onclick = () => { if (!retry.best) return; retry.state = 'shown'; revealed.add(p); board.set(fens[p], false).then(() => { if (p > 0) board.lastMove(g.uci[p - 1]); board.arrow(retry.best, 'good'); }); renderCoach(); };
   }
   async function retryMove(uci) {
     if (!retry || retry.state !== 'ask') return;
@@ -1720,7 +1727,7 @@ function vGame(rid, plyArg) {
     }
     if (!retry || retry.p !== p) return;
     const right = gr.right === true;
-    retry.state = right ? 'right' : 'wrong'; retry.tried = uci; retry.best = ev && ev.l.length ? ev.l[0].pv[0] : null;
+    retry.state = right ? 'right' : 'wrong'; retry.tried = uci; retry.best = ev && ev.l.length ? ev.l[0].pv[0] : null; revealed.add(p);
     retry.why = !right && gr.after && gr.after.pv && gr.after.pv.length ? whyNotText({ fen: fens[p], uci, me, line: gr.after, bestW: gr.best, force: true, bestSan: retry.best ? uciToSan(fens[p], retry.best) : '' }) : '';
     if (window.__ct) window.__ct.retry = { right, tried: gr.tried, best: gr.best, from: gr.from, ms: Date.now() - t0, uci, reply: gr.after && gr.after.pv ? gr.after.pv[0] : null };
     if (right) sfx.good(); else sfx.bad();
