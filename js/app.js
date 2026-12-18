@@ -8393,13 +8393,13 @@ function skillMeCard() {
   const names = L => L.map(id => `<span>${esc(SX.skillName(id))}</span>`).join(', ');
   const sum = !rated.length ? `<span>${esc(KT.sumFew)}</span>` : lo.length || hi.length ? [lo.length ? `<span>${esc(KT.sumBelow)}</span> ${names(lo)}` : '', hi.length ? `<span>${esc(KT.sumAbove)}</span> ${names(hi)}` : ''].filter(Boolean).join(' · ') : `<span>${esc(KT.sumLevel)}</span>`;
   const st = skillStatus(R), c = R.conv, sub = st ? `<span>${esc(st)}</span>` : c.n ? `<span>${esc(KT.sumConv(c.won, c.n))}</span>` : `<span>${esc(KT.meOpen)}</span>`;
-  return `<section class="card" id="me-skill"><h2><span>${esc(KT.title)}</span> · <span>${esc(KT.window)}</span></h2><div class="list"><a class="item skme" href="#me-skills"><span><b class="sksum">${sum}</b><br><small>${sub}</small></span>${skStrip(R)}</a></div></section>`;
+  return `<section class="card" id="me-skill"><h2><span>${esc(KT.title)}</span> · <span>${esc(KT.window)}</span></h2><div class="list"><a class="item skme" href="#me-skills"><div class="skmt"><b class="sksum">${sum}</b><br><small>${sub}</small></div>${skStrip(R)}</a></div></section>`;
 }
 // the Skills page (Me › Your skills): every row in the fixed order, one insight, the one sentence
 function vSkills(redraw = false) {
   const R = skillData(), sw = curSkillWeek(), lang = getLang();
   if (!redraw) skillLog(e => { e.card++; });
-  const nm = id => `<span class="skn">${esc(SX.skillName(id))}</span>`, what = id => `<span class="skwhat">${SKTR[id].slice(0, 2).map(t => `<span>${esc(t)}</span>`).join(', ')}</span>`;
+  const nm = id => `<span class="skn">${esc(SX.skillName(id))}</span>`, what = id => `<div class="skwhat">${SKTR[id].slice(0, 2).map(t => `<span>${esc(t)}</span>`).join(', ')}</div>`; // (a div: html.rtl .item span is plaintext, and its first words would be isolates)
   const row = id => {
     if (id === 'converting') { const c = R.conv; return `<a class="item skrow" href="#skill-converting" data-sk="converting" data-word="rate">${nm(id)}<span class="skconv">${esc(c.n ? KT.convRow(c.won, c.n) : KT.convNone)}</span><span class="skw"></span>${what(id)}</a>`; }
     const r = R.rows[id];
@@ -8410,7 +8410,7 @@ function vSkills(redraw = false) {
   const st = skillStatus(R);
   view.innerHTML = `${topbar(KT.title, { sub: KT.window, close: 'me' })}
     <section class="card" id="skills-all" style="margin-top:12px"><div class="list">
-      <div class="item skrow sklegrow nochev" aria-hidden="true"><span></span><span class="sklegend" dir="ltr">${KT.legend.map(t => `<span>${esc(t)}</span>`).join('')}</span><span></span><span class="skwhat"></span></div>
+      <div class="item skrow sklegrow nochev" aria-hidden="true"><span></span><span class="sklegend" dir="ltr">${KT.legend.map(t => `<span>${esc(t)}</span>`).join('')}</span><span></span><div class="skwhat"></div></div>
       ${SKL.ORDER.map(row).join('')}</div>
       ${st ? `<p class="note skstat">${esc(st)}</p>` : ''}</section>
     ${ins.length ? `<section class="card" id="skills-ins"><h2>${esc(KT.insT)}</h2>${insHtml(ins[0])}${ins.length > 1 ? `<details class="tgroup"><summary><b>${esc(KT.allIns)}</b><span class="tag">${ins.length - 1}</span></summary>${ins.slice(1).map(insHtml).join('')}</details>` : ''}</section>` : ''}

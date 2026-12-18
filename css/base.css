@@ -655,7 +655,7 @@ input[type=date].field{max-width:100%;min-width:0}
 .sklegrow{min-height:0;padding:6px 14px 0}
 .sklegend{display:flex;justify-content:space-between;gap:4px;font-size:11px;color:var(--soft);white-space:nowrap}
 .skwhat{display:none}
-.skme{gap:12px}
+.skme{gap:12px}.skme .skmt{flex:1;min-width:0} /* a div, not a span: html.rtl .item span is plaintext, and the summary's first words are isolates */
 .skstrip{width:96px;height:30px;flex:none;display:block}
 .sksum{font-weight:600}
 .skhead .skbig{font-size:22px;font-weight:700;margin:0 0 4px}
