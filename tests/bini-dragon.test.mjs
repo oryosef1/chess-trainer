@@ -141,7 +141,8 @@ test("Bini's saved Dragon progress keeps its schedule: shared moves keep their c
 });
 
 test("Bini's own games with 2...g6 (data/games-seed-bi-p.json) stay in his tree: 4...Bg7 games to move 7 and later", () => {
-  const seed = JSON.parse(readFileSync(new URL('../data/games-seed-bi-p.json', import.meta.url), 'utf8'));
+  // his rapid games to Dec 13, the ones his tree was built from (the seed has since taken in his blitz, where he leaves the book sooner)
+  const seed = JSON.parse(readFileSync(new URL('../data/games-seed-bi-p.json', import.meta.url), 'utf8')).filter(g => parseInt(g.tc, 10) >= 600 && g.end <= 1797170984);
   const games = seed.filter(g => g.color === 'b' && g.san.slice(0, 4).join(' ') === 'e4 c5 Nf3 g6');
   const T = [{ key: 'dragon', side: 'b', P: BINI_DRPIECES }], O = [{ key: 'dragon', side: 'b', P: DRPIECES }];
   const ply = (trees, g) => { const r = leftAt(trees, g.san, 'b'); return r ? r.ply : g.san.length; };

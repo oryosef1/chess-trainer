@@ -17,6 +17,8 @@ import { V as VJS } from '../js/version.js'; // the one version (bumped at each 
 
 const read = f => JSON.parse(readFileSync(new URL(f, import.meta.url), 'utf8'));
 const OR = read('../data/games-seed.json'), BINI = read('../data/games-seed-bi-p.json');
+// the seed as the spec read it on Dec 13: his rapid games up to its newest (the seed has since taken in his blitz and the days after: tests/seed-bini.test.mjs)
+const BINI_D13 = BINI.filter(g => parseInt(g.tc, 10) >= 600 && g.end <= 1797170984);
 const BACKUP = process.env.CT_BACKUP && existsSync(process.env.CT_BACKUP) ? process.env.CT_BACKUP : null;
 const DAY = 864e5, at = (m, d, h = 12) => new Date(2026, m, d, h).getTime();
 const near = (x, y, e = 1e-9) => Math.abs(x - y) <= e;
@@ -213,7 +215,7 @@ test('5. the weekly replay: Or\'s games day by day from Nov 17 to Dec 15, the pi
   assert.deepEqual(saved.insights.map(x => x.key), ['thrown.tac']); assert.equal(saved.week, '2026-12-13');
 });
 test('5. Bini\'s seed: the pick changes at most once a week; Openings from Nov 29, Positional play by Dec 13', () => {
-  const games = BINI.slice().sort((a, b) => b.end - a.end), skf = Object.fromEntries(games.map(g => [g.id, g.skf]));
+  const games = BINI_D13.slice().sort((a, b) => b.end - a.end), skf = Object.fromEntries(games.map(g => [g.id, g.skf]));
   let saved = null; const by = {};
   for (let t = new Date(2026, 10, 1, 21).getTime(); t <= new Date(2026, 11, 15, 21).getTime(); t += DAY) {
     const sw = SX.skillWeek({ games: games.filter(g => g.end * 1000 < t), skf, voided: new Set(), now: t }, saved);
@@ -237,11 +239,18 @@ test('the spec\'s numbers: Or (every row at his level, Time use lowest at -74 ±
   const all = r.rows.all; assert.ok(Math.abs(all.D + 11) <= 3 && Math.abs(all.se - 23) <= 1, `${all.D} ${all.se}`); // the spec: -11 ±23
 });
 test('the spec\'s numbers for Bini\'s seed (last 28 days)', () => {
-  const games = BINI.slice().sort((a, b) => b.end - a.end), skf = Object.fromEntries(games.map(g => [g.id, g.skf]));
+  const games = BINI_D13.slice().sort((a, b) => b.end - a.end), skf = Object.fromEntries(games.map(g => [g.id, g.skf]));
   const r = SX.skillsNow({ games, skf, voided: new Set(), now: games[0].end * 1000 + 1 }), R = id => [Math.round(r.rows[id].D), +r.rows[id].z.toFixed(1)];
   assert.deepEqual(R('all'), [-100, -2.6]); assert.deepEqual(R('openings'), [-149, -3.8]);
   assert.deepEqual(R('positional'), [-149, -3.6]); // the spec: -154, z -3.7 (CLSV 6 and the repaired lines)
   for (const id of ['all', 'openings', 'positional']) assert.equal(r.rows[id].word, 'below', id);
+});
+
+test('the whole seed (his blitz as well, to the 18th) gives every row a number, with the same rules', () => {
+  assert.equal(BINI_D13.length, 237);
+  const games = BINI.slice().sort((a, b) => b.end - a.end), skf = Object.fromEntries(games.map(g => [g.id, g.skf]));
+  const r = SX.skillsNow({ games, skf, voided: new Set(), now: games[0].end * 1000 + 1 });
+  for (const id of ['all', 'openings', 'positional']) assert.ok(Number.isFinite(r.rows[id].D) && Number.isFinite(r.rows[id].z), id);
 });
 
 /* ---------- insights ---------- */

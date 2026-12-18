@@ -16,6 +16,7 @@ ap.add_argument('--multipv', type=int, default=3)
 ap.add_argument('--shard', type=int, default=0)
 ap.add_argument('--of', type=int, default=1)
 ap.add_argument('--merge', action='store_true')
+ap.add_argument('--nice', type=int, default=10)  # the engine's niceness (0 on a quiet night's run, 10 beside other work)
 ap.add_argument('--engine', default='/opt/homebrew/bin/stockfish')
 a = ap.parse_args()
 
@@ -40,7 +41,7 @@ pos = json.load(open(a.list))
 cache = load(a.cache)
 mine_path = f'{base}.s{a.shard}.json'
 mine = load(mine_path)
-eng = chess.engine.SimpleEngine.popen_uci(['nice', '-n', '10', a.engine])
+eng = chess.engine.SimpleEngine.popen_uci(['nice', '-n', str(a.nice), a.engine])
 eng.configure({'Threads': 1, 'Hash': 128})
 todo = [p for k, p in enumerate(pos) if k % a.of == a.shard and p['key'] not in cache and p['key'] not in mine]
 print(f'shard {a.shard}/{a.of}: {len(todo)} to search', flush=True)

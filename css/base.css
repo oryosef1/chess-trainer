@@ -488,6 +488,7 @@ html.rtl a.item[href]::after,html.rtl button.item::after{transform:rotate(135deg
 .syncslot:empty{display:none}
 .syncpill{display:flex;align-items:center;gap:10px;margin:0 0 16px;padding:10px 14px;border-radius:var(--r);background:var(--surface);color:var(--ink);font-weight:600;font-size:calc(15px*var(--desk-scale,1));text-decoration:none;border:1px solid color-mix(in srgb,var(--acc) 35%,transparent)}
 .syncpill .pt{flex:1;min-width:0;overflow-wrap:anywhere}
+.syncpill .eta{display:block;color:var(--soft);font-size:.82em;font-weight:500}
 .syncpill .pct{color:var(--soft);font-variant-numeric:tabular-nums;white-space:nowrap}
 .syncpill .dot{width:10px;height:10px;border-radius:50%;background:var(--acc);flex:none}
 .syncpill.busy .dot{animation:syncpulse 1.4s var(--ease) infinite}

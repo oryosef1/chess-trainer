@@ -44,6 +44,45 @@ export function pickNew(text, parse, games, queue = []) {
   return { fresh, dups, read, skipped };
 }
 
+// ---- many games at once (a new profile's first import is hundreds of games): newest first, the deep check for the newest N, a time left ----
+// Only the newest DEEP_AUTO games (of the list and the queue together) get the deep check of their key moments by themselves; an older game
+// keeps its quick pass and is deep-checked when it is opened (js/app.js review: games analysed before the deeper check). Measured on a phone
+// stand-in (tools/phone_cost.mjs): the deep check is about 2/3 of a game's time.
+export const DEEP_AUTO = 30;
+export function deepAuto(g, games, queue, n = DEEP_AUTO) {
+  let k = 0;
+  for (const list of [games, queue]) for (const x of list) if (x !== g && x.id !== g.id && x.end > g.end && ++k >= n) return false;
+  return true;
+}
+// the queue newest first, the game being analysed (`cur`) stays where it is (first); stable
+export function newestFirst(queue, cur = null) { return queue.sort((a, b) => (a === cur ? -1 : b === cur ? 1 : 0) || b.end - a.end); }
+// A game's time (ms), by kind ('deep': quick pass and deep check; 'quick': the quick pass alone): the mean of the last 5 of this session; a kind
+// not seen yet is guessed from the other (a quick-only game takes about 0.4 of a deep one), and none seen is null.
+export const QUICK_SHARE = 0.4;
+export function perGame(times, kind) {
+  const mean = a => (a && a.length ? a.slice(-5).reduce((x, y) => x + y, 0) / Math.min(5, a.length) : null);
+  const m = mean(times && times[kind]);
+  if (m != null) return m;
+  const o = mean(times && times[kind === 'deep' ? 'quick' : 'deep']);
+  return o == null ? null : kind === 'quick' ? o * QUICK_SHARE : o / QUICK_SHARE;
+}
+// The time left for the games waiting (`kinds`: 'deep' | 'quick' for each) and the one being analysed (`curKind`, `frac` of it done): ms, or null
+export function etaMs(times, curKind, frac, kinds) {
+  const c = perGame(times, curKind); if (c == null) return null;
+  let t = c * (1 - Math.min(1, Math.max(0, frac)));
+  for (const k of kinds) { const p = perGame(times, k); if (p == null) return null; t += p; }
+  return t;
+}
+// The words of a time left (the keys of js/i18n-he-sync.js)
+export function etaText(ms) {
+  if (ms == null || !isFinite(ms)) return '';
+  const min = ms / 60000;
+  if (min < 0.75) return 'less than a minute left';
+  if (min < 1.5) return 'about a minute left';
+  if (min < 90) return `about ${min < 10 ? Math.round(min) : Math.round(min / 5) * 5} min left`;
+  return `about ${Math.round(min / 30) / 2} h left`;
+}
+
 // The first, quick pass over a game: one search per position, from where `g.ev` ends (a game saved at ply 20 goes on at 20).
 // Every position gets the same budget ('quick'), his and his opponent's, so both sides' moves are judged from lines of the same kind;
 // his positions get 3 lines, his opponent's 1. Lines are made long enough to read (`full`, js/pv.js). A game started here is stamped

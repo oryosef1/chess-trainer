@@ -4,7 +4,7 @@ import * as store from './store.js';
 import * as engine from './engine.js';
 import * as TB from './tb.js';
 import { labelCounts, labelGame, labelMove, accuracy, keyMovesFound, quickPlies, QUICK_DEPTH, makeBook, LABV, OWN_BAD, TABLE, LABEL_SYM, LABEL_COLOR, keyMoments, reviewState, graphPoints, evShow, priceOfD5, openingName, LABELS, keyOrder, fixMoments, lostMiss, mistakePlies } from './review.js';
-import { monthUrls, pickNew, keyIndex, addKey, findSame, seedFresh, analyseQuick, due as syncDue, relabelInChunks, splitSaved, exportable, savePendingGame } from './sync.js';
+import { monthUrls, pickNew, keyIndex, addKey, findSame, seedFresh, analyseQuick, due as syncDue, relabelInChunks, splitSaved, exportable, savePendingGame, deepAuto, newestFirst, etaMs, etaText } from './sync.js';
 import { T as RT, LABEL_EN } from './reviewtext.js';
 import { weekOf, weekAt, argOfKey, keyOfArg, weekGames, roastWeek, labelsOf, labelsOfAsync, labelsReady, compactLabels, primeLabels, MIN_GAMES, MOTIF, pickMotif } from './roast.js';
 import { stat as RSTAT } from './roasttext.js';
@@ -633,9 +633,11 @@ const bookNow = () => makeBook({ openings: S.openings, regs: hasRep() ? allTrees
 // The pill on Today and Games (lane S): "Analysing your game vs X · 40%", then "Your game vs X is ready". Its slot is always there (empty when
 // there is nothing to say), so a game that starts or ends while the page is open fills it without drawing the page again.
 const syncPill = () => `<div id="syncslot" class="syncslot">${pillInner().html}</div>`;
+// the time left (js/sync.js etaText), once a game has been timed on this device; '' before
+const etaHtml = cls => { const t = etaText(anaEta()); return t ? `<span class="${cls}">${t}</span>` : ''; };
 function pillInner() {
   const Y = S.sync;
-  if (Y.cur) return { key: 'busy' + Y.cur.id, html: `<div class="syncpill busy" role="status"><span class="dot" aria-hidden="true"></span><span class="pt"><span>Analysing your game vs</span> <b data-notr>${esc(Y.cur.opp)}</b></span><span class="pct" data-notr>${Y.pct}%</span></div>` };
+  if (Y.cur) return { key: 'busy' + Y.cur.id, html: `<div class="syncpill busy" role="status"><span class="dot" aria-hidden="true"></span><span class="pt"><span>Analysing your game vs</span> <b data-notr>${esc(Y.cur.opp)}</b>${etaHtml('eta')}</span><span class="pct" data-notr>${Y.pct}%</span></div>` };
   if (Y.ready) return { key: 'ready' + Y.ready.rid, html: `<a class="syncpill ready" href="#game-${esc(Y.ready.rid)}" id="syncready" role="status"><span class="dot" aria-hidden="true"></span><span class="pt"><span>Your game vs</span> <b data-notr>${esc(Y.ready.opp)}</b> <span>is ready</span></span></a>` };
   return { key: '', html: '' };
 }
@@ -644,7 +646,10 @@ function refreshPill() {
   const el = document.getElementById('syncslot'), Y = S.sync;
   if (el) {
     const n = pillInner();
-    if (n.key && n.key === pillKey && Y.cur) { const pc = el.querySelector('.pct'); if (pc) pc.textContent = Y.pct + '%'; }
+    if (n.key && n.key === pillKey && Y.cur) {
+      const pc = el.querySelector('.pct'); if (pc) pc.textContent = Y.pct + '%';
+      const t = etaText(anaEta()), ee = el.querySelector('.eta'); if (ee && t && ee.dataset.t !== t) { ee.dataset.t = t; ee.textContent = t; } else if (!ee && t) el.querySelector('.pt').insertAdjacentHTML('beforeend', etaHtml('eta'));
+    }
     else { el.innerHTML = n.html; pillKey = n.key; }
   } else pillKey = null;
   tickImport();
@@ -9065,6 +9070,7 @@ function parsePgn(pgn) {
   const white = header(pgn, 'White'), black = header(pgn, 'Black');
   const color = white.toLowerCase() === USER ? 'w' : black.toLowerCase() === USER ? 'b' : null;
   const tc = header(pgn, 'TimeControl'); if (!color || !wantGame(tc, gamesMode())) return null;
+  if (/\[FEN "/.test(pgn)) return null; // a game from a set-up position (an arena's): its moves are not from the start, so the analysis would stop on it for good and the queue behind it
   const link = header(pgn, 'Link');
   // a game the app already has (by its Chess.com id) is not read move by move: pickNew asks only its id (the month's file, every start)
   { const lid = link.split('/').pop(); if (lid && (S.byId[lid] || S.queue.some(x => x.id === lid))) return { id: lid }; }
@@ -9118,6 +9124,7 @@ function adoptStored(st) {
 const dropFromQueue = g => { S.queue = S.queue.filter(x => x.id !== g.id); };
 function enqueue(fresh) {
   for (const g of fresh) { if (S.byId[g.id] || S.queue.some(x => x.id === g.id)) continue; g.pending = true; S.queue.push(g); savePending(g); }
+  newestFirst(S.queue, S.sync.cur); // the newest game is analysed first: the one he just played is there at once, the older ones follow
   if (fresh.length) pumpQueue();
 }
 // Fetch this month (last month too in a month's first days) and queue the games not seen yet. -> how many. `force` ignores the 10 minutes.
@@ -9142,13 +9149,31 @@ async function fetchNew({ force = false } = {}) {
 }
 // where the analysis of the game on screen is (0..1): the quick pass is about 60% of the time, the deeper check of its key moments the rest
 function setProg(g, frac, line) { const Y = S.sync; Y.cur = g; Y.pct = Math.min(99, Math.round(frac * 100)); Y.line = line; refreshPill(); }
+// Time per game of this session, by kind (js/sync.js etaMs), kept on the device so the next start has a time left from its first game
+const ANA_KEY = 'anaMs1';
+function anaTimes() {
+  const Y = S.sync; if (Y.times) return Y.times;
+  Y.times = { deep: [], quick: [] };
+  try { const o = JSON.parse(localStorage.getItem(ANA_KEY) || 'null'); if (o) for (const k of ['deep', 'quick']) if (Array.isArray(o[k])) Y.times[k] = o[k].filter(x => x > 0).slice(-5); } catch (e) { /* none */ }
+  return Y.times;
+}
+const anaKind = g => (deepAuto(g, S.games, S.queue) ? 'deep' : 'quick');
+// the time left for the game on screen and the ones waiting (ms, or null before a game has been timed on this device)
+const anaEta = () => { const Y = S.sync; return Y.cur ? etaMs(anaTimes(), Y.curKind || 'deep', Y.pct / 100, Y.restKinds || []) : null; };
 async function analyseGame(g) {
   const stale = () => S.sync.skip.has(g.id);
-  const ok = await analyseQuick(g, { stale, search: engine.search, budget: engine.budget, save: savePending, progress: (k, n) => setProg(g, 0.6 * k / n, { move: Math.ceil(k / 2), of: Math.ceil((n - 1) / 2) }) });
+  const Y = S.sync, t0 = Date.now(), kind = anaKind(g), auto = kind === 'deep';
+  Y.curKind = kind; Y.restKinds = S.queue.filter(x => x !== g).map(anaKind); anaTimes();
+  const w = auto ? 0.6 : 1; // the quick pass is about 60% of a game's time, the deep check of its key moments the rest (a game that is not checked deep: all of it)
+  const ok = await analyseQuick(g, { stale, search: engine.search, budget: engine.budget, save: savePending, progress: (k, n) => setProg(g, w * k / n, { move: Math.ceil(k / 2), of: Math.ceil((n - 1) / 2) }) });
   if (!ok) return false;
-  const r = await deepCheck(g, (k, n) => setProg(g, 0.6 + 0.4 * (n ? k / n : 0), n ? { key: k, of: n } : { tb: 1 }), null, { save: savePending, stale });
-  if (r < 0) return false;
+  if (auto) {
+    const r = await deepCheck(g, (k, n) => setProg(g, 0.6 + 0.4 * (n ? k / n : 0), n ? { key: k, of: n } : { tb: 1 }), null, { save: savePending, stale });
+    if (r < 0) return false;
+  }
   await quickCheck(g, { stale }); // a label that still waits (stopped here, or a failed search) is done by quickKick later
+  const T = anaTimes()[kind]; T.push(Date.now() - t0); if (T.length > 5) T.shift();
+  try { localStorage.setItem(ANA_KEY, JSON.stringify(Y.times)); } catch (e) { /* none */ }
   return true;
 }
 function pumpQueue() {
@@ -9161,6 +9186,7 @@ function pumpQueue() {
     try {
       await engine.startBackground(); // (once background work may start the engine: js/engine.js allowBackground)
       while (S.queue.length) {
+        newestFirst(S.queue, Y.cur); // (a game saved as pending by an earlier start comes back in any order)
         const g = S.queue[0];
         if (S.byId[g.id]) { dropFromQueue(g); continue; }
         setProg(g, 0, null);
@@ -9172,7 +9198,7 @@ function pumpQueue() {
         dropFromQueue(g);
         if (Y.skip.has(g.id)) { adoptStored(Y.skip.get(g.id)); Y.skip.delete(g.id); continue; }
         finishGame(g, { scan: false }); any = true; if (thrAuto()) thrCatchUp(); // its threat searches, in the background
-        Y.ready = { rid: g.rid, opp: g.opp };
+        if (g.end >= (Y.doneEnd || 0)) { Y.doneEnd = g.end; Y.ready = { rid: g.rid, opp: g.opp }; } // ("ready" names the newest game of the run: they come newest first, an older one finishing later does not take its place)
       }
     } catch (e) { Y.err = e.message || String(e); Y.errAt = Date.now(); }
     finally {
@@ -9199,11 +9225,13 @@ function tickImport() {
   const line = Y.line, txt = !line ? '' : line.move ? `Move ${line.move} of ${line.of}` : line.key ? `Double-checking key moment ${line.key} of ${line.of}` : 'Checking the endgame with the tablebase';
   if (prog.dataset.k !== Y.cur.id + ':' + n) {
     prog.dataset.k = Y.cur.id + ':' + n;
-    prog.innerHTML = `<p><b>${n === 1 ? '1 game waiting.' : `${n} games waiting.`}</b> <span>Analysing the game vs</span> <b data-notr>${esc(Y.cur.opp)}</b>. <span>It goes on in the background: you can leave this screen.</span></p><div class="progress"><i id="pbar" style="width:${Y.pct}%"></i></div><p class="soft" id="ptext"></p>`;
+    prog.innerHTML = `<p><b>${n === 1 ? '1 game waiting.' : `${n} games waiting.`}</b> <span>Analysing the game vs</span> <b data-notr>${esc(Y.cur.opp)}</b>. <span>It goes on in the background: you can leave this screen.</span></p><div class="progress"><i id="pbar" style="width:${Y.pct}%"></i></div><p class="soft" id="ptext"></p><p class="soft" id="peta"></p>`;
   }
   const pb = prog.querySelector('#pbar'), pt = prog.querySelector('#ptext');
   if (pb) pb.style.width = Y.pct + '%';
   if (pt && pt.dataset.t !== txt) { pt.dataset.t = txt; pt.textContent = txt; }
+  const pe = prog.querySelector('#peta'), et = etaText(anaEta()); // (the time left: only once a game has been timed here)
+  if (pe && pe.dataset.t !== et) { pe.dataset.t = et; pe.textContent = et; }
 }
 // Import (a pasted text, a file or Chess.com): the new games join the queue and this screen follows it to the end.
 async function runImport2(text) {
