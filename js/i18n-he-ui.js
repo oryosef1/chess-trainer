@@ -441,4 +441,16 @@ export const HE_UI = {
   "Right: after ⟦0⟧, ⟦1⟧ and it leads to mate. Still want it?": "נכון: אחרי ⟦0⟧, ⟦1⟧ וזה מוביל למט. עדיין רוצה לשחק את זה?",
   // the ◀ ▶ under a learning board (boardNav in js/app.js)
   "Back to the current move": "חזרה למסע הנוכחי",
+  // the welcome for a profile without its config (vWelcome in js/app.js), and the Openings page before he has trees (vNoRep)
+  "Welcome to Chess trainer": "ברוך הבא למאמן השחמט",
+  "It trains you on your own games.": "הוא מאמן אותך על המשחקים שלך.",
+  "The first-run setup (your games, your level and your openings) is coming soon. Meanwhile, tell the app your Chess.com username.": "ההגדרה הראשונה (המשחקים שלך, הרמה שלך והפתיחות שלך) תגיע בקרוב. בינתיים, ספר לאפליקציה מה שם המשתמש שלך ב־Chess.com.",
+  "Your Chess.com username": "שם המשתמש שלך ב־Chess.com",
+  "The app uses it to find your side in the games you import (rapid, ⟦0⟧ minutes or more).": "האפליקציה משתמשת בו כדי למצוא את הצד שלך במשחקים שאתה מייבא (רפיד, ⟦0⟧ דקות או יותר).",
+  "Your rapid rating, roughly": "הדירוג שלך ברפיד, בערך",
+  "Puzzles and the engine start at your level. If you don't know, leave it empty.": "החידות והמנוע מתחילים ברמה שלך. אם אתה לא יודע, השאר ריק.",
+  "for example ⟦0⟧": "למשל ⟦0⟧",
+  "Type your username as it shows on Chess.com.": "כתוב את שם המשתמש שלך כמו שהוא מופיע ב־Chess.com.",
+  "Your repertoire isn't built yet": "הרפרטואר שלך עוד לא נבנה",
+  "Soon you pick your openings here: a few trees of lines, every move checked by the engine.": "בקרוב תבחר כאן את הפתיחות שלך: כמה עצים של וריאנטים, וכל מסע נבדק על ידי המנוע.",
 };

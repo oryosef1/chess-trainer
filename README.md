@@ -20,10 +20,20 @@ the new-move budget; `planTrees()`) or leaves it out (`activeTrees()` is the rep
 the same position differently, the opening panel shows both, the prep one labelled. Checked like the others, and the result kept for the unit test:
 
     ~/chess-trainer-tools/.venv/bin/python tools/check.py js/najdorf.js NPIECES w --sf --depth 22 --ends --json tests/fixtures/najdorf-check.json [--cache FILE]
-Bini's Dragon is Or's through his own move order (`binisDragon` in `js/dragon.js`, used by `applyRep`): 1.e4 c5 2.Nf3 g6 3.d4 cxd4 4.Nxd4 Bg7 5.X Nc6
+Bini's Dragon is Or's through his own move order (`binisDragon` in `js/dragon.js`, his `dragon-b` in `js/repcat.js`): 1.e4 c5 2.Nf3 g6 3.d4 cxd4 4.Nxd4 Bg7 5.X Nc6
 is Or's 4...g6 5.X Bg7 (5.Nc3, 5.c4, 5.Be2), so every piece from there is shared (same id and cards; `BINI_FIFTH` gives his 5...Nc6 its reason and quiz);
 his own pieces (`BINI_DR`, ids `adg-*`) add 4.Qxd4, 3.c3 d5, 3.Nc3, 3.Bc4, 3.c4, 5.Be3 and 5.Nb3, and the 2...Nc6-only lines are left out.
 Check them with `tools/check.py js/dragon.js BINI_DRPIECES b --sf --only <ids>`.
+
+## Profiles and their config
+
+Each profile's choices live in its saved data (`S.meta`; spec `docs/specs/2026-12-19-new-users.md` section 0): `rep` (its trees by catalogue id,
+`js/repcat.js`: `{ w, e4, d, prep, kept }`), `games` (rapid, or rapid and blitz), `rules` (the game rules), `seed` (games analysed offline that ship
+with the app), `owner` (the lessons' own-game positions are his: they ship without the opponents' names, his own games name them), `legacy` (the
+claude.ai version's texts) and `cfg` (the config's version). A profile without `cfg` is a stranger's: no trees, no seed, rapid, no rules, and Today
+is a welcome card with the username form until the first run is built. `js/legacy.js` is the one file that knows Or's and Bini's names: it writes
+their config once (`migrate`, called by `applyConfig` in `js/app.js`); `tests/deor.test.mjs` fails when another file in `js/` names them.
+`?dev` opens as Or (the backups' player), `?dev&fresh` as a stranger (`CT_E2E=stranger npm run e2e`).
 
 ## Move cards
 

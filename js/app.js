@@ -16,13 +16,14 @@ import { tradeOf, wonWords } from './trade.js';
 import { PIECES } from './caro.js';
 import { WPIECES, WORDER } from './white.js';
 import { DPIECES, DORDER } from './dtree.js';
-import { DRPIECES, DRORDER, BINI_DRPIECES, BINI_DRORDER } from './dragon.js';
+import { DRPIECES, DRORDER } from './dragon.js';
 import { GPIECES, GORDER } from './grunfeld.js';
 import { NPIECES, NORDER, najdorfGame } from './najdorf.js';
 import * as SC from './scout.js';
 import * as PR from './prep.js';
 import { T as PT } from './preptext.js';
-import { binifyRep } from './rep_bini.js';
+import * as RC from './repcat.js';
+import * as LEG from './legacy.js';
 import { nameOf, repAt, leftAt, seenIn, warmSeen } from './opening.js';
 import * as PZ from './puzzles.js';
 import { ENDGAMES } from './endgames.js';
@@ -64,28 +65,34 @@ import * as FP from './fairplay.js';
 import * as SX from './stats.js'; // one truth about him (docs/specs/2026-12-19-one-truth.md): every stat label, its window and the one name of each weak spot
 import { K as KT, WORD as SKW, WINDOW as SKWIN, HOW as SKHOW, TRAINERS as SKTR, RATING_OF as SKRAT, THROWN_KIND, BOOK_NAMES, insightText } from './skilltext.js'; // the skill card's words (docs/specs/2026-12-18-skills.md)
 
-// Whose games these are: the Chess.com username, kept in the saved data. The owner's own games ship with the app.
-const OWNER = 'oryosef2030';
-// games already analyzed offline, so a profile starts with its history
-const SEEDS = { oryosef2030: 'data/games-seed.json', 'bi-p': 'data/games-seed-bi-p.json' };
+// Whose games these are: the Chess.com username, kept in the saved data (S.meta.ccUser).
 let USER = '';
-// The seed file of a profile, requested once and taken by loadSeed: the request starts as soon as the profile is known (decideUser, before the
-// move cards are made), or at once when this device last opened a profile with a seed (its Chess.com name is kept per profile), so the
-// download runs while the sign-in check and the saved games load.
+// The profile's config, in its saved data (S.meta; docs/specs/2026-12-19-new-users.md section 0):
+//   rep     its opening trees, by catalogue id (js/repcat.js): none until he picks them
+//   games   which games come in: 'rapid' (10 minutes and more, the default) or 'blitz' (rapid and blitz from 3 minutes; never bullet)
+//   rules   the game rules (3 rated games a day, stop after 2 losses, an hour's break after a loss): off by default
+//   seed    games analysed offline that ship with the app (js/legacy.js seedUrl): none by default
+//   owner   the lessons' "mine" positions come from this profile's games (they ship without the opponents' names: his own games name them)
+//   legacy  the texts of the claude.ai version (bringing over its backup, "Send Claude a screenshot", a repertoire built in a chat)
+//   cfg     the config's version. A profile without one (a stranger) has the defaults above and Today is the welcome (vWelcome) until
+//           the first run is built; Or's and Bini's profiles get theirs once (js/legacy.js migrate, in applyConfig)
+const configured = () => !!S.meta.cfg;
+const seedUrl = () => LEG.seedUrl(S.meta.seed);
+// localhost ?dev (memory mode, nothing saved) opens as the browser tests' player (js/legacy.js), ?dev&fresh as a stranger with no username
+const devUser = () => (/[?&]fresh\b/.test(location.search) ? '' : LEG.DEV_USER);
+// The seed file of a profile, requested once and taken by loadSeed: the request starts as soon as the profile's saved settings are read
+// (store.loadAll's onMeta, while its games, reviews and cards still load), so the download runs meanwhile. Never for a profile without one.
 let seedReq = null;
-function seedFetch(u) {
-  if (seedReq && seedReq.u === u) return seedReq.p;
-  const p = fetch(SEEDS[u]).then(r => r.json());
-  seedReq = { u, p }; p.catch(() => { if (seedReq && seedReq.p === p) seedReq = null; });
+function seedFetch(url) {
+  if (seedReq && seedReq.url === url) return seedReq.p;
+  const p = fetch(url).then(r => r.json());
+  seedReq = { url, p }; p.catch(() => { if (seedReq && seedReq.p === p) seedReq = null; });
   return p;
 }
-try { const u = localStorage.getItem('ccUser:' + store.currentProfile()); if (u && SEEDS[u]) seedFetch(u).catch(() => {}); } catch (e) { /* no storage */ }
-// Opening repertoires that exist, by Chess.com username. Other profiles have none until one is built for them.
-const REP_OWNERS = [OWNER, 'bi-p'];
-// which games come in: 'rapid' (10 minutes and more) or 'blitz' (rapid and blitz from 3 minutes; never bullet). Import and the background sync both go through parsePgn.
-const gamesMode = () => (S.meta && S.meta.games) || (USER === 'bi-p' ? 'blitz' : 'rapid');
+// which games come in (S.meta.games). Import and the background sync both go through parsePgn.
+const gamesMode = () => (S.meta && S.meta.games) || 'rapid';
 const isBlitz = () => gamesMode() === 'blitz';   // a blitz profile brings in rapid and blitz games: its screens never say "rapid" alone
-const hasRep = () => REP_OWNERS.includes(USER);
+const hasRep = () => RC.hasRep(S.meta && S.meta.rep);
 const DAY = 86400000;
 const $ = s => document.querySelector(s);
 const view = $('#view');
@@ -267,18 +274,34 @@ async function load() {
 }
 async function decideUser() {
   const m = S.meta || {}, mode = store.storageMode();
-  // older saved data from before usernames existed is the owner's; a page that can't save shows the owner's games
-  const old = m.xp || m.puz || S.imported.size || Object.keys(S.deck).length;
-  USER = (m.ccUser || (mode !== 'db' || old ? OWNER : '')).toLowerCase();
+  // the username is in the saved data (a profile without one is a stranger's, before the welcome asks it); a page that can't save is ?dev
+  USER = (m.ccUser || (mode !== 'db' ? devUser() : '')).toLowerCase();
   if (USER) try { localStorage.setItem('ccUser:' + store.currentProfile(), USER); } catch (e) { /* no storage */ }
-  if (mode === 'db' && USER && !m.ccUser && !S.loadError) { S.meta.ccUser = USER; saveMeta(); }
-  if (SEEDS[USER] && !S.seedCount) seedFetch(USER).catch(() => {}); // downloads while the move cards are made
-  applyRep(); ensureCards();
-  if (SEEDS[USER] && !S.seedCount) await loadSeed();
+  applyConfig();
+  if (seedUrl() && !S.seedCount) seedFetch(seedUrl()).catch(() => {}); // downloads while the move cards are made
+  ensureCards();
+  if (seedUrl() && !S.seedCount) await loadSeed();
   S.games.sort((a, b) => b.end - a.end);
 }
+// The profile's config (see `configured`): a legacy profile gets its own once (js/legacy.js, then saved), and the trees follow it. A device
+// that opened a legacy profile remembers it, for the texts shown before any profile is loaded (legacyNow).
+function applyConfig() {
+  if (LEG.migrate(S.meta, USER) && !S.loadError) saveMeta();
+  if (S.meta.legacy) try { localStorage.setItem('ctLegacy', '1'); } catch (e) { /* no storage */ }
+  applyRep();
+}
+const legacyNow = () => { if (S.meta.cfg) return !!S.meta.legacy; try { return localStorage.getItem('ctLegacy') === '1'; } catch (e) { return false; } };
+// The saved settings are in and the games still loading (store.loadAll): a profile whose config names a seed starts its download now, and
+// the head start walks its trees (bootWarm). The config is read as applyConfig will make it (a legacy profile's first start too), on a copy.
+function metaEarly(meta) {
+  const m = JSON.parse(JSON.stringify(meta || {}));
+  LEG.migrate(m, m.ccUser);
+  const url = LEG.seedUrl(m.seed);
+  if (url && !S.seedCount) seedFetch(url).catch(() => {});
+  bootWarm(m.rep, url);
+}
 async function loadSeed() {
-  const p = seedFetch(USER); seedReq = null; // taken: its games become the app's (a later load fetches afresh)
+  const p = seedFetch(seedUrl()); seedReq = null; // taken: its games become the app's (a later load fetches afresh)
   const seed = await p;
   S.seedCount = seed.length;
   const fresh = new Set(seedFresh(seed, S.games)); // the same game already stored under another id (a pasted one) is not added twice
@@ -353,47 +376,46 @@ async function loadBackupMemory(data) {
   }
   S.reviews = {}; for (const r of all.reviews) S.reviews[r.id] = r;
   { const sp = store.splitCards(all.deck); S.deck = {}; for (const d of sp.deck) S.deck[d.id] = d; S.cards = sp.cards; }
-  USER = (S.meta.ccUser || OWNER).toLowerCase();
-  applyRep(); ensureCards();
-  if (SEEDS[USER] && !S.seedCount) await loadSeed();
+  USER = (S.meta.ccUser || devUser()).toLowerCase();
+  applyConfig(); ensureCards();
+  if (seedUrl() && !S.seedCount) await loadSeed();
   S.games.sort((a, b) => b.end - a.end);
-  if (!SEEDS[USER]) S.seedCount = 0;
+  if (!seedUrl()) S.seedCount = 0;
   pruneDeck(); await ensureConvOk(); refMig(); // (the owner rule needs drill D's file)
   syncKick(); // (only with ?sync)
   repairKick(); quickKick(); // (only with ?repair; ?quick)
   window.__backupLoaded = { games: all.games.length, deck: all.deck.length, reviews: all.reviews.length, at: Date.now() }; // for the e2e tests
 }
-// First visit by someone new: ask for their Chess.com username, so imports pick their side of each game.
-function setupScreen() {
-  document.body.classList.add('setup');
-  return new Promise(done0 => {
-    const done = () => { document.body.classList.remove('setup'); done0(); };
-    view.innerHTML = `<section class="card" style="margin-top:24px"><h2>Welcome to Chess trainer</h2>
-      <details class="helpbox" style="margin:0 0 14px"><summary><b>Coming from the Claude version? Bring over your progress</b></summary><p>In the old app: Me, then Save backup file. Then choose that file here.</p><div id="bkin"></div></details>
-      <p>Your progress is saved to your Google account, in this profile.</p>
+// Today for a profile without its config (a stranger): the first run (docs/specs/2026-12-19-new-users.md D1-D5) is not built yet, so a
+// welcome card with the username form, which imports need to pick his side of each game. The first-run lane replaces it. The rest of the
+// app works meanwhile, with the defaults (no opening trees, no seed, rapid games, no game rules).
+function vWelcome() {
+  view.innerHTML = `${pageHead('Today')}<section class="card" id="welcome"><h2>Welcome to Chess trainer</h2>
+      <p>It trains you on your own games.</p>
+      <p>The first-run setup (your games, your level and your openings) is coming soon. Meanwhile, tell the app your Chess.com username.</p>
       <label for="ccu"><b>Your Chess.com username</b></label>
-      <input id="ccu" autocomplete="off" autocapitalize="off" spellcheck="false" style="width:100%;min-height:48px;font-size:16px;margin:8px 0;padding:0 12px;border-radius:10px;border:1px solid var(--line);background:var(--surface);color:var(--ink)">
+      <input id="ccu" class="field" autocomplete="off" autocapitalize="off" spellcheck="false" value="${esc(USER)}">
       <p class="soft">The app uses it to find your side in the games you import (rapid, 10 minutes or more).</p>
       <label for="ccr"><b>Your rapid rating, roughly</b></label>
-      <input id="ccr" inputmode="numeric" placeholder="for example 1200" autocomplete="off" class="field">
+      <input id="ccr" inputmode="numeric" placeholder="${esc(trNow('for example 1200'))}" autocomplete="off" class="field" value="${S.meta.selfRating || ''}">
       <p class="soft">Puzzles and the engine start at your level. If you don't know, leave it empty.</p>
       <div class="row"><button type="button" id="ccgo">Start</button></div><p class="msg bad" id="ccmsg"></p></section>`;
-    const go1 = async () => {
-      const u = $('#ccu').value.trim().toLowerCase();
-      if (!/^[a-z0-9_-]{3,25}$/.test(u)) { $('#ccmsg').textContent = 'Type your username as it shows on Chess.com.'; return; }
-      const rr = +($('#ccr').value || '').replace(/\D/g, ''); if (rr >= 300 && rr <= 3200) S.meta.selfRating = rr;
-      USER = u; S.meta.ccUser = u; if (!S.loadError) saveMeta();
-      applyRep(); ensureCards();
-      if (SEEDS[u] && !S.seedCount) await loadSeed();
-      location.hash = S.games.length && !S.meta.introDone ? '#intro-1' : '#import'; done();
-    };
-    backupPicker($('#bkin'));
-    $('#ccgo').onclick = go1; $('#ccu').onkeydown = e => { if (e.key === 'Enter') go1(); };
-  });
+  const go1 = async () => {
+    const u = $('#ccu').value.trim().toLowerCase();
+    if (!/^[a-z0-9_-]{3,25}$/.test(u)) { $('#ccmsg').textContent = 'Type your username as it shows on Chess.com.'; return; }
+    $('#ccgo').disabled = true;
+    const rr = +($('#ccr').value || '').replace(/\D/g, ''); if (rr >= 300 && rr <= 3200) S.meta.selfRating = rr;
+    USER = u; S.meta.ccUser = u; if (!S.loadError) saveMeta();
+    try { localStorage.setItem('ccUser:' + store.currentProfile(), u); } catch (e) { /* no storage */ }
+    applyConfig(); ensureCards();
+    if (seedUrl() && !S.seedCount) await loadSeed();
+    location.hash = S.games.length && !S.meta.introDone ? '#intro-1' : '#import';
+  };
+  $('#ccgo').onclick = go1; $('#ccu').onkeydown = e => { if (e.key === 'Enter') go1(); };
 }
 async function loadSaved() {
   try {
-    const all = await store.loadAll();
+    const all = await store.loadAll(metaEarly);
     S.loadError = null;
     S.meta = all.meta || {};
     const sp0 = splitSaved(all.games, { queue: S.queue, cur: S.sync.cur, byId: S.byId }); // a game still being analysed waits in the queue, never in the games list
@@ -934,7 +956,7 @@ function route(nav) {
   inSession = null; paceStop(PACE && PACE.count ? PACE.count() : 0);
   setNames(S.games.map(g => g.opp));
   cleanup();
-  const h = location.hash.replace('#', '') || (S.meta.introDone ? 'today' : 'intro-1');
+  const h = location.hash.replace('#', '') || (S.meta.introDone || !configured() ? 'today' : 'intro-1');
   const TAB = { analysis: 'train', bcdrill: 'train', thrdrill: 'train', swapdrill: 'train', pundrill: 'train', bforce: 'train', lessons: 'train', lesson: 'train', caroline: 'openings', spar: 'openings', tr: 'train', vision: 'train', blind: 'train', week: 'me', rush: 'train', roast: 'me', rookend: 'train', models: 'train', model: 'train', dtree: 'openings', dline: 'openings', dragon: 'openings', dragonline: 'openings', grtree: 'openings', grline: 'openings', najdorf: 'openings', najline: 'openings', trades: 'train', refute: 'train', convert: 'train', whiteline: 'openings', white: 'openings', play: 'train', endgames: 'train', eg: 'train', deck: 'train', boss: 'train', caro: 'openings', tactics: 'train', patterns: 'train', calc: 'train', trophies: 'me', fix: 'games', game: 'games', import: 'games', villains: 'me', progress: 'me', skill: 'me', settings: 'me', surprise: 'openings', scout: 'openings', prep: 'openings', warmup: 'today', intro: 'today' };
   const tab = TAB[h.split('-')[0]] || h.split('-')[0];
   if (['today', 'train', 'openings', 'games', 'me'].includes(h)) { S.lastPage = h; S.fromPlan = false; }
@@ -1095,6 +1117,7 @@ const BFORCE_DAY = 5;
 const bforceLeft = () => Math.max(0, BFORCE_DAY - (daily().bforce || 0));
 const bcLessonOpen = () => !!S.games.length && !S.deck['l-bcheck'];
 function vToday() {
+  if (!configured()) return vWelcome(); // a stranger, until the first run is built
   if (needsPicker(PREF)) showLookPicker(); else rankCheck();
   skillWeekCheck();
   caroCheckGames(); surScanOnce();
@@ -1204,7 +1227,7 @@ function vToday() {
   const hoursHtml = `<div class="chips hrs" id="hrs" role="group" aria-label="Training today">${PL.HOURS.map(h => `<button type="button" data-v="${h}" class="${h === hours ? 'on' : ''}">${h === 0.5 ? '30 min' : h === 1 ? '1 hour' : h + ' hours'}</button>`).join('')}</div>`;
   view.innerHTML = `${pageHead('Today', levelChip())}${syncPill()}${fpTodayHtml()}
   ${RULES && lossRun >= 2 ? '<p class="banner stop">Two losses today. No more rated games: train instead.</p>' : breakUntil ? `<p class="banner stop">Break after your loss: next rated game after ${hhmm(breakUntil)}.</p>` : ''}
-  ${!S.meta.movedIn && !S.meta.noMove && !((S.meta.xp || {}).total) && !S.imported.size ? `<section class="hero" style="--c:var(--acc)"><h2>Bring over your progress</h2><p>From the Claude version: there, go to Me and tap Save backup file. Then choose that file here.</p><div id="bkin3"></div><button type="button" class="ghost" id="nomove" style="margin-top:4px">I'm new: start fresh</button></section>` : ''}
+  ${S.meta.legacy && !S.meta.movedIn && !S.meta.noMove && !((S.meta.xp || {}).total) && !S.imported.size ? `<section class="hero" style="--c:var(--acc)"><h2>Bring over your progress</h2><p>From the Claude version: there, go to Me and tap Save backup file. Then choose that file here.</p><div id="bkin3"></div><button type="button" class="ghost" id="nomove" style="margin-top:4px">I'm new: start fresh</button></section>` : ''}
   ${!S.meta.introDone && S.games.length ? `<a class="banner intro" href="#intro-1">${ic('spark', 'var(--acc)')}<span>See what your games say · 2 min</span></a>` : ''}
   ${prepTodayHtml()}
   <div class="todaygrid"><div>
@@ -1303,7 +1326,7 @@ function vIntro(step = '1') {
       <p class="big">${st.n} games in ${st.days} days</p>
       <div class="stat"><div><b class="num">${st.perGame.toFixed(1)}</b>clear blunders a game</div>
       <div><b>${st.afterLoss} of ${st.afterLossN}</b>points in games started right after a loss (by rating you should have scored about ${Math.round(st.afterLossExp)})</div>
-      ${USER === OWNER ? `<div><b>${st.scandPts} of ${st.scandN}</b>points with the old 2...Nf6 Scandinavian</div>` : ''}</div>
+      ${S.meta.owner ? `<div><b>${st.scandPts} of ${st.scandN}</b>points with the old 2...Nf6 Scandinavian</div>` : ''}</div>
       <p>This app trains exactly these things, using your own games.</p>${next('Meet your villains')}</section>`;
     $('#next').onclick = () => go('intro-2');
   } else if (step === '2') {
@@ -3019,25 +3042,25 @@ function vBoss() {
 
 /* ---- opening trees: the Caro-Kann (Black) and 1.e4 (White) ---- */
 const TREES = {
-  // Or's Caro-Kann tree is off: the Accelerated Dragon replaces it (Or, 2026-12-16: "it looks more comfy"). Bini's Scandinavian lives in this tree and is off too.
-  // Their progress (k-* markers, cards.caro, game notes) is kept, so turning it back on restores it.
+  // Which trees are this profile's, and whose lines they hold, comes from its config (S.meta.rep, js/repcat.js; applyRep): every tree is off
+  // until then. A tree it kept but switched off (Or's Caro-Kann and Slav, Bini's Scandinavian) keeps its progress (k-* markers, its
+  // move cards, game notes), so picking it again restores it.
   caro: { key: 'caro', name: 'Caro-Kann', sub: 'Your answer to 1.e4', P: PIECES, side: 'b', route: 'caro', line: 'caroline', you: 'Black', him: 'White', slot: 'e4', off: true },
-  dragon: { key: 'dragon', name: 'Accelerated Dragon', sub: 'Your answer to 1.e4', P: DRPIECES, side: 'b', route: 'dragon', line: 'dragonline', you: 'Black', him: 'White', order: DRORDER, slot: 'e4' },
-  white: { key: 'white', name: 'White with 1.e4', sub: 'Max Lange, Alapin, Advance', P: WPIECES, side: 'w', route: 'white', line: 'whiteline', you: 'White', him: 'Black', order: WORDER, slot: 'w' },
-  // Or's Slav tree is off: the Grünfeld replaces it (Or, 2026-12-16: "grunfeld is meant to be instead of what i do now against d4").
-  // His Slav progress (k-d-* markers, cards.d) is kept, so turning it back on restores it. Bini's d tree is switched on in applyRep.
+  dragon: { key: 'dragon', name: 'Accelerated Dragon', sub: 'Your answer to 1.e4', P: DRPIECES, side: 'b', route: 'dragon', line: 'dragonline', you: 'Black', him: 'White', order: DRORDER, slot: 'e4', off: true },
+  white: { key: 'white', name: 'White with 1.e4', sub: 'Max Lange, Alapin, Advance', P: WPIECES, side: 'w', route: 'white', line: 'whiteline', you: 'White', him: 'Black', order: WORDER, slot: 'w', off: true },
   d: { key: 'd', name: 'Black against 1.d4 and the rest', sub: 'Slav, London, 1.c4, 1.Nf3', P: DPIECES, side: 'b', route: 'dtree', line: 'dline', you: 'Black', him: 'White', order: DORDER, slot: 'd', off: true },
-  // Or's answer to 1.d4 and the rest: Bini's engine-checked Grünfeld tree (js/grunfeld.js)
-  gr: { key: 'gr', name: 'Grünfeld', sub: 'Your answer to 1.d4, 1.c4 and 1.Nf3', P: GPIECES, side: 'b', route: 'grtree', line: 'grline', you: 'Black', him: 'White', order: GORDER, slot: 'd' },
-  // A prep tree (Or, 2026-12-18): for one game against one opponent, next to his repertoire, not in it. It has no slot of its own (his White
+  // an answer to 1.d4 and the rest: Bini's engine-checked Grünfeld tree (js/grunfeld.js)
+  gr: { key: 'gr', name: 'Grünfeld', sub: 'Your answer to 1.d4, 1.c4 and 1.Nf3', P: GPIECES, side: 'b', route: 'grtree', line: 'grline', you: 'Black', him: 'White', order: GORDER, slot: 'd', off: true },
+  // A prep tree (Or, 2026-12-18): for one game against one opponent, next to his repertoire, not in it. It has no slot of its own (Or's White
   // repertoire stays 2.c3 against the Sicilian); a game goes to it by `match` (2.Nf3 d6 3.d4 ... 5...a6). It shows under Prep on the Openings page
   // and is in the daily plan (Today, the moves due, the new-move budget) only while its switch is on (S.meta.prepOff[key], default on).
-  najdorf: { key: 'najdorf', name: 'vs the Najdorf: English Attack', sub: 'For your game against the Najdorf player', P: NPIECES, side: 'w', route: 'najdorf', line: 'najline', you: 'White', him: 'Black', order: NORDER, slot: 'prep', prep: true, match: najdorfGame },
+  najdorf: { key: 'najdorf', name: 'vs the Najdorf: English Attack', sub: 'For your game against the Najdorf player', P: NPIECES, side: 'w', route: 'najdorf', line: 'najline', you: 'White', him: 'Black', order: NORDER, slot: 'prep', prep: true, match: najdorfGame, off: true },
 };
 // the trees this profile has, in the order the Openings page shows them (a tree with .off is not this profile's)
 const DEV_CARO = typeof location !== 'undefined' && location.hostname === 'localhost' && /[?&]dev\b/.test(location.search) && /[?&]caro\b/.test(location.search);
-const activeTrees = () => ['white', 'caro', 'dragon', 'd', 'gr'].map(k => TREES[k]).filter(T => !T.off);
-// the prep trees this profile has (Or's only), and the switch that puts one in the daily plan
+const REP_ORDER = ['white', 'caro', 'dragon', 'd', 'gr'];
+const activeTrees = () => REP_ORDER.map(k => TREES[k]).filter(T => !T.off);
+// the prep trees this profile has (rep.prep), and the switch that puts one in the daily plan
 const prepTrees = () => ['najdorf'].map(k => TREES[k]).filter(T => !T.off);
 const prepOn = T => !(S.meta.prepOff || {})[T.key];
 // every tree of the profile (finding a piece, its cards, the book), and the trees of the daily plan (the repertoire and the preps that are on)
@@ -3065,21 +3088,19 @@ function slotBook(slot) {
   const k = ts.map(T => T.key).join('+');
   return (slotBooks[k] ||= { key: k, name: ts.map(T => T.name).join(' / '), P: ts.flatMap(T => T.P), side: ts[0].side, slot });
 }
-// Another player's repertoire: the same three slots (Black against 1.e4, White, Black against the rest) with his own lines.
+// The trees of this profile's config (S.meta.rep, js/repcat.js): each tree it picked is switched on with its lines (Bini's own lines in the
+// trees under Or's keys), a kept one stays off with its lines, and the rest are off with their own. Done again from the trees' first
+// form each time (a backup of another profile loaded in ?dev), so nothing of the last profile stays.
+const TREE_BASE = Object.fromEntries(Object.entries(TREES).map(([k, T]) => [k, { ...T }]));
 function applyRep() {
-  if (DEV_CARO) TREES.caro.off = false; // e2e only: tests of the Caro content ask for it with ?dev&caro
-  const R = USER === 'bi-p' ? binifyRep({ WPIECES, WORDER }) : null;
-  if (!R) return;
-  for (const k of ['caro', 'white', 'd']) { Object.assign(TREES[k], R[k]); delete TREES[k].idx; }
-  TREES.d.off = false; // Bini's own answer to 1.d4 (the Grünfeld) lives in his d tree
-  // Bini too has switched to the Accelerated Dragon against 1.e4 (Or, 2026-12-16): his Scandinavian tree is kept but off, like Or's Caro-Kann
-  TREES.caro.off = !DEV_CARO;
-  TREES.dragon.off = false;
-  // his own move order, 2...g6 (Or, 2026-12-18): the same Dragon through 2...g6 3.d4 cxd4 4.Nxd4 Bg7 5...Nc6, plus his tries (js/dragon.js binisDragon). Or's tree is untouched.
-  Object.assign(TREES.dragon, { P: BINI_DRPIECES, order: BINI_DRORDER }); delete TREES.dragon.idx;
-  TREES.gr.off = true; // Or's Grünfeld
-  TREES.najdorf.off = true; // Or's prep for one game
-  matchCache.clear();
+  const want = RC.repTrees(S.meta.rep);
+  if (DEV_CARO && want.caro) want.caro.on = true; // e2e only: tests of the Caro content ask for it with ?dev&caro
+  for (const [k, T] of Object.entries(TREES)) {
+    const w = want[k];
+    for (const f of Object.keys(T)) delete T[f]; // a swapped tree's own fields, and the index of its old lines (idx)
+    Object.assign(T, TREE_BASE[k], (w && w.lines) || {}, { off: !(w && w.on) });
+  }
+  matchCache.clear(); for (const k of Object.keys(slotBooks)) delete slotBooks[k];
 }
 const pieceItem = P => S.deck['k-' + P.id]; // the marker that a piece is learned; the schedule lives in the move cards
 const treeLearned = T => T.P.filter(P => pieceItem(P));
@@ -4532,12 +4553,12 @@ async function vRookEnd(idArg) {
     <section class="hero" style="margin-top:8px"><h2>Rook endings from real games</h2><p>${esc(CT.rookHero)}</p>
     <button type="button" id="go">Play the next one</button></section>
     <section class="card"><h2>The rules</h2><p class="note">${esc(ROOK_RULES)}</p></section>
-    <section class="card"><h2>Positions</h2><div class="list">${all.map((x, i) => `<a class="item" href="#rookend-${i}"><span><b>${x.goal === 'convert' ? CT.rookConvert : 'Hold the draw'}</b><br><small>${esc(x.src === 'master' ? x.title : ownGames() ? 'Your game against ' + x.title.split('|')[0] : 'A real game')}</small></span><span class="tag ${done.has(i) ? 'win' : ''}">${done.has(i) ? 'Done' : x.me === 'w' ? 'White' : 'Black'}</span></a>`).join('')}</div></section>`;
+    <section class="card"><h2>Positions</h2><div class="list">${all.map((x, i) => `<a class="item" href="#rookend-${i}"><span><b>${x.goal === 'convert' ? CT.rookConvert : 'Hold the draw'}</b><br><small>${esc(x.src === 'master' ? x.title : ownGames() && mineOpp(x) ? 'Your game against ' + mineOpp(x) : 'A real game')}</small></span><span class="tag ${done.has(i) ? 'win' : ''}">${done.has(i) ? 'Done' : x.me === 'w' ? 'White' : 'Black'}</span></a>`).join('')}</div></section>`;
   $('#go').onclick = () => { const i = all.findIndex((_, j) => !done.has(j)); go('rookend-' + (i < 0 ? 0 : i)); };
 }
 function rookPlay(all, i) {
   const x = all[i];
-  view.innerHTML = `${topbar(x.goal === 'convert' ? CT.rookConvert : CT.rookHold, { sub: x.src === 'master' ? x.title : ownGames() ? 'Your game against ' + x.title.split('|')[0] : 'A real game', close: 'rookend' })}
+  view.innerHTML = `${topbar(x.goal === 'convert' ? CT.rookConvert : CT.rookHold, { sub: x.src === 'master' ? x.title : ownGames() && mineOpp(x) ? 'Your game against ' + mineOpp(x) : 'A real game', close: 'rookend' })}
     <div class="boardwrap"><div class="board" id="b"></div></div>
     <section class="panel"><p class="prompt" id="prompt"></p><p class="msg" id="msg"></p><div id="exp" class="explain"></div>
     <p class="note"><span>${x.goal === 'convert' ? CT.rookNote : 'You are worse. Hold for 30 moves without dropping below 25%.'}</span> <span>${esc(ROOK_RULES)}</span></p><div class="row" id="actions"></div></section>`;
@@ -7670,9 +7691,11 @@ function lessonIntro(L, ex, start, label) {
   board = new Board($('#b'), { fen: ex.fen, orientation: ex.me });
   $('#start').onclick = start;
 }
-const ownGames = () => USER === OWNER;   // the "mine" positions in the data come from Or's games only: for anyone else they are just real games
-const srcLine = x => x.src === 'master' ? `From <span data-notr>${esc(x.title)}</span>` : `From your game against <span data-notr>${esc(x.title.split('|')[0])}</span>`;
-const srcLine2 = x => x.src === 'master' || ownGames() ? srcLine(x) : 'From a real game';
+// The lessons' "mine" positions (data/lessons2.json, positional.json, rookend.json) come from the owner's games (S.meta.owner): for anyone
+// else they are just real games. They ship without his opponents' names, only the game's end time: his own copy of the game names them.
+const ownGames = () => !!S.meta.owner;
+const mineOpp = x => { const end = x.end || (x.game && x.game.end), g = end && S.games.find(y => y.end === end); return g ? g.opp : ''; };
+const srcLine2 = x => x.src === 'master' ? `From <span data-notr>${esc(x.title)}</span>` : ownGames() && mineOpp(x) ? `From your game against <span data-notr>${esc(mineOpp(x))}</span>` : 'From a real game';
 /* ---- what does he want? spot the threat, then stop it ---- */
 async function vThreatLesson(L) {
   const all = (await loadL2()).threat || []; if (location.hash !== '#lesson-' + L.id) return;
@@ -7766,7 +7789,7 @@ async function vGameLesson(L) {
   view.innerHTML = `${topbar(L.name, { sub: L.track, close: 'lessons' })}
     <div class="boardwrap"><div class="board" id="b"></div></div>
     <section class="panel"><p class="prompt">The idea</p>${L.idea.map(t => `<p>${esc(t)}</p>`).join('')}
-    <div class="helpbox"><p><b>An example ${ex.src === 'master' ? `from <span data-notr>${esc(ex.title)}</span>` : ownGames() ? `from your game against <span data-notr>${esc(ex.game.opp)}</span>` : 'from a real game'}</b></p><p>${esc(ex.why)}</p></div>
+    <div class="helpbox"><p><b>An example ${ex.src === 'master' ? `from <span data-notr>${esc(ex.title)}</span>` : ownGames() && mineOpp(ex) ? `from your game against <span data-notr>${esc(mineOpp(ex))}</span>` : 'from a real game'}</b></p><p>${esc(ex.why)}</p></div>
     <p class="note">${ownGames() ? `The ${list.length} positions come from your own games and from master games.` : `The ${list.length} positions come from real games.`}</p></section>
     <div class="actions"><button type="button" id="start">Solve ${list.length} positions</button></div>`;
   board = new Board($('#b'), { fen: ex.fen, orientation: ex.color });
@@ -7781,7 +7804,7 @@ function gameLessonSession(L, list, i, right) {
   let tries = 0, done = false;
   view.innerHTML = `${topbar(L.name, { sub: x.src === 'master' ? 'From a master game:' : ownGames() ? 'From your own games' : 'From a real game', subName: x.src === 'master' ? x.title : '', cnt: `${i + 1} / ${list.length}`, pct: i / list.length * 100, close: 'lesson-' + L.id })}
     <div class="boardwrap"><div class="board" id="b"></div></div>
-    <section class="panel"><p class="prompt">${x.src === 'master' ? `<span data-notr>${esc(x.title)}</span>` : ownGames() ? `Your game against <span data-notr>${esc(x.game.opp)}</span>` : 'A real game'}, move ${x.game ? x.game.moveNo : x.moveNo}. ${x.color === 'w' ? 'White' : 'Black'} to move: find the best move.</p>
+    <section class="panel"><p class="prompt">${x.src === 'master' ? `<span data-notr>${esc(x.title)}</span>` : ownGames() && mineOpp(x) ? `Your game against <span data-notr>${esc(mineOpp(x))}</span>` : 'A real game'}, move ${x.game ? x.game.moveNo : x.moveNo}. ${x.color === 'w' ? 'White' : 'Black'} to move: find the best move.</p>
     <p class="msg" id="msg"></p><div id="why" class="explain"></div><div class="row" id="act"></div></section>`;
   board = new Board($('#b'), { fen: x.fen, orientation: x.color, onMove: uci => attempt(uci) });
   if (x.last) board.lastMove(x.last);
@@ -8508,8 +8531,8 @@ async function switchTo(id) {
 }
 function vNoRep() {
   view.innerHTML = `${topbar('Openings', { close: 'today' })}<section class="hero" style="margin-top:12px">${emptyFig()}<h2>Your repertoire isn't built yet</h2>
-    <p>The opening trees in this app are built for one player, from his games, with every move checked by the engine.</p>
-    <p>To get yours: in your chat with Claude, say "build the opening repertoire for ${esc(USER)}". Claude looks at what you play and what your opponents play against you, then builds your lines.</p></section>`;
+    ${S.meta.legacy ? `<p>The opening trees in this app are built for one player, from his games, with every move checked by the engine.</p>
+    <p>To get yours: in your chat with Claude, say "build the opening repertoire for ${esc(USER)}". Claude looks at what you play and what your opponents play against you, then builds your lines.</p>` : '<p>Soon you pick your openings here: a few trees of lines, every move checked by the engine.</p>'}</section>`;
 }
 
 /* ---- settings ---- */
@@ -8539,7 +8562,7 @@ function noteDevice() {
 }
 // Settings -> Sounds: which pack plays ("The look's own" follows the look), each with a play button; the Sounds switch under Comfort stays the master
 const soundsCard = () => `<section class="card" id="soundcard"><h2>Sounds</h2><div class="sndrows">${SOUND_CHOICES.map(v => { const on = (PREF.sounds || 'look') === v, nm = v === 'look' ? "The look's own" : LOOKS[v].name; return `<div class="sndrow"><button type="button" class="opt sndopt ${on ? 'on' : ''}" data-k="sounds" data-v="${v}" aria-pressed="${on}"><span ${v === 'look' ? '' : 'data-notr'}>${nm}</span></button><button type="button" class="sndplay" data-play="${v}" aria-label="Play ${nm}">▶</button></div>`; }).join('')}</div></section>`;
-const gameRules = () => S.meta.rules ?? (USER === OWNER);
+const gameRules = () => S.meta.rules ?? false; // (the profile's config: off by default)
 /* ---- Board and pieces: our own sets (img/sets/sets.json), the look's own first, Classic last (the old pieces on four board colours) ---- */
 const curSet = () => resolveSet(PREF.set, PREF.look, setList().map(s => s.id));
 // Classic's tile: the corner of a board in its colours with the old pieces, like the sets' own tiles
@@ -8895,7 +8918,7 @@ async function runImport2(text) {
     if (dups.length) prog.innerHTML = `<p class="msg ok">${dups.length === 1 ? 'This game is already in your games.' : `All ${dups.length} games are already in your games.`}</p>
       <div class="list">${dups.slice(0, 5).map(g => `<a class="item" href="#game-${g.rid}"><span><b>${esc(g.opp)}</b><br><small>${shortDate(g.end * 1000)} · open its review</small></span></a>`).join('')}</div>`;
     else if (S.queue.length) { prog.innerHTML = '<div id="qprog"></div>'; tickImport(); }
-    else if (/https?:\/\//.test(text) && !/\[Event /.test(text)) prog.innerHTML = `<p class="msg bad">That's a link, not the game itself.</p><p>The app can't open Chess.com. In the Chess.com app, open the game, tap Share, choose PGN and copy it, then paste it here. Or send the link to Claude in your chat, and Claude can import it for you.</p>`;
+    else if (/https?:\/\//.test(text) && !/\[Event /.test(text)) prog.innerHTML = `<p class="msg bad">That's a link, not the game itself.</p><p>The app can't open Chess.com. In the Chess.com app, open the game, tap Share, choose PGN and copy it, then paste it here.${S.meta.legacy ? ' Or send the link to Claude in your chat, and Claude can import it for you.' : ''}</p>`;
     else if (skipped) prog.innerHTML = isBlitz() ? `<p class="msg bad">No rapid or blitz games in this text.</p><p>Only your own games at 3 minutes or longer are imported; bullet is skipped.</p>` : `<p class="msg bad">No rapid games in this text.</p><p>Only your own games at 10 minutes or longer are imported; blitz and bullet are skipped.</p>`;
     else prog.innerHTML = `<p class="msg bad">No game found in this text.</p><p>Paste the full PGN: it starts with lines like [Event "Live Chess"] followed by the moves.</p>`;
     return;
@@ -8925,7 +8948,7 @@ function statusLine() {
 }
 store.onSaveState((n, err) => {
   const el = statusLine();
-  if (err && n > 0) { el.textContent = (err.code === 'invalid_argument' || err.code === 'quota_exceeded') ? `Couldn't save (${err.code}). Send Claude a screenshot.` : `Couldn't save just now (${err.code || err.message}). Retrying by itself…`; el.className = 'savestate bad'; }
+  if (err && n > 0) { el.textContent = (err.code === 'invalid_argument' || err.code === 'quota_exceeded') ? `Couldn't save (${err.code}). ${legacyNow() ? 'Send Claude a screenshot.' : 'Try again later.'}` : `Couldn't save just now (${err.code || err.message}). Retrying by itself…`; el.className = 'savestate bad'; }
   else if (n > 0) { el.textContent = 'Saving…'; el.className = 'savestate'; }
   else { el.textContent = 'Saved'; el.className = 'savestate ok'; const t = Date.now(); el.dataset.t = t; setTimeout(() => { if (el.dataset.t === String(t)) el.textContent = ''; }, 1500); }
 });
@@ -8934,28 +8957,29 @@ function showError(msg) {
   let p = document.getElementById('errbar');
   if (!p) { p = document.createElement('div'); p.id = 'errbar'; p.className = 'errbar'; p.setAttribute('role', 'alert'); document.body.appendChild(p); }
   p.innerHTML = `<span></span><button type="button" aria-label="Close">✕</button>`;
-  p.querySelector('span').textContent = 'Something went wrong: ' + msg + '. Send Claude a screenshot of this.';
+  p.querySelector('span').textContent = 'Something went wrong: ' + msg + (legacyNow() ? '. Send Claude a screenshot of this.' : '. Try again, or reload the app.');
   p.querySelector('button').onclick = () => p.remove();
 }
 window.addEventListener('error', e => showError(e.message || 'unknown error'));
 window.addEventListener('unhandledrejection', e => showError((e.reason && (e.reason.message || e.reason.code)) || String(e.reason)));
 
 /* ---------------- start ---------------- */
-// The head start (docs/notes/2026-12-18-perf.md): while the sign-in check and the saved games load, the page mostly waits on the network. The
-// work the first screen needs anyway is done meanwhile, in idle slices (js/idle.js): the walks of the trees (the move cards' registries) and,
-// once the seed file is in, its games' positions and the facts of their moments that Today's pools ask (kept by js/memo.js). The same answers,
-// only earlier. Only for the profile this device opened last (its seed); it stops once the first screen is drawn (warmStop).
+// The head start (docs/notes/2026-12-18-perf.md): while the saved games load, the page mostly waits on the network. The work the first
+// screen needs anyway is done meanwhile, in idle slices (js/idle.js): the walks of the profile's trees (the move cards' registries) and,
+// once its seed file is in, its games' positions and the facts of their moments that Today's pools ask (kept by js/memo.js). The same
+// answers, only earlier. It starts when the profile's saved settings are read (metaEarly) and stops once the first screen is drawn (warmStop).
 let warmStop = false;
 // the derived data of the last start (js/dcache.js): his games' positions and the memo caches, when the code is the same
 const dcReady = (async () => { const d = await dcLoad(); if (d) setFensFrom(g => { const e = d.fens.get(g.id); return e && e.sig === movesSig(g) ? e.fens : null; }); return d; })().catch(() => null);
 let dcSaved = 0;
 function dcKeep() { if (Date.now() - dcSaved < 30000) return; dcSaved = Date.now(); idleWait(3000).then(() => dcSave(S.games)).catch(() => {}); }
-async function bootWarm() {
-  let u = null; try { u = localStorage.getItem('ccUser:' + store.currentProfile()); } catch (e) { u = null; }
-  if (!u) return;
-  const sp = seedReq && seedReq.u === u ? seedReq.p : null, pause = slicer(BG_MS);
+// rep, url: the profile's trees (S.meta.rep) and seed file, as its config will be; once a start
+let warmed = false;
+async function bootWarm(rep, url) {
+  if (warmed || warmStop) return; warmed = true;
+  const sp = url && seedReq && seedReq.url === url ? seedReq.p : null, pause = slicer(BG_MS), want = RC.repTrees(rep);
   try {
-    if (u === OWNER) for (const T of activeTrees()) for (const P of T.P) { if (warmStop) return; CD.walkPiece(P); await pause(); }
+    for (const k of REP_ORDER) { const w = want[k]; if (w && w.on) for (const P of (w.lines || TREE_BASE[k]).P) { if (warmStop) return; CD.walkPiece(P); await pause(); } }
     await dcReady; // (its positions and answers first: then only what it lacks is worked out)
     const seed = sp && await sp.catch(() => null); if (!seed) return;
     for (const g of seed) {
@@ -8970,7 +8994,7 @@ async function bootWarm() {
   const step = s => { window.__boot = s; };
   if (/[?&]dev\b/.test(location.search)) window.__ct = { S, routeIdle, roastCheck, fpKick, fpNotice, fpState: () => ({ running: !!FPS.running, asked: FPS.asked, stopped: FPS.stopped, void: [...voidIds()] }), PZ, blunderCount, nBl, bookNow, loadOpenings, finishGame, surpriseScan, surDue, dueItems, grade, localDate, addDays, syncKick, fetchNew, pumpQueue, peekSaved: (c, id) => store.peek(c, id), repairKick, repairState: () => ({ running: !!RP.running, games: RP.games, plies: RP.plies, left: RP.left, err: RP.err }) }; // dev only: for the e2e tests
   const langReady = initI18n(); applyDir(); // (Hebrew: its dictionary loads meanwhile; the first screen waits for it below)
-  ensureConvOk().catch(() => {}); bootWarm(); // drill D's file is requested now, and the first screen's work starts while the network is busy
+  ensureConvOk().catch(() => {}); // drill D's file is requested now, while the network is busy (bootWarm starts once the saved settings are read)
   for (const ev of ['pointerdown', 'keydown', 'touchstart']) document.addEventListener(ev, () => { if (PACE) PACE.t.touch(Date.now()); }, { passive: true, capture: true });
   step('sign-in check'); await store.finishRedirect();
   step('your account');
@@ -8991,10 +9015,9 @@ async function bootWarm() {
   if (!USER) await decideUser();
   await ensureConvOk().catch(() => {}); // drill D's cached lines: loaded once before the first screen, so Today, the weak spots and the missed positions agree on what drill D serves
   refMig(); // once: the Find his reply items move to their owners (after drill D's lines: the owner rule asks what drill D serves)
-  if (!USER && S.loadError) { try { USER = localStorage.getItem('ccUser:' + store.currentProfile()) || OWNER; } catch (e) { USER = OWNER; } applyRep(); if (SEEDS[USER] && !S.seedCount) await loadSeed(); }
+  if (!USER && S.loadError) { try { USER = localStorage.getItem('ccUser:' + store.currentProfile()) || ''; } catch (e) { USER = ''; } applyConfig(); if (seedUrl() && !S.seedCount) await loadSeed(); } // (training without saving: the username this device last used)
   await langReady;
   await Promise.race([dcReady, new Promise(r => setTimeout(r, 1500))]); // the kept positions, unless the browser's storage is slow
-  if (!USER) await setupScreen();
   window.addEventListener('hashchange', () => route(true));
   // the back button in the top bar works like the phone's Back when there is an app page to go back to
   document.addEventListener('click', e => { const x = e.target.closest('.topbar .x'); if (!x) return; e.preventDefault(); if (S.navDepth > 0 || inSession) history.back(); else go(x.dataset.close); });
@@ -9072,7 +9095,7 @@ async function bootWarm() {
 // If saved progress didn't load, nothing may be saved (it would overwrite the real progress).
 // Offer to try again; training without saving is allowed, with a reminder on screen.
 function loadFailedScreen() {
-  if (/permission/.test(String(S.loadError))) { signInScreen("This Google account can't use the app yet. Ask Or to add it, or sign in with another account."); store.signOut(); return Promise.resolve(false); }
+  if (/permission/.test(String(S.loadError))) { signInScreen(legacyNow() ? "This Google account can't use the app yet. Ask Or to add it, or sign in with another account." : "This Google account can't use the app yet. Sign in with another account."); store.signOut(); return Promise.resolve(false); }
   return new Promise(resolve => {
     const draw = msg => {
       view.innerHTML = `<section class="hero" style="margin-top:24px"><h2>Your saved progress didn't load</h2>
