@@ -59,8 +59,8 @@ export async function lichess({ url, browser }) {
       /* Settings: rapid and blitz, then Lichess and his name */
       await page.click('[data-gm="blitz"]');
       await page.click('[data-src="lichess"]');
-      const shown = await page.evaluate(() => ({ li: !document.querySelector('.srcname[data-site="lichess"]').hidden, cc: !document.querySelector('.srcname[data-site="chesscom"]').hidden }));
-      check(shown.li && !shown.cc, tag('Lichess picked: its username field shows, the Chess.com one hides: ' + JSON.stringify(shown)));
+      const shown = await page.evaluate(() => ({ li: !document.querySelector('.srcname[data-site="lichess"]').hidden, main: !document.querySelector('#mainrow').hidden }));
+      check(shown.li && !shown.main, tag('Lichess picked: its username field shows (the Chess.com one has its own card), no main site to pick: ' + JSON.stringify(shown)));
       await page.fill('#liname', 'nobody here'); await page.click('#srcsave'); await sleep(300);
       check(/bad/.test(await page.evaluate(() => document.querySelector('#srcmsg').className)) && users.length === 0, tag('a name that cannot be a Lichess name is refused without asking Lichess'));
       const cc0 = ccHits;
