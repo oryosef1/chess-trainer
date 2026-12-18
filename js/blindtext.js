@@ -26,7 +26,7 @@ export const T = {
   // the question screen
   lookFirst: 'Look at the position. It will be hidden.', hidden: 'The board is hidden.',
   followIntro: 'Now follow the moves in your head.', nextMove: 'Next move', moveOf: (k, n) => `Move ${k} of ${n}`,
-  questions: 'What is the position now?', questionOf: (k, n) => `Question ${k} of ${n}`,
+  questionOf: (k, n) => `Question ${k} of ${n}`,
   peek: 'Peek', peekCost: n => `A peek costs ${n} points.`, peeked: n => `Peeked: ${n} points off.`, boardNow: 'The board, for a moment.',
   right: 'Right.', notQuite: 'Not quite.',
   yes: 'Yes', no: 'No', light: 'Light', dark: 'Dark', never: 'Never', empty: 'Empty',
@@ -48,6 +48,7 @@ export const T = {
     take: sq => `Which piece can take on ${sq}?`,
   },
   pieceOn: (name, sq) => `${name} on ${sq}`,
+  coloured: (color, name) => `${color === 'w' ? 'White' : 'Black'} ${name}`,
   answer: { yes: 'The answer is yes.', no: 'The answer is no.', never: 'The answer is never.', light: 'The answer is light.', dark: 'The answer is dark.', empty: 'The answer is empty.', val: v => `The answer is ${v}.`, piece: n => `The answer is the ${n}.`, pieceOn: (n, sq) => `The answer is the ${n} on ${sq}.` },
   // blind puzzles
   toMove: (side, kind) => `${side === 'w' ? 'White' : 'Black'} to move. ${kind === 'mate1' ? 'Mate in 1.' : kind === 'mate2' ? 'Mate in 2.' : 'Find the best move.'}`,
@@ -81,11 +82,11 @@ export function allSamples() {
   const out = [];
   const add = (...s) => out.push(...s.flat().filter(x => typeof x === 'string'));
   add(T.group, T.groupSub, T.levels([3, 2, 1, 1, 2]), T.planRow, T.planOn, T.planOff, T.planChip, T.level(3), T.best(120), Object.values(T.names), Object.values(T.subs), Object.values(T.how));
-  add(T.start, T.again, T.otherDrills, T.next, T.ready, T.home, T.streak(4), T.bestStreak(9), T.days(3), T.lookFirst, T.hidden, T.followIntro, T.nextMove, T.moveOf(2, 5), T.questions, T.questionOf(1, 3));
+  add(T.start, T.again, T.otherDrills, T.next, T.ready, T.home, T.streak(4), T.bestStreak(9), T.days(3), T.lookFirst, T.hidden, T.followIntro, T.nextMove, T.moveOf(2, 5), T.questionOf(1, 3));
   add(T.peek, T.peekCost(3), T.peeked(3), T.boardNow, T.right, T.notQuite, T.yes, T.no, T.light, T.dark, T.never, T.empty);
   add(T.ask.colour('f5'), T.ask.diag('c7', 'h2'), FILES.map(f => T.ask.knonFile('e4', f)), T.ask.knonRank('e4', 3), T.ask.kndist('b1', 'g5'), T.ask.kidist('a1', 'e5'), T.ask.bione('c1', 'h6'), T.ask.bitwo('c1', 'h5'), T.ask.bimin('c1', 'h6'), T.ask.kntwo('b1'));
   add(T.ask.on('e5'), ['w', 'b'].map(s => [T.ask.check(s), T.ask.count(s), T.ask.attacked('e4', s)]), T.ask.take('f7'));
-  for (const n of ['pawn', 'knight', 'bishop', 'rook', 'queen', 'king']) { const C = n[0].toUpperCase() + n.slice(1); add(C, T.pieceOn(C, 'e5'), T.answer.piece(n), T.answer.pieceOn(n, 'f7')); }
+  for (const n of ['pawn', 'knight', 'bishop', 'rook', 'queen', 'king']) { const C = n[0].toUpperCase() + n.slice(1); add(T.coloured('w', C), T.coloured('b', C), T.pieceOn(C, 'e5'), T.answer.piece(n), T.answer.pieceOn(n, 'f7')); }
   add(T.answer.yes, T.answer.no, T.answer.never, T.answer.light, T.answer.dark, T.answer.empty, T.answer.val(3), T.answer.val('e4'));
   for (const s of ['w', 'b']) for (const k of ['mate1', 'mate2', 'tactic']) add(T.toMove(s, k));
   add(T.whiteList, T.blackList, T.yourMove, T.yourSecond, T.hePlays('Qh7'), T.theMove('Qh7#'), T.theLine('Qh7+ Kf8 Qh8#'), T.mated, T.nextPuzzle, T.solved);

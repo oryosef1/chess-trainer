@@ -22,7 +22,7 @@ export function makeSeeUI(env) {
   const save = see => { S.meta.see = see; env.saveMeta(); };
 
   /* ---------- the words on the buttons ---------- */
-  const pieceHtml = code => `${env.pi(code)}<span>${esc(CAP[code[1]])}</span>`;
+  const pieceHtml = code => `${env.pi(code)}<span>${esc(T.coloured(code[0], CAP[code[1]]))}</span>`;
   function optLabel(o) {
     if (o === 'yes') return esc(T.yes); if (o === 'no') return esc(T.no); if (o === 'light') return esc(T.light); if (o === 'dark') return esc(T.dark);
     if (o === 'never') return esc(T.never); if (o === 'empty') return esc(T.empty);
@@ -62,10 +62,10 @@ export function makeSeeUI(env) {
   }
 
   /* ---------- the card ---------- */
-  function card(s, { prompt = '', extra = '', opts = true, pick = false, level = true } = {}) {
+  function card(s, { prompt = '', extra = '', opts = true, pick = false, level = true, side = '' } = {}) {
     const lv = level ? `<p class="seelevel"><span class="tag">${esc(T.level(s.level))}</span> <span class="tag${s.streak ? ' win' : ''}">${esc(T.streak(s.streak))}</span></p>` : '';
     view.innerHTML = `${env.topbar(T.names[s.drill], { sub: T.level(s.level), cnt: '…', pct: s.i / s.total * 100, close: 'tr-see' })}
-      <section class="seecard${env.motion.on() ? ' seein' : ''}" data-drill="${s.drill}">${lv}<p class="prompt seeprompt" id="prompt">${prompt}</p><div class="seex" id="seex">${extra}</div>
+      <section class="seecard${env.motion.on() ? ' seein' : ''}${side ? ' seetwo' : ''}" data-drill="${s.drill}">${lv}<p class="prompt seeprompt" id="prompt">${prompt}</p>${side ? `<aside class="seeside">${side}</aside>` : ''}<div class="seex" id="seex">${extra}</div>
       <p class="msg" id="msg" aria-live="polite"></p>${opts ? '<div class="seeopts" id="seeopts"></div>' : ''}${pick ? pickerHtml() : ''}<p class="note soft seenote" id="seenote">${esc(T.peekCost(B.PEEK_COST))}</p></section>
       <div class="row" id="act"></div>`;
     head(s);
@@ -212,7 +212,7 @@ export function makeSeeUI(env) {
       const qs = B.followQuestions(sc.fen1, sc.touched, s.level);
       for (let k = 0; k < qs.length; k++) {
         const q = qs[k]; s.i = p * 3 + k;
-        card(s, { prompt: esc(questionText(q)), extra: `<p class="soft">${esc(T.questions)}</p>` }); s.peekFen = sc.fen1; s.peekOrient = sc.orient;
+        card(s, { prompt: esc(questionText(q)), side: `<p class="soft seehead">${esc(T.moves)}</p><p class="seemoves seegrey" dir="ltr"><bdi data-notr>${sc.labels.map(esc).join(' ')}</bdi></p>` }); s.peekFen = sc.fen1; s.peekOrient = sc.orient;
         const r = await choose(s, q); if (!alive(s.sid)) return;
         record(s, q, r.ok, r.secs, 0); head(s);
         await afterAnswer(s, q, r.ok); if (!alive(s.sid)) return;

@@ -229,15 +229,20 @@ export function followQuestions(fen, touched, level, rnd = Math.random, n = 3) {
   const c = new Chess(fen), out = [], used = new Set();
   const mk = {
     on: () => {
-      const occ = piecesOf(c), tsq = touched.filter(s => !used.has('on' + s));
-      const wantPiece = rnd() < 0.8;
-      const sq = tsq.length && rnd() < 0.75 ? pick(tsq, rnd) : pick(SQUARES.filter(s => !used.has('on' + s) && !!c.get(s) === wantPiece), rnd);
+      // the answer is a piece (with its colour) or an empty square, about one in four; the options always hold "empty" and 4 to 6 pieces that
+      // could stand there: the ones on the board, the answer's look-alikes, and what stands around the square
+      const occ = piecesOf(c), free = s => !used.has('on' + s), wantEmpty = rnd() < 0.3;
+      const tsq = touched.filter(s => free(s) && !!c.get(s) === !wantEmpty);
+      const near = s => occ.some(p => p.square !== s && kingDist(p.square, s) <= 1);
+      const any = SQUARES.filter(s => free(s) && !!c.get(s) === !wantEmpty && (!wantEmpty || near(s)));
+      const sq = tsq.length && rnd() < 0.75 ? pick(tsq, rnd) : any.length ? pick(any, rnd) : null;
       if (!sq) return null; used.add('on' + sq);
-      const p = c.get(sq), answer = p ? pieceCode(p) : 'empty';
-      const pool = [...new Set(occ.map(pieceCode))].filter(x => x !== answer);
-      const alike = p ? ['p', 'n', 'b', 'r', 'q', 'k'].map(t => p.color + t).filter(x => x !== answer && occ.some(o => pieceCode(o) === x)) : [];
-      const wrong = [...new Set([...shuffle(alike, rnd).slice(0, 2), ...shuffle(pool, rnd), ...(p ? ['empty'] : [])])].slice(0, 3);
-      return { kind: 'on', args: { sq }, opts: shuffle([answer, ...wrong], rnd), answer };
+      const p = c.get(sq), answer = p ? pieceCode(p) : 'empty', onBoard = [...new Set(occ.map(pieceCode))];
+      const alike = p ? ['p', 'n', 'b', 'r', 'q', 'k'].flatMap(t => [p.color + t, (p.color === 'w' ? 'b' : 'w') + t]).filter(x => onBoard.includes(x)) : [];
+      const around = occ.filter(o => kingDist(o.square, sq) <= 2).map(pieceCode);
+      const n = between(4, 6, rnd), opts = new Set([answer, 'empty']);
+      for (const x of [...shuffle(alike, rnd), ...shuffle(around, rnd), ...shuffle(onBoard, rnd)]) { if (opts.size >= n) break; opts.add(x); }
+      return { kind: 'on', args: { sq }, opts: shuffle([...opts], rnd), answer };
     },
     check: () => ({ kind: 'check', args: { side: c.turn() }, opts: YN, answer: c.isCheck() ? 'yes' : 'no' }),
     count: () => {

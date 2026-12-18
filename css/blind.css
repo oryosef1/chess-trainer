@@ -60,5 +60,14 @@ html.rtl .seeopt span:not(.pi){direction:rtl}
 @media (min-width:2800px){main#view > .groups{grid-template-columns:repeat(7,minmax(0,1fr))}}
 @media (min-width:1000px){.seecard{margin-top:24px}.seeopts{gap:14px}.pkkeys,.pkrow{gap:8px}}
 [data-look=arcade] [data-area=see]{--arcade-c:var(--a-calc);--arcade-c-ink:var(--a-calc-ink);--arcade-c-edge:var(--a-calc-edge)}
-/* a very wide screen (3440): the card and its buttons are scaled up, or they sit small in the middle of the screen */
-@media (min-width:2400px){.seecard{zoom:1.6}main#view:has(> .seecard) > :is(#act,.actions,.hero,.topbar){zoom:1.25}}
+/* the moves he just followed, small and grey, under the question; on a wide screen they are the second column (the desktop rules: a centred panel, the page's width) */
+.seeside{margin:0 0 8px}.seegrey{font-size:calc(17px*var(--desk-scale,1));font-weight:500;color:var(--soft);margin:2px 0;line-height:1.5;word-spacing:.25em}
+.seeopts[data-kind=on]{grid-template-columns:repeat(3,minmax(0,1fr))}
+.seeopts[data-kind=on] .seeopt{flex-direction:column;gap:2px;min-height:calc(84px*var(--desk-scale,1));font-size:calc(15px*var(--desk-scale,1));padding:6px 4px;text-align:center}
+@media (min-width:1600px){
+  body.session main#view:has(> .seecard.seetwo){max-width:calc(1560px*var(--desk-scale,1))}
+  .seecard.seetwo{max-width:none;display:grid;grid-template-columns:minmax(0,calc(700px*var(--desk-scale,1))) minmax(0,calc(480px*var(--desk-scale,1)));column-gap:56px;justify-content:center;align-content:start}
+  .seecard.seetwo > *{grid-column:1}
+  .seecard.seetwo > .seeside{grid-column:2;grid-row:1/span 6;align-self:start;background:var(--surface);border-radius:16px;padding:14px 18px;margin-top:6px}
+  .seecard.seetwo > .seeside .seegrey{font-size:calc(22px*var(--desk-scale,1))}
+}

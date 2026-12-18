@@ -115,14 +115,14 @@ test('3. the position after N moves is chess.js\'s: from his games, his lines an
 });
 
 test('3. the questions about the final position are right', () => {
-  const rnd = B.rng(5), kinds = new Set();
+  const rnd = B.rng(5), kinds = new Set(); let emptyAns = 0, onQ = 0;
   for (const L of levels) for (let i = 0; i < 60; i++) {
     const s = B.followScenario({ sources: [], level: L, rnd }), qs = B.followQuestions(s.fen1, s.touched, L, rnd);
     assert.equal(qs.length, 3);
     const c = new Chess(s.fen1);
     for (const q of qs) {
       kinds.add(q.kind); assert.ok(q.opts.includes(q.answer), JSON.stringify(q)); assert.equal(new Set(q.opts.map(String)).size, q.opts.length, 'options differ');
-      if (q.kind === 'on') { const p = c.get(q.args.sq); assert.equal(q.answer, p ? p.color + p.type : 'empty'); }
+      if (q.kind === 'on') { const p = c.get(q.args.sq); assert.equal(q.answer, p ? p.color + p.type : 'empty'); assert.ok(q.opts.includes('empty')); assert.ok(q.opts.length >= 4 && q.opts.length <= 6, String(q.opts.length)); const onB = new Set(c.board().flat().filter(Boolean).map(x => x.color + x.type)); assert.ok(q.opts.every(o => o === 'empty' || onB.has(o)), 'plausible: on the board'); emptyAns += q.answer === 'empty' ? 1 : 0; onQ++; }
       if (q.kind === 'check') { assert.equal(q.args.side, c.turn()); assert.equal(q.answer, c.isCheck() ? 'yes' : 'no'); }
       if (q.kind === 'count') assert.equal(q.answer, c.board().flat().filter(p => p && p.color === q.args.color).length);
       if (q.kind === 'attacked') assert.equal(q.answer, c.attackers(q.args.sq, q.args.by).length ? 'yes' : 'no');
@@ -133,6 +133,7 @@ test('3. the questions about the final position are right', () => {
     }
   }
   for (const k of ['on', 'check', 'count', 'attacked', 'take']) assert.ok(kinds.has(k), k);
+  assert.ok(emptyAns / onQ > 0.12 && emptyAns / onQ < 0.5, `${emptyAns}/${onQ} empty answers`);
 });
 
 /* ---------- 4. blind puzzles ---------- */
