@@ -1,6 +1,6 @@
 # See it blind: board visualisation without a board (2026-12-19)
 
-Or: "we need to add training for visualising the board without seeing it." One module, five drills, no board on screen
+Or: "we need to add training for visualising the board without seeing it." One module, five drills and a blindfold game against the computer (added the same day), no board on screen
 (except a 2 s peek, and the board when he gives up a line). Pure code in `js/blind.js` (generators, levels, scoring, the move
 picker's parser; tests in `tests/blind.test.mjs`), words in `js/blindtext.js` with Hebrew in `js/i18n-he-blind.js`, screens in
 `js/app.js` (`#see-<drill>`), styles in `css/blind.css`. The older Blindfold (`#blind`) and Board vision (`#vision`) drills stay as they are.
@@ -48,6 +48,27 @@ A round is the unit: a drill asks a fixed number of questions, then shows a summ
    once-a-day rule as sparring, `gradeCard`); a slip never grades a card (blind is harder than the cards' own test), and a
    card already graded today is left alone. Any move another learned line plays at that position is accepted.
 
+## The sixth mode: a blind game (Or, 2026-12-19)
+
+A whole game against the computer with the board hidden. It is a row of its own on the page (`#see-gm`), not one of the five drills: it
+has no level, its strength is his choice.
+
+- **Setup**: his colour (White, Black), the strength (1500, 1800, 2100 or "Like your opponents": the keys of `LEVELS` in `playOut`,
+  so the same opponent as the play-out) and the start: the normal start, or a midgame from one of his own games (a position at
+  ply 10 to 24 of a game in `S.games`; fewer moves to hold in his head). It remembers his last choice in `S.meta.see.game.last`.
+  A midgame start shows the board for 8 s, then hides it.
+- **Play**: no board. A running text list of both sides' moves ("12.Nf3 Nc6 13.Bb5 ...", Hebrew: left to right in `<bdi>`), the
+  move picker, the engine's reply as soon as he plays (a "Thinking" line). An illegal or ambiguous move says "Illegal, try again"
+  and costs 1 point; nothing else happens. **Peek** (2 s, 3 points) and **Resign** are in the bottom bar.
+- **Score**: a win 100, a draw 50, a loss or resignation 0, less 3 a peek and 1 an illegal try (never under 0). Saved in
+  `S.meta.see.game`: played, won, drawn, lost, best, peeks, illegals. The day streak counts a game.
+- **The end**: mate, a draw (stalemate, repetition, the 50 moves, no material) or a resignation reveals the board at the final
+  position, the whole game as text, the result, the score, the peeks and illegal tries. **Review the game** opens the analysis
+  board with the game from its start (the normal game review is for imported games, so the analysis board is the simple, safe
+  link); New game, Other drills.
+- The engine's reply comes from `engine.search` and `pickReply` through one function that app.js gives the screen; with
+  `window.__ct.fixedReply` set (dev only) the e2e seeds replies, as the sparring e2e does.
+
 ## Levels, scoring, streaks
 
 - **Level**, `nextLevel(level, { right, total })` in `js/blind.js`: up one at 80% right or more, down one at 40% or less
@@ -87,4 +108,5 @@ Unit tests (`tests/blind.test.mjs`): the colour of every square, the diagonal ru
 against BFS, bishop reachability, the position after N moves against chess.js, level up/down, scoring, the picker's parser, the
 puzzle pool at each level, Hebrew for every sentence, the service worker's file list. `e2e/blind.mjs` (registered in
 `e2e/run.mjs`) plays a round of each drill on the phone in English and Hebrew and on a 3440 screen, with right and wrong
-answers, a peek, the summary and Home, with no console errors. Shots: `blind-<drill>-phone-{en,he}`, `blind-train-3440`.
+answers, a peek, the summary and Home, with no console errors, and one short blind game (an illegal try, a peek, a resignation).
+Shots: `blind-<drill>-phone-{en,he}`, `blind-game-phone-{en,he}`, `blind-train-3440`.
