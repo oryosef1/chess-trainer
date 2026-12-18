@@ -52,7 +52,7 @@ export async function lichess({ url, browser }) {
     const scroll = async where => { if (phone) { const s = await noHorizontalScroll(page); check(s.ok, tag(`horizontal scroll at ${where}: ${s.scrollWidth}>${s.clientWidth}`)); } };
     const he = async where => { if (!en) for (const s of await visibleEnglish(page, ign)) if (!BRAND.test(s)) englishLeft.push(`${name} ${where}: ${s}`); };
     try {
-      await page.goto(`${url}/?dev&sync&li429=300#settings`);
+      await page.goto(`${url}/?dev&sync&li429=1500#settings`);
       await page.waitForFunction(() => window.__boot === '' && document.querySelector('#view')?.children.length > 0, null, { timeout: 30000 });
       await waitFor(page, () => !window.__ct.S.sync.fetching, 20000); await sleep(800);
 
@@ -147,23 +147,50 @@ export async function lichess({ url, browser }) {
         await he('Fix my mistakes'); await page.evaluate(() => window.scrollTo(0, 0)); await shot(page, `lichess-fix-${sfx}`);
       }
 
-      /* the next sync: since the newest game, oldest first, 30; a 429 first, a shortened wait, one more ask */
+      /* the next sync: since the newest game's creation, oldest first, 30; a 429 first: Today says Lichess asked us to slow down, the wait
+         (shortened to 1.5 s), one more ask */
+      await go(page, 'today', 1500);
       games.push(recent(C, 20)); fail429 = 1;
-      const n0 = asked.length, before = await page.evaluate(() => window.__ct.S.games.filter(g => g.site === 'lichess').map(g => g.end));
-      const ret = await page.evaluate(() => window.__ct.fetchNew({ force: true }).then(n => n, e => 'ERR ' + e.message));
+      const n0 = asked.length, created = Math.max(...games.filter(j => j.id !== C).map(j => j.createdAt));
+      await page.evaluate(() => { window.__fn = window.__ct.fetchNew({ force: true }).then(n => n, e => 'ERR ' + e.message); });
+      check(await waitFor(page, () => !!document.querySelector('#syncslot #liwait'), 1400), tag('while Lichess makes us wait, Today says so'));
+      const wt = await page.evaluate(() => document.querySelector('#syncslot #liwait')?.innerText || '');
+      check(en ? wt === 'Lichess asked us to slow down; continuing in 1 minute' : /Lichess ביקש מאיתנו להאט/.test(wt), tag('the wait says: ' + wt));
+      await he('Today, while Lichess makes us wait'); await shot(page, `lichess-wait-${sfx}`);
+      const ret = await page.evaluate(() => window.__fn);
       const two = asked.slice(n0);
       check(ret === 1, tag('the next sync brings the one new game: ' + ret));
-      check(two.length === 2 && two[1].at - two[0].at >= 280, tag(`a 429, a wait, one more ask: ${two.length} requests, ${two.length > 1 ? two[1].at - two[0].at : '-'} ms apart`));
+      check(two.length === 2 && two[1].at - two[0].at >= 1400, tag(`a 429, a wait, one more ask: ${two.length} requests, ${two.length > 1 ? two[1].at - two[0].at : '-'} ms apart`));
+      check(await waitFor(page, () => !document.querySelector('#syncslot #liwait'), 5000), tag('the wait notice goes when it is over'));
       const q2 = (two[1] || two[0] || {}).q || {};
-      check(+q2.since === Math.max(...before) * 1000 + 1 || +q2.since === Math.max(...games.filter(j => j.id !== C).map(j => j.createdAt)) + 1, tag(`asked since the newest game here: ${q2.since} (newest end ${Math.max(...before)})`));
+      check(+q2.since === created + 1, tag(`asked since the newest game's creation + 1 ms: ${q2.since} (created ${created})`));
       check(q2.sort === 'dateAsc' && q2.max === '30', tag('oldest first, 30 at most: ' + JSON.stringify(q2)));
       check(await page.evaluate(id => !!(window.__ct.S.byId[id] || window.__ct.S.queue.some(g => g.id === id)), 'li-' + C), tag('the new game is queued'));
+      check(await page.evaluate(c => { const k = window.__ct.S.meta.liCur; return !!k && k.u === 'penguingim1' && k.t > c; }, created), tag('the kept cursor moved past the new game'));
       // Import: nothing new now
       await go(page, 'import', 1200);
       await page.click('#fetchcc'); await waitFor(page, () => !!document.querySelector('#linone, #lierr, #prog .msg.ok'), 15000);
       const imp = await page.evaluate(() => document.querySelector('#prog')?.innerText || '');
       check(en ? /No new games on Lichess\./.test(imp) : /אין משחקים חדשים ב־Lichess/.test(imp), tag('Import finds nothing new on Lichess: ' + imp.slice(0, 100)));
       await he('Import, nothing new');
+
+      /* both sites: each its own rating series; the main site (by default the one with more rated games in 90 days: here the seed's Chess.com) feeds
+         Me's numbers, the other one's rating is a small figure beside them; picking Lichess as main switches them */
+      const exp = await page.evaluate(() => { const S = window.__ct.S, nw = site => S.games.filter(g => (g.site === 'lichess') === (site === 'lichess') && g.myElo).sort((a, b) => b.end - a.end)[0]?.myElo; return { cc: nw('chesscom'), li: nw('lichess') }; });
+      await go(page, 'settings', 1200);
+      await page.click('[data-src="both"]');
+      check(await page.evaluate(() => !document.querySelector('#mainrow').hidden && document.querySelector('[data-main].on')?.dataset.main === 'chesscom'), tag('Both: the main site row shows, Chess.com picked by default (more rated games in 90 days)'));
+      await he('Settings, both sites');
+      await page.click('#srcsave'); await waitFor(page, () => window.__ct.S.meta.source === 'both', 10000);
+      await go(page, 'me', 1500);
+      const me1 = await page.evaluate(() => ({ now: +document.querySelector('[data-st="rating-now"]')?.dataset.v, other: document.querySelector('#me-other')?.innerText || '', main: window.__ct.S.meta.mainSite }));
+      check(me1.main === 'chesscom' && me1.now === exp.cc && me1.other === `Lichess ${exp.li}`, tag(`Me: the Chess.com rating, Lichess's small beside it: ${JSON.stringify(me1)} want ${JSON.stringify(exp)}`));
+      await he('Me, both sites'); await scroll('Me, both sites'); await shot(page, `lichess-me-both-${sfx}`);
+      await go(page, 'settings', 1200);
+      await page.click('[data-main="lichess"]'); await page.click('#srcsave'); await waitFor(page, () => window.__ct.S.meta.mainSite === 'lichess', 10000);
+      await go(page, 'me', 1500);
+      const me2 = await page.evaluate(() => ({ now: +document.querySelector('[data-st="rating-now"]')?.dataset.v, other: document.querySelector('#me-other')?.innerText || '', recent: window.__ct.snapshot().recent.elo }));
+      check(me2.now === exp.li && me2.other === `Chess.com ${exp.cc}` && me2.recent.every(e => e > 2000), tag(`Me: main Lichess, its own series only; Chess.com's small: ${JSON.stringify({ ...me2, recent: me2.recent.length })}`));
       const errList = errs.list.filter(x => !/status of 429/.test(x)); // (Chrome logs the mocked 429 itself)
       check(errList.length === 0, tag('console errors: ' + [...new Set(errList)].slice(0, 4).join(' | ')));
       row.seconds = Math.round((Date.now() - t0) / 1000);

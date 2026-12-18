@@ -120,15 +120,19 @@ The service worker caches the pictures when first used (ART), never in the preca
 
 A profile's games come from Chess.com, Lichess or both (Settings, Games to bring in: `S.meta.source`, `S.meta.ccUser`, `S.meta.liUser`; a new Lichess
 name is checked with `GET /api/user/<name>` first). Spec: `docs/specs/2026-12-19-new-users.md` D2. `js/sites.js` is pure: the export's URL
-(`gamesUrl`: the first import asks for the last 90 days, 100 games, newest first; a sync asks `since` the newest Lichess game here + 1 ms, 30 games,
-oldest first; `pgnInJson`, `clocks`, `evals`, `accuracy`, `opening`, `perfType` from the speed setting), the NDJSON body read as it arrives
-(`readNdjson`), one request to Lichess at a time shared with the scout (`LIQ`: a 429 waits a minute and asks once more, a second one stops it for the
-session; `?dev&li429=ms` shortens the wait), a game mapped to the app's shape (`gameOf` from the export, `gameOfPgn` from a pasted or downloaded PGN:
-id `li-<id>`, `site: 'lichess'` so fair play leaves it alone, the termination in Chess.com's words, Lichess's opening name in `g.opening`) and
-Lichess's own evaluations (`evalsOf` -> `g.lev`, the app's line format: centipawns and mates from White's side, one position later than Lichess
-numbers them). `g.lev` orders a batch (`queueOrder`: the games where Lichess saw a big mistake of his first) and seeds the deep check (`levPlies`:
-the positions Lichess flags and the quick pass does not); the app's own analysis always runs and replaces it. With games from both sites the rating
-numbers read the site of his newest rated game (`ratedSite` in `js/stats.js`). Tests: `tests/lichess.test.mjs` (the recorded fixture
+(`gamesUrl`: the first import asks for the last 90 days, 100 games, newest first; a sync asks `since` the cursor, 30 games, oldest first; `pgnInJson`,
+`clocks`, `evals`, `accuracy`, `opening`, `perfType` from the speed setting), the NDJSON body read as it arrives (`readNdjson`, which also says whether
+the body came whole), one request to Lichess at a time shared with the scout (`LIQ`: a 429 waits a minute, Today and Import say "Lichess asked us to
+slow down", then one more ask; a second 429 stops it for the session; `?dev&li429=ms` shortens the wait), a game mapped to the app's shape (`gameOf`
+from the export, `gameOfPgn` from a pasted or downloaded PGN: id `li-<id>`, `createdAt`, `site: 'lichess'` so fair play leaves it alone, the
+termination in Chess.com's words, Lichess's opening name in `g.opening`) and Lichess's own evaluations (`evalsOf` -> `g.lev`, the app's line format:
+centipawns and mates from White's side, one position later than Lichess numbers them). The cursor is by creation time, as Lichess's `since` is
+(`S.meta.liCur`, `sinceOf`), and moves only after a whole export (`nextCursor`: as many games as asked, or a body that ended cleanly); a new name or
+new speeds ask as a first import again. `g.lev` orders a batch (`queueOrder`) and seeds the deep check (`levPlies`: the positions Lichess flags and
+the quick pass does not); the app's own analysis always runs and replaces it. Each site is its own rating series: every rating number (Me, This
+week's A -> B, the rating line, the skills' anchor, the roast's cover) reads the main site's (`mainSite()`: the only site, or for a player on both
+`S.meta.mainSite`, Settings' Main site, by default the one with the most rated games in 90 days, kept); Me shows the other site's rating small beside
+it (`js/stats.js` `onSite`, `siteRating`, `mainSiteOf`). Tests: `tests/lichess.test.mjs` (the recorded fixture
 `tests/fixtures/lichess-penguingim1.ndjson`; no network), `e2e/lichess.mjs` (lichess.org mocked).
 
 ## Tests

@@ -14,7 +14,7 @@ import { pickFresh, pickNew } from '../js/sync.js';
 import { onChessCom, toCheck } from '../js/fairplay.js';
 import { factsOfGame } from '../js/skills.js';
 import { roastWeek, weekOf, openingGroup } from '../js/roast.js';
-import { ratingRecent, ratingSpan, ratedSite, snapshot } from '../js/stats.js';
+import { ratingRecent, ratingSpan, snapshot, onSite, siteOf, mainSiteOf, siteRating, skillsNow } from '../js/stats.js';
 import { analyze, choices } from '../js/scout.js';
 import { thrSearchGame, thrPool, threatPlies } from '../js/threat.js';
 import { Chess } from '../lib/chess.js';
@@ -34,16 +34,25 @@ test('the NDJSON stream: lines and letters cut between chunks come out whole, at
   assert.ok(/á/.test(RAW), 'the fixture has a two-byte letter (Hromádka)');
   for (const size of [1, 7, 64, 1000, 1 << 20]) {
     const got = [];
-    const n = await LI.readNdjson(streamed(RAW, size), o => got.push(o));
-    assert.equal(n, 20, `chunks of ${size}`);
+    const r = await LI.readNdjson(streamed(RAW, size), o => got.push(o));
+    assert.deepEqual(r, { n: 20, clean: true }, `chunks of ${size}`);
     assert.deepEqual(got, LINES, `chunks of ${size}: the same objects`);
   }
   const sp = LI.lineSplitter();
   assert.deepEqual(sp.push('{"a":1}\n{"b"'), ['{"a":1}']);
   assert.deepEqual(sp.push(':2}\n\n{"c":3}'), ['{"b":2}']);
   assert.deepEqual(sp.end(), ['{"c":3}'], 'the last line without its newline');
-  const got = []; await LI.readNdjson({ text: async () => '{"x":1}\nnot json\n{"y":2}' }, o => got.push(o));
+  const got = []; const r = await LI.readNdjson({ text: async () => '{"x":1}\nnot json\n{"y":2}\n' }, o => got.push(o));
   assert.deepEqual(got, [{ x: 1 }, { y: 2 }], 'a body without a stream; a line that is not JSON is skipped');
+  assert.deepEqual(r, { n: 2, clean: true });
+});
+test('the stream says whether the body came whole: cut inside a line, or after a whole line but before its newline, is not clean', async () => {
+  const lines = RAW.split('\n').filter(Boolean), three = lines.slice(0, 3).join('\n');
+  const read = async (text, size = 97) => { const got = []; const r = await LI.readNdjson(streamed(text, size), o => got.push(o)); return { ...r, got: got.length }; };
+  assert.deepEqual(await read(three + '\n'), { n: 3, clean: true, got: 3 }, 'three lines, each with its newline');
+  assert.deepEqual(await read(three + '\n' + lines[3].slice(0, 500)), { n: 3, clean: false, got: 3 }, 'cut inside the fourth line');
+  assert.deepEqual(await read(three), { n: 3, clean: false, got: 3 }, 'cut right after a whole line (it parses), before its newline: it looks clean but is not');
+  assert.deepEqual(await read(''), { n: 0, clean: true, got: 0 }, 'an empty answer (no games) is whole');
 });
 test('the stream gives up when no bytes come for a while', async () => {
   const res = { body: new ReadableStream({ start(c) { c.enqueue(new TextEncoder().encode('{"a":1}\n')); } }) }; // never closes
@@ -186,49 +195,86 @@ test('evaluations seed the analysis: where Lichess flags a move the quick pass d
 });
 
 /* ---------- 5. the since cursor, over a mocked Lichess ---------- */
-// Lichess's export, mocked: `since` and `max` by creation time, `sort`, `perfType`; one request at a time is checked (two at once fail the test)
-function mockLichess(lines) {
+// Lichess's export, mocked: `since` and `max` by creation time, `sort`, `perfType`; one request at a time is checked (two at once fail the test).
+// cut(body) may shorten an answer (a connection that drops).
+function mockLichess(lines, { cut = null } = {}) {
   let open = 0; const asked = [];
   const fetchFn = async url => {
     open++; assert.equal(open, 1, 'one request at a time'); asked.push(url);
     const u = new URL(url), q = Object.fromEntries(u.searchParams), perfs = (q.perfType || '').split(',');
     let gs = lines.filter(j => j.createdAt >= +(q.since || 0) && perfs.includes(j.speed)).sort((a, b) => (q.sort === 'dateAsc' ? a.createdAt - b.createdAt : b.createdAt - a.createdAt));
     gs = gs.slice(0, +q.max || gs.length);
-    const body = gs.map(j => JSON.stringify(j)).join('\n') + '\n';
+    let body = gs.map(j => JSON.stringify(j) + '\n').join('');
+    if (cut) { body = cut(body); cut = null; }
     return { status: 200, ok: true, body: streamed(body, 997).body, done: () => { open--; } };
   };
   return { fetchFn, asked };
 }
-async function syncOnce(Q, have, { mode = 'blitz', now, seen = null }) {
-  const url = LI.gamesUrl(USER, { mode, now, since: LI.sinceOf(have, { user: USER, seen }) });
-  const got = []; let t = 0;
-  await Q.run(url, {}, async r => { await LI.readNdjson(r, j => { t = Math.max(t, j.createdAt + 1); const g = LI.gameOf(j, USER, mode); if (g) got.push(g); }); r.done(); });
-  return { url, ...pickFresh(got, have), seen: t ? { u: USER, t } : seen };
+// one sync as app.js fetchLichess does it: the kept cursor, the export read as it comes, the cursor moved only by a whole export
+async function syncOnce(Q, have, cur, { mode = 'blitz', now }) {
+  const since = LI.sinceOf(have, { user: USER, cur }), max = since ? LI.SYNC_MAX : LI.FIRST_MAX, url = LI.gamesUrl(USER, { mode, now, since });
+  const got = []; let newest = 0, r = null;
+  await Q.run(url, {}, async res => { r = await LI.readNdjson(res, j => { newest = Math.max(newest, j.createdAt); const g = LI.gameOf(j, USER, mode); if (g) got.push(g); }); res.done(); });
+  return { url, since, ...pickFresh(got, have), cur: LI.nextCursor({ user: USER, since, read: r.n, max, clean: r.clean, newest }) };
 }
-test('since: the first import takes the last 90 days; the next sync asks after the newest game and gets only what is new', async () => {
+const at = (h, m = 0) => Date.UTC(2026, 11, 18, h, m);
+// a game of the fixture moved to [from, to) (ms)
+const timed = (j, id, from, to) => ({ ...j, id, createdAt: from, lastMoveAt: to });
+test('since: the first import takes the last 90 days; the next sync asks after the newest game (by its creation) and gets only what is new', async () => {
   const sorted = LINES.slice().sort((a, b) => a.createdAt - b.createdAt), newest = sorted[sorted.length - 1], held = sorted.slice(0, -1);
   const now = newest.lastMoveAt + 3600e3, M = mockLichess(held), Q = LI.liQueue({ fetchFn: M.fetchFn });
   assert.equal(LI.sinceOf([]), null, 'no Lichess game yet: the first import');
-  const one = await syncOnce(Q, [], { now });
+  const one = await syncOnce(Q, [], null, { now });
   const in90 = held.filter(j => j.createdAt >= now - 90 * 86400000);
   assert.ok(in90.length >= 2 && in90.length < held.length, 'the fixture spans more than 90 days');
   assert.deepEqual(one.fresh.map(g => g.id).sort(), in90.map(j => 'li-' + j.id).sort(), 'the first import: the last 90 days');
   const have = one.fresh.slice();
-  // the cursor: the newest Lichess game's end + 1 ms; Chess.com games do not move it
-  const since = LI.sinceOf([...have, { id: '9999', end: 4e9, san: [] }]);
-  assert.equal(since, Math.max(...have.map(g => g.end)) * 1000 + 1);
+  assert.ok(have.every(g => g.createdAt === LINES.find(j => 'li-' + j.id === g.id).createdAt), 'a game keeps its creation time');
+  // the cursor: the newest game's creation + 1 ms (not its end); a Chess.com game does not move it
+  assert.deepEqual(one.cur, { u: USER, t: Math.max(...in90.map(j => j.createdAt)) + 1 });
+  assert.equal(LI.sinceOf([...have, { id: '9999', end: 4e9, createdAt: 5e12, san: [] }]), Math.max(...have.map(g => g.createdAt)) + 1, 'without a kept cursor: from the games here');
   // nothing new yet
-  const two = await syncOnce(Q, have, { now, seen: one.seen });
+  const two = await syncOnce(Q, have, one.cur, { now });
   assert.match(two.url, /sort=dateAsc/); assert.match(two.url, /max=30/);
-  assert.equal(new URL(two.url).searchParams.get('since'), String(Math.max(since, one.seen.t)));
-  assert.equal(two.fresh.length, 0, 'the second sync brings nothing');
+  assert.equal(new URL(two.url).searchParams.get('since'), String(one.cur.t));
+  assert.equal(two.fresh.length, 0, 'the second sync brings nothing'); assert.deepEqual(two.cur, one.cur, 'and the cursor stays');
   // a new game on Lichess: the third sync brings it alone
   held.push(newest);
-  const three = await syncOnce(Q, have, { now, seen: two.seen });
+  const three = await syncOnce(Q, have, two.cur, { now });
   assert.deepEqual(three.fresh.map(g => g.id), ['li-' + newest.id]);
   assert.equal(M.asked.length, 3);
-  // the seen cursor is per user: another account's is ignored
-  assert.equal(LI.sinceOf([], { user: 'other', seen: { u: USER, t: 5 } }), null);
+  // the kept cursor is per user; t null (a new name, new speeds) asks as a first import
+  assert.equal(LI.sinceOf(have, { user: 'other', cur: { u: USER, t: 5 } }), Math.max(...have.map(g => g.createdAt)) + 1);
+  assert.equal(LI.sinceOf(have, { user: USER, cur: { u: USER, t: null } }), null);
+});
+test('since by creation: a game from 10:00 to 10:30 and one from 10:10 (still going at the first sync) are both brought in', async () => {
+  const A = timed(LINES[0], 'AAAAAAAA', at(10), at(10, 30)), B = timed(LINES[1], 'BBBBBBBB', at(10, 10), at(10, 40)), server = [A];
+  const M = mockLichess(server), Q = LI.liQueue({ fetchFn: M.fetchFn });
+  const one = await syncOnce(Q, [], null, { now: at(10, 35) }); // B is still going: the export has A alone
+  assert.deepEqual(one.fresh.map(g => g.id), ['li-AAAAAAAA']);
+  assert.equal(one.cur.t, at(10) + 1, 'the cursor is after A began, not after it ended');
+  server.push(B); // B ends at 10:40
+  const two = await syncOnce(Q, one.fresh, one.cur, { now: at(10, 45) });
+  assert.deepEqual(two.fresh.map(g => g.id), ['li-BBBBBBBB'], 'B, begun at 10:10 (before A ended), comes in');
+  // the old rule (the newest end + 1) would have asked from 10:30 and lost B
+  assert.ok(B.createdAt < A.lastMoveAt);
+});
+test('a first import cut short keeps no cursor, so the next sync asks for the whole window again; a whole one moves it', async () => {
+  const gs = LINES.slice(0, 6).map((j, i) => timed(j, 'G000000' + i, at(9 + i), at(9 + i, 20))), now = at(18);
+  // cut after three whole lines, before the third one's newline: every line read parses, but the answer is not whole
+  const cutAt = body => body.split('\n').slice(0, 3).join('\n');
+  const M = mockLichess(gs, { cut: cutAt }), Q = LI.liQueue({ fetchFn: M.fetchFn });
+  const one = await syncOnce(Q, [], null, { now });
+  assert.equal(one.fresh.length, 3, 'the three games read are kept');
+  assert.deepEqual(one.cur, { u: USER, t: null }, 'no cursor: the first import is asked again');
+  const two = await syncOnce(Q, one.fresh, one.cur, { now });
+  assert.equal(new URL(M.asked[1]).searchParams.get('sort'), 'dateDesc', 'the same window again (90 days, newest first)');
+  assert.equal(two.fresh.length, 3, 'the other three come in'); assert.equal(two.dups.length, 3, 'the first three are known');
+  assert.deepEqual(two.cur, { u: USER, t: at(14) + 1 }, 'a whole answer moves the cursor');
+  // a sync cut short keeps its cursor; one with as many games as asked for moves it even without its last newline
+  assert.deepEqual(LI.nextCursor({ user: USER, since: 500, read: 7, max: 30, clean: false, newest: 900 }), { u: USER, t: 500 });
+  assert.deepEqual(LI.nextCursor({ user: USER, since: 500, read: 30, max: 30, clean: false, newest: 900 }), { u: USER, t: 901 });
+  assert.deepEqual(LI.nextCursor({ user: 'Bob', since: null, read: 0, max: 100, clean: true, newest: 0 }), { u: 'bob', t: null }, 'no games yet: a first import next time too');
 });
 test('dedupe: by id across both ways in (the export, a pasted PGN), and Chess.com and Lichess ids never meet', () => {
   const gs = mapped().slice(0, 5), have = [gs[0], gs[1]];
@@ -249,9 +295,12 @@ test('429: wait a minute and ask once more; a second 429 stops asking for the se
   const waits = [];
   let n = 0;
   const ok = { status: 200, ok: true, text: async () => 'fine' };
-  const Q = LI.liQueue({ fetchFn: async () => (n++ === 0 ? { status: 429 } : ok), sleep: async ms => { waits.push(ms); } });
+  const said = [];
+  const Q = LI.liQueue({ fetchFn: async () => (n++ === 0 ? { status: 429 } : ok), sleep: async ms => { said.push('sleep'); waits.push(ms); } });
+  Q.onWait = ms => said.push(ms);
   assert.equal(await Q.run('u', {}, r => r.text()), 'fine');
   assert.deepEqual(waits, [60000]); assert.equal(Q.asked(), 2); assert.equal(Q.stopped(), false);
+  assert.deepEqual(said, [60000, 'sleep', 0], 'the screens are told the pause begins (a minute) and ends');
   const Q2 = LI.liQueue({ fetchFn: async () => ({ status: 429 }), sleep: async () => {} });
   await assert.rejects(Q2.run('u', {}, r => r), e => e.code === 'li-429');
   assert.equal(Q2.stopped(), true); assert.equal(Q2.asked(), 2);
@@ -304,16 +353,32 @@ test('downstream on Lichess games: review, labels, accuracy, key moments, classi
   // the roast of the week of his newest games
   const r = roastWeek(gs, cls, labels, { weekKey: weekOf(gs[0].end * 1000).key });
   assert.ok(r && r.n >= 3 && r.cards.length > 0, 'the roast has its cards');
-  // stats: the rating line; with Chess.com games too, it reads the site of his newest rated game only
-  const save = { games: gs, cls, labels, voided: new Set(), reviews: {}, imported: new Set(gs.map(g => g.id)), skf: {}, now: gs[0].end * 1000 + 3600e3 };
-  const snap = snapshot(save); assert.equal(snap.recent.now, gs[0].myElo);
-  const cc = { id: '123', site: 'chess.com', end: gs[0].end - 600, myElo: 1500, oppElo: 1500, san: [], ev: [] };
-  assert.deepEqual(ratedSite([...gs, cc]).map(g => g.id), gs.map(g => g.id), 'the newest rated game is Lichess: the Chess.com rating stays out');
-  assert.equal(ratingRecent({ ...save, games: [...gs, cc] }).lo, Math.min(...gs.slice(0, 40).map(g => g.myElo)));
-  const ccNew = { ...cc, end: gs[0].end + 600 };
-  assert.deepEqual(ratedSite([...gs, ccNew]).map(g => g.id), ['123']);
-  assert.deepEqual(ratingSpan([...gs, ccNew], 0, Infinity), { from: 1500, to: 1500, diff: 0 });
-  assert.deepEqual(ratedSite(gs), gs, 'one site: every game');
+  // stats: a Lichess-only player's numbers are his Lichess ones
+  const save = { games: gs, cls, labels, voided: new Set(), reviews: {}, imported: new Set(gs.map(g => g.id)), skf: {}, site: 'lichess', now: gs[0].end * 1000 + 3600e3 };
+  const snap = snapshot(save); assert.equal(snap.recent.now, gs[0].myElo); assert.equal(snap.recent.n, 20);
+  assert.ok(gs.every(g => siteOf(g) === 'lichess') && siteOf({ id: '1' }) === 'chesscom' && siteOf({ site: 'chess.com' }) === 'chesscom');
+  // both sites: each site is its own series, and the main site's alone feeds the numbers, whichever site's game is newest
+  const ccs = [0, 1, 2, 3].map(i => ({ id: 'c' + i, site: 'chess.com', end: gs[0].end - 600 * (i - 1), myElo: 1500 + i, oppElo: 1500, san: [], ev: [] })); // c0 is the newest game of all
+  const both = [...gs, ...ccs], clsB = { ...cls, ...Object.fromEntries(ccs.map(c => [c.id, { score: 0.5, events: [] }])) };
+  assert.deepEqual(onSite(both, 'lichess').map(g => g.id), gs.map(g => g.id)); assert.deepEqual(onSite(both, 'chesscom'), ccs); assert.equal(onSite(both, null), both);
+  const rl = ratingRecent({ ...save, games: both, site: 'lichess' });
+  assert.equal(rl.now, gs[0].myElo, 'main Lichess: a newer Chess.com game does not switch the series');
+  assert.ok(rl.elo.every(e => e > 2000) && rl.elo.length === 20, 'no Chess.com rating in the Lichess line');
+  const rc = ratingRecent({ ...save, games: both, site: 'chesscom' });
+  assert.deepEqual([rc.now, rc.elo.length], [1500, 4], 'main Chess.com: its own line');
+  assert.equal(ratingSpan(both, 0, Infinity, null, 'chesscom').to, 1500); assert.equal(ratingSpan(both, 0, Infinity, null, 'lichess').to, gs[0].myElo);
+  assert.equal(snapshot({ ...save, games: both, cls: clsB, site: 'lichess' }).week.rating.to, gs[0].myElo, "This week's A -> B: the main site's");
+  assert.equal(snapshot({ ...save, games: both, cls: clsB, site: 'chesscom' }).week.rating.to, 1500);
+  assert.deepEqual([siteRating(both, 'chesscom'), siteRating(both, 'lichess')], [1500, gs[0].myElo], "Me's small figure: the other site's rating now");
+  // the default main site: the most rated games in the last 90 days (a tie: Chess.com)
+  const now = gs[0].end * 1000 + 1000;
+  assert.equal(mainSiteOf(both, now), 'lichess', '20 Lichess games against 4');
+  assert.equal(mainSiteOf(ccs, now), 'chesscom'); assert.equal(mainSiteOf([], now), 'chesscom');
+  assert.equal(mainSiteOf([...gs.slice(0, 4), ...ccs], now), 'chesscom', 'a tie stays on Chess.com');
+  assert.equal(mainSiteOf(both, now + 400 * 86400000), 'chesscom', 'games older than 90 days do not count');
+  // the skills' anchor: the main site's rating
+  const gsk = gs.map(g => ({ ...g })); const fo = Object.fromEntries(gsk.map(g => [g.id, factsOfGame(g)]));
+  assert.equal(skillsNow({ ...save, games: [...gsk, ...ccs.map(c => ({ ...c, ev: [{ b: null, l: [] }], oppElo: 1500 }))], skf: fo, site: 'lichess' }).rating, gs[0].myElo);
   // scout (prep): his Lichess games summarised the way the scout reads Lichess's export
   const sc = gs.map(g => ({ color: g.color, score: g.result === 'win' ? 1 : g.result === 'loss' ? 0 : 0.5, san: g.san.slice(0, 48), speed: 'blitz', end: g.end, hisElo: g.myElo, oppElo: g.oppElo }));
   const A = analyze(sc); assert.equal(A.n, 20); assert.ok(choices(A, new Chess()).length > 0);

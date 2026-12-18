@@ -43,13 +43,23 @@ export function gamesUrl(user, { mode = 'rapid', since = null, now = Date.now() 
   return `${LI}/api/games/user/${encodeURIComponent(user)}?${q}`;
 }
 export const userUrl = user => `${LI}/api/user/${encodeURIComponent(user)}`;
-// The `since` of the next sync: after the newest Lichess game here (its end, ms, + 1), or after the newest game the last export showed for this
-// user (`seen` = { u, t }: games it left out, another variant say, are not asked for again and again). null: none yet, so the first import.
-export function sinceOf(games, { user = '', seen = null } = {}) {
+// The cursor. Lichess's `since` filters on a game's creation time (createdAt), so the cursor is one too: a game that started earlier and ended
+// later than another is not skipped. The profile keeps it (S.meta.liCur = { u, t }) and moves it only after a whole export (nextCursor).
+// sinceOf -> the `since` of the next request: the kept cursor of this user (t null: a first import again, after a new name or new speeds);
+// without one, after the newest Lichess game here (createdAt + 1); null: none yet, so the first import.
+export function sinceOf(games, { user = '', cur = null } = {}) {
+  if (cur && cur.u === String(user).toLowerCase()) return cur.t || null;
   let t = 0;
-  for (const g of games) if (isLi(g) && g.end && g.end * 1000 + 1 > t) t = g.end * 1000 + 1;
-  if (seen && seen.u === String(user).toLowerCase() && seen.t > t) t = seen.t;
+  for (const g of games) if (isLi(g) && g.createdAt && g.createdAt + 1 > t) t = g.createdAt + 1;
   return t || null;
+}
+// After an export: the cursor moves to the newest game it showed (createdAt + 1, every line counted, games the import left out too) only when the
+// export came whole: as many games as asked for (`read === max`), or a body that ended cleanly after its last line (readNdjson's `clean`). A body cut
+// short, even at a line's end, keeps the cursor where it was (none, for a first import), so the next sync asks for the same window again (the
+// games it brings twice are dropped by id). -> { u, t }
+export function nextCursor({ user, since = null, read = 0, max, clean = false, newest = 0 }) {
+  const u = String(user).toLowerCase(), whole = (max && read >= max) || clean;
+  return { u, t: whole ? Math.max(newest ? newest + 1 : 0, since || 0) || null : since || null };
 }
 
 /* ---------- the stream ---------- */
@@ -67,9 +77,10 @@ const timed = (p, ms, onTimeout) => {
   return Promise.race([p, stop]).finally(() => clearTimeout(t));
 };
 // Read an answer's body as it arrives, one JSON object a line: each(obj). The bytes are decoded as a stream (a letter cut between two chunks
-// stays whole); a line that is not JSON is skipped. No new bytes for `idle` ms: an error. -> how many objects.
+// stays whole); a line that is not JSON is skipped. No new bytes for `idle` ms: an error. -> { n (objects read), clean }: clean when the body ended
+// right after a line's newline (Lichess ends every line with one) or was empty; a body cut short ends inside a line, or after one without its newline.
 export async function readNdjson(res, each, { idle = TIMEOUT } = {}) {
-  const sp = lineSplitter(); let n = 0;
+  const sp = lineSplitter(); let n = 0, last = '';
   const one = line => { let o; try { o = JSON.parse(line); } catch (e) { return; } n++; each(o); };
   const body = res && res.body;
   if (body && typeof body.getReader === 'function') {
@@ -77,12 +88,15 @@ export async function readNdjson(res, each, { idle = TIMEOUT } = {}) {
     for (;;) {
       const { value, done } = await timed(rd.read(), idle, () => { try { rd.cancel(); } catch (e) { /* gone */ } });
       if (done) break;
-      for (const l of sp.push(typeof value === 'string' ? value : dec.decode(value, { stream: true }))) one(l);
+      const txt = typeof value === 'string' ? value : dec.decode(value, { stream: true }); if (txt) last = txt;
+      for (const l of sp.push(txt)) one(l);
     }
-    for (const l of sp.push(dec.decode())) one(l);
-  } else for (const l of sp.push(await res.text())) one(l);
-  for (const l of sp.end()) one(l);
-  return n;
+    const tail = dec.decode(); if (tail) last = tail;
+    for (const l of sp.push(tail)) one(l);
+  } else { const txt = await res.text(); last = txt; for (const l of sp.push(txt)) one(l); }
+  const rest = sp.end();
+  for (const l of rest) one(l);
+  return { n, clean: !rest.length && (!last || last.endsWith('\n')) };
 }
 
 /* ---------- one request at a time ---------- */
@@ -91,7 +105,7 @@ export async function readNdjson(res, each, { idle = TIMEOUT } = {}) {
 // No answer within `timeout` ms: an error. fetchFn and sleep are for the tests; `wait` can be shortened (?dev&li429=ms).
 export function liQueue({ fetchFn = null, sleep = ms => new Promise(r => setTimeout(r, ms)), wait = WAIT_429, timeout = TIMEOUT } = {}) {
   let tail = Promise.resolve(), stopped = false, asked = 0;
-  const Q = { wait, timeout };
+  const Q = { wait, timeout, onWait: null }; // onWait(ms): the pause after a 429 starts (ms), and ends (0): the screens say so
   const stopErr = () => Object.assign(new Error('Lichess asked the app to slow down. Try again later.'), { code: 'li-429' });
   const ask = async (url, init) => {
     const f = fetchFn || ((u, i) => globalThis.fetch(u, i));
@@ -103,7 +117,8 @@ export function liQueue({ fetchFn = null, sleep = ms => new Promise(r => setTime
     if (stopped) throw stopErr();
     let r = await ask(url, init);
     if (r.status === 429) {
-      await sleep(Q.wait);
+      const say = ms => { try { if (Q.onWait) Q.onWait(ms); } catch (e) { /* a screen's problem */ } };
+      say(Q.wait); await sleep(Q.wait); say(0);
       r = await ask(url, init);
       if (r.status === 429) { stopped = true; throw stopErr(); }
     }
@@ -135,9 +150,9 @@ export function termOf(status, winner, c = null) {
   }
 }
 // The parts both ways in (the export's JSON, a pasted PGN) -> the app's game.
-function shape({ id, end, initial, inc, color, score, me, op, term, opening, san, uci, clk, lev, acc }) {
+function shape({ id, created, end, initial, inc, color, score, me, op, term, opening, san, uci, clk, lev, acc }) {
   return {
-    id: idOf(id), url: `${LI}/${id}`, end, tc: inc ? `${initial}+${inc}` : String(initial), color, result: score === 1 ? 'win' : score === 0.5 ? 'agreed' : 'loss',
+    id: idOf(id), url: `${LI}/${id}`, ...(created ? { createdAt: created } : {}), end, tc: inc ? `${initial}+${inc}` : String(initial), color, result: score === 1 ? 'win' : score === 0.5 ? 'agreed' : 'loss',
     opp: op.name, myElo: me.rating || 0, oppElo: op.rating || 0, term, ...(opening ? { opening } : {}), site: 'lichess',
     san, uci, clk, ev: [], ...(lev ? { lev } : {}), ...(acc && acc.some(x => x != null) ? { lacc: acc } : {}),
   };
@@ -159,7 +174,7 @@ export function gameOf(j, user, mode = 'rapid') {
   const clk = Array.isArray(j.clocks) && j.clocks.length >= san.length ? j.clocks.slice(0, san.length).map(cs => Math.round(cs / 10) / 10) : slots.map(s => s.clk).slice(0, san.length).filter(x => x != null);
   const score = !j.winner ? 0.5 : (j.winner === 'white') === (color === 'w') ? 1 : 0;
   return shape({
-    id: j.id, end: Math.floor((j.lastMoveAt || j.createdAt || 0) / 1000), initial: j.clock.initial, inc: j.clock.increment, color, score,
+    id: j.id, created: j.createdAt, end: Math.floor((j.lastMoveAt || j.createdAt || 0) / 1000), initial: j.clock.initial, inc: j.clock.increment, color, score,
     me: { rating: me.rating }, op: { name: nameOf(op), rating: op.rating }, term: termOf(j.status, j.winner ? nameOf(P[j.winner]) : '', c),
     opening: j.opening && j.opening.name, san, uci, clk,
     lev: evalsOf(j.analysis, san.length) || evalsOf(slots.map(s => s.ev), san.length),
@@ -213,7 +228,7 @@ export function gameOfPgn(pgn, users, mode = 'rapid') {
   const end = Number.isFinite(start) ? Math.floor(start / 1000 + used('w') + used('b')) : Math.floor(Date.now() / 1000);
   const elo = k => +header(pgn, k) || 0, me = color === 'w' ? 'White' : 'Black', op = color === 'w' ? 'Black' : 'White';
   return shape({
-    id, end, initial, inc, color, score, me: { rating: elo(me + 'Elo') }, op: { name: header(pgn, op), rating: elo(op + 'Elo') },
+    id, created: Number.isFinite(start) ? start : null, end, initial, inc, color, score, me: { rating: elo(me + 'Elo') }, op: { name: header(pgn, op), rating: elo(op + 'Elo') },
     term: termOf(status, winner, c), opening: header(pgn, 'Opening'), san: hist.map(h => h.san), uci: hist.map(h => h.lan),
     clk: clk.length === hist.length ? clk : [], lev: evalsOf(slots.map(s => s.ev), hist.length), acc: null,
   });

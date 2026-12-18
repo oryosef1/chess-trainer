@@ -90,6 +90,14 @@ const isBlitz = () => gamesMode() === 'blitz';   // a blitz profile brings in ra
 // Chess.com username in S.meta.ccUser (USER) and the Lichess one in S.meta.liUser. Sync and Import ask the sites of the source.
 const liUser = () => String((S.meta && S.meta.liUser) || '').toLowerCase();
 const fromSite = k => LI.sitesOf(S.meta).includes(k) && (k === 'lichess' ? !!liUser() : !!USER);
+// The main site: whose rating series every rating number reads (js/stats.js). The profile's only site; for a player on both, the one he picked in
+// Settings, by default the one with the most rated games in the last 90 days, worked out once and kept (one game never switches it).
+function mainSite() {
+  const src = LI.sourceOf(S.meta);
+  if (src !== 'both') return src;
+  if (S.meta.mainSite !== 'chesscom' && S.meta.mainSite !== 'lichess') { S.meta.mainSite = SX.mainSiteOf(S.games); if (!S.loadError) saveMeta(); }
+  return S.meta.mainSite;
+}
 // his usernames as the screens show them ("Chess.com: name", "Lichess: name", or both); site and name are never translated
 const acctHtml = (tag = 'b') => LI.sitesOf(S.meta).map(k => `<span data-notr>${k === 'lichess' ? 'Lichess' : 'Chess.com'}: </span><${tag} data-notr>${esc(k === 'lichess' ? liUser() : USER)}</${tag}>`).join('<span data-notr> · </span>');
 const hasRep = () => REP_OWNERS.includes(USER);
@@ -640,10 +648,19 @@ async function loadOpenings() { if (!S.openings) try { S.openings = await (await
 const bookNow = () => makeBook({ openings: S.openings, regs: hasRep() ? allTrees().map(regOf) : [] });
 // The pill on Today and Games (lane S): "Analysing your game vs X · 40%", then "Your game vs X is ready". Its slot is always there (empty when
 // there is nothing to say), so a game that starts or ends while the page is open fills it without drawing the page again.
+// Lichess's 429 pause (js/sites.js LIQ.onWait): the pill on Today and Games, and a line on the Import screen, while it lasts
+const LI_WAIT_TEXT = 'Lichess asked us to slow down; continuing in 1 minute';
+function liWaitShow(ms) {
+  S.sync.liWait = ms ? Date.now() + ms : 0; pillKey = null; refreshPill();
+  const pr = document.getElementById('prog'), old = document.getElementById('liwaitp');
+  if (old) old.remove();
+  if (ms && pr && document.getElementById('fetchcc')) pr.insertAdjacentHTML('afterbegin', `<p class="msg warn" id="liwaitp" role="status">${LI_WAIT_TEXT}</p>`);
+}
 const syncPill = () => `<div id="syncslot" class="syncslot">${pillInner().html}</div>`;
 function pillInner() {
   const Y = S.sync;
   if (Y.cur) return { key: 'busy' + Y.cur.id, html: `<div class="syncpill busy" role="status"><span class="dot" aria-hidden="true"></span><span class="pt"><span>Analysing your game vs</span> <b data-notr>${esc(Y.cur.opp)}</b></span><span class="pct" data-notr>${Y.pct}%</span></div>` };
+  if (Y.liWait) return { key: 'liwait', html: `<div class="syncpill busy" role="status" id="liwait"><span class="dot" aria-hidden="true"></span><span class="pt">${LI_WAIT_TEXT}</span></div>` };
   if (Y.ready) return { key: 'ready' + Y.ready.rid, html: `<a class="syncpill ready" href="#game-${esc(Y.ready.rid)}" id="syncready" role="status"><span class="dot" aria-hidden="true"></span><span class="pt"><span>Your game vs</span> <b data-notr>${esc(Y.ready.opp)}</b> <span>is ready</span></span></a>` };
   return { key: '', html: '' };
 }
@@ -748,7 +765,7 @@ const voidRes = g => FP.voided(g, S.meta.fp, fpCountThem());   // its result is 
 const resGames = gs => gs.filter(g => !voidRes(g));
 const voidIds = () => new Set(S.games.filter(voidRes).map(g => g.id));
 // the save js/stats.js reads (D1): every number about him on every screen comes from SX.snapshot(saveOf()) or the module's functions on it
-const saveOf = () => ({ games: S.games, cls: S.cls, labels: S.labels, voided: voidIds(), reviews: S.reviews, imported: S.imported, skf: S.skf, now: Date.now() });
+const saveOf = () => ({ games: S.games, cls: S.cls, labels: S.labels, voided: voidIds(), reviews: S.reviews, imported: S.imported, skf: S.skf, site: mainSite(), now: Date.now() });
 const fpKind = g => FP.statusOf(S.meta.fp, g.opp);             // 'cheat' | 'closed' | 'open' | null (not asked yet)
 // the badge, on a game wherever it is listed and in the review (shown whether or not those games are counted)
 const fpBadge = g => (fpKind(g) === 'cheat' ? `<span class="fpbadge">${esc(FP.T.badge)}</span>` : '');
@@ -7330,7 +7347,7 @@ const lerp = (x, pts) => { if (x <= pts[0][0]) return pts[0][1]; for (let i = 1;
 const winForElo = e => Math.round(lerp(e, WIN_ELO));
 const eloForWin = w => lerp(-w, WIN_ELO.map(([e, x]) => [-x, e]));
 // your own level: the middle of your recent game ratings, else what you said at setup
-const myLevel = () => { const e = SX.ratedSite(resGames(S.games)).slice(0, 30).map(g => g.myElo).filter(Boolean).sort((a, b) => a - b); return e.length ? e[e.length >> 1] : S.meta.selfRating || null; };
+const myLevel = () => { const e = SX.onSite(resGames(S.games), mainSite()).slice(0, 30).map(g => g.myElo).filter(Boolean).sort((a, b) => a - b); return e.length ? e[e.length >> 1] : S.meta.selfRating || null; };
 // the coach starts a little above your level, then moves with your results
 const coachWindow = () => S.meta.coachWindow ?? (myLevel() ? winForElo(myLevel() + 100) : 60);
 const coachStrength = () => { const w = coachWindow(); return w <= 3 ? 'near full strength' : `about ${Math.round(eloForWin(w) / 50) * 50}`; };
@@ -8168,11 +8185,17 @@ function ratingLine(R, h = 84) {
   return `<svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" style="width:100%;height:${H + 6}px;display:block;margin-top:6px" role="img" aria-label="${isBlitz() ? 'Rapid and blitz' : 'Rapid'} rating over your last ${R.n} games, from ${R.from} to ${R.now}"><defs><linearGradient id="rg" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="var(--brand)" stop-opacity=".35"/><stop offset="1" stop-color="var(--brand)" stop-opacity="0"/></linearGradient></defs><polygon points="0,${H} ${pts} ${W},${H}" fill="url(#rg)"/><polyline points="${pts}" fill="none" stroke="var(--ok)" stroke-width="2.4" stroke-linejoin="round" vector-effect="non-scaling-stroke"/></svg>`;
 }
 // Me's top: rating now, +N in your last 40 games, the line, and Lv (it opens Level and rank)
+// for a player on both sites: the other site's rating, a small figure beside the main one (never mixed into its numbers)
+function otherRating() {
+  if (LI.sourceOf(S.meta) !== 'both') return '';
+  const k = mainSite() === 'lichess' ? 'chesscom' : 'lichess', r = SX.siteRating(S.games, k, voidIds());
+  return r == null ? '' : ` <span class="soft" id="me-other" data-st="other-rating" data-v="${r}"><span data-notr>${k === 'lichess' ? 'Lichess' : 'Chess.com'} ${r}</span></span>`;
+}
 function meTop(sn) {
   const R = sn.recent, lv = xpLevel(xp().total);
   const lvA = `<a class="tag lvtag" href="#me-level" data-st="lv" data-v="${lv}">${esc(SX.lvText(lv))}</a>`;
   if (R.now == null) return `<section class="card ratecard" id="me-top"><div class="row" style="justify-content:space-between;align-items:baseline"><span class="soft">No rated games yet</span>${lvA}</div></section>`;
-  return `<section class="card ratecard" id="me-top"><div class="row" style="justify-content:space-between;align-items:baseline;gap:8px"><div><span class="big" data-count="rating-now" data-st="rating-now" data-v="${R.now}">${R.now}</span> <span class="soft">${isBlitz() ? 'rapid and blitz' : 'rapid'}</span></div>${lvA}</div>
+  return `<section class="card ratecard" id="me-top"><div class="row" style="justify-content:space-between;align-items:baseline;gap:8px"><div><span class="big" data-count="rating-now" data-st="rating-now" data-v="${R.now}">${R.now}</span> <span class="soft">${isBlitz() ? 'rapid and blitz' : 'rapid'}</span>${otherRating()}</div>${lvA}</div>
     <p class="note" style="margin:2px 0 0"><span class="tag ${R.diff >= 0 ? 'win' : 'loss'}" data-st="recent-diff" data-v="${R.diff}">${sign(R.diff)}</span> <span>in your last ${R.n} games</span></p>${ratingLine(R)}</section>`;
 }
 // your focus (D4): the 3 focus spots, one tap to each drill (Me and the report); Must explained once, from js/stats.js
@@ -8302,7 +8325,7 @@ async function vRoast(arg) {
   // the 1...d5 card follows the same rule as the game page's price line: only when no active answer to 1.e4 covers 1...d5
   const d5c = new Chess(); d5c.move('e4'); d5c.move('d5');
   const e4T = activeTrees().filter(x => x.slot === 'e4');
-  const opts = { weekKey: key, openings: S.openings, owner: hasRep() && e4T.length > 0 && !e4T.some(x => treeIndex(x).has(posKey(d5c))), voidIds: voidIds() };
+  const opts = { weekKey: key, openings: S.openings, owner: hasRep() && e4T.length > 0 && !e4T.some(x => treeIndex(x).has(posKey(d5c))), voidIds: voidIds(), site: mainSite() };
   const R = roastWeek(S.games, S.cls, S.labels, { ...opts, trend: false });
   if (!R) { $('#rload').textContent = RSTAT('nothing'); return; }
   // the last card is one of your 3 focus spots (docs/specs/2026-12-19-one-truth.md D4): the costliest of the week's kinds that is one of them
@@ -8794,16 +8817,22 @@ function markMode() {
 // Settings, Games to bring in: where his games come from (S.meta.source) and his username on each site. A new Lichess name is checked with Lichess
 // first (one request, through the queue: js/sites.js). Saved: the next sync asks the sites at once.
 function srcCard() {
-  const src = LI.sourceOf(S.meta), sites = LI.sitesOf(S.meta);
+  const src = LI.sourceOf(S.meta), sites = LI.sitesOf(S.meta), main = src === 'both' ? mainSite() : S.meta.mainSite || SX.mainSiteOf(S.games);
   const opt = (k, t) => `<button type="button" class="opt ${src === k ? 'on' : ''}" data-src="${k}" aria-pressed="${src === k}" style="min-height:52px;justify-content:center"><b${k === 'both' ? '' : ' data-notr'}>${t}</b></button>`;
   const field = (id, site, label, v) => `<div class="srcname" data-site="${site}" style="margin-top:12px" ${sites.includes(site) ? '' : 'hidden'}><label for="${id}"><b>${label}</b></label><input id="${id}" class="field" value="${esc(v)}" autocomplete="off" autocapitalize="off" spellcheck="false"></div>`;
   return `<h3 class="sectitle">Where they come from</h3><div class="opts" id="srcopts" role="group" aria-label="Where your games come from" style="grid-template-columns:repeat(3,minmax(0,1fr))">${opt('chesscom', 'Chess.com')}${opt('lichess', 'Lichess')}${opt('both', 'Both')}</div>
     ${field('ccname', 'chesscom', 'Your Chess.com username', USER)}${field('liname', 'lichess', 'Your Lichess username', liUser())}
+    <div id="mainrow" style="margin-top:12px" ${src === 'both' ? '' : 'hidden'}><b>Main site</b><div class="opts" id="mainopts" role="group" aria-label="Main site" style="grid-template-columns:repeat(2,minmax(0,1fr));margin-top:6px">${['chesscom', 'lichess'].map(k => `<button type="button" class="opt ${main === k ? 'on' : ''}" data-main="${k}" aria-pressed="${main === k}" style="min-height:52px;justify-content:center"><b data-notr>${k === 'lichess' ? 'Lichess' : 'Chess.com'}</b></button>`).join('')}</div>
+    <p class="note" style="margin-top:6px">Your rating numbers follow this site. The other one's rating shows beside them on Me.</p></div>
     <div class="row"><button type="button" class="alt" id="srcsave">Save</button></div><p class="msg" id="srcmsg"></p><h3 class="sectitle">Speed</h3>`;
 }
 function srcWire() {
-  let src = LI.sourceOf(S.meta);
-  const show = () => { const sites = src === 'both' ? ['chesscom', 'lichess'] : [src]; for (const el of view.querySelectorAll('.srcname')) el.hidden = !sites.includes(el.dataset.site); };
+  let src = LI.sourceOf(S.meta), main = (view.querySelector('[data-main].on') || {}).dataset?.main || 'chesscom';
+  const show = () => { const sites = src === 'both' ? ['chesscom', 'lichess'] : [src]; for (const el of view.querySelectorAll('.srcname')) el.hidden = !sites.includes(el.dataset.site); $('#mainrow').hidden = src !== 'both'; };
+  for (const b of view.querySelectorAll('[data-main]')) b.onclick = () => {
+    main = b.dataset.main;
+    for (const o of view.querySelectorAll('[data-main]')) { o.classList.toggle('on', o === b); o.setAttribute('aria-pressed', o === b); }
+  };
   for (const b of view.querySelectorAll('[data-src]')) b.onclick = () => {
     src = b.dataset.src; show();
     for (const o of view.querySelectorAll('[data-src]')) { o.classList.toggle('on', o === b); o.setAttribute('aria-pressed', o === b); }
@@ -8821,9 +8850,9 @@ function srcWire() {
       if (u && u.missing) { msg.className = 'msg bad'; msg.innerHTML = `<span>No Lichess player called</span> <b data-notr>${esc(li)}</b>.`; return; }
       if (u && (u.disabled || u.closed)) return bad('That Lichess account is closed.');
     }
-    S.meta.source = src;
+    S.meta.source = src; if (src === 'both') S.meta.mainSite = main; // (the series his rating numbers read: js/stats.js)
     if (needLi) S.meta.liUser = li;
-    if (liNew) { S.meta.liAgain = 1; delete S.meta.liSeen; } // a new account: its last 90 days, as a first import
+    if (liNew) S.meta.liCur = { u: li, t: null }; // a new account: its last 90 days, as a first import
     if (needCc && cc !== USER) { USER = cc; S.meta.ccUser = cc; try { localStorage.setItem('ccUser:' + store.currentProfile(), cc); } catch (e) { /* no storage */ } applyRep(); ensureCards(); }
     S.meta.lastFetch = 0; saveMeta();
     msg.className = 'msg ok'; msg.textContent = 'Saved. Your new games come in by themselves.';
@@ -8919,7 +8948,7 @@ function vSettings() {
   };
   srcWire();
   for (const b of view.querySelectorAll('[data-gm]')) b.onclick = () => {
-    if (S.meta.games !== b.dataset.gm && fromSite('lichess')) { S.meta.liAgain = 1; delete S.meta.liSeen; S.meta.lastFetch = 0; } // Lichess is asked again from the start (the speeds it left out)
+    if (S.meta.games !== b.dataset.gm && fromSite('lichess')) { S.meta.liCur = { u: liUser(), t: null }; S.meta.lastFetch = 0; } // Lichess is asked again from the start (the speeds it left out)
     S.meta.games = b.dataset.gm; saveMeta();
     for (const o of view.querySelectorAll('[data-gm]')) { o.classList.toggle('on', o === b); o.setAttribute('aria-pressed', o === b); }
   };
@@ -9123,19 +9152,18 @@ function liErrHtml(e) {
 // -> { games (every one of his, mapped), fresh, dups, read }
 async function fetchLichess(onRead = null) {
   const u = liUser(), mode = gamesMode(), games = [];
-  const url = LI.gamesUrl(u, { mode, since: S.meta.liAgain ? null : LI.sinceOf([...S.games, ...S.queue], { user: u, seen: S.meta.liSeen }) }); // (liAgain: a new name or speed asks as a first import)
-  let read = 0, seen = 0;
-  await LI.LIQ.run(url, { headers: LI.headersFor() }, async r => {
+  const since = LI.sinceOf([...S.games, ...S.queue], { user: u, cur: S.meta.liCur }), max = since ? LI.SYNC_MAX : LI.FIRST_MAX;
+  let read = 0, newest = 0, clean = false;
+  await LI.LIQ.run(LI.gamesUrl(u, { mode, since }), { headers: LI.headersFor() }, async r => {
     if (r.status === 404) throw Object.assign(new Error(`No Lichess player called ${u}`), { code: 'li-404', user: u });
     if (!r.ok) throw Object.assign(new Error('Lichess answered ' + r.status), { code: 'li-status', status: r.status });
-    await LI.readNdjson(r, j => {
-      read++; if (j && j.createdAt) seen = Math.max(seen, j.createdAt + 1);
+    ({ clean } = await LI.readNdjson(r, j => {
+      read++; if (j && j.createdAt > newest) newest = j.createdAt;
       const g = LI.gameOf(j, u, mode); if (g) games.push(g);
       if (onRead) onRead(read);
-    });
+    }));
   });
-  if (seen) { const was = S.meta.liSeen && S.meta.liSeen.u === u ? S.meta.liSeen.t : 0; S.meta.liSeen = { u, t: Math.max(seen, was) }; }
-  if (seen || S.meta.liAgain) { delete S.meta.liAgain; saveMeta(); }
+  S.meta.liCur = LI.nextCursor({ user: u, since, read, max, clean, newest }); saveMeta(); // (moved only by a whole export: js/sites.js nextCursor)
   return { games, read, ...pickFresh(games, S.games, S.queue) };
 }
 // where the analysis of the game on screen is (0..1): the quick pass is about 60% of the time, the deeper check of its key moments the rest
@@ -9301,7 +9329,7 @@ async function bootWarm() {
   try { await load(); }
   catch (e) { view.innerHTML = `<p class="banner stop">Could not load your games: ${esc(e.message)}</p>`; return; }
   if (S.loadError && !(await loadFailedScreen())) return;
-  LI.LIQ.wait = devMs('li429', LI.WAIT_429); // (?li429=ms: the e2e's shorter wait after a 429, memory mode only)
+  LI.LIQ.wait = devMs('li429', LI.WAIT_429); LI.LIQ.onWait = liWaitShow; // (?li429=ms: the e2e's shorter wait after a 429, memory mode only)
   step('profiles');
   { const pl = await (S.profilesP || store.loadProfiles()); S.profilesP = null; S.profilesOk = pl !== null; S.profiles = pl || []; }
   step('');

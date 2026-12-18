@@ -82,25 +82,31 @@ export const MUST_NOTE = 'Must on Today marks a task from your focus. Do these b
 
 /* ---------- the rating (the site's, written in the game: the rating after it) ---------- */
 const countsOf = (save, g) => !(save.voided && save.voided.has(g.id));
-// A rating belongs to its site (Chess.com and Lichess ratings are different scales): with games from both (S.meta.source 'both'), every rating
-// number reads the games of the site of his newest rated game. A game is Lichess's by its site (js/sites.js), else Chess.com's.
-const siteOf = g => (g.site === 'lichess' ? 'lichess' : 'chesscom');
-export function ratedSite(games) {
-  let newest = null, mixed = false;
-  for (const g of games) { if (!g.myElo) continue; if (newest && siteOf(newest) !== siteOf(g)) mixed = true; if (!newest || g.end > newest.end) newest = g; }
-  return mixed ? games.filter(g => siteOf(g) === siteOf(newest)) : games;
+// A rating belongs to its site: Chess.com's and Lichess's are different scales, so each site is its own series. Every rating number (Me, This week's
+// A -> B, the rating line, the skills' anchor) reads one: the main site's (`site`; save.site, app.js mainSite(): the profile's only site, or for a
+// player on both the one he picked, by default the one with the most rated games in the last 90 days, kept so that one game never switches it).
+// No site given: every game. A game is Lichess's by its site (js/sites.js), else Chess.com's.
+export const siteOf = g => (g && g.site === 'lichess' ? 'lichess' : 'chesscom');
+export const onSite = (games, site) => (site ? games.filter(g => siteOf(g) === site) : games);
+// the default main site of a player on both: the site with the most rated games in the 90 days before `now` (a tie, or none: Chess.com)
+export function mainSiteOf(games, now = Date.now()) {
+  const n = { chesscom: 0, lichess: 0 };
+  for (const g of games) if (g.myElo && !g.pending && now - g.end * 1000 <= 90 * DAY) n[siteOf(g)]++;
+  return n.lichess > n.chesscom ? 'lichess' : 'chesscom';
 }
+// a site's rating now (the rating after its newest counted game; Me's small figure for the other site), or null
+export const siteRating = (games, site, voided = null) => ratingAt(games, Infinity, voided, site);
 // the rating after the newest counted game that ended before t (ms); null when there is none
-export function ratingAt(games, t, voided = null) {
-  games = ratedSite(games);
+export function ratingAt(games, t, voided = null, site = null) {
+  games = onSite(games, site);
   let best = null;
   for (const g of games) if (g.myElo && g.end * 1000 < t && !(voided && voided.has(g.id)) && (!best || g.end > best.end)) best = g;
   return best ? best.myElo : null;
 }
 // "rating A → B" over [from, to): A = after the last counted game before the window (else after its first game), B = after its last game.
 // -> { from, to, diff } (nulls when no counted game has a rating in the window)
-export function ratingSpan(games, from, to, voided = null) {
-  games = ratedSite(games);
+export function ratingSpan(games, from, to, voided = null, site = null) {
+  games = onSite(games, site);
   let first = null, last = null;
   for (const g of games) {
     if (!g.myElo || g.end * 1000 < from || g.end * 1000 >= to || (voided && voided.has(g.id))) continue;
@@ -112,7 +118,7 @@ export function ratingSpan(games, from, to, voided = null) {
 }
 // your last 40 games: the line of their ratings (counted games, oldest first), "rating now" and "+N in your last 40 games" (the A → B rule)
 export function ratingRecent(save, n = RECENT) {
-  const all = ratedSite([...save.games]).sort((a, b) => b.end - a.end), gs = all.slice(0, n);
+  const all = onSite([...save.games], save.site).sort((a, b) => b.end - a.end), gs = all.slice(0, n);
   const pts = gs.filter(g => g.myElo && countsOf(save, g)).reverse();
   if (!pts.length) return { n: gs.length, elo: [], now: null, from: null, diff: null, lo: null, hi: null };
   const elo = pts.map(g => g.myElo), oldest = gs[gs.length - 1];
@@ -131,7 +137,7 @@ export function statsOf(save, gs, w) {
   return {
     n: gs.length, pct: t.pct, wins: t.w, draws: t.d, losses0: t.l, perGame: gs.length ? bl / gs.length : null, clean: gs.filter(g => !blundersOf(g, labels)).length,
     losses: losses.length, reviewed: losses.filter(g => reviews[g.id] && reviews[g.id].done).length,
-    rating: w ? ratingSpan(save.games, w.from, w.to, save.voided) : { from: null, to: null, diff: null },
+    rating: w ? ratingSpan(save.games, w.from, w.to, save.voided, save.site) : { from: null, to: null, diff: null },
   };
 }
 export const weekStats = (save, w) => statsOf(save, save.games.filter(g => inWin(g, w)), w);
@@ -207,8 +213,8 @@ export function mainTc(games) {
   const n = {}; for (const g of [...games].sort((a, b) => b.end - a.end).filter(g => g.clk && g.clk.length > 20 && /^\d+(\+\d+)?$/.test(g.tc || '')).slice(0, 60)) n[g.tc] = (n[g.tc] || 0) + 1;
   const top = Object.entries(n).sort((a, b) => b[1] - a[1])[0]; return top ? top[0] : null;
 }
-export function skillRating(games, voided = null) {
-  games = ratedSite(games);
+export function skillRating(games, voided = null, site = null) {
+  games = onSite(games, site);
   const tc = mainTc(games); let best = null;
   for (const g of games) if (g.myElo && (!tc || g.tc === tc) && !(voided && voided.has(g.id)) && (!best || g.end > best.end)) best = g;
   return best ? best.myElo : null;
@@ -220,7 +226,7 @@ export function skillsNow(save) {
   const now = save.now ?? Date.now(), fo = factsOf(save), gs = save.games.filter(g => SK.skillGame(g, save.voided));
   const cur = SK.skillsAt(gs, fo, { at: now, DAYS: SKILL_DAYS, voided: save.voided });
   const trend = SK.skillTrend(gs, fo, { ends: weekEnds(now), DAYS: SKILL_DAYS, voided: save.voided }).filter(p => p.n > 0);
-  return { ...cur, trend, rating: skillRating(gs, save.voided), total: gs.length, read: gs.filter(g => fo(g)).length };
+  return { ...cur, trend, rating: skillRating(gs, save.voided, save.site), total: gs.length, read: gs.filter(g => fo(g)).length };
 }
 // a skill's duels of your last 4 weeks, his worst first (the games of its detail); Converting: the thrown wins
 export function skillDuels(save, id) {
