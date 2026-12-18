@@ -528,6 +528,7 @@ body.session .actions #rv-next{flex:2 1 0}
 .rvgraph.small{height:64px;margin:10px 0}
 .rvgraph svg{position:absolute;inset:0;width:100%;height:100%}
 .rvgraph .gbg{fill:var(--ev-dark)}.rvgraph .garea{fill:var(--ev-area)}.rvgraph .gmid{stroke:var(--ev-mid);stroke-width:1;stroke-dasharray:3 3;vector-effect:non-scaling-stroke}
+.rvgraph .gline{display:none;fill:none}
 .rvgraph .gdot{position:absolute;width:10px;height:10px;margin:-5px 0 0 -5px;border-radius:50%;background:var(--c);box-shadow:0 0 0 2px var(--shadow);pointer-events:none}
 .rvgraph .gcur{position:absolute;top:0;bottom:0;width:2px;margin-left:-1px;background:var(--acc);pointer-events:none}
 .rvwrap .evbar{background:linear-gradient(to top,var(--ev-light) var(--w,50%),var(--ev-dark) var(--w,50%));border-radius:6px;box-shadow:inset 0 0 0 1px var(--ev-ring)}
@@ -715,24 +716,36 @@ input[type=date].field{max-width:100%;min-width:0}
   /* board screens: the board on the left from top to bottom (--bw, less what sits under it: --bx); on the right one column (--tw, 72ch of
      its own text, so every look reads at the same measure): the top bar, the text, the action bar right under it (sticky to the bottom when
      the column is taller than the screen) */
-  body.session main:is(#view,#anaview):has(> .boardwrap){--gap:40px;--bx:0px;--bw:min(calc(100vh - 32px - var(--bx)),calc(100vw - 3 * var(--gap) - 440px));
+  body.session main:is(#view,#anaview):has(> .boardwrap){--gap:40px;--bx:0px;--hh:calc(52px * var(--desk-scale,1) + 8px);--bw:min(calc(100vh - 32px - var(--hh) - var(--bx)),calc(100vw - 3 * var(--gap) - 440px));
     --tw:min(72ch,calc(100vw - var(--bw) - 3 * var(--gap)));
     display:grid;grid-template-columns:var(--bw) var(--tw);grid-template-rows:repeat(40,auto) 1fr;column-gap:var(--gap);row-gap:0;align-items:start;
     max-width:none;width:calc(var(--bw) + var(--gap) + var(--tw));margin:0 auto;padding:16px 0}
   body.session main:is(#view,#anaview):has(> .boardwrap > :not(.board):not([hidden])){--bx:70px}
   body.session main:is(#view,#anaview):has(> .boardwrap) > *{grid-column:2}
-  body.session main:is(#view,#anaview):has(> .boardwrap) > .topbar{grid-row:1;margin:0;padding:0;height:auto;min-height:calc(52px * var(--desk-scale,1))}
-  body.session main:is(#view,#anaview):has(> .boardwrap) > .boardwrap{grid-column:1;grid-row:1/-1;position:sticky;top:16px;margin:0;align-self:start}
+  body.session main:is(#view,#anaview):has(> .boardwrap) > .topbar{grid-column:1/-1;grid-row:1;margin:0;padding:0 0 8px;height:auto;min-height:calc(52px * var(--desk-scale,1))}
+  /* the header spans board and panel: back, title and the board's own buttons (zoom, flip, analyse) over the board, the count over the panel */
+  body.session main:is(#view,#anaview):has(> .boardwrap) > .topbar{position:relative;z-index:6;padding-inline:0 calc(var(--tw) + var(--gap));direction:ltr}
+  body.session main:is(#view,#anaview):has(> .boardwrap) > .topbar .tt{direction:inherit}
+  html.rtl body.session main:is(#view,#anaview):has(> .boardwrap) > .topbar .tt{direction:rtl;text-align:right}
+  html.rtl body.session main:is(#view,#anaview):has(> .boardwrap) > .topbar .x svg{transform:none}
+  body.session main:is(#view,#anaview):has(> .boardwrap) > .topbar .cnt{position:absolute;right:0;top:50%;transform:translateY(-50%);padding:0}
+  body.session main:is(#view,#anaview):has(> .boardwrap) > .boardwrap{grid-column:1;grid-row:2/-1;position:sticky;top:16px;margin:0;align-self:start}
   body.session main:is(#view,#anaview):has(> .boardwrap) > .boardwrap .board{width:100%;min-width:0}
   body.session main:is(#view,#anaview):has(> .boardwrap) > .boardwrap .rvbd .board{width:calc(100% - 18px)}
   body.session main:is(#view,#anaview):has(> .boardwrap) :is(#act,#actions,.actions){position:sticky;bottom:0;left:auto;right:auto;order:1;z-index:5;margin:12px 0 0;padding:12px 0 16px;border:0;border-radius:0;background:var(--bg)}
   body.session main:is(#view,#anaview):has(> .boardwrap) #rv-panel{padding-bottom:0}
   body.session main:is(#view,#anaview):has(> .boardwrap) .moves{max-height:45vh}
+  /* the win-chance graph reads at this size: taller, with its line drawn (the area alone is a flat band at low chances) */
+  .rvgraph{height:calc(110px * var(--desk-scale,1))}.rvgraph.small{height:calc(96px * var(--desk-scale,1))}
+  .rvgraph .gline{display:block;stroke:var(--acc);stroke-width:3;stroke-linejoin:round;vector-effect:non-scaling-stroke;filter:drop-shadow(0 1px 1.5px var(--shadow))}
+  .rvgraph .gdot{width:14px;height:14px;margin:-7px 0 0 -7px}
   /* lists and results in a session: one column of 72ch, its action bar the column's width (finding 16) */
-  body.session main#view:not(:has(> .boardwrap)){max-width:calc(72ch + 32px);padding-bottom:24px}
+  body.session main#view:not(:has(> .boardwrap)){max-width:calc(72ch + 32px);padding-top:clamp(0px,4vh,56px);padding-bottom:24px}
   body.session main#view:not(:has(> .boardwrap)) :is(#act,#actions,.actions){position:sticky;bottom:0;left:auto;right:auto;z-index:5;margin:16px 0 0;padding:12px 0 16px;border-top:0;background:var(--bg)}
   /* the pages beside the sidebar: their content scales; Today in three columns (Next, the plan, the week) */
   body:not(.session):not(.setup) main#view > *{max-width:calc(1080px * var(--desk-scale,1))}
+  body:not(.session):not(.setup) main#view > .sectitle{margin-left:auto;margin-right:auto;width:100%}
+  .tcard .tc-top{flex-wrap:wrap}
   body:not(.session):not(.setup) main#view:has(> .todaygrid) > *{max-width:calc(1560px * var(--desk-scale,1))}
   /* by role: the Next card's container left, the plan's (its blocks, any number of .pblock) in the middle, every other container (the side
      cards) stacked on the right; with no side card the right column takes no room */
@@ -762,6 +775,9 @@ input[type=date].field{max-width:100%;min-width:0}
   :root .coachfig{width:calc(52px * var(--desk-scale,1));height:calc(52px * var(--desk-scale,1))}
   :root .coachfig.endfig{width:calc(84px * var(--desk-scale,1));height:calc(84px * var(--desk-scale,1))}
   /* the roast's story card; the "Leave?" card in the middle at the bottom, not across the whole screen */
-  .rbody{width:min(100%,calc(460px * var(--desk-scale,1)))}
+  .rbody{width:min(100%,calc(620px * var(--desk-scale,1)))}
+  .rnum{font-size:calc(96px*var(--desk-scale,1))}.rtext{font-size:calc(54px*var(--desk-scale,1))}.rline{font-size:calc(30px*var(--desk-scale,1))}
+  .rkick{font-size:calc(16px*var(--desk-scale,1))}.rfacts,.rhint{font-size:calc(17px*var(--desk-scale,1))}
+  .rboard{width:min(100%,520px,calc(100vh - 520px))}
   .leavebar{left:50%;right:auto;bottom:24px;width:min(calc(100vw - 32px),calc(560px * var(--desk-scale,1)));transform:translateX(-50%)}
 }
