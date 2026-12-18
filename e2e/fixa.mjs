@@ -139,9 +139,10 @@ export async function fixa({ url, browser }) {
       for (const o of bad.rows ? bad.rows.slice(0, 5) : []) {
         await nav(page, 'game-' + o.rid);
         // #rv-bl sits in the summary's "More" fold (fix-ux), whose closed line also names the count: open it as he would, then read both
+        // (the summary can be drawn again once its labels are in: read and open it by selector, never through a handle that may be detached)
         const fold = await page.waitForSelector('#rv-fold > summary', { timeout: 30000 }).catch(() => null);
-        const sum = fold ? (await fold.textContent()).replace(/\s+/g, ' ').trim() : null;
-        if (fold && !(await page.$('#rv-fold[open]'))) await fold.click();
+        const sum = fold ? await page.$eval('#rv-fold > summary', e => e.textContent.replace(/\s+/g, ' ').trim()).catch(() => null) : null;
+        if (fold && !(await page.$('#rv-fold[open]'))) await page.click('#rv-fold > summary');
         const el = fold ? await page.waitForSelector('#rv-bl', { timeout: 30000 }).catch(() => null) : null;
         agree.push({ opp: o.opp, n: o.n, t: el ? (await el.textContent()).trim() : null, sum });
       }
