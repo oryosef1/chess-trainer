@@ -47,8 +47,12 @@ export async function pvfix({ url, browser }) {
     const errs = errors(page);
     try {
       await openApp(page, 'today', { repair: true });
+      // background searches held while the starting state is read: since perf the e2e pages run the lite engine (2 MB, no 100 MB boot
+      // first), and the repair had fixed two lines within the second the load takes to return
+      await page.evaluate(async () => (await import('./js/engine.js')).hold());
       await loadBackup(page, f);
       const a = await look(page);
+      await page.evaluate(async () => (await import('./js/engine.js')).release());
       check(dev, 'the two stored games start with their short lines', a.games.length === 2 && a.games.every((g, k) => g.short === SHORT.length + games.find(x => x.id === g.id).own && g.anav === 0), JSON.stringify(a.games));
       // a screen while the repair runs: the games list draws, and the analysis board gets its lines first
       const t0 = Date.now(); await page.evaluate(() => { location.hash = 'games'; }); await page.waitForSelector('#view .item, #view a[href^="#game-"]', { timeout: 15000 }).catch(() => null);
