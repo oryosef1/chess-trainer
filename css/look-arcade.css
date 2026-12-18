@@ -155,6 +155,10 @@ html.rtl[data-look=arcade] .ring::after{background:linear-gradient(270deg,var(--
 [data-look=arcade] .hero.next .nxmin{font-family:var(--f-head);font-weight:600}
 [data-look=arcade] .list.plan{background:transparent;overflow:visible;display:flex;flex-direction:column;gap:8px;border-radius:0}
 [data-look=arcade] .list.plan > .item{border:var(--line-w) solid var(--line);border-bottom-width:4px;border-radius:var(--r)}
+[data-look=arcade] .list.plan > .pblock{border:var(--line-w) solid var(--line);border-bottom-width:4px;border-radius:var(--r);overflow:hidden;background:var(--surface)}
+[data-look=arcade] .list.plan > .pblock > .item{border:0}
+[data-look=arcade] .list.plan > .pblock.now{border-color:var(--arcade-c,var(--acc));border-bottom-color:var(--arcade-c-edge,var(--arcade-acc-edge))}
+[data-look=arcade] .plan .pblock.now .pbh .tag{background:var(--arcade-c,var(--acc));color:var(--arcade-c-ink,var(--acc-ink));box-shadow:inset 0 -3px 0 var(--arcade-c-edge,var(--arcade-acc-edge))}
 [data-look=arcade] .list.plan .item.now{box-shadow:none;border-color:var(--arcade-c,var(--acc));border-bottom-color:var(--arcade-c-edge,var(--arcade-acc-edge))}
 [data-look=arcade] .plan .brk{border-top:0;padding:0 14px}
 [data-look=arcade] .plan .check{border-radius:9px;border-color:var(--arcade-c,var(--line-2));border-width:var(--line-w)}
@@ -241,3 +245,6 @@ html.rtl[data-look=arcade] .ring::after{background:linear-gradient(270deg,var(--
   --rc-ok:var(--ar-good);--rc-bad:var(--ar-bad);--rc-info:var(--ar-info);--rc-warn:var(--ar-warn);--rc-op:0.95;
   --mk-promo:#ffffff;--mk-promo-op:0.92;--mk-promo-line:#1d2337;--mk-hover:#1cb0f6;--mk-ghost:drop-shadow(0 6px 0 #1d233766);--mk-badge:drop-shadow(0 1px 2px #00000066);--mk-lb-op:0.4;
 }
+/* Today's blocks (docs/specs/2026-12-19-today-plan.md): the block, not its rows, carries the look's mark for the next one */
+[data-look=arcade] .list.plan > .pblock.now > .pbh,[data-look=arcade] .list.plan > .pblock.now > .pbb{box-shadow:none}
+[data-look=arcade] .list.plan > .pblock > .pbb{background:transparent}

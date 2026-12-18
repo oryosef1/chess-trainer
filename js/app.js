@@ -704,7 +704,8 @@ function addXP(n, why = '') {
 }
 function levelChip() {
   const X = xp(), lv = xpLevel(X.total), a = xpFor(lv), b = xpFor(lv + 1), pct = Math.round((X.total - a) / (b - a) * 100), rk = rankOf(lv);
-  return `<a class="lvchip" href="#me" aria-label="${rk.name}, level ${lv}, ${X.today} XP today" title="Level ${lv}"><span class="ring" style="--p:${pct}"><b class="num"><img class="rkimg" src="${rankImg(rk.id)}" alt="" width="28" height="28" data-rank="${rk.id}"></b></span><span><span data-count="xp-today">${X.today} XP</span><br><small>today</small></span></a>`;
+  // "Lv 8" in words (UX review, finding 18: the ring said nothing); it opens Me › Level and rank, where js/stats.js LV_NOTE explains it
+  return `<a class="lvchip" href="#me-level" aria-label="${rk.name}, level ${lv}, ${X.today} XP today" title="Level ${lv}"><span class="ring" style="--p:${pct}"><b class="num"><img class="rkimg" src="${rankImg(rk.id)}" alt="" width="28" height="28" data-rank="${rk.id}"></b></span><span><b class="lvt">${esc(SX.lvText(lv))}</b><br><small><span data-count="xp-today">${X.today} XP</span> today</small></span></a>`;
 }
 // Me: the Rank card (emblem, name, XP to the next rank, the ladder of all 19: earned in colour, the next outlined, the rest dimmed)
 function rankCard() {
@@ -749,10 +750,6 @@ const villainStats = () => SX.villains(saveOf());
 function streak() { let n = 0; for (const g of S.games) { if (nBl(g)) break; n++; } return n; }
 function todayGames() { const d = localDate(); return S.games.filter(g => localDate(g.end * 1000) === d); }
 function newSinceStart() { const t = S.meta.startedAt || Infinity; return S.games.filter(g => g.end * 1000 > t); }
-function lastLossUnreviewed() {
-  const g = (S.meta.startedAt ? newSinceStart() : todayGames())[0];
-  return g && S.cls[g.id].score === 0 && !(S.reviews[g.id] && S.reviews[g.id].done) ? g : null;
-}
 function lossRunToday() { let n = 0; for (const g of todayGames()) { if (S.cls[g.id].score === 0) n++; else break; } return n; }
 /* ---------------- fair play (js/fairplay.js) ---------------- */
 // A game against an account Chess.com closed for fair-play violations keeps his mistakes (weak spots, drills, His threats, the review, the
@@ -889,7 +886,7 @@ function paceStop(items) {
   const { t, n, skill, run, skItems } = PACE; PACE = null;
   const secs = t.secs(Date.now()); if (secs < 1) return;
   const it = items === undefined ? n : items, dl = daily(), b = PL.KIND_BLOCK[t.kind];
-  (dl.blockSecs ||= {})[b] = (dl.blockSecs[b] || 0) + Math.round(secs);
+  (dl.blockSecs ||= {})[b] = (dl.blockSecs[b] || 0) + Math.round(secs); dl.lastBlk = b;   // (Today's break shows once this block is done)
   const sk = skill || SX.SK.KIND_SKILL[t.kind]; if (sk) (dl.ss ||= {})[sk] = (dl.ss[sk] || 0) + Math.round(secs); // the minutes each skill trained (its detail)
   if (run && (it > 0 || (skItems && skItems() > 0))) { dl.skillDone = run; skillLog(e => { e.entryDone = true; }); } // the skill of the week's session, with an answer
   if (it > 0) (dl.blockItems ||= {})[b] = (dl.blockItems[b] || 0) + it;
@@ -953,13 +950,13 @@ function route(nav) {
   routed = true;
   anaShut(); // leaving for another page from the analysis board: the screen under it goes too (its pace counted up to when it was left)
   FLIPPED = false; // a new page: its boards in their own orientation
-  inSession = null; paceStop(PACE && PACE.count ? PACE.count() : 0);
+  inSession = null; paceStop(PACE && PACE.count ? PACE.count() : 0); CAPNOTE = null;
   setNames(S.games.map(g => g.opp));
   cleanup();
   const h = location.hash.replace('#', '') || (S.meta.introDone || !configured() ? 'today' : 'intro-1');
   const TAB = { analysis: 'train', bcdrill: 'train', thrdrill: 'train', swapdrill: 'train', pundrill: 'train', bforce: 'train', lessons: 'train', lesson: 'train', caroline: 'openings', spar: 'openings', tr: 'train', vision: 'train', blind: 'train', week: 'me', rush: 'train', roast: 'me', rookend: 'train', models: 'train', model: 'train', dtree: 'openings', dline: 'openings', dragon: 'openings', dragonline: 'openings', grtree: 'openings', grline: 'openings', najdorf: 'openings', najline: 'openings', trades: 'train', refute: 'train', convert: 'train', whiteline: 'openings', white: 'openings', play: 'train', endgames: 'train', eg: 'train', deck: 'train', boss: 'train', caro: 'openings', tactics: 'train', patterns: 'train', calc: 'train', trophies: 'me', fix: 'games', game: 'games', import: 'games', villains: 'me', progress: 'me', skill: 'me', settings: 'me', surprise: 'openings', scout: 'openings', prep: 'openings', warmup: 'today', intro: 'today' };
   const tab = TAB[h.split('-')[0]] || h.split('-')[0];
-  if (['today', 'train', 'openings', 'games', 'me'].includes(h)) { S.lastPage = h; S.fromPlan = false; }
+  if (['today', 'train', 'openings', 'games', 'me'].includes(h)) { S.lastPage = h; S.fromPlan = false; S.planCap = null; }
   document.body.classList.toggle('norep', !hasRep());
   for (const a of document.querySelectorAll('.tabs a')) a.toggleAttribute('aria-current', a.getAttribute('href') === '#' + tab);
   for (const a of document.querySelectorAll('.tabs a')) if (a.hasAttribute('aria-current')) a.setAttribute('aria-current', 'page');
@@ -993,7 +990,7 @@ const go = h => {
 // a panel under it, and a fixed bar of actions at the bottom. The tabs are hidden meanwhile.
 function topbar(title, { sub = '', subName = '', subHtml = '', cnt = '', pct = null, close = 'today' } = {}) {
   return `<header class="topbar"${areaOfHash() ? ` data-area="${areaOfHash()}"` : ''}><button type="button" class="x" data-close="${esc(close)}" aria-label="Back"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button>
-    <div class="tt"><b>${esc(title)}</b>${subHtml ? `<small class="wrap2">${subHtml}</small>` : sub ? `<small class="wrap2">${esc(sub)}${subName ? ` <span data-notr>${esc(subName)}</span>` : ''}</small>` : ''}</div>${anaBtn()}${flipBtn()}<button type="button" class="bsz" aria-label="Board size"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="4" width="16" height="16" rx="2"/><path d="M4 12h16M12 4v16"/></svg><span></span></button>${cnt ? `<span class="cnt">${esc(cnt)}</span>` : ''}
+    <div class="tt"><b>${esc(title)}</b>${subHtml ? `<small class="wrap2">${subHtml}</small>` : sub ? `<small class="wrap2">${esc(sub)}${subName ? ` <span data-notr>${esc(subName)}</span>` : ''}</small>` : ''}${CAPNOTE ? `<small class="plancap">${esc(capNote(CAPNOTE))}</small>` : ''}</div>${anaBtn()}${flipBtn()}<button type="button" class="bsz" aria-label="Board size"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="4" width="16" height="16" rx="2"/><path d="M4 12h16M12 4v16"/></svg><span></span></button>${cnt ? `<span class="cnt">${esc(cnt)}</span>` : ''}
     ${pct != null ? `<div class="progress"><i style="width:${Math.round(pct)}%"></i></div>` : ''}</header>`;
 }
 // "Analyze from here": a magnifier over a line of play; shown only while the screen gives a position (anaHere). A computer shows its key.
@@ -1005,15 +1002,27 @@ const flipBtn = () => `<button type="button" class="flip" hidden aria-label="${f
 // end of a session: what happened, then the next actions in the bottom bar. The coach's face follows the score in the headline (js/pics.js);
 // confetti for a drill session with 80% or more right; o.cheer (true or false) decides instead (a lesson: its first finish, or a repeat at 100%).
 // o.face: a face of its own.
+// A session started from Today's plan ends on "Next in plan", its primary button; the session's own buttons step back to secondary.
 const resultScreen = (title, close, headline, body, actions, o = {}) => {
   paceStop();
   const sc = PICS.scoreOf(headline), face = o.face || PICS.endFace(sc, headline);
   view.innerHTML = `${topbar(title, { close })}<section class="hero" style="margin-top:12px">${PICS.img('mascot', face, { size: 84, lang: getLang(), cls: 'coachfig endfig' })}<h2>${headline}</h2>${body}</section><div class="actions">${actions}${S.fromPlan ? '<button type="button" id="plannext">Next in plan</button>' : ''}</div>`;
-  if ($('#plannext')) $('#plannext').onclick = () => { S.autoNext = true; go('today'); };
+  if ($('#plannext')) { for (const b of view.querySelectorAll('.actions button:not(#plannext)')) b.classList.add('alt'); $('#plannext').onclick = () => { S.autoNext = true; go('today'); }; }
   if (o.cheer ?? PICS.cheers(sc)) motion.confetti();
 };
 // an empty state's coach (a hero with nothing to do yet)
 const emptyFig = () => PICS.img('mascot', 'neutral', { size: 84, lang: getLang(), cls: 'coachfig endfig' });
+/* ---- sessions sized to the plan (docs/specs/2026-12-19-today-plan.md D2) ---- */
+// Today sets S.planCap = { id, n, waiting } (js/plan.js planCap: the count its row shows) when it starts an entry. The session of that entry
+// takes it once (planTake) and stops at n; its top bar says "3 for today (20 waiting)" until it is left (CAPNOTE, cleared by route).
+let CAPNOTE = null;
+function planTake(...ids) {
+  const c = S.planCap;
+  if (!c || !ids.includes(c.id)) { CAPNOTE = null; return null; }
+  S.planCap = null; CAPNOTE = c; return c;
+}
+const planCut = (list, ...ids) => PL.capList(list, planTake(...ids));
+const capNote = c => (c.waiting ? `${c.n} for today (${c.waiting} waiting)` : `${c.n} for today`);
 // the page a drill was started from (drills don't change the address)
 const here = () => location.hash.slice(1) || 'today';
 const pageHead = (title, right = '') => `<div class="pagehead"><h1>${esc(title)}</h1>${right}</div>`;
@@ -1116,13 +1125,27 @@ function bcNewCount() {
 const BFORCE_DAY = 5;
 const bforceLeft = () => Math.max(0, BFORCE_DAY - (daily().bforce || 0));
 const bcLessonOpen = () => !!S.games.length && !S.deck['l-bcheck'];
+// The newest imported game since he started (or today's), whatever its result, when it is not reviewed yet: the next rated game waits
+// for its review (learning review 2026-12-17, finding 10). Only an imported game can be marked reviewed, and only once it is analysed,
+// so the gate is always one he can clear. A game under 10 moves, or one abandoned or aborted, counts as reviewed by itself.
+function lastGameUnreviewed() {
+  const g = (S.meta.startedAt ? newSinceStart() : todayGames()).find(x => S.imported.has(x.id) && !x.pending && S.cls[x.id]);
+  return g && !PL.reviewsItself(g) && !(S.reviews[g.id] && S.reviews[g.id].done) ? g : null;
+}
+// one real rook ending a day in the Endgames block (learning review, finding 11): while one is left that he has not passed
+const rookToday = () => (daily().rookend || (ROOKEND && ROOKEND.every((_, i) => (S.meta.rookDone || []).includes(i))) ? 0 : 1);
+// the placement test (docs/specs/2026-12-19-today-plan.md D3 (8)): once, while 5 or more lessons of puzzles are untouched
+const placeNow = () => (S.meta.placeDone || !S.games.length ? [] : PL.placeLessons(LESSONS, lessonItem));
+const newLessonsN = () => LESSONS.filter(L => !lessonItem(L) && !L.calc).length;
+let hrsOutside = false;
+const prepLine = (n, d) => (d == null ? `Prep: ${n} new today` : `Prep: ${n} new today (game in ${d} days)`);
 function vToday() {
   if (!configured()) return vWelcome(); // a stranger, until the first run is built
   if (needsPicker(PREF)) showLookPicker(); else rankCheck();
   skillWeekCheck();
-  caroCheckGames(); surScanOnce();
+  caroCheckGames(); surScanOnce(); if (!ROOKEND) loadRookEnd().catch(() => {});
   const dl = daily(), P = puzState();
-  const tg = todayGames(), lossRun = lossRunToday(), unrev = lastLossUnreviewed();
+  const tg = todayGames(), lossRun = lossRunToday(), unrev = lastGameUnreviewed(), unrevLoss = !!unrev && S.cls[unrev.id] && S.cls[unrev.id].score === 0;
   const v = topVillain();
   const dueP = dueItems('pos').length + (hasPositionCandidate() ? Math.max(0, 5 - dl.newPos) : 0);
   const boss = todaysBoss();
@@ -1133,37 +1156,65 @@ function vToday() {
   // ---- the queues: what is waiting, block by block
   const TS = planTrees(), dues = TS.map(T => treeDue(T).length), oD = dues.reduce((a, d) => a + d, 0);
   const flagged = new Set(S.meta.learnFirst || []);
-  // a prep that is on comes first (his game is soon), then the trees with a line his games asked for
-  const learnable = TS.filter(t => treeNext(t)).sort((a, b) => (b.prep ? 1 : 0) - (a.prep ? 1 : 0) || (b.P.some(P => flagged.has(P.id) && !pieceItem(P)) ? 1 : 0) - (a.P.some(P => flagged.has(P.id) && !pieceItem(P)) ? 1 : 0));
-  const newC = dl.newMoves || 0, newLeft = newMovesLeft();
-  const newT = learnable.length ? learnable[Math.floor(newC / 8) % learnable.length] : null;
+  // the prep tree first (D4): while it has a line to learn its new moves open Openings, ahead of the due cards, and the other trees' new
+  // moves wait. A dated prep paces them to the game; the day before the game (and the day) is for its due cards and one spar.
+  // Only a dated prep with its game still ahead holds the other trees' new moves back; an undated one (or one whose game is past) takes its
+  // 10 first and the other trees share the rest of the day's limit (treeBudget).
+  const prepT = TS.find(T => T.prep && treeNext(T)) || null, prepB = prepT ? treeBudget(prepT) : null;
+  const prepRec = TS.filter(T => T.prep).map(prepFor).find(Boolean) || null, prepDays = prepRec ? prepDaysLeft(prepRec) : null;
+  const prepReview = !!prepRec && prepDays <= 1;
+  // then the trees with a line his games asked for
+  const learnable = TS.filter(t => !t.prep && treeNext(t)).sort((a, b) => (b.P.some(P => flagged.has(P.id) && !pieceItem(P)) ? 1 : 0) - (a.P.some(P => flagged.has(P.id) && !pieceItem(P)) ? 1 : 0));
+  const newC = dl.newMoves || 0;
+  const newT = prepRec || !learnable.length ? null : learnable[Math.floor(newC / 8) % learnable.length];
   const sd = surDue().length;
   // opening sparring (docs/specs/2026-12-18-sparring.md D9): a session of 3 lines when no sparring must-do is open
   const sparSc = must.some(x => x.task.spar && focusDone(x) < x.task.target) ? null : sparPlanScope();
   const unrevGames = S.games.filter(g => !(unrev && g.id === unrev.id) && S.imported.has(g.id) && Date.now() - g.end * 1000 < 7 * DAY && !(S.reviews[g.id] && S.reviews[g.id].done))
     .sort((a, b) => (S.cls[a.id].score === 0 ? 0 : 1) - (S.cls[b.id].score === 0 ? 0 : 1));
   const pd = dueItems('puz').length, punD = punDueCount(), punN = punNewCount(), thrQ = thrDay();
-  const lsD = lessonDue(), lsPick = lsD[0] || lessonNext(), egD = egDue(), egPick = egD[0] || egNext();
+  // lessons: the placement test, the due ones, then at most 2 new ones a day
+  const place = placeNow(), lsD = lessonDue(), lsNewN = Math.min(PL.newLessonsLeft(dl.lessonNew), newLessonsN()), lsNext = lsNewN ? lessonNext() : null;
+  const egD = egDue(), egPick = egD[0] || egNext(), trdD = dueItems('trd').length;
   const queues = {
-    openings: [...(hasRep() ? [{ id: 'cards', kind: 'card', n: oD, act: 'cards' }] : []), { id: 'sur', kind: 'card', n: sd, urgent: true, href: '#surprise' }, ...(sparSc ? [{ id: 'spar', kind: 'spar', n: 3, act: 'spar' }] : []), ...(hasRep() ? [{ id: 'new', kind: 'newmove', n: newT ? newLeft : 0, href: newT ? '#' + newT.route : '' }] : [])],
     // drill A comes first in the block every day (its due items, its lesson once, its 10 new items), then drill B, then the due calculation puzzles
     calc: [{ id: 'bc', kind: 'bc', n: bcDueCount(), act: 'bc' }, { id: 'bclesson', kind: 'calc', n: bcLessonOpen() ? 1 : 0, href: '#lesson-bcheck' }, { id: 'bcnew', kind: 'bc', n: bcNewCount(), act: 'bcnew' }, { id: 'thrlesson', kind: 'calc', n: thrLessonOpen() ? 1 : 0, href: '#lesson-histhreats' }, { id: 'thr', kind: 'thr', n: thrQ.due, act: 'thr' }, { id: 'thrnew', kind: 'thr', n: thrQ.new, act: 'thrnew' }, { id: 'bforce', kind: 'bforce', n: bforceLeft(), act: 'bforce' }, { id: 'calc', kind: 'calc', n: dueItems('calc').length, act: 'calc' }, { id: 'swaplesson', kind: 'calc', n: swapLessonOpen() ? 1 : 0, href: '#lesson-swap' }, { id: 'swap', kind: 'swap', n: swapDueCount(), act: 'swap' }, { id: 'swapnew', kind: 'swap', n: swapNewCount(), act: 'swapnew' }, { id: 'calcnew', kind: 'calc', open: true, act: 'calc' }],
     tactics: [{ id: 'missed', kind: 'missed', n: pd, act: 'rev' }, { id: 'weak', kind: 'puzzle', n: v && !must.some(m => m.key === v.k) ? Math.max(0, 20 - pz) : 0, act: 'vil' }, { id: 'rating', kind: 'puzzle', open: true, act: 'puz' }],
-    games: [{ id: 'loss', kind: 'review', n: unrev ? 1 : 0, urgent: true, first: true, href: unrev ? `#game-${unrev.rid}` : '' }, { id: 'convlesson', kind: 'convlesson', n: convLessonOpen() ? 1 : 0, href: '#lesson-finish' }, { id: 'pun', kind: 'pun', n: punD, act: 'pun' }, { id: 'punnew', kind: 'pun', n: punN, act: 'punnew' }, { id: 'games', kind: 'review', n: unrevGames.length, href: unrevGames[0] ? `#game-${unrevGames[0].rid}` : '' },
+    // the review of the last game opens the block, whatever its result (the next rated game waits for it)
+    games: [{ id: 'last', kind: 'review', n: unrev ? 1 : 0, urgent: true, first: true, href: unrev ? `#game-${unrev.rid}` : '' }, { id: 'convlesson', kind: 'convlesson', n: convLessonOpen() ? 1 : 0, href: '#lesson-finish' }, { id: 'pun', kind: 'pun', n: punD, act: 'pun' }, { id: 'punnew', kind: 'pun', n: punN, act: 'punnew' }, { id: 'games', kind: 'review', n: unrevGames.length, href: unrevGames[0] ? `#game-${unrevGames[0].rid}` : '' },
       { id: 'pos', kind: 'position', n: S.games.length ? dueP : 0, href: '#deck' }],
-    lesson: lsPick ? [{ id: 'lesson', kind: 'lesson', n: lsD.length || 1, href: `#lesson-${lsPick.id}` }] : [],
-    endgames: egPick ? [{ id: 'eg', kind: 'endgame', n: egD.length || 1, href: `#eg-${egPick.id}` }] : [],
+    // the due "Trade or keep?" questions, one real rook ending, then the due endgames or the next one (learning review, finding 11: the
+    // quick practice first, so a day with two endgame lessons due still plays them)
+    endgames: [{ id: 'trd', kind: 'trd', n: trdD, href: '#trades' }, { id: 'rookend', kind: 'rookend', n: rookToday(), act: 'rookend' }, ...(egPick ? [{ id: 'eg', kind: 'endgame', n: egD.length || 1, href: `#eg-${egPick.id}` }] : [])],
+    lesson: [...(place.length >= PL.PLACE_N ? [{ id: 'place', kind: 'place', n: place.length * PL.PLACE_PER, act: 'place' }] : []),
+      ...(lsD.length ? [{ id: 'lesson', kind: PL.lessonKind(lsD[0]), n: lsD.length, href: `#lesson-${lsD[0].id}` }] : []),
+      ...(lsNext ? [{ id: 'lessonnew', kind: PL.lessonKind(lsNext), n: lsNewN, href: `#lesson-${lsNext.id}` }] : [])],
+    openings: [...(prepT && !prepReview ? [{ id: 'prepnew', kind: 'newmove', n: prepB.left, act: 'learn', tree: prepT.key }] : []),
+      ...(prepReview && !dl.prepSpar ? [{ id: 'prepspar', kind: 'prepspar', n: 1, act: 'pspar' }] : []),
+      ...(hasRep() ? [{ id: 'cards', kind: 'card', n: oD, act: 'cards' }] : []), { id: 'sur', kind: 'card', n: sd, urgent: true, href: '#surprise' }, ...(sparSc ? [{ id: 'spar', kind: 'spar', n: 3, act: 'spar' }] : []),
+      ...(hasRep() ? [{ id: 'new', kind: 'newmove', n: newT ? treeBudget(newT).left : 0, act: 'learn', tree: newT ? newT.key : '' }] : [])],
     play: [{ id: 'coach', kind: 'coach', open: true, act: 'play' }],
   };
   const mustAll = must.map(x => { const [block, kind, mult] = MUST_AT[x.task.spar ? 'opspar' : x.key.startsWith('op:') ? 'op' : x.key] || ['tactics', 'puzzle', 1], todo = Math.max(0, x.task.target - focusDone(x)); return { x, id: 'must:' + x.key, block, kind, mult, n: todo * mult, todo, act: 'fz:' + x.key, label: x.task.label }; });
   const mustOpen = mustAll.filter(m => m.todo > 0);
-  const PLAN = PL.plan({ hours, queues, pace, mustDos: mustOpen, done: dl.blockSecs || {}, skill: skillPlanEntry(must) }); // skill: the skill of the week's entry (docs/specs/2026-12-18-skills.md), or null
+  // a dated prep may need more than Openings' 30 minutes: the block grows to its new moves plus 10 minutes for the due cards (within the day)
+  const prepNeed = prepT && prepB.prep && !prepReview ? prepB.left * PL.paceOf(pace, 'newmove') / 60 : 0;
+  // skill: the skill of the week's entry (docs/specs/2026-12-18-skills.md), or null: first in its block, never a must-do
+  const PLAN = PL.plan({ hours, queues, pace, mustDos: mustOpen, done: dl.blockSecs || {}, maxes: prepNeed ? { openings: Math.max(30, Math.ceil(prepNeed) + 10) } : {}, skill: skillPlanEntry(must) });
   if (window.__ct) window.__ct.lastPlan = PLAN;   // dev only: the e2e reads it
+  const entryOf = id => { for (const b of PLAN.blocks) { const e = b.entries.find(x => x.id === id); if (e) return e; } return null; };
   // Rated games wait only for the must-dos Today offers (a must-do that did not fit shows as "tomorrow")
   const hiddenMust = PLAN.blocks.filter(b => b.minutes === 0).reduce((a, b) => a + b.entries.filter(e => e.must).length, 0);
   const mustLeft = PLAN.blocks.reduce((a, b) => a + b.entries.filter(e => e.must && e.planned > 0).length, 0);
-  // the review of the last loss is planned and not done: the next rated game waits for it too
-  const lossLeft = PLAN.blocks.some(b => b.entries.some(e => e.id === 'loss' && e.planned > 0));
+  // the prep's new moves that do not fit in the day (D4): one line
+  const prepE = entryOf('prepnew'), prepFull = prepE && prepE.n > prepE.planned ? `Prep needs ~${PL.roundMin(prepE.n * PL.paceOf(pace, 'newmove') / 60)} min; your day is full` : '';
+  // what the prep's line says: today's count; the moves that will not fit before the game (learn the main lines first: its lines come in
+  // the tree's own order, main lines first); a count above his usual daily limit, said so
+  const prepNote = prepReview ? (prepDays === 0 ? 'Prep: review day (game today)' : 'Prep: review day (game tomorrow)')
+    : !prepT || !prepE || !prepE.planned ? ''
+    : prepB.prep && prepB.wontFit > 0 ? `Prep: ${prepE.planned} new today; ${prepB.wontFit} won't fit before the game. Learn the main lines first.`
+    : prepB.prep && prepE.planned > prepB.usual ? `Prep: ${prepE.planned} new today (game in ${prepDays} days, above your usual ${prepB.usual})`
+    : prepLine(prepE.planned, prepRec ? prepDays : null);
   // ---- the rows
   const chip = (t, cls = '') => `<span${cls ? ` class="${cls}"` : ''}>${t}</span>`;
   const blockRows = PLAN.blocks.filter(b => b.minutes > 0).map(b => {
@@ -1172,38 +1223,42 @@ function vToday() {
     const n = id => { const e = b.entries.find(x => x.id === id); return e && e.planned > 0 ? e.planned : 0; };   // the planned count: the queue is longer than today's time (the rest is in +N tomorrow)
     const opn = id => { const e = b.entries.find(x => x.id === id); return !!e && e.open && e.minutes >= 5; };
     const sub = [];
-    if (b.id === 'games' && n('loss')) sub.push(chip(`Review your last loss <span data-notr>· ${esc(unrev.opp)}</span>`, 'urg'));
+    if (b.id === 'games' && n('last')) sub.push(chip(`${unrevLoss ? 'Review your last loss' : 'Review your last game'} <span data-notr>· ${esc(unrev.opp)}</span>`, 'urg'));
     for (const e of b.entries) if (e.must && e.planned > 0) sub.push(chip(esc(e.label) + skillSpotTag(e.id), 'mustc'));
-    if (b.id === 'openings') { if (n('cards')) sub.push(chip(`Move cards: ${n('cards')}`)); if (n('sur')) sub.push(chip(`Surprises: ${n('sur')}`)); if (n('spar')) sub.push(chip(`${esc(SPT.planChip)} <span>${esc(sparSc.name)}</span> ${esc(SPT.planLines(3))}`)); if (n('new')) sub.push(chip(`New moves: ${n('new')}`)); }
+    if (b.id === 'openings') { if (n('prepnew')) sub.push(chip(esc(prepNote), 'urg')); if (n('prepspar')) sub.push(chip(`Spar against <span data-notr>${esc(prepRec.name)}</span>`, 'urg')); if (n('cards')) sub.push(chip(`Move cards: ${n('cards')}`)); if (n('sur')) sub.push(chip(`Surprises: ${n('sur')}`)); if (n('spar')) sub.push(chip(`${esc(SPT.planChip)} <span>${esc(sparSc.name)}</span> ${esc(SPT.planLines(3))}`)); if (n('new')) sub.push(chip(`New moves: ${n('new')}`)); }
     if (b.id === 'calc') { if (n('calc')) sub.push(chip(`Calculation due: ${n('calc')}`)); if (n('bc')) sub.push(chip(`Is it safe?: ${n('bc')}`)); if (n('bclesson')) sub.push(chip(T.lessonRow)); if (n('bcnew')) sub.push(chip(T.newRow(n('bcnew')))); if (n('thrlesson')) sub.push(chip(TT.lessonRow)); if (n('thr')) sub.push(chip(TT.dueRow(n('thr')))); if (n('thrnew')) sub.push(chip(TT.newRow(n('thrnew')))); if (n('bforce')) sub.push(chip(T.bRow(n('bforce')))); if (n('swaplesson')) sub.push(chip(ST.lessonRow)); if (n('swap')) sub.push(chip(ST.dueRow(n('swap')))); if (n('swapnew')) sub.push(chip(ST.newRow(n('swapnew')))); if (opn('calcnew')) sub.push(chip('Long puzzles')); }
     if (b.id === 'tactics') { if (n('missed')) sub.push(chip(`Missed puzzles: ${n('missed')}`)); else if (!pd && (dl.missedRev || 0) > 0) sub.push(chip('Missed puzzles: done')); if (n('weak')) sub.push(chip(`Weak-spot puzzles: ${n('weak')}`)); if (opn('rating')) sub.push(chip('Puzzles at your level')); }
     if (b.id === 'games') { if (n('convlesson')) sub.push(chip(CT.lessonRow)); if (n('pun')) sub.push(chip(CT.drillDdue(n('pun')))); if (n('punnew')) sub.push(chip(CT.drillDnew(n('punnew')))); if (n('games')) sub.push(chip(`Games to review: ${n('games')}`)); if (n('pos')) sub.push(chip(`Missed positions: ${n('pos')}`)); }
-    if (b.id === 'lesson') sub.push(lsD.length ? chip(`Lessons due: ${Math.max(1, n('lesson'))}`) : chip(`New lesson: <span>${esc(lsPick.name)}</span>`));
-    if (b.id === 'endgames') sub.push(egD.length ? chip(`Endgames due: ${Math.max(1, n('eg'))}`) : chip(`New endgame: <span>${esc(egPick.name)}</span>`));
+    if (b.id === 'lesson') { if (n('place')) sub.push(chip(`Placement test: ${n('place')} puzzles`)); if (n('lesson')) sub.push(chip(`Lessons due: ${n('lesson')}`)); if (n('lessonnew')) sub.push(n('lessonnew') > 1 ? chip(`New lessons: ${n('lessonnew')}`) : chip(`New lesson: <span>${esc(lsNext.name)}</span>`)); }
+    if (b.id === 'endgames') { if (n('eg')) sub.push(egD.length ? chip(`Endgames due: ${n('eg')}`) : chip(`New endgame: <span>${esc(egPick.name)}</span>`)); if (n('trd')) sub.push(chip(`Trade or keep?: ${n('trd')}`)); if (n('rookend')) sub.push(chip('A real rook ending')); }
     if (b.id === 'play' && opn('coach')) sub.push(chip('A game against the coach, exam mode'));
     if (n('skill')) sub.unshift(chip(skillChipHtml(), 'skc')); // the skill of the week, first in its block (not a must-do)
-    const rawLeft = b.entries.reduce((a, e) => a + (e.open ? 0 : e.n), 0);
     const actionable = b.entries.some(e => e.open || e.planned > 0);
     const done = !actionable || secs >= b.minutes * 60, more = b.entries.some(e => e.open || e.n > 0);
-    const prog = [];
-    if (secs >= 30 || items) prog.push(chip(`Done: ${items} of ${items + rawLeft}`));
+    const leftN = PL.blockLeft(b), prog = [];
+    // "Done: X of Y": Y is what is done today plus what the plan still holds (UX review, finding 5: the counts agree)
+    if (secs >= 30 || items) prog.push(chip(`Done: ${items} of ${items + leftN}`));
     if (secs >= 30) prog.push(chip(`${Math.max(1, Math.round(secs / 60))} min done`));
     const over = b.entries.reduce((a, e) => a + (e.planned > 0 ? e.over : 0), 0);   // only what has a chip on the row: a row with no time today is not counted
     if (over) prog.push(chip(`+${over} tomorrow`, 'over'));
     const hasMust = b.entries.some(e => e.must && e.planned > 0);
-    return { blk: b.id, short: I.t, g: I.g, must: hasMust, urgent: b.entries.some(e => e.urgent && e.n > 0), sub, prog, minutes: b.minutes, secs, done, more, wait: false,
-      why: hasMust ? 'A weak spot from your recent games comes first.' : b.id === 'games' && unrev ? 'Review your last loss first, while you remember it.' : n('skill') ? KT.weekWhy : I.why };
+    const note = b.id === 'openings' ? [prepNote, prepFull].filter(Boolean) : [];
+    return { blk: b.id, short: I.t, g: I.g, must: hasMust, urgent: b.entries.some(e => e.urgent && e.n > 0), sub, prog, note, tasks: PL.blockTasks(b), left: leftN, started: secs >= 30 || items > 0, minutes: b.minutes, secs, done, more, wait: false,
+      why: hasMust ? 'A weak spot from your recent games comes first.' : b.id === 'games' && unrev ? (unrevLoss ? 'Review your last loss first, while you remember it.' : 'Review your last game first, while you remember it.') : n('skill') ? KT.weekWhy : I.why };
   });
   const extra = [];
   if (boss) extra.push({ href: '#boss', short: 'Boss of the day', g: 'mine', sHtml: `You once had this won against <span data-notr>${esc(boss.g.opp)}.</span> <span>Win it now.</span>`, s: 'You once had this won against someone. Win it now.', tagMin: 10, done: !!dl.bossDone });
   // after a loss: an hour's break before the next rated game (your games right after a loss go badly)
-  // the game rules (3 rapid games a day, stop after 2 losses, an hour's break after a loss) are a choice per profile
+  // the game rules (review your last game before the next, stop after 2 losses, an hour's break after a loss) are a choice per profile
   const RULES = gameRules();
   const lg = S.games[0], breakUntil = RULES && lg && S.cls[lg.id] && S.cls[lg.id].score === 0 && Date.now() - lg.end * 1000 < 3600e3 ? lg.end * 1000 + 3600e3 : 0;
   const hhmm = t => new Date(t).toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit', hour12: false });
-  if (!RULES || (!(lossRun >= 2) && tg.length < 3)) extra.push({ href: '#warmup', short: 'Warm-up before a game', g: 'mine', s: `${3} of your recent mistakes, then your game checklist.`, tagMin: 3, done: (dl.warm || 0) > tg.length });
+  const gate = PL.ratedGate({ rules: RULES, lossRun, breakUntil, mustLeft, lastUnreviewed: !!unrev });
+  if (!RULES || !(lossRun >= 2)) extra.push({ href: '#warmup', short: 'Warm-up before a game', g: 'mine', s: `${3} of your recent mistakes, then your game checklist.`, tagMin: 3, done: (dl.warm || 0) > tg.length });
   if (!RULES) extra.push({ href: '#import', short: 'Rated games', g: 'play', s: 'Play on Chess.com, then import them here.', count: tg.length ? `${tg.length} today` : '', gameMin: 20, done: false });
-  else extra.push({ href: '#import', short: breakUntil ? `Rated games: after ${hhmm(breakUntil)}` : mustLeft ? 'Rated games: after your must-dos' : lossLeft ? 'Rated games: after your last-loss review' : 'Rated games', g: 'play', s: lossRun >= 2 ? 'Two losses in a row: done for today.' : breakUntil ? `After your break, from ${hhmm(breakUntil)}. Train meanwhile.` : mustLeft ? `First your ${mustLeft} must-do${mustLeft > 1 ? 's' : ''}.` : lossLeft ? 'First review your last loss, while you remember it.' : (isBlitz() ? 'Rapid or blitz on Chess.com (3 min or more), then import it.' : 'Rapid on Chess.com (10 min or more), then import it.'), count: `${tg.length}/3`, gameMin: 20, done: tg.length >= 3 || lossRun >= 2, wait: !!breakUntil || mustLeft > 0 || lossLeft });
+  else extra.push({ href: gate.why === 'review' ? `#game-${unrev.rid}` : '#import', g: 'play', gameMin: 20, done: gate.done, wait: gate.wait, count: tg.length ? `${tg.length} today` : '',
+    short: gate.why === 'break' ? `Rated games: after ${hhmm(breakUntil)}` : gate.why === 'must' ? 'Rated games: after your must-dos' : gate.why === 'review' ? (unrevLoss ? 'Rated games: after your last-loss review' : 'Rated games: after your last-game review') : 'Rated games',
+    s: gate.why === 'stop' ? 'Two losses in a row: done for today.' : gate.why === 'break' ? `After your break, from ${hhmm(breakUntil)}. Train meanwhile.` : gate.why === 'must' ? `First your ${mustLeft} must-do${mustLeft > 1 ? 's' : ''}.` : gate.why === 'review' ? (unrevLoss ? 'First review your last loss, while you remember it.' : 'First review your last game, while you remember it.') : (isBlitz() ? 'Rapid or blitz on Chess.com (3 min or more), then import it.' : 'Rapid on Chess.com (10 min or more), then import it.') });
   // must-dos finished today: a line in the Done box, with the minutes they asked for
   const mustDone = mustAll.filter(m => m.todo === 0).map(m => ({ short: m.label, g: 'mine', must: true, sub: [], prog: [], tagMin: m.x.task.target * m.mult * PL.paceOf(pace, m.kind) / 60, done: true, noact: true, mustDone: true }));
   const steps = [...blockRows, ...extra];
@@ -1213,19 +1268,33 @@ function vToday() {
   const minTxt = m => `about ${PL.roundMin(m)} min`;
   const GI = { mine: 'history', tactics: 'target', calc: 'eye', endgames: 'flag', lessons: 'book', play: 'board', openings: 'tree' };
   const check = x => `<span class="check">${x.done ? '<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12l5 5 9-10"/></svg>' : ''}</span>`;
-  const wrap = (x, inner, cls) => x.noact ? `<div class="item nochev ${cls}" data-area="${x.g}">${inner}</div>` : x.href ? `<a class="item ${cls}" data-area="${x.g}" href="${x.href}">${inner}</a>` : `<button type="button" class="item ${cls}" data-area="${x.g}" data-blk="${x.blk}">${inner}</button>`;
+  const wrap = (x, inner, cls) => x.noact ? `<div class="item nochev ${cls}" data-area="${x.g}">${inner}</div>` : `<a class="item ${cls}" data-area="${x.g}" href="${x.href}">${inner}</a>`;
+  // the button of a block: Start, "Continue · 41 left" once it is under way (UX review, finding 17), or Keep going past its time
+  const goLabel = x => (x.done && x.more ? 'Keep going' : x.started && x.left > 0 ? `Continue · ${x.left} left` : 'Start');
+  const tasksTxt = x => `${x.tasks} task${x.tasks === 1 ? '' : 's'} · ${PL.roundMin(x.minutes)} min`;
+  // a block is one line ("3 tasks · 45 min") in its own container; a tap opens its tasks, its progress and its Start (D1)
+  const blockHtml = x => {
+    const open = S.todayOpen === x.blk, cls = `${x.done ? 'done' : ''} ${x.must ? 'must' : ''}`;
+    const tag = x.done && x.more ? 'Keep going' : tasksTxt(x);
+    return `<section class="pblock ${cls} ${x === next ? 'now' : ''}" data-block="${x.blk}" data-area="${x.g}"><button type="button" class="item pbh ${cls}" data-area="${x.g}" data-blk="${x.blk}" aria-expanded="${open}" aria-controls="pbb-${x.blk}">${check(x)}<span class="pb"><span class="pt"><b>${esc(x.short)}</b>${x.must && !x.done ? '<span class="musttag">Must</span>' : ''}</span>${x.note.length ? `<span class="pnote">${x.note.map(t => `<span>${esc(t)}</span>`).join('')}</span>` : ''}</span><span class="tag">${tag}</span></button>
+      <div class="pbb" id="pbb-${x.blk}"${open ? '' : ' hidden'}>${x.sub.length ? `<span class="sub">${x.sub.join('')}</span>` : ''}${x.prog.length ? `<span class="prog">${x.prog.join('')}</span>` : ''}<button type="button" class="pgo" data-go="${x.blk}">${goLabel(x)}</button></div></section>`;
+  };
   const rowHtml = x => {
+    if (x.blk) return blockHtml(x);
     const cls = `${x.done ? 'done' : ''} ${x === next ? 'now' : ''} ${x.must ? 'must' : ''} ${x.wait ? 'wait' : ''}`;
-    const tag = x.blk ? (x.done && x.more ? 'Keep going' : minTxt(x.minutes)) : x.gameMin ? minTxt(x.gameMin) : minTxt(x.tagMin);
-    const sub = x.blk || x.mustDone ? x.sub.join('') : chip(x.sHtml || esc(x.s)) + (x.count ? chip(esc(x.count)) : '');
-    const body = `<span class="pb"><span class="pt"><b>${esc(x.short)}</b>${x.must && !x.done ? '<span class="musttag">Must</span>' : ''}</span>${sub ? `<span class="sub">${sub}</span>` : ''}${x.prog && x.prog.length ? `<span class="prog">${x.prog.join('')}</span>` : ''}</span><span class="tag">${tag}</span>`;
+    const tag = x.gameMin ? minTxt(x.gameMin) : minTxt(x.tagMin);
+    const sub = x.mustDone ? '' : chip(x.sHtml || esc(x.s)) + (x.count ? chip(esc(x.count)) : '');
+    const body = `<span class="pb"><span class="pt"><b>${esc(x.short)}</b>${x.must && !x.done ? '<span class="musttag">Must</span>' : ''}</span>${sub ? `<span class="sub">${sub}</span>` : ''}</span><span class="tag">${tag}</span>`;
     return wrap(x, check(x) + body, cls);
   };
   const open = steps.filter(x => !x.done), shut = steps.filter(x => x.done);
-  const BRK = '<div class="brk">Break: 5 minutes. Stand up, drink water.</div>';
-  const planHtml = open.map((x, i) => (i && x.blk && open[i - 1].blk ? BRK : '') + rowHtml(x)).join('');
-  const hoursHtml = `<div class="chips hrs" id="hrs" role="group" aria-label="Training today">${PL.HOURS.map(h => `<button type="button" data-v="${h}" class="${h === hours ? 'on' : ''}">${h === 0.5 ? '30 min' : h === 1 ? '1 hour' : h + ' hours'}</button>`).join('')}</div>`;
-  view.innerHTML = `${pageHead('Today', levelChip())}${syncPill()}${fpTodayHtml()}
+  // the break, once: after a block ends (the last block worked on today is done) and before the next one is started
+  const lastB = dl.lastBlk && blockRows.find(r => r.blk === dl.lastBlk);
+  const brk = !!(next && next.blk && lastB && lastB.done && lastB !== next && next.secs < 30);
+  const hrsLabel = h => (h === 0.5 ? '30 min' : getLang() === 'he' ? `${h} ש׳` : `${h} h`);   // ("5 h" has one Latin letter: the dictionary would leave it)
+  const hoursHtml = `<div class="hrswrap"><button type="button" class="hrsbtn" id="hrsbtn" aria-haspopup="true" aria-expanded="false" aria-controls="hrs" aria-label="Training today"><span>${hrsLabel(hours)}</span><span class="caret" aria-hidden="true">▾</span></button>
+    <div class="chips hrs hrsmenu" id="hrs" role="group" aria-label="Training today" hidden>${PL.HOURS.map(h => `<button type="button" data-v="${h}" class="${h === hours ? 'on' : ''}" aria-pressed="${h === hours}">${h === 0.5 ? '30 min' : h === 1 ? '1 hour' : h + ' hours'}</button>`).join('')}</div></div>`;
+  view.innerHTML = `${pageHead('Today', `<div class="phr">${hoursHtml}${levelChip()}</div>`)}${syncPill()}${fpTodayHtml()}
   ${RULES && lossRun >= 2 ? '<p class="banner stop">Two losses today. No more rated games: train instead.</p>' : breakUntil ? `<p class="banner stop">Break after your loss: next rated game after ${hhmm(breakUntil)}.</p>` : ''}
   ${S.meta.legacy && !S.meta.movedIn && !S.meta.noMove && !((S.meta.xp || {}).total) && !S.imported.size ? `<section class="hero" style="--c:var(--acc)"><h2>Bring over your progress</h2><p>From the Claude version: there, go to Me and tap Save backup file. Then choose that file here.</p><div id="bkin3"></div><button type="button" class="ghost" id="nomove" style="margin-top:4px">I'm new: start fresh</button></section>` : ''}
   ${!S.meta.introDone && S.games.length ? `<a class="banner intro" href="#intro-1">${ic('spark', 'var(--acc)')}<span>See what your games say · 2 min</span></a>` : ''}
@@ -1234,22 +1303,29 @@ function vToday() {
   ${next ? `<section class="hero next ${next.urgent ? 'urgent' : ''}" data-area="${next.g}" style="--c:${GC[next.g]}">
     <div class="eyebrow"><span>Next</span><span${planMin ? ' data-count="min-done"' : ''}>${planMin ? `${doneMin} of ${planMin} min done` : `${doneN} of ${steps.length} done`}</span></div>
     <div class="progress plan-bar" aria-hidden="true"><i style="width:${planMin ? Math.min(100, Math.round(doneMin / planMin * 100)) : 0}%"></i></div>
+    ${brk ? '<p class="brk" id="brk">Break: 5 minutes. Stand up, drink water.</p>' : ''}
     <div class="nx">${ic(GI[next.g], GC[next.g], 'big')}<div><h2>${esc(next.short)}${next.must ? ' <span class="musttag">Must</span>' : ''}</h2><p>${next.sHtml || esc(next.why || next.s)}</p>${next.blk ? `<p class="soft nxmin">${minTxt(next.minutes)}</p>` : ''}</div></div>
-    ${next.href ? `<a href="${next.href}" tabindex="-1"><button type="button">Start</button></a>` : `<button type="button" data-blk="${next.blk}">Start</button>`}</section>`
+    ${next.href ? `<a href="${next.href}" tabindex="-1"><button type="button">Start</button></a>` : `<button type="button" data-go="${next.blk}">${goLabel(next)}</button>`}</section>`
     : open.length ? `<section class="hero next"><div class="eyebrow"><span>Training done</span></div><h2>Rated games: wait a little</h2><p>${esc(open[0].s)}</p></section>`
     : `<section class="hero next" id="plandone"><div class="eyebrow"><span>All ${steps.length} done</span></div><h2>Today's plan is complete</h2><p>Anything more is a bonus. Pick something in Train.</p></section>`}
   </div><div>
-  <section class="card plancard"><h2>Training today</h2>${hoursHtml}
-  ${open.length ? `<div class="list plan">${planHtml}</div>` : ''}
+  <section class="card plancard"><h2>Training today</h2>
+  ${open.length ? `<div class="list plan">${open.map(rowHtml).join('')}</div>` : ''}
   ${hiddenMust ? `<p class="note lighter">Must-dos left for tomorrow: ${hiddenMust}</p>` : ''}
-  ${PLAN.light ? `<p class="note lighter">Your plan is lighter today: ${PLAN.free} minutes free.</p>` : ''}</section>
+  ${prepFull && !blockRows.some(r => r.blk === 'openings' && !r.done) ? `<p class="note lighter">${esc(prepFull)}</p>` : ''}
+  ${PLAN.light ? `<p class="note lighter">Your plan is lighter today: ${PLAN.free} minutes free.</p>` : ''}
+  ${blockRows.some(r => r.must && !r.done) ? `<p class="note lighter mustnote">${esc(SX.MUST_NOTE)}</p>` : ''}</section>
   ${shut.length + mustDone.length ? `<details class="card donebox"><summary><h2>Done today · ${shut.length + mustDone.length}</h2></summary><div class="list plan">${[...shut, ...mustDone].map(rowHtml).join('')}</div></details>` : ''}
   ${must.length ? `<a class="item wkline" href="#me">${ic('fire', 'var(--acc)')}<span><b>${esc(SX.FOCUS_TITLE)}</b><br><small class="wks">${must.map(x => `<span>${esc(x.title)}</span>`).join('')}</small></span></a>` : ''}
   </div></div>`;
   if ($('#bkin3')) { backupPicker($('#bkin3')); $('#nomove').onclick = () => { S.meta.noMove = true; saveMeta(); vToday(); }; }
   motion.flame($('#plandone'), 'flame:' + localDate()); // the day's plan is done (lit once a day; steady on a redraw)
   prepTodayWire();
-  for (const b of view.querySelectorAll('#hrs button')) b.onclick = () => { S.meta.dayHours = Number(b.dataset.v); saveMeta(); vToday(); };
+  // the hours: one button in the header, a menu of the choices (a tap outside it closes it)
+  if (!hrsOutside) { hrsOutside = true; document.addEventListener('click', ev => { const m = document.getElementById('hrs'); if (m && !m.hidden && !ev.target.closest('.hrswrap')) { m.hidden = true; const b = document.getElementById('hrsbtn'); if (b) b.setAttribute('aria-expanded', 'false'); } }); }
+  { const hb = $('#hrsbtn'), menu = $('#hrs');
+    hb.onclick = () => { const on = menu.hidden; menu.hidden = !on; hb.setAttribute('aria-expanded', String(on)); if (on) (menu.querySelector('button.on') || menu.querySelector('button')).focus(); };
+    for (const b of menu.querySelectorAll('button')) b.onclick = () => { S.meta.dayHours = Number(b.dataset.v); saveMeta(); vToday(); }; }
   const play = () => {
     const sv = coachSaved(); if (sv) return coachGame({ ...sv, resume: sv });
     const pref = S.meta.coachPrefs || {}, color = pref.color === 'w' || pref.color === 'b' ? pref.color : Math.random() < 0.5 ? 'w' : 'b';
@@ -1257,13 +1333,16 @@ function vToday() {
   };
   const bcPlanned = () => { const b = PLAN.blocks.find(x => x.id === 'calc'); return !!b && b.entries.some(x => ['bc', 'bclesson', 'bcnew', 'thrlesson', 'thr', 'thrnew', 'bforce', 'swaplesson', 'swap', 'swapnew'].includes(x.id) && x.planned > 0); };
   const startAct = e => {
+    S.planCap = PL.planCap(e);   // the session takes the count its row shows (D2)
     if (e.href) return go(e.href.slice(1));
     const a = e.act;
     if (a.startsWith('fz:')) { const x = must.find(m => 'fz:' + m.key === a); if (x) x.task.start(); return; }
     if (a === 'skill') return skillStart(e.skill, true);
     if (a === 'cards') return reviewMoves();
+    if (a === 'learn') { const Tr = TREES[e.tree]; if (!Tr) return; if (treeDue(Tr).length) return reviewMoves({ treeKeys: [Tr.key] }); const P0 = treeNext(Tr); return P0 ? startLearn(P0) : go(Tr.route); }   // its due moves first, then its next line
+    if (a === 'pspar') { if (prepRec) { dl.prepSpar = true; saveMeta(); prepSparStart(prepRec); } return; }
     if (a === 'spar') return sparStart(sparScope(sparSc.id) || sparSc, 'spar', { remember: false });
-    if (a === 'vil') return drill({ title: v.name, themes: PZ.VILLAIN_THEMES[v.k], n: left(20, pz), showTheme: false });
+    if (a === 'vil') { const c = planTake('weak'); return drill({ title: v.name, themes: PZ.VILLAIN_THEMES[v.k], n: c ? c.n : left(20, pz), showTheme: false }); }
     if (a === 'rev') return drill({ title: 'Puzzles you missed', review: true, showTheme: false });
     if (a === 'puz') return drill({ title: 'Mixed puzzles', themes: null, n: 10, showTheme: false });
     if (a === 'calc') return calcSession(5, null, e.id === 'calc' && bcPlanned());  // due calc items first (only those, when drill A comes after them)
@@ -1276,15 +1355,24 @@ function vToday() {
     if (a === 'swapnew') return go('swapdrill-new');
     if (a === 'pun') return go('pundrill-due');
     if (a === 'punnew') return go('pundrill-new');
+    if (a === 'place') return placeTest();
+    if (a === 'rookend') return loadRookEnd().then(all => { const done = new Set(S.meta.rookDone || []), i = all.findIndex((_, j) => !done.has(j)); go(i >= 0 ? 'rookend-' + i : 'rookend'); });
     if (a === 'play') return play();
   };
   // a block starts its first entry that still has planned work (or any work, once its time is used: "Keep going"); then its open-ended one
   const startBlock = (id, keep = false) => {
     const b = PLAN.blocks.find(x => x.id === id); if (!b) return;
     const e = b.entries.find(x => !x.open && (keep ? x.n : x.planned) > 0 && (x.href || x.act)) || b.entries.find(x => x.open && x.act);
-    if (e) startAct(e);
+    if (e) startAct(keep ? { ...e, planned: 0 } : e);
   };
-  for (const b of view.querySelectorAll('[data-blk]')) b.onclick = () => { S.fromPlan = true; startBlock(b.dataset.blk, !!blockRows.find(r => r.blk === b.dataset.blk && r.done)); };
+  // a block's line opens and closes its tasks (one block open at a time)
+  for (const h of view.querySelectorAll('.pbh')) h.onclick = () => {
+    const k = h.dataset.blk, was = h.getAttribute('aria-expanded') === 'true';
+    for (const o of view.querySelectorAll('.pbh[aria-expanded="true"]')) { o.setAttribute('aria-expanded', 'false'); const bd = document.getElementById('pbb-' + o.dataset.blk); if (bd) bd.hidden = true; }
+    if (!was) { h.setAttribute('aria-expanded', 'true'); const bd = document.getElementById('pbb-' + k); if (bd) bd.hidden = false; }
+    S.todayOpen = was ? null : k;
+  };
+  for (const b of view.querySelectorAll('[data-go]')) b.onclick = () => { S.fromPlan = true; startBlock(b.dataset.go, !!blockRows.find(r => r.blk === b.dataset.go && r.done)); };
   // steps started from here: their result screens offer the next step of the plan
   for (const a of view.querySelectorAll('.plan a.item, .hero a')) a.addEventListener('click', () => { S.fromPlan = true; });
   if (S.autoNext) { S.autoNext = false; if (next) { S.fromPlan = true; if (next.blk) startBlock(next.blk); else if (next.href) go(next.href.slice(1)); } }
@@ -1347,7 +1435,7 @@ function vIntro(step = '1') {
     const t = bestTrophies(1)[0];
     view.innerHTML = `<section class="card"><h2>Your first trophy</h2>
       ${t ? `<p>Your best find so far: <b>${esc(t.san)}</b> against ${esc(t.g.opp)}. It was the only good move, ${t.gap} points of winning chances better than anything else.</p><div class="board" id="tboard" style="max-width:320px"></div>` : ''}
-      <p>From now on: play up to 3 rapid games a day, import them here, and review each loss before your next game.</p>
+      <p>From now on: play rapid games, import them here, and review each game before your next one.</p>
       <div class="row"><button type="button" id="done">Start training</button></div></section>`;
     if (t) { board = new Board($('#tboard'), { fen: t.fen, orientation: t.g.color }); board.arrow(t.g.uci[t.ply]); }
     $('#done').onclick = () => { S.meta.introDone = true; S.meta.startedAt = Date.now(); saveMeta(); go('today'); };
@@ -1630,9 +1718,12 @@ function vGame(rid, plyArg) {
     if (cb) mv.scrollTo({ left: cb.offsetLeft - mv.clientWidth / 2 + cb.offsetWidth / 2, top: cb.offsetTop - mv.clientHeight / 2 + cb.offsetHeight / 2, behavior: 'smooth' }); else mv.scrollTo({ left: 0, top: 0 });
   }
   const keyPlies = () => filt ? filt.plies : keyMoments(g, LB).map(e => e.ply);
+  // the next key moment after this move; past the last one, the first of his mistakes not seen yet (a review started in the middle, from
+  // the key moments list, can always be finished with Next: the Today plan's rated games wait for it, docs/specs/2026-12-19-today-plan.md)
+  const nextKey = () => { const k = keyPlies().find(p => p + 1 > cur); if (k != null) return k; const seen = new Set(rev.seen || []); return track && !rev.done ? mistakePlies(g, LB).find(p => !seen.has(p) && p + 1 !== cur) : undefined; };
   function renderBar() {
     const L = cur > 0 ? LB[cur - 1] : null, busy = !!retry || lineOn, fx = !!(retry && retry.fix), tried = fx && (retry.state === 'right' || retry.state === 'wrong');
-    const nx = keyPlies().find(p => p + 1 > cur);
+    const nx = nextKey();
     const bn = $('#rv-next'); if (bn) { bn.hidden = nx == null || fx; bn.disabled = !!retry; bn.textContent = RT.nextKey; }
     const sk = $('#rv-skip'); if (sk) sk.hidden = !fx || tried;
     const fn = $('#rv-fnext'); if (fn) { fn.hidden = !tried; fn.textContent = fix && fix.k + 1 < fix.list.length ? RT.nextMistake : RT.fixGo; }
@@ -1700,7 +1791,7 @@ function vGame(rid, plyArg) {
       const mv = $('#mv'), y0 = mv.getBoundingClientRect().top;
       showPos(+b.dataset.i).then(() => { if (!mv.isConnected) return; const dy = mv.getBoundingClientRect().top - y0; if (Math.abs(dy) > 1) window.scrollBy(0, dy); });
     };
-    $('#rv-next').onclick = () => { const nx = keyPlies().find(p => p + 1 > cur); if (nx != null) showPos(nx + 1); };
+    $('#rv-next').onclick = () => { const nx = nextKey(); if (nx != null) showPos(nx + 1); };
     $('#rv-filter').onclick = () => { filt = null; renderBar(); };
     $('#rv-sum').onclick = () => renderSummary();
     $('#rv-retry').onclick = startRetry; $('#rv-line').onclick = showLine;
@@ -2469,13 +2560,21 @@ function vGroup(k) {
   for (const b of view.querySelectorAll('[data-act]')) b.onclick = () => trainAct(b.dataset.act);
 }
 // Openings: one card per tree, then the drills that mix them
+// what switching a tree costs (learning review 2026-12-17, finding 3): when it started, its moves known, and the days its new moves take
+// at the daily limit (10 a day for a tree under 30 days old)
+function treeCost(T) {
+  const reg = regOf(T), m = cardsOf(T), total = reg.cards.size; let known = 0; for (const id of reg.cards.keys()) if (m[id]) known++;
+  const st = treeStart(T), cap = PL.treeNewCap({ limit: newLimit(), ageDays: treeAge(T) }), days = cap > 0 ? Math.ceil((total - known) / cap) : 0;
+  const t = !st ? `Not started · ${total} moves · about ${days} days to learn at ${cap} a day` : known < total && days ? `Started ${shortDate(st)} · ${known} of ${total} moves known · about ${days} days left at ${cap} a day` : `Started ${shortDate(st)} · ${known} of ${total} moves known`;
+  return `<small class="tcost">${esc(t)}</small>`;
+}
 function vOpenings() {
   if (!hasRep()) return vNoRep();
   const crest = T => { const id = PICS.crestOf(T); return id ? PICS.img('crest', id, { size: 52, lang: getLang(), cls: 'crest' }) : ''; };
   const card = T => {
     const n = treeLearned(T).length, d = treeDue(T).length, nx = treeNext(T), cr = crest(T);
     return `<a class="tcard${cr ? ' wcrest' : ''}" href="#${T.route}" data-tree="${T.key}">${cr}<div class="tc-top"><b>${esc(T.name)}</b><span class="tag ${d ? 'acc' : ''}">${d ? `${d} move${d > 1 ? 's' : ''} due` : nx ? 'Next: new line' : 'All learned'}</span></div>
-      <small>${esc(T.sub)} · you play ${T.you}</small><div class="meter"><i class="good" style="width:${Math.round(n / T.P.length * 100)}%"></i></div><small>${n} of ${T.P.length} lines learned</small></a>`;
+      <small>${esc(T.sub)} · you play ${T.you}</small><div class="meter"><i class="good" style="width:${Math.round(n / T.P.length * 100)}%"></i></div><small>${n} of ${T.P.length} lines learned</small>${treeCost(T)}</a>`;
   };
   // a prep tree (one game, one opponent): its own card under Prep, with the switch that puts it in the daily plan
   const prepCard = T => {
@@ -2990,7 +3089,7 @@ function vPatterns() {
 async function vDeck() {
   view.innerHTML = `${topbar('Missed positions', { close: 'tr-mine' })}<p class="soft" style="margin-top:12px">Preparing your positions…</p>`;
   await ensureNewPositions();
-  const queue = dueItems('pos'); if (queue.length) paceStart('position', queue.length);
+  const queue = planCut(dueItems('pos'), 'pos'); if (queue.length) paceStart('position', queue.length);
   let i = 0, right = 0;
   paceCount(() => i);
   const kinds = {};
@@ -3115,6 +3214,40 @@ const nowCtx = () => ({ today: localDate(), now: Date.now() });
 const treeDue = T => CD.dueIds(regOf(T), cardsOf(T), nowCtx());
 const allDueN = () => planTrees().reduce((a, T) => a + treeDue(T).length, 0);
 const newLimit = () => S.meta.newMoves || 25;
+/* ---- the new moves each tree gives today (docs/specs/2026-12-19-today-plan.md D3 (3), D4) ---- */
+// a tree's age counts from its first learned card (or the first learned line of the old progress); a tree never started is 0 days old
+function treeStart(T) {
+  let t = Infinity;
+  for (const c of Object.values(cardsOf(T))) if (c && c.learnedAt && c.learnedAt < t) t = c.learnedAt;
+  for (const P of T.P) { const it = pieceItem(P); if (it && it.learnedAt && it.learnedAt < t) t = it.learnedAt; }
+  return t === Infinity ? null : t;
+}
+const treeAge = T => { const t = treeStart(T); return t ? Math.max(0, CD.daysBetween(localDate(t), localDate())) : 0; };
+const treeMovesLeft = T => { const m = cardsOf(T); let n = 0; for (const id of regOf(T).cards.keys()) if (!m[id]) n++; return n; };
+// the dated prep (S.meta.preps, not dismissed, its game today or later) whose lines go through this prep tree: the nearest game
+const prepFor = T => (T && T.prep ? prepsToday().filter(p => (p.parts || []).some(pt => pt.prepTree === T.name)).sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : 0))[0] || null : null);
+// -> { cap, eff, left, daysLeft, prep, wontFit, usual }: cap = the most new moves this tree gives today, left = how many it can still give.
+// eff, the day's limit: his setting, halved or 0 under a pile of due moves, judged by the fewer of the morning's and the current due moves:
+// it may rise as he clears them during the day, never fall (UX review, finding 5; build review 2026-12-19).
+// A dated prep (game still ahead): the moves it had left this morning over the days before the game, at most 40 a day, outside the limit.
+// An undated prep tree (or one whose game is past): its 10 a day first, and the other trees share the rest of the day's limit.
+const dayNewLimit = () => {
+  const dl = daily(), now = allDueN();
+  if (dl.dueAt0 == null) { dl.dueAt0 = now; saveMeta(); }
+  return CD.budget({ limit: newLimit(), dueNow: Math.min(dl.dueAt0, now) }).limit;
+};
+// an undated prep tree's moves still to come today (its 10 come first)
+function prepPending(eff) {
+  const dl = daily(), P = planTrees().find(t => t.prep && !prepFor(t) && treeNext(t)); if (!P) return 0;
+  const by = (dl.newBy || {})[P.key] || 0;
+  return Math.max(0, Math.min(PL.treeNewCap({ limit: eff, ageDays: 0 }) - by, eff - (dl.newMoves || 0)));
+}
+function treeBudget(T) {
+  const dl = daily(), eff = dayNewLimit(), by = (dl.newBy || {})[T.key] || 0, p = prepFor(T), usual = PL.treeNewCap({ limit: eff, ageDays: T.prep ? 0 : treeAge(T) });
+  if (p) { const daysLeft = prepDaysLeft(p), left0 = treeMovesLeft(T) + by, cap = PL.treeNewCap({ daysLeft, left: left0 }); return { cap, eff, usual, left: Math.max(0, cap - by), daysLeft, prep: p, wontFit: PL.prepWontFit({ daysLeft, left: left0 }) }; }
+  const free = Math.max(0, eff - (dl.newMoves || 0) - (T.prep ? 0 : prepPending(eff)));
+  return { cap: usual, eff, usual, left: Math.max(0, Math.min(usual - by, free)), daysLeft: null, prep: null, wontFit: 0 };
+}
 const gradeCard = (T, id, G, dueToday = false) => { const m = cardsOf(T); if (!m[id]) return; m[id] = CD.review(m[id], G, { ...nowCtx(), id, dueToday }); saveCards(T); };
 // Cards for every learned piece of this profile's trees: moves old progress over once, then fills in cards for lines that grew.
 function ensureCards() {
@@ -3129,11 +3262,16 @@ function learnBlock(T) {
   const dueT = treeDue(T).length;
   if (dueT) return `Review first: ${dueT} due in this tree.`;
   if (!planTrees().includes(T)) return ''; // a prep that is switched off is outside the daily budget
-  const dueAll = allDueN(), b = CD.budget({ limit: newLimit(), dueNow: dueAll, newToday: daily().newMoves || 0 });
-  if (b.canStart) return '';
-  return dueAll >= 120 ? `Review first: ${dueAll} moves are due.` : `Daily limit reached: ${b.limit} new moves today. More tomorrow.`;
+  const dueAll = allDueN(), b = treeBudget(T);
+  if (b.left > 0) return '';
+  const dl = daily(), by = (dl.newBy || {})[T.key] || 0;
+  if (b.prep && b.daysLeft <= 1) return 'The day before your game is for review: no new moves.';
+  if (!b.prep && by >= b.cap && b.cap < b.eff) return `A new tree: ${b.cap} new moves a day for its first 30 days. More tomorrow.`;
+  if (!b.prep && !T.prep && (dl.newMoves || 0) < b.eff && prepPending(b.eff) > 0) return "Your prep's new moves come first today.";
+  return dueAll >= 120 ? `Review first: ${dueAll} moves are due.` : `Daily limit reached: ${b.prep ? b.cap : b.eff} new moves today. More tomorrow.`;
 }
-const newMovesLeft = () => CD.budget({ limit: newLimit(), dueNow: allDueN(), newToday: daily().newMoves || 0 }).left;
+// the new moves left today from the trees of the plan (each tree's own cap; the prep tree's first)
+const newMovesLeft = () => { const T = planTrees().find(t => t.prep && treeNext(t)) || planTrees().find(t => treeNext(t)); return T ? treeBudget(T).left : 0; };
 // per piece: its cards, how many are due, and how well you remember it (mean recall)
 function pieceStats(T, P) {
   const reg = regOf(T), m = cardsOf(T), ctx = nowCtx(), ids = CD.pieceCardIds(reg, P).filter(id => m[id]);
@@ -3156,6 +3294,18 @@ function treeReach(T) {
   reachCache[T.key] = { k, m };
   return m;
 }
+// a prep tree learns the lines its opponent is most likely to play first (the prep's predicted lines, by probability): along each line,
+// the line of the tree that brings its first move not learned yet (docs/specs/2026-12-19-today-plan.md D4: "learn the main lines first")
+function prepMainNext(T) {
+  const rec = prepFor(T) || prepsOpen().find(p => !p.dismissed && (p.parts || []).some(pt => pt.prepTree === T.name)); if (!rec) return null;
+  const reg = regOf(T), lines = (rec.parts || []).filter(pt => pt.side === T.side).flatMap(pt => pt.lines || []).sort((a, b) => (b.p || 0) - (a.p || 0));
+  for (const L of lines) for (const mv of PR.lineCards({ [T.key]: reg }, L.san || [], T.side)) for (const c of mv.cards) {
+    const own = reg.cards.get(c.id).pieces.find(x => x.ply >= (x.P.from || 0)); if (!own || pieceItem(own.P)) continue;
+    let P = own.P; for (let n = 0; P && !treeUnlocked(T, P) && n < 8; n++) P = T.P.find(x => x.id === P.requires.find(r => !pieceItem(T.P.find(y => y.id === r))));
+    if (P && !pieceItem(P)) return P;
+  }
+  return null;
+}
 const treeNext = T => {
   for (const id of S.meta.learnFirst || []) {
     let P = T.P.find(x => x.id === id); if (!P || pieceItem(P)) continue;
@@ -3163,10 +3313,12 @@ const treeNext = T => {
     for (let n = 0; P && !treeUnlocked(T, P) && n < 8; n++) P = T.P.find(x => x.id === P.requires.find(r => !pieceItem(T.P.find(y => y.id === r))));
     if (P && !pieceItem(P)) return P;
   }
-  // then the piece your games reach most often, then the tree's own order
+  if (T.prep) { const P = prepMainNext(T); if (P) return P; }
+  // then the piece your games reach most often, then the tree's own order; a line starting past ply 20 waits until your games reach
+  // the position it starts from (learning review 2026-12-17, finding 3; a prep tree is for one game and is learned whole)
   const reach = treeReach(T), reg = regOf(T);
   const base = [...new Set([...(T.order || []).map(id => T.P.find(x => x.id === id)).filter(Boolean), ...T.P])];
-  return T.P.filter(P => !pieceItem(P) && treeUnlocked(T, P)).sort((a, b) => (reach.get(reg.startPos[b.id]) || 0) - (reach.get(reg.startPos[a.id]) || 0) || base.indexOf(a) - base.indexOf(b))[0];
+  return T.P.filter(P => !pieceItem(P) && treeUnlocked(T, P) && !PL.deepWaits({ from: P.from || 0, reached: reach.get(reg.startPos[P.id]) || 0, exempt: !!T.prep })).sort((a, b) => (reach.get(reg.startPos[b.id]) || 0) - (reach.get(reg.startPos[a.id]) || 0) || base.indexOf(a) - base.indexOf(b))[0];
 };
 const startLearn = P => {
   const T = treeOf(P), why = learnBlock(T);
@@ -3444,7 +3596,8 @@ function runPieces(queue, { onDone = null } = {}) {
 function reviewMoves({ only = null, treeKeys = null, pending = false, nothing = 'Nothing is due right now.' } = {}) {
   const TS = (treeKeys || only ? allTrees() : planTrees()).filter(T => !treeKeys || treeKeys.includes(T.key)); // one tree or one line: any tree; else the daily plan's
   const learned = new Set(Object.values(S.deck).filter(x => x.kind === 'caro2').map(x => x.piece));
-  const out = CD.buildRuns({ regs: TS.map(regOf), cards: Object.fromEntries(TS.map(T => [T.key, cardsOf(T)])), learned, ...nowCtx(), pending, only });
+  const cap = only || treeKeys ? null : planTake('cards'); // from Today's plan: the planned number of cards
+  const out = CD.buildRuns({ regs: TS.map(regOf), cards: Object.fromEntries(TS.map(T => [T.key, cardsOf(T)])), learned, ...nowCtx(), pending, only, ...(cap ? { max: cap.n } : {}) });
   if (!out.runs.length) { for (const x of view.querySelectorAll('.lblock')) x.remove(); const p = document.createElement('p'); p.className = 'banner stop lblock'; p.textContent = nothing; view.prepend(p); return; }
   reviewSession(out);
 }
@@ -3894,7 +4047,7 @@ function piece(P0, mode, done) {
       // the marker says the piece is learned; the moves of its whole line that are not cards yet become cards (a second look in 30 minutes)
       const ctx = nowCtx(), made = CD.learnPiece({ reg: regOf(T), cards: cardsOf(T), P: P0, ...ctx });
       if (made.length) saveCards(T);
-      paceStop(made.length); const dl = daily(); if (planTrees().includes(T)) dl.newMoves = (dl.newMoves || 0) + made.length; saveMeta(); // a prep that is off is outside the budget
+      paceStop(made.length); const dl = daily(); if (planTrees().includes(T)) { dl.newMoves = (dl.newMoves || 0) + made.length; (dl.newBy ||= {})[T.key] = (dl.newBy[T.key] || 0) + made.length; } saveMeta(); // a prep that is off is outside the budget
       const item = { id: 'k-' + P.id, kind: 'caro2', piece: P.id, due: addDays(ctx.today, 1), step: -1, reps: 0, lapses: 0, learnedAt: ctx.now };
       addXP(2 * made.length, 'new moves');
       S.deck[item.id] = item; store.put('deck', item.id, item).catch(() => {});
@@ -4076,12 +4229,13 @@ async function vTrades() {
   const h0 = location.hash; const all = await loadTrades(); if (location.hash !== h0) return;
   const due = dueItems('trd').map(it => all.find(x => 'd-' + x.id === it.id)).filter(Boolean);
   const fresh = shuffle(all.filter(x => !S.deck['d-' + x.id]));
-  const list = [...due, ...fresh].slice(0, 10);
+  const cap = planTake('trd'), list = cap ? due.slice(0, cap.n) : [...due, ...fresh].slice(0, 10);   // from Today's plan: its due items
+  if (list.length) paceStart('trd', list.length);
   if (!list.length) { resultScreen('Trade or keep?', 'endgames', 'All done', '<p>Every position is learned. Reviews come back on their own schedule.</p>', '<button type="button" id="hub">Back</button>'); $('#hub').onclick = () => go('endgames'); return; }
   tradeStep(list, 0, 0);
 }
 function tradeStep(list, i, right) {
-  cleanup();
+  cleanup(); paceCount(() => i);
   if (i >= list.length) {
     resultScreen('Trade or keep?', 'endgames', `${right} of ${list.length} right`,
       '<p>The rule: before you trade the last pieces, look at the pawn ending. Count the pawns, find the passed pawns, and see whose king gets there first. If you can\'t see a win, keep the pieces.</p>',
@@ -4171,7 +4325,7 @@ async function surBest(item) {
 function vSurprise() {
   setTab('train'); /* its own page: no extra history entry */
   const all = Object.values(S.deck).filter(x => x.kind === 'sur' && !x.retired && surOn(x));
-  const list = surDue().slice(0, 10);
+  const cap = planTake('sur'), list = surDue().slice(0, cap ? cap.n : 10);
   if (!list.length) {
     view.innerHTML = `${topbar('Opening surprises', { close: 'openings' })}<section class="hero" style="margin-top:12px">${emptyFig()}<h2>${all.length ? 'Nothing due right now' : 'No surprises yet'}</h2>
       <p>${all.length ? `You know the answers to all ${all.length}. They come back on a schedule.` : 'When an opponent plays a move your lines don\'t cover, it shows up here after you import the game: you learn the best answer once, and it comes back until you know it.'}</p></section>`;
@@ -4361,7 +4515,7 @@ function weakSpots() {
     const top = pickMotif(m, tac.length); // strictly the most common motif, at least a third of them (not a tie, not 2 of 21)
     const motif = top ? top[0] : null;
     add('tactic', tac.length, name('tactic'), `${tac.length} times in your last ${n} games he had a tactic against you${motif ? `, ${top[1]} of them ${MOTIF_WORDS[motif]}` : ''}.`,
-      { target: 10, unit: 'puzzles', start: () => drill({ title: motif ? motifName(motif) : 'Tactics', themes: motif ? MOTIF_THEMES[motif] : PZ.VILLAIN_THEMES.tactic, n: 10, showTheme: true, focusKey: 'tactic' }) }); }
+      { target: 10, unit: 'puzzles', start: () => tacticMust(motif) }); }   // drill A items with the motif, then mixed puzzles (docs/specs/2026-12-19-today-plan.md D3 (6))
   add('endgame', cnt('endgame'), name('endgame'), `${cnt('endgame')} of your mistakes in your last ${n} games came in the endgame.`,
     { target: 2, unit: 'endgames from your games', start: () => { S.fzEg = true; egMine(egMoments().slice(0, 2), 0, 0); } });
   add('slip', cnt('slip'), name('slip'), `${cnt('slip')} times in your last ${n} games a winning position slipped away.`,
@@ -4427,6 +4581,43 @@ function focusGraded(g, e, key, ok) {
   if (held) grade(held, ok);
   else if (!ok && !S.deck[bcId(g.id, e.ply)] && !punServes(g, e)) { const it = { id: pid, kind: 'pos', gameId: g.id, ply: e.ply, due: localDate(), step: -1, reps: 0, lapses: 0 }; S.deck[pid] = it; grade(it, false); }
   saveMeta();
+}
+// The tactic must-do (learning review 2026-12-17, finding 6: his problem is defence, he walks into the fork): drill A items with the motif
+// (2 unsafe ones from Lichess puzzles of its themes, 2 safe ones from his games), then 6 puzzles at his rating, 2 of the motif and 4 mixed,
+// shuffled, the theme hidden. Every answer counts toward the must-do (10 in all).
+async function tacticMust(motif) {
+  const themes = motif ? MOTIF_THEMES[motif] : PZ.VILLAIN_THEMES.tactic, title = motif ? motifName(motif) : 'Tactics';
+  setTab('today'); enterSession();
+  const h0 = location.hash, sid0 = SID; await ensurePuzzles(); if (location.hash !== h0 || SID !== sid0) return;
+  const done = focusDone({ key: 'tactic', task: {} }), want = Math.max(0, 10 - done);
+  const seen = new Set(puzState().seen), has = new Set(themes);
+  const unsafe = pzPick(PZ.allPuzzles().filter(p => p.themes.some(t => has.has(t))), 2, { target: drillState().rating, skip: id => seen.has(id) || !!S.deck['bc-pz-' + id] || !!S.deck['z-' + id] });
+  const P = bcPoolNow(), safe = [];
+  for (const c of shuffle(P.cands.filter(c => !S.deck[bcId(c.g.id, c.ply)] && !S.deck[thrId(c.g.id, c.ply)]))) { if (safe.length >= 2) break; const it = bcSafeAt(c); if (it) safe.push(it); }
+  const bcList = shuffle([...unsafe, ...safe]).slice(0, Math.max(0, want - 6));
+  const puzzles = () => { const R = puzState().rating - 50, skip = new Set([...puzState().seen, ...unsafe.map(x => x.pid)]); const m = PZ.pick({ themes, n: 2, target: R, seen: skip }); for (const p of m) skip.add(p.id); return shuffle([...m, ...PZ.pick({ themes: null, n: 4, target: R, seen: skip })]).slice(0, Math.min(6, want)); };
+  const part2 = () => drill({ title, preset: puzzles, showTheme: false, focusKey: 'tactic' });
+  if (!bcList.length) return part2();
+  bcRun({ list: bcList, title, close: 'today', paceKind: 'bctac', focusKey: 'tactic', onFinish: () => part2() });
+}
+// The placement test (docs/specs/2026-12-19-today-plan.md D3 (8)): 2 puzzles at his puzzle rating for each of 5 untouched lessons of
+// puzzles, shuffled, the theme hidden. A lesson is placed only after both of its puzzles are solved first time; it goes in at a low step,
+// due in 3 days, so a lucky pass is checked soon. Taken once.
+function placeTest() {
+  const Ls = placeNow(); if (!Ls.length) return go('lessons');
+  const byPz = new Map(), answers = [];
+  drill({ title: 'Placement test', showTheme: false, paceKind: 'place',
+    preset: () => { const P = puzState(), skip = new Set(P.seen); for (const L of Ls) for (const p of PZ.pick({ themes: [L.theme], n: PL.PLACE_PER, target: P.rating, seen: skip })) { if (!byPz.has(p.id)) { byPz.set(p.id, L); skip.add(p.id); } } return planCut(shuffle([...byPz.keys()].map(id => PZ.byId(id)).filter(Boolean)), 'place'); },
+    onEach: (p, ok) => {
+      const L = byPz.get(p.id); if (!L) return; answers.push({ lesson: L.id, ok });
+      if (PL.placedLessons(answers).includes(L.id) && !lessonItem(L)) { const it = { id: 'l-' + L.id, kind: 'lesson', lesson: L.id, due: addDays(localDate(), 3), step: 0, reps: 1, lapses: 0, learnedAt: Date.now(), placed: true }; S.deck[it.id] = it; store.put('deck', it.id, it).catch(() => {}); }
+    },
+    onFinish: (right, total) => {
+      S.meta.placeDone = localDate(); saveMeta();
+      const known = Ls.filter(L => lessonItem(L) && lessonItem(L).placed).map(L => L.name);
+      resultScreen('Placement test', 'lessons', `${right} of ${total} solved`, known.length ? `<p>You know these already: they come back as a review in 3 days.</p>${known.map(n => `<p><b>${esc(n)}</b></p>`).join('')}` : '<p>These lessons stay new: they come one or two a day.</p>', '<button type="button" id="hub">All lessons</button>');
+      $('#hub').onclick = () => go('lessons');
+    } });
 }
 function focusMoments(kind) {
   const spot = weakSpots().find(x => x.key === kind);
@@ -4557,18 +4748,19 @@ async function vRookEnd(idArg) {
   $('#go').onclick = () => { const i = all.findIndex((_, j) => !done.has(j)); go('rookend-' + (i < 0 ? 0 : i)); };
 }
 function rookPlay(all, i) {
-  const x = all[i];
+  const x = all[i], fromPlan = S.fromPlan, played = () => { const d = daily(); d.rookend = (d.rookend || 0) + 1; saveMeta(); };   // one a day in Today's Endgames block
+  paceStart('rookend', 1);
   view.innerHTML = `${topbar(x.goal === 'convert' ? CT.rookConvert : CT.rookHold, { sub: x.src === 'master' ? x.title : ownGames() && mineOpp(x) ? 'Your game against ' + mineOpp(x) : 'A real game', close: 'rookend' })}
     <div class="boardwrap"><div class="board" id="b"></div></div>
     <section class="panel"><p class="prompt" id="prompt"></p><p class="msg" id="msg"></p><div id="exp" class="explain"></div>
     <p class="note"><span>${x.goal === 'convert' ? CT.rookNote : 'You are worse. Hold for 30 moves without dropping below 25%.'}</span> <span>${esc(ROOK_RULES)}</span></p><div class="row" id="actions"></div></section>`;
   board = new Board($('#b'), { fen: x.fen, orientation: x.me });
-  playOut({ startFen: x.fen, color: x.me, title: x.goal === 'convert' ? CT.holdPrompt : 'Your move: hold it', strength: x.goal === 'convert' ? null : 'full', exitLabel: 'Next',
-    onExit: () => { const all2 = all, done = new Set(S.meta.rookDone || []); const nx = all2.findIndex((_, j) => j > i && !done.has(j)); go(nx >= 0 ? 'rookend-' + nx : 'rookend'); },
+  playOut({ startFen: x.fen, color: x.me, title: x.goal === 'convert' ? CT.holdPrompt : 'Your move: hold it', strength: x.goal === 'convert' ? null : 'full', exitLabel: fromPlan ? 'Next in plan' : 'Next',
+    onExit: () => { played(); if (fromPlan) { S.autoNext = true; return go('today'); } const all2 = all, done = new Set(S.meta.rookDone || []); const nx = all2.findIndex((_, j) => j > i && !done.has(j)); go(nx >= 0 ? 'rookend-' + nx : 'rookend'); },
     // a convert position is played as the hold goal (data/rookend.json is unchanged): the position counts once he has kept the win for 10 moves
     goal: { type: x.goal === 'convert' ? 'hold' : x.goal, max: x.goal === 'draw' ? 30 : 40,
-      onHold: pass => { if (pass) { S.meta.rookDone = [...new Set([...(S.meta.rookDone || []), i])]; addXP(20, 'rook ending'); saveMeta(); } },
-      onEnd: won => { if (won) { S.meta.rookDone = [...new Set([...(S.meta.rookDone || []), i])]; addXP(20, 'rook ending'); saveMeta(); } } } });
+      onHold: pass => { played(); if (pass) { S.meta.rookDone = [...new Set([...(S.meta.rookDone || []), i])]; addXP(20, 'rook ending'); saveMeta(); } },
+      onEnd: won => { played(); if (won) { S.meta.rookDone = [...new Set([...(S.meta.rookDone || []), i])]; addXP(20, 'rook ending'); saveMeta(); } } } });
 }
 
 /* ---- Puzzle Rush: 3 minutes, 5 minutes, or Survival (three mistakes and you're out) ---- */
@@ -5345,7 +5537,8 @@ async function ensurePuzzles() {
 const topVillain = () => villainStats().filter(v => v.total && !v.retired)[0];
 
 function setTab(t) { for (const a of document.querySelectorAll('.tabs a')) a.toggleAttribute('aria-current', a.getAttribute('href') === '#' + t); }
-async function drill({ title, themes, n = 10, showTheme, review = false, preset = null, onFinish = null, focusKey = null }) {
+// onEach(p, ok): each answer (ok = solved first time); paceKind: the pace of a session that has its own end (onFinish), as the placement test
+async function drill({ title, themes, n = 10, showTheme, review = false, preset = null, onFinish = null, focusKey = null, onEach = null, paceKind = null }) {
   setTab('train'); enterSession();
   const h0 = location.hash, sid0 = SID;
   await ensurePuzzles();
@@ -5353,12 +5546,12 @@ async function drill({ title, themes, n = 10, showTheme, review = false, preset 
   const P = puzState();
   let list;
   if (preset) list = preset();
-  else if (review) { const due = dueItems('puz'); for (const it of due) if (!PZ.byId(it.pid)) { it.due = addDays(localDate(), 3650); store.put('deck', it.id, it).catch(() => {}); } list = due.map(it => PZ.byId(it.pid)).filter(Boolean).slice(0, 20); }
+  else if (review) { const due = dueItems('puz'); for (const it of due) if (!PZ.byId(it.pid)) { it.due = addDays(localDate(), 3650); store.put('deck', it.id, it).catch(() => {}); } list = due.map(it => PZ.byId(it.pid)).filter(Boolean); const cap = planTake('missed'); list = cap ? PL.capList(list, cap) : list.slice(0, 20); }
   else list = PZ.pick({ themes, n, target: P.rating - 50, seen: new Set(P.seen) });
-  if (list.length && !onFinish) paceStart(review ? 'missed' : 'puzzle', list.length); // lessons keep their own timer
+  if (list.length && (!onFinish || paceKind)) paceStart(paceKind || (review ? 'missed' : 'puzzle'), list.length); // lessons keep their own timer
   if (!list.length) { view.innerHTML = `${topbar(title, { close: 'train' })}<section class="hero" style="margin-top:12px">${emptyFig()}<h2>Nothing left here right now</h2><p>${review ? 'No missed puzzles are due. They come back on their own schedule.' : 'You have seen every puzzle near your rating for this pattern.'}</p></section>`; return; }
   const start = P.rating; let right = 0, i = 0; const missed = {};
-  if (!onFinish) paceCount(() => i); // a lesson's puzzles are counted by the lesson's own timer, not as puzzles
+  if (!onFinish || paceKind) paceCount(() => i); // a lesson's puzzles are counted by the lesson's own timer, not as puzzles
   const next = () => {
     cleanup();
     if (i >= list.length) {
@@ -5382,9 +5575,10 @@ async function drill({ title, themes, n = 10, showTheme, review = false, preset 
         const replay = P.seen.includes(p.id) || !!S.deck['z-' + p.id]; // read before markSeen: a puzzle seen before does not move the rating
         if (!replay) { P.rating = PZ.rate(P.rating, P.games, p.rating, ok); P.games++; }
         if (ok) P.solved++;
-        { const sm = $('.topbar .tt small'); if (sm) sm.textContent = `Puzzle rating ${P.rating}`; }   // the header shows the new rating at once
+        { const sm = $('.topbar .tt small.wrap2'); if (sm) sm.textContent = `Puzzle rating ${P.rating}`; }   // the header shows the new rating at once
         if (!review) daily().puzzles = (daily().puzzles || 0) + 1; else if (title === 'Puzzles you missed') daily().missedRev = (daily().missedRev || 0) + 1;
         if (focusKey) fzAdd(focusKey);
+        if (onEach) onEach(p, ok);
         markSeen(p.id);
         const id = 'z-' + p.id, it = S.deck[id];
         if (it) grade(it, ok);
@@ -5589,6 +5783,7 @@ async function calcSession(n, onlyId = null, dueOnly = false) {
   await ensurePuzzles();
   if (location.hash !== h0 || SID !== sid0) return;
   const C = S.meta.calc || puzState() && S.meta.calc;
+  if (!onlyId) { const cap = planTake('calc'); if (cap) n = cap.n; } // from Today's plan: its planned due puzzles
   // missed calculation puzzles that are due come first, then new ones
   const dueCalc = onlyId ? [] : dueItems('calc').map(it => PZ.byId(it.pid)).filter(Boolean).slice(0, n);
   const list = onlyId ? [PZ.byId(onlyId)].filter(Boolean) : [...dueCalc, ...(!dueOnly && n - dueCalc.length > 0 ? PZ.pick({ n: n - dueCalc.length, target: C.rating, seen: new Set(puzState().seen), long: true }) : [])];
@@ -5866,7 +6061,8 @@ async function vBcDrill(mode) {
   setTab('train'); if (!location.hash.startsWith('#bcdrill')) enterSession();
   { const h0 = location.hash, sid0 = SID; if (S.games.length) await ensurePuzzles(); if (location.hash !== h0 || SID !== sid0) return; }   // the unsafe items come from the puzzles
   if (mode === 'new') { daily().bcNew = true; saveMeta(); }
-  const due = mode === 'due' ? bcDue().slice(0, 10) : [], list = due.length ? due : bcPick(10, mode === 'new', { puzzles: true });
+  const cap = planTake(mode === 'new' ? 'bcnew' : 'bc'), n = cap ? cap.n : 10;
+  const due = mode === 'due' ? bcDue().slice(0, n) : [], list = due.length ? due : bcPick(n, mode === 'new', { puzzles: true });
   if (!list.length) {
     view.innerHTML = `${topbar(T.drillA, { close: 'tr-calc' })}<section class="hero" style="margin-top:12px"><h2>${esc(S.games.length ? T.drillA : T.nothingYet)}</h2><p>${esc(S.games.length ? T.noneLeft : T.needGames)}</p></section>`;
     return;
@@ -5882,7 +6078,7 @@ function replyRateLine() {
 // one session of drill A: o.list of items; o.onFinish(right, n) replaces the end screen (the warm-up uses it)
 function bcRun(o) {
   const D = drillState(), q = o.list.map(it => ({ it, replay: false })), start = D.rating, repeated = new Set(); let i = 0, right = 0, firsts = 0;
-  paceStart('bc', o.list.length); paceCount(() => firsts);
+  paceStart(o.paceKind || 'bc', o.list.length); paceCount(() => firsts);
   const next = () => {
     cleanup();
     if (i >= q.length) {
@@ -5898,7 +6094,7 @@ function bcRun(o) {
     bcAsk(it, g, {
       header: topbar(o.title, { sub: T.drillRating(D.rating), cnt: `${i + 1} / ${q.length}`, pct: i / q.length * 100, close: o.close }),
       replay,
-      onGraded: (ok, saidSafe) => { if (replay) return 0; firsts++; if (ok) right++; const d = bcGrade(it, ok, saidSafe && it.kind === 'blunder'); if (!ok && !repeated.has(it.id)) { repeated.add(it.id); q.push({ it, replay: true }); } return d; },
+      onGraded: (ok, saidSafe) => { if (replay) return 0; firsts++; if (ok) right++; if (o.focusKey) fzAdd(o.focusKey); const d = bcGrade(it, ok, saidSafe && it.kind === 'blunder'); if (!ok && !repeated.has(it.id)) { repeated.add(it.id); q.push({ it, replay: true }); } return d; },
       onNext: () => { i++; next(); },
     });
   };
@@ -5975,6 +6171,7 @@ async function vBForce(nArg) {
   const h0 = location.hash, sid0 = SID;
   await ensurePuzzles();
   if (location.hash !== h0 || SID !== sid0) return;
+  planTake('bforce'); // (its count comes in the address: the note in the top bar)
   const n = Math.max(1, Math.min(BFORCE_DAY, Math.round(+nArg) || 1)), list = bForcePick(n);
   if (!list.length) { view.innerHTML = `${topbar(T.drillB, { close: 'tr-calc' })}<section class="hero" style="margin-top:12px"><h2>${esc(T.drillB)}</h2><p>${esc(T.bNoPuzzle)}</p></section>`; return; }
   const run = { list, i: 0, found: 0, all: 0, solved: 0 };
@@ -6138,8 +6335,9 @@ async function vThrDrill(mode) {
   view.innerHTML = `${topbar(TT.drill, { close })}${motion.skeleton('lesson')}`;
   await new Promise(r => setTimeout(r, 30)); if (location.hash !== h0) return; // the pool is built once: the skeleton shows meanwhile
   let list;
-  if (mode === 'due') list = thrDue().slice(0, thrDay().due);
-  else if (mode === 'new') list = thrPickNew(thrDay().new);
+  const cap = mode === 'due' || mode === 'new' ? planTake(mode === 'new' ? 'thrnew' : 'thr') : null;
+  if (mode === 'due') list = thrDue().slice(0, cap ? cap.n : thrDay().due);
+  else if (mode === 'new') list = thrPickNew(cap ? cap.n : thrDay().new);
   else if (mode === 'list' && S.thrList) { list = S.thrList; S.thrList = null; } // (the e2e tests: a chosen list)
   else if (mode === 'fz') { const m = thrMissedOpen().slice(0, 10); list = [...m, ...thrDue().filter(x => !m.some(y => y.id === x.id)).slice(0, 10 - m.length)]; list = [...list, ...thrPickNew(10 - list.length, new Set(list.map(x => x.id)))]; }
   else { const due = thrDue().slice(0, 10); list = [...due, ...thrPickNew(10 - due.length, new Set(due.map(x => x.id)))]; }
@@ -6463,7 +6661,8 @@ async function vSwapDrill(mode) {
   const h0 = location.hash, sid0 = SID;
   await ensureSwapStatic(); if (location.hash !== h0 || SID !== sid0) return;
   if (mode === 'new') { daily().swapNew = true; saveMeta(); }
-  const list = mode === 'fz' ? swapPick(5, { troubleOnly: true }) : mode === 'due' ? swapDue().slice(0, 10) : swapPick(mode === 'new' ? 6 : 10, { newOnly: mode === 'new' });
+  const cap = mode === 'due' || mode === 'new' ? planTake(mode === 'new' ? 'swapnew' : 'swap') : null;
+  const list = mode === 'fz' ? swapPick(5, { troubleOnly: true }) : mode === 'due' ? swapDue().slice(0, cap ? cap.n : 10) : swapPick(cap ? cap.n : mode === 'new' ? 6 : 10, { newOnly: mode === 'new' });
   const items = list.length || mode === 'due' ? list : [];
   if (!items.length) {
     view.innerHTML = `${topbar(ST.drillC, { close: 'tr-calc' })}<section class="hero" style="margin-top:12px"><h2>${esc(S.games.length ? ST.drillC : ST.nothingYet)}</h2><p>${esc(S.games.length ? ST.noneLeft : ST.needGames)}</p></section>`;
@@ -6795,7 +6994,8 @@ async function vPunDrill(mode) {
   setTab('train'); if (!location.hash.startsWith('#pundrill')) enterSession();
   const h0 = location.hash, sid0 = SID;
   await ensureConvOk(); if (location.hash !== h0 || SID !== sid0) return;
-  const list = mode === 'due' ? punDue().slice(0, 10) : mode === 'fz' ? punPick(5, { onlyPunish: true }) : punPick(mode === 'new' ? 4 : 6, { newOnly: mode === 'new' });
+  const cap = mode === 'due' || mode === 'new' ? planTake(mode === 'new' ? 'punnew' : 'pun') : null;
+  const list = mode === 'due' ? punDue().slice(0, cap ? cap.n : 10) : mode === 'fz' ? punPick(5, { onlyPunish: true }) : punPick(cap ? cap.n : mode === 'new' ? 4 : 6, { newOnly: mode === 'new' });
   if (!list.length) {
     view.innerHTML = `${topbar(CT.drillD, { close: 'tr-mine' })}<section class="hero" style="margin-top:12px"><h2>${esc(S.games.length ? CT.drillD : CT.nothingYet)}</h2><p>${esc(S.games.length ? CT.noneLeft : CT.needGames)}</p></section>`;
     return;
@@ -7127,7 +7327,8 @@ function anaBoard(root, { start, startLast = null, color = 'w', back = 'train', 
     $('#pcopy').onclick = async () => { try { await navigator.clipboard.writeText(line[cur].fen); $('#pmsg').textContent = 'Copied.'; } catch (e) { $('#pmsg').textContent = line[cur].fen; } };
     $('#pset').onclick = () => { const f = $('#pfen').value.trim(); try { new Chess(f); reset(f); } catch (e) { $('#pmsg').className = 'msg bad'; $('#pmsg').textContent = 'That isn\'t a valid position.'; } };
   };
-  engine.start().then(() => { if (alive()) return show(); }).catch(e => { if (alive()) $('#lines').innerHTML = `<p class="msg bad">The engine could not start: ${esc(e.message)}</p>`; });
+  // (only a failed start says the engine could not start: an error of the board's own drawing is not the engine's)
+  engine.start().then(() => { if (alive()) return show(); }, e => { if (alive()) $('#lines').innerHTML = `<p class="msg bad">The engine could not start: ${esc(e.message)}</p>`; });
   return () => { if (owner) engine.cancelOwner(owner); if (ro) ro.disconnect(); if (bd) bd.destroy(); };
 }
 // moves (UCI from fen) and ply: the board opens with that game in its move list, at that ply (sparring's Analyse: the game from move 1, so the opening panel names it)
@@ -7529,9 +7730,10 @@ const lessonDue = () => LESSONS.filter(L => lessonItem(L) && !lessonItem(L).reti
 const lessonNext = () => { const lv = myLevel() || 1500; return LESSONS.find(L => !lessonItem(L) && !L.calc && !(lv >= 1500 && L.track === 'Fundamentals')) || LESSONS.find(L => !lessonItem(L) && !L.calc); };
 async function vLessons() {
   const tracks = [...new Set(LESSONS.map(L => L.track))];
-  const due = lessonDue(), next = lessonNext(), pick = due[0] || next;
+  const due = lessonDue(), newOk = PL.newLessonsLeft(daily().lessonNew) > 0, next = newOk ? lessonNext() : null, pick = due[0] || next;
   view.innerHTML = `${topbar('Lessons', { sub: `${LESSONS.filter(lessonItem).length} of ${LESSONS.length} done`, close: 'tr-lessons' })}
-    ${pick ? `<section class="hero" style="margin-top:8px"><div class="eyebrow">${due.length ? 'Due for review' : 'Next lesson'}</div><h2>${esc(pick.name)}</h2><p>${esc(pick.idea[0])}</p><button type="button" id="go1">${due.length ? 'Review it' : 'Start the lesson'}</button></section>` : ''}
+    ${pick ? `<section class="hero" style="margin-top:8px"><div class="eyebrow">${due.length ? 'Due for review' : 'Next lesson'}</div><h2>${esc(pick.name)}</h2><p>${esc(pick.idea[0])}</p><button type="button" id="go1">${due.length ? 'Review it' : 'Start the lesson'}</button></section>`
+      : !newOk && lessonNext() ? '<section class="hero" style="margin-top:8px"><div class="eyebrow">Next lesson</div><h2>2 new lessons today. More tomorrow.</h2><p>Ideas stick better spaced out. Your lesson reviews are open any time.</p></section>' : ''}
     ${tracks.map(t => `<section class="card"><h2>${esc(t)}</h2><div class="list">${LESSONS.filter(L => L.track === t).map(L => `<a class="item" href="#lesson-${L.id}"><span><b>${esc(L.name)}</b></span><span class="tag ${lessonItem(L) ? 'win' : ''}">${lessonTag(L)}</span></a>`).join('')}</div></section>`).join('')}`;
   if (pick) $('#go1').onclick = () => go('lesson-' + pick.id);
 }
@@ -7541,7 +7743,13 @@ async function vLesson(id) {
   if (id === 'safetake') return location.replace('#lesson-swap');
   if (id === 'ctrades' || id === 'simplify') return location.replace('#lesson-finish');
   const L = LESSONS.find(x => x.id === id); if (!L) return go('lessons');
-  paceStart(L.id === 'bcheck' || L.id === 'swap' || L.id === 'histhreats' ? 'calc' : L.id === 'finish' ? 'convlesson' : 'lesson', 1, lessonSkill(L)); // the calculation lessons count in the Calculation block, this one in Your games; lessonSkill: the skill it trains
+  // at most 2 new lessons a day (learning review 2026-12-17, finding 8: 12 lessons in 35 minutes); reviews are never held back
+  if (!lessonItem(L) && !L.build && !PL.newLessonsLeft(daily().lessonNew)) {
+    resultScreen(L.name, 'lessons', '2 new lessons today', '<p>Ideas stick better spaced out: this one is first in line tomorrow. Your lesson reviews are open any time.</p>', '<button type="button" id="hub">All lessons</button>');
+    $('#hub').onclick = () => go('lessons'); return;
+  }
+  // the calculation lessons count in the Calculation block, this one in Your games; a lesson of puzzles has its own pace; lessonSkill: the skill it trains
+  paceStart(L.id === 'bcheck' || L.id === 'swap' || L.id === 'histhreats' ? 'calc' : L.id === 'finish' ? 'convlesson' : PL.lessonKind(L), 1, lessonSkill(L));
   if (L.build && L.id === 'swap') { view.innerHTML = `${topbar(L.name, { sub: L.track, close: 'lessons' })}${motion.skeleton('lesson')}`; await ensureSwapStatic(); await ensurePuzzles(); if (location.hash !== '#lesson-swap') return; return vCourse(swapCourse(L)); }
   if (L.build && L.id === 'finish') { view.innerHTML = `${topbar(L.name, { sub: L.track, close: 'lessons' })}${motion.skeleton('lesson')}`; const C = await finishCourse(L); if (location.hash !== '#lesson-finish') return; return vCourse(C); }
   if (L.build && L.id === 'bcheck') return vCourse(bcCourse(L));
@@ -7656,11 +7864,12 @@ function lessonFinish(L, right, total, extra = '') {
   const ok = right >= Math.ceil(total * 0.75), first = !lessonItem(L); // first: its first finish (confetti then, or on a repeat at 100%)
   if (ok) addXP(20, 'lesson');
   let it = lessonItem(L);
-  if (!it) { it = { id: 'l-' + L.id, kind: 'lesson', lesson: L.id, due: addDays(localDate(), ok ? 3 : 1), step: ok ? 1 : -1, reps: 1, lapses: ok ? 0 : 1, learnedAt: Date.now() }; S.deck[it.id] = it; store.put('deck', it.id, it).catch(() => {}); }
+  const dl0 = daily();
+  if (!it) { it = { id: 'l-' + L.id, kind: 'lesson', lesson: L.id, due: addDays(localDate(), ok ? 3 : 1), step: ok ? 1 : -1, reps: 1, lapses: ok ? 0 : 1, learnedAt: Date.now() }; S.deck[it.id] = it; store.put('deck', it.id, it).catch(() => {}); if (!L.build) dl0.lessonNew = (dl0.lessonNew || 0) + 1; }
   else grade(it, ok);
   if (L.id === 'finish') for (const id of ['l-ctrades', 'l-simplify']) { const d = S.deck[id]; if (d && !d.retired) { d.retired = true; store.put('deck', d.id, d).catch(() => {}); } } // the old lessons it replaces never come due again (as l-safetake)
   const dl = daily(); dl.lesson = (dl.lesson || 0) + 1; saveMeta();
-  const nx = lessonDue().filter(x => x !== L)[0] || lessonNext();
+  const nx = lessonDue().filter(x => x !== L)[0] || (PL.newLessonsLeft(dl.lessonNew) ? lessonNext() : null);
   resultScreen(L.name, 'lessons', `${right} of ${total} solved`,
     `<p>${ok ? 'You have the idea. It comes back in a few days so it stays.' : 'Not solid yet: this lesson comes back tomorrow.'} ${extra}</p>`,
     `<button type="button" class="alt" id="back">All lessons</button>${L.practice ? `<button type="button" id="prac">${esc(L.id === 'swap' ? ST.practice : L.id === 'finish' ? CT.practise : L.id === 'histhreats' ? TT.practise : T.practice)}</button>` : ''}${nx ? `<button type="button" id="nxl">Next: <span>${esc(nx.name)}</span></button>` : ''}`, { cheer: first || (total > 0 && right === total) });
@@ -8622,7 +8831,7 @@ function vSettings() {
     ${sw('coords', 'Coordinates', 'Letters and numbers on the board edge')}
     ${sw('coach', 'Show the coach', "The knight beside the coach's words and on end screens")}
     ${sw('auto', 'Next puzzle automatically', 'After a first-try solve, the next puzzle starts by itself')}
-    <button type="button" class="item nochev sw" id="rules" role="switch" aria-checked="${!!gameRules()}"><span><b>Game rules</b><br><small>3 rapid games a day, stop after 2 losses, 1 hour break after a loss. For this profile.</small></span><span class="switch"><i></i></span></button>
+    <button type="button" class="item nochev sw" id="rules" role="switch" aria-checked="${!!gameRules()}"><span><b>Game rules</b><br><small>Review your last game before the next one, stop after 2 losses, 1 hour break after a loss. For this profile.</small></span><span class="switch"><i></i></span></button>
   </div><p class="note" style="margin-top:8px">Board size: tap the size button at the top of any board screen (Auto, L, M, S).</p></section>
   <section class="card"><h2>Speed of his moves</h2><div class="opts">${[['f', 'Fast', '0.25 s'], ['n', 'Normal', '0.7 s'], ['s', 'Slow', '1.2 s']].map(([v, l, t]) => opt('speed', v, l, `<b class="aa">${t}</b>`)).join('')}</div>
     <p class="note" style="margin-top:8px">How long the board waits between moves when it plays his side of a line, and in the replay from move 1.</p></section>
@@ -9009,7 +9218,7 @@ async function bootWarm(rep, url) {
   { const pl = await (S.profilesP || store.loadProfiles()); S.profilesP = null; S.profilesOk = pl !== null; S.profiles = pl || []; }
   step('');
   // for the browser tests, on localhost ?dev only: the state and the card functions
-  if (location.hostname === 'localhost' && /dev/.test(location.search)) Object.assign(window.__ct ||= { }, { swapCourse, lessonFinish, lessonDue, punServes, positionCandidates, convRecSync, convBad, punRun, punPick, punDue, punState, convPoolNow, ensureConvOk, convRec, convPick: punPick, finishCourse, convertCandidates, swapRun, swapMig, weakSpots, swapBuilt, swapPoolNow, swapPick, swapDue, swapState, bcCounts, bcPick, bcDue, bcPoolNow, drillState, S, CD, TREES, activeTrees, prepTrees, allTrees, planTrees, prepOn, allDueN, regOf, cardsOf, treeDue, nowCtx, daily, learnBlock, newMovesLeft, pieceItem, treeNext, PL, paceStart, paceStop, dayHours, caroMatch, bossCandidates, reviewMoves, PREF, ana: () => ({ open: !!ANA, now: anaNow() }), engineWaiting: () => engine.waiting(), SP, sparScope, sparTargets, sparPlanScope, learnChain, PR, prepById, prepMake, prepSave, prepReady, scoutKept, focusSpots, focusDone, forceSpots: list => { FORCED_SPOTS = Array.isArray(list) ? list : null; }, ensureCards, bcPuzzles, replyRateLine, focusList, focusGraded, bforceLeft, markSeen, puzState, thrPoolNow, thrDue, thrDay, thrState, thrSearch, thrCatchUp, refMig, thrMissedOpen, thrPickNew, thrDueCount, ownerNow, villainStats, loadSeed, storeGame: g => store.put('games', g.id, gameDoc(g)), thrRunList: list => { S.thrList = list; go('thrdrill-list'); }, snapshot: () => SX.snapshot(saveOf()), saveOf, SX });
+  if (location.hostname === 'localhost' && /dev/.test(location.search)) Object.assign(window.__ct ||= { }, { swapCourse, lessonFinish, lessonDue, punServes, positionCandidates, convRecSync, convBad, punRun, punPick, punDue, punState, convPoolNow, ensureConvOk, convRec, convPick: punPick, finishCourse, convertCandidates, swapRun, swapMig, weakSpots, swapBuilt, swapPoolNow, swapPick, swapDue, swapState, bcCounts, bcPick, bcDue, bcPoolNow, drillState, S, CD, TREES, activeTrees, prepTrees, allTrees, planTrees, prepOn, allDueN, regOf, cardsOf, treeDue, nowCtx, daily, learnBlock, newMovesLeft, dayNewLimit, treeBudget, lastGameUnreviewed, pieceItem, treeNext, PL, paceStart, paceStop, dayHours, caroMatch, bossCandidates, reviewMoves, PREF, ana: () => ({ open: !!ANA, now: anaNow() }), engineWaiting: () => engine.waiting(), SP, sparScope, sparTargets, sparPlanScope, learnChain, PR, prepById, prepMake, prepSave, prepReady, scoutKept, focusSpots, focusDone, forceSpots: list => { FORCED_SPOTS = Array.isArray(list) ? list : null; }, ensureCards, bcPuzzles, replyRateLine, focusList, focusGraded, bforceLeft, markSeen, puzState, thrPoolNow, thrDue, thrDay, thrState, thrSearch, thrCatchUp, refMig, thrMissedOpen, thrPickNew, thrDueCount, ownerNow, villainStats, loadSeed, storeGame: g => store.put('games', g.id, gameDoc(g)), thrRunList: list => { S.thrList = list; go('thrdrill-list'); }, snapshot: () => SX.snapshot(saveOf()), saveOf, SX });
   if (location.hostname === 'localhost' && /dev/.test(location.search)) Object.assign(window.__ct, { resultScreen, lessonList: () => LESSONS }); // dev only: the end screens' coach and confetti (e2e/artwire.mjs)
   if (location.hostname === 'localhost' && /dev/.test(location.search)) Object.assign(window.__ct, { skillData: () => skillData(), skillFacts: () => S.skf, SKQ, setSkill, skillWeekCheck, skillClear: () => { S.skf = {}; skillDirty(); for (const g of S.games) setSkill(g); }, skillSetWeek: sw => { S.meta.skillWeek = sw; saveMeta(); }, skillPlanEntry: () => skillPlanEntry(focusSpots()) }); // dev only: the skills (e2e/skills.mjs)
   if (!USER) await decideUser();
