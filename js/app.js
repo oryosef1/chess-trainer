@@ -970,6 +970,8 @@ let SPLIT = null;
 const curHash = () => location.hash.replace('#', '') || 'today';
 // background work redraws these pages (routeIdle): the page on screen, or (a computer) the list beside a detail (#game-…, #week, #me-…)
 const listPage = pages => pages.includes(curHash()) || (!!SPLIT && SPLIT.hash === curHash() && pages.includes(SPLIT.list));
+// the focus goes somewhere outside the list: nothing of the list to give it back to
+document.addEventListener('focusin', e => { if (SPLIT && !SPLIT.aside.contains(e.target)) SPLIT.fk = null; });
 function deskSplit(h, views) {
   const sp = DESKQ.matches ? DK.splitOf(h) : null, was = SPLIT;
   SPLIT = null;
@@ -989,6 +991,8 @@ function deskSplit(h, views) {
   const S0 = SPLIT = { list: sp.list, hash: h, top: !sp.detail, aside, st: 0, render, stale: false, picked: false,
     auto: rid ? { rid, provisional: S.clsStale.size > 0 } : null };
   aside.addEventListener('scroll', () => { if (aside.isConnected) S0.st = aside.scrollTop; }, { passive: true });
+  // fk: what has the focus in the list (a row, a chip), to give it back when the detail draws itself again and takes the aside off the page
+  aside.addEventListener('focusin', () => { S0.fk = focusKey(aside); });
   // the game Games opens by itself is a preview (no review starts); a game he picked is his review, as on a phone
   views[det[0]](...det.slice(1), ...(det[0] === 'game' && !sp.detail ? [undefined, { preview: true }] : []));
   deskAttach();
@@ -1007,6 +1011,8 @@ function deskAttach() {
   document.body.classList.toggle('session', !on && !!view.querySelector('.topbar'));
   if (on && SPLIT.aside.parentNode !== view) {
     view.prepend(SPLIT.aside); SPLIT.aside.scrollTop = SPLIT.st; // (after the classes: it scrolls only in the split's layout)
+    const ae = document.activeElement, fe = SPLIT.fk && (!ae || ae === document.body) && SPLIT.aside.querySelector(SPLIT.fk);
+    if (fe) fe.focus({ preventScroll: true }); // the focus it had (taken off the page with it): Enter stays the row's or the chip's
     if (SPLIT.stale) { SPLIT.stale = false; deskRefreshSoon(); } // background work finished while a board screen had the page
   }
   if (!on && SPLIT && SPLIT.aside.parentNode === view) SPLIT.aside.remove();

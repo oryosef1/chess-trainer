@@ -152,7 +152,7 @@ export async function desktop({ url, browser }) {
           const S = window.__ct.S, row = [...document.querySelectorAll('.dsk-list a.item[href^="#game-"]')].find(a => !a.classList.contains('dsk-cur') && /Review/.test(a.textContent));
           if (!row) return null; const g = S.byRid[row.getAttribute('href').replace('#game-', '')];
           S.reviews[g.id] = { id: g.id, flags: {}, done: true }; document.querySelector('#rv-summary').dataset.keep = '1';
-          row.focus(); // (a row with the focus keeps it)
+          row.focus({ preventScroll: true }); // (a row with the focus keeps it)
           const a = document.querySelector('.dsk-list'); window.__redraws = 0; new MutationObserver(() => window.__redraws++).observe(a, { childList: true });
           for (let i = 0; i < 5; i++) window.__ct.routeIdle(); // five games finished at once: one redraw
           return row.getAttribute('href');
