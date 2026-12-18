@@ -461,4 +461,7 @@ export const HE_UI = {
   "Type your username as it shows on Chess.com.": "כתוב את שם המשתמש שלך כמו שהוא מופיע ב־Chess.com.",
   "Your repertoire isn't built yet": "הרפרטואר שלך עוד לא נבנה",
   "Soon you pick your openings here: a few trees of lines, every move checked by the engine.": "בקרוב תבחר כאן את הפתיחות שלך: כמה עצים של וריאנטים, וכל מסע נבדק על ידי המנוע.",
+  // the coach's voice (docs/specs/2026-12-19-coach-voices.md): the Settings card (the voices' own lines are written in Hebrew in js/voice.js)
+  "Coach": "מאמן",
+  "How the coach talks. The chess facts never change, only the tone: the opener, the praise and the sign-off.": "איך המאמן מדבר. העובדות על השחמט לא משתנות אף פעם, רק הטון: הפתיח, המחמאה והסיום.",
 };

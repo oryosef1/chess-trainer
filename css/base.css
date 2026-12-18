@@ -844,3 +844,14 @@ input[type=date].field{max-width:100%;min-width:0}
   html.rtl .stat b{text-align:right}
   .leavebar{left:50%;right:auto;bottom:24px;width:min(calc(100vw - 32px),calc(560px * var(--desk-scale,1)));transform:translateX(-50%)}
 }
+
+/* the coach's voice (docs/specs/2026-12-19-coach-voices.md): the Settings card and the tone lines in the coach boxes, the summary and the roast */
+.voiceopts{display:grid;gap:8px}
+.voiceopt{align-items:stretch;text-align:start;gap:6px;min-height:0;padding:10px 14px}
+.voiceopt .vo-nm{display:flex;flex-direction:column;gap:1px}
+.voiceopt .vo-nm small{font-weight:400;color:var(--soft);font-size:calc(13px*var(--desk-scale,1));line-height:1.3}
+.voiceopt .vo-pv{font-weight:400;font-size:calc(14px*var(--desk-scale,1));line-height:1.35;border-inline-start:3px solid var(--acc);padding-inline-start:8px;color:var(--ink)}
+.rvvoice{margin:2px 0 6px;border-inline-start:3px solid var(--acc);padding-inline-start:8px;color:var(--ink)}
+.rvvoice.rvsign{margin-top:6px;color:var(--soft)}
+.rvres .rvvoice{margin:8px 0}
+.roast .rvroast{font-size:clamp(15px,4vw,18px);font-weight:500;margin:8px 0}

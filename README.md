@@ -68,6 +68,10 @@ The depth (`engine.retryDepth()`): full engine depth 16, floor 14; lite depth 14
 
 Depth 16 fits 1.5 s at the 90th percentile on both; 18 does not. His phone (full, 6 threads, 1.1 M nodes/s) is faster than these single threads. `tests/fixtures/retry-reject.json`: two moves of his the lite engine must grade wrong at its depth, one that hangs a piece (game phr8le7, a4?) and one that loses the exchange only at the 6th ply (game p19bv8s0, ...Nf6?).
 
+## Coach voices
+
+Settings, Coach: Classic (today's coach, the default), Savage, Calm GM and Friend (spec: `docs/specs/2026-12-19-coach-voices.md`). `js/voice.js` is pure (no imports) and holds each voice's lines in English and Hebrew (the Hebrew is written, not translated: the Friend speaks Israeli teenage chat), the slots (`open.<label>`, `his.<label>`, `retry.*`, `key`, `won`/`lost`/`drew`, `roast.in`/`roast.out`, `drill.*`, `sign`), `tone`, `opener`, `signoff`. A voice is a tone layer: its lines never state a chess fact (no square, number or piece: `tests/voice.test.mjs` scans them), and the generators of the facts (`js/explain.js`, `js/reviewtext.js`, `js/retry.js`, `js/roast.js`, `js/roasttext.js`) never import it. `PREF.voice` (`js/looks.js`) is the pick; `app.js` `voiceBits`/`voiceLine`/`vsay` put the lines in the review's coach box and summary, the analysis board's move feedback, Retry's verdict, the roast's cover and fix cards and the drills' "right / second try / not quite". Classic adds nothing. `e2e/coachvoice.mjs` tests each voice in both languages and the picker.
+
 ## Checking lines
 
 Needs Stockfish (`brew install stockfish`) and python-chess (`python3 -m venv ~/chess-trainer-tools/.venv && ~/chess-trainer-tools/.venv/bin/pip install chess`).
