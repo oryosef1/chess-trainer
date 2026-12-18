@@ -9,7 +9,9 @@ import numpy as np
 from PIL import Image
 
 GOAL = 3.3                      # aimed at, so the measured colour keeps clear of 3.0
-RING = 0.022                    # a ring's width, a share of the tile (about a screen pixel on a phone's square)
+RING_DARK = 0.021               # a ring's width, a share of the tile (a dark ring outside a light piece)
+RING_LIGHT = 0.015              # a light ring looks wider than a dark one of the same width, so it is drawn thinner: equal weight on both sides
+SOFT = 1                        # the ring's outer edge is softened by a box blur of this radius (px of the tile)
 
 
 def lum(rgb):
@@ -96,12 +98,21 @@ def apply_rim(img, rings, tile, pixel_cell=None, snap=None):
     if not rings:
         return img
     a = np.asarray(img.convert("RGBA"), float) / 255
-    r = pixel_cell or max(2, round(RING * tile))
     cols = [snap(c) if snap else c for c in rings]
     out = np.zeros(a.shape)
     alpha_in = a[..., 3]
+    reach = 0
+    widths = []
+    for c in cols:                                                  # each ring's own width: light ones thinner
+        w = pixel_cell or max(2, round((RING_LIGHT if lum(c) > 0.2 else RING_DARK) * tile))
+        reach += w
+        widths.append(reach)
     for i in range(len(cols) - 1, -1, -1):                       # outer ring first, then the ones inside it
-        g = _grow(alpha_in, r * (i + 1), bool(pixel_cell))
+        g = _grow(alpha_in, widths[i], bool(pixel_cell))
+        if not pixel_cell and SOFT:
+            k = np.pad(g, SOFT, mode="edge")
+            g = sum(k[SOFT + dy: SOFT + dy + g.shape[0], SOFT + dx: SOFT + dx + g.shape[1]] for dy in range(-SOFT, SOFT + 1) for dx in range(-SOFT, SOFT + 1)) / (2 * SOFT + 1) ** 2
+            g = np.minimum(1.0, g * 1.25)
         rgb = np.array(hexrgb(cols[i])) / 255
         out[..., :3] = out[..., :3] * (1 - g[..., None]) + rgb * g[..., None]
         out[..., 3] = np.maximum(out[..., 3], g)

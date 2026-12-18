@@ -1,7 +1,7 @@
 // Chess trainer service worker: makes the app open fast and work offline.
 // - The page and code: from the network when it answers within 2.5 s (so updates show at once), else from the cache.
 // - Data files, images (the move-label badges, the set tiles) and the Firebase code: from the cache at once, refreshed in the background.
-// - The piece sprites and board images of the sets (2.3 MB, not precached), and the roast stickers, opening crests and the coach (img/stickers, img/crests,
+// - The piece sprites and board images of the sets (5.9 MB for both shapes of the 23 sets, 20-250 KB a sprite, not precached), and the roast stickers, opening crests and the coach (img/stickers, img/crests,
 //   img/mascot, 160 KB, not precached either): cached when first used, from the cache after that (ART, kept across versions).
 // - The engine files: from the cache only once downloaded (they never change; new versions get new names).
 const V = 'ct-v43';

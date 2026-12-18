@@ -98,5 +98,15 @@ const lumOf = h => { const f = v => { v /= 255; return v <= 0.03928 ? v / 12.92 
 export const contrast = (a, b) => { const x = lumOf(a), y = lumOf(b); return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05); };
 const onSquare = (sq, other) => contrast(other, sq) >= 4.5 ? other : contrast('#f4f4f0', sq) >= contrast('#16181a', sq) ? '#f4f4f0' : '#16181a';
 export function coordColours(light, dark) { return { onLight: onSquare(light, dark), onDark: onSquare(dark, light) }; }
+// lightness in OKLab (0 black .. 100 white) of a #rrggbb colour: the gap between two fills or a fill and a square (tests/shapes.test.mjs)
+export function oklab(h) {
+  const f = v => { v /= 255; return v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; };
+  const [r, g, b] = [1, 3, 5].map(i => f(parseInt(h.slice(i, i + 2), 16)));
+  const l = Math.cbrt(0.4122214708 * r + 0.5363325363 * g + 0.0514459929 * b), m = Math.cbrt(0.2119034982 * r + 0.6806995451 * g + 0.1073969566 * b), s = Math.cbrt(0.0883024619 * r + 0.2817188376 * g + 0.6299787005 * b);
+  return [100 * (0.2104542553 * l + 0.7936177850 * m - 0.0040720468 * s), 100 * (1.9779984951 * l - 2.4285922050 * m + 0.4505937099 * s), 100 * (0.0259040371 * l + 0.7827717662 * m - 0.8086757660 * s)];
+}
+export const oklabL = h => oklab(h)[0];
+// the OKLab distance of two colours (lightness and chroma together, 0..100)
+export const oklabE = (a, b) => Math.hypot(...oklab(a).map((v, i) => v - oklab(b)[i]));
 // a set whose squares are both dark (Neon, Lava, Space, ...): the move dots are drawn light
 export const darkSet = light => lumOf(light) < 0.15;

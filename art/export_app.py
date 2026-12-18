@@ -22,6 +22,7 @@ import numpy as np
 from PIL import Image
 
 CLASSIC_ONLY = "--classic-only" in sys.argv       # only the classic-family sprites (pieces/<set>-classic.svg); the studio files, boards, tiles and sets.json stay as they are
+ONLY = next((a[7:].split(",") for a in sys.argv if a.startswith("--only=")), None)   # --classic-only --only=chalk,candy: just those sets
 ARGS = [a for a in sys.argv[1:] if not a.startswith("--")]
 ROOT = Path(ARGS[0]).expanduser() if ARGS else Path.cwd()
 ART = ROOT / "art"
@@ -103,18 +104,28 @@ def rimmed(sid, pieces):
             pal = palette(ART / "themes" / f"ct-{sid}")
             snap = lambda h: tohex(pal[((pal - np.array(hexrgb(h))) ** 2).sum(1).argmin()])
             rings = [snap(r) for r in rings][:1] if len(rings) > 1 and contrast(hexrgb(rings[0]), hexrgb(rings[-1])) < 1.3 else [snap(r) for r in rings]
-        cell = round(272 / round(PIXEL[sid] * 40 / 38)) if sid in PIXEL else None
         for pid, img in mine.items():
-            res[pid] = apply_rim(img, rings, img.width, cell, snap)
+            if sid in PIXEL:                               # the ring is one cell wide: drawn on the cell grid itself, then scaled up with it
+                n = round(PIXEL[sid] * 40 / 38)
+                res[pid] = apply_rim(img.resize((n, n), Image.NEAREST), rings, n, 1, snap).resize((img.width, img.width), Image.NEAREST)
+            else:
+                res[pid] = apply_rim(img, rings, img.width, None, snap)
         rec[c] = [tohex(e)] + rings
     EDGE[sid] = rec
     return res
 
 
+def crisp(img, sid):
+    """A pixel set's tile at its own cell resolution (one pixel a cell, the file small and sharp): the sprite shows it pixelated, so no scaling blurs the cells."""
+    n = round(PIXEL[sid] * 40 / 38)
+    return img.resize((n, n), Image.NEAREST) if img.width % n == 0 else img.resize((n, n), Image.NEAREST)
+
+
 def sprite(sid, pieces, family="studio"):
     groups = []
     for pid in PIECES:
-        data = base64.b64encode(webp(pieces[pid], 100 if sid in PIXEL else 88)).decode()
+        im = crisp(pieces[pid], sid) if sid in PIXEL else pieces[pid]
+        data = base64.b64encode(webp(im, 100 if sid in PIXEL else 88)).decode()
         groups.append(f'  <g id="{pid}"><image x="0" y="0" width="40" height="40" href="data:image/webp;base64,{data}"'
                       f'{" style=&quot;image-rendering:pixelated&quot;" if sid in PIXEL else ""}/></g>')
     svg = ('<?xml version="1.0" encoding="UTF-8"?>\n'
@@ -160,6 +171,8 @@ def main():
     for d in ("img/boards", "img/sets", "img/marks"):
         (ROOT / d).mkdir(parents=True, exist_ok=True)
     for sid, (game, name) in SETS.items():
+        if CLASSIC_ONLY and ONLY and sid not in ONLY:
+            continue
         if CLASSIC_ONLY:
             cl = fitted(sid, "classic")
             if cl is None:

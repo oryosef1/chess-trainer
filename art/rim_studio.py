@@ -18,12 +18,13 @@ from pixelate import PIXEL, palette  # noqa: E402
 from rim import apply_rim, edge_of, rim_for, tohex, hexrgb  # noqa: E402
 
 ROOT = Path(sys.argv[1]).expanduser()
+SRC = Path(sys.argv[2]).expanduser() if len(sys.argv) > 2 else ROOT / "lib" / "cm-assets" / "pieces"      # the sprites as drawn, before any ring
 MARK = "Readability ring added (art/rim_studio.py)."
 f = ROOT / "img" / "sets" / "sets.json"
 sets = json.loads(f.read_text())
 for s in sets:
     p = ROOT / "lib" / "cm-assets" / "pieces" / f"{s['id']}.svg"
-    txt = p.read_text()
+    txt = (SRC / f"{s['id']}.svg").read_text()
     tiles = {}
     for pid in [c + k for c in "wb" for k in "kqrbnp"]:
         m = re.search(r'(<g id="%s"><image[^>]*href="data:image/webp;base64,)([^"]+)"' % pid, txt)
@@ -37,14 +38,17 @@ for s in sets:
             rec[c] = s["edge"]["studio"][c]
             continue
         snap = None
-        cell = None
-        if s["id"] in PIXEL:
+        cell = s["id"] in PIXEL
+        if cell:
             pal = palette(ROOT / "art" / "themes" / f"ct-{s['id']}")
             snap = lambda h: tohex(pal[((pal - np.array(hexrgb(h))) ** 2).sum(1).argmin()])
-            cell = round(272 / round(PIXEL[s["id"]] * 40 / 38))
             rings = [snap(r) for r in rings]
         for pid, img in mine.items():
-            tiles[pid] = apply_rim(img, rings, img.width, cell, snap)
+            if cell:                                           # a pixel set: the tile at its own cell resolution, a one-cell ring
+                n = round(PIXEL[s["id"]] * 40 / 38)
+                tiles[pid] = apply_rim(img.resize((n, n), Image.NEAREST), rings, n, 1, snap)
+            else:
+                tiles[pid] = apply_rim(img, rings, img.width, None, snap)
         rec[c] = [e] + rings
     if MARK not in txt:
         pix = s["id"] in PIXEL

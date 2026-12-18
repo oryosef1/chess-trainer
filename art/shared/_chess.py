@@ -406,7 +406,7 @@ def _classic(piece, parts, seams=(), marks=()):
 
 
 def c_king():
-    cross = Path.rect(14.0, -0.4, 16.0, 5.4, radius=0.3).union(Path.rect(12.3, 0.76, 17.7, 2.76, radius=0.3))
+    cross = Path.rect(13.7, -0.6, 16.3, 5.6, radius=0.3).union(Path.rect(11.9, 0.5, 18.1, 3.1, radius=0.3))
     cape = _svg("M23.1428571,20.7352941 C23.1428571,20.7352941 30.4285714,17.2058824 28.3114286,12.2205882 C24.9857143,7.05882353 "
                 "17.1428571,10.5882353 15,16.3235294 L15.0085714,18.1764706 L15,16.3235294 C12.8571429,10.5882353 4.20514286,7.05882353 "
                 "1.71171429,12.2205882 C-0.428571429,17.2058824 5.87142857,20.1617647 5.87142857,20.1617647")
@@ -475,6 +475,8 @@ class Style:
     glow: dict = field(default_factory=dict)      # colour -> (colour name, width, blur): a neon edge
     ink_lines: bool = True               # False: no contour at all (chalk, ink wash draw their own)
     extras: object = None                # (canvas, body, parts, outline, color) -> None: cracks, sprinkles, rivets
+    outline_w: float = 5.0               # classic family: a heavier contour stroked over the ink (canvas px), for sets whose pieces vanish on their squares
+    detail_w: float = 6.0                # classic family: the inner detail strokes (seams, the bishop's cross, the queen's bands), canvas px: still there at 70 px a square
 
     def paint(self, role, form, color, bounds=None):
         """The paint of one part. The mane takes the head's own dome (`bounds`: the head's) a shade
@@ -525,7 +527,13 @@ class Style:
                     body.ink(p, inner=True, color=self.mane_ink.get(color, line_col))
                 elif self.inner:
                     body.ink(p, inner=True, color=line_col)
-        if self.seams and self.ink_lines:
+        classic = family == "classic"
+        if classic:                                                     # inner details as plain strokes, in the lit colour on a dark piece
+            ramp_ = self.body[color][0]
+            dcol = self.rim.get(color) or (self.shine_col.get(ramp_) if color == "b" else None) or line_col or "ink"
+            for s in g.seams:
+                body.stroke(xf(s), self.detail_w, dcol)
+        elif self.seams and self.ink_lines:
             for s in g.seams:
                 body.ink(xf(s), inner=True, color=line_col)
         line_col = self.outline.get(color)
@@ -562,6 +570,8 @@ class Style:
                     lines.stroke(p_, 1.2, line_col or "ink")
         elif self.ink_lines:
             body.ink(outline, color=line_col)
+            if classic and self.outline_w:
+                body.stroke(outline, self.outline_w, line_col or "ink")
         if self.glow.get(color):
             gname, gw, _ = self.glow[color]
             c.layer("edge").stroke(outline, gw, gname)

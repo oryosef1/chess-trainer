@@ -79,6 +79,8 @@ def render(ctx, piece, color, family="studio"):
     for p, _ in parts[1:]:
         outline = outline.union(p)
     layer.ink(outline)
+    if family == "classic":                              # a heavier contour: the cream pieces stay on the cream squares
+        layer.stroke(outline, 5.0, "ink")
     return c
 
 

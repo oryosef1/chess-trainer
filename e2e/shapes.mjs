@@ -2,17 +2,19 @@
 //  - the default is classic (a profile with no shape), every board follows it: analysis, the Settings preview, tactics, endgames, a board of its own
 //  - switching the shape in Settings restyles the boards on screen in place (same svg, no reload), the sprite file is fetched at most once, never on moves
 //  - two boards on one page, one classic and one studio, keep their own sprites
-//  - the "Piece shape" row: two chips with four pieces each in the current set's paint, marked, saved, credit line, English and Hebrew, phone and computer
-//  Shots: shape-classic-<set>-phone (club, neon, lava, marble, study, pixel, space, candy, chalk: the analysis board at the start, a middlegame under it),
+//  - the "Piece shape" row: two chips (Standard, Drawn) with four pieces each in the current set's paint, marked, saved, credit line, English and Hebrew, phone and computer
+//  - the chips fetch each sprite once (opening Settings again, or a set already seen, fetches none) and show placeholders, never empty boxes, while it loads
+//  Shots: shape-classic-<set>-phone (all 23 sets: the analysis board at the start, a middlegame under it at 35 css px a square = 70 px on the phone),
 //  shape-row-{phone,computer}-{en,he}.
 //   CT_BACKUP=~/Downloads/chess-trainer-backup-2026-12-15.json node e2e/shapes.mjs
 import { chromium } from 'playwright';
 import { serve } from './serve.mjs';
+import { readFileSync } from 'node:fs';
 import { launch, openApp, errors, noHorizontalScroll, shot, visibleEnglish } from './helpers.mjs';
 
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const MID = 'r1bq1rk1/pp2bppp/2n1pn2/2pp4/3P1B2/2P1PN2/PP1NBPPP/R2Q1RK1 w - - 0 9';
-const SHOT_SETS = ['club', 'neon', 'lava', 'marble', 'study', 'pixel', 'space', 'candy', 'chalk'];
+const SHOT_SETS = JSON.parse(readFileSync(new URL('../img/sets/sets.json', import.meta.url), 'utf8')).map(s => s.id); // all 23
 const hrefsOf = (page, sel) => page.evaluate(s => [...new Set([...document.querySelectorAll(s + ' svg.cm-chessboard .pieces use')].map(u => u.getAttribute('href').replace(/-[wb][kqrbnp]$/, '')))], sel);
 const waitDrawn = (page, sel) => page.waitForFunction(s => { const u = document.querySelector(s + ' svg.cm-chessboard .pieces use'); try { return u && u.getBBox().width > 0; } catch (e) { return false; } }, sel, { timeout: 15000 });
 
@@ -49,6 +51,30 @@ export async function shapes({ url, browser }) {
       await page.click('#shapeopts [data-v="classic"]'); await sleep(500);
       h = await hrefsOf(page, '.setprev .board');
       check(dev, 'back to Classic: ct-neon-classic again, with no new file (inlined once)', JSON.stringify(h) === '["#ct-neon-classic"]' && sprites() - before <= 1, reqs.join(','));
+      // the chips: each sprite once. Settings was opened with Club (its two sprites: the board's and the other chip's), a set picked fetches its two, a pick seen again none
+      {
+        const c0 = sprites();
+        await openApp(page, 'settings', { wait: 1500 });
+        check(dev, 'opening Settings again (Neon already seen) fetches no sprite', sprites() === c0, reqs.slice(c0).join(','));
+        await page.click('#setcard [data-set="candy"]'); await sleep(1200);
+        const c1 = reqs.filter(f => /candy/.test(f));
+        check(dev, 'picking Candy fetches its two sprites once each (the other shape\'s only for the chip)', c1.length <= 2 && new Set(c1).size === c1.length, c1.join(','));
+        await page.click('#setcard [data-set="neon"]'); await sleep(500); await page.click('#setcard [data-set="candy"]'); await sleep(500);
+        check(dev, 'picking Neon and Candy again fetches nothing more', reqs.filter(f => /candy/.test(f)).length === c1.length, reqs.filter(f => /candy/.test(f)).join(','));
+        await page.click('#setcard [data-set="neon"]'); await sleep(500);
+      }
+      // a slow line: the sprite of a set not seen yet takes 2.5 s; the chips show placeholders meanwhile, never an empty <use>
+      {
+        await page.route(/pieces\/marble(-classic)?\.svg/, async route => { await sleep(2500); route.continue(); });
+        await page.click('#setcard [data-set="marble"]'); await sleep(500);
+        const mid = await page.evaluate(() => [...document.querySelectorAll('#shapeopts .shapeprev')].map(s => ({ ph: s.querySelectorAll('.ph').length, uses: [...s.querySelectorAll('use')].filter(u => { try { return !(u.getBBox().width > 0); } catch (e) { return true; } }).length })));
+        check(dev, 'while the sprite loads the chips show four placeholders and no empty box', mid.length === 2 && mid.every(m => m.ph === 4 && m.uses === 0), JSON.stringify(mid));
+        await sleep(4500);
+        const done = await page.evaluate(() => [...document.querySelectorAll('#shapeopts .shapeprev')].map(s => ({ ph: s.querySelectorAll('.ph').length, uses: s.querySelectorAll('use').length })));
+        check(dev, 'once it is in, the chips draw the four pieces', done.every(m => m.ph === 0 && m.uses === 4), JSON.stringify(done));
+        await page.unroute(/pieces\/marble(-classic)?\.svg/);
+        await page.click('#setcard [data-set="neon"]'); await sleep(600);
+      }
       // other screens: every board follows the shape
       for (const route of ['analysis', 'tactics', 'endgames', 'lessons', 'spar']) {
         await openApp(page, route, { wait: 1500 });
@@ -110,16 +136,16 @@ export async function shapes({ url, browser }) {
         const chips = [...o.querySelectorAll('.shapeopt')].map(c => ({ v: c.dataset.v, on: c.classList.contains('on'), pressed: c.getAttribute('aria-pressed'), name: c.querySelector('b').textContent.trim(),
           hrefs: [...c.querySelectorAll('use')].map(u => u.getAttribute('href')), drawn: [...c.querySelectorAll('use')].every(u => { try { return u.getBBox().width > 0; } catch (e) { return false; } }), h: c.getBoundingClientRect().height }));
         const t = [...document.querySelectorAll('#setcard h3')].map(x => x.textContent.trim());
-        return { chips, titles: t, credit: document.querySelector('.shapecredit')?.textContent.trim() || '', cols: getComputedStyle(o).gridTemplateColumns.split(' ').length };
+        return { chips, titles: t, credit: document.querySelector('.shapecredit')?.textContent.trim() || '', creditHref: document.querySelector('.shapecredit a')?.href || '', creditBdi: document.querySelectorAll('.shapecredit bdi[dir=ltr]').length, creditNbsp: /CC\u00a0BY-SA\u00a03\.0/.test(document.querySelector('.shapecredit a')?.textContent || ''), cols: getComputedStyle(o).gridTemplateColumns.split(' ').length };
       });
       check(dev, 'the Piece shape row is there with two chips', !!r && r.chips.length === 2, JSON.stringify(r));
       if (!r) throw new Error('no row');
-      check(dev, `its title is "${en ? 'Piece shape' : he['Piece shape']}", the chips are Classic and Studio, Classic marked`, r.titles.includes(en ? 'Piece shape' : he['Piece shape']) && r.chips[0].v === 'classic' && r.chips[0].on && r.chips[0].pressed === 'true' && !r.chips[1].on
-        && r.chips[0].name === (en ? 'Classic' : he.Classic) && r.chips[1].name === (en ? 'Studio' : he.Studio), JSON.stringify(r.chips.map(c => [c.v, c.on, c.name])) + r.titles);
+      check(dev, `its title is "${en ? 'Piece shape' : he['Piece shape']}", the chips are Standard and Drawn, Standard marked`, r.titles.includes(en ? 'Piece shape' : he['Piece shape']) && r.chips[0].v === 'classic' && r.chips[0].on && r.chips[0].pressed === 'true' && !r.chips[1].on
+        && r.chips[0].name === (en ? 'Standard' : he.Standard) && r.chips[1].name === (en ? 'Drawn' : he.Drawn), JSON.stringify(r.chips.map(c => [c.v, c.on, c.name])) + r.titles);
       check(dev, "each chip shows 4 pieces of the current set (club) in its shape: ct-club-classic, ct-club", r.chips[0].hrefs.length === 4 && r.chips[0].hrefs.every(x => /^#ct-club-classic-[wb][kqrbnp]$/.test(x)) && r.chips[1].hrefs.every(x => /^#ct-club-[wb][kqrbnp]$/.test(x)), JSON.stringify(r.chips.map(c => c.hrefs)));
       check(dev, 'the pieces in the chips are drawn', r.chips.every(c => c.drawn), '');
       check(dev, 'chips are tall enough to tap (>= 44px)', r.chips.every(c => c.h >= 44), r.chips.map(c => c.h).join());
-      check(dev, `the credit line is there (${en ? 'English' : 'Hebrew'}) and names cburnett and CC BY-SA 3.0`, /cburnett/.test(r.credit) && /CC BY-SA 3\.0/.test(r.credit) && (en ? /^Classic shapes/.test(r.credit) : /[א-ת]/.test(r.credit)), r.credit);
+      check(dev, `the credit line names both authors and the licence, linked (${en ? 'English' : 'Hebrew'}), the Latin parts isolated left-to-right`, /Colin M\.L\. Burnett/.test(r.credit) && /Rfc1394/.test(r.credit) && /CC\sBY-SA\s3\.0/.test(r.credit) && r.creditHref === 'https://creativecommons.org/licenses/by-sa/3.0/' && r.creditBdi >= 3 && r.creditNbsp && (en ? /^Standard shapes/.test(r.credit) : /[א-ת]/.test(r.credit)), JSON.stringify([r.credit, r.creditHref, r.creditBdi, r.creditNbsp]));
       if (phone) { const s = await noHorizontalScroll(page); check(dev, 'no horizontal scroll at 390 px', s.ok, `${s.scrollWidth}>${s.clientWidth}`); }
       if (!en) { const t = await visibleEnglish(page, [], '#shapeopts'); check(dev, 'no English in the row', t.length === 0, t.slice(0, 4).join(' | ')); }
       // a pick from the row: marked, saved, the card's set tiles stay; picking a set repaints the chips

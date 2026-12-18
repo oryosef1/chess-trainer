@@ -38,7 +38,9 @@ const look = page => page.evaluate(() => {
     font: (document.getElementById('skinfont') || {}).href || '', track: track && vis(track) ? cs(track).backgroundColor : null };
 });
 
-export async function skins({ url, browser }) {
+let SHAPE = 'studio'; // skins({ shape }): run under one piece shape (run.mjs runs it under both)
+export async function skins({ url, browser, shape = 'studio' }) {
+  SHAPE = shape;
   const backup = process.env.CT_BACKUP && existsSync(process.env.CT_BACKUP) ? process.env.CT_BACKUP : null;
   if (!backup) console.log('skins: CT_BACKUP not set or not found: Today has no plan (no Start button) and the drill is the puzzles screen');
   const L = curLook(); let fails = 0;
@@ -51,7 +53,7 @@ export async function skins({ url, browser }) {
     if (process.env.CT_ONLY && !process.env.CT_ONLY.split(',').includes(dev)) continue;
     console.log(`\n-- ${dev} (look ${L}) --`);
     // a light browser: Neon must still be dark (the set decides the mode)
-    const { page, ctx, close } = await launch({ phone, lang, baseURL: url, browser, look: L, scheme: 'light', shape: 'studio' });
+    const { page, ctx, close } = await launch({ phone, lang, baseURL: url, browser, look: L, scheme: 'light', shape: SHAPE });
     const errs = errors(page);
     const go = async (hash, ms = 1500) => { await page.evaluate(h => { location.hash = h; }, hash); await sleep(ms); };
     const pick = async id => { await go('settings', 1300); await page.click(`#setcard [data-set="${id}"]`); await sleep(500); };

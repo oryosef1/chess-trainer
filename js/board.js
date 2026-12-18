@@ -85,6 +85,9 @@ function artOf(pref, shape = 'classic') {
 }
 // the sprite of a set in a shape, inlined (once), for the Settings chips: -> the id prefix ("ct-neon-classic-"); the page then has #ct-neon-classic-wk ...
 export const inlinePieces = (id, shape) => ensureSprite(pieceFile(id, shape));
+// -> a promise that is done when that sprite is in the page (the Settings chips draw a placeholder until then, never an empty box)
+export const piecesReady = (id, shape) => { ensureSprite(pieceFile(id, shape)); return INLINED.get(pieceFile(id, shape)) || Promise.resolve(); };
+export const piecesInlined = (id, shape) => { const w = document.getElementById(spritePrefix(pieceFile(id, shape)) + 'sprite'); return !!(w && w.querySelector('svg')); };
 // Flip (the top bar's, F): the app says whether its boards are turned from their screen's own orientation (a new board of the same
 // drill session comes turned too); a board made with noFlip (the analysis board, which turns itself) never is
 let flippedNow = () => false;

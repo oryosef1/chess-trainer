@@ -1,5 +1,5 @@
 import { Chess } from '../lib/chess.js';
-import { Board, restyleBoards, setsReady, setList, flipHook, inlinePieces } from './board.js';
+import { Board, restyleBoards, setsReady, setList, flipHook, inlinePieces, piecesReady, piecesInlined } from './board.js';
 import * as store from './store.js';
 import * as engine from './engine.js';
 import * as TB from './tb.js';
@@ -8939,16 +8939,20 @@ const setTile = (id, name, art, notr = true) => `<button type="button" class="op
 const BOARD_COLOURS = [['green', 'Green'], ['brown', 'Wood'], ['blue', 'Blue'], ['grey', 'Stone']];
 const setTiles = () => setTile('look', "The look's own", setArt(LOOK_SET[PREF.look] || 'club'), false) + setList().map(s => setTile(s.id, s.name, setArt(s.id))).join('') + setTile('classic', 'Classic', classicTile(), false);
 // Piece shape: one chip per shape, a small row of four pieces (white king, black queen, white knight, black pawn) in the current set's own paint,
-// from its inlined sprite (board.js inlinePieces), so a chip is never a file per tap. data-k="shape" is picked like the other options (setPref).
-const SHAPE_CHIPS = [['classic', 'Classic', 'The pieces you know from diagrams'], ['studio', 'Studio', "Turned pieces in the set's own style"]];
-const shapeArt = v => { const p = inlinePieces(curSet(), v); return ['wk', 'bq', 'wn', 'bp'].map((id, i) => `<use href="#${p}${id}" x="${i * 40}" y="0" width="40" height="40"/>`).join(''); };
+// from its inlined sprite (board.js inlinePieces): a sprite is fetched once per set (a pick of a set fetches the two of that set, never again), and until it is in
+// the page the chip shows four grey placeholders, never empty boxes. data-k="shape" is picked like the other options (setPref).
+const SHAPE_CHIPS = [['classic', 'Standard', 'The shapes you know from diagrams'], ['studio', 'Drawn', "The set's own drawn pieces"]];
+const PH = [0, 1, 2, 3].map(i => `<rect class="ph" x="${i * 40 + 9}" y="6" width="22" height="30" rx="9"/>`).join('');
+const shapeArt = v => { const set = curSet(); if (!piecesInlined(set, v)) { piecesReady(set, v).then(() => markShape()); return PH; } const p = inlinePieces(set, v); return ['wk', 'bq', 'wn', 'bp'].map((id, i) => `<use href="#${p}${id}" x="${i * 40}" y="0" width="40" height="40"/>`).join(''); };
 const shapeChips = () => SHAPE_CHIPS.map(([v, l, sub]) => `<button type="button" class="opt shapeopt ${PREF.shape === v ? 'on' : ''}" data-k="shape" data-v="${v}" aria-pressed="${PREF.shape === v}"><svg class="shapeprev" viewBox="0 0 160 40" aria-hidden="true">${shapeArt(v)}</svg><b>${l}</b><span>${sub}</span></button>`).join('');
 const markShape = () => { for (const c of document.querySelectorAll('#shapeopts .shapeopt')) { const on = c.dataset.v === PREF.shape; c.classList.toggle('on', on); c.setAttribute('aria-pressed', on); c.querySelector('.shapeprev').innerHTML = shapeArt(c.dataset.v); } };
+// the credit (CC BY-SA asks for the authors and the licence): the Latin names and the licence link are isolated left-to-right, so a Hebrew line never splits them
+const shapeCredit = () => { const he = getLang() === 'he'; return `<p class="note shapecredit" data-notr>${he ? 'הצורות הסטנדרטיות: כלי <bdi dir="ltr">cburnett</bdi> של ' : 'Standard shapes: the <bdi dir="ltr">cburnett</bdi> pieces by '}<bdi dir="ltr">Colin M.L. Burnett</bdi>${he ? ' ושל ' : ' and '}<bdi dir="ltr">Rfc1394</bdi>${he ? ', רישיון ' : ', licence '}<a href="https://creativecommons.org/licenses/by-sa/3.0/" target="_blank" rel="noopener"><bdi dir="ltr">CC&nbsp;BY-SA&nbsp;3.0</bdi></a>.</p>`; };
 function setCard() {
   const on = classicBoard(PREF.board);
   return `<section class="card" id="setcard"><h2>Board and pieces</h2><div class="setgal">${setTiles()}</div>
     <h3 class="sectitle">Piece shape</h3><div class="opts two" id="shapeopts">${shapeChips()}</div>
-    <p class="note shapecredit">Classic shapes: the cburnett pieces by Colin M.L. Burnett, CC BY-SA 3.0.</p>
+    ${shapeCredit()}
     <div class="list skinsw"><button type="button" class="item nochev sw" data-sw="setSkin" role="switch" aria-checked="${!!PREF.setSkin}"><span><b>Match the app to the set</b><br><small>The whole app in the set's colours and heading font</small></span><span class="switch"><i></i></span></button></div>
     <div id="classicbt" ${curSet() === 'classic' ? '' : 'hidden'}><h3 class="sectitle">Board colours</h3><div class="opts">${BOARD_COLOURS.map(([v, l]) => `<button type="button" class="opt ${on === v ? 'on' : ''}" data-k="board" data-v="${v}" aria-pressed="${on === v}"><i class="sw4" style="--a:var(--bt-${v}-l);--b:var(--bt-${v}-d)"></i><span>${l}</span></button>`).join('')}</div></div></section>`;
 }
