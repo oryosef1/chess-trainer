@@ -2,9 +2,12 @@
 // A  his saved data does not load (?dev&loadfail stands for offline or "only an old copy") and he trains without saving: the profile comes
 //    back as this device kept its config (keepCfg), so Or has his trees, his prep and his seed games, not a stranger's empty app;
 // B  the same on a device that never opened a profile: the welcome, no errors, no seed;
-// C  a backup from before usernames (no ccUser), brought over on the welcome card: its games name him, so Or's backup is Or's again
-//    (his trees and seed) and Today is his plan;
-// D  the same for anyone: a made-up player's backup without a username becomes his profile with the defaults (no trees, no seed request).
+// C  a backup from before usernames (no ccUser), brought over on the welcome card: its games name him, the welcome asks once ("Is this
+//    your Chess.com username?"), and on his yes Or's backup is Or's again (his trees and seed) and Today is his plan;
+// D  the same for anyone, in Hebrew: a made-up player's backup without a username, asked in Hebrew, becomes his profile with the defaults;
+// E  "bi-p" typed into the welcome: Bini's trees, blitz and his 237 seed games, nothing of Or's (no Or seed request, not the owner);
+// F  a typo fixed in Settings: "bip" gets the defaults, "bi-p" in Settings then gives Bini's config; a non-legacy name keeps what it has;
+// G  two Google accounts on one device (?dev&uid=a, then b): b's failed load gets nothing of a's; signing out clears what the device kept.
 // C and D need CT_BACKUP.   CT_BACKUP=~/Downloads/chess-trainer-backup-2026-12-15.json CT_E2E=deor npm run e2e
 import { chromium } from 'playwright';
 import { existsSync, readFileSync, writeFileSync, mkdtempSync } from 'node:fs';
@@ -30,7 +33,7 @@ export async function deor({ url, browser }) {
     const errs = errors(page);
     try {
       await openApp(page, 'today', { wait: 1500 });
-      const kept = await page.evaluate(() => JSON.parse(localStorage.getItem('ctCfg:') || 'null'));
+      const kept = await page.evaluate(() => JSON.parse(localStorage.getItem('ctCfg:dev:') || 'null'));
       check('A: the device keeps a copy of the profile\'s config when its saved data loads', kept && kept.ccUser === 'oryosef2030' && kept.rep && kept.rep.e4 === 'dragon' && kept.seed === 'or' && kept.cfg === 1 && !('xp' in kept), JSON.stringify(kept));
       await page.goto(`${url}/?dev&loadfail#today`);
       await page.waitForSelector('#nosave', { timeout: 30000 });
@@ -63,7 +66,8 @@ export async function deor({ url, browser }) {
     const data = JSON.parse(readFileSync(backup, 'utf8')); delete data.meta.ccUser;
     if (k === 'D') for (const g of data.games) { g.term = String(g.term || '').replace(/oryosef2030/g, name); g.url = ''; }
     writeFileSync(file, JSON.stringify(data));
-    const { page, close } = await launch({ phone: true, baseURL: url, browser });
+    const lang = k === 'D' ? 'he' : 'en';
+    const { page, close } = await launch({ phone: true, lang, baseURL: url, browser });
     const errs = errors(page), seeds = [];
     page.on('request', r => { if (/\/data\/games-seed/.test(r.url())) seeds.push(r.url()); });
     try {
@@ -73,11 +77,75 @@ export async function deor({ url, browser }) {
       await input.setInputFiles(file);
       await page.waitForFunction(() => window.__backupLoaded, null, { timeout: 60000 }); await page.waitForTimeout(1500);
       await page.evaluate(() => { location.hash = 'today'; }); await page.waitForTimeout(1500);
+      const ask = await page.evaluate(() => { const a = document.querySelector('#whoask'); return a && !a.hidden ? { q: a.querySelector('b').textContent, name: a.querySelector('.big').textContent, yes: document.querySelector('#whoyes').textContent, user: window.__ct.S.meta.ccUser || '', cfg: window.__ct.S.meta.cfg || 0 } : null; });
+      check(`${k}: the welcome asks once, in ${lang === 'he' ? 'Hebrew' : 'English'}, before anything is saved: is ${name} his Chess.com username?`, ask && ask.name === name && !ask.user && !ask.cfg && (lang === 'he' ? /[֐-׿]/.test(ask.q) && /[֐-׿]/.test(ask.yes) : ask.q === 'Is this your Chess.com username?'), JSON.stringify(ask));
+      await page.click('#whoyes'); await page.waitForTimeout(2000);
       const s = await state(page);
       if (k === 'C') check('C: Or\'s old backup (no username) is his again: his name from his games, his trees, prep and seed, Today his plan', s.user === name && s.cfg === 1 && s.trees === 'white,dragon,gr' && s.preps === 'najdorf' && s.seed > 200 && !s.welcome && s.plan, JSON.stringify(s));
       else check('D: a made-up player\'s old backup: his name from his games, the defaults (no trees, no seed request), Today his plan', s.user === name && s.cfg === 1 && s.trees === '' && s.seed === 0 && !seeds.length && !s.welcome && s.plan, JSON.stringify({ ...s, seeds }));
       check(`${k}: no errors`, errs.list.length === 0, errs.list.join(' | '));
     } catch (e) { check(`${k}: ran`, false, e.message.split('\n')[0]); }
+    await close();
+  }
+  /* E: Bini types his name into the welcome */
+  {
+    const { page, close } = await launch({ phone: true, baseURL: url, browser });
+    const errs = errors(page), seeds = [];
+    page.on('request', r => { if (/\/data\/games-seed/.test(r.url())) seeds.push(r.url().replace(/^.*\/data\//, '')); });
+    try {
+      await page.goto(`${url}/?dev&fresh#today`); await booted(page); await page.waitForTimeout(1000);
+      await page.fill('#ccu', 'bi-p'); await page.click('#ccgo'); await page.waitForTimeout(4000);
+      const b = await page.evaluate(() => { const c = window.__ct, S = c.S; return { user: S.meta.ccUser, trees: c.activeTrees().map(T => T.key).join(','), white: c.TREES.white.sub, dragon: c.TREES.dragon.P.some(P => P.id.startsWith('adg-')), preps: c.prepTrees().length, games: S.meta.games, seed: S.seedCount, owner: !!S.meta.owner, legacy: !!S.meta.legacy, rules: !!S.meta.rules }; });
+      check('E: "bi-p" in the welcome: Bini\'s trees (his White, his 2...g6 Dragon, his d tree), no prep, blitz, his 237 seed games, no rules, not the owner', b.user === 'bi-p' && b.trees === 'white,dragon,d' && /Italian/.test(b.white) && b.dragon && b.preps === 0 && b.games === 'blitz' && b.seed === 237 && !b.owner && b.legacy && !b.rules, JSON.stringify(b));
+      check('E: only his seed file was asked for, never Or\'s', seeds.length > 0 && seeds.every(u => u === 'games-seed-bi-p.json'), seeds.join(' '));
+      check('E: no errors', errs.list.length === 0, errs.list.join(' | '));
+    } catch (e) { check('E: ran', false, e.message.split('\n')[0]); }
+    await close();
+  }
+  /* F: a typo fixed in Settings */
+  for (const lang of ['en', 'he']) {
+    const { page, close } = await launch({ phone: true, lang, baseURL: url, browser });
+    const errs = errors(page);
+    try {
+      await page.goto(`${url}/?dev&fresh#today`); await booted(page); await page.waitForTimeout(1000);
+      await page.fill('#ccu', 'bip'); await page.click('#ccgo'); await page.waitForTimeout(2000);
+      const t = await page.evaluate(() => ({ user: window.__ct.S.meta.ccUser, cfg: window.__ct.S.meta.cfg, trees: window.__ct.activeTrees().length }));
+      check(`F ${lang}: "bip" (a typo) gets the defaults`, t.user === 'bip' && t.cfg === 1 && t.trees === 0, JSON.stringify(t));
+      await page.evaluate(() => { location.hash = 'settings'; }); await page.waitForTimeout(1500);
+      const card = await page.evaluate(() => { const c = document.querySelector('#namecard'); return c && { h: c.querySelector('h2').textContent, save: c.querySelector('#ccnsave').textContent, v: c.querySelector('#ccn').value }; });
+      check(`F ${lang}: Settings has the Chess.com username, in ${lang === 'he' ? 'Hebrew' : 'English'}`, card && card.v === 'bip' && (lang === 'he' ? /[֐-׿]/.test(card.h) && /[֐-׿]/.test(card.save) : card.h === 'Chess.com username'), JSON.stringify(card));
+      await page.fill('#ccn', 'bi-p'); await page.click('#ccnsave'); await page.waitForTimeout(4000);
+      const f = await page.evaluate(() => { const c = window.__ct, S = c.S; return { user: S.meta.ccUser, trees: c.activeTrees().map(T => T.key).join(','), games: S.meta.games, seed: S.seedCount, msg: document.querySelector('#ccnmsg').textContent }; });
+      check(`F ${lang}: corrected to "bi-p": Bini's trees, blitz and his seed; the saved note in his language`, f.user === 'bi-p' && f.trees === 'white,dragon,d' && f.games === 'blitz' && f.seed === 237 && (lang === 'he' ? /[֐-׿]/.test(f.msg) : f.msg === 'Saved.'), JSON.stringify(f));
+      await page.fill('#ccn', 'bob_tester123'); await page.click('#ccnsave'); await page.waitForTimeout(1500);
+      const g = await page.evaluate(() => { const c = window.__ct, S = c.S; return { user: S.meta.ccUser, trees: c.activeTrees().map(T => T.key).join(','), games: S.meta.games }; });
+      check(`F ${lang}: then a non-legacy name keeps what the profile has`, g.user === 'bob_tester123' && g.trees === 'white,dragon,d' && g.games === 'blitz', JSON.stringify(g));
+      check(`F ${lang}: no errors`, errs.list.length === 0, errs.list.join(' | '));
+    } catch (e) { check(`F ${lang}: ran`, false, e.message.split('\n')[0]); }
+    await close();
+  }
+  /* G: two accounts on one device */
+  {
+    const { page, close } = await launch({ phone: true, baseURL: url, browser });
+    const errs = errors(page), seeds = [];
+    try {
+      await page.goto(`${url}/?dev&uid=acct-a#today`); await booted(page); await page.waitForTimeout(1500);
+      const kept = await page.evaluate(() => Object.keys(localStorage).filter(k => /^(ctCfg|ccUser):/.test(k)).sort());
+      check('G: account a (Or) leaves its copy under its own key', kept.join() === 'ccUser:acct-a:,ctCfg:acct-a:', kept.join());
+      page.on('request', r => { if (/\/data\/games-seed/.test(r.url())) seeds.push(r.url()); });
+      await page.goto(`${url}/?dev&uid=acct-b&loadfail#today`);
+      await page.waitForSelector('#nosave', { timeout: 30000 });
+      const legacyB = await page.evaluate(() => /Ask Or|Claude/.test(document.body.innerText));
+      await page.click('#nosave'); await booted(page); await page.waitForTimeout(1500);
+      const s = await state(page), left = await page.evaluate(() => Object.keys(localStorage).filter(k => /^(ctCfg|ccUser):/.test(k)));
+      check('G: account b, its saved data not loading, gets nothing of a\'s: no name, no trees, no seed, no legacy texts; a\'s copy is gone', !s.user && !s.cfg && s.trees === '' && s.seed === 0 && !seeds.length && s.welcome && !legacyB && !left.length, JSON.stringify({ ...s, seeds, legacyB, left }));
+      await page.goto(`${url}/?dev&uid=acct-b#settings`); await booted(page); await page.waitForTimeout(1200);
+      await page.evaluate(() => { localStorage.setItem('ctCfg:acct-b:', '{"ccUser":"x"}'); localStorage.setItem('ccUser:acct-b:', 'x'); window.addEventListener('beforeunload', () => sessionStorage.setItem('keysAtUnload', JSON.stringify(Object.keys(localStorage).filter(k => /^(ctCfg|ccUser):/.test(k))))); });
+      await page.click('#sout'); await page.waitForTimeout(3000);
+      const atUnload = await page.evaluate(() => sessionStorage.getItem('keysAtUnload'));
+      check('G: signing out clears what this device kept of the account', atUnload === '[]', String(atUnload));
+      check('G: no errors', errs.list.length === 0, errs.list.join(' | '));
+    } catch (e) { check('G: ran', false, e.message.split('\n')[0]); }
     await close();
   }
   return fails;

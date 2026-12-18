@@ -141,3 +141,12 @@ test('5 a save without a username: its games name him (the winner Chess.com name
   assert.equal(PF.inferUser([...mine(4), g('loss', 'bob_1 won by checkmate', 'bob_1')]), '', 'a name of his opponents is never his');
   assert.equal(PF.inferUser([]), ''); assert.equal(PF.inferUser(undefined), '');
 });
+
+test('5 a name corrected to a legacy one, on a profile with no trees or seed of its own yet, takes that legacy config', () => {
+  const m = { ccUser: 'bip' }; PF.configure(m, 'bip');
+  assert.deepEqual([m.rep, m.games, m.rules, m.cfg], [{}, 'rapid', false, LEG.CFG_V]);
+  m.ccUser = 'bi-p'; assert.equal(LEG.adopt(m, 'bi-p'), true);
+  assert.deepEqual(m.rep, { w: 'white-b', e4: 'dragon-b', d: 'd-b', kept: ['scand'] }); assert.equal(m.games, 'blitz'); assert.equal(m.rules, undefined);
+  assert.equal(LEG.seedUrl(m.seed), 'data/games-seed-bi-p.json'); assert.equal(m.cfg, LEG.CFG_V);
+  const s = { cfg: LEG.CFG_V, rep: {}, games: 'rapid' }; assert.equal(LEG.adopt(s, 'bob123'), false); assert.deepEqual(s, { cfg: LEG.CFG_V, rep: {}, games: 'rapid' }, 'any other name: the profile keeps what it has');
+});

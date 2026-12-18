@@ -274,6 +274,7 @@ const moveSound = mv => (mv && /[+#]/.test(mv.san || '') ? sfx.check : mv && mv.
 async function load() {
   // the stored games and the saved progress load at the same time (and the list of profiles with them: the start waits for it after)
   const mode = await store.open();
+  forgetOtherAccount(); // (another account on this device: nothing of the last one's profiles is used)
   S.profilesP = store.loadProfiles();
   if (mode === 'db') await loadSaved();
   else if (/[?&]loadfail\b/.test(location.search)) S.loadError = 'unavailable (?dev&loadfail)';
@@ -282,10 +283,11 @@ async function load() {
 async function decideUser() {
   const m = S.meta || {}, mode = store.storageMode();
   // the username is in the saved data; a save from before usernames (an old backup) names it in its games (js/profile.js inferUser); a page
-  // that can't save is ?dev. A fresh profile has none until the welcome asks it.
-  USER = (m.ccUser || PF.inferUser(S.games) || (mode !== 'db' ? devUser() : '')).toLowerCase();
-  if (mode === 'db' && USER && !m.ccUser && !S.loadError) { S.meta.ccUser = USER; saveMeta(); }
-  if (USER) try { localStorage.setItem('ccUser:' + store.currentProfile(), USER); } catch (e) { /* no storage */ }
+  // that can't save is ?dev. A fresh profile has none until the welcome asks it; a name its games give is asked once there (S.inferred).
+  const inferred = m.ccUser ? '' : PF.inferUser(S.games);
+  USER = (m.ccUser || (inferred ? '' : mode !== 'db' ? devUser() : '')).toLowerCase();
+  S.inferred = USER ? '' : inferred;
+  if (USER && uidNow()) try { localStorage.setItem(devKey('ccUser'), USER); } catch (e) { /* no storage */ }
   applyConfig();
   if (seedUrl() && !S.seedCount) seedFetch(seedUrl()).catch(() => {}); // downloads while the move cards are made
   ensureCards();
@@ -296,20 +298,27 @@ async function decideUser() {
 // username or saved progress) and saved; this device keeps a copy; the trees follow it.
 function applyConfig() {
   const data = !!(S.games.length || S.imported.size || Object.keys(S.deck).length || (S.meta.xp || {}).total);
-  if (PF.configure(S.meta, USER, { data }) && !S.loadError) saveMeta();
+  if (!S.inferred && PF.configure(S.meta, USER, { data }) && !S.loadError) saveMeta(); // (a name its games give waits for his yes)
   if (!S.loadError) keepCfg(S.meta, USER);
   applyRep();
 }
 // this device's copy of the profile's config and username (js/profile.js cfgCopy), kept each time its saved data loads
-const keepCfg = (meta, user) => { try { localStorage.setItem('ctCfg:' + store.currentProfile(), JSON.stringify(PF.cfgCopy(meta, user))); } catch (e) { /* no storage */ } };
-const cfgKept = () => { try { return JSON.parse(localStorage.getItem('ctCfg:' + store.currentProfile()) || 'null'); } catch (e) { return null; } };
+const keepCfg = (meta, user) => { if (uidNow()) try { localStorage.setItem(devKey('ctCfg'), JSON.stringify(PF.cfgCopy(meta, user))); } catch (e) { /* no storage */ } };
+const cfgKept = () => { if (!uidNow()) return null; try { return JSON.parse(localStorage.getItem(devKey('ctCfg')) || 'null'); } catch (e) { return null; } };
+// What this device keeps of a profile (its config copy, ctCfg; its username, ccUser) is keyed by the signed-in account (its Firebase uid;
+// ?dev: 'dev', or ?dev&uid=<x> for the e2e) and the profile, and goes when he signs out or another account signs in on this device.
+const devUid = () => { const m = /[?&]uid=([\w-]+)/.exec(location.search); return m ? m[1] : 'dev'; };
+const uidNow = () => (store.user && store.user.uid) || (store.storageMode() === 'memory' ? devUid() : '');
+const devKey = k => `${k}:${uidNow()}:${store.currentProfile()}`;
+function forgetAccount() { try { for (const k of Object.keys(localStorage)) if (/^(ctCfg|ccUser):/.test(k)) localStorage.removeItem(k); localStorage.removeItem('ctUid'); } catch (e) { /* no storage */ } }
+function forgetOtherAccount() { const uid = uidNow(); let last = null; try { last = localStorage.getItem('ctUid'); } catch (e) { /* no storage */ } if (last === uid) return; forgetAccount(); try { localStorage.setItem('ctUid', uid); } catch (e) { /* no storage */ } }
 // the texts of the claude.ai version: for a legacy profile (before its saved data is in: as this device last saw it)
 const legacyNow = () => !!(S.meta.cfg ? S.meta.legacy : (cfgKept() || {}).legacy);
 // The saved progress did not load and he trains without saving: as the profile this device last opened, with its config as this device
 // kept it (its username alone on a device from before the copy), so his trees and seed are there. Nothing is saved meanwhile.
 async function offlineProfile() {
   let c = cfgKept();
-  if (!c) try { const u = localStorage.getItem('ccUser:' + store.currentProfile()); if (u) c = { ccUser: u }; } catch (e) { /* no storage */ }
+  if (!c && uidNow()) try { const u = localStorage.getItem(devKey('ccUser')); if (u) c = { ccUser: u }; } catch (e) { /* no storage */ }
   PF.cfgRestore(S.meta, c);
   USER = String(S.meta.ccUser || '').toLowerCase();
   applyConfig();
@@ -402,8 +411,9 @@ async function loadBackupMemory(data) {
   }
   S.reviews = {}; for (const r of all.reviews) S.reviews[r.id] = r;
   { const sp = store.splitCards(all.deck); S.deck = {}; for (const d of sp.deck) S.deck[d.id] = d; S.cards = sp.cards; }
-  USER = (S.meta.ccUser || PF.inferUser(all.games) || devUser()).toLowerCase();
-  if (!S.meta.ccUser && PF.inferUser(all.games)) { S.meta.ccUser = USER; saveMeta(); } // a backup from before usernames: its games name him
+  const inferred = S.meta.ccUser ? '' : PF.inferUser(all.games); // a backup from before usernames: its games name him, asked once on the welcome
+  USER = (S.meta.ccUser || (inferred ? '' : devUser())).toLowerCase();
+  S.inferred = USER ? '' : inferred;
   applyConfig(); ensureCards();
   if (seedUrl() && !S.seedCount) await loadSeed();
   S.games.sort((a, b) => b.end - a.end);
@@ -417,31 +427,43 @@ async function loadBackupMemory(data) {
 // welcome card with the username form, which imports need to pick his side of each game, and the backup file of an earlier save. The
 // first-run lane replaces it. Once the name is saved the profile has its config (the defaults) and Today is its plan.
 function vWelcome() {
+  const ask = S.inferred;
   view.innerHTML = `${pageHead('Today')}<section class="card" id="welcome"><h2>Welcome to Chess trainer</h2>
       <p>It trains you on your own games.</p>
+      ${ask ? `<div class="helpbox" id="whoask"><p><b>Is this your Chess.com username?</b></p><p class="big" data-notr>${esc(ask)}</p>
+        <div class="row"><button type="button" id="whoyes">Yes</button><button type="button" class="alt" id="whochange">Change</button></div></div>` : ''}
+      <div id="whoform" ${ask ? 'hidden' : ''}>
       <p>The first-run setup (your games, your level and your openings) is coming soon. Meanwhile, tell the app your Chess.com username.</p>
       <label for="ccu"><b>Your Chess.com username</b></label>
-      <input id="ccu" class="field" autocomplete="off" autocapitalize="off" spellcheck="false" value="${esc(USER)}">
+      <input id="ccu" class="field" autocomplete="off" autocapitalize="off" spellcheck="false" value="${esc(USER || ask || '')}">
       <p class="soft">The app uses it to find your side in the games you import (rapid, 10 minutes or more).</p>
       <label for="ccr"><b>Your rapid rating, roughly</b></label>
       <input id="ccr" inputmode="numeric" placeholder="${esc(trNow('for example 1200'))}" autocomplete="off" class="field" value="${S.meta.selfRating || ''}">
       <p class="soft">Puzzles and the engine start at your level. If you don't know, leave it empty.</p>
       <div class="row"><button type="button" id="ccgo">Start</button></div><p class="msg bad" id="ccmsg"></p>
-      <details class="helpbox" style="margin-top:12px"><summary><b>Bring over progress from a backup file</b></summary><p>Replaces this profile's progress with the backup's.</p><div id="bkin"></div></details></section>`;
+      <details class="helpbox" style="margin-top:12px"><summary><b>Bring over progress from a backup file</b></summary><p>Replaces this profile's progress with the backup's.</p><div id="bkin"></div></details></div></section>`;
+  const done = () => { const h = S.games.length && !S.meta.introDone ? '#intro-1' : '#today'; if (location.hash === h) route(); else location.hash = h; };
   const go1 = async () => {
     const u = $('#ccu').value.trim().toLowerCase();
     if (!/^[a-z0-9_-]{3,25}$/.test(u)) { $('#ccmsg').textContent = trNow('Type your username as it shows on Chess.com.'); return; }
     $('#ccgo').disabled = true;
     const rr = +($('#ccr').value || '').replace(/\D/g, ''); if (rr >= 300 && rr <= 3200) S.meta.selfRating = rr;
-    USER = u; S.meta.ccUser = u; if (!S.loadError) saveMeta();
-    try { localStorage.setItem('ccUser:' + store.currentProfile(), u); } catch (e) { /* no storage */ }
-    applyConfig(); ensureCards(); // (a stranger's name gives the defaults, a legacy one its own config)
-    if (seedUrl() && !S.seedCount) await loadSeed();
-    const h = S.games.length && !S.meta.introDone ? '#intro-1' : '#today';
-    if (location.hash === h) route(); else location.hash = h;
+    await setUsername(u); done();
   };
   $('#ccgo').onclick = go1; $('#ccu').onkeydown = e => { if (e.key === 'Enter') go1(); };
+  if (ask) { $('#whoyes').onclick = async () => { $('#whoyes').disabled = true; await setUsername(ask); done(); }; $('#whochange').onclick = () => { $('#whoask').hidden = true; $('#whoform').hidden = false; $('#ccu').focus(); }; }
   backupPicker($('#bkin'));
+}
+// A username saved (the welcome, its yes, Settings). A profile without a config gets one (a legacy name its own, any other the defaults);
+// one that has a config keeps it, unless the new name is a legacy one and the profile has no trees or seed of its own yet: then it takes that
+// legacy config (a typo of a legacy name fixed in Settings; js/legacy.js adopt).
+async function setUsername(u) {
+  USER = u; S.meta.ccUser = u; S.inferred = '';
+  if (uidNow()) try { localStorage.setItem(devKey('ccUser'), u); } catch (e) { /* no storage */ }
+  if (S.meta.cfg && !RC.hasRep(S.meta.rep) && !S.meta.seed) LEG.adopt(S.meta, u);
+  if (!S.loadError) saveMeta();
+  applyConfig(); ensureCards(); // (a stranger's name gives the defaults, a legacy one its own config)
+  if (seedUrl() && !S.seedCount) await loadSeed();
 }
 async function loadSaved() {
   try {
@@ -9063,6 +9085,9 @@ function vSettings() {
     <div class="opts two">${['full', 'lite'].map(k => `<button type="button" class="opt ${engine.wanted() === k ? 'on' : ''}" data-eng="${k}" aria-pressed="${engine.wanted() === k}"><b class="aa">${k === 'full' ? 'Full' : 'Lite'}</b><span>${k === 'full' ? 'Strongest · 100 MB once' : 'Small · fast'}</span></button>`).join('')}</div>
     <p class="note" id="engstat" style="margin-top:8px"></p>
     <div class="row"><button type="button" class="alt" id="engtest">Test it on this device</button></div></section>
+  <section class="card" id="namecard"><h2>Chess.com username</h2><p class="note">Your games are found by this name.</p>
+    <input id="ccn" class="field" autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="Chess.com username" value="${esc(USER)}">
+    <div class="row"><button type="button" class="alt" id="ccnsave">Save</button></div><p class="msg" id="ccnmsg"></p></section>
   <section class="card"><h2>Account</h2><p class="note">Signed in as <b>${esc((store.user && store.user.email) || '')}</b>. Chess.com: <b data-notr>${esc(USER)}</b>. These settings are kept on this device; your training progress is in your Google account.</p>
     <div class="row"><button type="button" class="alt" id="sout">Sign out</button></div>
     <details class="helpbox" style="margin-top:12px"><summary><b>Bring over progress from a backup file</b></summary><p>Replaces this profile's progress with the backup's.</p><div id="bkin2"></div></details></section>`;
@@ -9089,8 +9114,15 @@ function vSettings() {
     const k = b.dataset.sw; setPref(k, !PREF[k]); b.setAttribute('aria-checked', !!PREF[k]);
     if (k === 'coords') draw(); if (k === 'sound' && PREF.sound) sfx.move(); if (k === 'vibe') buzz(40); if (k === 'setSkin') markMode();
   };
-  $('#sout').onclick = async () => { await store.signOut(); location.hash = ''; location.reload(); };
+  $('#sout').onclick = async () => { forgetAccount(); await store.signOut(); location.hash = ''; location.reload(); };
   backupPicker($('#bkin2'));
+  $('#ccnsave').onclick = async () => {
+    const u = $('#ccn').value.trim().toLowerCase(), msg = $('#ccnmsg');
+    if (!/^[a-z0-9_-]{3,25}$/.test(u)) { msg.className = 'msg bad'; msg.textContent = trNow('Type your username as it shows on Chess.com.'); return; }
+    if (u !== USER) await setUsername(u);
+    document.body.classList.toggle('norep', !hasRep());
+    msg.className = 'msg ok'; msg.textContent = trNow('Saved.');
+  };
   $('#rules').onclick = () => { S.meta.rules = !gameRules(); saveMeta(); $('#rules').setAttribute('aria-checked', !!S.meta.rules); };
   $('#fpcount').onclick = () => { S.meta.fpCount = !fpCountThem(); saveMeta(); $('#fpcount').setAttribute('aria-checked', fpCountThem()); }; // fair play (js/fairplay.js): per profile
   for (const b of view.querySelectorAll('#langs [data-l]')) b.onclick = () => { setLang(b.dataset.l); applyDir(); route(); };

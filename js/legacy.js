@@ -32,3 +32,14 @@ export function migrate(meta, user) {
   meta.cfg = CFG_V;
   return true;
 }
+
+// A name changed to a legacy one on a profile that has no trees or seed of its own yet (a typo fixed in Settings): it takes that legacy
+// config in place of the defaults. -> true when it did.
+export function adopt(meta, user) {
+  const u = String(user || '').toLowerCase();
+  if (!meta || !Object.hasOwn(CONFIG, u)) return false;
+  for (const k of ['rep', 'games', 'rules', 'seed', 'owner', 'legacy']) delete meta[k];
+  for (const [k, v] of Object.entries(CONFIG[u])) meta[k] = JSON.parse(JSON.stringify(v));
+  meta.cfg = CFG_V;
+  return true;
+}
