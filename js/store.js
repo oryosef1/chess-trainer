@@ -174,6 +174,30 @@ export async function saveProfiles(list) {
   try { localStorage.setItem('profiles1', JSON.stringify(list)); } catch (e) { /* no storage */ }
 }
 
+// Delete everything saved for this profile: every game, review and deck document (the opening cards too), then the profile's meta document.
+// Pending writes are dropped first and nothing is saved after (ready = false), so a late write cannot bring a document back. The account's profile
+// list and other profiles are not touched. -> how many documents went, per collection. Throws when a delete fails (the rest may be gone: run it again).
+export async function eraseProfile(onStep) {
+  const COLLS = ['games', 'reviews', 'deck'];
+  ready = false;
+  for (const q of queue.values()) { q.body = null; clearTimeout(q.timer); }
+  for (let i = 0; i < 100 && [...queue.values()].some(q => q.running); i++) await new Promise(r => setTimeout(r, 50));
+  queue.clear(); emit();
+  if (mode !== 'db') {
+    const n = Object.fromEntries(COLLS.map(c => [c, Object.keys((mem && mem[c]) || {}).length])); n.meta = mem && mem.meta ? 1 : 0;
+    mem = { meta: null, games: {}, reviews: {}, deck: {} };
+    return n;
+  }
+  const n = { meta: 0 };
+  for (const c of COLLS) {
+    const ids = (await readColl(c)).map(d => d.id).filter(id => id !== undefined && id !== null);
+    n[c] = ids.length;
+    for (let i = 0; i < ids.length; i += 10) { await Promise.all(ids.slice(i, i + 10).map(id => base.collection(c).doc(String(id)).delete())); if (onStep) onStep(c, Math.min(ids.length, i + 10), ids.length); }
+  }
+  const m = await base.get(); if (m.exists) { await base.delete(); n.meta = 1; }
+  return n;
+}
+
 // bring over a whole backup (from the Claude version): meta, then every game, review and deck item
 export async function importBackup(data, onStep) {
   if (mode !== 'db') throw new Error('Sign in first');
@@ -238,4 +262,16 @@ export async function cachePut(k, v) {
   const ok = await new Promise(res => { try { const tx = db.transaction('kv', 'readwrite'); tx.objectStore('kv').put(v, key); tx.oncomplete = () => res(true); tx.onerror = tx.onabort = () => res(false); } catch (e) { res(false); } });
   if (ok) cmem.set(key, v);
   return ok;
+}
+
+// Delete what this device kept for this profile (the cache above, and the derived-data cache 'ct-derived' of js/dcache.js: positions of his games).
+// Best effort, never throws. The settings (prefs1) and the language stay: they hold nothing about his games.
+export async function eraseLocal() {
+  const prefix = `${currentProfile() || 'app'}:`;
+  for (const k of [...cmem.keys()]) if (k.startsWith(prefix)) cmem.delete(k);
+  try {
+    const db = await cacheDb();
+    if (db) await new Promise(res => { try { const tx = db.transaction('kv', 'readwrite'); tx.objectStore('kv').delete(IDBKeyRange.bound(prefix, prefix + '￿')); tx.oncomplete = tx.onerror = tx.onabort = () => res(); } catch (e) { res(); } });
+  } catch (e) { /* nothing kept */ }
+  try { if (typeof indexedDB !== 'undefined') await new Promise(res => { const r = indexedDB.deleteDatabase('ct-derived'); r.onsuccess = r.onerror = r.onblocked = () => res(); setTimeout(res, 1500); }); } catch (e) { /* none */ }
 }

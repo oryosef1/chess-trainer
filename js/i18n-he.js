@@ -39,6 +39,7 @@ import { HE_PREP } from './i18n-he-prep.js';
 import { HE_STATS } from './i18n-he-stats.js';
 import { HE_SKILLS } from './i18n-he-skills.js';
 import { HE_HEBREW } from './i18n-he-hebrew.js';
+import { HE_READY } from './i18n-he-ready.js';
 // Hebrew for the game-review explanations, translated once and kept here (no translation service needed).
 // Keys are the English sentences with moves, numbers and piece names replaced by ⟦n⟧ (see mask() in i18n.js).
 const S = {
@@ -56,9 +57,9 @@ const S = {
   "The line ⟦0⟧ wins a rook's worth of material.": 'הווריאנט ⟦0⟧ מרוויח חומר בשווי צריח.',
   'He answers ⟦0⟧, taking your ⟦1⟧ on ⟦2⟧.': 'הוא עונה ⟦0⟧ ולוקח את ה⟦1⟧ שלך ב־⟦2⟧.',
   'He answers ⟦0⟧, taking your ⟦1⟧ on ⟦2⟧ with check.': 'הוא עונה ⟦0⟧, לוקח את ה⟦1⟧ שלך ב־⟦2⟧ ונותן שח.',
-  'The better move was a ⟦0⟧ move. Before you move, look at what each ⟦1⟧ push, check and capture does.': 'המסע הטוב יותר היה מסע של ה⟦0⟧. לפני שאתה משחק, בדוק מה עושים כל דחיפת ⟦1⟧, כל שח וכל לקיחה.',
-  'The better move was a capture. Before you move, look at what each ⟦0⟧ push, check and capture does.': 'המסע הטוב יותר היה לקיחה. לפני שאתה משחק, בדוק מה עושים כל דחיפת ⟦0⟧, כל שח וכל לקיחה.',
-  'The better move was a check. Before you move, look at what each ⟦0⟧ push, check and capture does.': 'המסע הטוב יותר היה שח. לפני שאתה משחק, בדוק מה עושים כל דחיפת ⟦0⟧, כל שח וכל לקיחה.',
+  'The better move was a ⟦0⟧ move. Before you move, look at what each ⟦1⟧ push, check and capture does.': 'המסע הטוב יותר היה מסע של ה⟦0⟧. לפני שאתה משחק, תבדוק מה עושים כל דחיפת ⟦1⟧, כל שח וכל לקיחה.',
+  'The better move was a capture. Before you move, look at what each ⟦0⟧ push, check and capture does.': 'המסע הטוב יותר היה לקיחה. לפני שאתה משחק, תבדוק מה עושים כל דחיפת ⟦0⟧, כל שח וכל לקיחה.',
+  'The better move was a check. Before you move, look at what each ⟦0⟧ push, check and capture does.': 'המסע הטוב יותר היה שח. לפני שאתה משחק, תבדוק מה עושים כל דחיפת ⟦0⟧, כל שח וכל לקיחה.',
   '⟦0⟧ kept the balance: ⟦1⟧.': '⟦0⟧ היה שומר על האיזון: ⟦1⟧.',
   '⟦0⟧ kept the advantage: ⟦1⟧.': '⟦0⟧ היה שומר על היתרון: ⟦1⟧.',
   '⟦0⟧ held on best: ⟦1⟧.': '⟦0⟧ היה מחזיק הכי טוב: ⟦1⟧.',
@@ -117,7 +118,7 @@ for (const [a, ha] of Object.entries(ST)) {
   S[`After the line ⟦0⟧ you are ${a}.`] = `אחרי הווריאנט ⟦0⟧ אתה ${ha}.`;
 }
 S['Move ⟦0⟧: find better'] = 'מסע ⟦0⟧: מצא מסע טוב יותר';
-S['Move ⟦0⟧: you played ⟦1⟧. Find something better.'] = 'מסע ⟦0⟧: שיחקת ⟦1⟧. מצא משהו טוב יותר.';
+S['Move ⟦0⟧: you played ⟦1⟧. Find something better.'] = 'מסע ⟦0⟧: שיחקת ⟦1⟧. תמצא משהו טוב יותר.';
 S['Here is the answer, and what happened in the game.'] = 'הנה התשובה, ומה קרה במשחק.';
 S['You played ⟦0⟧. Better was ⟦1⟧.'] = 'שיחקת ⟦0⟧. טוב יותר היה ⟦1⟧.';
 S['What happened after ⟦0⟧'] = 'מה קרה אחרי ⟦0⟧';
@@ -125,7 +126,7 @@ S['The better line, ⟦0⟧'] = 'הווריאנט הטוב יותר, ⟦0⟧';
 S['In the game'] = 'במשחק';
 S['Now'] = 'עכשיו';
 S['Play on from ⟦0⟧'] = 'המשך לשחק מ־⟦0⟧';
-S['Use ◀ ▶ under the board to step through it: green arrows are your moves, red his.'] = 'השתמש ב־◀ ▶ מתחת ללוח כדי לעבור על הווריאנט: חצים ירוקים הם המסעים שלך, אדומים שלו.';
+S['Use ◀ ▶ under the board to step through it: green arrows are your moves, red his.'] = 'תשתמש ב־◀ ▶ מתחת ללוח כדי לעבור על הווריאנט: חצים ירוקים הם המסעים שלך, אדומים שלו.';
 S['(Checking the line more deeply…)'] = '(בודק את הווריאנט לעומק…)';
 S['You spent ⟦0⟧ s on ⟦1⟧, with ⟦2⟧ left on your clock.'] = 'השקעת ⟦0⟧ שניות ב־⟦1⟧, ונשארו לך ⟦2⟧ בשעון.';
 S['Key moments'] = 'רגעים חשובים';
@@ -155,4 +156,5 @@ Object.assign(S, {
   'Caro-Kann lines': 'וריאנטים בקארו-קאן', 'Accelerated Dragon lines': 'וריאנטים בדרקון המואץ', 'Grünfeld lines': 'וריאנטים בגרינפלד',
 });
 Object.assign(S, HE_HEBREW);
+Object.assign(S, HE_READY); // the calendar reminder and Delete my data (2026-12-19)
 export const HE = S;

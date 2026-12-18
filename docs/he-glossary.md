@@ -24,7 +24,7 @@ One word per idea, the way Israeli club players say it. `tests/he-glossary.mjs` 
 
 ## Rules the code keeps
 
-- **The player is addressed in the masculine** ("אתה", "שחק", "תבדוק"). Buttons use the command form, coaching text the spoken future.
+- **The player is addressed in the masculine** ("אתה", "שחק", "תבדוק"). Buttons, tiles and their titles use the command form (בחר, שחק, הזז, לחץ), coaching and instruction sentences the spoken future (תבחר, תשחק, תזיז, תלחץ): never both in one sentence. A sentence is one whose English key ends in . ! ? or runs on after one, has nine words or more, or is a line of an opening tree; a button is a literal `<button>`, a word of `DICT` in js/i18n.js, or a label listed in `BUTTON_KEYS` (tests/he-glossary.test.mjs). A button name inside a sentence stays as the button is written ("לחץ על בדוק" becomes "תלחץ על בדוק"). `tests/he-glossary.mjs` holds the exact list of command forms and their future (`IMPERATIVE_TO_FUTURE`).
 - **A move is one left-to-right unit.** `js/i18n.js` isolates every move or run of moves (`15.Qf3`, `3...Bc5 4.O-O`, `Qd5?`) with U+2066 ... U+2069; the "?" and "!" belong to the move. Commas, colons and brackets stay outside.
 - **Player names and usernames are never translated** (`data-notr`) and sit in a `<bdi>` (`nm()` in js/app.js), or the names inside a sentence are placeholders that the translator puts back as written.
 - **One is written after its noun** ("טעות גסה אחת", "מסע חדש אחד", "משחק ראפיד אחד"), never as a digit before the noun ("1 טעויות"). The English singular exists only for 1, so its Hebrew has no number placeholder.

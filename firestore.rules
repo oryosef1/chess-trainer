@@ -1,0 +1,49 @@
+rules_version = '2';
+
+// Chess trainer security rules, kept in the repo (they used to live only in the Firebase console).
+// NOT deployed from here: Or (or the session that publishes) copies them to the console / runs
+// `firebase deploy --only firestore:rules` by hand. Tests: `npm run test:rules` (Firestore emulator, needs Java).
+//
+// MODE 1: CURRENT (invite-only). Reproduces the live console rules exactly:
+//   only the approved Google accounts, with a verified email, can read and write users/{uid}/** and only their own uid.
+//
+// MODE 2: OPEN SIGN-UP (ready, off). See docs/specs/2026-12-19-new-users.md, D6. To switch: comment out the
+//   "MODE 1" block below, un-comment the "MODE 2" block, run `npm run test:rules` with CT_RULES_MODE=open, then deploy.
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // ---------------- MODE 1: CURRENT (invite-only) ----------------
+    function approved() {
+      return request.auth != null
+        && request.auth.token.email_verified == true
+        && request.auth.token.email in [
+          'ory7724@gmail.com',
+          'ory7244@gmail.com',
+          'yuvalorperelman@gmail.com',
+          'binip7724@gmail.com'
+        ];
+    }
+    match /users/{uid}/{document=**} {
+      allow read, write: if approved() && request.auth.uid == uid;
+    }
+
+    // ---------------- MODE 2: OPEN SIGN-UP (off) ----------------
+    // Any signed-in user, anonymous included, reaches only their own documents. Entitlements (the paid plan) and the
+    // server-written fields of reminders are written only by Cloud Functions (the Admin SDK ignores these rules),
+    // so a client may read its own entitlement but never write it.
+    //
+    // match /users/{uid}/{document=**} {
+    //   allow read, write: if request.auth != null && request.auth.uid == uid;
+    // }
+    // match /entitlements/{uid} {
+    //   allow read: if request.auth != null && request.auth.uid == uid;
+    //   allow write: if false;
+    // }
+    // match /reminders/{uid} {
+    //   allow read: if request.auth != null && request.auth.uid == uid;
+    //   allow write: if false; // the app writes the client-owned fields through a function, or this is narrowed when B2 is built
+    // }
+    // (everything else is denied by default)
+  }
+}

@@ -112,7 +112,7 @@ export const HE_NAJDORF = {
  "It wins your ⟦0⟧": "זה מרוויח את ה⟦0⟧ שלך",
  "It guards his ⟦0⟧": "זה שומר על ה⟦0⟧ שלו",
  "Guard ⟦0⟧ and take the ⟦1⟧ square from his ⟦2⟧. Your ⟦3⟧ goes long later.": "תגן על ⟦0⟧ ותיקח את המשבצת ⟦1⟧ מה⟦2⟧ שלו. ה⟦3⟧ שלך יעשה הצרחה ארוכה אחר כך.",
- "Put the ⟦0⟧ where it guards ⟦1⟧. Only now is ⟦2⟧ safe (see the trap below).": "תשים את ה⟦0⟧ במקום שבו הוא שומר על ⟦1⟧. רק עכשיו ⟦2⟧ בטוח (ראה את המלכודת למטה).",
+ "Put the ⟦0⟧ where it guards ⟦1⟧. Only now is ⟦2⟧ safe (see the trap below).": "תשים את ה⟦0⟧ במקום שבו הוא שומר על ⟦1⟧. רק עכשיו ⟦2⟧ בטוח (תראה את המלכודת למטה).",
  "His knights on ⟦0⟧ and ⟦1⟧ both look at your ⟦2⟧ ⟦3⟧. What do you play?": "הפרשים שלו ב־⟦0⟧ וב־⟦1⟧ מסתכלים שניהם על ה⟦3⟧ שלך ב־⟦2⟧. מה אתה משחק?",
  "Right. Now ...⟦0⟧ is met by ⟦1⟧, and ⟦2⟧ and long castling come next (engine: about +⟦3⟧).": "נכון. עכשיו על ...⟦0⟧ עונים ⟦1⟧, ואחר כך באים ⟦2⟧ והצרחה ארוכה (המנוע: בערך ⟦3⟧+).",
  "...⟦0⟧! and ⟦1⟧ runs into ...⟦2⟧, a fork of your ⟦3⟧ and ⟦4⟧ (engine: Black about +⟦5⟧).": "...⟦0⟧! ו־⟦1⟧ נתקל ב־...⟦2⟧, מזלג על ה⟦3⟧ וה⟦4⟧ שלך (המנוע: לשחור בערך ⟦5⟧+).",

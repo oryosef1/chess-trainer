@@ -32,3 +32,44 @@ export const badPlural = s => {
   if (m) return m[0];
   return null;
 };
+
+// ---- Voice: a button is commanded (בחר, שחק, הזז, לחץ), a coach or instruction sentence is spoken in the future (תבחר, תשחק, תזיז, תלחץ) ----
+// Exact lists, no guessing from grammar: IMPERATIVE_TO_FUTURE is every command form the app uses and the future form that replaces it in a sentence.
+export const IMPERATIVE_TO_FUTURE = {
+  'קח': 'תיקח', 'שים': 'תשים', 'ספור': 'תספור', 'חפש': 'תחפש', 'החלף': 'תחליף', 'תקוף': 'תתקוף', 'התחל': 'תתחיל', 'הוצא': 'תוציא', 'הורד': 'תוריד', 'שפר': 'תשפר',
+  'השתמש': 'תשתמש', 'הצרח': 'תצריח', 'היזהר': 'תיזהר', 'הוסף': 'תוסיף', 'הצג': 'תציג', 'גרש': 'תגרש', 'תן': 'תיתן', 'מצא': 'תמצא', 'עשה': 'תעשה', 'ענה': 'תענה',
+  'בנה': 'תבנה', 'פתח': 'תפתח', 'ראה': 'תראה', 'חשוב': 'תחשוב', 'סגור': 'תסגור', 'שמור': 'תשמור', 'דחוף': 'תדחוף', 'עצור': 'תעצור', 'עזב': 'תעזוב', 'למד': 'תלמד',
+  'בחר': 'תבחר', 'שאל': 'תשאל', 'שחרר': 'תשחרר', 'סיים': 'תסיים', 'החזק': 'תחזיק', 'המשך': 'תמשיך', 'גן': 'תגן', 'נסה': 'תנסה', 'זכור': 'תזכור', 'שחק': 'תשחק',
+  'בדוק': 'תבדוק', 'הראה': 'תראה', 'דמיין': 'תדמיין', 'נחש': 'תנחש', 'כתוב': 'תכתוב', 'סקור': 'תסקור', 'רשום': 'תרשום', 'הזז': 'תזיז', 'מחק': 'תמחק', 'נסח': 'תנסח',
+  'זרוק': 'תזרוק', 'הסתכל': 'תסתכל', 'התפתח': 'תתפתח', 'תרגל': 'תתרגל', 'חזור': 'תחזור', 'פתור': 'תפתור', 'בטל': 'תבטל', 'הסתר': 'תסתיר', 'תפוס': 'תתפוס',
+  'התכונן': 'תתכונן', 'נצל': 'תנצל', 'חסום': 'תחסום', 'הצל': 'תציל', 'החזר': 'תחזיר', 'נצח': 'תנצח', 'ייבא': 'תייבא', 'הגע': 'תגיע', 'הקלד': 'תקלד', 'נתק': 'תנתק',
+  'השב': 'תשיב', 'העתק': 'תעתיק', 'השווה': 'תשווה', 'לחץ': 'תלחץ',
+};
+export const FUTURE = new Set(Object.values(IMPERATIVE_TO_FUTURE));
+// the first word of a Hebrew string, without a leading ו, a quote or a bracket
+const firstWord = he => (he.replace(/^[^א-ת]+/, '').match(/^[א-ת]+/) || [''])[0];
+export const startsInFuture = he => { const w = firstWord(he); return FUTURE.has(w) || (w.startsWith('ו') && FUTURE.has(w.slice(1))); };
+export const startsInImperative = he => { const w = firstWord(he); return w in IMPERATIVE_TO_FUTURE; };
+
+// A coach or instruction sentence: the English key ends a sentence (. ! ?), runs on after one, has nine words or more, or is a line of an opening tree.
+// A button or tile (one with its note after a "·") is not.
+export const isSentenceKey = (key, treeText = '') => {
+  const k = key.trim();
+  if (k.includes(' · ')) return false;
+  if (/[.!?]\s*$/.test(k) || /[.!?]\s+\S/.test(k) || k.split(/\s+/).length >= 9) return true;
+  if (!treeText) return false;
+  const q = k.split(/⟦\d+⟧/).map(s => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('[^\'"`]{1,40}').replace(/\\?'/g, "['’]");
+  return new RegExp('(?<=["\'`])' + q + '(?=["\'`])').test(treeText);
+};
+// a bare imperative where the future is the rule: at the start of a clause (after . : ; ! ? , · ( or ואז / קודם / עכשיו / "after ⟦0⟧"), or one of the unambiguous commands anywhere
+// (never after על: 'לחץ על בדוק' names a button)
+const CLAUSE_BEFORE = '(?:^|[.!?:;·,—(]\\s*|(?<=\\s)(?:ו?אז|קודם|עכשיו|פשוט|רק|תמיד|שוב|ראשית|כך|גם|לפני כל מסע|בעמדות שקטות|בעמדה שקטה|בכל מסע)\\s+|(?<=(?:אחרי|לפני|נגד|על|אם|עם)\\s(?:\\.\\.\\.)?⟦\\d+⟧\\s))';
+const ANYWHERE = ['קח', 'שים', 'ספור', 'חפש', 'החלף', 'תקוף', 'התחל', 'הוצא', 'הורד', 'שפר', 'השתמש', 'הצרח', 'היזהר', 'הוסף', 'הצג', 'גרש'];
+const alts = a => [...a].sort((x, y) => y.length - x.length).join('|');
+const RE_CLAUSE = new RegExp(`(?:${CLAUSE_BEFORE})ו?(${alts(Object.keys(IMPERATIVE_TO_FUTURE).filter(w => w !== 'לחץ'))})(?![א-ת])`, 'g');
+const RE_ANY = new RegExp(`(?<![א-ת־])(?<!על )ו?(${alts(ANYWHERE)})(?![א-ת])`, 'g');
+// לחץ is also "pressure" ("לחץ על ⟦0⟧"): it is a command only where the English says tap or press
+const RE_TAP = new RegExp(`(?:${CLAUSE_BEFORE})ו?(לחץ)(?![א-ת])`, 'g');
+export const bareImperatives = (he, key = '') => [...new Set([...he.matchAll(RE_CLAUSE)].map(m => m[1])
+  .concat([...he.matchAll(RE_ANY)].map(m => m[1]))
+  .concat(/\b(?:Tap|tap|Press|press)\b/.test(key) && !/pressure/.test(key) ? [...he.matchAll(RE_TAP)].map(m => m[1]) : []))];
