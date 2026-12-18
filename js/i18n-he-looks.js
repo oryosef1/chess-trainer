@@ -17,5 +17,5 @@ export const HE_LOOKS = {
   "The whole app in the set's colours and heading font": "כל האפליקציה בצבעים ובגופן הכותרות של הערכה",
   "Set by": "נקבע לפי",
   "Show the coach": "להציג את המאמן",
-  "The knight beside the coach's words and on end screens": "הפרש לצד דברי המאמן ובמסכי הסיום",
+  "The ⟦0⟧ beside the coach's words and on end screens": "ה⟦0⟧ לצד דברי המאמן ובמסכי הסיום",   // (the dictionary masks piece names: "knight" is ⟦0⟧, written back in Hebrew)
 };
