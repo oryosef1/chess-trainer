@@ -25,7 +25,7 @@ export const HE_REVIEW = {
   'Time': 'זמן', 'Average per move': 'ממוצע למסע', 'Longest think': 'החשיבה הארוכה ביותר', 'Time left at the end': 'זמן שנשאר בסוף',
   'Time left': 'זמן שנותר', 'Time spent on this move': 'הזמן שהושקע במסע הזה', 'A long think': 'חשיבה ארוכה', 'Made with under a minute left': 'שוחק עם פחות מדקה על השעון',
   'checkmate': 'מט', 'he resigned': 'הוא נכנע', 'you resigned': 'נכנעת', 'on time': 'על הזמן', 'abandoned': 'נטש', 'stalemate': 'פט', 'repetition': 'חזרה על מסעים', 'agreed': 'בהסכמה', 'not enough material': 'אין מספיק חומר',
-  'Open on chess.com': 'פתח ב־chess.com',
+  'Open on chess.com': 'פתח ב־chess.com', 'Open on Lichess': 'פתח ב־Lichess',
   'Tap or drag the graph to jump to a move.': 'לחץ או גרור על הגרף כדי לקפוץ למסע.',
   'Start review': 'התחל סקירה', 'Your mistakes': 'הטעויות שלך', 'Back to the summary': 'חזרה לסיכום',
   'Next key moment': 'הרגע הבא', 'No more key moments.': 'אין עוד רגעים חשובים.',

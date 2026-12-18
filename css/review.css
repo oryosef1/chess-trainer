@@ -119,3 +119,7 @@ html.rtl #view .rvmore #rv-sum .rvi{transform:scaleX(-1)}
 #view .rvth .rvtv{font-size:calc(14px*var(--desk-scale,1));font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 #view .rvjump{display:inline-flex;flex-direction:column;align-items:center;gap:0;min-height:44px;padding:2px 12px;border-radius:var(--r-btn,12px);background:var(--tonal);color:var(--ink);font-weight:700;font-size:calc(17px*var(--desk-scale,1));line-height:1.2;text-transform:none;letter-spacing:0;border:0;box-shadow:none}
 #view .rvjump small{color:var(--soft);font-size:calc(12px*var(--desk-scale,1));font-weight:500}
+
+/* the coach box holds its mascot (a float): a one-line coach is as tall as the picture, and the buttons below never touch it */
+#view .rvcoach{display:flow-root;margin-bottom:12px}
+#view .rvcoach .coachfig{margin-block:0 2px}

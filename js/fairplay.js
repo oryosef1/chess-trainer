@@ -24,9 +24,10 @@ export function kindOf(status) {
 }
 export const entryOf = (cache, name) => (cache && cache[nameKey(name)]) || null;
 // A game of his on Chess.com: one with a Chess.com marker, its Link (g.url), its ECOUrl (g.eco, a Chess.com header: Lichess writes ECO) or a Chess.com
-// Site (g.site, set by the import). A game without one (a pasted Lichess game, say) is never asked about and never left out.
+// Site (g.site, set by the import). A game without one (a pasted game with no marker, say) is never asked about and never left out, nor is a
+// Lichess game (site 'lichess', js/sites.js), whatever else it carries.
 const CC = /(^|[/.\s])chess\.com\b/i;
-export const onChessCom = g => !!g && (CC.test(String(g.url || '')) || !!g.eco || g.site === 'chess.com');
+export const onChessCom = g => !!g && g.site !== 'lichess' && (CC.test(String(g.url || '')) || !!g.eco || g.site === 'chess.com');
 // a PGN's own marker, for the import: its Link, ECOUrl or Site names Chess.com
 export const pgnOnChessCom = pgn => /\[(?:Link|ECOUrl|Site) "[^"]*chess\.com[^"]*"\]/i.test(String(pgn || ''));
 export const statusOf = (cache, name) => kindOf((entryOf(cache, name) || {}).s);
