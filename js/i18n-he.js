@@ -30,8 +30,12 @@ import { HE_FACTS } from './i18n-he-facts.js';
 import { HE_SPAR } from './i18n-he-spar.js';
 import { HE_FIXUX } from './i18n-he-fixux.js';
 import { HE_ENDS } from './i18n-he-ends.js';
+import { HE_NAJDORF } from './i18n-he-najdorf.js';
 import { HE_THR } from './i18n-he-thr.js';
 import { HE_FP } from './i18n-he-fp.js';
+import { HE_PREP } from './i18n-he-prep.js';
+import { HE_STATS } from './i18n-he-stats.js';
+import { HE_SKILLS } from './i18n-he-skills.js';
 // Hebrew for the game-review explanations, translated once and kept here (no translation service needed).
 // Keys are the English sentences with moves, numbers and piece names replaced by ⟦n⟧ (see mask() in i18n.js).
 const S = {
@@ -132,6 +136,10 @@ Object.assign(S, HE_FACTS); // the content review fixes (js/trade.js and the coa
 Object.assign(S, HE_ENDS); // the line-end extensions of the opening trees (2026-12-18)
 Object.assign(S, HE_THR); // His threats (docs/specs/2026-12-18-his-threats.md)
 Object.assign(S, HE_FP); // fair play: games against accounts Chess.com closed for cheating (js/fairplay.js)
+Object.assign(S, HE_PREP); // Prep for an opponent (docs/specs/2026-12-18-prep.md)
+Object.assign(S, HE_NAJDORF); // the Najdorf prep tree and its Prep card (2026-12-18)
+Object.assign(S, HE_STATS); // one truth about him (docs/specs/2026-12-19-one-truth.md): the glossary's names, Me, the report
+Object.assign(S, HE_SKILLS); // skill ratings and insights (docs/specs/2026-12-18-skills.md): the card, the Skills page, each skill's detail
 // opening tree names, subtitles and counts (Openings and Me pages)
 Object.assign(S, {
   'Caro-Kann': 'קארו-קאן', 'Accelerated Dragon': 'הדרקון המואץ', 'Grünfeld': 'גרינפלד',

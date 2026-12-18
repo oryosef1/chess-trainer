@@ -5,17 +5,24 @@
 //   pace: { [kind]: seconds per item }   (missing kinds use START_PACE)
 //   done: { [blockId]: seconds done today }
 
+import { withSkill } from './skills.js'; // the one hook of the skill of the week (docs/specs/2026-12-18-skills.md)
+
 export const MIN_BLOCK = 15;
-// the blocks in order: hard thinking while fresh, then review, lighter work, play. max = the most minutes a queue can ask for
+// the blocks in order: hard thinking while fresh, then his games, the lighter work, play (learning review 2026-12-17, finding 9;
+// docs/specs/2026-12-19-today-plan.md). max = the most minutes a queue can ask for (Openings 45 -> 30, Endgames 20 -> 30);
+// floor = the minutes the block always gets on a day of FLOOR_FROM minutes or more (Openings is near the end now: its due cards still get time)
 export const BLOCKS = [
-  { id: 'openings', max: 45 }, { id: 'calc', max: 60 }, { id: 'tactics', max: 60 }, { id: 'games', max: 60 },
-  { id: 'lesson', max: 45 }, { id: 'endgames', max: 20 }, { id: 'play', max: 60 },
+  { id: 'calc', max: 60 }, { id: 'tactics', max: 60 }, { id: 'games', max: 60 }, { id: 'endgames', max: 30 },
+  { id: 'lesson', max: 45 }, { id: 'openings', max: 30, floor: 10 }, { id: 'play', max: 60 },
 ];
+export const FLOOR_FROM = 120;
 // spare time goes to the open-ended queues in this order, up to this many minutes
 export const SPARE = [['tactics', 90], ['calc', 60], ['play', 90]];
-export const START_PACE = { card: 20, newmove: 60, puzzle: 75, missed: 60, calc: 240, bc: 45, swap: 60, pun: 60, convlesson: 900, position: 90, reply: 60, lesson: 1500, endgame: 900, review: 600, coach: 2700, spar: 330, bforce: 100, thr: 70 };
+// lessonpz: a lesson of puzzles (its idea, then 8 puzzles); lesson: the others. place: a puzzle of the placement test. trd: one "Trade or keep?"
+// question; rookend: one real rook ending played out. prepspar: a session of three spars against the prep's opponent. bctac: a drill A item of the tactic must-do
+export const START_PACE = { card: 20, newmove: 60, puzzle: 75, missed: 60, calc: 240, bc: 45, swap: 60, pun: 60, convlesson: 900, position: 90, reply: 60, lesson: 1500, lessonpz: 600, place: 75, endgame: 900, trd: 45, rookend: 600, review: 600, coach: 2700, spar: 330, prepspar: 900, bforce: 100, thr: 70, bctac: 45 };
 // the block each kind of session belongs to
-export const KIND_BLOCK = { card: 'openings', newmove: 'openings', calc: 'calc', bc: 'calc', swap: 'calc', pun: 'games', convlesson: 'games', puzzle: 'tactics', missed: 'tactics', position: 'games', reply: 'games', review: 'games', lesson: 'lesson', endgame: 'endgames', coach: 'play', spar: 'openings', bforce: 'calc', thr: 'calc' };
+export const KIND_BLOCK = { card: 'openings', newmove: 'openings', calc: 'calc', bc: 'calc', swap: 'calc', pun: 'games', convlesson: 'games', puzzle: 'tactics', missed: 'tactics', position: 'games', reply: 'games', review: 'games', lesson: 'lesson', lessonpz: 'lesson', place: 'lesson', endgame: 'endgames', trd: 'endgames', rookend: 'endgames', coach: 'play', spar: 'openings', prepspar: 'openings', bforce: 'calc', thr: 'calc', bctac: 'tactics' };
 export const HOURS = [0.5, 1, 2, 3, 4, 5, 6];
 export const IDLE_SECS = 90;
 
@@ -48,17 +55,20 @@ const r1 = x => Math.round(x * 10) / 10;
 // -> { total, blocks: [{ id, minutes, max, need, doneMin, entries: [{ ...entry, planned, over, minutes }], overflow, open }], free, light }
 // Must-dos are funded first, in any block (the 30-minute day: up to 15 minutes in all); one that cannot get 5 minutes has planned 0 and counts as overflow.
 // A block's minutes include what is already done today, so the plan stays still while he works; a block with nothing left to do has exactly the minutes done.
-export function plan({ hours = 5, queues = {}, pace = {}, mustDos = [], done = {} }) {
+// maxes: { [blockId]: minutes } in place of a block's max (a dated prep that needs more of Openings)
+export function plan({ hours = 5, queues = {}, pace = {}, mustDos = [], done = {}, maxes = {}, skill = null }) {
   const total = Math.round(hours * 60), half = total <= 30;
-  const info = BLOCKS.map(b => {
-    // an entry marked `first` (the review of the last loss) is shown before the must-dos; the must-dos open the rest of the block
+  queues = withSkill(queues, half ? null : skill); // the skill of the week (docs/specs/2026-12-18-skills.md): first in its block, not a must-do; never on the 30-minute day
+  const info = BLOCKS.map(b0 => {
+    const b = maxes[b0.id] > 0 ? { ...b0, max: maxes[b0.id] } : b0;
+    // an entry marked `first` (the review of the last game, the skill of the week) is shown before the must-dos; the must-dos open the rest of the block
     const q = queues[b.id] || [];
     let entries = [...q.filter(e => e.first), ...mustDos.filter(m => m.block === b.id).map(m => ({ ...m, must: true })), ...q.filter(e => !e.first)];
     if (half) entries = entries.filter(e => e.must || (b.id === 'openings' && e.kind === 'card'));   // the 30-minute day: due opening cards and must-dos
-    return { id: b.id, max: b.max, entries, doneMin: (done[b.id] || 0) / 60, mustMin: 0, minutes: 0, spare: 0 };
+    return { id: b.id, max: b.max, floor: b.floor || 0, entries, doneMin: (done[b.id] || 0) / 60, mustMin: 0, minutes: 0, spare: 0 };
   });
   // 1. every must-do, first
-  // (the urgent `first` entry, the review of the last loss, is funded right after them, before any normal queue: it is never squeezed out
+  // (the urgent `first` entry, the review of the last game, is funded right after them, before any normal queue: it is never squeezed out
   // by the blocks before it, and it never pushes a must-do out)
   let pool = half ? 15 : total;
   for (const pass of [1, 0]) for (const b of info) for (const e of b.entries) {
@@ -76,15 +86,23 @@ export function plan({ hours = 5, queues = {}, pace = {}, mustDos = [], done = {
   for (const b of [...info].sort((x, y) => (y.mustMin - y.mustR) - (x.mustMin - x.mustR))) { if (extra <= 0) break; if (b.mustMin - b.mustR > 1e-9) { b.mustR++; extra--; } }
   const mustRound = info.reduce((a, b) => a + b.mustR, 0);
   let remaining = half ? total - mustRound : Math.max(0, total - mustRound);
+  // the floor: a block with one (Openings) keeps up to its floor of minutes out of the pool before the blocks ahead of it take theirs
+  const normalOf = b => b.entries.filter(e => !e.must && !e.first), floors = {};
+  if (!half && total >= FLOOR_FROM) for (const b of info) if (b.floor) {
+    const nd = need(normalOf(b), pace); if (nd <= 0) continue;
+    const f = Math.min(b.floor, Math.max(0, b.max - b.mustR), Math.ceil(nd + Math.max(0, b.doneMin - b.mustMin)), remaining);
+    if (f > 0) { floors[b.id] = f; remaining -= f; }
+  }
   // 2. the normal queues, in order
   for (const b of info) {
-    const normal = b.entries.filter(e => !e.must && !e.first), nd = need(normal, pace), carry = Math.max(0, b.doneMin - b.mustMin);
+    const normal = normalOf(b), nd = need(normal, pace), carry = Math.max(0, b.doneMin - b.mustMin), fl = floors[b.id] || 0;
+    remaining += fl;
     let alloc = 0;
     if (half) { if (b.id === 'openings') { const c = nd + carry; alloc = c > 0 ? Math.min(15, Math.max(c, MIN_SHOWN)) : 0; } }
     else if (nd <= 0) alloc = Math.min(Math.floor(carry), Math.max(0, b.max - b.mustMin));              // finished: exactly the minutes done
     else {
       const want = Math.max(MIN_BLOCK, Math.min(Math.max(0, b.max - b.mustMin), nd + carry));
-      alloc = want <= remaining ? want : remaining >= MIN_BLOCK ? remaining : Math.min(Math.floor(carry), want);
+      alloc = want <= remaining ? want : remaining >= MIN_BLOCK ? remaining : fl ? Math.min(want, remaining) : Math.min(Math.floor(carry), want);
     }
     b.norm = Math.round(alloc); remaining = Math.max(0, remaining - b.norm);
   }
@@ -117,3 +135,48 @@ export function plan({ hours = 5, queues = {}, pace = {}, mustDos = [], done = {
   const free = Math.round(remaining);
   return { total, blocks, free, light: !half && free >= 5 };
 }
+
+/* ---- docs/specs/2026-12-19-today-plan.md ---- */
+// D2: what Today shows for an entry is what the session started from it takes. -> { id, n, waiting } or null (open-ended, nothing planned)
+export const planCap = e => (e && !e.open && e.planned > 0 ? { id: e.id, n: e.planned, waiting: Math.max(0, e.n - e.planned) } : null);
+export const capList = (list, cap) => (cap && cap.n > 0 ? list.slice(0, cap.n) : list);
+// D1: a block's one line, "3 tasks · 45 min": the entries with planned work, and an open-ended one with 5 minutes or more
+export const blockTasks = b => b.entries.filter(e => (e.open ? e.minutes >= MIN_SHOWN : e.planned > 0)).length;
+// D1: "Continue · 41 left": the planned items left in a block (open-ended entries have no count)
+export const blockLeft = b => b.entries.reduce((a, e) => a + (e.open ? 0 : e.planned), 0);
+
+// D3 (3): the new moves a tree gives today. A tree under 30 days old: at most 10 (his setting if lower). A prep tree with a dated game:
+// the moves it had left this morning over the days before the game, at most 40 a day; the day before the game is kept for review (none
+// that day, nor on the day).
+export const YOUNG_DAYS = 30, YOUNG_LIMIT = 10, DEEP_PLY = 20, PREP_MAX = 40;
+export function treeNewCap({ limit = 25, ageDays = 0, daysLeft = null, left = 0 }) {
+  if (daysLeft != null) return daysLeft <= 1 ? 0 : Math.min(PREP_MAX, Math.ceil(left / (daysLeft - 1)));
+  return ageDays < YOUNG_DAYS ? Math.min(limit, YOUNG_LIMIT) : limit;
+}
+// D4: the prep's moves that cannot be learned before the game at 40 a day (said on Openings: learn the main lines first)
+export const prepWontFit = ({ daysLeft = null, left = 0 }) => (daysLeft == null ? 0 : Math.max(0, left - PREP_MAX * Math.max(0, daysLeft - 1)));
+// D3 (3): a line whose own moves start past ply 20 waits until his games reach the position it starts from (prep trees and the lines his games asked for are exempt)
+export const deepWaits = ({ from = 0, reached = 0, exempt = false }) => !exempt && from >= DEEP_PLY && !(reached > 0);
+
+// D3 (8): at most 2 new lessons a day; the placement test: up to 5 untouched lessons of puzzles from the basic tracks, one puzzle each
+// The placement test asks 2 puzzles of each lesson's theme; a lesson is placed only after both are solved first time (theme hidden)
+export const NEW_LESSONS_DAY = 2, PLACE_N = 5, PLACE_PER = 2, PLACE_TRACKS = ['Tactics', 'Mating patterns'];
+// answers: [{ lesson, ok }] -> the lessons with PLACE_PER first-try solves
+export const placedLessons = (answers, per = PLACE_PER) => { const n = {}; for (const a of answers) if (a.ok) n[a.lesson] = (n[a.lesson] || 0) + 1; return Object.keys(n).filter(k => n[k] >= per); };
+export const newLessonsLeft = done => Math.max(0, NEW_LESSONS_DAY - (done || 0));
+export const placeLessons = (lessons, has) => lessons.filter(L => L.theme && PLACE_TRACKS.includes(L.track) && !has(L)).slice(0, PLACE_N);
+// the kind of a lesson for its pace: a lesson of puzzles, or the others
+export const lessonKind = L => (L && L.theme ? 'lessonpz' : 'lesson');
+
+// D3 (10): the rated-game rules. The hour's break after a loss and the stop after 2 losses in a row stay; "3 a day" is gone: the next game
+// waits until his last game is reviewed (and the must-dos Today offers are done). -> { done, wait, why: 'stop' | 'break' | 'must' | 'review' | '' }
+export function ratedGate({ rules = true, lossRun = 0, breakUntil = 0, mustLeft = 0, lastUnreviewed = false, now = Date.now() }) {
+  if (!rules) return { done: false, wait: false, why: '' };
+  if (lossRun >= 2) return { done: true, wait: false, why: 'stop' };
+  if (breakUntil > now) return { done: false, wait: true, why: 'break' };
+  if (mustLeft > 0) return { done: false, wait: true, why: 'must' };
+  if (lastUnreviewed) return { done: false, wait: true, why: 'review' };
+  return { done: false, wait: false, why: '' };
+}
+// D3 (10): a game that reviews itself: under 10 moves, or abandoned or aborted (nothing to learn, and the review could never be finished)
+export const reviewsItself = g => !g || !g.san || g.san.length < 20 || /abandon|abort/i.test(`${g.term || ''} ${g.result || ''}`);

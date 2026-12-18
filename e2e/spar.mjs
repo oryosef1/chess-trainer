@@ -7,7 +7,7 @@ import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { Chess } from '../lib/chess.js';
-import { launch, openApp, loadBackup, errors, noHorizontalScroll, shot, visibleEnglish, opponentNames } from './helpers.mjs';
+import { launch, openApp, loadBackup, errors, noHorizontalScroll, shot, visibleEnglish, opponentNames, openBlock, startBlock } from './helpers.mjs';
 
 const sleep = (page, ms) => page.waitForTimeout(ms);
 const go = async (page, h, ms = 1500) => { await page.evaluate(x => { location.hash = x; }, h); await sleep(page, ms); };
@@ -94,7 +94,8 @@ export async function spar({ url, browser }) {
     const sfx = dev.replace('-en', '').replace('-he', '-he');
     await go(page, 'spar', 2500);
     const p = await page.evaluate(() => ({ fmt: document.querySelectorAll('[data-fmt]').length, all: !!document.querySelector('[data-sc="all"]'), trees: [...document.querySelectorAll('details.sptree')].map(d => ({ t: d.dataset.t, open: d.open })) }));
-    check(dev, '11. the first screen: the format toggle, Everything and 3 closed trees', p.fmt === 2 && p.all && p.trees.length === 3 && p.trees.every(t => !t.open), JSON.stringify(p));
+    // his 3 repertoire trees, then his prep (the Najdorf prep tree, 2026-12-18) last
+    check(dev, '11. the first screen: the format toggle, Everything, 3 closed trees and the prep', p.fmt === 2 && p.all && p.trees.length === 4 && p.trees.filter(t => t.t !== 'najdorf').length === 3 && p.trees[3].t === 'najdorf' && p.trees.every(t => !t.open), JSON.stringify(p));
     if (phone) { const s = await noHorizontalScroll(page); check(dev, 'picker: no sideways scroll', s.ok, `${s.scrollWidth}>${s.clientWidth}`); }
     await shot(page, `spar-picker-${sfx}`);
     if (!en) await noEnglish(dev, 'picker', page);
@@ -289,25 +290,26 @@ export async function spar({ url, browser }) {
   /* ---------- phone, English: the day plan (16) ---------- */
   await session({ phone: true, lang: 'en', part: 'plan' }, async (page, dev) => {
     // no weak spot this week, nothing due: the Openings block holds the sparring entry
-    await page.evaluate(() => { const c = window.__ct; c.forceSpots([]); c.S.meta.focus = null; const d = c.daily(); d.spar = 0; d.sparScopes = []; for (const T of c.activeTrees()) for (const x of Object.values(c.cardsOf(T))) x.due = '2099-01-01'; for (const x of Object.values(c.S.deck)) if (x.kind === 'sur') x.due = '2099-01-01'; c.S.meta.dayHours = 5; });
+    await page.evaluate(() => { const c = window.__ct; c.forceSpots([]); c.S.meta.focus = null; const d = c.daily(); d.spar = 0; d.sparScopes = []; for (const T of c.activeTrees()) for (const x of Object.values(c.cardsOf(T))) x.due = '2099-01-01'; for (const x of Object.values(c.S.deck)) if (x.kind === 'sur') x.due = '2099-01-01'; c.S.meta.dayHours = 5; c.S.meta.prepOff = { najdorf: true }; });   // (the prep tree switched off: its new moves would open Openings, docs/specs/2026-12-19-today-plan.md D4)
     await go(page, 'train', 800); await go(page, 'today', 2500); // (the address must change, or Today is not drawn again)
-    const row = await page.evaluate(() => { const r = document.querySelector('.plan [data-blk="openings"]'); return r ? [...r.querySelectorAll('.sub > span')].map(s => s.textContent.trim()) : null; });
+    await openBlock(page, 'openings');
+    const row = await page.evaluate(() => { const r = document.querySelector('.plan .pblock[data-block="openings"]'); return r ? [...r.querySelectorAll('.sub > span')].map(s => s.textContent.trim()) : null; });
     const si = row ? row.findIndex(t => /^Sparring: .+ · 3 lines$/.test(t)) : -1, ni = row ? row.findIndex(t => /^New moves/.test(t)) : -1;
     check(dev, '16. the Openings block shows "Sparring: … · 3 lines" before New moves', si >= 0 && (ni < 0 || si < ni), JSON.stringify(row));
     await shot(page, 'spar-plan-phone');
-    await page.click('.plan [data-blk="openings"]'); await sleep(page, 1800);
+    await startBlock(page, 'openings'); await sleep(page, 1800);
     let st = await sparState(page);
     check(dev, '16. a tap starts a Spar session of 3 lines', st && st.fmt === 'spar' && st.total === 3, JSON.stringify(st));
     // the op: weak spot becomes the sparring must-do; the plain entry is hidden
     await page.evaluate(() => { window.__ct.forceSpots([{ key: 'op:white:e4 c5', n: 12, sc: 0.42 }]); window.__ct.S.meta.focus = null; });
     await go(page, 'train', 800); await go(page, 'today', 2500); // (the address must change, or Today is not drawn again)
-    const t = await page.evaluate(() => [...document.querySelectorAll('.plan .item')].map(r => r.innerText.replace(/\s+/g, ' ')).join(' || '));
+    const t = await page.evaluate(() => [...document.querySelectorAll('.plancard .list.plan > .pblock, .plancard .list.plan > .item')].map(r => r.textContent.replace(/\s+/g, ' ')).join(' || '));   // (a block's tasks are in it, open or not)
     check(dev, '16. the must-do: "White with 1.e4: spar your lines after 1.e4 c5"', t.includes('White with 1.e4: spar your lines after 1.e4 c5'), t.slice(0, 300));
     check(dev, '16. the plain sparring entry is hidden', !/Sparring: /.test(t), t.slice(0, 300));
     // grading one White card does not mark it done; finishing the Sicilian session does
     const one = await page.evaluate(() => { const c = window.__ct, T = c.TREES.white, m = c.cardsOf(T), id = Object.keys(m)[0]; m[id].last = Date.now(); const x = c.focusSpots().find(s => s.key === 'op:white:e4 c5'); return { done: c.focusDone(x), scope: x.task.scopeId, spar: x.task.spar }; });
     check(dev, '16. grading one White card does not mark the must-do done', one.spar && one.done === 0, JSON.stringify(one));
-    await page.click('.plan [data-blk="openings"]'); await sleep(page, 1800);
+    await startBlock(page, 'openings'); await sleep(page, 1800);
     st = await sparState(page);
     check(dev, '16. the must-do starts a Spar session of the Sicilian group', st && st.fmt === 'spar' && st.scope === one.scope && st.total === 3, JSON.stringify(st));
     for (let r = 0; r < 3; r++) {

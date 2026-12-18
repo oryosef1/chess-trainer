@@ -6,20 +6,21 @@ import { Chess } from '../lib/chess.js';
 import { fensOf, winFor, seeGain, uciToSan, pvToSan, pvLoss, creditOf, takenOf } from './core.js';
 import { tradeOf, wonWords, amountWords } from './trade.js';
 import { forcingMoves } from './forcing.js';
+import { memo } from './memo.js';
 import { tellLoss, visibleLoss, cpDropOf, giveBackLines } from './explain.js';
 import { T } from './bctext.js';
 
 export const BC_KINDS = ['hung', 'ignored', 'tactic']; // the kinds of blunder the drill can teach (not missed, slip, endgame, deep)
 export const bcId = (gameId, ply) => `bc-${gameId}-${ply}`;
-const legalUci = (fen, u) => { try { new Chess(fen).move({ from: u.slice(0, 2), to: u.slice(2, 4), promotion: u[4] || 'q' }); return true; } catch (e) { return false; } };
+const legalUci = memo((fen, u) => { try { new Chess(fen).move({ from: u.slice(0, 2), to: u.slice(2, 4), promotion: u[4] || 'q' }); return true; } catch (e) { return false; } }, { id: 'legalUci' }); // (kept: js/memo.js)
 
 // What kind of move a reply is: 'check' (also mate), 'capture', or 'quiet'. null if the move is not legal there.
-export function replyLabel(fen, uci) {
+export const replyLabel = memo((fen, uci) => { // (kept: js/memo.js; pure in fen, uci)
   try {
     const c = new Chess(fen), m = c.move({ from: uci.slice(0, 2), to: uci.slice(2, 4), promotion: uci[4] || 'q' });
     return /[+#]/.test(m.san) ? 'check' : m.captured ? 'capture' : 'quiet';
   } catch (e) { return null; }
-}
+}, { id: 'replyLabel' });
 
 // The stored reply of the opponent after his move at `ply`: { uci, pv, line } or null when the line is missing or not legal.
 function storedReply(g, fens, ply) {

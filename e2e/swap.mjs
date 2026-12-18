@@ -4,7 +4,7 @@
 //   CT_BACKUP=~/Downloads/chess-trainer-backup-2026-12-15.json node e2e/swap.mjs      (CT_ONLY=phone-en,computer-he picks variants)
 import { chromium } from 'playwright';
 import { existsSync, readFileSync } from 'node:fs';
-import { launch, openApp, loadBackup, errors, noHorizontalScroll, shot, visibleEnglish, opponentNames } from './helpers.mjs';
+import { launch, openApp, loadBackup, errors, noHorizontalScroll, shot, visibleEnglish, opponentNames, openBlock, startBlock, todayEnglish } from './helpers.mjs';
 
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const go = async (page, h, wait = 900) => { await page.evaluate(h => { location.hash = h; }, h); await page.waitForTimeout(wait); };
@@ -17,7 +17,7 @@ const play = (page, from, to) => page.evaluate(([f, t]) => {
   return tb.handle({ type: 'validateMoveInput', squareFrom: f, squareTo: t });
 }, [from, to]);
 const playUci = (page, u) => play(page, u.slice(0, 2), u.slice(2, 4));
-async function leftover(page, where, sink, ign) { for (const s of await visibleEnglish(page, ign)) sink.push(`${where}: ${s}`); }
+async function leftover(page, where, sink, ign) { for (const s of (await page.evaluate(() => location.hash)) === '#today' && await page.$('.plan .pbh') ? await todayEnglish(page, ign) : await visibleEnglish(page, ign)) sink.push(`${where}: ${s}`); }   // (on Today every block is opened in turn)
 const FX = JSON.parse(readFileSync(new URL('../tests/fixtures/see.json', import.meta.url), 'utf8')).rows;
 const RXC5 = '6k1/pp6/1b6/2B2rpp/3P4/2P5/PP3PPP/R5K1 b - - 0 24';
 const answered = page => waitFor(page, () => !!document.querySelector('#nx') || !!document.querySelector('#take'), 15000);
@@ -184,7 +184,8 @@ export async function swap({ url, browser }) {
       } else failures.push(tag('no miscount event with a swap in the games'));
 
       /* the weak spot, the retired bc items and Today's rows */
-      const ws = await page.evaluate(() => { const S = window.__ct.S, n = S.games.slice(0, 40).reduce((a, g) => a + S.cls[g.id].events.filter(e => e.kind === 'miscount' || e.kind === 'trade').length, 0); return { n, has: window.__ct.weakSpots().some(x => x.key === 'miscount') }; });
+      // Changed 2026-12-19 (docs/specs/2026-12-19-one-truth.md D4): the weak spot counts its costly moves (js/stats.js kindCounts), the rule of every kind
+      const ws = await page.evaluate(() => { const S = window.__ct.S, n = window.__ct.SX.kindCounts(S.games.slice(0, 40), S.cls).miscount || 0; return { n, has: window.__ct.weakSpots().some(x => x.key === 'miscount') }; });
       check(ws.n < 3 || ws.has, tag(`the weak spot shows with ${ws.n} events: ${ws.has}`));
       const ret = await page.evaluate(() => {
         const S = window.__ct.S; let hit = null;
@@ -196,17 +197,22 @@ export async function swap({ url, browser }) {
       check(ret && ret.retired && !ret.counted, tag('a bc item whose event is now a miscount is retired and not asked: ' + JSON.stringify(ret)));
       // Today: no lesson yet -> the lesson row; lesson done, some due, new items -> due and new rows
       await page.evaluate(() => { const S = window.__ct.S; delete S.deck['l-swap']; window.__ct.daily().swapNew = false; });
-      await go(page, 'train', 600); await go(page, 'today', 2000);
+      await go(page, 'train', 600); await go(page, 'today', 2000); await openBlock(page, 'calc');
       const t1 = await text(page);
       if (full) check(/Lesson: Count the swap/.test(t1) && !/Count the swap: \d+ new/.test(t1), tag('Today shows the lesson row first'));
       await page.evaluate(() => { const S = window.__ct.S, d = window.__ct.localDate(); S.deck['l-swap'] = { id: 'l-swap', kind: 'lesson', lesson: 'swap', due: window.__ct.addDays(d, 3), step: 1, reps: 1, lapses: 0 };
         const P = window.__ct.swapPoolNow(); let k = 0; for (const c of P.fine) { if (k >= 4) break; const id = `swap-${c.g.id}-${c.ply}`; if (!S.deck[id]) { S.deck[id] = { id, kind: 'swap', gameId: c.g.id, ply: c.ply, due: d, step: -1, reps: 0, lapses: 0 }; k++; } } window.__ct.daily().swapNew = false; });
-      await go(page, 'train', 600); await go(page, 'today', 2000);
+      await go(page, 'train', 600); await go(page, 'today', 2000); await openBlock(page, 'calc');
       const t2 = await text(page), order = await page.evaluate(() => (window.__ct.lastPlan.blocks.find(b => b.id === 'calc') || { entries: [] }).entries.map(e => e.id).join(','));
       if (full) check(/Count the swap: 4 due/.test(t2) && /Count the swap: \d+ new/.test(t2) && !/Lesson: Count the swap/.test(t2), tag('Today shows the due and new rows: ' + (t2.match(/Count the swap[^\n]*/g) || []).join(' | ')));
-      check(order === 'bc,bclesson,bcnew,bforce,calc,swaplesson,swap,swapnew,calcnew', tag('the Calculation block order: ' + order));
+      // His threats (thrlesson, thr, thrnew) come after Is it safe?, and the block's open must-dos lead it (js/plan.js; CLSV 6 counts a
+      // missed visible loss as 'ignored', a Calculation must-do of drill T): every lead is a Calculation must-do, the rest in this exact order
+      const ord = order.split(','), k0 = ord.findIndex(x => !x.startsWith('must:')), lead = ord.slice(0, k0 < 0 ? ord.length : k0);
+      check(lead.every(x => /^must:(ignored|miscount|fast)$/.test(x)) && ord.slice(lead.length).join(',') === 'bc,bclesson,bcnew,thrlesson,thr,thrnew,bforce,calc,swaplesson,swap,swapnew,calcnew', tag('the Calculation block order: ' + order));
       await he('today'); await scroll('today'); if (full) await shot(page, `swap-today-${sfx}`);
-      const blk = await page.$('[data-blk="calc"]'); if (blk) { await blk.click(); await sleep(1500); check(await waitFor(page, () => /swapdrill|bcdrill|lesson-bcheck|bforce/.test(location.hash), 8000), tag('the block opens a drill: ' + await page.evaluate(() => location.hash))); }
+      // the block opens its first entry: a leading must-do's own drill (ignored: drill T in fz mode), else one of the block's drills or lessons
+      const want = ({ 'must:ignored': /thrdrill-fz/, 'must:miscount': /swapdrill-fz/ }[lead[0]] || /swapdrill|bcdrill|thrdrill|lesson-bcheck|lesson-histhreats|bforce/).source;
+      if (await startBlock(page, 'calc')) { await sleep(1500); check(await waitFor(page, w => new RegExp(w).test(location.hash), 8000, want), tag(`the block opens a drill (${want}): ` + await page.evaluate(() => location.hash))); }
       if (lang === 'he') check(await page.evaluate(() => document.documentElement.dir === 'rtl' || document.documentElement.classList.contains('rtl')), tag('Hebrew is right to left'));
       check(errs.list.length === 0, tag('console errors: ' + [...new Set(errs.list)].slice(0, 4).join(' | ')));
       row.seconds = Math.round((Date.now() - t0) / 1000);

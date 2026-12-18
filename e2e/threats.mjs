@@ -5,7 +5,7 @@
 // threats-lesson-<dev> (dev = phone, computer, phone-he, computer-he) and threats-today-phone.
 //   CT_BACKUP=~/Downloads/chess-trainer-backup-2026-12-15.json node e2e/run.mjs   with CT_E2E=threats   (CT_ONLY=phone-en,computer-he picks variants)
 import { existsSync } from 'node:fs';
-import { launch, openApp, loadBackup, errors, noHorizontalScroll, shot, visibleEnglish, opponentNames } from './helpers.mjs';
+import { launch, openApp, loadBackup, errors, noHorizontalScroll, shot, visibleEnglish, opponentNames, openBlock, todayEnglish } from './helpers.mjs';
 
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const go = async (page, h, wait = 900) => { await page.evaluate(h => { location.hash = h; }, h); await page.waitForTimeout(wait); };
@@ -41,7 +41,7 @@ export async function threats({ url, browser }) {
     const full = lang === 'en', tag = s => `${name}: ${s}`, row = { variant: name }, t0 = Date.now();
     const { page, close } = await launch({ phone, lang, baseURL: url, browser });
     const errs = errors(page);
-    const he = async where => { if (lang === 'he') for (const s of await visibleEnglish(page, ign)) englishLeft.push(`${name} ${where}: ${s}`); };
+    const he = async where => { if (lang === 'he') for (const s of (await page.evaluate(() => location.hash)) === '#today' && await page.$('.plan .pbh') ? await todayEnglish(page, ign) : await visibleEnglish(page, ign)) englishLeft.push(`${name} ${where}: ${s}`); };   // (on Today every block is opened in turn)
     const scroll = async where => { const s = await noHorizontalScroll(page); check(s.ok, tag(`horizontal scroll at ${where}: ${s.scrollWidth}>${s.clientWidth}`)); };
     const look = async (where, shotName = null) => { await he(where); await scroll(where); if (shotName) await shot(page, shotName); };
     try {
@@ -217,7 +217,7 @@ export async function threats({ url, browser }) {
         return { n, day: __ct.thrDay() };
       });
       check(due.n === 12 && due.day.due === 10 && due.day.new === 0, tag('12 due: the day holds 10 and no new item: ' + JSON.stringify(due)));
-      await go(page, 'train', 500); await go(page, 'today', 2000);
+      await go(page, 'train', 500); await go(page, 'today', 2000); await openBlock(page, 'calc');
       const td = await text(page), calcE = await page.evaluate(() => (__ct.lastPlan.blocks.find(b => b.id === 'calc') || { entries: [] }).entries.map(e => `${e.id}:${e.n}`).join(','));
       check(/,thr:10,thrnew:0,/.test(calcE), tag(`the Calculation block queues 10 due and no new item (${calcE})`));
       if (full) check(/His threats: \d+ due/.test(td) && !/His threats: \d+ new/.test(td), tag(`Today shows "His threats: N due" and no new row`));
@@ -229,7 +229,8 @@ export async function threats({ url, browser }) {
       check(await waitFor(page, () => !!document.body.dataset.thr, 20000) && /^1 \/ 10$/.test(await page.evaluate(() => document.querySelector('.topbar .cnt')?.textContent || '')), tag('the due session holds 10'));
       // the weak spot (its task is the roast's fix button too): fz, missed items first
       const ws = await page.evaluate(() => { delete document.body.dataset.thr; __ct.asking = null; const s = __ct.weakSpots().find(x => x.key === 'ignored'); if (s) s.task.start(); else location.hash = 'thrdrill-fz'; return s ? { label: s.task.label, title: s.title, why: s.why } : null; });
-      if (ws && full) check(ws.label === 'His threats: the ones you missed' && /a threat was on the board and your move did not stop it/.test(ws.why), tag('the weak spot: ' + JSON.stringify(ws)));
+      // Changed 2026-12-19 (docs/specs/2026-12-19-one-truth.md D3): the weak spot is named by the glossary, and its task (Today's Must chip) is that name and its target
+      if (ws && full) check(ws.title === 'Ignored threats' && /^Ignored threats: \d+ positions?$/.test(ws.label) && /a threat was on the board and your move did not stop it/.test(ws.why), tag('the weak spot: ' + JSON.stringify(ws)));
       check(await waitFor(page, () => /thrdrill-fz/.test(location.hash) && !!document.body.dataset.thr, 20000), tag('the weak spot opens the drill in fz mode'));
       check(await waitFor(page, () => !!window.__ct.asking, 20000) && await page.evaluate(() => window.__ct.asking.src === 'missed'), tag('fz: a missed item first'));
       // the roast's fix card for `ignored` uses the same weak spot (its button runs task.start)

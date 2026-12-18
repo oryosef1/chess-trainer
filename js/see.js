@@ -2,14 +2,16 @@
 // At every step the side to move takes with its cheapest legal capturing piece (king last), so a pinned piece only takes along its pin
 // line and an x-ray piece joins once the piece in front of it has taken. Then the sequence is settled backwards: either side may stop.
 import { Chess } from '../lib/chess.js';
+import { memo } from './memo.js';
 
 export const SEE_VAL = { p: 1, n: 3, b: 3, r: 5, q: 9, k: 0 }; // the king is worth 0 here: it is always the last capturer
 const ORDER = { p: 1, n: 2, b: 3, r: 4, q: 5, k: 6 };
 const byCheapest = (a, b) => ORDER[a.piece] - ORDER[b.piece] || (a.from < b.from ? -1 : a.from > b.from ? 1 : 0);
 export const moveUci = m => m.from + m.to + (m.promotion || '');
 
-// the legal moves of the side to move that take something on `sq`
-const capturesOn = (c, sq) => c.moves({ verbose: true }).filter(m => m.to === sq && m.captured);
+// the legal moves of the side to move that take something on `sq`: the moves of the pieces that attack it (the same moves, in the same order,
+// as every legal move filtered; chess.js makes a Move, with its SAN and FENs, only for those)
+export const capturesOn = (c, sq) => { const out = []; for (const from of c.attackers(sq, c.turn())) for (const m of c.moves({ square: from, verbose: true })) if (m.to === sq && m.captured) out.push(m); return out; };
 
 // Same position with the other side to move; null when that is not possible (the side to move is in check).
 export function passFen(fen) {
@@ -71,10 +73,10 @@ function starts(c, sq, att0) {
 
 // swapOf(fen, uci): the exchange on the target square of his capture `uci`. null when it is not a capture, or when a case is skipped
 // (a promotion, en passant, or a first capture that gives check).
-export function swapOf(fen, uci) {
+function swapOf0(fen, uci) {
   let c; try { c = new Chess(fen); } catch (e) { return null; }
   const sq = uci.slice(2, 4);
-  const first = c.moves({ verbose: true }).find(m => m.from + m.to === uci.slice(0, 4) && (m.promotion || '') === (uci[4] || '') );
+  const first = c.moves({ square: uci.slice(0, 2), verbose: true }).find(m => m.from + m.to === uci.slice(0, 4) && (m.promotion || '') === (uci[4] || '') );
   if (!first || !first.captured || first.promotion || first.flags.includes('e') || /[+#]/.test(first.san)) return null;
   const att0 = attackersAt(c, sq), S = starts(c, sq, att0);
   const mine = S.list.find(s => s.uci === uci); if (!mine) return null;
@@ -88,9 +90,12 @@ export function swapOf(fen, uci) {
   };
 }
 
+// pure in (fen, uci): kept (js/memo.js), as Today, the drills' pools and the threat pass ask the same swaps again and again
+export const swapOf = memo(swapOf0, { id: 'swapOf' });
+
 // The best a side can win by starting a capture on `sq` (what seeGain in core.js asks): the attacker is the side that does not own the
 // piece on `sq`. null when a case cannot be valued (the owner is in check and cannot pass, a promotion capture, a king on the square).
-export function seeGainSwap(fen, sq) {
+function seeGainSwap0(fen, sq) {
   let c; try { c = new Chess(fen); } catch (e) { return null; }
   const target = c.get(sq); if (!target) return 0;
   if (target.type === 'k') return null;
@@ -100,6 +105,8 @@ export function seeGainSwap(fen, sq) {
   if (S.skipped) return null;
   return S.list.reduce((a, s) => Math.max(a, s.net), 0);
 }
+
+export const seeGainSwap = memo(seeGainSwap0, { id: 'seeGainSwap' });
 
 // The answer of the side to move (the app, in the play-out) after a capture on `sq`: its best start if that wins something,
 // else it stops. -> { uci, san, net } to take, { stop: true } when taking again loses (or wins nothing), { none: true } when it has no capture.

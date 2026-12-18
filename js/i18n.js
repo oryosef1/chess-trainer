@@ -3,7 +3,14 @@
 // - Everything else in English (explanations, lessons, the coach) is translated by Claude when it appears,
 //   in batches, and kept on this device so each sentence is translated only once.
 // - Chess moves, squares and numbers stay as they are: they are swapped for placeholders before translating.
-import { HE } from './i18n-he.js';
+// The Hebrew dictionary (js/i18n-he.js and its parts, 1.4 MB) loads only when Hebrew is on (loadHe): an English start never downloads or
+// parses it. A page that starts in Hebrew begins loading it as soon as this module runs; in node (the tests and tools) it is loaded before
+// this module is done (the end of the file), so every export answers as before.
+let HE = {}, heP = null, lastNames = null, heReady = false; // heReady: the dictionary is in (or could not load: the word list alone then)
+export function loadHe() {
+  return heP ||= import('./i18n-he.js').then(m => { HE = m.HE; heReady = true; keyWords = null; if (lastNames) { namesKey = null; setNames(lastNames); } }, e => { heReady = true; heP = null; throw e; });
+}
+if (typeof window !== 'undefined') { try { if (localStorage.getItem('lang') === 'he') loadHe().catch(() => { heP = null; }); } catch (e) { /* no storage */ } }
 const DICT = {
   'Today': 'היום', 'Train': 'אימון', 'Games': 'משחקים', 'Me': 'אני',
   'Start': 'התחל', 'Next': 'הבא', 'Continue': 'המשך', 'Done': 'סיום', 'Back': 'חזרה', 'Again': 'שוב', 'Check': 'בדוק',
@@ -59,6 +66,7 @@ const heDate = k => { const m = k.match(DATE_ONLY); if (!m) return null; const m
 let namesKey = '', namesRe = '';
 let keyWords = null; // words the Hebrew keys already use ("Maroczy Bind"): a player with such a name is left alone, or the sentences that name it would lose their Hebrew
 export function setNames(list) {
+  lastNames = list;
   if (!keyWords) keyWords = new Set([...Object.keys(HE), ...Object.keys(DICT)].join(' ').match(/[A-Za-z][\w'’-]*/g) || []); // the word list too: a player named "Hint" leaves the Hint button alone
   const ns = [...new Set(list.map(x => String(x || '')).filter(x => x.length >= 3 && /[A-Za-z]/.test(x) && !keyWords.has(x) && !/^(?:the|you|your|him|his|white|black|today|none)$/i.test(x)))].sort((a, b) => b.length - a.length);
   const key = ns.join('\n'); if (key === namesKey) return; namesKey = key;
@@ -140,13 +148,16 @@ export function setLang(l) {
   try { localStorage.setItem('lang', lang); } catch (e) { /* none */ }
   document.documentElement.lang = lang; document.documentElement.classList.toggle('rtl', lang === 'he');
   if (lang === 'en') { for (const n of touched) if (n.isConnected && orig.has(n)) n.nodeValue = orig.get(n); touched.clear(); }
-  if (lang === 'he') walk(document.body);
+  // switching to Hebrew: the page keeps its English until the dictionary is in, then is walked once (no half-translated page)
+  if (lang === 'he') { if (heReady) walk(document.body); else loadHe().catch(() => {}).finally(() => { if (lang === 'he') walk(document.body); }); }
 }
-export async function initI18n() {
+// -> a promise that is done when the dictionary of the language is ready (Hebrew: once loaded; the first screen waits for it)
+export function initI18n() {
   try { lang = localStorage.getItem('lang') || 'en'; } catch (e) { lang = 'en'; }
   setLang(lang);
-  new MutationObserver(ms => { if (lang !== 'he') return; for (const m of ms) { if (m.type === 'characterData') { const n = m.target; if (!/[֐-׿]/.test(n.nodeValue)) { orig.delete(n); apply(n); } } else for (const n of m.addedNodes) walk(n); } })
+  new MutationObserver(ms => { if (lang !== 'he' || !heReady) return; for (const m of ms) { if (m.type === 'characterData') { const n = m.target; if (!/[֐-׿]/.test(n.nodeValue)) { orig.delete(n); apply(n); } } else for (const n of m.addedNodes) walk(n); } })
     .observe(document.body, { childList: true, subtree: true, characterData: true });
-  try { sample = (await window.claude?.use('sample')) || null; } catch (e) { sample = null; }
-  if (lang === 'he') walk(document.body);
+  (async () => { try { sample = (await window.claude?.use('sample')) || null; } catch (e) { sample = null; } if (lang === 'he' && heReady) walk(document.body); })();
+  return lang === 'he' ? loadHe().catch(() => { heP = null; }) : Promise.resolve();
 }
+if (typeof window === 'undefined') await loadHe();

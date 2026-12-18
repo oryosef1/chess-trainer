@@ -42,7 +42,7 @@ export async function fixa({ url, browser }) {
       // ---- A2: Missed puzzles row on Today
       await page.evaluate(() => { location.hash = 'today'; }); await sleep(page, 1500);
       const dueZ = await page.evaluate(() => window.__ct.dueItems('puz').length);
-      const row = await page.evaluate(() => { const b = [...document.querySelectorAll('.plan .item')].find(x => /Missed puzzles/.test(x.textContent)); return b ? b.textContent.replace(/\s+/g, ' ').trim() : null; });
+      const row = await page.evaluate(() => { const b = [...document.querySelectorAll('.plan .pblock, .plan > .item')].find(x => /Missed puzzles/.test(x.textContent)); return b ? b.textContent.replace(/\s+/g, ' ').trim() : null; });
       check(dev, 'A2 Today shows Missed puzzles with the due count (inside the Tactics block of the day plan)', !!row && /^Tactics/.test(row) && row.includes(`Missed puzzles: ${dueZ}`) && dueZ > 0, `${row} (due puz: ${dueZ})`);
       await hs('today-missed-puzzles');
 
@@ -138,10 +138,18 @@ export async function fixa({ url, browser }) {
       const agree = [];
       for (const o of bad.rows ? bad.rows.slice(0, 5) : []) {
         await nav(page, 'game-' + o.rid);
-        const el = await page.waitForSelector('#rv-bl', { timeout: 30000 }).catch(() => null);
-        agree.push({ opp: o.opp, n: o.n, t: el ? (await el.textContent()).trim() : null });
+        // #rv-bl sits in the summary's "More" fold (fix-ux), whose closed line also names the count: open it as he would, then read both
+        // (the summary can be drawn again once its labels are in: read and open it by selector, never through a handle that may be detached)
+        const fold = await page.waitForSelector('#rv-fold > summary', { timeout: 30000 }).catch(() => null);
+        const sum = fold ? await page.$eval('#rv-fold > summary', e => e.textContent.replace(/\s+/g, ' ').trim()).catch(() => null) : null;
+        // the summary may redraw when a background search lands (it keeps the fold's open state): click through a locator, which
+        // re-finds the element, instead of a handle that a redraw detaches
+        if (fold && !(await page.$('#rv-fold[open]'))) await page.locator('#rv-fold > summary').click({ timeout: 30000 }).catch(() => {});
+        const el = fold ? await page.waitForSelector('#rv-bl', { timeout: 30000 }).catch(() => null) : null;
+        agree.push({ opp: o.opp, n: o.n, t: el ? (await el.textContent()).trim() : null, sum });
       }
-      check(dev, 'A7 the review summary blunder number (#rv-bl) equals the list row', agree.length >= 5 && agree.every(a => a.t !== null && (a.n ? a.t.startsWith(`Blunders: ${a.n}`) : a.t === 'No blunders.')), JSON.stringify(agree));
+      const foldBl = n => (n === 0 ? 'No blunders' : n === 1 ? '1 blunder' : `${n} blunders`);
+      check(dev, 'A7 the review summary blunder number (#rv-bl) equals the list row', agree.length >= 5 && agree.every(a => a.t !== null && (a.n ? a.t.startsWith(`Blunders: ${a.n}`) : a.t === 'No blunders.') && a.sum !== null && a.sum.includes(` · ${foldBl(a.n)}`)), JSON.stringify(agree));
 
       // ---- A8: find his reply
       await nav(page, 'refute');
@@ -193,10 +201,11 @@ export async function fixa({ url, browser }) {
       });
       await nav(page, 'surprise');
       await page.waitForFunction(() => window.__tb && /Find the best answer/.test(document.querySelector('#prompt')?.textContent || ''), null, { timeout: 60000 });
-      await sleep(page, 2500);
+      // read it when the board first takes a move (the engine's answer, a 500k-node search: a fixed 2.5 s raced it on a loaded machine);
+      // by then sur-t1 must be gone unasked (the count shows 1 / 1) and sur-t2 asked
+      await page.waitForFunction(() => window.__tb && window.__tb.inputOn, null, { timeout: 60000 });
       const st = await page.evaluate(() => { const d = window.__ct.S.deck; return { t1: !!d['sur-t1'].retired, t2: !!d['sur-t2'].retired, cnt: document.querySelector('.topbar .cnt')?.textContent }; });
-      check(dev, 'A9 an old item whose move was fine is retired without asking', st.t1 && !st.t2, JSON.stringify(st));
-      await page.waitForFunction(() => window.__tb.inputOn, null, { timeout: 60000 });
+      check(dev, 'A9 an old item whose move was fine is retired without asking', st.t1 && !st.t2 && st.cnt === '1 / 1', JSON.stringify(st));
       await mv(page, 'g7', 'g5'); // a clearly poor answer to 1.e4 (1...a6 is close enough to the best that the engine sometimes accepts it)
       await page.waitForFunction(() => /Try again|is not the best/.test(document.querySelector('#msg')?.textContent || ''), null, { timeout: 60000 });
       const sm = await text(page, '#msg');

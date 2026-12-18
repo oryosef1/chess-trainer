@@ -20,12 +20,16 @@ const isMateFor = (line, side) => !!line && line.t === 'm' && line.v !== 0 && ((
 // threatPlies(g, events): every event ply that is not in check; up to 6 other moments of his (ply 8 or later, win chance 10 to 95) where in the
 // null-move position the opponent has a capture with captureNet >= 2 or a check; up to 3 where his captures all net 0 or less (he has one, and
 // no check): no-threat candidates. Chosen by a hash of gameId:ply. -> plies, ascending.
-export function threatPlies(g, events) {
+export function threatPlies(g, events) { const it = threatPlySteps(g, events); for (;;) { const r = it.next(); if (r.done) return r.value; } }
+// The same, a move at a time: pause() is awaited between moves (the app's background pass; js/idle.js slicer). The same answer as threatPlies.
+export async function threatPliesAsync(g, events, pause) { const it = threatPlySteps(g, events); for (;;) { const r = it.next(); if (r.done) return r.value; await pause(); } }
+function* threatPlySteps(g, events) {
   if (!g || !g.ev || !g.san) return [];
   const fens = fensOf(g), me = g.color, out = new Set(), evPly = new Set();
   for (const e of events || []) { evPly.add(e.ply); if (e.ply < g.san.length && nullMoveFen(fens[e.ply])) out.add(e.ply); }
   const tc = [], nc = [];
   for (let i = 8; i < g.san.length; i++) {
+    yield;
     if (evPly.has(i) || fens[i].split(' ')[1] !== me) continue;
     const b = g.ev[i]; if (!b || !b.l || !b.l.length) continue;
     const wb = winFor(b.l[0], me); if (wb < 10 || wb > 95) continue;
@@ -49,9 +53,9 @@ export function thrMissing(g, events, plies = threatPlies(g, events)) {
 // where step 2 may need it. search(fen, { kind: 'nm' | 'r', multipv: 3 }) -> { l: lines } (or a promise of it). A position with no legal move,
 // or a search that answers no line, is recorded with no lines: it never blocks the game. A search that fails (null, or it throws) ends the pass
 // with done false (the next pass goes on from there). Lines are kept to 6 plies. -> { changed, done }
-export async function thrSearchGame(g, events, search) {
+export async function thrSearchGame(g, events, search, { pause = null } = {}) {
   const T = (g.thr ||= { v: THR_V, p: {} }), fens = fensOf(g); T.p ||= {};
-  if (!Array.isArray(T.k)) T.k = threatPlies(g, events);
+  if (!Array.isArray(T.k)) { const k = pause ? await threatPliesAsync(g, events, pause) : threatPlies(g, events); if (!Array.isArray(T.k)) T.k = k; } // (pause: worked out a move at a time)
   const lines = r => (r && Array.isArray(r.l) ? r.l.filter(l => l && l.pv && l.pv.length).map(l => ({ t: l.t, v: l.v, pv: l.pv.slice(0, 6) })) : null);
   const ask = async (fen, kind) => { try { return lines(await search(fen, { kind, multipv: 3 })); } catch (e) { return null; } };
   const over = f => { try { return new Chess(f).isGameOver(); } catch (e) { return true; } };

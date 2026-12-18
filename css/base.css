@@ -378,6 +378,11 @@ body.norep .tabs{grid-template-columns:repeat(4,1fr)}body.norep .tabs .tab-op{di
 .tcard .tc-top{display:flex;justify-content:space-between;gap:10px;align-items:baseline}
 .tcard b{font-size:17px}.tcard small{color:var(--soft);font-size:13px;display:block}
 .tcard .meter{margin:10px 0 4px;height:6px}.tcard .meter i.good{background:var(--a-openings)}
+/* a prep tree's card (Openings, under Prep): the link part and the switch that puts it in the daily plan */
+#prephead{margin:-8px 0 8px}
+.prepcard .tclink{display:block;color:inherit;text-decoration:none}
+.prepcard .prepsw{min-height:0;margin:12px 0 0;padding:10px 0 0;background:none;border:0;border-top:1px solid color-mix(in srgb,var(--soft) 25%,transparent);border-radius:0;box-shadow:none;outline-offset:2px}
+.prepcard .prepsw b{font:600 15px/1.35 var(--f-body);letter-spacing:0}.prepcard .prepsw small{font-size:13px}
 .tag.acc{color:var(--acc-text)}
 .hero.next{background:var(--surface);border:1px solid color-mix(in srgb,var(--c,var(--brand)) 28%,transparent);background-image:radial-gradient(120% 90% at 100% 0%,color-mix(in srgb,var(--c,var(--brand)) 20%,transparent),transparent 60%)}
 .hero.next .nx{display:flex;gap:14px;align-items:flex-start;margin:4px 0 2px}
@@ -400,6 +405,35 @@ body.norep .tabs{grid-template-columns:repeat(4,1fr)}body.norep .tabs .tab-op{di
 .plan .tag{text-align:end}
 .plan .brk{font-size:12px;color:var(--soft);text-align:center;padding:5px 14px;border-top:var(--line-w) dashed var(--line)}
 .plancard .hrs{margin:2px 0 10px;gap:6px}.plancard .hrs button{min-height:44px;padding:0 12px;font-size:14px}
+/* Today as a plan (docs/specs/2026-12-19-today-plan.md): the hours in the header, each block one line that opens on a tap */
+.phr{display:flex;align-items:center;gap:8px}
+.hrswrap{position:relative}
+.hrsbtn{display:flex;align-items:center;gap:6px;width:auto;min-height:44px;padding:0 14px;border-radius:var(--r-chip,99px);background:var(--surface);color:var(--ink);font-weight:600;font-size:15px;white-space:nowrap}
+.hrsbtn .caret{font-size:11px;color:var(--soft)}
+.hrsmenu{position:absolute;inset-inline-end:0;top:calc(100% + 6px);z-index:20;flex-direction:column;align-items:stretch;gap:4px;margin:0;padding:6px;min-width:136px;background:var(--surface);border-radius:var(--r);box-shadow:0 8px 30px var(--shadow)}
+.hrsmenu:not([hidden]){display:flex}
+.hrsmenu button{width:100%;text-align:start}
+.list.plan > .pblock > .item{border-radius:0}
+.list.plan > .pblock + .pblock,.list.plan > .pblock + .item,.list.plan > .item + .pblock{border-top:var(--line-w) solid var(--line)}
+.pblock.now{box-shadow:none}
+.list.plan > .pblock.now > .pbh,.list.plan > .pblock.now > .pbb{box-shadow:inset 3px 0 0 var(--acc)}
+html.rtl .list.plan > .pblock.now > .pbh,html.rtl .list.plan > .pblock.now > .pbb{box-shadow:inset -3px 0 0 var(--acc)}
+.list.plan > .pblock > .pbb{background:var(--surface)}
+.list.plan .pbh::after{transform:rotate(45deg);margin:-4px 2px 0 4px}
+.list.plan .pbh[aria-expanded=true]::after{transform:rotate(-135deg);margin-top:4px}
+.pbb{display:flex;flex-direction:column;gap:8px;padding:0 14px 14px 48px}
+.pbb[hidden]{display:none}
+html.rtl .pbb{padding:0 48px 14px 14px}
+.pbb .sub{display:flex;flex-direction:column;gap:5px;font-size:14px;line-height:1.35;color:var(--soft)}
+.pbb .sub .urg{color:var(--ink);font-weight:600}.pbb .sub .mustc{color:var(--ink)}
+.pbb .prog{display:flex;flex-wrap:wrap;gap:0 12px;font-size:13px;color:var(--soft)}.pbb .prog .over{color:var(--acc-text);font-weight:600}
+.pbb .pgo{align-self:flex-start;width:auto;min-width:150px;min-height:44px}
+.plan .pnote{display:flex;flex-direction:column;font-size:13px;line-height:1.35;color:var(--soft)}
+.plan .pnote span:first-child{color:var(--acc-text);font-weight:600}
+.hero.next .brk{margin:0 0 10px;padding:0;border:0;text-align:start;font-size:14px;color:var(--soft)}
+.topbar .tt small.plancap{font-size:12px;line-height:1.15;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:var(--acc-text)}
+.topbar .tt:has(.plancap) small.wrap2{-webkit-line-clamp:1}
+html body .topbar .tt:has(.plancap) > b{line-height:1.1}html body .topbar .tt:has(.plancap) > small{line-height:1.1}
 .plancard .lighter{margin:10px 2px 2px}
 .plan-bar{margin:0 0 12px;height:6px}
 .wkline .wks{display:flex;flex-wrap:wrap;gap:0 12px}
@@ -623,3 +657,50 @@ body.session .fptoast{bottom:calc(var(--bar-h) + 10px)}
 .fptoast .fpl{flex:1;min-width:0}.fptoast p{margin:0}.fptoast p+p{margin-top:6px}
 .fptoast .fpx{min-height:36px;width:36px;padding:0;background:transparent;color:var(--ink);flex:none}
 .fplist{margin:0 0 16px}.fpline .fpbadge{margin:0 0 4px}
+
+/* prep for an opponent (docs/specs/2026-12-18-prep.md) */
+.prep-top{display:flex;justify-content:space-between;gap:10px;align-items:center}
+.prep-top a{color:inherit;text-decoration:none;min-width:0}
+.prepline .pl-moves{font-size:14px;line-height:1.4;overflow-wrap:anywhere}
+.prepline .meter{display:block;margin:6px 0 0;height:5px}
+.prepline > span:first-child{min-width:0;flex:1}
+.prepgap small,.prept small{overflow-wrap:anywhere}
+.prepgaps > .row{margin:0;padding:0 14px 12px}
+.prept{margin-top:12px}
+.prept .pdis,#bchips .ghost{min-height:40px;min-width:40px;padding:0 10px;font-size:20px;line-height:1}
+.psug .item{min-height:48px}
+input[type=date].field{max-width:100%;min-width:0}
+/* skill ratings (docs/specs/2026-12-18-skills.md): the rows of the Skills page (name, track, word; on a computer also what trains it), the strip on Me, the detail */
+.skrow{display:grid;grid-template-columns:100px minmax(0,1fr) 84px;align-items:center;gap:10px;min-height:48px;padding:8px 14px}
+.skrow::after,a.skrow[href]::after{display:none}
+.skrow.skref .skn{font-weight:700}
+.skn{font-size:14px;font-weight:600;line-height:1.25}
+.skw{font-size:13px;color:var(--soft);line-height:1.2}
+.skw.below,.skbig.below{color:var(--acc-text)}.skw.above,.skbig.above{color:var(--ok)}
+.sktrack{position:relative;display:block;width:100%;height:22px}
+.sktrack i{position:absolute;display:block}
+.sktrack .skl{left:0;right:0;top:10px;height:2px;border-radius:1px;background:var(--line-2)}
+.sktrack .skc{left:calc(50% - 1px);top:2px;width:2px;height:18px;background:var(--soft)}
+.sktrack .skt{top:5px;width:2px;height:12px;margin-left:-1px;background:var(--soft);opacity:.4}
+.sktrack .skb{top:5px;height:12px;border-radius:6px;opacity:.25}
+.sktrack .skd{top:5px;width:12px;height:12px;margin-left:-6px;border-radius:50%}
+.sktrack .ska{top:5px;width:0;height:0;border:6px solid transparent}.sktrack .ska.lo{left:-6px;border-left-width:0;border-right-width:9px}.sktrack .ska.hi{right:-6px;border-right-width:0;border-left-width:9px}
+.skconv{font-size:14px;color:var(--ink)}
+.sklegrow{min-height:0;padding:6px 14px 0}
+.sklegend{display:flex;justify-content:space-between;gap:4px;font-size:11px;color:var(--soft);white-space:nowrap}
+.skwhat{display:none}
+.skme{gap:12px}.skme .skmt{flex:1;min-width:0} /* a div, not a span: html.rtl .item span is plaintext, and the summary's first words are isolates */
+.skstrip{width:96px;height:30px;flex:none;display:block}
+.sksum{font-weight:600}
+.skhead .skbig{font-size:22px;font-weight:700;margin:0 0 4px}
+.skhead p{margin:0 0 6px}
+.skchart{width:100%;height:auto;max-height:220px;display:block}
+.skkinds{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.skchip{font-size:13px;padding:3px 9px;border-radius:999px;background:var(--tonal);color:var(--ink)}
+.sktag{font-size:12px;font-weight:700;padding:1px 7px;border-radius:999px;background:var(--tonal);color:var(--acc-text);white-space:nowrap}
+.skins{margin:0 0 10px;line-height:1.45}
+.skstat{margin:8px 2px 0}
+@media (min-width:1000px){
+  .skrow{grid-template-columns:130px minmax(170px,1fr) 110px minmax(0,190px)}
+  .skwhat{display:block;font-size:13px;color:var(--soft);line-height:1.3}
+}

@@ -3,15 +3,16 @@
 // Which answers count is decided by one rule over the six engine lines of the position before his move (data/conv-ok.json, or one live search).
 import { Chess } from '../lib/chess.js';
 import { fensOf, winFor, cpOf } from './core.js';
-import { swapOf } from './see.js';
+import { swapOf, capturesOn } from './see.js';
 import { replyLabel } from './bc.js';
+import { memo } from './memo.js';
 
 export const HOLD_MOVES = 10;            // the hold goal: this many of his moves above the floor
 export const X = 5;                      // an answer is accepted within X win-chance points of the best move
 export const MIN_WIN = 55;               // ... and at least this (once he is winning)
 export const convId = (gameId, ply) => `pun-${gameId}-${ply}`;
 const val = { p: 1, n: 3, b: 3, r: 5, q: 9, k: 0 }, ORD = { p: 1, n: 2, b: 3, r: 4, q: 5, k: 6 };
-const legal = (fen, u) => { try { new Chess(fen).move({ from: u.slice(0, 2), to: u.slice(2, 4), promotion: u[4] || 'q' }); return true; } catch (e) { return false; } };
+const legal = memo((fen, u) => { try { new Chess(fen).move({ from: u.slice(0, 2), to: u.slice(2, 4), promotion: u[4] || 'q' }); return true; } catch (e) { return false; } }, { id: 'convLegal' }); // (kept: js/memo.js)
 const clamp = (x, a, b) => Math.max(a, Math.min(b, x));
 
 /* ---------- the hold goal (pure) ---------- */
@@ -28,14 +29,13 @@ export function holdStep({ startWin, floor, movesDone, w }) {
 // The piece the opponent just moved (to-square of oppUci) is loose when the side to move in `fen` has a legal capture of it that comes out
 // ahead in the exchange (swapOf net 1 or more). In check, or when the swap cannot be valued (promotion, en passant, a capture that gives check): not loose.
 // -> { piece, square, uci, net, san } or null. When several captures win: `preferUci` (the best move of the position) if it is one of them, else the one that wins most (the cheapest piece first).
-export function looseOf(fen, oppUci, preferUci = null) {
+function looseOf0(fen, oppUci, preferUci = null) {
   let c; try { c = new Chess(fen); } catch (e) { return null; }
   if (!oppUci || c.inCheck()) return null;
   const sq = oppUci.slice(2, 4), target = c.get(sq);
   if (!target || target.color === c.turn() || target.type === 'k') return null;
   let best = null;
-  for (const m of c.moves({ verbose: true })) {
-    if (m.to !== sq || !m.captured) continue;
+  for (const m of capturesOn(c, sq)) {
     const u = m.from + m.to + (m.promotion || ''), S = swapOf(fen, u);
     if (!S || S.net < 1) continue;
     // the capture that wins most; ties: the cheapest capturer, then the lower from-square
@@ -45,6 +45,7 @@ export function looseOf(fen, oppUci, preferUci = null) {
   if (best) delete best.key;
   return best;
 }
+export const looseOf = memo(looseOf0, { id: 'looseOf' }); // pure in (fen, oppUci, preferUci): kept, as Today asks it for every moment on every visit
 // Does drill D serve this punish item? file = data/conv-ok.json ({ cov: Set of game ids it has seen, items }) or null; bad = ids that failed live checks twice;
 // hasRec = a cached record exists. An item of a game the file has seen but did not write was dropped by the verification; any other item is checked live, once.
 export function servedByDrill(it, { file = null, bad = [], hasRec = false } = {}) {
@@ -57,7 +58,7 @@ export const looseFree = lo => lo.net >= (val[lo.piece] || 99);
 export function capturesOfMoved(fen, oppUci) {
   let c; try { c = new Chess(fen); } catch (e) { return []; }
   const sq = oppUci.slice(2, 4);
-  return c.moves({ verbose: true }).filter(m => m.to === sq && m.captured).map(m => ({ uci: m.from + m.to + (m.promotion || ''), san: m.san }));
+  return capturesOn(c, sq).map(m => ({ uci: m.from + m.to + (m.promotion || ''), san: m.san }));
 }
 
 /* ---------- items ---------- */

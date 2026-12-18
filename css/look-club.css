@@ -82,6 +82,7 @@
 /* surfaces: one hairline instead of a fill change */
 [data-look=club] .list,[data-look=club] .stat,[data-look=club] .xpbar,[data-look=club] .wdl,[data-look=club] .compare,[data-look=club] .rvacc > div,[data-look=club] .rvtab,[data-look=club] .vrow,[data-look=club] .tile,[data-look=club] .item,[data-look=club] .lvchip,[data-look=club] .gear,[data-look=club] .savestate,[data-look=club] .leavebar,[data-look=club] .sheet{box-shadow:inset 0 0 0 1px var(--line)}
 [data-look=club] .list > .item{background:transparent;box-shadow:none}
+[data-look=club] .pblock > .item{background:transparent;box-shadow:none}
 [data-look=club] .savestate,[data-look=club] .leavebar{box-shadow:inset 0 0 0 1px var(--line),0 8px 24px -8px var(--shadow)}
 [data-look=club] a.item[href]::after,[data-look=club] button.item::after{border-width:0 1.5px 1.5px 0}
 [data-look=club] .group,[data-look=club] .tcard{border-color:var(--line)}
@@ -202,3 +203,6 @@
   --rc-ok:var(--ar-good);--rc-bad:var(--ar-bad);--rc-info:var(--ar-info);--rc-warn:var(--ar-warn);--rc-op:0.94;
   --mk-promo:#1f3a2e;--mk-promo-op:0.92;--mk-promo-line:#c8a45d;--mk-hover:#e8c987;--mk-ghost:drop-shadow(0 8px 12px #00000080);--mk-badge:drop-shadow(0 1px 3px #000000a6);--mk-lb-op:0.4;
 }
+/* Today's blocks (docs/specs/2026-12-19-today-plan.md): the block, not its rows, carries the look's mark for the next one */
+[data-look=club] .list.plan > .pblock.now > .pbh,[data-look=club] .list.plan > .pblock.now > .pbb{box-shadow:none}
+[data-look=club] .list.plan > .pblock > .pbb{background:transparent}

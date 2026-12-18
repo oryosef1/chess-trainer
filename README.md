@@ -11,6 +11,15 @@ White with 1.e4 (`js/white.js`), the Caro-Kann (`js/caro.js`) and the Accelerate
 the Slav tree (`js/dtree.js`) and the Grünfeld (`js/grunfeld.js`, built from Bini's tree in `js/rep_bini.js`) against 1.d4 and the rest.
 `TREES` in `js/app.js` lists them; a game goes to the tree of its first moves (Black's reply decides between two trees for the same move).
 Progress is kept per piece id, so a changed line gets a new id.
+
+A prep tree is for one game against one opponent, next to the repertoire, not in it: `TREES.najdorf` (`js/najdorf.js`, "vs the Najdorf: English Attack",
+Or 2026-12-18; Hebrew `js/i18n-he-najdorf.js`), `slot: 'prep'`. His White repertoire keeps 2.c3 against the Sicilian; the prep claims the games it was made
+for (`match`: 2.Nf3 d6 3.d4 and 5...a6, `najdorfGame`). It has its own card under Prep on the Openings page, its tree and line screens (`#najdorf`,
+`#najline-<id>`) and its cards (`cards.najdorf`); a switch on its card (`S.meta.prepOff[key]`, default on) puts it in the daily plan (Today, the moves due,
+the new-move budget; `planTrees()`) or leaves it out (`activeTrees()` is the repertoire, `allTrees()` adds the preps). Where his repertoire and a prep answer
+the same position differently, the opening panel shows both, the prep one labelled. Checked like the others, and the result kept for the unit test:
+
+    ~/chess-trainer-tools/.venv/bin/python tools/check.py js/najdorf.js NPIECES w --sf --depth 22 --ends --json tests/fixtures/najdorf-check.json [--cache FILE]
 Bini's Dragon is Or's through his own move order (`binisDragon` in `js/dragon.js`, used by `applyRep`): 1.e4 c5 2.Nf3 g6 3.d4 cxd4 4.Nxd4 Bg7 5.X Nc6
 is Or's 4...g6 5.X Bg7 (5.Nc3, 5.c4, 5.Be2), so every piece from there is shared (same id and cards; `BINI_FIFTH` gives his 5...Nc6 its reason and quiz);
 his own pieces (`BINI_DR`, ids `adg-*`) add 4.Qxd4, 3.c3 d5, 3.Nc3, 3.Bc4, 3.c4, 5.Be3 and 5.Nb3, and the 2...Nc6-only lines are left out.
@@ -61,7 +70,24 @@ Hebrew for a tree lives in `js/i18n-he-<tree>.js`, wired in `js/i18n-he.js`. New
 
 ## The day plan
 
-Today is built from seven blocks (Openings, Calculation, Tactics, Your games, Lesson, Endgames, Play) that get minutes for the hours he picks (spec: `docs/specs/2026-12-16-day-plan.md`). `js/plan.js` is pure: `plan({ hours, queues, pace, mustDos, done })`, `ewma`, the active-time timer. `js/app.js` builds the queues in `vToday`, and every session calls `paceStart(kind, items)` / `paceStop(items)` (`resultScreen` and a route change stop it). Saved in `S.meta.dayHours`, `S.meta.pace` and `daily().blockSecs` / `blockItems`; all default safely when absent. Calculation drill A plugs in at `bcDueCount` in `vToday`. Hebrew: `js/i18n-he-plan.js`.
+Today is built from seven blocks (Calculation, Tactics, Your games, Endgames, Lesson, Openings, Play, in that order) that get minutes for the hours he picks
+(specs: `docs/specs/2026-12-16-day-plan.md`, `docs/specs/2026-12-19-today-plan.md`). The hours are one button in the header. Each block is one line ("3 tasks ·
+45 min", `section.pblock[data-block]`) that opens on a tap to show its tasks and its Start. A session started from the plan takes its planned count
+(`S.planCap`, `planTake`), says "3 for today (20 waiting)" and ends on "Next in plan". The prep tree's new moves come first in Openings, paced to a dated
+prep's game (`treeBudget`). `js/plan.js` is pure: `plan({ hours, queues, pace, mustDos, done })`, `ewma`, the active-time timer. `js/app.js` builds the queues in `vToday`, and every session calls `paceStart(kind, items)` / `paceStop(items)` (`resultScreen` and a route change stop it). Saved in `S.meta.dayHours`, `S.meta.pace` and `daily().blockSecs` / `blockItems`; all default safely when absent. Calculation drill A plugs in at `bcDueCount` in `vToday`. Hebrew: `js/i18n-he-plan.js`.
+
+## One truth about him
+
+Every number the screens show about the player, and the one name of each weak spot, come from `js/stats.js` (spec: `docs/specs/2026-12-19-one-truth.md`). It is pure: `snapshot(save)` gives This week (today and the 6 days before, its dates shown) and Last week, the rating line of the last 40 games (`ratingRecent`), the villains (each weak-spot kind this week against usually) and Past weeks (calendar weeks, `calWeeks`, which the roast's cover and trend read too). The rating of a window is A → B: after the last game before it, then after its last game (`ratingSpan`; `myElo` is the rating after the game). "blunders a game" is `blundersOf` (labelCounts); a weak spot's "times" are costly moves by `FIX_KEY` (`kindOf`, `kindCounts`). `NAMES` is the glossary (one name per idea, Hebrew in `js/i18n-he-stats.js`), `mustLabel` Today's Must chip, `lvText`, `LV_NOTE` and `MUST_NOTE` the level and Must wording. `app.js` builds the save (`saveOf()`) and formats; it counts nothing itself (`tests/stats.test.mjs` guards that). Me is the rating, Your focus (`focusSpots()`, one tap to each drill), This week and Details (`#me-spots`, `#me-weeks`, `#me-ratings`, `#me-level`, `#me-lines`, `#me-data`). Tests: `tests/stats.test.mjs` (Or's numbers with `CT_BACKUP`), `e2e/truth.mjs` part 2.
+
+Skill ratings and insights (spec: `docs/specs/2026-12-18-skills.md`). Each game's facts (both sides' loss in each lens, the duel inputs) are made by
+`js/skills.js` `factsOfGame` in a module worker (`js/skillwork.js`; idle slices where workers fail), kept on the game document as `skf` with `skfv`
+(SKV.CLSV.LABV) and its labels' signature; `setLabels` asks for them again. `js/stats.js` owns the window ("your last 4 weeks", `SKILL_DAYS`), the week
+ends (`weekEnds`) and the names (`SKILL_NAMES`), and gives `skillsNow` (every row, the trend, Converting's rate), `skillDuels`, `skillWeek` (the skill of
+the week and the insights, once at the week change, `S.meta.skillWeek`) and `skillHistory` (`S.meta.skillWeeks`). Me has a compact card between Your
+focus and This week; the rows are on `#me-skills`, each skill's detail on `#skill-<id>`. The day plan's entry is `skillEntry` (first in its block, never a
+must-do), added through js/plan.js's one hook (`withSkill`). Words: `js/skilltext.js`, Hebrew `js/i18n-he-skills.js`. Seeds: `node tools/seeds_all.mjs` (below).
+Tests: `tests/skills.test.mjs`, `tests/skills-he.test.mjs`, `e2e/skills.mjs`.
 
 ## Looks
 
@@ -81,6 +107,19 @@ per set in plain hex, plus the looks' private colours mapped to it), the set's m
 page titles, Today's headline and big numbers (`#skinfont`, a Google Fonts family with Hebrew). `SKINS` in `js/looks.js` holds each set's mode, boot colour and
 font; `tests/skins.test.mjs` checks every skin against the looks' contrast rules and the head script against `SKINS`; `e2e/skins.mjs` tests it (shots `skin-<id>-*`).
 
+Our own pictures (drawn in `art/`, exported by `art/export_app.py`): the weekly roast's stickers `img/stickers/<card id>.webp` (256 px), the opening crests
+`img/crests/<id>.webp` and the coach, a knight with a teal scarf, `img/mascot/<face>.webp` (192 px). `js/pics.js` is pure: which picture goes where (`crestOf`
+a tree: Or's caro, d, dragon, gr, white, Bini's Scandinavian and Grünfeld, the Najdorf prep reuses e4; `faceOf` a move label, read from his side on the review;
+`scoreOf`/`endFace`/`cheers` an end screen's headline), the alt text in English and Hebrew and the `<img>` (lazy, its width and height, `data-pic`); styles
+`css/pics.css` (frames and borders in tokens; the pictures keep their colours). Each roast card has its sticker; the tree cards, the opening panel (beside the
+tree's name) and the prep page's part titles their crests; the coach sits in the coach box of the review and the analysis board (one `<img>` per box, its
+picture swapped: `coachFig`), on end screens (`resultScreen`: proud from 80%, happy from half, thinking below) and empty states; Settings -> Comfort ->
+"Show the coach" (`PREF.coach`, default on; `body[data-coach=off]`). The effects are in `js/motion.js` (off under reduced motion, and under webdriver
+without `?motion`): the sticker's slap, sparkles on a Brilliant badge and a crack on a Blunder badge (once per move), confetti (a drill session with 80% or
+more right, a lesson's first finish or a repeat at 100%, a rank-up (once per rank), a won sparring play-out), a flame on Today when the day's plan is done; CSS animations from a few nodes, no work per frame.
+The service worker caches the pictures when first used (ART), never in the precache. Tests: `tests/pics.test.mjs`, `e2e/artwire.mjs` (shots `artwire-*`);
+`node tools/perf.mjs --parts cold,fx --devices phone --runs 1` fires each effect with motion on and reports its long tasks.
+
 ## Tests
 
     npm install                                  # playwright 1.64.1 (Chromium comes from ~/Library/Caches/ms-playwright, or: npx playwright install chromium)
@@ -89,7 +128,7 @@ font; `tests/skins.test.mjs` checks every skin against the looks' contrast rules
     CT_BACKUP=~/Downloads/chess-trainer-backup-2026-12-15.json npm run e2e    # the same again after loading a backup
 
 `e2e/` serves the repo on a free localhost port and opens `?dev` (memory mode, no sign-in; Firebase still loads from gstatic, so it needs network).
-On `?dev` the "Bring over your progress" card (Today) and the backup input (Settings) load a backup into memory (`loadBackupMemory` in `js/app.js`, `importBackupMemory` in `js/store.js`); in `db` mode they work as before. Screenshots go to `e2e/shots/` (ignored). Helpers (`launch`, `openApp`, `loadBackup`, `errors`, `noHorizontalScroll`, `shot`, `hebrewSweep`) are in `e2e/helpers.mjs`.
+On `?dev` the "Bring over your progress" card (Today) and the backup input (Settings) load a backup into memory (`loadBackupMemory` in `js/app.js`, `importBackupMemory` in `js/store.js`); in `db` mode they work as before. Screenshots go to `e2e/shots/` (ignored). Helpers (`launch`, `openApp`, `loadBackup`, `errors`, `noHorizontalScroll`, `shot`, `hebrewSweep`, and for Today `openBlock`, `startBlock`, `setHours`, `todayRows`) are in `e2e/helpers.mjs`.
 
 Games that arrive by themselves (`js/sync.js`, `fetchNew`/`pumpQueue` in `js/app.js`): in memory mode (`?dev`) the fetch only runs with `?dev&sync` and after a backup is loaded; chess.com is mocked in the browser tests by request interception (`e2e/sync.mjs`). `engine.search(fen, { bg: true })` is a background search: screens are served first, `engine.hold()`/`release()` keep background work out while a coach game or a timed drill is open.
 
@@ -155,8 +194,10 @@ Lessons and Hebrew (fixes lane B):
     node tools/acc_eval.mjs --cache DIR [--fixture 15]    # accuracy formulas x objective tests (who won, 189939130130, one player's spread, chess.com); rebuilds tests/fixtures/acc-games.json
     node tools/quick_labels.mjs [--redo] [--apply]        # strict Brilliant and Great: the quick search for the seeds (tools/quicklib.mjs, cached), counts, every Brilliant
 
-The seeds' labels: run `repair_pv.mjs --apply` (longer lines), then `reclassify_seeds.mjs` (`--thr <cache>` when his threats were searched
-again; without it the seeds keep their `g.thr`), then `quick_labels.mjs --apply`. Each of them
+The seeds' labels and skill facts: one command, `node tools/seeds_all.mjs [--thr <cache>]`, runs `repair_pv.mjs --apply` (longer lines),
+`reclassify_seeds.mjs` (`--thr <cache>` when his threats were searched again; without it the seeds keep their `g.thr`), `quick_labels.mjs
+--apply` and `reclassify_seeds.mjs --skf` (the skill facts of the analysis as it now is), in that order. Each of them also stamps the skill
+facts (`skf`, whose signature hashes every stored line, so a changed line never leaves them stale; tests/skills.test.mjs checks them). Each of them
 fills the quick search (`ev.q`, tools/quicklib.mjs: the app's own lite engine, one thread, a cleared hash, depth 4) before it stamps the labels,
 so any one of them alone leaves no Brilliant or Great waiting; `quick_labels.mjs --redo --apply` searches every stored `q` again.
 
@@ -164,3 +205,40 @@ How much material a line wins is said by one helper, `js/trade.js`: a trade is n
 
 `e2e/fixb.mjs` checks the shuffled course answers, the lesson headers ("From a master game: ..."), the new endgame positions, `<html dir="rtl">` and the Hebrew sweep (`hebrewSweep`: lessons, endgames, review and game review, English left over except player and opening names). Hebrew for what the engine says is generated in `js/i18n-he-explain.js` (one key per way the sentence can be put together); the rest of lane B is in `js/i18n-he-fixb.js`.
 
+
+## Performance
+
+How fast the app loads and runs with Or's save, as one command (`tools/perf.mjs`; the report of 2026-12-18 and what was changed: `docs/notes/2026-12-18-perf.md`):
+
+    CT_BACKUP=~/Downloads/chess-trainer-backup-2026-12-15.json node tools/perf.mjs                  # this checkout: phone, 1440 and 3440 wide, 3 runs, medians
+    node tools/perf.mjs --root /path/to/other --label v42 --root . --label now --runs 3              # several checkouts, run back to back (same load)
+    node tools/perf.mjs --budget                                                                     # exit 1 when the last checkout misses a target
+    node tools/perf.mjs --devices phone --parts cold,warm --after 10                                 # fewer parts: cold,idle,warm,nav,mem; --idle 120 --use 300 --out DIR
+
+Each run is a fresh Chromium; `tools/perf/server.mjs` serves the checkout over HTTP/2 like GitHub Pages and emulates the network for the page,
+its service worker and its workers; `tools/perf/fakefb.js` stands in for `js/fb.js` so the app runs signed in (db mode, every background job)
+with the backup as its database. The phone is 390x844 with a 4x CPU throttle and Fast 4G; the computers are 1440 and 3440 wide, unthrottled.
+It writes a JSON and a markdown report (`tools/.perf-out/`): first paint, Today usable, bytes and the waterfall of a cold and a warm load, the
+long tasks with their JS functions (from a trace), the screens from the click to the next frame, memory after 5 minutes, the engine workers.
+Targets (`--budget`): phone cold load 3 s, warm 1.2 s, no task over 200 ms after Today is usable nor over 100 ms while idle, every screen
+in 300 ms; the computers three times faster.
+
+What keeps it fast (tests/perf.test.mjs checks each gives the same answers as the long way): pure chess helpers are kept by their arguments
+(`js/memo.js`: swapOf, seeGainSwap, looseOf, threatOf, replyLabel); background jobs (classification, labels, the threat pass, the puzzles)
+run in slices of about 25 ms when the page is idle (`js/idle.js`, the queue `bgDo` in `js/app.js`); `lib/chess.js` is patched to make a
+position's legal moves once per `moves()` call and has `playUci` (a move without its Move object); the Hebrew dictionary loads only in Hebrew;
+`index.html` preloads every module (keep its list in step with the imports) and registers the service worker after the first screen;
+**`lib/chess.js` is patched (re-apply on a lib upgrade):** `moves({ verbose })` makes the position's legal moves and FEN once and passes
+them to each `Move` (whose SAN otherwise generated every legal move again; without them it uses its piece type's moves), `move()` passes
+its legal moves too, and `playUci(uci, promotion)` plays a move without making its Move; the patch is marked "perf patch" in the file and
+guarded by `tests/perf.test.mjs` ("lib/chess.js patch: verbose moves, move() and playUci give what the library gave");
+his games' positions and the memo caches are kept across starts in IndexedDB (`js/dcache.js`, keyed by the text of the code that makes them,
+so a code change starts it empty), and while the first start waits on the network the trees are walked and the seed's moments worked out
+(`bootWarm`). A memoised function gets an `id` (kept by dcache) only when its module is in `CODE` of `js/dcache.js`; the cache's key starts
+with `js/version.js` V, which a release bumps with `sw.js` V (the test checks they agree). The engine (`js/engine.js`): the full engine
+on computers and on phones with 6 GB or more, lite on smaller phones (or as chosen in Settings); the full engine's build is decided once per
+device (`engineFullBuild`: threaded where the page is isolated) and never downloaded twice; the first visit (no service worker, so no
+isolation) runs lite until the full one is cached. Nothing downloads at startup: background work waits for `engine.allowBackground()` (the
+first screen up and the page idle); on a returning computer whose full engine is not cached yet it may download it then, unless the
+connection is cellular or saving data, while a phone's background analysis waits for the first screen that needs the engine (the analysis
+board, a review, a game). `tools/engine_quality.mjs` measures the two builds at the app's budgets (docs/notes/2026-12-18-perf.md).

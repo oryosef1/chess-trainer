@@ -2,7 +2,7 @@
 // Positions are compared by posKey (placement, side to move, castling), so a transposition counts. `moves` is a list of SAN from the start position,
 // or from `startFen` when one is given. A tree is { key, name, side, P } like the app's TREES; its pieces have id, name, moves, from, why.
 import { Chess } from '../lib/chess.js';
-import { posKey, fnv } from './cards.js';
+import { posKey, fnv, walkPiece } from './cards.js';
 
 // the position keys along a line: keys[i] = the position after i moves (stops at the first illegal move)
 function path(moves, startFen) {
@@ -11,10 +11,11 @@ function path(moves, startFen) {
   return keys;
 }
 
-// The longest named line the moves so far match: { name, eco, ply } (ply = how many moves the name's position is after), or null.
-// bookPly = the last position of the line that is on any line of the book (openings.h), -1 when none is. openings = data/openings.json.
+// The longest named line the moves so far match: { name, eco, ply, bookPly } (ply = how many moves the name's position is after; no name: '', '', -1).
+// bookPly = the last position of the line that is on any line of the book (openings.h), -1 when none is. openings = data/openings.json, null while
+// it loads (a screen can draw before it arrives): no name and no book then, never null.
 export function nameOf(moves, openings, startFen) {
-  if (!openings) return null;
+  if (!openings) return { name: '', eco: '', ply: -1, bookPly: -1 };
   const hs = openings.h ? (openings._hs ||= new Set(openings.h.split(' '))) : null;
   let name = null, bookPly = -1;
   path(moves, startFen).forEach((k, i) => {
@@ -32,7 +33,8 @@ function indexOf(T) {
   if (ix) return ix;
   ix = new Map();
   for (const P of T.P) {
-    const m = P.moves.split(' '), keys = path(m);
+    // the positions of the piece's line: the move cards' walk (made at the start, shared prefixes replayed once), or a replay of its own
+    const m = P.moves.split(' '); let keys; try { keys = walkPiece(P).pos; } catch (e) { keys = path(m); }
     keys.forEach((k, i) => {
       let e = ix.get(k); if (!e) ix.set(k, e = { next: new Map(), at: [] });
       e.at.push({ P, i });

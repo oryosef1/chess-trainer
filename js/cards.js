@@ -70,12 +70,23 @@ export function review(c, G, { today, now, id = '', dueToday = false }) {
 
 /* ---- the registry of one tree ---- */
 // One walk of a piece's line, shared with the app's position index: pos[i] / fen[i] are the position before move i (i = moves.length: the end).
-const walks = new WeakMap();
+// The lines of a tree share their first moves: the FEN after each run of moves from the start is kept (prefixFen, by the moves joined), so a
+// walk replays only the moves no earlier walk has played, from that FEN (the same FENs as a replay from move 1; tests/perf.test.mjs).
+const walks = new WeakMap(), prefixFen = new Map([['', new Chess().fen()]]);
 export function walkPiece(P) {
   let w = walks.get(P);
   if (!w) {
-    const m = P.moves.split(' '), c = new Chess(), pos = [], fen = [];
-    for (let i = 0; i <= m.length; i++) { const f = c.fen(); fen.push(f); pos.push(posKey(f)); if (i < m.length) c.move(m[i]); }
+    const m = P.moves.split(' '), pos = [], fen = [];
+    let key = '', c = null; // c follows the walk only while it plays moves no walk has played
+    for (let i = 0; i <= m.length; i++) {
+      let f = prefixFen.get(key);
+      if (f === undefined) { f = c.fen(); prefixFen.set(key, f); }
+      fen.push(f); pos.push(posKey(f));
+      if (i === m.length) break;
+      const next = key ? key + ' ' + m[i] : m[i];
+      if (prefixFen.has(next)) c = null; else { if (!c) c = new Chess(f); c.move(m[i]); }
+      key = next;
+    }
     walks.set(P, w = { pos, fen });
   }
   return w;

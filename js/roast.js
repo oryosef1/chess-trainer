@@ -2,24 +2,13 @@
 // roastWeek reads his games, their classification (core.js classifyGame, S.cls) and the labels of every move (review.js labelGame); the words
 // are in roasttext.js. Every claim a line makes comes from a fact of a card: the situation of a line is chosen by those facts.
 import { Chess } from '../lib/chess.js';
-import { fensOf, winFor, resultScore, spotKey } from './core.js';
-import { labelGame, labelCounts, accuracy, openingName } from './review.js';
+import { fensOf, winFor, resultScore } from './core.js';
+import { labelGame, labelGameAsync, labelCounts, accuracy, openingName, sigOf } from './review.js';
 import { say, stat } from './roasttext.js';
+import { weekOf, weekAt, keyOf, argOfKey, keyOfArg, weekGames, FIX_KEY, dateText, ratingSpan, calWeeks } from './stats.js';
 
-/* ---------- the week: Sunday 00:00 to Saturday 23:59, device local time ---------- */
-const pad = n => String(n).padStart(2, '0');
-export const keyOf = d => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
-// The week of a time (ms or Date): { key: 'yyyy-mm-dd' of its Sunday, start, end (the next Sunday 00:00, exclusive), last (its Saturday 00:00) } in ms.
-export function weekOf(t = Date.now()) {
-  const d = new Date(t), s = new Date(d.getFullYear(), d.getMonth(), d.getDate() - d.getDay());
-  return { key: keyOf(s), start: s.getTime(), end: new Date(s.getFullYear(), s.getMonth(), s.getDate() + 7).getTime(), last: new Date(s.getFullYear(), s.getMonth(), s.getDate() + 6).getTime() };
-}
-const parseKey = key => { const [y, m, d] = key.split('-').map(Number); return new Date(y, m - 1, d, 12); };
-// the week `n` weeks after (negative: before) the week with this key
-export const weekAt = (key, n = 0) => { const d = parseKey(key); d.setDate(d.getDate() + 7 * n); return weekOf(d); };
-export const argOfKey = key => key.replace(/-/g, '');                       // '2026-12-06' -> '20261206' (the route roast-20261206)
-export const keyOfArg = a => (/^\d{8}$/.test(a || '') ? `${a.slice(0, 4)}-${a.slice(4, 6)}-${a.slice(6)}` : null);
-export const weekGames = (games, key) => { const w = weekAt(key); return games.filter(g => g.end * 1000 >= w.start && g.end * 1000 < w.end); };
+/* ---------- the week: Sunday 00:00 to Saturday 23:59, device local time (js/stats.js owns the windows; kept here for the callers) ---------- */
+export { weekOf, weekAt, keyOf, argOfKey, keyOfArg, weekGames, FIX_KEY, dateText };
 
 /* ---------- facts of one game ---------- */
 const rid = g => g.rid || String(g.id).replace(/[^A-Za-z0-9]/g, '');
@@ -51,10 +40,18 @@ export const resultFact = (g, score) => (lostOnTime(g, score) ? 'f.lostTime' : s
 // for a Brilliant or Great (more entries with q, js/review.js) makes them again.
 // Stored with the game as a code string (labm: one character per ply), so opening the roast labels only the games that have none.
 const LCACHE = new WeakMap();
-const sigOf = g => g.ev.length + ':' + g.ev.reduce((n, e) => n + (e && e.d ? 1 : 0), 0) + ':' + g.ev.reduce((n, e) => n + (e && e.q ? 1 : 0), 0);
+export { sigOf }; // the labels' signature (js/review.js): the skill facts keep it too
 export function labelsOf(g, book = null) {
   const c = LCACHE.get(g); if (c && c.sig === sigOf(g)) return c.L;
   const L = labelGame(g, { book }); LCACHE.set(g, { L, sig: sigOf(g) }); return L;
+}
+// The same in the background (the queue in js/app.js, bgDo): labelled a move at a time (pause, js/idle.js) on `copy`, a copy of g taken now; kept
+// for g only while g's signature has not changed meanwhile. -> the labels
+export async function labelsOfAsync(g, book = null, pause, copy = g) {
+  const c = LCACHE.get(g), sig = sigOf(g); if (c && c.sig === sig) return c.L;
+  const L = await labelGameAsync(copy, { book }, pause);
+  if (sigOf(g) === sig) LCACHE.set(g, { L, sig });
+  return L;
 }
 export const labelsReady = g => { const c = LCACHE.get(g); return !!c && c.sig === sigOf(g); };
 const LCODE = { brilliant: 'B', great: 'G', best: 'b', excellent: 'e', good: 'g', book: 'k', forced: 'f', inaccuracy: 'i', mistake: 'm', miss: 'x', blunder: '?' };
@@ -105,8 +102,7 @@ export function openingGroup(name) {
 
 /* ---------- the roast ---------- */
 const MATE = ['mate', 'back-rank mate', 'mating attack'];
-// kind of a blunder event -> the key of the weak spot of the Today list (weakSpots in app.js); built on spotKey (js/core.js): a missed threat is 'ignored'
-export const FIX_KEY = e => { const k = spotKey(e); return k === 'miscount' || k === 'trade' ? 'miscount' : k === 'missed' ? (e.oppJustBlundered ? 'punish' : 'missed') : k; };
+// FIX_KEY (js/stats.js): kind of a blunder event -> the key of the weak spot of the Today list; a missed threat is 'ignored'
 const avg = xs => (xs.length ? xs.reduce((a, b) => a + b, 0) / xs.length : null);
 export const MIN_GAMES = 3;
 // the kind of tactic against him (classifyGame's event.tactic) as a motif of the puzzles: the same grouping as the weak spots of Today
@@ -145,8 +141,9 @@ export function roastWeek(games, cls, labels, { weekKey, prevWeek = null, book =
 
   /* 1. cover */
   {
-    const wins = rgs.filter(g => sc.get(g.id) === 1).length, a = rgs[0], z = allR.find(g => g.end * 1000 >= W.end) || rgs[rgs.length - 1];
-    const start = (a && a.myElo) || null, end = (z && z.myElo) || null, diff = start && end ? end - start : null;
+    // the rating A -> B of the week (js/stats.js ratingSpan): after the last game before it -> after its last game (myElo is the rating after the game)
+    const wins = rgs.filter(g => sc.get(g.id) === 1).length, span = ratingSpan(allR, W.start, W.end);
+    const start = span.from, end = span.to, diff = span.diff;
     const sit = diff == null ? 'cover.noelo' : diff >= 5 ? 'cover.up' : diff <= -5 ? 'cover.down' : 'cover.flat';
     const dd = Math.abs(diff || 0), line = say(sit, seed('cover'), { d: dd >= 2 ? dd : null, n: gs.length, wins });
     cards.push({ id: 'cover', stats: [{ n: gs.length, label: 'games' }, { n: wins, label: 'won' }, ...(diff != null ? [{ text: `\u2066${start} → ${end}\u2069`, label: 'rating' }] : [])], line, sit, start, end, wins, nGames: gs.length });
@@ -331,17 +328,9 @@ export function roastWeek(games, cls, labels, { weekKey, prevWeek = null, book =
   return { key: weekKey, from: W.start, to: W.last, n: gs.length, wins: rgs.filter(g => sc.get(g.id) === 1).length, cards };
 }
 
-export const dateText = (t, lang = 'en') => new Date(t).toLocaleDateString(lang === 'he' ? 'he-IL' : 'en-US', { day: 'numeric', month: 'short' });
+// dateText: js/stats.js
 
-/* ---------- the past weeks list (only S.cls and S.labels: no labelling) ---------- */
+/* ---------- the past weeks list (only S.cls and S.labels: no labelling): js/stats.js calWeeks ---------- */
 // -> [{ key, n, wins, blPerGame }] newest first, the last `max` weeks with games; voidIds as for roastWeek (their wins are not counted)
-export function weekRows(games, cls, labels, max = 8, voidIds = null) {
-  const by = new Map();
-  for (const g of games) {
-    if (!g.ev || g.pending || !cls[g.id]) continue;
-    const k = weekOf(g.end * 1000).key, x = by.get(k) || { key: k, n: 0, wins: 0, bl: 0 };
-    x.n++; if (scoreOf(g, cls) === 1 && !(voidIds && voidIds.has(g.id))) x.wins++; x.bl += (labels[g.id] || {}).blunders || 0; by.set(k, x);
-  }
-  return [...by.values()].sort((a, b) => (a.key < b.key ? 1 : -1)).slice(0, max).map(x => ({ key: x.key, n: x.n, wins: x.wins, blPerGame: x.n ? x.bl / x.n : 0 }));
-}
+export const weekRows = (games, cls, labels, max = 8, voidIds = null) => calWeeks({ games, cls, labels, voided: voidIds }, max).map(x => ({ key: x.key, n: x.n, wins: x.wins, blPerGame: x.blPerGame }));
 export { stat };
