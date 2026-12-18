@@ -99,7 +99,7 @@
   "id": "blueprint",
   "name": "Blueprint",
   "board": true,
-  "light": "#4282c5",
+  "light": "#4c8dd1",
   "dark": "#225792",
   "pixel": false
  },

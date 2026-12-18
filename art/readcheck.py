@@ -20,7 +20,10 @@ Lightness is CIE L* (0-100); colour distance is CIE76 delta E.
    footprint; the board image's outer FRAME px are its frame, not a square): L* minus its 2 px blur
    (fine lines: cracks, veins, seams) and its 2 px blur minus its 8 px blur (glows); per square, the
    98th percentile of the larger; the worst square.
-4. overlays (the last-move tint, dots, arrows): no longer here. Since the board marks became each set's
+4. coords: the board's coordinates (small, 8 of the 40 units, in the corners): their colours as
+   js/looks.js coordColours picks them (the other square's colour at 4.5:1, else near-white or near-black),
+   against every square's corner where they sit (its median colour); WCAG contrast, the weakest square.
+5. overlays (the last-move tint, dots, arrows): no longer here. Since the board marks became each set's
    own (css: [data-marks=<id>]), tools/markcheck.mjs checks them against every board (tests/marks.test.mjs).
 
 The floors and the ceiling (FLOOR) come from the sets that read well (Club Night, Study, Marble),
@@ -52,7 +55,7 @@ ROOT = Path(ARGS[0]).expanduser() if ARGS else Path.cwd()
 ONLY = ARGS[1:]
 BUILT = "--built" in sys.argv
 S = 128                                   # a square, px (the board image is 1024)
-FLOOR = {"squares": 13.0, "edge": 10.0, "noise": 12.0}   # noise: a ceiling
+FLOOR = {"squares": 13.0, "edge": 10.0, "noise": 12.0, "coords": 4.5}   # noise: a ceiling
 PIECES = [c + p for c in "wb" for p in "kqrbnp"]
 OWN_GEOMETRY = {"bauhaus"}               # sets that draw their own pieces: no knight-size target (Bauhaus's was 1.01 before)
 FRAME = 8                                 # px at the board image's edge: its frame (Lava's molten rim), not a square
@@ -189,6 +192,40 @@ def fit_row(s):
     return out, base
 
 
+def wcag(rgb):
+    return float(_lin(np.asarray(rgb, float)) @ np.array([0.2126, 0.7152, 0.0722]))
+
+
+def ratio(a, b):
+    x, y = wcag(a), wcag(b)
+    return (max(x, y) + 0.05) / (min(x, y) + 0.05)
+
+
+def on_square(sq, other):
+    """js/looks.js onSquare: the other square's colour when it stands out at 4.5:1, else near-white or near-black."""
+    if ratio(other, sq) >= 4.5:
+        return other
+    white, black = hexrgba("#f4f4f0")[0], hexrgba("#16181a")[0]
+    return white if ratio(white, sq) >= ratio(black, sq) else black
+
+
+def coords(s, sq, light):
+    """The weakest contrast of a coordinate on the corner it sits in: files bottom-right, ranks top-left."""
+    if s["board"]:
+        mean = lambda q: np.asarray(q[S // 4:3 * S // 4, S // 4:3 * S // 4].reshape(-1, 3).mean(0))   # as export_app.py
+        lt, dk = mean(sq[0]), mean(sq[1])
+    else:
+        lt, dk = hexrgba(s["light"])[0], hexrgba(s["dark"])[0]
+    col = {True: on_square(lt, dk), False: on_square(dk, lt)}
+    c = S // 4                                                      # a corner patch, 10 of the 40 units
+    worst = 99.0
+    for i, q in enumerate(sq):
+        r, f = divmod(i, 8)
+        for patch in ([q[-c:, -c:]] if r == 7 else []) + ([q[:c, :c]] if f == 0 else []):
+            worst = min(worst, ratio(col[light[i]], np.median(patch.reshape(-1, 3), axis=0)))
+    return worst
+
+
 def centre(a):
     return a[S // 4:3 * S // 4, S // 4:3 * S // 4]
 
@@ -240,7 +277,7 @@ def measure(s):
         if v > worst:
             worst, where = v, "abcdefgh"[i % 8] + str(8 - i // 8)
     return {"squares": float(lit - drk), "light": float(lit), "dark": float(drk), "edge": edge, "noise": worst,
-            "noise_at": where}
+            "noise_at": where, "coords": coords(s, sq, light)}
 
 
 def size_row(s):
@@ -261,6 +298,8 @@ def verdict(m):
     fails += [f"edge {k}" for k, (v, _) in m["edge"].items() if v < FLOOR["edge"]]
     if m["noise"] > FLOOR["noise"]:
         fails.append("noise")
+    if m["coords"] < FLOOR["coords"]:
+        fails.append("coords")
     return fails
 
 
@@ -268,10 +307,11 @@ SETS = json.loads((ROOT / "img" / "sets" / "sets.json").read_text())
 
 
 def main():
-    print(f"floors: squares >= {FLOOR['squares']} L*, edge >= {FLOOR['edge']} L*, noise <= {FLOOR['noise']} L*"
+    print(f"floors: squares >= {FLOOR['squares']} L*, edge >= {FLOOR['edge']} L*, noise <= {FLOOR['noise']} L*, "
+          f"coords >= {FLOOR['coords']}:1"
           f"{'  [builds]' if BUILT else ''}  (the marks: tools/markcheck.mjs)")
     head = (f"{'set':10} {'sq L/D':>11} {'dL':>5} | {'edge wL':>8} {'wD':>7} {'bL':>7} {'bD':>7} | {'noise':>9} | "
-            "verdict")
+            f"{'coords':>6} | verdict")
     print(head)
     print("-" * len(head))
     bad = 0
@@ -284,7 +324,7 @@ def main():
         e = m["edge"]
         print(f"{s['id']:10} {m['light']:5.1f}/{m['dark']:<5.1f} {m['squares']:5.1f} | "
               + " ".join(f"{e[k][0]:5.1f}{e[k][1]:>2}" for k in ("wL", "wD", "bL", "bD"))
-              + f" | {m['noise']:5.1f} {m['noise_at']:>3} | "
+              + f" | {m['noise']:5.1f} {m['noise_at']:>3} | {m['coords']:5.1f}  | "
               + f"{'ok' if not f else 'FAIL: ' + ', '.join(f)}")
     print(f"{bad} set(s) fail")
     print("\nsizes: ink against the king's (Q R B N P), the pawn against the bishop, the knight's ear under the king's top "

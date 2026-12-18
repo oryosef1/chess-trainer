@@ -11,6 +11,7 @@ navy_1   = "#143a66"
 bp_0     = "#1f5590"
 bp_1     = "#2a69ad"
 bp_2     = "#3f80c4"
+bp_sq    = "#4a8bd0"         # the light squares: bp_2 a touch lighter, so the small dark coordinates read at 4.5:1
 line     = "#eaf4ff"
 
 [materials]
