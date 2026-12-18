@@ -205,9 +205,14 @@ export async function swap({ url, browser }) {
       await go(page, 'train', 600); await go(page, 'today', 2000); await openBlock(page, 'calc');
       const t2 = await text(page), order = await page.evaluate(() => (window.__ct.lastPlan.blocks.find(b => b.id === 'calc') || { entries: [] }).entries.map(e => e.id).join(','));
       if (full) check(/Count the swap: 4 due/.test(t2) && /Count the swap: \d+ new/.test(t2) && !/Lesson: Count the swap/.test(t2), tag('Today shows the due and new rows: ' + (t2.match(/Count the swap[^\n]*/g) || []).join(' | ')));
-      check(order === 'bc,bclesson,bcnew,bforce,calc,swaplesson,swap,swapnew,calcnew', tag('the Calculation block order: ' + order));
+      // His threats (thrlesson, thr, thrnew) come after Is it safe?, and the block's open must-dos lead it (js/plan.js; CLSV 6 counts a
+      // missed visible loss as 'ignored', a Calculation must-do of drill T): every lead is a Calculation must-do, the rest in this exact order
+      const ord = order.split(','), k0 = ord.findIndex(x => !x.startsWith('must:')), lead = ord.slice(0, k0 < 0 ? ord.length : k0);
+      check(lead.every(x => /^must:(ignored|miscount|fast)$/.test(x)) && ord.slice(lead.length).join(',') === 'bc,bclesson,bcnew,thrlesson,thr,thrnew,bforce,calc,swaplesson,swap,swapnew,calcnew', tag('the Calculation block order: ' + order));
       await he('today'); await scroll('today'); if (full) await shot(page, `swap-today-${sfx}`);
-      if (await startBlock(page, 'calc')) { await sleep(1500); check(await waitFor(page, () => /swapdrill|bcdrill|lesson-bcheck|bforce/.test(location.hash), 8000), tag('the block opens a drill: ' + await page.evaluate(() => location.hash))); }
+      // the block opens its first entry: a leading must-do's own drill (ignored: drill T in fz mode), else one of the block's drills or lessons
+      const want = ({ 'must:ignored': /thrdrill-fz/, 'must:miscount': /swapdrill-fz/ }[lead[0]] || /swapdrill|bcdrill|thrdrill|lesson-bcheck|lesson-histhreats|bforce/).source;
+      if (await startBlock(page, 'calc')) { await sleep(1500); check(await waitFor(page, w => new RegExp(w).test(location.hash), 8000, want), tag(`the block opens a drill (${want}): ` + await page.evaluate(() => location.hash))); }
       if (lang === 'he') check(await page.evaluate(() => document.documentElement.dir === 'rtl' || document.documentElement.classList.contains('rtl')), tag('Hebrew is right to left'));
       check(errs.list.length === 0, tag('console errors: ' + [...new Set(errs.list)].slice(0, 4).join(' | ')));
       row.seconds = Math.round((Date.now() - t0) / 1000);

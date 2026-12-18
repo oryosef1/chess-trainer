@@ -12,6 +12,10 @@ import { resolveSet, coordColours, darkSet } from './looks.js';
 const SPRITES = { round: ['extensions/markers/marks.svg', 'extensions/arrows/heads.svg'], pixel: ['extensions/markers/marks-px.svg', 'extensions/arrows/heads-px.svg'],
   brush: ['extensions/markers/marks.svg', 'extensions/arrows/heads-brush.svg'] };
 const shapeOf = el => { const v = cssVar(el, '--mk-shape'); return SPRITES[v] ? v : 'round'; };
+// the marks' and arrowheads' sprites are inlined too, like the pieces' (ensureSprite, ids prefixed per file: "ct-x-marks-px-markerDot"): as files
+// (assetsCache off) every new mark or arrowhead <use> fetched its file again on each tap or move. A shape swap only switches the prefix.
+const markPrefix = file => 'ct-x-' + file.replace(/^.*\//, '').replace(/\.svg$/, '').replace(/[^a-z0-9-]/gi, '') + '-';
+const markProps = shape => SPRITES[shape].map(f => ({ sprite: f, inline: ensureSprite(f, markPrefix(f)) }));
 const cssVar = (el, n) => { try { return getComputedStyle(el).getPropertyValue(n).trim(); } catch (e) { return ''; } };
 // arrows drawn at the set's width (--ar-w, x cm-chessboard's) and dashes (--ar-dash: dash and gap lengths in widths, uneven for chalk or a dry brush),
 // with the set's outline (--ar-halo-w, in widths; --mk-halo) and, on a busy board, a rim outside it (--ar-rim, a colour or none):
@@ -94,20 +98,20 @@ try {
   const watchBody = () => new MutationObserver(restyleSoon).observe(document.body, { attributes: true, attributeFilter: ['data-set'] });
   if (document.body) watchBody(); else addEventListener('DOMContentLoaded', watchBody);
 } catch (e) { /* no DOM (node) */ }
-// The pieces' sprites, inlined into the page once per set, every id prefixed with the set ("ct-neon-wk"), so a piece is <use href="#ct-neon-wk">.
+// The pieces' sprites, inlined into the page once per set, every id prefixed with the set ("ct-neon-wk"), so a piece is <use href="#ct-neon-wk">
+// (and the marks' sprites, once per file, with markPrefix).
 // As an external file (assetsCache off) every new piece element re-resolved the file and its embedded images, and the pieces flickered on each
 // move (Or, 2026-12-18). Prefixed ids let two sets live on one page. -> the prefix for `file` ("pieces/neon.svg" -> "ct-neon-").
-const PIECE_SPRITES = new Map();
+const INLINED = new Map();
 export const spritePrefix = file => 'ct-' + file.replace(/^.*\//, '').replace(/\.svg$/, '').replace(/[^a-z0-9-]/gi, '') + '-';
-function ensureSprite(file) {
-  const prefix = spritePrefix(file);
-  if (!PIECE_SPRITES.has(file)) {
+function ensureSprite(file, prefix = spritePrefix(file)) {
+  if (!INLINED.has(file)) {
     const wrap = document.createElement('div'); wrap.id = prefix + 'sprite'; wrap.setAttribute('aria-hidden', 'true');
     wrap.style.cssText = 'position:absolute;width:0;height:0;overflow:hidden';
     document.body.appendChild(wrap);
-    PIECE_SPRITES.set(file, fetch(new URL('../lib/cm-assets/' + file, import.meta.url)).then(r => r.ok ? r.text() : Promise.reject(r.status)).then(txt => {
+    INLINED.set(file, fetch(new URL('../lib/cm-assets/' + file, import.meta.url)).then(r => r.ok ? r.text() : Promise.reject(r.status)).then(txt => {
       wrap.innerHTML = txt.replace(/^<\?xml[^>]*>\s*/, '').replace(/\bid="([^"]+)"/g, `id="${prefix}$1"`).replace(/((?:xlink:)?href)="#([^"]+)"/g, `$1="#${prefix}$2"`);
-    }).catch(() => { PIECE_SPRITES.delete(file); wrap.remove(); }));
+    }).catch(() => { INLINED.delete(file); wrap.remove(); }));
   }
   return prefix;
 }
@@ -122,12 +126,13 @@ export class Board {
     this.ownSet = set; this.art = artOf(this.setPref());
     el.dataset.marks = this.art.id; // the set's mark tokens reach the svg and the review's label layer before the first draw
     this.shape = shapeOf(el);
-    // assetsCache off for markers and arrows (their sprites stay files); the pieces use their set's inlined sprite (ensureSprite): no flicker on moves
+    // assetsCache off; the pieces, the marks and the arrowheads use inlined sprites (ensureSprite): no flicker, no fetch on moves and taps
+    const [mkP, arP] = markProps(this.shape);
     this.cb = new Chessboard(el, {
       position: this.chess.fen(), orientation: orientation === 'w' ? COLOR.white : COLOR.black,
       assetsUrl: './lib/cm-assets/', assetsCache: false,
       style: { cssClass: 'trainer', showCoordinates: coords && document.body.dataset.coords !== 'off', animationDuration: glideMs(), pieces: { file: this.art.file, inline: ensureSprite(this.art.file) } },
-      extensions: [{ class: Markers, props: { autoMarkers: null, sprite: SPRITES[this.shape][0] } }, { class: MarkArrows, props: { sprite: SPRITES[this.shape][1] } }, { class: PromotionDialog }, { class: RightClickAnnotator }],
+      extensions: [{ class: Markers, props: { autoMarkers: null, ...mkP } }, { class: MarkArrows, props: { ...arP } }, { class: PromotionDialog }, { class: RightClickAnnotator }],
     });
     this.paintSet(); LIVE.add(this);
     // right-click and drag draws your own arrows and circles (plain, Shift, Alt, Shift+Alt: the set's --rc-ok, --rc-bad, --rc-info, --rc-warn); a left click clears them
@@ -149,7 +154,7 @@ export class Board {
     const { id, own, s } = this.art, cl = svg.classList;
     this.el.dataset.marks = id;
     const shape = shapeOf(this.el), mk = this.cb.getExtension(Markers), ar = this.cb.getExtension(Arrows);
-    if (shape !== this.shape) { this.shape = shape; if (mk) mk.props.sprite = SPRITES[shape][0]; if (ar) ar.props.sprite = SPRITES[shape][1]; }
+    if (shape !== this.shape) { this.shape = shape; const [mkP, arP] = markProps(shape); if (mk) Object.assign(mk.props, mkP); if (ar) Object.assign(ar.props, arP); }
     if (mk) mk.onRedrawBoard(); if (ar) ar.onRedrawBoard();
     cl.toggle('set-classic', id === 'classic'); cl.toggle('set-img', !!(s && s.board)); cl.toggle('set-flat', !!(s && !s.board));
     cl.toggle('set-px', !!(s && s.pixel)); cl.toggle('set-own', own); cl.toggle('set-dark', !!(s && darkSet(s.light)));
