@@ -1,4 +1,5 @@
-// Keys on a computer (UX review 2026-12-17, finding 3): Enter presses the screen's primary button, H the hint, Esc the top bar's back or close,
+// Keys on a computer (UX review 2026-12-17, finding 3): Enter presses the screen's primary button, H the hint, Esc a [data-esc] button (a state of the screen,
+// such as a shown line) or else the top bar's back or close,
 // A the top bar's "Analyze from here" (where the screen shows it; it works while the board waits for his move too), F its Flip board.
 // Never while he types in a field, never a key held down; Enter never while the board waits for his move (no key answers for him).
 // A dialog (the roast, the look picker) keeps its own keys; the "Leave?" bar takes only Esc (Stay). Each key shows in its button's title.
@@ -23,6 +24,12 @@ export function pickPrimary(cands) {
   return cands.length === 1 ? 0 : -1;
 }
 
+// Enter with a control focused is that control's own (its native press), however the focus came (a click, a Tab, .focus(), a screen reader):
+// a clicked filter chip keeps Enter, it never presses the screen's primary. The one exception: a ◀ ▶ step button clicked with the mouse keeps the
+// focus but not Enter, so Enter is the screen's primary there (after a Tab it is the button's own). -> true when Enter is the focused control's
+export const STEP = '.nav button, .bnav button, .demo button, #aprev, #anext, #sb, #sf';
+export const focusKeepsEnter = ({ control = false, step = false, viaTab = false } = {}) => !!control && (!step || !!viaTab);
+
 // what is not the primary action: the secondary buttons, list rows, chips and the controls of the board, the move list and the top bar
 const SECONDARY = '.alt, .ghost, .item, .chip, .x, .bsz, .cnt, .rx, .opt, .dp, .dn, .opnseen';
 const NOT_HERE = '.nav, .moves, .chips, .board, .demo, .tabs, .topbar, .linemoves, .pagehead, [role="dialog"]';
@@ -39,7 +46,8 @@ export function primaryButton(root) {
 export const hintButton = root => [...root.querySelectorAll(HINT)].find(usable) || null;
 export function backButton() {
   const lb = document.getElementById('leavebar'); if (lb) return lb.querySelector('#lstay');
-  for (const q of ['.topbar .x', '.pagehead a.back']) { const b = [...document.querySelectorAll(q)].find(shown); if (b) return b; }
+  // a button marked data-esc leaves a state of the screen first (the review's "Back to the game" from a shown line), then the top bar's back
+  for (const q of ['[data-esc]', '.topbar .x', '.pagehead a.back']) { const b = [...document.querySelectorAll(q)].find(q === '[data-esc]' ? usable : shown); if (b) return b; }
   return null;
 }
 export const analyzeButton = () => [...document.querySelectorAll('.topbar .ana')].find(usable) || null;
@@ -52,12 +60,16 @@ export function installKeys({ root, boardWaits = () => false }) {
   // an open dialog: a page one on screen, or the board's promotion picker (an SVG group, always there, with content only while open)
   const dialog = () => [...document.querySelectorAll('[role="dialog"]')].some(d => d instanceof SVGElement ? d.childElementCount > 0 : shown(d));
   const target = k => k === 'back' ? backButton() : document.getElementById('leavebar') ? null : k === 'hint' ? hintButton(root) : k === 'analyze' ? analyzeButton() : k === 'flip' ? flipButton() : boardWaits() ? null : primaryButton(root);
+  // focus that came with Tab (a click on a ◀ ▶ step button leaves the focus there: see focusKeepsEnter)
+  let viaTab = false;
+  document.addEventListener('keydown', e => { if (e.key === 'Tab') viaTab = true; }, true);
+  document.addEventListener('pointerdown', () => { viaTab = false; }, true);
   document.addEventListener('keydown', e => {
     const k = keyOf(e, { typing: typingIn(e.target) });
     if (!k || e.defaultPrevented || dialog()) return;
-    // focus moved there with the keyboard (Tab): Enter is that button's own
+    // a focused control: Enter is its own (focusKeepsEnter)
     const f = e.target && e.target.closest && e.target.closest('button, a[href], summary, [role="button"]');
-    if (k === 'enter' && f && f.matches(':focus-visible')) return;
+    if (k === 'enter' && focusKeepsEnter({ control: !!f, step: !!f && f.matches(STEP), viaTab })) return;
     const b = target(k);
     if (!b || b.style.pointerEvents === 'none') return; // a Next that just appeared waits a moment (the double-tap guard), for a key too
     e.preventDefault();
@@ -72,6 +84,7 @@ export function installKeys({ root, boardWaits = () => false }) {
     if (dialog()) return;
     for (const k of ['enter', 'hint', 'back']) {
       const b = target(k); if (!b || (b.hasAttribute('title') && !b.dataset.keyhint)) continue;
+      if (b.dataset.keyhint) { b.title += ', ' + TITLE[k]; b.setAttribute('aria-keyshortcuts', b.getAttribute('aria-keyshortcuts') + ' ' + ARIA[k]); continue; } // one button, two keys (Enter, Esc)
       b.title = TITLE[k]; b.setAttribute('aria-keyshortcuts', ARIA[k]); b.dataset.keyhint = k;
     }
   };

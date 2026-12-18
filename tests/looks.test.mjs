@@ -82,7 +82,8 @@ test('3. no colour, font or easing literal in base.css (outside the :root fallba
       if (LITERAL.test(val)) bad.push(`${sel} { ${prop}:${val.trim().slice(0, 60)} }`);
       const nov = val.replace(/var\([^)]*\)/g, '');
       if (/cubic-bezier|\bease(-in|-out|-in-out)?\b|(?<![\w-])linear(?![\w-])/.test(nov) && prop !== 'transition-property') bad.push(`easing literal: ${sel} { ${prop}:${val.trim().slice(0, 60)} }`);
-      if (/font-family|^font$/.test(prop) && /[A-Za-z]{3,}/.test(val.replace(/var\([^)]*\)|inherit|\d|px|em|rem|\/|bold|normal/g, ''))) bad.push(`font literal: ${sel} { ${prop}:${val.trim().slice(0, 60)} }`);
+      // (calc: a size scaled by --desk-scale, tools/desk_scale.mjs, is no family name)
+      if (/font-family|^font$/.test(prop) && /[A-Za-z]{3,}/.test(val.replace(/var\([^)]*\)|\bcalc\(|inherit|\d|px|em|rem|\/|bold|normal/g, ''))) bad.push(`font literal: ${sel} { ${prop}:${val.trim().slice(0, 60)} }`);
     }
   }
   assert.deepEqual(bad, []);

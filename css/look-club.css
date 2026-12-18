@@ -37,13 +37,13 @@
 /* type: serif headings at a calm weight, Assistant for text */
 [data-look=club] body{-webkit-font-smoothing:antialiased;text-rendering:optimizeLegibility;min-height:100svh} /* the page colour reaches the bottom: --band (darker here) no longer shows as a stripe under a short page */
 [data-look=club] h1,[data-look=club] h2,[data-look=club] h3{font-weight:500;letter-spacing:-.005em}
-[data-look=club] .pagehead h1{font-size:30px}
-[data-look=club] .pagehead.sub h1{font-size:26px}
-[data-look=club] .card > h2,[data-look=club] .card > h3,[data-look=club] .sectitle,[data-look=club] .donebox summary h2{font:700 12.5px/1.4 var(--f-body);letter-spacing:.14em;text-transform:uppercase;color:var(--soft)}
-[data-look=club].rtl .card > h2,[data-look=club].rtl .card > h3,[data-look=club].rtl .sectitle,[data-look=club].rtl .donebox summary h2{letter-spacing:0;font-size:14px}
+[data-look=club] .pagehead h1{font-size:calc(30px*var(--desk-scale,1))}
+[data-look=club] .pagehead.sub h1{font-size:calc(26px*var(--desk-scale,1))}
+[data-look=club] .card > h2,[data-look=club] .card > h3,[data-look=club] .sectitle,[data-look=club] .donebox summary h2{font:700 calc(12.5px*var(--desk-scale,1))/1.4 var(--f-body);letter-spacing:.14em;text-transform:uppercase;color:var(--soft)}
+[data-look=club].rtl .card > h2,[data-look=club].rtl .card > h3,[data-look=club].rtl .sectitle,[data-look=club].rtl .donebox summary h2{letter-spacing:0;font-size:calc(14px*var(--desk-scale,1))}
 [data-look=club] .num,[data-look=club] .stat b,[data-look=club] .big,[data-look=club] .rvacc b{font-weight:500;font-variant-numeric:lining-nums tabular-nums}
-[data-look=club] .big,[data-look=club] .rvacc b{color:var(--acc-text);letter-spacing:-.01em}[data-look=club] .big{font-size:42px}
-[data-look=club] .stat b{font-size:26px}
+[data-look=club] .big,[data-look=club] .rvacc b{color:var(--acc-text);letter-spacing:-.01em}[data-look=club] .big{font-size:calc(42px*var(--desk-scale,1))}
+[data-look=club] .stat b{font-size:calc(26px*var(--desk-scale,1))}
 [data-look=club] a.tag[href],[data-look=club] .rvopen a{color:var(--acc-text)}
 
 /* buttons: brass pills for the one primary action, hairline pills for the rest */
@@ -68,15 +68,15 @@
 [data-look=club] .tabs a[aria-current=page]::after{content:"";position:absolute;left:50%;bottom:3px;width:4px;height:4px;margin-left:-2px;border-radius:50%;background:var(--acc-text);box-shadow:0 0 8px var(--acc)}
 @media (min-width:1000px){
   [data-look=club] body:not(.session):not(.setup) .tabs{background:var(--club-tab)}
-  [data-look=club] body:not(.session):not(.setup) .tabs::before{font:500 22px/1.2 var(--f-head);letter-spacing:0;color:var(--ink)}
+  [data-look=club] body:not(.session):not(.setup) .tabs::before{font:500 calc(22px*var(--desk-scale,1))/1.2 var(--f-head);letter-spacing:0;color:var(--ink)}
   [data-look=club] body:not(.session):not(.setup) .tabs a[aria-current=page]{background:var(--tonal);color:var(--acc-text)}
   [data-look=club] body:not(.session):not(.setup) .tabs a[aria-current=page]::after{left:auto;right:14px;bottom:auto;top:50%;margin:-2px 0 0}
   [data-look=club].rtl body:not(.session):not(.setup) .tabs a[aria-current=page]::after{right:auto;left:14px}
 }
 
 /* the top bar of a training screen */
-[data-look=club] .topbar .tt b{font:500 17px/1.25 var(--f-head);letter-spacing:0}
-[data-look=club] .topbar .cnt{font:500 16px/1 var(--f-num);color:var(--ink);font-variant-numeric:lining-nums tabular-nums}
+[data-look=club] .topbar .tt b{font:500 calc(17px*var(--desk-scale,1))/1.25 var(--f-head);letter-spacing:0}
+[data-look=club] .topbar .cnt{font:500 calc(16px*var(--desk-scale,1))/1 var(--f-num);color:var(--ink);font-variant-numeric:lining-nums tabular-nums}
 [data-look=club] .topbar .progress i{background:var(--acc);box-shadow:0 0 8px var(--glow)}
 
 /* surfaces: one hairline instead of a fill change */
@@ -87,7 +87,7 @@
 [data-look=club] a.item[href]::after,[data-look=club] button.item::after{border-width:0 1.5px 1.5px 0}
 [data-look=club] .group,[data-look=club] .tcard{border-color:var(--line)}
 [data-look=club] .group::before{background:radial-gradient(color-mix(in srgb,var(--c) 16%,transparent),transparent 70%)}
-[data-look=club] .group b,[data-look=club] .tcard b{font:500 19px/1.25 var(--f-head)}
+[data-look=club] .group b,[data-look=club] .tcard b{font:500 calc(19px*var(--desk-scale,1))/1.25 var(--f-head)}
 [data-look=club] .ic{background:color-mix(in srgb,var(--c) 12%,var(--surface));box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--c) 22%,transparent)}
 [data-look=club] .res{border-radius:99px}
 [data-look=club] .wdlbar .w{background:color-mix(in srgb,var(--ok) 78%,var(--surface))}[data-look=club] .wdlbar .l{background:color-mix(in srgb,var(--bad) 78%,var(--surface))}
@@ -96,10 +96,10 @@
 [data-look=club] .hero{border-color:var(--line)}
 [data-look=club] .hero.next{background:var(--club-noise) 0 0/140px 140px,radial-gradient(120% 120% at 100% 0%,var(--club-felt-hi) 0%,transparent 62%),var(--club-felt);border-color:var(--club-felt-line);color:var(--club-felt-ink);box-shadow:0 18px 40px -24px var(--shadow)}
 [data-look=club] .hero.next.urgent{box-shadow:0 0 0 1px var(--club-brass),0 0 30px -8px var(--glow),0 18px 40px -24px var(--shadow)}
-[data-look=club] .hero.next .eyebrow{color:var(--club-felt-soft);font-size:13px;font-variant-numeric:tabular-nums}
-[data-look=club] .hero.next .eyebrow span:first-child{color:var(--club-brass);font-weight:700;font-size:12.5px;letter-spacing:.16em;text-transform:uppercase}
-[data-look=club].rtl .hero.next .eyebrow span:first-child{letter-spacing:0;font-size:14px}
-[data-look=club] .hero.next h2{font-weight:500;font-size:23px;color:var(--club-felt-ink)}
+[data-look=club] .hero.next .eyebrow{color:var(--club-felt-soft);font-size:calc(13px*var(--desk-scale,1));font-variant-numeric:tabular-nums}
+[data-look=club] .hero.next .eyebrow span:first-child{color:var(--club-brass);font-weight:700;font-size:calc(12.5px*var(--desk-scale,1));letter-spacing:.16em;text-transform:uppercase}
+[data-look=club].rtl .hero.next .eyebrow span:first-child{letter-spacing:0;font-size:calc(14px*var(--desk-scale,1))}
+[data-look=club] .hero.next h2{font-weight:500;font-size:calc(23px*var(--desk-scale,1));color:var(--club-felt-ink)}
 [data-look=club] .hero.next p,[data-look=club] .hero.next .nxmin{color:var(--club-felt-soft)}
 [data-look=club] .hero.next .ic{background:color-mix(in srgb,var(--club-felt-ink) 9%,transparent);color:var(--club-brass);box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--club-brass) 30%,transparent)}
 [data-look=club] .hero.next .progress{height:4px;background:color-mix(in srgb,var(--club-felt-soft) 28%,transparent)}
@@ -110,7 +110,7 @@
 [data-look=club] .plan .check{border-width:1.5px;border-color:var(--line-2)}
 [data-look=club] .plan .done .check{background:transparent;border-color:var(--brand);color:var(--acc-text)}
 [data-look=club] .plan .done b{text-decoration:line-through;text-decoration-color:var(--brand);text-decoration-thickness:1px}
-[data-look=club] .plan .tag{font:500 15px/1.2 var(--f-num);color:var(--soft);font-variant-numeric:lining-nums tabular-nums}
+[data-look=club] .plan .tag{font:500 calc(15px*var(--desk-scale,1))/1.2 var(--f-num);color:var(--soft);font-variant-numeric:lining-nums tabular-nums}
 [data-look=club] .plan .now .tag{color:var(--ink)}
 [data-look=club] .plan .pb .urg{color:var(--acc-text)}
 [data-look=club] .plan .pb .urg::before{content:"";display:inline-block;width:6px;height:6px;border-radius:50%;background:var(--acc-text);margin-inline-end:6px;vertical-align:2px;box-shadow:0 0 6px var(--glow)}
@@ -128,7 +128,7 @@
 [data-look=club] .linemoves span{border-radius:99px}
 [data-look=club] .lvchip{font-weight:600}
 [data-look=club] .ring{background:conic-gradient(var(--brand) calc(var(--p)*1%),var(--line-2) 0);filter:drop-shadow(0 0 4px var(--glow))}
-[data-look=club] .ring b{color:var(--acc-text);font-size:17px}
+[data-look=club] .ring b{color:var(--acc-text);font-size:calc(17px*var(--desk-scale,1))}
 [data-look=club] .progress i{background:var(--brand);box-shadow:0 0 8px var(--glow)}
 [data-look=club] .segs i.on{background:var(--brand)}
 [data-look=club] .segs i.cur{background:var(--acc);box-shadow:0 0 6px var(--glow)}
@@ -153,7 +153,7 @@
 [data-look=club] .helpbox.warn{box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--bad) 40%,var(--line))}
 [data-look=club].rtl .helpbox{box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--ok) 28%,var(--line))}
 [data-look=club].rtl .helpbox.warn{box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--bad) 40%,var(--line))}
-[data-look=club] .rvcoach .rvhead b{font:500 19px/1.2 var(--f-head)}
+[data-look=club] .rvcoach .rvhead b{font:500 calc(19px*var(--desk-scale,1))/1.2 var(--f-head)}
 [data-look=club] .rvcoach .rvhead .lb{box-shadow:0 0 14px color-mix(in srgb,var(--c) 55%,transparent)}
 [data-look=club] .rvcoach .rvevn{font-family:var(--f-num);font-weight:500;font-variant-numeric:lining-nums tabular-nums}
 [data-look=club] .rvprice,[data-look=club].rtl .rvprice{box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--brand) 45%,var(--line))}
@@ -180,8 +180,8 @@
 [data-look=club] .rbars i{background:color-mix(in srgb,var(--club-felt-soft) 30%,transparent)}
 [data-look=club] .rbars i.done,[data-look=club] .rbars i.now{background:var(--club-brass);box-shadow:0 0 6px color-mix(in srgb,var(--club-brass) 60%,transparent)}
 [data-look=club] .rx{color:var(--club-felt-ink);font-weight:400}
-[data-look=club] .rkick{color:var(--club-brass);opacity:1;font-size:12.5px;letter-spacing:.16em}
-[data-look=club].rtl .rkick{letter-spacing:0;font-size:14px}
+[data-look=club] .rkick{color:var(--club-brass);opacity:1;font-size:calc(12.5px*var(--desk-scale,1));letter-spacing:.16em}
+[data-look=club].rtl .rkick{letter-spacing:0;font-size:calc(14px*var(--desk-scale,1))}
 [data-look=club] .rnum,[data-look=club] .rstat b{font-weight:500;letter-spacing:-.02em;font-variant-numeric:lining-nums tabular-nums}
 [data-look=club] .rtext{font-family:var(--f-head);font-weight:500;letter-spacing:-.01em}
 [data-look=club] .runit,[data-look=club] .rstat span{color:var(--club-felt-soft);opacity:1}

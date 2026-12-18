@@ -192,7 +192,7 @@ export async function review({ url, browser }) {
       const f0 = await fen(page);
       await page.click('#rv-line'); await sleep(page, 900);
       const ln = await page.evaluate(() => ({ demo: !!document.querySelector('#rv-linebox .demo'), badge: !!document.querySelector('#b .rvbadge') }));
-      await page.click('#rv-linebox .dn'); await sleep(page, 700);
+      await page.click('#nextm'); await sleep(page, 700); // (the ▶ under the board steps a shown line: finding 14)
       const fl = await fen(page);
       check(dev, 'Show line plays the best line: demo controls, the badge hides, the board moves', ln.demo && !ln.badge && fl !== f0, JSON.stringify(ln));
       await page.keyboard.press('ArrowRight'); await sleep(page, 700);
