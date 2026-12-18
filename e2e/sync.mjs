@@ -116,6 +116,7 @@ export async function sync({ url, browser }) {
       const end = await page.evaluate(() => { const g = __ct.S.byId['9900112233']; const sv = __ct.peekSaved('games', '9900112233'); return { inList: !!g, evs: g && g.ev.length, labelled: !!(__ct.S.labels['9900112233'] || {}).opp, savedPending: sv && sv.pending, q: __ct.S.queue.length, games: __ct.S.games.length, opp: __ct.S.games.filter(g => g.opp === 'sync_opp_e2e').map(g => g.id + ':' + g.ev.length), ready: __ct.S.sync.ready, syncOn: location.search }; });
       check(end.inList && end.evs === plies + 1 && end.labelled && !end.savedPending && end.q === 0, tag('the game joined the list, fully analysed, saved without pending: ' + JSON.stringify(end)));
       check(end.games === games0 + 1, tag(`exactly one game was added (${games0} -> ${end.games})`));
+      check(await waitFor(page, () => !!window.__ct.skillFacts()['9900112233'] && !!(window.__ct.peekSaved('games', '9900112233') || {}).skf, 60000), tag('its skill facts are made and stored with it (js/skills.js)'));
       await go(page, 'games', 1000); await he('Games'); await scroll('Games');
       check(await page.evaluate(() => !!document.querySelector('a[href^="#game-"][href*="9900112233"]')), tag('the Games list has the new game'));
       await go(page, 'today', 900);

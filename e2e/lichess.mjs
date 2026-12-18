@@ -105,6 +105,16 @@ export async function lichess({ url, browser }) {
         tag('the game is whole: site, analysis, labels, clocks, URL, result, how it ended, opening: ' + JSON.stringify(got)));
       check(!got.lev && !got.savedLev, tag("Lichess's evaluations are replaced by the app's own analysis (gone from the game and its saved copy)"));
       check(flagged.length > 0 && got.deep.length === 0, tag(`every position Lichess flagged (${flagged.join(',')}) was deep-checked; not: ${got.deep.join(',')}`));
+      // they flow through the skills (the facts of each game, made by the worker and stored with it) and the one truth (js/stats.js) as Chess.com's do;
+      // the rating numbers read Lichess's games only (the newest rated games are Lichess's, the seed's are Chess.com's)
+      check(await waitFor(page, ids => ids.every(id => window.__ct.skillFacts()[id] && (window.__ct.peekSaved('games', id) || {}).skf), 60000, ['li-' + A, 'li-' + B]), tag('the skill facts of both games are made and stored with them'));
+      const st = await page.evaluate(ids => {
+        const { S, SX } = window.__ct, snap = window.__ct.snapshot(), sk = SX.skillsNow(window.__ct.saveOf()), lic = S.games.filter(g => g.site === 'lichess' && g.myElo);
+        return { skillGames: ids.every(id => SX.SK.skillGame(S.byId[id])), skillTotal: sk.total, skillRead: sk.read, skillRating: sk.rating, weekN: snap.week.n, weekLosses: snap.week.losses, recentNow: snap.recent.now,
+          recentN: snap.recent.elo.length, lichessN: lic.length, newest: lic.sort((a, b) => b.end - a.end)[0].myElo, inWeek: ids.every(id => S.games.some(g => g.id === id && Date.now() - g.end * 1000 < 7 * 86400000)) };
+      }, ['li-' + A, 'li-' + B]);
+      check(st.skillGames && st.skillRead >= 2 && st.skillRating === st.newest, tag('the skills read the Lichess games, and the skill rating is his Lichess one: ' + JSON.stringify(st)));
+      check(st.inWeek && st.weekN >= 2 && st.weekLosses >= 2 && st.recentNow === st.newest && st.recentN === st.lichessN, tag("This week counts them; the rating line is Lichess's alone: " + JSON.stringify(st)));
       await go(page, 'games', 1200);
       check(await page.evaluate(ids => ids.every(r => !!document.querySelector(`a[href="#game-${r}"]`)), ['li' + A, 'li' + B]), tag('the Games list has both Lichess games'));
       await he('Games'); await scroll('Games');

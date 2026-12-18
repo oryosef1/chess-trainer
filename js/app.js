@@ -9058,6 +9058,7 @@ async function runImport(text, li = null) {
 function finishGame(g, { scan = true } = {}) {
   addGame(g); S.imported.add(g.id); S.games.sort((a, b) => b.end - a.end);
   delete g.pending; delete g.lev; // (Lichess's evaluations were a first look: the app's own analysis replaces them)
+  if (!S.skf[g.id]) setSkill(g); // its skill facts: addGame asked while it was still pending, and setSkill leaves a pending game alone
   addXP(nBl(g) ? 10 : 50, nBl(g) ? 'game imported' : 'blunder-free game');
   store.put('games', g.id, gameDoc(g)).catch(() => {});
   if (scan) { caroCheckGames(); surpriseScan(); }
