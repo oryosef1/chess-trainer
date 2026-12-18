@@ -8,362 +8,371 @@
 
 /* Neon (dark): black glass lit by its own edges, cyan and hot pink on a violet grid. */
 html[data-skin=neon]{
-  --bg:#0e0c1e;--surface:#161430;--tonal:#221f42;--tonal-2:#2d2955;--line:#272347;--line-2:#3a3466;--band:#08070f;--scrim:#05040bcc;
-  --ink:#f4f1ff;--soft:#aea8da;--faint:#7d77ad;
-  --brand:#14dcff;--brand-ink:#021820;--acc:#ff2a93;--acc-ink:#1f0011;--acc-hi:#ff9fd2;--acc-text:#ff6fb7;--glow:#14dcff66;--shadow:#000000b3;--knob:#f4f1ff;
-  --ok:#3ef0a0;--bad:#ff5a52;--warn:#ffd23f;--ok-ink:#002618;--bad-ink:#2b0503;
-  --a-tactics:#ff4f7b;--a-tactics-ink:#0b0a16;--a-tactics-edge:#c73559;
-  --a-calc:#a98bff;--a-calc-ink:#0b0a16;--a-calc-edge:#7a5fd6;
-  --a-mine:#ffa53d;--a-mine-ink:#0b0a16;--a-mine-edge:#cc7d1f;
-  --a-endgames:#2be4c4;--a-endgames-ink:#0b0a16;--a-endgames-edge:#1aae94;
-  --a-lessons:#f477ee;--a-lessons-ink:#0b0a16;--a-lessons-edge:#c050bb;
-  --a-play:#8dff6a;--a-play-ink:#0b0a16;--a-play-edge:#62cc45;
-  --a-openings:#14dcff;--a-openings-ink:#0b0a16;--a-openings-edge:#0ca6c4;
-  --sq-light:#1b1840;--sq-dark:#0e0c1e;--sq-last:#14dcff59;
-  --sk-hero:#1b1840;--sk-hero-hi:#3f1b60;--sk-hero-ink:#f4f1ff;--sk-hero-soft:#bab4e8;--sk-hero-acc:#ff6fb7;
-  --sk-font:"Rubik Vinyl",var(--f-head);
+  --bg:light-dark(#f1f1ff,#0e0c1e);--surface:light-dark(#fbfbff,#161430);--tonal:light-dark(#e7e7fd,#221f42);--tonal-2:light-dark(#dcdbf2,#2d2955);
+  --line:light-dark(#e1e0f7,#272347);--line-2:light-dark(#c7c6dc,#3a3466);--band:light-dark(#e6e5fc,#08070f);--scrim:light-dark(#15132880,#05040bcc);
+  --ink:light-dark(#151328,#f4f1ff);--soft:light-dark(#4b4a60,#aea8da);--faint:light-dark(#67667b,#7d77ad);--brand:light-dark(#009ebf,#14dcff);
+  --brand-ink:light-dark(#080813,#021820);--acc:#ff2a93;--acc-ink:light-dark(#080813,#1f0011);--acc-hi:#ff9fd2;--acc-text:light-dark(#b82b7a,#ff6fb7);
+  --glow:#14dcff66;--shadow:light-dark(#15132833,#000000b3);--knob:light-dark(#ffffff,#f4f1ff);--ok:light-dark(#009f55,#3ef0a0);
+  --bad:light-dark(#f55049,#ff5a52);--warn:light-dark(#af8400,#ffd23f);--ok-ink:light-dark(#080813,#002618);--bad-ink:light-dark(#080813,#2b0503);
+  --a-tactics:light-dark(#da275e,#ff4f7b);--a-tactics-ink:light-dark(#ffffff,#0b0a16);--a-tactics-edge:light-dark(#b90045,#c73559);
+  --a-calc:light-dark(#7e5ece,#a98bff);--a-calc-ink:light-dark(#ffffff,#0b0a16);--a-calc-edge:light-dark(#6542b0,#7a5fd6);
+  --a-mine:light-dark(#b15d00,#ffa53d);--a-mine-ink:light-dark(#ffffff,#0b0a16);--a-mine-edge:light-dark(#944200,#cc7d1f);
+  --a-endgames:light-dark(#008268,#2be4c4);--a-endgames-ink:light-dark(#ffffff,#0b0a16);--a-endgames-edge:light-dark(#00674f,#1aae94);
+  --a-lessons:light-dark(#b93eb5,#f477ee);--a-lessons-ink:light-dark(#ffffff,#0b0a16);--a-lessons-edge:light-dark(#9b1b98,#c050bb);
+  --a-play:light-dark(#008600,#8dff6a);--a-play-ink:light-dark(#ffffff,#0b0a16);--a-play-edge:light-dark(#006b00,#62cc45);
+  --a-openings:light-dark(#007d9e,#14dcff);--a-openings-ink:light-dark(#ffffff,#0b0a16);--a-openings-edge:light-dark(#006282,#0ca6c4);
+  --sq-light:#1b1840;--sq-dark:#0e0c1e;--sq-last:#14dcff59;--sk-hero:#1b1840;--sk-hero-hi:#3f1b60;--sk-hero-ink:#f4f1ff;--sk-hero-soft:#bab4e8;
+  --sk-hero-acc:#ff6fb7;--sk-font:"Rubik Vinyl",var(--f-head);
 }
 
 /* Marble (light): white Carrara, gold collars, a verde antico panel. */
 html[data-skin=marble]{
-  --bg:#f2f1ed;--surface:#fbfaf7;--tonal:#e9e7e1;--tonal-2:#dddad2;--line:#e2dfd8;--line-2:#ccc8be;--band:#e6e3dc;--scrim:#19191d80;
-  --ink:#19191d;--soft:#56565e;--faint:#807d78;
-  --brand:#d4a548;--brand-ink:#221703;--acc:#2e5e4b;--acc-ink:#f6f4ec;--acc-hi:#4f7d68;--acc-text:#1d4436;--glow:#d9ab4f59;--shadow:#19191d33;--knob:#ffffff;
-  --ok:#2c6e45;--bad:#a9362b;--warn:#8c6414;--ok-ink:#ffffff;--bad-ink:#ffffff;
-  --a-tactics:#9c3b30;--a-tactics-ink:#ffffff;--a-tactics-edge:#7c2e25;
-  --a-calc:#3d5c78;--a-calc-ink:#ffffff;--a-calc-edge:#2f4860;
-  --a-mine:#80600f;--a-mine-ink:#ffffff;--a-mine-edge:#664c0c;
-  --a-endgames:#2e5e4b;--a-endgames-ink:#ffffff;--a-endgames-edge:#22483a;
-  --a-lessons:#6a4c7c;--a-lessons-ink:#ffffff;--a-lessons-edge:#523b60;
-  --a-play:#3a6854;--a-play-ink:#ffffff;--a-play-edge:#2d5242;
-  --a-openings:#55555f;--a-openings-ink:#ffffff;--a-openings-edge:#414149;
-  --sq-light:#e9e7e2;--sq-dark:#1e4637;--sq-last:#d9ab4f80;
-  --sk-hero:#1d4436;--sk-hero-hi:#2e5e4b;--sk-hero-ink:#f6f4ec;--sk-hero-soft:#bccfc4;--sk-hero-acc:#e6c06a;
-  --sk-font:"Bellefair",var(--f-head);
+  --bg:light-dark(#f2f1ed,#00150b);--surface:light-dark(#fbfaf7,#001f14);--tonal:light-dark(#e9e7e1,#072a1e);--tonal-2:light-dark(#dddad2,#143529);
+  --line:light-dark(#e2dfd8,#0a2c21);--line-2:light-dark(#ccc8be,#214236);--band:light-dark(#e6e3dc,#000d05);--scrim:light-dark(#19191d80,#000000cc);
+  --ink:light-dark(#19191d,#e5f2ec);--soft:light-dark(#56565e,#abc0b7);--faint:light-dark(#807d78,#789488);--brand:#d4a548;
+  --brand-ink:light-dark(#221703,#000e06);--acc:light-dark(#2e5e4b,#3b6b57);--acc-ink:light-dark(#f6f4ec,#ffffff);--acc-hi:#4f7d68;
+  --acc-text:light-dark(#1d4436,#648c7c);--glow:#d9ab4f59;--shadow:light-dark(#19191d33,#000000b3);--knob:light-dark(#ffffff,#e5f2ec);
+  --ok:light-dark(#2c6e45,#317349);--bad:light-dark(#a9362b,#b44034);--warn:#8c6414;--ok-ink:#ffffff;--bad-ink:#ffffff;
+  --a-tactics:light-dark(#9c3b30,#c35e51);--a-tactics-ink:light-dark(#ffffff,#000e06);--a-tactics-edge:light-dark(#7c2e25,#a54338);
+  --a-calc:light-dark(#3d5c78,#60809e);--a-calc-ink:light-dark(#ffffff,#000e06);--a-calc-edge:light-dark(#2f4860,#476682);
+  --a-mine:light-dark(#80600f,#98772e);--a-mine-ink:light-dark(#ffffff,#000e06);--a-mine-edge:light-dark(#664c0c,#7d5d09);
+  --a-endgames:light-dark(#2e5e4b,#558671);--a-endgames-ink:light-dark(#ffffff,#000e06);--a-endgames-edge:light-dark(#22483a,#3b6b57);
+  --a-lessons:light-dark(#6a4c7c,#9071a3);--a-lessons-ink:light-dark(#ffffff,#000e06);--a-lessons-edge:light-dark(#523b60,#755787);
+  --a-play:light-dark(#3a6854,#588771);--a-play-ink:light-dark(#ffffff,#000e06);--a-play-edge:light-dark(#2d5242,#3e6c57);
+  --a-openings:light-dark(#55555f,#7b7b85);--a-openings-ink:light-dark(#ffffff,#000e06);--a-openings-edge:light-dark(#414149,#61616b);
+  --sq-light:#e9e7e2;--sq-dark:#1e4637;--sq-last:#d9ab4f80;--sk-hero:#1d4436;--sk-hero-hi:#2e5e4b;--sk-hero-ink:#f6f4ec;--sk-hero-soft:#bccfc4;
+  --sk-hero-acc:#e6c06a;--sk-font:"Bellefair",var(--f-head);
 }
 
 /* Lava (dark): basalt seamed with magma, molten orange and amber glowing through the crust. */
 html[data-skin=lava]{
-  --bg:#140e0d;--surface:#1f1715;--tonal:#2c2220;--tonal-2:#3a2e2b;--line:#2f2421;--line-2:#43342f;--band:#0a0706;--scrim:#070505cc;
-  --ink:#fff1e6;--soft:#c8aca0;--faint:#8f746a;
-  --brand:#f26a1b;--brand-ink:#1a0602;--acc:#ffb03a;--acc-ink:#2a1300;--acc-hi:#ffd86b;--acc-text:#ffb03a;--glow:#f05a1480;--shadow:#000000b3;--knob:#fff1e6;
-  --ok:#7fd88a;--bad:#ff4d5e;--warn:#ffd86b;--ok-ink:#062010;--bad-ink:#2a0508;
-  --a-tactics:#ff6a3d;--a-tactics-ink:#160d0b;--a-tactics-edge:#c94a24;
-  --a-calc:#7fb2d9;--a-calc-ink:#160d0b;--a-calc-edge:#5a8db4;
-  --a-mine:#ffb43d;--a-mine-ink:#160d0b;--a-mine-edge:#cc8a22;
-  --a-endgames:#c9b3a5;--a-endgames-ink:#160d0b;--a-endgames-edge:#a08b7e;
-  --a-lessons:#ff8fa8;--a-lessons-ink:#160d0b;--a-lessons-edge:#cc6a80;
-  --a-play:#b8d65e;--a-play-ink:#160d0b;--a-play-edge:#8eaa3e;
-  --a-openings:#d6a0e6;--a-openings-ink:#160d0b;--a-openings-edge:#a979b8;
-  --sq-light:#332724;--sq-dark:#140e0d;--sq-last:#ff9a2e66;
-  --sk-hero:#2a1410;--sk-hero-hi:#5a1a08;--sk-hero-ink:#fff1e6;--sk-hero-soft:#d6b4a6;--sk-hero-acc:#ffb03a;
-  --sk-font:"Rubik Burned",var(--f-head);
+  --bg:light-dark(#faf1ef,#140e0d);--surface:light-dark(#fffbfa,#1f1715);--tonal:light-dark(#f0e7e5,#2c2220);--tonal-2:light-dark(#e5dcda,#3a2e2b);
+  --line:light-dark(#eae0df,#2f2421);--line-2:light-dark(#d0c6c5,#43342f);--band:light-dark(#efe5e4,#0a0706);--scrim:light-dark(#1c141280,#070505cc);
+  --ink:light-dark(#1c1412,#fff1e6);--soft:light-dark(#544b49,#c8aca0);--faint:light-dark(#6f6765,#8f746a);--brand:light-dark(#ef6716,#f26a1b);
+  --brand-ink:light-dark(#0c0807,#1a0602);--acc:light-dark(#c57a00,#ffb03a);--acc-ink:light-dark(#0c0807,#2a1300);--acc-hi:#ffd86b;
+  --acc-text:light-dark(#9b5300,#ffb03a);--glow:#f05a1480;--shadow:light-dark(#1c141233,#000000b3);--knob:light-dark(#ffffff,#fff1e6);
+  --ok:light-dark(#449d52,#7fd88a);--bad:light-dark(#f94759,#ff4d5e);--warn:light-dark(#ac8600,#ffd86b);--ok-ink:light-dark(#0c0807,#062010);
+  --bad-ink:light-dark(#0c0807,#2a0508);--a-tactics:light-dark(#d13e02,#ff6a3d);--a-tactics-ink:light-dark(#ffffff,#160d0b);
+  --a-tactics-edge:light-dark(#b11800,#c94a24);--a-calc:light-dark(#47789d,#7fb2d9);--a-calc-ink:light-dark(#ffffff,#160d0b);
+  --a-calc-edge:light-dark(#2d5e81,#5a8db4);--a-mine:light-dark(#a86300,#ffb43d);--a-mine-ink:light-dark(#ffffff,#160d0b);
+  --a-mine-edge:light-dark(#8b4900,#cc8a22);--a-endgames:light-dark(#836f62,#c9b3a5);--a-endgames-ink:light-dark(#ffffff,#160d0b);
+  --a-endgames-edge:light-dark(#695649,#a08b7e);--a-lessons:light-dark(#b9506b,#ff8fa8);--a-lessons-ink:light-dark(#ffffff,#160d0b);
+  --a-lessons-edge:light-dark(#9b3552,#cc6a80);--a-play:light-dark(#637c00,#b8d65e);--a-play-ink:light-dark(#ffffff,#160d0b);
+  --a-play-edge:light-dark(#4a6100,#8eaa3e);--a-openings:light-dark(#9360a1,#d6a0e6);--a-openings-ink:light-dark(#ffffff,#160d0b);
+  --a-openings-edge:light-dark(#784685,#a979b8);--sq-light:#332724;--sq-dark:#140e0d;--sq-last:#ff9a2e66;--sk-hero:#2a1410;--sk-hero-hi:#5a1a08;
+  --sk-hero-ink:#fff1e6;--sk-hero-soft:#d6b4a6;--sk-hero-acc:#ffb03a;--sk-font:"Rubik Burned",var(--f-head);
 }
 
 /* Gold & Silver (dark): polished gold and chrome on deep red velvet. */
 html[data-skin=metal]{
-  --bg:#1d0910;--surface:#2a0d17;--tonal:#3a1421;--tonal-2:#4a1b2b;--line:#3a1421;--line-2:#571527;--band:#12050a;--scrim:#0c0306cc;
-  --ink:#fbf3ea;--soft:#cfb5b9;--faint:#977b82;
-  --brand:#e5b347;--brand-ink:#2a1a02;--acc:#c9d0db;--acc-ink:#1c1f25;--acc-hi:#e9edf2;--acc-text:#f0c65a;--glow:#e5b34766;--shadow:#000000b3;--knob:#fbf3ea;
-  --ok:#7fd69a;--bad:#ff7a6b;--warn:#fbe39a;--ok-ink:#062014;--bad-ink:#2b0606;
-  --a-tactics:#ff7a6b;--a-tactics-ink:#1d0910;--a-tactics-edge:#cc5a4c;
-  --a-calc:#9fb6ff;--a-calc-ink:#1d0910;--a-calc-edge:#7a90d6;
-  --a-mine:#e5b347;--a-mine-ink:#1d0910;--a-mine-edge:#b9801c;
-  --a-endgames:#7fd6c0;--a-endgames-ink:#1d0910;--a-endgames-edge:#5aae99;
-  --a-lessons:#d9a6ff;--a-lessons-ink:#1d0910;--a-lessons-edge:#b07fd6;
-  --a-play:#a8e07a;--a-play-ink:#1d0910;--a-play-edge:#82b858;
-  --a-openings:#c9d0db;--a-openings-ink:#1d0910;--a-openings-edge:#9aa2ae;
-  --sq-light:#681c30;--sq-dark:#3b0c19;--sq-last:#e5b34766;
-  --sk-hero:#3f0d1b;--sk-hero-hi:#6e1f33;--sk-hero-ink:#fff8ee;--sk-hero-soft:#e0bfc6;--sk-hero-acc:#f0c65a;
-  --sk-font:"Bona Nova SC",var(--f-head);
+  --bg:light-dark(#ffecf3,#1d0910);--surface:light-dark(#fff8fc,#2a0d17);--tonal:light-dark(#fce2e9,#3a1421);--tonal-2:light-dark(#f0d6dd,#4a1b2b);
+  --line:light-dark(#f5dbe2,#3a1421);--line-2:light-dark(#dbc1c8,#571527);--band:light-dark(#fae0e7,#12050a);--scrim:light-dark(#250d1580,#0c0306cc);
+  --ink:light-dark(#250d15,#fbf3ea);--soft:light-dark(#5e454c,#cfb5b9);--faint:light-dark(#7a6168,#977b82);--brand:light-dark(#b98800,#e5b347);
+  --brand-ink:light-dark(#110509,#2a1a02);--acc:light-dark(#848a94,#c9d0db);--acc-ink:light-dark(#110509,#1c1f25);--acc-hi:light-dark(#e1e5ea,#e9edf2);
+  --acc-text:light-dark(#865f00,#f0c65a);--glow:#e5b34766;--shadow:light-dark(#250d1533,#000000b3);--knob:light-dark(#ffffff,#fbf3ea);
+  --ok:light-dark(#429a61,#7fd69a);--bad:light-dark(#e36053,#ff7a6b);--warn:light-dark(#9e8840,#fbe39a);--ok-ink:light-dark(#110509,#062014);
+  --bad-ink:light-dark(#110509,#2b0606);--a-tactics:light-dark(#c8483d,#ff7a6b);--a-tactics-ink:light-dark(#ffffff,#1d0910);
+  --a-tactics-edge:light-dark(#a92922,#cc5a4c);--a-calc:light-dark(#5c70b3,#9fb6ff);--a-calc-ink:light-dark(#ffffff,#1d0910);
+  --a-calc-edge:light-dark(#445696,#7a90d6);--a-mine:light-dark(#996a00,#e5b347);--a-mine-ink:light-dark(#ffffff,#1d0910);
+  --a-mine-edge:light-dark(#7d5000,#b9801c);--a-endgames:light-dark(#23806d,#7fd6c0);--a-endgames-ink:light-dark(#ffffff,#1d0910);
+  --a-endgames-edge:light-dark(#006554,#5aae99);--a-lessons:light-dark(#905fb2,#d9a6ff);--a-lessons-ink:light-dark(#ffffff,#1d0910);
+  --a-lessons-edge:light-dark(#754595,#b07fd6);--a-play:light-dark(#4d7f10,#a8e07a);--a-play-ink:light-dark(#ffffff,#1d0910);
+  --a-play-edge:light-dark(#346400,#82b858);--a-openings:light-dark(#6d747d,#c9d0db);--a-openings-ink:light-dark(#ffffff,#1d0910);
+  --a-openings-edge:light-dark(#545a63,#9aa2ae);--sq-light:#681c30;--sq-dark:#3b0c19;--sq-last:#e5b34766;--sk-hero:#3f0d1b;--sk-hero-hi:#6e1f33;
+  --sk-hero-ink:#fff8ee;--sk-hero-soft:#e0bfc6;--sk-hero-acc:#f0c65a;--sk-font:"Bona Nova SC",var(--f-head);
 }
 
 /* Ice (light): frosted pale ice, deep frozen blue, a glint of glacier cyan. */
 html[data-skin=ice]{
-  --bg:#eaf6fb;--surface:#f8fdff;--tonal:#dceff7;--tonal-2:#cbe5f1;--line:#d3e9f3;--line-2:#b5d5e5;--band:#d8ecf5;--scrim:#0e2a4280;
-  --ink:#0b1a26;--soft:#3d5a6e;--faint:#6c8a9c;
-  --brand:#1f6a9a;--brand-ink:#f4fcff;--acc:#5fc4ec;--acc-ink:#04202e;--acc-hi:#a9d6ea;--acc-text:#155a82;--glow:#5fc4ec59;--shadow:#0e2a4233;--knob:#ffffff;
-  --ok:#1f7a55;--bad:#b8323a;--warn:#8a5f00;--ok-ink:#ffffff;--bad-ink:#ffffff;
-  --a-tactics:#c0394f;--a-tactics-ink:#ffffff;--a-tactics-edge:#992c3f;
-  --a-calc:#3b5fb0;--a-calc-ink:#ffffff;--a-calc-edge:#2e4a8a;
-  --a-mine:#80580f;--a-mine-ink:#ffffff;--a-mine-edge:#66460c;
-  --a-endgames:#1f7272;--a-endgames-ink:#ffffff;--a-endgames-edge:#175858;
-  --a-lessons:#6a4fb0;--a-lessons-ink:#ffffff;--a-lessons-edge:#523d8a;
-  --a-play:#2a7a4f;--a-play-ink:#ffffff;--a-play-edge:#205e3d;
-  --a-openings:#2f6a8e;--a-openings-ink:#ffffff;--a-openings-edge:#24526e;
-  --sq-light:#dff4fc;--sq-dark:#7caec8;--sq-last:#ffc94d80;
-  --sk-hero:#0e2a42;--sk-hero-hi:#2f6a8e;--sk-hero-ink:#f4fcff;--sk-hero-soft:#a9cfe3;--sk-hero-acc:#9fe3ff;
-  --sk-font:"Rubik Gemstones",var(--f-head);
+  --bg:light-dark(#eaf6fb,#04111c);--surface:light-dark(#f8fdff,#0b1a26);--tonal:light-dark(#dceff7,#152531);--tonal-2:light-dark(#cbe5f1,#20303d);
+  --line:light-dark(#d3e9f3,#182734);--line-2:light-dark(#b5d5e5,#2c3d4a);--band:light-dark(#d8ecf5,#000914);--scrim:light-dark(#0e2a4280,#000000cc);
+  --ink:light-dark(#0b1a26,#e9eff6);--soft:light-dark(#3d5a6e,#b1bcc6);--faint:light-dark(#6c8a9c,#808e9b);--brand:light-dark(#1f6a9a,#216b9b);
+  --brand-ink:light-dark(#f4fcff,#ffffff);--acc:#5fc4ec;--acc-ink:light-dark(#04202e,#020a13);--acc-hi:#a9d6ea;--acc-text:light-dark(#155a82,#4a89b4);
+  --glow:#5fc4ec59;--shadow:light-dark(#0e2a4233,#000000b3);--knob:light-dark(#ffffff,#e9eff6);--ok:#1f7a55;--bad:light-dark(#b8323a,#bb353c);
+  --warn:#8a5f00;--ok-ink:#ffffff;--bad-ink:#ffffff;--a-tactics:light-dark(#c0394f,#d44c5f);--a-tactics-ink:light-dark(#ffffff,#020a13);
+  --a-tactics-edge:light-dark(#992c3f,#b42d46);--a-calc:light-dark(#3b5fb0,#537acd);--a-calc-ink:light-dark(#ffffff,#020a13);
+  --a-calc-edge:light-dark(#2e4a8a,#3a5faf);--a-mine:light-dark(#80580f,#9d7432);--a-mine-ink:light-dark(#ffffff,#020a13);
+  --a-mine-edge:light-dark(#66460c,#815a11);--a-endgames:light-dark(#1f7272,#398787);--a-endgames-ink:light-dark(#ffffff,#020a13);
+  --a-endgames-edge:light-dark(#175858,#186c6d);--a-lessons:light-dark(#6a4fb0,#846bce);--a-lessons-ink:light-dark(#ffffff,#020a13);
+  --a-lessons-edge:light-dark(#523d8a,#6a50b0);--a-play:light-dark(#2a7a4f,#3b8a5e);--a-play-ink:light-dark(#ffffff,#020a13);
+  --a-play-edge:light-dark(#205e3d,#1b6f45);--a-openings:light-dark(#2f6a8e,#4782a7);--a-openings-ink:light-dark(#ffffff,#020a13);
+  --a-openings-edge:light-dark(#24526e,#2c678b);--sq-light:#dff4fc;--sq-dark:#7caec8;--sq-last:#ffc94d80;--sk-hero:#0e2a42;--sk-hero-hi:#2f6a8e;
+  --sk-hero-ink:#f4fcff;--sk-hero-soft:#a9cfe3;--sk-hero-acc:#9fe3ff;--sk-font:"Rubik Gemstones",var(--f-head);
 }
 
 /* Glass (light): warm sand under clear and smoked glass, aqua caustics and a honey glint. */
 html[data-skin=glass]{
-  --bg:#efe9dd;--surface:#faf7f1;--tonal:#e6dfd1;--tonal-2:#d8cfbf;--line:#e0d8c9;--line-2:#c9bfad;--band:#e3dccd;--scrim:#24282e80;
-  --ink:#1a1d22;--soft:#545a63;--faint:#847d70;
-  --brand:#2b7a94;--brand-ink:#ffffff;--acc:#e8b44a;--acc-ink:#2a1c02;--acc-hi:#f3d48c;--acc-text:#7f5a0e;--glow:#6cc3dd59;--shadow:#24282e33;--knob:#ffffff;
-  --ok:#2d7550;--bad:#b23a2e;--warn:#8a6010;--ok-ink:#ffffff;--bad-ink:#ffffff;
-  --a-tactics:#a8453a;--a-tactics-ink:#ffffff;--a-tactics-edge:#86372e;
-  --a-calc:#3f6687;--a-calc-ink:#ffffff;--a-calc-edge:#30506a;
-  --a-mine:#80600f;--a-mine-ink:#ffffff;--a-mine-edge:#664c0c;
-  --a-endgames:#2f7068;--a-endgames-ink:#ffffff;--a-endgames-edge:#245650;
-  --a-lessons:#74557f;--a-lessons-ink:#ffffff;--a-lessons-edge:#5a4263;
-  --a-play:#4a6b3c;--a-play-ink:#ffffff;--a-play-edge:#39532e;
-  --a-openings:#5a636e;--a-openings-ink:#ffffff;--a-openings-edge:#454c55;
-  --sq-light:#d9d1c2;--sq-dark:#958b7d;--sq-last:#6cc3dd66;
-  --sk-hero:#24282e;--sk-hero-hi:#3d434c;--sk-hero-ink:#f4f6f8;--sk-hero-soft:#b9c2cc;--sk-hero-acc:#8fdcef;
-  --sk-font:"Miriam Libre",var(--f-head);
+  --bg:light-dark(#efe9dd,#0a1018);--surface:light-dark(#faf7f1,#131822);--tonal:light-dark(#e6dfd1,#1d232d);--tonal-2:light-dark(#d8cfbf,#282e38);
+  --line:light-dark(#e0d8c9,#20252f);--line-2:light-dark(#c9bfad,#353b45);--band:light-dark(#e3dccd,#050810);--scrim:light-dark(#24282e80,#000000cc);
+  --ink:light-dark(#1a1d22,#eceff3);--soft:light-dark(#545a63,#b6bbc2);--faint:light-dark(#847d70,#878c96);--brand:#2b7a94;--brand-ink:#ffffff;
+  --acc:#e8b44a;--acc-ink:light-dark(#2a1c02,#060910);--acc-hi:#f3d48c;--acc-text:light-dark(#7f5a0e,#a37c38);--glow:#6cc3dd59;
+  --shadow:light-dark(#24282e33,#000000b3);--knob:light-dark(#ffffff,#eceff3);--ok:#2d7550;--bad:light-dark(#b23a2e,#b53d30);--warn:#8a6010;
+  --ok-ink:#ffffff;--bad-ink:#ffffff;--a-tactics:light-dark(#a8453a,#c35d51);--a-tactics-ink:light-dark(#ffffff,#060910);
+  --a-tactics-edge:light-dark(#86372e,#a54238);--a-calc:light-dark(#3f6687,#577fa1);--a-calc-ink:light-dark(#ffffff,#060910);
+  --a-calc-edge:light-dark(#30506a,#3d6585);--a-mine:light-dark(#80600f,#98772e);--a-mine-ink:light-dark(#ffffff,#060910);
+  --a-mine-edge:light-dark(#664c0c,#7d5d09);--a-endgames:light-dark(#2f7068,#47877e);--a-endgames-ink:light-dark(#ffffff,#060910);
+  --a-endgames-edge:light-dark(#245650,#2b6c64);--a-lessons:light-dark(#74557f,#91719c);--a-lessons-ink:light-dark(#ffffff,#060910);
+  --a-lessons-edge:light-dark(#5a4263,#765781);--a-play:light-dark(#4a6b3c,#638555);--a-play-ink:light-dark(#ffffff,#060910);
+  --a-play-edge:light-dark(#39532e,#4a6a3c);--a-openings:light-dark(#5a636e,#737c88);--a-openings-ink:light-dark(#ffffff,#060910);
+  --a-openings-edge:light-dark(#454c55,#59626e);--sq-light:#d9d1c2;--sq-dark:#958b7d;--sq-last:#6cc3dd66;--sk-hero:#24282e;--sk-hero-hi:#3d434c;
+  --sk-hero-ink:#f4f6f8;--sk-hero-soft:#b9c2cc;--sk-hero-acc:#8fdcef;--sk-font:"Miriam Libre",var(--f-head);
 }
 
 /* Candy (light): pink and mint stripes, glossy cherry, rainbow sprinkles. */
 html[data-skin=candy]{
-  --bg:#fff1f5;--surface:#fffafb;--tonal:#ffe3ec;--tonal-2:#ffd3e2;--line:#ffdbe6;--line-2:#f5bccf;--band:#ffe6ee;--scrim:#3a142480;
-  --ink:#3a1424;--soft:#7a4a5c;--faint:#a8788a;
-  --brand:#d6336c;--brand-ink:#ffffff;--acc:#4fbf9f;--acc-ink:#0c2a22;--acc-hi:#a3e6d2;--acc-text:#1d7560;--glow:#e0284a40;--shadow:#3a142426;--knob:#ffffff;
-  --ok:#1a7a50;--bad:#c62828;--warn:#9a6400;--ok-ink:#ffffff;--bad-ink:#ffffff;
-  --a-tactics:#ff6f7e;--a-tactics-ink:#3a1424;--a-tactics-edge:#e04a5c;
-  --a-calc:#c58bff;--a-calc-ink:#3a1424;--a-calc-edge:#a066e0;
-  --a-mine:#ffc23e;--a-mine-ink:#3a1424;--a-mine-edge:#e0a01e;
-  --a-endgames:#4fc9a4;--a-endgames-ink:#3a1424;--a-endgames-edge:#36a483;
-  --a-lessons:#ff9ed1;--a-lessons-ink:#3a1424;--a-lessons-edge:#e078b0;
-  --a-play:#7fe08a;--a-play-ink:#3a1424;--a-play-edge:#5cbc68;
-  --a-openings:#5ccaff;--a-openings-ink:#3a1424;--a-openings-edge:#36a6e0;
-  --sq-light:#ffdbe8;--sq-dark:#60c7a9;--sq-last:#ffd23e8c;
-  --sk-hero:#6b0a20;--sk-hero-hi:#a3112c;--sk-hero-ink:#fffaf0;--sk-hero-soft:#ffc9d4;--sk-hero-acc:#ffe066;
+  --bg:light-dark(#fff1f5,#1e0610);--surface:light-dark(#fffafb,#280f19);--tonal:light-dark(#ffe3ec,#341923);--tonal-2:light-dark(#ffd3e2,#40242e);
+  --line:light-dark(#ffdbe6,#361b26);--line-2:light-dark(#f5bccf,#4e313b);--band:light-dark(#ffe6ee,#150209);--scrim:light-dark(#3a142480,#000000cc);
+  --ink:light-dark(#3a1424,#f8eaef);--soft:light-dark(#7a4a5c,#cab4bb);--faint:light-dark(#a8788a,#9f838d);--brand:#d6336c;--brand-ink:#ffffff;
+  --acc:#4fbf9f;--acc-ink:light-dark(#0c2a22,#140409);--acc-hi:#a3e6d2;--acc-text:light-dark(#1d7560,#3d8f79);--glow:#e0284a40;
+  --shadow:light-dark(#3a142426,#000000b3);--knob:light-dark(#ffffff,#f8eaef);--ok:#1a7a50;--bad:#c62828;--warn:#9a6400;--ok-ink:#ffffff;
+  --bad-ink:#ffffff;--a-tactics:#ff6f7e;--a-tactics-ink:light-dark(#3a1424,#140409);--a-tactics-edge:light-dark(#e04a5c,#df5264);--a-calc:#c58bff;
+  --a-calc-ink:light-dark(#3a1424,#140409);--a-calc-edge:light-dark(#a066e0,#a96fe0);--a-mine:#ffc23e;--a-mine-ink:light-dark(#3a1424,#140409);
+  --a-mine-edge:light-dark(#e0a01e,#e1a502);--a-endgames:#4fc9a4;--a-endgames-ink:light-dark(#3a1424,#140409);
+  --a-endgames-edge:light-dark(#36a483,#29ac89);--a-lessons:#ff9ed1;--a-lessons-ink:light-dark(#3a1424,#140409);
+  --a-lessons-edge:light-dark(#e078b0,#e082b4);--a-play:#7fe08a;--a-play-ink:light-dark(#3a1424,#140409);--a-play-edge:light-dark(#5cbc68,#62c26e);
+  --a-openings:#5ccaff;--a-openings-ink:light-dark(#3a1424,#140409);--a-openings-edge:light-dark(#36a6e0,#3aade1);--sq-light:#ffdbe8;--sq-dark:#60c7a9;
+  --sq-last:#ffd23e8c;--sk-hero:#6b0a20;--sk-hero-hi:#a3112c;--sk-hero-ink:#fffaf0;--sk-hero-soft:#ffc9d4;--sk-hero-acc:#ffe066;
   --sk-font:"Rubik Bubbles",var(--f-head);
 }
 
 /* Pixel (light): 16-bit cream and plum on a wood board, a gold coin. */
 html[data-skin=pixel]{
-  --bg:#fdf0dc;--surface:#fffaf0;--tonal:#f6e2c4;--tonal-2:#ecd2ac;--line:#f0dcbc;--line-2:#dcbf96;--band:#f3dfc0;--scrim:#2e163880;
-  --ink:#1a0f1f;--soft:#5a4060;--faint:#8f7468;
-  --brand:#e8a628;--brand-ink:#2a1800;--acc:#7a4a94;--acc-ink:#ffffff;--acc-hi:#b07cc6;--acc-text:#6a3a84;--glow:#e8a62859;--shadow:#2e163833;--knob:#fffaf0;
-  --ok:#2f7d32;--bad:#b8332a;--warn:#8a5a00;--ok-ink:#ffffff;--bad-ink:#ffffff;
-  --a-tactics:#b8332a;--a-tactics-ink:#ffffff;--a-tactics-edge:#922820;
-  --a-calc:#3a5fb0;--a-calc-ink:#ffffff;--a-calc-edge:#2d4a8a;
-  --a-mine:#8f5a3c;--a-mine-ink:#ffffff;--a-mine-edge:#714630;
-  --a-endgames:#2f7d5a;--a-endgames-ink:#ffffff;--a-endgames-edge:#246146;
-  --a-lessons:#7a4a94;--a-lessons-ink:#ffffff;--a-lessons-edge:#603a75;
-  --a-play:#4a7a20;--a-play-ink:#ffffff;--a-play-edge:#3a6018;
-  --a-openings:#1f6f8f;--a-openings-ink:#ffffff;--a-openings-edge:#185770;
-  --sq-light:#e7c49a;--sq-dark:#8e593c;--sq-last:#ffe06699;
-  --sk-hero:#2e1638;--sk-hero-hi:#4f2a63;--sk-hero-ink:#fffaf0;--sk-hero-soft:#d9bfe3;--sk-hero-acc:#ffe066;
-  --sk-font:"Handjet",var(--f-head);--sk-fvs:"ELSH" 16;
+  --bg:light-dark(#fdf0dc,#150a1a);--surface:light-dark(#fffaf0,#1e1323);--tonal:light-dark(#f6e2c4,#291e2f);--tonal-2:light-dark(#ecd2ac,#34283a);
+  --line:light-dark(#f0dcbc,#2c2031);--line-2:light-dark(#dcbf96,#413547);--band:light-dark(#f3dfc0,#0d0412);--scrim:light-dark(#2e163880,#000000cc);
+  --ink:light-dark(#1a0f1f,#f2ecf4);--soft:light-dark(#5a4060,#c0b7c4);--faint:light-dark(#8f7468,#938798);--brand:#e8a628;
+  --brand-ink:light-dark(#2a1800,#0d0611);--acc:light-dark(#7a4a94,#7c4c96);--acc-ink:#ffffff;--acc-hi:#b07cc6;--acc-text:light-dark(#6a3a84,#a06ebd);
+  --glow:#e8a62859;--shadow:light-dark(#2e163833,#000000b3);--knob:light-dark(#fffaf0,#f2ecf4);--ok:#2f7d32;--bad:light-dark(#b8332a,#b9342b);
+  --warn:light-dark(#8a5a00,#8b5b02);--ok-ink:#ffffff;--bad-ink:#ffffff;--a-tactics:light-dark(#b8332a,#d44e42);
+  --a-tactics-ink:light-dark(#ffffff,#0d0611);--a-tactics-edge:light-dark(#922820,#b52f27);--a-calc:light-dark(#3a5fb0,#527acd);
+  --a-calc-ink:light-dark(#ffffff,#0d0611);--a-calc-edge:light-dark(#2d4a8a,#395faf);--a-mine:light-dark(#8f5a3c,#a66f50);
+  --a-mine-ink:light-dark(#ffffff,#0d0611);--a-mine-edge:light-dark(#714630,#8a5537);--a-endgames:light-dark(#2f7d5a,#3c8965);
+  --a-endgames-ink:light-dark(#ffffff,#0d0611);--a-endgames-edge:light-dark(#246146,#1d6e4c);--a-lessons:light-dark(#7a4a94,#9968b5);
+  --a-lessons-ink:light-dark(#ffffff,#0d0611);--a-lessons-edge:light-dark(#603a75,#7e4e98);--a-play:light-dark(#4a7a20,#588930);
+  --a-play-ink:light-dark(#ffffff,#0d0611);--a-play-edge:light-dark(#3a6018,#3f6e0e);--a-openings:light-dark(#1f6f8f,#3783a4);
+  --a-openings-ink:light-dark(#ffffff,#0d0611);--a-openings-edge:light-dark(#185770,#156888);--sq-light:#e7c49a;--sq-dark:#8e593c;--sq-last:#ffe06699;
+  --sk-hero:#2e1638;--sk-hero-hi:#4f2a63;--sk-hero-ink:#fffaf0;--sk-hero-soft:#d9bfe3;--sk-hero-acc:#ffe066;--sk-font:"Handjet",var(--f-head);
+  --sk-fvs:"ELSH" 16;
 }
 
 /* Game Boy (light): the 1989 handheld's four greens, a red power light for a wrong answer. */
 html[data-skin=gameboy]{
-  --bg:#c8d67a;--surface:#d8e39c;--tonal:#bccd62;--tonal-2:#adc14c;--line:#b6c85a;--line-2:#8bac0f;--band:#b5c75a;--scrim:#0f380f99;
-  --ink:#0f380f;--soft:#24501f;--faint:#4c6f22;
-  --brand:#8bac0f;--brand-ink:#0f380f;--acc:#306230;--acc-ink:#e3ecb6;--acc-hi:#4a7a2a;--acc-text:#0f380f;--glow:#0f380f33;--shadow:#0f380f40;--knob:#e3ecb6;
-  --ok:#1e6b2e;--bad:#8b1a1a;--warn:#5f4f00;--ok-ink:#e3ecb6;--bad-ink:#ffe9d6;
-  --a-tactics:#3f5f12;--a-tactics-ink:#e3ecb6;--a-tactics-edge:#2f480d;
-  --a-calc:#1f5a4a;--a-calc-ink:#e3ecb6;--a-calc-edge:#174538;
-  --a-mine:#5a560f;--a-mine-ink:#e3ecb6;--a-mine-edge:#46420b;
-  --a-endgames:#2f6a2f;--a-endgames-ink:#e3ecb6;--a-endgames-edge:#245224;
-  --a-lessons:#4a4f1a;--a-lessons-ink:#e3ecb6;--a-lessons-edge:#383c13;
-  --a-play:#1f6a3f;--a-play-ink:#e3ecb6;--a-play-edge:#175230;
-  --a-openings:#0f380f;--a-openings-ink:#e3ecb6;--a-openings-edge:#082408;
-  --sq-light:#c4d36a;--sq-dark:#8bac0f;--sq-last:#0f380f40;
-  --sk-hero:#0f380f;--sk-hero-hi:#306230;--sk-hero-ink:#e3ecb6;--sk-hero-soft:#b5c77a;--sk-hero-acc:#c4d36a;
-  --sk-font:"Handjet",var(--f-head);--sk-fvs:"ELSH" 16;
+  --bg:light-dark(#c8d67a,#021502);--surface:light-dark(#d8e39c,#081e08);--tonal:light-dark(#bccd62,#132912);--tonal-2:light-dark(#adc14c,#1e341d);
+  --line:light-dark(#b6c85a,#152b15);--line-2:light-dark(#8bac0f,#2a4129);--band:light-dark(#b5c75a,#000d00);--scrim:light-dark(#0f380f99,#000000cc);
+  --ink:light-dark(#0f380f,#e8f2e7);--soft:light-dark(#24501f,#b0c0ae);--faint:light-dark(#4c6f22,#7e937d);--brand:#8bac0f;
+  --brand-ink:light-dark(#0f380f,#010d01);--acc:light-dark(#306230,#3b6e3b);--acc-ink:light-dark(#e3ecb6,#ffffff);--acc-hi:#4a7a2a;
+  --acc-text:light-dark(#0f380f,#648f62);--glow:#0f380f33;--shadow:light-dark(#0f380f40,#000000b3);--knob:light-dark(#e3ecb6,#e8f2e7);
+  --ok:light-dark(#1e6b2e,#2b7638);--bad:light-dark(#8b1a1a,#b1403a);--warn:light-dark(#5f4f00,#766622);--ok-ink:light-dark(#e3ecb6,#ffffff);
+  --bad-ink:light-dark(#ffe9d6,#ffffff);--a-tactics:light-dark(#3f5f12,#64863d);--a-tactics-ink:light-dark(#e3ecb6,#010d01);
+  --a-tactics-edge:light-dark(#2f480d,#4b6b21);--a-calc:light-dark(#1f5a4a,#4d8675);--a-calc-ink:light-dark(#e3ecb6,#010d01);
+  --a-calc-edge:light-dark(#174538,#326b5b);--a-mine:light-dark(#5a560f,#827f3d);--a-mine-ink:light-dark(#e3ecb6,#010d01);
+  --a-mine-edge:light-dark(#46420b,#686521);--a-endgames:light-dark(#2f6a2f,#4e894d);--a-endgames-ink:light-dark(#e3ecb6,#010d01);
+  --a-endgames-edge:light-dark(#245224,#346e33);--a-lessons:light-dark(#4a4f1a,#7a804b);--a-lessons-ink:light-dark(#e3ecb6,#010d01);
+  --a-lessons-edge:light-dark(#383c13,#606631);--a-play:light-dark(#1f6a3f,#428a5d);--a-play-ink:light-dark(#e3ecb6,#010d01);
+  --a-play-edge:light-dark(#175230,#256f44);--a-openings:light-dark(#0f380f,#5c865a);--a-openings-ink:light-dark(#e3ecb6,#010d01);
+  --a-openings-edge:light-dark(#082408,#426b41);--sq-light:#c4d36a;--sq-dark:#8bac0f;--sq-last:#0f380f40;--sk-hero:#0f380f;--sk-hero-hi:#306230;
+  --sk-hero-ink:#e3ecb6;--sk-hero-soft:#b5c77a;--sk-hero-acc:#c4d36a;--sk-font:"Handjet",var(--f-head);--sk-fvs:"ELSH" 16;
 }
 
 /* Blueprint (dark): drafting blue, every line white and thin, a yellow pencil for the accent. */
 html[data-skin=blueprint]{
-  --bg:#163f6e;--surface:#1d4b80;--tonal:#21528a;--tonal-2:#2c65a3;--line:#2f69a6;--line-2:#6a9bd0;--band:#0d2747;--scrim:#08182ecc;
-  --ink:#f2f8ff;--soft:#b8d2ee;--faint:#86a9cf;
-  --brand:#f2f8ff;--brand-ink:#143a66;--acc:#ffd54a;--acc-ink:#1a1500;--acc-hi:#ffe58a;--acc-text:#ffd54a;--glow:#eaf4ff40;--shadow:#04101fb3;--knob:#f2f8ff;
-  --ok:#7ff0b0;--bad:#ff8a7a;--warn:#ffd54a;--ok-ink:#062a18;--bad-ink:#2b0703;
-  --a-tactics:#ff9a8a;--a-tactics-ink:#0d2747;--a-tactics-edge:#d6766a;
-  --a-calc:#c9b0ff;--a-calc-ink:#0d2747;--a-calc-edge:#a38bd6;
-  --a-mine:#ffc46b;--a-mine-ink:#0d2747;--a-mine-edge:#d69e4a;
-  --a-endgames:#7fe3d0;--a-endgames-ink:#0d2747;--a-endgames-edge:#5cbaa8;
-  --a-lessons:#ffb0dc;--a-lessons-ink:#0d2747;--a-lessons-edge:#d68ab6;
-  --a-play:#b8ec7a;--a-play-ink:#0d2747;--a-play-edge:#92c458;
-  --a-openings:#9fd4ff;--a-openings-ink:#0d2747;--a-openings-edge:#78acd6;
-  --sq-light:#4886c7;--sq-dark:#2a5e96;--sq-last:#ffd54a59;
-  --sk-hero:#0d2747;--sk-hero-hi:#1f5590;--sk-hero-ink:#f2f8ff;--sk-hero-soft:#a9c6e8;--sk-hero-acc:#ffd54a;
-  --sk-font:"Rubik Iso",var(--f-head);
+  --bg:light-dark(#e6f5ff,#163f6e);--surface:light-dark(#f6fdff,#1d4b80);--tonal:light-dark(#dcebfe,#21528a);--tonal-2:light-dark(#d1e0f2,#2c65a3);
+  --line:light-dark(#d6e5f7,#2f69a6);--line-2:light-dark(#bccadd,#6a9bd0);--band:light-dark(#dbe9fc,#0d2747);--scrim:light-dark(#08162980,#08182ecc);
+  --ink:light-dark(#081629,#f2f8ff);--soft:light-dark(#404e61,#b8d2ee);--faint:light-dark(#5c6a7c,#86a9cf);--brand:light-dark(#8c9298,#f2f8ff);
+  --brand-ink:light-dark(#040913,#143a66);--acc:light-dark(#ad8500,#ffd54a);--acc-ink:light-dark(#040913,#1a1500);--acc-hi:#ffe58a;
+  --acc-text:light-dark(#875f00,#ffd54a);--glow:#eaf4ff40;--shadow:light-dark(#08162933,#04101fb3);--knob:light-dark(#ffffff,#f2f8ff);
+  --ok:light-dark(#1f9e63,#7ff0b0);--bad:light-dark(#db695b,#ff8a7a);--warn:light-dark(#ad8500,#ffd54a);--ok-ink:light-dark(#040913,#062a18);
+  --bad-ink:light-dark(#040913,#2b0703);--a-tactics:light-dark(#b5584a,#ff9a8a);--a-tactics-ink:light-dark(#ffffff,#0d2747);
+  --a-tactics-edge:light-dark(#973d31,#d6766a);--a-calc:light-dark(#7f66af,#c9b0ff);--a-calc-ink:light-dark(#ffffff,#0d2747);
+  --a-calc-edge:light-dark(#654c92,#a38bd6);--a-mine:light-dark(#9e6800,#ffc46b);--a-mine-ink:light-dark(#ffffff,#0d2747);
+  --a-mine-edge:light-dark(#824e00,#d69e4a);--a-endgames:light-dark(#008171,#7fe3d0);--a-endgames-ink:light-dark(#ffffff,#0d2747);
+  --a-endgames-edge:light-dark(#006658,#5cbaa8);--a-lessons:light-dark(#a35c85,#ffb0dc);--a-lessons-ink:light-dark(#ffffff,#0d2747);
+  --a-lessons-edge:light-dark(#86426b,#d68ab6);--a-play:light-dark(#538000,#b8ec7a);--a-play-ink:light-dark(#ffffff,#0d2747);
+  --a-play-edge:light-dark(#3a6500,#92c458);--a-openings:light-dark(#45789e,#9fd4ff);--a-openings-ink:light-dark(#ffffff,#0d2747);
+  --a-openings-edge:light-dark(#2b5e82,#78acd6);--sq-light:#4886c7;--sq-dark:#2a5e96;--sq-last:#ffd54a59;--sk-hero:#0d2747;--sk-hero-hi:#1f5590;
+  --sk-hero-ink:#f2f8ff;--sk-hero-soft:#a9c6e8;--sk-hero-acc:#ffd54a;--sk-font:"Rubik Iso",var(--f-head);
 }
 
 /* Chalkboard (dark): slate, white and pink chalk, a stick of yellow for what matters. */
 html[data-skin=chalk]{
-  --bg:#232c29;--surface:#2b3532;--tonal:#35413d;--tonal-2:#3f4c47;--line:#3a4743;--line-2:#4d5c57;--band:#1a201e;--scrim:#121715cc;
-  --ink:#f4f6f2;--soft:#b9c1bc;--faint:#8a948f;
-  --brand:#e8a4b2;--brand-ink:#2a1418;--acc:#f4e48a;--acc-ink:#2a2608;--acc-hi:#fbf0b5;--acc-text:#f4e48a;--glow:#f4f6f233;--shadow:#000000a6;--knob:#f4f6f2;
-  --ok:#9fe0a8;--bad:#ff9a8a;--warn:#f4e48a;--ok-ink:#0f2a14;--bad-ink:#2b0a06;
-  --a-tactics:#ff9f8f;--a-tactics-ink:#1f2725;--a-tactics-edge:#d67a6c;
-  --a-calc:#b9b0ff;--a-calc-ink:#1f2725;--a-calc-edge:#948bd6;
-  --a-mine:#ffc98a;--a-mine-ink:#1f2725;--a-mine-edge:#d6a468;
-  --a-endgames:#8fe0cf;--a-endgames-ink:#1f2725;--a-endgames-edge:#6cbaa9;
-  --a-lessons:#f2a6c6;--a-lessons-ink:#1f2725;--a-lessons-edge:#cc82a2;
-  --a-play:#c6e88f;--a-play-ink:#1f2725;--a-play-edge:#a0c26c;
-  --a-openings:#9fd0f2;--a-openings-ink:#1f2725;--a-openings-edge:#7aaccc;
-  --sq-light:#505f5a;--sq-dark:#2b3532;--sq-last:#f4f6f240;
-  --sk-hero:#1a201e;--sk-hero-hi:#3a4743;--sk-hero-ink:#f4f6f2;--sk-hero-soft:#b9c1bc;--sk-hero-acc:#f4e48a;
-  --sk-font:"Amatic SC",var(--f-head);
+  --bg:light-dark(#ebf7f2,#232c29);--surface:light-dark(#f8fefc,#2b3532);--tonal:light-dark(#e1ede9,#35413d);--tonal-2:light-dark(#d5e1dd,#3f4c47);
+  --line:light-dark(#dae6e2,#3a4743);--line-2:light-dark(#c0ccc8,#4d5c57);--band:light-dark(#dfebe7,#1a201e);--scrim:light-dark(#0d191580,#121715cc);
+  --ink:light-dark(#0d1915,#f4f6f2);--soft:light-dark(#44504c,#b9c1bc);--faint:light-dark(#616c68,#8a948f);--brand:light-dark(#c07f8d,#e8a4b2);
+  --brand-ink:light-dark(#050b09,#2a1418);--acc:light-dark(#9c8c30,#f4e48a);--acc-ink:light-dark(#050b09,#2a2608);--acc-hi:light-dark(#f4e9af,#fbf0b5);
+  --acc-text:light-dark(#776700,#f4e48a);--glow:#f4f6f233;--shadow:light-dark(#0d191533,#000000a6);--knob:light-dark(#ffffff,#f4f6f2);
+  --ok:light-dark(#5b9a65,#9fe0a8);--bad:light-dark(#d17163,#ff9a8a);--warn:light-dark(#9c8c30,#f4e48a);--ok-ink:light-dark(#050b09,#0f2a14);
+  --bad-ink:light-dark(#050b09,#2b0a06);--a-tactics:light-dark(#b1594c,#ff9f8f);--a-tactics-ink:light-dark(#ffffff,#1f2725);
+  --a-tactics-edge:light-dark(#933f33,#d67a6c);--a-calc:light-dark(#746ab3,#b9b0ff);--a-calc-ink:light-dark(#ffffff,#1f2725);
+  --a-calc-edge:light-dark(#5b5096,#948bd6);--a-mine:light-dark(#996828,#ffc98a);--a-mine-ink:light-dark(#ffffff,#1f2725);
+  --a-mine-edge:light-dark(#7d4e01,#d6a468);--a-endgames:light-dark(#2c8072,#8fe0cf);--a-endgames-ink:light-dark(#ffffff,#1f2725);
+  --a-endgames-edge:light-dark(#006658,#6cbaa9);--a-lessons:light-dark(#a35d7c,#f2a6c6);--a-lessons-ink:light-dark(#ffffff,#1f2725);
+  --a-lessons-edge:light-dark(#864362,#cc82a2);--a-play:light-dark(#607d24,#c6e88f);--a-play-ink:light-dark(#ffffff,#1f2725);
+  --a-play-edge:light-dark(#476200,#a0c26c);--a-openings:light-dark(#497896,#9fd0f2);--a-openings-ink:light-dark(#ffffff,#1f2725);
+  --a-openings-edge:light-dark(#2f5e7b,#7aaccc);--sq-light:#505f5a;--sq-dark:#2b3532;--sq-last:#f4f6f240;--sk-hero:#1a201e;--sk-hero-hi:#3a4743;
+  --sk-hero-ink:#f4f6f2;--sk-hero-soft:#b9c1bc;--sk-hero-acc:#f4e48a;--sk-font:"Amatic SC",var(--f-head);
 }
 
 /* Comic (light): newsprint cream, a thick black ink line, pop-art yellow, blue and red. */
 html[data-skin=comic]{
-  --bg:#fff6d5;--surface:#fffcec;--tonal:#f6e9bd;--tonal-2:#efdca4;--line:#ecdcaa;--line-2:#101010;--band:#f2e3b3;--scrim:#10101099;
-  --ink:#101010;--soft:#4a4030;--faint:#8a7a50;
-  --brand:#ffc21a;--brand-ink:#101010;--acc:#3d6cf0;--acc-ink:#ffffff;--acc-hi:#8fb0ff;--acc-text:#1d3fbf;--glow:#ffc21a66;--shadow:#10101040;--knob:#ffffff;
-  --ok:#1f7a3a;--bad:#c81e1e;--warn:#9a5a00;--ok-ink:#ffffff;--bad-ink:#ffffff;
-  --a-tactics:#ff6b5e;--a-tactics-ink:#101010;--a-tactics-edge:#d64a3e;
-  --a-calc:#8fb0ff;--a-calc-ink:#101010;--a-calc-edge:#6a8ad6;
-  --a-mine:#ff9f1a;--a-mine-ink:#101010;--a-mine-edge:#d67e00;
-  --a-endgames:#59c3f0;--a-endgames-ink:#101010;--a-endgames-edge:#2d9fd4;
-  --a-lessons:#ff8fc8;--a-lessons-ink:#101010;--a-lessons-edge:#d66aa4;
-  --a-play:#7fdc6a;--a-play-ink:#101010;--a-play-edge:#5cb848;
-  --a-openings:#ffe45c;--a-openings-ink:#101010;--a-openings-edge:#d6be3a;
-  --sq-light:#fef4d2;--sq-dark:#55c0ee;--sq-last:#ffc21a8c;
-  --sk-hero:#a3161a;--sk-hero-hi:#c81e1e;--sk-hero-ink:#fffcec;--sk-hero-soft:#ffd2c8;--sk-hero-acc:#ffe45c;
-  --sk-font:"Rubik Doodle Shadow",var(--f-head);
+  --bg:light-dark(#fff6d5,#130f06);--surface:light-dark(#fffcec,#1c180e);--tonal:light-dark(#f6e9bd,#272218);--tonal-2:light-dark(#efdca4,#322d22);
+  --line:light-dark(#ecdcaa,#29251a);--line-2:light-dark(#101010,#3f3a2f);--band:light-dark(#f2e3b3,#0b0802);--scrim:light-dark(#10101099,#000000cc);
+  --ink:light-dark(#101010,#f0eee9);--soft:light-dark(#4a4030,#bdbab2);--faint:light-dark(#8a7a50,#908c81);--brand:#ffc21a;
+  --brand-ink:light-dark(#101010,#0c0903);--acc:light-dark(#3d6cf0,#4171f6);--acc-ink:light-dark(#ffffff,#0c0903);--acc-hi:#8fb0ff;
+  --acc-text:light-dark(#1d3fbf,#4b7afd);--glow:#ffc21a66;--shadow:light-dark(#10101040,#000000b3);--knob:light-dark(#ffffff,#f0eee9);--ok:#1f7a3a;
+  --bad:#c81e1e;--warn:#9a5a00;--ok-ink:#ffffff;--bad-ink:#ffffff;--a-tactics:#ff6b5e;--a-tactics-ink:light-dark(#101010,#0c0903);
+  --a-tactics-edge:light-dark(#d64a3e,#df4d43);--a-calc:#8fb0ff;--a-calc-ink:light-dark(#101010,#0c0903);--a-calc-edge:light-dark(#6a8ad6,#7494e0);
+  --a-mine:#ff9f1a;--a-mine-ink:light-dark(#101010,#0c0903);--a-mine-edge:light-dark(#d67e00,#e08200);--a-endgames:#59c3f0;
+  --a-endgames-ink:light-dark(#101010,#0c0903);--a-endgames-edge:light-dark(#2d9fd4,#38a6d2);--a-lessons:#ff8fc8;
+  --a-lessons-ink:light-dark(#101010,#0c0903);--a-lessons-edge:light-dark(#d66aa4,#e073ab);--a-play:#7fdc6a;--a-play-ink:light-dark(#101010,#0c0903);
+  --a-play-edge:light-dark(#5cb848,#62be4d);--a-openings:#ffe45c;--a-openings-ink:light-dark(#101010,#0c0903);
+  --a-openings-edge:light-dark(#d6be3a,#e1c638);--sq-light:#fef4d2;--sq-dark:#55c0ee;--sq-last:#ffc21a8c;--sk-hero:#a3161a;--sk-hero-hi:#c81e1e;
+  --sk-hero-ink:#fffcec;--sk-hero-soft:#ffd2c8;--sk-hero-acc:#ffe45c;--sk-font:"Rubik Doodle Shadow",var(--f-head);
 }
 
 /* Bauhaus (light): 1925 cream paper, a black line, primary blue, red and yellow. */
 html[data-skin=bauhaus]{
-  --bg:#f3ecd9;--surface:#faf6ea;--tonal:#e9e0c8;--tonal-2:#dcd1b4;--line:#e2d8bf;--line-2:#1f1f1f;--band:#e6dcc2;--scrim:#11111199;
-  --ink:#111111;--soft:#4a463c;--faint:#857d6a;
-  --brand:#d7261e;--brand-ink:#ffffff;--acc:#f2b705;--acc-ink:#111111;--acc-hi:#f7cf4a;--acc-text:#1f4fa8;--glow:#f2b70559;--shadow:#11111140;--knob:#faf6ea;
-  --ok:#1f7a3a;--bad:#a3161a;--warn:#8a6200;--ok-ink:#ffffff;--bad-ink:#ffffff;
-  --a-tactics:#ef4b3c;--a-tactics-ink:#111111;--a-tactics-edge:#b8261e;
-  --a-calc:#5a86da;--a-calc-ink:#111111;--a-calc-edge:#1f4fa8;
-  --a-mine:#f2b705;--a-mine-ink:#111111;--a-mine-edge:#c49400;
-  --a-endgames:#a8a294;--a-endgames-ink:#111111;--a-endgames-edge:#7a7468;
-  --a-lessons:#f08a3c;--a-lessons-ink:#111111;--a-lessons-edge:#c4621e;
-  --a-play:#6fb86a;--a-play-ink:#111111;--a-play-edge:#3f8a3a;
-  --a-openings:#d9c79a;--a-openings-ink:#111111;--a-openings-edge:#a8966a;
-  --sq-light:#ebe3cd;--sq-dark:#cfc5ab;--sq-last:#f2b70580;
-  --sk-hero:#1f1f1f;--sk-hero-hi:#333230;--sk-hero-ink:#faf6ea;--sk-hero-soft:#c9c1ad;--sk-hero-acc:#f2b705;
+  --bg:light-dark(#f3ecd9,#130f06);--surface:light-dark(#faf6ea,#1c180e);--tonal:light-dark(#e9e0c8,#272218);--tonal-2:light-dark(#dcd1b4,#322d22);
+  --line:light-dark(#e2d8bf,#29251a);--line-2:light-dark(#1f1f1f,#3f3a2f);--band:light-dark(#e6dcc2,#0b0802);--scrim:light-dark(#11111199,#000000cc);
+  --ink:light-dark(#111111,#f0eee9);--soft:light-dark(#4a463c,#bdbab2);--faint:light-dark(#857d6a,#908c81);--brand:#d7261e;--brand-ink:#ffffff;
+  --acc:#f2b705;--acc-ink:light-dark(#111111,#0c0903);--acc-hi:#f7cf4a;--acc-text:light-dark(#1f4fa8,#4e81df);--glow:#f2b70559;
+  --shadow:light-dark(#11111140,#000000b3);--knob:light-dark(#faf6ea,#f0eee9);--ok:#1f7a3a;--bad:light-dark(#a3161a,#bc3430);--warn:#8a6200;
+  --ok-ink:#ffffff;--bad-ink:#ffffff;--a-tactics:#ef4b3c;--a-tactics-ink:light-dark(#111111,#0c0903);--a-tactics-edge:light-dark(#b8261e,#ce281e);
+  --a-calc:#5a86da;--a-calc-ink:light-dark(#111111,#0c0903);--a-calc-edge:light-dark(#1f4fa8,#416bbc);--a-mine:#f2b705;
+  --a-mine-ink:light-dark(#111111,#0c0903);--a-mine-edge:light-dark(#c49400,#d49a00);--a-endgames:#a8a294;--a-endgames-ink:light-dark(#111111,#0c0903);
+  --a-endgames-edge:light-dark(#7a7468,#8c8779);--a-lessons:#f08a3c;--a-lessons-ink:light-dark(#111111,#0c0903);
+  --a-lessons-edge:light-dark(#c4621e,#d16e15);--a-play:#6fb86a;--a-play-ink:light-dark(#111111,#0c0903);--a-play-edge:light-dark(#3f8a3a,#539c4f);
+  --a-openings:#d9c79a;--a-openings-ink:light-dark(#111111,#0c0903);--a-openings-edge:light-dark(#a8966a,#bcaa7e);--sq-light:#ebe3cd;--sq-dark:#cfc5ab;
+  --sq-last:#f2b70580;--sk-hero:#1f1f1f;--sk-hero-hi:#333230;--sk-hero-ink:#faf6ea;--sk-hero-soft:#c9c1ad;--sk-hero-acc:#f2b705;
   --sk-font:"Secular One",var(--f-head);
 }
 
 /* Jade & Coral (light): cream silk, red coral, pale jade, gold collars on indigo. */
 html[data-skin=jade]{
-  --bg:#f7efdc;--surface:#fdf8ec;--tonal:#efe3c8;--tonal-2:#e4d5b4;--line:#eadcbe;--line-2:#cdbb94;--band:#ede1c6;--scrim:#1f2a4a80;
-  --ink:#1a2036;--soft:#4f5570;--faint:#857e6c;
-  --brand:#b02a22;--brand-ink:#ffffff;--acc:#6c9c7c;--acc-ink:#10140f;--acc-hi:#a6cdb0;--acc-text:#2f5a43;--glow:#6c9c7c59;--shadow:#1f2a4a33;--knob:#ffffff;
-  --ok:#2f6a45;--bad:#a3201a;--warn:#8a5f0a;--ok-ink:#ffffff;--bad-ink:#ffffff;
-  --a-tactics:#b02a22;--a-tactics-ink:#ffffff;--a-tactics-edge:#8a211b;
-  --a-calc:#2e3d66;--a-calc-ink:#ffffff;--a-calc-edge:#1f2a4a;
-  --a-mine:#80580a;--a-mine-ink:#ffffff;--a-mine-edge:#664608;
-  --a-endgames:#3d6b52;--a-endgames-ink:#ffffff;--a-endgames-edge:#2f5340;
-  --a-lessons:#7a3a6a;--a-lessons-ink:#ffffff;--a-lessons-edge:#602e53;
-  --a-play:#4a6b2a;--a-play-ink:#ffffff;--a-play-edge:#3a5421;
-  --a-openings:#1f6a7a;--a-openings-ink:#ffffff;--a-openings-edge:#18535f;
-  --sq-light:#f4ebd6;--sq-dark:#2b3961;--sq-last:#e6bd5c8c;
-  --sk-hero:#1f2a4a;--sk-hero-hi:#2e3d66;--sk-hero-ink:#f7efdc;--sk-hero-soft:#c3c9dc;--sk-hero-acc:#e6bd5c;
-  --sk-font:"David Libre",var(--f-head);
+  --bg:light-dark(#f7efdc,#090e22);--surface:light-dark(#fdf8ec,#11172c);--tonal:light-dark(#efe3c8,#1b2138);--tonal-2:light-dark(#e4d5b4,#262d43);
+  --line:light-dark(#eadcbe,#1e243a);--line-2:light-dark(#cdbb94,#323951);--band:light-dark(#ede1c6,#040619);--scrim:light-dark(#1f2a4a80,#000000cc);
+  --ink:light-dark(#1a2036,#ebeef9);--soft:light-dark(#4f5570,#b4bacc);--faint:light-dark(#857e6c,#848ba2);--brand:light-dark(#b02a22,#ba342b);
+  --brand-ink:#ffffff;--acc:#6c9c7c;--acc-ink:light-dark(#10140f,#050817);--acc-hi:#a6cdb0;--acc-text:light-dark(#2f5a43,#608c73);--glow:#6c9c7c59;
+  --shadow:light-dark(#1f2a4a33,#000000b3);--knob:light-dark(#ffffff,#ebeef9);--ok:light-dark(#2f6a45,#36714c);--bad:light-dark(#a3201a,#b9382e);
+  --warn:#8a5f0a;--ok-ink:#ffffff;--bad-ink:#ffffff;--a-tactics:light-dark(#b02a22,#d44e41);--a-tactics-ink:light-dark(#ffffff,#050817);
+  --a-tactics-edge:light-dark(#8a211b,#b52f26);--a-calc:light-dark(#2e3d66,#697ba9);--a-calc-ink:light-dark(#ffffff,#050817);
+  --a-calc-edge:light-dark(#1f2a4a,#50618d);--a-mine:light-dark(#80580a,#9d7430);--a-mine-ink:light-dark(#ffffff,#050817);
+  --a-mine-edge:light-dark(#664608,#815a0e);--a-endgames:light-dark(#3d6b52,#56856b);--a-endgames-ink:light-dark(#ffffff,#050817);
+  --a-endgames-edge:light-dark(#2f5340,#3c6a52);--a-lessons:light-dark(#7a3a6a,#aa6697);--a-lessons-ink:light-dark(#ffffff,#050817);
+  --a-lessons-edge:light-dark(#602e53,#8d4c7c);--a-play:light-dark(#4a6b2a,#638544);--a-play-ink:light-dark(#ffffff,#050817);
+  --a-play-edge:light-dark(#3a5421,#4a6a2a);--a-openings:light-dark(#1f6a7a,#3e8596);--a-openings-ink:light-dark(#ffffff,#050817);
+  --a-openings-edge:light-dark(#18535f,#1f6a7b);--sq-light:#f4ebd6;--sq-dark:#2b3961;--sq-last:#e6bd5c8c;--sk-hero:#1f2a4a;--sk-hero-hi:#2e3d66;
+  --sk-hero-ink:#f7efdc;--sk-hero-soft:#c3c9dc;--sk-hero-acc:#e6bd5c;--sk-font:"David Libre",var(--f-head);
 }
 
 /* Steampunk (dark): riveted iron, polished brass, oxidised copper. */
 html[data-skin=steam]{
-  --bg:#1a1c1e;--surface:#24282b;--tonal:#2e3236;--tonal-2:#393e42;--line:#33373b;--line-2:#4a5055;--band:#111214;--scrim:#0f0b08cc;
-  --ink:#f6ecd6;--soft:#c2b49a;--faint:#8a8270;
-  --brand:#c99a3c;--brand-ink:#1e1406;--acc:#d99a6c;--acc-ink:#1e0f0a;--acc-hi:#ebc874;--acc-text:#ebc874;--glow:#c99a3c59;--shadow:#000000b3;--knob:#f6ecd6;
-  --ok:#8fc98a;--bad:#e8735a;--warn:#ebc874;--ok-ink:#0f2410;--bad-ink:#2a0a04;
-  --a-tactics:#e8735a;--a-tactics-ink:#1a1208;--a-tactics-edge:#b8553f;
-  --a-calc:#8fb3c9;--a-calc-ink:#1a1208;--a-calc-edge:#6a8ea4;
-  --a-mine:#ebc874;--a-mine-ink:#1a1208;--a-mine-edge:#c99a3c;
-  --a-endgames:#9fc9a8;--a-endgames-ink:#1a1208;--a-endgames-edge:#7aa484;
-  --a-lessons:#d9a0b0;--a-lessons-ink:#1a1208;--a-lessons-edge:#b47c8c;
-  --a-play:#b9c97a;--a-play-ink:#1a1208;--a-play-edge:#94a458;
-  --a-openings:#d99a6c;--a-openings-ink:#1a1208;--a-openings-edge:#a3613c;
-  --sq-light:#5c6368;--sq-dark:#2a2e31;--sq-last:#ebc87466;
-  --sk-hero:#3d1f14;--sk-hero-hi:#6b3a24;--sk-hero-ink:#fff0d8;--sk-hero-soft:#d9b9a0;--sk-hero-acc:#ebc874;
-  --sk-font:"Suez One",var(--f-head);
+  --bg:light-dark(#f2f3f6,#1a1c1e);--surface:light-dark(#fcfcfe,#24282b);--tonal:light-dark(#e8e9ec,#2e3236);--tonal-2:light-dark(#dcdee1,#393e42);
+  --line:light-dark(#e1e3e6,#33373b);--line-2:light-dark(#c7c9cc,#4a5055);--band:light-dark(#e6e8eb,#111214);--scrim:light-dark(#15161980,#0f0b08cc);
+  --ink:light-dark(#151619,#f6ecd6);--soft:light-dark(#4c4d50,#c2b49a);--faint:light-dark(#67696c,#8a8270);--brand:light-dark(#b88a28,#c99a3c);
+  --brand-ink:light-dark(#08090b,#1e1406);--acc:light-dark(#b97d4f,#d99a6c);--acc-ink:light-dark(#08090b,#1e0f0a);--acc-hi:#ebc874;
+  --acc-text:light-dark(#826200,#ebc874);--glow:#c99a3c59;--shadow:light-dark(#15161933,#000000b3);--knob:light-dark(#ffffff,#f6ecd6);
+  --ok:light-dark(#60985b,#8fc98a);--bad:light-dark(#db684f,#e8735a);--warn:light-dark(#a88730,#ebc874);--ok-ink:light-dark(#08090b,#0f2410);
+  --bad-ink:light-dark(#08090b,#2a0a04);--a-tactics:light-dark(#c04f37,#e8735a);--a-tactics-ink:light-dark(#ffffff,#1a1208);
+  --a-tactics-edge:light-dark(#a1321b,#b8553f);--a-calc:light-dark(#56788d,#8fb3c9);--a-calc-ink:light-dark(#ffffff,#1a1208);
+  --a-calc-edge:light-dark(#3d5e72,#6a8ea4);--a-mine:light-dark(#8f6f0c,#ebc874);--a-mine-ink:light-dark(#ffffff,#1a1208);
+  --a-mine-edge:light-dark(#745500,#c99a3c);--a-endgames:light-dark(#557c5e,#9fc9a8);--a-endgames-ink:light-dark(#ffffff,#1a1208);
+  --a-endgames-edge:light-dark(#3c6245,#7aa484);--a-lessons:light-dark(#986473,#d9a0b0);--a-lessons-ink:light-dark(#ffffff,#1a1208);
+  --a-lessons-edge:light-dark(#7c4b59,#b47c8c);--a-play:light-dark(#6c792a,#b9c97a);--a-play-ink:light-dark(#ffffff,#1a1208);
+  --a-play-edge:light-dark(#535f05,#94a458);--a-openings:light-dark(#a06537,#d99a6c);--a-openings-ink:light-dark(#ffffff,#1a1208);
+  --a-openings-edge:light-dark(#844b1b,#a3613c);--sq-light:#5c6368;--sq-dark:#2a2e31;--sq-last:#ebc87466;--sk-hero:#3d1f14;--sk-hero-hi:#6b3a24;
+  --sk-hero-ink:#fff0d8;--sk-hero-soft:#d9b9a0;--sk-hero-acc:#ebc874;--sk-font:"Suez One",var(--f-head);
 }
 
 /* Space (dark): a deep starfield, moon rock, a pink nebula and violet galaxies. */
 html[data-skin=space]{
-  --bg:#0b0a1e;--surface:#13112f;--tonal:#1d1a45;--tonal-2:#282358;--line:#221e4d;--line-2:#3a3480;--band:#050410;--scrim:#05040ccc;
-  --ink:#f4f2fa;--soft:#b5b0d0;--faint:#7d78a0;
-  --brand:#ff7ac8;--brand-ink:#1f0518;--acc:#a98bff;--acc-ink:#0b0720;--acc-hi:#d6c8ff;--acc-text:#c3adff;--glow:#ff7ac859;--shadow:#000000b3;--knob:#f4f2fa;
-  --ok:#7fe8b0;--bad:#ff7a6b;--warn:#ffd67a;--ok-ink:#06261a;--bad-ink:#2b0806;
-  --a-tactics:#ff7a6b;--a-tactics-ink:#0b0720;--a-tactics-edge:#d6584a;
-  --a-calc:#a98bff;--a-calc-ink:#0b0720;--a-calc-edge:#8466d6;
-  --a-mine:#ffc46b;--a-mine-ink:#0b0720;--a-mine-edge:#d69e4a;
-  --a-endgames:#6fe0d0;--a-endgames-ink:#0b0720;--a-endgames-edge:#4cb8a9;
-  --a-lessons:#ff7ac8;--a-lessons-ink:#0b0720;--a-lessons-edge:#d656a2;
-  --a-play:#a8e88a;--a-play-ink:#0b0720;--a-play-edge:#84c066;
-  --a-openings:#8fc4ff;--a-openings-ink:#0b0720;--a-openings-edge:#6a9ed6;
-  --sq-light:#241d59;--sq-dark:#080716;--sq-last:#ff7ac859;
-  --sk-hero:#1c1145;--sk-hero-hi:#35207a;--sk-hero-ink:#faf9fb;--sk-hero-soft:#c3bce0;--sk-hero-acc:#ff9ad6;
-  --sk-font:"Rubik Moonrocks",var(--f-head);
+  --bg:light-dark(#f0f1ff,#0b0a1e);--surface:light-dark(#fbfbff,#13112f);--tonal:light-dark(#e6e7fe,#1d1a45);--tonal-2:light-dark(#dbdcf2,#282358);
+  --line:light-dark(#dfe1f7,#221e4d);--line-2:light-dark(#c6c7dc,#3a3480);--band:light-dark(#e4e6fc,#050410);--scrim:light-dark(#14132880,#05040ccc);
+  --ink:light-dark(#141328,#f4f2fa);--soft:light-dark(#4a4b61,#b5b0d0);--faint:light-dark(#66677c,#7d78a0);--brand:light-dark(#e360ae,#ff7ac8);
+  --brand-ink:light-dark(#080813,#1f0518);--acc:light-dark(#9677e9,#a98bff);--acc-ink:light-dark(#080813,#0b0720);--acc-hi:#d6c8ff;
+  --acc-text:light-dark(#7059a4,#c3adff);--glow:#ff7ac859;--shadow:light-dark(#14132833,#000000b3);--knob:light-dark(#ffffff,#f4f2fa);
+  --ok:light-dark(#2d9d69,#7fe8b0);--bad:light-dark(#e36053,#ff7a6b);--warn:light-dark(#ab8520,#ffd67a);--ok-ink:light-dark(#080813,#06261a);
+  --bad-ink:light-dark(#080813,#2b0806);--a-tactics:light-dark(#c8483d,#ff7a6b);--a-tactics-ink:light-dark(#ffffff,#0b0720);
+  --a-tactics-edge:light-dark(#a92922,#d6584a);--a-calc:light-dark(#7e5ece,#a98bff);--a-calc-ink:light-dark(#ffffff,#0b0720);
+  --a-calc-edge:light-dark(#6542b0,#8466d6);--a-mine:light-dark(#9e6800,#ffc46b);--a-mine-ink:light-dark(#ffffff,#0b0720);
+  --a-mine-edge:light-dark(#824e00,#d69e4a);--a-endgames:light-dark(#008275,#6fe0d0);--a-endgames-ink:light-dark(#ffffff,#0b0720);
+  --a-endgames-edge:light-dark(#00675b,#4cb8a9);--a-lessons:light-dark(#c14191,#ff7ac8);--a-lessons-ink:light-dark(#ffffff,#0b0720);
+  --a-lessons-edge:light-dark(#a22176,#d656a2);--a-play:light-dark(#468123,#a8e88a);--a-play-ink:light-dark(#ffffff,#0b0720);
+  --a-play-edge:light-dark(#2c6600,#84c066);--a-openings:light-dark(#4376ac,#8fc4ff);--a-openings-ink:light-dark(#ffffff,#0b0720);
+  --a-openings-edge:light-dark(#295c90,#6a9ed6);--sq-light:#241d59;--sq-dark:#080716;--sq-last:#ff7ac859;--sk-hero:#1c1145;--sk-hero-hi:#35207a;
+  --sk-hero-ink:#faf9fb;--sk-hero-soft:#c3bce0;--sk-hero-acc:#ff9ad6;--sk-font:"Rubik Moonrocks",var(--f-head);
 }
 
 /* Ink Wash (light): rice paper, black ink thinning to grey wash, cherry blossom on the royals. */
 html[data-skin=ink]{
-  --bg:#f5f0e4;--surface:#fbf8f0;--tonal:#ece5d5;--tonal-2:#e0d8c5;--line:#e6dfcf;--line-2:#c9c3b5;--band:#ebe5d6;--scrim:#1b1b1d80;
-  --ink:#1b1b1d;--soft:#4f4f54;--faint:#858178;
-  --brand:#1b1b1d;--brand-ink:#faf6ec;--acc:#b04a68;--acc-ink:#ffffff;--acc-hi:#ef9db3;--acc-text:#a3405e;--glow:#c45a7840;--shadow:#1b1b1d33;--knob:#ffffff;
-  --ok:#3d6b45;--bad:#a8322a;--warn:#8a5f10;--ok-ink:#ffffff;--bad-ink:#ffffff;
-  --a-tactics:#a8322a;--a-tactics-ink:#ffffff;--a-tactics-edge:#862820;
-  --a-calc:#3f5a78;--a-calc-ink:#ffffff;--a-calc-edge:#30465e;
-  --a-mine:#80600f;--a-mine-ink:#ffffff;--a-mine-edge:#664c0c;
-  --a-endgames:#3d6b52;--a-endgames-ink:#ffffff;--a-endgames-edge:#2f5340;
-  --a-lessons:#b04a68;--a-lessons-ink:#ffffff;--a-lessons-edge:#8c3b53;
-  --a-play:#4a6b3a;--a-play-ink:#ffffff;--a-play-edge:#3a542d;
-  --a-openings:#4a4a4e;--a-openings-ink:#ffffff;--a-openings-edge:#35353a;
-  --sq-light:#ede5d3;--sq-dark:#c3bdaf;--sq-last:#c45a7859;
-  --sk-hero:#4a4a4e;--sk-hero-hi:#6f6f74;--sk-hero-ink:#faf6ec;--sk-hero-soft:#d6d0c2;--sk-hero-acc:#f7c0cf;
-  --sk-font:"Gveret Levin",var(--f-head);
+  --bg:light-dark(#f5f0e4,#0f0e18);--surface:light-dark(#fbf8f0,#171721);--tonal:light-dark(#ece5d5,#22222c);--tonal-2:light-dark(#e0d8c5,#2d2c38);
+  --line:light-dark(#e6dfcf,#24242f);--line-2:light-dark(#c9c3b5,#393945);--band:light-dark(#ebe5d6,#080710);--scrim:light-dark(#1b1b1d80,#000000cc);
+  --ink:light-dark(#1b1b1d,#eeeef3);--soft:light-dark(#4f4f54,#babac2);--faint:light-dark(#858178,#8b8b96);--brand:light-dark(#1b1b1d,#656567);
+  --brand-ink:light-dark(#faf6ec,#ffffff);--acc:#b04a68;--acc-ink:#ffffff;--acc-hi:#ef9db3;--acc-text:light-dark(#a3405e,#c7617d);--glow:#c45a7840;
+  --shadow:light-dark(#1b1b1d33,#000000b3);--knob:light-dark(#ffffff,#eeeef3);--ok:light-dark(#3d6b45,#427049);--bad:light-dark(#a8322a,#b33d33);
+  --warn:#8a5f10;--ok-ink:#ffffff;--bad-ink:#ffffff;--a-tactics:light-dark(#a8322a,#cd5549);--a-tactics-ink:light-dark(#ffffff,#08080f);
+  --a-tactics-edge:light-dark(#862820,#ae382f);--a-calc:light-dark(#3f5a78,#627e9e);--a-calc-ink:light-dark(#ffffff,#08080f);
+  --a-calc-edge:light-dark(#30465e,#496482);--a-mine:light-dark(#80600f,#97762d);--a-mine-ink:light-dark(#ffffff,#08080f);
+  --a-mine-edge:light-dark(#664c0c,#7c5c07);--a-endgames:light-dark(#3d6b52,#56856b);--a-endgames-ink:light-dark(#ffffff,#08080f);
+  --a-endgames-edge:light-dark(#2f5340,#3c6a52);--a-lessons:light-dark(#b04a68,#c25a77);--a-lessons-ink:light-dark(#ffffff,#08080f);
+  --a-lessons-edge:light-dark(#8c3b53,#a43f5d);--a-play:light-dark(#4a6b3a,#638553);--a-play-ink:light-dark(#ffffff,#08080f);
+  --a-play-edge:light-dark(#3a542d,#4a6a3a);--a-openings:light-dark(#4a4a4e,#7c7c80);--a-openings-ink:light-dark(#ffffff,#08080f);
+  --a-openings-edge:light-dark(#35353a,#626266);--sq-light:#ede5d3;--sq-dark:#c3bdaf;--sq-last:#c45a7859;--sk-hero:#4a4a4e;--sk-hero-hi:#6f6f74;
+  --sk-hero-ink:#faf6ec;--sk-hero-soft:#d6d0c2;--sk-hero-acc:#f7c0cf;--sk-font:"Gveret Levin",var(--f-head);
 }
 
 /* Cyber (dark): a circuit board at night, acid green and magenta neon on holographic violet. */
 html[data-skin=cyber]{
-  --bg:#08150e;--surface:#0d2016;--tonal:#132d1f;--tonal-2:#1a3a29;--line:#163323;--line-2:#245a3c;--band:#040b07;--scrim:#05070acc;
-  --ink:#f0fff4;--soft:#9fc4ad;--faint:#6a8f78;
-  --brand:#a6ff00;--brand-ink:#0b1a00;--acc:#ff2bd6;--acc-ink:#1f0019;--acc-hi:#ff8fea;--acc-text:#ff5ce0;--glow:#a6ff0059;--shadow:#000000b3;--knob:#f0fff4;
-  --ok:#5cff9a;--bad:#ff4d6a;--warn:#ffe14d;--ok-ink:#00260f;--bad-ink:#2b0410;
-  --a-tactics:#ff4d6a;--a-tactics-ink:#05070a;--a-tactics-edge:#cc2e4a;
-  --a-calc:#b57bff;--a-calc-ink:#05070a;--a-calc-edge:#8d55d6;
-  --a-mine:#ffb02e;--a-mine-ink:#05070a;--a-mine-edge:#cc8a14;
-  --a-endgames:#2ee6c0;--a-endgames-ink:#05070a;--a-endgames-edge:#1cb898;
-  --a-lessons:#ff5ce0;--a-lessons-ink:#05070a;--a-lessons-edge:#cc38b4;
-  --a-play:#a6ff00;--a-play-ink:#05070a;--a-play-edge:#7acc00;
-  --a-openings:#4dc4ff;--a-openings-ink:#05070a;--a-openings-edge:#2a9ed6;
-  --sq-light:#124027;--sq-dark:#092416;--sq-last:#a6ff0059;
-  --sk-hero:#140827;--sk-hero-hi:#2e1260;--sk-hero-ink:#f4ecff;--sk-hero-soft:#c4b0e6;--sk-hero-acc:#e3ff9e;
-  --sk-font:"Rubik Glitch",var(--f-head);
+  --bg:light-dark(#e7f9ee,#08150e);--surface:light-dark(#f6fffa,#0d2016);--tonal:light-dark(#ddefe4,#132d1f);--tonal-2:light-dark(#d1e3d8,#1a3a29);
+  --line:light-dark(#d6e8dd,#163323);--line-2:light-dark(#bdcec3,#245a3c);--band:light-dark(#dbede2,#040b07);--scrim:light-dark(#071b1180,#05070acc);
+  --ink:light-dark(#071b11,#f0fff4);--soft:light-dark(#405248,#9fc4ad);--faint:light-dark(#5d6e64,#6a8f78);--brand:light-dark(#53a500,#a6ff00);
+  --brand-ink:light-dark(#040b07,#0b1a00);--acc:light-dark(#fb24d2,#ff2bd6);--acc-ink:light-dark(#040b07,#1f0019);--acc-hi:#ff8fea;
+  --acc-text:light-dark(#be03a4,#ff5ce0);--glow:#a6ff0059;--shadow:light-dark(#071b1133,#000000b3);--knob:light-dark(#ffffff,#f0fff4);
+  --ok:light-dark(#00a243,#5cff9a);--bad:light-dark(#fb4966,#ff4d6a);--warn:light-dark(#a78a00,#ffe14d);--ok-ink:light-dark(#040b07,#00260f);
+  --bad-ink:light-dark(#040b07,#2b0410);--a-tactics:light-dark(#dc254e,#ff4d6a);--a-tactics-ink:light-dark(#ffffff,#05070a);
+  --a-tactics-edge:light-dark(#bb0035,#cc2e4a);--a-calc:light-dark(#9055d6,#b57bff);--a-calc-ink:light-dark(#ffffff,#05070a);
+  --a-calc-edge:light-dark(#7638b8,#8d55d6);--a-mine:light-dark(#ab6100,#ffb02e);--a-mine-ink:light-dark(#ffffff,#05070a);
+  --a-mine-edge:light-dark(#8e4600,#cc8a14);--a-endgames:light-dark(#008363,#2ee6c0);--a-endgames-ink:light-dark(#ffffff,#05070a);
+  --a-endgames-edge:light-dark(#00684a,#1cb898);--a-lessons:light-dark(#cc22b1,#ff5ce0);--a-lessons-ink:light-dark(#ffffff,#05070a);
+  --a-lessons-edge:light-dark(#ad0094,#cc38b4);--a-play:light-dark(#338400,#a6ff00);--a-play-ink:light-dark(#ffffff,#05070a);
+  --a-play-edge:light-dark(#126900,#7acc00);--a-openings:light-dark(#0079b1,#4dc4ff);--a-openings-ink:light-dark(#ffffff,#05070a);
+  --a-openings-edge:light-dark(#005e94,#2a9ed6);--sq-light:#124027;--sq-dark:#092416;--sq-last:#a6ff0059;--sk-hero:#140827;--sk-hero-hi:#2e1260;
+  --sk-hero-ink:#f4ecff;--sk-hero-soft:#c4b0e6;--sk-hero-acc:#e3ff9e;--sk-font:"Rubik Glitch",var(--f-head);
 }
 
 /* Halloween (dark): witch-black violet night, a glowing carved pumpkin, ghost green. */
 html[data-skin=spooky]{
-  --bg:#120c1c;--surface:#1b1426;--tonal:#261d36;--tonal-2:#2d2240;--line:#2a2140;--line-2:#463661;--band:#0a0710;--scrim:#0b0610cc;
-  --ink:#f3eefa;--soft:#b8aecb;--faint:#7f7494;
-  --brand:#f07a12;--brand-ink:#1f0c00;--acc:#9dff9a;--acc-ink:#0b1f0a;--acc-hi:#c9ffc6;--acc-text:#9dff9a;--glow:#f07a1266;--shadow:#000000b3;--knob:#f3eefa;
-  --ok:#6fe08a;--bad:#ff5a6a;--warn:#ffd89a;--ok-ink:#04220e;--bad-ink:#2b050a;
-  --a-tactics:#ff6a4a;--a-tactics-ink:#120c1c;--a-tactics-edge:#cc4a2e;
-  --a-calc:#b38bff;--a-calc-ink:#120c1c;--a-calc-edge:#8c66d6;
-  --a-mine:#ffab4a;--a-mine-ink:#120c1c;--a-mine-edge:#cc842a;
-  --a-endgames:#9dff9a;--a-endgames-ink:#120c1c;--a-endgames-edge:#74d672;
-  --a-lessons:#ff8fc4;--a-lessons-ink:#120c1c;--a-lessons-edge:#d66a9e;
-  --a-play:#c6e070;--a-play-ink:#120c1c;--a-play-edge:#9eb84e;
-  --a-openings:#d9d4e6;--a-openings-ink:#120c1c;--a-openings-edge:#aea8bd;
-  --sq-light:#312748;--sq-dark:#130c1d;--sq-last:#f07a1266;
-  --sk-hero:#22183a;--sk-hero-hi:#463661;--sk-hero-ink:#fbf6ff;--sk-hero-soft:#c6bcd9;--sk-hero-acc:#ffab4a;
-  --sk-font:"Rubik Wet Paint",var(--f-head);
+  --bg:light-dark(#f6efff,#120c1c);--surface:light-dark(#fefaff,#1b1426);--tonal:light-dark(#ece5fb,#261d36);--tonal-2:light-dark(#e1daef,#2d2240);
+  --line:light-dark(#e6dff4,#2a2140);--line-2:light-dark(#ccc5da,#463661);--band:light-dark(#ebe4f9,#0a0710);--scrim:light-dark(#19112680,#0b0610cc);
+  --ink:light-dark(#191126,#f3eefa);--soft:light-dark(#50495e,#b8aecb);--faint:light-dark(#6c657a,#7f7494);--brand:light-dark(#e57000,#f07a12);
+  --brand-ink:light-dark(#0b0712,#1f0c00);--acc:light-dark(#3a9d3b,#9dff9a);--acc-ink:light-dark(#0b0712,#0b1f0a);--acc-hi:light-dark(#bff4bc,#c9ffc6);
+  --acc-text:light-dark(#00780f,#9dff9a);--glow:#f07a1266;--shadow:light-dark(#19112633,#000000b3);--knob:light-dark(#ffffff,#f3eefa);
+  --ok:light-dark(#229e4c,#6fe08a);--bad:light-dark(#f34f61,#ff5a6a);--warn:light-dark(#a88347,#ffd89a);--ok-ink:light-dark(#0b0712,#04220e);
+  --bad-ink:light-dark(#0b0712,#2b050a);--a-tactics:light-dark(#d13f1e,#ff6a4a);--a-tactics-ink:light-dark(#ffffff,#120c1c);
+  --a-tactics-edge:light-dark(#b11b00,#cc4a2e);--a-calc:light-dark(#865dcd,#b38bff);--a-calc-ink:light-dark(#ffffff,#120c1c);
+  --a-calc-edge:light-dark(#6c41af,#8c66d6);--a-mine:light-dark(#ad5f00,#ffab4a);--a-mine-ink:light-dark(#ffffff,#120c1c);
+  --a-mine-edge:light-dark(#904400,#cc842a);--a-endgames:light-dark(#1c8522,#9dff9a);--a-endgames-ink:light-dark(#ffffff,#120c1c);
+  --a-endgames-edge:light-dark(#006a00,#74d672);--a-lessons:light-dark(#b74f84,#ff8fc4);--a-lessons-ink:light-dark(#ffffff,#120c1c);
+  --a-lessons-edge:light-dark(#99336a,#d66a9e);--a-play:light-dark(#677c00,#c6e070);--a-play-ink:light-dark(#ffffff,#120c1c);
+  --a-play-edge:light-dark(#4e6100,#9eb84e);--a-openings:light-dark(#767181,#d9d4e6);--a-openings-ink:light-dark(#ffffff,#120c1c);
+  --a-openings-edge:light-dark(#5c5767,#aea8bd);--sq-light:#312748;--sq-dark:#130c1d;--sq-last:#f07a1266;--sk-hero:#22183a;--sk-hero-hi:#463661;
+  --sk-hero-ink:#fbf6ff;--sk-hero-soft:#c6bcd9;--sk-hero-acc:#ffab4a;--sk-font:"Rubik Wet Paint",var(--f-head);
 }
 
 /* Ocean (light): shallow seafoam over the deep sea, pearl, glowing plankton. */
 html[data-skin=ocean]{
-  --bg:#e6f6fa;--surface:#f7fcfd;--tonal:#d6eff5;--tonal-2:#c0e5ee;--line:#cfeaf1;--line-2:#a6d6e3;--band:#d3ecf6;--scrim:#03132080;
-  --ink:#06141c;--soft:#2f5566;--faint:#5f8494;
-  --brand:#14698c;--brand-ink:#ffffff;--acc:#7ff7e8;--acc-ink:#032b26;--acc-hi:#b9ecf2;--acc-text:#11708a;--glow:#3e9fbd59;--shadow:#03132033;--knob:#ffffff;
-  --ok:#1f7a4f;--bad:#c0392b;--warn:#8a5a00;--ok-ink:#ffffff;--bad-ink:#ffffff;
-  --a-tactics:#c0392b;--a-tactics-ink:#ffffff;--a-tactics-edge:#992d22;
-  --a-calc:#4a4fa8;--a-calc-ink:#ffffff;--a-calc-edge:#3a3e86;
-  --a-mine:#8a5a10;--a-mine-ink:#ffffff;--a-mine-edge:#6e480c;
-  --a-endgames:#1f7a6a;--a-endgames-ink:#ffffff;--a-endgames-edge:#186054;
-  --a-lessons:#a8457a;--a-lessons-ink:#ffffff;--a-lessons-edge:#863761;
-  --a-play:#2f7a3a;--a-play-ink:#ffffff;--a-play-edge:#25602d;
-  --a-openings:#14698c;--a-openings-ink:#ffffff;--a-openings-edge:#0f526e;
-  --sq-light:#85d5e2;--sq-dark:#3fa0bd;--sq-last:#ffe08a99;
-  --sk-hero:#062a40;--sk-hero-hi:#0b4663;--sk-hero-ink:#f2fbfd;--sk-hero-soft:#a9d3e0;--sk-hero-acc:#7ff7e8;
-  --sk-font:"Varela Round",var(--f-head);
+  --bg:light-dark(#e6f6fa,#041119);--surface:light-dark(#f7fcfd,#0c1a23);--tonal:light-dark(#d6eff5,#16252e);--tonal-2:light-dark(#c0e5ee,#213039);
+  --line:light-dark(#cfeaf1,#182730);--line-2:light-dark(#a6d6e3,#2d3d46);--band:light-dark(#d3ecf6,#010a11);--scrim:light-dark(#03132080,#000000cc);
+  --ink:light-dark(#06141c,#e9f0f4);--soft:light-dark(#2f5566,#b1bcc3);--faint:light-dark(#5f8494,#808f97);--brand:light-dark(#14698c,#1a6d90);
+  --brand-ink:#ffffff;--acc:#7ff7e8;--acc-ink:light-dark(#032b26,#020a10);--acc-hi:#b9ecf2;--acc-text:light-dark(#11708a,#378ca6);--glow:#3e9fbd59;
+  --shadow:light-dark(#03132033,#000000b3);--knob:light-dark(#ffffff,#e9f0f4);--ok:#1f7a4f;--bad:#c0392b;--warn:light-dark(#8a5a00,#8c5c05);
+  --ok-ink:#ffffff;--bad-ink:#ffffff;--a-tactics:light-dark(#c0392b,#d54d3d);--a-tactics-ink:light-dark(#ffffff,#020a10);
+  --a-tactics-edge:light-dark(#992d22,#b52e21);--a-calc:light-dark(#4a4fa8,#6a73d0);--a-calc-ink:light-dark(#ffffff,#020a10);
+  --a-calc-edge:light-dark(#3a3e86,#5258b2);--a-mine:light-dark(#8a5a10,#a3712f);--a-mine-ink:light-dark(#ffffff,#020a10);
+  --a-mine-edge:light-dark(#6e480c,#87570b);--a-endgames:light-dark(#1f7a6a,#338a79);--a-endgames-ink:light-dark(#ffffff,#020a10);
+  --a-endgames-edge:light-dark(#186054,#0b6f5f);--a-lessons:light-dark(#a8457a,#bf5a8e);--a-lessons-ink:light-dark(#ffffff,#020a10);
+  --a-lessons-edge:light-dark(#863761,#a13f73);--a-play:light-dark(#2f7a3a,#418b4a);--a-play-ink:light-dark(#ffffff,#020a10);
+  --a-play-edge:light-dark(#25602d,#247030);--a-openings:light-dark(#14698c,#3683a7);--a-openings-ink:light-dark(#ffffff,#020a10);
+  --a-openings-edge:light-dark(#0f526e,#13688b);--sq-light:#85d5e2;--sq-dark:#3fa0bd;--sq-last:#ffe08a99;--sk-hero:#062a40;--sk-hero-hi:#0b4663;
+  --sk-hero-ink:#f2fbfd;--sk-hero-soft:#a9d3e0;--sk-hero-acc:#7ff7e8;--sk-font:"Varela Round",var(--f-head);
 }
 
 /* ---- the looks' private colours under a skin: they follow the set (the Look previews keep theirs: these are on <html> only) ---- */

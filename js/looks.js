@@ -31,6 +31,9 @@ export function migratePrefs(saved) {
   if (!['auto', 'light', 'dark'].includes(p.mode)) p.mode = 'auto';
   if (!['look', 'green', 'brown', 'blue', 'grey'].includes(p.board)) p.board = 'look';
   p.lookAsked = !!p.lookAsked; p.setSkin = p.setSkin !== false;
+  // Once (modeMig): the mode was the set's own while its skin was on. A profile that has a skin on and mode 'auto' takes that skin's old mode, so its screen does not flip now that the mode decides for every skin.
+  if (!s.modeMig) { const sk = skinOf(p); if (sk && p.mode === 'auto') p.mode = SKINS[sk].mode; }
+  p.modeMig = true;
   return p;
 }
 export const needsPicker = p => !p.lookAsked;
@@ -41,38 +44,40 @@ export function logLook(meta, from, to, date = new Date().toISOString().slice(0,
 }
 
 // ---- set skins (lane F): each of the 20 extra sets also colours the whole app (css/set-skins.css, html[data-skin=<id>]) and gives the page titles,
-// Today's headline and the big numbers its display font (body text keeps the look's). mode: the set's own mode, which decides data-theme while its skin is on;
-// bg: its --bg (the boot colour); font: a Google Fonts family with a hebrew subset (checked 2026-12-17 with the css2 API); q: its css2 family parameter.
-// The head script of index.html repeats mode, bg and q (tests/skins.test.mjs checks they agree).
+// Today's headline and the big numbers its display font (body text keeps the look's). Every skin has a light and a dark variant of its colours
+// (light-dark() in css/set-skins.css) and PREF.mode decides which shows. mode: the set's preferred mode (the one it was drawn in; migratePrefs gives it to a profile on
+// 'auto' once); bg: its --bg in that mode and alt: its --bg in the other (the boot colours; the head script has both); font: a Google Fonts family with a hebrew subset (checked 2026-12-17 with the css2 API); q: its css2 family parameter.
+// The head script of index.html repeats mode, both backgrounds and q (tests/skins.test.mjs checks they agree).
 export const SKINS = {
-  neon: { name: 'Neon', mode: 'dark', bg: '#0e0c1e', font: 'Rubik Vinyl' },
-  marble: { name: 'Marble', mode: 'light', bg: '#f2f1ed', font: 'Bellefair' },
-  lava: { name: 'Lava', mode: 'dark', bg: '#140e0d', font: 'Rubik Burned' },
-  metal: { name: 'Gold & Silver', mode: 'dark', bg: '#1d0910', font: 'Bona Nova SC', q: 'Bona+Nova+SC:wght@700' },
-  ice: { name: 'Ice', mode: 'light', bg: '#eaf6fb', font: 'Rubik Gemstones' },
-  glass: { name: 'Glass', mode: 'light', bg: '#efe9dd', font: 'Miriam Libre', q: 'Miriam+Libre:wght@700' },
-  candy: { name: 'Candy', mode: 'light', bg: '#fff1f5', font: 'Rubik Bubbles' },
-  pixel: { name: 'Pixel', mode: 'light', bg: '#fdf0dc', font: 'Handjet', q: 'Handjet:ELSH,wght@0..16,700' },
-  gameboy: { name: 'Game Boy', mode: 'light', bg: '#c8d67a', font: 'Handjet', q: 'Handjet:ELSH,wght@0..16,700' },
-  blueprint: { name: 'Blueprint', mode: 'dark', bg: '#163f6e', font: 'Rubik Iso' },
-  chalk: { name: 'Chalkboard', mode: 'dark', bg: '#232c29', font: 'Amatic SC', q: 'Amatic+SC:wght@700' },
-  comic: { name: 'Comic', mode: 'light', bg: '#fff6d5', font: 'Rubik Doodle Shadow' },
-  bauhaus: { name: 'Bauhaus', mode: 'light', bg: '#f3ecd9', font: 'Secular One' },
-  jade: { name: 'Jade & Coral', mode: 'light', bg: '#f7efdc', font: 'David Libre', q: 'David+Libre:wght@700' },
-  steam: { name: 'Steampunk', mode: 'dark', bg: '#1a1c1e', font: 'Suez One' },
-  space: { name: 'Space', mode: 'dark', bg: '#0b0a1e', font: 'Rubik Moonrocks' },
-  ink: { name: 'Ink Wash', mode: 'light', bg: '#f5f0e4', font: 'Gveret Levin' },
-  cyber: { name: 'Cyber', mode: 'dark', bg: '#08150e', font: 'Rubik Glitch' },
-  spooky: { name: 'Halloween', mode: 'dark', bg: '#120c1c', font: 'Rubik Wet Paint' },
-  ocean: { name: 'Ocean', mode: 'light', bg: '#e6f6fa', font: 'Varela Round' },
+  neon: { name: 'Neon', mode: 'dark', bg: { light: '#f1f1ff', dark: '#0e0c1e' }, font: 'Rubik Vinyl' },
+  marble: { name: 'Marble', mode: 'light', bg: { light: '#f2f1ed', dark: '#00150b' }, font: 'Bellefair' },
+  lava: { name: 'Lava', mode: 'dark', bg: { light: '#faf1ef', dark: '#140e0d' }, font: 'Rubik Burned' },
+  metal: { name: 'Gold & Silver', mode: 'dark', bg: { light: '#ffecf3', dark: '#1d0910' }, font: 'Bona Nova SC', q: 'Bona+Nova+SC:wght@700' },
+  ice: { name: 'Ice', mode: 'light', bg: { light: '#eaf6fb', dark: '#04111c' }, font: 'Rubik Gemstones' },
+  glass: { name: 'Glass', mode: 'light', bg: { light: '#efe9dd', dark: '#0a1018' }, font: 'Miriam Libre', q: 'Miriam+Libre:wght@700' },
+  candy: { name: 'Candy', mode: 'light', bg: { light: '#fff1f5', dark: '#1e0610' }, font: 'Rubik Bubbles' },
+  pixel: { name: 'Pixel', mode: 'light', bg: { light: '#fdf0dc', dark: '#150a1a' }, font: 'Handjet', q: 'Handjet:ELSH,wght@0..16,700' },
+  gameboy: { name: 'Game Boy', mode: 'light', bg: { light: '#c8d67a', dark: '#021502' }, font: 'Handjet', q: 'Handjet:ELSH,wght@0..16,700' },
+  blueprint: { name: 'Blueprint', mode: 'dark', bg: { light: '#e6f5ff', dark: '#163f6e' }, font: 'Rubik Iso' },
+  chalk: { name: 'Chalkboard', mode: 'dark', bg: { light: '#ebf7f2', dark: '#232c29' }, font: 'Amatic SC', q: 'Amatic+SC:wght@700' },
+  comic: { name: 'Comic', mode: 'light', bg: { light: '#fff6d5', dark: '#130f06' }, font: 'Rubik Doodle Shadow' },
+  bauhaus: { name: 'Bauhaus', mode: 'light', bg: { light: '#f3ecd9', dark: '#130f06' }, font: 'Secular One' },
+  jade: { name: 'Jade & Coral', mode: 'light', bg: { light: '#f7efdc', dark: '#090e22' }, font: 'David Libre', q: 'David+Libre:wght@700' },
+  steam: { name: 'Steampunk', mode: 'dark', bg: { light: '#f2f3f6', dark: '#1a1c1e' }, font: 'Suez One' },
+  space: { name: 'Space', mode: 'dark', bg: { light: '#f0f1ff', dark: '#0b0a1e' }, font: 'Rubik Moonrocks' },
+  ink: { name: 'Ink Wash', mode: 'light', bg: { light: '#f5f0e4', dark: '#0f0e18' }, font: 'Gveret Levin' },
+  cyber: { name: 'Cyber', mode: 'dark', bg: { light: '#e7f9ee', dark: '#08150e' }, font: 'Rubik Glitch' },
+  spooky: { name: 'Halloween', mode: 'dark', bg: { light: '#f6efff', dark: '#120c1c' }, font: 'Rubik Wet Paint' },
+  ocean: { name: 'Ocean', mode: 'light', bg: { light: '#e6f6fa', dark: '#041119' }, font: 'Varela Round' },
 };
 export const SKIN_IDS = Object.keys(SKINS);
 const skinQ = id => SKINS[id].q || SKINS[id].font.replace(/ /g, '+');
 export const skinFontHref = id => GF + 'family=' + skinQ(id) + '&display=swap';
 // the skin on screen for these prefs: the chosen set when it is one of the 20 and "Match the app to the set" is on, else none
 export const skinOf = p => p && p.setSkin !== false && Object.hasOwn(SKINS, p.set) ? p.set : null;
-// the head script's table K ({id: [mode, bg, q]}); index.html holds a copy (tests/skins.test.mjs)
-export const skinTable = () => Object.fromEntries(SKIN_IDS.map(id => [id, [SKINS[id].mode, SKINS[id].bg, skinQ(id)]]));
+// the head script's table K ({id: [preferred mode, light bg, dark bg, q]}); index.html holds a copy (tests/skins.test.mjs)
+export const skinTable = () => Object.fromEntries(SKIN_IDS.map(id => [id, [SKINS[id].mode, SKINS[id].bg.light, SKINS[id].bg.dark, skinQ(id)]]));
+export const skinBg = (id, mode) => SKINS[id].bg[mode === 'dark' ? 'dark' : 'light'];
 
 // ---- board and piece sets (our own art, img/sets/sets.json)
 // the look's own set: Club Night, Arcade and Study have theirs; Classic's is the old pieces on PREF.board

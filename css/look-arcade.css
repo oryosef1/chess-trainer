@@ -144,7 +144,7 @@ html.rtl[data-look=arcade] .lvchip{padding:4px 4px 15px 14px}
 [data-look=arcade] .ring b{width:auto;height:auto;background:none;color:var(--acc-ink);font-size:calc(19px*var(--desk-scale,1));margin-top:-3px}
 [data-look=arcade] .ring::after{content:"";position:absolute;inset-inline:54px 14px;bottom:6px;height:8px;border-radius:99px;background:linear-gradient(90deg,var(--acc) calc(var(--p) * 1%),var(--tonal-2) 0);box-shadow:inset 0 -2px 0 var(--arcade-tile-edge)}
 html.rtl[data-look=arcade] .ring::after{background:linear-gradient(270deg,var(--acc) calc(var(--p) * 1%),var(--tonal-2) 0)}
-[data-look=arcade] .gear{border:var(--line-w) solid var(--line);border-bottom-width:4px;font-family:var(--f-head);font-weight:600}
+[data-look=arcade] .gear,[data-look=arcade] .modebtn{border:var(--line-w) solid var(--line);border-bottom-width:4px;font-family:var(--f-head);font-weight:600}
 
 /* ---- Today: the Next hero in its area's colour, plan rows as cards ---- */
 [data-look=arcade] .hero.next{background:var(--surface);background-image:none;border-color:var(--arcade-c,var(--line));border-bottom-color:var(--arcade-c-edge,var(--line))}
