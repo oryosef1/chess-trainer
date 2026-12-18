@@ -11,10 +11,11 @@ function path(moves, startFen) {
   return keys;
 }
 
-// The longest named line the moves so far match: { name, eco, ply } (ply = how many moves the name's position is after), or null.
-// bookPly = the last position of the line that is on any line of the book (openings.h), -1 when none is. openings = data/openings.json.
+// The longest named line the moves so far match: { name, eco, ply, bookPly } (ply = how many moves the name's position is after; no name: '', '', -1).
+// bookPly = the last position of the line that is on any line of the book (openings.h), -1 when none is. openings = data/openings.json, null while
+// it loads (a screen can draw before it arrives): no name and no book then, never null.
 export function nameOf(moves, openings, startFen) {
-  if (!openings) return null;
+  if (!openings) return { name: '', eco: '', ply: -1, bookPly: -1 };
   const hs = openings.h ? (openings._hs ||= new Set(openings.h.split(' '))) : null;
   let name = null, bookPly = -1;
   path(moves, startFen).forEach((k, i) => {
