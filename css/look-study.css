@@ -275,14 +275,12 @@ html[data-look=study] .roast .rfix{background:var(--acc);color:var(--acc-ink);bo
   html[data-look=study] .list.plan > .item.now:hover{background-color:var(--acc-hi)}
   html[data-look=study] body.session:has(main > .boardwrap) #act,html[data-look=study] body.session:has(main > .boardwrap) #actions,html[data-look=study] body.session:has(main > .boardwrap) .actions{border-radius:var(--r) var(--r) 0 0;border:var(--line-w) solid var(--line);border-bottom:0}
 }
-/* ---- a 3440x1440 screen: the board is 1360px tall, so the controls beside it grow with the text (base.css does the text) */
+/* ---- a 3440x1440 screen: the controls beside the board are taller (their text grows with --desk-scale, base.css desktop mode) */
 @media (min-width:2200px) and (min-height:1000px){
-  html[data-look=study] body.session .actions button,html[data-look=study] body.session :is(#act,#actions) > *{min-height:48px;font-size:calc(17px*var(--desk-scale,1))}
-  html[data-look=study] body.session main:has(> .boardwrap) :where(button:not([class]),button.alt,button.ghost,button.acc,button.chip){min-height:44px;font-size:calc(16px*var(--desk-scale,1))}
-  html[data-look=study] body.session main:has(> .boardwrap) .rvmore button{min-height:40px;font-size:calc(15px*var(--desk-scale,1))}
-  html[data-look=study] body.session main:has(> .boardwrap) .moves button{min-height:34px;font-size:calc(16px*var(--desk-scale,1))}
-  html[data-look=study] body.session .topbar .tt b{font-size:calc(17px*var(--desk-scale,1))}
-  html[data-look=study] body.session .topbar .cnt,html[data-look=study] body.session #moveinfo{font-size:calc(15px*var(--desk-scale,1))}
+  html[data-look=study] body.session .actions button,html[data-look=study] body.session :is(#act,#actions) > *{min-height:48px}
+  html[data-look=study] body.session main:has(> .boardwrap) :where(button:not([class]),button.alt,button.ghost,button.acc,button.chip){min-height:44px}
+  html[data-look=study] body.session main:has(> .boardwrap) .rvmore button{min-height:40px}
+  html[data-look=study] body.session main:has(> .boardwrap) .moves button{min-height:34px}
 }
 
 /* ---- board marks: Study's own (its set's board wherever it is shown, and the look's default; docs/specs/2026-12-17-looks.md, "Board marks") ---- */

@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { DESK_QUERY, deskScale, ME_PAGES, ME_SUBS, LISTS, splitOf, pickGame, defaultDetail } from '../js/desk.js';
-import { scaleCss, cssFiles } from '../tools/desk_scale.mjs';
+import { scaleCss, cssFiles, jsFiles, JS_PX } from '../tools/desk_scale.mjs';
 
 test('splitOf: Games and its summaries, Me and its sub-pages; everything else is not split', () => {
   assert.deepEqual(splitOf('games'), { list: 'games', detail: null });
@@ -48,10 +48,19 @@ test('deskScale: 1, 1.1 from 1000 px high, 1.25 from 1300; the query and the CSS
 test('scaleCss: px font sizes take --desk-scale, nothing else changes', () => {
   assert.equal(scaleCss('.a{font-size:14px}.b{color:red;font-size: 13.5px!important}'), '.a{font-size:calc(14px*var(--desk-scale,1))}.b{color:red;font-size:calc(13.5px*var(--desk-scale,1))!important}');
   assert.equal(scaleCss('body{font:16px/1.5 var(--f-body)}.c{font:600 15px/1.35 x}'), 'body{font:calc(16px*var(--desk-scale,1))/1.5 var(--f-body)}.c{font:600 calc(15px*var(--desk-scale,1))/1.35 x}');
+  assert.equal(scaleCss('.h{font:12px;color:red}.i{font:12px}'), '.h{font:calc(12px*var(--desk-scale,1));color:red}.i{font:calc(12px*var(--desk-scale,1))}', 'a size alone in font:');
   for (const same of ['.d{font:inherit}', '.e{--sk-font:"Rubik Vinyl",var(--f-head)}', '.f{font-size:clamp(56px,16vw,92px)}', '.g{font-size:1.2em;width:14px}']) assert.equal(scaleCss(same), same);
   const once = scaleCss('.a{font-size:14px}'); assert.equal(scaleCss(once), once);
 });
 
 test('every stylesheet scales its font sizes (run node tools/desk_scale.mjs after adding CSS)', () => {
   for (const f of cssFiles()) { const css = readFileSync(f, 'utf8'); assert.equal(scaleCss(css), css, f.split('/').pop() + ': a px font size without --desk-scale'); }
+});
+
+test('no literal px font size written by js/*.js (style attributes, .style.fontSize): each takes --desk-scale', () => {
+  for (const ok of ['font-size:calc(14px*var(--desk-scale,1))', 'font-size:${Math.round(w * 0.48)}px', "fontSize = 'calc(28px*var(--desk-scale,1))'"]) assert.ok(!JS_PX.test(ok), ok);
+  for (const bad of ['style="width:100%;font-size:16px"', "el.style.fontSize = '28px'", 'fontSize: "12px"']) assert.ok(JS_PX.test(bad), bad);
+  const found = [];
+  for (const f of jsFiles()) readFileSync(f, 'utf8').split('\n').forEach((l, i) => { if (JS_PX.test(l)) found.push(`${f.split('/').pop()}:${i + 1}`); });
+  assert.deepEqual(found, []);
 });

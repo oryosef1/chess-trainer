@@ -235,11 +235,7 @@ body.bsz-a .board{width:min(100%,560px,calc(100svh - var(--top-h) - var(--bar-h)
   body.session main:has(> .boardwrap) .board,body.bsz-m main:has(> .boardwrap) .board,body.bsz-s main:has(> .boardwrap) .board{width:min(100%,calc(100vh - var(--top-h) - var(--bar-h) - 28px))}
   body.session main:has(> .boardwrap) .topbar .bsz{display:none}
 }
-/* a very wide screen (3440x1440): the board is 1360px tall, so the text beside it is larger too */
-@media (min-width:2200px) and (min-height:1000px){
-  body.session main:has(> .boardwrap) .panel p,body.session main:has(> .boardwrap) .panel li,body.session main:has(> .boardwrap) .helpbox p,body.session main:has(> .boardwrap) .msg,body.session main:has(> .boardwrap) .note{font-size:calc(20px*var(--desk-scale,1))}
-  body.session main:has(> .boardwrap) .prompt{font-size:calc(25px*var(--desk-scale,1))}
-  body.session main:has(> .boardwrap){padding-top:0;padding-bottom:0}
+/* (a very wide screen: desktop mode at the end of this file scales the text with --desk-scale) */
 }
 /* Hebrew: text right to left; the board, moves and evaluation stay left to right */
 html.rtl main,html.rtl .tabs{direction:rtl}
@@ -444,9 +440,10 @@ body.setup .tabs{display:none}
   .item{min-height:56px}
   a.item:hover,button.item:hover,.group:hover,.tcard:hover{filter:brightness(1.12)}
   /* Today: the plan beside the Next card, the week (.today-side) under the plan; desktop mode gives each its column */
-  .todaygrid{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);grid-template-rows:auto 1fr;gap:0 24px;align-items:start}
-  .todaygrid > *{margin:0}
-  .todaygrid > :first-child{grid-row:1/span 2}.todaygrid > :nth-child(n+2){grid-column:2} /* by place, not name: Next, the plan, the week (.today-next, -plan, -side) */
+  .todaygrid{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);grid-template-rows:repeat(8,auto) 1fr;gap:0 24px;align-items:start}
+  .todaygrid > *{margin:0;grid-column:2}
+  /* by role, not by place or count: the container of the Next card on the left (all rows), every other container stacked on the right */
+  .todaygrid > :is(.today-next,:has(> .hero.next)){grid-column:1;grid-row:1/-1}
   /* games: two columns of days */
   .daycols{columns:2;column-gap:20px}.daycols > .card{break-inside:avoid}
 }
@@ -704,10 +701,12 @@ input[type=date].field{max-width:100%;min-width:0}
   /* the pages beside the sidebar: their content scales; Today in three columns (Next, the plan, the week) */
   body:not(.session):not(.setup) main#view > *{max-width:calc(1080px * var(--desk-scale,1))}
   body:not(.session):not(.setup) main#view:has(> .todaygrid) > *{max-width:calc(1560px * var(--desk-scale,1))}
-  main#view > .todaygrid:has(> :nth-child(3)){grid-template-columns:minmax(0,1fr) minmax(0,1.25fr) minmax(0,1fr);grid-template-rows:auto;column-gap:32px}
-  main#view > .todaygrid:has(> :nth-child(3)) > *{grid-row:1}
-  main#view > .todaygrid:has(> :nth-child(3)) > :nth-child(2){grid-column:2}
-  main#view > .todaygrid:has(> :nth-child(3)) > :nth-child(3){grid-column:3}
+  /* by role: the Next card's container left, the plan's (its blocks, any number of .pblock) in the middle, every other container (the side
+     cards) stacked on the right; with no side card the right column takes no room */
+  main#view > .todaygrid{grid-template-columns:minmax(0,1fr) minmax(0,1.25fr) fit-content(30%);column-gap:32px}
+  main#view > .todaygrid > *{grid-column:3}
+  main#view > .todaygrid > :is(.today-next,:has(> .hero.next)){grid-column:1;grid-row:1/-1}
+  main#view > .todaygrid > :is(.today-plan,:has(.plancard,.pblock)){grid-column:2;grid-row:1/-1}
   /* Games and Me: the list page in an aside (js/app.js deskSplit), its detail beside it */
   body.dsk-split main#view{display:grid;grid-template-columns:minmax(0,calc(500px * var(--desk-scale,1))) minmax(0,72ch);grid-template-rows:repeat(30,auto) 1fr;
     column-gap:48px;row-gap:0;justify-content:center;align-items:start;padding-top:0}

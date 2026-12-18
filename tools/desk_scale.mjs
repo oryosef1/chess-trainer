@@ -12,9 +12,14 @@ const S = n => `calc(${n}px*var(--desk-scale,1))`;
 export function scaleCss(css) {
   return css
     .replace(/(^|[{;\s])font-size:\s*(\d*\.?\d+)px(?=\s*[;}!])/g, (m, pre, n) => `${pre}font-size:${S(n)}`)
-    .replace(/(^|[{;\s])font:\s*([^;{}]*?)(\d*\.?\d+)px(?=[\s/])/g, (m, pre, before, n) => `${pre}font:${before}${S(n)}`);
+    .replace(/(^|[{;\s])font:\s*([^;{}]*?)(\d*\.?\d+)px(?=[\s/;}!])/g, (m, pre, before, n) => `${pre}font:${before}${S(n)}`);
 }
 
+// JS that writes a font size into the page (a style attribute or .style.fontSize): a literal px size there skips the scale too.
+// -> the lines of js/*.js (not the dictionaries) with one: style="…font-size:14px…", .style.fontSize = '28px', fontSize: '12px'
+export const JS_PX = /font-size:\s*\d*\.?\d+px|fontSize\s*[=:]\s*['"`]\d*\.?\d+px/;
+export const JS_DIR = fileURLToPath(new URL('../js/', import.meta.url));
+export const jsFiles = () => readdirSync(JS_DIR).filter(f => f.endsWith('.js') && !f.startsWith('i18n')).map(f => join(JS_DIR, f));
 export const CSS_DIR = fileURLToPath(new URL('../css/', import.meta.url));
 export const cssFiles = () => readdirSync(CSS_DIR).filter(f => f.endsWith('.css')).map(f => join(CSS_DIR, f));
 

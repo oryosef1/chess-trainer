@@ -959,7 +959,7 @@ function route(nav) {
 // same address (a drill started from Today keeps #today), as route() would wipe it
 function routeIdle() {
   if (!routed || inSession || S.guard) return; // (not before the start draws the first screen: it has the data then)
-  if (SPLIT && SPLIT.hash === curHash()) return deskRefreshList(); // a computer's list beside its detail: the list alone, in place
+  if (SPLIT && SPLIT.hash === curHash()) return deskRefreshSoon(); // a computer's list beside its detail: the list alone, in place
   if (view.querySelector('.topbar')) return;
   route();
 }
@@ -977,7 +977,7 @@ function deskSplit(h, views) {
   const sp = DESKQ.matches ? DK.splitOf(h) : null, was = SPLIT;
   SPLIT = null;
   if (!sp) { deskAttach(); return false; }
-  const rid = sp.list === 'games' && !sp.detail ? DK.pickGame(S.games, { lost: g => S.cls[g.id] && S.cls[g.id].score === 0, reviewed: g => !S.imported.has(g.id) || !!(S.reviews[g.id] && S.reviews[g.id].done) }) : null;
+  const rid = sp.list === 'games' && !sp.detail ? deskPick() : null;
   const det = sp.detail || DK.defaultDetail(sp.list, rid);
   if (!det || !views[det[0]]) { deskAttach(); return false; } // Games with no game yet: the list alone
   const lr = DK.LISTS[sp.list], render = () => views[lr[0]](...lr.slice(1));
@@ -988,7 +988,9 @@ function deskSplit(h, views) {
   const href = '#' + det.join('-');
   for (const a of aside.querySelectorAll('a[href]')) if (a.getAttribute('href') === href) { a.setAttribute('aria-current', 'true'); a.classList.add('dsk-cur'); }
   // st: where the list is scrolled (an element taken off the page and put back starts at its top: the detail draws itself again)
-  const S0 = SPLIT = { list: sp.list, hash: h, top: !sp.detail, aside, st: 0, render, stale: false };
+  // auto: the game Games picked by itself, picked again once if the games were still being classified (S.clsStale) at the first paint
+  const S0 = SPLIT = { list: sp.list, hash: h, top: !sp.detail, aside, st: 0, render, stale: false, picked: false,
+    auto: rid ? { rid, provisional: S.clsStale.size > 0 } : null };
   aside.addEventListener('scroll', () => { if (aside.isConnected) S0.st = aside.scrollTop; }, { passive: true });
   // the game Games opens by itself is a preview (no review starts); a game he picked is his review, as on a phone
   views[det[0]](...det.slice(1), ...(det[0] === 'game' && !sp.detail ? [undefined, { preview: true }] : []));
@@ -998,6 +1000,8 @@ function deskSplit(h, views) {
   else if (sp.list === 'games') { const c = aside.querySelector('.dsk-cur'); if (c && c.offsetTop + c.offsetHeight > aside.clientHeight) aside.scrollTop = S0.st = c.offsetTop - aside.clientHeight / 3; }
   return true;
 }
+// the game Games opens by itself: the newest loss not reviewed yet, else the newest game (js/desk.js pickGame)
+const deskPick = () => DK.pickGame(S.games, { lost: g => S.cls[g.id] && S.cls[g.id].score === 0, reviewed: g => !S.imported.has(g.id) || !!(S.reviews[g.id] && S.reviews[g.id].done) });
 // the aside in the page while its split is the screen; the body's classes: session (a training screen: no tabs, the bottom bar), dsk-split, dsk-top
 function deskAttach() {
   const on = !!SPLIT && SPLIT.hash === curHash() && !inSession && !view.querySelector(':scope > .boardwrap');
@@ -1006,22 +1010,37 @@ function deskAttach() {
   document.body.classList.toggle('session', !on && !!view.querySelector('.topbar'));
   if (on && SPLIT.aside.parentNode !== view) {
     view.prepend(SPLIT.aside); SPLIT.aside.scrollTop = SPLIT.st; // (after the classes: it scrolls only in the split's layout)
-    if (SPLIT.stale) { SPLIT.stale = false; setTimeout(deskRefreshList, 0); } // background work finished while a board screen had the page
+    if (SPLIT.stale) { SPLIT.stale = false; deskRefreshSoon(); } // background work finished while a board screen had the page
   }
   if (!on && SPLIT && SPLIT.aside.parentNode === view) SPLIT.aside.remove();
 }
 // Background work (a game analysed, the labels redone) draws the list again beside the detail, which stays as it is (its nodes, its state):
 // the list page is drawn into the page for a moment and moved into the same aside, its scroll and its marked row kept.
+// Many games finish one after another while the analysis runs: one redraw for all that finish within about 400 ms (and in an animation frame).
+let DRL = 0;
+function deskRefreshSoon() { if (!DRL) DRL = setTimeout(() => requestAnimationFrame(() => { DRL = 0; deskRefreshList(); }), 400); }
+// what has the focus in the list, as a selector that finds it again after the redraw (a row by its link, a chip by its filter, else its id)
+function focusKey(root) {
+  const f = document.activeElement; if (!f || f === document.body || !root.contains(f)) return null;
+  const h = f.getAttribute('href'), d = f.dataset || {};
+  return h ? `[href="${CSS.escape(h)}"]` : d.f ? `[data-f="${CSS.escape(d.f)}"]` : f.id ? '#' + CSS.escape(f.id) : null;
+}
 function deskRefreshList() {
-  const sp = SPLIT; if (!sp) return;
+  const sp = SPLIT; if (!sp || sp !== SPLIT) return;
   if (sp.aside.parentNode !== view) { sp.stale = true; return; } // a board screen has the page: when the list comes back
-  const st = sp.aside.scrollTop, y = window.scrollY, cur = sp.aside.querySelector('.dsk-cur');
+  // the game Games picked by itself before the games were classified: picked again, once, unless he has opened or started one himself
+  if (sp.top && sp.auto && sp.auto.provisional && !S.clsStale.size) {
+    sp.auto.provisional = false;
+    if (!sp.picked && deskPick() !== sp.auto.rid) { route(); return; }
+  }
+  const st = sp.aside.scrollTop, y = window.scrollY, cur = sp.aside.querySelector('.dsk-cur'), fk = focusKey(sp.aside);
   const href = cur && cur.getAttribute('href'), keep = [...view.childNodes].filter(n => n !== sp.aside);
   sp.render();
   sp.aside.replaceChildren(...view.childNodes);
   view.replaceChildren(sp.aside, ...keep);
   if (href) for (const a of sp.aside.querySelectorAll('a[href]')) if (a.getAttribute('href') === href) { a.setAttribute('aria-current', 'true'); a.classList.add('dsk-cur'); }
   sp.aside.scrollTop = sp.st = st; if (window.scrollY !== y) window.scrollTo(0, y);
+  const fe = fk && sp.aside.querySelector(fk); if (fe) fe.focus({ preventScroll: true }); // (the focus where it was: Enter stays the row's or the chip's)
 }
 // the window crosses 1600 px (or the height 760): a list page draws again in its own layout
 if (DESKQ.addEventListener) DESKQ.addEventListener('change', () => { if (routed && !inSession && !ANA && DK.splitOf(curHash()) && !view.querySelector(':scope > .boardwrap')) route(); });
@@ -1436,7 +1455,8 @@ function vGames() {
     }).join('')}</div></section>`;
   }).join('')}</div>
   ${S.games.filter(keep).length > 150 ? '<p class="note">Showing your newest 150 games.</p>' : ''}`;
-  for (const b of view.querySelectorAll('#gf [data-f]')) b.onclick = () => { S.gameFilter = b.dataset.f; if (SPLIT) route(); else vGames(); }; // (on a computer the list sits beside a game: both again)
+  // (on a computer the list sits beside a game: both again, the focus back on the chip so Enter stays the chip's, never the summary's primary)
+  for (const b of view.querySelectorAll('#gf [data-f]')) b.onclick = () => { S.gameFilter = b.dataset.f; if (!SPLIT) return vGames(); route(); const c = document.querySelector(`.dsk-list #gf [data-f="${CSS.escape(b.dataset.f)}"]`); if (c) c.focus({ preventScroll: true }); };
 }
 
 /* ---- the review (docs/specs/2026-12-16-game-review.md, lane R): the summary of a game, then the game move by move ---- */
@@ -1481,7 +1501,7 @@ function vGame(rid, plyArg, { preview = false } = {}) {
   let c = S.cls[id];
   const rev = S.reviews[id] || { id, flags: {}, done: false };
   let track = S.imported.has(id) && !preview; // only the games he imported count as reviewed (and give XP)
-  const engage = () => { if (!preview) return; preview = false; track = S.imported.has(id); if (track && !rev.done) paceStart('review', 1); };
+  const engage = () => { if (!preview) return; preview = false; track = S.imported.has(id); if (track && !rev.done) paceStart('review', 1); if (SPLIT && SPLIT.top) SPLIT.picked = true; };
   if (track && !rev.done) paceStart('review', 1);
   if (rvRO) { rvRO.disconnect(); rvRO = null; }
   let seenT = null, dragging = false;
@@ -4796,7 +4816,7 @@ async function visionRun(kind) {
     } else if (kind === 'col') {
       if (round === 1) { $('.boardwrap').hidden = true; }
       const target = rndOf(SQS), dark = (target.charCodeAt(0) - 97 + +target[1]) % 2 === 1;
-      $('#prompt').textContent = `${target}: light or dark?`; $('#prompt').style.fontSize = '28px';
+      $('#prompt').textContent = `${target}: light or dark?`; $('#prompt').style.fontSize = 'calc(28px*var(--desk-scale,1))';
       buttons(['Light', 'Dark'], a => { const ok = (a === 'Dark') === dark; flash(ok, ok ? '✓' : `✕ ${target} is ${dark ? 'dark' : 'light'}`); next(); });
     } else if (kind === 'kn') {
       let a, b, d; do { a = rndOf(SQS); b = rndOf(SQS); d = knightDist(a, b); } while (d < 1 || d > 5);

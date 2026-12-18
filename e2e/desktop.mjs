@@ -88,7 +88,7 @@ export async function desktop({ url, browser }) {
       // every route
       for (const r of ROUTES) { await go(page, r, r === 'today' ? 2200 : 1500); await screen(page, dev, `#${r}`); }
       await go(page, 'today', 2200); if (big) await shot(page, 'desktop-today-3440');
-      const tg = await page.evaluate(() => [':nth-child(1)', ':nth-child(2)', ':nth-child(3)'].map(q => { const e = document.querySelector('.todaygrid > ' + q); return e ? Math.round(e.getBoundingClientRect().left) : null; }));
+      const tg = await page.evaluate(() => ['.today-next', '.today-plan', '.today-side'].map(q => { const e = document.querySelector('.todaygrid > ' + q); return e ? Math.round(e.getBoundingClientRect().left) : null; }));
       check(dev, 'Today: Next, the plan and the week side by side, left to right', tg.every(x => x != null) && tg[0] < tg[1] && tg[1] < tg[2], tg.join(','));
       if (backup) {
         // a tree line (learning its first piece), a drill, sparring, the analysis board, Blindfold
@@ -123,6 +123,23 @@ export async function desktop({ url, browser }) {
           await page.click('#rv-start'); await sleep(page, 1500); await page.click('#rv-sum'); await sleep(page, 1500);
           const p1 = await rv();
           check(dev, 'Games: Start review makes the preview his review (the summary counts as seen)', p1.rid === p0.rid && p1.sum, JSON.stringify(p1));
+          // a filter chip clicked, then Enter: the chip's own (the list again), never the summary's "Fix my mistakes"
+          await page.click('.dsk-list #gf [data-f="loss"]'); await sleep(page, 1500);
+          const c0 = await page.evaluate(() => ({ f: document.activeElement?.dataset?.f || '', in: !!document.activeElement?.closest('.dsk-list') }));
+          await page.keyboard.press('Enter'); await sleep(page, 1500);
+          const c1 = await page.evaluate(() => ({ hash: location.hash, board: !!document.querySelector('main#view > .boardwrap'), f: document.activeElement?.dataset?.f || '' }));
+          check(dev, 'keys: Enter after a click on a filter chip is the chip\'s, not "Fix my mistakes"', c0.f === 'loss' && c0.in && c1.hash === '#games' && !c1.board, JSON.stringify({ c0, c1 }));
+          await page.click('.dsk-list #gf [data-f="all"]'); await sleep(page, 1500);
+          // the games still being classified at the first paint: the game Games opens is picked again once they are (not after he picked one)
+          const rp = await page.evaluate(async () => {
+            const S = window.__ct.S, sleep = ms => new Promise(r => setTimeout(r, ms));
+            S.clsStale.add('desk-e2e'); location.hash = 'today'; await sleep(800); location.hash = 'games'; await sleep(2500);
+            const first = document.querySelector('.dsk-list a.dsk-cur')?.getAttribute('href'), g = first && S.byRid[first.replace('#game-', '')];
+            if (!g) return { first };
+            S.reviews[g.id] = { id: g.id, flags: {}, done: true }; S.clsStale.delete('desk-e2e'); window.__ct.routeIdle(); await sleep(3000);
+            return { first, now: document.querySelector('.dsk-list a.dsk-cur')?.getAttribute('href'), hash: location.hash, sum: !!document.querySelector('main#view > #rv-summary') };
+          });
+          check(dev, 'Games: picked before the games were classified, it picks again once they are (the newest loss not reviewed)', !!rp.now && rp.now !== rp.first && rp.hash === '#games' && rp.sum, JSON.stringify(rp));
         }
         await page.evaluate(() => { const a = document.querySelector('.dsk-list'); a.scrollTop = 600; });
         const href = await page.evaluate(() => { const rows = [...document.querySelectorAll('.dsk-list a.item[href^="#game-"]')].filter(a => !a.classList.contains('dsk-cur')); const a = rows.find(r => r.getBoundingClientRect().top > 200 && r.getBoundingClientRect().bottom < innerHeight - 50) || rows[3]; return a.getAttribute('href'); });
@@ -135,11 +152,15 @@ export async function desktop({ url, browser }) {
           const S = window.__ct.S, row = [...document.querySelectorAll('.dsk-list a.item[href^="#game-"]')].find(a => !a.classList.contains('dsk-cur') && /Review/.test(a.textContent));
           if (!row) return null; const g = S.byRid[row.getAttribute('href').replace('#game-', '')];
           S.reviews[g.id] = { id: g.id, flags: {}, done: true }; document.querySelector('#rv-summary').dataset.keep = '1';
-          window.__ct.routeIdle(); return row.getAttribute('href');
+          row.focus(); // (a row with the focus keeps it)
+          const a = document.querySelector('.dsk-list'); window.__redraws = 0; new MutationObserver(() => window.__redraws++).observe(a, { childList: true });
+          for (let i = 0; i < 5; i++) window.__ct.routeIdle(); // five games finished at once: one redraw
+          return row.getAttribute('href');
         });
-        await sleep(page, 600);
-        const g3 = await page.evaluate(h => { const row = document.querySelector(`.dsk-list a[href="${h}"]`); return { row: row ? row.textContent.replace(/\s+/g, ' ').trim().slice(0, 80) : '', st: document.querySelector('.dsk-list')?.scrollTop, cur: document.querySelector('.dsk-list a.dsk-cur')?.getAttribute('href'), keep: document.querySelector('main#view > #rv-summary')?.dataset.keep || '', hash: location.hash }; }, chg);
+        await sleep(page, 1500);
+        const g3 = await page.evaluate(h => { const row = document.querySelector(`.dsk-list a[href="${h}"]`); return { row: row ? row.textContent.replace(/\s+/g, ' ').trim().slice(0, 80) : '', st: document.querySelector('.dsk-list')?.scrollTop, cur: document.querySelector('.dsk-list a.dsk-cur')?.getAttribute('href'), keep: document.querySelector('main#view > #rv-summary')?.dataset.keep || '', hash: location.hash, focus: document.activeElement?.getAttribute('href') || '', redraws: window.__redraws }; }, chg);
         check(dev, 'Games: background work redraws the list beside the summary in place (the row now reviewed; scroll, marked row and the summary kept)', !!chg && /reviewed/.test(g3.row) && Math.abs(g3.st - g2.st) < 2 && g3.cur === href && g3.keep === '1' && g3.hash === href, JSON.stringify({ chg, ...g3, st2: g2.st }));
+        check(dev, 'Games: five finished games redraw the list once, the focused row keeps the focus', g3.redraws === 1 && g3.focus === chg, JSON.stringify({ redraws: g3.redraws, focus: g3.focus, chg }));
         // the step-through is a board screen with no list; Back to the summary brings the list back
         await page.click(await page.$('#rv-mine') ? '#rv-mine' : '#rv-start'); await sleep(page, 2000);
         const L3 = await screen(page, dev, 'the review step', { needBoard: true });
@@ -237,7 +258,7 @@ export async function desktop({ url, browser }) {
       if (backup) await loadBackup(page, backup);
       for (const r of ROUTES) { await go(page, r, r === 'today' ? 2200 : 1500); await screen(page, dev, `#${r}`); }
       await go(page, 'today', 2200); await shot(page, 'desktop-today-3440-he');
-      const t = await page.evaluate(() => ({ tabs: Math.round(document.querySelector('.tabs').getBoundingClientRect().left), cols: [':nth-child(1)', ':nth-child(2)', ':nth-child(3)'].map(q => Math.round(document.querySelector('.todaygrid > ' + q)?.getBoundingClientRect().left ?? -1)) }));
+      const t = await page.evaluate(() => ({ tabs: Math.round(document.querySelector('.tabs').getBoundingClientRect().left), cols: ['.today-next', '.today-plan', '.today-side'].map(q => Math.round(document.querySelector('.todaygrid > ' + q)?.getBoundingClientRect().left ?? -1)) }));
       check(dev, 'Hebrew: the sidebar on the right, Today\'s columns from the right (Next first)', t.tabs > 3000 && t.cols[0] > t.cols[1] && t.cols[1] > t.cols[2], JSON.stringify(t));
       if (backup) {
         await go(page, 'dragon', 1500); await page.click('main a.item[data-p]'); await sleep(page, 1800);

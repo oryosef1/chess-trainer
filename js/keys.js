@@ -24,6 +24,12 @@ export function pickPrimary(cands) {
   return cands.length === 1 ? 0 : -1;
 }
 
+// Enter with a control focused is that control's own (its native press), however the focus came (a click, a Tab, .focus(), a screen reader):
+// a clicked filter chip keeps Enter, it never presses the screen's primary. The one exception: a ◀ ▶ step button clicked with the mouse keeps the
+// focus but not Enter, so Enter is the screen's primary there (after a Tab it is the button's own). -> true when Enter is the focused control's
+export const STEP = '.nav button, .bnav button, .demo button, #aprev, #anext, #sb, #sf';
+export const focusKeepsEnter = ({ control = false, step = false, viaTab = false } = {}) => !!control && (!step || !!viaTab);
+
 // what is not the primary action: the secondary buttons, list rows, chips and the controls of the board, the move list and the top bar
 const SECONDARY = '.alt, .ghost, .item, .chip, .x, .bsz, .cnt, .rx, .opt, .dp, .dn, .opnseen';
 const NOT_HERE = '.nav, .moves, .chips, .board, .demo, .tabs, .topbar, .linemoves, .pagehead, [role="dialog"]';
@@ -54,16 +60,16 @@ export function installKeys({ root, boardWaits = () => false }) {
   // an open dialog: a page one on screen, or the board's promotion picker (an SVG group, always there, with content only while open)
   const dialog = () => [...document.querySelectorAll('[role="dialog"]')].some(d => d instanceof SVGElement ? d.childElementCount > 0 : shown(d));
   const target = k => k === 'back' ? backButton() : document.getElementById('leavebar') ? null : k === 'hint' ? hintButton(root) : k === 'analyze' ? analyzeButton() : k === 'flip' ? flipButton() : boardWaits() ? null : primaryButton(root);
-  // focus that came with Tab (not a click: a clicked ◀ ▶ keeps the focus, and Chrome shows it as :focus-visible after the next key)
+  // focus that came with Tab (a click on a ◀ ▶ step button leaves the focus there: see focusKeepsEnter)
   let viaTab = false;
   document.addEventListener('keydown', e => { if (e.key === 'Tab') viaTab = true; }, true);
   document.addEventListener('pointerdown', () => { viaTab = false; }, true);
   document.addEventListener('keydown', e => {
     const k = keyOf(e, { typing: typingIn(e.target) });
     if (!k || e.defaultPrevented || dialog()) return;
-    // focus moved there with the keyboard (Tab): Enter is that button's own
+    // a focused control: Enter is its own (focusKeepsEnter)
     const f = e.target && e.target.closest && e.target.closest('button, a[href], summary, [role="button"]');
-    if (k === 'enter' && f && viaTab && f.matches(':focus-visible')) return;
+    if (k === 'enter' && focusKeepsEnter({ control: !!f, step: !!f && f.matches(STEP), viaTab })) return;
     const b = target(k);
     if (!b || b.style.pointerEvents === 'none') return; // a Next that just appeared waits a moment (the double-tap guard), for a key too
     e.preventDefault();
