@@ -141,7 +141,9 @@ export async function fixa({ url, browser }) {
         // #rv-bl sits in the summary's "More" fold (fix-ux), whose closed line also names the count: open it as he would, then read both
         const fold = await page.waitForSelector('#rv-fold > summary', { timeout: 30000 }).catch(() => null);
         const sum = fold ? (await fold.textContent()).replace(/\s+/g, ' ').trim() : null;
-        if (fold && !(await page.$('#rv-fold[open]'))) await fold.click();
+        // the summary may redraw when a background search lands (it keeps the fold's open state): click through a locator, which
+        // re-finds the element, instead of a handle that a redraw detaches
+        if (fold && !(await page.$('#rv-fold[open]'))) await page.locator('#rv-fold > summary').click({ timeout: 30000 }).catch(() => {});
         const el = fold ? await page.waitForSelector('#rv-bl', { timeout: 30000 }).catch(() => null) : null;
         agree.push({ opp: o.opp, n: o.n, t: el ? (await el.textContent()).trim() : null, sum });
       }
