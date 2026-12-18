@@ -140,7 +140,7 @@ test('D3 (8): at most 2 new lessons a day; the placement test picks 5 untouched 
   assert.deepEqual(placedLessons([{ lesson: 'fork', ok: true }, { lesson: 'pin', ok: true }, { lesson: 'fork', ok: true }, { lesson: 'pin', ok: false }]), ['fork'], 'placed only after 2 first-try solves of its theme');
   assert.deepEqual(placedLessons([{ lesson: 'fork', ok: true }]), [], 'one lucky solve places nothing');
   assert.equal(lessonKind({ theme: 'fork' }), 'lessonpz'); assert.equal(lessonKind({ kind: 'threat' }), 'lesson');
-  assert.equal(START_PACE.lessonpz, 600); assert.equal(START_PACE.lesson, 1200);
+  assert.equal(START_PACE.lessonpz, 600); assert.equal(START_PACE.lesson, 1500);
   assert.equal(KIND_BLOCK.lessonpz, 'lesson'); assert.equal(KIND_BLOCK.place, 'lesson');
   assert.equal(KIND_BLOCK.trd, 'endgames'); assert.equal(KIND_BLOCK.rookend, 'endgames'); assert.equal(KIND_BLOCK.bctac, 'tactics'); assert.equal(KIND_BLOCK.prepspar, 'openings');
 });

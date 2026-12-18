@@ -5,6 +5,8 @@
 //   pace: { [kind]: seconds per item }   (missing kinds use START_PACE)
 //   done: { [blockId]: seconds done today }
 
+import { withSkill } from './skills.js'; // the one hook of the skill of the week (docs/specs/2026-12-18-skills.md)
+
 export const MIN_BLOCK = 15;
 // the blocks in order: hard thinking while fresh, then his games, the lighter work, play (learning review 2026-12-17, finding 9;
 // docs/specs/2026-12-19-today-plan.md). max = the most minutes a queue can ask for (Openings 45 -> 30, Endgames 20 -> 30);
@@ -18,7 +20,7 @@ export const FLOOR_FROM = 120;
 export const SPARE = [['tactics', 90], ['calc', 60], ['play', 90]];
 // lessonpz: a lesson of puzzles (its idea, then 8 puzzles); lesson: the others. place: a puzzle of the placement test. trd: one "Trade or keep?"
 // question; rookend: one real rook ending played out. prepspar: a session of three spars against the prep's opponent. bctac: a drill A item of the tactic must-do
-export const START_PACE = { card: 20, newmove: 60, puzzle: 75, missed: 60, calc: 240, bc: 45, swap: 60, pun: 60, convlesson: 900, position: 90, reply: 60, lesson: 1200, lessonpz: 600, place: 75, endgame: 900, trd: 45, rookend: 600, review: 600, coach: 2700, spar: 330, prepspar: 900, bforce: 100, thr: 70, bctac: 45 };
+export const START_PACE = { card: 20, newmove: 60, puzzle: 75, missed: 60, calc: 240, bc: 45, swap: 60, pun: 60, convlesson: 900, position: 90, reply: 60, lesson: 1500, lessonpz: 600, place: 75, endgame: 900, trd: 45, rookend: 600, review: 600, coach: 2700, spar: 330, prepspar: 900, bforce: 100, thr: 70, bctac: 45 };
 // the block each kind of session belongs to
 export const KIND_BLOCK = { card: 'openings', newmove: 'openings', calc: 'calc', bc: 'calc', swap: 'calc', pun: 'games', convlesson: 'games', puzzle: 'tactics', missed: 'tactics', position: 'games', reply: 'games', review: 'games', lesson: 'lesson', lessonpz: 'lesson', place: 'lesson', endgame: 'endgames', trd: 'endgames', rookend: 'endgames', coach: 'play', spar: 'openings', prepspar: 'openings', bforce: 'calc', thr: 'calc', bctac: 'tactics' };
 export const HOURS = [0.5, 1, 2, 3, 4, 5, 6];
@@ -54,11 +56,12 @@ const r1 = x => Math.round(x * 10) / 10;
 // Must-dos are funded first, in any block (the 30-minute day: up to 15 minutes in all); one that cannot get 5 minutes has planned 0 and counts as overflow.
 // A block's minutes include what is already done today, so the plan stays still while he works; a block with nothing left to do has exactly the minutes done.
 // maxes: { [blockId]: minutes } in place of a block's max (a dated prep that needs more of Openings)
-export function plan({ hours = 5, queues = {}, pace = {}, mustDos = [], done = {}, maxes = {} }) {
+export function plan({ hours = 5, queues = {}, pace = {}, mustDos = [], done = {}, maxes = {}, skill = null }) {
   const total = Math.round(hours * 60), half = total <= 30;
+  queues = withSkill(queues, half ? null : skill); // the skill of the week (docs/specs/2026-12-18-skills.md): first in its block, not a must-do; never on the 30-minute day
   const info = BLOCKS.map(b0 => {
     const b = maxes[b0.id] > 0 ? { ...b0, max: maxes[b0.id] } : b0;
-    // an entry marked `first` (the review of the last game) is shown before the must-dos; the must-dos open the rest of the block
+    // an entry marked `first` (the review of the last game, the skill of the week) is shown before the must-dos; the must-dos open the rest of the block
     const q = queues[b.id] || [];
     let entries = [...q.filter(e => e.first), ...mustDos.filter(m => m.block === b.id).map(m => ({ ...m, must: true })), ...q.filter(e => !e.first)];
     if (half) entries = entries.filter(e => e.must || (b.id === 'openings' && e.kind === 'card'));   // the 30-minute day: due opening cards and must-dos

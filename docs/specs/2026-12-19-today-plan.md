@@ -48,7 +48,7 @@ from puzzles first in Calculation, the still board in calculation, the two-day m
   - A placement test is the Lesson block's first task while 5 or more Tactics or Mating lessons are untouched. It is 5 puzzles at his
     puzzle rating, one per untouched lesson theme, with the theme hidden. Each puzzle solved first try marks its lesson known
     (`l-<id>`, step 2, due in 7 days, `placed`).
-  - Pace per lesson type: kind `lessonpz` for puzzle lessons (starts at 600 s) and `lesson` for the rest (starts at 1200 s).
+  - Pace per lesson type: kind `lessonpz` for puzzle lessons (starts at 600 s) and `lesson` for the rest (starts at 1500 s, as before).
 - **(10) Rated games:** the hour's break after a loss and the stop after 2 losses stay. "3 a day" goes. The next rated game waits
   until his last game, whatever its result, is reviewed. That review is the first entry of Your games. The Settings and intro
   texts change to match. The rule is a pure function, `ratedGate()` in js/plan.js.

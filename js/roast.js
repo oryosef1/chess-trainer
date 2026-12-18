@@ -3,7 +3,7 @@
 // are in roasttext.js. Every claim a line makes comes from a fact of a card: the situation of a line is chosen by those facts.
 import { Chess } from '../lib/chess.js';
 import { fensOf, winFor, resultScore } from './core.js';
-import { labelGame, labelGameAsync, labelCounts, accuracy, openingName } from './review.js';
+import { labelGame, labelGameAsync, labelCounts, accuracy, openingName, sigOf } from './review.js';
 import { say, stat } from './roasttext.js';
 import { weekOf, weekAt, keyOf, argOfKey, keyOfArg, weekGames, FIX_KEY, dateText, ratingSpan, calWeeks } from './stats.js';
 
@@ -40,7 +40,7 @@ export const resultFact = (g, score) => (lostOnTime(g, score) ? 'f.lostTime' : s
 // for a Brilliant or Great (more entries with q, js/review.js) makes them again.
 // Stored with the game as a code string (labm: one character per ply), so opening the roast labels only the games that have none.
 const LCACHE = new WeakMap();
-const sigOf = g => g.ev.length + ':' + g.ev.reduce((n, e) => n + (e && e.d ? 1 : 0), 0) + ':' + g.ev.reduce((n, e) => n + (e && e.q ? 1 : 0), 0);
+export { sigOf }; // the labels' signature (js/review.js): the skill facts keep it too
 export function labelsOf(g, book = null) {
   const c = LCACHE.get(g); if (c && c.sig === sigOf(g)) return c.L;
   const L = labelGame(g, { book }); LCACHE.set(g, { L, sig: sigOf(g) }); return L;
