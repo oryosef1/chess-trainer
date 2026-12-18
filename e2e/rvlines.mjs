@@ -5,6 +5,7 @@
 //   CT_BACKUP=~/Downloads/chess-trainer-backup-2026-12-15.json CT_E2E=rvlines node e2e/run.mjs   (CT_ONLY=phone-en,3440-he)
 // Shots: e2e/shots/rvlines-{phone,3440}-{en,he}.png
 import { existsSync } from 'node:fs';
+import { Chess } from '../lib/chess.js';
 import { launch, openApp, loadBackup, errors, shot, visibleEnglish, opponentNames, seedLook, noHorizontalScroll } from './helpers.mjs';
 
 const sleep = (page, ms) => page.waitForTimeout(ms);
@@ -22,6 +23,38 @@ const st = page => page.evaluate(() => { const R = window.__ct.review, v = R.rv.
     badge: document.querySelector('#b .rvbadge')?.dataset.label || null, good: document.querySelectorAll('#b g.arrow.ar-good').length,
     list: [...document.querySelectorAll('#mv .rvvar')].map(x => ({ vid: x.dataset.vid, text: x.innerText.replace(/\s+/g, ' ').trim(), cur: x.querySelector('.cur')?.textContent.trim() || '', labels: [...x.querySelectorAll('.lb')].map(i => i.dataset.label) })),
     back: !!document.querySelector('#rv-lback:not([hidden])'), retryBtn: !!document.querySelector('#rv-retry:not([hidden])'), evn: (document.querySelector('.evn')?.textContent || '').replace(/[\u2066-\u2069]/g, '') }; });
+
+
+// a finger (touch events through the browser's own input, so the board sees touchstart/move/end and pointer events) or the mouse, along points, taking `ms` in all
+async function gesture(page, pts, ms, { touch, phone }) {
+  const steps = pts.length - 1, wait = Math.round(ms / steps);
+  if (touch) {
+    const c = await page.context().newCDPSession(page);
+    if (!phone) await c.send('Emulation.setTouchEmulationEnabled', { enabled: true, maxTouchPoints: 1 });
+    await c.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [pts[0]] });
+    for (const q of pts.slice(1)) { await page.waitForTimeout(wait); await c.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [q] }); }
+    await c.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+    if (!phone) await c.send('Emulation.setTouchEmulationEnabled', { enabled: false });
+    await c.detach();
+  } else {
+    await page.mouse.move(pts[0].x, pts[0].y); await page.mouse.down();
+    for (const q of pts.slice(1)) { await page.waitForTimeout(wait); await page.mouse.move(q.x, q.y); }
+    await page.mouse.up();
+  }
+}
+const along = (a, b, n = 6) => Array.from({ length: n + 1 }, (_, i) => ({ x: a.x + (b.x - a.x) * i / n, y: a.y + (b.y - a.y) * i / n }));
+const sqAt = (page, sq) => page.evaluate(q => { const r = document.querySelector(`#b rect[data-square="${q}"]`).getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2, w: r.width }; }, sq);
+// the first position of the game (from ply 6) with a legal move two files or more across and at most half as far up or down (a rook slide, a knight's two-and-one),
+// and an empty square to swipe from
+function flickPly(fens) {
+  for (let P = 6; P < Math.min(fens.length, 60); P++) {
+    const c = new Chess(fens[P]);
+    const m = c.moves({ verbose: true }).find(x => { const dx = Math.abs(x.to.charCodeAt(0) - x.from.charCodeAt(0)), dy = Math.abs(+x.to[1] - +x.from[1]); return dx >= 2 && dy <= dx / 2; });
+    if (!m) continue;
+    for (const r of [4, 5, 3, 6]) for (const f of 'dcefbg') { const q = f + r; if (!c.get(q) && q !== m.to) return { P, from: m.from, to: m.to, empty: q, uci: m.from + m.to + (m.promotion || '') }; }
+  }
+  return null;
+}
 
 async function ctx3440(browser, url, lang) {
   const ctx = await browser.newContext({ viewport: { width: 3440, height: 1440 }, colorScheme: 'dark', serviceWorkers: 'block', baseURL: url });
@@ -53,9 +86,41 @@ export async function rvlines({ url, browser }) {
       const hint0 = await page.evaluate(() => { const h = document.querySelector('#rv-lhint'); return h ? { hidden: h.hidden, text: h.textContent } : null; });
       check(dev, 'a hint says a different move on the board tries a line', !!hint0 && !hint0.hidden, JSON.stringify(hint0));
 
+      // 0. real pointers on the board (not the board's own handler): a swipe from an empty square steps; a quick flick of a finger that starts on a piece steps and
+      // makes no move, no line; a slower drag of that piece makes a move and opens a line; a mouse drag is always a drag
+      let s = null;
+      const fp = flickPly(info.fens);
+      check(dev, 'a position with a flick-sized move is found in the game', !!fp, JSON.stringify(info.fens.length));
+      if (fp) {
+        await clickMid(page, `#mv button[data-i="${fp.P}"]`); await sleep(page, 900); await page.evaluate(() => window.scrollTo(0, 0)); await sleep(page, 300);
+        const E = await sqAt(page, fp.empty), A = await sqAt(page, fp.from), B = await sqAt(page, fp.to);
+        const bw = await page.evaluate(() => { const r = document.querySelector('#b').getBoundingClientRect(); return { l: r.left, r: r.right }; });
+        // an empty-square swipe, toward the side with room: 3 squares across in 150 ms
+        const dir = E.x - bw.l > bw.r - E.x ? -1 : 1, exp = fp.P + (dir < 0 ? 1 : -1);
+        await gesture(page, along(E, { x: E.x + dir * 3 * E.w, y: E.y }, 5), 150, { touch: phone, phone }); await sleep(page, 900); s = await st(page);
+        check(dev, `a swipe from an empty square steps ${dir < 0 ? 'on' : 'back'} (ply ${fp.P} -> ${exp}), no line`, s.cur === exp && !s.line && s.vars === 0 && s.fen === info.fens[exp], JSON.stringify({ cur: s.cur, line: s.line, vars: s.vars }));
+        await clickMid(page, `#mv button[data-i="${fp.P}"]`); await sleep(page, 900); await page.evaluate(() => window.scrollTo(0, 0)); await sleep(page, 300);
+        // a flick that starts on a piece: from its square to the one it could move to, quick, a finger
+        const fdir = Math.sign(B.x - A.x), fexp = fp.P + (fdir < 0 ? 1 : -1);
+        await gesture(page, along(A, B, 4), 100, { touch: true, phone }); await sleep(page, 900); s = await st(page);
+        check(dev, `a quick flick of a finger that starts on a piece steps (ply ${fp.P} -> ${fexp}) and makes no move: no line (${fp.from}-${fp.to})`, s.cur === fexp && !s.line && s.vars === 0 && s.fen === info.fens[fexp], JSON.stringify({ cur: s.cur, line: s.line, vars: s.vars, fen: s.fen.slice(0, 40) }));
+        await clickMid(page, `#mv button[data-i="${fp.P}"]`); await sleep(page, 900); await page.evaluate(() => window.scrollTo(0, 0)); await sleep(page, 300);
+        // the same drag, slowly (700 ms): a move, a line
+        await gesture(page, along(A, B, 7), 700, { touch: true, phone }); await sleep(page, 1200); s = await st(page);
+        check(dev, 'the same drag made slowly is a move: a line opens at the branch point', s.line && s.cur === fp.P && s.vars === 1 && s.k === 1, JSON.stringify({ cur: s.cur, line: s.line, vars: s.vars }));
+        await clickMid(page, '#mv .rvvar .rvx'); await sleep(page, 900); s = await st(page);
+        check(dev, 'delete it: back on the game, no line left', s.vars === 0 && !s.line && s.cur === fp.P, JSON.stringify({ vars: s.vars, cur: s.cur }));
+        if (!phone) { // a mouse drag is a drag, however quick
+          await gesture(page, along(A, B, 4), 100, { touch: false, phone }); await sleep(page, 1200); s = await st(page);
+          check(dev, 'a quick drag with the mouse is still a move: a line opens', s.line && s.cur === fp.P && s.vars === 1, JSON.stringify({ cur: s.cur, line: s.line, vars: s.vars }));
+          await clickMid(page, '#mv .rvvar .rvx'); await sleep(page, 900);
+        }
+        await page.evaluate(() => window.scrollTo(0, 0));
+      }
+
       // 1. step to ply 10, then a move that is not the game's: a line opens under the move it replaces
       await page.click('#mv button[data-i="10"]'); await sleep(page, 900);
-      let s = await st(page);
+      s = await st(page);
       check(dev, 'step to ply 10: the board takes a move for either side (input on, Enter still the screen\'s)', s.cur === 10 && s.input && s.free && s.fen === info.fens[10], JSON.stringify({ cur: s.cur, input: s.input, free: s.free }));
       // a legal move that is not the game's (the engine's second line when it has one: a real alternative), played by a real tap or click
       const alt = await page.evaluate(([fen, gm, second]) => { const c = window.__tb.chess.moves({ verbose: true }).map(m => m.from + m.to + (m.promotion || '')); return second && second.slice(0, 4) !== gm.slice(0, 4) ? second : c.find(u => u.slice(0, 4) !== gm.slice(0, 4)); }, [info.fens[10], info.uci[10], info.second]);
@@ -63,7 +128,7 @@ export async function rvlines({ url, browser }) {
       await tapSq(page, alt.slice(0, 2), phone); await sleep(page, 300); await tapSq(page, alt.slice(2, 4), phone);
       const opened = await waitFor(page, () => window.__ct.review.rv.inLine() && /In your line|בקו שלך/.test(document.querySelector('#rv-coach')?.innerText || '') && document.querySelector('#mv .rvvar'), 20000);
       s = await st(page);
-      check(dev, 'a tap or a click of a move that is not the game\'s opens a line', opened && s.line && s.k === 1 && s.vars === 1 && s.back && s.cur === 10, JSON.stringify(s).slice(0, 300));
+      check(dev, 'tap then tap (a click then a click) on a move that is not the game\'s opens a line', opened && s.line && s.k === 1 && s.vars === 1 && s.back && s.cur === 10, JSON.stringify(s).slice(0, 300));
       check(dev, 'the line is in the move list, in brackets, with its number (10 plies played: "6.move", White to move) and a ×', s.list.length === 1 && /^\(\s*6\.[^\s.]/.test(s.list[0].text) && /\)\s*×$/.test(s.list[0].text), JSON.stringify(s.list));
       const lab = await waitFor(page, () => document.querySelector('#mv .rvvar .lb') && document.querySelector('#rv-coach .rvhead b') && !/…/.test(document.querySelector('#rv-coach .rvhead')?.innerText || '…'), 90000);
       s = await st(page);

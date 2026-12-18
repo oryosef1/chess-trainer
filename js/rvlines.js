@@ -65,15 +65,20 @@ export function blockHtml(v, o) {
 }
 
 /* ----- the lines of one review screen: position, engine, labels ----- */
-// o: { id, g, fens, LB: () => the game's labels, search(fen) -> { b, l } (the engine; the screen's owner token), quick(fen) -> uci, book() -> a book, alive(),
-//      change() (a label or an evaluation came), icon(label, key) }
+// o: { id, g, fens, LB: () => the game's labels, search(fen, owner, front) -> { b, l } (the engine: one owner token per position, `front` for the one he is
+//      on), cancel(owner) (drops that search), quick(fen) -> uci, book() -> a book, alive(), change() (a label or an evaluation came), icon(label, key) }
 export function make(o) {
   const rec = recOf(o.id), g = o.g, N = g.san.length;
   const st = { v: null, k: 0 };
-  const cache = new Map(), done = new Map(); let lastEv = null, book = null;
+  const cache = new Map(), done = new Map(), owners = new Map(); let book = null;
   const search = fen => {
     if (cache.has(fen)) return cache.get(fen);
-    const p = Promise.resolve(o.search(fen)).then(r => { if (!r || !r.l || !r.l.length) { cache.delete(fen); return r || { b: null, l: [] }; } done.set(fen, r); if (o.alive()) o.change(); return r; }, e => { cache.delete(fen); throw e; });
+    const ow = {}; owners.set(fen, ow);
+    const drop = () => { if (cache.get(fen) === p) cache.delete(fen); }; // (not a newer search of the same position)
+    const p = Promise.resolve(o.search(fen, ow, !!(st.v && mv() && mv().fen === fen))).then(r => {
+      if (!r || !r.l || !r.l.length) { drop(); return r || { b: null, l: [] }; }
+      done.set(fen, r); if (o.alive()) o.change(); return r;
+    }, e => { drop(); throw e; });
     cache.set(fen, p); return p;
   };
   const mv = () => (st.v ? st.v.moves[st.k - 1] || null : null);
@@ -86,8 +91,8 @@ export function make(o) {
     if (m.labP) return m.labP;
     return m.labP = (async () => {
       const prev = k >= 2 ? await labelAt(v, k - 1) : null, V = virt(v), i = v.at + k - 1, fen = V.fens[i], fenAfter = V.fens[i + 1];
-      const stored = i === v.at && g.ev[v.at] && g.ev[v.at].l && g.ev[v.at].l.length ? g.ev[v.at] : null;
-      const before = stored || await search(fen), after = m.over ? null : await search(fenAfter);
+      // both positions from the same search budget: the game's stored lines are deeper than a search made now, and a good move would look worse beside them
+      const before = await search(fen), after = m.over ? null : await search(fenAfter);
       if (!o.alive() || !rec.vars.includes(v) || !before || !before.l.length || (after && !after.l.length)) return null;
       const j = i - 1, lbs = o.LB(), mover = fen.split(' ')[1];
       const prevLoss = j < 0 ? null : j < v.at ? (lbs[j] && lbs[j].loss != null ? lbs[j].loss : null) : prev ? prev.loss : null;
@@ -101,9 +106,15 @@ export function make(o) {
       return m.lab;
     })().then(r => { if (!r) delete m.labP; return r; }, () => { delete m.labP; return null; });
   }
+  // Searches for positions he is no longer on are dropped (the engine is free for the one he is on): those not in the line shown, or all when none is
+  function focus() {
+    const keep = new Set(st.v ? [o.fens[st.v.at], ...st.v.moves.map(m => m.fen)] : []);
+    for (const [fen, ow] of owners) if (!keep.has(fen) && !done.has(fen)) { o.cancel(ow); cache.delete(fen); owners.delete(fen); }
+  }
   // the moves of the line in order, the one shown first (its evaluation is the bar's)
   async function judge(v = st.v) {
     if (!v) return;
+    focus();
     const k0 = st.v === v ? st.k : 1;
     if (!v.moves[k0 - 1].over) search(v.moves[k0 - 1].fen).catch(() => {});
     for (let k = 1; k <= v.moves.length; k++) { if (!o.alive() || !rec.vars.includes(v)) return; await labelAt(v, k); }
@@ -139,24 +150,26 @@ export function make(o) {
     if (m.over) lines.push(new Chess(m.fen).isCheckmate() ? RT.mateLine : RT.drawLine);
     return { ...base, pending: false, label, head: RT.head(label, m.san), lines: lines.slice(0, 3), warn, loss: L.loss };
   }
-  // the evaluation of the position shown, in the bar's and the pill's form { w: White's win %, text }; while its search runs, the last one shown
+  // the evaluation of the position shown, in the bar's and the pill's form { w: White's win %, text }; while its search runs: an even bar and "…",
+  // never the number of the position before
   function evShown() {
     const m = mv(); if (!m) return null;
-    if (m.over) { const c = new Chess(m.fen), t = c.turn(); lastEv = c.isCheckmate() ? { w: t === 'w' ? 0 : 100, text: t === 'w' ? '0-1' : '1-0' } : { w: 50, text: '0.0' }; return lastEv; }
-    const r = done.get(m.fen); if (!r || !r.l.length) return lastEv;
+    if (m.over) { const c = new Chess(m.fen), t = c.turn(); return c.isCheckmate() ? { w: t === 'w' ? 0 : 100, text: t === 'w' ? '0-1' : '1-0' } : { w: 50, text: '0.0' }; }
+    const r = done.get(m.fen); if (!r || !r.l.length) return { w: 50, text: '…', pending: true };
     const l = r.l[0], cp = l.v;
-    lastEv = { w: winFor(l, 'w'), text: l.t === 'm' ? `${cp < 0 ? '-' : ''}M${Math.abs(cp)}` : `${cp > 0 ? '+' : ''}${(cp / 100).toFixed(1)}` };
-    return lastEv;
+    return { w: winFor(l, 'w'), text: l.t === 'm' ? `${cp < 0 ? '-' : ''}M${Math.abs(cp)}` : `${cp > 0 ? '+' : ''}${(cp / 100).toFixed(1)}` };
   }
   return {
-    rec, st, cache, done, labelAt, judge, coach,
+    rec, st, cache, done, labelAt, judge, coach, focus,
     inLine: () => !!st.v, v: () => st.v, k: () => st.k, move: mv, at: () => (st.v ? st.v.at : null), count: () => rec.vars.length,
     fen: () => { const m = mv(); return m ? m.fen : null; },
     lastUci: () => { const m = mv(); return m ? m.uci : null; },
     // the game's sans up to the line's start, then the line's up to the move shown (the opening panel's moves)
     sans: () => (st.v ? [...g.san.slice(0, st.v.at), ...st.v.moves.slice(0, st.k).map(m => m.san)] : []),
     ucis: () => (st.v ? [...g.uci.slice(0, st.v.at), ...st.v.moves.slice(0, st.k).map(m => m.uci)] : []),
-    leave: () => { st.v = null; st.k = 0; },
+    leave: () => { st.v = null; st.k = 0; focus(); },
+    // the screen is closed: every search of ours is dropped
+    dispose: () => { for (const ow of owners.values()) o.cancel(ow); owners.clear(); cache.clear(); },
     // a move the board gave at game ply `cur` (or in the line shown) -> the kind, and the position is the new one
     play(cur, uci) {
       // (in a line: the position of the move shown is the position before the next one)
@@ -167,7 +180,7 @@ export function make(o) {
     },
     jump(vid, k) { const v = rec.vars.find(x => x.id === vid); if (!v || k < 1 || k > v.moves.length) return false; st.v = v; st.k = k; return true; },
     setK(k) { if (st.v) st.k = Math.max(1, Math.min(st.v.moves.length, k)); },
-    remove(vid) { const was = st.v && st.v.id === vid; removeVar(rec, vid); if (was) { st.v = null; st.k = 0; } return was; },
+    remove(vid) { const was = st.v && st.v.id === vid; removeVar(rec, vid); if (was) { st.v = null; st.k = 0; } focus(); return was; },
     evShown,
     // the lines under ply `at` of the game as HTML, and the plies that have lines
     html: at => rec.vars.filter(v => v.at === at).map(v => blockHtml(v, { cur: st.v === v ? st.k : 0, fen0: o.fens[v.at], icon: o.icon, del: o.del(), group: o.group() })).join(''),

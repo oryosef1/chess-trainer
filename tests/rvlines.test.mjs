@@ -4,7 +4,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 globalThis.localStorage = { getItem: () => null, setItem: () => {} };
 globalThis.document = { documentElement: { classList: { toggle() {} } }, addEventListener() {} };
-const { place, numbers, moveText, blockHtml, sameMove, legal, removeVar } = await import('../js/rvlines.js');
+const { place, numbers, moveText, blockHtml, sameMove, legal, removeVar, make } = await import('../js/rvlines.js');
 const { mask } = await import('../js/i18n.js');
 const { HE } = await import('../js/i18n-he.js');
 const { HE_RVLINES } = await import('../js/i18n-he-rvlines.js');
@@ -56,4 +56,35 @@ test('the HTML of a line: LTR brackets, moves in bdi, a delete button, the move 
 test('Hebrew for every word of the lines, with the placeholders of its key, used', () => {
   for (const s of allSamples()) { const t = mask(s).t; assert.ok(HE[t], t); }
   for (const [k, v] of Object.entries(HE_RVLINES)) { assert.ok(keepsPlaceholders(k, v), k); assert.match(v, /[֐-׿]/, k); assert.ok(Object.values(T).includes(k), 'unused ' + k); }
+});
+
+// the label of a line's first move: both positions from the same search, never the game's deeper stored lines against a search made now
+const START = new Chess().fen();
+const line = (v, pv) => ({ t: 'c', v, pv });
+function harness({ stored, shallow }) {
+  const calls = [], g = { id: 'g1', san: ['e4'], uci: ['e2e4'], color: 'w', ev: [stored, null] };
+  const after = new Chess(); after.move('d4');
+  const rv = make({ id: 'g' + Math.random(), g, fens: [START, (() => { const c = new Chess(); c.move('e4'); return c.fen(); })()], LB: () => [], alive: () => true, change() {}, icon: () => '', book: () => null,
+    search: async (fen, owner, front) => { calls.push({ fen, front }); return { b: null, l: [line(shallow(fen), [fen === START ? 'd2d4' : 'd7d5', 'g8f6'])] }; }, cancel() {}, quick: async () => 'a2a3', del: () => '', group: () => '' });
+  return { rv, calls };
+}
+test('a quiet good first move of a line is not labelled worse than it is: its "before" is searched like its "after", not read from the deeper stored lines', async () => {
+  // the stored (deep) lines like White at +90; a quick search sees +20 in both positions: the move d4 keeps it
+  const stored = { b: 'e2e4', l: [line(90, ['e2e4', 'e7e5']), line(70, ['d2d4', 'd7d5']), line(60, ['g1f3', 'g8f6'])] };
+  const { rv, calls } = harness({ stored, shallow: () => 20 });
+  assert.equal(rv.play(0, 'd2d4').kind, 'new');
+  await rv.judge();
+  const lab = rv.move().lab;
+  assert.ok(lab, 'labelled'); assert.ok(lab.loss < 1, 'loss ' + lab.loss); assert.ok(['best', 'excellent', 'good'].includes(lab.label), lab.label);
+  assert.ok(calls.some(c => c.fen === START), 'the position before was searched');
+});
+test('a position he is no longer on is not kept pending: leaving the line drops its searches; the evaluation is pending ("…") until the search answers', async () => {
+  const cancelled = [], g = { id: 'g2', san: ['e4'], uci: ['e2e4'], color: 'w', ev: [null, null] };
+  let release; const gate = new Promise(r => { release = r; });
+  const rv = make({ id: 'g' + Math.random(), g, fens: [START, new Chess().fen()], LB: () => [], alive: () => true, change() {}, icon: () => '', book: () => null,
+    search: async () => { await gate; return { b: null, l: [line(20, ['d2d4'])] }; }, cancel: ow => cancelled.push(ow), quick: async () => 'a2a3', del: () => '', group: () => '' });
+  rv.play(0, 'd2d4'); const j = rv.judge();
+  assert.deepEqual(rv.evShown(), { w: 50, text: '…', pending: true });
+  rv.leave(); assert.ok(cancelled.length >= 1, 'pending searches dropped');
+  release(); await j;
 });

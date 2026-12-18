@@ -1631,11 +1631,12 @@ function vGame(rid, plyArg, { preview = false } = {}) {
   }
   const setDeep = t => { deepMsg = t; const n = $('#deepnote'); if (n) { n.hidden = !t; n.textContent = t; } };
   // side lines he plays on this board (js/rvlines.js): kept for the session; the engine's searches are this screen's own (rvOwner), taken down when it closes
-  const rvOwner = {}, quickMem = {};
-  LEAVERS.add(() => engine.cancelOwner(rvOwner));
+  const quickMem = {};
+  let swipeH = null; // the window's pointerup that reads a swipe on the board (renderStep)
   const rv = RVL.make({ id, g, fens, LB: () => LB, alive: () => sid === SID, change: () => vRefresh(), icon: (l, key) => lbIcon(l, 'sm', key), book: bookNow,
-    search: fen => engine.search(fen, { nodes: Math.max(120000, engine.budget('quick')), multipv: 3, owner: rvOwner }),
+    search: (fen, owner, front) => engine.search(fen, { nodes: Math.max(120000, engine.budget('quick')), multipv: 3, owner, front }), cancel: owner => engine.cancelOwner(owner),
     quick: fen => quickMem[fen] || (quickMem[fen] = engine.quickMove(fen, QUICK_DEPTH)), del: () => trNow(LT.del), group: () => trNow(LT.group) });
+  LEAVERS.add(() => { rv.dispose(); if (swipeH) window.removeEventListener('pointerup', swipeH, true); });
 
   /* ----- the graph: White's winning chances, move by move ----- */
   function paintGraph() {
@@ -1914,15 +1915,29 @@ function vGame(rid, plyArg, { preview = false } = {}) {
     $('#rv-retry').onclick = retryHere; $('#rv-line').onclick = showLine; $('#rv-lback').onclick = () => showPos(cur);
     $('#rv-skip').onclick = fixNext; $('#rv-fnext').onclick = fixNext;
     $('#playhere').onclick = playOn; $('#analyze').onclick = () => { S.gamePly = { rid, ply: cur }; S.analysisLast = cur > 0 ? g.uci[cur - 1] : null; openAnalysis(fens[cur], me, 'game-' + rid); };
-    // a swipe on the board steps through the game (only while the board takes no moves)
-    let sx = null, sy = null;
-    // (a touch that starts on a piece he can move is a drag of that piece, never a swipe)
-    bd.addEventListener('pointerdown', e => { const q = e.target.closest && e.target.closest('[data-square]'), pc = q && board && board.inputOn ? board.chess.get(q.getAttribute('data-square')) : null; sx = pc && pc.color === board.chess.turn() ? null : e.clientX; sy = e.clientY; });
-    bd.addEventListener('pointerup', e => {
-      if (sx == null) return; const dx = e.clientX - sx, dy = e.clientY - sy; sx = null;
-      if (mode !== 'step' || retry || board && board.inputOn && !board.free || Math.abs(dx) < 45 || Math.abs(dy) > 35) return;
-      if (lineOn) { const b = $(dx < 0 ? '.demo .dn' : '.demo .dp'); if (b) b.click(); } else if (rv.inLine()) vGo(rv.k() + (dx < 0 ? 1 : -1)); else showPos(cur + (dx < 0 ? 1 : -1));
+    // a swipe on the board steps through the game (never while the board waits for a Retry move). It starts on an empty square, or outside the board's
+    // squares: as it always did (45 px across, little up or down). On a piece he can move it is a drag of that piece, except a quick flick of a finger
+    // (let go within 250 ms, more than 1.5 squares across, mostly sideways): that steps, and the piece is not dropped (board.noDrop). A mouse drag is a drag.
+    let sw = null;
+    bd.addEventListener('pointerdown', e => {
+      const q = e.target.closest && e.target.closest('[data-square]'), pc = q && board && board.inputOn ? board.chess.get(q.getAttribute('data-square')) : null;
+      sw = { x: e.clientX, y: e.clientY, t: e.timeStamp, touch: e.pointerType !== 'mouse', piece: !!(pc && pc.color === board.chess.turn()) };
+      if (board) board.noDrop = false;
     });
+    if (swipeH) window.removeEventListener('pointerup', swipeH, true);
+    swipeH = e => {
+      const s0 = sw; sw = null; if (!s0 || mode !== 'step' || retry) return;
+      const dx = e.clientX - s0.x, dy = e.clientY - s0.y; let on = false;
+      if (!s0.piece) on = !(board && board.inputOn && !board.free) && Math.abs(dx) >= 45 && Math.abs(dy) <= 35;
+      else if (s0.touch && e.timeStamp - s0.t <= 250 && Math.abs(dx) > 1.5 * (bd.getBoundingClientRect().width / 8) && Math.abs(dy) <= Math.abs(dx) / 2) { on = true; if (board) board.noDrop = true; }
+      if (!on) return;
+      // (after the board has seen this release: it must not be taken down under its own touchend)
+      setTimeout(() => {
+        if (mode !== 'step' || retry) return;
+        if (lineOn) { const b = $(dx < 0 ? '.demo .dn' : '.demo .dp'); if (b) b.click(); } else if (rv.inLine()) vGo(rv.k() + (dx < 0 ? 1 : -1)); else showPos(cur + (dx < 0 ? 1 : -1));
+      }, 0);
+    };
+    window.addEventListener('pointerup', swipeH, true);
     const my = ++tok; await board.set(fens[at0], false);
     if (my !== tok || sid !== SID) return;
     if (fix) fixAsk(); else decorate();

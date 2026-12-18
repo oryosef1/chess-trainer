@@ -264,9 +264,9 @@ export async function review({ url, browser }) {
         check(dev, (phone ? 'Next' : 'Enter') + ' opens the second moment as a retry', f2.fen === FENS[pick.fixes[1]] && f2.skip && (en ? /Mistake 2 of 2/.test(f2.coach) : true), JSON.stringify(f2).slice(0, 160));
         await page.click('#rv-skip'); await sleep(page, 1500);
       }
-      const st2 = await page.evaluate(r => { const S = window.__ct.S, v = S.reviews[S.byRid[r].id]; return { fen: window.__tb.fen(), input: window.__tb.inputOn, free: !!window.__tb.free, fix: !!document.querySelector('#rv-coach .rvfixk'), badge: document.querySelector('#b .rvbadge')?.dataset.label || '',
+      const st2 = await page.evaluate(r => { const S = window.__ct.S, v = S.reviews[S.byRid[r].id]; return { fen: window.__tb.fen(), input: window.__tb.inputOn, free: !!window.__tb.free, want: window.__tb.want, fix: !!document.querySelector('#rv-coach .rvfixk'), badge: document.querySelector('#b .rvbadge')?.dataset.label || '',
         skip: !document.querySelector('#rv-skip').hidden, fnext: !document.querySelector('#rv-fnext').hidden, seen: (v && v.seen) || [] }; }, pick.rid);
-      check(dev, 'then the step-through from his first mistake (the badge on the board, no retry buttons)' + (n > 1 ? '; a skipped moment is not seen' : ''), st2.fen === FENS[pick.firstBad + 1] && (!st2.input || st2.free) && !st2.fix && !!st2.badge && !st2.skip && !st2.fnext && (n < 2 || !st2.seen.includes(pick.fixes[1]) || pick.fixes[1] === pick.firstBad),
+      check(dev, 'then the step-through from his first mistake (the badge on the board, no retry buttons, the board takes a move for either side: not a me-only Retry board)' + (n > 1 ? '; a skipped moment is not seen' : ''), st2.fen === FENS[pick.firstBad + 1] && st2.input && st2.free && st2.want === 'any' && !st2.fix && !!st2.badge && !st2.skip && !st2.fnext && (n < 2 || !st2.seen.includes(pick.fixes[1]) || pick.fixes[1] === pick.firstBad),
         JSON.stringify(st2).slice(0, 200));
 
       // the price of 1...d5 (your-book part C)
