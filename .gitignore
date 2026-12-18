@@ -16,3 +16,6 @@ tools/.acc-cache/
 tools/.ends-cache/
 tools/.perf-cache/
 tools/.perf-out/
+firestore-debug.log
+firebase-debug.log
+.firebase/
