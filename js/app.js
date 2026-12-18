@@ -2231,6 +2231,7 @@ function playOut({ startFen, color, lastUci = null, title = 'Play it out', onExi
       hist.push({ fen: after, uci }); movesText(); setBar(reply.l[0]);
       const done = myMoves();
       const st = goal.stage2 ? (w1h < hold.floor ? 'fail' : 'continue') : holdStep({ startWin: hold.startWin, floor: hold.floor, movesDone: done, w: w1h });
+      if (window.__ct) window.__ct.lastHold = { start: hold.startWin, floor: hold.floor, w: w1h, moves: done, st };   // dev only: the e2e checks the decision against these numbers
       if (st === 'fail') { busy = false; finish(false, CT.holdFail(w1h, hold.floor, san)); return; }
       if (st === 'pass') {
         { const h = $('#holdinfo'); if (h) h.textContent = CT.holdMove(done, hold.floor); }   // "Move 10 of 10", not the stale "Move 9 of 10" under the pass message

@@ -9,7 +9,7 @@ import { launch, openApp, loadBackup, errors, noHorizontalScroll, shot, visibleE
 
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const go = async (page, h, wait = 900) => { await page.evaluate(h => { location.hash = h; }, h); await page.waitForTimeout(wait); };
-const openReviewAt = async (page, rid, ply) => { await go(page, `game-${rid}-${ply + 1}`, 1500); await page.waitForSelector('#rv-coach .rvhead', { timeout: 20000 }).catch(() => {}); await sleep(600); const m = await page.$('#rv-more'); if (m) { await m.click(); await sleep(300); } }; // the review of one move: the coach box, with More opened
+const openReviewAt = async (page, rid, ply) => { await go(page, `game-${rid}-${ply + 1}`, 1500); await page.waitForSelector('#rv-coach .rvhead', { timeout: 20000 }).catch(() => {}); await sleep(600); const m = await page.$('#rv-more'); if (m) { await m.evaluate(b => window.scrollBy(0, b.getBoundingClientRect().top - window.innerHeight * 0.7)); await sleep(300); await m.click(); await sleep(300); } }; // the review of one move: the coach box, with More opened (scrolled to just above the bottom bar first, as he would, as in e2e/threats.mjs: with the longer coach texts it sat under the phone's fixed bottom bar, and the board stays on top)
 const text = page => page.evaluate(() => document.querySelector('#view')?.innerText || '');
 async function waitFor(page, fn, ms = 20000, arg) { try { await page.waitForFunction(fn, arg, { timeout: ms }); return true; } catch (e) { return false; } }
 const play = (page, from, to) => page.evaluate(([f, t]) => {
@@ -95,6 +95,13 @@ const allMoves = page => page.evaluate(async () => {
   const { search } = await import('/js/engine.js'), { winFor } = await import('/js/core.js'), tb = window.__tb, fen = tb.chess.fen(), me = tb.chess.turn();
   const r = await search(fen, { nodes: 90000, multipv: 40 }); return r.l.map(l => ({ uci: l.pv[0], win: winFor(l, me) }));
 });
+// his chances after `uci` as the hold judges them: the search the app runs on his turn (120k nodes, MultiPV levelMpv(level()) in js/app.js)
+const appWinAfter = (page, uci) => page.evaluate(async uci => {
+  const { search } = await import('/js/engine.js'), { winFor } = await import('/js/core.js'), { Chess } = await import('/lib/chess.js'), SP = await import('/js/spar.js');
+  const tb = window.__tb, me = tb.chess.turn(), c = new Chess(tb.chess.fen()); c.move({ from: uci.slice(0, 2), to: uci.slice(2, 4), promotion: uci[4] || 'q' });
+  const lv = window.__ct.S.meta.oppLevel || '1800', mpv = lv === 'full' ? 1 : lv === 'club' ? SP.MULTIPV : 5; // LEVELS: 1500, 1800 and 2100 have a window (MultiPV 5)
+  const r = await search(c.fen(), { nodes: 120000, multipv: mpv }); return r.l.length ? winFor(r.l[0], me) : null;
+}, uci);
 export async function holdSection(page, { full, heavy, sfx, tag, check, scroll, he }) {
   const cands = await page.evaluate(() => window.__ct.convertCandidates().map((x, i) => ({ i, cp: x.cp, id: x.id })));
   const near = c => cands.slice().sort((a, b) => Math.abs(a.cp - c) - Math.abs(b.cp - c))[0];
@@ -133,20 +140,40 @@ export async function holdSection(page, { full, heavy, sfx, tag, check, scroll, 
   void w0;
   // a drop of 8 or more that stays above the floor does not end it
   let cont = false;
-  // only a start above 83% has the clamped floor of 75, so only there can a drop of 8 or more stay above it
+  // only a start above 83% has the clamped floor of 75, so only there can a drop of 8 or more stay above it.
+  // The app's own numbers decide (window.__ct.lastHold: its start, its floor and his chances after the move, from the search it runs then).
+  // The wide MultiPV-40 estimate alone was off by up to 7 points on the lite engine (every e2e page runs lite since perf: no service worker,
+  // a first visit), and even the app's own search repeated beforehand reads 2 to 4 points higher than the app's (a warm hash searches deeper).
+  // So: candidates are pre-checked with that search (appWinAfter), up to three are played per position, every decision must follow the floor
+  // alone, and one move must drop 8 or more by the app's numbers and still continue.
+  const tried = [];
   for (const c of cands.filter(x => x.cp >= 440).sort((x, y) => y.cp - x.cp).slice(0, 5)) {
+    if (cont) break;
     await startHold(page, c.i); await ready(page);
-    const ms = await allMoves(page), w = ms[0].win, floor = Math.round(await page.evaluate(async w => { const { holdFloor } = await import('/js/conv.js'); return holdFloor(w); }, w));
-    const m = ms.find(x => x.win <= w - 9 && x.win >= floor + 3);
-    if (!m) continue;
-    await playUci(page, m.uci);
-    cont = await waitFor(page, () => /Move 1 of 10|מסע 1 מתוך/.test(document.querySelector('#holdinfo')?.textContent || ''), 40000);
-    const t = await text(page);
-    check(cont && !/below your floor/.test(t), tag(`a drop of ${Math.round(w - m.win)} points above the floor (${floor}) continues: ${t.slice(0, 120).replace(/\n/g, ' ')}`));
-    if (cont) { await ready(page); await he('hold play'); await scroll('hold play'); if (full) { await page.evaluate(() => window.scrollTo(0, 0)); await shot(page, `hold-play-${sfx}`); } }
-    break;
+    const [start, floor] = ((await page.evaluate(() => document.querySelector('#holdinfo')?.textContent || '')).match(/\d+(?=%)/g) || []).map(Number);
+    if (!(start - 8 >= floor)) continue;
+    const ms = await allMoves(page), tgt = Math.min(floor + 4, start - 6), pool = [];
+    for (const x of ms.filter(y => y.win >= floor - 4 && y.win <= start - 5).sort((a, b) => Math.abs(a.win - tgt) - Math.abs(b.win - tgt)).slice(0, 10)) {
+      const v = await appWinAfter(page, x.uci); if (v !== null && v >= floor + 1 && v <= start - 6) pool.push({ ...x, v });
+    }
+    pool.sort((a, b) => Math.abs(a.v - tgt) - Math.abs(b.v - tgt));
+    for (const [k, m] of pool.slice(0, 3).entries()) {
+      if (k) { await startHold(page, c.i); await ready(page); }
+      await page.evaluate(() => { delete window.__ct.lastHold; });
+      await playUci(page, m.uci);
+      await waitFor(page, () => !!window.__ct.lastHold, 40000);
+      const H = await page.evaluate(() => window.__ct.lastHold || null);
+      tried.push({ cp: c.cp, uci: m.uci, pre: Math.round(m.v), ...(H ? { w: H.w, floor: H.floor, start: Math.round(H.start), st: H.st } : { none: true }) });
+      check(!!H && (H.st === 'fail') === (H.w < H.floor), tag('the hold decides by the floor alone: ' + JSON.stringify(H)));
+      if (!H || H.st !== 'continue' || H.start - H.w < 8) continue;
+      cont = await waitFor(page, () => /Move 1 of 10|מסע 1 מתוך/.test(document.querySelector('#holdinfo')?.textContent || ''), 40000);
+      const t = await text(page);
+      check(cont && !/below your floor/.test(t), tag(`a drop of ${Math.round(H.start - H.w)} points above the floor (${H.floor}: ${H.w}% after ${m.uci}) continues: ${t.slice(0, 120).replace(/\n/g, ' ')}`));
+      if (cont) { await ready(page); await he('hold play'); await scroll('hold play'); if (full) { await page.evaluate(() => window.scrollTo(0, 0)); await shot(page, `hold-play-${sfx}`); } }
+      break;
+    }
   }
-  check(cont, tag('found a position with a move that drops 8 or more and stays above the floor'));
+  check(cont, tag('found a position with a move that drops 8 or more and stays above the floor: ' + JSON.stringify(tried)));
   // a rook-ending convert position starts as hold; the boss keeps its +6-or-mate goal
   const ri = await page.evaluate(async () => (await (await fetch('data/rookend.json')).json()).findIndex(x => x.goal === 'convert'));
   await go(page, `rookend-${ri}`, 1500);
@@ -334,12 +361,15 @@ export async function conv({ url, browser }) {
       await go(page, 'train', 600); await go(page, 'today', 2000);
       const t1 = await text(page);
       if (full) check(/Lesson: Finishing a won game/.test(t1) && !/Punish his mistake: \d+ new/.test(t1), tag('Today shows the lesson row first'));
+      // drill D items already due before the six below: His threats moved the old "Find his reply" items to their owners with their schedules (refMig)
+      const punBefore = await page.evaluate(() => ((window.__ct.lastPlan.blocks.find(b => b.id === 'games') || { entries: [] }).entries.find(e => e.id === 'pun') || { n: 0 }).n);
       await page.evaluate(() => { const S = window.__ct.S, d = window.__ct.localDate(); S.deck['l-finish'] = { id: 'l-finish', kind: 'lesson', lesson: 'finish', due: window.__ct.addDays(d, 3), step: 1, reps: 1, lapses: 0 };
         const P = window.__ct.convPoolNow(); let k = 0; for (const it of P.punish) { if (k >= 6) break; if (!S.deck[it.id]) { S.deck[it.id] = { id: it.id, kind: 'pun', gameId: it.gameId, ply: it.ply, due: d, step: -1, reps: 0, lapses: 0 }; k++; } } window.__ct.daily().punNew = false; });
       await go(page, 'train', 600); await go(page, 'today', 2000);
       const t2 = await text(page), order = await page.evaluate(() => (window.__ct.lastPlan.blocks.find(b => b.id === 'games') || { entries: [] }).entries.filter(e => !e.must).map(e => e.id).join(','));
-      if (full) check(/Punish his mistake: 6 due/.test(t2) && /Punish his mistake: \d+ new/.test(t2) && !/Lesson: Finishing a won game/.test(t2), tag('Today shows the due and new rows: ' + (t2.match(/Punish his mistake[^\n]*/g) || []).join(' | ')));
-      check(order === 'loss,convlesson,pun,punnew,games,pos,reply', tag('the games block order (without the must-dos, which open the block): ' + order));
+      if (full) check(new RegExp(`Punish his mistake: ${punBefore + 6} due`).test(t2) && /Punish his mistake: \d+ new/.test(t2) && !/Lesson: Finishing a won game/.test(t2), tag(`Today shows the due (${punBefore} + 6) and new rows: ` + (t2.match(/Punish his mistake[^\n]*/g) || []).join(' | ')));
+      // no "reply": His threats took "Find his reply" out of the day (its items moved to their owners, js/threat.js refMoves)
+      check(order === 'loss,convlesson,pun,punnew,games,pos', tag('the games block order (without the must-dos, which open the block): ' + order));
       await he('today'); await scroll('today'); if (full) { await page.evaluate(() => { const b = document.querySelector('[data-blk="games"]'); if (b) b.scrollIntoView({ block: 'center' }); }); await sleep(300); await shot(page, `conv-today-${sfx}`); }
       { // the old lessons never come due as their own row, and finishing the new one retires them
         const r = await page.evaluate(() => { const ct = window.__ct, S = ct.S, d = ct.localDate(); for (const id of ['ctrades', 'simplify']) S.deck['l-' + id] = { id: 'l-' + id, kind: 'lesson', lesson: id, due: d, step: 1, reps: 1, lapses: 0 };
@@ -367,7 +397,7 @@ export async function conv({ url, browser }) {
       }
       check(errs.list.length === 0, tag('console errors: ' + [...new Set(errs.list)].slice(0, 4).join(' | ')));
       row.seconds = Math.round((Date.now() - t0) / 1000);
-    } catch (e) { failures.push(tag('crashed: ' + e.message.split('\n').slice(0, 3).join(' / '))); try { await shot(page, `conv-crash-${name}`); } catch (e2) { /* none */ } }
+    } catch (e) { failures.push(tag('crashed: ' + e.message.split('\n').slice(0, 3).join(' / ') + ' at ' + ((e.stack || '').match(/e2e\/\w+\.mjs:\d+/g) || []).join(' < '))); try { await shot(page, `conv-crash-${name}`); } catch (e2) { /* none */ } }
     try { await close(); } catch (e) { /* closed */ }
     rows.push(row);
   }
