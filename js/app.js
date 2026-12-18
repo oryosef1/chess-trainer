@@ -430,7 +430,8 @@ function pruneDeck() {
 // Re-check a game's key moments with a deep search (see recheckPlies in core.js), round after round,
 // because a deeper eval can reveal a new key moment. Marks checked positions with d:1. Returns how many changed.
 // Its searches are background ones (the engine serves screens first). `save(g)` keeps a game being analysed in the background (a pending game).
-async function deepCheck(g, onStep = null, sid = null, { save = null, stale = null } = {}) {
+// resume: its searches go on after a stop instead of starting over (the review's check, which a Retry's search stops; js/engine.js requeue)
+async function deepCheck(g, onStep = null, sid = null, { save = null, stale = null, resume = false } = {}) {
   if (onStep) onStep(0, 0);
   const fens = fensOf(g); let k = 0, total = 0;
   // endgames with 7 pieces or fewer: the tablebase's exact result replaces the engine's guess
@@ -453,7 +454,7 @@ async function deepCheck(g, onStep = null, sid = null, { save = null, stale = nu
       if (stale && stale()) return -1;
       if (onStep) onStep(++k, total);
       const mine = fens[i].split(' ')[1] === g.color;
-      const r = await engine.search(fens[i], { nodes: engine.budget('deep'), multipv: mine ? 3 : 1, bg: true, full: true }); // the same budget for both sides; lines of 6+ plies (js/pv.js)
+      const r = await engine.search(fens[i], { nodes: engine.budget('deep'), multipv: mine ? 3 : 1, bg: true, full: true, resume }); // the same budget for both sides; lines of 6+ plies (js/pv.js)
       if (!r.l.length) return -1; // cancelled
       g.ev[i] = { ...r, d: 1 };
       if (save && k % 3 === 0) save(g);
@@ -1998,7 +1999,7 @@ function vGame(rid, plyArg, { preview = false } = {}) {
     // his move and the best one, from one search at one depth (js/retry.js gradeMove, js/engine.js retryDepth); a failed search: "couldn't check"
     // (?dev: window.__ct.retrySearch stands in for the engine, so the e2e can make a search fail)
     const search = (window.__ct && window.__ct.retrySearch) || ((f, o) => engine.search(f, o));
-    const gr = await gradeMove({ fen: fens[p], uci, me, lines: ev && ev.l ? ev.l : [], end, search, ...engine.retryDepth() });
+    const gr = await gradeMove({ fen: fens[p], uci, me, lines: ev && ev.l ? ev.l : [], end, search, ...engine.retryDepth(), start: t0 });
     if (sid !== SID) return;
     if (!retry || retry.p !== p) return;
     if (gr.right == null) { retry.state = 'unknown'; retry.tried = uci; if (window.__ct) window.__ct.retry = { right: null, ms: Date.now() - t0, uci, error: gr.error || 'no lines' }; renderCoach(); renderBar(); return; }
@@ -2102,7 +2103,7 @@ function vGame(rid, plyArg, { preview = false } = {}) {
   else {
     deepPend = new Set(recheckPlies(g));
     const unhold = () => { if (!deepPend) return; deepPend = null; if (sid === SID && mode === 'step' && !retry && !lineOn) renderCoach(); }; // the check stopped: say what the quick evals say
-    engine.start().then(() => deepCheck(g, (k, n) => setDeep(n ? `Double-checking the key moments deeper (${k} of ${n})…` : 'Checking the endgame with the tablebase…'), sid)).then(n => {
+    engine.start().then(() => deepCheck(g, (k, n) => setDeep(n ? `Double-checking the key moments deeper (${k} of ${n})…` : 'Checking the endgame with the tablebase…'), sid, { resume: true })).then(n => {
       if (n < 0 || sid !== SID) return unhold();
       deepPend = null;
       const before = c.events.map(e => e.ply + e.sev).join();

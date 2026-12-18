@@ -172,12 +172,15 @@ export async function retry({ url, browser }) {
         if (!pick) check(dev, 'a game to double-check during a Retry', false, 'none');
         else {
           await go(page, 'today', 800); await go(page, 'game-' + pick.rid, 2500); await tap(page, '#rv-start', phone); await sleep(page, 800);
-          const busy = await waitFor(page, () => !!window.__ct.review && window.__ct.engineWaiting().running === 'background', 20000);
-          await sleep(page, 1500); // part of a deep search done
-          const r0 = (await page.evaluate(() => window.__ct.engineWaiting().resumed.length));
+          const busy = await waitFor(page, () => !!window.__ct.review && window.__ct.engineWaiting().progress?.resume === true, 20000);
+          const c0 = await page.evaluate(() => window.__ct.engineWaiting().resumes); // (a count that only grows)
           await tap(page, '#rv-retry', phone); await waitFor(page, () => window.__tb.inputOn, 6000);
           let q = await st(page);
-          await playUci(page, await outside(page, await page.evaluate(() => window.__ct.review.fens), await page.evaluate(() => window.__ct.review.g.uci), q.p));
+          const mv = await outside(page, await page.evaluate(() => window.__ct.review.fens), await page.evaluate(() => window.__ct.review.g.uci), q.p);
+          // his move is played when the deep search running has done about half its nodes (40-70 %): its search stops it there
+          const at = await waitFor(page, () => { const p = window.__ct.engineWaiting().progress; return !!p && p.resume && p.est >= 0.45 * p.nodes && p.at < 0.7 * p.nodes; }, 60000);
+          const stopped = await page.evaluate(() => window.__ct.engineWaiting().progress);
+          await playUci(page, mv);
           await waitFor(page, () => ['right', 'wrong', 'unknown'].includes(window.__ct.review.retry()?.state), 15000); await sleep(page, 1200);
           q = await st(page);
           // from here the Retry panel and the board are watched while the deep check finishes
@@ -185,10 +188,26 @@ export async function retry({ url, browser }) {
             o.observe(document.querySelector('#rv-coach'), { subtree: true, childList: true, characterData: true, attributes: true }); W.stop = () => o.disconnect(); });
           const late = await waitFor(page, () => window.__ct.review.lateDeep(), 240000);
           await sleep(page, 600);
-          const res = await page.evaluate(r0 => window.__ct.engineWaiting().resumed.slice(r0 > 10 ? 0 : r0), r0);
           const after = await st(page), W = await page.evaluate(() => { window.__rw.stop(); return { n: window.__rw.n, what: window.__rw.what.slice(0, 6), same: window.__ct.review.labels() === window.__lb0 }; });
-          check(dev, `the deep check, stopped for his move's search, went on where it stopped (${res.length ? `${res[0].done} of ${res[0].nodes} nodes done, ${res[0].left} left` : 'no resumed search'})`,
-            busy && res.length >= 1 && res[0].done > 0 && res[0].left < res[0].nodes, JSON.stringify({ busy, res }));
+          // not restarted, two ways: the stopped search ends at least as deep as the same search run once without a stop (the same engine
+          // file, hash and threads, a fresh hash, beside the app), and all its runs together search at most 1.3x that run's nodes
+          const w1 = await page.evaluate(() => window.__ct.engineWaiting()), rec = w1.resumed.filter(x => stopped && x.fen === stopped.fen).sort((a, b) => b.first - a.first)[0] || null;
+          const once = rec ? await page.evaluate(async ([rec, sp]) => {
+            const w = new Worker(sp.file); let ls = []; w.onmessage = e => { const l = String(e.data); for (const f of [...ls]) f(l); };
+            const until = p => new Promise(r => { const f = l => { if (p(l)) { ls = ls.filter(x => x !== f); r(l); } }; ls.push(f); });
+            w.postMessage('uci'); await until(l => l === 'uciok');
+            if (sp.threads > 1) w.postMessage('setoption name Threads value ' + sp.threads);
+            w.postMessage('setoption name Hash value ' + sp.hash); w.postMessage('ucinewgame'); w.postMessage('isready'); await until(l => l === 'readyok');
+            const infos = []; ls.push(l => { if (l.startsWith('info') && l.includes(' pv ') && l.includes(' score ')) infos.push(l); });
+            const done = until(l => l.startsWith('bestmove'));
+            w.postMessage('setoption name MultiPV value ' + rec.multipv); w.postMessage('position fen ' + rec.fen); w.postMessage('go nodes ' + rec.nodes);
+            await done; w.terminate();
+            const E = await import('./js/engine.js');
+            return { depth: E.infoDepth(infos), nodes: +(/ nodes (\d+) /.exec(infos[infos.length - 1] || '') || [0, 0])[1] };
+          }, [rec, await page.evaluate(async () => (await import('./js/engine.js')).spec())]) : null;
+          check(dev, `the deep check, stopped at ${rec ? Math.round(rec.first / rec.nodes * 100) : '?'} % of its nodes for his move's search, went on where it stopped: depth ${rec?.depth} (once, without a stop: ${once?.depth}), ${rec?.spent} nodes in all (once: ${once?.nodes}; ≤ 1.3x)`,
+            busy && at && w1.resumes > c0 && !!rec && rec.runs >= 2 && rec.first >= 0.3 * rec.nodes && !!once && rec.depth >= once.depth && rec.spent <= 1.3 * once.nodes,
+            JSON.stringify({ busy, at, c0, resumes: w1.resumes, stopped, rec, once }));
           check(dev, `its result came while the Retry was open (${pick.n} key moments) and did not redraw the Retry panel, the board or the labels`,
             late && W.n === 0 && W.same && after.state === q.state && after.p === q.p && after.fen === q.fen && after.coach === q.coach, JSON.stringify({ late, W, q: q.state, after: after.state }).slice(0, 300));
           await tap(page, '#rv-rback', phone); await sleep(page, 1200);

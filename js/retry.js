@@ -16,11 +16,10 @@ export const sameMove = (a, b) => !!a && !!b && a.slice(0, 4) === b.slice(0, 4) 
 // after: the line after his move (its first move is his opponent's best reply), for the board's arrow and the sentence why.
 export function gradeTry({ uci, me, lines = [], pair = null, end = null, floor = 0, tol = TOL }) {
   let tried = null, best = null, after = null, from = null;
-  const s = lines.find(l => l && l.pv && sameMove(l.pv[0], uci));
+  const s = lines.find(l => l && l.pv && sameMove(l.pv[0], uci)), deep = l => !!l && (l.dp || 0) >= floor; // (a stored value counts at the floor or deeper)
   if (end === 'mate') { tried = 100; best = 100; from = 'end'; }
-  else if (end === 'draw') { if (lines.length) { tried = 50; best = Math.max(50, winFor(lines[0], me)); from = 'end'; } } // (nothing stored: what the draw is worth is searched)
-  // (his move is the stored best itself: right at any depth)
-  else if (s && (s === lines[0] || ((lines[0].dp || 0) >= floor && (s.dp || 0) >= floor))) { tried = winFor(s, me); best = winFor(lines[0], me); after = { ...s, pv: s.pv.slice(1) }; from = 'stored'; }
+  else if (end === 'draw') { if (deep(lines[0])) { tried = 50; best = Math.max(50, winFor(lines[0], me)); from = 'end'; } } // (else: searched)
+  else if (s && deep(lines[0]) && deep(s)) { tried = winFor(s, me); best = winFor(lines[0], me); after = { ...s, pv: s.pv.slice(1) }; from = 'stored'; }
   else if (pair && pair.length) {
     const t = pair.find(l => l && l.pv && sameMove(l.pv[0], uci)), b = pair.find(l => l && l.pv && !sameMove(l.pv[0], uci));
     if (t && b) { tried = winFor(t, me); best = winFor(b, me); after = { ...t, pv: t.pv.slice(1) }; from = 'search'; }
@@ -29,26 +28,46 @@ export function gradeTry({ uci, me, lines = [], pair = null, end = null, floor =
   return { right: Math.max(best, tried) - tried <= tol, tried, best: Math.max(best, tried), after, from };
 }
 
-// The whole grading: the stored lines when they hold his move, else one search of his move and the best one together (the stored best, or
-// the best of a first search when nothing is stored), to `depth` within `movetime` ms, and again to `floor` when that came back shallower.
-// Stored lines shallower than `floor` (an old quick pass) are searched again the same way.
-// search(fen, opts) is the engine's (js/engine.js search). A search that fails or comes back empty gives right: null ("couldn't check").
-export async function gradeMove({ fen, uci, me, lines = [], end = null, search, depth = 14, floor = 12, movetime = 1500 }) {
-  const g0 = gradeTry({ uci, me, lines, end, floor }); if (g0.right != null) return { ...g0, depth: Math.min(lines[0] ? lines[0].dp || 0 : 0, ...lines.filter(l => l.pv && sameMove(l.pv[0], uci)).map(l => l.dp || 0)) };
+// The whole grading: the stored lines when they hold his move at the floor or deeper, else one search of his move and the best one together
+// (the stored best; or, when nothing is stored or the stored best is his move itself, the best of a first search of the position), to
+// `depth` within `movetime` ms, and again to `floor` when that came back shallower. A result still shallower than `floor` is no grade.
+// Every search ends by `total` ms after `start` (his tap): past it, "couldn't check". search(fen, opts) is the engine's (js/engine.js
+// search). A search that fails, comes back empty or too shallow, or not in time gives right: null ("couldn't check"), never "wrong".
+export async function gradeMove({ fen, uci, me, lines = [], end = null, search, depth = 14, floor = 12, movetime = 1500, total = 4000, start = null }) {
+  const g0 = gradeTry({ uci, me, lines, end, floor });
+  if (g0.right != null) return { ...g0, depth: Math.min(...[lines[0], ...lines.filter(l => l.pv && sameMove(l.pv[0], uci))].filter(Boolean).map(l => l.dp || 0)) };
+  const deadline = (start == null ? Date.now() : start) + total, left = () => deadline - Date.now();
+  const no = (why, d = 0) => ({ right: null, tried: null, best: null, after: null, from: null, depth: d, error: why });
+  const dOf = x => (x && x.l && x.l.length ? Math.min(...x.l.map(l => l.dp || 0)) : 0);
+  // one search, answered by the deadline (null when not): the engine's own search may go on, within the movetime it was given
+  const timed = p => new Promise((res, rej) => { const t = setTimeout(() => res(null), Math.max(0, left())); p.then(v => { clearTimeout(t); res(v); }, e => { clearTimeout(t); rej(e); }); });
+  // to `depth` (at most movetime), again to `floor` with the time left when shallower; n lines needed. -> the result, or a reason
+  const deepRun = async (o, n) => {
+    if (left() < 50) return 'no time left';
+    let r = await timed(search(fen, { ...o, depth, movetime: Math.round(Math.min(movetime, left())) }));
+    if (!r) return 'no time left'; if (!r.l || r.l.length < n) return 'no lines';
+    if (dOf(r) < floor) {
+      if (left() < 50) return `depth ${dOf(r)} below ${floor}, no time left`;
+      r = await timed(search(fen, { ...o, depth: floor, movetime: Math.round(left()) }));
+      if (!r) return 'no time left'; if (!r.l || r.l.length < n) return 'no lines';
+      if (dOf(r) < floor) return `depth ${dOf(r)} below ${floor}`;
+    }
+    return r;
+  };
   try {
     let best = lines.length && lines[0].pv && lines[0].pv[0] ? lines[0].pv[0] : null;
-    if (!best) { // nothing stored: the best move first, then his move against it
-      const r0 = await search(fen, { depth, movetime, multipv: 3 });
-      if (!r0 || !r0.l || !r0.l.length) return { ...g0, depth: 0 };
-      const g1 = gradeTry({ uci, me, lines: r0.l, end, floor }); if (g1.right != null) return { ...g1, from: 'search', depth: r0.l[0].dp || 0 };
+    if (!best || sameMove(best, uci)) { // the best move first (nothing stored, or his move is the stored best, too shallow), then his move against it
+      const r0 = await deepRun({ multipv: 3 }, 1);
+      if (typeof r0 === 'string') return no(r0);
+      const g1 = gradeTry({ uci, me, lines: r0.l, end, floor }); if (g1.right != null) return { ...g1, from: 'search', depth: dOf(r0) };
       best = r0.l[0].pv[0];
+      if (sameMove(best, uci)) return no('his move is the best, too shallow', dOf(r0));
     }
-    const only = [best, uci];
-    let r = await search(fen, { depth, movetime, multipv: 2, only });
-    const dOf = x => (x && x.l && x.l.length === 2 ? Math.min(...x.l.map(l => l.dp || 0)) : 0);
-    if (r && r.l && r.l.length === 2 && dOf(r) < floor) r = await search(fen, { depth: floor, multipv: 2, only });
-    return { ...gradeTry({ uci, me, pair: r && r.l }), depth: dOf(r) };
-  } catch (e) { return { ...g0, depth: 0, error: String(e && e.message || e) }; }
+    const r = await deepRun({ multipv: 2, only: [best, uci] }, 2);
+    if (typeof r === 'string') return no(r);
+    const gr = gradeTry({ uci, me, pair: r.l });
+    return gr.right == null ? no('his move not in the search', dOf(r)) : { ...gr, depth: dOf(r) };
+  } catch (e) { return no(String(e && e.message || e)); }
 }
 
 // his retry moments: the plies where he played an inaccuracy or worse (the review's labels, one per ply)
