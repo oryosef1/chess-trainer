@@ -387,3 +387,13 @@ test('sw.js SHELL has js/sites.js; the version and the art cache are kept', () =
   const sw = readFileSync(new URL('../sw.js', import.meta.url), 'utf8'), shell = sw.slice(sw.indexOf('const SHELL'), sw.indexOf('];', sw.indexOf('const SHELL')));
   assert.ok(shell.includes("'./js/sites.js'"));
 });
+test("the source and the Lichess username are the profile's config: a Lichess name alone configures a fresh profile, and the device keeps them", async () => {
+  const PF = await import('../js/profile.js');
+  const m = { source: 'lichess', liUser: 'penguingim1' };
+  assert.equal(PF.configure(m, ''), true, 'a profile with only a Lichess name is configured (the defaults)');
+  assert.ok(m.cfg && m.games === 'rapid' && m.rules === false);
+  assert.equal(PF.configure({}, ''), false, 'a fresh profile with no name at all still waits for the welcome');
+  const c = PF.cfgCopy({ ...m, mainSite: 'lichess' });
+  assert.deepEqual([c.source, c.liUser, c.mainSite], ['lichess', 'penguingim1', 'lichess']);
+  assert.equal(PF.cfgRestore({}, c).liUser, 'penguingim1', 'a start whose saved data did not load keeps his Lichess name');
+});
