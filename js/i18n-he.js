@@ -38,6 +38,7 @@ import { HE_PREP } from './i18n-he-prep.js';
 import { HE_STATS } from './i18n-he-stats.js';
 import { HE_SKILLS } from './i18n-he-skills.js';
 import { HE_HEBREW } from './i18n-he-hebrew.js';
+import { HE_READY } from './i18n-he-ready.js';
 // Hebrew for the game-review explanations, translated once and kept here (no translation service needed).
 // Keys are the English sentences with moves, numbers and piece names replaced by ⟦n⟧ (see mask() in i18n.js).
 const S = {
@@ -154,4 +155,5 @@ Object.assign(S, {
   'Caro-Kann lines': 'וריאנטים בקארו-קאן', 'Accelerated Dragon lines': 'וריאנטים בדרקון המואץ', 'Grünfeld lines': 'וריאנטים בגרינפלד',
 });
 Object.assign(S, HE_HEBREW);
+Object.assign(S, HE_READY); // the calendar reminder and Delete my data (2026-12-19)
 export const HE = S;
