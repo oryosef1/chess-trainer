@@ -914,11 +914,27 @@ function fpToast(lines) {
   if (window.__ct) window.__ct.fpToasts = (window.__ct.fpToasts || 0) + 1; // dev only: the e2e counts them
   clearTimeout(t._tm); t._tm = setTimeout(() => t.remove(), 12000);
 }
-// Today: a line for each opponent found in the last 7 days (and one not told yet), at most 2, each opening the newest game against him
+// Today: ONE compact row for the opponents found in the last 7 days (and not told yet): "2 opponents were closed for cheating ›", the date with one.
+// A tap opens the games (each opens its review); × dismisses it for good; it also goes after two days of showing (S.meta.fpRow, per profile).
+let fpRowList = [], fpRowOpen = false;
 function fpTodayHtml() {
+  fpRowList = [];
   if (!S.meta.fp || fpCountThem()) return '';
-  const list = FP.todayList(S.games, S.meta.fp, S.meta.fpSeen || {}).slice(0, 2);
-  return list.length ? `<div class="list fplist">${list.map(x => { const g = x.games[0]; return `<a class="item fpline" href="#game-${g.rid}"><span>${fpBadge(g)}<br><small>${esc(FP.T.told(x.games.length, shortDate(g.end * 1000)))}</small></span></a>`; }).join('')}</div>` : '';
+  const row = (S.meta.fpRow ||= {}), today = localDate();
+  const list = FP.rowList(S.games, S.meta.fp, S.meta.fpSeen || {}, row, today);
+  if (!list.length) return '';
+  fpRowList = list;
+  if (FP.rowShown(row, list, today)) saveMeta();
+  const txt = list.length === 1 ? FP.T.rowOne(shortDate(list[0].games[0].end * 1000)) : FP.T.rowMany(list.length);
+  const games = list.flatMap(x => x.games).sort((x, y) => y.end - x.end);
+  const det = `<div class="fpdet list" id="fpdet"${fpRowOpen ? '' : ' hidden'}><p class="note">${esc(FP.T.rowNote)}</p>${games.map(g => { const r = scoreG(g) === 1 ? 'win' : scoreG(g) === 0 ? 'loss' : 'draw';
+    return `<a class="item" href="#game-${g.rid}"><span class="res ${r} void">${wld(r)}</span><span><b>${nm(g.opp)}</b> <small data-notr>${esc(shortDateL(g.end * 1000))}</small></span></a>`; }).join('')}</div>`;
+  return `<div class="fprow" id="fprow"><button type="button" class="fpopen" id="fpopen" aria-expanded="${fpRowOpen}" aria-controls="fpdet"><span class="fpflag" aria-hidden="true">⚑</span><span class="fptxt">${esc(txt)}</span><span class="fpchev" aria-hidden="true"></span></button><button type="button" class="fpdis" id="fpdis" aria-label="${esc(trNow(FP.T.rowDismiss))}">×</button></div>${det}`;
+}
+function fpTodayWire() {
+  const o = $('#fpopen'); if (!o) return;
+  o.onclick = () => { fpRowOpen = !fpRowOpen; o.setAttribute('aria-expanded', String(fpRowOpen)); $('#fpdet').hidden = !fpRowOpen; };
+  $('#fpdis').onclick = () => { FP.rowDismiss(S.meta.fpRow, fpRowList); fpRowOpen = false; saveMeta(); vToday(); };
 }
 
 /* ---------------- deck (spaced repetition) ---------------- */
@@ -1496,7 +1512,7 @@ function vToday() {
   </div></div>`;
   if ($('#bkin3')) { backupPicker($('#bkin3')); $('#nomove').onclick = () => { S.meta.noMove = true; saveMeta(); vToday(); }; }
   motion.flame($('#plandone'), 'flame:' + localDate()); // the day's plan is done (lit once a day; steady on a redraw)
-  prepTodayWire();
+  prepTodayWire(); fpTodayWire();
   // the hours: one button in the header, a menu of the choices (a tap outside it closes it)
   if (!hrsOutside) { hrsOutside = true; document.addEventListener('click', ev => { const m = document.getElementById('hrs'); if (m && !m.hidden && !ev.target.closest('.hrswrap')) { m.hidden = true; const b = document.getElementById('hrsbtn'); if (b) b.setAttribute('aria-expanded', 'false'); } }); }
   { const hb = $('#hrsbtn'), menu = $('#hrs');
