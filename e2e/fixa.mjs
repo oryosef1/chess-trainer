@@ -42,7 +42,7 @@ export async function fixa({ url, browser }) {
       // ---- A2: Missed puzzles row on Today
       await page.evaluate(() => { location.hash = 'today'; }); await sleep(page, 1500);
       const dueZ = await page.evaluate(() => window.__ct.dueItems('puz').length);
-      const row = await page.evaluate(() => { const b = [...document.querySelectorAll('.plan .item')].find(x => /Missed puzzles/.test(x.textContent)); return b ? b.textContent.replace(/\s+/g, ' ').trim() : null; });
+      const row = await page.evaluate(() => { const b = [...document.querySelectorAll('.plan .pblock, .plan > .item')].find(x => /Missed puzzles/.test(x.textContent)); return b ? b.textContent.replace(/\s+/g, ' ').trim() : null; });
       check(dev, 'A2 Today shows Missed puzzles with the due count (inside the Tactics block of the day plan)', !!row && /^Tactics/.test(row) && row.includes(`Missed puzzles: ${dueZ}`) && dueZ > 0, `${row} (due puz: ${dueZ})`);
       await hs('today-missed-puzzles');
 
@@ -139,9 +139,12 @@ export async function fixa({ url, browser }) {
       for (const o of bad.rows ? bad.rows.slice(0, 5) : []) {
         await nav(page, 'game-' + o.rid);
         // #rv-bl sits in the summary's "More" fold (fix-ux), whose closed line also names the count: open it as he would, then read both
+        // (the summary can be drawn again once its labels are in: read and open it by selector, never through a handle that may be detached)
         const fold = await page.waitForSelector('#rv-fold > summary', { timeout: 30000 }).catch(() => null);
-        const sum = fold ? (await fold.textContent()).replace(/\s+/g, ' ').trim() : null;
-        if (fold && !(await page.$('#rv-fold[open]'))) await fold.click();
+        const sum = fold ? await page.$eval('#rv-fold > summary', e => e.textContent.replace(/\s+/g, ' ').trim()).catch(() => null) : null;
+        // the summary may redraw when a background search lands (it keeps the fold's open state): click through a locator, which
+        // re-finds the element, instead of a handle that a redraw detaches
+        if (fold && !(await page.$('#rv-fold[open]'))) await page.locator('#rv-fold > summary').click({ timeout: 30000 }).catch(() => {});
         const el = fold ? await page.waitForSelector('#rv-bl', { timeout: 30000 }).catch(() => null) : null;
         agree.push({ opp: o.opp, n: o.n, t: el ? (await el.textContent()).trim() : null, sum });
       }

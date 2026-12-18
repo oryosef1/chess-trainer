@@ -15,7 +15,7 @@
 //   CT_BACKUP=~/Downloads/chess-trainer-backup-2026-12-15.json CT_E2E=skills node e2e/run.mjs   (CT_ONLY=phone-en,computer-he picks variants)
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { launch, openApp, loadBackup, errors, noHorizontalScroll, shot, visibleEnglish, opponentNames, SHOTS } from './helpers.mjs';
+import { launch, openApp, loadBackup, errors, noHorizontalScroll, shot, visibleEnglish, opponentNames, SHOTS, openBlock, startBlock } from './helpers.mjs';
 
 // Me's scroll height at 390 px on the integration branch before this lane (Or's backup, the clock at Dec 15 13:00): 1715 px in English, 1697 in Hebrew
 export const ME_H_PHONE = { en: 1715, he: 1697 };
@@ -110,7 +110,7 @@ export async function skills({ url, browser }) {
         await page.evaluate(() => __ct.skillSetWeek({ week: '2026-12-13', at: new Date(2026, 11, 13).getTime(), pick: 'positional', z: -2.4, prevZ: -1.7, insights: [], fresh: [], zs: {} }));
         await go('me'); await go('today', 1800);
         const td = await page.evaluate(() => {
-          const b = document.querySelector('.plan [data-blk="lesson"]'), plan = __ct.lastPlan, e = plan.blocks.find(x => x.id === 'lesson').entries[0];
+          const b = document.querySelector('.plan .pblock[data-block="lesson"]'), plan = __ct.lastPlan, e = plan.blocks.find(x => x.id === 'lesson').entries[0];   // (a block's line and its tasks, docs/specs/2026-12-19-today-plan.md)
           const r = [...document.querySelectorAll('.plan a.item, .plan button.item')].find(x => x.getAttribute('href') === '#import');
           return { chips: b ? [...b.querySelectorAll('.sub > span')].map(s => s.className + ':' + s.textContent.trim()) : null, must: b ? !!b.querySelector('.musttag') : null, entry: e, rated: r ? { t: r.innerText.replace(/\s+/g, ' '), wait: r.classList.contains('wait') } : null };
         });
@@ -118,9 +118,9 @@ export async function skills({ url, browser }) {
         check(dev, 'the plan: the entry is first, funded, not a must-do', td.entry.id === 'skill' && td.entry.first === true && !td.entry.must && td.entry.planned === 1 && td.entry.kind === 'lesson', JSON.stringify(td.entry));
         check(dev, 'the Rated games row does not wait for it (as it was without a pick)', JSON.stringify(td.rated) === JSON.stringify(before), JSON.stringify([before, td.rated]));
         if (en) { await page.evaluate(() => document.querySelector('.plan [data-blk="lesson"]')?.scrollIntoView({ block: 'center' })); await sleep(300); await shot(page, 'skills-today-phone'); await page.evaluate(() => scrollTo(0, 0)); }
-        await english('Today with the skill of the week');
-        // its session: started from the row, one item answered, then it is done
-        await page.click('.plan [data-blk="lesson"]'); await sleep(2000);
+        await openBlock(page, 'lesson'); await english('Today with the skill of the week');
+        // its session: started from the block's Start, one item answered, then it is done
+        await startBlock(page, 'lesson'); await sleep(2000);
         const ses = await page.evaluate(() => ({ hash: location.hash, run: __ct.S.skillRun }));
         await page.clock.setFixedTime(new Date(2026, 11, 15, 13, 3, 0)); // (the clock is fixed: the session lasts 3 minutes)
         await page.evaluate(() => __ct.paceStop(1)); await sleep(200);

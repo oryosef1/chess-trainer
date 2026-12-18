@@ -65,6 +65,21 @@ export async function analysis({ url, browser }) {
     } catch (e) { check(dev, 'the run finished', false, String(e).slice(0, 200)); }
     await close();
   }
+  // the engine already up (a warm engine answers at once) and the book (data/openings.json) still loading: the board shows its lines, not
+  // "The engine could not start: Cannot read properties of null (reading 'name')" (2026-12-19, found at 3440 after a sweep of the screens)
+  { const dev = 'computer-warm'; const { page, close } = await launch({ phone: false, lang: 'en', baseURL: url, browser }); const errs = errors(page);
+    try {
+      let hold = true; await page.route('**/data/openings.json', async r => { while (hold) await new Promise(ok => setTimeout(ok, 100)); await r.continue().catch(() => {}); });
+      await openApp(page, 'today');
+      await page.evaluate(async () => { const E = await import('./js/engine.js'); await E.start(); });
+      await go(page, 'analysis', 200);
+      await page.waitForFunction(() => /\S/.test(document.querySelector('#lines')?.textContent || ''), null, { timeout: 60000 }).catch(() => {});
+      const t = await page.evaluate(() => document.querySelector('#lines')?.textContent || '');
+      hold = false; await sleep(page, 1500);
+      check(dev, 'the analysis board shows its lines while the book still loads', !/could not start/.test(t) && /\S/.test(t), t.slice(0, 100));
+      check(dev, 'no console errors', errs.list.length === 0, errs.list.slice(0, 2).join(' | '));
+    } catch (e) { check(dev, 'the run finished', false, String(e).slice(0, 200)); }
+    await close(); }
   console.table(rows); console.log('seconds per label (first move, second move):', times.map(x => Math.round(x / 100) / 10).join(', '));
   if (fails.length) console.log('FAILED:\n' + fails.join('\n'));
   return fails.length;

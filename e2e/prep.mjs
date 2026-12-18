@@ -200,6 +200,23 @@ export async function prep({ url, browser }) {
     await go(page, 'today', 2500);
     const tt = await page.evaluate(() => [...document.querySelectorAll('.prept')].map(b => b.innerText));
     check(dev, 'by opening: the dated prep shows on Today too', tt.length === 2 && tt.some(x => /Club Najdorf/.test(x) && /The game is in 2 days/.test(x)), tt.join(' | '));
+    // its prep tree's new moves are paced to the game (docs/specs/2026-12-19-today-plan.md D4): in 2 days, so today takes what is left, at
+    // most 40, and the line says honestly how many will not fit before the game (the day before is for review); they open Openings, the
+    // plan still fits the day, and the next line is on the most likely predicted line (main lines first)
+    if (bo.prepTree) {
+      const pp = await page.evaluate(() => { const c = window.__ct, T = c.TREES.najdorf, reg = c.regOf(T), m = c.cardsOf(T), o = c.lastPlan.blocks.find(b => b.id === 'openings'), e = o.entries.find(x => x.id === 'prepnew');
+        const rec = c.S.meta.preps.find(p => /Club Najdorf/.test(p.name)), lines = rec ? rec.parts.flatMap(pt => pt.lines).sort((x, y) => y.p - x.p) : [], nx = c.treeNext(T);
+        // the most likely line that still has a move to learn, and whether the next line starts on it
+        const onLine = L => { const cs = c.PR.lineCards({ [T.key]: reg }, L.san, T.side); return cs.some(mv => mv.cards.some(k => !m[k.id])) ? cs : null; };
+        const top = lines.find(onLine), nxFrom = nx ? nx.moves.split(' ').slice(0, (nx.from || 0) + 1).join(' ') : '';
+        return { left: [...reg.cards.keys()].filter(id => !m[id]).length + ((c.daily().newBy || {}).najdorf || 0), e: e && { n: e.n, planned: e.planned }, first: o.entries[0] && o.entries[0].id, minutes: o.minutes, sum: c.lastPlan.blocks.reduce((a, b) => a + b.minutes, 0), hours: c.dayHours(),
+          note: document.querySelector('.pblock[data-block="openings"] .pnote')?.textContent || '', card: document.querySelector('.plancard')?.textContent || '', next: nx && nx.name, onTop: !!top && top.san.slice(0, (nx ? nx.from || 0 : 0) + 1).join(' ') === nxFrom }; });
+      check(dev, 'Today: the prep tree\'s new moves open Openings, paced to the game in 2 days: what is left, at most 40', pp.first === 'prepnew' && !!pp.e && pp.e.n === Math.min(40, pp.left), JSON.stringify(pp).slice(0, 300));
+      check(dev, 'Today: the plan still fits the day with the prep', pp.sum <= pp.hours * 60, `${pp.sum} of ${pp.hours * 60}`);
+      check(dev, `Today: "Prep: N new today; ${pp.left - 40} won't fit before the game. Learn the main lines first.", and "Prep needs ~M min; your day is full" when they do not fit today`,
+        (pp.minutes === 0 || (pp.left > 40 ? new RegExp(`Prep: \\d+ new today; ${pp.left - 40} won't fit before the game\\. Learn the main lines first\\.`).test(pp.note) : /Prep: \d+ new today \(game in 2 days/.test(pp.note))) && (!pp.e || pp.e.planned === pp.e.n || /Prep needs ~\d+ min; your day is full/.test(pp.card)), pp.note + ' | ' + JSON.stringify(pp.e));
+      check(dev, `Today: the prep's next line is on its most likely line, main lines first (${pp.next})`, pp.onTop, JSON.stringify(pp).slice(0, 300));
+    }
     // dismissed: gone from Today
     await page.evaluate(() => document.querySelector('.prept [data-pdis]').click()); await sleep(page, 800);
     check(dev, 'Today: × hides a prep', (await page.$$('.prept')).length === 1);
