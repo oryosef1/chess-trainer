@@ -215,7 +215,7 @@ export async function rvlines({ url, browser }) {
       check(dev, 'Retry still offers his mistake: the position before it, his move waited for, not the free board', rb && s.retry === 'ask' && s.fen === info.fens[p] && s.input && !s.free && !s.line, JSON.stringify({ rb, retry: s.retry, input: s.input, free: s.free }));
       await playUci(page, info.uci[p]); await waitFor(page, () => window.__ct.review.retry()?.state === 'wrong', 60000); s = await st(page);
       check(dev, 'Retry grades his own mistake again as wrong (Not this one, his opponent\'s reply as an arrow)', s.retry === 'wrong' && (await page.$('#rv-again')) !== null, JSON.stringify({ retry: s.retry, coach: s.coach.slice(0, 100) }));
-      await page.click('#rv-rback'); await sleep(page, 1000); s = await st(page);
+      await clickMid(page, '#rv-rback'); await sleep(page, 1000); s = await st(page);
       check(dev, 'back from Retry the line is still there, and the board takes a move for either side again', s.vars === 1 && s.list.length === 1 && s.input && s.free && s.retry === null, JSON.stringify({ vars: s.vars, input: s.input, free: s.free }));
       // key-moment navigation keeps working: Next key moment goes on
       await page.evaluate(() => document.querySelector('#first').click()); await sleep(page, 600);
