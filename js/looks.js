@@ -1,5 +1,6 @@
 // Looks: the names, boot colours and font links of the four looks, and the prefs migration. Pure (no DOM, no storage), node-tested.
 // The head script of index.html repeats the boot colours and font links (it runs before any module); tests/looks.test.mjs checks they agree.
+import { isVoice, DEFAULT_VOICE } from './voice.js';
 export const LOOK_IDS = ['club', 'arcade', 'study', 'classic'];
 const GF = 'https://fonts.googleapis.com/css2?';
 export const LOOKS = {
@@ -17,9 +18,10 @@ export const bootBg = (id, mode) => (LOOKS[id] || LOOKS.club).bg[mode === 'dark'
 
 // set: the board and piece set ('look' = the look's own, 'classic' = the old pieces on PREF.board, or an id of img/sets/sets.json)
 // shape: the piece shapes, 'classic' (the diagram pieces, every set painted on them) or 'studio' (the set's own turned pieces); a save with none, Or's included, gets 'classic'
+// voice: the coach's tone (js/voice.js): classic (today's, no tone layer), savage, gm, friend
 // setSkin: "Match the app to the set" (Settings, under Board and pieces): one of the 20 extra sets also colours the whole app (SKINS below)
 export const SHAPES = ['classic', 'studio'];
-export const PREF_DEF = { board: 'look', set: 'look', shape: 'classic', setSkin: true, text: 'm', sound: true, vibe: true, coords: true, coach: true, auto: false, speed: 'n', look: 'club', mode: 'auto', lookAsked: false };
+export const PREF_DEF = { board: 'look', set: 'look', shape: 'classic', setSkin: true, text: 'm', sound: true, vibe: true, coords: true, coach: true, voice: DEFAULT_VOICE, auto: false, speed: 'n', look: 'club', mode: 'auto', lookAsked: false };
 // saved prefs (any older shape) -> the prefs to use. Once, when the save has no `look` key: board 'green' (the old default) becomes 'look'.
 // Once, when it has no `set` key: pieces 'standard' becomes the set 'classic' (its board kept); Modern (removed: its licence forbids commercial use) and anything else the look's own.
 export function migratePrefs(saved) {
@@ -33,6 +35,7 @@ export function migratePrefs(saved) {
   if (!LOOKS[p.look]) p.look = PREF_DEF.look;
   if (!['auto', 'light', 'dark'].includes(p.mode)) p.mode = 'auto';
   if (!['look', 'green', 'brown', 'blue', 'grey'].includes(p.board)) p.board = 'look';
+  if (!isVoice(p.voice)) p.voice = DEFAULT_VOICE; // the coach's voice (js/voice.js): a save without one, or with an id that does not exist, gets Classic
   p.lookAsked = !!p.lookAsked; p.setSkin = p.setSkin !== false;
   return p;
 }

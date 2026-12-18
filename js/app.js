@@ -7,6 +7,7 @@ import { labelCounts, labelGame, labelMove, accuracy, keyMovesFound, quickPlies,
 import { monthUrls, pickNew, pickFresh, keyIndex, addKey, findSame, seedFresh, analyseQuick, due as syncDue, relabelInChunks, splitSaved, exportable, savePendingGame } from './sync.js';
 import * as LI from './sites.js'; // games from Lichess (docs/specs/2026-12-19-new-users.md D2)
 import { T as RT, LABEL_EN } from './reviewtext.js';
+import { tone as VT, opener as VO, signoff as VS, VOICES, NAME as VNAME, BLURB as VBLURB, PREVIEW as VPREV } from './voice.js'; // the coach's voice (docs/specs/2026-12-19-coach-voices.md)
 import { hasClocks, clockAt, spentAt, timeStats, clockText, spentText, spentTone, TROUBLE } from './rvtime.js'; // the review's clocks (js/rvtime.js)
 import { weekOf, weekAt, argOfKey, keyOfArg, weekGames, roastWeek, labelsOf, labelsOfAsync, labelsReady, compactLabels, primeLabels, MIN_GAMES, MOTIF, pickMotif } from './roast.js';
 import { stat as RSTAT } from './roasttext.js';
@@ -71,6 +72,7 @@ import { convLessonSteps } from './convlesson.js';
 import { threatAt, thrItemAt, thrPool, thrPick, thrId, thrFacts, parryKind, ownerOf, thrQueue, refMoves, thrSearchGame, THR_V } from './threat.js';
 import { T as TT } from './thrtext.js';
 import * as FP from './fairplay.js';
+import * as RM from './remind.js'; // the daily reminder as a calendar file (no server)
 import * as SX from './stats.js'; // one truth about him (docs/specs/2026-12-19-one-truth.md): every stat label, its window and the one name of each weak spot
 import { K as KT, WORD as SKW, WINDOW as SKWIN, HOW as SKHOW, TRAINERS as SKTR, RATING_OF as SKRAT, THROWN_KIND, BOOK_NAMES, insightText } from './skilltext.js'; // the skill card's words (docs/specs/2026-12-18-skills.md)
 
@@ -1514,7 +1516,7 @@ function vToday() {
     <div class="nx">${ic(GI[next.g], GC[next.g], 'big')}<div><h2>${esc(next.short)}${next.must ? ' <span class="musttag">Must</span>' : ''}</h2><p>${next.sHtml || esc(next.why || next.s)}</p>${next.blk ? `<p class="soft nxmin">${minTxt(next.minutes)}</p>` : ''}</div></div>
     ${next.href ? `<a href="${next.href}" tabindex="-1"><button type="button">Start</button></a>` : `<button type="button" data-go="${next.blk}">${goLabel(next)}</button>`}</section>`
     : open.length ? `<section class="hero next"><div class="eyebrow"><span>Training done</span></div><h2>${esc(open[0].short)}</h2><p>${esc(open[0].s)}</p>${open[0].wait && open[0].href && open[0].href.startsWith('#game-') ? `<a href="${open[0].href}" tabindex="-1"><button type="button">Review it now</button></a>` : ''}</section>`
-    : `<section class="hero next" id="plandone"><div class="eyebrow"><span>All ${steps.length} done</span></div><h2>Today's plan is complete</h2><p>Anything more is a bonus. Pick something in Train.</p></section>`}
+    : `<section class="hero next" id="plandone"><div class="eyebrow"><span>All ${steps.length} done</span></div><h2>Today's plan is complete</h2><p>Anything more is a bonus. Pick something in Train.</p>${remindHtml('remind-t')}</section>`}
   </div><div class="today-plan">
   <section class="card plancard"><h2>Training today</h2>
   ${open.length ? `<div class="list plan">${open.map(rowHtml).join('')}</div>` : ''}
@@ -1527,6 +1529,7 @@ function vToday() {
   ${must.length ? `<a class="item wkline" href="#me">${ic('fire', 'var(--acc)')}<span><b>${esc(SX.FOCUS_TITLE)}</b><br><small class="wks">${must.map(x => `<span>${esc(x.title)}</span>`).join('')}</small></span></a>` : ''}
   </div></div>`;
   if ($('#bkin3')) { backupPicker($('#bkin3')); $('#nomove').onclick = () => { S.meta.noMove = true; saveMeta(); vToday(); }; }
+  remindWire($('#remind-t'));
   motion.flame($('#plandone'), 'flame:' + localDate()); // the day's plan is done (lit once a day; steady on a redraw)
   prepTodayWire(); fpTodayWire();
   // the hours: one button in the header, a menu of the choices (a tap outside it closes it)
@@ -1707,6 +1710,17 @@ function coachFig(holder, face) {
   else if (f.dataset.pic !== 'mascot:' + face) { f.src = PICS.src('mascot', face); f.alt = PICS.altOf('mascot', face, getLang()); f.dataset.pic = 'mascot:' + face; }
   if (box.firstChild !== f) box.prepend(f);
 }
+// The coach's voice (js/voice.js, Settings -> Coach): a tone line under a move's heading and a sign-off after the explanation of his own mistake, and single
+// tone lines (the summary, the roast). Classic is no tone layer: the strings are '' and the screens are as they were. The facts are never touched.
+const voiceP = (t, cls = '') => t ? `<p class="${cls.includes('rline') ? '' : 'rvvoice '}${cls}" data-voice="${PREF.voice}">${esc(t)}</p>` : ''; // (on the roast's cards it takes the card's own line style)
+const voiceLine = (slot, o, cls = '') => voiceP(VT(PREF.voice, getLang(), slot, o), cls);
+function voiceBits(label, mine, san, seed) {
+  if (!label || !PREF.voice || PREF.voice === 'classic') return { open: '', sign: '' };
+  const lang = getLang();
+  return { open: voiceP(VO(PREF.voice, lang, label, { mine, san, seed })), sign: mine ? voiceP(VS(PREF.voice, lang, label, seed), 'rvsign') : '' };
+}
+// a drill's verdict words in the voice (Classic and a voice without the slot: the fallback, the app's own words)
+const vsay = (slot, fallback, seed = '') => VT(PREF.voice, getLang(), slot, { seed: `${slot}:${seed}:${Date.now() >> 14}` }) || fallback;
 const lbIconH = (l, cls = '', ply = '-') => `<i class="lb ${cls}" data-k="${ply}:${l}" data-label="${l}" style="--c:var(--lb-${l})" aria-hidden="true">${LABEL_SYM[l]}</i>`;
 function rvGraphHtml(WP, N, cur, dots = []) {
   const W = 400, H = 90, pts = WP.map((w, i) => `${(i / Math.max(1, N) * W).toFixed(1)},${(H * (1 - w / 100)).toFixed(1)}`);
@@ -1834,6 +1848,7 @@ function vGame(rid, plyArg, { preview = false } = {}) {
     view.innerHTML = `${head()}
       <section id="rv-summary" class="rvsum">${fpHead()}
         <div class="rvres" id="rv-result" data-r="${c.score === 1 ? 'win' : c.score === 0 ? 'loss' : 'draw'}"><div class="rvr1"><b class="rvrp">${esc(c.score === 1 ? 'Won' : c.score === 0 ? 'Lost' : 'Drew')}</b>${endWord(g, c.score) ? `<span class="rvre">${esc(endWord(g, c.score))}</span>` : ''}</div>
+          ${voiceLine(c.score === 1 ? 'won' : c.score === 0 ? 'lost' : 'drew', { seed: g.id })}
           <p class="rvopen">${open ? `<span data-notr>${esc(open)}</span>` : ''}${g.url ? ` <a href="${esc(g.url)}" target="_blank" rel="noopener">${esc(LI.isLi(g) ? RT.lichess : RT.chesscom)}</a>` : ''}</p></div>
         ${priceHtml()}
         <section class="rvcard" id="rv-acc"><h3 class="rvh">${esc(RT.accuracy)}</h3>
@@ -1849,7 +1864,7 @@ function vGame(rid, plyArg, { preview = false } = {}) {
         ${timeCard()}
         ${op}
         ${turn ? `<button type="button" class="item" id="turnpt" style="margin:12px 0 0">${ic('crown', 'var(--acc)')}<span><b>Replay the turning point</b><br><small>Move ${turn.moveNo}: you were ${standWord(turn.wb)}. Play it again against the engine.</small></span></button>` : ''}
-        <h3 class="rvh rvkh">Key moments</h3>
+        <h3 class="rvh rvkh">Key moments</h3>${voiceLine('key', { seed: g.id })}
         ${kmHtml}${nLost ? `<p class="note" id="rv-klost">${esc(RT.kmLost(nLost))}</p>` : ''}
         <div class="row rvmore"><button type="button" class="alt" id="playhere">${rvi('play')}<span>Play on</span></button><button type="button" class="alt" id="analyze">${rvi('search')}<span>Analyze here</span></button></div>
         <p class="note deepnote" id="deepnote" hidden></p>
@@ -1971,7 +1986,8 @@ function vGame(rid, plyArg, { preview = false } = {}) {
     if (cur === 0) { el.className = 'helpbox rvcoach'; el.innerHTML = `<p>${esc(RT.stepIntro)}</p>`; coachFig(el, 'neutral'); return; }
     const p = cur - 1, L = LB[p], d = coachData(p);
     el.className = `helpbox rvcoach ${d.warn ? 'warn' : ''}`;
-    el.innerHTML = `<div class="rvhead">${L.label ? lbIcon(L.label, '', p) : ''}<b>${esc(d.head)}</b></div>${d.lines.map(rvLine).join('')}${d.more.length ? (moreOpen ? d.more.map(rvLine).join('') : `<p><button type="button" class="alt" id="rv-more">${esc(RT.more)}</button></p>`) : ''}${d.swap ? `<p><button type="button" class="alt" id="swapprac">${esc(ST.practise)}</button></p>` : ''}${d.pun ? `<p><button type="button" class="alt" id="punprac">${esc(CT.practise)}</button></p>` : ''}${d.bc && d.bc.length ? `<p class="bcfinds">${d.bc.map(t => `<span>${esc(t)}</span>`).join(' ')}</p>` : ''}${d.prep ? `<p class="thrprep">${esc(d.prep)}</p>` : ''}${d.thr ? `<p class="thrfinds">${esc(TT.revFinds)}</p><p><button type="button" class="alt" id="thrprac">${esc(TT.practise)}</button></p>` : ''}`;
+    const vb = voiceBits(L.label, L.color === me, g.san[p], `${g.id}:${p}`);
+    el.innerHTML = `<div class="rvhead">${L.label ? lbIcon(L.label, '', p) : ''}<b>${esc(d.head)}</b></div>${vb.open}${d.lines.map(rvLine).join('')}${vb.sign}${d.more.length ? (moreOpen ? d.more.map(rvLine).join('') : `<p><button type="button" class="alt" id="rv-more">${esc(RT.more)}</button></p>`) : ''}${d.swap ? `<p><button type="button" class="alt" id="swapprac">${esc(ST.practise)}</button></p>` : ''}${d.pun ? `<p><button type="button" class="alt" id="punprac">${esc(CT.practise)}</button></p>` : ''}${d.bc && d.bc.length ? `<p class="bcfinds">${d.bc.map(t => `<span>${esc(t)}</span>`).join(' ')}</p>` : ''}${d.prep ? `<p class="thrprep">${esc(d.prep)}</p>` : ''}${d.thr ? `<p class="thrfinds">${esc(TT.revFinds)}</p><p><button type="button" class="alt" id="thrprac">${esc(TT.practise)}</button></p>` : ''}`;
     coachFig(el, PICS.faceOf(L.label, L.color === me)); // the face follows the moment, from his side (his opponent's blunder is his chance)
     if ($('#rv-more')) $('#rv-more').onclick = () => { moreOpen = true; renderCoach(); };
     if ($('#thrprac')) $('#thrprac').onclick = () => go('thrdrill-fz');
@@ -2152,7 +2168,7 @@ function vGame(rid, plyArg, { preview = false } = {}) {
   function renderLineCoach(el) {
     const d = rv.coach(); if (!d) return;
     el.className = `helpbox rvcoach ${d.warn ? 'warn' : ''}`;
-    el.innerHTML = `<div class="rvhead">${d.label ? lbIcon(d.label, '', 'line') : ''}<span class="rvlt">${esc(LT.inLine)}</span> <b>${esc(d.head)}</b>${d.pending ? ' <span class="soft">…</span>' : ''}</div>${d.lines.map(rvLine).join('')}`;
+    el.innerHTML = `<div class="rvhead">${d.label ? lbIcon(d.label, '', 'line') : ''}<span class="rvlt">${esc(LT.inLine)}</span> <b>${esc(d.head)}</b>${d.pending ? ' <span class="soft">…</span>' : ''}</div>${d.label ? voiceBits(d.label, !!d.mine, '', `line:${d.head}`).open : ''}${d.lines.map(rvLine).join('')}`;
     coachFig(el, d.label ? PICS.faceOf(d.label, d.mine) : 'thinking');
   }
   // the lines in the move list, each under the game move it replaces (the last move for a line at the game's end), and the hint while there is none
@@ -2238,21 +2254,23 @@ function vGame(rid, plyArg, { preview = false } = {}) {
     el.className = 'helpbox rvcoach';
     const p = retry.p, san = g.san[p], s = retry.state, bestSan = retry.best ? uciToSan(fens[p], retry.best) : null;
     const differs = !!(retry.best && retry.tried && !sameMove(retry.best, retry.tried));
+    const say = (slot, fb) => VT(PREF.voice, getLang(), slot, { seed: `${g.id}:${p}:${retry.n || 0}` }) || fb; // the voice's verdict words (Classic: the app's own)
+    const vRight = say('retry.right', RT.retryRight), vNot = say('retry.wrong', RT.retryNot), vUnknown = say('retry.unknown', RT.retryUnknown);
     const checking = `<p class="note rvcheck"><span>${esc(RT.checkingMove)}</span> <span class="rvprog" aria-hidden="true"><i></i></span></p>`;
     if (retry.fix) {
       const L = LB[p];
       el.innerHTML = `<p class="rvfixk"><b>${esc(RT.fixOf(fix.k + 1, fix.list.length))}</b></p>` + (s === 'ask' ? `<p>${esc(RT.retryPrompt(san))}</p><p class="note">${esc(RT.fixOnce)}</p>` : s === 'check' ? checking
-        : s === 'unknown' ? `<p class="msg warn" id="rv-unknown">${esc(RT.retryUnknown)}</p><p class="row"><button type="button" id="rv-again" data-key="enter">Try again</button></p>`
-        : `<p class="msg ${s === 'right' ? 'ok' : 'bad'}">${esc(s === 'right' ? RT.retryRight : RT.retryNot)}</p>${bestSan && differs ? `<p>${esc(s === 'right' ? RT.alsoGood(bestSan) : RT.bestWas(bestSan))}</p>` : ''}${s === 'wrong' && retry.why ? `<p>${esc(retry.why)}</p>` : ''}<p><span>${esc(RT.head(L.label, san))}</span> <span data-notr>${Math.round(L.wb)}% → ${Math.round(L.wa)}%</span></p>`);
+        : s === 'unknown' ? `<p class="msg warn" id="rv-unknown">${esc(vUnknown)}</p><p class="row"><button type="button" id="rv-again" data-key="enter">Try again</button></p>`
+        : `<p class="msg ${s === 'right' ? 'ok' : 'bad'}">${esc(s === 'right' ? vRight : vNot)}</p>${bestSan && differs ? `<p>${esc(s === 'right' ? RT.alsoGood(bestSan) : RT.bestWas(bestSan))}</p>` : ''}${s === 'wrong' && retry.why ? `<p>${esc(retry.why)}</p>` : ''}<p><span>${esc(RT.head(L.label, san))}</span> <span data-notr>${Math.round(L.wb)}% → ${Math.round(L.wa)}%</span></p>`);
       if ($('#rv-again')) $('#rv-again').onclick = () => { retry.state = 'ask'; board.set(fens[p], false).then(() => { if (retry && retry.p === p) { if (p > 0) board.lastMove(g.uci[p - 1]); board.enable(me); } }); renderCoach(); }; // (couldn't check: try again)
       return;
     }
     const nx = nextPly(retryPlies(LB, me), p), key = window.matchMedia && matchMedia('(pointer: fine)').matches;
     el.innerHTML = (s === 'ask' ? `<p>${esc(RT.retryPrompt(san))}</p>` : s === 'check' ? checking
-      : s === 'right' ? `<p class="msg ok">${esc(RT.retryRight)}</p>${differs && bestSan ? `<p>${esc(RT.alsoGood(bestSan))}</p>` : ''}`
+      : s === 'right' ? `<p class="msg ok">${esc(vRight)}</p>${differs && bestSan ? `<p>${esc(RT.alsoGood(bestSan))}</p>` : ''}`
       : s === 'shown' ? `<p>${esc(RT.bestWas(bestSan))}</p>`
-      : s === 'unknown' ? `<p class="msg warn" id="rv-unknown">${esc(RT.retryUnknown)}</p>`
-      : `<p class="msg bad">${esc(RT.retryNot)}</p>${retry.why ? `<p class="rvwhy">${esc(retry.why)}</p>` : ''}`)
+      : s === 'unknown' ? `<p class="msg warn" id="rv-unknown">${esc(vUnknown)}</p>`
+      : `<p class="msg bad">${esc(vNot)}</p>${retry.why ? `<p class="rvwhy">${esc(retry.why)}</p>` : ''}`)
       + (s === 'wrong' ? `<p class="row"><button type="button" id="rv-again" data-key="enter">Try again</button><button type="button" class="alt" id="rv-showme">Show me</button></p>` : '')
       + (s === 'unknown' ? `<p class="row"><button type="button" id="rv-again" data-key="enter">Try again</button></p>` : '')
       + ((s === 'right' || s === 'shown') && nx != null ? `<p class="row"><button type="button" id="rv-rnext"${key ? ' title="N" aria-keyshortcuts="N"' : ''}>${esc(RT.nextMistake)}</button></p>` : '')
@@ -2264,7 +2282,7 @@ function vGame(rid, plyArg, { preview = false } = {}) {
   }
   async function retryMove(uci) {
     if (!retry || retry.state !== 'ask') return;
-    const p = retry.p, t0 = Date.now(); board.disable(); retry.state = 'check'; renderCoach();
+    const p = retry.p, t0 = Date.now(); retry.n = (retry.n || 0) + 1; board.disable(); retry.state = 'check'; renderCoach();
     let end = null; { const c = new Chess(fens[p]); try { c.move({ from: uci.slice(0, 2), to: uci.slice(2, 4), promotion: uci[4] || 'q' }); end = c.isCheckmate() ? 'mate' : c.isDraw() ? 'draw' : null; } catch (e) { /* not a move */ } }
     const ev = g.ev[p];
     // his move and the best one, from one search at one depth (js/retry.js gradeMove, js/engine.js retryDepth); a failed search: "couldn't check"
@@ -2439,7 +2457,7 @@ function fixScreen(g, e, fens, { mode, onDone, onGraded, head = '' }) {
     const ok = accepted.includes(uci);
     if (ok) {
       sfx.good(); finished = true; board.disable();
-      $('#msg').className = 'msg ok'; $('#msg').textContent = tries === 1 ? 'Yes! That\'s it.' : 'Got it on the second try.';
+      $('#msg').className = 'msg ok'; $('#msg').textContent = vsay(tries === 1 ? 'drill.right' : 'drill.second', tries === 1 ? 'Yes! That\'s it.' : 'Got it on the second try.', e.ply);
       firstTry = firstTry ?? uci;
       reveal(true, uci);
       if (onGraded) onGraded(tries === 1 && !hinted);
@@ -2447,7 +2465,7 @@ function fixScreen(g, e, fens, { mode, onDone, onGraded, head = '' }) {
     }
     sfx.bad();
     if (tries === 1) {
-      $('#msg').className = 'msg bad'; $('#msg').textContent = 'Not quite. One more try.';
+      $('#msg').className = 'msg bad'; $('#msg').textContent = vsay('drill.wrong', 'Not quite. One more try.', e.ply);
       firstTry = uci;
       { const sidF = SID; setTimeout(async () => { if (sidF !== SID || finished) return; await board.set(fens[e.ply], false); if (sidF !== SID || finished) return; if (e.ply > 0) board.lastMove(g.uci[e.ply - 1]); if (hinted) board.mark(e.best.slice(0, 2), 'hint'); board.enable(g.color); }, 500); }
     } else {
@@ -7773,7 +7791,8 @@ function anaBoard(root, { start, startLast = null, color = 'w', back = 'train', 
     }
     const over = new Chess(h.fen).isGameOver();
     if (over) lines.push(new Chess(h.fen).isCheckmate() ? RT.mateLine : RT.drawLine);
-    const build = note => `<div class="helpbox rvcoach ${warn ? 'warn' : ''}"><div class="rvhead">${lbIconH(label, '', k)}<b>${esc(RT.head(label, h.san))}</b></div>${lines.map(rvl).join('')}${btn ? `<div class="row"><button type="button" class="alt" data-best="${L.best}" data-k="${k}">Show the better move</button></div>` : ''}${note}</div>`;
+    const vb = voiceBits(label, true, h.san, `an:${h.fen}`);
+    const build = note => `<div class="helpbox rvcoach ${warn ? 'warn' : ''}"><div class="rvhead">${lbIconH(label, '', k)}<b>${esc(RT.head(label, h.san))}</b></div>${vb.open}${lines.map(rvl).join('')}${vb.sign}${btn ? `<div class="row"><button type="button" class="alt" data-best="${L.best}" data-k="${k}">Show the better move</button></div>` : ''}${note}</div>`;
     h.coach = build(''); h.face = PICS.faceOf(label);
     if (k === cur) { putCoach(h); paintMark(); }
     paintMoves(); paintAGraph();
@@ -8534,7 +8553,7 @@ function gameLessonSession(L, list, i, right) {
   async function attempt(uci) {
     if (done) return;
     tries++;
-    if (x.accept.includes(uci)) { sfx.good(); $('#msg').className = 'msg ok'; $('#msg').textContent = tries === 1 ? 'Yes, that\'s the move.' : 'Got it on the second try.'; return finish(tries === 1); }
+    if (x.accept.includes(uci)) { sfx.good(); $('#msg').className = 'msg ok'; $('#msg').textContent = vsay(tries === 1 ? 'drill.right' : 'drill.second', tries === 1 ? 'Yes, that\'s the move.' : 'Got it on the second try.', tries); return finish(tries === 1); }
     sfx.bad();
     if (tries === 1) {
       board.disable();
@@ -8790,14 +8809,14 @@ function roastCardHtml(c, r, fixSpot, fixItem) {
   const board = c.board ? '<div class="rboard board" id="rboard"></div>' : '';
   const facts = c.facts && c.facts.length ? `<p class="rfacts">${factsHtml(c.facts)}</p>` : '';
   if (c.id === 'cover') return `<div class="rkick"><span>${RSTAT('me.row')}</span> · <span data-notr>${esc(weekRange(r.key))}</span></div>
-    <div class="rstats">${c.stats.map(x => `<div class="rstat">${x.n != null ? `<b class="rnum" data-to="${x.n}">${x.n}</b>` : `<b data-notr>${esc(x.text)}</b>`}<span>${RSTAT(x.label)}</span></div>`).join('')}</div>${L}<p class="rhint">${RSTAT('hint')}</p>`;
+    <div class="rstats">${c.stats.map(x => `<div class="rstat">${x.n != null ? `<b class="rnum" data-to="${x.n}">${x.n}</b>` : `<b data-notr>${esc(x.text)}</b>`}<span>${RSTAT(x.label)}</span></div>`).join('')}</div>${L}${voiceLine('roast.in', { seed: r.key }, 'rline rvroast')}<p class="rhint">${RSTAT('hint')}</p>`;
   // the two weeks by their dates, never "this week" (that label is the last 7 days: docs/specs/2026-12-19-one-truth.md D2)
   if (c.id === 'trend') return `<div class="rkick">${RSTAT('h.trend')}</div>${L}<div class="rtrend"><div class="rtr rth"><span></span><span data-notr>${esc(weekRange(weekAt(r.key, -1).key))}</span><span data-notr>${esc(weekRange(r.key))}</span></div>${c.rows.map(x => {
     const up = parseFloat(x.now) > parseFloat(x.before), down = parseFloat(x.now) < parseFloat(x.before);
     return `<div class="rtr"><span>${RSTAT(x.label)}</span><b data-notr>${esc(x.before)}</b><b class="${x.dir > 0 ? 'good' : x.dir < 0 ? 'bad' : ''}"><span data-notr>${esc(x.now)}</span> <span aria-hidden="true">${up ? '▲' : down ? '▼' : '='}</span></b></div>`; }).join('')}</div>`;
   if (c.id === 'fix') return `<div class="rkick">${RSTAT('h.fix')}</div><div class="rbig"><b class="rtext">${esc(fixSpot.title)}</b></div><p class="rline">${esc(fixItem ? fixItem.line.text : fixSpot.why)}</p>
     ${fixItem ? `<p class="rfacts">${fixFacts(fixItem)}</p>` : ''}
-    <p class="rline rmin">${RSTAT('minutes', { m: c.minutes })}</p><button type="button" class="rfix" id="rfix">${esc(fixSpot.task.label)}</button>`;
+    <p class="rline rmin">${RSTAT('minutes', { m: c.minutes })}</p>${voiceLine('roast.out', { seed: r.key }, 'rline rvroast')}<button type="button" class="rfix" id="rfix">${esc(fixSpot.task.label)}</button>`;
   // the unpunished-mistakes and slipped-wins cards are headed by the glossary's names (one name per idea, D3); their counts keep their own units
   const KICK = { miss: 'punish', thrown: 'slip' };
   return `<div class="rkick">${KICK[c.id] ? esc(SX.nameOf(KICK[c.id])) : RSTAT('h.' + c.id)}</div>${big(c.big)}${c.name ? `<div class="rname"><span>${RSTAT(c.lead)}</span> <span data-notr>${esc(c.name)}</span></div>` : ''}${L}${board}${facts}`;
@@ -9286,6 +9305,10 @@ function noteDevice() {
   S.meta.devices = S.meta.devices || {}; S.meta.devices[info.phone ? 'phone' : 'pc'] = info; saveMeta();
 }
 // Settings -> Sounds: which pack plays ("The look's own" follows the look), each with a play button; the Sounds switch under Comfort stays the master
+// Settings -> Coach: the voice of the coach (js/voice.js), each with its preview line in the language of the app (docs/specs/2026-12-19-coach-voices.md)
+const voiceOpt = v => { const L = getLang() === 'he' ? 'he' : 'en', on = (PREF.voice || 'classic') === v;
+  return `<button type="button" class="opt voiceopt ${on ? 'on' : ''}" data-voice-pick="${v}" aria-pressed="${on}"><span class="vo-nm"><b>${esc(VNAME[v][L])}</b><small>${esc(VBLURB[v][L])}</small></span><span class="vo-pv">${esc(VPREV[v][L])}</span></button>`; };
+const coachCard = () => `<section class="card" id="coachcard"><h2>Coach</h2><div class="voiceopts" id="voiceopts">${VOICES.map(voiceOpt).join('')}</div><p class="note" style="margin-top:8px">How the coach talks. The chess facts never change, only the tone: the opener, the praise and the sign-off.</p></section>`;
 const soundsCard = () => `<section class="card" id="soundcard"><h2>Sounds</h2><div class="sndrows">${SOUND_CHOICES.map(v => { const on = (PREF.sounds || 'look') === v, nm = v === 'look' ? "The look's own" : setName(v, LOOKS[v].name); return `<div class="sndrow"><button type="button" class="opt sndopt ${on ? 'on' : ''}" data-k="sounds" data-v="${v}" aria-pressed="${on}"><span ${v === 'look' ? '' : 'data-notr'}>${nm}</span></button><button type="button" class="sndplay" data-play="${v}" aria-label="Play ${nm}">▶</button></div>`; }).join('')}</div></section>`;
 const gameRules = () => S.meta.rules ?? false; // (the profile's config: off by default)
 /* ---- Board and pieces: our own sets (img/sets/sets.json), the look's own first, Classic last (the old pieces on four board colours) ---- */
@@ -9380,6 +9403,42 @@ function srcWire() {
     if (syncOn()) fetchNew({ force: true }).then(() => pumpQueue()).catch(() => {});
   };
 }
+// ---- the daily reminder as a calendar file (docs/specs/2026-12-19-new-users.md section 2: no server, so no push) ----
+// The time is kept on this device (PREF.remindAt). One widget, used in Settings and on Today when the day's plan is done.
+const remindAt = () => (RM.validTime(PREF.remindAt) ? PREF.remindAt : RM.DEFAULT_AT);
+const remindHtml = id => `<div class="remind" id="${id}"><div class="row" style="align-items:center;gap:10px"><input type="time" class="field remindat" value="${remindAt()}" aria-label="Reminder time" data-notr style="width:auto" step="900"><button type="button" class="alt remindbtn">Add a daily reminder to my calendar</button></div><p class="msg remindmsg" role="status"></p></div>`;
+function remindWire(root) {
+  if (!root) return;
+  const inp = root.querySelector('.remindat'), msg = root.querySelector('.remindmsg');
+  inp.onchange = () => { if (RM.validTime(inp.value)) setPref('remindAt', inp.value); else inp.value = remindAt(); };
+  root.querySelector('.remindbtn').onclick = () => {
+    if (RM.validTime(inp.value)) setPref('remindAt', inp.value);
+    const url = location.origin + location.pathname.replace(/index\.html$/, '') + '#today';
+    const ok = RM.downloadIcs(RM.icsReminder({ at: remindAt(), lang: getLang(), url }));
+    msg.className = 'msg remindmsg ' + (ok ? 'ok' : 'bad'); msg.textContent = trNow(ok ? 'Reminder file saved. Open it to add it to your calendar.' : 'The reminder file could not be made.');
+  };
+}
+// ---- Delete my data (Settings). Behind a localhost-only flag (?deldata) until the product decision to ship it. ----
+const DELDATA = typeof location !== 'undefined' && location.hostname === 'localhost' && /[?&]deldata\b/.test(location.search);
+function deleteDataWire() {
+  const open = $('#deldata'); if (!open) return;
+  const box = $('#delbox');
+  open.onclick = () => {
+    open.hidden = true;
+    box.innerHTML = `<div class="helpbox" role="alertdialog" aria-labelledby="delq"><p id="delq"><b>Delete everything saved for this profile? This cannot be undone, and you will be signed out.</b></p>
+      <div class="row"><button type="button" class="alt" id="delyes">Yes, delete everything</button><button type="button" class="alt" id="delno">Keep my data</button></div><p class="msg" id="delmsg" role="status"></p></div>`;
+    $('#delno').onclick = () => { box.innerHTML = ''; open.hidden = false; open.focus(); };
+    $('#delyes').onclick = async () => {
+      const yes = $('#delyes'), no = $('#delno'), m = $('#delmsg'); yes.disabled = no.disabled = true; m.className = 'msg'; m.textContent = trNow('Deleting…');
+      try {
+        const n = await store.eraseProfile(); await store.eraseLocal(); window.__deleted = n; // (window.__deleted: what went, for the browser test)
+        m.className = 'msg ok'; m.textContent = trNow('Deleted. Signing you out…');
+        forgetAccount(); try { await store.signOut(); } catch (e) { /* not signed in (memory mode) */ }
+        setTimeout(() => { location.hash = ''; location.reload(); }, DELDATA && /[?&]nodelreload\b/.test(location.search) ? 3.6e6 : 900);
+      } catch (e) { yes.disabled = no.disabled = false; m.className = 'msg bad'; m.textContent = trNow('Not everything was deleted. Try again.') + (e && e.code ? ' (' + e.code + ')' : ''); }
+    };
+  };
+}
 function vSettings() {
   const opt = (k, v, label, extra = '') => `<button type="button" class="opt ${PREF[k] === v ? 'on' : ''}" data-k="${k}" data-v="${v}" aria-pressed="${PREF[k] === v}">${extra}<span>${label}</span></button>`;
   const sw = (k, label, sub) => `<button type="button" class="item nochev sw" data-sw="${k}" role="switch" aria-checked="${!!PREF[k]}"><span><b>${label}</b><br><small>${sub}</small></span><span class="switch"><i></i></span></button>`;
@@ -9390,6 +9449,7 @@ function vSettings() {
   <section class="card" id="lookcard" style="margin-top:8px"><h2>Look</h2><div class="lookopts">${LOOK_IDS.map(lookOpt).join('')}</div>
     <h3 class="sectitle">Colours</h3><p class="note" id="modeby" hidden>Set by <b data-notr></b></p><div class="opts" id="modeopts">${[['auto', 'Auto'], ['light', 'Light'], ['dark', 'Dark']].map(([v, l]) => opt('mode', v, l, `<b class="aa" data-notr>${v === 'auto' ? '◐' : v === 'light' ? '○' : '●'}</b>`)).join('')}</div></section>
   ${soundsCard()}
+  ${coachCard()}
   ${!profOn ? `<p class="note" style="margin-top:8px">${store.storageMode() === 'db' ? 'Profiles could not be loaded right now. Reopen the app to manage them.' : 'Profiles need you to be signed in.'}</p>` : ''}
   <section class="card" ${profOn ? '' : 'hidden'}><h2>Profiles</h2><div class="list" id="profs">
     ${plist.map(p => `<button type="button" class="item nochev" data-prof="${esc(p.id)}">${pi(p.id === cur ? 'wk' : 'wp')}<span><b>${esc(p.name)}</b>${p.id === cur ? ' <span class="tag win">Active</span>' : ''}<br><small>${p.id === cur ? acctHtml('span') : 'Tap to switch'}</small></span></button>`).join('')}
@@ -9424,9 +9484,11 @@ function vSettings() {
   <section class="card" id="namecard"><h2>Chess.com username</h2><p class="note">Your games are found by this name.</p>
     <input id="ccn" class="field" autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="Chess.com username" value="${esc(USER)}">
     <div class="row"><button type="button" class="alt" id="ccnsave">Save</button></div><p class="msg" id="ccnmsg"></p></section>
+  <section class="card" id="remindcard"><h2>Daily reminder</h2>${remindHtml('remind-s')}<p class="note">Saves a calendar file with one event a day. Open it to add it to your calendar. Nothing is sent anywhere.</p></section>
   <section class="card"><h2>Account</h2><p class="note">Signed in as <b>${esc((store.user && store.user.email) || '')}</b>. ${acctHtml()}. These settings are kept on this device; your training progress is in your Google account.</p>
     <div class="row"><button type="button" class="alt" id="sout">Sign out</button></div>
-    <details class="helpbox" style="margin-top:12px"><summary><b>Bring over progress from a backup file</b></summary><p>Replaces this profile's progress with the backup's.</p><div id="bkin2"></div></details></section>`;
+    <details class="helpbox" style="margin-top:12px"><summary><b>Bring over progress from a backup file</b></summary><p>Replaces this profile's progress with the backup's.</p><div id="bkin2"></div></details></section>
+  ${DELDATA ? `<section class="card" id="delcard"><h2>Delete my data</h2><p class="note">Deletes this profile's games, reviews and opening cards from your account and signs you out. Backup files you saved stay where you put them.</p><div class="row"><button type="button" class="alt" id="deldata">Delete my data</button></div><div id="delbox"></div></section>` : ''}`;
   const FEN = 'r1bqkb1r/pppp1ppp/2n2n2/4p2Q/2B1P3/8/PPPP1PPP/RNB1K1NR w KQkq - 4 4';
   const draw = () => { if (board) board.destroy(); board = new Board($('#b'), { fen: FEN, orientation: 'w' }); board.lastMove('d1h5'); board.arrow('h5f7', 'good'); };
   draw();
@@ -9442,6 +9504,10 @@ function vSettings() {
     if (b.dataset.k === 'board') markSets();
     if (b.dataset.k === 'sounds') preloadPack();
   };
+  for (const b of view.querySelectorAll('[data-voice-pick]')) b.onclick = () => { // the coach's voice: kept in the prefs, used by the next screen that speaks
+    setPref('voice', b.dataset.voicePick);
+    for (const o of view.querySelectorAll('[data-voice-pick]')) { const on = o === b; o.classList.toggle('on', on); o.setAttribute('aria-pressed', on); }
+  };
   for (const b of view.querySelectorAll('[data-play]')) b.onclick = () => previewPack(packFor(b.dataset.play === 'look' ? PREF.look : b.dataset.play, PREF.look));
   // Board and pieces: a pick applies to the boards on screen at once (board.js restyles them in place)
   $('#setcard').onclick = e => { const t = e.target.closest('[data-set]'); if (t) { setPref('set', t.dataset.set); markSets(); } };
@@ -9455,6 +9521,7 @@ function vSettings() {
     forgetAccount(); await store.signOut(); location.hash = ''; location.reload();
   };
   backupPicker($('#bkin2'));
+  remindWire($('#remind-s')); deleteDataWire();
   $('#ccnsave').onclick = async () => {
     const u = $('#ccn').value.trim().toLowerCase(), msg = $('#ccnmsg');
     if (!/^[a-z0-9_-]{3,25}$/.test(u)) { msg.className = 'msg bad'; msg.textContent = trNow('Type your username as it shows on Chess.com.'); return; }
@@ -9868,7 +9935,7 @@ async function bootWarm(rep, url) {
   { const pl = await (S.profilesP || store.loadProfiles()); S.profilesP = null; S.profilesOk = pl !== null; S.profiles = pl || []; }
   step('');
   // for the browser tests, on localhost ?dev only: the state and the card functions
-  if (location.hostname === 'localhost' && /dev/.test(location.search)) Object.assign(window.__ct ||= { }, { setupScreen: vWelcome, swapCourse, lessonFinish, lessonDue, punServes, positionCandidates, convRecSync, convBad, punRun, punPick, punDue, punState, convPoolNow, ensureConvOk, convRec, convPick: punPick, finishCourse, convertCandidates, swapRun, swapMig, weakSpots, swapBuilt, swapPoolNow, swapPick, swapDue, swapState, bcCounts, bcPick, bcDue, bcPoolNow, drillState, S, CD, TREES, activeTrees, prepTrees, allTrees, planTrees, prepOn, allDueN, regOf, cardsOf, treeDue, nowCtx, daily, learnBlock, newMovesLeft, dayNewLimit, treeBudget, lastGameUnreviewed, pieceItem, treeNext, PL, paceStart, paceStop, dayHours, caroMatch, bossCandidates, reviewMoves, PREF, ana: () => ({ open: !!ANA, now: anaNow() }), engineWaiting: () => engine.waiting(), SP, sparScope, sparTargets, sparPlanScope, learnChain, PR, prepById, prepMake, prepSave, prepReady, scoutKept, focusSpots, focusDone, forceSpots: list => { FORCED_SPOTS = Array.isArray(list) ? list : null; }, ensureCards, bcPuzzles, replyRateLine, focusList, focusGraded, bforceLeft, markSeen, puzState, thrPoolNow, thrDue, thrDay, thrState, thrSearch, thrCatchUp, refMig, thrMissedOpen, thrPickNew, thrDueCount, ownerNow, villainStats, loadSeed, storeGame: g => store.put('games', g.id, gameDoc(g)), thrRunList: list => { S.thrList = list; go('thrdrill-list'); }, snapshot: () => SX.snapshot(saveOf()), saveOf, SX });
+  if (location.hostname === 'localhost' && /dev/.test(location.search)) Object.assign(window.__ct ||= { }, { store, setupScreen: vWelcome, swapCourse, lessonFinish, lessonDue, punServes, positionCandidates, convRecSync, convBad, punRun, punPick, punDue, punState, convPoolNow, ensureConvOk, convRec, convPick: punPick, finishCourse, convertCandidates, swapRun, swapMig, weakSpots, swapBuilt, swapPoolNow, swapPick, swapDue, swapState, bcCounts, bcPick, bcDue, bcPoolNow, drillState, S, CD, TREES, activeTrees, prepTrees, allTrees, planTrees, prepOn, allDueN, regOf, cardsOf, treeDue, nowCtx, daily, learnBlock, newMovesLeft, dayNewLimit, treeBudget, lastGameUnreviewed, pieceItem, treeNext, PL, paceStart, paceStop, dayHours, caroMatch, bossCandidates, reviewMoves, PREF, ana: () => ({ open: !!ANA, now: anaNow() }), engineWaiting: () => engine.waiting(), SP, sparScope, sparTargets, sparPlanScope, learnChain, PR, prepById, prepMake, prepSave, prepReady, scoutKept, focusSpots, focusDone, forceSpots: list => { FORCED_SPOTS = Array.isArray(list) ? list : null; }, ensureCards, bcPuzzles, replyRateLine, focusList, focusGraded, bforceLeft, markSeen, puzState, thrPoolNow, thrDue, thrDay, thrState, thrSearch, thrCatchUp, refMig, thrMissedOpen, thrPickNew, thrDueCount, ownerNow, villainStats, loadSeed, storeGame: g => store.put('games', g.id, gameDoc(g)), thrRunList: list => { S.thrList = list; go('thrdrill-list'); }, snapshot: () => SX.snapshot(saveOf()), saveOf, SX });
   if (location.hostname === 'localhost' && /dev/.test(location.search)) Object.assign(window.__ct, { resultScreen, lessonList: () => LESSONS, navState: () => ({ inSession, guard: !!S.guard, ana: !!ANA, depth: S.navDepth || 0 }) }); // dev only: the end screens' coach and confetti (e2e/artwire.mjs)
   if (location.hostname === 'localhost' && /dev/.test(location.search)) Object.assign(window.__ct, { skillData: () => skillData(), skillFacts: () => S.skf, SKQ, setSkill, skillWeekCheck, skillClear: () => { S.skf = {}; skillDirty(); for (const g of S.games) setSkill(g); }, skillSetWeek: sw => { S.meta.skillWeek = sw; saveMeta(); }, skillPlanEntry: () => skillPlanEntry(focusSpots()) }); // dev only: the skills (e2e/skills.mjs)
   if (!USER) await decideUser();
