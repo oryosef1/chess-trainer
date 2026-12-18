@@ -168,12 +168,13 @@ export async function desktop({ url, browser }) {
           check(dev, `Me: ${hr} opens beside the Me page, its row marked`, d.hash === hr && d.list === 'me' && d.cur === hr && d.bar, JSON.stringify(d));
           await screen(page, dev, `${hr} beside Me`);
         }
-        await go(page, 'settings', 2000);
-        check(dev, 'Settings opens beside the Me page', (await page.evaluate(() => document.querySelector('main#view > .dsk-list')?.dataset.list)) === 'me', '');
+        // Settings from Me's gear: beside the Me page; Esc goes back to where he came from (the top bar's back), Me
+        await go(page, 'me', 2000); await page.click('.dsk-list a[href="#settings"]'); await sleep(page, 2000);
+        check(dev, 'Settings opens beside the Me page', (await page.evaluate(() => location.hash === '#settings' && document.querySelector('main#view > .dsk-list')?.dataset.list)) === 'me', '');
         await screen(page, dev, 'Settings beside Me');
         if (big) {
           await page.keyboard.press('Escape'); await sleep(page, 1800);
-          check(dev, 'keys: Esc closes a sub-page of Me to Me', await page.evaluate(() => location.hash === '#me' && !!document.querySelector('main#view > .dsk-list')), await page.evaluate(() => location.hash));
+          check(dev, 'keys: Esc closes a sub-page of Me back to Me', await page.evaluate(() => location.hash === '#me' && !!document.querySelector('main#view > .dsk-list')), await page.evaluate(() => location.hash));
           // Enter on Today starts the Next block; Esc comes back; H on a puzzle gives the hint
           await go(page, 'today', 2500); await page.keyboard.press('Enter'); await sleep(page, 2500);
           const t1 = await page.evaluate(() => ({ hash: location.hash, bar: !!document.querySelector('.topbar') }));
