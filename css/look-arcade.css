@@ -58,7 +58,7 @@ html[data-look=arcade]{background:var(--bg)}
 [data-look=arcade] :is(button,a,textarea,input,[tabindex]):focus-visible{outline-color:var(--arcade-sel-line)}
 
 /* ---- buttons: chunky, a pressable bottom edge that flattens on press (springy on release). --arcade-be is the edge colour ---- */
-[data-look=arcade] button:where(:not(.item,.opt,.x,.bsz,.ana,.flip,.rx,.ghost,.cnt,.lookopt,.tile,.moves button,.errbar button)){--arcade-be:var(--arcade-brand-edge);font-family:var(--f-head);font-weight:600;letter-spacing:.01em;box-shadow:0 var(--btn-edge) 0 var(--arcade-be);transition:transform var(--dur-m) var(--ease),box-shadow var(--dur-m) var(--ease),filter var(--dur-s)}
+[data-look=arcade] button:where(:not(.item,.opt,.x,.home,.bsz,.ana,.flip,.rx,.ghost,.cnt,.lookopt,.tile,.moves button,.errbar button)){--arcade-be:var(--arcade-brand-edge);font-family:var(--f-head);font-weight:600;letter-spacing:.01em;box-shadow:0 var(--btn-edge) 0 var(--arcade-be);transition:transform var(--dur-m) var(--ease),box-shadow var(--dur-m) var(--ease),filter var(--dur-s)}
 [data-look=arcade] button.alt{--arcade-be:var(--arcade-edge);background:var(--surface);color:var(--arcade-sel);border:var(--line-w) solid var(--line)}
 [data-look=arcade] button.acc{--arcade-be:var(--arcade-acc-edge)}
 [data-look=arcade] button.ghost{font-family:var(--f-head);font-weight:600;color:var(--arcade-sel)}
@@ -71,14 +71,14 @@ html[data-look=arcade]{background:var(--bg)}
 /* the big actions (the hero's Start, the action bar) shout in capitals; Hebrew has no case and stays as it is */
 [data-look=arcade] :is(.hero,.actions,#act,#actions) > button,[data-look=arcade] :is(.hero,#act,#actions) > a > button{text-transform:uppercase;letter-spacing:.05em;font-weight:700}
 [data-look=arcade] body.session :is(.actions,#act,#actions) > button,[data-look=arcade] body.session :is(#act,#actions) > a > button{font-size:calc(14px*var(--desk-scale,1));letter-spacing:.03em}
-[data-look=arcade] button:where(:not(.item,.opt,.x,.bsz,.ana,.flip,.rx,.ghost,.cnt,.lookopt,.tile,.moves button,.errbar button)):active:where(:not(:disabled)){transform:translateY(var(--btn-edge));box-shadow:0 0 0 var(--arcade-be);transition-duration:60ms;transition-timing-function:ease-out}
+[data-look=arcade] button:where(:not(.item,.opt,.x,.home,.bsz,.ana,.flip,.rx,.ghost,.cnt,.lookopt,.tile,.moves button,.errbar button)):active:where(:not(:disabled)){transform:translateY(var(--btn-edge));box-shadow:0 0 0 var(--arcade-be);transition-duration:60ms;transition-timing-function:ease-out}
 [data-look=arcade] button:disabled{box-shadow:none}
-@media (hover:hover){[data-look=arcade] button:where(:not(.item,.opt,.x,.bsz,.ana,.flip,.rx,.cnt,.lookopt,.tile,.moves button,.errbar button)):hover:where(:not(:disabled)){filter:brightness(1.06)}}
+@media (hover:hover){[data-look=arcade] button:where(:not(.item,.opt,.x,.home,.bsz,.ana,.flip,.rx,.cnt,.lookopt,.tile,.moves button,.errbar button)):hover:where(:not(:disabled)){filter:brightness(1.06)}}
 [data-look=arcade] .btnlink{border-radius:var(--r-btn);color:var(--brand-ink);box-shadow:0 var(--btn-edge) 0 var(--arcade-brand-edge);font-family:var(--f-head);transition:transform var(--dur-m) var(--ease),box-shadow var(--dur-m) var(--ease)}
 [data-look=arcade] .btnlink:active{transform:translateY(var(--btn-edge));box-shadow:0 0 0 var(--arcade-brand-edge);transition-duration:60ms}
 [data-look=arcade] .btnlink span{background:var(--arcade-shine)}
 [data-look=arcade] .topbar .x .ico,[data-look=arcade] .back .ico{stroke-width:2.6}
-[data-look=arcade] .topbar .x,[data-look=arcade] .topbar .bsz,[data-look=arcade] .topbar .ana,[data-look=arcade] .topbar .flip{color:var(--soft)}
+[data-look=arcade] .topbar .x,[data-look=arcade] .topbar .home,[data-look=arcade] .topbar .bsz,[data-look=arcade] .topbar .ana,[data-look=arcade] .topbar .flip{color:var(--soft)}
 [data-look=arcade] .topbar .bsz{font-family:var(--f-head)}
 
 /* ---- cards and lists: 2px lines, a 4px bottom edge ---- */

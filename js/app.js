@@ -1050,7 +1050,7 @@ const NEW_FEATURES = ['surprise', 'refute', 'convert', 'rush', 'vision', 'blind'
 // nav: a real navigation (a hashchange, go(), leaving a session) animates; 1 = deeper, -1 = shallower. A redraw (routeIdle, a language change) passes nothing.
 let lastDepth = 0, routed = false;
 function route(nav) {
-  routed = true;
+  routed = true; LIVE_SESS = null; // (a session's history entry belongs to the session that pushed it: see pushSess)
   anaShut(); // leaving for another page from the analysis board: the screen under it goes too (its pace counted up to when it was left)
   FLIPPED = false; // a new page: its boards in their own orientation
   inSession = null; paceStop(PACE && PACE.count ? PACE.count() : 0); CAPNOTE = null;
@@ -1069,7 +1069,7 @@ function route(nav) {
   if (NEW_FEATURES.includes(name) && !(S.meta.seenFeat || []).includes(name)) { S.meta.seenFeat = [...(S.meta.seenFeat || []), name]; saveMeta(); }
   const views = { roast: vRoast, analysis: vAnalysis, lessons: vLessons, lesson: vLesson, caroline: vCaroLine, spar: vSpar, vision: vVision, blind: vBlind, week: vWeek, bcdrill: vBcDrill, thrdrill: vThrDrill, swapdrill: vSwapDrill, pundrill: vPunDrill, bforce: vBForce, rush: vRush, rookend: vRookEnd, models: vModels, model: vModel, dtree: vDTree, dline: vWhiteLine, dragon: () => vTree(TREES.dragon), dragonline: vWhiteLine, grtree: () => vTree(TREES.gr), grline: vWhiteLine, najdorf: () => vTree(TREES.najdorf), najline: vWhiteLine, trades: vTrades, refute: vRefute, convert: vConvert, whiteline: vWhiteLine, white: vWhite, play: vPlay, endgames: vEndgames, eg: vEg, calc: (id) => calcSession(5, id || null), me: vProgress, settings: vSettings, surprise: vSurprise, scout: vScout, prep: vPrep, warmup: vWarmup, tactics: vTrain, tr: vGroup, openings: vOpenings, patterns: vPatterns, today: vToday, intro: vIntro, games: vGames, game: vGame, fix: vFix, train: vTrain, deck: vDeck, boss: vBoss, caro: vCaro, villains: vSpots, trophies: vTrophies, progress: vProgress, skill: vSkill, import: vImport };
   if (!hasRep() && ['caro', 'white', 'dtree', 'caroline', 'whiteline', 'dline', 'dragon', 'dragonline', 'grtree', 'grline', 'najdorf', 'najline', 'spar', 'surprise', 'prep'].includes(name)) vNoRep();
-  else if (['caro', 'caroline', 'dragon', 'dragonline', 'grtree', 'grline', 'dtree', 'dline', 'najdorf', 'najline'].includes(name) && TREES[name.startsWith('dragon') ? 'dragon' : name.startsWith('gr') ? 'gr' : name.startsWith('caro') ? 'caro' : name.startsWith('naj') ? 'najdorf' : 'd'].off) go('openings');
+  else if (['caro', 'caroline', 'dragon', 'dragonline', 'grtree', 'grline', 'dtree', 'dline', 'najdorf', 'najline'].includes(name) && TREES[name.startsWith('dragon') ? 'dragon' : name.startsWith('gr') ? 'gr' : name.startsWith('caro') ? 'caro' : name.startsWith('naj') ? 'najdorf' : 'd'].off) location.replace('#openings'); // (replace: Back must not land on the address that sends him on again)
   else if (!deskSplit(h, views)) (views[name] || vToday)(...args);
   window.scrollTo(0, 0);
   roastCheck(); fpNotice();
@@ -1184,9 +1184,17 @@ const go = h => {
 // Training screens share one layout: a top bar (leave, title, count, progress), the board,
 // a panel under it, and a fixed bar of actions at the bottom. The tabs are hidden meanwhile.
 function topbar(title, { sub = '', subName = '', subHtml = '', cnt = '', pct = null, close = 'today' } = {}) {
-  return `<header class="topbar"${areaOfHash() ? ` data-area="${areaOfHash()}"` : ''}><button type="button" class="x" data-close="${esc(close)}" aria-label="Back"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button>
+  return `<header class="topbar"${areaOfHash() ? ` data-area="${areaOfHash()}"` : ''}><button type="button" class="x" data-close="${esc(close)}" aria-label="Back"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button>${homeBtn()}
     <div class="tt"><b>${esc(title)}</b>${subHtml ? `<small class="wrap2">${subHtml}</small>` : sub ? `<small class="wrap2">${esc(sub)}${subName ? ` <span data-notr>${esc(subName)}</span>` : ''}</small>` : ''}${CAPNOTE ? `<small class="plancap">${esc(capNote(CAPNOTE))}</small>` : ''}</div>${anaBtn()}${flipBtn()}<button type="button" class="bsz" aria-label="Board size"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="4" width="16" height="16" rx="2"/><path d="M4 12h16M12 4v16"/></svg><span></span></button>${cnt ? `<span class="cnt">${esc(cnt)}</span>` : ''}
     ${pct != null ? `<div class="progress"><i style="width:${Math.round(pct)}%"></i></div>` : ''}</header>`;
+}
+// Home: a house in every top bar (and the roast), to Today. A session saves as it goes, so it leaves without asking; a coach game with moves asks first.
+const homeLabel = () => (getLang() === 'he' ? 'בית' : 'Home');
+const HOME_SVG = '<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 11l8-7 8 7"/><path d="M6 9.5V20h12V9.5"/></svg>';
+const homeBtn = () => `<button type="button" class="home" aria-label="${homeLabel()}" title="${homeLabel()}">${HOME_SVG}</button>`;
+function goHome() {
+  if (S.guard && !(S.guard.idle && S.guard.idle())) return askLeave(() => { S.guard = null; go('today'); });
+  S.guard = null; go('today');
 }
 // "Analyze from here": a magnifier over a line of play; shown only while the screen gives a position (anaHere). A computer shows its key.
 const anaLabel = () => (getLang() === 'he' ? 'נתח מכאן' : 'Analyze from here');
@@ -2457,6 +2465,7 @@ function boardDemo(el, { start, moves, me, firstLast = null, notes = null, marks
       el.querySelector('.dt').innerHTML = `${note}${mine ? 'Green arrow: your next move' : 'Red arrow: his next move'}, ${esc(sans[k])}. Tap ▶.`;
     } else el.querySelector('.dt').innerHTML = `${note}${notes ? '' : `End of the line: ${esc(sans.join(' '))}.`}`;
     el.querySelector('.di').textContent = `${k} of ${played.length}`;
+    el.querySelector('.dp').disabled = k <= 0; el.querySelector('.dn').disabled = k >= steps.length - 1; // (at an end a step does nothing: it says so)
   };
   draw.at = () => k; draw.n = () => steps.length - 1; // (the ◀ ▶ under the board drive the same steps)
   el.querySelector('.dp').onclick = () => draw(k - 1);
@@ -2502,7 +2511,8 @@ function playOut({ startFen, color, lastUci = null, title = 'Play it out', onExi
   // exam: the end, and the way on
   const examEnd = why => {
     if (examDone) return; examDone = true; ended = true; busy = false; board.disable(); delete document.body.dataset.poReady;
-    const more = why === 'max' || why === 'stop' ? () => { examDone = false; ended = false; unlimited = true; maxMoves = Infinity; streak = 0; resume(); } : null;
+    const more = why === 'max' || why === 'stop' ? () => { if (!examDone) return; /* once per verdict: a second call would start a second reply */ examDone = false; ended = false; unlimited = true; maxMoves = Infinity; streak = 0; resume(); } : null;
+    if (window.__ct && window.__ct.badRecord && rec.plies.length > 1) rec.plies[rec.plies.length - 1].uci = 'a1a1'; // dev only: a record that does not replay (e2e/nav-flows.mjs)
     if (onDone) onDone(rec, why, more);
   };
   // exam: a search seen from his side; after Keep playing, 3 in a row at 97% or more (or 3% or less) decide the game
@@ -2537,6 +2547,7 @@ function playOut({ startFen, color, lastUci = null, title = 'Play it out', onExi
   say('');
   const myMoves = () => hist.slice(1).filter((_, k) => new Chess(hist[k].fen).turn() === color).length;
   const movesText = () => {
+    for (const id of ['#undo', '#restart']) { const b = $(id); if (b) b.disabled = hist.length < 2; } // nothing played: nothing to undo or restart
     const c = new Chess(startFen); const out = [];
     for (const h of hist.slice(1)) { try { const w = c.turn() === 'w', n = c.moveNumber(), m = c.move({ from: h.uci.slice(0, 2), to: h.uci.slice(2, 4), promotion: h.uci[4] || 'q' }); out.push((w ? `${n}.` : out.length ? '' : `${n}...`) + m.san); } catch (err) { break; } }
     $('#pmoves').textContent = out.length ? out.join(' ') : exam ? '' : `Your move. The engine plays at ${LEVELS[lvk()].label === 'Full' ? 'full strength' : 'about ' + LEVELS[lvk()].label}.`;
@@ -2617,6 +2628,7 @@ function playOut({ startFen, color, lastUci = null, title = 'Play it out', onExi
     return false;
   };
   const yourTurn = async () => {
+    if (examDone) return; // the exam ended (Stop, the last move) while his reply was on its way: the verdict has the board
     const top = hist[hist.length - 1];
     await board.set(top.fen, true); board.lastMove(top.uci); movesText();
     if (over(top.fen)) { board.disable(); if (exam) { const lp = rec.plies[rec.plies.length - 1]; if (lp && lp.evNext === undefined) lp.evNext = null; examEnd('over'); } return; }
@@ -2635,10 +2647,11 @@ function playOut({ startFen, color, lastUci = null, title = 'Play it out', onExi
   };
   const engineMove = async (res, fen) => {
     if (gone() || !res.l.length) return;
-    await anaIdle(); if (gone()) return; // his reply waits while the analysis board is open
+    await anaIdle(); if (gone() || examDone || ended) return; // his reply waits while the analysis board is open
     let u = (replyFn && replyFn(fen, res)) || (lvk() === 'club' ? sparReply(fen, res) : pickReply(res, fen, lvk()));
     { const fx = window.__ct && window.__ct.fixedReply; if (Array.isArray(fx) && fx.length) { const c = fx.shift(); if (new Chess(fen).moves({ verbose: true }).some(m => m.from + m.to + (m.promotion || '') === c)) u = c; } } // dev only: a seeded reply for the e2e
     const mv = await board.play(u); moveSound(mv);
+    if (gone() || examDone) return;
     hist.push({ fen: board.fen(), uci: u });
     if (exam) rec.plies.push({ fen, fenAfter: board.fen(), uci: u, san: mv ? mv.san : uciToSan(fen, u), ev: res, evNext: undefined });
     await yourTurn();
@@ -2654,7 +2667,7 @@ function playOut({ startFen, color, lastUci = null, title = 'Play it out', onExi
     if (!reply.l.length) { await board.set(before, false); busy = false; board.enable(color); say('The engine did not answer. Try your move again.', 'bad'); return; }
     if (exam) { // as in a real game: the move stands, nothing is checked or said
       rec.plies.push({ fen: before, fenAfter: after, uci, san, ev: mine, evNext: reply });
-      hist.push({ fen: after, uci }); movesText(); busy = false;
+      hist.push({ fen: after, uci }); movesText(); // (busy stays on through his reply: Stop is refused meanwhile, or it would end the exam with a reply still to be played)
       if (noteSearch(reply.l[0])) return;
       if (myMoves() >= maxNow()) return examEnd('max');
       return engineMove(reply, after);
@@ -5000,6 +5013,7 @@ async function vModel(idx) {
   const paint = () => {
     $('#lm').innerHTML = m.san.slice(0, k).map((s, n) => `<span class="${qs.has(n) ? 'now' : ''}">${esc(label(n))}</span>`).join(' ');
     $('#lm').scrollTop = 1e6;
+    $('#back').disabled = k <= 0 || !!asking; $('#fwd').disabled = !!asking; // (while a move is asked, the steps do nothing)
     const left = m.moments.filter(x => x.ply >= k && !answered.has(x.ply)).length;
     $('#prompt').textContent = asking ? `Move ${Math.floor(k / 2) + 1}: what did ${winName} play?` : k >= m.san.length ? `Game over: ${m.result}.` : `${left} key moment${left === 1 ? '' : 's'} left. Step through, or jump to the next question.`;
   };
@@ -5326,7 +5340,7 @@ function blindStep(level, list, i, right) {
   $('#msg').className = 'msg'; $('#msg').textContent = `Then find ${me === 'w' ? 'White' : 'Black'}'s next move: tap the piece's square (where it stands after those moves), then its target.`;
   let from = null;
   const off = board.onTap(async sq => {
-    if (!from) { from = sq; board.mark(sq, 'hint'); return; }
+    if (!from) { from = sq; board.mark(sq, 'hint'); if ($('#clr')) $('#clr').disabled = false; return; }
     off(); board.clearMarks('hint');
     let uci = from + sq; const pc = endPos.get(from); if (pc && pc.type === 'p' && (sq[1] === '8' || sq[1] === '1')) uci += 'q';
     let ok = uci === answerU;
@@ -5342,8 +5356,8 @@ function blindStep(level, list, i, right) {
     $('#act').innerHTML = '<button type="button" id="nx">Next</button>'; $('#nx').onclick = () => blindStep(level, list, i + 1, right);
     showBelowBoard($('#msg'));
   });
-  $('#act').innerHTML = '<button type="button" class="alt" id="clr">Clear tap</button>';
-  $('#clr').onclick = () => { from = null; board.clearMarks('hint'); };
+  $('#act').innerHTML = '<button type="button" class="alt" id="clr" disabled>Clear tap</button>'; // (nothing tapped yet: nothing to clear)
+  $('#clr').onclick = () => { from = null; board.clearMarks('hint'); $('#clr').disabled = true; };
 }
 
 /* ---- weekly report: This week and Last week (js/stats.js snapshot, the numbers of Me's This week card), the rating line, the villains, your focus ---- */
@@ -5623,10 +5637,35 @@ function sparPlayOut(sess, round, fen) {
     onDone: (rec, why, more) => { if (sid === SID) sparVerdict(sess, round, rec, why, more); } });
 }
 // the verdict of a play-out: his worst move searched again deeper first (at most 2 rechecks), then the panel
+// how many plies of a play-out record replay: each move legal in its position, each position the one the move before it made
+function sparGoodPlies(rec) {
+  const key = f => f.split(' ').slice(0, 4).join(' ');
+  for (let k = 0; k < rec.plies.length; k++) {
+    const x = rec.plies[k];
+    try { const c = new Chess(x.fen); if (!c.playUci(x.uci) || key(c.fen()) !== key(x.fenAfter)) return k; } catch (e) { return k; }
+    if (k + 1 < rec.plies.length && key(rec.plies[k + 1].fen) !== key(x.fenAfter)) return k + 1;
+  }
+  return rec.plies.length;
+}
+function sparNoReview(sess, round) {
+  const rec = round.record, color = round.T.side;
+  $('#msg').className = 'msg bad'; $('#msg').textContent = SPT.noReview; $('#prompt').textContent = '';
+  $('#exp').innerHTML = `<div class="helpbox"><p>${esc(SPT.noReviewSub)}</p></div>`;
+  anaHere(() => ({ moves: [...round.ucis, ...rec.plies.map(x => x.uci)], color }));
+  $('#act').innerHTML = `<button type="button" class="alt" id="spana">${esc(SPT.analyse)}</button><button type="button" id="nx">${esc(sess.i + 1 >= sess.queue.length ? SPT.results : SPT.nextLine)}</button>`;
+  $('#actions').style.display = 'none';
+  $('#spana').onclick = () => sparAnalyse(sess, round); $('#nx').onclick = () => sparNext(sess);
+}
 async function sparVerdict(sess, round, rec, why, more) {
   const sid = SID, color = round.T.side;
   round.record = rec; round.why = why;
   $('#actions').style.display = 'none';
+  { const good = sparGoodPlies(rec);
+    if (good < rec.plies.length) { // a record that does not replay: nothing is judged from it (no chips, no counts); the way on stays
+      console.warn('spar: the play-out record does not replay after ply ' + good);
+      rec.plies.length = good; round.verdict = null; round.bad = true; round.endText = SPT.noReview;
+      return sparNoReview(sess, round);
+    } }
   if (!rec.plies.some(x => x.fen.split(' ')[1] === color)) { // stopped before any move of his: nothing to judge
     round.record = null; round.verdict = null; round.endText = SPT.stopped;
     $('#msg').className = 'msg'; $('#msg').textContent = SPT.stopped; $('#prompt').textContent = '';
@@ -5664,6 +5703,11 @@ const sparEndText = (rec, why, color) => {
 };
 // the worst move, if it is a Mistake or worse: its position, the arrows and the explanation (as at the end of a coach game)
 function sparWorst(round) {
+  // a play-out record that does not replay (seen once in a long e2e run: a ply whose position and move disagree) must not leave the verdict
+  // screen without its buttons: the panel is drawn without the worst-move block, and Next line, Analyse stay
+  try { return sparWorstOf(round); } catch (e) { console.warn('sparWorst: the record did not replay: ' + e.message); return null; }
+}
+function sparWorstOf(round) {
   const v = round.verdict, rec = round.record; if (!v || !v.mistakes.length) return null;
   const w = v.mistakes.slice().sort((a, b) => b.loss - a.loss)[0], x = rec.plies[w.i];
   if (!x.ev || !x.ev.l.length || !x.evNext || !x.evNext.l.length) return { w, x, best: null, lines: [], practice: null };
@@ -5712,22 +5756,30 @@ function sparShowVerdict(sess, round, { more = null, restored = false } = {}) {
 function sparAnalyse(sess, round) {
   const ucis = [...round.ucis, ...(round.record ? round.record.plies.map(x => x.uci) : [])];
   const wst = round.verdict && round.verdict.worst, ply = round.record && wst && round.verdict.mistakes.length ? round.record.startPly + wst.i + 1 : ucis.length;
-  inSession = null;
+  sess.hash0 = location.hash === '#spar-back' ? (sess.hash0 || '#spar') : location.hash; // the session's own address, put back by sparBack
+  inSession = null; if (history.state && history.state.s) RESUME_SESS.add(history.state.s);
   try { history.replaceState(history.state, '', '#spar-back'); } catch (e) { /* not allowed here */ }
   openAnalysis(new Chess().fen(), round.T.side, 'spar-back', { moves: ucis, ply });
 }
 // #spar-back: the screen he left for the analysis board: the current line's end (without Keep playing), or the summary
 function sparBack() {
   const sess = S.sparSess;
+  // the entry he returned to was the session's own: it gets its address back (not a second entry, not "#spar-back" for the rest of the session,
+  // which made Back land on a stale address and the top bar's arrow loop)
+  const home = (sess && sess.hash0) || '#spar';
+  { const t = history.state && history.state.s; if (t) { RESUME_SESS.delete(t); LIVE_SESS = t; } }
+  try { history.replaceState(history.state, '', home); } catch (e) { /* not allowed here */ }
   if (!sess) return vSpar();
+  inSession = home;
   if (sess.done) return (sess.summary || sparSummary)(sess, { again: true });
   const round = sess.rounds[sess.i]; if (!round || !round.ended) return vSpar();
-  enterSession(); cleanup();
+  cleanup();
   // (a prep's spar, docs/specs/2026-12-18-prep.md D8, brings its own title, sub and way back)
   sparLayout(topbar(sess.title || SPT.title, { sub: sess.sub || sess.scope.name, subName: sess.subName || '', cnt: `${sess.i + 1} / ${sess.queue.length}`, pct: (sess.i + 1) / sess.queue.length * 100, close: sess.close || 'spar' }));
   const fen = round.record ? round.record.plies[round.record.plies.length - 1].fenAfter : round.fen;
   board = new Board($('#b'), { fen, orientation: round.T.side });
   sparHook(sess, round);
+  if (round.bad) return sparNoReview(sess, round);
   if (round.verdict) return sparShowVerdict(sess, round, { restored: true });
   anaHere(() => ({ moves: round.ucis.slice(), color: round.T.side }));
   $('#msg').className = 'msg ' + (round.slips.length ? 'bad' : 'ok');
@@ -6074,7 +6126,10 @@ function navSync() {
 }
 navSync();
 window.addEventListener('popstate', navSync); window.addEventListener('hashchange', navSync);
-function pushSess() { try { history.pushState({ s: 1, d: (S.navDepth || 0) + 1 }, '', location.href); } catch (e) { /* not allowed here */ } navSync(); }
+// A session entry carries a token of the session that pushed it (this page load's nonce + a counter). Forward into an entry whose session is gone
+// (it was left, or the page was reloaded since) cannot show it: it goes back to the entry he was on.
+const SESS_NONCE = Math.random().toString(36).slice(2) + Date.now().toString(36); let SESS_N = 0, LIVE_SESS = null; const RESUME_SESS = new Set(); // (RESUME_SESS: a session left for the analysis board, whose entry comes back to life at sparBack)
+function pushSess() { LIVE_SESS = SESS_NONCE + ':' + (++SESS_N); try { history.pushState({ s: LIVE_SESS, d: (S.navDepth || 0) + 1 }, '', location.href); } catch (e) { /* not allowed here */ } navSync(); }
 let inSession = null;
 function enterSession() { if (inSession === location.hash) return; inSession = location.hash; pushSess(); }
 window.addEventListener('popstate', () => {
@@ -6083,19 +6138,22 @@ window.addEventListener('popstate', () => {
   // Forward into an analysis board already closed: nothing happens (back to the entry he was on, silently)
   if (!ANA && history.state && history.state.ana) { skipPop = true; try { history.back(); } catch (e) { skipPop = false; } return; }
   if (skipPop) { skipPop = false; return; }
+  // Forward into a session's entry after he left it: the session is gone and the address is the screen he is on, so the entry cannot be shown
+  // (it showed the page under it, with the session's history on top, and Back then landed on the wrong page): back to the entry he was on
+  if (!inSession && history.state && history.state.s && history.state.s !== LIVE_SESS && !RESUME_SESS.has(history.state.s)) { skipPop = true; try { history.back(); } catch (e) { skipPop = false; } return; }
   if (inSession && location.hash === inSession) {
     // a game in progress asks first
-    if (S.guard) { pushSess(); return askLeave(); }
+    if (S.guard && !(S.guard.idle && S.guard.idle())) { pushSess(); return askLeave(); }
     inSession = null; route(-1);
   }
 });
-function askLeave() {
+function askLeave(onLeave = null) {
   if (document.getElementById('leavebar')) return;
   const g = S.guard, el = document.createElement('div'); el.id = 'leavebar'; el.className = 'leavebar';
   el.innerHTML = `<p><b>${esc(g.msg)}</b></p><div class="row"><button type="button" class="alt" id="lstay">Stay</button><button type="button" id="lgo">Leave</button></div>`;
   document.body.appendChild(el);
   $('#lstay').onclick = () => el.remove();
-  $('#lgo').onclick = () => { el.remove(); S.guard = null; inSession = null; skipPop = true; try { history.back(); } catch (e) { skipPop = false; } route(); };
+  $('#lgo').onclick = () => { el.remove(); if (onLeave) return onLeave(); S.guard = null; inSession = null; skipPop = true; try { history.back(); } catch (e) { skipPop = false; } route(); };
 }
 
 async function calcSession(n, onlyId = null, dueOnly = false) {
@@ -7500,6 +7558,7 @@ function anaBoard(root, { start, startLast = null, color = 'w', back = 'train', 
     const my = ++token, h = line[cur];
     await bd.set(h.fen, true); bd.lastMove(h.uci); bd.enable(null);
     paintMoves(); paintMark(); paintAGraph(); paintOpening();
+    $('#aprev').disabled = cur <= 0; $('#anext').disabled = cur >= line.length - 1; // (a button at the end of the line does nothing: it says so)
     putCoach(h);
     if (cur > 0 && !h.coach) coach(cur);
     $('#lines').innerHTML = '<p class="note" style="padding:12px 14px">Thinking…</p>';
@@ -7700,7 +7759,7 @@ function vPlay() {
 }
 function coachGame({ color, mode, routine = false, clock = null, resume = null }) {
   enterSession(); cleanup(); paceStart('coach', 1);
-  S.guard = { msg: 'Leave this game? You can continue it later from Play the coach.' }; holdEngine();
+  S.guard = { msg: 'Leave this game? You can continue it later from Play the coach.', idle: () => !hist.slice(1).some((h, k) => new Chess(hist[k].fen).turn() === color) }; holdEngine(); // (idle: none of HIS moves made yet (a Black player's game begins with the engine's), so nothing to lose: Back leaves without asking)
   const coached = mode === 'coached';
   LEVELS.coach = { label: 'adaptive', window: coachWindow() };
   const startFen = new Chess().fen();
@@ -8416,7 +8475,7 @@ function egMoments() {
   return out.filter(x => !x.done).concat(out.filter(x => x.done));
 }
 function egMine(list, i, wins) {
-  cleanup(); if (i === 0 && list.length) paceStart('endgame', list.length);
+  enterSession(); cleanup(); if (i === 0 && list.length) paceStart('endgame', list.length);
   if (!list.length) return resultScreen('Your endgames', 'endgames', 'No endgame mistakes yet', '<p>When you misplay an endgame in a game you import, it shows up here to replay.</p>', '<button type="button" id="b">Back</button>'), $('#b').onclick = () => go('endgames');
   if (i >= list.length) {
     resultScreen('Your endgames', 'endgames', `${wins} of ${list.length} done`, '<p>Each one you win or hold moves to the back of the list. The rest come first next time.</p>',
@@ -8636,7 +8695,7 @@ async function vRoast(arg) {
   const sid = SID, key = keyOfArg(arg) || roastLatest(), rtl = getLang() === 'he';
   document.body.classList.add('roasting'); LEAVERS.add(() => document.body.classList.remove('roasting'));
   const close = () => { if ((S.navDepth || 0) > 0) history.back(); else go(S.lastPage || 'today'); };
-  view.innerHTML = `<div class="roast rc-cover" id="roast" role="dialog" aria-label="${esc(RSTAT('me.row'))}"><button type="button" class="rx" id="rx" aria-label="${esc(RSTAT('close'))}">×</button><div class="rbody" id="rbody"><p class="rline" id="rload">${RSTAT(key ? 'loading' : 'nothing')}</p></div></div>`;
+  view.innerHTML = `<div class="roast rc-cover" id="roast" role="dialog" aria-label="${esc(RSTAT('me.row'))}"><button type="button" class="rx rhome" id="rhome" aria-label="${homeLabel()}" title="${homeLabel()}">${HOME_SVG}</button><button type="button" class="rx" id="rx" aria-label="${esc(RSTAT('close'))}">×</button><div class="rbody" id="rbody"><p class="rline" id="rload">${RSTAT(key ? 'loading' : 'nothing')}</p></div></div>`;
   $('#rx').onclick = close;
   const onKey = e => { if (e.key === 'Escape') close(); };
   document.addEventListener('keydown', onKey); LEAVERS.add(() => document.removeEventListener('keydown', onKey));
@@ -8694,7 +8753,7 @@ async function vRoast(arg) {
     if (rb) { rb.destroy(); rb = null; }
     ov.className = `roast rc-${c.id}`; ov.dataset.card = c.id; ov.dataset.idx = String(i);
     ov.innerHTML = `${barsHtml()}
-      <button type="button" class="rx" id="rx" aria-label="${esc(RSTAT('close'))}">×</button><div class="rbody has-stk" id="rbody">${PICS.img('sticker', c.id, { size: 132, lang: getLang(), cls: 'rstk' })}${roastCardHtml(c, R, fixSpot, fixItem)}</div>`;
+      <button type="button" class="rx rhome" id="rhome" aria-label="${homeLabel()}" title="${homeLabel()}">${HOME_SVG}</button><button type="button" class="rx" id="rx" aria-label="${esc(RSTAT('close'))}">×</button><div class="rbody has-stk" id="rbody">${PICS.img('sticker', c.id, { size: 132, lang: getLang(), cls: 'rstk' })}${roastCardHtml(c, R, fixSpot, fixItem)}</div>`;
     $('#rx').onclick = close;
     { const st = ov.querySelector('.rstk'); if (st) { if (st.complete && st.naturalWidth) motion.slap(st); else st.addEventListener('load', () => motion.slap(st), { once: true }); } } // slapped on when it is there to see
     if (c.board) {
@@ -9280,7 +9339,10 @@ function vSettings() {
     const k = b.dataset.sw; setPref(k, !PREF[k]); b.setAttribute('aria-checked', !!PREF[k]);
     if (k === 'coords') draw(); if (k === 'sound' && PREF.sound) sfx.move(); if (k === 'vibe') buzz(40); if (k === 'setSkin') markMode();
   };
-  $('#sout').onclick = async () => { forgetAccount(); await store.signOut(); location.hash = ''; location.reload(); };
+  $('#sout').onclick = async () => { // a second tap confirms (it leaves this device: it must not be one stray tap)
+    const b = $('#sout'); if (!b.dataset.sure) { b.dataset.sure = '1'; b.textContent = 'Tap again to sign out'; setTimeout(() => { if (b.isConnected) { delete b.dataset.sure; b.textContent = 'Sign out'; } }, 5000); return; }
+    forgetAccount(); await store.signOut(); location.hash = ''; location.reload();
+  };
   backupPicker($('#bkin2'));
   $('#ccnsave').onclick = async () => {
     const u = $('#ccn').value.trim().toLowerCase(), msg = $('#ccnmsg');
@@ -9696,7 +9758,7 @@ async function bootWarm(rep, url) {
   step('');
   // for the browser tests, on localhost ?dev only: the state and the card functions
   if (location.hostname === 'localhost' && /dev/.test(location.search)) Object.assign(window.__ct ||= { }, { setupScreen: vWelcome, swapCourse, lessonFinish, lessonDue, punServes, positionCandidates, convRecSync, convBad, punRun, punPick, punDue, punState, convPoolNow, ensureConvOk, convRec, convPick: punPick, finishCourse, convertCandidates, swapRun, swapMig, weakSpots, swapBuilt, swapPoolNow, swapPick, swapDue, swapState, bcCounts, bcPick, bcDue, bcPoolNow, drillState, S, CD, TREES, activeTrees, prepTrees, allTrees, planTrees, prepOn, allDueN, regOf, cardsOf, treeDue, nowCtx, daily, learnBlock, newMovesLeft, dayNewLimit, treeBudget, lastGameUnreviewed, pieceItem, treeNext, PL, paceStart, paceStop, dayHours, caroMatch, bossCandidates, reviewMoves, PREF, ana: () => ({ open: !!ANA, now: anaNow() }), engineWaiting: () => engine.waiting(), SP, sparScope, sparTargets, sparPlanScope, learnChain, PR, prepById, prepMake, prepSave, prepReady, scoutKept, focusSpots, focusDone, forceSpots: list => { FORCED_SPOTS = Array.isArray(list) ? list : null; }, ensureCards, bcPuzzles, replyRateLine, focusList, focusGraded, bforceLeft, markSeen, puzState, thrPoolNow, thrDue, thrDay, thrState, thrSearch, thrCatchUp, refMig, thrMissedOpen, thrPickNew, thrDueCount, ownerNow, villainStats, loadSeed, storeGame: g => store.put('games', g.id, gameDoc(g)), thrRunList: list => { S.thrList = list; go('thrdrill-list'); }, snapshot: () => SX.snapshot(saveOf()), saveOf, SX });
-  if (location.hostname === 'localhost' && /dev/.test(location.search)) Object.assign(window.__ct, { resultScreen, lessonList: () => LESSONS }); // dev only: the end screens' coach and confetti (e2e/artwire.mjs)
+  if (location.hostname === 'localhost' && /dev/.test(location.search)) Object.assign(window.__ct, { resultScreen, lessonList: () => LESSONS, navState: () => ({ inSession, guard: !!S.guard, ana: !!ANA, depth: S.navDepth || 0 }) }); // dev only: the end screens' coach and confetti (e2e/artwire.mjs)
   if (location.hostname === 'localhost' && /dev/.test(location.search)) Object.assign(window.__ct, { skillData: () => skillData(), skillFacts: () => S.skf, SKQ, setSkill, skillWeekCheck, skillClear: () => { S.skf = {}; skillDirty(); for (const g of S.games) setSkill(g); }, skillSetWeek: sw => { S.meta.skillWeek = sw; saveMeta(); }, skillPlanEntry: () => skillPlanEntry(focusSpots()) }); // dev only: the skills (e2e/skills.mjs)
   if (!USER) await decideUser();
   await ensureConvOk().catch(() => {}); // drill D's cached lines: loaded once before the first screen, so Today, the weak spots and the missed positions agree on what drill D serves
@@ -9706,7 +9768,7 @@ async function bootWarm(rep, url) {
   await Promise.race([dcReady, new Promise(r => setTimeout(r, 1500))]); // the kept positions, unless the browser's storage is slow
   window.addEventListener('hashchange', () => route(true));
   // the back button in the top bar works like the phone's Back when there is an app page to go back to
-  document.addEventListener('click', e => { const x = e.target.closest('.topbar .x'); if (!x) return; e.preventDefault(); if (S.navDepth > 0 || inSession) history.back(); else go(x.dataset.close); });
+  document.addEventListener('click', e => { const hm = e.target.closest('.topbar .home, #rhome'); if (hm) { e.preventDefault(); return goHome(); } const x = e.target.closest('.topbar .x'); if (!x) return; e.preventDefault(); if (S.navDepth > 0 || inSession) history.back(); else go(x.dataset.close); });
   // a villain row starts its kind's drill: the drill of its weak spot when it has one (as the focus does), else puzzles of its themes
   document.addEventListener('click', e => { const r = e.target.closest('[data-vk]'); if (!r) return; const k = r.dataset.vk, sp = weakSpots().find(x => x.key === k); if (sp) return sp.task.start(); if (k === 'punish') return go('pundrill'); const v = villainStats().find(x => x.k === k); if (v && PZ.VILLAIN_THEMES[k]) drill({ title: v.name, themes: PZ.VILLAIN_THEMES[k], n: 20, showTheme: false }); });
   // a one-row move list: the mouse wheel scrolls it sideways

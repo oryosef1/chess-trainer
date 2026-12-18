@@ -70,7 +70,7 @@ const look = page => page.evaluate(async () => {
   // (Or 2026-12-21, big-screen round 2) the panel beside the board: the empty height above and below its content block (text, lines, buttons, action bar)
   const void_ = B && pn.length ? { above: Math.round(Math.min(...pn.map(e => box(e).y)) - B.y), below: Math.round(B.b - Math.max(...pn.map(e => box(e).b))) } : null;
   // the header's title sits right beside the back arrow (English and Hebrew alike): the gap between the arrow's box and the title's box
-  const xb = bar && bar.querySelector('.x'), tt = bar && bar.querySelector('.tt');
+  const xb = bar && (bar.querySelector('.home') || bar.querySelector('.x')), tt /* (the control next to the title: Home sits between the arrow and the title) */ = bar && bar.querySelector('.tt');
   const ttGap = B && xb && tt ? Math.round(Math.min(Math.abs(box(tt).x - box(xb).r), Math.abs(box(xb).x - box(tt).r))) : null;
   // how much of the text is smaller than 17 px (counted in characters; the boards, svg, hidden things and the move-quality badges, which are symbols, are not text to read)
   const tw = document.createTreeWalker(root, NodeFilter.SHOW_TEXT); let chars = 0, small = 0;

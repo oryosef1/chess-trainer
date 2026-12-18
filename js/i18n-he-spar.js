@@ -68,6 +68,8 @@ export const HE_SPAR = {
   'The game is decided: you are winning.': 'המשחק הוכרע: אתה מנצח.',
   'The game is decided: he is winning.': 'המשחק הוכרע: הוא מנצח.',
   'You stopped here.': 'עצרת כאן.',
+  "Couldn't review this line.": 'לא הצלחתי לסקור את הוריאנט הזה.',
+  'Its moves did not replay cleanly, so nothing is counted. Analyse opens at the last good move.': 'המהלכים שלו לא שוחזרו נקי, אז שום דבר לא נספר. הניתוח נפתח במהלך התקין האחרון.',
   '⟦0⟧ of ⟦1⟧ lines clean': '⟦0⟧ מתוך ⟦1⟧ וריאנטים נקיים',
   'a mistake in every play-out': 'טעות בכל משחק המשך',
   'no mistakes in ⟦0⟧ play-out': "בלי טעויות במשחק המשך אחד",
