@@ -71,12 +71,15 @@ async function readColl(name) {
   }
   return out;
 }
-export async function loadAll() {
+// onMeta(meta): called with the saved settings as soon as they are read, while the games, reviews and cards still load
+export async function loadAll(onMeta) {
   if (mode !== 'db') { ready = true; return { meta: mem.meta, games: [], reviews: [], deck: [] }; }
   ready = false;
   const m = await withTimeout(base.get(), 30000, 'Loading your progress');
   if (m.metadata && m.metadata.fromCache) throw { code: 'unavailable', message: 'only an old copy of your progress was available' };
-  const [games, reviews, deck] = await Promise.all([readColl('games'), readColl('reviews'), readColl('deck')]);
+  const colls = Promise.all([readColl('games'), readColl('reviews'), readColl('deck')]);
+  if (onMeta) try { onMeta(m.exists ? migrate(m.data()) : null); } catch (e) { /* only a head start */ }
+  const [games, reviews, deck] = await colls;
   ready = true;
   return { meta: m.exists ? migrate(m.data()) : null, games, reviews, deck };
 }

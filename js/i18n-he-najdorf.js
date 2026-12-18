@@ -133,7 +133,7 @@ export const HE_NAJDORF = {
  "For your game against the Najdorf player · you play White": "למשחק שלך נגד שחקן הנאידורף · אתה משחק לבן",
  "Prep": "הכנה",
  "In your daily plan": "בתוכנית היומית שלך",
- "Its moves come up on Today with your other openings.": "המסעים שלו עולים בהיום עם שאר הפתיחות שלך.",
+ "Its moves come up on Today with your other openings.": "המסעים שלו עולים בדף היום עם שאר הפתיחות שלך.",
  "Off: its moves wait here and are not on Today.": "כבוי: המסעים שלו מחכים כאן ולא מופיעים בהיום.",
  "⟦0⟧, tucking the ⟦1⟧ away": "⟦0⟧, להחביא את ה⟦1⟧",
  "It wastes a move: the ⟦0⟧ was already safe on ⟦1⟧. ⟦2⟧ guards ⟦3⟧ and gets you ready to castle (engine: about equal after ⟦4⟧).": "זה מבזבז מסע: ה⟦0⟧ כבר היה בטוח ב־⟦1⟧. ⟦2⟧ שומר על ⟦3⟧ ומכין אותך להצרחה (המנוע: שוויון בערך אחרי ⟦4⟧).",

@@ -37,6 +37,7 @@ import { HE_FP } from './i18n-he-fp.js';
 import { HE_PREP } from './i18n-he-prep.js';
 import { HE_STATS } from './i18n-he-stats.js';
 import { HE_SKILLS } from './i18n-he-skills.js';
+import { HE_HEBREW } from './i18n-he-hebrew.js';
 // Hebrew for the game-review explanations, translated once and kept here (no translation service needed).
 // Keys are the English sentences with moves, numbers and piece names replaced by ⟦n⟧ (see mask() in i18n.js).
 const S = {
@@ -152,4 +153,5 @@ Object.assign(S, {
   'White lines': 'וריאנטים בלבן', 'Slav lines': 'וריאנטים בסלאבית', 'Black vs ⟦0⟧ lines': 'וריאנטים בשחור נגד ⟦0⟧',
   'Caro-Kann lines': 'וריאנטים בקארו-קאן', 'Accelerated Dragon lines': 'וריאנטים בדרקון המואץ', 'Grünfeld lines': 'וריאנטים בגרינפלד',
 });
+Object.assign(S, HE_HEBREW);
 export const HE = S;

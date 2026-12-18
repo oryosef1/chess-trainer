@@ -15,7 +15,8 @@ const playUci = (page, u) => page.evaluate(([f, t, pr]) => {
   if (m && m.promotion) { const mv = tb.chess.move({ from: f, to: t, promotion: m.promotion }); tb.onMove(mv.lan, mv.san, mv); return true; }
   return tb.handle({ type: 'validateMoveInput', squareFrom: f, squareTo: t });
 }, [u.slice(0, 2), u.slice(2, 4), u[4]]);
-const tap = async (page, sel, phone) => { await page.evaluate(q => document.querySelector(q)?.scrollIntoView({ block: 'center' }), sel); await sleep(page, 150); if (phone) await page.tap(sel); else await page.click(sel); };
+// (on a phone the board is pinned with its clocks over the top 575 px and the action bar over the bottom 76: the button goes between them, not to the centre)
+const tap = async (page, sel, phone) => { await page.evaluate(([q, ph]) => { const e = document.querySelector(q); if (!e) return; if (ph) window.scrollBy(0, e.getBoundingClientRect().top - Math.round(innerHeight * 0.72)); else e.scrollIntoView({ block: 'center' }); }, [sel, phone]); await sleep(page, 150); if (phone) await page.tap(sel); else await page.click(sel); };
 const st = page => page.evaluate(() => { const R = window.__ct.review, r = R.retry(); return { cur: R.cur(), p: r ? r.p : null, state: r ? r.state : null, fen: window.__tb.fen(), input: window.__tb.inputOn,
   coach: document.querySelector('#rv-coach')?.innerText.replace(/\s+/g, ' ').trim() || '', bad: document.querySelectorAll('#b g.arrow.ar-bad').length, good: document.querySelectorAll('#b g.arrow.ar-good').length, last: window.__ct.retry || null }; });
 const HE = /[֐-׿]/;

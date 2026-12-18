@@ -372,7 +372,7 @@ test('8. the source: setLabels calls setSkill; the paths that make labels; the w
   const work = readFileSync(new URL('../js/skillwork.js', import.meta.url), 'utf8'); assert.deepEqual([...work.matchAll(/^import .* from '([^']+)'/gm)].map(m => m[1]), ['./skills.js']);
   const sw = readFileSync(new URL('../sw.js', import.meta.url), 'utf8');
   for (const f of ['./js/skills.js', './js/skilltext.js', './js/skillwork.js', './js/i18n-he-skills.js']) assert.ok(sw.includes(`'${f}'`), f);
-  assert.equal((/const V = '([\w-]+)'/.exec(sw) || [])[1], VJS, 'sw.js V is js/version.js V'); assert.match(sw, /const ART = 'art-ct-3'/);
+  assert.equal((/const V = '([\w-]+)'/.exec(sw) || [])[1], VJS, 'sw.js V is js/version.js V'); assert.match(sw, /const ART = 'art-ct-4'/);
   // js/plan.js: one hook
   const pl = readFileSync(new URL('../js/plan.js', import.meta.url), 'utf8'); assert.equal((pl.match(/withSkill\(/g) || []).length, 1);
 });

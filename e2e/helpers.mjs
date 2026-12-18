@@ -3,6 +3,9 @@ import { chromium } from 'playwright';
 import { readFileSync, mkdirSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { join } from 'node:path';
+import { watchScript, checkWatched } from './hecheck.mjs';
+// what every Hebrew session showed wrong (a move not isolated left-to-right, a banned word, a wrong plural): run.mjs prints it and fails on it
+export const HE_WATCH = new Map();
 
 const HERE = fileURLToPath(new URL('.', import.meta.url));
 export const SHOTS = join(HERE, 'shots');
@@ -16,15 +19,19 @@ export const seedLook = (ctx, { look = curLook(), mode = 'auto', prefs = {} } = 
   : ctx.addInitScript(p => { try { if (!localStorage.getItem('prefs1')) localStorage.setItem('prefs1', JSON.stringify(p)); } catch (e) { /* none */ } }, { lookAsked: true, look, mode, ...prefs });
 
 // -> { browser, ctx, page, close }. phone = 390x844 touch; otherwise 1280x900. lang 'en' | 'he'.
-export async function launch({ phone = false, lang = 'en', baseURL, browser, look = curLook(), mode = 'auto', scheme } = {}) {
+// shape: seeds the piece-shape pref ('studio' for the files that check the sets' own sprites; none = the app's default, classic)
+export async function launch({ phone = false, lang = 'en', baseURL, browser, look = curLook(), mode = 'auto', scheme, shape, prefs = {} } = {}) {
   const br = browser || await chromium.launch();
   const ctx = await br.newContext(phone
     ? { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, deviceScaleFactor: 2, serviceWorkers: 'block', baseURL, ...(scheme ? { colorScheme: scheme } : {}) }
     : { viewport: { width: 1280, height: 900 }, serviceWorkers: 'block', baseURL, ...(scheme ? { colorScheme: scheme } : {}) });
-  await seedLook(ctx, { look, mode });
+  await seedLook(ctx, { look, mode, prefs: { ...(shape ? { shape } : {}), ...prefs } });
   await ctx.addInitScript(l => { try { localStorage.setItem('lang', l); } catch (e) { /* none */ } }, lang);
+  if (lang === 'he') await ctx.addInitScript(watchScript());
   const page = await ctx.newPage();
-  return { browser: br, ctx, page, close: async () => { await ctx.close(); if (!browser) await br.close(); } };
+  return { browser: br, ctx, page, close: async () => {
+    if (lang === 'he') { try { for (const m of checkWatched(await page.evaluate(() => window.__hewatch || {}))) HE_WATCH.set(m, (HE_WATCH.get(m) || 0) + 1); } catch (e) { /* page already closed */ } }
+    await ctx.close(); if (!browser) await br.close(); } };
 }
 
 // Open the app in dev (memory) mode at #hash and wait until the first screen has rendered.

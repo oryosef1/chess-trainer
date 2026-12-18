@@ -3,7 +3,7 @@
 // animation frame is sampled; no frame may show a drawn piece with an empty box, and no sprite file is requested after the first.
 // The marks too (their sprites inlined once per file, ids "#ct-x-<file>-<slice>"): a piece tapped shows its move dots, 4 moves are played by
 // taps with their last-move squares and an arrow each, every frame sampled; no marker <use> may have an empty box, and no sprite file
-// (cm-assets/extensions/**.svg or pieces/*.svg) is requested after the first load. Then two sets on one page. Phone and computer, English.
+// (cm-assets/extensions/**.svg or pieces/*.svg) is requested after the first load. Then two sets on one page. Phone and computer, English, under both piece shapes (classic: <set>-classic.svg, studio: <set>.svg).
 import { launch, openApp, errors } from './helpers.mjs';
 
 const sleep = ms => new Promise(r => setTimeout(r, ms));
@@ -11,9 +11,9 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
 export async function flicker({ url, browser }) {
   let fails = 0;
   const check = (dev, name, ok, extra = '') => { console.log(`${ok ? 'PASS' : 'FAIL'}  ${dev}: ${name}${ok || !extra ? '' : '  <= ' + String(extra).slice(0, 300)}`); if (!ok) fails++; };
-  for (const phone of [true, false]) {
-    const dev = phone ? 'phone' : 'computer';
-    const { page, close } = await launch({ phone, lang: 'en', baseURL: url, browser });
+  for (const [shape, phone] of [['classic', true], ['classic', false], ['studio', true], ['studio', false]]) {
+    const dev = (phone ? 'phone' : 'computer') + '-' + shape;
+    const { page, close } = await launch({ phone, lang: 'en', baseURL: url, browser, shape });
     const errs = errors(page);
     const spriteReqs = [], markReqs = [];
     page.on('request', r => { if (/lib\/cm-assets\/pieces\/[^/]+\.svg/.test(r.url())) spriteReqs.push(r.url()); else if (/lib\/cm-assets\/extensions\/.+\.svg/.test(r.url())) markReqs.push(r.url()); });
@@ -21,7 +21,7 @@ export async function flicker({ url, browser }) {
       await openApp(page, 'analysis', { wait: 2500 });
       await page.waitForFunction(() => { const u = document.querySelector('#b svg.cm-chessboard .pieces use'); try { return u && u.getBBox().width > 0; } catch (e) { return false; } }, null, { timeout: 15000 });
       const hrefs = await page.evaluate(() => [...new Set([...document.querySelectorAll('#b svg.cm-chessboard .pieces use')].map(u => u.getAttribute('href').replace(/-[wb][kqrbnp]$/, '')))]);
-      check(dev, 'pieces point into an inlined sprite (#ct-<set>-..), not a file', hrefs.length === 1 && /^#ct-[a-z0-9-]+$/.test(hrefs[0]), JSON.stringify(hrefs));
+      check(dev, 'pieces point into an inlined sprite (#ct-<set>-..), not a file', hrefs.length === 1 && (shape === 'classic' ? /^#ct-[a-z0-9]+-classic$/ : /^#ct-[a-z0-9]+$/).test(hrefs[0]), JSON.stringify(hrefs));
       const before = spriteReqs.length;
       // sample every frame while 4 moves are played: count frames where a piece element exists but draws nothing
       const r = await page.evaluate(async () => {
@@ -91,7 +91,7 @@ export async function flicker({ url, browser }) {
         a.destroy?.(); c.destroy?.(); document.getElementById('fl-neon')?.remove(); document.getElementById('fl-pixel')?.remove();
         return out;
       });
-      check(dev, 'two sets on one page each draw their own pieces', two.neon.startsWith('#ct-neon-') && two.pixel.startsWith('#ct-pixel-') && two.dn && two.dp, JSON.stringify(two));
+      check(dev, 'two sets on one page each draw their own pieces', two.neon.startsWith('#ct-neon-' + (shape === 'classic' ? 'classic-' : '')) && two.pixel.startsWith('#ct-pixel-' + (shape === 'classic' ? 'classic-' : '')) && two.dn && two.dp, JSON.stringify(two));
       check(dev, 'no page errors', errs.list.length === 0, [...errs.list].join(' | '));
     } catch (e) { check(dev, 'run finished', false, e.message.split('\n')[0]); }
     await close();

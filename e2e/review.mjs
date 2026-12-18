@@ -11,6 +11,8 @@ const sleep = (page, ms) => page.waitForTimeout(ms);
 const mv = (page, from, to) => page.evaluate(([f, t]) => window.__tb.handle({ type: 'validateMoveInput', squareFrom: f, squareTo: t }), [from, to]);
 const text = (page, sel) => page.evaluate(s => document.querySelector(s)?.innerText || '', sel);
 const fen = page => page.evaluate(() => window.__tb.fen());
+// (a phone pins the board with its clocks over the top 575 px and the action bar over the bottom 76: a button is scrolled in between them first)
+const clickMid = async (page, sel) => { await page.evaluate(q => { const e = document.querySelector(q); if (e && innerWidth < 760) window.scrollBy(0, e.getBoundingClientRect().top - Math.round(innerHeight * 0.72)); }, sel); await page.click(sel); };
 const go = async (page, h, ms = 1500) => { await page.evaluate(x => { location.hash = x; }, h); await sleep(page, ms); };
 
 export async function review({ url, browser }) {
@@ -75,12 +77,13 @@ export async function review({ url, browser }) {
         gsvg: !!document.querySelector('#rv-graph svg polygon'), dots: document.querySelectorAll('#rv-graph .gdot').length, keys: document.querySelectorAll('#rv-key [data-p]').length,
         bl: document.querySelector('#rv-bl')?.textContent || '', hasStart: !!document.querySelector('#rv-start.alt'), mine: !!document.querySelector('#rv-mine'),
         fix: document.querySelector('.actions #rv-fix:not(.alt)')?.textContent || '', fold: document.querySelector('#rv-fold > summary')?.textContent.replace(/\s+/g, ' ').trim() || '',
-        open: !!document.querySelector('#rv-fold[open]'), tableShown: !!document.querySelector('#rv-table')?.checkVisibility(),
+        open: !!document.querySelector('#rv-fold[open]'), chips: document.querySelectorAll('#rv-chips .rvchip').length, onlyf: document.querySelector('#rv-onlyf')?.textContent || '', tableShown: !!document.querySelector('#rv-table')?.checkVisibility(),
         order: [...document.querySelectorAll('#rv-key [data-p]')].map(b => +b.dataset.p), lostNote: document.querySelector('#rv-klost')?.textContent || '' }));
       check(dev, 'summary: accuracy for both sides, ten label rows, graph with dots, key moments', sm.acc.length === 2 && sm.acc.every(a => /^\d+\.\d$/.test(a)) && sm.rows === 10 && sm.gsvg && sm.dots >= 1 && sm.keys === pick.keys, JSON.stringify(sm).slice(0, 200));
       check(dev, 'a lost game: the primary button is Fix my mistakes (n), Start review is the grey one, no Your mistakes', !!sm.fix && sm.hasStart && !sm.mine && (en ? sm.fix === `Fix my mistakes (${pick.nFix})` : sm.fix.includes(`(${pick.nFix})`) && /[֐-׿]/.test(sm.fix)), `${sm.fix} (want ${pick.nFix})`);
       const onlyTxt = pick.only.of ? ` · Only moves found: ${pick.only.found} of ${pick.only.of}` : '';
-      check(dev, 'the numbers fold into one line (accuracy, only moves found, blunders), the table hidden until More', !sm.open && !sm.tableShown && (en ? new RegExp(`^Accuracy \\d+\\.\\d${onlyTxt} · (No blunders|${pick.nBl} blunders?)( · \\d+ mistakes?)? More ▾$`).test(sm.fold) : /[֐-׿]/.test(sm.fold) && !/[A-Za-z]{3}/.test(sm.fold)), `${sm.fold} (only ${JSON.stringify(pick.only)})`);
+      // (Or 2026-12-18, the report card: accuracy is two rings and the label counts are chips, always visible; only the table of both sides folds, until More)
+      check(dev, 'the accuracy rings and the label chips are visible, only the table of both sides is folded until More' + (pick.only.of ? ', only moves found shown once' : ''), !sm.open && !sm.tableShown && sm.chips > 0 && (en ? /^Both players More ▾$/.test(sm.fold) && (!pick.only.of || sm.onlyf === `Only moves found: ${pick.only.found} of ${pick.only.of}`) : /[֐-׿]/.test(sm.fold) && !/[A-Za-z]{3}/.test(sm.fold)), `${sm.fold} | ${sm.onlyf} | chips ${sm.chips} (only ${JSON.stringify(pick.only)})`);
       check(dev, 'key moments: the 3 biggest drops first, then the rest; no Miss of a game already lost', JSON.stringify(sm.order.slice(0, pick.top3.length)) === JSON.stringify(pick.top3) && !sm.order.some(p => pick.lostPlies.includes(p)) && sm.order.length === pick.keys && (pick.lostPlies.length ? !!sm.lostNote : !sm.lostNote),
         `${sm.order.join(',')} want ${pick.top3.join(',')} first; lost ${pick.lostPlies.join(',')}; note "${sm.lostNote}"`);
       // the header: the date is its own node, and in Hebrew it is written the Hebrew way
@@ -93,7 +96,7 @@ export async function review({ url, browser }) {
       await he('the summary'); await noScroll('the summary');
       await page.evaluate(() => window.scrollTo(0, 0)); await shot(page, `review-summary-${sfx}${en ? '' : '-he'}`);
       await page.click('#rv-fold > summary'); await sleep(page, 300);
-      check(dev, 'More opens the accuracy and the ten label rows', await page.evaluate(() => !!document.querySelector('#rv-fold[open]') && [...document.querySelectorAll('#rv-table tbody tr')].filter(r => r.checkVisibility()).length === 10), '');
+      check(dev, 'More opens the ten label rows of both sides', await page.evaluate(() => !!document.querySelector('#rv-fold[open]') && [...document.querySelectorAll('#rv-table tbody tr')].filter(r => r.checkVisibility()).length === 10), '');
       await he('the opened numbers'); await shot(page, `review-summary-open-${sfx}${en ? '' : '-he'}`);
       // the "?" next to the accuracy: one line on what the numbers measure, hidden until asked
       {
@@ -122,16 +125,15 @@ export async function review({ url, browser }) {
         const seenNow = () => page.evaluate(r => { const v = window.__ct.S.reviews[window.__ct.S.byRid[r].id]; return (v && v.seen || []).length; }, pick.rid);
         check(dev, 'a mistake that has been on screen under 1.5 s is not seen yet', (await seenNow()) === 0, '');
         // a drag on the graph that rests on the mistake does not count, however long it is held
-        await page.evaluate(() => { const gr = document.querySelector('#rv-graph'); gr.scrollIntoView({ block: 'center' }); const nv = document.querySelector('.boardwrap .nav'), r = gr.getBoundingClientRect(), nb = nv ? nv.getBoundingClientRect().bottom : 0; if (r.top < nb + 8) window.scrollBy(0, r.top - nb - 12); }); // (clear of the sticky board and its ◀ ▶ on a phone)
-        await sleep(page, 150);
+        await page.evaluate(() => { document.body.style.paddingBottom = '700px'; const r = document.querySelector('#rv-graph').getBoundingClientRect(); window.scrollBy(0, r.top - Math.round(innerHeight * 0.74)); }); // (room to scroll it clear of the pinned board with its clocks, above the action bar)
         const gg = await (await page.$('#rv-graph')).boundingBox();
         await page.mouse.move(gg.x + gg.width * 0.3, gg.y + 10); await page.mouse.down();
         await page.mouse.move(gg.x + gg.width * (pick.mistakeAt / pick.N), gg.y + 10, { steps: 4 }); await sleep(page, 2000);
         check(dev, 'a graph drag held on a mistake does not count as reading it', (await seenNow()) === 0, '');
-        await page.mouse.move(gg.x + 2, gg.y + 10); await page.mouse.up(); await sleep(page, 300);
-        await page.click('#rv-sum'); await sleep(page, 600); await page.click(`#rv-key [data-p="${pick.mistakeAt - 1}"]`); await sleep(page, 1900);
+        await page.mouse.move(gg.x + 2, gg.y + 10); await page.mouse.up(); await sleep(page, 300); await page.evaluate(() => { document.body.style.paddingBottom = ''; });
+        await clickMid(page, '#rv-sum'); await sleep(page, 600); await page.click(`#rv-key [data-p="${pick.mistakeAt - 1}"]`); await sleep(page, 1900);
         check(dev, 'the same mistake counts after 1.5 s on a settled position', (await seenNow()) >= 1, '');
-        await page.click('#rv-sum'); await sleep(page, 400); await page.click(`#rv-key [data-p="${pick.mistakeAt - 1}"]`); await sleep(page, 300);
+        await clickMid(page, '#rv-sum'); await sleep(page, 400); await page.click(`#rv-key [data-p="${pick.mistakeAt - 1}"]`); await sleep(page, 300);
         // fast steps through the key moments do not count
         const reviewed = () => page.evaluate(r => { const v = window.__ct.S.reviews[window.__ct.S.byRid[r].id]; return !!(v && v.done); }, pick.rid);
         check(dev, 'not reviewed before all key moments are seen', !(await reviewed()), '');
@@ -146,7 +148,7 @@ export async function review({ url, browser }) {
         for (let k = 0; k < 12; k++) { const nx = await page.$('#rv-next:not([disabled]):not([hidden])'); if (!nx) break; await nx.click(); await sleep(page, 250); }
         check(dev, 'a second walk through gives no more XP', (await page.evaluate(() => window.__ct.S.meta.xp.total)) === x1, '');
       }
-      if (en) { await page.click('#rv-sum'); await sleep(page, 900); }
+      if (en) { await clickMid(page, '#rv-sum'); await sleep(page, 900); }
 
       // tapping the Blunder count lands on that move: badge, arrow, coach text. (The review is opened afresh first, so what was walked
       // through before does not count: his blunder's best move is not drawn yet, e2e/retry.mjs)
@@ -184,16 +186,16 @@ export async function review({ url, browser }) {
       await swipe(-100); await sleep(page, 700);
       check(dev, 'a swipe left steps forward again', (await fen(page)) === fEnd, '');
       const gbox = await (await page.$('#rv-graph')).boundingBox();
-      await page.evaluate(() => document.querySelector('#rv-graph').scrollIntoView({ block: 'center' }));
+      await page.evaluate(() => { document.body.style.paddingBottom = '700px'; const r = document.querySelector('#rv-graph').getBoundingClientRect(); window.scrollBy(0, r.top - Math.round(innerHeight * 0.74)); }); // (room to scroll it clear of the pinned board with its clocks, above the action bar)
       const gb = await (await page.$('#rv-graph')).boundingBox();
-      await page.mouse.click(gb.x + gb.width * 0.5, gb.y + gb.height / 2); await sleep(page, 900);
+      await page.mouse.click(gb.x + gb.width * 0.5, gb.y + gb.height / 2); await sleep(page, 900); await page.evaluate(() => { document.body.style.paddingBottom = ''; });
       const half = await page.evaluate(() => { const S = window.__ct.S; return { f: window.__tb.fen() }; });
       const wantHalf = await page.evaluate(async ([r]) => { const { fensOf } = await import('./js/core.js'); const g = window.__ct.S.byRid[r]; return fensOf(g)[Math.round(g.san.length * 0.5)]; }, [pick.rid]);
       check(dev, 'a tap on the graph jumps to the nearest move', half.f === wantHalf, `${half.f} vs ${wantHalf} ${JSON.stringify(gbox)}`);
       void gbox;
 
       // back to the blunder: show line plays and restores
-      await page.click('#rv-sum'); await sleep(page, 800);
+      await clickMid(page, '#rv-sum'); await sleep(page, 800);
       await openFold(); await page.click('#rv-table [data-lb="blunder"][data-side="me"]'); await sleep(page, 1500);
       const f0 = await fen(page);
       await page.click('#rv-line'); await sleep(page, 900);

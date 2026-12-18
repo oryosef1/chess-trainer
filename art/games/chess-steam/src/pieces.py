@@ -3,6 +3,8 @@ collar. Shared geometry (art/shared/_chess.py)."""
 from lib import asset
 from lib.paint import Flat, Path, Shaded
 
+from dataclasses import replace
+
 from _chess import Style
 
 
@@ -32,6 +34,13 @@ STEAM = Style(
     sx=1.24,
 )
 
+STEAM_C = replace(STEAM, body={"w": ("brass", 0.35, 1.0), "b": ("cop", 0.0, 0.3)}, detail_w=6.5)
+
 for col in "wb":
     for piece in "kqrbnp":
         asset(f"{col}{piece}")(lambda ctx, col=col, piece=piece: STEAM.render(ctx, piece, col))
+
+# the same set painted on the classic family's silhouettes (pieces/<set>-classic.svg)
+for col in "wb":
+    for piece in "kqrbnp":
+        asset(f"{col}{piece}_c")(lambda ctx, col=col, piece=piece: STEAM_C.render(ctx, piece, col, "classic"))

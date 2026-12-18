@@ -44,7 +44,7 @@ export const HE_FXHE = {
   '⟦0⟧ of your mistakes in your last ⟦1⟧ games came in the endgame.': '⟦0⟧ מהטעויות שלך ב־⟦1⟧ המשחקים האחרונים הגיעו בסיום.',
   '⟦0⟧ of your ⟦1⟧ blunders came after less than ⟦2⟧ seconds of thought.': '⟦0⟧ מתוך ⟦1⟧ הטעויות הגסות שלך הגיעו אחרי פחות מ־⟦2⟧ שניות של מחשבה.',
   '⟦0⟧ of your ⟦1⟧ blunders came with under ⟦2⟧ minutes on your clock.': '⟦0⟧ מתוך ⟦1⟧ הטעויות הגסות שלך הגיעו עם פחות מ־⟦2⟧ דקות בשעון.',
-  'You scored ⟦0⟧ in your last ⟦1⟧ games after ⟦2⟧.': 'צברת ⟦0⟧ ב־⟦1⟧ המשחקים האחרונים שלך אחרי ⟦2⟧.',
+  'You scored ⟦0⟧ in your last ⟦1⟧ games after ⟦2⟧.': 'השגת ⟦0⟧ ב־⟦1⟧ המשחקים האחרונים שלך אחרי ⟦2⟧.',
   "Keep the routine: Today's plan every day, and review every loss before the next game.": 'המשך בשגרה: התוכנית להיום בכל יום, וסקירה של כל הפסד לפני המשחק הבא.',
   // ---- the intro ----
   'Your Chess.com rapid games, analyzed move by move': 'משחקי הראפיד שלך ב־Chess.com, מנותחים מסע אחרי מסע',
@@ -86,7 +86,7 @@ export const HE_FXHE = {
   'Your move. The engine plays at about ⟦0⟧.': 'המסע שלך. המנוע משחק ברמה של כ־⟦0⟧.',
   'Resign…': 'כניעה…',
   'Keep my move': 'השאר את המסע שלי',
-  'Play the book move': 'שחק את מסע הספר',
+  'Play the book move': 'שחק את המסע התיאורטי',
   'Why ⟦0⟧': 'למה ⟦0⟧',
   "Why ⟦0⟧ doesn't work": 'למה ⟦0⟧ לא עובד',
   'Try another move': 'נסה מסע אחר',

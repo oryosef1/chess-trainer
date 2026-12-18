@@ -123,7 +123,7 @@ export const HE_CONV = {
   '⟦0⟧ is a quiet move: it attacks his ⟦1⟧ on ⟦2⟧.': '⟦0⟧ הוא מסע שקט: הוא תוקף את ה⟦1⟧ שלו ב־⟦2⟧.',
   '⟦0⟧ is a quiet move: it clears ⟦1⟧, so your ⟦2⟧ on ⟦3⟧ faces his ⟦4⟧ on ⟦5⟧.': '⟦0⟧ הוא מסע שקט: הוא מפנה את ⟦1⟧, ולכן ה⟦2⟧ שלך ב־⟦3⟧ מול ה⟦4⟧ שלו ב־⟦5⟧.',
   '⟦0⟧ puts both rooks on the seventh rank, but the back rank is the problem.': '⟦0⟧ מעמיד את שני הצריחים בשורה השביעית, אבל השורה האחורית היא הבעיה.',
-  'After the trade only kings and pawns are left, and your ⟦0⟧ wins both his queenside pawns.': 'אחרי ההחלפה נשארים רק מלכים ורגלים, וה⟦0⟧ שלך זוכה בשני רגלי האגף של המלכה שלו.',
+  'After the trade only kings and pawns are left, and your ⟦0⟧ wins both his queenside pawns.': 'אחרי ההחלפה נשארים רק מלכים ורגלים, וה⟦0⟧ שלך זוכה בשני הרגלים שלו באגף המלכה.',
   'You are in check and can take his ⟦0⟧ two ways, with the ⟦1⟧ or with the ⟦2⟧. Only one keeps the win.': 'אתה בשח ויכול לקחת את ה⟦0⟧ שלו בשתי דרכים, עם ה⟦1⟧ או עם ה⟦2⟧. רק אחת שומרת על הניצחון.',
   // English the Hebrew sweep of My games found on the hub (older rows)
   'Find the better move': 'מצא את המסע הטוב יותר',

@@ -25,7 +25,7 @@ async function newCtx(browser, url, { vp, lang = 'en', look, mode = 'dark', sw =
   const v = VPS[vp];
   const ctx = await browser.newContext({ viewport: { width: v.w, height: v.h }, serviceWorkers: sw, baseURL: url, colorScheme: mode === 'light' ? 'light' : 'dark', ...(v.phone ? { isMobile: true, hasTouch: true, deviceScaleFactor: 2 } : {}) });
   await ctx.addInitScript(l => { try { localStorage.setItem('lang', l); } catch (e) { /* none */ } }, lang);
-  await seedLook(ctx, { look, mode });
+  await seedLook(ctx, { look, mode, prefs: { shape: SHAPE } }); // the sprites checked are those of the shape under test; the shapes' own checks are e2e/shapes.mjs
   return ctx;
 }
 const boot = async (page, hash = 'today', q = '?dev') => { await page.goto(`${q}#${hash}`); await page.waitForFunction(() => window.__boot === '' && document.querySelector('#view')?.children.length > 0, null, { timeout: 30000 }); await sleep(700); };
@@ -41,7 +41,9 @@ const measure = page => page.evaluate(() => {
   return { trunc, small, btns, board: bd ? Math.round(bd.getBoundingClientRect().width) : 0, hscroll: d.scrollWidth > d.clientWidth + 1 || document.body.scrollWidth > d.clientWidth + 1 };
 });
 
-export async function looks({ url, browser }) {
+let SHAPE = 'studio'; // looks({ shape }): run under one piece shape (run.mjs runs it under both)
+export async function looks({ url, browser, shape = 'studio' }) {
+  SHAPE = shape;
   const backup = process.env.CT_BACKUP && existsSync(process.env.CT_BACKUP) ? process.env.CT_BACKUP : null;
   let fails = 0;
   const check = (dev, name, ok, extra = '') => { console.log(`${ok ? 'PASS' : 'FAIL'}  ${dev}: ${name}${ok || !extra ? '' : '  <= ' + String(extra).slice(0, 220)}`); if (!ok) fails++; };
@@ -60,7 +62,7 @@ export async function looks({ url, browser }) {
       check(dev, 'four live previews, each with its own data-look', JSON.stringify(await page.$$eval('#lookcard .lp', e => e.map(x => x.dataset.look))) === JSON.stringify(LOOK_IDS), '');
       for (const id of ['arcade', 'study', 'club', 'classic']) {
         await page.click(`#lookcard [data-pick="${id}"]`); await sleep(500);
-        const own = LOOK_SET[id], file = `pieces/${own === 'classic' ? 'standard' : own}.svg`, set = SETS.find(s => s.id === own);
+        const own = LOOK_SET[id], file = own === 'classic' ? 'pieces/standard.svg' : `pieces/${own}${SHAPE === 'classic' ? '-classic' : ''}.svg`, set = SETS.find(s => s.id === own);
         await page.waitForFunction(f => (h => { const m = /^#ct-(.+)-[wb][kqrbnp]$/.exec(h || ''); return m ? 'pieces/' + m[1] + '.svg' : (h || '').split('#')[0].replace(/^\.\/lib\/cm-assets\//, ''); })(document.querySelector('.setprev svg .pieces use')?.getAttribute('href')).includes(f), file, { timeout: 15000 }).catch(() => {});
         const r = await page.evaluate(() => {
           const probe = document.createElement('div'); probe.style.cssText = 'position:absolute;background:var(--sq-light);color:var(--sq-dark)'; document.body.append(probe);
