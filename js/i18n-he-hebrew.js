@@ -9,5 +9,5 @@ export const HE_HEBREW = {
   'Set up position': 'הגדר עמדה',
   'Choose backup file': 'בחר קובץ גיבוי',
   'Move ⟦0⟧ in the game': 'מסע ⟦0⟧ במשחק', 'Move ⟦0⟧ in your game against': 'מסע ⟦0⟧ במשחק שלך נגד', 'Move ⟦0⟧ in a real game': 'מסע ⟦0⟧ במשחק אמיתי',
-  'White to move: find the best move.': 'תור הלבן: מצא את המסע הטוב ביותר.', 'Black to move: find the best move.': 'תור השחור: מצא את המסע הטוב ביותר.',
+  'White to move: find the best move.': 'תור הלבן: תמצא את המסע הטוב ביותר.', 'Black to move: find the best move.': 'תור השחור: תמצא את המסע הטוב ביותר.',
 };
