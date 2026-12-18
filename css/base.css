@@ -622,6 +622,8 @@ body.roasting main{padding:0}
 .settile .stimg{display:block;width:100%;aspect-ratio:1;border-radius:calc(var(--r) * .6);overflow:hidden;background:var(--tonal)}
 .settile .stimg img,.settile .stimg svg{display:block;width:100%;height:100%}
 .settile .stnm{font-size:calc(13px*var(--desk-scale,1));line-height:1.25;text-align:center;overflow-wrap:anywhere;min-height:2.5em;display:flex;align-items:center}
+.shapeopt{min-height:0;gap:4px;padding:8px 6px;text-align:center}.shapeopt .shapeprev{display:block;width:100%;max-width:200px;height:auto;aspect-ratio:4/1;background:var(--tonal);border-radius:calc(var(--r) * .6)}
+.shapeopt span{font-size:calc(12px*var(--desk-scale,1));font-weight:500;color:var(--soft);line-height:1.25}.shapecredit{margin-top:8px}#setcard .setgal + .sectitle{margin-top:18px}
 .cltile .l{fill:var(--a)}.cltile .d{fill:var(--b)}
 #classicbt{margin-top:14px}#classicbt .sectitle{margin-top:0}
 #setcard .skinsw{margin-top:12px} /* "Match the app to the set" (css/set-skins.css) */

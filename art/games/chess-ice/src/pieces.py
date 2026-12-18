@@ -28,11 +28,16 @@ ICE = Style(
 ICE_W_OPACITY = 0.9
 
 
-def render(ctx, piece, col):
+def render(ctx, piece, col, family="studio"):
     ICE.opacity = ICE_W_OPACITY if col == "w" else 1.0
-    return ICE.render(ctx, piece, col)
+    return ICE.render(ctx, piece, col, family)
 
 
 for col in "wb":
     for piece in "kqrbnp":
         asset(f"{col}{piece}")(lambda ctx, col=col, piece=piece: render(ctx, piece, col))
+
+# the same set painted on the classic family's silhouettes (pieces/<set>-classic.svg)
+for col in "wb":
+    for piece in "kqrbnp":
+        asset(f"{col}{piece}_c")(lambda ctx, col=col, piece=piece: render(ctx, piece, col, "classic"))

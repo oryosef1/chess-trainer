@@ -44,7 +44,7 @@ export async function art({ url, browser }) {
     const dev = (phone ? 'phone' : 'computer') + '-' + lang, en = lang === 'en', vp = phone ? 'phone' : 'computer';
     if (process.env.CT_ONLY && !process.env.CT_ONLY.split(',').includes(dev)) continue;
     console.log(`\n-- ${dev} --`);
-    const { page, close } = await launch({ phone, lang, baseURL: url, browser, look: 'club' });
+    const { page, close } = await launch({ phone, lang, baseURL: url, browser, look: 'club', shape: 'studio' });
     const errs = errors(page), bad = [];
     page.on('response', r => { if (r.status() >= 400 && /\/(lib\/cm-assets|img)\//.test(r.url())) bad.push(r.status() + ' ' + r.url().replace(url, '')); });
     const PV = '.setprev .board';

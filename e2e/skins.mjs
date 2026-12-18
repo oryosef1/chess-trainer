@@ -51,7 +51,7 @@ export async function skins({ url, browser }) {
     if (process.env.CT_ONLY && !process.env.CT_ONLY.split(',').includes(dev)) continue;
     console.log(`\n-- ${dev} (look ${L}) --`);
     // a light browser: Neon must still be dark (the set decides the mode)
-    const { page, ctx, close } = await launch({ phone, lang, baseURL: url, browser, look: L, scheme: 'light' });
+    const { page, ctx, close } = await launch({ phone, lang, baseURL: url, browser, look: L, scheme: 'light', shape: 'studio' });
     const errs = errors(page);
     const go = async (hash, ms = 1500) => { await page.evaluate(h => { location.hash = h; }, hash); await sleep(ms); };
     const pick = async id => { await go('settings', 1300); await page.click(`#setcard [data-set="${id}"]`); await sleep(500); };

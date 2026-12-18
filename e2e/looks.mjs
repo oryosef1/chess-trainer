@@ -25,7 +25,7 @@ async function newCtx(browser, url, { vp, lang = 'en', look, mode = 'dark', sw =
   const v = VPS[vp];
   const ctx = await browser.newContext({ viewport: { width: v.w, height: v.h }, serviceWorkers: sw, baseURL: url, colorScheme: mode === 'light' ? 'light' : 'dark', ...(v.phone ? { isMobile: true, hasTouch: true, deviceScaleFactor: 2 } : {}) });
   await ctx.addInitScript(l => { try { localStorage.setItem('lang', l); } catch (e) { /* none */ } }, lang);
-  await seedLook(ctx, { look, mode });
+  await seedLook(ctx, { look, mode, prefs: { shape: 'studio' } }); // this file checks the sets' own sprites; the shapes' own checks are e2e/shapes.mjs
   return ctx;
 }
 const boot = async (page, hash = 'today', q = '?dev') => { await page.goto(`${q}#${hash}`); await page.waitForFunction(() => window.__boot === '' && document.querySelector('#view')?.children.length > 0, null, { timeout: 30000 }); await sleep(700); };

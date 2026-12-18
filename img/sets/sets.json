@@ -5,7 +5,29 @@
   "board": true,
   "light": "#a6b7a3",
   "dark": "#4b6f5c",
-  "pixel": false
+  "pixel": false,
+  "edge": {
+   "classic": {
+    "w": [
+     "#857d68",
+     "#101410",
+     "#f0f5f2"
+    ],
+    "b": [
+     "#2d2924",
+     "#101410",
+     "#f1f4f1"
+    ]
+   },
+   "studio": {
+    "w": [
+     "#9f947b"
+    ],
+    "b": [
+     "#302d27"
+    ]
+   }
+  }
  },
  {
   "id": "arcade",
@@ -13,7 +35,25 @@
   "board": true,
   "light": "#e8edff",
   "dark": "#a2b3ef",
-  "pixel": false
+  "pixel": false,
+  "edge": {
+   "classic": {
+    "w": [
+     "#151c2b"
+    ],
+    "b": [
+     "#151c2b"
+    ]
+   },
+   "studio": {
+    "w": [
+     "#171d2c"
+    ],
+    "b": [
+     "#161c2d"
+    ]
+   }
+  }
  },
  {
   "id": "study",
@@ -21,7 +61,26 @@
   "board": false,
   "light": "#e4e7eb",
   "dark": "#a7b1bc",
-  "pixel": false
+  "pixel": false,
+  "edge": {
+   "classic": {
+    "w": [
+     "#a4a6a8",
+     "#0f1115"
+    ],
+    "b": [
+     "#212326"
+    ]
+   },
+   "studio": {
+    "w": [
+     "#bcbdbf"
+    ],
+    "b": [
+     "#24282a"
+    ]
+   }
+  }
  },
  {
   "id": "neon",
@@ -29,7 +88,25 @@
   "board": true,
   "light": "#2e2868",
   "dark": "#0e0c1e",
-  "pixel": false
+  "pixel": false,
+  "edge": {
+   "classic": {
+    "w": [
+     "#14ddff"
+    ],
+    "b": [
+     "#ff2a94"
+    ]
+   },
+   "studio": {
+    "w": [
+     "#1adcfa"
+    ],
+    "b": [
+     "#f82d93"
+    ]
+   }
+  }
  },
  {
   "id": "marble",
@@ -37,7 +114,27 @@
   "board": true,
   "light": "#e9e7e2",
   "dark": "#2b5243",
-  "pixel": false
+  "pixel": false,
+  "edge": {
+   "classic": {
+    "w": [
+     "#aba085",
+     "#14130f"
+    ],
+    "b": [
+     "#5b5955",
+     "#f4f3f0"
+    ]
+   },
+   "studio": {
+    "w": [
+     "#b8ad8f"
+    ],
+    "b": [
+     "#545451"
+    ]
+   }
+  }
  },
  {
   "id": "lava",
@@ -45,7 +142,27 @@
   "board": true,
   "light": "#50342f",
   "dark": "#1c0a06",
-  "pixel": false
+  "pixel": false,
+  "edge": {
+   "classic": {
+    "w": [
+     "#c55714",
+     "#f6f0ef"
+    ],
+    "b": [
+     "#f05914",
+     "#f6f0ef"
+    ]
+   },
+   "studio": {
+    "w": [
+     "#ce5f20"
+    ],
+    "b": [
+     "#de5b1c"
+    ]
+   }
+  }
  },
  {
   "id": "metal",
@@ -53,7 +170,27 @@
   "board": true,
   "light": "#681c30",
   "dark": "#3b0c19",
-  "pixel": false
+  "pixel": false,
+  "edge": {
+   "classic": {
+    "w": [
+     "#86867c",
+     "#f7edf0"
+    ],
+    "b": [
+     "#98823e",
+     "#f7edf0"
+    ]
+   },
+   "studio": {
+    "w": [
+     "#95938c"
+    ],
+    "b": [
+     "#a49057"
+    ]
+   }
+  }
  },
  {
   "id": "ice",
@@ -61,7 +198,25 @@
   "board": true,
   "light": "#dff4fc",
   "dark": "#7caec8",
-  "pixel": false
+  "pixel": false,
+  "edge": {
+   "classic": {
+    "w": [
+     "#0b1a27"
+    ],
+    "b": [
+     "#1d3c52"
+    ]
+   },
+   "studio": {
+    "w": [
+     "#0c1b28"
+    ],
+    "b": [
+     "#214157"
+    ]
+   }
+  }
  },
  {
   "id": "glass",
@@ -69,7 +224,25 @@
   "board": true,
   "light": "#d9d1c2",
   "dark": "#958b7d",
-  "pixel": false
+  "pixel": false,
+  "edge": {
+   "classic": {
+    "w": [
+     "#1b1e23"
+    ],
+    "b": [
+     "#1a1d23"
+    ]
+   },
+   "studio": {
+    "w": [
+     "#22262a"
+    ],
+    "b": [
+     "#1a1e24"
+    ]
+   }
+  }
  },
  {
   "id": "candy",
@@ -77,7 +250,25 @@
   "board": true,
   "light": "#ffdbe8",
   "dark": "#60c7a9",
-  "pixel": false
+  "pixel": false,
+  "edge": {
+   "classic": {
+    "w": [
+     "#604047"
+    ],
+    "b": [
+     "#60192d"
+    ]
+   },
+   "studio": {
+    "w": [
+     "#74595a"
+    ],
+    "b": [
+     "#761d33"
+    ]
+   }
+  }
  },
  {
   "id": "pixel",
@@ -85,7 +276,29 @@
   "board": true,
   "light": "#e7c49a",
   "dark": "#8e593c",
-  "pixel": true
+  "pixel": true,
+  "edge": {
+   "classic": {
+    "w": [
+     "#1a0f1f",
+     "#1a0f1f",
+     "#fffaf0"
+    ],
+    "b": [
+     "#1a0f1f",
+     "#1a0f1f",
+     "#fffaf0"
+    ]
+   },
+   "studio": {
+    "w": [
+     "#1a0f1e"
+    ],
+    "b": [
+     "#1a0f1e"
+    ]
+   }
+  }
  },
  {
   "id": "gameboy",
@@ -93,7 +306,25 @@
   "board": true,
   "light": "#c4d36a",
   "dark": "#8bac0f",
-  "pixel": true
+  "pixel": true,
+  "edge": {
+   "classic": {
+    "w": [
+     "#0f380f"
+    ],
+    "b": [
+     "#0f380f"
+    ]
+   },
+   "studio": {
+    "w": [
+     "#143a0f"
+    ],
+    "b": [
+     "#10380f"
+    ]
+   }
+  }
  },
  {
   "id": "blueprint",
@@ -101,7 +332,28 @@
   "board": true,
   "light": "#4c8dd1",
   "dark": "#225792",
-  "pixel": false
+  "pixel": false,
+  "edge": {
+   "classic": {
+    "w": [
+     "#eff9ff",
+     "#ecf2f9"
+    ],
+    "b": [
+     "#587291",
+     "#0c1218",
+     "#ecf2f9"
+    ]
+   },
+   "studio": {
+    "w": [
+     "#ebf8ff"
+    ],
+    "b": [
+     "#3c5774"
+    ]
+   }
+  }
  },
  {
   "id": "chalk",
@@ -109,7 +361,25 @@
   "board": true,
   "light": "#505f5a",
   "dark": "#2b3532",
-  "pixel": false
+  "pixel": false,
+  "edge": {
+   "classic": {
+    "w": [
+     "#f1f3ef"
+    ],
+    "b": [
+     "#f5c4ce"
+    ]
+   },
+   "studio": {
+    "w": [
+     "#eef1ee"
+    ],
+    "b": [
+     "#efc3cd"
+    ]
+   }
+  }
  },
  {
   "id": "comic",
@@ -117,7 +387,25 @@
   "board": true,
   "light": "#fef4d2",
   "dark": "#55c0ee",
-  "pixel": false
+  "pixel": false,
+  "edge": {
+   "classic": {
+    "w": [
+     "#101010"
+    ],
+    "b": [
+     "#101010"
+    ]
+   },
+   "studio": {
+    "w": [
+     "#10100f"
+    ],
+    "b": [
+     "#101011"
+    ]
+   }
+  }
  },
  {
   "id": "bauhaus",
@@ -125,7 +413,25 @@
   "board": true,
   "light": "#ebe3cd",
   "dark": "#c0b594",
-  "pixel": false
+  "pixel": false,
+  "edge": {
+   "classic": {
+    "w": [
+     "#111111"
+    ],
+    "b": [
+     "#111111"
+    ]
+   },
+   "studio": {
+    "w": [
+     "#111010"
+    ],
+    "b": [
+     "#111111"
+    ]
+   }
+  }
  },
  {
   "id": "jade",
@@ -133,7 +439,27 @@
   "board": true,
   "light": "#f4ebd6",
   "dark": "#2b3961",
-  "pixel": false
+  "pixel": false,
+  "edge": {
+   "classic": {
+    "w": [
+     "#7c9775",
+     "#18140c"
+    ],
+    "b": [
+     "#d7553d",
+     "#f7f4ed"
+    ]
+   },
+   "studio": {
+    "w": [
+     "#829d7f"
+    ],
+    "b": [
+     "#d6563f"
+    ]
+   }
+  }
  },
  {
   "id": "steam",
@@ -141,7 +467,28 @@
   "board": true,
   "light": "#5d6469",
   "dark": "#2b2f32",
-  "pixel": false
+  "pixel": false,
+  "edge": {
+   "classic": {
+    "w": [
+     "#6c5f35",
+     "#111213",
+     "#f1f2f3"
+    ],
+    "b": [
+     "#bc835b",
+     "#f1f2f3"
+    ]
+   },
+   "studio": {
+    "w": [
+     "#816d3f"
+    ],
+    "b": [
+     "#b97e58"
+    ]
+   }
+  }
  },
  {
   "id": "space",
@@ -149,7 +496,26 @@
   "board": true,
   "light": "#2d256d",
   "dark": "#080716",
-  "pixel": false
+  "pixel": false,
+  "edge": {
+   "classic": {
+    "w": [
+     "#959398"
+    ],
+    "b": [
+     "#523e7e",
+     "#eeedf7"
+    ]
+   },
+   "studio": {
+    "w": [
+     "#a8a6ab"
+    ],
+    "b": [
+     "#553e86"
+    ]
+   }
+  }
  },
  {
   "id": "ink",
@@ -157,7 +523,25 @@
   "board": true,
   "light": "#ede5d3",
   "dark": "#c3bdaf",
-  "pixel": false
+  "pixel": false,
+  "edge": {
+   "classic": {
+    "w": [
+     "#2f2d2c"
+    ],
+    "b": [
+     "#161617"
+    ]
+   },
+   "studio": {
+    "w": [
+     "#46403e"
+    ],
+    "b": [
+     "#1a191a"
+    ]
+   }
+  }
  },
  {
   "id": "cyber",
@@ -165,7 +549,26 @@
   "board": true,
   "light": "#124027",
   "dark": "#071e13",
-  "pixel": false
+  "pixel": false,
+  "edge": {
+   "classic": {
+    "w": [
+     "#a4e404"
+    ],
+    "b": [
+     "#d128c6",
+     "#edf7f2"
+    ]
+   },
+   "studio": {
+    "w": [
+     "#a8e127"
+    ],
+    "b": [
+     "#c12ac7"
+    ]
+   }
+  }
  },
  {
   "id": "spooky",
@@ -173,7 +576,26 @@
   "board": true,
   "light": "#382a5d",
   "dark": "#130c1d",
-  "pixel": false
+  "pixel": false,
+  "edge": {
+   "classic": {
+    "w": [
+     "#92692e",
+     "#f0edf7"
+    ],
+    "b": [
+     "#7ecc7d"
+    ]
+   },
+   "studio": {
+    "w": [
+     "#9e6e2c"
+    ],
+    "b": [
+     "#92ca94"
+    ]
+   }
+  }
  },
  {
   "id": "ocean",
@@ -181,6 +603,26 @@
   "board": true,
   "light": "#85d5e2",
   "dark": "#3fa0bd",
-  "pixel": false
+  "pixel": false,
+  "edge": {
+   "classic": {
+    "w": [
+     "#afadb9",
+     "#0c1618",
+     "#ecf6f9"
+    ],
+    "b": [
+     "#09354b"
+    ]
+   },
+   "studio": {
+    "w": [
+     "#c0c2cc"
+    ],
+    "b": [
+     "#0b364c"
+    ]
+   }
+  }
  }
 ]

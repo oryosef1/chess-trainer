@@ -13,11 +13,16 @@ BP = Style(
 )
 
 
-def render(ctx, piece, col):
+def render(ctx, piece, col, family="studio"):
     BP.opacity = 0.6 if col == "w" else 1.0              # White: drawn film, solid enough not to look ghostly
-    return BP.render(ctx, piece, col)
+    return BP.render(ctx, piece, col, family)
 
 
 for col in "wb":
     for piece in "kqrbnp":
         asset(f"{col}{piece}")(lambda ctx, col=col, piece=piece: render(ctx, piece, col))
+
+# the same set painted on the classic family's silhouettes (pieces/<set>-classic.svg)
+for col in "wb":
+    for piece in "kqrbnp":
+        asset(f"{col}{piece}_c")(lambda ctx, col=col, piece=piece: render(ctx, piece, col, "classic"))
