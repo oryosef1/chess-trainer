@@ -66,7 +66,11 @@ Hebrew for a tree lives in `js/i18n-he-<tree>.js`, wired in `js/i18n-he.js`. New
 
 ## The day plan
 
-Today is built from seven blocks (Openings, Calculation, Tactics, Your games, Lesson, Endgames, Play) that get minutes for the hours he picks (spec: `docs/specs/2026-12-16-day-plan.md`). `js/plan.js` is pure: `plan({ hours, queues, pace, mustDos, done })`, `ewma`, the active-time timer. `js/app.js` builds the queues in `vToday`, and every session calls `paceStart(kind, items)` / `paceStop(items)` (`resultScreen` and a route change stop it). Saved in `S.meta.dayHours`, `S.meta.pace` and `daily().blockSecs` / `blockItems`; all default safely when absent. Calculation drill A plugs in at `bcDueCount` in `vToday`. Hebrew: `js/i18n-he-plan.js`.
+Today is built from seven blocks (Calculation, Tactics, Your games, Endgames, Lesson, Openings, Play, in that order) that get minutes for the hours he picks
+(specs: `docs/specs/2026-12-16-day-plan.md`, `docs/specs/2026-12-19-today-plan.md`). The hours are one button in the header. Each block is one line ("3 tasks ·
+45 min", `section.pblock[data-block]`) that opens on a tap to show its tasks and its Start. A session started from the plan takes its planned count
+(`S.planCap`, `planTake`), says "3 for today (20 waiting)" and ends on "Next in plan". The prep tree's new moves come first in Openings, paced to a dated
+prep's game (`treeBudget`). `js/plan.js` is pure: `plan({ hours, queues, pace, mustDos, done })`, `ewma`, the active-time timer. `js/app.js` builds the queues in `vToday`, and every session calls `paceStart(kind, items)` / `paceStop(items)` (`resultScreen` and a route change stop it). Saved in `S.meta.dayHours`, `S.meta.pace` and `daily().blockSecs` / `blockItems`; all default safely when absent. Calculation drill A plugs in at `bcDueCount` in `vToday`. Hebrew: `js/i18n-he-plan.js`.
 
 ## Looks
 
@@ -94,7 +98,7 @@ font; `tests/skins.test.mjs` checks every skin against the looks' contrast rules
     CT_BACKUP=~/Downloads/chess-trainer-backup-2026-12-15.json npm run e2e    # the same again after loading a backup
 
 `e2e/` serves the repo on a free localhost port and opens `?dev` (memory mode, no sign-in; Firebase still loads from gstatic, so it needs network).
-On `?dev` the "Bring over your progress" card (Today) and the backup input (Settings) load a backup into memory (`loadBackupMemory` in `js/app.js`, `importBackupMemory` in `js/store.js`); in `db` mode they work as before. Screenshots go to `e2e/shots/` (ignored). Helpers (`launch`, `openApp`, `loadBackup`, `errors`, `noHorizontalScroll`, `shot`, `hebrewSweep`) are in `e2e/helpers.mjs`.
+On `?dev` the "Bring over your progress" card (Today) and the backup input (Settings) load a backup into memory (`loadBackupMemory` in `js/app.js`, `importBackupMemory` in `js/store.js`); in `db` mode they work as before. Screenshots go to `e2e/shots/` (ignored). Helpers (`launch`, `openApp`, `loadBackup`, `errors`, `noHorizontalScroll`, `shot`, `hebrewSweep`, and for Today `openBlock`, `startBlock`, `setHours`, `todayRows`) are in `e2e/helpers.mjs`.
 
 Games that arrive by themselves (`js/sync.js`, `fetchNew`/`pumpQueue` in `js/app.js`): in memory mode (`?dev`) the fetch only runs with `?dev&sync` and after a backup is loaded; chess.com is mocked in the browser tests by request interception (`e2e/sync.mjs`). `engine.search(fen, { bg: true })` is a background search: screens are served first, `engine.hold()`/`release()` keep background work out while a coach game or a timed drill is open.
 

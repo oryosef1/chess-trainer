@@ -5,7 +5,7 @@
 // threats-lesson-<dev> (dev = phone, computer, phone-he, computer-he) and threats-today-phone.
 //   CT_BACKUP=~/Downloads/chess-trainer-backup-2026-12-15.json node e2e/run.mjs   with CT_E2E=threats   (CT_ONLY=phone-en,computer-he picks variants)
 import { existsSync } from 'node:fs';
-import { launch, openApp, loadBackup, errors, noHorizontalScroll, shot, visibleEnglish, opponentNames } from './helpers.mjs';
+import { launch, openApp, loadBackup, errors, noHorizontalScroll, shot, visibleEnglish, opponentNames, openBlock } from './helpers.mjs';
 
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const go = async (page, h, wait = 900) => { await page.evaluate(h => { location.hash = h; }, h); await page.waitForTimeout(wait); };
@@ -217,7 +217,7 @@ export async function threats({ url, browser }) {
         return { n, day: __ct.thrDay() };
       });
       check(due.n === 12 && due.day.due === 10 && due.day.new === 0, tag('12 due: the day holds 10 and no new item: ' + JSON.stringify(due)));
-      await go(page, 'train', 500); await go(page, 'today', 2000);
+      await go(page, 'train', 500); await go(page, 'today', 2000); await openBlock(page, 'calc');
       const td = await text(page), calcE = await page.evaluate(() => (__ct.lastPlan.blocks.find(b => b.id === 'calc') || { entries: [] }).entries.map(e => `${e.id}:${e.n}`).join(','));
       check(/,thr:10,thrnew:0,/.test(calcE), tag(`the Calculation block queues 10 due and no new item (${calcE})`));
       if (full) check(/His threats: \d+ due/.test(td) && !/His threats: \d+ new/.test(td), tag(`Today shows "His threats: N due" and no new row`));

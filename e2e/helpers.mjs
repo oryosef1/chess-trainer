@@ -121,3 +121,26 @@ export async function hebrewSweep(page, routes = ROUTES, { wait = 1200 } = {}) {
   }
   return found;
 }
+
+// Today (docs/specs/2026-12-19-today-plan.md): each block is one line that opens on a tap (one open at a time, kept open across redraws);
+// its Start is inside. The hours are a button in the header with a menu.
+export async function openBlock(page, blk) {
+  const h = await page.$(`.plan .pbh[data-blk="${blk}"]`); if (!h) return false;
+  if (await h.getAttribute('aria-expanded') !== 'true') { await h.click(); await page.waitForTimeout(150); }
+  return true;
+}
+export async function startBlock(page, blk) {
+  if (!(await openBlock(page, blk))) return false;
+  await page.click(`#pbb-${blk} [data-go="${blk}"]`); return true;
+}
+export async function setHours(page, h) {
+  await page.click('#hrsbtn'); await page.waitForTimeout(100);
+  await page.click(`#hrs button[data-v="${h}"]`); await page.waitForTimeout(500);
+}
+// Today's rows: a block (its line and its tasks, open or not) or a single row (warm-up, rated games)
+export const todayRows = page => page.evaluate(() => [...document.querySelectorAll('.plancard .list.plan > .pblock, .plancard .list.plan > .item')].map(r => {
+  const h = r.classList.contains('pblock') ? r.querySelector('.pbh') : r;
+  return { blk: h.dataset.blk || '', must: !!h.querySelector('.musttag'), tag: h.querySelector('.tag')?.textContent.trim() || '', text: r.textContent.replace(/\s+/g, ' ').trim(),
+    sub: [...r.querySelectorAll('.sub > span')].map(s => ({ t: s.textContent.trim(), urg: s.classList.contains('urg'), must: s.classList.contains('mustc') })), chips: [...r.querySelectorAll('.sub > span')].map(c => c.textContent.trim()),
+    over: r.querySelector('.over')?.textContent || '', open: h.getAttribute('aria-expanded') === 'true', wrapsTag: (h.querySelector('.tag')?.getBoundingClientRect().height || 0) > 40, lineH: Math.round(h.getBoundingClientRect().height) };
+}));

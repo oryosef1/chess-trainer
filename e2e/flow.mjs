@@ -4,7 +4,7 @@
 import { chromium } from 'playwright';
 import { existsSync } from 'node:fs';
 import { Chess } from '../lib/chess.js';
-import { launch, openApp, loadBackup, errors } from './helpers.mjs';
+import { launch, openApp, loadBackup, errors, startBlock, setHours, todayRows } from './helpers.mjs';
 
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const go = async (page, h, wait = 900) => { await page.evaluate(h => { location.hash = h; }, h); await page.waitForTimeout(wait); };
@@ -48,9 +48,8 @@ export async function flow({ url, browser }) {
     check('T1: an idle Today is drawn again', !(await kept()));
     for (const blk of ['openings', 'tactics']) {
       if (await page.$('.topbar .x')) { await page.click('.topbar .x'); await sleep(1200); } else await go(page, 'today', 1500);
-      const row = await page.$(`.plancard [data-blk="${blk}"]`);
-      if (!row) { check(`T1 ${blk}: the row is on Today`, false, await page.evaluate(() => location.hash + ' ' + [...document.querySelectorAll('[data-blk]')].map(r => r.dataset.blk))); continue; }
-      await row.click(); await sleep(2500);
+      if (!(await startBlock(page, blk))) { check(`T1 ${blk}: the row is on Today`, false, await page.evaluate(() => location.hash + ' ' + [...document.querySelectorAll('[data-blk]')].map(r => r.dataset.blk))); continue; }
+      await sleep(2500);
       const w = await where(page); await mark();
       await page.evaluate(() => __ct.routeIdle()); await sleep(600);
       check(`T1 ${blk}: the drill stays open after a background redraw`, w.topbar && await kept() && (await where(page)).topbar, JSON.stringify(w));
@@ -61,21 +60,21 @@ export async function flow({ url, browser }) {
   // T4, T6: Today's counts are what is planned, "+N tomorrow" counts only rows with a chip; the last-loss review is on the 1- and 2-hour days
   if ((on('T4') || on('T6')) && backup) {
     await go(page, 'today', 1500);
-    const rows = () => page.evaluate(() => [...document.querySelectorAll('.plancard .list.plan > .item')].map(r => ({ blk: r.dataset.blk || '', text: r.innerText.replace(/\s+/g, ' ').trim(), chips: [...r.querySelectorAll('.sub > span')].map(c => c.textContent.trim()), over: r.querySelector('.over')?.textContent || '' })));
+    const rows = () => todayRows(page);
     const pl = () => page.evaluate(() => __ct.lastPlan.blocks.map(b => ({ id: b.id, entries: b.entries.map(e => ({ id: e.id, n: e.n, planned: e.planned, over: e.over })) })));
     for (const h of [5, 1, 2]) {
-      await page.click(`#hrs button[data-v="${h}"]`); await sleep(700);
+      await setHours(page, h); await sleep(300);
       const R = await rows(), P = await pl();
       if (h === 5) {
         const g = R.find(r => r.blk === 'games'), pg = P.find(b => b.id === 'games').entries.find(e => e.id === 'games'), c = g && g.chips.find(x => /^Games to review: \d+/.test(x));
         check('T4: Games to review shows the planned count', !c || Number(c.match(/\d+/)[0]) === pg.planned, JSON.stringify([c, pg]));
-        const l = R.find(r => r.blk === 'lesson'), pe = P.find(b => b.id === 'lesson').entries[0], lc = l && l.chips.find(x => /^Lessons due: \d+/.test(x));
-        check('T4: Lessons due shows the planned count', !lc || Number(lc.match(/\d+/)[0]) === Math.max(1, pe.planned), JSON.stringify([lc, pe]));
+        const l = R.find(r => r.blk === 'lesson'), pe = P.find(b => b.id === 'lesson').entries.find(e => e.id === 'lesson') || { planned: 0 }, lc = l && l.chips.find(x => /^Lessons due: \d+/.test(x));
+        check('T4: Lessons due shows the planned count', !lc || Number(lc.match(/\d+/)[0]) === pe.planned, JSON.stringify([lc, pe]));
         for (const b of P) { const row = R.find(r => r.blk === b.id); if (!row) continue; const want = b.entries.reduce((a, e) => a + (e.planned > 0 ? e.over : 0), 0), got = Number((row.over.match(/\d+/) || [0])[0]);
           check(`T4: ${b.id}: "+N tomorrow" counts only the rows with a chip (${want})`, got === want, row.over); }
       } else {
         const g = R.find(r => r.blk === 'games');
-        check(`T6 ${h} h: the last-loss review is in Your games`, !!g && g.chips.some(x => /^Review your last loss/.test(x)), JSON.stringify(g));
+        check(`T6 ${h} h: the review of the last game is in Your games`, !!g && g.chips.some(x => /^Review your last (loss|game)/.test(x)), JSON.stringify(g));
         const rated = R.find(r => /Rated games/.test(r.text));
         check(`T6 ${h} h: rated games wait for it`, !!rated && /after/i.test(rated.text), rated && rated.text);
       }

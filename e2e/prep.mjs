@@ -200,6 +200,16 @@ export async function prep({ url, browser }) {
     await go(page, 'today', 2500);
     const tt = await page.evaluate(() => [...document.querySelectorAll('.prept')].map(b => b.innerText));
     check(dev, 'by opening: the dated prep shows on Today too', tt.length === 2 && tt.some(x => /Club Najdorf/.test(x) && /The game is in 2 days/.test(x)), tt.join(' | '));
+    // its prep tree's new moves are paced to the game (docs/specs/2026-12-19-today-plan.md D4): in 2 days, so today takes what is left
+    // (the day before the game is for review); they open Openings, and the plan still fits the day
+    if (bo.prepTree) {
+      const pp = await page.evaluate(() => { const c = window.__ct, T = c.TREES.najdorf, reg = c.regOf(T), m = c.cardsOf(T), o = c.lastPlan.blocks.find(b => b.id === 'openings'), e = o.entries.find(x => x.id === 'prepnew');
+        return { left: [...reg.cards.keys()].filter(id => !m[id]).length + ((c.daily().newBy || {}).najdorf || 0), e: e && { n: e.n, planned: e.planned }, first: o.entries[0] && o.entries[0].id, minutes: o.minutes, sum: c.lastPlan.blocks.reduce((a, b) => a + b.minutes, 0), hours: c.dayHours(),
+          note: document.querySelector('.pblock[data-block="openings"] .pnote')?.textContent || '', card: document.querySelector('.plancard')?.textContent || '' }; });
+      check(dev, 'Today: the prep tree\'s new moves open Openings, paced to the game in 2 days (all that is left, today)', pp.first === 'prepnew' && !!pp.e && pp.e.n === pp.left, JSON.stringify(pp).slice(0, 300));
+      check(dev, 'Today: the plan still fits the day with the prep', pp.sum <= pp.hours * 60, `${pp.sum} of ${pp.hours * 60}`);
+      check(dev, 'Today: "Prep: N new today (game in 2 days)", and "Prep needs ~M min; your day is full" when they do not fit', (pp.minutes === 0 || /Prep: \d+ new today \(game in 2 days\)/.test(pp.note)) && (!pp.e || pp.e.planned === pp.e.n || /Prep needs ~\d+ min; your day is full/.test(pp.card)), pp.note + ' | ' + JSON.stringify(pp.e));
+    }
     // dismissed: gone from Today
     await page.evaluate(() => document.querySelector('.prept [data-pdis]').click()); await sleep(page, 800);
     check(dev, 'Today: × hides a prep', (await page.$$('.prept')).length === 1);

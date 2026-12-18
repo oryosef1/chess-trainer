@@ -39,7 +39,7 @@ from puzzles first in Calculation, the still board in calculation, the two-day m
   - Block max 45 → 30. New: at 2 h or more a day the block always gets up to 10 minutes. It is funded after the must-dos and the
     last-game review, so due cards still get time now that the block is near the end.
   - **Switching cost**: each tree's card on Openings says "Started Dec 16 · 42 of 349 moves known · about 31 days left at 10 a day".
-    A tree that is off says "N moves known here: kept if you switch back".
+    Trees that are off stay off the page (Or's Caro-Kann and Slav: their progress is kept).
 - **(6) The tactic must-do** (10 items): first 4 drill A items (2 unsafe ones from Lichess puzzles with the motif's themes, 2 safe
   ones from his games), then 6 puzzles at his rating (2 of the motif, 4 mixed, shuffled). The theme is hidden; each item counts.
 - **(8) Lessons:**
@@ -58,9 +58,18 @@ from puzzles first in Calculation, the still board in calculation, the two-day m
 ## D4. The prep tree
 
 While a prep tree (slot `prep`, today the Najdorf tree) is switched on and has a line to learn, its new moves are the first entry of
-Openings, ahead of the due cards. They open straight into learning its next line. The other trees' new moves wait until the prep
-has no line left. A prep tree is young, so it gives 10 new moves a day: its 63 moves take about 7 days. The block stays at or under
-30 minutes and the day at or under its hours (unit test).
+Openings, ahead of the due cards. They open straight into learning its next line (its due moves first). The other trees' new moves
+wait until the prep has no line left.
+
+**Paced to the game** (lead, 2026-12-19). When a dated prep (`S.meta.preps`, not dismissed, game today or later) goes through the
+prep tree, the tree's daily limit is ceil(moves left this morning ÷ (days left − 1)). The day before the game is kept for review: no
+new moves that day (nor on the day), only the due cards and one "Spar against <name>" entry. Example: 63 moves, game in 3 days:
+32 a day for 2 days, then review. With no dated prep it is 10 a day, as for any young tree.
+- The Openings line says "Prep: 32 new today (game in 3 days)" (or "Prep: review day (game tomorrow)").
+- A dated prep's need can pass 30 minutes, so Openings may grow to that need plus 10 minutes for the due cards. The day stays within
+  its hours: Openings is funded in its place in the order, and the prep takes its minutes before the other trees.
+- When the prep does not fit, one line says "Prep needs ~25 min; your day is full".
+- Unit tests cover the pacing, and the plan at or under the day.
 
 New strings and their Hebrew go in js/i18n-he-plan.js. V stays 'ct-v41' and ART stays 'art-ct-3'.
 

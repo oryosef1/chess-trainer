@@ -42,7 +42,7 @@ export async function fixa({ url, browser }) {
       // ---- A2: Missed puzzles row on Today
       await page.evaluate(() => { location.hash = 'today'; }); await sleep(page, 1500);
       const dueZ = await page.evaluate(() => window.__ct.dueItems('puz').length);
-      const row = await page.evaluate(() => { const b = [...document.querySelectorAll('.plan .item')].find(x => /Missed puzzles/.test(x.textContent)); return b ? b.textContent.replace(/\s+/g, ' ').trim() : null; });
+      const row = await page.evaluate(() => { const b = [...document.querySelectorAll('.plan .pblock, .plan > .item')].find(x => /Missed puzzles/.test(x.textContent)); return b ? b.textContent.replace(/\s+/g, ' ').trim() : null; });
       check(dev, 'A2 Today shows Missed puzzles with the due count (inside the Tactics block of the day plan)', !!row && /^Tactics/.test(row) && row.includes(`Missed puzzles: ${dueZ}`) && dueZ > 0, `${row} (due puz: ${dueZ})`);
       await hs('today-missed-puzzles');
 

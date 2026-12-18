@@ -5,7 +5,7 @@
 //   CT_BACKUP=~/Downloads/chess-trainer-backup-2026-12-15.json node e2e/conv.mjs      (CT_ONLY=phone-en,computer-he picks variants)
 import { chromium } from 'playwright';
 import { existsSync } from 'node:fs';
-import { launch, openApp, loadBackup, errors, noHorizontalScroll, shot, visibleEnglish, opponentNames, hebrewSweep } from './helpers.mjs';
+import { launch, openApp, loadBackup, errors, noHorizontalScroll, shot, visibleEnglish, opponentNames, hebrewSweep, openBlock } from './helpers.mjs';
 
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const go = async (page, h, wait = 900) => { await page.evaluate(h => { location.hash = h; }, h); await page.waitForTimeout(wait); };
@@ -331,15 +331,15 @@ export async function conv({ url, browser }) {
 
       /* Today: the rows in order, and the weak spot launches the drill */
       await page.evaluate(() => { const S = window.__ct.S; delete S.deck['l-finish']; window.__ct.daily().punNew = false; });
-      await go(page, 'train', 600); await go(page, 'today', 2000);
+      await go(page, 'train', 600); await go(page, 'today', 2000); await openBlock(page, 'games');
       const t1 = await text(page);
       if (full) check(/Lesson: Finishing a won game/.test(t1) && !/Punish his mistake: \d+ new/.test(t1), tag('Today shows the lesson row first'));
       await page.evaluate(() => { const S = window.__ct.S, d = window.__ct.localDate(); S.deck['l-finish'] = { id: 'l-finish', kind: 'lesson', lesson: 'finish', due: window.__ct.addDays(d, 3), step: 1, reps: 1, lapses: 0 };
         const P = window.__ct.convPoolNow(); let k = 0; for (const it of P.punish) { if (k >= 6) break; if (!S.deck[it.id]) { S.deck[it.id] = { id: it.id, kind: 'pun', gameId: it.gameId, ply: it.ply, due: d, step: -1, reps: 0, lapses: 0 }; k++; } } window.__ct.daily().punNew = false; });
-      await go(page, 'train', 600); await go(page, 'today', 2000);
+      await go(page, 'train', 600); await go(page, 'today', 2000); await openBlock(page, 'games');
       const t2 = await text(page), order = await page.evaluate(() => (window.__ct.lastPlan.blocks.find(b => b.id === 'games') || { entries: [] }).entries.filter(e => !e.must).map(e => e.id).join(','));
       if (full) check(/Punish his mistake: 6 due/.test(t2) && /Punish his mistake: \d+ new/.test(t2) && !/Lesson: Finishing a won game/.test(t2), tag('Today shows the due and new rows: ' + (t2.match(/Punish his mistake[^\n]*/g) || []).join(' | ')));
-      check(order === 'loss,convlesson,pun,punnew,games,pos,reply', tag('the games block order (without the must-dos, which open the block): ' + order));
+      check(order === 'last,convlesson,pun,punnew,games,pos', tag('the games block order (without the must-dos, which open the block; the review of the last game first, Find his reply left the plan): ' + order));
       await he('today'); await scroll('today'); if (full) { await page.evaluate(() => { const b = document.querySelector('[data-blk="games"]'); if (b) b.scrollIntoView({ block: 'center' }); }); await sleep(300); await shot(page, `conv-today-${sfx}`); }
       { // the old lessons never come due as their own row, and finishing the new one retires them
         const r = await page.evaluate(() => { const ct = window.__ct, S = ct.S, d = ct.localDate(); for (const id of ['ctrades', 'simplify']) S.deck['l-' + id] = { id: 'l-' + id, kind: 'lesson', lesson: id, due: d, step: 1, reps: 1, lapses: 0 };

@@ -4,7 +4,7 @@
 //   CT_BACKUP=~/Downloads/chess-trainer-backup-2026-12-15.json node e2e/swap.mjs      (CT_ONLY=phone-en,computer-he picks variants)
 import { chromium } from 'playwright';
 import { existsSync, readFileSync } from 'node:fs';
-import { launch, openApp, loadBackup, errors, noHorizontalScroll, shot, visibleEnglish, opponentNames } from './helpers.mjs';
+import { launch, openApp, loadBackup, errors, noHorizontalScroll, shot, visibleEnglish, opponentNames, openBlock, startBlock } from './helpers.mjs';
 
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const go = async (page, h, wait = 900) => { await page.evaluate(h => { location.hash = h; }, h); await page.waitForTimeout(wait); };
@@ -196,17 +196,17 @@ export async function swap({ url, browser }) {
       check(ret && ret.retired && !ret.counted, tag('a bc item whose event is now a miscount is retired and not asked: ' + JSON.stringify(ret)));
       // Today: no lesson yet -> the lesson row; lesson done, some due, new items -> due and new rows
       await page.evaluate(() => { const S = window.__ct.S; delete S.deck['l-swap']; window.__ct.daily().swapNew = false; });
-      await go(page, 'train', 600); await go(page, 'today', 2000);
+      await go(page, 'train', 600); await go(page, 'today', 2000); await openBlock(page, 'calc');
       const t1 = await text(page);
       if (full) check(/Lesson: Count the swap/.test(t1) && !/Count the swap: \d+ new/.test(t1), tag('Today shows the lesson row first'));
       await page.evaluate(() => { const S = window.__ct.S, d = window.__ct.localDate(); S.deck['l-swap'] = { id: 'l-swap', kind: 'lesson', lesson: 'swap', due: window.__ct.addDays(d, 3), step: 1, reps: 1, lapses: 0 };
         const P = window.__ct.swapPoolNow(); let k = 0; for (const c of P.fine) { if (k >= 4) break; const id = `swap-${c.g.id}-${c.ply}`; if (!S.deck[id]) { S.deck[id] = { id, kind: 'swap', gameId: c.g.id, ply: c.ply, due: d, step: -1, reps: 0, lapses: 0 }; k++; } } window.__ct.daily().swapNew = false; });
-      await go(page, 'train', 600); await go(page, 'today', 2000);
+      await go(page, 'train', 600); await go(page, 'today', 2000); await openBlock(page, 'calc');
       const t2 = await text(page), order = await page.evaluate(() => (window.__ct.lastPlan.blocks.find(b => b.id === 'calc') || { entries: [] }).entries.map(e => e.id).join(','));
       if (full) check(/Count the swap: 4 due/.test(t2) && /Count the swap: \d+ new/.test(t2) && !/Lesson: Count the swap/.test(t2), tag('Today shows the due and new rows: ' + (t2.match(/Count the swap[^\n]*/g) || []).join(' | ')));
       check(order === 'bc,bclesson,bcnew,bforce,calc,swaplesson,swap,swapnew,calcnew', tag('the Calculation block order: ' + order));
       await he('today'); await scroll('today'); if (full) await shot(page, `swap-today-${sfx}`);
-      const blk = await page.$('[data-blk="calc"]'); if (blk) { await blk.click(); await sleep(1500); check(await waitFor(page, () => /swapdrill|bcdrill|lesson-bcheck|bforce/.test(location.hash), 8000), tag('the block opens a drill: ' + await page.evaluate(() => location.hash))); }
+      if (await startBlock(page, 'calc')) { await sleep(1500); check(await waitFor(page, () => /swapdrill|bcdrill|lesson-bcheck|bforce/.test(location.hash), 8000), tag('the block opens a drill: ' + await page.evaluate(() => location.hash))); }
       if (lang === 'he') check(await page.evaluate(() => document.documentElement.dir === 'rtl' || document.documentElement.classList.contains('rtl')), tag('Hebrew is right to left'));
       check(errs.list.length === 0, tag('console errors: ' + [...new Set(errs.list)].slice(0, 4).join(' | ')));
       row.seconds = Math.round((Date.now() - t0) / 1000);
