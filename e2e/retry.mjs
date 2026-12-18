@@ -19,6 +19,9 @@ const tap = async (page, sel, phone) => { await page.evaluate(q => document.quer
 const st = page => page.evaluate(() => { const R = window.__ct.review, r = R.retry(); return { cur: R.cur(), p: r ? r.p : null, state: r ? r.state : null, fen: window.__tb.fen(), input: window.__tb.inputOn,
   coach: document.querySelector('#rv-coach')?.innerText.replace(/\s+/g, ' ').trim() || '', bad: document.querySelectorAll('#b g.arrow.ar-bad').length, good: document.querySelectorAll('#b g.arrow.ar-good').length, last: window.__ct.retry || null }; });
 const HE = /[֐-׿]/;
+// a legal move at ply p outside the stored lines and his game move (graded by a search of it and the best move together)
+const outside = (page, fens, gm, p, k = 0) => page.evaluate(p => (window.__ct.review.g.ev[p].l || []).map(l => l.pv[0].slice(0, 4)), p)
+  .then(stored => new Chess(fens[p]).moves({ verbose: true }).map(m => m.from + m.to + (m.promotion || '')).filter(u => !stored.includes(u.slice(0, 4)) && u.slice(0, 4) !== gm[p].slice(0, 4))[k]);
 
 export async function retry({ url, browser }) {
   const backup = process.env.CT_BACKUP && existsSync(process.env.CT_BACKUP) ? process.env.CT_BACKUP : null;
@@ -33,22 +36,27 @@ export async function retry({ url, browser }) {
     const errs = errors(page);
     try {
       await openApp(page, 'today'); await loadBackup(page, backup); errs.clear();
+      // 0. on his mistake (Retry offered) the best move is not drawn: the coach's hint keeps it back (UX review finding 7). A fixed moment of
+      // his whose coach gives the hint ("The better move was a ... move"): game 8492d411 (2026-12, his Qf3?? at ply 28, Or's backup)
+      const HINT = { id: '8492d411-f86b-11f1-9f97-6cffbd01000f', ply: 28 };
+      const hrid = await page.evaluate(id => (window.__ct.S.games.find(g => g.id === id) || {}).rid || null, HINT.id);
+      if (!hrid) check(dev, 'the hint-form moment\'s game is in the backup', false, HINT.id);
+      else {
+        await go(page, 'game-' + hrid, 2500); await tap(page, '#rv-start', phone); await sleep(page, 1200);
+        await waitFor(page, () => !!window.__ct.review, 8000);
+        await page.evaluate(n => document.querySelector(`#mv button[data-i="${n}"]`)?.click(), HINT.ply + 1); await sleep(page, 1200);
+        const m0 = await page.evaluate(() => ({ cur: window.__ct.review.cur(), plies: window.__ct.review.plies(), good: document.querySelectorAll('#b g.arrow.ar-good').length,
+          coach: document.querySelector('#rv-coach')?.innerText.replace(/\s+/g, ' ').trim() || '', retry: document.querySelector('#rv-retry:not([hidden])')?.textContent || '' }));
+        check(dev, 'on his mistake no green arrow before a try (game 8492d411 ply 28: the coach with its hint, "The better move was a ... move")',
+          m0.cur === HINT.ply + 1 && m0.plies.includes(HINT.ply) && m0.good === 0 && (en ? /The better move was a .+ move\./.test(m0.coach) && m0.retry === 'Retry' : /המסע הטוב יותר היה/.test(m0.coach) && HE.test(m0.retry)),
+          JSON.stringify(m0).slice(0, 300));
+        await go(page, 'today', 800);
+      }
       // a game of his with three or more retry moments
       const rid = await page.evaluate(() => { const S = window.__ct.S; const g = S.games.find(g => g.ev && g.ev.length > 30 && (S.cls[g.id].events || []).filter(e => e.ply % 2 === (g.color === 'w' ? 0 : 1)).length >= 3) || S.games[0]; return g.rid; });
       await go(page, 'game-' + rid, 2500); await tap(page, '#rv-start', phone); await sleep(page, 1500);
       await waitFor(page, () => !!window.__ct.review, 8000);
       const plies = await page.evaluate(() => window.__ct.review.plies());
-      // 0. on his mistake (Retry offered) the best move is not drawn: the coach's hint keeps it back (UX review finding 7)
-      // (a moment whose coach gives the hint, "The better move was a ... move", when the game has one; walking forward to it)
-      let m0 = null, hp = plies[0];
-      for (const q of plies.slice(0, 8)) {
-        await page.evaluate(n => document.querySelector(`#mv button[data-i="${n}"]`)?.click(), q + 1); await sleep(page, 900);
-        const m = await page.evaluate(() => ({ cur: window.__ct.review.cur(), good: document.querySelectorAll('#b g.arrow.ar-good').length, coach: document.querySelector('#rv-coach')?.innerText.replace(/\s+/g, ' ').trim().slice(0, 160) || '', retry: document.querySelector('#rv-retry')?.textContent || '' }));
-        if (!m0) { m0 = m; hp = q; } // the first one, unless a later one has the hint
-        if (/better move was a/i.test(m.coach)) { m0 = m; hp = q; break; }
-      }
-      const hint = /better move was a/i.test(m0.coach);
-      check(dev, `on his mistake no green arrow before a try (${hint ? 'the coach with its hint' : 'no hint-form moment in the first ones; the coach'}: "${m0.coach.slice(0, 60)}")`, m0.cur === hp + 1 && m0.good === 0 && (en ? m0.retry === 'Retry' : HE.test(m0.retry)), JSON.stringify(m0));
       await page.evaluate(() => document.querySelector('#first').click()); await sleep(page, 500);
       // 1. never a dead button: on move 1 (not a mistake) it reads "Retry a mistake" and opens the nearest one
       await page.evaluate(() => document.querySelector('#first').click()); await sleep(page, 500); await page.evaluate(() => document.querySelector('#nextm').click()); await sleep(page, 700);
@@ -73,6 +81,21 @@ export async function retry({ url, browser }) {
       if (!phone) { await page.keyboard.press('Enter'); } else await tap(page, '#rv-again', phone);
       await waitFor(page, () => window.__tb.inputOn, 5000); s = await st(page);
       check(dev, `Try again${phone ? '' : ' (Enter)'}: the position before his move, his move waited for`, s.state === 'ask' && s.fen === fens[p0] && s.input, JSON.stringify(s).slice(0, 160));
+      // an engine failure is never "wrong": a search that throws, or comes back with no lines (cancelled), says it couldn't check, with Try again
+      for (const [how, fake] of [['throws', 'throw'], ['comes back empty', 'empty']]) {
+        await page.evaluate(k => { window.__ct.retrySearch = k === 'throw' ? async () => { throw new Error('forced'); } : async () => ({ b: null, l: [] }); }, fake);
+        await playUci(page, await outside(page, fens, gm, p0)); await waitFor(page, () => !['ask', 'check'].includes(window.__ct.review.retry()?.state), 15000); await sleep(page, 400);
+        s = await st(page);
+        const txt = await page.evaluate(() => document.querySelector('#rv-unknown')?.textContent || '');
+        check(dev, `a search that ${how}: "Couldn't check that move. Try again." (not "Not this one"), no arrow, Try again`,
+          s.state === 'unknown' && (en ? txt === "Couldn't check that move. Try again." && !/Not this one/.test(s.coach) : txt === 'לא הצלחתי לבדוק את המסע הזה. נסה שוב.') && s.bad === 0 && s.good === 0 && !!(await page.$('#rv-again')) && !(await page.$('#rv-showme')),
+          JSON.stringify({ ...s, txt }).slice(0, 260));
+        if (!en && how === 'throws') { const e = await visibleEnglish(page, ign, '#rv-coach'); check(dev, 'no English in "couldn\'t check"', e.length === 0, e.join(' | ')); }
+        if (how === 'throws') { await page.evaluate(() => window.scrollTo(0, 0)); await shot(page, `retry-unknown-${dev}`); }
+        await page.evaluate(() => { delete window.__ct.retrySearch; });
+        await tap(page, '#rv-again', phone); await waitFor(page, () => window.__tb.inputOn, 5000); s = await st(page);
+        check(dev, `after "couldn't check" (${how}), Try again: the position before his move, waiting`, s.state === 'ask' && s.fen === fens[p0] && s.input, JSON.stringify(s).slice(0, 160));
+      }
       // his mistake once more, then Show me: now the best move is drawn, and it stays when he goes back to the game
       await playUci(page, gm[p0]); await waitFor(page, () => window.__ct.review.retry()?.state === 'wrong', 15000); await sleep(page, 500);
       await tap(page, '#rv-showme', phone); await sleep(page, 900); s = await st(page);
@@ -88,8 +111,9 @@ export async function retry({ url, browser }) {
           const r = await E.search(fen, { nodes: 600000, multipv: 5 }); if (r.l.length < 5) return null;
           const top = winFor(r.l[0], me), stored = (R.g.ev[p] && R.g.ev[p].l || []).map(l => l.pv[0].slice(0, 4));
           for (const l of r.l.slice(3)) { const u = l.pv[0]; if (top - winFor(l, me) > 3 || stored.includes(u.slice(0, 4)) || u.slice(0, 4) === R.g.uci[p].slice(0, 4)) continue;
-            const f = await E.search(fen, { nodes: E.budget('retry'), multipv: 1, only: [u] }); const bestStored = R.g.ev[p] && R.g.ev[p].l.length ? winFor(R.g.ev[p].l[0], me) : top;
-            if (f.l.length && f.l[0].pv[0] === u && bestStored - winFor(f.l[0], me) <= 4) return { p, uci: u, rank: r.l.indexOf(l) + 1, gap: +(top - winFor(l, me)).toFixed(1) }; }
+            const best = R.g.ev[p] && R.g.ev[p].l.length ? R.g.ev[p].l[0].pv[0] : r.l[0].pv[0], D = E.retryDepth();
+            const f = await E.search(fen, { depth: D.depth, movetime: D.movetime, multipv: 2, only: [best, u] }), t = f.l.find(x => x.pv[0] === u), b = f.l.find(x => x.pv[0] !== u);
+            if (t && b && winFor(b, me) - winFor(t, me) <= 4) return { p, uci: u, rank: r.l.indexOf(l) + 1, gap: +(top - winFor(l, me)).toFixed(1) }; }
           return null;
         }, [fens[p], p]);
         if (cand) break;
@@ -99,8 +123,8 @@ export async function retry({ url, browser }) {
         if (cand.p !== p0) { await page.evaluate(() => document.querySelector('#rv-rback')?.click()); await sleep(page, 600); await page.evaluate(n => window.__ct.review && document.querySelector(`#mv button[data-i="${n}"]`)?.click(), cand.p + 1); await sleep(page, 900); await tap(page, '#rv-retry', phone); await waitFor(page, () => window.__tb.inputOn, 6000); }
         await playUci(page, cand.uci); await waitFor(page, () => ['right', 'wrong'].includes(window.__ct.review.retry()?.state), 15000); await sleep(page, 500);
         s = await st(page);
-        check(dev, `a good move outside the engine's top 3 (rank ${cand.rank}, ${cand.gap} % below) is right: "Yes, that works", the engine's move as "Also good", Next mistake`,
-          s.state === 'right' && s.last.from === 'search' && (en ? /Yes, that works\./.test(s.coach) && /Also good: \S+\./.test(s.coach) : HE.test(s.coach)) && (!(await page.evaluate(n => window.__ct.review.plies().some(x => x > n), cand.p)) || !!(await page.$('#rv-rnext'))), JSON.stringify({ cand, s }).slice(0, 300));
+        check(dev, `a good move outside the engine's top 3 (rank ${cand.rank}, ${cand.gap} % below) is right (depth ${s.last.depth}): "Yes, that works", the engine's move as "Also good", Next mistake`,
+          s.state === 'right' && s.last.from === 'search' && s.last.depth >= (await page.evaluate(async () => (await import('./js/engine.js')).retryDepth().floor)) && (en ? /Yes, that works\./.test(s.coach) && /Also good: \S+\./.test(s.coach) : HE.test(s.coach)) && (!(await page.evaluate(n => window.__ct.review.plies().some(x => x > n), cand.p)) || !!(await page.$('#rv-rnext'))), JSON.stringify({ cand, s }).slice(0, 300));
         if (!en) { const e = await visibleEnglish(page, ign, '#rv-coach'); check(dev, 'no English in the right answer', e.length === 0, e.join(' | ')); }
         await page.evaluate(() => window.scrollTo(0, 0)); await shot(page, `retry-right-${dev}`);
         // 4. Next mistake (N on a computer): the next one, as a retry
@@ -114,13 +138,54 @@ export async function retry({ url, browser }) {
       // 5. under a 4x CPU throttle, a move the stored lines do not know is checked within 2 s
       if (phone && en) {
         s = await st(page); if (s.state !== 'ask') { await tap(page, '#rv-retry', phone); await waitFor(page, () => window.__tb.inputOn, 6000); s = await st(page); }
-        const p = s.p, stored = await page.evaluate(p => (window.__ct.review.g.ev[p].l || []).map(l => l.pv[0].slice(0, 4)), p);
-        const mv = new Chess(fens[p]).moves({ verbose: true }).map(m => m.from + m.to + (m.promotion || '')).find(u => !stored.includes(u.slice(0, 4)) && u.slice(0, 4) !== gm[p].slice(0, 4));
+        const p = s.p, mv = await outside(page, fens, gm, p, 1);
         const cdp = await page.context().newCDPSession(page); await cdp.send('Emulation.setCPUThrottlingRate', { rate: 4 });
         const t0 = Date.now(); await playUci(page, mv); await waitFor(page, () => ['right', 'wrong'].includes(window.__ct.review.retry()?.state), 15000); const wall = Date.now() - t0;
         await cdp.send('Emulation.setCPUThrottlingRate', { rate: 1 });
         s = await st(page);
-        check(dev, `under a 4x CPU throttle a move outside the stored lines is checked in ${wall} ms (≤ 2000), by a search of that move alone`, wall <= 2000 && s.last.from === 'search', JSON.stringify({ wall, ms: s.last.ms, from: s.last.from }));
+        const fl = await page.evaluate(async () => (await import('./js/engine.js')).retryDepth().floor);
+        check(dev, `under a 4x CPU throttle a move outside the stored lines is checked in ${wall} ms (≤ 2000), by one search of it and the best move, depth ${s.last.depth} (≥ ${fl})`, wall <= 2000 && s.last.from === 'search' && s.last.depth >= fl, JSON.stringify({ wall, ms: s.last.ms, from: s.last.from, depth: s.last.depth }));
+      }
+      // 6. the review's deep check goes on through a Retry: stopped for the search of his move, it resumes where it stopped (not from the
+      // start), and its late result never redraws the Retry panel; the new labels come when the Retry ends. (A game of his whose key moments
+      // are not double-checked yet, g.deep removed: the one with the fewest to check, so the check ends within the test.)
+      if (phone && en) {
+        const pick = await page.evaluate(async cur => {
+          const { recheckPlies } = await import('./js/core.js'), S = window.__ct.S; let best = null;
+          for (const g of S.games) {
+            if (!g.ev || g.ev.length < 20 || g.rid === cur || !(S.cls[g.id].events || []).some(e => e.ply % 2 === (g.color === 'w' ? 0 : 1))) continue;
+            const keep = g.deep; delete g.deep; const n = recheckPlies(g).length; g.deep = keep;
+            if (n >= 2 && (!best || n < best.n)) best = { rid: g.rid, id: g.id, n };
+          }
+          if (best) delete S.games.find(g => g.id === best.id).deep;
+          return best;
+        }, rid);
+        if (!pick) check(dev, 'a game to double-check during a Retry', false, 'none');
+        else {
+          await go(page, 'today', 800); await go(page, 'game-' + pick.rid, 2500); await tap(page, '#rv-start', phone); await sleep(page, 800);
+          const busy = await waitFor(page, () => !!window.__ct.review && window.__ct.engineWaiting().running === 'background', 20000);
+          await sleep(page, 1500); // part of a deep search done
+          const r0 = (await page.evaluate(() => window.__ct.engineWaiting().resumed.length));
+          await tap(page, '#rv-retry', phone); await waitFor(page, () => window.__tb.inputOn, 6000);
+          let q = await st(page);
+          await playUci(page, await outside(page, await page.evaluate(() => window.__ct.review.fens), await page.evaluate(() => window.__ct.review.g.uci), q.p));
+          await waitFor(page, () => ['right', 'wrong', 'unknown'].includes(window.__ct.review.retry()?.state), 15000); await sleep(page, 1200);
+          q = await st(page);
+          // from here the Retry panel and the board are watched while the deep check finishes
+          await page.evaluate(() => { window.__lb0 = window.__ct.review.labels(); const W = window.__rw = { n: 0, what: [] }; const o = new MutationObserver(ms => { W.n += ms.length; W.what.push(...ms.slice(0, 3).map(m => m.type + ':' + (m.target.id || m.target.className || m.target.nodeName))); });
+            o.observe(document.querySelector('#rv-coach'), { subtree: true, childList: true, characterData: true, attributes: true }); W.stop = () => o.disconnect(); });
+          const late = await waitFor(page, () => window.__ct.review.lateDeep(), 240000);
+          await sleep(page, 600);
+          const res = await page.evaluate(r0 => window.__ct.engineWaiting().resumed.slice(r0 > 10 ? 0 : r0), r0);
+          const after = await st(page), W = await page.evaluate(() => { window.__rw.stop(); return { n: window.__rw.n, what: window.__rw.what.slice(0, 6), same: window.__ct.review.labels() === window.__lb0 }; });
+          check(dev, `the deep check, stopped for his move's search, went on where it stopped (${res.length ? `${res[0].done} of ${res[0].nodes} nodes done, ${res[0].left} left` : 'no resumed search'})`,
+            busy && res.length >= 1 && res[0].done > 0 && res[0].left < res[0].nodes, JSON.stringify({ busy, res }));
+          check(dev, `its result came while the Retry was open (${pick.n} key moments) and did not redraw the Retry panel, the board or the labels`,
+            late && W.n === 0 && W.same && after.state === q.state && after.p === q.p && after.fen === q.fen && after.coach === q.coach, JSON.stringify({ late, W, q: q.state, after: after.state }).slice(0, 300));
+          await tap(page, '#rv-rback', phone); await sleep(page, 1200);
+          const done = await page.evaluate(() => ({ late: window.__ct.review.lateDeep(), deep: document.querySelector('#deepnote')?.textContent || '', retry: window.__ct.review.retry(), taken: window.__ct.review.labels() !== window.__lb0 }));
+          check(dev, 'back in the game, the double-checked labels are taken', !done.late && !done.retry && done.taken && /Double-checked deeper/.test(done.deep), JSON.stringify(done).slice(0, 200));
+        }
       }
       check(dev, 'no console errors', errs.list.length === 0, [...new Set(errs.list)].slice(0, 3).join(' | '));
     } catch (e) { check(dev, 'ran without crashing', false, e.message.split('\n').slice(0, 3).join(' / ')); await shot(page, `retry-crash-${dev}`).catch(() => {}); }

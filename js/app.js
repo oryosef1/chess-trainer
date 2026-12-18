@@ -33,7 +33,7 @@ import * as PL from './plan.js';
 import * as SP from './spar.js';
 import { T as SPT } from './spartext.js';
 import { installKeys } from './keys.js';
-import { gradeTry, retryPlies, nextPly, nearestPly, sameMove } from './retry.js';
+import { gradeMove, retryPlies, nextPly, nearestPly, sameMove } from './retry.js';
 import { idleWait, slicer } from './idle.js';
 import { dcLoad, dcSave, movesSig } from './dcache.js';
 import { anaArgs, lineShown, gameLineTo, prefixTo, START as ANA_START, posOf as anaPos } from './anahere.js';
@@ -1605,6 +1605,7 @@ function vGame(rid, plyArg, { preview = false } = {}) {
   // his mistakes whose best move may be drawn: Retry is offered there, so the green arrow waits for a try that failed (or was right), Show me,
   // or his stepping on past the move (UX review finding 7: the arrow gave the answer the coach's hint kept back)
   const revealed = new Set();
+  let lateDeep = false; // a deep result came while a Retry was open (taken when it ends)
   let fix = null; // Fix my mistakes (a lost game): { list: the plies retried first, k: the one on the board }
   // plies the deeper check has still to look at (content review S5): their quick evals can be wrong, so the coach says nothing about them until it is done
   let deepPend = null;
@@ -1646,7 +1647,10 @@ function vGame(rid, plyArg, { preview = false } = {}) {
     const pr = priceOfD5(resGames(S.games), x => S.cls[x.id].score);
     return pr ? `<p class="rvprice" id="rv-price"><span>${esc(RT.price(pr.p, pr.n, pr.p2))}</span> <span>${esc(RT.priceAns)}</span> ${e4.map(x => `<b>${esc(x.name)}</b>`).join(' · ')}</p>` : '';
   }
+  // a deep result that came while a Retry was open: its labels now (the screen is drawn right after)
+  function flushLate() { if (!lateDeep) return; lateDeep = false; relabel(); checkDone(); quickNow(); }
   function renderSummary() {
+    flushLate();
     mode = 'sum'; lineOn = false; retry = null; fix = null;
     if (rvRO) { rvRO.disconnect(); rvRO = null; }
     if (board) { board.destroy(); board = null; }
@@ -1842,6 +1846,7 @@ function vGame(rid, plyArg, { preview = false } = {}) {
   async function showPos(i, anim = true) {
     if (cur > 0 && clampI(i) > cur) revealed.add(cur - 1); // stepping on past a move: its best move may be drawn when he comes back
     const my = ++tok; cur = clampI(i); lineOn = false; retry = null; moreOpen = false; fix = null; // moving through the game ends Fix my mistakes
+    flushLate();
     if (!board) return;
     if (board.inputOn) board.disable();
     await board.set(fens[cur], anim);
@@ -1849,6 +1854,7 @@ function vGame(rid, plyArg, { preview = false } = {}) {
     decorate();
   }
   async function renderStep(at) {
+    flushLate();
     engage(); // (a preview becomes his review here)
     mode = 'step'; lineOn = false; retry = null; moreOpen = false; cur = clampI(at);
     if (rvRO) { rvRO.disconnect(); rvRO = null; }
@@ -1865,7 +1871,7 @@ function vGame(rid, plyArg, { preview = false } = {}) {
       <div class="actions" id="gameact"><button type="button" class="alt" id="rv-retry">${esc(RT.retry)}</button><button type="button" class="alt" id="rv-line">${esc(RT.showLine)}</button><button type="button" id="rv-next">${esc(RT.nextKey)}</button><button type="button" class="alt" id="rv-skip" hidden>${esc(RT.skip)}</button><button type="button" id="rv-fnext" hidden>${esc(RT.nextMistake)}</button><button type="button" id="rv-lback" data-key="enter" data-esc hidden>Back to the game</button></div>`;
     const at0 = fix ? fix.list[fix.k] : cur; // Fix my mistakes opens on the position before his move
     board = new Board($('#b'), { fen: fens[at0], orientation: me, onMove: uci => retryMove(uci) });
-    if (window.__ct) window.__ct.review = { g, fens, me, LB, cur: () => cur, retry: () => retry, plies: () => retryPlies(LB, me) }; // dev only: for the e2e
+    if (window.__ct) window.__ct.review = { g, fens, me, LB, labels: () => LB, lateDeep: () => lateDeep, cur: () => cur, retry: () => retry, plies: () => retryPlies(LB, me) }; // dev only: for the e2e
     const bd = $('#b'), layer = document.createElement('div'); layer.className = 'rvlayer'; bd.appendChild(layer);
     // the board redraws its squares a moment after a resize (cm-chessboard defers it with setTimeout): the labels follow after it, not before
     rvRO = new ResizeObserver(() => setTimeout(paintLayer, 0)); rvRO.observe(bd); ONFLIP.add(paintLayer);
@@ -1943,7 +1949,10 @@ function vGame(rid, plyArg, { preview = false } = {}) {
   function retryKeys() {
     if (RETRY_KEY) return;
     RETRY_KEY = e => {
-      if (e.metaKey || e.ctrlKey || e.altKey || e.repeat || /input|textarea|select/i.test((e.target && e.target.tagName) || '')) return;
+      // the same guards as js/keys.js: a key already handled, a modifier or a held key, typing in a field, an open dialog
+      if (e.defaultPrevented || e.metaKey || e.ctrlKey || e.altKey || e.repeat) return;
+      if (e.target && e.target.closest && e.target.closest('input, textarea, select, [contenteditable=""], [contenteditable="true"]')) return;
+      if ([...document.querySelectorAll('[role="dialog"]')].some(d => (d instanceof SVGElement ? d.childElementCount > 0 : d.getClientRects().length > 0))) return;
       if (!(e.key === 'n' || e.key === 'N' || e.code === 'KeyN')) return;
       const b = [...document.querySelectorAll('#rv-rnext, #rv-fnext')].find(x => !x.hidden && x.offsetParent); if (b) { e.preventDefault(); b.click(); }
     };
@@ -1961,15 +1970,19 @@ function vGame(rid, plyArg, { preview = false } = {}) {
     if (retry.fix) {
       const L = LB[p];
       el.innerHTML = `<p class="rvfixk"><b>${esc(RT.fixOf(fix.k + 1, fix.list.length))}</b></p>` + (s === 'ask' ? `<p>${esc(RT.retryPrompt(san))}</p><p class="note">${esc(RT.fixOnce)}</p>` : s === 'check' ? checking
+        : s === 'unknown' ? `<p class="msg warn" id="rv-unknown">${esc(RT.retryUnknown)}</p><p class="row"><button type="button" id="rv-again" data-key="enter">Try again</button></p>`
         : `<p class="msg ${s === 'right' ? 'ok' : 'bad'}">${esc(s === 'right' ? RT.retryRight : RT.retryNot)}</p>${bestSan && differs ? `<p>${esc(s === 'right' ? RT.alsoGood(bestSan) : RT.bestWas(bestSan))}</p>` : ''}${s === 'wrong' && retry.why ? `<p>${esc(retry.why)}</p>` : ''}<p><span>${esc(RT.head(L.label, san))}</span> <span data-notr>${Math.round(L.wb)}% → ${Math.round(L.wa)}%</span></p>`);
+      if ($('#rv-again')) $('#rv-again').onclick = () => { retry.state = 'ask'; board.set(fens[p], false).then(() => { if (retry && retry.p === p) { if (p > 0) board.lastMove(g.uci[p - 1]); board.enable(me); } }); renderCoach(); }; // (couldn't check: try again)
       return;
     }
     const nx = nextPly(retryPlies(LB, me), p), key = window.matchMedia && matchMedia('(pointer: fine)').matches;
     el.innerHTML = (s === 'ask' ? `<p>${esc(RT.retryPrompt(san))}</p>` : s === 'check' ? checking
       : s === 'right' ? `<p class="msg ok">${esc(RT.retryRight)}</p>${differs && bestSan ? `<p>${esc(RT.alsoGood(bestSan))}</p>` : ''}`
       : s === 'shown' ? `<p>${esc(RT.bestWas(bestSan))}</p>`
+      : s === 'unknown' ? `<p class="msg warn" id="rv-unknown">${esc(RT.retryUnknown)}</p>`
       : `<p class="msg bad">${esc(RT.retryNot)}</p>${retry.why ? `<p class="rvwhy">${esc(retry.why)}</p>` : ''}`)
       + (s === 'wrong' ? `<p class="row"><button type="button" id="rv-again" data-key="enter">Try again</button><button type="button" class="alt" id="rv-showme">Show me</button></p>` : '')
+      + (s === 'unknown' ? `<p class="row"><button type="button" id="rv-again" data-key="enter">Try again</button></p>` : '')
       + ((s === 'right' || s === 'shown') && nx != null ? `<p class="row"><button type="button" id="rv-rnext"${key ? ' title="N" aria-keyshortcuts="N"' : ''}>${esc(RT.nextMistake)}</button></p>` : '')
       + '<p><button type="button" class="alt" id="rv-rback">Back to the game</button></p>';
     $('#rv-rback').onclick = () => showPos(cur);
@@ -1981,17 +1994,18 @@ function vGame(rid, plyArg, { preview = false } = {}) {
     if (!retry || retry.state !== 'ask') return;
     const p = retry.p, t0 = Date.now(); board.disable(); retry.state = 'check'; renderCoach();
     let end = null; { const c = new Chess(fens[p]); try { c.move({ from: uci.slice(0, 2), to: uci.slice(2, 4), promotion: uci[4] || 'q' }); end = c.isCheckmate() ? 'mate' : c.isDraw() ? 'draw' : null; } catch (e) { /* not a move */ } }
-    const ev = g.ev[p], base = { uci, me, lines: ev && ev.l ? ev.l : [], gameMove: g.uci[p], gameAfter: g.ev[p + 1] && g.ev[p + 1].l && g.ev[p + 1].l.length ? g.ev[p + 1].l[0] : null, end };
-    let gr = gradeTry(base);
-    if (gr.right == null) { // not in the stored lines: one short search of his move alone
-      try { const r = await engine.search(fens[p], { nodes: engine.budget('retry'), multipv: 1, only: [uci] }); if (sid !== SID || !retry || retry.p !== p) return; gr = gradeTry({ ...base, focus: r.l[0] || null }); }
-      catch (e) { if (sid !== SID) return; }
-    }
+    const ev = g.ev[p];
+    // his move and the best one, from one search at one depth (js/retry.js gradeMove, js/engine.js retryDepth); a failed search: "couldn't check"
+    // (?dev: window.__ct.retrySearch stands in for the engine, so the e2e can make a search fail)
+    const search = (window.__ct && window.__ct.retrySearch) || ((f, o) => engine.search(f, o));
+    const gr = await gradeMove({ fen: fens[p], uci, me, lines: ev && ev.l ? ev.l : [], end, search, ...engine.retryDepth() });
+    if (sid !== SID) return;
     if (!retry || retry.p !== p) return;
+    if (gr.right == null) { retry.state = 'unknown'; retry.tried = uci; if (window.__ct) window.__ct.retry = { right: null, ms: Date.now() - t0, uci, error: gr.error || 'no lines' }; renderCoach(); renderBar(); return; }
     const right = gr.right === true;
     retry.state = right ? 'right' : 'wrong'; retry.tried = uci; retry.best = ev && ev.l.length ? ev.l[0].pv[0] : null; revealed.add(p);
     retry.why = !right && gr.after && gr.after.pv && gr.after.pv.length ? whyNotText({ fen: fens[p], uci, me, line: gr.after, bestW: gr.best, force: true, bestSan: retry.best ? uciToSan(fens[p], retry.best) : '' }) : '';
-    if (window.__ct) window.__ct.retry = { right, tried: gr.tried, best: gr.best, from: gr.from, ms: Date.now() - t0, uci, reply: gr.after && gr.after.pv ? gr.after.pv[0] : null };
+    if (window.__ct) window.__ct.retry = { right, tried: gr.tried, best: gr.best, from: gr.from, depth: gr.depth, ms: Date.now() - t0, uci, reply: gr.after && gr.after.pv ? gr.after.pv[0] : null };
     if (right) sfx.good(); else sfx.bad();
     if (retry.fix) return fixShow(uci);
     renderCoach(); renderBar();
@@ -2097,8 +2111,11 @@ function vGame(rid, plyArg, { preview = false } = {}) {
       if (g.thr && before !== c.events.map(e => e.ply + e.sev).join()) { delete g.thr.k; delete g.thr.done; if (thrAuto()) thrCatchUp(); } // new key moments: their threats are searched too
       setDeep(before === c.events.map(e => e.ply + e.sev).join() ? 'Double-checked deeper: the key moments hold.' : 'Double-checked deeper: the key moments were corrected.');
       if (mode === 'load') return;
-      relabel(); checkDone(); // the labels may have changed: reviewed is checked against the new ones
-      if (mode === 'sum') renderSummary(); else if (mode === 'step' && !retry && !lineOn) decorate();
+      // the labels may have changed: reviewed is checked against the new ones. While a Retry is open the screen keeps its labels and its
+      // panel (a late deep result never redraws it); they are taken when the Retry ends (flushLate: showPos, renderStep, renderSummary)
+      if (retry) { lateDeep = true; return; }
+      relabel(); checkDone();
+      if (mode === 'sum') renderSummary(); else if (mode === 'step' && !lineOn) decorate();
       quickNow();
     }).catch(() => { setDeep(''); unhold(); });
   }

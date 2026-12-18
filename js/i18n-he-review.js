@@ -56,4 +56,5 @@ export const HE_REVIEW = {
   'Not shown: ⟦0⟧ misses in positions that were already lost.': 'לא מוצגות: ⟦0⟧ החמצות בעמדות שכבר היו אבודות.',
   // Retry
   'Retry a mistake': 'נסה שוב טעות', 'Also good: ⟦0⟧.': 'גם טוב: ⟦0⟧.', 'Checking your move…': 'בודק את המסע שלך…',
+  "Couldn't check that move. Try again.": 'לא הצלחתי לבדוק את המסע הזה. נסה שוב.',
 };
