@@ -211,7 +211,9 @@ test('loadSaved renders without waiting for the relabel', () => {
   assert.match(body, /relabelLater\(relabel\)/); assert.doesNotMatch(body, /await relabel|labelCounts\(/, 'no labelling inside the load');
   assert.match(src, /function relabelLater[^]*?relabelInChunks\(/);
   assert.match(body, /lazy: needLab/, 'a game without current labels gets a placeholder first');
-  assert.match(src, /\['today', 'games', 'me', 'progress'\]\.includes\(location\.hash/, 'the relabel redraws Today, Games, Me and Progress');
+  // (listPage: the page on screen, or on a computer the list beside a detail: desktop mode, js/app.js)
+  assert.match(src, /listPage\(\['today', 'games', 'me', 'progress'\]\)/, 'the relabel redraws Today, Games, Me and Progress');
+  assert.match(src, /const listPage = pages => pages\.includes\(curHash\(\)\)/, 'the page on screen');
 });
 
 /* ---------- G1: one game under two ids shows once ---------- */
