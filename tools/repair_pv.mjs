@@ -1,6 +1,6 @@
 // The seed files' one-time repair (js/pv.js, ANAV 1), offline with native Stockfish: the same repair the app runs on stored games
 // (repairGame: every first line that fails the 6-ply rule is extended from where it ends; moves and evaluations stay), one budget for
-// both sides. Then the seeds are classified again (cls, clsv, lab, labv, labm), as tools/reclassify_seeds.mjs does, after the quick search of the
+// both sides. Then the seeds are classified again (cls, clsv, lab, labv, labm, skf, skfv), as tools/reclassify_seeds.mjs does, after the quick search of the
 // moves whose Brilliant or Great waits on it (tools/quicklib.mjs).
 //   node tools/repair_pv.mjs --shard 0/6              searches the games of shard 0 of 6 (run the 6 in the background); resumable:
 //                                                     every search is appended to tools/.pv-cache/<shard>.jsonl and never made twice
@@ -16,6 +16,7 @@ import { labelsOf, compactLabels } from '../js/roast.js';
 import { pickLines, repairGame, shortPlies, ANAV } from '../js/pv.js';
 import { uci } from './sfnode.mjs';
 import { quickEngine, fillQuick } from './quicklib.mjs';
+import { factsOfGame, SKFV } from '../js/skills.js';
 
 const arg = (k, d = null) => { const i = process.argv.indexOf(k); return i > 0 ? process.argv[i + 1] : d; };
 const has = k => process.argv.includes(k);
@@ -51,6 +52,7 @@ async function searchAll(games, out) {
 function restamp(g) {
   g.cls = classifyGame(g); g.clsv = CLSV;
   const L = labelsOf(g); g.lab = labelCounts(g, { labels: L }); g.labv = LABV; g.labm = compactLabels(L);
+  g.skf = factsOfGame(g); g.skfv = SKFV; // the skill facts (js/skills.js): longer lines change them
 }
 
 if (has('--shard')) {

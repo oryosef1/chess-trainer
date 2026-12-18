@@ -121,6 +121,9 @@ export function labelMove({ fen, fenAfter, uci, ev, evNext, prevLoss = null, pre
   return { label, loss: L, wb: w.wb, wa: w.wa, ...(quick ? { quick } : {}), ...(retryLine ? { retry: 'line' } : {}) };
 }
 
+// The labels' signature: the plies analysed, the deep entries and the quick searches (ev.d, ev.q). A deeper check of the game or a quick search
+// changes it, so what was made from the labels is made again (js/roast.js keeps the labels by it; js/skills.js the skill facts).
+export const sigOf = g => g.ev.length + ':' + g.ev.reduce((n, e) => n + (e && e.d ? 1 : 0), 0) + ':' + g.ev.reduce((n, e) => n + (e && e.q ? 1 : 0), 0);
 // -> one entry per ply: { ply, color, label, loss, wb, wa, san, uci } (label null when that ply is not analysed)
 export function labelGame(g, opts) { const it = labelSteps(g, opts); for (;;) { const r = it.next(); if (r.done) return r.value; } }
 // The same, a move at a time: pause() is awaited between moves (the background jobs; js/idle.js slicer). The same answer as labelGame.

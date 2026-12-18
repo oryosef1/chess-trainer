@@ -72,6 +72,15 @@ Today is built from seven blocks (Openings, Calculation, Tactics, Your games, Le
 
 Every number the screens show about the player, and the one name of each weak spot, come from `js/stats.js` (spec: `docs/specs/2026-12-19-one-truth.md`). It is pure: `snapshot(save)` gives This week (today and the 6 days before, its dates shown) and Last week, the rating line of the last 40 games (`ratingRecent`), the villains (each weak-spot kind this week against usually) and Past weeks (calendar weeks, `calWeeks`, which the roast's cover and trend read too). The rating of a window is A → B: after the last game before it, then after its last game (`ratingSpan`; `myElo` is the rating after the game). "blunders a game" is `blundersOf` (labelCounts); a weak spot's "times" are costly moves by `FIX_KEY` (`kindOf`, `kindCounts`). `NAMES` is the glossary (one name per idea, Hebrew in `js/i18n-he-stats.js`), `mustLabel` Today's Must chip, `lvText`, `LV_NOTE` and `MUST_NOTE` the level and Must wording. `app.js` builds the save (`saveOf()`) and formats; it counts nothing itself (`tests/stats.test.mjs` guards that). Me is the rating, Your focus (`focusSpots()`, one tap to each drill), This week and Details (`#me-spots`, `#me-weeks`, `#me-ratings`, `#me-level`, `#me-lines`, `#me-data`). Tests: `tests/stats.test.mjs` (Or's numbers with `CT_BACKUP`), `e2e/truth.mjs` part 2.
 
+Skill ratings and insights (spec: `docs/specs/2026-12-18-skills.md`). Each game's facts (both sides' loss in each lens, the duel inputs) are made by
+`js/skills.js` `factsOfGame` in a module worker (`js/skillwork.js`; idle slices where workers fail), kept on the game document as `skf` with `skfv`
+(SKV.CLSV.LABV) and its labels' signature; `setLabels` asks for them again. `js/stats.js` owns the window ("your last 4 weeks", `SKILL_DAYS`), the week
+ends (`weekEnds`) and the names (`SKILL_NAMES`), and gives `skillsNow` (every row, the trend, Converting's rate), `skillDuels`, `skillWeek` (the skill of
+the week and the insights, once at the week change, `S.meta.skillWeek`) and `skillHistory` (`S.meta.skillWeeks`). Me has a compact card between Your
+focus and This week; the rows are on `#me-skills`, each skill's detail on `#skill-<id>`. The day plan's entry is `skillEntry` (first in its block, never a
+must-do), added through js/plan.js's one hook (`withSkill`). Words: `js/skilltext.js`, Hebrew `js/i18n-he-skills.js`. Seeds: `node tools/seeds_all.mjs` (below).
+Tests: `tests/skills.test.mjs`, `tests/skills-he.test.mjs`, `e2e/skills.mjs`.
+
 ## Looks
 
 Four looks (Club Night, Arcade, Study, Classic), each light and dark, picked in Settings (`docs/specs/2026-12-17-looks.md`). A look is `css/look-<id>.css`:
@@ -186,8 +195,10 @@ Lessons and Hebrew (fixes lane B):
     node tools/acc_eval.mjs --cache DIR [--fixture 15]    # accuracy formulas x objective tests (who won, 189939130130, one player's spread, chess.com); rebuilds tests/fixtures/acc-games.json
     node tools/quick_labels.mjs [--redo] [--apply]        # strict Brilliant and Great: the quick search for the seeds (tools/quicklib.mjs, cached), counts, every Brilliant
 
-The seeds' labels: run `repair_pv.mjs --apply` (longer lines), then `reclassify_seeds.mjs` (`--thr <cache>` when his threats were searched
-again; without it the seeds keep their `g.thr`), then `quick_labels.mjs --apply`. Each of them
+The seeds' labels and skill facts: one command, `node tools/seeds_all.mjs [--thr <cache>]`, runs `repair_pv.mjs --apply` (longer lines),
+`reclassify_seeds.mjs` (`--thr <cache>` when his threats were searched again; without it the seeds keep their `g.thr`), `quick_labels.mjs
+--apply` and `reclassify_seeds.mjs --skf` (the skill facts of the analysis as it now is), in that order. Each of them also stamps the skill
+facts (`skf`, whose signature hashes every stored line, so a changed line never leaves them stale; tests/skills.test.mjs checks them). Each of them
 fills the quick search (`ev.q`, tools/quicklib.mjs: the app's own lite engine, one thread, a cleared hash, depth 4) before it stamps the labels,
 so any one of them alone leaves no Brilliant or Great waiting; `quick_labels.mjs --redo --apply` searches every stored `q` again.
 

@@ -3,13 +3,14 @@
 // before (the stored labels) and after, and every Brilliant left.
 //   node tools/quick_labels.mjs                  searches what is missing (cached in tools/.quick-cache/, resumable) and reports
 //   node tools/quick_labels.mjs --redo           searches every stored ev.q again first (after a change of the quick engine or its settings)
-//   node tools/quick_labels.mjs --apply          also writes ev.q into data/games-seed*.json and stamps their labels again (lab, labv, labm)
+//   node tools/quick_labels.mjs --apply          also writes ev.q into data/games-seed*.json and stamps their labels again (lab, labv, labm) and skill facts (skf)
 // CT_BACKUP=backup.json: its games are counted too (never written). --greats lists every Great as well.
 import { readFileSync, writeFileSync, existsSync } from 'node:fs';
 import { labelGame, labelCounts, sacrifice, LABV, QUICK_DEPTH } from '../js/review.js';
 import { fensOf, winFor } from '../js/core.js';
 import { compactLabels } from '../js/roast.js';
 import { quickEngine, fillQuick } from './quicklib.mjs';
+import { factsOfGame, SKFV } from '../js/skills.js';
 
 const has = k => process.argv.includes(k);
 const SEEDS = ['games-seed.json', 'games-seed-bi-p.json'].map(f => ({ name: f, path: new URL('../data/' + f, import.meta.url), seed: true }));
@@ -35,7 +36,7 @@ for (const f of files) {
       const sac = sacrifice(fens[e.ply], fens[e.ply + 1], nx && nx.l.length ? nx.l[0] : null, [fens[e.ply - 1], fens[e.ply - 2]]);
       (e.label === 'brilliant' ? brill : greats).push(`${g.url || g.id} ${f.name} ply ${e.ply} ${moveText(g, e.ply)} (${e.color === g.color ? 'his' : 'opp'}): ${e.wb.toFixed(0)}% -> ${e.wa.toFixed(0)}%, second line ${gap == null ? '-' : gap.toFixed(0)} worse, quick search plays ${ev.q}, material down ${sac.deficits.join('/')}, line ${(g.ev[e.ply + 1] && g.ev[e.ply + 1].l[0] ? g.ev[e.ply + 1].l[0].pv.slice(0, 6).join(' ') : '(end)')} | ${fens[e.ply]}`);
     }
-    if (has('--apply') && f.seed) { g.lab = c; g.labv = LABV; g.labm = compactLabels(L); }
+    if (has('--apply') && f.seed) { g.lab = c; g.labv = LABV; g.labm = compactLabels(L); g.skf = factsOfGame(g); g.skfv = SKFV; } // (a new ev.q changes the skill facts' signature)
   }
   if (has('--apply') && f.seed) writeFileSync(f.path, '[\n' + games.map(g => JSON.stringify(g)).join(',\n') + '\n]' + (text.endsWith('\n') ? '\n' : ''));
 }

@@ -638,6 +638,41 @@ body.session .fptoast{bottom:calc(var(--bar-h) + 10px)}
 .psug .item{min-height:48px}
 input[type=date].field{max-width:100%;min-width:0}
 
+/* skill ratings (docs/specs/2026-12-18-skills.md): the rows of the Skills page (name, track, word; on a computer also what trains it), the strip on Me, the detail */
+.skrow{display:grid;grid-template-columns:100px minmax(0,1fr) 84px;align-items:center;gap:10px;min-height:48px;padding:8px 14px}
+.skrow::after,a.skrow[href]::after{display:none}
+.skrow.skref .skn{font-weight:700}
+.skn{font-size:calc(14px*var(--desk-scale,1));font-weight:600;line-height:1.25}
+.skw{font-size:calc(13px*var(--desk-scale,1));color:var(--soft);line-height:1.2}
+.skw.below,.skbig.below{color:var(--acc-text)}.skw.above,.skbig.above{color:var(--ok)}
+.sktrack{position:relative;display:block;width:100%;height:22px}
+.sktrack i{position:absolute;display:block}
+.sktrack .skl{left:0;right:0;top:10px;height:2px;border-radius:1px;background:var(--line-2)}
+.sktrack .skc{left:calc(50% - 1px);top:2px;width:2px;height:18px;background:var(--soft)}
+.sktrack .skt{top:5px;width:2px;height:12px;margin-left:-1px;background:var(--soft);opacity:.4}
+.sktrack .skb{top:5px;height:12px;border-radius:6px;opacity:.25}
+.sktrack .skd{top:5px;width:12px;height:12px;margin-left:-6px;border-radius:50%}
+.sktrack .ska{top:5px;width:0;height:0;border:6px solid transparent}.sktrack .ska.lo{left:-6px;border-left-width:0;border-right-width:9px}.sktrack .ska.hi{right:-6px;border-right-width:0;border-left-width:9px}
+.skconv{font-size:calc(14px*var(--desk-scale,1));color:var(--ink)}
+.sklegrow{min-height:0;padding:6px 14px 0}
+.sklegend{display:flex;justify-content:space-between;gap:4px;font-size:calc(11px*var(--desk-scale,1));color:var(--soft);white-space:nowrap}
+.skwhat{display:none}
+.skme{gap:12px}.skme .skmt{flex:1;min-width:0} /* a div, not a span: html.rtl .item span is plaintext, and the summary's first words are isolates */
+.skstrip{width:96px;height:30px;flex:none;display:block}
+.sksum{font-weight:600}
+.skhead .skbig{font-size:calc(22px*var(--desk-scale,1));font-weight:700;margin:0 0 4px}
+.skhead p{margin:0 0 6px}
+.skchart{width:100%;height:auto;max-height:220px;display:block}
+.skkinds{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.skchip{font-size:calc(13px*var(--desk-scale,1));padding:3px 9px;border-radius:999px;background:var(--tonal);color:var(--ink)}
+.sktag{font-size:calc(12px*var(--desk-scale,1));font-weight:700;padding:1px 7px;border-radius:999px;background:var(--tonal);color:var(--acc-text);white-space:nowrap}
+.skins{margin:0 0 10px;line-height:1.45}
+.skstat{margin:8px 2px 0}
+@media (min-width:1000px){
+  .skrow{grid-template-columns:130px minmax(170px,1fr) 110px minmax(0,190px)}
+  .skwhat{display:block;font-size:calc(13px*var(--desk-scale,1));color:var(--soft);line-height:1.3}
+}
+
 /* ---- desktop mode (docs/specs/2026-12-19-desktop.md): 1600×760 px and up (js/desk.js DESK_QUERY); nothing in it applies to a narrower screen.
    --desk-scale scales every font size (tools/desk_scale.mjs keeps the stylesheets that way), never on a board. The ids (#view, the page;
    #anaview, the analysis board over a screen) outweigh the narrower layouts above. ---- */
@@ -681,6 +716,9 @@ input[type=date].field{max-width:100%;min-width:0}
   html.rtl body.dsk-split main#view > .dsk-list{padding:32px 0 32px 8px}
   body.dsk-split main#view > .topbar{margin:0;padding:24px 0 8px;height:auto;min-height:calc(52px * var(--desk-scale,1))}
   body.dsk-top main#view > .topbar .x{visibility:hidden}
+  /* a list that is itself a sub-page (the Skills page beside a skill): its top bar is the list's title; Esc and the back are the detail's */
+  body.dsk-split .dsk-list > .topbar{position:static;margin:0 0 8px;padding:0;height:auto;min-height:calc(52px * var(--desk-scale,1))}
+  body.dsk-split .dsk-list > .topbar .x{visibility:hidden}
   body.dsk-split .dsk-list .daycols{columns:1}
   body.dsk-split .dsk-list a.dsk-cur{background:color-mix(in srgb,var(--brand) 16%,var(--surface));box-shadow:inset 4px 0 0 var(--brand)}
   html.rtl body.dsk-split .dsk-list a.dsk-cur{box-shadow:inset -4px 0 0 var(--brand)}

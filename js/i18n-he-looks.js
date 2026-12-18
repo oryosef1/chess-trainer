@@ -18,4 +18,6 @@ export const HE_LOOKS = {
   "Set by": "נקבע לפי",
   "Show the coach": "להציג את המאמן",
   "The knight beside the coach's words and on end screens": "הפרש לצד דברי המאמן ובמסכי הסיום",
+  // the same as the screen looks it up: mask() (js/i18n.js) makes "knight" a placeholder, so the key above alone never matched (e2e/layout English left)
+  "The ⟦0⟧ beside the coach's words and on end screens": "ה⟦0⟧ לצד דברי המאמן ובמסכי הסיום",
 };

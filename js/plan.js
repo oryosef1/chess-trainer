@@ -5,6 +5,8 @@
 //   pace: { [kind]: seconds per item }   (missing kinds use START_PACE)
 //   done: { [blockId]: seconds done today }
 
+import { withSkill } from './skills.js'; // the one hook of the skill of the week (docs/specs/2026-12-18-skills.md)
+
 export const MIN_BLOCK = 15;
 // the blocks in order: hard thinking while fresh, then review, lighter work, play. max = the most minutes a queue can ask for
 export const BLOCKS = [
@@ -48,8 +50,9 @@ const r1 = x => Math.round(x * 10) / 10;
 // -> { total, blocks: [{ id, minutes, max, need, doneMin, entries: [{ ...entry, planned, over, minutes }], overflow, open }], free, light }
 // Must-dos are funded first, in any block (the 30-minute day: up to 15 minutes in all); one that cannot get 5 minutes has planned 0 and counts as overflow.
 // A block's minutes include what is already done today, so the plan stays still while he works; a block with nothing left to do has exactly the minutes done.
-export function plan({ hours = 5, queues = {}, pace = {}, mustDos = [], done = {} }) {
+export function plan({ hours = 5, queues = {}, pace = {}, mustDos = [], done = {}, skill = null }) {
   const total = Math.round(hours * 60), half = total <= 30;
+  queues = withSkill(queues, half ? null : skill); // the skill of the week (docs/specs/2026-12-18-skills.md): first in its block, not a must-do; never on the 30-minute day
   const info = BLOCKS.map(b => {
     // an entry marked `first` (the review of the last loss) is shown before the must-dos; the must-dos open the rest of the block
     const q = queues[b.id] || [];
