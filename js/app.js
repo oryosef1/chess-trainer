@@ -29,6 +29,9 @@ import * as LEG from './legacy.js';
 import * as PF from './profile.js';
 import { nameOf, repAt, leftAt, seenIn, warmSeen } from './opening.js';
 import * as PZ from './puzzles.js';
+import * as BL from './blind.js';
+import { T as BT } from './blindtext.js';
+import { makeSeeUI } from './blindui.js';
 import { ENDGAMES } from './endgames.js';
 import { LESSONS } from './lessons.js';
 import { COURSES } from './courses.js';
@@ -167,7 +170,7 @@ const ICONS = {
   play: '<path d="M8 5.5v13l10.5-6.5z"/>',
 };
 // the area colours are tokens of the look (--a-<key>, --a-<key>-ink, --a-<key>-edge)
-const GC = Object.fromEntries(['tactics', 'calc', 'mine', 'endgames', 'lessons', 'play', 'openings'].map(k => [k, `var(--a-${k})`]));
+const GC = { ...Object.fromEntries(['tactics', 'calc', 'mine', 'endgames', 'lessons', 'play', 'openings'].map(k => [k, `var(--a-${k})`])), see: 'var(--a-calc)' }; // See it blind has the colour of Calculation
 // a bare line icon in the text's own colour, for the review's pills and buttons (no tile behind it, whatever the look does to .ic)
 const rvi = name => `<svg class="rvi" viewBox="0 0 24 24" aria-hidden="true">${ICONS[name] || ''}</svg>`;
 const ic = (name, color = 'var(--soft)', cls = '') => `<span class="ic ${cls}" style="--c:${color}" aria-hidden="true"><svg viewBox="0 0 24 24">${ICONS[name] || ''}</svg></span>`;
@@ -228,9 +231,9 @@ for (const [k, v] of Object.entries(LABEL_COLOR)) document.documentElement.style
 const setScreen = () => { const n = (location.hash.replace('#', '') || (S.meta.introDone ? 'today' : 'intro')).split('-')[0]; if (document.body.dataset.screen !== n) document.body.dataset.screen = n; };
 setScreen(); addEventListener('hashchange', setScreen); new MutationObserver(setScreen).observe(document.getElementById('view'), { childList: true });
 // the area a screen belongs to (its colour): the top bar of an area's screens carries data-area
-const AREA_OF = { tr: '', tactics: 'tactics', rush: 'tactics', vision: 'tactics', blind: 'tactics', patterns: 'tactics', villains: 'tactics', calc: 'calc', swapdrill: 'calc', bcdrill: 'calc', thrdrill: 'calc', bforce: 'calc', trades: 'calc', refute: 'calc', convert: 'calc', pundrill: 'mine', game: 'mine', deck: 'mine', boss: 'mine', warmup: 'mine', fix: 'mine', endgames: 'endgames', eg: 'endgames', rookend: 'endgames', lessons: 'lessons', lesson: 'lessons', play: 'play', analysis: 'play',
+const AREA_OF = { tr: '', tactics: 'tactics', rush: 'tactics', vision: 'tactics', blind: 'tactics', see: 'calc', patterns: 'tactics', villains: 'tactics', calc: 'calc', swapdrill: 'calc', bcdrill: 'calc', thrdrill: 'calc', bforce: 'calc', trades: 'calc', refute: 'calc', convert: 'calc', pundrill: 'mine', game: 'mine', deck: 'mine', boss: 'mine', warmup: 'mine', fix: 'mine', endgames: 'endgames', eg: 'endgames', rookend: 'endgames', lessons: 'lessons', lesson: 'lessons', play: 'play', analysis: 'play',
   caro: 'openings', white: 'openings', dtree: 'openings', dragon: 'openings', grtree: 'openings', spar: 'openings', surprise: 'openings', scout: 'openings', prep: 'openings', cards: 'openings', caroline: 'openings', whiteline: 'openings', dline: 'openings', dragonline: 'openings', grline: 'openings', najdorf: 'openings', najline: 'openings' };
-const areaOfHash = () => { const n = (location.hash.replace('#', '') || 'today').split('-'); return n[0] === 'tr' ? n[1] || '' : AREA_OF[n[0]] || ''; };
+const areaOfHash = () => { const n = (location.hash.replace('#', '') || 'today').split('-'); return n[0] === 'tr' ? (n[1] === 'see' ? 'calc' : n[1] || '') : AREA_OF[n[0]] || ''; };
 const buzz = ms => { if (PREF.vibe) try { navigator.vibrate && navigator.vibrate(ms); } catch (e) { /* not allowed */ } };
 // a primary button (not .alt, .ghost, a chip or a back arrow) gives an 8ms tick when the Vibration switch is on
 document.addEventListener('click', e => { const b = e.target.closest && e.target.closest('button'); if (b && !b.disabled && !b.matches('.alt, .ghost, .x, .bsz, .chips button, [role=tab]')) motion.tick(!!PREF.vibe); }, true);
@@ -1042,13 +1045,13 @@ let board = null;
 // SID changes whenever a screen is torn down; async work started on an old screen checks it and stops.
 let SID = 0;
 // the engine's background work (games being analysed) waits while a coach game or a timed drill is on screen
-const HOLD_ROUTES = ['rush', 'vision', 'blind', 'calc', 'bcdrill', 'swapdrill', 'pundrill', 'boss'];
+const HOLD_ROUTES = ['rush', 'vision', 'blind', 'see', 'calc', 'bcdrill', 'swapdrill', 'pundrill', 'boss'];
 let holding = false;
 function holdEngine() { if (!holding) { holding = true; engine.hold(); } }
 function releaseEngine() { if (holding) { holding = false; engine.release(); } }
 const LEAVERS = new Set(); // things a screen undoes when it is left (a key listener)
 function cleanup() { ANAFN = null; DEMO = null; NAVP = null; ONFLIP.clear(); if (rvKeyH) { document.removeEventListener('keydown', rvKeyH); rvKeyH = null; } SID++; for (const f of LEAVERS) f(); LEAVERS.clear(); S.guard = null; releaseEngine(); const lb = document.getElementById('leavebar'); if (lb) lb.remove(); engine.cancelAll(); if (board) { board.destroy(); board = null; } }
-const NEW_FEATURES = ['surprise', 'refute', 'convert', 'rush', 'vision', 'blind', 'spar', 'models', 'dtree', 'trades', 'rookend', 'dragon', 'grtree'];
+const NEW_FEATURES = ['surprise', 'refute', 'convert', 'rush', 'vision', 'blind', 'see', 'spar', 'models', 'dtree', 'trades', 'rookend', 'dragon', 'grtree'];
 // nav: a real navigation (a hashchange, go(), leaving a session) animates; 1 = deeper, -1 = shallower. A redraw (routeIdle, a language change) passes nothing.
 let lastDepth = 0, routed = false;
 function route(nav) {
@@ -1059,7 +1062,7 @@ function route(nav) {
   setNames(S.games.map(g => g.opp));
   cleanup();
   const h = location.hash.replace('#', '') || (S.meta.introDone || !configured() || !S.games.length ? 'today' : 'intro-1');
-  const TAB = { analysis: 'train', bcdrill: 'train', thrdrill: 'train', swapdrill: 'train', pundrill: 'train', bforce: 'train', lessons: 'train', lesson: 'train', caroline: 'openings', spar: 'openings', tr: 'train', vision: 'train', blind: 'train', week: 'me', rush: 'train', roast: 'me', rookend: 'train', models: 'train', model: 'train', dtree: 'openings', dline: 'openings', dragon: 'openings', dragonline: 'openings', grtree: 'openings', grline: 'openings', najdorf: 'openings', najline: 'openings', trades: 'train', refute: 'train', convert: 'train', whiteline: 'openings', white: 'openings', play: 'train', endgames: 'train', eg: 'train', deck: 'train', boss: 'train', caro: 'openings', tactics: 'train', patterns: 'train', calc: 'train', trophies: 'me', fix: 'games', game: 'games', import: 'games', villains: 'me', progress: 'me', skill: 'me', settings: 'me', surprise: 'openings', scout: 'openings', prep: 'openings', warmup: 'today', intro: 'today' };
+  const TAB = { analysis: 'train', bcdrill: 'train', thrdrill: 'train', swapdrill: 'train', pundrill: 'train', bforce: 'train', lessons: 'train', lesson: 'train', caroline: 'openings', spar: 'openings', tr: 'train', vision: 'train', blind: 'train', see: 'train', week: 'me', rush: 'train', roast: 'me', rookend: 'train', models: 'train', model: 'train', dtree: 'openings', dline: 'openings', dragon: 'openings', dragonline: 'openings', grtree: 'openings', grline: 'openings', najdorf: 'openings', najline: 'openings', trades: 'train', refute: 'train', convert: 'train', whiteline: 'openings', white: 'openings', play: 'train', endgames: 'train', eg: 'train', deck: 'train', boss: 'train', caro: 'openings', tactics: 'train', patterns: 'train', calc: 'train', trophies: 'me', fix: 'games', game: 'games', import: 'games', villains: 'me', progress: 'me', skill: 'me', settings: 'me', surprise: 'openings', scout: 'openings', prep: 'openings', warmup: 'today', intro: 'today' };
   const tab = TAB[h.split('-')[0]] || h.split('-')[0];
   if (['today', 'train', 'openings', 'games', 'me'].includes(h)) { S.lastPage = h; S.fromPlan = false; S.planCap = null; }
   document.body.classList.toggle('norep', !hasRep());
@@ -1069,7 +1072,7 @@ function route(nav) {
   if (name !== 'fix' && name !== 'intro') S.introNext = null;   // the intro's "find better" detour ends when the intro or the fix screen is left
   if (HOLD_ROUTES.includes(name)) holdEngine();
   if (NEW_FEATURES.includes(name) && !(S.meta.seenFeat || []).includes(name)) { S.meta.seenFeat = [...(S.meta.seenFeat || []), name]; saveMeta(); }
-  const views = { roast: vRoast, analysis: vAnalysis, lessons: vLessons, lesson: vLesson, caroline: vCaroLine, spar: vSpar, vision: vVision, blind: vBlind, week: vWeek, bcdrill: vBcDrill, thrdrill: vThrDrill, swapdrill: vSwapDrill, pundrill: vPunDrill, bforce: vBForce, rush: vRush, rookend: vRookEnd, models: vModels, model: vModel, dtree: vDTree, dline: vWhiteLine, dragon: () => vTree(TREES.dragon), dragonline: vWhiteLine, grtree: () => vTree(TREES.gr), grline: vWhiteLine, najdorf: () => vTree(TREES.najdorf), najline: vWhiteLine, trades: vTrades, refute: vRefute, convert: vConvert, whiteline: vWhiteLine, white: vWhite, play: vPlay, endgames: vEndgames, eg: vEg, calc: (id) => calcSession(5, id || null), me: vProgress, settings: vSettings, surprise: vSurprise, scout: vScout, prep: vPrep, warmup: vWarmup, tactics: vTrain, tr: vGroup, openings: vOpenings, patterns: vPatterns, today: vToday, intro: vIntro, games: vGames, game: vGame, fix: vFix, train: vTrain, deck: vDeck, boss: vBoss, caro: vCaro, villains: vSpots, trophies: vTrophies, progress: vProgress, skill: vSkill, import: vImport };
+  const views = { roast: vRoast, analysis: vAnalysis, lessons: vLessons, lesson: vLesson, caroline: vCaroLine, spar: vSpar, vision: vVision, blind: vBlind, see: a => SEE.run(a || ''), week: vWeek, bcdrill: vBcDrill, thrdrill: vThrDrill, swapdrill: vSwapDrill, pundrill: vPunDrill, bforce: vBForce, rush: vRush, rookend: vRookEnd, models: vModels, model: vModel, dtree: vDTree, dline: vWhiteLine, dragon: () => vTree(TREES.dragon), dragonline: vWhiteLine, grtree: () => vTree(TREES.gr), grline: vWhiteLine, najdorf: () => vTree(TREES.najdorf), najline: vWhiteLine, trades: vTrades, refute: vRefute, convert: vConvert, whiteline: vWhiteLine, white: vWhite, play: vPlay, endgames: vEndgames, eg: vEg, calc: (id) => calcSession(5, id || null), me: vProgress, settings: vSettings, surprise: vSurprise, scout: vScout, prep: vPrep, warmup: vWarmup, tactics: vTrain, tr: vGroup, openings: vOpenings, patterns: vPatterns, today: vToday, intro: vIntro, games: vGames, game: vGame, fix: vFix, train: vTrain, deck: vDeck, boss: vBoss, caro: vCaro, villains: vSpots, trophies: vTrophies, progress: vProgress, skill: vSkill, import: vImport };
   if (!hasRep() && ['caro', 'white', 'dtree', 'caroline', 'whiteline', 'dline', 'dragon', 'dragonline', 'grtree', 'grline', 'najdorf', 'najline', 'spar', 'surprise', 'prep'].includes(name)) vNoRep();
   else if (['caro', 'caroline', 'dragon', 'dragonline', 'grtree', 'grline', 'dtree', 'dline', 'najdorf', 'najline'].includes(name) && TREES[name.startsWith('dragon') ? 'dragon' : name.startsWith('gr') ? 'gr' : name.startsWith('caro') ? 'caro' : name.startsWith('naj') ? 'najdorf' : 'd'].off) location.replace('#openings'); // (replace: Back must not land on the address that sends him on again)
   else if (!deskSplit(h, views)) (views[name] || vToday)(...args);
@@ -1383,7 +1386,7 @@ function vToday() {
   const egD = egDue(), egPick = egD[0] || egNext(), trdD = dueItems('trd').length;
   const queues = {
     // drill A comes first in the block every day (its due items, its lesson once, its 10 new items), then drill B, then the due calculation puzzles
-    calc: [{ id: 'bc', kind: 'bc', n: bcDueCount(), act: 'bc' }, { id: 'bclesson', kind: 'calc', n: bcLessonOpen() ? 1 : 0, href: '#lesson-bcheck' }, { id: 'bcnew', kind: 'bc', n: bcNewCount(), act: 'bcnew' }, { id: 'thrlesson', kind: 'calc', n: thrLessonOpen() ? 1 : 0, href: '#lesson-histhreats' }, { id: 'thr', kind: 'thr', n: thrQ.due, act: 'thr' }, { id: 'thrnew', kind: 'thr', n: thrQ.new, act: 'thrnew' }, { id: 'bforce', kind: 'bforce', n: bforceLeft(), act: 'bforce' }, { id: 'calc', kind: 'calc', n: dueItems('calc').length, act: 'calc' }, { id: 'swaplesson', kind: 'calc', n: swapLessonOpen() ? 1 : 0, href: '#lesson-swap' }, { id: 'swap', kind: 'swap', n: swapDueCount(), act: 'swap' }, { id: 'swapnew', kind: 'swap', n: swapNewCount(), act: 'swapnew' }, { id: 'calcnew', kind: 'calc', open: true, act: 'calc' }],
+    calc: [{ id: 'bc', kind: 'bc', n: bcDueCount(), act: 'bc' }, { id: 'bclesson', kind: 'calc', n: bcLessonOpen() ? 1 : 0, href: '#lesson-bcheck' }, { id: 'bcnew', kind: 'bc', n: bcNewCount(), act: 'bcnew' }, { id: 'thrlesson', kind: 'calc', n: thrLessonOpen() ? 1 : 0, href: '#lesson-histhreats' }, { id: 'see', kind: 'see', n: BL.seeState(S.meta).plan && BL.seeState(S.meta).days.last !== localDate() ? 1 : 0, act: 'see' }, { id: 'thr', kind: 'thr', n: thrQ.due, act: 'thr' }, { id: 'thrnew', kind: 'thr', n: thrQ.new, act: 'thrnew' }, { id: 'bforce', kind: 'bforce', n: bforceLeft(), act: 'bforce' }, { id: 'calc', kind: 'calc', n: dueItems('calc').length, act: 'calc' }, { id: 'swaplesson', kind: 'calc', n: swapLessonOpen() ? 1 : 0, href: '#lesson-swap' }, { id: 'swap', kind: 'swap', n: swapDueCount(), act: 'swap' }, { id: 'swapnew', kind: 'swap', n: swapNewCount(), act: 'swapnew' }, { id: 'calcnew', kind: 'calc', open: true, act: 'calc' }],
     tactics: [{ id: 'missed', kind: 'missed', n: pd, act: 'rev' }, { id: 'weak', kind: 'puzzle', n: v && !must.some(m => m.key === v.k) ? Math.max(0, 20 - pz) : 0, act: 'vil' }, { id: 'rating', kind: 'puzzle', open: true, act: 'puz' }],
     // the review of the last game opens the block, whatever its result (the next rated game waits for it)
     games: [{ id: 'last', kind: 'review', n: unrev ? 1 : 0, urgent: true, first: true, href: unrev ? `#game-${unrev.rid}` : '' }, { id: 'convlesson', kind: 'convlesson', n: convLessonOpen() ? 1 : 0, href: '#lesson-finish' }, { id: 'pun', kind: 'pun', n: punD, act: 'pun' }, { id: 'punnew', kind: 'pun', n: punN, act: 'punnew' }, { id: 'games', kind: 'review', n: unrevGames.length, href: unrevGames[0] ? `#game-${unrevGames[0].rid}` : '' },
@@ -1431,7 +1434,7 @@ function vToday() {
     if (b.id === 'games' && n('last')) sub.push(chip(`${unrevLoss ? 'Review your last loss' : 'Review your last game'} <span data-notr>· ${nm(unrev.opp)}</span>`, 'urg'));
     for (const e of b.entries) if (e.must && e.planned > 0) sub.push(chip(esc(e.label) + skillSpotTag(e.id), 'mustc'));
     if (b.id === 'openings') { if (n('prepnew')) sub.push(chip(esc(prepNote), 'urg')); if (n('prepspar')) sub.push(chip(`Spar against <span data-notr>${esc(prepRec.name)}</span>`, 'urg')); if (n('cards')) sub.push(chip(`Move cards: ${n('cards')}`)); if (n('sur')) sub.push(chip(`Surprises: ${n('sur')}`)); if (n('spar')) sub.push(chip(`${esc(SPT.planChip)} <span>${esc(sparSc.name)}</span> ${esc(SPT.planLines(3))}`)); if (n('new')) sub.push(chip(`New moves: ${n('new')}`)); }
-    if (b.id === 'calc') { if (n('calc')) sub.push(chip(`Calculation due: ${n('calc')}`)); if (n('bc')) sub.push(chip(`Is it safe?: ${n('bc')}`)); if (n('bclesson')) sub.push(chip(T.lessonRow)); if (n('bcnew')) sub.push(chip(T.newRow(n('bcnew')))); if (n('thrlesson')) sub.push(chip(TT.lessonRow)); if (n('thr')) sub.push(chip(TT.dueRow(n('thr')))); if (n('thrnew')) sub.push(chip(TT.newRow(n('thrnew')))); if (n('bforce')) sub.push(chip(T.bRow(n('bforce')))); if (n('swaplesson')) sub.push(chip(ST.lessonRow)); if (n('swap')) sub.push(chip(ST.dueRow(n('swap')))); if (n('swapnew')) sub.push(chip(ST.newRow(n('swapnew')))); if (opn('calcnew')) sub.push(chip('Long puzzles')); }
+    if (b.id === 'calc') { if (n('calc')) sub.push(chip(`Calculation due: ${n('calc')}`)); if (n('bc')) sub.push(chip(`Is it safe?: ${n('bc')}`)); if (n('bclesson')) sub.push(chip(T.lessonRow)); if (n('bcnew')) sub.push(chip(T.newRow(n('bcnew')))); if (n('thrlesson')) sub.push(chip(TT.lessonRow)); if (n('see')) sub.push(chip(`${BT.planChip} <span>${esc(BT.names[BL.planDrill(S.meta.see, localDate())])}</span>`)); if (n('thr')) sub.push(chip(TT.dueRow(n('thr')))); if (n('thrnew')) sub.push(chip(TT.newRow(n('thrnew')))); if (n('bforce')) sub.push(chip(T.bRow(n('bforce')))); if (n('swaplesson')) sub.push(chip(ST.lessonRow)); if (n('swap')) sub.push(chip(ST.dueRow(n('swap')))); if (n('swapnew')) sub.push(chip(ST.newRow(n('swapnew')))); if (opn('calcnew')) sub.push(chip('Long puzzles')); }
     if (b.id === 'tactics') { if (n('missed')) sub.push(chip(`Missed puzzles: ${n('missed')}`)); else if (!pd && (dl.missedRev || 0) > 0) sub.push(chip('Missed puzzles: done')); if (n('weak')) sub.push(chip(`Weak-spot puzzles: ${n('weak')}`)); if (opn('rating')) sub.push(chip('Puzzles at your level')); }
     if (b.id === 'games') { if (n('convlesson')) sub.push(chip(CT.lessonRow)); if (n('pun')) sub.push(chip(CT.drillDdue(n('pun')))); if (n('punnew')) sub.push(chip(CT.drillDnew(n('punnew')))); if (n('games')) sub.push(chip(`Games to review: ${n('games')}`)); if (n('pos')) sub.push(chip(`Missed positions: ${n('pos')}`)); }
     if (b.id === 'lesson') { if (n('place')) sub.push(chip(`Placement test: ${n('place')} puzzles`)); if (n('lesson')) sub.push(chip(`Lessons due: ${n('lesson')}`)); if (n('lessonnew')) sub.push(n('lessonnew') > 1 ? chip(`New lessons: ${n('lessonnew')}`) : chip(`New lesson: <span>${esc(lsNext.name)}</span>`)); }
@@ -1554,6 +1557,7 @@ function vToday() {
     if (a === 'calc') return calcSession(5, null, e.id === 'calc' && bcPlanned());  // due calc items first (only those, when drill A comes after them)
     if (a === 'bc') return go('bcdrill-due');
     if (a === 'bcnew') return go('bcdrill-new');
+    if (a === 'see') return go('see-' + BL.planDrill(S.meta.see, localDate()));
     if (a === 'thr') return go('thrdrill-due');
     if (a === 'thrnew') return go('thrdrill-new');
     if (a === 'bforce') return go('bforce-' + Math.max(1, Math.min(BFORCE_DAY, e.planned || e.n || 1)));
@@ -2936,6 +2940,10 @@ function trainGroups() {
       { href: '#blind', icon: 'spark', t: 'Blindfold', sub: `Moves in your head · level ${S.meta.blindLevel || 1}` },
       { href: '#vision', icon: 'search', t: 'Board vision', sub: 'One-minute drills' },
     ] },
+    { k: 'see', name: BT.group, icon: 'spark', status: BT.levels(BL.DRILLS.map(k => BL.seeState(S.meta).d[k].lvl)), rows: [
+      ...BL.DRILLS.concat('gm').map(k => ({ href: `#see-${k}`, icon: k === 'gm' ? 'board' : 'eye', t: BT.names[k], sub: BT.subs[k], right: k === 'gm' ? (BL.seeState(S.meta).game.played ? BT.best(BL.seeState(S.meta).game.best) : '') : BT.level(BL.seeState(S.meta).d[k].lvl) })),
+      { act: 'seeplan', icon: 'sun', t: BT.planRow, sub: BL.seeState(S.meta).plan ? BT.planOn : BT.planOff, right: BL.seeState(S.meta).plan ? 'On' : 'Off' },
+    ] },
     { k: 'mine', name: 'My games', icon: 'history', status: dueP ? `${dueP} positions due` : S.games.length ? `${S.games.length} games` : 'Import games first', rows: [
       S.games.length && { href: '#deck', icon: 'repeat', t: 'Missed positions', sub: 'Find the better move', right: dueP ? `${dueP} due` : '' },
       rq && { href: '#refute', icon: 'reply', t: 'Find his reply', sub: 'Your blunders, from his side', right: rDue ? `${rDue} due` : '' },
@@ -2970,6 +2978,7 @@ function trainAct(act) {
   if (act === 'vil' && v) drill({ title: v.name, themes: PZ.VILLAIN_THEMES[v.k], n: 20, showTheme: false });
   if (act === 'rev') drill({ title: 'Puzzles you missed', review: true, showTheme: false });
   if (act === 'calc') calcSession(5);
+  if (act === 'seeplan') { const st = BL.seeState(S.meta); S.meta.see = { ...st, plan: !st.plan }; saveMeta(); vGroup('see'); }
 }
 function vTrain() {
   const G = trainGroups();
@@ -2979,7 +2988,7 @@ function vTrain() {
 }
 function vGroup(k) {
   const g = trainGroups().find(x => x.k === k); if (!g) return go('train');
-  view.innerHTML = `<div class="pagehead sub" data-area="${k}"><a class="back" href="#train" aria-label="Back to Train"><svg class="ico" viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></a>${ic(g.icon, GC[k], 'big')}<div><h1>${esc(g.name)}</h1><small class="soft">${esc(g.status)}</small></div></div>
+  view.innerHTML = `<div class="pagehead sub" data-area="${k === 'see' ? 'calc' : k}"><a class="back" href="#train" aria-label="Back to Train"><svg class="ico" viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></a>${ic(g.icon, GC[k], 'big')}<div><h1>${esc(g.name)}</h1><small class="soft">${esc(g.status)}</small></div></div>
   <div class="list">${g.rows.map(x => trRow(x, GC[k])).join('')}</div>`;
   for (const b of view.querySelectorAll('[data-act]')) b.onclick = () => trainAct(b.dataset.act);
 }
@@ -5394,6 +5403,33 @@ async function visionRun(kind) {
   };
   next();
 }
+
+/* ---- See it blind (docs/specs/2026-12-19-visualise.md): js/blind.js (questions, levels), js/blindui.js (the screens) ---- */
+// the lines he can recite: every line of the trees in his plan (learned ones only when `learned`), as { tree, side, id, name, moves, T, P }
+const seeLines = learned => planTrees().flatMap(T => (learned ? treeLearned(T) : T.P).filter(P => P.moves.split(' ').length >= 6).map(P => ({ tree: T.key, side: T.side, id: P.id, name: P.name, moves: P.moves, T, P })));
+// his moves in a position that any line of the tree plays there (a transposing line may differ from the one asked)
+const seeAccept = (l, fen) => { const reg = regOf(l.T), ids = reg.byPos.get(CD.posKey(fen)) || []; return ids.map(id => reg.cards.get(id).san); };
+// a line said with no board and no slip counts as a review of the cards of the moves he said: Good, once a day per card (as sparring grades)
+function seeGrade(l, nMine) {
+  const reg = regOf(l.T), w = CD.walkPiece(l.P), m = l.moves.split(' '), today = localDate(); let k = 0;
+  for (let i = 0; i < m.length && k < nMine; i++) {
+    if (!CD.isMine(l.T.side, i)) continue; k++;
+    const id = CD.cardIdAt(reg, w.pos[i], m[i]), c = id && cardsOf(l.T)[id];
+    if (c && !(c.last && localDate(c.last) === today)) gradeCard(l.T, id, 3);
+  }
+}
+// the computer's move for the blind game: the same opponents as the play-out (LEVELS, pickReply); dev only: window.__ct.fixedReply seeds it
+async function seeReply(fen, key) {
+  const fx = window.__ct && window.__ct.fixedReply;
+  if (Array.isArray(fx) && fx.length) { const c = fx.shift(); if (new Chess(fen).moves({ verbose: true }).some(m => m.from + m.to + (m.promotion || '') === c)) return c; }
+  await engine.start();
+  const res = await engine.search(fen, { nodes: 120000, multipv: levelMpv(key) });
+  if (!res.l.length) return null;
+  return key === 'club' ? sparReply(fen, res) : pickReply(res, fen, key);
+}
+const SEE = makeSeeUI({ S, view, $, esc, topbar, go, enterSession, cleanup, sfx, saveMeta, addXP, resultScreen, Board, motion, pi, localDate, paceStart, sid: () => SID,
+  makeBoard: (el, o) => (board = new Board(el, o)), lines: seeLines, accept: seeAccept, gradeLine: seeGrade, reply: seeReply, openAnalysis: (...a) => openAnalysis(...a),
+  puzzles: async () => { await ensurePuzzles(); return PZ.allPuzzles(); } });
 
 /* ---- blindfold calculation: picture moves without seeing them, then find the next move ---- */
 async function vBlind(levelArg) {

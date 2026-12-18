@@ -29,6 +29,7 @@ import { HE_LOOKS } from './i18n-he-looks.js';
 import { HE_RANK } from './i18n-he-rank.js';
 import { HE_FACTS } from './i18n-he-facts.js';
 import { HE_SPAR } from './i18n-he-spar.js';
+import { HE_BLIND } from './i18n-he-blind.js';
 import { HE_FIXUX } from './i18n-he-fixux.js';
 import { HE_ENDS } from './i18n-he-ends.js';
 import { HE_NAJDORF } from './i18n-he-najdorf.js';
@@ -131,7 +132,7 @@ S['Key moments'] = 'רגעים חשובים';
 S['Start position'] = 'עמדת פתיחה';
 S['Open the line'] = 'פתח את הווריאנט';
 S['You left your line with ⟦0⟧. The line goes ⟦1⟧.'] = 'יצאת מהווריאנט שלך עם ⟦0⟧. הווריאנט ממשיך ⟦1⟧.';
-Object.assign(S, HE_LESSONS, HE_CARO, HE_DTREE, HE_WHITE, HE_DRAGON, HE_CARO2, HE_GRUNFELD, HE_DTREE2, HE_WHITE2, HE_UI, HE_CARDS, HE_FIXA, HE_FIXB, HE_EXPLAIN, HE_PLAN, HE_CALC, HE_SWAP, HE_CONV, HE_SYNC, HE_REVIEW, HE_RVLINES, HE_ROAST, HE_FXLEARN, HE_FXHE, HE_BINI, HE_ROAST, HE_LOOKS, HE_RANK, HE_OPENING, HE_SPAR);
+Object.assign(S, HE_LESSONS, HE_CARO, HE_DTREE, HE_WHITE, HE_DRAGON, HE_CARO2, HE_GRUNFELD, HE_DTREE2, HE_WHITE2, HE_UI, HE_CARDS, HE_FIXA, HE_FIXB, HE_EXPLAIN, HE_PLAN, HE_CALC, HE_SWAP, HE_CONV, HE_SYNC, HE_REVIEW, HE_RVLINES, HE_ROAST, HE_FXLEARN, HE_FXHE, HE_BINI, HE_ROAST, HE_LOOKS, HE_RANK, HE_OPENING, HE_SPAR, HE_BLIND);
 Object.assign(S, HE_TRUTH);
 Object.assign(S, HE_FIXUX); // the UX fixes of 2026-12-17 (the break banner on Today)
 Object.assign(S, HE_FACTS); // the content review fixes (js/trade.js and the coach's absolute words): after the older files, so a corrected sentence wins
