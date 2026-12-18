@@ -37,6 +37,21 @@ async function tryMove(page, pick = 0) {
   }, pick);
 }
 
+
+// A tap as a phone user makes it: on the game review the board sticks to the top and the action bar to the bottom, so the panel's buttons
+// are reachable only in the band between them. Playwright's own scroll-into-view can park a button behind the board (or the bar) and then
+// retry forever, so bring it to the middle of the free band first; the click stays fully strict (visible, enabled, nothing on top of it).
+async function tap(page, el, timeout = 30000) {
+  if (!el) return;
+  await el.evaluate(b => {
+    const bottom = e => e ? e.getBoundingClientRect().bottom : 0, top = e => e ? e.getBoundingClientRect().top : innerHeight;
+    const lo = Math.max(bottom(document.querySelector('.rvwrap')), 0), hi = Math.min(top(document.querySelector('#gameact')), innerHeight);
+    const r = b.getBoundingClientRect(), want = (lo + hi) / 2 - (r.top + r.height / 2);
+    if (hi - lo > r.height && Math.abs(want) > 1 && (r.top < lo || r.bottom > hi)) window.scrollBy(0, -want);
+  });
+  await el.click({ timeout });
+}
+
 // every English sentence on the lesson, endgame, review and game-review screens, in Hebrew. -> Map(sentence -> where)
 export async function hebrewSweep(page, { games = 8, steps = 10, parts = 'lessons,endgames,review' } = {}) {
   const want = new Set(parts.split(','));
@@ -104,7 +119,7 @@ export async function hebrewSweep(page, { games = 8, steps = 10, parts = 'lesson
     // the summary, then the step-through: moves, More, key moments, the line, a retry, the way back
     // the label table sits in the summary's "More" fold (fix-ux): open it as he would before tapping a count
     if (!(await page.$('#rv-fold[open]'))) { await (await need('#rv-fold > summary', gid))?.click(); await page.waitForTimeout(300); }
-    const cnt = await page.$('#rv-table .cnt'); if (cnt) { await cnt.click(); await page.waitForTimeout(1500); await see('game-review#count'); await (await need('#rv-sum', gid))?.click(); await page.waitForTimeout(800); }
+    const cnt = await page.$('#rv-table .cnt'); if (cnt) { await cnt.click(); await page.waitForTimeout(1500); await see('game-review#count'); await tap(page, await need('#rv-sum', gid)); await page.waitForTimeout(800); }
     const st = await need('#rv-start', gid); if (!st) continue;
     await st.click(); await page.waitForTimeout(1500); await need('#rv-coach', gid); await see('game-review');
     for (let k = 0; k < steps; k++) {
@@ -114,13 +129,13 @@ export async function hebrewSweep(page, { games = 8, steps = 10, parts = 'lesson
     }
     for (let q = 0; q < 6; q++) {
       const nk = await need('#rv-next', gid); if (!nk || !(await nk.isVisible()) || await nk.isDisabled()) break;
-      await nk.click(); await page.waitForTimeout(600); await see('game-review#key');
+      await tap(page, nk); await page.waitForTimeout(600); await see('game-review#key');
     }
     const sl = await page.$('#rv-line:not([hidden])');
-    if (sl) { await sl.click(); await page.waitForTimeout(700); await see('game-review#line'); await (await need('#rv-lback', gid))?.click(); await page.waitForTimeout(700); }
+    if (sl) { await tap(page, sl); await page.waitForTimeout(700); await see('game-review#line'); await tap(page, await need('#rv-lback', gid)); await page.waitForTimeout(700); }
     const rt = await page.$('#rv-retry:not([hidden])');
-    if (rt) { await rt.click(); await page.waitForTimeout(700); await see('game-review#retry'); await tryMove(page, 5); await page.waitForTimeout(5000); await see('game-review#retry-result'); await (await need('#rv-rback', gid))?.click(); await page.waitForTimeout(600); }
-    await (await need('#rv-sum', gid))?.click(); await page.waitForTimeout(800); await see('game-review#summary');
+    if (rt) { await tap(page, rt); await page.waitForTimeout(700); await see('game-review#retry'); await tryMove(page, 5); await page.waitForTimeout(5000); await see('game-review#retry-result'); await tap(page, await need('#rv-rback', gid)); await page.waitForTimeout(600); }
+    await tap(page, await need('#rv-sum', gid)); await page.waitForTimeout(800); await see('game-review#summary');
     // a key moment of the drills (the quiz screen stays for the missed positions and the warm-up)
     const ply = await page.evaluate(r => { const S = window.__ct.S, g = S.byRid[r], e = S.cls[g.id].events[0]; return e ? e.ply : null; }, gid.slice(5));
     if (ply != null) { await go(page, `fix-${gid.slice(5)}-${ply}`, 1500); await see('fix'); await tryMove(page, 4); await page.waitForTimeout(2500); await see('fix#wrong'); }
@@ -177,7 +192,7 @@ export async function fixb({ url, browser }) {
     check(`B1 ${dev}: Philidor starts with the rook ending (${fen1})`, fen1.startsWith('8/5k2/3K4/4P2r/8/8/R7/8 b'));
     await shot(page, `endgame-philidor-play-${dev}`);
     await go(page, 'lesson-ctriangle', 900);
-    for (let k = 0; k < 3; k++) { await page.evaluate(() => { const b = document.querySelector('#cnext'); if (b) { b.disabled = false; b.click(); } }); await page.waitForTimeout(400); if (await page.$('#msg') && !(await page.$('#qopts'))) break; }
+    for (let k = 0; k < 8; k++) { await page.evaluate(() => { const b = document.querySelector('#cnext'); if (b) { b.disabled = false; b.click(); } }); await page.waitForTimeout(500); if (await page.$('#msg') && !(await page.$('#qopts'))) break; }
     check(`B1 ${dev}: triangulation shows the new position`, (await page.evaluate(() => window.__tb.fen())).startsWith('1k6/2p5/K1P5/3P4/8/8/8/8 w'));
 
     if (phone) { const s = await noHorizontalScroll(page); check('no horizontal scroll (phone)', s.ok, JSON.stringify(s)); }
