@@ -8,6 +8,7 @@ import { STICKERS, CRESTS, FACES, DIR, NATURAL, src, faceOf, scoreOf, cheers, en
 import { roastWeek } from '../js/roast.js';
 import { LABELS } from '../js/review.js';
 import { PREF_DEF, migratePrefs } from '../js/looks.js';
+import { V as VJS } from '../js/version.js'; // the one version (bumped at each release); tests compare to it, never to a literal
 
 const read = f => readFileSync(new URL('../' + f, import.meta.url), 'utf8');
 const HE = /[֐-׿]/;
@@ -100,7 +101,7 @@ test('the service worker caches the pictures when first used (ART, kept), never 
   assert.ok(shell.includes("'./js/pics.js'") && shell.includes("'./css/pics.css'"), 'the code and the styles are in SHELL');
   const pick = sw.slice(sw.indexOf('const pick = '), sw.indexOf('\n', sw.indexOf('const pick = ')));
   assert.match(pick, /img\\\/\(\?:stickers\|crests\|mascot\)\\\/[^?]*\? cacheFirstArt\(req\)/, 'the three folders go to cacheFirstArt');
-  assert.equal((/const V = '([\w-]+)'/.exec(sw) || [])[1], 'ct-v43'); assert.equal((/const ART = '([\w-]+)'/.exec(sw) || [])[1], 'art-ct-3');
+  assert.equal((/const V = '([\w-]+)'/.exec(sw) || [])[1], VJS, 'sw.js V is js/version.js V'); assert.equal((/const ART = '([\w-]+)'/.exec(sw) || [])[1], 'art-ct-3');
   const html = read('index.html');
   assert.ok(html.includes('<link rel="modulepreload" href="js/pics.js">') && html.includes('<link rel="stylesheet" href="css/pics.css">'));
 });

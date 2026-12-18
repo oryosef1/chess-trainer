@@ -6,6 +6,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import * as FP from '../js/fairplay.js';
 import { roastWeek, weekRows, weekOf, weekGames } from '../js/roast.js';
+import { V as VJS } from '../js/version.js'; // the one version (bumped at each release); tests compare to it, never to a literal
 globalThis.localStorage = { getItem: () => null, setItem: () => {} };
 globalThis.document = { documentElement: { classList: { toggle() {} } }, addEventListener() {} };
 const { mask } = await import('../js/i18n.js');
@@ -228,7 +229,7 @@ test('every sentence has Hebrew (dates and numbers as placeholders), with Hebrew
 test('sw.js SHELL covers the new files and keeps its versions; the app and the dictionary import them', () => {
   const sw = readFileSync(new URL('../sw.js', import.meta.url), 'utf8');
   for (const f of ['./js/fairplay.js', './js/i18n-he-fp.js']) assert.ok(sw.includes(`'${f}'`), f);
-  assert.match(sw, /const V = 'ct-v43'/);
+  assert.equal((/const V = '([\w-]+)'/.exec(sw) || [])[1], VJS, 'sw.js V is js/version.js V (never a literal: every release bumps it)');
   const app = readFileSync(new URL('../js/app.js', import.meta.url), 'utf8'), he = readFileSync(new URL('../js/i18n-he.js', import.meta.url), 'utf8');
   assert.match(app, /from '\.\/fairplay\.js'/); assert.match(he, /from '\.\/i18n-he-fp\.js'/);
   // the app never sets a User-Agent of its own in the browser

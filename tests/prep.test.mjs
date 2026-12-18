@@ -4,6 +4,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
+import { V as VJS } from '../js/version.js'; // the one version (bumped at each release); tests compare to it, never to a literal
 globalThis.localStorage = { getItem: () => null, setItem: () => {} };
 globalThis.document = { documentElement: { classList: { toggle() {} } }, addEventListener() {} };
 const PR = await import('../js/prep.js');
@@ -282,6 +283,6 @@ test('every prep sentence has Hebrew with its placeholders; the service worker c
   assert.ok(!shell.includes('opening-lines.json'), 'not precached');
   const route = sw.split('\n').find(l => l.includes(String.raw`/\/data\/|`));
   assert.ok(route && route.includes('staleWhileRevalidate(req)'), 'the /data/ route is stale-while-revalidate');
-  assert.match(sw, /const V = 'ct-v43'/); assert.match(sw, /const ART = 'art-ct-3'/);
+  assert.equal((/const V = '([\w-]+)'/.exec(sw) || [])[1], VJS, 'sw.js V is js/version.js V'); assert.match(sw, /const ART = 'art-ct-3'/);
   assert.ok(readFileSync(new URL('../js/i18n-he.js', import.meta.url), 'utf8').includes('HE_PREP'), 'merged in js/i18n-he.js');
 });
