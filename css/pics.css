@@ -1,0 +1,30 @@
+/* The app's own pictures (js/pics.js): the weekly roast's stickers, the opening crests, the coach. Each <img> has its width and height, so its
+   box is kept before it arrives (nothing moves). The pictures keep their own colours in every look and set skin; frames and borders are tokens.
+   Their effects (the slap, sparkles, the crack, confetti, the flame) are in css/motion.css. */
+.pic{display:inline-block;max-width:none;-webkit-user-drag:none;user-select:none}
+
+/* ---- the weekly roast: each card's sticker, die-cut, slightly turned, slapped on the card's top corner (vRoast in js/app.js) ---- */
+.rbody.has-stk{position:relative;--stk:clamp(96px,28vw,132px)}
+.rstk{position:absolute;inset-block-start:calc(var(--stk) * -.34);inset-inline-end:-10px;width:var(--stk);height:var(--stk);rotate:7deg;filter:drop-shadow(0 6px 7px var(--shadow));z-index:1;pointer-events:none}
+html.rtl .rstk{rotate:-7deg}
+.rbody.has-stk>.rkick,.rbody.has-stk>.rbig{padding-inline-end:calc(var(--stk) - 14px)}
+.rbody.has-stk>.rstats{padding-inline-end:calc(var(--stk) * .5)}
+@media (min-width:700px){.rbody.has-stk{--stk:140px}.rstk{inset-inline-end:-36px}}
+
+/* ---- the opening crests: the tree cards of the Openings page, the opening panel beside its tree's name, the prep page's part titles ---- */
+.tcards a.tcard.wcrest{position:relative;padding-inline-start:80px}
+.tcards a.tclink.wcrest{position:relative;padding-inline-start:64px}
+.tcard .crest{position:absolute;inset-inline-start:16px;inset-block-start:14px;width:52px;height:52px}
+.tcard .tclink .crest{inset-inline-start:0;inset-block-start:0}
+.opnrep .crest{width:26px;height:26px;vertical-align:-7px;margin-inline-end:5px}
+h2 .crest{width:30px;height:30px;vertical-align:-8px;margin-inline-end:8px}
+
+/* ---- the coach: beside the words of the coach box (game review, analysis board), on end screens and empty states. It looks toward the text
+   (mirrored in Hebrew). Off: Settings -> Comfort -> Show the coach (body[data-coach=off]) ---- */
+.coachfig{float:right;float:inline-end;width:52px;height:52px;margin-block:-2px 4px;margin-inline:10px -2px;border-radius:50%;background:var(--tonal);border:var(--line-w,1px) solid var(--line);object-fit:cover;object-position:50% 100%;box-sizing:border-box}
+html.rtl .coachfig{float:left;float:inline-end;transform:scaleX(-1)}
+.coachfig.endfig{width:84px;height:84px;margin-block:-4px 6px;margin-inline:12px 0}
+body[data-coach=off] .coachfig{display:none}
+
+/* the finished day's flame (js/motion.js flame) sits in this box's corner */
+#plandone{position:relative}

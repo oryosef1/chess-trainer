@@ -688,6 +688,9 @@ input[type=date].field{max-width:100%;min-width:0}
   body.dsk-split main#view > .setprev{max-width:calc(260px * var(--desk-scale,1));margin:8px auto 18px}
   body.dsk-split main#view > :is(#act,#actions,.actions){position:sticky;bottom:0;z-index:5;display:flex;gap:8px;margin:16px 0 0;padding:12px 0 16px;background:var(--bg)}
   body.dsk-split main#view > :is(#act,#actions,.actions) > *{flex:1 1 0}
+  /* the coach in the coach box grows with the text (css/pics.css loads after this file: :root outweighs it) */
+  :root .coachfig{width:calc(52px * var(--desk-scale,1));height:calc(52px * var(--desk-scale,1))}
+  :root .coachfig.endfig{width:calc(84px * var(--desk-scale,1));height:calc(84px * var(--desk-scale,1))}
   /* the roast's story card; the "Leave?" card in the middle at the bottom, not across the whole screen */
   .rbody{width:min(100%,calc(460px * var(--desk-scale,1)))}
   .leavebar{left:50%;right:auto;bottom:24px;width:min(calc(100vw - 32px),calc(560px * var(--desk-scale,1)));transform:translateX(-50%)}

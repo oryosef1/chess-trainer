@@ -6,8 +6,10 @@ export const DESK_QUERY = '(min-width:1600px) and (min-height:760px)';
 // the text scale (--desk-scale) by the viewport's height in desktop mode: the board grows with the height, the text with it
 export const deskScale = h => (h >= 1300 ? 1.25 : h >= 1000 ? 1.1 : 1);
 
-// Me's sub-pages: on a computer they open in the pane beside the Me page. A new sub-page of Me registers here (the roast stays full screen).
+// Me's sub-pages: on a computer they open in the pane beside the Me page. A new sub-page of Me registers here (the roast stays full screen):
+// ME_PAGES are routes of their own, ME_SUBS the Details pages of Me (#me-<sub>, vProgress(sub)).
 export const ME_PAGES = ['week', 'trophies', 'villains', 'settings'];
+export const ME_SUBS = ['spots', 'weeks', 'ratings', 'level', 'lines', 'data'];
 
 // The list and the detail a route shows on a computer: { list: 'games' | 'me', detail: [route, ...args] | null } (null: the list's own default),
 // or null when the route is not one of them. A game's summary is a detail; a deep link into its step-through (game-<rid>-<ply>) is a board screen.
@@ -16,6 +18,7 @@ export function splitOf(hash) {
   if (name === 'games' && !args.length) return { list: 'games', detail: null };
   if (name === 'game' && args.length === 1 && args[0]) return { list: 'games', detail: ['game', args[0]] };
   if ((name === 'me' || name === 'progress') && !args.length) return { list: 'me', detail: null };
+  if (name === 'me' && args.length === 1 && ME_SUBS.includes(args[0])) return { list: 'me', detail: ['me', args[0]] };
   if (ME_PAGES.includes(name) && !args.length) return { list: 'me', detail: [name] };
   return null;
 }

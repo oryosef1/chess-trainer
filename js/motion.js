@@ -113,6 +113,72 @@ export function bad() {
   setTimeout(() => m.removeAttribute('data-mshake'), 280);
 }
 
+/* ---- the art's effects (README "Our own pictures"): each is spawned once (its key), drawn by CSS from its age and removed when it ends.
+   Light on purpose: a few nodes and a composited transform each, no canvas, no work per frame in JS; nothing flashes. ---- */
+const fxSeen = new Set();
+const fxFirst = key => { if (key == null) return true; if (fxSeen.has(key)) return false; fxSeen.add(key); return true; };
+export const fxReset = () => fxSeen.clear();
+const boxOf = el => { if (!el || !el.isConnected) return null; const r = el.getBoundingClientRect(); return r.width ? r : null; };
+const gone = (n, t) => setTimeout(() => n.remove(), t);
+// Brilliant: a ring and eight small sparkles out of the badge's square, about 600ms
+export function sparkle(el, key) {
+  if (!win() || !on()) return;
+  const r = boxOf(el); if (!r || !fxFirst(key)) return;
+  const b = document.createElement('div'); b.className = 'm-spark';
+  b.style.left = r.left + r.width / 2 + 'px'; b.style.top = r.top + r.height / 2 + 'px'; b.style.setProperty('--rs', Math.round(r.width) + 'px');
+  const R = Math.max(20, r.width * 1.15), N = 8;
+  let h = '<b></b>';
+  for (let i = 0; i < N; i++) {
+    const a = (i / N + 0.06) * Math.PI * 2, d = R * (i % 2 ? 0.78 : 1.12);
+    h += `<i style="--x1:${(Math.cos(a) * d).toFixed(1)}px;--y1:${(Math.sin(a) * d).toFixed(1)}px;--s:${i % 2 ? 0.7 : 1};--dl:${(i % 3) * 30}ms"></i>`;
+  }
+  b.innerHTML = h; layer().appendChild(b); gone(b, 900);
+}
+// Blunder: the badge shakes and a crack runs across it, 300ms at most; the badge only (never the screen or the board)
+export function crack(el, key) {
+  if (!win() || !on()) return;
+  const r = boxOf(el); if (!r || !fxFirst(key)) return;
+  el.dataset.mcrack = ''; setTimeout(() => el.removeAttribute('data-mcrack'), 300);
+  const c = document.createElement('div'); c.className = 'm-crack';
+  c.style.left = r.left + 'px'; c.style.top = r.top + 'px'; c.style.width = r.width + 'px'; c.style.height = r.height + 'px';
+  const P = ['M13.5 1 10.8 8.4 14.6 11.2 9.6 16 12.6 23', 'M14.6 11.2 19.5 12.8', 'M10.8 8.4 5.5 7.2'];
+  c.innerHTML = `<svg viewBox="0 0 24 24" aria-hidden="true">${P.map(d => `<path class="h" pathLength="1" d="${d}"/>`).join('')}${P.map(d => `<path pathLength="1" d="${d}"/>`).join('')}</svg>`;
+  layer().appendChild(c); gone(c, 320);
+}
+// Confetti over the screen: a drill session with 80% or more right, a lesson, a rank-up, a won sparring play-out. In the look's colours, about 2s.
+const CONF = ['--acc', '--brand', '--ok', '--a-openings', '--a-tactics', '--a-lessons', '--a-calc', '--a-mine'];
+export function confetti(key) {
+  if (!win() || !on() || !fxFirst(key)) return;
+  const N = innerWidth < 600 ? 36 : 56, b = document.createElement('div'); b.className = 'm-conf';
+  let h = '';
+  for (let i = 0; i < N; i++) {
+    const x = (i + Math.random()) / N * 100, dx = (Math.random() - 0.5) * 180, rot = (Math.random() - 0.5) * 760, t = 1300 + Math.random() * 600, d = Math.random() * 280;
+    h += `<i${i % 5 === 0 ? ' class="o"' : ''} style="left:${x.toFixed(1)}%;--dx:${dx.toFixed(0)}px;--r:${rot.toFixed(0)}deg;--t:${t.toFixed(0)}ms;--d:${d.toFixed(0)}ms;--c:var(${CONF[i % CONF.length]})"></i>`;
+  }
+  b.innerHTML = h; layer().appendChild(b); gone(b, 2400);
+}
+// The day's plan is done: a small flame in a corner of host. The first time (its key) it lights and flickers a little; a redraw shows it steady.
+export function flame(host, key) {
+  if (!win() || !host || !on() || host.querySelector('.m-flame')) return;
+  const f = document.createElement('i'); f.className = 'm-flame'; f.setAttribute('aria-hidden', 'true');
+  // two tongues of fire, their colours the look's (css/motion.css: --bad to --acc to --acc-hi)
+  f.innerHTML = '<svg viewBox="0 0 24 32"><defs><linearGradient id="m-flame-g" x1="0" y1="1" x2="0" y2="0"><stop offset="0" class="s0"/><stop offset=".5" class="s1"/><stop offset="1" class="s2"/></linearGradient></defs>'
+    + '<path class="o" d="M12.6 1.2c.9 5.1 6.9 8.3 6.9 16.1a7.5 7.5 0 0 1-15 0c0-3.9 1.8-6.4 3.3-8.9.5 2.6 1.6 4 3 4.6-.7-4.2.3-8.2 1.8-11.8z"/>'
+    + '<path class="i" d="M12.3 14.6c.8 2.7 4 4 4 8.1a4.3 4.3 0 0 1-8.6 0c0-2 .9-3.3 1.9-4.6.2 1.4.9 2.1 1.8 2.4-.3-2-.1-4 .9-5.9z"/></svg>';
+  if (fxFirst(key)) f.dataset.lit = '';
+  host.appendChild(f);
+}
+// A sticker slapped onto its card: from big and faint to its place, a little past it (the look's --dur-m)
+export function slap(el) {
+  if (!win() || !el || !on()) return;
+  el.dataset.slap = ''; setTimeout(() => el.removeAttribute('data-slap'), ms('--dur-m', 220) + 220);
+}
+// a move-label badge on a board: Brilliant sparkles, Blunder cracks (once per key: never again on a redraw)
+export function badge(el, label, key) {
+  if (label === 'brilliant') sparkle(el, key);
+  else if (label === 'blunder') crack(el, key);
+}
+
 /* ---- haptic tick ---- */
 export function tick(enabled = true) { if (enabled) try { typeof navigator !== 'undefined' && navigator.vibrate && navigator.vibrate(8); } catch (e) { /* not allowed */ } }
 

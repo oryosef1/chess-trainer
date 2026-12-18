@@ -159,6 +159,15 @@ export async function desktop({ url, browser }) {
         const m1 = await page.evaluate(() => ({ list: document.querySelector('main#view > .dsk-list')?.dataset.list, week: /Weekly report/.test(document.querySelector('main#view > .topbar')?.textContent || ''), cur: document.querySelector('.dsk-list .dsk-cur')?.getAttribute('href') || '', top: document.querySelector('.dsk-list')?.scrollTop }));
         check(dev, 'Me: the Me page beside the weekly report, its row marked, the list at its top', m1.list === 'me' && m1.week && m1.cur === '#week' && m1.top === 0, JSON.stringify(m1));
         await screen(page, dev, 'Me (list and report)'); if (big) await shot(page, 'desktop-me-3440');
+        // Me's Details pages (one truth: #me-spots ...) open beside it too, their row marked; the list keeps its place
+        const subs = await page.evaluate(() => [...document.querySelectorAll('.dsk-list #me-details a[href^="#me-"]')].map(a => a.getAttribute('href')));
+        check(dev, 'Me: its Details rows are there', subs.length >= 4, subs.join(' '));
+        for (const hr of subs) {
+          await page.click(`.dsk-list a[href="${hr}"]`); await sleep(page, 1800);
+          const d = await page.evaluate(() => ({ hash: location.hash, list: document.querySelector('main#view > .dsk-list')?.dataset.list, cur: document.querySelector('.dsk-list .dsk-cur')?.getAttribute('href'), bar: !!document.querySelector('main#view > .topbar') }));
+          check(dev, `Me: ${hr} opens beside the Me page, its row marked`, d.hash === hr && d.list === 'me' && d.cur === hr && d.bar, JSON.stringify(d));
+          await screen(page, dev, `${hr} beside Me`);
+        }
         await go(page, 'settings', 2000);
         check(dev, 'Settings opens beside the Me page', (await page.evaluate(() => document.querySelector('main#view > .dsk-list')?.dataset.list)) === 'me', '');
         await screen(page, dev, 'Settings beside Me');
