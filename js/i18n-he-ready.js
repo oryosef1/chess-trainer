@@ -3,8 +3,8 @@ export const HE_READY = {
   'Daily reminder': 'תזכורת יומית',
   'Reminder time': 'שעת התזכורת',
   'Add a daily reminder to my calendar': 'הוסף תזכורת יומית ליומן שלי',
-  'Saves a calendar file with one event a day. Open it to add it to your calendar. Nothing is sent anywhere.': 'שומר קובץ יומן עם אירוע אחד ביום. פתח אותו כדי להוסיף אותו ליומן שלך. שום דבר לא נשלח לשום מקום.',
-  'Reminder file saved. Open it to add it to your calendar.': 'קובץ התזכורת נשמר. פתח אותו כדי להוסיף אותו ליומן שלך.',
+  'Saves a calendar file with one event a day. Open it to add it to your calendar. Nothing is sent anywhere.': 'שומר קובץ יומן עם אירוע אחד ביום. תפתח אותו כדי להוסיף אותו ליומן שלך. שום דבר לא נשלח לשום מקום.',
+  'Reminder file saved. Open it to add it to your calendar.': 'קובץ התזכורת נשמר. תפתח אותו כדי להוסיף אותו ליומן שלך.',
   'The reminder file could not be made.': 'לא הצלחנו ליצור את קובץ התזכורת.',
   'Delete my data': 'מחק את הנתונים שלי',
   "Deletes this profile's games, reviews and opening cards from your account and signs you out. Backup files you saved stay where you put them.": 'מוחק מהחשבון שלך את המשחקים, הסקירות וכרטיסי הפתיחות של הפרופיל הזה, ומנתק אותך. קבצי גיבוי ששמרת נשארים איפה ששמרת אותם.',
@@ -13,5 +13,5 @@ export const HE_READY = {
   'Keep my data': 'השאר את הנתונים שלי',
   'Deleting…': 'מוחק…',
   'Deleted. Signing you out…': 'נמחק. מנתק אותך…',
-  'Not everything was deleted. Try again.': 'לא הכול נמחק. נסה שוב.',
+  'Not everything was deleted. Try again.': 'לא הכול נמחק. תנסה שוב.',
 };
