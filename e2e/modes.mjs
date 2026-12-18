@@ -1,8 +1,8 @@
 // Light and dark for every look and every set skin (docs/specs/2026-12-17-looks.md, "Modes for set skins"): PREF.mode decides, a skin has both variants.
 //  - for each of the 20 skins, light and dark: the page background, the text colour and the phone's status-bar colour (theme-color) are that variant's
-//  - switching the mode (Settings -> Colours, and the sun/moon button on Me) restyles the page at once, with no reload (a window marker survives)
+//  - switching the mode (Settings -> Colours, and the labelled mode button on Me: Auto -> Dark -> Light -> Auto, its word and aria-label follow the language) restyles the page at once, with no reload (a window marker survives)
 //  - Auto follows an emulated prefers-color-scheme change, live
-//  - the migration: a profile with a skin on and mode auto is set to the skin's old mode, once (light browser: Neon stays dark; dark browser: Marble stays light)
+//  - the migration: a profile with a skin on gets the skin's old mode once, whatever mode it stored (Auto or Light with Neon: still dark Neon)
 //  - no flash: the first paint (app.js blocked) has the variant's background, its mode and the status-bar colour
 //  - no console errors; no horizontal scroll on the screens shot
 //  Shots (e2e/shots): mode-<skin>-<light|dark>-phone for neon, lava, space, marble, candy, ice, chalk, pixel, club (Today beside the review's step-through with its board; the
@@ -71,13 +71,22 @@ export async function modes({ url, browser }) {
         await page.emulateMedia({ colorScheme: scheme }); await sleep(250); const s = await state(page);
         check(dev, `Auto follows the system (${scheme}) live: Neon ${mode}, no reload`, s.pref.mode === 'auto' && s.bg === rgb(token('neon', '--bg', mode)) && s.meta === token('neon', '--bg', mode) && s.mark === 1, JSON.stringify({ ...s, pref: s.pref.mode }));
       }
-      // the sun/moon button on Me: one tap, the other mode, at once; Auto is left
-      await page.evaluate(() => { location.hash = 'me'; }); await sleep(1500);
-      for (const want of ['light', 'dark', 'light']) {
-        const before = await state(page), had = await page.$eval('#modebtn', b => b.getAttribute('aria-label'));
-        await page.click('#modebtn'); await sleep(150); const s = await state(page), now = await page.$eval('#modebtn', b => b.getAttribute('aria-label'));
-        check(dev, `Me: one tap on the sun/moon button -> ${want} at once (label "${had}" -> "${now}")`, s.theme === want && s.bg === rgb(token('neon', '--bg', want)) && s.bg !== before.bg && s.pref.mode === want && s.mark === 1 && had !== now && (await noHorizontalScroll(page)).ok, JSON.stringify({ ...s, pref: s.pref.mode }));
+      // the labelled mode button on Me cycles Auto -> Dark -> Light -> Auto; the icon is the mode in effect, the word is the setting
+      await page.emulateMedia({ colorScheme: 'light' }); await page.evaluate(() => { location.hash = 'me'; }); await sleep(1500);
+      const btn = () => page.evaluate(() => { const b = document.getElementById('modebtn'); return b && { word: b.querySelector('span')?.textContent.trim(), aria: b.getAttribute('aria-label'), title: b.title, now: b.dataset.now, icon: b.querySelector('svg path')?.getAttribute('d')?.slice(0, 8) }; });
+      const b0 = await btn(); check(dev, 'Me: the button shows "Auto" and the sun (the browser is light)', b0 && b0.word === 'Auto' && b0.now === 'light' && /Auto/.test(b0.aria) && b0.title === b0.aria, JSON.stringify(b0));
+      for (const [word, want] of [['Dark', 'dark'], ['Light', 'light'], ['Auto', 'light']]) {
+        const before = await state(page); await page.click('#modebtn'); await sleep(150); const s = await state(page), b = await btn();
+        check(dev, `Me: a tap -> ${word}, restyled at once (the page is ${want}), the label says ${word}`, b.word === word && b.now === want && b.aria.includes(word) && s.pref.mode === word.toLowerCase() && s.bg === rgb(token('neon', '--bg', want)) && (word === 'Auto' || s.theme === want) && s.mark === 1 && (await noHorizontalScroll(page)).ok && (word !== 'Dark' || s.bg !== before.bg), JSON.stringify({ ...s, pref: s.pref.mode, b }));
       }
+      await page.emulateMedia({ colorScheme: 'dark' }); await sleep(250); const bd = await btn(), sd = await state(page);
+      check(dev, 'Me, Auto: the icon follows the system live (moon in a dark browser), the word stays Auto', bd.word === 'Auto' && bd.now === 'dark' && sd.bg === rgb(token('neon', '--bg', 'dark')), JSON.stringify(bd));
+      // the label follows the language while Me is open: the app's own setLang (the same module the language buttons call), whatever applies the language
+      await page.evaluate(() => { location.hash = 'me'; }); await sleep(1500);
+      const had = await btn(); await page.evaluate(async () => { const m = await import('/js/i18n.js'); m.setLang('he'); }); await sleep(2500); const he = await btn();
+      check(dev, 'language en -> he with Me open: the button word, aria-label and title are Hebrew', had && he && /[֐-׿]/.test(he.word) && /[֐-׿]/.test(he.aria) && /[֐-׿]/.test(he.title), JSON.stringify({ had, he }));
+      await page.evaluate(async () => { const m = await import('/js/i18n.js'); m.setLang('en'); }); await sleep(1500); const en = await btn();
+      check(dev, 'language he -> en: the label is English again', en && en.word === 'Auto' && /Colours/.test(en.aria) && en.title === en.aria, JSON.stringify(en));
     } catch (e) { check(dev, 'run finished', false, e.stack || e); }
     check(dev, 'no console errors', errs.list.length === 0, errs.list.slice(0, 2).join(' | '));
     await close();
@@ -89,15 +98,15 @@ export async function modes({ url, browser }) {
     const mk = async (scheme, prefs) => { const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, serviceWorkers: 'block', baseURL: url, colorScheme: scheme });
       await ctx.addInitScript(p => { try { if (!localStorage.getItem('prefs1')) localStorage.setItem('prefs1', JSON.stringify(p)); localStorage.setItem('lang', 'en'); } catch (e) { /* none */ } }, { lookAsked: true, look: 'club', ...prefs }); return ctx; };
     const errs = [];
-    for (const [id, scheme] of [['neon', 'light'], ['marble', 'dark'], ['lava', 'light'], ['ocean', 'dark'], ['gameboy', 'dark'], ['steam', 'light']]) {
-      const ctx = await mk(scheme, { set: id, setSkin: true, mode: 'auto' }); const page = await ctx.newPage(); errs.push(errors(page));
+    for (const [id, scheme, stored] of [['neon', 'light', 'auto'], ['marble', 'dark', 'auto'], ['lava', 'light', 'auto'], ['ocean', 'dark', 'auto'], ['gameboy', 'dark', 'auto'], ['steam', 'light', 'auto'], ['neon', 'light', 'light'], ['marble', 'dark', 'dark']]) {
+      const ctx = await mk(scheme, { set: id, setSkin: true, mode: stored }); const page = await ctx.newPage(); errs.push(errors(page));
       await openApp(page, 'today', { wait: 900 }); const s = await state(page), old = SKINS[id].mode;
-      check(dev, `migration: ${id} on Auto in a ${scheme} browser keeps its old mode (${old})`, s.pref.mode === old && s.pref.modeMig === true && s.theme === old && s.bg === rgb(token(id, '--bg', old)), JSON.stringify({ ...s, pref: s.pref }));
+      check(dev, `migration: ${id} stored as ${stored} in a ${scheme} browser keeps its old mode (${old})`, s.pref.mode === old && s.pref.modeMig === true && s.theme === old && s.bg === rgb(token(id, '--bg', old)), JSON.stringify({ ...s, pref: s.pref }));
       // once: choose Auto again and reload: it stays Auto and follows the browser
       await page.evaluate(() => { const p = JSON.parse(localStorage.getItem('prefs1')); p.mode = 'auto'; localStorage.setItem('prefs1', JSON.stringify(p)); });
       await page.reload(); await page.waitForFunction(() => window.__boot === '' && document.querySelector('#view')?.children.length > 0, null, { timeout: 30000 }); await sleep(500);
       const r = await state(page);
-      check(dev, `migration runs once: ${id} on Auto again follows the ${scheme} browser`, r.pref.mode === 'auto' && r.bg === rgb(token(id, '--bg', scheme)), JSON.stringify({ ...r, pref: r.pref.mode }));
+      check(dev, `migration runs once: ${id} set to Auto again follows the ${scheme} browser (${stored})`, r.pref.mode === 'auto' && r.bg === rgb(token(id, '--bg', scheme)), JSON.stringify({ ...r, pref: r.pref.mode }));
       await ctx.close();
     }
     // no flash: with app.js blocked, the head script's first paint is the variant's
@@ -135,8 +144,8 @@ export async function modes({ url, browser }) {
       for (const mode of ['light', 'dark']) {
         await setMode(mode); await go('me', 1600);
         const b = await page.$('#modebtn'), box = b && await b.boundingBox();
-        check(dev, `Me, ${mode}: the sun/moon button is on screen, 44px, labelled`, !!box && box.width >= 44 && box.height >= 44 && !!(await b.getAttribute('aria-label')) && (await noHorizontalScroll(page)).ok, JSON.stringify(box));
-        if (lang === 'he') check(dev, `Me, ${mode}: its label is Hebrew`, /[֐-׿]/.test(await b.getAttribute('aria-label')), await b.getAttribute('aria-label'));
+        check(dev, `Me, ${mode}: the mode button is on screen, 44px tall, labelled with the word and an outline`, !!box && box.height >= 44 && !!(await b.getAttribute('aria-label')) && !!(await b.innerText()).trim() && (await noHorizontalScroll(page)).ok && (await b.evaluate(e => getComputedStyle(e).boxShadow)) !== 'none', JSON.stringify(box));
+        if (lang === 'he') check(dev, `Me, ${mode}: its word and label are Hebrew`, /[֐-׿]/.test(await b.getAttribute('aria-label')) && /[֐-׿]/.test(await b.innerText()), await b.innerText());
         await shot(page, `mode-toggle-${vp}-${lang}${mode === 'dark' ? '-dark' : ''}`);
         if (mode === 'light') { await shot(page, `mode-toggle-${vp}-${lang}`); }
       }

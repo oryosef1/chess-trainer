@@ -15,7 +15,7 @@ import { SKINS, SKIN_IDS, skinFontHref } from '../js/looks.js';
 
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const rgb = hex => `rgb(${[1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16)).join(', ')})`;
-// a skin's tokens, read from css/set-skins.css (every skin is plain hex in its one mode)
+// a skin's tokens, read from css/set-skins.css (plain hex or light-dark(light,dark) of hex: both modes)
 const CSS = readFileSync(new URL('../css/set-skins.css', import.meta.url), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
 const tokens = (id, mode = 'dark') => { const out = {}; for (const m of CSS.matchAll(/([^{}]+)\{([^{}]*)\}/g)) { if (m[1].trim() !== `html[data-skin=${id}]`) continue; for (const d of m[2].split(';')) { const i = d.indexOf(':'); if (i > 0) { let v = d.slice(i + 1).trim(); const ld = v.match(/^light-dark\(([^,]+),([^)]+)\)$/); if (ld) v = (mode === 'light' ? ld[1] : ld[2]).trim(); out[d.slice(0, i).trim()] = v; } } } return out; };
 const LOOK_FONT = { club: ['Frank Ruhl Libre', 'Assistant'], arcade: ['Fredoka', 'Rubik'], study: ['IBM Plex Sans Hebrew', 'IBM Plex Sans Hebrew'], classic: ['Figtree', 'Figtree'] }; // [heading, body]

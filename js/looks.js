@@ -31,8 +31,9 @@ export function migratePrefs(saved) {
   if (!['auto', 'light', 'dark'].includes(p.mode)) p.mode = 'auto';
   if (!['look', 'green', 'brown', 'blue', 'grey'].includes(p.board)) p.board = 'look';
   p.lookAsked = !!p.lookAsked; p.setSkin = p.setSkin !== false;
-  // Once (modeMig): the mode was the set's own while its skin was on. A profile that has a skin on and mode 'auto' takes that skin's old mode, so its screen does not flip now that the mode decides for every skin.
-  if (!s.modeMig) { const sk = skinOf(p); if (sk && p.mode === 'auto') p.mode = SKINS[sk].mode; }
+  // Once (modeMig): the mode was the set's own while its skin was on, and Settings hid and ignored the stored mode then. So a profile that has a skin on takes that skin's old
+  // mode, whatever mode it stored (Light chosen once, Neon picked later: the screen has been dark Neon ever since), so its screen does not flip now that the mode decides for every skin.
+  if (!s.modeMig) { const sk = skinOf(p); if (sk) p.mode = SKINS[sk].mode; }
   p.modeMig = true;
   return p;
 }
@@ -50,25 +51,25 @@ export function logLook(meta, from, to, date = new Date().toISOString().slice(0,
 // The head script of index.html repeats mode, both backgrounds and q (tests/skins.test.mjs checks they agree).
 export const SKINS = {
   neon: { name: 'Neon', mode: 'dark', bg: { light: '#f1f1ff', dark: '#0e0c1e' }, font: 'Rubik Vinyl' },
-  marble: { name: 'Marble', mode: 'light', bg: { light: '#f2f1ed', dark: '#00150b' }, font: 'Bellefair' },
-  lava: { name: 'Lava', mode: 'dark', bg: { light: '#faf1ef', dark: '#140e0d' }, font: 'Rubik Burned' },
+  marble: { name: 'Marble', mode: 'light', bg: { light: '#f2f1ed', dark: '#001107' }, font: 'Bellefair' },
+  lava: { name: 'Lava', mode: 'dark', bg: { light: '#faf1ef', dark: '#140e0d' }, font: 'Rubik Distressed' },
   metal: { name: 'Gold & Silver', mode: 'dark', bg: { light: '#ffecf3', dark: '#1d0910' }, font: 'Bona Nova SC', q: 'Bona+Nova+SC:wght@700' },
-  ice: { name: 'Ice', mode: 'light', bg: { light: '#eaf6fb', dark: '#04111c' }, font: 'Rubik Gemstones' },
-  glass: { name: 'Glass', mode: 'light', bg: { light: '#efe9dd', dark: '#0a1018' }, font: 'Miriam Libre', q: 'Miriam+Libre:wght@700' },
-  candy: { name: 'Candy', mode: 'light', bg: { light: '#fff1f5', dark: '#1e0610' }, font: 'Rubik Bubbles' },
-  pixel: { name: 'Pixel', mode: 'light', bg: { light: '#fdf0dc', dark: '#150a1a' }, font: 'Handjet', q: 'Handjet:ELSH,wght@0..16,700' },
-  gameboy: { name: 'Game Boy', mode: 'light', bg: { light: '#c8d67a', dark: '#021502' }, font: 'Handjet', q: 'Handjet:ELSH,wght@0..16,700' },
+  ice: { name: 'Ice', mode: 'light', bg: { light: '#eaf6fb', dark: '#010c17' }, font: 'Rubik Gemstones' },
+  glass: { name: 'Glass', mode: 'light', bg: { light: '#efe9dd', dark: '#070b14' }, font: 'Miriam Libre', q: 'Miriam+Libre:wght@700' },
+  candy: { name: 'Candy', mode: 'light', bg: { light: '#fff1f5', dark: '#19030c' }, font: 'Rubik Bubbles' },
+  pixel: { name: 'Pixel', mode: 'light', bg: { light: '#fdf0dc', dark: '#110615' }, font: 'Handjet', q: 'Handjet:ELSH,wght@0..16,700' },
+  gameboy: { name: 'Game Boy', mode: 'light', bg: { light: '#c8d67a', dark: '#001000' }, font: 'Handjet', q: 'Handjet:ELSH,wght@0..16,700' },
   blueprint: { name: 'Blueprint', mode: 'dark', bg: { light: '#e6f5ff', dark: '#163f6e' }, font: 'Rubik Iso' },
   chalk: { name: 'Chalkboard', mode: 'dark', bg: { light: '#ebf7f2', dark: '#232c29' }, font: 'Amatic SC', q: 'Amatic+SC:wght@700' },
-  comic: { name: 'Comic', mode: 'light', bg: { light: '#fff6d5', dark: '#130f06' }, font: 'Rubik Doodle Shadow' },
-  bauhaus: { name: 'Bauhaus', mode: 'light', bg: { light: '#f3ecd9', dark: '#130f06' }, font: 'Secular One' },
-  jade: { name: 'Jade & Coral', mode: 'light', bg: { light: '#f7efdc', dark: '#090e22' }, font: 'David Libre', q: 'David+Libre:wght@700' },
+  comic: { name: 'Comic', mode: 'light', bg: { light: '#fff6d5', dark: '#0e0b03' }, font: 'Rubik Doodle Shadow' },
+  bauhaus: { name: 'Bauhaus', mode: 'light', bg: { light: '#f3ecd9', dark: '#0e0b03' }, font: 'Secular One' },
+  jade: { name: 'Jade & Coral', mode: 'light', bg: { light: '#f7efdc', dark: '#06091d' }, font: 'David Libre', q: 'David+Libre:wght@700' },
   steam: { name: 'Steampunk', mode: 'dark', bg: { light: '#f2f3f6', dark: '#1a1c1e' }, font: 'Suez One' },
   space: { name: 'Space', mode: 'dark', bg: { light: '#f0f1ff', dark: '#0b0a1e' }, font: 'Rubik Moonrocks' },
-  ink: { name: 'Ink Wash', mode: 'light', bg: { light: '#f5f0e4', dark: '#0f0e18' }, font: 'Gveret Levin' },
+  ink: { name: 'Ink Wash', mode: 'light', bg: { light: '#f5f0e4', dark: '#0a0a13' }, font: 'Gveret Levin' },
   cyber: { name: 'Cyber', mode: 'dark', bg: { light: '#e7f9ee', dark: '#08150e' }, font: 'Rubik Glitch' },
   spooky: { name: 'Halloween', mode: 'dark', bg: { light: '#f6efff', dark: '#120c1c' }, font: 'Rubik Wet Paint' },
-  ocean: { name: 'Ocean', mode: 'light', bg: { light: '#e6f6fa', dark: '#041119' }, font: 'Varela Round' },
+  ocean: { name: 'Ocean', mode: 'light', bg: { light: '#e6f6fa', dark: '#020d14' }, font: 'Varela Round' },
 };
 export const SKIN_IDS = Object.keys(SKINS);
 const skinQ = id => SKINS[id].q || SKINS[id].font.replace(/ /g, '+');
@@ -99,3 +100,5 @@ const onSquare = (sq, other) => contrast(other, sq) >= 4.5 ? other : contrast('#
 export function coordColours(light, dark) { return { onLight: onSquare(light, dark), onDark: onSquare(dark, light) }; }
 // a set whose squares are both dark (Neon, Lava, Space, ...): the move dots are drawn light
 export const darkSet = light => lumOf(light) < 0.15;
+// a set with bright squares (Ice, Candy, Marble, Club Night, ...): dimmed a little in dark mode (css/base.css, set-pale)
+export const paleSet = light => lumOf(light) > 0.4;

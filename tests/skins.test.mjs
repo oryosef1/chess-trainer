@@ -62,7 +62,7 @@ test('skins: every skin defines every contract colour in both modes (plain hex o
     for (const mode of MODES) for (const n of [...COLOURS, ...HERO]) {
       assert.ok(tok['--' + n], `${id}: --${n} missing`);
       assert.ok(hex(resolve(tok, '--' + n, mode)), `${id}: --${n} (${mode}) is not a hex colour: ${tok['--' + n]}`);
-      if (n.startsWith('sq-') || n.startsWith('sk-hero')) assert.equal(resolve(tok, '--' + n, 'light'), resolve(tok, '--' + n, 'dark'), `${id}: --${n} (the board and its panel) does not change with the mode`);
+      if (n.startsWith('sq-')) assert.equal(resolve(tok, '--' + n, 'light'), resolve(tok, '--' + n, 'dark'), `${id}: --${n} (the board's squares) does not change with the mode`);
     }
     for (const mode of MODES) assert.equal(resolve(tok, '--bg', mode).toLowerCase(), SKINS[id].bg[mode].toLowerCase(), `${id}: js/looks.js boot colour (${mode}) is its --bg`);
     assert.ok(tok['--sk-font'] && tok['--sk-font'].startsWith(`"${SKINS[id].font}"`), `${id}: --sk-font starts with "${SKINS[id].font}"`);
@@ -89,9 +89,10 @@ test('skins: contrast in both modes (ink 7, soft 4.5, faint 3, accent text 4.5, 
     chk('sk-hero-ink', 'sk-hero', 7); chk('sk-hero-soft', 'sk-hero', 4.5); chk('sk-hero-acc', 'sk-hero', 4.5); chk('sk-hero-ink', 'sk-hero-hi', 4.5);
     // Arcade's area tiles draw every icon in one ink (--a-play-ink)
     for (const a of AREAS) chk('a-play-ink', `a-${a}`, 4.5);
-    // a primary button stands out on its panel: 3:1 in the mode a skin was derived for (its opposite), 1.5 in the mode it was hand-drawn in (the hero panel too)
-    chk('brand', 'surface', pref ? 1.5 : 3, 'brand on surface (button)'); chk('acc', 'bg', pref ? 1 : 3, 'acc on bg');
-    const r = ratio(c('brand'), c('sk-hero')); if (r < 1.5) fails.push(`${id} ${mode}: --brand on --sk-hero = ${r.toFixed(2)} < 1.5 (a button that melts into its panel)`);
+    // a primary button's fill is 3:1 against the surfaces it sits on (the page, a card, the hero panel), 4.5:1 in the mode a skin was derived for; a pill's or secondary button's border (--line-2) is 3:1 on the page and a card
+    for (const p of ['bg', 'surface', 'sk-hero']) chk('brand', p, pref ? 3 : 4.5, 'brand on ' + p + ' (button)');
+    for (const p of ['bg', 'surface']) chk('line-2', p, 3, 'line-2 on ' + p + ' (pill border)');
+    chk('acc', 'bg', pref ? 1 : 3, 'acc on bg');
   }
   assert.deepEqual(fails, []);
   for (const m of MODES) console.log('lowest contrast (' + m + '): ' + Object.entries(LOW[m]).map(([k, v]) => `${k} ${v.r.toFixed(2)} (${v.id})`).sort((x, y) => parseFloat(x.split(' ').slice(-2)[0]) - parseFloat(y.split(' ').slice(-2)[0])).slice(0, 4).join('; '));
@@ -128,7 +129,7 @@ test('skins: setSkin defaults on; the skin is on only for one of the 20 sets wit
   assert.equal(skinOf(migratePrefs({ set: 'ocean' })), 'ocean');
 });
 
-test('skins: the mode decides for every skin; a profile with a skin on and mode auto keeps the skin\'s old mode, once', () => {
+test('skins: the mode decides for every skin; a profile with a skin on keeps the skin\'s old mode whatever it stored, once', () => {
   assert.equal(skinBg('neon', 'dark'), SKINS.neon.bg.dark); assert.equal(skinBg('neon', 'light'), SKINS.neon.bg.light); assert.equal(skinBg('neon', 'auto'), SKINS.neon.bg.light);
   const dark = SKIN_IDS.filter(i => SKINS[i].mode === 'dark').sort(), light = SKIN_IDS.filter(i => SKINS[i].mode === 'light').sort();
   assert.deepEqual(dark, ['blueprint', 'chalk', 'cyber', 'lava', 'metal', 'neon', 'space', 'spooky', 'steam']);
@@ -139,9 +140,13 @@ test('skins: the mode decides for every skin; a profile with a skin on and mode 
   }
   // once: after it ran, a profile that chose Auto again keeps Auto
   const again = migratePrefs({ look: 'club', set: 'neon', mode: 'auto', setSkin: true, modeMig: true }); assert.equal(again.mode, 'auto');
-  // an explicit choice, no skin, or the skin switched off: untouched
-  assert.equal(migratePrefs({ look: 'club', set: 'neon', mode: 'light' }).mode, 'light');
-  assert.equal(migratePrefs({ look: 'club', set: 'marble', mode: 'dark' }).mode, 'dark');
+  // a stored mode does not matter while a skin is on (the old Settings ignored it): Light chosen once, Neon picked later = dark Neon, and it stays dark Neon
+  assert.equal(migratePrefs({ look: 'club', set: 'neon', mode: 'light' }).mode, 'dark');
+  assert.equal(migratePrefs({ look: 'club', set: 'marble', mode: 'dark' }).mode, 'light');
+  assert.equal(migratePrefs({ look: 'club', set: 'neon', mode: 'light', modeMig: true }).mode, 'light'); // once done: the choice is the user's
+  // no skin, or the skin switched off: untouched
+  assert.equal(migratePrefs({ look: 'club', set: 'look', mode: 'light' }).mode, 'light');
+  assert.equal(migratePrefs({ look: 'club', set: 'neon', mode: 'light', setSkin: false }).mode, 'light');
   assert.equal(migratePrefs({ look: 'club', set: 'neon', mode: 'auto', setSkin: false }).mode, 'auto');
   assert.equal(migratePrefs({ look: 'club', set: 'classic', mode: 'auto' }).mode, 'auto');
   assert.equal(migratePrefs({}).mode, 'auto'); assert.equal(migratePrefs({}).modeMig, true);

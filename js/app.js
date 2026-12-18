@@ -8559,7 +8559,7 @@ function vProgress(sub) {
   ${detailsCard()}
   </div>`;
   wireFocus(m);
-  { const mb = $('#modebtn'); if (mb) { syncModeBtn(); mb.onclick = () => setPref('mode', darkNow() ? 'light' : 'dark'); } } // one tap: the other of light and dark (setPref applies it at once)
+  { const mb = $('#modebtn'); if (mb) { syncModeBtn(); mb.onclick = () => setPref('mode', MODE_NEXT[PREF.mode] || 'dark'); } } // one tap: Auto -> Dark -> Light -> Auto
   rankCheck();
 }
 function meSub(sub) {
@@ -8960,15 +8960,18 @@ function markMode() {
   const row = $('#modeopts'); if (!row) return;
   for (const o of row.querySelectorAll('.opt[data-k="mode"]')) { const on = o.dataset.v === PREF.mode; o.classList.toggle('on', on); o.setAttribute('aria-pressed', on); }
 }
-// The sun/moon button on Me (next to Settings): one tap flips between light and dark (it leaves Auto; Settings -> Colours has Auto). It shows where a tap goes: the sun while dark, the moon while light.
+// The mode button on Me (beside Settings): the icon of the mode in effect (the sun while light, the moon while dark) and the word of the setting (Auto, Dark or Light).
+// One tap cycles Auto -> Dark -> Light -> Auto (setPref applies it at once); Settings -> Colours has the same three.
 const SUN = '<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg>';
 const MOON = '<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.5A8.5 8.5 0 0 1 9.5 4 8.5 8.5 0 1 0 20 14.5z"/></svg>';
-const modeBtn = () => `<button type="button" class="modebtn" id="modebtn" data-notr>${darkNow() ? SUN : MOON}</button>`;
+const MODE_WORD = { auto: 'Auto', dark: 'Dark', light: 'Light' }, MODE_NEXT = { auto: 'dark', dark: 'light', light: 'auto' };
+const modeBtn = () => '<button type="button" class="modebtn" id="modebtn"></button>';
 function syncModeBtn() {
   const b = document.getElementById('modebtn'); if (!b) return;
-  const dark = darkNow(), label = trNow(dark ? 'Switch to light mode' : 'Switch to dark mode');
-  b.innerHTML = dark ? SUN : MOON; b.setAttribute('aria-label', label); b.title = label; b.dataset.now = dark ? 'dark' : 'light';
+  const dark = darkNow(), word = trNow(MODE_WORD[PREF.mode] || 'Auto'), label = `${trNow('Colours')}: ${word}`;
+  b.innerHTML = `${dark ? MOON : SUN}<span data-notr>${esc(word)}</span>`; b.setAttribute('aria-label', label); b.title = label; b.dataset.mode = PREF.mode; b.dataset.now = dark ? 'dark' : 'light';
 }
+try { new MutationObserver(syncModeBtn).observe(document.documentElement, { attributes: true, attributeFilter: ['lang'] }); } catch (e) { /* old browser */ } // the language changed: the label follows
 function vSettings() {
   const opt = (k, v, label, extra = '') => `<button type="button" class="opt ${PREF[k] === v ? 'on' : ''}" data-k="${k}" data-v="${v}" aria-pressed="${PREF[k] === v}">${extra}<span>${label}</span></button>`;
   const sw = (k, label, sub) => `<button type="button" class="item nochev sw" data-sw="${k}" role="switch" aria-checked="${!!PREF[k]}"><span><b>${label}</b><br><small>${sub}</small></span><span class="switch"><i></i></span></button>`;
