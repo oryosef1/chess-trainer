@@ -53,7 +53,41 @@ export async function human({ url, browser }) {
         check('H6 the spar picker offers "Like a human" after the book', !!(await page.$('.sparopp [data-opp="human"]')));
         await page.evaluate(() => document.querySelector('.sparopp [data-opp="human"]').click());
         check('H7 the choice is kept (S.meta.sparOpp)', await page.evaluate(() => window.__ct.S.meta.sparOpp === 'human'));
+        // the net cannot be had (offline): said on the screen, this move from the engine, and the next move asks again
+        const playOn = async () => { await go(page, 'game-' + rid + '-20', 2500); await page.evaluate(() => document.querySelector('#playhere').click()); await page.waitForFunction(() => document.body.dataset.poReady === '1', null, { timeout: 90000 }); };
+        const ownMove = async () => { const fen = await page.evaluate(() => window.__tb.fen()); const pk = await page.evaluate(async f => { const E = await import('./js/engine.js'); const r = await E.search(f, { nodes: 20000, multipv: 1 }); const u = r && r.l && r.l[0] && r.l[0].pv[0]; return u ? u.slice(0, 2) + ',' + u.slice(2, 4) : null; }, fen); await mv(page, pk.split(',')[0], pk.split(',')[1]); };
+        await page.evaluate(() => window.__ct.HU.humanRelease());
+        await ctx.route('**/models/maia1/*', r => r.abort());
+        await playOn();
+        await page.evaluate(() => document.querySelector('[data-lv="h1100"]').click()); await sleep(page, 500);
+        await ownMove();
+        await page.waitForFunction(() => document.body.dataset.poReady === '1' && /plays? the 1500 engine/i.test(document.querySelector('#msg')?.textContent || ''), null, { timeout: 60000 }).catch(() => {});
+        const down = await page.evaluate(() => ({ msg: document.querySelector('#msg')?.textContent || '', ready: document.body.dataset.poReady, plies: (document.querySelector('#pmoves')?.textContent || '') }));
+        check('H10 net unavailable: the screen says it plays the 1500 engine, and the game goes on', /Couldn't load the human opponent: playing the 1500 engine for now/.test(down.msg) && down.ready === '1', JSON.stringify(down).slice(0, 110));
+        await ctx.unroute('**/models/maia1/*');
+        const before = await page.evaluate(() => window.__maia.probs);
+        await ownMove();
+        await page.waitForFunction(() => document.body.dataset.poReady === '1', null, { timeout: 60000 }).catch(() => {});
+        const up = await page.evaluate(() => ({ msg: document.querySelector('#msg')?.textContent || '', probs: window.__maia.probs }));
+        check('H11 the next move asks the net again and it answers (no note, no fallback for the session)', !/Couldn't load/.test(up.msg) && up.probs > before, JSON.stringify(up));
+        // leaving mid-reply and tapping Home: no error, the worker and the nets are let go
+        await ownMove(); await sleep(page, 150);
+        await go(page, 'today', 300);
+        await sleep(page, 1500);
+        check('H12 Home mid-reply: the worker and nets are released, no error', await page.evaluate(() => !window.__ct.HU.humanActive()) && errs.list.length === 0, errs.list.slice(0, 2).join(' | '));
+        await go(page, 'settings', 1500);
+        const cr = await page.evaluate(() => document.querySelector('#creditscard')?.textContent || '');
+        check('H14 Settings lists the credits: Stockfish, Maia, the pieces, the source', /Credits/.test(cr) && /Stockfish/.test(cr) && /GPLv3/.test(cr) && /Maia/.test(cr) && /GPL-3\.0/.test(cr) && /cburnett/.test(cr) && /github\.com\/oryosef1/.test(cr), cr.slice(0, 100));
       } else {
+        const rid = await page.evaluate(() => window.__ct.S.games.find(g => g.uci.length > 40 && g.color === 'w').rid);
+        await go(page, 'game-' + rid + '-20', 3000);
+        await page.evaluate(() => document.querySelector('#playhere').click());
+        await page.waitForFunction(() => document.body.dataset.poReady === '1', null, { timeout: 90000 });
+        const chips = await page.evaluate(() => [...document.querySelectorAll('.chips[aria-label]')].map(c => c.textContent.replace(/\s+/g, ' ').trim()).join(' | '));
+        check('H13 Hebrew: Play it out\'s human chips read in Hebrew', /משחק כמו בן אדם/.test(chips) && !/Plays like/.test(chips), chips);
+        await go(page, 'settings', 1500);
+        const crh = await page.evaluate(() => document.querySelector('#creditscard')?.textContent || '');
+        check('H15 Hebrew: the credits are in Hebrew', /קרדיטים/.test(crh) && /Stockfish/.test(crh) && /Maia/.test(crh) && !/Credits|licence/.test(crh), crh.slice(0, 100));
         await go(page, 'spar', 1500);
         const row = await page.evaluate(() => document.querySelector('.sparopp')?.textContent || '');
         check('H8 Hebrew: the opponent choice is in Hebrew', /[֐-׿]/.test(row) && !/Like|After/.test(row), row);

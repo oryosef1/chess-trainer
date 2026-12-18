@@ -38,7 +38,7 @@ import * as PL from './plan.js';
 import * as SP from './spar.js';
 import * as HU from './human.js'; // the "Human" opponent: Maia-1 picks the move a player of that rating would make (docs/specs/2026-12-19-human-bot.md)
 import { T as SPT } from './spartext.js';
-const HUT = { loading: 'Loading the human opponent…', after: 'After the book he plays:', club: 'Like your opponents', human: 'Like a human' };
+const HUT = { loading: 'Loading the human opponent…', failed: "Couldn't load the human opponent: playing the 1500 engine for now", after: 'After the book he plays:', club: 'Like your opponents', human: 'Like a human' };
 import { installKeys } from './keys.js';
 import { gradeMove, retryPlies, nextPly, nearestPly, sameMove } from './retry.js';
 import * as RVL from './rvlines.js';
@@ -1051,7 +1051,7 @@ let holding = false;
 function holdEngine() { if (!holding) { holding = true; engine.hold(); } }
 function releaseEngine() { if (holding) { holding = false; engine.release(); } }
 const LEAVERS = new Set(); // things a screen undoes when it is left (a key listener)
-function cleanup() { ANAFN = null; DEMO = null; NAVP = null; ONFLIP.clear(); if (rvKeyH) { document.removeEventListener('keydown', rvKeyH); rvKeyH = null; } SID++; for (const f of LEAVERS) f(); LEAVERS.clear(); S.guard = null; releaseEngine(); const lb = document.getElementById('leavebar'); if (lb) lb.remove(); engine.cancelAll(); if (board) { board.destroy(); board = null; } }
+function cleanup() { ANAFN = null; DEMO = null; NAVP = null; ONFLIP.clear(); if (rvKeyH) { document.removeEventListener('keydown', rvKeyH); rvKeyH = null; } SID++; for (const f of LEAVERS) f(); LEAVERS.clear(); S.guard = null; releaseEngine(); HU.humanRelease(); const lb = document.getElementById('leavebar'); if (lb) lb.remove(); engine.cancelAll(); if (board) { board.destroy(); board = null; } }
 const NEW_FEATURES = ['surprise', 'refute', 'convert', 'rush', 'vision', 'blind', 'spar', 'models', 'dtree', 'trades', 'rookend', 'dragon', 'grtree'];
 // nav: a real navigation (a hashchange, go(), leaving a session) animates; 1 = deeper, -1 = shallower. A redraw (routeIdle, a language change) passes nothing.
 let lastDepth = 0, routed = false;
@@ -2633,6 +2633,7 @@ function playOut({ startFen, color, lastUci = null, title = 'Play it out', onExi
   const sc = $('#scrub'); if (sc) sc.hidden = true;
   const hist = [{ fen: startFen, uci: lastUci }];
   let busy = false, mine = null, tries = 0, helped = false, ended = false, lastPair = null, explainOnReturn = null, hold = null;
+  let humanDown = false; // the last Human reply could not be had: the screen says so instead of "plays like a human"
   const goal0 = goal;
   // Analyze from here: the moves so far, and his move while it is on the board but not played yet (checked, or explained after a mistake)
   let shownTry = null;
@@ -2663,7 +2664,7 @@ function playOut({ startFen, color, lastUci = null, title = 'Play it out', onExi
     for (const id of ['#undo', '#restart']) { const b = $(id); if (b) b.disabled = hist.length < 2; } // nothing played: nothing to undo or restart
     const c = new Chess(startFen); const out = [];
     for (const h of hist.slice(1)) { try { const w = c.turn() === 'w', n = c.moveNumber(), m = c.move({ from: h.uci.slice(0, 2), to: h.uci.slice(2, 4), promotion: h.uci[4] || 'q' }); out.push((w ? `${n}.` : out.length ? '' : `${n}...`) + m.san); } catch (err) { break; } }
-    $('#pmoves').textContent = out.length ? out.join(' ') : exam ? '' : LEVELS[lvk()].human ? `Your move. It plays like a human rated about ${LEVELS[lvk()].human}.` : `Your move. The engine plays at ${LEVELS[lvk()].label === 'Full' ? 'full strength' : 'about ' + LEVELS[lvk()].label}.`;
+    $('#pmoves').textContent = out.length ? out.join(' ') : exam ? '' : LEVELS[lvk()].human ? (humanDown ? HUT.failed : `Your move. It plays like a human rated about ${LEVELS[lvk()].human}.`) : `Your move. The engine plays at ${LEVELS[lvk()].label === 'Full' ? 'full strength' : 'about ' + LEVELS[lvk()].label}.`;
     if (exam && countText && $('#pocount')) $('#pocount').textContent = countText(Math.min(myMoves() + 1, maxNow()), maxNow());
   };
   const setBar = line => { const w = winFor(line, color); if (!$('#evw')) return w; $('#evw').style.width = Math.round(w) + '%'; $('#evt').textContent = `${Math.round(w)}% for you`; return w; };
@@ -2765,7 +2766,9 @@ function playOut({ startFen, color, lastUci = null, title = 'Play it out', onExi
   };
   const humanReply = async fen => {
     const wait = setTimeout(() => say(HUT.loading), 500);
-    try { return await HU.humanMove({ fens: humanFens(fen), level: HU.humanLevel(lvk()) }); } catch (e) { console.warn('human: ' + e.message); return null; } finally { clearTimeout(wait); if (!gone() && $('#msg') && $('#msg').textContent === HUT.loading) say(''); }
+    try { const u = await HU.humanMove({ fens: humanFens(fen), level: HU.humanLevel(lvk()) }); humanDown = false; return u; }
+    catch (e) { if (gone()) return null; console.warn('human: ' + e.message); humanDown = true; clearTimeout(wait); say(HUT.failed, 'bad'); movesText(); return null; } // this move: the 1500 engine; the next move asks Maia again
+    finally { clearTimeout(wait); if (!gone() && $('#msg') && $('#msg').textContent === HUT.loading) say(''); }
   };
   const engineMove = async (res, fen) => {
     if (gone() || !res.l.length) return;
@@ -9332,6 +9335,16 @@ const shapeChips = () => SHAPE_CHIPS.map(([v, l, sub]) => `<button type="button"
 const markShape = () => { for (const c of document.querySelectorAll('#shapeopts .shapeopt')) { const on = c.dataset.v === PREF.shape; c.classList.toggle('on', on); c.setAttribute('aria-pressed', on); c.querySelector('.shapeprev').innerHTML = shapeArt(c.dataset.v); } };
 // the credit (CC BY-SA asks for the authors and the licence): the Latin names and the licence link are isolated left-to-right, so a Hebrew line never splits them
 const shapeCredit = () => { const he = getLang() === 'he'; return `<p class="note shapecredit" data-notr>${he ? 'הצורות הסטנדרטיות: כלי <bdi dir="ltr">cburnett</bdi> של ' : 'Standard shapes: the <bdi dir="ltr">cburnett</bdi> pieces by '}<bdi dir="ltr">Colin M.L. Burnett</bdi>${he ? ' ושל ' : ' and '}<bdi dir="ltr">Rfc1394</bdi>${he ? ', רישיון ' : ', licence '}<a href="https://creativecommons.org/licenses/by-sa/3.0/" target="_blank" rel="noopener"><bdi dir="ltr">CC&nbsp;BY-SA&nbsp;3.0</bdi></a>.</p>`; };
+// Credits (GPL asks for the source and the licence): Stockfish, Maia, the standard pieces. English and Hebrew inline, like the piece credit; names and licences stay left-to-right
+const creditsCard = () => {
+  const he = getLang() === 'he', L = (t, u) => `<a href="${u}" target="_blank" rel="noopener"><bdi dir="ltr">${t}</bdi></a>`, B = t => `<bdi dir="ltr">${t}</bdi>`;
+  const row = (what, name, lic, url) => `<p class="note" data-notr>${what}: ${L(name, url)}, ${he ? 'רישיון' : 'licence'} ${B(lic)}.</p>`;
+  return `<section class="card" id="creditscard"><h2>${he ? 'קרדיטים' : 'Credits'}</h2>
+    ${row(he ? 'מנוע השחמט' : 'Chess engine', 'Stockfish 19', 'GPLv3', 'https://github.com/official-stockfish/Stockfish')}
+    ${row(he ? 'היריב שמשחק כמו בן אדם' : 'The opponent that plays like a human', 'Maia (CSSLab, University of Toronto)', 'GPL-3.0', 'https://github.com/CSSLab/maia-chess')}
+    ${row(he ? 'הצורות הסטנדרטיות' : 'Standard piece shapes', 'cburnett (Colin M.L. Burnett)', 'CC BY-SA 3.0', 'https://creativecommons.org/licenses/by-sa/3.0/')}
+    <p class="note" data-notr>${he ? 'קוד המקור של האפליקציה' : 'The source code of this app'}: ${L('github.com/oryosef1/chess-trainer', 'https://github.com/oryosef1/chess-trainer')}.</p></section>`;
+};
 function setCard() {
   const on = classicBoard(PREF.board);
   return `<section class="card" id="setcard"><h2>Board and pieces</h2><div class="setgal">${setTiles()}</div>
@@ -9488,6 +9501,7 @@ function vSettings() {
   <section class="card"><h2>Account</h2><p class="note">Signed in as <b>${esc((store.user && store.user.email) || '')}</b>. ${acctHtml()}. These settings are kept on this device; your training progress is in your Google account.</p>
     <div class="row"><button type="button" class="alt" id="sout">Sign out</button></div>
     <details class="helpbox" style="margin-top:12px"><summary><b>Bring over progress from a backup file</b></summary><p>Replaces this profile's progress with the backup's.</p><div id="bkin2"></div></details></section>
+  ${creditsCard()}
   ${DELDATA ? `<section class="card" id="delcard"><h2>Delete my data</h2><p class="note">Deletes this profile's games, reviews and opening cards from your account and signs you out. Backup files you saved stay where you put them.</p><div class="row"><button type="button" class="alt" id="deldata">Delete my data</button></div><div id="delbox"></div></section>` : ''}`;
   const FEN = 'r1bqkb1r/pppp1ppp/2n2n2/4p2Q/2B1P3/8/PPPP1PPP/RNB1K1NR w KQkq - 4 4';
   const draw = () => { if (board) board.destroy(); board = new Board($('#b'), { fen: FEN, orientation: 'w' }); board.lastMove('d1h5'); board.arrow('h5f7', 'good'); };
@@ -9917,7 +9931,7 @@ async function bootWarm(rep, url) {
 }
 (async () => {
   const step = s => { window.__boot = s; };
-  if (/[?&]dev\b/.test(location.search)) window.__ct = { S, routeIdle, roastCheck, fpKick, fpNotice, fpState: () => ({ running: !!FPS.running, asked: FPS.asked, stopped: FPS.stopped, void: [...voidIds()] }), PZ, blunderCount, nBl, bookNow, loadOpenings, finishGame, surpriseScan, surDue, dueItems, grade, localDate, addDays, syncKick, fetchNew, pumpQueue, peekSaved: (c, id) => store.peek(c, id), repairKick, repairState: () => ({ running: !!RP.running, games: RP.games, plies: RP.plies, left: RP.left, err: RP.err }) }; // dev only: for the e2e tests
+  if (/[?&]dev\b/.test(location.search)) window.__ct = { S, HU, routeIdle, roastCheck, fpKick, fpNotice, fpState: () => ({ running: !!FPS.running, asked: FPS.asked, stopped: FPS.stopped, void: [...voidIds()] }), PZ, blunderCount, nBl, bookNow, loadOpenings, finishGame, surpriseScan, surDue, dueItems, grade, localDate, addDays, syncKick, fetchNew, pumpQueue, peekSaved: (c, id) => store.peek(c, id), repairKick, repairState: () => ({ running: !!RP.running, games: RP.games, plies: RP.plies, left: RP.left, err: RP.err }) }; // dev only: for the e2e tests
   const langReady = initI18n(); applyDir(); // (Hebrew: its dictionary loads meanwhile; the first screen waits for it below)
   ensureConvOk().catch(() => {}); // drill D's file is requested now, while the network is busy (bootWarm starts once the saved settings are read)
   for (const ev of ['pointerdown', 'keydown', 'touchstart']) document.addEventListener(ev, () => { if (PACE) PACE.t.touch(Date.now()); }, { passive: true, capture: true });

@@ -57,8 +57,11 @@ export function parseNet(bytes) {
 export async function loadMaia(level, { fetch: f = globalThis.fetch, base = 'models/maia1/' } = {}) {
   const r = await f(`${base}maia-${nearestLevel(level)}.pb.gz`);
   if (!r.ok) throw new Error('maia ' + r.status);
-  const gz = await r.arrayBuffer();
-  const raw = await new Response(new Blob([gz]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer();
+  const gz = new Uint8Array(await r.arrayBuffer());
+  // a server that sends Content-Encoding: gzip has the browser unzip it already: unzip only what still starts with the gzip magic bytes 1f 8b
+  const raw = gz[0] === 0x1f && gz[1] === 0x8b
+    ? await new Response(new Blob([gz]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer()
+    : gz.buffer.slice(gz.byteOffset, gz.byteOffset + gz.byteLength);
   return parseNet(new Uint8Array(raw));
 }
 
@@ -72,14 +75,16 @@ function placement(fen) {
   return out;
 }
 export const HISTORY = 8;
+export let FILL = 'copy'; // what stands for the boards before a position that does not start a game: lc0's default for a FEN, and 51.3% against 26.8% top-1 for empty ones (tools/human_history.mjs)
+export const setFill = f => { FILL = f; };
 // fens: the positions of the game up to the one to move (oldest first; a lone FEN is fine). -> Float32Array(112 * 64)
-export function encode(fens) {
+export function encode(fens, { fill = FILL } = {}) {
   const cur = fens[fens.length - 1].split(' '), black = cur[1] === 'b', x = new Float32Array(112 * 64);
   const key = f => f.split(' ').slice(0, 4).join(' ');
   const seen = fens.map((f, i) => fens.slice(0, i).some(g => key(g) === key(f)));
   for (let i = 0; i < HISTORY; i++) {
     let idx = fens.length - 1 - i;
-    if (idx < 0) { if (fens[0] === START || fens[0].split(' ').slice(0, 4).join(' ') === START.split(' ').slice(0, 4).join(' ')) break; idx = 0; } // the start of a game: no earlier boards; any other start: its copies
+    if (idx < 0) { if (fill === 'none' || fens[0].split(' ').slice(0, 4).join(' ') === START.split(' ').slice(0, 4).join(' ')) break; idx = 0; } // before the game's first board there is nothing; fill 'copy' (lc0's default for a FEN) repeats the first board instead
     const pl = placement(fens[idx]);
     for (let s = 0; s < 64; s++) {
       const ch = pl[s]; if (!ch) continue;
@@ -181,8 +186,8 @@ export function moveIndex(uci, black) {
   return moveMap().get(a + b + pr);
 }
 // legal: UCI strings of the side to move's legal moves. -> [{ uci, p }] sorted by p
-export function moveProbs(net, fens, legal, { temperature = 1, out = null } = {}) {
-  const black = fens[fens.length - 1].split(' ')[1] === 'b', f = forward(net, encode(fens));
+export function moveProbs(net, fens, legal, { temperature = 1, out = null, fill } = {}) {
+  const black = fens[fens.length - 1].split(' ')[1] === 'b', f = forward(net, encode(fens, { fill }));
   if (out) { out.wdl = f.wdl; out.logits = f.logits; }
   const ls = legal.map(u => { const i = moveIndex(u, black); return i === undefined ? -Infinity : f.logits[i] / temperature; });
   const m = Math.max(...ls), e = ls.map(l => Math.exp(l - m)), z = e.reduce((a, b) => a + b, 0);

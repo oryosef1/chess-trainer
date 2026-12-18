@@ -103,3 +103,36 @@ test('a position from a game: the history changes nothing about legality, and a 
   const fen = 'r2q1rk1/ppp2ppp/2np1n2/2b1p3/2B1P1b1/2NP1N1P/PPP2PP1/R1BQ1RK1 b - - 0 8';
   for (const fens of [[fen], [fen, fen]]) { const m = await HU.humanMove({ fens, level: 1300 }); assert.ok(legal(fen).includes(m), m); }
 });
+
+test('a net that fails to load fails this move only: the next move asks again, and nothing is marked bad for the session', async () => {
+  let calls = 0; HU.setLoader(async l => { if (++calls === 1) throw new Error('offline'); return bytes(l); });
+  await assert.rejects(() => HU.humanMove({ fens: [START], level: 1500 }), /offline/);
+  const u = await HU.humanMove({ fens: [START], level: 1500 }); assert.ok(legal(START).includes(u));
+  assert.equal(calls, 2, 'asked again on the next move');
+  HU.setLoader(async l => bytes(l));
+});
+test('at most 2 nets stay in memory (least recently used goes), and humanRelease lets them all go', async () => {
+  HU.setLoader(async l => bytes(l));
+  for (const l of [1100, 1300, 1500]) await HU.humanProbs({ fens: [START], level: l });
+  assert.equal(HU.netsInMemory(), 2);
+  await HU.humanProbs({ fens: [START], level: 1500 }); assert.equal(HU.netsInMemory(), 2);
+  assert.ok(HU.humanActive()); HU.humanRelease(); assert.equal(HU.netsInMemory(), 0); assert.ok(!HU.humanActive());
+  const u = await HU.humanMove({ fens: [START], level: 1900 }); assert.ok(legal(START).includes(u), 'a new game starts it again');
+});
+test('loadMaia reads the file gzipped or already unzipped (a server that sends Content-Encoding: gzip)', async () => {
+  const gz = readFileSync(file(1500)), raw = gunzipSync(gz);
+  const as = buf => async () => ({ ok: true, status: 200, arrayBuffer: async () => buf.buffer.slice(buf.byteOffset, buf.byteOffset + buf.byteLength) });
+  for (const f of [as(gz), as(raw)]) { const n = await M.loadMaia(1500, { fetch: f }); const ps = M.moveProbs(n, [START], legal(START)); assert.ok(['e2e4', 'd2d4'].includes(ps[0].uci)); }
+  await assert.rejects(() => M.loadMaia(1500, { fetch: async () => ({ ok: false, status: 404 }) }), /404/);
+});
+test('a position that does not start a game: its first board stands in for the missing history as in lc0 (fen_only); a game from move 1 has none before it', () => {
+  const fen = 'r2q1rk1/ppp2ppp/2np1n2/2b1p3/2B1P1b1/2NP1N1P/PPP2PP1/R1BQ1RK1 b - - 0 8';
+  const one = M.encode([fen]), copy = M.encode([fen], { fill: 'copy' }), none = M.encode([fen], { fill: 'none' });
+  assert.equal(M.FILL, 'copy'); assert.deepEqual(one, copy);
+  assert.ok(copy.slice(13 * 64, 14 * 64).some(v => v), 'board 2 is a copy'); assert.ok(!none.slice(13 * 64, 26 * 64).some(v => v), 'none leaves them empty');
+  assert.deepEqual(copy.slice(0, 13 * 64), none.slice(0, 13 * 64), 'the current board is the same either way');
+  // a game played from move 1 (the real history) is not the same as the lone FEN: the previous boards are the real ones
+  const g = play('e4', 'e5', 'Nf3', 'Nc6', 'Bb5'), real = M.encode(g.fens), lone = M.encode([g.fens[g.fens.length - 1]]);
+  assert.notDeepEqual(real.slice(13 * 64, 26 * 64), lone.slice(13 * 64, 26 * 64));
+  assert.ok(!real.slice(6 * 13 * 64, 7 * 13 * 64).some(v => v), 'nothing before the game began, whatever the fill');
+});
