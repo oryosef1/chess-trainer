@@ -20,6 +20,11 @@ export const HE_REVIEW = {
   "Accuracy: how close your moves came to the engine's best, worked out the way Lichess does it. Only moves: moves where one move was clearly better than the rest (by ⟦0⟧ points or more), and how many of them you found. Great: such a move, by ⟦1⟧ points or more, that is not a check or a capture that wins material.":
     'דיוק: כמה קרובים היו המסעים שלך למסע הטוב ביותר של המנוע, מחושב כמו ב־Lichess. מסעים יחידים: מסעים שבהם מסע אחד היה טוב בבירור מכל השאר (ב־⟦0⟧ נקודות או יותר), וכמה מהם מצאת. נהדר: מסע כזה, ב־⟦1⟧ נקודות או יותר, שאינו שח ואינו הכאה שמרוויחה חומר.',
   'Only moves found: ⟦0⟧ of ⟦1⟧': 'מסעים יחידים שמצאת: ⟦0⟧ מתוך ⟦1⟧', 'What these numbers mean': 'מה המספרים האלה אומרים',
+  // the report card of the summary (Or 2026-12-18), the end of a game and the tips of the clocks
+  'Your moves': 'המסעים שלך', 'No labelled moves.': 'אין מסעים מסומנים.', 'Both players': 'שני השחקנים', 'Winning chances': 'סיכויי ניצחון',
+  'Time': 'זמן', 'Average per move': 'ממוצע למסע', 'Longest think': 'החשיבה הארוכה ביותר', 'Time left at the end': 'זמן שנשאר בסוף',
+  'Time left': 'זמן שנותר', 'Time spent on this move': 'הזמן שהושקע במסע הזה', 'A long think': 'חשיבה ארוכה', 'Made with under a minute left': 'שוחק עם פחות מדקה על השעון',
+  'checkmate': 'מט', 'he resigned': 'הוא נכנע', 'you resigned': 'נכנעת', 'on time': 'על הזמן', 'abandoned': 'נטש', 'stalemate': 'פט', 'repetition': 'חזרה על מסעים', 'agreed': 'בהסכמה', 'not enough material': 'אין מספיק חומר',
   'Open on chess.com': 'פתח ב־chess.com',
   'Tap or drag the graph to jump to a move.': 'לחץ או גרור על הגרף כדי לקפוץ למסע.',
   'Start review': 'התחל סקירה', 'Your mistakes': 'הטעויות שלך', 'Back to the summary': 'חזרה לסיכום',

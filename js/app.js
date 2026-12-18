@@ -6,6 +6,7 @@ import * as TB from './tb.js';
 import { labelCounts, labelGame, labelMove, accuracy, keyMovesFound, quickPlies, QUICK_DEPTH, makeBook, LABV, OWN_BAD, TABLE, LABEL_SYM, LABEL_COLOR, keyMoments, reviewState, graphPoints, evShow, priceOfD5, openingName, LABELS, keyOrder, fixMoments, lostMiss, mistakePlies } from './review.js';
 import { monthUrls, pickNew, keyIndex, addKey, findSame, seedFresh, analyseQuick, due as syncDue, relabelInChunks, splitSaved, exportable, savePendingGame } from './sync.js';
 import { T as RT, LABEL_EN } from './reviewtext.js';
+import { hasClocks, clockAt, spentAt, timeStats, clockText, spentText, spentTone, TROUBLE } from './rvtime.js'; // the review's clocks (js/rvtime.js)
 import { weekOf, weekAt, argOfKey, keyOfArg, weekGames, roastWeek, labelsOf, labelsOfAsync, labelsReady, compactLabels, primeLabels, MIN_GAMES, MOTIF, pickMotif } from './roast.js';
 import { stat as RSTAT } from './roasttext.js';
 import { classifyGame, classifyGameAsync, setFensFrom, recheckPlies, fensOf, goodMoves, uciToSan, pvToSan, winFor, resultScore, KINDS, nullMoveFen, PIECE_NAME, pvLoss, pvGain, evalText, attacksFrom, CLSV, wantGame, threefold, captureNet, takenOf, RECHECK_RULE, creditOf, spotKey, replayLine } from './core.js';
@@ -133,9 +134,12 @@ const ICONS = {
   sun: '<circle cx="12" cy="12" r="4"/><path d="M12 2.5v2M12 19.5v2M2.5 12h2M19.5 12h2M5.3 5.3l1.4 1.4M17.3 17.3l1.4 1.4M18.7 5.3l-1.4 1.4M6.7 17.3l-1.4 1.4"/>',
   clock: '<circle cx="12" cy="12" r="8.5"/><path d="M12 7v5l3.5 2"/>',
   check: '<path d="M5 12.5l4.5 4.5L19 7.5"/>',
+  play: '<path d="M8 5.5v13l10.5-6.5z"/>',
 };
 // the area colours are tokens of the look (--a-<key>, --a-<key>-ink, --a-<key>-edge)
 const GC = Object.fromEntries(['tactics', 'calc', 'mine', 'endgames', 'lessons', 'play', 'openings'].map(k => [k, `var(--a-${k})`]));
+// a bare line icon in the text's own colour, for the review's pills and buttons (no tile behind it, whatever the look does to .ic)
+const rvi = name => `<svg class="rvi" viewBox="0 0 24 24" aria-hidden="true">${ICONS[name] || ''}</svg>`;
 const ic = (name, color = 'var(--soft)', cls = '') => `<span class="ic ${cls}" style="--c:${color}" aria-hidden="true"><svg viewBox="0 0 24 24">${ICONS[name] || ''}</svg></span>`;
 
 /* ---------------- state ---------------- */
@@ -1616,6 +1620,10 @@ function vGame(rid, plyArg, { preview = false } = {}) {
   const clampI = i => Math.max(0, Math.min(N, i));
   const lbIcon = (l, cls = '', ply = '-') => `<i class="lb ${cls}" data-k="${ply}:${l}" data-label="${l}" style="--c:var(--lb-${l})" aria-hidden="true">${LABEL_SYM[l]}</i>`;
   const moveLabel = p => `${Math.floor(p / 2) + 1}${p % 2 ? '...' : '.'} ${g.san[p]}`;
+  // the clocks and times of the review: names, ratings and numbers are isolates that no translation touches (data-notr, bdi)
+  const clocks = hasClocks(g), tm = txt => `<bdi data-notr>${esc(txt)}</bdi>`, spentS = s => spentText(s, getLang() === 'he');
+  const whoIs = col => col === me ? { name: USER, elo: g.myElo, you: true } : { name: g.opp, elo: g.oppElo, you: false };
+  const discH = col => `<i class="rvdisc ${col}" aria-hidden="true"></i>`;
   // the date is a node of its own ("Dec 15"): the dictionary writes it the Hebrew way; the time control stays as it is
   const head = () => topbar(`vs ${g.opp} (${g.oppElo})`, { subHtml: `<span>${c.score === 1 ? 'Won' : c.score === 0 ? 'Lost' : 'Draw'} with ${g.color === 'w' ? 'White' : 'Black'}${endWord(g, c.score) ? ` (${endWord(g, c.score)})` : ''}</span> · <span class="rvdate">${esc(shortDate(g.end * 1000))}</span> · <span data-notr>${esc(fmtTc(g.tc))}</span>`, close: 'games' });
   const relabel = () => { LB = labelGame(g, { book: bookNow() }); WP = graphPoints(g); };
@@ -1672,22 +1680,40 @@ function vGame(rid, plyArg, { preview = false } = {}) {
     const turn = c.score < 1 && ev.length ? ev.slice().sort((a, b) => b.drop - a.drop)[0] : null;
     const first = km.find(e => OWN_BAD.includes(e.label)) || km[0];
     const cell = (l, side) => { const n = side === 'me' ? ct[l] : ct.opp[l]; return l === 'great' && side === 'opp' ? '<span class="zero">–</span>' : n ? `<button type="button" class="cnt" data-lb="${l}" data-side="${side}">${n}</button>` : '<span class="zero">0</span>'; };
+    // accuracy as a ring (a look's own colours: green from 85, the accent from 70, amber from 50, red under), the player's name under it
+    const ringTone = x => x == null ? 'none' : x >= 85 ? 'ok' : x >= 70 ? 'acc' : x >= 50 ? 'warn' : 'bad';
+    const ring = (x, p, key) => `<figure class="rvrg" data-tone="${ringTone(x)}"><div class="rvring" style="--p:${x == null ? 0 : x.toFixed(1)}"><svg viewBox="0 0 100 100" aria-hidden="true"><circle class="rt" cx="50" cy="50" r="44"/><circle class="rf" cx="50" cy="50" r="44" pathLength="100"/></svg><b data-count="${key}">${accN(x)}</b></div>
+      <figcaption><span class="rvpn">${p.name ? tm(p.name) : `<span>${esc(RT.you)}</span>`}</span>${p.elo ? `<small>${tm(String(p.elo))}</small>` : ''}</figcaption></figure>`;
+    // time (games with clocks): the average move, the longest think (it opens that move) and the clock at the end, for both sides
+    const timeCard = () => {
+      if (!clocks) return '';
+      const ts = { me: timeStats(g, me), opp: timeStats(g, me === 'w' ? 'b' : 'w') }; if (!ts.me.n && !ts.opp.n) return '';
+      const nm = p => p.name ? tm(p.name) : `<span>${esc(RT.you)}</span>`, long = t => t.longest ? `<button type="button" class="rvjump" data-p="${t.longest.ply}">${tm(spentText(t.longest.s, getLang() === 'he'))}<small>${tm(moveLabel(t.longest.ply))}</small></button>` : '–';
+      const row = (k, f) => `<div class="rvtr"><span class="rvtk">${esc(RT[k])}</span><span class="rvtv">${f(ts.me)}</span><span class="rvtv">${f(ts.opp)}</span></div>`;
+      return `<section class="rvcard" id="rv-time"><h3 class="rvh">${esc(RT.timeH)}</h3><div class="rvtt"><div class="rvtr rvth"><span></span><span class="rvtv rvpn">${nm(whoIs(me))}</span><span class="rvtv rvpn">${nm(whoIs(me === 'w' ? 'b' : 'w'))}</span></div>
+        ${row('avgMove', t => tm(t.avg == null ? '–' : spentText(t.avg, getLang() === 'he')))}${row('longest', long)}${row('leftEnd', t => tm(t.left == null ? '–' : clockText(t.left)))}</div></section>`;
+    };
     view.innerHTML = `${head()}
       <section id="rv-summary" class="rvsum">${fpHead()}
-        <p class="rvopen">${open ? `<span data-notr>${esc(open)}</span>` : ''}${g.url ? ` <a href="${esc(g.url)}" target="_blank" rel="noopener">${esc(RT.chesscom)}</a>` : ''}</p>
+        <div class="rvres" id="rv-result" data-r="${c.score === 1 ? 'win' : c.score === 0 ? 'loss' : 'draw'}"><div class="rvr1"><b class="rvrp">${esc(c.score === 1 ? 'Won' : c.score === 0 ? 'Lost' : 'Drew')}</b>${endWord(g, c.score) ? `<span class="rvre">${esc(endWord(g, c.score))}</span>` : ''}</div>
+          <p class="rvopen">${open ? `<span data-notr>${esc(open)}</span>` : ''}${g.url ? ` <a href="${esc(g.url)}" target="_blank" rel="noopener">${esc(RT.chesscom)}</a>` : ''}</p></div>
         ${priceHtml()}
-        <details class="rvfold" id="rv-fold"><summary><span>${esc(RT.accuracy)}</span> <b>${accN(ac.me)}</b>${om.of ? ` · <span id="rv-onlyf">${esc(RT.onlyMoves(om.found, om.of))}</span>` : ''} · <span>${esc(RT.foldBl(nBl(g)))}</span>${ct.mistake ? ` · <span>${esc(RT.foldMi(ct.mistake))}</span>` : ''} <span class="rvfm"><span>${esc(RT.more)}</span> <span class="rvfa" aria-hidden="true">▾</span></span></summary>
-        <div class="rvacc"><div><b data-count="acc-me-${g.id}">${accN(ac.me)}</b><small>${esc(RT.you)}</small></div><div><b data-count="acc-opp-${g.id}">${accN(ac.opp)}</b><small>${esc(RT.him)}</small></div></div>
-        <p class="rvaccq"><button type="button" class="rvq" id="rv-q" aria-expanded="false" aria-controls="rv-qn" aria-label="${esc(trNow(RT.accQ))}">?</button></p>
-        <p class="note rvaccn" id="rv-qn" hidden><span>${esc(RT.accuracyHelp)}</span></p>
-        <table id="rv-table" class="rvtab"><thead><tr><th></th><th>${esc(RT.you)}</th><th>${esc(RT.him)}</th></tr></thead><tbody>${TABLE.map(l => `<tr><td><span class="rvl">${lbIcon(l)} <span>${esc(LABEL_EN[l])}</span></span></td><td>${cell(l, 'me')}</td><td>${cell(l, 'opp')}</td></tr>`).join('')}</tbody></table>
-        <p class="soft" id="rv-bl">${blLine(ct)}</p></details>
-        <div id="rv-graph" class="rvgraph" role="img" aria-label="White's winning chances"></div><p class="note">${esc(RT.graphHint)}</p>
+        <section class="rvcard" id="rv-acc"><h3 class="rvh">${esc(RT.accuracy)}</h3>
+          <div class="rvacc">${ring(ac.me, whoIs(me), `acc-me-${g.id}`)}${ring(ac.opp, whoIs(me === 'w' ? 'b' : 'w'), `acc-opp-${g.id}`)}</div>
+          <p class="rvaccq">${om.of ? `<span id="rv-onlyf">${esc(RT.onlyMoves(om.found, om.of))}</span>` : ''}<button type="button" class="rvq" id="rv-q" aria-expanded="false" aria-controls="rv-qn" aria-label="${esc(trNow(RT.accQ))}">?</button></p>
+          <p class="note rvaccn" id="rv-qn" hidden><span>${esc(RT.accuracyHelp)}</span></p></section>
+        <section class="rvcard"><h3 class="rvh">${esc(RT.yourMovesH)}</h3>
+          <div id="rv-chips" class="rvchips">${TABLE.filter(l => ct[l]).map(l => `<button type="button" class="rvchip" data-lb="${l}" data-side="me" style="--c:var(--lb-${l})">${lbIcon(l)}<span>${esc(LABEL_EN[l])}</span><b>${ct[l]}</b></button>`).join('') || `<span class="note">${esc(RT.noLabels)}</span>`}</div>
+          <p class="soft rvbl" id="rv-bl">${blLine(ct)}</p>
+          <details class="rvfold" id="rv-fold"><summary><span>${esc(RT.bothSides)}</span> <span class="rvfm"><span>${esc(RT.more)}</span> <span class="rvfa" aria-hidden="true">▾</span></span></summary>
+          <table id="rv-table" class="rvtab"><thead><tr><th></th><th>${esc(RT.you)}</th><th>${esc(RT.him)}</th></tr></thead><tbody>${TABLE.map(l => `<tr><td><span class="rvl">${lbIcon(l)} <span>${esc(LABEL_EN[l])}</span></span></td><td>${cell(l, 'me')}</td><td>${cell(l, 'opp')}</td></tr>`).join('')}</tbody></table></details></section>
+        <section class="rvcard"><h3 class="rvh">${esc(RT.winChances)}</h3><div id="rv-graph" class="rvgraph" role="img" aria-label="White's winning chances"></div><p class="note">${esc(RT.graphHint)}</p></section>
+        ${timeCard()}
         ${op}
         ${turn ? `<button type="button" class="item" id="turnpt" style="margin:12px 0 0">${ic('crown', 'var(--acc)')}<span><b>Replay the turning point</b><br><small>Move ${turn.moveNo}: you were ${standWord(turn.wb)}. Play it again against the engine.</small></span></button>` : ''}
-        <h3 style="margin:14px 0 8px">Key moments</h3>
+        <h3 class="rvh rvkh">Key moments</h3>
         ${kmHtml}${nLost ? `<p class="note" id="rv-klost">${esc(RT.kmLost(nLost))}</p>` : ''}
-        <div class="row rvmore"><button type="button" class="alt" id="playhere">Play on</button><button type="button" class="alt" id="analyze">Analyze here</button></div>
+        <div class="row rvmore"><button type="button" class="alt" id="playhere">${rvi('play')}<span>Play on</span></button><button type="button" class="alt" id="analyze">${rvi('search')}<span>Analyze here</span></button></div>
         <p class="note deepnote" id="deepnote" hidden></p>
       </section>
       <div class="actions">${fixOn ? `<button type="button" id="rv-fix">${esc(RT.fixMine(nFix))}</button><button type="button" class="alt" id="rv-start">${esc(RT.startReview)}</button>`
@@ -1698,7 +1724,8 @@ function vGame(rid, plyArg, { preview = false } = {}) {
     if ($('#rv-fix')) $('#rv-fix').onclick = startFix;
     if ($('#rv-mine')) $('#rv-mine').onclick = () => renderStep(first.ply + 1);
     for (const b of view.querySelectorAll('#rv-key [data-p]')) b.onclick = () => renderStep(+b.dataset.p + 1);
-    for (const b of view.querySelectorAll('#rv-table .cnt')) b.onclick = () => { const l = b.dataset.lb, mine = b.dataset.side === 'me'; filt = { label: l, plies: LB.filter(e => e.label === l && (e.color === me) === mine).map(e => e.ply) }; filt.at = 0; renderStep(filt.plies[0] + 1); };
+    for (const b of view.querySelectorAll('.rvjump')) b.onclick = () => renderStep(+b.dataset.p + 1);
+    for (const b of view.querySelectorAll('#rv-chips .rvchip, #rv-table .cnt')) b.onclick = () => { const l = b.dataset.lb, mine = b.dataset.side === 'me'; filt = { label: l, plies: LB.filter(e => e.label === l && (e.color === me) === mine).map(e => e.ply) }; filt.at = 0; renderStep(filt.plies[0] + 1); };
     if ($('#turnpt')) $('#turnpt').onclick = () => renderStep(turn.ply).then(playOn);
     $('#playhere').onclick = () => renderStep(N).then(playOn);
     $('#analyze').onclick = () => openAnalysis(fens[N], me, 'game-' + rid);
@@ -1711,7 +1738,22 @@ function vGame(rid, plyArg, { preview = false } = {}) {
   function setEval() {
     const e = evOf(), w = e ? e.w : 50, wrap = $('.rvwrap'); if (!wrap) return;
     wrap.style.setProperty('--w', w.toFixed(1) + '%');
-    for (const n of view.querySelectorAll('.evn')) n.textContent = e ? e.text : '';
+    // the number is a pill at the move: its colour is the side that stands better (the eval bar's own light and dark), mate as M3
+    for (const n of view.querySelectorAll('.evn')) {
+      n.textContent = e ? e.text : ''; n.hidden = !e;
+      n.dataset.adv = !e ? '' : /^(-|0-1)/.test(e.text) ? 'b' : /^\+?0\.0$/.test(e.text) ? 'eq' : 'w'; n.dataset.mate = e && /M\d/.test(e.text) ? '1' : '';
+    }
+  }
+  // the two clock chips by the board: the player at the bottom is the one the board is turned to; the side to move is lit, a clock under a minute is red
+  function paintClocks() {
+    const slots = [...view.querySelectorAll('.rvclk[data-slot]')]; if (!slots.length) return;
+    const orient = board ? board.orient : me, shown = retry ? retry.p : cur, mover = shown < N ? (shown % 2 === 0 ? 'w' : 'b') : null;
+    const fill = (el, col) => {
+      const pl = whoIs(col), t = clocks ? clockAt(g, col, shown) : null, low = t != null && t < TROUBLE;
+      el.className = `rvclk${col === mover ? ' on' : ''}${low ? ' low' : ''}${pl.you ? ' me' : ''}${t == null ? ' noclk' : ''}`; el.dataset.c = col;
+      el.innerHTML = `${discH(col)}<span class="rvnm">${pl.name ? tm(pl.name) : `<span>${esc(RT.you)}</span>`}</span>${pl.elo ? `<span class="rvelo">${tm(String(pl.elo))}</span>` : ''}${t != null ? `<span class="rvtm" title="${esc(trNow(RT.tipLeft))}">${tm(clockText(t))}</span>` : ''}`;
+    };
+    for (const el of slots) fill(el, (el.dataset.slot === 'top') === (orient === 'w') ? 'b' : 'w');
   }
   function paintLayer() {
     const layer = $('#b .rvlayer'); if (!layer) return;
@@ -1787,9 +1829,9 @@ function vGame(rid, plyArg, { preview = false } = {}) {
     const el = $('#rv-coach'); if (!el) return;
     if (retry) return renderRetry(el);
     if (cur === 0) { el.className = 'helpbox rvcoach'; el.innerHTML = `<p>${esc(RT.stepIntro)}</p>`; coachFig(el, 'neutral'); return; }
-    const p = cur - 1, L = LB[p], d = coachData(p), e = evOf();
+    const p = cur - 1, L = LB[p], d = coachData(p);
     el.className = `helpbox rvcoach ${d.warn ? 'warn' : ''}`;
-    el.innerHTML = `<div class="rvhead">${L.label ? lbIcon(L.label, '', p) : ''}<b>${esc(d.head)}</b><span class="evn rvevn">${esc(e ? e.text : '')}</span></div>${d.lines.map(rvLine).join('')}${d.more.length ? (moreOpen ? d.more.map(rvLine).join('') : `<p><button type="button" class="alt" id="rv-more">${esc(RT.more)}</button></p>`) : ''}${d.swap ? `<p><button type="button" class="alt" id="swapprac">${esc(ST.practise)}</button></p>` : ''}${d.pun ? `<p><button type="button" class="alt" id="punprac">${esc(CT.practise)}</button></p>` : ''}${d.bc && d.bc.length ? `<p class="bcfinds">${d.bc.map(t => `<span>${esc(t)}</span>`).join(' ')}</p>` : ''}${d.prep ? `<p class="thrprep">${esc(d.prep)}</p>` : ''}${d.thr ? `<p class="thrfinds">${esc(TT.revFinds)}</p><p><button type="button" class="alt" id="thrprac">${esc(TT.practise)}</button></p>` : ''}`;
+    el.innerHTML = `<div class="rvhead">${L.label ? lbIcon(L.label, '', p) : ''}<b>${esc(d.head)}</b></div>${d.lines.map(rvLine).join('')}${d.more.length ? (moreOpen ? d.more.map(rvLine).join('') : `<p><button type="button" class="alt" id="rv-more">${esc(RT.more)}</button></p>`) : ''}${d.swap ? `<p><button type="button" class="alt" id="swapprac">${esc(ST.practise)}</button></p>` : ''}${d.pun ? `<p><button type="button" class="alt" id="punprac">${esc(CT.practise)}</button></p>` : ''}${d.bc && d.bc.length ? `<p class="bcfinds">${d.bc.map(t => `<span>${esc(t)}</span>`).join(' ')}</p>` : ''}${d.prep ? `<p class="thrprep">${esc(d.prep)}</p>` : ''}${d.thr ? `<p class="thrfinds">${esc(TT.revFinds)}</p><p><button type="button" class="alt" id="thrprac">${esc(TT.practise)}</button></p>` : ''}`;
     coachFig(el, PICS.faceOf(L.label, L.color === me)); // the face follows the moment, from his side (his opponent's blunder is his chance)
     if ($('#rv-more')) $('#rv-more').onclick = () => { moreOpen = true; renderCoach(); };
     if ($('#thrprac')) $('#thrprac').onclick = () => go('thrdrill-fz');
@@ -1835,7 +1877,7 @@ function vGame(rid, plyArg, { preview = false } = {}) {
   }
   const renderOpen = () => openingPanel($('#rv-open'), { moves: g.san.slice(0, cur), startFen: g.startFen, color: me, leftColor: me, exclude: g.id, fen: fens[cur] });
   function decorate() {
-    setEval(); updateInfo(); renderMoves(); renderOpen(); renderCoach(); renderBar(); paintLayer(); paintGraph(); markSeen();
+    setEval(); updateInfo(); paintClocks(); renderMoves(); renderOpen(); renderCoach(); renderBar(); paintLayer(); paintGraph(); markSeen();
     if (board && cur > 0 && !lineOn && !retry) {
       const L = LB[cur - 1], p = cur - 1;
       if (!L || !L.label) board.lastMove(g.uci[p]);
@@ -1862,11 +1904,13 @@ function vGame(rid, plyArg, { preview = false } = {}) {
     if (rvRO) { rvRO.disconnect(); rvRO = null; }
     if (board) { board.destroy(); board = null; }
     view.innerHTML = `${head()}
-      <div class="boardwrap rvwrap ${me === 'b' ? 'rvflip' : ''}"><div class="evh" aria-hidden="true"><div class="evbar"></div><b class="evn"></b></div>
+      <div class="boardwrap rvwrap ${me === 'b' ? 'rvflip' : ''}"><div class="evh" aria-hidden="true"><div class="evbar"></div></div>
+        <div class="rvclk" id="rv-clk-top" data-slot="top"></div>
         <div class="rvbd"><div class="evv evbar" role="img" aria-label="White's winning chances"></div><div class="board" id="b"></div></div>
+        <div class="rvclk" id="rv-clk-bot" data-slot="bot"></div>
         <div class="nav"><button type="button" id="first" aria-label="Start">|◀</button><button type="button" id="prev" aria-label="Back">◀</button><button type="button" id="nextm" aria-label="Forward">▶</button><button type="button" id="last" aria-label="End">▶|</button></div></div>
-      <section class="panel" id="rv-panel">${fpHead(false)}<p id="moveinfo" class="note" style="margin:4px 0 2px"></p><div id="rv-coach" class="helpbox rvcoach"></div>
-        <div class="row rvmore"><button type="button" class="chip" id="rv-filter" hidden></button><button type="button" class="alt" id="rv-sum">${esc(RT.backSummary)}</button><button type="button" class="alt" id="playhere">Play on</button><button type="button" class="alt" id="analyze">Analyze here</button></div>
+      <section class="panel" id="rv-panel">${fpHead(false)}<div class="rvclkrow"><div class="rvclk" data-slot="top"></div><div class="rvclk" data-slot="bot"></div></div><div id="moveinfo" class="rvmv"></div><div id="rv-coach" class="helpbox rvcoach"></div>
+        <div class="row rvmore"><button type="button" class="chip" id="rv-filter" hidden></button><button type="button" class="alt" id="rv-sum">${rvi('reply')}<span>${esc(RT.backSummary)}</span></button><button type="button" class="alt" id="playhere">${rvi('play')}<span>Play on</span></button><button type="button" class="alt" id="analyze">${rvi('search')}<span>Analyze here</span></button></div>
         <div id="rv-open"></div>
         <div id="rv-graph" class="rvgraph small" role="img" aria-label="White's winning chances"></div>
         <div class="moves" id="mv"></div><p class="note deepnote" id="deepnote" hidden></p></section>
@@ -1879,7 +1923,7 @@ function vGame(rid, plyArg, { preview = false } = {}) {
     rvRO = new ResizeObserver(() => setTimeout(paintLayer, 0)); rvRO.observe(bd); ONFLIP.add(paintLayer);
     // the eval bars turn with the board: White's part at White's side (rvflip: Black at the bottom), as on chess.com
     const evSide = () => { const w = $('.rvwrap'); if (w && board) w.classList.toggle('rvflip', board.orient === 'b'); };
-    evSide(); ONFLIP.add(evSide);
+    evSide(); ONFLIP.add(evSide); ONFLIP.add(paintClocks);
     setDeep(deepMsg); paintGraph(); hookGraph();
     // while a line shows they step through the line (lineDraw: its boardDemo), else through the game
     $('#first').onclick = () => lineOn && lineDraw ? lineDraw(0) : showPos(0); $('#prev').onclick = () => lineOn && lineDraw ? lineDraw(lineDraw.at() - 1) : showPos(cur - 1);
@@ -1910,11 +1954,19 @@ function vGame(rid, plyArg, { preview = false } = {}) {
     if (fix) fixAsk(); else decorate();
     window.scrollTo(0, 0);
   }
+  // the heading of the move: its number and san in a chip (the colour of the side that played it), its label, the eval pill and the time it took
   function updateInfo() {
     const info = $('#moveinfo'); if (!info) return;
-    const ply = cur, myMove = ply > 0 && ((ply - 1) % 2 === 0) === (me === 'w');
-    const clk = ply > 0 ? g.clk[ply - 1] : null, prev = ply > 2 ? g.clk[ply - 3] : null, inc = +(String(g.tc).split('+')[1] || 0);
-    info.textContent = ply === 0 ? 'Start position' : `${Math.ceil(ply / 2)}${ply % 2 ? '.' : '...'} ${g.san[ply - 1]}${clk != null ? ` · ${prev != null ? Math.round(prev - clk + inc) + ' s spent · ' : ''}${mmss(clk)} left` : ''}${myMove ? '' : ' (him)'}`;
+    const ply = cur;
+    if (ply === 0) { info.innerHTML = `<span class="mvno"><span>Start position</span></span><span class="evn rvevn" data-notr></span>`; setEval(); return; }
+    const p = ply - 1, mover = p % 2 === 0 ? 'w' : 'b', L = LB[p], pl = whoIs(mover);
+    const spent = clocks ? spentAt(g, p) : null, left = clocks && typeof g.clk[p] === 'number' ? g.clk[p] : null, tone = spent == null ? '' : spentTone(spent, left);
+    const tip = tone === 'trouble' ? RT.tipTrouble : tone === 'long' ? RT.tipLong : RT.tipSpent;
+    info.innerHTML = `<span class="mvno${pl.you ? ' me' : ''}">${discH(mover)}${tm(moveLabel(p))}</span>`
+      + (L && L.label ? `<span class="mvlab" data-label="${L.label}" style="--c:var(--lb-${L.label})">${esc(LABEL_EN[L.label])}</span>` : '')
+      + `<span class="evn rvevn" data-notr></span>`
+      + (spent != null ? `<span class="rvspent" data-tone="${tone}" title="${esc(trNow(tip))}">${rvi('clock')}${tm(spentS(spent))}</span>` : '');
+    setEval();
   }
 
   /* ----- show the line ----- */
@@ -2028,7 +2080,7 @@ function vGame(rid, plyArg, { preview = false } = {}) {
   function fixAsk() {
     const p = fix.list[fix.k], my = ++tok; cur = p + 1; lineOn = false; moreOpen = false; retry = { p, state: 'ask', fix: true };
     clearTimeout(seenT); seenT = null;
-    setEval(); updateInfo(); renderMoves(); renderOpen(); renderCoach(); renderBar(); paintLayer(); paintGraph();
+    setEval(); updateInfo(); paintClocks(); renderMoves(); renderOpen(); renderCoach(); renderBar(); paintLayer(); paintGraph();
     board.set(fens[p], false).then(() => { if (my !== tok || sid !== SID || !retry || retry.p !== p) return; if (p > 0) board.lastMove(g.uci[p - 1]); board.enable(me); });
   }
   // his try is checked: the engine's move as an arrow (his wrong try in red), and the moment counts as seen
