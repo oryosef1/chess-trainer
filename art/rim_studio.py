@@ -34,6 +34,8 @@ for s in sets:
         mine = {k: v for k, v in tiles.items() if k[0] == c}
         e = tohex(edge_of(mine.values()))
         rings = [] if MARK in txt else rim_for(e, s["light"], s["dark"])
+        if s["id"] == "ice" and c == "w" and not MARK in txt:        # the pale pieces vanish on Ice's pale squares: a deep-blue ring as heavy as Black's rim
+            rings = rings or ["#1b4565"]
         if MARK in txt:
             rec[c] = s["edge"]["studio"][c]
             continue

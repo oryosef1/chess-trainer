@@ -105,8 +105,9 @@ export async function shapes({ url, browser }) {
   }
 
   // ---- the shots: each set's classic shape on the analysis board (start) with a middlegame under it, phone
-  for (const id of SHOT_SETS) {
-    const { page, close } = await launch({ phone: true, lang: 'en', baseURL: url, browser, look: 'club', prefs: { set: id, shape: 'classic' } });
+  for (const [shape, id] of [...SHOT_SETS.map(i => ['classic', i]), ...['ice', 'club', 'blueprint', 'steam', 'ocean'].map(i => ['studio', i])]) {
+    const sfx = shape === 'classic' ? '-classic' : '';
+    const { page, close } = await launch({ phone: true, lang: 'en', baseURL: url, browser, look: 'club', prefs: { set: id, shape } });
     const errs = errors(page);
     try {
       await openApp(page, 'analysis', { wait: 1500 }); await waitDrawn(page, '#b'); await sleep(500);
@@ -117,8 +118,8 @@ export async function shapes({ url, browser }) {
       }, MID);
       await waitDrawn(page, '#sh-mid'); await sleep(700);
       const h = [...await hrefsOf(page, '#b'), ...await hrefsOf(page, '#sh-mid')];
-      check('phone', `${id}: both boards draw the classic sprite of the set`, h.length === 2 && h.every(x => x === `#ct-${id}-classic`), JSON.stringify(h));
-      await shot(page, `shape-classic-${id}-phone`);
+      check('phone', `${id}: both boards draw the sprite of the set in its shape`, h.length === 2 && h.every(x => x === `#ct-${id}${sfx}`), JSON.stringify(h));
+      await shot(page, `shape-${shape}-${id}-phone`);
       check('phone', `${id}: no page errors`, errs.list.length === 0, [...errs.list].join(' | '));
     } catch (e) { check('phone', `${id}: shot finished`, false, e.message.split('\n')[0]); }
     await close();

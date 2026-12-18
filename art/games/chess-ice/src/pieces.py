@@ -26,11 +26,14 @@ ICE = Style(
     sx=1.22,
 )
 ICE_W_OPACITY = 0.9
+# the classic silhouettes: White drawn in deep blue (outline, rim and detail lines), the weight of Black's, so it holds on the pale squares too
+ICE_C = replace(ICE, rim={"w": "deep_3", "b": "deep_4"}, outline={"w": "deep_2", "b": "deep_4"}, outline_w=7.0, detail_w=7.0)
 
 
 def render(ctx, piece, col, family="studio"):
-    ICE.opacity = ICE_W_OPACITY if col == "w" else 1.0
-    return ICE.render(ctx, piece, col, family)
+    st = ICE_C if family == "classic" else ICE
+    st.opacity = ICE_W_OPACITY if col == "w" else 1.0
+    return st.render(ctx, piece, col, family)
 
 
 for col in "wb":
