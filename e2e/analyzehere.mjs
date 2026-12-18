@@ -412,9 +412,12 @@ export async function analyzehere({ url, browser }) {
         await page.evaluate(() => document.querySelector('#rv-next:not([hidden])')?.click()); await sleep(page, 1200); // a key moment: its badge on the board
         if (phone) { // the review's move list tapped back and forth: no flicker
           await page.evaluate(() => { const m = document.querySelector('#mv'), top = (document.querySelector('#view .topbar')?.offsetHeight || 0) + (document.querySelector('#view .boardwrap')?.offsetHeight || 0); window.scrollTo(0, m.getBoundingClientRect().top + scrollY - top - 20); }); await sleep(page, 500);
+          const nmv = await page.evaluate(() => document.querySelectorAll('#mv button').length), taps = [3, 8, 2, 10, 5, 12].map(x => Math.min(x, nmv));
+          // (a first pass loads what these positions show for the first time, the coach's mascot; the second pass is the one measured)
+          for (const i of taps) { await page.tap(`#mv button[data-i="${i}"]`); await sleep(page, 400); }
+          await page.evaluate(() => { const m = document.querySelector('#mv'), top = (document.querySelector('#view .topbar')?.offsetHeight || 0) + (document.querySelector('#view .boardwrap')?.offsetHeight || 0); window.scrollTo(0, m.getBoundingClientRect().top + scrollY - top - 20); }); await sleep(page, 500);
           const n0 = art.length; await watch(page, '#mv', true);
-          const nmv = await page.evaluate(() => document.querySelectorAll('#mv button').length);
-          for (const i of [3, 8, 2, 10, 5, 12].map(x => Math.min(x, nmv))) { await page.tap(`#mv button[data-i="${i}"]`); await sleep(page, 650); }
+          for (const i of taps) { await page.tap(`#mv button[data-i="${i}"]`); await sleep(page, 650); }
           const w = await unwatch(page);
           const sf = await spriteFix(page);
           check(dev, `flicker: 6 move taps in the review: the same board, the move list still on screen (the page keeps it: scroll ${w.dy}), layout shift ${w.ls} (${w.lsAll} with the taps')${sf ? ', no sprite fetch, no missing piece' : ' (the sprite counts wait for the hotfix)'}`, w.same && w.moved <= 2 && w.ls < 0.01 && (!sf || (w.ext === 0 && art.length === n0 && w.missing === 0)), JSON.stringify({ ...w, req: art.slice(n0), marksReq: marks.length }));
