@@ -218,3 +218,6 @@ E2E (`e2e/review.mjs`, Or's backup; chess.com mocked by request interception):
 
 Reviewed games per week against imported games (today he says he does not use it). Kill line: under half of his games reviewed after two
 weeks means the review still costs too much; then ask him what stops him.
+
+## Lines he tries (2026-12-20, js/rvlines.js, e2e/rvlines.mjs)
+On the step-through the board takes a move for either side at any ply. The game's own next move just steps on; any other move opens a line under the game move it replaces in the move list (indented, in brackets, "6.a4 Nf6 7.Nd4", a × to delete it); one level: a different move inside a line makes a second line that shares the moves before it. Each move gets a quick search (the analysis board's budget, the screen's own engine owner, so the background deep check only pauses and resumes) and a label from `labelMove`, shown in the coach as "In your line: Nd4 is a miss", in the list, as the badge, and the eval bar and best-move arrow follow the line. ◀ ▶ and the arrow keys step in the line; "Back to the game" (also Esc and Enter) returns to the branch point. Retry and Next key moment give way while a line is shown and work as before in the game. The lines live for the session only (a Map by game id in js/rvlines.js): nothing is written to the game document, so nothing is synced.

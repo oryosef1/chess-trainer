@@ -350,6 +350,14 @@ body.tx-l .prompt{font-size:calc(20px*var(--desk-scale,1))}body.tx-l .item b,bod
   .moves{flex-wrap:wrap;overflow-x:hidden;overflow-y:auto;max-height:min(34vh,260px);scroll-snap-type:none;scrollbar-width:thin;align-content:flex-start}
   .moves::-webkit-scrollbar{display:block;width:6px}
 }
+/* ---- the review's own lines (js/rvlines.js): under the game move they replace, indented, in brackets; the list wraps while there is one ---- */
+.moves.rvhas{flex-wrap:wrap;overflow-x:hidden;overflow-y:auto;max-height:min(34vh,260px);scroll-snap-type:none;align-content:flex-start}
+.rvvar{flex:0 0 100%;display:flex;flex-wrap:wrap;align-items:center;gap:2px;margin:0 0 4px 10px;padding:0 0 0 8px;border-left:2px solid var(--line);color:var(--soft)}
+.moves .rvvar button.rvm{min-height:34px;padding:0 7px;font-size:calc(14px*var(--desk-scale,1))}
+.rvvar .rvp{padding:0 1px;font-weight:700;font-size:calc(15px*var(--desk-scale,1))}
+.moves .rvvar button.rvx{min-width:34px;min-height:34px;padding:0;color:var(--soft);font-size:calc(19px*var(--desk-scale,1));line-height:1}
+.rvcoach .rvlt{font-weight:500;color:var(--soft);font-size:calc(14px*var(--desk-scale,1))}
+.rvhint{margin:6px 0 0}
 
 /* ---- redesign: groups, icons, compact plan ---- */
 .tabs{grid-template-columns:repeat(5,1fr)}

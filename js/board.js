@@ -264,6 +264,7 @@ export class Board {
     }
     if (ev.type === INPUT_EVENT_TYPE.moveInputCanceled) { this.clearSelection(); return true; }
     if (ev.type === INPUT_EVENT_TYPE.validateMoveInput) {
+      if (this.noDrop) { this.noDrop = false; this.clearSelection(); return false; } // a flick of a finger the screen read as a swipe: the piece is not dropped (the review)
       let moves = this.chess.moves({ square: ev.squareFrom, verbose: true }).filter(m => m.to === ev.squareTo);
       // king onto his own rook = castle that side (the way Chess.com allows it)
       const from = this.chess.get(ev.squareFrom), to = this.chess.get(ev.squareTo);

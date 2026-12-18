@@ -1,0 +1,232 @@
+// Lines on the game review's board (js/rvlines.js): on the step-through he plays a move that is not the game's, for either side at any ply, and it opens
+// a line in the move list under the move it replaces, in brackets, with its own labels from the engine (the coach says "In your line: ..."). He plays on,
+// steps through it with ◀ ▶, jumps to a line's move by a tap, goes back to the game (the button, Esc, Enter) and deletes the line. A line on his own mistake
+// does not break Retry. Phone (390) and 3440 wide, English and Hebrew.
+//   CT_BACKUP=~/Downloads/chess-trainer-backup-2026-12-15.json CT_E2E=rvlines node e2e/run.mjs   (CT_ONLY=phone-en,3440-he)
+// Shots: e2e/shots/rvlines-{phone,3440}-{en,he}.png
+import { existsSync } from 'node:fs';
+import { Chess } from '../lib/chess.js';
+import { launch, openApp, loadBackup, errors, shot, visibleEnglish, opponentNames, seedLook, noHorizontalScroll } from './helpers.mjs';
+
+const sleep = (page, ms) => page.waitForTimeout(ms);
+const go = async (page, h, ms = 1500) => { await page.evaluate(x => { location.hash = x; }, h); await sleep(page, ms); };
+const waitFor = async (page, fn, ms = 60000, arg) => { try { await page.waitForFunction(fn, arg, { timeout: ms }); return true; } catch (e) { return false; } };
+const playUci = (page, u) => page.evaluate(([f, t]) => window.__tb.handle({ type: 'validateMoveInput', squareFrom: f, squareTo: t }), [u.slice(0, 2), u.slice(2, 4)]);
+// a real tap (phone) or click (computer) on a square of the board, where it is drawn
+const tapSq = async (page, sq, phone) => { const p = await page.evaluate(s => { const q = document.querySelector(`#b rect[data-square="${s}"]`).getBoundingClientRect(); return { x: q.left + q.width / 2, y: q.top + q.height / 2 }; }, sq); if (phone) await page.touchscreen.tap(p.x, p.y); else await page.mouse.click(p.x, p.y); };
+const HE = /[֐-׿]/;
+// a tap on a control in the list (the review's other tests click these by script too: a sticky board covers part of the list on a phone)
+const clickMid = (page, sel) => page.evaluate(q => document.querySelector(q).click(), sel);
+const st = page => page.evaluate(() => { const R = window.__ct.review, v = R.rv.v(), r = R.retry();
+  return { cur: R.cur(), line: R.rv.inLine(), k: R.rv.k(), n: v ? v.moves.length : 0, fen: window.__tb.fen(), input: window.__tb.inputOn, free: !!window.__tb.free, retry: r ? r.state : null, vars: R.rv.count(),
+    info: document.querySelector('#moveinfo')?.textContent.trim() || '', coach: document.querySelector('#rv-coach')?.innerText.replace(/\s+/g, ' ').trim() || '',
+    badge: document.querySelector('#b .rvbadge')?.dataset.label || null, good: document.querySelectorAll('#b g.arrow.ar-good').length,
+    list: [...document.querySelectorAll('#mv .rvvar')].map(x => ({ vid: x.dataset.vid, text: x.innerText.replace(/\s+/g, ' ').trim(), cur: x.querySelector('.cur')?.textContent.trim() || '', labels: [...x.querySelectorAll('.lb')].map(i => i.dataset.label) })),
+    back: !!document.querySelector('#rv-lback:not([hidden])'), retryBtn: !!document.querySelector('#rv-retry:not([hidden])'), evn: (document.querySelector('.evn')?.textContent || '').replace(/[\u2066-\u2069]/g, '') }; });
+
+
+// a finger (touch events through the browser's own input, so the board sees touchstart/move/end and pointer events) or the mouse, along points, taking `ms` in all
+async function gesture(page, pts, ms, { touch, phone }) {
+  const steps = pts.length - 1, wait = Math.round(ms / steps);
+  if (touch) {
+    const c = await page.context().newCDPSession(page);
+    if (!phone) await c.send('Emulation.setTouchEmulationEnabled', { enabled: true, maxTouchPoints: 1 });
+    await c.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [pts[0]] });
+    for (const q of pts.slice(1)) { await page.waitForTimeout(wait); await c.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [q] }); }
+    await c.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+    if (!phone) await c.send('Emulation.setTouchEmulationEnabled', { enabled: false });
+    await c.detach();
+  } else {
+    await page.mouse.move(pts[0].x, pts[0].y); await page.mouse.down();
+    for (const q of pts.slice(1)) { await page.waitForTimeout(wait); await page.mouse.move(q.x, q.y); }
+    await page.mouse.up();
+  }
+}
+const along = (a, b, n = 6) => Array.from({ length: n + 1 }, (_, i) => ({ x: a.x + (b.x - a.x) * i / n, y: a.y + (b.y - a.y) * i / n }));
+const sqAt = (page, sq) => page.evaluate(q => { const r = document.querySelector(`#b rect[data-square="${q}"]`).getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2, w: r.width }; }, sq);
+// the first position of the game (from ply 6) with a legal move two files or more across and at most half as far up or down (a rook slide, a knight's two-and-one),
+// and an empty square to swipe from
+function flickPly(fens) {
+  for (let P = 6; P < Math.min(fens.length, 60); P++) {
+    const c = new Chess(fens[P]);
+    const m = c.moves({ verbose: true }).find(x => { const dx = Math.abs(x.to.charCodeAt(0) - x.from.charCodeAt(0)), dy = Math.abs(+x.to[1] - +x.from[1]); return dx >= 2 && dy <= dx / 2; });
+    if (!m) continue;
+    for (const r of [4, 5, 3, 6]) for (const f of 'dcefbg') { const q = f + r; if (!c.get(q) && q !== m.to) return { P, from: m.from, to: m.to, empty: q, uci: m.from + m.to + (m.promotion || '') }; }
+  }
+  return null;
+}
+
+async function ctx3440(browser, url, lang) {
+  const ctx = await browser.newContext({ viewport: { width: 3440, height: 1440 }, colorScheme: 'dark', serviceWorkers: 'block', baseURL: url });
+  await ctx.addInitScript(l => { try { localStorage.setItem('lang', l); } catch (e) { /* none */ } }, lang);
+  await seedLook(ctx);
+  const page = await ctx.newPage();
+  return { page, close: () => ctx.close() };
+}
+
+export async function rvlines({ url, browser }) {
+  const backup = process.env.CT_BACKUP && existsSync(process.env.CT_BACKUP) ? process.env.CT_BACKUP : null;
+  if (!backup) { console.log('rvlines: CT_BACKUP is not set'); return 1; }
+  const fails = [];
+  const check = (dev, name, ok, info = '') => { if (!ok) fails.push(`${dev} ${name}: ${String(info).slice(0, 300)}`); console.log(`${ok ? 'ok  ' : 'FAIL'} ${dev} ${name}${ok ? '' : '  <= ' + String(info).slice(0, 300)}`); };
+  const only = process.env.CT_ONLY ? process.env.CT_ONLY.split(',') : null, ign = opponentNames();
+  for (const [wide, lang] of [[false, 'en'], [true, 'en'], [false, 'he'], [true, 'he']]) {
+    const dev = `${wide ? '3440' : 'phone'}-${lang}`, en = lang === 'en', phone = !wide;
+    if (only && !only.includes(dev)) continue;
+    const { page, close } = wide ? await ctx3440(browser, url, lang) : await launch({ phone: true, lang, baseURL: url, browser });
+    const errs = errors(page);
+    try {
+      await openApp(page, 'today'); await loadBackup(page, backup); errs.clear();
+      // a game of his with the engine's lines all the way and a mistake of his
+      const rid = await page.evaluate(() => { const S = window.__ct.S; const g = S.games.find(g => g.ev && g.ev.length > 40 && g.ev.slice(0, 30).every(e => e && e.l && e.l.length >= 2) && (S.cls[g.id].events || []).some(e => e.ply % 2 === (g.color === 'w' ? 0 : 1) && e.ply > 12)) || S.games[0]; return g.rid; });
+      await go(page, 'game-' + rid, 2500);
+      await page.click('#rv-start'); await sleep(page, 1500);
+      await waitFor(page, () => !!window.__ct.review, 10000);
+      const info = await page.evaluate(() => { const R = window.__ct.review; return { fens: R.fens, uci: R.g.uci, san: R.g.san, plies: R.plies(), me: R.me, second: R.g.ev[10] && R.g.ev[10].l[1] ? R.g.ev[10].l[1].pv[0] : null }; });
+      const hint0 = await page.evaluate(() => { const h = document.querySelector('#rv-lhint'); return h ? { hidden: h.hidden, text: h.textContent } : null; });
+      check(dev, 'a hint says a different move on the board tries a line', !!hint0 && !hint0.hidden, JSON.stringify(hint0));
+
+      // 0. real pointers on the board (not the board's own handler): a swipe from an empty square steps; a quick flick of a finger that starts on a piece steps and
+      // makes no move, no line; a slower drag of that piece makes a move and opens a line; a mouse drag is always a drag
+      let s = null;
+      const fp = flickPly(info.fens);
+      check(dev, 'a position with a flick-sized move is found in the game', !!fp, JSON.stringify(info.fens.length));
+      if (fp) {
+        await clickMid(page, `#mv button[data-i="${fp.P}"]`); await sleep(page, 900); await page.evaluate(() => window.scrollTo(0, 0)); await sleep(page, 300);
+        const E = await sqAt(page, fp.empty), A = await sqAt(page, fp.from), B = await sqAt(page, fp.to);
+        const bw = await page.evaluate(() => { const r = document.querySelector('#b').getBoundingClientRect(); return { l: r.left, r: r.right }; });
+        // an empty-square swipe, toward the side with room: 3 squares across in 150 ms
+        const dir = E.x - bw.l > bw.r - E.x ? -1 : 1, exp = fp.P + (dir < 0 ? 1 : -1);
+        await gesture(page, along(E, { x: E.x + dir * 3 * E.w, y: E.y }, 5), 150, { touch: phone, phone }); await sleep(page, 900); s = await st(page);
+        check(dev, `a swipe from an empty square steps ${dir < 0 ? 'on' : 'back'} (ply ${fp.P} -> ${exp}), no line`, s.cur === exp && !s.line && s.vars === 0 && s.fen === info.fens[exp], JSON.stringify({ cur: s.cur, line: s.line, vars: s.vars }));
+        await clickMid(page, `#mv button[data-i="${fp.P}"]`); await sleep(page, 900); await page.evaluate(() => window.scrollTo(0, 0)); await sleep(page, 300);
+        // a flick that starts on a piece: from its square to the one it could move to, quick, a finger
+        const fdir = Math.sign(B.x - A.x), fexp = fp.P + (fdir < 0 ? 1 : -1);
+        await gesture(page, along(A, B, 4), 100, { touch: true, phone }); await sleep(page, 900); s = await st(page);
+        check(dev, `a quick flick of a finger that starts on a piece steps (ply ${fp.P} -> ${fexp}) and makes no move: no line (${fp.from}-${fp.to})`, s.cur === fexp && !s.line && s.vars === 0 && s.fen === info.fens[fexp], JSON.stringify({ cur: s.cur, line: s.line, vars: s.vars, fen: s.fen.slice(0, 40) }));
+        await clickMid(page, `#mv button[data-i="${fp.P}"]`); await sleep(page, 900); await page.evaluate(() => window.scrollTo(0, 0)); await sleep(page, 300);
+        // the same drag, slowly (700 ms): a move, a line
+        await gesture(page, along(A, B, 7), 700, { touch: true, phone }); await sleep(page, 1200); s = await st(page);
+        check(dev, 'the same drag made slowly is a move: a line opens at the branch point', s.line && s.cur === fp.P && s.vars === 1 && s.k === 1, JSON.stringify({ cur: s.cur, line: s.line, vars: s.vars }));
+        await clickMid(page, '#mv .rvvar .rvx'); await sleep(page, 900); s = await st(page);
+        check(dev, 'delete it: back on the game, no line left', s.vars === 0 && !s.line && s.cur === fp.P, JSON.stringify({ vars: s.vars, cur: s.cur }));
+        if (!phone) { // a mouse drag is a drag, however quick
+          await gesture(page, along(A, B, 4), 100, { touch: false, phone }); await sleep(page, 1200); s = await st(page);
+          check(dev, 'a quick drag with the mouse is still a move: a line opens', s.line && s.cur === fp.P && s.vars === 1, JSON.stringify({ cur: s.cur, line: s.line, vars: s.vars }));
+          await clickMid(page, '#mv .rvvar .rvx'); await sleep(page, 900);
+        }
+        await page.evaluate(() => window.scrollTo(0, 0));
+      }
+
+      // 1. step to ply 10, then a move that is not the game's: a line opens under the move it replaces
+      await page.click('#mv button[data-i="10"]'); await sleep(page, 900);
+      s = await st(page);
+      check(dev, 'step to ply 10: the board takes a move for either side (input on, Enter still the screen\'s)', s.cur === 10 && s.input && s.free && s.fen === info.fens[10], JSON.stringify({ cur: s.cur, input: s.input, free: s.free }));
+      // a legal move that is not the game's (the engine's second line when it has one: a real alternative), played by a real tap or click
+      const alt = await page.evaluate(([fen, gm, second]) => { const c = window.__tb.chess.moves({ verbose: true }).map(m => m.from + m.to + (m.promotion || '')); return second && second.slice(0, 4) !== gm.slice(0, 4) ? second : c.find(u => u.slice(0, 4) !== gm.slice(0, 4)); }, [info.fens[10], info.uci[10], info.second]);
+      await page.evaluate(() => window.scrollTo(0, 0));
+      await tapSq(page, alt.slice(0, 2), phone); await sleep(page, 300); await tapSq(page, alt.slice(2, 4), phone);
+      const opened = await waitFor(page, () => window.__ct.review.rv.inLine() && /In your line|בקו שלך/.test(document.querySelector('#rv-coach')?.innerText || '') && document.querySelector('#mv .rvvar'), 20000);
+      s = await st(page);
+      check(dev, 'tap then tap (a click then a click) on a move that is not the game\'s opens a line', opened && s.line && s.k === 1 && s.vars === 1 && s.back && s.cur === 10, JSON.stringify(s).slice(0, 300));
+      check(dev, 'the line is in the move list, in brackets, with its number (10 plies played: "6.move", White to move) and a ×', s.list.length === 1 && /^\(\s*6\.[^\s.]/.test(s.list[0].text) && /\)\s*×$/.test(s.list[0].text), JSON.stringify(s.list));
+      const lab = await waitFor(page, () => document.querySelector('#mv .rvvar .lb') && document.querySelector('#rv-coach .rvhead b') && !/…/.test(document.querySelector('#rv-coach .rvhead')?.innerText || '…'), 90000);
+      s = await st(page);
+      check(dev, 'the engine labels the move: an icon in the list, the badge on the board, the coach "In your line: ... is a ..."', lab && s.list[0].labels.length === 1 && !!s.badge && (en ? /In your line: \S+ is /.test(s.coach) : /בקו שלך/.test(s.coach) && HE.test(s.coach)), JSON.stringify({ l: s.list[0], badge: s.badge, coach: s.coach.slice(0, 120) }));
+      check(dev, 'the eval pill follows the line (a number), Retry and Next key moment give way to "Back to the game"', /^[+-]?\d|^[+-]?M\d|^1-0|^0-1/.test(s.evn) && !s.retryBtn && s.back, JSON.stringify({ evn: s.evn, retryBtn: s.retryBtn, back: s.back }));
+      if (!en) { const e = await visibleEnglish(page, ign); check(dev, 'no English on the screen with a line', e.length === 0, e.slice(0, 5).join(' | ')); }
+
+      // 2. two more moves (either side)
+      for (let i = 0; i < 2; i++) {
+        const u = await page.evaluate(() => { const m = window.__tb.chess.moves({ verbose: true }); const q = m.find(x => /^[a-h][2-7]$/.test(x.to) && x.piece === 'n') || m.find(x => x.piece === 'p') || m[0]; return q.from + q.to + (q.promotion || ''); });
+        await playUci(page, u); await sleep(page, 700);
+      }
+      s = await st(page);
+      check(dev, 'two more moves go on in the same line: 3 moves, the last shown', s.line && s.n === 3 && s.k === 3 && s.vars === 1 && s.list.length === 1, JSON.stringify({ n: s.n, k: s.k, vars: s.vars }));
+      await waitFor(page, () => document.querySelectorAll('#mv .rvvar .lb').length >= 3, 120000);
+      s = await st(page);
+      check(dev, 'each of the three moves has a label', s.list[0].labels.length === 3, JSON.stringify(s.list[0]));
+      check(dev, 'the moves after the first: White\'s with its number, Black\'s bare (6.Xx Xx 7.Xx)', /^\(\s*6\.\S+\s+\S+\s+7\.\S+/.test(s.list[0].text.replace(/\s+/g, ' ')), s.list[0].text);
+
+      // 3. ◀ ▶ inside the line
+      await page.click('#prev'); await sleep(page, 800); let s1 = await st(page);
+      await page.click('#prev'); await sleep(page, 800); let s2 = await st(page);
+      await page.click('#nextm'); await sleep(page, 800); let s3 = await st(page);
+      check(dev, '◀ ▶ step within the line (3 -> 2 -> 1 -> 2), the game position unchanged under it', s1.k === 2 && s2.k === 1 && s3.k === 2 && s3.line && s3.cur === 10 && s1.fen !== s2.fen && s2.fen !== s3.fen, JSON.stringify([s1.k, s2.k, s3.k]));
+      check(dev, 'the current move of the line is marked in the list', s3.list[0].cur !== '' && s1.list[0].cur !== s2.list[0].cur, JSON.stringify([s1.list[0].cur, s2.list[0].cur, s3.list[0].cur]));
+      if (!phone) { await page.keyboard.press('ArrowRight'); await sleep(page, 700); const a = await st(page); await page.keyboard.press('ArrowLeft'); await sleep(page, 700); const b = await st(page);
+        check(dev, '→ and ← step the line', a.k === 3 && b.k === 2, JSON.stringify([a.k, b.k])); }
+      // a swipe-free tap on a line's move jumps to it
+      await clickMid(page, '#mv .rvvar button[data-v$=":3"]'); await sleep(page, 900); s = await st(page);
+      check(dev, 'a tap on a move of the line jumps to it', s.k === 3 && s.line, JSON.stringify({ k: s.k }));
+      // the coach says it, the eval bar and the arrow follow
+      await waitFor(page, () => document.querySelector('.evn')?.textContent, 20000);
+      await page.evaluate(() => window.scrollTo(0, 0)); await sleep(page, 300);
+      if (phone) await shot(page, `rvlines-coach-phone-${lang}`); // the coach under the board
+      else await shot(page, `rvlines-3440-${lang}`);
+      if (phone) { // the list: scrolled so the line sits right under the board's ◀ ▶ (the board stays on top of the page)
+        await page.evaluate(() => { const n = document.querySelector('.boardwrap .nav').getBoundingClientRect().bottom, v = document.querySelector('#mv .rvvar').getBoundingClientRect().top; window.scrollBy(0, v - n - 14); });
+        await sleep(page, 500); await shot(page, `rvlines-phone-${lang}`); await page.evaluate(() => window.scrollTo(0, 0));
+      }
+      if (phone) { const h = await noHorizontalScroll(page); check(dev, 'no horizontal scroll with a line', h.ok, `${h.scrollWidth}>${h.clientWidth}`); }
+
+      // 4. a second line at the same ply, from inside the first (a different 2nd move): two lines under ply 10
+      await clickMid(page, '#mv .rvvar button[data-v$=":1"]'); await sleep(page, 800);
+      const u2 = await page.evaluate(() => { const first = window.__ct.review.rv.v().moves[1].uci; const m = window.__tb.chess.moves({ verbose: true }).map(x => x.from + x.to + (x.promotion || '')); return m.find(u => u.slice(0, 4) !== first.slice(0, 4)); });
+      await playUci(page, u2); await sleep(page, 800); s = await st(page);
+      check(dev, 'a different move inside the line makes a second line under the same ply', s.vars === 2 && s.list.length === 2 && s.line && s.k === 2, JSON.stringify({ vars: s.vars, list: s.list.map(x => x.text) }));
+      // the game's own move at the branch point just steps on (no line)
+      await page.click('#rv-lback'); await sleep(page, 900); s = await st(page);
+      check(dev, '"Back to the game" returns to the branch point on the main line', !s.line && s.cur === 10 && s.fen === info.fens[10] && !s.back && s.vars === 2 && s.list.length === 2, JSON.stringify({ line: s.line, cur: s.cur, back: s.back }));
+      await playUci(page, info.uci[10]); await sleep(page, 900); s = await st(page);
+      check(dev, 'the same move as the game steps forward (ply 11), no new line', !s.line && s.cur === 11 && s.vars === 2, JSON.stringify({ line: s.line, cur: s.cur, vars: s.vars }));
+      await page.click('#prev'); await sleep(page, 700);
+      // Escape and Enter go back from a line too (a computer)
+      if (!phone) {
+        await clickMid(page, '#mv .rvvar button[data-v$=":1"]'); await sleep(page, 800);
+        await page.keyboard.press('Escape'); await sleep(page, 800); s = await st(page);
+        check(dev, 'Esc goes back to the game from a line (not out of the review)', !s.line && s.cur === 10 && /#game-/.test(await page.evaluate(() => location.hash)), JSON.stringify({ line: s.line, cur: s.cur }));
+        await clickMid(page, '#mv .rvvar button[data-v$=":2"]'); await sleep(page, 800);
+        await page.keyboard.press('Enter'); await sleep(page, 800); s = await st(page);
+        check(dev, 'Enter goes back to the game from a line', !s.line && s.cur === 10, JSON.stringify({ line: s.line, cur: s.cur }));
+      }
+      // a line stays when he leaves the review and comes back (for the session)
+      await go(page, 'games', 800); await go(page, 'game-' + rid, 2000); await page.click('#rv-start'); await sleep(page, 1200);
+      s = await st(page);
+      check(dev, 'the lines are kept for the session: back in the review they are still in the list', s.vars === 2 && s.list.length === 2 && !s.line, JSON.stringify({ vars: s.vars, list: s.list.length }));
+
+      // 5. delete (×) one line, then the other
+      await clickMid(page, '#mv .rvvar[data-vid] .rvx'); await sleep(page, 600); s = await st(page);
+      check(dev, 'the × deletes a line', s.vars === 1 && s.list.length === 1, JSON.stringify({ vars: s.vars, list: s.list.length }));
+      await clickMid(page, '#mv .rvvar button[data-v$=":1"]'); await sleep(page, 900);
+      await clickMid(page, '#mv .rvvar .rvx'); await sleep(page, 900); s = await st(page);
+      check(dev, 'deleting the line he is in goes back to the game, and the hint is there again', s.vars === 0 && !s.line && s.list.length === 0 && s.cur === 10 && s.fen === info.fens[10] && !(await page.evaluate(() => document.querySelector('#rv-lhint')?.hidden ?? true)), JSON.stringify({ vars: s.vars, line: s.line, cur: s.cur }));
+
+      // 6. a line on his own mistake does not break Retry
+      const p = info.plies.find(x => x > 12) ?? info.plies[0];
+      await clickMid(page, `#mv button[data-i="${p}"]`); await sleep(page, 900); // the position before his mistake
+      const alt2 = await page.evaluate(([gm]) => window.__tb.chess.moves({ verbose: true }).map(m => m.from + m.to + (m.promotion || '')).find(u => u.slice(0, 4) !== gm.slice(0, 4)), [info.uci[p]]);
+      await playUci(page, alt2); await sleep(page, 1000); s = await st(page);
+      check(dev, 'a line starts on the position before his mistake', s.line && s.cur === p && s.vars === 1, JSON.stringify({ line: s.line, cur: s.cur, p }));
+      await page.click('#rv-lback'); await sleep(page, 900);
+      await clickMid(page, `#mv button[data-i="${p + 1}"]`); await sleep(page, 900);
+      const rb = await page.evaluate(() => { const b = document.querySelector('#rv-retry'); return !!b && !b.hidden && b.getClientRects().length > 0; });
+      await page.evaluate(() => document.querySelector('#rv-retry').click()); await waitFor(page, () => window.__tb.inputOn && window.__ct.review.retry(), 8000); s = await st(page);
+      check(dev, 'Retry still offers his mistake: the position before it, his move waited for, not the free board', rb && s.retry === 'ask' && s.fen === info.fens[p] && s.input && !s.free && !s.line, JSON.stringify({ rb, retry: s.retry, input: s.input, free: s.free }));
+      await playUci(page, info.uci[p]); await waitFor(page, () => window.__ct.review.retry()?.state === 'wrong', 60000); s = await st(page);
+      check(dev, 'Retry grades his own mistake again as wrong (Not this one, his opponent\'s reply as an arrow)', s.retry === 'wrong' && (await page.$('#rv-again')) !== null, JSON.stringify({ retry: s.retry, coach: s.coach.slice(0, 100) }));
+      await clickMid(page, '#rv-rback'); await sleep(page, 1000); s = await st(page);
+      check(dev, 'back from Retry the line is still there, and the board takes a move for either side again', s.vars === 1 && s.list.length === 1 && s.input && s.free && s.retry === null, JSON.stringify({ vars: s.vars, input: s.input, free: s.free }));
+      // key-moment navigation keeps working: Next key moment goes on
+      await page.evaluate(() => document.querySelector('#first').click()); await sleep(page, 600);
+      const nk = await page.evaluate(() => { const b = document.querySelector('#rv-next'); return !!b && !b.hidden; });
+      if (nk) { await page.click('#rv-next'); await sleep(page, 900); }
+      s = await st(page);
+      check(dev, 'Next key moment still goes to a key moment (and out of a line)', nk && s.cur > 0 && !s.line, JSON.stringify({ nk, cur: s.cur }));
+
+      check(dev, 'no console errors', errs.list.length === 0, errs.list.join(' | '));
+    } catch (e) { check(dev, 'no crash', false, e && e.stack ? e.message.replace(/\s+/g, ' ').slice(-900) : e); } finally { await close(); }
+  }
+  console.log(fails.length ? `\n${fails.length} FAILED:\n- ${fails.join('\n- ')}` : '\nrvlines: all passed');
+  return fails.length;
+}
