@@ -218,3 +218,19 @@ E2E (`e2e/review.mjs`, Or's backup; chess.com mocked by request interception):
 
 Reviewed games per week against imported games (today he says he does not use it). Kill line: under half of his games reviewed after two
 weeks means the review still costs too much; then ask him what stops him.
+
+## Lines he tries (2026-12-20, js/rvlines.js, e2e/rvlines.mjs)
+On the step-through the board takes a move for either side at any ply. The game's own next move just steps on; any other move opens a line under the game move it replaces in the move list (indented, in brackets, "6.a4 Nf6 7.Nd4", a × to delete it); one level: a different move inside a line makes a second line that shares the moves before it. Each move gets a quick search (the analysis board's budget, the screen's own engine owner, so the background deep check only pauses and resumes) and a label from `labelMove`, shown in the coach as "In your line: Nd4 is a miss", in the list, as the badge, and the eval bar and best-move arrow follow the line. ◀ ▶ and the arrow keys step in the line; "Back to the game" (also Esc and Enter) returns to the branch point. Retry and Next key moment give way while a line is shown and work as before in the game. The lines live for the session only (a Map by game id in js/rvlines.js): nothing is written to the game document, so nothing is synced.
+
+## The phone's step-through (2026-12-19, css/review.css "the phone's review", e2e/rvpolish.mjs phoneStrip)
+Portrait under 760 px wide (or under 560 px): the board is pinned at the top and the action bar is fixed at the bottom, so the panel between them was a
+strip of about 200 px, and the row Back to the summary / Play on / Analyze here sat under one or the other. Now:
+- The bar holds Retry, Show line, Next key moment and **⋯ More**; More opens a sheet above the bar with the three secondary buttons (same ids and
+  handlers; the sheet is the old `.rvmore` row moved by css). It closes on a second tap, a tap outside, Esc, a choice, a step to another move, a shown line.
+  A computer shows the buttons in the text as before.
+- The pinned board shrinks to 60% when he scrolls the panel down and is full again when he scrolls back up (64 px), reaches the top, or taps an empty
+  square. A tap that begins or ends a move (a piece of the side to move, then its square) is a move, never a resize. It is a CSS transform with the
+  layout height kept by the margins (`--rvk`, a registered number that transitions): the board is not redrawn, nothing below it moves under his thumb,
+  and the scroll position never feeds back into the size. (Resizing the board itself would redraw cm-chessboard every frame and shift the text.)
+  The cost: right after the shrink the freed strip is empty until the text has scrolled up into it.
+- At scroll 0, with the clocks showing, the coach heading and its first two lines and all four bar buttons are on screen on 412x915 and 390x844.

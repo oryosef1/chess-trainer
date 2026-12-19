@@ -26,6 +26,36 @@
       "self_review": null,
       "state": "built"
     },
+    "bb_c": {
+      "approved_fingerprint": null,
+      "fingerprint": "sha256:93d93e5552d364afeb8507a677ce7e665c834901555279849adca94a01f8ac63",
+      "game_exemplar": false,
+      "history": [
+        [
+          "built",
+          "2026-12-18T10:56:22Z"
+        ],
+        [
+          "built",
+          "2026-12-18T13:34:48Z"
+        ],
+        [
+          "built",
+          "2026-12-18T13:56:44Z"
+        ],
+        [
+          "built",
+          "2026-12-18T14:03:28Z"
+        ]
+      ],
+      "inputs": {},
+      "maps_fingerprint": null,
+      "maps_inputs": {},
+      "note": null,
+      "rejected_fingerprints": [],
+      "self_review": null,
+      "state": "built"
+    },
     "bk": {
       "approved_fingerprint": null,
       "fingerprint": "sha256:75b38854168cca459530d6cbcc881a7751e3a9fda64269e0ece2cf9b4d191a7f",
@@ -46,6 +76,36 @@
         [
           "built",
           "2026-12-17T22:33:45Z"
+        ]
+      ],
+      "inputs": {},
+      "maps_fingerprint": null,
+      "maps_inputs": {},
+      "note": null,
+      "rejected_fingerprints": [],
+      "self_review": null,
+      "state": "built"
+    },
+    "bk_c": {
+      "approved_fingerprint": null,
+      "fingerprint": "sha256:033315168bff6e17f631ea66ecb60cc66ffe7c4075011acd64b5af45b7c077c0",
+      "game_exemplar": false,
+      "history": [
+        [
+          "built",
+          "2026-12-18T10:56:21Z"
+        ],
+        [
+          "built",
+          "2026-12-18T13:34:23Z"
+        ],
+        [
+          "built",
+          "2026-12-18T13:56:42Z"
+        ],
+        [
+          "built",
+          "2026-12-18T14:03:22Z"
         ]
       ],
       "inputs": {},
@@ -88,6 +148,36 @@
         [
           "built",
           "2026-12-17T22:33:46Z"
+        ]
+      ],
+      "inputs": {},
+      "maps_fingerprint": null,
+      "maps_inputs": {},
+      "note": null,
+      "rejected_fingerprints": [],
+      "self_review": null,
+      "state": "built"
+    },
+    "bn_c": {
+      "approved_fingerprint": null,
+      "fingerprint": "sha256:ea37cc7368ecee88ea1bc8b988299abac21438c9adefbca26b50ad3e030f7813",
+      "game_exemplar": false,
+      "history": [
+        [
+          "built",
+          "2026-12-18T10:56:23Z"
+        ],
+        [
+          "built",
+          "2026-12-18T13:34:58Z"
+        ],
+        [
+          "built",
+          "2026-12-18T13:56:45Z"
+        ],
+        [
+          "built",
+          "2026-12-18T14:03:30Z"
         ]
       ],
       "inputs": {},
@@ -158,6 +248,36 @@
       "self_review": null,
       "state": "built"
     },
+    "bp_c": {
+      "approved_fingerprint": null,
+      "fingerprint": "sha256:07007827282e34a49b668b354f16ac061f253f5652788202cbd24d8880e65e1c",
+      "game_exemplar": false,
+      "history": [
+        [
+          "built",
+          "2026-12-18T10:56:23Z"
+        ],
+        [
+          "built",
+          "2026-12-18T13:35:06Z"
+        ],
+        [
+          "built",
+          "2026-12-18T13:56:45Z"
+        ],
+        [
+          "built",
+          "2026-12-18T14:03:31Z"
+        ]
+      ],
+      "inputs": {},
+      "maps_fingerprint": null,
+      "maps_inputs": {},
+      "note": null,
+      "rejected_fingerprints": [],
+      "self_review": null,
+      "state": "built"
+    },
     "bq": {
       "approved_fingerprint": null,
       "fingerprint": "sha256:ec880793ffe6e6d85c7d7faee1e838873e7baca1c7c58ccf32e7f4bad7fec760",
@@ -178,6 +298,36 @@
         [
           "built",
           "2026-12-17T22:33:46Z"
+        ]
+      ],
+      "inputs": {},
+      "maps_fingerprint": null,
+      "maps_inputs": {},
+      "note": null,
+      "rejected_fingerprints": [],
+      "self_review": null,
+      "state": "built"
+    },
+    "bq_c": {
+      "approved_fingerprint": null,
+      "fingerprint": "sha256:4e893f266614207f11f61559b1d8fa7f64be6bb949638df54ab59e279a94b3e5",
+      "game_exemplar": false,
+      "history": [
+        [
+          "built",
+          "2026-12-18T10:56:21Z"
+        ],
+        [
+          "built",
+          "2026-12-18T13:34:32Z"
+        ],
+        [
+          "built",
+          "2026-12-18T13:56:43Z"
+        ],
+        [
+          "built",
+          "2026-12-18T14:03:25Z"
         ]
       ],
       "inputs": {},
@@ -214,6 +364,36 @@
       "self_review": null,
       "state": "built"
     },
+    "br_c": {
+      "approved_fingerprint": null,
+      "fingerprint": "sha256:ec250a3c6e506994ec2e88b8bdb88fb068d38522f1c676902e3106e082a18a16",
+      "game_exemplar": false,
+      "history": [
+        [
+          "built",
+          "2026-12-18T10:56:22Z"
+        ],
+        [
+          "built",
+          "2026-12-18T13:34:40Z"
+        ],
+        [
+          "built",
+          "2026-12-18T13:56:43Z"
+        ],
+        [
+          "built",
+          "2026-12-18T14:03:26Z"
+        ]
+      ],
+      "inputs": {},
+      "maps_fingerprint": null,
+      "maps_inputs": {},
+      "note": null,
+      "rejected_fingerprints": [],
+      "self_review": null,
+      "state": "built"
+    },
     "wb": {
       "approved_fingerprint": null,
       "fingerprint": "sha256:a7ac6c65e5d682fb3579310fe7fb197abfb53fef71da38f9195e53987a80474f",
@@ -226,6 +406,36 @@
         [
           "built",
           "2026-12-17T22:01:23Z"
+        ]
+      ],
+      "inputs": {},
+      "maps_fingerprint": null,
+      "maps_inputs": {},
+      "note": null,
+      "rejected_fingerprints": [],
+      "self_review": null,
+      "state": "built"
+    },
+    "wb_c": {
+      "approved_fingerprint": null,
+      "fingerprint": "sha256:68246b6b962d58af6913f06b5ed772f34f04d3b4fedba7b42446c0c24428b428",
+      "game_exemplar": false,
+      "history": [
+        [
+          "built",
+          "2026-12-18T10:56:20Z"
+        ],
+        [
+          "built",
+          "2026-12-18T13:33:56Z"
+        ],
+        [
+          "built",
+          "2026-12-18T13:56:40Z"
+        ],
+        [
+          "built",
+          "2026-12-18T14:03:18Z"
         ]
       ],
       "inputs": {},
@@ -252,6 +462,36 @@
         [
           "built",
           "2026-12-17T22:33:44Z"
+        ]
+      ],
+      "inputs": {},
+      "maps_fingerprint": null,
+      "maps_inputs": {},
+      "note": null,
+      "rejected_fingerprints": [],
+      "self_review": null,
+      "state": "built"
+    },
+    "wk_c": {
+      "approved_fingerprint": null,
+      "fingerprint": "sha256:190cac81869d1aecb48d2afa6684f0ed75aebbbe629b1f0c3632281455f80ddf",
+      "game_exemplar": false,
+      "history": [
+        [
+          "built",
+          "2026-12-18T10:56:18Z"
+        ],
+        [
+          "built",
+          "2026-12-18T13:33:27Z"
+        ],
+        [
+          "built",
+          "2026-12-18T13:56:38Z"
+        ],
+        [
+          "built",
+          "2026-12-18T14:03:15Z"
         ]
       ],
       "inputs": {},
@@ -300,6 +540,36 @@
       "self_review": null,
       "state": "built"
     },
+    "wn_c": {
+      "approved_fingerprint": null,
+      "fingerprint": "sha256:15b617de306d35bed0f84c55450e14e13e564ee5f25254474446c6d410a5f993",
+      "game_exemplar": false,
+      "history": [
+        [
+          "built",
+          "2026-12-18T10:56:20Z"
+        ],
+        [
+          "built",
+          "2026-12-18T13:34:05Z"
+        ],
+        [
+          "built",
+          "2026-12-18T13:56:41Z"
+        ],
+        [
+          "built",
+          "2026-12-18T14:03:19Z"
+        ]
+      ],
+      "inputs": {},
+      "maps_fingerprint": null,
+      "maps_inputs": {},
+      "note": null,
+      "rejected_fingerprints": [],
+      "self_review": null,
+      "state": "built"
+    },
     "wp": {
       "approved_fingerprint": null,
       "fingerprint": "sha256:40ade521594a62af024d2aa6231d5735fc88f0c54a7d04fc381a219d76416971",
@@ -324,6 +594,36 @@
         [
           "built",
           "2026-12-17T22:01:24Z"
+        ]
+      ],
+      "inputs": {},
+      "maps_fingerprint": null,
+      "maps_inputs": {},
+      "note": null,
+      "rejected_fingerprints": [],
+      "self_review": null,
+      "state": "built"
+    },
+    "wp_c": {
+      "approved_fingerprint": null,
+      "fingerprint": "sha256:cd5e045b268d5f87ddb792462330ab412257d10d37cd2366018b5f325863f3e6",
+      "game_exemplar": false,
+      "history": [
+        [
+          "built",
+          "2026-12-18T10:56:20Z"
+        ],
+        [
+          "built",
+          "2026-12-18T13:34:15Z"
+        ],
+        [
+          "built",
+          "2026-12-18T13:56:41Z"
+        ],
+        [
+          "built",
+          "2026-12-18T14:03:21Z"
         ]
       ],
       "inputs": {},
@@ -360,6 +660,36 @@
       "self_review": null,
       "state": "built"
     },
+    "wq_c": {
+      "approved_fingerprint": null,
+      "fingerprint": "sha256:58ad0f0298d5950796e03056135695f84b3c595298b1dbf3ec3afc3104e6f41a",
+      "game_exemplar": false,
+      "history": [
+        [
+          "built",
+          "2026-12-18T10:56:19Z"
+        ],
+        [
+          "built",
+          "2026-12-18T13:33:38Z"
+        ],
+        [
+          "built",
+          "2026-12-18T13:56:39Z"
+        ],
+        [
+          "built",
+          "2026-12-18T14:03:16Z"
+        ]
+      ],
+      "inputs": {},
+      "maps_fingerprint": null,
+      "maps_inputs": {},
+      "note": null,
+      "rejected_fingerprints": [],
+      "self_review": null,
+      "state": "built"
+    },
     "wr": {
       "approved_fingerprint": null,
       "fingerprint": "sha256:5f9907610228f7b8a5b4ab345d349022036147cdbff6b0a5d424834ac4a78c49",
@@ -372,6 +702,36 @@
         [
           "built",
           "2026-12-17T22:01:23Z"
+        ]
+      ],
+      "inputs": {},
+      "maps_fingerprint": null,
+      "maps_inputs": {},
+      "note": null,
+      "rejected_fingerprints": [],
+      "self_review": null,
+      "state": "built"
+    },
+    "wr_c": {
+      "approved_fingerprint": null,
+      "fingerprint": "sha256:782fc9f17a2d86bc4d8fd2a59b13be2eb8ef4d4bcba16256c50af7a90b702ea8",
+      "game_exemplar": false,
+      "history": [
+        [
+          "built",
+          "2026-12-18T10:56:19Z"
+        ],
+        [
+          "built",
+          "2026-12-18T13:33:47Z"
+        ],
+        [
+          "built",
+          "2026-12-18T13:56:40Z"
+        ],
+        [
+          "built",
+          "2026-12-18T14:03:17Z"
         ]
       ],
       "inputs": {},

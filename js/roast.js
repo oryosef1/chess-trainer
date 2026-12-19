@@ -120,9 +120,10 @@ export const openingSide = name => (/Defen[cs]e$|^(Englund|Benko|Budapest|Albin|
 
 // games: his analysed games (any weeks); cls: id -> classifyGame result; labels: id -> label counts (labelCounts).
 // opts: weekKey (required), prevWeek (key, default the week before), book (review.js makeBook), openings (data/openings.json), owner (false when an active answer to 1.e4 covers 1...d5: no 1...d5 card),
-// voidIds (a Set of game ids whose result is left out, js/fairplay.js: a game against an account closed for cheating; its moves still count).
+// voidIds (a Set of game ids whose result is left out, js/fairplay.js: a game against an account closed for cheating; its moves still count),
+// site (the main site, whose rating series the cover reads; js/stats.js).
 // -> null (fewer than 3 games), else { key, from, to, n, wins, cards: [{ id, big, label, line, sit, tpl, facts, board, ... }] }
-export function roastWeek(games, cls, labels, { weekKey, prevWeek = null, book = null, openings = null, owner = true, trend = true, voidIds = null } = {}) {
+export function roastWeek(games, cls, labels, { weekKey, prevWeek = null, book = null, openings = null, owner = true, trend = true, voidIds = null, site = null } = {}) {
   const W = weekAt(weekKey), all = games.filter(g => g.ev && !g.pending && cls[g.id]).slice().sort((a, b) => a.end - b.end);
   const gs = all.filter(g => g.end * 1000 >= W.start && g.end * 1000 < W.end);
   if (gs.length < MIN_GAMES) return null;
@@ -142,7 +143,7 @@ export function roastWeek(games, cls, labels, { weekKey, prevWeek = null, book =
   /* 1. cover */
   {
     // the rating A -> B of the week (js/stats.js ratingSpan): after the last game before it -> after its last game (myElo is the rating after the game)
-    const wins = rgs.filter(g => sc.get(g.id) === 1).length, span = ratingSpan(allR, W.start, W.end);
+    const wins = rgs.filter(g => sc.get(g.id) === 1).length, span = ratingSpan(allR, W.start, W.end, null, site); // (site: the main site's series, js/stats.js)
     const start = span.from, end = span.to, diff = span.diff;
     const sit = diff == null ? 'cover.noelo' : diff >= 5 ? 'cover.up' : diff <= -5 ? 'cover.down' : 'cover.flat';
     const dd = Math.abs(diff || 0), line = say(sit, seed('cover'), { d: dd >= 2 ? dd : null, n: gs.length, wins });

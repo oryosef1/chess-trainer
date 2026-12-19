@@ -152,11 +152,22 @@ add(`His ${ph(0)} walks towards the centre. In an endgame an active ${ph(1)} is 
 add(`His ${ph(0)} moves forward, deep into your half.`, `ה${ph(0)} שלו מתקדם עמוק לחצי שלך.`);
 add(`His ${ph(0)} moves forward with check, deep into your half.`, `ה${ph(0)} שלו מתקדם עם שח, עמוק לחצי שלך.`);
 add(`His ${ph(0)} becomes active. In ${ph(1)} endings an active ${ph(2)} is often worth a ${ph(3)}.`, `הוא מפעיל את ה${ph(0)} שלו. בסיום שבו לכל צד נשאר ${ph(1)}, ${ph(2)} פעיל שווה הרבה פעמים ${ph(3)}.`);
-add(`The better move was a capture. Before you move, look at what each ${ph(0)} push, check and capture does.`, `המסע הטוב יותר היה לקיחה. לפני שאתה משחק, בדוק כל דחיפת ${ph(0)}, כל שח וכל לקיחה.`);
-add(`The better move was a check. Before you move, look at what each ${ph(0)} push, check and capture does.`, `המסע הטוב יותר היה שח. לפני שאתה משחק, בדוק כל דחיפת ${ph(0)}, כל שח וכל לקיחה.`);
-add(`The better move was a ${ph(0)} move. Before you move, look at what each ${ph(1)} push, check and capture does.`, `המסע הטוב יותר היה מסע של ה${ph(0)}. לפני שאתה משחק, בדוק כל דחיפת ${ph(1)}, כל שח וכל לקיחה.`);
+add(`The better move was a capture. Before you move, look at what each ${ph(0)} push, check and capture does.`, `המסע הטוב יותר היה לקיחה. לפני שאתה משחק, תבדוק כל דחיפת ${ph(0)}, כל שח וכל לקיחה.`);
+add(`The better move was a check. Before you move, look at what each ${ph(0)} push, check and capture does.`, `המסע הטוב יותר היה שח. לפני שאתה משחק, תבדוק כל דחיפת ${ph(0)}, כל שח וכל לקיחה.`);
+add(`The better move was a ${ph(0)} move. Before you move, look at what each ${ph(1)} push, check and capture does.`, `המסע הטוב יותר היה מסע של ה${ph(0)}. לפני שאתה משחק, תבדוק כל דחיפת ${ph(1)}, כל שח וכל לקיחה.`);
 add(`${ph(0)} kept the advantage: ${ph(1)}.`, `${ph(0)} היה שומר על היתרון: ${ph(1)}.`);
 add(`${ph(0)} kept the balance: ${ph(1)}.`, `${ph(0)} היה שומר על האיזון: ${ph(1)}.`);
 add(`${ph(0)} held on best: ${ph(1)}.`, `${ph(0)} היה מחזיק הכי טוב: ${ph(1)}.`);
+
+// whyNotText's forms without "Try again." (the review's Retry, 2026-12-18)
+add('⟦0⟧ is not the best: he answers ⟦1⟧, and your chances fall from ⟦2⟧ to ⟦3⟧.', '⟦0⟧ זה לא הכי טוב: הוא עונה ⟦1⟧, והסיכויים שלך יורדים מ־⟦2⟧ ל־⟦3⟧.');
+add('⟦0⟧ is not the best: he answers ⟦1⟧.', '⟦0⟧ זה לא הכי טוב: הוא עונה ⟦1⟧.');
+add('⟦0⟧ is an even trade after ⟦1⟧, but it leaves you winning.', '⟦0⟧ היא החלפה שווה אחרי ⟦1⟧, אבל היא משאירה אותך מנצח.');
+add('⟦0⟧ is an even trade after ⟦1⟧, but it leaves you clearly better.', '⟦0⟧ היא החלפה שווה אחרי ⟦1⟧, אבל היא משאירה אותך טוב יותר בבירור.');
+add('⟦0⟧ is an even trade after ⟦1⟧, but it leaves you a bit better.', '⟦0⟧ היא החלפה שווה אחרי ⟦1⟧, אבל היא משאירה אותך עדיפה מעט.');
+add('⟦0⟧ is an even trade after ⟦1⟧, but it leaves you about equal.', '⟦0⟧ היא החלפה שווה אחרי ⟦1⟧, אבל היא משאירה אותך בשוויון בערך.');
+add('⟦0⟧ is an even trade after ⟦1⟧, but it leaves you a bit worse.', '⟦0⟧ היא החלפה שווה אחרי ⟦1⟧, אבל היא משאירה אותך קצת גרוע יותר.');
+add('⟦0⟧ is an even trade after ⟦1⟧, but it leaves you clearly worse.', '⟦0⟧ היא החלפה שווה אחרי ⟦1⟧, אבל היא משאירה אותך גרוע יותר בבירור.');
+add('⟦0⟧ is an even trade after ⟦1⟧, but it leaves you losing.', '⟦0⟧ היא החלפה שווה אחרי ⟦1⟧, אבל היא משאירה אותך מפסיד.');
 
 export const HE_EXPLAIN = E;

@@ -401,180 +401,180 @@ html[data-skin] input[type=file]::file-selector-button{color:var(--brand-ink)}
 /* Neon: everything glows in its own colour on the violet grid, cyan for go, hot pink for danger */
 [data-marks=neon]{
   --mk-from:#a6f4ff;--mk-to:#14dcff;--mk-last-op:0.3;--mk-sel:#ff9fd2;--mk-sel-op:0.35;--mk-check:#ff2a93;--mk-check-op:0.6;--mk-hint:#a98bff;--mk-hint-op:0.4;--mk-zone:#ffd23f;--mk-zone-op:0.3;
-  --mk-dot:#a6f4ff;--mk-dot-op:0.85;--mk-cap:#14dcff;--mk-cap-op:0.9;--mk-halo:#06050c;--mk-halo-w:3;--mk-fx:drop-shadow(0 0 3px);--mk-shape:round;--mk-render:auto;
-  --ar-good:#14dcff;--ar-bad:#fd599e;--ar-warn:#ffd23f;--ar-info:#a98bff;--ar-op:0.95;--ar-w:1;--ar-cap:round;--ar-dash:none;--ar-halo-w:0.1;--ar-rim:none;
+  --mk-dot:#a6f4ff;--mk-dot-op:0.75;--mk-cap:#14dcff;--mk-cap-op:0.75;--mk-halo:#06050c;--mk-halo-w:3;--mk-fx:drop-shadow(0 0 3px);--mk-shape:round;--mk-render:auto;
+  --ar-good:#14dcff;--ar-bad:#fd599e;--ar-warn:#ffd23f;--ar-info:#a98bff;--ar-op:0.65;--ar-w:1;--ar-cap:round;--ar-dash:none;--ar-halo-w:0.1;--ar-rim:none;
   --ar-fx:drop-shadow(0 0 4px);
-  --rc-ok:var(--ar-good);--rc-bad:var(--ar-bad);--rc-info:var(--ar-info);--rc-warn:var(--ar-warn);--rc-op:0.95;
+  --rc-ok:var(--ar-good);--rc-bad:var(--ar-bad);--rc-info:var(--ar-info);--rc-warn:var(--ar-warn);--rc-op:0.65;
   --mk-promo:#151329;--mk-promo-op:0.92;--mk-promo-line:#14dcff;--mk-hover:#ff2a93;--mk-ghost:drop-shadow(0 0 10px #14dcff99);--mk-badge:drop-shadow(0 0 4px #14dcffb3);--mk-lb-op:0.45;
 }
 /* Marble: gold for the last move; pale marks outlined in Nero, so they read on the white Carrara (by the outline) and on the verde (by the fill) */
 [data-marks=marble]{
   --mk-from:#d9ab4f;--mk-to:#d9ab4f;--mk-last-op:0.5;--mk-sel:#f4d68a;--mk-sel-op:0.6;--mk-check:#c9362c;--mk-check-op:0.65;--mk-hint:#6fa8ff;--mk-hint-op:0.4;--mk-zone:#c9362c;--mk-zone-op:0.35;
-  --mk-dot:#b9b099;--mk-dot-op:0.9;--mk-cap:#daac50;--mk-cap-op:0.9;--mk-halo:#19191d;--mk-halo-w:4;--mk-fx:none;--mk-shape:round;--mk-render:auto;
-  --ar-good:#7bcca2;--ar-bad:#e46353;--ar-warn:#d9ab4f;--ar-info:#7199f1;--ar-op:1;--ar-w:1;--ar-cap:round;--ar-dash:none;--ar-halo-w:0.16;--ar-rim:#fbfaf7;
+  --mk-dot:#b9b099;--mk-dot-op:0.75;--mk-cap:#daac50;--mk-cap-op:0.75;--mk-halo:#19191d;--mk-halo-w:4;--mk-fx:none;--mk-shape:round;--mk-render:auto;
+  --ar-good:#7bcca2;--ar-bad:#e46353;--ar-warn:#d9ab4f;--ar-info:#7199f1;--ar-op:0.65;--ar-w:1;--ar-cap:round;--ar-dash:none;--ar-halo-w:0.16;--ar-rim:#fbfaf7;
   --ar-fx:none;
-  --rc-ok:var(--ar-good);--rc-bad:var(--ar-bad);--rc-info:var(--ar-info);--rc-warn:var(--ar-warn);--rc-op:1;
+  --rc-ok:var(--ar-good);--rc-bad:var(--ar-bad);--rc-info:var(--ar-info);--rc-warn:var(--ar-warn);--rc-op:0.65;
   --mk-promo:#fbfaf7;--mk-promo-op:0.92;--mk-promo-line:#ccc8be;--mk-hover:#d9ab4f;--mk-ghost:drop-shadow(0 6px 8px #00000066);--mk-badge:drop-shadow(0 1px 2px #00000066);--mk-lb-op:0.4;
 }
 /* Lava: molten marks that glow over the basalt, outlined in obsidian so they keep reading when the board gets lighter; a cooled teal for go */
 [data-marks=lava]{
   --mk-from:#ff9a2e;--mk-to:#ff9a2e;--mk-last-op:0.38;--mk-sel:#ffd86b;--mk-sel-op:0.35;--mk-check:#ff4a1c;--mk-check-op:0.6;--mk-hint:#5ee8c8;--mk-hint-op:0.3;--mk-zone:#f05a14;--mk-zone-op:0.32;
-  --mk-dot:#ffd86b;--mk-dot-op:0.9;--mk-cap:#fead50;--mk-cap-op:0.9;--mk-halo:#0a0605;--mk-halo-w:4;--mk-fx:drop-shadow(0 0 3px);--mk-shape:round;--mk-render:auto;
-  --ar-good:#71f9d8;--ar-bad:#fd9e7d;--ar-warn:#ffd86b;--ar-info:#9fb8ff;--ar-op:0.95;--ar-w:1;--ar-cap:round;--ar-dash:none;--ar-halo-w:0.16;--ar-rim:none;
+  --mk-dot:#ffd86b;--mk-dot-op:0.75;--mk-cap:#fead50;--mk-cap-op:0.75;--mk-halo:#0a0605;--mk-halo-w:4;--mk-fx:drop-shadow(0 0 3px);--mk-shape:round;--mk-render:auto;
+  --ar-good:#71f9d8;--ar-bad:#fd9e7d;--ar-warn:#ffd86b;--ar-info:#9fb8ff;--ar-op:0.65;--ar-w:1;--ar-cap:round;--ar-dash:none;--ar-halo-w:0.16;--ar-rim:none;
   --ar-fx:drop-shadow(0 0 4px);
-  --rc-ok:var(--ar-good);--rc-bad:var(--ar-bad);--rc-info:var(--ar-info);--rc-warn:var(--ar-warn);--rc-op:0.95;
+  --rc-ok:var(--ar-good);--rc-bad:var(--ar-bad);--rc-info:var(--ar-info);--rc-warn:var(--ar-warn);--rc-op:0.65;
   --mk-promo:#1f1715;--mk-promo-op:0.92;--mk-promo-line:#f05a14;--mk-hover:#ff9a2e;--mk-ghost:drop-shadow(0 0 10px #f05a1499);--mk-badge:drop-shadow(0 0 3px #f05a14b3);--mk-lb-op:0.45;
 }
 /* Gold & Silver: jewellery on velvet; marks rimmed in chrome with a bevel, gold for the last move */
 [data-marks=metal]{
   --mk-from:#e5b347;--mk-to:#fbe39a;--mk-last-op:0.42;--mk-sel:#f6f7f9;--mk-sel-op:0.3;--mk-check:#ff4d4d;--mk-check-op:0.6;--mk-hint:#8fb3ff;--mk-hint-op:0.4;--mk-zone:#3f8f58;--mk-zone-op:0.55;
-  --mk-dot:#e9edf2;--mk-dot-op:0.9;--mk-cap:#e5b347;--mk-cap-op:0.9;--mk-halo:#e9edf2;--mk-halo-w:0;--mk-fx:drop-shadow(0 1.2px 0 #0c0d10);--mk-shape:round;--mk-render:auto;
-  --ar-good:#5fd283;--ar-bad:#ff4d4d;--ar-warn:#e5b347;--ar-info:#8fb3ff;--ar-op:0.95;--ar-w:1;--ar-cap:round;--ar-dash:none;--ar-halo-w:0.13;--ar-rim:none;
+  --mk-dot:#e9edf2;--mk-dot-op:0.75;--mk-cap:#e5b347;--mk-cap-op:0.75;--mk-halo:#e9edf2;--mk-halo-w:0;--mk-fx:drop-shadow(0 1.2px 0 #0c0d10);--mk-shape:round;--mk-render:auto;
+  --ar-good:#5fd283;--ar-bad:#ff4d4d;--ar-warn:#e5b347;--ar-info:#8fb3ff;--ar-op:0.65;--ar-w:1;--ar-cap:round;--ar-dash:none;--ar-halo-w:0.13;--ar-rim:none;
   --ar-fx:drop-shadow(0 1.5px 0 #0c0d10);
-  --rc-ok:var(--ar-good);--rc-bad:var(--ar-bad);--rc-info:var(--ar-info);--rc-warn:var(--ar-warn);--rc-op:0.95;
+  --rc-ok:var(--ar-good);--rc-bad:var(--ar-bad);--rc-info:var(--ar-info);--rc-warn:var(--ar-warn);--rc-op:0.65;
   --mk-promo:#2a0d17;--mk-promo-op:0.92;--mk-promo-line:#e5b347;--mk-hover:#e5b347;--mk-ghost:drop-shadow(0 8px 10px #00000099);--mk-badge:drop-shadow(0 1px 3px #000000b3);--mk-lb-op:0.4;
 }
 /* Ice: a glint of sun for the last move, deep-blue dots, bright marks outlined in deep frozen blue */
 [data-marks=ice]{
   --mk-from:#ffd36b;--mk-to:#ffd36b;--mk-last-op:0.5;--mk-sel:#3fe0c8;--mk-sel-op:0.45;--mk-check:#ff4d5e;--mk-check-op:0.6;--mk-hint:#8a7dff;--mk-hint-op:0.38;--mk-zone:#ff4d5e;--mk-zone-op:0.3;
   --mk-dot:#0e2a42;--mk-dot-op:0.75;--mk-cap:#0e2a42;--mk-cap-op:0.75;--mk-halo:#0e2a42;--mk-halo-w:0;--mk-fx:none;--mk-shape:round;--mk-render:auto;
-  --ar-good:#0b8676;--ar-bad:#a3022b;--ar-warn:#a97003;--ar-info:#5752cd;--ar-op:0.95;--ar-w:1;--ar-cap:round;--ar-dash:none;--ar-halo-w:0.16;--ar-rim:none;
+  --ar-good:#0b8676;--ar-bad:#a3022b;--ar-warn:#a97003;--ar-info:#5752cd;--ar-op:0.65;--ar-w:1;--ar-cap:round;--ar-dash:none;--ar-halo-w:0.16;--ar-rim:none;
   --ar-fx:none;
-  --rc-ok:var(--ar-good);--rc-bad:var(--ar-bad);--rc-info:var(--ar-info);--rc-warn:var(--ar-warn);--rc-op:0.95;
+  --rc-ok:var(--ar-good);--rc-bad:var(--ar-bad);--rc-info:var(--ar-info);--rc-warn:var(--ar-warn);--rc-op:0.65;
   --mk-promo:#f8fdff;--mk-promo-op:0.92;--mk-promo-line:#b5d5e5;--mk-hover:#5d9bbf;--mk-ghost:drop-shadow(0 6px 8px #00000066);--mk-badge:drop-shadow(0 1px 2px #00000066);--mk-lb-op:0.4;
 }
 /* Glass: a honey glint for the last move, smoked-glass dots, aqua and coral marks outlined in smoke */
 [data-marks=glass]{
   --mk-from:#f2b33d;--mk-to:#f2b33d;--mk-last-op:0.5;--mk-sel:#4fd6c4;--mk-sel-op:0.45;--mk-check:#ff5a4a;--mk-check-op:0.6;--mk-hint:#7c9cff;--mk-hint-op:0.4;--mk-zone:#ff5a4a;--mk-zone-op:0.3;
-  --mk-dot:#24282e;--mk-dot-op:0.8;--mk-cap:#24282e;--mk-cap-op:0.8;--mk-halo:#24282e;--mk-halo-w:0;--mk-fx:none;--mk-shape:round;--mk-render:auto;
-  --ar-good:#015048;--ar-bad:#cf2c28;--ar-warn:#7d5704;--ar-info:#1352aa;--ar-op:0.95;--ar-w:1;--ar-cap:round;--ar-dash:none;--ar-halo-w:0.16;--ar-rim:none;
+  --mk-dot:#24282e;--mk-dot-op:0.75;--mk-cap:#24282e;--mk-cap-op:0.75;--mk-halo:#24282e;--mk-halo-w:0;--mk-fx:none;--mk-shape:round;--mk-render:auto;
+  --ar-good:#015048;--ar-bad:#cf2c28;--ar-warn:#7d5704;--ar-info:#1352aa;--ar-op:0.65;--ar-w:1;--ar-cap:round;--ar-dash:none;--ar-halo-w:0.16;--ar-rim:none;
   --ar-fx:none;
-  --rc-ok:var(--ar-good);--rc-bad:var(--ar-bad);--rc-info:var(--ar-info);--rc-warn:var(--ar-warn);--rc-op:0.95;
+  --rc-ok:var(--ar-good);--rc-bad:var(--ar-bad);--rc-info:var(--ar-info);--rc-warn:var(--ar-warn);--rc-op:0.65;
   --mk-promo:#faf7f1;--mk-promo-op:0.92;--mk-promo-line:#c9bfad;--mk-hover:#4fd6c4;--mk-ghost:drop-shadow(0 6px 8px #00000066);--mk-badge:drop-shadow(0 1px 2px #00000066);--mk-lb-op:0.4;
 }
 /* Candy: sprinkle colours with a dark berry contour like its pieces; cherry dots */
 [data-marks=candy]{
   --mk-from:#ffd23e;--mk-to:#ffd23e;--mk-last-op:0.55;--mk-sel:#c77dff;--mk-sel-op:0.4;--mk-check:#e0284a;--mk-check-op:0.6;--mk-hint:#3ec5ff;--mk-hint-op:0.4;--mk-zone:#c77dff;--mk-zone-op:0.35;
-  --mk-dot:#a3112c;--mk-dot-op:0.85;--mk-cap:#a3112c;--mk-cap-op:0.85;--mk-halo:#3a1424;--mk-halo-w:0;--mk-fx:none;--mk-shape:round;--mk-render:auto;
-  --ar-good:#029842;--ar-bad:#aa0a32;--ar-warn:#bb8004;--ar-info:#0b7ba3;--ar-op:0.95;--ar-w:1.15;--ar-cap:round;--ar-dash:none;--ar-halo-w:0.16;--ar-rim:none;
+  --mk-dot:#a3112c;--mk-dot-op:0.75;--mk-cap:#a3112c;--mk-cap-op:0.75;--mk-halo:#3a1424;--mk-halo-w:0;--mk-fx:none;--mk-shape:round;--mk-render:auto;
+  --ar-good:#029842;--ar-bad:#aa0a32;--ar-warn:#bb8004;--ar-info:#0b7ba3;--ar-op:0.65;--ar-w:1.15;--ar-cap:round;--ar-dash:none;--ar-halo-w:0.16;--ar-rim:none;
   --ar-fx:none;
-  --rc-ok:var(--ar-good);--rc-bad:var(--ar-bad);--rc-info:var(--ar-info);--rc-warn:var(--ar-warn);--rc-op:0.95;
+  --rc-ok:var(--ar-good);--rc-bad:var(--ar-bad);--rc-info:var(--ar-info);--rc-warn:var(--ar-warn);--rc-op:0.65;
   --mk-promo:#fffafb;--mk-promo-op:0.92;--mk-promo-line:#f5bccf;--mk-hover:#f08ab6;--mk-ghost:drop-shadow(0 6px 8px #00000066);--mk-badge:drop-shadow(0 1px 2px #00000066);--mk-lb-op:0.4;
 }
 /* Pixel: 16-bit marks, square dots and rings, blocky stepped arrowheads with square ends, a hard black pixel outline; no blending */
 [data-marks=pixel]{
   --mk-from:#ffe066;--mk-to:#ffe066;--mk-last-op:0.6;--mk-sel:#b07cc6;--mk-sel-op:0.5;--mk-check:#e8403a;--mk-check-op:0.65;--mk-hint:#6fb8ff;--mk-hint-op:0.45;--mk-zone:#e8403a;--mk-zone-op:0.45;
-  --mk-dot:#fffaf0;--mk-dot-op:1;--mk-cap:#fffaf0;--mk-cap-op:1;--mk-halo:#000000;--mk-halo-w:2.5;--mk-fx:none;--mk-shape:pixel;--mk-render:crispEdges;
-  --ar-good:#014e0b;--ar-bad:#ff5b4f;--ar-warn:#a7900d;--ar-info:#a673bc;--ar-op:1;--ar-w:1.15;--ar-cap:square;--ar-dash:none;--ar-halo-w:0.22;--ar-rim:#fffaf0;
+  --mk-dot:#fffaf0;--mk-dot-op:0.75;--mk-cap:#fffaf0;--mk-cap-op:0.75;--mk-halo:#000000;--mk-halo-w:2.5;--mk-fx:none;--mk-shape:pixel;--mk-render:crispEdges;
+  --ar-good:#014e0b;--ar-bad:#ff5b4f;--ar-warn:#a7900d;--ar-info:#a673bc;--ar-op:0.65;--ar-w:1.15;--ar-cap:square;--ar-dash:none;--ar-halo-w:0.22;--ar-rim:#fffaf0;
   --ar-fx:none;
-  --rc-ok:var(--ar-good);--rc-bad:var(--ar-bad);--rc-info:var(--ar-info);--rc-warn:var(--ar-warn);--rc-op:1;
+  --rc-ok:var(--ar-good);--rc-bad:var(--ar-bad);--rc-info:var(--ar-info);--rc-warn:var(--ar-warn);--rc-op:0.65;
   --mk-promo:#fffaf0;--mk-promo-op:0.92;--mk-promo-line:#1a0f1f;--mk-hover:#e8a628;--mk-ghost:drop-shadow(3px 3px 0 #1a0f1f99);--mk-badge:drop-shadow(3px 3px 0 #1a0f1f80);--mk-lb-op:0.45;
 }
 /* Game Boy: the handheld's greens in flat pixel steps, the darkest green for go and the outline, the power-light red for danger */
 [data-marks=gameboy]{
   --mk-from:#306230;--mk-to:#306230;--mk-last-op:0.6;--mk-sel:#0f380f;--mk-sel-op:0.35;--mk-check:#e0283a;--mk-check-op:0.6;--mk-hint:#ffffe0;--mk-hint-op:0.75;--mk-zone:#306230;--mk-zone-op:0.55;
-  --mk-dot:#0f380f;--mk-dot-op:1;--mk-cap:#0f380f;--mk-cap-op:1;--mk-halo:#0f380f;--mk-halo-w:0;--mk-fx:none;--mk-shape:pixel;--mk-render:crispEdges;
-  --ar-good:#0f380f;--ar-bad:#dc2338;--ar-warn:#f8ffd8;--ar-info:#565caa;--ar-op:1;--ar-w:1.15;--ar-cap:square;--ar-dash:none;--ar-halo-w:0.22;--ar-rim:none;
+  --mk-dot:#0f380f;--mk-dot-op:0.75;--mk-cap:#0f380f;--mk-cap-op:0.75;--mk-halo:#0f380f;--mk-halo-w:0;--mk-fx:none;--mk-shape:pixel;--mk-render:crispEdges;
+  --ar-good:#0f380f;--ar-bad:#dc2338;--ar-warn:#f8ffd8;--ar-info:#565caa;--ar-op:0.65;--ar-w:1.15;--ar-cap:square;--ar-dash:none;--ar-halo-w:0.22;--ar-rim:none;
   --ar-fx:none;
-  --rc-ok:var(--ar-good);--rc-bad:var(--ar-bad);--rc-info:var(--ar-info);--rc-warn:var(--ar-warn);--rc-op:1;
+  --rc-ok:var(--ar-good);--rc-bad:var(--ar-bad);--rc-info:var(--ar-info);--rc-warn:var(--ar-warn);--rc-op:0.65;
   --mk-promo:#d8e39c;--mk-promo-op:0.92;--mk-promo-line:#0f380f;--mk-hover:#8bac0f;--mk-ghost:drop-shadow(3px 3px 0 #0f380f80);--mk-badge:drop-shadow(3px 3px 0 #0f380f80);--mk-lb-op:0.45;
 }
 /* Blueprint: drafting marks, dashed thin arrows outlined in the white drawing line, coloured pencil inside */
 [data-marks=blueprint]{
   --mk-from:#ffe14a;--mk-to:#ffe14a;--mk-last-op:0.35;--mk-sel:#eaf4ff;--mk-sel-op:0.35;--mk-check:#ff5a5a;--mk-check-op:0.55;--mk-hint:#7dffb0;--mk-hint-op:0.3;--mk-zone:#ff5a5a;--mk-zone-op:0.3;
-  --mk-dot:#eaf4ff;--mk-dot-op:0.96;--mk-cap:#eaf4ff;--mk-cap-op:0.96;--mk-halo:#08182e;--mk-halo-w:3;--mk-fx:none;--mk-shape:round;--mk-render:auto;
-  --ar-good:#7cfeaf;--ar-bad:#fe9b93;--ar-warn:#ffe25b;--ar-info:#cab6ff;--ar-op:0.95;--ar-w:0.9;--ar-cap:butt;--ar-dash:2.2 .7;--ar-halo-w:0.13;--ar-rim:none;
+  --mk-dot:#eaf4ff;--mk-dot-op:0.75;--mk-cap:#eaf4ff;--mk-cap-op:0.75;--mk-halo:#08182e;--mk-halo-w:3;--mk-fx:none;--mk-shape:round;--mk-render:auto;
+  --ar-good:#7cfeaf;--ar-bad:#fe9b93;--ar-warn:#ffe25b;--ar-info:#cab6ff;--ar-op:0.65;--ar-w:0.9;--ar-cap:butt;--ar-dash:2.2 .7;--ar-halo-w:0.13;--ar-rim:none;
   --ar-fx:none;
-  --rc-ok:var(--ar-good);--rc-bad:var(--ar-bad);--rc-info:var(--ar-info);--rc-warn:var(--ar-warn);--rc-op:0.95;
+  --rc-ok:var(--ar-good);--rc-bad:var(--ar-bad);--rc-info:var(--ar-info);--rc-warn:var(--ar-warn);--rc-op:0.65;
   --mk-promo:#1d4b80;--mk-promo-op:0.92;--mk-promo-line:#eaf4ff;--mk-hover:#eaf4ff;--mk-ghost:drop-shadow(0 6px 8px #08182e80);--mk-badge:drop-shadow(0 1px 2px #00000066);--mk-lb-op:0.4;
 }
 /* Chalkboard: chalk marks, dashed and rough, pastel chalk outlined in white chalk; white dust for the last move */
 [data-marks=chalk]{
   --mk-from:#f4f6f2;--mk-to:#f4f6f2;--mk-last-op:0.2;--mk-sel:#f7e07a;--mk-sel-op:0.3;--mk-check:#f27a8a;--mk-check-op:0.5;--mk-hint:#9cc8ff;--mk-hint-op:0.3;--mk-zone:#f27a8a;--mk-zone-op:0.25;
-  --mk-dot:#f4f6f2;--mk-dot-op:0.85;--mk-cap:#f4f6f2;--mk-cap-op:0.85;--mk-halo:#f4f6f2;--mk-halo-w:0;--mk-fx:none;--mk-shape:brush;--mk-render:auto;
-  --ar-good:#9fe3a8;--ar-bad:#f27a8a;--ar-warn:#f7e07a;--ar-info:#9cc8ff;--ar-op:0.92;--ar-w:1;--ar-cap:round;--ar-dash:1.4 1.1 .6 1.2;--ar-halo-w:0.16;--ar-rim:none;
+  --mk-dot:#f4f6f2;--mk-dot-op:0.75;--mk-cap:#f4f6f2;--mk-cap-op:0.75;--mk-halo:#f4f6f2;--mk-halo-w:0;--mk-fx:none;--mk-shape:brush;--mk-render:auto;
+  --ar-good:#9fe3a8;--ar-bad:#f27a8a;--ar-warn:#f7e07a;--ar-info:#9cc8ff;--ar-op:0.65;--ar-w:1;--ar-cap:round;--ar-dash:1.4 1.1 .6 1.2;--ar-halo-w:0.16;--ar-rim:none;
   --ar-fx:none;
-  --rc-ok:var(--ar-good);--rc-bad:var(--ar-bad);--rc-info:var(--ar-info);--rc-warn:var(--ar-warn);--rc-op:0.92;
+  --rc-ok:var(--ar-good);--rc-bad:var(--ar-bad);--rc-info:var(--ar-info);--rc-warn:var(--ar-warn);--rc-op:0.65;
   --mk-promo:#2b3532;--mk-promo-op:0.92;--mk-promo-line:#d3d8d4;--mk-hover:#f4f6f2;--mk-ghost:drop-shadow(0 6px 8px #00000080);--mk-badge:drop-shadow(0 1px 2px #00000066);--mk-lb-op:0.4;
 }
 /* Comic: pop-art marks printed flat with the thick black ink line; yellow for the last move */
 [data-marks=comic]{
   --mk-from:#ffe45c;--mk-to:#ffe45c;--mk-last-op:0.55;--mk-sel:#ff6b5e;--mk-sel-op:0.45;--mk-check:#d62828;--mk-check-op:0.6;--mk-hint:#3d6cf0;--mk-hint-op:0.4;--mk-zone:#ff6b5e;--mk-zone-op:0.4;
-  --mk-dot:#101010;--mk-dot-op:0.85;--mk-cap:#101010;--mk-cap-op:0.85;--mk-halo:#101010;--mk-halo-w:0;--mk-fx:none;--mk-shape:round;--mk-render:auto;
-  --ar-good:#039844;--ar-bad:#b50a19;--ar-warn:#c28503;--ar-info:#2761e3;--ar-op:1;--ar-w:1.2;--ar-cap:round;--ar-dash:none;--ar-halo-w:0.22;--ar-rim:none;
+  --mk-dot:#101010;--mk-dot-op:0.75;--mk-cap:#101010;--mk-cap-op:0.75;--mk-halo:#101010;--mk-halo-w:0;--mk-fx:none;--mk-shape:round;--mk-render:auto;
+  --ar-good:#039844;--ar-bad:#b50a19;--ar-warn:#c28503;--ar-info:#2761e3;--ar-op:0.65;--ar-w:1.2;--ar-cap:round;--ar-dash:none;--ar-halo-w:0.22;--ar-rim:none;
   --ar-fx:none;
-  --rc-ok:var(--ar-good);--rc-bad:var(--ar-bad);--rc-info:var(--ar-info);--rc-warn:var(--ar-warn);--rc-op:1;
+  --rc-ok:var(--ar-good);--rc-bad:var(--ar-bad);--rc-info:var(--ar-info);--rc-warn:var(--ar-warn);--rc-op:0.65;
   --mk-promo:#fffcec;--mk-promo-op:0.92;--mk-promo-line:#101010;--mk-hover:#ffc21a;--mk-ghost:drop-shadow(4px 4px 0 #10101080);--mk-badge:drop-shadow(2px 2px 0 #101010);--mk-lb-op:0.4;
 }
 /* Bauhaus: flat solid primaries at full strength, square-ended arrows, no shading; the yellow square for the last move */
 [data-marks=bauhaus]{
   --mk-from:#f2b705;--mk-to:#f2b705;--mk-last-op:0.5;--mk-sel:#1f4fa8;--mk-sel-op:0.3;--mk-check:#d7261e;--mk-check-op:0.6;--mk-hint:#1f4fa8;--mk-hint-op:0.35;--mk-zone:#d7261e;--mk-zone-op:0.35;
-  --mk-dot:#111111;--mk-dot-op:0.8;--mk-cap:#111111;--mk-cap-op:0.8;--mk-halo:#111111;--mk-halo-w:0;--mk-fx:none;--mk-shape:round;--mk-render:auto;
-  --ar-good:#132a6b;--ar-bad:#a81a14;--ar-warn:#704400;--ar-info:#1f1f1f;--ar-op:1;--ar-w:1;--ar-cap:butt;--ar-dash:none;--ar-halo-w:0;--ar-rim:none;
+  --mk-dot:#111111;--mk-dot-op:0.75;--mk-cap:#111111;--mk-cap-op:0.75;--mk-halo:#111111;--mk-halo-w:0;--mk-fx:none;--mk-shape:round;--mk-render:auto;
+  --ar-good:#132a6b;--ar-bad:#a81a14;--ar-warn:#704400;--ar-info:#1f1f1f;--ar-op:0.65;--ar-w:1;--ar-cap:butt;--ar-dash:none;--ar-halo-w:0;--ar-rim:none;
   --ar-fx:none;
-  --rc-ok:var(--ar-good);--rc-bad:var(--ar-bad);--rc-info:var(--ar-info);--rc-warn:var(--ar-warn);--rc-op:1;
+  --rc-ok:var(--ar-good);--rc-bad:var(--ar-bad);--rc-info:var(--ar-info);--rc-warn:var(--ar-warn);--rc-op:0.65;
   --mk-promo:#faf6ea;--mk-promo-op:0.92;--mk-promo-line:#111111;--mk-hover:#f2b705;--mk-ghost:drop-shadow(4px 4px 0 #11111166);--mk-badge:none;--mk-lb-op:0.4;
 }
 /* Jade & Coral: gold for the last move; pale jade and coral marks outlined in ink, so they read on the cream silk and on the indigo */
 [data-marks=jade]{
   --mk-from:#e6bd5c;--mk-to:#e6bd5c;--mk-last-op:0.5;--mk-sel:#a6cdb0;--mk-sel-op:0.5;--mk-check:#d9573f;--mk-check-op:0.65;--mk-hint:#a9b8ff;--mk-hint-op:0.45;--mk-zone:#f39a7b;--mk-zone-op:0.4;
-  --mk-dot:#cebb7d;--mk-dot-op:0.9;--mk-cap:#de8869;--mk-cap-op:0.9;--mk-halo:#10140f;--mk-halo-w:4;--mk-fx:none;--mk-shape:round;--mk-render:auto;
-  --ar-good:#9fc8aa;--ar-bad:#e26e54;--ar-warn:#d3ac4b;--ar-info:#8898dc;--ar-op:0.95;--ar-w:1;--ar-cap:round;--ar-dash:none;--ar-halo-w:0.16;--ar-rim:none;
+  --mk-dot:#cebb7d;--mk-dot-op:0.75;--mk-cap:#de8869;--mk-cap-op:0.75;--mk-halo:#10140f;--mk-halo-w:4;--mk-fx:none;--mk-shape:round;--mk-render:auto;
+  --ar-good:#9fc8aa;--ar-bad:#e26e54;--ar-warn:#d3ac4b;--ar-info:#8898dc;--ar-op:0.65;--ar-w:1;--ar-cap:round;--ar-dash:none;--ar-halo-w:0.16;--ar-rim:none;
   --ar-fx:none;
-  --rc-ok:var(--ar-good);--rc-bad:var(--ar-bad);--rc-info:var(--ar-info);--rc-warn:var(--ar-warn);--rc-op:0.95;
+  --rc-ok:var(--ar-good);--rc-bad:var(--ar-bad);--rc-info:var(--ar-info);--rc-warn:var(--ar-warn);--rc-op:0.65;
   --mk-promo:#fdf8ec;--mk-promo-op:0.92;--mk-promo-line:#cdbb94;--mk-hover:#e6bd5c;--mk-ghost:drop-shadow(0 6px 8px #00000066);--mk-badge:drop-shadow(0 1px 2px #00000066);--mk-lb-op:0.4;
 }
 /* Steampunk: brass-rimmed marks with a riveted bevel on the iron plates; verdigris for go, hot copper for danger */
 [data-marks=steam]{
   --mk-from:#ebc874;--mk-to:#ebc874;--mk-last-op:0.35;--mk-sel:#d99a6c;--mk-sel-op:0.4;--mk-check:#e8603c;--mk-check-op:0.6;--mk-hint:#9cc0e8;--mk-hint-op:0.35;--mk-zone:#e8603c;--mk-zone-op:0.3;
-  --mk-dot:#ebc874;--mk-dot-op:0.9;--mk-cap:#ebc874;--mk-cap-op:0.9;--mk-halo:#0f0b08;--mk-halo-w:3;--mk-fx:drop-shadow(0 1.2px 0 #0f0b08);--mk-shape:round;--mk-render:auto;
-  --ar-good:#6fd6b0;--ar-bad:#f56b46;--ar-warn:#ffd36b;--ar-info:#9cc0e8;--ar-op:0.95;--ar-w:1;--ar-cap:round;--ar-dash:none;--ar-halo-w:0.13;--ar-rim:#ebc874;
+  --mk-dot:#ebc874;--mk-dot-op:0.75;--mk-cap:#ebc874;--mk-cap-op:0.75;--mk-halo:#0f0b08;--mk-halo-w:3;--mk-fx:drop-shadow(0 1.2px 0 #0f0b08);--mk-shape:round;--mk-render:auto;
+  --ar-good:#6fd6b0;--ar-bad:#f56b46;--ar-warn:#ffd36b;--ar-info:#9cc0e8;--ar-op:0.65;--ar-w:1;--ar-cap:round;--ar-dash:none;--ar-halo-w:0.13;--ar-rim:#ebc874;
   --ar-fx:drop-shadow(0 1.5px 0 #0f0b08);
-  --rc-ok:var(--ar-good);--rc-bad:var(--ar-bad);--rc-info:var(--ar-info);--rc-warn:var(--ar-warn);--rc-op:0.95;
+  --rc-ok:var(--ar-good);--rc-bad:var(--ar-bad);--rc-info:var(--ar-info);--rc-warn:var(--ar-warn);--rc-op:0.65;
   --mk-promo:#24282b;--mk-promo-op:0.92;--mk-promo-line:#c99a3c;--mk-hover:#c99a3c;--mk-ghost:drop-shadow(0 8px 10px #00000099);--mk-badge:drop-shadow(0 1px 3px #000000b3);--mk-lb-op:0.4;
 }
 /* Space: starlight marks that glow on the starfield, aurora green for go, a red nebula for danger */
 [data-marks=space]{
   --mk-from:#b9a5ff;--mk-to:#b9a5ff;--mk-last-op:0.32;--mk-sel:#6ef2c8;--mk-sel-op:0.3;--mk-check:#ff4f7a;--mk-check-op:0.55;--mk-hint:#ffd86b;--mk-hint-op:0.3;--mk-zone:#ff7ac8;--mk-zone-op:0.3;
-  --mk-dot:#e4e2e6;--mk-dot-op:0.85;--mk-cap:#b9a5ff;--mk-cap-op:0.9;--mk-halo:#05040c;--mk-halo-w:0;--mk-fx:drop-shadow(0 0 3px);--mk-shape:round;--mk-render:auto;
-  --ar-good:#6ef2c8;--ar-bad:#ff4f7a;--ar-warn:#ffd86b;--ar-info:#b9a5ff;--ar-op:0.95;--ar-w:1;--ar-cap:round;--ar-dash:none;--ar-halo-w:0;--ar-rim:none;
+  --mk-dot:#e4e2e6;--mk-dot-op:0.75;--mk-cap:#b9a5ff;--mk-cap-op:0.75;--mk-halo:#05040c;--mk-halo-w:0;--mk-fx:drop-shadow(0 0 3px);--mk-shape:round;--mk-render:auto;
+  --ar-good:#6ef2c8;--ar-bad:#ff4f7a;--ar-warn:#ffd86b;--ar-info:#b9a5ff;--ar-op:0.65;--ar-w:1;--ar-cap:round;--ar-dash:none;--ar-halo-w:0;--ar-rim:none;
   --ar-fx:drop-shadow(0 0 4px);
-  --rc-ok:var(--ar-good);--rc-bad:var(--ar-bad);--rc-info:var(--ar-info);--rc-warn:var(--ar-warn);--rc-op:0.95;
+  --rc-ok:var(--ar-good);--rc-bad:var(--ar-bad);--rc-info:var(--ar-info);--rc-warn:var(--ar-warn);--rc-op:0.65;
   --mk-promo:#13112f;--mk-promo-op:0.92;--mk-promo-line:#5b3cb4;--mk-hover:#b9a5ff;--mk-ghost:drop-shadow(0 0 10px #b9a5ff80);--mk-badge:drop-shadow(0 0 4px #b9a5ffb3);--mk-lb-op:0.45;
 }
 /* Ink Wash: brushed marks with a rough sumi edge and a wash of colour inside: jade for go, a vermilion seal for danger, sakura for the last move */
 [data-marks=ink]{
   --mk-from:#c45a78;--mk-to:#c45a78;--mk-last-op:0.32;--mk-sel:#4a4a4e;--mk-sel-op:0.36;--mk-check:#c0392b;--mk-check-op:0.5;--mk-hint:#2e3f66;--mk-hint-op:0.3;--mk-zone:#c45a78;--mk-zone-op:0.3;
   --mk-dot:#1b1b1d;--mk-dot-op:0.75;--mk-cap:#1b1b1d;--mk-cap-op:0.75;--mk-halo:#1b1b1d;--mk-halo-w:0;--mk-fx:none;--mk-shape:brush;--mk-render:auto;
-  --ar-good:#459361;--ar-bad:#b5261b;--ar-warn:#b6820e;--ar-info:#5666ac;--ar-op:0.94;--ar-w:1;--ar-cap:round;--ar-dash:3.2 .25 1.4 .3;--ar-halo-w:0.16;--ar-rim:none;
+  --ar-good:#459361;--ar-bad:#b5261b;--ar-warn:#b6820e;--ar-info:#5666ac;--ar-op:0.65;--ar-w:1;--ar-cap:round;--ar-dash:3.2 .25 1.4 .3;--ar-halo-w:0.16;--ar-rim:none;
   --ar-fx:none;
-  --rc-ok:var(--ar-good);--rc-bad:var(--ar-bad);--rc-info:var(--ar-info);--rc-warn:var(--ar-warn);--rc-op:0.94;
+  --rc-ok:var(--ar-good);--rc-bad:var(--ar-bad);--rc-info:var(--ar-info);--rc-warn:var(--ar-warn);--rc-op:0.65;
   --mk-promo:#fbf8f0;--mk-promo-op:0.92;--mk-promo-line:#9b978d;--mk-hover:#c9c3b5;--mk-ghost:drop-shadow(0 6px 8px #12121259);--mk-badge:drop-shadow(0 1px 2px #12121266);--mk-lb-op:0.4;
 }
 /* Cyber: neon on the circuit board, all glowing and edged in a 1px chrome line: cyan for go (the green board would swallow a green arrow), hot red for danger, a holo-violet last move, acid-green dots */
 [data-marks=cyber]{
   --mk-from:#b57bff;--mk-to:#b57bff;--mk-last-op:0.38;--mk-sel:#ff2bd6;--mk-sel-op:0.3;--mk-check:#ff2b6e;--mk-check-op:0.55;--mk-hint:#f0f5f8;--mk-hint-op:0.28;--mk-zone:#ffb000;--mk-zone-op:0.28;
-  --mk-dot:#e3ff9e;--mk-dot-op:0.85;--mk-cap:#a6ff00;--mk-cap-op:0.9;--mk-halo:#f0f5f8;--mk-halo-w:0;--mk-fx:drop-shadow(0 0 3px);--mk-shape:round;--mk-render:auto;
-  --ar-good:#2ff0ff;--ar-bad:#ff5a8a;--ar-warn:#ffb000;--ar-info:#cdd6de;--ar-op:0.95;--ar-w:1;--ar-cap:butt;--ar-dash:none;--ar-halo-w:0.1;--ar-rim:none;
+  --mk-dot:#e3ff9e;--mk-dot-op:0.75;--mk-cap:#a6ff00;--mk-cap-op:0.75;--mk-halo:#f0f5f8;--mk-halo-w:0;--mk-fx:drop-shadow(0 0 3px);--mk-shape:round;--mk-render:auto;
+  --ar-good:#2ff0ff;--ar-bad:#ff5a8a;--ar-warn:#ffb000;--ar-info:#cdd6de;--ar-op:0.65;--ar-w:1;--ar-cap:butt;--ar-dash:none;--ar-halo-w:0.1;--ar-rim:none;
   --ar-fx:drop-shadow(0 0 4px);
-  --rc-ok:var(--ar-good);--rc-bad:var(--ar-bad);--rc-info:var(--ar-info);--rc-warn:var(--ar-warn);--rc-op:0.95;
+  --rc-ok:var(--ar-good);--rc-bad:var(--ar-bad);--rc-info:var(--ar-info);--rc-warn:var(--ar-warn);--rc-op:0.65;
   --mk-promo:#0d2016;--mk-promo-op:0.92;--mk-promo-line:#a6ff00;--mk-hover:#ff2bd6;--mk-ghost:drop-shadow(0 0 10px #2ff0ff80);--mk-badge:drop-shadow(0 0 4px #2ff0ffb3);--mk-lb-op:0.45;
 }
 /* Halloween: a pumpkin glow for the last move, ghost green for go, blood red for danger, everything glowing in the dark */
 [data-marks=spooky]{
   --mk-from:#ffab4a;--mk-to:#ffab4a;--mk-last-op:0.35;--mk-sel:#9dff9a;--mk-sel-op:0.3;--mk-check:#ff3d3d;--mk-check-op:0.55;--mk-hint:#b48cff;--mk-hint-op:0.35;--mk-zone:#f07a12;--mk-zone-op:0.3;
-  --mk-dot:#d9d4e6;--mk-dot-op:0.85;--mk-cap:#ffab4a;--mk-cap-op:0.9;--mk-halo:#0b0610;--mk-halo-w:3;--mk-fx:drop-shadow(0 0 3px);--mk-shape:round;--mk-render:auto;
-  --ar-good:#9dff9a;--ar-bad:#fe8172;--ar-warn:#ffab4a;--ar-info:#b48cff;--ar-op:0.95;--ar-w:1;--ar-cap:round;--ar-dash:none;--ar-halo-w:0.1;--ar-rim:none;
+  --mk-dot:#d9d4e6;--mk-dot-op:0.75;--mk-cap:#ffab4a;--mk-cap-op:0.75;--mk-halo:#0b0610;--mk-halo-w:3;--mk-fx:drop-shadow(0 0 3px);--mk-shape:round;--mk-render:auto;
+  --ar-good:#9dff9a;--ar-bad:#fe8172;--ar-warn:#ffab4a;--ar-info:#b48cff;--ar-op:0.65;--ar-w:1;--ar-cap:round;--ar-dash:none;--ar-halo-w:0.1;--ar-rim:none;
   --ar-fx:drop-shadow(0 0 4px);
-  --rc-ok:var(--ar-good);--rc-bad:var(--ar-bad);--rc-info:var(--ar-info);--rc-warn:var(--ar-warn);--rc-op:0.95;
+  --rc-ok:var(--ar-good);--rc-bad:var(--ar-bad);--rc-info:var(--ar-info);--rc-warn:var(--ar-warn);--rc-op:0.65;
   --mk-promo:#1b1426;--mk-promo-op:0.92;--mk-promo-line:#f07a12;--mk-hover:#f07a12;--mk-ghost:drop-shadow(0 0 10px #f07a1280);--mk-badge:drop-shadow(0 0 4px #9dff9ab3);--mk-lb-op:0.45;
 }
 /* Ocean: sunlight for the last move, deep-sea dots, glowing plankton for go and coral for danger, outlined in the deep */
 [data-marks=ocean]{
   --mk-from:#ffd23f;--mk-to:#ffd23f;--mk-last-op:0.5;--mk-sel:#0b4663;--mk-sel-op:0.38;--mk-check:#ff5a4f;--mk-check-op:0.6;--mk-hint:#b08cff;--mk-hint-op:0.4;--mk-zone:#ff5a4f;--mk-zone-op:0.3;
   --mk-dot:#062a40;--mk-dot-op:0.75;--mk-cap:#062a40;--mk-cap-op:0.75;--mk-halo:#062a40;--mk-halo-w:0;--mk-fx:none;--mk-shape:round;--mk-render:auto;
-  --ar-good:#044b46;--ar-bad:#d53331;--ar-warn:#966600;--ar-info:#5b46d2;--ar-op:0.95;--ar-w:1;--ar-cap:round;--ar-dash:none;--ar-halo-w:0.16;--ar-rim:none;
+  --ar-good:#044b46;--ar-bad:#d53331;--ar-warn:#966600;--ar-info:#5b46d2;--ar-op:0.65;--ar-w:1;--ar-cap:round;--ar-dash:none;--ar-halo-w:0.16;--ar-rim:none;
   --ar-fx:none;
-  --rc-ok:var(--ar-good);--rc-bad:var(--ar-bad);--rc-info:var(--ar-info);--rc-warn:var(--ar-warn);--rc-op:0.95;
+  --rc-ok:var(--ar-good);--rc-bad:var(--ar-bad);--rc-info:var(--ar-info);--rc-warn:var(--ar-warn);--rc-op:0.65;
   --mk-promo:#f7fcfd;--mk-promo-op:0.92;--mk-promo-line:#a6d6e3;--mk-hover:#3e9fbd;--mk-ghost:drop-shadow(0 6px 8px #00000066);--mk-badge:drop-shadow(0 1px 2px #00000066);--mk-lb-op:0.4;
 }

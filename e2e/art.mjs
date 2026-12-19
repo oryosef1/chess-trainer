@@ -14,11 +14,14 @@ import { serve } from './serve.mjs';
 import { launch, openApp, loadBackup, errors, noHorizontalScroll, shot, visibleEnglish } from './helpers.mjs';
 
 const SETS = JSON.parse(readFileSync(new URL('../img/sets/sets.json', import.meta.url), 'utf8'));
+// the sets' Hebrew names (js/i18n.js SET_HE): in Hebrew a tile shows its set's Hebrew name, still as a name (data-notr)
+const SET_HE = Function('return ' + /const SET_HE = (\{[^}]*\})/.exec(readFileSync(new URL('../js/i18n.js', import.meta.url), 'utf8'))[1])();
 const LOOK_SET = { club: 'club', arcade: 'arcade', study: 'study', classic: 'classic' };
 const BT = { green: ['#eeeed2', '#769656'], brown: ['#f0d9b5', '#b58863'], blue: ['#dee3e6', '#8ca2ad'], grey: ['#e4e4e0', '#9a9a94'] };
 const rgb = hex => `rgb(${[1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16)).join(', ')})`;
 const sleep = ms => new Promise(r => setTimeout(r, ms));
-const fileOf = id => `pieces/${id === 'classic' ? 'standard' : id}.svg`;
+let SHAPE = 'studio'; // art({ shape }): the whole file runs under one piece shape (run.mjs runs it under both): the sprite is <set>.svg (studio) or <set>-classic.svg (classic)
+const fileOf = id => id === 'classic' ? 'pieces/standard.svg' : `pieces/${id}${SHAPE === 'classic' ? '-classic' : ''}.svg`;
 const CLEAR = /^(rgba\(0, 0, 0, 0\)|transparent)$/;
 
 // what a board shows: its sprite files, background, rendering, square colours, and whether a piece is drawn (an external <use> has a box once its sprite loaded)
@@ -33,7 +36,8 @@ const boardState = (page, sel) => page.evaluate(s => {
 const imgOk = (page, src) => page.evaluate(u => new Promise(res => { const i = new Image(); i.onload = () => res(i.naturalWidth); i.onerror = () => res(0); i.src = u; }), src);
 const waitDrawn = (page, sel, file) => page.waitForFunction(([s, f]) => { const u = document.querySelector(s + ' svg.cm-chessboard .pieces use'); if (!u || !(h => { const m = /^#ct-(.+)-[wb][kqrbnp]$/.exec(h || ''); return m ? 'pieces/' + m[1] + '.svg' : (h || '').split('#')[0].replace(/^\.\/lib\/cm-assets\//, ''); })(u.getAttribute('href')).includes(f)) return false; try { return u.getBBox().width > 0; } catch (e) { return false; } }, [sel, file], { timeout: 20000 }).then(() => true, () => false);
 
-export async function art({ url, browser }) {
+export async function art({ url, browser, shape = 'studio' }) {
+  SHAPE = shape;
   const backup = process.env.CT_BACKUP && existsSync(process.env.CT_BACKUP) ? process.env.CT_BACKUP : null;
   if (!backup) console.log('art: CT_BACKUP not set or not found, the review badge checks are skipped');
   let fails = 0;
@@ -44,7 +48,7 @@ export async function art({ url, browser }) {
     const dev = (phone ? 'phone' : 'computer') + '-' + lang, en = lang === 'en', vp = phone ? 'phone' : 'computer';
     if (process.env.CT_ONLY && !process.env.CT_ONLY.split(',').includes(dev)) continue;
     console.log(`\n-- ${dev} --`);
-    const { page, close } = await launch({ phone, lang, baseURL: url, browser, look: 'club' });
+    const { page, close } = await launch({ phone, lang, baseURL: url, browser, look: 'club', shape: SHAPE });
     const errs = errors(page), bad = [];
     page.on('response', r => { if (r.status() >= 400 && /\/(lib\/cm-assets|img)\//.test(r.url())) bad.push(r.status() + ' ' + r.url().replace(url, '')); });
     const PV = '.setprev .board';
@@ -63,7 +67,7 @@ export async function art({ url, browser }) {
       check(dev, `its title is "${en ? 'Board and pieces' : he['Board and pieces']}"`, g.title === (en ? 'Board and pieces' : he['Board and pieces']), g.title);
       const ids = g.tiles.map(t => t.id);
       check(dev, "the tiles: the look's own first, the 23 sets in sets.json order, Classic last", JSON.stringify(ids) === JSON.stringify(['look', ...SETS.map(s => s.id), 'classic']), ids.join(','));
-      check(dev, 'each set tile shows its tile image and its name as a name (data-notr)', SETS.every(s => { const t = g.tiles.find(x => x.id === s.id); return t && t.src === `img/sets/${s.id}.webp` && t.name.trim() === s.name && t.notr; }), JSON.stringify(g.tiles.slice(1, 3)));
+      check(dev, 'each set tile shows its tile image and its name as a name (data-notr)', SETS.every(s => { const t = g.tiles.find(x => x.id === s.id); return t && t.src === `img/sets/${s.id}.webp` && t.name.trim() === (en ? s.name : SET_HE[s.id] || s.name) && t.notr; }), JSON.stringify(g.tiles.slice(1, 3)));
       const own = g.tiles[0], cl = g.tiles[g.tiles.length - 1];
       check(dev, "\"The look's own\" shows the look's tile (Club Night) and is the current one", own.src === 'img/sets/club.webp' && own.on && own.pressed === 'true' && own.name.trim() === (en ? "The look's own" : he["The look's own"]), JSON.stringify(own));
       check(dev, 'Classic is last, drawn with its own pieces, named in the language', cl.svg && cl.name.trim() === (en ? 'Classic' : he.Classic) && !cl.on, JSON.stringify(cl));
@@ -80,7 +84,7 @@ export async function art({ url, browser }) {
       await shot(page, `art-gallery-${vp}${en ? '' : '-he'}`);
 
       // ---- the look's own board (club) under the preview, then picks; the preview board is restyled in place (same svg)
-      check(dev, "the preview shows the look's own set: Club Night's pieces and board", await waitDrawn(page, PV, 'pieces/club.svg'), JSON.stringify(await boardState(page, PV)));
+      check(dev, "the preview shows the look's own set: Club Night's pieces and board", await waitDrawn(page, PV, fileOf('club')), JSON.stringify(await boardState(page, PV)));
       await page.evaluate(s => { document.querySelector(s + ' svg.cm-chessboard').__artTag = 'first'; }, PV);
       for (const id of en ? ['neon', 'pixel', 'study', 'bauhaus'] : ['neon']) {
         const s = SETS.find(x => x.id === id);
@@ -128,9 +132,9 @@ export async function art({ url, browser }) {
           window.__artBoards = [mk('neon', 10), mk('pixel', 200)];
           return true;
         });
-        const okN = await waitDrawn(page, '#art-neon', 'pieces/neon.svg'), okP = await waitDrawn(page, '#art-pixel', 'pieces/pixel.svg');
+        const okN = await waitDrawn(page, '#art-neon', fileOf('neon')), okP = await waitDrawn(page, '#art-pixel', fileOf('pixel'));
         const n = await boardState(page, '#art-neon'), p = await boardState(page, '#art-pixel'), app = await boardState(page, '#b');
-        check(dev, 'two boards on one page show their own sets (no sprite cache), the app\'s board keeps the look\'s own', two && okN && okP && JSON.stringify(n.files) === '["pieces/neon.svg"]' && JSON.stringify(p.files) === '["pieces/pixel.svg"]' && !n.cache && n.bg.includes('boards/neon.webp') && p.bg.includes('boards/pixel.webp') && (!app || JSON.stringify(app.files) === '["pieces/club.svg"]'), JSON.stringify({ n, p, app }));
+        check(dev, 'two boards on one page show their own sets (no sprite cache), the app\'s board keeps the look\'s own', two && okN && okP && JSON.stringify(n.files) === JSON.stringify([fileOf('neon')]) && JSON.stringify(p.files) === JSON.stringify([fileOf('pixel')]) && !n.cache && n.bg.includes('boards/neon.webp') && p.bg.includes('boards/pixel.webp') && (!app || JSON.stringify(app.files) === JSON.stringify([fileOf('club')])), JSON.stringify({ n, p, app }));
         const ov = await page.evaluate(async () => {
           const b = window.__artBoards[0], svg = b.el.querySelector('svg.cm-chessboard');
           b.handle({ type: 'moveInputStarted', squareFrom: 'e2' });
@@ -143,7 +147,7 @@ export async function art({ url, browser }) {
           return { sel, dots, dotFill, promo, dlgFill };
         });
         check(dev, 'a selection and its move dots draw on the image board', ov.sel === 1 && ov.dots >= 2 && !CLEAR.test(ov.dotFill), JSON.stringify(ov));
-        check(dev, "the promotion dialog draws on top, with the set's own pieces", ov.promo.length === 4 && ov.promo.every(h => h.endsWith('pieces/neon.svg')) && !CLEAR.test(ov.dlgFill), JSON.stringify(ov));
+        check(dev, "the promotion dialog draws on top, with the set's own pieces", ov.promo.length === 4 && ov.promo.every(h => h.endsWith(fileOf('neon'))) && !CLEAR.test(ov.dlgFill), JSON.stringify(ov));
         if (!phone) { // a right-click drag draws your own arrow on the image board
           await page.evaluate(() => { const b = window.__artBoards[1]; try { b.cb.setAnnotations({}); } catch (e) { /* none */ } });
           const box = await (await page.$('#art-pixel svg.cm-chessboard')).boundingBox(), sq = box.width / 8, at = (f, r) => [box.x + (f + 0.5) * sq, box.y + (8 - r + 0.5) * sq];

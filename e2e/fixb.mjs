@@ -3,6 +3,7 @@
 //   CT_BACKUP=~/Downloads/chess-trainer-backup-2026-12-15.json node e2e/fixb.mjs
 import { chromium } from 'playwright';
 import { existsSync } from 'node:fs';
+import { collector } from './hecheck.mjs';
 import { launch, openApp, loadBackup, errors, noHorizontalScroll, shot, opponentNames } from './helpers.mjs';
 
 const go = async (page, h, wait = 1200) => { await page.evaluate(h => { location.hash = h; }, h); await page.waitForTimeout(wait); };
@@ -43,6 +44,7 @@ async function tryMove(page, pick = 0) {
 // retry forever, so bring it to the middle of the free band first; the click stays fully strict (visible, enabled, nothing on top of it).
 async function tap(page, el, timeout = 30000) {
   if (!el) return;
+  if (await el.evaluate(b => !b.checkVisibility())) { const o = await page.$('#rv-opts'); if (o && await o.isVisible()) { await o.click(); await page.waitForTimeout(300); } } // (a phone keeps Back to the summary, Play on and Analyze here in the "⋯ More" sheet)
   await el.evaluate(b => {
     const bottom = e => e ? e.getBoundingClientRect().bottom : 0, top = e => e ? e.getBoundingClientRect().top : innerHeight;
     const lo = Math.max(bottom(document.querySelector('.rvwrap')), 0), hi = Math.min(top(document.querySelector('#gameact')), innerHeight);
@@ -52,12 +54,14 @@ async function tap(page, el, timeout = 30000) {
   await el.click({ timeout });
 }
 
+// e2e/he.mjs reads every screen the sweep visits as well (text, moves, glossary): HOOK.fn(where) is called after each look
+export const HOOK = { fn: null };
 // every English sentence on the lesson, endgame, review and game-review screens, in Hebrew. -> Map(sentence -> where)
 export async function hebrewSweep(page, { games = 8, steps = 10, parts = 'lessons,endgames,review' } = {}) {
   const want = new Set(parts.split(','));
   const found = new Map(), ign = opponentNames();
   const note = (where, list) => { for (const s of list) { const e = found.get(s) || new Set(); e.add(where); found.set(s, e); } };
-  const see = async where => note(where, await english(page, ign));
+  const see = async where => { note(where, await english(page, ign)); if (HOOK.fn) await HOOK.fn(where); };
   await go(page, 'games', 1500);
   ign.push(...(await page.$$eval('a.item b', bs => bs.map(b => b.textContent.trim().toLowerCase()))).filter(n => n.length > 2));   // his opponents: names, not sentences
   const ids = await page.evaluate(async () => (await import('/js/lessons.js')).LESSONS.map(l => [l.id, l.kind || l.source || 'puzzles']));
@@ -96,7 +100,7 @@ export async function hebrewSweep(page, { games = 8, steps = 10, parts = 'lesson
   if (want.has('endgames')) for (const id of egs) {
     const where = 'eg-' + id;
     await go(page, where); await see(where);
-    for (let k = 0; k < 20; k++) { const n = await page.$('.dn'); if (!n) break; await n.click(); await page.waitForTimeout(250); if (k % 2 === 0 || k < 4) await see(where + '#demo'); }
+    for (let k = 0; k < 20; k++) { const n = await page.$('.dn'); if (!n || !(await n.isEnabled())) break; await n.click(); await page.waitForTimeout(250); if (k % 2 === 0 || k < 4) await see(where + '#demo'); }
     const start = await page.$('#start'); if (!start) continue;
     await start.click({ timeout: 5000 }).catch(() => {}); await page.waitForTimeout(900); await see(where + '#session');
   }
@@ -218,7 +222,10 @@ export async function fixb({ url, browser }) {
     if (backup) await loadBackup(page, backup);
     else console.log('CT_BACKUP not set: the Hebrew sweep skips the review screens');
     {
+      const col = collector(opponentNames()); HOOK.fn = where => col.see(page, where);   // the same screens, read for moves, banned words and plurals (e2e/hecheck.mjs)
       const found = await hebrewSweep(page, backup ? (phone ? {} : { games: 3, steps: 6, parts: 'lessons,review' }) : { games: 0 });
+      HOOK.fn = null;
+      for (const [name, m] of [['move not isolated left-to-right', col.bares], ['glossary word or wrong plural', col.bad]]) { const l = col.fmt(m); if (l.length) console.log(`Hebrew sweep (${dev}): ${name}: ${l.length}`); for (const x of l.slice(0, 30)) console.log('   ' + x); check(`B6 ${dev}: no ${name} on the lesson, endgame and review screens`, m.size === 0, l.slice(0, 5).join(' | ')); }
       const list = [...found.entries()].map(([s, w]) => `${s}   <=  ${[...w].slice(0, 2).join(', ')}`);
       console.log(`Hebrew sweep (${dev}): ${found.size} English sentences left`); for (const l of list) console.log('   ' + l);
       check(`B6 ${dev}: the Hebrew sweep finds no English sentence (${found.size} left)`, found.size === 0, list.slice(0, 5).join(' | '));
