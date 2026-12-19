@@ -38,9 +38,7 @@ const look = page => page.evaluate(() => {
     font: (document.getElementById('skinfont') || {}).href || '', track: track && vis(track) ? cs(track).backgroundColor : null };
 });
 
-let SHAPE = 'studio'; // skins({ shape }): run under one piece shape (run.mjs runs it under both)
-export async function skins({ url, browser, shape = 'studio' }) {
-  SHAPE = shape;
+export async function skins({ url, browser }) {
   const backup = process.env.CT_BACKUP && existsSync(process.env.CT_BACKUP) ? process.env.CT_BACKUP : null;
   if (!backup) console.log('skins: CT_BACKUP not set or not found: Today has no plan (no Start button) and the drill is the puzzles screen');
   const L = curLook(); let fails = 0;
@@ -53,7 +51,7 @@ export async function skins({ url, browser, shape = 'studio' }) {
     if (process.env.CT_ONLY && !process.env.CT_ONLY.split(',').includes(dev)) continue;
     console.log(`\n-- ${dev} (look ${L}) --`);
     // a light browser: Neon must still be dark (the set decides the mode)
-    const { page, ctx, close } = await launch({ phone, lang, baseURL: url, browser, look: L, scheme: 'light', shape: SHAPE });
+    const { page, ctx, close } = await launch({ phone, lang, baseURL: url, browser, look: L, scheme: 'light' });
     const errs = errors(page);
     const go = async (hash, ms = 1500) => { await page.evaluate(h => { location.hash = h; }, hash); await sleep(ms); };
     const pick = async id => { await go('settings', 1300); await page.click(`#setcard [data-set="${id}"]`); await sleep(500); };
@@ -84,7 +82,7 @@ export async function skins({ url, browser, shape = 'studio' }) {
       const set = await page.evaluate(() => { const b = document.getElementById('modeby'); return { shown: b && !b.hidden, text: b ? b.textContent.trim() : '', dis: [...document.querySelectorAll('#modeopts .opt')].map(o => o.disabled), on: document.querySelector('#modeopts .opt.on')?.dataset.v, sw: document.querySelector('[data-sw="setSkin"]')?.getAttribute('aria-checked'), swText: document.querySelector('[data-sw="setSkin"] b')?.textContent.trim() }; });
       check(dev, 'picking Neon puts its skin on at once, dark in a light browser', st.skin === 'neon' && st.theme === 'dark', JSON.stringify(st));
       check(dev, `the switch "${en ? 'Match the app to the set' : he['Match the app to the set']}" is under the gallery, on`, set.sw === 'true' && set.swText === (en ? 'Match the app to the set' : he['Match the app to the set']), JSON.stringify(set));
-      check(dev, `Colours says "${en ? 'Set by' : he['Set by']} ${en ? 'Neon' : 'ניאון'}", Dark marked, the options off`, set.shown && set.text === `${en ? 'Set by' : he['Set by']} ${en ? 'Neon' : 'ניאון'}` && set.on === 'dark' && set.dis.every(Boolean) && set.dis.length === 3, JSON.stringify(set));
+      check(dev, `Colours says "${en ? 'Set by' : he['Set by']} Neon", Dark marked, the options off`, set.shown && set.text === `${en ? 'Set by' : he['Set by']} Neon` && set.on === 'dark' && set.dis.every(Boolean) && set.dis.length === 3, JSON.stringify(set));
       if (!en) { const t = [...await visibleEnglish(page, [], '#setcard'), ...await visibleEnglish(page, [], '#lookcard')]; check(dev, 'no English in the Look card and the gallery', t.length === 0, t.slice(0, 4).join(' | ')); }
       const sk = await screens();
       for (const k of ['today', 'drill', 'settings', 'me']) {
@@ -122,7 +120,7 @@ export async function skins({ url, browser, shape = 'studio' }) {
       // ---- the mode follows the set: Marble is light (in this light browser, after Neon's dark), and Colours names it
       await page.click('#setcard [data-set="marble"]'); await sleep(500);
       const mb = await page.evaluate(() => ({ skin: document.documentElement.dataset.skin, theme: document.documentElement.dataset.theme, by: document.getElementById('modeby').textContent.trim(), on: document.querySelector('#modeopts .opt.on')?.dataset.v, body: getComputedStyle(document.body).backgroundColor }));
-      check(dev, 'Marble: light, its background, "Set by Marble"', mb.skin === 'marble' && mb.theme === 'light' && mb.on === 'light' && mb.body === rgb(tokens('marble')['--bg']) && mb.by.endsWith(en ? 'Marble' : 'שיש'), JSON.stringify(mb));
+      check(dev, 'Marble: light, its background, "Set by Marble"', mb.skin === 'marble' && mb.theme === 'light' && mb.on === 'light' && mb.body === rgb(tokens('marble')['--bg']) && mb.by.endsWith('Marble'), JSON.stringify(mb));
       // the look's own set and Classic carry no skin
       for (const id of ['look', 'classic']) { await page.click(`#setcard [data-set="${id}"]`); await sleep(400); check(dev, `"${id}" carries no skin`, await page.evaluate(() => !document.documentElement.dataset.skin && document.getElementById('modeby').hidden), ''); }
 

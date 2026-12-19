@@ -45,16 +45,6 @@ def params(king, pawn, sid=None):
     return s, sx, ky1 + 1
 
 
-CLASSIC_W = 0.84             # the classic family: its widest piece (the queen) fills this share of the square, nothing is widened
-
-
-def classic_params(raw):
-    """(s, sx, foot) for the classic family's 12 renders: the widest ink box fits CLASSIC_W of the tile; sx = 1 (the silhouettes are
-    the diagram pieces', never stretched); the feet stand where the king's do."""
-    widest = max(bbox(img)[2] - bbox(img)[0] + 1 for img in raw.values())
-    return CLASSIC_W * TILE / widest, 1.0, bbox(raw["wk"])[3] + 1
-
-
 def place(img, s, sx, foot):
     """The render (RGBA) placed in a TILE px tile: scaled (s * sx across, s up), centred on its ink box,
     its feet (render row `foot`) BASE_UP above the tile's bottom edge."""

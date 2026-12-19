@@ -197,10 +197,10 @@
 /* Club Night: brass for the last move, ivory dots and lit arrows outlined in ebony on the sage felt; ember for danger */
 [data-look=club],[data-marks=club]{
   --mk-from:#e8c987;--mk-to:#e8c987;--mk-last-op:0.55;--mk-sel:#fff1c9;--mk-sel-op:0.7;--mk-check:#e8684f;--mk-check-op:0.75;--mk-hint:#a9c8ff;--mk-hint-op:0.5;--mk-zone:#e8684f;--mk-zone-op:0.4;
-  --mk-dot:#f3ead6;--mk-dot-op:0.75;--mk-cap:#ffdf9c;--mk-cap-op:0.75;--mk-halo:#0e0d0c;--mk-halo-w:4;--mk-fx:none;--mk-shape:round;--mk-render:auto;
-  --ar-good:#b6f4c0;--ar-bad:#931c10;--ar-warn:#b98016;--ar-info:#08458d;--ar-op:0.65;--ar-w:1;--ar-cap:round;--ar-dash:none;--ar-halo-w:0.16;--ar-rim:none;
+  --mk-dot:#f3ead6;--mk-dot-op:0.9;--mk-cap:#ffdf9c;--mk-cap-op:0.9;--mk-halo:#0e0d0c;--mk-halo-w:4;--mk-fx:none;--mk-shape:round;--mk-render:auto;
+  --ar-good:#b6f4c0;--ar-bad:#931c10;--ar-warn:#b98016;--ar-info:#08458d;--ar-op:0.94;--ar-w:1;--ar-cap:round;--ar-dash:none;--ar-halo-w:0.16;--ar-rim:none;
   --ar-fx:none;
-  --rc-ok:var(--ar-good);--rc-bad:var(--ar-bad);--rc-info:var(--ar-info);--rc-warn:var(--ar-warn);--rc-op:0.65;
+  --rc-ok:var(--ar-good);--rc-bad:var(--ar-bad);--rc-info:var(--ar-info);--rc-warn:var(--ar-warn);--rc-op:0.94;
   --mk-promo:#1f3a2e;--mk-promo-op:0.92;--mk-promo-line:#c8a45d;--mk-hover:#e8c987;--mk-ghost:drop-shadow(0 8px 12px #00000080);--mk-badge:drop-shadow(0 1px 3px #000000a6);--mk-lb-op:0.4;
 }
 /* Today's blocks (docs/specs/2026-12-19-today-plan.md): the block, not its rows, carries the look's mark for the next one */

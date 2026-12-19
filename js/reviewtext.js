@@ -11,7 +11,7 @@ export const T = {
   accuracy: 'Accuracy',
   accuracyHelp: "Accuracy: how close your moves came to the engine's best, worked out the way Lichess does it. Only moves: moves where one move was clearly better than the rest (by 10 points or more), and how many of them you found. Great: such a move, by 20 points or more, that is not a check or a capture that wins material.",
   onlyMoves: (k, n) => `Only moves found: ${k} of ${n}`, accQ: 'What these numbers mean',
-  chesscom: 'Open on chess.com', lichess: 'Open on Lichess',
+  chesscom: 'Open on chess.com',
   graphHint: 'Tap or drag the graph to jump to a move.',
   startReview: 'Start review', yourMistakes: 'Your mistakes', backSummary: 'Back to the summary',
   nextKey: 'Next key moment', noMoreKey: 'No more key moments.', showLine: 'Show line', retry: 'Retry', more: 'More',
@@ -40,26 +40,15 @@ export const T = {
   // the summary's numbers folded into one line; the key moments
   foldBl: n => n === 0 ? 'No blunders' : n === 1 ? '1 blunder' : `${n} blunders`, foldMi: n => n === 1 ? '1 mistake' : `${n} mistakes`,
   kmRest: 'The rest, in move order',
-  // Retry (the review): the button off his mistakes, the answer, the check
-  retryAny: 'Retry a mistake', alsoGood: san => `Also good: ${san}.`, checkingMove: 'Checking your move…', retryUnknown: "Couldn't check that move. Try again.",
-  // the report card (Or 2026-12-18): the headings of the summary's cards, the time numbers and the tips of the clocks
-  yourMovesH: 'Your moves', noLabels: 'No labelled moves.', bothSides: 'Both players', winChances: 'Winning chances',
-  timeH: 'Time', avgMove: 'Average per move', longest: 'Longest think', leftEnd: 'Time left at the end',
-  tipLeft: 'Time left', tipSpent: 'Time spent on this move', tipLong: 'A long think', tipTrouble: 'Made with under a minute left',
   kmLost: n => n === 1 ? 'Not shown: 1 miss in a position that was already lost.' : `Not shown: ${n} misses in positions that were already lost.`,
 };
-// how a game ended (app.js endWord), the words under the result of the summary
-export const ENDS = ['checkmate', 'he resigned', 'you resigned', 'on time', 'abandoned', 'stalemate', 'repetition', 'agreed', 'not enough material'];
 // every sentence the templates can make, for the Hebrew test
 export function allSamples() {
   const out = [];
   for (const l of Object.keys(LABEL_EN)) { out.push(LABEL_EN[l], T.head(l, 'Nf3'), T.head(l, 'exd4'), T.head(l, 'O-O')); }
-  for (const k of ['you', 'him', 'accuracy', 'accuracyHelp', 'chesscom', 'lichess', 'graphHint', 'startReview', 'yourMistakes', 'backSummary', 'nextKey', 'noMoreKey', 'showLine', 'retry', 'more', 'stepIntro',
+  for (const k of ['you', 'him', 'accuracy', 'accuracyHelp', 'chesscom', 'graphHint', 'startReview', 'yourMistakes', 'backSummary', 'nextKey', 'noMoreKey', 'showLine', 'retry', 'more', 'stepIntro',
     'mateLine', 'drawLine', 'brilliantLine', 'greatLine', 'bookLine', 'forcedLine', 'found', 'retryRight', 'retryNot', 'priceAns', 'deepWait',
-    'fixOnce', 'skip', 'nextMistake', 'fixGo', 'kmRest', 'accQ', 'retryAny', 'checkingMove', 'retryUnknown',
-    'yourMovesH', 'noLabels', 'bothSides', 'winChances', 'timeH', 'avgMove', 'longest', 'leftEnd', 'tipLeft', 'tipSpent', 'tipLong', 'tipTrouble']) out.push(T[k]);
-  out.push(...ENDS);
-  out.push(T.alsoGood('Nf3'));
+    'fixOnce', 'skip', 'nextMistake', 'fixGo', 'kmRest', 'accQ']) out.push(T[k]);
   out.push(T.onlyMoves(2, 5));
   out.push(T.bestWas('Nf3'), T.yourBest('Qxd4'), T.instead('Bb5+'), T.hisFall(62, 31), ...[[1, 1], [1, 2], [2, 1], [2, 2]].map(([b, m]) => T.blSplit(b + m, b, m)), T.retryPrompt('Qh5'), T.of(2, 3), T.price(39, 73, 49));
   out.push(T.fixMine(3), T.fixOf(1, 2), ...[0, 1, 2].map(T.foldBl), ...[1, 3].map(T.foldMi), ...[1, 4].map(T.kmLost));

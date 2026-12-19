@@ -157,9 +157,7 @@ export async function flow({ url, browser }) {
     await page.waitForFunction(() => window.__tb.inputOn, null, { timeout: 60000 });
     const f0 = await page.evaluate(() => window.__tb.fen()), mv = new Chess(f0).moves({ verbose: true })[0];
     await page.evaluate(([f, t]) => window.__tb.handle({ type: 'validateMoveInput', squareFrom: f, squareTo: t }), [mv.from, mv.to]);
-    // a move outside his repertoire is only a move once he keeps it (the coach asks first: "Keep my move" / "Play the book move"); Back asks "Leave this game?" only after one of his own moves
-    await sleep(1500); { const keep = await page.$('#keepit'); if (keep) { await keep.click(); await sleep(400); } }
-    await page.waitForFunction(() => window.__tb.inputOn, null, { timeout: 90000 }).catch(() => {}); await sleep(800);
+    await sleep(400); await page.waitForFunction(() => window.__tb.inputOn, null, { timeout: 90000 }).catch(() => {}); await sleep(800);
     check('G13: the leave guard stays after a move', await page.evaluate(() => !!__ct.S.guard));
     await page.goBack(); await sleep(800);
     check('G13: Back during the game asks "Leave this game?"', !!(await page.$('#leavebar')) && (await where(page)).hash === '#play');

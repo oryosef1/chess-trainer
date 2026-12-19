@@ -1,7 +1,6 @@
 // Opponent scout: fetch someone's recent games from Chess.com or Lichess and summarise what he plays.
 // Pure data work; the page that shows it lives in app.js.
 import { Chess } from '../lib/chess.js';
-import { LIQ, headersFor } from './sites.js'; // one request to Lichess at a time, shared with the import and the sync (Lichess's rules)
 
 const MAX_GAMES = 300, MAX_MONTHS = 12, PLIES = 24;
 
@@ -39,12 +38,10 @@ async function chessCom(user, onStep) {
 }
 async function lichess(user, onStep) {
   onStep && onStep('Reading Lichess…');
-  const text = await LIQ.run(`https://lichess.org/api/games/user/${encodeURIComponent(user)}?max=${MAX_GAMES}&perfType=blitz,rapid,classical,correspondence&moves=true&clocks=false&evals=false&opening=false`, { headers: headersFor() }, async r => {
-    if (r.status === 404) throw new Error('No Lichess player with that username');
-    if (!r.ok) throw new Error('Lichess answered ' + r.status);
-    return r.text();
-  });
-  const u = user.toLowerCase(), out = [];
+  const r = await fetch(`https://lichess.org/api/games/user/${encodeURIComponent(user)}?max=${MAX_GAMES}&perfType=blitz,rapid,classical,correspondence&moves=true&clocks=false&evals=false&opening=false`, { headers: { Accept: 'application/x-ndjson' } });
+  if (r.status === 404) throw new Error('No Lichess player with that username');
+  if (!r.ok) throw new Error('Lichess answered ' + r.status);
+  const text = await r.text(), u = user.toLowerCase(), out = [];
   for (const line of text.split('\n')) {
     if (!line.trim()) continue;
     let g; try { g = JSON.parse(line); } catch (e) { continue; }

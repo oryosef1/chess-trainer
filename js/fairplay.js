@@ -24,10 +24,9 @@ export function kindOf(status) {
 }
 export const entryOf = (cache, name) => (cache && cache[nameKey(name)]) || null;
 // A game of his on Chess.com: one with a Chess.com marker, its Link (g.url), its ECOUrl (g.eco, a Chess.com header: Lichess writes ECO) or a Chess.com
-// Site (g.site, set by the import). A game without one (a pasted game with no marker, say) is never asked about and never left out, nor is a
-// Lichess game (site 'lichess', js/sites.js), whatever else it carries.
+// Site (g.site, set by the import). A game without one (a pasted Lichess game, say) is never asked about and never left out.
 const CC = /(^|[/.\s])chess\.com\b/i;
-export const onChessCom = g => !!g && g.site !== 'lichess' && (CC.test(String(g.url || '')) || !!g.eco || g.site === 'chess.com');
+export const onChessCom = g => !!g && (CC.test(String(g.url || '')) || !!g.eco || g.site === 'chess.com');
 // a PGN's own marker, for the import: its Link, ECOUrl or Site names Chess.com
 export const pgnOnChessCom = pgn => /\[(?:Link|ECOUrl|Site) "[^"]*chess\.com[^"]*"\]/i.test(String(pgn || ''));
 export const statusOf = (cache, name) => kindOf((entryOf(cache, name) || {}).s);
@@ -129,18 +128,6 @@ export const untold = (games, cache, seen = {}, countThem = false) => byOpponent
 // The line on Today: the games left out that he was told about in the last `days` days, or not yet, by opponent
 export const todayList = (games, cache, seen = {}, { now = Date.now(), days = 7, countThem = false } = {}) =>
   byOpponent(games.filter(g => voided(g, cache, countThem) && (!(seen && seen[g.id]) || (now - seen[g.id] >= 0 && now - seen[g.id] < days * DAY))));
-// The row on Today (one compact line, S.meta.fpRow: game id -> the days it was shown on, or 'x' once he dismissed it). A game stays in the row
-// until he dismisses it or it was shown on two days (the second day included); a game closed later brings the row back for itself.
-export const rowPending = (v, today) => v !== 'x' && (!Array.isArray(v) || v.length < 2 || v.includes(today));
-export const rowList = (games, cache, seen, row = {}, today, opts = {}) =>
-  byOpponent(todayList(games, cache, seen, opts).flatMap(x => x.games).filter(g => rowPending(row && row[g.id], today)));
-// the row was shown today: its games remember the day. -> true when something changed
-export function rowShown(row, list, today) {
-  let ch = false;
-  for (const x of list) for (const g of x.games) { const v = row[g.id]; if (v === 'x') continue; const a = Array.isArray(v) ? v : []; if (!a.includes(today)) { row[g.id] = [...a, today]; ch = true; } }
-  return ch;
-}
-export function rowDismiss(row, list) { for (const x of list) for (const g of x.games) row[g.id] = 'x'; }
 
 // The words (Hebrew in js/i18n-he-fp.js). `date` is a short date ("Dec 17", the app's shortDate), so the Hebrew walker writes it the Hebrew way.
 export const T = {
@@ -150,12 +137,8 @@ export const T = {
   told: (n, date) => (n === 1 ? `Your opponent in the game on ${date} was closed for cheating; that result no longer counts.`
     : `Your opponent in ${n} games, the last on ${date}, was closed for cheating; those results no longer count.`),
   close: 'Close',
-  rowOne: date => `Opponent closed for cheating on ${date}`,
-  rowMany: n => `${n} opponents were closed for cheating`,
-  rowDismiss: 'Dismiss',
-  rowNote: 'Their games stay in your list, but those results no longer count.',
   setting: 'Count games against closed cheaters',
   settingSub: 'Off: a game against an account Chess.com closed for cheating is left out of your results. Your own mistakes in it stay in your training. For this profile.',
 };
 // every sentence the screens can show (for the Hebrew test)
-export const allSamples = () => [T.badge, T.closed, T.notCounted, T.told(1, 'Dec 17'), T.told(3, 'Dec 17'), T.close, T.rowOne('Dec 17'), T.rowMany(2), T.rowDismiss, T.rowNote, T.setting, T.settingSub];
+export const allSamples = () => [T.badge, T.closed, T.notCounted, T.told(1, 'Dec 17'), T.told(3, 'Dec 17'), T.close, T.setting, T.settingSub];

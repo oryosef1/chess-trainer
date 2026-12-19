@@ -4,7 +4,7 @@
 import { SKILL_NAMES } from './stats.js';
 
 // the skill names (the spec's words; the app's own names keep their Hebrew)
-export const HE_SKILL_NAMES = { all: 'כל המסעים', openings: 'פתיחות', tactics: 'טקטיקה', threats: 'האיומים שלו', calculation: 'חישוב', positional: 'משחק עמדתי', endgames: 'סיומים', converting: 'מימוש יתרון', time: 'ניהול זמן' };
+export const HE_SKILL_NAMES = { all: 'כל המהלכים', openings: 'פתיחות', tactics: 'טקטיקה', threats: 'האיומים שלו', calculation: 'חישוב', positional: 'משחק עמדתי', endgames: 'סיומים', converting: 'מימוש יתרון', time: 'ניהול זמן' };
 const lvl = (s, ph) => (s === 'b' ? `${ph} מתחת לרמה שלך` : `${ph} מעל הרמה שלך`);
 const lvlEn = (s, ph) => (s === 'b' ? `${ph} below your level` : `${ph} above your level`);
 
@@ -25,7 +25,7 @@ export const HE_SKILLS = {
   '⟦0⟧ below your level, ±⟦1⟧': '⟦0⟧ מתחת לרמה שלך, ±⟦1⟧', '⟦0⟧ above your level, ±⟦1⟧': '⟦0⟧ מעל הרמה שלך, ±⟦1⟧', 'At your level, ±⟦0⟧': 'ברמה שלך, ±⟦0⟧',
   'plays like ⟦0⟧': 'משחק כמו ⟦0⟧',
   'Won ⟦0⟧ of ⟦1⟧ winning games (drew ⟦2⟧)': 'ניצחת ב־⟦0⟧ מתוך ⟦1⟧ משחקים מנצחים (תיקו ב־⟦2⟧)',
-  '⟦0⟧ thrown win: ⟦1⟧ lost, ⟦2⟧ drawn': "ניצחון אחד שהלך: הפסדים ⟦1⟧, תיקו ⟦2⟧", '⟦0⟧ thrown wins: ⟦1⟧ lost, ⟦2⟧ drawn': "⟦0⟧ ניצחונות שהלכו: הפסדים ⟦1⟧, תיקו ⟦2⟧",
+  '⟦0⟧ thrown win: ⟦1⟧ lost, ⟦2⟧ drawn': '⟦0⟧ ניצחון שהלך: ⟦1⟧ הפסדים, ⟦2⟧ תיקו', '⟦0⟧ thrown wins: ⟦1⟧ lost, ⟦2⟧ drawn': '⟦0⟧ ניצחונות שהלכו: ⟦1⟧ הפסדים, ⟦2⟧ תיקו',
   'The gap at each week end': 'הפער בסוף כל שבוע', 'Won at each week end': 'אחוז הניצחונות בסוף כל שבוע',
   'The trend starts once a week end has ⟦0⟧ games of this skill.': 'המגמה מתחילה כשבסוף שבוע יש ⟦0⟧ משחקים של הכישור הזה.',
   'How it is measured': 'איך זה נמדד',
@@ -36,10 +36,10 @@ export const HE_SKILLS = {
   'your loss ⟦0⟧ · his ⟦1⟧': 'ההפסד שלך ⟦0⟧ · שלו ⟦1⟧', 'Lost': 'הפסד', 'Drew': 'תיקו',
   'What moves it': 'מה מזיז את זה', "Only your games move this number: it compares your moves with your opponents' in the same games.": 'רק המשחקים שלך מזיזים את המספר הזה: הוא משווה את המסעים שלך לאלה של היריבים שלך באותם משחקים.',
   'Training this week: ⟦0⟧ min': 'אימון השבוע: ⟦0⟧ דקות', 'No training of it this week yet.': 'עוד לא התאמנת על זה השבוע.', 'What trains it:': 'מה מאמן את זה:',
-  '+⟦0⟧ in ⟦1⟧ weeks': '+⟦0⟧ ב־⟦1⟧ שבועות', '-⟦0⟧ in ⟦1⟧ weeks': "−⟦0⟧ ב־⟦1⟧ שבועות",
+  '+⟦0⟧ in ⟦1⟧ weeks': '+⟦0⟧ ב־⟦1⟧ שבועות', '-⟦0⟧ in ⟦1⟧ weeks': '-⟦0⟧ ב־⟦1⟧ שבועות',
   'Train it now': 'התאמן על זה עכשיו', 'Nothing to train here right now.': 'אין כאן מה לאמן כרגע.',
   // the skill names the app did not have
-  'All moves': 'כל המסעים', 'Openings': 'פתיחות', 'Tactics': 'טקטיקה', 'Endgames': 'סיומים', 'Time use': 'ניהול זמן',
+  'All moves': 'כל המהלכים', 'Openings': 'פתיחות', 'Tactics': 'טקטיקה', 'Endgames': 'סיומים', 'Time use': 'ניהול זמן',
   // what each window counts
   'Last ⟦0⟧ weeks: ⟦1⟧ game': '⟦0⟧ השבועות האחרונים: משחק אחד', 'Last ⟦0⟧ weeks: ⟦1⟧ games': '⟦0⟧ השבועות האחרונים: ⟦1⟧ משחקים',
   'Last ⟦0⟧ weeks: ⟦1⟧ game with a mistake in the first ⟦2⟧ moves': '⟦0⟧ השבועות האחרונים: משחק אחד עם טעות ב־⟦2⟧ המסעים הראשונים',
@@ -79,7 +79,7 @@ export const HE_SKILLS = {
     'הפער הוא בכמה טוב או גרוע יותר הצלחת בדו־קרבות האלה ממה שהדירוג שלך צפה, משחק אחרי משחק: ⟦0⟧ זו הרמה שלך.',
   // what trains each (the drills' own names the app did not have)
   'Everything you train': 'כל מה שאתה מתאמן עליו', 'Move cards': 'כרטיסי מסעים', 'New moves': 'מסעים חדשים', 'Surprises': 'הפתעות', 'Puzzles you missed': 'חידות שפספסת',
-  'Find his reply': 'מצא את התשובה שלו', 'Long lines': 'וריאנטים ארוכים', 'Positional play lessons': 'שיעורי משחק עמדתי', 'Pawn structure lessons': 'שיעורי מבנה רגלים', 'Master games': 'משחקי מאסטרים',
+  'Find his reply': 'מצא את התשובה שלו', 'Long lines': 'וריאנטים ארוכים', 'Positional play lessons': 'שיעורי משחק עמדתי', 'Pawn structure lessons': 'שיעורי מבנה רגלים', 'Master games': 'משחקי אמנים',
   'Your endgames': 'הסיומים שלך', 'Rook endings': 'סיומי צריחים', 'Hold the win': 'שמור על הניצחון', 'Boss of the day': 'הבוס של היום', 'Puzzle Rush': 'מרוץ חידות',
   'Puzzle rating': 'דירוג החידות', 'Is it safe? rating': 'הדירוג ב"האם זה בטוח?"', 'Calculation rating': 'דירוג החישוב', 'Punish his mistake rating': 'הדירוג ב"להעניש את הטעות שלו"',
   // how a thrown win went

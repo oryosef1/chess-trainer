@@ -20,30 +20,14 @@ the new-move budget; `planTrees()`) or leaves it out (`activeTrees()` is the rep
 the same position differently, the opening panel shows both, the prep one labelled. Checked like the others, and the result kept for the unit test:
 
     ~/chess-trainer-tools/.venv/bin/python tools/check.py js/najdorf.js NPIECES w --sf --depth 22 --ends --json tests/fixtures/najdorf-check.json [--cache FILE]
-Bini's Dragon is Or's through his own move order (`binisDragon` in `js/dragon.js`, his `dragon-b` in `js/repcat.js`): 1.e4 c5 2.Nf3 g6 3.d4 cxd4 4.Nxd4 Bg7 5.X Nc6
+Bini's Dragon is Or's through his own move order (`binisDragon` in `js/dragon.js`, used by `applyRep`): 1.e4 c5 2.Nf3 g6 3.d4 cxd4 4.Nxd4 Bg7 5.X Nc6
 is Or's 4...g6 5.X Bg7 (5.Nc3, 5.c4, 5.Be2), so every piece from there is shared (same id and cards; `BINI_FIFTH` gives his 5...Nc6 its reason and quiz);
 his own pieces (`BINI_DR`, ids `adg-*`) add 4.Qxd4, 3.c3 d5, 3.Nc3, 3.Bc4, 3.c4, 5.Be3 and 5.Nb3, and the 2...Nc6-only lines are left out.
 Check them with `tools/check.py js/dragon.js BINI_DRPIECES b --sf --only <ids>`.
 
-## Profiles and their config
-
-Each profile's choices live in its saved data (`S.meta`; spec `docs/specs/2026-12-19-new-users.md` section 0): `rep` (its trees by catalogue id,
-`js/repcat.js`: `{ w, e4, d, prep, kept }`), `games` (rapid, or rapid and blitz), `rules` (the game rules), `seed` (games analysed offline that ship
-with the app), `owner` (the lessons' own-game positions are his: they ship without the opponents' names, his own games name them), `legacy` (the
-claude.ai version's texts) and `cfg` (the config's version). `js/profile.js` `configure` writes it once (`applyConfig` in `js/app.js`): a legacy
-profile's own, else the defaults (no trees, no seed, rapid, no rules) once the profile has a username or progress; a fresh profile sees a welcome
-card on Today (the username form, a backup file) until the first run is built. A save without a username takes the one its games name
-(`inferUser`). The device keeps a copy of the config (`ctCfg:<profile>`) for a start whose saved data does not load. `js/legacy.js` is the one
-file that knows Or's and Bini's names (`migrate`); `tests/deor.test.mjs` fails when another file in `js/` names them. `?dev` opens as Or (the
-backups' player), `?dev&fresh` as a stranger, `?dev&loadfail` as a start whose saved data did not load (`CT_E2E=stranger,deor npm run e2e`).
-
 ## Move cards
 
 Opening moves are remembered one position at a time (spec: `docs/specs/2026-12-16-move-cards.md`). `js/cards.js` is pure (no DOM, no store) and holds the card ids, the registry of each tree, FSRS-4.5, the due rule, the run builder, the daily budget, "ensure cards" (moves old line progress over) and the game grader; `js/app.js` wires it to the tree page, review runs (`reviewMoves`, `pieceRun`), learning (`piece`), Today, sparring and games. A piece is still "learned" when its `k-<id>` marker exists; the schedule is in the cards, saved one document per tree in the `cards` collection (`store.putCards`, also in the backup). Hebrew for the new screens: `js/i18n-he-cards.js`. On `?dev` on localhost, `window.__ct` gives the e2e tests the state and card functions.
-
-## The Human opponent
-
-"Plays like a human" (spec: `docs/specs/2026-12-19-human-bot.md`): Maia-1 (CSSLab, GPL-3.0), the nine nets 1100 to 1900 in `models/maia1/` exactly as published, read and run by `js/maia.js` (our own protobuf reader and 6x64 SE-ResNet in plain JS, no onnxruntime; 1.3 MB a level, about 60 ms a move, 240 ms at the phone's 4x CPU throttle). `js/human.js` is the API (`humanProbs`, `humanMove({ fens, level, temperature })`, nets loaded on first use, in `js/maia-worker.js`; the service worker keeps them in `models-ct`). It is a chip row in "Play it out" (`S.meta.oppLevel = 'h1500'`) and "Like a human" after the book in sparring and prep (`S.meta.sparOpp`). How well it matches real 1400 to 1700 opponents' moves, and the other options: `tools/human_sf.mjs` (Stockfish lines, cached), `tools/human_eval.mjs [--fit]`, `tools/human_levels.mjs`, `tools/human_perf.mjs`; results in `docs/measure/`. Tests: `tests/human.test.mjs`, `e2e/human.mjs` (needs `CT_BACKUP`).
 
 ## Opening sparring
 
@@ -53,32 +37,9 @@ Pick a tree, a group or a line, recall it from memory, then (Spar) play 10 moves
 
 On the screens where he learns or practises moves (a tree line's guided and from-memory rounds, `piece`; move cards, `pieceRun`; surprises; sparring rounds, play-outs and the verdict; a line page and its trap; lesson and course boards; a puzzle once solved or shown, "Is it safe?" once answered) the top bar has an analysis button (A on a computer). A screen registers what its board shows with `anaHere(fn)` (`fn() -> { start, moves, color }`, or null while a question is open); `js/anahere.js` is the pure part (the moves from move 1, `anaArgs`, `lineShown`, `prefixTo`, `gameLineTo`; `tests/anahere.test.mjs`), and a step-through (`boardDemo`) on the same board counts as what it shows. `anaOpen` keeps the screen as it is (its `<main id="view">` hidden with its board, closures and counters; its flow waits in `anaIdle`/the move browser; its pace timer paused), draws the analysis board in a second `<main id="anaview">` (`anaBoard`, which the `#analysis` page uses too) and pushes a history entry: Back (the phone's, the top bar's, Esc) pops it and the screen is back at the same move (`anaClose`); going anywhere else from it leaves both (`route` calls `anaShut`). Nothing is graded meanwhile. `e2e/analyzehere.mjs` tests it (`CT_AH=line,cards,spar,puzzle,flip,steppers`), with the steppers check: ◀ ▶ of a step-through keep the page where it is.
 
-Variations on the analysis board (`e2e/anavars.mjs`): the moves it opens with (the review's "Analyze here" hands the whole game; sparring's Analyse and the prep pages hand their line) are the main line; a move that is not the main line's next move opens a variation under the main move it replaces (`place` in `js/rvlines.js`, the review's own module, with `share` so a fork shares its entries) and never deletes a main move; the same move steps on. `anaBoard` keeps a tree of entries `{ fen, uci, san, prev, k }` (the label and coach are made once per entry) and `line` is the path shown. The list shows the variations inline in brackets (`blockHtml`), each with a ×; tapping a move jumps to it, "Back to the game" (the bar's button, Esc, Enter) returns to the branch point, ◀ ▶ and the arrow keys step the path. A free board (no moves) makes its first line the main line and a take-back plus another move a variation (button: "Back to the main line"). The variations of a handed game live as long as the page (`recOf('ana:' + start + moves)`), not in the saved data. Promote to main line is not built.
-
-Analysis options: the ⚙ in the analysis board's top bar opens a sheet with Engine, Best-move arrow, Eval bar, Engine lines, Move feedback and Opening explorer, and a one-tap Hide engine / Show engine. Each is a pref (`anaEngine`, `anaArrow`, `anaEval`, `anaLines`, `anaFeedback`, `anaExplorer`; `ANA_PREFS` in `js/looks.js`, all on by default, migrated), kept on the device and applied at once. The engine off asks for no search at all (`engine.requests()` counts the screens' searches; `cancelOwner` stops the running one) and, because the arrow, eval, lines and feedback all come from a search, shows none of them; the other switches keep their value for when it is back on. The explorer switch is only the pref until the explorer panel lands. `e2e/anaopts.mjs` tests each switch and the request count.
-
 ◀ ▶ under the board (`boardNav`, `navHtml` in `js/app.js`): on a tree line (`piece`, every step), move cards (`pieceRun`), a surprise after its answer (`viewWalk`), the line page and lesson/course lines (a step-through's steps); ← → Home End on a computer. ◀ looks back (read-only, `lineBrowser`/`Board.view`), ▶ comes back and stops at the move he is asked; in the learn step ▶ on the live position plays the line's next move for him. "Back to the current move" while he looks back. On a phone the review's move list sits right under the board.
 
 Flip board: the top bar's Flip (F on a computer) on every screen with a board turns it (`Board.flip()`: cm-chessboard's `setOrientation`, never during a drag; a half-made tap move is dropped, input comes back). `FLIPPED` lasts while the screen is open, and a new board of the same drill session comes turned too (`flipHook` in `js/board.js`); `route` turns it back. The analysis board turns itself (`#aflip`, `noFlip` boards; a set-up position turns it back); what a screen paints over its board by square registers in `ONFLIP` (the review's badges).
-
-## The review's Retry
-
-Retry (and "Fix my mistakes", which reuses it) grades the move he tries against the best one with both values from one search, so both are at the same depth (`js/retry.js` `gradeMove`, `tests/retry.test.mjs`): the stored lines when they hold his move and reach the depth floor, else one search of his move and the best one together (`engine.search(fen, { depth, movetime, multipv: 2, only: [best, uci] })`, UCI `searchmoves`), again to the floor if it stopped shallower; a stored value counts only at the floor or deeper. Right within 5 win % of the best (the rule of `goodMoves`). A search that fails, comes back empty, stays below the floor, or has not answered 3 s (full) / 4 s (lite) after his tap says "Couldn't check that move. Try again.", never "Not this one". The review's deep check, stopped by a Retry's search, goes on where it stopped (`engine.search(..., { resume: true })`; only the review's check asks for it, other background searches start over). Wrong: his move stays on the board with his opponent's best reply as an arrow and one sentence why (`whyNotText`), then Try again (Enter) or Show me; right: "Yes, that works", the engine's move as "Also good", Next mistake (N). Off his mistakes the button reads "Retry a mistake" and opens the nearest one. `e2e/retry.mjs` tests it.
-
-The depth (`engine.retryDepth()`): full engine depth 16, floor 14; lite depth 14, floor 12; at most 1.5 s. Measured by `tools/retry_depth.mjs` (24 positions of his own mistakes from his backup, a two-move search, one thread, fresh hash, in Chromium, 2026-12-18), median / 90th percentile ms to finish a depth:
-
-| depth | full (1 thread) | lite (1 thread) |
-|---|---|---|
-| 12 | 73 / 137 | 38 / 89 |
-| 14 | 160 / 584 | 103 / 212 |
-| 16 | 515 / 1339 | 349 / 737 |
-| 18 | 1286 / 3167 | 823 / 2039 |
-
-Depth 16 fits 1.5 s at the 90th percentile on both; 18 does not. His phone (full, 6 threads, 1.1 M nodes/s) is faster than these single threads. `tests/fixtures/retry-reject.json`: two moves of his the lite engine must grade wrong at its depth, one that hangs a piece (game phr8le7, a4?) and one that loses the exchange only at the 6th ply (game p19bv8s0, ...Nf6?).
-
-## Coach voices
-
-Settings, Coach: Classic (today's coach, the default), Savage, Calm GM and Friend (spec: `docs/specs/2026-12-19-coach-voices.md`). `js/voice.js` is pure (no imports) and holds each voice's lines in English and Hebrew (the Hebrew is written, not translated: the Friend speaks Israeli teenage chat), the slots (`open.<label>`, `his.<label>`, `retry.*`, `key`, `won`/`lost`/`drew`, `roast.in`/`roast.out`, `drill.*`, `sign`), `tone`, `opener`, `signoff`. A voice is a tone layer: its lines never state a chess fact (no square, number or piece: `tests/voice.test.mjs` scans them), and the generators of the facts (`js/explain.js`, `js/reviewtext.js`, `js/retry.js`, `js/roast.js`, `js/roasttext.js`) never import it. `PREF.voice` (`js/looks.js`) is the pick; `app.js` `voiceBits`/`voiceLine`/`vsay` put the lines in the review's coach box and summary, the analysis board's move feedback, Retry's verdict, the roast's cover and fix cards and the drills' "right / second try / not quite". Classic adds nothing. `e2e/coachvoice.mjs` tests each voice in both languages and the picker.
 
 ## Checking lines
 
@@ -102,7 +63,6 @@ in the background (cache `tools/.ends-cache/`):
     ~/chess-trainer-tools/.venv/bin/python tools/check_line_ends.py --report lineends.md --strict   # exit 1 while a line end still needs moves or a sentence
 
 Hebrew for a tree lives in `js/i18n-he-<tree>.js`, wired in `js/i18n-he.js`. New files also go in the `SHELL` list of `sw.js` (and bump `V`).
-The Hebrew words are one list, `docs/he-glossary.md` (its banned words are code in `tests/he-glossary.mjs`, tested by `tests/he-glossary.test.mjs`). `js/i18n.js` isolates every move left-to-right (`isolateMoves`, with its `?` and `!`), keeps player names untouched (`nm()` in app.js: `<bdi data-notr>`) and makes the queen's predicate feminine (`queenFix`). A Hebrew string for an English singular that exists only for 1 ("⟦0⟧ new move") has no number: "מסע חדש אחד". `e2e/he.mjs` reads the phone screens in Hebrew with his backup (`CT_HE_DUMP=<file>` writes every line for reading); every other e2e file's Hebrew sessions are watched too (`HE_WATCH`, printed by run.mjs).
 
 ## The day plan
 
@@ -156,25 +116,6 @@ more right, a lesson's first finish or a repeat at 100%, a rank-up (once per ran
 The service worker caches the pictures when first used (ART), never in the precache. Tests: `tests/pics.test.mjs`, `e2e/artwire.mjs` (shots `artwire-*`);
 `node tools/perf.mjs --parts cold,fx --devices phone --runs 1` fires each effect with motion on and reports its long tasks.
 
-## Games from Lichess
-
-A profile's games come from Chess.com, Lichess or both (Settings, Games to bring in: `S.meta.source`, `S.meta.ccUser`, `S.meta.liUser`; a new Lichess
-name is checked with `GET /api/user/<name>` first). Spec: `docs/specs/2026-12-19-new-users.md` D2. `js/sites.js` is pure: the export's URL
-(`gamesUrl`: the first import asks for the last 90 days, 100 games, newest first; a sync asks `since` the cursor, 30 games, oldest first; `pgnInJson`,
-`clocks`, `evals`, `accuracy`, `opening`, `perfType` from the speed setting), the NDJSON body read as it arrives (`readNdjson`, which also says whether
-the body came whole), one request to Lichess at a time shared with the scout (`LIQ`: a 429 waits a minute, Today and Import say "Lichess asked us to
-slow down", then one more ask; a second 429 stops it for the session; `?dev&li429=ms` shortens the wait), a game mapped to the app's shape (`gameOf`
-from the export, `gameOfPgn` from a pasted or downloaded PGN: id `li-<id>`, `createdAt`, `site: 'lichess'` so fair play leaves it alone, the
-termination in Chess.com's words, Lichess's opening name in `g.opening`) and Lichess's own evaluations (`evalsOf` -> `g.lev`, the app's line format:
-centipawns and mates from White's side, one position later than Lichess numbers them). The cursor is by creation time, as Lichess's `since` is
-(`S.meta.liCur`, `sinceOf`), and moves only after a whole export (`nextCursor`: as many games as asked, or a body that ended cleanly); a new name or
-new speeds ask as a first import again. `g.lev` orders a batch (`queueOrder`) and seeds the deep check (`levPlies`: the positions Lichess flags and
-the quick pass does not); the app's own analysis always runs and replaces it. Each site is its own rating series: every rating number (Me, This
-week's A -> B, the rating line, the skills' anchor, the roast's cover) reads the main site's (`mainSite()`: the only site, or for a player on both
-`S.meta.mainSite`, Settings' Main site, by default the one with the most rated games in 90 days, kept); Me shows the other site's rating small beside
-it (`js/stats.js` `onSite`, `siteRating`, `mainSiteOf`). Tests: `tests/lichess.test.mjs` (the recorded fixture
-`tests/fixtures/lichess-penguingim1.ndjson`; no network), `e2e/lichess.mjs` (lichess.org mocked).
-
 ## Desktop mode
 
 From 1600×760 px (`DESK_QUERY` in `js/desk.js`; `docs/specs/2026-12-19-desktop.md`), tuned for a 3440×1440 monitor: board screens put the board top to bottom on
@@ -190,8 +131,6 @@ until then). `e2e/desktop.mjs` checks every route at 3440, 2560 and 1920 (shots 
     npm test                                     # unit tests (node --test tests/*.test.mjs): the five opening trees, legality, Hebrew coverage
     npm run e2e                                  # Playwright: smoke (every route, phone and computer, English and Hebrew, about 2 minutes), e2e/fixa.mjs (practice queues), e2e/cards.mjs (move cards; CT_CARDS=7,8,9,11 picks tests) e2e/fixb.mjs (lessons, endgames, the Hebrew sweep) and e2e/plan.mjs (the day plan; `CT_E2E=plan,smoke` runs just those files, `CT_ONLY=phone-he` picks devices)
     CT_BACKUP=~/Downloads/chess-trainer-backup-2026-12-15.json npm run e2e    # the same again after loading a backup
-    npm run test:rules                           # firestore.rules against the Firestore emulator (needs Java 11+; skips with a message without it): own docs only, approved verified emails only, and the ready-but-off open sign-up mode. Nothing is deployed from the repo
-    CT_E2E=ready npm run e2e                     # the daily calendar reminder (js/remind.js: an .ics download, daily, Asia/Jerusalem) and Delete my data (Settings, only on localhost with ?deldata)
 
 `e2e/` serves the repo on a free localhost port and opens `?dev` (memory mode, no sign-in; Firebase still loads from gstatic, so it needs network).
 On `?dev` the "Bring over your progress" card (Today) and the backup input (Settings) load a backup into memory (`loadBackupMemory` in `js/app.js`, `importBackupMemory` in `js/store.js`); in `db` mode they work as before. Screenshots go to `e2e/shots/` (ignored). Helpers (`launch`, `openApp`, `loadBackup`, `errors`, `noHorizontalScroll`, `shot`, `hebrewSweep`, and for Today `openBlock`, `startBlock`, `setHours`, `todayRows`) are in `e2e/helpers.mjs`.
@@ -308,7 +247,3 @@ isolation) runs lite until the full one is cached. Nothing downloads at startup:
 first screen up and the page idle); on a returning computer whose full engine is not cached yet it may download it then, unless the
 connection is cellular or saving data, while a phone's background analysis waits for the first screen that needs the engine (the analysis
 board, a review, a game). `tools/engine_quality.mjs` measures the two builds at the app's budgets (docs/notes/2026-12-18-perf.md).
-
-## See it blind
-
-Board visualisation without a board (`docs/specs/2026-12-19-visualise.md`): Train > See it blind. Five drills, each with its own level (1 to 8, up at 80% right, down at 40%): Squares (colours, diagonals, knight moves, timed), Paths (knight, bishop and king distances), Follow the moves (a position from his games or lines, then 2 to 8 moves as text, then questions), Blind puzzles (mate in 1 or 2 and one-move tactics as a piece list) and Your lines, blind (a learned line said with no board; a clean recitation grades its cards Good once a day). A sixth mode is a whole blind game against the computer (his colour, the play-out's strengths, the normal start or a midgame from his games) that ends by revealing the board and can be reviewed on the analysis board. Shared: the move picker (`pickerPress`, `resolveMove` in `js/blind.js`), a 2 s peek that costs 3 points, a score and a streak per drill, and the summary after each round. Progress is `S.meta.see`. A switch on the Train page puts one round a day in the Calculation block of Today. The questions and levels are pure (`js/blind.js`, `tests/blind.test.mjs`), the words are `js/blindtext.js` with Hebrew in `js/i18n-he-blind.js`, the screens are `js/blindui.js`, the styles `css/blind.css`, the browser test `e2e/blind.mjs`.

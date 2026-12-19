@@ -135,11 +135,3 @@ test('5. prefs migration: green becomes look, the others stay, the picker shows 
   assert.equal(needsPicker(migratePrefs({ look: 'study', lookAsked: true })), false);
   assert.ok(LOOKS.club && LOOKS.arcade && LOOKS.study && LOOKS.classic);
 });
-
-test('the analysis board\'s options: a save from before has them all on, a turned-off one stays off', async () => {
-  const { migratePrefs, ANA_PREFS, PREF_DEF } = await import('../js/looks.js');
-  assert.deepEqual(ANA_PREFS, ['anaEngine', 'anaArrow', 'anaEval', 'anaLines', 'anaFeedback', 'anaExplorer']);
-  const old = migratePrefs({ look: 'club', set: 'look' }); for (const k of ANA_PREFS) assert.equal(old[k], true, k);
-  const p = migratePrefs({ look: 'club', set: 'look', anaArrow: false, anaEngine: 'no' }); assert.equal(p.anaArrow, false); assert.equal(p.anaEngine, true, 'only false turns one off');
-  for (const k of ANA_PREFS) assert.equal(PREF_DEF[k], true);
-});

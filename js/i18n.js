@@ -21,9 +21,9 @@ const DICT = {
   "Today's plan": 'התוכנית להיום', 'Next up': 'הבא בתור', 'Missed positions': 'עמדות שפספסת', 'Villain drill': 'תרגיל הנבל',
   'Openings': 'פתיחות', 'Calculation': 'חישוב', 'Endgame': 'סיום', 'Endgames': 'סיומים', 'Lesson': 'שיעור', 'Lessons': 'שיעורים',
   'Boss of the day': 'הבוס של היום', 'Rated games': 'משחקים מדורגים', 'Find his reply': 'מצא את התשובה שלו',
-  'Win the won position': 'נצח את העמדה המנצחת', 'Puzzle Rush': 'מרוץ חידות', 'Board vision': 'ראיית לוח', 'Blindfold': 'שחמט עיוור',
+  'Win the won position': 'נצח את העמדה המנצחת', 'Puzzle Rush': 'מרוץ חידות', 'Board vision': 'ראיית לוח', 'Blindfold': 'עיוורת',
   'Mixed puzzles': 'חידות מעורבות', 'One pattern': 'דפוס אחד', 'Puzzles you missed': 'חידות שפספסת', 'Long lines': 'וריאנטים ארוכים',
-  'Master games': 'משחקי מאסטרים', 'Game review': 'סקירת משחק', 'Analysis board': 'לוח ניתוח', 'Play the engine': 'שחק נגד המנוע',
+  'Master games': 'משחקי אמנים', 'Game review': 'סקירת משחק', 'Analysis board': 'לוח ניתוח', 'Play the engine': 'שחק נגד המנוע',
   'Weekly report': 'דוח שבועי', 'Villains': 'נבלים', 'Villains to watch': 'נבלים שצריך לשים לב אליהם', 'All villains': 'כל הנבלים',
   'Ratings': 'דירוגים', 'puzzles': 'חידות', 'calculation': 'חישוב', 'level': 'רמה', 'This week': 'השבוע',
   'The tree': 'העץ', 'Your games': 'המשחקים שלך', 'The plan from here': 'התוכנית מכאן', 'Not learned yet': 'עוד לא נלמד', 'Auto': 'אוטומטי', 'Board: auto size': 'לוח: גודל אוטומטי', 'Board: large': 'לוח: גדול', 'Board: medium': 'לוח: בינוני', 'Board: small': 'לוח: קטן', 'Natural moves that are wrong': 'מסעים טבעיים ושגויים',
@@ -46,7 +46,7 @@ const SKIP = '.board, .moves, .linemoves, #seq, #pmoves, #lm, svg, textarea, inp
 let lang = 'en', sample = null, cache = {}, queue = new Map(), timer = null, busy = false;
 const orig = new WeakMap();
 const touched = new Set();
-const setv = (node, v) => { v = punctIn(isolateMoves(isolateSigns(v))); touched.add(node); if (touched.size > 4000) for (const n of touched) if (!n.isConnected) touched.delete(n); if (node.nodeValue !== v) node.nodeValue = v; };
+const setv = (node, v) => { v = isolateSigns(v); touched.add(node); if (touched.size > 4000) for (const n of touched) if (!n.isConnected) touched.delete(n); if (node.nodeValue !== v) node.nodeValue = v; };
 const KEY = 'trHE1';
 try { cache = JSON.parse(localStorage.getItem(KEY) || '{}'); } catch (e) { cache = {}; }
 const save = () => { try { const ks = Object.keys(cache); if (ks.length > 8000) for (const k of ks.slice(0, ks.length - 8000)) delete cache[k]; localStorage.setItem(KEY, JSON.stringify(cache)); } catch (e) { /* storage full or blocked */ } };
@@ -79,61 +79,26 @@ let TOK = tokRe();
 const DOTS = /^(?:\.\.\.|…)/;
 export function mask(s) { const keep = []; const t = s.replace(TOK, m => `${(DOTS.exec(m) || [''])[0]}⟦${keep.push(m) - 1}⟧`); return { t, keep }; }
 const heOf = k => { if (PIECE_HE[k]) return PIECE_HE[k]; const d = heDate(k); if (d) return d; return /[A-Za-z]/.test(k) ? `\u2066${k}\u2069` : k; };
-// The queen is feminine (מלכה), the other pieces are masculine, and the Hebrew sentences are written once with the piece as a placeholder ("ה⟦0⟧ מותקף"):
-// when the piece is the queen, the predicate right after it ("מותקף", "יכול", "הוא", "היה") takes its feminine form. Only the first words after the noun are looked at,
-// skipping "שלך", "של הלבן", "ב־e4", so another subject later in the clause is left alone.
-const FEM = { 'מותקף': 'מותקפת', 'מוגן': 'מוגנת', 'תלוי': 'תלויה', 'חשוף': 'חשופה', 'פעיל': 'פעילה', 'חזק': 'חזקה', 'חלש': 'חלשה', 'לכוד': 'לכודה', 'נתפס': 'נתפסת', 'נלקח': 'נלקחת',
-  'יכול': 'יכולה', 'עומד': 'עומדת', 'נשאר': 'נשארת', 'צריך': 'צריכה', 'יוצא': 'יוצאת', 'הופך': 'הופכת', 'מוביל': 'מובילה', 'תוקף': 'תוקפת', 'שומר': 'שומרת', 'תומך': 'תומכת', 'מאיים': 'מאיימת',
-  'מגן': 'מגינה', 'בטוח': 'בטוחה', 'פנוי': 'פנויה', 'חופשי': 'חופשית', 'גרוע': 'גרועה', 'טוב': 'טובה', 'חשוב': 'חשובה', 'רחוק': 'רחוקה', 'קרוב': 'קרובה', 'פתוח': 'פתוחה', 'סגור': 'סגורה',
-  'היה': 'הייתה', 'הוא': 'היא', 'אותו': 'אותה', 'מאחוריו': 'מאחוריה', 'לפניו': 'לפניה', 'איתו': 'איתה', 'בו': 'בה', 'ממנו': 'ממנה', 'עליו': 'עליה', 'לעצמו': 'לעצמה', 'יוכל': 'תוכל',
-  'ימשיך': 'תמשיך', 'יישאר': 'תישאר', 'יהיה': 'תהיה', 'ילך': 'תלך', 'יזוז': 'תזוז', 'יעמוד': 'תעמוד', 'מסוכן': 'מסוכנת', 'מושקע': 'מושקעת', 'מרוויח': 'מרוויחה', 'לוקח': 'לוקחת', 'אחד': 'אחת',
-  'השני': 'השנייה', 'ראשון': 'ראשונה', 'נוסף': 'נוספת', 'אחר': 'אחרת', 'מגיע': 'מגיעה', 'עולה': 'עולה', 'נכנס': 'נכנסת', 'משחק': 'משחקת', 'רץ': 'רצה', 'זז': 'זזה', 'תקוע': 'תקועה', 'נעול': 'נעולה' };
-const FEM_SKIP = /^(?:שלך|שלו|שלהם|של|הלבן|השחור|כבר|עדיין|גם|עכשיו|לא|רק|עוד|אז|בכלל|תמיד|אף|פעם|⟦\d+⟧|ה⟦\d+⟧|ב־.*|ל־.*|מ־.*|על|ב|ל|מ|את)$/;
-export const queenFix = (t, keep) => {
-  if (!keep.includes('queen')) return t;
-  const re = /ה?⟦(\d+)⟧/g; let m;
-  while ((m = re.exec(t))) {
-    if (keep[+m[1]] !== 'queen') continue;
-    const from = m.index + m[0].length, rest = /^[^.!?;:,\n]*/.exec(t.slice(from))[0];
-    const parts = rest.split(/( +)/); let seen = 0, done = 0;
-    for (let k = 0; k < parts.length && seen < 5 && done < 2; k++) {
-      const w = parts[k]; if (!w.trim()) continue; seen++;
-      const x = w.match(/^([וש]?)(.+)$/), pre = x[1], base = x[2];
-      if (FEM_SKIP.test(w)) continue;
-      if (FEM[w]) { parts[k] = FEM[w]; done++; } else if (pre && FEM[base]) { parts[k] = pre + FEM[base]; done++; } else if (done || pre) break;
-    }
-    t = t.slice(0, from) + parts.join('') + t.slice(from + rest.length); re.lastIndex = from;
-  }
-  return t;
-};
-// A full stop, colon, "!" or "?" right after an isolate ("...נגד Mirnuiy.") goes inside it: left outside, right-to-left text puts it at the far side of the name ("Mirnuiy" with the dot in front).
-export const punctIn = v => v.replace(/\u2069([.:!?]+)(?=\s|$|[\u0590-\u05ff])/g, '$1\u2069');
-// a "?" or "!" right after a move is the move's own mark ("9...Qd5?"): it goes inside the isolate, or right-to-left text puts it on the wrong side
-const fill = (t, keep, show) => punctIn(queenFix(t, keep).replace(/(\.\.\.|…)?⟦(\d+)⟧([?!]{1,2})?/g, (_, d = '', i, mark = '') => { const k = keep[+i]; if (k == null) return d + mark; const mv = /[A-Za-z]/.test(k) && !PIECE_HE[k] && !heDate(k); return (DOTS.test(k) ? '' : d) + show(mv ? k + mark : k) + (mv ? '' : mark); }));
+const fill = (t, keep, show) => t.replace(/(\.\.\.|…)?⟦(\d+)⟧/g, (_, d = '', i) => { const k = keep[+i]; if (k == null) return d; return (DOTS.test(k) ? '' : d) + show(k); });
 // the Hebrew string with its moves, squares, pieces, names and dates put back (moves isolated left-to-right, pieces and dates in Hebrew)
 export const unmaskHe = (t, keep) => fill(t, keep, heOf);
 const unmask = (t, keep) => fill(t, keep, lang === 'he' ? heOf : k => k);
 const latin = s => /[A-Za-z]{2}/.test(s) && !/[֐-׿]/.test(s);
 // a signed number ("+4", "−56") is one left-to-right unit: in right-to-left text the sign would otherwise land after its number
-// every move or run of moves ("15.Qf3", "3...Bc5 4.O-O", "...Nf6") in Hebrew text is one left-to-right unit, or right-to-left text turns "15.Qf3" into "Qf3.15"
-// and puts the commas of a list of moves on the wrong side. Text that is already isolated (the dictionary path does it) is left alone.
-const MV2 = `${MV}(?:[?!]{1,2})?`;
-const MVRUN = new RegExp(`${MV2}(?:\\s+${MV2})*`, 'g');
-export const isolateMoves = v => v.includes('\u2066') ? v.split(/(\u2066[^\u2069]*\u2069)/).map((p, i) => i % 2 ? p : p.replace(MVRUN, '\u2066$&\u2069')).join('') : v.replace(MVRUN, '\u2066$&\u2069');
 export const isolateSigns = v => v.replace(/(^|[^\w\u2066])([+−](?=\d)[\d.,:]*%?)/g, '$1\u2066$2\u2069');
 function apply(node) {
   const raw = orig.get(node) ?? node.nodeValue; const s = raw.trim();
   if (!s) return;
   if (!latin(s)) { // already Hebrew, or only numbers and moves: nothing to translate, but keep signs with their numbers
     const el = node.parentElement; if (!el || el.closest(SKIP)) return;
-    const w = isolateMoves(isolateSigns(node.nodeValue)); if (w !== node.nodeValue) { if (!orig.has(node)) orig.set(node, node.nodeValue); setv(node, w); }
+    const w = isolateSigns(node.nodeValue); if (w !== node.nodeValue) { if (!orig.has(node)) orig.set(node, node.nodeValue); setv(node, w); }
     return;
   }
   const el = node.parentElement; if (!el || el.closest(SKIP)) return;
   if (!orig.has(node)) orig.set(node, raw);
   if (DICT[s]) { setv(node, raw.replace(s, DICT[s])); return; }
   const { t, keep } = mask(s);
-  if (!/[A-Za-z]{2}/.test(t)) { if (keep.some(heDate)) setv(node, raw.replace(s, unmask(t, keep))); else setv(node, node.nodeValue); return; } // only moves and numbers (and dates, which are written the Hebrew way); setv isolates the moves (once: it leaves isolated text alone)
+  if (!/[A-Za-z]{2}/.test(t)) { if (keep.some(heDate)) setv(node, raw.replace(s, unmask(t, keep))); return; } // only moves and numbers (and dates, which are written the Hebrew way)
   const pre = HE[t] || cache[t];
   if (pre) { setv(node, raw.replace(s, unmask(pre, keep))); return; }
   // a sentence that follows a bold name: ". You don't save a piece." or ": Take space in the centre."
@@ -166,29 +131,15 @@ async function flush() {
   busy = false;
   if (queue.size) setTimeout(flush, 100);
 }
-// A comma or full stop that follows a name (<bdi>Mirnuiy</bdi>, 15 בדצמ׳) is moved into the name's isolate: outside it, right-to-left text puts it on the far side of the name.
-function hug(node) {
-  const m = /^([.,:;]+)([\s\S]*)$/.exec(node.nodeValue); if (!m) return;
-  const p = node.previousSibling; if (!p || p.nodeType !== 1) return;
-  const t = p.tagName === 'BDI' ? p : (p.lastElementChild && p.lastElementChild.tagName === 'BDI' && !p.lastElementChild.nextSibling ? p.lastElementChild : null);
-  if (!t || !t.lastChild || t.lastChild.nodeType !== 3 || /[֐-׿]/.test(t.textContent)) return;
-  t.lastChild.nodeValue += m[1]; node.nodeValue = m[2];
-}
 function walk(root) {
   if (lang !== 'he' || !root) return;
-  if (root.nodeType === 3) { if (root.parentElement) hug(root); return apply(root); }
+  if (root.nodeType === 3) return apply(root);
   const w = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
   const nodes = []; while (w.nextNode()) nodes.push(w.currentNode);
-  for (const n of nodes) { if (n.parentElement) hug(n); apply(n); }
+  for (const n of nodes) apply(n);
 }
 // does this English text have a static Hebrew form? (the word list, or the sentence with its moves, numbers, names and dates masked)
 export const hasHebrew = str => { const s = str.trim(); if (!s || !latin(s)) return true; if (DICT[s]) return true; const { t } = mask(s); if (!/[A-Za-z]{2}/.test(t)) return true; if (HE[t]) return true; const lead = t.match(/^[:.,;·]\s+(\S[\s\S]*)$/); return !!(lead && HE[lead[1]]); };
-// hours as Hebrew says them: שעה, שעה וחצי, שעתיים, שעתיים וחצי, 3 שעות (the plural helper for the Today hours: never "2 שעות" or "1 שעות")
-export const heHours = h => h === 0.5 ? 'חצי שעה' : h === 1 ? 'שעה' : h === 1.5 ? 'שעה וחצי' : h === 2 ? 'שעתיים' : h === 2.5 ? 'שעתיים וחצי' : `${h} שעות`;
-// the names of the looks and board sets, in Hebrew (they are proper names, so the dictionary does not touch them)
-const SET_HE = { club: 'ליל מועדון', arcade: 'ארקייד', study: 'חדר עיון', classic: 'קלאסי', neon: 'ניאון', marble: 'שיש', lava: 'לבה', metal: 'זהב וכסף', ice: 'קרח', glass: 'זכוכית', candy: 'ממתקים', pixel: 'פיקסלים',
-  gameboy: 'גיים בוי', blueprint: 'שרטוט', chalk: 'לוח גיר', comic: 'קומיקס', bauhaus: 'באוהאוס', jade: 'ירקן ואלמוג', steam: 'סטימפאנק', space: 'חלל', ink: 'דיו', cyber: 'סייבר', spooky: 'ליל כל הקדושים', ocean: 'אוקיינוס' };
-export const setName = (id, en) => lang === 'he' && SET_HE[id] ? SET_HE[id] : en;
 export const getLang = () => lang;
 // One string in the current language, for text the page walk does not reach (an aria-label): the word list, else the dictionary by its key.
 export function trNow(s) { if (lang !== 'he') return s; if (DICT[s]) return DICT[s]; const { t, keep } = mask(s); return HE[t] ? unmaskHe(HE[t], keep) : s; }

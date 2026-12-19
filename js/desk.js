@@ -4,7 +4,7 @@
 // a computer screen wide and tall enough for the desktop layout (the same numbers as the @media blocks in css/base.css)
 export const DESK_QUERY = '(min-width:1600px) and (min-height:760px)';
 // the text scale (--desk-scale) by the viewport's height in desktop mode: the board grows with the height, the text with it
-export const deskScale = h => (h >= 1300 ? 1.4 : h >= 1000 ? 1.1 : 1);
+export const deskScale = h => (h >= 1300 ? 1.25 : h >= 1000 ? 1.1 : 1);
 
 // Me's sub-pages: on a computer they open in the pane beside the Me page. A new sub-page of Me registers here (the roast stays full screen):
 // ME_PAGES are routes of their own, ME_SUBS the Details pages of Me (#me-<sub>, vProgress(sub)).

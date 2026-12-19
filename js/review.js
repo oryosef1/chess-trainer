@@ -216,11 +216,9 @@ export function readableEco(eco) {
   for (const wd of words) { if (/^\d+\.{1,3}/.test(wd)) break; out.push(wd); }
   return out.join(' ').replace(/\s+/g, ' ').trim();
 }
-// g.eco readable, or Lichess's name of the opening (g.opening, "Sicilian Defense: Alapin Variation", written the same way: "Sicilian Defense Alapin
-// Variation"); for a game without either, the last named position of data/openings.json the game passes through ('' when none).
-export const readableLi = name => String(name || '').replace(/[:,]/g, ' ').replace(/\s+/g, ' ').trim();
+// g.eco readable; for a game without it, the last named position of data/openings.json the game passes through ('' when none).
 export function openingName(g, openings = null) {
-  const r = readableEco(g.eco) || readableLi(g.opening);
+  const r = readableEco(g.eco);
   if (r) return r;
   if (!openings || !openings.n) return '';
   let name = '';

@@ -106,7 +106,7 @@ export async function keys({ url, browser }) {
       // Train: one row per thing
       await go(page, 'train', 1200);
       const tr = await page.evaluate(() => ({ quick: /Quick start/.test(document.querySelector('#view').innerText), rows: [...document.querySelectorAll('#view .item b')].map(b => b.textContent), groups: document.querySelectorAll('#view .group').length }));
-      check(dev, 'Train: the seven groups and no Quick start copies of their rows', !tr.quick && tr.rows.length === 0 && tr.groups === 7, JSON.stringify(tr));
+      check(dev, 'Train: the six groups and no Quick start copies of their rows', !tr.quick && tr.rows.length === 0 && tr.groups === 6, JSON.stringify(tr));
       const dup = [];
       for (const k of ['tactics', 'calc', 'mine', 'endgames', 'lessons', 'play']) {
         await go(page, 'tr-' + k, 900);

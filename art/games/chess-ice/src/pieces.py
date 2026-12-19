@@ -26,21 +26,13 @@ ICE = Style(
     sx=1.22,
 )
 ICE_W_OPACITY = 0.9
-# the classic silhouettes: White drawn in deep blue (outline, rim and detail lines), the weight of Black's, so it holds on the pale squares too
-ICE_C = replace(ICE, rim={"w": "deep_3", "b": "deep_4"}, outline={"w": "deep_2", "b": "deep_4"}, outline_w=7.0, detail_w=7.0)
 
 
-def render(ctx, piece, col, family="studio"):
-    st = ICE_C if family == "classic" else ICE
-    st.opacity = ICE_W_OPACITY if col == "w" else 1.0
-    return st.render(ctx, piece, col, family)
+def render(ctx, piece, col):
+    ICE.opacity = ICE_W_OPACITY if col == "w" else 1.0
+    return ICE.render(ctx, piece, col)
 
 
 for col in "wb":
     for piece in "kqrbnp":
         asset(f"{col}{piece}")(lambda ctx, col=col, piece=piece: render(ctx, piece, col))
-
-# the same set painted on the classic family's silhouettes (pieces/<set>-classic.svg)
-for col in "wb":
-    for piece in "kqrbnp":
-        asset(f"{col}{piece}_c")(lambda ctx, col=col, piece=piece: render(ctx, piece, col, "classic"))

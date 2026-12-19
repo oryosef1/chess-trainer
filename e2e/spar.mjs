@@ -190,7 +190,7 @@ export async function spar({ url, browser }) {
     check(dev, '14. Analyse: at the worst move\'s ply', an.cur === want.ply, `${an.cur} vs ${want.ply}`);
     check(dev, '14. Analyse: the opening panel names the opening', /Sicilian/.test(an.opening), an.opening);
     await page.click('.topbar .x'); await sleep(page, 2000);
-    check(dev, '14. Back returns to the sparring verdict', await page.evaluate(() => location.hash === '#spar' && !!document.querySelector('#spverdict') && !!document.querySelector('#nx')), await page.evaluate(() => location.hash));
+    check(dev, '14. Back returns to the sparring verdict', await page.evaluate(() => location.hash === '#spar-back' && !!document.querySelector('#spverdict') && !!document.querySelector('#nx')), await page.evaluate(() => location.hash));
     // Keep playing goes past move 10 (on the restored screen it is not offered: back to the live one by a new session is not needed here)
     await go(page, 'spar-white-p-w-al-nf6', 1500);
     await playLine(page); await page.click('#playon');

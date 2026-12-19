@@ -36,8 +36,3 @@ SPOOKY = Style(
 for col in "wb":
     for piece in "kqrbnp":
         asset(f"{col}{piece}")(lambda ctx, col=col, piece=piece: SPOOKY.render(ctx, piece, col))
-
-# the same set painted on the classic family's silhouettes (pieces/<set>-classic.svg)
-for col in "wb":
-    for piece in "kqrbnp":
-        asset(f"{col}{piece}_c")(lambda ctx, col=col, piece=piece: SPOOKY.render(ctx, piece, col, "classic"))

@@ -200,25 +200,6 @@ test('the notice: each game left out is told once; Today keeps it 7 days; none w
   assert.deepEqual(FP.todayList(games, CACHE, {}, { now: NOW, countThem: true }), []);
 });
 
-test('the Today row: shown until dismissed or seen on two days; a new closure brings it back', () => {
-  const g1 = { id: 'a', opp: 'Cheat1', end: NOW / 1000 - 3600, url: 'https://www.chess.com/game/live/1' }, g2 = { id: 'b', opp: 'Cheat2', end: NOW / 1000 - 7200, url: 'https://www.chess.com/game/live/2' };
-  const cache = { cheat1: { s: 'closed:fair_play_violations', t: NOW }, cheat2: { s: 'closed:fair_play_violations', t: NOW } };
-  const row = {}, opts = { now: NOW };
-  const list = d => FP.rowList([g1, g2], cache, {}, row, d, opts);
-  assert.equal(list('d1').length, 2);
-  assert.equal(FP.rowShown(row, list('d1'), 'd1'), true); assert.equal(FP.rowShown(row, list('d1'), 'd1'), false, 'the same day twice counts once');
-  assert.equal(list('d2').length, 2); FP.rowShown(row, list('d2'), 'd2');
-  assert.equal(list('d2').length, 2, 'the second day still shows it');
-  assert.equal(list('d3').length, 0, 'gone after two days');
-  const row2 = {}; FP.rowDismiss(row2, list2(row2)); assert.equal(FP.rowList([g1, g2], cache, {}, row2, 'd1', opts).length, 0);
-  const g3 = { id: 'c', opp: 'Cheat3', end: NOW / 1000 - 10, url: 'https://www.chess.com/game/live/3' };
-  cache.cheat3 = { s: 'closed:fair_play_violations', t: NOW };
-  const back = FP.rowList([g1, g2, g3], cache, {}, row2, 'd1', opts);
-  assert.deepEqual(back.map(x => x.name), ['Cheat3'], 'only the new closure comes back');
-  assert.equal(FP.rowList([g1, g2], cache, {}, row2, 'd1', { ...opts, countThem: true }).length, 0);
-  function list2(r) { return FP.rowList([g1, g2], cache, {}, r, 'd1', opts); }
-});
-
 /* ---------- Bini's profile ---------- */
 test("Bini's profile: his own opponents are asked (his seed's), by the same rules", () => {
   const bini = read('../data/games-seed-bi-p.json'), or = read('../data/games-seed.json');

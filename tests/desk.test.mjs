@@ -36,13 +36,13 @@ test('defaultDetail: a game summary for Games, the weekly report for Me', () => 
   assert.deepEqual(defaultDetail('me'), ['week']);
 });
 
-test('deskScale: 1, 1.1 from 1000 px high, 1.4 from 1300; the query and the CSS agree', () => {
-  assert.deepEqual([760, 999, 1000, 1080, 1299, 1300, 1440].map(deskScale), [1, 1, 1.1, 1.1, 1.1, 1.4, 1.4]);
+test('deskScale: 1, 1.1 from 1000 px high, 1.25 from 1300; the query and the CSS agree', () => {
+  assert.deepEqual([760, 999, 1000, 1080, 1299, 1300, 1440].map(deskScale), [1, 1, 1.1, 1.1, 1.1, 1.25, 1.25]);
   assert.equal(DESK_QUERY, '(min-width:1600px) and (min-height:760px)');
   const css = readFileSync(new URL('../css/base.css', import.meta.url), 'utf8');
   assert.ok(css.includes('@media (min-width:1600px) and (min-height:760px)'), 'the desktop block of css/base.css uses DESK_QUERY');
   assert.match(css, /@media \(min-width:1600px\) and \(min-height:1000px\)\{:root\{--desk-scale:1\.1\}/);
-  assert.match(css, /@media \(min-width:1600px\) and \(min-height:1300px\)\{:root\{--desk-scale:1\.4\}/);
+  assert.match(css, /@media \(min-width:1600px\) and \(min-height:1300px\)\{:root\{--desk-scale:1\.25\}/);
 });
 
 test('scaleCss: px font sizes take --desk-scale, nothing else changes', () => {

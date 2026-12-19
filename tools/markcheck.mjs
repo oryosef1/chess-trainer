@@ -12,7 +12,7 @@
 //   tints (last move from and to, selected, check, hint, zone; they fill a square, so against its mean colours): the mark at its opacity over
 //     the square differs from it by CIEDE2000 >= 10 (Game Boy's last move >= 14: tests/marks.test.mjs)
 //   lines (the four arrow kinds, the right-click arrows and circles, move dots, capture rings; thin, so also against the darkest and the lightest
-//     10% of each square's pixels): WCAG contrast >= 2.1 of the mark (3 before the marks went translucent, 2026-12-18: arrows and circles are 0.65, dots and rings 0.75, so the pieces under them read), or of its outline (--mk-halo: arrows when --ar-halo-w > 0, dots and rings
+//     10% of each square's pixels): WCAG contrast >= 3 of the mark, or of its outline (--mk-halo: arrows when --ar-halo-w > 0, dots and rings
 //     when --mk-halo-w > 0; arrows also of their rim, --ar-rim, outside the outline); and the mark's own fill >= 1.5 against the square's colours, so the colour itself shows, not just its edge. Mark and outline both at the mark's opacity: it is the opacity of the
 //     arrow's group (the outline drawn inside it) and of the dot's or ring's <use> (the outline is its stroke)
 //   meanings: the four arrow kinds differ pairwise by CIEDE2000 >= 20; good and bad differ in L* by >= 15 (colour-blind safety);
@@ -39,7 +39,7 @@ export const STYLE = ['ar-w', 'ar-cap', 'ar-dash', 'ar-halo-w', 'ar-rim', 'ar-fx
 export const TOKENS = [...COLOURS, ...OPACITY, ...STYLE];
 const OP_OF = { 'mk-from': 'mk-last-op', 'mk-to': 'mk-last-op', 'mk-sel': 'mk-sel-op', 'mk-check': 'mk-check-op', 'mk-hint': 'mk-hint-op', 'mk-zone': 'mk-zone-op',
   'mk-dot': 'mk-dot-op', 'mk-cap': 'mk-cap-op', ...Object.fromEntries(ARROWS.map(a => [a, 'ar-op'])), ...Object.fromEntries(RCLICK.map(a => [a, 'rc-op'])) };
-export const LIMITS = { tint: 10, line: 2.1, fill: 1.3, kinds: 20, light: 15, chroma: 20 };
+export const LIMITS = { tint: 10, line: 3, fill: 1.5, kinds: 20, light: 15, chroma: 20 };
 
 // ---- colour maths (sRGB, D65)
 const hex = h => { const m = /^#([0-9a-f]{6})$/i.exec(String(h).trim()); return m ? [0, 2, 4].map(i => parseInt(m[1].slice(i, i + 2), 16)) : null; };
@@ -103,7 +103,7 @@ const sha = f => createHash('sha1').update(readFileSync(ROOT + f)).digest('hex')
 export const loadSamples = () => existsSync(ROOT + SAMPLES) ? JSON.parse(read(SAMPLES)) : {};
 // board ids whose image is missing from the samples or changed since
 export const staleBoards = (samples = loadSamples()) => SETS().filter(s => s.board && (!samples[s.id] || !samples[s.id].lo || samples[s.id].sha !== sha(`img/boards/${s.id}.webp`))).map(s => s.id);
-export function squaresOfSet(id, samples) {
+function squaresOfSet(id, samples) {
   if (id === 'classic') return Object.entries(CLASSIC_BOARDS).flatMap(([n, [l, d]]) => [{ c: hex(l), sq: 'L', at: n }, { c: hex(d), sq: 'D', at: n }]);
   const s = SETS().find(x => x.id === id); if (!s) throw new Error('no set ' + id);
   const out = [{ c: hex(s.light), sq: 'L', at: 'sets.json' }, { c: hex(s.dark), sq: 'D', at: 'sets.json' }];
@@ -189,7 +189,7 @@ export async function sampleBoards(ids) {
 
 export function table(rows) {
   const f = (w, k) => w[k] ? `${w[k].v.toFixed(k === 'line' || k === 'fill' ? 2 : 1).padStart(5)} ${w[k].at}` : '';
-  const lines = [`${'row'.padEnd(16)} ${'ok'.padEnd(4)} ${'min tint ΔE (≥10)'.padEnd(40)} ${'min line contrast (≥${LIMITS.line})'.padEnd(52)} ${'min fill alone (≥${LIMITS.fill})'.padEnd(46)} ${'min kinds ΔE (≥20)'.padEnd(30)} good/bad ΔL* (≥15)`];
+  const lines = [`${'row'.padEnd(16)} ${'ok'.padEnd(4)} ${'min tint ΔE (≥10)'.padEnd(40)} ${'min line contrast (≥3)'.padEnd(52)} ${'min fill alone (≥1.5)'.padEnd(46)} ${'min kinds ΔE (≥20)'.padEnd(30)} good/bad ΔL* (≥15)`];
   for (const r of rows) lines.push(`${(r.kind + ' ' + r.id).padEnd(16)} ${(r.fails.length ? 'FAIL' : 'ok').padEnd(4)} ${f(r.worst, 'tint').padEnd(40)} ${f(r.worst, 'line').padEnd(52)} ${f(r.worst, 'fill').padEnd(46)} ${f(r.worst, 'kinds').padEnd(30)} ${r.worst.light ? r.worst.light.v.toFixed(1) : ''}`);
   return lines.join('\n');
 }

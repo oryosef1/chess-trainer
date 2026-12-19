@@ -25,7 +25,7 @@ test('the Hebrew keeps the placeholders of its English key, has Hebrew letters a
 test('the words and the names are the spec\'s', () => {
   assert.deepEqual([WORD.below, WORD.level, WORD.above, WORD.few].map(w => HE[w]), ['מתחת לרמה שלך', 'ברמה שלך', 'מעל הרמה שלך', 'עוד אין מספיק משחקים']);
   const he = Object.fromEntries(Object.entries(SKILL_NAMES).map(([id, en]) => [id, HE[en]]));
-  assert.deepEqual(he, { all: 'כל המסעים', openings: 'פתיחות', tactics: 'טקטיקה', threats: 'האיומים שלו', calculation: 'חישוב', positional: 'משחק עמדתי', endgames: 'סיומים', converting: 'מימוש יתרון', time: 'ניהול זמן' });
+  assert.deepEqual(he, { all: 'כל המהלכים', openings: 'פתיחות', tactics: 'טקטיקה', threats: 'האיומים שלו', calculation: 'חישוב', positional: 'משחק עמדתי', endgames: 'סיומים', converting: 'מימוש יתרון', time: 'ניהול זמן' });
   assert.ok(HE[mask(K.relate).t].length > 80);
 });
 test('the new files are in sw.js SHELL and index.html preloads the ones js/app.js imports', () => {

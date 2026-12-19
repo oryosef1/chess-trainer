@@ -69,8 +69,6 @@ export const T = {
   decidedWin: 'The game is decided: you are winning.',
   decidedLoss: 'The game is decided: he is winning.',
   stopped: 'You stopped here.',
-  noReview: "Couldn't review this line.",
-  noReviewSub: 'Its moves did not replay cleanly, so nothing is counted. Analyse opens at the last good move.',
   // the summary
   headClean: (c, n) => `${c} of ${n} lines clean`,
   headPlay: k => (k === 0 ? 'a mistake in every play-out' : s(k, 'no mistakes in 1 play-out', `no mistakes in ${k} play-outs`)),

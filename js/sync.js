@@ -29,29 +29,19 @@ export function seedFresh(seed, have) {
   return seed.filter(g => !ids.has(g.id) && !findSame(idx, g));
 }
 export function pickNew(text, parse, games, queue = []) {
-  const list = [];
+  const ids = new Set([...games, ...queue].map(g => g.id)), fresh = [], dups = [];
+  const seen = keyIndex([...games, ...queue]);
   let read = 0, skipped = 0;
   for (const b of splitPgn(text)) {
     let g = null; try { g = parse(b); } catch (e) { /* unreadable */ }
     if (!g) { if (/\[Event /.test(b)) skipped++; continue; }
-    read++; list.push(g);
-  }
-  return { ...pickFresh(list, games, queue), read, skipped };
-}
-// The same for games already read (a Lichess export, js/sites.js): -> { fresh (oldest first), dups (already in the list) }. One game is one game
-// by its id (each site has its own: Chess.com's digits, Lichess's li-<id>, a pasted game's p<hash>) or as the same game (findSame). A game the
-// parser knew by its id alone ({ id }) is matched by the id.
-export function pickFresh(list, games, queue = []) {
-  const byId = new Map([...games, ...queue].map(g => [g.id, g])), inList = new Set(games), fresh = [], dups = [];
-  const seen = keyIndex([...games, ...queue]);
-  for (const g of list) {
-    if (!g) continue;
-    const same = byId.get(g.id) || (g.san ? findSame(seen, g) : null);
-    if (same) { if (inList.has(same)) dups.push(same); continue; }
-    byId.set(g.id, g); addKey(seen, g); fresh.push(g);
+    read++;
+    const same = ids.has(g.id) ? [...games, ...queue].find(x => x.id === g.id) : findSame(seen, g);
+    if (same) { if (games.includes(same)) dups.push(same); continue; }
+    ids.add(g.id); addKey(seen, g); fresh.push(g);
   }
   fresh.sort((a, b) => a.end - b.end);
-  return { fresh, dups };
+  return { fresh, dups, read, skipped };
 }
 
 // The first, quick pass over a game: one search per position, from where `g.ev` ends (a game saved at ply 20 goes on at 20).

@@ -6,8 +6,6 @@ for the pawn)."""
 from lib import asset
 from lib.paint import Flat, Path
 
-from _chess import FAMILIES
-
 CX, BASE = 128.0, 244.0
 COL = {"w": {"body": "cream_1", "a": "yellow", "b": "red", "foot": "cream_0"},
        "b": {"body": "char_1", "a": "blue", "b": "red", "foot": "char_0"}}
@@ -60,35 +58,21 @@ def shapes(piece):
     raise KeyError(piece)
 
 
-def render(ctx, piece, color, family="studio"):
+def render(ctx, piece, color):
     c = ctx.canvas()
     layer = c.layer("body")
-    if family == "classic":                              # the classic silhouettes, flat in the set's colours
-        g = FAMILIES["classic"][piece]()
-        parts = [(p, {"body": "body", "accent": "a", "mane": "b"}[role]) for p, role, _ in g.parts]
-        seams = g.seams
-    else:
-        parts, seams = shapes(piece), []
+    parts = shapes(piece)
     for p, role in parts:
         layer.fill(p, Flat(COL[color][role]))
     for p, _ in parts:
         layer.ink(p, inner=True)
-    for s_ in seams:
-        layer.ink(s_, inner=True)
     outline = parts[0][0]
     for p, _ in parts[1:]:
         outline = outline.union(p)
     layer.ink(outline)
-    if family == "classic":                              # a heavier contour: the cream pieces stay on the cream squares
-        layer.stroke(outline, 5.0, "ink")
     return c
 
 
 for col in "wb":
     for piece in "kqrbnp":
         asset(f"{col}{piece}")(lambda ctx, col=col, piece=piece: render(ctx, piece, col))
-
-# the same set painted on the classic family's silhouettes (pieces/<set>-classic.svg)
-for col in "wb":
-    for piece in "kqrbnp":
-        asset(f"{col}{piece}_c")(lambda ctx, col=col, piece=piece: render(ctx, piece, col, "classic"))

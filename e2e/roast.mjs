@@ -46,18 +46,11 @@ export async function roast({ url, browser }) {
       // 1. the backup is loaded: the first sync "finished" at once (no database here), so the roast of Dec 6-12 pops up, once
       const input = await page.$('#bkin3 input[type=file]');
       check(dev, 'Today offers the backup file input', !!input);
-      let cdp0 = null;
-      if (phone && en) { cdp0 = await page.context().newCDPSession(page); await cdp0.send('Emulation.setCPUThrottlingRate', { rate: 4 });
-        await page.evaluate(() => { window.__lt = []; const o = new PerformanceObserver(l => { for (const e of l.getEntries()) window.__lt.push(e.entryType === 'mark' ? { mark: e.name } : { d: Math.round(e.duration) }); }); o.observe({ type: 'longtask' }); o.observe({ type: 'mark' }); }); }
       await input.setInputFiles(backup);
       await page.waitForFunction(() => window.__backupLoaded, null, { timeout: 60000 });
       check(dev, 'the roast opens by itself', await page.waitForSelector('#roast[data-card="cover"]', { timeout: 120000 }).then(() => true, () => false));
       check(dev, 'it is the roast of the week that ended: ' + WEEK, (await hash()) === WEEK, await hash());
       await sleep(900);
-      if (cdp0) { // the cover's first open (cold) on the phone at the perf harness's 4x CPU throttle: no main-thread task over 80 ms from the roast's start (the import before it is not the roast)
-        const lt = await page.evaluate(() => { const at = window.__lt.findIndex(e => e.mark === 'roast-open'); return window.__lt.slice(at + 1).filter(e => e.d).map(e => e.d).slice(1); }); // the tasks after the one that holds the roast's own mark (the end of the backup import, which opens it)
-        await cdp0.send('Emulation.setCPUThrottlingRate', { rate: 1 });
-        check(dev, `no long task over 80 ms when the roast cover first opens at 4x CPU throttle (longest ${Math.max(0, ...lt)} ms)`, Math.max(0, ...lt) <= 80, JSON.stringify(lt)); }
       const cover = await page.innerText('#rbody');
       check(dev, 'the cover has the week, the games and the line', en ? /Dec 6–Dec 12/i.test(cover) && /games/.test(cover) && /won/.test(cover) : /6.*12/.test(cover), cover.replace(/\n/g, ' | '));
       const bars = await page.evaluate(() => document.querySelectorAll('#roast .rbars i').length);

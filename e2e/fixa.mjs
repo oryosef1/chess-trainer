@@ -138,10 +138,10 @@ export async function fixa({ url, browser }) {
       const agree = [];
       for (const o of bad.rows ? bad.rows.slice(0, 5) : []) {
         await nav(page, 'game-' + o.rid);
-        // #rv-bl sits in the summary's "More" fold (fix-ux), (the report card of 2026-12-18 moved the numbers out: the label chips are always shown): open it as he would, then read both
+        // #rv-bl sits in the summary's "More" fold (fix-ux), whose closed line also names the count: open it as he would, then read both
         // (the summary can be drawn again once its labels are in: read and open it by selector, never through a handle that may be detached)
         const fold = await page.waitForSelector('#rv-fold > summary', { timeout: 30000 }).catch(() => null);
-        const sum = fold ? await page.$eval('#rv-chips', e => e.textContent.replace(/\s+/g, ' ').trim()).catch(() => null) : null;
+        const sum = fold ? await page.$eval('#rv-fold > summary', e => e.textContent.replace(/\s+/g, ' ').trim()).catch(() => null) : null;
         // the summary may redraw when a background search lands (it keeps the fold's open state): click through a locator, which
         // re-finds the element, instead of a handle that a redraw detaches
         if (fold && !(await page.$('#rv-fold[open]'))) await page.locator('#rv-fold > summary').click({ timeout: 30000 }).catch(() => {});
@@ -149,7 +149,7 @@ export async function fixa({ url, browser }) {
         agree.push({ opp: o.opp, n: o.n, t: el ? (await el.textContent()).trim() : null, sum });
       }
       const foldBl = n => (n === 0 ? 'No blunders' : n === 1 ? '1 blunder' : `${n} blunders`);
-      check(dev, 'A7 the review summary blunder number (#rv-bl) equals the list row', agree.length >= 5 && agree.every(a => a.t !== null && (a.n ? a.t.startsWith(`Blunders: ${a.n}`) : a.t === 'No blunders.') && a.sum !== null), JSON.stringify(agree));
+      check(dev, 'A7 the review summary blunder number (#rv-bl) equals the list row', agree.length >= 5 && agree.every(a => a.t !== null && (a.n ? a.t.startsWith(`Blunders: ${a.n}`) : a.t === 'No blunders.') && a.sum !== null && a.sum.includes(` · ${foldBl(a.n)}`)), JSON.stringify(agree));
 
       // ---- A8: find his reply
       await nav(page, 'refute');
@@ -209,7 +209,7 @@ export async function fixa({ url, browser }) {
       await mv(page, 'g7', 'g5'); // a clearly poor answer to 1.e4 (1...a6 is close enough to the best that the engine sometimes accepts it)
       await page.waitForFunction(() => /Try again|is not the best/.test(document.querySelector('#msg')?.textContent || ''), null, { timeout: 60000 });
       const sm = await text(page, '#msg');
-      check(dev, 'A9 a wrong try says why in one line', /he answers/.test(sm) && /Try again\.$/.test(sm) && sm.split('\n').length === 1, sm); // the engine decides which wording applies
+      check(dev, 'A9 a wrong try says why in one line', (/he answers/.test(sm) || /^Close to the best, but .+ is better\./.test(sm)) && /Try again\.$/.test(sm) && sm.split('\n').length === 1, sm); // the engine decides which wording applies
       await hs('surprise-wrong');
     } catch (e) { check(dev, 'run completed', false, e.message.split('\n')[0]); }
     check(dev, 'no console or page errors', errs.list.length === 0, errs.list.slice(0, 2).join(' | '));

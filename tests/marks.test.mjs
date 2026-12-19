@@ -45,7 +45,7 @@ test("marks 2. the looks' own sets (and Classic) draw the look's marks: one bloc
 });
 
 test('marks 3. markcheck: all 23 sets and the 4 looks pass (tints, outlines and contrast, distinct kinds, colour-blind lightness, meanings)', () => {
-  assert.deepEqual(LIMITS, { tint: 10, line: 2.1, fill: 1.3, kinds: 20, light: 15, chroma: 20 }, 'the limits are the brief\'s (line 3 and fill 1.5 until the marks went translucent, 2026-12-18)');
+  assert.deepEqual(LIMITS, { tint: 10, line: 3, fill: 1.5, kinds: 20, light: 15, chroma: 20 }, 'the limits are the brief\'s');
   const stale = staleBoards();
   assert.deepEqual(stale, [], `board images changed since they were sampled: run node tools/markcheck.mjs (${stale.join(' ')})`);
   const rows = checkAll(loadSamples());
