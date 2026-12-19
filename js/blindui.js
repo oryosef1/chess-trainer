@@ -312,19 +312,24 @@ export function makeSeeUI(env) {
   function gameSetup() {
     const st = state(), last = st.game.last, hasGames = S.games.filter(g => g.san && g.san.length >= 16).length > 0;
     let color = last.color === 'b' ? 'b' : 'w', strength = B.GAME_STRENGTHS.includes(last.strength) ? last.strength : '1800', start = hasGames && last.start === 'game' ? 'game' : 'normal';
+    let view_ = B.GAME_VIEWS.includes(last.view) ? last.view : 'hidden', fade = B.GAME_FADES.includes(last.fade) ? last.fade : '5';
     const chip = (grp, v, label) => `<button type="button" class="opt" data-g="${grp}" data-v="${v}" aria-pressed="false">${label}</button>`;
     view.innerHTML = `${env.topbar(T.gameTitle, { close: 'tr-see' })}
       <section class="seecard seesetup"><p class="prompt">${esc(T.how.gm)}</p>
         <h3 class="seeh">${esc(T.youAre)}</h3><div class="chips" role="group">${chip('color', 'w', esc(T.white))}${chip('color', 'b', esc(T.black))}</div>
         <h3 class="seeh">${esc(T.strength)}</h3><div class="chips" role="group">${B.GAME_STRENGTHS.map(k => chip('strength', k, k === 'club' ? esc(T.club) : k)).join('')}</div>
         <h3 class="seeh">${esc(T.startFrom)}</h3><div class="chips" role="group">${chip('start', 'normal', esc(T.startNormal))}${hasGames ? chip('start', 'game', esc(T.startGame)) : ''}</div>
-        ${hasGames ? '' : `<p class="note soft">${esc(T.noGames)}</p>`}</section>
+        ${hasGames ? '' : `<p class="note soft">${esc(T.noGames)}</p>`}
+        <h3 class="seeh">${esc(T.boardView)}</h3><div class="chips" role="group">${chip('view', 'hidden', esc(T.viewHidden))}${chip('view', 'last', esc(T.viewLast))}${chip('view', 'ghost', esc(T.viewGhost))}</div>
+        <p class="note soft" id="viewnote"></p>
+        <div id="fadebox"><h3 class="seeh">${esc(T.pieceStays)}</h3><div class="chips" role="group">${chip('fade', '3', esc(T.secs(3)))}${chip('fade', '5', esc(T.secs(5)))}${chip('fade', 'next', esc(T.untilNext))}</div></div></section>
       <div class="actions"><button type="button" id="go">${esc(T.startBtn)}</button></div>`;
-    const mark = () => { for (const b of view.querySelectorAll('.opt[data-g]')) { const on = ({ color, strength, start })[b.dataset.g] === b.dataset.v; b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); } };
-    for (const b of view.querySelectorAll('.opt[data-g]')) b.onclick = () => { if (b.dataset.g === 'color') color = b.dataset.v; else if (b.dataset.g === 'strength') strength = b.dataset.v; else start = b.dataset.v; mark(); };
-    mark(); $('#go').onclick = () => gameRun({ color, strength, start });
+    const mark = () => { for (const b of view.querySelectorAll('.opt[data-g]')) { const on = ({ color, strength, start, view: view_, fade })[b.dataset.g] === b.dataset.v; b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); }
+      $('#viewnote').textContent = T.viewNote[view_]; $('#fadebox').hidden = view_ !== 'last'; };
+    for (const b of view.querySelectorAll('.opt[data-g]')) b.onclick = () => { const g = b.dataset.g; if (g === 'color') color = b.dataset.v; else if (g === 'strength') strength = b.dataset.v; else if (g === 'view') view_ = b.dataset.v; else if (g === 'fade') fade = b.dataset.v; else start = b.dataset.v; mark(); };
+    mark(); $('#go').onclick = () => gameRun({ color, strength, start, view: view_, fade });
   }
-  async function gameRun({ color, strength, start }) {
+  async function gameRun({ color, strength, start, view: bview = 'hidden', fade = '5' }) {
     const sid = env.sid(); env.paceStart('see', 1);
     const s = { sid, drill: 'gm', level: 0, total: 1, i: 0, streak: 0, qPeeks: 0, qIll: 0, peekFen: null, peekOrient: color, peeks: 0, illegals: 0, t0: Date.now() };
     let startFen = new Chess().fen(), startPly = 0, fromLabel = '';
@@ -340,18 +345,38 @@ export function makeSeeUI(env) {
       await new Promise(res => { const t = setTimeout(res, 8000); $('#rdy').onclick = () => { clearTimeout(t); res(); }; }); if (!alive(sid)) return;
     }
     const strengthWord = strength === 'club' ? T.club : strength;
+    // the board view (Or, 2026-12-19): 'last' = an empty board with the piece that just moved (it goes after `fade` s or at the next move), 'ghost' = every piece at 15%
+    const boardOn = bview === 'last' || bview === 'ghost';
+    let gb = null, fadeT = 0, lastM = null;
+    const paintBoard = () => {
+      clearTimeout(fadeT); const el = $('#gbd'); if (!el) return;
+      if (gb) { try { gb.destroy(); } catch (e) { /* the old board is gone */ } }
+      gb = new env.Board(el, { fen: START_FEN, orientation: color, coords: true, noFlip: true });
+      el.style.setProperty('--ghost-op', B.GHOST_OPACITY);
+      gb.cb.setPosition(bview === 'ghost' ? c.fen().split(' ')[0] : B.lastPieceFen(lastM), false);
+      if (lastM) gb.lastMove(lastM.from + lastM.to);
+      if (bview === 'last' && lastM && fade !== 'next') fadeT = setTimeout(() => {
+        if (!el.isConnected) return; el.classList.add('seefade');
+        setTimeout(() => { if (el.isConnected) gb.cb.setPosition(B.lastPieceFen(null), false); }, 600);
+      }, +fade * 1000);
+    };
     const draw = (msg = '', cls = '') => {
       view.innerHTML = `${env.topbar(T.gameTitle, { sub: T.youPlay(color), cnt: `${Math.floor((startPly + sans.length) / 2) + 1}`, close: 'tr-see' })}
         <section class="seecard seegame"><p class="seelevel"><span class="tag">${esc(T.strength)}</span> <span class="tag">${esc(strengthWord)}</span></p>
         <p class="soft seehead">${esc(T.moves)}</p><p class="seeml seebig" id="bgml" dir="ltr"><bdi data-notr>${esc(text() || '…')}</bdi></p>
-        <p class="prompt seeprompt" id="prompt"></p><p class="msg ${cls}" id="msg" aria-live="polite">${esc(msg)}</p>${pickerHtml()}<p class="note soft seenote" id="seenote">${esc(T.peekCost(B.PEEK_COST))}</p></section><div class="row" id="act"></div>`;
+        <p class="prompt seeprompt" id="prompt"></p><p class="msg ${cls}" id="msg" aria-live="polite">${esc(msg)}</p>
+        ${boardOn ? `<div class="boardwrap seeboard seegb"><div class="board${bview === 'ghost' ? ' seeghost' : ''}" id="gbd" role="img" aria-label="${esc(trNow(T.boardLabel))}"></div></div><details class="bgtype" id="bgtype"><summary>${esc(T.typeInstead)}</summary>${pickerHtml()}</details>` : pickerHtml()}
+        <p class="note soft seenote" id="seenote">${esc(T.peekCost(B.PEEK_COST))}</p></section><div class="row" id="act"></div>`;
       const ml = $('#bgml'); if (ml) ml.scrollTop = ml.scrollHeight;
+      if (boardOn) paintBoard();
     };
-    const play = async uci => { const m = c.move({ from: uci.slice(0, 2), to: uci.slice(2, 4), promotion: uci[4] }); sans.push(m.san); ucis.push(uci); return m; };
+    const play = async uci => { const m = c.move({ from: uci.slice(0, 2), to: uci.slice(2, 4), promotion: uci[4] }); sans.push(m.san); ucis.push(uci); lastM = m; return m; };
     let resigned = false;
     const engineMove = async () => {
       draw(); $('#prompt').textContent = T.thinking; setAct(''); for (const b of view.querySelectorAll('.pkkey')) b.disabled = true;
+      const t0 = Date.now();
       let u = null; try { u = await env.reply(c.fen(), strength); } catch (e) { u = null; }
+      if (boardOn) await sleep(Math.max(0, 700 - (Date.now() - t0)));   // his own piece stays in sight for a moment
       if (!alive(sid)) return false;
       const legal = c.moves({ verbose: true });
       if (!u || !legal.some(m => m.from + m.to + (m.promotion || '') === u)) { const m = legal[Math.floor(Math.random() * legal.length)]; u = m.from + m.to + (m.promotion || ''); }
@@ -360,12 +385,12 @@ export function makeSeeUI(env) {
     while (!c.isGameOver() && !resigned) {
       if (c.turn() !== color) { if (!(await engineMove())) return; if (c.isGameOver()) break; }
       draw(sans.length ? T.hisMove(sans[sans.length - 1]) : ''); $('#prompt').textContent = T.yourMove;
-      const r = await askMoveGame(s, c, color); if (!alive(sid)) return;
+      const r = await askMoveGame(s, c, color, boardOn ? { get board() { return gb; }, el: $('#gbd') } : null); if (!alive(sid)) return;
       if (r.resign) { resigned = true; break; }
       await play(r.move.from + r.move.to + (r.move.promotion || ''));
     }
     const res = resigned ? 'resign' : B.gameResult(c, color);
-    const out = B.finishGame(S.meta, { result: res, peeks: s.peeks, illegals: s.illegals, color, strength, start, today: env.localDate() });
+    const out = B.finishGame(S.meta, { result: res, peeks: s.peeks, illegals: s.illegals, color, strength, start, view: bview, fade, today: env.localDate() });
     save(out.see); env.addXP(res === 'win' ? 15 : res === 'draw' ? 8 : 3, T.xpGame);
     const why = resigned ? T.results.resign : c.isCheckmate() ? T.results.mate : c.isStalemate() ? T.results.stalemate : T.results.draw;
     const head2 = res === 'win' ? T.results.win : res === 'loss' ? T.results.loss : res === 'resign' ? T.results.resign : T.results.draw;
@@ -377,24 +402,51 @@ export function makeSeeUI(env) {
     $('#hub').onclick = () => env.go('tr-see'); $('#again').onclick = () => run('gm');
     $('#rev').onclick = () => env.openAnalysis(startFen, color, 'tr-see', { moves: ucis });
   }
-  // his move in the game: the picker, Peek and Resign; an illegal one costs a point and is asked again
-  function askMoveGame(s, chess, color) {
+  // his move in the game: the picker (or, with a board view, taps and drags on the board), Peek and Resign; an illegal one costs a point and is asked again.
+  // bd: { board, el } when the board is shown (last move only, ghost): a tap on a square picks his piece from memory, a second tap or a drag moves it
+  function askMoveGame(s, chess, color, bd = null) {
     return new Promise(resolve => {
       const input = $('#sanin'); s.peekOrient = color;
-      dev(c => { c.seeNow = { kind: 'move', fen: chess.fen(), legal: chess.moves() }; });
+      dev(c => { c.seeNow = { kind: 'move', fen: chess.fen(), legal: chess.moves(), ucis: chess.moves({ verbose: true }).map(m => m.from + m.to + (m.promotion || '')) }; });
       for (const b of view.querySelectorAll('.pkkey')) b.onclick = () => { input.value = B.pickerPress(input.value, b.dataset.k); if (matchMedia('(pointer: coarse)').matches) input.blur(); };
-      setAct(`${peekBtn()}<button type="button" class="alt" id="give">${esc(T.resign)}</button><button type="button" id="pkplay">${esc(T.play)}</button>`);
+      setAct(`${peekBtn()}<button type="button" class="alt" id="give">${esc(T.resign)}</button><button type="button" id="pkplay"${bd ? ' hidden' : ''}>${esc(T.play)}</button>`);
       $('#peek').onclick = () => { peekGame(s, chess.fen()); };
       $('#give').onclick = () => resolve({ resign: true });
+      const miss = text => { say(text, 'bad'); s.illegals++; env.sfx.bad(); };
       const submit = () => {
         if (!alive(s.sid)) return;
         const r = B.resolveMove(chess, input.value);
         if (r.ok) { env.sfx.move(); resolve({ move: r.move }); return; }
-        say(r.why === 'empty' ? T.writeFirst : r.why === 'ambiguous' ? T.ambiguous : T.illegal, 'bad');
-        if (r.why !== 'empty') { s.illegals++; env.sfx.bad(); }
+        if (r.why === 'empty') say(T.writeFirst, 'bad'); else miss(r.why === 'ambiguous' ? T.ambiguous : T.illegal);
       };
       $('#pkplay').onclick = submit; input.onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); submit(); } };
-      if (!matchMedia('(pointer: coarse)').matches) input.focus({ preventScroll: true });
+      if (bd) {
+        const det = $('#bgtype'); if (det) det.ontoggle = () => { $('#pkplay').hidden = !det.open; if (det.open) input.focus({ preventScroll: true }); };
+        const el = bd.el; let from = '', down = '', asking = false;
+        const mark = () => { const b = bd.board; if (!b) return; b.clearSelection(); if (from) b.mark(from, 'sel'); };
+        const squareOf = e => { const svg = el.querySelector('svg'); if (!svg) return ''; const r = svg.getBoundingClientRect(); return B.squareAtPoint((e.clientX - r.left) / r.width, (e.clientY - r.top) / r.height, color); };
+        const fail = text => { miss(text); from = ''; mark(); };
+        const pick = sq => { const c = B.pickCheck(chess, sq); if (!c.ok) { fail(c.why === 'stuck' ? T.stuck : T.noPiece); return false; } from = sq; mark(); say('', ''); return true; };
+        const finish = m => { env.sfx.move(); resolve({ move: m }); };
+        const attempt = to => {
+          const ms = B.movesBetween(chess, from, to);
+          if (!ms.length) return fail(T.illegal);
+          if (ms.length === 1) return finish(ms[0]);
+          asking = true; const msg = $('#msg'); msg.className = 'msg';   // a promotion: the four pieces to choose from
+          msg.innerHTML = `<span>${esc(T.promoteTo)}</span> <span class="promo">${['q', 'r', 'b', 'n'].map(p => `<button type="button" class="alt promobtn" data-p="${p}">${pieceHtml(color + p)}</button>`).join('')}</span>`;
+          for (const b of msg.querySelectorAll('.promobtn')) b.onclick = () => finish(ms.find(m => m.promotion === b.dataset.p) || ms[0]);
+        };
+        el.style.touchAction = 'none';
+        el.onpointerdown = e => { if (e.button || asking) return; down = squareOf(e); try { el.setPointerCapture(e.pointerId); } catch (err) { /* no capture: the release still lands on the board */ } };
+        el.onpointerup = e => {
+          const up = squareOf(e), d = down; down = ''; if (!d || !up || asking || !alive(s.sid)) return;
+          if (d !== up) { from = ''; if (pick(d)) attempt(up); return; }   // a drag from d to up
+          if (!from) { pick(up); return; }                                  // a tap picks
+          if (up === from) { from = ''; mark(); return; }                   // the same square again puts it down
+          if (!B.movesBetween(chess, from, up).length && chess.get(up) && chess.get(up).color === chess.turn()) { pick(up); return; }   // another piece of his: pick that one
+          attempt(up);
+        };
+      } else if (!matchMedia('(pointer: coarse)').matches) input.focus({ preventScroll: true });
     });
   }
   function peekGame(s, fen) { s.peeks++; s.peekFen = fen; const q = s.qPeeks; peek(s); s.qPeeks = q; const n = $('#seenote'); if (n) n.textContent = T.peeked(B.PEEK_COST * s.peeks); }
