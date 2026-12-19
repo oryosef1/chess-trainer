@@ -64,6 +64,14 @@ export async function explorer({ url, browser }) {
       const r3 = await rows(page);
       check(dev, 'tapping c5 plays it on the analysis board (2 moves in the list, c5 current)', st.moves.length === 2 && /c5/.test(st.cur || ''), JSON.stringify(st));
       check(dev, 'after 1.e4 c5 the panel is for the new position and 2.Nf3 is the most played move', r3[0] && r3[0].san === 'Nf3', JSON.stringify(r3.slice(0, 3)));
+      // the ⚙ option "Opening explorer": off hides the panel at once, on shows it again
+      await page.evaluate(() => window.scrollTo(0, 0)); await page.click('.topbar .aopt'); await sleep(page, 300);
+      await page.click('#aopts [data-ao="anaExplorer"]'); await sleep(page, 400);
+      const hid = await page.evaluate(() => getComputedStyle(document.querySelector('#expl')).display === 'none');
+      await page.click('#aopts [data-ao="anaExplorer"]'); await sleep(page, 800);
+      const back = await page.evaluate(() => getComputedStyle(document.querySelector('#expl')).display !== 'none' && !!document.querySelector('#expl .expm'));
+      check(dev, 'the Opening explorer option hides the panel at once and shows it again', hid && back, `${hid} ${back}`);
+      await page.click('#aoptx'); await sleep(page, 300);
       // past the data: a made-up endgame
       await page.evaluate(() => window.scrollTo(0, 0)); await page.click('#apos'); await sleep(page, 300);
       await page.fill('#pfen', '8/8/4k3/8/8/4K3/4P3/8 w - - 0 1'); await page.click('#pset'); await sleep(page, 1200);
