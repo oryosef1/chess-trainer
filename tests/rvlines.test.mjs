@@ -88,3 +88,20 @@ test('a position he is no longer on is not kept pending: leaving the line drops 
   rv.leave(); assert.ok(cancelled.length >= 1, 'pending searches dropped');
   release(); await j;
 });
+test('the analysis board shares the moves a fork has in common (place with share), the game\'s moves are never touched', () => {
+  const rec = mk(), a = place(rec, at(rec, 2), 'b1c3', m => m), v = a.v;
+  place(rec, at(rec, 2, v, 1), 'g8f6', m => m);
+  const f = place(rec, at(rec, 2, v, 1), 'f8c5', m => m);
+  assert.equal(f.kind, 'fork'); assert.strictEqual(f.v.moves[0], v.moves[0], 'the shared first move is the same entry (its label is made once)');
+  assert.deepEqual(game, ['e2e4', 'e7e5', 'g1f3', 'b8c6']);
+  const g = place(mk(), { ...at(mk(), 2), v: null }, 'f1c4'); assert.equal(g.kind, 'new');
+});
+test('Hebrew for the analysis board\'s variation words', () => {
+  for (const k of ['variation', 'delVar', 'backMain', 'tryVar']) assert.ok(HE_RVLINES[T[k]], k);
+  assert.match(HE_RVLINES[T.variation], /וריאנט/); assert.ok(!/קו/.test(`${HE_RVLINES[T.variation]}${HE_RVLINES[T.delVar]}${HE_RVLINES[T.backMain]}${HE_RVLINES[T.tryVar]}`));
+});
+test('a line without its labels (the analysis board\'s Move feedback off)', () => {
+  const rec = mk(), a = place(rec, at(rec, 1), 'c7c5'); a.v.moves[0].lab = { label: 'good' };
+  const h = blockHtml(a.v, { cur: 0, fen0: fens[1], icon: (l) => `<i>${l}</i>`, del: 'x', group: 'g', labels: false });
+  assert.ok(!/<i>good<\/i>/.test(h) && !/l-good/.test(h));
+});

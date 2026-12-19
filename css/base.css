@@ -227,10 +227,10 @@ input[type=file]::file-selector-button{font:inherit;font-weight:600;border:0;bor
 .topbar .bsz .ico{width:20px;height:20px}
 /* Analyze from here: the top bar's analysis button (shown while the screen gives a position); the screen stays under the analysis board, hidden */
 /* Flip board: the same kind of button, shown while a board is on screen */
-.topbar .ana,.topbar .flip{width:44px;min-width:44px;min-height:44px;padding:0;background:transparent;color:var(--soft);display:grid;place-items:center}
+.topbar .ana,.topbar .flip,.topbar .aopt{width:44px;min-width:44px;min-height:44px;padding:0;background:transparent;color:var(--soft);display:grid;place-items:center}
 .topbar .ana[hidden],.topbar .flip[hidden]{display:none}
-.topbar .ana .ico,.topbar .flip .ico{width:22px;height:22px}
-@media (max-width:400px){.topbar .ana,.topbar .flip{width:38px;min-width:38px}}
+.topbar .ana .ico,.topbar .flip .ico,.topbar .aopt .ico{width:22px;height:22px}
+@media (max-width:400px){.topbar .ana,.topbar .flip,.topbar .aopt{width:38px;min-width:38px}}
 #view[hidden]{display:none!important}
 main:not(:has(.boardwrap)) .topbar .bsz{display:none}
 body.bsz-m .board{width:min(76%,560px)}
@@ -855,3 +855,16 @@ input[type=date].field{max-width:100%;min-width:0}
 .rvvoice.rvsign{margin-top:6px;color:var(--soft)}
 .rvres .rvvoice{margin:8px 0}
 .roast .rvroast{font-size:clamp(15px,4vw,18px);font-weight:500;margin:8px 0}
+/* ---- the analysis board's variations: Back to the game in the bar while he is in one (a phone's bar has no room for Flip and Set up position then: Flip is in the top bar) ---- */
+#aact #aback{flex:2 1 0}
+@media (max-width:759px){#aact.invar #aflip,#aact.invar #apos{display:none}}
+/* ---- the analysis board's options: a sheet over the page (a card at the bottom on a phone, centred on a computer) ---- */
+.aopts{position:fixed;inset:0;z-index:30;display:flex;align-items:flex-end;justify-content:center}
+.aopts .scrim{position:absolute;inset:0;background:var(--scrim)}
+.aopts .sheet{position:relative;width:min(100%,520px);max-height:88vh;overflow:auto;background:var(--surface);border-radius:calc(var(--r) * 1.4) calc(var(--r) * 1.4) 0 0;padding:10px 14px calc(14px + env(safe-area-inset-bottom));box-shadow:0 -8px 30px var(--shadow);animation:rvsheet-in .16s var(--ease)}
+.aopts .sh{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:2px 0 6px;font-size:calc(17px*var(--desk-scale,1))}
+.aopts .sh .x{width:44px;min-height:44px;padding:0;background:transparent;color:var(--soft);font-size:calc(24px*var(--desk-scale,1));line-height:1}
+.aopts #ahide{width:100%;min-height:48px;margin:4px 0 8px}
+.aopts .sw[aria-disabled=true]{opacity:.45}
+@media (min-width:760px){.aopts{align-items:center}.aopts .sheet{border-radius:calc(var(--r) * 1.4);width:min(520px,92vw);padding-bottom:16px;font-size:calc(16px*var(--desk-scale,1))}}
+html.rtl .aopts .sheet{direction:rtl}
