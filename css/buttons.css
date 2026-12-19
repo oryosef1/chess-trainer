@@ -1,0 +1,123 @@
+/* The button system (docs/specs/2026-12-20-polish.md). Loaded after base.css; the looks only set the --bt-* tokens (and their own flavour: Arcade's
+   pressable edge, Study's flat graphite). One family, four roles, one size scale, every state:
+     primary    button (no class), .acc          filled accent: the one next step on a screen
+     secondary  .alt, .nav / .demo steppers      soft tinted fill, no hairline box
+     ghost      .ghost                           text only, a tint on press
+     icon       .ibtn, the steppers, the top bar a round tinted (or bare) icon, 44 px
+   sizes: --bt-h 44 px (desk-scaled), --bt-h-lg 48 px for the hero's and the action bar's button, --bt-h-sm 36 px for dense rows.
+   states: hover (a mouse), pressed (a small push and a darker fill), focus-visible (a ring), disabled (faded, flat, no shadow). */
+:root{
+  --bt-h:calc(44px*var(--desk-scale,1));--bt-h-lg:calc(48px*var(--desk-scale,1));--bt-h-sm:calc(36px*var(--desk-scale,1));
+  --bt-px:20px;--bt-fw:650;--bt-fs:calc(15.5px*var(--desk-scale,1));
+  --bt-r-ico:50%;--bt-seg-r:999px;--bt-seg-in:8px;
+  --bt-pri-bg:var(--brand);--bt-pri-ink:var(--brand-ink);--bt-pri-fx:0 8px 18px -10px var(--glow);--bt-pri-hi:brightness(1.07);--bt-pri-dn:brightness(.9);
+  --bt-sec-bg:color-mix(in srgb,var(--brand) 12%,var(--surface));--bt-sec-ink:var(--ink);--bt-sec-hi:color-mix(in srgb,var(--brand) 22%,var(--surface));
+  --bt-gh-ink:var(--soft);--bt-gh-hi:color-mix(in srgb,var(--ink) 9%,transparent);
+  --bt-ring:var(--acc);--bt-dis:.4;
+  --ic-prev:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M15 5l-7 7 7 7'/%3E%3C/svg%3E");
+  --ic-next:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M9 5l7 7-7 7'/%3E%3C/svg%3E");
+  --ic-first:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M18 5l-7 7 7 7M6 5v14'/%3E%3C/svg%3E");
+  --ic-last:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 5l7 7-7 7M18 5v14'/%3E%3C/svg%3E");
+  --ic-flip:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M7 20V5M3.5 8.5L7 5l3.5 3.5M17 4v15M13.5 15.5L17 19l3.5-3.5'/%3E%3C/svg%3E");
+  --ic-board:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='4' y='4' width='16' height='16' rx='2.5'/%3E%3Cpath d='M4 12h16M12 4v16'/%3E%3C/svg%3E");
+}
+
+/* ---- every button: one transition, one pressed state ---- */
+button{font-weight:var(--bt-fw);line-height:1.15;transition:transform .08s,filter var(--dur-s),background-color var(--dur-s),box-shadow var(--dur-s),color var(--dur-s)}
+button:active:not(:disabled){transform:scale(.97)}
+button:disabled{opacity:var(--bt-dis);cursor:default;box-shadow:none;transform:none;filter:none}
+button:focus-visible,a:focus-visible,textarea:focus-visible,input:focus-visible{outline:3px solid var(--bt-ring);outline-offset:2px}
+
+/* ---- primary: a filled accent (a button with no class, and .acc) ---- */
+button:not([class]),button.acc,button.replay{box-shadow:var(--bt-pri-fx)}
+button:not([class]):active:not(:disabled),button.acc:active:not(:disabled),button.replay:active:not(:disabled){filter:var(--bt-pri-dn)}
+button.acc{background:var(--acc);color:var(--acc-ink)}
+.hero button,body.session .actions button,body.session :is(#act,#actions) button{min-height:var(--bt-h-lg)}
+
+/* ---- secondary: a soft tinted fill ---- */
+button.alt,button.replay{background:var(--bt-sec-bg);color:var(--bt-sec-ink);box-shadow:none}
+button.alt:active:not(:disabled),button.replay:active:not(:disabled){background:var(--bt-sec-hi);filter:none}
+
+/* ---- ghost: text, a tint on press ---- */
+button.ghost{background:transparent;color:var(--bt-gh-ink);box-shadow:none;padding:0 12px}
+button.ghost:active:not(:disabled){background:var(--bt-gh-hi);filter:none}
+
+@media (hover:hover){
+  button:not([class]):hover:not(:disabled),button.acc:hover:not(:disabled){filter:var(--bt-pri-hi)}
+  button.alt:hover:not(:disabled),.nav button:hover:not(:disabled),.demo button:hover:not(:disabled),.ibtn:hover:not(:disabled){background:var(--bt-sec-hi);filter:none}
+  button.ghost:hover:not(:disabled){background:var(--bt-gh-hi);color:var(--ink)}
+}
+
+/* ---- icon buttons: round, tinted, 44 px. The top bar's are bare until pressed. ---- */
+.ibtn{display:inline-grid;place-items:center;width:var(--bt-h);min-width:var(--bt-h);padding:0;border-radius:var(--bt-r-ico);background:var(--bt-sec-bg);color:var(--bt-sec-ink);box-shadow:none}
+.ibtn.ghost{background:transparent;color:var(--bt-gh-ink)}
+.ibtn .ico{width:22px;height:22px}
+.topbar :is(.x,.home,.ana,.flip,.aopt,.cnt){border-radius:var(--bt-r-ico);box-shadow:none}
+.topbar :is(.x,.home,.ana,.flip,.aopt):active:not(:disabled){background:var(--bt-gh-hi);transform:none}
+.topbar .bsz{border-radius:999px;box-shadow:none}
+.topbar .bsz:active:not(:disabled){background:var(--bt-gh-hi);transform:none}
+
+/* ---- steppers: |◀ ◀ ▶ ▶| are icons drawn here (the glyph stays in the markup for text and tests, hidden at font-size 0), joined into a segmented pill ---- */
+.nav{gap:2px;align-items:center}
+.nav > button{flex:1;max-width:64px;min-width:44px;padding:0;border-radius:var(--bt-seg-in);background:var(--bt-sec-bg);color:var(--bt-sec-ink);box-shadow:none}
+.nav > button:first-child{border-start-start-radius:var(--bt-seg-r);border-end-start-radius:var(--bt-seg-r)}
+.nav > button:last-child{border-start-end-radius:var(--bt-seg-r);border-end-end-radius:var(--bt-seg-r)}
+.nav > button:active:not(:disabled){background:var(--bt-sec-hi);filter:none}
+.nav#scrub > button,.demo button{border-radius:var(--bt-r-ico)}
+.demo button{background:var(--bt-sec-bg);color:var(--bt-sec-ink);box-shadow:none}
+.demo button:active:not(:disabled){background:var(--bt-sec-hi);filter:none}
+.bnav > #nfirst,.bnav > #nnext{border-radius:var(--bt-seg-in);border-start-start-radius:var(--bt-seg-r);border-end-start-radius:var(--bt-seg-r)}
+.bnav > #nprev,.bnav > #nlast{border-radius:var(--bt-seg-in);border-start-end-radius:var(--bt-seg-r);border-end-end-radius:var(--bt-seg-r)}
+.bnav > .nnow{background:transparent;box-shadow:none;border-radius:var(--bt-seg-r);color:var(--acc-text);font-weight:600;max-width:none;flex:2 1 auto;min-width:0;padding:0 10px}
+.bnav > .nnow:active:not(:disabled){background:var(--bt-gh-hi)}
+:is(#first,#nfirst,#prev,#nprev,#sb,#aprev,.demo .dp,#nextm,#nnext,#sf,#anext,.demo .dn,#last,#nlast){position:relative;color:transparent;font-size:calc(18px*var(--desk-scale,1))}
+:is(#first,#nfirst,#prev,#nprev,#sb,#aprev,.demo .dp,#nextm,#nnext,#sf,#anext,.demo .dn,#last,#nlast)::before{content:"";position:absolute;inset:0;margin:auto;width:22px;height:22px;background:var(--bt-sec-ink);-webkit-mask:var(--ic) center/contain no-repeat;mask:var(--ic) center/contain no-repeat}
+:is(#first,#nfirst)::before{--ic:var(--ic-first)}
+:is(#prev,#nprev,#sb,#aprev,.demo .dp)::before{--ic:var(--ic-prev)}
+:is(#nextm,#nnext,#sf,#anext,.demo .dn)::before{--ic:var(--ic-next)}
+:is(#last,#nlast)::before{--ic:var(--ic-last)}
+/* the analysis bar: ◀ ▶ a joined pair, then Flip and Set up position with their icons */
+#aact > #aprev,#aact > #anext{flex:0 0 var(--bt-h-lg);min-width:var(--bt-h-lg);max-width:var(--bt-h-lg);padding:0}
+#aact > #aprev{border-radius:var(--bt-seg-in);border-start-start-radius:var(--bt-seg-r);border-end-start-radius:var(--bt-seg-r);margin-inline-end:-6px}
+#aact > #anext{border-radius:var(--bt-seg-in);border-start-end-radius:var(--bt-seg-r);border-end-end-radius:var(--bt-seg-r)}
+#aact > :is(#aflip,#apos)::before{content:"";width:20px;height:20px;flex:none;margin-inline-end:8px;background:currentColor;-webkit-mask:var(--ic) center/contain no-repeat;mask:var(--ic) center/contain no-repeat}
+#aact > #aflip::before{--ic:var(--ic-flip)}
+#aact > #apos::before{--ic:var(--ic-board)}
+#aact > :is(#aflip,#apos){display:inline-flex;align-items:center;justify-content:center}
+
+/* ---- chips (a choice among a few): tinted; the chosen one is a solid ink pill ---- */
+.chips button{min-height:var(--bt-h);padding:0 16px;background:var(--bt-sec-bg);color:var(--bt-sec-ink);font-weight:600;font-size:calc(15px*var(--desk-scale,1));box-shadow:none;border-radius:var(--r-chip)}
+.chips button:active:not(:disabled){background:var(--bt-sec-hi);filter:none}
+.chips button.on,.chips button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+
+/* ---- answer options (a question with a few answers): tinted rows ---- */
+#qopts,#qopts.list{background:none;border:0;box-shadow:none;overflow:visible;border-radius:0}
+#qopts button{background:var(--bt-sec-bg);box-shadow:none;border-radius:var(--r);font-size:calc(15.5px*var(--desk-scale,1))}
+#qopts button:active:not(:disabled){background:var(--bt-sec-hi);filter:none}
+#qopts.chips button{border-radius:var(--r-chip)}
+
+/* ---- small things ---- */
+.replay{min-height:var(--bt-h)}
+.errbar button{box-shadow:none}
+
+/* ---- the small "?" (js/app.js qm()): a secondary explanation lives behind it ---- */
+.qm{display:inline-block;margin:2px 0 0;vertical-align:middle}
+.qm summary{list-style:none;display:inline-grid;place-items:center;width:var(--bt-h-sm);height:var(--bt-h-sm);border-radius:50%;background:var(--bt-sec-bg);color:var(--bt-gh-ink);font-weight:700;font-size:calc(15px*var(--desk-scale,1));cursor:pointer;user-select:none}
+.qm summary::-webkit-details-marker{display:none}
+.qm summary:active{background:var(--bt-sec-hi)}
+.qm summary:focus-visible{outline:3px solid var(--bt-ring);outline-offset:2px}
+.qm[open]{display:block;flex:1 1 100%}.qm[open] summary{background:var(--bt-sec-hi);color:var(--ink)}
+.qmb{margin:8px 0 0}.qmb p{margin:0 0 6px}
+
+/* ---- facts as chips and stat rows, not grey paragraphs ---- */
+.tchips{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
+.tcost{display:inline-block;padding:3px 10px;border-radius:99px;background:color-mix(in srgb,var(--ink) 8%,transparent);color:var(--soft);font-size:calc(13px*var(--desk-scale,1));font-weight:600;line-height:1.5}
+.vsrow{display:block;margin:8px 0 0;padding:8px 12px;border-radius:12px;background:color-mix(in srgb,var(--soft) 10%,transparent);color:var(--ink);box-shadow:inset 3px 0 0 var(--soft)}
+html.rtl .vsrow{box-shadow:inset -3px 0 0 var(--soft)}
+.vsrow.up{background:color-mix(in srgb,var(--ok) 12%,transparent);box-shadow:inset 3px 0 0 var(--ok)}
+.vsrow.down{background:color-mix(in srgb,var(--bad) 12%,transparent);box-shadow:inset 3px 0 0 var(--bad)}
+html.rtl .vsrow.up{box-shadow:inset -3px 0 0 var(--ok)}html.rtl .vsrow.down{box-shadow:inset -3px 0 0 var(--bad)}
+.note:empty{display:none}
+/* the Scout's site pick and the like: option cards in a row are chips, not tall boxes */
+.row > button.opt{min-height:var(--bt-h);min-width:0;flex-direction:row;padding:0 18px;border-radius:var(--r-chip);background:var(--bt-sec-bg);box-shadow:none;font-weight:600;font-size:calc(15px*var(--desk-scale,1))}
+.row > button.opt.on{background:var(--ink);color:var(--bg);box-shadow:none}
