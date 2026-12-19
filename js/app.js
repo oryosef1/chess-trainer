@@ -1788,10 +1788,11 @@ function vGame(rid, plyArg, { preview = false } = {}) {
   // side lines he plays on this board (js/rvlines.js): kept for the session; the engine's searches are this screen's own (rvOwner), taken down when it closes
   const quickMem = {};
   let swipeH = null; // the window's pointerup that reads a swipe on the board (renderStep)
+  let sheetKey = null; // the Esc that closes the phone's "⋯ More" sheet while it is open (sheet)
   const rv = RVL.make({ id, g, fens, LB: () => LB, alive: () => sid === SID, change: () => vRefresh(), icon: (l, key) => lbIcon(l, 'sm', key), book: bookNow,
     search: (fen, owner, front) => engine.search(fen, { nodes: Math.max(120000, engine.budget('quick')), multipv: 3, owner, front }), cancel: owner => engine.cancelOwner(owner),
     quick: fen => quickMem[fen] || (quickMem[fen] = engine.quickMove(fen, QUICK_DEPTH)), del: () => trNow(LT.del), group: () => trNow(LT.group) });
-  LEAVERS.add(() => { rv.dispose(); if (swipeH) window.removeEventListener('pointerup', swipeH, true); });
+  LEAVERS.add(() => { rv.dispose(); if (swipeH) window.removeEventListener('pointerup', swipeH, true); if (sheetKey) { document.removeEventListener('keydown', sheetKey, true); sheetKey = null; } });
 
   /* ----- the graph: White's winning chances, move by move ----- */
   function paintGraph() {
@@ -1918,8 +1919,8 @@ function vGame(rid, plyArg, { preview = false } = {}) {
     const vm = rv.move();
     if (mode !== 'step' || (cur < 1 && !vm) || lineOn || retry) return;
     const L = vm ? vm.lab : LB[cur - 1]; if (!L || !L.label) return;
-    const br = $('#b').getBoundingClientRect(), u = vm ? vm.uci : g.uci[cur - 1], col = `var(--lb-${L.label})`;
-    const box = sq => { const r = $(`#b rect[data-square="${sq}"]`); if (!r) return null; const q = r.getBoundingClientRect(); return { x: q.left - br.left, y: q.top - br.top, s: q.width }; };
+    const bde = $('#b'), br = bde.getBoundingClientRect(), k = bde.offsetWidth ? br.width / bde.offsetWidth : 1, u = vm ? vm.uci : g.uci[cur - 1], col = `var(--lb-${L.label})`; // (k: the pinned board shrinks by a transform on a phone; the layer sits inside it)
+    const box = sq => { const r = $(`#b rect[data-square="${sq}"]`); if (!r) return null; const q = r.getBoundingClientRect(); return { x: (q.left - br.left) / k, y: (q.top - br.top) / k, s: q.width / k }; };
     const a = box(u.slice(0, 2)), b = box(u.slice(2, 4)); if (!a || !b) return;
     const w = Math.max(14, b.s * 0.42);
     layer.innerHTML = [a, b].map(q => `<i class="rvhl" style="left:${q.x}px;top:${q.y}px;width:${q.s}px;height:${q.s}px;--c:${col}"></i>`).join('')
@@ -2010,6 +2011,17 @@ function vGame(rid, plyArg, { preview = false } = {}) {
   // the next key moment after this move; past the last one, the first of his mistakes not seen yet (a review started in the middle, from
   // the key moments list, can always be finished with Next: the Today plan's rated games wait for it, docs/specs/2026-12-19-today-plan.md)
   const nextKey = () => { const k = keyPlies().find(p => p + 1 > cur); if (k != null) return k; const seen = new Set(rev.seen || []); return track && !rev.done ? mistakePlies(g, LB).find(p => !seen.has(p) && p + 1 !== cur) : undefined; };
+  // phone (css/review.css): Back to the summary, Play on and Analyze here are a sheet above the action bar, opened by the bar's "⋯ More";
+  // it closes on a second tap of More, a tap outside, Esc, a choice, a step to another move, or a shown line
+  function sheet(on) {
+    if (!on && sheetKey) { document.removeEventListener('keydown', sheetKey, true); sheetKey = null; }
+    const p = $('#rv-panel'); if (!p || on === (p.dataset.sheet === 'open')) return;
+    if (on) p.dataset.sheet = 'open'; else delete p.dataset.sheet;
+    const b = $('#rv-opts'); if (b) b.setAttribute('aria-expanded', on ? 'true' : 'false');
+    if (!on) return;
+    sheetKey = e => { if (e.key !== 'Escape') return; e.preventDefault(); e.stopImmediatePropagation(); sheet(false); if (b) b.focus(); };
+    document.addEventListener('keydown', sheetKey, true);
+  }
   function renderBar() {
     // a shown line (finding 14 of the UX review): the ◀ ▶ under the board step through it, and the bar holds only "Back to the game"
     const L = cur > 0 ? LB[cur - 1] : null, fx = !!(retry && retry.fix), tried = fx && (retry.state === 'right' || retry.state === 'wrong');
@@ -2020,9 +2032,10 @@ function vGame(rid, plyArg, { preview = false } = {}) {
     const rb = $('#rv-retry'); if (rb) { const here = !!(L && L.color === me && RV_RETRY.includes(L.label)); rb.hidden = !!retry || lineOn || inV || (!here && !retryPlies(LB, me).length); rb.textContent = here ? RT.retry : RT.retryAny; } // never a dead button
     const lb = $('#rv-line'); if (lb) lb.hidden = !(cur > 0 && g.ev[cur - 1] && g.ev[cur - 1].l.length) || !!retry || lineOn || inV;
     const lk = $('#rv-lback'); if (lk) lk.hidden = !(lineOn || inV);
-    const more = $('#rv-panel .rvmore'); if (more) more.hidden = lineOn || inV;
+    const more = $('#rv-sheet'); if (more) more.hidden = lineOn || inV;
+    const ob = $('#rv-opts'); if (ob) { ob.hidden = lineOn || inV; if (ob.hidden) sheet(false); } // (phone only: the bar's "⋯ More" opens the secondary actions; a computer shows them in the text)
     for (const k of ['first', 'prev', 'nextm', 'last']) { const b = $('#' + k); if (b) b.disabled = !!retry; }
-    const fc = $('#rv-filter'); if (fc) { fc.hidden = !filt; if (filt) { const k = filt.plies.indexOf(cur - 1); fc.innerHTML = `${getLang() === 'he' ? '<span>מסנן:</span> ' : ''}<span>${esc(LABEL_EN[filt.label])}</span> <span>${k >= 0 ? esc(RT.of(k + 1, filt.plies.length)) : ''}</span> <span aria-hidden="true">×</span>`; } }
+    const fc = $('#rv-filter'); if (fc) { fc.hidden = !filt || lineOn || inV; if (filt) { const k = filt.plies.indexOf(cur - 1); fc.innerHTML = `${getLang() === 'he' ? '<span>מסנן:</span> ' : ''}<span>${esc(LABEL_EN[filt.label])}</span> <span>${k >= 0 ? esc(RT.of(k + 1, filt.plies.length)) : ''}</span> <span aria-hidden="true">×</span>`; } }
   }
   // a key-moment ply counts as read only when its coach has stayed on a settled position for 1.5 s: no drag, no quick taps or held keys
   function markSeen() {
@@ -2038,7 +2051,7 @@ function vGame(rid, plyArg, { preview = false } = {}) {
   }
   const renderOpen = () => openingPanel($('#rv-open'), { moves: rv.inLine() ? rv.sans() : g.san.slice(0, cur), startFen: g.startFen, color: me, leftColor: me, exclude: g.id, fen: rv.inLine() ? rv.fen() : fens[cur] });
   function decorate() {
-    setEval(); updateInfo(); paintClocks(); renderMoves(); renderOpen(); renderCoach(); renderBar(); paintLayer(); paintGraph(); markSeen();
+    sheet(false); setEval(); updateInfo(); paintClocks(); renderMoves(); renderOpen(); renderCoach(); renderBar(); paintLayer(); paintGraph(); markSeen();
     if (board && rv.inLine() && !lineOn && !retry) vArrow();
     else if (board && cur > 0 && !lineOn && !retry) {
       const L = LB[cur - 1], p = cur - 1;
@@ -2073,12 +2086,13 @@ function vGame(rid, plyArg, { preview = false } = {}) {
         <div class="rvbd"><div class="evv evbar" role="img" aria-label="White's winning chances"></div><div class="board" id="b"></div></div>
         <div class="rvclk" id="rv-clk-bot" data-slot="bot"></div>
         <div class="nav"><button type="button" id="first" aria-label="Start">|◀</button><button type="button" id="prev" aria-label="Back">◀</button><button type="button" id="nextm" aria-label="Forward">▶</button><button type="button" id="last" aria-label="End">▶|</button></div></div>
-      <section class="panel" id="rv-panel">${fpHead(false)}<div class="rvclkrow"><div class="rvclk" data-slot="top"></div><div class="rvclk" data-slot="bot"></div></div><div id="moveinfo" class="rvmv"></div><div id="rv-coach" class="helpbox rvcoach"></div>
-        <div class="row rvmore"><button type="button" class="chip" id="rv-filter" hidden></button><button type="button" class="alt" id="rv-sum">${rvi('reply')}<span>${esc(RT.backSummary)}</span></button><button type="button" class="alt" id="playhere">${rvi('play')}<span>Play on</span></button><button type="button" class="alt" id="analyze">${rvi('search')}<span>Analyze here</span></button></div>
+      <section class="panel" id="rv-panel">${fpHead(false)}<div class="rvclkrow"><div class="rvclk" data-slot="top"></div><div class="rvclk" data-slot="bot"></div></div><div id="moveinfo" class="rvmv"></div><div id="rv-coach" class="helpbox rvcoach"></div><div id="rv-scrim" aria-hidden="true"></div>
+        <div class="row rvmore rvfilt"><button type="button" class="chip" id="rv-filter" hidden></button></div>
+        <div class="row rvmore rvsheet" id="rv-sheet"><button type="button" class="alt" id="rv-sum">${rvi('reply')}<span>${esc(RT.backSummary)}</span></button><button type="button" class="alt" id="playhere">${rvi('play')}<span>Play on</span></button><button type="button" class="alt" id="analyze">${rvi('search')}<span>Analyze here</span></button></div>
         <div id="rv-open"></div>
         <div id="rv-graph" class="rvgraph small" role="img" aria-label="White's winning chances"></div>
         <div class="moves" id="mv"></div><p class="note deepnote" id="deepnote" hidden></p></section>
-      <div class="actions" id="gameact"><button type="button" class="alt" id="rv-retry">${esc(RT.retry)}</button><button type="button" class="alt" id="rv-line">${esc(RT.showLine)}</button><button type="button" id="rv-next">${esc(RT.nextKey)}</button><button type="button" class="alt" id="rv-skip" hidden>${esc(RT.skip)}</button><button type="button" id="rv-fnext" hidden>${esc(RT.nextMistake)}</button><button type="button" id="rv-lback" data-key="enter" data-esc hidden>Back to the game</button></div>`;
+      <div class="actions" id="gameact"><button type="button" class="alt" id="rv-retry">${esc(RT.retry)}</button><button type="button" class="alt" id="rv-line">${esc(RT.showLine)}</button><button type="button" id="rv-next">${esc(RT.nextKey)}</button><button type="button" class="alt" id="rv-skip" hidden>${esc(RT.skip)}</button><button type="button" id="rv-fnext" hidden>${esc(RT.nextMistake)}</button><button type="button" id="rv-lback" data-key="enter" data-esc hidden>Back to the game</button><button type="button" class="alt" id="rv-opts" aria-haspopup="true" aria-expanded="false" aria-controls="rv-sheet"><span aria-hidden="true">⋯</span> <span>${esc(RT.more)}</span></button></div>`;
     const at0 = fix ? fix.list[fix.k] : cur; // Fix my mistakes opens on the position before his move
     board = new Board($('#b'), { fen: fens[at0], orientation: me, onMove: uci => (retry ? retryMove(uci) : lineMove(uci)) });
     if (window.__ct) window.__ct.review = { g, fens, me, LB, labels: () => LB, lateDeep: () => lateDeep, cur: () => cur, retry: () => retry, plies: () => retryPlies(LB, me), rv }; // dev only: for the e2e
@@ -2105,6 +2119,8 @@ function vGame(rid, plyArg, { preview = false } = {}) {
     $('#rv-next').onclick = () => { const nx = nextKey(); if (nx != null) showPos(nx + 1); };
     $('#rv-filter').onclick = () => { filt = null; renderBar(); };
     $('#rv-sum').onclick = () => renderSummary();
+    $('#rv-opts').onclick = () => sheet($('#rv-panel').dataset.sheet !== 'open'); $('#rv-scrim').onclick = () => sheet(false);
+    $('#rv-sheet').addEventListener('click', e => { if (e.target.closest('button')) sheet(false); });
     $('#rv-retry').onclick = retryHere; $('#rv-line').onclick = showLine; $('#rv-lback').onclick = () => showPos(cur);
     $('#rv-skip').onclick = fixNext; $('#rv-fnext').onclick = fixNext;
     $('#playhere').onclick = playOn; $('#analyze').onclick = () => { S.gamePly = { rid, ply: cur }; S.analysisLast = cur > 0 ? g.uci[cur - 1] : null; openAnalysis(fens[cur], me, 'game-' + rid); };
@@ -2112,9 +2128,25 @@ function vGame(rid, plyArg, { preview = false } = {}) {
     // squares: as it always did (45 px across, little up or down). On a piece he can move it is a drag of that piece, except a quick flick of a finger
     // (let go within 250 ms, more than 1.5 squares across, mostly sideways): that steps, and the piece is not dropped (board.noDrop). A mouse drag is a drag.
     let sw = null;
+    // the pinned board (phone): 60% high while he reads down the panel, full size again when he scrolls back up or taps it. A tap that
+    // begins or ends a move (a piece of the side to move, then its square) is a move, not a tap on the board: it never resizes it.
+    const wrap = $('.rvwrap'), PHONE = matchMedia('(max-width:759px) and (orientation:portrait), (max-width:559px)');
+    let small = false, y0 = scrollY, upBy = 0, picked = false, gesture = false, down = null;
+    const setSmall = v => { if (v === small) return; small = v; wrap.classList.toggle('rvsmall', v); y0 = scrollY; upBy = 0; };
+    const onScroll = () => {
+      if (!wrap.isConnected) { window.removeEventListener('scroll', onScroll); return; }
+      const y = scrollY, dy = y - y0; y0 = y;
+      if (!PHONE.matches) return setSmall(false);
+      if (!small) { if (y > 48 && dy > 0) setSmall(true); return; }
+      if (y <= 8) return setSmall(false);
+      upBy = dy < 0 ? upBy - dy : 0; if (upBy >= 64) setSmall(false);
+    };
+    window.addEventListener('scroll', onScroll, { passive: true });
+    bd.addEventListener('click', e => { if (small && !gesture && down && Math.hypot(e.clientX - down.x, e.clientY - down.y) < 12) setSmall(false); });
     bd.addEventListener('pointerdown', e => {
       const q = e.target.closest && e.target.closest('[data-square]'), pc = q && board && board.inputOn ? board.chess.get(q.getAttribute('data-square')) : null;
       sw = { x: e.clientX, y: e.clientY, t: e.timeStamp, touch: e.pointerType !== 'mouse', piece: !!(pc && pc.color === board.chess.turn()) };
+      gesture = sw.piece || picked; picked = sw.piece; down = { x: e.clientX, y: e.clientY };
       if (board) board.noDrop = false;
     });
     if (swipeH) window.removeEventListener('pointerup', swipeH, true);
@@ -2321,7 +2353,7 @@ function vGame(rid, plyArg, { preview = false } = {}) {
     const p = fix.list[fix.k], my = ++tok; cur = p + 1; lineOn = false; moreOpen = false; retry = { p, state: 'ask', fix: true }; rv.leave();
     if (board.inputOn) board.disable(); board.free = false;
     clearTimeout(seenT); seenT = null;
-    setEval(); updateInfo(); paintClocks(); renderMoves(); renderOpen(); renderCoach(); renderBar(); paintLayer(); paintGraph();
+    sheet(false); setEval(); updateInfo(); paintClocks(); renderMoves(); renderOpen(); renderCoach(); renderBar(); paintLayer(); paintGraph();
     board.set(fens[p], false).then(() => { if (my !== tok || sid !== SID || !retry || retry.p !== p) return; if (p > 0) board.lastMove(g.uci[p - 1]); board.enable(me); });
   }
   // his try is checked: the engine's move as an arrow (his wrong try in red), and the moment counts as seen

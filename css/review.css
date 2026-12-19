@@ -123,3 +123,33 @@ html.rtl #view .rvmore #rv-sum .rvi{transform:scaleX(-1)}
 /* the coach box holds its mascot (a float): a one-line coach is as tall as the picture, and the buttons below never touch it */
 #view .rvcoach{display:flow-root;margin-bottom:12px}
 #view .rvcoach .coachfig{margin-block:0 2px}
+
+/* ---- the phone's review (portrait and under 760 px wide, the same query as js/app.js renderStep; a computer shows it all in the text column) ----
+   1. "⋯ More" in the action bar opens a sheet above it with Back to the summary, Play on and Analyze here, so the strip between the pinned
+      board and the bar holds the coach and nothing else. The ids and handlers are the old ones; the sheet is the old row, moved by css.
+   2. The pinned board shrinks to 60% when he scrolls down (a transform, with the layout height kept by the margins: the board is not drawn
+      again, and the text below never moves under his thumb) and is full size again when he scrolls back up or taps it. */
+@property --rvk{syntax:'<number>';inherits:true;initial-value:1}
+body.session .actions #rv-opts{display:none}
+#view #rv-scrim{display:none}
+@media (max-width:759px) and (orientation:portrait),(max-width:559px){
+  body.session .actions #rv-opts:not([hidden]){display:block;flex:0 0 auto;min-width:72px;white-space:nowrap}
+  body.session .actions:has(#rv-opts) :is(#rv-retry,#rv-line,#rv-skip){padding-inline:6px}
+  body.session .actions:has(#rv-opts) #rv-next{flex:1.5 1 0;padding-inline:6px}
+  #view #rv-panel[data-sheet="open"] #rv-opts{background:var(--tonal);box-shadow:inset 0 0 0 2px var(--acc)}
+  /* the sheet: a card above the bar, its rows full width, 52 px tall; in Hebrew the icons stand at the right edge (the panel is rtl, the bar is not) */
+  #view #rv-panel .rvsheet{display:none}
+  #view #rv-panel[data-sheet="open"] .rvsheet:not([hidden]){display:flex;flex-direction:column;flex-wrap:nowrap;gap:2px;position:fixed;inset-inline:12px;bottom:calc(var(--bar-h) + 10px);z-index:8;margin:0;padding:6px;
+    background:var(--surface);border-radius:calc(var(--r) * 1.2);box-shadow:0 8px 30px var(--shadow),inset 0 0 0 var(--line-w,1px) var(--line);animation:rvsheet-in .16s ease-out}
+  #view #rv-panel #rv-sheet button{flex:none;width:100%;justify-content:flex-start;gap:14px;min-height:52px;padding:0 16px;font-size:calc(16px*var(--desk-scale,1));background:transparent;box-shadow:none;border:0;border-radius:calc(var(--r) * .8);color:var(--ink);font-weight:600;text-align:start;transform:none}
+  #view #rv-panel #rv-sheet button+button{border-top:var(--line-w,1px) solid var(--line);border-top-left-radius:0;border-top-right-radius:0}
+  #view #rv-panel #rv-sheet button:active{background:var(--tonal)}
+  html.rtl #view #rv-panel .rvsheet{direction:rtl}
+  #view #rv-panel[data-sheet="open"] #rv-scrim{display:block;position:fixed;inset:0;z-index:6;background:var(--scrim,rgba(0,0,0,.35))}
+  @keyframes rvsheet-in{from{opacity:0;transform:translateY(10px)}}
+  /* the board */
+  #view .rvwrap{--rvk:1;transition:--rvk .24s cubic-bezier(.2,.7,.2,1);margin-bottom:calc(12px + (1 - var(--rvk))*min(100vw,560px))}
+  #view .rvwrap.rvsmall{--rvk:.6}
+  #view .rvwrap .rvbd{transform:scale(var(--rvk));transform-origin:50% 0;margin-bottom:calc((var(--rvk) - 1)*min(100vw,560px))}
+}
+@media (prefers-reduced-motion:reduce){#view .rvwrap{transition:none}}

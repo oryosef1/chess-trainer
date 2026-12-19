@@ -168,3 +168,11 @@ export const todayRows = page => page.evaluate(() => [...document.querySelectorA
     sub: [...r.querySelectorAll('.sub > span')].map(s => ({ t: s.textContent.trim(), urg: s.classList.contains('urg'), must: s.classList.contains('mustc') })), chips: [...r.querySelectorAll('.sub > span')].map(c => c.textContent.trim()),
     over: r.querySelector('.over')?.textContent || '', open: h.getAttribute('aria-expanded') === 'true', wrapsTag: (h.querySelector('.tag')?.getBoundingClientRect().height || 0) > 40, lineH: Math.round(h.getBoundingClientRect().height) };
 }));
+
+// A button of the review's "⋯ More" sheet (#rv-sum, #playhere, #analyze) with a real, hit-tested tap. On a phone the sheet is closed until the bar's
+// #rv-opts opens it; a computer shows the buttons in the text, and is tapped straight.
+export async function tapMore(page, sel) {
+  const touch = await page.evaluate(() => navigator.maxTouchPoints > 0), press = q => touch ? page.tap(q) : page.click(q); // (a computer context has no touch: a click)
+  if (await page.evaluate(q => { const e = document.querySelector(q); return !!e && !e.checkVisibility(); }, sel) && await page.isVisible('#rv-opts')) { await press('#rv-opts'); await page.waitForTimeout(300); }
+  await press(sel);
+}

@@ -5,14 +5,13 @@
 // Phone and computer in English, then Hebrew. Shots go to e2e/shots/.
 import { chromium } from 'playwright';
 import { existsSync } from 'node:fs';
-import { launch, openApp, loadBackup, errors, noHorizontalScroll, shot, visibleEnglish, opponentNames } from './helpers.mjs';
+import { launch, openApp, loadBackup, errors, noHorizontalScroll, shot, visibleEnglish, opponentNames, tapMore } from './helpers.mjs';
 
 const sleep = (page, ms) => page.waitForTimeout(ms);
 const mv = (page, from, to) => page.evaluate(([f, t]) => window.__tb.handle({ type: 'validateMoveInput', squareFrom: f, squareTo: t }), [from, to]);
 const text = (page, sel) => page.evaluate(s => document.querySelector(s)?.innerText || '', sel);
 const fen = page => page.evaluate(() => window.__tb.fen());
 // (a phone pins the board with its clocks over the top 575 px and the action bar over the bottom 76: a button is scrolled in between them first)
-const clickMid = async (page, sel) => { await page.evaluate(q => { const e = document.querySelector(q); if (e && innerWidth < 760) window.scrollBy(0, e.getBoundingClientRect().top - Math.round(innerHeight * 0.72)); }, sel); await page.click(sel); };
 const go = async (page, h, ms = 1500) => { await page.evaluate(x => { location.hash = x; }, h); await sleep(page, ms); };
 
 export async function review({ url, browser }) {
@@ -131,9 +130,9 @@ export async function review({ url, browser }) {
         await page.mouse.move(gg.x + gg.width * (pick.mistakeAt / pick.N), gg.y + 10, { steps: 4 }); await sleep(page, 2000);
         check(dev, 'a graph drag held on a mistake does not count as reading it', (await seenNow()) === 0, '');
         await page.mouse.move(gg.x + 2, gg.y + 10); await page.mouse.up(); await sleep(page, 300); await page.evaluate(() => { document.body.style.paddingBottom = ''; });
-        await clickMid(page, '#rv-sum'); await sleep(page, 600); await page.click(`#rv-key [data-p="${pick.mistakeAt - 1}"]`); await sleep(page, 1900);
+        await tapMore(page, '#rv-sum'); await sleep(page, 600); await page.click(`#rv-key [data-p="${pick.mistakeAt - 1}"]`); await sleep(page, 1900);
         check(dev, 'the same mistake counts after 1.5 s on a settled position', (await seenNow()) >= 1, '');
-        await clickMid(page, '#rv-sum'); await sleep(page, 400); await page.click(`#rv-key [data-p="${pick.mistakeAt - 1}"]`); await sleep(page, 300);
+        await tapMore(page, '#rv-sum'); await sleep(page, 400); await page.click(`#rv-key [data-p="${pick.mistakeAt - 1}"]`); await sleep(page, 300);
         // fast steps through the key moments do not count
         const reviewed = () => page.evaluate(r => { const v = window.__ct.S.reviews[window.__ct.S.byRid[r].id]; return !!(v && v.done); }, pick.rid);
         check(dev, 'not reviewed before all key moments are seen', !(await reviewed()), '');
@@ -148,7 +147,7 @@ export async function review({ url, browser }) {
         for (let k = 0; k < 12; k++) { const nx = await page.$('#rv-next:not([disabled]):not([hidden])'); if (!nx) break; await nx.click(); await sleep(page, 250); }
         check(dev, 'a second walk through gives no more XP', (await page.evaluate(() => window.__ct.S.meta.xp.total)) === x1, '');
       }
-      if (en) { await clickMid(page, '#rv-sum'); await sleep(page, 900); }
+      if (en) { await tapMore(page, '#rv-sum'); await sleep(page, 900); }
 
       // tapping the Blunder count lands on that move: badge, arrow, coach text. (The review is opened afresh first, so what was walked
       // through before does not count: his blunder's best move is not drawn yet, e2e/retry.mjs)
@@ -195,7 +194,7 @@ export async function review({ url, browser }) {
       void gbox;
 
       // back to the blunder: show line plays and restores
-      await clickMid(page, '#rv-sum'); await sleep(page, 800);
+      await tapMore(page, '#rv-sum'); await sleep(page, 800);
       await openFold(); await page.click('#rv-table [data-lb="blunder"][data-side="me"]'); await sleep(page, 1500);
       const f0 = await fen(page);
       await page.click('#rv-line'); await sleep(page, 900);

@@ -89,7 +89,7 @@ export async function retry({ url, browser }) {
         s = await st(page);
         const txt = await page.evaluate(() => document.querySelector('#rv-unknown')?.textContent || '');
         check(dev, `a search that ${how}: "Couldn't check that move. Try again." (not "Not this one"), no arrow, Try again`,
-          s.state === 'unknown' && (en ? txt === "Couldn't check that move. Try again." && !/Not this one/.test(s.coach) : txt === 'לא הצלחתי לבדוק את המסע הזה. נסה שוב.') && s.bad === 0 && s.good === 0 && !!(await page.$('#rv-again')) && !(await page.$('#rv-showme')),
+          s.state === 'unknown' && (en ? txt === "Couldn't check that move. Try again." && !/Not this one/.test(s.coach) : /^לא הצלחתי לבדוק את המסע הזה\. ת?נסה שוב\.$/.test(txt)) && s.bad === 0 && s.good === 0 && !!(await page.$('#rv-again')) && !(await page.$('#rv-showme')),
           JSON.stringify({ ...s, txt }).slice(0, 260));
         if (!en && how === 'throws') { const e = await visibleEnglish(page, ign, '#rv-coach'); check(dev, 'no English in "couldn\'t check"', e.length === 0, e.join(' | ')); }
         if (how === 'throws') { await page.evaluate(() => window.scrollTo(0, 0)); await shot(page, `retry-unknown-${dev}`); }

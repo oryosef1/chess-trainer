@@ -1,12 +1,10 @@
 // The analysis board gives every move a label like the game review (js/review.js labelMove): badge on the square, heading, best-move arrow, icons in the move list,
 // a graph from the 4th move. From a known blunder position, a replaced line, and (with CT_BACKUP) from a review's "Analyze here". Phone and computer, English and Hebrew.
-import { launch, openApp, loadBackup, errors, noHorizontalScroll, shot, visibleEnglish, opponentNames } from './helpers.mjs';
+import { launch, openApp, loadBackup, errors, noHorizontalScroll, shot, visibleEnglish, opponentNames, tapMore } from './helpers.mjs';
 import { existsSync } from 'node:fs';
 
 const sleep = (page, ms) => page.waitForTimeout(ms);
 const mv = (page, from, to) => page.evaluate(([f, t]) => window.__tb.handle({ type: 'validateMoveInput', squareFrom: f, squareTo: t }), [from, to]);
-// a phone's pinned board and fixed action bar leave a strip between them; scroll the button into it (as a thumb does), then a real, hit-tested click
-const clickMid = async (page, sel) => { await page.evaluate(q => { const e = document.querySelector(q); if (e && innerWidth < 760) window.scrollBy(0, e.getBoundingClientRect().top - Math.round(innerHeight * 0.72)); }, sel); await page.click(sel); };
 const go = async (page, h, ms = 1500) => { await page.evaluate(x => { location.hash = x; }, h); await sleep(page, ms); };
 // 1.e4 e5 2.Qh5 Nc6 3.Bc4, Black to move: 3...Nf6?? loses to Qxf7#
 const FEN = 'r1bqkbnr/pppp1ppp/2n5/4p2Q/2B1P3/8/PPPP1PPP/RNB1K1NR b KQkq - 3 3';
@@ -58,7 +56,7 @@ export async function analysis({ url, browser }) {
       // from a review's "Analyze here", then play on
       if (backup && en) {
         const rid = await page.evaluate(() => window.__ct.S.games[0].rid);
-        await go(page, 'game-' + rid, 2500); await page.click('#rv-start'); await sleep(page, 900); await clickMid(page, '#analyze'); await sleep(page, 1500);
+        await go(page, 'game-' + rid, 2500); await page.click('#rv-start'); await sleep(page, 900); await tapMore(page, '#analyze'); await sleep(page, 1500);
         await page.waitForSelector('#lines [data-l="0"]', { timeout: 90000 }); await page.click('#lines [data-l="0"]');
         const l4 = await badge(page); st = await state(page);
         check(dev, 'a move played from "Analyze here" is labelled', !!l4 && st.moves === 1 && st.icons === 1, JSON.stringify(st).slice(0, 160));

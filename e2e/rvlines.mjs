@@ -115,7 +115,7 @@ export async function rvlines({ url, browser }) {
           check(dev, 'a quick drag with the mouse is still a move: a line opens', s.line && s.cur === fp.P && s.vars === 1, JSON.stringify({ cur: s.cur, line: s.line, vars: s.vars }));
           await clickMid(page, '#mv .rvvar .rvx'); await sleep(page, 900);
         }
-        await page.evaluate(() => window.scrollTo(0, 0));
+        await page.evaluate(() => window.scrollTo(0, 0)); await sleep(page, 450); // (the pinned board grows back over 240 ms on a phone)
       }
 
       // 1. step to ply 10, then a move that is not the game's: a line opens under the move it replaces
@@ -124,7 +124,7 @@ export async function rvlines({ url, browser }) {
       check(dev, 'step to ply 10: the board takes a move for either side (input on, Enter still the screen\'s)', s.cur === 10 && s.input && s.free && s.fen === info.fens[10], JSON.stringify({ cur: s.cur, input: s.input, free: s.free }));
       // a legal move that is not the game's (the engine's second line when it has one: a real alternative), played by a real tap or click
       const alt = await page.evaluate(([fen, gm, second]) => { const c = window.__tb.chess.moves({ verbose: true }).map(m => m.from + m.to + (m.promotion || '')); return second && second.slice(0, 4) !== gm.slice(0, 4) ? second : c.find(u => u.slice(0, 4) !== gm.slice(0, 4)); }, [info.fens[10], info.uci[10], info.second]);
-      await page.evaluate(() => window.scrollTo(0, 0));
+      await page.evaluate(() => window.scrollTo(0, 0)); await sleep(page, 450); // (the pinned board grows back over 240 ms on a phone)
       await tapSq(page, alt.slice(0, 2), phone); await sleep(page, 300); await tapSq(page, alt.slice(2, 4), phone);
       const opened = await waitFor(page, () => window.__ct.review.rv.inLine() && /In your line|בקו שלך/.test(document.querySelector('#rv-coach')?.innerText || '') && document.querySelector('#mv .rvvar'), 20000);
       s = await st(page);
