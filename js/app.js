@@ -7405,13 +7405,23 @@ function anaBoard(root, { start, startLast = null, color = 'w', back = 'train', 
   $('#apos').onclick = () => {
     const recent = S.games.slice(0, 8);
     $('#pos').innerHTML = `${recent.length ? `<div class="helpbox"><p><b>Review one of your games</b></p><div class="list">${recent.map(x => `<button type="button" class="item" data-rv="${x.rid}"><span><b>${esc(x.opp)}</b> <small>${shortDate(x.end * 1000)} · ${S.cls[x.id].score === 1 ? 'won' : S.cls[x.id].score === 0 ? 'lost' : 'draw'}</small>${fpBadge(x) ? `<br>${fpBadge(x)}` : ''}</span></button>`).join('')}</div></div>` : ''}<div class="helpbox"><p><b>Set up a position</b></p><div class="row"><button type="button" class="alt" id="pstart">Start position</button><button type="button" class="alt" id="pcopy">Copy position</button></div>
-      <p class="note" style="margin-top:8px">Or paste a position (FEN):</p><textarea id="pfen" style="min-height:60px"></textarea><div class="row" style="margin-top:6px"><button type="button" id="pset">Use it</button></div><p class="msg" id="pmsg"></p></div>`;
+      <p class="note" style="margin-top:8px">Or paste a position (FEN) or a game (PGN):</p><textarea id="pfen" style="min-height:60px"></textarea><div class="row" style="margin-top:6px"><button type="button" id="pset">Use it</button></div><p class="msg" id="pmsg"></p></div>`;
     showBelowBoard($('#pos'));
     const reset = fen => { line.length = 0; line.push({ fen, uci: null, san: null }); cur = 0; $('#pos').innerHTML = ''; if (orient !== color) turnTo(color); show(); }; // (a set-up position: its own orientation again)
     for (const b of $('#pos').querySelectorAll('[data-rv]')) b.onclick = () => openReview(b.dataset.rv);
     $('#pstart').onclick = () => reset(new Chess().fen());
     $('#pcopy').onclick = async () => { try { await navigator.clipboard.writeText(line[cur].fen); $('#pmsg').textContent = 'Copied.'; } catch (e) { $('#pmsg').textContent = line[cur].fen; } };
-    $('#pset').onclick = () => { const f = $('#pfen').value.trim(); try { new Chess(f); reset(f); } catch (e) { $('#pmsg').className = 'msg bad'; $('#pmsg').textContent = 'That isn\'t a valid position.'; } };
+    $('#pset').onclick = () => {
+      const f = $('#pfen').value.trim();
+      try { new Chess(f); reset(f); return; } catch (e) { /* not a FEN: maybe a PGN */ }
+      // a PGN (any: his game, a study, an analysis from Chess.com with side lines): its main line opens here from its start, side lines and comments are left out
+      try {
+        const g = new Chess(); g.loadPgn(f);
+        const h = g.history({ verbose: true }); if (!h.length) throw new Error('no moves');
+        const start = h[0].before, ucis = h.map(m => m.from + m.to + (m.promotion || ''));
+        openAnalysis(start, color, back, { moves: ucis, ply: ucis.length });
+      } catch (e) { $('#pmsg').className = 'msg bad'; $('#pmsg').textContent = 'That isn\'t a valid position or game.'; }
+    };
   };
   // (only a failed start says the engine could not start: an error of the board's own drawing is not the engine's)
   engine.start().then(() => { if (alive()) return show(); }, e => { if (alive()) $('#lines').innerHTML = `<p class="msg bad">The engine could not start: ${esc(e.message)}</p>`; });
