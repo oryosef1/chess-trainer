@@ -31,3 +31,11 @@ checked in the primary licence text of its source repository, and a line here an
   ships and publishes the source for. `js/maia.js` (our reader and forward pass of the lc0 net format) is written for this app and is published with it.
 - Where it is used: `js/maia.js`, `js/human.js`, `js/maia-worker.js`: the "Human" opponent (docs/specs/2026-12-19-human-bot.md).
 - Not used: Maia-2 (MIT, weights only on Google Drive) and Maia-3 (AGPL-3.0, weights included).
+
+## The opening explorer's data (`data/explorer/`)
+
+- Source: the lichess.org open database, <https://database.lichess.org/>, standard rated games, December 2017 (`lichess_db_standard_rated_2017-12.pgn.zst`, 16,232,215 games,
+  SHA-256 checked against the site's `sha256sums.txt`). Only counts are kept (how often each move was played from a position, with its results, by rating band): no game, no player name.
+- Licence: **CC0** (public domain dedication): the site states "Database exports are released under the Creative Commons CC0 license."
+- Where it is used: `js/explorer.js` and the explorer panel (analysis board, game review, opening line screen). Built by `tools/explorer/` (the build is documented in `tools/explorer/README.md`).
+- Credit in the app: Settings, Credits: "Opening explorer data: lichess.org database, Dec 2017, CC0".

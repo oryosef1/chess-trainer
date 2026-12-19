@@ -2050,8 +2050,10 @@ function vGame(rid, plyArg, { preview = false } = {}) {
     }, 1500);
   }
   const renderOpen = () => openingPanel($('#rv-open'), { moves: rv.inLine() ? rv.sans() : g.san.slice(0, cur), startFen: g.startFen, color: me, leftColor: me, exclude: g.id, fen: rv.inLine() ? rv.fen() : fens[cur] });
+  // what people play here (not while a Retry or Fix asks for his move: the popular move would be a hint); a tap on a move plays it as a line on the board
+  const renderExp = () => { if (retry) { const e = $('#rv-exp'); if (e) { e.innerHTML = ''; if (e._exp) { e._exp.token++; if (e._exp.io) e._exp.io.disconnect(); e._exp.io = null; e._exp.seen = false; } } return; } explorerAt($('#rv-exp'), { fen: rv.inLine() ? rv.fen() : fens[cur], onPlay: san => { const u = sanToUci(rv.inLine() ? rv.fen() : fens[cur], san); if (u) lineMove(u); } }); };
   function decorate() {
-    sheet(false); setEval(); updateInfo(); paintClocks(); renderMoves(); renderOpen(); renderCoach(); renderBar(); paintLayer(); paintGraph(); markSeen();
+    sheet(false); setEval(); updateInfo(); paintClocks(); renderMoves(); renderOpen(); renderExp(); renderCoach(); renderBar(); paintLayer(); paintGraph(); markSeen();
     if (board && rv.inLine() && !lineOn && !retry) vArrow();
     else if (board && cur > 0 && !lineOn && !retry) {
       const L = LB[cur - 1], p = cur - 1;
@@ -2090,6 +2092,7 @@ function vGame(rid, plyArg, { preview = false } = {}) {
         <div class="row rvmore rvfilt"><button type="button" class="chip" id="rv-filter" hidden></button></div>
         <div class="row rvmore rvsheet" id="rv-sheet"><button type="button" class="alt" id="rv-sum">${rvi('reply')}<span>${esc(RT.backSummary)}</span></button><button type="button" class="alt" id="playhere">${rvi('play')}<span>Play on</span></button><button type="button" class="alt" id="analyze">${rvi('search')}<span>Analyze here</span></button></div>
         <div id="rv-open"></div>
+        <div id="rv-exp" class="explwrap"></div>
         <div id="rv-graph" class="rvgraph small" role="img" aria-label="White's winning chances"></div>
         <div class="moves" id="mv"></div><p class="note deepnote" id="deepnote" hidden></p></section>
       <div class="actions" id="gameact"><button type="button" class="alt" id="rv-retry">${esc(RT.retry)}</button><button type="button" class="alt" id="rv-line">${esc(RT.showLine)}</button><button type="button" id="rv-next">${esc(RT.nextKey)}</button><button type="button" class="alt" id="rv-skip" hidden>${esc(RT.skip)}</button><button type="button" id="rv-fnext" hidden>${esc(RT.nextMistake)}</button><button type="button" id="rv-lback" data-key="enter" data-esc hidden>Back to the game</button><button type="button" class="alt" id="rv-opts" aria-haspopup="true" aria-expanded="false" aria-controls="rv-sheet"><span aria-hidden="true">⋯</span> <span>${esc(RT.more)}</span></button></div>`;
@@ -2353,7 +2356,7 @@ function vGame(rid, plyArg, { preview = false } = {}) {
     const p = fix.list[fix.k], my = ++tok; cur = p + 1; lineOn = false; moreOpen = false; retry = { p, state: 'ask', fix: true }; rv.leave();
     if (board.inputOn) board.disable(); board.free = false;
     clearTimeout(seenT); seenT = null;
-    sheet(false); setEval(); updateInfo(); paintClocks(); renderMoves(); renderOpen(); renderCoach(); renderBar(); paintLayer(); paintGraph();
+    sheet(false); setEval(); updateInfo(); paintClocks(); renderMoves(); renderOpen(); renderExp(); renderCoach(); renderBar(); paintLayer(); paintGraph();
     board.set(fens[p], false).then(() => { if (my !== tok || sid !== SID || !retry || retry.p !== p) return; if (p > 0) board.lastMove(g.uci[p - 1]); board.enable(me); });
   }
   // his try is checked: the engine's move as an arrow (his wrong try in red), and the moment counts as seen
@@ -4029,6 +4032,7 @@ function vCaroLine(...parts) {
   view.innerHTML = `${topbar(P.name, { sub: it ? `Learned · ${!st.n ? 'no moves yet' : st.due ? `${st.due} of ${st.n} moves due` : `next move ${egDaysLike(st.nextDue)}`}` : 'Not learned yet', close: T.route })}
     <div class="boardwrap"><div class="board" id="b"></div>${navHtml()}</div>
     <section class="panel"><p class="linemoves">${moves.map((m, n) => `${n % 2 === 0 ? (n / 2 + 1) + '.' : ''}${m}`).join(' ')}</p>
+      <div id="expl" class="explwrap"></div>
       <div class="helpbox"><p><b>The plan from here</b></p><p>${esc(P.plan.text)}</p></div>
       ${wrong.length ? `<h3 style="margin:16px 0 8px">Natural moves that are wrong</h3><div class="list">${wrong.map((o, i) => `<button type="button" class="item" data-w="${i}"><span><b>${esc(o.t)}</b></span></button>`).join('')}</div><div id="wwhy"></div>` : ''}
       ${trap ? `<h3 style="margin:16px 0 8px">A trap to know</h3><div class="helpbox warn"><p>${esc(trap.text)}</p><div id="trap"></div></div>` : ''}
@@ -4040,7 +4044,14 @@ function vCaroLine(...parts) {
   anaHere(() => ({ moves: shownU, color: T.side }));
   // ◀ ▶ under the board: the line's moves, from move 1 to its end
   const lfens = fensFrom(ANA_START, end.u); let lat = end.u.length;
-  boardNav({ at: () => lat, n: () => end.u.length, noLive: true, go: async p => { lat = Math.max(0, Math.min(p, end.u.length)); shownU = end.u.slice(0, lat); await board.set(lfens[lat], true); board.lastMove(lat ? end.u[lat - 1] : null); } });
+  // what people play from the position on the board, with the line's own move marked and how popular it is (the line's end: no move to mark)
+  const paintExpl = () => {
+    const fen = lfens[lat], mine = lat < moves.length ? moves[lat] : null, yours = new Chess(fen).turn() === T.side;
+    explorerAt($('#expl'), { fen, mark: mine ? { san: mine } : null, markLabel: yours ? 'Your move' : 'In your line', markSays: yours ? 'Your line plays' : 'Your line expects',
+      onPlay: san => { const u = sanToUci(fen, san); if (u) openAnalysis(ANA_START, T.side, here(), { moves: [...shownU, u] }); } });
+  };
+  boardNav({ at: () => lat, n: () => end.u.length, noLive: true, go: async p => { lat = Math.max(0, Math.min(p, end.u.length)); shownU = end.u.slice(0, lat); await board.set(lfens[lat], true); board.lastMove(lat ? end.u[lat - 1] : null); paintExpl(); } });
+  paintExpl();
   for (const b of view.querySelectorAll('[data-w]')) b.onclick = async () => {
     const o = wrong[+b.dataset.w]; shownU = end.u.slice(0, qk);
     await board.set(qfen, false); if (qk > 0) board.lastMove(sanLine(moves.slice(0, qk).join(' ')).u[qk - 1]);
@@ -7688,6 +7699,11 @@ async function finishCourse(L) {
   return { ...L, steps: convLessonSteps(data, { simplifyHint: CONCEPT_HINT.simplify }) };
 }
 
+/* ---- the opening explorer panel (js/explorer.js): what people play from this position; loaded the first time a panel is on screen ---- */
+// el: the container; o: { fen, onPlay(san), mark, markLabel, markSays }. The module and the shards are fetched only when a panel is drawn and visible.
+function explorerAt(el, o) { if (el) import('./explorer.js').then(M => M.explorerPanel(el, { rating: myLevel(), tr: trNow, esc, lang: getLang(), ...o })).catch(() => {}); }
+const sanToUci = (fen, san) => { try { const m = new Chess(fen).move(san); return m.from + m.to + (m.promotion || ''); } catch (e) { return null; } };
+
 /* ---- analysis board with a coach ---- */
 // Words for an evaluation, from White's point of view (lines are stored in White's view).
 function evalWords(line) {
@@ -7741,7 +7757,8 @@ function anaBoard(root, { start, startLast = null, color = 'w', back = 'train', 
       <div id="opening"></div><div id="coach"></div>
       <div id="rv-graph" class="rvgraph small" role="img" aria-label="White's winning chances" hidden></div>
       <div class="moves" id="mv" style="margin-top:10px"></div><p class="note" id="mvempty" style="margin-top:10px">Make a move on the board.</p><p class="note rvhint" id="vhint" hidden>${LT.tryVar}</p>
-      <h3 id="lh" style="margin:12px 0 6px;font-size:calc(15px*var(--desk-scale,1));color:var(--soft)">Engine's best move <button type="button" class="ghost" id="morel" style="min-height:32px;padding:0 10px;font-size:calc(13px*var(--desk-scale,1))">${DESKQ.matches ? 'Show 1' : 'Show 3'}</button></h3><div class="list" id="lines"></div>
+      <div id="expl" class="explwrap"></div>
+      <h3 id="lh" style="margin:12px 0 6px;font-size:calc(15px*var(--desk-scale,1));color:var(--soft)">Engine's best move <button type="button" class="ghost" id="morel" style="min-height:32px;padding:0 10px;font-size:calc(13px*var(--desk-scale,1))">${DESKQ.matches ? 'Show one line' : 'Show 3 lines'}</button></h3><div class="list" id="lines"></div>
       <div id="pos" style="margin-top:12px"></div>
     </section>
     <div class="actions" id="aact"><button type="button" class="alt" id="aprev" aria-label="Back">◀</button><button type="button" class="alt" id="anext" aria-label="Forward">▶</button><button type="button" id="aback" data-key="enter" data-esc hidden>Back to the game</button><button type="button" class="alt" id="aflip">Flip</button><button type="button" class="alt" id="apos">Set up position</button></div>`;
@@ -7777,10 +7794,13 @@ function anaBoard(root, { start, startLast = null, color = 'w', back = 'train', 
     openingPanel(el, { moves: line.slice(1, cur + 1).map(x => x.san), startFen: init ? undefined : line[0].fen, color: orient, leftColor: orient, fen: line[cur].fen }); // out of book only for the side he looks from, and only where a tree of that side has the position
   }
   loadOpenings().then(() => { if (alive()) paintOpening(); });
+  // what people play here: tapping a move plays it on this board
+  const exOn = () => PREF.anaExplorer !== false; // the ⚙ option "Opening explorer": off hides the panel at once (and nothing is fetched)
+  const paintExpl = () => { const el = $('#expl'); if (el) el.style.display = exOn() ? '' : 'none'; if (exOn()) explorerAt(el, { fen: line[cur].fen, onPlay: san => { const u = sanToUci(line[cur].fen, san); if (u) play(u); }  }); };
   async function show() {
     const my = ++token, h = line[cur];
     await bd.set(h.fen, true); bd.lastMove(h.uci); bd.enable(null);
-    paintMoves(); paintMark(); paintAGraph(); paintOpening();
+    paintMoves(); paintMark(); paintAGraph(); paintOpening(); paintExpl();
     $('#aprev').disabled = cur <= 0; $('#anext').disabled = cur >= line.length - 1; // (a button at the end of the line does nothing: it says so)
     putCoach(h);
     if (cur > 0 && !h.coach && engOn() && (fbOn() || arOn())) coach(h);
@@ -7959,7 +7979,7 @@ function anaBoard(root, { start, startLast = null, color = 'w', back = 'train', 
   };
   $('#aback').onclick = backToGame;
   $('#aprev').onclick = () => { if (cur > 0) { cur--; show(); } };
-  $('#morel').onclick = () => { showAll = !showAll; $('#morel').textContent = showAll ? 'Show 1' : 'Show 3'; show(); };
+  $('#morel').onclick = () => { showAll = !showAll; $('#morel').textContent = showAll ? 'Show one line' : 'Show 3 lines'; show(); };
   $('#anext').onclick = () => { if (cur < line.length - 1) { cur++; show(); } };
   const turnTo = o => { orient = o; evSide(); bd.destroy(); setBd(new Board($('#b'), { fen: line[cur].fen, orientation: orient, onMove: uci => moved(uci), noFlip: true })); ensureLayer(); bd.lastMove(line[cur].uci); bd.enable(null); paintMark(); };
   $('#aflip').onclick = () => turnTo(orient === 'w' ? 'b' : 'w');
@@ -7978,6 +7998,7 @@ function anaBoard(root, { start, startLast = null, color = 'w', back = 'train', 
   $('.topbar .bsz').insertAdjacentHTML('beforebegin', `<button type="button" class="aopt" aria-haspopup="true" aria-label="${esc(trNow(LT.options))}" title="${esc(trNow(LT.options))}"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M12 3v3M12 18v3M3 12h3M18 12h3M5.6 5.6l2.1 2.1M16.3 16.3l2.1 2.1M18.4 5.6l-2.1 2.1M7.7 16.3l-2.1 2.1"/></svg></button>`);
   const applyOpts = () => {
     $('#evrow').style.display = evOn() ? '' : 'none';
+    paintExpl();
     $('#lh').style.display = $('#lines').style.display = lnOn() ? '' : 'none';
     if (!engOn()) engine.cancelOwner(owner); // (the running search stops, the queued ones answer with nothing)
   };
@@ -9497,13 +9518,14 @@ const shapeChips = () => SHAPE_CHIPS.map(([v, l, sub]) => `<button type="button"
 const markShape = () => { for (const c of document.querySelectorAll('#shapeopts .shapeopt')) { const on = c.dataset.v === PREF.shape; c.classList.toggle('on', on); c.setAttribute('aria-pressed', on); c.querySelector('.shapeprev').innerHTML = shapeArt(c.dataset.v); } };
 // the credit (CC BY-SA asks for the authors and the licence): the Latin names and the licence link are isolated left-to-right, so a Hebrew line never splits them
 const shapeCredit = () => { const he = getLang() === 'he'; return `<p class="note shapecredit" data-notr>${he ? 'הצורות הסטנדרטיות: כלי <bdi dir="ltr">cburnett</bdi> של ' : 'Standard shapes: the <bdi dir="ltr">cburnett</bdi> pieces by '}<bdi dir="ltr">Colin M.L. Burnett</bdi>${he ? ' ושל ' : ' and '}<bdi dir="ltr">Rfc1394</bdi>${he ? ', רישיון ' : ', licence '}<a href="https://creativecommons.org/licenses/by-sa/3.0/" target="_blank" rel="noopener"><bdi dir="ltr">CC&nbsp;BY-SA&nbsp;3.0</bdi></a>.</p>`; };
-// Credits (GPL asks for the source and the licence): Stockfish, Maia, the standard pieces. English and Hebrew inline, like the piece credit; names and licences stay left-to-right
+// Credits (GPL asks for the source and the licence): Stockfish, Maia, the opening explorer's games, the standard pieces. English and Hebrew inline, like the piece credit; names and licences stay left-to-right
 const creditsCard = () => {
   const he = getLang() === 'he', L = (t, u) => `<a href="${u}" target="_blank" rel="noopener"><bdi dir="ltr">${t}</bdi></a>`, B = t => `<bdi dir="ltr">${t}</bdi>`;
   const row = (what, name, lic, url) => `<p class="note" data-notr>${what}: ${L(name, url)}, ${he ? 'רישיון' : 'licence'} ${B(lic)}.</p>`;
   return `<section class="card" id="creditscard"><h2>${he ? 'קרדיטים' : 'Credits'}</h2>
     ${row(he ? 'מנוע השחמט' : 'Chess engine', 'Stockfish 19', 'GPLv3', 'https://github.com/official-stockfish/Stockfish')}
     ${row(he ? 'היריב שמשחק כמו בן אדם' : 'The opponent that plays like a human', 'Maia (CSSLab, University of Toronto)', 'GPL-3.0', 'https://github.com/CSSLab/maia-chess')}
+    ${row(he ? 'נתוני סייר הפתיחות' : 'Opening explorer data', 'lichess.org database, Dec 2017', 'CC0', 'https://database.lichess.org/')}
     ${row(he ? 'הצורות הסטנדרטיות' : 'Standard piece shapes', 'cburnett (Colin M.L. Burnett)', 'CC BY-SA 3.0', 'https://creativecommons.org/licenses/by-sa/3.0/')}
     <p class="note" data-notr>${he ? 'קוד המקור של האפליקציה' : 'The source code of this app'}: ${L('github.com/oryosef1/chess-trainer', 'https://github.com/oryosef1/chess-trainer')}.</p></section>`;
 };
