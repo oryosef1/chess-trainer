@@ -855,3 +855,24 @@ input[type=date].field{max-width:100%;min-width:0}
 .rvvoice.rvsign{margin-top:6px;color:var(--soft)}
 .rvres .rvvoice{margin:8px 0}
 .roast .rvroast{font-size:clamp(15px,4vw,18px);font-weight:500;margin:8px 0}
+
+/* the opening explorer (js/explorer.js): what people play here, a row per move with the white / draw / black bar like lichess */
+.explwrap{margin-top:12px}.explwrap:empty{display:none}
+.exp{margin:0;padding:12px 12px 10px}.exp .exph{display:flex;align-items:baseline;justify-content:space-between;gap:10px;flex-wrap:wrap}.exp .exph b{font-size:calc(15px*var(--desk-scale,1))}
+.exp .expsrc{font-size:calc(12px*var(--desk-scale,1));unicode-bidi:isolate}
+.exp .expbands{margin:8px 0 6px;gap:6px}.exp .expbands button{min-height:36px;padding:0 12px;font-size:calc(13px*var(--desk-scale,1))}
+.exp .explist{display:flex;flex-direction:column;gap:6px;margin:4px 0}
+.exp .expm{all:unset;box-sizing:border-box;display:flex;flex-direction:column;gap:5px;padding:7px 10px 8px;min-height:44px;border-radius:10px;background:var(--tonal);cursor:pointer;width:100%}
+.exp .expm:hover{filter:brightness(1.06)}.exp .expm:focus-visible{outline:3px solid var(--acc);outline-offset:2px}.exp .expm:active{transform:scale(.99)}
+.exp .expm.mine{box-shadow:inset 0 0 0 2px var(--acc)}
+.exp .expl{display:flex;align-items:baseline;gap:10px;min-width:0}
+.exp .expsan{font-weight:700;font-size:calc(16px*var(--desk-scale,1));min-width:3.4em;unicode-bidi:isolate}
+.exp .expyours{font-size:calc(11px*var(--desk-scale,1));padding:1px 7px;white-space:nowrap}
+.exp .expsh{font-weight:700;font-size:calc(15px*var(--desk-scale,1));margin-inline-start:auto}
+.exp .expct{color:var(--soft);font-size:calc(12px*var(--desk-scale,1));white-space:nowrap}
+.exp .expbar{display:flex;height:calc(20px*var(--desk-scale,1));border-radius:5px;overflow:hidden;border:1px solid var(--line)}
+.exp .expbar i{display:flex;align-items:center;justify-content:center;font-style:normal;font-size:calc(11px*var(--desk-scale,1));font-weight:700;overflow:hidden;white-space:nowrap}
+.exp .expbar .w{background:var(--ev-light);color:var(--on-fill-ink)}.exp .expbar .d{background:var(--ev-mid);color:var(--on-fill-ink)}.exp .expbar .b{background:var(--ev-dark);color:var(--on-fill)}
+.exp .expmark{margin:4px 0 8px;font-size:calc(14px*var(--desk-scale,1))}.exp .expfoot{margin:6px 0 0}.exp .expmsg{margin:8px 0 2px}
+html.rtl .exp .expbar{direction:ltr}
+@media (max-width:420px){.exp .expct{font-size:calc(11px*var(--desk-scale,1))}}

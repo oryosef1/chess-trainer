@@ -1,0 +1,59 @@
+{
+ "v": 1,
+ "shards": 1024,
+ "hash": "cyrb53(posKey) -> base 36 id; shard = hash mod shards; file s<hex 3>.json",
+ "bands": [
+  [
+   1000,
+   1400
+  ],
+  [
+   1400,
+   1800
+  ],
+  [
+   1800,
+   2300
+  ]
+ ],
+ "month": "2017-12",
+ "source": {
+  "site": "https://database.lichess.org/",
+  "file": "lichess_db_standard_rated_2017-12.pgn.zst",
+  "bytes": 4952845637,
+  "sha256": "802c46de4ab66b6ad43d70a34f518c0e1134b6dca7d45abd1a1b8b0094945930",
+  "listedGames": 16232215
+ },
+ "licence": "CC0: the lichess.org open database is released under the Creative Commons CC0 licence; only counts per position and move are kept, no game and no player.",
+ "filters": {
+  "events": "rated Blitz, Rapid, Classical (no bullet, no daily)",
+  "ratings": "both players 1000-2300; band by the mean of the two",
+  "plies": 24,
+  "minPlies": 4,
+  "result": "decisive or draw"
+ },
+ "games": {
+  "seen": 16191145,
+  "kept": 7929663,
+  "kindOut": 7886530,
+  "ratingOut": 340325,
+  "tooShort": 33726
+ },
+ "thresholds": {
+  "minPositionGames": 40,
+  "minMoveGames": 4,
+  "keepAllMovesIfAtMost": 3,
+  "minMoveShare": 0,
+  "pass2MinSeen": 28
+ },
+ "counts": {
+  "positions": 200120,
+  "moves": 962288,
+  "droppedPositions": 180959,
+  "droppedMoves": 865586,
+  "bytes": 35762851,
+  "maxShardBytes": 43883,
+  "medianShardBytes": 34836
+ },
+ "built": "2026-12-19"
+}

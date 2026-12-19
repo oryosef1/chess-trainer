@@ -50,6 +50,8 @@ export async function analysis({ url, browser }) {
       for (let k = 0; k < 3; k++) { await page.waitForSelector('#lines [data-l="0"]', { timeout: 90000 }); await page.click('#lines [data-l="0"]'); await sleep(page, 700); }
       await badge(page); st = await state(page);
       check(dev, 'the graph shows from the 4th move on', st.moves === 4 && st.graph, JSON.stringify(st).slice(0, 160));
+      // (the panels above the engine lines made the page longer: bring the graph into the free band under the phone's sticky board before measuring it)
+      await page.evaluate(() => { const r = document.querySelector('#rv-graph').getBoundingClientRect(); if (innerWidth < 700) window.scrollTo(0, Math.max(0, scrollY + r.top - 540)); else document.querySelector('#rv-graph').scrollIntoView({ block: 'center' }); }); await sleep(page, 400);
       const gb = await (await page.$('#rv-graph')).boundingBox();
       await page.mouse.click(gb.x + gb.width * 0.25, gb.y + 20); await sleep(page, 900); st = await state(page);
       check(dev, 'a tap on the graph jumps to that move', st.cur === '1', JSON.stringify(st).slice(0, 120));
