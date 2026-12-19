@@ -6,7 +6,7 @@ export const T = {
   // drill A
   drillA: 'Is it safe?', drillAsub: 'His checks and captures, before you move', drillRating: r => `Drill rating ${r}`,
   want: san => `You are thinking about ${san}.`,
-  askFirst: 'The arrow shows that move: it is on the board already. Find his best answer, or tap It is safe.',
+  askFirst: 'Find his best answer, or tap It is safe.',
   safeBtn: 'It is safe',
   rightBlunder: san => `Yes. His best reply is ${san}.`,
   rightAlt: san => `Yes, that works too. The engine's first choice is ${san}.`,

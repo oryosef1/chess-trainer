@@ -16,14 +16,8 @@ h1{font-size:calc(26px*var(--desk-scale,1))}h2{font-size:calc(20px*var(--desk-sc
 p{margin:0 0 8px}
 a{color:inherit}
 button,input,textarea{font:inherit}
-/* buttons: primary (filled), .alt (tonal), .ghost (text) */
-button{min-height:48px;padding:0 18px;border-radius:var(--r-btn);border:0;background:var(--brand);color:var(--brand-ink);font-weight:600;font-size:calc(16px*var(--desk-scale,1));cursor:pointer;transition:transform .08s,filter var(--dur-s)}
-button:active{transform:scale(.98)}
-button.alt{background:var(--tonal);color:var(--ink)}
-button.ghost{background:transparent;color:var(--ink);padding:0 10px}
-button.acc{background:var(--acc);color:var(--acc-ink)}
-button:disabled{opacity:.4;cursor:default}
-button:focus-visible,a:focus-visible,textarea:focus-visible,input:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+/* buttons: the system is in css/buttons.css (tokens per look: --bt-*) */
+button{min-height:var(--bt-h);padding:0 var(--bt-px);border-radius:var(--r-btn);border:0;background:var(--brand);color:var(--brand-ink);font-weight:600;font-size:calc(16px*var(--desk-scale,1));cursor:pointer}
 .ico{width:22px;height:22px;stroke:currentColor;fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;flex:none}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 
@@ -121,7 +115,6 @@ body.session #act > *,body.session #actions > *,body.session .actions > *{flex:1
 body.session #act > a,body.session #actions > a{display:flex}body.session #act > a > button,body.session #actions > a > button{flex:1}
 .nav{display:flex;gap:8px;justify-content:center;padding:8px 16px 0}
 .nav[hidden]{display:none}
-.nav button{flex:1;max-width:84px;background:var(--tonal);color:var(--ink)}
 /* the ◀ ▶ under a learning board (boardNav): 44 px targets; "Back to the current move" takes the middle while he browses (the row keeps its height) */
 .bnav button{min-height:44px;min-width:44px;padding:0 6px}
 .bnav .nnow{flex:2 1 auto;max-width:none;font-size:calc(13px*var(--desk-scale,1));line-height:1.15;white-space:normal;background:transparent;color:var(--brand);box-shadow:inset 0 0 0 var(--line-w,1px) var(--line)}
@@ -182,7 +175,7 @@ svg.cm-chessboard .promotion-dialog-group .promotion-dialog-button-group:focus r
 /* explanations and controls in the panel */
 .helpbox{background:var(--surface);border-radius:var(--r);padding:12px 14px;margin:8px 0;box-shadow:inset 3px 0 0 var(--ok)}
 .helpbox p{margin:4px 0}.helpbox.warn{box-shadow:inset 3px 0 0 var(--bad)}
-.demo{display:flex;gap:8px;align-items:center;margin:8px 0}.demo button{flex:none;width:64px;background:var(--tonal);color:var(--ink)}.demo span{flex:1;text-align:center;font-weight:600}
+.demo{display:flex;gap:8px;align-items:center;margin:8px 0}.demo button{flex:none;width:64px}.demo span{flex:1;text-align:center;font-weight:600}
 .evalrow{display:flex;gap:10px;align-items:center;margin:4px 0 8px}
 .evalbar{flex:1;height:10px;border-radius:99px;background:var(--ev-dark);overflow:hidden;box-shadow:inset 0 0 0 1px var(--ev-ring)}.evalbar i{display:block;height:100%;width:50%;background:var(--on-fill);transition:width .3s}
 .evalbar.bdown i{margin-left:auto} /* the analysis board with Black at the bottom: White's part from the right */
@@ -192,8 +185,6 @@ svg.cm-chessboard .promotion-dialog-group .promotion-dialog-button-group:focus r
 .moves button.cur{background:var(--acc);color:var(--acc-ink)}
 .moves button.flag{box-shadow:inset 0 -3px 0 var(--bad)}
 .chips{display:flex;gap:8px;flex-wrap:wrap;margin:8px 0}.chips[hidden]{display:none}
-.chips button{min-height:44px;padding:0 14px;background:var(--tonal);color:var(--ink);font-weight:500;font-size:calc(15px*var(--desk-scale,1));border-radius:99px}
-.chips button.on{background:var(--ink);color:var(--bg)}
 .explain p{margin:6px 0}
 .line{font-weight:600}
 .compare{display:grid;grid-template-columns:1fr 1fr;gap:0;margin:10px 0;background:var(--surface);border-radius:var(--r);overflow:hidden}
@@ -861,7 +852,7 @@ input[type=date].field{max-width:100%;min-width:0}
 /* the opening explorer (js/explorer.js): what people play here, a row per move with the white / draw / black bar like lichess */
 .explwrap{margin-top:12px}.explwrap:empty{display:none}
 .exp{margin:0;padding:12px 12px 10px}.exp .exph{display:flex;align-items:baseline;justify-content:space-between;gap:10px;flex-wrap:wrap}.exp .exph b{font-size:calc(15px*var(--desk-scale,1))}
-.exp .expsrc{font-size:calc(12px*var(--desk-scale,1));unicode-bidi:isolate}
+.exp .expsrc{font-size:calc(12.5px*var(--desk-scale,1));unicode-bidi:isolate}
 .exp .expbands{margin:8px 0 6px;gap:6px}.exp .expbands button{min-height:36px;padding:0 12px;font-size:calc(13px*var(--desk-scale,1))}
 .exp .explist{display:flex;flex-direction:column;gap:6px;margin:4px 0}
 .exp .expm{all:unset;box-sizing:border-box;display:flex;flex-direction:column;gap:5px;padding:7px 10px 8px;min-height:44px;border-radius:10px;background:var(--tonal);cursor:pointer;width:100%}
@@ -871,13 +862,13 @@ input[type=date].field{max-width:100%;min-width:0}
 .exp .expsan{font-weight:700;font-size:calc(16px*var(--desk-scale,1));min-width:3.4em;unicode-bidi:isolate}
 .exp .expyours{font-size:calc(11px*var(--desk-scale,1));padding:1px 7px;white-space:nowrap}
 .exp .expsh{font-weight:700;font-size:calc(15px*var(--desk-scale,1));margin-inline-start:auto}
-.exp .expct{color:var(--soft);font-size:calc(12px*var(--desk-scale,1));white-space:nowrap}
+.exp .expct{color:var(--soft);font-size:calc(12.5px*var(--desk-scale,1));white-space:nowrap}
 .exp .expbar{display:flex;height:calc(20px*var(--desk-scale,1));border-radius:5px;overflow:hidden;border:1px solid var(--line)}
-.exp .expbar i{display:flex;align-items:center;justify-content:center;font-style:normal;font-size:calc(11px*var(--desk-scale,1));font-weight:700;overflow:hidden;white-space:nowrap}
+.exp .expbar i{display:flex;align-items:center;justify-content:center;font-style:normal;font-size:calc(12.5px*var(--desk-scale,1));font-weight:700;overflow:hidden;white-space:nowrap}
 .exp .expbar .w{background:var(--ev-light);color:var(--on-fill-ink)}.exp .expbar .d{background:var(--ev-mid);color:var(--on-fill-ink)}.exp .expbar .b{background:var(--ev-dark);color:var(--on-fill)}
 .exp .expmark{margin:4px 0 8px;font-size:calc(14px*var(--desk-scale,1))}.exp .expfoot{margin:6px 0 0}.exp .expmsg{margin:8px 0 2px}
 html.rtl .exp .expbar{direction:ltr}
-@media (max-width:420px){.exp .expct{font-size:calc(11px*var(--desk-scale,1))}}
+@media (max-width:420px){.exp .expct{font-size:calc(11.5px*var(--desk-scale,1))}}
 /* ---- the analysis board's variations: Back to the game in the bar while he is in one (a phone's bar has no room for Flip and Set up position then: Flip is in the top bar) ---- */
 #aact #aback{flex:2 1 0}
 @media (max-width:759px){#aact.invar #aflip,#aact.invar #apos{display:none}}

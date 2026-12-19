@@ -61,7 +61,8 @@ html[data-look=study] #view :is(.rvsum,.rvwrap,#rv-panel,.moves){--f-num:var(--f
 /* ---- the buttons under the coach and the summary: Play on and Analyze here side by side, the way back as a quiet one ---- */
 #view .rvmore{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0}
 #view .rvmore button{flex:1 1 calc(50% - 4px);display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:46px;padding:0 14px;font-size:calc(15px*var(--desk-scale,1));text-align:center}
-#view .rvmore #rv-sum{flex:1 1 100%;background:transparent;color:var(--ink);box-shadow:inset 0 0 0 var(--line-w,1px) var(--line-2,var(--line))}
+#view .rvmore #rv-sum{flex:1 1 100%;background:transparent;color:var(--soft);box-shadow:none}
+#view .rvmore #rv-sum:active{background:var(--bt-gh-hi)}
 #view .rvmore #rv-filter{flex:1 1 100%;min-height:40px}
 #view .rvmore button[hidden],#view .rvmore[hidden]{display:none}
 html.rtl #view .rvmore #rv-sum .rvi{transform:scaleX(-1)}

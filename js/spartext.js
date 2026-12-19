@@ -25,10 +25,10 @@ export const T = {
   noNew: 'No new moves: its moves are known',
   nothingYet: 'Nothing learned here yet. Learn a line first.',
   measure: 'Your sparring',
-  bookStay: n => s(n, 'In your games you stay in book for 1 move (median of your last 20 games)', `In your games you stay in book for ${n} moves (median of your last 20 games)`),
+  bookStay: n => s(n, 'You stay in book for 1 move', `You stay in book for ${n} moves`),
   bookUp: m => `Up from ${m} in the 20 before`,
   bookDown: m => `Down from ${m} in the 20 before`,
-  bookSame: 'The same as in the 20 before',
+  bookSame: 'Same as before',
   bookNone: 'No games with this tree yet.',
   // a round
   youAre: side => `You are ${side === 'w' ? 'White' : 'Black'}. Play your line.`,

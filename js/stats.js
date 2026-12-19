@@ -74,11 +74,11 @@ export const unitText = (key, n) => { const u = (NAMES[key] || {}).unit || ['pos
 export const mustLabel = (key, n) => `${nameOf(key)}: ${unitText(key, n)}`;
 // the focus (D4): its title wherever it is listed (Today, Me, the report) and where it comes from
 export const FOCUS_TITLE = 'Your focus';
-export const focusNote = n => `From your last ${n} games · new ones on Sunday`;
+export const focusNote = n => `From your last ${n} games`;
 // "Lv 8" and what Lv and Must mean: one place for Today's chip, Me and the Level page
 export const lvText = lv => `Lv ${lv}`;
 export const LV_NOTE = 'Lv is your level: XP from first-try solves, clean reviews and blunder-free games.';
-export const MUST_NOTE = 'Must on Today marks a task from your focus. Do these before your rated games.';
+export const MUST_NOTE = 'Must: a task from your focus.';
 
 /* ---------- the rating (the site's, written in the game: the rating after it) ---------- */
 const countsOf = (save, g) => !(save.voided && save.voided.has(g.id));
