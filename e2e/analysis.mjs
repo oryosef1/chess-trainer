@@ -10,7 +10,7 @@ const go = async (page, h, ms = 1500) => { await page.evaluate(x => { location.h
 const FEN = 'r1bqkbnr/pppp1ppp/2n5/4p2Q/2B1P3/8/PPPP1PPP/RNB1K1NR b KQkq - 3 3';
 const badge = (page, ms = 90000) => page.waitForSelector('#b .rvbadge', { timeout: ms }).then(() => page.evaluate(() => document.querySelector('#b .rvbadge').dataset.label), () => null);
 const state = page => page.evaluate(() => ({ label: document.querySelector('#b .rvbadge')?.dataset.label || null, head: document.querySelector('#coach .rvhead b')?.textContent || '', coach: document.querySelector('#coach')?.innerText || '',
-  arrow: !!document.querySelector('#b g.arrow.ar-good'), icons: document.querySelectorAll('#mv .lb').length, moves: document.querySelectorAll('#mv button').length, cur: document.querySelector('#mv .cur')?.dataset.i || null,
+  arrow: !!document.querySelector('#b g.arrow.ar-good'), icons: document.querySelectorAll('#mv .lb').length, moves: document.querySelectorAll('#mv > button').length, vmoves: document.querySelectorAll('#mv .rvvar .rvm').length, cur: (() => { const c = document.querySelector('#mv .cur'); return c ? c.dataset.i || c.dataset.v.split(':')[1] : null; })(),
   graph: !!document.querySelector('#rv-graph:not([hidden]) svg polygon'), badgeIn: (() => { const b = document.querySelector('#b .rvbadge')?.getBoundingClientRect(), r = document.querySelector('#b')?.getBoundingClientRect(); return !!b && !!r && b.left >= r.left && b.right <= r.right + 1 && b.top >= r.top && b.bottom <= r.bottom; })() }));
 
 export async function analysis({ url, browser }) {
@@ -45,11 +45,11 @@ export async function analysis({ url, browser }) {
       // back to the start and a different move: the line after it is replaced
       await page.click('#aprev'); await sleep(page, 400); await page.click('#aprev'); await sleep(page, 600);
       await mv(page, 'g7', 'g6'); const l3 = await badge(page); st = await state(page);
-      check(dev, 'a different move replaces the line after it and gets its own label', st.moves === 1 && !!l3 && l3 !== 'blunder' && (en ? /Nf6/.test(st.coach) === false : true), JSON.stringify(st).slice(0, 200));
+      check(dev, 'a different move after a take-back opens a variation (the first line stays) and gets its own label', st.moves === 2 && st.vmoves === 1 && !!l3 && l3 !== 'blunder' && (en ? /Nf6/.test(st.coach) === false : true), JSON.stringify(st).slice(0, 200));
       // a longer line: the graph from the 4th move on, a tap jumps
       for (let k = 0; k < 3; k++) { await page.waitForSelector('#lines [data-l="0"]', { timeout: 90000 }); await page.click('#lines [data-l="0"]'); await sleep(page, 700); }
       await badge(page); st = await state(page);
-      check(dev, 'the graph shows from the 4th move on', st.moves === 4 && st.graph, JSON.stringify(st).slice(0, 160));
+      check(dev, 'the graph shows from the 4th move on of the line he is on', st.moves === 2 && st.vmoves === 4 && st.graph, JSON.stringify(st).slice(0, 160));
       // (the panels above the engine lines made the page longer: bring the graph into the free band under the phone's sticky board before measuring it)
       await page.evaluate(() => { const r = document.querySelector('#rv-graph').getBoundingClientRect(); if (innerWidth < 700) window.scrollTo(0, Math.max(0, scrollY + r.top - 540)); else document.querySelector('#rv-graph').scrollIntoView({ block: 'center' }); }); await sleep(page, 400);
       const gb = await (await page.$('#rv-graph')).boundingBox();
@@ -61,7 +61,7 @@ export async function analysis({ url, browser }) {
         await go(page, 'game-' + rid, 2500); await page.click('#rv-start'); await sleep(page, 900); await tapMore(page, '#analyze'); await sleep(page, 1500);
         await page.waitForSelector('#lines [data-l="0"]', { timeout: 90000 }); await page.click('#lines [data-l="0"]');
         const l4 = await badge(page); st = await state(page);
-        check(dev, 'a move played from "Analyze here" is labelled', !!l4 && st.moves === 1 && st.icons === 1, JSON.stringify(st).slice(0, 160));
+        check(dev, 'a move played from "Analyze here" is labelled (the whole game is in the list)', !!l4 && st.moves > 20 && st.icons === 1, JSON.stringify(st).slice(0, 160));
       }
       check(dev, 'no console errors', errs.list.length === 0, errs.list.slice(0, 2).join(' | '));
     } catch (e) { check(dev, 'the run finished', false, String(e).slice(0, 200)); }

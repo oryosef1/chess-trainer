@@ -44,6 +44,7 @@ async function tryMove(page, pick = 0) {
 // retry forever, so bring it to the middle of the free band first; the click stays fully strict (visible, enabled, nothing on top of it).
 async function tap(page, el, timeout = 30000) {
   if (!el) return;
+  if (await el.evaluate(b => !b.checkVisibility())) { const o = await page.$('#rv-opts'); if (o && await o.isVisible()) { await o.click(); await page.waitForTimeout(300); } } // (a phone keeps Back to the summary, Play on and Analyze here in the "⋯ More" sheet)
   await el.evaluate(b => {
     const bottom = e => e ? e.getBoundingClientRect().bottom : 0, top = e => e ? e.getBoundingClientRect().top : innerHeight;
     const lo = Math.max(bottom(document.querySelector('.rvwrap')), 0), hi = Math.min(top(document.querySelector('#gameact')), innerHeight);

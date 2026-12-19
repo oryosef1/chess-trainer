@@ -21,7 +21,9 @@ export const bootBg = (id, mode) => (LOOKS[id] || LOOKS.club).bg[mode === 'dark'
 // voice: the coach's tone (js/voice.js): classic (today's, no tone layer), savage, gm, friend
 // setSkin: "Match the app to the set" (Settings, under Board and pieces): one of the 20 extra sets also colours the whole app (SKINS below)
 export const SHAPES = ['classic', 'studio'];
-export const PREF_DEF = { board: 'look', set: 'look', shape: 'classic', setSkin: true, text: 'm', sound: true, vibe: true, coords: true, coach: true, voice: DEFAULT_VOICE, auto: false, speed: 'n', look: 'club', mode: 'auto', lookAsked: false };
+// the analysis board's options (the ⚙ sheet in js/app.js anaBoard): each is on unless it was turned off
+export const ANA_PREFS = ['anaEngine', 'anaArrow', 'anaEval', 'anaLines', 'anaFeedback', 'anaExplorer'];
+export const PREF_DEF = { anaEngine: true, anaArrow: true, anaEval: true, anaLines: true, anaFeedback: true, anaExplorer: true, board: 'look', set: 'look', shape: 'classic', setSkin: true, text: 'm', sound: true, vibe: true, coords: true, coach: true, voice: DEFAULT_VOICE, auto: false, speed: 'n', look: 'club', mode: 'auto', lookAsked: false };
 // saved prefs (any older shape) -> the prefs to use. Once, when the save has no `look` key: board 'green' (the old default) becomes 'look'.
 // Once, when it has no `set` key: pieces 'standard' becomes the set 'classic' (its board kept); Modern (removed: its licence forbids commercial use) and anything else the look's own.
 export function migratePrefs(saved) {
@@ -37,6 +39,7 @@ export function migratePrefs(saved) {
   if (!['look', 'green', 'brown', 'blue', 'grey'].includes(p.board)) p.board = 'look';
   if (!isVoice(p.voice)) p.voice = DEFAULT_VOICE; // the coach's voice (js/voice.js): a save without one, or with an id that does not exist, gets Classic
   p.lookAsked = !!p.lookAsked; p.setSkin = p.setSkin !== false;
+  for (const k of ANA_PREFS) p[k] = p[k] !== false; // a save from before the options has none: all on, as the board always was
   return p;
 }
 export const needsPicker = p => !p.lookAsked;

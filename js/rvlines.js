@@ -28,7 +28,8 @@ export const recOf = id => { let r = STORE.get(id); if (!r) STORE.set(id, r = { 
 //   'game'  the game's own next move (at + 1): the screen just steps on
 //   'step'  a move the line already has: on to it
 //   'new'   a first move of a new line at this ply     'ext' the line goes one move on     'fork' a different move inside a line: a second line that shares the moves before it
-export function place(rec, { at, v = null, k = 0, fen, gameUci = [] }, uci) {
+// share: how a fork takes the moves it shares with its line (the review copies them; the analysis board shares the very entries, with their labels)
+export function place(rec, { at, v = null, k = 0, fen, gameUci = [] }, uci, share = entry) {
   const nx = legal(fen, uci); if (!nx) return null;
   if (!v) {
     if (at < gameUci.length && sameMove(gameUci[at], nx.uci)) return { kind: 'game', at: at + 1, v: null, k: 0 };
@@ -42,7 +43,7 @@ export function place(rec, { at, v = null, k = 0, fen, gameUci = [] }, uci) {
   const pre = v.moves.slice(0, k);
   const w = rec.vars.find(x => x !== v && x.at === v.at && x.moves.length > k && pre.every((m, i) => sameMove(x.moves[i].uci, m.uci)) && sameMove(x.moves[k].uci, nx.uci));
   if (w) return { kind: 'step', at: v.at, v: w, k: k + 1 };
-  const n = { id: ++rec.seq, at: v.at, moves: [...pre.map(entry), entry(nx)] }; rec.vars.push(n);
+  const n = { id: ++rec.seq, at: v.at, moves: [...pre.map(share), entry(nx)] }; rec.vars.push(n);
   return { kind: 'fork', at: v.at, v: n, k: k + 1 };
 }
 export const removeVar = (rec, id) => { const i = rec.vars.findIndex(x => x.id === id); if (i >= 0) rec.vars.splice(i, 1); return i >= 0; };
@@ -57,10 +58,10 @@ export function numbers(startFen, n) {
 export const moveText = (nums, i, san) => `${nums[i].white ? nums[i].num + '.' : i === 0 ? nums[i].num + '...' : ''}${san}`;
 
 // one line as HTML for the move list (inside .moves, which is left to right in Hebrew too: the line is set LTR with its own brackets, the moves in <bdi>)
-// o: { cur: the move shown (k) or 0, fen0: the position it starts at, icon(label, key) -> html, del, group: the (translated) texts }
+// o: { cur: the move shown (k) or 0, fen0: the position it starts at, icon(label, key) -> html, del, group: the (translated) texts, labels: false hides the labels }
 export function blockHtml(v, o) {
   const nums = numbers(o.fen0, v.moves.length);
-  const btns = v.moves.map((m, i) => `<button type="button" class="rvm${o.cur === i + 1 ? ' cur' : ''}${m.lab ? ' l-' + m.lab.label : ''}" data-v="${v.id}:${i + 1}"><bdi>${esc(moveText(nums, i, m.san))}</bdi>${m.lab ? o.icon(m.lab.label, `v${v.id}.${i + 1}`) : ''}</button>`).join('');
+  const btns = v.moves.map((m, i) => { const L = o.labels === false ? null : m.lab; return `<button type="button" class="rvm${o.cur === i + 1 ? ' cur' : ''}${L ? ' l-' + L.label : ''}" data-v="${v.id}:${i + 1}"><bdi>${esc(moveText(nums, i, m.san))}</bdi>${L ? o.icon(L.label, `v${v.id}.${i + 1}`) : ''}</button>`; }).join('');
   return `<div class="rvvar" dir="ltr" role="group" aria-label="${esc(o.group)}" data-vid="${v.id}"><span class="rvp" aria-hidden="true">(</span>${btns}<span class="rvp" aria-hidden="true">)</span><button type="button" class="rvx" data-vx="${v.id}" aria-label="${esc(o.del)}" title="${esc(o.del)}">×</button></div>`;
 }
 

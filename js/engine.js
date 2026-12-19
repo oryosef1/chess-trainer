@@ -208,8 +208,11 @@ function kick() {
 // count: the review's Retry grades his move and the best one in one search, both to the same depth.
 // resume (a background search): stopped for a screen's search, it goes on later with the nodes it has left instead of starting again
 // (requeue); the review's deep check asks for it, so a Retry never sends it back to the start. Without it a stopped search starts over.
+// how many searches screens asked for (not the background ones): the analysis board's Engine switch says it asks for none (e2e/anaopts.mjs)
+let reqs = 0; export const requests = () => reqs;
 export function search(fen, { nodes = 60000, multipv = 1, keep = false, bg = false, full = false, front = false, owner = null, only = null, depth = 0, movetime = 0, resume = false } = {}) {
   if (typeof fen !== 'string' || fen.split(' ').length < 4) return Promise.reject(new Error('No position to analyse'));
+  if (!bg) reqs++;
   const p = new Promise((resolve, reject) => {
     const q = bg ? bgQ : fgQ, job = { fen, nodes, multipv, keep, bg, gen, resolve, reject, preempt: false, sent: false, owner, drop: false, only: Array.isArray(only) && only.length ? only : null, depth, movetime, resume: !!(bg && resume), done: 0, spent: 0, runs: 0, prev: null };
     if (front) q.unshift(job); else q.push(job);
@@ -312,6 +315,7 @@ function qStart() {
 // -> the move (uci) the quick search chooses in `fen` at `depth`; rejects when the engine fails or takes longer than QUICK_LIMIT ms (a
 // depth-limited search: a fixed limit, not the node-based one of search()).
 export function quickMove(fen, depth) {
+  reqs++;
   const run = async () => {
     clearTimeout(qIdle);
     await qStart();

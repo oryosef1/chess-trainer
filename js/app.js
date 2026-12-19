@@ -1886,7 +1886,7 @@ function vGame(rid, plyArg, { preview = false } = {}) {
     for (const b of view.querySelectorAll('#rv-chips .rvchip, #rv-table .cnt')) b.onclick = () => { const l = b.dataset.lb, mine = b.dataset.side === 'me'; filt = { label: l, plies: LB.filter(e => e.label === l && (e.color === me) === mine).map(e => e.ply) }; filt.at = 0; renderStep(filt.plies[0] + 1); };
     if ($('#turnpt')) $('#turnpt').onclick = () => renderStep(turn.ply).then(playOn);
     $('#playhere').onclick = () => renderStep(N).then(playOn);
-    $('#analyze').onclick = () => openAnalysis(fens[N], me, 'game-' + rid);
+    $('#analyze').onclick = () => { openAnalysis(g.startFen || ANA_START, me, 'game-' + rid, { moves: g.uci, ply: N }); }; // (the whole game is the analysis board's main line)
     if (track && !rev.sum && !g.pending && LB.some(e => e.color === me && e.label)) { rev.sum = true; checkDone(true); } else checkDone(); // a game with no analysed move of his is not reviewed by opening it
     window.scrollTo(0, 0);
   }
@@ -2126,7 +2126,7 @@ function vGame(rid, plyArg, { preview = false } = {}) {
     $('#rv-sheet').addEventListener('click', e => { if (e.target.closest('button')) sheet(false); });
     $('#rv-retry').onclick = retryHere; $('#rv-line').onclick = showLine; $('#rv-lback').onclick = () => showPos(cur);
     $('#rv-skip').onclick = fixNext; $('#rv-fnext').onclick = fixNext;
-    $('#playhere').onclick = playOn; $('#analyze').onclick = () => { S.gamePly = { rid, ply: cur }; S.analysisLast = cur > 0 ? g.uci[cur - 1] : null; openAnalysis(fens[cur], me, 'game-' + rid); };
+    $('#playhere').onclick = playOn; $('#analyze').onclick = () => { S.gamePly = { rid, ply: cur }; openAnalysis(g.startFen || ANA_START, me, 'game-' + rid, { moves: g.uci, ply: cur }); }; // the whole game is the main line, the board opens at this ply
     // a swipe on the board steps through the game (never while the board waits for a Retry move). It starts on an empty square, or outside the board's
     // squares: as it always did (45 px across, little up or down). On a piece he can move it is a drag of that piece, except a quick flick of a finger
     // (let go within 250 ms, more than 1.5 squares across, mostly sideways): that steps, and the piece is not dropped (board.noDrop). A mouse drag is a drag.
@@ -7723,13 +7723,26 @@ function vAnalysis() {
 // own: its own board and badge observer, so the screen's board stays as it is). alive(): it is still on screen. -> a function that takes it down (own).
 function anaBoard(root, { start, startLast = null, color = 'w', back = 'train', moves: am = null, ply: ap = null, alive, own = false }) {
   const $ = q => root.querySelector(q);
-  let bd = null, ro = null; const setBd = b => { bd = b; if (!own) board = b; };
-  let line = [{ fen: start, uci: startLast, san: null }];
+  let bd = null, ro = null; const setBd = b => { bd = b; b.free = true; if (!own) board = b; }; // (free: the board takes a move any time, so Enter is Back to the game from a variation)
+  // The moves are a tree (js/rvlines.js, as the review's lines): the main line (the game handed over, else the first line he plays) and the variations
+  // under the main move they replace. Every move is one entry { fen, uci, san, over, prev, k } shared by all the paths through it, so its label and
+  // coach are made once. `line` is the path shown (the root, the main line up to the branch point, the variation), `cur` the position on it, `sel` the variation.
+  let R = { fen: start, uci: startLast, san: null, k: 0, prev: null }, main = [], rec = { vars: [], seq: 0 }, free = true, sel = null;
   let cur = 0, orient = color, token = 0;
-  { // a whole game handed over (openAnalysis ... { moves, ply }): its moves from the start, at that ply
+  const pathOf = v => [R, ...main.slice(0, v ? v.at : main.length), ...(v ? v.moves : [])];
+  const link = v => v.moves.forEach((m, i) => { m.prev = i ? v.moves[i - 1] : v.at ? main[v.at - 1] : R; m.k = v.at + i + 1; });
+  const inVar = () => !!sel && cur > sel.at; // on the variation's own moves (at the branch point he is on the main line)
+  let line = [R];
+  { // a whole game handed over (openAnalysis ... { moves, ply }): its moves from the start are the main line, the board opens at that ply; its variations are kept for the session
     if (Array.isArray(am) && am.length) {
-      const c = new Chess(start);
-      for (const u of am) { let mv; try { mv = c.move({ from: u.slice(0, 2), to: u.slice(2, 4), promotion: u[4] }); } catch (e) { break; } line.push({ fen: c.fen(), uci: mv.lan, san: mv.san }); }
+      const key = 'ana:' + start + ':' + am.join(','), kept = RVL.recOf(key);
+      if (kept.main && kept.R) { rec = kept; R = kept.R; main = kept.main; }
+      else {
+        const c = new Chess(start); let prev = R;
+        for (const u of am) { let mv; try { mv = c.move({ from: u.slice(0, 2), to: u.slice(2, 4), promotion: u[4] }); } catch (e) { break; } prev = { fen: c.fen(), uci: mv.lan, san: mv.san, over: c.isGameOver(), prev, k: prev.k + 1 }; main.push(prev); }
+        if (main.length) { rec = kept; rec.R = R; rec.main = main; }
+      }
+      free = !main.length; line = pathOf(null);
       cur = Math.max(0, Math.min(line.length - 1, ap == null ? line.length - 1 : ap));
     }
   }
@@ -7740,15 +7753,15 @@ function anaBoard(root, { start, startLast = null, color = 'w', back = 'train', 
   root.innerHTML = `${topbar('Analysis board', { sub: 'Move pieces for both sides', close: back })}
     <div class="boardwrap"><div class="board" id="b" style="position:relative"></div></div>
     <section class="panel">
-      <div class="evalrow"><div class="evalbar" role="img" aria-label="White's winning chances"><i id="evw"></i></div><b id="evt" style="font-size:calc(14px*var(--desk-scale,1))">…</b></div>
+      <div class="evalrow" id="evrow"><div class="evalbar" role="img" aria-label="White's winning chances"><i id="evw"></i></div><b id="evt" style="font-size:calc(14px*var(--desk-scale,1))">…</b></div>
       <div id="opening"></div><div id="coach"></div>
       <div id="rv-graph" class="rvgraph small" role="img" aria-label="White's winning chances" hidden></div>
-      <div class="moves" id="mv" style="margin-top:10px"></div><p class="note" id="mvempty" style="margin-top:10px">Make a move on the board.</p>
+      <div class="moves" id="mv" style="margin-top:10px"></div><p class="note" id="mvempty" style="margin-top:10px">Make a move on the board.</p><p class="note rvhint" id="vhint" hidden>${LT.tryVar}</p>
       <div id="expl" class="explwrap"></div>
-      <h3 style="margin:12px 0 6px;font-size:calc(15px*var(--desk-scale,1));color:var(--soft)">Engine's best move <button type="button" class="ghost" id="morel" style="min-height:32px;padding:0 10px;font-size:calc(13px*var(--desk-scale,1))">${DESKQ.matches ? 'Show one line' : 'Show 3 lines'}</button></h3><div class="list" id="lines"></div>
+      <h3 id="lh" style="margin:12px 0 6px;font-size:calc(15px*var(--desk-scale,1));color:var(--soft)">Engine's best move <button type="button" class="ghost" id="morel" style="min-height:32px;padding:0 10px;font-size:calc(13px*var(--desk-scale,1))">${DESKQ.matches ? 'Show one line' : 'Show 3 lines'}</button></h3><div class="list" id="lines"></div>
       <div id="pos" style="margin-top:12px"></div>
     </section>
-    <div class="actions"><button type="button" class="alt" id="aprev" aria-label="Back">◀</button><button type="button" class="alt" id="anext" aria-label="Forward">▶</button><button type="button" class="alt" id="aflip">Flip</button><button type="button" class="alt" id="apos">Set up position</button></div>`;
+    <div class="actions" id="aact"><button type="button" class="alt" id="aprev" aria-label="Back">◀</button><button type="button" class="alt" id="anext" aria-label="Forward">▶</button><button type="button" id="aback" data-key="enter" data-esc hidden>Back to the game</button><button type="button" class="alt" id="aflip">Flip</button><button type="button" class="alt" id="apos">Set up position</button></div>`;
   setBd(new Board($('#b'), { fen: start, orientation: orient, onMove: uci => moved(uci), noFlip: true }));
   const evSide = () => { const e = $('.evalbar'); if (e) e.classList.toggle('bdown', orient === 'b'); }; evSide(); // White's part on White's side of the board
   bd.enable(null);
@@ -7757,11 +7770,21 @@ function anaBoard(root, { start, startLast = null, color = 'w', back = 'train', 
   ensureLayer(); ro = new ResizeObserver(() => setTimeout(() => { if (alive()) paintMark(); }, 0)); ro.observe($('#b')); if (!own) rvRO = ro; // (after the board's own deferred redraw)
   // every position: the games' depth class (engine.budget('quick')), 3 lines, kept per position; never below the 120k this board always used
   const NODES = () => Math.max(120000, engine.budget('quick'));
-  const owner = own ? {} : null; // over a screen: its searches are dropped when it closes (never the screen's own)
-  const search = fen => (!alive() ? Promise.resolve({ b: null, l: [] }) : cache[fen] || (cache[fen] = engine.search(fen, { nodes: NODES(), multipv: 3, owner }).then(r => { if (!r.l.length) delete cache[fen]; else done[fen] = r; return r; }, e => { delete cache[fen]; throw e; }))); // (gone: no more searches, its move labels stop)
+  const owner = {}; // its searches are dropped when it closes (never the screen's own) and when the Engine switch goes off
+  // the options (the ⚙ sheet): a pref each, all on unless he turned one off; the engine off means nothing is searched, so nothing that comes from a search shows
+  const engOn = () => PREF.anaEngine !== false, evOn = () => engOn() && PREF.anaEval !== false, lnOn = () => engOn() && PREF.anaLines !== false, arOn = () => engOn() && PREF.anaArrow !== false, fbOn = () => engOn() && PREF.anaFeedback !== false;
+  const search = fen => (!alive() || !engOn() ? Promise.resolve({ b: null, l: [] }) : cache[fen] || (cache[fen] = engine.search(fen, { nodes: NODES(), multipv: 3, owner }).then(r => { if (!r.l.length) delete cache[fen]; else done[fen] = r; return r; }, e => { delete cache[fen]; throw e; }))); // (gone: no more searches, its move labels stop)
   const paintMoves = () => {
-    const f0 = line[0].fen.split(' '), st = f0[1], n0 = Math.max(1, parseInt(f0[5], 10) || 1); // the position's own move number
-    $('#mv').innerHTML = line.slice(1).map((h, i) => { const ply = st === 'w' ? i : i + 1; const l = h.lab && h.lab.label; return `<button type="button" data-i="${i + 1}" class="${i + 1 === cur ? 'cur' : ''} ${l ? 'l-' + l : ''}">${ply % 2 === 0 ? `${n0 + Math.floor(ply / 2)}. ` : i === 0 ? `${n0 + Math.floor(ply / 2)}... ` : ''}${esc(h.san)}${l ? lbIconH(l, 'sm', ply) : ''}</button>`; }).join(''); $('#mvempty').hidden = line.length > 1; // outside .moves: the move list is never translated, this sentence is
+    const f0 = R.fen.split(' '), st = f0[1], n0 = Math.max(1, parseInt(f0[5], 10) || 1), N = main.length; // the position's own move number
+    const after = new Set(rec.vars.map(v => Math.min(v.at + 1, N))); // the main moves a variation follows: Black's move after it carries its number again
+    $('#mv').innerHTML = main.map((h, i) => {
+      const ply = st === 'w' ? i : i + 1, l = fbOn() && h.lab && h.lab.label, here = cur === i + 1 && !inVar();
+      const vs = rec.vars.filter(v => Math.min(v.at + 1, N) === i + 1).map(v => RVL.blockHtml(v, { cur: sel === v && cur > v.at ? cur - v.at : 0, fen0: (v.at ? main[v.at - 1] : R).fen, icon: (lb, key) => lbIconH(lb, 'sm', key), del: trNow(LT.delVar), group: trNow(LT.variation), labels: fbOn() })).join('');
+      return `<button type="button" data-i="${i + 1}" class="${here ? 'cur' : ''} ${l ? 'l-' + l : ''}">${ply % 2 === 0 ? `${n0 + Math.floor(ply / 2)}. ` : i === 0 || after.has(i) ? `${n0 + Math.floor(ply / 2)}... ` : ''}${esc(h.san)}${l ? lbIconH(l, 'sm', ply) : ''}</button>${vs}`;
+    }).join('');
+    $('#mv').classList.toggle('rvhas', rec.vars.length > 0); $('#mvempty').hidden = main.length > 0; // outside .moves: the move list is never translated, this sentence is
+    $('#vhint').hidden = !main.length || rec.vars.length > 0;
+    const bk = $('#aback'), on = inVar(); bk.hidden = !on; $('#aact').classList.toggle('invar', on); bk.textContent = free ? LT.backMain : 'Back to the game';
     const c = $('#mv .cur'); if (c) $('#mv').scrollTo({ left: c.offsetLeft - 80, top: c.offsetTop - 60 });
   };
   // the opening panel: the moves from the start (or from the position he set up) up to the one shown
@@ -7772,57 +7795,82 @@ function anaBoard(root, { start, startLast = null, color = 'w', back = 'train', 
   }
   loadOpenings().then(() => { if (alive()) paintOpening(); });
   // what people play here: tapping a move plays it on this board
-  const paintExpl = () => explorerAt($('#expl'), { fen: line[cur].fen, onPlay: san => { const u = sanToUci(line[cur].fen, san); if (u) play(u); } });
+  const exOn = () => PREF.anaExplorer !== false; // the ⚙ option "Opening explorer": off hides the panel at once (and nothing is fetched)
+  const paintExpl = () => { const el = $('#expl'); if (el) el.style.display = exOn() ? '' : 'none'; if (exOn()) explorerAt(el, { fen: line[cur].fen, onPlay: san => { const u = sanToUci(line[cur].fen, san); if (u) play(u); }  }); };
   async function show() {
     const my = ++token, h = line[cur];
     await bd.set(h.fen, true); bd.lastMove(h.uci); bd.enable(null);
     paintMoves(); paintMark(); paintAGraph(); paintOpening(); paintExpl();
     $('#aprev').disabled = cur <= 0; $('#anext').disabled = cur >= line.length - 1; // (a button at the end of the line does nothing: it says so)
     putCoach(h);
-    if (cur > 0 && !h.coach) coach(cur);
-    $('#lines').innerHTML = '<p class="note" style="padding:12px 14px">Thinking…</p>';
+    if (cur > 0 && !h.coach && engOn() && (fbOn() || arOn())) coach(h);
+    $('#lines').innerHTML = lnOn() ? '<p class="note" style="padding:12px 14px">Thinking…</p>' : '';
     const c = new Chess(h.fen);
     if (c.isGameOver()) { $('#evt').textContent = c.isCheckmate() ? 'Checkmate' : 'Draw'; $('#lines').innerHTML = ''; return; }
+    if (!evOn() && !lnOn()) return; // (nothing on screen comes from a search of this position)
     let res; try { res = await search(h.fen); } catch (e) { if (alive()) $('#lines').innerHTML = `<p class="msg bad">${esc(e.message)}</p>`; return; }
     if (!alive() || !res.l.length) return;
     if (my !== token) return;
     const w = winFor(res.l[0], 'w');
     $('#evw').style.width = Math.round(w) + '%';
     $('#evt').textContent = evalWords(res.l[0]); paintAGraph();
+    if (!lnOn()) return;
     $('#lines').innerHTML = res.l.slice(0, showAll ? 3 : 1).map((l, k) => `<button type="button" class="item" data-l="${k}"><span><b>${esc(pvToSan(h.fen, l.pv, 1)[0] || '')}</b> <small>${esc(pvToSan(h.fen, l.pv, 6).slice(1).join(' '))}</small></span><span class="tag">${esc(l.t === 'm' ? `M${Math.abs(l.v)}` : `${l.v > 0 ? '+' : ''}${(l.v / 100).toFixed(1)}`)}</span></button>`).join('');
     for (const b of $('#lines').querySelectorAll('[data-l]')) b.onclick = () => { const u = res.l[+b.dataset.l].pv[0]; play(u); };
   }
+  // a move on the board (or an engine line's): the main line's next move steps on; at the end of a free main line it goes on; any other
+  // move opens a variation (or steps into the one he has already, js/rvlines.js place) and never takes a main move away
   function play(u) {
-    const h = line[cur], c = new Chess(h.fen);
-    let mv; try { mv = c.move({ from: u.slice(0, 2), to: u.slice(2, 4), promotion: u[4] || 'q' }); } catch (e) { return; }
+    const h = line[cur], v = inVar() ? sel : null; let r;
+    if (!legalOf(h.fen, u)) return;
     sfx.move();
-    line.length = cur + 1; // a different move after going back: the line after it is gone, and so are its labels
-    line.push({ fen: c.fen(), uci: mv.lan, san: mv.san }); cur++;
-    show(); coach(cur);
+    if (!v && free && cur === main.length) { // the first line he plays is the main line
+      const x = RVL.legal(h.fen, u); main.push({ uci: x.uci, san: x.san, fen: x.fen, over: x.over, prev: h, k: h.k + 1 }); sel = null; line = pathOf(null); cur = main.length;
+    } else {
+      r = RVL.place(rec, { at: v ? v.at : cur, v, k: v ? cur - v.at : 0, fen: h.fen, gameUci: main.map(m => m.uci) }, u, m => m);
+      if (!r) return;
+      if (r.v) link(r.v);
+      sel = r.v || null; line = pathOf(sel); cur = sel ? sel.at + r.k : r.at;
+    }
+    const nh = line[cur]; show(); coach(nh);
   }
+  const legalOf = (fen, u) => !!RVL.legal(fen, u);
   function moved(uci) { play(uci); }
 
   /* ----- a label for every move he plays (the same rules as the game review: labelMove in js/review.js) ----- */
-  // the label of the move that led to position k, once the searches of the position before and after it are done (before the next move's label, for its Miss)
-  function labelAt(k) {
-    const prev = line[k - 1], h = line[k]; if (!prev || !h) return Promise.resolve(null);
+  // the loss of the move before h (the Miss rule): its label's when it has one (or is being made), else made quietly from its own two searches, one move deep
+  // (not the labels of the whole game before it: a game handed over is never labelled as a whole, only the move he stands on and the lines he plays)
+  async function lossOf(m) {
+    if (!m.prev || !m.prev.prev) return null;
+    if (m.labP) { const l = await m.labP; return l ? l.loss : null; }
+    if (m.lab) return m.lab.loss;
+    return (m.q || (m.q = (async () => {
+      const b = await search(m.prev.fen), a = new Chess(m.fen).isGameOver() ? null : await search(m.fen);
+      if (!alive() || !b.l.length || (a && !a.l.length)) return null;
+      const r = labelMove({ fen: m.prev.fen, fenAfter: m.fen, uci: m.uci, ev: b, evNext: a, ply: m.k - 1, book: bookNow(), greatOK: true, prevLoss: null, prevCapTo: null, prevFens: [] });
+      return r && r.loss != null ? r.loss : null;
+    })().catch(() => null).then(x => { if (x == null) delete m.q; return x; })));
+  }
+  // the label of the move h (that led to its position), once the searches of the position before and after it are done (before the next move's label, for its Miss)
+  function labelAt(h) {
+    const prev = h.prev; if (!prev || !engOn()) return Promise.resolve(null);
     if (h.labP) return h.labP;
     return h.labP = (async () => {
-      const pl = k >= 2 ? await labelAt(k - 1) : null;
+      const pl = await lossOf(prev), p2 = prev.prev, p3 = p2 && p2.prev;
       const before = await search(prev.fen), over = new Chess(h.fen).isGameOver(), after = over ? null : await search(h.fen);
-      if (!alive() || line[k] !== h || line[k - 1] !== prev || !before.l.length || (after && !after.l.length)) return null;
-      const args = { fen: prev.fen, fenAfter: h.fen, uci: h.uci, ev: before, evNext: after, ply: k - 1, book: bookNow(), greatOK: true,
-        prevLoss: pl ? pl.loss : null, prevCapTo: k >= 2 && line[k - 1].san && line[k - 1].san.includes('x') ? line[k - 1].uci.slice(2, 4) : null,
-        prevFens: [line[k - 2] && line[k - 2].fen, line[k - 3] && line[k - 3].fen] };
+      if (!alive() || !before.l.length || (after && !after.l.length)) return null;
+      const args = { fen: prev.fen, fenAfter: h.fen, uci: h.uci, ev: before, evNext: after, ply: h.k - 1, book: bookNow(), greatOK: true,
+        prevLoss: pl, prevCapTo: prev.san && prev.san.includes('x') ? prev.uci.slice(2, 4) : null,
+        prevFens: [p2 && p2.fen, p3 && p3.fen] };
       let r = labelMove(args);
       if (r && r.quick) { // a Brilliant or Great waits on the quick search (js/review.js QUICK_DEPTH): its move is kept beside the cached search
-        try { const q = quickOf[prev.fen] || (quickOf[prev.fen] = await engine.quickMove(prev.fen, QUICK_DEPTH)); r = labelMove({ ...args, ev: { ...before, q } }); } catch (e) { /* stays Best */ }
-        if (!alive() || line[k] !== h) return null;
+        try { if (!engOn()) return null; const q = quickOf[prev.fen] || (quickOf[prev.fen] = await engine.quickMove(prev.fen, QUICK_DEPTH)); r = labelMove({ ...args, ev: { ...before, q } }); } catch (e) { /* stays Best */ }
+        if (!alive()) return null;
       }
       if (!r) return null;
       h.lab = { ...r, before, after, best: before.l[0].pv[0] };
       return h.lab;
-    })().catch(() => { delete h.labP; return null; });
+    })().then(r => { if (!r) delete h.labP; return r; }, () => { delete h.labP; return null; });
   }
   // the badge, the highlight in the label's colour and the green arrow for the best move, on the board now
   function paintMark() {
@@ -7832,30 +7880,33 @@ function anaBoard(root, { start, startLast = null, color = 'w', back = 'train', 
     const box = sq => { const r = $(`#b rect[data-square="${sq}"]`); if (!r) return null; const q = r.getBoundingClientRect(); return { x: q.left - br.left, y: q.top - br.top, s: q.width }; };
     const a = box(u.slice(0, 2)), b = box(u.slice(2, 4)); if (!a || !b) return;
     const w = Math.max(14, b.s * 0.42);
-    layer.innerHTML = [a, b].map(q => `<i class="rvhl" style="left:${q.x}px;top:${q.y}px;width:${q.s}px;height:${q.s}px;--c:${col}"></i>`).join('')
-      + `<i class="rvbadge" data-label="${L.label}" style="left:${b.x + b.s - w - 1}px;top:${b.y + 1}px;width:${w}px;height:${w}px;font-size:${Math.round(w * 0.48)}px;--c:${col}">${LABEL_SYM[L.label]}</i>`;
-    bd.lastMove(null); bd.clearArrows();
-    if (RV_ARROW.includes(L.label) && L.best.slice(0, 4) !== u.slice(0, 4)) bd.arrow(L.best, 'good');
-    motion.badge(layer.querySelector('.rvbadge'), L.label, `an:${h.fen}:${L.label}`);
+    if (fbOn()) { // the badge and the highlight are the move feedback; the arrow is its own switch (the board's plain last-move mark stays while the feedback is off)
+      layer.innerHTML = [a, b].map(q => `<i class="rvhl" style="left:${q.x}px;top:${q.y}px;width:${q.s}px;height:${q.s}px;--c:${col}"></i>`).join('')
+        + `<i class="rvbadge" data-label="${L.label}" style="left:${b.x + b.s - w - 1}px;top:${b.y + 1}px;width:${w}px;height:${w}px;font-size:${Math.round(w * 0.48)}px;--c:${col}">${LABEL_SYM[L.label]}</i>`;
+      bd.lastMove(null);
+    }
+    bd.clearArrows();
+    if (arOn() && RV_ARROW.includes(L.label) && L.best.slice(0, 4) !== u.slice(0, 4)) bd.arrow(L.best, 'good');
+    if (fbOn()) motion.badge(layer.querySelector('.rvbadge'), L.label, `an:${h.fen}:${L.label}`);
   }
   // the coach box of position h, with the coach's face (thinking while its move is labelled)
-  const putCoach = h => { const el = $('#coach'); if (!el) return; el.innerHTML = h.coach || ''; if (h.coach) coachFig(el, h.face || 'neutral'); };
+  const putCoach = h => { const el = $('#coach'); if (!el) return; const t = fbOn() ? h.coach : ''; el.innerHTML = t || ''; if (t) coachFig(el, h.face || 'neutral'); };
   // the graph of the moves played here (White's winning chances), from the 4th move on; tap or drag jumps
   function paintAGraph() {
     const el = $('#rv-graph'); if (!el) return;
-    const n = line.length - 1; el.hidden = n < 4; if (n < 4) return;
+    const n = line.length - 1; el.hidden = n < 4 || !evOn(); if (el.hidden) return;
     let last = 50; const wp = line.map(h => { const r = done[h.fen]; const w = r ? winFor(r.l[0], 'w') : new Chess(h.fen).isGameOver() ? (new Chess(h.fen).isCheckmate() ? (h.fen.split(' ')[1] === 'w' ? 0 : 100) : 50) : last; return last = w; });
-    el.innerHTML = rvGraphHtml(wp, n, cur, line.slice(1).map((h, i) => ({ pos: i + 1, label: h.lab && h.lab.label })).filter(d => d.label && OWN_BAD.includes(d.label)));
+    el.innerHTML = rvGraphHtml(wp, n, cur, line.slice(1).map((h, i) => ({ pos: i + 1, label: fbOn() && h.lab && h.lab.label })).filter(d => d.label && OWN_BAD.includes(d.label)));
   }
   const jump = i => { if (i !== cur && i >= 0 && i < line.length) { cur = i; show(); } };
   rvGraphHook($('#rv-graph'), () => line.length - 1, { down: jump, move: jump, up: () => {}, cancel: () => {} });
   // the coach's words on the move that led to position k: the label's heading, the best move, and the explanation
-  async function coach(k) {
-    const prev = line[k - 1], h = line[k], mover = prev.fen.split(' ')[1], who = mover === 'w' ? 'White' : 'Black';
+  async function coach(h) {
+    const prev = h.prev, k = h.k, mover = prev.fen.split(' ')[1], who = mover === 'w' ? 'White' : 'Black';
     h.coach = `<div class="helpbox rvcoach"><div class="rvhead"><b>${esc(h.san)}</b> <span class="soft">…</span></div></div>`; h.face = 'thinking';
-    if (k === cur) putCoach(h);
-    const L = await labelAt(k);
-    if (!alive() || line[k] !== h || line[k - 1] !== prev || !L) return;
+    if (line[cur] === h) putCoach(h);
+    const L = await labelAt(h);
+    if (!alive() || !L) return;
     const { before, after, label } = L, bestSan = uciToSan(prev.fen, L.best), differs = L.best.slice(0, 4) !== h.uci.slice(0, 4);
     const rvl = l => Array.isArray(l) ? `<p>${l.map(t => `<span>${esc(t)}</span>`).join(' ')}</p>` : `<p>${esc(l)}</p>`;
     let lines = [], extra = '', warn = false, btn = false;
@@ -7884,33 +7935,49 @@ function anaBoard(root, { start, startLast = null, color = 'w', back = 'train', 
     const vb = voiceBits(label, true, h.san, `an:${h.fen}`);
     const build = note => `<div class="helpbox rvcoach ${warn ? 'warn' : ''}"><div class="rvhead">${lbIconH(label, '', k)}<b>${esc(RT.head(label, h.san))}</b></div>${vb.open}${lines.map(rvl).join('')}${vb.sign}${btn ? `<div class="row"><button type="button" class="alt" data-best="${L.best}" data-k="${k}">Show the better move</button></div>` : ''}${note}</div>`;
     h.coach = build(''); h.face = PICS.faceOf(label);
-    if (k === cur) { putCoach(h); paintMark(); }
+    if (line[cur] === h) { putCoach(h); paintMark(); }
     paintMoves(); paintAGraph();
     if (over || !after) return;
     // what does the side that just moved threaten now?
     const nf = nullMoveFen(h.fen);
-    if (nf && alive()) {
+    if (nf && alive() && engOn()) {
       try {
         const r = await engine.search(nf, { nodes: 60000, multipv: 1, owner });
         if (!r.l.length) throw 0;
         const t = r.l[0].pv[0], gain = winFor(r.l[0], mover) - winFor(after.l[0], mover);
         let tm = null; try { tm = new Chess(nf).move({ from: t.slice(0, 2), to: t.slice(2, 4), promotion: t[4] || 'q' }); } catch (e) { /* none */ }
-        if (tm && gain >= 12 && alive() && line[k] === h) {
+        if (tm && gain >= 12 && alive()) {
           h.coach = build(`<p class="note">Threat: ${who + ' now threatens'} ${esc(tm.san)}${tm.captured ? winningWords(nf, t) : r.l[0].t === 'm' ? ', with mate coming' : ''}.</p>`);
-          if (k === cur) putCoach(h);
+          if (line[cur] === h) putCoach(h);
         }
       } catch (e) { /* skip */ }
     }
   }
   $('#coach').onclick = async e => {
     const b = e.target.closest('[data-best]'); if (!b) return;
-    const k = +b.dataset.k, h = line[k]; cur = k - 1; await show();
+    const k = +b.dataset.k, h = line[k]; if (!h) return; cur = k - 1; await show();
     if (line[k] !== h || cur !== k - 1) return; // he went elsewhere meanwhile
     // show() painted the badge, highlight and arrow of the move before this one: only the better move's arrow belongs here, and the coach keeps talking about his move
     const layer = $('#b .rvlayer'); if (layer) layer.innerHTML = ''; bd.clearArrows(); bd.lastMove(null);
     bd.arrow(b.dataset.best, 'good'); if (h.coach) putCoach(h); window.scrollTo({ top: 0, behavior: 'smooth' });
   };
-  $('#mv').onclick = e => { const b = e.target.closest('button'); if (b) { cur = +b.dataset.i; show(); } };
+  // a move of the main line (the path is the main line unless he is at or before the branch point of the variation shown), a move of a variation, the × of one
+  const toMain = i => { sel = null; line = pathOf(null); cur = i; show(); };
+  const toVar = (vid, k) => { const v = rec.vars.find(x => x.id === vid); if (!v || k < 1 || k > v.moves.length) return; sel = v; line = pathOf(v); cur = v.at + k; show(); };
+  const delVar = vid => {
+    const v = rec.vars.find(x => x.id === vid); if (!v) return;
+    RVL.removeVar(rec, vid);
+    if (sel === v) { sel = null; line = pathOf(null); cur = Math.min(cur, v.at); } // (the branch point on the main line)
+    show();
+  };
+  const backToGame = () => { if (!inVar()) return; const at = sel.at; sel = null; line = pathOf(null); cur = at; show(); };
+  $('#mv').onclick = e => {
+    const x = e.target.closest('[data-vx]'); if (x) return delVar(+x.dataset.vx);
+    const b = e.target.closest('button'); if (!b) return;
+    if (b.dataset.v) { const [vid, k] = b.dataset.v.split(':').map(Number); return toVar(vid, k); }
+    if (b.dataset.i) toMain(+b.dataset.i);
+  };
+  $('#aback').onclick = backToGame;
   $('#aprev').onclick = () => { if (cur > 0) { cur--; show(); } };
   $('#morel').onclick = () => { showAll = !showAll; $('#morel').textContent = showAll ? 'Show one line' : 'Show 3 lines'; show(); };
   $('#anext').onclick = () => { if (cur < line.length - 1) { cur++; show(); } };
@@ -7921,15 +7988,44 @@ function anaBoard(root, { start, startLast = null, color = 'w', back = 'train', 
     $('#pos').innerHTML = `${recent.length ? `<div class="helpbox"><p><b>Review one of your games</b></p><div class="list">${recent.map(x => `<button type="button" class="item" data-rv="${x.rid}"><span><b>${nm(x.opp)}</b> <small>${shortDate(x.end * 1000)} · ${S.cls[x.id].score === 1 ? 'won' : S.cls[x.id].score === 0 ? 'lost' : 'draw'}</small>${fpBadge(x) ? `<br>${fpBadge(x)}` : ''}</span></button>`).join('')}</div></div>` : ''}<div class="helpbox"><p><b>Set up a position</b></p><div class="row"><button type="button" class="alt" id="pstart">Start position</button><button type="button" class="alt" id="pcopy">Copy position</button></div>
       <p class="note" style="margin-top:8px">Or paste a position (FEN):</p><textarea id="pfen" style="min-height:60px"></textarea><div class="row" style="margin-top:6px"><button type="button" id="pset">Use it</button></div><p class="msg" id="pmsg"></p></div>`;
     showBelowBoard($('#pos'));
-    const reset = fen => { line.length = 0; line.push({ fen, uci: null, san: null }); cur = 0; $('#pos').innerHTML = ''; if (orient !== color) turnTo(color); show(); }; // (a set-up position: its own orientation again)
+    const reset = fen => { R = { fen, uci: null, san: null, k: 0, prev: null }; main = []; rec = { vars: [], seq: 0 }; free = true; sel = null; line = [R]; cur = 0; $('#pos').innerHTML = ''; if (orient !== color) turnTo(color); show(); }; // (a set-up position: its own orientation again)
     for (const b of $('#pos').querySelectorAll('[data-rv]')) b.onclick = () => openReview(b.dataset.rv);
     $('#pstart').onclick = () => reset(new Chess().fen());
     $('#pcopy').onclick = async () => { try { await navigator.clipboard.writeText(line[cur].fen); $('#pmsg').textContent = 'Copied.'; } catch (e) { $('#pmsg').textContent = line[cur].fen; } };
     $('#pset').onclick = () => { const f = $('#pfen').value.trim(); try { new Chess(f); reset(f); } catch (e) { $('#pmsg').className = 'msg bad'; $('#pmsg').textContent = 'That isn\'t a valid position.'; } };
   };
+  /* ----- the options (the ⚙ in the top bar): what the board shows of the engine; each switch is a pref, applied at once ----- */
+  $('.topbar .bsz').insertAdjacentHTML('beforebegin', `<button type="button" class="aopt" aria-haspopup="true" aria-label="${esc(trNow(LT.options))}" title="${esc(trNow(LT.options))}"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M12 3v3M12 18v3M3 12h3M18 12h3M5.6 5.6l2.1 2.1M16.3 16.3l2.1 2.1M18.4 5.6l-2.1 2.1M7.7 16.3l-2.1 2.1"/></svg></button>`);
+  const applyOpts = () => {
+    $('#evrow').style.display = evOn() ? '' : 'none';
+    paintExpl();
+    $('#lh').style.display = $('#lines').style.display = lnOn() ? '' : 'none';
+    if (!engOn()) engine.cancelOwner(owner); // (the running search stops, the queued ones answer with nothing)
+  };
+  const startEngine = () => engine.start().then(() => { if (alive()) return show(); }, e => { if (alive()) $('#lines').innerHTML = `<p class="msg bad">The engine could not start: ${esc(e.message)}</p>`; });
+  const optRows = [['anaEngine', 'optEngine', 'optEngineSub'], ['anaArrow', 'optArrow', 'optArrowSub'], ['anaEval', 'optEval', 'optEvalSub'], ['anaLines', 'optLines', 'optLinesSub'], ['anaFeedback', 'optFeedback', 'optFeedbackSub'], ['anaExplorer', 'optExplorer', 'optExplorerSub']];
+  const optHtml = () => `<div class="scrim" data-x="1"></div><div class="sheet" role="group" aria-label="${esc(trNow(LT.options))}"><div class="sh"><b>${esc(LT.options)}</b><button type="button" class="x" id="aoptx" data-esc aria-label="${esc(trNow(LT.optClose))}">×</button></div>
+    <button type="button" class="alt" id="ahide">${esc(engOn() ? LT.hideEngine : LT.showEngine)}</button>
+    <div class="list">${optRows.map(([k, t, sub]) => `<button type="button" class="item nochev sw" data-ao="${k}" role="switch" aria-checked="${PREF[k] !== false}"${k !== 'anaEngine' && k !== 'anaExplorer' && !engOn() ? ' aria-disabled="true"' : ''}><span><b>${esc(LT[t])}</b><br><small>${esc(LT[sub])}</small></span><span class="switch"><i></i></span></button>`).join('')}</div></div>`;
+  const closeOpts = () => { const o = $('#aopts'); if (o) { o.remove(); const b = $('.topbar .aopt'); if (b) b.focus(); } };
+  const paintOpts = () => { const o = $('#aopts'); if (o) { const f = document.activeElement && document.activeElement.dataset ? document.activeElement.dataset.ao : null; o.innerHTML = optHtml(); const n = f && o.querySelector(`[data-ao="${f}"]`); (n || o.querySelector('#aoptx')).focus(); } };
+  const setOpt = (k, v) => { setPref(k, v); applyOpts(); if (k === 'anaEngine' && v) startEngine(); else show(); paintOpts(); };
+  $('.topbar .aopt').onclick = () => {
+    if ($('#aopts')) return closeOpts();
+    const o = document.createElement('div'); o.className = 'aopts'; o.id = 'aopts'; o.innerHTML = optHtml(); root.prepend(o); o.querySelector('#aoptx').focus();
+    o.onclick = e => {
+      if (e.target.closest('#aoptx') || e.target.dataset.x) return closeOpts();
+      if (e.target.closest('#ahide')) { // one tap: the engine and everything that comes from it off for thinking alone (or all back on)
+        const hide = engOn(); for (const k of ['anaEngine', 'anaArrow', 'anaEval', 'anaLines']) PREF[k] = !hide;
+        setPref('anaEngine', !hide); applyOpts(); if (!hide) startEngine(); else show(); return paintOpts();
+      }
+      const b = e.target.closest('[data-ao]'); if (b && b.getAttribute('aria-disabled') !== 'true') setOpt(b.dataset.ao, PREF[b.dataset.ao] === false);
+    };
+  };
+  applyOpts();
   // (only a failed start says the engine could not start: an error of the board's own drawing is not the engine's)
-  engine.start().then(() => { if (alive()) return show(); }, e => { if (alive()) $('#lines').innerHTML = `<p class="msg bad">The engine could not start: ${esc(e.message)}</p>`; });
-  return () => { if (owner) engine.cancelOwner(owner); if (ro) ro.disconnect(); if (bd) bd.destroy(); };
+  if (engOn()) startEngine(); else show();
+  return () => { engine.cancelOwner(owner); closeOpts(); if (ro) ro.disconnect(); if (bd) bd.destroy(); };
 }
 // moves (UCI from fen) and ply: the board opens with that game in its move list, at that ply (sparring's Analyse: the game from move 1, so the opening panel names it)
 const openAnalysis = (fen, color = 'w', back = here(), { moves = null, ply = null } = {}) => { S.analysisFen = fen; S.analysisColor = color; S.analysisBack = back; S.analysisMoves = moves; S.analysisPly = ply; go('analysis'); };
@@ -10037,7 +10133,7 @@ async function bootWarm(rep, url) {
   { const pl = await (S.profilesP || store.loadProfiles()); S.profilesP = null; S.profilesOk = pl !== null; S.profiles = pl || []; }
   step('');
   // for the browser tests, on localhost ?dev only: the state and the card functions
-  if (location.hostname === 'localhost' && /dev/.test(location.search)) Object.assign(window.__ct ||= { }, { store, setupScreen: vWelcome, swapCourse, lessonFinish, lessonDue, punServes, positionCandidates, convRecSync, convBad, punRun, punPick, punDue, punState, convPoolNow, ensureConvOk, convRec, convPick: punPick, finishCourse, convertCandidates, swapRun, swapMig, weakSpots, swapBuilt, swapPoolNow, swapPick, swapDue, swapState, bcCounts, bcPick, bcDue, bcPoolNow, drillState, S, CD, TREES, activeTrees, prepTrees, allTrees, planTrees, prepOn, allDueN, regOf, cardsOf, treeDue, nowCtx, daily, learnBlock, newMovesLeft, dayNewLimit, treeBudget, lastGameUnreviewed, pieceItem, treeNext, PL, paceStart, paceStop, dayHours, caroMatch, bossCandidates, reviewMoves, PREF, ana: () => ({ open: !!ANA, now: anaNow() }), engineWaiting: () => engine.waiting(), SP, sparScope, sparTargets, sparPlanScope, learnChain, PR, prepById, prepMake, prepSave, prepReady, scoutKept, focusSpots, focusDone, forceSpots: list => { FORCED_SPOTS = Array.isArray(list) ? list : null; }, ensureCards, bcPuzzles, replyRateLine, focusList, focusGraded, bforceLeft, markSeen, puzState, thrPoolNow, thrDue, thrDay, thrState, thrSearch, thrCatchUp, refMig, thrMissedOpen, thrPickNew, thrDueCount, ownerNow, villainStats, loadSeed, storeGame: g => store.put('games', g.id, gameDoc(g)), thrRunList: list => { S.thrList = list; go('thrdrill-list'); }, snapshot: () => SX.snapshot(saveOf()), saveOf, SX });
+  if (location.hostname === 'localhost' && /dev/.test(location.search)) Object.assign(window.__ct ||= { }, { store, setupScreen: vWelcome, swapCourse, lessonFinish, lessonDue, punServes, positionCandidates, convRecSync, convBad, punRun, punPick, punDue, punState, convPoolNow, ensureConvOk, convRec, convPick: punPick, finishCourse, convertCandidates, swapRun, swapMig, weakSpots, swapBuilt, swapPoolNow, swapPick, swapDue, swapState, bcCounts, bcPick, bcDue, bcPoolNow, drillState, S, CD, TREES, activeTrees, prepTrees, allTrees, planTrees, prepOn, allDueN, regOf, cardsOf, treeDue, nowCtx, daily, learnBlock, newMovesLeft, dayNewLimit, treeBudget, lastGameUnreviewed, pieceItem, treeNext, PL, paceStart, paceStop, dayHours, caroMatch, bossCandidates, reviewMoves, PREF, engineRequests: () => engine.requests(), ana: () => ({ open: !!ANA, now: anaNow() }), engineWaiting: () => engine.waiting(), SP, sparScope, sparTargets, sparPlanScope, learnChain, PR, prepById, prepMake, prepSave, prepReady, scoutKept, focusSpots, focusDone, forceSpots: list => { FORCED_SPOTS = Array.isArray(list) ? list : null; }, ensureCards, bcPuzzles, replyRateLine, focusList, focusGraded, bforceLeft, markSeen, puzState, thrPoolNow, thrDue, thrDay, thrState, thrSearch, thrCatchUp, refMig, thrMissedOpen, thrPickNew, thrDueCount, ownerNow, villainStats, loadSeed, storeGame: g => store.put('games', g.id, gameDoc(g)), thrRunList: list => { S.thrList = list; go('thrdrill-list'); }, snapshot: () => SX.snapshot(saveOf()), saveOf, SX });
   if (location.hostname === 'localhost' && /dev/.test(location.search)) Object.assign(window.__ct, { resultScreen, lessonList: () => LESSONS, navState: () => ({ inSession, guard: !!S.guard, ana: !!ANA, depth: S.navDepth || 0 }) }); // dev only: the end screens' coach and confetti (e2e/artwire.mjs)
   if (location.hostname === 'localhost' && /dev/.test(location.search)) Object.assign(window.__ct, { skillData: () => skillData(), skillFacts: () => S.skf, SKQ, setSkill, skillWeekCheck, skillClear: () => { S.skf = {}; skillDirty(); for (const g of S.games) setSkill(g); }, skillSetWeek: sw => { S.meta.skillWeek = sw; saveMeta(); }, skillPlanEntry: () => skillPlanEntry(focusSpots()) }); // dev only: the skills (e2e/skills.mjs)
   if (!USER) await decideUser();
@@ -10069,11 +10165,13 @@ async function bootWarm(rep, url) {
     if (!ANA) return;
     if ([...ANA.ov.querySelectorAll('[role="dialog"]')].some(d => d.childElementCount > 0)) return; // the promotion picker keeps its keys
     e.stopImmediatePropagation();
+    { const so = ANA.ov.querySelector('#aopts'); if (so) { if (e.key === 'Escape' && !e.repeat) { e.preventDefault(); so.querySelector('#aoptx').click(); } return; } } // (the options sheet is open: Esc closes it)
     if (e.ctrlKey || e.metaKey || e.altKey || /input|textarea|select/i.test((e.target && e.target.tagName) || '')) return;
     const click = q => { const b = ANA.ov.querySelector(q); if (b && !b.disabled) { e.preventDefault(); b.click(); } };
     if (e.key === 'ArrowLeft') click('#aprev'); else if (e.key === 'ArrowRight') click('#anext');
+    else if ((e.key === 'Enter' && !e.repeat && !(e.target && e.target.closest && e.target.closest('button, a[href], summary'))) && ANA.ov.querySelector('#aback:not([hidden])')) click('#aback'); // (Enter: back to the game from a variation)
     else if ((e.key === 'f' || e.key === 'F' || e.code === 'KeyF') && !e.repeat) click('#aflip');
-    else if (e.key === 'Escape' && !e.repeat) { e.preventDefault(); history.back(); }
+    else if (e.key === 'Escape' && !e.repeat) { e.preventDefault(); if (ANA.ov.querySelector('#aback:not([hidden])')) click('#aback'); else history.back(); } // (Esc: out of a variation first, then back)
   }, true);
   // board size, per device: large, medium or small (small leaves the most room for text on a phone)
   // Auto (the default) keeps room for a few lines of text under the board on any screen height
