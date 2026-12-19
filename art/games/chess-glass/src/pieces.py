@@ -12,11 +12,16 @@ GLASS = Style(
 )
 
 
-def render(ctx, piece, col):
+def render(ctx, piece, col, family="studio"):
     GLASS.opacity = 0.72 if col == "w" else 0.82
-    return GLASS.render(ctx, piece, col)
+    return GLASS.render(ctx, piece, col, family)
 
 
 for col in "wb":
     for piece in "kqrbnp":
         asset(f"{col}{piece}")(lambda ctx, col=col, piece=piece: render(ctx, piece, col))
+
+# the same set painted on the classic family's silhouettes (pieces/<set>-classic.svg)
+for col in "wb":
+    for piece in "kqrbnp":
+        asset(f"{col}{piece}_c")(lambda ctx, col=col, piece=piece: render(ctx, piece, col, "classic"))

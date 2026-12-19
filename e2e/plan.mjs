@@ -45,7 +45,7 @@ export async function plan({ url, browser }) {
       await setHours(page, h);
       const tag = h === 5 ? '5h' : '30m';
       const R = await todayRows(page);
-      check(`${dev} ${tag}: the saved choice is ${h}, the header button says so`, await page.evaluate(() => __ct.S.meta.dayHours) === h && (await page.$eval('#hrsbtn', b => b.textContent.trim())).startsWith(h === 5 ? '5' : '30'));
+      check(`${dev} ${tag}: the saved choice is ${h}, the header button says so`, await page.evaluate(() => __ct.S.meta.dayHours) === h && (await page.$eval('#hrsbtn', b => b.textContent.trim())).startsWith(h === 5 ? '5' : lang === 'he' ? 'חצי' : '30'));
       check(`${dev} ${tag}: the hours menu is closed again`, await page.$eval('#hrs', m => m.hidden));
       check(`${dev} ${tag}: the plan has rows (${R.map(r => r.blk || 'extra').join(',')})`, R.length > 0);
       check(`${dev} ${tag}: every row shows minutes`, R.every(r => /\d/.test(r.tag) && (lang === 'he' || /min/.test(r.tag))), JSON.stringify(R.filter(r => !/\d/.test(r.tag)).map(r => r.text.slice(0, 60))));

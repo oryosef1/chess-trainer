@@ -1,4 +1,4 @@
-// Bini's repertoire (Chess.com bi-p, about 2150 rapid), built from his own games.
+// Bini's repertoire (about 2150 rapid on Chess.com), built from his own games.
 // Black against 1.e4: the Scandinavian with 2...Nf6 (Portuguese 3...Bg4 against 3.d4, Icelandic 3...e6 against 3.c4).
 // Black against 1.d4: the Grunfeld, and a ...g6 / ...Bg7 / ...d5 setup against everything else.
 // White: 1.e4 with 2.Nf3 against the Sicilian (Qxd4 lines and the Rossolimo), the Classical against the Caro-Kann,

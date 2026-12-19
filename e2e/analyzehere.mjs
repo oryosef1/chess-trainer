@@ -447,7 +447,8 @@ export async function analyzehere({ url, browser }) {
       if (!has) return check(dev, `stepper: ${name}`, false, `no ${sel}`);
       // in view = below the sticky top bar and board (as a finger sees it), above the bottom bar
       if (bar) await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
-      else await page.evaluate(s => { const top = (document.querySelector('#view .topbar')?.offsetHeight || 0) + (document.querySelector('#view .boardwrap')?.offsetHeight || 0); window.scrollTo(0, document.querySelector(s).getBoundingClientRect().top + window.scrollY - top - 24); }, sel);
+      else { await page.evaluate(() => window.scrollTo(0, 0)); await sleep(page, 500); } // (a phone's review pins the board at 60% while the panel is scrolled down: measure and scroll from the top, with the board at full size)
+      if (!bar) await page.evaluate(s => { const top = (document.querySelector('#view .topbar')?.offsetHeight || 0) + (document.querySelector('#view .boardwrap')?.offsetHeight || 0); window.scrollTo(0, document.querySelector(s).getBoundingClientRect().top + window.scrollY - top - 24); }, sel);
       await sleep(page, 600);
       const y0 = await page.evaluate(() => window.scrollY);
       for (let i = 0; i < 3; i++) { await page.tap(btn); await sleep(page, 800); }

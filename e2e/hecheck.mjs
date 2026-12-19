@@ -1,0 +1,49 @@
+// Shared by e2e/he.mjs and the Hebrew sweep of e2e/fixb.mjs: read a screen as text and keep what is wrong with it.
+import { BANNED, badPlural } from '../tests/he-glossary.mjs';
+const isName = s => /^[\p{L}.'’ -]+ vs [\p{L}.'’ -]+(, \d{4})?$/u.test(s) || /^vs [\p{L}0-9_.-]+( \(\d+\))?$/u.test(s);
+
+// what the screen shows right now: the lines of text (a line per text node), the English ones, the moves that are not isolated left-to-right
+// runs in the page: the visible lines, the English ones, the moves inside Hebrew that are not isolated left-to-right
+export const scanScreen = (cheap = false) => {
+    const SKIP = '.board, .moves, .linemoves, #seq, #pmoves, #lm, svg, textarea, input, script, style, [data-notr], #lines, .cm-chessboard';
+    const SAN = /(?<![\w-])(?:\d+\.{1,3}\s*|\.\.\.|…)?(?:O-O(?:-O)?[+#]?|[KQRBN][a-h]?[1-8]?x?[a-h][1-8](?:=[QRBN])?[+#]?|[a-h]x[a-h][1-8](?:=[QRBN])?[+#]?|[a-h][1-8](?:=[QRBN])?[+#]?)(?![\w])/g;
+    const isolated = el => { for (let e = el; e && e !== document.body; e = e.parentElement) { const cs = getComputedStyle(e); if (e.tagName === 'BDI' || /isolate|override|embed/.test(cs.unicodeBidi) && cs.direction === 'ltr' || e.getAttribute('dir') === 'ltr') return true; if (/^(P|DIV|LI|H\d|SMALL|BUTTON|A|SECTION)$/.test(e.tagName) && e.children.length === 0 && false) return false; } return false; };
+    const lines = [], english = [], bare = [];
+    const w = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+    while (w.nextNode()) {
+      const n = w.currentNode, el = n.parentElement; if (!el || el.closest(SKIP)) continue;
+      if (!cheap) { const r = el.getBoundingClientRect(); if (r.width === 0 && r.height === 0) continue; if (getComputedStyle(el).visibility === 'hidden') continue; }
+      const raw = n.nodeValue, s = raw.trim(); if (!s) continue;
+      lines.push(s);
+      const t = s.replace(/Chess\.com|Lichess/g, '').replace(SAN, '').replace(/\d+/g, '');
+      if (/[A-Za-z]{3}/.test(t) && !/[֐-׿]/.test(s)) english.push(s);
+      // a move inside Hebrew: the text node has Hebrew and the move is not between U+2066 and U+2069, or the node is a bare move whose container is not isolated
+      const heb = /[֐-׿]/.test(raw);
+      if (heb) { let m; SAN.lastIndex = 0; while ((m = SAN.exec(raw))) { const before = raw.slice(0, m.index), open = before.lastIndexOf('⁦'), close = before.lastIndexOf('⁩'); if (!(open > close)) bare.push(s.slice(0, 100) + '  <<' + m[0] + '>>'); } }
+      else if (SAN.test(s) && !/^[\s\d.+−:%,·()\-–→/]*$/.test(s)) { SAN.lastIndex = 0; const par = el.closest('p,li,div,button,a,small,span.item,h2,h3') || el; if (/[֐-׿]/.test(par.textContent) && !isolated(el) && !raw.includes('⁦')) bare.push(s.slice(0, 100) + '  <<bare node>>'); }
+    }
+    return { lines, english, bare };
+  };
+export async function readScreen(page, ign = []) {
+  return page.evaluate(scanScreen, false).then(r => ({ ...r, english: r.english.filter(s => !isName(s) && !ign.some(n => s.toLowerCase().includes(n))) }));
+}
+
+// Passive watch for every Hebrew session of every e2e file (helpers.mjs launch() installs it when lang is 'he'): the page scans itself every two seconds
+// and keeps the moves that are not isolated left-to-right, the banned words and the wrong plurals it has shown; close() collects them (see hePassive in run.mjs).
+export const watchScript = () => `(() => { const scan = ${scanScreen.toString()}; window.__hewatch = { bare: {}, lines: {} }; setInterval(() => { try { const r = scan(true); for (const s of r.bare) window.__hewatch.bare[s] = 1; for (const l of r.lines) if (/[\u0590-\u05ff]/.test(l)) window.__hewatch.lines[l] = 1; } catch (e) { /* page is going */ } }, 2000); })();`;
+export const checkWatched = w => { const out = []; for (const s of Object.keys(w.bare || {})) out.push('move not isolated: ' + s); for (const l of Object.keys(w.lines || {})) { const b = BANNED.find(([re]) => re.test(l)); if (b) out.push(`${b[1]}: ${l.slice(0, 100)}`); const p = badPlural(l); if (p) out.push(`plural ${p}: ${l.slice(0, 100)}`); } return out; };
+
+// A collector: see(page, where) reads the screen; its maps hold the English left, the moves not isolated, the banned words and wrong plurals, and the lines (by screen).
+export function collector(ign = []) {
+  const by = new Map(), eng = new Map(), bares = new Map(), bad = new Map();
+  const add = (m, k, w) => (m.get(k) || m.set(k, new Set()).get(k)).add(w);
+  const see = async (page, where) => {
+    const r = await readScreen(page, ign);
+    { const a = by.get(where) || by.set(where, []).get(where); for (const l of r.lines) if (/[֐-׿]/.test(l) && !a.includes(l)) a.push(l); }
+    for (const s of r.english) add(eng, s, where);
+    for (const s of r.bare) add(bares, s, where);
+    for (const l of r.lines) { const b = BANNED.find(([re]) => re.test(l)); if (b) add(bad, `${b[1]}: ${l.slice(0, 100)}`, where); const p = badPlural(l); if (p) add(bad, `plural ${p}: ${l.slice(0, 100)}`, where); }
+  };
+  const fmt = m => [...m.entries()].map(([s, w]) => `${s}   <=  ${[...w].slice(0, 2).join(', ')}`);
+  return { by, eng, bares, bad, see, fmt };
+}

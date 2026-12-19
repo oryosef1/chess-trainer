@@ -23,6 +23,6 @@ test('Hebrew keeps the placeholders of its English key, has Hebrew letters, and 
   }
 });
 test('the label names use the words the app already uses for blunder, mistake and inaccuracy', () => {
-  assert.equal(HE_REVIEW[LABEL_EN.blunder], 'טעות גסה'); assert.equal(HE_REVIEW[LABEL_EN.mistake], 'טעות'); assert.equal(HE_REVIEW[LABEL_EN.inaccuracy], 'לא מדויק');
+  assert.equal(HE_REVIEW[LABEL_EN.blunder], 'טעות גסה'); assert.equal(HE_REVIEW[LABEL_EN.mistake], 'טעות'); assert.equal(HE_REVIEW[LABEL_EN.inaccuracy], 'אי־דיוק');
   void T;
 });
