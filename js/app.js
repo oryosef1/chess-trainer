@@ -1390,7 +1390,7 @@ function vToday() {
   const egD = egDue(), egPick = egD[0] || egNext(), trdD = dueItems('trd').length;
   const queues = {
     // drill A comes first in the block every day (its due items, its lesson once, its 10 new items), then drill B, then the due calculation puzzles
-    calc: [{ id: 'bc', kind: 'bc', n: bcDueCount(), act: 'bc' }, { id: 'bclesson', kind: 'calc', n: bcLessonOpen() ? 1 : 0, href: '#lesson-bcheck' }, { id: 'bcnew', kind: 'bc', n: bcNewCount(), act: 'bcnew' }, { id: 'thrlesson', kind: 'calc', n: thrLessonOpen() ? 1 : 0, href: '#lesson-histhreats' }, { id: 'see', kind: 'see', n: BL.seeState(S.meta).plan && BL.seeState(S.meta).days.last !== localDate() ? 1 : 0, act: 'see' }, { id: 'thr', kind: 'thr', n: thrQ.due, act: 'thr' }, { id: 'thrnew', kind: 'thr', n: thrQ.new, act: 'thrnew' }, { id: 'bforce', kind: 'bforce', n: bforceLeft(), act: 'bforce' }, { id: 'calc', kind: 'calc', n: dueItems('calc').length, act: 'calc' }, { id: 'swaplesson', kind: 'calc', n: swapLessonOpen() ? 1 : 0, href: '#lesson-swap' }, { id: 'swap', kind: 'swap', n: swapDueCount(), act: 'swap' }, { id: 'swapnew', kind: 'swap', n: swapNewCount(), act: 'swapnew' }, { id: 'calcnew', kind: 'calc', open: true, act: 'calc' }],
+    calc: [{ id: 'bc', kind: 'bc', n: bcDueCount(), act: 'bc' }, { id: 'bclesson', kind: 'calc', n: bcLessonOpen() ? 1 : 0, href: '#lesson-bcheck' }, { id: 'bcnew', kind: 'bc', n: bcNewCount(), act: 'bcnew' }, { id: 'thrlesson', kind: 'calc', n: thrLessonOpen() ? 1 : 0, href: '#lesson-histhreats' }, ...(BL.seeState(S.meta).plan ? [{ id: 'see', kind: 'see', n: BL.seeState(S.meta).days.last !== localDate() ? 1 : 0, act: 'see' }] : []), { id: 'thr', kind: 'thr', n: thrQ.due, act: 'thr' }, { id: 'thrnew', kind: 'thr', n: thrQ.new, act: 'thrnew' }, { id: 'bforce', kind: 'bforce', n: bforceLeft(), act: 'bforce' }, { id: 'calc', kind: 'calc', n: dueItems('calc').length, act: 'calc' }, { id: 'swaplesson', kind: 'calc', n: swapLessonOpen() ? 1 : 0, href: '#lesson-swap' }, { id: 'swap', kind: 'swap', n: swapDueCount(), act: 'swap' }, { id: 'swapnew', kind: 'swap', n: swapNewCount(), act: 'swapnew' }, { id: 'calcnew', kind: 'calc', open: true, act: 'calc' }],
     tactics: [{ id: 'missed', kind: 'missed', n: pd, act: 'rev' }, { id: 'weak', kind: 'puzzle', n: v && !must.some(m => m.key === v.k) ? Math.max(0, 20 - pz) : 0, act: 'vil' }, { id: 'rating', kind: 'puzzle', open: true, act: 'puz' }],
     // the review of the last game opens the block, whatever its result (the next rated game waits for it)
     games: [{ id: 'last', kind: 'review', n: unrev ? 1 : 0, urgent: true, first: true, href: unrev ? `#game-${unrev.rid}` : '' }, { id: 'convlesson', kind: 'convlesson', n: convLessonOpen() ? 1 : 0, href: '#lesson-finish' }, { id: 'pun', kind: 'pun', n: punD, act: 'pun' }, { id: 'punnew', kind: 'pun', n: punN, act: 'punnew' }, { id: 'games', kind: 'review', n: unrevGames.length, href: unrevGames[0] ? `#game-${unrevGames[0].rid}` : '' },
@@ -3902,12 +3902,12 @@ function openingPanel(el, { moves, startFen, color, exclude = null, fen, leftCol
   const cur = moves.length, O = S.openings, trees = hasRep() ? activeTrees() : [];
   // a prep tree (of the side he looks from) is asked apart: where it answers a position his repertoire answers too, both are shown, the prep one labelled
   const preps = hasRep() ? prepTrees().filter(T => !color || T.side === color) : [];
-  const nm = nameOf(moves, O, startFen), rep = repAt(trees, moves, startFen, color), left = leftAt([...trees, ...preps], moves, leftColor, startFen);
+  const onm = nameOf(moves, O, startFen), rep = repAt(trees, moves, startFen, color), left = leftAt([...trees, ...preps], moves, leftColor, startFen);
   const prep0 = preps.length ? repAt(preps, moves, startFen, color) : null;
   const prepRep = prep0 && (!rep || rep.tree.side !== prep0.tree.side || (prep0.mine && prep0.ourMove !== rep.ourMove)) ? prep0 : null;
   const leftNow = left && cur - left.ply <= 2 ? left : null; // the move that leaves it, and the one after
-  const full = cur > 0 && (cur <= nm.bookPly + 2 || rep || prepRep || leftNow);
-  const name = nm.name ? `<p class="opnname"><b data-notr>${esc(nm.name)}</b>${nm.eco ? ` <small data-notr>${esc(nm.eco)}</small>` : ''}</p>` : '';
+  const full = cur > 0 && (cur <= onm.bookPly + 2 || rep || prepRep || leftNow);
+  const name = onm.name ? `<p class="opnname"><b data-notr>${esc(onm.name)}</b>${onm.eco ? ` <small data-notr>${esc(onm.eco)}</small>` : ''}</p>` : '';
   if (!full) { el.innerHTML = name ? `<div class="opn opn1" id="opening-panel">${name}</div>` : ''; return; }
   const sans = l => l.map(x => `<bdi data-notr>${esc(x)}</bdi>`).join(', ');
   let h = `<small class="opnk">Opening</small>${name}`;

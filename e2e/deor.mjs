@@ -141,7 +141,7 @@ export async function deor({ url, browser }) {
       check('G: account b, its saved data not loading, gets nothing of a\'s: no name, no trees, no seed, no legacy texts; a\'s copy is gone', !s.user && !s.cfg && s.trees === '' && s.seed === 0 && !seeds.length && s.welcome && !legacyB && !left.length, JSON.stringify({ ...s, seeds, legacyB, left }));
       await page.goto(`${url}/?dev&uid=acct-b#settings`); await booted(page); await page.waitForTimeout(1200);
       await page.evaluate(() => { localStorage.setItem('ctCfg:acct-b:', '{"ccUser":"x"}'); localStorage.setItem('ccUser:acct-b:', 'x'); window.addEventListener('beforeunload', () => sessionStorage.setItem('keysAtUnload', JSON.stringify(Object.keys(localStorage).filter(k => /^(ctCfg|ccUser):/.test(k))))); });
-      await page.click('#sout'); await page.waitForTimeout(3000);
+      await page.click('#sout'); await page.click('#sout'); await page.waitForTimeout(3000); // (Sign out asks for a second tap)
       const atUnload = await page.evaluate(() => sessionStorage.getItem('keysAtUnload'));
       check('G: signing out clears what this device kept of the account', atUnload === '[]', String(atUnload));
       check('G: no errors', errs.list.length === 0, errs.list.join(' | '));
