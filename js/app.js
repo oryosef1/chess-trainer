@@ -7240,6 +7240,8 @@ function anaBoard(root, { start, startLast = null, color = 'w', back = 'train', 
     </section>
     <div class="actions"><button type="button" class="alt" id="aprev" aria-label="Back">◀</button><button type="button" class="alt" id="anext" aria-label="Forward">▶</button><button type="button" class="alt" id="aflip">Flip</button><button type="button" class="alt" id="apos">Position</button></div>`;
   setBd(new Board($('#b'), { fen: start, orientation: orient, onMove: uci => moved(uci), noFlip: true }));
+  // on a computer the ◀ ▶ Flip Position row goes right under the eval bar, above the boxes that change height with each move, so it never moves while he steps (Or, 2026-12-19)
+  if (DESKQ.matches) { const act = root.querySelector(':scope > .actions'), ev = root.querySelector('.panel .evalrow'); if (act && ev) { act.classList.add('anatop'); ev.after(act); } }
   const evSide = () => { const e = $('.evalbar'); if (e) e.classList.toggle('bdown', orient === 'b'); }; evSide(); // White's part on White's side of the board
   bd.enable(null);
   // the badge layer of the game review, over the board

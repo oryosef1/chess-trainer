@@ -707,6 +707,7 @@ input[type=date].field{max-width:100%;min-width:0}
 .rvmore[hidden]{display:none}
 .demo.rvline button{display:none} /* a shown line in the review: the ◀ ▶ under the board step it (every size) */
 @media (min-width:1600px) and (min-height:760px){
+  .panel > .actions.anatop{position:static;margin:10px 0 4px;box-shadow:none;background:none;padding:0;border:0}
   /* board screens: the board on the left from top to bottom (--bw, less what sits under it: --bx); on the right one column (--tw, 72ch of
      its own text, so every look reads at the same measure): the top bar, the text, the action bar right under it (sticky to the bottom when
      the column is taller than the screen) */
