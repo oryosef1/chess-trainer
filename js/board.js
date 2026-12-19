@@ -5,7 +5,7 @@ import { Markers } from '../lib/cm-chessboard-src/extensions/markers/Markers.js'
 import { Arrows, ARROW_TYPE } from '../lib/cm-chessboard-src/extensions/arrows/Arrows.js';
 import { PromotionDialog } from '../lib/cm-chessboard-src/extensions/promotion-dialog/PromotionDialog.js';
 import { RightClickAnnotator } from '../lib/cm-chessboard-src/extensions/right-click-annotator/RightClickAnnotator.js';
-import { resolveSet, coordColours, darkSet } from './looks.js';
+import { resolveSet, coordColours, darkSet, pieceFile, SHAPES } from './looks.js';
 
 // the marks' sprites: round (lib/cm-assets/extensions/markers/marks.svg: dots, rings that take an outline, the check disc), pixel (square dots,
 // square rings, a stepped check and arrowheads) or brush (round marks, a rough hand-drawn arrowhead for Chalkboard and Ink Wash), by the set's --mk-shape
@@ -79,10 +79,15 @@ const LIVE = new Set(); // the boards on screen, restyled at once when the set o
 export const setsReady = fetch(new URL('../img/sets/sets.json', import.meta.url)).then(r => r.json()).then(list => { for (const s of list) SETS.set(s.id, s); restyleBoards(); return list; }).catch(() => []);
 export const setList = () => [...SETS.values()];
 // pref: 'look' | 'classic' | a set id -> what a board draws
-function artOf(pref) {
+function artOf(pref, shape = 'classic') {
   const id = resolveSet(pref, document.documentElement.dataset.look, SETS.size ? [...SETS.keys()] : null);
-  return { id, own: pref === 'look', file: `pieces/${id === 'classic' ? 'standard' : id}.svg`, s: SETS.get(id) || null };
+  return { id, own: pref === 'look', file: pieceFile(id, shape), s: SETS.get(id) || null };
 }
+// the sprite of a set in a shape, inlined (once), for the Settings chips: -> the id prefix ("ct-neon-classic-"); the page then has #ct-neon-classic-wk ...
+export const inlinePieces = (id, shape) => ensureSprite(pieceFile(id, shape));
+// -> a promise that is done when that sprite is in the page (the Settings chips draw a placeholder until then, never an empty box)
+export const piecesReady = (id, shape) => { ensureSprite(pieceFile(id, shape)); return INLINED.get(pieceFile(id, shape)) || Promise.resolve(); };
+export const piecesInlined = (id, shape) => { const w = document.getElementById(spritePrefix(pieceFile(id, shape)) + 'sprite'); return !!(w && w.querySelector('svg')); };
 // Flip (the top bar's, F): the app says whether its boards are turned from their screen's own orientation (a new board of the same
 // drill session comes turned too); a board made with noFlip (the analysis board, which turns itself) never is
 let flippedNow = () => false;
@@ -95,7 +100,7 @@ const restyleSoon = () => { if (restyleQueued) return; restyleQueued = true; req
 try { matchMedia('(prefers-color-scheme: dark)').addEventListener('change', restyleSoon); } catch (e) { /* old browser */ }
 try {
   new MutationObserver(restyleSoon).observe(document.documentElement, { attributes: true, attributeFilter: ['data-look', 'data-theme', 'data-skin'] });
-  const watchBody = () => new MutationObserver(restyleSoon).observe(document.body, { attributes: true, attributeFilter: ['data-set'] });
+  const watchBody = () => new MutationObserver(restyleSoon).observe(document.body, { attributes: true, attributeFilter: ['data-set', 'data-shape'] });
   if (document.body) watchBody(); else addEventListener('DOMContentLoaded', watchBody);
 } catch (e) { /* no DOM (node) */ }
 // The pieces' sprites, inlined into the page once per set, every id prefixed with the set ("ct-neon-wk"), so a piece is <use href="#ct-neon-wk">
@@ -118,12 +123,12 @@ function ensureSprite(file, prefix = spritePrefix(file)) {
 
 export class Board {
   // set: this board's own set (an id, 'classic' or 'look'); none = the app's set, followed when it changes
-  constructor(el, { fen, orientation = 'w', onMove = null, coords = true, set = null, noFlip = false } = {}) {
+  constructor(el, { fen, orientation = 'w', onMove = null, coords = true, set = null, shape = null, noFlip = false } = {}) {
     this.chess = new Chess(fen); window.__tb = this; // lets the automated tests read the position
     if (!noFlip && flippedNow()) orientation = orientation === 'w' ? 'b' : 'w';
     this.el = el; this.orient = orientation;
     this.onMove = onMove;
-    this.ownSet = set; this.art = artOf(this.setPref());
+    this.ownSet = set; this.ownShape = SHAPES.includes(shape) ? shape : null; this.art = artOf(this.setPref(), this.shapePref());
     el.dataset.marks = this.art.id; // the set's mark tokens reach the svg and the review's label layer before the first draw
     this.shape = shapeOf(el);
     // assetsCache off; the pieces, the marks and the arrowheads use inlined sprites (ensureSprite): no flicker, no fetch on moves and taps
@@ -146,6 +151,7 @@ export class Board {
   }
   fen() { return this.chess.fen(); }
   setPref() { return this.ownSet || document.body.dataset.set || 'look'; }
+  shapePref() { return this.ownShape || document.body.dataset.shape || 'classic'; }
   // the set's look on the board's svg: classes (set-img: a board image under transparent squares, set-flat: the set's square colours,
   // set-classic: the bt-* colours, set-px: pixelated, set-own: the look's own set, set-dark: both squares dark), the board image, the colours for squares and coordinates;
   // data-marks on the container: the set's board marks (colours, outline, glow, width, dashes, round or pixel shapes)
@@ -165,7 +171,7 @@ export class Board {
   }
   // the app's set or the look changed (or sets.json arrived): the same board, its pieces redrawn from the new sprite
   restyle() {
-    const was = this.art.file; this.art = artOf(this.setPref());
+    const was = this.art.file; this.art = artOf(this.setPref(), this.shapePref());
     this.cb.props.style.pieces.file = this.art.file; this.cb.props.style.pieces.inline = ensureSprite(this.art.file); this.paintSet();
     if (this.art.file !== was) this.cb.view.redrawPieces();
   }
@@ -258,6 +264,7 @@ export class Board {
     }
     if (ev.type === INPUT_EVENT_TYPE.moveInputCanceled) { this.clearSelection(); return true; }
     if (ev.type === INPUT_EVENT_TYPE.validateMoveInput) {
+      if (this.noDrop) { this.noDrop = false; this.clearSelection(); return false; } // a flick of a finger the screen read as a swipe: the piece is not dropped (the review)
       let moves = this.chess.moves({ square: ev.squareFrom, verbose: true }).filter(m => m.to === ev.squareTo);
       // king onto his own rook = castle that side (the way Chess.com allows it)
       const from = this.chess.get(ev.squareFrom), to = this.chess.get(ev.squareTo);

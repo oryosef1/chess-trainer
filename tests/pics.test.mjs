@@ -102,7 +102,7 @@ test('the service worker caches the pictures when first used (ART, kept), never 
   assert.ok(shell.includes("'./js/pics.js'") && shell.includes("'./css/pics.css'"), 'the code and the styles are in SHELL');
   const pick = sw.slice(sw.indexOf('const pick = '), sw.indexOf('\n', sw.indexOf('const pick = ')));
   assert.match(pick, /img\\\/\(\?:stickers\|crests\|mascot\)\\\/[^?]*\? cacheFirstArt\(req\)/, 'the three folders go to cacheFirstArt');
-  assert.equal((/const V = '([\w-]+)'/.exec(sw) || [])[1], VJS, 'sw.js V is js/version.js V'); assert.equal((/const ART = '([\w-]+)'/.exec(sw) || [])[1], 'art-ct-3');
+  assert.equal((/const V = '([\w-]+)'/.exec(sw) || [])[1], VJS, 'sw.js V is js/version.js V'); assert.equal((/const ART = '([\w-]+)'/.exec(sw) || [])[1], 'art-ct-4');
   const html = read('index.html');
   assert.ok(html.includes('<link rel="modulepreload" href="js/pics.js">') && html.includes('<link rel="stylesheet" href="css/pics.css">'));
 });

@@ -34,7 +34,7 @@ export const HE_FXHE = {
   'Best ⟦0⟧': 'שיא ⟦0⟧',
   '⟦0⟧ XP': '⟦0⟧ נק׳ ניסיון',
   'Block the square in front of the ⟦0⟧ with a ⟦1⟧, trade pieces (minor pieces first), then win the ⟦2⟧ in the endgame. The fewer pieces, the weaker the ⟦3⟧.':
-    'חסום את המשבצת שלפני ה⟦0⟧ עם ⟦1⟧, החלף כלים (קודם הכלים הקלים), ואז נצח את ה⟦2⟧ בסיום. ככל שיש פחות כלים, ה⟦3⟧ חלש יותר.',
+    'תחסום את המשבצת שלפני ה⟦0⟧ עם ⟦1⟧, תחליף כלים (קודם הכלים הקלים), ואז תנצח את ה⟦2⟧ בסיום. ככל שיש פחות כלים, ה⟦3⟧ חלש יותר.',
   // ---- Me and the weekly report ----
   '⟦0⟧ times in your last ⟦1⟧ games he had a tactic against you.': '⟦0⟧ פעמים ב־⟦1⟧ המשחקים האחרונים שלך הייתה לו טקטיקה נגדך.',
   '⟦0⟧ times in your last ⟦1⟧ games a winning position slipped away.': '⟦0⟧ פעמים ב־⟦1⟧ המשחקים האחרונים שלך עמדה מנצחת חמקה.',
@@ -44,8 +44,8 @@ export const HE_FXHE = {
   '⟦0⟧ of your mistakes in your last ⟦1⟧ games came in the endgame.': '⟦0⟧ מהטעויות שלך ב־⟦1⟧ המשחקים האחרונים הגיעו בסיום.',
   '⟦0⟧ of your ⟦1⟧ blunders came after less than ⟦2⟧ seconds of thought.': '⟦0⟧ מתוך ⟦1⟧ הטעויות הגסות שלך הגיעו אחרי פחות מ־⟦2⟧ שניות של מחשבה.',
   '⟦0⟧ of your ⟦1⟧ blunders came with under ⟦2⟧ minutes on your clock.': '⟦0⟧ מתוך ⟦1⟧ הטעויות הגסות שלך הגיעו עם פחות מ־⟦2⟧ דקות בשעון.',
-  'You scored ⟦0⟧ in your last ⟦1⟧ games after ⟦2⟧.': 'צברת ⟦0⟧ ב־⟦1⟧ המשחקים האחרונים שלך אחרי ⟦2⟧.',
-  "Keep the routine: Today's plan every day, and review every loss before the next game.": 'המשך בשגרה: התוכנית להיום בכל יום, וסקירה של כל הפסד לפני המשחק הבא.',
+  'You scored ⟦0⟧ in your last ⟦1⟧ games after ⟦2⟧.': 'השגת ⟦0⟧ ב־⟦1⟧ המשחקים האחרונים שלך אחרי ⟦2⟧.',
+  "Keep the routine: Today's plan every day, and review every loss before the next game.": 'תמשיך בשגרה: התוכנית להיום בכל יום, וסקירה של כל הפסד לפני המשחק הבא.',
   // ---- the intro ----
   'Your Chess.com rapid games, analyzed move by move': 'משחקי הראפיד שלך ב־Chess.com, מנותחים מסע אחרי מסע',
   '⟦0⟧ games in ⟦1⟧ days': '⟦0⟧ משחקים ב־⟦1⟧ ימים',
@@ -63,14 +63,14 @@ export const HE_FXHE = {
   'Try to fix it': 'נסה לתקן את זה',
   'Your first trophy': 'הגביע הראשון שלך',
   'Your best find so far:': 'המציאה הכי טובה שלך עד כה:',
-  'From now on: play up to ⟦0⟧ rapid games a day, import them here, and review each loss before your next game.': 'מעכשיו: שחק עד ⟦0⟧ משחקי ראפיד ביום, ייבא אותם לכאן, וסקור כל הפסד לפני המשחק הבא.',
+  'From now on: play up to ⟦0⟧ rapid games a day, import them here, and review each loss before your next game.': 'מעכשיו: תשחק עד ⟦0⟧ משחקי ראפיד ביום, תייבא אותם לכאן, ותסקור כל הפסד לפני המשחק הבא.',
   'Start training': 'התחל להתאמן',
   // ---- opponents and dates in the top bars and lists ----
   'vs ⟦0⟧': 'נגד ⟦0⟧', 'vs ⟦0⟧ (⟦1⟧)': 'נגד ⟦0⟧ (⟦1⟧)', 'vs ⟦0⟧, ⟦1⟧': 'נגד ⟦0⟧, ⟦1⟧',
   'Against ⟦0⟧': 'נגד ⟦0⟧', 'Against ⟦0⟧, ⟦1⟧': 'נגד ⟦0⟧, ⟦1⟧',
   'From your game against ⟦0⟧': 'מהמשחק שלך נגד ⟦0⟧',
   'Your game against ⟦0⟧, ⟦1⟧': 'המשחק שלך נגד ⟦0⟧, ⟦1⟧',
-  'Your game against ⟦0⟧, move ⟦1⟧. Find the best move.': 'המשחק שלך נגד ⟦0⟧, מסע ⟦1⟧. מצא את המסע הכי טוב.',
+  'Your game against ⟦0⟧, move ⟦1⟧. Find the best move.': 'המשחק שלך נגד ⟦0⟧, מסע ⟦1⟧. תמצא את המסע הכי טוב.',
   'Your game against ⟦0⟧, move ⟦1⟧': 'המשחק שלך נגד ⟦0⟧, מסע ⟦1⟧',
   'Last game in the app: ⟦0⟧, ⟦1⟧. Games you already have are skipped.': 'המשחק האחרון באפליקציה: ⟦0⟧, ⟦1⟧. משחקים שכבר יש לך לא ייובאו שוב.',
   'Games you already have are skipped.': 'משחקים שכבר יש לך לא ייובאו שוב.',
@@ -86,13 +86,13 @@ export const HE_FXHE = {
   'Your move. The engine plays at about ⟦0⟧.': 'המסע שלך. המנוע משחק ברמה של כ־⟦0⟧.',
   'Resign…': 'כניעה…',
   'Keep my move': 'השאר את המסע שלי',
-  'Play the book move': 'שחק את מסע הספר',
+  'Play the book move': 'שחק את המסע התיאורטי',
   'Why ⟦0⟧': 'למה ⟦0⟧',
   "Why ⟦0⟧ doesn't work": 'למה ⟦0⟧ לא עובד',
   'Try another move': 'נסה מסע אחר',
   'Back to the position': 'חזרה לעמדה',
   'Blunder check: ⟦0⟧': 'בדיקת טעויות: ⟦0⟧',
-  'After your move, can he win something? Tap the piece of yours he can take or win, or tap Safe.': 'אחרי המסע שלך, האם הוא יכול להרוויח משהו? לחץ על הכלי שלך שהוא יכול לקחת או להרוויח, או לחץ על "בטוח".',
+  'After your move, can he win something? Tap the piece of yours he can take or win, or tap Safe.': 'אחרי המסע שלך, האם הוא יכול להרוויח משהו? תלחץ על הכלי שלך שהוא יכול לקחת או להרוויח, או תלחץ על "בטוח".',
   'Blunder: one retry': 'טעות גסה: ניסיון אחד נוסף',
   'Mistake: one retry': 'טעות: ניסיון אחד נוסף',
   'Your game, played on from here': 'המשחק שלך, ממשיך מכאן',
@@ -103,7 +103,7 @@ export const HE_FXHE = {
   'From "': 'מתוך "',
   'It is the move of your repertoire line.': 'זה המסע של הווריאנט ברפרטואר שלך.',
   // ---- learning a line ----
-  'Step ⟦0⟧ of ⟦1⟧: play it from memory.': 'שלב ⟦0⟧ מתוך ⟦1⟧: שחק אותו מהזיכרון.',
+  'Step ⟦0⟧ of ⟦1⟧: play it from memory.': 'שלב ⟦0⟧ מתוך ⟦1⟧: תשחק אותו מהזיכרון.',
   'Step ⟦0⟧ of ⟦1⟧: the plan.': 'שלב ⟦0⟧ מתוך ⟦1⟧: התוכנית.',
   'Now play it again, from memory.': 'עכשיו שחק אותו שוב, מהזיכרון.',
   'From memory: ⟦0⟧ of ⟦1⟧ clean in a row.': 'מהזיכרון: ⟦0⟧ מתוך ⟦1⟧ נקיים ברצף.',
@@ -112,14 +112,14 @@ export const HE_FXHE = {
   'Clean! ⟦0⟧ of ⟦1⟧ in a row.': 'נקי! ⟦0⟧ מתוך ⟦1⟧ ברצף.',
   'Clean from memory!': 'נקי מהזיכרון!',
   'Check the plan': 'בדוק את התוכנית',
-  'Try another answer.': 'נסה תשובה אחרת.',
+  'Try another answer.': 'תנסה תשובה אחרת.',
   'Not this one. The move is ⟦0⟧.': 'לא זה. המסע הוא ⟦0⟧.',
   'The right move is ⟦0⟧.': 'המסע הנכון הוא ⟦0⟧.',
   // ---- Board vision, Rush, Spar, Master games ----
-  'Tap ⟦0⟧ (you are White)': 'לחץ על ⟦0⟧ (אתה הלבן)', 'Tap ⟦0⟧ (you are Black)': 'לחץ על ⟦0⟧ (אתה השחור)',
+  'Tap ⟦0⟧ (you are White)': 'תלחץ על ⟦0⟧ (אתה הלבן)', 'Tap ⟦0⟧ (you are Black)': 'תלחץ על ⟦0⟧ (אתה השחור)',
   'Score ⟦0⟧': 'ניקוד ⟦0⟧', 'White to move': 'הלבן לשחק', 'Black to move': 'השחור לשחק', '⟦0⟧ solved': '⟦0⟧ נפתרו',
   '✓ Another winning move': '✓ עוד מסע מנצח',
-  'You are White. Play your line.': 'אתה הלבן. שחק את הווריאנט שלך.', 'You are Black. Play your line.': 'אתה השחור. שחק את הווריאנט שלך.',
+  'You are White. Play your line.': 'אתה הלבן. תשחק את הווריאנט שלך.', 'You are Black. Play your line.': 'אתה השחור. תשחק את הווריאנט שלך.',
   'Not ⟦0⟧. Your line: ⟦1⟧.': 'לא ⟦0⟧. הווריאנט שלך: ⟦1⟧.',
   'Play it and go on': 'שחק אותו והמשך',
   '⟦0⟧ key moments left. Step through, or jump to the next question.': '⟦0⟧ רגעים חשובים נשארו. עבור עליהם, או דלג לשאלה הבאה.',
@@ -131,7 +131,7 @@ export const HE_FXHE = {
   '✕ That was ⟦0⟧': '✕ זו הייתה ⟦0⟧',
   'Knight from ⟦0⟧ to ⟦1⟧: how many moves?': 'פרש מ־⟦0⟧ אל ⟦1⟧: כמה מסעים?',
   '✕ It takes ⟦0⟧': '✕ זה לוקח ⟦0⟧',
-  'Tap every ⟦0⟧, ⟦1⟧, ⟦2⟧ or ⟦3⟧ (both colours) that nothing defends. Then Check.': 'לחץ על כל ⟦0⟧, ⟦1⟧, ⟦2⟧ או ⟦3⟧ (משני הצבעים) שאף כלי לא מגן עליהם. אחר כך לחץ על בדוק.',
+  'Tap every ⟦0⟧, ⟦1⟧, ⟦2⟧ or ⟦3⟧ (both colours) that nothing defends. Then Check.': 'תלחץ על כל ⟦0⟧, ⟦1⟧, ⟦2⟧ או ⟦3⟧ (משני הצבעים) שאף כלי לא מגן עליהם. אחר כך תלחץ על בדוק.',
   '⟦0⟧ right': '⟦0⟧ נכונות',
   '⟦0⟧ right, ⟦1⟧ wrong': '⟦0⟧ נכונות, ⟦1⟧ שגויות',
   'New best!': 'שיא חדש!',
@@ -139,7 +139,7 @@ export const HE_FXHE = {
   'You ended the run. Your best: ⟦0⟧.': 'סיימת את הריצה. השיא שלך: ⟦0⟧.',
   "These puzzles come from other players' games. Positions from your own games are in Missed positions.": 'החידות האלה מגיעות ממשחקים של שחקנים אחרים. עמדות מהמשחקים שלך נמצאות ב"עמדות שפספסת".',
   // ---- master games ----
-  'Find the move. Think about the plan of this structure.': 'מצא את המסע. חשוב על התוכנית של המבנה הזה.',
+  'Find the move. Think about the plan of this structure.': 'תמצא את המסע. תחשוב על התוכנית של המבנה הזה.',
   // ---- the coach game ----
   'You resigned.': 'נכנעת.',
   'Checkmate! You won.': 'מט! ניצחת.',
@@ -154,8 +154,8 @@ export const HE_FXHE = {
   "Guess the master's move": 'נחש את המסע של האמן',
   // ---- Your endgames, the rush miss line ----
   '✕ The move was ⟦0⟧': '✕ המסע היה ⟦0⟧',
-  'Move ⟦0⟧: about equal here. Hold at least the draw for ⟦1⟧ moves.': 'מסע ⟦0⟧: העמדה שקולה בערך. החזק לפחות תיקו במשך ⟦1⟧ מסעים.',
-  'Move ⟦0⟧: you had ⟦1⟧ here. Win it: reach +⟦2⟧ or mate.': 'מסע ⟦0⟧: היה לך ⟦1⟧ כאן. נצח את זה: הגע ל־+⟦2⟧ או למט.',
+  'Move ⟦0⟧: about equal here. Hold at least the draw for ⟦1⟧ moves.': 'מסע ⟦0⟧: העמדה שקולה בערך. תחזיק לפחות תיקו במשך ⟦1⟧ מסעים.',
+  'Move ⟦0⟧: you had ⟦1⟧ here. Win it: reach +⟦2⟧ or mate.': 'מסע ⟦0⟧: היה לך ⟦1⟧ כאן. תנצח את זה: תגיע ל־+⟦2⟧ או למט.',
   'In the game you played ⟦0⟧ here (⟦1⟧ → ⟦2⟧).': 'במשחק שיחקת ⟦0⟧ כאן (\u2066⟦1⟧ → ⟦2⟧\u2069).',
   'Checking your move…': 'בודק את המסע שלך…',
   // ---- Bini's opening names ----
@@ -169,13 +169,13 @@ export const HE_FXHE = {
 // "Focus next week" and the villain lines, for every villain
 for (const [en, he] of Object.entries(YOU)) {
   HE_FXHE[`${en}. ⟦0⟧ in the last ⟦1⟧ days: ⟦2⟧ a game, ⟦3⟧ before that.`] = `${he}. ⟦0⟧ ב־⟦1⟧ הימים האחרונים: ⟦2⟧ למשחק, ⟦3⟧ לפני כן.`;
-  HE_FXHE[`${en}. Do its villain drill every day, and the "Find his reply" drill.`] = `${he}. עשה את תרגיל הנבל שלו כל יום, ואת התרגיל "מצא את התשובה שלו".`;
+  HE_FXHE[`${en}. Do its villain drill every day, and the "Find his reply" drill.`] = `${he}. תעשה את תרגיל הנבל שלו כל יום, ואת התרגיל "מצא את התשובה שלו".`;
 }
 for (const [en, he] of Object.entries(WHAT)) HE_FXHE[en] = he;
 for (const [en, he] of Object.entries(MOTIFS)) HE_FXHE[`⟦0⟧ times in your last ⟦1⟧ games he had a tactic against you, ⟦2⟧ of them ${en}.`] = `⟦0⟧ פעמים ב־⟦1⟧ המשחקים האחרונים שלך הייתה לו טקטיקה נגדך, ⟦2⟧ מהן ${he}.`;
 // the learn flow names his colour: "White played 1.e4. Play c5 (green arrow)."
 for (const [c, hc] of [['White', 'הלבן'], ['Black', 'השחור']]) {
-  HE_FXHE[`${c} played ⟦0⟧. Play ⟦1⟧ (green arrow).`] = `${hc} שיחק ⟦0⟧. שחק ⟦1⟧ (החץ הירוק).`;
+  HE_FXHE[`${c} played ⟦0⟧. Play ⟦1⟧ (green arrow).`] = `${hc} שיחק ⟦0⟧. תשחק ⟦1⟧ (החץ הירוק).`;
   HE_FXHE[`${c} played ⟦0⟧. Your move.`] = `${hc} שיחק ⟦0⟧. המסע שלך.`;
   HE_FXHE[`${c} played ⟦0⟧. Your move: you know this part already.`] = `${hc} שיחק ⟦0⟧. המסע שלך: אתה כבר מכיר את החלק הזה.`;
 }

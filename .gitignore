@@ -17,3 +17,7 @@ tools/.ends-cache/
 tools/.perf-cache/
 tools/.perf-out/
 tools/.seed-new/
+tools/.human-cache/
+firestore-debug.log
+firebase-debug.log
+.firebase/
