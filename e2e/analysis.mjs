@@ -61,7 +61,7 @@ export async function analysis({ url, browser }) {
         await go(page, 'game-' + rid, 2500); await page.click('#rv-start'); await sleep(page, 900); await tapMore(page, '#analyze'); await sleep(page, 1500);
         await page.waitForSelector('#lines [data-l="0"]', { timeout: 90000 }); await page.click('#lines [data-l="0"]');
         const l4 = await badge(page); st = await state(page);
-        check(dev, 'a move played from "Analyze here" is labelled (the whole game is in the list)', !!l4 && st.moves > 20 && st.icons === 1, JSON.stringify(st).slice(0, 160));
+        check(dev, 'a move played from "Analyze here" is labelled (the whole game is in the list; only the moves up to it have a label, the rest of the game none)', !!l4 && st.moves > 20 && st.icons >= 1 && st.icons <= +st.cur, JSON.stringify(st).slice(0, 160));
       }
       check(dev, 'no console errors', errs.list.length === 0, errs.list.slice(0, 2).join(' | '));
     } catch (e) { check(dev, 'the run finished', false, String(e).slice(0, 200)); }

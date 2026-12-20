@@ -608,7 +608,7 @@ body.roasting main{padding:0}
 /* ---- looks: the number, move and chip hooks every look styles ---- */
 .num,.stat b,.rvacc b,.rstat b,.rnum,.big,.ring b{font-family:var(--f-num);font-variant-numeric:tabular-nums}
 .moves button,.linemoves,.ck,.clocks,.stepinfo,.rvtab .cnt{font-family:var(--f-move)}
-.chips button,.musttag,.lvchip,.gear,#qopts.chips button,.rvmore .chip,.xptoast{border-radius:var(--r-chip)}
+.chips button,.musttag,.lvchip,.gear,.modebtn,#qopts.chips button,.rvmore .chip,.xptoast{border-radius:var(--r-chip)}
 /* ---- our own sets (docs/specs/2026-12-17-looks.md, "Our own art"; js/board.js paints the board's svg) ----
    set-img: the set's board image (img/boards) under transparent squares (still hit by taps and clicks; every marker, arrow and dialog draws above);
    set-flat: a set without a board image fills the squares with its colours; coordinates in colours that read on them (--co-l on light squares) */
@@ -839,6 +839,10 @@ input[type=date].field{max-width:100%;min-width:0}
   .leavebar{left:50%;right:auto;bottom:24px;width:min(calc(100vw - 32px),calc(560px * var(--desk-scale,1)));transform:translateX(-50%)}
 }
 
+/* the light/dark button on Me, beside Settings (js/app.js modeBtn) */
+.modebtn{display:flex;align-items:center;justify-content:center;gap:6px;min-height:44px;padding:0 14px;border-radius:99px;background:var(--surface);color:var(--ink);font-weight:600;font-size:calc(14px*var(--desk-scale,1));box-shadow:inset 0 0 0 1px var(--line-2)}
+.modebtn .ico{width:18px;height:18px}
+.modebtn:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
 /* the coach's voice (docs/specs/2026-12-19-coach-voices.md): the Settings card and the tone lines in the coach boxes, the summary and the roast */
 .voiceopts{display:grid;gap:8px}
 .voiceopt{align-items:stretch;text-align:start;gap:6px;min-height:0;padding:10px 14px}

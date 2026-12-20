@@ -40,6 +40,7 @@ export const HE_REVIEW = {
   'Yes, that works.': 'כן, זה עובד.', 'Not this one.': 'לא זה.',
   'Your answer to ⟦0⟧:': 'התשובה שלך ל־⟦0⟧:',
   'Best was ⟦0⟧.': 'הטוב ביותר היה ⟦0⟧.',
+  '⟦0⟧ was just as good.': '⟦0⟧ היה טוב באותה מידה.', 'The engine slightly preferred ⟦0⟧.': 'המנוע העדיף מעט את ⟦0⟧.',
   'Your best answer was ⟦0⟧.': 'התשובה הטובה ביותר שלך הייתה ⟦0⟧.',
   'In the game you played ⟦0⟧ instead.': 'במשחק שיחקת במקום זה ⟦0⟧.',
   'His chances fell from ⟦0⟧ to ⟦1⟧.': 'הסיכויים שלו ירדו מ־⟦0⟧ ל־⟦1⟧.',

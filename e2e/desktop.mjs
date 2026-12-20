@@ -73,8 +73,8 @@ const look = page => page.evaluate(async () => {
   const xb = bar && (bar.querySelector('.home') || bar.querySelector('.x')), tt /* (the control next to the title: Home sits between the arrow and the title) */ = bar && bar.querySelector('.tt');
   const ttGap = B && xb && tt ? Math.round(Math.min(Math.abs(box(tt).x - box(xb).r), Math.abs(box(xb).x - box(tt).r))) : null;
   // how much of the text is smaller than 17 px (counted in characters; the boards, svg, hidden things and the move-quality badges, which are symbols, are not text to read)
-  const tw = document.createTreeWalker(root, NodeFilter.SHOW_TEXT); let chars = 0, small = 0;
-  for (let n; (n = tw.nextNode());) { const t = n.textContent.trim(), pe = n.parentElement; if (!t || !pe || pe.closest('.board,svg,[hidden],script,style,.cm-chessboard,.lb') || !vis(pe)) continue; chars += t.length; if (parseFloat(getComputedStyle(pe).fontSize) < 17) small += t.length; }
+  const tw = document.createTreeWalker(root, NodeFilter.SHOW_TEXT); let chars = 0, small = 0; const smallBy = {};
+  for (let n; (n = tw.nextNode());) { const t = n.textContent.trim(), pe = n.parentElement; if (!t || !pe || pe.closest('.board,svg,[hidden],script,style,.cm-chessboard,.lb') || !vis(pe)) continue; chars += t.length; const fs = parseFloat(getComputedStyle(pe).fontSize); if (fs < 17) { small += t.length; const k = name(pe) + ' ' + fs.toFixed(1) + 'px'; smallBy[k] = (smallBy[k] || 0) + t.length; } }
   // the stat cards (a number over its label): the cells fill the card, the number on the same side as its label
   const rtl = document.documentElement.classList.contains('rtl'), statBad = [];
   for (const st of root.querySelectorAll('.stat')) {
@@ -93,7 +93,7 @@ const look = page => page.evaluate(async () => {
   const ids = [...root.querySelectorAll('[id]')].map(e => e.id), dup = ids.filter((x, i) => ids.indexOf(x) !== i);
   return { kind, board: B && { w: Math.round(B.w), h: Math.round(B.h), x: Math.round(B.x) }, wrapBottom: W && Math.round(W.b), vh: innerHeight, vw: innerWidth,
     panelX: panel.length ? Math.round(Math.min(...panel.map(p => p.x))) : null, chs: column && ch ? +(column / ch).toFixed(1) : null, overlaps: [...new Set(overlaps)].slice(0, 3), out: out.slice(0, 2),
-    dup: [...new Set(dup)].slice(0, 3), hdr, gap, graphs, panelW, void: void_, ttGap, bodyPx: parseFloat(getComputedStyle(document.body).fontSize), smallText: chars ? +(small / chars).toFixed(3) : 0, statBad: statBad.slice(0, 2), used, roastBoard, dir: getComputedStyle(root.querySelector(':scope > :not(.boardwrap):not(.dsk-list):not(.topbar)') || root).direction };
+    dup: [...new Set(dup)].slice(0, 3), hdr, gap, graphs, panelW, void: void_, ttGap, bodyPx: parseFloat(getComputedStyle(document.body).fontSize), smallText: chars ? +(small / chars).toFixed(3) : 0, smallBy: Object.entries(smallBy).sort((a, b) => b[1] - a[1]).slice(0, 6).map(([k, v]) => `${k} x${v}`), statBad: statBad.slice(0, 2), used, roastBoard, dir: getComputedStyle(root.querySelector(':scope > :not(.boardwrap):not(.dsk-list):not(.topbar)') || root).direction };
 });
 
 export async function desktop({ url, browser }) {
@@ -126,7 +126,7 @@ export async function desktop({ url, browser }) {
     if (L.kind === 'board' && L.ttGap != null && L.ttGap > 40) bad.push(`the title sits ${L.ttGap}px from the back arrow`);
     if (L.vw >= 3000) {
       if (L.bodyPx < 17) bad.push(`body text ${L.bodyPx}px < 17`);
-      if (L.smallText > 0.1) bad.push(`${Math.round(L.smallText * 100)}% of the text is under 17px`);
+      if (L.smallText > 0.1) bad.push(`${Math.round(L.smallText * 100)}% of the text is under 17px (${L.smallBy.join('; ')})`);
     }
     if (L.roastBoard && (L.roastBoard.w < 0.5 * L.vh || L.roastBoard.scroll)) bad.push(`the roast's board is ${L.roastBoard.w}px (at least ${Math.round(0.5 * L.vh)})${L.roastBoard.scroll ? ' and the card scrolls' : ''}`);
     if (L.statBad.length) bad.push('stat card: ' + L.statBad.join(', '));

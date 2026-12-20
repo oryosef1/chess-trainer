@@ -5,7 +5,7 @@ import { Markers } from '../lib/cm-chessboard-src/extensions/markers/Markers.js'
 import { Arrows, ARROW_TYPE } from '../lib/cm-chessboard-src/extensions/arrows/Arrows.js';
 import { PromotionDialog } from '../lib/cm-chessboard-src/extensions/promotion-dialog/PromotionDialog.js';
 import { RightClickAnnotator } from '../lib/cm-chessboard-src/extensions/right-click-annotator/RightClickAnnotator.js';
-import { resolveSet, coordColours, darkSet, pieceFile, SHAPES } from './looks.js';
+import { resolveSet, coordColours, darkSet, paleSet, pieceFile, SHAPES } from './looks.js';
 
 // the marks' sprites: round (lib/cm-assets/extensions/markers/marks.svg: dots, rings that take an outline, the check disc), pixel (square dots,
 // square rings, a stepped check and arrowheads) or brush (round marks, a rough hand-drawn arrowhead for Chalkboard and Ink Wash), by the set's --mk-shape
@@ -163,7 +163,7 @@ export class Board {
     if (shape !== this.shape) { this.shape = shape; const [mkP, arP] = markProps(shape); if (mk) Object.assign(mk.props, mkP); if (ar) Object.assign(ar.props, arP); }
     if (mk) mk.onRedrawBoard(); if (ar) ar.onRedrawBoard();
     cl.toggle('set-classic', id === 'classic'); cl.toggle('set-img', !!(s && s.board)); cl.toggle('set-flat', !!(s && !s.board));
-    cl.toggle('set-px', !!(s && s.pixel)); cl.toggle('set-own', own); cl.toggle('set-dark', !!(s && darkSet(s.light)));
+    cl.toggle('set-px', !!(s && s.pixel)); cl.toggle('set-own', own); cl.toggle('set-dark', !!(s && darkSet(s.light))); cl.toggle('set-pale', !!(s && paleSet(s.light)));
     svg.dataset.set = id;
     svg.style.backgroundImage = s && s.board ? `url("img/boards/${id}.webp")` : '';
     if (s) { const c = coordColours(s.light, s.dark); svg.style.setProperty('--set-l', s.light); svg.style.setProperty('--set-d', s.dark); svg.style.setProperty('--co-l', c.onLight); svg.style.setProperty('--co-d', c.onDark); }

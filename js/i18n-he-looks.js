@@ -20,7 +20,9 @@ export const HE_LOOKS = {
   "The set's own drawn pieces": "הכלים המצוירים של הערכה עצמה",
   "Match the app to the set": "להתאים את האפליקציה לערכה",
   "The whole app in the set's colours and heading font": "כל האפליקציה בצבעים ובגופן הכותרות של הערכה",
-  "Set by": "נקבע לפי",
+  "Switch to light mode": "מעבר למצב בהיר",
+  "Switch to dark mode": "מעבר למצב כהה",
+  "Light, dark, or the phone's own setting. It applies to every look and every set.": "בהיר, כהה, או לפי הגדרת הטלפון. חל על כל מראה וכל ערכה.",
   "Show the coach": "להציג את המאמן",
   "The knight beside the coach's words and on end screens": "הפרש לצד דברי המאמן ובמסכי הסיום",
   // the same as the screen looks it up: mask() (js/i18n.js) makes "knight" a placeholder, so the key above alone never matched (e2e/layout English left)

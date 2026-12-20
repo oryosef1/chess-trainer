@@ -53,7 +53,7 @@ import * as DK from './desk.js';
 window.__appStarted = true;
 // step-by-step lessons go right after the Fundamentals, so they come up early
 { const at = LESSONS.findIndex(L => L.track !== 'Fundamentals'); LESSONS.splice(at < 0 ? LESSONS.length : at, 0, ...COURSES.map(c => ({ ...c, kind: 'course', idea: [c.intro] })), { id: 'bcheck', track: T.lessonTrack, name: T.lesson, kind: 'course', idea: [T.lessonIdea], steps: [], practice: 'bcdrill', build: true }, { id: 'histhreats', track: TT.lessonTrack, name: TT.lesson, kind: 'course', idea: [TT.lessonIdea], steps: [], practice: 'thrdrill', build: true, calc: true }, { id: 'swap', track: ST.lessonTrack, name: ST.lesson, kind: 'course', idea: [ST.idea1a], steps: [], practice: 'swapdrill', build: true, calc: true }, { id: 'finish', track: CT.lessonTrack, name: CT.lesson, kind: 'course', idea: [CT.idea1a], steps: [], practice: 'pundrill', build: true, calc: true, concept: 'simplify' }); }
-import { migratePrefs, needsPicker, LOOKS, LOOK_IDS, fontHref, bootBg, logLook, resolveSet, classicBoard, LOOK_SET, SKINS, skinOf, skinFontHref } from './looks.js';
+import { migratePrefs, needsPicker, LOOKS, LOOK_IDS, fontHref, bootBg, logLook, resolveSet, classicBoard, LOOK_SET, skinOf, skinFontHref, skinBg } from './looks.js';
 import { initI18n, setLang, getLang, setNames, trNow, heHours, setName } from './i18n.js';
 import * as motion from './motion.js';
 import * as PICS from './pics.js';
@@ -206,11 +206,11 @@ const S = { games: [], queue: [], byId: {}, byRid: {}, cls: {}, clsStale: new Se
 const PREF = (() => {
   let raw = {}; try { raw = JSON.parse(localStorage.getItem('prefs1') || '{}') || {}; } catch (e) { raw = {}; }
   const p = migratePrefs(raw);
-  if (!('look' in raw) || !('set' in raw) || 'pieces' in raw) try { localStorage.setItem('prefs1', JSON.stringify(p)); } catch (e) { /* no storage */ } // the migrations run once
+  if (!('look' in raw) || !('set' in raw) || 'pieces' in raw || !raw.modeMig) try { localStorage.setItem('prefs1', JSON.stringify(p)); } catch (e) { /* no storage */ } // the migrations run once
   return p;
 })();
-// the mode on screen: the set's own while its skin is on (one of the 20 extra sets with "Match the app to the set"), else Settings -> Colours
-const modeNow = () => { const sk = skinOf(PREF); return sk ? SKINS[sk].mode : PREF.mode; };
+// the mode on screen: Settings -> Colours, for every look and every set skin (a skin has both variants; its own mode is only the one it was drawn in)
+const modeNow = () => PREF.mode;
 const darkNow = () => modeNow() === 'dark' || (modeNow() === 'auto' && !!window.matchMedia && matchMedia('(prefers-color-scheme: dark)').matches);
 // the look's font link (one per look, only the current look's fonts load); `previews` adds the others' for the look previews
 function lookFont(id, extra = false) {
@@ -230,12 +230,13 @@ function applyPrefs() {
   for (const c of [...b.classList]) if (/^(bt|tx)-/.test(c)) b.classList.remove(c);
   b.classList.add('bt-' + classicBoard(PREF.board), 'tx-' + PREF.text); // bt-*: the Classic set's board colours
   b.dataset.set = PREF.set; b.dataset.shape = PREF.shape || 'classic'; b.dataset.coords = PREF.coords ? 'on' : 'off'; b.dataset.coach = PREF.coach === false ? 'off' : 'on'; // Settings -> Show the coach (css/pics.css)
-  const sk = skinOf(PREF), mode = modeNow(); // a set skin colours the whole app over the look and decides the mode
+  const sk = skinOf(PREF), mode = modeNow(); // a set skin colours the whole app over the look; the mode (data-theme, or the system's while auto) picks its light or dark variant
   h.dataset.look = PREF.look; if (sk) h.dataset.skin = sk; else delete h.dataset.skin;
   if (mode === 'auto') delete h.dataset.theme; else h.dataset.theme = mode;
   restyleBoards(); // the boards on screen show the new set (or the new look's own) at once
   h.style.removeProperty('background'); // the head script's boot colour gives way to the look's --band
-  const m = document.querySelector('meta[name=theme-color]'); if (m) m.content = sk ? SKINS[sk].bg : bootBg(PREF.look, darkNow() ? 'dark' : 'light');
+  const m = document.querySelector('meta[name=theme-color]'); if (m) m.content = sk ? skinBg(sk, darkNow() ? 'dark' : 'light') : bootBg(PREF.look, darkNow() ? 'dark' : 'light');
+  syncModeBtn();
   lookFont(PREF.look); skinFont(sk);
 }
 function setPref(k, v) { PREF[k] = v; try { localStorage.setItem('prefs1', JSON.stringify(PREF)); } catch (e) { /* no storage */ } applyPrefs(); }
@@ -2000,7 +2001,7 @@ function vGame(rid, plyArg, { preview = false } = {}) {
     else if (label === 'great') d.lines = [RT.greatLine];
     else if (label === 'book') { d.lines = [RT.bookLine]; }
     else if (label === 'forced') d.lines = [RT.forcedLine];
-    else if (['best', 'excellent', 'good'].includes(label)) { if (differs && bestSan) d.lines = [RT.bestWas(bestSan)]; }
+    else if (['best', 'excellent', 'good'].includes(label)) { if (differs && bestSan) d.lines = [RT.altLine(label, bestSan)]; }
     else if (mine) { // his own move below Good: the drills' explanation of this moment
       d.warn = label !== 'inaccuracy';
       let e = c.events.find(x => x.ply === p), x = null, g2 = g;
@@ -7973,7 +7974,7 @@ function anaBoard(root, { start, startLast = null, color = 'w', back = 'train', 
     else if (label === 'great') lines = [RT.greatLine];
     else if (label === 'book') lines = [RT.bookLine];
     else if (label === 'forced') lines = [RT.forcedLine];
-    else if (['best', 'excellent', 'good'].includes(label)) { if (differs) lines = [RT.bestWas(bestSan)]; }
+    else if (['best', 'excellent', 'good'].includes(label)) { if (differs) lines = [RT.altLine(label, bestSan)]; }
     else { // inaccuracy, mistake, miss, blunder
       warn = label !== 'inaccuracy'; btn = differs; if (differs) lines = [RT.bestWas(bestSan)];
       if (after && L.loss >= 8 && !(L.wb > 97 && L.wa > 90)) {
@@ -9183,7 +9184,7 @@ async function vRoast(arg) {
 function vProgress(sub) {
   if (sub) return meSub(sub);
   const sn = snap(), m = focusSpots();
-  view.innerHTML = `${pageHead(profName() || 'Me', '<a href="#settings" class="gear" aria-label="Settings"><svg class="ico" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg><span>Settings</span></a>')}
+  view.innerHTML = `${pageHead(profName() || 'Me', `<div class="phr">${modeBtn()}<a href="#settings" class="gear" aria-label="Settings"><svg class="ico" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg><span>Settings</span></a></div>`)}
   <div class="mepage" id="mepage">
   ${meTop(sn)}
   ${focusCard(m)}
@@ -9192,6 +9193,7 @@ function vProgress(sub) {
   ${detailsCard()}
   </div>`;
   wireFocus(m);
+  { const mb = $('#modebtn'); if (mb) { syncModeBtn(); mb.onclick = () => setPref('mode', MODE_NEXT[PREF.mode] || 'dark'); } } // one tap: Auto -> Dark -> Light -> Auto
   rankCheck();
 }
 function meSub(sub) {
@@ -9615,12 +9617,10 @@ function markSets() {
   markShape(); // the chips wear the new set's paint
   markMode();
 }
-// Settings -> Colours: while a set's skin is on, the set decides the mode (its mode marked, the options off, "Set by <set>")
+// Settings -> Colours: the mode marked (it decides for every look and set skin)
 function markMode() {
   const row = $('#modeopts'); if (!row) return;
-  const sk = skinOf(PREF), cur = sk ? SKINS[sk].mode : PREF.mode;
-  for (const o of row.querySelectorAll('.opt[data-k="mode"]')) { const on = o.dataset.v === cur; o.classList.toggle('on', on); o.setAttribute('aria-pressed', on); o.disabled = !!sk; }
-  const by = $('#modeby'); if (by) { by.hidden = !sk; by.querySelector('b').textContent = sk ? setName(sk, SKINS[sk].name) : ''; }
+  for (const o of row.querySelectorAll('.opt[data-k="mode"]')) { const on = o.dataset.v === PREF.mode; o.classList.toggle('on', on); o.setAttribute('aria-pressed', on); }
 }
 // Settings, Games to bring in: where his games come from (S.meta.source) and his username on each site. A new Lichess name is checked with Lichess
 // first (one request, through the queue: js/sites.js). Saved: the next sync asks the sites at once.
@@ -9704,6 +9704,18 @@ function deleteDataWire() {
     };
   };
 }
+// The mode button on Me (beside Settings): the icon of the mode in effect (the sun while light, the moon while dark) and the word of the setting (Auto, Dark or Light).
+// One tap cycles Auto -> Dark -> Light -> Auto (setPref applies it at once); Settings -> Colours has the same three.
+const SUN = '<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg>';
+const MOON = '<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.5A8.5 8.5 0 0 1 9.5 4 8.5 8.5 0 1 0 20 14.5z"/></svg>';
+const MODE_WORD = { auto: 'Auto', dark: 'Dark', light: 'Light' }, MODE_NEXT = { auto: 'dark', dark: 'light', light: 'auto' };
+const modeBtn = () => '<button type="button" class="modebtn" id="modebtn"></button>';
+function syncModeBtn() {
+  const b = document.getElementById('modebtn'); if (!b) return;
+  const dark = darkNow(), word = trNow(MODE_WORD[PREF.mode] || 'Auto'), label = `${trNow('Colours')}: ${word}`;
+  b.innerHTML = `${dark ? MOON : SUN}<span data-notr>${esc(word)}</span>`; b.setAttribute('aria-label', label); b.title = label; b.dataset.mode = PREF.mode; b.dataset.now = dark ? 'dark' : 'light';
+}
+try { new MutationObserver(syncModeBtn).observe(document.documentElement, { attributes: true, attributeFilter: ['lang'] }); } catch (e) { /* old browser */ } // the language changed: the label follows
 function vSettings() {
   const opt = (k, v, label, extra = '') => `<button type="button" class="opt ${PREF[k] === v ? 'on' : ''}" data-k="${k}" data-v="${v}" aria-pressed="${PREF[k] === v}">${extra}<span>${label}</span></button>`;
   const sw = (k, label, sub) => `<button type="button" class="item nochev sw" data-sw="${k}" role="switch" aria-checked="${!!PREF[k]}"><span><b>${label}</b><br><small>${sub}</small></span><span class="switch"><i></i></span></button>`;
@@ -9712,7 +9724,7 @@ function vSettings() {
   loadPreviewFonts();
   view.innerHTML = `${topbar('Settings', { close: 'me' })}
   <section class="card" id="lookcard" style="margin-top:8px"><h2>Look</h2><div class="lookopts">${LOOK_IDS.map(lookOpt).join('')}</div>
-    <h3 class="sectitle">Colours</h3><p class="note" id="modeby" hidden>Set by <b data-notr></b></p><div class="opts" id="modeopts">${[['auto', 'Auto'], ['light', 'Light'], ['dark', 'Dark']].map(([v, l]) => opt('mode', v, l, `<b class="aa" data-notr>${v === 'auto' ? '◐' : v === 'light' ? '○' : '●'}</b>`)).join('')}</div></section>
+    <h3 class="sectitle">Colours</h3><p class="note" style="margin:0 0 8px">Light, dark, or the phone's own setting. It applies to every look and every set.</p><div class="opts" id="modeopts">${[['auto', 'Auto'], ['light', 'Light'], ['dark', 'Dark']].map(([v, l]) => opt('mode', v, l, `<b class="aa" data-notr>${v === 'auto' ? '◐' : v === 'light' ? '○' : '●'}</b>`)).join('')}</div></section>
   ${soundsCard()}
   ${coachCard()}
   ${!profOn ? `<p class="note" style="margin-top:8px">${store.storageMode() === 'db' ? 'Profiles could not be loaded right now. Reopen the app to manage them.' : 'Profiles need you to be signed in.'}</p>` : ''}

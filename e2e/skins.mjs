@@ -1,6 +1,6 @@
 // Set skins (docs/specs/2026-12-17-looks.md, "Set themes", lane F): one of the 20 extra sets colours the whole app.
 //  - picking Neon in Settings -> Board and pieces turns the app background, a primary button and the tab bar's active colour to the skin's values
-//    on Today, a drill and Settings; the mode follows the set (Neon dark in a light browser, Marble light in a dark one); Colours shows "Set by Neon";
+//    on Today, a drill and Settings, in the mode Settings -> Colours has (these runs use Dark: every skin has both variants, e2e/modes.mjs checks them);
 //    the headings take the set's display font (h1 starts with it; CT_NET=1: document.fonts has it loaded), body text keeps the look's
 //  - "Match the app to the set" off restores the look's colours, mode and fonts (the set's board and pieces stay); on again brings the skin back
 //  - after a reload the first paint (before app.js runs) already has the skin: data-skin, its mode, its background, its font link
@@ -15,9 +15,9 @@ import { SKINS, SKIN_IDS, skinFontHref } from '../js/looks.js';
 
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const rgb = hex => `rgb(${[1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16)).join(', ')})`;
-// a skin's tokens, read from css/set-skins.css (every skin is plain hex in its one mode)
+// a skin's tokens, read from css/set-skins.css (plain hex or light-dark(light,dark) of hex: both modes)
 const CSS = readFileSync(new URL('../css/set-skins.css', import.meta.url), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
-const tokens = id => { const out = {}; for (const m of CSS.matchAll(/([^{}]+)\{([^{}]*)\}/g)) { if (m[1].trim() !== `html[data-skin=${id}]`) continue; for (const d of m[2].split(';')) { const i = d.indexOf(':'); if (i > 0) out[d.slice(0, i).trim()] = d.slice(i + 1).trim(); } } return out; };
+const tokens = (id, mode = 'dark') => { const out = {}; for (const m of CSS.matchAll(/([^{}]+)\{([^{}]*)\}/g)) { if (m[1].trim() !== `html[data-skin=${id}]`) continue; for (const d of m[2].split(';')) { const i = d.indexOf(':'); if (i > 0) { let v = d.slice(i + 1).trim(); const ld = v.match(/^light-dark\(([^,]+),([^)]+)\)$/); if (ld) v = (mode === 'light' ? ld[1] : ld[2]).trim(); out[d.slice(0, i).trim()] = v; } } } return out; };
 const LOOK_FONT = { club: ['Frank Ruhl Libre', 'Assistant'], arcade: ['Fredoka', 'Rubik'], study: ['IBM Plex Sans Hebrew', 'IBM Plex Sans Hebrew'], classic: ['Figtree', 'Figtree'] }; // [heading, body]
 const first = f => f.split(',')[0].replace(/"/g, '').trim();
 const SHOT_HE = ['neon', 'marble', 'pixel', 'chalk', 'cyber', 'spooky'], SHOT_PC = ['neon', 'bauhaus', 'space', 'ocean'];
@@ -52,8 +52,8 @@ export async function skins({ url, browser, shape = 'studio' }) {
     const vp = phone ? 'phone' : 'computer', dev = vp + '-' + lang, en = lang === 'en', sfx = vp + (en ? '' : '-he');
     if (process.env.CT_ONLY && !process.env.CT_ONLY.split(',').includes(dev)) continue;
     console.log(`\n-- ${dev} (look ${L}) --`);
-    // a light browser: Neon must still be dark (the set decides the mode)
-    const { page, ctx, close } = await launch({ phone, lang, baseURL: url, browser, look: L, scheme: 'light', shape: SHAPE });
+    // a light browser with the mode set to Dark: the mode decides, not the browser and not the set
+    const { page, ctx, close } = await launch({ phone, lang, baseURL: url, browser, look: L, scheme: 'light', mode: 'dark', shape: SHAPE });
     const errs = errors(page);
     const go = async (hash, ms = 1500) => { await page.evaluate(h => { location.hash = h; }, hash); await sleep(ms); };
     const pick = async id => { await go('settings', 1300); await page.click(`#setcard [data-set="${id}"]`); await sleep(500); };
@@ -80,11 +80,11 @@ export async function skins({ url, browser, shape = 'studio' }) {
       check(dev, 'no skin before a set is picked', ['today', 'drill', 'settings', 'me'].every(k => !base[k].skin), '');
       // ---- Neon
       await pick('neon');
-      const st = await page.evaluate(() => ({ skin: document.documentElement.dataset.skin, theme: document.documentElement.dataset.theme, by: document.getElementById('modeby'), sw: document.querySelector('[data-sw="setSkin"]')?.getAttribute('aria-checked') }));
+      const st = await page.evaluate(() => ({ skin: document.documentElement.dataset.skin, theme: document.documentElement.dataset.theme, sw: document.querySelector('[data-sw="setSkin"]')?.getAttribute('aria-checked') }));
       const set = await page.evaluate(() => { const b = document.getElementById('modeby'); return { shown: b && !b.hidden, text: b ? b.textContent.trim() : '', dis: [...document.querySelectorAll('#modeopts .opt')].map(o => o.disabled), on: document.querySelector('#modeopts .opt.on')?.dataset.v, sw: document.querySelector('[data-sw="setSkin"]')?.getAttribute('aria-checked'), swText: document.querySelector('[data-sw="setSkin"] b')?.textContent.trim() }; });
-      check(dev, 'picking Neon puts its skin on at once, dark in a light browser', st.skin === 'neon' && st.theme === 'dark', JSON.stringify(st));
+      check(dev, 'picking Neon puts its skin on at once, dark (the mode) in a light browser', st.skin === 'neon' && st.theme === 'dark', JSON.stringify(st));
       check(dev, `the switch "${en ? 'Match the app to the set' : he['Match the app to the set']}" is under the gallery, on`, set.sw === 'true' && set.swText === (en ? 'Match the app to the set' : he['Match the app to the set']), JSON.stringify(set));
-      check(dev, `Colours says "${en ? 'Set by' : he['Set by']} ${en ? 'Neon' : 'ניאון'}", Dark marked, the options off`, set.shown && set.text === `${en ? 'Set by' : he['Set by']} ${en ? 'Neon' : 'ניאון'}` && set.on === 'dark' && set.dis.every(Boolean) && set.dis.length === 3, JSON.stringify(set));
+      check(dev, 'Colours: Dark marked, the three options on (the set no longer decides the mode)', !set.shown && set.on === 'dark' && set.dis.every(d => !d) && set.dis.length === 3, JSON.stringify(set));
       if (!en) { const t = [...await visibleEnglish(page, [], '#setcard'), ...await visibleEnglish(page, [], '#lookcard')]; check(dev, 'no English in the Look card and the gallery', t.length === 0, t.slice(0, 4).join(' | ')); }
       const sk = await screens();
       for (const k of ['today', 'drill', 'settings', 'me']) {
@@ -109,8 +109,8 @@ export async function skins({ url, browser, shape = 'studio' }) {
       await page.evaluate(() => window.scrollTo(0, 0)); await sleep(200); await shot(page, `skin-neon-colours-${sfx}`);
       // ---- the switch off: the look's colours, mode and fonts; the set's pieces stay
       await page.click('[data-sw="setSkin"]'); await sleep(500);
-      const off = await page.evaluate(() => ({ skin: document.documentElement.dataset.skin || '', theme: document.documentElement.dataset.theme || '', by: document.getElementById('modeby').hidden, dis: [...document.querySelectorAll('#modeopts .opt')].some(o => o.disabled), set: JSON.parse(localStorage.getItem('prefs1')), font: !!document.getElementById('skinfont'), svg: document.querySelector('.setprev svg.cm-chessboard')?.dataset.set }));
-      check(dev, 'switch off: no skin, the Colours setting is back (auto), the set stays on the board', !off.skin && !off.theme && off.by && !off.dis && off.set.setSkin === false && off.set.set === 'neon' && off.svg === 'neon' && !off.font, JSON.stringify({ ...off, set: undefined }));
+      const off = await page.evaluate(() => ({ skin: document.documentElement.dataset.skin || '', theme: document.documentElement.dataset.theme || '', set: JSON.parse(localStorage.getItem('prefs1')), font: !!document.getElementById('skinfont'), svg: document.querySelector('.setprev svg.cm-chessboard')?.dataset.set }));
+      check(dev, 'switch off: no skin, the mode stays, the set stays on the board', !off.skin && off.theme === 'dark' && off.set.setSkin === false && off.set.set === 'neon' && off.svg === 'neon' && !off.font, JSON.stringify({ ...off, set: undefined }));
       const back = await screens();
       for (const k of ['today', 'drill', 'settings', 'me']) {
         const s = back[k], b = base[k];
@@ -119,34 +119,34 @@ export async function skins({ url, browser, shape = 'studio' }) {
       check(dev, "switch off: the headings take the look's font again", first(back.today.h1) === LOOK_FONT[L][0] || first(back.today.h1) === first(base.today.h1), `${back.today.h1} vs ${base.today.h1}`);
       await go('settings', 1300); await page.click('[data-sw="setSkin"]'); await sleep(500);
       check(dev, 'switch on again: Neon is back', await page.evaluate(() => document.documentElement.dataset.skin === 'neon' && document.documentElement.dataset.theme === 'dark'), '');
-      // ---- the mode follows the set: Marble is light (in this light browser, after Neon's dark), and Colours names it
+      // ---- the mode does not follow the set: Marble (drawn light) is dark while the mode is Dark, in this light browser
       await page.click('#setcard [data-set="marble"]'); await sleep(500);
-      const mb = await page.evaluate(() => ({ skin: document.documentElement.dataset.skin, theme: document.documentElement.dataset.theme, by: document.getElementById('modeby').textContent.trim(), on: document.querySelector('#modeopts .opt.on')?.dataset.v, body: getComputedStyle(document.body).backgroundColor }));
-      check(dev, 'Marble: light, its background, "Set by Marble"', mb.skin === 'marble' && mb.theme === 'light' && mb.on === 'light' && mb.body === rgb(tokens('marble')['--bg']) && mb.by.endsWith(en ? 'Marble' : 'שיש'), JSON.stringify(mb));
+      const mb = await page.evaluate(() => ({ skin: document.documentElement.dataset.skin, theme: document.documentElement.dataset.theme, on: document.querySelector('#modeopts .opt.on')?.dataset.v, body: getComputedStyle(document.body).backgroundColor }));
+      check(dev, 'Marble: dark with the mode on Dark, its dark background', mb.skin === 'marble' && mb.theme === 'dark' && mb.on === 'dark' && mb.body === rgb(tokens('marble', 'dark')['--bg']), JSON.stringify(mb));
       // the look's own set and Classic carry no skin
-      for (const id of ['look', 'classic']) { await page.click(`#setcard [data-set="${id}"]`); await sleep(400); check(dev, `"${id}" carries no skin`, await page.evaluate(() => !document.documentElement.dataset.skin && document.getElementById('modeby').hidden), ''); }
+      for (const id of ['look', 'classic']) { await page.click(`#setcard [data-set="${id}"]`); await sleep(400); check(dev, `"${id}" carries no skin`, await page.evaluate(() => !document.documentElement.dataset.skin), ''); }
 
       // ---- the shots: every set's Today (phone English: all 20; phone Hebrew: 6; computer English: 4)
       const list = vp === 'phone' && en ? (process.env.CT_SKINS ? process.env.CT_SKINS.split(',') : SKIN_IDS) : vp === 'phone' ? SHOT_HE : en ? SHOT_PC : [];
       for (const id of list) {
-        await pick(id); await go('today', 1800);
+        await pick(id); await page.click(`#modeopts .opt[data-v="${SKINS[id].mode}"]`); await sleep(300); await go('today', 1800); // its preferred mode (the shots as before)
         const r = await look(page);
-        check(dev, `${id}: Today in its skin (${SKINS[id].mode}), no horizontal scroll, no text under 12px`, r.skin === id && r.theme === SKINS[id].mode && r.body === rgb(tokens(id)['--bg']) && first(r.h1) === SKINS[id].font && (await noHorizontalScroll(page)).ok && r.small.length === 0, JSON.stringify({ skin: r.skin, theme: r.theme, body: r.body, h1: r.h1, small: r.small.slice(0, 2) }));
+        check(dev, `${id}: Today in its skin (${SKINS[id].mode}), no horizontal scroll, no text under 12px`, r.skin === id && r.theme === SKINS[id].mode && r.body === rgb(tokens(id, SKINS[id].mode)['--bg']) && first(r.h1) === SKINS[id].font && (await noHorizontalScroll(page)).ok && r.small.length === 0, JSON.stringify({ skin: r.skin, theme: r.theme, body: r.body, h1: r.h1, small: r.small.slice(0, 2) }));
         await page.evaluate(() => document.fonts.ready); await sleep(300);
         await shot(page, `skin-${id}-today-${sfx}`);
       }
 
       // ---- a reload keeps the skin, and the first paint (before app.js) already has it (no flash of the look)
       if (vp === 'phone' && en) {
-        await pick('neon');
+        await pick('neon'); await page.click('#modeopts .opt[data-v="dark"]'); await sleep(300);
         await ctx.route('**/js/app.js', r => r.abort());
         const p2 = await ctx.newPage(); await p2.goto('/?dev#today'); await sleep(500);
         const fp = await p2.evaluate(() => ({ skin: document.documentElement.dataset.skin, theme: document.documentElement.dataset.theme, bg: getComputedStyle(document.documentElement).backgroundColor, meta: document.querySelector('meta[name=theme-color]').content, font: document.getElementById('skinfont')?.href, co: document.getElementById('skinfont')?.crossOrigin }));
-        check(dev, 'the first paint (before the app runs) has the skin, its mode, its background and its font link', fp.skin === 'neon' && fp.theme === 'dark' && fp.bg === rgb(SKINS.neon.bg) && fp.meta === SKINS.neon.bg && fp.font === skinFontHref('neon') && fp.co === 'anonymous', JSON.stringify(fp));
+        check(dev, 'the first paint (before the app runs) has the skin, its mode, its background and its font link', fp.skin === 'neon' && fp.theme === 'dark' && fp.bg === rgb(SKINS.neon.bg.dark) && fp.meta === SKINS.neon.bg.dark && fp.font === skinFontHref('neon') && fp.co === 'anonymous', JSON.stringify(fp));
         await p2.close(); await ctx.unroute('**/js/app.js');
         const p3 = await ctx.newPage(); await p3.goto('/?dev#settings'); await p3.waitForFunction(() => window.__boot === '' && document.querySelector('#view')?.children.length > 0, null, { timeout: 30000 }); await sleep(900);
-        const rl = await p3.evaluate(() => ({ skin: document.documentElement.dataset.skin, theme: document.documentElement.dataset.theme, by: !document.getElementById('modeby').hidden, h: getComputedStyle(document.documentElement).backgroundColor }));
-        check(dev, "after a reload the app keeps Neon (and the boot colour gives way to the skin's page colour)", rl.skin === 'neon' && rl.theme === 'dark' && rl.by && [rgb(N['--band']), rgb(N['--bg'])].includes(rl.h), JSON.stringify(rl));
+        const rl = await p3.evaluate(() => ({ skin: document.documentElement.dataset.skin, theme: document.documentElement.dataset.theme, h: getComputedStyle(document.documentElement).backgroundColor }));
+        check(dev, "after a reload the app keeps Neon (and the boot colour gives way to the skin's page colour)", rl.skin === 'neon' && rl.theme === 'dark' && [rgb(N['--band']), rgb(N['--bg'])].includes(rl.h), JSON.stringify(rl));
         await p3.close();
       }
     } catch (e) { check(dev, 'run finished', false, e.stack || e); }

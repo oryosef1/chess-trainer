@@ -144,7 +144,7 @@ html[data-look=study] .topbar .bsz{color:var(--soft);font-weight:500}
 html[data-look=study] .lvchip{background:var(--surface);border:var(--line-w) solid var(--line);font-weight:600;padding:4px 10px 4px 4px}
 html[data-look=study] .ring{width:34px;height:34px;background:conic-gradient(var(--ink) calc(var(--p)*1%),var(--line-2) 0)}
 html[data-look=study] .ring b{width:30px;height:30px;font-size:calc(13px*var(--desk-scale,1));font-weight:600}
-html[data-look=study] .gear{background:var(--surface);border:var(--line-w) solid var(--line);font-weight:500}
+html[data-look=study] .gear,html[data-look=study] .modebtn{background:var(--surface);border:var(--line-w) solid var(--line);font-weight:500}
 html[data-look=study] .banner{background:var(--acc-hi);color:var(--ink);border-radius:var(--r-btn);font-weight:500;padding:10px 12px}
 html[data-look=study] .banner.stop{background:var(--surface);box-shadow:inset 0 0 0 1px var(--line)}
 html[data-look=study] .banner.stop::before{content:"";display:inline-block;width:7px;height:7px;border-radius:50%;background:var(--bad);margin-inline-end:8px;vertical-align:.12em}

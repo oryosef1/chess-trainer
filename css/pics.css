@@ -28,3 +28,10 @@ body[data-coach=off] .coachfig{display:none}
 
 /* the finished day's flame (js/motion.js flame) sits in this box's corner */
 #plandone{position:relative}
+
+/* a bright board in dark mode is dimmed a little (the squares only, never the pieces or the marks): a board image is multiplied by a light grey, flat squares lose some brightness */
+:root{--bd:1;--board-mul:var(--on-fill)}
+@media (prefers-color-scheme:dark){:root:not([data-theme=light]){--bd:.9;--board-mul:color-mix(in srgb,var(--on-fill) 89%,var(--black))}}
+:root[data-theme=dark]{--bd:.9;--board-mul:color-mix(in srgb,var(--on-fill) 89%,var(--black))}
+.cm-chessboard.trainer.set-pale.set-img{background-color:var(--board-mul);background-blend-mode:multiply}
+.cm-chessboard.trainer.set-pale.set-flat .board .square.white,.cm-chessboard.trainer.set-pale.set-flat .board .square.black{filter:brightness(var(--bd))}
