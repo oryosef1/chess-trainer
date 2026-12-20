@@ -24,6 +24,7 @@ Bini's Dragon is Or's through his own move order (`binisDragon` in `js/dragon.js
 is Or's 4...g6 5.X Bg7 (5.Nc3, 5.c4, 5.Be2), so every piece from there is shared (same id and cards; `BINI_FIFTH` gives his 5...Nc6 its reason and quiz);
 his own pieces (`BINI_DR`, ids `adg-*`) add 4.Qxd4, 3.c3 d5, 3.Nc3, 3.Bc4, 3.c4, 5.Be3 and 5.Nb3, and the 2...Nc6-only lines are left out.
 Check them with `tools/check.py js/dragon.js BINI_DRPIECES b --sf --only <ids>`.
+The Smith-Morra Gambit (1.e4 c5 2.d4 cxd4 3.c3) is one group of seven pieces, `ad-morra*`: Or accepts with 3...dxc3 (Stockfish: -0.2 for White, against +0.1 for 3...e5 and +0.1 for 3...Nf6), and the pieces cover 4.Nxc3 Nc6 5.Nf3 d6 with 6.Bc4, 6.Bf4, 6.Bg5 and 6.Bb5, and 4.Bc4. The game note from his rapid game of 20 December 2026 (3...e5, 7...h6? instead of 7...dxc3) is the `trap` of `ad-morra`; it reads the same for Bini, who shares the pieces.
 
 ## Profiles and their config
 

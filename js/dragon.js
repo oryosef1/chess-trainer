@@ -2082,7 +2082,12 @@ export const DRPIECES = [
    ],
    "answer": 0
   },
-  "group": "Anti-Sicilians: second moves other than 2.Nf3"
+  "trap": {
+   "start": "e4 c5 d4 cxd4 c3 e5 Nf3 Nc6 Bc4 Be7 O-O Nf6 Re1",
+   "moves": "h6 cxd4 exd4 Nxd4",
+   "text": "Game note (a rapid game from December 2026): Black answered 3.c3 with 3...e5 and went 4.Nf3 Nc6 5.Bc4 Be7 6.O-O Nf6 7.Re1. Then 7...h6? let White play 8.cxd4 exd4 9.Nxd4: the pawn was back, White had the better game and won. The move was 7...dxc3! After 8.Nxc3 O-O Black is a pawn up and fine. Best of all, take the pawn at once with 3...dxc3."
+  },
+  "group": "Smith-Morra Gambit: 2.d4 cxd4 3.c3 dxc3"
  },
  {
   "id": "ad-5nxc6",
@@ -2398,7 +2403,269 @@ export const DRPIECES = [
    "moves": "g6 e5 dxe5 Qxd8+ Kxd8 Ng5",
    "text": "If you play the Dragon move ...g6 here, e5 hits and White wins material: after ...dxe5 Qxd8+ Kxd8 Ng5 threatens Bxf7 and the king is stuck."
   },
-  "group": "Anti-Sicilians: second moves other than 2.Nf3"
+  "group": "Smith-Morra Gambit: 2.d4 cxd4 3.c3 dxc3"
+ },
+ {
+  "id": "ad-morra-4bc4",
+  "name": "Smith-Morra: 4.Bc4 e6",
+  "requires": [
+   "ad-morra"
+  ],
+  "moves": "e4 c5 d4 cxd4 c3 dxc3 Bc4 e6 Nxc3 Nc6 Nf3 d6 O-O Nf6",
+  "from": 6,
+  "why": {
+   "e6": "Block the bishop at once. White has to take back on c3, and you are in the main line.",
+   "Nc6": "Develop and watch d4, as in the main line.",
+   "d6": "Guard e5 and open the diagonal for your bishop on c8. The game is the same as 4.Nxc3 Nc6 5.Nf3 d6 6.Bc4 e6.",
+   "Nf6": "Develop and hit e4. Your king is safe and you are still a pawn up."
+  },
+  "quiz": {
+   "before": "e6",
+   "q": "White developed with 4.Bc4 instead of taking back on c3. Which move keeps your pawn safe and brings you back to the main line?",
+   "mark": [
+    "c4",
+    "f7"
+   ],
+   "options": [
+    {
+     "san": "Nf6",
+     "t": "...Nf6",
+     "why": "This lets White hit with e5. After 5.Nxc3 e6 6.Nf3 d6 7.e5 dxe5 8.Qxd8+ Kxd8 you have lost the right to castle."
+    },
+    {
+     "san": "e6",
+     "t": "...e6",
+     "why": "Right. The pawn blocks the bishop, and 5.Nxc3 Nc6 6.Nf3 d6 is the main line again."
+    },
+    {
+     "san": "Qb6",
+     "t": "...Qb6",
+     "why": "The queen comes out too early. After 5.Nxc3 e6 6.Nf3 Be7 7.O-O d6 8.Be3 Qd8 White is ahead in development."
+    }
+   ],
+   "answer": 1
+  },
+  "plan": {
+   "text": "Play ...e6, ...Nc6, ...d6 and ...Nf6: the game goes back to the main line. Taking a second pawn with 4...cxb2 5.Bxb2 also works, but it opens your king to his bishops, so keep it simple.",
+   "q": "Why is ...e6 the right reply to 4.Bc4?",
+   "options": [
+    "It blocks the bishop and keeps the main line",
+    "It attacks the bishop",
+    "It wins a second pawn"
+   ],
+   "answer": 0
+  },
+  "group": "Smith-Morra Gambit: 2.d4 cxd4 3.c3 dxc3"
+ },
+ {
+  "id": "ad-morra-bf4",
+  "name": "Smith-Morra: 6.Bf4 e5 7.Be3 Nf6",
+  "requires": [
+   "ad-morra"
+  ],
+  "moves": "e4 c5 d4 cxd4 c3 dxc3 Nxc3 Nc6 Nf3 d6 Bf4 e5 Be3 Nf6 Bc4 Be7 O-O O-O Rc1 h6",
+  "from": 10,
+  "why": {
+   "e5": "Hit the bishop and take the centre. It has to move, and you keep your extra pawn.",
+   "Nf6": "Develop and hit e4.",
+   "Be7": "Get ready to castle.",
+   "O-O": "Castle. Your king is safe and you are a pawn up.",
+   "h6": "A useful waiting move. It stops Bg5 and gives your king room."
+  },
+  "quiz": {
+   "before": "e5",
+   "q": "White played 6.Bf4, so his bishop is out before you have castled. How do you meet it?",
+   "mark": [
+    "f4",
+    "e5"
+   ],
+   "options": [
+    {
+     "san": "Nf6",
+     "t": "...Nf6",
+     "why": "This is playable but passive. After 7.Bc4 e6 8.Qe2 a6 9.Rd1 Nh5 10.Be3 White has developed with threats and your extra pawn means little."
+    },
+    {
+     "san": "e6",
+     "t": "...e6",
+     "why": "This is too passive. After 7.e5 d5 8.Bd3 Nge7 9.h4 d4 10.Nb5 White attacks and your pawn is not worth much."
+    },
+    {
+     "san": "e5",
+     "t": "...e5",
+     "why": "Right. The pawn hits the bishop and takes the centre, so White loses time and you keep the pawn."
+    }
+   ],
+   "answer": 2
+  },
+  "plan": {
+   "text": "Play ...Be6 and ...Rc8, and trade his bishop on c4 when you can. White has pieces out but no direct attack, so keep your pawn and stay calm.",
+   "q": "What does 6...e5 do?",
+   "options": [
+    "It hits the bishop and takes the centre",
+    "It protects the knight",
+    "It opens the h-file"
+   ],
+   "answer": 0
+  },
+  "group": "Smith-Morra Gambit: 2.d4 cxd4 3.c3 dxc3"
+ },
+ {
+  "id": "ad-morra-bg5",
+  "name": "Smith-Morra: 6.Bg5 h6 7.Be3 Nf6",
+  "requires": [
+   "ad-morra"
+  ],
+  "moves": "e4 c5 d4 cxd4 c3 dxc3 Nxc3 Nc6 Nf3 d6 Bg5 h6 Be3 Nf6 h3 e6 Rc1 Be7 Bd3 O-O",
+  "from": 10,
+  "why": {
+   "h6": "Make the bishop decide. If it goes back, you have gained time, and the diagonal to your queen stops being a worry.",
+   "Nf6": "Develop and hit e4.",
+   "e6": "Open the way for your bishop and get ready to castle.",
+   "Be7": "Get ready to castle.",
+   "O-O": "Castle. Your king is safe and you are a pawn up."
+  },
+  "quiz": {
+   "before": "h6",
+   "q": "White played 6.Bg5. The bishop looks at your queen once your e-pawn moves. What do you play?",
+   "mark": [
+    "g5",
+    "d8"
+   ],
+   "options": [
+    {
+     "san": "g6",
+     "t": "...g6",
+     "why": "This is the Dragon habit, and here it is too slow. After 7.Bc4 Bg7 8.Qb3 Nh6 9.Bxh6 Bxh6 10.Bxf7+ Kf8 White wins your pawn back and attacks."
+    },
+    {
+     "san": "h6",
+     "t": "...h6",
+     "why": "Right. The pawn asks the bishop to decide, and you can develop with ...Nf6 and ...e6 safely."
+    },
+    {
+     "san": "e6",
+     "t": "...e6",
+     "why": "This hangs your queen. After 7.Bxd8 Kxd8 8.Ng5 you have lost your queen for a bishop."
+    }
+   ],
+   "answer": 1
+  },
+  "plan": {
+   "text": "Castle short, then play ...Bd7, ...Ne5 and ...Rc8. If he plays 7.Bh4, answer 7...g5 8.Bg3 Nf6. Never move your e-pawn while the bishop is on g5 and your queen is on d8.",
+   "q": "Why must you not play ...e6 or ...e5 at once against 6.Bg5?",
+   "options": [
+    "The bishop takes your queen",
+    "It loses the pawn on d6",
+    "It blocks your own bishop"
+   ],
+   "answer": 0
+  },
+  "group": "Smith-Morra Gambit: 2.d4 cxd4 3.c3 dxc3"
+ },
+ {
+  "id": "ad-morra-bb5",
+  "name": "Smith-Morra: 6.Bb5 Bd7 7.O-O Nf6",
+  "requires": [
+   "ad-morra"
+  ],
+  "moves": "e4 c5 d4 cxd4 c3 dxc3 Nxc3 Nc6 Nf3 d6 Bb5 Bd7 O-O Nf6 Qe2 e5 Bg5 a6 Ba4 Be7",
+  "from": 10,
+  "why": {
+   "Bd7": "Break the pin. If he takes on c6, you take back with the bishop and your position is healthy.",
+   "Nf6": "Develop and hit e4.",
+   "e5": "Take the centre and keep the pawn on d6 safe. The bishop on d7 supports it.",
+   "a6": "Make the bishop decide. It must take on c6 or go back, and you keep your extra pawn.",
+   "Be7": "Get ready to castle."
+  },
+  "quiz": {
+   "before": "Bd7",
+   "q": "White played 6.Bb5, pinning your knight to your king. How do you break the pin?",
+   "mark": [
+    "b5",
+    "c6"
+   ],
+   "options": [
+    {
+     "san": "Bg4",
+     "t": "...Bg4",
+     "why": "This gives White time and the two bishops. After 7.Qb3 Bxf3 8.gxf3 e6 9.Ba4 Qc8 10.Be3 a6 he has the better game."
+    },
+    {
+     "san": "Bd7",
+     "t": "...Bd7",
+     "why": "Right. The bishop breaks the pin and covers c6, so you are ready to castle and keep your pawn."
+    },
+    {
+     "san": "Qb6",
+     "t": "...Qb6",
+     "why": "The queen leaves the centre too early. After 7.e5 Bg4 8.Nd5 Qd8 9.Qa4 Bd7 10.exd6 exd6 White is much better."
+    }
+   ],
+   "answer": 1
+  },
+  "plan": {
+   "text": "Play ...e5, ...a6 and ...Be7, and castle. If White takes on c6, take back with the bishop. Keep your pawn and trade pieces.",
+   "q": "What does ...Bd7 do against 6.Bb5?",
+   "options": [
+    "It breaks the pin and covers c6",
+    "It wins the bishop",
+    "It attacks the queen"
+   ],
+   "answer": 0
+  },
+  "group": "Smith-Morra Gambit: 2.d4 cxd4 3.c3 dxc3"
+ },
+ {
+  "id": "ad-morra-rd1",
+  "name": "Smith-Morra: 9.Rd1 e5 10.Bg5",
+  "requires": [
+   "ad-morra2"
+  ],
+  "moves": "e4 c5 d4 cxd4 c3 dxc3 Nxc3 Nc6 Nf3 d6 Bc4 e6 O-O Nf6 Qe2 Be7 Rd1 e5 Bg5 O-O h3 Be6",
+  "from": 16,
+  "why": {
+   "e5": "Take the centre before White plays e5 himself. Do not castle yet: after 10.e5 he gets a strong attack.",
+   "O-O": "Castle. Your king is safe and the extra pawn is still yours.",
+   "Be6": "Develop your last piece and offer the trade of his dangerous bishop."
+  },
+  "quiz": {
+   "before": "e5",
+   "q": "White played 9.Rd1, ready for e5 and Nb5. What do you play?",
+   "mark": [
+    "e5",
+    "d6"
+   ],
+   "options": [
+    {
+     "san": "O-O",
+     "t": "...O-O",
+     "why": "Castling lets White push e5. After 10.e5 Ne8 11.exd6 Bxd6 12.Nb5 Qe7 13.Bg5 f6 he has a strong attack."
+    },
+    {
+     "san": "Qc7",
+     "t": "...Qc7",
+     "why": "This walks into a knight jump. After 10.Nb5 Qb8 11.Bf4 e5 12.Bg5 O-O 13.Bxf6 Bxf6 he is better."
+    },
+    {
+     "san": "e5",
+     "t": "...e5",
+     "why": "Right. The pawn takes the centre, so e5 is no longer a threat and the knight cannot jump in."
+    }
+   ],
+   "answer": 2
+  },
+  "plan": {
+   "text": "Castle, play ...Be6 and trade his bishops, then bring a rook to c8. Your pawns on d6 and e5 hold the centre and the extra pawn stays with you.",
+   "q": "Why not castle at once on move 9?",
+   "options": [
+    "White plays e5 with a big attack",
+    "Castling is not legal",
+    "It loses the bishop"
+   ],
+   "answer": 0
+  },
+  "group": "Smith-Morra Gambit: 2.d4 cxd4 3.c3 dxc3"
  },
  {
   "id": "ad-2bc4",
@@ -2658,12 +2925,17 @@ export const DRORDER = [
  "ad-gp",
  "ad-c3",
  "ad-morra",
+ "ad-morra-4bc4",
  "ad-5nxc6",
  "ad-be2q",
  "ad-6nde2",
  "ad-3nc3",
  "ad-3bc4",
  "ad-morra2",
+ "ad-morra-rd1",
+ "ad-morra-bf4",
+ "ad-morra-bg5",
+ "ad-morra-bb5",
  "ad-2bc4",
  "ad-2f4",
  "ad-2b3",
