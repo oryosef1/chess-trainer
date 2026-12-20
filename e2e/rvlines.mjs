@@ -15,6 +15,14 @@ const playUci = (page, u) => page.evaluate(([f, t]) => window.__tb.handle({ type
 // a real tap (phone) or click (computer) on a square of the board, where it is drawn
 const tapSq = async (page, sq, phone) => { const p = await page.evaluate(s => { const q = document.querySelector(`#b rect[data-square="${s}"]`).getBoundingClientRect(); return { x: q.left + q.width / 2, y: q.top + q.height / 2 }; }, sq); if (phone) await page.touchscreen.tap(p.x, p.y); else await page.mouse.click(p.x, p.y); };
 const HE = /[֐-׿]/;
+// the eval pill and bar of the review: of which position (data-evfen on .rvwrap), its text, and the position on the board now
+const evr = page => page.evaluate(() => ({ fen: document.querySelector('.rvwrap')?.dataset.evfen || '', text: (document.querySelector('.evn')?.textContent || '').replace(/[\u2066-\u2069]/g, '').trim(), w: parseFloat(document.querySelector('.rvwrap')?.style.getPropertyValue('--w')) || 0, board: window.__tb.fen() }));
+const settleEv = async (page, ms = 90000) => { await waitFor(page, () => { const w = document.querySelector('.rvwrap'), t = (document.querySelector('.evn')?.textContent || '').trim(); return w && w.dataset.evfen === window.__tb.fen() && t && !/…/.test(t); }, ms); return evr(page); };
+// a piece put where the other side takes it (the queen first): the move that loses the most
+const blunderOf = page => page.evaluate(async () => { const { Chess } = await import('./lib/chess.js'); const fen = window.__tb.fen(), V = { q: 9, r: 5, b: 3, n: 3 }; let best = null;
+  for (const m of new Chess(fen).moves({ verbose: true })) { if (m.captured || !V[m.piece]) continue; const c = new Chess(fen); c.move(m.san); if (c.moves({ verbose: true }).some(x => x.to === m.to && x.captured) && (!best || V[m.piece] > V[best.piece])) best = m; }
+  return best ? best.from + best.to + (best.promotion || '') : null; });
+
 // a tap on a control in the list (the review's other tests click these by script too: a sticky board covers part of the list on a phone)
 const clickMid = (page, sel) => page.evaluate(q => document.querySelector(q).click(), sel);
 const st = page => page.evaluate(() => { const R = window.__ct.review, v = R.rv.v(), r = R.retry();
@@ -159,6 +167,35 @@ export async function rvlines({ url, browser }) {
       // a swipe-free tap on a line's move jumps to it
       await clickMid(page, '#mv .rvvar button[data-v$=":3"]'); await sleep(page, 900); s = await st(page);
       check(dev, 'a tap on a move of the line jumps to it', s.k === 3 && s.line, JSON.stringify({ k: s.k }));
+      // 3b. the eval pill and bar follow the position shown (English): stepping into a line never keeps the number of the move before
+      if (en) {
+        const seen = new Map(), g10 = info.fens[10];
+        for (const k of [1, 2, 3]) { await clickMid(page, `#mv .rvvar button[data-v$=":${k}"]`); const x = await settleEv(page); seen.set(x.board, x.text); }
+        const lineFens = [...seen.keys()];
+        await clickMid(page, '#mv .rvvar button[data-v$=":1"]'); await sleep(page, 600); const m1 = await settleEv(page);
+        const bl = await blunderOf(page);
+        check(dev, 'a blunder is found for the second move of a line', !!bl, String(bl));
+        if (bl) {
+          await playUci(page, bl); const e0 = await evr(page); const forkId = await page.evaluate(() => window.__ct.review.rv.v().id);
+          check(dev, 'a new move in a line: the pill is of the new position at once and says "…" (never the number of the move before)', e0.fen !== m1.fen && e0.text === '…', JSON.stringify({ e0, m1 }));
+          const b1 = await settleEv(page);
+          check(dev, 'the blunder\'s own eval comes: a number, not the move before\'s, and the bar moved', b1.fen === b1.board && b1.text !== m1.text && Math.abs(b1.w - m1.w) >= 8, JSON.stringify({ m1, b1 }));
+          await page.click('#rv-lback'); const g0 = await evr(page); const g1 = await settleEv(page);
+          check(dev, 'back to the game: the pill is of the game position at once, then its number, not the line\'s', g0.fen === g10 && g1.fen === g10 && g1.text !== b1.text && g1.text === g0.text, JSON.stringify({ g0, g1, b1 }));
+          await clickMid(page, '#mv .rvvar button[data-v$=":2"]'); const x2 = await settleEv(page); // (the first line's second move)
+          let ok = true, bad = '';
+          for (const k of [3, 2, 1, 2, 3]) { await clickMid(page, `#mv .rvvar button[data-v$=":${k}"]`); const a = await evr(page); const x = await settleEv(page); const want = seen.get(x.board);
+            if (!(x.fen === x.board && x.text === want && (a.text === '…' || a.text === want || a.fen !== x.board))) { ok = false; bad += JSON.stringify({ k, a, x, want }); } }
+          check(dev, 'stepping to each move of a line: its own number (the one it settled on), never the move before\'s', ok, bad);
+          await clickMid(page, '#mv .rvvar button[data-v$=":3"]'); await settleEv(page);
+          await page.evaluate(() => { for (const id of ['prev', 'nextm', 'prev', 'prev', 'nextm', 'prev', 'nextm', 'nextm', 'prev']) document.querySelector('#' + id).click(); });
+          for (let i = 0; i < 4; i++) { await page.click('#prev').catch(() => {}); await sleep(page, 25); await page.click('#nextm').catch(() => {}); await sleep(page, 25); }
+          await page.click('#prev').catch(() => {});
+          await sleep(page, 150); const r0 = await evr(page); const r1 = await settleEv(page); await sleep(page, 1500); const r2 = await evr(page);
+          check(dev, 'rapid ◀ ▶ through a line: when it settles the pill and bar are the final position\'s and stay so', r1.fen === r1.board && r2.fen === r2.board && r2.board === r1.board && r2.text === r1.text && r2.text === seen.get(r1.board) && (r0.fen === r0.board || r0.text === '…' || r0.fen !== r1.fen), JSON.stringify({ r0, r1, r2, want: seen.get(r1.board) }));
+          await clickMid(page, `#mv .rvvar[data-vid="${forkId}"] .rvx`); await sleep(page, 700); await clickMid(page, '#mv .rvvar button[data-v$=":3"]'); await settleEv(page); await sleep(page, 300);
+        }
+      }
       // the coach says it, the eval bar and the arrow follow
       await waitFor(page, () => document.querySelector('.evn')?.textContent, 20000);
       await page.evaluate(() => window.scrollTo(0, 0)); await sleep(page, 300);
