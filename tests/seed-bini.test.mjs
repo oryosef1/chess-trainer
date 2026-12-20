@@ -69,3 +69,18 @@ test('a game from a set-up position (an arena game) is left out by the import an
   assert.match(src.slice(src.indexOf('function parsePgn(pgn)'), src.indexOf('async function runImport(text)')), /\\\[FEN "\/\.test\(pgn\)\) return null/, 'the app reads it the same way');
   assert.ok(!seed.some(g => { try { fensOf(g); return false; } catch (e) { return true; } }), 'every seed game plays from the start');
 });
+test('a game queued before the seed had it leaves the queue: by id, or as the same game under another id; the others stay', async () => {
+  const { seedQueued, queuedOwn } = await import('../js/sync.js');
+  const strip = g => ({ ...g, ev: [], pending: true });
+  const five = seed.slice(0, 5), other = { ...seed[7], id: 'p' + seed[7].id.slice(0, 6) }, outsider = { ...seed[9], id: 'zz', opp: 'not_in_the_seed' };
+  const queue = [...five.map(strip), strip(other), strip(outsider)];
+  const m = seedQueued(seed, queue);
+  assert.equal(m.size, 6, 'five by id and one as the same game under another id');
+  for (const g of five) assert.equal(m.get(g).id, g.id);
+  assert.equal(m.get(seed[7]).id, other.id, 'a pasted copy is the seed game');
+  assert.ok(![...m.values()].includes(queue[6]), 'a game that is not in the seed stays');
+  assert.equal(seedQueued(seed, []).size, 0);
+  // what he had of his own on the queued copy is kept, what the import and the analysis made is not
+  const q = { ...strip(five[0]), tag: 'kept', engine: 'x', nodes: [1], anav: 1 };
+  assert.deepEqual(queuedOwn(q, five[0]), { tag: 'kept' });
+});

@@ -4,7 +4,7 @@ import * as store from './store.js';
 import * as engine from './engine.js';
 import * as TB from './tb.js';
 import { labelCounts, labelGame, labelMove, accuracy, keyMovesFound, quickPlies, s2Of, QUICK_DEPTH, makeBook, LABV, OWN_BAD, TABLE, LABEL_SYM, LABEL_COLOR, keyMoments, reviewState, graphPoints, evShow, priceOfD5, openingName, LABELS, keyOrder, fixMoments, lostMiss, mistakePlies } from './review.js';
-import { monthUrls, pickNew, pickFresh, keyIndex, addKey, findSame, seedFresh, analyseQuick, due as syncDue, relabelInChunks, splitSaved, exportable, savePendingGame, deepAuto, newestFirst, etaMs, etaText } from './sync.js';
+import { monthUrls, pickNew, pickFresh, keyIndex, addKey, findSame, seedFresh, analyseQuick, due as syncDue, relabelInChunks, splitSaved, exportable, seedQueued, queuedOwn, savePendingGame, deepAuto, newestFirst, etaMs, etaText } from './sync.js';
 import * as LI from './sites.js'; // games from Lichess (docs/specs/2026-12-19-new-users.md D2)
 import { T as RT, LABEL_EN } from './reviewtext.js';
 import { tone as VT, opener as VO, signoff as VS, VOICES, NAME as VNAME, BLURB as VBLURB, PREVIEW as VPREV } from './voice.js'; // the coach's voice (docs/specs/2026-12-19-coach-voices.md)
@@ -382,19 +382,33 @@ function metaEarly(meta) {
   if (url && !S.seedCount) seedFetch(url).catch(() => {});
   bootWarm(m.rep, url);
 }
+// While the seed loads nothing is fetched or analysed: the games it covers may be in the saved queue, and a month's games would not know them yet
+// (a sync started by the app coming back to the front in that time queued them again, and the phone analysed what the seed already had).
+let seedHold = 0;
 async function loadSeed() {
+  seedHold++;
+  try { await loadSeed2(); } finally { seedHold--; }
+}
+const seedCovers = g => !!(S.seedIds && (S.seedIds.has(g.id) || (g.san && findSame(S.seedKeys, g))));
+async function loadSeed2() {
   const p = seedFetch(seedUrl()); seedReq = null; // taken: its games become the app's (a later load fetches afresh)
   try { (globalThis.__stage ||= []).push([Math.round(performance.now()), 'seed']); } catch (e) { /* none */ }
   const seed = await p;
   try { globalThis.__stage.push([Math.round(performance.now()), 'seed read']); } catch (e) { /* none */ }
   S.seedCount = seed.length;
+  S.seedIds = new Set(seed.map(g => g.id)); S.seedKeys = keyIndex(seed); // (enqueue never queues a game the seed has)
   S.seedOpp = new Map(seed.map(g => [g.end, g.opp])); S.gamesV = (S.gamesV || 0) + 1; // (the lessons' own-game positions: oppOfEnd)
   const fresh = new Set(seedFresh(seed, S.games)); // the same game already stored under another id (a pasted one) is not added twice
   const idx = keyIndex(S.games), later = [];
+  const queued = seedQueued(seed, S.queue); // seed game -> its copy waiting in the saved queue (queued by an older version, whose seed ended earlier)
+  if (queued.size) { const gone = new Set(queued.values()); S.queue = S.queue.filter(x => !gone.has(x)); S.gamesV++; }
   for (const g of seed) {
     const have = S.byId[g.id] || (fresh.has(g) ? null : findSame(idx, g)); // by id, or the same game stored under another id
+    const q = queued.get(g); // it leaves the queue, analysed: the seed's game takes its place, with what it had of its own
+    if (q && S.sync.cur === q) S.sync.skip.set(q.id, g); // (being analysed now: the analysis stops, pumpQueue drops it)
     if (!have && !fresh.has(g)) continue;
     if (have) {
+      if (q && q.id !== have.id) store.remove('games', q.id).catch(() => {});
       if (have.id === g.id) S.imported.delete(g.id);
       // a stored copy from before the deeper check takes the seed's deeper analysis; one without the seed's threat searches takes them (they depend
       // only on the positions, so a copy whose ev was replaced keeps them too)
@@ -404,8 +418,12 @@ async function loadSeed() {
       else if (took) later.push(have); // classified again (and stored) in idle slices after the first screen
       continue;
     }
-    Object.defineProperty(g, 'seed', { value: true }); // from the seed file, never stored: its lines are repaired offline (tools/repair_pv.mjs), not by repairKick
-    addGame(g, g.clsv === CLSV ? g.cls : undefined);
+    const own = q ? queuedOwn(q, g) : {}, mine = Object.keys(own).length > 0;
+    const game = mine ? { ...own, ...g, id: q.id } : g;
+    if (!mine) Object.defineProperty(game, 'seed', { value: true }); // from the seed file, never stored: its lines are repaired offline (tools/repair_pv.mjs), not by repairKick
+    addGame(game, game.clsv === CLSV ? game.cls : undefined);
+    if (q && mine) { S.imported.add(game.id); store.put('games', game.id, gameDoc(game)).catch(() => {}); } // (his own data on it is kept: the stored copy is the finished game)
+    else if (q) store.remove('games', q.id).catch(() => {}); // the saved queue loses it: the next start does not queue it again
   }
   S.games.sort((a, b) => b.end - a.end);
   clsLater(later);
@@ -9958,7 +9976,7 @@ function adoptStored(st) {
 }
 const dropFromQueue = g => { S.queue = S.queue.filter(x => x.id !== g.id); };
 function enqueue(fresh) {
-  for (const g of fresh) { if (S.byId[g.id] || S.queue.some(x => x.id === g.id)) continue; g.pending = true; S.queue.push(g); savePending(g); }
+  for (const g of fresh) { if (S.byId[g.id] || S.queue.some(x => x.id === g.id) || seedCovers(g)) continue; g.pending = true; S.queue.push(g); savePending(g); }
   newestFirst(S.queue, S.sync.cur); // the newest game is analysed first: the one he just played is there at once, the older ones follow
   if (fresh.length) pumpQueue();
 }
@@ -9967,7 +9985,7 @@ function enqueue(fresh) {
 // Not before the saved games are loaded (they decide what is new). A site that fails does not stop the other one.
 async function fetchNew({ force = false } = {}) {
   const Y = S.sync, cc = fromSite('chesscom'), li = fromSite('lichess');
-  if (Y.fetching || !(cc || li) || S.loadError || !store.canSave() || (!force && !syncDue(S.meta.lastFetch))) return 0;
+  if (Y.fetching || seedHold || !(cc || li) || S.loadError || !store.canSave() || (!force && !syncDue(S.meta.lastFetch))) return 0;
   Y.fetching = true; Y.fetchErr = null;
   try {
     let n = 0, err = null, ok = false;
@@ -10048,7 +10066,7 @@ async function analyseGame(g) {
 function pumpQueue() {
   const Y = S.sync;
   if (Y.running) return Y.running;
-  if (S.loadError || !S.queue.length || (Y.err && Date.now() - Y.errAt < 30000)) return Promise.resolve();
+  if (S.loadError || seedHold || !S.queue.length || (Y.err && Date.now() - Y.errAt < 30000)) return Promise.resolve();
   Y.err = null;
   return Y.running = (async () => {
     let any = false;

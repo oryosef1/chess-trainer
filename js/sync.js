@@ -28,6 +28,18 @@ export function seedFresh(seed, have) {
   const ids = new Set(have.map(g => g.id)), idx = keyIndex(have);
   return seed.filter(g => !ids.has(g.id) && !findSame(idx, g));
 }
+// The seed games that a queued game stands for (by id, or as the same game under another id): -> Map(seed game -> its queued copy). A game a
+// device queued before the seed had it (an older version's seed ended on the 13th) leaves the queue when the seed loads (js/app.js loadSeed).
+export function seedQueued(seed, queue) {
+  const out = new Map(); if (!queue.length) return out;
+  const ids = new Map(queue.map(g => [g.id, g])), idx = keyIndex(queue);
+  for (const g of seed) { const q = ids.get(g.id) || findSame(idx, g); if (q) out.set(g, q); }
+  return out;
+}
+// What a queued game carries of its own, kept when the seed's analysed game takes its place: every field the seed's game lacks, but the ones
+// the import and the analysis make (the seed has its own analysis; `pending` is the queue's mark).
+export const QUEUE_KEYS = ['pending', 'ev', 'deep', 'anav', 'thr', 'cls', 'clsv', 'lab', 'labv', 'labm', 'skf', 'skfv', 'qp', 'engine', 'nodes', 'v'];
+export const queuedOwn = (q, g) => Object.fromEntries(Object.entries(q).filter(([k]) => !QUEUE_KEYS.includes(k) && !(k in g)));
 export function pickNew(text, parse, games, queue = []) {
   const list = [];
   let read = 0, skipped = 0;

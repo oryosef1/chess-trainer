@@ -26,8 +26,9 @@ export const getDocFromServer = async ref => { window.__fsCalls.push('get ' + re
 export const getDoc = getDocFromServer;
 export const getDocsFromServer = async q => { window.__fsCalls.push('docs ' + q.path); await sleep(LAT); const name = q.path.split('/').pop(); await need(name); let docs = Object.values(DB[name] || {}); for (const c of q.cons) if (c.t === 'where') docs = docs.filter(d => d[c.f] > c.v); docs.sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0)); for (const c of q.cons) if (c.t === 'lim') docs = docs.slice(0, c.n); return { docs: docs.map(d => ({ id: String(d.id), data: () => JSON.parse(JSON.stringify(d)) })), metadata: { fromCache: false } }; };
 export const getDocs = getDocsFromServer;
-export const setDoc = async (ref, body) => { const p = ref.path.split('/'); if (p.length === 4) DB.meta = body; else (DB[p[4]] ||= {})[p[5]] = body; window.__fsCalls.push('set ' + ref.path); };
-export const deleteDoc = async () => {};
+const keep = (op, p, body) => fetch(FSURL + '/__' + op + '/' + (p.length === 4 ? 'meta' : p[4] + '/' + p[5]), { method: 'POST', body: JSON.stringify(body || null) }).catch(() => {}); // (the test's server keeps the writes: a reload reads them)
+export const setDoc = async (ref, body) => { const p = ref.path.split('/'); if (p.length === 4) DB.meta = body; else (DB[p[4]] ||= {})[p[5]] = body; window.__fsCalls.push('set ' + ref.path); await keep('set', p, body); };
+export const deleteDoc = async ref => { const p = ref.path.split('/'); if (p.length > 4 && DB[p[4]]) delete DB[p[4]][p[5]]; window.__fsCalls.push('delete ' + ref.path); await keep('del', p); };
 export const writeBatch = () => { const ops = []; return { set: (r, b) => ops.push([r, b]), commit: async () => { for (const [r, b] of ops) await setDoc(r, b); } }; };
 `;
 const APP = `export const initializeApp = () => ({});`;
@@ -36,11 +37,19 @@ export const getAuth = () => ({ currentUser: U }); export const onAuthStateChang
 export class GoogleAuthProvider { setCustomParameters() {} } export const signInWithPopup = async () => ({ user: U }); export const signInWithRedirect = async () => {}; export const getRedirectResult = async () => null; export const signOut = async () => {};`;
 
 // -> { url, close }: the server the fake Firestore reads its collections from (/meta.json, /games.json, /reviews.json, /deck.json)
-export async function dbServer(n) {
-  const d = buildDb(n), bodies = Object.fromEntries(Object.entries(d).map(([k, v]) => [k, JSON.stringify(v)]));
-  const srv = http.createServer((req, res) => { const k = req.url.slice(1).replace('.json', ''); const b = bodies[k]; res.writeHead(b ? 200 : 404, { 'content-type': 'application/json', 'access-control-allow-origin': '*', 'cache-control': 'no-store' }); res.end(b || ''); });
+// `db`: another profile's saved data ({ meta, games: { id: doc }, reviews, deck }); the writes the page makes (/__set/<coll>/<id>, /__del/...) stay in `data`
+export async function dbServer(n, db = null) {
+  const data = db || buildDb(n);
+  const srv = http.createServer((req, res) => {
+    const h = { 'content-type': 'application/json', 'access-control-allow-origin': '*', 'cache-control': 'no-store' };
+    if (req.method === 'POST') { let t = ''; req.on('data', c => { t += c; }); req.on('end', () => { const [, op, a, b] = req.url.split('/'); const body = JSON.parse(t || 'null');
+      if (op === '__set') { if (a === 'meta') data.meta = body; else (data[a] ||= {})[b] = body; } else if (op === '__del' && data[a]) delete data[a][b];
+      res.writeHead(200, h); res.end('{}'); }); return; }
+    const k = req.url.slice(1).replace('.json', ''), b = data[k] ? JSON.stringify(data[k]) : '';
+    res.writeHead(b ? 200 : 404, h); res.end(b);
+  });
   await new Promise(r => srv.listen(0, '127.0.0.1', r));
-  return { url: 'http://127.0.0.1:' + srv.address().port, close: () => srv.close() };
+  return { url: 'http://127.0.0.1:' + srv.address().port, data, close: () => srv.close() };
 }
 // answer the page's firebase imports with the fakes
 export async function installFake(ctx) {
