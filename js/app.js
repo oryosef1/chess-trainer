@@ -106,6 +106,21 @@ function seedFetch(url) {
   seedReq = { url, p }; p.catch(() => { if (seedReq && seedReq.p === p) seedReq = null; });
   return p;
 }
+// The seed request starts at once, before the sign-in and the saved data, for a device that has opened a profile with a seed (as v44 did; the
+// request waited for the saved settings in v45, so the 3.6 MB download began only when the games' own download did, on one slow link, and
+// the load went past the "stuck" screen). The device's copy of the config (ctCfg, kept by keepCfg) names the seed; a device from v44 has
+// only the Chess.com name (ccUser:<profile>), which js/legacy.js turns into the config. Another account's copy is never read: the
+// uid is the last one this device saw (ctUid). Nothing for a stranger's profile (no seed in it).
+function earlySeed() {
+  try {
+    const prof = store.currentProfile(), uid = localStorage.getItem('ctUid');
+    let cfg = uid ? JSON.parse(localStorage.getItem(`ctCfg:${uid}:${prof}`) || 'null') : null;
+    if (!cfg || !cfg.seed) { const u = localStorage.getItem('ccUser:' + prof) || (uid && localStorage.getItem(`ccUser:${uid}:${prof}`)); if (u) { cfg = { ccUser: u }; LEG.migrate(cfg, u); } }
+    const url = cfg && LEG.seedUrl(cfg.seed);
+    if (url) seedFetch(url).catch(() => {});
+  } catch (e) { /* no storage: the request starts when the saved settings are read */ }
+}
+earlySeed();
 // which games come in (S.meta.games). Import and the background sync both go through parsePgn.
 const gamesMode = () => (S.meta && S.meta.games) || 'rapid';
 const isBlitz = () => gamesMode() === 'blitz';   // a blitz profile brings in rapid and blitz games: its screens never say "rapid" alone
@@ -178,6 +193,9 @@ const GC = { ...Object.fromEntries(['tactics', 'calc', 'mine', 'endgames', 'less
 // a bare line icon in the text's own colour, for the review's pills and buttons (no tile behind it, whatever the look does to .ic)
 const rvi = name => `<svg class="rvi" viewBox="0 0 24 24" aria-hidden="true">${ICONS[name] || ''}</svg>`;
 const ic = (name, color = 'var(--soft)', cls = '') => `<span class="ic ${cls}" style="--c:${color}" aria-hidden="true"><svg viewBox="0 0 24 24">${ICONS[name] || ''}</svg></span>`;
+
+// a small "?" that opens a short explanation: the secondary text of a screen lives behind it, not in the way (css/buttons.css .qm)
+const qm = html => `<details class="qm"><summary aria-label="What is this?">?</summary><div class="qmb">${html}</div></details>`;
 
 /* ---------------- state ---------------- */
 const S = { games: [], queue: [], byId: {}, byRid: {}, cls: {}, clsStale: new Set(), labels: {}, labm: {}, skf: {}, openings: null, reviews: {}, deck: {}, cards: {}, meta: {}, imported: new Set(), seedCount: 0,
@@ -366,7 +384,9 @@ function metaEarly(meta) {
 }
 async function loadSeed() {
   const p = seedFetch(seedUrl()); seedReq = null; // taken: its games become the app's (a later load fetches afresh)
+  try { (globalThis.__stage ||= []).push([Math.round(performance.now()), 'seed']); } catch (e) { /* none */ }
   const seed = await p;
+  try { globalThis.__stage.push([Math.round(performance.now()), 'seed read']); } catch (e) { /* none */ }
   S.seedCount = seed.length;
   S.seedOpp = new Map(seed.map(g => [g.end, g.opp])); S.gamesV = (S.gamesV || 0) + 1; // (the lessons' own-game positions: oppOfEnd)
   const fresh = new Set(seedFresh(seed, S.games)); // the same game already stored under another id (a pasted one) is not added twice
@@ -2055,8 +2075,10 @@ function vGame(rid, plyArg, { preview = false } = {}) {
     }, 1500);
   }
   const renderOpen = () => openingPanel($('#rv-open'), { moves: rv.inLine() ? rv.sans() : g.san.slice(0, cur), startFen: g.startFen, color: me, leftColor: me, exclude: g.id, fen: rv.inLine() ? rv.fen() : fens[cur] });
+  // what people play here (not while a Retry or Fix asks for his move: the popular move would be a hint); a tap on a move plays it as a line on the board
+  const renderExp = () => { if (retry) { const e = $('#rv-exp'); if (e) { e.innerHTML = ''; if (e._exp) { e._exp.token++; if (e._exp.io) e._exp.io.disconnect(); e._exp.io = null; e._exp.seen = false; } } return; } explorerAt($('#rv-exp'), { fen: rv.inLine() ? rv.fen() : fens[cur], onPlay: san => { const u = sanToUci(rv.inLine() ? rv.fen() : fens[cur], san); if (u) lineMove(u); } }); };
   function decorate() {
-    sheet(false); setEval(); updateInfo(); paintClocks(); renderMoves(); renderOpen(); renderCoach(); renderBar(); paintLayer(); paintGraph(); markSeen();
+    sheet(false); setEval(); updateInfo(); paintClocks(); renderMoves(); renderOpen(); renderExp(); renderCoach(); renderBar(); paintLayer(); paintGraph(); markSeen();
     if (board && rv.inLine() && !lineOn && !retry) vArrow();
     else if (board && cur > 0 && !lineOn && !retry) {
       const L = LB[cur - 1], p = cur - 1;
@@ -2095,6 +2117,7 @@ function vGame(rid, plyArg, { preview = false } = {}) {
         <div class="row rvmore rvfilt"><button type="button" class="chip" id="rv-filter" hidden></button></div>
         <div class="row rvmore rvsheet" id="rv-sheet"><button type="button" class="alt" id="rv-sum">${rvi('reply')}<span>${esc(RT.backSummary)}</span></button><button type="button" class="alt" id="playhere">${rvi('play')}<span>Play on</span></button><button type="button" class="alt" id="analyze">${rvi('search')}<span>Analyze here</span></button></div>
         <div id="rv-open"></div>
+        <div id="rv-exp" class="explwrap"></div>
         <div id="rv-graph" class="rvgraph small" role="img" aria-label="White's winning chances"></div>
         <div class="moves" id="mv"></div><p class="note deepnote" id="deepnote" hidden></p></section>
       <div class="actions" id="gameact"><button type="button" class="alt" id="rv-retry">${esc(RT.retry)}</button><button type="button" class="alt" id="rv-line">${esc(RT.showLine)}</button><button type="button" id="rv-next">${esc(RT.nextKey)}</button><button type="button" class="alt" id="rv-skip" hidden>${esc(RT.skip)}</button><button type="button" id="rv-fnext" hidden>${esc(RT.nextMistake)}</button><button type="button" id="rv-lback" data-key="enter" data-esc hidden>Back to the game</button><button type="button" class="alt" id="rv-opts" aria-haspopup="true" aria-expanded="false" aria-controls="rv-sheet"><span aria-hidden="true">⋯</span> <span>${esc(RT.more)}</span></button></div>`;
@@ -2358,7 +2381,7 @@ function vGame(rid, plyArg, { preview = false } = {}) {
     const p = fix.list[fix.k], my = ++tok; cur = p + 1; lineOn = false; moreOpen = false; retry = { p, state: 'ask', fix: true }; rv.leave();
     if (board.inputOn) board.disable(); board.free = false;
     clearTimeout(seenT); seenT = null;
-    sheet(false); setEval(); updateInfo(); paintClocks(); renderMoves(); renderOpen(); renderCoach(); renderBar(); paintLayer(); paintGraph();
+    sheet(false); setEval(); updateInfo(); paintClocks(); renderMoves(); renderOpen(); renderExp(); renderCoach(); renderBar(); paintLayer(); paintGraph();
     board.set(fens[p], false).then(() => { if (my !== tok || sid !== SID || !retry || retry.p !== p) return; if (p > 0) board.lastMove(g.uci[p - 1]); board.enable(me); });
   }
   // his try is checked: the engine's move as an arrow (his wrong try in red), and the moment counts as seen
@@ -2613,7 +2636,7 @@ function boardDemo(el, { start, moves, me, firstLast = null, notes = null, marks
     if (k < played.length) {
       const mine = steps[k].split(' ')[1] === me;
       board.arrow(played[k], mine ? 'good' : 'bad');
-      el.querySelector('.dt').innerHTML = `${note}${mine ? 'Green arrow: your next move' : 'Red arrow: his next move'}, ${esc(sans[k])}. Tap ▶.`;
+      el.querySelector('.dt').innerHTML = `${note}${mine ? 'Your next move' : 'His next move'}: ${esc(sans[k])}`;
     } else el.querySelector('.dt').innerHTML = `${note}${notes ? '' : `End of the line: ${esc(sans.join(' '))}.`}`;
     el.querySelector('.di').textContent = `${k} of ${played.length}`;
     el.querySelector('.dp').disabled = k <= 0; el.querySelector('.dn').disabled = k >= steps.length - 1; // (at an end a step does nothing: it says so)
@@ -3071,8 +3094,8 @@ function vGroup(k) {
 function treeCost(T) {
   const reg = regOf(T), m = cardsOf(T), total = reg.cards.size; let known = 0; for (const id of reg.cards.keys()) if (m[id]) known++;
   const st = treeStart(T), cap = PL.treeNewCap({ limit: newLimit(), ageDays: treeAge(T) }), days = cap > 0 ? Math.ceil((total - known) / cap) : 0;
-  const t = !st ? `Not started · ${total} moves · about ${days} days to learn at ${cap} a day` : known < total && days ? `Started ${shortDate(st)} · ${known} of ${total} moves known · about ${days} days left at ${cap} a day` : `Started ${shortDate(st)} · ${known} of ${total} moves known`;
-  return `<small class="tcost">${esc(t)}</small>`;
+  const chips = [!st ? `${total} moves` : `${known} of ${total} moves`, days ? (!st ? `about ${days} days to learn` : `about ${days} days left`) : ''].filter(Boolean);
+  return chips.map(t => `<span class="tcost">${esc(t)}</span>`).join('');
 }
 function vOpenings() {
   if (!hasRep()) return vNoRep();
@@ -3080,14 +3103,14 @@ function vOpenings() {
   const card = T => {
     const n = treeLearned(T).length, d = treeDue(T).length, nx = treeNext(T), cr = crest(T);
     return `<a class="tcard${cr ? ' wcrest' : ''}" href="#${T.route}" data-tree="${T.key}">${cr}<div class="tc-top"><b>${esc(T.name)}</b><span class="tag ${d ? 'acc' : ''}">${d ? `${d} move${d > 1 ? 's' : ''} due` : nx ? 'Next: new line' : 'All learned'}</span></div>
-      <small>${esc(T.sub)} · you play ${T.you}</small><div class="meter"><i class="good" style="width:${Math.round(n / T.P.length * 100)}%"></i></div><small>${n} of ${T.P.length} lines learned</small>${treeCost(T)}</a>`;
+      <small>${esc(T.sub)} · you play ${T.you}</small><div class="meter"><i class="good" style="width:${Math.round(n / T.P.length * 100)}%"></i></div><div class="tchips"><span class="tcost">${n} of ${T.P.length} lines</span>${treeCost(T)}</div></a>`;
   };
   // a prep tree (one game, one opponent): its own card under Prep, with the switch that puts it in the daily plan
   const prepCard = T => {
     const n = treeLearned(T).length, d = treeDue(T).length, nx = treeNext(T), on = prepOn(T), cr = crest(T);
     return `<div class="tcard prepcard" data-prep="${T.key}"><a class="tclink${cr ? ' wcrest' : ''}" href="#${T.route}">${cr}<div class="tc-top"><b>${esc(T.name)}</b><span class="tag ${d ? 'acc' : ''}">${d ? `${d} move${d > 1 ? 's' : ''} due` : nx ? 'Next: new line' : 'All learned'}</span></div>
-      <small>${esc(T.sub)} · you play ${T.you}</small><div class="meter"><i class="good" style="width:${Math.round(n / T.P.length * 100)}%"></i></div><small>${n} of ${T.P.length} lines learned</small></a>
-      <button type="button" class="item nochev sw prepsw" data-prep="${T.key}" role="switch" aria-checked="${on}"><span><b>In your daily plan</b><br><small>${on ? 'Its moves come up on Today with your other openings.' : 'Off: its moves wait here and are not on Today.'}</small></span><span class="switch"><i></i></span></button></div>`;
+      <small>${esc(T.sub)} · you play ${T.you}</small><div class="meter"><i class="good" style="width:${Math.round(n / T.P.length * 100)}%"></i></div><div class="tchips"><span class="tcost">${n} of ${T.P.length} lines</span></div></a>
+      <button type="button" class="item nochev sw prepsw" data-prep="${T.key}" role="switch" aria-checked="${on}"><span><b>In your daily plan</b><br><small>${on ? 'Its moves are in Today\'s plan.' : 'Off: not in Today\'s plan.'}</small></span><span class="switch"><i></i></span></button></div>`;
   };
   const preps = prepTrees();
   const sd = surDue().length;
@@ -3156,7 +3179,7 @@ async function vScout(site, ...rest) {
   S.meta.scouts = S.meta.scouts || [];
   const recent = S.meta.scouts.slice(0, 8);
   const form = `<section class="card" style="margin-top:8px"><h2>Who do you play?</h2>
-    <p class="soft">Type his username. The app reads his recent games (up to 300, no bullet) and shows what he plays against your lines.</p>
+    <p class="note">His recent games (up to 300, no bullet) show what he plays against your lines.</p>
     <div class="row" role="group" aria-label="Site" id="sites"><button type="button" class="opt ${site !== 'lichess' ? 'on' : ''}" data-site="chesscom" aria-pressed="${site !== 'lichess'}">Chess.com</button><button type="button" class="opt ${site === 'lichess' ? 'on' : ''}" data-site="lichess" aria-pressed="${site === 'lichess'}">Lichess</button></div>
     <input id="scu" class="field" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Username" value="${esc(user || '')}" aria-label="Username">
     <div class="row"><button type="button" id="scgo">Scout him</button></div><p class="msg" id="scmsg"></p></section>`;
@@ -3302,7 +3325,7 @@ function prepForWire(site, user) {
   };
 }
 // "No username? Tell me what he plays": his name, your colour, a date, his openings by name
-const prepByOpeningHtml = () => `<section class="card" id="byop"><h2>${esc(PT.byHead)}</h2><p class="soft">${esc(PT.bySub)}</p>
+const prepByOpeningHtml = () => `<section class="card" id="byop"><h2>${esc(PT.byHead)}</h2>
   <input id="bname" class="field" autocomplete="off" maxlength="40" placeholder="${esc(trNow(PT.byName))}" aria-label="${esc(trNow(PT.byName))}">
   <div class="chips" role="group" id="bcol"><button type="button" class="on" data-c="w">${esc(PT.imWhite)}</button><button type="button" data-c="b">${esc(PT.imBlack)}</button></div>
   <label class="soft" for="bdate">${esc(PT.dateLabel)}</label><input type="date" id="bdate" class="field" min="${localDate()}">
@@ -3350,8 +3373,7 @@ function vPrep(id) {
   const head = `<section class="card prephead"><div class="prep-top"><b data-notr>${esc(prep.name)}</b>${src}</div>${srcLine}${reason}
     ${when ? `<p class="soft" id="pwhen">${esc(when)}</p>` : ''}
     <p><b>${esc(PT.head(R.n, R.all.pct))}</b></p><div class="meter"><i class="good" style="width:${R.all.pct}%"></i></div>
-    ${sparOppRow()}<div class="row"><button type="button" id="pdrill">${esc(PT.drill)}</button><button type="button" class="alt" id="pspar">${esc(PT.spar)}</button></div>
-    <p class="note">${esc(PT.drillSub)}</p><p class="note">${esc(PT.sparSub)}</p></section>`;
+    ${sparOppRow()}<div class="row"><button type="button" id="pdrill">${esc(PT.drill)}</button><button type="button" class="alt" id="pspar">${esc(PT.spar)}</button>${qm(`<p class="note">${esc(PT.drillSub)}</p><p class="note">${esc(PT.sparSub)}</p>`)}</div></section>`;
   const parts = prep.parts.map((pt, pi) => {
     const t = prep.parts.length > 1 ? (pt.side === 'w' ? PT.whenWhite : PT.whenBlack) : PT.linesHead;
     const rows = pt.lines.map((L, k) => {
@@ -3862,7 +3884,7 @@ function vTree(T) {
   }).join('');
   const cardN = Object.keys(m).filter(id => reg.cards.has(id)).length;
   view.innerHTML = `${topbar(T.name, { sub: `${learned.length} of ${T.P.length} lines learned · ${cardN} moves · you play ${T.you}`, close: 'openings' })}
-    <section class="hero" style="margin-top:8px">${dueN ? `<h2>${dueN} move${dueN > 1 ? 's' : ''} to review</h2><p>Each one comes as a position on the board. Play your move from memory.</p>` : next && block ? `<h2>${esc(block)}</h2><p>Your moves keep coming back on their schedule. New lines open up again soon.</p>` : next ? `<h2>Next: ${esc(next.name)}</h2><p>A few new moves, each with its reason. Then from memory until it's clean.</p>` : '<h2>Every piece learned</h2><p>Moves come back on their own schedule: the better you know one, the later.</p>'}
+    <section class="hero" style="margin-top:8px">${dueN ? `<h2>${dueN} move${dueN > 1 ? 's' : ''} to review</h2><p>Each one comes as a position on the board. Play your move from memory.</p>` : next && block ? `<h2>${esc(block)}</h2><p>Your moves keep coming back on their schedule. New lines open up again soon.</p>` : next ? `<h2>Next: ${esc(next.name)}</h2><p>New moves with reasons, then from memory.</p>` : '<h2>Every piece learned</h2><p>Moves come back on their own schedule: the better you know one, the later.</p>'}
     ${dueN ? `<button type="button" id="rev">Review now</button>` : ''}${next && !dueN && !block ? `<button type="button" id="learn">Learn it</button>` : ''}
     ${pend.length ? `<p class="note" id="pend" style="margin:10px 0 0">${pend.length} new move${pend.length > 1 ? 's' : ''} ready again at ${hhmm(pendAt)} · <a href="#${T.route}" id="chk"><b>Check now</b></a></p>` : ''}
     </section>
@@ -4034,6 +4056,7 @@ function vCaroLine(...parts) {
   view.innerHTML = `${topbar(P.name, { sub: it ? `Learned · ${!st.n ? 'no moves yet' : st.due ? `${st.due} of ${st.n} moves due` : `next move ${egDaysLike(st.nextDue)}`}` : 'Not learned yet', close: T.route })}
     <div class="boardwrap"><div class="board" id="b"></div>${navHtml()}</div>
     <section class="panel"><p class="linemoves">${moves.map((m, n) => `${n % 2 === 0 ? (n / 2 + 1) + '.' : ''}${m}`).join(' ')}</p>
+      <div id="expl" class="explwrap"></div>
       <div class="helpbox"><p><b>The plan from here</b></p><p>${esc(P.plan.text)}</p></div>
       ${wrong.length ? `<h3 style="margin:16px 0 8px">Natural moves that are wrong</h3><div class="list">${wrong.map((o, i) => `<button type="button" class="item" data-w="${i}"><span><b>${esc(o.t)}</b></span></button>`).join('')}</div><div id="wwhy"></div>` : ''}
       ${trap ? `<h3 style="margin:16px 0 8px">A trap to know</h3><div class="helpbox warn"><p>${esc(trap.text)}</p><div id="trap"></div></div>` : ''}
@@ -4045,7 +4068,14 @@ function vCaroLine(...parts) {
   anaHere(() => ({ moves: shownU, color: T.side }));
   // ◀ ▶ under the board: the line's moves, from move 1 to its end
   const lfens = fensFrom(ANA_START, end.u); let lat = end.u.length;
-  boardNav({ at: () => lat, n: () => end.u.length, noLive: true, go: async p => { lat = Math.max(0, Math.min(p, end.u.length)); shownU = end.u.slice(0, lat); await board.set(lfens[lat], true); board.lastMove(lat ? end.u[lat - 1] : null); } });
+  // what people play from the position on the board, with the line's own move marked and how popular it is (the line's end: no move to mark)
+  const paintExpl = () => {
+    const fen = lfens[lat], mine = lat < moves.length ? moves[lat] : null, yours = new Chess(fen).turn() === T.side;
+    explorerAt($('#expl'), { fen, mark: mine ? { san: mine } : null, markLabel: yours ? 'Your move' : 'In your line', markSays: yours ? 'Your line plays' : 'Your line expects',
+      onPlay: san => { const u = sanToUci(fen, san); if (u) openAnalysis(ANA_START, T.side, here(), { moves: [...shownU, u] }); } });
+  };
+  boardNav({ at: () => lat, n: () => end.u.length, noLive: true, go: async p => { lat = Math.max(0, Math.min(p, end.u.length)); shownU = end.u.slice(0, lat); await board.set(lfens[lat], true); board.lastMove(lat ? end.u[lat - 1] : null); paintExpl(); } });
+  paintExpl();
   for (const b of view.querySelectorAll('[data-w]')) b.onclick = async () => {
     const o = wrong[+b.dataset.w]; shownU = end.u.slice(0, qk);
     await board.set(qfen, false); if (qk > 0) board.lastMove(sanLine(moves.slice(0, qk).join(' ')).u[qk - 1]);
@@ -4435,7 +4465,7 @@ function piece(P0, mode, done) {
   if (window.__ct) window.__ct.line = { k: () => k, errors: () => errors, round: () => round, streak: () => streak, id: P0.id, tree: T.key };
   const toStart = async () => { k = round === 'guided' ? 0 : memStart; await board.set(fenAt(k), false); if (k > 0) board.lastMove(ucis[k - 1]); };
   const phase = () => {
-    $('#phase').textContent = round === 'guided' ? 'Step 1 of 3: learn it. Each move comes with its reason.'
+    $('#phase').textContent = round === 'guided' ? 'Step 1 of 3: learn it.'
       : slipped || streak ? `From memory: ${streak} of ${NEED} clean in a row.` : 'Step 2 of 3: play it from memory.';
   };
   const paint = () => {
@@ -4502,7 +4532,7 @@ function piece(P0, mode, done) {
     const opts = shuffle(Q.options.map((o, i) => typeof o === 'string' ? { t: o, ok: i === Q.answer } : { ...o, ok: i === Q.answer }));
     const ucis = opts.map(o => { if (!o.san) return null; try { const m = new Chess(fen).move(o.san); return m.from + m.to; } catch (e) { return null; } });
     for (const sq of Q.mark || []) board.mark(sq, 'hint');
-    $('#msg').className = 'msg'; $('#msg').textContent = 'Think first: look at the marked squares, then pick.';
+    $('#msg').className = 'msg'; $('#msg').textContent = '';
     $('#why').innerHTML = `<div class="helpbox"><p><b>${esc(Q.q)}</b></p><div class="list" id="qopts">${opts.map((o, i) => `<button type="button" class="alt" data-i="${i}" style="text-align:left;min-height:44px;padding:8px 12px">${esc(o.t)}</button>`).join('')}</div><div id="qwhy"></div></div>`;
     setTimeout(() => showBelowBoard($('#msg')), 50);
     const show = i => { board.clearArrows && board.clearArrows(); if (ucis[i]) board.arrow(ucis[i], opts[i].ok ? 'good' : 'bad'); };
@@ -5536,7 +5566,7 @@ function blindStep(level, list, i, right) {
   const n0 = c.moveNumber();
   const lineTxt = words.map((s, j) => { const ply = (me === 'w' ? 0 : 1) + j; return `${ply % 2 === 0 ? `${n0 + Math.floor(ply / 2)}.` : j === 0 ? `${n0}...` : ''}${s}`; }).join(' ');
   $('#prompt').textContent = `Don't move the pieces. Picture these moves: ${lineTxt}`;
-  $('#msg').className = 'msg'; $('#msg').textContent = `Then find ${me === 'w' ? 'White' : 'Black'}'s next move: tap the piece's square (where it stands after those moves), then its target.`;
+  $('#msg').className = 'msg'; $('#msg').textContent = `Then find ${me === 'w' ? 'White' : 'Black'}'s next move: tap the piece, then its target.`;
   let from = null;
   const off = board.onTap(async sq => {
     if (!from) { from = sq; board.mark(sq, 'hint'); if ($('#clr')) $('#clr').disabled = false; return; }
@@ -5562,7 +5592,7 @@ function blindStep(level, list, i, right) {
 /* ---- weekly report: This week and Last week (js/stats.js snapshot, the numbers of Me's This week card), the rating line, the villains, your focus ---- */
 function vWeek() {
   const sn = snap(), a = sn.week, b = sn.prev, R = sn.recent, r = a.rating, f = SX.perGameText;
-  const spark = R.elo.length > 1 ? `${ratingLine(R, 70)}<p class="note" style="margin:0" data-st="recent-line">Your last ${R.n} games: ${R.lo} to ${R.hi}, now ${R.now}.</p>` : '';
+  const spark = R.elo.length > 1 ? `${ratingLine(R, 70)}<p class="note" style="margin:0" data-st="recent-line">Last ${R.n} games: ${R.lo} to ${R.hi}, now ${R.now}</p>` : '';
   const vs = sn.villains.filter(v => v.total);
   const better = vs.filter(v => v.rate < v.base).sort((x, y) => (x.rate - x.base) - (y.rate - y.base))[0];
   const worse = vs.filter(v => v.rate > v.base).sort((x, y) => (y.rate - y.base) - (x.rate - x.base))[0];
@@ -5577,7 +5607,7 @@ function vWeek() {
     <section class="hero" id="wk-hero" style="margin-top:8px"><h2 data-st="week-n" data-v="${a.n}">${a.n} ${gamesWord(a.n)}${a.pct != null ? `, ${a.pct}% score` : ''}</h2><p data-st="week-rating" data-v="${r.from != null ? `${r.from}>${r.to}` : ''}">${r.from != null ? `Rating ${r.from} → ${r.to} (${sign(r.diff)}).` : 'No games this week yet.'} Last week: ${b.n} games${b.pct != null ? `, ${b.pct}%` : ''}.</p></section>
     ${spark ? `<section class="card" id="wk-rating"><h2>Your rating</h2>${spark}</section>` : ''}
     <section class="card" id="wk-blunders"><h2>Blunders</h2><div class="stat"><div><b class="num" data-st="week-bpg">${f(a.perGame)}</b>a game this week</div><div><b class="num" data-st="prev-bpg">${f(b.perGame)}</b>a game last week</div></div>
-      ${better ? `<p class="note">Better: <b>${esc(better.name)}</b> (${better.rate.toFixed(2)} a game, usually ${better.base.toFixed(2)}).</p>` : ''}${worse ? `<p class="note">Worse: <b>${esc(worse.name)}</b> (${worse.rate.toFixed(2)} a game, usually ${worse.base.toFixed(2)}).</p>` : ''}</section>
+      ${better ? `<p class="note vsrow up">Better: <b>${esc(better.name)}</b> (${better.rate.toFixed(2)} a game, usually ${better.base.toFixed(2)}).</p>` : ''}${worse ? `<p class="note vsrow down">Worse: <b>${esc(worse.name)}</b> (${worse.rate.toFixed(2)} a game, usually ${worse.base.toFixed(2)}).</p>` : ''}</section>
     <section class="card" id="wk-training"><h2>Training this week</h2><div class="stat"><div><b class="num">${days.filter(([, x]) => Object.entries(x).some(([k2, v]) => k2 !== 'date' && typeof v === 'number' && v > 0)).length + trainedToday}</b>days trained</div><div><b class="num">${sum('puzzles')}</b>puzzles</div></div><div class="stat"><div><b class="num">${learned}</b>new lines and lessons</div><div><b class="num">${sum('lesson')}</b>lessons played</div></div></section>
     ${m.length ? focusCard(m, 'wk-focus') : `<section class="card" id="wk-focus"><h2>${esc(SX.FOCUS_TITLE)}</h2><p>Keep the routine: Today's plan every day, and review every loss before the next game.</p></section>`}`;
   wireFocus(m);
@@ -5717,7 +5747,7 @@ function vSpar(...args) {
     const first = T.side === 'w' ? 0 : 1, gs = S.games.filter(g => { if (!g.san || treeForGame(g) !== T) return false; const r = caroMatch(g); return !!r && !(r.who === 'me' && r.L === first); }); // games that played the tree's opening
     const a = SP.bookStay(T, gs.slice(0, 20)), b = SP.bookStay(T, gs.slice(20, 40));
     const cmp = a && b ? (a.median > b.median ? SPT.bookUp(b.median) : a.median < b.median ? SPT.bookDown(b.median) : SPT.bookSame) : '';
-    return `<div class="item nochev"><span><b>${esc(T.name)}</b><br><small>${esc(a ? SPT.bookStay(a.median) : SPT.bookNone)}</small>${cmp ? `<br><small class="soft">${a.median > b.median ? '↑ ' : a.median < b.median ? '↓ ' : ''}<span>${esc(cmp)}</span></small>` : ''}</span></div>`;
+    return `<div class="item nochev"><span><b>${esc(T.name)}</b>${cmp ? `<br><small class="soft">${a.median > b.median ? '↑ ' : a.median < b.median ? '↓ ' : ''}<span>${esc(cmp)}</span></small>` : ''}</span><span class="tag">${esc(a ? SPT.bookStay(a.median) : SPT.bookNone)}</span></div>`;
   }).join('');
   view.innerHTML = `${topbar(SPT.title, { sub: SPT.pickSub, close: 'openings' })}
     <div class="chips spfmt" role="group" style="margin:12px 0 4px"><button type="button" data-fmt="spar" class="${fmt === 'spar' ? 'on' : ''}"><b>${esc(SPT.fmtSpar)}</b> <small>${esc(SPT.fmtSparSub)}</small></button><button type="button" data-fmt="recall" class="${fmt === 'recall' ? 'on' : ''}"><b>${esc(SPT.fmtRecall)}</b> <small>${esc(SPT.fmtRecallSub)}</small></button></div>
@@ -7693,6 +7723,11 @@ async function finishCourse(L) {
   return { ...L, steps: convLessonSteps(data, { simplifyHint: CONCEPT_HINT.simplify }) };
 }
 
+/* ---- the opening explorer panel (js/explorer.js): what people play from this position; loaded the first time a panel is on screen ---- */
+// el: the container; o: { fen, onPlay(san), mark, markLabel, markSays }. The module and the shards are fetched only when a panel is drawn and visible.
+function explorerAt(el, o) { if (el) import('./explorer.js').then(M => M.explorerPanel(el, { rating: myLevel(), tr: trNow, esc, lang: getLang(), ...o })).catch(() => {}); }
+const sanToUci = (fen, san) => { try { const m = new Chess(fen).move(san); return m.from + m.to + (m.promotion || ''); } catch (e) { return null; } };
+
 /* ---- analysis board with a coach ---- */
 // Words for an evaluation, from White's point of view (lines are stored in White's view).
 function evalWords(line) {
@@ -7745,12 +7780,15 @@ function anaBoard(root, { start, startLast = null, color = 'w', back = 'train', 
       <div class="evalrow" id="evrow"><div class="evalbar" role="img" aria-label="White's winning chances"><i id="evw"></i></div><b id="evt" style="font-size:calc(14px*var(--desk-scale,1))">…</b></div>
       <div id="opening"></div><div id="coach"></div>
       <div id="rv-graph" class="rvgraph small" role="img" aria-label="White's winning chances" hidden></div>
-      <div class="moves" id="mv" style="margin-top:10px"></div><p class="note" id="mvempty" style="margin-top:10px">Make a move on the board.</p><p class="note rvhint" id="vhint" hidden>${LT.tryVar}</p>
-      <h3 id="lh" style="margin:12px 0 6px;font-size:calc(15px*var(--desk-scale,1));color:var(--soft)">Engine's best move <button type="button" class="ghost" id="morel" style="min-height:32px;padding:0 10px;font-size:calc(13px*var(--desk-scale,1))">${DESKQ.matches ? 'Show 1' : 'Show 3'}</button></h3><div class="list" id="lines"></div>
+      <div class="moves" id="mv" style="margin-top:10px"></div><p class="note" id="mvempty" style="margin-top:10px"></p><p class="note rvhint" id="vhint" hidden>${LT.tryVar}</p>
+      <div id="expl" class="explwrap"></div>
+      <h3 id="lh" style="margin:12px 0 6px;font-size:calc(15px*var(--desk-scale,1));color:var(--soft)">Engine's best move <button type="button" class="ghost" id="morel" style="min-height:32px;padding:0 10px;font-size:calc(13px*var(--desk-scale,1))">${DESKQ.matches ? 'Show one line' : 'Show 3 lines'}</button></h3><div class="list" id="lines"></div>
       <div id="pos" style="margin-top:12px"></div>
     </section>
     <div class="actions" id="aact"><button type="button" class="alt" id="aprev" aria-label="Back">◀</button><button type="button" class="alt" id="anext" aria-label="Forward">▶</button><button type="button" id="aback" data-key="enter" data-esc hidden>Back to the game</button><button type="button" class="alt" id="aflip">Flip</button><button type="button" class="alt" id="apos">Set up position</button></div>`;
   setBd(new Board($('#b'), { fen: start, orientation: orient, onMove: uci => moved(uci), noFlip: true }));
+  // on a computer the ◀ ▶ Flip Position row sits right under the eval bar, above the boxes that change height with each move, so it never moves while he steps (Or, 2026-12-19)
+  if (DESKQ.matches) { const act = $('#aact'), ev = $('#evrow'); if (act && ev) { act.classList.add('anatop'); ev.after(act); } }
   const evSide = () => { const e = $('.evalbar'); if (e) e.classList.toggle('bdown', orient === 'b'); }; evSide(); // White's part on White's side of the board
   bd.enable(null);
   // the badge layer of the game review, over the board
@@ -7782,10 +7820,13 @@ function anaBoard(root, { start, startLast = null, color = 'w', back = 'train', 
     openingPanel(el, { moves: line.slice(1, cur + 1).map(x => x.san), startFen: init ? undefined : line[0].fen, color: orient, leftColor: orient, fen: line[cur].fen }); // out of book only for the side he looks from, and only where a tree of that side has the position
   }
   loadOpenings().then(() => { if (alive()) paintOpening(); });
+  // what people play here: tapping a move plays it on this board
+  const exOn = () => PREF.anaExplorer !== false; // the ⚙ option "Opening explorer": off hides the panel at once (and nothing is fetched)
+  const paintExpl = () => { const el = $('#expl'); if (el) el.style.display = exOn() ? '' : 'none'; if (exOn()) explorerAt(el, { fen: line[cur].fen, onPlay: san => { const u = sanToUci(line[cur].fen, san); if (u) play(u); }  }); };
   async function show() {
     const my = ++token, h = line[cur];
     await bd.set(h.fen, true); bd.lastMove(h.uci); bd.enable(null);
-    paintMoves(); paintMark(); paintAGraph(); paintOpening();
+    paintMoves(); paintMark(); paintAGraph(); paintOpening(); paintExpl();
     $('#aprev').disabled = cur <= 0; $('#anext').disabled = cur >= line.length - 1; // (a button at the end of the line does nothing: it says so)
     putCoach(h);
     if (cur > 0 && !h.coach && engOn() && (fbOn() || arOn())) coach(h);
@@ -7964,25 +8005,35 @@ function anaBoard(root, { start, startLast = null, color = 'w', back = 'train', 
   };
   $('#aback').onclick = backToGame;
   $('#aprev').onclick = () => { if (cur > 0) { cur--; show(); } };
-  $('#morel').onclick = () => { showAll = !showAll; $('#morel').textContent = showAll ? 'Show 1' : 'Show 3'; show(); };
+  $('#morel').onclick = () => { showAll = !showAll; $('#morel').textContent = showAll ? 'Show one line' : 'Show 3 lines'; show(); };
   $('#anext').onclick = () => { if (cur < line.length - 1) { cur++; show(); } };
   const turnTo = o => { orient = o; evSide(); bd.destroy(); setBd(new Board($('#b'), { fen: line[cur].fen, orientation: orient, onMove: uci => moved(uci), noFlip: true })); ensureLayer(); bd.lastMove(line[cur].uci); bd.enable(null); paintMark(); };
   $('#aflip').onclick = () => turnTo(orient === 'w' ? 'b' : 'w');
   $('#apos').onclick = () => {
     const recent = S.games.slice(0, 8);
     $('#pos').innerHTML = `${recent.length ? `<div class="helpbox"><p><b>Review one of your games</b></p><div class="list">${recent.map(x => `<button type="button" class="item" data-rv="${x.rid}"><span><b>${nm(x.opp)}</b> <small>${shortDate(x.end * 1000)} · ${S.cls[x.id].score === 1 ? 'won' : S.cls[x.id].score === 0 ? 'lost' : 'draw'}</small>${fpBadge(x) ? `<br>${fpBadge(x)}` : ''}</span></button>`).join('')}</div></div>` : ''}<div class="helpbox"><p><b>Set up a position</b></p><div class="row"><button type="button" class="alt" id="pstart">Start position</button><button type="button" class="alt" id="pcopy">Copy position</button></div>
-      <p class="note" style="margin-top:8px">Or paste a position (FEN):</p><textarea id="pfen" style="min-height:60px"></textarea><div class="row" style="margin-top:6px"><button type="button" id="pset">Use it</button></div><p class="msg" id="pmsg"></p></div>`;
+      <p class="note" style="margin-top:8px">Or paste a position (FEN) or a game (PGN):</p><textarea id="pfen" style="min-height:60px"></textarea><div class="row" style="margin-top:6px"><button type="button" id="pset">Use it</button></div><p class="msg" id="pmsg"></p></div>`;
     showBelowBoard($('#pos'));
     const reset = fen => { R = { fen, uci: null, san: null, k: 0, prev: null }; main = []; rec = { vars: [], seq: 0 }; free = true; sel = null; line = [R]; cur = 0; $('#pos').innerHTML = ''; if (orient !== color) turnTo(color); show(); }; // (a set-up position: its own orientation again)
     for (const b of $('#pos').querySelectorAll('[data-rv]')) b.onclick = () => openReview(b.dataset.rv);
     $('#pstart').onclick = () => reset(new Chess().fen());
     $('#pcopy').onclick = async () => { try { await navigator.clipboard.writeText(line[cur].fen); $('#pmsg').textContent = 'Copied.'; } catch (e) { $('#pmsg').textContent = line[cur].fen; } };
-    $('#pset').onclick = () => { const f = $('#pfen').value.trim(); try { new Chess(f); reset(f); } catch (e) { $('#pmsg').className = 'msg bad'; $('#pmsg').textContent = 'That isn\'t a valid position.'; } };
+    $('#pset').onclick = () => {
+      const f = $('#pfen').value.trim();
+      try { new Chess(f); reset(f); return; } catch (e) { /* not a FEN: maybe a PGN */ }
+      // a PGN (his game, a study, a Chess.com analysis with side lines): its main line opens here from its start (Or, 2026-12-19)
+      try {
+        const g = new Chess(); g.loadPgn(f);
+        const h = g.history({ verbose: true }); if (!h.length) throw new Error('no moves');
+        openAnalysis(h[0].before, color, back, { moves: h.map(m => m.from + m.to + (m.promotion || '')), ply: h.length });
+      } catch (e) { $('#pmsg').className = 'msg bad'; $('#pmsg').textContent = 'That isn\'t a valid position or game.'; }
+    };
   };
   /* ----- the options (the ⚙ in the top bar): what the board shows of the engine; each switch is a pref, applied at once ----- */
   $('.topbar .bsz').insertAdjacentHTML('beforebegin', `<button type="button" class="aopt" aria-haspopup="true" aria-label="${esc(trNow(LT.options))}" title="${esc(trNow(LT.options))}"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M12 3v3M12 18v3M3 12h3M18 12h3M5.6 5.6l2.1 2.1M16.3 16.3l2.1 2.1M18.4 5.6l-2.1 2.1M7.7 16.3l-2.1 2.1"/></svg></button>`);
   const applyOpts = () => {
     $('#evrow').style.display = evOn() ? '' : 'none';
+    paintExpl();
     $('#lh').style.display = $('#lines').style.display = lnOn() ? '' : 'none';
     if (!engOn()) engine.cancelOwner(owner); // (the running search stops, the queued ones answer with nothing)
   };
@@ -9502,13 +9553,14 @@ const shapeChips = () => SHAPE_CHIPS.map(([v, l, sub]) => `<button type="button"
 const markShape = () => { for (const c of document.querySelectorAll('#shapeopts .shapeopt')) { const on = c.dataset.v === PREF.shape; c.classList.toggle('on', on); c.setAttribute('aria-pressed', on); c.querySelector('.shapeprev').innerHTML = shapeArt(c.dataset.v); } };
 // the credit (CC BY-SA asks for the authors and the licence): the Latin names and the licence link are isolated left-to-right, so a Hebrew line never splits them
 const shapeCredit = () => { const he = getLang() === 'he'; return `<p class="note shapecredit" data-notr>${he ? 'הצורות הסטנדרטיות: כלי <bdi dir="ltr">cburnett</bdi> של ' : 'Standard shapes: the <bdi dir="ltr">cburnett</bdi> pieces by '}<bdi dir="ltr">Colin M.L. Burnett</bdi>${he ? ' ושל ' : ' and '}<bdi dir="ltr">Rfc1394</bdi>${he ? ', רישיון ' : ', licence '}<a href="https://creativecommons.org/licenses/by-sa/3.0/" target="_blank" rel="noopener"><bdi dir="ltr">CC&nbsp;BY-SA&nbsp;3.0</bdi></a>.</p>`; };
-// Credits (GPL asks for the source and the licence): Stockfish, Maia, the standard pieces. English and Hebrew inline, like the piece credit; names and licences stay left-to-right
+// Credits (GPL asks for the source and the licence): Stockfish, Maia, the opening explorer's games, the standard pieces. English and Hebrew inline, like the piece credit; names and licences stay left-to-right
 const creditsCard = () => {
   const he = getLang() === 'he', L = (t, u) => `<a href="${u}" target="_blank" rel="noopener"><bdi dir="ltr">${t}</bdi></a>`, B = t => `<bdi dir="ltr">${t}</bdi>`;
   const row = (what, name, lic, url) => `<p class="note" data-notr>${what}: ${L(name, url)}, ${he ? 'רישיון' : 'licence'} ${B(lic)}.</p>`;
   return `<section class="card" id="creditscard"><h2>${he ? 'קרדיטים' : 'Credits'}</h2>
     ${row(he ? 'מנוע השחמט' : 'Chess engine', 'Stockfish 19', 'GPLv3', 'https://github.com/official-stockfish/Stockfish')}
     ${row(he ? 'היריב שמשחק כמו בן אדם' : 'The opponent that plays like a human', 'Maia (CSSLab, University of Toronto)', 'GPL-3.0', 'https://github.com/CSSLab/maia-chess')}
+    ${row(he ? 'נתוני סייר הפתיחות' : 'Opening explorer data', 'lichess.org database, Dec 2017', 'CC0', 'https://database.lichess.org/')}
     ${row(he ? 'הצורות הסטנדרטיות' : 'Standard piece shapes', 'cburnett (Colin M.L. Burnett)', 'CC BY-SA 3.0', 'https://creativecommons.org/licenses/by-sa/3.0/')}
     <p class="note" data-notr>${he ? 'קוד המקור של האפליקציה' : 'The source code of this app'}: ${L('github.com/oryosef1/chess-trainer', 'https://github.com/oryosef1/chess-trainer')}.</p></section>`;
 };
@@ -9784,7 +9836,7 @@ function vImport() {
   const liFile = `${LI.LI}/api/games/user/${encodeURIComponent(liUser())}?max=${LI.SYNC_MAX}&perfType=${LI.perfsOf(gamesMode()).join(',')}&clocks=true&evals=true&opening=true`; // (a PGN file)
   view.innerHTML = `${topbar('Import games', { close: 'games' })}<section class="card" style="margin-top:8px">
     <h2>${cc && li ? 'New games from Chess.com and Lichess' : li ? 'New games from Lichess' : 'New games from Chess.com'}</h2>
-    <p class="note" id="lastg">${last ? `Last game in the app: ${esc(last.opp)}, ${shortDate(last.end * 1000)}. ` : ''}Games you already have are skipped.</p>
+    <p class="note" id="lastg">${last ? `Last game: ${esc(last.opp)}, ${shortDate(last.end * 1000)}` : ''}</p>
     <button type="button" id="fetchcc" style="width:100%">Check for new games</button>
     <details style="margin-top:10px"><summary class="soft">Or from a downloaded file</summary>
     ${cc ? `<a class="btnlink" href="${url(now)}" target="_blank" rel="noopener"><span>1</span>Download this month's games</a>` : ''}
@@ -10063,7 +10115,7 @@ async function runImport2(text, li = null) {
   const bl = done.reduce((s, g) => s + nBl(g), 0), clean = done.filter(g => !nBl(g)).length;
   sfx.good();
   const freshIds = new Set(done.map(x => x.id)); const surN = Object.values(S.deck).filter(x => x.kind === 'sur' && surOn(x) && freshIds.has(x.gameId) && x.reps === 0).length;
-  { const lg = $('#lastg'); if (lg && newest) lg.textContent = `Last game in the app: ${newest.opp}, ${shortDate(newest.end * 1000)}. Games you already have are skipped.`; }
+  { const lg = $('#lastg'); if (lg && newest) lg.textContent = `Last game: ${newest.opp}, ${shortDate(newest.end * 1000)}`; }
   pr.innerHTML = `<p class="msg ok">${done.length} game${done.length > 1 ? 's' : ''} added. ${clean} of ${done.length} without a clear blunder${bl ? `; ${bl} blunder${bl > 1 ? 's' : ''} to fix` : ''}.</p>${surN ? `<p class="banner">${surN === 1 ? 'Your opponent played a move' : `Your opponents played ${surN} moves`} your lines don't cover. <a href="#surprise">Learn the answer${surN === 1 ? '' : 's'}</a>.</p>` : ''}
     <div class="row"><a href="#game-${newest.rid}"><button type="button">Review the newest game</button></a><a href="#today"><button type="button" class="alt">Today</button></a></div>`;
   S.sync.ready = null; refreshPill();

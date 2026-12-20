@@ -38,6 +38,7 @@
 <link rel="stylesheet" href="css/look-study.css">
 <link rel="stylesheet" href="css/set-skins.css">
 <link rel="stylesheet" href="css/base.css">
+<link rel="stylesheet" href="css/buttons.css">
 <link rel="stylesheet" href="lib/cm-assets/chessboard.css">
 <link rel="stylesheet" href="lib/cm-assets/extensions/markers/markers.css">
 <link rel="stylesheet" href="lib/cm-assets/extensions/arrows/arrows.css">
@@ -177,7 +178,9 @@ addEventListener('error', function (e) { if (!window.__bootErr) window.__bootErr
 setTimeout(function () {
   var sk = document.querySelector('#view .skel'); if (!sk) return;
   var esc = function (t) { return String(t).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); };
+  var st = (window.__stage || []).map(function (x) { return x[1] + ' ' + (x[0] / 1000).toFixed(1) + 's'; }).join(', ');
   sk.innerHTML = '<div class="pagehead"><h1>Chess trainer</h1></div><section class="card"><p><b>The app is stuck while loading ' + esc(window.__boot || 'the page') + '.</b></p>'
+    + (st ? '<p class="soft">Reached: ' + esc(st) + '</p>' : '')
     + (window.__bootErr ? '<p class="soft">Error: ' + esc(window.__bootErr) + '</p>' : '')
     + '<p>If nothing changes within a minute, tap Try again. If it stays stuck: close Chrome fully (phone Settings, Apps, Chrome, Force stop), then open the app again. Send Claude a screenshot of this if that does not help.</p>'
     + '<button type="button" onclick="location.reload()">Try again</button></section>';

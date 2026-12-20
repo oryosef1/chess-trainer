@@ -16,7 +16,7 @@ test('opponent names and short dates are placeholders', () => {
   assert.deepEqual(mask('Against Mirnuiy, Dec 15').t, 'Against ⟦0⟧, ⟦1⟧');
   assert.deepEqual(mask('Your game against Anand_mini, move 14').t, 'Your game against ⟦0⟧, move ⟦1⟧');
   assert.deepEqual(mask('vs abdol1963 (1742)').t, 'vs ⟦0⟧ (⟦1⟧)');
-  assert.deepEqual(mask('Last game in the app: Mirnuiy, 15 Dec. Games you already have are skipped.').t, 'Last game in the app: ⟦0⟧, ⟦1⟧. Games you already have are skipped.');
+  assert.deepEqual(mask('Last game: Mirnuiy, 15 Dec').t, 'Last game: ⟦0⟧, ⟦1⟧');
   assert.equal(mask('Mark 5 may 5').t, 'Mark ⟦0⟧ may ⟦1⟧');
 });
 test('a player named like a word-list button (Hint, Next) is not made a placeholder', () => {
@@ -30,10 +30,10 @@ test('the sentences the hunters found in English have Hebrew', () => {
   setNames(['Mirnuiy']);
   for (const s of [
     'You play White', 'vs Mirnuiy (1742)', 'From your game against Mirnuiy', 'Against Mirnuiy, Dec 15', 'Your game against Mirnuiy, Dec 11', 'Coached · engine about 1750',
-    'Your move: this is in your repertoire.', 'Score 0', 'White to move', 'Tap e6 (you are Black)', 'Make a move on the board.', 'Your move. The engine plays at about 1800.', 'You are White. Play your line.',
+    'Your move: this is in your repertoire.', 'Score 0', 'White to move', 'Tap e6 (you are Black)', 'Your move. The engine plays at about 1800.', 'You are White. Play your line.',
     'Resign…', 'Next question', 'Meet your villains', 'Weak-spot puzzles', 'Forks, pins, mates…', '3 min, 5 min or Survival', 'Best 20', 'Back on schedule', 'Move freely, the coach explains', 'Scouted before',
     "You take where the swap loses material. 4 in the last 7 days: 0.10 a game, 0.06 before that.", '9 times in your last 40 games a winning position slipped away.', '13 times in your last 40 games he had a tactic against you.',
-    ". You don't save a piece that is already attacked. Do its villain drill every day, and the \"Find his reply\" drill.", 'Last game in the app: Mirnuiy, Dec 15. Games you already have are skipped.',
+    ". You don't save a piece that is already attacked. Do its villain drill every day, and the \"Find his reply\" drill.", 'Last game: Mirnuiy, Dec 15',
     'Step 2 of 3: play it from memory.', 'White played 1.e4. Play c5 (green arrow).', 'Now play it again, from memory.', 'Not this one. The move is c5.', 'From memory: 0 of 2 clean in a row.',
     '1 slip. Back to 0 of 2: once more, from memory.', 'Clean! 1 of 2 in a row.', 'Step 3 of 3: the plan.', 'Clean from memory!', 'Check the plan', 'Try another answer.', 'The right move is c5.',
     'Out of your repertoire', 'Blunder check: a4', 'Mistake: one retry', 'Keep my move', 'Your game, played on from here', "Why Ba6 doesn't work", 'Try another move', 'Play the book move',

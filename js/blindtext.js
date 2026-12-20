@@ -74,6 +74,9 @@ export const T = {
   startBtn: 'Start the game', thinking: 'Thinking…', moves: 'Moves', resign: 'Resign', hisMove: san => `He plays ${san}.`, fromGame: label => `The game starts after ${label}.`,
   noGames: 'No games to start from yet.', startsAfter: 'Starts from a position of one of your games.',
   results: { win: 'You won.', loss: 'You lost.', draw: 'Draw.', resign: 'You resigned.', mate: 'Checkmate.', stalemate: 'Stalemate.' },
+  boardView: 'Board view', viewHidden: 'Hidden', viewLast: 'Last move only', viewGhost: 'Ghost', pieceStays: 'The piece stays', secs: n => `${n} s`, untilNext: 'Until the next move',
+  viewNote: { hidden: 'No board. Moves are text.', last: 'An empty board. Only the piece that just moved shows, and you move by tapping or dragging.', ghost: 'Every piece shows very faintly. You move by tapping or dragging.' },
+  typeInstead: 'Type a move instead', noPiece: 'None of your pieces there, try again.', stuck: 'That piece has no move, try again.', promoteTo: 'Promote to', boardLabel: 'The board',
   gameScore: n => `Game score ${n}`, review: 'Review the game', newGame: 'New game', theGame: 'The game', engineFail: 'The computer did not answer. It plays a quick move.',
 };
 const SQ = ['e4', 'c7', 'h2'];
@@ -93,6 +96,7 @@ export function allSamples() {
   add(`+3 XP · ${T.xpSee}`, `+5 XP · ${T.xpGame}`, T.notMove('Nf3', 'Nc3'), T.youPlay('w'), T.youPlay('b'), T.recite, T.giveUp, T.gaveUp, T.lineDone, T.noLines, T.nextLine, T.slipNote, T.noPuzzles, T.loading, T.graded);
   add(T.typeMove, T.play, T.back, T.clear, T.illegal, T.ambiguous, T.writeFirst);
   add(T.headline(8, 10), T.score(120), T.newBest, T.time('1:23'), T.peeks(2), T.illegals(1), T.up(4), T.down(2), T.stays(3), T.missed);
+  add(T.boardView, T.viewHidden, T.viewLast, T.viewGhost, T.pieceStays, T.secs(3), T.untilNext, Object.values(T.viewNote), T.typeInstead, T.noPiece, T.stuck, T.promoteTo, T.boardLabel);
   add(T.gameTitle, T.youAre, T.white, T.black, T.strength, T.club, T.startFrom, T.startNormal, T.startGame, T.startBtn, T.thinking, T.moves, T.resign, T.hisMove('Nf6'), T.fromGame('14.Nf3'), T.noGames, T.startsAfter);
   add(Object.values(T.results), T.gameScore(97), T.review, T.newGame, T.theGame, T.engineFail);
   void SQ;

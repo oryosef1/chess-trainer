@@ -1,4 +1,4 @@
-// Brilliant and Great (js/review.js labelMove, LABV 2, 2026-12-18) on hand-made positions: a real sacrifice, a pseudo-sacrifice, an obvious
+// Brilliant and Great (js/review.js labelMove, LABV 3, 2026-12-20) on hand-made positions: a real sacrifice, a pseudo-sacrifice, an obvious
 // recapture, the capture of a hanging piece, a promotion, en passant, a king walk, a short line. The engine's lines are written by hand (White's
 // view, centipawns); ev.q is the quick search's move (QUICK_DEPTH), Brilliant's "a glance does not see it" test. Great has no quick search:
 // the only move (the next best GREAT_GAP = 20 or more worse) that is not obvious (no check, no capture that wins material, no recapture).
@@ -21,7 +21,7 @@ const GREEK = 'r1bq1rk1/pppn1ppp/4p3/3pP3/3P4/3B1N2/PPP2PPP/RNBQK2R w KQ - 0 8';
 const greek = o => label(GREEK, 'd3h7', { best: [150, ['d3h7', 'g8h7', 'f3g5']], second: [20, ['e1g1']], reply: [150, ['g8h7', 'f3g5', 'h7g8', 'd1h5', 'f8e8', 'h5h7']], ...o });
 
 test('a real sacrifice the quick search does not see is Brilliant', () => {
-  assert.equal(LABV, 2);
+  assert.equal(LABV, 3);
   assert.equal(greek({ q: 'e1g1' }).label, 'brilliant');
   // the deficits: +1 after Bxh7+ (a pawn taken), then 2 down after Kxh7 and still 2 after Ng5+
   assert.deepEqual(sacrifice(GREEK, after(GREEK, 'd3h7'), line(150, ['g8h7', 'f3g5', 'h7g8'])).deficits, [-1, 2, 2]);
@@ -32,7 +32,10 @@ test('the same sacrifice is only Best when the quick search finds it, and waits 
   assert.equal(r.label, 'best'); assert.equal(r.quick, 'brilliant');
 });
 test('no Brilliant when the game is decided, when another move is nearly as good, or when the move loses', () => {
-  assert.notEqual(greek({ q: 'e1g1', best: [600, ['d3h7']], reply: [600, ['g8h7', 'f3g5', 'h7g8']] }).label, 'brilliant'); // 86% before: decided
+  // decided without the move (LABV 3: the SECOND line is what he had; the best line is the position after the sacrifice itself)
+  assert.notEqual(greek({ q: 'e1g1', best: [900, ['d3h7']], second: [600, ['e1g1']], reply: [900, ['g8h7', 'f3g5', 'h7g8']] }).label, 'brilliant'); // 86% even without it
+  assert.equal(greek({ q: 'e1g1', best: [900, ['d3h7']], second: [600, ['e1g1']], reply: [900, ['g8h7', 'f3g5', 'h7g8']] }).label, 'best');
+  assert.equal(greek({ q: 'e1g1', best: [900, ['d3h7']], second: [150, ['e1g1']], reply: [900, ['g8h7', 'f3g5', 'h7g8']] }).label, 'brilliant'); // winning with it, not without: Brilliant
   assert.equal(greek({ q: 'e1g1', second: [120, ['e1g1']] }).label, 'best'); // the next best only 2.5 worse: not the only good move
   assert.equal(greek({ q: 'e1g1', reply: [100, ['g8h7', 'f3g5', 'h7g8']] }).label, 'best'); // loses 4.5 by the line after it: the engine's move, Best, not Brilliant
 });
@@ -117,4 +120,54 @@ test('an only move a glance finds is Great now (2026-12-18: the quick search is 
   assert.equal(label(fen, 'g1f3', { best: [300, ['g1f3']], second: [140, ['e2e4']], reply: [300, ['e7e6', 'e2e4']] }).label, 'best');
   // a check is never Great: Bxf7+ in the pseudo-sacrifice above, however much better than the rest
   assert.equal(pseudo('d1d8').label, 'best');
+});
+
+/* ---- LABV 3 (2026-12-20): "already winning" is judged by the second line; real games, Stockfish 20 plies, 4 lines (lines in White's view) ---- */
+const mate = (v, pv) => ({ t: 'm', v, pv });
+function real(fen, uci, lines, next, o = {}) { // lines: the engine's lines before the move; next: the first line after it
+  const ev = { b: lines[0].pv[0], l: lines, ...(o.q ? { q: o.q } : {}) };
+  return labelMove({ fen, fenAfter: after(fen, uci), uci, ev, evNext: { b: next.pv[0], l: [next] }, ply: 40, greatOK: true, prevCapTo: o.prevCapTo || null, prevFens: o.prevFens || [] });
+}
+// Game A (Bini's), 23.Qe5 Rh2+!!: a rook given with mate to follow; the king cannot take it (Kxh2 Qxe5+), Kg3 is the engine's reply. The second best, Qxe5, is 0.00.
+const RH2 = '2k4r/ppp2p2/4pq1p/4Q3/7P/1NP2p1K/PP3Pr1/R3R3 b - - 3 23';
+const rh2 = o => real(RH2, 'g2h2', [mate(-6, ['g2h2', 'h3g3', 'h8g8', 'e5g5', 'h2g2', 'g3h3']), line(42, ['f6e5', 'e1e5', 'g2f2', 'e5e3']), line(214, ['f6d8', 'b3d4'])], mate(-5, ['h3g3', 'h8g8', 'e5g5', 'h2g2', 'g3h3']), o);
+test('Game A: Rh2+!! is Brilliant: the best line is mate, but without it he has 0.00 (a rook offered and declined is a sacrifice)', () => {
+  assert.equal(rh2({ q: 'f6e5' }).label, 'brilliant');
+  assert.equal(sacrifice(RH2, after(RH2, 'g2h2'), mate(-5, ['h3g3', 'h8g8', 'e5g5']), [], 'g2h2').sac, true);
+  assert.equal(sacrifice(RH2, after(RH2, 'g2h2'), mate(-5, ['h3g3', 'h8g8', 'e5g5']), []).sac, false); // (by the line alone the rook is not taken)
+  assert.equal(rh2({}).quick, 'brilliant'); // it waits for the quick search like any Brilliant
+});
+// Game A, 16...Nf3+: a real knight sacrifice, the engine's move (+7.0), but he has +5.6 with Rg8 as well: already winning. Not Brilliant, not Great (a check; 3% apart).
+const NF3 = '2kr3r/ppp2p1p/4pn2/4nq2/6pP/1NP5/PP3PP1/R1B1RQK1 b - - 0 16';
+test('Game A: 16...Nf3+ stays not Brilliant (he was already winning without it)', () => {
+  const r = real(NF3, 'e5f3', [line(-701, ['e5f3', 'g1h1', 'h8g8', 'b3d4', 'f5h5', 'd4f3']), line(-558, ['h8g8', 'e1e5', 'f5e5', 'c1g5']), line(-520, ['h7h6', 'e1e5'])], line(-701, ['g2f3', 'h8g8', 'b3d4', 'f5h5']), { q: 'h7h6' });
+  assert.equal(r.label, 'best');
+});
+// Game B (Or's, chess.com 190186890532), 39...Bxc4!!: a bishop given (dxc4 Rxf3); +1.5 against -6.0 for the next best: the only move that does not lose.
+const BXC4 = '5k2/5p2/2p1b3/R7/1pPpP2P/pr1P1P2/2K5/3N4 b - - 3 39';
+test('Game B: 39...Bxc4!! is Brilliant: the only move that does not lose, and the bishop stays given', () => {
+  const r = real(BXC4, 'e6c4', [line(-150, ['e6c4', 'd3c4', 'b3f3', 'c4c5', 'b4b3', 'c2b1']), line(603, ['b3d3', 'c2d3']), line(723, ['b3c3', 'd1c3'])], line(-150, ['d3c4', 'b3f3', 'c4c5', 'b4b3', 'c2b1']), { q: 'b3d3' });
+  assert.equal(r.label, 'brilliant');
+  // the quick search (depth 4) plays Bxc4 too: still Brilliant, every other move loses (the next best is 7%); never waits for the quick search
+  const l = [line(-150, ['e6c4', 'd3c4', 'b3f3', 'c4c5']), line(603, ['b3d3', 'c2d3'])], nx = line(-150, ['d3c4', 'b3f3', 'c4c5', 'b4b3']);
+  assert.equal(real(BXC4, 'e6c4', l, nx, { q: 'e6c4' }).label, 'brilliant');
+  assert.equal(real(BXC4, 'e6c4', l, nx).quick, undefined);
+  // with a next best of 40% a glance that finds it is a Best (the test is waived only when everything else loses)
+  assert.equal(real(BXC4, 'e6c4', [l[0], line(40, ['b3d3'])], nx, { q: 'e6c4' }).label, 'best');
+});
+// Game B, 16...Rxb3: Rxb3 axb3 Qxa1, the exchange won back at once: +2.3 against 0.00. A sacrifice for one move only: Great, not Brilliant.
+const RXB3 = '1r2r1k1/p4pbp/2p1bnp1/2ppp3/q1P1P1P1/1P1P1N1P/P1KBQP2/R1N4R b - - 0 16'.replace('R1N4R', 'R2N3R');
+test('Game B: 16...Rxb3 is Great (an exchange sacrifice that wins the material back within 2 plies is not Brilliant)', () => {
+  const lines = [line(-226, ['b8b3', 'a2b3', 'a4a1', 'd2c3', 'a1a2', 'c3b2']), line(0, ['a4a6', 'd1c3', 'h7h6']), line(11, ['a4a3', 'd1c3', 'a3a6'])];
+  const next = line(-226, ['a2b3', 'a4a1', 'd2c3', 'a1a2', 'c3b2']);
+  const r = real(RXB3, 'b8b3', lines, next, { q: 'a4a6' });
+  assert.equal(r.label, 'great'); assert.equal(r.quick, undefined);
+  assert.equal(sacrifice(RXB3, after(RXB3, 'b8b3'), next, [], 'b8b3').sac, false); // the material is back after Qxa1
+  assert.equal(real(RXB3, 'b8b3', lines, next, {}).label, 'great'); // never waits on the quick search
+  // the same move with the second line already winning for him (87%): nothing to find, Best
+  assert.equal(real(RXB3, 'b8b3', [line(-900, ['b8b3', 'a2b3', 'a4a1']), line(-600, ['a4a6'])], next, { q: 'a4a6' }).label, 'best');
+});
+test('no label from missing data: one stored line, or a second line that is only a bound', () => {
+  assert.equal(real(RH2, 'g2h2', [mate(-6, ['g2h2', 'h3g3', 'h8g8'])], mate(-5, ['h3g3', 'h8g8', 'e5g5'])).label, 'best');
+  assert.equal(real(RH2, 'g2h2', [mate(-6, ['g2h2', 'h3g3', 'h8g8']), { ...line(42, ['f6e5']), bnd: 'upper' }], mate(-5, ['h3g3', 'h8g8', 'e5g5']), { q: 'f6e5' }).label, 'best');
 });

@@ -1,7 +1,7 @@
 // See it blind (docs/specs/2026-12-19-visualise.md), with Or's backup (CT_BACKUP) in memory mode: a round of each drill and a short blind game on the
 // phone in English and Hebrew and on a 3440 screen, with right and wrong answers, an illegal try, a peek, the summary and Home.
 //   CT_BACKUP=~/Downloads/chess-trainer-backup-2026-12-15.json node e2e/blind.mjs      (CT_ONLY=phone-en,phone-he,wide-en picks devices)
-// Shots: blind-<squares|paths|follow|puzzles|lines|game>-phone-{en,he}, blind-train-3440, blind-squares-3440.
+// Shots: blind-<squares|paths|follow|puzzles|lines|game|game-lastmove|game-ghost>-phone-{en,he}, blind-train-3440, blind-squares-3440.
 import { chromium } from 'playwright';
 import { existsSync } from 'node:fs';
 import { launch, openApp, loadBackup, errors, noHorizontalScroll, shot, visibleEnglish, opponentNames } from './helpers.mjs';
@@ -100,6 +100,72 @@ export async function blind({ url, browser }) {
       await page.click('#rev'); await sleep(page, 1200);
       check(dev, 'game: Review the game opens the analysis board', await page.evaluate(() => location.hash === '#analysis' && !!document.querySelector('#view .board, #view .boardwrap')));
       await go(page, 'see-gm', 600);
+
+      /* ---- the blind game with a board: last move only (the piece goes after 3 s, or stays until the next move) and ghost ---- */
+      const pieces = () => page.evaluate(() => [...document.querySelectorAll('#gbd .pieces > g[data-piece]')].map(g => g.getAttribute('data-piece') + '@' + g.getAttribute('data-square')));
+      const pt = async sq => { const r = await page.evaluate(() => { const b = document.querySelector('#gbd svg').getBoundingClientRect(); return { x: b.left, y: b.top, w: b.width, h: b.height }; }); const f = 'abcdefgh'.indexOf(sq[0]), k = +sq[1]; return [r.x + (f + .5) / 8 * r.w, r.y + (8 - k + .5) / 8 * r.h]; };
+      const tap = async sq => { const [x, y] = await pt(sq); await page.mouse.click(x, y); await sleep(page, 120); };
+      const drag = async (a, b) => { const [x, y] = await pt(a), [x2, y2] = await pt(b); await page.mouse.move(x, y); await page.mouse.down(); await page.mouse.move((x + x2) / 2, (y + y2) / 2, { steps: 4 }); await page.mouse.move(x2, y2, { steps: 4 }); await page.mouse.up(); };
+      const msgBad = () => page.evaluate(() => document.querySelector('#msg').classList.contains('bad') && /\S/.test(document.querySelector('#msg').textContent));
+      const clearMsg = () => page.evaluate(() => { const m = document.querySelector('#msg'); m.className = 'msg'; m.textContent = ''; });
+      const startGame = async (mode, fade) => {
+        await go(page, 'see-gm', 900);
+        await page.evaluate(() => { window.__ct.fixedReply = ['e7e5', 'b8c6']; });
+        await page.click('.opt[data-g=color][data-v=w]'); await page.click(`.opt[data-g=view][data-v=${mode}]`);
+        if (mode === 'last') await page.click(`.opt[data-g=fade][data-v="${fade}"]`);
+        check(dev, `${mode}: the setup shows the fade choice only for last move`, await page.evaluate(() => document.querySelector('#fadebox').hidden) === (mode !== 'last'));
+        await noEnglish();
+        await page.click('#go'); await page.waitForSelector('#gbd .pieces', { state: 'attached', timeout: 20000 }); await sleep(page, 300);
+      };
+      const replyIn = async re => { await page.waitForFunction(r => new RegExp(r).test(document.querySelector('#bgml')?.textContent || ''), re.source, { timeout: 20000 }); await sleep(page, 60); };
+      for (const [mode, fade] of [['last', '3'], ['ghost', '5'], ['last', 'next']]) {
+        const tag = `${mode}${mode === 'last' ? ':' + fade : ''}`, ck = (n, ok, i) => check(dev, `${tag}: ${n}`, ok, i);
+        await startGame(mode, fade);
+        const start = await pieces();
+        ck(mode === 'last' ? 'the board starts empty, with its coordinates' : 'every piece is on the board', mode === 'last' ? start.length === 0 && await page.evaluate(() => document.querySelectorAll('#gbd svg .coordinates').length > 0 || /[a-h]/.test(document.querySelector('#gbd svg').textContent)) : start.length === 32, start.length);
+        if (mode === 'ghost') { const op = await page.evaluate(() => +getComputedStyle(document.querySelector('#gbd .pieces')).opacity); ck('the pieces are faint (15%)', Math.abs(op - 0.15) < 0.02, op); }
+        ck('the move list and the picker (behind Type a move instead) are there', await page.evaluate(() => !!document.querySelector('#bgml') && !!document.querySelector('#bgtype #sanin') && document.querySelector('#pkplay').hidden));
+        await noEnglish();
+        if (phone) { const sc = await noHorizontalScroll(page); ck('no sideways scroll', sc.ok, `${sc.scrollWidth}>${sc.clientWidth}`); }
+        if (fade === 'next') {
+          await tap('e2'); await tap('e4'); await replyIn(/e5/); await sleep(page, 3600);
+          ck('the piece stays until the next move', (await pieces()).join() === (mode === 'last' ? 'bp@e5' : (await pieces()).join()) && (await pieces()).length === 1);
+          await page.click('#give'); await page.waitForSelector('#hub', { timeout: 10000 }); await page.click('#hub'); await sleep(page, 400); continue;
+        }
+        // a tap on an empty square, and on his opponent's piece, are penalised like an illegal move
+        await tap('e4'); ck('a tap on an empty square is penalised', await msgBad()); await noEnglish(); await clearMsg();
+        await tap('e7'); ck('a tap on the computer\'s piece is penalised', await msgBad()); await clearMsg();
+        await tap('e2'); ck('a tap on his own piece picks it (a selection mark, no penalty)', !(await msgBad()) && await page.evaluate(() => document.querySelectorAll('#gbd .marker.mk-sel').length === 1));
+        await tap('e5'); ck('an illegal destination is penalised', await msgBad()); await clearMsg();
+        await tap('e2'); await tap('e4');          // from memory: the pawn goes to e4
+        await page.waitForFunction(() => /1\.e4/.test(document.querySelector('#bgml')?.textContent || ''), null, { timeout: 20000 });
+        const mine = await pieces();
+        ck(mode === 'last' ? 'after his move only his piece shows, on its new square' : 'after his move the board still has 32 faint pieces', mode === 'last' ? mine.join() === 'wp@e4' : mine.length === 32 && mine.includes('wp@e4'), mine.join());
+        await replyIn(/e5/);
+        const his = await pieces();
+        ck(mode === 'last' ? 'after the reply only his piece shows (one piece)' : 'after the reply the board has 32 pieces with the pawn on e5', mode === 'last' ? his.join() === 'bp@e5' : his.length === 32 && his.includes('bp@e5'), his.join());
+        ck('the from-to highlight is shown', await page.evaluate(() => document.querySelectorAll('#gbd .marker.mk-last').length >= 2));
+        await noEnglish();
+        await drag('g1', 'f3');                   // a drag works too
+        await replyIn(/Nc6/);
+        const after = await pieces();
+        ck(mode === 'last' ? 'a drag from memory is accepted, one piece after the reply' : 'a drag from memory is accepted', mode === 'last' ? after.join() === 'bn@c6' : after.includes('wn@f3'), after.join());
+        await noEnglish();
+        if (mode === 'last') {
+          await shot(page, `blind-game-lastmove-${sfx}`);
+          await sleep(page, 3800);
+          ck('the piece fades out after 3 s', (await pieces()).length === 0, (await pieces()).join());
+          ck('the move list is still there', await page.evaluate(() => /Nc6/.test(document.querySelector('#bgml').textContent)));
+        } else await shot(page, `blind-game-ghost-${sfx}`);
+        await page.click('#peek'); await sleep(page, 300);
+        const pk = await page.evaluate(() => document.querySelectorAll('#peekb .pieces > g[data-piece]').length);
+        ck('the peek shows the real position', pk === 32, pk);
+        await page.waitForFunction(() => !document.querySelector('#peekov'), null, { timeout: 5000 });
+        await page.click('#give'); await page.waitForSelector('#again', { timeout: 10000 });
+        const sv = await page.evaluate(() => window.__ct.S.meta.see.game);
+        ck('the end counts the tries and the peek, and saves the board view', sv.illegals >= 4 && sv.peeks >= 1 && sv.last.view === mode, JSON.stringify(sv.last) + ' ill ' + sv.illegals);
+        ck('the choice is remembered on the setup', await (async () => { await page.click('#hub'); await sleep(page, 400); await go(page, 'see-gm', 700); return page.evaluate(m => document.querySelector(`.opt[data-g=view][data-v=${m}]`).getAttribute('aria-pressed') === 'true', mode); })());
+      }
 
       /* ---- Home from a screen of the module ---- */
       await go(page, 'see-sq', 800); await page.click('#go'); await sleep(page, 500);

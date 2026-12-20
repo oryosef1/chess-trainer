@@ -292,3 +292,22 @@ test('8. every sentence the drills say has Hebrew with its placeholders, and the
   assert.ok(read('../js/i18n-he.js').includes('HE_BLIND'), 'merged in js/i18n-he.js');
   assert.ok(read('../index.html').includes('css/blind.css'));
 });
+
+/* ---------- 9. the game's board view ---------- */
+test('9. the board view: one piece on its new square, the square under a touch from either side, picks and moves from memory, the saved choice', () => {
+  const c = new Chess(); const m = c.move('Nf3');
+  assert.equal(B.lastPieceFen(m), '8/8/8/8/8/5N2/8/8'); assert.equal(B.lastPieceFen(c.move('e5')), '8/8/8/4p3/8/8/8/8'); assert.equal(B.lastPieceFen(null), '8/8/8/8/8/8/8/8');
+  const pr = new Chess('8/P6k/8/8/8/8/8/K7 w - - 0 1').move({ from: 'a7', to: 'a8', promotion: 'q' }); assert.equal(B.lastPieceFen(pr), 'Q7/8/8/8/8/8/8/8');
+  for (const f of 'abcdefgh') for (let r = 1; r <= 8; r++) for (const o of ['w', 'b']) {   // the centre of every square reads back as that square, from both sides
+    const fi = 'abcdefgh'.indexOf(f), x = o === 'w' ? (fi + .5) / 8 : (7 - fi + .5) / 8, y = o === 'w' ? (8 - r + .5) / 8 : (r - .5) / 8;
+    assert.equal(B.squareAtPoint(x, y, o), f + r);
+  }
+  assert.equal(B.squareAtPoint(-0.01, .5), ''); assert.equal(B.squareAtPoint(.5, 1), '');
+  const g = new Chess();
+  assert.deepEqual(B.pickCheck(g, 'e2'), { ok: true }); assert.equal(B.pickCheck(g, 'e4').why, 'none'); assert.equal(B.pickCheck(g, 'e7').why, 'none'); assert.equal(B.pickCheck(g, 'a1').why, 'stuck');
+  assert.equal(B.movesBetween(g, 'e2', 'e4').length, 1); assert.equal(B.movesBetween(g, 'e2', 'e5').length, 0);
+  assert.equal(B.movesBetween(new Chess('8/P6k/8/8/8/8/8/K7 w - - 0 1'), 'a7', 'a8').length, 4);   // a promotion has four
+  assert.equal(B.blankGame().last.view, 'hidden');
+  const s = B.finishGame({}, { result: 'draw', view: 'last', fade: 'next', today: '2026-12-19' }).see.game.last; assert.equal(s.view, 'last'); assert.equal(s.fade, 'next');
+  const bad = B.finishGame({}, { result: 'draw', view: 'x', fade: '9', today: '2026-12-19' }).see.game.last; assert.equal(bad.view, 'hidden'); assert.equal(bad.fade, '5');
+});

@@ -71,3 +71,16 @@ html.rtl .seeopt span:not(.pi){direction:rtl}
   .seecard.seetwo > .seeside{grid-column:2;grid-row:1/span 6;align-self:start;background:var(--surface);border-radius:16px;padding:14px 18px;margin-top:6px}
   .seecard.seetwo > .seeside .seegrey{font-size:calc(22px*var(--desk-scale,1))}
 }
+/* the game's board view: an empty board with the last piece, or every piece faint; he moves by tapping or dragging on it (js/blindui.js, askMoveGame) */
+.seegb{margin:8px auto;-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent}
+.seegb .board{width:100%;aspect-ratio:1;touch-action:none;cursor:pointer}
+.seegb .board.seeghost .pieces{opacity:var(--ghost-op,.15)}
+.seegb .board .pieces{transition:opacity .5s}
+.seegb .board.seefade .pieces{opacity:0}
+html[data-motion=off] .seegb .board .pieces,body[data-motion=off] .seegb .board .pieces{transition:none}
+@media (prefers-reduced-motion:reduce){.seegb .board .pieces{transition:none}}
+.bgtype{margin:6px 0}.bgtype > summary{cursor:pointer;color:var(--soft);font-size:calc(14px*var(--desk-scale,1));padding:6px 0}
+.promo{display:inline-flex;gap:6px;vertical-align:middle;margin-inline-start:6px}
+.promobtn{min-height:calc(44px*var(--desk-scale,1));padding:0 8px;display:inline-flex;align-items:center;gap:4px}
+.promobtn span:not(.pi){display:none}
+@media (min-width:1000px){.seegb{max-width:calc(520px*var(--desk-scale,1))}}

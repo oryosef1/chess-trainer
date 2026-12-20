@@ -66,6 +66,15 @@ has no level, its strength is his choice.
   position, the whole game as text, the result, the score, the peeks and illegal tries. **Review the game** opens the analysis
   board with the game from its start (the normal game review is for imported games, so the analysis board is the simple, safe
   link); New game, Other drills.
+- **Board view** (Or, 2026-12-19: "see the board and only the opponent's / your last move"): a setup choice, saved in
+  `S.meta.see.game.last.view` (+ `fade`). **Hidden** is the mode above. **Last move only**: an empty board (squares, coordinates), and after
+  each move (his and the computer's reply) only the piece that just moved, on its new square, with the from-to highlight; the piece fades
+  after 3 s or 5 s (`fade`) or stays until the next move (`next`; the highlight stays either way). **Ghost**: every piece, at 15% opacity
+  (`GHOST_OPACITY`). In both he moves on the board by tapping (a piece, then its square) or dragging; the picker is behind "Type a move
+  instead". The app knows the real position: a tap on an empty square, on the computer's piece, or on a piece with no move, and an
+  illegal destination, each cost 1 point and count as an illegal try, like an illegal text move. A promotion asks for the piece. Peek,
+  the text move list, the score and the summary work in every view. Pure parts in `js/blind.js` (`lastPieceFen`, `squareAtPoint`,
+  `pickCheck`, `movesBetween`), the board in `js/blindui.js` (`paintBoard`, `askMoveGame`), styles `.seegb` in `css/blind.css`.
 - The engine's reply comes from `engine.search` and `pickReply` through one function that app.js gives the screen; with
   `window.__ct.fixedReply` set (dev only) the e2e seeds replies, as the sparring e2e does.
 
@@ -109,4 +118,4 @@ against BFS, bishop reachability, the position after N moves against chess.js, l
 puzzle pool at each level, Hebrew for every sentence, the service worker's file list. `e2e/blind.mjs` (registered in
 `e2e/run.mjs`) plays a round of each drill on the phone in English and Hebrew and on a 3440 screen, with right and wrong
 answers, a peek, the summary and Home, with no console errors, and one short blind game (an illegal try, a peek, a resignation).
-Shots: `blind-<drill>-phone-{en,he}`, `blind-game-phone-{en,he}`, `blind-train-3440`.
+Last-move and ghost games (a tap on an empty square is penalised, a tap move and a drag from memory are accepted, one piece shows after each move, it fades, peek, saved choice). Shots: `blind-<drill>-phone-{en,he}`, `blind-game-phone-{en,he}`, `blind-game-lastmove-phone-{en,he}`, `blind-train-3440`.
