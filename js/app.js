@@ -3,7 +3,7 @@ import { Board, restyleBoards, setsReady, setList, flipHook, inlinePieces, piece
 import * as store from './store.js';
 import * as engine from './engine.js';
 import * as TB from './tb.js';
-import { labelCounts, labelGame, labelMove, accuracy, keyMovesFound, quickPlies, QUICK_DEPTH, makeBook, LABV, OWN_BAD, TABLE, LABEL_SYM, LABEL_COLOR, keyMoments, reviewState, graphPoints, evShow, priceOfD5, openingName, LABELS, keyOrder, fixMoments, lostMiss, mistakePlies } from './review.js';
+import { labelCounts, labelGame, labelMove, accuracy, keyMovesFound, quickPlies, s2Of, QUICK_DEPTH, makeBook, LABV, OWN_BAD, TABLE, LABEL_SYM, LABEL_COLOR, keyMoments, reviewState, graphPoints, evShow, priceOfD5, openingName, LABELS, keyOrder, fixMoments, lostMiss, mistakePlies } from './review.js';
 import { monthUrls, pickNew, pickFresh, keyIndex, addKey, findSame, seedFresh, analyseQuick, due as syncDue, relabelInChunks, splitSaved, exportable, savePendingGame, deepAuto, newestFirst, etaMs, etaText } from './sync.js';
 import * as LI from './sites.js'; // games from Lichess (docs/specs/2026-12-19-new-users.md D2)
 import { T as RT, LABEL_EN } from './reviewtext.js';
@@ -595,13 +595,26 @@ async function deepCheck(g, onStep = null, sid = null, { save = null, stale = nu
 // The quick search of the labels (js/review.js QUICK_DEPTH; js/engine.js quickMove, an engine of its own: the main engine's hash is never
 // touched): every move whose Brilliant or Great waits on it gets ev.q, the move the quick search chooses there. A position whose search fails
 // is skipped for this session (QK.bad, logged) and the rest go on. -> { k: positions searched, failed }, or null when stopped (`stale`).
+// A Brilliant whose stored second line is in the gray zone first gets ev.s2, the position searched deeply with its top 2 lines (js/review.js S2_LO:
+// a shallow second line decided Game B's 39...Bxc4!! was no find); a background search through the engine queue, the budget of the deep check.
+// Then labelled again: the move may now need the quick search (round 2).
+const quickKey = (g, e) => g.id + ':' + e.ply + (e.quick === 's2' ? ':s2' : '');
+const quickLeft = (g, labels) => labels.some(e => e.quick && !QK.bad.has(quickKey(g, e)));
+const secondLine = async fen => s2Of(await engine.search(fen, { nodes: engine.budget('deep'), multipv: 2, bg: true, full: true }));
 async function quickCheck(g, { stale = null } = {}) {
-  const ps = quickPlies(labelGame(g)), fens = fensOf(g); let k = 0, failed = 0;
-  for (const i of ps) {
-    if (stale && stale()) return null;
-    const key = g.id + ':' + i; if (QK.bad.has(key) || !g.ev[i]) continue;
-    try { g.ev[i].q = await engine.quickMove(fens[i], QUICK_DEPTH); k++; }
-    catch (e) { QK.bad.add(key); failed++; console.warn('quick search failed', key, e && e.message); }
+  const fens = fensOf(g); let k = 0, failed = 0;
+  for (let round = 0; round < 2; round++) {
+    const ls = labelGame(g).filter(e => e.quick); let did = 0;
+    for (const e of ls) {
+      if (stale && stale()) return null;
+      const i = e.ply, key = quickKey(g, e); if (QK.bad.has(key) || !g.ev[i]) continue;
+      try {
+        if (e.quick === 's2') { const x = await secondLine(fens[i]); if (!x) continue; g.ev[i].s2 = x; }
+        else g.ev[i].q = await engine.quickMove(fens[i], QUICK_DEPTH);
+        k++; did++;
+      } catch (err) { QK.bad.add(key); failed++; console.warn('quick search failed', key, err && err.message); }
+    }
+    if (!did) break;
   }
   return { k, failed };
 }
@@ -625,7 +638,7 @@ function quickKick() {
         if (!r) continue;
         if (r.k) { await bgDo(g, { lab: true }); setLabels(g); store.put('games', g.id, gameDoc(g)).catch(() => {}); changed++; dead = 0; } // (labelled again in slices)
         else if (r.failed) { if (++dead >= 5) break; }
-        if (!quickPlies(labelsOf(g)).some(p => !QK.bad.has(g.id + ':' + p))) QK.todo.delete(id); // what is left failed: tried again at the next start
+        if (!quickLeft(g, labelsOf(g))) QK.todo.delete(id); // what is left failed: tried again at the next start
       }
     } finally {
       QK.running = null;
@@ -5909,10 +5922,12 @@ async function sparVerdict(sess, round, rec, why, more) {
   } $('#prompt').textContent = ''; $('#msg').className = 'msg'; $('#msg').textContent = SPT.checking;
   let v = SP.verdict(rec, bookNow());
   // a Brilliant or Great of his waits on the quick search (js/review.js QUICK_DEPTH): a few short searches, then the verdict again
-  const qs = v.labels.filter(e => e.quick && e.color === color);
-  for (const e of qs) { const x = rec.plies[e.i]; try { x.ev = { ...x.ev, q: await engine.quickMove(x.fen, QUICK_DEPTH) }; } catch (err) { /* this one stays Best */ } }
-  if (sid !== SID) return;
-  if (qs.length) v = SP.verdict(rec, bookNow());
+  for (let rd = 0; rd < 2; rd++) { // (round 2: a deep second line can make a move need the quick search)
+    const qs = v.labels.filter(e => e.quick && e.color === color); if (!qs.length) break;
+    for (const e of qs) { const x = rec.plies[e.i]; try { x.ev = e.quick === 's2' ? { ...x.ev, ...(await secondLine(x.fen).then(s2 => s2 ? { s2 } : {})) } : { ...x.ev, q: await engine.quickMove(x.fen, QUICK_DEPTH) }; } catch (err) { /* this one stays Best */ } }
+    if (sid !== SID) return;
+    v = SP.verdict(rec, bookNow());
+  }
   const checked = new Set();
   for (let k = 0; k < 2; k++) {
     const cand = v.mistakes.filter(e => !checked.has(e.i)).sort((a, b) => b.loss - a.loss)[0]; if (!cand) break;
@@ -7889,7 +7904,7 @@ function anaBoard(root, { start, startLast = null, color = 'w', back = 'train', 
         prevLoss: pl, prevCapTo: prev.san && prev.san.includes('x') ? prev.uci.slice(2, 4) : null,
         prevFens: [p2 && p2.fen, p3 && p3.fen] };
       let r = labelMove(args);
-      if (r && r.quick) { // a Brilliant or Great waits on the quick search (js/review.js QUICK_DEPTH): its move is kept beside the cached search
+      if (r && r.quick && r.quick !== 's2') { // (a Brilliant that waits on a deep second line stays Best here) a Brilliant or Great waits on the quick search (js/review.js QUICK_DEPTH): its move is kept beside the cached search
         try { if (!engOn()) return null; const q = quickOf[prev.fen] || (quickOf[prev.fen] = await engine.quickMove(prev.fen, QUICK_DEPTH)); r = labelMove({ ...args, ev: { ...before, q } }); } catch (e) { /* stays Best */ }
         if (!alive()) return null;
       }

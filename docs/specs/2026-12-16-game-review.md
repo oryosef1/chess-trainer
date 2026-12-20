@@ -40,6 +40,11 @@ line; Or's positions have 3 lines, his 1):
        under 2 plies cannot tell: the move is Best for now, marked `retry: 'line'`, and labelled again when the repair of short lines
        brings a longer one;
      - hard to find: the quick search does not choose it (below); waived when the second line is under 25% (every other move loses);
+     - a trustworthy second line (2026-12-20, Game B 39...Bxc4!!: the quick pass stored 35%, Stockfish 20 plies has -5.8 = 8%): a Brilliant whose
+       stored second line is 20-60% waits for `ev.s2`, the position searched again deeply with its top 2 lines (`{ b, t, l }`: the deep best
+       move, its line, the second line; js/app.js secondLine, tools/quicklib.mjs second), and is Great or Best until then (labelMove's
+       `quick: 's2'`); the deep second line then replaces the stored one in the tests above (and the deep best must be his move). Under 20% it is
+       trusted as it is;
      - not decided WITHOUT the move: the SECOND line is at most 85% for the mover (LABV 2 judged the best line, which is the position after
        the sacrifice itself, so every only-move sacrifice that wins or saves the game was left out: 23...Rh2+, 39...Bxc4), and the position
        after the move at least 40%. No second stored line (the opponent's moves, a short search) or one that is only a bound: no label.

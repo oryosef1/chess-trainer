@@ -16,7 +16,7 @@ const cp = w => w <= 0 ? -1000 : w >= 100 ? 1000 : Math.round(2 / 0.00368208 * M
 // A game from `san` with white's win% at every position (wps[i] before ply i; null = the game ended, as the app stores it).
 // best[i]: the engine's move at ply i when it is not the played one (uci). second[i]: white win% of a second line there. pv[i]: the first line's
 // moves at position i (default: its best move). q[i]: the quick search's move at position i (js/review.js QUICK_DEPTH).
-function mk({ san, wps, color = 'w', startFen, best = {}, second = {}, pv = {}, q = {} }) {
+function mk({ san, wps, color = 'w', startFen, best = {}, second = {}, pv = {}, q = {}, deep2 = true }) {
   const c = new Chess(startFen), uci = [];
   for (const s of san) { const m = c.move(s); uci.push(m.from + m.to + (m.promotion || '')); }
   const ev = wps.map((w, i) => {
@@ -24,7 +24,8 @@ function mk({ san, wps, color = 'w', startFen, best = {}, second = {}, pv = {}, 
     const b = best[i] || uci[i] || (pv[i] && pv[i][0]);
     const l = [{ t: 'c', v: cp(w), pv: pv[i] || [b] }];
     if (second[i] != null) l.push({ t: 'c', v: cp(second[i]), pv: ['h2h3'] });
-    return { b, l, ...(q[i] ? { q: q[i] } : {}) };
+    // the deep second line (ev.s2, LABV 4): by default the deep search confirms the stored two lines; deep2: false = not searched yet
+    return { b, l, ...(q[i] ? { q: q[i] } : {}), ...(deep2 && l[1] ? { s2: { b, t: { t: 'c', v: l[0].v }, l: { ...l[1] } } } : {}) };
   });
   return { id: 'x', startFen, color, san, uci, clk: [], tc: '600', result: 'loss', ev };
 }

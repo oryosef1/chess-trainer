@@ -5,7 +5,7 @@ import { fensOf, winFor, seeGain, material } from './core.js';
 import { posKey, fnv } from './cards.js';
 
 // The version of the stored label counts (lab, labv on a game document): stored counts with another version are made again. Bump it with any rule change.
-export const LABV = 3; // 2: strict Brilliant and Great (a real sacrifice, the only good move, hard to find by the quick search; 2026-12-18); 3: "already winning" is the SECOND line's (what he has without finding the move), not the best move's; an exchange sacrifice won back within 2 plies is Great (2026-12-20)
+export const LABV = 4; // 2: strict Brilliant and Great (a real sacrifice, the only good move, hard to find by the quick search; 2026-12-18); 3: "already winning" is the SECOND line's (what he has without finding the move), not the best move's; an exchange sacrifice won back within 2 plies is Great (2026-12-20); 4: a Brilliant whose stored second line is a gray 20-60% waits for the deep second line, ev.s2 (2026-12-20)
 export const LABELS = ['brilliant', 'great', 'best', 'excellent', 'good', 'book', 'forced', 'inaccuracy', 'mistake', 'miss', 'blunder'];
 const clamp = (x, a, b) => Math.min(b, Math.max(a, x));
 
@@ -82,15 +82,31 @@ export const GREAT_GAP = 20;
 // "Hard to find" is waived when every other move loses (the second line under LOSING win%): the only move that does not lose, a sacrifice or not,
 // is the find itself, even when a glance at depth 4 sees it too (Game B, 39...Bxc4: the next best is -6.0, the quick search plays Bxc4; LABV 3).
 export const LOSING = 25;
+// The second line, deep (LABV 3, 2026-12-20, Game B 39...Bxc4!!: Stockfish 20 plies has Bxc4 +1.7 and the next best -5.8, the stored second line of the
+// quick pass said 35%). The quick pass's second line is a shallow guess, and "the only move that does not lose" rests on it, so a Brilliant whose
+// stored second line is in the gray zone (S2_LO..S2_HI win%, where a deeper look can turn it either way) waits for ev.s2: the position searched
+// again, deeply, its top 2 lines ({ b: the deep best move (uci), t: its first line, l: the second line }). Until it is there the move is Great or Best,
+// never Brilliant (labelMove's `quick: 's2'`). A second line under S2_LO is trusted as it is.
+export const S2_LO = 20, S2_HI = 60;
+// ev.s2 from a search of the position with 2 lines (White's view): { b: the deep best move, t: its line, l: the second line }; null when the search
+// was cancelled (no lines); throws when it had one line only.
+export function s2Of(r) {
+  if (!r || !r.l || !r.l.length) return null;
+  if (r.l.length < 2) throw new Error('one line');
+  const [a, b] = r.l;
+  return { b: a.pv[0], t: { t: a.t, v: a.v }, l: { t: b.t, v: b.v, pv: b.pv.slice(0, 6) } };
+}
 function special({ fen, fenAfter, uci, ev, evNext, w, L, nLegal, prevCapTo, greatOK, prevFens, greatGap = GREAT_GAP }) {
   const mover = fen.split(' ')[1], top = ev.l[0], none = { kind: null, great: false, line: false };
   if (!(uci === ev.b || uci === top.pv[0]) || ev.l.length < 2 || ev.l[1].pv[0] === uci || ev.l[1].bnd || nLegal < 2) return none;
-  const w2 = winFor(ev.l[1], mover), gap = w.wb - w2; // w2: his chances without the move (the second line), the measure of "already winning"
-  const ok = () => notObvious(fen, fenAfter, uci, nLegal, prevCapTo, prevFens);
-  const great = greatOK && L < 2 && gap >= greatGap && ok();
-  if (L < 1 && gap >= 10 && w2 <= 85 && w.wa >= 40) {
+  const w2s = winFor(ev.l[1], mover), ok = () => notObvious(fen, fenAfter, uci, nLegal, prevCapTo, prevFens);
+  const great = greatOK && L < 2 && w.wb - w2s >= greatGap && ok(); // (Great keeps the stored second line: the deep one is for Brilliant)
+  const s2 = ev.s2 && ev.s2.l ? ev.s2 : null;
+  const deepBest = !s2 || s2.b === uci; // the deep search has another move first: not the find
+  const w2 = s2 && deepBest ? winFor(s2.l, mover) : w2s, gap = (s2 && deepBest && s2.t ? winFor(s2.t, mover) : w.wb) - w2; // w2: his chances without the move (the second line), the measure of "already winning"
+  if (deepBest && L < 1 && gap >= 10 && w2 <= 85 && w.wa >= 40) {
     const r = sacrifice(fen, fenAfter, evNext && evNext.l.length ? evNext.l[0] : null, prevFens || [], uci), s = r.sac;
-    if (s) return { kind: 'brilliant', great, line: false, free: w2 < LOSING }; // free: the quick search's test is waived
+    if (s) return { kind: 'brilliant', great, line: false, free: w2 < LOSING && r.deficits[1] >= 2, ...(!s2 && w2 >= S2_LO && w2 <= S2_HI ? { wait2: true } : {}) }; // free: the quick search's test is waived (only for a sacrifice the opponent takes: a piece offered and declined, or a capture that wins material by a hair, is found by a glance and every other move losing makes it forced, not brilliant: 8.Nc3 with the deep second line at 17%); wait2: until the deep second line is there
     if (s === null) return { kind: null, great: false, line: true }; // could be Brilliant: Best until a longer line tells
     if (greatOK && r.deficits[1] >= 2 && ok()) return { kind: 'great', great: true, line: false }; // an exchange won back at once
   }
@@ -126,11 +142,13 @@ export function labelMove({ fen, fenAfter, uci, ev, evNext, prevLoss = null, pre
   else {
     const sp = special({ fen, fenAfter, uci, ev, evNext, w, L, nLegal, prevCapTo, greatOK, prevFens, greatGap });
     // a Brilliant waits on the quick search and is Best until it comes (then Brilliant, or Great when a glance finds it and it is Great)
-    if (sp.kind === 'brilliant' && (ev.q || sp.free)) label = sp.free || ev.q !== uci ? 'brilliant' : sp.great ? 'great' : null;
+    if (sp.wait2) label = sp.great ? 'great' : null; // (the deep second line first: labelled again when it is there)
+    else if (sp.kind === 'brilliant' && (ev.q || sp.free)) label = sp.free || ev.q !== uci ? 'brilliant' : sp.great ? 'great' : null;
     else if (sp.kind === 'great') label = 'great';
     if (!label) label = L >= 10 && prevLoss != null && prevLoss >= 10 ? 'miss' : isBest ? 'best'
       : L < 2 ? 'excellent' : L < 5 ? 'good' : L < 10 ? 'inaccuracy' : L < 20 ? 'mistake' : 'blunder';
-    if (sp.kind === 'brilliant' && !ev.q && !sp.free) quick = 'brilliant';
+    if (sp.wait2) quick = 's2';
+    else if (sp.kind === 'brilliant' && !ev.q && !sp.free) quick = 'brilliant';
     if (sp.line) { retryLine = true; if (!ev.q) quick = 'brilliant'; }
   }
   return { label, loss: L, wb: w.wb, wa: w.wa, ...(quick ? { quick } : {}), ...(retryLine ? { retry: 'line' } : {}) };
@@ -138,7 +156,7 @@ export function labelMove({ fen, fenAfter, uci, ev, evNext, prevLoss = null, pre
 
 // The labels' signature: the plies analysed, the deep entries and the quick searches (ev.d, ev.q). A deeper check of the game or a quick search
 // changes it, so what was made from the labels is made again (js/roast.js keeps the labels by it; js/skills.js the skill facts).
-export const sigOf = g => g.ev.length + ':' + g.ev.reduce((n, e) => n + (e && e.d ? 1 : 0), 0) + ':' + g.ev.reduce((n, e) => n + (e && e.q ? 1 : 0), 0);
+export const sigOf = g => g.ev.length + ':' + g.ev.reduce((n, e) => n + (e && e.d ? 1 : 0), 0) + ':' + g.ev.reduce((n, e) => n + (e && e.q ? 1 : 0), 0) + (g.ev.some(e => e && e.s2) ? ':s' + g.ev.reduce((n, e) => n + (e && e.s2 ? 1 : 0), 0) : ''); // (the deep second lines, ev.s2: in it only when there are any, so a signature stored before them holds)
 // -> one entry per ply: { ply, color, label, loss, wb, wa, san, uci } (label null when that ply is not analysed)
 export function labelGame(g, opts) { const it = labelSteps(g, opts); for (;;) { const r = it.next(); if (r.done) return r.value; } }
 // The same, a move at a time: pause() is awaited between moves (the background jobs; js/idle.js slicer). The same answer as labelGame.

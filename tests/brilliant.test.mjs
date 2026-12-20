@@ -5,13 +5,16 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { Chess } from '../lib/chess.js';
-import { labelMove, sacrifice, recapture, quickPlies, labelGame, LABV } from '../js/review.js';
+import { labelMove, sacrifice, recapture, quickPlies, labelGame, sigOf, s2Of, LABV, S2_LO, S2_HI } from '../js/review.js';
+import { winFor } from '../js/core.js';
 
 const after = (fen, uci) => { const c = new Chess(fen); c.move({ from: uci.slice(0, 2), to: uci.slice(2, 4), promotion: uci[4] }); return c.fen(); };
 const line = (v, pv) => ({ t: 'c', v, pv });
 // labelMove for `uci` from `fen`: best = [cp, pv] of the engine's first line, second = [cp, pv], reply = [cp, pv] of the position after it
-function label(fen, uci, { best, second, reply, q, prevCapTo = null, greatOK = true, prevFens = [] }) {
+// s2: the deep second line (ev.s2, LABV 3): by default the deep search confirms the stored lines (an ev.s2 of the same two lines); `s2: null` = not searched yet
+function label(fen, uci, { best, second, reply, q, s2, prevCapTo = null, greatOK = true, prevFens = [] }) {
   const ev = { b: best[1][0], l: [line(best[0], best[1]), ...(second ? [line(second[0], second[1])] : [])], ...(q !== undefined ? { q } : {}) };
+  if (s2 !== null && second) ev.s2 = s2 || { b: ev.b, t: { t: 'c', v: best[0] }, l: { ...ev.l[1] } };
   const fenAfter = after(fen, uci), evNext = { b: reply[1][0], l: [line(reply[0], reply[1])] };
   return labelMove({ fen, fenAfter, uci, ev, evNext, ply: 40, greatOK, prevCapTo, prevFens });
 }
@@ -21,7 +24,7 @@ const GREEK = 'r1bq1rk1/pppn1ppp/4p3/3pP3/3P4/3B1N2/PPP2PPP/RNBQK2R w KQ - 0 8';
 const greek = o => label(GREEK, 'd3h7', { best: [150, ['d3h7', 'g8h7', 'f3g5']], second: [20, ['e1g1']], reply: [150, ['g8h7', 'f3g5', 'h7g8', 'd1h5', 'f8e8', 'h5h7']], ...o });
 
 test('a real sacrifice the quick search does not see is Brilliant', () => {
-  assert.equal(LABV, 3);
+  assert.equal(LABV, 4);
   assert.equal(greek({ q: 'e1g1' }).label, 'brilliant');
   // the deficits: +1 after Bxh7+ (a pawn taken), then 2 down after Kxh7 and still 2 after Ng5+
   assert.deepEqual(sacrifice(GREEK, after(GREEK, 'd3h7'), line(150, ['g8h7', 'f3g5', 'h7g8'])).deficits, [-1, 2, 2]);
@@ -72,6 +75,7 @@ test('a piece left in an exchange still going on is no sacrifice (the balance be
 test('labelGame passes the quick search through: quickPlies lists the moves that wait on it', () => {
   const g = { id: 'x', color: 'w', startFen: GREEK, san: ['Bxh7+'], uci: ['d3h7'], clk: [], tc: '600',
     ev: [{ b: 'd3h7', l: [line(150, ['d3h7', 'g8h7']), line(20, ['e1g1'])] }, { b: 'g8h7', l: [line(150, ['g8h7', 'f3g5', 'h7g8'])] }] };
+  g.ev[0].s2 = { b: 'd3h7', t: { t: 'c', v: 150 }, l: { t: 'c', v: 20, pv: ['e1g1'] } }; // (the deep second line is there: a gray second line waits for it first)
   assert.deepEqual(quickPlies(labelGame(g)), [0]);
   g.ev[0].q = 'e1g1';
   assert.deepEqual(quickPlies(labelGame(g)), []);
@@ -126,6 +130,7 @@ test('an only move a glance finds is Great now (2026-12-18: the quick search is 
 const mate = (v, pv) => ({ t: 'm', v, pv });
 function real(fen, uci, lines, next, o = {}) { // lines: the engine's lines before the move; next: the first line after it
   const ev = { b: lines[0].pv[0], l: lines, ...(o.q ? { q: o.q } : {}) };
+  if (o.s2 !== null && lines[1]) ev.s2 = o.s2 || { b: lines[0].pv[0], t: { t: lines[0].t, v: lines[0].v }, l: lines[1] }; // (the deep search confirms the lines, unless o.s2 is null)
   return labelMove({ fen, fenAfter: after(fen, uci), uci, ev, evNext: { b: next.pv[0], l: [next] }, ply: 40, greatOK: true, prevCapTo: o.prevCapTo || null, prevFens: o.prevFens || [] });
 }
 // Game A (Bini's), 23.Qe5 Rh2+!!: a rook given with mate to follow; the king cannot take it (Kxh2 Qxe5+), Kg3 is the engine's reply. The second best, Qxe5, is 0.00.
@@ -170,4 +175,60 @@ test('Game B: 16...Rxb3 is Great (an exchange sacrifice that wins the material b
 test('no label from missing data: one stored line, or a second line that is only a bound', () => {
   assert.equal(real(RH2, 'g2h2', [mate(-6, ['g2h2', 'h3g3', 'h8g8'])], mate(-5, ['h3g3', 'h8g8', 'e5g5'])).label, 'best');
   assert.equal(real(RH2, 'g2h2', [mate(-6, ['g2h2', 'h3g3', 'h8g8']), { ...line(42, ['f6e5']), bnd: 'upper' }], mate(-5, ['h3g3', 'h8g8', 'e5g5']), { q: 'f6e5' }).label, 'best');
+});
+
+/* ---- the deep second line (ev.s2): a Brilliant in the gray zone waits for it, never Brilliant before it ---- */
+// Or's game 190186890532, 39...Bxc4!!: Stockfish 20 plies has Bxc4 +1.7 (Black) and the next best, Rc3+, -5.8; the quick pass stored a second line of 35% (+1.7 White)
+const SHALLOW = line(168, ['b3d3', 'c2d3']), BEST = line(-170, ['e6c4', 'd3c4', 'b3f3', 'c4c5']), NEXT = line(-170, ['d3c4', 'b3f3', 'c4c5', 'b4b3']);
+const DEEP = { b: 'e6c4', t: { t: 'c', v: -170 }, l: { t: 'c', v: 650, pv: ['b3c3', 'd1c3', 'd4c3'] } }; // Rc3+, about 8%
+test('Game B: a shallow second line of 35% is Great until the deep one says 8%, then Brilliant', () => {
+  assert.ok(Math.abs(winFor(SHALLOW, 'b') - 35) < 1 && winFor(SHALLOW, 'b') >= S2_LO && winFor(SHALLOW, 'b') <= S2_HI);
+  assert.ok(winFor(DEEP.l, 'b') < 10);
+  const before = real(BXC4, 'e6c4', [BEST, SHALLOW], NEXT, { s2: null, q: 'b3d3' });
+  assert.equal(before.label, 'great'); assert.equal(before.quick, 's2'); // (waits for the deep line; Great as it was)
+  assert.equal(real(BXC4, 'e6c4', [BEST, SHALLOW], NEXT, { s2: null }).quick, 's2'); // before the quick search too: the deep line first
+  const after2 = real(BXC4, 'e6c4', [BEST, SHALLOW], NEXT, { s2: DEEP, q: 'b3d3' });
+  assert.equal(after2.label, 'brilliant'); assert.equal(after2.quick, undefined);
+  // even when the quick search plays it too: the only move that does not lose is the find
+  assert.equal(real(BXC4, 'e6c4', [BEST, SHALLOW], NEXT, { s2: DEEP, q: 'e6c4' }).label, 'brilliant');
+});
+test('a Brilliant whose deep second line says it was not losing without the move stays out: the quick search decides, or it is only Great/Best', () => {
+  const junk = { ...DEEP, l: { t: 'c', v: 120, pv: ['b3d3'] } }; // the deep second line is 40% for him: not losing without the move
+  assert.equal(real(BXC4, 'e6c4', [BEST, SHALLOW], NEXT, { s2: junk, q: 'e6c4' }).label, 'great'); // a glance finds it: no find
+  assert.equal(real(BXC4, 'e6c4', [BEST, SHALLOW], NEXT, { s2: junk, q: 'e6c4' }).quick, undefined);
+  // not even best at depth: the deep search has another move first
+  assert.equal(real(BXC4, 'e6c4', [BEST, SHALLOW], NEXT, { s2: { ...DEEP, b: 'b3d3' }, q: 'b3d3' }).label, 'great');
+  assert.notEqual(real(BXC4, 'e6c4', [BEST, SHALLOW], NEXT, { s2: { ...DEEP, b: 'b3d3' }, q: 'b3d3' }).label, 'brilliant');
+  // the deep line makes the gap too small (the best at depth is only 5 points better than the second)
+  assert.notEqual(real(BXC4, 'e6c4', [BEST, SHALLOW], NEXT, { s2: { b: 'e6c4', t: { t: 'c', v: -170 }, l: { t: 'c', v: -120, pv: ['b3d3'] } }, q: 'b3d3' }).label, 'brilliant');
+});
+test('a junk case stays non-Brilliant once its deep second line confirms it was not losing (the quick search sees it: Best)', () => {
+  // the Greek gift again: the stored second line is 45%, the deep one 46%: not losing without it, and a glance finds the move
+  const deep = { b: 'd3h7', t: { t: 'c', v: 150 }, l: { t: 'c', v: -20, pv: ['e1g1'] } };
+  assert.ok(winFor(deep.l, 'w') > 45 && winFor(deep.l, 'w') < 50);
+  assert.equal(greek({ second: [-40, ['e1g1']], s2: null, q: 'd3h7' }).label, 'best'); // before the deep line: Best
+  assert.equal(greek({ second: [-40, ['e1g1']], s2: deep, q: 'd3h7' }).label, 'best'); // after it: still Best
+  assert.equal(greek({ second: [-40, ['e1g1']], s2: deep, q: 'd3h7' }).quick, undefined);
+  // the deep line does not free it from the quick search (only a second line under LOSING does): it asks for it
+  assert.equal(greek({ second: [-40, ['e1g1']], s2: deep }).quick, 'brilliant');
+  assert.equal(greek({ second: [-40, ['e1g1']], s2: deep, q: 'e1g1' }).label, 'brilliant'); // (a glance misses it, and nothing else is as good)
+});
+test('a second line under S2_LO is trusted as it is (no deep search asked), and the deep line is in the labels\' signature', () => {
+  assert.equal(real(BXC4, 'e6c4', [BEST, line(603, ['b3d3', 'c2d3'])], NEXT, { s2: null }).quick, undefined);
+  assert.equal(real(BXC4, 'e6c4', [BEST, line(603, ['b3d3', 'c2d3'])], NEXT, { s2: null }).label, 'brilliant');
+  const g = { ev: [{ l: [] }, { l: [], s2: DEEP }] }, h = { ev: [{ l: [] }, { l: [] }] };
+  assert.notEqual(sigOf(g), sigOf(h)); assert.equal(sigOf(h), '2:0:0'); // (a game without deep second lines keeps the old signature)
+});
+test('labelGame lists the moves that wait on a deep second line (quick: s2), and ev.s2 ends the wait', () => {
+  const g = { id: 'x', color: 'b', startFen: BXC4, san: ['Bxc4'], uci: ['e6c4'], clk: [], tc: '600', ev: [{ b: 'e6c4', l: [BEST, SHALLOW] }, { b: 'd3c4', l: [NEXT] }] };
+  const L = labelGame(g); assert.equal(L[0].quick, 's2'); assert.equal(L[0].label, 'great');
+  g.ev[0].s2 = DEEP; assert.equal(labelGame(g)[0].quick, undefined); assert.equal(labelGame(g)[0].label, 'brilliant');
+});
+test('s2Of: the top 2 lines of a deep search become ev.s2; a cancelled search gives none, a one-line search is an error', () => {
+  const r = { b: 'e6c4', l: [{ t: 'c', v: -170, pv: ['e6c4', 'd3c4'], dp: 20 }, { t: 'c', v: 650, pv: ['b3c3', 'd1c3', 'd4c3', 'c2b3', 'f7f6', 'a5a8', 'f8f7'], dp: 20 }] };
+  assert.deepEqual(s2Of(r), { b: 'e6c4', t: { t: 'c', v: -170 }, l: { t: 'c', v: 650, pv: ['b3c3', 'd1c3', 'd4c3', 'c2b3', 'f7f6', 'a5a8'] } });
+  assert.equal(s2Of({ b: null, l: [] }), null);
+  assert.throws(() => s2Of({ b: 'e6c4', l: [r.l[0]] }));
+  // and the label it gives: Bxc4 Brilliant
+  assert.equal(real(BXC4, 'e6c4', [BEST, SHALLOW], NEXT, { s2: s2Of(r), q: 'e6c4' }).label, 'brilliant');
 });
