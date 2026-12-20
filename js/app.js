@@ -2001,7 +2001,7 @@ function vGame(rid, plyArg, { preview = false } = {}) {
     else if (label === 'great') d.lines = [RT.greatLine];
     else if (label === 'book') { d.lines = [RT.bookLine]; }
     else if (label === 'forced') d.lines = [RT.forcedLine];
-    else if (['best', 'excellent', 'good'].includes(label)) { if (differs && bestSan) d.lines = [RT.bestWas(bestSan)]; }
+    else if (['best', 'excellent', 'good'].includes(label)) { if (differs && bestSan) d.lines = [RT.altLine(label, bestSan)]; }
     else if (mine) { // his own move below Good: the drills' explanation of this moment
       d.warn = label !== 'inaccuracy';
       let e = c.events.find(x => x.ply === p), x = null, g2 = g;
@@ -7974,7 +7974,7 @@ function anaBoard(root, { start, startLast = null, color = 'w', back = 'train', 
     else if (label === 'great') lines = [RT.greatLine];
     else if (label === 'book') lines = [RT.bookLine];
     else if (label === 'forced') lines = [RT.forcedLine];
-    else if (['best', 'excellent', 'good'].includes(label)) { if (differs) lines = [RT.bestWas(bestSan)]; }
+    else if (['best', 'excellent', 'good'].includes(label)) { if (differs) lines = [RT.altLine(label, bestSan)]; }
     else { // inaccuracy, mistake, miss, blunder
       warn = label !== 'inaccuracy'; btn = differs; if (differs) lines = [RT.bestWas(bestSan)];
       if (after && L.loss >= 8 && !(L.wb > 97 && L.wa > 90)) {

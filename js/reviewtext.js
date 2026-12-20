@@ -20,6 +20,9 @@ export const T = {
   deepNote: 'Double-checking this moment with a deeper search…',
   head: (label, san) => HEAD[label](san),
   bestWas: san => `Best was ${san}.`,
+  // the engine's first move when a move labelled Brilliant, Great, Best, Excellent or Good is not it: never "Best was" (the label says it was best, or close)
+  equalAlt: san => `${san} was just as good.`, slightlyPreferred: san => `The engine slightly preferred ${san}.`,
+  altLine: (label, san) => ['best', 'brilliant', 'great'].includes(label) ? T.equalAlt(san) : T.slightlyPreferred(san),
   brilliantLine: 'It gives something up, and it still comes out well.',
   greatLine: 'The only good move: the next best was 20 points or more worse.',
   bookLine: 'A move from the opening book.',
@@ -61,7 +64,7 @@ export function allSamples() {
   out.push(...ENDS);
   out.push(T.alsoGood('Nf3'));
   out.push(T.onlyMoves(2, 5));
-  out.push(T.bestWas('Nf3'), T.yourBest('Qxd4'), T.instead('Bb5+'), T.hisFall(62, 31), ...[[1, 1], [1, 2], [2, 1], [2, 2]].map(([b, m]) => T.blSplit(b + m, b, m)), T.retryPrompt('Qh5'), T.of(2, 3), T.price(39, 73, 49));
+  out.push(T.equalAlt('Nf3'), T.slightlyPreferred('Nf3'), T.bestWas('Nf3'), T.yourBest('Qxd4'), T.instead('Bb5+'), T.hisFall(62, 31), ...[[1, 1], [1, 2], [2, 1], [2, 2]].map(([b, m]) => T.blSplit(b + m, b, m)), T.retryPrompt('Qh5'), T.of(2, 3), T.price(39, 73, 49));
   out.push(T.fixMine(3), T.fixOf(1, 2), ...[0, 1, 2].map(T.foldBl), ...[1, 3].map(T.foldMi), ...[1, 4].map(T.kmLost));
   return out;
 }
