@@ -13,10 +13,10 @@
 import { readFileSync, writeFileSync, existsSync, mkdirSync, readdirSync } from 'node:fs';
 import { Chess } from '../lib/chess.js';
 import { fensOf, recheckPlies, RECHECK_RULE } from '../js/core.js';
-import { pickLines, fillLines, exactFirst } from '../js/pv.js';
 import { monthUrls, splitPgn, keyIndex, findSame } from '../js/sync.js';
 import { parseGame } from './seedlib.mjs';
 import { uci } from './sfnode.mjs';
+import { searchFull, clean } from './analib.mjs'; // (the engine as js/engine.js search({ full }) uses it: shared with tools/cloud/)
 
 const arg = (k, d = null) => { const i = process.argv.indexOf(k); return i > 0 ? process.argv[i + 1] : d; };
 const cmd = process.argv[2];
@@ -28,18 +28,6 @@ const shard = (arg('--shard', '0/1')).split('/').map(Number);
 const file = (sub, id) => `${DIR}/${sub}/${id}.json`;
 mkdirSync(`${DIR}/q`, { recursive: true }); mkdirSync(`${DIR}/d`, { recursive: true });
 const readJson = p => JSON.parse(readFileSync(p, 'utf8'));
-
-/* ---- the engine as js/engine.js search({ full }) uses it ---- */
-// one search + its repairs: a bound first line searched again (twice at most), short lines extended from where they end by a one-line search
-async function searchFull(eng, fen, nodes, multipv, extNodes) {
-  const one = async (f, n, mp) => { const r = await eng.go(f, n, mp); return { b: r.bestmove, l: pickLines(r.infos, f, mp) }; };
-  let r = await one(fen, nodes, multipv);
-  if (!r.l.length) return r;
-  r = await exactFirst(r, () => one(fen, nodes, multipv));
-  const more = async f => { const x = await one(f, extNodes, 1); return x.l[0] || null; };
-  try { return { ...r, l: await fillLines(fen, r.l, more) }; } catch (e) { return r; }
-}
-const clean = e => (e ? { b: e.b, l: e.l.map(({ t, v, pv, dp }) => ({ t, v, pv, ...(e.d ? { dp } : {}) })), ...(e.d ? { d: 1 } : {}) } : e); // the seed keeps depth only on a deep line
 
 async function runQuick() {
   const games = readJson(`${DIR}/new.json`).filter((g, k) => k % shard[1] === shard[0] && !existsSync(file('q', g.id)));

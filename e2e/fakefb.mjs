@@ -22,7 +22,7 @@ export const doc = (fs, path) => ({ path, kind: 'doc' }); export const collectio
 export const query = (c, ...cons) => ({ ...c, cons });
 export const where = (f, op, v) => ({ t: 'where', f, op, v }); export const orderBy = f => ({ t: 'ob', f }); export const limit = n => ({ t: 'lim', n });
 const snap = d => ({ exists: () => d != null, data: () => d == null ? undefined : JSON.parse(JSON.stringify(d)), metadata: { fromCache: false } });
-export const getDocFromServer = async ref => { window.__fsCalls.push('get ' + ref.path); await sleep(LAT); const p = ref.path.split('/'); const c = p[3]; let d = null; if (p.length === 4) { if (c !== 'profiles') await need('meta'); d = c === 'profiles' ? null : (DB.meta || DB['users/u1/data/app']); } else d = (DB[p[4]] || {})[p[5]] || null; return snap(d); };
+export const getDocFromServer = async ref => { window.__fsCalls.push('get ' + ref.path); await sleep(LAT); const p = ref.path.split('/'); const c = p[3]; let d = null; if (p.length === 4) { if (c !== 'profiles') await need('meta'); d = c === 'profiles' ? null : (DB.meta || DB['users/u1/data/app']); } else d = (DB[p[4]] || {})[p[5]] || (await fetch(FSURL + '/' + p[4] + '/' + encodeURIComponent(p[5]) + '.json').then(r => (r.ok ? r.json() : null)).catch(() => null)); return snap(d); }; // (a document the page does not know: another device, or the cloud job, wrote it since the page loaded: the test's server has it)
 export const getDoc = getDocFromServer;
 export const getDocsFromServer = async q => { window.__fsCalls.push('docs ' + q.path); await sleep(LAT); const name = q.path.split('/').pop(); await need(name); let docs = Object.values(DB[name] || {}); for (const c of q.cons) if (c.t === 'where') docs = docs.filter(d => d[c.f] > c.v); docs.sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0)); for (const c of q.cons) if (c.t === 'lim') docs = docs.slice(0, c.n); return { docs: docs.map(d => ({ id: String(d.id), data: () => JSON.parse(JSON.stringify(d)) })), metadata: { fromCache: false } }; };
 export const getDocs = getDocsFromServer;
@@ -45,7 +45,7 @@ export async function dbServer(n, db = null) {
     if (req.method === 'POST') { let t = ''; req.on('data', c => { t += c; }); req.on('end', () => { const [, op, a, b] = req.url.split('/'); const body = JSON.parse(t || 'null');
       if (op === '__set') { if (a === 'meta') data.meta = body; else (data[a] ||= {})[b] = body; } else if (op === '__del' && data[a]) delete data[a][b];
       res.writeHead(200, h); res.end('{}'); }); return; }
-    const k = req.url.slice(1).replace('.json', ''), b = data[k] ? JSON.stringify(data[k]) : '';
+    const k = decodeURIComponent(req.url.slice(1)).replace('.json', ''), one = k.split('/'), b = one.length === 2 ? (data[one[0]] && data[one[0]][one[1]] ? JSON.stringify(data[one[0]][one[1]]) : 'null') : data[k] ? JSON.stringify(data[k]) : '';
     res.writeHead(b ? 200 : 404, h); res.end(b);
   });
   await new Promise(r => srv.listen(0, '127.0.0.1', r));

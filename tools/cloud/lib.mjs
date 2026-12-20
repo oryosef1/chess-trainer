@@ -1,0 +1,53 @@
+// The parts of the cloud analysis that need no Firestore (tools/cloud/analyze.mjs uses them; tests/cloud-unit.test.mjs tests them).
+import { readFileSync, existsSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
+import { sitesOf } from '../../js/sites.js';
+import { migrate as legacyMigrate, seedUrl } from '../../js/legacy.js';
+
+const ROOT = fileURLToPath(new URL('../../', import.meta.url));
+export const UA = 'chess-trainer-cloud/1.0 (github.com/oryosef1/chess-trainer)';
+export const sleep = ms => new Promise(r => setTimeout(r, ms));
+export const NAME = /^[a-z0-9_-]{3,25}$/;
+
+/* ---- logs: counts only ---- */
+export const secrets = new Set();
+// a message with every name this run learned (uids, usernames) and every document path made unreadable
+export const redact = s => {
+  let t = String(s && s.message || s).replace(/users\/[^/\s"'`]+/g, 'users/***').replace(/\b[\w.+-]+@[\w-]+\.[\w.-]+\b/g, '***');
+  for (const x of secrets) if (x) t = t.split(x).join('***');
+  return t.split('\n')[0].slice(0, 300);
+};
+
+/* ---- Chess.com ---- */
+// One month file (PGN text, '' when the player has no games that month). Plain User-Agent (never a browser's); a 429 or a server error waits
+// (Retry-After, else 5 s, 15 s, 45 s: scaled by CT_CLOUD_BACKOFF_MS) and asks again, three times at most, then gives up on this profile.
+export async function fetchMonth(url, { backoff = 5000, fetchFn = fetch } = {}) {
+  for (let tries = 0; ; tries++) {
+    let r;
+    try { r = await fetchFn(url, { headers: { 'User-Agent': UA, Accept: 'application/x-chess-pgn, text/plain, */*' }, signal: AbortSignal.timeout(30000) }); }
+    catch (e) { if (tries >= 2) throw new Error('Chess.com did not answer'); await sleep(backoff * 3 ** tries); continue; }
+    if (r.ok) return r.text();
+    if (r.status === 404) return '';
+    if ((r.status === 429 || r.status >= 500) && tries < 3) {
+      const ra = +r.headers.get('retry-after');
+      await sleep(r.status === 429 && ra > 0 ? Math.min(ra * 1000, 120000) : backoff * 3 ** tries);
+      continue;
+    }
+    throw new Error('Chess.com answered ' + r.status);
+  }
+}
+
+/* ---- what a profile asks of the cloud ---- */
+// What a profile asks of the cloud, from its saved settings as the app reads them (js/app.js metaEarly: a legacy profile's config is made on a
+// copy). -> { user, mode, seed: the seed file's games ([] none) } or null (no Chess.com name, or Chess.com is not where its games come from)
+export function wanted(meta) {
+  if (!meta) return null;
+  const m = JSON.parse(JSON.stringify(meta));
+  legacyMigrate(m, m.ccUser);
+  const user = String(m.ccUser || '').toLowerCase();
+  if (!NAME.test(user) || !sitesOf(m).includes('chesscom')) return null;
+  const file = seedUrl(m.seed); let seed = [];
+  if (file && existsSync(ROOT + file)) { try { seed = JSON.parse(readFileSync(ROOT + file, 'utf8')); } catch (e) { seed = []; } }
+  return { user, mode: m.games === 'blitz' ? 'blitz' : 'rapid', seed };
+}
+

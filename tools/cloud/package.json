@@ -1,0 +1,9 @@
+{
+  "name": "ct-cloud",
+  "private": true,
+  "type": "module",
+  "description": "The scheduled cloud analysis of new games (docs/cloud-analysis.md). Its own dependencies, so the workflow installs only firebase-admin.",
+  "dependencies": {
+    "firebase-admin": "^13.10.0"
+  }
+}

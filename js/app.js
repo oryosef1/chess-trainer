@@ -9975,6 +9975,18 @@ function adoptStored(st) {
   if (st.labv !== LABV) relabelLater([st]);
 }
 const dropFromQueue = g => { S.queue = S.queue.filter(x => x.id !== g.id); };
+// Games the month file brings that are already finished in the saved data: another device, or the cloud job (docs/cloud-analysis.md), analysed them
+// while this page was open (the games are read at the start only). They are taken as they are and never queued or analysed again. -> the rest.
+async function takeStored(fresh) {
+  const todo = []; let took = 0;
+  for (const g of fresh) {
+    let st = null;
+    if (!seedCovers(g)) try { st = await store.getDoc('games', g.id); } catch (e) { /* offline: queued as before (savePending looks again) */ }
+    if (st && !st.pending && Array.isArray(st.ev) && Array.isArray(st.san) && st.ev.length === st.san.length + 1) { adoptStored(st); took++; } else todo.push(g);
+  }
+  if (took) { caroCheckGames(); surpriseScan(); quickKick(); fpKick(); if (listPage(['today', 'games'])) routeIdle(); } // (as when a game of the queue is finished here)
+  return todo;
+}
 function enqueue(fresh) {
   for (const g of fresh) { if (S.byId[g.id] || S.queue.some(x => x.id === g.id) || seedCovers(g)) continue; g.pending = true; S.queue.push(g); savePending(g); }
   newestFirst(S.queue, S.sync.cur); // the newest game is analysed first: the one he just played is there at once, the older ones follow
@@ -9989,8 +10001,8 @@ async function fetchNew({ force = false } = {}) {
   Y.fetching = true; Y.fetchErr = null;
   try {
     let n = 0, err = null, ok = false;
-    if (cc) try { const fresh = await fetchChessCom(); enqueue(fresh); n += fresh.length; ok = true; } catch (e) { err = e.name === 'AbortError' ? 'Chess.com did not answer' : e.message || String(e); }
-    if (li) try { const r = await fetchLichess(); enqueue(LI.queueOrder(r.fresh)); n += r.fresh.length; ok = true; } catch (e) { err = err || e.message || String(e); }
+    if (cc) try { const fresh = await takeStored(await fetchChessCom()); enqueue(fresh); n += fresh.length; ok = true; } catch (e) { err = e.name === 'AbortError' ? 'Chess.com did not answer' : e.message || String(e); }
+    if (li) try { const r = await fetchLichess(), fresh = await takeStored(r.fresh); enqueue(LI.queueOrder(fresh)); n += fresh.length; ok = true; } catch (e) { err = err || e.message || String(e); }
     if (ok) { S.meta.lastFetch = Date.now(); saveMeta(); }
     if (err) throw new Error(err);
     return n;
@@ -10138,7 +10150,8 @@ async function runImport2(text, li = null) {
     return;
   }
   prog.innerHTML = '<div id="qprog"></div>';
-  enqueue([...c.fresh, ...LI.queueOrder(l.fresh)]); // (Lichess's games where it saw a big mistake of his first)
+  const todo = new Set((await takeStored(fresh)).map(g => g.id)); // (a game the cloud job or another device finished is taken as it is)
+  enqueue([...c.fresh, ...LI.queueOrder(l.fresh)].filter(g => todo.has(g.id))); // (Lichess's games where it saw a big mistake of his first)
   tickImport();
   if (S.sync.running) await S.sync.running; else await pumpQueue();
   const pr = $('#prog'); if (!pr || !pr.isConnected) return;

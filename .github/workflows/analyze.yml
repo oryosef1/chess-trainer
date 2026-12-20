@@ -1,0 +1,63 @@
+# Analyze games: every 30 minutes, fetch the new Chess.com games of the app's users, analyse them with Stockfish and save them in Firestore, so
+# they are there, analysed, when the app opens. What it does and how to set it up (one secret): docs/cloud-analysis.md.
+# This repo and its logs are public: tools/cloud/analyze.mjs prints counts only (no uid, email, username, game id or key).
+name: Analyze games
+
+on:
+  schedule:
+    - cron: '*/30 * * * *'
+  workflow_dispatch:
+
+# one run at a time: a run that is still going is not started over
+concurrency:
+  group: analyze-games
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  analyze:
+    runs-on: ubuntu-latest
+    timeout-minutes: 28
+    steps:
+      - name: Is the key set?
+        id: key
+        env:
+          FIREBASE_SA: ${{ secrets.FIREBASE_SA }}
+        run: |
+          if [ -z "$FIREBASE_SA" ]; then
+            echo "FIREBASE_SA not set: skipping"
+            echo "have=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "have=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - uses: actions/checkout@v4
+        if: steps.key.outputs.have == 'true'
+
+      - uses: actions/setup-node@v4
+        if: steps.key.outputs.have == 'true'
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: tools/cloud/package-lock.json
+
+      # Stockfish from Ubuntu's own package (the deep check of the key moments; the quick pass uses the app's own engine in engine/)
+      - name: Install Stockfish
+        if: steps.key.outputs.have == 'true'
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq stockfish
+          printf 'uci\nquit\n' | /usr/games/stockfish | head -n 1
+
+      - name: Install the job's packages
+        if: steps.key.outputs.have == 'true'
+        run: npm ci --prefix tools/cloud --no-audit --no-fund
+
+      - name: Analyse new games
+        if: steps.key.outputs.have == 'true'
+        env:
+          FIREBASE_SA: ${{ secrets.FIREBASE_SA }}
+          CT_STOCKFISH: /usr/games/stockfish
+        run: node tools/cloud/analyze.mjs

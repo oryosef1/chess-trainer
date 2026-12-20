@@ -5,7 +5,8 @@
   "scripts": {
     "test": "node --test tests/*.test.mjs",
     "e2e": "node e2e/run.mjs",
-    "test:rules": "node tools/test-rules.mjs"
+    "test:rules": "node tools/test-rules.mjs",
+    "test:cloud": "node tools/test-cloud.mjs"
   },
   "devDependencies": {
     "@firebase/rules-unit-testing": "^5.0.2",
