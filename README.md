@@ -51,6 +51,8 @@ Opening moves are remembered one position at a time (spec: `docs/specs/2026-12-1
 
 "What people play here" (spec: `docs/specs/2026-12-19-opening-explorer.md`): a month of lichess games (CC0) as static shards in `data/explorer/`, read lazily by `js/explorer.js` and kept offline by the service worker (cache `explorer-ct`). The panel is on the analysis board, the game review's step-through and the opening line screen. The data is built by `tools/explorer/` (its README); the source month and thresholds are in `data/explorer/manifest.json`.
 
+On a phone the opening panel and the explorer stand below the move list (the review: `#rv-lower`, the analysis board: `#alower`), and the coach and that block never get shorter while the screen is open (`keepTall` in `js/app.js`): their heights differ by up to 600 px from one position to the next, and stepping with ▶ or tapping a move must not move the page (`e2e/analyzehere.mjs` steppers and flicker checks).
+
 ## Opening sparring
 
 Pick a tree, a group or a line, recall it from memory, then (Spar) play 10 moves on against "Like your opponents" (spec: `docs/specs/2026-12-18-sparring.md`). `js/spar.js` is pure: scopes, end lines, the draw, `judge`, the calibrated opponent (`clubProbs`, tuned on `tests/fixtures/spar-opp.json`, made by `tools/make_spar_opp.mjs` with native Stockfish), the play-out `verdict`, and `bookWalk` (the walk `caroMatch` uses). Its words are in `js/spartext.js`, their Hebrew in `js/i18n-he-spar.js`. The screens are `vSpar`, `sparRound` and `sparShowVerdict` in `js/app.js`; the play-out is `playOut({ exam: true, maxMoves, onDone })`. Tests: `tests/spar.test.mjs`, `e2e/spar.mjs` (`CT_SPAR=main,learn,plan,bini,screens` picks parts).

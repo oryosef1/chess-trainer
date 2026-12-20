@@ -152,5 +152,9 @@ body.session .actions #rv-opts{display:none}
   #view .rvwrap{--rvk:1;transition:--rvk .24s cubic-bezier(.2,.7,.2,1);margin-bottom:calc(12px + (1 - var(--rvk))*min(100vw,560px))}
   #view .rvwrap.rvsmall{--rvk:.6}
   #view .rvwrap .rvbd{transform:scale(var(--rvk));transform-origin:50% 0;margin-bottom:calc((var(--rvk) - 1)*min(100vw,560px))}
+  /* 3. What changes height from one position to the next (the opening panel, up to 310 px, and "what people play here", up to 680 px) stands below the move
+        list, not above it: stepping or tapping a move never moves the list or the text between the board and it. Its height only grows (js/app.js, lowRO). */
+  #view #rv-panel{display:flex;flex-direction:column}
+  #view #rv-panel #rv-lower{order:1}
 }
 @media (prefers-reduced-motion:reduce){#view .rvwrap{transition:none}}

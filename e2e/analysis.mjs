@@ -1,6 +1,6 @@
 // The analysis board gives every move a label like the game review (js/review.js labelMove): badge on the square, heading, best-move arrow, icons in the move list,
 // a graph from the 4th move. From a known blunder position, a replaced line, and (with CT_BACKUP) from a review's "Analyze here". Phone and computer, English and Hebrew.
-import { launch, openApp, loadBackup, errors, noHorizontalScroll, shot, visibleEnglish, opponentNames, tapMore } from './helpers.mjs';
+import { launch, openApp, loadBackup, errors, noHorizontalScroll, shot, visibleEnglish, opponentNames, tapMore, clickLine } from './helpers.mjs';
 import { existsSync } from 'node:fs';
 
 const sleep = (page, ms) => page.waitForTimeout(ms);
@@ -38,7 +38,7 @@ export async function analysis({ url, browser }) {
       if (phone) { const s = await noHorizontalScroll(page); check(dev, 'no horizontal scroll', s.ok, `${s.scrollWidth}>${s.clientWidth}`); }
       // the best move: the engine's suggestion for White (Qxf7#)
       await page.waitForSelector('#lines [data-l="0"]', { timeout: 90000 });
-      const t1 = Date.now(); await page.click('#lines [data-l="0"]');
+      const t1 = Date.now(); await clickLine(page);
       await page.waitForFunction(() => document.querySelector('#b .rvbadge')?.dataset.label !== 'blunder', null, { timeout: 90000 }); times.push(Date.now() - t1);
       st = await state(page);
       check(dev, 'playing the best move gives Best, with no arrow', st.label === 'best' && !st.arrow && st.moves === 2 && st.icons === 2 && (en ? /Qxf7# is best/.test(st.head) && /Checkmate\./.test(st.coach) : /[֐-׿]/.test(st.head) && !/Checkmate/.test(st.coach)), JSON.stringify(st).slice(0, 200));
@@ -47,7 +47,7 @@ export async function analysis({ url, browser }) {
       await mv(page, 'g7', 'g6'); const l3 = await badge(page); st = await state(page);
       check(dev, 'a different move after a take-back opens a variation (the first line stays) and gets its own label', st.moves === 2 && st.vmoves === 1 && !!l3 && l3 !== 'blunder' && (en ? /Nf6/.test(st.coach) === false : true), JSON.stringify(st).slice(0, 200));
       // a longer line: the graph from the 4th move on, a tap jumps
-      for (let k = 0; k < 3; k++) { await page.waitForSelector('#lines [data-l="0"]', { timeout: 90000 }); await page.click('#lines [data-l="0"]'); await sleep(page, 700); }
+      for (let k = 0; k < 3; k++) { await page.waitForSelector('#lines [data-l="0"]', { timeout: 90000 }); await clickLine(page); await sleep(page, 700); }
       await badge(page); st = await state(page);
       check(dev, 'the graph shows from the 4th move on of the line he is on', st.moves === 2 && st.vmoves === 4 && st.graph, JSON.stringify(st).slice(0, 160));
       // (the panels above the engine lines made the page longer: bring the graph into the free band under the phone's sticky board before measuring it)
@@ -59,7 +59,7 @@ export async function analysis({ url, browser }) {
       if (backup && en) {
         const rid = await page.evaluate(() => window.__ct.S.games[0].rid);
         await go(page, 'game-' + rid, 2500); await page.click('#rv-start'); await sleep(page, 900); await tapMore(page, '#analyze'); await sleep(page, 1500);
-        await page.waitForSelector('#lines [data-l="0"]', { timeout: 90000 }); await page.click('#lines [data-l="0"]');
+        await page.waitForSelector('#lines [data-l="0"]', { timeout: 90000 }); await clickLine(page);
         const l4 = await badge(page); st = await state(page);
         check(dev, 'a move played from "Analyze here" is labelled (the whole game is in the list; only the moves up to it have a label, the rest of the game none)', !!l4 && st.moves > 20 && st.icons >= 1 && st.icons <= +st.cur, JSON.stringify(st).slice(0, 160));
       }

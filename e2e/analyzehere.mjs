@@ -374,6 +374,8 @@ export async function analyzehere({ url, browser }) {
         check(dev, 'puzzle: the button once it is solved', b1 && b1.shown, JSON.stringify(b1));
         const opened = await openAna(page, phone ? 'tap' : 'key');
         await waitFor(page, () => !!document.querySelector('#anaview #evt') && document.querySelector('#anaview #evt').textContent !== '…', 60000);
+        // (a puzzle that ends in mate has its "Checkmate" at once, as the board turns; its moves are drawn when the board has turned: wait for them, then check them)
+        await waitFor(page, n => document.querySelectorAll('#anaview #mv button').length >= n, 10000, p.moves.length);
         const a = await anaSt(page);
         check(dev, 'puzzle: the analysis board at the solved position, the puzzle\'s moves', opened && pos4(a.fen) === pos4(solvedFen) && a.moves === p.moves.length, JSON.stringify({ a, n: p.moves.length }));
         await sleep(page, 1500); // past the advance's 1.3 s, with the analysis board open

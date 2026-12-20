@@ -6,7 +6,7 @@
 // Shots: e2e/shots/rvlines-{phone,3440}-{en,he}.png
 import { existsSync } from 'node:fs';
 import { Chess } from '../lib/chess.js';
-import { launch, openApp, loadBackup, errors, shot, visibleEnglish, opponentNames, seedLook, noHorizontalScroll } from './helpers.mjs';
+import { launch, openApp, loadBackup, errors, shot, visibleEnglish, opponentNames, seedLook, noHorizontalScroll, clickBand } from './helpers.mjs';
 
 const sleep = (page, ms) => page.waitForTimeout(ms);
 const go = async (page, h, ms = 1500) => { await page.evaluate(x => { location.hash = x; }, h); await sleep(page, ms); };
@@ -127,7 +127,7 @@ export async function rvlines({ url, browser }) {
       }
 
       // 1. step to ply 10, then a move that is not the game's: a line opens under the move it replaces
-      await page.click('#mv button[data-i="10"]'); await sleep(page, 900);
+      await clickBand(page, '#mv button[data-i="10"]'); await sleep(page, 900);
       s = await st(page);
       check(dev, 'step to ply 10: the board takes a move for either side (input on, Enter still the screen\'s)', s.cur === 10 && s.input && s.free && s.fen === info.fens[10], JSON.stringify({ cur: s.cur, input: s.input, free: s.free }));
       // a legal move that is not the game's (the engine's second line when it has one: a real alternative), played by a real tap or click

@@ -177,3 +177,8 @@ export async function tapMore(page, sel) {
   if (await page.evaluate(q => { const e = document.querySelector(q); return !!e && !e.checkVisibility(); }, sel) && await page.isVisible('#rv-opts')) { await press('#rv-opts'); await page.waitForTimeout(300); }
   await press(sel);
 }
+
+// Clicks `sel` as a finger would on a phone whose pinned board covers the top of the page and whose bar covers its bottom: the element is first put at
+// two thirds of the screen (the page's own scrolling heuristics of a click try the top and the bottom edge, which are both covered there).
+export const clickBand = async (page, sel) => { await page.evaluate(q => { const b = document.querySelector(q); if (b) window.scrollTo(0, b.getBoundingClientRect().top + scrollY - innerHeight * 0.66); }, sel); await page.waitForTimeout(300); await page.click(sel); };
+export const clickLine = page => clickBand(page, '#lines [data-l="0"]'); // the analysis board's first engine line

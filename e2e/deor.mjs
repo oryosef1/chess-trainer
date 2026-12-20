@@ -5,7 +5,7 @@
 // C  a backup from before usernames (no ccUser), brought over on the welcome card: its games name him, the welcome asks once ("Is this
 //    your Chess.com username?"), and on his yes Or's backup is Or's again (his trees and seed) and Today is his plan;
 // D  the same for anyone, in Hebrew: a made-up player's backup without a username, asked in Hebrew, becomes his profile with the defaults;
-// E  "bi-p" typed into the welcome: Bini's trees, blitz and his 237 seed games, nothing of Or's (no Or seed request, not the owner);
+// E  "bi-p" typed into the welcome: Bini's trees, blitz and his seed games (as many as data/games-seed-bi-p.json holds), nothing of Or's (no Or seed request, not the owner);
 // F  a typo fixed in Settings: "bip" gets the defaults, "bi-p" in Settings then gives Bini's config; a non-legacy name keeps what it has;
 // G  two Google accounts on one device (?dev&uid=a, then b): b's failed load gets nothing of a's; signing out clears what the device kept.
 // C and D need CT_BACKUP.   CT_BACKUP=~/Downloads/chess-trainer-backup-2026-12-15.json CT_E2E=deor npm run e2e
@@ -15,6 +15,8 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { launch, openApp, errors } from './helpers.mjs';
 
+// how many games Bini's shipped seed holds (the file is the truth: a re-made seed changes the count, not this test)
+const BINI_SEED = JSON.parse(readFileSync(new URL('../data/games-seed-bi-p.json', import.meta.url), 'utf8')).length;
 const booted = page => page.waitForFunction(() => window.__boot === '' && document.querySelector('#view')?.children.length > 0, null, { timeout: 60000 });
 const state = page => page.evaluate(() => {
   const c = window.__ct, S = c.S;
@@ -96,7 +98,7 @@ export async function deor({ url, browser }) {
       await page.goto(`${url}/?dev&fresh#today`); await booted(page); await page.waitForTimeout(1000);
       await page.fill('#ccu', 'bi-p'); await page.click('#ccgo'); await page.waitForTimeout(4000);
       const b = await page.evaluate(() => { const c = window.__ct, S = c.S; return { user: S.meta.ccUser, trees: c.activeTrees().map(T => T.key).join(','), white: c.TREES.white.sub, dragon: c.TREES.dragon.P.some(P => P.id.startsWith('adg-')), preps: c.prepTrees().length, games: S.meta.games, seed: S.seedCount, owner: !!S.meta.owner, legacy: !!S.meta.legacy, rules: !!S.meta.rules }; });
-      check('E: "bi-p" in the welcome: Bini\'s trees (his White, his 2...g6 Dragon, his d tree), no prep, blitz, his 237 seed games, no rules, not the owner', b.user === 'bi-p' && b.trees === 'white,dragon,d' && /Italian/.test(b.white) && b.dragon && b.preps === 0 && b.games === 'blitz' && b.seed === 237 && !b.owner && b.legacy && !b.rules, JSON.stringify(b));
+      check('E: "bi-p" in the welcome: Bini\'s trees (his White, his 2...g6 Dragon, his d tree), no prep, blitz, his seed games (every one of the shipped file), no rules, not the owner', b.user === 'bi-p' && b.trees === 'white,dragon,d' && /Italian/.test(b.white) && b.dragon && b.preps === 0 && b.games === 'blitz' && BINI_SEED > 0 && b.seed === BINI_SEED && !b.owner && b.legacy && !b.rules, JSON.stringify(b));
       check('E: only his seed file was asked for, never Or\'s', seeds.length > 0 && seeds.every(u => u === 'games-seed-bi-p.json'), seeds.join(' '));
       check('E: no errors', errs.list.length === 0, errs.list.join(' | '));
     } catch (e) { check('E: ran', false, e.message.split('\n')[0]); }
@@ -116,7 +118,7 @@ export async function deor({ url, browser }) {
       check(`F ${lang}: Settings has the Chess.com username, in ${lang === 'he' ? 'Hebrew' : 'English'}`, card && card.v === 'bip' && (lang === 'he' ? /[֐-׿]/.test(card.h) && /[֐-׿]/.test(card.save) : card.h === 'Chess.com username'), JSON.stringify(card));
       await page.fill('#ccn', 'bi-p'); await page.click('#ccnsave'); await page.waitForTimeout(4000);
       const f = await page.evaluate(() => { const c = window.__ct, S = c.S; return { user: S.meta.ccUser, trees: c.activeTrees().map(T => T.key).join(','), games: S.meta.games, seed: S.seedCount, msg: document.querySelector('#ccnmsg').textContent }; });
-      check(`F ${lang}: corrected to "bi-p": Bini's trees, blitz and his seed; the saved note in his language`, f.user === 'bi-p' && f.trees === 'white,dragon,d' && f.games === 'blitz' && f.seed === 237 && (lang === 'he' ? /[֐-׿]/.test(f.msg) : f.msg === 'Saved.'), JSON.stringify(f));
+      check(`F ${lang}: corrected to "bi-p": Bini's trees, blitz and his seed; the saved note in his language`, f.user === 'bi-p' && f.trees === 'white,dragon,d' && f.games === 'blitz' && BINI_SEED > 0 && f.seed === BINI_SEED && (lang === 'he' ? /[֐-׿]/.test(f.msg) : f.msg === 'Saved.'), JSON.stringify(f));
       await page.fill('#ccn', 'bob_tester123'); await page.click('#ccnsave'); await page.waitForTimeout(1500);
       const g = await page.evaluate(() => { const c = window.__ct, S = c.S; return { user: S.meta.ccUser, trees: c.activeTrees().map(T => T.key).join(','), games: S.meta.games }; });
       check(`F ${lang}: then a non-legacy name keeps what the profile has`, g.user === 'bob_tester123' && g.trees === 'white,dragon,d' && g.games === 'blitz', JSON.stringify(g));

@@ -86,6 +86,7 @@ export async function explorer({ url, browser }) {
         const rid = await page.evaluate(() => window.__ct.S.games[0].rid);
         await go(page, 'game-' + rid, 2500); await page.click('#rv-start'); await sleep(page, 1200);
         await page.click('#next, #nextm').catch(() => {}); await sleep(page, 800);
+        await page.evaluate(() => document.querySelector('#rv-exp')?.scrollIntoView({ block: 'center' })); // (on a phone the panel stands below the move list, and is fetched when it comes on screen)
         const ok = await page.waitForSelector('#rv-exp .expm', { timeout: 20000 }).then(() => true, () => false);
         check(dev, 'the game review step-through has the panel', ok);
         if (ok) { const before = await page.evaluate(() => document.querySelectorAll('#mv .vline, #mv [data-v]').length); await page.evaluate(() => document.querySelector('#rv-exp .expm').click()); await sleep(page, 1200);

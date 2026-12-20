@@ -107,21 +107,45 @@ function seedFetch(url) {
   seedReq = { url, p }; p.catch(() => { if (seedReq && seedReq.p === p) seedReq = null; });
   return p;
 }
-// The seed request starts at once, before the sign-in and the saved data, for a device that has opened a profile with a seed (as v44 did; the
-// request waited for the saved settings in v45, so the 3.6 MB download began only when the games' own download did, on one slow link, and
-// the load went past the "stuck" screen). The device's copy of the config (ctCfg, kept by keepCfg) names the seed; a device from v44 has
-// only the Chess.com name (ccUser:<profile>), which js/legacy.js turns into the config. Another account's copy is never read: the
-// uid is the last one this device saw (ctUid). Nothing for a stranger's profile (no seed in it).
-function earlySeed() {
+// The seed request starts as soon as the account is known, before its saved data is read (as v44 did; the request waited for the saved
+// settings in v45, so the 3.6 MB download began only when the games' own download did, on one slow link, and the load went past the "stuck"
+// screen). The device's copy of the config (ctCfg:<uid>:<profile>, kept by keepCfg) names the seed; a device from v44 has only the Chess.com
+// name (ccUser:<profile>), which js/legacy.js turns into the config. It is the copy of the account that is signing in, never of the last
+// one this device saw: its uid is the one Firebase persisted (persistedUid, before the sign-in finishes), ?dev's own uid, or at the latest
+// the signed-in one (load()). Nothing for another account's or a stranger's profile (no seed in it).
+const devUid = () => { const m = /[?&]uid=([\w-]+)/.exec(location.search); return m ? m[1] : 'dev'; };
+function earlySeed(uid) {
   try {
-    const prof = store.currentProfile(), uid = localStorage.getItem('ctUid');
-    let cfg = uid ? JSON.parse(localStorage.getItem(`ctCfg:${uid}:${prof}`) || 'null') : null;
-    if (!cfg || !cfg.seed) { const u = localStorage.getItem('ccUser:' + prof) || (uid && localStorage.getItem(`ccUser:${uid}:${prof}`)); if (u) { cfg = { ccUser: u }; LEG.migrate(cfg, u); } }
+    if (!uid) return;
+    const prof = store.currentProfile();
+    let cfg = JSON.parse(localStorage.getItem(`ctCfg:${uid}:${prof}`) || 'null');
+    if (!cfg || !cfg.seed) { const u = localStorage.getItem('ccUser:' + prof) || localStorage.getItem(`ccUser:${uid}:${prof}`); if (u) { cfg = { ccUser: u }; LEG.migrate(cfg, u); } }
     const url = cfg && LEG.seedUrl(cfg.seed);
     if (url) seedFetch(url).catch(() => {});
   } catch (e) { /* no storage: the request starts when the saved settings are read */ }
 }
-earlySeed();
+// the uid Firebase persisted for the account that signs in (its IndexedDB, or localStorage where it falls back to that): a read of a few ms
+// that runs beside the Firebase modules loading. '' when there is none (a first sign-in) or it cannot be read.
+function persistedUid() {
+  return new Promise(res => {
+    try {
+      for (const k of Object.keys(localStorage)) if (/^firebase:authUser:/.test(k)) { const u = JSON.parse(localStorage.getItem(k) || 'null'); if (u && u.uid) return res(String(u.uid)); }
+      const rq = indexedDB.open('firebaseLocalStorageDb');
+      rq.onupgradeneeded = () => rq.transaction.abort(); // (a device that never signed in: nothing is created here)
+      rq.onerror = () => res('');
+      rq.onsuccess = () => {
+        const db = rq.result, done = v => { try { db.close(); } catch (e) { /* closed */ } res(v); };
+        try {
+          if (!db.objectStoreNames.contains('firebaseLocalStorage')) return done('');
+          const g = db.transaction('firebaseLocalStorage').objectStore('firebaseLocalStorage').getAll();
+          g.onsuccess = () => { const r = (g.result || []).find(x => /^firebase:authUser:/.test(x.fbase_key)); done((r && r.value && r.value.uid) || ''); };
+          g.onerror = () => done('');
+        } catch (e) { done(''); }
+      };
+    } catch (e) { res(''); }
+  });
+}
+if (/[?&]dev\b/.test(location.search)) earlySeed(devUid()); else persistedUid().then(earlySeed);
 // which games come in (S.meta.games). Import and the background sync both go through parsePgn.
 const gamesMode = () => (S.meta && S.meta.games) || 'rapid';
 const isBlitz = () => gamesMode() === 'blitz';   // a blitz profile brings in rapid and blitz games: its screens never say "rapid" alone
@@ -324,6 +348,7 @@ const moveSound = mv => (mv && /[+#]/.test(mv.san || '') ? sfx.check : mv && mv.
 async function load() {
   // the stored games and the saved progress load at the same time (and the list of profiles with them: the start waits for it after)
   const mode = await store.open();
+  earlySeed(uidNow()); // (before the next line forgets another account's copies: the signed-in account's own copy, if the persisted uid did not start the request already)
   forgetOtherAccount(); // (another account on this device: nothing of the last one's profiles is used)
   S.profilesP = store.loadProfiles();
   if (mode === 'db') await loadSaved();
@@ -357,7 +382,6 @@ const keepCfg = (meta, user) => { if (uidNow()) try { localStorage.setItem(devKe
 const cfgKept = () => { if (!uidNow()) return null; try { return JSON.parse(localStorage.getItem(devKey('ctCfg')) || 'null'); } catch (e) { return null; } };
 // What this device keeps of a profile (its config copy, ctCfg; its username, ccUser) is keyed by the signed-in account (its Firebase uid;
 // ?dev: 'dev', or ?dev&uid=<x> for the e2e) and the profile, and goes when he signs out or another account signs in on this device.
-const devUid = () => { const m = /[?&]uid=([\w-]+)/.exec(location.search); return m ? m[1] : 'dev'; };
 const uidNow = () => (store.user && store.user.uid) || (store.storageMode() === 'memory' ? devUid() : '');
 const devKey = k => `${k}:${uidNow()}:${store.currentProfile()}`;
 function forgetAccount() { try { for (const k of Object.keys(localStorage)) if (/^(ctCfg|ccUser):/.test(k)) localStorage.removeItem(k); localStorage.removeItem('ctUid'); } catch (e) { /* no storage */ } }
@@ -1759,6 +1783,16 @@ function vGames() {
 
 /* ---- the review (docs/specs/2026-12-16-game-review.md, lane R): the summary of a game, then the game move by move ---- */
 let rvRO = null; // watches the board, so the badge follows its size
+let rvKeep = []; // the review's blocks that never get shorter (keepTall)
+// The phone's portrait layout (the same query as css/review.css). A block whose height differs from one position to the next (the coach, the opening panel, the explorer: up to
+// 600 px) never gets shorter while its screen is open: a page scrolled to its end is not pulled up, and what he reads is not moved, when a step has less to show.
+const PHONEQ = window.matchMedia ? matchMedia('(max-width:759px) and (orientation:portrait), (max-width:559px)') : { matches: false };
+function keepTall(el) {
+  if (!el || typeof ResizeObserver === 'undefined') return null;
+  let max = 0;
+  const ro = new ResizeObserver(() => { if (!el.isConnected || !PHONEQ.matches) return; const h = Math.ceil(el.getBoundingClientRect().height); if (h > max) { max = h; requestAnimationFrame(() => { el.style.minHeight = h + 'px'; }); } }); // (a frame later: a size change inside the observer's own callback is the "loop completed with undelivered notifications" error)
+  ro.observe(el); return ro;
+}
 let rvKeyH = null; // the Home/End listener of the open review (one at a time)
 let RETRY_KEY = null; // the review's N (Next mistake) listener while it is open
 const RV_RETRY = ['inaccuracy', 'mistake', 'miss', 'blunder'], RV_ARROW = ['good', 'inaccuracy', 'mistake', 'miss', 'blunder'];
@@ -1815,6 +1849,7 @@ function vGame(rid, plyArg, { preview = false } = {}) {
   const engage = () => { if (!preview) return; preview = false; track = S.imported.has(id); if (track && !rev.done) paceStart('review', 1); if (SPLIT && SPLIT.top) SPLIT.picked = true; };
   if (track && !rev.done) paceStart('review', 1);
   if (rvRO) { rvRO.disconnect(); rvRO = null; }
+  for (const o of rvKeep) o.disconnect(); rvKeep = [];
   let seenT = null, dragging = false;
   let LB = [], WP = [], cur = 0, mode = 'load', tok = 0, retry = null, lineOn = false, lineDraw = null, filt = null, deepMsg = '', moreOpen = false;
   // his mistakes whose best move may be drawn: Retry is offered there, so the green arrow waits for a try that failed (or was right), Show me,
@@ -1880,6 +1915,7 @@ function vGame(rid, plyArg, { preview = false } = {}) {
     flushLate();
     mode = 'sum'; lineOn = false; retry = null; fix = null; rv.leave();
     if (rvRO) { rvRO.disconnect(); rvRO = null; }
+    for (const o of rvKeep) o.disconnect(); rvKeep = [];
     if (board) { board.destroy(); board = null; }
     const ct = labelCounts(g, { labels: LB }), ac = accuracy(g, { labels: LB }), open = openingName(g, S.openings), om = keyMovesFound(g, LB);
     const accN = x => x == null ? '–' : x.toFixed(1);
@@ -2143,6 +2179,7 @@ function vGame(rid, plyArg, { preview = false } = {}) {
     engage(); // (a preview becomes his review here)
     mode = 'step'; lineOn = false; retry = null; moreOpen = false; cur = clampI(at); rv.leave();
     if (rvRO) { rvRO.disconnect(); rvRO = null; }
+    for (const o of rvKeep) o.disconnect(); rvKeep = [];
     if (board) { board.destroy(); board = null; }
     view.innerHTML = `${head()}
       <div class="boardwrap rvwrap ${me === 'b' ? 'rvflip' : ''}"><div class="evh" aria-hidden="true"><div class="evbar"></div></div>
@@ -2153,8 +2190,8 @@ function vGame(rid, plyArg, { preview = false } = {}) {
       <section class="panel" id="rv-panel">${fpHead(false)}<div class="rvclkrow"><div class="rvclk" data-slot="top"></div><div class="rvclk" data-slot="bot"></div></div><div id="moveinfo" class="rvmv"></div><div id="rv-coach" class="helpbox rvcoach"></div><div id="rv-scrim" aria-hidden="true"></div>
         <div class="row rvmore rvfilt"><button type="button" class="chip" id="rv-filter" hidden></button></div>
         <div class="row rvmore rvsheet" id="rv-sheet"><button type="button" class="alt" id="rv-sum">${rvi('reply')}<span>${esc(RT.backSummary)}</span></button><button type="button" class="alt" id="playhere">${rvi('play')}<span>Play on</span></button><button type="button" class="alt" id="analyze">${rvi('search')}<span>Analyze here</span></button></div>
-        <div id="rv-open"></div>
-        <div id="rv-exp" class="explwrap"></div>
+        <div id="rv-lower"><div id="rv-open"></div>
+        <div id="rv-exp" class="explwrap"></div></div>
         <div id="rv-graph" class="rvgraph small" role="img" aria-label="White's winning chances"></div>
         <div class="moves" id="mv"></div><p class="note deepnote" id="deepnote" hidden></p></section>
       <div class="actions" id="gameact"><button type="button" class="alt" id="rv-retry">${esc(RT.retry)}</button><button type="button" class="alt" id="rv-line">${esc(RT.showLine)}</button><button type="button" id="rv-next">${esc(RT.nextKey)}</button><button type="button" class="alt" id="rv-skip" hidden>${esc(RT.skip)}</button><button type="button" id="rv-fnext" hidden>${esc(RT.nextMistake)}</button><button type="button" id="rv-lback" data-key="enter" data-esc hidden>Back to the game</button><button type="button" class="alt" id="rv-opts" aria-haspopup="true" aria-expanded="false" aria-controls="rv-sheet"><span aria-hidden="true">⋯</span> <span>${esc(RT.more)}</span></button></div>`;
@@ -2207,6 +2244,8 @@ function vGame(rid, plyArg, { preview = false } = {}) {
       upBy = dy < 0 ? upBy - dy : 0; if (upBy >= 64) setSmall(false);
     };
     window.addEventListener('scroll', onScroll, { passive: true });
+    // what changes height from step to step (the coach; the opening panel and the explorer, below the list on a phone) only grows
+    rvKeep = [keepTall($('#rv-coach')), keepTall($('#rv-lower'))].filter(Boolean);
     bd.addEventListener('click', e => { if (small && !gesture && down && Math.hypot(e.clientX - down.x, e.clientY - down.y) < 12) setSmall(false); });
     bd.addEventListener('pointerdown', e => {
       const q = e.target.closest && e.target.closest('[data-square]'), pc = q && board && board.inputOn ? board.chess.get(q.getAttribute('data-square')) : null;
@@ -7827,15 +7866,17 @@ function anaBoard(root, { start, startLast = null, color = 'w', back = 'train', 
     <div class="boardwrap"><div class="board" id="b" style="position:relative"></div></div>
     <section class="panel">
       <div class="evalrow" id="evrow"><div class="evalbar" role="img" aria-label="White's winning chances"><i id="evw"></i></div><b id="evt" style="font-size:calc(14px*var(--desk-scale,1))">…</b></div>
-      <div id="opening"></div><div id="coach"></div>
+      ${PHONEQ.matches ? '' : '<div id="opening"></div>'}<div id="coach"></div>
       <div id="rv-graph" class="rvgraph small" role="img" aria-label="White's winning chances" hidden></div>
       <div class="moves" id="mv" style="margin-top:10px"></div><p class="note" id="mvempty" style="margin-top:10px"></p><p class="note rvhint" id="vhint" hidden>${LT.tryVar}</p>
-      <div id="expl" class="explwrap"></div>
+      ${PHONEQ.matches ? '' : '<div id="expl" class="explwrap"></div>'}
       <h3 id="lh" style="margin:12px 0 6px;font-size:calc(15px*var(--desk-scale,1));color:var(--soft)">Engine's best move <button type="button" class="ghost" id="morel" style="min-height:32px;padding:0 10px;font-size:calc(13px*var(--desk-scale,1))">${DESKQ.matches ? 'Show one line' : 'Show 3 lines'}</button></h3><div class="list" id="lines"></div>
       <div id="pos" style="margin-top:12px"></div>
+      ${PHONEQ.matches ? '<div id="alower"><div id="opening"></div><div id="expl" class="explwrap"></div></div>' : ''}
     </section>
     <div class="actions" id="aact"><button type="button" class="alt" id="aprev" aria-label="Back">◀</button><button type="button" class="alt" id="anext" aria-label="Forward">▶</button><button type="button" id="aback" data-key="enter" data-esc hidden>Back to the game</button><button type="button" class="alt" id="aflip">Flip</button><button type="button" class="alt" id="apos">Set up position</button></div>`;
   setBd(new Board($('#b'), { fen: start, orientation: orient, onMove: uci => moved(uci), noFlip: true }));
+  keepTall($('#coach')); keepTall($('#alower')); // (the coach and the opening panel with the explorer only grow while this board is open)
   // on a computer the ◀ ▶ Flip Position row sits right under the eval bar, above the boxes that change height with each move, so it never moves while he steps (Or, 2026-12-19)
   if (DESKQ.matches) { const act = $('#aact'), ev = $('#evrow'); if (act && ev) { act.classList.add('anatop'); ev.after(act); } }
   const evSide = () => { const e = $('.evalbar'); if (e) e.classList.toggle('bdown', orient === 'b'); }; evSide(); // White's part on White's side of the board
