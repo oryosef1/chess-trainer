@@ -1951,7 +1951,7 @@ function vGame(rid, plyArg, { preview = false } = {}) {
   const evOf = () => (rv.inLine() ? rv.evShown() : evShow(g, retry ? retry.p : cur)); // a retry shows the position before his move, and its eval; a line his own position's
   function setEval() {
     const e = evOf(), w = e ? e.w : 50, wrap = $('.rvwrap'); if (!wrap) return;
-    wrap.style.setProperty('--w', w.toFixed(1) + '%');
+    wrap.style.setProperty('--w', w.toFixed(1) + '%'); wrap.dataset.evfen = rv.inLine() ? rv.fen() : fens[retry ? retry.p : cur] || ''; // (the position the bar and the pill are of: the tests read it)
     // the number is a pill at the move: its colour is the side that stands better (the eval bar's own light and dark), mate as M3
     for (const n of view.querySelectorAll('.evn')) {
       n.textContent = e ? e.text : ''; n.hidden = !e;
@@ -2128,6 +2128,7 @@ function vGame(rid, plyArg, { preview = false } = {}) {
     flushLate();
     if (!board) return;
     if (board.inputOn) board.disable();
+    updateInfo(); // the pill and the bar are of this position now, not after the board has turned (never the last position's number beside the new board)
     await board.set(fens[cur], anim);
     if (my !== tok || sid !== SID) return;
     decorate();
@@ -2240,6 +2241,7 @@ function vGame(rid, plyArg, { preview = false } = {}) {
   async function vShow(fromBoard) {
     const my = ++tok; lineOn = false; retry = null; fix = null; moreOpen = false; clearTimeout(seenT); seenT = null; cur = rv.at();
     if (board.inputOn) board.disable();
+    updateInfo(); // (the line's position's pill and bar at once: "…" until its search is in)
     await board.set(rv.fen(), !fromBoard);
     if (my !== tok || sid !== SID || !rv.inLine()) return;
     decorate(); rv.judge();
@@ -7832,7 +7834,7 @@ function anaBoard(root, { start, startLast = null, color = 'w', back = 'train', 
   const owner = {}; // its searches are dropped when it closes (never the screen's own) and when the Engine switch goes off
   // the options (the ⚙ sheet): a pref each, all on unless he turned one off; the engine off means nothing is searched, so nothing that comes from a search shows
   const engOn = () => PREF.anaEngine !== false, evOn = () => engOn() && PREF.anaEval !== false, lnOn = () => engOn() && PREF.anaLines !== false, arOn = () => engOn() && PREF.anaArrow !== false, fbOn = () => engOn() && PREF.anaFeedback !== false;
-  const search = fen => (!alive() || !engOn() ? Promise.resolve({ b: null, l: [] }) : cache[fen] || (cache[fen] = engine.search(fen, { nodes: NODES(), multipv: 3, owner }).then(r => { if (!r.l.length) delete cache[fen]; else done[fen] = r; return r; }, e => { delete cache[fen]; throw e; }))); // (gone: no more searches, its move labels stop)
+  const search = (fen, front = false) => (!alive() || !engOn() ? Promise.resolve({ b: null, l: [] }) : cache[fen] || (cache[fen] = engine.search(fen, { nodes: NODES(), multipv: 3, owner, front }).then(r => { if (!r.l.length) delete cache[fen]; else done[fen] = r; return r; }, e => { delete cache[fen]; throw e; }))); // (gone: no more searches, its move labels stop)
   const paintMoves = () => {
     const f0 = R.fen.split(' '), st = f0[1], n0 = Math.max(1, parseInt(f0[5], 10) || 1), N = main.length; // the position's own move number
     const after = new Set(rec.vars.map(v => Math.min(v.at + 1, N))); // the main moves a variation follows: Black's move after it carries its number again
@@ -7856,23 +7858,31 @@ function anaBoard(root, { start, startLast = null, color = 'w', back = 'train', 
   // what people play here: tapping a move plays it on this board
   const exOn = () => PREF.anaExplorer !== false; // the ⚙ option "Opening explorer": off hides the panel at once (and nothing is fetched)
   const paintExpl = () => { const el = $('#expl'); if (el) el.style.display = exOn() ? '' : 'none'; if (exOn()) explorerAt(el, { fen: line[cur].fen, onPlay: san => { const u = sanToUci(line[cur].fen, san); if (u) play(u); }  }); };
+  // the eval bar and number of position h (keyed on its FEN, never on the one before): its search result when it is in, mate/draw at the end of a game, else "…" on an even bar
+  function paintEv(h) {
+    const w = $('#evw'), t = $('#evt'); if (!w || !t) return;
+    const c = new Chess(h.fen), r = done[h.fen];
+    let pct = 50, txt = '…', st = 'pending';
+    if (c.isGameOver()) { pct = c.isCheckmate() ? (c.turn() === 'w' ? 0 : 100) : 50; txt = c.isCheckmate() ? 'Checkmate' : 'Draw'; st = 'over'; }
+    else if (r && r.l.length) { pct = winFor(r.l[0], 'w'); txt = evalWords(r.l[0]); st = 'ready'; }
+    w.style.width = Math.round(pct) + '%'; t.textContent = txt; $('#evrow').dataset.fen = h.fen; $('#evrow').dataset.ev = st;
+  }
   async function show() {
     const my = ++token, h = line[cur];
-    await bd.set(h.fen, true); bd.lastMove(h.uci); bd.enable(null);
+    paintEv(h); // the bar and the number are this position's at once: its own value if known, else an even bar and "…" (never the last position's)
+    await bd.set(h.fen, true); if (my !== token) return; bd.lastMove(h.uci); bd.enable(null); // (he moved on while the board turned: the newer show() paints)
     paintMoves(); paintMark(); paintAGraph(); paintOpening(); paintExpl();
     $('#aprev').disabled = cur <= 0; $('#anext').disabled = cur >= line.length - 1; // (a button at the end of the line does nothing: it says so)
     putCoach(h);
     if (cur > 0 && !h.coach && engOn() && (fbOn() || arOn())) coach(h);
     $('#lines').innerHTML = lnOn() ? '<p class="note" style="padding:12px 14px">Thinking…</p>' : '';
     const c = new Chess(h.fen);
-    if (c.isGameOver()) { $('#evt').textContent = c.isCheckmate() ? 'Checkmate' : 'Draw'; $('#lines').innerHTML = ''; return; }
+    if (c.isGameOver()) { $('#lines').innerHTML = ''; return; } // (paintEv has said Checkmate or Draw)
     if (!evOn() && !lnOn()) return; // (nothing on screen comes from a search of this position)
-    let res; try { res = await search(h.fen); } catch (e) { if (alive()) $('#lines').innerHTML = `<p class="msg bad">${esc(e.message)}</p>`; return; }
+    let res; try { res = await search(h.fen, true); } catch (e) { if (alive()) $('#lines').innerHTML = `<p class="msg bad">${esc(e.message)}</p>`; return; }
     if (!alive() || !res.l.length) return;
     if (my !== token) return;
-    const w = winFor(res.l[0], 'w');
-    $('#evw').style.width = Math.round(w) + '%';
-    $('#evt').textContent = evalWords(res.l[0]); paintAGraph();
+    paintEv(h); paintAGraph();
     if (!lnOn()) return;
     $('#lines').innerHTML = res.l.slice(0, showAll ? 3 : 1).map((l, k) => `<button type="button" class="item" data-l="${k}"><span><b>${esc(pvToSan(h.fen, l.pv, 1)[0] || '')}</b> <small>${esc(pvToSan(h.fen, l.pv, 6).slice(1).join(' '))}</small></span><span class="tag">${esc(l.t === 'm' ? `M${Math.abs(l.v)}` : `${l.v > 0 ? '+' : ''}${(l.v / 100).toFixed(1)}`)}</span></button>`).join('');
     for (const b of $('#lines').querySelectorAll('[data-l]')) b.onclick = () => { const u = res.l[+b.dataset.l].pv[0]; play(u); };

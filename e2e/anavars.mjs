@@ -26,6 +26,14 @@ const st = page => page.evaluate(() => ({
   back: (() => { const b = document.querySelector('#aback'); return !!b && b.getClientRects().length > 0; })(), backText: document.querySelector('#aback')?.textContent.trim() || '',
   hint: (() => { const h = document.querySelector('#vhint'); return !!h && !h.hidden; })(), coach: document.querySelector('#coach')?.innerText.replace(/\s+/g, ' ').trim().slice(0, 140) || '',
   prev: document.querySelector('#aprev')?.disabled, next: document.querySelector('#anext')?.disabled }));
+// the eval bar and number of the board: of which position (data-fen on #evrow), the number, the bar's width, and the position on the board now
+const evs = page => page.evaluate(() => { const r = document.querySelector('#evrow'); return { fen: r?.dataset.fen || '', ev: r?.dataset.ev || '', text: document.querySelector('#evt')?.textContent.trim() || '', w: parseFloat(document.querySelector('#evw')?.style.width) || 0, board: window.__tb.fen() }; });
+// wait until the eval shown is the one of the position on the board and its search is in
+const settle = async (page, ms = 90000) => { await waitFor(page, () => { const r = document.querySelector('#evrow'); return r && r.dataset.ev !== 'pending' && r.dataset.fen === window.__tb.fen(); }, ms); return evs(page); };
+// the move that loses the most: a piece (the queen first) put on a square the other side takes it on, not the game's move
+const blunderUci = (page, avoid) => page.evaluate(async av => { const { Chess } = await import('./lib/chess.js'); const fen = window.__tb.fen(), V = { q: 9, r: 5, b: 3, n: 3 }; let best = null;
+  for (const m of new Chess(fen).moves({ verbose: true })) { if (m.captured || !V[m.piece] || m.from + m.to === av.slice(0, 4)) continue; const c = new Chess(fen); c.move(m.san); if (c.moves({ verbose: true }).some(x => x.to === m.to && x.captured) && (!best || V[m.piece] > V[best.piece])) best = m; }
+  return best ? best.from + best.to + (best.promotion || '') : null; }, avoid);
 const legalUcis = page => page.evaluate(() => window.__tb.chess.moves({ verbose: true }).map(x => x.from + x.to + (x.promotion || '')));
 
 async function ctx3440(browser, url, lang) {
@@ -160,6 +168,48 @@ export async function anavars({ url, browser }) {
       check(dev, '▶ goes on along the main line (e5)', s.cur === '2', s.cur);
       await clickMid(page, '#mv .rvvar .rvx'); await sleep(page, 600); s = await st(page);
       check(dev, 'delete the free variation: the main line stays', s.vars.length === 0 && s.main.length === 3, JSON.stringify({ n: s.main.length }));
+      // 9. the eval follows the position on the board (English; Or, 2026-12-20): stepping into a variation never leaves the branch point's number on the bar
+      if (en) {
+        await go(page, 'game-' + rid, 2500); await page.click('#rv-start').catch(() => {}); await sleep(page, 1200);
+        await clickMid(page, `#mv button[data-i="${P}"]`); await sleep(page, 700);
+        await tapMore(page, '#analyze'); await waitFor(page, () => location.hash === '#analysis' && document.querySelectorAll('#mv > button[data-i]').length > 0, 20000); await sleep(page, 1200);
+        const seen = new Map(); // fen -> the number it settled on
+        const gameEv = await settle(page); seen.set(gameEv.board, gameEv.text);
+        check(dev, 'the game position at move 20 shows its own eval (a number on a bar, tagged with its position)', gameEv.ev === 'ready' && gameEv.fen === info.fens[P] && gameEv.text !== '…' && /[+-]\d|M\d|Equal/i.test(gameEv.text), JSON.stringify(gameEv));
+        const bl = await blunderUci(page, info.uci[P]);
+        check(dev, 'a blunder (a piece hung) is found to play as the variation', !!bl, String(bl));
+        if (bl) {
+          await playUci(page, bl);
+          const e0 = await evs(page); // at once: this position's, never the branch point's
+          await sleep(page, 300); const e1 = await evs(page);
+          check(dev, 'stepping into the variation: at once the bar is of the new position (not the game position), and shows "…" or its own number, never move 20\'s', e0.fen !== gameEv.fen && e0.fen !== info.fens[P] && (e0.text === '…' || e0.ev === 'ready') && !(e0.text === gameEv.text && e0.ev === 'pending'), JSON.stringify({ e0, e1 }));
+          const vEv = await settle(page); seen.set(vEv.board, vEv.text);
+          check(dev, 'the variation\'s position shows its own eval: it is not the number of move 20, and the bar moved a long way', vEv.ev === 'ready' && vEv.fen === vEv.board && vEv.text !== gameEv.text && Math.abs(vEv.w - gameEv.w) >= 8, JSON.stringify({ gameEv, vEv }));
+          for (let i = 0; i < 2; i++) { const u = await page.evaluate(() => { const m = window.__tb.chess.moves({ verbose: true }); const q = m.find(x => x.piece === 'p') || m[0]; return q.from + q.to + (q.promotion || ''); }); await playUci(page, u); const x = await settle(page); seen.set(x.board, x.text); }
+          const fens = [...seen.keys()];
+          // back to the game line: the game position's own number
+          await page.evaluate(() => document.querySelector('#aback').click());
+          const g0 = await evs(page); const g1 = await settle(page);
+          check(dev, 'back to the game: the bar is of the game position at once, and settles on its number, not the variation\'s', g0.fen === info.fens[P] && g1.fen === info.fens[P] && g1.text === gameEv.text && Math.abs(g1.w - gameEv.w) < 1.5 && g1.text !== vEv.text, JSON.stringify({ g0, g1, gameEv, vEv }));
+          // ◀ ▶ one at a time through the variation: every position shows its own number
+          await clickMid(page, '#mv .rvvar button[data-v$=":1"]'); await sleep(page, 500);
+          let ok = true, bad = '';
+          for (const k of [2, 3, 2, 1]) {
+            await clickMid(page, `#mv .rvvar button[data-v$=":${k}"]`); const a = await evs(page); const x = await settle(page);
+            const want = seen.get(x.board); if (!(x.fen === x.board && want === x.text && (a.text === '…' || a.text === want || a.fen !== x.board))) { ok = false; bad += JSON.stringify({ k, a, x, want }); }
+          }
+          check(dev, 'stepping to each move of the variation: its own number (the one it settled on before), never the one of the move before', ok, bad);
+          // rapid ◀ ▶ (no waiting): the final shown value is the final position's
+          await clickMid(page, '#mv .rvvar button[data-v$=":3"]'); await settle(page);
+          await page.evaluate(() => { for (const id of ['aprev', 'anext', 'aprev', 'aprev', 'anext', 'aprev', 'anext', 'anext', 'aprev']) document.querySelector('#' + id).click(); });
+          for (let i = 0; i < 4; i++) { await page.click('#aprev').catch(() => {}); await sleep(page, 25); await page.click('#anext').catch(() => {}); await sleep(page, 25); }
+          await page.click('#aprev').catch(() => {});
+          await sleep(page, 150); const r0 = await evs(page);
+          const r1 = await settle(page); await sleep(page, 1500); const r2 = await evs(page);
+          check(dev, 'rapid ◀ ▶ through the variation: when it settles the bar and number are the final position\'s, tagged with its position, and stay so', r1.fen === r1.board && r2.fen === r2.board && r2.board === r1.board && r2.text === r1.text && (seen.get(r1.board) === undefined || seen.get(r1.board) === r2.text) && (r0.fen === r0.board || r0.text === '…' || r0.ev !== 'ready'), JSON.stringify({ r0, r1, r2, want: seen.get(r1.board), n: fens.length }));
+          check(dev, 'the lines panel and the number are of the same position (the top line is a move there)', await page.evaluate(async () => { const { Chess } = await import('./lib/chess.js'); const b = document.querySelector('#lines [data-l] b'); if (!b) return true; return new Chess(window.__tb.fen()).moves().includes(b.textContent.trim()); }), '');
+        }
+      }
       check(dev, 'no console errors', errs.list.length === 0, errs.list.slice(0, 2).join(' | '));
     } catch (e) { check(dev, 'the run finished', false, String(e).slice(0, 300)); }
     await close();
