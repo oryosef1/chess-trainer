@@ -25,6 +25,7 @@ is Or's 4...g6 5.X Bg7 (5.Nc3, 5.c4, 5.Be2), so every piece from there is shared
 his own pieces (`BINI_DR`, ids `adg-*`) add 4.Qxd4, 3.c3 d5, 3.Nc3, 3.Bc4, 3.c4, 5.Be3 and 5.Nb3, and the 2...Nc6-only lines are left out.
 Check them with `tools/check.py js/dragon.js BINI_DRPIECES b --sf --only <ids>`.
 The Smith-Morra Gambit (1.e4 c5 2.d4 cxd4 3.c3) is one group of seven pieces, `ad-morra*`: Or accepts with 3...dxc3 (Stockfish: -0.2 for White, against +0.1 for 3...e5 and +0.1 for 3...Nf6), and the pieces cover 4.Nxc3 Nc6 5.Nf3 d6 with 6.Bc4, 6.Bf4, 6.Bg5 and 6.Bb5, and 4.Bc4. The game note from his rapid game of 20 December 2026 (3...e5, 7...h6? instead of 7...dxc3) is the `trap` of `ad-morra`; it reads the same for Bini, who shares the pieces.
+`ad-6nxc6-bg5` (6.Nxc6 bxc6 7.Be3 Nf6 8.Bc4 e6 9.Bg5 h6) teaches "Bg5 pins Nf6, so check e4-e5 before ...d5": Stockfish d18 has 9...d5? at +4.3 for White (10.e5!) and 9...h6 at +0.5 for Black; the game note on it is his game 190173261512, where White missed 10.e5 with 10.exd5. Bini reaches it through 5.Nc3 Nc6.
 
 ## Profiles and their config
 

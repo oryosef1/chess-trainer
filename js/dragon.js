@@ -1870,6 +1870,65 @@ export const DRPIECES = [
   "group": "Main line: other fifth and sixth moves"
  },
  {
+  "id": "ad-6nxc6-bg5",
+  "name": "Sixth move: 6.Nxc6 bxc6 7.Be3 Nf6 8.Bc4 e6 9.Bg5 h6",
+  "requires": [
+   "ad-6nxc6"
+  ],
+  "moves": "e4 c5 Nf3 Nc6 d4 cxd4 Nxd4 g6 Nc3 Bg7 Nxc6 bxc6 Be3 Nf6 Bc4 e6 Bg5 h6 Be3 d5 Bb3 O-O O-O Qc7",
+  "from": 12,
+  "why": {
+   "Nf6": "Hit e4 and develop.",
+   "e6": "Block the bishop on c4 and keep your centre solid.",
+   "h6": "Make the bishop decide before you play ...d5. Your knight on f6 is pinned to your queen, and White's e5 would win it.",
+   "d5": "Now the break is safe: the bishop has left g5, so the pin is gone.",
+   "O-O": "Castle. Your king is safe and your bishop on g7 watches the long diagonal.",
+   "Qc7": "Bring the queen to the c7-h2 diagonal. Your pawns on c6 and d5 hold the centre."
+  },
+  "quiz": {
+   "before": "h6",
+   "q": "White played 9.Bg5, and the bishop pins your knight on f6 to your queen. Which move is safe?",
+   "mark": [
+    "g5",
+    "d8"
+   ],
+   "options": [
+    {
+     "san": "d5",
+     "t": "...d5",
+     "why": "This loses a piece. After 10.e5 h6 11.exf6 Bf8 12.Be3 dxc4 13.Qf3 the knight is gone and White is a piece up."
+    },
+    {
+     "san": "O-O",
+     "t": "...O-O",
+     "why": "This loses a piece too. After 10.e5 Rb8 11.Bb3 Bb7 12.exf6 Bxf6 13.Bxf6 Qxf6 White has won a knight for a pawn."
+    },
+    {
+     "san": "h6",
+     "t": "...h6",
+     "why": "Right. The pawn asks the bishop to decide. After 10.Be3 d5 11.Bb3 O-O you are fine, and after 10.Bh4 g5 11.Bg3 the pin is over."
+    }
+   ],
+   "answer": 2
+  },
+  "plan": {
+   "text": "Play ...h6 first, then ...d5, ...O-O and ...Qc7. Before you push ...d5 or move the knight, look for e4-e5: while the bishop on g5 pins the knight on f6 to your queen, the knight cannot move and White wins it. If White plays 10.Bh4, answer 10...g5 11.Bg3 and then ...d5. The other safe move is 9...Qa5, but ...h6 is simpler.",
+   "q": "The bishop on g5 pins your knight on f6 to your queen. What do you check before you play ...d5?",
+   "options": [
+    "That White cannot play e5",
+    "That your bishop is on g7",
+    "That you can castle"
+   ],
+   "answer": 0
+  },
+  "trap": {
+   "start": "e4 c5 Nf3 Nc6 d4 cxd4 Nxd4 g6 Nc3 Bg7 Nxc6 bxc6 Be3 Nf6 Bc4 e6 Bg5",
+   "moves": "d5 e5 h6 exf6 Bf8 Be3 dxc4 Qf3",
+   "text": "Game note (game 190173261512): Black went 6.Nxc6 bxc6 7.Be3 Nf6 8.Bc4 e6 9.Bg5 and played 9...d5? The bishop on g5 pins the knight on f6 to the queen, so 10.e5! wins a piece: the knight cannot move, and 11.exf6 takes it. White played 10.exd5 and missed it. The move was 9...h6! (10.Be3 d5 is then safe). Remember: when a bishop on g5 pins your knight on f6, check e4-e5 before ...d5."
+  },
+  "group": "Main line: other fifth and sixth moves"
+ },
+ {
   "id": "ad-6nb3",
   "name": "Sixth move: 6.Nb3 d6 7.f4",
   "requires": [
@@ -2921,6 +2980,7 @@ export const DRORDER = [
  "ad-maroczy-2",
  "ad-maroczy-nc2",
  "ad-6nxc6",
+ "ad-6nxc6-bg5",
  "ad-6nb3",
  "ad-gp",
  "ad-c3",

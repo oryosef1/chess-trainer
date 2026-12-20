@@ -955,5 +955,20 @@ export const HE_DRAGON = {
  "Castle, play ...⟦0⟧ and trade his bishops, then bring a ⟦1⟧ to ⟦2⟧. Your pawns on ⟦3⟧ and ⟦4⟧ hold the centre and the extra ⟦5⟧ stays with you.": "תצריח, תשחק ...⟦0⟧ ותחליף את הרצים שלו, ואז תביא ⟦1⟧ ל־⟦2⟧. הרגלים שלך ב־⟦3⟧ וב־⟦4⟧ שומרים על המרכז וה⟦5⟧ הנוסף נשאר איתך.",
  "Why not castle at once on move ⟦0⟧?": "למה לא להצריח מיד במסע ⟦0⟧?",
  "White plays ⟦0⟧ with a big attack": "הלבן משחק ⟦0⟧ עם התקפה גדולה",
- "Castling is not legal": "ההצרחה אינה חוקית"
+ "Castling is not legal": "ההצרחה אינה חוקית",
+ "Block the ⟦0⟧ on ⟦1⟧ and keep your centre solid.": "תחסום את ה⟦0⟧ ב־⟦1⟧ ותשמור על המרכז שלך יציב.",
+ "Make the ⟦0⟧ decide before you play ...⟦1⟧. Your ⟦2⟧ on ⟦3⟧ is pinned to your ⟦4⟧, and White's ⟦5⟧ would win it.": "תכריח את ה⟦0⟧ להחליט לפני שאתה משחק ...⟦1⟧. ה⟦2⟧ שלך ב־⟦3⟧ מרותק אל ה⟦4⟧ שלך, והמסע ⟦5⟧ של הלבן יזכה בו.",
+ "Now the break is safe: the ⟦0⟧ has left ⟦1⟧, so the pin is gone.": "עכשיו הפריצה בטוחה: ה⟦0⟧ עזב את ⟦1⟧, אז הריתוק נעלם.",
+ "Castle. Your ⟦0⟧ is safe and your ⟦1⟧ on ⟦2⟧ watches the long diagonal.": "תצריח. ה⟦0⟧ שלך בטוח וה⟦1⟧ שלך ב־⟦2⟧ שומר על האלכסון הארוך.",
+ "Bring the ⟦0⟧ to the ⟦1⟧-⟦2⟧ diagonal. Your pawns on ⟦3⟧ and ⟦4⟧ hold the centre.": "תביא את ה⟦0⟧ לאלכסון ⟦1⟧-⟦2⟧. הרגלים שלך ב־⟦3⟧ וב־⟦4⟧ שומרים על המרכז.",
+ "White played ⟦0⟧, and the ⟦1⟧ pins your ⟦2⟧ on ⟦3⟧ to your ⟦4⟧. Which move is safe?": "הלבן שיחק ⟦0⟧, וה⟦1⟧ מרתק את ה⟦2⟧ שלך ב־⟦3⟧ אל ה⟦4⟧ שלך. איזה מסע בטוח?",
+ "This loses a piece. After ⟦0⟧ the ⟦1⟧ is gone and White is a piece up.": "זה מפסיד כלי. אחרי ⟦0⟧ ה⟦1⟧ אבד והלבן ביתרון של כלי.",
+ "This loses a piece too. After ⟦0⟧ White has won a ⟦1⟧ for a ⟦2⟧.": "גם זה מפסיד כלי. אחרי ⟦0⟧ הלבן זכה ב⟦1⟧ תמורת ⟦2⟧.",
+ "Right. The ⟦0⟧ asks the ⟦1⟧ to decide. After ⟦2⟧ you are fine, and after ⟦3⟧ the pin is over.": "נכון. ה⟦0⟧ מכריח את ה⟦1⟧ להחליט. אחרי ⟦2⟧ אתה בסדר, ואחרי ⟦3⟧ הריתוק נגמר.",
+ "Play ...⟦0⟧ first, then ...⟦1⟧, ...⟦2⟧ and ...⟦3⟧. Before you push ...⟦4⟧ or move the ⟦5⟧, look for ⟦6⟧-⟦7⟧: while the ⟦8⟧ on ⟦9⟧ pins the ⟦10⟧ on ⟦11⟧ to your ⟦12⟧, the ⟦13⟧ cannot move and White wins it. If White plays ⟦14⟧, answer ⟦15⟧ and then ...⟦16⟧. The other safe move is ⟦17⟧, but ...⟦18⟧ is simpler.": "תשחק קודם ...⟦0⟧, ואז ...⟦1⟧, ...⟦2⟧ ו־...⟦3⟧. לפני שאתה דוחף ...⟦4⟧ או מזיז את ה⟦5⟧, תבדוק את ⟦6⟧-⟦7⟧: כל עוד ה⟦8⟧ ב־⟦9⟧ מרתק את ה⟦10⟧ ב־⟦11⟧ אל ה⟦12⟧ שלך, ה⟦13⟧ לא יכול לזוז והלבן זוכה בו. אם הלבן משחק ⟦14⟧, תענה ⟦15⟧ ואז ...⟦16⟧. המסע הבטוח האחר הוא ⟦17⟧, אבל ...⟦18⟧ פשוט יותר.",
+ "The ⟦0⟧ on ⟦1⟧ pins your ⟦2⟧ on ⟦3⟧ to your ⟦4⟧. What do you check before you play ...⟦5⟧?": "ה⟦0⟧ ב־⟦1⟧ מרתק את ה⟦2⟧ שלך ב־⟦3⟧ אל ה⟦4⟧ שלך. מה אתה בודק לפני שאתה משחק ...⟦5⟧?",
+ "That White cannot play ⟦0⟧": "שהלבן לא יכול לשחק ⟦0⟧",
+ "That your ⟦0⟧ is on ⟦1⟧": "שה⟦0⟧ שלך ב־⟦1⟧",
+ "That you can castle": "שאתה יכול להצריח",
+ "Game note (game ⟦0⟧): Black went ⟦1⟧ and played ⟦2⟧? The ⟦3⟧ on ⟦4⟧ pins the ⟦5⟧ on ⟦6⟧ to the ⟦7⟧, so ⟦8⟧! wins a piece: the ⟦9⟧ cannot move, and ⟦10⟧ takes it. White played ⟦11⟧ and missed it. The move was ⟦12⟧! (⟦13⟧ is then safe). Remember: when a ⟦14⟧ on ⟦15⟧ pins your ⟦16⟧ on ⟦17⟧, check ⟦18⟧-⟦19⟧ before ...⟦20⟧.": "הערת משחק (משחק ⟦0⟧): השחור שיחק ⟦1⟧ ואז שיחק ⟦2⟧? ה⟦3⟧ ב־⟦4⟧ מרתק את ה⟦5⟧ ב־⟦6⟧ אל ה⟦7⟧, אז ⟦8⟧! זוכה בכלי: ה⟦9⟧ לא יכול לזוז, ו־⟦10⟧ לוקח אותו. הלבן שיחק ⟦11⟧ והחמיץ את זה. המסע הנכון היה ⟦12⟧! (אחרי ⟦13⟧ הכול בטוח). תזכור: כשה⟦14⟧ ב־⟦15⟧ מרתק את ה⟦16⟧ שלך ב־⟦17⟧, תבדוק את ⟦18⟧-⟦19⟧ לפני ...⟦20⟧."
 };
