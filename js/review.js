@@ -5,7 +5,7 @@ import { fensOf, winFor, seeGain, material } from './core.js';
 import { posKey, fnv } from './cards.js';
 
 // The version of the stored label counts (lab, labv on a game document): stored counts with another version are made again. Bump it with any rule change.
-export const LABV = 2; // 2: strict Brilliant and Great (a real sacrifice, the only good move, hard to find by the quick search; 2026-12-18)
+export const LABV = 3; // 2: strict Brilliant and Great (a real sacrifice, the only good move, hard to find by the quick search; 2026-12-18); 3: "already winning" is the SECOND line's (what he has without finding the move), not the best move's; an exchange sacrifice won back within 2 plies is Great (2026-12-20)
 export const LABELS = ['brilliant', 'great', 'best', 'excellent', 'good', 'book', 'forced', 'inaccuracy', 'mistake', 'miss', 'blunder'];
 const clamp = (x, a, b) => Math.min(b, Math.max(a, x));
 
@@ -29,13 +29,17 @@ function winsOf(evB, evA, fenAfter, mover) {
   return { wb: winFor(evB.l[0], mover), wa };
 }
 // A real sacrifice (2026-12-18): along the opponent's best reply line after the move, his first reply leaves the mover down 2 or more points of
-// material and the mover's next move in the line does not win it back (2 positions in a row). The balance is counted against the position
+// material and the mover's next move in the line does not win it back (still down 1 or more after it; before LABV 3: 2 or more). The balance is counted against the position
 // before the move, or before an exchange still going on when that was lower (`prev`: the 1 or 2 positions before it, most recent first), so
-// a piece taken back late or left in an unfinished exchange is no sacrifice. A piece offered and not taken is none either.
+// a piece taken back late or left in an unfinished exchange is no sacrifice. (A piece offered and not taken was none either before LABV 3: see below.)
 // `line` is the first line of the position after the move (null: the game is over). -> { sac: true | false | null (the line is under 2
 // plies: not known until a longer line comes), deficits: [after the move, after reply 1, after his next move] }
+// A piece offered and DECLINED is one too (LABV 3, `uci` given: Rh2+ with mate to follow, the king does not dare take the rook): the moved
+// piece stands where the opponent wins it by capturing and would then be 2 points or more up on the balance before the move (static
+// exchange, js/core.js seeGain, played with legal moves; a queen made by a promotion and taken at once is a pawn given, not a queen) and the
+// engine's best reply does not take it. A piece protected by the exchange (nothing to win there) is no offer.
 const balOf = (fen, me) => { const c = new Chess(fen); return material(c, me) - material(c, me === 'w' ? 'b' : 'w'); };
-export function sacrifice(fen, fenAfter, line, prev = []) {
+export function sacrifice(fen, fenAfter, line, prev = [], uci = null) {
   const me = fen.split(' ')[1], ref = Math.min(balOf(fen, me), ...prev.filter(Boolean).map(f => balOf(f, me))), c = new Chess(fenAfter);
   const deficits = [ref - (material(c, me) - material(c, me === 'w' ? 'b' : 'w'))];
   for (const u of ((line && line.pv) || []).slice(0, 2)) {
@@ -44,7 +48,8 @@ export function sacrifice(fen, fenAfter, line, prev = []) {
     if (c.isGameOver()) break;
   }
   if (deficits.length < 3) return { sac: line && !c.isGameOver() ? null : false, deficits };
-  return { sac: deficits[1] >= 2 && deficits[2] >= 2, deficits };
+  if (deficits[1] >= 2 && deficits[2] >= 1) return { sac: true, deficits }; // (LABV 3: 1, was 2: Bxc4 dxc4 Rxf3, a bishop for two pawns, is a sacrifice; the exchange won back at once is not)
+  return { sac: !!uci && deficits[1] < 2 && deficits[0] + seeGain(fenAfter, uci.slice(2, 4)) >= 2, deficits };
 }
 // A recapture: the move takes on the square the opponent just took on (the piece that made the capture stands there), or it takes something
 // and so wins back what that capture took (the balance after it is no worse than before the opponent's capture; `prev` is the position
@@ -62,22 +67,32 @@ export const QUICK_DEPTH = 4;
 // Brilliant or Great (docs/specs/2026-12-16-game-review.md, labels of 2026-12-18). -> { kind: 'brilliant' (it still needs the quick search not
 // to choose it), 'great' or null, great: whether it is Great when it is not Brilliant, line: true when it could be Brilliant but the line after
 // it is too short to tell (retried when a longer line comes) }
-//  Brilliant: the engine's move, losing under 1; the second line at least 10 worse; a real sacrifice; not decided (wb <= 85, wa >= 40); and
-//  hard to find (labelMove: ev.q, the quick search's move, is another move).
+//  Brilliant: the engine's move, losing under 1; the second line at least 10 worse; a real sacrifice; not decided WITHOUT the move (the second
+//  line's win% <= 85: what he would have had if he had not found it; LABV 3, before it the best line's, which is the position after the sacrifice
+//  itself and so ruled out every only-move sacrifice that wins or saves the game) and not lost by it (wa >= 40); and hard to find (labelMove:
+//  ev.q, the quick search's move, is another move; waived when the second line is under LOSING (25%): the only move that does not lose). No second line stored (opponent moves, a short search), or one that is only a bound: no label.
 //  Great (his own moves, greatOK): the only good move, well found and not obvious: the engine's move, losing under 2; the second line
-//  GREAT_GAP (20) or more worse; wb < 95; not a check, not a capture that wins material (the exchange on the square comes out ahead; en
-//  passant: the pawn that took is not lost back), not a recapture (recapture()), not a check evasion with 2 legal moves or fewer. No quick
-//  search: measured on 471 games, the depth-4 test left 5.7 Greats per 100 games and depth 2 left 7.6; this rule gives 36.9.
+//  GREAT_GAP (20) or more worse (the best line's own win% does not matter: a gap of 20 means the second line is under 80); not a check, not a
+//  capture that wins material (the exchange on the square comes out ahead; en passant: the pawn that took is not lost back), not a recapture
+//  (recapture()), not a check evasion with 2 legal moves or fewer. Also Great (LABV 3): an exchange sacrifice won back within 2 plies (down 2 or
+//  more after the opponent's reply, level again after his next move: Rxb3 axb3 Qxa1) that is the engine's move, the second line 10 or more
+//  worse and under 85: a real sacrifice for a moment, but not Brilliant, which needs the material to stay given. No quick search for Great:
+//  measured on 471 games, the depth-4 test left 5.7 Greats per 100 games and depth 2 left 7.6; this rule gives 36.9.
 export const GREAT_GAP = 20;
+// "Hard to find" is waived when every other move loses (the second line under LOSING win%): the only move that does not lose, a sacrifice or not,
+// is the find itself, even when a glance at depth 4 sees it too (Game B, 39...Bxc4: the next best is -6.0, the quick search plays Bxc4; LABV 3).
+export const LOSING = 25;
 function special({ fen, fenAfter, uci, ev, evNext, w, L, nLegal, prevCapTo, greatOK, prevFens, greatGap = GREAT_GAP }) {
   const mover = fen.split(' ')[1], top = ev.l[0], none = { kind: null, great: false, line: false };
-  if (!(uci === ev.b || uci === top.pv[0]) || ev.l.length < 2 || ev.l[1].pv[0] === uci || nLegal < 2) return none;
-  const gap = w.wb - winFor(ev.l[1], mover);
-  const great = greatOK && L < 2 && gap >= greatGap && w.wb < 95 && notObvious(fen, fenAfter, uci, nLegal, prevCapTo, prevFens);
-  if (L < 1 && gap >= 10 && w.wb <= 85 && w.wa >= 40) {
-    const s = sacrifice(fen, fenAfter, evNext && evNext.l.length ? evNext.l[0] : null, prevFens || []).sac;
-    if (s) return { kind: 'brilliant', great, line: false };
+  if (!(uci === ev.b || uci === top.pv[0]) || ev.l.length < 2 || ev.l[1].pv[0] === uci || ev.l[1].bnd || nLegal < 2) return none;
+  const w2 = winFor(ev.l[1], mover), gap = w.wb - w2; // w2: his chances without the move (the second line), the measure of "already winning"
+  const ok = () => notObvious(fen, fenAfter, uci, nLegal, prevCapTo, prevFens);
+  const great = greatOK && L < 2 && gap >= greatGap && ok();
+  if (L < 1 && gap >= 10 && w2 <= 85 && w.wa >= 40) {
+    const r = sacrifice(fen, fenAfter, evNext && evNext.l.length ? evNext.l[0] : null, prevFens || [], uci), s = r.sac;
+    if (s) return { kind: 'brilliant', great, line: false, free: w2 < LOSING }; // free: the quick search's test is waived
     if (s === null) return { kind: null, great: false, line: true }; // could be Brilliant: Best until a longer line tells
+    if (greatOK && r.deficits[1] >= 2 && ok()) return { kind: 'great', great: true, line: false }; // an exchange won back at once
   }
   return great ? { kind: 'great', great, line: false } : none;
 }
@@ -111,11 +126,11 @@ export function labelMove({ fen, fenAfter, uci, ev, evNext, prevLoss = null, pre
   else {
     const sp = special({ fen, fenAfter, uci, ev, evNext, w, L, nLegal, prevCapTo, greatOK, prevFens, greatGap });
     // a Brilliant waits on the quick search and is Best until it comes (then Brilliant, or Great when a glance finds it and it is Great)
-    if (sp.kind === 'brilliant' && ev.q) label = ev.q !== uci ? 'brilliant' : sp.great ? 'great' : null;
+    if (sp.kind === 'brilliant' && (ev.q || sp.free)) label = sp.free || ev.q !== uci ? 'brilliant' : sp.great ? 'great' : null;
     else if (sp.kind === 'great') label = 'great';
     if (!label) label = L >= 10 && prevLoss != null && prevLoss >= 10 ? 'miss' : isBest ? 'best'
       : L < 2 ? 'excellent' : L < 5 ? 'good' : L < 10 ? 'inaccuracy' : L < 20 ? 'mistake' : 'blunder';
-    if (sp.kind === 'brilliant' && !ev.q) quick = 'brilliant';
+    if (sp.kind === 'brilliant' && !ev.q && !sp.free) quick = 'brilliant';
     if (sp.line) { retryLine = true; if (!ev.q) quick = 'brilliant'; }
   }
   return { label, loss: L, wb: w.wb, wa: w.wa, ...(quick ? { quick } : {}), ...(retryLine ? { retry: 'line' } : {}) };
