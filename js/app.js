@@ -3,8 +3,8 @@ import { Board, restyleBoards, setsReady, setList, flipHook, inlinePieces, piece
 import * as store from './store.js';
 import * as engine from './engine.js';
 import * as TB from './tb.js';
-import { labelCounts, labelGame, labelMove, accuracy, keyMovesFound, quickPlies, QUICK_DEPTH, makeBook, LABV, OWN_BAD, TABLE, LABEL_SYM, LABEL_COLOR, keyMoments, reviewState, graphPoints, evShow, priceOfD5, openingName, LABELS, keyOrder, fixMoments, lostMiss, mistakePlies } from './review.js';
-import { monthUrls, pickNew, pickFresh, keyIndex, addKey, findSame, seedFresh, analyseQuick, due as syncDue, relabelInChunks, splitSaved, exportable, savePendingGame } from './sync.js';
+import { labelCounts, labelGame, labelMove, accuracy, keyMovesFound, quickPlies, s2Of, QUICK_DEPTH, makeBook, LABV, OWN_BAD, TABLE, LABEL_SYM, LABEL_COLOR, keyMoments, reviewState, graphPoints, evShow, priceOfD5, openingName, LABELS, keyOrder, fixMoments, lostMiss, mistakePlies } from './review.js';
+import { monthUrls, pickNew, pickFresh, keyIndex, addKey, findSame, seedFresh, analyseQuick, due as syncDue, relabelInChunks, splitSaved, exportable, seedQueued, queuedOwn, savePendingGame, deepAuto, newestFirst, etaMs, etaText } from './sync.js';
 import * as LI from './sites.js'; // games from Lichess (docs/specs/2026-12-19-new-users.md D2)
 import { T as RT, LABEL_EN } from './reviewtext.js';
 import { tone as VT, opener as VO, signoff as VS, VOICES, NAME as VNAME, BLURB as VBLURB, PREVIEW as VPREV } from './voice.js'; // the coach's voice (docs/specs/2026-12-19-coach-voices.md)
@@ -106,6 +106,21 @@ function seedFetch(url) {
   seedReq = { url, p }; p.catch(() => { if (seedReq && seedReq.p === p) seedReq = null; });
   return p;
 }
+// The seed request starts at once, before the sign-in and the saved data, for a device that has opened a profile with a seed (as v44 did; the
+// request waited for the saved settings in v45, so the 3.6 MB download began only when the games' own download did, on one slow link, and
+// the load went past the "stuck" screen). The device's copy of the config (ctCfg, kept by keepCfg) names the seed; a device from v44 has
+// only the Chess.com name (ccUser:<profile>), which js/legacy.js turns into the config. Another account's copy is never read: the
+// uid is the last one this device saw (ctUid). Nothing for a stranger's profile (no seed in it).
+function earlySeed() {
+  try {
+    const prof = store.currentProfile(), uid = localStorage.getItem('ctUid');
+    let cfg = uid ? JSON.parse(localStorage.getItem(`ctCfg:${uid}:${prof}`) || 'null') : null;
+    if (!cfg || !cfg.seed) { const u = localStorage.getItem('ccUser:' + prof) || (uid && localStorage.getItem(`ccUser:${uid}:${prof}`)); if (u) { cfg = { ccUser: u }; LEG.migrate(cfg, u); } }
+    const url = cfg && LEG.seedUrl(cfg.seed);
+    if (url) seedFetch(url).catch(() => {});
+  } catch (e) { /* no storage: the request starts when the saved settings are read */ }
+}
+earlySeed();
 // which games come in (S.meta.games). Import and the background sync both go through parsePgn.
 const gamesMode = () => (S.meta && S.meta.games) || 'rapid';
 const isBlitz = () => gamesMode() === 'blitz';   // a blitz profile brings in rapid and blitz games: its screens never say "rapid" alone
@@ -178,6 +193,9 @@ const GC = { ...Object.fromEntries(['tactics', 'calc', 'mine', 'endgames', 'less
 // a bare line icon in the text's own colour, for the review's pills and buttons (no tile behind it, whatever the look does to .ic)
 const rvi = name => `<svg class="rvi" viewBox="0 0 24 24" aria-hidden="true">${ICONS[name] || ''}</svg>`;
 const ic = (name, color = 'var(--soft)', cls = '') => `<span class="ic ${cls}" style="--c:${color}" aria-hidden="true"><svg viewBox="0 0 24 24">${ICONS[name] || ''}</svg></span>`;
+
+// a small "?" that opens a short explanation: the secondary text of a screen lives behind it, not in the way (css/buttons.css .qm)
+const qm = html => `<details class="qm"><summary aria-label="What is this?">?</summary><div class="qmb">${html}</div></details>`;
 
 /* ---------------- state ---------------- */
 const S = { games: [], queue: [], byId: {}, byRid: {}, cls: {}, clsStale: new Set(), labels: {}, labm: {}, skf: {}, openings: null, reviews: {}, deck: {}, cards: {}, meta: {}, imported: new Set(), seedCount: 0,
@@ -365,17 +383,33 @@ function metaEarly(meta) {
   if (url && !S.seedCount) seedFetch(url).catch(() => {});
   bootWarm(m.rep, url);
 }
+// While the seed loads nothing is fetched or analysed: the games it covers may be in the saved queue, and a month's games would not know them yet
+// (a sync started by the app coming back to the front in that time queued them again, and the phone analysed what the seed already had).
+let seedHold = 0;
 async function loadSeed() {
+  seedHold++;
+  try { await loadSeed2(); } finally { seedHold--; }
+}
+const seedCovers = g => !!(S.seedIds && (S.seedIds.has(g.id) || (g.san && findSame(S.seedKeys, g))));
+async function loadSeed2() {
   const p = seedFetch(seedUrl()); seedReq = null; // taken: its games become the app's (a later load fetches afresh)
+  try { (globalThis.__stage ||= []).push([Math.round(performance.now()), 'seed']); } catch (e) { /* none */ }
   const seed = await p;
+  try { globalThis.__stage.push([Math.round(performance.now()), 'seed read']); } catch (e) { /* none */ }
   S.seedCount = seed.length;
+  S.seedIds = new Set(seed.map(g => g.id)); S.seedKeys = keyIndex(seed); // (enqueue never queues a game the seed has)
   S.seedOpp = new Map(seed.map(g => [g.end, g.opp])); S.gamesV = (S.gamesV || 0) + 1; // (the lessons' own-game positions: oppOfEnd)
   const fresh = new Set(seedFresh(seed, S.games)); // the same game already stored under another id (a pasted one) is not added twice
   const idx = keyIndex(S.games), later = [];
+  const queued = seedQueued(seed, S.queue); // seed game -> its copy waiting in the saved queue (queued by an older version, whose seed ended earlier)
+  if (queued.size) { const gone = new Set(queued.values()); S.queue = S.queue.filter(x => !gone.has(x)); S.gamesV++; }
   for (const g of seed) {
     const have = S.byId[g.id] || (fresh.has(g) ? null : findSame(idx, g)); // by id, or the same game stored under another id
+    const q = queued.get(g); // it leaves the queue, analysed: the seed's game takes its place, with what it had of its own
+    if (q && S.sync.cur === q) S.sync.skip.set(q.id, g); // (being analysed now: the analysis stops, pumpQueue drops it)
     if (!have && !fresh.has(g)) continue;
     if (have) {
+      if (q && q.id !== have.id) store.remove('games', q.id).catch(() => {});
       if (have.id === g.id) S.imported.delete(g.id);
       // a stored copy from before the deeper check takes the seed's deeper analysis; one without the seed's threat searches takes them (they depend
       // only on the positions, so a copy whose ev was replaced keeps them too)
@@ -385,8 +419,12 @@ async function loadSeed() {
       else if (took) later.push(have); // classified again (and stored) in idle slices after the first screen
       continue;
     }
-    Object.defineProperty(g, 'seed', { value: true }); // from the seed file, never stored: its lines are repaired offline (tools/repair_pv.mjs), not by repairKick
-    addGame(g, g.clsv === CLSV ? g.cls : undefined);
+    const own = q ? queuedOwn(q, g) : {}, mine = Object.keys(own).length > 0;
+    const game = mine ? { ...own, ...g, id: q.id } : g;
+    if (!mine) Object.defineProperty(game, 'seed', { value: true }); // from the seed file, never stored: its lines are repaired offline (tools/repair_pv.mjs), not by repairKick
+    addGame(game, game.clsv === CLSV ? game.cls : undefined);
+    if (q && mine) { S.imported.add(game.id); store.put('games', game.id, gameDoc(game)).catch(() => {}); } // (his own data on it is kept: the stored copy is the finished game)
+    else if (q) store.remove('games', q.id).catch(() => {}); // the saved queue loses it: the next start does not queue it again
   }
   S.games.sort((a, b) => b.end - a.end);
   clsLater(later);
@@ -576,13 +614,26 @@ async function deepCheck(g, onStep = null, sid = null, { save = null, stale = nu
 // The quick search of the labels (js/review.js QUICK_DEPTH; js/engine.js quickMove, an engine of its own: the main engine's hash is never
 // touched): every move whose Brilliant or Great waits on it gets ev.q, the move the quick search chooses there. A position whose search fails
 // is skipped for this session (QK.bad, logged) and the rest go on. -> { k: positions searched, failed }, or null when stopped (`stale`).
+// A Brilliant whose stored second line is in the gray zone first gets ev.s2, the position searched deeply with its top 2 lines (js/review.js S2_LO:
+// a shallow second line decided Game B's 39...Bxc4!! was no find); a background search through the engine queue, the budget of the deep check.
+// Then labelled again: the move may now need the quick search (round 2).
+const quickKey = (g, e) => g.id + ':' + e.ply + (e.quick === 's2' ? ':s2' : '');
+const quickLeft = (g, labels) => labels.some(e => e.quick && !QK.bad.has(quickKey(g, e)));
+const secondLine = async fen => s2Of(await engine.search(fen, { nodes: engine.budget('deep'), multipv: 2, bg: true, full: true }));
 async function quickCheck(g, { stale = null } = {}) {
-  const ps = quickPlies(labelGame(g)), fens = fensOf(g); let k = 0, failed = 0;
-  for (const i of ps) {
-    if (stale && stale()) return null;
-    const key = g.id + ':' + i; if (QK.bad.has(key) || !g.ev[i]) continue;
-    try { g.ev[i].q = await engine.quickMove(fens[i], QUICK_DEPTH); k++; }
-    catch (e) { QK.bad.add(key); failed++; console.warn('quick search failed', key, e && e.message); }
+  const fens = fensOf(g); let k = 0, failed = 0;
+  for (let round = 0; round < 2; round++) {
+    const ls = labelGame(g).filter(e => e.quick); let did = 0;
+    for (const e of ls) {
+      if (stale && stale()) return null;
+      const i = e.ply, key = quickKey(g, e); if (QK.bad.has(key) || !g.ev[i]) continue;
+      try {
+        if (e.quick === 's2') { const x = await secondLine(fens[i]); if (!x) continue; g.ev[i].s2 = x; }
+        else g.ev[i].q = await engine.quickMove(fens[i], QUICK_DEPTH);
+        k++; did++;
+      } catch (err) { QK.bad.add(key); failed++; console.warn('quick search failed', key, err && err.message); }
+    }
+    if (!did) break;
   }
   return { k, failed };
 }
@@ -606,7 +657,7 @@ function quickKick() {
         if (!r) continue;
         if (r.k) { await bgDo(g, { lab: true }); setLabels(g); store.put('games', g.id, gameDoc(g)).catch(() => {}); changed++; dead = 0; } // (labelled again in slices)
         else if (r.failed) { if (++dead >= 5) break; }
-        if (!quickPlies(labelsOf(g)).some(p => !QK.bad.has(g.id + ':' + p))) QK.todo.delete(id); // what is left failed: tried again at the next start
+        if (!quickLeft(g, labelsOf(g))) QK.todo.delete(id); // what is left failed: tried again at the next start
       }
     } finally {
       QK.running = null;
@@ -750,9 +801,11 @@ function liWaitShow(ms) {
   if (ms && pr && document.getElementById('fetchcc')) pr.insertAdjacentHTML('afterbegin', `<p class="msg warn" id="liwaitp" role="status">${LI_WAIT_TEXT}</p>`);
 }
 const syncPill = () => `<div id="syncslot" class="syncslot">${pillInner().html}</div>`;
+// the time left (js/sync.js etaText), once a game has been timed on this device; '' before
+const etaHtml = cls => { const t = etaText(anaEta()); return t ? `<span class="${cls}">${t}</span>` : ''; };
 function pillInner() {
   const Y = S.sync;
-  if (Y.cur) return { key: 'busy' + Y.cur.id, html: `<div class="syncpill busy" role="status"><span class="dot" aria-hidden="true"></span><span class="pt"><span>Analysing your game vs</span> <b data-notr>${nm(Y.cur.opp)}</b></span><span class="pct" data-notr>${Y.pct}%</span></div>` };
+  if (Y.cur) return { key: 'busy' + Y.cur.id, html: `<div class="syncpill busy" role="status"><span class="dot" aria-hidden="true"></span><span class="pt"><span>Analysing your game vs</span> <b data-notr>${nm(Y.cur.opp)}</b>${etaHtml('eta')}</span><span class="pct" data-notr>${Y.pct}%</span></div>` };
   if (Y.liWait) return { key: 'liwait', html: `<div class="syncpill busy" role="status" id="liwait"><span class="dot" aria-hidden="true"></span><span class="pt">${LI_WAIT_TEXT}</span></div>` };
   if (Y.ready) return { key: 'ready' + Y.ready.rid, html: `<a class="syncpill ready" href="#game-${esc(Y.ready.rid)}" id="syncready" role="status"><span class="dot" aria-hidden="true"></span><span class="pt"><span>Your game vs</span> <b data-notr>${nm(Y.ready.opp)}</b> <span>is ready</span></span></a>` };
   return { key: '', html: '' };
@@ -762,7 +815,10 @@ function refreshPill() {
   const el = document.getElementById('syncslot'), Y = S.sync;
   if (el) {
     const n = pillInner();
-    if (n.key && n.key === pillKey && Y.cur) { const pc = el.querySelector('.pct'); if (pc) pc.textContent = Y.pct + '%'; }
+    if (n.key && n.key === pillKey && Y.cur) {
+      const pc = el.querySelector('.pct'); if (pc) pc.textContent = Y.pct + '%';
+      const t = etaText(anaEta()), ee = el.querySelector('.eta'); if (ee && t && ee.dataset.t !== t) { ee.dataset.t = t; ee.textContent = t; } else if (!ee && t) el.querySelector('.pt').insertAdjacentHTML('beforeend', etaHtml('eta'));
+    }
     else { el.innerHTML = n.html; pillKey = n.key; }
   } else pillKey = null;
   tickImport();
@@ -2612,7 +2668,7 @@ function boardDemo(el, { start, moves, me, firstLast = null, notes = null, marks
     if (k < played.length) {
       const mine = steps[k].split(' ')[1] === me;
       board.arrow(played[k], mine ? 'good' : 'bad');
-      el.querySelector('.dt').innerHTML = `${note}${mine ? 'Green arrow: your next move' : 'Red arrow: his next move'}, ${esc(sans[k])}. Tap ▶.`;
+      el.querySelector('.dt').innerHTML = `${note}${mine ? 'Your next move' : 'His next move'}: ${esc(sans[k])}`;
     } else el.querySelector('.dt').innerHTML = `${note}${notes ? '' : `End of the line: ${esc(sans.join(' '))}.`}`;
     el.querySelector('.di').textContent = `${k} of ${played.length}`;
     el.querySelector('.dp').disabled = k <= 0; el.querySelector('.dn').disabled = k >= steps.length - 1; // (at an end a step does nothing: it says so)
@@ -3070,8 +3126,8 @@ function vGroup(k) {
 function treeCost(T) {
   const reg = regOf(T), m = cardsOf(T), total = reg.cards.size; let known = 0; for (const id of reg.cards.keys()) if (m[id]) known++;
   const st = treeStart(T), cap = PL.treeNewCap({ limit: newLimit(), ageDays: treeAge(T) }), days = cap > 0 ? Math.ceil((total - known) / cap) : 0;
-  const t = !st ? `Not started · ${total} moves · about ${days} days to learn at ${cap} a day` : known < total && days ? `Started ${shortDate(st)} · ${known} of ${total} moves known · about ${days} days left at ${cap} a day` : `Started ${shortDate(st)} · ${known} of ${total} moves known`;
-  return `<small class="tcost">${esc(t)}</small>`;
+  const chips = [!st ? `${total} moves` : `${known} of ${total} moves`, days ? (!st ? `about ${days} days to learn` : `about ${days} days left`) : ''].filter(Boolean);
+  return chips.map(t => `<span class="tcost">${esc(t)}</span>`).join('');
 }
 function vOpenings() {
   if (!hasRep()) return vNoRep();
@@ -3079,14 +3135,14 @@ function vOpenings() {
   const card = T => {
     const n = treeLearned(T).length, d = treeDue(T).length, nx = treeNext(T), cr = crest(T);
     return `<a class="tcard${cr ? ' wcrest' : ''}" href="#${T.route}" data-tree="${T.key}">${cr}<div class="tc-top"><b>${esc(T.name)}</b><span class="tag ${d ? 'acc' : ''}">${d ? `${d} move${d > 1 ? 's' : ''} due` : nx ? 'Next: new line' : 'All learned'}</span></div>
-      <small>${esc(T.sub)} · you play ${T.you}</small><div class="meter"><i class="good" style="width:${Math.round(n / T.P.length * 100)}%"></i></div><small>${n} of ${T.P.length} lines learned</small>${treeCost(T)}</a>`;
+      <small>${esc(T.sub)} · you play ${T.you}</small><div class="meter"><i class="good" style="width:${Math.round(n / T.P.length * 100)}%"></i></div><div class="tchips"><span class="tcost">${n} of ${T.P.length} lines</span>${treeCost(T)}</div></a>`;
   };
   // a prep tree (one game, one opponent): its own card under Prep, with the switch that puts it in the daily plan
   const prepCard = T => {
     const n = treeLearned(T).length, d = treeDue(T).length, nx = treeNext(T), on = prepOn(T), cr = crest(T);
     return `<div class="tcard prepcard" data-prep="${T.key}"><a class="tclink${cr ? ' wcrest' : ''}" href="#${T.route}">${cr}<div class="tc-top"><b>${esc(T.name)}</b><span class="tag ${d ? 'acc' : ''}">${d ? `${d} move${d > 1 ? 's' : ''} due` : nx ? 'Next: new line' : 'All learned'}</span></div>
-      <small>${esc(T.sub)} · you play ${T.you}</small><div class="meter"><i class="good" style="width:${Math.round(n / T.P.length * 100)}%"></i></div><small>${n} of ${T.P.length} lines learned</small></a>
-      <button type="button" class="item nochev sw prepsw" data-prep="${T.key}" role="switch" aria-checked="${on}"><span><b>In your daily plan</b><br><small>${on ? 'Its moves come up on Today with your other openings.' : 'Off: its moves wait here and are not on Today.'}</small></span><span class="switch"><i></i></span></button></div>`;
+      <small>${esc(T.sub)} · you play ${T.you}</small><div class="meter"><i class="good" style="width:${Math.round(n / T.P.length * 100)}%"></i></div><div class="tchips"><span class="tcost">${n} of ${T.P.length} lines</span></div></a>
+      <button type="button" class="item nochev sw prepsw" data-prep="${T.key}" role="switch" aria-checked="${on}"><span><b>In your daily plan</b><br><small>${on ? 'Its moves are in Today\'s plan.' : 'Off: not in Today\'s plan.'}</small></span><span class="switch"><i></i></span></button></div>`;
   };
   const preps = prepTrees();
   const sd = surDue().length;
@@ -3155,7 +3211,7 @@ async function vScout(site, ...rest) {
   S.meta.scouts = S.meta.scouts || [];
   const recent = S.meta.scouts.slice(0, 8);
   const form = `<section class="card" style="margin-top:8px"><h2>Who do you play?</h2>
-    <p class="soft">Type his username. The app reads his recent games (up to 300, no bullet) and shows what he plays against your lines.</p>
+    <p class="note">His recent games (up to 300, no bullet) show what he plays against your lines.</p>
     <div class="row" role="group" aria-label="Site" id="sites"><button type="button" class="opt ${site !== 'lichess' ? 'on' : ''}" data-site="chesscom" aria-pressed="${site !== 'lichess'}">Chess.com</button><button type="button" class="opt ${site === 'lichess' ? 'on' : ''}" data-site="lichess" aria-pressed="${site === 'lichess'}">Lichess</button></div>
     <input id="scu" class="field" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Username" value="${esc(user || '')}" aria-label="Username">
     <div class="row"><button type="button" id="scgo">Scout him</button></div><p class="msg" id="scmsg"></p></section>`;
@@ -3301,7 +3357,7 @@ function prepForWire(site, user) {
   };
 }
 // "No username? Tell me what he plays": his name, your colour, a date, his openings by name
-const prepByOpeningHtml = () => `<section class="card" id="byop"><h2>${esc(PT.byHead)}</h2><p class="soft">${esc(PT.bySub)}</p>
+const prepByOpeningHtml = () => `<section class="card" id="byop"><h2>${esc(PT.byHead)}</h2>
   <input id="bname" class="field" autocomplete="off" maxlength="40" placeholder="${esc(trNow(PT.byName))}" aria-label="${esc(trNow(PT.byName))}">
   <div class="chips" role="group" id="bcol"><button type="button" class="on" data-c="w">${esc(PT.imWhite)}</button><button type="button" data-c="b">${esc(PT.imBlack)}</button></div>
   <label class="soft" for="bdate">${esc(PT.dateLabel)}</label><input type="date" id="bdate" class="field" min="${localDate()}">
@@ -3349,8 +3405,7 @@ function vPrep(id) {
   const head = `<section class="card prephead"><div class="prep-top"><b data-notr>${esc(prep.name)}</b>${src}</div>${srcLine}${reason}
     ${when ? `<p class="soft" id="pwhen">${esc(when)}</p>` : ''}
     <p><b>${esc(PT.head(R.n, R.all.pct))}</b></p><div class="meter"><i class="good" style="width:${R.all.pct}%"></i></div>
-    ${sparOppRow()}<div class="row"><button type="button" id="pdrill">${esc(PT.drill)}</button><button type="button" class="alt" id="pspar">${esc(PT.spar)}</button></div>
-    <p class="note">${esc(PT.drillSub)}</p><p class="note">${esc(PT.sparSub)}</p></section>`;
+    ${sparOppRow()}<div class="row"><button type="button" id="pdrill">${esc(PT.drill)}</button><button type="button" class="alt" id="pspar">${esc(PT.spar)}</button>${qm(`<p class="note">${esc(PT.drillSub)}</p><p class="note">${esc(PT.sparSub)}</p>`)}</div></section>`;
   const parts = prep.parts.map((pt, pi) => {
     const t = prep.parts.length > 1 ? (pt.side === 'w' ? PT.whenWhite : PT.whenBlack) : PT.linesHead;
     const rows = pt.lines.map((L, k) => {
@@ -3861,7 +3916,7 @@ function vTree(T) {
   }).join('');
   const cardN = Object.keys(m).filter(id => reg.cards.has(id)).length;
   view.innerHTML = `${topbar(T.name, { sub: `${learned.length} of ${T.P.length} lines learned · ${cardN} moves · you play ${T.you}`, close: 'openings' })}
-    <section class="hero" style="margin-top:8px">${dueN ? `<h2>${dueN} move${dueN > 1 ? 's' : ''} to review</h2><p>Each one comes as a position on the board. Play your move from memory.</p>` : next && block ? `<h2>${esc(block)}</h2><p>Your moves keep coming back on their schedule. New lines open up again soon.</p>` : next ? `<h2>Next: ${esc(next.name)}</h2><p>A few new moves, each with its reason. Then from memory until it's clean.</p>` : '<h2>Every piece learned</h2><p>Moves come back on their own schedule: the better you know one, the later.</p>'}
+    <section class="hero" style="margin-top:8px">${dueN ? `<h2>${dueN} move${dueN > 1 ? 's' : ''} to review</h2><p>Each one comes as a position on the board. Play your move from memory.</p>` : next && block ? `<h2>${esc(block)}</h2><p>Your moves keep coming back on their schedule. New lines open up again soon.</p>` : next ? `<h2>Next: ${esc(next.name)}</h2><p>New moves with reasons, then from memory.</p>` : '<h2>Every piece learned</h2><p>Moves come back on their own schedule: the better you know one, the later.</p>'}
     ${dueN ? `<button type="button" id="rev">Review now</button>` : ''}${next && !dueN && !block ? `<button type="button" id="learn">Learn it</button>` : ''}
     ${pend.length ? `<p class="note" id="pend" style="margin:10px 0 0">${pend.length} new move${pend.length > 1 ? 's' : ''} ready again at ${hhmm(pendAt)} · <a href="#${T.route}" id="chk"><b>Check now</b></a></p>` : ''}
     </section>
@@ -4442,7 +4497,7 @@ function piece(P0, mode, done) {
   if (window.__ct) window.__ct.line = { k: () => k, errors: () => errors, round: () => round, streak: () => streak, id: P0.id, tree: T.key };
   const toStart = async () => { k = round === 'guided' ? 0 : memStart; await board.set(fenAt(k), false); if (k > 0) board.lastMove(ucis[k - 1]); };
   const phase = () => {
-    $('#phase').textContent = round === 'guided' ? 'Step 1 of 3: learn it. Each move comes with its reason.'
+    $('#phase').textContent = round === 'guided' ? 'Step 1 of 3: learn it.'
       : slipped || streak ? `From memory: ${streak} of ${NEED} clean in a row.` : 'Step 2 of 3: play it from memory.';
   };
   const paint = () => {
@@ -4509,7 +4564,7 @@ function piece(P0, mode, done) {
     const opts = shuffle(Q.options.map((o, i) => typeof o === 'string' ? { t: o, ok: i === Q.answer } : { ...o, ok: i === Q.answer }));
     const ucis = opts.map(o => { if (!o.san) return null; try { const m = new Chess(fen).move(o.san); return m.from + m.to; } catch (e) { return null; } });
     for (const sq of Q.mark || []) board.mark(sq, 'hint');
-    $('#msg').className = 'msg'; $('#msg').textContent = 'Think first: look at the marked squares, then pick.';
+    $('#msg').className = 'msg'; $('#msg').textContent = '';
     $('#why').innerHTML = `<div class="helpbox"><p><b>${esc(Q.q)}</b></p><div class="list" id="qopts">${opts.map((o, i) => `<button type="button" class="alt" data-i="${i}" style="text-align:left;min-height:44px;padding:8px 12px">${esc(o.t)}</button>`).join('')}</div><div id="qwhy"></div></div>`;
     setTimeout(() => showBelowBoard($('#msg')), 50);
     const show = i => { board.clearArrows && board.clearArrows(); if (ucis[i]) board.arrow(ucis[i], opts[i].ok ? 'good' : 'bad'); };
@@ -5543,7 +5598,7 @@ function blindStep(level, list, i, right) {
   const n0 = c.moveNumber();
   const lineTxt = words.map((s, j) => { const ply = (me === 'w' ? 0 : 1) + j; return `${ply % 2 === 0 ? `${n0 + Math.floor(ply / 2)}.` : j === 0 ? `${n0}...` : ''}${s}`; }).join(' ');
   $('#prompt').textContent = `Don't move the pieces. Picture these moves: ${lineTxt}`;
-  $('#msg').className = 'msg'; $('#msg').textContent = `Then find ${me === 'w' ? 'White' : 'Black'}'s next move: tap the piece's square (where it stands after those moves), then its target.`;
+  $('#msg').className = 'msg'; $('#msg').textContent = `Then find ${me === 'w' ? 'White' : 'Black'}'s next move: tap the piece, then its target.`;
   let from = null;
   const off = board.onTap(async sq => {
     if (!from) { from = sq; board.mark(sq, 'hint'); if ($('#clr')) $('#clr').disabled = false; return; }
@@ -5569,7 +5624,7 @@ function blindStep(level, list, i, right) {
 /* ---- weekly report: This week and Last week (js/stats.js snapshot, the numbers of Me's This week card), the rating line, the villains, your focus ---- */
 function vWeek() {
   const sn = snap(), a = sn.week, b = sn.prev, R = sn.recent, r = a.rating, f = SX.perGameText;
-  const spark = R.elo.length > 1 ? `${ratingLine(R, 70)}<p class="note" style="margin:0" data-st="recent-line">Your last ${R.n} games: ${R.lo} to ${R.hi}, now ${R.now}.</p>` : '';
+  const spark = R.elo.length > 1 ? `${ratingLine(R, 70)}<p class="note" style="margin:0" data-st="recent-line">Last ${R.n} games: ${R.lo} to ${R.hi}, now ${R.now}</p>` : '';
   const vs = sn.villains.filter(v => v.total);
   const better = vs.filter(v => v.rate < v.base).sort((x, y) => (x.rate - x.base) - (y.rate - y.base))[0];
   const worse = vs.filter(v => v.rate > v.base).sort((x, y) => (y.rate - y.base) - (x.rate - x.base))[0];
@@ -5584,7 +5639,7 @@ function vWeek() {
     <section class="hero" id="wk-hero" style="margin-top:8px"><h2 data-st="week-n" data-v="${a.n}">${a.n} ${gamesWord(a.n)}${a.pct != null ? `, ${a.pct}% score` : ''}</h2><p data-st="week-rating" data-v="${r.from != null ? `${r.from}>${r.to}` : ''}">${r.from != null ? `Rating ${r.from} → ${r.to} (${sign(r.diff)}).` : 'No games this week yet.'} Last week: ${b.n} games${b.pct != null ? `, ${b.pct}%` : ''}.</p></section>
     ${spark ? `<section class="card" id="wk-rating"><h2>Your rating</h2>${spark}</section>` : ''}
     <section class="card" id="wk-blunders"><h2>Blunders</h2><div class="stat"><div><b class="num" data-st="week-bpg">${f(a.perGame)}</b>a game this week</div><div><b class="num" data-st="prev-bpg">${f(b.perGame)}</b>a game last week</div></div>
-      ${better ? `<p class="note">Better: <b>${esc(better.name)}</b> (${better.rate.toFixed(2)} a game, usually ${better.base.toFixed(2)}).</p>` : ''}${worse ? `<p class="note">Worse: <b>${esc(worse.name)}</b> (${worse.rate.toFixed(2)} a game, usually ${worse.base.toFixed(2)}).</p>` : ''}</section>
+      ${better ? `<p class="note vsrow up">Better: <b>${esc(better.name)}</b> (${better.rate.toFixed(2)} a game, usually ${better.base.toFixed(2)}).</p>` : ''}${worse ? `<p class="note vsrow down">Worse: <b>${esc(worse.name)}</b> (${worse.rate.toFixed(2)} a game, usually ${worse.base.toFixed(2)}).</p>` : ''}</section>
     <section class="card" id="wk-training"><h2>Training this week</h2><div class="stat"><div><b class="num">${days.filter(([, x]) => Object.entries(x).some(([k2, v]) => k2 !== 'date' && typeof v === 'number' && v > 0)).length + trainedToday}</b>days trained</div><div><b class="num">${sum('puzzles')}</b>puzzles</div></div><div class="stat"><div><b class="num">${learned}</b>new lines and lessons</div><div><b class="num">${sum('lesson')}</b>lessons played</div></div></section>
     ${m.length ? focusCard(m, 'wk-focus') : `<section class="card" id="wk-focus"><h2>${esc(SX.FOCUS_TITLE)}</h2><p>Keep the routine: Today's plan every day, and review every loss before the next game.</p></section>`}`;
   wireFocus(m);
@@ -5724,7 +5779,7 @@ function vSpar(...args) {
     const first = T.side === 'w' ? 0 : 1, gs = S.games.filter(g => { if (!g.san || treeForGame(g) !== T) return false; const r = caroMatch(g); return !!r && !(r.who === 'me' && r.L === first); }); // games that played the tree's opening
     const a = SP.bookStay(T, gs.slice(0, 20)), b = SP.bookStay(T, gs.slice(20, 40));
     const cmp = a && b ? (a.median > b.median ? SPT.bookUp(b.median) : a.median < b.median ? SPT.bookDown(b.median) : SPT.bookSame) : '';
-    return `<div class="item nochev"><span><b>${esc(T.name)}</b><br><small>${esc(a ? SPT.bookStay(a.median) : SPT.bookNone)}</small>${cmp ? `<br><small class="soft">${a.median > b.median ? '↑ ' : a.median < b.median ? '↓ ' : ''}<span>${esc(cmp)}</span></small>` : ''}</span></div>`;
+    return `<div class="item nochev"><span><b>${esc(T.name)}</b>${cmp ? `<br><small class="soft">${a.median > b.median ? '↑ ' : a.median < b.median ? '↓ ' : ''}<span>${esc(cmp)}</span></small>` : ''}</span><span class="tag">${esc(a ? SPT.bookStay(a.median) : SPT.bookNone)}</span></div>`;
   }).join('');
   view.innerHTML = `${topbar(SPT.title, { sub: SPT.pickSub, close: 'openings' })}
     <div class="chips spfmt" role="group" style="margin:12px 0 4px"><button type="button" data-fmt="spar" class="${fmt === 'spar' ? 'on' : ''}"><b>${esc(SPT.fmtSpar)}</b> <small>${esc(SPT.fmtSparSub)}</small></button><button type="button" data-fmt="recall" class="${fmt === 'recall' ? 'on' : ''}"><b>${esc(SPT.fmtRecall)}</b> <small>${esc(SPT.fmtRecallSub)}</small></button></div>
@@ -5886,10 +5941,12 @@ async function sparVerdict(sess, round, rec, why, more) {
   } $('#prompt').textContent = ''; $('#msg').className = 'msg'; $('#msg').textContent = SPT.checking;
   let v = SP.verdict(rec, bookNow());
   // a Brilliant or Great of his waits on the quick search (js/review.js QUICK_DEPTH): a few short searches, then the verdict again
-  const qs = v.labels.filter(e => e.quick && e.color === color);
-  for (const e of qs) { const x = rec.plies[e.i]; try { x.ev = { ...x.ev, q: await engine.quickMove(x.fen, QUICK_DEPTH) }; } catch (err) { /* this one stays Best */ } }
-  if (sid !== SID) return;
-  if (qs.length) v = SP.verdict(rec, bookNow());
+  for (let rd = 0; rd < 2; rd++) { // (round 2: a deep second line can make a move need the quick search)
+    const qs = v.labels.filter(e => e.quick && e.color === color); if (!qs.length) break;
+    for (const e of qs) { const x = rec.plies[e.i]; try { x.ev = e.quick === 's2' ? { ...x.ev, ...(await secondLine(x.fen).then(s2 => s2 ? { s2 } : {})) } : { ...x.ev, q: await engine.quickMove(x.fen, QUICK_DEPTH) }; } catch (err) { /* this one stays Best */ } }
+    if (sid !== SID) return;
+    v = SP.verdict(rec, bookNow());
+  }
   const checked = new Set();
   for (let k = 0; k < 2; k++) {
     const cand = v.mistakes.filter(e => !checked.has(e.i)).sort((a, b) => b.loss - a.loss)[0]; if (!cand) break;
@@ -7757,13 +7814,15 @@ function anaBoard(root, { start, startLast = null, color = 'w', back = 'train', 
       <div class="evalrow" id="evrow"><div class="evalbar" role="img" aria-label="White's winning chances"><i id="evw"></i></div><b id="evt" style="font-size:calc(14px*var(--desk-scale,1))">…</b></div>
       <div id="opening"></div><div id="coach"></div>
       <div id="rv-graph" class="rvgraph small" role="img" aria-label="White's winning chances" hidden></div>
-      <div class="moves" id="mv" style="margin-top:10px"></div><p class="note" id="mvempty" style="margin-top:10px">Make a move on the board.</p><p class="note rvhint" id="vhint" hidden>${LT.tryVar}</p>
+      <div class="moves" id="mv" style="margin-top:10px"></div><p class="note" id="mvempty" style="margin-top:10px"></p><p class="note rvhint" id="vhint" hidden>${LT.tryVar}</p>
       <div id="expl" class="explwrap"></div>
       <h3 id="lh" style="margin:12px 0 6px;font-size:calc(15px*var(--desk-scale,1));color:var(--soft)">Engine's best move <button type="button" class="ghost" id="morel" style="min-height:32px;padding:0 10px;font-size:calc(13px*var(--desk-scale,1))">${DESKQ.matches ? 'Show one line' : 'Show 3 lines'}</button></h3><div class="list" id="lines"></div>
       <div id="pos" style="margin-top:12px"></div>
     </section>
     <div class="actions" id="aact"><button type="button" class="alt" id="aprev" aria-label="Back">◀</button><button type="button" class="alt" id="anext" aria-label="Forward">▶</button><button type="button" id="aback" data-key="enter" data-esc hidden>Back to the game</button><button type="button" class="alt" id="aflip">Flip</button><button type="button" class="alt" id="apos">Set up position</button></div>`;
   setBd(new Board($('#b'), { fen: start, orientation: orient, onMove: uci => moved(uci), noFlip: true }));
+  // on a computer the ◀ ▶ Flip Position row sits right under the eval bar, above the boxes that change height with each move, so it never moves while he steps (Or, 2026-12-19)
+  if (DESKQ.matches) { const act = $('#aact'), ev = $('#evrow'); if (act && ev) { act.classList.add('anatop'); ev.after(act); } }
   const evSide = () => { const e = $('.evalbar'); if (e) e.classList.toggle('bdown', orient === 'b'); }; evSide(); // White's part on White's side of the board
   bd.enable(null);
   // the badge layer of the game review, over the board
@@ -7864,7 +7923,7 @@ function anaBoard(root, { start, startLast = null, color = 'w', back = 'train', 
         prevLoss: pl, prevCapTo: prev.san && prev.san.includes('x') ? prev.uci.slice(2, 4) : null,
         prevFens: [p2 && p2.fen, p3 && p3.fen] };
       let r = labelMove(args);
-      if (r && r.quick) { // a Brilliant or Great waits on the quick search (js/review.js QUICK_DEPTH): its move is kept beside the cached search
+      if (r && r.quick && r.quick !== 's2') { // (a Brilliant that waits on a deep second line stays Best here) a Brilliant or Great waits on the quick search (js/review.js QUICK_DEPTH): its move is kept beside the cached search
         try { if (!engOn()) return null; const q = quickOf[prev.fen] || (quickOf[prev.fen] = await engine.quickMove(prev.fen, QUICK_DEPTH)); r = labelMove({ ...args, ev: { ...before, q } }); } catch (e) { /* stays Best */ }
         if (!alive()) return null;
       }
@@ -7987,13 +8046,22 @@ function anaBoard(root, { start, startLast = null, color = 'w', back = 'train', 
   $('#apos').onclick = () => {
     const recent = S.games.slice(0, 8);
     $('#pos').innerHTML = `${recent.length ? `<div class="helpbox"><p><b>Review one of your games</b></p><div class="list">${recent.map(x => `<button type="button" class="item" data-rv="${x.rid}"><span><b>${nm(x.opp)}</b> <small>${shortDate(x.end * 1000)} · ${S.cls[x.id].score === 1 ? 'won' : S.cls[x.id].score === 0 ? 'lost' : 'draw'}</small>${fpBadge(x) ? `<br>${fpBadge(x)}` : ''}</span></button>`).join('')}</div></div>` : ''}<div class="helpbox"><p><b>Set up a position</b></p><div class="row"><button type="button" class="alt" id="pstart">Start position</button><button type="button" class="alt" id="pcopy">Copy position</button></div>
-      <p class="note" style="margin-top:8px">Or paste a position (FEN):</p><textarea id="pfen" style="min-height:60px"></textarea><div class="row" style="margin-top:6px"><button type="button" id="pset">Use it</button></div><p class="msg" id="pmsg"></p></div>`;
+      <p class="note" style="margin-top:8px">Or paste a position (FEN) or a game (PGN):</p><textarea id="pfen" style="min-height:60px"></textarea><div class="row" style="margin-top:6px"><button type="button" id="pset">Use it</button></div><p class="msg" id="pmsg"></p></div>`;
     showBelowBoard($('#pos'));
     const reset = fen => { R = { fen, uci: null, san: null, k: 0, prev: null }; main = []; rec = { vars: [], seq: 0 }; free = true; sel = null; line = [R]; cur = 0; $('#pos').innerHTML = ''; if (orient !== color) turnTo(color); show(); }; // (a set-up position: its own orientation again)
     for (const b of $('#pos').querySelectorAll('[data-rv]')) b.onclick = () => openReview(b.dataset.rv);
     $('#pstart').onclick = () => reset(new Chess().fen());
     $('#pcopy').onclick = async () => { try { await navigator.clipboard.writeText(line[cur].fen); $('#pmsg').textContent = 'Copied.'; } catch (e) { $('#pmsg').textContent = line[cur].fen; } };
-    $('#pset').onclick = () => { const f = $('#pfen').value.trim(); try { new Chess(f); reset(f); } catch (e) { $('#pmsg').className = 'msg bad'; $('#pmsg').textContent = 'That isn\'t a valid position.'; } };
+    $('#pset').onclick = () => {
+      const f = $('#pfen').value.trim();
+      try { new Chess(f); reset(f); return; } catch (e) { /* not a FEN: maybe a PGN */ }
+      // a PGN (his game, a study, a Chess.com analysis with side lines): its main line opens here from its start (Or, 2026-12-19)
+      try {
+        const g = new Chess(); g.loadPgn(f);
+        const h = g.history({ verbose: true }); if (!h.length) throw new Error('no moves');
+        openAnalysis(h[0].before, color, back, { moves: h.map(m => m.from + m.to + (m.promotion || '')), ply: h.length });
+      } catch (e) { $('#pmsg').className = 'msg bad'; $('#pmsg').textContent = 'That isn\'t a valid position or game.'; }
+    };
   };
   /* ----- the options (the ⚙ in the top bar): what the board shows of the engine; each switch is a pref, applied at once ----- */
   $('.topbar .bsz').insertAdjacentHTML('beforebegin', `<button type="button" class="aopt" aria-haspopup="true" aria-label="${esc(trNow(LT.options))}" title="${esc(trNow(LT.options))}"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M12 3v3M12 18v3M3 12h3M18 12h3M5.6 5.6l2.1 2.1M16.3 16.3l2.1 2.1M18.4 5.6l-2.1 2.1M7.7 16.3l-2.1 2.1"/></svg></button>`);
@@ -9813,7 +9881,7 @@ function vImport() {
   const liFile = `${LI.LI}/api/games/user/${encodeURIComponent(liUser())}?max=${LI.SYNC_MAX}&perfType=${LI.perfsOf(gamesMode()).join(',')}&clocks=true&evals=true&opening=true`; // (a PGN file)
   view.innerHTML = `${topbar('Import games', { close: 'games' })}<section class="card" style="margin-top:8px">
     <h2>${cc && li ? 'New games from Chess.com and Lichess' : li ? 'New games from Lichess' : 'New games from Chess.com'}</h2>
-    <p class="note" id="lastg">${last ? `Last game in the app: ${esc(last.opp)}, ${shortDate(last.end * 1000)}. ` : ''}Games you already have are skipped.</p>
+    <p class="note" id="lastg">${last ? `Last game: ${esc(last.opp)}, ${shortDate(last.end * 1000)}` : ''}</p>
     <button type="button" id="fetchcc" style="width:100%">Check for new games</button>
     <details style="margin-top:10px"><summary class="soft">Or from a downloaded file</summary>
     ${cc ? `<a class="btnlink" href="${url(now)}" target="_blank" rel="noopener"><span>1</span>Download this month's games</a>` : ''}
@@ -9866,6 +9934,7 @@ function parsePgn(pgn) {
   const white = header(pgn, 'White'), black = header(pgn, 'Black');
   const color = white.toLowerCase() === USER ? 'w' : black.toLowerCase() === USER ? 'b' : null;
   const tc = header(pgn, 'TimeControl'); if (!color || !wantGame(tc, gamesMode())) return null;
+  if (/\[FEN "/.test(pgn)) return null; // a game from a set-up position (an arena's): its moves are not from the start, so the analysis would stop on it for good and the queue behind it
   const link = header(pgn, 'Link');
   // a game the app already has (by its Chess.com id) is not read move by move: pickNew asks only its id (the month's file, every start)
   { const lid = link.split('/').pop(); if (lid && (S.byId[lid] || S.queue.some(x => x.id === lid))) return { id: lid }; }
@@ -9919,7 +9988,8 @@ function adoptStored(st) {
 }
 const dropFromQueue = g => { S.queue = S.queue.filter(x => x.id !== g.id); };
 function enqueue(fresh) {
-  for (const g of fresh) { if (S.byId[g.id] || S.queue.some(x => x.id === g.id)) continue; g.pending = true; S.queue.push(g); savePending(g); }
+  for (const g of fresh) { if (S.byId[g.id] || S.queue.some(x => x.id === g.id) || seedCovers(g)) continue; g.pending = true; S.queue.push(g); savePending(g); }
+  newestFirst(S.queue, S.sync.cur); // the newest game is analysed first: the one he just played is there at once, the older ones follow
   if (fresh.length) pumpQueue();
 }
 // Fetch the new games of the profile's sites and queue the ones not seen yet: Chess.com's month file (this month, and last month in a month's
@@ -9927,7 +9997,7 @@ function enqueue(fresh) {
 // Not before the saved games are loaded (they decide what is new). A site that fails does not stop the other one.
 async function fetchNew({ force = false } = {}) {
   const Y = S.sync, cc = fromSite('chesscom'), li = fromSite('lichess');
-  if (Y.fetching || !(cc || li) || S.loadError || !store.canSave() || (!force && !syncDue(S.meta.lastFetch))) return 0;
+  if (Y.fetching || seedHold || !(cc || li) || S.loadError || !store.canSave() || (!force && !syncDue(S.meta.lastFetch))) return 0;
   Y.fetching = true; Y.fetchErr = null;
   try {
     let n = 0, err = null, ok = false;
@@ -9978,25 +10048,44 @@ async function fetchLichess(onRead = null) {
 }
 // where the analysis of the game on screen is (0..1): the quick pass is about 60% of the time, the deeper check of its key moments the rest
 function setProg(g, frac, line) { const Y = S.sync; Y.cur = g; Y.pct = Math.min(99, Math.round(frac * 100)); Y.line = line; refreshPill(); }
+// Time per game of this session, by kind (js/sync.js etaMs), kept on the device so the next start has a time left from its first game
+const ANA_KEY = 'anaMs1';
+function anaTimes() {
+  const Y = S.sync; if (Y.times) return Y.times;
+  Y.times = { deep: [], quick: [] };
+  try { const o = JSON.parse(localStorage.getItem(ANA_KEY) || 'null'); if (o) for (const k of ['deep', 'quick']) if (Array.isArray(o[k])) Y.times[k] = o[k].filter(x => x > 0).slice(-5); } catch (e) { /* none */ }
+  return Y.times;
+}
+const anaKind = g => (deepAuto(g, S.games, S.queue) ? 'deep' : 'quick');
+// the time left for the game on screen and the ones waiting (ms, or null before a game has been timed on this device)
+const anaEta = () => { const Y = S.sync; return Y.cur ? etaMs(anaTimes(), Y.curKind || 'deep', Y.pct / 100, Y.restKinds || []) : null; };
 async function analyseGame(g) {
   const stale = () => S.sync.skip.has(g.id);
-  const ok = await analyseQuick(g, { stale, search: engine.search, budget: engine.budget, save: savePending, progress: (k, n) => setProg(g, 0.6 * k / n, { move: Math.ceil(k / 2), of: Math.ceil((n - 1) / 2) }) });
+  const Y = S.sync, t0 = Date.now(), kind = anaKind(g), auto = kind === 'deep';
+  Y.curKind = kind; Y.restKinds = S.queue.filter(x => x !== g).map(anaKind); anaTimes();
+  const w = auto ? 0.6 : 1; // the quick pass is about 60% of a game's time, the deep check of its key moments the rest (a game that is not checked deep: all of it)
+  const ok = await analyseQuick(g, { stale, search: engine.search, budget: engine.budget, save: savePending, progress: (k, n) => setProg(g, w * k / n, { move: Math.ceil(k / 2), of: Math.ceil((n - 1) / 2) }) });
   if (!ok) return false;
-  const r = await deepCheck(g, (k, n) => setProg(g, 0.6 + 0.4 * (n ? k / n : 0), n ? { key: k, of: n } : { tb: 1 }), null, { save: savePending, stale });
-  if (r < 0) return false;
+  if (auto) {
+    const r = await deepCheck(g, (k, n) => setProg(g, 0.6 + 0.4 * (n ? k / n : 0), n ? { key: k, of: n } : { tb: 1 }), null, { save: savePending, stale });
+    if (r < 0) return false;
+  }
   await quickCheck(g, { stale }); // a label that still waits (stopped here, or a failed search) is done by quickKick later
+  const T = anaTimes()[kind]; T.push(Date.now() - t0); if (T.length > 5) T.shift();
+  try { localStorage.setItem(ANA_KEY, JSON.stringify(Y.times)); } catch (e) { /* none */ }
   return true;
 }
 function pumpQueue() {
   const Y = S.sync;
   if (Y.running) return Y.running;
-  if (S.loadError || !S.queue.length || (Y.err && Date.now() - Y.errAt < 30000)) return Promise.resolve();
+  if (S.loadError || seedHold || !S.queue.length || (Y.err && Date.now() - Y.errAt < 30000)) return Promise.resolve();
   Y.err = null;
   return Y.running = (async () => {
     let any = false;
     try {
       await engine.startBackground(); // (once background work may start the engine: js/engine.js allowBackground)
       while (S.queue.length) {
+        newestFirst(S.queue, Y.cur); // (a game saved as pending by an earlier start comes back in any order)
         const g = S.queue[0];
         if (S.byId[g.id]) { dropFromQueue(g); continue; }
         setProg(g, 0, null);
@@ -10008,7 +10097,7 @@ function pumpQueue() {
         dropFromQueue(g);
         if (Y.skip.has(g.id)) { adoptStored(Y.skip.get(g.id)); Y.skip.delete(g.id); continue; }
         finishGame(g, { scan: false }); any = true; if (thrAuto()) thrCatchUp(); // its threat searches, in the background
-        Y.ready = { rid: g.rid, opp: g.opp };
+        if (g.end >= (Y.doneEnd || 0)) { Y.doneEnd = g.end; Y.ready = { rid: g.rid, opp: g.opp }; } // ("ready" names the newest game of the run: they come newest first, an older one finishing later does not take its place)
       }
     } catch (e) { Y.err = e.message || String(e); Y.errAt = Date.now(); }
     finally {
@@ -10035,11 +10124,13 @@ function tickImport() {
   const line = Y.line, txt = !line ? '' : line.move ? `Move ${line.move} of ${line.of}` : line.key ? `Double-checking key moment ${line.key} of ${line.of}` : 'Checking the endgame with the tablebase';
   if (prog.dataset.k !== Y.cur.id + ':' + n) {
     prog.dataset.k = Y.cur.id + ':' + n;
-    prog.innerHTML = `<p><b>${n === 1 ? '1 game waiting.' : `${n} games waiting.`}</b> <span>Analysing the game vs</span> <b data-notr>${nm(Y.cur.opp)}</b>. <span>It goes on in the background: you can leave this screen.</span></p><div class="progress"><i id="pbar" style="width:${Y.pct}%"></i></div><p class="soft" id="ptext"></p>`;
+    prog.innerHTML = `<p><b>${n === 1 ? '1 game waiting.' : `${n} games waiting.`}</b> <span>Analysing the game vs</span> <b data-notr>${nm(Y.cur.opp)}</b>. <span>It goes on in the background: you can leave this screen.</span></p><div class="progress"><i id="pbar" style="width:${Y.pct}%"></i></div><p class="soft" id="ptext"></p><p class="soft" id="peta"></p>`;
   }
   const pb = prog.querySelector('#pbar'), pt = prog.querySelector('#ptext');
   if (pb) pb.style.width = Y.pct + '%';
   if (pt && pt.dataset.t !== txt) { pt.dataset.t = txt; pt.textContent = txt; }
+  const pe = prog.querySelector('#peta'), et = etaText(anaEta()); // (the time left: only once a game has been timed here)
+  if (pe && pe.dataset.t !== et) { pe.dataset.t = et; pe.textContent = et; }
 }
 // Import (a pasted text, a file, Chess.com, or `li`: the games Lichess's export gave, js/sites.js): the new games join the queue and this screen
 // follows it to the end.
@@ -10069,7 +10160,7 @@ async function runImport2(text, li = null) {
   const bl = done.reduce((s, g) => s + nBl(g), 0), clean = done.filter(g => !nBl(g)).length;
   sfx.good();
   const freshIds = new Set(done.map(x => x.id)); const surN = Object.values(S.deck).filter(x => x.kind === 'sur' && surOn(x) && freshIds.has(x.gameId) && x.reps === 0).length;
-  { const lg = $('#lastg'); if (lg && newest) lg.textContent = `Last game in the app: ${newest.opp}, ${shortDate(newest.end * 1000)}. Games you already have are skipped.`; }
+  { const lg = $('#lastg'); if (lg && newest) lg.textContent = `Last game: ${newest.opp}, ${shortDate(newest.end * 1000)}`; }
   pr.innerHTML = `<p class="msg ok">${done.length} game${done.length > 1 ? 's' : ''} added. ${clean} of ${done.length} without a clear blunder${bl ? `; ${bl} blunder${bl > 1 ? 's' : ''} to fix` : ''}.</p>${surN ? `<p class="banner">${surN === 1 ? 'Your opponent played a move' : `Your opponents played ${surN} moves`} your lines don't cover. <a href="#surprise">Learn the answer${surN === 1 ? '' : 's'}</a>.</p>` : ''}
     <div class="row"><a href="#game-${newest.rid}"><button type="button">Review the newest game</button></a><a href="#today"><button type="button" class="alt">Today</button></a></div>`;
   S.sync.ready = null; refreshPill();

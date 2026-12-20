@@ -231,3 +231,47 @@ test('G1: the same moves against the same opponent hours apart are two games (a 
   const text = [pgn('1', 'ann', '1. e4 e5 2. Qh5 Nc6 3. Bc4 Nf6 4. Qxf7#', '2026.12.10'), pgn('2', 'ann', '1. e4 e5 2. Qh5 Nc6 3. Bc4 Nf6 4. Qxf7#', '2026.12.12')].join('\n\n');
   assert.equal(pickNew(text, parse, [], []).fresh.length, 2, 'two days apart: both imported');
 });
+
+/* ---------- many games at once: newest first, the deep check for the newest N, the time left ---------- */
+import { newestFirst, deepAuto, DEEP_AUTO, perGame, etaMs, etaText } from '../js/sync.js';
+test('the queue is analysed newest first, the game on screen stays first', () => {
+  const q = [{ id: 'a', end: 10 }, { id: 'b', end: 30 }, { id: 'c', end: 20 }, { id: 'd', end: 40 }];
+  assert.deepEqual(newestFirst(q.slice()).map(g => g.id), ['d', 'b', 'c', 'a']);
+  assert.deepEqual(newestFirst(q.slice(), q[0]).map(g => g.id), ['a', 'd', 'b', 'c'], 'the game being analysed (older than the rest) keeps its place');
+});
+test('only the newest N games are deep-checked by themselves', () => {
+  const mk = n => Array.from({ length: n }, (_, i) => ({ id: 'g' + i, end: 1000 - i })); // g0 is the newest
+  const q = mk(100);
+  assert.equal(DEEP_AUTO, 30);
+  assert.ok(deepAuto(q[0], [], q) && deepAuto(q[29], [], q), 'the 30 newest');
+  assert.ok(!deepAuto(q[30], [], q) && !deepAuto(q[99], [], q), 'the 31st and older: the quick pass alone');
+  const have = mk(40).map((g, i) => ({ ...g, id: 'h' + i, end: 5000 - i })); // 40 newer games already in the list: a new game is older than 30 of them
+  assert.ok(!deepAuto({ id: 'n', end: 100 }, have, []));
+  assert.ok(deepAuto({ id: 'n', end: 6000 }, have, []), 'a game newer than everything is always checked');
+});
+test('the time left comes from the games timed here', () => {
+  assert.equal(etaMs({ deep: [], quick: [] }, 'deep', 0, ['deep']), null, 'nothing timed yet: no guess');
+  const t = { deep: [120000, 180000], quick: [] };
+  assert.equal(perGame(t, 'deep'), 150000);
+  assert.equal(perGame(t, 'quick'), 150000 * 0.4, 'a quick-only game is guessed from the deep ones');
+  assert.equal(etaMs(t, 'deep', 0.5, ['deep', 'quick']), 75000 + 150000 + 60000);
+  assert.equal(etaMs({ deep: [], quick: [60000] }, 'quick', 0, ['deep']), 60000 + 150000);
+  assert.equal(etaText(20000), 'less than a minute left');
+  assert.equal(etaText(60000), 'about a minute left');
+  assert.equal(etaText(7 * 60000), 'about 7 min left');
+  assert.equal(etaText(42 * 60000), 'about 40 min left');
+  assert.equal(etaText(5 * 3600000), 'about 5 h left');
+  assert.equal(etaText(100 * 60000), 'about 1.5 h left');
+  assert.equal(etaText(null), '');
+});
+test('the app wires them: the queue sorts newest first, a game outside the newest N skips the deep check, the pill and the Import screen show the time left', () => {
+  // (a source check: app.js needs a browser)
+  const src = readFileSync(new URL('../js/app.js', import.meta.url), 'utf8');
+  assert.match(src.slice(src.indexOf('function enqueue('), src.indexOf('async function fetchNew')), /newestFirst\(S\.queue, S\.sync\.cur\)/);
+  assert.match(src.slice(src.indexOf('function pumpQueue()'), src.indexOf('function syncKick()')), /newestFirst\(S\.queue, Y\.cur\)/);
+  const ag = src.slice(src.indexOf('async function analyseGame(g)'), src.indexOf('function pumpQueue()'));
+  assert.match(ag, /anaKind\(g\)[^]*if \(auto\) \{[^]*deepCheck\(/, 'deepCheck only for a game among the newest');
+  assert.match(src, /etaHtml\('eta'\)/); assert.match(src, /id="peta"/);
+  const he = readFileSync(new URL('../js/i18n-he-sync.js', import.meta.url), 'utf8');
+  for (const k of ['less than a minute left', 'about a minute left', 'about ⟦0⟧ min left', 'about ⟦0⟧ h left', 'All ⟦0⟧ games are already in your games.']) assert.ok(he.includes(`'${k}'`), 'Hebrew for ' + k);
+});

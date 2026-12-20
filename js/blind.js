@@ -56,7 +56,7 @@ export function scoreAnswer({ ok = false, secs = 0, par = 0, streak = 0, peeks =
 // the par time of a timed question at a level (Squares 7 s down to 3 s; Paths 10 s down to 5 s)
 export const parOf = (drill, level) => (drill === 'pa' ? Math.max(5, 11 - level) : Math.max(3, 8 - level));
 export const ROUND = { sq: 10, pa: 10, fm: 2, bp: 4, ln: 3 };   // what a round asks: questions, positions, puzzles, lines
-export const blankGame = () => ({ played: 0, won: 0, drawn: 0, lost: 0, best: 0, peeks: 0, illegals: 0, last: { color: 'w', strength: '1800', start: 'normal' } });
+export const blankGame = () => ({ played: 0, won: 0, drawn: 0, lost: 0, best: 0, peeks: 0, illegals: 0, last: { color: 'w', strength: '1800', start: 'normal', view: 'hidden', fade: '5' } });
 export const blankDrill = () => ({ lvl: 1, best: 0, streak: 0, bestStreak: 0, rounds: 0, last: '' });
 export const seeState = meta => {
   const s = (meta && meta.see) || {};
@@ -87,6 +87,30 @@ export function finishRound(meta, drill, { score = 0, right = 0, total = 0, stre
 /* ---------- the blind game ---------- */
 // the strengths the setup offers (the keys of LEVELS in js/app.js playOut)
 export const GAME_STRENGTHS = ['1500', '1800', '2100', 'club'];
+// the board view of the game (Or, 2026-12-19): none, the last piece moved on an empty board, or every piece faint; and how long the last piece stays: 3 s, 5 s, or until the next move
+export const GAME_VIEWS = ['hidden', 'last', 'ghost'], GAME_FADES = ['3', '5', 'next'];
+export const GHOST_OPACITY = 0.15;
+// the placement field of a board with one piece on it: the piece a move put on its new square (a promotion shows the new piece). `m` is a chess.js verbose move.
+export function lastPieceFen(m) {
+  if (!m) return '8/8/8/8/8/8/8/8';
+  const ch = (m.promotion || m.piece), letter = m.color === 'w' ? ch.toUpperCase() : ch, f = FILES.indexOf(m.to[0]), r = +m.to[1];
+  return [8, 7, 6, 5, 4, 3, 2, 1].map(rank => rank !== r ? '8' : `${f ? f : ''}${letter}${7 - f ? 7 - f : ''}`).join('/');
+}
+// the square under a point of the board's box: x and y as fractions 0..1 of its width and height (x to the right, y down), the board seen from `orient`. -> 'e4', or '' outside
+export function squareAtPoint(x, y, orient = 'w') {
+  if (!(x >= 0 && x < 1 && y >= 0 && y < 1)) return '';
+  let f = Math.floor(x * 8), r = 7 - Math.floor(y * 8);
+  if (orient === 'b') { f = 7 - f; r = 7 - r; }
+  return FILES[f] + (r + 1);
+}
+// his touch on the real position `chess`: what picking `sq` does. -> { ok: true } | { ok: false, why: 'none' (no piece of his there) | 'stuck' (it has no move) }
+export function pickCheck(chess, sq) {
+  const p = chess.get(sq);
+  if (!p || p.color !== chess.turn()) return { ok: false, why: 'none' };
+  return chess.moves({ square: sq }).length ? { ok: true } : { ok: false, why: 'stuck' };
+}
+// the legal moves from `from` to `to` (a promotion has four), verbose
+export const movesBetween = (chess, from, to) => chess.moves({ square: from, verbose: true }).filter(m => m.to === to);
 export const GAME_POINTS = { win: 100, draw: 50, loss: 0, resign: 0 };
 export const gameScore = ({ result = 'loss', peeks = 0, illegals = 0 } = {}) => Math.max(0, (GAME_POINTS[result] ?? 0) - PEEK_COST * peeks - ILLEGAL_COST * illegals);
 // the result for him: 'win' | 'draw' | 'loss' from a finished chess.js game (his colour), 'resign' when he gave up
@@ -103,9 +127,9 @@ export function gameStart(sources = [], rnd = Math.random) {
   return c.isGameOver() ? null : { fen: c.fen(), ply, label: moveLabel(ply - 1, src.san[ply - 1]) };
 }
 // what a finished game saves
-export function finishGame(meta, { result = 'loss', peeks = 0, illegals = 0, color = 'w', strength = '1800', start = 'normal', today = '' } = {}) {
+export function finishGame(meta, { result = 'loss', peeks = 0, illegals = 0, color = 'w', strength = '1800', start = 'normal', view = 'hidden', fade = '5', today = '' } = {}) {
   const see = seeState(meta), g = see.game, score = gameScore({ result, peeks, illegals });
-  see.game = { ...g, played: g.played + 1, won: g.won + (result === 'win' ? 1 : 0), drawn: g.drawn + (result === 'draw' ? 1 : 0), lost: g.lost + (result === 'loss' || result === 'resign' ? 1 : 0), best: Math.max(g.best, score), peeks: g.peeks + peeks, illegals: g.illegals + illegals, last: { color, strength, start } };
+  see.game = { ...g, played: g.played + 1, won: g.won + (result === 'win' ? 1 : 0), drawn: g.drawn + (result === 'draw' ? 1 : 0), lost: g.lost + (result === 'loss' || result === 'resign' ? 1 : 0), best: Math.max(g.best, score), peeks: g.peeks + peeks, illegals: g.illegals + illegals, last: { color, strength, start, view: GAME_VIEWS.includes(view) ? view : 'hidden', fade: GAME_FADES.includes(fade) ? fade : '5' } };
   see.days = dayStreak(see.days, today);
   return { see, score, newBest: score > g.best };
 }

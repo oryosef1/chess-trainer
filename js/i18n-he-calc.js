@@ -97,7 +97,7 @@ export const HE_CALC = {
   'Reset': 'אפס',
   'Green arrows are the ones you found. Orange arrows are the ones you missed.': 'חצים ירוקים הם אלה שמצאת. חצים כתומים הם אלה שפספסת.',
   'You are thinking about ⟦0⟧.': 'אתה חושב על ⟦0⟧.',
-  'The arrow shows that move: it is on the board already. Find his best answer, or tap It is safe.': 'החץ מראה את המסע הזה: הוא כבר על הלוח. תמצא את התשובה הטובה ביותר שלו, או תלחץ על זה בטוח.',
+  "Find his best answer, or tap It is safe.": "תמצא את התשובה הטובה ביותר שלו, או תלחץ על זה בטוח.",
   'His reply ⟦0⟧ is a quiet move.': 'התשובה שלו ⟦0⟧ היא מסע שקט.',
   'The blunder check finds it: his reply ⟦0⟧ is a quiet move.': 'בדיקת הטעויות מוצאת את זה: התשובה שלו ⟦0⟧ היא מסע שקט.',
   'His best reply is ⟦0⟧, and your winning chances stay about the same.': 'התשובה הטובה ביותר שלו היא ⟦0⟧, וסיכויי הניצחון שלך נשארים בערך אותו דבר.',

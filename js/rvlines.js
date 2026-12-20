@@ -100,7 +100,7 @@ export function make(o) {
       const args = { fen, fenAfter, uci: m.uci, ev: before, evNext: after, ply: i, book: book || (book = o.book()), greatOK: mover === g.color,
         prevLoss, prevCapTo: j >= 0 && V.san[j].includes('x') ? V.uci[j].slice(2, 4) : null, prevFens: [V.fens[i - 1], V.fens[i - 2]] };
       let r = labelMove(args);
-      if (r && r.quick) { try { const q = await o.quick(fen); r = labelMove({ ...args, ev: { ...before, q } }); } catch (e) { /* stays Best */ } if (!o.alive()) return null; }
+      if (r && r.quick && r.quick !== 's2') { try { const q = await o.quick(fen); r = labelMove({ ...args, ev: { ...before, q } }); } catch (e) { /* stays Best */ } if (!o.alive()) return null; }
       if (!r) return null;
       m.lab = { ...r, best: before.l[0].pv[0], before, after };
       if (o.alive()) o.change();

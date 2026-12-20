@@ -75,9 +75,12 @@ async function readColl(name) {
 export async function loadAll(onMeta) {
   if (mode !== 'db') { ready = true; return { meta: mem.meta, games: [], reviews: [], deck: [] }; }
   ready = false;
+  const at = st => { try { (globalThis.__stage ||= []).push([Math.round(performance.now()), st]); } catch (e) { /* none */ } }; // the stuck screen says where it waits (index.html)
+  at('settings');
   const m = await withTimeout(base.get(), 30000, 'Loading your progress');
   if (m.metadata && m.metadata.fromCache) throw { code: 'unavailable', message: 'only an old copy of your progress was available' };
-  const colls = Promise.all([readColl('games'), readColl('reviews'), readColl('deck')]);
+  at('games');
+  const colls = Promise.all([readColl('games'), readColl('reviews'), readColl('deck')]).then(r => { at('games read'); return r; });
   if (onMeta) try { onMeta(m.exists ? migrate(m.data()) : null); } catch (e) { /* only a head start */ }
   const [games, reviews, deck] = await colls;
   ready = true;

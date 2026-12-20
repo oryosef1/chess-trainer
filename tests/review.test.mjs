@@ -16,7 +16,7 @@ const cp = w => w <= 0 ? -1000 : w >= 100 ? 1000 : Math.round(2 / 0.00368208 * M
 // A game from `san` with white's win% at every position (wps[i] before ply i; null = the game ended, as the app stores it).
 // best[i]: the engine's move at ply i when it is not the played one (uci). second[i]: white win% of a second line there. pv[i]: the first line's
 // moves at position i (default: its best move). q[i]: the quick search's move at position i (js/review.js QUICK_DEPTH).
-function mk({ san, wps, color = 'w', startFen, best = {}, second = {}, pv = {}, q = {} }) {
+function mk({ san, wps, color = 'w', startFen, best = {}, second = {}, pv = {}, q = {}, deep2 = true }) {
   const c = new Chess(startFen), uci = [];
   for (const s of san) { const m = c.move(s); uci.push(m.from + m.to + (m.promotion || '')); }
   const ev = wps.map((w, i) => {
@@ -24,7 +24,8 @@ function mk({ san, wps, color = 'w', startFen, best = {}, second = {}, pv = {}, 
     const b = best[i] || uci[i] || (pv[i] && pv[i][0]);
     const l = [{ t: 'c', v: cp(w), pv: pv[i] || [b] }];
     if (second[i] != null) l.push({ t: 'c', v: cp(second[i]), pv: ['h2h3'] });
-    return { b, l, ...(q[i] ? { q: q[i] } : {}) };
+    // the deep second line (ev.s2, LABV 4): by default the deep search confirms the stored two lines; deep2: false = not searched yet
+    return { b, l, ...(q[i] ? { q: q[i] } : {}), ...(deep2 && l[1] ? { s2: { b, t: { t: 'c', v: l[0].v }, l: { ...l[1] } } } : {}) };
   });
   return { id: 'x', startFen, color, san, uci, clk: [], tc: '600', result: 'loss', ev };
 }
@@ -114,7 +115,9 @@ test('Great: Or only, 2 lines with a gap of 20, the engine move, not a check, a 
   assert.equal(label(g({ second: { 0: 46 } }))[0], 'best'); // the second line is only 14 worse
   assert.equal(label(g({ second: { 0: 40.1 } }))[0], 'best'); // 19.9 is not enough
   assert.equal(label(g({ second: {} }))[0], 'best'); // one line
-  assert.equal(label(g({ wps: [96, 96] }))[0], 'best'); // already above 95
+  // LABV 3: "already winning" is the second line's. The best line above 95 does not matter when without the move he has 39.9: Great (before: Best)
+  assert.equal(label(g({ wps: [96, 96] }))[0], 'great');
+  assert.equal(label(g({ wps: [96, 96], second: { 0: 80 } }))[0], 'best'); // the second line is only 16 worse: no gap of 20 (and he was winning anyway)
   assert.equal(label(g({ color: 'b' }))[0], 'best'); // his move: never Great
   assert.equal(label(g({ wps: [60, 59.5] }))[0], 'great'); // the engine's move with a loss under 2
   assert.equal(label(g({ wps: [60, 57.5] }))[0], 'best'); // the engine's move, but a loss of 2.5: Best, not Great
@@ -142,8 +145,12 @@ test('Brilliant: a real sacrifice, the only good move, missed by the quick searc
   assert.equal(label(B())[0], 'brilliant');
   assert.equal(label(B({ q: { 0: 'c3e4' } }))[0], 'best'); // the quick search plays it: not hard to find (and only 15 better: not Great)
   assert.equal(label(B({ second: { 0: 55 } }))[0], 'best'); // the next best only 5 worse: not the only good move
-  assert.equal(label(B({ pv: { 1: ['e8d7', 'e4c5'] }, second: { 0: 39 } }))[0], 'great'); // the knight is not taken in the line: no sacrifice; the only move (21 better): Great
-  assert.equal(label(B({ wps: [90, 92] }))[0], 'great'); // already winning (above 85): not Brilliant; still the only move, so Great
+  // LABV 3: a knight offered where the pawn takes it for nothing and declined in the line (poisoned) is a sacrifice too: Brilliant (before: Great, "not taken")
+  assert.equal(label(B({ pv: { 1: ['e8d7', 'e4c5'] }, second: { 0: 39 } }))[0], 'brilliant');
+  // a knight on a square nothing attacks is no offer: Nd5 is only the only move (21 better): Great
+  assert.equal(label(mk({ san: ['Nd5'], wps: [60, 62], startFen: '4k3/8/8/8/4p3/2N5/8/3RK3 w - - 0 1', second: { 0: 39 }, q: { 0: 'c3b5' }, pv: { 1: ['e8d7', 'd5b4', 'd7c6'] } }))[0], 'great');
+  assert.equal(label(B({ wps: [90, 92] }))[0], 'brilliant'); // LABV 3: winning with it (90), but 45 without it: Brilliant (before: not, "above 85")
+  assert.equal(label(B({ wps: [99, 99], second: { 0: 88 } }))[0], 'best'); // already winning without it (88, above 85): not Brilliant, and a gap of 11 is no Great
   assert.equal(label(B({ wps: [60, 45] }))[0], 'best'); // the engine's move, but a loss of 15: no Brilliant
   assert.equal(label(B({ wps: [60, 45], best: { 0: 'c3b5' } }))[0], 'mistake');
   assert.equal(label(B({ wps: [60, 62], best: { 0: 'c3b5' } }))[0], 'best'); // not the engine's move: another move is as good, so not the only one

@@ -195,6 +195,8 @@ async function openingsWalk(page, at, only) {
 async function gamesWalk(page, at, only) {
   if (!want(only, 'game') && !want(only, 'review') && !want(only, 'analyze')) return;
   await go(page, 'games', 3500); await at('games', {});
+  if (!(await page.$('#rv-start'))) { const g = await page.$('a.item[href^="#game-"]:has(.res.loss)') || await page.$('a.item[href^="#game-"]'); if (g) { await g.click(); await sleep(page, 2500); } } // (a phone lists the games: open one)
+  await at('review-intro', {});
   await page.click(await page.$('#rv-mine') ? '#rv-mine' : '#rv-start'); await sleep(page, 2000);
   await at('review-step', { board: true });
   if (await page.$('#rv-next:not([hidden])')) { await page.click('#rv-next'); await sleep(page, 1500); }

@@ -46,17 +46,13 @@
 [data-look=club] .stat b{font-size:calc(26px*var(--desk-scale,1))}
 [data-look=club] a.tag[href],[data-look=club] .rvopen a{color:var(--acc-text)}
 
-/* buttons: brass pills for the one primary action, hairline pills for the rest */
-[data-look=club] button:not([class]),[data-look=club] button.replay,[data-look=club] .btnlink{font-weight:700;box-shadow:inset 0 0 0 1px var(--acc),0 6px 18px -8px var(--glow)}
-[data-look=club] button:not([class]):active,[data-look=club] button.replay:active{filter:brightness(1.08);box-shadow:inset 0 0 0 1px var(--acc),0 2px 10px -4px var(--glow)}
-[data-look=club] button.alt,[data-look=club] .nav button,[data-look=club] .demo button{background:var(--surface);color:var(--ink);box-shadow:inset 0 0 0 1px var(--line-2)}
-[data-look=club] button.alt:active,[data-look=club] .nav button:active{background:var(--tonal)}
-[data-look=club] button.acc{box-shadow:inset 0 0 0 1px var(--acc-hi),0 6px 18px -8px var(--glow)}
-[data-look=club] button.ghost{color:var(--soft)}
+/* buttons (css/buttons.css is the system): brass fill for the one primary action, a soft brass-tinted fill for the rest */
+:root[data-look=club]{--bt-fw:700;--bt-pri-fx:0 8px 20px -10px var(--glow)}
+[data-look=club] button.acc{box-shadow:0 8px 20px -10px var(--glow)}
 [data-look=club] .btnlink span{background:color-mix(in srgb,var(--brand-ink) 18%,transparent)}
+[data-look=club] button.ghost{color:var(--soft)}
 @media (hover:hover){
-  [data-look=club] button:not([class]):hover,[data-look=club] button.replay:hover,[data-look=club] .btnlink:hover{filter:brightness(1.06)}
-  [data-look=club] button.alt:hover,[data-look=club] .nav button:hover{box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--brand) 55%,var(--line-2))}
+  [data-look=club] .btnlink:hover{filter:brightness(1.06)}
 }
 
 /* the tab bar: brass only on the active tab, with a small glowing dot */
@@ -121,8 +117,7 @@
 [data-look=club] .wk-dot{background:var(--brand);box-shadow:0 0 6px var(--glow)}
 
 /* chips, the move list, the level ring, progress */
-[data-look=club] .chips button,[data-look=club] #qopts.chips button{background:transparent;color:var(--ink);box-shadow:inset 0 0 0 1px var(--line-2)}
-[data-look=club] .chips button.on,[data-look=club] .rvmore .chip{background:color-mix(in srgb,var(--brand) 16%,var(--surface));color:var(--ink);box-shadow:inset 0 0 0 1px var(--brand)}
+[data-look=club] .rvmore .chip{background:color-mix(in srgb,var(--brand) 16%,var(--surface));color:var(--ink);box-shadow:inset 0 0 0 1px var(--brand)}
 [data-look=club] .moves button{border-radius:99px}
 [data-look=club] .moves button.cur[class],[data-look=club] .linemoves .now,[data-look=club] .linemoves span.view{background:var(--tonal-2);color:var(--ink);box-shadow:inset 0 0 0 1px var(--acc)}
 [data-look=club] .linemoves span{border-radius:99px}
@@ -134,8 +129,8 @@
 [data-look=club] .segs i.cur{background:var(--acc);box-shadow:0 0 6px var(--glow)}
 
 /* Settings: options and switches */
-[data-look=club] .opt{background:var(--surface);box-shadow:inset 0 0 0 1px var(--line)}
-[data-look=club] .opt.on{background:color-mix(in srgb,var(--brand) 12%,var(--surface));box-shadow:inset 0 0 0 1px var(--brand),0 0 22px -10px var(--glow)}
+[data-look=club] .opt{background:var(--surface);box-shadow:none}
+[data-look=club] .opt.on{background:color-mix(in srgb,var(--brand) 12%,var(--surface));box-shadow:inset 0 0 0 2px var(--brand)}
 [data-look=club] .switch{background:var(--tonal-2);box-shadow:inset 0 0 0 1px var(--line-2)}
 [data-look=club] .switch i{background:var(--knob);box-shadow:0 1px 3px var(--shadow)}
 [data-look=club] .sw[aria-checked=true] .switch{background:var(--brand);box-shadow:0 0 14px -4px var(--glow)}
@@ -158,7 +153,6 @@
 [data-look=club] .rvcoach .rvevn{font-family:var(--f-num);font-weight:500;font-variant-numeric:lining-nums tabular-nums}
 [data-look=club] .rvprice,[data-look=club].rtl .rvprice{box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--brand) 45%,var(--line))}
 [data-look=club] .rvtab .cnt{background:transparent;box-shadow:inset 0 0 0 1px var(--line-2)}
-[data-look=club] #qopts button{background:var(--surface);color:var(--ink);box-shadow:inset 0 0 0 1px var(--line-2)}
 [data-look=club] #qopts button.right{box-shadow:inset 0 0 0 1.5px var(--ok),0 0 16px -6px var(--ok)}
 [data-look=club] #qopts button.wrong{box-shadow:inset 0 0 0 1.5px var(--bad),0 0 16px -6px var(--club-glow-bad)}
 [data-look=club] .ck{font-family:var(--f-num);font-weight:500}

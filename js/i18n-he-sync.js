@@ -11,6 +11,12 @@ export const HE_SYNC = {
   'It goes on in the background: you can leave this screen.': 'זה ממשיך ברקע: אפשר לצאת מהמסך הזה.',
   'Move ⟦0⟧ of ⟦1⟧': 'מסע ⟦0⟧ מתוך ⟦1⟧',
   'Double-checking key moment ⟦0⟧ of ⟦1⟧': 'בודק שוב לעומק את הרגע החשוב ⟦0⟧ מתוך ⟦1⟧',
+  'less than a minute left': 'נשארה פחות מדקה',
+  'about a minute left': 'נשארה בערך דקה',
+  'about ⟦0⟧ min left': 'נשארו בערך ⟦0⟧ דקות',
+  'about ⟦0⟧ h left': 'נשארו בערך ⟦0⟧ שעות',
+  'This game is already in your games.': 'המשחק הזה כבר נמצא במשחקים שלך.',
+  'All ⟦0⟧ games are already in your games.': 'כל ⟦0⟧ המשחקים כבר נמצאים במשחקים שלך.',
   'Checking the endgame with the tablebase': 'בודק את הסיום עם טבלת הסיומים',
   // games from Lichess (js/sites.js; docs/specs/2026-12-19-new-users.md D2): the Import screen and Settings, Games to bring in
   'New games from Lichess': 'משחקים חדשים מ־Lichess',

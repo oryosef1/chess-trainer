@@ -28,22 +28,34 @@ line; Or's positions have 3 lines, his 1):
 - In this order, the first that applies:
   1. **Book**: ply < 30, `L <= 5`, and the position before the move and the move are in the book (below).
   2. **Forced**: the only legal move.
-  3. **Brilliant** (strict, 2026-12-18, `LABV` 2): all of
+  3. **Brilliant** (strict, 2026-12-18, `LABV` 3 since 2026-12-20): all of
      - the engine's move (`ev[i].b` or the first line's move) and `L < 1`;
      - the only good move: the second stored line is 10 or more worse for the mover;
      - a real sacrifice (`sacrifice()`): along the first line after the move, the opponent's first reply leaves the mover down 2 or more
-       points of material, and his next move in the line does not win it back (2 positions in a row). The balance is counted against
+       points of material, and his next move in the line does not win it back (still down 1 or more; LABV 2: 2 or more: Bxc4 dxc4 Rxf3, a
+       bishop for two pawns, is a sacrifice; Rxb3 axb3 Qxa1, an exchange won back, is not). A piece offered and declined counts too (LABV 3):
+       the moved piece, won by the opponent's capture for a net 2 or more up on the balance before the move (`seeGain`), that the best reply
+       does not take (23...Rh2+ with mate to follow). The balance is counted against
        the position before the move, or before an exchange still going on when that was lower (the 1 or 2 positions before it). A line
        under 2 plies cannot tell: the move is Best for now, marked `retry: 'line'`, and labelled again when the repair of short lines
        brings a longer one;
-     - hard to find: the quick search does not choose it (below);
-     - not decided: the mover is at most 85% before and at least 40% after.
+     - hard to find: the quick search does not choose it (below); waived when the second line is under 25% (every other move loses);
+     - a trustworthy second line (2026-12-20, Game B 39...Bxc4!!: the quick pass stored 35%, Stockfish 20 plies has -5.8 = 8%): a Brilliant whose
+       stored second line is 20-60% waits for `ev.s2`, the position searched again deeply with its top 2 lines (`{ b, t, l }`: the deep best
+       move, its line, the second line; js/app.js secondLine, tools/quicklib.mjs second), and is Great or Best until then (labelMove's
+       `quick: 's2'`); the deep second line then replaces the stored one in the tests above (and the deep best must be his move). Under 20% it is
+       trusted as it is;
+     - not decided WITHOUT the move: the SECOND line is at most 85% for the mover (LABV 2 judged the best line, which is the position after
+       the sacrifice itself, so every only-move sacrifice that wins or saves the game was left out: 23...Rh2+, 39...Bxc4), and the position
+       after the move at least 40%. No second stored line (the opponent's moves, a short search) or one that is only a bound: no label.
   4. **Great** (Or's moves only; his column shows "–"; relaxed 2026-12-18 after Or's "only 17? We are harsh now"): the only good move,
-     well found and not obvious: the engine's move with `L < 2`, the second line `GREAT_GAP` (20) or more worse, below 95% before; not a
+     well found and not obvious: the engine's move with `L < 2`, the second line `GREAT_GAP` (20) or more worse (LABV 3: no "below 95%" test, the gap already means the second line is under 80); not a
      check; not a capture that wins material (`seeGain` on the square comes out ahead; en passant: the pawn that took cannot be won
      back); not a recapture (`recapture()`: it takes on the square just taken, where the piece that took stands, or it takes something and
      so wins back what that capture took); not a check evasion with 2 legal moves or fewer. No quick search. A Brilliant candidate that
-     a glance finds is Great when it meets these. Measured on 471 games (per 100 games): with depth-4 "hard to find" 5.7, depth 2 7.6,
+     a glance finds is Great when it meets these. Also Great (LABV 3): an exchange sacrifice won back within 2 plies (down 2 or more after
+     the reply, down under 1 after his next move: 16...Rxb3 axb3 Qxa1) that is the engine's move, with the second line 10 or more worse and
+     under 85%. Measured on 471 games (per 100 games): with depth-4 "hard to find" 5.7, depth 2 7.6,
      no hard-to-find at gap 15 70.3 (many checks and winning captures), gap 10 106.4; this rule 37.2, inside the 25–50 aimed at.
   - **The quick search** ("a glance", `QUICK_DEPTH` 4): Stockfish 19 lite (the WASM build), one thread, Hash 16 MB, the hash cleared before
     every search, to depth 4. In the app it is an engine of its own (`engine.quickMove`: a small worker made when needed and ended when

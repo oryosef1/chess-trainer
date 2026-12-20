@@ -57,15 +57,16 @@ html[data-look=arcade]{background:var(--bg)}
 [data-look=arcade] .prompt{font-weight:500}
 [data-look=arcade] :is(button,a,textarea,input,[tabindex]):focus-visible{outline-color:var(--arcade-sel-line)}
 
+[data-look=arcade]{--bt-r-ico:14px;--bt-seg-r:14px;--bt-seg-in:6px;--bt-pri-fx:none;--bt-sec-bg:var(--arcade-tint-b,color-mix(in srgb,var(--arcade-sel) 14%,var(--surface)));--bt-sec-ink:var(--arcade-sel);--bt-sec-hi:color-mix(in srgb,var(--arcade-sel) 24%,var(--surface));--bt-ring:var(--arcade-sel-line)}
+[data-look=arcade] :is(button.alt,.nav button,.demo button,.chips button,.replay,#qopts button,.rvmore button:not(.chip)){--arcade-be:var(--arcade-edge);box-shadow:0 var(--btn-edge) 0 var(--arcade-be)}
+[data-look=arcade] #qopts button{font-family:var(--f-body);font-weight:500;letter-spacing:0;color:var(--ink)}
+[data-look=arcade] .chips button{color:var(--ink);font-weight:600}
+[data-look=arcade] .chips button.on{--arcade-be:var(--arcade-sel-edge);background:var(--arcade-sel-tint);color:var(--arcade-sel)}
 /* ---- buttons: chunky, a pressable bottom edge that flattens on press (springy on release). --arcade-be is the edge colour ---- */
 [data-look=arcade] button:where(:not(.item,.opt,.x,.home,.bsz,.ana,.flip,.rx,.ghost,.cnt,.lookopt,.tile,.moves button,.errbar button)){--arcade-be:var(--arcade-brand-edge);font-family:var(--f-head);font-weight:600;letter-spacing:.01em;box-shadow:0 var(--btn-edge) 0 var(--arcade-be);transition:transform var(--dur-m) var(--ease),box-shadow var(--dur-m) var(--ease),filter var(--dur-s)}
-[data-look=arcade] button.alt{--arcade-be:var(--arcade-edge);background:var(--surface);color:var(--arcade-sel);border:var(--line-w) solid var(--line)}
 [data-look=arcade] button.acc{--arcade-be:var(--arcade-acc-edge)}
 [data-look=arcade] button.ghost{font-family:var(--f-head);font-weight:600;color:var(--arcade-sel)}
-[data-look=arcade] .chips button{--arcade-be:var(--arcade-edge);background:var(--surface);color:var(--ink);border:var(--line-w) solid var(--line);font-weight:600}
-[data-look=arcade] .chips button.on,[data-look=arcade] .rvmore .chip{--arcade-be:var(--arcade-sel-edge);background:var(--arcade-sel-tint);color:var(--arcade-sel);border:var(--line-w) solid var(--arcade-sel-line)}
-[data-look=arcade] .nav button,[data-look=arcade] .demo button,[data-look=arcade] .replay,[data-look=arcade] .rvmore button:not(.chip){--arcade-be:var(--arcade-edge);background:var(--surface);color:var(--ink);border:var(--line-w) solid var(--line)}
-[data-look=arcade] #qopts button{--arcade-be:var(--arcade-edge);background:var(--surface);color:var(--ink);border:var(--line-w) solid var(--line);font-family:var(--f-body);font-weight:500;letter-spacing:0}
+[data-look=arcade] .rvmore .chip{--arcade-be:var(--arcade-sel-edge);background:var(--arcade-sel-tint);color:var(--arcade-sel);border:var(--line-w) solid var(--arcade-sel-line)}
 [data-look=arcade] #qopts button.right{--arcade-be:var(--ok);box-shadow:0 var(--btn-edge) 0 var(--arcade-be);background:var(--arcade-tint-g);border-color:var(--ok)}
 [data-look=arcade] #qopts button.wrong{--arcade-be:var(--bad);box-shadow:0 var(--btn-edge) 0 var(--arcade-be);background:var(--arcade-tint-r);border-color:var(--bad)}
 /* the big actions (the hero's Start, the action bar) shout in capitals; Hebrew has no case and stays as it is */
