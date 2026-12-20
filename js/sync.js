@@ -159,12 +159,13 @@ export function splitSaved(docs, { queue = [], cur = null, byId = {} } = {}) {
 // the games of the export: his imported games that are done
 export const exportable = (games, imported) => games.filter(g => imported.has(g.id) && !g.pending);
 
-// Save a game being analysed unless it is done: on `byId` here, or stored as finished by another device (then it goes in `skip`, id -> stored doc,
-// and the caller stops analysing it). deps: getDoc(coll, id), put(coll, id, doc), byId, skip (a Map).
-export async function savePendingGame(g, { getDoc, put, byId, skip }) {
+// Save a game being analysed unless it is done: on `byId` here, or stored as finished by another device or the cloud job (then it goes in `skip`,
+// id -> stored doc, and the caller stops analysing it). The check and the write are one step, `putPending(coll, id, doc)` (store.putPending: a
+// transaction online; offline the checkpoint stays on this device until it can be written the same way), so a finished document is never replaced.
+// deps: putPending -> { finished } | { saved } | { deferred }; byId; skip (a Map).
+export async function savePendingGame(g, { putPending, byId, skip }) {
   if (byId[g.id] || skip.has(g.id)) return false;
-  try { const st = await getDoc('games', g.id); if (st && !st.pending) { skip.set(g.id, st); return false; } } catch (e) { /* offline: save as before */ }
-  if (byId[g.id] || skip.has(g.id)) return false;
-  await put('games', g.id, { ...g, pending: true });
+  const r = await putPending('games', g.id, { ...g, pending: true });
+  if (r && r.finished) { skip.set(g.id, r.finished); return false; }
   return true;
 }

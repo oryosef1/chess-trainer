@@ -9967,7 +9967,9 @@ function finishGame(g, { scan = true } = {}) {
 const syncOn = () => store.storageMode() === 'db' || /[?&]sync\b/.test(location.search); // (memory mode, localhost ?dev: only with ?sync, so tests never reach Chess.com by accident)
 // Two devices can analyse the same game: a stored copy that is finished (not pending) is never overwritten with a pending one. A game found
 // finished elsewhere goes in S.sync.skip (id -> its stored doc) and its analysis here stops.
-const savePending = g => savePendingGame(g, { getDoc: store.getDoc, put: (c, id, d) => store.put(c, id, d).catch(() => {}), byId: S.byId, skip: S.sync.skip });
+const savePending = g => savePendingGame(g, { putPending: (c, id, d) => store.putPending(c, id, d).catch(() => ({ deferred: true })), byId: S.byId, skip: S.sync.skip });
+// a checkpoint kept offline found its game finished when the page came back online: the analysis here stops, the stored copy is taken
+store.onFinishedElsewhere((coll, id, st) => { if (coll !== 'games' || S.byId[id]) return; if (S.queue.some(x => x.id === id)) S.sync.skip.set(id, st); else adoptStored(st); });
 // a game another device finished: take its stored copy into the list
 function adoptStored(st) {
   if (!st || S.byId[st.id]) return;
@@ -9979,9 +9981,10 @@ const dropFromQueue = g => { S.queue = S.queue.filter(x => x.id !== g.id); };
 // while this page was open (the games are read at the start only). They are taken as they are and never queued or analysed again. -> the rest.
 async function takeStored(fresh) {
   const todo = []; let took = 0;
+  // one batched read (store.getMany: queries of 30 ids; at the first one that fails or is slow it stops and the rest is analysed as usual)
+  const { found } = await store.getMany('games', fresh.filter(g => !seedCovers(g)).map(g => g.id)).catch(() => ({ found: new Map() })); // (offline: queued as before, savePending looks again)
   for (const g of fresh) {
-    let st = null;
-    if (!seedCovers(g)) try { st = await store.getDoc('games', g.id); } catch (e) { /* offline: queued as before (savePending looks again) */ }
+    const st = found.get(String(g.id)) || null;
     if (st && !st.pending && Array.isArray(st.ev) && Array.isArray(st.san) && st.ev.length === st.san.length + 1) { adoptStored(st); took++; } else todo.push(g);
   }
   if (took) { caroCheckGames(); surpriseScan(); quickKick(); fpKick(); if (listPage(['today', 'games'])) routeIdle(); } // (as when a game of the queue is finished here)

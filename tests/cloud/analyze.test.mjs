@@ -121,7 +121,7 @@ test('one run finishes the new and the queued game, the second run changes nothi
   // what the cloud has seen is kept beside the profile (not in it): the month's three games, no uid or name in it
   const seen1 = (await base().doc('cloud-app').get()).data();
   assert.deepEqual([...seen1.ids].sort(), [G.done.id, G.fresh.id, G.queued.id].sort());
-  assert.deepEqual(Object.keys(seen1).sort(), ['at', 'ids', 'v']);
+  assert.deepEqual(Object.keys(seen1).sort(), ['at', 'fails', 'ids', 'v']); assert.deepEqual(seen1.fails, {}, 'no game failed');
 
   // the second run: nothing to do, nothing changes
   hits = [];
@@ -151,6 +151,25 @@ test('a game finished elsewhere meanwhile is left alone', { timeout: 200000 }, a
   const g1 = (await ref.get()).data();
   await run();
   assert.deepEqual((await ref.get()).data(), g1);
+});
+
+test('a game that always fails: retried at once 3 times, then every 6 hours, given up after 6; the log says counts only', { timeout: 280000 }, async () => {
+  await wipe();
+  const app = base().doc('app'), seen = base().doc('cloud-app');
+  await app.set({ v: 1, ccUser: 'cloud_e2e_bad', games: 'rapid', cfg: 1, rep: {}, rules: false, xp: { total: 1 }, introDone: true }); // (Chess.com: 404, no month)
+  const BAD = 'badgame-7Hq', g = G.queued; // a queued game whose moves do not replay: the analysis throws
+  await app.collection('games').doc(BAD).set({ id: BAD, end: END.queued, opp: 'bad_opp', color: 'w', san: ['e4', 'e4', 'Nf3'], uci: ['e2e4', 'e2e4', 'g1f3'], tc: g.tc, ev: [], pending: true, v: 1 });
+  const fails = async () => (((await seen.get()).data() || {}).fails || {})[BAD];
+  const go = async () => { const r = await run(); assert.equal(r.code === 0 || r.code === 1, true, r.out); assert.ok(!r.out.includes(BAD) && !r.out.includes('bad_opp'), 'the log names the game: ' + r.out); return r.out; };
+  for (let i = 1; i <= 3; i++) { const out = await go(); assert.match(out, /failed 1,/, 'run ' + i + ': it is tried'); assert.equal((await fails()).n, i); }
+  const o4 = await go(); assert.match(o4, /failed 0,/); assert.match(o4, /waiting after failures 1/, 'after 3 failures it waits'); assert.equal((await fails()).n, 3, 'and is not tried');
+  const old = Date.now() - 7 * 3600e3;
+  await seen.set({ v: 1, ids: [], fails: { [BAD]: { n: 3, at: old } }, at: 1 });
+  assert.match(await go(), /failed 1,/, 'after the wait it is tried again'); assert.equal((await fails()).n, 4);
+  await seen.set({ v: 1, ids: [], fails: { [BAD]: { n: 5, at: old } }, at: 1 });
+  assert.match(await go(), /failed 1,/); assert.equal((await fails()).n, 6);
+  await seen.set({ v: 1, ids: [], fails: { [BAD]: { n: 6, at: old } }, at: 1 });
+  const o7 = await go(); assert.match(o7, /failed 0,/); assert.match(o7, /given up 1/, 'after 6 failures it is never tried again'); assert.equal((await fails()).n, 6);
 });
 
 test('no key: skipping, exit 0; a key that is not JSON stops without printing it', async () => {

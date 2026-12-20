@@ -8,6 +8,7 @@
 //   FIRESTORE_EMULATOR_HOST     host:port of the Firestore emulator (tests): used instead of the key, which is then never read.
 //   CT_STOCKFISH                the native Stockfish (default /opt/homebrew/bin/stockfish; the workflow: /usr/games/stockfish)
 //   CT_CLOUD_MAX_GAMES (40)     games analysed per run          CT_CLOUD_MAX_MIN (17)   no new game is started after this many minutes
+//   CT_CLOUD_RETRY_MS (6 h)     how long a game that failed 3 times waits before it is tried again (after 6 failures it is never tried again)
 //   CT_CLOUD_PARALLEL (3)       games analysed at once          CT_CLOUD_NODES / CT_CLOUD_DEEP_NODES (100000 / 2000000)  the app's budgets
 //   CT_CLOUD_CC_BASE, CT_CLOUD_NOW, CT_CLOUD_BACKOFF_MS, CT_CLOUD_PAUSE_MS   tests: a local Chess.com, a fixed date, the 429 wait, the pause between requests
 // Logs are public: they say counts, never a uid, an email, a username, a game id or the key. Errors go through redact().
@@ -18,7 +19,7 @@ import { monthUrls, pickNew, pickFresh, keyIndex, findSame, deepAuto } from '../
 import { parseGame } from '../seedlib.mjs';
 import { haveNative } from '../sfnode.mjs';
 import { makeEngines, finishedGame, toDoc, unpack } from './game.mjs';
-import { fetchMonth, redact, secrets, sleep, wanted } from './lib.mjs';
+import { fetchMonth, redact, secrets, sleep, wanted, attempt } from './lib.mjs';
 
 /* ---- the app's users and profiles ---- */
 // -> [{ uid, id: 'app' | 'p-<profile>', base: the profile's document }]: users/<uid>/data/app and p-<id> (not `profiles`, the list of names)
@@ -39,12 +40,20 @@ export const pendingGames = async base => slim((await base.collection('games').w
 // the finished games stored since `since` (seconds), slim: what the matching of the same game under another id needs
 export const finishedSince = async (base, since) => slim((await base.collection('games').where('end', '>=', since).select(...SLIM).get()).docs).filter(d => !d.pending);
 // What the cloud has seen of a profile, so a quiet run costs two reads and not a whole month of documents: users/<uid>/data/cloud-<profile>
-// { ids: this month's games that are finished in the profile }. Only this job reads or writes it (the app lists no `data` documents but its own).
+// { ids: this month's games that are finished in the profile, fails: { <game id>: { n: failures so far, at: when the last one was } } }.
+// Only this job reads or writes it (the app lists no `data` documents but its own; it deletes it with the profile, js/store.js eraseProfile).
 export async function seenOf(base, id) {
-  const ref = base.parent.doc('cloud-' + id), s = await ref.get();
-  return { ref, ids: new Set(s.exists && Array.isArray(s.data().ids) ? s.data().ids.map(String) : []), dirty: false };
+  const ref = base.parent.doc('cloud-' + id), s = await ref.get(), d = s.exists ? s.data() : {};
+  const fails = {};
+  if (d.fails && typeof d.fails === 'object') for (const [k, f] of Object.entries(d.fails)) if (f && f.n > 0) fails[k] = { n: +f.n, at: +f.at || 0 };
+  return { ref, ids: new Set(Array.isArray(d.ids) ? d.ids.map(String) : []), fails, dirty: false };
 }
-export const saveSeen = (st, monthIds) => { const ids = [...st.ids].filter(i => monthIds.has(i)); return st.ref.set({ v: 1, ids, at: Date.now() }); };
+// keep only the failure counts of games still around (the month's, or still queued in the profile): the rest are history
+export const saveSeen = (st, monthIds) => {
+  const ids = [...st.ids].filter(i => monthIds.has(i)), fails = {};
+  for (const [k, f] of Object.entries(st.fails)) if (monthIds.has(k) || (st.queuedIds && st.queuedIds.has(k))) fails[k] = f;
+  return st.ref.set({ v: 1, ids, fails, at: Date.now() });
+};
 
 /* ---- one run ---- */
 // The database: the emulator when FIRESTORE_EMULATOR_HOST is set (the key is then never read), else the project of the service account key.
@@ -61,17 +70,20 @@ export async function run(env = process.env, log = console.log) {
   const num = (k, d) => (+env[k] > 0 ? +env[k] : d);
   const cap = num('CT_CLOUD_MAX_GAMES', 40), deadline = Date.now() + num('CT_CLOUD_MAX_MIN', 17) * 60000, par = num('CT_CLOUD_PARALLEL', 3);
   const nodes = num('CT_CLOUD_NODES', 100000), deepNodes = num('CT_CLOUD_DEEP_NODES', 2000000);
-  const base = (env.CT_CLOUD_CC_BASE || 'https://api.chess.com').replace(/\/$/, ''), backoff = num('CT_CLOUD_BACKOFF_MS', 5000), pause = env.CT_CLOUD_PAUSE_MS != null ? +env.CT_CLOUD_PAUSE_MS : 400;
+  const base = (env.CT_CLOUD_CC_BASE || 'https://api.chess.com').replace(/\/$/, ''), backoff = num('CT_CLOUD_BACKOFF_MS', 5000), pause = env.CT_CLOUD_PAUSE_MS != null ? +env.CT_CLOUD_PAUSE_MS : 400, retryWait = num('CT_CLOUD_RETRY_MS', 6 * 3600e3);
   const now = env.CT_CLOUD_NOW ? new Date(env.CT_CLOUD_NOW) : new Date();
-  const t0 = Date.now(), stat = { profiles: 0, chesscom: 0, fetched: 0, fresh: 0, queued: 0, analysed: 0, written: 0, doneElsewhere: 0, failed: 0, profileErrors: 0 };
+  const t0 = Date.now(), stat = { profiles: 0, chesscom: 0, fetched: 0, fresh: 0, queued: 0, analysed: 0, written: 0, doneElsewhere: 0, failed: 0, waiting: 0, gaveUp: 0, profileErrors: 0 };
 
   // 1. what each profile is missing
   const jobs = [], months = new Map(), states = [];
   const urls = u => monthUrls(u, now).map(x => x.replace('https://api.chess.com', base));
   const since = Math.floor((now.getDate() <= 3 ? Date.UTC(now.getFullYear(), now.getMonth() - 1, 1) : Date.UTC(now.getFullYear(), now.getMonth(), 1)) / 1000) - 2 * 86400;
   const profiles = await listProfiles(db);
+  let first = true;
   for (const P of profiles) {
     stat.profiles++;
+    if (!first && pause) await sleep(pause); // (a pause between profiles too: one profile's reads of Firestore and Chess.com do not run into the next one's)
+    first = false;
     try {
       const m = await P.base.get(), w = wanted(m.exists ? unpack(m.data()) : null);
       if (!w) continue;
@@ -83,7 +95,7 @@ export async function run(env = process.env, log = console.log) {
       const month = pickNew(text, b => parseGame(b, w.user, w.mode), [], []), monthIds = new Set(month.fresh.map(g => g.id));
       stat.fetched += month.read;
       const seen = await seenOf(P.base, P.id); seen.monthIds = monthIds; states.push(seen);
-      const queued = await pendingGames(P.base);
+      const queued = await pendingGames(P.base); seen.queuedIds = new Set(queued.map(g => String(g.id)));
       const queue = queued.filter(g => !covered(g) && Array.isArray(g.san) && Array.isArray(g.uci) && g.color);
       let fresh = [], done = [];
       const unseen = month.fresh.filter(g => !seen.ids.has(g.id));
@@ -97,7 +109,11 @@ export async function run(env = process.env, log = console.log) {
         const fid = new Set(fresh.map(g => g.id)), qid = new Set(queued.map(g => g.id));
         for (const g of unseen) if (!fid.has(g.id) && !qid.has(g.id)) { seen.ids.add(g.id); seen.dirty = true; } // finished already (or the seed's): not looked up again
       }
-      const all = [...fresh.map(g => ({ ...g, ev: [] })), ...queue];
+      const all = [...fresh.map(g => ({ ...g, ev: [] })), ...queue].filter(g => { // (not a game that keeps failing: see attempt())
+        const a = attempt(seen.fails, String(g.id), Date.now(), retryWait);
+        if (a === 'wait') stat.waiting++; else if (a === 'gone') stat.gaveUp++;
+        return a === 'try';
+      });
       stat.fresh += fresh.length; stat.queued += queue.length;
       const known = [...done, ...w.seed];
       for (const g of all) jobs.push({ P, g, seen, deep: deepAuto(g, known, all, 30) });
@@ -124,8 +140,14 @@ export async function run(env = process.env, log = console.log) {
             // never over a finished game (the app or a phone may have finished it meanwhile): read and written in one transaction
             const res = await db.runTransaction(async tx => { const s = await tx.get(ref); if (s.exists && !isPending(s.data())) return 'there'; tx.set(ref, doc); return 'written'; });
             if (res === 'written') stat.written++; else stat.doneElsewhere++;
-            job.seen.ids.add(String(g.id)); job.seen.dirty = true; // (finished, by this job or by the app first)
-          } catch (e) { stat.failed++; log('a game failed: ' + redact(e)); if (E) { E.quit(); E = null; } } // (new engines for the next game: a stuck one must not fail them all)
+            job.seen.ids.add(String(g.id)); delete job.seen.fails[String(g.id)]; job.seen.dirty = true; // (finished, by this job or by the app first)
+          } catch (e) {
+            stat.failed++; log('a game failed: ' + redact(e));
+            if (E) { // (the game's own failure, not the engines that could not start: that one is the run's, not the game's)
+              const k = String(job.g.id), f = job.seen.fails[k]; job.seen.fails[k] = { n: (f ? f.n : 0) + 1, at: Date.now() }; job.seen.dirty = true;
+              E.quit(); E = null; // (new engines for the next game: a stuck one must not fail them all)
+            }
+          }
         }
       } finally { if (E) E.quit(); }
     };
@@ -134,7 +156,7 @@ export async function run(env = process.env, log = console.log) {
     if (left) log(`time is up: ${left} games wait for the next run`);
   }
   for (const st of states) if (st.dirty) try { await saveSeen(st, st.monthIds); } catch (e) { log('what was seen could not be kept: ' + redact(e)); } // (a run that cannot keep it only looks again)
-  log(`written ${stat.written}, finished elsewhere ${stat.doneElsewhere}, failed ${stat.failed}, profile errors ${stat.profileErrors}; ${((Date.now() - t0) / 60000).toFixed(1)} min`);
+  log(`written ${stat.written}, finished elsewhere ${stat.doneElsewhere}, failed ${stat.failed}, waiting after failures ${stat.waiting}, given up ${stat.gaveUp}, profile errors ${stat.profileErrors}; ${((Date.now() - t0) / 60000).toFixed(1)} min`);
   return stat;
 }
 

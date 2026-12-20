@@ -2,7 +2,7 @@
 
 Your games are analysed even when the app is closed. A job on GitHub runs every 30 minutes, fetches the new Chess.com games of the
 app's users, analyses them with Stockfish and saves them in the database exactly as the app does. When you open the app they are
-already there, analysed. Nothing about the app changes for you: a game the cloud has analysed is a game like any other.
+already there, analysed. Nothing about the app changes for you: a game the cloud has analysed is a game like any other: the document carries `cloud: 1`, but nothing in the app shows it (there is no mark on the game or its review).
 
 ## One-time setup (about 3 minutes, you do it, nobody else touches the key)
 
@@ -24,7 +24,8 @@ Until the secret exists the job runs, prints `FIREBASE_SA not set: skipping` and
   (`ccUser`), its "games to bring in" setting (rapid, or rapid and blitz) and, for Or's and Bini's profiles, their seed file.
   A profile without a Chess.com name, or whose games come from Lichess only, is left alone (Lichess is not read by the job).
 - Fetches this month's games from `api.chess.com` (last month's too in a month's first 3 days) with the User-Agent
-  `chess-trainer-cloud/1.0 (github.com/oryosef1/chess-trainer)`. A 429 is waited out and asked again, up to 3 times.
+  `chess-trainer-cloud/1.0 (github.com/oryosef1/chess-trainer)`. A 429 or a server error is waited out and asked again: 4 tries in all (3 retries, after 5, 15 and 45 seconds unless Chess.com says
+  how long), with 400 ms between requests and between profiles.
 - Finds the games the profile has not got with the app's own matching (`js/sync.js` `pickNew`: by id, or the same game under another
   id), plus the games still waiting in its queue (`pending: true`, saved part way by a phone), and goes on from where those ended.
 - Analyses them as the app does: the quick pass with the app's own lite engine (100,000 nodes a position, 3 lines for your moves), the
@@ -37,13 +38,21 @@ Until the secret exists the job runs, prints `FIREBASE_SA not set: skipping` and
 - Never writes over a game that is already finished (a transaction reads it first), never touches the profile's settings document, and
   runs again safely: a second run finds nothing new and changes nothing. It keeps one small document beside each profile,
   `users/<uid>/data/cloud-<profile>` (the ids of this month's games it has seen), so a quiet run costs about three database reads a profile.
+- A game that fails (the engine chokes, a bad document) is counted in that same document (`fails`: a count and a time per game, no
+  text): the first 3 failures retry at the next run, then it waits 6 hours between tries, and after 6 failures it is given up for good. The
+  log says only counts (`failed`, `waiting after failures`, `given up`). Deleting the profile in the app deletes this document too.
 - At most 40 games a run and no new game after 17 minutes; what is left waits for the next run, newest games first.
 
 ## What the app does with them
 
 The app reads its games when it opens, so a game written meanwhile is not on screen yet. The next time it fetches the month (on
 start, when you come back to it, every 10 minutes at most) it looks the new games up in the saved data first (`takeStored` in
-`js/app.js`): one the cloud has finished is taken as it is, in the list at once, never queued, never analysed or saved again. The Import
+`js/app.js`): one read for all of them (`store.getMany`, queries of 30 ids; at the first query that fails or takes 15 seconds the rest is
+analysed as usual, so a big first import never waits on it). One the cloud has finished is taken as it is, in the list at once, never queued, never analysed or saved again.
+
+A phone never undoes a finished game. A game saved part way (`pending: true`) is written by a transaction that reads the stored copy first
+(`store.putPending`); when the phone is offline the checkpoint stays on the phone only and goes in the same way when it is online again. If
+the cloud finished the game meanwhile, the phone stops analysing it and takes the finished copy. The Import
 screen's "Check for new games" does the same. `e2e/cloud.mjs` tests it. XP is not given for games the cloud analysed.
 
 ## Turn it off

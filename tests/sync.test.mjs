@@ -75,13 +75,14 @@ test('a load during a pump keys the queue by id and never drops or replaces the 
 });
 test('a finished game is never overwritten by a pending copy (two devices)', async () => {
   const puts = [], skip = new Map(), byId = {};
-  const deps = stored => ({ getDoc: async () => stored, put: async (c, id, d) => puts.push(d), byId, skip });
+  // putPending as store.putPending answers: the stored copy decides, in the same step as the write
+  const deps = stored => ({ putPending: async (c, id, d) => { if (stored && !stored.pending) return { finished: stored }; puts.push(d); return { saved: true }; }, byId, skip });
   assert.equal(await savePendingGame(doc('g'), deps(null)), true); assert.equal(puts.length, 1); assert.equal(puts[0].pending, true);
   assert.equal(await savePendingGame(doc('g'), deps(doc('g', { pending: true }))), true, 'a stored pending copy is overwritten');
   assert.equal(await savePendingGame(doc('g'), deps(doc('g', { lab: {} }))), false, 'a finished stored copy is not'); assert.ok(skip.has('g'));
   assert.equal(puts.length, 2); assert.equal(await savePendingGame(doc('g'), deps(null)), false, 'and then nothing is saved for it');
   byId.h = {}; assert.equal(await savePendingGame(doc('h'), deps(null)), false, 'nor one that is already in the list');
-  assert.equal(await savePendingGame(doc('k'), { ...deps(null), getDoc: async () => { throw new Error('offline'); } }), true, 'offline: saves as before');
+  assert.equal(await savePendingGame(doc('k'), { ...deps(null), putPending: async () => ({ deferred: true }) }), true, 'offline: kept on the device, the analysis goes on');
 });
 
 /* ---------- recheckPlies ---------- */

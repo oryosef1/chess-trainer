@@ -20,7 +20,7 @@ export const redact = s => {
 
 /* ---- Chess.com ---- */
 // One month file (PGN text, '' when the player has no games that month). Plain User-Agent (never a browser's); a 429 or a server error waits
-// (Retry-After, else 5 s, 15 s, 45 s: scaled by CT_CLOUD_BACKOFF_MS) and asks again, three times at most, then gives up on this profile.
+// (Retry-After, else 5 s, 15 s, 45 s: scaled by CT_CLOUD_BACKOFF_MS) and asks again, up to 4 tries in all (3 retries; a Chess.com that does not answer at all: 3 tries), then gives up on this profile.
 export async function fetchMonth(url, { backoff = 5000, fetchFn = fetch } = {}) {
   for (let tries = 0; ; tries++) {
     let r;
@@ -51,3 +51,12 @@ export function wanted(meta) {
   return { user, mode: m.games === 'blitz' ? 'blitz' : 'rapid', seed };
 }
 
+/* ---- games that keep failing ---- */
+// A game that always fails (a position the engine chokes on, a bad document) must not be tried every 30 minutes for ever: the first 3 failures retry
+// at the next run, then it waits `wait` ms (6 h) between tries, and after 6 failures it is given up for good. -> 'try' | 'wait' | 'gone'
+export const BACKOFF_AFTER = 3, GIVE_UP_AFTER = 6;
+export function attempt(fails, id, now = Date.now(), wait = 6 * 3600e3) {
+  const f = fails[id]; if (!f) return 'try';
+  if (f.n >= GIVE_UP_AFTER) return 'gone';
+  return f.n >= BACKOFF_AFTER && now - f.at < wait && now >= f.at ? 'wait' : 'try';
+}

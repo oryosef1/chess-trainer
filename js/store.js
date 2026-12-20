@@ -7,7 +7,7 @@
 // - One write at a time per document, always with the newest body; a failed write is kept and
 //   retried (with backoff, and when the page comes back online or into view).
 export const SCHEMA = 1;
-let db = null, base = null, mem = null, mode = 'loading', ready = false, profDoc = null;
+let db = null, base = null, cloudDoc = null, mem = null, mode = 'loading', ready = false, profDoc = null;
 
 // Profiles: several people on one Claude account (for example on a shared phone). The first profile
 // keeps the original document 'app'; each other one has its own document 'p-<id>' with the same layout.
@@ -26,6 +26,7 @@ export async function open() {
       const pid = currentProfile(), root = 'users/' + user.uid + '/data/';
       base = db.doc(root + (pid ? 'p-' + pid : 'app'));
       profDoc = db.doc(root + 'profiles');
+      cloudDoc = db.doc(root + 'cloud-' + (pid ? 'p-' + pid : 'app')); // (what the cloud job keeps beside this profile)
       mode = 'db'; return mode;
     }
   } catch (e) { /* fall through */ }
@@ -38,6 +39,21 @@ export async function getDoc(coll, id) {
   if (mode !== 'db') return peek(coll, id);
   const s = await withTimeout(base.collection(coll).doc(id).get(), 15000, 'Reading ' + id);
   return s.exists ? migrate(s.data()) : null;
+}
+// Many stored documents of one collection, read together in queries of 30 ids (`in`). -> { found: Map id -> doc, complete }. It never throws and
+// never waits long: at the first query that fails or takes more than 15 s it stops (complete: false, found has what came before), so a big first
+// import is not held up by a slow link and the caller goes on as if the rest were not stored.
+export const MANY = 30;
+export async function getMany(coll, ids) {
+  const found = new Map(), want = [...new Set(ids.map(String))];
+  if (mode !== 'db') { for (const id of want) { const d = peek(coll, id); if (d) found.set(id, d); } return { found, complete: true }; }
+  for (let i = 0; i < want.length; i += MANY) {
+    try {
+      const snap = await withTimeout(base.collection(coll).where('__name__', 'in', want.slice(i, i + MANY)).get(), 15000, 'Reading games');
+      for (const d of snap.docs) found.set(String(d.id), migrate(d.data()));
+    } catch (e) { return { found, complete: false }; }
+  }
+  return { found, complete: true };
 }
 // dev only (memory mode): the saved copy of a document, for the browser tests
 export const peek = (coll, id) => (mode !== 'db' && mem && mem[coll] && mem[coll][id] ? JSON.parse(JSON.stringify(mem[coll][id])) : null);
@@ -136,12 +152,59 @@ export function put(coll, id, body) {
   if (!ready) return Promise.resolve();
   const b = JSON.parse(JSON.stringify({ ...body, v: SCHEMA }));
   if (mode !== 'db') { mem[coll][id] = b; return Promise.resolve(); }
+  if (!b.pending) deferred.delete(coll + '/' + id); // (a checkpoint kept here is older than this)
   return enqueue(coll + '/' + id, base.collection(coll).doc(id), pack(b));
+}
+// A game saved part way (pending: true) never replaces a finished copy: another device or the cloud job may have finished it (docs/cloud-analysis.md).
+// Online it is read and written in one transaction. When that cannot be done (offline, slow) the checkpoint stays on this device only, in `deferred`
+// (the newest per document), and goes to the database the same way, transaction and all, when the page is online again: so a finished document is
+// never replaced by a checkpoint, however long this device was away. A deferred checkpoint is lost when the page closes (the game is queued again).
+// -> { finished: the stored finished copy } (nothing written), { saved: true } or { deferred: true }
+const isPend = d => !!(d && (d.__json ? JSON.parse(d.__json).pending : d.pending));
+const deferred = new Map(), staleHooks = new Set();
+let flushTimer = null, flushing = false;
+export const deferredCount = () => deferred.size;
+export function onFinishedElsewhere(f) { staleHooks.add(f); } // f(coll, id, doc): a deferred checkpoint found its document finished
+async function transactPending(coll, id, body) {
+  const r = await withTimeout(base.collection(coll).doc(id).transact(d => (d && !isPend(d) ? null : pack(body))), 15000, 'Saving ' + id);
+  return r.wrote ? { saved: true } : { finished: migrate(r.data) };
+}
+async function flushDeferred() {
+  if (flushing || !deferred.size || mode !== 'db') return;
+  flushing = true; clearTimeout(flushTimer); flushTimer = null;
+  try {
+    for (const [key, body] of [...deferred]) {
+      const [coll, id] = [key.slice(0, key.indexOf('/')), key.slice(key.indexOf('/') + 1)];
+      let r; try { r = await transactPending(coll, id, body); } catch (e) { if (fatal(e)) deferred.delete(key); break; } // (still away: the rest wait too)
+      if (deferred.get(key) === body) deferred.delete(key);
+      if (r.finished) for (const f of staleHooks) { try { f(coll, id, r.finished); } catch (e) { /* a hook must not stop the flush */ } }
+    }
+  } finally { flushing = false; if (deferred.size) flushTimer = setTimeout(flushDeferred, 30000); }
+}
+if (typeof window !== 'undefined') {
+  window.addEventListener('online', flushDeferred);
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') flushDeferred(); });
+}
+export async function putPending(coll, id, body) {
+  if (!ready) return { saved: false };
+  const b = JSON.parse(JSON.stringify({ ...body, v: SCHEMA, pending: true }));
+  if (mode !== 'db') { const d = mem[coll][id]; if (d && !isPend(d)) return { finished: JSON.parse(JSON.stringify(d)) }; mem[coll][id] = b; return { saved: true }; }
+  const key = coll + '/' + id;
+  try {
+    const r = await transactPending(coll, id, b);
+    deferred.delete(key);
+    return r;
+  } catch (e) {
+    if (fatal(e)) throw e;
+    deferred.set(key, b); if (!flushTimer) flushTimer = setTimeout(flushDeferred, 30000);
+    return { deferred: true };
+  }
 }
 // remove a document (queued like a write, so a later put of the same id still wins)
 export function remove(coll, id) {
   if (!ready) return Promise.resolve();
   if (mode !== 'db') { delete mem[coll][id]; return Promise.resolve(); }
+  deferred.delete(coll + '/' + id);
   return enqueue(coll + '/' + id, base.collection(coll).doc(id), { __delete: true });
 }
 // The move cards of one tree live in the deck collection as one document, id 'cards-<tree>', kind 'cards', the map packed as JSON text.
@@ -183,6 +246,7 @@ export async function saveProfiles(list) {
 export async function eraseProfile(onStep) {
   const COLLS = ['games', 'reviews', 'deck'];
   ready = false;
+  deferred.clear(); clearTimeout(flushTimer); flushTimer = null;
   for (const q of queue.values()) { q.body = null; clearTimeout(q.timer); }
   for (let i = 0; i < 100 && [...queue.values()].some(q => q.running); i++) await new Promise(r => setTimeout(r, 50));
   queue.clear(); emit();
@@ -198,6 +262,8 @@ export async function eraseProfile(onStep) {
     for (let i = 0; i < ids.length; i += 10) { await Promise.all(ids.slice(i, i + 10).map(id => base.collection(c).doc(String(id)).delete())); if (onStep) onStep(c, Math.min(ids.length, i + 10), ids.length); }
   }
   const m = await base.get(); if (m.exists) { await base.delete(); n.meta = 1; }
+  // what the cloud job keeps beside the profile (tools/cloud/analyze.mjs seenOf): the month's game ids and its failure counts
+  if (cloudDoc) { const c = await cloudDoc.get(); if (c.exists) { await cloudDoc.delete(); n.cloud = 1; } }
   return n;
 }
 

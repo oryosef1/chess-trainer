@@ -21,7 +21,7 @@ function pgnOf(g, { id, end }) {
 }
 const ready = page => page.waitForFunction(() => window.__boot === '' && document.querySelector('#view')?.children.length > 0 && !document.querySelector('#view .skel'), null, { timeout: 90000 });
 
-export async function cloud({ url, browser }) {
+async function cloudMain({ url, browser }) {
   const failures = [], check = (c, m) => { if (!c) failures.push(m); return c; };
   const short = SEED.filter(g => g.color === 'w' && g.san.length >= 20 && g.san.length <= 40 && g.deep && g.lab && g.cls);
   const [A, B] = short, now = Math.round(Date.now() / 1000);
@@ -75,6 +75,87 @@ export async function cloud({ url, browser }) {
   for (const f of failures) console.log('FAIL ' + f);
   if (!failures.length) console.log('cloud: all checks passed');
   return failures.length;
+}
+
+
+// A phone never undoes a cloud-finished game: it saves X part way while offline, the cloud finishes X, the phone comes online. The checkpoint was kept
+// on the phone and is written by a transaction that reads first: X stays finished and the phone takes it (js/store.js putPending; before, the queued
+// write replaced the finished document with a pending one).
+async function cloudOffline({ url, browser }) {
+  const failures = [], check = (c, m) => { if (!c) failures.push(m); return c; };
+  const short = SEED.filter(g => g.color === 'w' && g.san.length >= 20 && g.san.length <= 60 && g.deep && g.lab && g.cls);
+  const X = short[2], now = Math.round(Date.now() / 1000);
+  const fin = { ...X, id: 'c100000003', url: 'https://www.chess.com/game/live/c100000003', end: now - 3600, cloud: 1, v: 1 }; delete fin.thr;
+  const known = SEED.slice(0, 3).map(g => ({ ...g, v: 1 }));
+  const db = await dbServer(0, { meta: { v: 1, ccUser: USER, games: 'rapid', cfg: 1, rep: {}, rules: false, xp: { total: 900 }, startedAt: Date.now() - 20 * 864e5, introDone: true }, games: Object.fromEntries(known.map(g => [g.id, g])), reviews: {}, deck: {} });
+  const { page, ctx, close } = await launch({ phone: true, lang: 'en', baseURL: url, browser });
+  await installFake(ctx);
+  let gate = null, asked = 0; const held = new Promise(r => { gate = r; });
+  await page.route('https://api.chess.com/**', async r => { asked++; await held; r.fulfill({ status: 200, contentType: 'application/x-chess-pgn', headers: { 'access-control-allow-origin': '*' }, body: pgnOf(fin, fin) }); });
+  const errs = errors(page);
+  try {
+    await page.goto(`${url}/?fsurl=${encodeURIComponent(db.url)}&dev=1#today`, { waitUntil: 'commit' });
+    await ready(page);
+    for (let i = 0; i < 100 && !asked; i++) await sleep(100);
+    check(asked >= 1, 'offline: the app asked Chess.com for the month');
+    await page.evaluate(() => { window.__fsOffline = true; window.__fsCalls.length = 0; }); // the phone loses the network (Chess.com's answer still comes, from the mock)
+    gate();
+    await page.waitForFunction(id => window.__ct && window.__ct.store.deferredCount() >= 1 && window.__ct.S.queue.some(g => g.id === id), fin.id, { timeout: 60000 });
+    check(!db.data.games[fin.id], 'offline: the cloud has not finished it yet');
+    db.data.games[fin.id] = fin; // the cloud job finishes the game while the phone is away
+    await page.evaluate(() => { window.__fsOffline = false; window.dispatchEvent(new Event('online')); });
+    await page.waitForFunction(() => window.__ct.store.deferredCount() === 0, null, { timeout: 30000 });
+    await page.waitForFunction(id => window.__ct.S.byId[id], fin.id, { timeout: 60000 }); // the phone takes the finished copy
+    await sleep(1500);
+    const st = await page.evaluate(id => { const g = __ct.S.byId[id]; return { full: !!g && !g.pending && g.ev.length === g.san.length + 1, cloud: g && g.cloud, queue: __ct.S.queue.map(x => x.id), sets: window.__fsCalls.filter(c => c.startsWith('set ') && c.includes('/games/' + id)) }; }, fin.id);
+    check(db.data.games[fin.id] && db.data.games[fin.id].cloud === 1 && !db.data.games[fin.id].pending && db.data.games[fin.id].ev.length === fin.ev.length, 'offline: the cloud-finished game is still finished in the database after the phone came online');
+    check(!st.sets.length, 'offline: the phone wrote nothing over it: ' + JSON.stringify(st.sets));
+    check(st.full && st.cloud === 1 && !st.queue.includes(fin.id), 'offline: the phone has the finished game, not queued: ' + JSON.stringify(st));
+    check(errs.list.length === 0, 'offline: errors: ' + errs.list.slice(0, 3).join(' | '));
+  } catch (e) { failures.push('offline: crashed: ' + e.message.split('\n')[0]); }
+  gate();
+  await close(); db.close();
+  return failures;
+}
+
+// A big first import: the month's games are looked up in the saved data with queries of 30 ids, never one read a game (takeStored). The cloud's
+// copy of one of them is taken from the batch. Then "delete everything" also deletes what the cloud job keeps beside the profile (cloud-app).
+async function cloudBatch({ url, browser }) {
+  const failures = [], check = (c, m) => { if (!c) failures.push(m); return c; };
+  const short = SEED.filter(g => g.color === 'w' && g.san.length >= 20 && g.san.length <= 40 && g.deep && g.lab && g.cls);
+  const T = short[0], now = Math.round(Date.now() / 1000), N = 65;
+  const mk = i => ({ ...T, id: 'c2000' + String(i).padStart(5, '0'), end: now - 3600 - i * 7200 });
+  const all = Array.from({ length: N }, (_, i) => mk(i)).map(g => ({ ...g, url: 'https://www.chess.com/game/live/' + g.id }));
+  const fin = { ...all[40], cloud: 1, v: 1 }; delete fin.thr;
+  const known = SEED.slice(0, 3).map(g => ({ ...g, v: 1 }));
+  const db = await dbServer(0, { meta: { v: 1, ccUser: USER, games: 'rapid', cfg: 1, rep: {}, rules: false, xp: { total: 900 }, startedAt: Date.now() - 20 * 864e5, introDone: true }, games: { ...Object.fromEntries(known.map(g => [g.id, g])), [fin.id]: fin }, reviews: {}, deck: {}, 'cloud-app': { v: 1, ids: [], at: 1 } });
+  const { page, ctx, close } = await launch({ phone: true, lang: 'en', baseURL: url, browser });
+  await installFake(ctx);
+  await page.route('https://api.chess.com/**', r => r.fulfill({ status: 200, contentType: 'application/x-chess-pgn', headers: { 'access-control-allow-origin': '*' }, body: all.map(g => pgnOf(g, g)).join('\n') }));
+  const errs = errors(page);
+  try {
+    await page.goto(`${url}/?fsurl=${encodeURIComponent(db.url)}&dev=1#today`, { waitUntil: 'commit' });
+    await ready(page);
+    await page.waitForFunction(() => window.__ct && window.__ct.S.queue.length > 10, null, { timeout: 60000 });
+    const r = await page.evaluate(id => ({ calls: window.__fsCalls.slice(), have: !!__ct.S.byId[id], queued: __ct.S.queue.some(g => g.id === id) }), fin.id);
+    const gets = r.calls.filter(c => c.startsWith('get ') && c.includes('/games/c2000')), batches = r.calls.filter(c => c.includes(' in '));
+    check(!gets.length, 'batch: no read of one game at a time: ' + gets.length);
+    check(batches.length === Math.ceil((N - 0) / 30) || batches.length === Math.ceil((N - 1) / 30), 'batch: the games are looked up in queries of 30: ' + JSON.stringify(batches));
+    check(r.have && !r.queued, 'batch: the cloud-finished game among them is taken, not queued: ' + JSON.stringify({ have: r.have, queued: r.queued }));
+    const n = await page.evaluate(() => __ct.store.eraseProfile());
+    check(n.cloud === 1 && !db.data['cloud-app'], 'delete: the cloud job\'s document goes with the profile: ' + JSON.stringify(n) + ' ' + JSON.stringify(Object.keys(db.data)));
+    check(errs.list.length === 0, 'batch: errors: ' + errs.list.slice(0, 3).join(' | '));
+  } catch (e) { failures.push('batch: crashed: ' + e.message.split('\n')[0]); }
+  await close(); db.close();
+  return failures;
+}
+
+export async function cloud(a) {
+  const n = await cloudMain(a);
+  const more = [...await cloudOffline(a), ...await cloudBatch(a)];
+  for (const f of more) console.log('FAIL ' + f);
+  if (!more.length) console.log('cloud: offline and batch checks passed');
+  return n + more.length;
 }
 
 if (import.meta.url === `file://${process.argv[1]}`) {

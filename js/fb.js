@@ -2,7 +2,7 @@
 // (db.doc(path).get/set/delete, doc.collection(name).where().orderBy().limit().get()).
 import { initializeApp } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js';
 import { getAuth, onAuthStateChanged, GoogleAuthProvider, signInWithPopup, signInWithRedirect, getRedirectResult, signOut as fbSignOut } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js';
-import { initializeFirestore, persistentLocalCache, persistentMultipleTabManager, doc as fdoc, collection as fcoll, getDoc, getDocFromServer, setDoc, deleteDoc, query, where, orderBy, limit, getDocs, getDocsFromServer } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js';
+import { initializeFirestore, persistentLocalCache, persistentMultipleTabManager, doc as fdoc, collection as fcoll, getDoc, getDocFromServer, setDoc, deleteDoc, query, where, orderBy, limit, getDocs, getDocsFromServer, runTransaction } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js';
 import { firebaseConfig } from './firebase-config.js';
 
 const app = initializeApp(firebaseConfig);
@@ -37,6 +37,15 @@ function Doc(path) {
     async get() { let s; try { s = await getDocFromServer(ref); } catch (e) { s = await getDoc(ref); } return wrapSnap(s); },
     set: body => setDoc(ref, body),
     delete: () => deleteDoc(ref),
+    // Read the document and write in one server transaction (it fails offline, and a document written meanwhile makes the SDK run `decide` again):
+    // decide(data | null) -> the body to write, or null to write nothing. -> { data: what was there, wrote: boolean }
+    async transact(decide) {
+      return runTransaction(fs, async tx => {
+        const s = await tx.get(ref), data = s.exists() ? s.data() : null, body = decide(data);
+        if (body) tx.set(ref, body);
+        return { data, wrote: !!body };
+      });
+    },
     collection: name => Coll(path + '/' + name),
   };
 }

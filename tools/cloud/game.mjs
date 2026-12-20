@@ -46,6 +46,6 @@ export async function finishedGame(g, E, { deep = true, nodes = 100000, deepNode
   g.lab = labelCounts(g, { labels: L }); g.labv = LABV; g.labm = compactLabels(L);
   g.skf = factsOfGame(g); g.skfv = SKFV;
   delete g.pending; delete g.lev; delete g.qp;
-  g.cloud = 1; // analysed by the scheduled job, not on a device: the review says so
+  g.cloud = 1; // analysed by the scheduled job, not on a device: kept on the document for whoever reads it (nothing in the app shows it)
   return g;
 }
