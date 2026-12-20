@@ -234,6 +234,24 @@ export function skillDuels(save, id) {
   if (id === 'converting') return SK.convOf(W).thrown.sort((a, b) => b.g.end - a.g.end);
   return SK.duelsIn(W, id).sort((a, b) => (b.a - b.b) - (a.a - a.b));
 }
+// The weekly points of the Skills page's trend (js/skillui.js reads them): the same 4-week window (SKILL_DAYS) ending now and each week before,
+// oldest first, with his rating at each point. A row under SKILL_TREND_MIN duels is null (the page says so); Converting is its win rate.
+// -> [{ at, rating, rows: { id: { D, se, n } | null }, conv: { n, rate (0-100), se } | null }]
+export const SKILL_TREND_MIN = 10;
+export function skillWeekly(save, weeks = 8) {
+  const now = save.now ?? Date.now(), fo = factsOf(save), gs = save.games.filter(g => SK.skillGame(g, save.voided)), out = [];
+  for (let k = weeks - 1; k >= 0; k--) {
+    const at = now - k * 7 * DAY, r = SK.skillsAt(gs, fo, { at, DAYS: SKILL_DAYS, voided: save.voided }), rows = {};
+    for (const id of SK.TRACK) { const x = r.rows[id]; rows[id] = x.n >= SKILL_TREND_MIN ? { D: x.D, se: x.se, n: x.n } : null; }
+    const c = r.conv, p = c.n ? c.won / c.n : 0;
+    out.push({ at, rating: skillRating(gs.filter(g => g.end * 1000 <= at), save.voided, save.site), rows, conv: c.n >= SKILL_TREND_MIN ? { n: c.n, rate: Math.round(p * 100), se: Math.round(Math.sqrt(Math.max(p * (1 - p), 0.04) / c.n) * 100) } : null });
+  }
+  return out;
+}
+// a skill's moments of your last 4 weeks that cost you most, worst first, at most n (one per game, each with a ply to open): [{ g, ply, a, b, kind? }]
+export function skillMoments(save, id, n = 3) {
+  return skillDuels(save, id).filter(x => x.ply != null && (id === 'converting' || x.s === 0)).slice(0, n);
+}
 const z2 = z => (z == null ? null : Math.round(z * 100) / 100);
 // The week change (Sunday 00:00): once a week, with the games up to the week end, the skill of the week (SK.weeklyPick) and the insights; kept all
 // week, nothing recomputes it mid-week. saved: S.meta.skillWeek. book({ from, to, onBy }): his trees switched on by onBy and their games of

@@ -76,8 +76,9 @@ import { threatAt, thrItemAt, thrPool, thrPick, thrId, thrFacts, parryKind, owne
 import { T as TT } from './thrtext.js';
 import * as FP from './fairplay.js';
 import * as RM from './remind.js'; // the daily reminder as a calendar file (no server)
+import * as SU from './skillui.js'; // the Skills page: a rating per skill, its trend and the moments behind it
 import * as SX from './stats.js'; // one truth about him (docs/specs/2026-12-19-one-truth.md): every stat label, its window and the one name of each weak spot
-import { K as KT, WORD as SKW, WINDOW as SKWIN, HOW as SKHOW, TRAINERS as SKTR, RATING_OF as SKRAT, THROWN_KIND, BOOK_NAMES, insightText } from './skilltext.js'; // the skill card's words (docs/specs/2026-12-18-skills.md)
+import { K as KT, WORD as SKW, WINDOW as SKWIN, HOW as SKHOW, TRAINERS as SKTR, RATING_OF as SKRAT, THROWN_KIND, BOOK_NAMES, MEAN as SKMEAN, EV_TAG, insightText } from './skilltext.js'; // the skill card's words (docs/specs/2026-12-18-skills.md)
 
 // Whose games these are: the Chess.com username, kept in the saved data (S.meta.ccUser).
 let USER = '';
@@ -1198,7 +1199,8 @@ function deskAttach() {
   const on = !!SPLIT && SPLIT.hash === curHash() && !inSession && !view.querySelector(':scope > .boardwrap');
   document.body.classList.toggle('dsk-split', on);
   document.body.classList.toggle('dsk-top', on && SPLIT.top);
-  document.body.classList.toggle('session', !on && !!view.querySelector('.topbar'));
+  // (the Skills page is a wide page of its own on a computer: the sidebar stays, no list beside it)
+  document.body.classList.toggle('session', !on && !(DESKQ.matches && view.querySelector(':scope > .skgrid')) && !!view.querySelector('.topbar'));
   if (on && SPLIT.aside.parentNode !== view) {
     view.prepend(SPLIT.aside); SPLIT.aside.scrollTop = SPLIT.st; // (after the classes: it scrolls only in the split's layout)
     const ae = document.activeElement, fe = SPLIT.fk && (!ae || ae === document.body) && SPLIT.aside.querySelector(SPLIT.fk);
@@ -1471,6 +1473,7 @@ function vToday() {
   // skill: the skill of the week's entry (docs/specs/2026-12-18-skills.md), or null: first in its block, never a must-do
   const PLAN = PL.plan({ hours, queues, pace, mustDos: mustOpen, done: dl.blockSecs || {}, maxes: prepNeed ? { openings: Math.max(30, Math.ceil(prepNeed) + 10) } : {}, skill: skillPlanEntry(must) });
   if (window.__ct) window.__ct.lastPlan = PLAN;   // dev only: the e2e reads it
+  skillTodayNote(PLAN);
   const entryOf = id => { for (const b of PLAN.blocks) { const e = b.entries.find(x => x.id === id); if (e) return e; } return null; };
   // Rated games wait only for the must-dos Today offers (a must-do that did not fit shows as "tomorrow")
   const hiddenMust = PLAN.blocks.filter(b => b.minutes === 0).reduce((a, b) => a + b.entries.filter(e => e.must).length, 0);
@@ -9308,10 +9311,11 @@ function skillPump() {
   })();
 }
 // the card's numbers (js/stats.js skillsNow), made again after any game's facts change: at most once per idle slice, and the card on screen redrawn
-let SKD = null;
+let SKTODAY = null; // the minutes Today's plan gives each skill (skillTodayNote)
+let SKD = null, SKW8 = null; // SKW8: the weekly points of the Skills page's trend
 const skillData = () => (SKD ||= SX.skillsNow(saveOf()));
 function skillDirty(soon = false) {
-  SKD = null;
+  SKD = null; SKW8 = null;
   if (SKQ.t) return;
   SKQ.t = setTimeout(() => { SKQ.t = 0; idleWait().then(skillRefresh); }, soon ? 0 : 1500);
 }
@@ -9333,7 +9337,7 @@ function skillWeekCheck() {
   S.meta.skillWeek = sw;
   const H = Array.isArray(S.meta.skillWeeks) && S.meta.skillWeeks.length ? S.meta.skillWeeks : SX.skillHistory(save);
   S.meta.skillWeeks = [...H.filter(x => x.week !== sw.week), { week: sw.week, zs: sw.zs, pick: sw.pick }].slice(-SX.SKILL_KEEP);
-  saveMeta(); SKD = null;
+  saveMeta(); SKD = null; SKW8 = null;
 }
 const curSkillWeek = () => { const sw = S.meta.skillWeek; return sw && sw.week === weekKey() ? sw : null; };
 // the book insight's games (js/skills.js bookFacts and insights): each tree with its first learned card, and his games in it, walked through its
@@ -9446,26 +9450,88 @@ function skillMeCard() {
   const st = skillStatus(R), c = R.conv, sub = st ? `<span>${esc(st)}</span>` : c.n ? `<span>${esc(KT.sumConv(c.won, c.n))}</span>` : `<span>${esc(KT.meOpen)}</span>`;
   return `<section class="card" id="me-skill"><h2><span>${esc(KT.title)}</span> · <span>${esc(KT.window)}</span></h2><div class="list"><a class="item skme" href="#me-skills"><div class="skmt"><b class="sksum">${sum}</b><br><small>${sub}</small></div>${skStrip(R)}</a></div></section>`;
 }
-// the Skills page (Me › Your skills): every row in the fixed order, one insight, the one sentence
+// The minutes Today's plan gives each skill, kept when Today draws (the Skills page reads it): by the entry's skill, its must-do spot's or its pace kind's
+function skillTodayNote(plan) {
+  const m = {};
+  for (const b of plan.blocks) for (const e of b.entries) {
+    const sk = e.skill || (String(e.id).startsWith('must:') ? SKL.focusSkill(String(e.id).slice(5)) : null) || SKL.KIND_SKILL[e.kind];
+    if (sk && e.minutes > 0) m[sk] = (m[sk] || 0) + e.minutes;
+  }
+  SKTODAY = { date: localDate(), m };
+}
+// the Skills page (Me › Your skills, docs/specs/2026-12-18-skills.md "The Skills page"): one card per skill, weakest first: its estimated rating, its trend
+// and a "?" for how it is measured; a card opens into the trend, the moments of his games behind the number (each opens the review at that move)
+// and one action. A phone shows the cards in one list, closed; a computer (desktop mode) a grid, open. SKOPEN: the cards he opened or closed.
+const SKOPEN = new Map(), SK_IDS = SKL.ORDER.filter(id => id !== 'all');
+const skillWeekly = () => (SKW8 ||= SX.skillWeekly(saveOf()));
+function skMoment(id, x) {
+  const g = x.g, ev = ((S.cls[g.id] || {}).events || []).find(v => v.ply === x.ply) || null, m = SU.momentOf(g, x.ply, ev, (labelsOf(g) || [])[x.ply] || null);
+  const tag = (m.kind && THROWN_KIND[m.kind]) || EV_TAG[id], meta = [m.best ? KT.evBetter(m.best) : '', m.loss ? KT.evLost(m.loss) : '', id === 'time' && m.clk != null ? KT.evClock(m.clk) : ''].filter(Boolean);
+  const board = SU.miniBoard(m.fen, g.color, m.uci, m.bestUci, classicBoard(PREF.board));
+  return `<a class="skmom" href="#game-${g.rid}-${m.ply}" data-ply="${m.ply}">${board}<div class="skmt"><div class="skmh"><b class="skmv" dir="ltr">${m.moveNo}${m.black ? '...' : '.'}${esc(m.san)}</b> <span class="sktag">${esc(tag)}</span></div>
+    <div class="skmg"><b>${nm(g.opp)}</b> <small data-notr>${esc(SX.dateText(g.end * 1000, getLang()))}</small></div><p class="skml">${esc(m.line || (ev ? '' : KT.evSlip))}</p>${meta.length ? `<small class="skmm">${meta.map(t => `<span>${esc(t)}</span>`).join(' · ')}</small>` : ''}</div></a>`;
+}
+function skEvidence(id) {
+  const list = SX.skillMoments(saveOf(), id, 3), conv = id === 'converting';
+  return `<h3 class="sectitle">${esc(KT.evT)}</h3><p class="note">${esc(conv ? KT.evSubConv : KT.evSub)}</p>${list.length ? `<div class="skmoms">${list.map(x => skMoment(id, x)).join('')}</div>` : `<p class="note">${esc(KT.evNone)}</p>`}`;
+}
+function skCard(id, e, R, W, sw, open) {
+  const conv = id === 'converting', tr = SU.trendOf(W, id), few = e.state === 'few', lang = getLang();
+  const num = few ? `<b class="skfew">${esc(SKW.few)}</b><span class="skpm">${esc(KT.fewHint(SKL.MIN_DUELS, e.n))}</span>`
+    : conv ? `<b class="skrt" dir="ltr">${e.rate}%</b><span class="skpm"><span>${esc(KT.convRow(e.won, e.n))}</span> · <span>${esc(KT.conf[e.conf])}</span></span>`
+    : `<b class="skrt" dir="ltr">≈ ${e.rating}</b><span class="skpm"><bdi dir="ltr">±${e.se}</bdi> · <span>${esc(KT.conf[e.conf])}</span></span>`;
+  const d = tr.delta, cls = d == null ? '' : d > 0 ? 'up' : d < 0 ? 'dn' : 'fl', unit = conv ? '%' : '';
+  const trend = few || (d == null && SU.spark(tr.vals) === '') ? '' : `<span class="sktr ${cls}${tr.noise ? ' nz' : ''}">${d == null ? '' : `<b dir="ltr">${d > 0 ? '↑' : d < 0 ? '↓' : '→'} ${d === 0 ? '' : Math.abs(d) + unit}</b>${d === 0 ? ` <span>${esc(KT.steady)}</span>` : ''}`}${SU.spark(tr.vals)}</span>`;
+  let tl = '';
+  if (few) tl = '';
+  else if (d == null) tl = `<p>${esc(KT.noTrend)}</p>`;
+  else {
+    const f = d === 0 ? KT.flatL(tr.weeks) : conv ? (d > 0 ? KT.upP(d, tr.weeks) : KT.downP(-d, tr.weeks)) : d > 0 ? KT.upL(d, tr.weeks) : KT.downL(-d, tr.weeks), rm = conv ? null : SU.ratingMoved(W, tr.weeks);
+    tl = `<p><b>${esc(f)}</b>${tr.noise && d !== 0 ? ` <span class="note">${esc(KT.noise)}</span>` : ''}</p>${rm ? `<p class="note"><span>${esc(rm > 0 ? KT.ratRose(rm) : KT.ratFell(-rm))}</span>${tr.gap ? ` <span>${esc(tr.gap > 0 ? KT.gapUp(tr.gap) : KT.gapDown(-tr.gap))}</span>` : ''}</p>` : ''}`;
+  }
+  const gap = !few && !conv ? `<p><b>${esc(KT.gap(e.D, R.rows[id].se))}</b></p>` : '';
+  const help = `<p>${esc(SKHOW[id])}</p>${conv ? '' : `<p>${esc(SKHOW.gap)}</p>`}<p class="note">${esc(conv ? KT.window : SKWIN[id](e.n))}</p>`;
+  const mins = SKTODAY && SKTODAY.date === localDate() ? (SKTODAY.m[id] > 0 ? KT.todayMin(Math.max(1, Math.round(SKTODAY.m[id]))) : KT.todayNone) : '';
+  const week = sw && sw.pick === id ? ` <span class="sktag">${esc(KT.weekTag)}</span>` : '';
+  return `<article class="skcard" id="skc-${id}" data-sk="${id}" data-state="${e.state}" data-word="${conv ? 'rate' : e.word || 'few'}" data-open="${open ? 1 : 0}">
+    <div class="skhd"><button type="button" class="sktop" aria-expanded="${open}" aria-controls="skb-${id}">
+      <span class="skname"><b>${esc(SX.skillName(id))}</b>${week}<span class="skmean">${esc(SKMEAN[id])}</span></span>
+      <span class="sknum">${num}</span>${trend}<i class="skchev" aria-hidden="true"></i></button>
+      <button type="button" class="ibtn ghost skq" aria-expanded="false" aria-label="${esc(KT.helpAria)}" aria-controls="skh-${id}">?</button></div>
+    <div class="skhelp" id="skh-${id}" hidden>${help}</div>
+    <div class="skbody" id="skb-${id}"${open ? '' : ' hidden'}>
+      <div class="sktl">${SU.spark(tr.vals, { w: 160, h: 48, dots: true })}<div>${tl}${gap}</div></div>
+      <div class="skev" data-ready="0">${open ? '' : ''}</div>
+      <div class="skact"><button type="button" class="acc skgo" data-sk="${id}">${esc(KT.trainThis)}</button>${mins ? `<span class="skmin">${esc(mins)}</span>` : ''}
+        <span class="note sktrains"><span>${esc(KT.trainsLine)}</span> ${SKTR[id].slice(0, 2).map(t => `<span>${esc(t)}</span>`).join(', ')}</span><a class="skmore" href="#skill-${id}">${esc(KT.fullPic)}</a></div>
+    </div></article>`;
+}
 function vSkills(redraw = false) {
-  const R = skillData(), sw = curSkillWeek(), lang = getLang();
+  const R = skillData(), sw = curSkillWeek(), W = skillWeekly();
   if (!redraw) skillLog(e => { e.card++; });
-  const nm = id => `<span class="skn">${esc(SX.skillName(id))}</span>`, what = id => `<div class="skwhat">${SKTR[id].slice(0, 2).map(t => `<span>${esc(t)}</span>`).join(', ')}</div>`; // (a div: html.rtl .item span is plaintext, and its first words would be isolates)
-  const row = id => {
-    if (id === 'converting') { const c = R.conv; return `<a class="item skrow" href="#skill-converting" data-sk="converting" data-word="rate">${nm(id)}<span class="skconv">${esc(c.n ? KT.convRow(c.won, c.n) : KT.convNone)}</span><span class="skw"></span>${what(id)}</a>`; }
-    const r = R.rows[id];
-    return `<a class="item skrow${id === 'all' ? ' skref' : ''}" href="#skill-${id}" data-sk="${id}" data-word="${r.word}">${nm(id)}${skTrack(r, skPast(R, id), SX.skillName(id))}<span class="skw ${r.word}">${esc(SKW[r.word])}</span>${what(id)}</a>`;
-  };
+  const ests = Object.fromEntries(SK_IDS.map(id => [id, SU.estimate(R, id)])), order = SU.weakestFirst(SK_IDS, ests), openOf = id => (SKOPEN.has(id) ? SKOPEN.get(id) : DESKQ.matches);
   const ins = sw ? sw.insights : [], fresh = new Set((sw && sw.fresh) || []);
   const insHtml = x => `<p class="skins">${fresh.has(x.key) ? `<span class="sktag">${esc(KT.newTag)}</span> ` : ''}<span>${esc(insightText(x))}</span></p>`;
   const st = skillStatus(R);
   view.innerHTML = `${topbar(KT.title, { sub: KT.window, close: 'me' })}
-    <section class="card" id="skills-all" style="margin-top:12px"><div class="list">
-      <div class="item skrow sklegrow nochev" aria-hidden="true"><span></span><span class="sklegend" dir="ltr">${KT.legend.map(t => `<span>${esc(t)}</span>`).join('')}</span><span></span><div class="skwhat"></div></div>
-      ${SKL.ORDER.map(row).join('')}</div>
-      ${st ? `<p class="note skstat">${esc(st)}</p>` : ''}</section>
+    <p class="note skintro">${R.rating ? esc(KT.sumRating(R.rating)) : ''}</p>
+    <div class="skgrid" id="skills-all">${order.map(id => skCard(id, ests[id], R, W, sw, openOf(id))).join('')}</div>
+    ${st ? `<p class="note skstat">${esc(st)}</p>` : ''}
     ${ins.length ? `<section class="card" id="skills-ins"><h2>${esc(KT.insT)}</h2>${insHtml(ins[0])}${ins.length > 1 ? `<details class="tgroup"><summary><b>${esc(KT.allIns)}</b><span class="tag">${ins.length - 1}</span></summary>${ins.slice(1).map(insHtml).join('')}</details>` : ''}</section>` : ''}
     <p class="note" id="skills-relate">${esc(KT.relate)}</p>`;
+  const fill = c => { const ev = c.querySelector('.skev'); if (ev && ev.dataset.ready !== '1') { ev.innerHTML = skEvidence(c.dataset.sk); ev.dataset.ready = '1'; } };
+  const grid = $('#skills-all');
+  for (const c of grid.querySelectorAll('.skcard')) if (c.dataset.open === '1') fill(c);
+  grid.onclick = ev => {
+    const c = ev.target.closest('.skcard'); if (!c) return; const id = c.dataset.sk;
+    const go = ev.target.closest('.skgo'), q = ev.target.closest('.skq'), hd = ev.target.closest('.sktop');
+    if (go) return skillStart(id, false);
+    if (q) { const h = c.querySelector('.skhelp'); h.hidden = !h.hidden; q.setAttribute('aria-expanded', String(!h.hidden)); return; }
+    if (hd) {
+      const open = c.dataset.open !== '1'; c.dataset.open = open ? '1' : '0'; hd.setAttribute('aria-expanded', String(open)); c.querySelector('.skbody').hidden = !open; SKOPEN.set(id, open);
+      if (open) { fill(c); skillLog(e => { e.detail[id] = (e.detail[id] || 0) + 1; }); }
+    }
+  };
 }
 // the minutes a skill trained this week (daily().ss, kept in S.meta.hist), and a drill rating's change over 4 weeks (daily().rt)
 function skillMinutes(id) {

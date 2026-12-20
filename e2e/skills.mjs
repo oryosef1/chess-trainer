@@ -1,8 +1,8 @@
 // Skill ratings and insights (docs/specs/2026-12-18-skills.md, e2e tests 9 to 13), on Or's backup (CT_BACKUP) with the clock at Tuesday Dec 15 2026
 // 13:00. The new Me (one truth) has no "Mistakes you repeat" or "Blunders a game, by week" cards any more (they moved to Details), so the skills card
 // goes on Me between Your focus and This week, compact, and every row lives on its Details page #me-skills:
-//  9. Me: the card in its place, its summary; #me-skills: 9 rows in the fixed order with words and no numbers, Converting as a rate, one insight and
-//     the one sentence; a row opens #skill-<id> with the chart, the record, the games (a row opens the review at its stored ply), what moves it
+//  9. Me: the card in its place, its summary; #me-skills: 8 cards (e2e/skillsui.mjs has their numbers, moments and actions), one insight and
+//     the one sentence; a card's full picture opens #skill-<id> with the chart, the record, the games (a row opens the review at its stored ply), what moves it
 //     (no drill-rating number) and Train it now; Back returns to the Skills page, and from it to Me.
 // 10. Me's height at 390 px: at most the baseline measured on the integration branch (42b8c23) before the card, plus the compact card (it adds one
 //     card where the spec's replaced two), and within one truth's 2.2 phone screens.
@@ -63,17 +63,16 @@ export async function skills({ url, browser }) {
       await noScroll('Me'); await english('Me');
       // the Skills page
       await page.click('#me-skill a.item'); await sleep(1300);
-      const pg = await page.evaluate(() => ({ hash: location.hash, rows: [...document.querySelectorAll('#skills-all a.skrow')].map(a => ({ id: a.dataset.sk, word: a.dataset.word, txt: a.innerText.replace(/\s+/g, ' ').trim(), w: (a.querySelector('.skw')?.innerText || '').trim(), conv: (a.querySelector('.skconv')?.innerText || '').trim(), href: a.getAttribute('href') })), ins: document.querySelectorAll('#skills-ins .skins').length, all: !!document.querySelector('#skills-ins details'), relate: document.querySelector('#skills-relate')?.innerText || '', legend: [...document.querySelectorAll('.sklegend span')].map(s => Math.round(s.getBoundingClientRect().left)) }));
-      check(dev, 'the Skills page: 9 rows in the fixed order, each opens its detail', pg.hash === '#me-skills' && pg.rows.map(r => r.id).join() === ORDER.join() && pg.rows.every(r => r.href === '#skill-' + r.id), JSON.stringify(pg.rows.map(r => r.id)));
-      check(dev, 'the rows: words and no numbers; Converting is a rate', pg.rows.filter(r => r.id !== 'converting').every(r => !/\d/.test(r.txt) && r.word) && /\d+\D+\d+/.test(pg.rows.find(r => r.id === 'converting').txt), JSON.stringify(pg.rows.map(r => r.txt)));
-      if (en) check(dev, 'the words: every row "Your level" (Or\'s save), Converting "won 79 of 99"', pg.rows.filter(r => r.id !== 'converting').every(r => r.w === 'Your level') && pg.rows.find(r => r.id === 'converting').conv === 'won 79 of 99', JSON.stringify(pg.rows.map(r => [r.w, r.conv])));
+      const pg = await page.evaluate(() => ({ hash: location.hash, cards: [...document.querySelectorAll('#skills-all .skcard')].map(c => ({ id: c.dataset.sk, state: c.dataset.state, word: c.dataset.word, num: (c.querySelector('.sknum')?.innerText || '').replace(/\s+/g, ' ').trim(), href: c.querySelector('.skmore')?.getAttribute('href') })), ins: document.querySelectorAll('#skills-ins .skins').length, all: !!document.querySelector('#skills-ins details'), relate: document.querySelector('#skills-relate')?.innerText || '' }));
+      check(dev, 'the Skills page: 8 cards (all but All moves), each with its full picture', pg.hash === '#me-skills' && pg.cards.length === 8 && pg.cards.every(c => /^#skill-/.test(c.href)) && !pg.cards.some(c => c.id === 'all'), JSON.stringify(pg.cards.map(c => c.id)));
+      check(dev, 'the cards: a number or "not enough games"; Converting is a rate', pg.cards.every(c => c.state === 'few' || /\d/.test(c.num)) && /\d+%/.test(pg.cards.find(c => c.id === 'converting').num), JSON.stringify(pg.cards.map(c => c.num)));
+      if (en) check(dev, 'the numbers: every skill a rating with its band (Or\'s save), Converting "won 79 of 99"', pg.cards.filter(c => c.id !== 'converting').every(c => /≈ \d{4}/.test(c.num) && /±\d+/.test(c.num)) && /won 79 of 99/.test(pg.cards.find(c => c.id === 'converting').num), JSON.stringify(pg.cards.map(c => c.num)));
       check(dev, 'one insight and the one sentence', pg.ins === 1 && pg.relate.length > 60, JSON.stringify([pg.ins, pg.relate]));
-      check(dev, 'the legend reads below, your level, above from left to right in both languages', pg.legend.length === 3 && pg.legend[0] < pg.legend[1] && pg.legend[1] < pg.legend[2], JSON.stringify(pg.legend));
       await noScroll('the Skills page'); await english('the Skills page');
       if (phone) await page.screenshot({ path: join(SHOTS, `skills-page-${sfx}.png`), fullPage: true });
       else await shot(page, `skills-${sfx}`);
       // a skill's detail: Time use (the lowest row)
-      await page.click('#skills-all a[data-sk="time"]'); await sleep(1300);
+      await go('skill-time');
       const dt = await page.evaluate(() => ({ hash: location.hash, chart: !!document.querySelector('#skill-chart .skchart'), rec: document.querySelector('#skill-how .skrec')?.innerText || '', games: [...document.querySelectorAll('#skill-games a.item')].map(a => ({ href: a.getAttribute('href'), ply: a.dataset.ply })), moves: document.querySelector('#skill-moves')?.innerText || '', train: !!document.querySelector('#sktrain'), head: document.querySelector('#skill-head')?.innerText || '' }));
       check(dev, 'the detail: the chart, the record, the games, what moves it, Train it now', dt.hash === '#skill-time' && dt.chart && /\d/.test(dt.rec) && dt.games.length > 0 && dt.train && dt.moves.length > 20, JSON.stringify(dt).slice(0, 300));
       if (en) check(dev, 'the detail: "74 below your level, ±49", "plays like 1636", the window', /74 below your level, ±49/.test(dt.head) && /plays like 1636/.test(dt.head) && /Last 4 weeks: 52 games/.test(dt.head), dt.head);

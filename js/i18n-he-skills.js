@@ -94,6 +94,29 @@ export const HE_SKILLS = {
     'אתה טועה טעות גסה פי ⟦0⟧ יותר כשנשארה לך פחות מדקה בשעון: ⟦1⟧ טעויות גסות ב־⟦2⟧ מסעים מ־⟦3⟧ משחקים, מול ⟦4⟧ לכל ⟦5⟧ מסעים כשיש יותר זמן (⟦6⟧ השבועות האחרונים).',
   'You blunder ⟦0⟧ times as often with little time on your clock: ⟦1⟧ blunders in ⟦2⟧ moves from ⟦3⟧ games, against ⟦4⟧ per ⟦5⟧ moves with more time (last ⟦6⟧ weeks).':
     'אתה טועה טעות גסה פי ⟦0⟧ יותר כשנשאר לך מעט זמן בשעון: ⟦1⟧ טעויות גסות ב־⟦2⟧ מסעים מ־⟦3⟧ משחקים, מול ⟦4⟧ לכל ⟦5⟧ מסעים כשיש יותר זמן (⟦6⟧ השבועות האחרונים).',
+  // the Skills page: a rating, a trend, the moments, one action per skill
+  'Your rating is ⟦0⟧. Each skill is your rating plus how you did in that part of the game against your opponents, from your last ⟦1⟧ weeks.':
+    'הדירוג שלך הוא ⟦0⟧. כל כישור הוא הדירוג שלך ועוד איך הלך לך באותו חלק של המשחק מול היריבים שלך, ב־⟦1⟧ השבועות האחרונים.',
+  'It needs ⟦0⟧ games with this skill in them; so far ⟦1⟧.': 'צריך ⟦0⟧ משחקים שהכישור הזה מופיע בהם; עד עכשיו יש ⟦1⟧.',
+  'Solid estimate': 'הערכה יציבה', 'Fair estimate': 'הערכה סבירה', 'Rough estimate': 'הערכה גסה',
+  'Up ⟦0⟧ in the last ⟦1⟧ weeks': 'עלייה של ⟦0⟧ ב־⟦1⟧ השבועות האחרונים', 'Down ⟦0⟧ in the last ⟦1⟧ weeks': 'ירידה של ⟦0⟧ ב־⟦1⟧ השבועות האחרונים',
+  'Steady over the last ⟦0⟧ weeks': 'יציב ב־⟦0⟧ השבועות האחרונים',
+  'Up ⟦0⟧ points in the last ⟦1⟧ weeks': 'עלייה של ⟦0⟧ נקודות ב־⟦1⟧ השבועות האחרונים', 'Down ⟦0⟧ points in the last ⟦1⟧ weeks': 'ירידה של ⟦0⟧ נקודות ב־⟦1⟧ השבועות האחרונים',
+  'That is within the margin of error.': 'זה בתוך טווח הטעות.', 'The trend needs two weeks of games with this skill.': 'המגמה צריכה שני שבועות של משחקים עם הכישור הזה.',
+  'Your rating rose ⟦0⟧ in the same time.': 'הדירוג שלך עלה ב־⟦0⟧ באותו זמן.', 'Your rating fell ⟦0⟧ in the same time.': 'הדירוג שלך ירד ב־⟦0⟧ באותו זמן.',
+  'Against your own rating this skill gained ⟦0⟧.': 'ביחס לדירוג שלך הכישור הזה עלה ב־⟦0⟧.', 'Against your own rating this skill lost ⟦0⟧.': 'ביחס לדירוג שלך הכישור הזה ירד ב־⟦0⟧.',
+  'Where it cost you': 'איפה זה עלה לך', 'No costly moments in the last ⟦0⟧ weeks.': 'אין רגעים יקרים ב־⟦0⟧ השבועות האחרונים.',
+  'Your biggest losses in this part of the game over the last ⟦0⟧ weeks. Tap one to open it in the review.': 'ההפסדים הגדולים שלך בחלק הזה של המשחק ב־⟦0⟧ השבועות האחרונים. תלחץ על אחד כדי לפתוח אותו בסקירה.',
+  'Won positions that slipped away over the last ⟦0⟧ weeks. Tap one to open it in the review.': 'עמדות מנצחות שהלכו לך ב־⟦0⟧ השבועות האחרונים. תלחץ על אחת כדי לפתוח אותה בסקירה.',
+  'Better was ⟦0⟧': 'עדיף היה ⟦0⟧', 'lost ⟦0⟧ of your winning chances': 'איבד ⟦0⟧ מסיכויי הניצחון שלך', 'with ⟦0⟧ seconds left on your clock': 'כשנשארו לך ⟦0⟧ שניות בשעון',
+  'This move gave away winning chances.': 'המסע הזה ויתר על סיכויי ניצחון.',
+  'Train this': 'התאמן על זה', 'Trains:': 'מאמן:', "Today's plan gives it ⟦0⟧ min": 'התוכנית של היום נותנת לזה ⟦0⟧ דקות', "Not in today's plan": 'לא בתוכנית של היום',
+  'The full picture': 'התמונה המלאה', 'What does this mean?': 'מה זה אומר?', 'Show the moments and the training': 'הצג את הרגעים ואת האימון',
+  'How you play the first ⟦0⟧ moves.': 'איך אתה משחק ב־⟦0⟧ המסעים הראשונים.', 'Spotting tactics and not walking into them.': 'לזהות טקטיקות ולא ליפול בהן.',
+  'Seeing what he is up to and keeping your pieces safe.': 'לראות מה הוא זומם ולשמור על הכלים שלך.', 'Whether your captures and trades work out.': 'האם הלקיחות וההחלפות שלך מצליחות.',
+  'The quiet moves: plans and pawns.': 'המסעים השקטים: תוכניות ורגלים.', 'How you play once most pieces are off.': 'איך אתה משחק כשרוב הכלים כבר ירדו מהלוח.',
+  'Winning the games where you were clearly winning.': 'לנצח את המשחקים שבהם היית בבירור מנצח.', 'How you play when the clock is low.': 'איך אתה משחק כשהשעון נמוך.',
+  'an early slip': 'החלקה מוקדמת', 'a tactic': 'טקטיקה', 'a threat': 'איום', 'a positional slip': 'החלקה עמדתית', 'an endgame slip': 'החלקה בסיום', 'a slip on the clock': 'החלקה בלחץ זמן', 'a thrown win': 'ניצחון שהלך',
 };
 // the sentences with a skill's name in them: fell / rose (the two halves, each below or above), low, high; colour; the book of each tree
 for (const [id, he] of Object.entries(HE_SKILL_NAMES)) {

@@ -129,7 +129,8 @@ ends (`weekEnds`) and the names (`SKILL_NAMES`), and gives `skillsNow` (every ro
 the week and the insights, once at the week change, `S.meta.skillWeek`) and `skillHistory` (`S.meta.skillWeeks`). Me has a compact card between Your
 focus and This week; the rows are on `#me-skills`, each skill's detail on `#skill-<id>`. The day plan's entry is `skillEntry` (first in its block, never a
 must-do), added through js/plan.js's one hook (`withSkill`). Words: `js/skilltext.js`, Hebrew `js/i18n-he-skills.js`. Seeds: `node tools/seeds_all.mjs` (below).
-Tests: `tests/skills.test.mjs`, `tests/skills-he.test.mjs`, `e2e/skills.mjs`.
+The Skills page `#me-skills` is a card per skill (an estimated rating, its trend, the moments behind it, one action): `js/skillui.js` (pure) and `skillWeekly` / `skillMoments` in js/stats.js.
+Tests: `tests/skills.test.mjs`, `tests/skillui.test.mjs`, `tests/skills-he.test.mjs`, `e2e/skills.mjs`, `e2e/skillsui.mjs`.
 
 ## Looks
 

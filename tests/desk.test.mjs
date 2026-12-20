@@ -14,10 +14,8 @@ test('splitOf: Games and its summaries, Me and its sub-pages; everything else is
   for (const p of ME_PAGES) assert.deepEqual(splitOf(p), { list: 'me', detail: [p] });
   for (const p of ME_SUBS) assert.deepEqual(splitOf('me-' + p), { list: 'me', detail: ['me', p] }); // the Details pages of Me (one truth)
   assert.equal(splitOf('me-nothing'), null);
-  assert.deepEqual(splitOf('skill-tactics'), { list: 'skills', detail: ['skill', 'tactics'] }); // a skill beside the Skills page (skills spec)
-  assert.equal(splitOf('skill'), null);
-  for (const l of ['games', 'me', 'skills']) assert.ok(Array.isArray(LISTS[l]), l);
-  assert.deepEqual(LISTS.skills, ['me', 'skills']);
+  for (const h of ['me-skills', 'skill-tactics', 'skill']) assert.equal(splitOf(h), null, h); // the Skills page and a skill take the whole screen (a grid of cards)
+  for (const l of ['games', 'me']) assert.ok(Array.isArray(LISTS[l]), l);
   for (const h of ['', 'today', 'train', 'roast', 'roast-2026-12-07', 'analysis', 'import', 'week-x', 'dragon', 'spar', 'game-']) assert.equal(splitOf(h), null, h);
 });
 

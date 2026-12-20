@@ -267,22 +267,17 @@ export async function desktop({ url, browser }) {
           check(dev, `Me: ${hr} opens beside the Me page, its row marked`, d.hash === hr && d.list === 'me' && d.cur === hr && d.bar, JSON.stringify(d));
           await screen(page, dev, `${hr} beside Me`);
         }
-        // skills: the Skills page opens beside Me (from its card); a skill opens beside the Skills page, one level up, its row marked
+        // skills: the Skills page and a skill take the whole screen (a grid of cards, docs/specs/2026-12-18-skills.md "The Skills page"), no list beside them
         await go(page, 'me', 2000);
         if (await page.$('.dsk-list a[href="#me-skills"]')) {
           await page.click('.dsk-list a[href="#me-skills"]'); await sleep(page, 2000);
-          const k1 = await page.evaluate(() => ({ hash: location.hash, list: document.querySelector('main#view > .dsk-list')?.dataset.list, cur: document.querySelector('.dsk-list .dsk-cur')?.getAttribute('href'), rows: document.querySelectorAll('main#view > :not(.dsk-list) a[href^="#skill-"]').length }));
-          check(dev, 'Skills: the Skills page beside Me, its card marked', k1.hash === '#me-skills' && k1.list === 'me' && k1.cur === '#me-skills' && k1.rows > 3, JSON.stringify(k1));
-          await screen(page, dev, '#me-skills beside Me');
-          const sk = await page.evaluate(() => [...document.querySelectorAll('main#view > :not(.dsk-list) a[href^="#skill-"]')].map(a => a.getAttribute('href'))[2]);
-          await page.click(`main#view > :not(.dsk-list) a[href="${sk}"]`); await sleep(page, 2000);
-          const k2 = await page.evaluate(() => ({ hash: location.hash, list: document.querySelector('main#view > .dsk-list')?.dataset.list, cur: document.querySelector('.dsk-list .dsk-cur')?.getAttribute('href'), head: !!document.querySelector('#skill-head') && !document.querySelector('.dsk-list #skill-head') }));
-          check(dev, 'Skills: a skill opens beside the Skills page, its row marked', k2.hash === sk && k2.list === 'skills' && k2.cur === sk && k2.head, JSON.stringify(k2));
-          await screen(page, dev, `${sk} beside the Skills page`);
-          if (big) {
-            await page.keyboard.press('Escape'); await sleep(page, 1800);
-            check(dev, 'keys: Esc on a skill goes back to the Skills page beside Me', await page.evaluate(() => location.hash === '#me-skills' && document.querySelector('main#view > .dsk-list')?.dataset.list === 'me'), await page.evaluate(() => location.hash));
-          }
+          const k1 = await page.evaluate(() => ({ hash: location.hash, aside: !!document.querySelector('main#view > .dsk-list'), cards: document.querySelectorAll('main#view .skcard').length, open: document.querySelectorAll('main#view .skcard[data-open="1"]').length }));
+          check(dev, 'Skills: the Skills page on the whole screen, its cards open', k1.hash === '#me-skills' && !k1.aside && k1.cards === 8 && k1.open === 8, JSON.stringify(k1));
+          await screen(page, dev, '#me-skills');
+          await page.click('main#view .skcard .skmore'); await sleep(page, 2000);
+          const k2 = await page.evaluate(() => ({ hash: location.hash, aside: !!document.querySelector('main#view > .dsk-list'), head: !!document.querySelector('#skill-head') }));
+          check(dev, 'Skills: a skill opens on the whole screen', /^#skill-/.test(k2.hash) && !k2.aside && k2.head, JSON.stringify(k2));
+          await screen(page, dev, `${k2.hash} on the whole screen`);
         } else check(dev, 'Skills: the card on Me', false, 'no #me-skills link on Me');
         // Settings from Me's gear: beside the Me page; Esc goes back to where he came from (the top bar's back), Me
         await go(page, 'me', 2000); await page.click('.dsk-list a[href="#settings"]'); await sleep(page, 2000);

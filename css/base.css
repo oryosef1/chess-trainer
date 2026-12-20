@@ -693,11 +693,64 @@ html.rtl .fprow .fpchev{transform:rotate(135deg)}html.rtl .fprow .fpopen[aria-ex
 .psug .item{min-height:48px}
 input[type=date].field{max-width:100%;min-width:0}
 
-/* skill ratings (docs/specs/2026-12-18-skills.md): the rows of the Skills page (name, track, word; on a computer also what trains it), the strip on Me, the detail */
-.skrow{display:grid;grid-template-columns:100px minmax(0,1fr) 84px;align-items:center;gap:10px;min-height:48px;padding:8px 14px}
-.skrow::after,a.skrow[href]::after{display:none}
-.skrow.skref .skn{font-weight:700}
-.skn{font-size:calc(14px*var(--desk-scale,1));font-weight:600;line-height:1.25}
+/* skill ratings (docs/specs/2026-12-18-skills.md): the Skills page's cards (name and meaning, the estimated rating, the trend; open: the trend, the moments, one action), the strip on Me, the detail */
+.skintro{margin:10px 2px 12px}
+.skgrid{display:grid;grid-template-columns:minmax(0,1fr);gap:10px;align-items:start}
+.skcard{position:relative;background:var(--surface);border-radius:var(--r);box-shadow:inset 4px 0 0 var(--line-2);overflow:hidden}
+html.rtl .skcard{box-shadow:inset -4px 0 0 var(--line-2)}
+.skcard[data-word=below]{box-shadow:inset 4px 0 0 var(--acc)}html.rtl .skcard[data-word=below]{box-shadow:inset -4px 0 0 var(--acc)}
+.skcard[data-word=above]{box-shadow:inset 4px 0 0 var(--ok)}html.rtl .skcard[data-word=above]{box-shadow:inset -4px 0 0 var(--ok)}
+.skhd{position:relative}
+.sktop{display:grid;grid-template-columns:minmax(0,1fr) auto;grid-template-areas:"name num" "name tr";align-items:center;column-gap:12px;row-gap:4px;width:100%;min-height:64px;padding:12px 52px 12px 18px;border-radius:0;background:transparent;color:var(--ink);box-shadow:none;text-align:start;font-weight:400}
+html.rtl .sktop{padding:12px 18px 12px 52px}
+.sktop:active:not(:disabled){transform:none;background:var(--bt-gh-hi)}
+.skname{grid-area:name;display:flex;flex-direction:column;align-items:flex-start;gap:3px;min-width:0}
+.skname > b{font-size:calc(16px*var(--desk-scale,1));font-weight:700}
+.skmean{font-size:calc(13px*var(--desk-scale,1));color:var(--soft);line-height:1.3;font-weight:400}
+.sknum{grid-area:num;display:flex;flex-direction:column;align-items:flex-end;gap:1px;text-align:end}
+html.rtl .sknum{align-items:flex-start;text-align:start}
+.skrt{font-size:calc(24px*var(--desk-scale,1));font-weight:700;line-height:1.1;font-variant-numeric:tabular-nums}
+.skcard[data-word=below] .skrt{color:var(--acc-text)}.skcard[data-word=above] .skrt{color:var(--ok)}
+.skfew{font-size:calc(14px*var(--desk-scale,1));font-weight:600;color:var(--soft)}
+.skpm{font-size:calc(13px*var(--desk-scale,1));color:var(--soft);font-weight:400;line-height:1.25;max-width:calc(190px*var(--desk-scale,1))}
+.sktr{grid-area:tr;display:flex;align-items:center;justify-content:flex-end;gap:8px;font-size:calc(13px*var(--desk-scale,1));font-weight:400;color:var(--soft)}
+html.rtl .sktr{justify-content:flex-start}
+.sktr b{font-weight:700}
+.sktr.up{color:var(--ok)}.sktr.dn{color:var(--acc-text)}.sktr.nz{opacity:.7}
+.skspark{width:64px;height:24px;flex:none;display:block;overflow:visible}
+.skchev{position:absolute;inset-inline-end:22px;bottom:16px;width:8px;height:8px;border-inline-end:2px solid var(--soft);border-bottom:2px solid var(--soft);transform:rotate(45deg);transition:transform var(--dur-s)}
+.skcard[data-open="1"] .skchev{transform:rotate(-135deg);bottom:12px}
+.skhd > .skq{position:absolute;inset-inline-end:6px;top:6px;width:var(--bt-h-sm);min-width:var(--bt-h-sm);height:var(--bt-h-sm);font-size:calc(15px*var(--desk-scale,1));font-weight:700}
+.skhelp{padding:4px 18px 12px;border-top:var(--line-w) solid var(--line)}
+.skhelp p{margin:8px 0 0;line-height:1.45;font-size:calc(14px*var(--desk-scale,1))}
+.skbody{padding:4px 18px 16px;border-top:var(--line-w) solid var(--line)}
+.sktl{display:flex;align-items:center;gap:14px;padding:12px 0 4px}
+.sktl .skspark{width:130px;height:44px;flex:none}
+.sktl p{margin:0 0 4px;line-height:1.35}
+.skev h3{margin:14px 0 2px}
+.skev .note{margin:0 0 8px}
+.skmoms{display:flex;flex-direction:column;gap:8px}
+.skmom{display:flex;gap:12px;align-items:flex-start;padding:10px;border-radius:12px;background:var(--bg);text-decoration:none;color:inherit;min-height:48px}
+.skmom:active{background:var(--bt-gh-hi)}
+@media (hover:hover){.skmom:hover{background:var(--bt-gh-hi)}}
+.skmb{width:calc(92px*var(--desk-scale,1));height:calc(92px*var(--desk-scale,1));flex:none;display:block;border-radius:6px}
+.skmb .l{fill:var(--a)}.skmb .d{fill:var(--b)}
+.skmb line{stroke-width:9;stroke-linecap:round;opacity:.9}
+.skmb .mv{stroke:var(--ar-bad);fill:var(--ar-bad)}.skmb .bs{stroke:var(--ar-good);fill:var(--ar-good)}
+.skmb line.mv,.skmb line.bs{fill:none}
+.skmt{min-width:0;flex:1}
+.skmh{display:flex;flex-wrap:wrap;align-items:center;gap:6px}
+.skmv{font-size:calc(16px*var(--desk-scale,1));font-family:var(--f-move,inherit)}
+.skmg{font-size:calc(13px*var(--desk-scale,1));color:var(--soft);margin-top:2px}
+.skml{margin:4px 0 0;font-size:calc(14px*var(--desk-scale,1));line-height:1.4}
+.skmm{display:block;margin-top:4px;color:var(--soft);font-size:calc(13px*var(--desk-scale,1))}
+.skmg small{font-size:inherit}
+.skact{display:flex;flex-wrap:wrap;align-items:center;gap:8px 14px;margin-top:14px}
+.skgo{min-height:var(--bt-h)}
+.skmin{font-size:calc(13px*var(--desk-scale,1));color:var(--soft)}
+.sktrains{flex-basis:100%;margin:0}
+.skmore{margin-inline-start:auto;font-size:calc(13px*var(--desk-scale,1));color:var(--acc-text)}
+.skcard[data-open="1"] .sktop{background:color-mix(in srgb,var(--tonal) 40%,transparent)}
 .skw{font-size:calc(13px*var(--desk-scale,1));color:var(--soft);line-height:1.2}
 .skw.below,.skbig.below{color:var(--acc-text)}.skw.above,.skbig.above{color:var(--ok)}
 .sktrack{position:relative;display:block;width:100%;height:22px}
@@ -708,10 +761,6 @@ input[type=date].field{max-width:100%;min-width:0}
 .sktrack .skb{top:5px;height:12px;border-radius:6px;opacity:.25}
 .sktrack .skd{top:5px;width:12px;height:12px;margin-left:-6px;border-radius:50%}
 .sktrack .ska{top:5px;width:0;height:0;border:6px solid transparent}.sktrack .ska.lo{left:-6px;border-left-width:0;border-right-width:9px}.sktrack .ska.hi{right:-6px;border-right-width:0;border-left-width:9px}
-.skconv{font-size:calc(14px*var(--desk-scale,1));color:var(--ink)}
-.sklegrow{min-height:0;padding:6px 14px 0}
-.sklegend{display:flex;justify-content:space-between;gap:4px;font-size:calc(11px*var(--desk-scale,1));color:var(--soft);white-space:nowrap}
-.skwhat{display:none}
 .skme{gap:12px}.skme .skmt{flex:1;min-width:0} /* a div, not a span: html.rtl .item span is plaintext, and the summary's first words are isolates */
 .skstrip{width:96px;height:30px;flex:none;display:block}
 .sksum{font-weight:600}
@@ -723,10 +772,7 @@ input[type=date].field{max-width:100%;min-width:0}
 .sktag{font-size:calc(12px*var(--desk-scale,1));font-weight:700;padding:1px 7px;border-radius:999px;background:var(--tonal);color:var(--acc-text);white-space:nowrap}
 .skins{margin:0 0 10px;line-height:1.45}
 .skstat{margin:8px 2px 0}
-@media (min-width:1000px){
-  .skrow{grid-template-columns:130px minmax(170px,1fr) 110px minmax(0,190px)}
-  .skwhat{display:block;font-size:calc(13px*var(--desk-scale,1));color:var(--soft);line-height:1.3}
-}
+@media (min-width:760px){.skgrid{grid-template-columns:repeat(2,minmax(0,1fr))}}
 
 /* ---- desktop mode (docs/specs/2026-12-19-desktop.md): 1600×760 px and up (js/desk.js DESK_QUERY); nothing in it applies to a narrower screen.
    --desk-scale scales every font size (tools/desk_scale.mjs keeps the stylesheets that way), never on a board. The ids (#view, the page;
@@ -778,7 +824,7 @@ input[type=date].field{max-width:100%;min-width:0}
   .tcard .tc-top{flex-wrap:wrap}
   /* the tab pages use the width (a dashboard, not a column): Today, Train and Openings up to 1900 px of the unscaled design, centred; no line of text runs past
      75ch (a card or a list row is only as wide as its column) */
-  body:not(.session):not(.setup) main#view:is(:has(> .todaygrid),:has(> .groups),:has(> .tcards)) > *{max-width:calc(1900px * var(--desk-scale,1))}
+  body:not(.session):not(.setup) main#view:is(:has(> .todaygrid),:has(> .groups),:has(> .tcards),:has(> .skgrid)) > *{max-width:calc(1900px * var(--desk-scale,1))}
   /* by role: the Next card's container left, the plan's (its blocks, any number of .pblock) in the middle, every other container (the side
      cards) stacked on the right; with no side card the right column takes no room */
   main#view > .todaygrid{grid-template-columns:minmax(0,.85fr) minmax(0,1.3fr) minmax(0,.85fr);column-gap:40px}
@@ -794,6 +840,8 @@ input[type=date].field{max-width:100%;min-width:0}
   body:not(.session):not(.setup) main#view:has(> .tcards) > .pagehead{grid-column:1/-1;margin:4px 0 16px}
   body:not(.session):not(.setup) main#view:has(> .tcards) > section.card{grid-column:2;grid-row:2/span 4}
   main#view > .tcards{grid-template-columns:repeat(auto-fill,minmax(calc(300px * var(--desk-scale,1)),1fr))}
+  /* Skills: the cards in a grid, every one open (js/app.js vSkills) */
+  main#view > .skgrid{grid-template-columns:repeat(auto-fill,minmax(calc(480px * var(--desk-scale,1)),1fr));gap:16px}
   main#view > .todaygrid > *{grid-column:3}
   main#view > .todaygrid > :is(.today-next,:has(> .hero.next)){grid-column:1;grid-row:1/-1}
   main#view > .todaygrid > :is(.today-plan,:has(.plancard,.pblock)){grid-column:2;grid-row:1/-1}

@@ -39,7 +39,37 @@ export const K = {
   trainers: 'What trains it:',
   rateCh: (d) => `${d >= 0 ? '+' : '-'}${Math.abs(d)} in 4 weeks`,
   insT: 'Insights', train: 'Train it now', noTask: 'Nothing to train here right now.',
+  // the Skills page (docs/specs/2026-12-18-skills.md, "The Skills page"): a rating, a trend, the moments, one action per skill
+  sumRating: r => `Your rating is ${r}. Each skill is your rating plus how you did in that part of the game against your opponents, from your last 4 weeks.`,
+  conf: { firm: 'Solid estimate', fair: 'Fair estimate', rough: 'Rough estimate' },
+  fewHint: (m, n) => `It needs ${m} games with this skill in them; so far ${n}.`,
+  steady: 'Steady',
+  upL: (d, w) => `Up ${d} in the last ${w} weeks`, downL: (d, w) => `Down ${d} in the last ${w} weeks`, flatL: w => `Steady over the last ${w} weeks`,
+  upP: (d, w) => `Up ${d} points in the last ${w} weeks`, downP: (d, w) => `Down ${d} points in the last ${w} weeks`,
+  noise: 'That is within the margin of error.', noTrend: 'The trend needs two weeks of games with this skill.',
+  ratRose: d => `Your rating rose ${d} in the same time.`, ratFell: d => `Your rating fell ${d} in the same time.`,
+  gapUp: d => `Against your own rating this skill gained ${d}.`, gapDown: d => `Against your own rating this skill lost ${d}.`,
+  evT: 'Where it cost you', evNone: 'No costly moments in the last 4 weeks.',
+  evSub: 'Your biggest losses in this part of the game over the last 4 weeks. Tap one to open it in the review.',
+  evSubConv: 'Won positions that slipped away over the last 4 weeks. Tap one to open it in the review.',
+  evBetter: m => `Better was ${m}`, evLost: n => `lost ${n}% of your winning chances`, evClock: s => `with ${s} seconds left on your clock`,
+  evSlip: 'This move gave away winning chances.',
+  trainThis: 'Train this', trainsLine: 'Trains:', todayMin: m => `Today's plan gives it ${m} min`, todayNone: "Not in today's plan", fullPic: 'The full picture',
+  helpAria: 'What does this mean?', openAria: 'Show the moments and the training',
 };
+// one line on what each skill is (the Skills page's cards), in plain words
+export const MEAN = {
+  openings: 'How you play the first 10 moves.',
+  tactics: 'Spotting tactics and not walking into them.',
+  threats: 'Seeing what he is up to and keeping your pieces safe.',
+  calculation: 'Whether your captures and trades work out.',
+  positional: 'The quiet moves: plans and pawns.',
+  endgames: 'How you play once most pieces are off.',
+  converting: 'Winning the games where you were clearly winning.',
+  time: 'How you play when the clock is low.',
+};
+// the tag of a costly moment when the classifier has no event there (by skill)
+export const EV_TAG = { openings: 'an early slip', tactics: 'a tactic', threats: 'a threat', calculation: 'a miscount', positional: 'a positional slip', endgames: 'an endgame slip', time: 'a slip on the clock', converting: 'a thrown win' };
 // what each window line counts: "Last 4 weeks: 52 games with a mistake under time pressure"
 export const WINDOW = {
   all: n => `Last 4 weeks: ${n} ${P(n, 'game', 'games')}`,
@@ -113,6 +143,10 @@ export function allSamples() {
     ...Object.values(WORD), ...Object.values(SKILL_NAMES), ...Object.values(HOW), ...Object.values(TRAINERS).flat(), ...Object.values(RATING_OF).map(x => x[1]), ...Object.values(THROWN_KIND), ...Object.values(K.res)];
   for (const n of [1, 7]) out.push(K.convRow(n, 9), K.recheck(n), K.reading(n, 12), K.sumConv(n, 9), K.winConv(n, 9, 2), K.thrownN(n, 3, 2), K.record(n, 5, 2), K.trainMin(n), K.playsLike(1636), ...Object.values(WINDOW).map(f => f(n)));
   out.push(K.gap(-74, 49), K.gap(40, 30), K.gap(0.2, 30), K.lossVs(23.4, 4), K.rateCh(40), K.rateCh(-12));
+  out.push(K.sumRating(1710), K.fewHint(15, 4), K.steady, K.noise, K.noTrend, K.evT, K.evNone, K.evSub, K.evSubConv, K.evSlip, K.trainThis, K.trainsLine, K.todayNone, K.fullPic, K.helpAria, K.openAria,
+    ...Object.values(K.conf), ...Object.values(MEAN), ...Object.values(EV_TAG));
+  for (const n of [2, 4]) out.push(K.upL(40, n), K.downL(20, n), K.flatL(n), K.upP(6, n), K.downP(6, n));
+  out.push(K.ratRose(80), K.ratFell(30), K.gapUp(30), K.gapDown(30), K.evBetter('Rc3'), K.evLost(11), K.evClock(48), K.todayMin(10), K.todayMin(1));
   for (const key of insightKeys()) out.push(insightText({ key, params: SAMPLE }));
   return out;
 }
