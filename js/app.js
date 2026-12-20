@@ -1952,10 +1952,11 @@ function vGame(rid, plyArg, { preview = false } = {}) {
   }
 
   /* ----- the step-through ----- */
-  const evOf = () => (rv.inLine() ? rv.evShown() : evShow(g, retry ? retry.p : cur)); // a retry shows the position before his move, and its eval; a line his own position's
+  const demoFen = () => (lineOn && lineDraw && DEMO ? DEMO.steps[DEMO.k] : null); // the shown best line's position
+  const evOf = () => (rv.inLine() ? rv.evShown() : lineOn && lineDraw ? evShow(g, cur - 1) : evShow(g, retry ? retry.p : cur)); // (the shown best line: the value of best play from the position before his move) // a retry shows the position before his move, and its eval; a line his own position's
   function setEval() {
     const e = evOf(), w = e ? e.w : 50, wrap = $('.rvwrap'); if (!wrap) return;
-    wrap.style.setProperty('--w', w.toFixed(1) + '%'); wrap.dataset.evfen = rv.inLine() ? rv.fen() : fens[retry ? retry.p : cur] || ''; // (the position the bar and the pill are of: the tests read it)
+    wrap.style.setProperty('--w', w.toFixed(1) + '%'); wrap.dataset.evfen = rv.inLine() ? rv.fen() : demoFen() || fens[retry ? retry.p : cur] || ''; // (the position the bar and the pill are of: the tests read it)
     // the number is a pill at the move: its colour is the side that stands better (the eval bar's own light and dark), mate as M3
     for (const n of view.querySelectorAll('.evn')) {
       n.textContent = e ? e.text : ''; n.hidden = !e;
@@ -1965,7 +1966,7 @@ function vGame(rid, plyArg, { preview = false } = {}) {
   // the two clock chips by the board: the player at the bottom is the one the board is turned to; the side to move is lit, a clock under a minute is red
   function paintClocks() {
     const slots = [...view.querySelectorAll('.rvclk[data-slot]')]; if (!slots.length) return;
-    const orient = board ? board.orient : me, shown = retry ? retry.p : cur, mover = rv.inLine() ? rv.fen().split(' ')[1] : shown < N ? (shown % 2 === 0 ? 'w' : 'b') : null; // (in a line he tried: the clocks stay as at the branch point, the side to move is the line's)
+    const orient = board ? board.orient : me, shown = retry ? retry.p : cur, mover = rv.inLine() ? rv.fen().split(' ')[1] : demoFen() ? demoFen().split(' ')[1] : shown < N ? (shown % 2 === 0 ? 'w' : 'b') : null; // (in a line he tried: the clocks stay as at the branch point, the side to move is the line's)
     const fill = (el, col) => {
       const pl = whoIs(col), t = clocks ? clockAt(g, col, shown) : null, low = t != null && t < TROUBLE;
       el.className = `rvclk${col === mover ? ' on' : ''}${low ? ' low' : ''}${pl.you ? ' me' : ''}${t == null ? ' noclk' : ''}`; el.dataset.c = col;
@@ -2287,13 +2288,21 @@ function vGame(rid, plyArg, { preview = false } = {}) {
     if (rv.inLine()) { // a line he tried: the number and san of its move in a chip (the colour of the side that played it), its label from the engine, the eval pill; no clock (a line has none)
       const v = rv.v(), i = rv.k() - 1, mv = v.moves[i], n = RVL.numbers(fens[v.at], v.moves.length)[i], mover = n.white ? 'w' : 'b', L = mv.lab, pl = whoIs(mover);
       info.innerHTML = `<span class="mvno inline${pl.you ? ' me' : ''}">${discH(mover)}${tm(`${n.num}${n.white ? '.' : '...'} ${mv.san}`)}</span>`
-        + (L && L.label ? `<span class="mvlab" data-label="${L.label}" style="--c:var(--lb-${L.label})">${esc(LABEL_EN[L.label])}</span>` : '') + `<span class="evn rvevn" data-notr></span>`;
+        + (L && L.label ? `<span class="mvlab" data-label="${L.label}" style="--c:var(--lb-${L.label})">${esc(LABEL_EN[L.label])}</span>` : `<span class="mvlab" data-pend="1" style="--c:var(--soft)">…</span>`) + `<span class="evn rvevn" data-notr></span>`; // ("…" while its engine check runs)
       setEval(); return;
     }
-    const ply = cur;
+    if (lineOn && lineDraw && cur > 0) { // the best line shown: the move of the line the board is at (its number and san, no label, no clock), never the game's move
+      const k = lineDraw.at(), p = cur - 1;
+      if (k > 0) {
+        const pv = g.ev[p].l[0].pv.slice(0, 8), n = RVL.numbers(fens[p], k)[k - 1], mover = n.white ? 'w' : 'b', pl = whoIs(mover);
+        info.innerHTML = `<span class="mvno inline${pl.you ? ' me' : ''}">${discH(mover)}${tm(`${n.num}${n.white ? '.' : '...'} ${pvToSan(fens[p], pv, k)[k - 1]}`)}</span><span class="evn rvevn" data-notr></span>`;
+        setEval(); return;
+      }
+    }
+    const ply = lineOn && lineDraw && cur > 0 ? cur - 1 : cur; // (the start of a shown line: the move before it)
     if (ply === 0) { info.innerHTML = `<span class="mvno"><span>Start position</span></span><span class="evn rvevn" data-notr></span>`; setEval(); return; }
     const p = ply - 1, mover = p % 2 === 0 ? 'w' : 'b', L = LB[p], pl = whoIs(mover);
-    const spent = clocks ? spentAt(g, p) : null, left = clocks && typeof g.clk[p] === 'number' ? g.clk[p] : null, tone = spent == null ? '' : spentTone(spent, left);
+    const spent = clocks && !lineOn ? spentAt(g, p) : null, left = clocks && typeof g.clk[p] === 'number' ? g.clk[p] : null, tone = spent == null ? '' : spentTone(spent, left);
     const tip = tone === 'trouble' ? RT.tipTrouble : tone === 'long' ? RT.tipLong : RT.tipSpent;
     info.innerHTML = `<span class="mvno${pl.you ? ' me' : ''}">${discH(mover)}${tm(moveLabel(p))}</span>`
       + (L && L.label ? `<span class="mvlab" data-label="${L.label}" style="--c:var(--lb-${L.label})">${esc(LABEL_EN[L.label])}</span>` : '')
@@ -2311,7 +2320,7 @@ function vGame(rid, plyArg, { preview = false } = {}) {
     paintLayer(); renderBar();
     $('#rv-coach').className = 'helpbox rvcoach';
     $('#rv-coach').innerHTML = '<div id="rv-linebox"></div>';
-    lineDraw = boardDemo($('#rv-linebox'), { start: fens[p], moves: pv, me, firstLast: p > 0 ? g.uci[p - 1] : null });
+    lineDraw = boardDemo($('#rv-linebox'), { start: fens[p], moves: pv, me, firstLast: p > 0 ? g.uci[p - 1] : null, onStep: () => { if (lineOn) { updateInfo(); paintClocks(); } } });
     $('#rv-linebox .demo').classList.add('rvline'); // its own ◀ ▶ go: the ones under the board step the line
     lineDraw(0);
   }
@@ -2656,7 +2665,7 @@ function fixScreen(g, e, fens, { mode, onDone, onGraded, head = '' }) {
 
 /* ---- step through a line on the board: green arrows for your moves, red for his ---- */
 // from: { start, moves } leading to start (the line from move 1, for "Analyze from here"), when the screen's own line does not
-function boardDemo(el, { start, moves, me, firstLast = null, notes = null, marks = null, from = null }) {
+function boardDemo(el, { start, moves, me, firstLast = null, notes = null, marks = null, from = null, onStep = null }) {
   const steps = [start], played = [];
   const c = new Chess(start);
   for (const u of moves) { try { c.move({ from: u.slice(0, 2), to: u.slice(2, 4), promotion: u[4] || 'q' }); steps.push(c.fen()); played.push(u); } catch (err) { break; } }
@@ -2666,6 +2675,7 @@ function boardDemo(el, { start, moves, me, firstLast = null, notes = null, marks
   const d = { el, start, steps, played, k: 0, from };
   const draw = async n => {
     k = Math.max(0, Math.min(steps.length - 1, n)); d.k = k; DEMO = d; // the last demo stepped is what the board shows (Analyze from here)
+    if (onStep) onStep(k); // (a screen's heading and bar follow at once, before the board turns)
     await board.set(steps[k], true);
     board.lastMove(k === 0 ? firstLast : played[k - 1]);
     for (const sq of marks || []) board.mark(sq, 'zone');

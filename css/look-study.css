@@ -48,7 +48,7 @@ html[data-look=study] .pagehead{margin-bottom:14px}
 /* times, counts and moves in the mono */
 html[data-look=study] .topbar .cnt,html[data-look=study] #moveinfo,html[data-look=study] .evn,html[data-look=study] .hero.next .eyebrow [data-count],
 html[data-look=study] .hero.next .nxmin,html[data-look=study] .plan .tag,html[data-look=study] .lvchip [data-count],
-html[data-look=study] .res,html[data-look=study] .xptoast,html[data-look=study] .syncpill .pct,html[data-look=study] .ckb{font-family:var(--f-num);font-variant-numeric:tabular-nums}
+html[data-look=study] .res,html[data-look=study] .syncpill .pct,html[data-look=study] .ckb{font-family:var(--f-num);font-variant-numeric:tabular-nums}
 html[data-look=study] .topbar .cnt{font-size:calc(13px*var(--desk-scale,1));font-weight:600;color:var(--soft)}
 html[data-look=study] #moveinfo{font-size:calc(13px*var(--desk-scale,1))}
 
@@ -216,7 +216,7 @@ html[data-look=study] .sw[aria-checked=true] .switch i{transform:translateX(16px
 html[data-look=study] .field,html[data-look=study] textarea,html[data-look=study] input[type=file]{border-radius:var(--r-btn);border:var(--line-w) solid var(--line-2);background:var(--surface)}
 
 /* ---- toasts, bars, sheets */
-html[data-look=study] .xptoast{font-weight:600;box-shadow:0 1px 4px var(--shadow)}
+html[data-look=study] .xptoast{font-family:var(--f-body);font-variant-numeric:tabular-nums;font-weight:600;box-shadow:0 1px 4px var(--shadow)}
 html[data-look=study] .savestate{border-radius:var(--r-btn);box-shadow:inset 0 0 0 1px var(--line);font-size:calc(13px*var(--desk-scale,1))}
 html[data-look=study] .errbar{border-radius:var(--r-btn)}
 html[data-look=study] .leavebar{border-radius:var(--r);border:var(--line-w) solid var(--line);box-shadow:0 8px 24px var(--shadow)}

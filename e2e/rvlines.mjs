@@ -261,6 +261,51 @@ export async function rvlines({ url, browser }) {
       s = await st(page);
       check(dev, 'Next key moment still goes to a key moment (and out of a line)', nk && s.cur > 0 && !s.line, JSON.stringify({ nk, cur: s.cur }));
 
+      // 7. (Or's phone, 2026-12-20) inside a line the move header is the LINE's move, never the game's: its san and number, a label or "…", the eval pill of the line
+      // position, no clock; no Retry / Saving / "N of N" widget; Back to the game puts the game's move back. Real taps, on 412x915 on a phone.
+      if (phone) { await page.setViewportSize({ width: 412, height: 915 }); await sleep(page, 400); }
+      await clickMid(page, `#mv button[data-i="${p + 1}"]`); await sleep(page, 1200); await page.evaluate(() => window.scrollTo(0, 0)); await sleep(page, 500);
+      const hdr = () => page.evaluate(() => { const i = document.querySelector('#moveinfo'), vis = e => !!e && !e.hidden && e.getClientRects().length > 0 && e.checkVisibility();
+        const widgets = [...document.querySelectorAll('#rv-coach .demo, #rv-coach .di, .savestate, #rv-coach [id*=retry], #rv-again, #rv-fnext, #rv-skip')].filter(e => vis(e) && (e.matches('.savestate') ? /Saving|שומר/.test(e.textContent) : true)).map(e => e.id || e.className);
+        return { chip: (i?.querySelector('.mvno')?.textContent || '').replace(/[⁦-⁩‎‏]/g, '').replace(/\s+/g, ' ').trim(), lab: i?.querySelector('.mvlab')?.textContent.trim() || null, pend: !!i?.querySelector('.mvlab[data-pend]'),
+          evn: (i?.querySelector('.evn')?.textContent || '').replace(/[⁦-⁩]/g, '').trim(), clock: !!i?.querySelector('.rvspent'), widgets, ofN: /\d+\s*(of|מתוך)\s*\d+/.test(document.querySelector('#rv-coach')?.innerText || ''), evfen: document.querySelector('.rvwrap')?.dataset.evfen || '', board: window.__tb.fen() }; });
+      const gameHdr = await hdr(), gSan = info.san[p];
+      check(dev, 'header at the game mistake: the game move\'s chip (its san), a time pill', gameHdr.chip.includes(gSan) && gameHdr.clock !== undefined, JSON.stringify(gameHdr));
+      const mvs = []; // three real tap-tap moves: the first is not the game's
+      for (let i = 0; i < 3; i++) {
+        const u = await page.evaluate(([gm, first]) => { const m = window.__tb.chess.moves({ verbose: true }).filter(x => !x.captured && !x.promotion && !x.san.includes('+')); const ok = first ? m.filter(x => (x.from + x.to) !== gm.slice(0, 4)) : m; const q = ok.find(x => x.piece === 'n') || ok.find(x => x.piece === 'p') || ok[0]; return q.from + q.to; }, [info.uci[p + 1] || '', i === 0]);
+        await page.evaluate(() => window.scrollTo(0, 0)); await sleep(page, 450);
+        await tapSq(page, u.slice(0, 2), phone); await sleep(page, 300); await tapSq(page, u.slice(2, 4), phone);
+        const got = await waitFor(page, n => window.__ct.review.rv.inLine() && window.__ct.review.rv.v().moves.length === n, 20000, i + 1); mvs.push(got);
+        await sleep(page, 500);
+      }
+      s = await st(page);
+      const lastSan = await page.evaluate(() => { const v = window.__ct.review.rv.v(); return v.moves[v.moves.length - 1].san; });
+      const noGame = info.san[p] !== lastSan;
+      let h = await hdr();
+      check(dev, 'a different move then two more (real taps): a line of 3, the last move shown', mvs.every(Boolean) && s.line && s.n === 3 && s.k === 3, JSON.stringify({ mvs, line: s.line, n: s.n, k: s.k }));
+      check(dev, 'the header chip is the last LINE move (its san), not the game\'s, a label or "…", no time pill', h.chip.includes(lastSan) && (!noGame || !h.chip.includes(gSan) || lastSan === gSan) && (h.lab !== null) && !h.clock, JSON.stringify({ h, lastSan, gSan }));
+      check(dev, 'the eval pill and bar are of the line position (the board\'s), "…" or a number', h.evfen === h.board && /^[+-]?\d|^[+-]?M\d|^1-0|^0-1|…/.test(h.evn), JSON.stringify(h));
+      check(dev, 'no "N of N" and no Saving widget (Retry, Fix, demo) in the coach', !h.ofN && h.widgets.length === 0, JSON.stringify(h.widgets));
+      check(dev, 'the coach says the line\'s text (not the game move\'s)', /In your line|בקו שלך/.test((await st(page)).coach), (await st(page)).coach.slice(0, 80));
+      const settled = await waitFor(page, () => { const i = document.querySelector('#moveinfo'); return i?.querySelector('.mvlab:not([data-pend])') && !/…/.test(i.querySelector('.evn')?.textContent || '…'); }, 120000);
+      h = await hdr();
+      check(dev, 'its label and eval settle: a label, a number of the line position', settled && h.lab && h.evfen === h.board && !/…/.test(h.evn), JSON.stringify(h));
+      await shot(page, `rvlines-header-${phone ? 'phone' : '3440'}-${lang}`);
+      await page.click('#rv-lback'); await sleep(page, 1200); h = await hdr(); s = await st(page);
+      check(dev, 'Back to the game: the header shows the game move again (its san, the time pill as before)', !s.line && h.chip.includes(gSan) && h.clock === gameHdr.clock && h.chip === gameHdr.chip && h.evn === gameHdr.evn, JSON.stringify({ h, gameHdr }));
+      // the best line (Show the line): its ◀ ▶ box is the demo; the header follows the line's move, never the game's
+      const sl = await page.evaluate(() => { const b = document.querySelector('#rv-line'); return !!b && !b.hidden; });
+      if (sl) {
+        await page.evaluate(() => document.querySelector('#rv-line').click()); await sleep(page, 900);
+        for (let i = 0; i < 3; i++) { await page.evaluate(() => document.querySelector('#nextm').click()); await sleep(page, 500); }
+        h = await hdr(); const dk = await page.evaluate(() => ({ k: window.__ct.review.lineK ? window.__ct.review.lineK() : null, di: document.querySelector('.demo .di')?.textContent }));
+        check(dev, 'the best line at its 3rd move: the header is that move (not the game\'s), no clock, the eval pill follows the board', h.chip !== gameHdr.chip && !h.clock && h.evfen === h.board && /\d/.test(h.chip), JSON.stringify({ h, dk }));
+        await page.click('#rv-lback'); await sleep(page, 1200); h = await hdr();
+        check(dev, 'back from the best line: the game move\'s header again', h.chip === gameHdr.chip && h.evn === gameHdr.evn, JSON.stringify({ h, gameHdr }));
+      }
+      if (phone) await page.setViewportSize({ width: 390, height: 844 });
+
       check(dev, 'no console errors', errs.list.length === 0, errs.list.join(' | '));
     } catch (e) { check(dev, 'no crash', false, e && e.stack ? e.message.replace(/\s+/g, ' ').slice(-900) : e); } finally { await close(); }
   }
