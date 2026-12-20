@@ -232,11 +232,12 @@ export class Board {
     await this.cb.setPosition(fen, animate);
   }
   get viewing() { return !!this.snap; }
-  async unview() {
+  // animate: the live position glides back in like any step (▶ onto the last move used to just appear: Or 2026-12-20)
+  async unview(animate = true) {
     const sn = this.snap; if (!sn) return;
     this.snap = null;
     this.cb.removeArrows(); this.cb.removeMarkers();
-    await this.cb.setPosition(this.chess.fen(), false);
+    await this.cb.setPosition(this.chess.fen(), animate);
     for (const m of sn.markers) this.cb.addMarker(m.type, m.square);
     for (const a of sn.arrows) this.cb.addArrow(a.type, a.from, a.to);
     this.showCheck();
