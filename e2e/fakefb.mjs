@@ -46,7 +46,7 @@ const tx = [];
 export const writeBatch = () => { const ops = []; return { set: (r, b) => ops.push([r, b]), commit: async () => { for (const [r, b] of ops) await setDoc(r, b); } }; };
 `;
 const APP = `export const initializeApp = () => ({});`;
-const AUTH = `const U = { uid: 'u1', email: 'or@example.com', displayName: 'Or' };
+const AUTH = `const U = { uid: new URLSearchParams(location.search).get('authuid') || 'u1', email: 'or@example.com', displayName: 'Or' }; // (?authuid=: another account answers)
 const Q = new URLSearchParams(location.search), AUTHLAT = +(Q.get('authlat') || 0), RRLAT = +(Q.get('rrlat') || 0);
 export const getAuth = () => ({ currentUser: U }); export const onAuthStateChanged = (a, cb) => { setTimeout(() => cb(U), AUTHLAT); return () => {}; }; // (?authlat=ms: Firebase's sign-in check hangs on a bad link; ?rrlat=ms: getRedirectResult too)
 export class GoogleAuthProvider { setCustomParameters() {} } export const signInWithPopup = async () => ({ user: U }); export const signInWithRedirect = async () => {}; export const getRedirectResult = async () => { await new Promise(r => setTimeout(r, RRLAT)); return null; }; export const signOut = async () => {};`;

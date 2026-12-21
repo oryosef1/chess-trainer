@@ -79,6 +79,7 @@ import { threatAt, thrItemAt, thrPool, thrPick, thrId, thrFacts, parryKind, owne
 import { T as TT } from './thrtext.js';
 import * as FP from './fairplay.js';
 import * as RM from './remind.js'; // the daily reminder as a calendar file (no server)
+import * as MG from './merge.js'; // merging what two devices saved (cards, deck items, settings): the start from this device's copy and the held writes
 import * as SU from './skillui.js'; // the Skills page: a rating per skill, its trend and the moments behind it
 import * as SX from './stats.js'; // one truth about him (docs/specs/2026-12-19-one-truth.md): every stat label, its window and the one name of each weak spot
 import { K as KT, WORD as SKW, WINDOW as SKWIN, HOW as SKHOW, TRAINERS as SKTR, RATING_OF as SKRAT, THROWN_KIND, BOOK_NAMES, MEAN as SKMEAN, EV_TAG, insightText } from './skilltext.js'; // the skill card's words (docs/specs/2026-12-18-skills.md)
@@ -614,11 +615,54 @@ function ingestGames(finished) {
 const bootNote = t => { try { const el = document.getElementById('bootnote'); if (el) el.textContent = t; } catch (e) { /* no page */ } };
 const bootCount = { games: 0, reviews: 0, deck: 0 };
 function bootProgress(name, n) { bootCount[name] = n; const t = ['games', 'reviews', 'deck'].map(k => `${bootCount[k]} ${k}`).join(', '); bootNote(`Loading your progress: ${t}…`); }
+// in place, so what the screens and a drill in progress hold stays the live object
+function replaceInPlace(target, src) { for (const k of Object.keys(target)) if (!(k in src)) delete target[k]; Object.assign(target, JSON.parse(JSON.stringify(src))); return target; }
+const jcopy = x => JSON.parse(JSON.stringify(x));
+// What this device wrote and the server has not acknowledged (store.journalLoad: the app was closed offline, or while the start was still holding its
+// writes) merges into what was just loaded, the way the start's own merge does (js/merge.js); `all` is changed in place. -> the keys to write again
+// (those where the merge differs from the server's copy); the others are dropped from the journal.
+function applyJournal(all, prior) {
+  const rewrite = [], deck = new Map(all.deck.map(d => [d.id, d]));
+  for (const j of prior.docs) {
+    if (j.key === 'meta') {
+      if (j.body && j.body.__delete) { store.journalDrop(j.key); continue; }
+      const merged = MG.mergeMeta(prior.base, store.unpackDoc(j.body), all.meta || {});
+      if (MG.same(merged, all.meta || {})) store.journalDrop(j.key); else { all.meta = merged; rewrite.push(j); }
+    } else if (j.coll === 'deck') {
+      const theirs = deck.get(j.id);
+      if (j.body && j.body.__delete) { all.deck = all.deck.filter(d => d.id !== j.id); deck.delete(j.id); if (theirs) rewrite.push(j); else store.journalDrop(j.key); continue; }
+      if (/^cards-/.test(j.id)) {
+        const ours = store.unpackCards(j.body), th = theirs ? store.unpackCards(theirs) : null;
+        const map = MG.mergeCards(ours.cards || {}, th ? th.cards : {}), doc = store.unpackDoc({ ...store.packCards(ours.tree || j.id.slice(6), map), v: store.SCHEMA });
+        all.deck = all.deck.filter(d => d.id !== j.id); all.deck.push(doc); deck.set(j.id, doc);
+        if (th && MG.same(map, th.cards)) store.journalDrop(j.key); else rewrite.push(j);
+      } else {
+        const ours = store.unpackDoc(j.body), w = theirs ? MG.mergeItem(ours, store.unpackDoc(theirs)) : ours;
+        if (theirs && w !== ours) { store.journalDrop(j.key); continue; } // (the server's is the later one: nothing of ours to write)
+        all.deck = all.deck.filter(d => d.id !== j.id); all.deck.push(ours); deck.set(j.id, ours); rewrite.push(j);
+      }
+    }
+  }
+  return rewrite;
+}
+// the merged documents go to the store again (held while the start still syncs), replacing the journal's older copies
+function rewriteJournal(rewrite) {
+  for (const j of rewrite) {
+    if (j.key === 'meta') saveMeta();
+    else if (j.body && j.body.__delete) store.remove(j.coll, j.id).catch(() => {});
+    else if (/^cards-/.test(j.id)) { const k = j.id.slice(6); if (S.cards[k]) store.putCards(k, S.cards[k]).catch(() => {}); }
+    else if (S.deck[j.id]) store.put('deck', j.id, S.deck[j.id]).catch(() => {});
+  }
+}
 async function loadSaved() {
   try {
     S.returning = store.returning(); // (this device read the whole profile before: its start does not wait on the network for the seed)
     const all = await store.loadAll(metaEarly, bootProgress);
     S.loadError = null;
+    const prior = await store.journalLoad(); // (writes this device made and the server never acknowledged)
+    const baseMeta = jcopy(all.meta || {}); // (what the server or this device's copy had: the settings' changes since are measured against it)
+    store.setBase(baseMeta);
+    const rewrite = prior ? applyJournal(all, prior) : [];
     S.meta = all.meta || {};
     const sp0 = splitSaved(all.games, { queue: S.queue, cur: S.sync.cur, byId: S.byId }); // a game still being analysed waits in the queue, never in the games list
     S.queue = sp0.queue;
@@ -627,23 +671,27 @@ async function loadSaved() {
     { const sp = store.splitCards(all.deck); S.deck = {}; for (const d of sp.deck) S.deck[d.id] = d; S.cards = sp.cards; } // the card documents are kept out of the deck
     S.games.sort((a, b) => b.end - a.end);
     pruneDeck();
-    if (all.fromCache) startRefresh(all);
+    if (all.fromCache) startRefresh(all, baseMeta);
+    rewriteJournal(rewrite);
   } catch (e) { S.loadError = e.code || e.message || 'unknown'; }
 }
 // ---- the start from this device's copy (store.loadAll's fromCache): the server's copy is read in the background and merged ----
-// Nothing is replaced wholesale: the saved settings merge field by field against the copy the start began from (a field this device changed since
-// stays; one it did not change takes the server's value), a game, review or card document the device lacks is added, a deck item the server has
-// further along (a later `last`) replaces ours, and a document this device deleted since the start stays deleted.
+// Nothing is replaced wholesale (js/merge.js): the settings merge three ways against the copy the start began from, cards and deck items go one by
+// one to the later review, a game, review or card document the device lacks is added, a document this device deleted since the start stays deleted.
+// Until the merge is done the settings and the deck documents are not written (store.holdWrites), and the device keeps them (the journal).
 let refreshing = false, refreshTries = 0, syncNote = null;
 function syncShow(t) {
   if (!syncNote) { syncNote = document.createElement('p'); syncNote.id = 'syncstate'; syncNote.className = 'savestate'; syncNote.setAttribute('role', 'status'); syncNote.style.left = 'auto'; syncNote.style.right = '10px'; document.body.appendChild(syncNote); }
   syncNote.textContent = t;
 }
-function startRefresh(all) {
-  S.metaBase = JSON.parse(JSON.stringify(S.meta)); S.syncing = true;
-  store.holdMeta(15000); // (the settings are written once the server's are merged in)
+function startRefresh(all, baseMeta) {
+  S.metaBase = baseMeta; S.syncing = true;
+  store.holdWrites(S.metaBase); // (the documents a stale copy could overwrite are written once the server's are merged in)
   syncShow('Syncing…');
-  const done = srv => { let mc = false; try { mc = mergeServer(srv); } catch (e) { console.error('merge', e); } if (mc) saveMeta(); store.releaseMeta(); S.syncing = false; refreshTries = 0; refreshing = false; syncShow(''); routeIdle(); };
+  const done = srv => {
+    try { mergeServer(srv); } catch (e) { console.error('merge', e); return again({ code: 'merge', message: String(e && e.message) }); } // (the writes stay held, and on the device)
+    S.syncing = false; refreshTries = 0; refreshing = false; syncShow(''); routeIdle();
+  };
   const again = e => {
     refreshing = false; refreshTries++;
     if (e && (e.code === 'permission-denied' || e.code === 'unauthenticated')) { syncShow(''); return; }
@@ -658,13 +706,10 @@ function startRefresh(all) {
 window.addEventListener('online', () => { if (S.refreshNow) S.refreshNow(); });
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && S.refreshNow) S.refreshNow(); });
 function mergeServer(srv) {
-  const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
-  // settings: field by field against the copy the start began from
-  const base = S.metaBase || {}, theirs = srv.meta || {}; let metaChanged = false;
-  for (const k of new Set([...Object.keys(base), ...Object.keys(theirs)])) {
-    if (!same(S.meta[k], base[k])) continue; // this device changed it since the start: its value stays (and is saved by whoever changed it)
-    if (!same(theirs[k], base[k])) { if (theirs[k] === undefined) delete S.meta[k]; else S.meta[k] = JSON.parse(JSON.stringify(theirs[k])); metaChanged = true; }
-  }
+  const theirsMeta = srv.meta || {}, spack = body => store.pack(jcopy({ ...body, v: store.SCHEMA }));
+  // settings: three ways (the copy the start began from, ours, the server's)
+  const mergedMeta = MG.mergeMeta(S.metaBase, S.meta, theirsMeta), metaChanged = !MG.same(mergedMeta, S.meta);
+  if (metaChanged) replaceInPlace(S.meta, mergedMeta);
   // games: the ones this device lacks (and a game still being analysed that is not in our queue)
   const gone = d => store.wasRemoved('games', d.id);
   const sp = splitSaved(srv.games.filter(g => !gone(g)), { queue: S.queue, cur: S.sync.cur, byId: S.byId });
@@ -673,11 +718,21 @@ function mergeServer(srv) {
   ingestGames(sp.finished);
   if (S.games.length !== n0) { S.games.sort((a, b) => b.end - a.end); S.gamesV = (S.gamesV || 0) + 1; }
   for (const r of srv.reviews) if (!S.reviews[r.id] && !store.wasRemoved('reviews', r.id)) S.reviews[r.id] = r;
-  const spl = store.splitCards(srv.deck.filter(d => !store.wasRemoved('deck', d.id)));
-  for (const d of spl.deck) { const mine = S.deck[d.id]; if (!mine || (d.last || 0) > (mine.last || 0)) S.deck[d.id] = d; }
-  for (const [k, v] of Object.entries(spl.cards)) if (!S.cards[k]) S.cards[k] = v;
+  // deck items: the later graded of the two (in place: a drill that holds an item keeps the live one); cards: card by card
+  const spl = store.splitCards(srv.deck.filter(d => !store.wasRemoved('deck', d.id))), srvDeck = new Map(spl.deck.map(d => [d.id, d]));
+  for (const d of spl.deck) { const mine = S.deck[d.id]; if (!mine) S.deck[d.id] = d; else if (MG.mergeItem(mine, d) === d && !MG.same(mine, d)) replaceInPlace(mine, d); }
+  for (const [k, theirs] of Object.entries(spl.cards)) { const mine = (S.cards[k] ||= {}); replaceInPlace(mine, MG.mergeCards(mine, theirs)); }
+  S.metaBase = jcopy(theirsMeta);
+  store.setBase(theirsMeta);
+  // the writes that were held go out now, as the merge left them; one the server already has is dropped
+  store.releaseWrites((coll, id, body) => {
+    if (coll === null) return MG.same(S.meta, theirsMeta) ? null : spack(S.meta);
+    if (body && body.__delete) return body;
+    if (/^cards-/.test(id)) { const k = id.slice(6), map = S.cards[k], th = spl.cards[k]; if (!map) return null; return th && MG.same(map, th) ? null : spack(store.packCards(k, map)); }
+    const it = S.deck[id], th = srvDeck.get(id); if (!it) return null;
+    return th && MG.same(it, th) ? null : spack(it);
+  });
   if (metaChanged) { try { applyConfig(); } catch (e) { /* the screens read S.meta as it is */ } }
-  return metaChanged;
 }
 // The database holds at most 25,000 documents. Missed puzzles pile up, so once the deck is big,
 // drop the ones you have solved several times in a row and not seen for a month (up to 400 a visit).
