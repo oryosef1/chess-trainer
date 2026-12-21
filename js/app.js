@@ -46,6 +46,9 @@ import { installKeys } from './keys.js';
 import { gradeMove, retryPlies, nextPly, nearestPly, sameMove } from './retry.js';
 import * as RVL from './rvlines.js';
 import { T as LT } from './rvlinestext.js';
+import * as PGN from './pgn.js'; // PGN export (a game or the analysis board as text)
+import { openShare, closeShare } from './pgnshare.js'; // the Share sheet
+import { T as SHT } from './pgntext.js';
 import { idleWait, slicer } from './idle.js';
 import { dcLoad, dcSave, movesSig } from './dcache.js';
 import { anaArgs, lineShown, gameLineTo, prefixTo, START as ANA_START, posOf as anaPos } from './anahere.js';
@@ -1282,10 +1285,30 @@ const go = h => {
 
 // Training screens share one layout: a top bar (leave, title, count, progress), the board,
 // a panel under it, and a fixed bar of actions at the bottom. The tabs are hidden meanwhile.
-function topbar(title, { sub = '', subName = '', subHtml = '', cnt = '', pct = null, close = 'today' } = {}) {
+function topbar(title, { sub = '', subName = '', subHtml = '', cnt = '', pct = null, close = 'today', share = false } = {}) {
   return `<header class="topbar"${areaOfHash() ? ` data-area="${areaOfHash()}"` : ''}><button type="button" class="x" data-close="${esc(close)}" aria-label="Back"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button>${homeBtn()}
-    <div class="tt"><b>${esc(title)}</b>${subHtml ? `<small class="wrap2">${subHtml}</small>` : sub ? `<small class="wrap2">${esc(sub)}${subName ? ` <span data-notr>${esc(subName)}</span>` : ''}</small>` : ''}${CAPNOTE ? `<small class="plancap">${esc(capNote(CAPNOTE))}</small>` : ''}</div>${anaBtn()}${flipBtn()}<button type="button" class="bsz" aria-label="Board size"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="4" width="16" height="16" rx="2"/><path d="M4 12h16M12 4v16"/></svg><span></span></button>${cnt ? `<span class="cnt">${esc(cnt)}</span>` : ''}
+    <div class="tt"><b>${esc(title)}</b>${subHtml ? `<small class="wrap2">${subHtml}</small>` : sub ? `<small class="wrap2">${esc(sub)}${subName ? ` <span data-notr>${esc(subName)}</span>` : ''}</small>` : ''}${CAPNOTE ? `<small class="plancap">${esc(capNote(CAPNOTE))}</small>` : ''}</div>${anaBtn()}${flipBtn()}${share ? shareBtn() : ''}<button type="button" class="bsz" aria-label="Board size"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="4" width="16" height="16" rx="2"/><path d="M4 12h16M12 4v16"/></svg><span></span></button>${cnt ? `<span class="cnt">${esc(cnt)}</span>` : ''}
     ${pct != null ? `<div class="progress"><i style="width:${Math.round(pct)}%"></i></div>` : ''}</header>`;
+}
+// Share (PGN export, Or 2026-12-21): a share icon in the top bar of the game review and the analysis board, a ⋯ on each game of the Games list. They open the
+// Share sheet (js/pgnshare.js) with the PGN of the game or board on screen (js/pgn.js). SHARE is the screen's way to build it, set while the screen is open.
+let SHARE = null;
+const shareLabel = () => (getLang() === 'he' ? 'שתף' : 'Share');
+const shareBtn = () => `<button type="button" class="shr" aria-haspopup="dialog" aria-label="${shareLabel()}" title="${shareLabel()}"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="18" cy="5.5" r="2.6"/><circle cx="6" cy="12" r="2.6"/><circle cx="18" cy="18.5" r="2.6"/><path d="M8.3 10.8l7.4-4.1M8.3 13.2l7.4 4.1"/></svg></button>`;
+const sharePref = { get: k => PREF[k], set: (k, v) => { PREF[k] = v; try { localStorage.setItem('prefs1', JSON.stringify(PREF)); } catch (e) { /* no storage */ } } };
+const shareNow = () => { if (SHARE) openShare({ tr: trNow, pref: sharePref }, SHARE); };
+const myName = g => String((LI.isLi(g) ? S.meta.liUser : USER) || '');
+const firstLine = e => (e && e.l && e.l.length ? e.l[0] : null);
+// the share context of one of his games. LB(): its labels (the review's own, else made from the stored analysis), lines(): the side lines of this session
+// ({ at, moves }), evOf(fen): the engine's first line of a position a side line reached, fen(): the position on screen or null
+function gameShare(g, { LB = null, lines = () => [], evOf = () => null, fen = () => null } = {}) {
+  const me = myName(g), c = S.cls[g.id], headers = PGN.gameHeaders(g, { me, score: c ? c.score : null, opening: openingName(g, S.openings), eco: PGN.ecoCode(g, S.openings) });
+  const usable = () => lines().filter(v => v.moves.length && v.at < g.san.length);
+  return { kind: 'game', who: `${me || '?'} vs ${g.opp}`, file: PGN.fileName(g, me), fen, counts: () => ({ vars: usable().length }),
+    build: ({ vars, labels }) => {
+      const o = { headers, startFen: g.startFen || PGN.START_FEN, moves: PGN.gameMoves(g, { LB: labels ? (LB ? LB() : labelGame(g, { book: bookNow() })) : null, vars: vars ? usable() : [], evOf }) };
+      return { pgn: PGN.buildPgn(o, { vars, labels }), url: PGN.lichessUrl({ ...o, fen: fen() }, { vars }) };
+    } };
 }
 // Home: a house in every top bar (and the roast), to Today. A session saves as it goes, so it leaves without asking; a coach game with moves asks first.
 const homeLabel = () => (getLang() === 'he' ? 'בית' : 'Home');
@@ -1780,11 +1803,12 @@ function vGames() {
     return `<section class="card"><h2>${dayName(G.d)}${dt.n ? ` · ${dt.pts} of ${dt.n}` : ''}</h2><div class="list">${G.gs.map(g => {
       const c = S.cls[g.id], r = c.score === 1 ? 'win' : c.score === 0 ? 'loss' : '';
       const rev = S.reviews[g.id] && S.reviews[g.id].done;
-      return `<a class="item" href="#game-${g.rid}"><span class="${resCls(g, r)}">${wld(r)}</span><span><b>${nm(g.opp)}</b>${r === 'loss' && !rev && S.imported.has(g.id) ? ' <span class="tag loss">Review</span>' : ''} <small>${esc(g.oppElo)}</small><br><small>${g.color === 'w' ? 'White' : 'Black'}${blitzOf(g) ? ` · <span>Blitz</span> <span data-notr>${esc(fmtTc(g.tc))}</span>` : ''} · ${nBl(g) ? `${nBl(g)} blunder${nBl(g) === 1 ? '' : 's'}` : 'no blunders'}${rev ? ' · reviewed' : ''}</small>${fpBadge(g) ? `<br>${fpBadge(g)}` : ''}</span></a>`;
+      return `<div class="gi"><a class="item" href="#game-${g.rid}"><span class="${resCls(g, r)}">${wld(r)}</span><span><b>${nm(g.opp)}</b>${r === 'loss' && !rev && S.imported.has(g.id) ? ' <span class="tag loss">Review</span>' : ''} <small>${esc(g.oppElo)}</small><br><small>${g.color === 'w' ? 'White' : 'Black'}${blitzOf(g) ? ` · <span>Blitz</span> <span data-notr>${esc(fmtTc(g.tc))}</span>` : ''} · ${nBl(g) ? `${nBl(g)} blunder${nBl(g) === 1 ? '' : 's'}` : 'no blunders'}${rev ? ' · reviewed' : ''}</small>${fpBadge(g) ? `<br>${fpBadge(g)}` : ''}</span></a><button type="button" class="gmore" data-rid="${esc(g.rid)}" aria-haspopup="dialog" aria-label="${esc(trNow(SHT.titleGame))}" title="${esc(trNow(SHT.titleGame))}"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="5.5" cy="12" r="1.9"/><circle cx="12" cy="12" r="1.9"/><circle cx="18.5" cy="12" r="1.9"/></svg></button></div>`;
     }).join('')}</div></section>`;
   }).join('')}</div>
   ${S.games.filter(keep).length > 150 ? '<p class="note">Showing your newest 150 games.</p>' : ''}`;
   // (on a computer the list sits beside a game: both again, the focus back on the chip so Enter stays the chip's, never the summary's primary)
+  for (const b of view.querySelectorAll('.gmore')) b.onclick = e => { e.preventDefault(); e.stopPropagation(); const g = S.byRid[b.dataset.rid]; if (g) openShare({ tr: trNow, pref: sharePref }, gameShare(g, { lines: () => RVL.recOf(g.id).vars })); };
   for (const b of view.querySelectorAll('#gf [data-f]')) b.onclick = () => { S.gameFilter = b.dataset.f; if (!SPLIT) return vGames(); route(); const c = document.querySelector(`.dsk-list #gf [data-f="${CSS.escape(b.dataset.f)}"]`); if (c) c.focus({ preventScroll: true }); };
 }
 
@@ -1876,7 +1900,7 @@ function vGame(rid, plyArg, { preview = false } = {}) {
   const whoIs = col => col === me ? { name: USER, elo: g.myElo, you: true } : { name: g.opp, elo: g.oppElo, you: false };
   const discH = col => `<i class="rvdisc ${col}" aria-hidden="true"></i>`;
   // the date is a node of its own ("Dec 15"): the dictionary writes it the Hebrew way; the time control stays as it is
-  const head = () => topbar(`vs ${g.opp} (${g.oppElo})`, { subHtml: `<span>${c.score === 1 ? 'Won' : c.score === 0 ? 'Lost' : 'Draw'} with ${g.color === 'w' ? 'White' : 'Black'}${endWord(g, c.score) ? ` (${endWord(g, c.score)})` : ''}</span> · <span class="rvdate">${esc(shortDate(g.end * 1000))}</span> · <span data-notr>${esc(fmtTc(g.tc))}</span>`, close: 'games' });
+  const head = () => topbar(`vs ${g.opp} (${g.oppElo})`, { subHtml: `<span>${c.score === 1 ? 'Won' : c.score === 0 ? 'Lost' : 'Draw'} with ${g.color === 'w' ? 'White' : 'Black'}${endWord(g, c.score) ? ` (${endWord(g, c.score)})` : ''}</span> · <span class="rvdate">${esc(shortDate(g.end * 1000))}</span> · <span data-notr>${esc(fmtTc(g.tc))}</span>`, close: 'games', share: true });
   const relabel = () => { LB = labelGame(g, { book: bookNow() }); WP = graphPoints(g); };
   // fair play: the badge under the header (an account closed for cheating), or a neutral note for any other closure; nothing while unknown or open
   const fpHead = (full = true) => { const k = fpKind(g); return k === 'cheat' ? `<p class="fphead" id="rv-fp">${fpBadge(g)}${full && voidRes(g) ? ` <small>${esc(FP.T.notCounted)}</small>` : ''}</p>` : k === 'closed' && full ? `<p class="note fphead" id="rv-fp">${esc(FP.T.closed)}</p>` : ''; };
@@ -1894,7 +1918,8 @@ function vGame(rid, plyArg, { preview = false } = {}) {
   const rv = RVL.make({ id, g, fens, LB: () => LB, alive: () => sid === SID, change: () => vRefresh(), icon: (l, key) => lbIcon(l, 'sm', key), book: bookNow,
     search: (fen, owner, front) => engine.search(fen, { nodes: Math.max(120000, engine.budget('quick')), multipv: 3, owner, front }), cancel: owner => engine.cancelOwner(owner),
     quick: fen => quickMem[fen] || (quickMem[fen] = engine.quickMove(fen, QUICK_DEPTH)), del: () => trNow(LT.del), group: () => trNow(LT.group) });
-  LEAVERS.add(() => { rv.dispose(); if (swipeH) window.removeEventListener('pointerup', swipeH, true); if (sheetKey) { document.removeEventListener('keydown', sheetKey, true); sheetKey = null; } });
+  SHARE = gameShare(g, { LB: () => LB, lines: () => rv.rec.vars, evOf: fen => firstLine(rv.done.get(fen)), fen: () => (mode === 'sum' ? null : rv.inLine() ? rv.fen() : fens[cur]) });
+  LEAVERS.add(() => { SHARE = null; rv.dispose(); if (swipeH) window.removeEventListener('pointerup', swipeH, true); if (sheetKey) { document.removeEventListener('keydown', sheetKey, true); sheetKey = null; } });
 
   /* ----- the graph: White's winning chances, move by move ----- */
   function paintGraph() {
@@ -1989,7 +2014,7 @@ function vGame(rid, plyArg, { preview = false } = {}) {
     for (const b of view.querySelectorAll('#rv-chips .rvchip, #rv-table .cnt')) b.onclick = () => { const l = b.dataset.lb, mine = b.dataset.side === 'me'; filt = { label: l, plies: LB.filter(e => e.label === l && (e.color === me) === mine).map(e => e.ply) }; filt.at = 0; renderStep(filt.plies[0] + 1); };
     if ($('#turnpt')) $('#turnpt').onclick = () => renderStep(turn.ply).then(playOn);
     $('#playhere').onclick = () => renderStep(N).then(playOn);
-    $('#analyze').onclick = () => { openAnalysis(g.startFen || ANA_START, me, 'game-' + rid, { moves: g.uci, ply: N }); }; // (the whole game is the analysis board's main line)
+    $('#analyze').onclick = () => { openAnalysis(g.startFen || ANA_START, me, 'game-' + rid, { moves: g.uci, ply: N, src: rid }); }; // (the whole game is the analysis board's main line)
     if (track && !rev.sum && !g.pending && LB.some(e => e.color === me && e.label)) { rev.sum = true; checkDone(true); } else checkDone(); // a game with no analysed move of his is not reviewed by opening it
     window.scrollTo(0, 0);
   }
@@ -2232,7 +2257,7 @@ function vGame(rid, plyArg, { preview = false } = {}) {
     $('#rv-sheet').addEventListener('click', e => { if (e.target.closest('button')) sheet(false); });
     $('#rv-retry').onclick = retryHere; $('#rv-line').onclick = showLine; $('#rv-lback').onclick = () => showPos(cur);
     $('#rv-skip').onclick = fixNext; $('#rv-fnext').onclick = fixNext;
-    $('#playhere').onclick = playOn; $('#analyze').onclick = () => { S.gamePly = { rid, ply: cur }; openAnalysis(g.startFen || ANA_START, me, 'game-' + rid, { moves: g.uci, ply: cur }); }; // the whole game is the main line, the board opens at this ply
+    $('#playhere').onclick = playOn; $('#analyze').onclick = () => { S.gamePly = { rid, ply: cur }; openAnalysis(g.startFen || ANA_START, me, 'game-' + rid, { moves: g.uci, ply: cur, src: rid }); }; // the whole game is the main line, the board opens at this ply
     // a swipe on the board steps through the game (never while the board waits for a Retry move). It starts on an empty square, or outside the board's
     // squares: as it always did (45 px across, little up or down). On a piece he can move it is a drag of that piece, except a quick flick of a finger
     // (let go within 250 ms, more than 1.5 squares across, mostly sideways): that steps, and the piece is not dropped (board.noDrop). A mouse drag is a drag.
@@ -7866,14 +7891,14 @@ function evalWords(line) {
   return a < 0.5 ? `About equal (${n})` : a < 1.5 ? `Slightly better for ${side} (${n})` : a < 3 ? `Better for ${side} (${n})` : `Winning for ${side} (${n})`;
 }
 function vAnalysis() {
-  const start = S.analysisFen || new Chess().fen(), startLast = S.analysisLast || null, color = S.analysisColor || 'w', back = S.analysisBack || 'train', moves = S.analysisMoves, ply = S.analysisPly;
-  S.analysisFen = null; S.analysisColor = null; S.analysisBack = null; S.analysisLast = null; S.analysisMoves = null; S.analysisPly = null;
+  const start = S.analysisFen || new Chess().fen(), startLast = S.analysisLast || null, color = S.analysisColor || 'w', back = S.analysisBack || 'train', moves = S.analysisMoves, ply = S.analysisPly, src = S.analysisSrc;
+  S.analysisFen = null; S.analysisColor = null; S.analysisBack = null; S.analysisLast = null; S.analysisMoves = null; S.analysisPly = null; S.analysisSrc = null;
   const sid = SID;
-  anaBoard(view, { start, startLast, color, back, moves, ply, alive: () => sid === SID });
+  anaBoard(view, { start, startLast, color, back, moves, ply, src, alive: () => sid === SID });
 }
 // The analysis board in root: the #analysis page (root = #view, its board the app's `board`), or over a screen ("Analyze from here": root = #anaview,
 // own: its own board and badge observer, so the screen's board stays as it is). alive(): it is still on screen. -> a function that takes it down (own).
-function anaBoard(root, { start, startLast = null, color = 'w', back = 'train', moves: am = null, ply: ap = null, alive, own = false }) {
+function anaBoard(root, { start, startLast = null, color = 'w', back = 'train', moves: am = null, ply: ap = null, src = null, alive, own = false }) {
   const $ = q => root.querySelector(q);
   let bd = null, ro = null; const setBd = b => { bd = b; b.free = true; if (!own) board = b; }; // (free: the board takes a move any time, so Enter is Back to the game from a variation)
   // The moves are a tree (js/rvlines.js, as the review's lines): the main line (the game handed over, else the first line he plays) and the variations
@@ -8178,6 +8203,7 @@ function anaBoard(root, { start, startLast = null, color = 'w', back = 'train', 
   const startEngine = () => engine.start().then(() => { if (alive()) return show(); }, e => { if (alive()) $('#lines').innerHTML = `<p class="msg bad">The engine could not start: ${esc(e.message)}</p>`; });
   const optRows = [['anaEngine', 'optEngine', 'optEngineSub'], ['anaArrow', 'optArrow', 'optArrowSub'], ['anaEval', 'optEval', 'optEvalSub'], ['anaLines', 'optLines', 'optLinesSub'], ['anaFeedback', 'optFeedback', 'optFeedbackSub'], ['anaExplorer', 'optExplorer', 'optExplorerSub']];
   const optHtml = () => `<div class="scrim" data-x="1"></div><div class="sheet" role="group" aria-label="${esc(trNow(LT.options))}"><div class="sh"><b>${esc(LT.options)}</b><button type="button" class="x" id="aoptx" data-esc aria-label="${esc(trNow(LT.optClose))}">×</button></div>
+    <button type="button" class="alt" id="ashare"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="18" cy="5.5" r="2.6"/><circle cx="6" cy="12" r="2.6"/><circle cx="18" cy="18.5" r="2.6"/><path d="M8.3 10.8l7.4-4.1M8.3 13.2l7.4 4.1"/></svg><span>${esc(SHT.titleAna)}</span></button>
     <button type="button" class="alt" id="ahide">${esc(engOn() ? LT.hideEngine : LT.showEngine)}</button>
     <div class="list">${optRows.map(([k, t, sub]) => `<button type="button" class="item nochev sw" data-ao="${k}" role="switch" aria-checked="${PREF[k] !== false}"${k !== 'anaEngine' && k !== 'anaExplorer' && !engOn() ? ' aria-disabled="true"' : ''}><span><b>${esc(LT[t])}</b><br><small>${esc(LT[sub])}</small></span><span class="switch"><i></i></span></button>`).join('')}</div></div>`;
   const closeOpts = () => { const o = $('#aopts'); if (o) { o.remove(); const b = $('.topbar .aopt'); if (b) b.focus(); } };
@@ -8188,6 +8214,7 @@ function anaBoard(root, { start, startLast = null, color = 'w', back = 'train', 
     const o = document.createElement('div'); o.className = 'aopts'; o.id = 'aopts'; o.innerHTML = optHtml(); root.prepend(o); o.querySelector('#aoptx').focus();
     o.onclick = e => {
       if (e.target.closest('#aoptx') || e.target.dataset.x) return closeOpts();
+      if (e.target.closest('#ashare')) { closeOpts(); shareNow(); return; } // (Share is here, not in the top bar: a phone's bar has no room for it beside Flip and the options)
       if (e.target.closest('#ahide')) { // one tap: the engine and everything that comes from it off for thinking alone (or all back on)
         const hide = engOn(); for (const k of ['anaEngine', 'anaArrow', 'anaEval', 'anaLines']) PREF[k] = !hide;
         setPref('anaEngine', !hide); applyOpts(); if (!hide) startEngine(); else show(); return paintOpts();
@@ -8195,13 +8222,34 @@ function anaBoard(root, { start, startLast = null, color = 'w', back = 'train', 
       const b = e.target.closest('[data-ao]'); if (b && b.getAttribute('aria-disabled') !== 'true') setOpt(b.dataset.ao, PREF[b.dataset.ao] === false);
     };
   };
+  /* ----- Share: the PGN of the board (the game handed over, or the moves he made) with his variations ----- */
+  const srcG = src && S.byRid[src] && S.byRid[src].uci.length === main.length && S.byRid[src].uci.every((u, i) => u === main[i].uci) ? S.byRid[src] : null; // (a game handed over whole keeps its names, clocks and stored analysis)
+  const doneLine = fen => firstLine(done[fen]);
+  const mineShare = (() => {
+    const g = srcG, me = g ? myName(g) : '', c = g && S.cls[g.id];
+    const headers = g ? PGN.gameHeaders(g, { me, score: c ? c.score : null, opening: openingName(g, S.openings), eco: PGN.ecoCode(g, S.openings) }) : PGN.analysisHeaders();
+    return { kind: 'analysis', who: g ? `${me || '?'} vs ${g.opp}` : '', file: g ? PGN.fileName(g, me) : `analysis-${PGN.fileDate(Date.now())}.pgn`, fen: () => line[cur].fen,
+      counts: () => ({ vars: rec.vars.filter(v => v.moves.length && v.at < main.length).length }),
+      build: ({ vars, labels }) => {
+        const lines = vars ? rec.vars : [];
+        let moves;
+        if (g) { const LB = labels ? labelGame(g, { book: bookNow() }) : null; moves = PGN.gameMoves(g, { LB, vars: [], evOf: doneLine }); }
+        else moves = main.map(h => ({ san: h.san, label: h.lab ? h.lab.label : null, ev: doneLine(h.fen) || (h.lab && h.lab.after ? firstLine(h.lab.after) : null) }));
+        PGN.attach(moves, lines, doneLine);
+        const o = { headers, startFen: start, moves };
+        return { pgn: PGN.buildPgn(o, { vars, labels }), url: PGN.lichessUrl({ ...o, fen: line[cur].fen }, { vars }) };
+      } };
+  })();
+  const prevShare = SHARE; SHARE = mineShare;
+  const unshare = () => { if (SHARE === mineShare) SHARE = own ? prevShare : null; };
+  if (!own) LEAVERS.add(() => { unshare(); closeShare(); });
   applyOpts();
   // (only a failed start says the engine could not start: an error of the board's own drawing is not the engine's)
   if (engOn()) startEngine(); else show();
-  return () => { engine.cancelOwner(owner); closeOpts(); if (ro) ro.disconnect(); if (bd) bd.destroy(); };
+  return () => { engine.cancelOwner(owner); closeOpts(); unshare(); closeShare(); if (ro) ro.disconnect(); if (bd) bd.destroy(); };
 }
 // moves (UCI from fen) and ply: the board opens with that game in its move list, at that ply (sparring's Analyse: the game from move 1, so the opening panel names it)
-const openAnalysis = (fen, color = 'w', back = here(), { moves = null, ply = null } = {}) => { S.analysisFen = fen; S.analysisColor = color; S.analysisBack = back; S.analysisMoves = moves; S.analysisPly = ply; go('analysis'); };
+const openAnalysis = (fen, color = 'w', back = here(), { moves = null, ply = null, src = null } = {}) => { S.analysisFen = fen; S.analysisColor = color; S.analysisBack = back; S.analysisMoves = moves; S.analysisPly = ply; S.analysisSrc = src; go('analysis'); };
 const openReview = rid => go('game-' + rid);
 
 /* ---- coached games against the engine ---- */
@@ -10506,12 +10554,13 @@ async function bootWarm(rep, url) {
   // PC: Enter = the screen's primary button, H = the hint, Esc = back (js/keys.js); Enter waits while the board takes his move
   installKeys({ root: view, boardWaits: () => !!(board && board.inputOn && !board.free) }); // (board.free: the review's board takes a move any time, it does not wait for his)
   // Analyze from here: the top bar's button (or A) opens the analysis board over the screen; the button shows while the screen gives a position
-  document.addEventListener('click', e => { if (e.target.closest('.topbar .ana')) { e.preventDefault(); anaOpen(); } else if (e.target.closest('.topbar .flip')) { e.preventDefault(); flipNow(); } });
+  document.addEventListener('click', e => { if (e.target.closest('.topbar .ana')) { e.preventDefault(); anaOpen(); } else if (e.target.closest('.topbar .flip')) { e.preventDefault(); flipNow(); } else if (e.target.closest('.topbar .shr')) { e.preventDefault(); shareNow(); } });
   { let t = null; new MutationObserver(() => { if (!t) t = setTimeout(() => { t = null; barPaint(); }, 90); }).observe(view, { childList: true, subtree: true, attributes: true, attributeFilter: ['hidden'] }); }
   // while it is open, the screen under it takes no keys (its move browser, Enter, H): ◀ ▶ step the analysis, Esc is Back
   window.addEventListener('keydown', e => {
     if (!ANA) return;
     if ([...ANA.ov.querySelectorAll('[role="dialog"]')].some(d => d.childElementCount > 0)) return; // the promotion picker keeps its keys
+    if (document.getElementById('shsheet')) return; // (the Share sheet has its own keys)
     e.stopImmediatePropagation();
     { const so = ANA.ov.querySelector('#aopts'); if (so) { if (e.key === 'Escape' && !e.repeat) { e.preventDefault(); so.querySelector('#aoptx').click(); } return; } } // (the options sheet is open: Esc closes it)
     if (e.ctrlKey || e.metaKey || e.altKey || /input|textarea|select/i.test((e.target && e.target.tagName) || '')) return;

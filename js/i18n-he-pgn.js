@@ -1,0 +1,20 @@
+// Hebrew for the Share sheet (js/pgntext.js). Keys are the English as js/i18n.js looks them up. PGN, FEN and Lichess stay as they are.
+export const HE_PGN = {
+  'Share': 'שתף',
+  'Share this game': 'שתף את המשחק',
+  'Share this analysis': 'שתף את הניתוח',
+  'Copy PGN': 'העתק PGN',
+  'Copied': 'הועתק',
+  'Copy failed. Select the text below and copy it.': 'ההעתקה נכשלה. תסמן את הטקסט למטה ותעתיק אותו.',
+  'Sharing failed': 'השיתוף נכשל',
+  'Download .pgn': 'הורד קובץ PGN',
+  'Download started': 'ההורדה התחילה',
+  'Open in Lichess analysis': 'פתח בניתוח של Lichess',
+  'Too long for a link. Copy the PGN and paste it at lichess.org/paste.': 'ארוך מדי לקישור. תעתיק את ה־PGN ותדביק אותו ב־lichess.org/paste.',
+  'Copy FEN': 'העתק FEN',
+  'Show PGN': 'הצג PGN',
+  'Include my side lines': 'כלול את הוריאנטים שלי',
+  'The lines you tried on the board, as variations in brackets': 'הוריאנטים שניסית על הלוח, בסוגריים',
+  'Include labels and evaluations': 'כלול תוויות והערכות',
+  "Blunder, Mistake and the other labels as ?? ? ?! symbols and words, with the engine's number": 'טעות גסה, טעות ושאר התוויות כסימנים ?? ? ?! וכמילים, עם המספר של המנוע',
+};

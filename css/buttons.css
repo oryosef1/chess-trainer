@@ -52,8 +52,8 @@ button.ghost:active:not(:disabled){background:var(--bt-gh-hi);filter:none}
 .ibtn{display:inline-grid;place-items:center;width:var(--bt-h);min-width:var(--bt-h);padding:0;border-radius:var(--bt-r-ico);background:var(--bt-sec-bg);color:var(--bt-sec-ink);box-shadow:none}
 .ibtn.ghost{background:transparent;color:var(--bt-gh-ink)}
 .ibtn .ico{width:22px;height:22px}
-.topbar :is(.x,.home,.ana,.flip,.aopt,.cnt){border-radius:var(--bt-r-ico);box-shadow:none}
-.topbar :is(.x,.home,.ana,.flip,.aopt):active:not(:disabled){background:var(--bt-gh-hi);transform:none}
+.topbar :is(.x,.home,.ana,.flip,.aopt,.shr,.cnt){border-radius:var(--bt-r-ico);box-shadow:none}
+.topbar :is(.x,.home,.ana,.flip,.aopt,.shr):active:not(:disabled){background:var(--bt-gh-hi);transform:none}
 .topbar .bsz{border-radius:999px;box-shadow:none}
 .topbar .bsz:active:not(:disabled){background:var(--bt-gh-hi);transform:none}
 

@@ -79,7 +79,7 @@ html[data-look=arcade]{background:var(--bg)}
 [data-look=arcade] .btnlink:active{transform:translateY(var(--btn-edge));box-shadow:0 0 0 var(--arcade-brand-edge);transition-duration:60ms}
 [data-look=arcade] .btnlink span{background:var(--arcade-shine)}
 [data-look=arcade] .topbar .x .ico,[data-look=arcade] .back .ico{stroke-width:2.6}
-[data-look=arcade] .topbar .x,[data-look=arcade] .topbar .home,[data-look=arcade] .topbar .bsz,[data-look=arcade] .topbar .ana,[data-look=arcade] .topbar .flip{color:var(--soft)}
+[data-look=arcade] .topbar .x,[data-look=arcade] .topbar .home,[data-look=arcade] .topbar .bsz,[data-look=arcade] .topbar .ana,[data-look=arcade] .topbar .flip,[data-look=arcade] .topbar .shr{color:var(--soft)}
 [data-look=arcade] .topbar .bsz{font-family:var(--f-head)}
 
 /* ---- cards and lists: 2px lines, a 4px bottom edge ---- */
