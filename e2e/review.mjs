@@ -118,7 +118,8 @@ export async function review({ url, browser }) {
       if (en) {
         await go(page, 'today', 2200);
         // the queue of games to review (the chip shows only today's planned share of it, capped by the day's time)
-        const todayN = async () => { const n = await page.evaluate(() => { const b = (window.__ct.lastPlan?.blocks || []).find(x => x.id === 'games'), e = b && b.entries.find(x => x.id === 'games'); return e ? e.n : -1; }); const chipN = +((/Games to review: (\d+)/.exec(await text(page, '#view')) || [])[1] ?? 0); return chipN <= n ? n : -2; };
+        // (the newest unreviewed game is its own entry 'last' ("Review your last loss") and is left out of the 'games' count: the queue is both, so a review drops the sum by one)
+        const todayN = async () => { const n = await page.evaluate(() => { const b = (window.__ct.lastPlan?.blocks || []).find(x => x.id === 'games'), e = b && b.entries.find(x => x.id === 'games'), l = b && b.entries.find(x => x.id === 'last'); return e ? e.n + (l ? l.n : 0) : -1; }); const chipN = +((/Games to review: (\d+)/.exec(await text(page, '#view')) || [])[1] ?? 0); return chipN <= n ? n : -2; };
         const n0 = await todayN(), x0 = await page.evaluate(() => window.__ct.S.meta.xp.total);
         await go(page, 'game-' + pick.rid, 2200); await page.click(`#rv-key [data-p="${pick.mistakeAt - 1}"]`); await sleep(page, 600);
         const seenNow = () => page.evaluate(r => { const v = window.__ct.S.reviews[window.__ct.S.byRid[r].id]; return (v && v.seen || []).length; }, pick.rid);
