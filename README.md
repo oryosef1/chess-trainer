@@ -324,6 +324,20 @@ first screen up and the page idle); on a returning computer whose full engine is
 connection is cellular or saving data, while a phone's background analysis waits for the first screen that needs the engine (the analysis
 board, a review, a game). `tools/engine_quality.mjs` measures the two builds at the app's budgets (docs/notes/2026-12-18-perf.md).
 
+## A bad mobile link (start from this device's copy)
+
+Or's phone stuck on "Loading your training" on 4G (2026-12-21): the start waited for the network at every step (Firebase's sign-in check, the
+saved settings with `getDocFromServer`, a page of up to 1000 games, the 3.6 MB seed, the list of profiles, drill D's file), each with a timeout
+of 15 to 30 s or none, and refused the SDK's own local copy (`fromCache` was an error). Now (`js/store.js` `loadAll`, `bootUser`; `js/app.js`
+`loadSaved`, `startRefresh`, `mergeServer`; e2e `e2e/slownet.mjs`): a device that read its whole profile once (`ctFull:<uid>:<profile>` in
+localStorage) draws Today from the SDK's persistent copy when the server has not answered by about 1.6 s after the page began (every other wait
+of the start ends by about 2.7 s: `bootLeft`), shows "Syncing…" and reads the server in the background; `mergeServer` adds what the device
+lacks (the settings merge field by field against the copy the start began from; a deleted document stays deleted) and the settings write waits
+for it (`store.holdMeta`). The sign-in check goes on with the uid the device kept (`ctUid`) after 1.5 s and is checked meanwhile; `getRedirectResult`
+only waits after a redirect sign-in; Firestore uses `experimentalAutoDetectLongPolling` (carriers that break its streaming); collections read in
+pages of 40 with retries and a progress line (`#bootnote`). After 8 s the loading screen adds a card with the stage and Open offline / Try again.
+`CT_E2E=slownet npm run e2e` (slow 4G, lossy, Firestore hanging, the sign-in check hanging; a fresh device; the way out).
+
 ## See it blind
 
 Board visualisation without a board (`docs/specs/2026-12-19-visualise.md`): Train > See it blind. Five drills, each with its own level (1 to 8, up at 80% right, down at 40%): Squares (colours, diagonals, knight moves, timed), Paths (knight, bishop and king distances), Follow the moves (a position from his games or lines, then 2 to 8 moves as text, then questions), Blind puzzles (mate in 1 or 2 and one-move tactics as a piece list) and Your lines, blind (a learned line said with no board; a clean recitation grades its cards Good once a day). A sixth mode is a whole blind game against the computer (his colour, the play-out's strengths, the normal start or a midgame from his games) that ends by revealing the board and can be reviewed on the analysis board. Shared: the move picker (`pickerPress`, `resolveMove` in `js/blind.js`), a 2 s peek that costs 3 points, a score and a streak per drill, and the summary after each round. Progress is `S.meta.see`. A switch on the Train page puts one round a day in the Calculation block of Today. The questions and levels are pure (`js/blind.js`, `tests/blind.test.mjs`), the words are `js/blindtext.js` with Hebrew in `js/i18n-he-blind.js`, the screens are `js/blindui.js`, the styles `css/blind.css`, the browser test `e2e/blind.mjs`.

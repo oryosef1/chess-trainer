@@ -161,7 +161,7 @@
 <a href="#games"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 20h6l-1-5h-4z"/><path d="M8 20h8"/><circle cx="12" cy="7" r="3"/><path d="M10 10.5L9 15h6l-1-4.5"/></svg>Games</a>
 <a href="#me"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21c1-4 4-6 8-6s7 2 8 6"/></svg>Me</a>
 </nav>
-<main id="view"><div class="skel" aria-label="Loading"><div class="pagehead"><h1>Today</h1></div><i class="sk hero-sk"></i><i class="sk"></i><i class="sk"></i><i class="sk"></i><p class="soft" style="text-align:center;margin-top:16px">Loading your training…</p></div></main>
+<main id="view"><div class="skel" aria-label="Loading"><div class="pagehead"><h1>Today</h1></div><i class="sk hero-sk"></i><i class="sk"></i><i class="sk"></i><i class="sk"></i><p class="soft" id="bootnote" style="text-align:center;margin-top:16px">Loading your training…</p></div></main>
 
 <script type="module" src="js/app.js"></script>
 <script>
@@ -175,8 +175,7 @@
 }());
 </script>
 <script>
-// if the app's code never starts (a file failed to load), say so instead of loading forever
-// if the app is still on the loading screen after 15 s, say where it stopped, with a way out
+// if the app's code never starts (a file failed to load), or the start waits on the network, say so instead of loading forever (below)
 window.__boot = 'code'; window.__bootErr = '';
 addEventListener('error', function (e) { if (!window.__bootErr) window.__bootErr = (e && e.message) || ''; });
 // a module of a new version beside an older one from the cache ("does not provide an export named …", a failed module script): drop the cached
@@ -191,16 +190,29 @@ addEventListener('error', function (e) {
   try { if (sessionStorage.getItem('ctFixed')) return; sessionStorage.setItem('ctFixed', '1'); } catch (x) { return; }
   window.__fixCode();
 });
-setTimeout(function () {
-  var sk = document.querySelector('#view .skel'); if (!sk) return;
+// Still on the loading screen after 8 s (a slow or half-dead mobile link: the start waits for the network): say where it waits and offer a way on,
+// without taking the skeleton away, so the progress line above it (#bootnote: "Loading your progress: 40 games…") keeps moving. "Open offline"
+// goes on with the copy this device kept (the app's window.__openOffline); "Try again" loads the page again. If the app's code never started
+// (a file failed to load) the old message stays, with the cache repair.
+function stuckCard() {
+  var sk = document.querySelector('#view .skel'); if (!sk || document.getElementById('stuckcard')) return;
   var esc = function (t) { return String(t).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); };
   var st = (window.__stage || []).map(function (x) { return x[1] + ' ' + (x[0] / 1000).toFixed(1) + 's'; }).join(', ');
-  sk.innerHTML = '<div class="pagehead"><h1>Chess trainer</h1></div><section class="card"><p><b>The app is stuck while loading ' + esc(window.__boot || 'the page') + '.</b></p>'
-    + (st ? '<p class="soft">Reached: ' + esc(st) + '</p>' : '')
-    + (window.__bootErr ? '<p class="soft">Error: ' + esc(window.__bootErr) + '</p>' : '')
-    + '<p>If nothing changes within a minute, tap Try again. If it stays stuck: close Chrome fully (phone Settings, Apps, Chrome, Force stop), then open the app again. Send Claude a screenshot of this if that does not help.</p>'
-    + '<button type="button" onclick="window.__fixCode()">Try again</button></section>';
-}, 15000);
+  var card = document.createElement('section'); card.className = 'card'; card.id = 'stuckcard';
+  if (window.__boot === 'code') {
+    card.innerHTML = '<p><b>The app is stuck while loading the page.</b></p>' + (window.__bootErr ? '<p class="soft">Error: ' + esc(window.__bootErr) + '</p>' : '')
+      + '<p>If nothing changes within a minute, tap Try again. If it stays stuck: close Chrome fully (phone Settings, Apps, Chrome, Force stop), then open the app again. Send Claude a screenshot of this if that does not help.</p>'
+      + '<button type="button" onclick="window.__fixCode()">Try again</button>';
+  } else {
+    card.innerHTML = '<p><b>Still loading: the network is slow.</b></p><p class="soft">Waiting at: ' + esc(window.__boot || 'start') + (st ? ' (reached: ' + esc(st) + ')' : '') + '</p>'
+      + (window.__bootErr ? '<p class="soft">Error: ' + esc(window.__bootErr) + '</p>' : '')
+      + '<p>It keeps going by itself. Your progress is safe. If you have used the app on this phone before, you can open it with what this phone has saved; it syncs when the network is back.</p>'
+      + '<button type="button" id="openoffline">Open offline</button> <button type="button" class="alt" onclick="location.reload()">Try again</button>';
+  }
+  sk.appendChild(card);
+  var b = document.getElementById('openoffline'); if (b) b.onclick = function () { b.disabled = true; if (window.__openOffline) window.__openOffline(); };
+}
+setTimeout(stuckCard, 8000);
 </script>
 </body>
 </html>

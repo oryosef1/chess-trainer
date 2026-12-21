@@ -350,15 +350,30 @@ const moveSound = mv => (mv && /[+#]/.test(mv.san || '') ? sfx.check : mv && mv.
 // Bump when core.js classification changes, so stored results get recomputed.
 async function load() {
   // the stored games and the saved progress load at the same time (and the list of profiles with them: the start waits for it after)
-  const mode = await store.open();
+  const mode = await store.open(hintUid());
   earlySeed(uidNow()); // (before the next line forgets another account's copies: the signed-in account's own copy, if the persisted uid did not start the request already)
   forgetOtherAccount(); // (another account on this device: nothing of the last one's profiles is used)
   S.profilesP = store.loadProfiles();
   if (mode === 'db') await loadSaved();
   else if (/[?&]loadfail\b/.test(location.search)) S.loadError = 'unavailable (?dev&loadfail)';
-  if (!S.loadError) await decideUser();
+  if (!S.loadError) await decideUser(true);
 }
-async function decideUser() {
+// The seed's games are part of the first screen when the seed is at hand; on a slow link the start does not wait for it: after bootLeft(2200) the first
+// screen is drawn from what is in, the seed goes on loading and its games come in when it is read (a failed load is tried again, seedRetry).
+// the start's waits on the network end at these moments (ms since the page began; at least BOOT_MIN from now): the first screen is up in about 3 s
+const BOOT_MIN = 150, bootLeft = at => Math.max(BOOT_MIN, at - (typeof performance !== 'undefined' ? performance.now() : 0));
+// "Open offline" on the stuck screen (index.html): the start stops waiting for the network and goes on with what this device has
+let openOfflineGo = null;
+const openOffline = new Promise(r => { openOfflineGo = r; });
+window.__openOffline = () => { store.giveUp(); openOfflineGo(2); bootNote('Opening offline…'); };
+function seedLate(w) {
+  w.then(() => { S.games.sort((a, b) => b.end - a.end); routeIdle(); }, () => seedRetry(1));
+}
+function seedRetry(n) {
+  if (S.seedCount || n > 8) return;
+  setTimeout(() => { if (S.seedCount || !seedUrl()) return; loadSeed().then(() => { S.games.sort((a, b) => b.end - a.end); routeIdle(); }, () => seedRetry(n + 1)); }, Math.min(60000, 5000 * n));
+}
+async function decideUser(boot = false) {
   const m = S.meta || {}, mode = store.storageMode();
   // the username is in the saved data; a save from before usernames (an old backup) names it in its games (js/profile.js inferUser); a page
   // that can't save is ?dev. A fresh profile has none until the welcome asks it; a name its games give is asked once there (S.inferred).
@@ -369,7 +384,15 @@ async function decideUser() {
   applyConfig();
   if (seedUrl() && !S.seedCount) seedFetch(seedUrl()).catch(() => {}); // downloads while the move cards are made
   ensureCards();
-  if (seedUrl() && !S.seedCount) await loadSeed();
+  if (seedUrl() && !S.seedCount) {
+    const w = loadSeed();
+    if (!boot) await w;
+    else {
+      if (!S.returning) bootNote('Loading your games…'); // (a first start has little to show without them: it waits longer, and the loading screen says so)
+      const first = await Promise.race([w.then(() => 1, () => 0), new Promise(r => setTimeout(r, S.returning ? bootLeft(2200) : bootLeft(25000))), openOffline]);
+      if (!first) seedLate(w);
+    }
+  }
   S.games.sort((a, b) => b.end - a.end);
 }
 // The profile's config (see `configured`): written once (js/profile.js configure: a legacy profile's own, else the defaults once it has a
@@ -465,8 +488,7 @@ async function loadSeed2() {
   clsLater(later);
 }
 // ---- web version: Google sign-in ----
-import * as fbmod from './fb.js';
-const fbUser = () => fbmod.currentUser();
+const fbUser = () => store.bootUser(hintUid());
 function signInScreen(msg = '') {
   // Google's sign-in popup can't report back to an isolated page: sign in on the plain page (?signin)
   if (self.crossOriginIsolated && !/[?&]signin\b/.test(location.search)) { location.replace('./?signin' + (msg ? '&why=' + encodeURIComponent(msg) : '') + location.hash); return; }
@@ -571,29 +593,91 @@ async function setUsername(u) {
   applyConfig(); ensureCards(); // (a stranger's name gives the defaults, a legacy one its own config)
   if (seedUrl() && !S.seedCount) await loadSeed();
 }
+// The uid this device last signed in with (ctUid): the start goes on with it when Firebase's own sign-in check is slow (store.bootUser)
+function hintUid() { try { return localStorage.getItem('ctUid') || ''; } catch (e) { return ''; } }
+// the games of a stored list into the app's state; -> { relabel, reclass } (stored before the labels / an older classification: they are redone after the first screen)
+function ingestGames(finished) {
+  const relabel = [], reclass = [];
+  const keys0 = keyIndex(S.games);
+  for (const g of finished) {
+    if (S.byId[g.id] || findSame(keys0, g)) continue; // the same game stored twice under two ids shows once
+    addKey(keys0, g);
+    const fresh = g.clsv === CLSV ? g.cls : null, needLab = g.labv !== LABV, stale = !fresh && g.cls && Array.isArray(g.cls.events) ? g.cls : null;
+    addGame(g, fresh || stale || undefined, { lazy: needLab }); S.imported.add(g.id);
+    if (stale) reclass.push(g); // an older classification: shown until it is classified again, after the first screen (clsLater)
+    if (needLab) relabel.push(g); else if (!fresh && !stale) store.put('games', g.id, gameDoc(g)).catch(() => {}); // keep the result for next time
+  }
+  relabelLater(relabel); clsLater(reclass);
+  return { relabel, reclass };
+}
+// progress of the saved data's download, shown under the loading skeleton (and on the stuck screen)
+const bootNote = t => { try { const el = document.getElementById('bootnote'); if (el) el.textContent = t; } catch (e) { /* no page */ } };
+const bootCount = { games: 0, reviews: 0, deck: 0 };
+function bootProgress(name, n) { bootCount[name] = n; const t = ['games', 'reviews', 'deck'].map(k => `${bootCount[k]} ${k}`).join(', '); bootNote(`Loading your progress: ${t}…`); }
 async function loadSaved() {
   try {
-    const all = await store.loadAll(metaEarly);
+    S.returning = store.returning(); // (this device read the whole profile before: its start does not wait on the network for the seed)
+    const all = await store.loadAll(metaEarly, bootProgress);
     S.loadError = null;
     S.meta = all.meta || {};
     const sp0 = splitSaved(all.games, { queue: S.queue, cur: S.sync.cur, byId: S.byId }); // a game still being analysed waits in the queue, never in the games list
     S.queue = sp0.queue;
-    const relabel = [], reclass = []; // games stored before the labels: they get them after the first screen, a few at a time (see relabelLater); reclass: the same for an older classification
-    const keys0 = keyIndex(S.games);
-    for (const g of sp0.finished) {
-      if (S.byId[g.id] || findSame(keys0, g)) continue; // the same game stored twice under two ids shows once
-      addKey(keys0, g);
-      const fresh = g.clsv === CLSV ? g.cls : null, needLab = g.labv !== LABV, stale = !fresh && g.cls && Array.isArray(g.cls.events) ? g.cls : null;
-      addGame(g, fresh || stale || undefined, { lazy: needLab }); S.imported.add(g.id);
-      if (stale) reclass.push(g); // an older classification: shown until it is classified again, after the first screen (clsLater)
-      if (needLab) relabel.push(g); else if (!fresh && !stale) store.put('games', g.id, gameDoc(g)).catch(() => {}); // keep the result for next time
-    }
-    relabelLater(relabel); clsLater(reclass);
+    ingestGames(sp0.finished);
     for (const r of all.reviews) S.reviews[r.id] = r;
     { const sp = store.splitCards(all.deck); S.deck = {}; for (const d of sp.deck) S.deck[d.id] = d; S.cards = sp.cards; } // the card documents are kept out of the deck
     S.games.sort((a, b) => b.end - a.end);
     pruneDeck();
+    if (all.fromCache) startRefresh(all);
   } catch (e) { S.loadError = e.code || e.message || 'unknown'; }
+}
+// ---- the start from this device's copy (store.loadAll's fromCache): the server's copy is read in the background and merged ----
+// Nothing is replaced wholesale: the saved settings merge field by field against the copy the start began from (a field this device changed since
+// stays; one it did not change takes the server's value), a game, review or card document the device lacks is added, a deck item the server has
+// further along (a later `last`) replaces ours, and a document this device deleted since the start stays deleted.
+let refreshing = false, refreshTries = 0, syncNote = null;
+function syncShow(t) {
+  if (!syncNote) { syncNote = document.createElement('p'); syncNote.id = 'syncstate'; syncNote.className = 'savestate'; syncNote.setAttribute('role', 'status'); syncNote.style.left = 'auto'; syncNote.style.right = '10px'; document.body.appendChild(syncNote); }
+  syncNote.textContent = t;
+}
+function startRefresh(all) {
+  S.metaBase = JSON.parse(JSON.stringify(S.meta)); S.syncing = true;
+  store.holdMeta(15000); // (the settings are written once the server's are merged in)
+  syncShow('Syncing…');
+  const done = srv => { let mc = false; try { mc = mergeServer(srv); } catch (e) { console.error('merge', e); } if (mc) saveMeta(); store.releaseMeta(); S.syncing = false; refreshTries = 0; refreshing = false; syncShow(''); routeIdle(); };
+  const again = e => {
+    refreshing = false; refreshTries++;
+    if (e && (e.code === 'permission-denied' || e.code === 'unauthenticated')) { syncShow(''); return; }
+    syncShow('Not synced yet: using the copy on this device');
+    setTimeout(() => retryRefresh(), Math.min(30000, 3000 * 2 ** Math.min(refreshTries, 4)));
+  };
+  refreshing = true;
+  all.refresh.then(done, again);
+  S.refreshNow = () => { if (S.syncing && !refreshing) retryRefresh(); };
+  function retryRefresh() { if (!S.syncing || refreshing) return; refreshing = true; syncShow('Syncing…'); store.reload(null).then(done, again); }
+}
+window.addEventListener('online', () => { if (S.refreshNow) S.refreshNow(); });
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && S.refreshNow) S.refreshNow(); });
+function mergeServer(srv) {
+  const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+  // settings: field by field against the copy the start began from
+  const base = S.metaBase || {}, theirs = srv.meta || {}; let metaChanged = false;
+  for (const k of new Set([...Object.keys(base), ...Object.keys(theirs)])) {
+    if (!same(S.meta[k], base[k])) continue; // this device changed it since the start: its value stays (and is saved by whoever changed it)
+    if (!same(theirs[k], base[k])) { if (theirs[k] === undefined) delete S.meta[k]; else S.meta[k] = JSON.parse(JSON.stringify(theirs[k])); metaChanged = true; }
+  }
+  // games: the ones this device lacks (and a game still being analysed that is not in our queue)
+  const gone = d => store.wasRemoved('games', d.id);
+  const sp = splitSaved(srv.games.filter(g => !gone(g)), { queue: S.queue, cur: S.sync.cur, byId: S.byId });
+  S.queue = sp.queue;
+  const n0 = S.games.length;
+  ingestGames(sp.finished);
+  if (S.games.length !== n0) { S.games.sort((a, b) => b.end - a.end); S.gamesV = (S.gamesV || 0) + 1; }
+  for (const r of srv.reviews) if (!S.reviews[r.id] && !store.wasRemoved('reviews', r.id)) S.reviews[r.id] = r;
+  const spl = store.splitCards(srv.deck.filter(d => !store.wasRemoved('deck', d.id)));
+  for (const d of spl.deck) { const mine = S.deck[d.id]; if (!mine || (d.last || 0) > (mine.last || 0)) S.deck[d.id] = d; }
+  for (const [k, v] of Object.entries(spl.cards)) if (!S.cards[k]) S.cards[k] = v;
+  if (metaChanged) { try { applyConfig(); } catch (e) { /* the screens read S.meta as it is */ } }
+  return metaChanged;
 }
 // The database holds at most 25,000 documents. Missed puzzles pile up, so once the deck is big,
 // drop the ones you have solved several times in a row and not seen for a month (up to 400 a visit).
@@ -10515,6 +10599,7 @@ async function bootWarm(rep, url) {
   const langReady = initI18n(); applyDir(); // (Hebrew: its dictionary loads meanwhile; the first screen waits for it below)
   ensureConvOk().catch(() => {}); // drill D's file is requested now, while the network is busy (bootWarm starts once the saved settings are read)
   for (const ev of ['pointerdown', 'keydown', 'touchstart']) document.addEventListener(ev, () => { if (PACE) PACE.t.touch(Date.now()); }, { passive: true, capture: true });
+  store.onAuthLost(() => { forgetAccount(); location.reload(); }); // (signed in here before, the sign-in is gone: the start went on from this device's copy)
   step('sign-in check'); await store.finishRedirect();
   step('your account');
   if (/[?&]signin\b/.test(location.search) && (await fbUser())) { location.replace('./' + location.hash); return; }
@@ -10526,18 +10611,26 @@ async function bootWarm(rep, url) {
   if (S.loadError && !(await loadFailedScreen())) return;
   LI.LIQ.wait = devMs('li429', LI.WAIT_429); LI.LIQ.onWait = liWaitShow; // (?li429=ms: the e2e's shorter wait after a 429, memory mode only)
   step('profiles');
-  { const pl = await (S.profilesP || store.loadProfiles()); S.profilesP = null; S.profilesOk = pl !== null; S.profiles = pl || []; }
+  { // (the list of profiles is not worth a wait on a slow link: without it the switcher is simply not shown yet)
+    const pp = S.profilesP || store.loadProfiles(); S.profilesP = null;
+    const pl = await Promise.race([pp, new Promise(r => setTimeout(() => r(undefined), bootLeft(2300))), openOffline.then(() => undefined)]);
+    if (pl === undefined) { S.profilesOk = false; S.profiles = []; pp.then(p => { S.profilesOk = p !== null; S.profiles = p || []; if (p) routeIdle(); }, () => {}); }
+    else { S.profilesOk = pl !== null; S.profiles = pl || []; }
+  }
   step('');
   // for the browser tests, on localhost ?dev only: the state and the card functions
   if (location.hostname === 'localhost' && /dev/.test(location.search)) Object.assign(window.__ct ||= { }, { store, setupScreen: vWelcome, swapCourse, lessonFinish, lessonDue, punServes, positionCandidates, convRecSync, convBad, punRun, punPick, punDue, punState, convPoolNow, ensureConvOk, convRec, convPick: punPick, finishCourse, convertCandidates, swapRun, swapMig, weakSpots, swapBuilt, swapPoolNow, swapPick, swapDue, swapState, bcCounts, bcPick, bcDue, bcPoolNow, drillState, S, CD, TREES, activeTrees, prepTrees, allTrees, planTrees, prepOn, allDueN, regOf, cardsOf, treeDue, nowCtx, daily, learnBlock, newMovesLeft, dayNewLimit, treeBudget, lastGameUnreviewed, pieceItem, treeNext, PL, paceStart, paceStop, dayHours, caroMatch, bossCandidates, reviewMoves, PREF, engineRequests: () => engine.requests(), ana: () => ({ open: !!ANA, now: anaNow() }), engineWaiting: () => engine.waiting(), SP, sparScope, sparTargets, sparPlanScope, learnChain, PR, prepById, prepMake, prepSave, prepReady, scoutKept, focusSpots, focusDone, forceSpots: list => { FORCED_SPOTS = Array.isArray(list) ? list : null; }, ensureCards, bcPuzzles, replyRateLine, focusList, focusGraded, bforceLeft, markSeen, puzState, thrPoolNow, thrDue, thrDay, thrState, thrSearch, thrCatchUp, refMig, thrMissedOpen, thrPickNew, thrDueCount, ownerNow, villainStats, loadSeed, storeGame: g => store.put('games', g.id, gameDoc(g)), thrRunList: list => { S.thrList = list; go('thrdrill-list'); }, snapshot: () => SX.snapshot(saveOf()), saveOf, SX });
   if (location.hostname === 'localhost' && /dev/.test(location.search)) Object.assign(window.__ct, { resultScreen, lessonList: () => LESSONS, navState: () => ({ inSession, guard: !!S.guard, ana: !!ANA, depth: S.navDepth || 0 }) }); // dev only: the end screens' coach and confetti (e2e/artwire.mjs)
   if (location.hostname === 'localhost' && /dev/.test(location.search)) Object.assign(window.__ct, { skillData: () => skillData(), skillFacts: () => S.skf, SKQ, setSkill, skillWeekCheck, skillClear: () => { S.skf = {}; skillDirty(); for (const g of S.games) setSkill(g); }, skillSetWeek: sw => { S.meta.skillWeek = sw; saveMeta(); }, skillPlanEntry: () => skillPlanEntry(focusSpots()) }); // dev only: the skills (e2e/skills.mjs)
   if (!USER) await decideUser();
-  await ensureConvOk().catch(() => {}); // drill D's cached lines: loaded once before the first screen, so Today, the weak spots and the missed positions agree on what drill D serves
+  { // drill D's cached lines: loaded once before the first screen, so Today, the weak spots and the missed positions agree on what drill D serves (on a slow link they come when they come, then the screen is drawn again)
+    const w = ensureConvOk().catch(() => {});
+    if (!(await Promise.race([w.then(() => 1), new Promise(r => setTimeout(r, bootLeft(2500))), openOffline]))) w.then(() => routeIdle());
+  }
   refMig(); // once: the Find his reply items move to their owners (after drill D's lines: the owner rule asks what drill D serves)
   if (!USER && S.loadError) await offlineProfile(); // (training without saving: the profile as this device kept it)
   await langReady;
-  await Promise.race([dcReady, new Promise(r => setTimeout(r, 1500))]); // the kept positions, unless the browser's storage is slow
+  await Promise.race([dcReady, new Promise(r => setTimeout(r, bootLeft(2700)))]); // the kept positions, unless the browser's storage is slow
   window.addEventListener('hashchange', () => route(true));
   // the back button in the top bar works like the phone's Back when there is an app page to go back to
   document.addEventListener('click', e => { const hm = e.target.closest('.topbar .home, #rhome'); if (hm) { e.preventDefault(); return goHome(); } const x = e.target.closest('.topbar .x'); if (!x) return; e.preventDefault(); if (S.navDepth > 0 || inSession) history.back(); else go(x.dataset.close); });
