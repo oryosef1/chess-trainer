@@ -1275,226 +1275,6 @@ export const DRPIECES = [
   "group": "Main line: 5.Nc3 Bg7 6.Be3 Nf6"
  },
  {
-  "id": "ad-alapin",
-  "name": "Alapin: 2.c3 d5 3.exd5 Qxd5 4.d4 Nf6",
-  "requires": [
-   "ad-start"
-  ],
-  "moves": "e4 c5 c3 d5 exd5 Qxd5 d4 Nf6 Nf3 Bg4 Be2 e6 O-O Nc6",
-  "from": 2,
-  "why": {
-   "d5": "Hit the centre at once. If White takes, your queen takes back and his centre plan is over.",
-   "Qxd5": "Take back with the queen. It is safe here, because White's knight on b1 has no good square to chase it.",
-   "Nf6": "Develop and get ready to castle.",
-   "Bg4": "Pin the knight on f3 and develop. This is your most active bishop.",
-   "e6": "Open the road for the bishop on f8 and keep your pawn on c5 safe.",
-   "Nc6": "Add pressure to d4. You will trade on d4 and have an easy game."
-  },
-  "quiz": {
-   "before": "d5",
-   "q": "White played 2.c3 to build a big centre with d4. How do you stop it?",
-   "mark": [
-    "d5",
-    "d4"
-   ],
-   "options": [
-    {
-     "san": "d5",
-     "t": "...d5",
-     "why": "Right. You hit the centre first. If he takes, your queen takes back and he has lost his centre plan."
-    },
-    {
-     "san": "Qb6",
-     "t": "...Qb6",
-     "why": "The queen hits b2, but 3.d4 e6 4.d5 Nf6 5.Na3 d6 6.Ne2 and White has more space while your queen has done nothing."
-    },
-    {
-     "san": "d6",
-     "t": "...d6",
-     "why": "Too slow. After 3.d4 Nf6 4.Bd3 cxd4 5.cxd4 e5 6.Nf3 White has a big centre and more space."
-    }
-   ],
-   "answer": 0
-  },
-  "plan": {
-   "text": "Trade on d4 with ...cxd4 and then ...Be7 and castle. White's pawn on d4 can become a target. If he plays 3.e5, play ...Nc6 and ...Bf5. See the next pieces.",
-   "q": "What is the point of 2...d5?",
-   "options": [
-    "Attack the king",
-    "Hit the centre before White builds it",
-    "Win the e4 pawn"
-   ],
-   "answer": 1
-  },
-  "trap": {
-   "start": "e4 c5 c3 d5 exd5 Qxd5 d4 Nf6 Nf3 Bg4 Be2 e6 O-O Nc6 Be3",
-   "moves": "Nxd4 cxd4 cxd4 Qa4+ Nd7 Bxd4",
-   "text": "8...Nxd4? 9.cxd4 cxd4 10.Qa4+ is check, and after 10...Nd7 your knight is pinned to your king. After 11.Bxd4 your pieces cannot all be saved and you lose a piece or more."
-  },
-  "group": "Anti-Sicilians: second moves other than 2.Nf3"
- },
- {
-  "id": "ad-alapin-2",
-  "name": "Alapin: 8.Be3 cxd4 9.cxd4 Be7",
-  "requires": [
-   "ad-alapin"
-  ],
-  "moves": "e4 c5 c3 d5 exd5 Qxd5 d4 Nf6 Nf3 Bg4 Be2 e6 O-O Nc6 Be3 cxd4 cxd4 Be7 Nc3 Qd6 h3 Bh5 Qb3 O-O",
-  "from": 15,
-  "why": {
-   "cxd4": "Open the c-file and take the pawn. White has an isolated d-pawn.",
-   "Be7": "Get ready to castle. Do not take on f3 yet.",
-   "Qd6": "Step off the knight's attack and hit d4. The queen is well placed here.",
-   "Bh5": "Keep the pin on the knight on f3. Do not trade yet.",
-   "O-O": "Castle. Your king is safe, and White has an isolated pawn to worry about."
-  },
-  "quiz": {
-   "before": "Be7",
-   "q": "White took back on d4 with the pawn. How do you continue?",
-   "mark": [
-    "e7",
-    "d4"
-   ],
-   "options": [
-    {
-     "san": "Be7",
-     "t": "...Be7",
-     "why": "Right. You get ready to castle and keep the pin on the knight."
-    },
-    {
-     "san": "Bxf3",
-     "t": "...Bxf3",
-     "why": "This is too early. After 10.Bxf3 Qd7 11.Nc3 Rd8 12.Qe2 Be7 13.Rad1 White has the bishop pair and a big centre."
-    },
-    {
-     "san": "Nxd4",
-     "t": "...Nxd4",
-     "why": "This loses a piece. After 10.Bxd4 Qd7 11.Nc3 Bxf3 12.Bxf3 Rc8 13.Be5 you are far behind."
-    }
-   ],
-   "answer": 0
-  },
-  "plan": {
-   "text": "White has an isolated pawn on d4. Put your rooks on c8 and d8, and play ...Rac8 and ...Rfd8, and trade pieces with ...Nd5. The position is equal and you have a clear target.",
-   "q": "What is the target in this line?",
-   "options": [
-    "The pawn on d4",
-    "The pawn on a2",
-    "The king on g1"
-   ],
-   "answer": 0
-  },
-  "group": "Anti-Sicilians: second moves other than 2.Nf3"
- },
- {
-  "id": "ad-alapin-e5",
-  "name": "Alapin: 2.c3 d5 3.e5 Nc6 4.d4 Bf5",
-  "requires": [
-   "ad-alapin"
-  ],
-  "moves": "e4 c5 c3 d5 e5 Nc6 d4 Bf5 Nf3 e6 Be2 Nge7 O-O cxd4 cxd4 Be4",
-  "from": 5,
-  "why": {
-   "Nc6": "Develop and hit d4. White's e5 pawn is now a target.",
-   "Bf5": "The bishop gets outside the pawn chain before ...e6 shuts it in.",
-   "e6": "Solid. It supports the pawn on d5 and prepares ...Nge7.",
-   "Nge7": "The knight goes to f5 or g6 and does not block the bishop.",
-   "cxd4": "Take the pawn. After cxd4 the c-file is yours.",
-   "Be4": "A fine square for the bishop. It hits the knight on f3 and ties White down."
-  },
-  "quiz": {
-   "before": "Bf5",
-   "q": "White played 3.e5. The pawn chain is closed. Where does your c8 bishop go?",
-   "mark": [
-    "f5",
-    "g4"
-   ],
-   "options": [
-    {
-     "san": "Bf5",
-     "t": "...Bf5",
-     "why": "Right. You free the bishop before ...e6. White has no good way to attack it."
-    },
-    {
-     "san": "Bg4",
-     "t": "...Bg4",
-     "why": "This loses a piece for nothing. After 5.Qxg4 cxd4 6.cxd4 Qb6 7.Bd3 Black has no compensation."
-    },
-    {
-     "san": "Qb6",
-     "t": "...Qb6",
-     "why": "This loses a pawn. After 5.dxc5 Qxc5 6.b4 Qb6 7.Qxd5 you are a pawn down."
-    }
-   ],
-   "answer": 0
-  },
-  "plan": {
-   "text": "You get an easy game and the same pawn structure as in the French Defence. Play ...Nge7, ...Nf5 and ...cxd4. White's e5 pawn is a target. Do not rush with ...f6.",
-   "q": "Why do you put the bishop outside the chain first?",
-   "options": [
-    "It would be locked in by ...e6",
-    "To hit the king",
-    "To trade queens"
-   ],
-   "answer": 0
-  },
-  "group": "Anti-Sicilians: second moves other than 2.Nf3"
- },
- {
-  "id": "ad-closed",
-  "name": "Closed Sicilian: 2.Nc3 Nc6 3.g3 g6",
-  "requires": [
-   "ad-start"
-  ],
-  "moves": "e4 c5 Nc3 Nc6 g3 g6 Bg2 Bg7 d3 d6 f4 e6 Nf3 Nge7",
-  "from": 2,
-  "why": {
-   "Nc6": "Develop and watch d4.",
-   "g6": "The Dragon bishop again. White's bishop on g2 meets yours on g7.",
-   "Bg7": "Same plan as always.",
-   "d6": "Take away e5 from White's pieces.",
-   "e6": "Take d5 away from White's knight and make room for the other knight.",
-   "Nge7": "Develop without blocking the bishop on g7. Next you castle."
-  },
-  "quiz": {
-   "before": "g6",
-   "q": "White played 3.g3 and will put a bishop on g2. What setup do you choose?",
-   "mark": [
-    "g6",
-    "g7"
-   ],
-   "options": [
-    {
-     "san": "d5",
-     "t": "...d5",
-     "why": "This loses a pawn. After 4.Nxd5 Nf6 5.Bg2 Nxd5 6.exd5 Nb4 7.Nf3 White has won a pawn and has a good game."
-    },
-    {
-     "san": "Qb6",
-     "t": "...Qb6",
-     "why": "The queen comes out too early. After 4.Bg2 e6 5.f4 d6 6.Nf3 Nf6 7.d3 White is a little better and your queen did nothing."
-    },
-    {
-     "san": "g6",
-     "t": "...g6",
-     "why": "Right. Your bishop meets his on the long diagonal, and the position stays level."
-    }
-   ],
-   "answer": 2
-  },
-  "plan": {
-   "text": "Castle, then play ...Rb8 and ...b5. You have the same pawn plan as the Dragon. If White plays f4 and Nf3, let him: you play ...O-O and ...Rb8.",
-   "q": "Against the Closed Sicilian, which move makes it hard for White's knight to use d5?",
-   "options": [
-    "...e6",
-    "...h6",
-    "...a6"
-   ],
-   "answer": 0
-  },
-  "group": "Anti-Sicilians: second moves other than 2.Nf3"
- },
- {
   "id": "ad-ross-oo",
   "name": "Rossolimo: 4.O-O Bg7 5.Re1 Nf6 6.c3 O-O 7.d4 d5",
   "requires": [
@@ -1986,59 +1766,6 @@ export const DRPIECES = [
   "group": "Main line: other fifth and sixth moves"
  },
  {
-  "id": "ad-gp",
-  "name": "Grand Prix: 2.Nc3 Nc6 3.f4 g6 4.Nf3 Bg7",
-  "requires": [
-   "ad-start"
-  ],
-  "moves": "e4 c5 Nc3 Nc6 f4 g6 Nf3 Bg7 Bc4 e6 f5 Nge7",
-  "from": 2,
-  "why": {
-   "Nc6": "Develop and watch d4.",
-   "g6": "Same setup. White's f4 pawn is not a danger to your bishop.",
-   "Bg7": "Same plan.",
-   "e6": "Stop the bishop on c4 from hitting f7, and keep White's pieces out of d5.",
-   "Nge7": "Develop and cover g6 and f5."
-  },
-  "quiz": {
-   "before": "g6",
-   "q": "White played 3.f4, the Grand Prix Attack. What setup do you choose?",
-   "mark": [
-    "f4",
-    "g7"
-   ],
-   "options": [
-    {
-     "san": "e5",
-     "t": "...e5",
-     "why": "This opens the centre while White is ahead in development. After 4.fxe5 Nge7 5.Nf3 Ng6 6.Bc4 Ncxe5 7.Nxe5 he keeps the better game."
-    },
-    {
-     "san": "g6",
-     "t": "...g6",
-     "why": "Right. White's f4 pawn has left his king weak, and your bishop will hit the long diagonal and e5."
-    },
-    {
-     "san": "d5",
-     "t": "...d5",
-     "why": "This loses a pawn. After 4.Nxd5 Nf6 5.Nc3 e5 6.fxe5 Ng4 7.Nf3 White is a pawn up and better."
-    }
-   ],
-   "answer": 1
-  },
-  "plan": {
-   "text": "If White takes 7.fxe6, take back with the f-pawn: ...fxe6. Then castle and play ...d5. If he plays 6.d3, play ...Nge7 and ...d5.",
-   "q": "What does ...e6 do?",
-   "options": [
-    "Wins a pawn",
-    "Takes away f7 from the bishop and d5 from the knight",
-    "Attacks the queen"
-   ],
-   "answer": 1
-  },
-  "group": "Anti-Sicilians: second moves other than 2.Nf3"
- },
- {
   "id": "ad-c3",
   "name": "3.c3 d5 4.exd5 Qxd5 5.d4 Nf6",
   "requires": [
@@ -2090,6 +1817,882 @@ export const DRPIECES = [
    "answer": 0
   },
   "group": "Other third moves: Rossolimo, 3.c3, 3.Nc3, 3.Bc4"
+ },
+ {
+  "id": "ad-f4",
+  "name": "Grand Prix: 2.f4 Nc6 3.Nf3 g6 4.Bc4 Bg7",
+  "requires": [
+   "ad-start"
+  ],
+  "moves": "e4 c5 f4 Nc6 Nf3 g6 Bc4 Bg7 d3 e6 O-O Nge7 c3 O-O a4 d5 Ba2 d4",
+  "from": 2,
+  "why": {
+   "Nc6": "Develop and watch d4. This is your set-up against every second move you do not know.",
+   "g6": "The Dragon move again. White's f4 pawn has left his king a little bare, and your bishop will use the long diagonal.",
+   "Bg7": "Same plan as always.",
+   "e6": "Take f7 away from the bishop on c4, and get ready for ...d5.",
+   "Nge7": "Develop without blocking the bishop on g7. The knight can go to f5 later.",
+   "O-O": "Castle. White has no quick attack on your king, so the short side is safe.",
+   "d5": "The central break. Hit the pawn on e4 and the bishop at once, while his pieces are not ready.",
+   "d4": "Gain space and hit c3. His bishop on a2 is shut out by your pawn on e6."
+  },
+  "quiz": {
+   "before": "Nc6",
+   "q": "White played 2.f4, the Grand Prix Attack. You want one set-up that works against all his plans. What is your second move?",
+   "mark": [
+    "f4",
+    "e4"
+   ],
+   "options": [
+    {
+     "san": "f5",
+     "t": "...f5",
+     "why": "This loses a pawn. After 3.exf5 Nf6 4.g4 g6 5.d3 d6 6.Bg2 White is a pawn up and his centre is safe."
+    },
+    {
+     "san": "Nc6",
+     "t": "...Nc6",
+     "why": "Right. The knight watches d4 and e5, and you can follow with ...g6 and ...Bg7 whatever White does."
+    },
+    {
+     "san": "Qb6",
+     "t": "...Qb6",
+     "why": "The queen comes out too early. After 3.Bc4 e6 4.Nf3 Nf6 5.Qe2 a6 6.Bb3 White has all his pieces out and your queen has done nothing."
+    }
+   ],
+   "answer": 1
+  },
+  "plan": {
+   "text": "Your plan against the Grand Prix is the same every time. Play ...Nc6, ...g6 and ...Bg7, then ...e6 and ...Nge7, castle short and break with ...d5: White's f4 pawn has weakened his own king, so the central break works well. Do not castle long into a pawn storm, and answer an early h4-h5 with ...d5 at once. Do not be afraid of Bb5: take back on c6 with the b-pawn and keep your two bishops. If he plays e5 after ...d4, play ...a6. (2...d5 is also good, but 2...Nc6 keeps your Dragon set-up.)",
+   "q": "What is your central break against the Grand Prix?",
+   "options": [
+    "...d5",
+    "...f5",
+    "...b5"
+   ],
+   "answer": 0
+  },
+  "group": "Grand Prix Attack: 2.f4 Nc6 3.Nf3 g6"
+ },
+ {
+  "id": "ad-f4-c3",
+  "name": "Grand Prix: 4.c3 Bg7 5.d4 d5",
+  "requires": [
+   "ad-f4"
+  ],
+  "moves": "e4 c5 f4 Nc6 Nf3 g6 c3 Bg7 d4 d5 e5 cxd4 cxd4 Nh6 Be2 Bg4 Be3 Nf5",
+  "from": 6,
+  "why": {
+   "Bg7": "Same plan as always.",
+   "d5": "Hit the centre at once. His pawns on e4 and d4 are not ready, and f4 has left e5 weak.",
+   "cxd4": "Open the c-file and take away his pawn on d4.",
+   "Nh6": "Your bishop on g7 is blocked by e5, so the knight goes round to f5 to hit d4.",
+   "Bg4": "Pin the knight on f3 and add pressure to d4.",
+   "Nf5": "A great square: the knight hits d4 and e3, and White cannot easily chase it."
+  },
+  "quiz": {
+   "before": "d5",
+   "q": "White played 4.c3 and then 5.d4, building a big centre. How do you hit it?",
+   "mark": [
+    "d4",
+    "e4"
+   ],
+   "options": [
+    {
+     "san": "d6",
+     "t": "...d6",
+     "why": "This is too slow. After 6.d5 Na5 7.Bd3 Rb8 8.O-O b5 9.Qe1 Nf6 White has space and your knight is on the edge."
+    },
+    {
+     "san": "a6",
+     "t": "...a6",
+     "why": "This is too slow. After 6.d5 Na5 7.Bd3 Nf6 8.O-O d6 9.Qe1 White has space and your knight is on the edge."
+    },
+    {
+     "san": "d5",
+     "t": "...d5",
+     "why": "Right. You hit the centre before it is ready. If he takes, you take back with the queen, and if he pushes e5 you hit d4."
+    }
+   ],
+   "answer": 2
+  },
+  "plan": {
+   "text": "After 4.c3 do not wait. When White builds the centre with d4, hit it with ...d5. If he pushes e5, take on d4 and bring the knight round: ...Nh6-f5, and ...Bg4 as well, because your bishop on g7 is shut in. If he takes 6.exd5, take back with the queen: ...Qxd5. If he plays 5.h4 instead of 5.d4, go to the next piece.",
+   "q": "How do you meet 5.d4 after 4.c3?",
+   "options": [
+    "With ...d5",
+    "With ...d6",
+    "With ...O-O"
+   ],
+   "answer": 0
+  },
+  "group": "Grand Prix Attack: 2.f4 Nc6 3.Nf3 g6"
+ },
+ {
+  "id": "ad-f4-h4",
+  "name": "Grand Prix: 4.c3 Bg7 5.h4 d5, the h-pawn rush",
+  "requires": [
+   "ad-f4-c3"
+  ],
+  "moves": "e4 c5 f4 Nc6 Nf3 g6 c3 Bg7 h4 d5 exd5 Qxd5 h5 Bg4 Qb3 Qxb3 axb3 Bxh5",
+  "from": 8,
+  "why": {
+   "d5": "Answer a flank rush with a blow in the centre. His king is still in the middle, and ...d5 hits e4 at once.",
+   "Qxd5": "Take back with the queen. It is safe here and White has no piece to chase it.",
+   "Bg4": "Pin the knight on f3 and take aim at h5. If he takes on g6, you take back and trade rooks.",
+   "Qxb3": "Trade queens. His attack loses its sting.",
+   "Bxh5": "Take the pawn. You are a pawn up with the better game."
+  },
+  "quiz": {
+   "before": "d5",
+   "q": "White played 5.h4 and wants h5. What do you play?",
+   "mark": [
+    "h4",
+    "d5"
+   ],
+   "options": [
+    {
+     "san": "d6",
+     "t": "...d6",
+     "why": "This is the move from your game. It is playable but slow: after 6.d4 cxd4 7.cxd4 Nf6 8.Nc3 O-O 9.Be3 his centre holds and his h-pawn is ready. The break ...d5 is much stronger."
+    },
+    {
+     "san": "a6",
+     "t": "...a6",
+     "why": "This is too slow. After 6.h5 d5 7.d3 Nf6 8.h6 Bf8 9.Nbd2 your bishop is shut in on f8."
+    },
+    {
+     "san": "d5",
+     "t": "...d5",
+     "why": "Right. The centre blow is the answer to a flank rush. Whatever he takes, you stand better."
+    }
+   ],
+   "answer": 2
+  },
+  "plan": {
+   "text": "Do not let the h-pawn frighten you. Answer a flank rush with a blow in the centre: 5...d5. If he takes, take back with the queen and play ...Bg4; if he pushes e5, play ...Nh6 and ...Nf5; if he plays 6.h5, take on e4: ...dxe4. Keep your king where it is safe: do not castle long into his pawn storm.",
+   "q": "How do you meet an early h4-h5?",
+   "options": [
+    "With a blow in the centre: ...d5",
+    "By castling long",
+    "By moving the king to f8"
+   ],
+   "answer": 0
+  },
+  "trap": {
+   "start": "e4 c5 f4 Nc6 Nf3 g6 c3 Bg7 h4 d6 h5 Nf6 hxg6 fxg6 Bc4 Nxe4 d3 Ng3 Rh2 Bg4 Kf2 Nf5 Qb3 d5 Bxd5 Qd7 Ng5",
+   "moves": "O-O-O Be6 Ncd4 cxd4 Nxd4 Bxd7+ Rxd7",
+   "text": "Game note (game 190330060698): Black answered 5.h4 with 5...d6 and not 5...d5!, which was much stronger (Stockfish: about +0.5 for Black against +1.7). Even so he won a pawn and was about +5 on move 10, then drifted. After 14.Ng5 he castled long with 14...O-O-O?? and 15.Be6! won the queen. The move was 14...Na5!, which hits the queen on b3 and keeps the game roughly level. Rule: when his bishop and knight both point at e6 and f7, check his forcing moves before you castle."
+  },
+  "group": "Grand Prix Attack: 2.f4 Nc6 3.Nf3 g6"
+ },
+ {
+  "id": "ad-f4-bb5",
+  "name": "Grand Prix: 4.Bb5 Bg7 5.Bxc6 bxc6",
+  "requires": [
+   "ad-f4"
+  ],
+  "moves": "e4 c5 f4 Nc6 Nf3 g6 Bb5 Bg7 Bxc6 bxc6 d3 Nf6 Nc3 d6 O-O O-O",
+  "from": 6,
+  "why": {
+   "Bg7": "Same plan. The pin on c6 is not a problem: if he takes, you take back and keep the two bishops.",
+   "bxc6": "Take back towards the centre. The pawns on c5 and c6 hold d4 and d5, and the b-file is open for your rook.",
+   "Nf6": "Develop and hit e4.",
+   "d6": "Support e5 and open the way for your bishop on c8.",
+   "O-O": "Castle. Your king is safe, and you can start ...Rb8 and ...c4 later."
+  },
+  "quiz": {
+   "before": "Bg7",
+   "q": "White played 4.Bb5 and pins your knight. What do you do?",
+   "mark": [
+    "b5",
+    "c6"
+   ],
+   "options": [
+    {
+     "san": "e5",
+     "t": "...e5",
+     "why": "This loses a pawn. After 5.fxe5 Bg7 6.Bxc6 dxc6 7.O-O h6 8.d3 White is a pawn up."
+    },
+    {
+     "san": "f5",
+     "t": "...f5",
+     "why": "This weakens your king. After 5.Bxc6 dxc6 6.e5 Be6 7.d3 c4 8.Nc3 White has space and an easy game."
+    },
+    {
+     "san": "Bg7",
+     "t": "...Bg7",
+     "why": "Right. If he takes on c6 you take back with the pawn and you have the two bishops. You do not need to fear the pin."
+    }
+   ],
+   "answer": 2
+  },
+  "plan": {
+   "text": "Do not mind the doubled pawns. You get the two bishops and an open b-file, and the pawns on c5 and c6 hold d4 and d5. Play ...Nf6, ...d6 and castle, then ...Rb8 and ...c4 or ...a5. White is a little better in the books, but his position has no target.",
+   "q": "What do you get for the doubled pawns after Bxc6 bxc6?",
+   "options": [
+    "The two bishops and the open b-file",
+    "A quick attack on his king",
+    "Nothing"
+   ],
+   "answer": 0
+  },
+  "group": "Grand Prix Attack: 2.f4 Nc6 3.Nf3 g6"
+ },
+ {
+  "id": "ad-f4-d4",
+  "name": "Grand Prix: 4.d4 cxd4 5.Nxd4 Bg7",
+  "requires": [
+   "ad-f4"
+  ],
+  "moves": "e4 c5 f4 Nc6 Nf3 g6 d4 cxd4 Nxd4 Bg7 Nb3 Nf6 Nc3 d6 Be2 O-O",
+  "from": 6,
+  "why": {
+   "cxd4": "Take the pawn. White has given up his centre for nothing.",
+   "Bg7": "The Accelerated Dragon you already know, with an extra f4 for White.",
+   "Nf6": "Develop and hit e4.",
+   "d6": "Support e5 and open the way for your bishop on c8.",
+   "O-O": "Castle. Your king is safe, and you can play ...Qb6 or ...e5 later."
+  },
+  "quiz": {
+   "before": "cxd4",
+   "q": "White played 4.d4 and offers a trade in the centre. What do you do?",
+   "mark": [
+    "d4",
+    "c5"
+   ],
+   "options": [
+    {
+     "san": "d6",
+     "t": "...d6",
+     "why": "This loses a pawn. After 5.d5 Nd4 6.Nxd4 cxd4 7.Qxd4 Nf6 8.Bb5+ White is a pawn up."
+    },
+    {
+     "san": "cxd4",
+     "t": "...cxd4",
+     "why": "Right. You take, play ...Bg7 and you are in your own Accelerated Dragon."
+    },
+    {
+     "san": "e6",
+     "t": "...e6",
+     "why": "This is too passive. After 5.d5 exd5 6.exd5 Nd4 7.Nxd4 cxd4 8.Qxd4 White is a pawn up."
+    }
+   ],
+   "answer": 1
+  },
+  "plan": {
+   "text": "If he plays 4.d4, take: ...cxd4 and ...Bg7. It is your Accelerated Dragon with a loose f4 pawn. Play ...Nf6, ...d6 and castle. If he takes on c6 with Nxc6, take back with the b-pawn and put your rook on b8.",
+   "q": "What do you play against 4.d4?",
+   "options": [
+    "...cxd4 and ...Bg7",
+    "...d6",
+    "...e6"
+   ],
+   "answer": 0
+  },
+  "group": "Grand Prix Attack: 2.f4 Nc6 3.Nf3 g6"
+ },
+ {
+  "id": "ad-alapin",
+  "name": "Alapin: 2.c3 d5 3.exd5 Qxd5 4.d4 Nf6",
+  "requires": [
+   "ad-start"
+  ],
+  "moves": "e4 c5 c3 d5 exd5 Qxd5 d4 Nf6 Nf3 Bg4 Be2 e6 O-O Nc6",
+  "from": 2,
+  "why": {
+   "d5": "Hit the centre at once. If White takes, your queen takes back and his centre plan is over.",
+   "Qxd5": "Take back with the queen. It is safe here, because White's knight on b1 has no good square to chase it.",
+   "Nf6": "Develop and get ready to castle.",
+   "Bg4": "Pin the knight on f3 and develop. This is your most active bishop.",
+   "e6": "Open the road for the bishop on f8 and keep your pawn on c5 safe.",
+   "Nc6": "Add pressure to d4. You will trade on d4 and have an easy game."
+  },
+  "quiz": {
+   "before": "d5",
+   "q": "White played 2.c3 to build a big centre with d4. How do you stop it?",
+   "mark": [
+    "d5",
+    "d4"
+   ],
+   "options": [
+    {
+     "san": "d5",
+     "t": "...d5",
+     "why": "Right. You hit the centre first. If he takes, your queen takes back and he has lost his centre plan."
+    },
+    {
+     "san": "Qb6",
+     "t": "...Qb6",
+     "why": "The queen hits b2, but 3.d4 e6 4.d5 Nf6 5.Na3 d6 6.Ne2 and White has more space while your queen has done nothing."
+    },
+    {
+     "san": "g6",
+     "t": "...g6",
+     "why": "This is the Dragon habit, and it lets White build the centre for free after 3.d4. In your game 3...c4? then lost a pawn at once to 4.Bxc4. Hit the centre first: 2...d5."
+    }
+   ],
+   "answer": 0
+  },
+  "plan": {
+   "text": "After 2.c3 play 2...d5, not 2...g6: you hit the centre before it exists. Take back on d5 with the queen, play ...Nf6, ...Bg4 and ...e6, trade on d4 and castle short. After 3.exd5 Qxd5 4.d4 Nf6 the game is level. If he plays 3.e5, play ...Nc6 and ...Bf5. If he plays 4.Nf3 or 6.dxc5, see the next pieces.",
+   "q": "What is the point of 2...d5?",
+   "options": [
+    "Attack the king",
+    "Hit the centre before White builds it",
+    "Win the e4 pawn"
+   ],
+   "answer": 1
+  },
+  "trap": {
+   "start": "e4 c5 c3 g6 d4",
+   "moves": "c4 Bxc4 Bg7 Nf3 e6 O-O Nf6 e5 Ne4 Re1",
+   "text": "Game note (game 189779252308): Black answered 2.c3 with 2...g6 and after 3.d4 played 3...c4? The pawn is lost at once to 4.Bxc4, and White has a big centre and a free development (Stockfish: about +3.5). After 2.c3 play 2...d5 at once. If you do reach 2...g6 3.d4, play 3...d5 or 3...cxd4, never 3...c4."
+  },
+  "group": "Alapin: 2.c3 d5"
+ },
+ {
+  "id": "ad-alapin-2",
+  "name": "Alapin: 8.Be3 cxd4 9.cxd4 Be7",
+  "requires": [
+   "ad-alapin"
+  ],
+  "moves": "e4 c5 c3 d5 exd5 Qxd5 d4 Nf6 Nf3 Bg4 Be2 e6 O-O Nc6 Be3 cxd4 cxd4 Be7 Nc3 Qd6 h3 Bh5 Qb3 O-O",
+  "from": 15,
+  "why": {
+   "cxd4": "Open the c-file and take the pawn. White has an isolated d-pawn.",
+   "Be7": "Get ready to castle. Do not take on f3 yet.",
+   "Qd6": "Step off the knight's attack and hit d4. The queen is well placed here.",
+   "Bh5": "Keep the pin on the knight on f3. Do not trade yet.",
+   "O-O": "Castle. Your king is safe, and White has an isolated pawn to worry about."
+  },
+  "quiz": {
+   "before": "Be7",
+   "q": "White took back on d4 with the pawn. How do you continue?",
+   "mark": [
+    "e7",
+    "d4"
+   ],
+   "options": [
+    {
+     "san": "Be7",
+     "t": "...Be7",
+     "why": "Right. You get ready to castle and keep the pin on the knight."
+    },
+    {
+     "san": "Bxf3",
+     "t": "...Bxf3",
+     "why": "This is too early. After 10.Bxf3 Qd7 11.Nc3 Rd8 12.Qe2 Be7 13.Rad1 White has the bishop pair and a big centre."
+    },
+    {
+     "san": "Nxd4",
+     "t": "...Nxd4",
+     "why": "This loses a piece. After 10.Bxd4 Qd7 11.Nc3 Bxf3 12.Bxf3 Rc8 13.Be5 you are far behind."
+    }
+   ],
+   "answer": 0
+  },
+  "plan": {
+   "text": "White has an isolated pawn on d4. Put your rooks on c8 and d8, and play ...Rac8 and ...Rfd8, and trade pieces with ...Nd5. The position is equal and you have a clear target.",
+   "q": "What is the target in this line?",
+   "options": [
+    "The pawn on d4",
+    "The pawn on a2",
+    "The king on g1"
+   ],
+   "answer": 0
+  },
+  "group": "Alapin: 2.c3 d5",
+  "trap": {
+   "start": "e4 c5 c3 d5 exd5 Qxd5 d4 Nf6 Nf3 Bg4 Be2 e6 O-O Nc6 Be3",
+   "moves": "Nxd4 cxd4 cxd4 Qa4+ Nd7 Bxd4",
+   "text": "8...Nxd4? 9.cxd4 cxd4 10.Qa4+ is check, and after 10...Nd7 your knight is pinned to your king. After 11.Bxd4 your pieces cannot all be saved and you lose a piece or more."
+  }
+ },
+ {
+  "id": "ad-alapin-e5",
+  "name": "Alapin: 2.c3 d5 3.e5 Nc6 4.d4 Bf5",
+  "requires": [
+   "ad-alapin"
+  ],
+  "moves": "e4 c5 c3 d5 e5 Nc6 d4 Bf5 Nf3 e6 Be2 Nge7 O-O cxd4 cxd4 Be4",
+  "from": 5,
+  "why": {
+   "Nc6": "Develop and hit d4. White's e5 pawn is now a target.",
+   "Bf5": "The bishop gets outside the pawn chain before ...e6 shuts it in.",
+   "e6": "Solid. It supports the pawn on d5 and prepares ...Nge7.",
+   "Nge7": "The knight goes to f5 or g6 and does not block the bishop.",
+   "cxd4": "Take the pawn. After cxd4 the c-file is yours.",
+   "Be4": "A fine square for the bishop. It hits the knight on f3 and ties White down."
+  },
+  "quiz": {
+   "before": "Bf5",
+   "q": "White played 3.e5. The pawn chain is closed. Where does your c8 bishop go?",
+   "mark": [
+    "f5",
+    "g4"
+   ],
+   "options": [
+    {
+     "san": "Bf5",
+     "t": "...Bf5",
+     "why": "Right. You free the bishop before ...e6. White has no good way to attack it."
+    },
+    {
+     "san": "Bg4",
+     "t": "...Bg4",
+     "why": "This loses a piece for nothing. After 5.Qxg4 cxd4 6.cxd4 Qb6 7.Bd3 Black has no compensation."
+    },
+    {
+     "san": "Qb6",
+     "t": "...Qb6",
+     "why": "This loses a pawn. After 5.dxc5 Qxc5 6.b4 Qb6 7.Qxd5 you are a pawn down."
+    }
+   ],
+   "answer": 0
+  },
+  "plan": {
+   "text": "You get an easy game and the same pawn structure as in the French Defence. Play ...Nge7, ...Nf5 and ...cxd4. White's e5 pawn is a target. Do not rush with ...f6.",
+   "q": "Why do you put the bishop outside the chain first?",
+   "options": [
+    "It would be locked in by ...e6",
+    "To hit the king",
+    "To trade queens"
+   ],
+   "answer": 0
+  },
+  "group": "Alapin: 2.c3 d5"
+ },
+ {
+  "id": "ad-alapin-nf3",
+  "name": "Alapin: 4.Nf3 Nf6 5.d4 Bg4",
+  "requires": [
+   "ad-alapin"
+  ],
+  "moves": "e4 c5 c3 d5 exd5 Qxd5 Nf3 Nf6 d4 Bg4 Be2 e6 O-O Nc6 h3 Bh5 Be3 cxd4 cxd4 Be7",
+  "from": 6,
+  "why": {
+   "Nf6": "Develop and hit e4, as in the main line. Your queen is safe.",
+   "Bg4": "Pin the knight on f3. This is your most active bishop.",
+   "e6": "Open the way for the bishop on f8 and protect d5.",
+   "Nc6": "Add pressure to d4.",
+   "Bh5": "Keep the pin. Do not trade on f3 yet.",
+   "cxd4": "Open the c-file and take the pawn. White has an isolated d-pawn.",
+   "Be7": "Get ready to castle. Do not take on f3 yet."
+  },
+  "quiz": {
+   "before": "Nf6",
+   "q": "White played 4.Nf3 instead of 4.d4. What do you play?",
+   "mark": [
+    "f3",
+    "d5"
+   ],
+   "options": [
+    {
+     "san": "Qd6",
+     "t": "...Qd6",
+     "why": "The queen is exposed here. After 5.Na3 e6 6.g3 Nf6 7.d4 Nc6 8.Bg2 White develops with gain of time."
+    },
+    {
+     "san": "Qf5",
+     "t": "...Qf5",
+     "why": "The queen runs into tempo moves. After 5.Na3 a6 6.Nc4 Nc6 7.d4 cxd4 8.Bd3 White is far ahead in development."
+    },
+    {
+     "san": "Nf6",
+     "t": "...Nf6",
+     "why": "Right. The knight develops and hits e4, and after 5.d4 Bg4 you are in the main line."
+    }
+   ],
+   "answer": 2
+  },
+  "plan": {
+   "text": "Same game, different move order. Develop with ...Nf6 and ...Bg4, then ...e6 and ...Nc6. If he plays h3, retreat the bishop to h5 and keep the pin. After the trade on d4, White has an isolated pawn: put your pieces on c8 and d8 and keep the pin.",
+   "q": "What do you do with the bishop after h3?",
+   "options": [
+    "Retreat it to h5 and keep the pin",
+    "Take on f3 at once",
+    "Retreat it to c8"
+   ],
+   "answer": 0
+  },
+  "group": "Alapin: 2.c3 d5"
+ },
+ {
+  "id": "ad-alapin-dxc5",
+  "name": "Alapin: 6.dxc5 Qxc5",
+  "requires": [
+   "ad-alapin"
+  ],
+  "moves": "e4 c5 c3 d5 exd5 Qxd5 d4 Nf6 Nf3 Bg4 dxc5 Qxc5 Be2 e6 O-O Be7",
+  "from": 10,
+  "why": {
+   "Qxc5": "Take the pawn back with the queen. It is safe on c5, and it hits c3.",
+   "e6": "Open the way for the bishop on f8 and guard d5.",
+   "Be7": "Get ready to castle."
+  },
+  "quiz": {
+   "before": "Qxc5",
+   "q": "White took on c5. How do you win the pawn back?",
+   "mark": [
+    "c5",
+    "d5"
+   ],
+   "options": [
+    {
+     "san": "Nbd7",
+     "t": "...Nbd7",
+     "why": "This does not win the pawn back. After 7.Qxd5 Nxd5 8.Bc4 e6 9.b4 a5 10.O-O White keeps his extra pawn."
+    },
+    {
+     "san": "e6",
+     "t": "...e6",
+     "why": "This loses time and the pawn. After 7.Bb5+ Nc6 8.Qxd5 exd5 9.b4 Bxf3 10.gxf3 White is a pawn up with a safe king."
+    },
+    {
+     "san": "Qxc5",
+     "t": "...Qxc5",
+     "why": "Right. You win the pawn back at once and your pieces are active."
+    }
+   ],
+   "answer": 2
+  },
+  "plan": {
+   "text": "After dxc5 take back with the queen. Then play ...e6 and ...Be7 and castle. If he checks with Qa4+, block with ...Nbd7. Your pieces are active and the position is level.",
+   "q": "How do you answer dxc5?",
+   "options": [
+    "Take back with ...Qxc5",
+    "Play ...e5",
+    "Play ...Nc6"
+   ],
+   "answer": 0
+  },
+  "group": "Alapin: 2.c3 d5"
+ },
+ {
+  "id": "ad-closed",
+  "name": "Closed Sicilian: 2.Nc3 Nc6 3.g3 g6",
+  "requires": [
+   "ad-start"
+  ],
+  "moves": "e4 c5 Nc3 Nc6 g3 g6 Bg2 Bg7 d3 d6 f4 e6 Nf3 Nge7",
+  "from": 2,
+  "why": {
+   "Nc6": "Develop and watch d4.",
+   "g6": "The Dragon bishop again. White's bishop on g2 meets yours on g7.",
+   "Bg7": "Same plan as always.",
+   "d6": "Take away e5 from White's pieces.",
+   "e6": "Take d5 away from White's knight and make room for the other knight.",
+   "Nge7": "Develop without blocking the bishop on g7. Next you castle."
+  },
+  "quiz": {
+   "before": "g6",
+   "q": "White played 3.g3 and will put a bishop on g2. What setup do you choose?",
+   "mark": [
+    "g6",
+    "g7"
+   ],
+   "options": [
+    {
+     "san": "d5",
+     "t": "...d5",
+     "why": "This loses a pawn. After 4.Nxd5 Nf6 5.Bg2 Nxd5 6.exd5 Nb4 7.Nf3 White has won a pawn and has a good game."
+    },
+    {
+     "san": "Qb6",
+     "t": "...Qb6",
+     "why": "The queen comes out too early. After 4.Bg2 e6 5.f4 d6 6.Nf3 Nf6 7.d3 White is a little better and your queen did nothing."
+    },
+    {
+     "san": "g6",
+     "t": "...g6",
+     "why": "Right. Your bishop meets his on the long diagonal, and the position stays level."
+    }
+   ],
+   "answer": 2
+  },
+  "plan": {
+   "text": "The plan against the Closed Sicilian is the Dragon set-up with ...e6 and ...Nge7: castle, then push the queenside pawns with ...Rb8 and ...b5. White's king is on the kingside, so your pawn storm is faster than his. Do not hurry ...f5 or ...d5: played too early they lose a pawn to Bxc5 or exf5. If White plays 3.f4 instead of 3.g3, see the Grand Prix piece below.",
+   "q": "Against the Closed Sicilian, which move makes it hard for White's knight to use d5?",
+   "options": [
+    "...e6",
+    "...h6",
+    "...a6"
+   ],
+   "answer": 0
+  },
+  "group": "Closed Sicilian: 2.Nc3 Nc6 3.g3 or 3.f4"
+ },
+ {
+  "id": "ad-gp",
+  "name": "Grand Prix: 2.Nc3 Nc6 3.f4 g6 4.Nf3 Bg7",
+  "requires": [
+   "ad-start"
+  ],
+  "moves": "e4 c5 Nc3 Nc6 f4 g6 Nf3 Bg7 Bc4 e6 f5 Nge7",
+  "from": 2,
+  "why": {
+   "Nc6": "Develop and watch d4.",
+   "g6": "Same setup. White's f4 pawn is not a danger to your bishop.",
+   "Bg7": "Same plan.",
+   "e6": "Stop the bishop on c4 from hitting f7, and keep White's pieces out of d5.",
+   "Nge7": "Develop and cover g6 and f5."
+  },
+  "quiz": {
+   "before": "g6",
+   "q": "White played 3.f4, the Grand Prix Attack. What setup do you choose?",
+   "mark": [
+    "f4",
+    "g7"
+   ],
+   "options": [
+    {
+     "san": "e5",
+     "t": "...e5",
+     "why": "This opens the centre while White is ahead in development. After 4.fxe5 Nge7 5.Nf3 Ng6 6.Bc4 Ncxe5 7.Nxe5 he keeps the better game."
+    },
+    {
+     "san": "g6",
+     "t": "...g6",
+     "why": "Right. White's f4 pawn has left his king weak, and your bishop will hit the long diagonal and e5."
+    },
+    {
+     "san": "d5",
+     "t": "...d5",
+     "why": "This loses a pawn. After 4.Nxd5 Nf6 5.Nc3 e5 6.fxe5 Ng4 7.Nf3 White is a pawn up and better."
+    }
+   ],
+   "answer": 1
+  },
+  "plan": {
+   "text": "If White takes 7.fxe6, take back with the f-pawn: ...fxe6. Then castle and play ...d5. If he plays 6.d3, play ...Nge7 and ...d5.",
+   "q": "What does ...e6 do?",
+   "options": [
+    "Wins a pawn",
+    "Takes away f7 from the bishop and d5 from the knight",
+    "Attacks the queen"
+   ],
+   "answer": 1
+  },
+  "group": "Closed Sicilian: 2.Nc3 Nc6 3.g3 or 3.f4"
+ },
+ {
+  "id": "ad-closed-oo",
+  "name": "Closed Sicilian: 8.O-O O-O 9.Be3 Rb8",
+  "requires": [
+   "ad-closed"
+  ],
+  "moves": "e4 c5 Nc3 Nc6 g3 g6 Bg2 Bg7 d3 d6 f4 e6 Nf3 Nge7 O-O O-O Be3 Rb8 a4 a6 Bf2 b5 axb5 axb5",
+  "from": 14,
+  "why": {
+   "O-O": "Castle. Your king is safe, and White has no quick way to open the g-file.",
+   "Rb8": "The rook goes behind the b-pawn. You will push ...b5 to open the queenside, where his king is not.",
+   "a6": "Get ready for ...b5 and keep his knight away from b5.",
+   "b5": "The pawn storm. Your pawns go forward faster than his, and his knight on c3 loses its best squares.",
+   "axb5": "Take back with the a-pawn. The a-file is open for your rook, and his pawn on a4 is gone."
+  },
+  "quiz": {
+   "before": "Rb8",
+   "q": "You are castled and White played 9.Be3. What is your plan?",
+   "mark": [
+    "b8",
+    "b5"
+   ],
+   "options": [
+    {
+     "san": "f5",
+     "t": "...f5",
+     "why": "This is too early. After 10.Bf2 Nd4 11.Nxd4 cxd4 12.Nb5 Qb6 13.a4 White has the better game and a strong knight on b5."
+    },
+    {
+     "san": "Rb8",
+     "t": "...Rb8",
+     "why": "Right. The rook supports ...b5, and your queenside pawns can go forward while he plays on the other wing."
+    },
+    {
+     "san": "d5",
+     "t": "...d5",
+     "why": "This loses a pawn. After 10.Bxc5 b6 11.Bxe7 Nxe7 12.e5 d4 13.Ne4 White is a pawn up and better."
+    }
+   ],
+   "answer": 1
+  },
+  "plan": {
+   "text": "Play ...Rb8, ...a6 and ...b5. White has his pieces on the kingside, so your pawn storm on the other wing is faster. Keep ...f5 and ...d5 for later: played now they run into Bxc5.",
+   "q": "What is your plan on the queenside?",
+   "options": [
+    "...Rb8 and ...b5",
+    "...f5 at once",
+    "...Qa5 and ...Qa3"
+   ],
+   "answer": 0
+  },
+  "group": "Closed Sicilian: 2.Nc3 Nc6 3.g3 or 3.f4"
+ },
+ {
+  "id": "ad-closed-nge2",
+  "name": "Closed Sicilian: 6.Nge2 e6 7.O-O Nge7",
+  "requires": [
+   "ad-closed"
+  ],
+  "moves": "e4 c5 Nc3 Nc6 g3 g6 Bg2 Bg7 d3 d6 Nge2 e6 O-O Nge7 Be3 O-O Qd2 Rb8 Bh6 Bxh6 Qxh6 b5",
+  "from": 10,
+  "why": {
+   "e6": "Take d5 away from his knights and make room for the other knight.",
+   "Nge7": "Develop without blocking the bishop on g7.",
+   "O-O": "Castle. Your king is safe.",
+   "Rb8": "Get ready for ...b5. White is not ready for ...f5 or ...d5 either, so the quiet plan is best.",
+   "Bxh6": "Take his bishop, or he takes yours and his queen jumps in.",
+   "b5": "The pawn storm. His king is on the same side as his queen, so your attack comes first."
+  },
+  "quiz": {
+   "before": "Rb8",
+   "q": "White played 9.Qd2, aiming for Bh6. What do you play?",
+   "mark": [
+    "b8",
+    "b5"
+   ],
+   "options": [
+    {
+     "san": "f5",
+     "t": "...f5",
+     "why": "This is too early. After 10.d4 cxd4 11.Nxd4 fxe4 12.Nxe4 d5 13.Ng5 White has the better game."
+    },
+    {
+     "san": "d5",
+     "t": "...d5",
+     "why": "This loses a pawn. After 10.Bxc5 d4 11.Nb5 b6 12.Bxe7 Qxe7 13.e5 White is a pawn up."
+    },
+    {
+     "san": "Rb8",
+     "t": "...Rb8",
+     "why": "Right. The rook gets ready for ...b5 and White has nothing quick."
+    }
+   ],
+   "answer": 2
+  },
+  "plan": {
+   "text": "When White plays Nge2 and no f4, keep the same plan: ...e6, ...Nge7, castle, ...Rb8 and ...b5. Do not hurry ...f5: it needs more pieces behind it. If he plays Bh6, take it with ...Bxh6.",
+   "q": "What do you do against Bh6?",
+   "options": [
+    "Take it: ...Bxh6",
+    "Move the bishop to h8",
+    "Play ...f6"
+   ],
+   "answer": 0
+  },
+  "group": "Closed Sicilian: 2.Nc3 Nc6 3.g3 or 3.f4"
+ },
+ {
+  "id": "ad-d3",
+  "name": "King's Indian Attack: 2.d3 Nc6 3.Nf3 g6 4.g3 Bg7",
+  "requires": [
+   "ad-start"
+  ],
+  "moves": "e4 c5 d3 Nc6 Nf3 g6 g3 Bg7 Bg2 d6 O-O e5 c4 Nge7 Nc3 O-O Rb1 Bg4 h3 Be6",
+  "from": 2,
+  "why": {
+   "Nc6": "Develop and watch d4, as against everything.",
+   "g6": "The Dragon move again.",
+   "Bg7": "Same plan as always. White has built a Dragon of his own, so you meet his bishop with yours.",
+   "d6": "Take e5 and get ready to take the centre.",
+   "e5": "Take the centre. White has not played d4, so the pawn on e5 is safe and gives you space.",
+   "Nge7": "Develop without blocking your bishop on g7.",
+   "O-O": "Castle. Your king is safe.",
+   "Bg4": "Pin the knight on f3 and ask White what he wants.",
+   "Be6": "Hit the pawn on c4 and keep your bishop out of the way."
+  },
+  "quiz": {
+   "before": "Nc6",
+   "q": "White played 2.d3 and plans g3, Bg2 and Nf3. What is your second move?",
+   "mark": [
+    "d3",
+    "c6"
+   ],
+   "options": [
+    {
+     "san": "d5",
+     "t": "...d5",
+     "why": "This is too early. After 3.exd5 Qxd5 4.Nc3 Qd8 5.g3 Nf6 6.Bg2 White is ahead in development."
+    },
+    {
+     "san": "Nc6",
+     "t": "...Nc6",
+     "why": "Right. The knight watches d4 and e5, and you are ready for ...g6, ...Bg7 and ...e5."
+    },
+    {
+     "san": "b6",
+     "t": "...b6",
+     "why": "This is too slow. After 3.Nf3 Bb7 4.Be2 Nc6 5.O-O Nf6 6.Re1 White has the better development."
+    }
+   ],
+   "answer": 1
+  },
+  "plan": {
+   "text": "Against the King's Indian Attack (d3, g3, Bg2, Nf3 and castling) you have a free hand. Play ...Nc6, ...g6, ...Bg7 and ...d6, then take the centre with ...e5 and ...Nge7, castle, and play ...Be6 or ...Rb8 with ...b5 on the queenside. Do not play ...d5 early: his pieces are ready for it. If he plays f4 instead, see the next piece.",
+   "q": "Which pawn takes the centre against the King's Indian Attack?",
+   "options": [
+    "...e5",
+    "...d5 at once",
+    "...f5"
+   ],
+   "answer": 0
+  },
+  "group": "King's Indian Attack: 2.d3"
+ },
+ {
+  "id": "ad-d3-f4",
+  "name": "King's Indian Attack: 3.g3 g6 4.Bg2 Bg7 5.f4 d6",
+  "requires": [
+   "ad-d3"
+  ],
+  "moves": "e4 c5 d3 Nc6 g3 g6 Bg2 Bg7 f4 d6 Nf3 e6 O-O Nge7 c3 O-O",
+  "from": 4,
+  "why": {
+   "g6": "The Dragon move again.",
+   "Bg7": "Same plan as always.",
+   "d6": "Take e5 and keep your pawns flexible.",
+   "e6": "Make room for the knight on e7 and take d5 away from his pieces.",
+   "Nge7": "Develop without blocking the bishop on g7.",
+   "O-O": "Castle. Your king is safe, and you can start ...b5 on the queenside."
+  },
+  "quiz": {
+   "before": "e6",
+   "q": "White developed with 6.Nf3. What is your set-up?",
+   "mark": [
+    "e6",
+    "e7"
+   ],
+   "options": [
+    {
+     "san": "Bg4",
+     "t": "...Bg4",
+     "why": "This gives up your bishop for nothing. After 7.h3 Bxf3 8.Qxf3 e6 9.c3 Nge7 10.O-O White has the two bishops."
+    },
+    {
+     "san": "f5",
+     "t": "...f5",
+     "why": "This is too early. After 7.O-O Nf6 8.Nbd2 O-O 9.c3 Kh8 10.Qe2 White has the better pawns and more space."
+    },
+    {
+     "san": "e6",
+     "t": "...e6",
+     "why": "Right. The pawn makes room for the knight on e7, takes d5 away from his pieces and keeps your bishop on g7 open."
+    }
+   ],
+   "answer": 2
+  },
+  "plan": {
+   "text": "If White plays f4, keep the same set-up: ...d6, ...e6, ...Nge7 and castle. Then play ...b5 and ...Rb8 on the queenside, as in the Closed Sicilian. Do not play ...f5: after exf5 he has the better pawns.",
+   "q": "What do you do against 5.f4?",
+   "options": [
+    "Play ...d6 and go on with ...e6 and ...Nge7",
+    "Play ...f5",
+    "Play ...e5 at once"
+   ],
+   "answer": 0
+  },
+  "group": "King's Indian Attack: 2.d3"
  },
  {
   "id": "ad-morra",
@@ -2776,59 +3379,7 @@ export const DRPIECES = [
    ],
    "answer": 0
   },
-  "group": "Anti-Sicilians: second moves other than 2.Nf3"
- },
- {
-  "id": "ad-2f4",
-  "name": "2.f4 d5 3.exd5 Nf6",
-  "requires": [
-   "ad-start"
-  ],
-  "moves": "e4 c5 f4 d5 exd5 Nf6 Nf3 Nxd5 Nc3 e6",
-  "from": 2,
-  "why": {
-   "d5": "Hit the centre. White's f4 weakens his king, so ...d5 is very strong.",
-   "Nf6": "Hit the pawn on d5 and get a piece out. You take it back next move.",
-   "Nxd5": "The knight sits on a great square in the middle.",
-   "e6": "Open the way for your bishop on f8 and finish your development."
-  },
-  "quiz": {
-   "before": "d5",
-   "q": "White played 2.f4. How do you take the centre?",
-   "mark": [
-    "d5",
-    "e4"
-   ],
-   "options": [
-    {
-     "san": "e5",
-     "t": "...e5",
-     "why": "This gives White an easy game. After 3.Nf3 exf4 4.d4 cxd4 5.Bxf4 Nc6 6.Bc4 he is ahead in development."
-    },
-    {
-     "san": "Qb6",
-     "t": "...Qb6",
-     "why": "The queen comes out too early. After 3.b3 e6 4.c4 Qc7 5.g3 b5 6.cxb5 White gets space and your queen has done nothing."
-    },
-    {
-     "san": "d5",
-     "t": "...d5",
-     "why": "Right. White's f4 weakens his own king, so you hit the centre at once."
-    }
-   ],
-   "answer": 2
-  },
-  "plan": {
-   "text": "Develop with ...Be7 and castle. White's f4 has weakened his king: the e1-h4 diagonal is open. The game is level. If White checks with 6.Bb5+, block with ...Bd7, and after 7.Bxd7+ take back with the knight: ...Nxd7.",
-   "q": "Why is 2.f4 not so strong?",
-   "options": [
-    "It weakens White's own king",
-    "It loses a pawn",
-    "It blocks the queen"
-   ],
-   "answer": 0
-  },
-  "group": "Anti-Sicilians: second moves other than 2.Nf3"
+  "group": "Other second moves: 2.Bc4, 2.b3, 2.b4"
  },
  {
   "id": "ad-2b3",
@@ -2885,7 +3436,7 @@ export const DRPIECES = [
    "moves": "g6 Bxh8",
    "text": "After 3.Bb2 the long diagonal points at h8. If you play your usual 3...g6?, 4.Bxh8 wins your rook."
   },
-  "group": "Anti-Sicilians: second moves other than 2.Nf3"
+  "group": "Other second moves: 2.Bc4, 2.b3, 2.b4"
  },
  {
   "id": "ad-2b4",
@@ -2939,7 +3490,7 @@ export const DRPIECES = [
    ],
    "answer": 0
   },
-  "group": "Anti-Sicilians: second moves other than 2.Nf3"
+  "group": "Other second moves: 2.Bc4, 2.b3, 2.b4"
  }
 ];
 
@@ -2972,7 +3523,11 @@ export const DRORDER = [
  "ad-alapin",
  "ad-alapin-2",
  "ad-alapin-e5",
+ "ad-alapin-nf3",
+ "ad-alapin-dxc5",
  "ad-closed",
+ "ad-closed-oo",
+ "ad-closed-nge2",
  "ad-ross-oo",
  "ad-ross-oo-2",
  "ad-ross-e5",
@@ -2983,6 +3538,11 @@ export const DRORDER = [
  "ad-6nxc6-bg5",
  "ad-6nb3",
  "ad-gp",
+ "ad-f4",
+ "ad-f4-c3",
+ "ad-f4-h4",
+ "ad-f4-bb5",
+ "ad-f4-d4",
  "ad-c3",
  "ad-morra",
  "ad-morra-4bc4",
@@ -2996,8 +3556,9 @@ export const DRORDER = [
  "ad-morra-bf4",
  "ad-morra-bg5",
  "ad-morra-bb5",
+ "ad-d3",
+ "ad-d3-f4",
  "ad-2bc4",
- "ad-2f4",
  "ad-2b3",
  "ad-2b4"
 ];
