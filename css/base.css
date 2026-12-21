@@ -382,7 +382,7 @@ body.norep .tabs{grid-template-columns:repeat(4,1fr)}body.norep .tabs .tab-op{di
 .back{display:grid;place-items:center;width:40px;height:44px;margin-left:-10px;color:var(--ink)}
 .tcards{display:grid;gap:10px;margin:0 0 24px}
 .tcard{display:block;padding:14px 16px;border-radius:18px;background:var(--surface);text-decoration:none;color:var(--ink);border:1px solid color-mix(in srgb,var(--c,var(--a-openings)) 14%,transparent)}
-.tcard .tc-top{display:flex;justify-content:space-between;gap:10px;align-items:baseline}
+.tcard .tc-top{display:flex;justify-content:space-between;gap:10px;align-items:baseline}.tcard .tc-top .tag{flex:none}
 .tcard b{font-size:calc(17px*var(--desk-scale,1))}.tcard small{color:var(--soft);font-size:calc(13px*var(--desk-scale,1));display:block}
 .tcard .meter{margin:10px 0 4px;height:6px}.tcard .meter i.good{background:var(--a-openings)}
 /* a prep tree's card (Openings, under Prep): the link part and the switch that puts it in the daily plan */
