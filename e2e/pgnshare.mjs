@@ -221,6 +221,9 @@ export async function pgnshare({ url, browser }) {
       await shot(page, `pgnshare-list-${phone ? 'phone' : '3440'}-${lang}`);
       await closeSheet(page);
       check(dev, 'the game row still opens its game (the link is not covered by the ⋯)', await page.evaluate(() => { const a = document.querySelector('.gi a.item'), r = a.getBoundingClientRect(), x = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2); return a.contains(x); }));
+      await page.click('.gi .gmore'); await waitFor(page, () => !!document.querySelector('#shsheet'), 5000); await page.evaluate(() => { location.hash = 'train'; }); await sleep(page, 700);
+      check(dev, 'another page (Back, a link) takes the sheet away with the list', await page.evaluate(() => !document.querySelector('#shsheet') && location.hash === '#train'));
+      await go(page, 'games', 1500);
       if (phone) { const h = await noHorizontalScroll(page); check(dev, 'no horizontal scroll on the Games list', h.ok, `${h.scrollWidth}>${h.clientWidth}`); }
       if (!en) { const e = await visibleEnglish(page, ign); check(dev, 'no English on the Games list in Hebrew', e.length === 0, e.slice(0, 5).join(' | ')); }
 

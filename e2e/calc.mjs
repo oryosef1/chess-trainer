@@ -297,7 +297,7 @@ export async function calc({ url, browser }) {
         const t2 = await text(page);
         if (full) check(/Lesson: The blunder check/.test(t2) && /Is it safe\?: \d+ new/.test(t2) && !/Is it safe\?: \d+\s/.test(t2.replace(/Is it safe\?: \d+ new/, '')), tag('the Calculation block shows the lesson row and the new drill A row'));
         const order = await page.evaluate(() => (__ct.lastPlan.blocks.find(b => b.id === 'calc') || { entries: [] }).entries.map(e => e.id).join(','));
-        check(order === 'bc,bclesson,bcnew,thrlesson,thr,thrnew,bforce,calc,swaplesson,swap,swapnew,calcnew', tag('the Calculation block order (drill A first, His threats after its new row, then drill B): ' + order));
+        check(order === 'bc,bclesson,bcnew,thrlesson,thr,thrnew,rc,rcnew,bforce,calc,swaplesson,swap,swapnew,calcnew', tag('the Calculation block order (drill A first, His threats after its new row, then drill B): ' + order));
         await he('today lesson and new rows'); await scroll('today 2');
         if (full) await shot(page, `today-calc-block2-${sfx}`);
         await startBlock(page, 'calc'); await sleep(1200);
@@ -311,7 +311,7 @@ export async function calc({ url, browser }) {
         check(!/new/.test((await text(page)).match(/Is it safe\?: [^\n]*/g)?.join(' ') || ''), tag('after that session the new row is gone for today'));
         /* drill B "Forcing moves first": 5 a day in the Calculation block, after drill A; starting the block opens a session of 5 */
         // His threats comes between drill A and drill B: its day is done here (10 answered), so the block goes on to drill B
-        await page.evaluate(() => { __ct.daily().bforce = 0; __ct.daily().thr = 10; __ct.S.deck['l-histhreats'] = { id: 'l-histhreats', kind: 'lesson', lesson: 'histhreats', due: __ct.addDays(__ct.localDate(), 3), step: 1, reps: 1, lapses: 0 }; });
+        await page.evaluate(() => { __ct.daily().bforce = 0; __ct.daily().thr = 10; __ct.daily().rc = 5; __ct.S.deck['l-histhreats'] = { id: 'l-histhreats', kind: 'lesson', lesson: 'histhreats', due: __ct.addDays(__ct.localDate(), 3), step: 1, reps: 1, lapses: 0 }; });
         await go(page, 'train', 600); await go(page, 'today', 1800);
         const bfe = await page.evaluate(() => (__ct.lastPlan.blocks.find(b => b.id === 'calc') || { entries: [] }).entries.find(e => e.id === 'bforce'));
         check(!!bfe && bfe.n === 5 && bfe.planned > 0, tag('drill B is planned: ' + JSON.stringify(bfe && { n: bfe.n, planned: bfe.planned })));

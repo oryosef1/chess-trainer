@@ -210,10 +210,10 @@ export async function swap({ url, browser }) {
       // His threats (thrlesson, thr, thrnew) come after Is it safe?, and the block's open must-dos lead it (js/plan.js; CLSV 6 counts a
       // missed visible loss as 'ignored', a Calculation must-do of drill T): every lead is a Calculation must-do, the rest in this exact order
       const ord = order.split(','), k0 = ord.findIndex(x => !x.startsWith('must:')), lead = ord.slice(0, k0 < 0 ? ord.length : k0);
-      check(lead.every(x => /^must:(ignored|miscount|fast)$/.test(x)) && ord.slice(lead.length).join(',') === 'bc,bclesson,bcnew,thrlesson,thr,thrnew,bforce,calc,swaplesson,swap,swapnew,calcnew', tag('the Calculation block order: ' + order));
+      check(lead.every(x => /^must:(ignored|miscount|fast)$/.test(x)) && ord.slice(lead.length).join(',') === 'bc,bclesson,bcnew,thrlesson,thr,thrnew,rc,rcnew,bforce,calc,swaplesson,swap,swapnew,calcnew', tag('the Calculation block order: ' + order));
       await he('today'); await scroll('today'); if (full) await shot(page, `swap-today-${sfx}`);
       // the block opens its first entry: a leading must-do's own drill (ignored: drill T in fz mode), else one of the block's drills or lessons
-      const want = ({ 'must:ignored': /thrdrill-fz/, 'must:miscount': /swapdrill-fz/ }[lead[0]] || /swapdrill|bcdrill|thrdrill|lesson-bcheck|lesson-histhreats|bforce/).source;
+      const want = ({ 'must:ignored': /thrdrill-fz/, 'must:miscount': /swapdrill-fz/ }[lead[0]] || /swapdrill|bcdrill|thrdrill|rcdrill|lesson-bcheck|lesson-histhreats|bforce/).source;
       if (await startBlock(page, 'calc')) { await sleep(1500); check(await waitFor(page, w => new RegExp(w).test(location.hash), 8000, want), tag(`the block opens a drill (${want}): ` + await page.evaluate(() => location.hash))); }
       if (lang === 'he') check(await page.evaluate(() => document.documentElement.dir === 'rtl' || document.documentElement.classList.contains('rtl')), tag('Hebrew is right to left'));
       check(errs.list.length === 0, tag('console errors: ' + [...new Set(errs.list)].slice(0, 4).join(' | ')));
