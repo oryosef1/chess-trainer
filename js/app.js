@@ -43,6 +43,8 @@ import { COURSES } from './courses.js';
 import * as CD from './cards.js';
 import * as PL from './plan.js';
 import * as SP from './spar.js';
+import { makePersonUI, TABS as PERS_TABS } from './persbotui.js'; // Play a person: a bot built from one real player's games (js/persbot.js)
+import { T as PBT } from './persbottext.js';
 import * as HU from './human.js'; // the "Human" opponent: Maia-1 picks the move a player of that rating would make (docs/specs/2026-12-19-human-bot.md)
 import { T as SPT } from './spartext.js';
 const HUT = { loading: 'Loading the human opponent…', failed: "Couldn't load the human opponent: playing the 1500 engine for now", after: 'After the book he plays:', club: 'Like your opponents', human: 'Like a human' };
@@ -1163,6 +1165,7 @@ function route(nav) {
   cleanup();
   const h = location.hash.replace('#', '') || (S.meta.introDone || !configured() || !S.games.length ? 'today' : 'intro-1');
   const TAB = { analysis: 'train', bcdrill: 'train', thrdrill: 'train', swapdrill: 'train', pundrill: 'train', bforce: 'train', lessons: 'train', lesson: 'train', caroline: 'openings', spar: 'openings', tr: 'train', vision: 'train', blind: 'train', see: 'train', week: 'me', rush: 'train', roast: 'me', rookend: 'train', rookc: 'train', models: 'train', model: 'train', dtree: 'openings', dline: 'openings', dragon: 'openings', dragonline: 'openings', grtree: 'openings', grline: 'openings', najdorf: 'openings', najline: 'openings', trades: 'train', refute: 'train', convert: 'train', whiteline: 'openings', white: 'openings', play: 'train', endgames: 'train', eg: 'train', deck: 'train', boss: 'train', caro: 'openings', tactics: 'train', patterns: 'train', calc: 'train', trophies: 'me', fix: 'games', game: 'games', import: 'games', villains: 'me', progress: 'me', skill: 'me', settings: 'me', surprise: 'openings', scout: 'openings', prep: 'openings', warmup: 'today', intro: 'today' };
+  Object.assign(TAB, PERS_TABS);
   const tab = TAB[h.split('-')[0]] || h.split('-')[0];
   if (['today', 'train', 'openings', 'games', 'me'].includes(h)) { S.lastPage = h; S.fromPlan = false; S.planCap = null; }
   document.body.classList.toggle('norep', !hasRep());
@@ -1173,6 +1176,7 @@ function route(nav) {
   if (HOLD_ROUTES.includes(name)) holdEngine();
   if (NEW_FEATURES.includes(name) && !(S.meta.seenFeat || []).includes(name)) { S.meta.seenFeat = [...(S.meta.seenFeat || []), name]; saveMeta(); }
   const views = { roast: vRoast, analysis: vAnalysis, lessons: vLessons, lesson: vLesson, caroline: vCaroLine, spar: vSpar, vision: vVision, blind: vBlind, see: a => SEE.run(a || ''), week: vWeek, bcdrill: vBcDrill, thrdrill: vThrDrill, swapdrill: vSwapDrill, pundrill: vPunDrill, bforce: vBForce, rush: vRush, rookend: vRookEnd, rookc: (a, b) => ROOKC.run(a, b), models: vModels, model: vModel, dtree: vDTree, dline: vWhiteLine, dragon: () => vTree(TREES.dragon), dragonline: vWhiteLine, grtree: () => vTree(TREES.gr), grline: vWhiteLine, najdorf: () => vTree(TREES.najdorf), najline: vWhiteLine, trades: vTrades, refute: vRefute, convert: vConvert, whiteline: vWhiteLine, white: vWhite, play: vPlay, endgames: vEndgames, eg: vEg, calc: (id) => calcSession(5, id || null), me: vProgress, settings: vSettings, surprise: vSurprise, scout: vScout, prep: vPrep, warmup: vWarmup, tactics: vTrain, tr: vGroup, openings: vOpenings, patterns: vPatterns, today: vToday, intro: vIntro, games: vGames, game: vGame, fix: vFix, train: vTrain, deck: vDeck, boss: vBoss, caro: vCaro, villains: vSpots, trophies: vTrophies, progress: vProgress, skill: vSkill, import: vImport };
+  Object.assign(views, PERSON.views);
   if (!hasRep() && ['caro', 'white', 'dtree', 'caroline', 'whiteline', 'dline', 'dragon', 'dragonline', 'grtree', 'grline', 'najdorf', 'najline', 'spar', 'surprise', 'prep'].includes(name)) vNoRep();
   else if (['caro', 'caroline', 'dragon', 'dragonline', 'grtree', 'grline', 'dtree', 'dline', 'najdorf', 'najline'].includes(name) && TREES[name.startsWith('dragon') ? 'dragon' : name.startsWith('gr') ? 'gr' : name.startsWith('caro') ? 'caro' : name.startsWith('naj') ? 'najdorf' : 'd'].off) location.replace('#openings'); // (replace: Back must not land on the address that sends him on again)
   else if (!deskSplit(h, views)) (views[name] || vToday)(...args);
@@ -3182,6 +3186,7 @@ function trainGroups() {
     ] },
     { k: 'play', name: 'Play', icon: 'board', status: `Coach ${coachStrength()}`, rows: [
       { href: '#play', icon: 'swords', t: 'Play the coach', sub: `Engine ${coachStrength()}` },
+      { href: '#person', icon: 'swords', t: PBT.title, sub: PBT.rowSub },
       { href: '#analysis', icon: 'search', t: 'Analysis board', sub: 'Move freely, the coach explains' },
     ] },
   ].map(g => ({ ...g, rows: g.rows.filter(Boolean) }));
@@ -8298,7 +8303,7 @@ function vPlay() {
     coachGame({ color: pref.color === 'r' ? (Math.random() < 0.5 ? 'w' : 'b') : pref.color, mode: pref.mode, routine: pref.routine === 'on', clock: pref.clock && pref.clock !== 'off' ? pref.clock : null });
   };
 }
-function coachGame({ color, mode, routine = false, clock = null, resume = null }) {
+function coachGame({ color, mode, routine = false, clock = null, resume = null, persona = null }) { // persona: a person's bot (js/persbotui.js makePersona) in place of the engine
   enterSession(); cleanup(); paceStart('coach', 1);
   S.guard = { msg: 'Leave this game? You can continue it later from Play the coach.', idle: () => !hist.slice(1).some((h, k) => new Chess(hist[k].fen).turn() === color) }; holdEngine(); // (idle: none of HIS moves made yet (a Black player's game begins with the engine's), so nothing to lose: Back leaves without asking)
   const coached = mode === 'coached';
@@ -8306,16 +8311,16 @@ function coachGame({ color, mode, routine = false, clock = null, resume = null }
   const startFen = new Chess().fen();
   const hist = [{ fen: startFen, uci: null, san: null }];
   if (resume) { const c = new Chess(); for (const san of resume.sans) { let mv; try { mv = c.move(san); } catch (e) { break; } hist.push({ fen: c.fen(), uci: mv.lan, san: mv.san, capture: !!mv.captured, check: /[+#]/.test(mv.san) }); } }
-  const keepGame = () => { try { localStorage.setItem(coachKey(), JSON.stringify({ color, mode, routine, clock, sans: hist.slice(1).map(h => h.san), myTime, hisTime, at: Date.now() })); } catch (e) { /* no storage */ } };
+  const keepGame = () => { if (persona) return; try { localStorage.setItem(coachKey(), JSON.stringify({ color, mode, routine, clock, sans: hist.slice(1).map(h => h.san), myTime, hisTime, at: Date.now() })); } catch (e) { /* no storage */ } };
   const swings = [];
   let asked = 0, spotted = 0, busy = true, ended = false, retryUsed = false, mine = null, prevW = 50, decisive = 0;
   // the opening book: your own repertoire tree. The engine plays its lines, and you are corrected when you leave yours.
-  let bookTree = color === 'w' && hasRep() ? TREES.white : null, bookHere = null, bookLeft = null, bookPlan = null, checks = 0, checksRight = 0;
+  let bookTree = color === 'w' && hasRep() && !persona ? TREES.white : null, bookHere = null, bookLeft = null, bookPlan = null, checks = 0, checksRight = 0;
   const metLines = new Set();
   let carry = null; // a note about your last move, kept on screen through his reply
   const bookAt = fen => { if (!bookTree) return null; const e = treeIndex(bookTree).get(posKey(new Chess(fen))); return e && e.next.size ? e : null; };
   const bookWhy = (e, ply, san) => { const P = e.teach.find(p => p.moves.split(' ')[ply] === san) || e.teach[0]; return P ? { P, why: fullWhy(P)[san] || '' } : { P: null, why: '' }; };
-  view.innerHTML = `${topbar(`You play ${color === 'w' ? 'White' : 'Black'}`, { sub: `${coached ? 'Coached' : 'Exam'} · engine ${coachStrength()}${clock ? ` · ${fmtTc(clock)}` : ''}`, close: 'play' })}
+  view.innerHTML = `${topbar(`You play ${color === 'w' ? 'White' : 'Black'}`, { sub: persona ? '' : `${coached ? 'Coached' : 'Exam'} · engine ${coachStrength()}${clock ? ` · ${fmtTc(clock)}` : ''}`, subHtml: persona ? `<span>${esc(coached ? 'Coached' : 'Exam')}</span> · ${nm(persona.name)}${clock ? ` · ${esc(fmtTc(clock))}` : ''}` : '', close: persona ? persona.route : 'play' })}
     <div class="boardwrap">${clock ? '<div class="clocks"><span class="ck" id="ckHim"></span><span class="ckb" id="ckBud"></span><span class="ck me" id="ckMe"></span></div>' : ''}<div class="board" id="b"></div></div>
     <section class="panel"><p class="prompt" id="prompt"></p><p class="msg" id="msg"></p><div id="exp" class="explain"></div><p class="note" id="pmoves"></p></section>
     <div class="actions" id="gact"><button type="button" class="alt" id="resign">Resign</button></div>`;
@@ -8336,7 +8341,7 @@ function coachGame({ color, mode, routine = false, clock = null, resume = null }
   const drawClock = () => {
     if (!CK || !$('#ckMe')) return;
     const mine = shownMine(), cur = curSpent + (runFrom ? Date.now() - runFrom : 0), bud = budget();
-    $('#ckMe').textContent = `You ${mmssMs(mine)}`; $('#ckHim').textContent = `Engine ${mmssMs(hisTime)}`;
+    $('#ckMe').textContent = `You ${mmssMs(mine)}`; $('#ckHim').textContent = `${persona ? persona.name : 'Engine'} ${mmssMs(hisTime)}`; if (persona) $('#ckHim').dataset.notr = '';
     $('#ckMe').classList.toggle('run', !!runFrom); $('#ckMe').classList.toggle('low', mine < 60000);
     $('#ckBud').textContent = runFrom || cur ? `This move ${mmssMs(cur)} / ${mmssMs(bud)}` : '';
     $('#ckBud').classList.toggle('over', cur > bud);
@@ -8373,8 +8378,9 @@ function coachGame({ color, mode, routine = false, clock = null, resume = null }
   async function engineTurn(res = null) {
     busy = true;
     const top = hist[hist.length - 1];
-    let u = null;
-    const be = hist.length <= 30 ? bookAt(top.fen) : null;
+    let u = null, pr = null;
+    if (persona) { pr = await persona.move(hist.map(h => h.fen), gone); if (gone() || !pr) return; u = pr.uci; } // a person's bot: his book, then Maia at his level (js/persbotui.js)
+    const be = !persona && hist.length <= 30 ? bookAt(top.fen) : null;
     if (be) { const san = oppPick(top.fen, be.next); try { u = new Chess(top.fen).move(san).lan; } catch (e) { u = null; } }
     if (!u) {
       res = res || await safe(engine.search(top.fen, { nodes: 120000, multipv: 5 }));
@@ -8384,8 +8390,9 @@ function coachGame({ color, mode, routine = false, clock = null, resume = null }
     }
     const mv = await board.play(u); moveSound(mv);
     hist.push({ fen: board.fen(), uci: u, san: mv.san, capture: !!mv.captured, check: /[+#]/.test(mv.san) });
-    keepGame(); movesLine(); hisMoveDone(!!be);
-    if (hist.length === 2 && color === 'b' && hasRep()) bookTree = slotBook(mv.san === 'e4' ? 'e4' : 'd');
+    keepGame(); movesLine(); hisMoveDone(!!be || !!(pr && pr.book));
+    if (pr) carry = { t: pr.failed ? HUT.failed : '', cls: 'bad', html: (pr.left ? `<div class="helpbox warn"><p>${esc((persona.kind === 'me' ? PBT.leftMe : PBT.left)(persona.rating))}</p></div>` : '') + (pr.book && pr.share != null ? `<p class="note">${esc(PBT.inBook(`${Math.round(pr.share * 100)}%`))}</p>` : '') }; // the note about his book, shown with your move prompt
+    if (hist.length === 2 && color === 'b' && hasRep() && !persona) bookTree = slotBook(mv.san === 'e4' ? 'e4' : 'd');
     if (gameOver()) return;
     await myTurn();
   }
@@ -8582,9 +8589,9 @@ function coachGame({ color, mode, routine = false, clock = null, resume = null }
     S.guard = null; stopClock(); if (tick) clearInterval(tick);
     ended = true; busy = true; board.disable(); board.onMove = null; coachForget();
     if (score === 1) sfx.good(); else if (score === 0) sfx.bad();
-    S.meta.coachWindow = Math.max(0, Math.min(260, coachWindow() + (score === 1 ? -15 : score === 0 ? 20 : 0)));
+    if (!persona) S.meta.coachWindow = Math.max(0, Math.min(260, coachWindow() + (score === 1 ? -15 : score === 0 ? 20 : 0))); // (the coach's strength follows games against the coach only)
     const rec = S.meta.coach || { games: 0, wins: 0, draws: 0, losses: 0, asked: 0, spotted: 0 };
-    rec.games++; if (score === 1) rec.wins++; else if (score === 0) rec.losses++; else rec.draws++;
+    if (!persona) { rec.games++; if (score === 1) rec.wins++; else if (score === 0) rec.losses++; else rec.draws++; }
     rec.asked += asked; rec.spotted += spotted; S.meta.coach = rec;
     addXP((score === 1 ? 40 : score === 0.5 ? 25 : 10) + spotted * 3);
     paceStop(1); const dl = daily(); dl.coach = (dl.coach || 0) + 1;
@@ -8608,10 +8615,10 @@ function coachGame({ color, mode, routine = false, clock = null, resume = null }
     const opening = bookTree || bookLeft ? `<div class="helpbox ${bookLeft ? 'warn' : ''}"><p><b>Opening</b></p><p>${bookLeft ? `You left your repertoire at move ${Math.floor(bookLeft.ply / 2) + 1} with ${esc(bookLeft.san)}. Your line is ${esc(bookLeft.bk)}.` : 'You stayed in your repertoire as long as it went.'}</p>
       ${toLearn.length ? `<p>Lines you met that you haven't learned yet: ${toLearn.map(P => esc(P.name)).join('; ')}. They are now first in your openings plan.</p><div class="row"><button type="button" id="learnmet">Learn ${esc(toLearn[0].name)}</button></div>` : ''}</div>` : '';
     $('#exp').innerHTML = `${opening}${coached && asked ? `<p>Threats spotted: <b>${spotted} of ${asked}</b>.</p>` : ''}${routine && checks ? `<p>Blunder checks right: <b>${checksRight} of ${checks}</b>.</p>` : ''}
-      <p>Next game the engine plays ${coachStrength()}.</p>${clockReport()}
+      ${persona ? personEnd() : `<p>Next game the engine plays ${coachStrength()}.</p>`}${clockReport()}
       ${top.length ? `<h3 style="margin:14px 0 8px">Your biggest swings</h3><div class="list">${top.map((sw, i) => `<button type="button" class="item" data-sw="${i}"><span><b>${esc(sw.san)}</b> <small>instead of ${esc(sw.bestSan)}</small></span><span class="tag loss">−${Math.round(sw.drop)}%</span></button>`).join('')}</div><div id="swing"></div>` : '<p>No big swings: a clean game.</p>'}`;
-    $('#gact').innerHTML = `${practice ? '<button type="button" class="alt" id="prac">Practise it</button>' : '<button type="button" class="alt" id="done">Done</button>'}<button type="button" id="again">New game</button>`;
-    $('#again').onclick = () => go('play');   // (not vPlay(): the session's history entry would stay, and Back would need two taps)
+    $('#gact').innerHTML = `${practice ? '<button type="button" class="alt" id="prac">Practise it</button>' : '<button type="button" class="alt" id="done">Done</button>'}<button type="button" id="again">${persona ? esc(PERSON.endHtml(persona).againLabel) : 'New game'}</button>`;
+    $('#again').onclick = () => go(persona ? persona.route : 'play');   // (not vPlay(): the session's history entry would stay, and Back would need two taps)
     if ($('#learnmet')) $('#learnmet').onclick = () => { const T = treeOf(toLearn[0]); const nx = treeNext(T); startLearn(nx || toLearn[0]); };
     if ($('#done')) $('#done').onclick = () => go('train');
     if (practice) $('#prac').onclick = () => drill({ title: `Practice: ${VILLAINS[practice].name}`, themes: PZ.VILLAIN_THEMES[practice], n: 10, showTheme: true });
@@ -8625,6 +8632,8 @@ function coachGame({ color, mode, routine = false, clock = null, resume = null }
       window.scrollTo({ top: 0, behavior: 'smooth' });
     };
   }
+  // against a person's bot: where his book ended, and the way to his repertoire (the opponent's prep)
+  function personEnd() { const e = PERSON.endHtml(persona); return `<div class="helpbox"><p><b>${esc(PBT.bookH)}</b></p><p>${esc(e.text)}</p><div class="row"><a class="btnlink" href="${e.repHref}">${esc(e.repLabel)}</a></div></div>`; }
   // where your time went, and whether your long thinks paid off
   function clockReport() {
     if (!CK || !spentLog.length) return '';
@@ -8642,6 +8651,11 @@ function coachGame({ color, mode, routine = false, clock = null, resume = null }
   if (resume) movesLine();
   engine.start().then(() => (hist[hist.length - 1].fen.split(' ')[1] === color ? myTurn() : engineTurn())).catch(err => say('The engine could not start: ' + err.message, 'bad'));
 }
+
+// Play a person (js/persbotui.js): the entry, a player's card, his repertoire; the game itself is coachGame with a `persona`
+const PERSON = makePersonUI({ S, view, $, esc, nm, ic, topbar, go, saveMeta, store, scoutGames, lineText, coachGame, accuracy: g => { const a = accuracy(g); return a && typeof a.me === 'number' ? a.me : null; },
+  ownRecords: () => S.games, labelsOf: g => { const l = S.labels[g.id]; return l && !l.lazy ? l : null; }, myName: () => USER,
+  fallback: async fen => { try { await engine.start(); const r = await engine.search(fen, { nodes: 60000, multipv: 5 }); return r.l.length ? pickReply(r, fen, '1500') : null; } catch (e) { return null; } } });
 
 /* ---- lessons ---- */
 const lessonItem = L => S.deck['l-' + L.id];
