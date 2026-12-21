@@ -2430,6 +2430,441 @@ export const WPIECES = [
   "group": "Against the Scandinavian (1...d5)"
  },
  {
+  "id": "w-sc-pg",
+  "name": "Portuguese Gambit: 3...Bg4 4.f3 Bf5 5.g4!",
+  "requires": [
+   "w-sc-nf6"
+  ],
+  "moves": "e4 d5 exd5 Nf6 d4 Bg4 f3 Bf5 g4 Bg6 c4 e6 Nc3 Be7 h4 h6 h5 Bh7 dxe6 fxe6 Bd3 Nc6 Be3",
+  "from": 5,
+  "why": {
+   "f3": "Hit the bishop and keep your extra pawn. This is better than Bb5+ (about +0.7) or Be2 (about +0.4): the bishop has to go and you keep d5.",
+   "g4": "Chase the bishop. It has no good square left: ...Bg6 or ...Bc8, and you keep gaining space.",
+   "c4": "Keep the d5 pawn. If Black takes it, c4 gives you the better centre.",
+   "Nc3": "Develop and guard d5 once more. Now ...exd5 can be met by g5.",
+   "h4": "Threaten h5. The bishop on g6 will have nowhere to go.",
+   "h5": "Chase the bishop again. On h7 it is shut in behind its own pawns.",
+   "dxe6": "Take on e6 before Black plays ...exd5. After ...fxe6 his pawns are split.",
+   "Bd3": "Develop and aim at the h7 bishop. A trade on h7 only helps you.",
+   "Be3": "Develop the last bishop. Next Qd2 and long castling: your king is safer on the queenside, away from the open g-file."
+  },
+  "quiz": {
+   "before": "g4",
+   "q": "Black answered 4.f3 with 4...Bf5. How do you go on?",
+   "mark": [
+    "f5",
+    "g4"
+   ],
+   "options": [
+    {
+     "san": "g4",
+     "t": "g4, chasing the bishop",
+     "why": "Right. The bishop has to leave f5, and Black has no good way to take the d5 pawn back (engine: White about +1.1)."
+    },
+    {
+     "san": "c4",
+     "t": "c4, keeping the d5 pawn",
+     "why": "Too passive. ...e6 and the bishop stays on f5 and Black gets his pawn back (engine: about +0.6 against +1.1 for g4)."
+    },
+    {
+     "san": "Nc3",
+     "t": "Nc3, developing",
+     "why": "...Nxd5 and Black wins the pawn back at once (engine: Black a little better)."
+    }
+   ],
+   "answer": 0
+  },
+  "plan": {
+   "text": "Keep the extra pawn with c4 and Nc3. Push g4 and h4 to harass the bishop only when each push is safe. Watch Black's ...e6 and ...c5 breaks and the ...Bb4 pin. Develop and castle, usually long, or keep the king in the centre for a moment. Do not push g5 for nothing if it loosens your king. If Black plays 4...Bxf3, take back and you are a piece up. Black's other tries (...Bd7, ...Bh5, ...Bc8) and the lines ...c5 and ...exd5 have their own pieces.",
+   "q": "What is the point of 6.c4?",
+   "options": [
+    "It guards the d5 pawn, so you keep the extra pawn",
+    "It attacks the g6 bishop",
+    "It prepares castling"
+   ],
+   "answer": 0
+  },
+  "trap": {
+   "start": "e4 d5 exd5 Nf6 d4 Bg4 f3 Bf5 g4",
+   "moves": "Nxd5 gxf5 e5 Bb5+ Nc6 Bxc6+",
+   "text": "If Black takes the pawn with ...Nxd5?, gxf5 wins a piece, and Bb5+ comes next (engine: White about +4)."
+  },
+  "group": "Against the Scandinavian (1...d5)"
+ },
+ {
+  "id": "w-sc-pg-c5",
+  "name": "Portuguese Gambit: 7...c5 breaks the centre",
+  "requires": [
+   "w-sc-pg"
+  ],
+  "moves": "e4 d5 exd5 Nf6 d4 Bg4 f3 Bf5 g4 Bg6 c4 e6 Nc3 c5 Be3 cxd4 Bxd4 Nbd7 h4 h6 h5 Bh7 dxe6 fxe6 Bd3",
+  "from": 13,
+  "why": {
+   "Be3": "Develop and guard d4. If ...cxd4, Bxd4 gives you a strong bishop in the centre.",
+   "Bxd4": "Take back with the bishop. It looks at f6 and a7.",
+   "h4": "Start the push again. The h-pawn drives the bishop away from g6.",
+   "h5": "Chase the bishop. On h7 it stays out of play.",
+   "dxe6": "Open the position while Black's king is still in the centre and his bishop is shut in.",
+   "Bd3": "Develop and aim at the h7 bishop. If ...Bxd3, Qxd3 and Black's king is stuck in the centre (engine: White about +2.1)."
+  },
+  "quiz": {
+   "before": "Be3",
+   "q": "Black hit your d4 pawn with 7...c5. What now?",
+   "mark": [
+    "c5",
+    "d4"
+   ],
+   "options": [
+    {
+     "san": "Be3",
+     "t": "Be3, supporting d4",
+     "why": "Right. If ...cxd4 Bxd4 you have a strong bishop and an easy game (engine: White about +1.4)."
+    },
+    {
+     "san": "dxe6",
+     "t": "dxe6, taking at once",
+     "why": "...cxd4 and your c3 knight is attacked: you have given up your centre (engine: Black about +1.9)."
+    },
+    {
+     "san": "dxc5",
+     "t": "dxc5, taking the pawn",
+     "why": "...Bxc5 and Black's bishop is active and your extra pawn is gone (engine: about equal)."
+    }
+   ],
+   "answer": 0
+  },
+  "plan": {
+   "text": "Meet ...c5 with Be3 and take back on d4 with the bishop. Then h4 and h5 trap the bishop on h7, and dxe6 opens the lines. Watch your own king: castle long and keep the g-pawn back.",
+   "q": "Why do you play Be3 and not dxe6 at once?",
+   "options": [
+    "dxe6 gives up the centre after ...cxd4, because the c3 knight is attacked",
+    "Be3 attacks the c5 pawn",
+    "Be3 prepares castling short"
+   ],
+   "answer": 0
+  },
+  "group": "Against the Scandinavian (1...d5)"
+ },
+ {
+  "id": "w-sc-pg-exd5",
+  "name": "Portuguese Gambit: 7...exd5 8.g5",
+  "requires": [
+   "w-sc-pg"
+  ],
+  "moves": "e4 d5 exd5 Nf6 d4 Bg4 f3 Bf5 g4 Bg6 c4 e6 Nc3 exd5 g5 Nfd7 Nxd5 Nc6 h4 Bd6 Ne2",
+  "from": 13,
+  "why": {
+   "g5": "Attack the knight. If it leaves f6, you take back on d5 with a good centre.",
+   "Nxd5": "Take the pawn back with a good centre. The knight on d5 is strong and the bishop on g6 cannot do much.",
+   "h4": "Threaten h5, which would trap the bishop on g6.",
+   "Ne2": "Develop the last knight. You are a pawn up and the c4 and d4 pawns hold the centre (engine: White about +2.0)."
+  },
+  "quiz": {
+   "before": "g5",
+   "q": "Black took the pawn: 7...exd5. What now?",
+   "mark": [
+    "d5",
+    "f6"
+   ],
+   "options": [
+    {
+     "san": "g5",
+     "t": "g5, hitting the knight",
+     "why": "Right. The knight has no good square and you win the d5 pawn back with interest (engine: White about +1.5)."
+    },
+    {
+     "san": "cxd5",
+     "t": "cxd5, taking back at once",
+     "why": "...Nxd5 and Black has the pawn back with a good game (engine: Black about +0.4)."
+    },
+    {
+     "san": "h4",
+     "t": "h4, starting the push",
+     "why": "...dxc4 and Black keeps an extra pawn: you are only about +0.7 against +1.4 for g5."
+    }
+   ],
+   "answer": 0
+  },
+  "plan": {
+   "text": "Hit the knight with g5 and win the d5 pawn back. Then h4 and Ne2: develop, push h5 only if the bishop is shut in, and castle long.",
+   "q": "What does 8.g5 win?",
+   "options": [
+    "It hits the f6 knight and wins back the d5 pawn",
+    "It prepares O-O",
+    "It protects the d5 pawn"
+   ],
+   "answer": 0
+  },
+  "group": "Against the Scandinavian (1...d5)"
+ },
+ {
+  "id": "w-sc-pg-bc8",
+  "name": "Portuguese Gambit: 4...Bf5 5.g4 Bc8",
+  "requires": [
+   "w-sc-pg"
+  ],
+  "moves": "e4 d5 exd5 Nf6 d4 Bg4 f3 Bf5 g4 Bc8 c4 e6 dxe6 fxe6 g5 Nfd7 Nc3 Bb4 Ne2",
+  "from": 9,
+  "why": {
+   "c4": "Keep the d5 pawn. The bishop went back, and your pawns on g4 and c4 are a big space advantage.",
+   "dxe6": "Open the f-file before Black can play ...exd5. His pawn on e6 is weak.",
+   "g5": "Hit the knight and gain space. Here g5 is safe, because Black's bishop went back to c8 (engine: White about +1.7).",
+   "Nc3": "Develop and cover d5 and e4. Black's ...Bb4 pin is not dangerous yet.",
+   "Ne2": "Guard the c3 knight, so the pin does not matter (engine: White about +1.8)."
+  },
+  "quiz": {
+   "before": "c4",
+   "q": "Black retreated the bishop with 5...Bc8. What now?",
+   "mark": [
+    "c8",
+    "d5"
+   ],
+   "options": [
+    {
+     "san": "c4",
+     "t": "c4, keeping the d5 pawn",
+     "why": "Right. The bishop is back and your centre is strong (engine: White about +1.6)."
+    },
+    {
+     "san": "g5",
+     "t": "g5, pushing on",
+     "why": "...Nxd5 and Black wins the pawn back, and your g-pawn is far from home (engine: about equal)."
+    },
+    {
+     "san": "Nc3",
+     "t": "Nc3, developing",
+     "why": "...Nxd5 and your d5 pawn is gone with no gain (engine: about equal)."
+    }
+   ],
+   "answer": 0
+  },
+  "plan": {
+   "text": "Keep d5 with c4, take on e6 and develop with Nc3 and Ne2. Push g5 only because Black's bishop is back on c8. Castle long, or keep the king in the centre for a moment.",
+   "q": "What does 8.g5 do in this line?",
+   "options": [
+    "It hits the f6 knight and gains space",
+    "It wins a pawn",
+    "It attacks the c8 bishop"
+   ],
+   "answer": 0
+  },
+  "group": "Against the Scandinavian (1...d5)"
+ },
+ {
+  "id": "w-sc-pd7",
+  "name": "Portuguese Gambit: 4...Bd7 5.c4 c6",
+  "requires": [
+   "w-sc-pg"
+  ],
+  "moves": "e4 d5 exd5 Nf6 d4 Bg4 f3 Bd7 c4 c6 Nc3 cxd5 cxd5 e6 dxe6 Bxe6 Bd3 Nc6 Nge2",
+  "from": 7,
+  "why": {
+   "c4": "Guard the d5 pawn. The bishop on d7 blocks Black's queen, so you have time.",
+   "Nc3": "Develop and add a guard to d5.",
+   "cxd5": "Take back and keep your pawn on d5. Black's c-pawn is gone.",
+   "dxe6": "Take on e6 so the d5 pawn does not become a target.",
+   "Bd3": "Develop. Next Nge2 and castle.",
+   "Nge2": "Bring the last knight out and think about castling. You keep a small, safe edge (engine: White about +0.7)."
+  },
+  "quiz": {
+   "before": "c4",
+   "q": "Black answered 4.f3 with 4...Bd7. How do you keep the pawn?",
+   "mark": [
+    "d7",
+    "d5"
+   ],
+   "options": [
+    {
+     "san": "c4",
+     "t": "c4, guarding d5",
+     "why": "Right. The pawn stays and you reach a good centre (engine: White about +0.7)."
+    },
+    {
+     "san": "Bb5+",
+     "t": "Bb5+, giving check",
+     "why": "...Bxb5 and you lose a bishop for nothing (engine: Black about +6)."
+    },
+    {
+     "san": "Be2",
+     "t": "Be2, a quiet move",
+     "why": "...Nxd5 and the pawn is gone (engine: about +0.4)."
+    }
+   ],
+   "answer": 0
+  },
+  "plan": {
+   "text": "Keep d5 with c4 and Nc3, then castle. Black's ...c6 and ...e6 breaks are his only plan. Do not push g4 here: the bishop on d7 is not attacked and you only weaken your king.",
+   "q": "Why do you not play g4 here?",
+   "options": [
+    "The bishop is not on g4, so g4 only weakens your king",
+    "It loses a pawn",
+    "It blocks the f1 bishop"
+   ],
+   "answer": 0
+  },
+  "group": "Against the Scandinavian (1...d5)"
+ },
+ {
+  "id": "w-sc-pd7-e6",
+  "name": "Portuguese Gambit: 4...Bd7 5.c4 e6",
+  "requires": [
+   "w-sc-pd7"
+  ],
+  "moves": "e4 d5 exd5 Nf6 d4 Bg4 f3 Bd7 c4 e6 dxe6 fxe6 Ne2 Qe7 Be3 Nc6 Qd2 O-O-O Nbc3",
+  "from": 9,
+  "why": {
+   "dxe6": "Take on e6 before Black can play ...exd5. His pawns are now split.",
+   "Ne2": "Develop the knight and keep the c3 square for the b1 knight.",
+   "Be3": "Develop. Next Qd2 and long castling.",
+   "Qd2": "Connect your pieces and get ready for O-O-O.",
+   "Nbc3": "Bring out the last knight (engine: White about +1.4)."
+  },
+  "quiz": {
+   "before": "dxe6",
+   "q": "Black played 5...e6. Your pawn on d5 is attacked. What do you do?",
+   "mark": [
+    "e6",
+    "d5"
+   ],
+   "options": [
+    {
+     "san": "dxe6",
+     "t": "dxe6, taking first",
+     "why": "Right. ...fxe6 or ...Bxe6 and Black has split pawns (engine: White about +1.4)."
+    },
+    {
+     "san": "Nc3",
+     "t": "Nc3, developing",
+     "why": "...exd5 and cxd5: your extra pawn is gone and the lead is only about +0.6."
+    },
+    {
+     "san": "d6",
+     "t": "d6, pushing on",
+     "why": "...Bc6 and the d6 pawn is a target, not a strength (engine: Black about +0.7)."
+    }
+   ],
+   "answer": 0
+  },
+  "plan": {
+   "text": "Take on e6 first, then develop with Ne2, Be3, Qd2 and O-O-O. Your king sits safely on the queenside.",
+   "q": "Why take on e6 at once?",
+   "options": [
+    "Black would take on d5 and your extra pawn is gone",
+    "It wins a piece",
+    "It protects f3"
+   ],
+   "answer": 0
+  },
+  "group": "Against the Scandinavian (1...d5)"
+ },
+ {
+  "id": "w-sc-ph5",
+  "name": "Portuguese Gambit: 4...Bh5 5.c4",
+  "requires": [
+   "w-sc-pg"
+  ],
+  "moves": "e4 d5 exd5 Nf6 d4 Bg4 f3 Bh5 c4 e6 Nc3 Be7 dxe6 fxe6 Nh3 Nc6 Be3",
+  "from": 7,
+  "why": {
+   "c4": "Guard the d5 pawn. The bishop on h5 is out of play for now. (5.g4 Bg6 6.c4 reaches the main line.)",
+   "Nc3": "Develop and guard d5 once more.",
+   "dxe6": "Take on e6 before Black plays ...exd5.",
+   "Nh3": "Develop the knight and look at f4. It also guards g5.",
+   "Be3": "Develop the last bishop. Next Qd2 and long castling (engine: White about +1.4)."
+  },
+  "quiz": {
+   "before": "c4",
+   "q": "Black played 4...Bh5. How do you guard the pawn?",
+   "mark": [
+    "h5",
+    "d5"
+   ],
+   "options": [
+    {
+     "san": "c4",
+     "t": "c4, guarding d5",
+     "why": "Right. The pawn stays and you can still play g4 later (engine: White about +1.1)."
+    },
+    {
+     "san": "Nc3",
+     "t": "Nc3, developing",
+     "why": "...Nxd5 and Black wins the pawn back (engine: about +0.5)."
+    },
+    {
+     "san": "Bd3",
+     "t": "Bd3, developing",
+     "why": "...Nxd5 and Black wins the pawn back (engine: about equal)."
+    }
+   ],
+   "answer": 0
+  },
+  "plan": {
+   "text": "Keep d5 with c4 and Nc3. You can push g4 to chase the bishop at the right moment: 5.g4 Bg6 6.c4 reaches the main line. Develop, trade on e6 and castle long.",
+   "q": "What does 5.g4 Bg6 6.c4 reach?",
+   "options": [
+    "The main line with 4...Bf5 5.g4",
+    "A line where you lose a pawn",
+    "A drawn endgame"
+   ],
+   "answer": 0
+  },
+  "group": "Against the Scandinavian (1...d5)"
+ },
+ {
+  "id": "w-sc-pc8",
+  "name": "Portuguese Gambit: 4...Bc8 5.c4 c6",
+  "requires": [
+   "w-sc-pg"
+  ],
+  "moves": "e4 d5 exd5 Nf6 d4 Bg4 f3 Bc8 c4 c6 dxc6 Nxc6 d5 Ne5 Qe2 Ng6 h4 h5 Nc3",
+  "from": 7,
+  "why": {
+   "c4": "Keep the d5 pawn. The bishop went back to c8, but your extra pawn is still there.",
+   "dxc6": "Take the pawn. Black's knight has to take back.",
+   "d5": "Push! The pawn hits the c6 knight and takes the centre.",
+   "Qe2": "Hit the e5 knight and get ready to castle (engine: White about +1.0).",
+   "h4": "Hit the g6 knight: h5 is coming.",
+   "Nc3": "Develop. You keep a clear edge in space (engine: White about +1.3)."
+  },
+  "quiz": {
+   "before": "dxc6",
+   "q": "Black played ...c6. What do you do with the d5 pawn?",
+   "mark": [
+    "c6",
+    "d5"
+   ],
+   "options": [
+    {
+     "san": "dxc6",
+     "t": "dxc6, taking",
+     "why": "Right. ...Nxc6 d5 and the pawn hits the knight (engine: White about +1.0)."
+    },
+    {
+     "san": "Nc3",
+     "t": "Nc3, developing",
+     "why": "...cxd5 and the centre opens for Black (engine: about equal)."
+    },
+    {
+     "san": "Bd3",
+     "t": "Bd3, developing",
+     "why": "...cxd5 cxd5 Nxd5 and Black has won the pawn back (engine: about equal)."
+    }
+   ],
+   "answer": 0
+  },
+  "plan": {
+   "text": "Take on c6, push d5 and chase the knight. Develop with Qe2 and Nc3. Castle short or long, as the game goes.",
+   "q": "What does 6.dxc6 Nxc6 7.d5 do?",
+   "options": [
+    "Hits the knight and takes space in the centre",
+    "Wins a piece",
+    "Trades queens"
+   ],
+   "answer": 0
+  },
+  "group": "Against the Scandinavian (1...d5)"
+ },
+ {
   "id": "w-pirc",
   "name": "Pirc: 1...d6 2.d4 Nf6 3.Nc3 g6 4.Be3",
   "requires": [
