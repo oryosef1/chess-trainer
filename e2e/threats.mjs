@@ -222,7 +222,7 @@ export async function threats({ url, browser }) {
       check(/,thr:10,thrnew:0,/.test(calcE), tag(`the Calculation block queues 10 due and no new item (${calcE})`));
       if (full) check(/His threats: \d+ due/.test(td) && !/His threats: \d+ new/.test(td), tag(`Today shows "His threats: N due" and no new row`));
       check(!/Find his reply|מצא את התשובה שלו/.test(td), tag('Today no longer shows "Find his reply"'));
-      check(/bcnew:\d+,thrlesson:\d+,thr:\d+,thrnew:\d+,bforce:\d+,calc:\d+,swaplesson/.test(calcE), tag('His threats rows come after drill A\'s new row, before drill B: ' + calcE));
+      check(/bcnew:\d+,thrlesson:\d+,thr:\d+,thrnew:\d+,rc:\d+,rcnew:\d+,bforce:\d+,calc:\d+,swaplesson/.test(calcE), tag('His threats rows come after drill A\'s new row, before drill B: ' + calcE));
       if (phone && lang === 'en') await shot(page, 'threats-today-phone');
       await look('today');
       await go(page, 'thrdrill-due', 1500);

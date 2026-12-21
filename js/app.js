@@ -77,6 +77,8 @@ import { T as CT } from './convtext.js';
 import { convLessonSteps } from './convlesson.js';
 import { threatAt, thrItemAt, thrPool, thrPick, thrId, thrFacts, parryKind, ownerOf, thrQueue, refMoves, thrSearchGame, THR_V } from './threat.js';
 import { T as TT } from './thrtext.js';
+import { makeReplyUI } from './replyui.js';
+import { T as RCT } from './replytext.js';
 import * as FP from './fairplay.js';
 import * as RM from './remind.js'; // the daily reminder as a calendar file (no server)
 import * as SU from './skillui.js'; // the Skills page: a rating per skill, its trend and the moments behind it
@@ -282,7 +284,7 @@ for (const [k, v] of Object.entries(LABEL_COLOR)) document.documentElement.style
 const setScreen = () => { const n = (location.hash.replace('#', '') || (S.meta.introDone ? 'today' : 'intro')).split('-')[0]; if (document.body.dataset.screen !== n) document.body.dataset.screen = n; };
 setScreen(); addEventListener('hashchange', setScreen); new MutationObserver(setScreen).observe(document.getElementById('view'), { childList: true });
 // the area a screen belongs to (its colour): the top bar of an area's screens carries data-area
-const AREA_OF = { tr: '', tactics: 'tactics', rush: 'tactics', vision: 'tactics', blind: 'tactics', see: 'calc', patterns: 'tactics', villains: 'tactics', calc: 'calc', swapdrill: 'calc', bcdrill: 'calc', thrdrill: 'calc', bforce: 'calc', trades: 'calc', refute: 'calc', convert: 'calc', pundrill: 'mine', game: 'mine', deck: 'mine', boss: 'mine', warmup: 'mine', fix: 'mine', endgames: 'endgames', eg: 'endgames', rookend: 'endgames', lessons: 'lessons', lesson: 'lessons', play: 'play', analysis: 'play',
+const AREA_OF = { tr: '', tactics: 'tactics', rush: 'tactics', vision: 'tactics', blind: 'tactics', see: 'calc', patterns: 'tactics', villains: 'tactics', calc: 'calc', swapdrill: 'calc', bcdrill: 'calc', thrdrill: 'calc', rcdrill: 'calc', bforce: 'calc', trades: 'calc', refute: 'calc', convert: 'calc', pundrill: 'mine', game: 'mine', deck: 'mine', boss: 'mine', warmup: 'mine', fix: 'mine', endgames: 'endgames', eg: 'endgames', rookend: 'endgames', lessons: 'lessons', lesson: 'lessons', play: 'play', analysis: 'play',
   caro: 'openings', white: 'openings', dtree: 'openings', dragon: 'openings', grtree: 'openings', spar: 'openings', surprise: 'openings', scout: 'openings', prep: 'openings', cards: 'openings', caroline: 'openings', whiteline: 'openings', dline: 'openings', dragonline: 'openings', grline: 'openings', najdorf: 'openings', najline: 'openings' };
 const areaOfHash = () => { const n = (location.hash.replace('#', '') || 'today').split('-'); return n[0] === 'tr' ? (n[1] === 'see' ? 'calc' : n[1] || '') : AREA_OF[n[0]] || ''; };
 const buzz = ms => { if (PREF.vibe) try { navigator.vibrate && navigator.vibrate(ms); } catch (e) { /* not allowed */ } };
@@ -1141,7 +1143,7 @@ let board = null;
 // SID changes whenever a screen is torn down; async work started on an old screen checks it and stops.
 let SID = 0;
 // the engine's background work (games being analysed) waits while a coach game or a timed drill is on screen
-const HOLD_ROUTES = ['rush', 'vision', 'blind', 'see', 'calc', 'bcdrill', 'swapdrill', 'pundrill', 'boss'];
+const HOLD_ROUTES = ['rush', 'vision', 'blind', 'see', 'calc', 'bcdrill', 'rcdrill', 'swapdrill', 'pundrill', 'boss'];
 let holding = false;
 function holdEngine() { if (!holding) { holding = true; engine.hold(); } }
 function releaseEngine() { if (holding) { holding = false; engine.release(); } }
@@ -1158,7 +1160,7 @@ function route(nav) {
   setNames(S.games.map(g => g.opp));
   cleanup();
   const h = location.hash.replace('#', '') || (S.meta.introDone || !configured() || !S.games.length ? 'today' : 'intro-1');
-  const TAB = { analysis: 'train', bcdrill: 'train', thrdrill: 'train', swapdrill: 'train', pundrill: 'train', bforce: 'train', lessons: 'train', lesson: 'train', caroline: 'openings', spar: 'openings', tr: 'train', vision: 'train', blind: 'train', see: 'train', week: 'me', rush: 'train', roast: 'me', rookend: 'train', models: 'train', model: 'train', dtree: 'openings', dline: 'openings', dragon: 'openings', dragonline: 'openings', grtree: 'openings', grline: 'openings', najdorf: 'openings', najline: 'openings', trades: 'train', refute: 'train', convert: 'train', whiteline: 'openings', white: 'openings', play: 'train', endgames: 'train', eg: 'train', deck: 'train', boss: 'train', caro: 'openings', tactics: 'train', patterns: 'train', calc: 'train', trophies: 'me', fix: 'games', game: 'games', import: 'games', villains: 'me', progress: 'me', skill: 'me', settings: 'me', surprise: 'openings', scout: 'openings', prep: 'openings', warmup: 'today', intro: 'today' };
+  const TAB = { analysis: 'train', bcdrill: 'train', thrdrill: 'train', rcdrill: 'train', swapdrill: 'train', pundrill: 'train', bforce: 'train', lessons: 'train', lesson: 'train', caroline: 'openings', spar: 'openings', tr: 'train', vision: 'train', blind: 'train', see: 'train', week: 'me', rush: 'train', roast: 'me', rookend: 'train', models: 'train', model: 'train', dtree: 'openings', dline: 'openings', dragon: 'openings', dragonline: 'openings', grtree: 'openings', grline: 'openings', najdorf: 'openings', najline: 'openings', trades: 'train', refute: 'train', convert: 'train', whiteline: 'openings', white: 'openings', play: 'train', endgames: 'train', eg: 'train', deck: 'train', boss: 'train', caro: 'openings', tactics: 'train', patterns: 'train', calc: 'train', trophies: 'me', fix: 'games', game: 'games', import: 'games', villains: 'me', progress: 'me', skill: 'me', settings: 'me', surprise: 'openings', scout: 'openings', prep: 'openings', warmup: 'today', intro: 'today' };
   const tab = TAB[h.split('-')[0]] || h.split('-')[0];
   if (['today', 'train', 'openings', 'games', 'me'].includes(h)) { S.lastPage = h; S.fromPlan = false; S.planCap = null; }
   document.body.classList.toggle('norep', !hasRep());
@@ -1168,7 +1170,7 @@ function route(nav) {
   if (name !== 'fix' && name !== 'intro') S.introNext = null;   // the intro's "find better" detour ends when the intro or the fix screen is left
   if (HOLD_ROUTES.includes(name)) holdEngine();
   if (NEW_FEATURES.includes(name) && !(S.meta.seenFeat || []).includes(name)) { S.meta.seenFeat = [...(S.meta.seenFeat || []), name]; saveMeta(); }
-  const views = { roast: vRoast, analysis: vAnalysis, lessons: vLessons, lesson: vLesson, caroline: vCaroLine, spar: vSpar, vision: vVision, blind: vBlind, see: a => SEE.run(a || ''), week: vWeek, bcdrill: vBcDrill, thrdrill: vThrDrill, swapdrill: vSwapDrill, pundrill: vPunDrill, bforce: vBForce, rush: vRush, rookend: vRookEnd, models: vModels, model: vModel, dtree: vDTree, dline: vWhiteLine, dragon: () => vTree(TREES.dragon), dragonline: vWhiteLine, grtree: () => vTree(TREES.gr), grline: vWhiteLine, najdorf: () => vTree(TREES.najdorf), najline: vWhiteLine, trades: vTrades, refute: vRefute, convert: vConvert, whiteline: vWhiteLine, white: vWhite, play: vPlay, endgames: vEndgames, eg: vEg, calc: (id) => calcSession(5, id || null), me: vProgress, settings: vSettings, surprise: vSurprise, scout: vScout, prep: vPrep, warmup: vWarmup, tactics: vTrain, tr: vGroup, openings: vOpenings, patterns: vPatterns, today: vToday, intro: vIntro, games: vGames, game: vGame, fix: vFix, train: vTrain, deck: vDeck, boss: vBoss, caro: vCaro, villains: vSpots, trophies: vTrophies, progress: vProgress, skill: vSkill, import: vImport };
+  const views = { roast: vRoast, analysis: vAnalysis, lessons: vLessons, lesson: vLesson, caroline: vCaroLine, spar: vSpar, vision: vVision, blind: vBlind, see: a => SEE.run(a || ''), week: vWeek, bcdrill: vBcDrill, thrdrill: vThrDrill, rcdrill: a => RCD.run(a || ''), swapdrill: vSwapDrill, pundrill: vPunDrill, bforce: vBForce, rush: vRush, rookend: vRookEnd, models: vModels, model: vModel, dtree: vDTree, dline: vWhiteLine, dragon: () => vTree(TREES.dragon), dragonline: vWhiteLine, grtree: () => vTree(TREES.gr), grline: vWhiteLine, najdorf: () => vTree(TREES.najdorf), najline: vWhiteLine, trades: vTrades, refute: vRefute, convert: vConvert, whiteline: vWhiteLine, white: vWhite, play: vPlay, endgames: vEndgames, eg: vEg, calc: (id) => calcSession(5, id || null), me: vProgress, settings: vSettings, surprise: vSurprise, scout: vScout, prep: vPrep, warmup: vWarmup, tactics: vTrain, tr: vGroup, openings: vOpenings, patterns: vPatterns, today: vToday, intro: vIntro, games: vGames, game: vGame, fix: vFix, train: vTrain, deck: vDeck, boss: vBoss, caro: vCaro, villains: vSpots, trophies: vTrophies, progress: vProgress, skill: vSkill, import: vImport };
   if (!hasRep() && ['caro', 'white', 'dtree', 'caroline', 'whiteline', 'dline', 'dragon', 'dragonline', 'grtree', 'grline', 'najdorf', 'najline', 'spar', 'surprise', 'prep'].includes(name)) vNoRep();
   else if (['caro', 'caroline', 'dragon', 'dragonline', 'grtree', 'grline', 'dtree', 'dline', 'najdorf', 'najline'].includes(name) && TREES[name.startsWith('dragon') ? 'dragon' : name.startsWith('gr') ? 'gr' : name.startsWith('caro') ? 'caro' : name.startsWith('naj') ? 'najdorf' : 'd'].off) location.replace('#openings'); // (replace: Back must not land on the address that sends him on again)
   else if (!deskSplit(h, views)) (views[name] || vToday)(...args);
@@ -1275,7 +1277,7 @@ function deskRefreshList() {
 if (DESKQ.addEventListener) DESKQ.addEventListener('change', () => { if (routed && !inSession && !ANA && DK.splitOf(curHash()) && !view.querySelector(':scope > .boardwrap')) route(); });
 let skipPop = false;
 // drills that own their address (no session entry of their own): leaving one by a button replaces it, so Back never lands in it again (D1)
-const OWNED = ['bcdrill', 'thrdrill', 'bforce', 'swapdrill', 'pundrill', 'calc'];
+const OWNED = ['bcdrill', 'thrdrill', 'rcdrill', 'bforce', 'swapdrill', 'pundrill', 'calc'];
 const go = h => {
   const sess = inSession && inSession === location.hash, owned = OWNED.includes(location.hash.slice(1).split('-')[0]);
   if (location.hash === '#' + h) { if (sess) { inSession = null; skipPop = true; try { history.back(); } catch (e) { skipPop = false; } } route(sess ? -1 : undefined); }
@@ -1497,13 +1499,13 @@ function vToday() {
   const sparSc = must.some(x => x.task.spar && focusDone(x) < x.task.target) ? null : sparPlanScope();
   const unrevGames = S.games.filter(g => !(unrev && g.id === unrev.id) && S.imported.has(g.id) && Date.now() - g.end * 1000 < 7 * DAY && !(S.reviews[g.id] && S.reviews[g.id].done))
     .sort((a, b) => (S.cls[a.id].score === 0 ? 0 : 1) - (S.cls[b.id].score === 0 ? 0 : 1));
-  const pd = dueItems('puz').length, punD = punDueCount(), punN = punNewCount(), thrQ = thrDay();
+  const pd = dueItems('puz').length, punD = punDueCount(), punN = punNewCount(), thrQ = thrDay(), rcQ = RCD.day(); RCD.warm(() => { if (location.hash === '#today') vToday(); });
   // lessons: the placement test, the due ones, then at most 2 new ones a day
   const place = placeNow(), lsD = lessonDue(), lsNewN = Math.min(PL.newLessonsLeft(dl.lessonNew), newLessonsN()), lsNext = lsNewN ? lessonNext() : null;
   const egD = egDue(), egPick = egD[0] || egNext(), trdD = dueItems('trd').length;
   const queues = {
     // drill A comes first in the block every day (its due items, its lesson once, its 10 new items), then drill B, then the due calculation puzzles
-    calc: [{ id: 'bc', kind: 'bc', n: bcDueCount(), act: 'bc' }, { id: 'bclesson', kind: 'calc', n: bcLessonOpen() ? 1 : 0, href: '#lesson-bcheck' }, { id: 'bcnew', kind: 'bc', n: bcNewCount(), act: 'bcnew' }, { id: 'thrlesson', kind: 'calc', n: thrLessonOpen() ? 1 : 0, href: '#lesson-histhreats' }, ...(BL.seeState(S.meta).plan ? [{ id: 'see', kind: 'see', n: BL.seeState(S.meta).days.last !== localDate() ? 1 : 0, act: 'see' }] : []), { id: 'thr', kind: 'thr', n: thrQ.due, act: 'thr' }, { id: 'thrnew', kind: 'thr', n: thrQ.new, act: 'thrnew' }, { id: 'bforce', kind: 'bforce', n: bforceLeft(), act: 'bforce' }, { id: 'calc', kind: 'calc', n: dueItems('calc').length, act: 'calc' }, { id: 'swaplesson', kind: 'calc', n: swapLessonOpen() ? 1 : 0, href: '#lesson-swap' }, { id: 'swap', kind: 'swap', n: swapDueCount(), act: 'swap' }, { id: 'swapnew', kind: 'swap', n: swapNewCount(), act: 'swapnew' }, { id: 'calcnew', kind: 'calc', open: true, act: 'calc' }],
+    calc: [{ id: 'bc', kind: 'bc', n: bcDueCount(), act: 'bc' }, { id: 'bclesson', kind: 'calc', n: bcLessonOpen() ? 1 : 0, href: '#lesson-bcheck' }, { id: 'bcnew', kind: 'bc', n: bcNewCount(), act: 'bcnew' }, { id: 'thrlesson', kind: 'calc', n: thrLessonOpen() ? 1 : 0, href: '#lesson-histhreats' }, ...(BL.seeState(S.meta).plan ? [{ id: 'see', kind: 'see', n: BL.seeState(S.meta).days.last !== localDate() ? 1 : 0, act: 'see' }] : []), { id: 'thr', kind: 'thr', n: thrQ.due, act: 'thr' }, { id: 'thrnew', kind: 'thr', n: thrQ.new, act: 'thrnew' }, { id: 'rc', kind: 'rc', n: rcQ.due, act: 'rc' }, { id: 'rcnew', kind: 'rc', n: rcQ.new, act: 'rcnew' }, { id: 'bforce', kind: 'bforce', n: bforceLeft(), act: 'bforce' }, { id: 'calc', kind: 'calc', n: dueItems('calc').length, act: 'calc' }, { id: 'swaplesson', kind: 'calc', n: swapLessonOpen() ? 1 : 0, href: '#lesson-swap' }, { id: 'swap', kind: 'swap', n: swapDueCount(), act: 'swap' }, { id: 'swapnew', kind: 'swap', n: swapNewCount(), act: 'swapnew' }, { id: 'calcnew', kind: 'calc', open: true, act: 'calc' }],
     tactics: [{ id: 'missed', kind: 'missed', n: pd, act: 'rev' }, { id: 'weak', kind: 'puzzle', n: v && !must.some(m => m.key === v.k) ? Math.max(0, 20 - pz) : 0, act: 'vil' }, { id: 'rating', kind: 'puzzle', open: true, act: 'puz' }],
     // the review of the last game opens the block, whatever its result (the next rated game waits for it)
     games: [{ id: 'last', kind: 'review', n: unrev ? 1 : 0, urgent: true, first: true, href: unrev ? `#game-${unrev.rid}` : '' }, { id: 'convlesson', kind: 'convlesson', n: convLessonOpen() ? 1 : 0, href: '#lesson-finish' }, { id: 'pun', kind: 'pun', n: punD, act: 'pun' }, { id: 'punnew', kind: 'pun', n: punN, act: 'punnew' }, { id: 'games', kind: 'review', n: unrevGames.length, href: unrevGames[0] ? `#game-${unrevGames[0].rid}` : '' },
@@ -1552,7 +1554,7 @@ function vToday() {
     if (b.id === 'games' && n('last')) sub.push(chip(`${unrevLoss ? 'Review your last loss' : 'Review your last game'} <span data-notr>· ${nm(unrev.opp)}</span>`, 'urg'));
     for (const e of b.entries) if (e.must && e.planned > 0) sub.push(chip(esc(e.label) + skillSpotTag(e.id), 'mustc'));
     if (b.id === 'openings') { if (n('prepnew')) sub.push(chip(esc(prepNote), 'urg')); if (n('prepspar')) sub.push(chip(`Spar against <span data-notr>${esc(prepRec.name)}</span>`, 'urg')); if (n('cards')) sub.push(chip(`Move cards: ${n('cards')}`)); if (n('sur')) sub.push(chip(`Surprises: ${n('sur')}`)); if (n('spar')) sub.push(chip(`${esc(SPT.planChip)} <span>${esc(sparSc.name)}</span> ${esc(SPT.planLines(3))}`)); if (n('new')) sub.push(chip(`New moves: ${n('new')}`)); }
-    if (b.id === 'calc') { if (n('calc')) sub.push(chip(`Calculation due: ${n('calc')}`)); if (n('bc')) sub.push(chip(`Is it safe?: ${n('bc')}`)); if (n('bclesson')) sub.push(chip(T.lessonRow)); if (n('bcnew')) sub.push(chip(T.newRow(n('bcnew')))); if (n('thrlesson')) sub.push(chip(TT.lessonRow)); if (n('see')) sub.push(chip(`${BT.planChip} <span>${esc(BT.names[BL.planDrill(S.meta.see, localDate())])}</span>`)); if (n('thr')) sub.push(chip(TT.dueRow(n('thr')))); if (n('thrnew')) sub.push(chip(TT.newRow(n('thrnew')))); if (n('bforce')) sub.push(chip(T.bRow(n('bforce')))); if (n('swaplesson')) sub.push(chip(ST.lessonRow)); if (n('swap')) sub.push(chip(ST.dueRow(n('swap')))); if (n('swapnew')) sub.push(chip(ST.newRow(n('swapnew')))); if (opn('calcnew')) sub.push(chip('Long puzzles')); }
+    if (b.id === 'calc') { if (n('calc')) sub.push(chip(`Calculation due: ${n('calc')}`)); if (n('bc')) sub.push(chip(`Is it safe?: ${n('bc')}`)); if (n('bclesson')) sub.push(chip(T.lessonRow)); if (n('bcnew')) sub.push(chip(T.newRow(n('bcnew')))); if (n('thrlesson')) sub.push(chip(TT.lessonRow)); if (n('see')) sub.push(chip(`${BT.planChip} <span>${esc(BT.names[BL.planDrill(S.meta.see, localDate())])}</span>`)); if (n('thr')) sub.push(chip(TT.dueRow(n('thr')))); if (n('thrnew')) sub.push(chip(TT.newRow(n('thrnew')))); if (n('rc')) sub.push(chip(RCT.dueRow(n('rc')))); if (n('rcnew')) sub.push(chip(RCT.newRow(n('rcnew')))); if (n('bforce')) sub.push(chip(T.bRow(n('bforce')))); if (n('swaplesson')) sub.push(chip(ST.lessonRow)); if (n('swap')) sub.push(chip(ST.dueRow(n('swap')))); if (n('swapnew')) sub.push(chip(ST.newRow(n('swapnew')))); if (opn('calcnew')) sub.push(chip('Long puzzles')); }
     if (b.id === 'tactics') { if (n('missed')) sub.push(chip(`Missed puzzles: ${n('missed')}`)); else if (!pd && (dl.missedRev || 0) > 0) sub.push(chip('Missed puzzles: done')); if (n('weak')) sub.push(chip(`Weak-spot puzzles: ${n('weak')}`)); if (opn('rating')) sub.push(chip('Puzzles at your level')); }
     if (b.id === 'games') { if (n('convlesson')) sub.push(chip(CT.lessonRow)); if (n('pun')) sub.push(chip(CT.drillDdue(n('pun')))); if (n('punnew')) sub.push(chip(CT.drillDnew(n('punnew')))); if (n('games')) sub.push(chip(`Games to review: ${n('games')}`)); if (n('pos')) sub.push(chip(`Missed positions: ${n('pos')}`)); }
     if (b.id === 'lesson') { if (n('place')) sub.push(chip(`Placement test: ${n('place')} puzzles`)); if (n('lesson')) sub.push(chip(`Lessons due: ${n('lesson')}`)); if (n('lessonnew')) sub.push(n('lessonnew') > 1 ? chip(`New lessons: ${n('lessonnew')}`) : chip(`New lesson: <span>${esc(lsNext.name)}</span>`)); }
@@ -1659,7 +1661,7 @@ function vToday() {
     const pref = S.meta.coachPrefs || {}, color = pref.color === 'w' || pref.color === 'b' ? pref.color : Math.random() < 0.5 ? 'w' : 'b';
     coachGame({ color, mode: 'exam', routine: pref.routine === 'on', clock: '900+10' });
   };
-  const bcPlanned = () => { const b = PLAN.blocks.find(x => x.id === 'calc'); return !!b && b.entries.some(x => ['bc', 'bclesson', 'bcnew', 'thrlesson', 'thr', 'thrnew', 'bforce', 'swaplesson', 'swap', 'swapnew'].includes(x.id) && x.planned > 0); };
+  const bcPlanned = () => { const b = PLAN.blocks.find(x => x.id === 'calc'); return !!b && b.entries.some(x => ['bc', 'bclesson', 'bcnew', 'thrlesson', 'thr', 'thrnew', 'rc', 'rcnew', 'bforce', 'swaplesson', 'swap', 'swapnew'].includes(x.id) && x.planned > 0); };
   const startAct = e => {
     S.planCap = PL.planCap(e);   // the session takes the count its row shows (D2)
     if (e.href) return go(e.href.slice(1));
@@ -1679,6 +1681,8 @@ function vToday() {
     if (a === 'see') return go('see-' + BL.planDrill(S.meta.see, localDate()));
     if (a === 'thr') return go('thrdrill-due');
     if (a === 'thrnew') return go('thrdrill-new');
+    if (a === 'rc') return go('rcdrill-due');
+    if (a === 'rcnew') return go('rcdrill-new');
     if (a === 'bforce') return go('bforce-' + Math.max(1, Math.min(BFORCE_DAY, e.planned || e.n || 1)));
     if (a === 'swap') return go('swapdrill-due');
     if (a === 'swapnew') return go('swapdrill-new');
@@ -3145,6 +3149,7 @@ function trainGroups() {
       { act: 'calc', icon: 'eye', t: 'Long lines', sub: 'Enter the whole line, then check', right: `${C.rating}` },
       // a lesson row says it is the lesson: "Count the swap" is also the name of its drill (UX review 2026-12-17)
       { href: '#lesson-bcheck', icon: 'book', t: T.lessonRow, sub: T.lessonSub, right: lessonItem(LESSONS.find(L => L.id === 'bcheck') || {}) ? '' : 'New' },
+      S.games.length && { href: '#rcdrill', icon: 'shield', t: RCT.drill, sub: RCT.rowSub, right: RCD.dueCount() ? `${RCD.dueCount()} due` : '' },
       S.games.length && { href: '#bcdrill', icon: 'shield', t: T.drillA, sub: T.drillAsub, right: bcDueN ? `${bcDueN} due` : `${drillState().rating}` },
       { href: '#lesson-histhreats', icon: 'book', t: TT.lessonRow, sub: TT.lessonIdea, right: lessonItem(LESSONS.find(L => L.id === 'histhreats') || {}) ? '' : 'New' },
       S.games.length && { href: '#thrdrill', icon: 'eye', t: TT.drill, sub: TT.sub, right: thrDueCount() ? `${thrDueCount()} due` : `${thrState().rating}` },
@@ -5684,6 +5689,10 @@ async function seeReply(fen, key) {
 const SEE = makeSeeUI({ S, view, $, esc, topbar, go, enterSession, cleanup, sfx, saveMeta, addXP, resultScreen, Board, motion, pi, localDate, paceStart, sid: () => SID,
   makeBoard: (el, o) => (board = new Board(el, o)), lines: seeLines, accept: seeAccept, gradeLine: seeGrade, reply: seeReply, openAnalysis: (...a) => openAnalysis(...a),
   puzzles: async () => { await ensurePuzzles(); return PZ.allPuzzles(); } });
+
+/* ---- Check his reply (docs/specs/2026-12-21-check-his-reply.md): js/reply.js (items, motifs), js/replyui.js (the screens), js/replytext.js (the words) ---- */
+const RCD = makeReplyUI({ S, view, $, esc, topbar, go, enterSession, cleanup, sfx, saveMeta, addXP, resultScreen, Board, puzzleLayout, boardDemo, showBelowBoard, paceStart, paceStop, paceCount, planTake, daily, grade, dueItems, localDate, setTab,
+  engine, anaHere, anaStart: ANA_START, sid: () => SID, skeleton: () => motion.skeleton('lesson'), makeBoard: (el, o) => (board = new Board(el, o)) });
 
 /* ---- blindfold calculation: picture moves without seeing them, then find the next move ---- */
 async function vBlind(levelArg) {
@@ -9527,6 +9536,7 @@ function skillTasks() {
     cards: { has: () => !!skillCardTree(), start: () => reviewMoves({ treeKeys: [skillCardTree().key] }) },
     tactic: { has: () => true, start: () => { const x = weakSpots().find(y => y.key === 'tactic'); if (x) return x.task.start(); return drill({ title: 'Tactics', themes: PZ.VILLAIN_THEMES.tactic, n: 10, showTheme: true }); } },
     thrpos: { has: () => !!thrKind(), start: () => focusMoments(thrKind()) },
+    rc: { has: () => S.games.length > 0 && (RCD.dueCount() > 0 || RCD.newLeft() > 0), start: () => go(RCD.dueCount() ? 'rcdrill-due' : 'rcdrill-new') },
     bc: { has: () => S.games.length > 0, start: () => go('bcdrill-new') },
     swap: { has: () => swapDueCount() + swapNewCount() > 0, start: () => go(swapDueCount() ? 'swapdrill-due' : 'swapdrill-new') },
     calc: { has: () => true, start: () => calcSession(2) },
@@ -10530,7 +10540,7 @@ async function bootWarm(rep, url) {
   step('');
   // for the browser tests, on localhost ?dev only: the state and the card functions
   if (location.hostname === 'localhost' && /dev/.test(location.search)) Object.assign(window.__ct ||= { }, { store, setupScreen: vWelcome, swapCourse, lessonFinish, lessonDue, punServes, positionCandidates, convRecSync, convBad, punRun, punPick, punDue, punState, convPoolNow, ensureConvOk, convRec, convPick: punPick, finishCourse, convertCandidates, swapRun, swapMig, weakSpots, swapBuilt, swapPoolNow, swapPick, swapDue, swapState, bcCounts, bcPick, bcDue, bcPoolNow, drillState, S, CD, TREES, activeTrees, prepTrees, allTrees, planTrees, prepOn, allDueN, regOf, cardsOf, treeDue, nowCtx, daily, learnBlock, newMovesLeft, dayNewLimit, treeBudget, lastGameUnreviewed, pieceItem, treeNext, PL, paceStart, paceStop, dayHours, caroMatch, bossCandidates, reviewMoves, PREF, engineRequests: () => engine.requests(), ana: () => ({ open: !!ANA, now: anaNow() }), engineWaiting: () => engine.waiting(), SP, sparScope, sparTargets, sparPlanScope, learnChain, PR, prepById, prepMake, prepSave, prepReady, scoutKept, focusSpots, focusDone, forceSpots: list => { FORCED_SPOTS = Array.isArray(list) ? list : null; }, ensureCards, bcPuzzles, replyRateLine, focusList, focusGraded, bforceLeft, markSeen, puzState, thrPoolNow, thrDue, thrDay, thrState, thrSearch, thrCatchUp, refMig, thrMissedOpen, thrPickNew, thrDueCount, ownerNow, villainStats, loadSeed, storeGame: g => store.put('games', g.id, gameDoc(g)), thrRunList: list => { S.thrList = list; go('thrdrill-list'); }, snapshot: () => SX.snapshot(saveOf()), saveOf, SX });
-  if (location.hostname === 'localhost' && /dev/.test(location.search)) Object.assign(window.__ct, { resultScreen, lessonList: () => LESSONS, navState: () => ({ inSession, guard: !!S.guard, ana: !!ANA, depth: S.navDepth || 0 }) }); // dev only: the end screens' coach and confetti (e2e/artwire.mjs)
+  if (location.hostname === 'localhost' && /dev/.test(location.search)) Object.assign(window.__ct, { RC: RCD, resultScreen, lessonList: () => LESSONS, navState: () => ({ inSession, guard: !!S.guard, ana: !!ANA, depth: S.navDepth || 0 }) }); // dev only: the end screens' coach and confetti (e2e/artwire.mjs)
   if (location.hostname === 'localhost' && /dev/.test(location.search)) Object.assign(window.__ct, { skillData: () => skillData(), skillFacts: () => S.skf, SKQ, setSkill, skillWeekCheck, skillClear: () => { S.skf = {}; skillDirty(); for (const g of S.games) setSkill(g); }, skillSetWeek: sw => { S.meta.skillWeek = sw; saveMeta(); }, skillPlanEntry: () => skillPlanEntry(focusSpots()) }); // dev only: the skills (e2e/skills.mjs)
   if (!USER) await decideUser();
   await ensureConvOk().catch(() => {}); // drill D's cached lines: loaded once before the first screen, so Today, the weak spots and the missed positions agree on what drill D serves

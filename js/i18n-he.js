@@ -35,6 +35,7 @@ import { HE_FIXUX } from './i18n-he-fixux.js';
 import { HE_ENDS } from './i18n-he-ends.js';
 import { HE_NAJDORF } from './i18n-he-najdorf.js';
 import { HE_THR } from './i18n-he-thr.js';
+import { HE_REPLY } from './i18n-he-reply.js';
 import { HE_FP } from './i18n-he-fp.js';
 import { HE_PREP } from './i18n-he-prep.js';
 import { HE_STATS } from './i18n-he-stats.js';
@@ -143,6 +144,7 @@ Object.assign(S, HE_FIXUX); // the UX fixes of 2026-12-17 (the break banner on T
 Object.assign(S, HE_FACTS); // the content review fixes (js/trade.js and the coach's absolute words): after the older files, so a corrected sentence wins
 Object.assign(S, HE_ENDS); // the line-end extensions of the opening trees (2026-12-18)
 Object.assign(S, HE_THR); // His threats (docs/specs/2026-12-18-his-threats.md)
+Object.assign(S, HE_REPLY); // Check his reply (docs/specs/2026-12-21-check-his-reply.md)
 Object.assign(S, HE_FP); // fair play: games against accounts Chess.com closed for cheating (js/fairplay.js)
 Object.assign(S, HE_PREP); // Prep for an opponent (docs/specs/2026-12-18-prep.md)
 Object.assign(S, HE_NAJDORF); // the Najdorf prep tree and its Prep card (2026-12-18)

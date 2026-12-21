@@ -1,0 +1,37 @@
+# Check his reply
+
+Or's #1 flaw: he plays a move, then loses to a check, a capture or a fork he never looked at. The habit is three questions before every move:
+**my checks, my captures, HIS checks and captures after my move.** This drill trains the third from his own games. Code: `js/reply.js` (pure: items,
+motifs, the day's queue), `js/replyui.js` (the screens), `js/replytext.js` (the words), `js/i18n-he-reply.js`, `css/reply.css`. Tests: `tests/reply.test.mjs`,
+`tests/reply-he.test.mjs`, `e2e/reply.mjs`. Deck kind `rc`, ids `rc-<game>-<ply>`, pace kind `rc`, route `#rcdrill` (`-due`, `-new`).
+
+## How it differs from the others
+
+- **His threats** (`js/threat.js`): the position after HIS move, a threat that was already on the board. A moment with `thr: 'missed'` is left to it.
+- **Is it safe?** (`js/bc.js`): the position after his move, one question, a rating. **Find his reply**: the same board, free practice, no ladder.
+- **Check his reply** asks BEFORE the move: the board shows the position he was in, his played move as a ghost arrow ("You want to play Nf5"), the move is played,
+  and he moves the opponent's pieces to find the punishing answer. No rating: a ladder (1, 3, 7, 14, 30, 60 days, `js/srs.js`); a miss is due tomorrow.
+
+## The item (`rcItem`)
+
+His move at ply >= 6 (no book moves) where the stored lines say: the evaluation fell by at least 150 centipawns for him (a mate counts), he was not already lost (win
+chance under 20%) or winning either way, his move was not the engine's, and the opponent's best reply (the first move of the stored line after his move) is forcing:
+a **check**, a **capture**, or a **threat** (a quiet reply whose follow-up in the line, after his answer, is a capture or a check). The pool of his 219 seed games is
+370 items in 172 games (187 captures, 63 checks, 120 threats). New items skip moments already in a deck of drill A, His threats, Punish his mistake or Missed positions.
+
+## The questions
+
+- **Name his reply**: the answer is the engine's reply, a stored line within 5 points for the opponent, or a mate; a forcing move the game has no line for gets one search
+  (150k nodes, `window.__ct.rcEngine` in the tests). Right: "Yes, that is why it was a mistake", then the better move he had (a green arrow, the ghost stays); a toggle shows his
+  answer's line. Wrong: his reply as an arrow, the line on the demo, and one sentence of why by motif (`replyMotif`): mate, mate threat, fork, pin (to the king), discovered
+  attack, a hanging piece, a capture, a check, a threat; then what it wins.
+- **Safe or not?**: a candidate move, either his real blunder or the engine's best move in the same position (when it has a tempting forcing reply that fails,
+  `safeAlt`). Safe / Not safe. Not safe on his blunder: he then shows the refutation on the board. About half of a session's items are asked this way, and the
+  candidate alternates between the blunder and the safe move; a repeat of an item is asked the other way round (`sessionModes`, `modeOf`).
+
+## Wiring
+
+- **Today**: the Calculation block, after His threats: `rc` (due) and `rcnew`, 5 positions a day while the pool is not empty (`rcQueue`). The pool's size is kept in
+  `S.meta.rcPoolN`, counted in the background (`warm`).
+- **Train**: a row in Calculation. **Skills**: the "Seeing his threats" skill lists it among its trainers, and the skill of the week's entry uses it after the focus moments.
+- **Strip**: "My checks · My captures · **His checks & captures**" above the board.

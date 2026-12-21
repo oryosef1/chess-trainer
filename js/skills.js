@@ -45,12 +45,12 @@ export const inLens = e => EV_LENS.t(e) || EV_LENS.h(e) || EV_LENS.c(e) || EV_LE
 export const FOCUS_SKILL = { tactic: 'tactics', missed: 'tactics', hung: 'threats', ignored: 'threats', miscount: 'calculation', endgame: 'endgames', slip: 'converting', punish: 'converting', clock: 'time' };
 export const focusSkill = key => (String(key).startsWith('op:') ? 'openings' : FOCUS_SKILL[key] || null);
 // the pace kinds (js/plan.js) to skills: the minutes a session trains (daily().ss). A kind that trains several (a lesson, a position) passes its skill.
-export const KIND_SKILL = { card: 'openings', newmove: 'openings', spar: 'openings', puzzle: 'tactics', missed: 'tactics', bc: 'threats', thr: 'threats', reply: 'threats', swap: 'calculation', calc: 'calculation', bforce: 'calculation', endgame: 'endgames', pun: 'converting', convlesson: 'converting' };
+export const KIND_SKILL = { card: 'openings', newmove: 'openings', spar: 'openings', puzzle: 'tactics', missed: 'tactics', bc: 'threats', thr: 'threats', rc: 'threats', reply: 'threats', swap: 'calculation', calc: 'calculation', bforce: 'calculation', endgame: 'endgames', pun: 'converting', convlesson: 'converting' };
 // the skill-of-the-week entry: its task (the app says which have material), block, pace kind and items; the first task with material wins
 export const ENTRY = {
   openings: [{ task: 'cards', block: 'openings', kind: 'card', n: 20 }],
   tactics: [{ task: 'tactic', block: 'tactics', kind: 'puzzle', n: 10 }],
-  threats: [{ task: 'thrpos', block: 'games', kind: 'position', n: 5 }, { task: 'bc', block: 'calc', kind: 'bc', n: 10 }],
+  threats: [{ task: 'thrpos', block: 'games', kind: 'position', n: 5 }, { task: 'rc', block: 'calc', kind: 'rc', n: 5 }, { task: 'bc', block: 'calc', kind: 'bc', n: 10 }],
   calculation: [{ task: 'swap', block: 'calc', kind: 'swap', n: 5 }, { task: 'calc', block: 'calc', kind: 'calc', n: 2 }],
   positional: [{ task: 'lesson', block: 'lesson', kind: 'lesson', n: 1 }],
   endgames: [{ task: 'egmine', block: 'endgames', kind: 'endgame', n: 2 }],

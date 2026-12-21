@@ -336,7 +336,7 @@ test('7. skillEntry: only a pick with material, first and never a must-do; none 
     assert.deepEqual([o.kind, o.n], [kind, n], id); assert.equal(Math.round(n * START_PACE[kind] / 60), min, id);
     assert.ok(en.planned >= 1 && en.first && !en.must, id); // (two of his endgames ask 30 minutes; the Endgames block holds 20, so one is planned)
   }
-  assert.deepEqual([SK.ENTRY.threats[1].kind, SK.ENTRY.threats[1].n, SK.ENTRY.calculation[1].kind, SK.ENTRY.calculation[1].n], ['bc', 10, 'calc', 2]);
+  assert.deepEqual([SK.ENTRY.threats[1].kind, SK.ENTRY.threats[1].n, SK.ENTRY.threats[2].kind, SK.ENTRY.threats[2].n, SK.ENTRY.calculation[1].kind, SK.ENTRY.calculation[1].n], ['rc', 5, 'bc', 10, 'calc', 2]); // (Check his reply sits after the focus moments and before Is it safe?)
   // in the plan: first in its block (after the review of the last loss), funded after the must-dos, never on the 30-minute day
   const skill = { ...SK.skillEntry('threats', [], { thrpos: true }), label: 'x' };
   const q = { games: [{ id: 'loss', kind: 'review', n: 1, first: true }, { id: 'games', kind: 'review', n: 12 }] };

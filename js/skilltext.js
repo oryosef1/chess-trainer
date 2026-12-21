@@ -99,7 +99,7 @@ export const TRAINERS = {
   all: ['Everything you train'],
   openings: ['Move cards', 'New moves', 'Surprises'],
   tactics: ['Puzzles', 'Puzzles you missed', 'Weak-spot puzzles'],
-  threats: ['Is it safe?', 'Find his reply', 'His threats', 'The blunder check'],
+  threats: ['Check his reply', 'Is it safe?', 'Find his reply', 'His threats', 'The blunder check'],
   calculation: ['Count the swap', 'Long lines', 'Forcing moves first'],
   positional: ['Positional play lessons', 'Pawn structure lessons', 'Master games'],
   endgames: ['Endgame lessons', 'Your endgames', 'Rook endings'],
