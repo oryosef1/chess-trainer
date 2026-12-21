@@ -33,13 +33,14 @@ test('1. scopes: the tree screen\'s groups, the start scope and the line scope',
   // 19 main-line pieces, not 15 (this test predates them; checked 2026-12-17: all 49 Dragon lines end in different positions, all in this group):
   // 4f39f2e (the Accelerated main lines) replaced 8 pieces (ad-bc4, -f3, -h3, -h4, ad-be2, ad-be2-d4, ad-nb3, ad-nb3-oo) with 11 (ad-bb3, -a4, -bxd5,
   // -f3, -oo, -qd2, ad-be2-d5, ad-be2-nxc6, ad-nb3-a5, -exd5, -f3): +3; 58eed26 added ad-bb3-oo-nxc6 (the answer to 10.Nxc6): +1.
-  assert.deepEqual(dg.map(s => s.pieceIds.length), [3, 19, 8, 9, 9, 7], 'the Dragon has 6 groups of 3, 19, 8, 9, 9 and 7 lines');
+  assert.deepEqual(dg.map(s => s.pieceIds.length), [3, 19, 8, 9, 5, 5, 4, 2, 7, 3], 'the Dragon has 10 groups of 3, 19, 8, 9, 5, 5, 4, 2, 7 and 3 lines');
+  // 2026-12-21: the Anti-Sicilians are four groups of their own (Grand Prix 5, Alapin 5, Closed Sicilian 4, King's Indian Attack 2) and the 3 other second moves (2.Bc4, 2.b3, 2.b4); 2.f4 d5 is gone (2...Nc6 replaces it): 65 lines.
   // 2026-12-20: the Smith-Morra Gambit is its own group of 7 (ad-morra, ad-morra2 and 5 new), so the Anti-Sicilians keep 9 and the tree has 54 lines; 2026-12-20: ad-6nxc6-bg5 (the 9.Bg5 pin trap) makes the other-fifth-and-sixth group 9 lines and the tree 55.
   assert.equal(dg[1].id, 'dragon-g1'); assert.equal(dg[1].name, 'Main line: 5.Nc3 Bg7 6.Be3 Nf6');
   for (const id of ['ad-bb3', 'ad-bb3-a4', 'ad-bb3-bxd5', 'ad-bb3-f3', 'ad-bb3-oo', 'ad-bb3-qd2', 'ad-be2-d5', 'ad-be2-nxc6', 'ad-nb3-a5', 'ad-nb3-exd5', 'ad-nb3-f3', 'ad-bb3-oo-nxc6']) assert.ok(dg[1].pieceIds.includes(id), id);
   const all = SP.scopesOf(DRAGON);
-  assert.equal(all[0].kind, 'tree'); assert.equal(all[0].pieceIds.length, 55);
-  assert.equal(all.filter(s => s.kind === 'line').length, 55, 'one line scope per line');
+  assert.equal(all[0].kind, 'tree'); assert.equal(all[0].pieceIds.length, 65);
+  assert.equal(all.filter(s => s.kind === 'line').length, 65, 'one line scope per line');
   const sic = groupScopes(WHITE).find(s => /Sicilian/.test(s.name));
   assert.equal(sic.pieceIds.length, 19);
   for (const id of sic.pieceIds) assert.ok(byId(WHITE, id).moves.startsWith('e4 c5 c3'), id);
