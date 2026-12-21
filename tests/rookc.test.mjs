@@ -1,0 +1,253 @@
+// The rook-endgame course (js/rookc.js, js/rookcdata.js, data/rookc-tb.json; Endgames > Rook endgames).
+// 1. Every stored position's verdict equals its tablebase answer (7 pieces or fewer) or its Stockfish answer at depth 24+ (more), as kept in data/rookc-tb.json.
+// 2. Every demo line is legal and keeps the lesson's verdict at each of the player's moves; every practice position can be played to its end
+//    with the cached best moves alone (a queen or a mate; the held moves), and every losing first move is graded as losing.
+// 3. The lessons have the shape the brief asks for (ten of them, short ideas, demos, three to six positions); the cards are real and checked.
+// 4. The words have Hebrew; the new files are in sw.js and index.html; progress and the Today and Skills hooks work.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync, existsSync } from 'node:fs';
+import { Chess } from '../lib/chess.js';
+import * as R from '../js/rookc.js';
+const { LESSONS, CARDS_LESSON } = await import('../js/rookcdata.js');
+const { T, allTexts, SAMPLES } = await import('../js/rookctext.js');
+const DB = JSON.parse(readFileSync(new URL('../data/rookc-tb.json', import.meta.url), 'utf8'));
+
+const who = (fen, me) => (fen.split(' ')[1] === me ? 1 : -1);            // +1: the player is the side to move
+const userCat = (c, fen, me) => (who(fen, me) === 1 ? c : R.flip(c));     // a result for the side to move -> for the player
+const WORD = { w: 'win', d: 'draw', l: 'loss' };
+const uci = m => m.from + m.to + (m.promotion || '');
+const positions = () => LESSONS.flatMap(L => L.practice.map((P, i) => ({ L, P, i })));
+
+test('there are ten lessons, each with an idea of three to six sentences, one to three demos and three to six positions', () => {
+  assert.equal(LESSONS.length, 10);
+  assert.deepEqual(LESSONS.map(L => L.id), ['cut', 'lucena', 'philidor', 'longside', 'vancura', 'tarrasch', 'active', 'fourthree', 'trade', CARDS_LESSON]);
+  assert.equal(new Set(LESSONS.map(L => L.id)).size, 10);
+  for (const L of LESSONS) {
+    assert.ok(['essential', 'key', 'practical'].includes(L.level), L.id);
+    assert.ok(L.idea.length >= 3 && L.idea.length <= 6, `${L.id}: ${L.idea.length} idea sentences`);
+    for (const s of L.idea) assert.ok(s.length > 20 && s.length < 330 && /[.!?]$/.test(s), `${L.id}: ${s}`);
+    assert.ok(L.hint && L.hint.length > 20, L.id);
+    assert.ok(L.practice.length >= 3 && L.practice.length <= 6, `${L.id}: ${L.practice.length} positions`);
+    assert.ok(L.demos.length >= 1 && L.demos.length <= 3, `${L.id}: ${L.demos.length} demos`);
+  }
+});
+
+test('the course runs from the essentials to the practical: levels never go back', () => {
+  const rank = { essential: 0, key: 1, practical: 2 }, ls = LESSONS.map(L => rank[L.level]);
+  assert.deepEqual(ls, [...ls].sort((a, b) => a - b));
+});
+
+test('every position is legal, not over, with the player to move or the engine to move first, and a verdict and a goal', () => {
+  for (const { L, P, i } of positions()) {
+    const where = `${L.id} position ${i + 1}`, c = new Chess(P.fen);
+    assert.ok(P.me === 'w' || P.me === 'b', where);
+    assert.ok(!c.isGameOver(), `${where}: the game is over`);
+    assert.ok(['win', 'draw'].includes(P.verdict) || P.card, where);
+    if (!P.card) { const g = R.goalOf(P); assert.ok(['promote', 'hold', 'holdsf'].includes(g.type), where); assert.equal(g.type === 'promote', P.verdict === 'win', `${where}: goal and verdict`); }
+  }
+});
+
+test('every stored verdict equals the tablebase answer (7 pieces or fewer) or the Stockfish answer at depth 24+ (more)', () => {
+  let tb = 0, sf = 0;
+  const check = (where, fen, me, verdict) => {
+    const k = R.key4(fen), n = R.pieceCount(fen);
+    if (n <= R.TB_MAX) {
+      const node = DB.nodes[k]; assert.ok(node, `${where}: no tablebase node for ${fen}`);
+      assert.equal(WORD[userCat(node.c, fen, me)], verdict, `${where}: the tablebase says ${WORD[userCat(node.c, fen, me)]} for the player, the lesson says ${verdict}: ${fen}`); tb++;
+    } else {
+      const e = DB.sf[k]; assert.ok(e, `${where}: no Stockfish entry for ${fen}`);
+      assert.ok(e.depth >= R.SF_DEPTH, `${where}: depth ${e.depth}`);
+      const cp = e.cp * who(fen, me);
+      if (verdict === 'win') assert.ok(cp >= 250, `${where}: ${cp}`); else assert.ok(cp >= -70 && cp <= 120, `${where}: ${cp} is not a draw`);
+      sf++;
+    }
+  };
+  for (const L of LESSONS) {
+    L.demos.forEach((D, i) => {
+      check(`${L.id} demo ${i + 1}`, D.fen, D.me, D.verdict);
+      const c = new Chess(D.fen);
+      for (const u of D.moves.split(' ')) { assert.ok(c.move({ from: u.slice(0, 2), to: u.slice(2, 4), promotion: u[4] || 'q' }), `${L.id} demo ${i + 1}: illegal ${u}`); }
+      if (!D.src) check(`${L.id} demo ${i + 1} (end)`, c.fen(), D.me, D.verdict === 'win' ? 'win' : 'draw');
+    });
+    L.practice.forEach((P, i) => { if (!P.card) check(`${L.id} position ${i + 1}`, P.fen, P.me, P.verdict); });
+  }
+  assert.ok(tb > 30 && sf >= 4, `tb ${tb}, sf ${sf}`);
+});
+
+test('every demo keeps the verdict at each of the player\'s moves, and has a note for each move', () => {
+  for (const L of LESSONS) L.demos.forEach((D, i) => {
+    const where = `${L.id} demo ${i + 1}`, us = D.moves.split(' ');
+    assert.equal(D.notes.length, us.length, `${where}: ${D.notes.length} notes for ${us.length} moves`);
+    assert.ok(D.notes.filter(Boolean).length >= 2, `${where}: needs notes`);
+    if (D.src) return;
+    const c = new Chess(D.fen);
+    for (const u of us) {
+      const fen = c.fen();
+      if (c.turn() === D.me) {
+        const r = R.moveResult(DB, fen, u); assert.ok(r, `${where}: ${u} is not in the cache`);
+        assert.ok(D.verdict === 'win' ? r === 'w' : r === 'w' || r === 'd', `${where}: ${u} gives ${WORD[r]} in ${fen}`);
+      }
+      c.move({ from: u.slice(0, 2), to: u.slice(2, 4), promotion: u[4] || 'q' });
+    }
+  });
+});
+
+test('the cache is sound: best moves are legal, the player\'s nodes grade every legal move', () => {
+  let user = 0;
+  for (const [k, n] of Object.entries(DB.nodes)) {
+    assert.ok(['w', 'd', 'l'].includes(n.c), k);
+    const c = new Chess(k + ' 0 1'), legal = c.moves({ verbose: true }).map(uci);
+    if (n.b) assert.ok(legal.includes(n.b), `${k}: best ${n.b} is not legal`);
+    if (n.m) {
+      user++;
+      const ms = n.m.split(' ').map(t => ({ u: t.slice(0, -1), c: t.slice(-1) }));
+      assert.deepEqual(ms.map(m => m.u).sort(), [...legal].sort(), `${k}: the grades are not the legal moves`);
+      for (const m of ms) assert.ok(['w', 'd', 'l'].includes(m.c), k);
+      // the best result among the moves is the position's result (a position is as good as its best move)
+      const best = ms.some(m => m.c === 'w') ? 'w' : ms.some(m => m.c === 'd') ? 'd' : 'l';
+      assert.equal(best, n.c, `${k}: result ${n.c} but the best move gives ${best}`);
+    }
+  }
+  assert.ok(user > 100, `user nodes ${user}`);
+});
+
+// play a position out with the cache alone: the player's best move, the cached reply, until the goal's end
+function playOut(P) {
+  const goal = R.goalOf(P), me = P.me; let fen = P.fen, moves = 0; const trail = [];
+  for (let ply = 0; ply < 120; ply++) {
+    const c = new Chess(fen);
+    if (c.turn() === me) {
+      const n = R.nodeOf(DB, fen); assert.ok(n && n.b, `no best move at ${fen}`);
+      const j = R.judgeMove(DB, fen, n.b, P); assert.ok(j.ok, `the best move ${n.b} is graded ${j.v} at ${fen}`);
+      const mv = c.move({ from: n.b.slice(0, 2), to: n.b.slice(2, 4), promotion: n.b[4] || 'q' }); moves++; trail.push(mv.san);
+      fen = c.fen();
+      const es = R.endState(fen, me, goal, { moves, promoted: !!mv.promotion });
+      if (es === 'won') return { end: 'won', moves, trail };
+      if (es === 'drawn') return { end: goal.type === 'promote' ? 'drawn!' : 'held', moves, trail };
+      if (es === 'lost') return { end: 'lost', moves, trail };
+      if (R.deadDraw(DB, fen, goal)) return { end: 'held', moves, trail };
+      if (goal.type !== 'promote' && moves >= (goal.moves || R.HOLD_MOVES)) return { end: 'held', moves, trail };
+    } else {
+      const u = R.cachedReply(DB, fen); if (!u) return { end: 'no-reply', moves, trail, fen };
+      c.move({ from: u.slice(0, 2), to: u.slice(2, 4), promotion: u[4] || 'q' }); fen = c.fen();
+      const es = R.endState(fen, me, goal, { moves });
+      if (es) return { end: es, moves, trail };
+    }
+  }
+  return { end: 'too long', moves, trail };
+}
+
+test('every tablebase practice position is won (a queen or a mate) or held with the cached best moves alone', () => {
+  let n = 0;
+  for (const { L, P, i } of positions()) {
+    if (P.card || P.src === 'sf') continue;
+    const r = playOut(P), want = P.verdict === 'win' ? 'won' : 'held';
+    assert.equal(r.end, want, `${L.id} position ${i + 1}: ${r.end} after ${r.moves} moves (${r.trail.join(' ')}) ${r.fen || ''}`);
+    if (P.verdict === 'win') assert.ok(r.moves <= (R.goalOf(P).max || R.WIN_MAX), `${L.id} position ${i + 1}: ${r.moves} moves`);
+    n++;
+  }
+  assert.ok(n >= 25, `positions played ${n}`);
+});
+
+test('the first move of every tablebase position is graded: some good, and the losing ones lose', () => {
+  for (const { L, P, i } of positions()) {
+    if (P.card || P.src === 'sf') continue;
+    const c = new Chess(P.fen); let fen = P.fen;
+    if (c.turn() !== P.me) { const u = R.cachedReply(DB, P.fen); assert.ok(u, `${L.id} ${i + 1}: no first reply`); c.move({ from: u.slice(0, 2), to: u.slice(2, 4), promotion: u[4] || 'q' }); fen = c.fen(); }
+    const ms = R.movesOf(DB, fen); assert.ok(ms.length, `${L.id} ${i + 1}: first node`);
+    const good = ms.filter(m => R.judgeMove(DB, fen, m.uci, P).ok), bad = ms.filter(m => !R.judgeMove(DB, fen, m.uci, P).ok);
+    assert.ok(good.length >= 1 && bad.length >= 1, `${L.id} ${i + 1}: good ${good.length}, bad ${bad.length}`);
+    assert.ok(good.length <= (P.verdict === 'win' ? 14 : 12), `${L.id} ${i + 1}: ${good.length} good moves`);
+  }
+});
+
+test('judgeMove: a win needs a winning move, a draw may be held with a drawing or winning one', () => {
+  const win = { verdict: 'win' }, draw = { verdict: 'draw' };
+  const db = { nodes: { 'k w - -': { c: 'w', b: 'e2e4', m: 'e2e4w e2e5d e2e3l' } } };
+  assert.deepEqual(R.judgeMove(db, 'k w - - 0 1', 'e2e4', win), { v: 'w', ok: true });
+  assert.deepEqual(R.judgeMove(db, 'k w - - 0 1', 'e2e5', win), { v: 'd', ok: false });
+  assert.deepEqual(R.judgeMove(db, 'k w - - 0 1', 'e2e5', draw), { v: 'd', ok: true });
+  assert.deepEqual(R.judgeMove(db, 'k w - - 0 1', 'e2e3', draw), { v: 'l', ok: false });
+  assert.deepEqual(R.judgeMove(db, 'k w - - 0 1', 'a1a2', draw), { v: null, ok: null });
+});
+
+test('endState: mate, a queen, a bare king, stalemate and the held moves', () => {
+  const win = { type: 'promote' }, hold = { type: 'hold', moves: 12 };
+  assert.equal(R.endState('k7/2Q5/1K6/8/8/8/8/8 b - - 0 1', 'w', win), 'drawn'); // stalemate
+  assert.equal(R.endState('k7/1Q6/1K6/8/8/8/8/8 b - - 0 1', 'w', win), 'won');   // checkmate
+  assert.equal(R.endState('8/1Q6/8/8/8/2k5/8/K7 b - - 0 1', 'w', win, { promoted: true }), 'won');
+  assert.equal(R.endState('8/8/8/8/8/2k5/R7/K7 b - - 0 1', 'w', win), 'won');       // his king is alone
+  assert.equal(R.endState('4k3/8/8/8/8/8/R7/4K3 w - - 0 1', 'b', hold, { moves: 11 }), null);
+  assert.equal(R.endState('4k3/8/8/8/8/8/R7/4K3 w - - 0 1', 'b', hold, { moves: 12 }), 'drawn');
+});
+
+test('progress: a lesson is done when every position is solved; the next lesson is the first that is not', () => {
+  const prog = {}, L0 = LESSONS[0];
+  assert.equal(R.nextLesson(LESSONS, prog).id, 'cut'); assert.equal(R.doneCount(LESSONS, prog), 0);
+  R.markSeen(prog, 'cut'); assert.ok(R.lessonState(prog, L0).seen && !R.lessonState(prog, L0).done);
+  L0.practice.forEach((_, i) => R.markSolved(prog, 'cut', i, i === 0, 5));
+  assert.ok(R.lessonState(prog, L0).done); assert.equal(R.lessonState(prog, L0).first, 1);
+  assert.equal(R.nextLesson(LESSONS, prog).id, 'lucena'); assert.equal(R.doneCount(LESSONS, prog), 1); assert.equal(R.solvedCount(LESSONS, prog), L0.practice.length);
+  R.markSolved(prog, 'cut', 0, true, 6); assert.equal(R.lessonState(prog, L0).ok, L0.practice.length);   // a repeat adds nothing
+});
+
+test('the cards (lesson mine) are checked: his move was not one that keeps the result, and at most three moves do', () => {
+  const L = LESSONS.find(x => x.id === CARDS_LESSON);
+  for (const [i, C] of L.practice.entries()) {
+    const where = `card ${i + 1}`;
+    assert.ok(C.card && C.ok.length >= 1 && C.ok.length <= 3 && !C.ok.includes(C.played), where);
+    assert.ok(C.loss >= 150, `${where}: lost ${C.loss}`);
+    const c = new Chess(C.fen); const moves = c.moves({ verbose: true }).map(uci);
+    for (const u of [...C.ok, C.played]) assert.ok(moves.includes(u), `${where}: ${u} is not legal`);
+    assert.equal(c.turn(), C.me, where);
+    if (C.src === 'tb') {
+      const n = R.nodeOf(DB, C.fen); assert.ok(n && n.m, where);
+      const keep = R.movesOf(DB, C.fen).filter(m => m.c === n.c).map(m => m.uci).sort();
+      assert.deepEqual([...C.ok].sort(), keep, `${where}: the moves that keep the result`);
+      assert.ok(R.moveResult(DB, C.fen, C.played) !== n.c, `${where}: his move keeps the result`);
+    } else assert.ok(DB.sf[R.key4(C.fen)] && DB.sf[R.key4(C.fen)].depth >= R.SF_DEPTH, `${where}: Stockfish depth`);
+    assert.ok(!('opp' in C) && !('opponent' in C), 'no opponent names are shipped');
+  }
+});
+
+test('the words: every sentence of the lessons and the screens has Hebrew, with the same placeholders and no English word', async () => {
+  globalThis.localStorage = { getItem: () => null, setItem: () => {} };
+  const { mask } = await import('../js/i18n.js'), { HE } = await import('../js/i18n-he.js'), { HE_ROOKC } = await import('../js/i18n-he-rookc.js');
+  const { keepsPlaceholders } = await import('./he-ph.mjs');
+  const texts = new Set();
+  const add = s => { if (typeof s === 'string' && s.trim()) texts.add(s.trim()); };
+  for (const L of LESSONS) { add(L.name); add(L.hint); L.idea.forEach(add); for (const D of L.demos) D.notes.forEach(add); }
+  for (const x of allTexts()) add(x);
+  const miss = [...texts].filter(s => { const t = mask(s).t; return /[A-Za-z]{2}/.test(t) && !HE[t]; });
+  assert.deepEqual(miss.map(s => mask(s).t), []);
+  for (const [k, v] of Object.entries(HE_ROOKC)) { assert.ok(keepsPlaceholders(k, v), `${k} -> ${v}`); assert.match(v, /[֐-׿]/, k); assert.ok(!/[A-Za-z]{3}/.test(v.replace(/Stockfish/g, '')), v); }
+});
+
+test('the glossary: no banned word in the course\'s Hebrew', async () => {
+  const { HE_ROOKC } = await import('../js/i18n-he-rookc.js'), { BANNED, badPlural, bareImperatives, isSentenceKey } = await import('./he-glossary.mjs');
+  for (const [k, v] of Object.entries(HE_ROOKC)) {
+    for (const [re, why] of BANNED) assert.ok(!re.test(v), `${why}: ${k} -> ${v}`);
+    assert.ok(!badPlural(v), `${k} -> ${v}`);
+    if (isSentenceKey(k)) assert.deepEqual(bareImperatives(v, k), [], `a sentence uses the command form: ${k} -> ${v}`);
+  }
+});
+
+test('the new files are in sw.js SHELL, js/app.js imports them, and index.html preloads them', () => {
+  const sw = readFileSync(new URL('../sw.js', import.meta.url), 'utf8'), html = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
+  const app = readFileSync(new URL('../js/app.js', import.meta.url), 'utf8');
+  for (const f of ['./js/rookc.js', './js/rookcui.js', './js/rookcdata.js', './js/rookccards.js', './js/rookctext.js', './js/i18n-he-rookc.js', './data/rookc-tb.json']) assert.ok(sw.includes(`'${f}'`), f);
+  for (const f of ['js/rookcui.js', 'js/rookc.js', 'js/rookcdata.js', 'js/rookccards.js', 'js/rookctext.js']) assert.ok(html.includes(`<link rel="modulepreload" href="${f}">`), f);
+  assert.match(app, /from '\.\/rookcui\.js'/);
+  assert.match(readFileSync(new URL('../js/i18n-he.js', import.meta.url), 'utf8'), /Object\.assign\(S, HE_ROOKC\)/);
+});
+
+test('Skills and Today: the course trains the Endgames skill, in the Endgames block, one lesson a day', async () => {
+  const SK = await import('../js/skills.js'), PL = await import('../js/plan.js'), ST = await import('../js/skilltext.js');
+  assert.equal(SK.KIND_SKILL.rookc, 'endgames'); assert.equal(SK.KIND_SKILL.rookend, 'endgames');
+  assert.equal(PL.KIND_BLOCK.rookc, 'endgames'); assert.ok(PL.START_PACE.rookc > 0);
+  assert.ok(SK.ENTRY.endgames.some(e => e.task === 'rookc' && e.block === 'endgames' && e.kind === 'rookc'));
+  assert.ok(ST.TRAINERS.endgames.includes(T.trainer));
+  const p = PL.plan({ hours: 2, queues: { endgames: [{ id: 'rookc', kind: 'rookc', n: 1, href: '#rookc-cut' }] }, pace: {}, mustDos: [], done: {} });
+  const b = p.blocks.find(x => x.id === 'endgames'); assert.ok(b && b.entries.some(e => e.id === 'rookc' && e.planned > 0), JSON.stringify(b));
+});

@@ -102,7 +102,7 @@ export const TRAINERS = {
   threats: ['Is it safe?', 'Find his reply', 'His threats', 'The blunder check'],
   calculation: ['Count the swap', 'Long lines', 'Forcing moves first'],
   positional: ['Positional play lessons', 'Pawn structure lessons', 'Master games'],
-  endgames: ['Endgame lessons', 'Your endgames', 'Rook endings'],
+  endgames: ['Endgame lessons', 'Your endgames', 'Rook endings', 'Rook endgame course'],
   converting: ['Hold the win', 'Punish his mistake', 'Finishing a won game', 'Boss of the day'],
   time: ['Puzzle Rush'],
 };
