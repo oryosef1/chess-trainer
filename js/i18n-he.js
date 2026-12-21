@@ -41,6 +41,7 @@ import { HE_STATS } from './i18n-he-stats.js';
 import { HE_SKILLS } from './i18n-he-skills.js';
 import { HE_HEBREW } from './i18n-he-hebrew.js';
 import { HE_HUMAN } from './i18n-he-human.js';
+import { HE_PERSBOT } from './i18n-he-persbot.js';
 import { HE_READY } from './i18n-he-ready.js';
 import { HE_EXPLORER } from './i18n-he-explorer.js';
 import { HE_POLISH } from './i18n-he-polish.js';
@@ -161,6 +162,7 @@ Object.assign(S, {
 });
 Object.assign(S, HE_HEBREW, HE_HUMAN);
 Object.assign(S, HE_POLISH); // the short captions of the UI polish pass (js/i18n-he-polish.js)
+Object.assign(S, HE_PERSBOT); // Play a person (js/persbottext.js)
 Object.assign(S, HE_EXPLORER); // the opening explorer panel (js/explorer.js)
 Object.assign(S, HE_READY); // the calendar reminder and Delete my data (2026-12-19)
 export const HE = S;
