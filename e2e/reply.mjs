@@ -34,8 +34,8 @@ export async function reply({ url, browser }) {
     const scroll = async where => { const s = await noHorizontalScroll(page); check(s.ok, tag(`horizontal scroll at ${where}: ${s.scrollWidth}>${s.clientWidth}`)); };
     const look = async (where, shotName = null) => { await he(where); await scroll(where); if (shotName) await shot(page, shotName); };
     // the sentences in both languages
-    const S_ = en ? { right: /that is why it was a mistake/, wrong: /Not quite\. His best answer is/, wrongSafe: /It was not safe\. His answer/, rightSafe: /Yes, it is safe\./, wrongNot: /It was safe: no answer of his hurts you/, of: /3 of 6 right/, strip: /My checks\s*·\s*My captures\s*·\s*His checks & captures/ }
-      : { right: /בגלל זה זו הייתה טעות/, wrong: /לא בדיוק\. התשובה הכי טובה שלו היא/, wrongSafe: /זה לא היה בטוח\. התשובה שלו/, rightSafe: /נכון: זה בטוח|זה בטוח/, wrongNot: /זה היה בטוח: שום תשובה שלו/, of: /3 מתוך 6 נכונות/, strip: /השחים שלי\s*·\s*הלקיחות שלי\s*·\s*השחים והלקיחות שלו/ };
+    const S_ = en ? { right: /that is why it was a mistake/, wrong: /Not quite\. His best answer is/, wrongSafe: /It was not safe\. His answer/, rightSafe: /Yes, it is safe\./, wrongNot: /It was safe: he has no answer that punishes it/, of: /3 of 6 right/, strip: /My checks\s*·\s*My captures\s*·\s*His checks & captures/ }
+      : { right: /בגלל זה זו הייתה טעות/, wrong: /לא בדיוק\. התשובה הכי טובה שלו היא/, wrongSafe: /זה לא היה בטוח\. התשובה שלו/, rightSafe: /נכון: זה בטוח|זה בטוח/, wrongNot: /זה היה בטוח: אין לו תשובה/, of: /3 מתוך 6 נכונות/, strip: /השחים שלי\s*·\s*הלקיחות שלי\s*·\s*השחים והלקיחות שלו/ };
     try {
       await openApp(page, 'today'); await loadBackup(page, backup);
       /* 1. the pool is not empty, and Today, Train and the Skills page know the drill */
@@ -97,7 +97,14 @@ export async function reply({ url, browser }) {
       check(await ready(page), tag('question 2 is ready'));
       const wrongMv = await page.evaluate(() => { const a = __ct.rcAsking, g = __ct.S.byId[a.gameId], lines = g.ev[a.ply + 1].l.map(l => l.pv[0].slice(0, 4));
         const m = __tb.chess.moves({ verbose: true }).find(m => !m.captured && !/[+#]/.test(m.san) && !lines.includes(m.from + m.to)); return m ? m.from + m.to : null; });
-      r = await step(1, async a => { await play(page, wrongMv); });
+      // (the engine is asked about a quiet move too: here it says three other moves are better and this one is far below; then, asked again, that it is as good)
+      const quiet = await page.evaluate(async uci => {
+        const a = __ct.rcAsking, g = __ct.S.byId[a.gameId], him = g.color === 'w' ? -1 : 1, asked = [];
+        const ln = (v, u) => ({ t: 'c', v: v * him, pv: [u] }), eng = far => async (fen, o) => { asked.push(o.only ? 'only' : 'three'); return o.only ? { l: [ln(far ? -300 : 290, o.only[0])] } : { l: [ln(300, a.reply), ln(295, 'a1a1'), ln(290, 'b1b1')] }; };
+        __ct.rcEngine = eng(false); const good = await __ct.RC.judge(g, a, uci); __ct.rcEngine = eng(true); const bad = await __ct.RC.judge(g, a, uci); return { good, bad, asked: asked.join() };
+      }, wrongMv);
+      check(quiet.good === true && quiet.bad === false && quiet.asked === 'three,only,three,only', tag('a quiet move is judged by the engine, not refused: ' + JSON.stringify(quiet)));
+      r = await step(1, async a => { await play(page, wrongMv); }); await page.evaluate(() => { delete __ct.rcEngine; });
       const bad = await page.evaluate(() => document.querySelector('#msg').classList.contains('bad'));
       check(S_.wrong.test(r.t) && bad, tag('a wrong answer says so and gives his best answer: ' + r.t.slice(0, 160)));
       const one = await page.evaluate(() => [...document.querySelectorAll('.helpbox p')].map(p => p.textContent.trim()));

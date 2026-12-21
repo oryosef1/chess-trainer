@@ -62,7 +62,9 @@ test('the answer: the engine reply, a line within 5 points, a mate; a different 
   assert.equal(R.rcAccepts(g, it, 'a7a6'), null, 'one stored line only: undecided');
   g.ev[7].l.push({ t: 'c', v: -295, pv: ['f6e4', 'c3e4'] });
   assert.equal(R.rcAccepts(g, it, 'f6e4'), true, 'a second line as good');
-  assert.equal(R.rcAccepts(g, it, 'a7a6'), false);
+  assert.equal(R.rcAccepts(g, it, 'a7a6'), null, 'both stored lines are good: a third move may be as well, ask the engine');
+  g.ev[7].l.push({ t: 'c', v: 0, pv: ['d7d6', 'e5c6'] });
+  assert.equal(R.rcAccepts(g, it, 'a7a6'), false, 'the stored lines already reach below 5 points');
   assert.equal(R.rcAccepts(g, it, 'e1e5'), false, 'not legal there');
 });
 test('the day: 5 positions, due first; new ones one per game first; modes about half and half', () => {
@@ -82,6 +84,15 @@ test('the safe alternative: the engine move, with a tempting forcing reply that 
   const g = fx(), it = R.rcItem(g, 6), alt = R.safeAlt(g, it);
   if (alt) { assert.equal(alt.uci, 'f1c4'); assert.ok(alt.tempt.uci && alt.tempt.san); }
   assert.ok(alt === null || alt.san === 'Bc4');
+});
+test('not a blunder: still winning after it, or it cost little', () => {
+  assert.equal(R.rcItem(fx({ 6: [1100, ['f1c4', 'f8c5']], 7: [700, ['c6e5', 'f1c4', 'e5c4']] }), 6), null, 'still winning');
+  assert.equal(R.rcItem(fx({ 6: [-200, ['f1c4', 'f8c5']], 7: [-360, ['c6e5', 'f1c4', 'e5c4']] }), 6), null, 'about 11 points');
+});
+test('the safe move is offered only from a position that is not bad for him, and the candidate is a coin', () => {
+  const g = fx({ 6: [-250, ['f1c4', 'f8c5']], 7: [-900, ['c6e5', 'f1c4', 'e5c4']] }), it = R.rcItem(g, 6);
+  assert.ok(it); assert.equal(R.safeAlt(g, it), null);
+  assert.equal(R.candOf(() => 0.2), 'alt'); assert.equal(R.candOf(() => 0.7), 'blunder');
 });
 test('every sentence is plain English and has no empty slot', () => {
   for (const s of allSamples()) assert.ok(s && !/undefined|NaN|\[object/.test(s), s);

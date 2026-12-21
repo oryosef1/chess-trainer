@@ -1154,6 +1154,7 @@ const NEW_FEATURES = ['surprise', 'refute', 'convert', 'rush', 'vision', 'blind'
 let lastDepth = 0, routed = false;
 function route(nav) {
   routed = true; LIVE_SESS = null; // (a session's history entry belongs to the session that pushed it: see pushSess)
+  closeShare(); // (a Share sheet opened from the Games list: Back or another page takes it away with the page)
   anaShut(); // leaving for another page from the analysis board: the screen under it goes too (its pace counted up to when it was left)
   FLIPPED = false; // a new page: its boards in their own orientation
   inSession = null; paceStop(PACE && PACE.count ? PACE.count() : 0); CAPNOTE = null;

@@ -32,7 +32,7 @@ export function makeReplyUI(env) {
     if (warming || S.meta.rcPoolKey === key() || !S.games.length) return; warming = true;
     const games = [...S.games], k = key(); let i = 0, n = 0;
     const step = () => {
-      for (let c = 0; c < 6 && i < games.length; c++, i++) n += itemsOf(games[i]).length;
+      for (let c = 0; c < 6 && i < games.length; c++, i++) n += itemsOf(games[i]).filter(x => taken(x) || !otherDeck(x)).length;
       if (i < games.length) return void setTimeout(step, 8);
       warming = false; S.meta.rcPoolKey = k; S.meta.rcPoolN = n; env.saveMeta(); if (after) after();
     };
@@ -49,7 +49,12 @@ export function makeReplyUI(env) {
     for (const d of env.dueItems('rc')) { const g = S.byId[d.gameId]; if (!g || !S.cls[g.id]) continue; const it = R.rcItemAt(g, d.ply, evsOf(g)); if (it) out.push(it); }
     return out;
   }
-  const pickNew = (n, skip = new Set()) => R.rcPickNew(pool().filter(x => !taken(x) && !otherDeck(x)), n, skip);
+  // (fewer than asked: the pool is dry, so the kept size is put right and Today stops offering new ones)
+  const pickNew = (n, skip = new Set()) => {
+    const out = R.rcPickNew(pool().filter(x => !taken(x) && !otherDeck(x)), n, skip);
+    if (out.length < n) { const real = Object.values(S.deck).filter(x => x.kind === 'rc').length + out.length; if (S.meta.rcPoolN !== real) { S.meta.rcPoolN = real; env.saveMeta(); } }
+    return out;
+  };
 
   /* ---------- the session ---------- */
   async function run(mode) {
@@ -73,8 +78,7 @@ export function makeReplyUI(env) {
   function plan(list) {
     if (list.every(it => it.force)) return list.map(it => ({ it, ...it.force })); // (the e2e tests: the mode and the candidate of each item)
     const modes = R.sessionModes(list, it => (S.deck[it.id] || {}).reps || 0, it => { const g = S.byId[it.gameId]; return !!g && !!R.safeAlt(g, it); });
-    let flip = list.length ? (list[0].id.length + list[0].ply) % 2 : 0;
-    return list.map((it, i) => ({ it, mode: modes[i], cand: modes[i] === 'safe' ? ((flip = 1 - flip) ? 'alt' : 'blunder') : 'blunder' }));
+    return list.map((it, i) => ({ it, mode: modes[i], cand: modes[i] === 'safe' ? R.candOf() : 'blunder' }));
   }
   function session(o) {
     const q = plan(o.list); let i = 0, right = 0;
@@ -124,15 +128,19 @@ export function makeReplyUI(env) {
     return rows;
   }
   const engineFor = (fen, o) => (window.__ct && window.__ct.rcEngine ? Promise.resolve(window.__ct.rcEngine(fen, o)) : env.engine.search(fen, o));
-  // is the move he played an answer as good as the engine's? (stored lines first; a forcing move the game has no line for gets one search)
+  // is the move he played an answer as good as the engine's? (stored lines first; any other legal move, quiet ones too, is asked of the engine: among
+  // its three best, or searched alone when it is not one of them)
   async function judge(g, it, uci) {
     const r = R.rcAccepts(g, it, uci); if (r !== null) return r;
     const fen1 = fensOf(g)[it.ply + 1], c = new Chess(fen1); let m = null; try { m = c.move({ from: uci.slice(0, 2), to: uci.slice(2, 4), promotion: uci[4] || 'q' }); } catch (e) { return false; }
-    if (!m || !(m.captured || /[+#]/.test(m.san))) return false;
+    if (!m) return false;
     const him = g.color === 'w' ? 'b' : 'w', res = await engineFor(fen1, { nodes: 150000, multipv: 3 }).catch(() => null);
     if (!res || !res.l || !res.l.length) return false;
-    const hit = res.l.find(l => l.pv[0].slice(0, 4) === uci.slice(0, 4));
-    return !!hit && winFor(hit, him) >= winFor(res.l[0], him) - 5;
+    const top = winFor(res.l[0], him), hit = res.l.find(l => l.pv[0].slice(0, 4) === uci.slice(0, 4));
+    if (hit) return winFor(hit, him) >= top - 5;
+    if (res.l.length >= 3 && winFor(res.l[2], him) < top - 5) return false; // worse than the third, which is already too far below
+    const one = await engineFor(fen1, { nodes: 150000, only: [m.from + m.to + (m.promotion || '')] }).catch(() => null);
+    return !!one && !!one.l && !!one.l[0] && winFor(one.l[0], him) >= top - 5;
   }
   function ask(it, g, x, { header, onGraded, onNext }) {
     env.puzzleLayout(header);

@@ -11,6 +11,8 @@ import { temptingReply } from './bc.js';
 
 export const RC_V = 1;
 export const RC_DROP = 150;           // centipawns: 1.5 pawns
+export const RC_COST = 12;            // and 12 points of winning chance: 1.5 pawns while a queen up is no blunder
+export const RC_SAFE_WIN = 40;        // Safe or not? offers its safe move only from a position that is not already bad for him
 export const RC_MIN_PLY = 6;          // book moves are not asked
 export const RC_DAY = 5;              // positions a day (Today)
 export const rcId = (gameId, ply) => `rc-${gameId}-${ply}`;
@@ -39,7 +41,7 @@ export function rcItem(g, ply, e = null) {
   const drop = cpFor(before, me) - cpFor(after, me);
   if (!(drop >= RC_DROP)) return null;
   const wb = winFor(before, me), wa = winFor(after, me);
-  if (wb < 20 || (wb > 97 && wa > 90)) return null; // already lost, or won either way
+  if (wb < 20 || wa > 90 || wb - wa < RC_COST) return null; // already lost, still winning, or it cost him little
   const played = g.uci[ply]; if (before.pv[0].slice(0, 4) === played.slice(0, 4)) return null;
   const reply = after.pv[0]; if (!legal(fens[ply + 1], reply)) return null;
   const label = replyKind(fens[ply + 1], after.pv); if (!label) return null;
@@ -63,6 +65,7 @@ export function rcPool(games, eventsOf = () => []) {
 // The safe alternative for the Safe-or-not mode: the engine's best move in the same position, when it has a tempting forcing reply that does not work.
 // -> { uci, san, tempt: { uci, san } } or null
 export function safeAlt(g, it) {
+  const l = g.ev[it.ply] && g.ev[it.ply].l && g.ev[it.ply].l[0]; if (!l || winFor(l, g.color) < RC_SAFE_WIN) return null;
   const fens = fensOf(g), c = new Chess(fens[it.ply]), m = mv(c, it.best); if (!m) return null;
   const t = temptingReply(c.fen(), { toSq: it.best.slice(2, 4) }); if (!t) return null;
   return { uci: it.best, san: it.bestSan, tempt: { uci: t.uci, san: t.san } };
@@ -75,6 +78,8 @@ export function modeOf(it, reps = 0, safe = true) {
   let h = reps; for (const ch of it.id) h = (h * 31 + ch.charCodeAt(0)) >>> 0;
   return h % 2 ? 'safe' : 'name';
 }
+// Whether Safe or not? shows the safe move ('alt') or his blunder: a coin per question (rnd), never a pattern he can count along with.
+export const candOf = (rnd = Math.random) => (rnd() < 0.5 ? 'alt' : 'blunder');
 // A session list: modes balanced to half and half (the first item's mode by the hash, then alternating where an item allows it).
 export function sessionModes(items, repsOf = () => 0, safeOf = () => true) {
   const ms = items.map(it => modeOf(it, repsOf(it), safeOf(it)));
@@ -94,7 +99,8 @@ export function rcAccepts(g, it, uci) {
   const lines = (g.ev[it.ply + 1] && g.ev[it.ply + 1].l) || [], top = lines[0] ? winFor(lines[0], him) : null;
   const hit = lines.find(l => l.pv && l.pv[0] && l.pv[0].slice(0, 4) === u4);
   if (hit && top != null && winFor(hit, him) >= top - 5) return true;
-  return lines.length > 1 ? false : null;
+  // the stored lines settle it only when they already reach below 5 points: a move under the last of them is worse still
+  return lines.length > 1 && winFor(lines[lines.length - 1], him) < top - 5 ? false : null;
 }
 
 /* ---------- why it was a mistake: one motif ---------- */
