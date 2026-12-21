@@ -51,6 +51,7 @@ export function endFace(sc, headline = '') {
 export function crestOf(T) {
   if (!T) return null;
   const k = T.key, n = String(T.name || '');
+  if (T.starter) return T.side === 'w' ? 'e4' : null; // the starter repertoire's trees sit under the keys of others: no crest of theirs
   if (k === 'caro') return /Scandinavian/i.test(n) ? 'scandi' : 'caro';
   if (k === 'd') return /Gr[uü]nfeld/i.test(n) ? 'grunfeld' : 'slav';
   if (k === 'gr') return 'grunfeld';

@@ -8,6 +8,8 @@
 import { WPIECES, WORDER } from './white.js';
 import { BINI_DRPIECES, BINI_DRORDER } from './dragon.js';
 import { binifyRep } from './rep_bini.js';
+import { SW_PIECES, SW_ORDER } from './starter-white.js';
+import { SB_E4PIECES, SB_E4ORDER, SB_DPIECES, SB_DORDER } from './starter-black.js';
 
 // his lines are made once, so every walk, registry and index of them is of the same pieces
 let BINI = null;
@@ -23,6 +25,11 @@ export const REPCAT = {
   d: { slot: 'd', tree: 'd' }, // the Slav and the rest
   'd-b': { slot: 'd', tree: 'd', lines: () => bini().d }, // the Grünfeld and the rest (Bini's own copy)
   najdorf: { slot: 'prep', tree: 'najdorf' }, // vs the Najdorf: the English Attack (a prep)
+  // The starter repertoire (js/starter.js, docs/specs/2026-12-22-starter-repertoire.md): what a profile without trees of its own has. Its lines sit under
+  // the keys of other trees, as Bini's do (`starter` marks them: no crest of the other tree, no personal copy of its texts).
+  'starter-w': { slot: 'w', tree: 'white', lines: () => ({ P: SW_PIECES, order: SW_ORDER, name: 'Starter repertoire — White', sub: 'Italian, Petrov, Alapin, Advance', starter: true }) },
+  'starter-e4': { slot: 'e4', tree: 'caro', lines: () => ({ P: SB_E4PIECES, order: SB_E4ORDER, name: 'Starter repertoire — Black vs 1.e4', sub: 'Two Knights, Berlin, Scotch', starter: true }) },
+  'starter-d': { slot: 'd', tree: 'd', lines: () => ({ P: SB_DPIECES, order: SB_DORDER, name: 'Starter repertoire — Black vs 1.d4', sub: 'Queen\'s Gambit Declined, London-proof', starter: true }) },
 };
 export const SLOTS = ['w', 'e4', 'd'];
 // does this rep pick any tree of the repertoire? (a profile without one sees no opening trees)

@@ -6,7 +6,7 @@ Progress is saved per Google account in Firebase. Sign-in is limited to approved
 
 ## Opening trees
 
-Five trees, each a list of pieces (`id, name, requires, moves, from, why, quiz, plan`, optional `group` and `trap`; the header of `js/caro.js` explains the shape):
+Five trees (and the starter repertoire, below), each a list of pieces (`id, name, requires, moves, from, why, quiz, plan`, optional `group` and `trap`; the header of `js/caro.js` explains the shape):
 White with 1.e4 (`js/white.js`), the Caro-Kann (`js/caro.js`) and the Accelerated Dragon (`js/dragon.js`) against 1.e4,
 the Slav tree (`js/dtree.js`) and the Grünfeld (`js/grunfeld.js`, built from Bini's tree in `js/rep_bini.js`) against 1.d4 and the rest.
 `TREES` in `js/app.js` lists them; a game goes to the tree of its first moves (Black's reply decides between two trees for the same move).
@@ -28,13 +28,34 @@ The Smith-Morra Gambit (1.e4 c5 2.d4 cxd4 3.c3) is one group of seven pieces, `a
 `ad-6nxc6-bg5` (6.Nxc6 bxc6 7.Be3 Nf6 8.Bc4 e6 9.Bg5 h6) teaches "Bg5 pins Nf6, so check e4-e5 before ...d5": Stockfish d18 has 9...d5? at +4.3 for White (10.e5!) and 9...h6 at +0.5 for Black; the game note on it is his game 190173261512, where White missed 10.e5 with 10.exd5. Bini reaches it through 5.Nc3 Nc6.
 The Anti-Sicilians (second moves other than 2.Nf3 and 2.d4) are four groups of their own plus the three rare ones (`ad-2bc4`, `ad-2b3`, `ad-2b4`, "Other second moves"): Grand Prix 2.f4 (`ad-f4*`, five pieces), Alapin 2.c3 (`ad-alapin*`, five), Closed Sicilian 2.Nc3 (`ad-closed*`, `ad-gp`, four) and the King's Indian Attack 2.d3 (`ad-d3*`, two). One set-up against all of them: ...Nc6, ...g6, ...Bg7, then ...e6/...Nge7 or ...d6/...Nf6, short castling and a central ...d5 (or ...Rb8 and ...b5 against the Closed Sicilian). Against 2.f4 he plays 2...Nc6 3.Nf3 g6 (Stockfish d20: 2...Nc6 +0.09 for White, 2...d5 -0.08, 2...g6 +0.05, so equal; 2...Nc6 keeps the Dragon set-up and transposes into the 2.Nc3 f4 piece, and one move per position rules out 2...d5 beside it, so the old `ad-2f4` is gone). The root piece of each group carries the group's plan in `plan.text`. Two game notes: `ad-f4-h4` has game 190330060698 (5.h4 d6? instead of 5...d5!, and 14...O-O-O?? instead of 14...Na5!), `ad-alapin` has game 189779252308 (2.c3 g6 3.d4 c4? 4.Bxc4; the 8...Nxd4? trap moved to `ad-alapin-2`). `tests/antisic.test.mjs`; check with `tools/check.py js/dragon.js DRPIECES b --sf --depth 18 --ends --only <ids>`.
 
+## The starter repertoire
+
+What a profile with no trees of its own gets, and what a friend at about 1000 starts with (spec: `docs/specs/2026-12-22-starter-repertoire.md`).
+Three trees, 38 lines (`js/starter-white.js`: 21 for White with 1.e4; `js/starter-black.js`: 11 against 1.e4 and 6 against 1.d4; the shape of a piece is
+`js/starter-make.js`, the same as `PIECES` in `js/caro.js`, ids `sw-*`, `sb-*`, `sbd-*`): the Italian (c3 and d4, or the calm d3) with Legal's mate and the
+Blackburne Shilling, the Petrov and the Philidor, the Alapin against the Sicilian, the Advance against the French and the Caro-Kann, the Scandinavian;
+as Black the Two Knights (the Fried Liver danger), the Berlin, simple answers to the Scotch, the King's Gambit, 2.Bc4 and Scholar's mate, and against
+1.d4 the Queen's Gambit Declined and a London-proof set-up. Each line is 8 to 12 moves, every group has a plan, every line a quiz, about a third a trap
+card. Names: "Starter repertoire — White", "— Black vs 1.e4", "— Black vs 1.d4" (the app keeps one slot per tree, so Black has two). Checked like the others:
+
+    ~/chess-trainer-tools/.venv/bin/python tools/check.py js/starter-white.js SW_PIECES w --sf --depth 18 --ends
+    ~/chess-trainer-tools/.venv/bin/python tools/check.py js/starter-black.js SB_E4PIECES b --sf --depth 18 --ends   (and SB_DPIECES)
+
+(0 errors; every line ends at −0.3 or better for its side at depth 18). The trees fill the keys of other trees by the catalogue (`js/repcat.js`:
+`starter-w` is the `white` tree, `starter-e4` the `caro` tree, `starter-d` the `d` tree; `starter: true` keeps the other trees' crests off them), so their move
+cards are `c-<key>-<hash>` of the position and the move, like Bini's. `js/starter.js` (pure) decides which trees a profile has: `S.meta.repMode` is
+`'starter'`, `'own'` or unset; unset follows the profile (its own picks when it has any, Or's and Bini's, else the starter trees). `effRep` is the rep
+`js/app.js` builds its trees from (`hasRep`, `applyRep`, `metaEarly`); the profile's own picks (`S.meta.rep`) are never changed by the switch and are kept,
+switched off, with their progress. The switch is the "Your repertoire" card at the top of Openings (Starter | My own; My own is off for a profile with
+none). Hebrew: `js/i18n-he-starter.js`. Tests: `tests/starter.test.mjs`, `e2e/starter.mjs` (`CT_E2E=starter`, with `CT_BACKUP` for Or's profile).
+
 ## Profiles and their config
 
 Each profile's choices live in its saved data (`S.meta`; spec `docs/specs/2026-12-19-new-users.md` section 0): `rep` (its trees by catalogue id,
 `js/repcat.js`: `{ w, e4, d, prep, kept }`), `games` (rapid, or rapid and blitz), `rules` (the game rules), `seed` (games analysed offline that ship
 with the app), `owner` (the lessons' own-game positions are his: they ship without the opponents' names, his own games name them), `legacy` (the
 claude.ai version's texts) and `cfg` (the config's version). `js/profile.js` `configure` writes it once (`applyConfig` in `js/app.js`): a legacy
-profile's own, else the defaults (no trees, no seed, rapid, no rules) once the profile has a username or progress; a fresh profile sees a welcome
+profile's own, else the defaults (no trees of its own, no seed, rapid, no rules) once the profile has a username or progress; a profile with no trees of its own has the starter repertoire (below); a fresh profile sees a welcome
 card on Today (the username form, a backup file) until the first run is built. A save without a username takes the one its games name
 (`inferUser`). The device keeps a copy of the config (`ctCfg:<profile>`) for a start whose saved data does not load. `js/legacy.js` is the one
 file that knows Or's and Bini's names (`migrate`); `tests/deor.test.mjs` fails when another file in `js/` names them. `?dev` opens as Or (the
