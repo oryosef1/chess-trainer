@@ -26,6 +26,7 @@ import * as SC from './scout.js';
 import * as PR from './prep.js';
 import { T as PT } from './preptext.js';
 import * as RC from './repcat.js';
+import * as SR from './starter.js'; // the starter repertoire: the trees of a profile with none of its own, and the switch (Openings)
 import * as LEG from './legacy.js';
 import * as PF from './profile.js';
 import { nameOf, repAt, leftAt, seenIn, warmSeen } from './opening.js';
@@ -168,7 +169,7 @@ function mainSite() {
 }
 // his usernames as the screens show them ("Chess.com: name", "Lichess: name", or both); site and name are never translated
 const acctHtml = (tag = 'b') => LI.sitesOf(S.meta).map(k => `<span data-notr>${k === 'lichess' ? 'Lichess' : 'Chess.com'}: </span><${tag} data-notr>${esc(k === 'lichess' ? liUser() : USER)}</${tag}>`).join('<span data-notr> · </span>');
-const hasRep = () => RC.hasRep(S.meta && S.meta.rep);
+const hasRep = () => RC.hasRep(S.meta && SR.effRep(S.meta));
 const DAY = 86400000;
 const $ = s => document.querySelector(s);
 const view = $('#view');
@@ -411,7 +412,7 @@ function metaEarly(meta) {
   if (m.ccUser || m.cfg) keepCfg(m); // (read before the games: kept even when they then fail to load)
   const url = LEG.seedUrl(m.seed);
   if (url && !S.seedCount) seedFetch(url).catch(() => {});
-  bootWarm(m.rep, url);
+  bootWarm(SR.effRep(m), url);
 }
 // While the seed loads nothing is fetched or analysed: the games it covers may be in the saved queue, and a month's games would not know them yet
 // (a sync started by the app coming back to the front in that time queued them again, and the phone analysed what the seed already had).
@@ -3237,7 +3238,11 @@ function vOpenings() {
   };
   const preps = prepTrees();
   const sd = surDue().length;
+  const rm = SR.useStarter(S.meta), own = SR.hasOwn(S.meta);
+  const repSwitch = `<section class="card" id="repmode"><h2>Your repertoire</h2><div class="opts two">${[['starter', 'Starter', 'Simple, solid lines for 800 to 1400'], ['own', 'My own', own ? 'The trees made for you' : 'None yet']].map(([k, t, sub]) => `<button type="button" class="opt ${(k === 'starter') === rm ? 'on' : ''}" data-rm="${k}" aria-pressed="${(k === 'starter') === rm}" ${k === 'own' && !own ? 'disabled' : ''}><b>${t}</b><span>${sub}</span></button>`).join('')}</div>
+    <p class="note" style="margin-top:8px">${rm ? 'The starter repertoire: a few simple openings, every move checked by the engine. Your own trees and their progress are kept when you switch.' : 'Your own trees. Switch to the starter repertoire any time: your progress stays.'}</p></section>`;
   view.innerHTML = `${pageHead('Openings', levelChip())}
+  ${repSwitch}
   <div class="tcards">${activeTrees().map(card).join('')}</div>
   ${preps.length ? `<h2 class="sectitle" id="prephead">Prep</h2><div class="tcards" id="prepcards">${preps.map(prepCard).join('')}</div>` : ''}
   <section class="card"><h2>Practice</h2><div class="list">
@@ -3246,6 +3251,10 @@ function vOpenings() {
     ${trRow({ href: '#scout', icon: 'search', t: 'Scout an opponent', sub: 'His Chess.com or Lichess games against your lines' }, GC.openings)}
     ${trRow({ href: '#prep', icon: 'target', t: PT.openingsRow, sub: PT.openingsSub, right: prepsOpen().length ? String(prepsOpen().length) : '' }, GC.openings)}
   </div></section>`;
+  for (const b of view.querySelectorAll('[data-rm]')) b.onclick = () => {
+    const k = b.dataset.rm; if (b.disabled || (k === 'starter') === SR.useStarter(S.meta)) return;
+    S.meta.repMode = k; saveMeta(); applyRep(); for (const x of Object.keys(reachCache)) delete reachCache[x]; ensureCards(); vOpenings();
+  };
   for (const b of view.querySelectorAll('.prepsw')) b.onclick = () => {
     const off = (S.meta.prepOff ||= {}), k = b.dataset.prep;
     if (off[k]) delete off[k]; else off[k] = true;
@@ -3843,7 +3852,7 @@ function slotBook(slot) {
 // form each time (a backup of another profile loaded in ?dev), so nothing of the last profile stays.
 const TREE_BASE = Object.fromEntries(Object.entries(TREES).map(([k, T]) => [k, { ...T }]));
 function applyRep() {
-  const want = RC.repTrees(S.meta.rep);
+  const want = RC.repTrees(SR.effRep(S.meta));
   if (DEV_CARO && want.caro) want.caro.on = true; // e2e only: tests of the Caro content ask for it with ?dev&caro
   for (const [k, T] of Object.entries(TREES)) {
     const w = want[k];
