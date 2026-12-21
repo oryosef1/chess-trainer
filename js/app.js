@@ -4,7 +4,7 @@ import * as store from './store.js';
 import * as engine from './engine.js';
 import * as TB from './tb.js';
 import { labelCounts, labelGame, labelMove, accuracy, keyMovesFound, quickPlies, s2Of, QUICK_DEPTH, makeBook, LABV, OWN_BAD, TABLE, LABEL_SYM, LABEL_COLOR, keyMoments, reviewState, graphPoints, evShow, priceOfD5, openingName, LABELS, keyOrder, fixMoments, lostMiss, mistakePlies } from './review.js';
-import { monthUrls, pickNew, pickFresh, keyIndex, addKey, findSame, seedFresh, analyseQuick, due as syncDue, relabelInChunks, splitSaved, exportable, seedQueued, queuedOwn, savePendingGame, deepAuto, newestFirst, etaMs, etaText } from './sync.js';
+import { monthUrls, pickNew, pickFresh, keyIndex, addKey, findSame, seedFresh, analyseQuick, due as syncDue, EVERY as SYNC_EVERY, RETRY_AT, RECENT_GAME, BACK as SYNC_BACK, SITE_NAME, checkedText, failInfo, failText, relabelInChunks, splitSaved, exportable, seedQueued, queuedOwn, savePendingGame, deepAuto, newestFirst, etaMs, etaText } from './sync.js';
 import * as LI from './sites.js'; // games from Lichess (docs/specs/2026-12-19-new-users.md D2)
 import { T as RT, LABEL_EN } from './reviewtext.js';
 import { tone as VT, opener as VO, signoff as VS, VOICES, NAME as VNAME, BLURB as VBLURB, PREVIEW as VPREV } from './voice.js'; // the coach's voice (docs/specs/2026-12-19-coach-voices.md)
@@ -225,7 +225,7 @@ const qm = html => `<details class="qm"><summary aria-label="What is this?">?</s
 /* ---------------- state ---------------- */
 const S = { games: [], queue: [], byId: {}, byRid: {}, cls: {}, clsStale: new Set(), labels: {}, labm: {}, skf: {}, openings: null, reviews: {}, deck: {}, cards: {}, meta: {}, imported: new Set(), seedCount: 0,
   roast: { sync: false, popped: false }, // the weekly roast: has the first sync of this session finished, was the pop-up shown
-  sync: { running: null, cur: null, pct: 0, line: null, err: null, errAt: 0, ready: null, fetching: false, fetchErr: null, skip: new Map() } };
+  sync: { running: null, cur: null, pct: 0, line: null, err: null, errAt: 0, ready: null, fetching: false, fetchErr: null, chkMem: {}, skip: new Map() } };
 
 /* ---------------- settings (per device) ---------------- */
 const PREF = (() => {
@@ -410,11 +410,18 @@ function metaEarly(meta) {
 }
 // While the seed loads nothing is fetched or analysed: the games it covers may be in the saved queue, and a month's games would not know them yet
 // (a sync started by the app coming back to the front in that time queued them again, and the phone analysed what the seed already had).
-let seedHold = 0;
-async function loadSeed() {
-  seedHold++;
-  try { await loadSeed2(); } finally { seedHold--; }
+// It is always let go: when the load ends or throws, and after SEED_HOLD_MS at the latest (a seed request that hangs must not stop the games from
+// arriving). fetchNew waits for it; it does not give up and wait for the next visit.
+let seedHold = 0, seedWaiters = [];
+const SEED_HOLD_MS = 45000;
+async function holdSeed(work, ms = S.seedHoldMs || SEED_HOLD_MS) {
+  seedHold++; let freed = false;
+  const free = () => { if (freed) return; freed = true; seedHold--; if (!seedHold) for (const r of seedWaiters.splice(0)) r(); };
+  const t = setTimeout(free, ms);
+  try { return await work(); } finally { clearTimeout(t); free(); }
 }
+const seedIdle = () => (seedHold ? new Promise(r => seedWaiters.push(r)) : Promise.resolve());
+const loadSeed = () => holdSeed(loadSeed2);
 const seedCovers = g => !!(S.seedIds && (S.seedIds.has(g.id) || (g.san && findSame(S.seedKeys, g))));
 async function loadSeed2() {
   const p = seedFetch(seedUrl()); seedReq = null; // taken: its games become the app's (a later load fetches afresh)
@@ -1590,7 +1597,7 @@ function vToday() {
   const hrsLabel = h => (getLang() === 'he' ? heHours(h) : h === 0.5 ? '30 min' : `${h} h`);   // ("5 h" has one Latin letter: the dictionary would leave it)
   const hoursHtml = `<div class="hrswrap"><button type="button" class="hrsbtn" id="hrsbtn" aria-haspopup="true" aria-expanded="false" aria-controls="hrs" aria-label="Training today"><span>${hrsLabel(hours)}</span><span class="caret" aria-hidden="true">▾</span></button>
     <div class="chips hrs hrsmenu" id="hrs" role="group" aria-label="Training today" hidden>${PL.HOURS.map(h => `<button type="button" data-v="${h}" class="${h === hours ? 'on' : ''}" aria-pressed="${h === hours}">${getLang() === 'he' ? heHours(h) : h === 0.5 ? '30 min' : h === 1 ? '1 hour' : h + ' hours'}</button>`).join('')}</div></div>`;
-  view.innerHTML = `${pageHead('Today', `<div class="phr">${hoursHtml}${levelChip()}</div>`)}${syncPill()}${fpTodayHtml()}
+  view.innerHTML = `${pageHead('Today', `<div class="phr">${hoursHtml}${levelChip()}</div>`)}${syncPill()}${chkLine()}${fpTodayHtml()}
   ${RULES && lossRun >= 2 ? '<p class="banner stop">Two losses today. No more rated games: train instead.</p>' : breakUntil ? `<p class="banner stop">Break after your loss: next rated game after ${hhmm(breakUntil)}.</p>` : ''}
   ${S.meta.legacy && !S.meta.movedIn && !S.meta.noMove && !((S.meta.xp || {}).total) && !S.imported.size ? `<section class="hero" style="--c:var(--acc)"><h2>Bring over your progress</h2><p>From the Claude version: there, go to Me and tap Save backup file. Then choose that file here.</p><div id="bkin3"></div><button type="button" class="ghost" id="nomove" style="margin-top:4px">I'm new: start fresh</button></section>` : ''}
   ${!S.meta.introDone && S.games.length ? `<a class="banner intro" href="#intro-1">${ic('spark', 'var(--acc)')}<span>See what your games say · 2 min</span></a>` : ''}
@@ -1763,7 +1770,7 @@ function vGames() {
   const today = localDate(), yest = addDays(today, -1);
   const dayName = d => d === today ? '<span>Today</span>' : d === yest ? '<span>Yesterday</span>' : `<span data-notr>${shortDateL(new Date(d + 'T12:00').getTime())}</span>`; // the date stays as the phone writes it
   const wkT = snap().week, wn = wkT.wins, ln = wkT.losses0, dn = wkT.draws; // This week (js/stats.js: the last 7 days; a game against an account closed for cheating: not counted)
-  view.innerHTML = `${pageHead('Games', '<a href="#analysis" tabindex="-1"><button type="button" class="alt" style="min-height:40px">Analysis board</button></a> <a href="#import" tabindex="-1"><button type="button" style="min-height:40px">Import</button></a>')}${syncPill()}
+  view.innerHTML = `${pageHead('Games', '<a href="#analysis" tabindex="-1"><button type="button" class="alt" style="min-height:40px">Analysis board</button></a> <a href="#import" tabindex="-1"><button type="button" style="min-height:40px">Import</button></a>')}${syncPill()}${chkLine()}
   ${wn + dn + ln ? `<section class="wdl"><div class="row" style="justify-content:space-between"><b>This week</b><span><span class="tag win">${wn} won</span> · <span class="tag">${dn} drawn</span> · <span class="tag loss">${ln} lost</span></span></div>
     <div class="wdlbar" aria-hidden="true"><i class="w" style="flex:${wn}"></i><i class="d" style="flex:${dn}"></i><i class="l" style="flex:${ln}"></i></div></section>` : ''}
   <div class="chips filters" id="gf">${[['all', 'All'], ['loss', 'Losses'], ['unrev', 'Losses not reviewed'], ['bl', 'With blunders']].map(([k, t]) => `<button type="button" data-f="${k}" class="${F === k ? 'on' : ''}">${t}</button>`).join('')}</div>
@@ -9822,7 +9829,7 @@ function srcWire() {
     S.meta.source = src; if (src === 'both') S.meta.mainSite = main; // (the series his rating numbers read: js/stats.js)
     if (needLi) S.meta.liUser = li;
     if (liNew) S.meta.liCur = { u: li, t: null }; // a new account: its last 90 days, as a first import
-    S.meta.lastFetch = 0; saveMeta(); applyConfig(); ensureCards();
+    chkSet({ tried: 0 }); saveMeta(); applyConfig(); ensureCards();
     msg.className = 'msg ok'; msg.textContent = 'Saved. Your new games come in by themselves.';
     const note = $('#gmnote'); if (note) note.textContent = src === 'chesscom' ? 'Which of your Chess.com games are imported and arrive by themselves. Bullet never comes in. Games already in your list stay.' : 'Which of your games are imported and arrive by themselves. Bullet never comes in. Games already in your list stay.';
     if (syncOn()) fetchNew({ force: true }).then(() => pumpQueue()).catch(() => {});
@@ -9988,7 +9995,7 @@ function vSettings() {
   };
   srcWire();
   for (const b of view.querySelectorAll('[data-gm]')) b.onclick = () => {
-    if (S.meta.games !== b.dataset.gm && fromSite('lichess')) { S.meta.liCur = { u: liUser(), t: null }; S.meta.lastFetch = 0; } // Lichess is asked again from the start (the speeds it left out)
+    if (S.meta.games !== b.dataset.gm && fromSite('lichess')) { S.meta.liCur = { u: liUser(), t: null }; chkSet({ tried: 0 }); } // Lichess is asked again from the start (the speeds it left out)
     S.meta.games = b.dataset.gm; saveMeta();
     for (const o of view.querySelectorAll('[data-gm]')) { o.classList.toggle('on', o === b); o.setAttribute('aria-pressed', o === b); }
   };
@@ -10055,6 +10062,7 @@ function vImport() {
     ${cc ? '<p class="soft">In the Chess.com app: open the game, Share, PGN, Copy.</p>' : ''}${li ? '<p class="soft">On Lichess: open the game, then Share & export, and copy its PGN.</p>' : ''}<textarea id="paste"></textarea>
     <div class="row" style="margin-top:8px"><button type="button" id="go">Import pasted text</button></div></details></section>`;
   tickImport();
+  if (S.openPaste) { S.openPaste = false; const d = $('#paste') && $('#paste').closest('details'); if (d) { d.open = true; $('#paste').focus(); } } // (from Paste a game on Today and Games)
   // straight from the sites: Chess.com's month (and last month in the first days of a new month), Lichess's games after the newest one here
   $('#fetchcc').onclick = async () => {
     const bt = $('#fetchcc'); bt.disabled = true;
@@ -10074,7 +10082,7 @@ function vImport() {
       liGames = r.games;
     } catch (e) { errs.push(`<p class="msg bad" id="lierr">${liErrHtml(e)}</p>`); }
     bt.textContent = 'Check for new games'; bt.disabled = false;
-    if (errs.length < (cc ? 1 : 0) + (li ? 1 : 0)) { S.meta.lastFetch = Date.now(); saveMeta(); }
+    if (errs.length < (cc ? 1 : 0) + (li ? 1 : 0)) { chkSet({ at: Date.now(), tried: Date.now() }); refreshChk(); }
     const pr = $('#prog'); if (!pr) return;
     if (!text.trim() && !(liGames && liGames.length)) {
       pr.innerHTML = errs.join('') + (errs.length === (cc ? 1 : 0) + (li ? 1 : 0) ? '' : [cc && !text.trim() ? `<p class="msg">${isBlitz() ? 'No rapid or blitz games this month yet.' : 'No rapid games this month yet.'}</p>` : '', li ? '<p class="msg" id="linone">No new games on Lichess.</p>' : ''].join(''));
@@ -10136,7 +10144,7 @@ function finishGame(g, { scan = true } = {}) {
 
 /* ---- games that arrive by themselves (lane S) ---- */
 // The one queue: S.queue holds the games waiting or half analysed (a saved game with pending: true). Chess.com's month file (on start and when the
-// app comes back, at most every 10 minutes) and the Import screen both put games in it; pumpQueue() analyses them one at a time with
+// app comes back, when this device last asked over a minute ago, and every 3 minutes while open: fetchNew) and the Import screen both put games in it; pumpQueue() analyses them one at a time with
 // background searches, so a screen that needs the engine is served first. A game is saved every 10 plies and again as its key moments are checked.
 const syncOn = () => store.storageMode() === 'db' || /[?&]sync\b/.test(location.search); // (memory mode, localhost ?dev: only with ?sync, so tests never reach Chess.com by accident)
 // Two devices can analyse the same game: a stored copy that is finished (not pending) is never overwritten with a pending one. A game found
@@ -10170,21 +10178,68 @@ function enqueue(fresh) {
   if (fresh.length) pumpQueue();
 }
 // Fetch the new games of the profile's sites and queue the ones not seen yet: Chess.com's month file (this month, and last month in a month's
-// first days) and Lichess's export (js/sites.js: the games after the newest one here). -> how many. `force` ignores the 10 minutes.
-// Not before the saved games are loaded (they decide what is new). A site that fails does not stop the other one.
-async function fetchNew({ force = false } = {}) {
+// first days) and Lichess's export (js/sites.js: the games after the newest one here). -> how many.
+// When: `why` 'open' (the app opens or comes back to the front: if this device last tried over a minute ago) or 'tick' (the app open and in front:
+// every 3 minutes); `force` (Check now, Settings) asks at once. The stamp is this device's own (chkGet), never the synced meta: another device's
+// fetch must not stop this one. Never while the app is hidden. Waits for the seed (the saved games decide what is new), then goes on.
+// A site that fails does not stop the other one; the failure shows on the line under Today's header (chkLine).
+async function fetchNew({ force = false, why = 'open' } = {}) {
   const Y = S.sync, cc = fromSite('chesscom'), li = fromSite('lichess');
-  if (Y.fetching || seedHold || !(cc || li) || S.loadError || !store.canSave() || (!force && !syncDue(S.meta.lastFetch))) return 0;
-  Y.fetching = true; Y.fetchErr = null;
+  if (Y.fetching || !(cc || li) || S.loadError || !store.canSave()) return 0;
+  if (!force && (document.visibilityState === 'hidden' || (why !== 'retry' && !syncDue(chkGet().tried, Date.now(), why === 'tick' ? SYNC_EVERY : SYNC_BACK)))) return 0;
+  Y.fetching = true; Y.fetchErr = null; refreshChk();
   try {
+    await seedIdle();
+    chkSet({ tried: Date.now() });
     let n = 0, err = null, ok = false;
-    if (cc) try { const fresh = await takeStored(await fetchChessCom()); enqueue(fresh); n += fresh.length; ok = true; } catch (e) { err = e.name === 'AbortError' ? 'Chess.com did not answer' : e.message || String(e); }
-    if (li) try { const r = await fetchLichess(), fresh = await takeStored(r.fresh); enqueue(LI.queueOrder(fresh)); n += fresh.length; ok = true; } catch (e) { err = err || e.message || String(e); }
-    if (ok) { S.meta.lastFetch = Date.now(); saveMeta(); }
-    if (err) throw new Error(err);
+    if (cc) try { const fresh = await takeStored(await fetchChessCom()); enqueue(fresh); n += fresh.length; ok = true; } catch (e) { err = failInfo('Chess.com', e); }
+    if (li) try { const r = await fetchLichess(), fresh = await takeStored(r.fresh); enqueue(LI.queueOrder(fresh)); n += fresh.length; ok = true; } catch (e) { err = err || failInfo('Lichess', e); }
+    if (ok) chkSet({ at: Date.now() });
+    Y.lastN = n; if (n) Y.retry = null; // (a game came in: no more asking again)
+    if (err) { Y.fetchErr = err; throw new Error(failText(err)); }
     return n;
-  } catch (e) { Y.fetchErr = e.message || String(e); if (force) throw new Error(Y.fetchErr); return 0; } // a failed fetch is silent: the Import screen asks with force
-  finally { Y.fetching = false; }
+  } catch (e) { if (!Y.fetchErr) Y.fetchErr = failInfo(cc ? 'Chess.com' : 'Lichess', e); if (force) throw e; return 0; } // (the line says it; a forced ask throws too)
+  finally { Y.fetching = false; refreshChk(); }
+}
+// This device's own last check of the sites: { at: the last time it got an answer, tried: the last time it asked }, kept per account and profile in
+// localStorage (the memory copy where there is none). Not in the saved meta: that is shared with the phone or the computer.
+const chkKey = () => `ctChk:${uidNow() || 'x'}:${store.currentProfile()}`;
+function chkGet() {
+  const k = chkKey();
+  try { const x = JSON.parse(localStorage.getItem(k) || 'null'); if (x && typeof x === 'object') return { at: +x.at || 0, tried: +x.tried || 0 }; } catch (e) { /* none */ }
+  return S.sync.chkMem[k] || { at: 0, tried: 0 };
+}
+function chkSet(o) {
+  const k = chkKey(), v = { ...chkGet(), ...o }; S.sync.chkMem[k] = v;
+  try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) { /* no storage */ }
+}
+const chkSite = () => (fromSite('chesscom') && fromSite('lichess') ? 'both' : fromSite('lichess') ? 'lichess' : 'chesscom');
+// The one small line on Today and Games: "Checked Chess.com 2 min ago" + Check now + Paste a game; while asking "Checking…"; after a failure the note, which is
+// the button. When the last check found nothing new it says honestly that Chess.com's list can be a few minutes behind a game just finished.
+const chkPaste = '<button type="button" class="ghost" id="chkpaste">Paste a game (PGN)</button>';
+function chkInner() {
+  const Y = S.sync;
+  if (Y.fetching) return { k: 'busy', html: `<span class="ct">Checking ${SITE_NAME[chkSite()]}…</span>` };
+  if (Y.fetchErr) return { k: 'err' + Y.fetchErr.kind, html: `<button type="button" class="ghost chkbad" id="chknow">${esc(failText(Y.fetchErr))}</button>${chkPaste}` };
+  const at = chkGet().at, t = checkedText(chkSite(), at), late = fromSite('chesscom') && at && Y.lastN === 0 && Date.now() - at < RECENT_GAME;
+  return { k: 'ok' + t + (late ? 'late' : ''), html: `<span class="ct"><span>${esc(t)}</span>${late ? ' · <span class="ch">A game you just finished can take a few minutes to reach Chess.com\'s list</span>' : ''}</span><button type="button" class="ghost" id="chknow">Check now</button>${chkPaste}` };
+}
+const chkLine = () => (syncOn() && (fromSite('chesscom') || fromSite('lichess')) ? `<div class="chk" id="chk" role="status">${chkInner().html}</div>` : '');
+function refreshChk() {
+  const el = document.getElementById('chk'); if (!el) return;
+  const n = chkInner(); if (el.dataset.k !== n.k) { el.dataset.k = n.k; el.innerHTML = n.html; }
+}
+document.addEventListener('click', e => {
+  const p = e.target.closest && e.target.closest('#chkpaste'); if (p) { S.openPaste = true; location.hash = '#import'; return; } // (the Import screen opens its paste box)
+  const b = e.target.closest && e.target.closest('#chknow'); if (!b || S.sync.fetching) return;
+  fetchNew({ force: true }).then(n => { pumpQueue(); if (!n && !S.sync.fetchErr) retryArm('now'); }).catch(() => {});
+});
+// Chess.com's list can be a few minutes behind a game just finished: after Check now finds nothing, and when the app opens soon after his last game,
+// it asks again at 1, 3 and 6 minutes (chkTick) while the app is in front, then stops (or when a game comes in).
+const lastEnd = () => Math.max(0, ...S.games.map(g => g.end || 0), ...S.queue.map(g => g.end || 0)) * 1000;
+function retryArm(why) {
+  const Y = S.sync; if (!fromSite('chesscom')) return;
+  Y.retry = { t0: Date.now(), i: 0 }; (Y.retryLog ||= []).push(why);
 }
 // Chess.com: this month's games (and last month's in a month's first days), every request giving up after 20 seconds. -> the games not seen yet.
 async function fetchChessCom() {
@@ -10289,9 +10344,21 @@ function pumpQueue() {
 function syncKick() {
   if (!syncOn()) { S.roast.sync = true; roastCheck(); skillWeekCheck(); fpKick(); return; } // (no sync here: nothing to wait for)
   pumpQueue();
+  if (!S.sync.retry && lastEnd() && Date.now() - lastEnd() < RECENT_GAME) retryArm('open'); // (a game ended a few minutes ago: Chess.com's list may not have it yet)
   fetchNew().then(() => pumpQueue()).catch(() => {}).finally(() => { if (!S.roast.sync) { S.roast.sync = true; roastCheck(); skillWeekCheck(); } fpKick(); }); // the roast waits for the first fetch and its analysis; the opponents' statuses come after the sync
 }
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') { syncKick(); repairKick(); quickKick(); } });
+window.addEventListener('focus', () => { if (document.visibilityState === 'visible') syncKick(); }); // (a desktop window in front again: the tab was never hidden)
+window.addEventListener('online', () => { if (document.visibilityState === 'visible') syncKick(); });
+// While the app is open and in front: a fetch every 3 minutes, and the "2 min ago" on Today and Games kept true. Nothing while it is hidden.
+function chkTick() {
+  refreshChk();
+  if (!syncOn() || document.visibilityState !== 'visible') return Promise.resolve(0);
+  const R = S.sync.retry; let why = 'tick';
+  if (R && Date.now() - R.t0 >= RETRY_AT[R.i]) { why = 'retry'; if (++R.i >= RETRY_AT.length) S.sync.retry = null; }
+  return fetchNew({ why }).then(n => { pumpQueue(); return n; }).catch(() => 0);
+}
+setInterval(chkTick, 20000);
 
 // The Import screen's own view of the queue: the games waiting, a bar, and what the engine is doing.
 function tickImport() {
@@ -10396,7 +10463,7 @@ async function bootWarm(rep, url) {
 }
 (async () => {
   const step = s => { window.__boot = s; };
-  if (/[?&]dev\b/.test(location.search)) window.__ct = { S, HU, routeIdle, roastCheck, fpKick, fpNotice, fpState: () => ({ running: !!FPS.running, asked: FPS.asked, stopped: FPS.stopped, void: [...voidIds()] }), PZ, blunderCount, nBl, bookNow, loadOpenings, finishGame, surpriseScan, surDue, dueItems, grade, localDate, addDays, syncKick, fetchNew, pumpQueue, peekSaved: (c, id) => store.peek(c, id), repairKick, repairState: () => ({ running: !!RP.running, games: RP.games, plies: RP.plies, left: RP.left, err: RP.err }) }; // dev only: for the e2e tests
+  if (/[?&]dev\b/.test(location.search)) window.__ct = { S, HU, routeIdle, roastCheck, fpKick, fpNotice, fpState: () => ({ running: !!FPS.running, asked: FPS.asked, stopped: FPS.stopped, void: [...voidIds()] }), PZ, blunderCount, nBl, bookNow, loadOpenings, finishGame, surpriseScan, surDue, dueItems, grade, localDate, addDays, syncKick, fetchNew, pumpQueue, chkTick, retryArm, chkGet, chkSet, holdSeed, seedHeld: () => seedHold, peekSaved: (c, id) => store.peek(c, id), repairKick, repairState: () => ({ running: !!RP.running, games: RP.games, plies: RP.plies, left: RP.left, err: RP.err }) }; // dev only: for the e2e tests
   const langReady = initI18n(); applyDir(); // (Hebrew: its dictionary loads meanwhile; the first screen waits for it below)
   ensureConvOk().catch(() => {}); // drill D's file is requested now, while the network is busy (bootWarm starts once the saved settings are read)
   for (const ev of ['pointerdown', 'keydown', 'touchstart']) document.addEventListener(ev, () => { if (PACE) PACE.t.touch(Date.now()); }, { passive: true, capture: true });

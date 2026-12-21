@@ -935,3 +935,9 @@ html.rtl .exp .expbar{direction:ltr}
 .aopts .sw[aria-disabled=true]{opacity:.45}
 @media (min-width:760px){.aopts{align-items:center}.aopts .sheet{border-radius:calc(var(--r) * 1.4);width:min(520px,92vw);padding-bottom:16px;font-size:calc(16px*var(--desk-scale,1))}}
 html.rtl .aopts .sheet{direction:rtl}
+/* the one small line under Today's and Games' header: when this device last asked Chess.com / Lichess, and Check now (buttons.css's ghost) */
+.chk{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;margin:-6px 0 12px;font-size:calc(13px*var(--desk-scale,1));color:var(--soft);min-height:var(--bt-h-sm,36px)}
+.chk .ct{flex:1 1 auto;min-width:0;overflow-wrap:anywhere}
+.chk button.ghost{min-height:var(--bt-h-sm,36px);font-size:inherit;padding:0 10px}
+.chk .ct+button.ghost{margin-inline-start:auto}
+.chk button.chkbad{color:var(--bad);text-align:start;margin-inline-start:0;padding:0}

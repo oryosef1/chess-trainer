@@ -51,3 +51,25 @@ export const HE_SYNC = {
   'White ·': 'לבן ·', 'Black ·': 'שחור ·',
   'Which of your games are imported and arrive by themselves. Bullet never comes in. Games already in your list stay.': 'אילו מהמשחקים שלך מיובאים ומגיעים מעצמם. בולט אף פעם לא נכנס. משחקים שכבר ברשימה שלך נשארים.',
 };
+// The line under Today's and Games' header (js/sync.js checkedText, failText): once for each site the profile reads.
+const SITES = { 'Chess.com': 'ב־Chess.com', 'Lichess': 'ב־Lichess', 'Chess.com and Lichess': 'ב־Chess.com וב־Lichess' };
+for (const [en, he] of Object.entries(SITES)) Object.assign(HE_SYNC, {
+  [`Checked ${en} just now`]: `נבדק ${he} הרגע`,
+  [`Checked ${en} a minute ago`]: `נבדק ${he} לפני דקה`,
+  [`Checked ${en} ⟦0⟧ min ago`]: `נבדק ${he} לפני ⟦0⟧ דקות`,
+  [`Checked ${en} an hour ago`]: `נבדק ${he} לפני שעה`,
+  [`Checked ${en} ⟦0⟧ h ago`]: `נבדק ${he} לפני ⟦0⟧ שעות`,
+  [`Checked ${en} ⟦0⟧ days ago`]: `נבדק ${he} לפני ⟦0⟧ ימים`,
+  [`Checking ${en}…`]: `בודק ${he}…`,
+});
+for (const en of ['Chess.com', 'Lichess']) Object.assign(HE_SYNC, {
+  [`${en} did not answer — tap to try again`]: `${en} לא ענה — תלחץ כדי לנסות שוב`,
+  [`${en} answered ⟦0⟧ — tap to try again`]: `${en} ענה ⟦0⟧ — תלחץ כדי לנסות שוב`,
+  [`${en} asked the app to slow down — tap to try again`]: `${en} ביקש מהאפליקציה להאט — תלחץ כדי לנסות שוב`,
+  [`${en} does not know your username — check it in Settings`]: `${en} לא מכיר את שם המשתמש שלך — תבדוק אותו בהגדרות`,
+  [`Could not reach ${en} — tap to try again`]: `אין חיבור ל־${en} — תלחץ כדי לנסות שוב`,
+});
+Object.assign(HE_SYNC, {
+  "A game you just finished can take a few minutes to reach Chess.com's list": 'משחק שסיימת הרגע יכול לקחת כמה דקות עד שיגיע לרשימה של Chess.com',
+  'Paste a game (PGN)': 'הדבק משחק (PGN)',
+  'Not checked yet': 'עוד לא נבדק', 'Check now': 'בדוק עכשיו' });

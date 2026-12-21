@@ -4,9 +4,37 @@ import { Chess } from '../lib/chess.js';
 import { fensOf } from './core.js';
 import { ANAV } from './pv.js';
 
-export const EVERY = 10 * 60 * 1000; // a fetch at most this often
+export const EVERY = 3 * 60 * 1000;  // while the app is open and in front: a fetch this often
+export const BACK = 60 * 1000;       // when the app opens or comes back to the front: a fetch if this long has passed since this device last tried
+export const RETRY_AT = [60000, 180000, 360000]; // after Check now (or an open soon after a game): asks again at 1, 3 and 6 minutes while the app is in front, then stops
+export const RECENT_GAME = 15 * 60 * 1000;       // "soon after a game": the newest game here ended less than this long ago
 export const SAVE_EVERY = 10;        // plies between saves of a game being analysed
-export const due = (last, now = Date.now()) => !last || now - last > EVERY || now < last;
+export const due = (last, now = Date.now(), gap = BACK) => !last || now - last > gap || now < last;
+// The line under Today's and Games' header (its keys are in js/i18n-he-sync.js): when this device last checked, and what went wrong.
+export const SITE_NAME = { chesscom: 'Chess.com', lichess: 'Lichess', both: 'Chess.com and Lichess' };
+export function checkedText(site, at, now = Date.now()) {
+  if (!at) return 'Not checked yet';
+  const min = Math.max(0, Math.floor((now - at) / 60000)), nm = SITE_NAME[site] || SITE_NAME.chesscom;
+  if (min < 1) return `Checked ${nm} just now`;
+  if (min === 1) return `Checked ${nm} a minute ago`;
+  if (min < 60) return `Checked ${nm} ${min} min ago`;
+  const h = Math.floor(min / 60);
+  if (h === 1) return `Checked ${nm} an hour ago`;
+  if (h < 48) return `Checked ${nm} ${h} h ago`;
+  return `Checked ${nm} ${Math.floor(h / 24)} days ago`;
+}
+// What a failed check was: -> { site, kind: 'timeout' | 'offline' | 'status' | 'slow' | 'nouser', code }
+export function failInfo(site, e) {
+  const c = e && e.code, m = /answered (\d+)/.exec((e && e.message) || '');
+  const kind = (e && e.name === 'AbortError') || c === 'li-idle' ? 'timeout' : c === 'li-404' ? 'nouser' : c === 'li-429' ? 'slow' : c === 'li-status' || m ? 'status' : 'offline';
+  return { site, kind, code: c === 'li-status' ? e.status : m ? +m[1] : 0 };
+}
+export function failText(f) {
+  const s = f.site;
+  return f.kind === 'timeout' ? `${s} did not answer — tap to try again` : f.kind === 'status' ? `${s} answered ${f.code} — tap to try again`
+    : f.kind === 'slow' ? `${s} asked the app to slow down — tap to try again` : f.kind === 'nouser' ? `${s} does not know your username — check it in Settings`
+    : `Could not reach ${s} — tap to try again`;
+}
 const ym = d => `${d.getFullYear()}/${String(d.getMonth() + 1).padStart(2, '0')}`;
 // this month, and last month too in a month's first 3 days
 export const monthUrls = (user, now = new Date()) => (now.getDate() <= 3 ? [new Date(now.getFullYear(), now.getMonth() - 1, 15), now] : [now])

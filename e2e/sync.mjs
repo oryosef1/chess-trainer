@@ -2,7 +2,7 @@
 // A mocked month with one new game shows the pill on Today, analyses while Today is open, a timed drill opened meanwhile holds the background
 // work and a screen search is answered first, a reload at about half resumes (the saved pending game goes back in through a backup file, as the
 // memory store does not outlive a reload), the pill ends "ready" and opens the game. Needs CT_BACKUP. Shots: sync-pill, sync-ready (-phone / -computer, -he).
-//   CT_BACKUP=~/Downloads/chess-trainer-backup-2026-12-15.json node e2e/sync.mjs      (CT_ONLY=phone-en,computer-he picks variants)
+//   CT_BACKUP=~/Downloads/chess-trainer-backup-2026-12-15.json node e2e/sync.mjs      (CT_ONLY=phone-en,computer-he picks variants; CT_ONLY=when the timing cases alone)
 import { chromium } from 'playwright';
 import { existsSync, readFileSync, writeFileSync, mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -138,12 +138,121 @@ export async function sync({ url, browser }) {
     await close();
     rows.push(row);
   }
+  if (!process.env.CT_ONLY || process.env.CT_ONLY.split(',').includes('when')) for (const lang of ['en', 'he']) failures.push(...await whenCases({ url, browser, lang, data, known, tpl, user }));
   const uniq = [...new Set(englishLeft)];
   check(uniq.length === 0, `English left in the Hebrew sweep (${uniq.length}): ` + uniq.slice(0, 12).join(' || '));
   console.table(rows);
   for (const f of failures) console.log('FAIL ' + f);
   if (!failures.length) console.log('sync: all checks passed');
   return failures.length;
+}
+
+// When the app asks the sites (js/app.js fetchNew): the stamp is this device's own, never the synced meta; the app asks when it opens and when it comes
+// back to the front (over a minute since this device last tried), every 3 minutes while open and in front, never while hidden; Check now asks at
+// once; a failed check says so on the line under Today's header; a seed request that hangs does not block fetchNew for ever. Chess.com is mocked.
+async function whenCases({ url, browser, lang, data, known, tpl, user }) {
+  const failures = [], tag = s => `when-${lang}: ${s}`, check = (c, m) => { if (!c) failures.push(tag(m)); return c; };
+  const NEWID = '9900112244', OPP = 'when_opp_e2e', end = Math.round(Date.now() / 1000) - 60;
+  const month = pgnOf(known, { id: known.id, user, end: known.end }) + '\n' + pgnOf({ ...tpl, opp: OPP }, { id: NEWID, user, end });
+  const planted = Date.now() - 60000; // the synced meta says another device fetched a minute ago
+  const file = join(mkdtempSync(join(tmpdir(), 'ctwhen-')), 'backup.json');
+  const newest = data.games.reduce((a, g) => (g.end > a.end ? g : a), data.games[0]); // his newest game ended 10 minutes ago: the app opens soon after a game
+  writeFileSync(file, JSON.stringify({ ...data, games: data.games.map(g => (g === newest ? { ...g, end: Math.round(Date.now() / 1000) - 600 } : g)), meta: { ...data.meta, lastFetch: planted } }));
+  const { page, close } = await launch({ phone: true, lang, baseURL: url, browser });
+  const errs = errors(page); let hits = 0, mode = 'ok';
+  await page.route('https://api.chess.com/**', r => {
+    hits++;
+    if (mode === 'hang') return; // (never answered: the app gives up by itself)
+    if (mode === 'offline') return r.abort('failed');
+    if (mode === 'fail') return r.fulfill({ status: 503, headers: { 'access-control-allow-origin': '*' }, body: 'down' });
+    r.fulfill({ status: 200, contentType: 'application/x-chess-pgn', headers: { 'access-control-allow-origin': '*' }, body: month });
+  });
+  const line = () => page.evaluate(() => document.querySelector('#chk')?.innerText?.replace(/\s+/g, ' ').trim() || '');
+  const vis = v => page.evaluate(v => { Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => v }); document.dispatchEvent(new Event('visibilitychange')); }, v);
+  const back = ms => page.evaluate(ms => __ct.chkSet({ tried: Date.now() - ms }), ms);
+  const settle = async () => { await sleep(700); await waitFor(page, () => !__ct.S.sync.fetching, 15000); };
+  const L = (en, he) => (lang === 'he' ? he : en);
+  try {
+    await page.goto(`${url}/?dev&sync#today`);
+    await page.waitForFunction(() => window.__boot === '' && document.querySelector('#view')?.children.length > 0, null, { timeout: 30000 });
+    await sleep(600); await loadBackup(page, file);
+
+    /* the start: a game appears although the synced meta says another device fetched a minute ago */
+    check(await waitFor(page, () => __ct.S.queue.some(g => g.id === '9900112244') || __ct.S.games.some(g => g.id === '9900112244'), 30000), 'the new game is found at the start although the synced meta says a fetch a minute ago');
+    await settle();
+    check(await page.evaluate(p => __ct.S.meta.lastFetch === p, planted), 'the synced meta is not written by a fetch (lastFetch stays)');
+    check(await page.evaluate(() => Object.keys(localStorage).some(k => /^ctChk:/.test(k))), 'the stamp is this device\'s own (localStorage ctChk:<uid>:<profile>)');
+    let t = await line();
+    check(lang === 'he' ? /נבדק ב־Chess\.com הרגע/.test(t) : /^Checked Chess\.com just now Check now Paste a game \(PGN\)$/.test(t), 'the line says it just checked: ' + t);
+    const lh = await page.evaluate(() => { const b = document.querySelector('#chk button'); const r = b && b.getBoundingClientRect(); return { cls: b && b.className, h: r && r.height, hh: document.querySelector('#chk').getBoundingClientRect().height }; });
+    check(lh.cls === 'ghost' && lh.h >= 36 && lh.hh <= 90, 'the line is small, with ghost buttons: ' + JSON.stringify(lh));
+    check(await page.evaluate(() => (__ct.S.sync.retryLog || []).includes('open')), 'opening the app soon after his newest game arms the retries');
+    const ph = await noHorizontalScroll(page); check(ph.ok, `no horizontal scroll with the line: ${ph.scrollWidth}>${ph.clientWidth}`);
+
+    /* not while hidden; not 30 s after the last try; again after 2 minutes away */
+    let h0 = hits; await back(120000); await vis('hidden'); await page.evaluate(() => __ct.fetchNew()); await page.evaluate(() => __ct.chkTick()); await sleep(1200);
+    check(hits === h0, `nothing is fetched while hidden (${hits - h0} requests)`);
+    await vis('visible'); await sleep(300); await settle(); // it was due: coming back asks (the same event, back to the front)
+    check(hits === h0 + 1, `coming back to the front after 2 minutes fetches again (${hits - h0} requests)`);
+    h0 = hits; await back(30000); await vis('hidden'); await vis('visible'); await sleep(1200);
+    check(hits === h0, `coming back after 30 seconds does not (${hits - h0} requests)`);
+    await back(4 * 60000); await page.evaluate(() => __ct.chkTick()); await settle();
+    check(hits === h0 + 1, `the 3-minute tick asks while open and in front (${hits - h0} requests)`);
+    h0 = hits; await back(100000); await page.evaluate(() => __ct.chkTick()); await sleep(1000);
+    check(hits === h0, 'the tick does not ask before 3 minutes');
+
+    /* Check now: at once */
+    h0 = hits; await page.click('#chknow'); await settle();
+    check(hits === h0 + 1, `Check now asks at once (${hits - h0} requests)`);
+
+    /* Chess.com's list lags: nothing new says so, and asks again at 1, 3 and 6 minutes while in front, then stops */
+    await page.evaluate(() => { __ct.S.sync.retry = null; });
+    h0 = hits; await page.click('#chknow'); await settle(); t = await line();
+    check(lang === 'he' ? /משחק שסיימת הרגע יכול לקחת כמה דקות/.test(t) : /^Checked Chess\.com just now · A game you just finished can take a few minutes to reach Chess\.com's list/.test(t), 'a check that finds nothing new says the list can lag: ' + t);
+    if (lang === 'he') { const eng = await visibleEnglish(page, [...opponentNames(), OPP.toLowerCase()]); check(!eng.length, 'English left on the lag line: ' + eng.slice(0, 4).join(' || ')); }
+    check(await page.evaluate(() => !!__ct.S.sync.retry && __ct.S.sync.retryLog.includes('now')), 'Check now with nothing new arms the retries');
+    const step = async ms => { await page.evaluate(ms => { __ct.S.sync.retry.t0 -= ms; }, ms); await page.evaluate(() => __ct.chkTick()); await settle(); };
+    let h1 = hits; await step(30000); check(hits === h1, 'no retry before 1 minute');
+    await vis('hidden'); await step(40000); check(hits === h1, 'no retry while hidden'); await vis('visible');
+    await page.evaluate(() => __ct.chkTick()); await settle(); check(hits === h1 + 1, `retry at 1 minute (${hits - h1})`); h1 = hits;
+    await step(120000); check(hits === h1 + 1, `retry at 3 minutes (${hits - h1})`); h1 = hits;
+    await step(180000); check(hits === h1 + 1, `retry at 6 minutes (${hits - h1})`); h1 = hits;
+    check(await page.evaluate(() => !__ct.S.sync.retry), 'then the retries stop');
+    await page.evaluate(() => __ct.chkTick()); await sleep(800); check(hits === h1, 'nothing more is asked');
+    /* Paste a game: the Import screen with its paste box open */
+    await page.click('#chkpaste'); await sleep(900);
+    check(await page.evaluate(() => location.hash === '#import' && document.querySelector('#paste')?.closest('details')?.open && document.activeElement?.id === 'paste'), 'Paste a game opens the Import screen\'s paste box');
+    await go(page, 'today', 700);
+
+    /* a failing Chess.com shows the note, which is the button; a good answer clears it */
+    mode = 'fail'; h0 = hits; await page.click('#chknow'); await settle();
+    t = await line();
+    check(lang === 'he' ? /Chess\.com ענה 503 — תלחץ כדי לנסות שוב/.test(t) : t.startsWith('Chess.com answered 503 — tap to try again'), 'a failing Chess.com shows its reason: ' + t);
+    const bad = await page.evaluate(() => { const b = document.querySelector('#chk .chkbad'); return !!b && b.tagName === 'BUTTON' && b.classList.contains('ghost'); });
+    check(bad, 'the note is a ghost button');
+    if (lang === 'he') { const eng = await visibleEnglish(page, [...opponentNames(), OPP.toLowerCase()]); check(!eng.length, 'English left on the failed line: ' + eng.slice(0, 4).join(' || ')); }
+    await go(page, 'games', 900);
+    check(/503|ענה/.test(await line()), 'the Games page shows the same note: ' + await line());
+    mode = 'offline'; await page.click('#chknow'); await settle(); t = await line();
+    check(lang === 'he' ? /אין חיבור ל־Chess\.com/.test(t) : t.startsWith('Could not reach Chess.com — tap to try again'), 'offline shows: ' + t);
+    mode = 'hang'; await page.evaluate(() => { __ct.S.fetchMs = 1000; }); await page.click('#chknow'); await waitFor(page, () => !__ct.S.sync.fetching, 15000); t = await line();
+    check(lang === 'he' ? /Chess\.com לא ענה — תלחץ כדי לנסות שוב/.test(t) : t.startsWith('Chess.com did not answer — tap to try again'), 'a Chess.com that does not answer shows: ' + t);
+    mode = 'ok'; await page.click('#chknow'); await settle(); t = await line();
+    check(/just now|הרגע/.test(t) && !/tap|לחץ/.test(t), 'tapping the note asks again and the note goes: ' + t);
+
+    /* a seed request that hangs holds fetchNew only until it is let go */
+    await page.evaluate(() => { __ct.S.seedHoldMs = 1500; window.__held = __ct.holdSeed(() => new Promise(() => {})); });
+    check(await page.evaluate(() => __ct.seedHeld()) === 1, 'the hung seed holds');
+    h0 = hits; await page.evaluate(() => { window.__fn = __ct.fetchNew({ force: true }).catch(() => 0); }); await sleep(600);
+    check(hits === h0, 'fetchNew waits while the seed is held');
+    check(await waitFor(page, () => __ct.seedHeld() === 0, 8000), 'the hold is let go after its time-out');
+    await settle();
+    check(hits === h0 + 1, `fetchNew goes on once the hold is let go (${hits - h0} requests)`);
+    const own = errs.list.filter(m => !/Failed to load resource/.test(m)); // (the mocked failures are logged by the browser itself)
+    check(own.length === 0, 'console errors: ' + [...new Set(own)].slice(0, 3).join(' | '));
+  } catch (e) { failures.push(tag('crashed: ' + e.message.split('\n').slice(0, 3).join(' / '))); try { await shot(page, `sync-when-crash-${lang}`); } catch (e2) { /* none */ } }
+  await close();
+  return failures;
 }
 
 if (import.meta.url === `file://${process.argv[1]}`) {
