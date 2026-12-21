@@ -34,19 +34,19 @@ export const SB_E4PIECES = [
       d5: 'Strike back in the centre. It blocks the bishop\'s line to f7 and attacks e4.',
       Na5: 'Attack the bishop. Do not take back on d5 with the knight: that is the Fried Liver.',
       c6: 'Block the check and attack the bishop.',
-      bxc6: 'Take back with the pawn. Your pawn centre is healthy and the open b-file is yours.',
+      bxc6: 'Take back with the pawn. It attacks the bishop on b5, and the open b-file is yours.',
       h6: 'Kick the knight away from g5. It has no good square to stay.',
       e4: 'Win time: the pawn attacks the knight on f3.',
-      Bd6: 'Develop and attack the knight on e5. Black has the better pawn structure and the bishop pair.',
+      Bd6: 'Develop and attack the knight on e5. You are a pawn down, but your pieces come out faster.',
     },
     quiz: {
       before: 'Na5', q: 'White took on d5 and your knight on f6 can take back. But is it safe?', mark: ['d5', 'f7', 'g5'],
-      ok: ['...Na5, hitting the bishop', 'Right. The pawn is a gambit pawn: you give it back later, and keep a safe king.'],
+      ok: ['...Na5, hitting the bishop', 'Right. You attack the bishop. White keeps an extra pawn, but you get fast development and a safe king.'],
       bad: [['Nxd5', '...Nxd5, taking the pawn back', 'The Fried Liver: Nxf7! Kxf7 Qf3+ Ke6 and your king is in the open, in the middle of White\'s pieces.'],
-        ['Nd4', '...Nd4, a counter-attack', 'Qxd5 or c3 and White wins a piece or the centre.']],
+        ['Nd4', '...Nd4, a counter-attack', 'c3 attacks the knight, and the game gets very sharp. You need to know a lot of theory here.']],
     },
     plan: {
-      text: 'After the pawn exchange on c6 you have a healthy centre and the bishop pair. Play ...h6 to kick the knight, ...e4 to gain time and ...Bd6 to develop. The typical mistake is to take on d5 with the knight on move 5.',
+      text: 'You are a pawn down, but White loses time with his pieces and yours come out fast. Play ...h6 to kick the knight, ...e4 to gain time and ...Bd6 to develop. The typical mistake is to take on d5 with the knight on move 5.',
       q: 'What is the Fried Liver?', a: ['A queen and knight attack on f7 after ...Nxd5', 'A trap for White', 'A bishop trade on b5'],
     },
     trap: {
@@ -81,7 +81,7 @@ export const SB_E4PIECES = [
     id: 'sb-d4', group: G_TK, name: 'Two Knights: 4.d4 exd4 5.e5 d5 6.Bb5 Ne4', req: ['sb-trunk'],
     moves: 'e4 e5 Nf3 Nc6 Bc4 Nf6 d4 exd4 e5 d5 Bb5 Ne4 Nxd4 Bd7 Bxc6 bxc6 O-O Be7 f3 Nc5 Be3 O-O', from: 6,
     why: {
-      exd4: 'Take the pawn. White will not get it back easily.',
+      exd4: 'Take the pawn. White gets it back later, and you use the time to hit his centre.',
       d5: 'Hit the bishop, defend the knight and gain space.',
       Ne4: 'Put the knight on its active square in the centre. It is safe for now.',
       Bd7: 'Develop the bishop and get ready to trade on c6.',
@@ -97,8 +97,8 @@ export const SB_E4PIECES = [
         ['Nd5', '...Nd5, jumping in the centre', 'Bxd5 and the knight is gone: you lose a piece for nothing.']],
     },
     plan: {
-      text: 'You are a pawn up. Trade pieces, defend carefully and castle. White has some lead in development, so do not take risks. The typical mistake is to let White win the pawn back with a pin on the e-file.',
-      q: 'How do you use your extra pawn?', a: ['Trade pieces and keep your king safe', 'Attack at once', 'Push it'],
+      text: 'Material is equal, and you have both bishops and a strong pawn on d5. Castle, and keep your pieces active. The typical mistake is to leave the knight on e4 when f3 attacks it.',
+      q: 'What did you get when White took on c6?', a: ['The bishop pair', 'An extra piece', 'An attack on the king'],
     },
   }),
   P({
@@ -114,8 +114,8 @@ export const SB_E4PIECES = [
     quiz: {
       before: 'Nxe4', q: 'White developed with 4.Nc3. Your knight can take the pawn on e4. Is it safe?', mark: ['e4', 'c3', 'c4'],
       ok: ['...Nxe4, then ...d5', 'Right. After Nxe4 d5 the pawn forks the bishop and the knight and you win back the piece.'],
-      bad: [['Bc5', '...Bc5, developing', 'Nxe5! and White wins a pawn: Nxe5 Nxe5 d4 and Black\'s bishop and knight are in trouble.'],
-        ['d6', '...d6, protecting e5', 'Safe but passive: White plays d3 and gets a free game, and you have no active plan.']],
+      bad: [['Nd4', '...Nd4, jumping into the centre', 'Nxe5 and White has won a pawn: your knight left it without a guard.'],
+        ['d6', '...d6, protecting e5', 'Ng5! attacks f7 at once, and you have to give up a pawn to stop it.']],
     },
     plan: {
       text: 'You get a calm, equal position. Castle, develop your bishop and play ...Bg4 or ...Re8. The typical mistake is to forget that after Nxe4 d5 White\'s best answer is Bd3: take on e4, then castle.',
@@ -130,10 +130,10 @@ export const SB_E4PIECES = [
       Nxe4: 'Take the pawn. White has no good way to win it back at once.',
       Nd6: 'Attack the bishop and keep the knight safe.',
       dxc6: 'Take back with the pawn: it opens the diagonal for your bishop.',
-      Nf5: 'Attack the queen and take the pawn back later.',
+      Nf5: 'Move the knight out of the attack of the e5 pawn. It stands well on f5.',
       Kxd8: 'Take back with the king. Queens are off and your king is safe.',
-      Ke8: 'Put the king on a safe square and connect your rooks.',
-      h5: 'Take space on the kingside and stop g4 and Nd4 ideas.',
+      Ke8: 'Step off the open d-file. The king is safer on e8.',
+      h5: 'Take space on the kingside and stop g4, which would chase your knight.',
     },
     quiz: {
       before: 'Nxe4', q: 'White castled and left the e4 pawn guarded only once. What do you do?', mark: ['e4', 'f6'],
@@ -157,13 +157,13 @@ export const SB_E4PIECES = [
       d5: 'Strike in the centre. Your pieces come to life.',
       cxd5: 'Take back with the pawn: now you have a pawn centre.',
       'O-O': 'Castle. Your king is safe.',
-      c6: 'Solidify d5 and cover the pawn on b7.',
+      c6: 'Support d5 with a pawn. Your centre is solid now.',
     },
     quiz: {
-      before: 'Nf6', q: 'White took on d4. Your knight on c6 will take the knight. Which developing move hits e4?', mark: ['e4', 'f6'],
+      before: 'Nf6', q: 'White took on d4. Which developing move hits e4?', mark: ['e4', 'f6'],
       ok: ['...Nf6, attacking e4', 'Right. You develop with a threat, and ...Bb4 follows.'],
       bad: [['Qh4', '...Qh4, attacking e4', 'Nb5 and White attacks c7 and the queen is out too early.'],
-        ['Bc5', '...Bc5, developing', 'Be3 and Nxc6: White gets the easy game with the centre.']],
+        ['Bc5', '...Bc5, developing', 'A good move too, but it attacks d4, not e4.']],
     },
     plan: {
       text: 'You are solid: castle, play ...d5 and develop your bishops. Black\'s structure with c6 and d5 is healthy. The typical mistake is to trade pieces with ...Nxd4 and leave your own development behind.',
@@ -175,19 +175,19 @@ export const SB_E4PIECES = [
     moves: 'e4 e5 Nf3 Nc6 d4 exd4 Nxd4 Nf6 Nxc6 bxc6 e5 Qe7 Qe2 Nd5 c4 Ba6 b3 g6', from: 8,
     why: {
       bxc6: 'Take back with the pawn: it opens the b-file and the bishop gets the diagonal.',
-      Qe7: 'Attack the pawn on e5 and pin it against the queen.',
-      Nd5: 'Put the knight in the centre. It blocks the pawn on d5 and hits c3 and b4.',
-      Ba6: 'Pin the c4 pawn against the queen: White\'s queen is in danger.',
-      g6: 'Prepare ...Bg7 and stop the queen from coming to g4.',
+      Qe7: 'Attack the pawn on e5. White has to defend it with his queen.',
+      Nd5: 'Move the knight out of the attack and put it in the centre.',
+      Ba6: 'Pin the c4 pawn against the queen, so it cannot take your knight.',
+      g6: 'Prepare ...Bg7, which attacks the pawn on e5 again.',
     },
     quiz: {
       before: 'Qe7', q: 'White pushed e5, attacking the knight. Which move saves it and hits e5?', mark: ['e5', 'f6'],
-      ok: ['...Qe7, attacking e5', 'Right. The queen attacks e5 and White\'s queen cannot go to e2 without trouble.'],
+      ok: ['...Qe7, attacking e5', 'Right. The queen attacks e5. White defends with Qe2, and then your knight goes to d5.'],
       bad: [['Nd5', '...Nd5, jumping out of the attack', 'c4 or Qf3 and White wins time, and the e5 pawn cramps you.'],
-        ['Ng4', '...Ng4, attacking e5', 'Qe2 and the knight is in trouble. White wins material.']],
+        ['Ng4', '...Ng4, attacking e5', 'Qxg4 simply takes the knight: nothing defends it.']],
     },
     plan: {
-      text: 'You have a solid structure and the bishop pair. Play ...g6, ...Bg7 and castle. White\'s e5 pawn can become weak. The typical mistake is to rush ...g5: it weakens your own king.',
+      text: 'Your pieces are active, and White\'s king is still in the centre. Play ...g6, ...Bg7 and castle. White\'s e5 pawn can become weak. The typical mistake is to rush ...g5: it weakens your own king.',
       q: 'What do you aim at with ...Qe7?', a: ['The pawn on e5', 'The king', 'The pawn on b2'],
     },
   }),
@@ -206,7 +206,7 @@ export const SB_E4PIECES = [
     quiz: {
       before: 'd5', q: 'White offered a gambit. You took the pawn on f4. White develops with 3.Nf3. What is a safe plan?', mark: ['d5', 'e4'],
       ok: ['...d5, striking in the centre', 'Right. It gives the pawn back, but you take the centre, and you will not be attacked.'],
-      bad: [['Qf6', '...Qf6, attacking the knight', 'e5 hits the queen at once: it has to run to the edge and White develops with tempo.'],
+      bad: [['Qf6', '...Qf6, attacking the knight', 'Nc3 and then Nd5 attacks your queen, so White develops and gains time.'],
         ['Bd6', '...Bd6, guarding the pawn', 'd4 and White takes the centre. Your bishop is in the way of ...d5.']],
     },
     plan: {
@@ -224,12 +224,12 @@ export const SB_E4PIECES = [
       Bd6: 'Develop and defend the pawn on e5.',
       'O-O': 'Castle. Your king is safe.',
       dxe4: 'Take on e4 before White does. Your pieces are better placed, and the pawn trade frees your game.',
-      Qc7: 'Develop the queen: it guards e5 and the c-file, and you are fully developed.',
+      Qc7: 'Develop the queen: it guards e5 again and makes room for a rook on d8.',
     },
     quiz: {
       before: 'c6', q: 'White played 3.d3. You want to take the centre. What is the right preparation?', mark: ['d5', 'c6'],
       ok: ['...c6, getting ready for ...d5', 'Right. The pawn protects d5, so you can play it without losing a pawn.'],
-      bad: [['d5', '...d5, at once', 'exd5 Nxd5 Bxd5 and Black has lost the centre or a pawn.'],
+      bad: [['d5', '...d5, at once', 'exd5 Nxd5 and then Nf3 attacks e5: you have to defend, and White develops easily.'],
         ['Bc5', '...Bc5, developing', 'Safe but you are a move behind in the centre.']],
     },
     plan: {
@@ -241,13 +241,13 @@ export const SB_E4PIECES = [
     id: 'sb-scholar', group: G_OTH, name: 'Scholar\'s Mate: 2.Qh5 Nc6 3.Bc4 g6', req: ['sb-trunk'],
     moves: 'e4 e5 Qh5 Nc6 Bc4 g6 Qf3 Nf6 Nc3 Nd4 Qd1 c6 d3 Bg7 Bg5 b5', from: 2,
     why: {
-      Nc6: 'Develop and defend the e5 pawn. The knight also blocks the queen\'s line.',
+      Nc6: 'Develop and defend the e5 pawn, which the queen attacks.',
       g6: 'Attack the queen and cover the f7 square with a pawn move. A very good answer.',
       Nf6: 'Develop and attack the pawn on e4. The queen can no longer take f7.',
       Nd4: 'Put the knight in the centre and attack the queen again. White has lost a lot of time with the queen.',
-      c6: 'Support the knight on d4 and take space. The knight can stay in the centre.',
+      c6: 'Keep White\'s knight out of b5 and d5, and prepare ...b5.',
       Bg7: 'Develop the bishop, and defend f6 and the long diagonal.',
-      b5: 'Attack the bishop on c4. It has no good square, and White\'s pieces are in each other\'s way.',
+      b5: 'Attack the bishop on c4. It has to move, and you gain space on the queenside.',
     },
     quiz: {
       before: 'g6', q: 'White\'s queen and bishop attack f7. You must stop mate and attack the queen. Which move?', mark: ['f7', 'h5', 'c4'],
@@ -296,7 +296,7 @@ export const SB_DPIECES = [
     id: 'sbd-qgd-tart', group: G_QGD, name: 'QGD Tartakower: 8.cxd5 Nxd5 9.Bxe7 Qxe7', req: ['sbd-qgd'],
     moves: 'd4 d5 c4 e6 Nc3 Nf6 Bg5 Be7 e3 O-O Nf3 h6 Bh4 b6 cxd5 Nxd5 Bxe7 Qxe7 Nxd5 exd5 Rc1 Be6', from: 16,
     why: {
-      Qxe7: 'Take back with the queen. White has traded his good bishop.',
+      Qxe7: 'Take back with the queen. A trade of bishops helps you, because you have less space.',
       exd5: 'Take back with the pawn. Now your bishop on c8 has a diagonal, and you have a solid pawn centre.',
       Be6: 'Develop the bishop with a good diagonal. Your position is solid and safe.',
     },
@@ -307,7 +307,7 @@ export const SB_DPIECES = [
         ['Bb7', '...Bb7, developing', 'Bxd8 and White takes your queen for nothing.']],
     },
     plan: {
-      text: 'Trade pieces: you have less space, so every trade helps you. Put the bishop on b7, rooks on d8 and c8 and play ...c5 when you are ready. The typical mistake is to leave all your pieces cramped.',
+      text: 'Trade pieces: you have less space, so every trade helps you. Put the bishop on e6, rooks on d8 and c8 and play ...c5 when you are ready. The typical mistake is to leave all your pieces cramped.',
       q: 'Why trade pieces when you have less space?', a: ['Fewer pieces means less crowding', 'To win material', 'To checkmate'],
     },
   }),
@@ -319,8 +319,8 @@ export const SB_DPIECES = [
       Nf6: 'Develop and guard d5.',
       Be7: 'Break the pin and get ready to castle.',
       'O-O': 'Castle. Your king is safe.',
-      Nbd7: 'Develop the last piece and guard f6 and e5.',
-      Re8: 'Put the rook on the open file and defend the e-pawn.',
+      Nbd7: 'Develop the knight. It guards f6 and e5.',
+      Re8: 'Put the rook on the open e-file, where it helps to control e4.',
       c6: 'Solidify the pawn on d5. You are very solid.',
     },
     quiz: {
@@ -348,8 +348,8 @@ export const SB_DPIECES = [
     quiz: {
       before: 'Nf6', q: 'White played 3.Nf3 instead of 3.Nc3. Which move develops and guards d5?', mark: ['d5', 'f6'],
       ok: ['...Nf6, developing and guarding d5', 'Right. The knight comes out and guards d5. Then ...Be7 and ...O-O follow.'],
-      bad: [['Nc6', '...Nc6, developing', 'It blocks your c-pawn, and the pawn on d5 loses a defender: Nc3 puts pressure on it.'],
-        ['Bd6', '...Bd6, developing', 'Nc3 and the bishop is in the way of the pawns. ...Nf6 is better.']],
+      bad: [['Nc6', '...Nc6, developing', 'It blocks your c-pawn, which you will want to push to c5 later.'],
+        ['Bd6', '...Bd6, developing', 'c5 chases the bishop away and White gains space. ...Nf6 is better.']],
     },
     plan: {
       text: 'It is the same plan as against 3.Nc3: ...Be7, ...O-O, ...h6 and ...b6. The position is solid and you have no weaknesses. The typical mistake is to take on c4 with ...dxc4 and then try to keep the pawn.',
@@ -368,7 +368,7 @@ SB_DPIECES.push(
       Nf6: 'Develop and control e4 and d5.',
       c5: 'Attack the centre at once. The London bishop on f4 does not hit anything, so you can strike.',
       Nc6: 'Develop and attack d4 again.',
-      cxd4: 'Trade the c-pawn for the d4 pawn. You open the c-file for your rook.',
+      cxd4: 'Trade your c-pawn. You open the c-file for your rook.',
       Bf5: 'Develop the bishop outside the pawn chain, before ...e6 locks it in.',
       e6: 'Support d5 and open the way for your bishop on f8.',
       Bd6: 'Offer a bishop trade. Your position is solid and you have no weaknesses.',
