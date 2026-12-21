@@ -23,7 +23,9 @@ export const bootBg = (id, mode) => (LOOKS[id] || LOOKS.club).bg[mode === 'dark'
 export const SHAPES = ['classic', 'studio'];
 // the analysis board's options (the ⚙ sheet in js/app.js anaBoard): each is on unless it was turned off
 export const ANA_PREFS = ['anaEngine', 'anaArrow', 'anaEval', 'anaLines', 'anaFeedback', 'anaExplorer'];
-export const PREF_DEF = { anaEngine: true, anaArrow: true, anaEval: true, anaLines: true, anaFeedback: true, anaExplorer: true, board: 'look', set: 'look', shape: 'classic', setSkin: true, text: 'm', sound: true, vibe: true, coords: true, coach: true, voice: DEFAULT_VOICE, auto: false, speed: 'n', look: 'club', mode: 'auto', lookAsked: false };
+export const LEADIN = ['me', 'auto'];
+export const PREF_DEF = { anaEngine: true, anaArrow: true, anaEval: true, anaLines: true, anaFeedback: true, anaExplorer: true, board: 'look', set: 'look', shape: 'classic', setSkin: true, text: 'm', sound: true, vibe: true, coords: true, coach: true, voice: DEFAULT_VOICE, auto: false, speed: 'n', leadin: 'me', look: 'club', mode: 'auto', lookAsked: false };
+// leadin: the moves before the part of a line being learned or reviewed: 'me' (he plays his own moves from move 1; his replies play themselves) or 'auto' (the start plays itself)
 // saved prefs (any older shape) -> the prefs to use. Once, when the save has no `look` key: board 'green' (the old default) becomes 'look'.
 // Once, when it has no `set` key: pieces 'standard' becomes the set 'classic' (its board kept); Modern (removed: its licence forbids commercial use) and anything else the look's own.
 export function migratePrefs(saved) {
@@ -38,6 +40,7 @@ export function migratePrefs(saved) {
   if (!['auto', 'light', 'dark'].includes(p.mode)) p.mode = 'auto';
   if (!['look', 'green', 'brown', 'blue', 'grey'].includes(p.board)) p.board = 'look';
   if (!isVoice(p.voice)) p.voice = DEFAULT_VOICE; // the coach's voice (js/voice.js): a save without one, or with an id that does not exist, gets Classic
+  if (!LEADIN.includes(p.leadin)) p.leadin = PREF_DEF.leadin; // a save from before the setting, or with anything else, gets 'I play them' (Or, 2026-12-21)
   p.lookAsked = !!p.lookAsked; p.setSkin = p.setSkin !== false;
   // Once (modeMig): the mode was the set's own while its skin was on, and Settings hid and ignored the stored mode then. So a profile that has a skin on takes that skin's old
   // mode, whatever mode it stored (Light chosen once, Neon picked later: the screen has been dark Neon ever since), so its screen does not flip now that the mode decides for every skin.

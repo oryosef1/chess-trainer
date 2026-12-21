@@ -95,5 +95,12 @@ export const HE_CARDS = {
   'Speed of his moves': 'מהירות המסעים שלו',
   'Fast': 'מהיר',
   'Slow': 'איטי',
-  'How long the board waits between moves when it plays his side of a line, and in the replay from move ⟦0⟧.': 'כמה זמן הלוח מחכה בין מסעים כשהוא משחק את הצד שלו בווריאנט, ובניגון מחדש מהמסע ⟦0⟧.'
+  'How long the board waits between moves when it plays his side of a line, and in the replay from move ⟦0⟧.': 'כמה זמן הלוח מחכה בין מסעים כשהוא משחק את הצד שלו בווריאנט, ובניגון מחדש מהמסע ⟦0⟧.',
+  // lead-in moves: the moves before the part being learned or reviewed (Settings, the line screens)
+  'Lead-in moves': 'מסעי ההקדמה',
+  'Lead-in moves:': 'מסעי ההקדמה:',
+  'I play them': 'אני משחק אותם',
+  'Played for me': 'משוחקים בשבילי',
+  'Your move: you know this part already.': 'המסע שלך: אתה כבר מכיר את החלק הזה.',
+  'The moves before the part of a line you are learning or reviewing. I play them: you play your own moves from the first move, and his replies are played for you. Played for me: the start plays itself and you only enter the new moves. A slip in the lead-in shows the right move and does not hurt your review schedule.': 'המסעים שלפני החלק בווריאנט שאתה לומד או חוזר עליו. אני משחק אותם: אתה משחק את המסעים שלך מהמסע הראשון, והתשובות שלו משוחקות בשבילך. משוחקים בשבילי: ההתחלה משוחקת מעצמה ואתה מכניס רק את המסעים החדשים. טעות בהקדמה מראה את המסע הנכון ולא פוגעת בלוח החזרות שלך.'
 };

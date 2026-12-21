@@ -1,0 +1,203 @@
+// Lead-in moves (Or, 2026-12-21: "when I learn an opening, the first moves until the line I'm in now are played automatically. It's faster but much less memorising").
+// The setting PREF.leadin: "I play them" (default) or "Played for me". Needs CT_BACKUP (Or's backup); a Caro-Kann card at move 7 is made due on its own.
+//   1. default, review: a card at move 7 asks his moves 1-6 first, his replies play themselves quickly; a wrong lead-in move shows the right one and does not fail the card
+//   2. "Played for me": the lead-in plays itself (the first ask is the card); the setting persists (reload); the toggle on the line screen and in the run flips it
+//   3. default, learning: the memory round asks the lead-in too; a lead-in slip is no slip of the new part; "Played for me" starts the memory round at the new part
+// Phone, English and Hebrew.   CT_BACKUP=... CT_E2E=leadin node e2e/run.mjs   (CT_ONLY=phone-en picks one)
+import { chromium } from 'playwright';
+import { existsSync } from 'node:fs';
+import { Chess } from '../lib/chess.js';
+import { launch, openApp, loadBackup, errors, noHorizontalScroll, shot, visibleEnglish, opponentNames } from './helpers.mjs';
+
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+const ct = (page, fn, arg) => page.evaluate(fn, arg);
+const play = (page, from, to) => page.evaluate(([f, t]) => window.__tb.handle({ type: 'validateMoveInput', squareFrom: f, squareTo: t }), [from, to]);
+async function playSan(page, san) { const fen = await page.evaluate(() => window.__tb.fen()); const m = new Chess(fen).move(san); await play(page, m.from, m.to); }
+const waitFor = async (page, fn, ms = 20000, arg) => { try { await page.waitForFunction(fn, arg, { timeout: ms }); return true; } catch (e) { return false; } };
+const go = async (page, h, ms = 900) => { await page.evaluate(x => { location.hash = x; }, h); await page.waitForTimeout(ms); };
+const runState = page => page.evaluate(() => { const r = window.__ct && window.__ct.run; return r ? { k: r.k(), lead: r.lead(), moves: r.moves, first: r.firstAsk, slips: r.leadSlips(), on: !!window.__tb.inputOn, fen: window.__tb.fen(), msg: document.querySelector('#msg')?.textContent || '', show: !!document.querySelector('#show') } : null; });
+const lineState = page => page.evaluate(() => { const r = window.__ct && window.__ct.line; return r ? { k: r.k(), lead: r.lead(), errors: r.errors(), slips: r.leadSlips(), round: r.round(), streak: r.streak(), moves: r.moves, newFirst: r.newFirst, on: !!window.__tb.inputOn, msg: document.querySelector('#msg')?.textContent || '' } : null; });
+
+// a Caro-Kann card at his move 7 (ply 13) of a learned line becomes the only due card of the profile
+async function oneDueCard(page) {
+  return ct(page, () => {
+    const { CD, TREES, regOf, cardsOf, nowCtx, pieceItem } = __ct, reg = regOf(TREES.caro), cards = cardsOf(TREES.caro), { today } = nowCtx();
+    const tomorrow = CD.addDays(today, 1), yesterday = CD.addDays(today, -1);
+    for (const Tr of __ct.activeTrees()) for (const c of Object.values(__ct.cardsOf(Tr))) { c.due = tomorrow; delete c.at; }
+    let pick = null;
+    for (const [id, c] of reg.cards) { const p = c.pieces.find(x => x.ply === 13 && pieceItem(x.P) && cards[id]); if (p) { pick = { id, piece: p.P.id }; break; } }
+    if (!pick) return null;
+    Object.assign(cards[pick.id], { due: yesterday, S: 5, D: 5 }); delete cards[pick.id].at;
+    pick.before = JSON.parse(JSON.stringify(cards[pick.id])); pick.tomorrow = tomorrow;
+    return pick;
+  });
+}
+const cardNow = (page, id) => ct(page, id => JSON.parse(JSON.stringify(__ct.cardsOf(__ct.TREES.caro)[id])), id);
+const prefNow = page => page.evaluate(() => { try { return JSON.parse(localStorage.getItem('prefs1') || '{}').leadin; } catch (e) { return 'err'; } });
+// a legal move that is not the book move
+const wrongSan = (fen, avoid) => new Chess(fen).moves().find(m => m !== avoid && !/[+#]/.test(m) && !/^O/.test(m));
+
+export async function leadin({ url, browser }) {
+  const backup = process.env.CT_BACKUP && existsSync(process.env.CT_BACKUP) ? process.env.CT_BACKUP : null;
+  if (!backup) { console.log('leadin: no CT_BACKUP, skipped'); return 0; }
+  const fails = [];
+  const check = (where, name, ok, info = '') => { if (!ok) fails.push(`${where} ${name}: ${String(info).replace(/\n/g, ' | ').slice(0, 300)}`); console.log(`${ok ? 'ok  ' : 'FAIL'} ${where} ${name}`); return ok; };
+  const only = process.env.CT_ONLY ? process.env.CT_ONLY.split(',') : null;
+
+  for (const lang of ['en', 'he']) {
+    const where = `phone-${lang}`;
+    if (only && !only.includes(where)) continue;
+    const { page, close } = await launch({ phone: true, lang, baseURL: url, browser, leadin: null }); // the app's own default
+    const errs = errors(page), ign = opponentNames();
+    const sweep = async what => {
+      const sc = await noHorizontalScroll(page); check(where, `${what}: no horizontal scroll`, sc.ok, `${sc.scrollWidth}>${sc.clientWidth}`);
+      if (lang === 'he') { await page.waitForTimeout(500); const en = (await visibleEnglish(page, ign)).filter(x => !/^[\w-]+$/.test(x)); check(where, `${what}: no English left`, !en.length, JSON.stringify(en.slice(0, 6))); }
+    };
+    try {
+      await openApp(page, 'today', { caro: true }); await loadBackup(page, backup);
+      check(where, 'the default is "I play them"', await ct(page, () => __ct.PREF.leadin) === 'me');
+      const pick = await oneDueCard(page);
+      if (!check(where, 'a Caro-Kann card at move 7 exists in the backup', !!pick)) { await close(); continue; }
+
+      /* 1. default review: his moves 1-6 are asked */
+      await go(page, 'caro', 1200);
+      await page.click('#rev');
+      check(where, 'the run starts', await waitFor(page, () => !!(window.__ct && window.__ct.run && window.__tb.inputOn)));
+      const r0 = await runState(page);
+      check(where, 'the first ask is his move 1, not move 7', r0 && r0.k === 1 && r0.lead && r0.first === 13, JSON.stringify(r0 && { k: r0.k, lead: r0.lead, first: r0.first }));
+      check(where, 'the board is at move 1 and there is no "Replay from move 1" button', r0 && r0.fen.startsWith('rnbqkbnr/pppppppp/8/8/') && !(await page.$('#rp')), r0 && r0.fen);
+      check(where, 'the lead-in prompt', r0 && /you know this part already|אתה כבר מכיר/.test(r0.msg), r0 && r0.msg);
+      check(where, 'no "Show me" on a lead-in move', r0 && !r0.show);
+      await shot(page, `leadin-ask-${where}`);
+      await sweep('lead-in ask');
+      const t0 = Date.now(); let wrongDone = false, slow = 0;
+      for (let n = 0; n < 6; n++) {
+        const s = await runState(page);
+        if (!(s && s.lead && s.on && s.k === 2 * n + 1)) { check(where, `lead-in move ${n + 1} is asked at ply ${2 * n + 1}`, false, JSON.stringify(s && { k: s.k, lead: s.lead, on: s.on })); break; }
+        const book = s.moves[s.k];
+        if (n === 2 && !wrongDone) { // a wrong lead-in move: the right one is shown, nothing fails
+          wrongDone = true;
+          await playSan(page, wrongSan(s.fen, book)); await page.waitForTimeout(500);
+          const w = await runState(page), arrow = await page.evaluate(() => !!document.querySelector('.ar-good'));
+          check(where, 'a wrong lead-in move shows the right move (message and green arrow)', w && w.k === s.k && w.slips === 1 && arrow && /Not this one|לא זה/.test(w.msg) && w.msg.includes(book), JSON.stringify(w && { k: w.k, slips: w.slips, msg: w.msg, arrow }));
+          await shot(page, `leadin-wrong-${where}`);
+          await sweep('lead-in slip');
+        }
+        const ts = Date.now();
+        await playSan(page, book);
+        const ok = await waitFor(page, k => window.__ct.run.k() > k && window.__tb.inputOn, 8000, s.k);
+        if (!ok) { check(where, `lead-in move ${n + 1} was accepted`, false, JSON.stringify(await runState(page))); break; }
+        if (Date.now() - ts > 1500) slow++;
+        const a = await runState(page);
+        if (n < 5) check(where, `after lead-in move ${n + 1} his reply was played for him`, a.k === 2 * n + 3, `k=${a.k}`);
+      }
+      check(where, 'no long pause between his lead-in moves', slow === 0 && Date.now() - t0 < 14000, `${Date.now() - t0} ms, ${slow} slow`);
+      const a13 = await runState(page);
+      check(where, 'then the card itself is asked at move 7 (with "Show me")', a13 && a13.k === 13 && !a13.lead && a13.show, JSON.stringify(a13 && { k: a13.k, lead: a13.lead, show: a13.show }));
+      check(where, 'the counter counts the card, not the lead-in', await page.evaluate(() => document.querySelector('.topbar .cnt')?.textContent) === '1 / 1');
+      await shot(page, `leadin-card-${where}`);
+      await playSan(page, a13.moves[13]);
+      check(where, 'the run ends', await waitFor(page, () => !!document.querySelector('#hub'), 10000));
+      const end = await page.innerText('#view');
+      check(where, 'the end says 1 of 1 right first time (the lead-in slip did not fail the card)', /1 (of|מתוך) 1/.test(end), end.slice(0, 120));
+      const after = await cardNow(page, pick.id);
+      check(where, 'the card was graded right: no lapse, one more rep, due later', (after.lapses || 0) === (pick.before.lapses || 0) && after.reps === (pick.before.reps || 0) + 1 && after.due >= pick.tomorrow, JSON.stringify(after));
+
+      /* 2. "Played for me": the lead-in plays itself; the setting persists */
+      await go(page, 'settings', 900);
+      check(where, 'Settings has the Lead-in moves card', await page.evaluate(() => !!document.querySelector('#leadcard') && !document.querySelector('#leadcard').hidden));
+      await page.evaluate(() => document.querySelector('#leadcard').scrollIntoView({ block: 'center' })); await page.waitForTimeout(300);
+      await sweep('Settings, lead-in'); await shot(page, `leadin-settings-${where}`);
+      check(where, 'Settings shows "I play them" on', await page.evaluate(() => document.querySelector('#leadcard .opt[data-v="me"]').getAttribute('aria-pressed')) === 'true');
+      await page.tap('#leadcard .opt[data-v="auto"]'); await page.waitForTimeout(300);
+      check(where, 'tapping "Played for me" sets it', await ct(page, () => __ct.PREF.leadin) === 'auto' && await prefNow(page) === 'auto');
+      await page.reload(); await page.waitForFunction(() => window.__boot === '' && document.querySelector('#view')?.children.length > 0, null, { timeout: 30000 }); await page.waitForTimeout(600);
+      check(where, 'the setting persists across a reload', await ct(page, () => __ct.PREF.leadin) === 'auto' && await prefNow(page) === 'auto');
+      await loadBackup(page, backup); // (the dev store is memory: a reload empties it)
+      const pick2 = await oneDueCard(page);
+      await go(page, 'caro', 1200); await page.click('#rev');
+      check(where, 'run 2 starts', await waitFor(page, () => !!(window.__ct && window.__ct.run && window.__tb.inputOn)));
+      const q0 = await runState(page);
+      check(where, 'Played for me: the first ask is the card (the lead-in played itself)', q0 && !q0.lead && q0.show && q0.k === 13, JSON.stringify(q0 && { k: q0.k, lead: q0.lead, show: q0.show }));
+      check(where, 'the toggle in the run shows "Played for me"', /Played for me|משוחקים בשבילי/.test(await page.innerText('#leadtog')));
+      await playSan(page, q0.moves[13]);
+      await waitFor(page, () => !!document.querySelector('#hub'), 10000);
+      // the toggle on the line screen
+      await go(page, `caroline-${pick2.piece}`, 1000);
+      check(where, 'the line screen has the toggle, set to "Played for me"', /Played for me|משוחקים בשבילי/.test(await page.innerText('#leadtog')));
+      await sweep('line screen');
+      await page.evaluate(() => document.querySelector('#leadtog').scrollIntoView({ block: 'center' })); await page.waitForTimeout(200);
+      await shot(page, `leadin-line-${where}`);
+      await page.tap('#leadtog'); await page.waitForTimeout(300);
+      check(where, 'the line screen toggle flips it to "I play them" and keeps it', await ct(page, () => __ct.PREF.leadin) === 'me' && await prefNow(page) === 'me' && /I play them|אני משחק אותם/.test(await page.innerText('#leadtog')));
+      // in a run: switch to "Played for me" at a lead-in move, the rest of the lead-in plays itself
+      await oneDueCard(page);
+      await go(page, 'caro', 1000); await page.click('#rev');
+      await waitFor(page, () => !!(window.__ct && window.__ct.run && window.__tb.inputOn));
+      const z0 = await runState(page);
+      check(where, 'back on "I play them": the run asks from move 1 again', z0 && z0.lead && z0.k === 1);
+      await page.tap('#leadtog');
+      check(where, 'switching in the run plays the rest of the lead-in itself', await waitFor(page, () => { const r = window.__ct.run; return r.k() === 13 && !r.lead() && window.__tb.inputOn; }, 15000));
+      await page.click('.topbar .x').catch(() => {}); await page.waitForTimeout(500);
+
+      /* 3. default, learning: the memory round asks the lead-in */
+      await ct(page, () => { __ct.PREF.leadin = 'me'; });
+      const lp = await ct(page, () => {
+        const { CD, S, nowCtx } = __ct, tomorrow = CD.addDays(nowCtx().today, 1);
+        for (const Tr of __ct.activeTrees()) for (const c of Object.values(__ct.cardsOf(Tr))) { c.due = tomorrow; delete c.at; }
+        __ct.daily().newMoves = 0;
+        delete S.deck['k-c-main-nf3']; return 'c-main-nf3';
+      });
+      await go(page, `caroline-${lp}`, 1000);
+      const learnBtn = await page.innerText('#rev');
+      check(where, 'the unlearned line offers "Learn it"', /Learn it|למד/.test(learnBtn), learnBtn);
+      await page.click('#rev');
+      await waitFor(page, () => !!(window.__ct && window.__ct.line));
+      let guard = 0, mem = false;
+      while (guard++ < 400) { // the guided round: play each of his moves as asked, answer the quiz
+        const L = await lineState(page);
+        if (!L) { await sleep(150); continue; }
+        if (L.round === 'memory') { mem = true; break; }
+        if (await page.$('#qopts')) { for (const b of await page.$$('#qopts button')) { if (await page.$('#qnext')) break; await b.click().catch(() => {}); await sleep(120); } if (await page.$('#qnext')) await page.click('#qnext'); await sleep(250); continue; }
+        if (L.on && L.k < L.moves.length) { const k0 = L.k; await playSan(page, L.moves[L.k]); await waitFor(page, k => window.__ct.line.k() > k || !!document.querySelector('#qopts') || window.__ct.line.round() === 'memory', 8000, k0); continue; }
+        await sleep(150);
+      }
+      check(where, 'the guided round ended', mem);
+      if (mem) {
+        await page.click('#go2').catch(() => {}); await sleep(500);
+        await waitFor(page, () => window.__ct.line.round() === 'memory' && window.__tb.inputOn, 10000);
+        const m0 = await lineState(page);
+        check(where, 'memory round: the first ask is his move 1 (the lead-in is asked)', m0 && m0.k === 1 && m0.lead, JSON.stringify(m0 && { k: m0.k, lead: m0.lead, newFirst: m0.newFirst }));
+        check(where, 'the toggle shows in the memory round', await page.evaluate(() => { const b = document.querySelector('#leadbox'); return !!b && !b.hidden && !!b.querySelector('#leadtog'); }));
+        await shot(page, `leadin-memory-${where}`); await sweep('memory round, lead-in');
+        // a lead-in slip: the right move is shown; the new part has no slip
+        await playSan(page, wrongSan(await page.evaluate(() => window.__tb.fen()), m0.moves[m0.k])); await page.waitForTimeout(500);
+        const m1 = await lineState(page);
+        check(where, 'a wrong lead-in move in the memory round shows the move and is no slip', m1 && m1.k === m0.k && m1.errors === 0 && m1.slips === 1 && /Not this one|לא זה/.test(m1.msg), JSON.stringify(m1 && { k: m1.k, errors: m1.errors, slips: m1.slips, msg: m1.msg }));
+        // play the round to its end; then "Played for me" and the next round starts at the new part
+        let g2 = 0, again = false;
+        while (g2++ < 200) {
+          const L = await lineState(page);
+          if (await page.$('#go2')) { again = true; break; }
+          if (L && L.on && L.k < L.moves.length) { const k0 = L.k; await playSan(page, L.moves[L.k]); await waitFor(page, k => window.__ct.line.k() > k || !!document.querySelector('#go2') || !!document.querySelector('#pq'), 8000, k0); continue; }
+          await sleep(150);
+        }
+        check(where, 'the round ended clean (the lead-in slip did not count): "Clean! 1 of 2"', again && /1/.test(await page.innerText('#msg')) && (await lineState(page)).streak === 1, await page.innerText('#msg'));
+        await ct(page, () => { __ct.PREF.leadin = 'auto'; });
+        await page.click('#go2'); await waitFor(page, () => window.__tb.inputOn, 10000);
+        const m2 = await lineState(page);
+        check(where, 'Played for me: the next round starts at the new part, not at move 1', m2 && !m2.lead && m2.k === m2.newFirst, JSON.stringify(m2 && { k: m2.k, lead: m2.lead, newFirst: m2.newFirst }));
+      }
+      check(where, 'no page errors', errs.list.length === 0, errs.list.join(' | '));
+    } catch (e) { fails.push(`${where}: ${e.message.split('\n')[0]} @ ${(e.stack || '').split('\n')[1] || ''}`); }
+    await close();
+  }
+  for (const f of fails) console.log('FAIL ' + f);
+  return fails.length;
+}
+
+if (import.meta.url === `file://${process.argv[1]}`) {
+  const { serve } = await import('./serve.mjs');
+  const s = await serve(); const browser = await chromium.launch();
+  const n = await leadin({ url: s.url, browser }); await browser.close(); await s.close(); process.exit(n ? 1 : 0);
+}

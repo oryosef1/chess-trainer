@@ -143,3 +143,11 @@ test('the analysis board\'s options: a save from before has them all on, a turne
   const p = migratePrefs({ look: 'club', set: 'look', anaArrow: false, anaEngine: 'no' }); assert.equal(p.anaArrow, false); assert.equal(p.anaEngine, true, 'only false turns one off');
   for (const k of ANA_PREFS) assert.equal(PREF_DEF[k], true);
 });
+
+test('lead-in moves pref: "I play them" is the default for every profile, an unknown value falls back, "Played for me" stays', () => {
+  assert.equal(PREF_DEF.leadin, 'me');
+  assert.equal(migratePrefs({}).leadin, 'me');
+  assert.equal(migratePrefs({ look: 'club', set: 'look', board: 'look' }).leadin, 'me', 'an older save with no leadin key gets "I play them"');
+  assert.equal(migratePrefs({ leadin: 'auto' }).leadin, 'auto');
+  assert.equal(migratePrefs({ leadin: 'nope' }).leadin, 'me');
+});

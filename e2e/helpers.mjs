@@ -20,13 +20,14 @@ export const seedLook = (ctx, { look = curLook(), mode = 'auto', prefs = {} } = 
 
 // -> { browser, ctx, page, close }. phone = 390x844 touch; otherwise 1280x900. lang 'en' | 'he'.
 // wide: the 3440x1440 monitor; sw 'allow': the service worker runs (the offline tests)
+// leadin: seeds the lead-in pref ('auto' = the known start plays itself, as every older test expects; null = the app's default, "I play them": e2e/leadin.mjs)
 // shape: seeds the piece-shape pref ('studio' for the files that check the sets' own sprites; none = the app's default, classic)
-export async function launch({ phone = false, lang = 'en', baseURL, browser, look = curLook(), mode = 'auto', scheme, shape, prefs = {}, wide = false, sw = 'block' } = {}) {
+export async function launch({ phone = false, lang = 'en', baseURL, browser, look = curLook(), mode = 'auto', scheme, shape, prefs = {}, wide = false, sw = 'block', leadin = 'auto' } = {}) {
   const br = browser || await chromium.launch();
   const ctx = await br.newContext(phone
     ? { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, deviceScaleFactor: 2, serviceWorkers: sw, baseURL, ...(scheme ? { colorScheme: scheme } : {}) }
     : { viewport: wide ? { width: 3440, height: 1440 } : { width: 1280, height: 900 }, serviceWorkers: sw, baseURL, ...(scheme ? { colorScheme: scheme } : {}) });
-  await seedLook(ctx, { look, mode, prefs: { ...(shape ? { shape } : {}), ...prefs } });
+  await seedLook(ctx, { look, mode, prefs: { ...(leadin ? { leadin } : {}), ...(shape ? { shape } : {}), ...prefs } });
   await ctx.addInitScript(l => { try { localStorage.setItem('lang', l); } catch (e) { /* none */ } }, lang);
   if (lang === 'he') await ctx.addInitScript(watchScript());
   const page = await ctx.newPage();

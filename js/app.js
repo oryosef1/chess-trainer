@@ -4144,6 +4144,7 @@ function vCaroLine(...parts) {
     <section class="panel"><p class="linemoves">${moves.map((m, n) => `${n % 2 === 0 ? (n / 2 + 1) + '.' : ''}${m}`).join(' ')}</p>
       <div id="expl" class="explwrap"></div>
       <div class="helpbox"><p><b>The plan from here</b></p><p>${esc(P.plan.text)}</p></div>
+      ${P0.from >= 2 ? leadRow() : ''}
       ${wrong.length ? `<h3 style="margin:16px 0 8px">Natural moves that are wrong</h3><div class="list">${wrong.map((o, i) => `<button type="button" class="item" data-w="${i}"><span><b>${esc(o.t)}</b></span></button>`).join('')}</div><div id="wwhy"></div>` : ''}
       ${trap ? `<h3 style="margin:16px 0 8px">A trap to know</h3><div class="helpbox warn"><p>${esc(trap.text)}</p><div id="trap"></div></div>` : ''}
     </section>
@@ -4174,6 +4175,7 @@ function vCaroLine(...parts) {
     boardDemo($('#trap'), { start: st.fen, moves: tm.u, me: T.side, firstLast: st.u[st.u.length - 1], from: { start: ANA_START, moves: st.u } });
     // (◀ ▶ keep the page where it is: the board above is sticky, so it is in view; a jump to the top on each tap was Or's complaint, 2026-12-18)
   }
+  wireLead();
   $('#rev').onclick = () => (it ? reviewMoves({ only: new Set([P0.id]), nothing: 'Nothing from this line is due.' }) : startLearn(P0));
   $('#sparit').onclick = () => (it ? go(`spar-${T.key}-p-${P0.id}`) : learnThenSpar(T, P0));
   $('#play').onclick = () => {
@@ -4275,6 +4277,17 @@ function noteBox(T, reg, id, n) {
 }
 // How long the board waits between moves it plays by itself (his moves, the replay): Fast 250 ms, Normal 700 ms, Slow 1200 ms. Set on the Me page.
 const moveWait = () => CD.speedMs(PREF.speed);
+// Lead-in moves (Or, 2026-12-21: "it's faster but much less memorising"): the moves before the part of a line being learned or reviewed.
+// PREF.leadin 'me' (the default): he plays his own moves from move 1 and his replies play themselves, quickly; 'auto': the known start plays itself.
+const leadMe = () => PREF.leadin !== 'auto';
+const leadWait = () => Math.min(moveWait(), 250); // his reply inside the lead-in: a short animation, no pause
+const leadLabel = () => (PREF.leadin === 'auto' ? 'Played for me' : 'I play them');
+const leadRow = () => `<p class="leadrow"><span>Lead-in moves:</span> <button type="button" class="alt leadtog" id="leadtog" data-leadtog><span>${leadLabel()}</span></button></p>`;
+// the small toggle on a line screen: flips the setting, says so, and tells the screen (onChange)
+function wireLead(onChange = null) {
+  const b = document.querySelector('[data-leadtog]'); if (!b) return;
+  b.onclick = () => { setPref('leadin', PREF.leadin === 'auto' ? 'me' : 'auto'); b.querySelector('span').textContent = leadLabel(); if (onChange) onChange(); };
+}
 /* ---- ◀ ▶ under the board (Or 2026-12-18: "Learning an opening I need ◀ ▶ buttons"), as the review has them ---- */
 // navHtml(): the row, inside .boardwrap under the board. boardNav(api): api = { at() (the step shown while he browses back, null = the live
 // position), n() (the live step), go(p), live(), more() (▶ on the live position may show the next move: the learn step), show(),
@@ -4403,20 +4416,23 @@ function pieceRun(run, sess, done) {
   const label = n => `${n % 2 === 0 ? (n / 2 + 1) + '.' : ''}${moves[n]}`;
   const heLabel = n => `${n % 2 === 0 ? (n / 2 + 1) + '.' : (n - 1) / 2 + 1 + '...'}${moves[n]}`;
   const asks = new Map(run.asks.map(a => [a.ply, a.id])), lastAsk = run.asks[run.asks.length - 1].ply;
-  let k = run.start, tries = 0, slipped = false, wrong = [], curNote = null;
+  const firstAsk = run.asks[0].ply;
+  let k = leadMe() ? 0 : run.start, tries = 0, slipped = false, wrong = [], curNote = null, leadNow = false, leadSlips = 0;
+  // one of his own moves before the last card that is not itself a card to ask (the lead-in): he plays it when PREF.leadin is 'me'; a slip there shows the move and costs nothing
+  const isLead = () => leadMe() && k < lastAsk && !asks.has(k) && CD.isMine(T.side, k);
   sess.noted ||= new Set();
   const total = sess.redo ? sess.redoTotal : sess.total, doneN = sess.redo ? sess.redoDone : sess.answered;
   view.innerHTML = `${topbar(T.name, { sub: sess.redo ? 'One more look at the ones you missed' : `You play ${T.you}`, cnt: `${Math.min(doneN + 1, total)} / ${total}`, pct: doneN / total * 100, close: sess.close || T.route })}
     <div class="boardwrap"><div class="board" id="b"></div>${navHtml()}</div>
     <section class="panel"><p class="linemoves br" id="lm">${moves.map((m, n) => `<span data-n="${n}"></span>`).join(' ')}</p>
-    ${run.start > 0 ? '<button type="button" class="alt replay" id="rp">▶ Replay from move 1</button>' : ''}
-    <p class="msg" id="msg"></p><div id="why" class="explain"></div><div class="row" id="act"></div></section>`;
+    ${k > 0 ? '<button type="button" class="alt replay" id="rp">▶ Replay from move 1</button>' : ''}
+    <p class="msg" id="msg"></p><div id="why" class="explain"></div><div class="row" id="act"></div>${firstAsk >= 2 ? leadRow() : ''}</section>`;
   board = new Board($('#b'), { fen: fenAt(k), orientation: T.side, onMove: (uci, san) => onMove(uci, san) });
   if (k > 0) board.lastMove(ucis[k - 1]);
   const br = lineBrowser({ board, fenAt, ucis, heLabel, getK: () => k, repaint: () => paint() });
   anaHere(() => ({ moves: lineShown({ ucis, k, at: br.at() }), color: T.side })); // the line from move 1 up to the card (or the browsed move)
   boardNav({ at: () => br.at(), n: () => k, go: p => br.go(p), live: () => br.live(), yieldToDemo: true }); // a card: ▶ stops at the move he is asked
-  if (window.__ct) window.__ct.run = { k: () => k, tries: () => tries, slipped: () => slipped, sess, id: () => asks.get(k), tree: T.key };
+  if (window.__ct) window.__ct.run = { k: () => k, tries: () => tries, slipped: () => slipped, sess, id: () => asks.get(k), tree: T.key, lead: () => leadNow, leadSlips: () => leadSlips, firstAsk, moves };
   view.querySelector('.topbar').classList.toggle('redo', sess.redo);
   const paint = () => {
     for (const sp of $('#lm').querySelectorAll('span')) {
@@ -4435,9 +4451,10 @@ function pieceRun(run, sess, done) {
   };
   async function step() {
     board.disable(); // no input while his moves and the known start play by themselves: a tap there is not a slip (enabled again below)
+    leadNow = false;
     await br.idle(); if (sidP !== SID) return;
-    while (k <= lastAsk && !asks.has(k)) {
-      paint(); await new Promise(r => setTimeout(r, moveWait())); if (sidP !== SID) return; await br.idle(); if (sidP !== SID) return;
+    while (k <= lastAsk && !asks.has(k) && !isLead()) {
+      paint(); await new Promise(r => setTimeout(r, leadMe() && k < firstAsk ? leadWait() : moveWait())); if (sidP !== SID) return; await br.idle(); if (sidP !== SID) return;
       await board.play(ucis[k], true); sfx.move(); k++;
     }
     if (sidP !== SID) return;
@@ -4445,6 +4462,11 @@ function pieceRun(run, sess, done) {
     paint();
     if (k > lastAsk) return done();
     board.clearArrows(); board.clearMarks('hint');
+    if (isLead()) { // a lead-in move of his: he plays it from memory, lightly graded
+      leadNow = true; tries = 0; slipped = false; wrong = [];
+      say(`${k > 0 ? `${T.him} played ${heLabel(k - 1)}. ` : ''}Your move: you know this part already.`);
+      $('#why').innerHTML = ''; $('#act').innerHTML = ''; board.enable(T.side); return;
+    }
     tries = 0; slipped = false; wrong = [];
     say(`${k > 0 ? `${T.him} played ${heLabel(k - 1)}. ` : ''}Your move.`);
     if (sess.onAsk) sess.onAsk(asks.get(k));
@@ -4467,6 +4489,7 @@ function pieceRun(run, sess, done) {
   }
   async function onMove(uci, san) {
     const id = asks.get(k);
+    if (leadNow && uci === ucis[k]) { sfx.move(); board.disable(); $('#why').innerHTML = ''; k++; paint(); board.clearArrows(); board.clearMarks('hint'); return step(); } // quick: no pause, no "Right."
     if (uci === ucis[k]) {
       sfx.move(); board.disable();
       if (!slipped && !sess.redo) { grade(T, id, 3); sess.right++; addXP(3, 'opening moves'); }
@@ -4500,12 +4523,19 @@ function pieceRun(run, sess, done) {
       $('#msg').className = 'msg warn'; $('#msg').innerHTML = `That is your move in <b>${esc(pc.name)}</b> too. This line goes on with ${esc(moves[k])}.`;
       board.enable(T.side); return;
     }
+    if (leadNow) { // a lead-in slip: the right move and its reason, no grade, no card; he plays it to go on
+      leadSlips++; sess.leadSlips = (sess.leadSlips || 0) + 1;
+      board.arrow(ucis[k], 'good'); say(`Not this one. The move is ${moves[k]}.`, 'bad');
+      const why = P.why[moves[k]]; $('#why').innerHTML = why ? `<div class="helpbox"><p><b>${esc(heLabel(k))} (your move)</b></p><p>${esc(why)}</p></div>` : '';
+      board.enable(T.side); showBelowBoard($('#msg')); return;
+    }
     wrong.push(san); tries++;
     if (tries >= 2) return reveal();
     slip();
     say('Not this one. The marked piece moves.', 'bad');
     board.mark(ucis[k].slice(0, 2), 'hint'); board.enable(T.side);
   }
+  wireLead(() => { if (leadNow && !leadMe()) { board.disable(); board.clearArrows(); step(); } }); // switched to "Played for me" at a lead-in move: it plays itself
   paint(); step();
 }
 
@@ -4530,27 +4560,29 @@ function piece(P0, mode, done) {
   const played = () => (k > 0 ? `${T.him} played ${heLabel(k - 1)}. ` : '');
   // from memory, only the new moves are played by you: the known start plays itself, from two of your moves before the first new one
   let newFirst = P.from; while (newFirst < moves.length && newFirst % 2 !== mine) newFirst++;
-  const memStart = Math.max(0, newFirst - 4);
+  const memStart = () => (leadMe() ? 0 : Math.max(0, newFirst - 4)); // "I play them": the memory round starts at move 1 and he plays his lead-in moves too
+  const isLead = () => round !== 'guided' && leadMe() && k < newFirst && k % 2 === mine; // one of his moves before the new part, in the memory round: lightly graded
   let round = 'guided', k = 0, errors = 0, quizDone = false, quizOn = false, asking = false; // asking: a question is open (no analysis meanwhile)
   // after any slip, the new moves have to be played clean twice in a row
-  let slipped = false, streak = 0;
+  let slipped = false, streak = 0, leadSlips = 0;
   const NEED = 2;
   view.innerHTML = `${topbar(P.name, { sub: `You play ${T.you}`, close: T.route })}
     <div class="boardwrap"><div class="board" id="b"></div>${navHtml()}</div>
     <section class="panel"><p class="note" id="phase" style="margin:0 0 4px"></p><p class="linemoves br" id="lm">${moves.map((m, n) => `<span data-n="${n}"></span>`).join(' ')}</p>
     <button type="button" class="alt replay" id="rp" hidden>▶ Replay from move 1</button>
-    <p class="msg" id="msg"></p><div id="why" class="explain"></div><div class="row" id="act"></div></section>`;
+    <p class="msg" id="msg"></p><div id="why" class="explain"></div><div class="row" id="act"></div><div id="leadbox" hidden>${newFirst >= 2 ? leadRow() : ''}</div></section>`;
   board = new Board($('#b'), { fen: fenAt(0), orientation: T.side, onMove: uci => onMove(uci) });
-  const startAt = () => (round === 'guided' ? 0 : memStart);
+  const startAt = () => (round === 'guided' ? 0 : memStart());
   const br = lineBrowser({ board, fenAt, ucis, heLabel, getK: () => k, repaint: () => paint() });
   anaHere(() => (asking ? null : { moves: lineShown({ ucis, k, at: br.at() }), color: T.side }));
   // ◀ ▶: in the learn step ▶ on the move he is to play plays it for him (walk the whole line with ▶); from memory it stops there
   const showable = () => round === 'guided' && !asking && !quizOn && k < ucis.length && k % 2 === mine && board.inputOn && br.at() == null;
   boardNav({ at: () => br.at(), n: () => k, go: p => br.go(p), live: () => br.live(), yieldToDemo: true,
     more: showable, show: async () => { if (!showable()) return; const u = ucis[k]; board.disable(); await board.play(u, true); return onMove(u); } });
-  if (window.__ct) window.__ct.line = { k: () => k, errors: () => errors, round: () => round, streak: () => streak, id: P0.id, tree: T.key };
-  const toStart = async () => { k = round === 'guided' ? 0 : memStart; await board.set(fenAt(k), false); if (k > 0) board.lastMove(ucis[k - 1]); };
+  if (window.__ct) window.__ct.line = { k: () => k, errors: () => errors, leadSlips: () => leadSlips, lead: () => isLead(), moves, newFirst, round: () => round, streak: () => streak, id: P0.id, tree: T.key };
+  const toStart = async () => { k = round === 'guided' ? 0 : memStart(); await board.set(fenAt(k), false); if (k > 0) board.lastMove(ucis[k - 1]); };
   const phase = () => {
+    $('#leadbox').hidden = round === 'guided'; // the toggle matters from the memory round on
     $('#phase').textContent = round === 'guided' ? 'Step 1 of 3: learn it.'
       : slipped || streak ? `From memory: ${streak} of ${NEED} clean in a row.` : 'Step 2 of 3: play it from memory.';
   };
@@ -4573,8 +4605,8 @@ function piece(P0, mode, done) {
     board.disable(); // no input while his moves and the known start play by themselves: a tap there is not a slip (enabled again below)
     // his moves play by themselves; you play your own moves (from memory: only the new ones)
     await br.idle(); if (sidP !== SID) return;
-    while (k < ucis.length && (k % 2 !== mine || (round !== 'guided' && k < newFirst))) {
-      paint(); await new Promise(r => setTimeout(r, moveWait())); if (sidP !== SID) return; await br.idle(); if (sidP !== SID) return; await board.play(ucis[k], true); sfx.move(); k++;
+    while (k < ucis.length && (k % 2 !== mine || (round !== 'guided' && k < newFirst && !leadMe()))) {
+      paint(); await new Promise(r => setTimeout(r, round !== 'guided' && k < newFirst ? leadWait() : moveWait())); if (sidP !== SID) return; await br.idle(); if (sidP !== SID) return; await board.play(ucis[k], true); sfx.move(); k++;
     }
     await br.idle(); if (sidP !== SID) return;
     paint();
@@ -4584,7 +4616,7 @@ function piece(P0, mode, done) {
     if (!quizDone && k >= P.qFrom && moves[k] === P.quiz.before) return quiz(P.quiz, () => { quizDone = true; step(); }, true);
     if (round === 'guided' && k < P.from) { if (!$('#msg').classList.contains('bad')) { $('#msg').className = 'msg'; $('#msg').textContent = `${played()}Your move: you know this part already.`; } }
     else if (round === 'guided') { board.arrow(ucis[k], 'good'); showWhy(k); $('#msg').className = 'msg'; $('#msg').textContent = `${played()}Play ${moves[k]} (green arrow).`; }
-    else { if (!$('#msg').classList.contains('bad')) { $('#msg').className = 'msg'; $('#msg').textContent = `${played()}Your move.`; } }
+    else { if (!$('#msg').classList.contains('bad')) { $('#msg').className = 'msg'; $('#msg').textContent = `${played()}${isLead() ? 'Your move: you know this part already.' : 'Your move.'}`; } }
     board.enable(T.side); if (NAVP) NAVP();
   }
   async function onMove(uci) {
@@ -4603,7 +4635,7 @@ function piece(P0, mode, done) {
         $('#msg').className = 'msg warn'; $('#msg').innerHTML = `That is your move in <b>${esc(other.name)}</b> too. This line goes on with ${esc(moves[k])}.`;
         board.enable(T.side); if (NAVP) NAVP(); return;
       }
-      sfx.bad(); errors++;
+      sfx.bad(); if (isLead()) leadSlips++; else errors++; // a lead-in slip shows the move and counts for nothing
       $('#msg').className = 'msg bad'; $('#msg').textContent = `Not this one. The move is ${moves[k]}.`;
       showWhy(k);
       await board.set(fenAt(k), false); if (k > 0) board.lastMove(ucis[k - 1]); board.arrow(ucis[k], 'good'); board.enable(T.side); if (NAVP) NAVP();
@@ -4679,6 +4711,7 @@ function piece(P0, mode, done) {
     });
   }
   phase();
+  wireLead(() => { paint(); if (round !== 'guided' && !leadMe() && k < newFirst && k % 2 === mine && board.inputOn && !asking) { board.disable(); board.clearArrows(); step(); } }); // switched to "Played for me" at a lead-in move: it plays itself
   step();
 }
 
@@ -9876,6 +9909,8 @@ function vSettings() {
     <p class="note" style="margin-top:8px">How long the board waits between moves when it plays his side of a line, and in the replay from move 1.</p></section>
   <section class="card" ${hasRep() ? '' : 'hidden'}><h2>New opening moves a day</h2><div class="opts" id="nmopts">${[15, 25, 40].map(n => `<button type="button" class="opt ${newLimit() === n ? 'on' : ''}" data-nm="${n}" aria-pressed="${newLimit() === n}"><b class="aa">${n}</b><span>${n === 25 ? 'Usual' : n < 25 ? 'Slower' : 'Faster'}</span></button>`).join('')}</div>
     <p class="note" style="margin-top:8px">How many new moves of your lines you learn each day. It halves when 60 moves are due and stops at 120. Each move comes back again and again, further apart as you know it better.</p></section>
+  <section class="card" id="leadcard" ${hasRep() ? '' : 'hidden'}><h2>Lead-in moves</h2><div class="opts two">${opt('leadin', 'me', 'I play them')}${opt('leadin', 'auto', 'Played for me')}</div>
+    <p class="note" style="margin-top:8px">The moves before the part of a line you are learning or reviewing. I play them: you play your own moves from the first move, and his replies are played for you. Played for me: the start plays itself and you only enter the new moves. A slip in the lead-in shows the right move and does not hurt your review schedule.</p></section>
   <section class="card" id="gamescard"><h2>Games to bring in</h2>${srcCard()}<div class="opts two" id="gmopts">${[['rapid', 'Rapid only', 'Ten minutes and up'], ['blitz', 'Rapid and blitz', 'From three minutes']].map(([k, t, sub]) => `<button type="button" class="opt ${gamesMode() === k ? 'on' : ''}" data-gm="${k}" aria-pressed="${gamesMode() === k}"><b>${t}</b><span>${sub}</span></button>`).join('')}</div>
     <p class="note" style="margin-top:8px" id="gmnote">${LI.sourceOf(S.meta) === 'chesscom' ? 'Which of your Chess.com games are imported and arrive by themselves. Bullet never comes in. Games already in your list stay.' : 'Which of your games are imported and arrive by themselves. Bullet never comes in. Games already in your list stay.'}</p>
     <div class="list" style="margin-top:10px"><button type="button" class="item nochev sw" id="fpcount" role="switch" aria-checked="${fpCountThem()}"><span><b>${esc(FP.T.setting)}</b><br><small>${esc(FP.T.settingSub)}</small></span><span class="switch"><i></i></span></button></div></section>
