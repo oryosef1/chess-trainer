@@ -90,7 +90,7 @@ export async function review({ url, browser }) {
       check(dev, 'the header date stands alone' + (en ? '' : ' and is Hebrew'), en ? /^[A-Z][a-z]{2} \d{1,2}$/.test(hd) : /[֐-׿]/.test(hd) && !/[A-Za-z]/.test(hd), hd);
       if (en) {
         const n = (/Blunders: (\d+)/.exec(sm.bl) || [])[1] || (/No blunders/.test(sm.bl) ? 0 : -1);
-        check(dev, 'the summary blunder number equals the games list row', +n === pick.nBl && new RegExp(`${pick.nBl} blunder`).test(row), `${sm.bl} | ${row}`);
+        check(dev, 'the summary counts his blunders, and the games list row says the game is to review', +n === pick.nBl && /To review$/.test(row), `${sm.bl} (want ${pick.nBl}) | ${row}`);
       }
       await he('the summary'); await noScroll('the summary');
       await page.evaluate(() => window.scrollTo(0, 0)); await shot(page, `review-summary-${sfx}${en ? '' : '-he'}`);
@@ -118,8 +118,10 @@ export async function review({ url, browser }) {
       if (en) {
         // the queue of games to review is the Games filter "Losses not reviewed" (Today no longer counts them: its own steps hold today's)
         const queueN = async () => {
-          await go(page, 'games', 2200); await page.click('#gf [data-f="unrev"]'); await sleep(page, 600);
-          const q = await page.evaluate(rid => ({ n: document.querySelectorAll('.gi').length, has: !!document.querySelector(`.gi a[href="#game-${rid}"]`) }), pick.rid);
+          await go(page, 'games', 2200); if (await page.evaluate(() => document.querySelector('#gpanel').hidden)) await page.click('#gfind');
+          await page.click('#gf [data-f="unrev"]'); await sleep(page, 600);
+          for (let k = 0; k < 40 && await page.$('#gmore'); k++) { await page.click('#gmore'); await sleep(page, 120); } // (the list shows 15 at a time)
+          const q = await page.evaluate(rid => ({ n: document.querySelectorAll('#glist a[href^="#game-"]').length, has: !!document.querySelector(`#glist a[href="#game-${rid}"]`) }), pick.rid);
           await page.click('#gf [data-f="all"]'); await sleep(page, 300);
           return q;
         };
