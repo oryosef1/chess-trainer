@@ -57,6 +57,7 @@ export async function fixlearn({ url, browser }) {
 
     // L4: step back over answered moments and ask again: nothing is asked or counted twice
     await go(page, 'models', 800);
+    await page.evaluate(() => { for (const k of Object.keys(localStorage)) if (k.startsWith('ctAt:') && k.includes('model:')) localStorage.removeItem(k); });   // (L1 may have left this game half played: it would go on from there)
     await go(page, 'model-0', 1800);
     const M = await page.evaluate(async () => (await (await fetch('data/models.json')).json())[0]);
     let back = 0, answered = 0;
@@ -252,7 +253,7 @@ export async function fixlearn({ url, browser }) {
   await session({}, async page => {
     await page.setViewportSize({ width: 3440, height: 1440 });
     await go(page, 'calc', 3000);
-    const r = await page.evaluate(() => { const p = document.querySelector('.panel .soft, .panel .note'); return { fs: parseFloat(getComputedStyle(p).fontSize), over: document.documentElement.scrollHeight - innerHeight }; });
+    const r = await page.evaluate(() => { const seen = [...document.querySelectorAll('#prompt, #msg')].filter(e => e.textContent.trim() && e.getClientRects().length); return { fs: seen.length ? Math.min(...seen.map(e => parseFloat(getComputedStyle(e).fontSize))) : 0, over: document.documentElement.scrollHeight - innerHeight }; });
     check(r.fs >= 18, 'D9: the text beside the board is ' + r.fs + 'px on 3440x1440');
     check(r.over <= 1, 'D9: the page does not scroll (' + r.over + 'px over)');
   });
