@@ -29,6 +29,7 @@ export const doc = (fs, path) => ({ path, kind: 'doc' }); export const collectio
 export const query = (c, ...cons) => ({ ...c, cons });
 export const where = (f, op, v) => ({ t: 'where', f, op, v }); export const orderBy = f => ({ t: 'ob', f }); export const limit = n => ({ t: 'lim', n });
 // window.__fsOffline (a test sets it): reads and transactions fail like an offline client's; a write (or delete) waits (the SDK queues it) and goes through when it is cleared
+// window.__fsAckLat (ms, a test sets it): the server has a write at once, the page hears that it did only after this long (a write in flight)
 const away = async () => { if (window.__fsOffline) { const e = new Error('Failed to get document because the client is offline.'); e.code = 'unavailable'; throw e; } };
 // (the cloud-<profile> document: what the cloud job keeps beside a profile; the test's server may hold it)
 const lookup = async p => { const c = p[3]; if (p.length === 4) { if (c === 'profiles') return null; if (/^cloud-/.test(c)) return fetch(FSURL + '/' + c + '.json').then(r => (r.ok ? r.json() : null)).catch(() => null); await need('meta'); return DB.meta || DB['users/u1/data/app']; } return (DB[p[4]] || {})[p[5]] || (await fetch(FSURL + '/' + p[4] + '/' + encodeURIComponent(p[5]) + '.json').then(r => (r.ok ? r.json() : null)).catch(() => null)); }; // (a document the page does not know: another device, or the cloud job, wrote it since the page loaded: the test's server has it)
@@ -47,7 +48,7 @@ const pget = () => { try { return JSON.parse(localStorage.getItem(PK) || '{}'); 
 let pseq = 0;
 const pend = (path, body) => { if (!CACHE) return ''; const c = pget(), n = Date.now() + ':' + (++pseq); c[path] = { n, body }; try { localStorage.setItem(PK, JSON.stringify(c)); } catch (e) { /* quota */ } return n; };
 const sent = (path, n) => { if (!CACHE) return; const c = pget(); if (!c[path] || c[path].n !== n) return; delete c[path]; try { localStorage.setItem(PK, JSON.stringify(c)); } catch (e) { /* quota */ } };
-const send = async (path, body, n) => { while (window.__fsOffline) await sleep(50); const p = path.split('/'); if (body == null) { if (p.length > 4 && DB[p[4]]) delete DB[p[4]][p[5]]; window.__fsCalls.push('delete ' + path); await keep('del', p); } else { if (p.length === 4) DB.meta = body; else (DB[p[4]] ||= {})[p[5]] = body; window.__fsCalls.push('set ' + path); await keep('set', p, body); } sent(path, n); };
+const send = async (path, body, n) => { while (window.__fsOffline) await sleep(50); const p = path.split('/'); if (body == null) { if (p.length > 4 && DB[p[4]]) delete DB[p[4]][p[5]]; window.__fsCalls.push('delete ' + path); await keep('del', p); } else { if (p.length === 4) DB.meta = body; else (DB[p[4]] ||= {})[p[5]] = body; window.__fsCalls.push('set ' + path); await keep('set', p, body); } if (window.__fsAckLat) await sleep(window.__fsAckLat); sent(path, n); };
 export const setDoc = async (ref, body) => { await authReady(); const n = pend(ref.path, body); cput(ref.path, body); await send(ref.path, body, n); };
 export const deleteDoc = async ref => { await authReady(); const n = pend(ref.path, null); cput(ref.path, null); await send(ref.path, null, n); };
 if (CACHE) for (const [path, w] of Object.entries(pget())) send(path, w.body, w.n);

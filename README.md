@@ -437,10 +437,13 @@ Where both sides changed a settings field: counters add the work of both (`xp.to
 `hist`, `daily` (same day), `devs`, `rush`, `vision`, `see`, `spar` and anything named best/streak/longest key by key, the larger number; every list joins
 (`converted`, `fzFixed`, `rookDone`, `bossBeaten`, `puz.seen`, the logs); another day's `daily` or `xp` day is the later day. **Still ours** (the open app's
 value, written last): a rating or other number both sides changed (`puz.rating`, `calc.rating`, the drill ratings), every string, flag and setting.
-**An open app catches up the same way** (`catchUp` in `js/app.js`): when the browser says it is offline, and at the first tap, key or return to the
-front after 10 minutes without one, the same writes are held and the server's copy is merged in before they go out. Without it the next write of the
-settings or of a card map replaced what another device had saved meanwhile (`e2e/gaps.mjs`, two devices). Two devices both in use within the same
-10 minutes still replace each other's documents.
+**An open app catches up** (`catchUp` in `js/app.js`): when the browser says it is offline, and at the first tap, key or return to the front after 10
+minutes without one, the same writes are held. A try (`readSince`) waits for the writes already on their way (`store.writesSettled`, 10 s; the server's copy
+holds them, so the base must too), then reads the settings alone, one document. As this device knows them (`merge.js equalDoc`, whatever the key order):
+the held writes go out, nothing else is read or drawn. Otherwise the whole profile is read and merged as at a start. A try that fails or times out is
+repeated. So that the settings tell of a deck change too (a wrong answer or a card grade earns no XP), every deck write stamps them (`meta.deckAt`,
+`store.onDeckSave`). Without the catch-up the next write of the settings or of a card map replaced what another device had saved meanwhile
+(`e2e/gaps.mjs`, two devices and coming back). Two devices both in use within the same 10 minutes still replace each other's documents.
 
 `CT_E2E=slownet npm run e2e` (slow 4G, lossy, Firestore hanging, the sign-in check hanging, a fresh device and the way out; a stale start where the
 other device saved newer cards and settings; an offline session closed and reopened; a partial copy; the sign-in answers).

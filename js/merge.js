@@ -3,6 +3,9 @@
 // device's newer progress: cards and deck items go one by one to the later review, the settings go three ways (the copy the start began from, ours,
 // the server's), counters add what each side did, per-day and per-id maps merge key by key, id lists join.
 export const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+// the same document whatever the order of its keys (a database may hand a map's keys back in another order)
+export const equalDoc = (a, b) => same(sorted(a), sorted(b));
+const sorted = x => (Array.isArray(x) ? x.map(sorted) : x && typeof x === 'object' ? Object.fromEntries(Object.keys(x).sort().map(k => [k, sorted(x[k])])) : x);
 const num = x => (typeof x === 'number' && Number.isFinite(x) ? x : 0);
 
 // ---- cards: one card of a move-card map (js/cards.js) ----
@@ -39,7 +42,7 @@ export const mergeItem = (ours, theirs) => (itemWins(theirs, ours) ? theirs : ou
 // (hist) and a per-id map (devs) merge key by key, a list of ids (converted, fzFixed, rookDone, bossBeaten, convBad, puz.seen ...) joins. What is
 // left, a scalar both sides changed (a rating, a setting), goes to ours: the open app's value, written last.
 const COUNTERS = new Set(['xp.total', 'puz.games', 'puz.solved', 'calc.games', 'calc.solved', 'rush.runs']);
-const MAXED = p => /^(rush|vision|hist|daily|devs|bcNoTempt|skillWeeks|see|spar|fpSeen|weekSeen)\b/.test(p) || /(^|\.)(best|bestStreak|streak|longest)$/.test(p);
+const MAXED = p => /^(rush|vision|hist|daily|devs|bcNoTempt|skillWeeks|see|spar|fpSeen|weekSeen|deckAt)\b/.test(p) || /(^|\.)(best|bestStreak|streak|longest)$/.test(p);
 const isObj = x => x && typeof x === 'object' && !Array.isArray(x);
 const union = (a, b) => { const seen = new Set(a.map(x => JSON.stringify(x))), out = [...a]; for (const x of b) { const k = JSON.stringify(x); if (!seen.has(k)) { seen.add(k); out.push(x); } } return out; };
 // ---- preps (S.meta.preps, docs/specs/2026-12-18-prep.md) ----

@@ -176,14 +176,14 @@ async function noSlow({ page, check, go, text, snap, L, phone, url }) {
 async function twoDevices({ browser, check }) {
   const site = await serve(), db = await dbServer(0, buildDb(20));
   const ready = page => page.waitForFunction(() => window.__boot === '' && window.__ct?.S.games.length > 0, null, { timeout: 60000 });
-  async function device() {
+  async function device(lat = 0) { // (lat: how long this device's reads take)
     const { page, ctx, close } = await launch({ phone: true, baseURL: site.url, browser });
     await installFake(ctx);
     await ctx.route('https://api.chess.com/**', r => r.fulfill({ status: 200, contentType: 'application/x-chess-pgn', headers: { 'access-control-allow-origin': '*' }, body: '' }));
     await ctx.addInitScript(() => { window.__fsOffline = localStorage.getItem('t:off') === '1'; });
     return {
       page, close,
-      open: async () => { await page.goto(`${site.url}/?fsurl=${encodeURIComponent(db.url)}&fscache=1&fsfresh=1&dev=1#today`); await ready(page); await sleep(1500); },
+      open: async () => { await page.goto(`${site.url}/?fsurl=${encodeURIComponent(db.url)}&fscache=1&fsfresh=1&fslat=${lat}&dev=1#today`); await ready(page); await sleep(1500); },
       reopen: async () => { await page.reload(); await ready(page); await sleep(500); },
       net: up => page.evaluate(up => { localStorage.setItem('t:off', up ? '0' : '1'); window.__fsOffline = !up; window.dispatchEvent(new Event(up ? 'online' : 'offline')); }, up),
       flip: async () => { await page.evaluate(() => { location.hash = 'openings'; }); await page.waitForSelector('#alapinsw', { state: 'attached' }); await page.evaluate(() => document.querySelector('#alapinsw').click()); await sleep(800); },
@@ -217,7 +217,87 @@ async function twoDevices({ browser, check }) {
       } catch (e) { check(false, `two devices, ${what}: stopped: ${e.message.split('\n')[0]}`); }
       await ahead.close(); await behind.close();
     }
+    await comingBack({ check, db, device });
   } finally { await site.close(); await db.close(); }
+}
+
+// Coming back to an app that stayed open: nothing saved elsewhere costs one read (the settings) and changes nothing on screen; something saved
+// elsewhere is merged; and a save of its own that was still on its way when it came back is counted once
+async function comingBack({ check, db, device }) {
+  const doc = d => (d && d.__json ? JSON.parse(d.__json) : d);
+  const server = () => { const m = doc(db.data.meta), c = doc((db.data.deck || {})['cards-white']); return { xp: m.xp.total, solved: m.puz.solved, cards: c ? Object.keys(c.cards).filter(k => k.startsWith('t:')).sort().join() : '' }; };
+  const here = d => d.page.evaluate(() => ({ xp: __ct.S.meta.xp.total, solved: __ct.S.meta.puz.solved, cards: Object.keys(__ct.cardsOf(__ct.TREES.white)).filter(k => k.startsWith('t:')).sort().join() }));
+  const earn = (d, xp) => d.page.evaluate(xp => { __ct.S.meta.puz.solved++; __ct.addXP(xp, 'review'); }, xp);
+  const set = (d, k, v) => d.page.evaluate(([k, v]) => { if (k === 'awayMs') __ct.S.awayMs = v; else window[k] = v; }, [k, v]);
+  const comeBack = async d => { await set(d, 'awayMs', 500); await sleep(700); await d.page.mouse.click(4, 4); };
+  const settled = async (what, d, want) => {
+    let got;
+    for (let i = 0; i < 60; i++) { got = { server: server(), device: await here(d), syncing: await d.page.evaluate(() => !!__ct.S.syncing) }; if (!got.syncing && JSON.stringify(got.server) === JSON.stringify(want) && JSON.stringify(got.device) === JSON.stringify(want)) break; await sleep(500); }
+    check(JSON.stringify(got.server) === JSON.stringify(want), `coming back, ${what}: the server has each thing once (${JSON.stringify(got.server)}, want ${JSON.stringify(want)})`);
+    check(JSON.stringify(got.device) === JSON.stringify(want), `coming back, ${what}: so has the device (${JSON.stringify(got.device)})`);
+    check(!got.syncing, `coming back, ${what}: the held writes are released`);
+  };
+  const start = () => { db.data.meta = { ...buildDb(1).meta, puz: { games: 0, solved: 3 } }; db.data.deck = {}; };
+  const watch = d => d.page.evaluate(() => {
+    window.__seen = [];
+    new MutationObserver(() => { const t = document.querySelector('#syncstate')?.textContent; if (t) window.__seen.push(t); }).observe(document.body, { childList: true, subtree: true, characterData: true });
+    window.__node = document.querySelector('#view').firstElementChild; window.__from = window.__fsCalls.length;
+  });
+  const cost = d => d.page.evaluate(() => ({ reads: window.__fsCalls.slice(window.__from).filter(c => /^(get|docs|tget) /.test(c)), said: [...new Set(window.__seen)], same: window.__node.isConnected && window.__node === document.querySelector('#view').firstElementChild }));
+  const reversed = x => (Array.isArray(x) ? x.map(reversed) : x && typeof x === 'object' ? Object.fromEntries(Object.entries(x).reverse().map(([k, v]) => [k, reversed(v)])) : x);
+  const run = async (what, lats, body) => {
+    start();
+    const devices = [];
+    try {
+      for (const lat of lats) { const d = await device(lat); devices.push(d); }
+      await body(...devices);
+    } catch (e) { check(false, `coming back, ${what}: stopped: ${e.message.split('\n')[0]}`); }
+    for (const d of devices) await d.close();
+  };
+
+  await run('nothing saved elsewhere', [0], async d => {
+    await d.open(); await sleep(1500);
+    db.data.meta = reversed(db.data.meta); // (a database may hand a map's keys back in another order)
+    await watch(d); await comeBack(d); await sleep(2500);
+    const c = await cost(d);
+    check(c.reads.length === 1 && c.reads[0] === 'get users/u1/data/app', `coming back, nothing saved elsewhere: one document is read (${c.reads})`);
+    check(!c.said.length, `coming back, nothing saved elsewhere: no note (${c.said})`);
+    check(c.same, 'coming back, nothing saved elsewhere: the screen is not drawn again');
+    await earn(d, 5);
+    await settled('nothing saved elsewhere', d, { xp: 905, solved: 4, cards: '' });
+  });
+  await run('a short network drop', [0], async d => {
+    await d.open(); await sleep(1500);
+    await watch(d); await d.net(false); await earn(d, 10); await sleep(600); await d.net(true);
+    await settled('a short network drop', d, { xp: 910, solved: 4, cards: '' });
+    const c = await cost(d);
+    check(c.reads.length === 1 && !c.said.includes('Syncing…') && c.same, `coming back, a short network drop: one read, no "Syncing…", no redraw (${JSON.stringify(c)})`);
+  });
+  await run('a save still on its way', [1500], async d => {
+    await d.open();
+    await set(d, '__fsAckLat', 5000); await earn(d, 10); await comeBack(d); await earn(d, 5);
+    await settled('a save still on its way', d, { xp: 915, solved: 5, cards: '' });
+  });
+  await run('a save slower than the wait for it', [0], async d => {
+    await d.open(); await sleep(1500); await watch(d);
+    await set(d, '__fsAckLat', 14000); await earn(d, 10); await comeBack(d); await earn(d, 5); // (longer than store.SETTLE_MS: a failed try, then another)
+    await settled('a save slower than the wait for it', d, { xp: 915, solved: 5, cards: '' });
+    const c = await cost(d);
+    check(c.said.includes('Not synced yet: using the copy on this device'), `coming back, a slow save: said while it waited (${c.said})`);
+  });
+  await run('a save still on its way and the other device saved', [1500, 0], async (d, other) => {
+    await d.open();
+    await set(d, '__fsAckLat', 9000); await earn(d, 10); await sleep(500);
+    await other.open(); await other.work('t:a', 10);
+    await comeBack(d); await d.work('t:b', 5);
+    await settled('a save still on its way and the other device saved', d, { xp: 925, solved: 4, cards: 't:a,t:b' });
+  });
+  await run('only cards saved elsewhere', [0, 0], async (d, other) => {
+    await other.open(); await d.open(); // (in this order: what the other's start saved is already known to this one)
+    await other.work('t:a', 0); // (no XP: a wrong answer, a card grade)
+    await comeBack(d); await sleep(1500); await d.work('t:b', 0);
+    await settled('only cards saved elsewhere', d, { xp: 900, solved: 3, cards: 't:a,t:b' });
+  });
 }
 
 async function offline({ name, phone, lang, browser, check, english }) {

@@ -1,7 +1,7 @@
 // The merge of two devices' progress (js/merge.js): cards, deck items, settings.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { same, cardWins, mergeCards, itemWins, mergeItem, mergeMeta } from '../js/merge.js';
+import { same, equalDoc, cardWins, mergeCards, itemWins, mergeItem, mergeMeta } from '../js/merge.js';
 
 const T0 = 1_700_000_000_000;
 const card = (last, reps = 1, extra = {}) => ({ S: 3, D: 5, due: '2026-12-25', reps, lapses: 0, learnedAt: T0, ...(last ? { last } : {}), ...extra });
@@ -144,4 +144,18 @@ test('the Alapin switch: the cards of the parked lines and of the new ones are a
   const m = mergeCards({ alapin: card(T0 + 1000, 4), najdorf: card(T0 + 2000) }, { alapin: card(T0 + 9000, 5), other: card(T0 + 3000) });
   assert.deepEqual(Object.keys(m).sort(), ['alapin', 'najdorf', 'other']);
   assert.equal(m.alapin.reps, 5);
+});
+
+// An app that stayed open compares the settings the server has with the ones it knows, to tell whether anything was saved elsewhere
+test('the settings are compared whatever the order of their keys', () => {
+  const a = { xp: { total: 900, day: '2026-12-22' }, seen: [1, 2], preps: [{ id: 'p', at: 1 }] };
+  const b = { preps: [{ at: 1, id: 'p' }], seen: [1, 2], xp: { day: '2026-12-22', total: 900 } };
+  assert.ok(equalDoc(a, b) && !same(a, b));
+  assert.ok(!equalDoc(a, { ...b, seen: [2, 1] }), 'the order of a list is its content');
+  assert.ok(!equalDoc(a, { ...b, deckAt: 5 }));
+  assert.ok(equalDoc({}, {}) && !equalDoc({}, { v: 1 }));
+});
+test('the stamp of the last deck write: the later one stays, whichever device merges', () => {
+  assert.equal(mergeMeta({ deckAt: 1 }, { deckAt: 5 }, { deckAt: 9 }).deckAt, 9);
+  assert.equal(mergeMeta({ deckAt: 1 }, { deckAt: 9 }, { deckAt: 5 }).deckAt, 9);
 });

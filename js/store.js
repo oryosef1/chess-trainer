@@ -127,16 +127,21 @@ const at = st => { try { (globalThis.__stage ||= []).push([Math.round(performanc
 // the whole saved profile from the server: meta, then games, reviews and deck read together
 async function fromServer(onMeta, onProgress) {
   at('settings');
-  const m = await withTimeout(base.get(), 30000, 'Loading your progress');
-  if (m.metadata && m.metadata.fromCache) throw { code: 'unavailable', message: 'only an old copy of your progress was available' };
+  const meta = await readMeta();
   at('games');
   const colls = Promise.all([readColl('games', onProgress), readColl('reviews', onProgress), readColl('deck', onProgress)]).then(r => { at('games read'); return r; });
   colls.catch(() => {});
-  if (onMeta) try { onMeta(m.exists ? migrate(m.data()) : null); } catch (e) { /* only a head start */ }
+  if (onMeta) try { onMeta(migrate(meta)); } catch (e) { /* only a head start */ }
   const [games, reviews, deck] = await colls;
   // this device now holds every document: the next start may begin from them. The counts say how many (fromDevice: a copy with fewer is not one)
   try { localStorage.setItem(fullKey(), JSON.stringify({ at: Date.now(), n: { games: games.length, reviews: reviews.length, deck: deck.length }, del: {} })); } catch (e) { /* no storage */ }
-  return { meta: m.exists ? migrate(m.data()) : null, games, reviews, deck };
+  return { meta, games, reviews, deck };
+}
+// the settings alone, from the server (null: none saved)
+export async function readMeta() {
+  const m = await withTimeout(base.get(), 30000, 'Loading your progress');
+  if (m.metadata && m.metadata.fromCache) throw { code: 'unavailable', message: 'only an old copy of your progress was available' };
+  return m.exists ? migrate(m.data()) : null;
 }
 // A device that read the whole profile once keeps it (the SDK's persistent cache, which also holds this device's own writes). The next start
 // begins from that copy when the server is slow to answer, then reads the server in the background (loadAll's `refresh`).
@@ -211,6 +216,16 @@ export const holdingWrites = () => holding;
 // the settings as the server last had them (what this device's changes to them are measured against, in the next start's three-way merge)
 export function setBase(meta) { journalBase = meta ? JSON.parse(JSON.stringify(meta)) : null; persistSoon(); }
 export const serverBase = () => (journalBase ? unpackDoc(journalBase) : null);
+export const heldDeck = () => [...queue].some(([k, q]) => k.startsWith('deck/') && q.body);
+// Waits until no settings or deck write is on its way to the server (held ones are not). Rejects after `ms`: offline, a write is not acknowledged
+// until the network is back.
+export const SETTLE_MS = 10000;
+export async function writesSettled(ms = SETTLE_MS) {
+  for (const t0 = Date.now(); [...queue].some(([k, q]) => q.running && heldKey(k));) {
+    if (Date.now() - t0 > ms) throw { code: 'timeout', message: 'A save is still on its way' };
+    await delay(100);
+  }
+}
 // fix(coll, id, body) -> the body to write, or null to write nothing (the server already has it)
 export function releaseWrites(fix) {
   if (!holding) return;
@@ -253,7 +268,7 @@ async function pump(key) {
     if (body.__delete) await q.ref.delete(); else await q.ref.set(body);
     q.tries = 0; lastError = null;
     const j = journal.get(key); if (j && j.body === body) { journal.delete(key); persistSoon(); }
-    if (key === 'meta' && !body.__delete) { journalBase = JSON.parse(JSON.stringify(body)); }
+    if (key === 'meta' && !body.__delete) { journalBase = unpackDoc(body); persistSoon(); }
   } catch (e) {
     lastError = e;
     if (!q.body) q.body = body; // keep it, unless a newer body already replaced it
@@ -282,6 +297,10 @@ if (typeof window !== 'undefined') {
   window.addEventListener('online', retryAll);
   document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') retryAll(); });
 }
+// called at every write of a deck document to the database: the app stamps the settings, so that reading them alone tells another device that the
+// deck changed
+let deckSaved = () => {};
+export const onDeckSave = f => { deckSaved = f; };
 export function saveMeta(meta) {
   if (!ready) return Promise.resolve();
   const body = JSON.parse(JSON.stringify({ ...meta, v: SCHEMA }));
@@ -294,6 +313,7 @@ export function put(coll, id, body) {
   if (mode !== 'db') { mem[coll][id] = b; return Promise.resolve(); }
   removed.delete(coll + '/' + id);
   if (!b.pending) deferred.delete(coll + '/' + id); // (a checkpoint kept here is older than this)
+  if (coll === 'deck') deckSaved();
   return enqueue(coll + '/' + id, base.collection(coll).doc(id), pack(b), [coll, id]);
 }
 // A game saved part way (pending: true) never replaces a finished copy: another device or the cloud job may have finished it (docs/cloud-analysis.md).
@@ -346,6 +366,7 @@ export function remove(coll, id) {
   if (!ready) return Promise.resolve();
   if (mode !== 'db') { delete mem[coll][id]; return Promise.resolve(); }
   deferred.delete(coll + '/' + id); removed.add(coll + '/' + id); noteDeleted(coll);
+  if (coll === 'deck') deckSaved();
   return enqueue(coll + '/' + id, base.collection(coll).doc(id), { __delete: true }, [coll, id]);
 }
 // The move cards of one tree live in the deck collection as one document, id 'cards-<tree>', kind 'cards', the map packed as JSON text.

@@ -685,6 +685,7 @@ function applyJournal(all, prior) {
 }
 // the merged documents go to the store again (held while the start still syncs), replacing the journal's older copies
 function rewriteJournal(rewrite) {
+  if (rewrite.some(j => j.coll === 'deck')) stampDeck();
   for (const j of rewrite) {
     if (j.key === 'meta') saveMeta();
     else if (j.body && j.body.__delete) store.remove(j.coll, j.id).catch(() => {});
@@ -722,13 +723,14 @@ function syncShow(t) {
   if (!syncNote) { syncNote = document.createElement('p'); syncNote.id = 'syncstate'; syncNote.className = 'savestate'; syncNote.setAttribute('role', 'status'); syncNote.style.left = 'auto'; syncNote.style.right = '10px'; document.body.appendChild(syncNote); keepOff(syncNote, BOARDS, CONTROLS); }
   syncNote.textContent = t;
 }
-function startRefresh(all, baseMeta) {
+// The settings and deck writes are held until `first`, then `read` every few seconds, answers: with the server's copy, which is merged in, or with null
+// (nothing was saved elsewhere: the held writes go out as they are and the screen is left alone)
+function holdAndSync(baseMeta, first, read) {
   S.metaBase = baseMeta; S.syncing = true;
   store.holdWrites(S.metaBase); // (the documents a stale copy could overwrite are written once the server's are merged in)
-  syncShow('Syncing…');
   const done = srv => {
-    try { mergeServer(srv); } catch (e) { console.error('merge', e); return again({ code: 'merge', message: String(e && e.message) }); } // (the writes stay held, and on the device)
-    S.syncing = false; refreshTries = 0; refreshing = false; syncShow(''); routeIdle();
+    try { if (srv) mergeServer(srv); else store.releaseWrites((coll, id, body) => body); } catch (e) { console.error('merge', e); return again({ code: 'merge', message: String(e && e.message) }); } // (the writes stay held, and on the device)
+    S.syncing = false; refreshTries = 0; refreshing = false; if (syncNote) syncShow(''); if (srv) routeIdle();
   };
   const again = e => {
     refreshing = false; refreshTries++;
@@ -737,19 +739,39 @@ function startRefresh(all, baseMeta) {
     setTimeout(() => retryRefresh(), Math.min(30000, 3000 * 2 ** Math.min(refreshTries, 4)));
   };
   refreshing = true;
-  all.refresh.then(done, again);
+  first().then(done, again);
   S.refreshNow = () => { if (S.syncing && !refreshing) retryRefresh(); };
-  function retryRefresh() { if (!S.syncing || refreshing) return; refreshing = true; syncShow('Syncing…'); store.reload(null).then(done, again); }
+  function retryRefresh() { if (!S.syncing || refreshing) return; refreshing = true; read().then(done, again); }
+}
+// the start from this device's copy: the server's is already on its way
+function startRefresh(all, baseMeta) {
+  syncShow('Syncing…');
+  holdAndSync(baseMeta, () => all.refresh, () => { syncShow('Syncing…'); return store.reload(null); });
 }
 // An open app does not see what another device saved meanwhile, and its next write of the settings or of a deck document would replace it. So after
-// being offline, or untouched for a while, those writes are held and the server's copy is merged in first, as at a start from this device's copy
+// being offline, or untouched for a while, those writes are held and what the server has is looked at first
 const AWAY_MS = 10 * 60 * 1000;
 let usedAt = Date.now();
-function catchUp(server) { if (S.syncing || !routed || S.loadError || store.storageMode() !== 'db') return; startRefresh({ refresh: server() }, store.serverBase()); }
-function backAfterAway() { const away = Date.now() - usedAt > (S.awayMs || AWAY_MS); usedAt = Date.now(); if (away) catchUp(() => store.reload(null)); }
+// One try. The saves already on their way are waited for: the server's copy holds them, so what it is measured against must too (store.serverBase
+// moves when one is acknowledged). Then the settings alone are read: as this device knows them, nothing was saved elsewhere that a held write could
+// replace (a deck write stamps them, stampDeck). Otherwise the whole copy is read, to be merged.
+async function readSince() {
+  await store.writesSettled();
+  S.metaBase = store.serverBase();
+  if (MG.equalDoc((await store.readMeta()) || {}, S.metaBase || {})) return null;
+  syncShow('Syncing…');
+  return store.reload(null);
+}
+function catchUp(offline = false) {
+  if (S.syncing || !routed || S.loadError || store.storageMode() !== 'db') return;
+  holdAndSync(store.serverBase(), offline ? () => Promise.reject({ code: 'offline' }) : readSince, readSince);
+}
+function stampDeck() { S.meta.deckAt = Date.now(); saveMeta(); }
+store.onDeckSave(() => { if (routed && !S.loadError) stampDeck(); }); // (before the first screen only the start's own upkeep writes, over a copy not yet held)
+function backAfterAway() { const away = Date.now() - usedAt > (S.awayMs || AWAY_MS); usedAt = Date.now(); if (away) catchUp(); }
 for (const ev of ['pointerdown', 'keydown']) window.addEventListener(ev, backAfterAway, true); // (capture: before the tap's own handler writes)
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') backAfterAway(); });
-window.addEventListener('offline', () => catchUp(() => Promise.reject({ code: 'offline' })));
+window.addEventListener('offline', () => catchUp(true));
 window.addEventListener('online', () => { if (S.refreshNow) S.refreshNow(); });
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && S.refreshNow) S.refreshNow(); });
 function mergeServer(srv) {
@@ -772,6 +794,7 @@ function mergeServer(srv) {
   S.metaBase = jcopy(theirsMeta);
   store.setBase(theirsMeta);
   // the writes that were held go out now, as the merge left them; one the server already has is dropped
+  if (store.heldDeck()) stampDeck(); // (the merge may have left the other device's later stamp: it must see ours change)
   store.releaseWrites((coll, id, body) => {
     if (coll === null) return MG.same(S.meta, theirsMeta) ? null : spack(S.meta);
     if (body && body.__delete) return body;
