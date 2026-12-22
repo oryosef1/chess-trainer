@@ -75,8 +75,8 @@ export async function oneTruth({ url, browser }) {
       await go('me', 1800);
       const me = await vals(), meH = await page.evaluate(() => ({ h: document.documentElement.scrollHeight, vh: innerHeight, ids: [...document.querySelectorAll('#mepage > section')].map(x => x.id) }));
       const one = (o, k, f = 't') => (o[k] && o[k][0] ? o[k][0][f] : null);
-      // the skills card (docs/specs/2026-12-18-skills.md) sits between Your focus and This week
-      check(dev, 'Me: one container per card, in order (top, focus, skills, this week, details)', meH.ids.join() === 'me-top,me-focus,me-skill,me-week,me-details', meH.ids.join());
+      // Profile (docs/specs/2026-12-22-ui-plan.md, step 5): rating, this week, your focus, the skills card, the rows
+      check(dev, 'Me: one container per card, in order (top, this week, focus, skills, details)', meH.ids.join() === 'me-top,me-week,me-focus,me-skill,me-details', meH.ids.join());
       if (phone) check(dev, `Me fits in 2.2 phone screens (${meH.h}px of ${meH.vh})`, meH.h <= 2.2 * meH.vh, meH.h);
       check(dev, 'Me: rating now and +N are the module\'s', +one(me, 'rating-now', 'v') === want.now && +one(me, 'recent-diff', 'v') === want.diff && one(me, 'rating-now') === String(want.now), JSON.stringify([me['rating-now'], me['recent-diff']]));
       check(dev, 'Me: This week is the module\'s (games, blunders a game, score, rating)', +one(me, 'week-n', 'v') === want.n && one(me, 'week-bpg') === want.bpg && one(me, 'week-pct') === `${want.pct}%` && one(me, 'week-rating', 'v') === want.rating, JSON.stringify(me));
