@@ -1,19 +1,46 @@
 // The words of the Structure of the week screens. The positions, games and their sentences are data/struct-<id>.json.
 // Every string here and in the data file has a Hebrew one in js/i18n-he-struct.js (tests/struct.test.mjs).
 
+// what differs from one structure to the next (ids as in STRUCTS, js/struct.js)
+export const PER = {
+  sicilian: {
+    name: 'The Open Sicilian',
+    rowSub: 'The Open Sicilian, seven short days',
+    days: ['Read the pawns', 'A master game: play White', 'Two master games: play Black', 'Your own games', 'Play it out as White', 'Play it out as Black', 'Check: eight new positions'],
+    why: ['Every plan here comes from where the pawns stand. Learn to read them first.',
+      'See how a strong player uses the White side, and guess the moves.',
+      'The same pawns from the other side. Black won both games.',
+      'Positions from your games where the plan went wrong.',
+      'Use the plan yourself, against the bot.',
+      'Now you have the other side of the same pawns.',
+      'No hints. What you miss comes back later.'],
+    goalWon: {
+      outpost: 'Goal reached: your knight stands on d5 and no black knight, bishop or pawn can take it.',
+      break: 'Goal reached: you played the break and you are not worse.',
+    },
+  },
+  iqp: {
+    name: 'The isolated pawn',
+    rowSub: 'The isolated pawn, seven short days',
+    days: ['Read the pawns', 'A master game: attack with the pawn', 'Two master games: stop the pawn', 'Your own games', 'Play it out with the pawn', 'Play it out against the pawn', 'Check: eight new positions'],
+    why: ['Every plan here comes from where the pawns stand. Learn to read them first.',
+      'See how a strong player uses the pawn to attack, and guess the moves.',
+      'Now the other side. Black stopped the pawn and won both games.',
+      'Positions from your games where the plan went wrong.',
+      'Use the pawn yourself, against the bot.',
+      'Now stop the pawn yourself, against the bot.',
+      'No hints. What you miss comes back later.'],
+    goalWon: {
+      break: 'Goal reached: you pushed the pawn to d5 and you are not worse.',
+      blockade: 'Goal reached: your piece stands on d5 and the pawn cannot move.',
+      taken: 'Goal reached: you won the pawn on d4.',
+    },
+  },
+};
+
 export const T = {
   title: 'Structure of the week',
-  name: 'The Open Sicilian',
   row: 'Structure of the week',
-  rowSub: 'The Open Sicilian, seven short days',
-  days: ['Read the pawns', 'A master game: play White', 'Two master games: play Black', 'Your own games', 'Play it out as White', 'Play it out as Black', 'Check: eight new positions'],
-  why: ['Every plan here comes from where the pawns stand. Learn to read them first.',
-    'See how a strong player uses the White side, and guess the moves.',
-    'The same pawns from the other side. Black won both games.',
-    'Positions from your games where the plan went wrong.',
-    'Use the plan yourself, against the bot.',
-    'Now you have the other side of the same pawns.',
-    'No hints. What you miss comes back later.'],
   // day 4 for anyone but the player whose games these are (S.meta.owner)
   day4Other: { title: 'Positions from real games', why: 'Positions from real games where the plan went wrong.' },
   done: 'Done',
@@ -23,6 +50,10 @@ export const T = {
   review: 'Review your misses',
   reviewSub: 'Positions you missed in the check, back on schedule.',
   allDone: 'All seven days are done. Missed positions come back on their own.',
+  allStructs: 'You have finished every structure.',
+  allStructsSub: 'Open any of them below to do its days again.',
+  tomorrow: 'The next structure starts tomorrow.',
+  other: 'Finished structures',
   minutes: 'About 25 minutes',
   daysCard: 'The seven days',
   day: 'Day',
@@ -33,7 +64,6 @@ export const T = {
   nextGame: 'Next game',
   finishDay: 'Finish the day',
   goalPrefix: 'Goal:',
-  goalWon: { outpost: 'Goal reached: your knight stands on d5 and no black knight, bishop or pawn can take it.', break: 'Goal reached: you played the break and you are not worse.' },
   goalLost: { worse: 'Your position got clearly worse. Undo, or restart and try the plan again.', slow: 'The goal did not happen in time. Restart and try a faster way.' },
   goalDraw: 'The game ended in a draw before you reached the goal.',
   playAs: 'You play White.',
@@ -51,6 +81,6 @@ export const T = {
 export const allSamples = () => {
   const out = [];
   const walk = x => { if (typeof x === 'string') out.push(x); else if (Array.isArray(x)) x.forEach(walk); else if (x && typeof x === 'object') Object.values(x).forEach(walk); };
-  walk(T);
+  walk(T); walk(PER);
   return out;
 };
