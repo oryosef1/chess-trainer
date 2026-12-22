@@ -169,7 +169,7 @@ export async function art({ url, browser, shape = 'studio' }) {
           });
           check(dev, 'a game of his with a blunder', !!pk, '');
           // the counts table sits in the summary's fold (closed at first since the folded summary): open it, then tap his blunders
-          const toBlunder = async () => { await page.evaluate(r => { location.hash = 'game-' + r + '-full'; }, pk); await sleep(2600); if (!(await page.$('#rv-fold[open]'))) { await page.click('#rv-fold > summary'); await sleep(300); } await page.click('#rv-table [data-lb="blunder"][data-side="me"]'); await sleep(1800); };
+          const toBlunder = async () => { await page.evaluate(r => { location.hash = 'game-' + r + '-full'; }, pk); await sleep(2600); if (!(await page.$('#rv-both[open]'))) { await page.click('#rv-both > summary'); await sleep(300); } await page.click('#rv-table [data-lb="blunder"][data-side="me"]'); await sleep(1800); };
           if (pk) {
             await toBlunder();
             const bd = await page.evaluate(() => {

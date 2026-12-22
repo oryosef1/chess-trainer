@@ -3,7 +3,7 @@
 // picker works in English and Hebrew (four voices, a preview line each, the pick kept over a reload). Shots coachvoice-<voice>-phone-<lang>.
 //   CT_BACKUP=~/Downloads/chess-trainer-backup-2026-12-15.json CT_E2E=coachvoice node e2e/run.mjs   (CT_ONLY=savage-he runs one session)
 import { existsSync } from 'node:fs';
-import { launch, openApp, loadBackup, errors, shot, visibleEnglish, opponentNames } from './helpers.mjs';
+import { launch, openApp, loadBackup, errors, shot, visibleEnglish, opponentNames, openRvMore } from './helpers.mjs';
 import * as V from '../js/voice.js';
 import { T as RT } from '../js/reviewtext.js';
 
@@ -43,13 +43,14 @@ export async function coachvoice({ url, browser }) {
       if (!rid) { check(dev, "the blunder's game is in the backup", false, MOMENT.id); continue; }
       await go(page, 'game-' + rid + '-full', 2500);
       // the summary: a won / lost / drew line under the result, a key-moments line under its heading
-      const sum = await page.evaluate(() => ({ r: document.querySelector('#rv-result')?.dataset.r || '', line: document.querySelector('#rv-result .rvvoice')?.textContent || '', key: document.querySelector('.rvkh + .rvvoice')?.textContent || '' }));
+      const sum = await page.evaluate(() => ({ r: document.querySelector('#rv-result')?.dataset.r || '', line: document.querySelector('#rv-result .rvvoice')?.textContent || '', key: document.querySelector('#rv-kms .rvvoice')?.textContent || '' }));
       const slot = { win: 'won', loss: 'lost', draw: 'drew' }[sum.r];
       if (voice === 'classic') check(dev, 'summary: no tone line (Classic is the app as it was)', !sum.line && !sum.key, JSON.stringify(sum));
       else check(dev, `summary: the ${slot} line and the key-moments line are the voice's`, cands(voice, lang, slot, '', '').includes(plain(sum.line)) && V.linesOf(voice, lang, 'key').map(plain).includes(plain(sum.key)), JSON.stringify(sum));
       await tap(page, '#rv-start'); await sleep(page, 1200);
       await waitFor(page, () => !!window.__ct.review, 8000);
       await page.evaluate(n => document.querySelector(`#mv button[data-i="${n}"]`)?.click(), MOMENT.ply + 1); await sleep(page, 1500);
+      await openRvMore(page); // (the heading and the rest of the coach are under More)
       const c = await page.evaluate(() => { const b = document.querySelector('#rv-coach'); return { cur: window.__ct.review.cur(), label: b?.querySelector('.rvhead .lb')?.dataset.label || '', head: b?.querySelector('.rvhead b')?.textContent || '',
         open: b?.querySelector('.rvvoice:not(.rvsign)')?.textContent || '', sign: b?.querySelector('.rvsign')?.textContent || '', n: b?.querySelectorAll('.rvvoice').length || 0, text: b?.innerText.replace(/\s+/g, ' ').trim() || '', san: window.__ct.review.g.san[window.__ct.review.cur() - 1] }; });
       check(dev, `at his move ${MOMENT.ply + 1} the coach labels it ${c.label}`, c.cur === MOMENT.ply + 1 && ['inaccuracy', 'mistake', 'miss', 'blunder'].includes(c.label), JSON.stringify(c).slice(0, 200));

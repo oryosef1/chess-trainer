@@ -5,7 +5,7 @@
 // threats-lesson-<dev> (dev = phone, computer, phone-he, computer-he) and threats-today-phone.
 //   CT_BACKUP=~/Downloads/chess-trainer-backup-2026-12-15.json node e2e/run.mjs   with CT_E2E=threats   (CT_ONLY=phone-en,computer-he picks variants)
 import { existsSync } from 'node:fs';
-import { launch, openApp, loadBackup, errors, noHorizontalScroll, shot, visibleEnglish, opponentNames } from './helpers.mjs';
+import { launch, openApp, loadBackup, errors, noHorizontalScroll, shot, visibleEnglish, opponentNames, openRvMore } from './helpers.mjs';
 
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const go = async (page, h, wait = 900) => { await page.evaluate(h => { location.hash = h; }, h); await page.waitForTimeout(wait); };
@@ -238,8 +238,8 @@ export async function threats({ url, browser }) {
       check(fixOk, tag('the roast groups a missed threat under ignored'));
       // the game review of a missed event: the new line and the button
       const gv = await page.evaluate(() => { const g = __ct.S.games.find(x => x.id.startsWith('79fd2d56')); return g && { rid: g.rid }; });
-      await go(page, `game-${gv.rid}-53`, 2000); await page.waitForSelector('#rv-coach .rvhead', { timeout: 20000 }).catch(() => {});
-      await sleep(600);
+      await go(page, `game-${gv.rid}-53`, 2000); await page.waitForSelector('#rv-coach .rvhead', { state: 'attached', timeout: 20000 }).catch(() => {});
+      await sleep(600); await openRvMore(page);
       const rv = await text(page);
       if (full) check(/A threat was on the board: Rxc1#\. Your move did not stop it\./.test(rv) && /His threats finds it: ask what his last move wants\./.test(rv), tag('the game review shows the missed-threat line'));
       check(!!(await page.$('#thrprac')), tag('the game review has the Practise button'));

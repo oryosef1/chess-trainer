@@ -5,7 +5,7 @@
 // Phone and computer in English, then Hebrew. Shots go to e2e/shots/.
 import { chromium } from 'playwright';
 import { existsSync } from 'node:fs';
-import { launch, openApp, loadBackup, errors, noHorizontalScroll, shot, visibleEnglish, opponentNames, tapMore } from './helpers.mjs';
+import { launch, openApp, loadBackup, errors, noHorizontalScroll, shot, visibleEnglish, opponentNames, tapMore, barClick, openFold, openRvMore } from './helpers.mjs';
 
 const sleep = (page, ms) => page.waitForTimeout(ms);
 const mv = (page, from, to) => page.evaluate(([f, t]) => window.__tb.handle({ type: 'validateMoveInput', squareFrom: f, squareTo: t }), [from, to]);
@@ -75,14 +75,15 @@ export async function review({ url, browser }) {
         acc: [...document.querySelectorAll('#rv-summary .rvacc b')].map(b => b.textContent), rows: document.querySelectorAll('#rv-table tbody tr').length,
         gsvg: !!document.querySelector('#rv-graph svg polygon'), dots: document.querySelectorAll('#rv-graph .gdot').length, keys: document.querySelectorAll('#rv-key [data-p]').length,
         bl: document.querySelector('#rv-bl')?.textContent || '', hasStart: !!document.querySelector('#rv-start.alt'), mine: !!document.querySelector('#rv-mine'),
-        fix: document.querySelector('.actions #rv-fix:not(.alt)')?.textContent || '', fold: document.querySelector('#rv-fold > summary')?.textContent.replace(/\s+/g, ' ').trim() || '',
-        open: !!document.querySelector('#rv-fold[open]'), chips: document.querySelectorAll('#rv-chips .rvchip').length, onlyf: document.querySelector('#rv-onlyf')?.textContent || '', tableShown: !!document.querySelector('#rv-table')?.checkVisibility(),
+        fix: document.querySelector('.actions #rv-fix:not(.alt)')?.textContent || '', folds: [...document.querySelectorAll('#rv-summary details > summary')].map(e => e.textContent.replace(/\s+/g, ' ').trim()),
+        open: document.querySelectorAll('#rv-summary details[open]').length, chips: document.querySelectorAll('#rv-chips .rvchip').length, onlyf: document.querySelector('#rv-onlyf')?.textContent || '',
+        shown: ['#rv-chips', '#rv-bl', '#rv-table', '#rv-qn', '#rv-key', '#rv-time', '.rvopen'].filter(q => document.querySelector(q)?.checkVisibility()), bar: [...document.querySelectorAll('#view > .actions button')].filter(b => b.checkVisibility()).map(b => b.classList.contains('alt') ? 'quiet' : 'main').sort().join(),
         order: [...document.querySelectorAll('#rv-key [data-p]')].map(b => +b.dataset.p), lostNote: document.querySelector('#rv-klost')?.textContent || '' }));
       check(dev, 'summary: accuracy for both sides, ten label rows, graph with dots, key moments', sm.acc.length === 2 && sm.acc.every(a => /^\d+\.\d$/.test(a)) && sm.rows === 10 && sm.gsvg && sm.dots >= 1 && sm.keys === pick.keys, JSON.stringify(sm).slice(0, 200));
       check(dev, 'a lost game: the primary button is Fix my mistakes (n), Start review is the grey one, no Your mistakes', !!sm.fix && sm.hasStart && !sm.mine && (en ? sm.fix === `Fix my mistakes (${pick.nFix})` : sm.fix.includes(`(${pick.nFix})`) && /[֐-׿]/.test(sm.fix)), `${sm.fix} (want ${pick.nFix})`);
       const onlyTxt = pick.only.of ? ` · Only moves found: ${pick.only.found} of ${pick.only.of}` : '';
-      // (Or 2026-12-18, the report card: accuracy is two rings and the label counts are chips, always visible; only the table of both sides folds, until More)
-      check(dev, 'the accuracy rings and the label chips are visible, only the table of both sides is folded until More' + (pick.only.of ? ', only moves found shown once' : ''), !sm.open && !sm.tableShown && sm.chips > 0 && (en ? /^Both players More ▾$/.test(sm.fold) && (!pick.only.of || sm.onlyf === `Only moves found: ${pick.only.found} of ${pick.only.of}`) : /[֐-׿]/.test(sm.fold) && !/[A-Za-z]{3}/.test(sm.fold)), `${sm.fold} | ${sm.onlyf} | chips ${sm.chips} (only ${JSON.stringify(pick.only)})`);
+      // (UI plan step 3, the full game: result, accuracy, graph, one main button and at most one quiet one; everything else is folded)
+      check(dev, 'the summary has one main button and one quiet one, and everything else is folded and closed', sm.bar === 'main,quiet' && !sm.open && !sm.shown.length && sm.chips > 0 && (en ? /^Your moves\|Both players\|Key moments\|(Time\|)?About this game$/.test(sm.folds.join('|')) && (!pick.only.of || sm.onlyf === `Only moves found: ${pick.only.found} of ${pick.only.of}`) : sm.folds.length >= 4 && sm.folds.every(f => /[֐-׿]/.test(f) && !/[A-Za-z]{3}/.test(f))), `${sm.bar} | ${sm.folds.join('|')} | shown ${sm.shown} | ${sm.onlyf} | chips ${sm.chips} (only ${JSON.stringify(pick.only)})`);
       check(dev, 'key moments: the 3 biggest drops first, then the rest; no Miss of a game already lost', JSON.stringify(sm.order.slice(0, pick.top3.length)) === JSON.stringify(pick.top3) && !sm.order.some(p => pick.lostPlies.includes(p)) && sm.order.length === pick.keys && (pick.lostPlies.length ? !!sm.lostNote : !sm.lostNote),
         `${sm.order.join(',')} want ${pick.top3.join(',')} first; lost ${pick.lostPlies.join(',')}; note "${sm.lostNote}"`);
       // the header: the date is its own node, and in Hebrew it is written the Hebrew way
@@ -94,25 +95,24 @@ export async function review({ url, browser }) {
       }
       await he('the summary'); await noScroll('the summary');
       await page.evaluate(() => window.scrollTo(0, 0)); await shot(page, `review-summary-${sfx}${en ? '' : '-he'}`);
-      await page.click('#rv-fold > summary'); await sleep(page, 300);
-      check(dev, 'More opens the ten label rows of both sides', await page.evaluate(() => !!document.querySelector('#rv-fold[open]') && [...document.querySelectorAll('#rv-table tbody tr')].filter(r => r.checkVisibility()).length === 10), '');
+      const onlyShown = () => page.evaluate(() => document.querySelector('#rv-summary').innerText.split(/Only moves found|מסעים יחידים שמצאת/).length - 1);
+      check(dev, 'what the numbers measure and the only moves are folded away until asked', !(await page.isVisible('#rv-qn')) && (await onlyShown()) === 0, '');
+      await openFold(page, 'rv-yours'); await openFold(page, 'rv-both');
+      check(dev, 'Both players opens the ten label rows of both sides', await page.evaluate(() => !!document.querySelector('#rv-both[open]') && [...document.querySelectorAll('#rv-table tbody tr')].filter(r => r.checkVisibility()).length === 10), '');
       await he('the opened numbers'); await shot(page, `review-summary-open-${sfx}${en ? '' : '-he'}`);
-      // the "?" next to the accuracy: one line on what the numbers measure, hidden until asked
+      // one line on what the numbers measure, under the table
       {
-        const q0 = await page.evaluate(() => ({ hidden: document.querySelector('#rv-qn')?.hidden, label: document.querySelector('#rv-q')?.getAttribute('aria-label') || '',
-          once: document.body.innerText.split(/Only moves found|מסעים יחידים שמצאת/).length - 1 }));
-        await page.click('#rv-q'); await sleep(page, 200);
-        const q1 = await page.evaluate(() => ({ shown: !!document.querySelector('#rv-qn')?.checkVisibility(), text: document.querySelector('#rv-qn')?.textContent || '', exp: document.querySelector('#rv-q')?.getAttribute('aria-expanded') }));
-        check(dev, 'the ? opens one line on what accuracy and only moves measure', q0.hidden === true && q1.shown && q1.exp === 'true' && (en ? /^Accuracy: how close your moves came to the engine's best/.test(q1.text) && /clearly better than the rest \(by 10 points or more\)/.test(q1.text) : /[֐-׿]/.test(q1.text) && /דיוק/.test(q1.text)), JSON.stringify(q1).slice(0, 110));
-        check(dev, 'the ? has a spoken name in the language of the page', en ? q0.label === 'What these numbers mean' : q0.label === 'מה המספרים האלה אומרים', q0.label);
-        check(dev, 'only moves found is shown once (the folded line)', q0.once === (pick.only.of ? 1 : 0), String(q0.once));
-        await he('the accuracy note'); await noScroll('the accuracy note');
-        await page.evaluate(() => { const el = document.querySelector('#rv-fold'), top = document.querySelector('.topbar'); if (el) window.scrollTo(0, el.getBoundingClientRect().top + window.scrollY - (top ? top.getBoundingClientRect().height : 0) - 12); });
+        const q = await page.evaluate(() => ({ shown: !!document.querySelector('#rv-qn')?.checkVisibility(), text: document.querySelector('#rv-qn')?.textContent.trim() || '' }));
+        check(dev, 'the opened table says what accuracy and only moves measure', q.shown && (en ? /^Accuracy: how close your moves came to the engine's best/.test(q.text) && /clearly better than the rest \(by 10 points or more\)/.test(q.text) : /[֐-׿]/.test(q.text) && /דיוק/.test(q.text)), JSON.stringify(q).slice(0, 110));
+        check(dev, 'only moves found is shown once', (await onlyShown()) === (pick.only.of ? 1 : 0), String(await onlyShown()));
+        await noScroll('the opened folds');
+        await page.evaluate(() => { const el = document.querySelector('#rv-both'), top = document.querySelector('.topbar'); if (el) window.scrollTo(0, el.getBoundingClientRect().top + window.scrollY - (top ? top.getBoundingClientRect().height : 0) - 12); });
         await sleep(page, 150); await shot(page, `acc-summary-${sfx}${en ? '' : '-he'}`);
-        await page.click('#rv-q'); await sleep(page, 150);
-        check(dev, 'the ? closes the note again', await page.evaluate(() => document.querySelector('#rv-qn')?.hidden === true), '');
       }
-      const openFold = async () => { if (!(await page.$('#rv-fold[open]'))) { await page.click('#rv-fold > summary'); await sleep(page, 250); } };
+      const keyRow = async p => { await openFold(page, 'rv-kms'); await page.click(`#rv-key [data-p="${p}"]`); };
+      // back to the summary: a row of the top bar's menu, and the bar's main button once the last key moment is behind him
+      const toSummary = async () => { if (await page.$('#rv-done:not([hidden])')) await page.click('#rv-done'); else await tapMore(page, '#rv-sum'); };
+      const blunderCount = async () => { await openFold(page, 'rv-both'); await page.click('#rv-table [data-lb="blunder"][data-side="me"]'); };
 
       // reviewed: every own Mistake, Miss and Blunder shown -> Games to review drops by one, +15 XP once
       if (en) {
@@ -126,19 +126,20 @@ export async function review({ url, browser }) {
           return q;
         };
         const n0 = await queueN(), x0 = await page.evaluate(() => window.__ct.S.meta.xp.total);
-        await go(page, 'game-' + pick.rid + '-full', 2200); await page.click(`#rv-key [data-p="${pick.mistakeAt - 1}"]`); await sleep(page, 600);
+        await go(page, 'game-' + pick.rid + '-full', 2200); await keyRow(pick.mistakeAt - 1); await sleep(page, 600);
         const seenNow = () => page.evaluate(r => { const v = window.__ct.S.reviews[window.__ct.S.byRid[r].id]; return (v && v.seen || []).length; }, pick.rid);
         check(dev, 'a mistake that has been on screen under 1.5 s is not seen yet', (await seenNow()) === 0, '');
         // a drag on the graph that rests on the mistake does not count, however long it is held
+        await openRvMore(page);
         await page.evaluate(() => { document.body.style.paddingBottom = '700px'; const r = document.querySelector('#rv-graph').getBoundingClientRect(); window.scrollBy(0, r.top - Math.round(innerHeight * 0.74)); }); // (room to scroll it clear of the pinned board with its clocks, above the action bar)
         const gg = await (await page.$('#rv-graph')).boundingBox();
         await page.mouse.move(gg.x + gg.width * 0.3, gg.y + 10); await page.mouse.down();
         await page.mouse.move(gg.x + gg.width * (pick.mistakeAt / pick.N), gg.y + 10, { steps: 4 }); await sleep(page, 2000);
         check(dev, 'a graph drag held on a mistake does not count as reading it', (await seenNow()) === 0, '');
         await page.mouse.move(gg.x + 2, gg.y + 10); await page.mouse.up(); await sleep(page, 300); await page.evaluate(() => { document.body.style.paddingBottom = ''; });
-        await tapMore(page, '#rv-sum'); await sleep(page, 600); await page.click(`#rv-key [data-p="${pick.mistakeAt - 1}"]`); await sleep(page, 1900);
+        await toSummary(); await sleep(page, 600); await keyRow(pick.mistakeAt - 1); await sleep(page, 1900);
         check(dev, 'the same mistake counts after 1.5 s on a settled position', (await seenNow()) >= 1, '');
-        await tapMore(page, '#rv-sum'); await sleep(page, 400); await page.click(`#rv-key [data-p="${pick.mistakeAt - 1}"]`); await sleep(page, 300);
+        await toSummary(); await sleep(page, 400); await keyRow(pick.mistakeAt - 1); await sleep(page, 300);
         // fast steps through the key moments do not count
         const reviewed = () => page.evaluate(r => { const v = window.__ct.S.reviews[window.__ct.S.byRid[r].id]; return !!(v && v.done); }, pick.rid);
         check(dev, 'not reviewed before all key moments are seen', !(await reviewed()), '');
@@ -148,16 +149,21 @@ export async function review({ url, browser }) {
         check(dev, 'after the last mistake is shown the game is reviewed', done, '');
         const n1 = await queueN(), x1 = await page.evaluate(() => window.__ct.S.meta.xp.total);
         check(dev, 'Games to review drops by one and the XP rises by 15', n0.has && !n1.has && n1.n === n0.n - 1 && x1 === x0 + 15, `${n0.n}->${n1.n} has ${n0.has}->${n1.has} xp ${x0}->${x1}`);
-        await go(page, 'game-' + pick.rid + '-full', 2200); await page.click(`#rv-key [data-p="${pick.mistakeAt - 1}"]`); await sleep(page, 1200);
+        await go(page, 'game-' + pick.rid + '-full', 2200); await keyRow(pick.mistakeAt - 1); await sleep(page, 1200);
         for (let k = 0; k < 12; k++) { const nx = await page.$('#rv-next:not([disabled]):not([hidden])'); if (!nx) break; await nx.click(); await sleep(page, 250); }
         check(dev, 'a second walk through gives no more XP', (await page.evaluate(() => window.__ct.S.meta.xp.total)) === x1, '');
       }
-      if (en) { await tapMore(page, '#rv-sum'); await sleep(page, 900); }
+      if (en) { await toSummary(); await sleep(page, 900); }
 
       // tapping the Blunder count lands on that move: badge, arrow, coach text. (The review is opened afresh first, so what was walked
       // through before does not count: his blunder's best move is not drawn yet, e2e/retry.mjs)
-      await go(page, 'today', 1200); await go(page, 'game-' + pick.rid + '-full', 2200);
-      await openFold(); await page.click('#rv-table [data-lb="blunder"][data-side="me"]'); await sleep(page, 1800);
+      await go(page, 'today', 1200); await page.evaluate(() => { delete (window.__ct.S.folds || {})['rv-more']; }); // (More stays as he left it for the session: here it is as he first meets it)
+      await go(page, 'game-' + pick.rid + '-full', 2200);
+      await blunderCount(); await sleep(page, 1800);
+      // the step screen: one main button and at most one quiet one in the bar; under the board the move, its label and one sentence, the rest under More
+      const shut = await page.evaluate(() => ({ bar: [...document.querySelectorAll('#gameact button')].filter(b => b.checkVisibility()).map(b => b.classList.contains('alt') ? 'quiet' : 'main').sort().join(), one: document.querySelectorAll('#rv-coach > p.rvone').length, head: !!document.querySelector('#rv-coach .rvhead')?.checkVisibility(), move: document.querySelector('#moveinfo')?.textContent || '' }));
+      check(dev, 'the step screen has one main button and one quiet one, one sentence on screen and the rest folded', shut.bar === 'main,quiet' && shut.one === 1 && !shut.head && !!shut.move, JSON.stringify(shut));
+      await openRvMore(page);
       const st = await page.evaluate(() => ({ badge: document.querySelector('#b .rvbadge')?.dataset.label, arrow: !!document.querySelector('#b g.arrow.ar-good'), coach: document.querySelector('#rv-coach')?.innerText || '', info: document.querySelector('#moveinfo')?.textContent || '', filt: !document.querySelector('#rv-filter')?.hidden,
         badgeBox: (() => { const b = document.querySelector('#b .rvbadge')?.getBoundingClientRect(), br = document.querySelector('#b')?.getBoundingClientRect(); return b && br ? b.left >= br.left && b.right <= br.right && b.top >= br.top && b.bottom <= br.bottom : false; })() }));
       // (his blunder is a Retry moment: its best move is drawn only once he has tried it, asked for it, or stepped on past it: UX review
@@ -168,9 +174,9 @@ export async function review({ url, browser }) {
       await he('a blunder'); await noScroll('a blunder');
       await page.evaluate(() => window.scrollTo(0, 0)); await shot(page, `review-blunder-${sfx}${en ? '' : '-he'}`);
 
-      // the coach box: heading and at most 3 lines (+ More), the drills' ways in stay reachable
-      const lines = await page.evaluate(() => ({ p: [...document.querySelectorAll('#rv-coach > p')].filter(p => !p.querySelector('button') && !p.classList.contains('bcfinds')).length, more: !!document.querySelector('#rv-more') }));
-      check(dev, 'the coach box has at most 3 lines before More', lines.p <= 3, JSON.stringify(lines));
+      // the coach box: one sentence (and the note of a deeper search), everything else under More
+      const lines = await page.evaluate(() => ({ p: [...document.querySelectorAll('#rv-coach > p')].length, one: document.querySelectorAll('#rv-coach > p.rvone').length, more: !!document.querySelector('#rv-more') }));
+      check(dev, 'the coach box has one sentence before More', lines.one === 1 && lines.p <= 2 && lines.more, JSON.stringify(lines));
       // arrows: ←/→ keys, Home/End, a swipe on the board, a tap on the graph
       const at0 = await fen(page);
       await page.keyboard.press('ArrowRight'); await sleep(page, 700);
@@ -182,7 +188,7 @@ export async function review({ url, browser }) {
       check(dev, 'Home goes to the start', (await fen(page)).startsWith('rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR'), '');
       await page.keyboard.press('End'); await sleep(page, 700);
       const fEnd = await fen(page);
-      await page.evaluate(() => document.querySelector('#rv-sum').scrollIntoView({ block: 'center' }));
+      await page.evaluate(() => window.scrollTo(0, 0));
       const swipe = async (dx) => page.evaluate(d => { const b = document.querySelector('#b'), r = b.getBoundingClientRect(), x = r.left + r.width / 2, y = r.top + r.height / 2;
         b.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, clientX: x, clientY: y, pointerType: 'touch' })); b.dispatchEvent(new PointerEvent('pointerup', { bubbles: true, clientX: x + d, clientY: y + 3, pointerType: 'touch' })); }, dx);
       await swipe(100); await sleep(page, 700);
@@ -199,10 +205,10 @@ export async function review({ url, browser }) {
       void gbox;
 
       // back to the blunder: show line plays and restores
-      await tapMore(page, '#rv-sum'); await sleep(page, 800);
-      await openFold(); await page.click('#rv-table [data-lb="blunder"][data-side="me"]'); await sleep(page, 1500);
+      await toSummary(); await sleep(page, 800);
+      await blunderCount(); await sleep(page, 1500);
       const f0 = await fen(page);
-      await page.click('#rv-line'); await sleep(page, 900);
+      await barClick(page, '#rv-line'); await sleep(page, 900);
       const ln = await page.evaluate(() => ({ demo: !!document.querySelector('#rv-linebox .demo'), badge: !!document.querySelector('#b .rvbadge') }));
       await page.click('#nextm'); await sleep(page, 700); // (the ▶ under the board steps a shown line: finding 14)
       const fl = await fen(page);
@@ -215,7 +221,7 @@ export async function review({ url, browser }) {
       check(dev, 'Back to the game restores the position and the badge', (await fen(page)) === f0 && back.badge && !back.line, JSON.stringify(back));
 
       // retry: a wrong move, then the right one; a swipe does nothing while the board takes moves
-      await page.click('#rv-retry'); await sleep(page, 1200);
+      await barClick(page, '#rv-retry'); await sleep(page, 1200);
       const rt = await page.evaluate(() => ({ input: window.__tb.inputOn, nav: document.querySelector('#prev').disabled }));
       check(dev, 'Retry shows the position before and takes moves, the arrows are off', rt.input && rt.nav, JSON.stringify(rt));
       const fR = await fen(page); await swipe(-100); await sleep(page, 400);
@@ -228,10 +234,10 @@ export async function review({ url, browser }) {
       await page.evaluate(() => window.scrollTo(0, 0)); await shot(page, `review-retry-${sfx}${en ? '' : '-he'}`);
       await page.click('#rv-showme'); await sleep(page, 900);
       check(dev, 'Show me draws the best move', await page.evaluate(() => !!document.querySelector('#b g.arrow.ar-good')), '');
-      await page.click('#rv-rback'); await sleep(page, 1000); await page.click('#rv-retry'); await sleep(page, 1000);
+      await barClick(page, '#rv-rback'); await sleep(page, 1000); await barClick(page, '#rv-retry'); await sleep(page, 1000);
       await mv(page, pick.best.slice(0, 2), pick.best.slice(2, 4)); await sleep(page, 1500);
       check(dev, 'Retry: the best move is right', await page.evaluate(() => !!document.querySelector('#rv-coach .msg.ok')), await text(page, '#rv-coach'));
-      await page.click('#rv-rback'); await sleep(page, 1000);
+      await barClick(page, '#rv-rback'); await sleep(page, 1000);
 
       // the drills' ways in: the practise buttons come with the explanation (they exist on some events; none must be broken)
       await he('the coach');
@@ -280,6 +286,7 @@ export async function review({ url, browser }) {
       if (d5.opp) ign.push(d5.opp.toLowerCase());
       if (d5.d5) {
         await go(page, 'games', 1000); await go(page, 'game-' + d5.d5 + '-full', 2500); // (it can be the game open now: the same address would not open it anew)
+        await openFold(page, 'rv-about');
         const pr = await text(page, '#rv-price');
         check(dev, 'a 1.e4 d5 game shows the price line', en ? /^1\.\.\.d5 again\. In your last 60 days you scored \d+% in \d+ games with 1\.e4 d5, and \d+% in your other Black games\./.test(pr) && /Accelerated Dragon/.test(pr) : /[֐-׿]/.test(pr), pr);
         await he('the price line'); await page.evaluate(() => window.scrollTo(0, 0)); await shot(page, `review-price-${sfx}${en ? '' : '-he'}`);
@@ -296,7 +303,7 @@ export async function review({ url, browser }) {
       });
       if (lg) {
         ign.push(lg.opp.toLowerCase());
-        await go(page, 'games', 1000); await go(page, 'game-' + lg.rid + '-full', 2500);
+        await go(page, 'games', 1000); await go(page, 'game-' + lg.rid + '-full', 2500); await openFold(page, 'rv-kms');
         const kl = await page.evaluate(() => ({ order: [...document.querySelectorAll('#rv-key [data-p]')].map(b => +b.dataset.p), note: document.querySelector('#rv-klost')?.textContent || '' }));
         check(dev, 'a Miss in a position already lost is not a key moment, and the note counts them', !kl.order.some(p => lg.lost.includes(p)) && (en ? kl.note === (lg.lost.length === 1 ? 'Not shown: 1 miss in a position that was already lost.' : `Not shown: ${lg.lost.length} misses in positions that were already lost.`) : /[֐-׿]/.test(kl.note)),
           `${kl.order.join(',')} | lost ${lg.lost.join(',')} | ${kl.note}`);
@@ -308,6 +315,7 @@ export async function review({ url, browser }) {
         const rid = await page.evaluate(() => { const g = window.__ct.S.games.find(x => x.id.startsWith('8492d411') && x.san[48] === 'Qg4'); return g ? g.rid : null; });
         if (rid) {
           await go(page, `#game-${rid}-49`, 2500);
+          await openRvMore(page);
           const t = await text(page, '#rv-coach'), n = (t.match(/In the end (he wins|you get only)/g) || []).length;
           check(dev, 'G11: the coach box on 25.Qg4 names what he wins once', n <= 1 && /blunder check finds it/.test(t), `${n}x: ${t.replace(/\s+/g, ' ').slice(0, 200)}`);
         }

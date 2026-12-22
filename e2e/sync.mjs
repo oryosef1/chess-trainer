@@ -127,7 +127,7 @@ export async function sync({ url, browser }) {
       check(await page.evaluate(() => /^#game-9900112233$/.test(location.hash)), tag('tapping the pill opens the game'));
       check(await waitFor(page, () => !!document.querySelector('#kr-start .krres') && !!document.querySelector('#view .actions button:not(.alt)'), 20000), tag('the game screen has the start of its review: the result and the main button'));
       await go(page, 'game-9900112233-full', 900);
-      check(await page.evaluate(() => (document.querySelector('#view')?.innerText || '').length > 200), tag('the game screen has content'));
+      check(await page.evaluate(() => !!document.querySelector('#rv-result')?.innerText && !!document.querySelector('#rv-graph svg') && document.querySelectorAll('#rv-table tbody tr').length === 10 && !!document.querySelector('#view .actions button:not(.alt)')), tag('the full game has content: the result, the graph, the label table and the main button')); // (the rest is folded, so the text in view is short)
       await go(page, 'today', 900);
       check(await page.evaluate(() => !document.querySelector('#syncready')), tag('the pill is gone once it was used'));
       // Import: the new button text, and a second month fetch finds nothing new

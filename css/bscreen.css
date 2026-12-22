@@ -9,7 +9,7 @@
 .bs:is([data-bs=right],[data-bs=wrong],[data-bs=show]) .prompt{display:none}
 .bs .bsmall{margin:12px 0 0;font-size:calc(14px*var(--desk-scale,1));line-height:1.35;color:var(--soft)}.bs .bsmall:empty{display:none}
 body.tx-l .bs .bsay :is(.prompt,.msg,.say,p){font-size:calc(20px*var(--desk-scale,1))}
-body.session .panel.bs > #act > *,body.session .panel.bs > #act > a > button{font-size:calc(17px*var(--desk-scale,1));font-weight:700;text-transform:none;letter-spacing:0}
+body.session .panel.bs > :is(#act,#gameact) > *,body.session .panel.bs > #act > a > button{font-size:calc(17px*var(--desk-scale,1));font-weight:700;text-transform:none;letter-spacing:0}
 html.rtl .bs .bsay .say{unicode-bidi:plaintext}
 
 /* a lesson beside its board (the rook course): text to read, not a question */
@@ -60,7 +60,7 @@ body.session main:is(#view,#anaview):has(> .panel.bs) > .boardwrap::after{displa
   body.session main:is(#view,#anaview):has(> .panel.bs) > .topbar.topbar .cnt{position:static;transform:none}
   body.session main:is(#view,#anaview):has(> .panel.bs) > .topbar.mopen{z-index:22}
   body.session main:is(#view,#anaview):has(> .panel.bs) > .panel.bs{grid-column:2;grid-row:2;min-width:0}
-  body.session main:is(#view,#anaview):has(> .panel.bs) > .panel.bs > #act{position:sticky;bottom:0;left:auto;right:auto;order:0;margin:auto 0 0;padding:12px 0 0;border:0;border-radius:0;background:var(--bg)}
+  body.session main:is(#view,#anaview):has(> .panel.bs) > .panel.bs > :is(#act,#gameact){position:sticky;bottom:0;left:auto;right:auto;order:0;margin:auto 0 0;padding:12px 0 0;border:0;border-radius:0;background:var(--bg)}
 }
 /* Count the swap: the five counts stand in the panel, one row */
 .bs .swapc{display:grid;grid-template-columns:repeat(5,1fr);gap:8px;margin:0}.bs .swapc button{min-height:48px;padding:0;font-size:calc(17px*var(--desk-scale,1))}

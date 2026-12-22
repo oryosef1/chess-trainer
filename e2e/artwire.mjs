@@ -6,7 +6,7 @@
 // Shots: artwire-roast-phone, artwire-openings-phone, artwire-coach-blunder-phone[-he], artwire-confetti-phone.
 //   CT_BACKUP=~/Downloads/chess-trainer-backup-2026-12-15.json CT_E2E=artwire npm run e2e      (CT_ONLY=phone-en,computer-he picks variants)
 import { existsSync } from 'node:fs';
-import { launch, openApp, loadBackup, errors, noHorizontalScroll, shot } from './helpers.mjs';
+import { launch, openApp, loadBackup, errors, noHorizontalScroll, shot, openRvMore } from './helpers.mjs';
 
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const SUNDAY = new Date(2026, 11, 13, 10, 0, 0);   // the roast of Dec 6-12 pops up (e2e/roast.mjs)
@@ -63,7 +63,7 @@ const findMoves = page => page.evaluate(async () => {
   }
   return out;
 });
-const openStep = async (page, at, ms = 2200) => { await hash(page, `game-${at.rid}-${at.ply + 1}`); await page.waitForSelector('#rv-coach .rvhead', { timeout: 20000 }).catch(() => {}); await sleep(ms); };
+const openStep = async (page, at, ms = 2200) => { await hash(page, `game-${at.rid}-${at.ply + 1}`); await page.waitForSelector('#rv-coach .rvhead', { state: 'attached', timeout: 20000 }).catch(() => {}); await openRvMore(page); await sleep(ms); }; // (the coach's heading is under More)
 const coachFace = page => page.evaluate(() => { const f = document.querySelector('#rv-coach .coachfig'); return f ? { pic: f.dataset.pic, done: f.complete && f.naturalWidth > 0, shown: getComputedStyle(f).display !== 'none' } : null; });
 // make the day's plan complete: every block's time used, the boss done, the game rules on (the backup has 5 games on PLAYDAY)
 const finishDay = page => page.evaluate(() => {

@@ -11,17 +11,18 @@ import { launch, openApp, loadBackup, errors, barClick } from './helpers.mjs';
 
 const DEVICES = [['360', 360, 740], ['412', 412, 915], ['1440', 1440, 900]];
 if (/390/.test(process.env.CT_ONLY || '')) DEVICES.push(['390', 390, 844]); // the plan's third phone, run on request
-const MAX = { ask: 15, after: 25 };
+const MAX = { ask: 15, after: 25, step: 40 };
 // States the word limit does not hold for yet. Their questions were not changed in this step, or the screen is a lesson, not an answer.
 const LONG = {
   'trades ask': 'the trade question is as before', 'thrdrill ask': 'the threat question is as before', 'thrdrill step2': 'the threat question is as before',
   'pundrill ask': 'the punish question is as before', 'bcdrill ask': 'the safety question is as before', 'learn guided': 'the guided round teaches: the move and its reason',
   'rooklesson lesson': 'a lesson to read', 'rook hint': 'the hint is the lesson\'s own hint, as before',
+  'game summary open': 'every fold of the full game open: the numbers he asked for',
 };
 
 const DB = JSON.parse(readFileSync(new URL('../data/rookc-tb.json', import.meta.url), 'utf8'));
 // a lesson beside its board is text to read: it may be long and scroll; its board and buttons still follow the rules
-const READ = new Set(['rooklesson lesson']);
+const READ = new Set(['rooklesson lesson', 'game summary open']);
 
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 // What the rules look at. Also used by e2e/keyrev.mjs for the game review, whose start has no board: then `board` is '' and the board rules
@@ -36,12 +37,12 @@ export const measure = page => page.evaluate(() => {
     if (getComputedStyle(el).color === 'rgba(0, 0, 0, 0)') continue; // an arrow button: its glyph is not drawn, an icon is
     const px = parseFloat(getComputedStyle(el).fontSize); sizes.add(Math.round(px * 10) / 10);
     if (![28, 20, 17, 14].some(s => Math.abs(px - s * scale) < 0.6)) badSize.push(`${px}px "${n.textContent.trim().slice(0, 20)}"`);
-    if (el.closest('.topbar, .linemoves, [data-notr]')) continue;
+    if (el.closest('.topbar, .linemoves, .moves, [data-notr]')) continue; // (the move strip and the game's move list)
     words.push(...n.textContent.split(/\s+/).filter(w => /[A-Za-z֐-׿]/.test(w)));
     texts.push(el);
   }
-  const panel = view.querySelector('.panel.bs') || view, act = panel.querySelector('#act') || view.querySelector(':scope > .actions') || document.createElement('div');
-  const buttons = [...panel.querySelectorAll('button')].filter(b => vis(b) && !b.closest('.linemoves, .demo, .chips, #qopts, .topbar, .tmenu, .dsk-list'));
+  const panel = view.querySelector('.panel.bs') || view, act = panel.querySelector('#act, #gameact') || view.querySelector(':scope > .actions') || document.createElement('div');
+  const buttons = [...panel.querySelectorAll('button')].filter(b => vis(b) && !b.closest('.linemoves, .moves, .demo, .chips, #qopts, .topbar, .tmenu, .dsk-list') && !b.matches('.rvfolds :is(.rvchip, .cnt, .item, .rvjump)')); // (inside the full game's folds these are rows, the plan's third kind)
   const boardEl = view.querySelector('.panel.bs') && view.querySelector('#b'), r = boardEl ? boardEl.getBoundingClientRect() : null;
   const actTop = act.children.length ? act.getBoundingClientRect().top : innerHeight, phone = innerWidth < 760;
   const under = [...new Set(texts)].filter(e => !act.contains(e) && e.getBoundingClientRect().bottom > (phone ? actTop : innerHeight) + 1).map(e => e.textContent.trim().slice(0, 30));
@@ -89,7 +90,7 @@ export async function uirules({ url, browser: given } = {}) {
     const fail = (what, detail) => { fails.push(`${dev} ${what}: ${detail}`); console.log(`FAIL ${dev} ${what}: ${detail}`); };
     const state = async (st, after = true) => {
       await sleep(450);
-      const m = await measure(page), id = `${screen} ${st}`, max = after ? MAX.after : MAX.ask;
+      const m = await measure(page), id = `${screen} ${st}`, max = after === 'step' ? MAX.step : after ? MAX.after : MAX.ask;
       rows.push({ dev, state: id, words: m.words, main: m.main, quiet: m.quiet, sizes: m.sizes, board: m.board, scroll: m.scroll });
       if (process.env.CT_SHOTS) await page.screenshot({ path: `${process.env.CT_SHOTS}/${dev}-${id.replace(/ /g, '-')}.png` });
       for (const f of faults(m, { max: LONG[id] ? 0 : max, board: boards, read: READ.has(id), english: id !== 'learn guided' })) fail(id, f);
@@ -265,6 +266,22 @@ export async function uirules({ url, browser: given } = {}) {
         }
         await has('#stop'); await state('play', false);
         await page.click('#stop'); await has('#nx'); await state('played');
+      });
+
+      // the full game (`#game-<id>-full`): the summary, its folds, a move of the step screen, its line and a retry
+      await run('game', async () => {
+        const x = await page.evaluate(async () => {
+          const { S, nBl, loadOpenings, bookNow } = window.__ct, R = await import('/js/review.js'); await loadOpenings();
+          const g = S.games.filter(g => S.imported.has(g.id) && S.cls[g.id].score === 0 && nBl(g) > 0).find(g => R.labelGame(g, { book: bookNow() }).some(e => e.label === 'blunder' && e.color === g.color));
+          return { rid: g.rid, ply: R.labelGame(g, { book: bookNow() }).find(e => e.label === 'blunder' && e.color === g.color).ply + 1 };
+        });
+        await go(`game-${x.rid}-full`); await has('#rv-summary'); await sleep(1200); await state('summary', 'step');
+        for (const k of await page.$$eval('.rvfolds > details', d => d.map(e => e.id))) await page.click(`#${k} > summary`);
+        await state('summary open', 'step');
+        boards = null;
+        await go(`game-${x.rid}-${x.ply}`); await has('#rv-panel'); await sleep(1500); await state('step', 'step');
+        await page.click('#rv-retry'); await ready(); await state('retry ask', false);
+        await tap(await other([])); await page.waitForFunction(() => ['right', 'wrong', 'unknown'].includes(window.__ct.review.retry()?.state), null, { timeout: 90000 }); await sleep(900); await state('retry answered');
       });
 
       await run('line', async () => {

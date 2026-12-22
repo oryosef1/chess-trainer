@@ -5,7 +5,7 @@
 //   CT_BACKUP=~/Downloads/chess-trainer-backup-2026-12-15.json CT_E2E=retry node e2e/run.mjs   (CT_ONLY=phone-en)
 import { existsSync } from 'node:fs';
 import { Chess } from '../lib/chess.js';
-import { launch, openApp, loadBackup, errors, shot, visibleEnglish, opponentNames } from './helpers.mjs';
+import { launch, openApp, loadBackup, errors, shot, visibleEnglish, opponentNames, barClick, openRvMore } from './helpers.mjs';
 
 const sleep = (page, ms) => page.waitForTimeout(ms);
 const go = async (page, h, ms = 1500) => { await page.evaluate(x => { location.hash = x; }, h); await sleep(page, ms); };
@@ -16,7 +16,7 @@ const playUci = (page, u) => page.evaluate(([f, t, pr]) => {
   return tb.handle({ type: 'validateMoveInput', squareFrom: f, squareTo: t });
 }, [u.slice(0, 2), u.slice(2, 4), u[4]]);
 // (on a phone the board is pinned with its clocks over the top 575 px and the action bar over the bottom 76: the button goes between them, not to the centre)
-const tap = async (page, sel, phone) => { await page.evaluate(([q, ph]) => { const e = document.querySelector(q); if (!e) return; if (ph) window.scrollBy(0, e.getBoundingClientRect().top - Math.round(innerHeight * 0.72)); else e.scrollIntoView({ block: 'center' }); }, [sel, phone]); await sleep(page, 150); if (phone) await page.tap(sel); else await page.click(sel); };
+const tap = async (page, sel, phone) => { if (await page.evaluate(q => !!document.querySelector(q)?.closest('.tmenu'), sel)) return barClick(page, sel, { tap: phone }); await page.evaluate(([q, ph]) => { const e = document.querySelector(q); if (!e) return; if (ph) window.scrollBy(0, e.getBoundingClientRect().top - Math.round(innerHeight * 0.72)); else e.scrollIntoView({ block: 'center' }); }, [sel, phone]); await sleep(page, 150); if (phone) await page.tap(sel); else await page.click(sel); };
 const st = page => page.evaluate(() => { const R = window.__ct.review, r = R.retry(); return { cur: R.cur(), p: r ? r.p : null, state: r ? r.state : null, fen: window.__tb.fen(), input: window.__tb.inputOn,
   coach: document.querySelector('#rv-coach')?.innerText.replace(/\s+/g, ' ').trim() || '', bad: document.querySelectorAll('#b g.arrow.ar-bad').length, good: document.querySelectorAll('#b g.arrow.ar-good').length, last: window.__ct.retry || null }; });
 const HE = /[֐-׿]/;
@@ -46,11 +46,13 @@ export async function retry({ url, browser }) {
         await go(page, 'game-' + hrid + '-full', 2500); await tap(page, '#rv-start', phone); await sleep(page, 1200);
         await waitFor(page, () => !!window.__ct.review, 8000);
         await page.evaluate(n => document.querySelector(`#mv button[data-i="${n}"]`)?.click(), HINT.ply + 1); await sleep(page, 1200);
+        await openRvMore(page); // (the hint is the coach's second line: under More)
         const m0 = await page.evaluate(() => ({ cur: window.__ct.review.cur(), plies: window.__ct.review.plies(), good: document.querySelectorAll('#b g.arrow.ar-good').length,
           coach: document.querySelector('#rv-coach')?.innerText.replace(/\s+/g, ' ').trim() || '', retry: document.querySelector('#rv-retry:not([hidden])')?.textContent || '' }));
         check(dev, 'on his mistake no green arrow before a try (game 8492d411 ply 28: the coach with its hint, "The better move was a ... move")',
           m0.cur === HINT.ply + 1 && m0.plies.includes(HINT.ply) && m0.good === 0 && (en ? /The better move was a .+ move\./.test(m0.coach) && m0.retry === 'Retry' : /המסע הטוב יותר היה/.test(m0.coach) && HE.test(m0.retry)),
           JSON.stringify(m0).slice(0, 300));
+        await page.evaluate(() => { delete (window.__ct.S.folds || {})['rv-more']; }); // (the rest of this walk has More as he first meets it)
         await go(page, 'today', 800);
       }
       // a game of his with three or more retry moments
@@ -61,7 +63,7 @@ export async function retry({ url, browser }) {
       await page.evaluate(() => document.querySelector('#first').click()); await sleep(page, 500);
       // 1. never a dead button: on move 1 (not a mistake) it reads "Retry a mistake" and opens the nearest one
       await page.evaluate(() => document.querySelector('#first').click()); await sleep(page, 500); await page.evaluate(() => document.querySelector('#nextm').click()); await sleep(page, 700);
-      const b0 = await page.evaluate(() => { const b = document.querySelector('#rv-retry'); return { shown: !!b && !b.hidden && b.getClientRects().length > 0, text: b ? b.textContent : '' }; });
+      const b0 = await page.evaluate(() => { const b = document.querySelector('#rv-retry'); return { shown: !!b && !b.hidden && (b.getClientRects().length > 0 || !!b.closest('.topbar .tsheet')), text: b ? b.textContent : '' }; }); // (in the bar, or a row of the top bar's menu)
       const onMistake = await page.evaluate(() => window.__ct.review.plies().includes(window.__ct.review.cur() - 1));
       check(dev, 'the Retry button is there on a move that is not his mistake, named for what it does', plies.length > 0 && b0.shown && (onMistake || (en ? b0.text === 'Retry a mistake' : HE.test(b0.text))), JSON.stringify({ b0, plies: plies.length }));
       await tap(page, '#rv-retry', phone); await waitFor(page, () => window.__tb.inputOn, 6000);

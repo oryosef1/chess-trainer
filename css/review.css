@@ -1,5 +1,5 @@
-/* The game review: the clock chips by the board, the move heading, the eval pill and the summary's report card (Or 2026-12-18, "make times
-   and stuff look better and more comfortable"). Colours, fonts and shapes are the look's tokens only; no monospace anywhere in the review
+/* The game review: the clock chips, the move heading, the eval pill, the summary and its folds (Or 2026-12-18, "make times
+   and stuff look better and more comfortable"; the layout: docs/specs/2026-12-22-ui-plan.md, step 3). Colours, fonts and shapes are the look's tokens only; no monospace anywhere in the review
    (Study's mono is turned back to its body font here). Loads after base.css and the looks: #view in a selector wins over their rules. */
 html[data-look=study] #view :is(.rvsum,.rvwrap,#rv-panel,.moves){--f-num:var(--f-body);--f-move:var(--f-body)}
 #view :is(.rvsum,.rvwrap,#rv-panel){font-variant-numeric:lining-nums tabular-nums}
@@ -8,7 +8,7 @@ html[data-look=study] #view :is(.rvsum,.rvwrap,#rv-panel,.moves){--f-num:var(--f
 .rvdisc{display:inline-block;width:12px;height:12px;border-radius:50%;flex:none;box-shadow:inset 0 0 0 1.5px var(--ev-ring)}
 .rvdisc.w{background:var(--ev-light)}.rvdisc.b{background:var(--ev-dark)}
 
-/* ---- the two clock chips by the board: name, rating, time left; the side to move is lit, a clock under a minute is red ---- */
+/* ---- the two clock chips (one for each side, under "More"): name, rating, time left; the side to move is lit, a clock under a minute is red ---- */
 #view .rvclk{display:flex;align-items:center;gap:8px;min-height:calc(30px*var(--desk-scale,1));margin:3px 0;padding:2px 3px 2px 12px;border-radius:var(--r-btn,12px);background:var(--surface);color:var(--ink);
   box-shadow:inset 0 0 0 var(--line-w,1px) var(--line);font-family:var(--f-body);font-size:calc(13px*var(--desk-scale,1));direction:ltr}
 #view .rvclk:empty{display:none}
@@ -20,29 +20,14 @@ html[data-look=study] #view :is(.rvsum,.rvwrap,#rv-panel,.moves){--f-num:var(--f
 #view .rvclk.low .rvtm{color:var(--bad)}
 #view .rvclk.on.low .rvtm{background:var(--bad);color:var(--bad-ink,#fff)}
 #view .rvclk.noclk{padding-inline-end:12px}
-/* the board stays pinned on a phone while the text scrolls under it: its bar, chips and nav take as little height as they can */
+/* the board stays pinned on a phone while the text scrolls under it: its eval bar and arrows take as little height as they can */
 #view .rvwrap .evh{padding:0 16px 2px}#view .rvwrap .evh .evbar{height:6px}
 #view .rvwrap .nav button{min-height:44px}
-/* beside a computer's board the chips would cost the board height (it must stay 80% of the screen's): up to 1300 px high they sit in the text
-   column as one row over the move heading, on a taller screen (3440x1440) they are by the board again, as on a phone */
-#view .rvclkrow{display:none}
-@media (min-width:760px),(orientation:landscape) and (min-width:560px){
-  #view .rvwrap .rvclk{display:none}
-  #view .rvclkrow{display:flex;gap:8px;margin:4px 0 2px}
-  #view .rvclkrow .rvclk{flex:1 1 0;margin:0;min-height:calc(36px*var(--desk-scale,1))}
-}
-@media (min-width:760px) and (min-height:1300px),(orientation:landscape) and (min-width:560px) and (min-height:1300px){
-  #view .rvclkrow{display:none}
-  #view .rvwrap .rvclk{display:flex;margin:2px 0 2px 18px;min-height:calc(30px*var(--desk-scale,1));width:calc(min(100%,100vh - var(--top-h) - 20px - var(--bx,0px)) - 18px)}
-  #view .rvwrap .rvclk:empty{display:none}
-  body.session main#view:has(> .boardwrap.rvwrap.rvwrap.rvwrap){--bx:calc(70px + 60px*var(--desk-scale,1))}
-}
-@media (min-width:1600px) and (min-height:1300px){
-  #view .rvwrap .rvclk{width:calc(100% - 18px)}
-}
+#view .rvclkrow{display:flex;flex-wrap:wrap;gap:8px;margin:8px 0}
+#view .rvclkrow .rvclk{flex:1 1 calc(240px*var(--desk-scale,1));min-width:0;margin:0;min-height:calc(36px*var(--desk-scale,1))}
 
 /* ---- the heading of the move: number and san in a chip, its label, the eval as a pill, and the time it took ---- */
-#view .rvmv{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:8px 0 4px;font-family:var(--f-body)}
+#view .rvmv{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:0 0 8px;font-family:var(--f-body)}
 #view .rvmv .mvno{display:inline-flex;align-items:center;gap:8px;min-height:36px;padding:0 14px 0 11px;border-radius:var(--r-chip,99px);background:var(--ink);color:var(--bg);font-weight:700;font-size:calc(17px*var(--desk-scale,1));line-height:1}
 #view .rvmv .mvno .rvdisc{box-shadow:0 0 0 1.5px var(--bg)}
 #view .rvmv .mvlab{display:inline-flex;align-items:center;min-height:30px;padding:0 12px;border-radius:var(--r-chip,99px);font-weight:600;font-size:calc(14px*var(--desk-scale,1));color:var(--ink);
@@ -56,48 +41,29 @@ html[data-look=study] #view :is(.rvsum,.rvwrap,#rv-panel,.moves){--f-num:var(--f
 #view .rvspent[data-tone=long]{background:color-mix(in srgb,var(--warn) 18%,var(--surface));color:var(--warn)}
 #view .rvspent[data-tone=trouble]{background:color-mix(in srgb,var(--bad) 16%,var(--surface));color:var(--bad)}
 #view .rvcoach .rvhead b{font-weight:600}
-#view #moveinfo+.rvcoach{margin-top:4px}
 
-/* ---- the buttons under the coach and the summary: Play on and Analyze here side by side, the way back as a quiet one ---- */
-#view .rvmore{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0}
-#view .rvmore button{flex:1 1 calc(50% - 4px);display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:46px;padding:0 14px;font-size:calc(15px*var(--desk-scale,1));text-align:center}
-#view .rvmore #rv-sum{flex:1 1 100%;background:transparent;color:var(--soft);box-shadow:none}
-#view .rvmore #rv-sum:active{background:var(--bt-gh-hi)}
-#view .rvmore #rv-filter{flex:1 1 100%;min-height:40px}
-#view .rvmore button[hidden],#view .rvmore[hidden]{display:none}
-html.rtl #view .rvmore #rv-sum .rvi{transform:scaleX(-1)}
+/* ---- the filter chip over the coach (the moves of one label, tapped on the summary) ---- */
+#view .rvmore{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 8px}
+#view .rvmore button{flex:1 1 100%;display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:44px;padding:0 14px;text-align:center}
+#view .rvmore button[hidden],#view .rvfilt:not(:has(> :not([hidden]))){display:none}
 
-/* ---- the summary: a result card, then one card each for accuracy, the moves, the graph, the time ---- */
-#view .rvsum{padding-bottom:110px}
-#view .rvcard{background:var(--surface);border:var(--line-w,1px) solid var(--line);border-radius:var(--r);padding:16px;margin:12px 0;box-shadow:none}
-[data-look=arcade] #view .rvcard{border-bottom-width:4px}
-#view .rvh{margin:0 0 12px;font-family:var(--f-body);font-size:calc(15px*var(--desk-scale,1));font-weight:600;color:var(--soft);letter-spacing:0}
-#view .rvkh{margin:22px 0 10px}
+/* ---- the summary: the result, both accuracies in one line, the graph; everything else is folded ---- */
 #view .rvres{display:flex;flex-direction:column;gap:6px;margin:8px 0 12px;padding:14px 16px;border-radius:var(--r);background:var(--tonal);border:var(--line-w,1px) solid var(--line)}
 #view .rvres[data-r=win]{background:color-mix(in srgb,var(--ok) 13%,var(--surface));border-color:color-mix(in srgb,var(--ok) 45%,var(--line))}
 #view .rvres[data-r=loss]{background:color-mix(in srgb,var(--bad) 11%,var(--surface));border-color:color-mix(in srgb,var(--bad) 40%,var(--line))}
 #view .rvr1{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap}
 #view .rvrp{font-family:var(--f-head);font-size:calc(28px*var(--desk-scale,1));line-height:1.1;font-weight:700}
 #view .rvres[data-r=win] .rvrp{color:var(--ok)}#view .rvres[data-r=loss] .rvrp{color:var(--bad)}
-#view .rvre{color:var(--soft);font-size:calc(16px*var(--desk-scale,1))}
-#view .rvres .rvopen{margin:0;font-size:calc(15px*var(--desk-scale,1));color:var(--soft)}
-#view .rvres .rvopen a{margin-inline-start:10px;color:var(--acc-text,var(--ink));font-weight:600}
-/* accuracy: a ring each */
-#view .rvacc{display:flex;gap:12px;justify-content:space-around;margin:4px 0 8px}
-#view .rvrg{flex:1 1 0;display:flex;flex-direction:column;align-items:center;gap:10px;margin:0}
-#view .rvring{position:relative;width:calc(116px*var(--desk-scale,1));max-width:100%;aspect-ratio:1}
-#view .rvring svg{display:block;width:100%;height:100%;transform:rotate(-90deg)}
-#view .rvring circle{fill:none;stroke-width:9}
-#view .rvring .rt{stroke:var(--tonal-2,var(--tonal))}
-#view .rvring .rf{stroke:var(--ring,var(--acc));stroke-linecap:round;stroke-dasharray:var(--p) 100}
-#view .rvrg[data-tone=ok]{--ring:var(--ok)}#view .rvrg[data-tone=acc]{--ring:var(--acc)}#view .rvrg[data-tone=warn]{--ring:var(--warn)}#view .rvrg[data-tone=bad]{--ring:var(--bad)}#view .rvrg[data-tone=none]{--ring:var(--tonal-2)}
-#view .rvring b{position:absolute;inset:0;display:grid;place-items:center;font-family:var(--f-head);font-weight:700;font-size:calc(31px*var(--desk-scale,1));line-height:1;color:var(--ink);letter-spacing:-.01em;direction:ltr}
-#view .rvrg figcaption{display:flex;flex-direction:column;align-items:center;gap:0;max-width:100%;text-align:center}
-#view .rvrg .rvpn{max-width:100%;font-weight:600;font-size:calc(16px*var(--desk-scale,1));white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-#view .rvrg figcaption small{color:var(--soft);font-size:calc(13px*var(--desk-scale,1))}
-#view .rvaccq{display:flex;align-items:center;justify-content:center;gap:10px;margin:2px 0 0;color:var(--soft);font-size:calc(14px*var(--desk-scale,1))}
-#view .rvaccq:empty{display:none}
-#view .rvaccn{margin:8px 0 0}
+#view .rvre{color:var(--soft)}
+#view .rvacc{display:flex;flex-wrap:wrap;justify-content:center;align-items:baseline;column-gap:8px;margin:0;color:var(--soft);font-size:calc(14px*var(--desk-scale,1))}
+#view .rvacc .rvap{display:inline-flex;align-items:baseline;gap:6px;min-width:0}
+#view .rvacc .rvpn{min-width:0;overflow-wrap:anywhere;font-weight:600}
+#view .rvacc b{font-size:calc(17px*var(--desk-scale,1));color:var(--ink);direction:ltr}
+#view .rvfolds{display:flex;flex-direction:column;gap:8px;margin:16px 0 0}
+#view .rvfolds .p5fold > summary b{font-size:calc(17px*var(--desk-scale,1))}
+#view .rvfolds .rvopen{margin:8px 0 0}
+#view .rvopen a{display:inline-flex;align-items:center;min-height:44px;margin-inline-start:10px;color:var(--acc-text,var(--ink));font-weight:600}
+#view .rvfolds .rvaccn{margin:8px 0 0}
 /* the moves of his side as chips: tap one to see those moves */
 #view .rvchips{display:flex;flex-wrap:wrap;gap:8px}
 #view .rvchip{display:inline-flex;align-items:center;gap:8px;min-height:44px;padding:0 14px 0 10px;border-radius:var(--r-chip,99px);background:color-mix(in srgb,var(--c) 17%,var(--surface));color:var(--ink);
@@ -105,11 +71,8 @@ html.rtl #view .rvmore #rv-sum .rvi{transform:scaleX(-1)}
 #view .rvchip .lb{margin:0;vertical-align:0}
 #view .rvchip b{font-variant-numeric:tabular-nums;font-weight:700;padding-inline-start:2px}
 #view .rvbl{margin:12px 0 4px;font-size:calc(14px*var(--desk-scale,1))}
-#view .rvcard .rvfold{margin:10px 0 0}
-#view .rvcard .rvfold>summary{min-height:44px;padding:4px 14px;background:var(--tonal);box-shadow:none;border:0;font-weight:600;font-size:calc(14px*var(--desk-scale,1));justify-content:space-between}
-#view .rvcard .rvtab{background:transparent;box-shadow:none;border:0;margin:10px 0 0}
-#view .rvcard .rvgraph{margin:0 0 6px}
-#view .rvcard .note{margin:6px 0 0}
+#view .rvfolds .rvtab{background:transparent;box-shadow:none;border:0;margin:8px 0 0}
+#view .rvfolds .note{margin:6px 0 0}
 /* time: one row each, his number and his opponent's */
 #view .rvtr{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(0,1fr) minmax(0,1fr);gap:10px;align-items:center;padding:11px 0}
 #view .rvtr+.rvtr{border-top:var(--line-w,1px) solid var(--line)}
@@ -121,40 +84,43 @@ html.rtl #view .rvmore #rv-sum .rvi{transform:scaleX(-1)}
 #view .rvjump{display:inline-flex;flex-direction:column;align-items:center;gap:0;min-height:44px;padding:2px 12px;border-radius:var(--r-btn,12px);background:var(--tonal);color:var(--ink);font-weight:700;font-size:calc(17px*var(--desk-scale,1));line-height:1.2;text-transform:none;letter-spacing:0;border:0;box-shadow:none}
 #view .rvjump small{color:var(--soft);font-size:calc(12px*var(--desk-scale,1));font-weight:500}
 
-/* the coach box holds its mascot (a float): a one-line coach is as tall as the picture, and the buttons below never touch it */
+/* the coach box holds its mascot (a float): a one-line coach is as tall as the picture */
 #view .rvcoach{display:flow-root;margin-bottom:12px}
 #view .rvcoach .coachfig{margin-block:0 2px}
 
-/* ---- the phone's review (portrait and under 760 px wide, the same query as js/app.js renderStep; a computer shows it all in the text column) ----
-   1. "⋯ More" in the action bar opens a sheet above it with Back to the summary, Play on and Analyze here, so the strip between the pinned
-      board and the bar holds the coach and nothing else. The ids and handlers are the old ones; the sheet is the old row, moved by css.
-   2. The pinned board shrinks to 60% when he scrolls down (a transform, with the layout height kept by the margins: the board is not drawn
-      again, and the text below never moves under his thumb) and is full size again when he scrolls back up or taps it. */
+/* ---- move by move, the board screen (css/bscreen.css): the move, its label, one sentence; "More" holds the rest ---- */
+#view .rvbs > *{flex:none}
+#view #rv-panel.rvbs{padding-bottom:0}
+#view .rvbs .rvcoach{background:none;border:0;border-radius:0;box-shadow:none;padding:0;margin:0 0 8px}
+#view .rvbs .rvcoach p.rvone{margin:0;line-height:1.4}
+#view .rvbs .rvone .rvlt{display:block}
+#view .rvbs .rvcoach .rvmorefold{clear:both;margin:12px 0 0}
+#view .rvbs .rvrest{display:flow-root}
+#view .rvbs .rvrest > :is(p,div){margin:8px 0 0}
+#view .rvbs .rvmorefold:not([open]) ~ *,#view .rvbs .rvcoach:not(:has(.rvmorefold[open])) > .coachfig{display:none}
+#view .rvbs:not(:has(.rvmorefold[open])) :is(.rvspent,#deepnote,#rv-lower,#rv-lhint){display:none}
+#gameact .ico,#view .rvbs #gameact .ico{display:none}
+#view .rvbs #gameact .lbl{font-style:normal}
+#view .rvbs #gameact > :not(.alt){order:2}
+
+/* a phone: the board touches both edges, and what "More" holds is not there until he opens it (a line he tried stays in sight) */
 @property --rvk{syntax:'<number>';inherits:true;initial-value:1}
-body.session .actions #rv-opts{display:none}
-#view #rv-scrim{display:none}
+@keyframes rvsheet-in{from{opacity:0;transform:translateY(10px)}} /* (the top bar's menu, css/base.css) */
 @media (max-width:759px) and (orientation:portrait),(max-width:559px){
-  body.session .actions #rv-opts:not([hidden]){display:block;flex:0 0 auto;min-width:72px;white-space:nowrap}
-  body.session .actions:has(#rv-opts) :is(#rv-retry,#rv-line,#rv-skip){padding-inline:6px}
-  body.session .actions:has(#rv-opts) #rv-next{flex:1.5 1 0;padding-inline:6px}
-  #view #rv-panel[data-sheet="open"] #rv-opts{background:var(--tonal);box-shadow:inset 0 0 0 2px var(--acc)}
-  /* the sheet: a card above the bar, its rows full width, 52 px tall; in Hebrew the icons stand at the right edge (the panel is rtl, the bar is not) */
-  #view #rv-panel .rvsheet{display:none}
-  #view #rv-panel[data-sheet="open"] .rvsheet:not([hidden]){display:flex;flex-direction:column;flex-wrap:nowrap;gap:2px;position:fixed;inset-inline:12px;bottom:calc(var(--bar-h) + 10px);z-index:8;margin:0;padding:6px;
-    background:var(--surface);border-radius:calc(var(--r) * 1.2);box-shadow:0 8px 30px var(--shadow),inset 0 0 0 var(--line-w,1px) var(--line);animation:rvsheet-in .16s ease-out}
-  #view #rv-panel #rv-sheet button{flex:none;width:100%;justify-content:flex-start;gap:14px;min-height:52px;padding:0 16px;font-size:calc(16px*var(--desk-scale,1));background:transparent;box-shadow:none;border:0;border-radius:calc(var(--r) * .8);color:var(--ink);font-weight:600;text-align:start;transform:none}
-  #view #rv-panel #rv-sheet button+button{border-top:var(--line-w,1px) solid var(--line);border-top-left-radius:0;border-top-right-radius:0}
-  #view #rv-panel #rv-sheet button:active{background:var(--tonal)}
-  html.rtl #view #rv-panel .rvsheet{direction:rtl}
-  #view #rv-panel[data-sheet="open"] #rv-scrim{display:block;position:fixed;inset:0;z-index:6;background:var(--scrim,rgba(0,0,0,.35))}
-  @keyframes rvsheet-in{from{opacity:0;transform:translateY(10px)}}
-  /* the board */
-  #view .rvwrap{--rvk:1;transition:--rvk .24s cubic-bezier(.2,.7,.2,1);margin-bottom:calc(12px + (1 - var(--rvk))*min(100vw,560px))}
+  #view .rvbs:not(:has(.rvmorefold[open])) :is(.rvclkrow,#rv-graph,#mv:not(.rvhas)){display:none}
+  #view .rvbs .rvclkrow{flex-direction:column}
+  #view .rvbs .rvclkrow .rvclk{flex:none}
+  body main#view:has(> .panel.bs) > .boardwrap .rvbd > .board{border-radius:0;margin:0}
+  body.bsz-a main#view:has(> .panel.bs) > .boardwrap .rvbd > .board{width:min(100%,calc(100svh - var(--top-h) - var(--bar-h) - 190px));min-width:min(100%,250px)}
+  /* the pinned board shrinks to 60% when he scrolls down (a transform, with the layout height kept by the margins: the board is not drawn
+     again, and the text below never moves under his thumb) and is full size again when he scrolls back up or taps it */
+  #view .rvwrap{--rvk:1;transition:--rvk .24s cubic-bezier(.2,.7,.2,1)}
+  body.session main#view:has(> .panel.bs) > .boardwrap.rvwrap{margin-bottom:calc((1 - var(--rvk))*min(100vw,560px))}
   #view .rvwrap.rvsmall{--rvk:.6}
   #view .rvwrap .rvbd{transform:scale(var(--rvk));transform-origin:50% 0;margin-bottom:calc((var(--rvk) - 1)*min(100vw,560px))}
-  /* 3. What changes height from one position to the next (the opening panel, up to 310 px, and "what people play here", up to 680 px) stands below the move
-        list, not above it: stepping or tapping a move never moves the list or the text between the board and it. Its height only grows (js/app.js, lowRO). */
-  #view #rv-panel{display:flex;flex-direction:column}
-  #view #rv-panel #rv-lower{order:1}
+}
+/* a computer: the eval bar stands beside the board */
+@media (min-width:760px),(orientation:landscape) and (min-width:560px){
+  body.session main:is(#view,#anaview):has(> .panel.bs) > .boardwrap .rvbd > .board{width:calc(100% - 18px);min-width:0;flex:none;margin:0}
 }
 @media (prefers-reduced-motion:reduce){#view .rvwrap{transition:none}}

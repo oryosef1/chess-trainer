@@ -97,6 +97,8 @@ export async function keys({ url, browser }) {
       await page.keyboard.press('Enter'); await sleep(page, 2000);
       check(dev, 'review: Enter on the summary starts Fix my mistakes', !!(await page.$('#rv-coach .rvfixk')), '');
       await page.keyboard.press('Escape'); await sleep(page, 1500);
+      check(dev, 'review: Esc on the step screen is back to the summary he came from', !(await page.$('#rv-coach')) && !!(await page.$('#rv-summary')), await page.evaluate(() => location.hash));
+      await page.keyboard.press('Escape'); await sleep(page, 1500);
       check(dev, 'review: Esc leaves the review', !(await page.$('#rv-coach')) && !(await page.$('#rv-summary')), await page.evaluate(() => location.hash));
       await go(page, 'game-' + rid + '-full', 2500);
       await page.click('#rv-start'); await sleep(page, 1500);

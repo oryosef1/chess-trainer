@@ -7,7 +7,7 @@
 // Shots: analyzehere-line-phone[-he], analyzehere-board-phone[-he], analyzehere-back-phone[-he], analyzehere-*-computer*.
 import { existsSync } from 'node:fs';
 import { Chess } from '../lib/chess.js';
-import { launch, openApp, loadBackup, errors, noHorizontalScroll, shot, visibleEnglish, opponentNames, barClick } from './helpers.mjs';
+import { launch, openApp, loadBackup, errors, noHorizontalScroll, shot, visibleEnglish, opponentNames, barClick, openRvMore } from './helpers.mjs';
 
 const sleep = (page, ms) => page.waitForTimeout(ms);
 const go = async (page, h, ms = 1500) => { await page.evaluate(x => { location.hash = x; }, h); await sleep(page, ms); };
@@ -411,6 +411,7 @@ export async function analyzehere({ url, browser }) {
         await go(page, 'game-' + rid + '-full', 2500); await page.click('#rv-start'); await sleep(page, 1500);
         await page.evaluate(() => document.querySelector('#rv-next:not([hidden])')?.click()); await sleep(page, 1200); // a key moment: its badge on the board
         if (phone) { // the review's move list tapped back and forth: no flicker
+          await openRvMore(page); // (on a phone the move list is under More)
           await page.evaluate(() => { const m = document.querySelector('#mv'), top = (document.querySelector('#view .topbar')?.offsetHeight || 0) + (document.querySelector('#view .boardwrap')?.offsetHeight || 0); window.scrollTo(0, m.getBoundingClientRect().top + scrollY - top - 20); }); await sleep(page, 500);
           const nmv = await page.evaluate(() => document.querySelectorAll('#mv button').length), taps = [3, 8, 2, 10, 5, 12].map(x => Math.min(x, nmv));
           const n0 = art.length; await watch(page, '#mv', true);
@@ -446,7 +447,7 @@ export async function analyzehere({ url, browser }) {
     const errs = errors(page);
     // scroll the stepper into view, press ▶ three times: the page stays put (a few px) and the stepper stays in view
     // (a stepper in the fixed bottom bar is always in view: the page is scrolled to its end first, where a shrinking page would jump)
-    const stepper = async (name, sel, btn, { bar = false } = {}) => {
+    const stepper = async (name, sel, btn, { bar = false, mayFit = false } = {}) => { // mayFit: the target may be in view with the page at its top, so there is nothing to scroll
       const has = await waitFor(page, s => !!document.querySelector(s), 8000, sel);
       if (!has) return check(dev, `stepper: ${name}`, false, `no ${sel}`);
       // in view = below the sticky top bar and board (as a finger sees it), above the bottom bar
@@ -457,7 +458,7 @@ export async function analyzehere({ url, browser }) {
       const y0 = await page.evaluate(() => window.scrollY);
       for (let i = 0; i < 3; i++) { await page.tap(btn); await sleep(page, 800); }
       const r = await page.evaluate(([s, bar]) => { const b = document.querySelector(s).getBoundingClientRect(), bw = document.querySelector('#view .boardwrap')?.getBoundingClientRect(); return { y: window.scrollY, inView: b.top >= (bar || !bw ? 0 : bw.bottom - 2) && b.bottom <= innerHeight }; }, [sel, bar]);
-      check(dev, `stepper: ${name} ▶ x3 keeps the page (scrollY ${y0} -> ${r.y})`, Math.abs(r.y - y0) <= 4 && r.inView && (bar || y0 > 0), JSON.stringify({ y0, ...r }));
+      check(dev, `stepper: ${name} ▶ x3 keeps the page (scrollY ${y0} -> ${r.y})`, Math.abs(r.y - y0) <= 4 && r.inView && (bar || mayFit || y0 > 0), JSON.stringify({ y0, ...r }));
     };
     try {
       await openApp(page, 'today'); await loadBackup(page, backup); errs.clear();
@@ -474,7 +475,7 @@ export async function analyzehere({ url, browser }) {
       await stepper('the game review step-through', '#nextm', '#nextm', { bar: true });
       // a key moment's line in the review (the same step-through as the trap's)
       await page.evaluate(() => document.querySelector('#rv-next:not([hidden])')?.click()); await sleep(page, 1200);
-      if (await page.evaluate(() => { const b = document.querySelector('#rv-line'); return !!b && !b.hidden && b.getClientRects().length > 0; })) { await page.click('#rv-line'); await sleep(page, 800); await stepper('a key moment\'s line in the review (the ▶ under the board steps it: finding 14)', '#rv-linebox .demo', '#nextm'); }
+      if (await page.evaluate(() => { const b = document.querySelector('#rv-line'); return !!b && !b.hidden; })) { await barClick(page, '#rv-line', { tap: true }); await sleep(page, 800); await stepper('a key moment\'s line in the review (the ▶ under the board steps it: finding 14)', '#rv-linebox .demo', '#nextm', { mayFit: true }); }
       else console.log('  (no key moment with a line in the first game: that check is skipped)');
       // a master game
       await go(page, 'model-0', 2000);

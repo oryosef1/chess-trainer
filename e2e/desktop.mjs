@@ -7,7 +7,7 @@
 // - Hebrew at 3440: the sidebar, Today's columns and the list on the right, the board still on the left
 // - a 1280 screen keeps its layout (no list beside a detail)
 // The game screens need CT_BACKUP (Or's backup); the route sweep runs without it. Shots: e2e/shots/desktop-<screen>-3440[-he].
-import { openApp, loadBackup, errors, noHorizontalScroll, shot, seedLook, ROUTES, alapinOn } from './helpers.mjs';
+import { openApp, loadBackup, errors, noHorizontalScroll, shot, seedLook, ROUTES, alapinOn, barClick } from './helpers.mjs';
 import { existsSync } from 'node:fs';
 import { walk } from './deskwalk.mjs';
 
@@ -250,9 +250,9 @@ export async function desktop({ url, browser }) {
           const lineAt = await page.evaluate(() => { const b = [...document.querySelectorAll('#mv button')].find(x => x.className.includes('l-')); return b ? +b.dataset.i : null; });
           if (lineAt) { await page.click(`#mv button[data-i="${lineAt}"]`); await sleep(page, 1200); }
           if (await page.$('#rv-line:not([hidden])')) {
-            await page.click('#rv-line'); await sleep(page, 1200);
+            await barClick(page, '#rv-line'); await sleep(page, 1200);
             const ln = () => page.evaluate(() => ({ di: document.querySelector('#rv-linebox .di')?.textContent || '', own: [...document.querySelectorAll('#rv-linebox .demo button')].filter(b => b.getClientRects().length).length,
-              bar: [...document.querySelectorAll('#gameact button')].filter(b => b.getClientRects().length).map(b => b.id), more: !!document.querySelector('#rv-sheet')?.getClientRects().length, nav: [...document.querySelectorAll('.boardwrap .nav button')].every(b => !b.disabled), title: document.querySelector('#rv-lback')?.title || '' }));
+              bar: [...document.querySelectorAll('#gameact button')].filter(b => b.getClientRects().length).map(b => b.id), more: ['rv-sum', 'playhere', 'analyze'].some(id => { const b = document.getElementById(id); return !!b && !b.hidden; }), nav: [...document.querySelectorAll('.boardwrap .nav button')].every(b => !b.disabled), title: document.querySelector('#rv-lback')?.title || '' }));
             const l0 = await ln(); await page.click('#nextm'); await sleep(page, 900); const l1 = await ln(); await page.keyboard.press('ArrowRight'); await sleep(page, 900); const l2 = await ln();
             await page.keyboard.press('ArrowLeft'); await sleep(page, 900); const l3 = await ln();
             check(dev, 'line mode: the main ▶ and → step the line, its own ◀ ▶ and the other buttons go, one "Back to the game"', l0.own === 0 && l0.nav && !l0.more && l0.bar.join() === 'rv-lback' && /^0 /.test(l0.di) && /^1 /.test(l1.di) && /^2 /.test(l2.di) && /^1 /.test(l3.di), JSON.stringify({ l0, l1: l1.di, l2: l2.di, l3: l3.di }));
@@ -260,12 +260,12 @@ export async function desktop({ url, browser }) {
             await page.keyboard.press('Enter'); await sleep(page, 900);
             const b1 = await page.evaluate(() => ({ line: !!document.querySelector('#rv-linebox'), lback: !!document.querySelector('#rv-lback')?.getClientRects().length, hash: location.hash }));
             check(dev, 'line mode: Enter goes back to the game', !b1.line && !b1.lback && /^#game-/.test(b1.hash), JSON.stringify(b1));
-            await page.click('#rv-line'); await sleep(page, 900); await page.keyboard.press('Escape'); await sleep(page, 900);
+            await barClick(page, '#rv-line'); await sleep(page, 900); await page.keyboard.press('Escape'); await sleep(page, 900);
             const b2 = await page.evaluate(() => ({ line: !!document.querySelector('#rv-linebox'), board: !!document.querySelector('main#view > .boardwrap'), hash: location.hash }));
             check(dev, 'line mode: Esc goes back to the game (not out of the review)', !b2.line && b2.board && /^#game-/.test(b2.hash), JSON.stringify(b2));
           } else check(dev, 'line mode: a move with a line to show', false, 'no Show line on ' + lineAt);
         }
-        await page.click('#rv-sum'); await sleep(page, 1500);
+        await barClick(page, '#rv-sum'); await sleep(page, 1500);
         const st3 = await page.evaluate(() => document.querySelector('main#view > .dsk-list')?.scrollTop);
         check(dev, 'Back to the summary: the list beside it again, where it was', st3 != null && Math.abs(st3 - g2.st) < 2 && !!(await page.$('main#view > #rv-summary')), `${st3} vs ${g2.st}`);
         // Me: the Me page beside the weekly report; Settings beside it too; the roast stays full screen

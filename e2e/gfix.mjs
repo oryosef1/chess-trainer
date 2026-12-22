@@ -2,7 +2,7 @@
 // the analysis board's move numbers and "Show the better move"; the plan after Keep my move. Needs CT_BACKUP for G1 and G2.
 import { chromium } from 'playwright';
 import { existsSync } from 'node:fs';
-import { launch, openApp, loadBackup, errors } from './helpers.mjs';
+import { launch, openApp, loadBackup, errors, barClick } from './helpers.mjs';
 
 const sleep = (page, ms) => page.waitForTimeout(ms);
 const go = async (page, h, ms = 1500) => { await page.evaluate(x => { location.hash = x; }, h); await sleep(page, ms); };
@@ -29,7 +29,7 @@ export async function gfix({ url, browser }) {
     if (backup && on('G2')) {
       const rid = await page.evaluate(() => window.__ct.S.games[0].rid);
       await go(page, 'game-' + rid + '-20', 3000);
-      await page.click('#playhere');
+      await barClick(page, '#playhere');
       await page.waitForFunction(() => document.body.dataset.poReady === '1', null, { timeout: 90000 });
       const fen = () => page.evaluate(() => window.__tb.fen());
       const f0 = await fen();

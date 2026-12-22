@@ -180,7 +180,7 @@ export async function pgnshare({ url, browser }) {
       check(dev, 'the whole time: no browser dialog (alert, prompt) and no window opened by itself', dialogs === 0 && popups === 0, `${dialogs} ${popups}`);
 
       // 8. the analysis board: the game in it (Analyze here) shares the same game, with his side lines (the analysis board's own variations)
-      await page.click('#rv-sum').catch(() => {}); await sleep(page, 800);
+      await barClick(page, '#rv-sum', { timeout: 5000 }).catch(() => {}); await sleep(page, 800);
       await page.evaluate(() => document.querySelector('#analyze').click()); await sleep(page, 2500);
       check(dev, 'the analysis board has Share in its ⚙ sheet (the top bar of a phone is full) and none in the bar', await openAna() && await page.evaluate(() => !!document.querySelector('#aopts #ashare') && !document.querySelector('.topbar .shr')));
       await page.click('#ashare'); await waitFor(page, () => !!document.querySelector('#shsheet'), 5000); await sleep(page, 300); s = await sheet(page);
