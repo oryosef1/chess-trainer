@@ -15,12 +15,36 @@ let db = null, base = null, cloudDoc = null, mem = null, mode = 'loading', ready
 export const currentProfile = () => { try { return localStorage.getItem('profile1') || ''; } catch (e) { return ''; } };
 export function switchProfile(id) { try { localStorage.setItem('profile1', id); } catch (e) { /* no storage */ } }
 import * as fb from './fb.js';
+import { PAGE_START, nextPageSize } from './pagesize.js';
 export let user = null;
 // Signed in with Google: progress lives in Firestore under users/<uid>/data/...
 // Not signed in: nothing is saved (the sign-in screen comes first, so this is only a fallback).
-export async function open() {
+// Who is signed in, for the start. Firebase's own answer can take long on a bad link (its first call checks the saved sign-in with the server, up to
+// 30 s when the link hangs), so a device that has signed in before (`hint`: the uid it kept, ctUid) goes on after AUTH_WAIT_MS with that uid, as
+// `{ uid, provisional: true }`, and the real answer is checked meanwhile: a sign-in that is gone calls the onAuthLost handler. Anything else waits.
+export const AUTH_WAIT_MS = 1500;
+let userP = null, authLost = null, gaveUp = false;
+const giveUpWaiters = new Set();
+const delay = ms => new Promise(r => setTimeout(r, ms));
+// "Open offline" on the stuck screen: stop waiting for the network now (the sign-in check, the saved data) and go on with what this device has
+export function giveUp() { gaveUp = true; for (const f of [...giveUpWaiters]) f(); }
+const gaveUpP = () => (gaveUp ? Promise.resolve() : new Promise(r => giveUpWaiters.add(r)));
+export const onAuthLost = f => { authLost = f; };
+export function bootUser(hint = '') {
+  return (userP ||= (async () => {
+    const real = fb.currentUser();
+    if (!hint) return real;
+    const u = await Promise.race([real, delay(AUTH_WAIT_MS).then(() => 0), gaveUpP().then(() => 0)]);
+    if (u !== 0) return u;
+    const prov = { uid: hint, provisional: true, email: '', displayName: '' };
+    // the real answer, when it comes: the same account fills in the user (its email), another account or none is a lost sign-in
+    real.then(r => { if (r && r.uid === hint) Object.assign(prov, { email: r.email || '', displayName: r.displayName || '', provisional: false }); else if (authLost) authLost(); }, () => {});
+    return prov;
+  })());
+}
+export async function open(hint = '') {
   try {
-    user = await fb.currentUser();
+    user = await bootUser(hint);
     if (user) {
       db = fb.db;
       const pid = currentProfile(), root = 'users/' + user.uid + '/data/';
@@ -63,6 +87,7 @@ export const canSave = () => ready;
 // Firestore can't hold an array inside an array: such a document is kept as JSON text instead.
 const nested = x => Array.isArray(x) ? x.some(y => Array.isArray(y) || nested(y)) : (x && typeof x === 'object' ? Object.values(x).some(nested) : false);
 export const pack = b => nested(b) ? { id: b.id, v: b.v, __json: JSON.stringify(b) } : b;
+export const unpackDoc = doc => migrate(doc);
 function migrate(doc) {
   if (!doc) return doc;
   const d = doc.__json ? JSON.parse(doc.__json) : JSON.parse(JSON.stringify(doc));
@@ -70,55 +95,164 @@ function migrate(doc) {
   return d;
 }
 const withTimeout = (p, ms, what) => Promise.race([p, new Promise((_, rej) => setTimeout(() => rej({ code: 'timeout', message: `${what} took too long` }), ms))]);
-// Read a whole collection in pages of 1000, by the `id` field every document carries.
-async function readColl(name) {
+// Read a whole collection in pages by the `id` field every document carries. A page of 1000 games is a 15 MB answer that a slow link cannot finish
+// inside any timeout (and every try would start it again), a page of 40 costs a round trip: the size starts at 40, doubles while pages come in under
+// 1.5 s and halves after a timeout (js/pagesize.js). A page that fails or times out is tried again (PAGE_TRIES); onProgress(name, docs so far) says
+// how far it is.
+export const PAGE_TRIES = 3, PAGE_MS = 45000;
+async function readColl(name, onProgress) {
   if (mode !== 'db') return Object.values(mem[name]);
-  const out = []; let last = null;
-  for (let page = 0; page < 50; page++) {
+  const out = []; let last = null, size = PAGE_START;
+  if (onProgress) try { onProgress(name, 0); } catch (e) { /* only a display */ }
+  for (let page = 0; page < 2000; page++) {
     let q = base.collection(name);
     if (last !== null) q = q.where('id', '>', last);
-    const snap = await withTimeout(q.orderBy('id').limit(1000).get(), 30000, 'Loading ' + name);
+    let snap, got = size;
+    for (let t = 1; ; t++) {
+      const t0 = Date.now(); got = size;
+      try { snap = await withTimeout(q.orderBy('id').limit(size).get(), PAGE_MS, 'Loading ' + name); size = nextPageSize(size, Date.now() - t0); break; }
+      catch (e) { if (t >= PAGE_TRIES || fatal(e) || (e && e.code === 'permission-denied')) throw e; size = nextPageSize(size, 0, !!(e && e.code === 'timeout')); await delay(500 * t); }
+    }
     if (snap.metadata && snap.metadata.fromCache) throw { code: 'unavailable', message: 'only an old copy of ' + name + ' was available' };
     const docs = snap.docs.map(s => migrate(s.data()));
     out.push(...docs);
-    if (docs.length < 1000) break;
+    if (onProgress) try { onProgress(name, out.length); } catch (e) { /* only a display */ }
+    if (docs.length < got) break;
     last = docs[docs.length - 1].id;
     if (last === undefined) break;
   }
   return out;
 }
-// onMeta(meta): called with the saved settings as soon as they are read, while the games, reviews and cards still load
-export async function loadAll(onMeta) {
-  if (mode !== 'db') { ready = true; return { meta: mem.meta, games: [], reviews: [], deck: [] }; }
-  ready = false;
-  const at = st => { try { (globalThis.__stage ||= []).push([Math.round(performance.now()), st]); } catch (e) { /* none */ } }; // the stuck screen says where it waits (index.html)
+const at = st => { try { (globalThis.__stage ||= []).push([Math.round(performance.now()), st]); } catch (e) { /* none */ } }; // the stuck screen says where it waits (index.html)
+// the whole saved profile from the server: meta, then games, reviews and deck read together
+async function fromServer(onMeta, onProgress) {
   at('settings');
   const m = await withTimeout(base.get(), 30000, 'Loading your progress');
   if (m.metadata && m.metadata.fromCache) throw { code: 'unavailable', message: 'only an old copy of your progress was available' };
   at('games');
-  const colls = Promise.all([readColl('games'), readColl('reviews'), readColl('deck')]).then(r => { at('games read'); return r; });
+  const colls = Promise.all([readColl('games', onProgress), readColl('reviews', onProgress), readColl('deck', onProgress)]).then(r => { at('games read'); return r; });
+  colls.catch(() => {});
   if (onMeta) try { onMeta(m.exists ? migrate(m.data()) : null); } catch (e) { /* only a head start */ }
   const [games, reviews, deck] = await colls;
-  ready = true;
+  // this device now holds every document: the next start may begin from them. The counts say how many (fromDevice: a copy with fewer is not one)
+  try { localStorage.setItem(fullKey(), JSON.stringify({ at: Date.now(), n: { games: games.length, reviews: reviews.length, deck: deck.length }, del: {} })); } catch (e) { /* no storage */ }
   return { meta: m.exists ? migrate(m.data()) : null, games, reviews, deck };
 }
+// A device that read the whole profile once keeps it (the SDK's persistent cache, which also holds this device's own writes). The next start
+// begins from that copy when the server is slow to answer, then reads the server in the background (loadAll's `refresh`).
+const fullKey = () => `ctFull:${user ? user.uid : ''}:${currentProfile()}`;
+export const returning = () => hasFull();
+const fullRec = () => { try { const r = JSON.parse(localStorage.getItem(fullKey()) || 'null'); return r && typeof r === 'object' && r.n ? r : null; } catch (e) { return null; } };
+const hasFull = () => !!fullRec();
+// a document this device deleted: the copy is allowed to hold one fewer of that collection
+function noteDeleted(coll) { const r = fullRec(); if (!r) return; r.del = r.del || {}; r.del[coll] = (r.del[coll] || 0) + 1; try { localStorage.setItem(fullKey(), JSON.stringify(r)); } catch (e) { /* no storage */ } }
+async function fromDevice() {
+  try {
+    const m = await withTimeout(base.getCached(), 3000, 'Reading this device');
+    if (!m.exists) return null;
+    const rd = async n => (await withTimeout(base.collection(n).getCached(), 8000, 'Reading this device')).docs.map(s => migrate(s.data()));
+    const [games, reviews, deck] = await Promise.all([rd('games'), rd('reviews'), rd('deck')]);
+    // Firestore's cache may have dropped documents (its size limit, a cleared store): the copy must hold as many as the full read found, less what this
+    // device deleted since. Fewer: it is no copy (the start waits for the server as a new device does).
+    const r = fullRec(), got = { games: games.length, reviews: reviews.length, deck: deck.length };
+    for (const k of ['games', 'reviews', 'deck']) if (!r || got[k] < ((r.n || {})[k] || 0) - ((r.del || {})[k] || 0)) return null;
+    return { meta: migrate(m.data()), games, reviews, deck };
+  } catch (e) { return null; }
+}
+// How long the server may take before the start goes on from this device's copy: until 1.6 s after the page began (at least 0.25 s from now), so
+// the first screen is up in about 3 s on any link (the app's other waits at the start end at about the same moments: app.js bootLeft)
+export const LOCAL_WAIT_AT = 1600;
+const localWait = () => Math.max(250, LOCAL_WAIT_AT - (typeof performance !== 'undefined' ? performance.now() : 0));
+// onMeta(meta): called with the saved settings as soon as they are read, while the games, reviews and cards still load; onProgress(coll, n).
+// -> { meta, games, reviews, deck }; from this device's copy (when the server did not answer in LOCAL_WAIT_MS or the person chose Open offline)
+// also { fromCache: true, refresh: Promise of the server's copy }: the caller merges that when it comes (and asks `reload` again if it fails).
+export async function loadAll(onMeta, onProgress) {
+  if (mode !== 'db') { ready = true; return { meta: mem.meta, games: [], reviews: [], deck: [] }; }
+  ready = false;
+  let metaGiven = false;
+  const once = m => { if (!metaGiven) { metaGiven = true; if (onMeta) onMeta(m); } };
+  const server = fromServer(once, onProgress);
+  server.catch(() => {});
+  const local = hasFull() ? await fromDevice() : null;
+  if (!local) { const r = await Promise.race([server, gaveUpP().then(() => null)]); if (!r) throw { code: 'unavailable', message: 'You chose to open offline, and this device has no copy of your progress yet' }; ready = true; return r; }
+  const first = await Promise.race([server.then(v => ({ v }), e => ({ e })), delay(localWait()).then(() => null), gaveUpP().then(() => null)]);
+  if (first && first.v) { ready = true; return first.v; }
+  if (first && first.e && (first.e.code === 'permission-denied' || first.e.code === 'unauthenticated')) throw first.e;
+  at('device copy');
+  once(local.meta);
+  ready = true;
+  return { ...local, fromCache: true, refresh: server };
+}
+// the server's copy again (after a failed or stalled one), same rules
+export const reload = onProgress => fromServer(null, onProgress);
+const removed = new Set();
+export const wasRemoved = (coll, id) => removed.has(coll + '/' + id); // deleted on this device since the start: a server copy read earlier must not bring it back
 
 // ---- writes ----
 const queue = new Map(); // key -> { ref, body, running, tries, timer }
 const listeners = new Set();
 let lastError = null;
 export function onSaveState(f) { listeners.add(f); }
-const pendingCount = () => [...queue.values()].filter(q => q.body || q.running).length;
+const pendingCount = () => [...queue.entries()].filter(([k, q]) => (q.body || q.running) && !(holding && heldKey(k))).length;
 function emit() { for (const f of listeners) f(pendingCount(), lastError); }
 const fatal = e => e && ['invalid_argument', 'quota_exceeded', 'revoked', 'not_granted', 'permission-denied', 'invalid-argument', 'resource-exhausted'].includes(e.code);
+// ---- held writes and the device's journal ----
+// While the start runs from this device's copy (loadAll's fromCache) the documents a stale copy could overwrite on the server (the settings, every deck
+// document: the review items and the move-card maps) are not written: the server's copy is merged in first (js/merge.js, app.js mergeServer) and the
+// writes that follow carry the merged state. They are held until that merge is done, never by a timer: on a link that hangs, yesterday's copy must
+// not be queued by Firestore to overwrite the server's when the link returns. Every write of those documents is also kept on this device (the
+// journal, in the kv store below, keyed by account and profile) from the moment it is made until the server has it, so closing the app offline loses
+// nothing: the next start merges the journal with what it loads (journalLoad; app.js applyJournal) and writes the result.
+let holding = false, journalBase = null, jTimer = null, jUid = '';
+const heldKey = k => k === 'meta' || k.startsWith('deck/');
+const journal = new Map(); // key -> { key, coll, id, body }: written or held, not yet acknowledged
+export function holdWrites(baseMeta) { holding = true; journalBase = baseMeta ? JSON.parse(JSON.stringify(baseMeta)) : null; persistSoon(); emit(); }
+export const holdingWrites = () => holding;
+// the settings as the server last had them (what this device's changes to them are measured against, in the next start's three-way merge)
+export function setBase(meta) { journalBase = meta ? JSON.parse(JSON.stringify(meta)) : null; persistSoon(); }
+// fix(coll, id, body) -> the body to write, or null to write nothing (the server already has it)
+export function releaseWrites(fix) {
+  if (!holding) return;
+  holding = false;
+  const keys = [...queue.keys()].filter(heldKey);
+  for (const key of keys) {
+    const q = queue.get(key), j = journal.get(key); if (!q || !q.body) continue;
+    let nb = q.body; try { nb = fix(j ? j.coll : null, j ? j.id : null, q.body); } catch (e) { nb = q.body; }
+    if (nb === null) { q.body = null; journal.delete(key); } else { q.body = nb; if (j) j.body = nb; }
+  }
+  for (const key of keys) { const q = queue.get(key); if (q && !q.body && !q.running) queue.delete(key); else pump(key); }
+  persistSoon(); emit();
+}
+const jKey = () => 'journal:' + (user ? user.uid : jUid);
+function persistSoon() { clearTimeout(jTimer); jTimer = setTimeout(persistNow, 300); }
+function persistNow() {
+  clearTimeout(jTimer); jTimer = null;
+  const docs = [...journal.values()];
+  return cachePut(jKey(), docs.length ? { base: journalBase, docs } : null).catch(() => false);
+}
+if (typeof document !== 'undefined') document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden' && jTimer) persistNow(); });
+// the journal this device kept (null when none). Its documents go back into the queue's journal, so they stay on the device until a write succeeds.
+export async function journalLoad() {
+  const rec = await cacheGet(jKey()).catch(() => null);
+  if (!rec || !rec.docs || !rec.docs.length) return null;
+  for (const d of rec.docs) if (!journal.has(d.key)) journal.set(d.key, d);
+  if (!journalBase) journalBase = rec.base || null;
+  return rec;
+}
+export const journalDrop = key => { if (journal.delete(key)) persistSoon(); };
+export const journalHas = key => journal.has(key);
+export const wasJournaled = (coll, id) => journal.has(coll === null ? 'meta' : coll + '/' + id);
 async function pump(key) {
   const q = queue.get(key);
   if (!q || q.running || !q.body) return;
+  if (holding && heldKey(key)) return;
   q.running = true; clearTimeout(q.timer);
   const body = q.body; q.body = null; emit();
   try {
     if (body.__delete) await q.ref.delete(); else await q.ref.set(body);
     q.tries = 0; lastError = null;
+    const j = journal.get(key); if (j && j.body === body) { journal.delete(key); persistSoon(); }
+    if (key === 'meta' && !body.__delete) { journalBase = JSON.parse(JSON.stringify(body)); }
   } catch (e) {
     lastError = e;
     if (!q.body) q.body = body; // keep it, unless a newer body already replaced it
@@ -130,7 +264,8 @@ async function pump(key) {
   if (!q.body && !q.running) queue.delete(key);
   emit();
 }
-function enqueue(key, ref, body) {
+function enqueue(key, ref, body, jr) {
+  if (jr && heldKey(key)) { journal.set(key, { key, coll: jr[0], id: jr[1], body }); persistSoon(); }
   let q = queue.get(key);
   if (!q) queue.set(key, q = { ref, body: null, running: false, tries: 0, timer: null });
   q.ref = ref; q.body = body;
@@ -146,14 +281,15 @@ export function saveMeta(meta) {
   if (!ready) return Promise.resolve();
   const body = JSON.parse(JSON.stringify({ ...meta, v: SCHEMA }));
   if (mode !== 'db') { mem.meta = body; return Promise.resolve(); }
-  return enqueue('meta', base, pack(body));
+  return enqueue('meta', base, pack(body), [null, 'meta']);
 }
 export function put(coll, id, body) {
   if (!ready) return Promise.resolve();
   const b = JSON.parse(JSON.stringify({ ...body, v: SCHEMA }));
   if (mode !== 'db') { mem[coll][id] = b; return Promise.resolve(); }
+  removed.delete(coll + '/' + id);
   if (!b.pending) deferred.delete(coll + '/' + id); // (a checkpoint kept here is older than this)
-  return enqueue(coll + '/' + id, base.collection(coll).doc(id), pack(b));
+  return enqueue(coll + '/' + id, base.collection(coll).doc(id), pack(b), [coll, id]);
 }
 // A game saved part way (pending: true) never replaces a finished copy: another device or the cloud job may have finished it (docs/cloud-analysis.md).
 // Online it is read and written in one transaction. When that cannot be done (offline, slow) the checkpoint stays on this device only, in `deferred`
@@ -204,8 +340,8 @@ export async function putPending(coll, id, body) {
 export function remove(coll, id) {
   if (!ready) return Promise.resolve();
   if (mode !== 'db') { delete mem[coll][id]; return Promise.resolve(); }
-  deferred.delete(coll + '/' + id);
-  return enqueue(coll + '/' + id, base.collection(coll).doc(id), { __delete: true });
+  deferred.delete(coll + '/' + id); removed.add(coll + '/' + id); noteDeleted(coll);
+  return enqueue(coll + '/' + id, base.collection(coll).doc(id), { __delete: true }, [coll, id]);
 }
 // The move cards of one tree live in the deck collection as one document, id 'cards-<tree>', kind 'cards', the map packed as JSON text.
 // The app splits them off the deck on load (splitCards), so they are never review items.
@@ -249,7 +385,7 @@ export async function eraseProfile(onStep) {
   deferred.clear(); clearTimeout(flushTimer); flushTimer = null;
   for (const q of queue.values()) { q.body = null; clearTimeout(q.timer); }
   for (let i = 0; i < 100 && [...queue.values()].some(q => q.running); i++) await new Promise(r => setTimeout(r, 50));
-  queue.clear(); emit();
+  queue.clear(); journal.clear(); holding = false; persistSoon(); emit();
   if (mode !== 'db') {
     const n = Object.fromEntries(COLLS.map(c => [c, Object.keys((mem && mem[c]) || {}).length])); n.meta = mem && mem.meta ? 1 : 0;
     mem = { meta: null, games: {}, reviews: {}, deck: {} };

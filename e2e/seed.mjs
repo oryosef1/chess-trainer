@@ -72,7 +72,7 @@ export async function queueCase({ url, browser, lang }) {
     check(db.data.games[control.id] && db.data.games[control.id].pending, 'the other game is still a pending game in the saved data');
     // the next start: nothing of the five is queued again
     await page.reload({ waitUntil: 'commit' }); await ready(page);
-    await page.waitForFunction(() => window.__ct && window.__ct.S.roast.sync, null, { timeout: 60000 });
+    await page.waitForFunction(() => window.__ct && window.__ct.S.roast.sync && window.__ct.S.seedCount, null, { timeout: 60000 }); // (this device has read its profile before: the first screen does not wait for the late seed, which comes in after it)
     const st2 = await page.evaluate(ids => ({ queue: __ct.S.queue.map(g => g.id), cur: [...window.__cur], have: ids.filter(i => __ct.S.byId[i]).length }), ids);
     check(!st2.queue.some(i => ids.includes(i)) && !st2.cur.some(i => ids.includes(i)) && st2.have === ids.length, 'the next start does not queue them again: ' + JSON.stringify(st2));
   } catch (e) { failures.push(`${lang}: crashed: ` + e.message.split('\n')[0]); }

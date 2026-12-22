@@ -345,6 +345,39 @@ first screen up and the page idle); on a returning computer whose full engine is
 connection is cellular or saving data, while a phone's background analysis waits for the first screen that needs the engine (the analysis
 board, a review, a game). `tools/engine_quality.mjs` measures the two builds at the app's budgets (docs/notes/2026-12-18-perf.md).
 
+## A bad mobile link (start from this device's copy)
+
+Or's phone stuck on "Loading your training" on 4G (2026-12-21): the start waited for the network at every step (Firebase's sign-in check, the
+saved settings with `getDocFromServer`, a page of up to 1000 games, the 3.6 MB seed, the list of profiles, drill D's file), each with a timeout
+of 15 to 30 s or none, and refused the SDK's own local copy (`fromCache` was an error). Now (`js/store.js` `loadAll`, `bootUser`; `js/app.js`
+`loadSaved`, `startRefresh`, `mergeServer`; `js/merge.js`; e2e `e2e/slownet.mjs`): a device that read its whole profile once (`ctFull:<uid>:<profile>`
+in localStorage, with the counts of that read) draws Today from the SDK's persistent copy (`cacheSizeBytes` unlimited, so nothing is evicted; a copy
+with fewer documents than the full read, less this device's own deletes, is no copy) when the server has not answered by about 1.6 s after the page
+began (every other wait of the start ends by about 2.7 s: `bootLeft`), shows "Syncing…" and reads the server in the background. The sign-in check
+goes on with the uid the device kept (`ctUid`) after 1.5 s; the real answer fills in the user, and another account (or none) is a lost sign-in.
+**Firestore serves nothing, not even its own cache, until Auth has answered**, and Auth waits for its first `accounts:lookup` (30 to 60 s on a hung link;
+measured with the real 10.12.2 SDK): `js/startfetch.js` gives that one lookup 1.2 s on a device that signed in before (not at a first sign-in, not while
+a redirect sign-in is under way), then fails it like a network error, so the stored user is kept and the device copy reads at once (`node e2e/fbreal.mjs`:
+the real SDK through `js/fb.js`; it needs the internet for gstatic, so it is not in `e2e/run.mjs`; `e2e/fakefb.mjs` makes its Firestore wait for its fake Auth
+the same way). `getRedirectResult` only waits after a redirect sign-in; Firestore uses `experimentalAutoDetectLongPolling`; collections are read in pages
+whose size starts at 40, doubles (to 1000) while pages come in under 1.5 s and halves (not under 20) after a timeout (`js/pagesize.js`), with retries and
+a progress line (`#bootnote`); after 8 s the loading screen adds a card with the stage and Open offline / Try again. The waits of a start, in order: the
+guarded lookup 1.2 s, the sign-in race 1.5 s (`AUTH_WAIT_MS`), the server race for the device copy until 1.6 s after the page began (at least 0.25 s from
+then), the device copy read 3 s at most, then the seed (2.2 s), profiles (2.3 s), drill D's file (2.5 s) and the kept positions (2.7 s) each at least 80 ms.
+
+**A stale start never overwrites the other device.** Until the server's copy is merged in, the settings and every deck document (review items and the
+move-card maps) are held, not written (`store.holdWrites`), never released by a timer; each such write is also kept on the device from the moment it is
+made until the server has it (the journal, kv store key `journal:<uid>` per profile, with the settings it started from). Closing the app offline loses
+nothing: the next start merges the journal with what it loads (`applyJournal`) and writes the result. The merge is `js/merge.js` (pure, `tests/merge.test.mjs`):
+cards and deck items go one by one to the later review (`last`; a tie: more reviews, then learned earlier; a retired item beats a live one), in place so an
+open drill holds the live item; a card or item only one side has is kept; the settings go three ways (the copy the start began from, ours, the server's).
+Where both sides changed a settings field: counters add the work of both (`xp.total`, `xp.today` on one day, `puz`/`calc` `games`/`solved`, `rush.runs`);
+`hist`, `daily` (same day), `devs`, `rush`, `vision`, `see`, `spar` and anything named best/streak/longest key by key, the larger number; every list joins
+(`converted`, `fzFixed`, `rookDone`, `bossBeaten`, `puz.seen`, the logs); another day's `daily` or `xp` day is the later day. **Still ours** (the open app's
+value, written last): a rating or other number both sides changed (`puz.rating`, `calc.rating`, the drill ratings), every string, flag and setting.
+`CT_E2E=slownet npm run e2e` (slow 4G, lossy, Firestore hanging, the sign-in check hanging, a fresh device and the way out; a stale start where the
+other device saved newer cards and settings; an offline session closed and reopened; a partial copy; the sign-in answers).
+
 ## See it blind
 
 Board visualisation without a board (`docs/specs/2026-12-19-visualise.md`): Train > See it blind. Five drills, each with its own level (1 to 8, up at 80% right, down at 40%): Squares (colours, diagonals, knight moves, timed), Paths (knight, bishop and king distances), Follow the moves (a position from his games or lines, then 2 to 8 moves as text, then questions), Blind puzzles (mate in 1 or 2 and one-move tactics as a piece list) and Your lines, blind (a learned line said with no board; a clean recitation grades its cards Good once a day). A sixth mode is a whole blind game against the computer (his colour, the play-out's strengths, the normal start or a midgame from his games) that ends by revealing the board and can be reviewed on the analysis board. Shared: the move picker (`pickerPress`, `resolveMove` in `js/blind.js`), a 2 s peek that costs 3 points, a score and a streak per drill, and the summary after each round. Progress is `S.meta.see`. A switch on the Train page puts one round a day in the Calculation block of Today. The questions and levels are pure (`js/blind.js`, `tests/blind.test.mjs`), the words are `js/blindtext.js` with Hebrew in `js/i18n-he-blind.js`, the screens are `js/blindui.js`, the styles `css/blind.css`, the browser test `e2e/blind.mjs`.

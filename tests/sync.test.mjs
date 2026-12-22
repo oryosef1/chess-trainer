@@ -208,7 +208,8 @@ test('one failing game does not stop the relabel', () => {
 test('loadSaved renders without waiting for the relabel', () => {
   // (a source check: app.js needs a browser, so the wiring cannot be run in node; the slicing itself is tested above)
   const src = readFileSync(new URL('../js/app.js', import.meta.url), 'utf8');
-  const body = src.slice(src.indexOf('async function loadSaved()'), src.indexOf('function pruneDeck()'));
+  const body = src.slice(src.indexOf('function ingestGames('), src.indexOf('function pruneDeck()')); // (loadSaved and the background merge both go through ingestGames)
+  assert.match(src.slice(src.indexOf('async function loadSaved()'), src.indexOf('function startRefresh')), /ingestGames\(sp0\.finished\)/, 'loadSaved ingests the games through ingestGames');
   assert.match(body, /relabelLater\(relabel\)/); assert.doesNotMatch(body, /await relabel|labelCounts\(/, 'no labelling inside the load');
   assert.match(src, /function relabelLater[^]*?relabelInChunks\(/);
   assert.match(body, /lazy: needLab/, 'a game without current labels gets a placeholder first');

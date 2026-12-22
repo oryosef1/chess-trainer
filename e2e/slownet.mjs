@@ -1,0 +1,292 @@
+// The start on a bad mobile link (Or's phone on 4G: stuck on "loading saved games", 2026-12-21). The real load path (db mode, the fake Firestore of
+// e2e/fakefb.mjs with its local copy on: ?fscache=1), and the link made bad where the fake's traffic goes: its requests (the test's db server, the seed
+// and the other data files) go through ONE shared slow link (400 kbit/s, 400 ms round trip), a lossy one (150 kbit/s, 800 ms, every other request dropped)
+// or a stall (the requests hang). The app's own code is not slowed: a returning phone has it in its cache.
+// Rule: a returning device (one that read its profile once) draws Today from what it kept within 3 s, whatever the network; the network sync goes on
+// in the background ("Syncing…") and merges when it comes; and a stalled link that comes back brings in what another device saved meanwhile.
+// A fresh device (nothing kept) on the slow link shows how far the download is and, after 8 s, the way out (Open offline); with nothing to open it
+// says so and trains without saving.
+//   node e2e/slownet.mjs      (CT_E2E=slownet for npm run e2e)
+import { chromium } from 'playwright';
+import { fileURLToPath } from 'node:url';
+import { launch } from './helpers.mjs';
+import { installFake, dbServer } from './fakefb.mjs';
+import { serve } from './serve.mjs';
+
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+const drawn = page => page.waitForFunction(() => window.__boot === '' && document.querySelector('#view')?.children.length > 0 && !document.querySelector('#view .skel'), null, { timeout: 120000 });
+// the data the page asks for outside the app's code, and the one shared link they cross
+const DATA = [/\/data\/[^/]+\.json$/];
+function link(ctx, db, { kbit = 400, rtt = 400, drop = 0, stall = false }) {
+  const st = { free: 0, n: 0, held: [], stall, kbit, rtt, drop, bytes: 0 };
+  const go = async route => {
+    const u = route.request().url();
+    if (!u.startsWith(db.url) && !DATA.some(r => r.test(u))) return route.fallback();
+    if (st.stall && u.startsWith(db.url)) return new Promise(res => st.held.push(() => { res(); go(route).catch(() => {}); })); // (held until the stall is lifted)
+    if (st.drop && u.startsWith(db.url) && ++st.n % st.drop === 0) { await sleep(st.rtt); return route.abort('connectionreset'); }
+    let r; try { r = await route.fetch(); } catch (e) { return route.abort().catch(() => {}); }
+    let body; try { body = await r.body(); } catch (e) { return route.abort().catch(() => {}); } const now = Date.now();
+    st.free = Math.max(st.free, now) + (body.length / (st.kbit * 125)) * 1000; st.bytes += body.length; // (kbit/s -> bytes/ms: 125 per kbit)
+    await sleep(Math.max(0, st.free - now) + st.rtt);
+    await route.fulfill({ response: r, body }).catch(() => {});
+  };
+  ctx.route('**/*', go);
+  return { st, lift: () => { st.stall = false; for (const f of st.held.splice(0)) f(); } };
+}
+const S = page => page.evaluate(() => { const s = window.__ct && window.__ct.S; return s ? { games: s.games.length, review: !!s.reviews['rv-new'], xp: (s.meta.xp || {}).total, seed: s.seedCount, syncing: !!s.syncing } : null; });
+const note = page => page.evaluate(() => ({ boot: document.getElementById('bootnote')?.textContent || '', stuck: !!document.getElementById('stuckcard'), card: document.getElementById('stuckcard')?.textContent || '', sync: document.getElementById('syncstate')?.textContent || '' }));
+const QS = (db, extra = '') => `/?fsurl=${encodeURIComponent(db.url)}&fscache=1&dev=1${extra}#today`;
+
+
+// ---- progress on two devices must both reach the database (a start from a stale copy, an offline session closed and reopened) ----
+const T0 = Date.now() - 5 * 864e5;
+const card = (last, reps, extra = {}) => ({ S: 3, D: 5, due: '2026-12-25', reps, lapses: 0, learnedAt: T0, last, ...extra });
+const cardsDoc = (K, map) => ({ id: 'cards-' + K, kind: 'cards', tree: K, v: 1, __json: JSON.stringify({ id: 'cards-' + K, kind: 'cards', tree: K, cards: map }) });
+const item = (id, last, reps) => ({ id, kind: 'tst', due: '2026-12-25', step: reps, reps, lapses: 0, last, v: 1 });
+const stored = (db, K) => JSON.parse(db.data.deck['cards-' + K].__json).cards;
+const poll = async (f, ms = 60000) => { const t = Date.now(); while (Date.now() - t < ms) { if (await f()) return true; await sleep(300); } return false; };
+// the first start, on a good link: the device keeps a copy that holds two cards maps' worth of progress (cards c1..c3, deck items d1)
+async function firstStart(ctx, url, db) {
+  const page = await ctx.newPage();
+  await page.goto(`${url}${QS(db)}`, { waitUntil: 'commit' }); await drawn(page);
+  const K = await page.evaluate(() => Object.keys(window.__ct.TREES)[0]);
+  await page.evaluate(async ([K, T0]) => {
+    const mk = (last, reps) => ({ S: 3, D: 5, due: '2026-12-25', reps, lapses: 0, learnedAt: T0, last });
+    const { S, store } = window.__ct, m = { c1: mk(T0 + 1000, 1), c2: mk(T0 + 2000, 1), c3: mk(T0 + 3000, 1) };
+    S.cards[K] = m; await store.putCards(K, m);
+    const d1 = { id: 't-d1', kind: 'tst', due: '2026-12-25', step: 1, reps: 1, lapses: 0, last: T0 + 5000 };
+    S.deck['t-d1'] = d1; await store.put('deck', 't-d1', d1);
+    S.meta.xp = { ...(S.meta.xp || {}), total: 900 }; S.meta.converted = ['a']; await store.saveMeta(S.meta);
+  }, [K, T0]);
+  await poll(async () => db.data.deck['cards-' + K] && db.data.deck['t-d1'] && (db.data.meta.converted || []).includes('a'), 20000);
+  await sleep(1500); await page.close();
+  return K;
+}
+// what the other device saved meanwhile: card c1 reviewed later, a new card c4, deck item d1 graded later, settings: more xp, a day logged, a converted position
+function otherDevice(db, K) {
+  db.data.deck['cards-' + K] = cardsDoc(K, { ...stored(db, K), c1: card(T0 + 9000, 2), c4: card(T0 + 4000, 0) });
+  db.data.deck['t-d1'] = item('t-d1', T0 + 9500, 3);
+  db.data.meta = { ...db.data.meta, xp: { ...(db.data.meta.xp || {}), total: 1500 }, hist: { ...(db.data.meta.hist || {}), '2026-12-01': { newPos: 5 } }, converted: ['a', 'x'] };
+}
+// the person's own progress on the stale start: card c2 graded, a new deck item d2, more xp and a converted position
+const ownProgress = (page, K) => page.evaluate(async ([K, T0]) => {
+  const { S, CD, store } = window.__ct, m = S.cards[K];
+  m.c2 = CD.review(m.c2, 3, { today: CD.localDate(), now: Date.now(), id: 'c2' }); await store.putCards(K, m);
+  const d2 = { id: 't-d2', kind: 'tst', due: '2026-12-25', step: 1, reps: 1, lapses: 0, last: Date.now() }; S.deck['t-d2'] = d2; await store.put('deck', 't-d2', d2);
+  S.meta.xp = { ...S.meta.xp, total: S.meta.xp.total + 10 }; S.meta.converted = [...(S.meta.converted || []), 'y']; await store.saveMeta(S.meta);
+}, [K, T0]);
+function checkBoth(check, db, K, tag) {
+  const c = stored(db, K), m = db.data.meta, d1 = db.data.deck['t-d1'], d2 = db.data.deck['t-d2'];
+  check(c.c1 && c.c1.last === T0 + 9000 && c.c1.reps === 2, `${tag}: card c1, reviewed later on the other device, is kept (${JSON.stringify(c.c1)})`);
+  check(c.c4, `${tag}: card c4, new on the other device, is kept`);
+  check(c.c2 && c.c2.last > T0 + 2000 && c.c2.reps === 2, `${tag}: card c2, graded here, is kept (${JSON.stringify(c.c2)})`);
+  check(c.c3, `${tag}: card c3 is kept`);
+  check(d1 && d1.last === T0 + 9500, `${tag}: deck item d1, graded later on the other device, is not overwritten (${JSON.stringify(d1)})`);
+  check(d2 && d2.reps === 1, `${tag}: deck item d2, new here, is saved`);
+  check(m.xp && m.xp.total === 1510, `${tag}: xp is both devices' (900 + 10 + 600): ${JSON.stringify(m.xp)}`);
+  check(m.hist && m.hist['2026-12-01'], `${tag}: the day the other device logged is kept`);
+  check([...(m.converted || [])].sort().join() === 'a,x,y', `${tag}: converted positions of both: ${JSON.stringify(m.converted)}`);
+}
+async function copyAndAuth({ url, browser, check }) {
+  // C. the device's copy lost documents (Firestore's cache evicts): it is no copy, the start waits for the server like a new device
+  {
+    const db = await dbServer(60);
+    const { ctx, close } = await launch({ phone: true, baseURL: url, browser });
+    await installFake(ctx);
+    try {
+      await firstStart(ctx, url, db);
+      const pg0 = await ctx.newPage(); await pg0.goto('about:blank');
+      await pg0.goto(`${url}/robots.txt`).catch(() => {}); // (the origin's storage)
+      await pg0.evaluate(() => { const c = JSON.parse(localStorage.getItem('fakefs:cache') || '{}'); let n = 0; for (const k of Object.keys(c)) if (/\/games\//.test(k) && n++ < 5) delete c[k]; localStorage.setItem('fakefs:cache', JSON.stringify(c)); });
+      await pg0.close();
+      const lk = link(ctx, db, { stall: true });
+      const pg = await ctx.newPage(); await pg.goto(`${url}${QS(db)}`, { waitUntil: 'commit' });
+      await sleep(5000);
+      check(await pg.evaluate(() => !!document.querySelector('#view .skel')), 'partial copy: a copy with documents missing is not drawn from (the start waits for the server)');
+      lk.st.kbit = 40000; lk.st.rtt = 20; lk.st.free = 0; lk.lift();
+      await drawn(pg);
+      check((await S(pg)).games >= 60, 'partial copy: with the server back the whole profile loads');
+    } catch (e) { check(false, 'partial copy: ' + e.message); }
+    await close(); db.close();
+  }
+  // D. the sign-in check is slow: the real answer fills in the user (same account) or counts as a lost sign-in (another account)
+  for (const c of [{ name: 'same account', uid: 'u1' }, { name: 'another account', uid: 'u2' }]) {
+    const db = await dbServer(60);
+    const { ctx, close } = await launch({ phone: true, baseURL: url, browser });
+    await installFake(ctx);
+    try {
+      await firstStart(ctx, url, db);
+      // (a redirect sign-in was started here: no guard on the lookup, the real answer comes after 2.5 s; the start goes on with the kept uid at 1.5 s, and the device copy is read when Auth has answered, as the real SDK does)
+      const p0 = await ctx.newPage(); await p0.goto(`${url}/robots.txt`).catch(() => {}); await p0.evaluate(() => localStorage.setItem('ctRedirect', '1')); await p0.close();
+      const pg = await ctx.newPage(); await pg.goto(`${url}${QS(db, '&authlat=2500&authuid=' + c.uid)}`, { waitUntil: 'commit' }); await drawn(pg);
+      if (c.uid === 'u1') {
+        await pg.waitForFunction(() => window.__ct.store.user.email === 'or@example.com' && !window.__ct.store.user.provisional, null, { timeout: 15000 }).catch(() => {});
+        const u = await pg.evaluate(() => ({ prov: !!window.__ct.store.user.provisional, email: window.__ct.store.user.email }));
+        check(!u.prov && u.email === 'or@example.com', `auth (${c.name}): the real answer fills in the user (${JSON.stringify(u)})`);
+      } else {
+        await pg.waitForFunction(() => localStorage.getItem('ctUid') !== 'u1', null, { timeout: 20000 }).catch(() => {});
+        check(await pg.evaluate(() => localStorage.getItem('ctUid') !== 'u1'), `auth (${c.name}): another uid than the kept one is a lost sign-in (the kept account is forgotten, the page starts again)`);
+      }
+    } catch (e) { check(false, `auth (${c.name}): ` + e.message); }
+    await close(); db.close();
+  }
+}
+async function staleMerge({ url, browser, check }) {
+  // A. a stale start (the link hangs), the person grades a card before the server answers, then the server answers
+  {
+    const db = await dbServer(60);
+    const { ctx, close } = await launch({ phone: true, baseURL: url, browser });
+    await installFake(ctx);
+    try {
+      const K = await firstStart(ctx, url, db);
+      otherDevice(db, K);
+      const lk = link(ctx, db, { stall: true });
+      const pg = await ctx.newPage(); await pg.goto(`${url}${QS(db)}`, { waitUntil: 'commit' }); await drawn(pg);
+      await pg.evaluate(() => { window.__d1 = window.__ct.S.deck['t-d1']; window.__c = window.__ct.S.cards; }); // (what an open session holds)
+      await ownProgress(pg, K); await sleep(16500); // (past the old 15 s timer: the held writes are never released by a timer)
+      const calls = await pg.evaluate(() => window.__fsCalls.filter(c => /^set /.test(c)));
+      check(!calls.some(c => /\/data\/app$|deck\//.test(c)), `stale start: nothing of the settings, cards or deck is written while the server has not answered (${calls.join(', ')})`);
+      check(db.data.meta.xp.total === 1500, 'stale start: the server still has the other device\'s xp');
+      lk.st.kbit = 40000; lk.st.rtt = 20; lk.st.free = 0; lk.lift();
+      await pg.waitForFunction(() => window.__ct.S.syncing === false, null, { timeout: 60000 }).catch(() => {});
+      await poll(async () => { try { return stored(db, K).c2.reps === 2 && db.data.deck['t-d2'] && db.data.meta.xp.total === 1510; } catch (e) { return false; } }, 30000);
+      checkBoth(check, db, K, 'stale start');
+      const mine = await pg.evaluate(K => ({ c1: window.__ct.S.cards[K].c1.reps, c2: window.__ct.S.cards[K].c2.reps, xp: window.__ct.S.meta.xp.total }), K);
+      check(mine.c1 === 2 && mine.c2 === 2 && mine.xp === 1510, `stale start: the open app shows both devices' progress too (${JSON.stringify(mine)})`);
+      check(await pg.evaluate(() => window.__d1.last === window.__ct.S.deck['t-d1'].last && window.__d1.reps === 3), 'stale start: a deck item an open session holds is the live merged one (its next write is not the stale copy)');
+    } catch (e) { check(false, 'stale start: ' + e.message); }
+    await close(); db.close();
+  }
+  // B. an offline session: the start, the grading, the app closed, another device saves, the app reopened online
+  {
+    const db = await dbServer(60);
+    const { ctx, close } = await launch({ phone: true, baseURL: url, browser });
+    await installFake(ctx);
+    try {
+      const K = await firstStart(ctx, url, db);
+      const lk = link(ctx, db, { stall: true });
+      const pg = await ctx.newPage(); await pg.goto(`${url}${QS(db)}`, { waitUntil: 'commit' }); await drawn(pg);
+      await ownProgress(pg, K); await sleep(1500); // (the held documents are kept on the device)
+      await pg.close();
+      check(db.data.meta.xp.total === 900 && !db.data.deck['t-d2'], 'offline session: nothing reached the database while offline');
+      otherDevice(db, K);
+      lk.st.stall = false; lk.st.kbit = 40000; lk.st.rtt = 20; lk.st.free = 0; lk.lift();
+      const p3 = await ctx.newPage(); await p3.goto(`${url}${QS(db)}`, { waitUntil: 'commit' }); await drawn(p3);
+      await poll(async () => { try { return stored(db, K).c2.reps === 2 && db.data.deck['t-d2'] && db.data.meta.xp.total === 1510; } catch (e) { return false; } }, 40000);
+      checkBoth(check, db, K, 'offline session');
+      const mine = await p3.evaluate(K => ({ c1: window.__ct.S.cards[K].c1.reps, c2: window.__ct.S.cards[K].c2.reps, xp: window.__ct.S.meta.xp.total, d2: !!window.__ct.S.deck['t-d2'] }), K);
+      check(mine.c1 === 2 && mine.c2 === 2 && mine.xp === 1510 && mine.d2, `offline session: the reopened app has both (${JSON.stringify(mine)})`);
+      await sleep(1500);
+      check((await p3.evaluate(() => window.__ct.store.cacheGet('journal:u1'))) == null, 'offline session: the device\'s held copy is cleared once the merged write succeeded');
+    } catch (e) { check(false, 'offline session: ' + e.message); }
+    await close(); db.close();
+  }
+}
+
+export async function slownet({ url, browser }) {
+  const failures = [], check = (c, m) => { if (!c) failures.push(m); return c; };
+  const only = process.env.SLOWNET_ONLY || '';
+  if (only === 'merge') { await staleMerge({ url, browser, check }); await copyAndAuth({ url, browser, check }); for (const f of failures) console.log('  FAIL ' + f); console.log(failures.length ? `slownet(merge): ${failures.length} failures` : 'slownet(merge): ok'); return failures.length; }
+
+  const pick0 = (process.env.SLOWNET_PROFILES || '').trim();
+  if (!pick0) { await staleMerge({ url, browser, check }); await copyAndAuth({ url, browser, check }); }
+
+  // ---- a returning device, under each link ----
+  const profiles = [
+    { name: 'slow 4G (400 kbit/s, 400 ms)', kbit: 400, rtt: 400 },
+    { name: 'lossy (150 kbit/s, 800 ms, half the requests dropped)', kbit: 150, rtt: 800, drop: 2 },
+    { name: 'online but Firestore hangs', stall: true },
+    { name: 'Firebase sign-in check and redirect check hang (30 s)', kbit: 400, rtt: 400, extra: '&authlat=30000&rrlat=30000' },
+  ];
+  const pick = (process.env.SLOWNET_PROFILES || '').split(',').filter(Boolean).map(Number);
+  for (const [pi, p] of profiles.entries()) {
+    if (pick.length && !pick.includes(pi)) continue;
+    const db = await dbServer(60);
+    const { page, ctx, close } = await launch({ phone: true, baseURL: url, browser });
+    await installFake(ctx);
+    try {
+      // 1. the first start on a good link: it reads everything and keeps it
+      await page.goto(`${url}${QS(db)}`, { waitUntil: 'commit' }); await drawn(page);
+      const a = await S(page); check(a && a.games >= 60, `${p.name}: the first start loaded his games (${JSON.stringify(a)})`);
+      await sleep(1500); await page.close();
+      // another device saved things meanwhile
+      db.data.reviews['rv-new'] = { id: 'rv-new', v: 1, note: 'from another device' }; db.data.meta = { ...db.data.meta, xp: { total: 1500 } };
+      // 2. the next start, on the bad link
+      const lk = link(ctx, db, p);
+      const pg = await ctx.newPage();
+      const t0 = Date.now();
+      await pg.goto(`${url}${QS(db, p.extra || '')}`, { waitUntil: 'commit' });
+      await drawn(pg).catch(() => {});
+      const ms = Date.now() - t0, ok = await pg.evaluate(() => window.__boot === '' && !document.querySelector('#view .skel') && !!document.querySelector('#view')?.children.length);
+      check(ok, `${p.name}: Today never drew (boot "${await pg.evaluate(() => window.__boot)}")`);
+      check(ms < 3000, `${p.name}: Today within 3 s from what the device kept (${ms} ms)`);
+      const b = await S(pg), n = await note(pg);
+      check(b && b.games >= 60, `${p.name}: his games are on Today's screen from the device copy (${JSON.stringify(b)})`);
+      check(!n.stuck, `${p.name}: no stuck screen`);
+      console.log(`  ${p.name}: Today in ${ms} ms; ${JSON.stringify(b)}; ${JSON.stringify(n.sync)}`);
+      // 3. the app works while the network does not: a tap on another tab draws at once
+      await pg.evaluate(() => { location.hash = 'games'; }); await pg.waitForTimeout(700);
+      check(await pg.evaluate(() => !!document.querySelector('#view .list, #view .item, #view h1')), `${p.name}: another page opens while the network is bad`);
+      // 4. the link comes back: the server's copy merges (no wait for the slow ones: the lossy and slow links finish by themselves)
+      if (p.stall) check((await note(pg)).sync !== '', `${p.name}: the page says it is syncing or not synced (${JSON.stringify((await note(pg)).sync)})`);
+      lk.st.kbit = 4000; lk.st.rtt = 50; lk.st.drop = 0; lk.st.free = 0; lk.lift(); // (the link comes back, good)
+      await pg.waitForFunction(() => { const s = window.__ct && window.__ct.S; return s && s.reviews['rv-new'] && (s.meta.xp || {}).total === 1500 && !s.syncing; }, null, { timeout: 120000 }).catch(() => {});
+      const c = await S(pg);
+      check(c && c.review && c.xp === 1500 && !c.syncing, `${p.name}: what another device saved came in after the link was back (${JSON.stringify(c)})`);
+      check(!(await note(pg)).sync, `${p.name}: the syncing note is gone`);
+    } catch (e) { check(false, `${p.name}: ${e.message}`); }
+    await close(); db.close();
+  }
+
+  // ---- a fresh device on the slow link: progress, then the way out ----
+  if (!pick.length) {
+    const db = await dbServer(30);
+    const { page, ctx, close } = await launch({ phone: true, baseURL: url, browser });
+    await installFake(ctx);
+    const lk = link(ctx, db, { kbit: 400, rtt: 400 });
+    try {
+      const t0 = Date.now(); await page.goto(`${url}${QS(db)}`, { waitUntil: 'commit' });
+      const seen = new Set(); let stuckAt = 0, card = '';
+      while (Date.now() - t0 < 110000) {
+        const n = await note(page).catch(() => null); if (!n) break;
+        if (/Loading your progress: \d+ games/.test(n.boot)) seen.add(n.boot);
+        if (n.stuck && !stuckAt) { stuckAt = Date.now() - t0; card = n.card; }
+        if (await page.evaluate(() => window.__boot === '' && !document.querySelector('#view .skel')).catch(() => false)) break;
+        await sleep(400);
+      }
+      const ms = Date.now() - t0, fin = await S(page);
+      check(fin && fin.games >= 30, `fresh device: his games came in on the slow link (${JSON.stringify(fin)}, ${ms} ms)`);
+      check(stuckAt >= 7500 && stuckAt <= 12000, `fresh device: the way out shows after about 8 s (${stuckAt} ms)`);
+      check(/Open offline/.test(card) && /Waiting at/.test(card), `fresh device: it offers Open offline and names the stage (${card.slice(0, 120)})`);
+      check(seen.size >= 1, `fresh device: the loading line shows how many games are in so far (${[...seen].join(' | ')})`);
+      console.log(`  fresh device on slow 4G: Today in ${ms} ms; the way out at ${stuckAt} ms; progress lines ${seen.size}; link ${Math.round(lk.st.bytes / 1024)} KB`);
+    } catch (e) { check(false, 'fresh device: ' + e.message); }
+    await close(); db.close();
+  }
+
+  // ---- a fresh device with the stall: Open offline says there is nothing here yet, and Train without saving works ----
+  if (!pick.length) {
+    const db = await dbServer(30);
+    const { page, ctx, close } = await launch({ phone: true, baseURL: url, browser });
+    await installFake(ctx);
+    link(ctx, db, { stall: true });
+    try {
+      await page.goto(`${url}${QS(db)}`, { waitUntil: 'commit' });
+      await page.waitForSelector('#openoffline', { timeout: 14000 });
+      const st = await page.evaluate(() => document.getElementById('stuckcard').textContent);
+      check(/Waiting at: \S+/.test(st), `stall: the stuck screen names where it waits (${st.slice(0, 100)})`);
+      await page.click('#openoffline');
+      await page.waitForSelector('#nosave', { timeout: 10000 });
+      check(true, 'stall');
+      await page.click('#nosave');
+      await drawn(page);
+      check(await page.evaluate(() => !!document.querySelector('#view')?.children.length), 'stall: Train without saving opens the app');
+    } catch (e) { check(false, 'fresh device with a stall: ' + e.message); }
+    await close(); db.close();
+  }
+
+  for (const f of failures) console.log('  FAIL ' + f);
+  console.log(failures.length ? `slownet: ${failures.length} failures` : 'slownet: ok');
+  return failures.length;
+}
+if (process.argv[1] === fileURLToPath(import.meta.url)) { const s = await serve(), browser = await chromium.launch(); const n = await slownet({ url: s.url, browser }); await browser.close(); await s.close(); process.exit(n ? 1 : 0); }

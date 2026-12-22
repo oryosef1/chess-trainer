@@ -34,7 +34,8 @@ export async function loadorder({ url, browser }) {
     check(ok, `${c.name}: Today never drew (boot "${'' + stage}")`);
     const iSeed = seen.findIndex(x => x[0] === 'seed'), iMeta = seen.findIndex(x => x[0] === 'meta');
     check(iMeta >= 0, `${c.name}: the saved data was never read: ${JSON.stringify(seen)}`);
-    if (c.wantSeed) check(iSeed >= 0 && iSeed < iMeta, `${c.name}: the seed is requested before the saved data is read: ${JSON.stringify(seen)}`);
+    // (requested before the saved data is read: the two requests leave in the same few ms, so the order the browser reports them in is not fixed; v45 left them 200 ms and more apart)
+    if (c.wantSeed) check(iSeed >= 0 && iMeta >= 0 && seen[iSeed][1] <= seen[iMeta][1] + 5, `${c.name}: the seed is requested at the latest with the saved data: ${JSON.stringify(seen)}`);
     else check(iSeed < 0 || iSeed > iMeta, `${c.name}: no seed asked for before the saved data: ${JSON.stringify(seen)}`);
     if (c.wantSeed) check(/seed read/.test(stage), `${c.name}: the seed came in (stage ${stage})`);
     check(/settings.*games.*games read/.test(stage), `${c.name}: the load says where it is (stage ${stage})`);
