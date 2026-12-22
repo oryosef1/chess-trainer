@@ -156,6 +156,7 @@ Object.assign(S, HE_REPLY); // Check his reply (docs/specs/2026-12-21-check-his-
 Object.assign(S, HE_STRUCT); // Structure of the week (docs/specs/2026-12-22-structures.md)
 Object.assign(S, HE_FP); // fair play: games against accounts Chess.com closed for cheating (js/fairplay.js)
 Object.assign(S, HE_PREP); // Prep for an opponent (docs/specs/2026-12-18-prep.md)
+Object.assign(S, { 'Drill': 'תרגול' }); // the drill button on many pages (weak spots, the week, the trainers); it came with the prep words before
 Object.assign(S, HE_NAJDORF); // the Najdorf prep tree and its Prep card (2026-12-18)
 Object.assign(S, HE_STARTER); // the starter repertoire and its switch on Openings (2026-12-22)
 Object.assign(S, HE_STATS); // one truth about him (docs/specs/2026-12-19-one-truth.md): the glossary's names, Me, the report
