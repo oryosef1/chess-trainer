@@ -82,11 +82,24 @@ export async function roast({ url, browser }) {
       }
 
       // 3. every card: a board where the card has one (with two arrows on the worst move), no English in Hebrew, no scroll
-      const seen = [];
+      // on a computer the sticker (the cover's flame) never lies on a card's words, numbers, board or button, and stays on screen
+      const seen = [], covered = [];
       for (let k = 0; k < 14; k++) {
         const info = await page.evaluate(() => { const r = document.querySelector('#roast'); return { id: r.dataset.card, idx: +r.dataset.idx, board: !!r.querySelector('#rboard svg'), arrows: r.querySelectorAll('#rboard .arrow').length, text: r.querySelector('#rbody').innerText.replace(/\s+/g, ' ') }; });
         seen.push(info.id);
         await sleep(450);
+        if (!phone) covered.push(...await page.evaluate(() => {
+          const r = document.querySelector('#roast'), st = r.querySelector('.rstk'); if (!st) return [];
+          const A = st.getBoundingClientRect(), out = A.left < 0 || A.right > innerWidth ? [`${r.dataset.card}: the sticker is off screen`] : [];
+          for (const e of r.querySelectorAll('.rbody *:not(.rstk)')) {
+            const solid = e.matches('button, a, .cm-chessboard');
+            if (!solid && (e.children.length || !e.textContent.trim() || e.closest('button, a, .cm-chessboard'))) continue;
+            const g = document.createRange(); g.selectNodeContents(e);
+            const hit = (solid ? [e.getBoundingClientRect()] : [...g.getClientRects()]).some(B => Math.min(A.right, B.right) - Math.max(A.left, B.left) > 1 && Math.min(A.bottom, B.bottom) - Math.max(A.top, B.top) > 1);
+            if (hit) out.push(`${r.dataset.card}: ${e.textContent.trim().slice(0, 30) || e.tagName}`);
+          }
+          return out;
+        }));
         if (['worst', 'fast', 'thrown', 'miss', 'good'].includes(info.id)) check(dev, `${info.id}: a board with its arrows`, info.board && info.arrows >= (info.id === 'good' ? 1 : 1), JSON.stringify(info));
         if (info.id === 'worst') { check(dev, 'worst: the move, its best answer and its facts', info.arrows >= 2 && (en ? /win chance/.test(info.text) : /סיכוי ניצחון/.test(info.text)), info.text); await noScroll('the worst move'); await english('the worst move'); await shot(page, `roast-worst-${sfx}`); }
         if (info.id === 'tilt') { await noScroll('the tilt card'); await english('the tilt card'); await shot(page, `roast-tilt-${sfx}`); }
@@ -96,6 +109,7 @@ export async function roast({ url, browser }) {
       }
       check(dev, 'the cards come in order: cover, worst move first, fix last', seen[0] === 'cover' && seen[1] === 'worst' && seen[seen.length - 1] === 'fix', seen.join(','));
       check(dev, 'no card repeats', new Set(seen).size === seen.length, seen.join(','));
+      if (!phone) check(dev, 'the sticker covers nothing on any card', !covered.length, covered.join(' | '));
       await tapAt(next); check(dev, 'forward on the last card stays', (await cardOf()) === seen.length - 1);
 
       // 4. the fix button closes the roast and starts its drill

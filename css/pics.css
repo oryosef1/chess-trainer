@@ -9,7 +9,8 @@
 html.rtl .rstk{rotate:-7deg}
 .rbody.has-stk>.rkick,.rbody.has-stk>.rbig{padding-inline-end:calc(var(--stk) - 14px)}
 .rbody.has-stk>.rstats{padding-inline-end:calc(var(--stk) * .5)}
-@media (min-width:700px){.rbody.has-stk{--stk:140px}.rstk{inset-inline-end:-36px}}
+/* from 700px up it sits wholly beside the card's column, so no card's words or numbers are ever under it (smaller on the narrowest of these, so it fits) */
+@media (min-width:700px){.rbody.has-stk{--stk:clamp(108px,calc(50vw - 242px),140px)}.rstk{inset-inline-end:calc(var(--stk) * -1 - 2px)}}
 
 /* ---- the opening crests: the tree cards of the Openings page, the opening panel beside its tree's name, the prep page's part titles ---- */
 .oprow .crest{flex:none;width:44px;height:44px;object-fit:contain}
