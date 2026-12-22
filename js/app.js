@@ -4764,7 +4764,7 @@ function piece(P0, mode, done) {
   const phase = () => {
     if ($('#leadtog')) $('#leadtog').hidden = round === 'guided'; // the toggle matters from the memory round on
     $('#phase').textContent = round === 'guided' ? 'Step 1 of 3: learn it.'
-      : slipped || streak ? `From memory: ${streak} of ${NEED} clean in a row.` : 'Step 2 of 3: play it from memory.';
+      : slipped || streak ? `From memory: ${streak} of ${NEED} clean in a row.` : 'Step 2 of 3: from memory.';
   };
   const paint = () => {
     $('#rp').hidden = !(startAt() > 0 && k > 0);
@@ -4945,14 +4945,14 @@ function refuteSession(list, i, right) {
   const fens = fensOf(g), fen = fens[e.ply + 1], me = g.color, him = oppOf(me);
   const sid = SID;
   puzzleLayout(topbar('Find his reply', { sub: `Your game against ${g.opp}, ${shortDate(g.end * 1000)}`, cnt: `${i + 1} / ${list.length}`, pct: i / list.length * 100, close: back }),
-    'Board from your side. You move his pieces.');
+    'You move his pieces.');
   board = new Board($('#b'), { fen, orientation: me, onMove: uci => answer(uci) });
   board.lastMove(e.uci);
   const task = `You played ${moveLabel(e.ply, e.san)}. Find ${him === 'w' ? 'White' : 'Black'}'s best reply.`;
   // a hint marks the piece to move, a second one shows the move; either way it is not counted as found
   let hints = 0;
   const ask = () => {
-    bsSet(view, 'ask', { msg: '', prompt: task, say: '', small: 'Board from your side. You move his pieces.', act: btns(['hintb', 'Hint', 'alt']) });
+    bsSet(view, 'ask', { msg: '', prompt: task, say: '', small: 'You move his pieces.', act: btns(['hintb', 'Hint', 'alt']) });
     $('#hintb').onclick = async () => {
       if (done) return;
       const res = (await best) || stored; if (sid !== SID || done) return;
