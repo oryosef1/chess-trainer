@@ -9,8 +9,6 @@ export const HE_PAGES = {
   'Show more': 'הראה עוד',
   // Learn and its pages
   "Today's learning is done.": 'סיימת את הלימוד להיום.',
-  '⟦0⟧ model game played': 'שיחקת משחק מאסטרים אחד',
-  '⟦0⟧ model games played': 'שיחקת ⟦0⟧ משחקי מאסטרים',
   'Start puzzles': 'התחל חידות',
   'Play the next master game': 'שחק את משחק המאסטרים הבא',
   "Each game shows one structure. Play through it and guess the winner's move at the key moments.": 'בכל משחק יש מבנה אחד. תעבור עליו ותנחש את המסע של המנצח ברגעים החשובים.',

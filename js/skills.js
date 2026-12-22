@@ -45,7 +45,7 @@ export const inLens = e => EV_LENS.t(e) || EV_LENS.h(e) || EV_LENS.c(e) || EV_LE
 export const FOCUS_SKILL = { tactic: 'tactics', missed: 'tactics', hung: 'threats', ignored: 'threats', miscount: 'calculation', endgame: 'endgames', slip: 'converting', punish: 'converting', clock: 'time' };
 export const focusSkill = key => (String(key).startsWith('op:') ? 'openings' : FOCUS_SKILL[key] || null);
 // the pace kinds (js/plan.js) to skills: the minutes a session trains (daily().ss). A kind that trains several (a lesson, a position) passes its skill.
-export const KIND_SKILL = { card: 'openings', newmove: 'openings', spar: 'openings', puzzle: 'tactics', missed: 'tactics', bc: 'threats', thr: 'threats', rc: 'threats', reply: 'threats', swap: 'calculation', calc: 'calculation', bforce: 'calculation', endgame: 'endgames', rookend: 'endgames', rookc: 'endgames', pun: 'converting', convlesson: 'converting', struct: 'positional', structrev: 'positional' };
+export const KIND_SKILL = { card: 'openings', newmove: 'openings', spar: 'openings', puzzle: 'tactics', missed: 'tactics', bc: 'threats', thr: 'threats', rc: 'threats', reply: 'threats', swap: 'calculation', calc: 'calculation', bforce: 'calculation', endgame: 'endgames', rookend: 'endgames', rookc: 'endgames', pun: 'converting', convlesson: 'converting', struct: 'positional', structrev: 'positional', slow: 'calculation' };
 // the skill-of-the-week entry: its task (the app says which have material), block, pace kind and items; the first task with material wins
 export const ENTRY = {
   openings: [{ task: 'cards', block: 'openings', kind: 'card', n: 20 }],

@@ -58,13 +58,13 @@ export async function struct({ url, browser }) {
     try {
       await openApp(page, 'today'); await loadBackup(page, backup);
       await page.evaluate(() => { delete __ct.S.meta.struct; for (const [k, v] of Object.entries(__ct.S.deck)) if (v.kind === 'struct') delete __ct.S.deck[k]; });
-      /* the way in: Learn's Structures row, then the row at the top of the Structures page */
+      /* the way in: Learn's Structures row, which says how far the week is */
       await go(page, 'train');
-      check(await page.evaluate(() => !!document.querySelector('#view a[href="#models"]')), tag('Learn lists Structures'));
-      await page.click('#view a[href="#models"]'); await page.waitForTimeout(900);
-      const tr = await text(page); check(en ? /Structure of the week/.test(tr) : /מבנה השבוע/.test(tr), tag('the Structures page lists Structure of the week'));
+      const tile = await page.evaluate(() => document.querySelector('#view a[href="#structure"]')?.textContent || '');
+      check(en ? /Structures\s*0 of 7 done/.test(tile) : /0 מתוך 7/.test(tile), tag(`Learn lists Structures with the week's progress (${tile})`));
       await look('train', 'train');
-      await page.click('a[href="#structure"]'); await page.waitForTimeout(900);
+      await page.click('#view a[href="#structure"]'); await page.waitForTimeout(900);
+      const tr = await text(page); check(en ? /Structure of the week/.test(tr) : /מבנה השבוע/.test(tr), tag('the page is Structure of the week'));
       check((await home()).next === 1, tag('a new week starts at day 1'));
       check(await page.evaluate(() => document.querySelectorAll('#view a.item[data-day]').length) === 7, tag('seven days are listed'));
       await look('home', 'home');

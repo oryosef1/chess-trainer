@@ -91,6 +91,8 @@ import { convLessonSteps } from './convlesson.js';
 import { threatAt, thrItemAt, thrPool, thrPick, thrId, thrFacts, parryKind, ownerOf, thrQueue, refMoves, thrSearchGame, THR_V } from './threat.js';
 import { T as TT } from './thrtext.js';
 import { makeReplyUI } from './replyui.js';
+import { makeSlowUI } from './slowpzui.js'; // Slow puzzles (#slow): 5 a day, no clock (docs/specs/2026-12-22-slow-puzzles.md)
+import { slowStatus } from './slowpz.js';
 import { T as RCT } from './replytext.js';
 import { makeStructUI } from './structui.js';
 import * as SW from './struct.js';
@@ -301,7 +303,7 @@ for (const [k, v] of Object.entries(LABEL_COLOR)) document.documentElement.style
 const setScreen = () => { const n = (location.hash.replace('#', '') || (S.meta.introDone ? 'today' : 'intro')).split('-')[0]; if (document.body.dataset.screen !== n) document.body.dataset.screen = n; };
 setScreen(); addEventListener('hashchange', setScreen); new MutationObserver(setScreen).observe(document.getElementById('view'), { childList: true });
 // the area a screen belongs to (its colour): the top bar of an area's screens carries data-area
-const AREA_OF = { tr: '', tactics: 'tactics', rush: 'tactics', vision: 'tactics', blind: 'tactics', see: 'calc', patterns: 'tactics', villains: 'tactics', calc: 'calc', swapdrill: 'calc', bcdrill: 'calc', thrdrill: 'calc', rcdrill: 'calc', bforce: 'calc', trades: 'calc', refute: 'calc', convert: 'calc', pundrill: 'mine', game: 'mine', deck: 'mine', boss: 'mine', warmup: 'mine', fix: 'mine', endgames: 'endgames', eg: 'endgames', rookend: 'endgames', lessons: 'lessons', lesson: 'lessons', play: 'play', analysis: 'play',
+const AREA_OF = { tr: '', tactics: 'tactics', slow: 'tactics', rush: 'tactics', vision: 'tactics', blind: 'tactics', see: 'calc', patterns: 'tactics', villains: 'tactics', calc: 'calc', swapdrill: 'calc', bcdrill: 'calc', thrdrill: 'calc', rcdrill: 'calc', bforce: 'calc', trades: 'calc', refute: 'calc', convert: 'calc', pundrill: 'mine', game: 'mine', deck: 'mine', boss: 'mine', warmup: 'mine', fix: 'mine', endgames: 'endgames', eg: 'endgames', rookend: 'endgames', lessons: 'lessons', lesson: 'lessons', play: 'play', analysis: 'play',
   caro: 'openings', white: 'openings', dtree: 'openings', dragon: 'openings', grtree: 'openings', spar: 'openings', surprise: 'openings', scout: 'openings', prep: 'openings', cards: 'openings', caroline: 'openings', whiteline: 'openings', dline: 'openings', dragonline: 'openings', grline: 'openings', najdorf: 'openings', najline: 'openings' };
 const areaOfHash = () => { const n = (location.hash.replace('#', '') || 'today').split('-'); return n[0] === 'tr' ? (n[1] === 'see' ? 'calc' : n[1] || '') : AREA_OF[n[0]] || ''; };
 const buzz = ms => { if (PREF.vibe) try { navigator.vibrate && navigator.vibrate(ms); } catch (e) { /* not allowed */ } };
@@ -1313,7 +1315,7 @@ function route(nav) {
   setNames(S.games.map(g => g.opp));
   cleanup();
   const h = location.hash.replace('#', '') || (S.meta.introDone || !configured() || !S.games.length ? 'today' : 'intro-1');
-  const TAB = { analysis: 'train', bcdrill: 'train', thrdrill: 'train', rcdrill: 'train', swapdrill: 'train', pundrill: 'train', bforce: 'train', lessons: 'train', lesson: 'train', caroline: 'openings', spar: 'openings', tr: 'train', vision: 'train', blind: 'train', see: 'train', week: 'me', rush: 'train', roast: 'me', rookend: 'train', rookc: 'train', models: 'train', model: 'train', dtree: 'openings', dline: 'openings', dragon: 'openings', dragonline: 'openings', grtree: 'openings', grline: 'openings', najdorf: 'openings', najline: 'openings', trades: 'train', refute: 'train', convert: 'train', whiteline: 'openings', white: 'openings', play: 'train', endgames: 'train', eg: 'train', deck: 'train', boss: 'train', caro: 'openings', tactics: 'train', patterns: 'train', calc: 'train', trophies: 'me', fix: 'games', game: 'games', import: 'games', villains: 'me', progress: 'me', skill: 'me', settings: 'me', surprise: 'openings', scout: 'openings', prep: 'openings', warmup: 'today', intro: 'today', dayplay: 'today', daydone: 'today', extras: 'me', puzzles: 'train', learn: 'train', structure: 'train' };
+  const TAB = { analysis: 'train', bcdrill: 'train', thrdrill: 'train', rcdrill: 'train', swapdrill: 'train', pundrill: 'train', bforce: 'train', lessons: 'train', lesson: 'train', caroline: 'openings', spar: 'openings', tr: 'train', vision: 'train', blind: 'train', see: 'train', week: 'me', rush: 'train', roast: 'me', rookend: 'train', rookc: 'train', models: 'train', model: 'train', dtree: 'openings', dline: 'openings', dragon: 'openings', dragonline: 'openings', grtree: 'openings', grline: 'openings', najdorf: 'openings', najline: 'openings', trades: 'train', refute: 'train', convert: 'train', whiteline: 'openings', white: 'openings', play: 'train', endgames: 'train', eg: 'train', deck: 'train', boss: 'train', caro: 'openings', tactics: 'train', patterns: 'train', calc: 'train', trophies: 'me', fix: 'games', game: 'games', import: 'games', villains: 'me', progress: 'me', skill: 'me', settings: 'me', surprise: 'openings', scout: 'openings', prep: 'openings', warmup: 'today', intro: 'today', dayplay: 'today', daydone: 'today', extras: 'me', puzzles: 'train', learn: 'train', structure: 'train', slow: 'train' };
   Object.assign(TAB, PERS_TABS);
   const tab = TAB[h.split('-')[0]] || h.split('-')[0];
   if (['today', 'train', 'openings', 'games', 'me', 'daydone', 'extras', 'puzzles'].includes(h)) { S.lastPage = h; S.fromPlan = false; S.planCap = null; }
@@ -1324,7 +1326,7 @@ function route(nav) {
   if (name !== 'fix' && name !== 'intro') S.introNext = null;   // the intro's "find better" detour ends when the intro or the fix screen is left
   if (HOLD_ROUTES.includes(name)) holdEngine();
   if (NEW_FEATURES.includes(name) && !(S.meta.seenFeat || []).includes(name)) { S.meta.seenFeat = [...(S.meta.seenFeat || []), name]; saveMeta(); }
-  const views = { roast: vRoast, analysis: vAnalysis, lessons: vLessons, lesson: vLesson, caroline: vCaroLine, spar: vSpar, vision: vVision, blind: vBlind, see: a => SEE.run(a || ''), week: vWeek, bcdrill: vBcDrill, thrdrill: vThrDrill, rcdrill: a => RCD.run(a || ''), swapdrill: vSwapDrill, pundrill: vPunDrill, bforce: vBForce, rush: vRush, rookend: vRookEnd, rookc: (a, b) => ROOKC.run(a, b), models: vModels, model: vModel, dtree: vDTree, dline: vWhiteLine, dragon: () => vTree(TREES.dragon), dragonline: vWhiteLine, grtree: () => vTree(TREES.gr), grline: vWhiteLine, najdorf: () => vTree(TREES.najdorf), najline: vWhiteLine, trades: vTrades, refute: vRefute, convert: vConvert, whiteline: vWhiteLine, white: vWhite, play: vPlay, endgames: vEndgames, eg: vEg, calc: (id) => calcSession(5, id || null), me: vProgress, settings: vSettings, surprise: vSurprise, scout: vScout, prep: vPrep, warmup: vWarmup, tactics: () => vPuzzles('tactics'), tr: vGroup, openings: vOpenings, patterns: vPatterns, today: vToday, intro: vIntro, games: vGames, game: vGame, fix: vFix, train: vTrain, deck: vDeck, boss: vBoss, caro: vCaro, villains: vSpots, trophies: vTrophies, progress: vProgress, skill: vSkill, import: vImport, dayplay: vDayPlay, daydone: vDayDone, extras: vExtras, puzzles: vPuzzles, learn: () => location.replace('#train'), structure: a => structUI().route(a || '') };
+  const views = { roast: vRoast, analysis: vAnalysis, lessons: vLessons, lesson: vLesson, caroline: vCaroLine, spar: vSpar, vision: vVision, blind: vBlind, see: a => SEE.run(a || ''), week: vWeek, bcdrill: vBcDrill, thrdrill: vThrDrill, rcdrill: a => RCD.run(a || ''), swapdrill: vSwapDrill, pundrill: vPunDrill, bforce: vBForce, rush: vRush, rookend: vRookEnd, rookc: (a, b) => ROOKC.run(a, b), models: vModels, model: vModel, dtree: vDTree, dline: vWhiteLine, dragon: () => vTree(TREES.dragon), dragonline: vWhiteLine, grtree: () => vTree(TREES.gr), grline: vWhiteLine, najdorf: () => vTree(TREES.najdorf), najline: vWhiteLine, trades: vTrades, refute: vRefute, convert: vConvert, whiteline: vWhiteLine, white: vWhite, play: vPlay, endgames: vEndgames, eg: vEg, calc: (id) => calcSession(5, id || null), me: vProgress, settings: vSettings, surprise: vSurprise, scout: vScout, prep: vPrep, warmup: vWarmup, tactics: () => vPuzzles('tactics'), tr: vGroup, openings: vOpenings, patterns: vPatterns, today: vToday, intro: vIntro, games: vGames, game: vGame, fix: vFix, train: vTrain, deck: vDeck, boss: vBoss, caro: vCaro, villains: vSpots, trophies: vTrophies, progress: vProgress, skill: vSkill, import: vImport, dayplay: vDayPlay, daydone: vDayDone, extras: vExtras, puzzles: vPuzzles, learn: () => location.replace('#train'), structure: a => structUI().route(a || ''), slow: () => SLOW.run() };
   Object.assign(views, PERSON.views);
   if (!hasRep() && ['caro', 'white', 'dtree', 'caroline', 'whiteline', 'dline', 'dragon', 'dragonline', 'grtree', 'grline', 'najdorf', 'najline', 'spar', 'surprise', 'prep'].includes(name)) vNoRep();
   else if (['caro', 'caroline', 'dragon', 'dragonline', 'grtree', 'grline', 'dtree', 'dline', 'najdorf', 'najline'].includes(name) && TREES[name.startsWith('dragon') ? 'dragon' : name.startsWith('gr') ? 'gr' : name.startsWith('caro') ? 'caro' : name.startsWith('naj') ? 'najdorf' : 'd'].off) location.replace('#openings'); // (replace: Back must not land on the address that sends him on again)
@@ -1647,12 +1649,13 @@ function dayState() {
   // lessons: the placement test, the due ones, then at most 2 new ones a day
   const place = placeNow(), lsD = lessonDue(), lsNewN = Math.min(PL.newLessonsLeft(dl.lessonNew), newLessonsN()), lsNext = lsNewN ? lessonNext() : null;
   const egD = egDue(), egPick = egD[0] || egNext(), trdD = dueItems('trd').length;
+  const slowNow = slowStatus(S.meta, localDate());   // the 5 slow puzzles of the day: the first thing of the warm-up (js/slowpz.js)
   const queues = {
     // drill A comes first in the block every day (its due items, its lesson once, its 10 new items), then drill B, then the due calculation puzzles
     calc: [{ id: 'bc', kind: 'bc', n: bcDueCount(), act: 'bc' }, { id: 'bclesson', kind: 'calc', n: bcLessonOpen() ? 1 : 0, href: '#lesson-bcheck' }, { id: 'bcnew', kind: 'bc', n: bcNewCount(), act: 'bcnew' }, { id: 'thrlesson', kind: 'calc', n: thrLessonOpen() ? 1 : 0, href: '#lesson-histhreats' }, ...(BL.seeState(S.meta).plan ? [{ id: 'see', kind: 'see', n: BL.seeState(S.meta).days.last !== localDate() ? 1 : 0, act: 'see' }] : []), { id: 'thr', kind: 'thr', n: thrQ.due, act: 'thr' }, { id: 'thrnew', kind: 'thr', n: thrQ.new, act: 'thrnew' }, { id: 'rc', kind: 'rc', n: rcQ.due, act: 'rc' }, { id: 'rcnew', kind: 'rc', n: rcQ.new, act: 'rcnew' }, { id: 'bforce', kind: 'bforce', n: bforceLeft(), act: 'bforce' }, { id: 'calc', kind: 'calc', n: dueItems('calc').length, act: 'calc' }, { id: 'swaplesson', kind: 'calc', n: swapLessonOpen() ? 1 : 0, href: '#lesson-swap' }, { id: 'swap', kind: 'swap', n: swapDueCount(), act: 'swap' }, { id: 'swapnew', kind: 'swap', n: swapNewCount(), act: 'swapnew' }, { id: 'calcnew', kind: 'calc', open: true, act: 'calc' }],
     tactics: [{ id: 'missed', kind: 'missed', n: pd, act: 'rev' }, { id: 'weak', kind: 'puzzle', n: v && !must.some(m => m.key === v.k) ? Math.max(0, 20 - pz) : 0, act: 'vil' }, { id: 'rating', kind: 'puzzle', open: true, act: 'puz' }],
     // the warm-up: his own games' positions (reviews are the games steps' work, js/day.js)
-    games: [{ id: 'convlesson', kind: 'convlesson', n: convLessonOpen() ? 1 : 0, href: '#lesson-finish' }, { id: 'pun', kind: 'pun', n: punD, act: 'pun' }, { id: 'punnew', kind: 'pun', n: punN, act: 'punnew' },
+    games: [...(slowNow.waiting ? [{ id: 'slow', kind: 'slow', n: slowNow.left, href: slowNow.href }] : []), { id: 'convlesson', kind: 'convlesson', n: convLessonOpen() ? 1 : 0, href: '#lesson-finish' }, { id: 'pun', kind: 'pun', n: punD, act: 'pun' }, { id: 'punnew', kind: 'pun', n: punN, act: 'punnew' },
       { id: 'pos', kind: 'position', n: S.games.length ? dueP : 0, href: '#deck' }],
     // the due "Trade or keep?" questions, one real rook ending, then the due endgames or the next one (learning review, finding 11: the
     // quick practice first, so a day with two endgame lessons due still plays them)
@@ -3237,10 +3240,10 @@ function trainGroups() {
   const rq = refuteQueue(10).length, rDue = dueItems('ref').length;
   const conv = convertCandidates().length, boss = todaysBoss();
   const rushBest = S.meta.rush ? Math.max(S.meta.rush.r3 || 0, S.meta.rush.r5 || 0, S.meta.rush.surv || 0) : 0;
-  const egDone = ENDGAMES.filter(egItem).length, lsDone = LESSONS.filter(lessonItem).length;
   return [
     { k: 'tactics', name: 'Tactics', icon: 'target', status: `Puzzle rating ${P.rating}`, rows: [
       { act: 'mix', icon: 'puzzle', t: 'Puzzles', sub: 'Any pattern, like a real game', right: `${P.rating}` },
+      { href: '#slow', icon: 'eye', t: '5 slow puzzles', sub: 'No clock, no rush', right: slowStatus(S.meta, localDate()).waiting ? '' : 'Done' },
       v && { act: 'vil', icon: 'fire', t: 'Weak-spot puzzles', sub: v.name, right: '20' },
       { href: '#patterns', icon: 'layers', t: 'One pattern', sub: 'Forks, pins, mates…' },
       { href: '#rush', icon: 'bolt', t: 'Puzzle Rush', sub: '3 min, 5 min or Survival', right: rushBest ? `Best ${rushBest}` : '' },
@@ -3273,16 +3276,6 @@ function trainGroups() {
       S.games.length && { href: '#warmup', icon: 'sun', t: 'Warm-up', sub: 'Before a rated game · 3 min' },
       !S.games.length && { href: '#import', icon: 'history', t: 'Import your games', sub: 'Everything here starts from them' },
     ] },
-    { k: 'endgames', name: 'Endgames', icon: 'flag', status: `${egDone} of ${ENDGAMES.length} lessons`, rows: [
-      { href: '#endgames', icon: 'flag', t: 'Endgame lessons', sub: 'Win or hold against the engine', right: egDue().length ? `${egDue().length} due` : `${egDone}/${ENDGAMES.length}` },
-      { href: '#rookend', icon: 'rook', t: 'Real rook endings', sub: 'Positions from master games' },
-      { href: '#trades', icon: 'scale', t: 'Trade or keep?', sub: 'Go into the pawn ending?', right: dueItems('trd').length ? `${dueItems('trd').length} due` : '' },
-    ] },
-    { k: 'lessons', name: 'Lessons', icon: 'book', status: `${lsDone} of ${LESSONS.length} done`, rows: [
-      { href: '#lessons', icon: 'book', t: 'Lessons', sub: 'Tactics, mates, plans, structures', right: lessonDue().length ? `${lessonDue().length} due` : `${lsDone}/${LESSONS.length}` },
-      { href: '#models', icon: 'crown', t: 'Master games', sub: "Guess the master's move" },
-      { href: '#structure', icon: 'book', t: SWT.row, sub: SWT.rowSub, right: SW.dueReviews(S.deck, localDate()).length ? `${SW.dueReviews(S.deck, localDate()).length} due` : `${SW.doneCount(S.meta)}/${SW.DAYS}` },
-    ] },
     { k: 'play', name: 'Play', icon: 'board', status: `Coach ${coachStrength()}`, rows: [
       { href: '#play', icon: 'swords', t: 'Play the coach', sub: `Engine ${coachStrength()}` },
       { href: '#person', icon: 'swords', t: PBT.title, sub: PBT.rowSub },
@@ -3311,12 +3304,11 @@ const wireFolds = () => { for (const d of view.querySelectorAll('details.p5fold'
 const wireBackTo = home => { const b = view.querySelector('.t2back'); if (b) b.onclick = () => (S.navDepth > 0 ? history.back() : go(home)); };
 const wireMain = fn => { const b = view.querySelector('#p5go'); if (b && fn) b.onclick = fn; };
 const underLearn = o => { view.innerHTML = LU.subHtml({ backLabel: trNow('Back to Learn'), ...o }); wireBackTo('train'); wireFolds(); };
-const modelsWord = n => `${n} model game${n === 1 ? '' : 's'} played`;
 function vTrain() {
-  const { X } = dayState(), n = LU.nextLearn(X.input()), wk = weekNow();
+  const { X } = dayState(), n = LU.nextLearn(X.input());
   view.innerHTML = LU.learnHtml({ next: n && { label: n.label, why: n.why }, profileLabel: trNow('Profile'), rows: [
     { href: '#puzzles', t: 'Puzzles', sub: `Puzzle rating ${puzState().rating}` },
-    { href: '#models', t: 'Structures', sub: wk ? wk.title : modelsWord(Object.keys(S.meta.models || {}).length), right: wk ? `${SW.doneCount(S.meta)}/${SW.DAYS}` : '' },
+    { href: '#structure', t: 'Structures', sub: `${SW.doneCount(S.meta)} of ${SW.DAYS} done` },
     { href: '#endgames', t: 'Endgames', sub: `${ENDGAMES.filter(egItem).length} of ${ENDGAMES.length} lessons` },
     { href: '#lessons', t: 'Lessons', sub: `${LESSONS.filter(lessonItem).length} of ${LESSONS.length} done` },
   ] });
@@ -5564,26 +5556,22 @@ const MODEL_KINDS = {
   'chain-white': { name: 'The pawn chain (as White)', idea: 'With the chain on d4 and e5, White has space on the kingside. Keep d4 safe, then attack with f4-f5 or pieces against Black\'s king.' },
   oppcastle: { name: 'Opposite-side castling', idea: 'Kings on opposite sides: a race. Throw your pawns at his king to open files, and bring rooks and queen to them. Speed matters more than a pawn.' },
 };
-// Structures: the structure of the week at the top (its row comes from trainGroups; weekNow says when a day or a review of it is next), then the
-// master games by pawn structure. The main button: the week's day or review when one is due, else the next master game.
+// Master games, a row of the Structures page (#structure, js/structui.js): the next one, then all of them by pawn structure
 async function vModels() {
   const all = await loadModels(); if (location.hash !== '#models') return;
-  const done = S.meta.models || {}, wk = weekNow(), due = wk && wk.entry, next = all.findIndex((m, i) => done[i] == null);
+  const done = S.meta.models || {}, next = all.findIndex((m, i) => done[i] == null);
   const kinds = [...new Set(all.map(m => m.kind))];
-  // (a row another part of the app adds to Train's lessons group, beside Lessons and Master games, sits at the top too)
-  const extra = trainGroups().find(g => g.k === 'lessons').rows.filter(x => x.href !== '#lessons' && x.href !== '#models');
-  const top = [...(wk && !extra.some(x => x.href === wk.href) ? [{ href: wk.href, t: wk.title }] : []), ...extra];
   // the players' names stay as they are in Hebrew
   const vs = m => `<bdi data-notr>${esc(m.w)}</bdi> <span>vs</span> <bdi data-notr>${esc(m.b)}</bdi>`;
   const row = ([m, i]) => GU.rowHtml({ href: `#model-${i}`, title: vs(m), sub: `${m.year && m.year !== '????' ? esc(m.year) + ' · ' : ''}${m.result} · ${m.moments.length} key moments`, side: done[i] != null ? `${done[i]}/${m.moments.length}` : '' });
   const folds = kinds.map(k => { const of = all.map((m, i) => [m, i]).filter(([m]) => m.kind === k);
     return LU.foldHtml({ k: 'md-' + k, title: MODEL_KINDS[k].name, side: `${of.filter(([, i]) => done[i] != null).length}/${of.length}`, open: foldOpen('md-' + k), body: `<p class="note">${esc(MODEL_KINDS[k].idea)}</p>${GU.listHtml(of.map(row))}` }); }).join('');
   const m = all[next];
-  underLearn({ page: 'structures', title: 'Structures', top: `<div id="weekslot">${top.length ? GU.listHtml(top.map(LU.plainRow)) : ''}</div>`,
-    main: due ? { label: due.kind === 'structrev' ? SWT.review : 'Start the structure', why: `<span>${esc(wk.title)}</span>` }
-      : m ? { label: 'Play the next master game', why: vs(m) } : null,
-    body: `<h2>Master games</h2><p class="note">Each game shows one structure. Play through it and guess the winner's move at the key moments.</p><p class="note">${Object.keys(done).length} of ${all.length} played</p>${folds}` });
-  wireMain(due ? () => go(due.href.slice(1)) : m && (() => go('model-' + next)));
+  underLearn({ page: 'mastergames', title: 'Master games', backLabel: trNow('Back'),
+    main: m ? { label: 'Play the next master game', why: vs(m) } : null,
+    body: `<p class="note">Each game shows one structure. Play through it and guess the winner's move at the key moments.</p><p class="note">${Object.keys(done).length} of ${all.length} played</p>${folds}` });
+  wireBackTo('structure');
+  wireMain(m && (() => go('model-' + next)));
 }
 async function vModel(idx) {
   const all = await loadModels(); const m = all[+idx]; if (!m) return go('models');
@@ -6630,7 +6618,9 @@ function puzzleLayout(header, note = '', { nav = false } = {}) {
   view.innerHTML = bsHtml(header, { nav: nav ? navHtml(true) : '', small: esc(note) });
 }
 
-function solvePuzzle(p, { header, showTheme, onResult, onNext }) {
+// The options after onNext are for Slow puzzles (js/slowpzui.js): its own task sentence, no advance by itself, a call at the first miss,
+// other first moves that count, and its own words and small line after the answer.
+function solvePuzzle(p, { header, showTheme, onResult, onNext, task = '', auto = true, onFail = null, also = [], say: rightSay = null, small: smallOf = null }) {
   puzzleLayout(header);
   document.body.dataset.puzzle = p.id;
   const setup = p.moves[0], sol = p.moves.slice(1);
@@ -6640,7 +6630,8 @@ function solvePuzzle(p, { header, showTheme, onResult, onNext }) {
   const played = [], wrong = { u: null }; // the moves on the board from the puzzle's position; his wrong move while it is shown
   board = new Board($('#b'), { fen: p.fen, orientation: me, onMove: uci => onMove(uci) });
   anaHere(() => (finished ? { start: p.fen, moves: [...played, ...(wrong.u ? [wrong.u] : [])], color: me } : null)); // only once it is solved or shown
-  const task = `${me === 'w' ? 'White' : 'Black'} to move${showTheme ? ': ' + PZ.themeWords(p).slice(0, 1).join('') : ''}. Find the best move.`;
+  task ||= `${me === 'w' ? 'White' : 'Black'} to move${showTheme ? ': ' + PZ.themeWords(p).slice(0, 1).join('') : ''}. Find the best move.`;
+  const fail = () => { if (failed) return; failed = true; if (onFail) onFail(posFen, sol[k]); };
   { const sid = SID; setTimeout(async () => { if (sid !== SID) return; played.push(setup); const mv = await board.play(setup); moveSound(mv); board.enable(me); }, 500); }
   // a hint marks the piece to move, a second one shows the move; it counts as a miss for the rating
   let hintAt = -1, replying = false, hinted = false, busy = false;
@@ -6648,7 +6639,7 @@ function solvePuzzle(p, { header, showTheme, onResult, onNext }) {
     bsSet(view, 'ask', { msg, prompt: msg ? '' : task, say: '', small: '', act: btns(['hintb', 'Hint', 'alt']) });
     $('#hintb').onclick = () => {
       if (finished || busy || replying) return;
-      failed = true; hinted = true; board.clearMarks();
+      fail(); hinted = true; board.clearMarks();
       $('#prompt').textContent = '';
       if (hintAt === k) { board.clearArrows(); board.arrow(sol[k], 'good'); $('#msg').textContent = 'Play the move on the arrow.'; return; }
       hintAt = k; board.mark(sol[k].slice(0, 2));
@@ -6664,11 +6655,11 @@ function solvePuzzle(p, { header, showTheme, onResult, onNext }) {
   const finish = (solved, say = '') => {
     finished = true; board.disable();
     const delta = onResult(solved && !failed), theme = PZ.themeWords(p)[0];
-    const small = `<span>Rating ${delta >= 0 ? '+' : ''}${delta}</span>${theme ? ` · <span>Pattern: ${esc(theme)}</span>` : ''}`;
+    const small = smallOf ? smallOf(delta) : `<span>Rating ${delta >= 0 ? '+' : ''}${delta}</span>${theme ? ` · <span>Pattern: ${esc(theme)}</span>` : ''}`;
     let gone = false; const nx = () => { if (gone) return; gone = true; onNext(); };
     const verdict = () => {
       showing = false;
-      bsSet(view, 'right', { say: say || solveSay(startFen, sol), small, act: btns(['show', 'Show me', 'alt'], ['nx', 'Next']) });
+      bsSet(view, 'right', { say: say || (rightSay ? rightSay() : solveSay(startFen, sol)), small, act: btns(['show', 'Show me', 'alt'], ['nx', 'Next']) });
       $('#nx').onclick = nx;
       $('#show').onclick = () => show(startFen, sol, '', verdict);
     };
@@ -6676,7 +6667,7 @@ function solvePuzzle(p, { header, showTheme, onResult, onNext }) {
     verdict();
     // optional: after a first-try solve, the next puzzle starts by itself
     // (while he analyses it the advance waits, and comes 1.3 s after he is back)
-    if (PREF.auto && !failed) { const sid = SID, tick = () => { if (sid !== SID || showing || !$('#nx')) return; if (ANA) return anaIdle().then(() => setTimeout(tick, 1300)); nx(); }; setTimeout(tick, 1300); }
+    if (auto && PREF.auto && !failed) { const sid = SID, tick = () => { if (sid !== SID || showing || !$('#nx')) return; if (ANA) return anaIdle().then(() => setTimeout(tick, 1300)); nx(); }; setTimeout(tick, 1300); }
   };
   // after a wrong move: one sentence, "Try again" and "Show me" (which ends this puzzle as a miss)
   const miss = (say, retry) => {
@@ -6686,7 +6677,7 @@ function solvePuzzle(p, { header, showTheme, onResult, onNext }) {
       finished = true; wrong.u = null; board.clearArrows();
       const delta = onResult(false);
       await board.set(posFen, false); board.lastMove(lastUci);
-      show(posFen, sol.slice(k), `<span>Rating ${delta >= 0 ? '+' : ''}${delta}</span>`);
+      show(posFen, sol.slice(k), smallOf ? smallOf(delta) : `<span>Rating ${delta >= 0 ? '+' : ''}${delta}</span>`);
     };
   };
   async function onMove(uci) {
@@ -6694,6 +6685,7 @@ function solvePuzzle(p, { header, showTheme, onResult, onNext }) {
     if ($('#retry')) ask();
     const expected = sol[k];
     const mate = new Chess(board.fen()).isCheckmate();
+    if (!k && uci !== expected && also.includes(uci)) { played.push(uci); board.clearMarks(); board.clearArrows(); return finish(true, 'That was a good move.'); }
     if (uci === expected || mate) {
       board.clearMarks(); board.clearArrows();
       moveSound(new Chess(posFen).move({ from: uci.slice(0, 2), to: uci.slice(2, 4), promotion: uci[4] || 'q' }));
@@ -6731,13 +6723,13 @@ function solvePuzzle(p, { header, showTheme, onResult, onNext }) {
       played.push(uci); wrong.u = null;
       return finish(true, 'That wins too, by a different road than the puzzle.');
     }
-    sfx.bad(); failed = true;
+    sfx.bad(); fail();
     const restore = async () => { wrong.u = null; board.clearArrows(); await board.set(posFen, false); board.lastMove(lastUci); board.enable(me); };
     const san = mv.san;
     if (w1 >= 40) {
       // not a bad move, just not the strongest: no explanation, so the puzzle isn't spoiled
       await restore();
-      return miss(`${san} is not bad, but there is something much stronger.`);
+      return miss(w0 - w1 >= 15 ? `${san} is not bad, but there is something much stronger.` : `${san} is not bad, but there is a stronger move.`);
     }
     // a bad move: one reason, without giving away the solution
     const bestSan = mine ? uciToSan(posFen, mine.l[0].pv[0]) : '';
@@ -9279,6 +9271,8 @@ function gameLessonSession(L, list, i, right) {
 // the rook-endgame course (js/rookcui.js; its lessons js/rookcdata.js, its cache data/rookc-tb.json): progress in S.meta.rookc
 const ROOKC = makeRookCUI({ S, view, $, esc, topbar, go, enterSession, cleanup, sfx, saveMeta, addXP, resultScreen, paceStart, moveSound, uciToSan, winFor, daily,
   sid: () => SID, board: () => board, makeBoard: (el, o) => (board = new Board(el, o)), demo: (el, o) => boardDemo(el, o), search: (f, o) => engine.search(f, o) });
+const SLOW = makeSlowUI({ S, view, $, esc, topbar, go, cleanup, sfx, saveMeta, addXP, resultScreen, skeleton: () => motion.skeleton('drill'), ensurePuzzles, solvePuzzle, puzState, markSeen, grade, store, daily,
+  dueItems, positionCandidates, myLevel, villains: () => villainStats(), localDate, addDays, engine, sid: () => SID, setTab, paceStart, paceCount, paceStop });
 const rookcNext = () => RK.nextLesson(RK_LESSONS, S.meta.rookc || {});
 // Today: one rook lesson a day while the Endgames skill reads below his level (js/skills.js), none once he has played a position of it today
 const rookcToday = () => { const nx = rookcNext(); if (!nx || daily().rookc) return 0; if (window.__ct && window.__ct.rookcLow != null) return window.__ct.rookcLow ? 1 : 0; /* dev: the e2e */ const r = skillData().rows.endgames; return r && r.n >= SKL.MIN_DUELS && r.word === 'below' ? 1 : 0; };

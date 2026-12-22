@@ -109,7 +109,7 @@ function nextOf({ o, shape, one, two, games, unrev, steps, learn1Done, five, fiv
   const learn = (stepId, p, label, why) => step('learn', label, why, { step: stepId, part: p.id, entry: p.go });
   if (!learn1Done) {
     const p = one.find(x => !x.done);
-    if (p.id === 'warm') return learn('learn1', p, 'Start warm-up', total ? 'no rated game before learning.' : 'your own mistakes first.');
+    if (p.id === 'warm') return learn('learn1', p, 'Start warm-up', total ? 'no rated game before learning.' : p.go.id === 'slow' ? 'a calm start.' : 'your own mistakes first.');
     if (p.id === 'tactics') return learn('learn1', p, 'Start tactics', one[0].spent ? 'your head is warm now.' : total ? 'no rated game before learning.' : 'sharpen your eye first.');
     return learn('learn1', p, 'Start openings', total ? 'after this, you can play.' : 'this ends the day.');
   }

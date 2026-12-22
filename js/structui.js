@@ -28,9 +28,10 @@ export function makeStructUI(env) {
       ? { eyebrow: T.reviewTitle, h: T.review, p: T.reviewSub, btn: T.review, to: 'structure-review' }
       : next ? { eyebrow: `${T.day} ${next} / ${ST.DAYS}`, h: title(next), p: whyOf(next), btn: `${T.start} ${next}`, to: 'structure-d' + next, sub: T.minutes }
         : { eyebrow: T.done, h: T.weekDone, p: T.allDone, btn: T.again, to: 'structure-d7' };
-    view.innerHTML = `${topbar(T.title, { sub: T.name, close: 'models' })}
+    view.innerHTML = `${topbar(T.title, { sub: T.name, close: 'train' })}
       <section class="hero" style="margin-top:8px"><div class="eyebrow">${esc(hero.eyebrow)}</div><h2>${esc(hero.h)}</h2><p>${esc(hero.p)}</p>
       <button type="button" id="go">${esc(hero.btn)}</button>${hero.sub ? `<p class="soft" style="margin-top:8px">${esc(hero.sub)}</p>` : ''}</section>
+      <div class="list" style="margin-bottom:12px"><a class="item" href="#models"><span><b>Master games</b><br><small>Guess the master's move</small></span></a></div>
       <section class="card"><h2>${esc(T.daysCard)}</h2><div class="list">${T.days.map((_, i) => `<a class="item" href="#structure-d${i + 1}" data-day="${i + 1}"><span><b>${esc(title(i + 1))}</b><br><small>${esc(T.day)} ${i + 1}</small></span><span class="tag ${ST.dayDone(meta, i + 1) ? 'win' : ''}">${ST.dayDone(meta, i + 1) ? esc(T.done) : i + 1 === next ? esc(T.next) : ''}</span></a>`).join('')}</div></section>
       <p class="note" style="margin-top:14px">${esc(T.source)}</p>`;
     $('#go').onclick = () => go(hero.to);
