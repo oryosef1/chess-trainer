@@ -110,6 +110,7 @@ import * as SU from './skillui.js'; // the Skills page: a rating per skill, its 
 import * as SX from './stats.js'; // one truth about him (docs/specs/2026-12-19-one-truth.md): every stat label, its window and the one name of each weak spot
 import { memo } from './memo.js';
 import { coreFiles, warmSoon } from './warm.js';
+import { keepOff, BOARDS, CONTROLS } from './keepoff.js';
 import { K as KT, WORD as SKW, WINDOW as SKWIN, HOW as SKHOW, TRAINERS as SKTR, RATING_OF as SKRAT, THROWN_KIND, BOOK_NAMES, MEAN as SKMEAN, EV_TAG, insightText } from './skilltext.js'; // the skill card's words (docs/specs/2026-12-18-skills.md)
 
 // Whose games these are: the Chess.com username, kept in the saved data (S.meta.ccUser).
@@ -712,7 +713,7 @@ async function loadSaved() {
 // Until the merge is done the settings and the deck documents are not written (store.holdWrites), and the device keeps them (the journal).
 let refreshing = false, refreshTries = 0, syncNote = null;
 function syncShow(t) {
-  if (!syncNote) { syncNote = document.createElement('p'); syncNote.id = 'syncstate'; syncNote.className = 'savestate'; syncNote.setAttribute('role', 'status'); syncNote.style.left = 'auto'; syncNote.style.right = '10px'; document.body.appendChild(syncNote); }
+  if (!syncNote) { syncNote = document.createElement('p'); syncNote.id = 'syncstate'; syncNote.className = 'savestate'; syncNote.setAttribute('role', 'status'); syncNote.style.left = 'auto'; syncNote.style.right = '10px'; document.body.appendChild(syncNote); keepOff(syncNote, BOARDS, CONTROLS); }
   syncNote.textContent = t;
 }
 function startRefresh(all, baseMeta) {
@@ -10893,7 +10894,7 @@ async function runImport2(text, li = null) {
 function asIs(text) { const b = document.createElement('bdi'); b.dataset.notr = ''; b.textContent = text; return b; }
 function statusLine() {
   let el = document.getElementById('savestate');
-  if (!el) { el = document.createElement('p'); el.id = 'savestate'; el.className = 'savestate'; el.setAttribute('role', 'status'); document.body.appendChild(el); }
+  if (!el) { el = document.createElement('p'); el.id = 'savestate'; el.className = 'savestate'; el.setAttribute('role', 'status'); document.body.appendChild(el); keepOff(el, BOARDS, CONTROLS); }
   return el;
 }
 store.onSaveState((n, err) => {
