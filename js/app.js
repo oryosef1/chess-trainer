@@ -13,7 +13,7 @@ import { weekOf, weekAt, argOfKey, keyOfArg, weekGames, roastWeek, labelsOf, lab
 import { stat as RSTAT } from './roasttext.js';
 import { classifyGame, classifyGameAsync, setFensFrom, recheckPlies, fensOf, goodMoves, uciToSan, pvToSan, winFor, resultScore, KINDS, nullMoveFen, PIECE_NAME, pvLoss, pvGain, evalText, attacksFrom, CLSV, wantGame, threefold, captureNet, takenOf, RECHECK_RULE, creditOf, spotKey, replayLine } from './core.js';
 import { keyReview } from './keyrevui.js'; // the game review's start, key moments and end (js/keyrevui.js)
-import { bsHtml, bsSet, btns, showLine, menuHtml, installMenu, barFit, moveSay, solveSay, oneSentence, concrete, menuAdd, moreBox, wireMore, oneLine } from './bscreen.js';
+import { bsHtml, bsSet, btns, showLine, menuHtml, installMenu, barFit, barPlace, moveSay, solveSay, oneSentence, concrete, menuAdd, moreBox, wireMore, oneLine } from './bscreen.js';
 import { dropLine, dangerOf, winningWords, refuteOk, quizPly, otherLineWith } from './truth.js';
 import { ANAV, repairGame } from './pv.js';
 import { narrate, explain, explainBetter, lessBest, whyNotText } from './explain.js';
@@ -10940,7 +10940,7 @@ async function bootWarm(rep, url) {
   installKeys({ root: view, boardWaits: () => !!(board && board.inputOn && !board.free) }); // (board.free: the review's board takes a move any time, it does not wait for his)
   // Analyze from here: the top bar's button (or A) opens the analysis board over the screen; the button shows while the screen gives a position
   document.addEventListener('click', e => { if (e.target.closest('.topbar .ana')) { e.preventDefault(); anaOpen(); } else if (e.target.closest('.topbar .flip')) { e.preventDefault(); flipNow(); } else if (e.target.closest('.topbar .shr')) { e.preventDefault(); shareNow(); } });
-  { let t = null; new MutationObserver(() => { if (!t) t = setTimeout(() => { t = null; barPaint(); }, 90); }).observe(view, { childList: true, subtree: true, attributes: true, attributeFilter: ['hidden'] }); }
+  { let t = null; new MutationObserver(() => { barPlace(view); if (!t) t = setTimeout(() => { t = null; barPaint(); }, 90); }).observe(view, { childList: true, subtree: true, attributes: true, attributeFilter: ['hidden'] }); }
   // while it is open, the screen under it takes no keys (its move browser, Enter, H): ◀ ▶ step the analysis, Esc is Back
   window.addEventListener('keydown', e => {
     if (!ANA) return;
