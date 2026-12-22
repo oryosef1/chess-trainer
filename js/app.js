@@ -97,7 +97,7 @@ import { slowStatus } from './slowpz.js';
 import { T as RCT } from './replytext.js';
 import { makeStructUI } from './structui.js';
 import * as SW from './struct.js';
-import { T as SWT } from './structtext.js';
+import { T as SWT, PER as SWP } from './structtext.js';
 import * as FP from './fairplay.js';
 import * as RM from './remind.js'; // the daily reminder as a calendar file (no server)
 import * as MG from './merge.js'; // merging what two devices saved (cards, deck items, settings): the start from this device's copy and the held writes
@@ -1327,7 +1327,7 @@ function route(nav) {
   if (name !== 'fix' && name !== 'intro') S.introNext = null;   // the intro's "find better" detour ends when the intro or the fix screen is left
   if (HOLD_ROUTES.includes(name)) holdEngine();
   if (NEW_FEATURES.includes(name) && !(S.meta.seenFeat || []).includes(name)) { S.meta.seenFeat = [...(S.meta.seenFeat || []), name]; saveMeta(); }
-  const views = { roast: vRoast, analysis: vAnalysis, lessons: vLessons, lesson: vLesson, caroline: vCaroLine, spar: vSpar, vision: vVision, blind: vBlind, see: a => SEE.run(a || ''), week: vWeek, weekly: vWeekly, bcdrill: vBcDrill, thrdrill: vThrDrill, rcdrill: a => RCD.run(a || ''), swapdrill: vSwapDrill, pundrill: vPunDrill, bforce: vBForce, rush: vRush, rookend: vRookEnd, rookc: (a, b) => ROOKC.run(a, b), models: vModels, model: vModel, dtree: vDTree, dline: vWhiteLine, dragon: () => vTree(TREES.dragon), dragonline: vWhiteLine, grtree: () => vTree(TREES.gr), grline: vWhiteLine, najdorf: vNajdorf, najline: vWhiteLine, trades: vTrades, refute: vRefute, convert: vConvert, whiteline: vWhiteLine, white: vWhite, play: vPlay, endgames: vEndgames, eg: vEg, calc: (id) => calcSession(5, id || null), me: vProgress, settings: vSettings, surprise: vSurprise, scout: vScout, prep: vPrep, warmup: vWarmup, tactics: vTrain, tr: vGroup, openings: vOpenings, patterns: vPatterns, today: vToday, intro: vIntro, games: vGames, game: vGame, fix: vFix, train: vTrain, deck: vDeck, boss: vBoss, caro: vCaro, villains: vSpots, trophies: vTrophies, progress: vProgress, skill: vSkill, import: vImport, dayplay: vDayPlay, daydone: vDayDone, extras: vExtras, puzzles: vPuzzles, learn: () => location.replace('#train'), structure: a => structUI().route(a || ''), slow: () => SLOW.run() };
+  const views = { roast: vRoast, analysis: vAnalysis, lessons: vLessons, lesson: vLesson, caroline: vCaroLine, spar: vSpar, vision: vVision, blind: vBlind, see: a => SEE.run(a || ''), week: vWeek, weekly: vWeekly, bcdrill: vBcDrill, thrdrill: vThrDrill, rcdrill: a => RCD.run(a || ''), swapdrill: vSwapDrill, pundrill: vPunDrill, bforce: vBForce, rush: vRush, rookend: vRookEnd, rookc: (a, b) => ROOKC.run(a, b), models: vModels, model: vModel, dtree: vDTree, dline: vWhiteLine, dragon: () => vTree(TREES.dragon), dragonline: vWhiteLine, grtree: () => vTree(TREES.gr), grline: vWhiteLine, najdorf: vNajdorf, najline: vWhiteLine, trades: vTrades, refute: vRefute, convert: vConvert, whiteline: vWhiteLine, white: vWhite, play: vPlay, endgames: vEndgames, eg: vEg, calc: (id) => calcSession(5, id || null), me: vProgress, settings: vSettings, surprise: vSurprise, scout: vScout, prep: vPrep, warmup: vWarmup, tactics: vTrain, tr: vGroup, openings: vOpenings, patterns: vPatterns, today: vToday, intro: vIntro, games: vGames, game: vGame, fix: vFix, train: vTrain, deck: vDeck, boss: vBoss, caro: vCaro, villains: vSpots, trophies: vTrophies, progress: vProgress, skill: vSkill, import: vImport, dayplay: vDayPlay, daydone: vDayDone, extras: vExtras, puzzles: vPuzzles, learn: () => location.replace('#train'), slow: () => SLOW.run(), structure: (a, b) => structUI().route(a || '', b) };
   Object.assign(views, PERSON.views);
   if (!hasRep() && ['caro', 'white', 'dtree', 'caroline', 'whiteline', 'dline', 'dragon', 'dragonline', 'grtree', 'grline', 'najdorf', 'najline', 'spar', 'surprise', 'prep'].includes(name)) vNoRep();
   else if (['caro', 'caroline', 'dragon', 'dragonline', 'grtree', 'grline', 'dtree', 'dline', 'najdorf', 'najline'].includes(name) && TREES[name.startsWith('dragon') ? 'dragon' : name.startsWith('gr') ? 'gr' : name.startsWith('caro') ? 'caro' : name.startsWith('naj') ? 'najdorf' : 'd'].off) location.replace('#openings'); // (replace: Back must not land on the address that sends him on again)
@@ -2963,6 +2963,7 @@ function playOut({ startFen, color, lastUci = null, title = 'Play it out', onExi
     for (const id of ['#undo', '#restart']) { const b = $(id); if (b) b.disabled = hist.length < 2; } // nothing played: nothing to undo or restart
     const c = new Chess(startFen); const out = [];
     for (const h of hist.slice(1)) { try { const w = c.turn() === 'w', n = c.moveNumber(), m = c.move({ from: h.uci.slice(0, 2), to: h.uci.slice(2, 4), promotion: h.uci[4] || 'q' }); out.push((w ? `${n}.` : out.length ? '' : `${n}...`) + m.san); } catch (err) { break; } }
+    $('#pmoves').toggleAttribute('data-notr', !!out.length); // moves stay as they are; the line before the first move is a sentence
     $('#pmoves').textContent = out.length ? out.join(' ') : exam ? '' : LEVELS[lvk()].human ? (humanDown ? HUT.failed : `Your move. It plays like a human rated about ${LEVELS[lvk()].human}.`) : `Your move. The engine plays at ${LEVELS[lvk()].label === 'Full' ? 'full strength' : 'about ' + LEVELS[lvk()].label}.`;
     if (exam && countText && $('#pocount')) $('#pocount').textContent = countText(Math.min(myMoves() + 1, maxNow()), maxNow());
   };
@@ -3300,7 +3301,7 @@ function trainGroups() {
     { k: 'lessons', name: 'Lessons', icon: 'book', status: `${lsDone} of ${LESSONS.length} done`, rows: [
       { href: '#lessons', icon: 'book', t: 'Lessons', sub: 'Tactics, mates, plans, structures', right: lessonDue().length ? `${lessonDue().length} due` : `${lsDone}/${LESSONS.length}` },
       { href: '#models', icon: 'crown', t: 'Master games', sub: "Guess the master's move" },
-      { href: '#structure', icon: 'book', t: SWT.row, sub: SWT.rowSub, right: SW.dueReviews(S.deck, localDate()).length ? `${SW.dueReviews(S.deck, localDate()).length} due` : `${SW.doneCount(S.meta)}/${SW.DAYS}` },
+      { href: '#structure', icon: 'book', t: SWT.row, sub: structNow().rowSub, right: SW.dueReviews(S.deck, localDate()).length ? `${SW.dueReviews(S.deck, localDate()).length} due` : `${structNow().done}/${SW.DAYS}` },
     ] },
     { k: 'play', name: 'Play', icon: 'board', status: `Coach ${coachStrength()}`, rows: [
       { href: '#play', icon: 'swords', t: 'Play the coach', sub: `Engine ${coachStrength()}` },
@@ -3328,7 +3329,7 @@ const PUZZLE_GROUPS = ['tactics', 'calc', 'see', 'mine'];
 function vTrain() {
   const G = trainGroups(), of = k => G.find(g => g.k === k);
   view.innerHTML = `${pageHead('Learn', profileButton(trNow('Profile')))}
-  <div class="groups">${tile('#puzzles', 'tactics', 'target', 'Puzzles', `Puzzle rating ${puzState().rating}`)}${tile('#structure', 'openings', 'tree', 'Structures', `${SW.doneCount(S.meta)} of ${SW.DAYS} done`)}${groupTile(of('endgames'))}${groupTile(of('lessons'))}</div>`;
+  <div class="groups">${tile('#puzzles', 'tactics', 'target', 'Puzzles', `Puzzle rating ${puzState().rating}`)}${tile('#structure', 'openings', 'tree', 'Structures', `${structNow().done} of ${SW.DAYS} done`)}${groupTile(of('endgames'))}${groupTile(of('lessons'))}</div>`;
 }
 const subHead = (href, label, title, area, icon = '', status = '') => `<div class="pagehead sub" data-area="${area}"><a class="back" href="${href}" aria-label="${label}"><svg class="ico" viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></a>${icon}<div><h1>${esc(title)}</h1>${status ? `<small class="soft">${esc(status)}</small>` : ''}</div></div>`;
 function vPuzzles() {
@@ -5692,10 +5693,18 @@ function structPlay({ title, bar, sub, close, fen, me, note: [text, src], goalTe
   board = new Board($('#b'), { fen, orientation: me });
   playOut({ startFen: fen, color: me, title, goal, exitLabel: 'Done', onExit });
 }
-// the structure of the week for Today: only for someone whose openings lead to it (a Sicilian as White or Black)
-const weekNow = () => weekFocus({ on: hasRep() && ['najdorf', 'dragon'].some(k => TREES[k] && !TREES[k].off), title: SWT.name, task: SW.structTask(S.meta, S.deck, localDate()), left: SW.nextDay(S.meta) > 0 });
+// the structure of the week. The Open Sicilian only for someone whose openings lead to it (a Sicilian as White or Black);
+// the others for everyone. `structNow`: the current one (the last one when all are finished), for Today and the Learn pages.
+const hasSicilian = () => hasRep() && ['najdorf', 'dragon'].some(k => TREES[k] && !TREES[k].off);
+const structNow = () => { const ids = SW.idsFor(hasSicilian()), now = SW.currentId(S.meta, ids), id = now || ids[ids.length - 1]; return { ids, id, left: !!now, done: SW.doneCount(S.meta, id), ...SWP[id] }; };
+// Today's focus: the current structure; on the day one was finished, still that one (the next starts tomorrow)
+const weekNow = () => {
+  const s = structNow(), today = localDate(), task = SW.structTask(S.meta, S.deck, today, s.ids);
+  const id = !task && !s.done ? s.ids.find(x => SW.stateOf(S.meta, x).last === today) || s.id : s.id;
+  return weekFocus({ on: true, title: SWP[id].name, task, left: s.left });
+};
 const structUI = () => STRUCT_UI || (STRUCT_UI = makeStructUI({
-  S, view, $, esc, topbar, go, resultScreen, addXP, saveMeta, localDate, grade, modelScreen, course: vCourse, playScreen: structPlay, srcLine: srcLine2, ready: seedOppReady, paceStart, paceCount,
+  S, view, $, esc, topbar, go, resultScreen, addXP, saveMeta, localDate, grade, modelScreen, course: vCourse, playScreen: structPlay, srcLine: srcLine2, ready: seedOppReady, paceStart, paceCount, sicilian: hasSicilian,
   fromPlan: () => S.fromPlan, nextInPlan: () => { S.autoNext = true; go('today'); },
 }));
 
@@ -8596,7 +8605,7 @@ function coachGame({ color, mode, routine = false, clock = null, resume = null, 
   const bookWhy = (e, ply, san) => { const P = e.teach.find(p => p.moves.split(' ')[ply] === san) || e.teach[0]; return P ? { P, why: fullWhy(P)[san] || '' } : { P: null, why: '' }; };
   view.innerHTML = `${topbar(`You play ${color === 'w' ? 'White' : 'Black'}`, { sub: persona ? '' : `${coached ? 'Coached' : 'Exam'} · engine ${coachStrength()}${clock ? ` · ${fmtTc(clock)}` : ''}`, subHtml: persona ? `<span>${esc(coached ? 'Coached' : 'Exam')}</span> · ${nm(persona.name)}${clock ? ` · ${esc(fmtTc(clock))}` : ''}` : '', close: persona ? persona.route : 'play' })}
     <div class="boardwrap">${clock ? '<div class="clocks"><span class="ck" id="ckHim"></span><span class="ckb" id="ckBud"></span><span class="ck me" id="ckMe"></span></div>' : ''}<div class="board" id="b"></div></div>
-    <section class="panel"><p class="prompt" id="prompt"></p><p class="msg" id="msg"></p><div id="exp" class="explain"></div><p class="note" id="pmoves"></p></section>
+    <section class="panel"><p class="prompt" id="prompt"></p><p class="msg" id="msg"></p><div id="exp" class="explain"></div><p class="note" id="pmoves" data-notr></p></section>
     <div class="actions" id="gact"><button type="button" class="alt" id="resign">Resign</button></div>`;
   board = new Board($('#b'), { fen: hist[hist.length - 1].fen, orientation: color });
   if (hist.length > 1) board.lastMove(hist[hist.length - 1].uci);

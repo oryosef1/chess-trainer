@@ -1,13 +1,16 @@
 #!/usr/bin/env python3
-"""Checks data/struct-sicilian.json: the board claims and, with Stockfish, the chess claims.
+"""Checks data/struct-<id>.json (every structure in STRUCTS below): the board claims and, with Stockfish, the chess claims.
 
     ~/chess-trainer-tools/.venv/bin/python tools/check_struct.py             # everything, depth 22 (cached)
     ~/chess-trainer-tools/.venv/bin/python tools/check_struct.py --no-engine # the board claims only
+    ~/chess-trainer-tools/.venv/bin/python tools/check_struct.py --only iqp  # one structure
 
 What it checks:
   - every position is legal and every move in it can be played;
-  - practice positions are in the Open Sicilian (White no d-pawn, e-pawn on e4/e5; Black no c-pawn, d-pawn);
-  - no two practice positions are equal up to mirror or colour swap;
+  - practice positions are in their structure:
+      sicilian: White no d-pawn, e-pawn on e4/e5; Black no c-pawn, d-pawn on d5, d6 or d7;
+      iqp: one side has a pawn on its own fourth rank of the d-file (d4, or d5 for Black), no c- or e-pawn, and the other no d-pawn;
+  - no two practice positions are equal up to mirror or colour swap, in either file;
   - the `check` claims next to a sentence (who attacks what, which pawns are gone, what a line leaves);
   - master moves and accepted answers are within 0.7 pawns (or 8 points of winning chances) of the best;
   - in "which plan" questions the right plan beats every wrong one by 0.7 pawns or 8 points;
@@ -24,7 +27,8 @@ import chess
 import chess.engine
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-DATA = os.path.join(ROOT, 'data', 'struct-sicilian.json')
+STRUCTS = ['sicilian', 'iqp']   # as in js/struct.js
+ONLY = sys.argv[sys.argv.index('--only') + 1] if '--only' in sys.argv else None
 CACHE = os.path.join(ROOT, 'tools', 'check_struct_cache.json')
 STOCKFISH = os.environ.get('STOCKFISH', '/opt/homebrew/bin/stockfish')
 THREADS = int(os.environ.get('THREADS', '3'))
@@ -125,12 +129,27 @@ def claims(where, board, x):
             fail(where, f'claim {c} is false in {board.fen()}')
 
 
-def in_structure(board):
+def open_sicilian(board):
     w = list(board.pieces(chess.PAWN, chess.WHITE))
     b = list(board.pieces(chess.PAWN, chess.BLACK))
     white_ok = not any(chess.square_file(s) == 3 for s in w) and any(chess.square_file(s) == 4 and chess.square_rank(s) in (3, 4) for s in w)
     black_ok = not any(chess.square_file(s) == 2 for s in b) and any(chess.square_file(s) == 3 and chess.square_rank(s) in (4, 5, 6) for s in b)
     return white_ok and black_ok
+
+
+def isolated_queen_pawn(board):
+    for c, home in ((chess.WHITE, chess.D4), (chess.BLACK, chess.D5)):
+        if board.piece_at(home) != chess.Piece(chess.PAWN, c):
+            continue
+        files = [chess.square_file(s) for s in board.pieces(chess.PAWN, c)]
+        theirs = [chess.square_file(s) for s in board.pieces(chess.PAWN, not c)]
+        if 2 not in files and 4 not in files and files.count(3) == 1 and 3 not in theirs:
+            return True
+    return False
+
+
+IN = {'sicilian': open_sicilian, 'iqp': isolated_queen_pawn}
+in_structure = open_sicilian   # set for each file in main()
 
 
 def key_of(board):
@@ -338,11 +357,19 @@ def check_play(D, seen):
                 p = end.piece_at(sq(g['square']))
                 his = [s for s in end.attackers(not me, sq(g['square'])) if end.piece_type_at(s) in (chess.KNIGHT, chess.BISHOP, chess.PAWN)]
                 reached = reached or (bool(p) and p.piece_type == chess.KNIGHT and p.color == me and not his)
+            elif g['type'] == 'blockade':
+                p, q = end.piece_at(sq(g['square'])), end.piece_at(sq(g['pawn']))
+                reached = reached or (bool(p) and p.color == me and p.piece_type not in (chess.PAWN, chess.KING)
+                                      and bool(q) and q.piece_type == chess.PAWN and q.color != me)
             else:
                 p = end.piece_at(sq(g['to']))
                 reached = reached or (bool(p) and p.piece_type == chess.PAWN and p.color == me and not end.piece_at(sq(g['from'])))
         if not reached:
             fail(name, 'the master line does not reach the goal')
+        if g['type'] == 'blockade':
+            start = b.piece_at(sq(g['square']))
+            if start and start.color == me:
+                fail(name, 'the goal is already there at the start')
         if ENGINE:
             cp = ENGINE.score(b)[0]
             after = ENGINE.score(end)[0]
@@ -379,19 +406,29 @@ def check_check(D, seen):
 
 
 def main():
-    with open(DATA) as f:
-        D = json.load(f)
-    seen = {}
+    global in_structure
+    seen, ran = {}, []
     try:
-        check_day4(D, seen)
-        check_play(D, seen)
-        check_check(D, seen)
-        check_games(D, seen)
-        check_day1(D, seen)
+        for sid in STRUCTS:
+            if ONLY and sid != ONLY:
+                continue
+            with open(os.path.join(ROOT, 'data', f'struct-{sid}.json')) as f:
+                D = json.load(f)
+            print(f'== {sid}', flush=True)
+            if D['id'] != sid:
+                fail(sid, 'the id in the file differs from its name')
+            in_structure = IN[sid]
+            before = len(FAILS)
+            check_day4(D, seen)
+            check_play(D, seen)
+            check_check(D, seen)
+            check_games(D, seen)
+            check_day1(D, seen)
+            ran.append(f'{sid}: {len(FAILS) - before} failure(s)')
     finally:
         if ENGINE:
             ENGINE.close()
-    print(f'\n{len(FAILS)} failure(s), {len(seen)} different positions, depth {DEPTH if ENGINE else "none"}')
+    print(f'\n{len(FAILS)} failure(s), {len(seen)} different positions, depth {DEPTH if ENGINE else "none"}; ' + ', '.join(ran))
     for x in FAILS:
         print('  ', x)
     return 1 if FAILS else 0
