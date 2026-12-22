@@ -8927,15 +8927,19 @@ function vPlay() {
 }
 function coachGame({ color, mode, routine = false, clock = null, resume = null, persona = null }) { // persona: a person's bot (js/persbotui.js makePersona) in place of the engine
   enterSession(); cleanup(); paceStart('coach', 1);
-  S.guard = { msg: 'Leave this game? You can continue it later from Play the coach.', idle: () => !hist.slice(1).some((h, k) => new Chess(hist[k].fen).turn() === color) }; holdEngine(); // (idle: none of HIS moves made yet (a Black player's game begins with the engine's), so nothing to lose: Back leaves without asking)
+  S.guard = { msg: persona ? PBT.leaveMsg : 'Leave this game? You can continue it later from Play the coach.', idle: () => !hist.slice(1).some((h, k) => new Chess(hist[k].fen).turn() === color) }; holdEngine(); // (idle: none of HIS moves made yet (a Black player's game begins with the engine's), so nothing to lose: Back leaves without asking)
   const coached = mode === 'coached';
   LEVELS.coach = { label: 'adaptive', window: coachWindow() };
   const startFen = new Chess().fen();
   const hist = [{ fen: startFen, uci: null, san: null }];
   if (resume) { const c = new Chess(); for (const san of resume.sans) { let mv; try { mv = c.move(san); } catch (e) { break; } hist.push({ fen: c.fen(), uci: mv.lan, san: mv.san, capture: !!mv.captured, check: /[+#]/.test(mv.san) }); } }
-  const keepGame = () => { if (persona) return; try { localStorage.setItem(coachKey(), JSON.stringify({ color, mode, routine, clock, sans: hist.slice(1).map(h => h.san), myTime, hisTime, at: Date.now() })); } catch (e) { /* no storage */ } };
+  const keepGame = () => {
+    const sans = hist.slice(1).map(h => h.san);
+    if (persona) return persona.keep({ color, mode, clock, sans, myTime, hisTime, asked, spotted }); // a bot's game is kept by js/persbotui.js, beside the coach's
+    try { localStorage.setItem(coachKey(), JSON.stringify({ color, mode, routine, clock, sans, myTime, hisTime, at: Date.now() })); } catch (e) { /* no storage */ }
+  };
   const swings = [];
-  let asked = 0, spotted = 0, busy = true, ended = false, retryUsed = false, mine = null, prevW = 50, decisive = 0;
+  let asked = (resume && resume.asked) || 0, spotted = (resume && resume.spotted) || 0, busy = true, ended = false, retryUsed = false, mine = null, prevW = 50, decisive = 0;
   // the opening book: your own repertoire tree. The engine plays its lines, and you are corrected when you leave yours.
   let bookTree = color === 'w' && hasRep() && !persona ? slotBook('w') : null, bookHere = null, bookLeft = null, bookPlan = null, checks = 0, checksRight = 0;
   const metLines = new Set();
@@ -9209,7 +9213,8 @@ function coachGame({ color, mode, routine = false, clock = null, resume = null, 
   function end(score, text) {
     if (ended) return;
     S.guard = null; stopClock(); if (tick) clearInterval(tick);
-    ended = true; busy = true; board.disable(); board.onMove = null; coachForget();
+    ended = true; busy = true; board.disable(); board.onMove = null;
+    if (persona) persona.forget(); else coachForget(); // (only this game's place: a bot's game leaves the coach's unfinished game alone)
     if (score === 1) sfx.good(); else if (score === 0) sfx.bad();
     if (!persona) S.meta.coachWindow = Math.max(0, Math.min(260, coachWindow() + (score === 1 ? -15 : score === 0 ? 20 : 0))); // (the coach's strength follows games against the coach only)
     const rec = S.meta.coach || { games: 0, wins: 0, draws: 0, losses: 0, asked: 0, spotted: 0 };
@@ -9255,7 +9260,7 @@ function coachGame({ color, mode, routine = false, clock = null, resume = null, 
     };
   }
   // against a person's bot: where his book ended, and the way to his repertoire (the opponent's prep)
-  function personEnd() { const e = PERSON.endHtml(persona); return `<div class="helpbox"><p><b>${esc(PBT.bookH)}</b></p><p>${esc(e.text)}</p><div class="row"><a class="btnlink" href="${e.repHref}">${esc(e.repLabel)}</a></div></div>`; }
+  function personEnd() { const e = PERSON.endHtml(persona); return `<div class="helpbox"><p><b>${esc(PBT.bookH)}</b></p><p>${esc(e.text)}</p><div class="row"><a class="btnlink quiet" href="${e.repHref}">${esc(e.repLabel)}</a></div></div>`; }
   // where your time went, and whether your long thinks paid off
   function clockReport() {
     if (!CK || !spentLog.length) return '';
@@ -9269,13 +9274,14 @@ function coachGame({ color, mode, routine = false, clock = null, resume = null, 
       ${long.length ? `<p><span>Longest thinks:</span> ${long.map(x => `<span>move ${x.n} (${Math.round(x.ms / 1000)} s${badAt.has(x.n) ? ', and it was a mistake' : ''})</span>`).join(', ')}.</p>` : ''}
       ${long.some(x => badAt.has(x.n)) ? '<p>A long think ended in a mistake. When you think long, don\'t go deeper into your own idea: check his checks, captures and threats at the end of your line.</p>' : o > goal ? '<p>The opening took too long. Learn your lines until they are fast, and keep the time for the middlegame.</p>' : '<p>Good time use.</p>'}</div>`;
   }
-  if (resume && hist.length >= 2 && color === 'b' && hasRep()) bookTree = slotBook(hist[1].san === 'e4' ? 'e4' : 'd');
+  if (resume && hist.length >= 2 && color === 'b' && hasRep() && !persona) bookTree = slotBook(hist[1].san === 'e4' ? 'e4' : 'd');
   if (resume) movesLine();
-  engine.start().then(() => (hist[hist.length - 1].fen.split(' ')[1] === color ? myTurn() : engineTurn())).catch(err => say('The engine could not start: ' + err.message, 'bad'));
+  if (persona) keepGame(); // (from the start, so a reload before the first move keeps the colour and the clock)
+  engine.start().then(() => (resume && gameOver()) || (hist[hist.length - 1].fen.split(' ')[1] === color ? myTurn() : engineTurn())).catch(err => say('The engine could not start: ' + err.message, 'bad'));
 }
 
 // Play a person (js/persbotui.js): the entry, a player's card, his repertoire; the game itself is coachGame with a `persona`
-const PERSON = makePersonUI({ S, view, $, esc, nm, ic, topbar, go, saveMeta, store, scoutGames, lineText, coachGame, clockChoices, accuracy: g => { const a = accuracy(g); return a && typeof a.me === 'number' ? a.me : null; },
+const PERSON = makePersonUI({ S, view, $, esc, nm, ic, topbar, go, saveMeta, store, scoutGames, lineText, coachGame, clockChoices, at: AT, fresh: () => !FROM, accuracy: g => { const a = accuracy(g); return a && typeof a.me === 'number' ? a.me : null; },
   ownRecords: () => S.games, labelsOf: g => { const l = S.labels[g.id]; return l && !l.lazy ? l : null; }, myName: () => USER,
   fallback: async fen => { try { await engine.start(); const r = await engine.search(fen, { nodes: 60000, multipv: 5 }); return r.l.length ? pickReply(r, fen, '1500') : null; } catch (e) { return null; } } });
 

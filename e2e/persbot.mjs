@@ -4,8 +4,9 @@
 //             the clock, the end of the game, his repertoire, the recent list, Bini from his seed file, and a bad username
 //   phone-he  the same flow in Hebrew with no English left on the screens
 //   wide-en   3440x1440: the entry, the card, a game's first moves, the repertoire (no sideways scroll)
+//   phone-en-resume, phone-he-resume  a game comes back after a reload, is continued from his card, and is forgotten once resigned
 //   CT_BACKUP=~/Downloads/chess-trainer-backup-2026-12-15.json CT_E2E=persbot node e2e/run.mjs      (CT_ONLY=phone-en picks devices)
-// Shots: e2e/shots/persbot-entry-*, persbot-card-*, persbot-game-*, persbot-rep-*.
+// Shots: e2e/shots/persbot-entry-*, persbot-card-*, persbot-game-*, persbot-rep-*, persbot-resumed-*, persbot-held-*.
 import { chromium } from 'playwright';
 import { existsSync } from 'node:fs';
 import { Chess } from '../lib/chess.js';
@@ -46,8 +47,8 @@ export async function persbot({ url, browser }) {
   const fails = [];
   const check = (dev, name, ok, info = '') => { if (!ok) fails.push(`${dev} ${name}: ${String(info).replace(/\n/g, ' | ').slice(0, 300)}`); console.log(`${ok ? 'ok  ' : 'FAIL'} ${dev} ${name}${ok ? '' : '  <= ' + String(info).replace(/\n/g, ' | ').slice(0, 240)}`); };
   const only = process.env.CT_ONLY ? process.env.CT_ONLY.split(',') : null;
-  const session = async ({ phone, wide = false, lang }, body) => {
-    const dev = `${wide ? 'wide' : phone ? 'phone' : 'computer'}-${lang}`;
+  const session = async ({ phone, wide = false, lang, tag = '' }, body) => {
+    const dev = `${wide ? 'wide' : phone ? 'phone' : 'computer'}-${lang}${tag}`;
     if (only && !only.includes(dev)) return;
     const { ctx, page, close } = await launch({ phone, wide, lang, baseURL: url, browser });
     await ctx.addInitScript(() => { window.__maia = { probs: 0 }; const p = Worker.prototype.postMessage; Worker.prototype.postMessage = function (m, ...r) { try { if (m && m.op === 'probs') window.__maia.probs++; } catch (e) { /* none */ } return p.call(this, m, ...r); }; });
@@ -192,9 +193,83 @@ export async function persbot({ url, browser }) {
     for (let i = errs.list.length - 1; i >= 0; i--) if (/404/.test(errs.list[i])) errs.list.splice(i, 1); // (the browser logs the 404 of an unknown player: that is the answer, not a fault)
   };
 
+  // a game against him comes back after a reload (or the phone closing the tab): the same position, bot, colour and clock; finishing forgets it
+  const kept = page => page.evaluate(() => Object.keys(localStorage).filter(k => k.startsWith('ctAt:') && k.includes(':person:')));
+  const reload = async page => { await page.reload(); await page.waitForFunction(() => window.__boot === '' && document.querySelector('#view')?.children.length > 0, null, { timeout: 60000 }); await sleep(page, 2000); };
+  const game = page => page.evaluate(() => ({ board: !!document.querySelector('#view .boardwrap #b'), top: document.querySelector('.topbar')?.textContent.replace(/\s+/g, ' ') || '', moves: document.querySelector('#pmoves')?.textContent || '',
+    fen: window.__tb && document.querySelector('#view #b') ? window.__tb.chess.fen().split(' ').slice(0, 3).join(' ') : '', clock: document.querySelector('#ckMe')?.textContent || '' }));
+  const card = page => page.evaluate(() => ({ held: document.querySelector('#pbheld')?.textContent.replace(/\s+/g, ' ') || '', cont: !!document.querySelector('.actions #pbcont'), play: !!document.querySelector('#pbplay'), again: !!document.querySelector('#pbagain'),
+    // the main buttons of the page: a brand fill, wherever they are (a link drawn as a button counts)
+    mains: [...document.querySelectorAll('#view :is(button, a.btnlink)')].filter(b => { const probe = document.createElement('i'); probe.style.color = 'var(--brand)'; document.body.append(probe); const brand = getComputedStyle(probe).color; probe.remove(); return getComputedStyle(b).backgroundColor === brand; }).map(b => b.id), board: !!document.querySelector('#view #b') }));
+  const resign = async page => { await page.evaluate(() => document.querySelector('#resign')?.click()); await sleep(page, 200); await page.evaluate(() => document.querySelector('#resign')?.click()); await sleep(page, 800); };
+  const comesBack = async (page, dev, phone, lang, hits) => {
+    const en = lang === 'en', route = 'person-cc-' + USER;
+    // the game screen: all Hebrew but my clock ("You 10:00"), which the coach's game screen says in English with or without this feature
+    const noEnglishGame = async where => { const e = (await visibleEnglish(page, [USER.toLowerCase(), 'fixtureplayer', 'chess.com'])).filter(x => !/^You \d+:\d\d$/.test(x)); check(dev, `no English: ${where}`, e.length === 0, e.join(' | ')); };
+    const COACH = JSON.stringify({ color: 'w', mode: 'exam', routine: false, clock: null, sans: ['e4', 'e5'], at: Date.now() });
+    const coachSave = () => page.evaluate(() => localStorage.getItem('coachSave:' + window.__ct.store.currentProfile()));
+    await page.evaluate(v => localStorage.setItem('coachSave:' + window.__ct.store.currentProfile(), v), COACH); // an unfinished game against the coach, which a bot game must not touch
+    await go(page, route, 800);
+    if (!(await waitFor(page, () => !!document.querySelector('#pbplay'), 60000))) return check(dev, 'resume: the card', false, '');
+    await pick(page, 'color', 'w', phone); await pick(page, 'mode', 'exam', phone);
+    await tap(page, '#pbplay', phone); await myTurn(page, 'w');
+    await tap(page, '.topbar .x', phone); await sleep(page, 1500);
+    let k = await card(page);
+    check(dev, 'left before any move: nothing to continue', !k.held && !k.cont && k.play, JSON.stringify(k));
+    await pick(page, 'color', 'b', phone); await pick(page, 'clock', '600+5', phone);
+    await tap(page, '#pbplay', phone);
+    if (!(await myTurn(page, 'b', 60000))) return check(dev, 'resume: the game starts', false, '');
+    let before = await game(page);
+    await reload(page);
+    let after = await game(page);
+    check(dev, 'reload before my first move: the game is back, the same colour and his same first move', after.board && after.moves === before.moves && after.fen === before.fen, JSON.stringify({ before, after }));
+    if (!after.board) return;
+    await myTurn(page, 'b', 60000);
+    await playUci(page, 'g8f6');
+    await waitFor(page, () => window.__tb.inputOn && window.__tb.chess.turn() === 'b' && /2\./.test(document.querySelector('#pmoves')?.textContent || ''), 90000);
+    before = await game(page);
+    await reload(page);
+    after = await game(page);
+    const secs = t => { const m = /(\d+):(\d\d)/.exec(t); return m ? +m[1] * 60 + +m[2] : 0; };
+    check(dev, 'reload mid-game: the same position, moves, bot and colour', after.board && after.moves === before.moves && after.fen === before.fen && after.top === before.top && after.top.includes(USER), JSON.stringify({ before, after }));
+    check(dev, 'reload mid-game: my clock is where it was', Math.abs(secs(after.clock) - secs(before.clock)) <= 20 && secs(after.clock) > 500, `${before.clock} -> ${after.clock}`);
+    if (!after.board) return;
+    check(dev, 'reload mid-game: the board waits for my move', await myTurn(page, 'b', 60000), '');
+    if (!en) await noEnglishGame('the resumed game');
+    await shot(page, `persbot-resumed-${dev}`);
+    await tap(page, '.topbar .x', phone); await sleep(page, 400);
+    check(dev, 'leaving the resumed game asks first', !!(await page.$('#leavebar')), '');
+    if (!en) await noEnglishGame('the leave question');
+    await tap(page, '#lgo', phone); await sleep(page, 1500);
+    k = await card(page);
+    check(dev, 'his card offers to continue, as the one main button', !k.board && !!k.held && k.cont && k.play && k.again && k.mains.join() === 'pbcont', JSON.stringify(k));
+    if (!en) await noEnglish(dev, 'the card with an unfinished game', page);
+    await sideways(dev, 'the card with an unfinished game', page); await shot(page, `persbot-held-${dev}`);
+    await go(page, 'person', 900);
+    check(dev, 'the entry marks him: an unfinished game', await page.evaluate(([r, e]) => (e ? /Unfinished game/ : /משחק שלא הסתיים/).test(document.querySelector(`#pbrecent a[href="#${r}"]`)?.textContent || ''), [route, en]), await page.evaluate(() => document.querySelector('#pbrecent')?.textContent || ''));
+    await go(page, route, 1500);
+    await reload(page);
+    k = await card(page);
+    check(dev, 'a reload on his card stays on the card, still offering it', !k.board && k.cont, JSON.stringify(k));
+    await tap(page, '#pbcont', phone); await sleep(page, 2000);
+    after = await game(page);
+    check(dev, 'Continue: the same position and colour', after.board && after.moves === before.moves && after.fen === before.fen && after.top === before.top, JSON.stringify({ before, after }));
+    if (!after.board) return;
+    await myTurn(page, 'b', 60000);
+    await resign(page);
+    check(dev, 'resigning forgets the place', (await kept(page)).length === 0, (await kept(page)).join(' '));
+    check(dev, 'the unfinished game against the coach is left alone', (await coachSave()) === COACH, await coachSave());
+    check(dev, 'the coach\'s record was not changed by this game', await page.evaluate(() => !(window.__ct.S.meta.coach && window.__ct.S.meta.coach.games)), '');
+    await reload(page);
+    k = await card(page);
+    check(dev, 'after resigning, a reload shows his card with nothing to continue', !k.board && !k.cont && !k.held && k.play, JSON.stringify(k));
+    await page.evaluate(() => localStorage.removeItem('coachSave:' + window.__ct.store.currentProfile()));
+  };
+
   await session({ phone: true, lang: 'en' }, (page, dev, phone, lang, hits, errs) => flow(page, dev, phone, lang, hits, errs));
   await session({ phone: true, lang: 'he' }, (page, dev, phone, lang, hits, errs) => flow(page, dev, phone, lang, hits, errs, { full: true }));
   await session({ phone: false, wide: true, lang: 'en' }, (page, dev, phone, lang, hits, errs) => flow(page, dev, phone, lang, hits, errs, { full: false }));
+  for (const lang of ['en', 'he']) await session({ phone: true, lang, tag: '-resume' }, (page, dev, phone, l, hits) => comesBack(page, dev, phone, l, hits));
   console.log(fails.length ? `\n${fails.length} FAILED` : '\npersbot: all passed');
   for (const f of fails) console.log('FAIL ' + f);
   return fails.length;

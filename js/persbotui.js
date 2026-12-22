@@ -1,6 +1,8 @@
 // Play a person: the screens (docs/specs/2026-12-21-play-a-person.md). The profile, its book and its choices are js/persbot.js (pure); the words are
 // js/persbottext.js. This file draws them and gets the games. app.js gives it what it needs (makePersonUI(env)): the store (S), the shell (topbar, go,
 // saveMeta), the scout's games (scoutGames), the coach's game (coachGame, which takes a `persona`) and the engine's answer for when Maia is down.
+// A game left unfinished is kept like any other place (env.at, js/resume.js: one key per player, a day): coachGame saves it through persona.keep and
+// forgets it through persona.forget. A reload or a closed tab during the game opens it again; otherwise his card offers Continue.
 //   #person                   the entry: Bini, Me, recent players, a field for a Chess.com username
 //   #person-bini | -me | -cc-<username>   the player's card (built on first use, kept on this device): strength, style, book, then Play him
 //   #personrep-<same>         his repertoire: his main lines as each colour, with their share of his games and his score
@@ -17,6 +19,10 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
 const pace = () => new Promise(r => setTimeout(r, 0));
 export const idOf = (kind, user = '') => (kind === 'cc' ? 'cc:' + user.toLowerCase() : kind);
 export const routeOf = (kind, user = '') => (kind === 'cc' ? `person-cc-${user}` : `person-${kind}`);
+export const GAME = 'g1'; // the id of a kept game (js/resume.js): change it when what is kept changes
+export const flowOf = (kind, user = '') => 'person:' + idOf(kind, user);
+// has HE made a move in a kept game? (as Black the bot's first move is in it already)
+export const started = g => !!g && Array.isArray(g.sans) && g.sans.length > (g.color === 'b' ? 1 : 0);
 const repRouteOf = (kind, user = '') => (kind === 'cc' ? `personrep-cc-${user}` : `personrep-${kind}`);
 const pctText = x => `${Math.round(x)}%`;
 
@@ -47,7 +53,8 @@ export function makePersona(p, botColor, { fallback = null, rng = Math.random, r
 }
 
 export function makePersonUI(env) {
-  const { S, view, $, esc, nm, ic, topbar, go, saveMeta, store } = env;
+  const { S, view, $, esc, nm, ic, topbar, go, saveMeta, store, at } = env;
+  let gen = 0; // the latest drawing of a player's page: an older one still loading must not draw (or start a game) over it
 
   /* ---------- the profiles kept on this device ---------- */
   let chain = Promise.resolve();
@@ -107,14 +114,14 @@ export function makePersonUI(env) {
   async function list() {
     const h0 = location.hash, keptAll = await allKept(); if (location.hash !== h0) return;
     const own = env.ownRecords().length, showBini = !!S.meta.legacy && S.meta.seed !== 'bini';
-    const row = (href, name, sub, ico = 'swords') => `<a class="item" href="#${esc(href)}">${ic(ico, 'var(--a-train, var(--soft))')}<span><b>${name}</b><br><small>${esc(sub)}</small></span></a>`;
+    const row = (href, name, sub, key, ico = 'swords') => `<a class="item" href="#${esc(href)}">${ic(ico, 'var(--a-train, var(--soft))')}<span><b>${name}</b><br><small>${esc(sub)}</small></span>${started(at.load('person:' + key, GAME)) ? `<span class="tag">${esc(T.held)}</span>` : ''}</a>`;
     const subOf = (key, dflt) => (keptAll[key] && PB.usable(keptAll[key]) ? T.builtFrom(keptAll[key].n) : dflt);
     const rows = [
-      showBini ? row('person-bini', nm('Bini'), subOf('bini', T.biniSub)) : '',
-      own ? row('person-me', esc(T.meName), subOf('me', T.yourGames(own))) : `<div class="item nochev"><span><b>${esc(T.meName)}</b><br><small>${esc(T.noOwn)}</small></span></div>`,
+      showBini ? row('person-bini', nm('Bini'), subOf('bini', T.biniSub), 'bini') : '',
+      own ? row('person-me', esc(T.meName), subOf('me', T.yourGames(own)), 'me') : `<div class="item nochev"><span><b>${esc(T.meName)}</b><br><small>${esc(T.noOwn)}</small></span></div>`,
     ].join('');
     const recent = (S.meta.persons || []).slice(0, RECENT);
-    const recentHtml = recent.length ? `<section class="card" id="pbrecent"><h2>${esc(T.recent)}</h2><div class="list">${recent.map(x => row(routeOf('cc', x.user), nm(x.user), T.recentSub((keptAll[idOf('cc', x.user)] || x).n || 0))).join('')}</div></section>` : '';
+    const recentHtml = recent.length ? `<section class="card" id="pbrecent"><h2>${esc(T.recent)}</h2><div class="list">${recent.map(x => row(routeOf('cc', x.user), nm(x.user), T.recentSub((keptAll[idOf('cc', x.user)] || x).n || 0), idOf('cc', x.user))).join('')}</div></section>` : '';
     view.innerHTML = `${topbar(T.title, { close: 'tr-play' })}
       <section class="hero" style="margin-top:8px"><h2>${esc(T.heroH)}</h2><p>${esc(T.heroP)}</p></section>
       <section class="card" id="pbwho"><h2>${esc(T.who)}</h2><div class="list">${rows}</div></section>
@@ -133,8 +140,22 @@ export function makePersonUI(env) {
   /* ---------- #person-<who>: the card, then the game ---------- */
   async function setup(kind, user = '') {
     if (!['bini', 'me', 'cc'].includes(kind) || (kind === 'cc' && !NAME.test(user))) return go('person');
-    const h0 = location.hash, alive = () => location.hash === h0;
+    const h0 = location.hash, my = ++gen, alive = () => my === gen && location.hash === h0;
+    const flow = flowOf(kind, user);
+    let { straight } = at.page(flow, GAME, env.fresh()); // straight: the app has just loaded on a game he was playing
     view.innerHTML = `${topbar(T.title, { subHtml: nm(nameOf(kind, user)), close: 'person' })}<section class="card"><p class="soft" id="pbstep">${esc(T.getting)}</p></section>`;
+    // the game on the coach's screen: a new one by the card's choices, or the kept one (held) where it was
+    const play = (p, held, pref) => {
+      const color = held ? held.color : pref.color === 'r' ? (Math.random() < 0.5 ? 'w' : 'b') : pref.color;
+      const prof = held && held.speed ? PB.setSpeed({ ...p }, held.speed) : p; // the same bot, even if the card's time control was changed since
+      const persona = makePersona(prof, color === 'w' ? 'b' : 'w', { fallback: env.fallback, route: routeOf(kind, user) });
+      if (held) Object.assign(persona.bot, held.bot); // (still in his book, or where he left it)
+      persona.keep = g => at.save(flow, GAME, g.sans.length, { ...g, on: true, speed: prof.speed, bot: { left: persona.bot.left, ply: persona.bot.ply, moves: persona.bot.moves } });
+      persona.forget = () => at.clear(flow);
+      at.playing(flow);
+      const clock = held ? held.clock : pref.clock && pref.clock !== 'off' ? pref.clock : null;
+      env.coachGame({ color, mode: held ? held.mode : pref.mode, routine: false, clock, persona, resume: held });
+    };
     const run = async force => {
       let p;
       try { p = await ensure(kind, user, { force, onStep: t => { const el = $('#pbstep'); if (el) el.textContent = t; } }); }
@@ -144,7 +165,9 @@ export function makePersonUI(env) {
         $('#pbretry').onclick = () => run(true); return;
       }
       if (!alive()) return;
-      remember(kind, user, p); draw(p);
+      remember(kind, user, p);
+      const held = straight ? at.load(flow, GAME) : null; straight = false;
+      if (held) play(p, held); else draw(p);
     };
     const draw = p => {
       const pref = S.meta.coachPrefs || { color: 'r', mode: 'coached' };
@@ -154,31 +177,31 @@ export function makePersonUI(env) {
       lines.push(({ high: T.tradeHigh, mid: T.tradeMid, low: T.tradeLow })[PB.band(st.trade)], ({ high: T.aggrHigh, mid: T.aggrMid, low: T.aggrLow })[PB.band(st.aggr)]);
       lines.push(typeof st.blunder === 'number' ? T.blunders(pctText(st.blunder * 100)) : T.guessed);
       const nW = Object.keys(p.book.w).length, nB = Object.keys(p.book.b).length;
+      const kept = at.load(flow, GAME), held = started(kept) ? kept : null;
+      if (kept && !held) at.clear(flow); // he left before his first move: nothing to continue
+      const again = `<button type="button" class="${held ? 'ghost' : 'alt'}" id="pbagain">${esc(T.buildAgain)}</button>`;
       const chip = (g, v, t, on) => `<button type="button" data-v="${v}" class="${on ? 'on' : ''}">${esc(t)}</button>`;
       view.innerHTML = `${topbar(T.title, { subHtml: nm(p.user), close: 'person' })}
         <section class="hero" style="margin-top:8px"><div class="eyebrow">${esc(T.builtFrom(p.n))}</div><h2>${nm(p.user)}</h2>
           <p id="pbplays"><span>${esc(T.plays(rating))}</span>${p.rating > 1900 ? ` <span>${esc(T.capped(1900))}</span>` : ''}</p>
-          ${p.n < 30 ? `<p class="msg warn">${esc(T.thin(p.n))}</p>` : ''}</section>
+          ${p.n < 30 ? `<p class="msg warn">${esc(T.thin(p.n))}</p>` : ''}
+          ${held ? `<p id="pbheld"><b>${esc(T.held)}</b><br><span>${esc(T.heldLine(held.color, Math.ceil(held.sans.length / 2)))}</span></p>` : ''}</section>
         <section class="card"><h2>${esc(T.strength)}</h2>
           ${choices.length > 1 ? `<div class="chips" data-g="speed" role="group" aria-label="${esc(T.strength)}">${choices.map(s => chip('speed', s, T.speedRating(s, p.speeds[s].rating), s === p.speed)).join('')}</div>` : `<p class="soft">${esc(p.speed ? T.speedRating(p.speed, p.speeds[p.speed].rating) : '')}</p>`}</section>
         <section class="card"><h2>${esc(T.style)}</h2><div class="list" id="pbstyle">${lines.map(t => `<div class="item nochev"><span>${esc(t)}</span></div>`).join('')}</div></section>
         <section class="card"><h2>${esc(T.bookH)}</h2><p class="soft" id="pbbook">${esc(T.bookSize(nW, nB))}</p><p class="note">${esc(T.bookNote)}</p>
-          <div class="row"><a class="btnlink" id="pbrep" href="#${repRouteOf(kind, user)}">${esc(me ? T.repLinkMe : T.repLink)}</a></div></section>
+          <div class="row"><a class="btnlink quiet" id="pbrep" href="#${repRouteOf(kind, user)}">${esc(me ? T.repLinkMe : T.repLink)}</a>${held ? again : ''}</div></section>
         <section class="card"><h2>${esc(T.colour)}</h2><div class="chips" data-g="color">${[['w', 'White'], ['b', 'Black'], ['r', 'Random']].map(([k, t]) => chip('color', k, t, pref.color === k)).join('')}</div></section>
         <section class="card"><h2>${esc(T.coaching)}</h2><div class="chips" data-g="mode">${[['coached', 'Coached'], ['exam', 'Exam']].map(([k, t]) => chip('mode', k, t, pref.mode === k)).join('')}</div></section>
         <section class="card"><h2>${esc(T.clock)}</h2><div class="chips" data-g="clock">${[['off', T.noClock], ...env.clockChoices(pref.clock)].map(([k, t]) => chip('clock', k, t, (pref.clock || 'off') === k)).join('')}</div><p class="note">${esc(T.clockNote)}</p></section>
-        <div class="actions"><button type="button" class="alt" id="pbagain">${esc(T.buildAgain)}</button><button type="button" id="pbplay">${esc(me ? T.playMe : T.playHim)}</button></div>`;
+        <div class="actions">${held ? `<button type="button" class="alt" id="pbplay">${esc(T.newGame)}</button><button type="button" id="pbcont">${esc(T.cont)}</button>` : `${again}<button type="button" id="pbplay">${esc(me ? T.playMe : T.playHim)}</button>`}</div>`;
       for (const g of view.querySelectorAll('.chips[data-g]')) for (const b of g.querySelectorAll('button')) b.onclick = () => {
         if (g.dataset.g === 'speed') { PB.setSpeed(p, b.dataset.v); keep(idOf(kind, user), p); return draw(p); }
         pref[g.dataset.g] = b.dataset.v; for (const x of g.querySelectorAll('button')) x.classList.toggle('on', x === b);
       };
       $('#pbagain').onclick = () => { view.innerHTML = `${topbar(T.title, { subHtml: nm(nameOf(kind, user)), close: 'person' })}<section class="card"><p class="soft" id="pbstep">${esc(T.getting)}</p></section>`; run(true); };
-      $('#pbplay').onclick = () => {
-        S.meta.coachPrefs = pref; saveMeta();
-        const color = pref.color === 'r' ? (Math.random() < 0.5 ? 'w' : 'b') : pref.color;
-        const persona = makePersona(p, color === 'w' ? 'b' : 'w', { fallback: env.fallback, route: routeOf(kind, user) });
-        env.coachGame({ color, mode: pref.mode, routine: false, clock: pref.clock && pref.clock !== 'off' ? pref.clock : null, persona });
-      };
+      $('#pbplay').onclick = () => { S.meta.coachPrefs = pref; saveMeta(); at.clear(flow); play(p, null, pref); };
+      if (held) $('#pbcont').onclick = () => play(p, held);
     };
     run(false);
   }
