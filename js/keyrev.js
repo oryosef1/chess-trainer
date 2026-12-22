@@ -17,11 +17,13 @@ export const moveNo = (fens, ply) => +fens[ply].split(' ')[5] || Math.floor(ply 
 const sanOf = (fen, uci) => { try { return new Chess(fen).move({ from: uci.slice(0, 2), to: uci.slice(2, 4), promotion: uci[4] }).san; } catch (e) { return ''; } };
 
 /* ---------- the moments ---------- */
+// a move the stored lines of its position call as good as the best: there is nothing better to find there
+const asGood = (g, ply) => goodMoves(g.ev[ply], g.color).includes(g.uci[ply]);
 // Up to 3 of his own mistakes, the biggest result changes first (js/review.js keyOrder), shown in move order. Left out: a moment in a game
-// already lost (under 30% before his move), a position with no engine line, and a second moment on the same missed move a few plies on. A clear
-// missed win is always one of them.
+// already lost (under 30% before his move), a position with no engine line or whose lines hold his move as good as the best, and a second
+// moment on the same missed move a few plies on. A clear missed win is always one of them.
 export function momentPlies(g, labels) {
-  const all = keyOrder(g, labels, Infinity).top.filter(e => lineAt(g, e.ply) && e.wb >= LOST_W);
+  const all = keyOrder(g, labels, Infinity).top.filter(e => lineAt(g, e.ply) && e.wb >= LOST_W && !asGood(g, e.ply));
   const same = (a, b) => Math.abs(a.ply - b.ply) <= 4 && lineAt(g, a.ply).pv[0] === lineAt(g, b.ply).pv[0];
   const pick = [];
   for (const e of all) if (pick.length < MOMENTS && !pick.some(p => same(p, e))) pick.push(e);
@@ -58,7 +60,7 @@ export function markAnswered(rev, plies, ply) {
 // The moves that count as right: the stored lines within 5% of the best (js/core.js goodMoves), and any mate.
 export function accepted(g, ply, fen, uci) {
   const ev = g.ev[ply];
-  if (goodMoves(ev, g.color).includes(uci)) return true;
+  if (uci !== g.uci[ply] && goodMoves(ev, g.color).includes(uci)) return true;
   try { const c = new Chess(fen); c.move({ from: uci.slice(0, 2), to: uci.slice(2, 4), promotion: uci[4] }); return c.isCheckmate(); } catch (e) { return false; }
 }
 
@@ -159,6 +161,15 @@ export function noneSay(g, labels, plies) {
   return mistakePlies(g, labels).length ? 'The mistakes came when the game was already lost.' : 'No real mistakes in this game.';
 }
 
+// The start screen's two sentences. With nothing to go through, a sentence about a slip or about the key moments is left out beside
+// "No real mistakes": it would say the opposite.
+export function startLines(g, labels, plies) {
+  const none = noneSay(g, labels, plies);
+  let say = startSay(g, labels);
+  if (!plies.length && /slip|key moments/.test(say) && (none.startsWith('No real') || say.startsWith('The key'))) say = '';
+  return { say, none };
+}
+
 /* ---------- a moment: the reason, after he has answered ---------- */
 // The facts about move `uci` (the accepted move he found, or the engine's) against the move he played at `ply`.
 // -> { kind, m (SAN), played (SAN), n?, words?, say }
@@ -230,6 +241,6 @@ export function rememberSay(g, labels, plies) {
   if (r.kind === 'back') return `Look at captures and threats first: on move ${no}, ${m} won back ${r.words}.`;
   if (r.kind === 'loses') return `Before you move, ask what he can take: ${played} gave him ${r.words}.`;
   const t = spentOn(g, p);
-  if (t && t.spent <= 10 && t.had >= 60) return `You spent ${t.spent} seconds on move ${no}. Next time, check his replies.`;
+  if (t && t.spent >= 2 && t.spent <= 10 && t.had >= 60) return `You spent ${t.spent} seconds on move ${no}. Next time, check his replies.`;
   return `On move ${no}, ${m} was better than ${played}. Compare two moves first.`;
 }

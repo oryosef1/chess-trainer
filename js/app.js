@@ -12,6 +12,7 @@ import { hasClocks, clockAt, spentAt, timeStats, clockText, spentText, spentTone
 import { weekOf, weekAt, argOfKey, keyOfArg, weekGames, roastWeek, labelsOf, labelsOfAsync, labelsReady, compactLabels, primeLabels, MIN_GAMES, MOTIF, pickMotif } from './roast.js';
 import { stat as RSTAT } from './roasttext.js';
 import { classifyGame, classifyGameAsync, setFensFrom, recheckPlies, fensOf, goodMoves, uciToSan, pvToSan, winFor, resultScore, KINDS, nullMoveFen, PIECE_NAME, pvLoss, pvGain, evalText, attacksFrom, CLSV, wantGame, threefold, captureNet, takenOf, RECHECK_RULE, creditOf, spotKey, replayLine } from './core.js';
+import { keyReview } from './keyrevui.js'; // the game review's start, key moments and end (js/keyrevui.js)
 import { bsHtml, bsSet, btns, showLine, menuHtml, installMenu, barFit, moveSay, solveSay, oneSentence, concrete, menuAdd, moreBox, wireMore, oneLine } from './bscreen.js';
 import { dropLine, dangerOf, winningWords, refuteOk, quizPly, otherLineWith } from './truth.js';
 import { ANAV, repairGame } from './pv.js';
@@ -1361,7 +1362,7 @@ function deskSplit(h, views) {
   const aside = document.createElement('aside');
   aside.className = 'dsk-list'; aside.dataset.list = sp.list; aside.setAttribute('aria-label', sp.list === 'games' ? 'Games' : sp.list === 'skills' ? 'Skills' : 'Me');
   aside.append(...view.childNodes);
-  const href = '#' + det.join('-');
+  const href = '#' + (det[0] === 'game' ? det.slice(0, 2) : det).join('-'); // (the whole game is still that game's row)
   for (const a of aside.querySelectorAll('a[href]')) if (a.getAttribute('href') === href) { a.setAttribute('aria-current', 'true'); a.classList.add('dsk-cur'); }
   // st: where the list is scrolled (an element taken off the page and put back starts at its top: the detail draws itself again)
   // auto: the game Games picked by itself, picked again once if the games were still being classified (S.clsStale) at the first paint
@@ -2045,7 +2046,9 @@ function vGame(rid, plyArg, { preview = false } = {}) {
   let fix = null; // Fix my mistakes (a lost game): { list: the plies retried first, k: the one on the board }
   // plies the deeper check has still to look at (content review S5): their quick evals can be wrong, so the coach says nothing about them until it is done
   let deepPend = null;
-  const deep = /^\d+$/.test(String(plyArg ?? '')) && +plyArg >= 0 && +plyArg <= N ? +plyArg : null; // a deep link out of range opens the summary
+  // #game-<id> opens the start of the review (js/keyrevui.js); #game-<id>-full the whole game (the summary, then move by move); a ply its move
+  const fullGame = String(plyArg ?? '') === 'full';
+  const deep = /^\d+$/.test(String(plyArg ?? '')) && +plyArg >= 0 && +plyArg <= N ? +plyArg : null; // a deep link out of range opens the start
   const resume = S.gamePly && S.gamePly.rid === rid ? S.gamePly.ply : deep; S.gamePly = null;
   const clampI = i => Math.max(0, Math.min(N, i));
   const lbIcon = (l, cls = '', ply = '-') => `<i class="lb ${cls}" data-k="${ply}:${l}" data-label="${l}" style="--c:var(--lb-${l})" aria-hidden="true">${LABEL_SYM[l]}</i>`;
@@ -2073,7 +2076,7 @@ function vGame(rid, plyArg, { preview = false } = {}) {
   const rv = RVL.make({ id, g, fens, LB: () => LB, alive: () => sid === SID, change: () => vRefresh(), icon: (l, key) => lbIcon(l, 'sm', key), book: bookNow,
     search: (fen, owner, front) => engine.search(fen, { nodes: Math.max(120000, engine.budget('quick')), multipv: 3, owner, front }), cancel: owner => engine.cancelOwner(owner),
     quick: fen => quickMem[fen] || (quickMem[fen] = engine.quickMove(fen, QUICK_DEPTH)), del: () => trNow(LT.del), group: () => trNow(LT.group) });
-  SHARE = gameShare(g, { LB: () => LB, lines: () => rv.rec.vars, evOf: fen => firstLine(rv.done.get(fen)), fen: () => (mode === 'sum' ? null : rv.inLine() ? rv.fen() : fens[cur]) });
+  SHARE = gameShare(g, { LB: () => LB, lines: () => rv.rec.vars, evOf: fen => firstLine(rv.done.get(fen)), fen: () => (mode !== 'step' && mode !== 'play' ? null : rv.inLine() ? rv.fen() : fens[cur]) });
   LEAVERS.add(() => { SHARE = null; rv.dispose(); if (swipeH) window.removeEventListener('pointerup', swipeH, true); if (sheetKey) { document.removeEventListener('keydown', sheetKey, true); sheetKey = null; } });
 
   /* ----- the graph: White's winning chances, move by move ----- */
@@ -2169,7 +2172,7 @@ function vGame(rid, plyArg, { preview = false } = {}) {
     for (const b of view.querySelectorAll('#rv-chips .rvchip, #rv-table .cnt')) b.onclick = () => { const l = b.dataset.lb, mine = b.dataset.side === 'me'; filt = { label: l, plies: LB.filter(e => e.label === l && (e.color === me) === mine).map(e => e.ply) }; filt.at = 0; renderStep(filt.plies[0] + 1); };
     if ($('#turnpt')) $('#turnpt').onclick = () => renderStep(turn.ply).then(playOn);
     $('#playhere').onclick = () => renderStep(N).then(playOn);
-    $('#analyze').onclick = () => { openAnalysis(g.startFen || ANA_START, me, 'game-' + rid, { moves: g.uci, ply: N, src: rid }); }; // (the whole game is the analysis board's main line)
+    $('#analyze').onclick = () => { openAnalysis(g.startFen || ANA_START, me, `game-${rid}-full`, { moves: g.uci, ply: N, src: rid }); }; // (the whole game is the analysis board's main line)
     if (track && !rev.sum && !g.pending && LB.some(e => e.color === me && e.label)) { rev.sum = true; checkDone(true); } else checkDone(); // a game with no analysed move of his is not reviewed by opening it
     window.scrollTo(0, 0);
   }
@@ -2696,11 +2699,17 @@ function vGame(rid, plyArg, { preview = false } = {}) {
   if (rvKeyH) document.removeEventListener('keydown', rvKeyH);
   rvKeyH = onKey; document.addEventListener('keydown', onKey);
 
+  // the start, the key moments and the end. A game with no analysed move of his has no start: its summary says where the analysis stands.
+  const kr = keyReview({ view, g, rev, sfx, esc, resultKind: c.score === 1 ? 'win' : c.score === 0 ? 'loss' : 'draw', startFen: g.startFen || ANA_START,
+    labels: () => LB, alive: () => sid === SID, tracked: () => track, busy: () => !!deepPend, engage, save: () => checkDone(true),
+    header: head, badge: () => fpHead(), bar: topbar, newBoard: (el, o) => { if (board) board.destroy(); board = new Board(el, o); return board; },
+    dropBoard: () => { if (board) { board.destroy(); board = null; } }, board: () => board, demo: boardDemo, anaHere,
+    full: () => go(`game-${rid}-full`), leave: () => (S.navDepth > 0 ? history.back() : go('games')), mode: m => { mode = m; } });
   view.innerHTML = `${head()}${motion.skeleton('review')}`;
   loadOpenings().then(() => {
     if (sid !== SID) return;
     relabel();
-    if (resume != null) renderStep(resume); else renderSummary();
+    if (resume != null) renderStep(resume); else if (fullGame || g.pending || !LB.some(e => e.color === me && e.label)) renderSummary(); else kr.start();
   });
   // a Brilliant or Great that waits on the quick search (js/review.js QUICK_DEPTH): searched now, after the deeper check (it may change the
   // lines). Until it answers the move shows as Best; when a label changes, the screen is drawn again in place (the fold, the note and the
@@ -2728,7 +2737,7 @@ function vGame(rid, plyArg, { preview = false } = {}) {
   if (!(recheckPlies(g).length || fens.some((f, i) => g.ev[i] && !g.ev[i].tb && TB.pieces(f) <= 7))) quickNow();
   else {
     deepPend = new Set(recheckPlies(g));
-    const unhold = () => { if (!deepPend) return; deepPend = null; if (sid === SID && mode === 'step' && !retry && !lineOn) renderCoach(); }; // the check stopped: say what the quick evals say
+    const unhold = () => { if (!deepPend) return; deepPend = null; if (sid !== SID) return; if (mode === 'start') kr.start(); else if (mode === 'step' && !retry && !lineOn) renderCoach(); }; // the check stopped: say what the quick evals say
     engine.start().then(() => deepCheck(g, (k, n) => setDeep(n ? `Double-checking the key moments deeper (${k} of ${n})…` : 'Checking the endgame with the tablebase…'), sid, { resume: true })).then(n => {
       if (n < 0 || sid !== SID) return unhold();
       deepPend = null;
@@ -2742,7 +2751,7 @@ function vGame(rid, plyArg, { preview = false } = {}) {
       // panel (a late deep result never redraws it); they are taken when the Retry ends (flushLate: showPos, renderStep, renderSummary)
       if (retry) { lateDeep = true; return; }
       relabel(); checkDone();
-      if (mode === 'sum') renderSummary(); else if (mode === 'step' && !lineOn) decorate();
+      if (mode === 'sum') renderSummary(); else if (mode === 'start') kr.start(); else if (mode === 'step' && !lineOn) decorate();
       quickNow();
     }).catch(() => { setDeep(''); unhold(); });
   }

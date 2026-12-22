@@ -1,0 +1,12 @@
+/* The game review (docs/specs/2026-12-22-ui-plan.md, step 3; js/keyrevui.js): the short start and the end. The moments are the board screen
+   (css/bscreen.css). Text sizes 28, 20, 17, 14 only; a look changes none of this. */
+#view .kr{display:flex;flex-direction:column;gap:14px;box-sizing:border-box;width:100%;max-width:560px;margin:28px auto 0;padding:0 4px calc(var(--bar-h,80px) + 16px)}
+#view .kr > *{margin:0}
+#view .kr .krres{font-family:var(--f-head);font-size:calc(28px*var(--desk-scale,1));line-height:1.15;font-weight:700}
+#view .kr .krsay{font-size:calc(20px*var(--desk-scale,1));line-height:1.4}
+#view .kr #kr-none{color:var(--soft);font-size:calc(17px*var(--desk-scale,1))}
+#view .kr .deepnote{font-size:calc(14px*var(--desk-scale,1))}
+#view .kr .deepnote[hidden],#view .kr .fpbadge[hidden]{display:none}
+body.session #view:has(> .kr) > .actions > button{font-size:calc(17px*var(--desk-scale,1));font-weight:700;text-transform:none;letter-spacing:0}
+/* the end: "Remember this" is the word of the screen */
+#view .bs.krend .bsay .msg{font-family:var(--f-head);font-size:calc(20px*var(--desk-scale,1));font-weight:600}

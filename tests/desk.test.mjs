@@ -9,6 +9,7 @@ test('splitOf: Games and its summaries, Me and its sub-pages; everything else is
   assert.deepEqual(splitOf('games'), { list: 'games', detail: null });
   assert.deepEqual(splitOf('#game-abc123'), { list: 'games', detail: ['game', 'abc123'] });
   assert.equal(splitOf('game-abc123-14'), null); // a deep link into the step-through: a board screen
+  assert.deepEqual(splitOf('game-abc123-full'), { list: 'games', detail: ['game', 'abc123', 'full'] }); // the whole game, beside the list too
   assert.deepEqual(splitOf('me'), { list: 'me', detail: null });
   assert.deepEqual(splitOf('progress'), { list: 'me', detail: null });
   for (const p of ME_PAGES) assert.deepEqual(splitOf(p), { list: 'me', detail: [p] });
