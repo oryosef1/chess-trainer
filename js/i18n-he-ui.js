@@ -1,6 +1,9 @@
 // Hebrew for the screens themselves (buttons, headings, notes) that the website showed in English: the Claude version translated them live, the website cannot.
 // Keys: English with moves, numbers and piece names as ⟦n⟧, exactly as js/i18n.js looks them up.
 export const HE_UI = {
+  // the clocks over the board (js/app.js coachGame)
+  'You ⟦0⟧': 'אתה ⟦0⟧',
+  'Engine ⟦0⟧': 'מנוע ⟦0⟧',
   'Or paste a position (FEN) or a game (PGN):': 'או תדביק עמדה (FEN) או משחק (PGN):',
   'That isn\'t a valid position or game.': 'זו לא עמדה או משחק תקינים.',
   "played ⟦0⟧. Your lines expect ⟦1⟧ or ⟦2⟧. Find the best answer.": "שיחק ⟦0⟧. הווריאנטים שלך מצפים ל־⟦1⟧ או ⟦2⟧. תמצא את התשובה הטובה ביותר.",
