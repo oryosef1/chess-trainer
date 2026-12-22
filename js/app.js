@@ -3388,7 +3388,7 @@ function vOpenings() {
   const redraw = () => { saveMeta(); applyRep(); for (const x of Object.keys(reachCache)) delete reachCache[x]; ensureCards(); vOpenings(); };
   for (const b of view.querySelectorAll('[data-rm]')) b.onclick = () => {
     const k = b.dataset.rm; if (b.disabled || (k === 'starter') === SR.useStarter(S.meta)) return;
-    S.meta.repMode = k; redraw();
+    S.meta.repMode = k; S.opOpen = new Set(['tab:more']); redraw(); // (the other repertoire's pages start with their chapters closed)
   };
   if ($('#alapinsw')) $('#alapinsw').onclick = () => { if (S.meta.alapinOn) delete S.meta.alapinOn; else S.meta.alapinOn = true; redraw(); };
   for (const b of view.querySelectorAll('button.sw[data-prep]')) b.onclick = () => {
