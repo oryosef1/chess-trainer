@@ -20,6 +20,6 @@ export const HE_PAGES = {
   'Won ⟦0⟧': 'ניצחונות: ⟦0⟧',
   'drawn ⟦0⟧': 'תיקו: ⟦0⟧',
   'lost ⟦0⟧': 'הפסדים: ⟦0⟧',
-  'last week': 'בשבוע שעבר',
+  'last week': 'בשבוע שעבר', 'Last week': 'בשבוע שעבר',
   'Play the coach, the boss, rush, trophies and more': 'משחק מול המאמן, הבוס, מרוץ החידות, הגביעים ועוד',
 };

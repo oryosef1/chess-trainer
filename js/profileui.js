@@ -8,13 +8,15 @@ const signed = d => `${d >= 0 ? '+' : ''}${d}`;
 export const ratingHtml = o => `<section class="p5rating" id="me-top">${o.now == null ? '<span class="soft">No rated games yet</span>'
   : `<span class="p5big" data-count="rating-now" data-st="rating-now" data-v="${o.now}">${o.now}</span><span class="p5kind"><span>${esc(o.kind)}</span>${o.other || ''}<br><span class="p5diff" data-st="recent-diff" data-v="${o.diff}" data-notr>⁦${signed(o.diff)}⁩</span> <span>in your last ${o.n} games</span></span>`}${o.lv}</section>`;
 
+// A week with no game yet shows no dashes: the count, and last week's blunders.
 // o: { range (HTML), n, games (the words for them), won, drawn, lost, pct, from, to, perGame, prevPerGame, roast: { sub (HTML), title } | null }
 export function weekHtml(o) {
   const rating = o.from != null;
   return `<section class="p5week" id="me-week"><h2><span>This week</span> <small>${o.range}</small></h2>
     <p><b data-st="week-n" data-v="${o.n}">${o.n}</b> <span>${esc(o.games)}</span>${o.n ? `<span class="p5wdl"><span>Won ${o.won}</span> · <span>drawn ${o.drawn}</span> · <span>lost ${o.lost}</span></span>` : ''}</p>
-    <p><span>Rating</span> <b data-notr data-st="week-rating" data-v="${rating ? `${o.from}>${o.to}` : ''}">${rating ? `⁦${o.from} → ${o.to}⁩` : '–'}</b> · <b data-st="week-pct">${o.pct != null ? o.pct + '%' : '–'}</b> <span>score</span></p>
-    <p><b data-st="week-bpg">${esc(o.perGame)}</b> <span>blunders a game</span> · <span>last week</span> <b>${esc(o.prevPerGame)}</b></p>
+    ${o.n || o.prevPerGame === '–' ? '' : `<p><span>Last week</span>: <b>${esc(o.prevPerGame)}</b> <span>blunders a game</span></p>`}
+    <p${o.n ? '' : ' hidden'}><span>Rating</span> <b data-notr data-st="week-rating" data-v="${rating ? `${o.from}>${o.to}` : ''}">${rating ? `⁦${o.from} → ${o.to}⁩` : '–'}</b> · <b data-st="week-pct">${o.pct != null ? o.pct + '%' : '–'}</b> <span>score</span></p>
+    <p${o.n ? '' : ' hidden'}><b data-st="week-bpg">${esc(o.perGame)}</b> <span>blunders a game</span> · <span>last week</span> <b>${esc(o.prevPerGame)}</b></p>
     ${listHtml([rowHtml({ href: '#week', title: 'Weekly report' }), ...(o.roast ? [rowHtml({ href: '#roast', attrs: 'id="meroast"', title: esc(o.roast.title), sub: o.roast.sub })] : [])])}</section>`;
 }
 
