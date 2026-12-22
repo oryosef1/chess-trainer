@@ -2,6 +2,7 @@
 // walk(page, { on(name, { board }), only }) reaches each state and calls on(name) there; a state that cannot be reached throws, so a
 // missing screen fails the run rather than going unchecked.
 import { Chess } from '../lib/chess.js';
+import { alapinOn } from './helpers.mjs';
 const sleep = (page, ms) => page.waitForTimeout(ms);
 export const go = async (page, h, ms = 1500) => { await page.evaluate(x => { location.hash = x; }, h); await sleep(page, ms); };
 
@@ -90,6 +91,7 @@ export async function walk(page, { on, only }) {
   await route('analysis', 'analysis', 2500, { board: true });
   // sparring: a round, the play-out, stopped (the verdict), the results
   if (!only || only.startsWith('spar')) {
+    await alapinOn(page); // the line sparred here is one of his Alapin lines
     await page.evaluate(() => { const m = window.__ct.S.meta; m.spar = m.spar || {}; m.spar.last = { scope: 'white', fmt: 'spar' }; });
     await go(page, 'spar-white-p-w-al-nf6', 2000);
     await at('spar-round', { board: true });

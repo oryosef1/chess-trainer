@@ -113,26 +113,6 @@ export async function plan({ url, browser }) {
     }
     await setHours(page, 5);
 
-    // the prep tree (D4): while it is on and has a line to learn, its new moves open Openings. Undated, it takes its 10 first and the other
-    // trees share the rest of the day's new-move limit (only a dated prep with its game ahead holds them back)
-    if (backup) {
-      const pr = await page.evaluate(() => { const o = __ct.lastPlan.blocks.find(b => b.id === 'openings'), T = __ct.TREES.najdorf; return { on: !!T && !T.off && __ct.prepOn(T) && !!__ct.treeNext(T), ids: o.entries.map(e => e.id), first: o.entries[0], newE: o.entries.find(e => e.id === 'new'), minutes: o.minutes, eff: __ct.dayNewLimit(), done: __ct.daily().newMoves || 0 }; });
-      if (pr.on) {
-        check(`${dev}: the prep tree's new moves open Openings, its 10 first (${pr.ids})`, pr.ids[0] === 'prepnew' && pr.first.n > 0 && pr.first.n <= 10, JSON.stringify(pr));
-        check(`${dev}: the other trees share the rest of the day's limit (${pr.newE ? pr.newE.n : 0} + ${pr.first.n} of ${pr.eff})`, !pr.newE || pr.newE.n + pr.first.n + pr.done <= pr.eff, JSON.stringify(pr));
-        const note = await page.evaluate(() => document.querySelector('.pblock[data-block="openings"] .pbh .pnote')?.textContent.trim() || '');
-        check(`${dev}: the Openings line says "Prep: N new today" (${note})`, pr.minutes === 0 || (lang === 'en' ? /^Prep: \d+ new today/.test(note) : /^הכנה: \d+ /.test(note)), note);
-        if (pr.minutes > 0 && phone) {
-          await startBlock(page, 'openings'); await page.waitForTimeout(2000);
-          const w = await page.evaluate(() => ({ title: document.querySelector('.topbar .tt b')?.textContent || '', names: __ct.TREES.najdorf.P.map(P => P.name), tree: __ct.TREES.najdorf.name }));
-          // (in Hebrew the line's name is translated: its moves stay, so they must all be in the title)
-          const bare = w.title.replace(/[\u2066-\u2069]/g, ''), movesOf = n => n.match(/\d+\.[^\s,]+(?: [^\s,\d][^\s,]*)*/g) || [];
-          check(`${dev}: starting Openings learns the prep tree's next line (${w.title})`, w.names.some(n => bare.includes(n) || (movesOf(n).length > 0 && movesOf(n).every(m => bare.includes(m)))) || bare.includes(w.tree), JSON.stringify(w.title));
-          await redraw(page);
-        }
-      } else console.log('   (the prep tree is off or learned: its check is skipped)');
-    }
-
     // a session from the plan stops at its count and offers Next in plan (D2); then "Continue · N left" (UX 17)
     if (backup && phone) {
       const st = await page.evaluate(() => {

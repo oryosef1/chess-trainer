@@ -116,7 +116,7 @@ test('the switch: starter or own, the own picks kept, the trees filled with the 
   assert.equal(ST.useStarter(sw), true);
   const rep = ST.effRep(sw);
   assert.deepEqual({ w: rep.w, e4: rep.e4, d: rep.d }, { w: 'starter-w', e4: 'starter-e4', d: 'starter-d' });
-  assert.deepEqual(rep.prep, ['najdorf'], 'his prep stays');
+  assert.deepEqual(rep.prep, ['najdorf'], 'what his saved rep lists is passed on');
   assert.ok(['white', 'dragon', 'gr'].every(id => rep.kept.includes(id)), 'his own picks are kept, switched off');
   assert.deepEqual(or.rep, own, 'the switch does not change his own picks');
   const T = RC.repTrees(rep);
@@ -124,7 +124,7 @@ test('the switch: starter or own, the own picks kept, the trees filled with the 
   assert.equal(T.caro.on, true); assert.equal(T.caro.lines.P, SB_E4PIECES);
   assert.equal(T.d.on, true); assert.equal(T.d.lines.P, SB_DPIECES);
   assert.equal(T.dragon.on, false, 'his Dragon is off but kept');
-  assert.equal(T.najdorf.on, true);
+  assert.equal(T.najdorf.on, false, 'the Open Sicilian goes with his own White, so it is off with it (its progress stays saved)');
   assert.ok([T.white, T.caro, T.d].every(x => x.lines.starter === true));
   // back to his own: 'own' wins over the default, whatever he has
   assert.equal(ST.useStarter({ ...or, repMode: 'own' }), false);

@@ -7,7 +7,7 @@
 // - Hebrew at 3440: the sidebar, Today's columns and the list on the right, the board still on the left
 // - a 1280 screen keeps its layout (no list beside a detail)
 // The game screens need CT_BACKUP (Or's backup); the route sweep runs without it. Shots: e2e/shots/desktop-<screen>-3440[-he].
-import { openApp, loadBackup, errors, noHorizontalScroll, shot, seedLook, ROUTES } from './helpers.mjs';
+import { openApp, loadBackup, errors, noHorizontalScroll, shot, seedLook, ROUTES, alapinOn } from './helpers.mjs';
 import { existsSync } from 'node:fs';
 import { walk } from './deskwalk.mjs';
 
@@ -141,7 +141,7 @@ export async function desktop({ url, browser }) {
     const dev = `${w}x${h}`, big = w === 3440; const { ctx, page } = await ctxPage(browser, url, { w, h }); const errs = errors(page);
     try {
       await openApp(page, 'today');
-      if (backup) await loadBackup(page, backup);
+      if (backup) { await loadBackup(page, backup); await alapinOn(page); }
       // every route
       for (const r of ROUTES) { await go(page, r, r === 'today' ? 2200 : 1500); await screen(page, dev, `#${r}`); }
       await go(page, 'today', 2200); if (big) await shot(page, 'desktop-today-3440');
@@ -310,7 +310,7 @@ export async function desktop({ url, browser }) {
   { const dev = '3440-he'; const { ctx, page } = await ctxPage(browser, url, { w: 3440, h: 1440, lang: 'he' }); const errs = errors(page);
     try {
       await openApp(page, 'today');
-      if (backup) await loadBackup(page, backup);
+      if (backup) { await loadBackup(page, backup); await alapinOn(page); }
       for (const r of ROUTES) { await go(page, r, r === 'today' ? 2200 : 1500); await screen(page, dev, `#${r}`); }
       await go(page, 'today', 2200); await shot(page, 'desktop-today-3440-he');
       const t = await page.evaluate(() => ({ tabs: Math.round(document.querySelector('.tabs').getBoundingClientRect().left), cols: ['.today-next', '.today-plan', '.today-side'].map(q => Math.round(document.querySelector('.todaygrid > ' + q)?.getBoundingClientRect().left ?? -1)) }));
@@ -336,7 +336,7 @@ export async function desktop({ url, browser }) {
   // a 1280 screen: no list beside a detail (the layout below desktop mode is unchanged)
   if (backup) { const dev = '1280x900'; const { ctx, page } = await ctxPage(browser, url, { w: 1280, h: 900 });
     try {
-      await openApp(page, 'today'); await loadBackup(page, backup);
+      await openApp(page, 'today'); await loadBackup(page, backup); await alapinOn(page);
       for (const r of ['games', 'me', 'week']) { await go(page, r, 2000); check(dev, `#${r}: as before, no list beside a detail`, !(await page.$('.dsk-list')) && !(await page.evaluate(() => document.body.classList.contains('dsk-split'))), ''); }
       const fs = await page.evaluate(() => getComputedStyle(document.querySelector('main#view p, main#view .item') || document.body).fontSize);
       check(dev, 'the text keeps its size (--desk-scale 1)', await page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue('--desk-scale').trim() === '' && getComputedStyle(document.body).fontSize === '16px'), fs);

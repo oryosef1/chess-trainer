@@ -13,7 +13,7 @@ import { chromium } from 'playwright';
 import { existsSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { Chess } from '../lib/chess.js';
-import { seedLook, openApp, loadBackup, errors } from './helpers.mjs';
+import { seedLook, openApp, loadBackup, errors, alapinOn } from './helpers.mjs';
 
 const PIXEL = { viewport: { width: 412, height: 915 }, isMobile: true, hasTouch: true, deviceScaleFactor: 2.625 };
 const DESK = { viewport: { width: 3440, height: 1440 } };
@@ -76,7 +76,7 @@ export async function nav({ url, browser, parts: parts0 = null }) {
     page.on('filechooser', () => { chooser++; });
     page.on('load', () => { if (booted) reloads++; });
     let booted = false;
-    const boot = async () => { booted = false; await openApp(page, 'today'); await loadBackup(page, backup); booted = true; };
+    const boot = async () => { booted = false; await openApp(page, 'today'); await loadBackup(page, backup); await alapinOn(page); booted = true; };
     const probe = () => page.evaluate(PROBE, SKIP_BTN), sig = () => page.evaluate(SIG), health = () => page.evaluate(HEALTH);
     const key = p => p.hash + '|' + p.title;
     const settle = async (ms = 600) => { await sleep(page, ms); for (let k = 0; k < 20; k++) { const p = await probe(); if (!p.skel) return p; await sleep(page, 250); } return probe(); };

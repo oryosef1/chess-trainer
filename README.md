@@ -12,14 +12,22 @@ the Slav tree (`js/dtree.js`) and the Grünfeld (`js/grunfeld.js`, built from Bi
 `TREES` in `js/app.js` lists them; a game goes to the tree of its first moves (Black's reply decides between two trees for the same move).
 Progress is kept per piece id, so a changed line gets a new id.
 
-A prep tree is for one game against one opponent, next to the repertoire, not in it: `TREES.najdorf` (`js/najdorf.js`, "vs the Najdorf: English Attack",
-Or 2026-12-18; Hebrew `js/i18n-he-najdorf.js`), `slot: 'prep'`. His White repertoire keeps 2.c3 against the Sicilian; the prep claims the games it was made
-for (`match`: 2.Nf3 d6 3.d4 and 5...a6, `najdorfGame`). It has its own card under Prep on the Openings page, its tree and line screens (`#najdorf`,
-`#najline-<id>`) and its cards (`cards.najdorf`); a switch on its card (`S.meta.prepOff[key]`, default on) puts it in the daily plan (Today, the moves due,
-the new-move budget; `planTrees()`) or leaves it out (`activeTrees()` is the repertoire, `allTrees()` adds the preps). Where his repertoire and a prep answer
-the same position differently, the opening panel shows both, the prep one labelled. Checked like the others, and the result kept for the unit test:
+His White against 1...c5 is the **Open Sicilian** (2.Nf3 and 3.d4): `TREES.najdorf` (`js/najdorf.js`; Hebrew `js/i18n-he-najdorf.js`), since 2026-12-22.
+It started on 2026-12-18 as a prep tree for one game against a Najdorf player, and the tree key `najdorf`, the routes (`#najdorf`, `#najline-<id>`) and the
+piece ids (`nj-*`) stay, because a card's id holds the tree key: `tests/fixtures/najdorf-ids.json` pins the ids his progress is saved under. It goes with
+his White (`js/repcat.js`: `white.with`), in the White slot, so games go to it from 2.Nf3 on (`treeForGame` looks at three plies first).
+The **Alapin** (2.c3, the `w-al-*` pieces of `js/white.js`) left his daily plan the same day: `applyRep` moves it to `TREES.white.parked`, where its lines can
+still be opened and read, its progress stays saved, and nothing from it comes up (no new moves, no due moves, no spar). The card "The Alapin (2.c3)" on the
+Openings page has the switch "In your daily plan" (`S.meta.alapinOn`) that puts it back.
+
+A prep tree (none today) is for one game against one opponent, next to the repertoire, not in it: a `TREES` entry with `prep: true`, `slot: 'prep'` and its key
+in `PREP_KEYS`. It gets its own card under Prep on the Openings page and a switch (`S.meta.prepOff[key]`, default on) that puts it in the daily plan
+(`planTrees()`) or leaves it out (`activeTrees()` is the repertoire, `allTrees()` adds the preps).
+
+The Open Sicilian is checked like the other trees, and the result kept for the unit test; `tools/check_open_sicilian.py` checks the claims in its texts (the claims are in `tools/open_sicilian_claims.py`: a new or changed sentence needs a claim there, or the check fails):
 
     ~/chess-trainer-tools/.venv/bin/python tools/check.py js/najdorf.js NPIECES w --sf --depth 22 --ends --json tests/fixtures/najdorf-check.json [--cache FILE]
+    ~/chess-trainer-tools/.venv/bin/python tools/check_open_sicilian.py
 Bini's Dragon is Or's through his own move order (`binisDragon` in `js/dragon.js`, his `dragon-b` in `js/repcat.js`): 1.e4 c5 2.Nf3 g6 3.d4 cxd4 4.Nxd4 Bg7 5.X Nc6
 is Or's 4...g6 5.X Bg7 (5.Nc3, 5.c4, 5.Be2), so every piece from there is shared (same id and cards; `BINI_FIFTH` gives his 5...Nc6 its reason and quiz);
 his own pieces (`BINI_DR`, ids `adg-*`) add 4.Qxd4, 3.c3 d5, 3.Nc3, 3.Bc4, 3.c4, 5.Be3 and 5.Nb3, and the 2...Nc6-only lines are left out.
@@ -141,7 +149,7 @@ The Hebrew words are one list, `docs/he-glossary.md` (its banned words are code 
 Today is built from seven blocks (Calculation, Tactics, Your games, Endgames, Lesson, Openings, Play, in that order) that get minutes for the hours he picks
 (specs: `docs/specs/2026-12-16-day-plan.md`, `docs/specs/2026-12-19-today-plan.md`). The hours are one button in the header. Each block is one line ("3 tasks ·
 45 min", `section.pblock[data-block]`) that opens on a tap to show its tasks and its Start. A session started from the plan takes its planned count
-(`S.planCap`, `planTake`), says "3 for today (20 waiting)" and ends on "Next in plan". The prep tree's new moves come first in Openings, paced to a dated
+(`S.planCap`, `planTake`), says "3 for today (20 waiting)" and ends on "Next in plan". A prep tree's new moves (none today) come first in Openings, paced to a dated
 prep's game (`treeBudget`). `js/plan.js` is pure: `plan({ hours, queues, pace, mustDos, done })`, `ewma`, the active-time timer. `js/app.js` builds the queues in `vToday`, and every session calls `paceStart(kind, items)` / `paceStop(items)` (`resultScreen` and a route change stop it). Saved in `S.meta.dayHours`, `S.meta.pace` and `daily().blockSecs` / `blockItems`; all default safely when absent. Calculation drill A plugs in at `bcDueCount` in `vToday`. Hebrew: `js/i18n-he-plan.js`.
 
 ## One truth about him
@@ -178,7 +186,7 @@ font; `tests/skins.test.mjs` checks every skin against the looks' contrast rules
 
 Our own pictures (drawn in `art/`, exported by `art/export_app.py`): the weekly roast's stickers `img/stickers/<card id>.webp` (256 px), the opening crests
 `img/crests/<id>.webp` and the coach, a knight with a teal scarf, `img/mascot/<face>.webp` (192 px). `js/pics.js` is pure: which picture goes where (`crestOf`
-a tree: Or's caro, d, dragon, gr, white, Bini's Scandinavian and Grünfeld, the Najdorf prep reuses e4; `faceOf` a move label, read from his side on the review;
+a tree: Or's caro, d, dragon, gr, white, Bini's Scandinavian and Grünfeld, the Open Sicilian reuses e4; `faceOf` a move label, read from his side on the review;
 `scoreOf`/`endFace`/`cheers` an end screen's headline), the alt text in English and Hebrew and the `<img>` (lazy, its width and height, `data-pic`); styles
 `css/pics.css` (frames and borders in tokens; the pictures keep their colours). Each roast card has its sticker; the tree cards, the opening panel (beside the
 tree's name) and the prep page's part titles their crests; the coach sits in the coach box of the review and the analysis board (one `<img>` per box, its

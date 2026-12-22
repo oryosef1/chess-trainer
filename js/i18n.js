@@ -46,7 +46,7 @@ const SKIP = '.board, .moves, .linemoves, #seq, #pmoves, #lm, svg, textarea, inp
 let lang = 'en', sample = null, cache = {}, queue = new Map(), timer = null, busy = false;
 const orig = new WeakMap();
 const touched = new Set();
-const setv = (node, v) => { v = punctIn(isolateMoves(isolateSigns(v))); touched.add(node); if (touched.size > 4000) for (const n of touched) if (!n.isConnected) touched.delete(n); if (node.nodeValue !== v) node.nodeValue = v; };
+const setv = (node, v) => { v = isolateMoves(isolateSigns(v)); touched.add(node); if (touched.size > 4000) for (const n of touched) if (!n.isConnected) touched.delete(n); if (node.nodeValue !== v) node.nodeValue = v; };
 const KEY = 'trHE1';
 try { cache = JSON.parse(localStorage.getItem(KEY) || '{}'); } catch (e) { cache = {}; }
 const save = () => { try { const ks = Object.keys(cache); if (ks.length > 8000) for (const k of ks.slice(0, ks.length - 8000)) delete cache[k]; localStorage.setItem(KEY, JSON.stringify(cache)); } catch (e) { /* storage full or blocked */ } };
@@ -106,10 +106,10 @@ export const queenFix = (t, keep) => {
   }
   return t;
 };
-// A full stop, colon, "!" or "?" right after an isolate ("...נגד Mirnuiy.") goes inside it: left outside, right-to-left text puts it at the far side of the name ("Mirnuiy" with the dot in front).
-export const punctIn = v => v.replace(/\u2069([.:!?]+)(?=\s|$|[\u0590-\u05ff])/g, '$1\u2069');
+// A full stop or colon after a name or a move ("...נגד Mirnuiy.") ends the Hebrew sentence, so it stays outside the isolate and right-to-left text puts
+// it on the left, where the sentence ends. Inside the isolate it showed on the right, between the Hebrew and the name.
 // a "?" or "!" right after a move is the move's own mark ("9...Qd5?"): it goes inside the isolate, or right-to-left text puts it on the wrong side
-const fill = (t, keep, show) => punctIn(queenFix(t, keep).replace(/(\.\.\.|…)?⟦(\d+)⟧([?!]{1,2})?/g, (_, d = '', i, mark = '') => { const k = keep[+i]; if (k == null) return d + mark; const mv = /[A-Za-z]/.test(k) && !PIECE_HE[k] && !heDate(k); return (DOTS.test(k) ? '' : d) + show(mv ? k + mark : k) + (mv ? '' : mark); }));
+const fill = (t, keep, show) => queenFix(t, keep).replace(/(\.\.\.|…)?⟦(\d+)⟧([?!]{1,2})?/g, (_, d = '', i, mark = '') => { const k = keep[+i]; if (k == null) return d + mark; const mv = /[A-Za-z]/.test(k) && !PIECE_HE[k] && !heDate(k); return (DOTS.test(k) ? '' : d) + show(mv ? k + mark : k) + (mv ? '' : mark); });
 // the Hebrew string with its moves, squares, pieces, names and dates put back (moves isolated left-to-right, pieces and dates in Hebrew)
 export const unmaskHe = (t, keep) => fill(t, keep, heOf);
 const unmask = (t, keep) => fill(t, keep, lang === 'he' ? heOf : k => k);
@@ -166,20 +166,12 @@ async function flush() {
   busy = false;
   if (queue.size) setTimeout(flush, 100);
 }
-// A comma or full stop that follows a name (<bdi>Mirnuiy</bdi>, 15 בדצמ׳) is moved into the name's isolate: outside it, right-to-left text puts it on the far side of the name.
-function hug(node) {
-  const m = /^([.,:;]+)([\s\S]*)$/.exec(node.nodeValue); if (!m) return;
-  const p = node.previousSibling; if (!p || p.nodeType !== 1) return;
-  const t = p.tagName === 'BDI' ? p : (p.lastElementChild && p.lastElementChild.tagName === 'BDI' && !p.lastElementChild.nextSibling ? p.lastElementChild : null);
-  if (!t || !t.lastChild || t.lastChild.nodeType !== 3 || /[֐-׿]/.test(t.textContent)) return;
-  t.lastChild.nodeValue += m[1]; node.nodeValue = m[2];
-}
 function walk(root) {
   if (lang !== 'he' || !root) return;
-  if (root.nodeType === 3) { if (root.parentElement) hug(root); return apply(root); }
+  if (root.nodeType === 3) return apply(root);
   const w = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
   const nodes = []; while (w.nextNode()) nodes.push(w.currentNode);
-  for (const n of nodes) { if (n.parentElement) hug(n); apply(n); }
+  for (const n of nodes) apply(n);
 }
 // does this English text have a static Hebrew form? (the word list, or the sentence with its moves, numbers, names and dates masked)
 export const hasHebrew = str => { const s = str.trim(); if (!s || !latin(s)) return true; if (DICT[s]) return true; const { t } = mask(s); if (!/[A-Za-z]{2}/.test(t)) return true; if (HE[t]) return true; const lead = t.match(/^[:.,;·]\s+(\S[\s\S]*)$/); return !!(lead && HE[lead[1]]); };
