@@ -10308,10 +10308,11 @@ function settingsValues() {
     engine: t(engine.wanted() === 'full' ? 'Full engine' : 'Lite engine'),
   };
 }
-// Back to the page above this one: the way he came, when he came from there (the history keeps its order), else that page itself
+// Back to the page above this one: the way he came, when he came from there (the history keeps its order), else that page itself. In its place in the history,
+// except when the app opened right on this page: then there is nothing behind it, and the phone's Back after this one must not leave the app
 function wireUp(parent) {
   const b = view.querySelector(':scope > .t2 .t2back');
-  if (b) b.onclick = () => (history.state && history.state.from === parent ? history.back() : location.replace('#' + parent));
+  if (b) b.onclick = () => (history.state && history.state.from === parent ? history.back() : S.navDepth > 0 ? location.replace('#' + parent) : go(parent));
 }
 // the backup file's content (a game still being analysed is in S.queue, not here)
 const backupJson = () => JSON.stringify({ exported: new Date().toString(), meta: S.meta, reviews: S.reviews, deck: { ...S.deck, ...Object.fromEntries(Object.entries(S.cards).map(([k, m]) => [store.cardsDocId(k), store.packCards(k, m)])) }, games: exportable(S.games, S.imported) });
