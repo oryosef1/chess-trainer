@@ -88,7 +88,7 @@ export function makeReplyUI(env) {
       env.cleanup();
       if (i >= q.length) {
         env.paceStop(i);
-        env.resultScreen(T.drill, o.close, esc(T.rightOf(right, q.length)), `<p>${right < q.length ? esc(T.comeBack) + ' ' : ''}${esc(T.endLine)}</p>`, `<button type="button" class="alt" id="hub">${esc(T.done)}</button><button type="button" id="again">${esc(T.another(R.RC_DAY))}</button>`);
+        env.resultScreen(T.drill, o.close, esc(T.rightOf(right, q.length)), `<p>${right < q.length ? `<span>${esc(T.comeBack)}</span> ` : ''}<span>${esc(T.endLine)}</span></p>`, `<button type="button" class="alt" id="hub">${esc(T.done)}</button><button type="button" id="again">${esc(T.another(R.RC_DAY))}</button>`);
         $('#hub').onclick = () => env.go(o.close); $('#again').onclick = o.again;
         return;
       }

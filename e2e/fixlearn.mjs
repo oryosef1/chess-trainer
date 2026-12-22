@@ -179,7 +179,7 @@ export async function fixlearn({ url, browser }) {
       await sleep(1000);
       for (let k = 1; k < moves.length; k += 2) { await playUci(page, moves[k]); await sleep(1300); }
       await waitFor(page, () => !!document.querySelector('#nx'), 8000);
-      const head1 = await page.textContent('.topbar .tt small'), msg = await page.textContent('#msg');
+      const head1 = await page.textContent('.topbar .tt small'), msg = await page.evaluate(() => [...document.querySelectorAll('#msg, #bsmall')].map(e => e.textContent).join(' ')); // (the rating change is in the small line)
       const shown = +head1.replace(/\D/g, ''), was = +head0.replace(/\D/g, '');
       const delta = +((msg.match(/Rating ([+-]?\d+)/) || [])[1] || 0);
       check(/Rating/.test(msg) && shown === was + delta, `L11: the header rating follows the result (${head0} -> ${head1}, message "${msg}")`);
