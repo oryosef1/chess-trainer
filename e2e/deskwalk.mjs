@@ -207,7 +207,7 @@ async function gamesWalk(page, at, only) {
   if (await page.$('#rv-next:not([hidden])')) { await page.click('#rv-next'); await sleep(page, 1500); }
   await at('review-keymoment', { board: true });
   if (await page.$('#rv-retry:not([hidden])')) {
-    await page.click('#rv-retry'); await waitFor(page, () => window.__tb.inputOn, 8000); await sleep(page, 800);
+    await barClick(page, '#rv-retry'); await waitFor(page, () => window.__tb.inputOn, 8000); await sleep(page, 800);
     await at('review-retry', { board: true });
     const bad = await page.evaluate(async () => { const { Chess } = await import('/lib/chess.js'); const c = new Chess(window.__tb.fen()); return c.moves({ verbose: true }).map(m => m.from + m.to + (m.promotion || '')).sort()[0]; });
     await playUci(page, bad); await sleep(page, 5000);

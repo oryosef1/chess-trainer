@@ -140,7 +140,8 @@ export async function rvlines({ url, browser }) {
       check(dev, 'the line is in the move list, in brackets, with its number (10 plies played: "6.move", White to move) and a ×', s.list.length === 1 && /^\(\s*6\.[^\s.]/.test(s.list[0].text) && /\)\s*×$/.test(s.list[0].text), JSON.stringify(s.list));
       const lab = await waitFor(page, () => document.querySelector('#mv .rvvar .lb') && document.querySelector('#rv-coach .rvhead b') && !/…/.test(document.querySelector('#rv-coach .rvhead')?.innerText || '…'), 90000);
       s = await st(page);
-      check(dev, 'the engine labels the move: an icon in the list, the badge on the board, the coach "In your line: ... is a ..."', lab && s.list[0].labels.length === 1 && !!s.badge && (en ? /In your line: \S+ is /.test(s.coach) : /בקו שלך/.test(s.coach) && HE.test(s.coach)), JSON.stringify({ l: s.list[0], badge: s.badge, coach: s.coach.slice(0, 120) }));
+      const head = await page.evaluate(() => document.querySelector('#rv-coach .rvhead b')?.innerText || ''); // (under More, after "In your line:" and the sentence)
+      check(dev, 'the engine labels the move: an icon in the list, the badge on the board, the coach "In your line:" and "... is a ..."', lab && s.list[0].labels.length === 1 && !!s.badge && (en ? /In your line:/.test(s.coach) && /^\S+ is /.test(head) : /בקו שלך/.test(s.coach) && HE.test(head)), JSON.stringify({ l: s.list[0], badge: s.badge, head, coach: s.coach.slice(0, 120) }));
       check(dev, 'the eval pill follows the line (a number), Retry and Next key moment give way to "Back to the game"', /^[+-]?\d|^[+-]?M\d|^1-0|^0-1/.test(s.evn) && !s.retryBtn && s.back, JSON.stringify({ evn: s.evn, retryBtn: s.retryBtn, back: s.back }));
       if (!en) { const e = await visibleEnglish(page, ign); check(dev, 'no English on the screen with a line', e.length === 0, e.slice(0, 5).join(' | ')); }
 
