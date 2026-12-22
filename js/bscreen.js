@@ -5,6 +5,7 @@ import { Chess } from '../lib/chess.js';
 import { PIECE_NAME, attacksFrom, seeGain, pvGain, pvToSan } from './core.js';
 import { tradeOf, wonWords } from './trade.js';
 import { explainBetter } from './explain.js';
+import { trNow } from './i18n.js';
 
 const q = (root, s) => root.querySelector(s);
 // the move as chess.js plays it, or null
@@ -13,7 +14,7 @@ const play = (c, u) => { try { return c.move({ from: u.slice(0, 2), to: u.slice(
 /* ---------------- the top bar's menu ---------------- */
 const DOTS = '<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><g fill="currentColor" stroke="none"><circle cx="5" cy="12" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="19" cy="12" r="2"/></g></svg>';
 // items: the menu's buttons (each with its words in <em class="lbl">)
-export const menuHtml = items => `<button type="button" class="tmb" aria-haspopup="dialog" aria-expanded="false" aria-label="Menu">${DOTS}</button><div class="tmenu" hidden><div class="tscrim"></div><div class="tsheet" role="dialog" aria-label="Menu"><p class="tmsub"></p>${items}</div></div>`;
+export const menuHtml = items => `<button type="button" class="tmb" aria-haspopup="dialog" aria-expanded="false" aria-label="${trNow('Menu')}">${DOTS}</button><div class="tmenu" hidden><div class="tscrim"></div><div class="tsheet" role="dialog" aria-label="${trNow('Menu')}"><p class="tmsub"></p>${items}</div></div>`;
 
 const listed = sheet => [...sheet.querySelectorAll(':scope > button')].filter(b => !b.hidden && getComputedStyle(b).display !== 'none');
 function openMenu(bar) {

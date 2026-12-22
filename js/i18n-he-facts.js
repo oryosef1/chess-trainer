@@ -53,6 +53,7 @@ const WIN_FRAMES = [
   // a visible loss he gives some of back later (explain.js giveBackLines, whyNotText; 2026-12-17)
   ['Later he gives back ', 'אחר כך הוא מחזיר ', '.', '.', 0, 0, true],
   ['At the end of the line he has won ', 'בסוף הווריאנט הוא הרוויח ', '.', '.', 0, 0, true],
+  ['At the end of the line you have won ', 'בסוף הווריאנט הרווחת ', '.', '.', 0, 0, true], // the board screen's answer (js/bscreen.js solveSay)
   [`${ph(0)}? He answers ${ph(1)} and wins `, `${ph(0)}? הוא עונה ${ph(1)} ומרוויח `, '. He gives some of it back later.', '. אחר כך הוא מחזיר חלק מזה.', 2, 2, true],
 ];
 add('At the end of the line the material is even.', 'בסוף הווריאנט החומר שווה.');
