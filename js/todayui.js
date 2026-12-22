@@ -23,7 +23,7 @@ function learnRows(step, D, week) {
   if (step.id === 'learn2') {
     const has = id => !!D.parts.learn2 && D.parts.learn2.plan.some(b => b.id === id && b.entries.some(e => e.id !== 'struct' && (e.planned > 0 || e.open)));
     const eg = has('endgames'), ls = has('lesson');
-    return (week ? row(week.title, false) : '') + (eg || ls ? row(eg && ls ? 'Endgames, lessons' : eg ? 'Endgames' : 'Lessons', step.done) : '');
+    return (week ? row(week.title, week.done) : '') + (eg || ls ? row(eg && ls ? 'Endgames, lessons' : eg ? 'Endgames' : 'Lessons', step.done) : '');
   }
   const part = id => step.parts.find(p => p.id === id), w = part('warm'), t = part('tactics'), o = part('openings');
   const first = w && t ? row('Warm-up, tactics', w.done && t.done) : w ? row('Warm-up', w.done) : t ? row('Tactics', t.done) : '';

@@ -1,0 +1,183 @@
+// Structure of the week (docs/specs/2026-12-22-structures.md) on Or's backup (CT_BACKUP): all seven days in order, then the review of the check's
+// misses; phone 390 px and a 1280 px screen, English and Hebrew. Shots in e2e/shots/: struct-<screen>-<dev> (dev = phone, desk, phone-he, desk-he).
+//   CT_BACKUP=~/Downloads/chess-trainer-backup-2026-12-15.json CT_E2E=struct node e2e/run.mjs   (CT_ONLY=phone-en,desk-he picks variants)
+import { existsSync, readFileSync } from 'node:fs';
+import { launch, openApp, loadBackup, errors, noHorizontalScroll, shot, visibleEnglish, opponentNames } from './helpers.mjs';
+
+const D = JSON.parse(readFileSync(new URL('../data/struct-sicilian.json', import.meta.url), 'utf8'));
+const go = async (page, h, wait = 900) => { await page.evaluate(h => { location.hash = h; }, h); await page.waitForTimeout(wait); };
+const text = page => page.evaluate(() => document.querySelector('#view')?.innerText || '');
+async function waitFor(page, fn, ms = 20000, arg) { try { await page.waitForFunction(fn, arg, { timeout: ms }); return true; } catch (e) { return false; } }
+// his move on the board on screen, by SAN or by from-to
+const play = (page, m) => page.evaluate(m => {
+  const tb = window.__tb, x = tb.chess.moves({ verbose: true }).find(x => x.san === m || x.from + x.to === m);
+  return x ? (tb.handle({ type: 'validateMoveInput', squareFrom: x.from, squareTo: x.to }), true) : false;
+}, m);
+const poReady = page => waitFor(page, () => document.body.dataset.poReady === '1', 60000);
+
+export async function struct({ url, browser }) {
+  const backup = process.env.CT_BACKUP && existsSync(process.env.CT_BACKUP) ? process.env.CT_BACKUP : null;
+  if (!backup) { console.log('struct: CT_BACKUP not set or not found, skipped'); return 0; }
+  const failures = [], rows = [], englishLeft = [];
+  // names of players and events are left as they are
+  // the players and events are names; the game's title line is "A vs B" (the sweep matches in lower case)
+    const ign = [...opponentNames(), ...[...D.games.d2, ...D.games.d3].flatMap(m => [`${m.w} vs ${m.b}`, m.white, m.black, m.event].map(x => x.toLowerCase()))];
+  const check = (cond, msg) => { if (!cond) failures.push(msg); return cond; };
+  for (const wide of [false, true]) for (const lang of ['en', 'he']) {
+    const name = `${wide ? 'desk' : 'phone'}-${lang}`, sfx = (wide ? 'desk' : 'phone') + (lang === 'he' ? '-he' : '');
+    if (process.env.CT_ONLY && !process.env.CT_ONLY.split(',').includes(name)) continue;
+    const en = lang === 'en', tag = s => `${name}: ${s}`, row = { variant: name }, t0 = Date.now();
+    const { page, close } = await launch({ phone: !wide, lang, baseURL: url, browser });
+    const errs = errors(page);
+    const look = async (where, shotName = null) => {
+      if (!en) for (const s of await visibleEnglish(page, ign)) englishLeft.push(`${name} ${where}: ${s}`);
+      const s = await noHorizontalScroll(page); check(s.ok, tag(`horizontal scroll at ${where}: ${s.scrollWidth}>${s.clientWidth}`));
+      if (shotName) await shot(page, `struct-${shotName}-${sfx}`);
+    };
+    const state = () => page.evaluate(() => __ct.S.meta.struct?.sicilian || {});
+    const home = () => page.evaluate(() => __ct.structHome);
+    const backHome = async day => {
+      check(await waitFor(page, () => !!document.querySelector('#view .actions #back'), 15000), tag(`day ${day} ends on its result screen`));
+      await look(`day ${day} end`, `day${day}-end`);
+      check(!!(await state())['d' + day], tag(`day ${day} is marked done`));
+      await page.click('#back'); await page.waitForTimeout(700);
+    };
+    // the course screen (days 1, 4, 7 and the review): answer the step that is on screen. right: give the right answer. -> false at the end
+    const step = async (k, right = true) => {
+      const st = await page.evaluate(() => { const s = __ct.step; return s && { t: s.t, options: s.options && s.options.map(o => !!o.ok), accept: s.accept, key: s.key }; });
+      if (st.t === 'pick') await page.click(`#qopts [data-k="${st.options.indexOf(right)}"]`);
+      if (st.t === 'pick' && !right) await page.click(`#qopts [data-k="${st.options.indexOf(true)}"]`);
+      if (st.t === 'find') {
+        const m = right ? st.accept[0] : await page.evaluate(ok => window.__tb.chess.moves().find(m => !ok.includes(m) && !/[x+#=]/.test(m)), st.accept);
+        check(await play(page, m), tag(`step ${k + 1}: ${m} can be played`));
+      }
+      check(await waitFor(page, () => !document.querySelector('#cnext').disabled, 30000), tag(`step ${k + 1} opens the next one`));
+      return st;
+    };
+    const next = async () => { await page.click('#cnext'); await page.waitForTimeout(350); };
+    try {
+      await openApp(page, 'today'); await loadBackup(page, backup);
+      await page.evaluate(() => { delete __ct.S.meta.struct; for (const [k, v] of Object.entries(__ct.S.deck)) if (v.kind === 'struct') delete __ct.S.deck[k]; });
+      /* the way in: the Train page */
+      await go(page, 'tr-lessons');
+      const tr = await text(page); check(en ? /Structure of the week/.test(tr) : /מבנה השבוע/.test(tr), tag('the Train page lists Structure of the week'));
+      await look('train', 'train');
+      await page.click('a[href="#structure"]'); await page.waitForTimeout(900);
+      check((await home()).next === 1, tag('a new week starts at day 1'));
+      check(await page.evaluate(() => document.querySelectorAll('#view a.item[data-day]').length) === 7, tag('seven days are listed'));
+      await look('home', 'home');
+
+      /* day 1: facts, then four questions */
+      await page.click('#go'); await page.waitForTimeout(900);
+      for (let k = 0; k < D.day1.steps.length; k++) {
+        const s = D.day1.steps[k];
+        if (s.t === 'show') { if (k === 0 || k === 2) await look(`day 1 fact ${k + 1}`, `day1-fact${k + 1}`); else await look(`day 1 fact ${k + 1}`); await next(); continue; }
+        await step(k, true); await look(`day 1 question at step ${k + 1}`, k === D.day1.steps.length - 1 ? 'day1-quiz' : null); await next();
+      }
+      await backHome(1);
+      check((await home()).next === 2, tag('day 2 is next'));
+
+      /* days 2 and 3: the master games */
+      for (const day of [2, 3]) {
+        await go(page, `structure-d${day}`, 1200);
+        const list = D.games['d' + day];
+        for (let g = 0; g < list.length; g++) {
+          const m = list[g];
+          for (let q = 0; q < m.moments.length; q++) {
+            await page.click('#nextq'); await page.waitForTimeout(500);
+            check(await play(page, m.moments[q].uci), tag(`day ${day} game ${g + 1}: ${m.moments[q].san} can be played`));
+            check(await waitFor(page, () => document.querySelector('#msg').classList.contains('ok')), tag(`day ${day} game ${g + 1}: the master's move counts`));
+            if (q === 0) { await page.waitForTimeout(700); await look(`day ${day} game ${g + 1}`, `day${day}-game${g + 1}`); }
+            await page.waitForTimeout(900);
+          }
+          await page.click('#nextq'); await page.waitForTimeout(1200);   // on to the last move
+          await look(`day ${day} game ${g + 1} over`);
+          await page.click('#nextq'); await page.waitForTimeout(1200);   // next game, or finish the day
+        }
+        await backHome(day);
+      }
+
+      /* day 4: the plan in words, then the move */
+      await go(page, 'structure-d4', 1200);
+      for (let k = 0; k < D.day4.length * 2; k++) {
+        const st = await step(k, k !== 0);
+        if (k === 0) await look('day 4 plan', 'day4-plan');
+        if (k === 1) await look('day 4 move', 'day4-move');
+        check(st.t === (k % 2 ? 'find' : 'pick'), tag(`day 4 step ${k + 1} is a ${k % 2 ? 'move' : 'plan'}`));
+        await next();
+      }
+      await backHome(4);
+
+      /* days 5 and 6: play it out. The bot's replies are seeded, so the goal is reached the same way every time */
+      const lines = {
+        5: { mine: ['c1g5', 'g5f6', 'c3d5', 'e4f5', 'e1g1'], his: ['c8f5', 'd8f6', 'f6d8', 'h7h6', 'a6a5'] },
+        6: { mine: ['g7g6', 'f8g7', 'b5a4', 'd6d5', 'e8g8', 'a8c8'], his: ['a3a4', 'a1a3', 'c3a4', 'e1g1', 'g1h1', 'h2h3'] },
+      };
+      for (const day of [5, 6]) {
+        await page.evaluate(his => { __ct.fixedReply = [...his]; }, lines[day].his);
+        await go(page, `structure-d${day}`, 1200);
+        check(await poReady(page), tag(`day ${day}: the board waits for his move`));
+        check((await page.evaluate(() => __ct.structPlay?.day)) === day, tag(`day ${day}: the play-out is set up`));
+        await look(`day ${day} start`, `day${day}-start`);
+        let reached = false;
+        for (const m of lines[day].mine) {
+          if (!(await poReady(page))) break;
+          await page.evaluate(() => { delete document.body.dataset.poReady; });   // set again once the bot has replied and the goal is judged
+          if (!check(await play(page, m), tag(`day ${day}: ${m} can be played`))) break;
+          const r = await waitFor(page, d => !!__ct.S.meta.struct?.sicilian?.['d' + d] || document.body.dataset.poReady === '1', 60000, day);
+          check(r, tag(`day ${day}: the game goes on after ${m}`));
+          if ((await state())['d' + day]) { reached = true; break; }
+        }
+        check(reached, tag(`day ${day}: the goal is judged and the day is done: ` + (await page.evaluate(() => document.querySelector('#msg')?.textContent))));
+        check(await page.evaluate(() => !!document.querySelector('#msg.ok')?.textContent), tag(`day ${day}: the goal is reached, and the screen says so`));
+        await look(`day ${day} goal`, `day${day}-goal`);
+        await page.click('#exit'); await page.waitForTimeout(900);
+        check((await page.evaluate(() => location.hash)) === '#structure', tag(`day ${day}: Done goes back to the structure`));
+        await page.evaluate(() => { delete __ct.fixedReply; });
+      }
+
+      /* day 7: eight positions, two of them missed */
+      check((await home()).next === 7, tag('day 7 is next'));
+      await go(page, 'structure-d7', 1200);
+      for (let k = 0; k < 8; k++) {
+        await look(`check position ${k + 1}`, k === 0 ? 'day7-q' : null);
+        await step(k, !(k === 1 || k === 4));
+        if (k === 1) await look('check miss', 'day7-miss'); else await look(`check answer ${k + 1}`, k === 0 ? 'day7-right' : null);
+        await next();
+      }
+      await backHome(7);
+      const s7 = await state(); check(s7.best === 6, tag('the check counts 6 of 8: ' + JSON.stringify(s7)));
+      const missed = await page.evaluate(() => Object.values(__ct.S.deck).filter(x => x.kind === 'struct').map(x => ({ id: x.id, later: x.due > __ct.localDate() })));
+      check(missed.length === 2 && missed.every(x => x.later) && missed.map(x => x.id).sort().join() === 'st-sicilian-c2,st-sicilian-c5', tag('the two misses are due later: ' + JSON.stringify(missed)));
+      check((await home()).next === 0, tag('the week is done'));
+      await look('week done', 'home-done');
+
+      /* the misses come back */
+      await page.evaluate(() => { for (const x of Object.values(__ct.S.deck)) if (x.kind === 'struct') x.due = __ct.localDate(); });
+      await go(page, 'today', 500); await go(page, 'structure');
+      check((await home()).due === 2, tag('the two misses are due'));
+      await look('home with a review', 'home-review');
+      await page.click('#go'); await page.waitForTimeout(900);
+      for (let k = 0; k < 2; k++) { await step(k, true); await next(); }
+      check(await waitFor(page, () => !!document.querySelector('#view .actions #back'), 15000), tag('the review ends on its result screen'));
+      await look('review end');
+      const after = await page.evaluate(() => Object.values(__ct.S.deck).filter(x => x.kind === 'struct').every(x => x.due > __ct.localDate() && x.step >= 0));
+      check(after, tag('both move up the ladder'));
+      check(errs.list.length === 0, tag('console errors: ' + [...new Set(errs.list)].slice(0, 4).join(' | ')));
+      if (!en) check(await page.evaluate(() => document.documentElement.dir === 'rtl' || document.documentElement.classList.contains('rtl')), tag('Hebrew is right to left'));
+    } catch (e) { failures.push(tag('crashed: ' + e.message.split('\n').slice(0, 3).join(' / '))); try { await shot(page, `struct-crash-${name}`); } catch (e2) { /* none */ } }
+    row.seconds = Math.round((Date.now() - t0) / 1000);
+    await close(); rows.push(row);
+  }
+  const uniq = [...new Set(englishLeft)];
+  check(uniq.length === 0, `English left in the Hebrew sweep (${uniq.length}): ` + uniq.slice(0, 20).join(' || '));
+  console.table(rows);
+  for (const f of failures) console.log('FAIL ' + f);
+  if (!failures.length) console.log('struct: all checks passed');
+  return failures.length;
+}
+
+if (import.meta.url === `file://${process.argv[1]}`) {
+  const { chromium } = await import('playwright'), { serve } = await import('./serve.mjs');
+  const s = await serve(), b = await chromium.launch(); const n = await struct({ url: s.url, browser: b }); await b.close(); await s.close(); process.exit(n ? 1 : 0);
+}
