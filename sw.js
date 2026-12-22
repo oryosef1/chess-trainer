@@ -25,7 +25,8 @@ async function networkFirst(req) {
   try {
     const r = await timeout(fetch(req), 2500);
     if (r.ok) c.put(req, r.clone());
-    return r;
+    // the server is in trouble (or refuses for now): a copy kept here is better than its error
+    return (r.status >= 500 || r.status === 429) && (await c.match(req, { ignoreSearch: true })) || r;
   } catch (e) {
     const hit = await c.match(req, { ignoreSearch: true });
     if (hit) return hit;

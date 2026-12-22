@@ -17,6 +17,7 @@ export async function leftovers({ browser }) {
   if (want('offline')) await offline({ browser, check });
   if (want('hebrew')) await withServer(url => hebrew({ browser, check, url }));
   if (want('toasts')) await withServer(url => toasts({ browser, check, url }));
+  if (want('badanswer')) await withServer(url => badAnswer({ browser, check, url }));
   if (want('midnight')) await withServer(url => midnight({ browser, check, url }));
   if (want('mascot')) await withServer(url => mascot({ browser, check, url }));
   console.log(fails.length ? `\nleftovers: ${fails.length} FAILED\n  ` + fails.join('\n  ') : '\nleftovers: all passed');
@@ -66,6 +67,26 @@ async function offline({ browser, check }) {
     check('offline: no page errors', !real.length, real.slice(0, 3).join(' | '));
   } catch (e) { check('offline: run finished', false, e.stack || e); }
   await close(); await srv.close().catch(() => {});
+}
+
+// one bad answer from the server for a file of the app: it still starts, with no tap
+async function badAnswer({ browser, check, url }) {
+  console.log('one failed file at the start');
+  for (const f of ['js/app.js', 'js/roast.js', 'RightClickAnnotator.js']) {
+    const { page, close } = await launch({ phone: true, baseURL: url, browser });
+    let n = 0;
+    await page.route(u => u.pathname.endsWith(f), r => (n++ ? r.continue() : r.fulfill({ status: 503, body: '' })));
+    await page.goto('/?dev#today');
+    const ok = await page.waitForFunction(() => window.__boot === '' && document.querySelector('#view')?.children.length > 0, null, { timeout: 20000 }).then(() => true, () => false);
+    check(`${f} answered 503 once: the app starts by itself`, ok && n > 1, `asked ${n} times`);
+    await close();
+  }
+  const { page, close } = await launch({ phone: true, baseURL: url, browser });
+  let n = 0;
+  await page.route(u => u.pathname.endsWith('js/app.js'), r => { n++; return r.fulfill({ status: 503, body: '' }); });
+  await page.goto('/?dev#today'); await page.waitForTimeout(12000);
+  check('js/app.js keeps failing: one reload, then the card with Try again', n <= 4 && await page.evaluate(() => !!document.querySelector('#stuckcard button')), `asked ${n} times`);
+  await close();
 }
 
 async function withServer(fn) { const srv = await serve(); try { await fn(srv.url); } finally { await srv.close(); } }
