@@ -364,7 +364,7 @@ async function load() {
 // The seed's games are part of the first screen when the seed is at hand; on a slow link the start does not wait for it: after bootLeft(2200) the first
 // screen is drawn from what is in, the seed goes on loading and its games come in when it is read (a failed load is tried again, seedRetry).
 // the start's waits on the network end at these moments (ms since the page began; at least BOOT_MIN from now): the first screen is up in about 3 s
-const BOOT_MIN = 150, bootLeft = at => Math.max(BOOT_MIN, at - (typeof performance !== 'undefined' ? performance.now() : 0));
+const BOOT_MIN = 80, bootLeft = at => Math.max(BOOT_MIN, at - (typeof performance !== 'undefined' ? performance.now() : 0));
 // "Open offline" on the stuck screen (index.html): the start stops waiting for the network and goes on with what this device has
 let openOfflineGo = null;
 const openOffline = new Promise(r => { openOfflineGo = r; });

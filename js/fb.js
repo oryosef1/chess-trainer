@@ -4,9 +4,12 @@ import { initializeApp } from 'https://www.gstatic.com/firebasejs/10.12.2/fireba
 import { getAuth, onAuthStateChanged, GoogleAuthProvider, signInWithPopup, signInWithRedirect, getRedirectResult, signOut as fbSignOut } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js';
 import { initializeFirestore, persistentLocalCache, persistentMultipleTabManager, doc as fdoc, collection as fcoll, getDoc, getDocFromServer, getDocFromCache, getDocsFromCache, setDoc, deleteDoc, query, where, orderBy, limit, getDocs, getDocsFromServer, runTransaction } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js';
 import { firebaseConfig } from './firebase-config.js';
+import { guardFirstLookup } from './startfetch.js';
 
 const app = initializeApp(firebaseConfig);
+const releaseLookup = guardFirstLookup(); // (before getAuth: its first lookup is the one that is guarded; js/startfetch.js)
 export const auth = getAuth(app);
+{ const off = onAuthStateChanged(auth, () => { off(); releaseLookup(); }); } // (the first answer ends the guard)
 let fs = null;
 // several windows (the installed app and a browser tab) can share the saved copy without locking each other out
 // experimentalAutoDetectLongPolling: some mobile carriers' proxies break or buffer Firestore's streaming channel (WebChannel); the client then waits

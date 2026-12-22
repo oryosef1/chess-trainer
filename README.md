@@ -334,8 +334,15 @@ in localStorage, with the counts of that read) draws Today from the SDK's persis
 with fewer documents than the full read, less this device's own deletes, is no copy) when the server has not answered by about 1.6 s after the page
 began (every other wait of the start ends by about 2.7 s: `bootLeft`), shows "Syncing…" and reads the server in the background. The sign-in check
 goes on with the uid the device kept (`ctUid`) after 1.5 s; the real answer fills in the user, and another account (or none) is a lost sign-in.
-`getRedirectResult` only waits after a redirect sign-in; Firestore uses `experimentalAutoDetectLongPolling`; collections read in pages of 40 with
-retries and a progress line (`#bootnote`); after 8 s the loading screen adds a card with the stage and Open offline / Try again.
+**Firestore serves nothing, not even its own cache, until Auth has answered**, and Auth waits for its first `accounts:lookup` (30 to 60 s on a hung link;
+measured with the real 10.12.2 SDK): `js/startfetch.js` gives that one lookup 1.2 s on a device that signed in before (not at a first sign-in, not while
+a redirect sign-in is under way), then fails it like a network error, so the stored user is kept and the device copy reads at once (`node e2e/fbreal.mjs`:
+the real SDK through `js/fb.js`; it needs the internet for gstatic, so it is not in `e2e/run.mjs`; `e2e/fakefb.mjs` makes its Firestore wait for its fake Auth
+the same way). `getRedirectResult` only waits after a redirect sign-in; Firestore uses `experimentalAutoDetectLongPolling`; collections are read in pages
+whose size starts at 40, doubles (to 1000) while pages come in under 1.5 s and halves (not under 20) after a timeout (`js/pagesize.js`), with retries and
+a progress line (`#bootnote`); after 8 s the loading screen adds a card with the stage and Open offline / Try again. The waits of a start, in order: the
+guarded lookup 1.2 s, the sign-in race 1.5 s (`AUTH_WAIT_MS`), the server race for the device copy until 1.6 s after the page began (at least 0.25 s from
+then), the device copy read 3 s at most, then the seed (2.2 s), profiles (2.3 s), drill D's file (2.5 s) and the kept positions (2.7 s) each at least 80 ms.
 
 **A stale start never overwrites the other device.** Until the server's copy is merged in, the settings and every deck document (review items and the
 move-card maps) are held, not written (`store.holdWrites`), never released by a timer; each such write is also kept on the device from the moment it is

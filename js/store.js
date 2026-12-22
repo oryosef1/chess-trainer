@@ -15,6 +15,7 @@ let db = null, base = null, cloudDoc = null, mem = null, mode = 'loading', ready
 export const currentProfile = () => { try { return localStorage.getItem('profile1') || ''; } catch (e) { return ''; } };
 export function switchProfile(id) { try { localStorage.setItem('profile1', id); } catch (e) { /* no storage */ } }
 import * as fb from './fb.js';
+import { PAGE_START, nextPageSize } from './pagesize.js';
 export let user = null;
 // Signed in with Google: progress lives in Firestore under users/<uid>/data/...
 // Not signed in: nothing is saved (the sign-in screen comes first, so this is only a fallback).
@@ -94,27 +95,29 @@ function migrate(doc) {
   return d;
 }
 const withTimeout = (p, ms, what) => Promise.race([p, new Promise((_, rej) => setTimeout(() => rej({ code: 'timeout', message: `${what} took too long` }), ms))]);
-// Read a whole collection in pages by the `id` field every document carries. Pages are small (PAGE docs, a game is 10 to 20 KB): a page of 1000
-// games is a 15 MB answer that a slow link cannot finish inside any timeout, and every try would start it again. A page that fails or times out
-// is tried again (PAGE_TRIES); onProgress(name, docs so far) says how far it is.
-export const PAGE = 40, PAGE_TRIES = 3, PAGE_MS = 45000;
+// Read a whole collection in pages by the `id` field every document carries. A page of 1000 games is a 15 MB answer that a slow link cannot finish
+// inside any timeout (and every try would start it again), a page of 40 costs a round trip: the size starts at 40, doubles while pages come in under
+// 1.5 s and halves after a timeout (js/pagesize.js). A page that fails or times out is tried again (PAGE_TRIES); onProgress(name, docs so far) says
+// how far it is.
+export const PAGE_TRIES = 3, PAGE_MS = 45000;
 async function readColl(name, onProgress) {
   if (mode !== 'db') return Object.values(mem[name]);
-  const out = []; let last = null;
+  const out = []; let last = null, size = PAGE_START;
   if (onProgress) try { onProgress(name, 0); } catch (e) { /* only a display */ }
   for (let page = 0; page < 2000; page++) {
     let q = base.collection(name);
     if (last !== null) q = q.where('id', '>', last);
-    let snap;
+    let snap, got = size;
     for (let t = 1; ; t++) {
-      try { snap = await withTimeout(q.orderBy('id').limit(PAGE).get(), PAGE_MS, 'Loading ' + name); break; }
-      catch (e) { if (t >= PAGE_TRIES || fatal(e) || (e && e.code === 'permission-denied')) throw e; await delay(500 * t); }
+      const t0 = Date.now(); got = size;
+      try { snap = await withTimeout(q.orderBy('id').limit(size).get(), PAGE_MS, 'Loading ' + name); size = nextPageSize(size, Date.now() - t0); break; }
+      catch (e) { if (t >= PAGE_TRIES || fatal(e) || (e && e.code === 'permission-denied')) throw e; size = nextPageSize(size, 0, !!(e && e.code === 'timeout')); await delay(500 * t); }
     }
     if (snap.metadata && snap.metadata.fromCache) throw { code: 'unavailable', message: 'only an old copy of ' + name + ' was available' };
     const docs = snap.docs.map(s => migrate(s.data()));
     out.push(...docs);
     if (onProgress) try { onProgress(name, out.length); } catch (e) { /* only a display */ }
-    if (docs.length < PAGE) break;
+    if (docs.length < got) break;
     last = docs[docs.length - 1].id;
     if (last === undefined) break;
   }
@@ -145,7 +148,7 @@ const hasFull = () => !!fullRec();
 function noteDeleted(coll) { const r = fullRec(); if (!r) return; r.del = r.del || {}; r.del[coll] = (r.del[coll] || 0) + 1; try { localStorage.setItem(fullKey(), JSON.stringify(r)); } catch (e) { /* no storage */ } }
 async function fromDevice() {
   try {
-    const m = await withTimeout(base.getCached(), 4000, 'Reading this device');
+    const m = await withTimeout(base.getCached(), 3000, 'Reading this device');
     if (!m.exists) return null;
     const rd = async n => (await withTimeout(base.collection(n).getCached(), 8000, 'Reading this device')).docs.map(s => migrate(s.data()));
     const [games, reviews, deck] = await Promise.all([rd('games'), rd('reviews'), rd('deck')]);
@@ -156,10 +159,10 @@ async function fromDevice() {
     return { meta: migrate(m.data()), games, reviews, deck };
   } catch (e) { return null; }
 }
-// How long the server may take before the start goes on from this device's copy: until 1.6 s after the page began (at least 0.4 s from now), so
+// How long the server may take before the start goes on from this device's copy: until 1.6 s after the page began (at least 0.25 s from now), so
 // the first screen is up in about 3 s on any link (the app's other waits at the start end at about the same moments: app.js bootLeft)
 export const LOCAL_WAIT_AT = 1600;
-const localWait = () => Math.max(400, LOCAL_WAIT_AT - (typeof performance !== 'undefined' ? performance.now() : 0));
+const localWait = () => Math.max(250, LOCAL_WAIT_AT - (typeof performance !== 'undefined' ? performance.now() : 0));
 // onMeta(meta): called with the saved settings as soon as they are read, while the games, reviews and cards still load; onProgress(coll, n).
 // -> { meta, games, reviews, deck }; from this device's copy (when the server did not answer in LOCAL_WAIT_MS or the person chose Open offline)
 // also { fromCache: true, refresh: Promise of the server's copy }: the caller merges that when it comes (and asks `reload` again if it fails).

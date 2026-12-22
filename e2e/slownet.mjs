@@ -116,9 +116,9 @@ async function copyAndAuth({ url, browser, check }) {
     await installFake(ctx);
     try {
       await firstStart(ctx, url, db);
-      const pg = await ctx.newPage(); await pg.goto(`${url}${QS(db, '&authlat=5000&authuid=' + c.uid)}`, { waitUntil: 'commit' }); await drawn(pg);
-      const early = await pg.evaluate(() => ({ prov: !!window.__ct.store.user.provisional, email: window.__ct.store.user.email }));
-      check(early.prov && early.email === '', `auth (${c.name}): the start goes on with the uid this device kept, provisional, no email yet`);
+      // (a redirect sign-in was started here: no guard on the lookup, the real answer comes after 2.5 s; the start goes on with the kept uid at 1.5 s, and the device copy is read when Auth has answered, as the real SDK does)
+      const p0 = await ctx.newPage(); await p0.goto(`${url}/robots.txt`).catch(() => {}); await p0.evaluate(() => localStorage.setItem('ctRedirect', '1')); await p0.close();
+      const pg = await ctx.newPage(); await pg.goto(`${url}${QS(db, '&authlat=2500&authuid=' + c.uid)}`, { waitUntil: 'commit' }); await drawn(pg);
       if (c.uid === 'u1') {
         await pg.waitForFunction(() => window.__ct.store.user.email === 'or@example.com' && !window.__ct.store.user.provisional, null, { timeout: 15000 }).catch(() => {});
         const u = await pg.evaluate(() => ({ prov: !!window.__ct.store.user.provisional, email: window.__ct.store.user.email }));
@@ -188,8 +188,8 @@ export async function slownet({ url, browser }) {
   const only = process.env.SLOWNET_ONLY || '';
   if (only === 'merge') { await staleMerge({ url, browser, check }); await copyAndAuth({ url, browser, check }); for (const f of failures) console.log('  FAIL ' + f); console.log(failures.length ? `slownet(merge): ${failures.length} failures` : 'slownet(merge): ok'); return failures.length; }
 
-  await staleMerge({ url, browser, check });
-  await copyAndAuth({ url, browser, check });
+  const pick0 = (process.env.SLOWNET_PROFILES || '').trim();
+  if (!pick0) { await staleMerge({ url, browser, check }); await copyAndAuth({ url, browser, check }); }
 
   // ---- a returning device, under each link ----
   const profiles = [
@@ -198,7 +198,9 @@ export async function slownet({ url, browser }) {
     { name: 'online but Firestore hangs', stall: true },
     { name: 'Firebase sign-in check and redirect check hang (30 s)', kbit: 400, rtt: 400, extra: '&authlat=30000&rrlat=30000' },
   ];
-  for (const p of profiles) {
+  const pick = (process.env.SLOWNET_PROFILES || '').split(',').filter(Boolean).map(Number);
+  for (const [pi, p] of profiles.entries()) {
+    if (pick.length && !pick.includes(pi)) continue;
     const db = await dbServer(60);
     const { page, ctx, close } = await launch({ phone: true, baseURL: url, browser });
     await installFake(ctx);
@@ -237,7 +239,7 @@ export async function slownet({ url, browser }) {
   }
 
   // ---- a fresh device on the slow link: progress, then the way out ----
-  {
+  if (!pick.length) {
     const db = await dbServer(30);
     const { page, ctx, close } = await launch({ phone: true, baseURL: url, browser });
     await installFake(ctx);
@@ -263,7 +265,7 @@ export async function slownet({ url, browser }) {
   }
 
   // ---- a fresh device with the stall: Open offline says there is nothing here yet, and Train without saving works ----
-  {
+  if (!pick.length) {
     const db = await dbServer(30);
     const { page, ctx, close } = await launch({ phone: true, baseURL: url, browser });
     await installFake(ctx);
