@@ -9325,8 +9325,7 @@ function detailsCard() {
     ${hasRep() ? row('me-lines', 'Lines', 'Your opening lines learned') : ''}
     ${row('trophies', 'Trophy wall', 'Only-moves you found in real games', bestTrophies(999).length)}
     ${row('me-data', 'Your data', 'Backup, and your Chess.com account')}
-    ${row('extras', 'Extras', 'Play the coach, the boss, rush and more')}
-    ${row('settings', 'Settings', 'Hours a day, look, sounds, account')}</div></section>`;
+    ${row('extras', 'Extras', 'Play the coach, the boss, rush and more')}</div></section>`;
 }
 // Past weeks: the calendar weeks, named by their dates (js/stats.js calWeeks): the bars and the rows read the same weeks, and each row opens its roast
 function weeksBars(weeks) {
@@ -9508,9 +9507,7 @@ async function vRoast(arg) {
 function vProgress(sub) {
   if (sub) return meSub(sub);
   const sn = snap(), m = focusSpots();
-  const learned = learnedDays();
-  view.innerHTML = `<div class="probar">${backButton(trNow('Back'))}</div>${pageHead(profName() || 'Profile', `<div class="phr">${modeBtn()}<a href="#settings" class="gear" aria-label="Settings"><svg class="ico" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg><span>Settings</span></a></div>`)}
-  ${learned > 0 ? `<p class="t2streak">${esc(learned === 1 ? 'Learned first: 1 day' : `Learned first: ${learned} days`)}</p>` : ''}
+  view.innerHTML = `<div class="pagehead prohead">${backButton(trNow('Back'))}<h1>${esc(profName() || 'Profile')}</h1><div class="phr">${modeBtn()}<a href="#settings" class="gear" aria-label="Settings"><svg class="ico" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg><span>Settings</span></a></div></div>
   <div class="mepage" id="mepage">
   ${meTop(sn)}
   ${focusCard(m)}

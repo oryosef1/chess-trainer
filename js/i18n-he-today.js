@@ -109,7 +109,6 @@ export const HE_TODAY = {
   'Back to Profile': 'חזרה לפרופיל',
   'Extras': 'תוספות',
   'Play the coach, the boss, rush and more': 'משחק עם המאמן, הבוס, מרוץ חידות ועוד',
-  'Hours a day, look, sounds, account': 'שעות ביום, מראה, צלילים, חשבון',
   'A game you had won. Win it now.': 'משחק שהיה לך מנוצח. תנצח אותו עכשיו.',
   'Your week, move by move': 'השבוע שלך, מסע אחר מסע',
   'Training a day': 'אימון ביום',
