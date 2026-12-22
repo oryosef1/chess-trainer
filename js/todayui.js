@@ -46,11 +46,13 @@ function stepsHtml(D, { tc, week }) {
 }
 
 /* ---------- Today ---------- */
-// o: { notices (HTML), learned (days), focus (the week's focus, or ''), stopped, tc, week, profileLabel }
+// o: { notices (HTML), learned (days), focus (the week's focus, or ''), stopped, until ('14:20' while a break after a loss runs), tc, week, profileLabel }
 export function todayHtml(D, o) {
   const five = D.five, next = D.next;
   const streak = o.learned > 0 ? `<p class="t2streak"><span>${esc(o.learned === 1 ? 'Learned first: 1 day' : `Learned first: ${o.learned} days`)}</span></p>` : '';
-  const note = D.note || (o.stopped ? 'Two losses today. No more rated games.' : '');
+  // one calm line: two losses end the rated games; a break says when it ends (not over a waiting review's line)
+  const held = o.until && (next.kind === 'learn' || next.kind === 'break');
+  const note = o.stopped ? 'Two losses today. No more rated games.' : held ? `Break after your loss: next rated game after ${o.until}.` : D.note;
   const line = note ? `<p class="t2note">${esc(note)}</p>` : o.focus ? `<p class="t2focus"><span>This week:</span> <b>${esc(o.focus)}</b></p>` : '';
   const steps = five.on
     ? stepBox({ id: 'five', n: 1, title: esc('5 minutes'), done: five.done, now: true, body: row('Two slow positions.', five.done) })

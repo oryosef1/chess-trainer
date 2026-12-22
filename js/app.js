@@ -1685,7 +1685,7 @@ function dayState() {
     : prepB.prep && prepB.wontFit > 0 ? `Prep: ${prepE.planned} new today; ${prepB.wontFit} won't fit before the game. Learn the main lines first.`
     : prepB.prep && prepE.planned > prepB.usual ? `Prep: ${prepE.planned} new today (game in ${prepDays} days, above your usual ${prepB.usual})`
     : prepLine(prepE.planned, prepRec ? prepDays : null);
-  const X = { must, v, pz, sparSc, prepRec, prepNote, prepFull, PLAN, gate, games };
+  const X = { must, v, pz, sparSc, prepRec, prepNote, prepFull, PLAN, gate, breakUntil, games };
   if (window.__ct) Object.assign(window.__ct, { lastPlan: PLAN, lastDay: D, startBlock: id => startBlock(id, X) });   // dev only: the e2e reads it
   return { D, X };
 }
@@ -1765,7 +1765,7 @@ function vToday() {
   const notices = `${syncPill()}${chkLine()}${legacy ? `<section class="hero" style="--c:var(--acc)"><h2>Bring over your progress</h2><p>From the Claude version: there, go to Me and tap Save backup file. Then choose that file here.</p><div id="bkin3"></div><button type="button" class="ghost" id="nomove" style="margin-top:4px">I'm new: start fresh</button></section>` : ''}
     ${!S.meta.introDone && S.games.length ? `<a class="banner intro" href="#intro-1">${ic('spark', 'var(--acc)')}<span>See what your games say · 2 min</span></a>` : ''}`;
   const wk = weekFocus();
-  view.innerHTML = todayHtml(D, { notices, learned: learnedDays(), week: wk, focus: wk ? wk.title : X.must[0] ? X.must[0].title : '', stopped: X.gate.why === 'stop', tc: '15+10', profileLabel: trNow('Profile') });
+  view.innerHTML = todayHtml(D, { notices, learned: learnedDays(), week: wk, focus: wk ? wk.title : X.must[0] ? X.must[0].title : '', stopped: X.gate.why === 'stop', until: X.gate.why === 'break' ? new Date(X.breakUntil).toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit', hour12: false }) : '', tc: '15+10', profileLabel: trNow('Profile') });
   if ($('#bkin3')) { backupPicker($('#bkin3')); $('#nomove').onclick = () => { S.meta.noMove = true; saveMeta(); vToday(); }; }
   $('#daygo').onclick = () => dayAct(D.next, X);
   if ($('#dayfive')) $('#dayfive').onclick = () => { const dl = daily(); dl.five = Date.now(); dl.fiveFrom = itemsToday(dl); saveMeta(); vToday(); };
@@ -3326,7 +3326,7 @@ function vExtras() {
     { href: '#vision', icon: 'search', t: 'Board vision', sub: 'One-minute drills' },
     { href: '#blind', icon: 'spark', t: 'Blindfold', sub: `Moves in your head · level ${S.meta.blindLevel || 1}` },
     S.games.length && { href: '#roast', icon: 'history', t: 'Weekly roast', sub: 'Your week, move by move' },
-    { href: '#trophies', icon: 'crown', t: 'Trophy wall', sub: 'Only-moves you found in real games' },
+    { href: '#trophies', icon: 'crown', t: 'Trophy wall', sub: 'Only-moves you found in real games', right: `${bestTrophies(999).length}` },
     S.games.length && { href: '#warmup', icon: 'sun', t: 'Warm-up', sub: 'Before a rated game · 3 min' },
     { href: '#import', icon: 'history', t: 'Import games', sub: 'Play on Chess.com, then import them here.' },
   ].filter(Boolean);
@@ -9323,9 +9323,8 @@ function detailsCard() {
     ${row('me-ratings', 'Ratings', `Puzzles ${P.rating} · calculation ${S.meta.calc.rating}`)}
     ${row('me-level', 'Level and rank', `<span>${esc(SX.lvText(lv))}</span> · <span>${esc(rk.name)}</span>`)}
     ${hasRep() ? row('me-lines', 'Lines', 'Your opening lines learned') : ''}
-    ${row('trophies', 'Trophy wall', 'Only-moves you found in real games', bestTrophies(999).length)}
     ${row('me-data', 'Your data', 'Backup, and your Chess.com account')}
-    ${row('extras', 'Extras', 'Play the coach, the boss, rush and more')}</div></section>`;
+    ${row('extras', 'Extras', 'Trophy wall, the coach, the boss and more')}</div></section>`;
 }
 // Past weeks: the calendar weeks, named by their dates (js/stats.js calWeeks): the bars and the rows read the same weeks, and each row opens its roast
 function weeksBars(weeks) {
@@ -10111,9 +10110,9 @@ function vSettings() {
   view.innerHTML = `${topbar('Settings', { close: 'me' })}
   <section class="card" id="lookcard" style="margin-top:8px"><h2>Look</h2><div class="lookopts">${LOOK_IDS.map(lookOpt).join('')}</div>
     <h3 class="sectitle">Colours</h3><p class="note" style="margin:0 0 8px">Light, dark, or the phone's own setting. It applies to every look and every set.</p><div class="opts" id="modeopts">${[['auto', 'Auto'], ['light', 'Light'], ['dark', 'Dark']].map(([v, l]) => opt('mode', v, l, `<b class="aa" data-notr>${v === 'auto' ? '◐' : v === 'light' ? '○' : '●'}</b>`)).join('')}</div></section>
+  ${soundsCard()}
   <section class="card" id="hourscard"><h2>Training a day</h2><div class="chips" id="hrsset" role="group" aria-label="Training a day">${PL.HOURS.map(h => `<button type="button" data-h="${h}" class="${h === dayHours() ? 'on' : ''}" aria-pressed="${h === dayHours()}">${getLang() === 'he' ? heHours(h) : h === 0.5 ? '30 min' : h === 1 ? '1 hour' : h + ' hours'}</button>`).join('')}</div>
     <p class="note" style="margin-top:8px">Fewer hours give fewer and shorter steps: learning first, then games.</p></section>
-  ${soundsCard()}
   ${coachCard()}
   ${!profOn ? `<p class="note" style="margin-top:8px">${store.storageMode() === 'db' ? 'Profiles could not be loaded right now. Reopen the app to manage them.' : 'Profiles need you to be signed in.'}</p>` : ''}
   <section class="card" ${profOn ? '' : 'hidden'}><h2>Profiles</h2><div class="list" id="profs">

@@ -111,7 +111,7 @@ function nextOf({ o, shape, one, two, games, unrev, steps, learn1Done, five, fiv
   const play = id => {
     const s = steps.find(x => x.id === id);
     if (!s || s.done) return null;
-    if (gate.why === 'break') return learn2() || step('break', 'Do a few puzzles', 'no rated game right after a loss.', { step: id, until: o.breakUntil });
+    if (gate.why === 'break') return learn2() || step('break', 'Do a few puzzles', 'a calm head plays better.', { step: id, until: o.breakUntil });
     const n = games.length + 1, why = id === 'games2' ? 'one more, then you are done.' : n === 1 ? 'play while you are fresh.' : 'your last game is reviewed.';
     if (o.waitFrom) return step('waiting', 'Waiting for your game', 'review it as soon as it ends.', { step: id, n });
     return step('play', `Play game ${n}`, why, { step: id, n });
