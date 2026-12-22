@@ -29,6 +29,7 @@ export async function gaps({ url, browser }) {
       await page.evaluate(() => { Object.assign(__ct.S.meta, { introDone: true, noMove: true, rankSeen: 99 }); });
 
       await surprises({ page, check, go, text, snap, L, phone });
+      await noSlow({ page, check, go, text, snap, L, phone, url });
       check(!errs.list.length, `no errors (${[...new Set(errs.list)].slice(0, 4).join(' | ')})`);
     } catch (e) {
       failures.push(`${name}: stopped: ${e.message.split('\n').slice(0, 3).join(' ')}`);
@@ -97,6 +98,53 @@ async function surprises({ page, check, go, text, snap, L, phone }) {
   await go('surprise', 900); await nx();
   check(await text('#view h2') === L('Nothing to learn here', 'אין כאן מה ללמוד'), `surprises: nothing asked, no score (${await text('#view h2')})`);
   await go('openings', 700);
+}
+
+/* ---- slow puzzles: every puzzle was solved in the last 60 days and he has no games, so today's set comes out empty ---- */
+async function noSlow({ page, check, go, text, snap, L, phone, url }) {
+  await page.goto(`${url}/?dev&fresh#today`);
+  await page.waitForFunction(() => window.__boot === '' && window.__ct && document.querySelector('#ccu'), null, { timeout: 60000 });
+  await page.fill('#ccu', 'gapstester'); await page.click('#ccgo'); await sleep(1500); // (Today is a plan once the name is saved)
+  const allSolved = () => page.evaluate(async () => {
+    const d = new Date(), two = n => String(n).padStart(2, '0'), today = `${d.getFullYear()}-${two(d.getMonth() + 1)}-${two(d.getDate())}`, got = {};
+    for (const f of ['puzzles', 'puzzles-high', 'puzzles-low']) for (const r of await (await fetch(`data/${f}.json`)).json()) got[r[0]] = today;
+    Object.assign(__ct.S.meta, { introDone: true, noMove: true, rankSeen: 99, slow: { days: {}, got } });
+  });
+  const said = L('No new puzzles right now.', 'אין כרגע חידות חדשות.');
+  const actions = () => page.evaluate(() => [...document.querySelectorAll('#view .actions button')].map(b => ({ text: b.textContent.trim(), main: !b.matches('.alt, .ghost'), h: b.getBoundingClientRect().height, bottom: b.getBoundingClientRect().bottom <= innerHeight })));
+  const screen = async state => {
+    check(await text('#view .hero h2') === said, `${state}: the page says there is nothing (${await text('#view')})`);
+    const a = await actions();
+    check(a.filter(x => x.main).length === 1 && a.length <= 2, `${state}: one main button (${a.map(x => x.text)})`);
+    check(a.every(x => x.h >= 44 && x.bottom), `${state}: the buttons are on the screen and large enough (${JSON.stringify(a)})`);
+    await snap(state);
+  };
+  await allSolved();
+  // from the Tactics page
+  await go('tr-tactics', 700);
+  await page.click('#view a.item[href="#slow"]');
+  await page.waitForSelector('#view .hero h2', { timeout: 60000 });
+  await sleep(600);
+  await screen('noslow');
+  await barClick(page, '#hub', { tap: phone }); await sleep(900);
+  check(await page.evaluate(() => location.hash) === '#tr-tactics', `noslow: Done goes back (${await page.evaluate(() => location.hash)})`);
+  const row = await text('#view a.item[href="#slow"]');
+  check(row.includes(L('Done', 'סיום')), `noslow: the row does not ask for it again (${row})`);
+  await go('slow', 900);
+  check(await text('#view .hero h2') === said, 'noslow: the next visit says the same');
+  // from Today's plan: its row is offered until the set is chosen
+  await allSolved();
+  await go('openings', 500); await go('today', 1200);
+  const slowRow = () => page.evaluate(() => (__ct.lastPlan?.blocks || []).some(b => b.entries.some(e => e.id === 'slow')));
+  check(await slowRow(), 'noslow: Today plans it before the set is chosen');
+  await page.evaluate(() => __ct.startBlock('games')); await sleep(1500);
+  check(await page.evaluate(() => location.hash) === '#slow', `noslow: the plan opens it (${await page.evaluate(() => location.hash)})`);
+  await screen('noslow-plan');
+  await barClick(page, '#plannext', { tap: phone }); await sleep(1500);
+  const after = await page.evaluate(() => location.hash);
+  check(after !== '#slow', `noslow: "Next in plan" moves on (${after})`);
+  await go('openings', 500); await go('today', 1200);
+  check(!(await slowRow()), 'noslow: Today does not ask for it again');
 }
 
 if (import.meta.url === `file://${process.argv[1]}`) {
