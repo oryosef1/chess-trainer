@@ -67,6 +67,9 @@ function paintMenu(bar) {
   if (b.hidden !== only) b.hidden = only;
 }
 
+// Home takes its place in the same tick as the screen is drawn: a tap right after it never finds Home behind the closed menu
+export const barPlace = root => root.querySelectorAll('.topbar').forEach(paintMenu);
+
 // a screen's own rows ([id, label (html), attributes]): they replace the ones it added before
 export function menuAdd(root, items) {
   const sheet = q(root, '.tsheet'); if (!sheet) return;
