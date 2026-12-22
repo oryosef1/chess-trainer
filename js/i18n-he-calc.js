@@ -42,7 +42,7 @@ export const HE_CALC = {
   'You missed ⟦0⟧. It is a capture with check.': 'פספסת את ⟦0⟧. זו לקיחה עם שח.',
   'You found them all.': 'מצאת את כולם.',
   'Threats are not counted here, but look for them too: a quiet move can threaten something.': 'איומים לא נספרים כאן, אבל תחפש גם אותם: מסע שקט יכול לאיים על משהו.',
-  'Now solve the puzzle': 'עכשיו פתור את החידה',
+  'Solve it': 'פתור אותה',
   'Puzzle solved.': 'החידה נפתרה.',
   'Puzzle missed.': 'החידה לא נפתרה.',
   'No puzzle is ready. Try again in a moment.': 'אין חידה מוכנה. תנסה שוב עוד רגע.',

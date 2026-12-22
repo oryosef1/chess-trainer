@@ -13,7 +13,7 @@ import { weekOf, weekAt, argOfKey, keyOfArg, weekGames, roastWeek, labelsOf, lab
 import { stat as RSTAT } from './roasttext.js';
 import { classifyGame, classifyGameAsync, setFensFrom, recheckPlies, fensOf, goodMoves, uciToSan, pvToSan, winFor, resultScore, KINDS, nullMoveFen, PIECE_NAME, pvLoss, pvGain, evalText, attacksFrom, CLSV, wantGame, threefold, captureNet, takenOf, RECHECK_RULE, creditOf, spotKey, replayLine } from './core.js';
 import { keyReview } from './keyrevui.js'; // the game review's start, key moments and end (js/keyrevui.js)
-import { bsHtml, bsSet, btns, showLine, menuHtml, installMenu, barFit, barPlace, moveSay, solveSay, oneSentence, concrete, menuAdd, moreBox, wireMore, oneLine } from './bscreen.js';
+import { bsHtml, bsSet, btns, showLine, menuHtml, installMenu, barFit, barPlace, moveSay, solveSay, oneSentence, concrete, menuAdd, moreBox, wireMore, oneLine, words } from './bscreen.js';
 import { dropLine, dangerOf, winningWords, refuteOk, quizPly, otherLineWith } from './truth.js';
 import { ANAV, repairGame } from './pv.js';
 import { narrate, explain, explainBetter, lessBest, whyNotText } from './explain.js';
@@ -2871,6 +2871,7 @@ function fixScreen(g, e, fens, { mode, onDone, onGraded, head = '' }) {
       $('#whatline').onclick = () => showMe('what');
       $('#play').onclick = () => {
         const c = new Chess(before); c.move({ from: shown.slice(0, 2), to: shown.slice(2, 4), promotion: shown[4] || 'q' });
+        playView(head); board = new Board($('#b'), { fen: c.fen(), orientation: g.color });
         playOut({ startFen: c.fen(), color: g.color, lastUci: shown, title: `Playing on after ${uciToSan(before, shown)}`, onExit: () => { mount(); paint(); } });
       };
       if ($('#swapprac')) $('#swapprac').onclick = () => go('swapdrill');
@@ -2918,6 +2919,11 @@ function boardDemo(el, { start, moves, me, firstLast = null, notes = null, marks
 }
 
 /* ---- play it out: free play against the engine from any position ---- */
+// the screen playOut fills (free play has its own strength, eval and Undo: not a board screen)
+function playView(head) {
+  view.innerHTML = `${head}<div class="boardwrap"><div class="board" id="b"></div></div>
+    <section class="panel"><p class="prompt" id="prompt"></p><p class="msg" id="msg"></p><div id="exp" class="explain"></div><div class="row" id="actions"></div></section>`;
+}
 // Opponent levels: the engine's top moves, and how far below the best (centipawns) a reply may be.
 // club: "Like your opponents", the sparring play-out's opponent (js/spar.js clubProbs, calibrated on his real opponents); not a chip
 const LEVELS = { 1500: { label: '1500', window: 120 }, 1800: { label: '1800', window: 60 }, 2100: { label: '2100', window: 25 }, full: { label: 'Full', window: 0 }, club: { label: 'Like your opponents', window: 1, multipv: SP.MULTIPV } };
@@ -5313,18 +5319,34 @@ function surStep(list, i, right, after = null) {
     $('#hub').onclick = () => go(S.lastPage || 'train');
     return;
   }
-  const item = list[i], me = item.fen.split(' ')[1], sid = SID, T = TREES[item.tree];
-  puzzleLayout(after ? topbar(me === 'w' ? 'Black plays something else' : 'White plays something else', { sub: T ? T.name : 'Your openings', close: T ? T.route : 'openings' })
-    : topbar('Opening surprises', { sub: T ? T.name : 'Your openings', cnt: `${i + 1} / ${list.length}`, pct: i / list.length * 100, close: S.lastPage || 'train' }), '', { nav: true });
+  const item = list[i], me = item.fen.split(' ')[1], sid = SID, T = TREES[item.tree], next = () => surStep(list, i + 1, right, after);
+  view.innerHTML = bsHtml(after ? topbar(me === 'w' ? 'Black plays something else' : 'White plays something else', { sub: T ? T.name : 'Your openings', close: T ? T.route : 'openings' })
+    : topbar('Opening surprises', { sub: T ? T.name : 'Your openings', cnt: `${i + 1} / ${list.length}`, pct: i / list.length * 100, close: S.lastPage || 'train' }), { nav: navHtml(true) });
   board = new Board($('#b'), { fen: item.fen, orientation: me, onMove: uci => onMove(uci) });
   board.lastMove(item.lastUci);
-  $('#prompt').innerHTML = `<span data-notr>${nm(item.opp)}</span> played ${esc(item.his)}. Your lines expect ${esc(item.book)}. Find the best answer.`; // the name apart, so one Hebrew sentence fits every opponent
-  $('#msg').className = 'msg'; $('#msg').textContent = after ? '' : 'Think about the center, development and his threats first.';
-  let tries = 0, done = false, best = null, shownUci = null;
+  let tries = 0, hinted = false, done = false, best = null, shownUci = null;
   const gline = () => gameLineTo(S.byId[item.gameId], item.fen);
   anaHere(() => (done ? { start: gline().start, moves: [...gline().moves, ...(shownUci ? [shownUci] : [])], color: me } : null)); // not while the question is open
   let walk = null; // ◀ ▶ after the answer: his game's moves up to the surprise (read-only)
-  boardNav({ off: () => !walk, at: () => (walk ? walk.at() : null), n: () => (walk ? walk.n() : 0), go: p => walk && walk.go(p), live: () => walk && walk.live() });
+  boardNav({ off: () => !walk, yieldToDemo: true, at: () => (walk ? walk.at() : null), n: () => (walk ? walk.n() : 0), go: p => walk && walk.go(p), live: () => walk && walk.live() });
+  // the question, with the book's moves while they are few (else the whole sentence is a row of the "..." menu)
+  const question = all => { $('#prompt').innerHTML = `<span data-notr>${nm(item.opp)}</span> played ${esc(item.his)}. ${all ? `Your lines expect ${esc(item.book)}. ` : ''}Find the best answer.`; }; // the name apart, so one Hebrew sentence fits every opponent
+  const few = words(item.book) <= 3;
+  const ask = () => {
+    bsSet(view, 'ask', { msg: '', say: '', why: '', small: '', act: btns(['hintb', 'Hint', 'alt']) });
+    question(few);
+    menuAdd(view, [!few && ['bookm', 'What your lines expect'], !after && ['think', 'What to think about'], after && ['skip', 'Skip']]);
+    if ($('#bookm')) $('#bookm').onclick = () => question(true);
+    if ($('#think')) $('#think').onclick = () => bsSet(view, 'ask', { msg: 'Think about the center, development and his threats first.' });
+    if ($('#skip')) $('#skip').onclick = () => { done = true; S.surSkip.add(item.id); next(); };
+    $('#hintb').onclick = () => {
+      if (!best || done) return;
+      if (hinted) return finish(false, null); // the second tap shows the answer
+      hinted = true; board.mark(best[0].uci.slice(0, 2), 'hint');
+      bsSet(view, 'ask', { prompt: '', msg: 'The marked piece moves. It counts as a miss.' });
+    };
+  };
+  ask();
   surBest(item).then(b => {
     if (sid !== SID) return;
     // an old item whose move was in fact fine: done without asking
@@ -5334,59 +5356,75 @@ function surStep(list, i, right, after = null) {
       list.splice(i, 1); return list.length || after ? surStep(list, i, right, after) : vSurprise();
     }
     best = b; board.enable(me);
-  }).catch(() => { if (sid === SID) { $('#msg').textContent = 'The engine could not start. Try again later.'; } });
-  $('#act').innerHTML = after ? btns(['skip', 'Skip', 'alt'], ['show', 'Show the answer']) : btns(['show', 'Show the answer', 'alt']);
-  if (after) $('#skip').onclick = () => { done = true; S.surSkip.add(item.id); surStep(list, i + 1, right, after); };
-  $('#show').onclick = () => { if (best && !done) finish(false, null); };
-  const finish = async (ok, uci) => {
-    done = true; shownUci = ok ? uci : null; board.disable(); grade(item, ok && tries === 0);
-    $('#prompt').textContent = ''; // (the question is done: the answer alone stays, 25 words)
-    if (ok && tries === 0) { right++; addXP(8, 'opening answer'); sfx.good(); }
-    const b0 = best[0], bestSan = uciToSan(item.fen, b0.uci);
-    const yours = uci ? uciToSan(item.fen, uci) : null;
-    $('#msg').className = 'msg ' + (ok ? 'ok' : 'bad');
-    $('#msg').textContent = ok ? (yours === bestSan ? `Right: ${bestSan} is the best answer.` : `${yours} is good too. The engine's first choice is ${bestSan}.`) : `The best answer is ${bestSan}.`;
-    const others = best.slice(1).filter(x => x.w >= b0.w - 3).map(x => uciToSan(item.fen, x.uci));
-    const g = S.byId[item.gameId];
-    let inGame = '';
-    if (item.mine) { const m = best.find(x => uciToSan(item.fen, x.uci) === item.mine); inGame = `<p><span>In your game against</span> <span data-notr>${esc(item.opp)}</span> <span>you played ${esc(item.mine)}${m && m.w >= b0.w - 3 ? ', which was good.' : m ? ', which is playable but not the best.' : ', which the engine doesn\'t rank among the best moves.'}</span></p>`; }
-    $('#why').innerHTML = `<div class="helpbox"><p><b><span>The line:</span> <span data-notr dir="ltr">${esc(pvToSan(item.fen, b0.pv, 8).join(' '))}</span></b> <span data-notr dir="ltr">(${esc(b0.ev)})</span></p>${others.length ? `<p class="note">Also good: ${esc(others.join(', '))}.</p>` : ''}${inGame}<div id="sd"></div></div>`;
-    boardDemo($('#sd'), { start: item.fen, moves: b0.pv.slice(0, 8), me, firstLast: item.lastUci })(0);
-    { const gl = gline(); walk = viewWalk(fensFrom(gl.start, gl.moves), gl.moves); if (NAVP) NAVP(); }
-    $('#act').innerHTML = btns(['po', 'Play it out', 'alt'], ['nx', 'Next']);
-    menuAdd(view, [g && ['yg', 'Your game']]); // (one quiet button on a board screen: the game is a row of the "..." menu)
-    if (g) $('#yg').onclick = () => go('game-' + g.rid);
-    $('#nx').onclick = () => surStep(list, i + 1, right, after);
-    $('#po').onclick = () => {
-      cleanup();
-      view.innerHTML = `${topbar('Play it out', { sub: 'From the surprise, against the engine', close: S.lastPage || 'train' })}
-        <div class="boardwrap"><div class="board" id="b"></div></div>
-        <section class="panel"><p class="prompt" id="prompt"></p><p class="msg" id="msg"></p><div id="exp" class="explain"></div><div class="row" id="actions"></div></section>`;
-      board = new Board($('#b'), { fen: item.fen, orientation: me });
-      playOut({ startFen: item.fen, color: me, lastUci: item.lastUci, from: gline(), title: 'Play the position', exitLabel: after ? 'Next' : 'Next surprise', onExit: () => surStep(list, i + 1, right, after) });
-    };
-    showBelowBoard($('#msg'));
+  }).catch(() => { if (sid === SID) bsSet(view, 'ask', { msg: 'The engine could not start. Try again later.' }); });
+  const finish = (ok, uci) => {
+    done = true; shownUci = ok ? uci : null; board.disable();
+    const clean = ok && tries === 0 && !hinted;
+    grade(item, clean);
+    if (clean) { right++; addXP(8, 'opening answer'); sfx.good(); }
+    answer(ok, uci);
   };
+  // the answer: one word, one sentence, Next. "Show me" plays the line; the rest is in the menu
+  function answer(ok, uci) {
+    const b0 = best[0], bestSan = uciToSan(item.fen, b0.uci), yours = ok ? uciToSan(item.fen, uci) : null, g = S.byId[item.gameId];
+    const why = moveSay(item.fen, ok ? uci : b0.uci, true);
+    const say = ok && yours !== bestSan ? `${yours} is good too; the engine's first choice is ${bestSan}.` : (words(why) <= 16 && why) || `The best answer is ${bestSan}.`;
+    const about = () => {
+      const others = best.slice(1).filter(x => x.w >= b0.w - 3).map(x => uciToSan(item.fen, x.uci));
+      const m = item.mine && best.find(x => uciToSan(item.fen, x.uci) === item.mine);
+      const inGame = item.mine ? `<p><span>In your game against</span> <span data-notr>${esc(item.opp)}</span> <span>you played ${esc(item.mine)}${m && m.w >= b0.w - 3 ? ', which was good.' : m ? ', which is playable but not the best.' : ', which the engine doesn\'t rank among the best moves.'}</span></p>` : '';
+      bsSet(view, $('.bs').dataset.bs, { say: '', why: `<div class="helpbox"><p><b><span>The line:</span> <span data-notr dir="ltr">${esc(pvToSan(item.fen, b0.pv, 8).join(' '))}</span></b> <span data-notr dir="ltr">(${esc(b0.ev)})</span></p>${others.length ? `<p class="note">Also good: ${esc(others.join(', '))}.</p>` : ''}${inGame}</div>` });
+      showBelowBoard($('#why'));
+    };
+    const showMe = () => {
+      walk = null; if (NAVP) NAVP();
+      board.disable(); board.clearArrows();
+      showLine(view, { demo: boardDemo, start: item.fen, moves: b0.pv.slice(0, 8), me, done: ['nx', 'Next'], onDone: next, onBack: paint });
+    };
+    const paint = async () => {
+      board.disable(); board.clearArrows(); board.clearMarks();
+      bsSet(view, ok ? 'right' : 'wrong', { msg: ok ? 'Right' : uci ? 'Not this' : 'Answer', say, why: '', small: item.mine ? `In the game: ${esc(item.mine)}` : '', act: btns(['show', 'Show me', 'alt'], ['nx', 'Next']) });
+      $('#show').onclick = showMe;
+      $('#nx').onclick = next;
+      menuAdd(view, [['po', 'Play it out'], g && ['yg', 'Your game'], ['about', 'About this answer']]);
+      $('#about').onclick = about;
+      if (g) $('#yg').onclick = () => go('game-' + g.rid);
+      $('#po').onclick = () => {
+        cleanup();
+        playView(topbar('Play it out', { sub: 'From the surprise, against the engine', close: S.lastPage || 'train' }));
+        board = new Board($('#b'), { fen: item.fen, orientation: me });
+        playOut({ startFen: item.fen, color: me, lastUci: item.lastUci, from: gline(), title: 'Play the position', exitLabel: after ? 'Next' : 'Next surprise', onExit: next });
+      };
+      await board.set(item.fen, false);
+      if (sid !== SID || !$('#nx') || $('.bs').dataset.bs === 'show') return;
+      board.lastMove(item.lastUci);
+      board.arrow(ok ? uci : b0.uci, 'good'); if (!ok && uci) board.arrow(uci, 'bad');
+      { const gl = gline(); walk = viewWalk(fensFrom(gl.start, gl.moves), gl.moves); if (NAVP) NAVP(); }
+    };
+    paint();
+  }
   async function onMove(uci) {
     if (done || !best) return;
+    if ($('#retry')) ask();
     board.disable();
     const hit = best.find(x => x.uci === uci);
-    let ok = hit && hit.w >= best[0].w - 3;
+    let ok = !!hit && hit.w >= best[0].w - 3;
+    if (!ok) bsSet(view, 'checking', { msg: 'Checking…', act: '' });
     if (!hit) {
-      $('#msg').className = 'msg'; $('#msg').textContent = 'Checking…'; $('#show').disabled = true;
-      try { const c = new Chess(item.fen); c.move({ from: uci.slice(0, 2), to: uci.slice(2, 4), promotion: uci[4] || 'q' }); const r = c.isGameOver() ? null : await engine.search(c.fen(), { nodes: 300000, multipv: 1 }); ok = r && r.l.length && winFor(r.l[0], me) >= best[0].w - 2.5; } catch (e) { ok = false; }
+      try { const c = new Chess(item.fen); c.move({ from: uci.slice(0, 2), to: uci.slice(2, 4), promotion: uci[4] || 'q' }); const r = c.isGameOver() ? null : await engine.search(c.fen(), { nodes: 300000, multipv: 1 }); ok = !!(r && r.l.length && winFor(r.l[0], me) >= best[0].w - 2.5); } catch (e) { ok = false; }
       if (sid !== SID || done) return;
-      if ($('#show')) $('#show').disabled = false;
     }
     if (ok) return finish(true, uci);
     sfx.bad(); tries++;
-    if ($('#show')) $('#show').disabled = true;
     const why = await whyNotMove(item.fen, uci, me, best[0].w, true, best[0].uci).catch(() => '');
     if (sid !== SID || done) return;
-    if ($('#show')) $('#show').disabled = false;
-    await board.set(item.fen, false); board.lastMove(item.lastUci);
-    if (tries >= 2) return finish(false, null);
-    $('#msg').className = 'msg warn'; $('#msg').textContent = `${why || `${uciToSan(item.fen, uci)} is not the best here.`} Try again.`;
+    if (tries >= 2) return finish(false, uci);
+    bsSet(view, 'wrong', { say: why || `${uciToSan(item.fen, uci)} is not the best here.`, act: btns(['show', 'Show me', 'alt'], ['retry', 'Try again']) });
+    $('#retry').onclick = ask;
+    $('#show').onclick = () => { finish(false, null); $('#show').click(); };
+    await board.set(item.fen, false);
+    if (sid !== SID || done || !$('#retry')) return;
+    board.lastMove(item.lastUci); if (hinted) board.mark(best[0].uci.slice(0, 2), 'hint');
     board.enable(me);
   }
 }
@@ -6937,40 +6975,73 @@ function calcPuzzle(p, { header, onResult, onNext }) {
   const me = c0.turn(), startFen = c0.fen();
   const mineCount = Math.ceil(sol.length / 2);
   const entered = [], sid = SID;
-  let from = null, accepting = false, peeked = false, peeking = false;
+  let from = null, accepting = false, peeked = false, peeking = false, hinted = false, done = false, checking = false, blunderCheck = false;
   board = new Board($('#b'), { fen: p.fen, orientation: me });
   if (window.__ct) window.__ct.calcLine = { entered, startFen, sol, peeked: () => peeked, ready: () => accepting && !peeking };   // dev only: the e2e reads the line
-  $('#prompt').textContent = `${me === 'w' ? 'White' : 'Black'} to move. Work out the whole line in your head: ${mineCount} moves for you, with his best replies.`;
-  { // the checklist: shown before every puzzle until 20 are solved, then behind a button
-    const chk = `<div class="helpbox"><p><b>${esc(T.before)}</b></p><ol class="checklist"><li>${esc(T.c1)}</li><li>${esc(T.c2)}</li><li>${esc(T.c3)}</li></ol></div>`;
-    $('#why').innerHTML = (calcSolved() < 20 ? chk : `<button type="button" class="alt" id="howto">${esc(T.how)}</button><div id="howbox" hidden>${chk}</div>`)
-      + (S.calcMethodShown ? '' : `<p class="soft" id="frozenhelp">${esc(T.frozen)}</p><p class="soft">${esc(T.peekHelp)}</p>`) + '<p class="line" id="seq"></p>';
-    if ($('#howto')) $('#howto').onclick = () => { $('#howbox').hidden = !$('#howbox').hidden; };
-  }
-  S.calcMethodShown = true;
-  $('#act').innerHTML = `<button type="button" class="alt" id="undo">Undo</button><button type="button" class="alt" id="reset">Reset</button><button type="button" class="alt" id="peek">${esc(T.peek)}</button><button type="button" id="check">Check</button>`;
-  const show = () => { $('#seq').textContent = entered.length ? pvToSan(startFen, entered, 40).join(' ') : ''; };
+  anaHere(() => (done ? { start: p.fen, moves: [setup], color: me } : null));
+  const task = `${me === 'w' ? 'White' : 'Black'}: ${mineCount > 1 ? `tap your line of ${mineCount} moves, with his replies.` : 'tap your move.'}`;
+  $('#why').innerHTML = '<div id="calchelp"></div><p class="line" id="seq" data-notr dir="ltr"></p>';
+  const chk = `<div class="helpbox"><p><b>${esc(T.before)}</b></p><ol class="checklist"><li>${esc(T.c1)}</li><li>${esc(T.c2)}</li><li>${esc(T.c3)}</li></ol></div>`;
+  const help = (row, html) => { const el = $('#calchelp'), open = el.dataset.row !== row; el.dataset.row = open ? row : ''; el.innerHTML = open ? html : ''; }; // (a second tap on the same row folds it)
   const unpick = () => { from = null; board.clearMarks('sel'); };
   const say = (t, cls = 'msg warn') => { $('#msg').className = cls; $('#msg').textContent = t; };
+  // the question: Hint until he enters a move, then Undo and Check; the rest is in the "..." menu. note: a short word in place of the task
+  const ask = (note = null) => {
+    $('#seq').textContent = entered.length ? pvToSan(startFen, entered, 40).join(' ') : '';
+    bsSet(view, 'ask', { prompt: note === null ? task : '', msg: note ?? (entered.length ? '' : 'The pieces stay still.'), say: '', small: '', act: entered.length ? btns(['undo', 'Undo', 'alt'], ['check', 'Check']) : btns(['hintb', 'Hint', 'alt']) });
+    menuAdd(view, [entered.length && ['mhint', 'Hint'], ['peek', esc(T.peek)], ['reset', 'Reset'], ['chk', esc(T.before)], ['how', 'How it works']]);
+    if ($('#hintb')) $('#hintb').onclick = hint;
+    if ($('#mhint')) $('#mhint').onclick = hint;
+    if ($('#undo')) { $('#undo').onclick = () => { if (!accepting || peeking) return; entered.pop(); unpick(); ask(); }; $('#check').onclick = () => check(); }
+    $('#reset').onclick = () => { if (!accepting || peeking) return; entered.length = 0; unpick(); ask(); };
+    $('#peek').onclick = peek;
+    $('#chk').onclick = () => help('chk', chk);
+    $('#how').onclick = () => help('how', `<p class="soft" id="frozenhelp">${esc(T.frozen)}</p><p class="soft">${esc(T.peekHelp)}</p>`);
+  };
   // a tap: the first picks a piece of the side to move in the line's position, the second is its square (another own piece re-picks)
   const offTap = board.onTap(sq => {
-    if (!accepting || peeking || checking || sid !== SID) return;
+    if (!accepting || peeking || sid !== SID) return;
     if (!from) { if (canPick(startFen, entered, sq)) { from = sq; board.mark(sq, 'sel'); } else say(T.noPiece); return; }
     if (sq === from) { unpick(); return; }
     const r = tapMove(startFen, entered, from, sq, sol[entered.length] || null);
     if (r.error) { if (canPick(startFen, entered, sq)) { unpick(); from = sq; board.mark(sq, 'sel'); return; } unpick(); say(T.notLegal); return; }
-    unpick(); entered.push(r.uci); sfx.move(); show(); $('#msg').className = 'msg'; $('#msg').textContent = '';
+    unpick(); entered.push(r.uci); sfx.move(); ask();
   });
   LEAVERS.add(offTap);
+  ask();
   { setTimeout(async () => { if (sid !== SID) return; const mv = await board.play(setup); moveSound(mv); accepting = true; }, 500); }
-  $('#undo').onclick = () => { if (checking || peeking) return; entered.pop(); unpick(); show(); };
-  $('#reset').onclick = () => { if (checking || peeking) return; entered.length = 0; unpick(); show(); };
-  $('#peek').onclick = async () => {
-    if (checking || peeking || !accepting || !entered.length) return;
+  // the first tap marks the piece of the line's next move, the second shows the answer: both count as a miss
+  function hint() {
+    if (!accepting || peeking) return;
+    if (hinted) return result(false, 'Answer', `The first move is ${pvToSan(startFen, sol, 1)[0]}.`, onResult(false, p, { peeked }));
+    hinted = true; unpick();
+    let k = 0; while (k < entered.length && k < sol.length - 1 && entered[k] === sol[k]) k++;
+    board.mark(sol[k].slice(0, 2), 'hint');
+    ask('The marked piece moves. It counts as a miss.');
+  }
+  async function peek() {
+    if (peeking || !accepting) return;
+    if (!entered.length) return say(T.enterFirst);
     peeked = true; peeking = true; unpick(); say(T.peekMsg, 'msg');
     await board.view(lineFen(startFen, entered), entered[entered.length - 1], false);
     setTimeout(async () => { if (sid !== SID) return; await board.unview(); peeking = false; if ($('#msg').textContent === T.peekMsg) $('#msg').textContent = ''; }, PEEK_MS);
-  };
+  }
+  // the end: one word, one sentence, the rating; "Show me" plays the whole line
+  function result(ok, msg, text, delta, note = '') {
+    done = true; accepting = false; unpick(); board.clearMarks();
+    const rating = `Rating ${ok && delta > 0 ? '+' : ''}${delta}`;
+    const paint = async () => {
+      bsSet(view, ok ? 'right' : 'wrong', { msg, say: text, why: '', small: note ? `<span>${rating}</span> · <span>${note}</span>` : rating, act: btns(['show', 'Show me', 'alt'], ['nx', 'Next']) });
+      $('#nx').onclick = onNext;
+      $('#show').onclick = () => { board.clearArrows(); showLine(view, { demo: boardDemo, start: startFen, moves: sol, me, done: ['nx', 'Next'], onDone: onNext, onBack: paint }); };
+      menuAdd(view, []);
+      board.clearArrows();
+      await board.set(startFen, false);
+      if (sid !== SID || $('.bs').dataset.bs === 'show') return;
+      board.lastMove(setup); board.arrow(sol[0], 'good');
+    };
+    paint();
+  }
   const uMove = (c, u) => c.move({ from: u.slice(0, 2), to: u.slice(2, 4), promotion: u[4] || 'q' });
   // my winning chances in a position, from the engine (or the rules, when the game is over)
   const chances = async fen => {
@@ -6989,36 +7060,30 @@ function calcPuzzle(p, { header, onResult, onNext }) {
     if (!r.l.length) return 50;
     return winFor(r.l[0], me);
   };
-  let checking = false, blunderCheck = false;
-  $('#check').onclick = async () => {
-    if (checking) return;
-    if (peeking) return;
-    if (!entered.length) { $('#msg').className = 'msg warn'; $('#msg').textContent = T.enterFirst; return; }
+  async function check() {
+    if (checking || peeking || !accepting || !entered.length) return;
     // once per puzzle: before the line is checked, look at the final position from his side (not needed after mate)
     const endsInMate = (() => { try { const c = new Chess(startFen); for (const u of entered) uMove(c, u); return c.isCheckmate(); } catch (e) { return false; } })();
     if (!blunderCheck && entered.length >= sol.length && !endsInMate) {
       blunderCheck = true; accepting = false; unpick();
-      $('#msg').className = 'msg'; $('#msg').textContent = 'Blunder check first.';
-      const sq = $('#seq').textContent;
-      $('#why').insertAdjacentHTML('afterbegin', `<div class="helpbox warn" id="bc"><p><b>Look at the end of your line</b></p><p>Picture the position after ${esc(sq.split(' ').slice(-1)[0] || '')}. Does he have a check, a capture or a threat there? If yes, is your line still winning?</p><div class="row"><button type="button" class="alt" id="bcfix">Change my line</button><button type="button" id="bcok">It holds: check it</button></div></div>`);
-      $('#bcfix').onclick = () => { $('#bc').remove(); accepting = true; $('#msg').textContent = 'Change what you need, then tap Check.'; };
-      $('#bcok').onclick = () => { $('#bc').remove(); $('#check').click(); };
-      showBelowBoard($('#bc'));
+      const last = $('#seq').textContent.split(' ').slice(-1)[0] || '';
+      bsSet(view, 'checking', { prompt: '', msg: 'Blunder check first.', say: `After ${last}: any check, capture or threat for him?`, act: btns(['bcfix', 'Change', 'alt'], ['bcok', 'It holds']) });
+      $('#bcfix').onclick = () => { accepting = true; ask('Change what you need, then tap Check.'); };
+      $('#bcok').onclick = () => { accepting = true; ask(''); check(); };
       return;
     }
     const sid0 = SID;
     // Walk his line. While it follows the solution, nothing to ask. Once it leaves it,
     // the engine judges each move: his own must keep the win, and the replies he expects
     // from the opponent must be about as good as the opponent's best defence.
-    let bad = -1, badNote = '', diverged = false, pos = startFen;
-    S.calcAltNote = '';
+    let bad = -1, why = '', note = '', alt = '', diverged = false, pos = startFen;
     const need = sol.length;
     for (let j = 0; j < Math.min(entered.length, need); j++) {
       const u = entered[j], mine = j % 2 === 0;
       const c = new Chess(pos); uMove(c, u);
       if (!diverged && u === sol[j]) { pos = c.fen(); continue; }
       if (mine && c.isCheckmate()) { pos = c.fen(); continue; }
-      if (!checking) { checking = true; accepting = false; unpick(); $('#msg').className = 'msg'; $('#msg').textContent = 'Checking your line…'; }
+      if (!checking) { checking = true; accepting = false; unpick(); bsSet(view, 'checking', { msg: 'Checking your line…', say: '', act: '' }); }
       let bestW, w;
       try { bestW = await chancesAfterBest(pos); w = await chances(c.fen()); } catch (e) { bestW = null; }
       if (bestW == null) { bad = j; break; }
@@ -7031,7 +7096,8 @@ function calcPuzzle(p, { header, onResult, onNext }) {
             try {
               const [rb, ra] = await Promise.all([engine.search(pos, { nodes: 120000, multipv: 1 }), c.isGameOver() ? null : engine.search(c.fen(), { nodes: 120000, multipv: 1 })]);
               const reply = ra && ra.l[0] ? uciToSan(c.fen(), ra.l[0].pv[0]) : null, bestSan = rb.l[0] ? uciToSan(pos, rb.l[0].pv[0]) : null;
-              badNote = ` After ${uciToSan(pos, u)}, he answers ${reply || '…'}${w <= 60 && w >= 40 ? ' and it\'s only a draw' : w < 40 ? ' and you are worse' : ' and most of your advantage is gone'}.${bestSan ? ` The move that keeps the win here is ${bestSan}.` : ''}`;
+              if (reply && bestSan) why = `After ${uciToSan(pos, u)} he answers ${reply}; ${bestSan} keeps the win.`;
+              note = w <= 60 && w >= 40 ? 'Only a draw.' : w < 40 ? 'You are worse.' : 'Your advantage is gone.';
             } catch (e) { /* the plain message is enough */ }
           }
           break;
@@ -7053,10 +7119,10 @@ function calcPuzzle(p, { header, onResult, onNext }) {
         }
         if (!holds) {
           bad = j;
-          badNote = ` You expected him to play ${uciToSan(pos, u)}, but he has a better defence: ${best ? uciToSan(pos, best) : '?'}.`;
+          if (best) why = `You expected ${uciToSan(pos, u)}, but ${uciToSan(pos, best)} is a better defence.`;
           break;
         }
-        S.calcAltNote = ` He could also play ${uciToSan(pos, best)}, but your line works against that too.`;
+        alt = uciToSan(pos, best);
       }
       diverged = diverged || u !== sol[j];
       pos = c.fen();
@@ -7066,26 +7132,16 @@ function calcPuzzle(p, { header, onResult, onNext }) {
     const finished = entered.length >= need || new Chess(pos).isCheckmate();
     if (bad < 0 && !finished) {
       accepting = true;
-      $('#msg').className = 'msg'; $('#msg').textContent = `Right so far. The line goes on: ${need - entered.length} more move${need - entered.length > 1 ? 's' : ''}.`; return;
+      ask(`Right so far. The line goes on: ${need - entered.length} more move${need - entered.length > 1 ? 's' : ''}.`); return;
     }
-    accepting = false; unpick();
     const ok = bad < 0;
-    const delta = onResult(ok, p, { peeked });
-    if (ok && peeked) { sfx.good(); $('#msg').className = 'msg ok'; $('#msg').textContent = T.peekRight(delta); }
-    else if (ok) { sfx.good(); $('#msg').className = 'msg ok'; $('#msg').textContent = `You saw the whole line!${diverged ? ' Your version differs from the puzzle\'s, but it works just as well.' : ''}${S.calcAltNote || ''} Rating +${delta}.`; }
-    else {
-      sfx.bad();
-      const who = bad % 2 === 0 ? 'your move' : 'his reply';
-      $('#msg').className = 'msg bad';
-      $('#msg').textContent = badNote ? (bad % 2 === 0 ? `Your line went wrong at your move ${pvToSan(startFen, entered, bad + 1)[bad]}.${badNote} Rating ${delta}.` : `The line went wrong at his reply.${badNote} Rating ${delta}.`)
-        : diverged ? `Your line went wrong at ${who} ${pvToSan(startFen, entered, bad + 1)[bad]}: after the moves before it, it doesn't keep the win. Rating ${delta}.`
-        : `The line went wrong at ${who} ${pvToSan(startFen, entered, bad + 1)[bad]}: the right move was ${pvToSan(startFen, sol, bad + 1)[bad]}. Rating ${delta}.`;
-    }
-    $('#why').innerHTML = `<div class="helpbox"><p><b>The full line</b></p><div id="sd"></div></div>`;
-    boardDemo($('#sd'), { start: startFen, moves: sol, me, firstLast: setup })(0);
-    $('#act').innerHTML = '<button type="button" id="nx">Next</button>'; $('#nx').onclick = onNext;
-    showBelowBoard($('#msg'));
-  };
+    const delta = onResult(ok && !hinted, p, { peeked });
+    ok ? sfx.good() : sfx.bad();
+    if (ok) return result(true, 'Right', peeked ? T.peekRight(delta) : hinted ? 'With a hint it counts as a miss.' : diverged ? 'Your line differs from the puzzle, and works too.'
+      : alt ? `He could also play ${alt}, and your line still works.` : 'You saw the whole line!', delta);
+    const mine = bad % 2 === 0, at = pvToSan(startFen, entered, bad + 1)[bad];
+    result(false, 'Not this', why || (diverged ? `${at} does not keep the win.` : `${mine ? 'The right move is' : 'His reply is'} ${pvToSan(startFen, sol, bad + 1)[bad]}, not ${at}.`), delta, note);
+  }
 }
 
 /* ---- Part 3, module 1: calculation and blunder checks (docs/specs/2026-12-16-calculation.md) ---- */
@@ -7095,7 +7151,6 @@ const drillState = () => {
   if (!Number.isFinite(D.rating)) D.rating = 1400; if (!Number.isFinite(D.games)) D.games = 0; if (!Number.isFinite(D.right)) D.right = 0;
   return D;
 };
-const calcSolved = () => (S.meta.calc && Number.isFinite(S.meta.calc.solved) ? S.meta.calc.solved : 0);
 let bcCache = null;
 function bcPoolNow() {
   const key = S.games.length + ':' + (S.games[0] ? S.games[0].id : '') + ':' + S.games.reduce((a, g) => a + ((S.cls[g.id] || {}).events || []).length, 0) + ':' + (S.thrVer || 0);
@@ -7308,34 +7363,44 @@ function bForceStep1(run) {
   const sanOf = pair => all.find(m => m.from + m.to === pair);
   board = new Board($('#b'), { fen, orientation: me, onMove: uci => tapped(uci) });
   board.lastMove(setup);
-  $('#prompt').textContent = T.bPrompt(me); $('#msg').className = 'msg'; $('#msg').textContent = T.bMsg;
-  $('#act').innerHTML = `<button type="button" id="bdone">${esc(T.bDone)}</button>`;
+  let finished = false, hint = null; // hint: the pair whose piece was marked (it counts as a miss)
+  const note = (msg, cls = '') => { $('#prompt').textContent = ''; $('#msg').className = 'msg ' + cls; $('#msg').textContent = msg; };
+  bsSet(view, 'ask', { prompt: T.bPrompt(me), msg: '', act: btns(['hintb', 'Hint', 'alt'], ['bdone', esc(T.bDone)]) });
+  menuAdd(view, [['howto', 'How it works']]);
+  $('#howto').onclick = () => { $('#msg').className = 'msg'; $('#msg').textContent = T.bMsg; $('#prompt').textContent = ''; };
   board.enable(me);
-  let finished = false;
-  const redraw = async () => { await board.set(fen, false); board.lastMove(setup); for (const q of found) board.arrow(q, 'good'); if (!finished) board.enable(me); };
+  const mark = () => { if (hint && !found.has(hint)) board.mark(hint.slice(0, 2), 'hint'); };
+  const redraw = async () => { await board.set(fen, false); board.lastMove(setup); for (const q of found) board.arrow(q, 'good'); if (!finished) { mark(); board.enable(me); } };
   async function tapped(uci) {
     if (finished) return;
     const pair = uci.slice(0, 4), san = new Chess(fen).move({ from: pair.slice(0, 2), to: pair.slice(2, 4), promotion: uci[4] || 'q' }).san;
     board.disable();
-    if (found.has(pair)) { $('#msg').className = 'msg warn'; $('#msg').textContent = T.bAlready(san); sfx.bad(); }
-    else if (pairs.includes(pair)) { found.add(pair); sfx.good(); $('#msg').className = 'msg ok'; $('#msg').textContent = T.bFound(found.size); }
-    else { sfx.bad(); $('#msg').className = 'msg warn'; $('#msg').textContent = T.bNot(san); }
+    if (found.has(pair)) { note(T.bAlready(san), 'warn'); sfx.bad(); }
+    else if (pairs.includes(pair)) { found.add(pair); sfx.good(); note(T.bFound(found.size), 'ok'); }
+    else { sfx.bad(); note(T.bNot(san), 'warn'); }
     await redraw();
   }
-  $('#bdone').onclick = async () => {
-    if (finished) return; finished = true; board.disable();
-    const missed = pairs.filter(q => !found.has(q));
+  const done = async () => {
+    if (finished) return; finished = true; board.disable(); board.clearMarks();
+    const missed = pairs.filter(q => !found.has(q)), got = found.size - (found.has(hint) ? 1 : 0), clean = got === pairs.length;
     daily().bforce = (daily().bforce || 0) + 1; saveMeta();
+    const rows = [...missed.map(q => { const m = sanOf(q); return T.bMissed(m.san, m.check, m.capture); }), ...(found.size || missed.length ? [T.bColors] : [])];
+    bsSet(view, clean ? 'right' : 'wrong', { msg: clean ? 'Right' : missed.length ? 'Missed' : 'Not this', say: clean ? T.bAll : T.bResult(got, pairs.length), why: rows.length ? moreBox(`<div class="helpbox">${rows.map(t => `<p>${esc(t)}</p>`).join('')}</div>`) : '',
+      small: found.has(hint) ? 'With a hint it counts as a miss.' : '', act: btns(rows.length && ['more', 'Show me', 'alt'], ['bsolve', esc(T.bSolve)]) });
+    wireMore(view, true); menuAdd(view, [['threats', 'About threats']]);
+    $('#threats').onclick = () => { $('.bs .say').textContent = T.bThreat; };
+    clean ? sfx.good() : sfx.bad();
+    run.found += got; run.all += pairs.length;
+    $('#bsolve').onclick = () => bForceStep2(run, got, pairs.length);
     await board.set(fen, false); board.lastMove(setup);
     for (const q of found) board.arrow(q, 'good'); for (const q of missed) board.arrow(q, 'warning');
-    const rows = [...missed.map(q => { const m = sanOf(q); return T.bMissed(m.san, m.check, m.capture); }), ...(found.size || missed.length ? [T.bColors] : []), T.bThreat];
-    $('#msg').className = 'msg ' + (missed.length ? 'bad' : 'ok'); $('#msg').textContent = missed.length ? T.bResult(found.size, pairs.length) : T.bAll;
-    $('#why').innerHTML = `<div class="helpbox ${missed.length ? 'warn' : ''}">${rows.map(t => `<p>${esc(t)}</p>`).join('')}</div>`;
-    missed.length ? sfx.bad() : sfx.good();
-    $('#act').innerHTML = `<button type="button" id="bsolve">${esc(T.bSolve)}</button>`;
-    run.found += found.size; run.all += pairs.length;
-    $('#bsolve').onclick = () => bForceStep2(run, found.size, pairs.length);
-    showBelowBoard($('#msg'));
+  };
+  $('#bdone').onclick = done;
+  $('#hintb').onclick = () => {
+    if (finished) return;
+    const next = !hint && pairs.find(q => !found.has(q));
+    if (!next) return done(); // the second tap shows the answer
+    hint = next; mark(); note('The marked piece has one.');
   };
 }
 function bForceStep2(run, nFound, nAll) {
@@ -7807,71 +7872,89 @@ function swapDemo(el, it, F) {
 }
 // where each side stops and why, the better start, one sentence per flag
 const swapRows = (it, F) => swapExplain(F, it.me, { fen: it.fen });
+// after the answer: one word, one sentence; "Show me" opens the rows and steps the swap on the board
+function swapAnswer(it, F, { state, msg, say, rows, onNext }) {
+  bsSet(view, state, { msg, say, why: moreBox(`<div class="helpbox">${rows.map(t => `<p>${esc(t)}</p>`).join('')}<div id="sd"></div></div>`), small: '', act: btns(['more', 'Show me', 'alt'], ['nx', esc(ST.next)]) });
+  menuAdd(view, []);
+  $('#nx').onclick = onNext;
+  const draw = swapDemo($('#sd'), it, F);
+  wireMore(view, true);
+  const open = $('#more').onclick;
+  $('#more').onclick = () => { open(); board.clearArrows(); draw(0); };
+}
 function swapAsk(it, { header, replay, onGraded, onNext }) {
-  puzzleLayout(header);
+  view.innerHTML = bsHtml(header);
   document.body.dataset.swap = it.id; if (window.__ct) window.__ct.asking = it;
   const F = swapFacts(it), me = it.me, sq = it.uci.slice(2, 4), sid = SID;
   if (!F) { onNext(); return; }
   board = new Board($('#b'), { fen: it.fen, orientation: me });
   board.arrow(it.uci.slice(0, 4), 'warning');
   if (replay) return swapPlayout(it, F, { onNext });
-  $('#prompt').textContent = ST.want(it.san);
-  $('#msg').className = 'msg'; $('#msg').textContent = ST.ask;
-  $('#act').innerHTML = swapChips(it).map(n => `<button type="button" class="alt" dir="ltr" data-n="${n}">${signed(n)}</button>`).join('');
-  let done = false;
-  for (const b of $('#act').querySelectorAll('button')) b.onclick = () => choose(+b.dataset.n);
-  async function showSwap(ok, rows) {
-    $('#why').innerHTML = `<div class="helpbox ${ok ? '' : 'warn'}">${rows.map(t => `<p>${esc(t)}</p>`).join('')}<div id="sd"></div></div>`;
-    await board.set(it.fen, false); if (sid !== SID) return;
-    board.arrow(it.uci.slice(0, 4), 'warning'); swapDemo($('#sd'), it, F)(0);
-  }
-  async function choose(n) {
+  let done = false, hinted = false;
+  const back = async () => { await board.set(it.fen, false); if (sid !== SID) return; board.clearMarks(); board.clearArrows(); board.arrow(it.uci.slice(0, 4), 'warning'); };
+  bsSet(view, 'ask', { prompt: ST.want(it.san), msg: '', why: `<p class="line soft">${esc(ST.askShort)}</p><div class="chips swapc" dir="ltr">${swapChips(it).map(n => `<button type="button" class="alt" data-n="${n}">${signed(n)}</button>`).join('')}</div>`, act: btns(['hintb', 'Hint', 'alt']) });
+  menuAdd(view, [['howto', 'How to count']]);
+  $('#howto').onclick = () => { $('#say').textContent = $('#say').textContent ? '' : ST.ask; };
+  for (const b of view.querySelectorAll('button[data-n]')) b.onclick = () => choose(+b.dataset.n);
+  // the first tap marks the pieces that can join, the second shows the answer: both count as a miss
+  $('#hintb').onclick = () => {
+    if (done) return;
+    if (hinted) return choose(null);
+    hinted = true;
+    const from = [...new Set(F.seq.slice(1).map(s => s.from))];
+    for (const f of from.length ? from : [sq]) board.mark(f, 'hint');
+    $('.bs #why .line').hidden = true;
+    bsSet(view, 'ask', { prompt: '', say: '', msg: from.length ? 'The marked pieces can join. It counts as a miss.' : 'Look what can take back there. It counts as a miss.' });
+  };
+  async function choose(n) { // n: his count; null: he asked for the answer
     if (done) return; done = true;
-    const ok = n === it.net, said = n > 0 && it.net < 0, rows = [ST.end(it.net), ...swapRows(it, F)];
+    const right = n === it.net, ok = right && !hinted, said = n !== null && n > 0 && it.net < 0, rows = swapRows(it, F);
     if (ok) sfx.good(); else sfx.bad();
-    $('#msg').className = 'msg ' + (ok ? 'ok' : 'bad'); $('#msg').textContent = ok ? ST.rightCount : ST.wrongCount;
-    if (ok && needsTakeKeep(it)) { // a second question: take it, or keep the pieces (the engine's answer)
-      await showSwap(true, rows); if (sid !== SID) return;
-      $('#prompt').textContent = ST.takeKeepQ;
-      $('#act').innerHTML = `<button type="button" class="alt" id="keep">${esc(ST.keepBtn)}</button><button type="button" id="take">${esc(ST.takeBtn)}</button>`;
-      const second = said2 => {
-        const ok2 = said2 === takeKeepAnswer(it), K = it.keep, ex = [];
-        if (K) { const bestSan = uciToSan(it.fen, K.best); ex.push(it.net === 0 ? ST.keepEven(K.wb, K.wa) : ST.keepAhead(K.wb, K.wa), ST.engineKeeps(bestSan)); } else ex.push(ST.takeFine(it.wb, it.wa));
-        ok2 ? sfx.good() : sfx.bad();
-        $('#msg').className = 'msg ' + (ok2 ? 'ok' : 'bad'); $('#msg').textContent = ok2 ? ST.takeKeepRight : ST.takeKeepWrong;
-        $('#why').insertAdjacentHTML('afterbegin', `<div class="helpbox ${ok2 ? '' : 'warn'}">${ex.map(t => `<p>${esc(t)}</p>`).join('')}${ok2 ? '' : `<p>${esc(ST.comesBack)}</p>`}</div>`);
-        onGraded(ok2, false);
-        $('#act').innerHTML = `<button type="button" id="nx">${esc(ST.next)}</button>`; $('#nx').onclick = onNext; showBelowBoard($('#msg'));
-      };
-      $('#take').onclick = () => second('take'); $('#keep').onclick = () => second('keep'); showBelowBoard($('#msg'));
-      return;
-    }
+    board.clearMarks();
+    if (ok && needsTakeKeep(it)) return takeKeep(rows); // a second question: take it, or keep the pieces (the engine's answer)
     onGraded(ok, said);
     if (!ok && !replay) rows.push(ST.comesBack);
-    await showSwap(ok, rows); if (sid !== SID) return;
-    $('#act').innerHTML = `<button type="button" id="nx">${esc(ST.next)}</button>`; $('#nx').onclick = onNext;
-    showBelowBoard($('#msg'));
+    if (hinted) rows.unshift('With a hint it counts as a miss.');
+    swapAnswer(it, F, { state: right ? 'right' : 'wrong', msg: right ? 'Right' : n === null ? 'Answer' : 'Not this', say: ST.end(it.net), rows, onNext });
+    await back();
+  }
+  function takeKeep(rows) {
+    bsSet(view, 'ask', { prompt: ST.takeKeepQ, msg: 'Right', say: '', why: '', act: btns(['keep', esc(ST.keepBtn), 'alt'], ['take', esc(ST.takeBtn)]) });
+    $('#msg').className = 'msg ok';
+    menuAdd(view, [['count', 'The count']]);
+    $('#count').onclick = () => { $('#say').textContent = $('#say').textContent ? '' : ST.end(it.net); };
+    const second = said2 => {
+      const ok2 = said2 === takeKeepAnswer(it), K = it.keep, ex = [];
+      if (K) { const bestSan = uciToSan(it.fen, K.best); ex.push(it.net === 0 ? ST.keepEven(K.wb, K.wa) : ST.keepAhead(K.wb, K.wa), ST.engineKeeps(bestSan)); } else ex.push(ST.takeFine(it.wb, it.wa));
+      ok2 ? sfx.good() : sfx.bad();
+      onGraded(ok2, false);
+      swapAnswer(it, F, { state: ok2 ? 'right' : 'wrong', say: ex[0], rows: [...ex.slice(1), ...(ok2 ? [] : [ST.comesBack]), ST.end(it.net), ...rows], onNext });
+    };
+    $('#take').onclick = () => second('take'); $('#keep').onclick = () => second('keep');
+    back();
   }
 }
 // the play-out of an item he got wrong: the board before the capture, he plays any capture on the square, the app answers or stops
 function swapPlayout(it, F, { onNext }) {
   const me = it.me, sq = it.uci.slice(2, 4), sid = SID, st = playoutNew(it.fen, sq, F.bestStart.net);
   board.destroy(); board = new Board($('#b'), { fen: it.fen, orientation: me, onMove: uci => hePlays(uci) });
-  $('#prompt').textContent = ST.want(it.san); $('#msg').className = 'msg'; $('#msg').textContent = ST.playIntro(sq);
-  $('#act').innerHTML = `<button type="button" class="alt" id="stop">${esc(ST.stopBtn)}</button>`;
+  const note = (msg, cls = '') => { $('#msg').className = 'msg ' + cls; $('#msg').textContent = msg; };
+  bsSet(view, 'ask', { prompt: `Play the swap on ${sq} yourself.`, msg: '', act: btns(['stop', esc(ST.stopBtn), 'alt']) });
+  menuAdd(view, [['howto', 'How it works']]);
+  $('#howto').onclick = () => note(ST.playIntro(sq));
   board.enable(me);
   let busy = false;
-  const finish = async (lines = []) => {
-    board.disable(); const ok = playoutRight(st), rows = [ST.end(st.total), ST.best(st.best), ...lines];
-    ok ? sfx.good() : sfx.bad(); $('#msg').className = 'msg ' + (ok ? 'ok' : 'bad'); $('#msg').textContent = ok ? ST.playRight : ST.playWrong;
-    $('#why').innerHTML = `<div class="helpbox ${ok ? '' : 'warn'}">${rows.map(t => `<p>${esc(t)}</p>`).join('')}</div>`;
-    $('#act').innerHTML = `<button type="button" id="nx">${esc(ST.next)}</button>`; $('#nx').onclick = onNext; showBelowBoard($('#msg'));
+  const finish = (lines = []) => {
+    board.disable(); const ok = playoutRight(st);
+    ok ? sfx.good() : sfx.bad();
+    bsSet(view, ok ? 'right' : 'wrong', { say: ok ? ST.end(st.total) : ST.best(st.best), why: moreBox([ok ? ST.best(st.best) : ST.end(st.total), ...lines].map(t => `<p>${esc(t)}</p>`).join('')), act: btns(['more', 'Show me', 'alt'], ['nx', esc(ST.next)]) });
+    wireMore(view, true); menuAdd(view, []); $('#nx').onclick = onNext;
   };
   $('#stop').onclick = () => { if (busy || st.over) return; playoutStop(st); finish(); };
   async function hePlays(uci) {
     if (busy || st.over) return;
     if (!playoutMoves(st).some(m => m.from + m.to === uci.slice(0, 4))) { // not a capture on the square: put it back
-      $('#msg').className = 'msg bad'; $('#msg').textContent = ST.playIntro(sq);
+      note(`Take on ${sq}, or tap Stop.`, 'warn');
       await board.set(st.c.fen(), false); if (sid !== SID) return; board.enable(me); return;
     }
     busy = true; board.disable();
@@ -7879,7 +7962,7 @@ function swapPlayout(it, F, { onNext }) {
     if (r.reply) {
       await new Promise(res => setTimeout(res, 350)); if (sid !== SID) return;
       await board.play(r.reply.uci); if (sid !== SID) return;
-      $('#msg').className = 'msg'; $('#msg').textContent = ST.hisTake(r.reply.san);
+      note(ST.hisTake(r.reply.san));
     }
     busy = false;
     if (r.over) return finish([r.stopped ? ST.hisStop : ST.noCapture]);
@@ -9214,70 +9297,82 @@ async function vThreatLesson(L) {
 function threatStep(L, list, i, right) {
   cleanup();
   if (i >= list.length) return lessonFinish(L, right, list.length);
-  const x = list[i], him = x.me === 'w' ? 'b' : 'w';
-  let stage = 1, okAll = true;
-  puzzleLayout(topbar(L.name, { subHtml: srcLine2(x), cnt: `${i + 1} / ${list.length}`, pct: i / list.length * 100, close: 'lesson-' + L.id }));
+  const x = list[i], him = x.me === 'w' ? 'b' : 'w', sid = SID;
+  let stage = 1, okAll = true, hinted = false, tries = 0;
+  view.innerHTML = bsHtml(topbar(L.name, { subHtml: srcLine2(x), cnt: `${i + 1} / ${list.length}`, pct: i / list.length * 100, close: 'lesson-' + L.id }));
   board = new Board($('#b'), { fen: x.nullFen, orientation: x.me, onMove: uci => move(uci) });
-  $('#prompt').textContent = `Step 1: If it were his move, what would he play? Move his piece.`;
-  $('#msg').className = 'msg'; $('#msg').textContent = 'Look for his checks, captures and attacks.';
-  $('#act').innerHTML = '<button type="button" class="alt" id="give">Show me</button>';
-  board.enable(him);
-  const toStage2 = async () => {
-    stage = 2;
-    await board.set(x.fen, false); board.clearArrows && board.clearArrows();
-    const t = new Chess(x.nullFen).move({ from: x.threatPv[0].slice(0, 2), to: x.threatPv[0].slice(2, 4), promotion: x.threatPv[0][4] || 'q' });
-    board.arrow(t.from + t.to, 'bad');
-    $('#prompt').textContent = `Step 2: He threatens ${x.threatSan} (red arrow). Your move: stop it, or do something stronger.`;
-    $('#act').innerHTML = '<button type="button" class="alt" id="give">Show me</button>';
-    $('#give').onclick = () => finish2(false, null);
-    board.enable(x.me);
+  const t = new Chess(x.nullFen).move({ from: x.threatPv[0].slice(0, 2), to: x.threatPv[0].slice(2, 4), promotion: x.threatPv[0][4] || 'q' });
+  const position = async () => { // the step's position; step 2 keeps his threat as a red arrow
+    await board.set(stage === 1 ? x.nullFen : x.fen, false); if (sid !== SID) return;
+    board.clearMarks(); board.clearArrows(); if (stage === 2) board.arrow(t.from + t.to, 'bad');
+    board.enable(stage === 1 ? him : x.me);
+  };
+  const ask = () => {
+    hinted = false;
+    bsSet(view, 'ask', { prompt: stage === 1 ? 'Step 1: If it were his move, what would he play? Move his piece.' : `Step 2: He threatens ${x.threatSan}. Stop it, or do something stronger.`,
+      msg: '', say: '', why: '', small: '', act: btns(['hintb', 'Hint', 'alt']) });
+    menuAdd(view, [stage === 1 && ['look', 'Where to look']]);
+    if ($('#look')) $('#look').onclick = () => { $('#msg').textContent = 'Look for his checks, captures and attacks.'; };
+    $('#hintb').onclick = () => { // the first tap marks the piece that moves, the second shows the answer: both count as a miss
+      if (hinted) return stage === 1 ? finish1(false, null) : finish2(false, null);
+      hinted = true; okAll = false;
+      board.mark((stage === 1 ? x.threatPv[0] : x.defendPv[0]).slice(0, 2), 'hint');
+      bsSet(view, 'ask', { prompt: '', msg: 'The marked piece moves. It counts as a miss.' });
+    };
+  };
+  // not yet: one sentence, "Show me" gives the answer, Try again (or just move again)
+  const again = (say, giveUp) => {
+    bsSet(view, 'wrong', { say, act: btns(['show', 'Show me', 'alt'], ['retry', 'Try again']) });
+    $('#retry').onclick = () => { ask(); position(); };
+    $('#show').onclick = () => { giveUp(); $('#show').click(); };
+  };
+  // the end of a step: one word, one sentence; "Show me" plays the line
+  const answer = ({ ok, uci, say, small = '', from, moves, next }) => {
+    board.disable(); board.clearMarks();
+    if (ok) sfx.good(); else sfx.bad();
+    const [id, label, fn] = next;
+    const paint = () => {
+      bsSet(view, ok ? 'right' : 'wrong', { msg: ok ? 'Right' : uci ? 'Not this' : 'Answer', say, why: '', small, act: btns(['show', 'Show me', 'alt'], [id, label]) });
+      menuAdd(view, []);
+      $(`#${id}`).onclick = fn;
+      $('#show').onclick = () => { board.disable(); board.clearArrows(); showLine(view, { demo: boardDemo, start: from, moves, me: x.me, done: [id, label], onDone: fn, onBack: paint }); };
+    };
+    paint();
   };
   const finish1 = async (ok, uci) => {
-    board.disable(); if (!ok) okAll = false;
-    if (ok) sfx.good(); else sfx.bad();
-    $('#msg').className = 'msg ' + (ok ? 'ok' : 'bad');
-    $('#msg').textContent = ok ? `Yes: ${x.threatSan} is his threat.` : `His threat is ${x.threatSan}.`;
-    $('#why').innerHTML = `<div class="helpbox"><p>The line if you ignore it: ${esc(x.threatLine)}.</p></div>`;
-    $('#act').innerHTML = '<button type="button" id="s2">Now stop it</button>';
-    $('#s2').onclick = () => { $('#why').innerHTML = ''; $('#msg').textContent = ''; toStage2(); };
-    showBelowBoard($('#msg'));
+    if (!ok) okAll = false;
+    answer({ ok, uci, say: `His threat is ${x.threatSan}.`, small: ok && hinted ? 'With a hint it counts as a miss.' : '', from: x.nullFen, moves: x.threatPv,
+      next: ['s2', 'Now stop it', () => { stage = 2; ask(); position(); }] });
+    if (!ok) { await board.set(x.nullFen, false); if (sid === SID && stage === 1 && $('.bs').dataset.bs !== 'show') board.arrow(t.from + t.to, 'bad'); }
   };
-  const finish2 = (ok, uci) => {
+  const finish2 = (ok, uci, why = '') => {
     if (stage === 3) return; stage = 3;
-    board.disable(); if (!ok) okAll = false;
+    if (!ok) okAll = false;
     if (okAll) { right++; addXP(8); }
-    if (ok) sfx.good(); else sfx.bad();
-    $('#msg').className = 'msg ' + (ok ? 'ok' : 'bad');
-    $('#msg').textContent = ok ? 'Good: that deals with it.' : `The best answer is ${x.defendSan}.`;
-    $('#why').innerHTML = `<div class="helpbox"><p>The line: ${esc(x.defendLine)}.</p><div id="sd"></div></div>`;
-    boardDemo($('#sd'), { start: x.fen, moves: x.defendPv, me: x.me })(0);
-    $('#act').innerHTML = '<button type="button" id="nx">Next</button>'; $('#nx').onclick = () => threatStep(L, list, i + 1, right);
-    showBelowBoard($('#msg'));
+    const best = `The best answer is ${x.defendSan}.`, short = why && words(why) <= 16;
+    answer({ ok, uci, say: ok ? 'That deals with it.' : short ? why : best, small: ok ? (hinted ? 'With a hint it counts as a miss.' : '') : short ? esc(best) : why ? esc(why) : '',
+      from: x.fen, moves: x.defendPv, next: ['nx', 'Next', () => threatStep(L, list, i + 1, right)] });
   };
-  let tries = 0;
   async function move(uci) {
+    if (stage === 3) return;
+    if ($('#retry')) ask();
     if (stage === 1) {
       if (x.threat.includes(uci)) return finish1(true, uci);
       tries++;
       if (tries >= 2) return finish1(false, uci);
-      sfx.bad(); $('#msg').className = 'msg bad'; $('#msg').textContent = 'Not his strongest idea. Look again: what is loose, or undefended near your king?';
-      await board.set(x.nullFen, false); board.enable(him); return;
+      sfx.bad(); again('Not his strongest idea. What is loose near your king?', () => finish1(false, null));
+      await position(); return;
     }
     if (x.defend.includes(uci)) return finish2(true, uci);
-    board.disable(); $('#msg').className = 'msg'; $('#msg').textContent = 'Checking…';
-    const sidT = SID;
+    board.disable(); bsSet(view, 'checking', { msg: 'Checking…', act: '' });
     const why = await whyNotMove(x.fen, uci, x.me, winFor({ t: 'c', v: x.me === 'w' ? x.ev : -x.ev }, x.me));
-    if (sidT !== SID || stage !== 2) return;
-    if (why || tries >= 3) {
-      finish2(false, uci);
-      if (why) $('#why').insertAdjacentHTML('afterbegin', `<div class="helpbox warn"><p>${esc(why)}</p></div>`);
-      return;
-    }
-    tries++;
-    await board.set(x.fen, false); board.enable(x.me);
-    $('#msg').className = 'msg bad'; $('#msg').textContent = 'Playable, but there is something better. Try again.';
+    if (sid !== SID || stage !== 2) return;
+    if (why || tries >= 3) return finish2(false, uci, why);
+    tries++; sfx.bad(); again('Playable, but there is something better.', () => finish2(false, null));
+    await position();
   }
-  $('#give').onclick = () => finish1(false, null);
+  ask();
+  board.enable(him);
 }
 
 // Positional lessons: positions from your own games

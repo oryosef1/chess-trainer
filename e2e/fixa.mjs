@@ -1,7 +1,7 @@
 // Lane A (practice queues): A1-A9 against Or's real backup (env CT_BACKUP). Phone and computer; shots go to e2e/shots/.
 import { chromium } from 'playwright';
 import { existsSync } from 'node:fs';
-import { launch, openApp, loadBackup, errors, noHorizontalScroll, shot, planBlock } from './helpers.mjs';
+import { launch, openApp, loadBackup, errors, noHorizontalScroll, shot, planBlock, barClick } from './helpers.mjs';
 
 const mv = (page, from, to) => page.evaluate(([f, t]) => window.__tb.handle({ type: 'validateMoveInput', squareFrom: f, squareTo: t }), [from, to]);
 const mvUci = (page, u) => mv(page, u.slice(0, 2), u.slice(2, 4));
@@ -67,7 +67,7 @@ export async function fixa({ url, browser }) {
       // ---- A5 (+A4 for calculation): fail a calculation puzzle, it returns first
       await nav(page, 'tr-calc'); await sleep(page, 1500); // Train > Calculation (the day plan's Calculation block opens the same session)
       await page.click('[data-act="calc"]');
-      await page.waitForFunction(() => document.body.dataset.puzzle && window.__tb && /Work out the whole line/.test(document.querySelector('#prompt')?.textContent || ''), null, { timeout: 60000 });
+      await page.waitForFunction(() => document.body.dataset.puzzle && window.__tb && /tap your (line|move)/.test(document.querySelector('#prompt')?.textContent || ''), null, { timeout: 60000 });
       await page.waitForFunction(() => window.__ct.calcLine && window.__ct.calcLine.ready(), null, { timeout: 20000 }).catch(() => {});
       await sleep(page, 1200);
       const cid = await page.evaluate(() => document.body.dataset.puzzle);
@@ -78,9 +78,11 @@ export async function fixa({ url, browser }) {
           await tapUci(page, cand); await sleep(page, 300);
           await page.click('#check');
           const bc = await page.waitForSelector('#bcok', { timeout: 1500 }).catch(() => null); if (bc) await page.click('#bcok');
-          await page.waitForFunction(() => /went wrong|Right so far|Rating/.test(document.querySelector('#msg')?.textContent || ''), null, { timeout: 60000 });
-          const m = await text(page, '#msg'); if (/went wrong/.test(m)) return m;
-          await page.click('#reset'); await sleep(page, 700);
+          await page.waitForFunction(() => /Right so far/.test(document.querySelector('#msg')?.textContent || '') || /right|wrong/.test(document.querySelector('.bs')?.dataset.bs || ''), null, { timeout: 60000 });
+          const res = await page.evaluate(() => document.querySelector('.bs')?.dataset.bs);
+          if (res === 'wrong') return (await text(page, '#msg')) + ': ' + (await text(page, '#say'));
+          if (res === 'right') return null; // nothing to reset: the puzzle is over
+          await barClick(page, '#reset'); await sleep(page, 700);
         }
         return null;
       };
@@ -92,7 +94,7 @@ export async function fixa({ url, browser }) {
       await page.evaluate(id => { window.__ct.S.deck['c-' + id].due = window.__ct.localDate(); }, cid); // pretend tomorrow came
       await nav(page, 'tr-calc'); await sleep(page, 1500); // Train > Calculation (the day plan's Calculation block opens the same session)
       await page.click('[data-act="calc"]');
-      await page.waitForFunction(() => document.body.dataset.puzzle && window.__tb && /Work out the whole line/.test(document.querySelector('#prompt')?.textContent || ''), null, { timeout: 60000 });
+      await page.waitForFunction(() => document.body.dataset.puzzle && window.__tb && /tap your (line|move)/.test(document.querySelector('#prompt')?.textContent || ''), null, { timeout: 60000 });
       const first = await page.evaluate(() => document.body.dataset.puzzle);
       check(dev, 'A5 the next session starts with the missed puzzle', first === cid, `${first} vs ${cid}`);
       await sleep(page, 1200);
@@ -214,9 +216,9 @@ export async function fixa({ url, browser }) {
       const st = await page.evaluate(() => { const d = window.__ct.S.deck; return { t1: !!d['sur-t1'].retired, t2: !!d['sur-t2'].retired, cnt: document.querySelector('.topbar .cnt')?.textContent }; });
       check(dev, 'A9 an old item whose move was fine is retired without asking', st.t1 && !st.t2 && st.cnt === '1 / 1', JSON.stringify(st));
       await mv(page, 'g7', 'g5'); // a clearly poor answer to 1.e4 (1...a6 is close enough to the best that the engine sometimes accepts it)
-      await page.waitForFunction(() => /Try again|is not the best/.test(document.querySelector('#msg')?.textContent || ''), null, { timeout: 60000 });
-      const sm = await text(page, '#msg');
-      check(dev, 'A9 a wrong try says why in one line', /he answers/.test(sm) && /Try again\.$/.test(sm) && sm.split('\n').length === 1, sm); // the engine decides which wording applies
+      await page.waitForSelector('#retry, #nx', { timeout: 60000 });
+      const sm = await text(page, '#say'), sv = await page.evaluate(() => ({ msg: document.querySelector('#msg')?.textContent, retry: document.querySelector('#retry')?.textContent }));
+      check(dev, 'A9 a wrong try says why in one line', /he answers/.test(sm) && sv.msg === 'Not this' && sv.retry === 'Try again' && sm.split('\n').length === 1, sm + ' ' + JSON.stringify(sv)); // the engine decides which wording applies
       await hs('surprise-wrong');
     } catch (e) { check(dev, 'run completed', false, e.message.split('\n')[0]); }
     check(dev, 'no console or page errors', errs.list.length === 0, errs.list.slice(0, 2).join(' | '));

@@ -4,7 +4,7 @@
 // the plan's rules on each page. Looking changes no card and no progress.
 //   CT_BACKUP=... CT_E2E=openings4 node e2e/run.mjs   (CT_ONLY=phone-en picks devices; CT_SHOTS=<dir> saves every screen)
 import { existsSync } from 'node:fs';
-import { launch, openApp, loadBackup, errors, visibleEnglish, opponentNames } from './helpers.mjs';
+import { launch, openApp, loadBackup, errors, visibleEnglish, opponentNames, barClick } from './helpers.mjs';
 import { measure } from './uirules.mjs';
 import { mock, USER } from './prep.mjs';
 
@@ -205,7 +205,7 @@ export async function openings4({ url, browser }) {
       if (got === 'question') {
         await page.waitForFunction(() => window.__tb.inputOn, null, { timeout: 30000 }).catch(() => {});
         await board('surprise question', { words: 15 });
-        await tap('#skip'); await sleep(700);
+        await barClick(page, '#skip', { tap: phone }); await sleep(700); // "Skip" is a row of the "..." menu
         const s = await item('sur-e2e-1');
         check(`${dev} surprise skipped: the end of the review, its schedule untouched, 1 of 3 today`, !!(await page.$('#hub')) && s.due === s.today && s.step === -1 && s.reps === 0 && s.n === 1, JSON.stringify(s));
       }
@@ -215,15 +215,15 @@ export async function openings4({ url, browser }) {
       if (got === 'question') {
         await page.waitForFunction(() => window.__tb.inputOn, null, { timeout: 30000 }).catch(() => {});
         await page.evaluate(u => window.__tb.handle({ type: 'validateMoveInput', squareFrom: u.slice(0, 2), squareTo: u.slice(2, 4), promotion: 'q' }), two.best); await sleep(900);
-        const s = await item('sur-e2e-2'), msg = await page.evaluate(() => document.querySelector('#msg')?.textContent || '');
-        check(`${dev} surprise answered: graded and scheduled, 2 of 3 today`, s.due > s.today && s.n === 2 && !!(await page.$('#nx')) && (!en || msg.includes('is the best answer')), JSON.stringify({ s, msg }));
+        const s = await item('sur-e2e-2'), msg = await page.evaluate(() => [document.querySelector('#msg')?.textContent || '', document.querySelector('#say')?.textContent || '']);
+        check(`${dev} surprise answered: graded and scheduled, 2 of 3 today`, s.due > s.today && s.n === 2 && !!(await page.$('#nx')) && (!en || (msg[0] === 'Right' && !!msg[1])), JSON.stringify({ s, msg }));
         await board('surprise answered', { words: 25 });
         await tap('#nx'); await sleep(700);
         check(`${dev} surprise: Next goes to the end of the review`, !!(await page.$('#hub')));
       }
       await mkSur('sur-e2e-3', due.k, due.id); await makeDue(); got = await reviewLine();
       check(`${dev} surprise: the third of the day`, got === 'question', got);
-      if (got === 'question') { await tap('#skip'); await sleep(600); }
+      if (got === 'question') { await barClick(page, '#skip', { tap: phone }); await sleep(600); }
       await mkSur('sur-e2e-4', due.k, due.id); await makeDue(); got = await reviewLine();
       check(`${dev} surprise: no fourth one in a day`, got === 'end' && (await item('sur-e2e-4')).n === 3, got);
 
@@ -259,7 +259,7 @@ export async function openings4({ url, browser }) {
         if (after === 'question') {
           await page.waitForFunction(() => window.__tb.inputOn, null, { timeout: 30000 }).catch(() => {});
           await board('surprise after learning', { words: 15 });
-          await tap('#skip'); await sleep(700);
+          await barClick(page, '#skip', { tap: phone }); await sleep(700);
           check(`${dev} surprise after learning, skipped: the finish of the line`, !!(await page.$('#more, #totree')) && !!(await page.$('#sparit')) && (await item('sur-e2e-5')).n === 1);
           // the finish of a line is a result screen, not a board
           await snap('learn-end');
@@ -271,7 +271,7 @@ export async function openings4({ url, browser }) {
       await go('today', 1800);
       check(`${dev} Today: no surprise entry and no surprise debt`, await page.evaluate(() => !(__ct.lastPlan?.blocks || []).some(b => b.entries.some(e => e.id === 'sur')) && !/surprise|הפתעות/i.test(document.querySelector('#view').textContent)));
       await go('surprise', 1500);
-      check(`${dev} #surprise still asks the due ones`, await page.evaluate(() => !!document.querySelector('#b') && !!document.querySelector('#show') && !document.querySelector('#skip')));
+      check(`${dev} #surprise still asks the due ones`, await page.evaluate(() => !!document.querySelector('#b') && !!document.querySelector('#hintb') && !document.querySelector('#skip')));
       await noEnglish('#surprise'); await snap('surprise-address');
 
       // Next opponent: one page from his name to the practice

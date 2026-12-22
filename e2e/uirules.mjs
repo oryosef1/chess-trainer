@@ -3,11 +3,11 @@
 // button and one quiet button beside it, text sizes 28/20/17/14 (times --desk-scale), the board in the same place and size, nothing
 // under the bottom bar (no scroll on a phone), the title not cut, no sideways scroll. Phone 360x740 and 412x915, computer 1440x900,
 // English and Hebrew.   CT_BACKUP=... CT_E2E=uirules node e2e/run.mjs   (CT_ONLY=360-en picks one; without CT_BACKUP: puzzles, learn,
-// the rook course and the slow puzzles)
+// the rook course, the slow puzzles, calculation, forcing moves and threats)
 import { chromium } from 'playwright';
 import { existsSync, readFileSync } from 'node:fs';
 import { Chess } from '../lib/chess.js';
-import { launch, openApp, loadBackup, errors } from './helpers.mjs';
+import { launch, openApp, loadBackup, errors, barClick } from './helpers.mjs';
 
 const DEVICES = [['360', 360, 740], ['412', 412, 915], ['1440', 1440, 900]];
 if (/390/.test(process.env.CT_ONLY || '')) DEVICES.push(['390', 390, 844]); // the plan's third phone, run on request
@@ -78,7 +78,7 @@ export function faults(m, { max = 0, board = '', read = false, english = true } 
 export async function uirules({ url, browser: given } = {}) {
   const browser = given || await chromium.launch(), rows = [], fails = [];
   const backup = process.env.CT_BACKUP && existsSync(process.env.CT_BACKUP) ? process.env.CT_BACKUP : null;
-  if (!backup) console.log('uirules: no CT_BACKUP, only the puzzles, the learning round, the rook course and the slow puzzles are measured');
+  if (!backup) console.log('uirules: no CT_BACKUP, the screens that need his games (lines, missed, his reply, the drills, surprises, swaps) are not measured');
   for (const [name, W, H] of DEVICES) for (const lang of ['en', 'he']) {
     const dev = `${name}-${lang}`;
     if (process.env.CT_ONLY && !process.env.CT_ONLY.split(',').includes(dev)) continue;
@@ -182,8 +182,90 @@ export async function uirules({ url, browser: given } = {}) {
       await has('#nx'); await state('hinted right');
     });
 
+    // calculation: the board stays still, the line is tapped square by square
+    const tapSq = async sq => {
+      const pt = await page.evaluate(sq => {
+        document.querySelector('#b').scrollIntoView({ block: 'nearest' });
+        const r = document.querySelector('#b svg').getBoundingClientRect(), black = window.__tb.orient === 'b';
+        let f = 'abcdefgh'.indexOf(sq[0]), k = +sq[1] - 1; if (black) { f = 7 - f; k = 7 - k; }
+        return { x: r.left + (f + 0.5) * r.width / 8, y: r.top + (7 - k + 0.5) * r.height / 8 };
+      }, sq);
+      await page.mouse.click(pt.x, pt.y); await sleep(150);
+    };
+    const tapLine = async moves => { for (const u of moves) { await tapSq(u.slice(0, 2)); await tapSq(u.slice(2, 4)); await sleep(200); } };
+    const calcReady = () => page.waitForFunction(() => window.__ct.calcLine && window.__ct.calcLine.ready() && document.querySelector('#hintb'), null, { timeout: 60000 });
+    await run('calc', async () => {
+      await go('calc'); await calcReady(); await state('ask', false);
+      const sol = await page.evaluate(() => window.__ct.calcLine.sol);
+      await tapLine(sol.slice(0, 1)); await state('entered', false);
+      await barClick(page, '#mhint'); await state('hint', false);
+      await tapLine(sol.slice(1)); await page.click('#check'); await has('#bcok, #nx');
+      if (await page.$('#bcok')) { await state('safety', false); await page.click('#bcok'); }
+      await has('#nx'); await state('result');
+      await page.click('#show'); await has('#shownext, #nx'); await state('show');
+      await go('calc'); await calcReady(); await page.click('#hintb'); await state('first hint', false);
+      await page.click('#hintb'); await has('#nx'); await state('answer');
+    });
+
+    // forcing moves first: one found, the hint, the end, then the puzzle
+    await run('bforce', async () => {
+      await go('bforce'); await ready('#bdone'); await state('ask', false);
+      const one = await page.evaluate(async () => {
+        const { Chess } = await import('/lib/chess.js'), m = new Chess(window.__tb.chess.fen()).moves({ verbose: true }).find(x => x.captured || /[+#]/.test(x.san));
+        return m.from + m.to;
+      });
+      await tap(one); await sleep(600); await state('found', false);
+      await page.click('#hintb'); await state('hint', false);
+      await page.click('#bdone'); await has('#bsolve'); await state('result');
+      await page.click('#bsolve'); await ready('#hintb'); await state('solve', false);
+    });
+
+    // what does he want: both steps, a wrong try, the hint and the answer
+    await run('threat', async () => {
+      await go('lesson-threats'); await has('#start'); await page.click('#start'); await ready('#hintb'); await state('ask', false);
+      await tap(await other([])); await has('#retry, #s2'); await state('wrong');
+      if (await page.$('#retry')) { await page.click('#retry'); await ready('#hintb'); await page.click('#hintb'); await state('hint', false); await page.click('#hintb'); await has('#s2'); await state('answer'); }
+      await page.click('#show'); await has('#shownext'); await state('show');
+      while (await page.$('#shownext')) { await page.click('#shownext'); await sleep(350); }
+      await page.click('#s2'); await ready('#hintb'); await state('step2', false);
+      await page.click('#hintb'); await state('step2 hint', false);
+      await page.click('#hintb'); await has('#nx'); await state('step2 answer');
+    });
+
     if (backup) {
       await openApp(page, 'today', { caro: true }); await loadBackup(page, backup);
+
+      // opening surprises: a wrong try, the answer shown, then the hint and a right answer
+      await run('surprise', async () => {
+        await page.evaluate(() => window.__ct.surpriseScan());
+        await go('surprise'); await ready('#hintb'); await state('ask', false);
+        await tap(await other(await page.evaluate(() => Object.values(window.__ct.S.deck).filter(x => x.kind === 'sur' && x.best).flatMap(x => x.best.map(b => b.uci)))));
+        await has('#retry, #nx'); await state('wrong');
+        if (await page.$('#retry')) { await page.click('#show'); await has('#shownext'); await state('show'); while (await page.$('#shownext')) { await page.click('#shownext'); await sleep(350); } }
+        await page.click('#nx'); await ready('#hintb');
+        await page.click('#hintb'); await state('hint', false);
+        await tap(await page.evaluate(() => { const fen = window.__tb.chess.fen(); return Object.values(window.__ct.S.deck).find(x => x.kind === 'sur' && x.best && x.fen === fen).best[0].uci; }));
+        await has('#nx'); await state('right');
+      });
+
+      // count the swap: the count with its hint, a right count, a wrong one, then a playout of a missed one
+      await run('swap', async () => {
+        await go('swapdrill'); await has('button[data-n]'); await state('ask', false);
+        const count = right => page.evaluate(ok => { const net = window.__ct.asking.net; [...document.querySelectorAll('button[data-n]')].find(b => (+b.dataset.n === net) === ok).click(); }, right);
+        await page.click('#hintb'); await state('hint', false);
+        await count(false); await has('#nx'); await state('wrong');
+        await page.click('#nx'); await has('button[data-n]'); await count(true); await has('#nx, #take');
+        if (await page.$('#take')) { await state('take or keep', false); await page.click('#take'); await has('#nx'); }
+        await state('right');
+        for (let k = 0; k < 30 && !(await page.$('#stop')); k++) {
+          if (await page.$('#nx')) await page.click('#nx');
+          else if (await page.$('button[data-n]')) await count(false);
+          else if (await page.$('#keep')) await page.click('#keep');
+          await sleep(700);
+        }
+        await has('#stop'); await state('play', false);
+        await page.click('#stop'); await has('#nx'); await state('played');
+      });
 
       await run('line', async () => {
         await go('caro'); await page.click('#rev'); await ready('#hint'); await state('ask', false);
