@@ -159,7 +159,7 @@ class Build:
     # ----- a demo line -----
     def demo(self, where, D):
         fen, me = D['fen'], D['me'] == 'w'
-        want = 'w' if D['verdict'] == 'win' else 'd'
+        want = {'win': 'w', 'draw': 'd', 'loss': 'l'}[D['verdict']]
         b = chess.Board(fen)
         n0 = self.node(fen, b.turn == me)
         c0 = n0['c'] if b.turn == me else FLIP[n0['c']]
@@ -172,7 +172,8 @@ class Build:
             n = self.node(b.fen(), mine)
             if mine:
                 res = dict((t[:-1], t[-1]) for t in n['m'].split(' ')).get(u)
-                if not (res == 'w' if want == 'w' else res in 'wd'): self.fail(where, f'ply {i + 1} {b.san(mv)} gives {WORD.get(res)}, not {D["verdict"]}')
+                if want == 'l': pass       # a lost position: every move of the player's loses (the tablebase says so at the first node; the line shows how)
+                elif not (res == 'w' if want == 'w' else res in 'wd'): self.fail(where, f'ply {i + 1} {b.san(mv)} gives {WORD.get(res)}, not {D["verdict"]}')
             else:                          # his reply: it must not be a worse defence than the tablebase's best (a note, not a failure)
                 r = api(b.fen()); sel = {m['uci']: m for m in r['moves']}
                 if u in sel and sel[u]['c'] != r['moves'][0]['c']: self.warn.append(f'{where}: ply {i + 1} his {b.san(mv)} is not his best defence')

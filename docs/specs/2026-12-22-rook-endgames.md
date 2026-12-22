@@ -6,8 +6,8 @@ A course of ten lessons for the rook endings that cost a 1700 rapid player the m
 ## What a lesson has
 - an idea of three to six short sentences, one to three demos to step through (the lesson's key moves, with a note on the important ones), and three to
   six positions he plays out against the engine until the result is reached.
-- ten lessons, from the essential to the practical: cutting off the king, the Lucena position, the Philidor position, back-rank defence and the
-  long side, the Vancura position, Tarrasch's rule, an active rook (the seventh rank), rook and four against rook and three, when to trade into a
+- ten lessons, from the essential to the practical: cutting off the king, the Lucena position, the Philidor position, back-rank defence (king on the short side,
+  rook on the long side), the Vancura position, Tarrasch's rule, an active rook (the seventh rank), rook and four against rook and three, when to trade into a
   pawn ending (counting), and "find the move" cards from his own games (rook endings where he dropped 1.5 pawns or more).
 
 ## Where the answers come from

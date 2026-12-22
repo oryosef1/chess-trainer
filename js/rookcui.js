@@ -54,7 +54,7 @@ export function makeRookCUI(env) {
     view.innerHTML = `${env.topbar(L.name, { sub: T.course, close: 'rookc' })}
       <div class="boardwrap"><div class="board" id="b"></div></div>
       <section class="panel"><div class="helpbox"><p><b>${esc(T.watch)}</b></p><p class="soft">${esc(T.stepHint)}</p>
-        ${pick ? `<div class="chips" id="dpick" role="group">${L.demos.map((d, i) => `<button type="button" data-d="${i}" class="${i ? '' : 'on'}">${esc(T.demoN(i + 1, L.demos.length))}</button>`).join('')}</div>` : ''}
+        ${pick ? `<div class="chips" id="dpick" role="group">${L.demos.map((d, i) => `<button type="button" data-d="${i}" class="${i ? '' : 'on'}">${esc(d.title || T.demoN(i + 1, L.demos.length))}</button>`).join('')}</div>` : ''}
         <div id="demo"></div></div>
         <p class="prompt">${esc(T.idea)}</p>${L.idea.map(t => `<p>${esc(t)}</p>`).join('')}</section>
       <div class="actions"><button type="button" id="start">${esc(T.play(L.practice.length))}</button></div>`;

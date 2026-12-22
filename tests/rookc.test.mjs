@@ -68,7 +68,7 @@ test('every stored verdict equals the tablebase answer (7 pieces or fewer) or th
       check(`${L.id} demo ${i + 1}`, D.fen, D.me, D.verdict);
       const c = new Chess(D.fen);
       for (const u of D.moves.split(' ')) { assert.ok(c.move({ from: u.slice(0, 2), to: u.slice(2, 4), promotion: u[4] || 'q' }), `${L.id} demo ${i + 1}: illegal ${u}`); }
-      if (!D.src) check(`${L.id} demo ${i + 1} (end)`, c.fen(), D.me, D.verdict === 'win' ? 'win' : 'draw');
+      if (!D.src) check(`${L.id} demo ${i + 1} (end)`, c.fen(), D.me, D.verdict);
     });
     L.practice.forEach((P, i) => { if (!P.card) check(`${L.id} position ${i + 1}`, P.fen, P.me, P.verdict); });
   }
@@ -86,7 +86,8 @@ test('every demo keeps the verdict at each of the player\'s moves, and has a not
       const fen = c.fen();
       if (c.turn() === D.me) {
         const r = R.moveResult(DB, fen, u); assert.ok(r, `${where}: ${u} is not in the cache`);
-        assert.ok(D.verdict === 'win' ? r === 'w' : r === 'w' || r === 'd', `${where}: ${u} gives ${WORD[r]} in ${fen}`);
+        if (D.verdict === 'loss') assert.equal(r, 'l', `${where}: ${u} gives ${WORD[r]} in a lost position`);
+        else assert.ok(D.verdict === 'win' ? r === 'w' : r === 'w' || r === 'd', `${where}: ${u} gives ${WORD[r]} in ${fen}`);
       }
       c.move({ from: u.slice(0, 2), to: u.slice(2, 4), promotion: u[4] || 'q' });
     }
@@ -217,7 +218,7 @@ test('the words: every sentence of the lessons and the screens has Hebrew, with 
   const { keepsPlaceholders } = await import('./he-ph.mjs');
   const texts = new Set();
   const add = s => { if (typeof s === 'string' && s.trim()) texts.add(s.trim()); };
-  for (const L of LESSONS) { add(L.name); add(L.hint); L.idea.forEach(add); for (const D of L.demos) D.notes.forEach(add); }
+  for (const L of LESSONS) { add(L.name); add(L.hint); L.idea.forEach(add); for (const D of L.demos) { add(D.title); D.notes.forEach(add); } }
   for (const x of allTexts()) add(x);
   const miss = [...texts].filter(s => { const t = mask(s).t; return /[A-Za-z]{2}/.test(t) && !HE[t]; });
   assert.deepEqual(miss.map(s => mask(s).t), []);
@@ -250,4 +251,56 @@ test('Skills and Today: the course trains the Endgames skill, in the Endgames bl
   assert.ok(ST.TRAINERS.endgames.includes(T.trainer));
   const p = PL.plan({ hours: 2, queues: { endgames: [{ id: 'rookc', kind: 'rookc', n: 1, href: '#rookc-cut' }] }, pace: {}, mustDos: [], done: {} });
   const b = p.blocks.find(x => x.id === 'endgames'); assert.ok(b && b.entries.some(e => e.id === 'rookc' && e.planned > 0), JSON.stringify(b));
+});
+
+/* ---------- the lessons' own claims, checked on the board (the review of 2043ff9: false notes, repeated positions) ---------- */
+// the position under colour swap (vertical flip) and left-right mirror: the smallest of the four spellings
+const canon = fen => {
+  const [pos, turn] = fen.split(' '), g = pos.split('/').map(r => r.replace(/\d/g, d => '.'.repeat(+d)));
+  const flipH = x => x.map(r => [...r].reverse().join('')), swap = x => x.slice().reverse().map(r => [...r].map(ch => (ch === '.' ? '.' : ch === ch.toUpperCase() ? ch.toLowerCase() : ch.toUpperCase())).join(''));
+  const key = (x, t) => x.join('/') + ' ' + t, o = turn === 'w' ? 'b' : 'w';
+  return [key(g, turn), key(flipH(g), turn), key(swap(g), o), key(flipH(swap(g)), o)].sort()[0];
+};
+
+test('no position of a lesson is another one under colour swap or left-right mirror (one may be the demo\'s)', () => {
+  for (const L of LESSONS) {
+    const seen = new Map(), demos = new Set(L.demos.map(D => canon(D.fen)));
+    let ofDemo = 0;
+    for (const [i, P] of L.practice.entries()) {
+      const k = canon(P.fen);
+      assert.ok(!seen.has(k), `${L.id}: position ${i + 1} is position ${seen.get(k) + 1} again (mirrored or colour-swapped)`);
+      seen.set(k, i);
+      if (demos.has(k)) ofDemo++;
+    }
+    assert.ok(ofDemo <= 1, `${L.id}: ${ofDemo} positions are the demo's own`);
+  }
+});
+
+const sqOf = s => ({ f: 'abcdefgh'.indexOf(s[0]), r: +s[1] - 1 });
+// what each demo note says about its move, checked on the board: "check", "from the side", "from behind", "behind / in front of / next to the pawn"
+test('the notes tell the truth about the board: checks, sides, behind, in front, next to', () => {
+  for (const L of LESSONS) L.demos.forEach((D, di) => {
+    const c = new Chess(D.fen), us = D.moves.split(' ');
+    us.forEach((u, i) => {
+      const where = `${L.id} demo ${di + 1} move ${i + 1} (${u}): "${D.notes[i]}"`, note = D.notes[i] || '';
+      const mv = c.move({ from: u.slice(0, 2), to: u.slice(2, 4), promotion: u[4] || 'q' }), check = /[+#]/.test(mv.san);
+      const to = sqOf(mv.to), board = c.board(), pieces = [];
+      board.forEach((row, ri) => row.forEach((p, fi) => { if (p) pieces.push({ ...p, f: fi, r: 7 - ri }); }));
+      const kingChecked = pieces.find(p => p.type === 'k' && p.color === c.turn());   // the side to move now is the one checked
+      const prefixed = note.startsWith(mv.san.replace(/[+#]/g, ''));              // the note speaks of this very move
+      if (/\b(checks|checking|a check|with check|check from|check along)\b/i.test(note) && !/block|out of the check|steps? out|Another/i.test(note)) assert.ok(check, `${where}: says check, the move does not give one`);
+      if (/from the side/.test(note) && check && mv.piece === 'r' && kingChecked) assert.equal(kingChecked.r, to.r, `${where}: "from the side" needs a check along a rank`);
+      if (/from behind/.test(note) && check && mv.piece === 'r' && kingChecked) {
+        assert.equal(kingChecked.f, to.f, `${where}: "from behind" needs a check along a file`);
+        const pawn = pieces.find(p => p.type === 'p' && p.color === kingChecked.color);   // the pawn of the side that is checked: the rook stands behind it, farther from its queening rank
+        if (pawn) assert.ok(kingChecked.color === 'w' ? to.r < kingChecked.r : to.r > kingChecked.r, `${where}: the rook is not behind`);
+      }
+      if (prefixed && mv.piece !== 'p') {
+        const pawns = pieces.filter(p => p.type === 'p'), ahead = (p, y) => (p.color === 'w' ? y > p.r : y < p.r);
+        if (/behind the pawn/.test(note)) assert.ok(pawns.some(p => p.f === to.f && !ahead(p, to.r) && to.r !== p.r), `${where}: not behind a pawn`);
+        if (/in front of the pawn/.test(note)) assert.ok(pawns.some(p => p.f === to.f && ahead(p, to.r)), `${where}: not in front of a pawn`);
+        if (/next to the pawn/.test(note)) assert.ok(pawns.some(p => Math.abs(p.f - to.f) <= 1 && Math.abs(p.r - to.r) <= 1), `${where}: not next to a pawn`);
+      }
+    });
+  });
 });
