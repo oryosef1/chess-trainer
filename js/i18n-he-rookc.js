@@ -119,7 +119,7 @@ export const HE_ROOKC = {
   "It ended in a draw, and the win is gone.": "זה הסתיים בתיקו, והניצחון נעלם.",
   "Hint": "רמז",
   "Undo": "בטל",
-  "Restart": "התחל מחדש",
+  "Restart": "מהתחלה",
   "Remember:": "תזכור:",
   "The best move was ⟦0⟧.": "המסע הכי טוב היה ⟦0⟧.",
   "Counted as a help: it will not count as a first try.": "זה נספר כעזרה: זה לא ייחשב כניסיון ראשון.",
