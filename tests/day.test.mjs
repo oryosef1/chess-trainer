@@ -1,0 +1,141 @@
+// js/day.js: the day in four steps (docs/specs/2026-12-22-ui-plan.md)
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { SHAPE, shapeOf, day, learnedFirst, gameStart } from '../js/day.js';
+import * as PL from '../js/plan.js';
+
+const queues = () => ({
+  calc: [{ id: 'calc', kind: 'calc', n: 3, act: 'calc' }, { id: 'calcnew', kind: 'calc', open: true, act: 'calc' }],
+  tactics: [{ id: 'missed', kind: 'missed', n: 4, act: 'rev' }, { id: 'rating', kind: 'puzzle', open: true, act: 'puz' }],
+  games: [{ id: 'last', kind: 'review', n: 1, urgent: true, first: true, href: '#game-x' }, { id: 'pos', kind: 'position', n: 6, href: '#deck' }],
+  endgames: [{ id: 'trd', kind: 'trd', n: 5, href: '#trades' }],
+  lesson: [{ id: 'lesson', kind: 'lesson', n: 1, href: '#lesson-a' }],
+  openings: [{ id: 'cards', kind: 'card', n: 30, act: 'cards' }],
+});
+const at = h => new Date(2026, 11, 22, h).getTime();
+const game = (id, hour, reviewed = false, more = {}) => ({ id, rid: id, start: at(hour), end: at(hour) + 18e5, reviewed, ...more });
+const run = (more = {}) => day({ hours: 5, queues: queues(), ...more });
+const full = { calc: 40 * 60, tactics: 40 * 60, games: 16 * 60, openings: 24 * 60 };   // Learn 1 done
+const full2 = { ...full, endgames: 30 * 60, lesson: 45 * 60 };
+
+test('the hours setting gives fewer or shorter steps', () => {
+  assert.deepEqual(Object.keys(SHAPE).map(Number).sort((a, b) => a - b), PL.HOURS);
+  assert.deepEqual(shapeOf(5), { learn1: 75, games1: 2, learn2: 75, games2: 1 });
+  assert.deepEqual(shapeOf(1), { learn1: 20, games1: 1, learn2: 0, games2: 0 });
+  assert.deepEqual(shapeOf(2), { learn1: 45, games1: 1, learn2: 30, games2: 0 });
+  assert.deepEqual(run({ hours: 1 }).steps.map(s => s.id), ['learn1', 'games1']);
+  assert.deepEqual(run({ hours: 0.5 }).steps.map(s => s.id), ['learn1']);
+  assert.deepEqual(run({ hours: 5 }).steps.map(s => s.id), ['learn1', 'games1', 'learn2', 'games2']);
+  assert.deepEqual(run({ hours: 5 }).steps.map(s => s.count || s.min), [75, 2, 75, 1]);
+});
+
+test('Learn 1: warm-up, tactics, openings, each started from the planner', () => {
+  let d = run();
+  assert.equal(d.next.label, 'Start warm-up');
+  assert.equal(d.next.entry.id, 'pos');   // never a review
+  assert.equal(d.next.why, 'no rated game before learning.');
+  d = run({ done: { games: 15 * 60 } });
+  assert.equal(d.next.label, 'Start tactics');
+  assert.equal(d.next.why, 'your head is warm now.');
+  d = run({ done: { games: 15 * 60, calc: 30 * 60, tactics: 20 * 60 } });
+  assert.equal(d.next.label, 'Start openings');
+  assert.equal(d.next.entry.id, 'cards');
+  d = run({ done: full });
+  assert.equal(d.learn1Done, true);
+  assert.deepEqual(d.steps[0].parts.map(p => p.id), ['warm', 'tactics', 'openings']);
+});
+
+test('parts with nothing due are skipped, never a dead button', () => {
+  const d = run({ queues: { tactics: queues().tactics } });
+  assert.equal(d.next.label, 'Start tactics');
+  assert.ok(d.next.entry);
+  assert.deepEqual(d.steps[0].parts.map(p => p.id), ['tactics']);
+  assert.deepEqual(d.steps.map(s => s.id), ['learn1', 'games1', 'games2']);   // nothing for Learn 2
+  assert.equal(run({ queues: {} }).next.label, 'Play game 1');
+});
+
+test('review time is not learning time', () => {
+  assert.equal(run({ done: { games: 20 * 60 }, reviewSecs: 20 * 60 }).next.label, 'Start warm-up');
+  assert.equal(run({ done: { games: 20 * 60 } }).next.label, 'Start tactics');
+});
+
+test('a must-do opens its part, and a dated prep widens openings', () => {
+  const d = run({ done: { games: 15 * 60 }, mustDos: [{ id: 'must:hung', block: 'calc', kind: 'calc', n: 2, act: 'fz:hung' }] });
+  assert.equal(d.next.entry.id, 'must:hung');
+  assert.ok(run({ prepNeed: 40 }).parts.openings.budget > run().parts.openings.budget);
+});
+
+test('games: play, review at once, then the next game', () => {
+  assert.deepEqual([run({ done: full }).next.label, run({ done: full }).next.why], ['Play game 1', 'play while you are fresh.']);
+  assert.equal(run({ done: full, waitFrom: at(10) }).next.label, 'Waiting for your game');
+  let d = run({ done: full, learnedAt: at(9), games: [game('a', 10)] });
+  assert.equal(d.next.label, 'Review game 1');
+  assert.equal(d.note, '');
+  assert.equal(d.steps[1].slots[0].state, 'to review');
+  d = run({ done: full, learnedAt: at(9), games: [game('a', 10, true)] });
+  assert.deepEqual([d.next.label, d.next.why], ['Play game 2', 'your last game is reviewed.']);
+  d = run({ done: full, learnedAt: at(9), games: [game('a', 10, true), game('b', 11, true)] });
+  assert.equal(d.next.label, 'Start Learn 2');
+  d = run({ done: full2, learnedAt: at(9), games: [game('a', 10, true), game('b', 11, true)] });
+  assert.deepEqual([d.next.label, d.next.why], ['Play game 3', 'one more, then you are done.']);
+  d = run({ done: full2, learnedAt: at(9), games: [game('a', 10, true), game('b', 11, true), game('c', 15, true)] });
+  assert.equal(d.next.label, 'See your day');
+  assert.equal(d.done, true);
+});
+
+test('Learn 2 goes from endgames to lessons', () => {
+  const g = [game('a', 10, true), game('b', 11, true)];
+  assert.equal(run({ done: { ...full, endgames: 60 }, games: g }).next.label, 'Start endgames');
+  assert.equal(run({ done: { ...full, endgames: 40 * 60 }, games: g }).next.label, 'Start lessons');
+});
+
+test('broken rules: playing before learning, and two games without a review', () => {
+  let d = run({ games: [game('a', 8)] });
+  assert.deepEqual([d.next.label, d.next.why], ['Review that game', 'do it while you remember it.']);
+  assert.equal(d.note, 'You played early. That is OK.');
+  d = run({ games: [game('a', 8, true)] });
+  assert.equal(d.next.label, 'Start warm-up');
+  assert.equal(d.note, 'No streak today. The day still counts.');
+  d = run({ done: full, games: [game('a', 10), game('b', 11)] });
+  assert.equal(d.next.label, 'Review last game');
+  assert.equal(d.next.game.id, 'b');
+  assert.equal(d.note, 'Two games need a review.');
+  d = run({ done: full, learnedAt: at(9), last: game('old', 1) });   // an older game still blocks the next one
+  assert.equal(d.next.label, 'Review last game');
+});
+
+test('a game still being analysed: wait for it', () => {
+  assert.equal(run({ done: full, games: [game('a', 10, false, { pending: true })] }).next.kind, 'waiting');
+});
+
+test('the rated-game rules', () => {
+  const g = [game('a', 10, true), game('b', 11, true)];
+  const stop = run({ done: full2, games: g, gate: PL.ratedGate({ lossRun: 2 }) });
+  assert.equal(stop.next.label, 'See your day');
+  const brk = { gate: PL.ratedGate({ breakUntil: at(23), now: at(12) }), breakUntil: at(23) };
+  assert.equal(run({ done: full, games: [g[0]], ...brk }).next.label, 'Start Learn 2');
+  assert.equal(run({ done: full2, games: [g[0]], ...brk }).next.kind, 'break');
+});
+
+test('the 5-minute day: two slow positions, then the full day if he wants', () => {
+  let d = run({ five: { on: true, from: 3, items: 3 } });
+  assert.deepEqual([d.next.label, d.next.why], ['Start 5 minutes', 'a short day keeps the habit.']);
+  d = run({ five: { on: true, from: 3, items: 5 } });
+  assert.equal(d.done, true);
+  assert.equal(d.next.label, 'Start the full day');
+});
+
+test('streak: days he learned before the first rated game; nothing made up', () => {
+  const today = '2026-12-22';
+  assert.equal(learnedFirst(today), 0);
+  assert.equal(learnedFirst(today, { '2026-12-22': 5 }), 1);
+  assert.equal(learnedFirst(today, { '2026-12-20': 5, '2026-12-21': 5 }), 2);   // today not over yet
+  assert.equal(learnedFirst(today, { '2026-12-21': 5 }, { '2026-12-22': 9 }), 0);   // he played before learning
+  assert.equal(learnedFirst(today, { '2026-12-21': 10 }, { '2026-12-21': 3 }), 0);
+  assert.equal(learnedFirst(today, { '2026-12-19': 5, '2026-12-21': 5, '2026-12-22': 5 }), 2);
+});
+
+test('when a game started, from its clocks', () => {
+  assert.equal(gameStart({ end: 10000, tc: '900+10', clk: [900, 900, 600, 700] }), (10000 - 320 - 220) * 1000);
+  assert.equal(gameStart({ end: 10000, tc: '-' }), 10000 * 1000);
+});
