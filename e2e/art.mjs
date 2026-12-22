@@ -60,7 +60,7 @@ export async function art({ url, browser, shape = 'studio' }) {
         const card = document.getElementById('setcard'); if (!card) return null;
         const tiles = [...card.querySelectorAll('.setgal [data-set]')].map(t => { const im = t.querySelector('img'); return { id: t.dataset.set, on: t.classList.contains('on'), pressed: t.getAttribute('aria-pressed'), src: im ? im.getAttribute('src') : '', svg: !!t.querySelector('svg'), name: (t.querySelector('.stnm') || {}).textContent || '', notr: !!t.querySelector('.stnm[data-notr]'), h: t.getBoundingClientRect().height }; });
         const cards = [...document.querySelectorAll('main .card h2')].map(h => h.textContent.trim());
-        return { title: card.querySelector('h2').textContent.trim(), tiles, cards, cols: getComputedStyle(card.querySelector('.setgal')).gridTemplateColumns.split(' ').length, main: document.querySelector('main').innerText, pieceOpts: document.querySelectorAll('.opt[data-k="pieces"]').length, swatches: document.querySelectorAll('#classicbt [data-v]').length, classicShown: !!document.querySelector('#classicbt:not([hidden])') };
+        return { title: document.querySelector('main .t2head h1').textContent.trim(), tiles, cards, cols: getComputedStyle(card.querySelector('.setgal')).gridTemplateColumns.split(' ').length, main: document.querySelector('main').innerText, pieceOpts: document.querySelectorAll('.opt[data-k="pieces"]').length, swatches: document.querySelectorAll('#classicbt [data-v]').length, classicShown: !!document.querySelector('#classicbt:not([hidden])') };
       });
       check(dev, 'the "Board and pieces" card is there', !!g, '');
       if (!g) throw new Error('no gallery');
