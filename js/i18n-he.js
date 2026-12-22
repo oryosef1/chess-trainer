@@ -47,6 +47,7 @@ import { HE_PERSBOT } from './i18n-he-persbot.js';
 import { HE_READY } from './i18n-he-ready.js';
 import { HE_EXPLORER } from './i18n-he-explorer.js';
 import { HE_POLISH } from './i18n-he-polish.js';
+import { HE_ROOKC } from './i18n-he-rookc.js';
 // Hebrew for the game-review explanations, translated once and kept here (no translation service needed).
 // Keys are the English sentences with moves, numbers and piece names replaced by ⟦n⟧ (see mask() in i18n.js).
 const S = {
@@ -166,6 +167,7 @@ Object.assign(S, {
 });
 Object.assign(S, HE_HEBREW, HE_HUMAN);
 Object.assign(S, HE_POLISH); // the short captions of the UI polish pass (js/i18n-he-polish.js)
+Object.assign(S, HE_ROOKC); // the rook-endgame course (js/rookc*.js, js/i18n-he-rookc.js)
 Object.assign(S, HE_PERSBOT); // Play a person (js/persbottext.js)
 Object.assign(S, HE_EXPLORER); // the opening explorer panel (js/explorer.js)
 Object.assign(S, HE_READY); // the calendar reminder and Delete my data (2026-12-19)
