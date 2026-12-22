@@ -371,7 +371,7 @@ export async function conv({ url, browser }) {
       const e2 = await warm(), order = await page.evaluate(() => (window.__ct.lastPlan.blocks.find(b => b.id === 'games') || { entries: [] }).entries.filter(e => !e.must).map(e => e.id).join(','));
       if (full) check(e2.pun?.n === punBefore + 6 && e2.punnew?.n > 0 && !e2.convlesson?.n, tag(`the warm-up holds the due (${punBefore} + 6) and the new items: ` + JSON.stringify([e2.pun, e2.punnew, e2.convlesson])));
       // no "reply": His threats took "Find his reply" out of the day (its items moved to their owners, js/threat.js refMoves); reviews are the games steps now
-      check(order === 'convlesson,pun,punnew,pos', tag('the games block order (without the must-dos, which open the block): ' + order));
+      check(order === 'slow,convlesson,pun,punnew,pos', tag('the games block order (without the must-dos, which open the block): ' + order));
       await he('today'); await scroll('today'); if (full) await shot(page, `conv-today-${sfx}`);
       { // the old lessons never come due as their own row, and finishing the new one retires them
         const r = await page.evaluate(() => { const ct = window.__ct, S = ct.S, d = ct.localDate(); for (const id of ['ctrades', 'simplify']) S.deck['l-' + id] = { id: 'l-' + id, kind: 'lesson', lesson: id, due: d, step: 1, reps: 1, lapses: 0 };
