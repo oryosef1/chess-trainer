@@ -99,7 +99,7 @@ body.tx-l #view .p5:is([data-page^="settings"],[data-page="import"]) :is(.item b
 #view .p5:is([data-page^="settings"],[data-page="import"]) .btnlink{background:var(--surface);color:var(--ink);border:1px solid var(--line);box-shadow:none}
 #view .p5:is([data-page^="settings"],[data-page="import"]) .btnlink span{background:color-mix(in srgb,var(--ink) 10%,transparent);color:var(--ink)}
 .p5 .setprev{width:100%;margin-block:0}
-@media (max-width:559px){.p5 .setgal{grid-template-columns:repeat(4,minmax(0,1fr))}.p5 .settile{padding:4px}}
+@media (max-width:559px){.p5 .settile{padding:4px;gap:2px}.p5 .settile .stimg{width:72px;max-width:100%;align-self:center}#view .p5 .settile .stnm{min-height:0}} /* three tiles across, small pictures: the page stays about two screens */
 /* rows and switches on one surface */
 .p5list > .item{margin:0;min-height:60px;border-radius:0;background:none;box-shadow:none}
 .p5list > .item + .item{border-top:var(--line-w) solid var(--line)}
