@@ -8,9 +8,14 @@ export const SHAPE = { 0.5: [30, 0, 0, 0], 1: [20, 1, 0, 0], 2: [45, 1, 30, 0], 
 export const shapeOf = hours => { const [learn1, games1, learn2, games2] = SHAPE[hours] || SHAPE[5]; return { learn1, games1, learn2, games2 }; };
 export const FIVE_ITEMS = 2;   // the 5-minute day: two slow positions
 
-// The structure of the week plugs in here (built apart): { title, href, entry } or null. entry is a planner queue entry for the
-// 'lesson' block ({ id: 'struct', kind: 'lesson', n: 1, href }); the title becomes Today's focus and Learn gets its Structures row.
-export const weekFocus = () => null;
+// The structure of the week: { title, href, done, entry } or null. title is Today's focus; entry is its planner queue entry for the
+// 'lesson' block, or null when today's part is done.
+// o: { on: he plays an opening that leads to it, title, task: structTask() of js/struct.js, left: a day of the seven is still open }
+export function weekFocus({ on, title, task, left }) {
+  if (!on || !(task || left)) return null;
+  const entry = !task ? null : task.kind === 'review' ? { id: 'struct', kind: 'structrev', n: task.n, href: task.href } : { id: 'struct', kind: 'struct', n: 1, href: task.href };
+  return { title, href: '#structure', done: !task, entry };
+}
 
 const PART_BLOCKS = { warm: ['games'], tactics: ['calc', 'tactics'], openings: ['openings'], learn2: ['endgames', 'lesson'] };
 const REVIEWS = ['last', 'games'];   // reviews belong to the games steps, never to learning time

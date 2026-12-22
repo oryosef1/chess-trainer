@@ -89,6 +89,9 @@ import { threatAt, thrItemAt, thrPool, thrPick, thrId, thrFacts, parryKind, owne
 import { T as TT } from './thrtext.js';
 import { makeReplyUI } from './replyui.js';
 import { T as RCT } from './replytext.js';
+import { makeStructUI } from './structui.js';
+import * as SW from './struct.js';
+import { T as SWT } from './structtext.js';
 import * as FP from './fairplay.js';
 import * as RM from './remind.js'; // the daily reminder as a calendar file (no server)
 import * as MG from './merge.js'; // merging what two devices saved (cards, deck items, settings): the start from this device's copy and the held writes
@@ -1307,7 +1310,7 @@ function route(nav) {
   setNames(S.games.map(g => g.opp));
   cleanup();
   const h = location.hash.replace('#', '') || (S.meta.introDone || !configured() || !S.games.length ? 'today' : 'intro-1');
-  const TAB = { analysis: 'train', bcdrill: 'train', thrdrill: 'train', rcdrill: 'train', swapdrill: 'train', pundrill: 'train', bforce: 'train', lessons: 'train', lesson: 'train', caroline: 'openings', spar: 'openings', tr: 'train', vision: 'train', blind: 'train', see: 'train', week: 'me', rush: 'train', roast: 'me', rookend: 'train', rookc: 'train', models: 'train', model: 'train', dtree: 'openings', dline: 'openings', dragon: 'openings', dragonline: 'openings', grtree: 'openings', grline: 'openings', najdorf: 'openings', najline: 'openings', trades: 'train', refute: 'train', convert: 'train', whiteline: 'openings', white: 'openings', play: 'train', endgames: 'train', eg: 'train', deck: 'train', boss: 'train', caro: 'openings', tactics: 'train', patterns: 'train', calc: 'train', trophies: 'me', fix: 'games', game: 'games', import: 'games', villains: 'me', progress: 'me', skill: 'me', settings: 'me', surprise: 'openings', scout: 'openings', prep: 'openings', warmup: 'today', intro: 'today', dayplay: 'today', daydone: 'today', extras: 'me', puzzles: 'train', learn: 'train' };
+  const TAB = { analysis: 'train', bcdrill: 'train', thrdrill: 'train', rcdrill: 'train', swapdrill: 'train', pundrill: 'train', bforce: 'train', lessons: 'train', lesson: 'train', caroline: 'openings', spar: 'openings', tr: 'train', vision: 'train', blind: 'train', see: 'train', week: 'me', rush: 'train', roast: 'me', rookend: 'train', rookc: 'train', models: 'train', model: 'train', dtree: 'openings', dline: 'openings', dragon: 'openings', dragonline: 'openings', grtree: 'openings', grline: 'openings', najdorf: 'openings', najline: 'openings', trades: 'train', refute: 'train', convert: 'train', whiteline: 'openings', white: 'openings', play: 'train', endgames: 'train', eg: 'train', deck: 'train', boss: 'train', caro: 'openings', tactics: 'train', patterns: 'train', calc: 'train', trophies: 'me', fix: 'games', game: 'games', import: 'games', villains: 'me', progress: 'me', skill: 'me', settings: 'me', surprise: 'openings', scout: 'openings', prep: 'openings', warmup: 'today', intro: 'today', dayplay: 'today', daydone: 'today', extras: 'me', puzzles: 'train', learn: 'train', structure: 'train' };
   Object.assign(TAB, PERS_TABS);
   const tab = TAB[h.split('-')[0]] || h.split('-')[0];
   if (['today', 'train', 'openings', 'games', 'me', 'daydone', 'extras', 'puzzles'].includes(h)) { S.lastPage = h; S.fromPlan = false; S.planCap = null; }
@@ -1318,7 +1321,7 @@ function route(nav) {
   if (name !== 'fix' && name !== 'intro') S.introNext = null;   // the intro's "find better" detour ends when the intro or the fix screen is left
   if (HOLD_ROUTES.includes(name)) holdEngine();
   if (NEW_FEATURES.includes(name) && !(S.meta.seenFeat || []).includes(name)) { S.meta.seenFeat = [...(S.meta.seenFeat || []), name]; saveMeta(); }
-  const views = { roast: vRoast, analysis: vAnalysis, lessons: vLessons, lesson: vLesson, caroline: vCaroLine, spar: vSpar, vision: vVision, blind: vBlind, see: a => SEE.run(a || ''), week: vWeek, bcdrill: vBcDrill, thrdrill: vThrDrill, rcdrill: a => RCD.run(a || ''), swapdrill: vSwapDrill, pundrill: vPunDrill, bforce: vBForce, rush: vRush, rookend: vRookEnd, rookc: (a, b) => ROOKC.run(a, b), models: vModels, model: vModel, dtree: vDTree, dline: vWhiteLine, dragon: () => vTree(TREES.dragon), dragonline: vWhiteLine, grtree: () => vTree(TREES.gr), grline: vWhiteLine, najdorf: () => vTree(TREES.najdorf), najline: vWhiteLine, trades: vTrades, refute: vRefute, convert: vConvert, whiteline: vWhiteLine, white: vWhite, play: vPlay, endgames: vEndgames, eg: vEg, calc: (id) => calcSession(5, id || null), me: vProgress, settings: vSettings, surprise: vSurprise, scout: vScout, prep: vPrep, warmup: vWarmup, tactics: vTrain, tr: vGroup, openings: vOpenings, patterns: vPatterns, today: vToday, intro: vIntro, games: vGames, game: vGame, fix: vFix, train: vTrain, deck: vDeck, boss: vBoss, caro: vCaro, villains: vSpots, trophies: vTrophies, progress: vProgress, skill: vSkill, import: vImport, dayplay: vDayPlay, daydone: vDayDone, extras: vExtras, puzzles: vPuzzles, learn: () => location.replace('#train') };
+  const views = { roast: vRoast, analysis: vAnalysis, lessons: vLessons, lesson: vLesson, caroline: vCaroLine, spar: vSpar, vision: vVision, blind: vBlind, see: a => SEE.run(a || ''), week: vWeek, bcdrill: vBcDrill, thrdrill: vThrDrill, rcdrill: a => RCD.run(a || ''), swapdrill: vSwapDrill, pundrill: vPunDrill, bforce: vBForce, rush: vRush, rookend: vRookEnd, rookc: (a, b) => ROOKC.run(a, b), models: vModels, model: vModel, dtree: vDTree, dline: vWhiteLine, dragon: () => vTree(TREES.dragon), dragonline: vWhiteLine, grtree: () => vTree(TREES.gr), grline: vWhiteLine, najdorf: () => vTree(TREES.najdorf), najline: vWhiteLine, trades: vTrades, refute: vRefute, convert: vConvert, whiteline: vWhiteLine, white: vWhite, play: vPlay, endgames: vEndgames, eg: vEg, calc: (id) => calcSession(5, id || null), me: vProgress, settings: vSettings, surprise: vSurprise, scout: vScout, prep: vPrep, warmup: vWarmup, tactics: vTrain, tr: vGroup, openings: vOpenings, patterns: vPatterns, today: vToday, intro: vIntro, games: vGames, game: vGame, fix: vFix, train: vTrain, deck: vDeck, boss: vBoss, caro: vCaro, villains: vSpots, trophies: vTrophies, progress: vProgress, skill: vSkill, import: vImport, dayplay: vDayPlay, daydone: vDayDone, extras: vExtras, puzzles: vPuzzles, learn: () => location.replace('#train'), structure: a => structUI().route(a || '') };
   Object.assign(views, PERSON.views);
   if (!hasRep() && ['caro', 'white', 'dtree', 'caroline', 'whiteline', 'dline', 'dragon', 'dragonline', 'grtree', 'grline', 'najdorf', 'najline', 'spar', 'surprise', 'prep'].includes(name)) vNoRep();
   else if (['caro', 'caroline', 'dragon', 'dragonline', 'grtree', 'grline', 'dtree', 'dline', 'najdorf', 'najline'].includes(name) && TREES[name.startsWith('dragon') ? 'dragon' : name.startsWith('gr') ? 'gr' : name.startsWith('caro') ? 'caro' : name.startsWith('naj') ? 'najdorf' : 'd'].off) location.replace('#openings'); // (replace: Back must not land on the address that sends him on again)
@@ -1659,7 +1662,7 @@ function dayState() {
       ...(hasRep() ? [{ id: 'cards', kind: 'card', n: oD, act: 'cards' }] : []), { id: 'sur', kind: 'card', n: sd, urgent: true, href: '#surprise' }, ...(sparSc ? [{ id: 'spar', kind: 'spar', n: 3, act: 'spar' }] : []),
       ...(hasRep() ? [{ id: 'new', kind: 'newmove', n: newT ? treeBudget(newT).left : 0, act: 'learn', tree: newT ? newT.key : '' }] : [])],
   };
-  const wk = weekFocus(); if (wk && wk.entry) queues.lesson.unshift(wk.entry);
+  const wk = weekNow(); if (wk && wk.entry) queues.lesson.unshift(wk.entry);
   const mustAll = must.map(x => { const [block, kind, mult] = MUST_AT[x.task.spar ? 'opspar' : x.key.startsWith('op:') ? 'op' : x.key] || ['tactics', 'puzzle', 1], todo = Math.max(0, x.task.target - focusDone(x)); return { x, id: 'must:' + x.key, block, kind, mult, n: todo * mult, todo, act: 'fz:' + x.key, label: x.task.label }; });
   const mustOpen = mustAll.filter(m => m.todo > 0);
   // a dated prep may need more than Openings' share: the step grows to its new moves plus 10 minutes for the due cards (within Learn 1)
@@ -1768,7 +1771,7 @@ function vToday() {
   const legacy = S.meta.legacy && !S.meta.movedIn && !S.meta.noMove && !((S.meta.xp || {}).total) && !S.imported.size;
   const notices = `${syncPill()}${chkLine()}${legacy ? `<section class="hero" style="--c:var(--acc)"><h2>Bring over your progress</h2><p>From the Claude version: there, go to Me and tap Save backup file. Then choose that file here.</p><div id="bkin3"></div><button type="button" class="ghost" id="nomove" style="margin-top:4px">I'm new: start fresh</button></section>` : ''}
     ${!S.meta.introDone && S.games.length ? `<a class="banner intro" href="#intro-1">${ic('spark', 'var(--acc)')}<span>See what your games say · 2 min</span></a>` : ''}`;
-  const wk = weekFocus();
+  const wk = weekNow();
   view.innerHTML = todayHtml(D, { notices, learned: learnedDays(), week: wk, focus: wk ? wk.title : X.must[0] ? X.must[0].title : '', stopped: X.gate.why === 'stop', tc: '15+10', profileLabel: trNow('Profile') });
   if ($('#bkin3')) { backupPicker($('#bkin3')); $('#nomove').onclick = () => { S.meta.noMove = true; saveMeta(); vToday(); }; }
   $('#daygo').onclick = () => dayAct(D.next, X);
@@ -2954,6 +2957,7 @@ function playOut({ startFen, color, lastUci = null, title = 'Play it out', onExi
       if (iWon) finish(true, goal.boss ? 'Checkmate. Boss beaten!' : 'Checkmate!');
       else if (c.isCheckmate()) finish(false, 'He checkmated you.');
       else if (gt === 'draw') finish(true, 'Draw! You held it.');
+      else if (gt === 'judge') finish(false, goal.drawText);
       else finish(false, c.isStalemate() ? 'Stalemate: a draw, and the win is gone. Before every move, check that his king still has a legal move.' : 'The game ended in a draw. The win is gone.');
     }
     else if (iWon) sfx.good();
@@ -2969,6 +2973,11 @@ function playOut({ startFen, color, lastUci = null, title = 'Play it out', onExi
       if (cp2 >= 600) { finish(true, CT.holdEndWin); return true; }
       if (hold && Math.round(w) < hold.floor) { finish(false, CT.holdEndLost(hold.floor)); return true; }
       if (myMoves() >= 40) { finish(false, CT.holdLimit); return true; }
+      return false;
+    }
+    if (gt === 'judge') { // the caller reads the game so far (every position, his turn last) and says when the goal is reached or gone
+      const r = goal.judge({ fens: hist.map(h => h.fen), win: w, moves: myMoves() });
+      if (r) { finish(r.won, r.text); return true; }
       return false;
     }
     if (gt === 'take') {
@@ -3260,6 +3269,7 @@ function trainGroups() {
     { k: 'lessons', name: 'Lessons', icon: 'book', status: `${lsDone} of ${LESSONS.length} done`, rows: [
       { href: '#lessons', icon: 'book', t: 'Lessons', sub: 'Tactics, mates, plans, structures', right: lessonDue().length ? `${lessonDue().length} due` : `${lsDone}/${LESSONS.length}` },
       { href: '#models', icon: 'crown', t: 'Master games', sub: "Guess the master's move" },
+      { href: '#structure', icon: 'book', t: SWT.row, sub: SWT.rowSub, right: SW.dueReviews(S.deck, localDate()).length ? `${SW.dueReviews(S.deck, localDate()).length} due` : `${SW.doneCount(S.meta)}/${SW.DAYS}` },
     ] },
     { k: 'play', name: 'Play', icon: 'board', status: `Coach ${coachStrength()}`, rows: [
       { href: '#play', icon: 'swords', t: 'Play the coach', sub: `Engine ${coachStrength()}` },
@@ -3285,9 +3295,9 @@ const tile = (href, k, icon, name, status) => `<a class="group" href="${href}" s
 const groupTile = g => tile(`#tr-${g.k}`, g.k, g.icon, g.name, g.status);
 const PUZZLE_GROUPS = ['tactics', 'calc', 'see', 'mine'];
 function vTrain() {
-  const G = trainGroups(), of = k => G.find(g => g.k === k), wk = weekFocus();
+  const G = trainGroups(), of = k => G.find(g => g.k === k);
   view.innerHTML = `${pageHead('Learn', profileButton(trNow('Profile')))}
-  <div class="groups">${tile('#puzzles', 'tactics', 'target', 'Puzzles', `Puzzle rating ${puzState().rating}`)}${wk ? tile(wk.href, 'openings', 'tree', 'Structures', wk.title) : ''}${groupTile(of('endgames'))}${groupTile(of('lessons'))}</div>`;
+  <div class="groups">${tile('#puzzles', 'tactics', 'target', 'Puzzles', `Puzzle rating ${puzState().rating}`)}${tile('#structure', 'openings', 'tree', 'Structures', `${SW.doneCount(S.meta)} of ${SW.DAYS} done`)}${groupTile(of('endgames'))}${groupTile(of('lessons'))}</div>`;
 }
 const subHead = (href, label, title, area, icon = '', status = '') => `<div class="pagehead sub" data-area="${area}"><a class="back" href="${href}" aria-label="${label}"><svg class="ico" viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></a>${icon}<div><h1>${esc(title)}</h1>${status ? `<small class="soft">${esc(status)}</small>` : ''}</div></div>`;
 function vPuzzles() {
@@ -5539,18 +5549,29 @@ async function vModels() {
 async function vModel(idx) {
   const all = await loadModels(); const m = all[+idx]; if (!m) return go('models');
   if (location.hash !== '#model-' + idx) return;
-  const K = MODEL_KINDS[m.kind], sid = SID;
+  modelScreen(m, MODEL_KINDS[m.kind], {
+    close: 'models',
+    onFinish: found => {
+      S.meta.models = { ...(S.meta.models || {}), [idx]: Math.max(found, (S.meta.models || {})[idx] || 0) }; saveMeta();
+      return { label: 'All master games', go: () => go('models') };
+    },
+  });
+}
+// guess the winner's moves at a game's key moments: m = { w, b, result, winner, san[], moments[] }, K = { name, idea } (the plan in words);
+// onFinish(found, asked) -> { label, go } : the button at the end (called once)
+function modelScreen(m, K, { close, onFinish, extra = '', bar = `${m.w} vs ${m.b}`, sub = K.name }) {
+  const sid = SID;
   const fens = [new Chess().fen()], ucis = [];
   { const c = new Chess(); for (const s of m.san) { const mv = c.move(s); ucis.push(mv.lan); fens.push(c.fen()); } }
   const winName = m.winner === 'w' ? m.w : m.b;
   let k = 0, asking = null, found = 0, asked = 0, tries = 0;
   const answered = new Set();   // plies already asked: stepping back never asks (or counts) a moment twice
   const qs = new Map(m.moments.map(x => [x.ply, x]));
-  view.innerHTML = `${topbar(`${m.w} vs ${m.b}`, { sub: K.name, close: 'models' })}
+  view.innerHTML = `${topbar(bar, { sub, close })}
     <div class="boardwrap"><div class="board" id="b"></div></div>
     <section class="panel"><p class="prompt" id="prompt"></p><p class="msg" id="msg"></p><div id="why" class="explain"></div>
     <p class="linemoves" id="lm" style="max-height:72px;overflow:auto"></p>
-    <details class="tgroup"><summary><b>The plan in this structure</b></summary><p class="note">${esc(K.idea)}</p></details></section>
+    <details class="tgroup"><summary><b>The plan in this structure</b></summary><p class="note">${esc(K.idea)}</p>${extra}</details></section>
     <div class="actions"><button type="button" class="alt" id="back">◀</button><button type="button" class="alt" id="fwd">▶</button><button type="button" id="nextq">Next question</button></div>`;
   board = new Board($('#b'), { fen: fens[0], orientation: m.winner, onMove: uci => guess(uci) });
   const label = n => `${n % 2 === 0 ? (n / 2 + 1) + '.' : ''}${m.san[n]}`;
@@ -5593,11 +5614,12 @@ async function vModel(idx) {
     $('#msg').className = 'msg bad'; $('#msg').textContent = why ? `${why} One more try.` : 'Not what the master played, and not as strong. One more try.';
     board.enable(m.winner);
   }
+  let after = null;
   const finish = () => {
-    S.meta.models = { ...(S.meta.models || {}), [idx]: Math.max(found, (S.meta.models || {})[idx] || 0) }; saveMeta();
+    after = after || onFinish(found, asked);
     $('#msg').className = 'msg ok'; $('#msg').textContent = `Game over (${m.result}). You found ${found} of ${asked} key moves.`;
     $('#why').innerHTML = `<div class="helpbox"><p><b>The plan to remember</b></p><p>${esc(K.idea)}</p></div>`;
-    $('#nextq').textContent = 'All master games'; $('#nextq').onclick = () => go('models');
+    $('#nextq').textContent = after.label; $('#nextq').onclick = after.go;
   };
   $('#back').onclick = () => { if (asking || k === 0) return; show(k - 1); };
   $('#fwd').onclick = async () => { if (asking) return; if (k >= m.san.length) return finish(); await show(k + 1, true); if (qs.has(k) && !answered.has(k)) ask(); else if (k >= m.san.length) finish(); };
@@ -5609,6 +5631,23 @@ async function vModel(idx) {
   };
   paint();
 }
+
+/* ---- structure of the week (docs/specs/2026-12-22-structures.md): the screens are js/structui.js, on the course, master game and play screens ---- */
+let STRUCT_UI = null;
+function structPlay({ title, bar, sub, close, fen, me, note: [text, src], goalText, goal, onExit }) {
+  view.innerHTML = `${topbar(bar, { sub, close })}
+    <div class="boardwrap"><div class="board" id="b"></div></div>
+    <section class="panel"><p class="prompt" id="prompt"></p><p><b>${esc(SWT.goalPrefix)}</b> <span>${esc(goalText)}</span></p><p class="msg" id="msg"></p><div id="exp" class="explain"></div>
+    <p class="note">${esc(text)}</p><p class="note">${esc(src)}</p><div class="row" id="actions"></div></section>`;
+  board = new Board($('#b'), { fen, orientation: me });
+  playOut({ startFen: fen, color: me, title, goal, exitLabel: 'Done', onExit });
+}
+// the structure of the week for Today: only for someone whose openings lead to it (a Sicilian as White or Black)
+const weekNow = () => weekFocus({ on: hasRep() && ['najdorf', 'dragon'].some(k => TREES[k] && !TREES[k].off), title: SWT.name, task: SW.structTask(S.meta, S.deck, localDate()), left: SW.nextDay(S.meta) > 0 });
+const structUI = () => STRUCT_UI || (STRUCT_UI = makeStructUI({
+  S, view, $, esc, topbar, go, resultScreen, addXP, saveMeta, localDate, grade, modelScreen, course: vCourse, playScreen: structPlay, srcLine: srcLine2, ready: seedOppReady, paceStart, paceCount,
+  fromPlan: () => S.fromPlan, nextInPlan: () => { S.autoNext = true; go('today'); },
+}));
 
 /* ---- practical rook endings from real games: win them or hold them ---- */
 let ROOKEND = null;
@@ -8898,15 +8937,15 @@ function vCourse(L, i = 0, score = { by: {} }) {
   if (window.__ct) window.__ct.step = st;
   const n = L.steps.length;
   const me = st.me || (st.fen ? st.fen.split(' ')[1] : 'w');
-  view.innerHTML = `${topbar(L.name, { sub: L.track, cnt: `${i + 1} / ${n}`, pct: i / n * 100, close: 'lessons' })}
+  view.innerHTML = `${topbar(L.name, { sub: L.track, cnt: `${i + 1} / ${n}`, pct: i / n * 100, close: L.close || 'lessons' })}
     ${st.fen ? `<div class="boardwrap"><div class="board" id="b"></div>${st.t === 'show' && st.moves ? navHtml() : ''}</div>` : ''}
-    <section class="panel">${st.title ? `<p class="prompt">${esc(st.title)}</p>` : ''}${(st.text || []).map(t => `<p>${esc(t)}</p>`).join('')}
+    <section class="panel">${st.title ? `<p class="prompt">${esc(st.title)}</p>` : ''}${st.src ? `<p class="note">${st.src}</p>` : ''}${(st.text || []).map(t => `<p>${esc(t)}</p>`).join('')}
       ${st.t === 'show' && st.moves ? '<div class="helpbox"><div id="demo"></div></div>' : ''}
       ${st.t === 'find' ? `<p class="msg" id="msg">${esc(st.ask || (me === 'w' ? 'White to move. Find the move.' : 'Black to move. Find the move.'))}</p><div id="why" class="explain"></div>` : ''}
       ${st.t === 'pick' ? `<p class="prompt" style="font-size:calc(17px*var(--desk-scale,1))">${esc(st.q)}</p><div id="qopts"${st.chips ? ' class="chips" dir="ltr"' : ''}>${shuffle(st.options.map((o, k) => k)).map(k => `<button type="button" data-k="${k}">${esc(st.options[k].t)}</button>`).join('')}</div><div id="why" class="explain"></div>` : ''}
       ${st.t === 'sum' ? `<div class="helpbox"><p><b>Remember</b></p>${st.points.map(t => `<p><span data-notr>• </span>${esc(t)}</p>`).join('')}</div>` : ''}
     </section>
-    <div class="actions"><button type="button" class="alt" id="cprev" ${i ? '' : 'disabled'}>Back</button>${st.t === 'find' ? '<button type="button" class="alt" id="chint">Hint</button>' : ''}<button type="button" id="cnext" ${st.t === 'find' || st.t === 'pick' ? 'disabled' : ''}>${i === n - 1 ? 'Finish' : 'Next'}</button></div>`;
+    <div class="actions"><button type="button" class="alt" id="cprev" ${i ? '' : 'disabled'}>Back</button>${st.t === 'find' && !st.noHint ? '<button type="button" class="alt" id="chint">Hint</button>' : ''}<button type="button" id="cnext" ${st.t === 'find' || st.t === 'pick' ? 'disabled' : ''}>${i === n - 1 ? 'Finish' : 'Next'}</button></div>`;
   const rec = f => { if (!score.by[i]) score.by[i] = { f }; };   // a step is scored once, by its first try, however often you come back to it
   // Analyze from here: a shown position at once; a question (find the move, pick the idea) once it is answered or the move is shown
   let open = st.t === 'find' || st.t === 'pick', shownU = null;
@@ -8949,6 +8988,7 @@ function vCourse(L, i = 0, score = { by: {} }) {
     }
     rec(0);
     tries++; sfx.bad(); buzz(80);
+    if (st.once) return shownAfter(uci, mv.san);
     $('#msg').className = 'msg bad';
     $('#msg').textContent = (st.wrong && st.wrong[mv.san]) || `${mv.san} is not it. Look again.`;
     if (tries >= 2) $('#msg').textContent += ` The move is ${st.accept[0]} (green arrow).`;
@@ -8957,12 +8997,24 @@ function vCourse(L, i = 0, score = { by: {} }) {
     if (hinted) for (const q of st.hintSq || []) board.mark(q, 'hint');
     board.enable(me);
   }
+  // one try (a check, or the move of a plan already picked): what is wrong with his move, then the right one with its reason
+  async function shownAfter(uci, san) {
+    open = false; const sid = SID;
+    $('#msg').className = 'msg bad'; $('#msg').textContent = `${san} is not it.`;
+    await board.set(st.fen, false); paint();
+    const a = new Chess(st.fen).move(st.accept[0]); board.arrow(a.from + a.to, 'good');
+    $('#why').innerHTML = `<div class="helpbox"><p><b><span>The move:</span> <span data-notr>${esc(st.accept[0])}</span></b></p>${[].concat(st.why).map(t => `<p>${esc(t)}</p>`).join('')}</div>`;
+    $('#cnext').disabled = false; showBelowBoard($('#why'));
+    const wrong = await whyNotMove(st.fen, uci, me);
+    if (sid === SID && wrong && $('#why')) $('#why').insertAdjacentHTML('afterbegin', `<div class="helpbox warn"><p>${esc(wrong)}</p></div>`);
+  }
   if (st.t === 'find') {
     board.enable(me);
-    $('#chint').onclick = () => { if (st.hint) { $('#why').innerHTML = `<div class="helpbox"><p>${esc(st.hint)}</p></div>`; } for (const q of st.hintSq || []) board.mark(q, 'hint'); hinted = true; rec(0); tries = Math.max(tries, 1); };
+    if ($('#chint')) $('#chint').onclick = () => { if (st.hint) { $('#why').innerHTML = `<div class="helpbox"><p>${esc(st.hint)}</p></div>`; } for (const q of st.hintSq || []) board.mark(q, 'hint'); hinted = true; rec(0); tries = Math.max(tries, 1); };
   }
 }
 function courseFinish(L, score) {
+  if (L.onFinish) return L.onFinish(score);
   const steps = Object.values(score.by), total = steps.length || 1, right = steps.reduce((n, x) => n + x.f, 0);
   lessonFinish(L, right, total, '');
 }
