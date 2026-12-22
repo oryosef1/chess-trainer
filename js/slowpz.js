@@ -143,8 +143,11 @@ export function setDay(meta, date, set) {
   prune(meta, date);
   return day;
 }
-// the position he is on: the first not done; -1 when the set is finished
-export const nextIndex = day => entries(day).findIndex(e => !e.done);
+// the position he is on: the key of the first not done; -1 when the set is finished
+export function nextIndex(day) {
+  const k = Object.keys((day && day.set) || {}).sort((a, b) => a - b).find(x => !day.set[x].done);
+  return k === undefined ? -1 : +k;
+}
 // the first answer of a position: right, or missed with what the missed move was. Only the first one counts; -> true when it was that one
 export function record(meta, date, i, ok, kind = '') {
   const day = dayOf(meta, date), e = day && day.set[i];

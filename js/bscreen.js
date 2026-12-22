@@ -173,7 +173,9 @@ export function solveSay(fen, line) {
   const c = new Chess(fen); let n = 0;
   for (const u of line) { if (!play(c, u)) break; n++; }
   if (c.isCheckmate() && c.turn() !== me) return 'It ends in checkmate.';
-  const gain = pvGain(fen, line, me, n).gain, words = gain >= 1 ? wonWords(tradeOf(fen, line, me === 'w' ? 'b' : 'w', n)) : '';
+  // (not while he can still take a piece back: the line ends before the swap does)
+  const loose = c.board().flat().some(p => p && p.color === me && p.type !== 'k' && c.turn() !== me && seeGain(c.fen(), p.square) >= 2);
+  const gain = pvGain(fen, line, me, n).gain, words = gain >= 1 && !loose ? wonWords(tradeOf(fen, line, me === 'w' ? 'b' : 'w', n)) : '';
   if (gain >= 2 && words) return `At the end of the line you have won ${words}.`;
   return first || (words ? `At the end of the line you have won ${words}.` : 'That was the best move.');
 }
