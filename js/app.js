@@ -317,7 +317,7 @@ const buzz = ms => { if (PREF.vibe) try { navigator.vibrate && navigator.vibrate
 document.addEventListener('click', e => { const b = e.target.closest && e.target.closest('button'); if (b && !b.disabled && !b.matches('.alt, .ghost, .x, .tmb, .bsz, .chips button, [role=tab]')) motion.tick(!!PREF.vibe); }, true);
 // A double tap presses one button, never the one that came up under the finger after the first tap (Next, then Hint there counted as a miss;
 // the last Next, then Done there left the end screen unread). The same button drawn again (▶) still takes every tap.
-{ let last = ''; document.addEventListener('click', e => { const b = e.target.closest && e.target.closest('button'); if (!b) return; const k = b.id || b.textContent; if (e.detail > 1 && last && k !== last) { e.stopImmediatePropagation(); e.preventDefault(); return; } last = k; }, true); }
+{ let was = null, key = ''; document.addEventListener('click', e => { const b = e.target.closest && e.target.closest('button'); if (!b) return; const k = b.id || b.textContent; if (e.detail > 1 && was && b !== was && k !== key) { e.stopImmediatePropagation(); e.preventDefault(); return; } was = b; key = k; }, true); }
 // a small chess piece as an icon (the Classic pieces: vector, they read at icon size on every look)
 const pi = (id, cls = '') => `<span class="pi ${cls}" aria-hidden="true"><svg viewBox="0 0 40 40"><use href="lib/cm-assets/pieces/standard.svg#${id}"/></svg></span>`;
 
