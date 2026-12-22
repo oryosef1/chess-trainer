@@ -57,17 +57,10 @@
 
 /* the tab bar: brass only on the active tab, with a small glowing dot */
 [data-look=club] .tabs{background:var(--club-tab)}
-[data-look=club] .tabs a{position:relative;letter-spacing:.02em}
-[data-look=club] .tabs a .ico{stroke-width:1.7}
-[data-look=club] .tabs a[aria-current=page]{color:var(--acc-text)}
-[data-look=club] .tabs a[aria-current=page] .ico{color:var(--acc-text);background:none;stroke-width:2}
-[data-look=club] .tabs a[aria-current=page]::after{content:"";position:absolute;left:50%;bottom:3px;width:4px;height:4px;margin-left:-2px;border-radius:50%;background:var(--acc-text);box-shadow:0 0 8px var(--acc)}
 @media (min-width:1000px){
   [data-look=club] body:not(.session):not(.setup) .tabs{background:var(--club-tab)}
   [data-look=club] body:not(.session):not(.setup) .tabs::before{font:500 calc(22px*var(--desk-scale,1))/1.2 var(--f-head);letter-spacing:0;color:var(--ink)}
-  [data-look=club] body:not(.session):not(.setup) .tabs a[aria-current=page]{background:var(--tonal);color:var(--acc-text)}
-  [data-look=club] body:not(.session):not(.setup) .tabs a[aria-current=page]::after{left:auto;right:14px;bottom:auto;top:50%;margin:-2px 0 0}
-  [data-look=club].rtl body:not(.session):not(.setup) .tabs a[aria-current=page]::after{right:auto;left:14px}
+  [data-look=club] body:not(.session):not(.setup) .tabs a[aria-current=page]{background:var(--tonal)}
 }
 
 /* the top bar of a training screen */

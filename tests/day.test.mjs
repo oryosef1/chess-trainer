@@ -123,6 +123,10 @@ test('the 5-minute day: two slow positions, then the full day if he wants', () =
   d = run({ five: { on: true, from: 3, items: 5 } });
   assert.equal(d.done, true);
   assert.equal(d.next.label, 'Start the full day');
+  assert.equal(d.five.done, true);
+  assert.equal(run().five.offer, true);   // offered only before Learn 1 is started
+  assert.equal(run({ done: { games: 60 } }).five.offer, false);
+  assert.equal(run({ games: [game('a', 8)] }).five.offer, false);
 });
 
 test('streak: days he learned before the first rated game; nothing made up', () => {

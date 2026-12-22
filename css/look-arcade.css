@@ -114,11 +114,7 @@ html[data-look=arcade]{background:var(--bg)}
 [data-look=arcade] .pi{border-radius:12px;box-shadow:inset 0 -3px 0 var(--line)}
 
 /* ---- the tab bar: the current tab is a box in the selection blue ---- */
-[data-look=arcade] .tabs{border-top:var(--line-w) solid var(--line);background:var(--bg);padding-inline:4px}
-[data-look=arcade] .tabs a{font-family:var(--f-head);font-weight:600;font-size:calc(12px*var(--desk-scale,1));letter-spacing:.02em;height:calc(var(--tabs-h) - 10px);margin:5px 2px;border-radius:14px;border:var(--line-w) solid transparent;gap:1px}
-[data-look=arcade] .tabs a .ico{stroke-width:2.3}
-[data-look=arcade] .tabs a[aria-current=page]{color:var(--arcade-sel);background:var(--arcade-sel-tint);border-color:var(--arcade-sel-line)}
-[data-look=arcade] .tabs a[aria-current=page] .ico{color:var(--arcade-sel);background:none;stroke-width:2.6}
+[data-look=arcade] .tabs{background:var(--bg)}
 
 /* ---- the top bar of a training screen: an area-coloured chunky progress bar ---- */
 [data-look=arcade] .topbar .tt b{font-family:var(--f-head);font-weight:600}
@@ -230,7 +226,7 @@ html.rtl[data-look=arcade] .ring::after{background:linear-gradient(270deg,var(--
   [data-look=arcade] body:not(.session):not(.setup) .tabs{border-right:var(--line-w) solid var(--line);background:var(--bg);padding:20px 14px}
   html.rtl[data-look=arcade] body:not(.session):not(.setup) .tabs{border-right:0;border-left:var(--line-w) solid var(--line)}
   [data-look=arcade] body:not(.session):not(.setup) .tabs::before{font-family:var(--f-head);font-weight:700;font-size:calc(22px*var(--desk-scale,1))}
-  [data-look=arcade] body:not(.session):not(.setup) .tabs a{height:50px;margin:0;font-size:calc(16px*var(--desk-scale,1));border-radius:14px}
+  [data-look=arcade] body:not(.session):not(.setup) .tabs a{height:50px;margin:0;font-size:calc(17px*var(--desk-scale,1));border-radius:14px;border:var(--line-w) solid transparent}
   [data-look=arcade] body:not(.session):not(.setup) .tabs a[aria-current=page]{background:var(--arcade-sel-tint);color:var(--arcade-sel);border-color:var(--arcade-sel-line);border-bottom-width:4px}
   [data-look=arcade] body:not(.session):not(.setup) .tabs a:hover:not([aria-current=page]){background:var(--tonal)}
   [data-look=arcade] :is(a.item,button.item,.group,.tcard):hover{filter:none;border-color:var(--line-2)}

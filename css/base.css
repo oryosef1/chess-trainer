@@ -359,12 +359,11 @@ body.tx-l .prompt{font-size:calc(20px*var(--desk-scale,1))}body.tx-l .item b,bod
 .rvhint{margin:6px 0 0}
 
 /* ---- redesign: groups, icons, compact plan ---- */
-.tabs{grid-template-columns:repeat(5,1fr)}
-body.norep .tabs{grid-template-columns:repeat(4,1fr)}body.norep .tabs .tab-op{display:none}
-.tabs a{font-size:calc(12px*var(--desk-scale,1));letter-spacing:.01em}
-.tabs a[aria-current=page]{color:var(--ink)}
-.tabs a[aria-current=page] .ico{color:var(--ink);background:color-mix(in srgb,var(--brand) 38%,transparent);border-radius:99px;width:52px;padding:3px 0;height:28px}
-.tabs a .ico{width:52px;height:28px;padding:3px 0;transition:background .15s}
+.tabs{grid-template-columns:repeat(4,1fr)} /* one shape in every look; a look gives the colours */
+body.norep .tabs{grid-template-columns:repeat(3,1fr)}body.norep .tabs .tab-op{display:none}
+.tabs a{font-size:calc(14px*var(--desk-scale,1))}
+.tabs a[aria-current=page]{color:var(--ink);font-weight:800;box-shadow:inset 0 3px 0 currentColor}
+.tabs a .ico,.tabs a[aria-current=page] .ico{width:24px;height:24px;stroke-width:1.7;color:inherit}
 .ic{flex:none;width:40px;height:40px;border-radius:12px;display:grid;place-items:center;background:color-mix(in srgb,var(--c) 16%,var(--surface));color:var(--c)}
 .ic svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
 .ic.big{width:46px;height:46px;border-radius:14px}.ic.big svg{width:25px;height:25px}
@@ -463,8 +462,7 @@ body.setup .tabs{display:none}
   body:not(.session):not(.setup) .tabs{top:0;bottom:0;right:auto;width:232px;display:flex;flex-direction:column;gap:4px;padding:20px 14px;border-top:0;border-right:var(--line-w) solid var(--line);background:var(--surface)}
   body:not(.session):not(.setup) .tabs::before{content:"Chess trainer";font-weight:800;font-size:calc(18px*var(--desk-scale,1));letter-spacing:-.01em;padding:4px 12px 18px;color:var(--ink)}
   html.rtl body:not(.session):not(.setup) .tabs::before{content:"מאמן שחמט"}
-  body:not(.session):not(.setup) .tabs a{flex-direction:row;justify-content:flex-start;gap:12px;height:46px;padding:0 12px;border-radius:12px;font-size:calc(15px*var(--desk-scale,1))}
-  body:not(.session):not(.setup) .tabs a .ico,body:not(.session):not(.setup) .tabs a[aria-current=page] .ico{width:24px;height:24px;padding:0;background:none}
+  body:not(.session):not(.setup) .tabs a{flex-direction:row;justify-content:flex-start;gap:12px;height:46px;padding:0 12px;border-radius:12px;font-size:calc(17px*var(--desk-scale,1));box-shadow:none}
   body:not(.session):not(.setup) .tabs a[aria-current=page]{background:color-mix(in srgb,var(--brand) 26%,transparent);color:var(--ink)}
   body:not(.session):not(.setup) .tabs a:hover{background:var(--tonal)}
   body:not(.session):not(.setup) main{max-width:none;margin:0 0 0 232px;padding:32px 48px 48px}

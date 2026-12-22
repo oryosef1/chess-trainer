@@ -8,6 +8,10 @@ export const SHAPE = { 0.5: [30, 0, 0, 0], 1: [20, 1, 0, 0], 2: [45, 1, 30, 0], 
 export const shapeOf = hours => { const [learn1, games1, learn2, games2] = SHAPE[hours] || SHAPE[5]; return { learn1, games1, learn2, games2 }; };
 export const FIVE_ITEMS = 2;   // the 5-minute day: two slow positions
 
+// The structure of the week plugs in here (built apart): { title, href, entry } or null. entry is a planner queue entry for the
+// 'lesson' block ({ id: 'struct', kind: 'lesson', n: 1, href }); the title becomes Today's focus and Learn gets its Structures row.
+export const weekFocus = () => null;
+
 const PART_BLOCKS = { warm: ['games'], tactics: ['calc', 'tactics'], openings: ['openings'], learn2: ['endgames', 'lesson'] };
 const REVIEWS = ['last', 'games'];   // reviews belong to the games steps, never to learning time
 
@@ -75,7 +79,10 @@ export function day(o) {
   const next = nextOf({ o, shape, one, two, games, unrev, steps, learn1Done, five, fiveDone, gate, total, checking });
   const note = unrev.length > 1 ? 'Two games need a review.' : unrev.length && !learn1Done ? 'You played early. That is OK.'
     : allDone ? 'Day done. Good work.' : early ? 'No streak today. The day still counts.' : '';
-  return { shape, parts: { warm: one[0], tactics: one[1], openings: one[2], learn2: two[0] || null }, steps, next, note, early, learn1Done, fiveDone, done: allDone, unreviewed: unrev.length };
+  if (next.entry && next.entry.id === 'skill') next.why = 'the skill of the week.';
+  const offer = !five.on && !unrev.length && next.kind === 'learn' && !learn1Done && one.every(p => !p.spent);
+  return { shape, parts: { warm: one[0], tactics: one[1], openings: one[2], learn2: two[0] || null }, steps, next, note, early, learn1Done,
+    five: { on: !!five.on, done: fiveDone, offer }, done: allDone, unreviewed: unrev.length };
 }
 
 const step = (kind, label, why, more) => ({ kind, label, why, ...more });
@@ -102,7 +109,7 @@ function nextOf({ o, shape, one, two, games, unrev, steps, learn1Done, five, fiv
   const play = id => {
     const s = steps.find(x => x.id === id);
     if (!s || s.done) return null;
-    if (gate.why === 'break') return learn2() || step('break', 'Take a break', 'no rated game right after a loss.', { step: id, until: o.breakUntil });
+    if (gate.why === 'break') return learn2() || step('break', 'Do a few puzzles', 'no rated game right after a loss.', { step: id, until: o.breakUntil });
     const n = games.length + 1, why = id === 'games2' ? 'one more, then you are done.' : n === 1 ? 'play while you are fresh.' : 'your last game is reviewed.';
     if (o.waitFrom) return step('waiting', 'Waiting for your game', 'review it as soon as it ends.', { step: id, n });
     return step('play', `Play game ${n}`, why, { step: id, n });
@@ -110,6 +117,7 @@ function nextOf({ o, shape, one, two, games, unrev, steps, learn1Done, five, fiv
   const learn2 = () => {
     const p = two[0];
     if (!p || p.done) return null;
+    if (p.go.id === 'struct') return learn('learn2', p, 'Start the structure', 'one a week, from your openings.');
     if (!p.spent) return learn('learn2', p, 'Start Learn 2', 'a rest from playing.');
     const endgames = p.plan.find(b => b.id === 'endgames'), eg = endgames && endgames.entries.includes(p.go);
     return learn('learn2', p, eg ? 'Start endgames' : 'Start lessons', 'this ends Learn 2.');
