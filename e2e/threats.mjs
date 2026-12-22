@@ -141,8 +141,9 @@ export async function threats({ url, browser }) {
       check(plan.quickX, tag('X is a move the quick first pass accepts'));
       const asked = [], seenStep2 = [];
       const step1Of = () => page.evaluate(() => document.body.dataset.thr || '');
-      const settled = () => waitFor(page, () => !!document.querySelector('#nx, #nx2') && !!document.querySelector('#msg.ok, #msg.bad'), 30000);
-      const msg = () => page.evaluate(() => document.querySelector('#msg')?.textContent || '');
+      // the answer: one word (#msg), one sentence (#say); "Show me" (#more) opens the rows
+      const settled = async () => { const ok = await waitFor(page, () => !!document.querySelector('#nx, #nx2') && !!document.querySelector('#msg.ok, #msg.bad'), 30000); if (await page.$('#more')) await page.click('#more'); return ok; };
+      const msg = () => page.evaluate(() => document.querySelector('#say')?.textContent || '');
       const prompt = () => page.evaluate(() => document.querySelector('#prompt')?.textContent || '');
       let firstAsk = true, shotRight = false, shotNone = false, a2 = 0, c2 = 0, cnt = '';
       for (let q = 0; q < 12; q++) {

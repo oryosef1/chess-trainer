@@ -5106,22 +5106,21 @@ function tradeStep(list, i, right) {
   board = new Board($('#b'), { fen: x.fen, orientation: me });
   const tu = new Chess(x.fen).move(x.tradeSan); board.arrow(tu.from + tu.to, 'info');
   $('#prompt').textContent = `${me === 'w' ? 'White' : 'Black'} to move. ${x.tradeSan} trades off the last pieces. Is the pawn ending good for you?`;
-  $('#msg').className = 'msg'; $('#msg').textContent = 'Picture the board after the trade: count the pawns, find the passed pawns, and see whose king is closer.';
-  $('#act').innerHTML = '<button type="button" class="alt" id="no">No, keep the pieces</button><button type="button" id="yes">Yes, trade</button>';
+  $('#act').innerHTML = btns(['no', 'No, keep the pieces', 'alt'], ['yes', 'Yes, trade']);
   const answer = async said => {
     const ok = said === x.yes;
     const id = 'd-' + x.id, item = S.deck[id] || { id, kind: 'trd', due: localDate(), step: -1, reps: 0, lapses: 0 };
     S.deck[id] = item; grade(item, ok);
     if (ok) { right++; sfx.good(); addXP(6, 'endgame decision'); } else sfx.bad();
     const pawnsTxt = x.pawnDiff > 0 ? `you are ${x.pawnDiff === 1 ? 'a pawn' : x.pawnDiff + ' pawns'} up` : x.pawnDiff < 0 ? `you are ${-x.pawnDiff === 1 ? 'a pawn' : -x.pawnDiff + ' pawns'} down` : 'the pawns are equal';
-    $('#msg').className = 'msg ' + (ok ? 'ok' : 'bad');
-    $('#msg').textContent = (ok ? 'Right. ' : 'Not this time. ') + (x.yes ? `Trade: the pawn ending is ${cpWords(x.tradeEval)}.` : `Keep the pieces: the pawn ending is only ${cpWords(x.tradeEval)}.`);
-    $('#why').innerHTML = `<div class="helpbox ${ok ? '' : 'warn'}">
+    bsSet(view, ok ? 'right' : 'wrong', { say: x.yes ? `Trade: the pawn ending is ${cpWords(x.tradeEval)}.` : `Keep the pieces: the pawn ending is only ${cpWords(x.tradeEval)}.` });
+    $('#why').innerHTML = moreBox(`<div class="helpbox ${ok ? '' : 'warn'}">
       <p>After the trade ${pawnsTxt}. ${x.yes ? (x.pawnDiff > 0 ? 'With the pieces gone nothing can stop your extra pawn.' : 'Your king or your passed pawn decides the race.') + ` The line: ${esc(x.tradeLine.join(' '))}.` : `${x.tradeEval < -150 ? 'The pawn ending is lost for you.' : `The pawn ending is only a draw${x.pawnDiff > 0 ? ', even a pawn up' : ''}.`} The line: ${esc(x.tradeLine.join(' '))}.`}</p>
       ${x.yes ? '' : `<p><b>Better: ${esc(x.altSan)}</b> (${cpWords(x.altEval)}). Line: ${esc(x.altLine.join(' '))}.</p>`}
-      <div id="sd"></div></div>`;
+      <div id="sd"></div></div>`);
     boardDemo($('#sd'), { start: x.fen, moves: x.yes ? x.tradePv : x.altPv, me })(0);
-    $('#act').innerHTML = `${x.yes ? '<button type="button" class="alt" id="po">Play the pawn ending</button>' : ''}<button type="button" id="nx">Next</button>`;
+    $('#act').innerHTML = btns(['more', 'Show me', 'alt'], ['nx', 'Next']); wireMore(view, true);
+    if (x.yes) menuAdd(view, [['po', 'Play the pawn ending']]);
     $('#nx').onclick = () => tradeStep(list, i + 1, right);
     if ($('#po')) $('#po').onclick = () => {
       cleanup();
@@ -7076,12 +7075,11 @@ function bcAsk(it, g, { header, replay, onGraded, onNext }) {
       rows.push(T.hisLine);
     }
     if (!ok && !replay) rows.push(T.comesBack);
-    $('#msg').className = 'msg ' + (ok ? 'ok' : 'bad');
-    $('#why').innerHTML = `<div class="helpbox ${ok ? '' : 'warn'}">${rows.map(t => `<p>${esc(t)}</p>`).join('')}<div id="sd"></div></div>`;
+    bsSet(view, ok ? 'right' : 'wrong', { say: $('#msg').textContent, why: moreBox(`<div class="helpbox ${ok ? '' : 'warn'}">${rows.map(t => `<p>${esc(t)}</p>`).join('')}<div id="sd"></div></div>`) });
     await board.set(fenAfter, false); if (sid !== SID) return; board.lastMove(it.mine);
     boardDemo($('#sd'), { start: fenAfter, moves: pv.slice(0, R ? R.moves.length : 6), me, firstLast: it.mine })(0); // the moves the words count
     void delta;
-    $('#act').innerHTML = `<button type="button" id="nx">${esc(T.next)}</button>`; $('#nx').onclick = onNext;
+    $('#act').innerHTML = btns(['more', 'Show me', 'alt'], ['nx', esc(T.next)]); $('#nx').onclick = onNext; wireMore(view, true);
     showBelowBoard($('#msg'));
   }
 }
@@ -7375,15 +7373,15 @@ function thrAsk(it, g, { header, replay, onGraded, onNext }) {
     ok1 ? sfx.good() : sfx.bad();
     if (ok1 && !replay) addXP(6, TT.xp);
     const msg = it.kind === 'none' ? (ok1 ? TT.noneRight : TT.noneWrong) : uci == null ? TT.noneOnThreat(ts) : res === 'right' ? (uci.slice(0, 4) === T0.move.slice(0, 4) ? TT.right(ts) : TT.rightAlt(ts)) : res === 'half' ? TT.half(ts) : TT.wrong(ts);
-    $('#msg').className = 'msg ' + (ok1 ? 'ok' : 'bad'); $('#msg').textContent = msg;
+    bsSet(view, ok1 ? 'right' : 'wrong', { say: msg });
     const rows = it.kind === 'none' ? [(F.net < 0 ? TT.temptLoses : TT.temptEven)(F.temptSan)] : [...thrTypeRows(F), ...narrate(T0.nm, T0.pv, me).lines];
     const two = it.kind === 'threat' && it.step2;
     if (!two) { rows.push(thrGameRow(it, F)); if (!ok1 && !replay) rows.push(TT.comesBack); onGraded(ok1, mult, { s1: ok1, s2: false, secs }); }
-    $('#why').innerHTML = `<div class="helpbox ${ok1 ? '' : 'warn'}">${rows.map(t => `<p>${esc(t)}</p>`).join('')}<div id="sd"></div></div>`;
+    $('#why').innerHTML = moreBox(`<div class="helpbox ${ok1 ? '' : 'warn'}">${rows.map(t => `<p>${esc(t)}</p>`).join('')}<div id="sd"></div></div>`);
     await board.set(T0.nm, false); if (sid !== SID) return; board.lastMove(last);
     if (it.kind === 'threat') boardDemo($('#sd'), { start: T0.nm, moves: T0.pv.slice(0, 6), me, firstLast: last })(0);
     else if (it.tempt) board.arrow(it.tempt, 'warning');
-    $('#act').innerHTML = two ? `<button type="button" id="nx2">${esc(TT.toStep2)}</button>` : `<button type="button" id="nx">${esc(TT.next)}</button>`;
+    $('#act').innerHTML = btns(['more', 'Show me', 'alt'], two ? ['nx2', esc(TT.toStep2)] : ['nx', esc(TT.next)]); wireMore(view, true);
     if (two) $('#nx2').onclick = () => thrStop(it, g, { T0, F, deep, ok1, mult, secs, replay, onGraded, onNext });
     else $('#nx').onclick = onNext;
     showBelowBoard($('#msg'));
@@ -7393,7 +7391,7 @@ function thrAsk(it, g, { header, replay, onGraded, onNext }) {
 function thrStop(it, g, { T0, F, deep, ok1, mult, secs, replay, onGraded, onNext }) {
   const fens = fensOf(g), me = g.color, fen = fens[it.ply], last = g.uci[it.ply - 1], sid = SID;
   delete document.body.dataset.thr; document.body.dataset.thr2 = it.id;
-  $('#prompt').textContent = TT.step2; $('#msg').className = 'msg'; $('#msg').textContent = TT.arrowIs; $('#why').innerHTML = ''; $('#act').innerHTML = '';
+  bsSet(view, 'ask', { msg: TT.arrowIs, prompt: TT.step2, say: '', why: '', act: '' });
   let done = false;
   board.onMove = uci => answer(uci);
   board.set(fen, false).then(() => { if (sid !== SID) return; board.lastMove(last); board.arrow(T0.move, 'bad'); board.enable(me); });
@@ -7417,12 +7415,13 @@ function thrStop(it, g, { T0, F, deep, ok1, mult, secs, replay, onGraded, onNext
     ok2 ? sfx.good() : sfx.bad();
     if (ok2 && !replay) addXP(4, TT.xp);
     const rows = [];
+    let said = '';
     if (ok2) {
       const k = parryKind(fen, T0, uci, line);
-      if (k === 'hit') $('#msg').textContent = TT.rightHit(san);
-      else if (!dealt) $('#msg').textContent = TT.rightOk(san);
+      if (k === 'hit') said = TT.rightHit(san);
+      else if (!dealt) said = TT.rightOk(san);
       else {
-        $('#msg').textContent = TT.rightStop(san);
+        said = TT.rightStop(san);
         const tg = F.T && thrTarget(F);
         if (k === 'move' && tg) rows.push(TT.wayMove(san, PIECE_NAME[tg.piece]));
         else if (k === 'guard' && tg) rows.push(TT.wayGuard(san, PIECE_NAME[tg.piece], tg.sq));
@@ -7431,18 +7430,18 @@ function thrStop(it, g, { T0, F, deep, ok1, mult, secs, replay, onGraded, onNext
       }
     } else {
       const bestSan = bestUci ? uciToSan(fen, bestUci) : null, reply = line && line[1] ? uciToSan(c.fen(), line[1]) : F.threatSan;
-      $('#msg').textContent = dealt && bestSan && w != null ? TT.half2(san, bestSan, Math.round(best), Math.round(w)) : TT.notDealt(san, reply);
+      said = dealt && bestSan && w != null ? TT.half2(san, bestSan, Math.round(best), Math.round(w)) : TT.notDealt(san, reply);
     }
-    $('#msg').className = 'msg ' + (ok2 ? 'ok' : 'bad');
+    bsSet(view, ok2 ? 'right' : 'wrong', { say: said });
     rows.push(thrGameRow(it, F));
     if (!ok && !replay) rows.push(TT.comesBack);
     onGraded(ok, ok1 ? 1 : mult, { s1: ok1, s2: ok2, secs });
-    $('#why').innerHTML = `<div class="helpbox ${ok2 ? '' : 'warn'}">${rows.map(t => `<p>${esc(t)}</p>`).join('')}<div id="sd"></div></div>`;
+    $('#why').innerHTML = moreBox(`<div class="helpbox ${ok2 ? '' : 'warn'}">${rows.map(t => `<p>${esc(t)}</p>`).join('')}<div id="sd"></div></div>`);
     await board.set(fen, false); if (sid !== SID) return; board.lastMove(last);
     if (line && line.length > 1) boardDemo($('#sd'), { start: fen, moves: line.slice(0, 6), me, firstLast: last })(0);
     else board.arrow(uci, ok2 ? 'good' : 'bad');
     if (!ok2 && bestUci) board.arrow(bestUci, 'good');
-    $('#act').innerHTML = `<button type="button" id="nx">${esc(TT.next)}</button>`; $('#nx').onclick = onNext;
+    $('#act').innerHTML = btns(['more', 'Show me', 'alt'], ['nx', esc(TT.next)]); $('#nx').onclick = onNext; wireMore(view, true);
     showBelowBoard($('#msg'));
   }
 }
@@ -8032,11 +8031,12 @@ function punAsk(it, g, rec, { header, replay, onGraded, onShown, onNext }) {
       if (!demo && !ok) demo = { start: fen, moves: W.pv };
     }
     if (!ok && !replay) rows.push(CT.comesBack);
-    $('#msg').className = 'msg ' + (ok ? 'ok' : 'bad'); $('#msg').textContent = msg;
-    $('#why').innerHTML = `<div class="helpbox ${ok ? '' : 'warn'}">${rows.map(t => `<p>${esc(t)}</p>`).join('')}${demo ? '<div id="sd"></div>' : ''}</div>`;
+    bsSet(view, ok ? 'right' : 'wrong', { say: msg });
+    const more = rows.length || demo;
+    $('#why').innerHTML = more ? moreBox(`<div class="helpbox ${ok ? '' : 'warn'}">${rows.map(t => `<p>${esc(t)}</p>`).join('')}${demo ? '<div id="sd"></div>' : ''}</div>`) : '';
     await board.set(fen, false); if (sid !== SID) return; board.lastMove(it.opp);
     if (demo) boardDemo($('#sd'), { ...demo, me, firstLast: it.opp })(0);
-    $('#act').innerHTML = `<button type="button" id="nx">${esc(CT.next)}</button>`; $('#nx').onclick = onNext;
+    $('#act').innerHTML = btns(more && ['more', 'Show me', 'alt'], ['nx', esc(CT.next)]); $('#nx').onclick = onNext; wireMore(view, true);
     showBelowBoard($('#msg')); if (onShown) onShown();
   }
 }

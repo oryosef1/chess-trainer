@@ -176,9 +176,10 @@ export const oneSentence = (list, max = 18) => list.find(s => s && words(s) <= m
 export const oneLine = (text, max = 17) => { const s = String(text || '').split(/(?<=[.!?])\s+(?=[A-Z])/)[0]; return s && words(s) <= max ? s : ''; };
 // what does not fit in one sentence, kept until "Show me" (#more) is tapped
 export const moreBox = html => (html ? `<div class="bmore" hidden>${html}</div>` : '');
-export function wireMore(root) {
+// keep: the sentence stays (a drill whose rows say more, not the same again)
+export function wireMore(root, keep = false) {
   const b = q(root, '#more'); if (!b) return;
-  b.onclick = () => { b.remove(); q(root, '.bmore').hidden = false; q(root, '#say').textContent = ''; };
+  b.onclick = () => { b.remove(); q(root, '.bmore').hidden = false; if (!keep) q(root, '#say').textContent = ''; };
 }
 // an explanation line that points at something on the board (a piece, a square, a mate), not only "you are worse"
 export const concrete = s => /\b(pawn|knight|bishop|rook|queen|king|mate|check|fork|pin)|\b[a-h][1-8]\b/i.test(s);
