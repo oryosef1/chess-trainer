@@ -22,8 +22,8 @@ test('"...Nf6" keeps its dots inside the left-to-right isolate with its move, an
   const m = mask('Prepares ...Nf6. Then 11... O-O and …e5');
   assert.equal(m.t, 'Prepares ...⟦0⟧. Then ⟦1⟧ and …⟦2⟧');
   assert.deepEqual(m.keep, ['...Nf6', '11... O-O', '…e5']);
-  assert.equal(unmaskHe('מכין את ...⟦0⟧. אחר כך ⟦1⟧ ו־…⟦2⟧', m.keep), `מכין את ${LRI}...Nf6.${PDI} אחר כך ${LRI}11... O-O${PDI} ו־${LRI}…e5${PDI}`);
-  assert.equal(unmaskHe('מכין את ⟦0⟧.', m.keep), `מכין את ${LRI}...Nf6.${PDI}`, 'a Hebrew string without the dots still shows them');
+  assert.equal(unmaskHe('מכין את ...⟦0⟧. אחר כך ⟦1⟧ ו־…⟦2⟧', m.keep), `מכין את ${LRI}...Nf6${PDI}. אחר כך ${LRI}11... O-O${PDI} ו־${LRI}…e5${PDI}`);
+  assert.equal(unmaskHe('מכין את ⟦0⟧.', m.keep), `מכין את ${LRI}...Nf6${PDI}.`, 'a Hebrew string without the dots still shows them');
   assert.equal(unmaskHe('⟦0⟧ רגלי', mask('Nf3 pawn').keep), `${LRI}Nf3${PDI} רגלי`, 'a move without dots and a piece name as before');
 });
 test('a castling check is one move: "O-O+" stays together instead of showing "+O-O"', async () => {
