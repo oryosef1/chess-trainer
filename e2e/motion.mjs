@@ -66,12 +66,13 @@ export async function motion({ url, browser }) {
         const durM = await tokenMs(page, '--dur-m', 220), durL = await tokenMs(page, '--dur-l', 480);
 
         // screen transition
-        await hash(page, 'train'); await frames(page, 2);
+        // (2026-12-22: between the four tabs nothing moves, deeper and back slide 16px, and nothing fades: e2e/navfeel.mjs)
+        await hash(page, 'lessons'); await frames(page, 2);
         const a1 = await viewAnims(page);
-        check(dev, 'a navigation adds the enter animation on #view children', a1.length > 0 && a1.every(n => /m-in|m-fade/.test(n)), a1.join(','));
+        check(dev, 'a navigation adds the enter animation on #view children', a1.length > 0 && a1.every(n => /m-in/.test(n)), a1.join(','));
         check(dev, '#view itself is never animated', await page.evaluate(() => !document.getElementById('view').getAnimations().some(a => a.effect.target === document.getElementById('view'))));
         const fwd = await startDelta(page);
-        check(dev, `forward slides in from the inline end (${en ? '+' : '-'}8px)`, fwd === sign * 8, fwd);
+        check(dev, `forward slides in from the inline end (${en ? '+' : '-'}16px)`, fwd === sign * 16, fwd);
         await shot(page, `motion-enter-${sfx}`);
         await sleep(durM + 100);
         check(dev, `the enter animation is gone within --dur-m (${durM}ms) + 100ms`, (await viewAnims(page)).length === 0 && !(await page.evaluate(() => document.getElementById('view').dataset.enter)), (await allAnims(page)).join(','));
@@ -79,7 +80,7 @@ export async function motion({ url, browser }) {
         // a click 50ms after the route lands works (on the screen's own first link)
         await hash(page, 'today'); await sleep(900);
         await hash(page, 'train');
-        await page.waitForFunction(() => document.getAnimations().some(a => a.effect.target && a.effect.target.parentElement && a.effect.target.parentElement.id === 'view'), null, { timeout: 5000 }).catch(() => {});
+        await page.waitForFunction(() => document.querySelector('#view a[href="#lessons"]'), null, { timeout: 5000 }).catch(() => {});
         await sleep(50);
         const target = await page.evaluate(() => { const a = [...document.querySelectorAll('#view a[href^="#"]')].find(e => e.getBoundingClientRect().width > 20 && e.getBoundingClientRect().top < innerHeight - 40 && !['#train', '#me', '#progress'].includes(e.getAttribute('href'))); if (!a) return null; const r = a.getBoundingClientRect(); return { x: r.x + r.width / 2, y: r.y + r.height / 2, href: a.getAttribute('href') }; });
         let clicked = false;
@@ -87,10 +88,10 @@ export async function motion({ url, browser }) {
         check(dev, 'a click 50ms after the route lands works', clicked, JSON.stringify(target));
 
         // Back slides the other way
-        await hash(page, 'today'); await sleep(900); await hash(page, 'train'); await sleep(durM + 150);
+        await hash(page, 'today'); await sleep(900); await hash(page, 'lessons'); await sleep(durM + 150);
         await page.evaluate(() => history.back()); await frames(page, 2);
         const back = await startDelta(page);
-        check(dev, `Back slides in from the inline start (${en ? '-' : '+'}8px)`, back === -sign * 8, back);
+        check(dev, `Back slides in from the inline start (${en ? '-' : '+'}16px)`, back === -sign * 16, back);
 
         // a routeIdle redraw does not animate
         await hash(page, 'today'); await sleep(1200);

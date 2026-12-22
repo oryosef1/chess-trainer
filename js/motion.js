@@ -16,16 +16,19 @@ const ms = (name, fallback) => { const v = css(name), n = parseFloat(v); return 
 const rtl = () => typeof document !== 'undefined' && document.documentElement.dir === 'rtl';
 
 /* ---- screen transitions ---- */
-// things that hold position:fixed inside #view: a screen with one of them fades only (a transform on its ancestor would move it)
+// things that hold position:fixed inside #view: a screen with one of them does not slide (a transform on its ancestor would move it)
 const FIXED = '.actions, #act, #actions, .roast, .sheet, .leavebar, [data-fixed]';
 let enterTimer = 0;
-// dir: 1 = deeper (from the inline end), -1 = shallower (from the inline start); mirrored under dir=rtl
+// dir: 1 = deeper (from the inline end), -1 = shallower (from the inline start), 0 = another tab: no motion; mirrored under dir=rtl.
+// Never a fade from nothing: the page went blank for a frame and faded in on every tap, a blink (Or 2026-12-22, "navigating doesn't feel good").
+// The new page is there in full at the first frame; it only slides the last few pixels into place.
 export function enter(view, dir = 1) {
   if (!win() || !view || !on()) return;
-  clearTimeout(enterTimer);
-  const dx = (dir < 0 ? -1 : 1) * (rtl() ? -1 : 1) * 8;
+  clearTimeout(enterTimer); delete view.dataset.enter;
+  if (!dir || view.querySelector(FIXED)) return;
+  const dx = (dir < 0 ? -1 : 1) * (rtl() ? -1 : 1) * 16;
   view.style.setProperty('--m-dx', dx + 'px');
-  view.dataset.enter = view.querySelector(FIXED) ? 'fade' : 'move';
+  view.dataset.enter = 'move';
   const end = () => { delete view.dataset.enter; view.style.removeProperty('--m-dx'); };
   enterTimer = setTimeout(end, ms('--dur-m', 220) + 60);
 }

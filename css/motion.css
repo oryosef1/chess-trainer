@@ -1,11 +1,9 @@
 /* Motion for every look (js/motion.js). The tokens come from the look; the fallbacks are Classic's. All of it is off under reduced motion
    (and the script adds nothing then). Nothing here changes layout. */
 @media (prefers-reduced-motion: no-preference) {
-  /* screen transitions: #view's children, never #view; a screen with a position:fixed child fades only */
-  @keyframes m-in { from { opacity: 0; transform: translateX(var(--m-dx, 8px)); } to { opacity: 1; transform: none; } }
-  @keyframes m-fade { from { opacity: 0; } to { opacity: 1; } }
-  #view[data-enter=move] > * { animation: m-in var(--dur-m, 220ms) var(--ease-out, cubic-bezier(.2,.8,.2,1)) both; }
-  #view[data-enter=fade] > * { animation: m-fade var(--dur-m, 220ms) var(--ease-out, cubic-bezier(.2,.8,.2,1)) both; }
+  /* screen transitions: #view's children, never #view nor its header; the page is never transparent (js/motion.js enter) */
+  @keyframes m-in { from { transform: translateX(var(--m-dx, 16px)); } to { transform: none; } }
+  #view[data-enter=move] > :not(.topbar) { animation: m-in var(--dur-m, 220ms) var(--ease-out, cubic-bezier(.2,.8,.2,1)) both; }
 
   /* the weekly roast's own enter (moved from index.html) */
   @keyframes rin { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }

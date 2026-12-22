@@ -1322,6 +1322,27 @@ function cleanup() { ANAFN = null; DEMO = null; NAVP = null; ONFLIP.clear(); if 
 const NEW_FEATURES = ['surprise', 'refute', 'convert', 'rush', 'vision', 'blind', 'see', 'spar', 'models', 'dtree', 'trades', 'rookend', 'dragon', 'grtree'];
 // nav: a real navigation (a hashchange, go(), leaving a session) animates; 1 = deeper, -1 = shallower. A redraw (routeIdle, a language change) passes nothing.
 let lastDepth = 0, routed = false;
+const TABPAGES = ['today', 'openings', 'games', 'train']; // the four tabs: a switch between them is instant, only going deeper or back slides
+// Where each page was scrolled (docs/specs/2026-12-19-navigation.md). The browser's own restoring raced route()'s jump to the top: Back to a
+// long list landed now on his row, now on the top. The app keeps the place per history entry (its depth and address) and puts it back itself.
+try { history.scrollRestoration = 'manual'; } catch (e) { /* an old browser */ }
+const PLACE = new Map();
+let placeKey = null, placeWait = 0, popped = false; // popped: this navigation goes to an entry that existed (Back, Forward)
+const placeOf = () => `${S.navDepth || 0}|${curHash()}|${(history.state && history.state.s) || ''}`;
+addEventListener('scroll', () => { if (placeKey !== null && !ANA && !placeWait) PLACE.set(placeKey, window.scrollY); }, { passive: true });
+for (const t of ['pointerdown', 'wheel', 'keydown']) addEventListener(t, () => { cancelAnimationFrame(placeWait); placeWait = 0; }, { passive: true, capture: true });
+// the page is drawn: at its top when it is new, where he left it on a Back or a Forward (nav -1: a session just left). A page that fills in
+// late gets up to 40 frames to grow tall enough; his own touch ends the wait.
+function placeEnter(nav) {
+  cancelAnimationFrame(placeWait); placeWait = 0;
+  placeKey = placeOf();
+  const y = nav === -1 || (nav && popped) ? PLACE.get(placeKey) || 0 : 0;
+  popped = false;
+  PLACE.set(placeKey, y); window.scrollTo(0, y);
+  let n = 40;
+  const again = () => { placeWait = 0; if (!y || Math.abs(window.scrollY - y) < 2 || !n--) return; window.scrollTo(0, y); placeWait = requestAnimationFrame(again); };
+  again();
+}
 // the address before this one, noted in each Settings page's history entry: its Back goes the way he came (wireUp)
 let HERE = '', FROM = '';
 function route(nav) {
@@ -1352,10 +1373,10 @@ function route(nav) {
   else if (['caro', 'caroline', 'dragon', 'dragonline', 'grtree', 'grline', 'dtree', 'dline', 'najdorf', 'najline'].includes(name) && TREES[name.startsWith('dragon') ? 'dragon' : name.startsWith('gr') ? 'gr' : name.startsWith('caro') ? 'caro' : name.startsWith('naj') ? 'najdorf' : 'd'].off) location.replace('#openings'); // (replace: Back must not land on the address that sends him on again)
   else if (h === 'me-data') (FROM === 'settings-data' ? history.back() : location.replace('#settings-data')); // (Your data lives in Settings since step 6; from that very page: no second copy of it in the history)
   else if (!deskSplit(h, views)) (views[name] || vToday)(...args);
-  window.scrollTo(0, 0);
+  placeEnter(nav);
   roastCheck(); fpNotice();
   const depth = S.navDepth || 0, dir = nav === -1 || (nav && depth < lastDepth) ? -1 : 1; lastDepth = depth;
-  if (nav) motion.enter(view, dir);
+  if (nav) motion.enter(view, TABPAGES.includes(h) && dir > 0 ? 0 : dir);
 }
 // Background work (the analysis of a new game, the relabelling) draws the list screens again: never while a drill or a game is open on the
 // same address (a drill started from Today keeps #today), as route() would wipe it
@@ -1363,7 +1384,7 @@ function routeIdle() {
   if (!routed || inSession || S.guard) return; // (not before the start draws the first screen: it has the data then)
   if (SPLIT && SPLIT.hash === curHash()) return deskRefreshSoon(); // a computer's list beside its detail: the list alone, in place
   if (view.querySelector('.topbar, .t2[data-page="opening"], .t2[data-page^="settings"], .t2[data-page="import"]')) return; // (nor a page he types in, or an opening's: a redraw would lose his place)
-  route();
+  const y = window.scrollY; route(); window.scrollTo(0, y); // (he may be reading down the list: the same place, not the top)
 }
 
 /* ---- desktop mode (docs/specs/2026-12-19-desktop.md): Games and Me as a list with a detail pane beside it ---- */
@@ -6989,6 +7010,7 @@ function navSync() {
   S.navDepth = d; histLen = history.length;
 }
 navSync();
+window.addEventListener('popstate', () => { popped = !!(history.state && typeof history.state.d === 'number'); }); // (before navSync gives a new entry its depth)
 window.addEventListener('popstate', navSync); window.addEventListener('hashchange', navSync);
 // A session entry carries a token of the session that pushed it (this page load's nonce + a counter). Forward into an entry whose session is gone
 // (it was left, or the page was reloaded since) cannot show it: it goes back to the entry he was on.
@@ -7003,7 +7025,7 @@ function pushSess() {
     const st = history.state, left = !!(st && st.s && !st.s.startsWith(SESS_NONCE + ':'));
     history[left ? 'replaceState' : 'pushState']({ s: LIVE_SESS, d: left ? st.d : (S.navDepth || 0) + 1 }, '', location.href);
   } catch (e) { /* not allowed here */ }
-  leftEntry = false; navSync();
+  leftEntry = false; navSync(); placeKey = placeOf(); // (the page under the session keeps its place)
 }
 let inSession = null;
 function enterSession() { if (inSession === location.hash) return; inSession = location.hash; pushSess(); }
