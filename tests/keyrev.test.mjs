@@ -138,7 +138,7 @@ test('mates: none longer than 5 is named, and only a check gets the advice about
   const quiet = game('a1b1', 3), check = { ...game('d1d8', 2), startFen: open }, long = game('a1b1', 9);
   assert.equal(K.reason(quiet, 0, 'a1b1').kind, 'mate');
   assert.equal(K.rememberSay(quiet, L, [0]), 'Rb1 starts a forced mate in 3.');
-  assert.match(K.rememberSay(check, L, [0]), /^Look at every check first: on move 1, Qd8\+ led to mate\.$/);
+  assert.match(K.rememberSay(check, L, [0]), /^Look at every check first: on move 1, Qd8\+ would have led to mate\.$/);
   assert.equal(K.reason(long, 0, 'a1b1').kind === 'mate', false);
   assert.doesNotMatch(K.reason(long, 0, 'a1b1').say, /mate/);
   assert.doesNotMatch(K.rememberSay(long, L, [0]), /every check|his checks|mate/);
@@ -249,10 +249,10 @@ test('every sentence the review can say has Hebrew', () => {
   for (const { r } of reasons()) said.add(r.say);
   // the variants the games at hand may not reach
   for (const a of K.BANDS) for (const b of K.BANDS) if (a !== b) { said.add(`The game turned on move 9: from ${a} to ${b}.`); said.add(`Nf3 keeps you ${a}; after h3 you were ${b}.`); said.add(`With Nf3 you are ${a}; after h3 you were ${b}.`); }
-  for (const w of K.WON_PHRASES) for (const s of [`Nf3 wins ${w}.`, `Nf3 wins back ${w}.`, `After h3 he wins ${w}; after Nf3 he does not.`, `Look at captures and threats first: on move 9, Nf3 won ${w}.`,
-    `Look at captures and threats first: on move 9, Nf3 won back ${w}.`, `Before you move, ask what he can take: h3 gave him ${w}.`]) said.add(s);
+  for (const w of K.WON_PHRASES) for (const s of [`Nf3 wins ${w}.`, `Nf3 wins back ${w}.`, `After h3 he wins ${w}; after Nf3 he does not.`, `Look at captures and threats first: on move 9, Nf3 would have won ${w}.`,
+    `Look at captures and threats first: on move 9, Nf3 would have won back ${w}.`, `Before you move, ask what he can take: h3 gave him ${w}.`]) said.add(s);
   for (const s of ['Qh7# is checkmate.', 'h3 was stalemate; Nf3 keeps the game going.', 'Nf3 starts a forced mate in 4.', 'h3 allows mate in one; Nf3 does not.', 'h3 allows a forced mate in 3; Nf3 does not.',
-    'Nf3 was about a pawn better than h3.', 'Nf3 was about 1.5 pawns better than h3.', 'Nf3 was stronger than h3.', 'Look at every check first: on move 9, Qh7# led to mate.',
+    'Nf3 was about a pawn better than h3.', 'Nf3 was about 1.5 pawns better than h3.', 'Nf3 was stronger than h3.', 'Look at every check first: on move 9, Qh7# would have led to mate.',
     'When you are winning, check that he still has a move: h3 was stalemate.', 'Before you move, look at his checks: h3 allowed a mate.', 'You spent 4 seconds on move 9. Next time, check his replies.']) said.add(s);
   const missing = [...said].filter(s => !hasHebrew(s));
   assert.deepEqual([...new Set(missing.map(s => mask(s).t))].slice(0, 30), []);

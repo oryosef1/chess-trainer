@@ -246,11 +246,11 @@ export function rememberSay(g, labels, plies) {
   const fens = fensOf(g), no = moveNo(fens, p), r = reason(g, p, g.ev[p].l[0].pv[0]), { m, played } = r;
   // advice about checks only when the mating move is one: a quiet move gets the plain fact
   const checks = san => /[+#]/.test(san);
-  if (r.kind === 'mate') return checks(m) ? `Look at every check first: on move ${no}, ${m} led to mate.` : r.say;
+  if (r.kind === 'mate') return checks(m) ? `Look at every check first: on move ${no}, ${m} would have led to mate.` : r.say;
   if (r.kind === 'stalemate') return `When you are winning, check that he still has a move: ${played} was stalemate.`;
   if (r.kind === 'allowed') return checks(sanOf(fens[p + 1], g.ev[p + 1].l[0].pv[0])) ? `Before you move, look at his checks: ${played} allowed a mate.` : r.say;
-  if (r.kind === 'wins') return `Look at captures and threats first: on move ${no}, ${m} won ${r.words}.`;
-  if (r.kind === 'back') return `Look at captures and threats first: on move ${no}, ${m} won back ${r.words}.`;
+  if (r.kind === 'wins') return `Look at captures and threats first: on move ${no}, ${m} would have won ${r.words}.`;
+  if (r.kind === 'back') return `Look at captures and threats first: on move ${no}, ${m} would have won back ${r.words}.`;
   if (r.kind === 'loses') return `Before you move, ask what he can take: ${played} gave him ${r.words}.`;
   const t = spentOn(g, p);
   if (t && t.spent >= 2 && t.spent <= 10 && t.had >= 60) return `You spent ${t.spent} seconds on move ${no}. Next time, check his replies.`;

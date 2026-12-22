@@ -57,13 +57,13 @@ const WON = [...['two pawns|שני רגלים', 'the exchange|איכות', 'a pi
 for (const w of WON) {
   { const [en, he] = w(1); add(`${ph(0)} wins ${en}.`, `${ph(0)} מרוויח ${he}.`); add(`${ph(0)} wins back ${en}.`, `${ph(0)} מרוויח בחזרה ${he}.`); }
   { const [en, he, n] = w(1); add(`After ${ph(0)} he wins ${en}; after ${ph(1 + n)} he does not.`, `אחרי ${ph(0)} הוא מרוויח ${he}; אחרי ${ph(1 + n)} לא.`); }
-  { const [en, he] = w(2); add(`Look at captures and threats first: on move ${ph(0)}, ${ph(1)} won ${en}.`, `קודם תבדוק לקיחות ואיומים: במסע ${ph(0)}, ${ph(1)} הרוויח ${he}.`);
-    add(`Look at captures and threats first: on move ${ph(0)}, ${ph(1)} won back ${en}.`, `קודם תבדוק לקיחות ואיומים: במסע ${ph(0)}, ${ph(1)} הרוויח בחזרה ${he}.`); }
+  { const [en, he] = w(2); add(`Look at captures and threats first: on move ${ph(0)}, ${ph(1)} would have won ${en}.`, `קודם תבדוק לקיחות ואיומים: במסע ${ph(0)}, ${ph(1)} היה מרוויח ${he}.`);
+    add(`Look at captures and threats first: on move ${ph(0)}, ${ph(1)} would have won back ${en}.`, `קודם תבדוק לקיחות ואיומים: במסע ${ph(0)}, ${ph(1)} היה מרוויח בחזרה ${he}.`); }
   { const [en, he] = w(1); add(`Before you move, ask what he can take: ${ph(0)} gave him ${en}.`, `לפני כל מסע תשאל מה הוא יכול לקחת: ${ph(0)} נתן לו ${he}.`); }
 }
 
 // ---- the end: one thing to remember
-add(`Look at every check first: on move ${ph(0)}, ${ph(1)} led to mate.`, `קודם תבדוק כל שח: במסע ${ph(0)}, ${ph(1)} הוביל למט.`);
+add(`Look at every check first: on move ${ph(0)}, ${ph(1)} would have led to mate.`, `קודם תבדוק כל שח: במסע ${ph(0)}, ${ph(1)} היה מוביל למט.`);
 add(`When you are winning, check that he still has a move: ${ph(0)} was stalemate.`, `כשהעמדה שלך מנצחת תבדוק שעוד יש לו מסע: ${ph(0)} היה פט.`);
 add(`Before you move, look at his checks: ${ph(0)} allowed a mate.`, `לפני כל מסע תבדוק את השחים שלו: ${ph(0)} אפשר מט.`);
 add(`You spent ${ph(0)} seconds on move ${ph(1)}. Next time, check his replies.`, `חשבת ${ph(0)} שניות על מסע ${ph(1)}. בפעם הבאה תבדוק את התשובות שלו.`);
