@@ -1980,21 +1980,11 @@ function endWord(g, score) {
 // Games: the newest first, by day, GU.PAGE at a time; one main button only when a game waits for review (js/gamesui.js)
 function vGames() {
   const F = S.gameFilter || 'all', q = S.gameQ || '', panel = !!S.gamePanel || F !== 'all' || !!q;
-  const wait = lastGameUnreviewed(), today = localDate(), yest = addDays(today, -1);
+  const wait = lastGameUnreviewed();
   const reviewed = g => !!(S.reviews[g.id] && S.reviews[g.id].done);
   const keep = g => { const f = S.gameFilter || 'all', score = S.cls[g.id].score; return f === 'all' || (f === 'loss' && score === 0) || (f === 'unrev' && score === 0 && S.imported.has(g.id) && !reviewed(g)) || (f === 'bl' && nBl(g) > 0); };
   const opening = g => openingName(g, S.openings);
-  const dayName = d => d === today ? '<span>Today</span>' : d === yest ? '<span>Yesterday</span>' : `<span data-notr>${shortDateL(new Date(d + 'T12:00').getTime())}</span>`; // the date stays as the phone writes it
-  const row = g => {
-    const score = S.cls[g.id].score, r = score === 1 ? 'win' : score === 0 ? 'loss' : 'draw';
-    const status = reviewed(g) ? 'reviewed' : S.imported.has(g.id) && (score === 0 || (wait && g.id === wait.id)) ? 'review' : '';
-    return GU.gameRow({ rid: g.rid, res: r + (voidRes(g) ? ' void' : ''), letter: wld(r), opp: g.opp, elo: g.oppElo, color: g.color, tc: blitzOf(g) ? fmtTc(g.tc) : '', opening: GU.shortOpening(opening(g)), status, badge: fpBadge(g) });
-  };
-  const list = () => {
-    const games = GU.searchGames(S.games.filter(keep), S.gameQ, opening);
-    const { groups, more } = GU.byDay(games, S.gameShown || GU.PAGE, g => localDate(g.end * 1000));
-    return GU.daysHtml({ empty: !S.games.length, more, days: groups.map(G => { const t = FP.tally(G.all, scoreG, voidRes); return { name: dayName(G.d), n: t.n, pts: t.pts, rows: G.gs.map(row) }; }) });
-  };
+  const list = () => gameList(GU.searchGames(S.games.filter(keep), S.gameQ, opening), S.gameShown || GU.PAGE, wait);
   view.innerHTML = GU.gamesHtml({ notices: `${syncPill()}${chkLine()}${fpTodayHtml()}`, review: wait && { rid: wait.rid, opp: wait.opp }, f: F, q, qLabel: trNow('Opponent or opening'), panel, list: list(), empty: !S.games.length, profileLabel: trNow('Profile') });
   // (the handlers hold the page's own element: on a computer the list is moved beside a game)
   const root = view.querySelector('[data-page="games"]'), $r = sel => root.querySelector(sel);
@@ -2012,6 +2002,19 @@ function vGames() {
   }; }
   { const i = $r('#gq'); if (i) i.oninput = () => { S.gameQ = i.value; S.gameShown = 0; redraw(); }; }
   for (const b of root.querySelectorAll('#gf [data-f]')) b.onclick = () => { S.gameFilter = b.dataset.f; S.gameShown = 0; if (!SPLIT) return vGames(); route(); const c = document.querySelector(`.dsk-list #gf [data-f="${CSS.escape(b.dataset.f)}"]`); if (c) c.focus({ preventScroll: true }); };
+}
+
+// A list of games by day, `shown` of them (Games; a structure's "Your games with it"). `wait`: the game that waits for review.
+function gameList(games, shown, wait = lastGameUnreviewed()) {
+  const today = localDate(), yest = addDays(today, -1);
+  const dayName = d => d === today ? '<span>Today</span>' : d === yest ? '<span>Yesterday</span>' : `<span data-notr>${shortDateL(new Date(d + 'T12:00').getTime())}</span>`; // the date stays as the phone writes it
+  const row = g => {
+    const score = S.cls[g.id].score, r = score === 1 ? 'win' : score === 0 ? 'loss' : 'draw';
+    const status = S.reviews[g.id] && S.reviews[g.id].done ? 'reviewed' : S.imported.has(g.id) && (score === 0 || (wait && g.id === wait.id)) ? 'review' : '';
+    return GU.gameRow({ rid: g.rid, res: r + (voidRes(g) ? ' void' : ''), letter: wld(r), opp: g.opp, elo: g.oppElo, color: g.color, tc: blitzOf(g) ? fmtTc(g.tc) : '', opening: GU.shortOpening(openingName(g, S.openings)), status, badge: fpBadge(g) });
+  };
+  const { groups, more } = GU.byDay(games, shown, g => localDate(g.end * 1000));
+  return GU.daysHtml({ empty: !S.games.length, more, days: groups.map(G => { const t = FP.tally(G.all, scoreG, voidRes); return { name: dayName(G.d), n: t.n, pts: t.pts, rows: G.gs.map(row) }; }) });
 }
 
 /* ---- the review (docs/specs/2026-12-16-game-review.md, lane R): the summary of a game, then the game move by move ---- */
@@ -2800,7 +2803,7 @@ function vGame(rid, plyArg, { preview = false } = {}) {
     dropBoard: () => { if (board) { board.destroy(); board = null; } }, board: () => board, demo: boardDemo, anaHere,
     full: () => go(`game-${rid}-full`), mode: m => { mode = m; },
     // the key moments are a session on the start's own address: Back from one is the start (or Games, where its preview stands beside the list)
-    enter: enterSession,
+    enter: enterSession, sicilian: hasSicilian, go,
     leave: () => {
       const sess = inSession === location.hash, on = location.hash.startsWith('#game-');
       if (sess && on && S.navDepth > 1) { inSession = null; return history.go(-2); } // (the session and the start under it)
@@ -5901,7 +5904,7 @@ const weekNow = () => {
   return weekFocus({ on: true, title: SWP[id].name, task, left: s.left });
 };
 const structUI = () => STRUCT_UI || (STRUCT_UI = makeStructUI({
-  S, view, $, esc, topbar, go, resultScreen, addXP, saveMeta, localDate, grade, modelScreen, at: AT, course: vCourse, playScreen: structPlay, srcLine: srcLine2, ready: seedOppReady, paceStart, paceCount, sicilian: hasSicilian,
+  S, view, $, esc, topbar, go, resultScreen, addXP, saveMeta, localDate, grade, modelScreen, at: AT, course: vCourse, playScreen: structPlay, srcLine: srcLine2, ready: seedOppReady, paceStart, paceCount, sicilian: hasSicilian, games: () => S.games, gameList: (games, shown) => gameList(games, shown),
   page: (o, home) => { view.innerHTML = LU.subHtml(o); wireBackTo(home); }, backLabel: () => trNow('Back to Learn'), backToWeek: () => trNow('Back'),
   fromPlan: () => S.fromPlan, nextInPlan: () => { S.autoNext = true; go('today'); },
 }));

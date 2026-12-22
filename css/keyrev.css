@@ -10,6 +10,9 @@
 body #view:has(> .kr) > .actions > button{font-size:calc(17px*var(--desk-scale,1));font-weight:700;text-transform:none;letter-spacing:0}
 /* the end: "Remember this" is the word of the screen */
 #view .bs.krend .bsay .msg{font-family:var(--f-head);font-size:calc(20px*var(--desk-scale,1));font-weight:600}
+/* the pawn structure of the game: one quiet link to its page */
+#view .bs .krstruct{display:block;margin-top:8px;padding:2px 0;font-size:calc(14px*var(--desk-scale,1));line-height:1.35;color:var(--soft);text-decoration:none}
+#view .bs .krstruct .krsname{font-weight:700;text-decoration:underline;text-underline-offset:3px}
 
 /* ----- the full game (the earlier review, all of it) ----- the same four text sizes, and three kinds of button: main, quiet, row.
    (The label badges are icons: they keep their size.) */

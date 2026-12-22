@@ -137,6 +137,9 @@ export const T = {
   pos: 'Position',
   source: 'Master games from the Lichess broadcast database (CC BY-SA 4.0).',
   load: 'The lesson could not be loaded. Check your connection and try again.',
+  // his games with the structure (js/gamestruct.js WINDOW_DAYS)
+  myGames: 'Your games with it',
+  window: 'The last 60 days',
 };
 
 export const allSamples = () => {
