@@ -187,7 +187,9 @@ export async function pages5({ url, browser: given } = {}) {
       /* every old address */
       for (const [hash, want] of Object.entries(OLD)) {
         await go('today', 250); await go(hash, 800);
-        const ok = /^[a-z]+$/.test(want) ? await pageName() === want : !!(await page.$(`#view ${want.replace(/^#view /, '')}`)) || !!(await page.$(want));
+        // a page of Settings: the last page drawn, as on a wide computer Profile's list stands beside it
+        const last = () => page.evaluate(() => [...document.querySelectorAll('#view [data-page]')].at(-1)?.dataset.page || '');
+        const ok = /^settings(-[a-z]+)?$/.test(want) ? await last() === want : /^[a-z]+$/.test(want) ? await pageName() === want : !!(await page.$(`#view ${want.replace(/^#view /, '')}`)) || !!(await page.$(want));
         check(ok, `#${hash} lands on ${want} (${await page.evaluate(() => document.querySelector('#view [data-page]')?.dataset.page || document.querySelector('#view h1, #view h2, .topbar .tt b')?.textContent || '')})`);
       }
       check(!errs.list.length, `no errors (${errs.list.slice(0, 3).join(' | ')})`);

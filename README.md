@@ -137,7 +137,7 @@ Depth 16 fits 1.5 s at the 90th percentile on both; 18 does not. His phone (full
 
 ## Coach voices
 
-Settings, Coach: Classic (today's coach, the default), Savage, Calm GM and Friend (spec: `docs/specs/2026-12-19-coach-voices.md`). `js/voice.js` is pure (no imports) and holds each voice's lines in English and Hebrew (the Hebrew is written, not translated: the Friend speaks Israeli teenage chat), the slots (`open.<label>`, `his.<label>`, `retry.*`, `key`, `won`/`lost`/`drew`, `roast.in`/`roast.out`, `drill.*`, `sign`), `tone`, `opener`, `signoff`. A voice is a tone layer: its lines never state a chess fact (no square, number or piece: `tests/voice.test.mjs` scans them), and the generators of the facts (`js/explain.js`, `js/reviewtext.js`, `js/retry.js`, `js/roast.js`, `js/roasttext.js`) never import it. `PREF.voice` (`js/looks.js`) is the pick; `app.js` `voiceBits`/`voiceLine`/`vsay` put the lines in the review's coach box and summary, the analysis board's move feedback, Retry's verdict, the roast's cover and fix cards and the drills' "right / second try / not quite". Classic adds nothing. `e2e/coachvoice.mjs` tests each voice in both languages and the picker.
+Settings > Sound and coach: Classic (today's coach, the default), Savage, Calm GM and Friend (spec: `docs/specs/2026-12-19-coach-voices.md`). `js/voice.js` is pure (no imports) and holds each voice's lines in English and Hebrew (the Hebrew is written, not translated: the Friend speaks Israeli teenage chat), the slots (`open.<label>`, `his.<label>`, `retry.*`, `key`, `won`/`lost`/`drew`, `roast.in`/`roast.out`, `drill.*`, `sign`), `tone`, `opener`, `signoff`. A voice is a tone layer: its lines never state a chess fact (no square, number or piece: `tests/voice.test.mjs` scans them), and the generators of the facts (`js/explain.js`, `js/reviewtext.js`, `js/retry.js`, `js/roast.js`, `js/roasttext.js`) never import it. `PREF.voice` (`js/looks.js`) is the pick; `app.js` `voiceBits`/`voiceLine`/`vsay` put the lines in the review's coach box and summary, the analysis board's move feedback, Retry's verdict, the roast's cover and fix cards and the drills' "right / second try / not quite". Classic adds nothing. `e2e/coachvoice.mjs` tests each voice in both languages and the picker.
 
 ## Checking lines
 
@@ -168,7 +168,7 @@ The Hebrew words are one list, `docs/he-glossary.md` (its banned words are code 
 Today is four steps: Learn 1, rated games each reviewed straight after, Learn 2, one more game (specs: `docs/specs/2026-12-22-ui-plan.md`,
 "Step 2"; the fitting: `docs/specs/2026-12-16-day-plan.md`). One main button does the next thing. `js/day.js` (pure) maps the planner's
 queues onto the steps and picks the next one; `js/todayui.js` draws Today, the game's page (`#dayplay`) and Day done (`#daydone`). The hours
-(Settings) pick the shape of the day. A session started from the plan takes its planned count
+(Settings > Training) pick the shape of the day. A session started from the plan takes its planned count
 (`S.planCap`, `planTake`), says "3 for today (20 waiting)" and ends on "Next in plan". A prep tree's new moves (none today) come first in Openings, paced to a dated
 prep's game (`treeBudget`). `js/plan.js` is pure: `plan({ hours, queues, pace, mustDos, done })`, `ewma`, the active-time timer. `js/app.js` builds the queues in `dayState`, and every session calls `paceStart(kind, items)` / `paceStop(items)` (`resultScreen` and a route change stop it). Saved in `S.meta.dayHours`, `S.meta.pace` and `daily().blockSecs` / `blockItems`; all default safely when absent. Calculation drill A plugs in at `bcDueCount` in `dayState`. Hebrew: `js/i18n-he-plan.js`.
 
@@ -202,19 +202,19 @@ Tests: `tests/skills.test.mjs`, `tests/skillui.test.mjs`, `tests/skills-he.test.
 
 ## Looks
 
-Four looks (Club Night, Arcade, Study, Classic), each light and dark, picked in Settings (`docs/specs/2026-12-17-looks.md`). A look is `css/look-<id>.css`:
+Four looks (Club Night, Arcade, Study, Classic), each light and dark, picked in Settings > Look and text (`docs/specs/2026-12-17-looks.md`). A look is `css/look-<id>.css`:
 tokens under `[data-look=<id>]` (Classic's also under `:where(:root)`, the fallback); `css/base.css` uses only those tokens. `js/looks.js` holds the names, boot
 colours, font links and the prefs migration; the head script in `index.html` sets `data-look`/`data-theme` before first paint. `CT_LOOK=<id>` runs any e2e file under a look.
 
-Board and pieces (Settings): 23 sets drawn in code in `art/` (artgen2, exported by `art/export_app.py`; the app never runs Python): sprites `lib/cm-assets/pieces/<id>.svg`,
+Board and pieces (Settings > Board and pieces): 23 sets drawn in code in `art/` (artgen2, exported by `art/export_app.py`; the app never runs Python): sprites `lib/cm-assets/pieces/<id>.svg`,
 boards `img/boards/<id>.webp`, tiles and the list `img/sets/` (`sets.json`, gallery order), move-label badges `img/marks/<label>.webp`. `PREF.set` is `look` (the look's own:
 club, arcade, study, or Classic for the Classic look), `classic` (the old pieces on `PREF.board`) or a set id; `js/board.js` resolves it with `data-look`, shows the board image
 under transparent squares and restyles the boards on screen when the set or the look changes (`assetsCache: false`). `sw.js` caches sprites and boards when first used in
 `ART` (kept across versions): bump `ART` when the art is re-exported. `e2e/art.mjs` tests it.
 
-Set skins: with "Match the app to the set" on (`PREF.setSkin`, default on; Settings under Board and pieces) and one of the 20 extra sets chosen, `<html data-skin=<id>>`
+Set skins: with "Match the app to the set" on (`PREF.setSkin`, default on; Settings > Board and pieces) and one of the 20 extra sets chosen, `<html data-skin=<id>>`
 (the head script for the first paint, `applyPrefs` on a change) gives the whole app that set's colours over the look (`css/set-skins.css`, one hand-written block
-per set in plain hex, plus the looks' private colours mapped to it), the set's mode (`data-theme`; Settings -> Colours says "Set by <set>") and a display font for
+per set in plain hex, plus the looks' private colours mapped to it), the set's mode (`data-theme`; Settings > Look and text, Colours, says "Set by <set>") and a display font for
 page titles, headlines and big numbers (`#skinfont`, a Google Fonts family with Hebrew). `SKINS` in `js/looks.js` holds each set's mode, boot colour and
 font; `tests/skins.test.mjs` checks every skin against the looks' contrast rules and the head script against `SKINS`; `e2e/skins.mjs` tests it (shots `skin-<id>-*`).
 
@@ -224,7 +224,7 @@ a tree: Or's caro, d, dragon, gr, white, Bini's Scandinavian and Grünfeld, the 
 `scoreOf`/`endFace`/`cheers` an end screen's headline), the alt text in English and Hebrew and the `<img>` (lazy, its width and height, `data-pic`); styles
 `css/pics.css` (frames and borders in tokens; the pictures keep their colours). Each roast card has its sticker; the tree cards, the opening panel (beside the
 tree's name) and the prep page's part titles their crests; the coach sits in the coach box of the review and the analysis board (one `<img>` per box, its
-picture swapped: `coachFig`), on end screens (`resultScreen`: proud from 80%, happy from half, thinking below) and empty states; Settings -> Comfort ->
+picture swapped: `coachFig`), on end screens (`resultScreen`: proud from 80%, happy from half, thinking below) and empty states; Settings > Sound and coach ->
 "Show the coach" (`PREF.coach`, default on; `body[data-coach=off]`). The effects are in `js/motion.js` (off under reduced motion, and under webdriver
 without `?motion`): the sticker's slap, sparkles on a Brilliant badge and a crack on a Blunder badge (once per move), confetti (a drill session with 80% or
 more right, a lesson's first finish or a repeat at 100%, a rank-up (once per rank), a won sparring play-out), a flame on the Day done page; CSS animations from a few nodes, no work per frame.
@@ -233,7 +233,7 @@ The service worker caches the pictures when first used (ART), never in the preca
 
 ## Games from Lichess
 
-A profile's games come from Chess.com, Lichess or both (Settings, Games to bring in: `S.meta.source`, `S.meta.ccUser`, `S.meta.liUser`; a new Lichess
+A profile's games come from Chess.com, Lichess or both (Settings > Your chess accounts, Games to bring in: `S.meta.source`, `S.meta.ccUser`, `S.meta.liUser`; a new Lichess
 name is checked with `GET /api/user/<name>` first). Spec: `docs/specs/2026-12-19-new-users.md` D2. `js/sites.js` is pure: the export's URL
 (`gamesUrl`: the first import asks for the last 90 days, 100 games, newest first; a sync asks `since` the cursor, 30 games, oldest first; `pgnInJson`,
 `clocks`, `evals`, `accuracy`, `opening`, `perfType` from the speed setting), the NDJSON body read as it arrives (`readNdjson`, which also says whether
@@ -246,7 +246,7 @@ centipawns and mates from White's side, one position later than Lichess numbers 
 new speeds ask as a first import again. `g.lev` orders a batch (`queueOrder`) and seeds the deep check (`levPlies`: the positions Lichess flags and
 the quick pass does not); the app's own analysis always runs and replaces it. Each site is its own rating series: every rating number (Me, This
 week's A -> B, the rating line, the skills' anchor, the roast's cover) reads the main site's (`mainSite()`: the only site, or for a player on both
-`S.meta.mainSite`, Settings' Main site, by default the one with the most rated games in 90 days, kept); Me shows the other site's rating small beside
+`S.meta.mainSite`, the Main site row of Settings > Your chess accounts, by default the one with the most rated games in 90 days, kept); Me shows the other site's rating small beside
 it (`js/stats.js` `onSite`, `siteRating`, `mainSiteOf`). Tests: `tests/lichess.test.mjs` (the recorded fixture
 `tests/fixtures/lichess-penguingim1.ndjson`; no network), `e2e/lichess.mjs` (lichess.org mocked).
 
@@ -266,10 +266,10 @@ until then). `e2e/desktop.mjs` checks every route at 3440, 2560 and 1920 (shots 
     npm run e2e                                  # Playwright: smoke (every route, phone and computer, English and Hebrew, about 2 minutes), e2e/fixa.mjs (practice queues), e2e/cards.mjs (move cards; CT_CARDS=7,8,9,11 picks tests) e2e/fixb.mjs (lessons, endgames, the Hebrew sweep) and e2e/plan.mjs (the day plan; `CT_E2E=plan,smoke` runs just those files, `CT_ONLY=phone-he` picks devices)
     CT_BACKUP=~/Downloads/chess-trainer-backup-2026-12-15.json npm run e2e    # the same again after loading a backup
     npm run test:rules                           # firestore.rules against the Firestore emulator (needs Java 11+; skips with a message without it): own docs only, approved verified emails only, and the ready-but-off open sign-up mode. Nothing is deployed from the repo
-    CT_E2E=ready npm run e2e                     # the daily calendar reminder (js/remind.js: an .ics download, daily, Asia/Jerusalem) and Delete my data (Settings, only on localhost with ?deldata)
+    CT_E2E=ready npm run e2e                     # the daily calendar reminder (js/remind.js: an .ics download, daily, Asia/Jerusalem) and Delete my data (Settings > Account and data, only on localhost with ?deldata)
 
 `e2e/` serves the repo on a free localhost port and opens `?dev` (memory mode, no sign-in; Firebase still loads from gstatic, so it needs network).
-On `?dev` the "Bring over your progress" card (Today) and the backup input (Settings) load a backup into memory (`loadBackupMemory` in `js/app.js`, `importBackupMemory` in `js/store.js`); in `db` mode they work as before. Screenshots go to `e2e/shots/` (ignored). Helpers (`launch`, `openApp`, `loadBackup`, `errors`, `noHorizontalScroll`, `shot`, `hebrewSweep`, and for Today `openBlock`, `startBlock`, `setHours`, `todayRows`) are in `e2e/helpers.mjs`.
+On `?dev` the "Bring over your progress" card (Today) and the backup input (Settings > Account and data) load a backup into memory (`loadBackupMemory` in `js/app.js`, `importBackupMemory` in `js/store.js`); in `db` mode they work as before. Screenshots go to `e2e/shots/` (ignored). Helpers (`launch`, `openApp`, `loadBackup`, `errors`, `noHorizontalScroll`, `shot`, `hebrewSweep`, and for Today `openBlock`, `startBlock`, `setHours`, `todayRows`) are in `e2e/helpers.mjs`.
 
 Games that arrive by themselves (`js/sync.js`, `fetchNew`/`pumpQueue` in `js/app.js`): in memory mode (`?dev`) the fetch only runs with `?dev&sync` and after a backup is loaded; chess.com is mocked in the browser tests by request interception (`e2e/sync.mjs`). `engine.search(fen, { bg: true })` is a background search: screens are served first, `engine.hold()`/`release()` keep background work out while a coach game or a timed drill is open.
 
@@ -281,7 +281,7 @@ never again; offline stops the pass quietly; a 429 or a server error backs off (
 `fair_play_violations` (not `closed` or `closed:abuse`, which get a neutral note in the review) shows the badge wherever it is listed and in the review, and its result is left
 out (`resGames`, `FP.tally`): win/draw/loss counts, points, rating and score trends, the opening scores, the price of 1...d5, the roast's results lines (`roastWeek`/`weekRows`
 `voidIds`) and the expected-score numbers; his mistakes in it stay (weak spots, drills, His threats, villains, the review, the roast's move cards). A one-time toast
-(`S.meta.fpSeen`) and a line on Today for 7 days; Settings: "Count games against closed cheaters" (`S.meta.fpCount`, off). Memory mode only with `?dev&fp` (`&fpgap=ms`, `&fpbackoff=ms`).
+(`S.meta.fpSeen`) and a line on Today for 7 days; Settings > Your chess accounts: "Count games against closed cheaters" (`S.meta.fpCount`, off). Memory mode only with `?dev&fp` (`&fpgap=ms`, `&fpbackoff=ms`).
 Tests: `tests/fairplay.test.mjs` (mocked fetch), `e2e/fairplay.mjs` (Chess.com mocked by request interception; shots `fairplay-list-*`, `fairplay-review-*`, `fairplay-toast-*`, `fairplay-today-*`).
 
 Engine lines (`js/pv.js`): a node-limited search often stops on a bound info line (`lowerbound`/`upperbound`) whose PV is 1-2 plies; `pickLines` keeps the last exact line of the same move and multipv instead when it is at most 2 plies shallower, else the bound line stays, flagged `bnd: 'lower'|'upper'` (White's point of view). `engine.search(fen, { full: true })` (the stored analysis: `analyseQuick`, `deepCheck`) searches a bound first line again (`exactFirst`) and extends any line still under 6 plies from where it ends (`lineOk`: 6+ plies, a tablebase line, or it ends the game); a failing extra search leaves the search's own answer. The quick pass gives his and his opponent's positions the same budget (`quick`), and the deep re-check also takes his moves by the rule for Or's (`recheckPlies` rule 3, at most 4 extra positions a game). Stored games analysed before carry no `anav`: `repairKick` in `js/app.js` extends their short first lines in the background (`repairGame`; stamped when none is left, else tried again at up to 2 later starts, `anavTry`; memory mode only with `?dev&repair`, `e2e/pvfix.mjs`). The seed files are repaired offline with native Stockfish:
@@ -393,7 +393,7 @@ his games' positions and the memo caches are kept across starts in IndexedDB (`j
 so a code change starts it empty), and while the first start waits on the network the trees are walked and the seed's moments worked out
 (`bootWarm`). A memoised function gets an `id` (kept by dcache) only when its module is in `CODE` of `js/dcache.js`; the cache's key starts
 with `js/version.js` V, which a release bumps with `sw.js` V (the test checks they agree). The engine (`js/engine.js`): the full engine
-on computers and on phones with 6 GB or more, lite on smaller phones (or as chosen in Settings); the full engine's build is decided once per
+on computers and on phones with 6 GB or more, lite on smaller phones (or as chosen in Settings > Engine and credits); the full engine's build is decided once per
 device (`engineFullBuild`: threaded where the page is isolated) and never downloaded twice; the first visit (no service worker, so no
 isolation) runs lite until the full one is cached. Nothing downloads at startup: background work waits for `engine.allowBackground()` (the
 first screen up and the page idle); on a returning computer whose full engine is not cached yet it may download it then, unless the
