@@ -34,7 +34,6 @@ export function chaptersOf(parts, { max = MAX_CHAPTERS } = {}) {
 }
 
 export const linesIn = chapter => chapter.subs.flatMap(s => s.lines);
-export const chapterWith = (chapters, pred) => chapters.find(c => c.subs.some(s => s.lines.some(pred))) || null;
 
 // The opening whose new line comes next, of those with a line to learn (in the plan's order): while the Alapin is parked the Open Sicilian is
 // his only answer to 1...c5, so its moves of the day come first; else they take turns, every 8 new moves. (Today's plan uses it too.)

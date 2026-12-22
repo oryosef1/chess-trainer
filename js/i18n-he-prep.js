@@ -3,7 +3,6 @@
 // openings', the trees') are not here: the screens show them as they are.
 export const HE_PREP = {
   'Prep for an opponent': 'הכנה ליריב',
-  'Prep for him': 'הכנה מולו',
   'The lines he is likely to reach against yours, how ready you are, a drill of exactly those moves, and spars against his moves.': 'הווריאנטים שהוא כנראה יגיע אליהם מול שלך, כמה אתה מוכן, תרגול של בדיוק המסעים האלה, וספארינג נגד המסעים שלו.',
   'Game date (optional)': 'תאריך המשחק (לא חובה)',
   "I'm White": 'אני לבן',
@@ -34,9 +33,8 @@ export const HE_PREP = {
   'Its players like ...⟦0⟧ and ...⟦1⟧, so those lines come first.': 'מי שמשחק אותה אוהב ...⟦0⟧ ו־...⟦1⟧, אז הווריאנטים האלה באים קודם.',
   '⟦0⟧ line · readiness ⟦1⟧': "וריאנט אחד · מוכנות ⟦1⟧",
   '⟦0⟧ lines · readiness ⟦1⟧': '⟦0⟧ וריאנטים · מוכנות ⟦1⟧',
-  'Drill': 'תרגול',
   'Spar': 'ספארינג',
-  "Drill: exactly these lines' moves, due or not, until each is right once.": 'תרגול: בדיוק המסעים של הווריאנטים האלה, גם אם עוד לא הגיע זמנם, עד שכל אחד נכון פעם אחת.',
+  "Practise his lines: exactly these lines' moves, due or not, until each is right once.": 'תרגל את הווריאנטים שלו: בדיוק המסעים של הווריאנטים האלה, גם אם עוד לא הגיע זמנם, עד שכל אחד נכון פעם אחת.',
   'Spar: three games from the first move against his own moves.': 'ספארינג: שלושה משחקים מהמסע הראשון נגד המסעים שלו.',
   'When you have White': 'כשאתה לבן',
   'When you have Black': 'כשאתה שחור',

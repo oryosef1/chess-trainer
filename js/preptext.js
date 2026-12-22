@@ -4,7 +4,6 @@
 const s = (n, one, many) => (n === 1 ? one : many);
 export const T = {
   // the entries
-  prepFor: 'Prep for him',
   prepForSub: 'The lines he is likely to reach against yours, how ready you are, a drill of exactly those moves, and spars against his moves.',
   dateLabel: 'Game date (optional)',
   imWhite: "I'm White", imBlack: "I'm Black", both: 'Both',
@@ -31,8 +30,8 @@ export const T = {
   fromOpenings: 'From his openings:',
   why: ms => (ms.length === 1 ? `Its players like ${ms[0]}, so that line comes first.` : `Its players like ${ms[0]} and ${ms[1]}, so those lines come first.`),
   head: (n, r) => s(n, `1 line · readiness ${r}%`, `${n} lines · readiness ${r}%`),
-  drill: 'Drill', spar: 'Spar',
-  drillSub: "Drill: exactly these lines' moves, due or not, until each is right once.",
+  spar: 'Spar',
+  drillSub: "Practise his lines: exactly these lines' moves, due or not, until each is right once.",
   sparSub: 'Spar: three games from the first move against his own moves.',
   whenWhite: 'When you have White', whenBlack: 'When you have Black',
   linesHead: 'The lines he is likely to reach',

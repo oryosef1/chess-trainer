@@ -3,7 +3,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { Chess } from '../lib/chess.js';
-import { chaptersOf, linesIn, chapterWith, pickNew, nextStep, surpriseStart, followUp, firstSentence, MAX_CHAPTERS, SUR_PER_DAY } from '../js/openpage.js';
+import { chaptersOf, linesIn, pickNew, nextStep, surpriseStart, followUp, firstSentence, MAX_CHAPTERS, SUR_PER_DAY } from '../js/openpage.js';
 import { PIECES } from '../js/caro.js';
 import { DRPIECES } from '../js/dragon.js';
 import { WPIECES } from '../js/white.js';
@@ -54,8 +54,7 @@ test('every other opening: at most 8 chapters, every line once, and each group k
 
 test('a chapter is found by a line in it', () => {
   const ch = chaptersOf(white());
-  assert.equal(chapterWith(ch, x => x.id === NPIECES[0].id).id, 'najdorf');
-  assert.equal(chapterWith(ch, () => false), null);
+  assert.equal(ch.find(c => linesIn(c).some(x => x.id === NPIECES[0].id)).id, 'najdorf');
 });
 
 test('the next new line: the Open Sicilian first while the Alapin is parked, else the openings take turns', () => {
