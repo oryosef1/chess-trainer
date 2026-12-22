@@ -43,6 +43,9 @@ export function primaryButton(root) {
   const i = pickPrimary(bs.map(b => ({ marked: b.dataset.key === 'enter', bar: !!b.closest('.actions') })));
   return i < 0 ? null : bs[i];
 }
+// every button on screen that is drawn filled, as a screen's main one (js/app.js: a list beside a detail keeps only one)
+export const mainButtons = root => [...root.querySelectorAll('button')].filter(b => !b.matches(SECONDARY) && !b.closest(NOT_HERE) && shown(b)
+  && (b.dataset.key === 'enter' || !!b.closest('.actions') || b.matches('.t2main, :not([class]), [class=""]')));
 export const hintButton = root => [...root.querySelectorAll(HINT)].find(usable) || null;
 export function backButton() {
   const lb = document.getElementById('leavebar'); if (lb) return lb.querySelector('#lstay');

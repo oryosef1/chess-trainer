@@ -51,7 +51,7 @@ import { T as PBT } from './persbottext.js';
 import * as HU from './human.js'; // the "Human" opponent: Maia-1 picks the move a player of that rating would make (docs/specs/2026-12-19-human-bot.md)
 import { T as SPT } from './spartext.js';
 const HUT = { loading: 'Loading the human opponent…', failed: "Couldn't load the human opponent: playing the 1500 engine for now", after: 'After the book he plays:', club: 'Like your opponents', human: 'Like a human' };
-import { installKeys } from './keys.js';
+import { installKeys, mainButtons } from './keys.js';
 import { gradeMove, retryPlies, nextPly, nearestPly, sameMove } from './retry.js';
 import * as RVL from './rvlines.js';
 import { T as LT } from './rvlinestext.js';
@@ -1466,6 +1466,11 @@ function deskSplit(h, views) {
 }
 // the game Games opens by itself: the newest loss not reviewed yet, else the newest game (js/desk.js pickGame)
 const deskPick = () => DK.pickGame(S.games, { lost: g => S.cls[g.id] && S.cls[g.id].score === 0, reviewed: g => !S.imported.has(g.id) || !!(S.reviews[g.id] && S.reviews[g.id].done) });
+// one main button a screen: while the detail has its own, the list's ("Review your last game") is drawn as a secondary one
+function deskOneMain() {
+  const b = SPLIT && SPLIT.aside.querySelector('.t2main'); if (!b) return;
+  b.classList.toggle('alt', SPLIT.aside.isConnected && mainButtons(view).some(x => !SPLIT.aside.contains(x)));
+}
 // the aside in the page while its split is the screen; the body's classes: session (a training screen: no tabs, the bottom bar), dsk-split, dsk-top
 function deskAttach() {
   const on = !!SPLIT && SPLIT.hash === curHash() && !inSession && !view.querySelector(':scope > .boardwrap');
@@ -3847,6 +3852,7 @@ function prepByOpeningWire() {
 }
 
 /* -- the page -- */
+const PREP_SHOWN = 3;
 function vPrep(id) {
   if (!id) return vScout();
   const prep = prepById(id); if (!prep) return go('prep');
@@ -3855,11 +3861,11 @@ function vPrep(id) {
   const src = prep.mode === 'games'
     ? `<span class="tag" data-notr>${prep.site === 'lichess' ? 'Lichess' : 'Chess.com'}</span>`
     : '';
-  const srcLine = prep.mode === 'games' ? `<p class="soft">${esc(PT.fromGames(prep.parts[0].n, prep.parts[0].slow))}</p>`
-    : `<p class="soft"><span>${esc(PT.fromOpenings)}</span> <span data-notr>${esc(prep.openings.join(' · '))}</span></p>`;
+  const srcLine = prep.mode === 'games' ? `<span>${esc(PT.fromGames(prep.parts[0].n, prep.parts[0].slow))}</span>`
+    : `<span><span>${esc(PT.fromOpenings)}</span> <span data-notr>${esc(prep.openings.join(' · '))}</span></span>`;
   const reason = prep.mode === 'opening' ? prep.parts.filter(pt => pt.why && pt.why.length).map(pt => `<p class="soft prepwhy"><b><bdi data-notr>${esc(PR.shortName(prep.openings[0]))}</bdi></b><span>:</span> <span>${esc(PT.why(pt.why.map(m => '...' + m)))}</span></p>`).join('') : '';
-  const head = `<section class="prephead"><div class="opwho"><b data-notr>${esc(prep.name)}</b>${src}</div>${srcLine}${reason}
-    ${when ? `<p class="soft" id="pwhen">${esc(when)}</p>` : ''}
+  // (his name is in the top bar, so the head is one row of facts, the readiness and its bar)
+  const head = `<section class="prephead"><div class="opfacts">${src}${srcLine}${when ? `<span id="pwhen">${esc(when)}</span>` : ''}</div>${reason}
     <p><b>${esc(PT.head(R.n, R.all.pct))}</b></p><div class="meter"><i class="good" style="width:${R.all.pct}%"></i></div></section>`;
   const parts = prep.parts.map((pt, pi) => {
     const t = prep.parts.length > 1 ? (pt.side === 'w' ? PT.whenWhite : PT.whenBlack) : PT.linesHead;
@@ -3867,8 +3873,8 @@ function vPrep(id) {
       const r = R.per[pi][k].r, re = L.reach;
       const reach = re ? (re.n ? PT.reached(re.n, pct0(re.pts, re.n)) : re.last && re.last.ply > 0 ? PT.stopsAt(SP.plyText(re.last.ply - 1, L.san[re.last.ply - 1]), re.last.n, pct0(re.last.pts, re.last.n)) : PT.noneReached) : '';
       const shown = L.san.length > 16 ? lineText(L.san.slice(0, 16)) + ' …' : lineText(L.san);
-      return `<button type="button" class="item prepline" data-line="${pi}:${k}"><span><span class="pl-moves" data-notr>${esc(shown)}</span>${reach ? `<br><small>${esc(reach)}</small>` : ''}<br><small>${esc(PT.readyRow(r.pct, r.known, r.total, r.due))}</small><span class="meter"><i class="good" style="width:${r.pct}%"></i></span></span><span class="tag">${Math.max(1, Math.round(L.p * 100))}%</span></button>`;
-    }).join('');
+      return `<button type="button" class="item prepline" data-line="${pi}:${k}"><span><span class="pl-moves" data-notr>${esc(shown)}</span>${reach ? `<small>${esc(reach)}</small>` : ''}<small>${esc(PT.readyRow(r.pct, r.known, r.total, r.due))}</small><span class="meter"><i class="good" style="width:${r.pct}%"></i></span></span><span class="tag">${Math.max(1, Math.round(L.p * 100))}%</span></button>`;
+    });
     const habit = pt.prepTree ? `<div class="helpbox" id="preptree"><p><span>${esc(PT.prepTree)}</span> <b data-notr>${esc(pt.prepTree)}</b></p></div>`
       : pt.habit ? (() => {
         const h = pt.habit, out = [`<p><b>${esc(PT.habitWarn(SP.plyText(h.ply, h.prep), SP.plyText(h.ply, h.usual), h.n, h.total))}</b></p>`];
@@ -3885,15 +3891,22 @@ function vPrep(id) {
     const wrong = prep.mode === 'games' ? moreHtml(`<div class="list pwrong"><p class="soft">${esc(PT.wrongWait)}</p></div>`, { id: `pwrong-${pi}`, cls: 'opmore opblock pwrongbox', summary: PT.wrongHead }) : '';
     // the crests of the trees its lines go through (else of his trees of that colour), beside the part's title
     const tk = [...new Set(pt.lines.flatMap(L => L.trees || []))], crs = PICS.crestsOf(tk.length ? tk.map(k => TREES[k]) : sideTrees(pt.side)).slice(0, 2);
-    return `<section class="prepart"><h2>${crs.map(id => PICS.img('crest', id, { size: 30, lang: getLang(), cls: 'crest' })).join('')}${esc(t)}</h2>${habit}${pt.lines.length ? `<p class="note">${esc(PT.linesNote)}</p><div class="list">${rows}</div>` : `<p class="soft">${esc(PT.noLines)}</p>`}</section>${gaps}${wrong}`;
+    // the likeliest lines are on the page, the others behind one row (the page is about one phone screen; a warning takes a line's room)
+    const shown = habit ? PREP_SHOWN - 1 : PREP_SHOWN, top = rows.slice(0, shown).join(''), more = rows.length > shown
+      ? moreHtml(`<div class="list">${rows.slice(shown).join('')}</div>`, { id: '', cls: 'opmore opblock plines', summary: PT.moreLines(rows.length - shown) }) : '';
+    const crests = crs.map(id => PICS.img('crest', id, { size: 30, lang: getLang(), cls: 'crest' })).join('');
+    const body = `${habit}${pt.lines.length ? `<div class="list">${top}</div>${more}` : `<p class="soft">${esc(PT.noLines)}</p>`}`;
+    // a prep for both colours: the first colour is on the page, the other one behind a row with its name
+    return pi ? moreHtml(`<section class="prepart">${body}</section>${gaps}${wrong}`, { id: '', cls: 'opmore opblock pside', summary: t })
+      : `<section class="prepart"><h2>${crests}${esc(t)}</h2>${body}</section>${gaps}${wrong}`;
   }).join('');
   const notLearned = R.all.total - R.all.known;
-  const rest = `${sparOppRow()}<p class="note">${esc(PT.drillSub)}</p><p class="note">${esc(PT.sparSub)}</p>
+  const rest = `<p class="note">${esc(PT.linesNote)}</p>${notLearned ? `<p class="note" id="pnotl">${esc(PT.notLearned(notLearned))}</p>` : ''}${sparOppRow()}<p class="note">${esc(PT.drillSub)}</p><p class="note">${esc(PT.sparSub)}</p>
     <label class="soft" for="pdate2">${esc(PT.dateLabel)}</label><input type="date" id="pdate2" class="field" value="${esc(prep.date || '')}">
     ${prep.mode === 'games' && prep.user ? `<a class="opelse" id="prescout" href="#scout-${prep.site}-${esc(prep.user)}">Scout him again</a>` : ''}
     <div class="row">${prep.date && !prep.dismissed && dl >= 0 ? `<button type="button" class="ghost" id="phide">${esc(PT.dismiss)}</button>` : ''}<button type="button" class="ghost" id="pdel">${esc(PT.del)}</button></div>`;
   view.innerHTML = topbar('Next opponent', { sub: PT.against, subName: prep.name, close: 'prep' })
-    + opponentHtml(`${head}${notLearned ? `<p class="note" id="pnotl">${esc(PT.notLearned(notLearned))}</p>` : ''}${parts}${moreHtml(rest)}`,
+    + opponentHtml(`${head}${parts}${moreHtml(rest)}`,
       { page: 'prep', main: { id: 'pdrill', label: 'Practise his lines' }, quiet: { id: 'pspar', label: PT.spar } });
   if (window.__ct) window.__ct.prep = { id: prep.id, prep, ready: R };
   $('#pdrill').onclick = () => prepDrill(prep);
@@ -8922,15 +8935,19 @@ function vPlay() {
 }
 function coachGame({ color, mode, routine = false, clock = null, resume = null, persona = null }) { // persona: a person's bot (js/persbotui.js makePersona) in place of the engine
   enterSession(); cleanup(); paceStart('coach', 1);
-  S.guard = { msg: 'Leave this game? You can continue it later from Play the coach.', idle: () => !hist.slice(1).some((h, k) => new Chess(hist[k].fen).turn() === color) }; holdEngine(); // (idle: none of HIS moves made yet (a Black player's game begins with the engine's), so nothing to lose: Back leaves without asking)
+  S.guard = { msg: persona ? PBT.leaveMsg : 'Leave this game? You can continue it later from Play the coach.', idle: () => !hist.slice(1).some((h, k) => new Chess(hist[k].fen).turn() === color) }; holdEngine(); // (idle: none of HIS moves made yet (a Black player's game begins with the engine's), so nothing to lose: Back leaves without asking)
   const coached = mode === 'coached';
   LEVELS.coach = { label: 'adaptive', window: coachWindow() };
   const startFen = new Chess().fen();
   const hist = [{ fen: startFen, uci: null, san: null }];
   if (resume) { const c = new Chess(); for (const san of resume.sans) { let mv; try { mv = c.move(san); } catch (e) { break; } hist.push({ fen: c.fen(), uci: mv.lan, san: mv.san, capture: !!mv.captured, check: /[+#]/.test(mv.san) }); } }
-  const keepGame = () => { if (persona) return; try { localStorage.setItem(coachKey(), JSON.stringify({ color, mode, routine, clock, sans: hist.slice(1).map(h => h.san), myTime, hisTime, at: Date.now() })); } catch (e) { /* no storage */ } };
+  const keepGame = () => {
+    const sans = hist.slice(1).map(h => h.san);
+    if (persona) return persona.keep({ color, mode, clock, sans, myTime, hisTime, asked, spotted }); // a bot's game is kept by js/persbotui.js, beside the coach's
+    try { localStorage.setItem(coachKey(), JSON.stringify({ color, mode, routine, clock, sans, myTime, hisTime, at: Date.now() })); } catch (e) { /* no storage */ }
+  };
   const swings = [];
-  let asked = 0, spotted = 0, busy = true, ended = false, retryUsed = false, mine = null, prevW = 50, decisive = 0;
+  let asked = (resume && resume.asked) || 0, spotted = (resume && resume.spotted) || 0, busy = true, ended = false, retryUsed = false, mine = null, prevW = 50, decisive = 0;
   // the opening book: your own repertoire tree. The engine plays its lines, and you are corrected when you leave yours.
   let bookTree = color === 'w' && hasRep() && !persona ? slotBook('w') : null, bookHere = null, bookLeft = null, bookPlan = null, checks = 0, checksRight = 0;
   const metLines = new Set();
@@ -9204,7 +9221,8 @@ function coachGame({ color, mode, routine = false, clock = null, resume = null, 
   function end(score, text) {
     if (ended) return;
     S.guard = null; stopClock(); if (tick) clearInterval(tick);
-    ended = true; busy = true; board.disable(); board.onMove = null; coachForget();
+    ended = true; busy = true; board.disable(); board.onMove = null;
+    if (persona) persona.forget(); else coachForget(); // (only this game's place: a bot's game leaves the coach's unfinished game alone)
     if (score === 1) sfx.good(); else if (score === 0) sfx.bad();
     if (!persona) S.meta.coachWindow = Math.max(0, Math.min(260, coachWindow() + (score === 1 ? -15 : score === 0 ? 20 : 0))); // (the coach's strength follows games against the coach only)
     const rec = S.meta.coach || { games: 0, wins: 0, draws: 0, losses: 0, asked: 0, spotted: 0 };
@@ -9250,7 +9268,7 @@ function coachGame({ color, mode, routine = false, clock = null, resume = null, 
     };
   }
   // against a person's bot: where his book ended, and the way to his repertoire (the opponent's prep)
-  function personEnd() { const e = PERSON.endHtml(persona); return `<div class="helpbox"><p><b>${esc(PBT.bookH)}</b></p><p>${esc(e.text)}</p><div class="row"><a class="btnlink" href="${e.repHref}">${esc(e.repLabel)}</a></div></div>`; }
+  function personEnd() { const e = PERSON.endHtml(persona); return `<div class="helpbox"><p><b>${esc(PBT.bookH)}</b></p><p>${esc(e.text)}</p><div class="row"><a class="btnlink quiet" href="${e.repHref}">${esc(e.repLabel)}</a></div></div>`; }
   // where your time went, and whether your long thinks paid off
   function clockReport() {
     if (!CK || !spentLog.length) return '';
@@ -9264,13 +9282,14 @@ function coachGame({ color, mode, routine = false, clock = null, resume = null, 
       ${long.length ? `<p><span>Longest thinks:</span> ${long.map(x => `<span>move ${x.n} (${Math.round(x.ms / 1000)} s${badAt.has(x.n) ? ', and it was a mistake' : ''})</span>`).join(', ')}.</p>` : ''}
       ${long.some(x => badAt.has(x.n)) ? '<p>A long think ended in a mistake. When you think long, don\'t go deeper into your own idea: check his checks, captures and threats at the end of your line.</p>' : o > goal ? '<p>The opening took too long. Learn your lines until they are fast, and keep the time for the middlegame.</p>' : '<p>Good time use.</p>'}</div>`;
   }
-  if (resume && hist.length >= 2 && color === 'b' && hasRep()) bookTree = slotBook(hist[1].san === 'e4' ? 'e4' : 'd');
+  if (resume && hist.length >= 2 && color === 'b' && hasRep() && !persona) bookTree = slotBook(hist[1].san === 'e4' ? 'e4' : 'd');
   if (resume) movesLine();
-  engine.start().then(() => (hist[hist.length - 1].fen.split(' ')[1] === color ? myTurn() : engineTurn())).catch(err => say('The engine could not start: ' + err.message, 'bad'));
+  if (persona) keepGame(); // (from the start, so a reload before the first move keeps the colour and the clock)
+  engine.start().then(() => (resume && gameOver()) || (hist[hist.length - 1].fen.split(' ')[1] === color ? myTurn() : engineTurn())).catch(err => say('The engine could not start: ' + err.message, 'bad'));
 }
 
 // Play a person (js/persbotui.js): the entry, a player's card, his repertoire; the game itself is coachGame with a `persona`
-const PERSON = makePersonUI({ S, view, $, esc, nm, ic, topbar, go, saveMeta, store, scoutGames, lineText, coachGame, clockChoices, accuracy: g => { const a = accuracy(g); return a && typeof a.me === 'number' ? a.me : null; },
+const PERSON = makePersonUI({ S, view, $, esc, nm, ic, topbar, go, saveMeta, store, scoutGames, lineText, coachGame, clockChoices, at: AT, fresh: () => !FROM, accuracy: g => { const a = accuracy(g); return a && typeof a.me === 'number' ? a.me : null; },
   ownRecords: () => S.games, labelsOf: g => { const l = S.labels[g.id]; return l && !l.lazy ? l : null; }, myName: () => USER,
   fallback: async fen => { try { await engine.start(); const r = await engine.search(fen, { nodes: 60000, multipv: 5 }); return r.l.length ? pickReply(r, fen, '1500') : null; } catch (e) { return null; } } });
 
@@ -11320,6 +11339,7 @@ async function bootWarm(rep, url) {
     }
   }).observe(view, { childList: true, subtree: true });
   new MutationObserver(deskAttach).observe(view, { childList: true }); // session (a top bar: a training screen) or, on a computer, a list and its detail
+  new MutationObserver(deskOneMain).observe(view, { childList: true, subtree: true, attributes: true, attributeFilter: ['hidden', 'disabled', 'open'] });
   // tapping the tab of the page you're already on (or a link to it) still opens it fresh
   document.addEventListener('click', e => {
     const a = e.target.closest('a[href^="#"]');

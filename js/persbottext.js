@@ -67,6 +67,12 @@ export const T = {
   endAt: n => `His book ended at move ${n}.`,
   playAgain: 'Play him again',
   playAgainMe: 'Play my bot again',
+  // a game left unfinished (kept a day on this device)
+  leaveMsg: "Leave this game? You can continue it later from this player's page.",
+  held: 'Unfinished game',
+  heldLine: (c, n) => `You play ${c === 'w' ? 'White' : 'Black'}, ${n} ${s(n, 'move', 'moves')} played.`,
+  cont: 'Continue',
+  newGame: 'New game',
   // the repertoire
   repTitle: 'His repertoire',
   repTitleMe: 'My repertoire',
@@ -92,6 +98,7 @@ export function allSamples() {
       case 'plays': case 'capped': case 'left': case 'leftMe': out.push(v(1650)); break;
       case 'castleShort': case 'castleLong': case 'castleNone': case 'blunders': case 'inBook': case 'repScore': case 'repScoreMe': out.push(v('75%')); break;
       case 'bookSize': out.push(v(214, 180)); break;
+      case 'heldLine': for (const c of ['w', 'b']) for (const n of [1, 2, 12]) out.push(v(c, n)); break;
       case 'repGames': out.push(v(1, '5%'), v(10, '48%')); break;
       default: throw new Error('allSamples: no sample for ' + k);
     }

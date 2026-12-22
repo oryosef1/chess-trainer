@@ -61,6 +61,7 @@ export const T = {
   wrongRow: (mv, n, p) => `He often plays ${mv} here (${n} games, he scored ${p}%).`,
   wrongNone: 'No clear weak move of his in these lines.',
   wrongOffline: 'His games are not on this device. Scout him again to check his moves.',
+  moreLines: n => s(n, '1 more line', `${n} more lines`),
   noLines: 'Your trees for this colour have no lines against what he plays.',
   dismiss: 'Hide this prep',
   // after the game's date: one question on Openings, and the folded row of the preps put away
@@ -96,7 +97,7 @@ export function allSamples() {
     if (k === 'xpWhy') { add(`+5 XP · ${v}`); continue; }
     if (typeof v === 'string') { add(v); continue; }
     switch (k) {
-      case 'daysLeft': case 'notLearned': case 'sparRow': case 'awayHead': add(v(1), v(3), v(12)); break;
+      case 'daysLeft': case 'notLearned': case 'sparRow': case 'awayHead': case 'moreLines': add(v(1), v(3), v(12)); break;
       case 'fromGames': add(v(1, false), v(20, false), v(16, true)); break;
       case 'why': add(v(['...d6']), v(['...d6', '...Nf6'])); break;
       case 'head': add(v(1, 54), v(6, 54), v(3, 0)); break;

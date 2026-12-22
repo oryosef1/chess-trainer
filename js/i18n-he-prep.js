@@ -41,6 +41,8 @@ export const HE_PREP = {
   'Its players like ...⟦0⟧ and ...⟦1⟧, so those lines come first.': 'מי שמשחק אותה אוהב ...⟦0⟧ ו־...⟦1⟧, אז הווריאנטים האלה באים קודם.',
   '⟦0⟧ line · readiness ⟦1⟧': "וריאנט אחד · מוכנות ⟦1⟧",
   '⟦0⟧ lines · readiness ⟦1⟧': '⟦0⟧ וריאנטים · מוכנות ⟦1⟧',
+  '⟦0⟧ more line': 'עוד וריאנט אחד',
+  '⟦0⟧ more lines': 'עוד ⟦0⟧ וריאנטים',
   'Spar': 'ספארינג',
   "The practice: exactly these lines' moves, due or not, until each is right once.": 'התרגול: בדיוק המסעים של הווריאנטים האלה, גם אם עוד לא הגיע זמנם, עד שכל אחד נכון פעם אחת.',
   'Spar: three games from the first move against his own moves.': 'ספארינג: שלושה משחקים מהמסע הראשון נגד המסעים שלו.',

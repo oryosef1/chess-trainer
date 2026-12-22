@@ -76,5 +76,6 @@ export const HE_PERSBOT = {
   'He scores ⟦0⟧': 'הציון שלו: ⟦0⟧',
   'You score ⟦0⟧': 'הציון שלך: ⟦0⟧',
   'Not enough games to see his lines yet.': 'עוד אין מספיק משחקים כדי לראות את הווריאנטים שלו.',
+  "Leave this game? You can continue it later from this player's page.": 'לצאת מהמשחק? תוכל להמשיך אותו אחר כך מהדף של השחקן.',
   'The percentage is his share of his games with that colour. The score is how he did in them: a win is ⟦0⟧, a draw ⟦1⟧.': 'האחוז הוא החלק שלו מהמשחקים שלו עם הצבע הזה. הציון הוא איך הוא הצליח בהם: ניצחון הוא ⟦0⟧, תיקו הוא ⟦1⟧.',
 };
