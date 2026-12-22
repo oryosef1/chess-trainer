@@ -18,4 +18,9 @@ export const HE_OPENINGS = {
   'Against ⟦0⟧: the Icelandic (⟦1⟧)': 'נגד ⟦0⟧: האיסלנדית (⟦1⟧)',
   'Against ⟦0⟧: the Portuguese (⟦1⟧)': 'נגד ⟦0⟧: הפורטוגזית (⟦1⟧)',
   'White avoids ⟦0⟧': 'הלבן נמנע מ־⟦0⟧',
+  // a line and the surprise that may follow it
+  'Play it out': 'שחק את זה עד הסוף',
+  'Black plays something else': 'השחור משחק משהו אחר',
+  'White plays something else': 'הלבן משחק משהו אחר',
+  'Your openings': 'הפתיחות שלך',
 };

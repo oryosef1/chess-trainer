@@ -52,6 +52,13 @@ export function nextStep({ due = 0, learnable = [], block = () => '', ...pick })
   return learnable.length ? { kind: 'blocked', why: block(learnable[0]) } : { kind: 'done' };
 }
 
+// the first sentence of a plan, for the one line under the board (the whole text stays under "More"); in Hebrew the stop may sit
+// inside a move's isolate. A sentence of one to three words ("The main line.", "Equal.") is a label: the next one goes with it.
+export function firstSentence(text) {
+  const [one = '', two] = String(text || '').split(/(?<=[.!?]\u2069?)\s+(?=[A-Z\u0590-\u05FF\u2066])/);
+  return two && one.split(/\s+/).length <= 3 ? `${one} ${two}` : one;
+}
+
 const posOf = c => c.fen().split(' ').slice(0, 3).join(' ');
 const bare = san => (san || '').replace(/[+#!?]/g, '');   // (the line's own move is no surprise)
 // the deepest ply of a line where his surprise (item: the position after it, and the move) starts, or -1. side: the player's colour.

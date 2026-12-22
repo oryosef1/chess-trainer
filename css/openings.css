@@ -43,6 +43,7 @@ html.rtl .opmore:not([open]) > summary::before,html.rtl .lmore:not([open]) > sum
 /* a line's page (the board screen): its closed "More", and the one sentence of the plan */
 .lmore{margin:4px 0 0}
 .lmore h3{margin:14px 0 8px}
+.bs .lmore > summary,.bs .lmore h3{font-size:calc(17px*var(--desk-scale,1))}
 
 @media (max-width:999px){
   body:has(main#view > .t2.op) .savestate{bottom:calc(var(--tabs-h) + env(safe-area-inset-bottom) + 126px)}

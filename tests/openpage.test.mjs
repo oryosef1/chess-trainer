@@ -3,7 +3,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { Chess } from '../lib/chess.js';
-import { chaptersOf, linesIn, chapterWith, pickNew, nextStep, surpriseStart, followUp, MAX_CHAPTERS, SUR_PER_DAY } from '../js/openpage.js';
+import { chaptersOf, linesIn, chapterWith, pickNew, nextStep, surpriseStart, followUp, firstSentence, MAX_CHAPTERS, SUR_PER_DAY } from '../js/openpage.js';
 import { PIECES } from '../js/caro.js';
 import { DRPIECES } from '../js/dragon.js';
 import { WPIECES } from '../js/white.js';
@@ -106,4 +106,15 @@ test('one surprise follows: the last line done, its deepest one, at most 3 a day
   assert.equal(followUp({ lines: [italian], due, asked: SUR_PER_DAY }), null);
   assert.equal(followUp({ lines: [italian], due: [c] }), null);
   assert.equal(followUp({ lines: [], due }), null);
+});
+
+test('the one sentence of a plan is its first one, with moves and numbers left whole', () => {
+  assert.equal(firstSentence('Castle and play 3...c5. Then the bishop goes to 4.Bg5.'), 'Castle and play 3...c5.');
+  assert.equal(firstSentence('One sentence only'), 'One sentence only');
+  assert.equal(firstSentence('The main line. Then castle. And push.'), 'The main line. Then castle.');
+  assert.equal(firstSentence('שחק עכשיו את \u2066c5\u2069.\u2069 ואז המשך.'), 'שחק עכשיו את \u2066c5\u2069.\u2069');
+  for (const P of [...PIECES, ...DRPIECES, ...WPIECES, ...NPIECES]) {
+    const one = firstSentence(P.plan.text);
+    assert.ok(P.plan.text.startsWith(one) && /[.!?]$/.test(one), `${P.id}: ${one}`);
+  }
 });

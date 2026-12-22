@@ -68,7 +68,7 @@ import { migratePrefs, needsPicker, LOOKS, LOOK_IDS, fontHref, bootBg, logLook, 
 import { initI18n, setLang, getLang, setNames, trNow, heHours, setName } from './i18n.js';
 import { day as planDay, weekFocus, learnedFirst, gameStart, FIVE_ITEMS } from './day.js';
 import { todayHtml, playHtml, doneHtml, profileButton, backButton } from './todayui.js';
-import { chaptersOf, linesIn, pickNew as pickOpening, nextStep as openingStep, followUp } from './openpage.js';
+import { chaptersOf, linesIn, pickNew as pickOpening, nextStep as openingStep, followUp, firstSentence } from './openpage.js';
 import { openingsHtml, openingHtml, moreHtml, reviewLabel, nextReason, textReason } from './openui.js';
 import * as motion from './motion.js';
 import * as PICS from './pics.js';
@@ -4330,17 +4330,22 @@ function vCaroLine(...parts) {
   const qfen = sanLine(moves.slice(0, qk).join(' ')).fen;
   const wrong = Q.options.filter((o, i) => i !== Q.answer && typeof o === 'object');
   const trap = TRAPS[P.id] || P0.trap;
-  view.innerHTML = `${topbar(P.name, { sub: parked ? 'Switched off' : it ? `Learned · ${!st.n ? 'no moves yet' : st.due ? `${st.due} of ${st.n} moves due` : `next move ${egDaysLike(st.nextDue)}`}` : 'Not learned yet', close: T.route })}
-    <div class="boardwrap"><div class="board" id="b"></div>${navHtml()}</div>
-    <section class="panel"><p class="linemoves">${moves.map((m, n) => `${n % 2 === 0 ? (n / 2 + 1) + '.' : ''}${m}`).join(' ')}</p>
-      <div id="expl" class="explwrap"></div>
+  // the board screen (js/bscreen.js): the board, the moves, one sentence of the plan, one main button; the rest behind one closed "More"
+  const due = st ? st.due : 0;
+  view.innerHTML = bsHtml(topbar(P.name, { sub: parked ? 'Switched off' : it ? `Learned · ${!st.n ? 'no moves yet' : due ? `${due} of ${st.n} moves due` : `next move ${egDaysLike(st.nextDue)}`}` : 'Not learned yet', close: T.route }),
+    { nav: navHtml(), extra: `<p class="linemoves">${moves.map((m, n) => `${n % 2 === 0 ? (n / 2 + 1) + '.' : ''}${m}`).join(' ')}</p>` });
+  view.querySelector('.panel.bs').dataset.page = 'line';
+  $('#prompt').innerHTML = `<span data-notr>${esc(firstSentence(trNow(P.plan.text)))}</span>`;
+  $('#why').innerHTML = `${parked ? '<div class="helpbox warn" id="parkednote"><p>This line is switched off, so nothing from it comes up. Your progress is saved. To switch it back on: <a href="#openings">Openings</a>.</p></div>' : ''}
+    ${moreHtml(`<div id="expl" class="explwrap"></div>
       <div class="helpbox"><p><b>The plan from here</b></p><p>${esc(P.plan.text)}</p></div>
-      ${parked ? '<div class="helpbox warn" id="parkednote"><p>This line is switched off, so nothing from it comes up. Your progress is saved. To switch it back on: <a href="#openings">Openings</a>.</p></div>' : ''}
       ${P0.from >= 2 ? leadRow() : ''}
-      ${wrong.length ? `<h3 style="margin:16px 0 8px">Natural moves that are wrong</h3><div class="list">${wrong.map((o, i) => `<button type="button" class="item" data-w="${i}"><span><b>${esc(o.t)}</b></span></button>`).join('')}</div><div id="wwhy"></div>` : ''}
-      ${trap ? `<h3 style="margin:16px 0 8px">A trap to know</h3><div class="helpbox warn"><p>${esc(trap.text)}</p><div id="trap"></div></div>` : ''}
-    </section>
-    <div class="actions">${parked ? '' : `<button type="button" class="alt" id="sparit">${esc(SPT.sparIt)}</button><button type="button" class="alt" id="rev">${it ? 'Review it' : 'Learn it'}</button>`}<button type="button" id="play">Play on from here</button></div>`;
+      ${wrong.length ? `<h3>Natural moves that are wrong</h3><div class="list">${wrong.map((o, i) => `<button type="button" class="item" data-w="${i}"><span><b>${esc(o.t)}</b></span></button>`).join('')}</div><div id="wwhy"></div>` : ''}
+      ${trap ? `<h3>A trap to know</h3><div class="helpbox warn"><p>${esc(trap.text)}</p><div id="trap"></div></div>` : ''}
+      ${parked ? '' : '<button type="button" class="alt" id="play">Play on from here</button>'}`, { id: 'lmore', cls: 'lmore' })}`;
+  $('#act').innerHTML = parked ? btns(['play', 'Play on from here'])
+    : !it || due ? btns(['sparit', 'Play it out', 'alt'], ['rev', it ? 'Review it' : 'Learn it'])
+    : btns(['sparit', 'Play it out']);
   board = new Board($('#b'), { fen: end.fen, orientation: T.side });
   board.lastMove(end.u[end.u.length - 1]);
   let shownU = end.u; // the moves from move 1 to the position on the board (the trap's steps: boardDemo's from)
@@ -4392,15 +4397,17 @@ function runPieces(queue, { onDone = null } = {}) {
   const nextPiece = () => {
     cleanup();
     if (qi >= queue.length && onDone) return onDone();
-    if (qi >= queue.length) {
-      const nx = treeNext(T), block = nx ? learnBlock(T) : '';
+    if (qi >= queue.length) return surAfter(queue.map(q => ({ moves: q.P.moves, side: T.side })), () => {
+      cleanup();
+      const nx = treeNext(T), block = nx ? learnBlock(T) : '', more = !!nx && !block, last = queue[queue.length - 1].P;
       resultScreen(T.name, T.route, 'Done',
         `<p>${treeLearned(T).length} of ${T.P.length} lines learned.${nx ? ` Next: ${esc(nx.name)}.` : ''}</p>${block ? `<p class="note">${esc(block)}</p>` : ''}`,
-        `<button type="button" class="alt" id="totree">Back to the tree</button>${nx && !block ? '<button type="button" id="more">Learn the next one</button>' : ''}`);
-      if (nx && !block) $('#more').onclick = () => startLearn(nx);
-      $('#totree').onclick = () => go(T.route);
-      return;
-    }
+        more ? '<button type="button" class="alt" id="sparit">Play it out</button><button type="button" id="more">Learn the next one</button>'
+          : '<button type="button" class="alt" id="totree">Back to the tree</button><button type="button" id="sparit">Play it out</button>');
+      if (more) $('#more').onclick = () => startLearn(nx);
+      else $('#totree').onclick = () => go(T.route);
+      $('#sparit').onclick = () => go(`spar-${T.key}-p-${last.id}`);
+    });
     const { P } = queue[qi];
     piece(P, 'learn', () => { qi++; nextPiece(); });
   };
@@ -4422,6 +4429,7 @@ function reviewSession({ runs, total }) {
   const sess = { total, answered: 0, right: 0, slips: [], redo: false, redoTotal: 0, redoDone: 0 };
   paceCount(() => sess.answered);
   let queue = runs.slice();
+  const done = runs.map(r => ({ moves: r.P.moves, side: allTrees().find(T => T.key === r.tree).side })); // the lines of this session
   const endScreen = () => {
     cleanup();
     for (const t of document.querySelectorAll('.xptoast')) t.remove();
@@ -4445,7 +4453,7 @@ function reviewSession({ runs, total }) {
       for (const x of sess.slips) { const key = x.T.key + ':' + x.P.id; (by.get(key) || by.set(key, { tree: x.T.key, P: x.P, asks: [] }).get(key)).asks.push({ id: x.id, ply: x.ply }); }
       queue = [...by.values()].map(r => { r.asks.sort((p, q) => p.ply - q.ply); r.start = Math.max(0, r.asks[0].ply - 4); return r; });
     }
-    if (!queue.length) return endScreen();
+    if (!queue.length) return surAfter(done, endScreen);
     pieceRun(queue.shift(), sess, next);
   };
   next();
@@ -5216,19 +5224,31 @@ function vSurprise() {
   }
   paceStart('card', list.length); surStep(list, 0, 0);
 }
-function surStep(list, i, right) {
-  cleanup(); paceCount(() => i);
+// Surprises inside lines (step 4): after a line is learned or reviewed, at most one surprise that starts from it, as one more question,
+// 3 a day at most; skipped or answered, then the end screen. Skipping changes nothing in its schedule.
+function surAfter(lines, then) {
+  const d = daily(), skip = (S.surSkip ||= new Set());
+  const item = followUp({ lines, due: surDue(), asked: d.surFollow || 0, skip });
+  if (!item) return then();
+  d.surFollow = (d.surFollow || 0) + 1; saveMeta();
+  surStep([item], 0, 0, then);
+}
+// after: the question follows a line (surAfter): it has Skip, and `after` comes next in place of the #surprise result screen
+function surStep(list, i, right, after = null) {
+  cleanup(); if (!after) paceCount(() => i);
+  if (i >= list.length && after) return after();
   if (i >= list.length) {
     resultScreen('Opening surprises', 'train', `${right} of ${list.length} found first time`, '<p>Each answer comes back on a schedule until you know it. New surprises are added when you import games.</p>', '<button type="button" id="hub">Done</button>');
     $('#hub').onclick = () => go(S.lastPage || 'train');
     return;
   }
   const item = list[i], me = item.fen.split(' ')[1], sid = SID, T = TREES[item.tree];
-  puzzleLayout(topbar('Opening surprises', { sub: T ? T.name : 'Your openings', cnt: `${i + 1} / ${list.length}`, pct: i / list.length * 100, close: S.lastPage || 'train' }), '', { nav: true });
+  puzzleLayout(after ? topbar(me === 'w' ? 'Black plays something else' : 'White plays something else', { sub: T ? T.name : 'Your openings', close: T ? T.route : 'openings' })
+    : topbar('Opening surprises', { sub: T ? T.name : 'Your openings', cnt: `${i + 1} / ${list.length}`, pct: i / list.length * 100, close: S.lastPage || 'train' }), '', { nav: true });
   board = new Board($('#b'), { fen: item.fen, orientation: me, onMove: uci => onMove(uci) });
   board.lastMove(item.lastUci);
   $('#prompt').innerHTML = `<span data-notr>${nm(item.opp)}</span> played ${esc(item.his)}. Your lines expect ${esc(item.book)}. Find the best answer.`; // the name apart, so one Hebrew sentence fits every opponent
-  $('#msg').className = 'msg'; $('#msg').textContent = 'Think about the center, development and his threats first.';
+  $('#msg').className = 'msg'; $('#msg').textContent = after ? '' : 'Think about the center, development and his threats first.';
   let tries = 0, done = false, best = null, shownUci = null;
   const gline = () => gameLineTo(S.byId[item.gameId], item.fen);
   anaHere(() => (done ? { start: gline().start, moves: [...gline().moves, ...(shownUci ? [shownUci] : [])], color: me } : null)); // not while the question is open
@@ -5240,11 +5260,12 @@ function surStep(list, i, right) {
     const m = item.mine && b.find(x => uciToSan(item.fen, x.uci) === item.mine);
     if (m && m.w >= b[0].w - SUR_MARGIN) {
       item.due = addDays(localDate(), 3650); item.retired = true; store.put('deck', item.id, item).catch(() => {});
-      list.splice(i, 1); return list.length ? surStep(list, i, right) : vSurprise();
+      list.splice(i, 1); return list.length || after ? surStep(list, i, right, after) : vSurprise();
     }
     best = b; board.enable(me);
   }).catch(() => { if (sid === SID) { $('#msg').textContent = 'The engine could not start. Try again later.'; } });
-  $('#act').innerHTML = '<button type="button" class="alt" id="show">Show the answer</button>';
+  $('#act').innerHTML = after ? btns(['skip', 'Skip', 'alt'], ['show', 'Show the answer']) : btns(['show', 'Show the answer', 'alt']);
+  if (after) $('#skip').onclick = () => { done = true; S.surSkip.add(item.id); surStep(list, i + 1, right, after); };
   $('#show').onclick = () => { if (best && !done) finish(false, null); };
   const finish = async (ok, uci) => {
     done = true; shownUci = ok ? uci : null; board.disable(); grade(item, ok && tries === 0);
@@ -5260,16 +5281,17 @@ function surStep(list, i, right) {
     $('#why').innerHTML = `<div class="helpbox"><p><b>The line: ${esc(pvToSan(item.fen, b0.pv, 8).join(' '))}</b> (${esc(b0.ev)})</p>${others.length ? `<p class="note">Also good: ${esc(others.join(', '))}.</p>` : ''}${inGame}<div id="sd"></div></div>`;
     boardDemo($('#sd'), { start: item.fen, moves: b0.pv.slice(0, 8), me, firstLast: item.lastUci })(0);
     { const gl = gline(); walk = viewWalk(fensFrom(gl.start, gl.moves), gl.moves); if (NAVP) NAVP(); }
-    $('#act').innerHTML = `${g ? '<button type="button" class="alt" id="yg">Your game</button>' : ''}<button type="button" class="alt" id="po">Play it out</button><button type="button" id="nx">Next</button>`;
+    $('#act').innerHTML = btns(['po', 'Play it out', 'alt'], ['nx', 'Next']);
+    menuAdd(view, [g && ['yg', 'Your game']]); // (one quiet button on a board screen: the game is a row of the "..." menu)
     if (g) $('#yg').onclick = () => go('game-' + g.rid);
-    $('#nx').onclick = () => surStep(list, i + 1, right);
+    $('#nx').onclick = () => surStep(list, i + 1, right, after);
     $('#po').onclick = () => {
       cleanup();
       view.innerHTML = `${topbar('Play it out', { sub: 'From the surprise, against the engine', close: S.lastPage || 'train' })}
         <div class="boardwrap"><div class="board" id="b"></div></div>
         <section class="panel"><p class="prompt" id="prompt"></p><p class="msg" id="msg"></p><div id="exp" class="explain"></div><div class="row" id="actions"></div></section>`;
       board = new Board($('#b'), { fen: item.fen, orientation: me });
-      playOut({ startFen: item.fen, color: me, lastUci: item.lastUci, from: gline(), title: 'Play the position', exitLabel: 'Next surprise', onExit: () => surStep(list, i + 1, right) });
+      playOut({ startFen: item.fen, color: me, lastUci: item.lastUci, from: gline(), title: 'Play the position', exitLabel: after ? 'Next' : 'Next surprise', onExit: () => surStep(list, i + 1, right, after) });
     };
     showBelowBoard($('#msg'));
   };
