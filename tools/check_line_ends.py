@@ -15,7 +15,7 @@ A reply that another piece of the same tree plays from that position is shown by
     ~/chess-trainer-tools/.venv/bin/python tools/check_line_ends.py --status          # ends still to search
     ~/chess-trainer-tools/.venv/bin/python tools/check_line_ends.py --report out.md   # every tree; searches what the cache lacks
     tools/check.py <file> <EXPORT> <side> --sf --ends                                  # the same check for one tree
-Trees: --trees dragon,white,gr,bini-dragon,bini-d,bini-white,najdorf (Or's and Bini's active trees and Or's prep, the default) and caro,slav,bini-scandi (off).
+Trees: --trees dragon,white,gr,bini-dragon,bini-d,bini-white,najdorf (Or's and Bini's active trees, the default) and caro,slav,bini-scandi (off).
 The cache is tools/.ends-cache/ (one file per shard, searches keyed by position, depth and MultiPV)."""
 import sys, os, json, glob, subprocess, argparse, hashlib, math, time
 import chess, chess.engine
@@ -34,7 +34,7 @@ TREES = {  # key: (label, side, js expression, active)
     'bini-dragon': ("Bini's Dragon (2...g6)", 'b', 'BINI_DRPIECES', True),
     'bini-d': ("Bini's Grünfeld and the rest", 'b', 'BINI_PIECES.D_PIECES', True),
     'bini-white': ("Bini's White", 'w', 'binifyRep({ WPIECES, WORDER }).white.P', True),
-    'najdorf': ("Or's prep: vs the Najdorf (English Attack)", 'w', 'NPIECES', True),
+    'najdorf': ("Or's White against 1...c5: the Open Sicilian", 'w', 'NPIECES', True),
     'caro': ("Or's Caro-Kann (off)", 'b', 'PIECES', False),
     'slav': ("Or's Slav tree (off)", 'b', 'DPIECES', False),
     'bini-scandi': ("Bini's Scandinavian (off)", 'b', 'BINI_PIECES.S_PIECES', False),

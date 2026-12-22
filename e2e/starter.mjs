@@ -121,7 +121,7 @@ export async function starter({ url, browser }) {
         await page.evaluate(() => document.querySelector('#repmode [data-rm="starter"]').click()); await page.waitForTimeout(900);
         const mid = await ct(page, () => ({ names: __ct.activeTrees().map(T => T.name), rep: JSON.stringify(__ct.S.meta.rep), mode: __ct.S.meta.repMode, najdorf: __ct.prepTrees().length }));
         check(where, 'Or: Starter shows the three starter trees, and his own picks are unchanged', mid.names.length === 3 && mid.names.every(n => /^Starter repertoire/.test(n)) && mid.rep === before.rep && mid.mode === 'starter', JSON.stringify(mid));
-        check(where, 'Or: his Najdorf prep stays', mid.najdorf === 1, String(mid.najdorf));
+        check(where, 'Or: the Open Sicilian goes with his own White, so Starter has no prep', mid.najdorf === 0, String(mid.najdorf));
         await sweep(page, 'Or on Starter'); await shot(page, `starter-or-starter-${where}`);
         await go(page, 'white', 900);
         check(where, 'Or: the White tree page lists the starter lines', (await page.$$eval('a[data-p]', as => as.length)) === 21);

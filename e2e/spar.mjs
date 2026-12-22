@@ -7,7 +7,7 @@ import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { Chess } from '../lib/chess.js';
-import { launch, openApp, loadBackup, errors, noHorizontalScroll, shot, visibleEnglish, opponentNames, openBlock, startBlock } from './helpers.mjs';
+import { launch, openApp, loadBackup, errors, noHorizontalScroll, shot, visibleEnglish, opponentNames, startBlock, planBlock, alapinOn } from './helpers.mjs';
 
 const sleep = (page, ms) => page.waitForTimeout(ms);
 const go = async (page, h, ms = 1500) => { await page.evaluate(x => { location.hash = x; }, h); await sleep(page, ms); };
@@ -84,7 +84,7 @@ export async function spar({ url, browser }) {
     if ((only && !only.includes(dev)) || (parts && !parts.includes(part))) return;
     const { page, close } = await launch({ phone, lang, baseURL: url, browser });
     const errs = errors(page);
-    try { await openApp(page, 'today'); await loadBackup(page, file); errs.clear(); await body(page, dev, phone, lang === 'en'); }
+    try { await openApp(page, 'today'); await loadBackup(page, file); await alapinOn(page); errs.clear(); await body(page, dev, phone, lang === 'en'); }
     catch (e) { check(dev, 'ran without crashing', false, e.message.split('\n').slice(0, 3).join(' / ')); await shot(page, `spar-crash-${dev}`).catch(() => {}); }
     check(dev, 'no console errors', errs.list.length === 0, [...new Set(errs.list)].slice(0, 3).join(' | '));
     await close();
@@ -94,8 +94,8 @@ export async function spar({ url, browser }) {
     const sfx = dev.replace('-en', '').replace('-he', '-he');
     await go(page, 'spar', 2500);
     const p = await page.evaluate(() => ({ fmt: document.querySelectorAll('[data-fmt]').length, all: !!document.querySelector('[data-sc="all"]'), trees: [...document.querySelectorAll('details.sptree')].map(d => ({ t: d.dataset.t, open: d.open })) }));
-    // his 3 repertoire trees, then his prep (the Najdorf prep tree, 2026-12-18) last
-    check(dev, '11. the first screen: the format toggle, Everything, 3 closed trees and the prep', p.fmt === 2 && p.all && p.trees.length === 4 && p.trees.filter(t => t.t !== 'najdorf').length === 3 && p.trees[3].t === 'najdorf' && p.trees.every(t => !t.open), JSON.stringify(p));
+    // his 4 repertoire trees, the Open Sicilian (2026-12-22) right after White with 1.e4
+    check(dev, '11. the first screen: the format toggle, Everything and 4 closed trees', p.fmt === 2 && p.all && p.trees.length === 4 && p.trees[0].t === 'white' && p.trees[1].t === 'najdorf' && p.trees.every(t => !t.open), JSON.stringify(p));
     if (phone) { const s = await noHorizontalScroll(page); check(dev, 'picker: no sideways scroll', s.ok, `${s.scrollWidth}>${s.clientWidth}`); }
     await shot(page, `spar-picker-${sfx}`);
     if (!en) await noEnglish(dev, 'picker', page);
@@ -290,12 +290,11 @@ export async function spar({ url, browser }) {
   /* ---------- phone, English: the day plan (16) ---------- */
   await session({ phone: true, lang: 'en', part: 'plan' }, async (page, dev) => {
     // no weak spot this week, nothing due: the Openings block holds the sparring entry
-    await page.evaluate(() => { const c = window.__ct; c.forceSpots([]); c.S.meta.focus = null; const d = c.daily(); d.spar = 0; d.sparScopes = []; for (const T of c.activeTrees()) for (const x of Object.values(c.cardsOf(T))) x.due = '2099-01-01'; for (const x of Object.values(c.S.deck)) if (x.kind === 'sur') x.due = '2099-01-01'; c.S.meta.dayHours = 5; c.S.meta.prepOff = { najdorf: true }; });   // (the prep tree switched off: its new moves would open Openings, docs/specs/2026-12-19-today-plan.md D4)
+    await page.evaluate(() => { const c = window.__ct; c.forceSpots([]); c.S.meta.focus = null; const d = c.daily(); d.spar = 0; d.sparScopes = []; for (const T of c.activeTrees()) for (const x of Object.values(c.cardsOf(T))) x.due = '2099-01-01'; for (const x of Object.values(c.S.deck)) if (x.kind === 'sur') x.due = '2099-01-01'; c.S.meta.dayHours = 5; });
     await go(page, 'train', 800); await go(page, 'today', 2500); // (the address must change, or Today is not drawn again)
-    await openBlock(page, 'openings');
-    const row = await page.evaluate(() => { const r = document.querySelector('.plan .pblock[data-block="openings"]'); return r ? [...r.querySelectorAll('.sub > span')].map(s => s.textContent.trim()) : null; });
-    const si = row ? row.findIndex(t => /^Sparring: .+ · 3 lines$/.test(t)) : -1, ni = row ? row.findIndex(t => /^New moves/.test(t)) : -1;
-    check(dev, '16. the Openings block shows "Sparring: … · 3 lines" before New moves', si >= 0 && (ni < 0 || si < ni), JSON.stringify(row));
+    const row = await planBlock(page, 'openings') || [];   // (the plan behind Today's Openings)
+    const si = row.findIndex(e => e.id === 'spar'), ni = row.findIndex(e => e.id === 'new');
+    check(dev, '16. the Openings part holds the sparring entry before New moves', si >= 0 && row[si].planned > 0 && (ni < 0 || si < ni), JSON.stringify(row));
     await shot(page, 'spar-plan-phone');
     await startBlock(page, 'openings'); await sleep(page, 1800);
     let st = await sparState(page);
@@ -303,9 +302,10 @@ export async function spar({ url, browser }) {
     // the op: weak spot becomes the sparring must-do; the plain entry is hidden
     await page.evaluate(() => { window.__ct.forceSpots([{ key: 'op:white:e4 c5', n: 12, sc: 0.42 }]); window.__ct.S.meta.focus = null; });
     await go(page, 'train', 800); await go(page, 'today', 2500); // (the address must change, or Today is not drawn again)
-    const t = await page.evaluate(() => [...document.querySelectorAll('.plancard .list.plan > .pblock, .plancard .list.plan > .item')].map(r => r.textContent.replace(/\s+/g, ' ')).join(' || '));   // (a block's tasks are in it, open or not)
-    check(dev, '16. the must-do: "White with 1.e4: spar your lines after 1.e4 c5"', t.includes('White with 1.e4: spar your lines after 1.e4 c5'), t.slice(0, 300));
-    check(dev, '16. the plain sparring entry is hidden', !/Sparring: /.test(t), t.slice(0, 300));
+    const t = await planBlock(page, 'openings') || [];
+    const label = await page.evaluate(() => window.__ct.focusSpots().find(s => s.key === 'op:white:e4 c5')?.task.label || '');
+    check(dev, '16. the must-do: "White with 1.e4: spar your lines after 1.e4 c5"', t.some(e => e.must) && label === 'White with 1.e4: spar your lines after 1.e4 c5', JSON.stringify([t, label]));
+    check(dev, '16. the plain sparring entry is hidden', !t.some(e => e.id === 'spar' && e.planned > 0), JSON.stringify(t));
     // grading one White card does not mark it done; finishing the Sicilian session does
     const one = await page.evaluate(() => { const c = window.__ct, T = c.TREES.white, m = c.cardsOf(T), id = Object.keys(m)[0]; m[id].last = Date.now(); const x = c.focusSpots().find(s => s.key === 'op:white:e4 c5'); return { done: c.focusDone(x), scope: x.task.scopeId, spar: x.task.spar }; });
     check(dev, '16. grading one White card does not mark the must-do done', one.spar && one.done === 0, JSON.stringify(one));
@@ -320,8 +320,8 @@ export async function spar({ url, browser }) {
     const after = await page.evaluate(() => { const c = window.__ct, x = c.focusSpots().find(s => s.key === 'op:white:e4 c5'); return { done: c.focusDone(x), scopes: c.daily().sparScopes, spar: c.daily().spar }; });
     check(dev, '16. finishing the Sicilian session marks it done (and counts as the day\'s sparring)', after.done === 1 && after.spar === 1, JSON.stringify(after));
     await go(page, 'train', 800); await go(page, 'today', 2500); // (the address must change, or Today is not drawn again)
-    const t2 = await page.evaluate(() => document.querySelector('.donebox')?.textContent || ''); // (closed: innerText would leave its rows out)
-    check(dev, '16. the must-do is in the Done box', /spar your lines after 1\.e4 c5/.test(t2), t2.slice(0, 200));
+    const t2 = await planBlock(page, 'openings') || [];
+    check(dev, '16. the must-do is done: it is not planned again', !t2.some(e => e.must && e.planned > 0), JSON.stringify(t2));
   });
 
   /* ---------- phone, English: Bini (18) ---------- */

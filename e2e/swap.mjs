@@ -4,7 +4,7 @@
 //   CT_BACKUP=~/Downloads/chess-trainer-backup-2026-12-15.json node e2e/swap.mjs      (CT_ONLY=phone-en,computer-he picks variants)
 import { chromium } from 'playwright';
 import { existsSync, readFileSync } from 'node:fs';
-import { launch, openApp, loadBackup, errors, noHorizontalScroll, shot, visibleEnglish, opponentNames, openBlock, startBlock, todayEnglish } from './helpers.mjs';
+import { launch, openApp, loadBackup, errors, noHorizontalScroll, shot, visibleEnglish, opponentNames, startBlock, planBlock } from './helpers.mjs';
 
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const go = async (page, h, wait = 900) => { await page.evaluate(h => { location.hash = h; }, h); await page.waitForTimeout(wait); };
@@ -19,7 +19,7 @@ const play = (page, from, to) => page.evaluate(([f, t]) => {
   return tb.handle({ type: 'validateMoveInput', squareFrom: f, squareTo: t });
 }, [from, to]);
 const playUci = (page, u) => play(page, u.slice(0, 2), u.slice(2, 4));
-async function leftover(page, where, sink, ign) { for (const s of (await page.evaluate(() => location.hash)) === '#today' && await page.$('.plan .pbh') ? await todayEnglish(page, ign) : await visibleEnglish(page, ign)) sink.push(`${where}: ${s}`); }   // (on Today every block is opened in turn)
+async function leftover(page, where, sink, ign) { for (const s of await visibleEnglish(page, ign)) sink.push(`${where}: ${s}`); }
 const FX = JSON.parse(readFileSync(new URL('../tests/fixtures/see.json', import.meta.url), 'utf8')).rows;
 const RXC5 = '6k1/pp6/1b6/2B2rpp/3P4/2P5/PP3PPP/R5K1 b - - 0 24';
 const answered = page => waitFor(page, () => !!document.querySelector('#nx') || !!document.querySelector('#take'), 15000);
@@ -199,14 +199,15 @@ export async function swap({ url, browser }) {
       check(ret && ret.retired && !ret.counted, tag('a bc item whose event is now a miscount is retired and not asked: ' + JSON.stringify(ret)));
       // Today: no lesson yet -> the lesson row; lesson done, some due, new items -> due and new rows
       await page.evaluate(() => { const S = window.__ct.S; delete S.deck['l-swap']; window.__ct.daily().swapNew = false; });
-      await go(page, 'train', 600); await go(page, 'today', 2000); await openBlock(page, 'calc');
-      const t1 = await text(page);
-      if (full) check(/Lesson: Count the swap/.test(t1) && !/Count the swap: \d+ new/.test(t1), tag('Today shows the lesson row first'));
+      await go(page, 'train', 600); await go(page, 'today', 2000);
+      const calcIds = async () => Object.fromEntries((await planBlock(page, 'calc') || []).map(x => [x.id, x]));   // (the plan behind Today's Tactics)
+      const e1 = await calcIds();
+      if (full) check(e1.swaplesson?.n === 1 && !e1.swapnew?.n, tag('Tactics holds the lesson and no new item before it: ' + JSON.stringify([e1.swaplesson, e1.swapnew])));
       await page.evaluate(() => { const S = window.__ct.S, d = window.__ct.localDate(); S.deck['l-swap'] = { id: 'l-swap', kind: 'lesson', lesson: 'swap', due: window.__ct.addDays(d, 3), step: 1, reps: 1, lapses: 0 };
         const P = window.__ct.swapPoolNow(); let k = 0; for (const c of P.fine) { if (k >= 4) break; const id = `swap-${c.g.id}-${c.ply}`; if (!S.deck[id]) { S.deck[id] = { id, kind: 'swap', gameId: c.g.id, ply: c.ply, due: d, step: -1, reps: 0, lapses: 0 }; k++; } } window.__ct.daily().swapNew = false; });
-      await go(page, 'train', 600); await go(page, 'today', 2000); await openBlock(page, 'calc');
-      const t2 = await text(page), order = await page.evaluate(() => (window.__ct.lastPlan.blocks.find(b => b.id === 'calc') || { entries: [] }).entries.map(e => e.id).join(','));
-      if (full) check(/Count the swap: 4 due/.test(t2) && /Count the swap: \d+ new/.test(t2) && !/Lesson: Count the swap/.test(t2), tag('Today shows the due and new rows: ' + (t2.match(/Count the swap[^\n]*/g) || []).join(' | ')));
+      await go(page, 'train', 600); await go(page, 'today', 2000);
+      const e2 = await calcIds(), order = await page.evaluate(() => (window.__ct.lastPlan.blocks.find(b => b.id === 'calc') || { entries: [] }).entries.map(e => e.id).join(','));
+      if (full) check(e2.swap?.n === 4 && e2.swapnew?.n > 0 && !e2.swaplesson?.n, tag('Tactics holds the due and the new items: ' + JSON.stringify([e2.swap, e2.swapnew, e2.swaplesson])));
       // His threats (thrlesson, thr, thrnew) come after Is it safe?, and the block's open must-dos lead it (js/plan.js; CLSV 6 counts a
       // missed visible loss as 'ignored', a Calculation must-do of drill T): every lead is a Calculation must-do, the rest in this exact order
       const ord = order.split(','), k0 = ord.findIndex(x => !x.startsWith('must:')), lead = ord.slice(0, k0 < 0 ? ord.length : k0);

@@ -635,7 +635,7 @@ export async function cards({ url, browser }) {
     try {
       await openApp(page, 'today'); await loadBackup(page, backup);
       const info = await ct(page, () => ({ active: __ct.activeTrees().map(T => T.key), caroCards: Object.keys(__ct.S.cards.caro || {}).length, k: Object.keys(__ct.S.deck).filter(k => /^k-/.test(k)).length }));
-      check(JSON.stringify(info.active) === '["white","dragon","gr"]', "Or's trees are White, the Dragon and the Grünfeld: " + JSON.stringify(info));
+      check(JSON.stringify(info.active) === '["white","najdorf","dragon","gr"]', "Or's trees are White, the Open Sicilian, the Dragon and the Grünfeld: " + JSON.stringify(info));
       check(info.k > 0, "his Caro progress (the k- markers) is kept: " + JSON.stringify(info));
       await page.evaluate(() => { location.hash = 'openings'; }); await page.waitForTimeout(900);
       const t = await page.innerText('#view');
@@ -695,82 +695,7 @@ export async function cards({ url, browser }) {
       await close();
     }
   }
-  /* 16. The Najdorf prep (Or, 2026-12-18): a prep tree under Prep on the Openings page, its tree and line screens on phone and computer in English and
-     Hebrew, its cards run, and its switch takes it out of the daily plan (no backup needed: a fresh memory profile) */
-  if (want(16)) for (const phone of [true, false]) for (const lang of ['en', 'he']) {
-    const where = `16 ${phone ? 'phone' : 'computer'}-${lang}`, sfx = (phone ? 'phone' : 'computer') + (lang === 'he' ? '-he' : '');
-    const { page, close } = await launch({ phone, lang, baseURL: url, browser });
-    const errs = errors(page);
-    const enOnly = async what => { if (lang !== 'he') return; await sleep(600); const en = (await visibleEnglish(page, opponentNames())).filter(x => !/^[\w-]+$/.test(x)); check(!en.length, `${where} ${what}: English left in Hebrew: ${JSON.stringify(en.slice(0, 6))}`); };
-    try {
-      await openApp(page, 'openings');
-      const op = await page.evaluate(() => ({ head: document.querySelector('#prephead')?.textContent || '', card: document.querySelector('#prepcards .prepcard[data-prep="najdorf"]')?.innerText || '',
-        inRep: [...document.querySelectorAll('.tcards:not(#prepcards) a.tcard')].some(a => a.getAttribute('href') === '#najdorf'), sw: document.querySelector('.prepsw')?.getAttribute('aria-checked'),
-        plan: __ct.planTrees().map(T => T.key), active: __ct.activeTrees().map(T => T.key) }));
-      check(!!op.head && !!op.card && !op.inRep, `${where}: the prep tree has its own card under Prep, not among the repertoire: ${JSON.stringify(op).slice(0, 220)}`);
-      if (lang === 'en') check(op.head === 'Prep' && /vs the Najdorf: English Attack/.test(op.card) && /For your game against the Najdorf player/.test(op.card) && /In your daily plan/.test(op.card), `${where}: the card names the prep and the game: ${op.card.replace(/\n/g, ' / ')}`);
-      check(op.sw === 'true' && op.plan.includes('najdorf') && !op.active.includes('najdorf'), `${where}: the switch is on by default and the prep is in the plan, not in the repertoire: ${JSON.stringify(op)}`);
-      await enOnly('Openings page');
-      if (phone) { const sc = await noHorizontalScroll(page); check(sc.ok, `${where}: no horizontal scroll on Openings`); }
-      // the tree screen
-      await page.click('#prepcards a.tclink'); await sleep(1500);
-      const tr = await page.evaluate(() => ({ hash: location.hash, title: document.querySelector('.topbar')?.innerText || '', groups: document.querySelectorAll('#view details.tgroup').length, rows: document.querySelectorAll('#view a[data-p]').length }));
-      check(tr.hash === '#najdorf' && tr.groups >= 3 && tr.rows >= 8, `${where}: the tree screen lists its groups and lines: ${JSON.stringify(tr)}`);
-      if (lang === 'en') check(/vs the Najdorf: English Attack/.test(tr.title) && /you play White/.test(tr.title), `${where}: the tree screen's title: ${tr.title.replace(/\n/g, ' / ')}`);
-      await enOnly('tree screen');
-      if (phone) { const sc = await noHorizontalScroll(page); check(sc.ok, `${where}: no horizontal scroll on the tree`); await shot(page, `najdorf-tree-${sfx}`); }
-      // a line screen
-      await page.evaluate(() => { location.hash = 'najline-nj-e5-g4'; }); await sleep(1500);
-      const ln = await page.evaluate(() => ({ moves: document.querySelector('.linemoves')?.textContent || '', plan: document.querySelector('.helpbox')?.innerText || '', board: !!document.querySelector('#b'), wrong: document.querySelectorAll('[data-w]').length }));
-      check(ln.moves.startsWith('1.e4 c5 2.Nf3 d6 3.d4 cxd4 4.Nxd4 Nf6 5.Nc3 a6 6.Be3 e5 7.Nb3 Be6 8.f3') && ln.board && ln.wrong >= 1 && ln.plan.length > 40, `${where}: the line screen shows the line, the plan and the wrong moves: ${JSON.stringify(ln).slice(0, 220)}`);
-      await page.click('[data-w="0"]'); await sleep(900);
-      check(await page.evaluate(() => !!document.querySelector('#wwhy .helpbox')), `${where}: a wrong move opens its reason`);
-      await enOnly('line screen');
-      if (phone) { const sc = await noHorizontalScroll(page); check(sc.ok, `${where}: no horizontal scroll on the line`); if (lang === 'en') { await page.evaluate(() => window.scrollTo(0, 0)); await sleep(300); await shot(page, 'najdorf-line-phone'); } }
-      // the trap of 6...Ng4 10...Ne5 shows on its line
-      await page.evaluate(() => { location.hash = 'najline-nj-ng4-ne5'; }); await sleep(1500);
-      check(await page.evaluate(() => !!document.querySelector('#trap')), `${where}: the 12.Qd2? trap shows on its line`);
-      // cards: the trunk learned (made by the app's own card functions, due now), then Review now runs them to the end
-      const made = await ct(page, () => {
-        const T = __ct.TREES.najdorf, P = T.P.find(p => p.id === 'nj-trunk'), ctx = __ct.nowCtx(), reg = __ct.regOf(T), cards = __ct.cardsOf(T);
-        const ids = __ct.CD.learnPiece({ reg, cards, P, ...ctx });
-        for (const id of ids) { cards[id].due = ctx.today; delete cards[id].at; }
-        __ct.S.deck['k-' + P.id] = { id: 'k-' + P.id, kind: 'caro2', piece: P.id, due: ctx.today, step: -1, reps: 0, lapses: 0, learnedAt: ctx.now };
-        return { n: ids.length, due: __ct.treeDue(T).length };
-      });
-      check(made.n === 6 && made.due === 6, `${where}: the trunk makes 6 cards, all due: ${JSON.stringify(made)}`);
-      // the switch: the prep's due moves are in the daily plan while it is on, out when it is off
-      const planCards = () => ct(page, () => { const b = (__ct.lastPlan.blocks || []).find(x => x.id === 'openings'), e = b && b.entries.find(x => x.id === 'cards'); return { n: e ? e.n : 0, all: __ct.allDueN() }; });
-      await page.evaluate(() => { location.hash = 'today'; }); await sleep(1800);
-      const on1 = await planCards();
-      check(on1.n === 6 && on1.all === 6, `${where}: switched on, Today's openings plan has the 6 prep moves: ${JSON.stringify(on1)}`);
-      await page.evaluate(() => { location.hash = 'openings'; }); await sleep(1200);
-      await page.click('.prepsw'); await sleep(600);
-      const sw = await page.evaluate(() => ({ aria: document.querySelector('.prepsw').getAttribute('aria-checked'), off: __ct.S.meta.prepOff, plan: __ct.planTrees().map(T => T.key) }));
-      check(sw.aria === 'false' && sw.off && sw.off.najdorf && !sw.plan.includes('najdorf'), `${where}: the switch turns the prep off: ${JSON.stringify(sw)}`);
-      if (phone && lang === 'en') await shot(page, 'najdorf-switch-off-phone');
-      await page.evaluate(() => { location.hash = 'today'; }); await sleep(1800);
-      const off1 = await planCards();
-      check(off1.n === 0 && off1.all === 0, `${where}: switched off, the prep moves are out of the daily plan: ${JSON.stringify(off1)}`);
-      // the tree still runs its own cards while it is off
-      await page.evaluate(() => { location.hash = 'najdorf'; }); await sleep(1500);
-      check(/6 moves to review|[֐-׿]/.test(await page.innerText('#view')), `${where}: the tree page still offers its 6 due moves`);
-      if (lang === 'en' && !phone) {
-        await page.click('#rev'); await until(page, ['ask']);
-        const r = await answerAll(page);
-        check(r.asked.length === 6, `${where}: the review asked the 6 prep moves: ${r.asked.length}`);
-        const endTxt = await page.innerText('#view');
-        check(/6 of 6 right first time/.test(endTxt), `${where}: the end screen: ${endTxt.slice(0, 120)}`);
-      }
-      // back on
-      await page.evaluate(() => { location.hash = 'openings'; }); await sleep(1200);
-      await page.click('.prepsw'); await sleep(600);
-      check(await page.evaluate(() => document.querySelector('.prepsw').getAttribute('aria-checked') === 'true' && __ct.planTrees().some(T => T.key === 'najdorf')), `${where}: the switch turns it back on`);
-      check(errs.list.length === 0, `${where}: errors ${errs.list.join(' | ')}`);
-      rows.push({ test: '16 Najdorf prep', where });
-    } catch (e) { failures.push(`${where}: ${e.message.split('\n')[0]}`); }
-    await close();
-  }
+  /* 16 was the Najdorf prep; since 2026-12-22 that tree is the Open Sicilian, part of his White: e2e/opensic.mjs */
   console.table(rows);
   for (const f of failures) console.log('FAIL ' + f);
   const nb =!process.env.CT_CARDS || process.env.CT_CARDS.split(',').includes('book') ? await book({ url, browser }) : 0;

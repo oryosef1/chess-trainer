@@ -7,6 +7,7 @@ import { launch, openApp, loadBackup, errors } from './helpers.mjs';
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const HEB = /[֐-׿]/;
 const finishDay = page => page.evaluate(() => { // the same as e2e/artwire.mjs: every block of the plan done
+  __ct.S.meta.dayHours = 0.5; // (a day without games: there are none today in the backup)
   const dl = __ct.daily(); dl.bossDone = true; dl.warm = 99; dl.blockSecs ||= {};
   for (const b of (__ct.lastPlan || { blocks: [] }).blocks) dl.blockSecs[b.id] = 6 * 3600;
   for (const id of ['openings', 'calc', 'tactics', 'games', 'lesson', 'endgames', 'play']) dl.blockSecs[id] = 6 * 3600;
@@ -44,12 +45,12 @@ export async function ready({ url, browser }) {
       check(`${lang} settings: no page errors`, errs.list.length === 0, errs.list.join(' | '));
       await close();
     }
-    // ---- Today's done card ----
+    // ---- the Day done page ----
     if (backup) {
       const { page, close } = await launch({ phone: true, lang, baseURL: url, browser }); const errs = errors(page);
       await openApp(page, 'today'); await loadBackup(page, backup);
-      await finishDay(page); await page.evaluate(() => __ct.routeIdle()); await sleep(1200);
-      check(`${lang} today: the plan-complete card offers the reminder`, !!(await page.$('#plandone #remind-t .remindbtn')), await page.evaluate(() => document.querySelector('.hero.next h2')?.textContent));
+      await finishDay(page); await page.evaluate(() => { location.hash = 'daydone'; }); await sleep(1200);
+      check(`${lang} day done: the page offers the reminder`, !!(await page.$('#plandone')) && !!(await page.$('#remind-t .remindbtn')), await page.evaluate(() => location.hash + ' ' + document.querySelector('#view h1')?.textContent));
       if (await page.$('#remind-t .remindbtn')) {
         const [dl] = await Promise.all([page.waitForEvent('download', { timeout: 8000 }), page.click('#remind-t .remindbtn')]);
         const txt = await read(dl);
@@ -57,7 +58,7 @@ export async function ready({ url, browser }) {
       }
       check(`${lang} today: no page errors`, errs.list.length === 0, errs.list.join(' | '));
       await close();
-    } else console.log(`SKIP ${lang} today: the plan-complete card needs CT_BACKUP`);
+    } else console.log(`SKIP ${lang} today: the day-done page needs CT_BACKUP`);
 
     // ---- Delete my data ----
     {

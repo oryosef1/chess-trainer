@@ -33,13 +33,13 @@ export async function keys({ url, browser }) {
     try {
       await openApp(page, 'today'); await loadBackup(page, backup);
 
-      // Today: Enter starts the Next block (its Start button), Esc comes back
+      // Today: Enter is its one main button, Esc comes back
       await go(page, 'today', 2500);
-      const t0 = await title(page, '.hero.next button');
-      check(dev, 'Today: the Start button shows Enter in its title', t0 === 'Enter', t0);
+      const t0 = await title(page, '#daygo');
+      check(dev, 'Today: the main button shows Enter in its title', t0 === 'Enter', t0);
       await page.keyboard.press('Enter'); await sleep(page, 2500);
       const h1 = await page.evaluate(() => location.hash);
-      check(dev, 'Today: Enter starts the Next block', h1 !== '#today' || !!(await page.$('.topbar')), h1);
+      check(dev, 'Today: Enter does the next thing', h1 !== '#today' || !!(await page.$('.topbar')), h1);
       const backT = await title(page, '.topbar .x, .pagehead a.back');
       await page.keyboard.press('Escape'); await sleep(page, 1800);
       check(dev, 'Esc goes back (the top bar back shows Esc)', backT === 'Esc' && (await page.evaluate(() => location.hash)) === '#today', `${backT} ${await page.evaluate(() => location.hash)}`);

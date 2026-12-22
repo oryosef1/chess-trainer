@@ -1,5 +1,6 @@
-// The Najdorf prep tree (js/najdorf.js, Or 2026-12-18): legal lines, unique ids, consistent parents, a why for every move of his,
-// complete Hebrew, the Stockfish check (tools/check.py --sf --depth 22 --ends, kept in tests/fixtures/najdorf-check.json) clean, and the games it claims.
+// The Open Sicilian, his White against 1...c5 (js/najdorf.js; it began on 2026-12-18 as a prep against a Najdorf player): legal lines, unique ids,
+// consistent parents, a why for every move of his, complete Hebrew, the Stockfish check (tools/check.py --sf --depth 22 --ends, kept in
+// tests/fixtures/najdorf-check.json) clean, and the card ids his progress is saved under kept (tests/fixtures/najdorf-ids.json).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync, existsSync } from 'node:fs';
@@ -11,7 +12,7 @@ globalThis.localStorage = { getItem: () => null, setItem: () => {} };
 const { mask, unmaskHe } = await import('../js/i18n.js');
 const { HE } = await import('../js/i18n-he.js');
 const { HE_NAJDORF } = await import('../js/i18n-he-najdorf.js');
-const { NPIECES, NORDER, najdorfGame } = await import('../js/najdorf.js');
+const { NPIECES, NORDER } = await import('../js/najdorf.js');
 const { keepsPlaceholders } = await import('./he-ph.mjs');
 
 const split = s => s.split(' ');
@@ -29,11 +30,13 @@ test('najdorf: every line is legal, every id is unique, and the order lists each
   }
 });
 
+const ROOTS = ['nj-trunk', 'nj-acc'];
 test('najdorf: parents are consistent (each line goes through its parent up to where it starts teaching)', () => {
   for (const P of NPIECES) {
     const m = split(P.moves);
     assert.ok(Number.isInteger(P.from) && P.from >= 0 && P.from < m.length, `${P.id}: from in range`);
-    if (P.id === 'nj-trunk') { assert.deepEqual(P.requires, []); assert.equal(P.from, 0); continue; }
+    // two roots: the Najdorf trunk (2...d6) and the Accelerated Dragon (2...Nc6)
+    if (ROOTS.includes(P.id)) { assert.deepEqual(P.requires, []); assert.equal(P.from, 0); continue; }
     assert.ok(P.requires.length >= 1, `${P.id} has a parent`);
     for (const r of P.requires) assert.ok(byId.has(r), `${P.id}: parent ${r} exists`);
     const Q = byId.get(P.requires[0]), q = split(Q.moves);
@@ -42,7 +45,7 @@ test('najdorf: parents are consistent (each line goes through its parent up to w
     assert.notDeepEqual(m, q.slice(0, m.length), `${P.id}: adds moves to its parent`);
     // no cycles: the chain of first parents reaches the trunk
     let x = P, n = 0; while (x.requires.length && n < 20) { x = byId.get(x.requires[0]); n++; }
-    assert.equal(x.id, 'nj-trunk', `${P.id}: its chain reaches the trunk`);
+    assert.ok(ROOTS.includes(x.id), `${P.id}: its chain reaches a first line`);
   }
 });
 
@@ -115,20 +118,21 @@ test('najdorf: its cards build, one per move of his in a position', () => {
   assert.ok(reg.cards.size >= 30, `${reg.cards.size} cards`);
 });
 
-test('najdorf: the games it claims are his 2.Nf3 d6 3.d4 games with 5...a6', () => {
-  const g = (san, color = 'w') => ({ color, san: san.split(' ') });
-  assert.equal(najdorfGame(g('e4 c5 Nf3 d6 d4 cxd4 Nxd4 Nf6 Nc3 a6 Be3 e5')), true);
-  assert.equal(najdorfGame(g('e4 c5 Nf3 d6 d4 Nf6 Nc3 cxd4 Nxd4 a6 Bg5')), true, 'by another move order');
-  assert.equal(najdorfGame(g('e4 c5 Nf3 d6 d4 cxd4 Nxd4 Nf6 Nc3 g6')), false, 'the Dragon');
-  assert.equal(najdorfGame(g('e4 c5 c3 d6 d4 cxd4 cxd4 Nf6 Nc3 a6')), false, 'his 2.c3');
-  assert.equal(najdorfGame(g('e4 c5 Nf3 d6 d4 cxd4 Nxd4 Nf6 Nc3 a6', 'b')), false, 'as Black');
-  assert.equal(najdorfGame({ color: 'w' }), false);
+test('najdorf: the cards and lines he may have progress on keep their ids', () => {
+  // a card's id is the tree key + its position + its move (js/cards.js): a changed move order or a renamed key would orphan saved progress
+  const fx = JSON.parse(readFileSync(new URL('./fixtures/najdorf-ids.json', import.meta.url), 'utf8'));
+  const reg = CD.buildRegistry({ key: 'najdorf', P: NPIECES, side: 'w' });
+  assert.deepEqual(fx.cards.filter(id => !reg.cards.has(id)), [], 'every card of the first version is still built');
+  // the four cards of the one line that left (2...Nc6 3.Bb5: against 2...Nc6 he now plays 3.d4); saved progress on them stays saved
+  assert.deepEqual(fx.removed.filter(id => reg.cards.has(id)), []);
+  assert.deepEqual(fx.pieces.filter(id => !byId.has(id)), [], 'and every line id (the learned marker S.deck["k-" + id] uses it)');
 });
 
-test('najdorf: the app knows the files (service worker shell, Hebrew merge, the tree registered as a prep)', () => {
+test('najdorf: the app knows the files (service worker shell, Hebrew merge, the tree as part of his White)', () => {
   const sw = readFileSync(new URL('../sw.js', import.meta.url), 'utf8'), shell = sw.slice(sw.indexOf('const SHELL'), sw.indexOf('];', sw.indexOf('const SHELL')));
   assert.ok(shell.includes("'./js/najdorf.js'") && shell.includes("'./js/i18n-he-najdorf.js'"), 'both files are in SHELL');
   assert.match(readFileSync(new URL('../js/i18n-he.js', import.meta.url), 'utf8'), /HE_NAJDORF/);
   const app = readFileSync(new URL('../js/app.js', import.meta.url), 'utf8');
-  assert.match(app, /najdorf: \{ key: 'najdorf', name: 'vs the Najdorf: English Attack', sub: 'For your game against the Najdorf player', P: NPIECES, side: 'w', route: 'najdorf', line: 'najline'.*slot: 'prep', prep: true/);
+  assert.match(app, /najdorf: \{ key: 'najdorf', name: 'Open Sicilian', sub: 'Your answer to 1\.\.\.c5', P: NPIECES, side: 'w', route: 'najdorf', line: 'najline'.*slot: 'w'/);
+  assert.match(app, /const PREP_KEYS = \[\];/, 'no prep tree today');
 });

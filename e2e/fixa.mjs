@@ -1,7 +1,7 @@
 // Lane A (practice queues): A1-A9 against Or's real backup (env CT_BACKUP). Phone and computer; shots go to e2e/shots/.
 import { chromium } from 'playwright';
 import { existsSync } from 'node:fs';
-import { launch, openApp, loadBackup, errors, noHorizontalScroll, shot } from './helpers.mjs';
+import { launch, openApp, loadBackup, errors, noHorizontalScroll, shot, planBlock } from './helpers.mjs';
 
 const mv = (page, from, to) => page.evaluate(([f, t]) => window.__tb.handle({ type: 'validateMoveInput', squareFrom: f, squareTo: t }), [from, to]);
 const mvUci = (page, u) => mv(page, u.slice(0, 2), u.slice(2, 4));
@@ -42,8 +42,8 @@ export async function fixa({ url, browser }) {
       // ---- A2: Missed puzzles row on Today
       await page.evaluate(() => { location.hash = 'today'; }); await sleep(page, 1500);
       const dueZ = await page.evaluate(() => window.__ct.dueItems('puz').length);
-      const row = await page.evaluate(() => { const b = [...document.querySelectorAll('.plan .pblock, .plan > .item')].find(x => /Missed puzzles/.test(x.textContent)); return b ? b.textContent.replace(/\s+/g, ' ').trim() : null; });
-      check(dev, 'A2 Today shows Missed puzzles with the due count (inside the Tactics block of the day plan)', !!row && /^Tactics/.test(row) && row.includes(`Missed puzzles: ${dueZ}`) && dueZ > 0, `${row} (due puz: ${dueZ})`);
+      const row = (await planBlock(page, 'tactics') || []).find(e => e.id === 'missed');   // (the plan behind Today's Tactics)
+      check(dev, 'A2 Today plans the missed puzzles with the due count', !!row && row.n === dueZ && dueZ > 0, `${JSON.stringify(row)} (due puz: ${dueZ})`);
       await hs('today-missed-puzzles');
 
       // ---- A3 + A4: a missed puzzle shows no theme before solving; solving it (a replay) leaves the rating alone

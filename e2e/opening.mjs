@@ -1,6 +1,6 @@
 // The opening panel (docs/specs/2026-12-18-opening-panel.md) on the analysis board and on the game review step. Phone and computer, English and Hebrew.
 // Analysis: 1.e4 c5 2.Nf3 Nc6 3.d4 cxd4 4.Nxd4 g6 5.Nc3 Bg7 (the spec's screenshot), then a move out of the tree. Review: a backup game that left White's tree (CT_BACKUP).
-import { launch, openApp, loadBackup, errors, noHorizontalScroll, shot, visibleEnglish, opponentNames, clickLine } from './helpers.mjs';
+import { launch, openApp, loadBackup, errors, noHorizontalScroll, shot, visibleEnglish, opponentNames } from './helpers.mjs';
 import { existsSync } from 'node:fs';
 
 const sleep = (page, ms) => page.waitForTimeout(ms);
@@ -57,7 +57,8 @@ export async function opening({ url, browser }) {
       t = await text(page, '#opening-panel');
       check(dev, 'your move out of the tree: You left your Accelerated Dragon here: your line plays g6', en ? /You left your Accelerated Dragon here:\s*your line plays\s*g6/.test(t) : HE.test(t) && /g6/.test(t), t.replace(/\n/g, ' | '));
       // later: only the name (the panel collapses)
-      for (let k = 0; k < 6; k++) { await page.waitForSelector('#lines [data-l="0"]', { timeout: 90000 }); await clickLine(page); await sleep(page, 500); }
+      // (fixed quiet moves, not the engine's lines: its best moves from here now walk into his Open Sicilian, and whether they did varied by run)
+      await play(page, ['h2h3', 'a7a6', 'a2a3', 'h7h6', 'a3a4', 'a6a5']); await sleep(page, 600);
       t = await text(page, '#opening');
       check(dev, 'out of the opening the block collapses to the name', !/Practise|You left|prep/.test(t) && t.split('\n').filter(Boolean).length <= 2, t.replace(/\n/g, ' | '));
       // Practise this line opens the line screen
@@ -98,19 +99,18 @@ export async function opening({ url, browser }) {
         t = await text(page, '#rv-open');
         check(dev, 'review: later in the game only the name is left', !/You left|Practise|prep/.test(t) && t.split('\n').filter(Boolean).length <= 2, t.replace(/\n/g, ' | '));
       }
-      // the Najdorf prep (Or, 2026-12-18): after 1.e4 c5 his White repertoire plays 2.c3 and the prep 2.Nf3, so both show, the prep one labelled;
-      // after 2.Nf3 d6 3.d4 only the prep has the position
+      // the Open Sicilian (2026-12-22, js/najdorf.js): after 1.e4 c5 it answers with 2.Nf3, in place of the Alapin, and its link opens its line
       await go(page, 'today', 800); await go(page, 'analysis', 1000);
       await play(page, ['e2e4', 'c7c5']);
       await page.waitForSelector('#opening-panel', { timeout: 20000 });
       t = await text(page, '#opening-panel');
       const prepN = await page.$$eval('#opening-panel .opnprep', x => x.length);
-      check(dev, 'prep: after 1.e4 c5 both trees answer, the prep one labelled', prepN === 1 && (en ? /In your\s*White with 1\.e4/.test(t) && /Your move here:\s*c3/.test(t) && /Prep\s*In your\s*vs the Najdorf: English Attack/.test(t) && /Your move here:\s*Nf3/.test(t) : HE.test(t) && /c3/.test(t) && /Nf3/.test(t)), t.replace(/\n/g, ' | '));
-      if (phone && en) { await page.evaluate(() => document.querySelector('#opening').scrollIntoView({ block: 'center' })); await sleep(page, 300); await shot(page, 'najdorf-panel-phone'); }
-      if (!en) { const e = await visibleEnglish(page, opponentNames(), '#opening'); check(dev, 'prep: no English in the panel', e.length === 0, e.join(' | ')); }
+      check(dev, 'open sicilian: after 1.e4 c5 it answers Nf3, not c3, and nothing is a prep', prepN === 0 && (en ? /In your\s*Open Sicilian/.test(t) && /Your move here:\s*Nf3/.test(t) && !/Your move here:\s*c3/.test(t) : HE.test(t) && /Nf3/.test(t)), t.replace(/\n/g, ' | '));
+      if (phone && en) { await page.evaluate(() => document.querySelector('#opening').scrollIntoView({ block: 'center' })); await sleep(page, 300); await shot(page, 'opensic-panel-phone'); }
+      if (!en) { const e = await visibleEnglish(page, opponentNames(), '#opening'); check(dev, 'open sicilian: no English in the panel', e.length === 0, e.join(' | ')); }
       await play(page, ['g1f3', 'd7d6', 'd2d4']);
       t = await text(page, '#opening-panel');
-      check(dev, 'prep: after 3.d4 only the prep has it, and its link opens its line', /#najline-/.test(await page.evaluate(() => document.querySelector('#opening-panel a.opngo')?.getAttribute('href') || '')) && (en ? /vs the Najdorf/.test(t) && !/White with 1\.e4/.test(t) : HE.test(t)), t.replace(/\n/g, ' | '));
+      check(dev, 'open sicilian: after 3.d4 its link opens its line', /#najline-/.test(await page.evaluate(() => document.querySelector('#opening-panel a.opngo')?.getAttribute('href') || '')) && (en ? /Open Sicilian/.test(t) && !/White with 1\.e4/.test(t) : HE.test(t)), t.replace(/\n/g, ' | '));
       check(dev, 'no console errors', errs.list.length === 0, errs.list.slice(0, 2).join(' | '));
     } catch (e) { check(dev, 'ran without crashing', false, e.message); }
     await close();

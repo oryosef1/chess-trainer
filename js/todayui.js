@@ -1,0 +1,101 @@
+// The pages of Today (docs/specs/2026-12-22-ui-plan.md): the four steps, the game's page (play, wait, review) and "Day done".
+// Pure HTML from the day() result (js/day.js). js/app.js adds the notices and wires the buttons.
+const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const svg = d => `<svg viewBox="0 0 24 24" aria-hidden="true">${d}</svg>`;
+const TICK = svg('<path d="M5 12l5 5 9-10"/>');
+const tick = '<i class="t2tick" data-notr>' + TICK + '</i>';
+
+export const profileButton = (label = 'Profile') => `<a class="probtn" href="#me" aria-label="${esc(label)}">${svg('<circle cx="12" cy="8" r="4"/><path d="M4 21c1-5 4-7 8-7s7 2 8 7"/>')}</a>`;
+// home: this arrow leads to Today (the pages only Today leads to), so it is their Home too: js/app.js wires #rhome
+export const backButton = (label = 'Back', home = false) => `<button type="button" class="ghost t2back"${home ? ' id="rhome"' : ''} aria-label="${esc(label)}">${svg('<path d="M15 5l-7 7 7 7"/>')}</button>`;
+
+const why = text => (text ? `<p class="why"><span>Why:</span> <span>${esc(text)}</span></p>` : '');
+const act = (main, reason) => `<div class="t2act">${main}${reason}</div>`;
+const mainBtn = (label, id = 'daygo') => `<button type="button" class="t2main" id="${id}" data-key="enter">${esc(label)}</button>`;
+const quietBtn = (label, id) => `<button type="button" class="alt t2quiet" id="${id}">${esc(label)}</button>`;
+
+/* ---------- the steps ---------- */
+const STATE = { waiting: 'Waiting', checking: 'Checking', reviewed: 'Reviewed', 'to review': 'To review' };
+const row = (label, done, side = '') => `<li class="${done ? 'done' : ''}"><span>${esc(label)}</span>${done ? tick : side ? `<small>${esc(side)}</small>` : ''}</li>`;
+
+// the rows of a learning step: Learn 1 is "warm-up, tactics" and "openings"; Learn 2 is what its blocks hold
+function learnRows(step, D, week) {
+  if (step.id === 'learn2') {
+    const has = id => !!D.parts.learn2 && D.parts.learn2.plan.some(b => b.id === id && b.entries.some(e => e.id !== 'struct' && (e.planned > 0 || e.open)));
+    const eg = has('endgames'), ls = has('lesson');
+    return (week ? row(week.title, week.done) : '') + (eg || ls ? row(eg && ls ? 'Endgames, lessons' : eg ? 'Endgames' : 'Lessons', step.done) : '');
+  }
+  const part = id => step.parts.find(p => p.id === id), w = part('warm'), t = part('tactics'), o = part('openings');
+  const first = w && t ? row('Warm-up, tactics', w.done && t.done) : w ? row('Warm-up', w.done) : t ? row('Tactics', t.done) : '';
+  return first + (o ? row('Openings', o.done) : '');
+}
+
+// the first row of the open step that is not done is the one in hand
+const current = body => body.replace('<li class="">', '<li class="cur">');
+const stepBox = ({ id, n, title, side, body, done, now }) => `<li class="t2step${now ? ' now' : ''}${done ? ' done' : ''}" data-step="${id}"${now ? ' aria-current="step"' : ''}>
+  <span class="t2n" data-notr>${done ? TICK : n}</span><div class="t2b"><div class="t2t"><h2>${title}</h2>${done ? '<span class="t2side">done</span>' : now && side ? side : ''}</div>${now && body ? `<ul class="t2parts">${current(body)}</ul>` : ''}</div></li>`;
+
+function stepsHtml(D, { tc, week }) {
+  let learn = 0;
+  return D.steps.map((s, i) => {
+    const now = D.next.step === s.id && !s.done, base = { id: s.id, n: i + 1, done: s.done, now };
+    if (s.kind === 'games') return stepBox({ ...base, title: esc(s.count === 1 ? '1 game' : `${s.count} games`), side: `<span class="t2side" data-notr>${esc(tc)}</span>`,
+      body: s.slots.map((g, k) => row(`Game ${(s.id === 'games2' ? D.shape.games1 : 0) + k + 1}`, g.state === 'reviewed', STATE[g.state] || '')).join('') });
+    return stepBox({ ...base, title: esc(`Learn ${++learn}`), side: `<span class="t2side">${esc(`${s.min} min`)}</span>`, body: learnRows(s, D, week) });
+  }).join('');
+}
+
+/* ---------- Today ---------- */
+// o: { notices (HTML), learned (days), focus (the week's focus, or ''), stopped, tc, week, profileLabel }
+export function todayHtml(D, o) {
+  const five = D.five, next = D.next;
+  const streak = o.learned > 0 ? `<p class="t2streak"><span>${esc(o.learned === 1 ? 'Learned first: 1 day' : `Learned first: ${o.learned} days`)}</span></p>` : '';
+  const note = D.note || (o.stopped ? 'Two losses today. No more rated games.' : '');
+  const line = note ? `<p class="t2note">${esc(note)}</p>` : o.focus ? `<p class="t2focus"><span>This week:</span> <b>${esc(o.focus)}</b></p>` : '';
+  const steps = five.on
+    ? stepBox({ id: 'five', n: 1, title: esc('5 minutes'), done: five.done, now: true, body: row('Two slow positions.', five.done) })
+    : stepsHtml(D, o);
+  const reason = next.kind === 'full' ? `<p class="why"><span>${esc('Only if you have time now.')}</span></p>` : why(next.why);
+  const quiet = five.on ? (five.done ? quietBtn('See your day', 'daysee') : quietBtn('Full day', 'dayfull')) : five.offer ? quietBtn('Only 5 minutes today', 'dayfive') : '';
+  return `<div class="t2" data-page="today" data-next="${next.kind}"><div class="t2head"><h1>Today</h1>${profileButton(o.profileLabel)}</div>
+    <div class="t2cols"><div class="t2info">${o.notices || ''}${streak}${line}</div>
+    <div class="t2day"><ol class="t2steps">${steps}</ol>${quiet}</div>
+    ${act(mainBtn(next.label), reason)}</div></div>`;
+}
+
+/* ---------- the game's page: play, wait, then review ---------- */
+// o: { n, total, state: 'ready'|'waiting'|'checking'|'review', tc, auto (the games arrive by themselves), site ('Chess.com'|'Lichess'), url, msg, backLabel,
+//      pill (the analysis progress, shown while the game is checked) }
+export function playHtml(o) {
+  const title = o.n && o.total ? `Game ${o.n} of ${o.total}` : 'Your game';
+  const head = { ready: 'Play your game', waiting: 'Waiting for your game', checking: 'Checking your game', review: 'Your game is in' }[o.state];
+  const played = o.state === 'ready' || o.state === 'waiting';
+  const card = `<section class="t2card t2play"><h2>${esc(head)}</h2><p class="t2tc" data-notr>${esc(o.tc)}</p>
+    ${played ? `<p><a class="t2link" href="${esc(o.url)}" target="_blank" rel="noopener">${esc(`Rated, on ${o.site}`)}</a></p>` : ''}
+    ${o.state === 'waiting' ? '<p class="t2dots" data-notr aria-hidden="true"><i></i><i></i><i></i></p>' : ''}
+    ${o.state === 'checking' ? o.pill || '' : ''}</section>`;
+  const how = o.state === 'ready' ? `<ol class="t2how"><li>${esc(`Open ${o.site}.`)}</li><li><span>Play one game:</span> <b data-notr>${esc(o.tc)}</b></li><li>Come back to fix it.</li></ol>`
+    : o.state === 'waiting' ? '<p class="t2hint">Finish your game, then come back here.</p>' : '';
+  const msg = `<p class="note t2msg" id="dpmsg" role="status">${esc(o.msg || '')}</p>`;
+  const main = o.state === 'checking' ? mainBtn('Back to Today', 'dpback')
+    : o.state === 'review' ? mainBtn(o.n ? `Review game ${o.n}` : 'Review last game', 'dpreview')
+    : o.state === 'ready' && o.auto ? mainBtn('I am going to play', 'dpgo')
+    : o.auto ? mainBtn('Check for my game', 'dpcheck') : mainBtn('Import my game', 'dpimport');
+  return `<div class="t2" data-page="dayplay"><div class="t2head">${backButton(o.backLabel, true)}<h1>${esc(title)}</h1></div>
+    <div class="t2one">${card}${how}${msg}
+    ${o.state === 'waiting' ? quietBtn('Not playing now', 'dpstop') : ''}
+    ${act(main, why(o.state === 'review' ? 'no new game before this.' : o.state === 'checking' ? 'the review opens when the check ends.' : 'one game, then its review.'))}</div></div>`;
+}
+
+/* ---------- Day done ---------- */
+// o: { learned (days), early, five, items: [..what was done], extra (HTML), backLabel }
+export function doneHtml(o) {
+  const big = o.early ? `<section class="t2card" id="plandone"><h2>All done</h2><p>Tomorrow, learn before you play.</p></section>`
+    : `<section class="t2card" id="plandone"><h2>Days you learned first</h2><p class="t2big" data-notr>${o.learned}</p></section>`;
+  return `<div class="t2" data-page="daydone"><div class="t2head">${backButton(o.backLabel, true)}<h1>Day done</h1></div>
+    <div class="t2one">${big}
+    <ul class="t2ticks">${o.items.map(t => `<li>${tick}<span>${esc(t)}</span></li>`).join('')}</ul>
+    ${o.five ? '' : '<p class="t2hint">Tomorrow: learn first, then play.</p>'}
+    ${o.extra || ''}
+    ${act(mainBtn('Close', 'ddclose'), `<p class="why"><span>${esc(o.five ? 'That is enough. It counts.' : 'Stop here. Come back tomorrow.')}</span></p>`)}</div></div>`;
+}

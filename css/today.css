@@ -1,0 +1,107 @@
+/* The new Today, the game's page and "Day done" (docs/specs/2026-12-22-ui-plan.md) and the profile button.
+   Four text sizes: 28, 20, 17, 14. Colours and shapes come from the look; layout and sizes are the same in every look. */
+main:has(> .t2){padding:8px 16px calc(var(--tabs-h) + env(safe-area-inset-bottom))}
+.t2{display:flex;flex-direction:column;min-height:calc(100svh - 8px - var(--tabs-h) - env(safe-area-inset-bottom));font-size:calc(17px*var(--desk-scale,1));line-height:1.4}
+.t2 h1,.t2 h2{font-weight:600;letter-spacing:0;line-height:1.2;margin:0}
+.t2 h1{font-size:calc(28px*var(--desk-scale,1))}
+.t2 h2{font-size:calc(20px*var(--desk-scale,1))}
+.t2 p{margin:0}
+.t2head{display:flex;align-items:center;justify-content:space-between;gap:10px;min-height:52px}
+.t2cols,.t2one{flex:1;display:flex;flex-direction:column;gap:10px}
+.t2info,.t2day{display:flex;flex-direction:column;gap:8px}
+.t2info > *{margin:0}
+.t2info .banner,.t2info .syncpill,.t2info .btnlink,.t2info .hero{font-size:calc(14px*var(--desk-scale,1));margin:0}
+.t2info .syncpill{min-height:44px}
+.t2[data-next=review] .t2info .syncpill.ready{display:none}   /* (the main button already says it) */
+.t2play .syncpill{margin:12px 0 0;text-align:start;font-size:calc(14px*var(--desk-scale,1))}
+.t2info .btnlink{background:var(--surface);color:var(--ink);box-shadow:inset 0 0 0 1.5px var(--line-2)}   /* (one main button a page) */
+.t2info .btnlink{justify-content:center}
+.t2info .btnlink span{display:block;width:auto;height:auto;border-radius:0;background:none}
+.t2 .chk:not(:has(.chkbad)){display:none}
+.t2streak{font-size:calc(14px*var(--desk-scale,1));color:var(--soft)}
+.t2note{padding:10px 14px;border-radius:var(--r);background:var(--surface);box-shadow:inset 0 0 0 1.5px var(--line-2);font-weight:600}
+
+/* the four steps */
+.t2steps{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:8px}
+.t2step{display:flex;gap:12px;align-items:flex-start;padding:12px 14px;border-radius:var(--r);box-shadow:inset 0 0 0 1px var(--line)}
+.t2n{flex:none;width:28px;height:28px;border-radius:50%;display:grid;place-items:center;box-shadow:inset 0 0 0 1.5px var(--line-2);font-size:calc(14px*var(--desk-scale,1));font-weight:700;color:var(--soft)}
+.t2n svg{width:16px;height:16px}
+.t2 svg{fill:none;stroke:currentColor;stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round}
+.t2b{flex:1}
+.t2t{display:flex;justify-content:space-between;align-items:center;gap:8px;min-height:28px}
+.t2side{font-size:calc(14px*var(--desk-scale,1));color:var(--soft);white-space:nowrap}
+.t2step.done h2{color:var(--soft)}
+.t2step.now{background:var(--surface);box-shadow:inset 0 0 0 2px var(--brand),0 14px 30px -22px var(--shadow);padding:16px 14px}
+.t2step.now .t2n{background:var(--brand);box-shadow:none;color:var(--brand-ink)}
+.t2parts{list-style:none;margin:6px 0 0;padding:0}
+.t2parts li{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:6px 0;border-top:1px solid var(--line);color:var(--soft)}
+.t2parts li.cur{color:var(--ink);font-weight:700}
+.t2parts li small,.t2parts .t2tick{flex:none;font-size:calc(14px*var(--desk-scale,1));font-weight:400}
+.t2tick{display:inline-grid;place-items:center;font-style:normal}
+.t2tick svg{width:18px;height:18px}
+
+/* one main button at the bottom, its reason under it; the quiet one in the page */
+.t2act{position:sticky;bottom:calc(var(--tabs-h) + env(safe-area-inset-bottom));z-index:3;margin:auto -16px 0;padding:8px 16px;background:var(--bg);border-top:1px solid var(--line);text-align:center}
+.t2 .t2main{display:block;width:100%;min-height:52px;font-size:calc(17px*var(--desk-scale,1));font-weight:700}
+.t2 .why{margin-top:4px;font-size:calc(14px*var(--desk-scale,1));color:var(--soft)}
+.t2 .t2quiet{align-self:center;min-height:44px;font-size:calc(17px*var(--desk-scale,1))}
+
+/* round buttons: the profile, and back */
+.probtn,.t2 .t2back{flex:none;width:44px;height:44px;min-height:44px;padding:0;border-radius:50%;display:grid;place-items:center;color:var(--ink);background:var(--tonal)}
+.probtn svg,.t2back svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+
+/* the game's page and "Day done": their own header, no tabs on a phone */
+.t2head .t2back + h1{flex:1;font-size:calc(20px*var(--desk-scale,1))}
+.t2card{background:var(--surface);border-radius:var(--r);box-shadow:inset 0 0 0 1px var(--line);padding:16px;text-align:center}
+.t2 .t2card h2{font-size:calc(17px*var(--desk-scale,1))}
+.t2 .t2tc,.t2 .t2big{font:600 calc(28px*var(--desk-scale,1))/1.3 var(--f-head);margin:2px 0}
+.t2link{display:inline-flex;align-items:center;min-height:44px;color:var(--soft)}
+.t2how{list-style:none;counter-reset:h;margin:0;padding:0}
+.t2how li{counter-increment:h;display:flex;gap:12px;align-items:center;padding:8px 0}
+.t2how li::before{content:counter(h);flex:none;width:28px;height:28px;border-radius:50%;display:grid;place-items:center;font-size:calc(14px*var(--desk-scale,1));font-weight:700;box-shadow:inset 0 0 0 1.5px var(--line-2);color:var(--soft)}
+.t2 .t2msg{font-size:calc(14px*var(--desk-scale,1));text-align:center}
+.t2msg:empty{display:none}
+.t2dots{display:flex;justify-content:center;gap:10px;margin:8px 0 0}
+.t2dots i{width:12px;height:12px;border-radius:50%;background:var(--soft);animation:t2pulse 1.2s ease-in-out infinite}
+.t2dots i:nth-child(2){animation-delay:.2s}.t2dots i:nth-child(3){animation-delay:.4s}
+@keyframes t2pulse{0%,100%{opacity:.25}50%{opacity:1}}
+.t2ticks{list-style:none;margin:0;padding:0;background:var(--surface);border-radius:var(--r);box-shadow:inset 0 0 0 1px var(--line)}
+.t2ticks li{display:flex;align-items:center;gap:12px;min-height:48px;padding:8px 14px}
+.t2ticks li + li{border-top:1px solid var(--line)}
+.t2 .remind{font-size:calc(14px*var(--desk-scale,1))}
+
+/* what moved off Today: Games' two buttons under its title, the hours in Settings, Profile's way back */
+.gamesacts{display:flex;justify-content:flex-end;gap:8px;margin:0 0 10px}
+.gamesacts button{min-height:44px}
+.probar{display:flex;margin:0 0 4px}
+.probar .t2back{width:44px;height:44px;min-height:44px;padding:0;border-radius:50%;display:grid;place-items:center;color:var(--ink);background:var(--tonal)}
+#hrsset button{min-height:44px}
+#me-top a.lvtag{display:inline-flex;align-items:center;justify-content:flex-end;min-width:44px;min-height:44px}   /* (the way to Level and rank) */
+
+/* short phones: tighter, so the day still fits */
+@media (max-height:700px){
+  .t2cols,.t2one{gap:6px}.t2info,.t2day{gap:6px}.t2steps{gap:6px}.t2step{padding:8px 14px}.t2step.now{padding:10px 14px}.t2parts{margin-top:2px}.t2parts li{padding:3px 0}
+  .t2act{padding:4px 16px}.t2 .t2main{min-height:44px}
+}
+@media (max-width:999px){
+  body:has(main#view > .t2[data-page=dayplay],main#view > .t2[data-page=daydone]) .tabs{display:none}
+  main:has(> .t2[data-page=dayplay],> .t2[data-page=daydone]){padding-bottom:env(safe-area-inset-bottom)}
+  .t2[data-page=dayplay],.t2[data-page=daydone]{min-height:calc(100svh - 8px - env(safe-area-inset-bottom))}
+  .t2[data-page=dayplay] .t2act,.t2[data-page=daydone] .t2act{bottom:env(safe-area-inset-bottom)}
+  body:has(main#view > .t2) .savestate{bottom:calc(var(--tabs-h) + env(safe-area-inset-bottom) + 112px)}   /* above the button and its reason */
+}
+
+/* a computer: the steps on the left, the day's line and the button beside them; the other two pages are a calm centred column */
+@media (min-width:1000px){
+  body:not(.session):not(.setup) main:has(> .t2){padding:32px 48px}
+  .t2{min-height:0;gap:20px}
+  main > .t2[data-page=today]{max-width:880px}
+  .t2[data-page=today] .t2cols{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);grid-template-rows:auto 1fr;gap:16px 32px;align-items:start}
+  .t2[data-page=today] .t2day{grid-column:1;grid-row:1/-1}
+  .t2[data-page=today] .t2info{grid-column:2;grid-row:1}
+  .t2[data-page=today] .t2act{grid-column:2;grid-row:2;position:static;margin:0;padding:0;border:0;background:none}
+  .t2[data-page=today] .t2quiet{align-self:flex-start}
+  main > .t2[data-page=dayplay],main > .t2[data-page=daydone]{max-width:520px}
+  .t2[data-page=dayplay] .t2act,.t2[data-page=daydone] .t2act{position:static;margin:8px 0 0;padding:0;border:0;background:none}
+}
+

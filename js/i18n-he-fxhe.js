@@ -200,3 +200,18 @@ for (let n = 1; n <= 4; n++) {
   const en = Array.from({ length: n }, (_, i) => `⟦${i + 1}⟧`).join(' or '), he = Array.from({ length: n }, (_, i) => `⟦${i + 1}⟧`).join(' או ');
   HE_FXHE[`⟦0⟧ isn't your line. Here you play ${en}.`] = `⟦0⟧ לא נמצא בווריאנט שלך. כאן אתה משחק ${he}.`;
 }
+
+// A line that starts at move 1: your own first move has no move of his before it
+HE_FXHE['Play ⟦0⟧ (green arrow).'] = 'תשחק ⟦0⟧ (החץ הירוק).';
+// "Your games" on a tree page: up to four moves of your opponents' that the tree has no line for, each with its game count when over one
+for (let n = 1; n <= 4; n++) {
+  for (let counted = 0; counted < 1 << n; counted++) {
+    const en = [], he = [];
+    for (let i = 0, k = 0; i < n; i++) {
+      const move = `⟦${k++}⟧`;
+      if (counted & (1 << i)) { const games = `⟦${k++}⟧`; en.push(`${move}, ${games} games`); he.push(`${move}, ${games} משחקים`); }
+      else { en.push(move); he.push(move); }
+    }
+    HE_FXHE[`Lines your opponents play that aren't in your tree yet: ${en.join('; ')}.`] = `וריאנטים שהיריבים שלך משחקים ושעוד לא בעץ שלך: ${he.join('; ')}.`;
+  }
+}
