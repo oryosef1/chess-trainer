@@ -1800,7 +1800,7 @@ function weekDrill(kind) {
   if (kind === 'miscount') return has(swapPoolNow().trouble, () => go('swapdrill-fz'));
   if (kind === 'punish') return has(convPoolNow().punish, () => go('pundrill-fz'));
   if (kind === 'slip') return has(convertCandidates().filter(x => !(S.meta.converted || []).includes(x.id)), () => go('convert'));
-  if (kind === 'endgame') return has(egMoments().filter(x => !x.done), () => { S.fzEg = true; egMine(egMoments().slice(0, 2), 0, 0); });
+  if (kind === 'endgame') { const open = egMoments().filter(x => !x.done); return has(open, () => { S.fzEg = true; egMine(open.slice(0, 2), 0, 0); }); }
   const spot = weakSpots().find(x => x.key === 'tactic'); return spot ? spot.task.start : () => tacticMust(null);
 }
 function vWeekly() {
