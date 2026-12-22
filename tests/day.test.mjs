@@ -102,6 +102,8 @@ test('broken rules: playing before learning, and two games without a review', ()
   assert.equal(d.note, 'Two games need a review.');
   d = run({ done: full, learnedAt: at(9), last: game('old', 1) });   // an older game still blocks the next one
   assert.equal(d.next.label, 'Review last game');
+  d = run({ last: game('old', 1) });   // nothing played today: nothing was early
+  assert.deepEqual([d.next.label, d.next.why, d.note], ['Review last game', 'no new game before this.', '']);
 });
 
 test('a game still being analysed: wait for it', () => {

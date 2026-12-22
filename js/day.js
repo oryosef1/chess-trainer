@@ -77,7 +77,7 @@ export function day(o) {
   const allDone = !unrev.length && !checking && (five.on ? fiveDone : steps.every(s => s.done));
 
   const next = nextOf({ o, shape, one, two, games, unrev, steps, learn1Done, five, fiveDone, gate, total, checking });
-  const note = unrev.length > 1 ? 'Two games need a review.' : unrev.length && !learn1Done ? 'You played early. That is OK.'
+  const note = unrev.length > 1 ? 'Two games need a review.' : unrev.length && games.length && early ? 'You played early. That is OK.'
     : allDone ? 'Day done. Good work.' : early ? 'No streak today. The day still counts.' : '';
   if (next.entry && next.entry.id === 'skill') next.why = 'the skill of the week.';
   const offer = !five.on && !unrev.length && next.kind === 'learn' && !learn1Done && one.every(p => !p.spent);
@@ -94,8 +94,9 @@ function nextOf({ o, shape, one, two, games, unrev, steps, learn1Done, five, fiv
     const g = unrev[unrev.length - 1], i = games.findIndex(x => x.id === g.id);
     const more = { game: g, step: i >= 0 ? gameStepOf(i, shape) : shape.games1 ? 'games1' : 'learn1' };
     if (unrev.length > 1) return step('review', 'Review last game', 'you remember it best.', more);
+    if (i < 0) return step('review', 'Review last game', 'no new game before this.', more);
     if (!learn1Done) return step('review', 'Review that game', 'do it while you remember it.', more);
-    return step('review', i >= 0 ? `Review game ${i + 1}` : 'Review last game', 'no new game before this.', more);
+    return step('review', `Review game ${i + 1}`, 'no new game before this.', more);
   }
   if (five.on) return fiveDone ? step('full', 'Start the full day', 'only if you have time now.') : step('five', 'Start 5 minutes', 'a short day keeps the habit.');
   if (checking) return step('waiting', 'Waiting for your game', 'review it as soon as it ends.', { step: gameStepOf(games.length - 1, shape) });
