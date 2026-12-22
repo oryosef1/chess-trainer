@@ -5,6 +5,7 @@ import { Chess } from '../lib/chess.js';
 import { fensOf, winFor, takenOf, PIECE_NAME } from './core.js';
 import * as R from './reply.js';
 import { T } from './replytext.js';
+import { bsSet, btns, showLine, menuAdd } from './bscreen.js';
 import { bcId } from './bc.js';
 
 export function makeReplyUI(env) {
@@ -87,7 +88,7 @@ export function makeReplyUI(env) {
       env.cleanup();
       if (i >= q.length) {
         env.paceStop(i);
-        env.resultScreen(T.drill, o.close, esc(T.rightOf(right, q.length)), `<p>${esc(T.endLine)}</p>`, `<button type="button" class="alt" id="hub">${esc(T.done)}</button><button type="button" id="again">${esc(T.another(R.RC_DAY))}</button>`);
+        env.resultScreen(T.drill, o.close, esc(T.rightOf(right, q.length)), `<p>${right < q.length ? `<span>${esc(T.comeBack)}</span> ` : ''}<span>${esc(T.endLine)}</span></p>`, `<button type="button" class="alt" id="hub">${esc(T.done)}</button><button type="button" id="again">${esc(T.another(R.RC_DAY))}</button>`);
         $('#hub').onclick = () => env.go(o.close); $('#again').onclick = o.again;
         return;
       }
@@ -144,7 +145,7 @@ export function makeReplyUI(env) {
   }
   function ask(it, g, x, { header, onGraded, onNext }) {
     env.puzzleLayout(header);
-    $('.boardwrap').insertAdjacentHTML('beforebegin', strip());
+    $('.boardwrap').insertAdjacentHTML('afterbegin', strip()); // inside the board's column and kept after the answer, so the board never moves
     const sid = env.sid(), fens = fensOf(g), me = g.color, him = me === 'w' ? 'b' : 'w', fen0 = fens[it.ply], fen1 = fens[it.ply + 1];
     const safeAlt = x.mode === 'safe' && x.cand === 'alt' ? R.safeAlt(g, it) : null;
     const candUci = safeAlt ? safeAlt.uci : it.uci, candSan = safeAlt ? safeAlt.san : it.san;
@@ -155,18 +156,17 @@ export function makeReplyUI(env) {
     env.anaHere(() => (!finished ? null : { start: g.startFen || env.anaStart, moves: g.uci.slice(0, it.ply + 1), color: me })); // only after the answer
     let finished = false, busy = false;
     $('#prompt').textContent = x.mode === 'safe' ? T.askSafe(candSan) : T.askName(candSan);
-    $('#msg').className = 'msg';
     // the move is played on the board (the ghost arrow stays), then he moves the opponent's pieces
     const playIt = async () => {
       await new Promise(r => setTimeout(r, 450)); if (!alive(sid)) return;
       await board.play(it.uci); if (!alive(sid)) return;
       board.clearArrows(); board.arrow(it.uci, 'warning');
-      $('#msg').textContent = T.youMove; board.enable(him); document.body.dataset.rcReady = '1';
+      board.enable(him); document.body.dataset.rcReady = '1';
     };
-    if (x.mode === 'name') { $('#msg').textContent = ''; playIt(); }
+    if (x.mode === 'name') playIt();
     else {
-      $('#msg').textContent = ''; document.body.dataset.rcReady = '1';
-      $('#act').innerHTML = `<button type="button" class="alt" id="rcsafe">${esc(T.safe)}</button><button type="button" id="rcnot">${esc(T.notSafe)}</button>`;
+      document.body.dataset.rcReady = '1';
+      $('#act').innerHTML = btns(['rcsafe', esc(T.safe), 'alt'], ['rcnot', esc(T.notSafe)]);
       $('#rcsafe').onclick = () => saySafe(true); $('#rcnot').onclick = () => saySafe(false);
     }
     async function saySafe(saidSafe) {
@@ -174,44 +174,52 @@ export function makeReplyUI(env) {
       $('#act').innerHTML = '';
       if (safeAlt) return finish(saidSafe, null);                  // the safe move: right when he says Safe
       if (saidSafe) return finish(false, null, true);              // his blunder called safe
-      $('#msg').className = 'msg'; $('#msg').textContent = T.showHim; busy = false; playIt();   // not safe: show his answer
+      $('#prompt').textContent = T.showHim; busy = false; playIt();   // not safe: show his answer
     }
     async function answer(uci) {
       if (finished || busy) return; busy = true; board.disable(); delete document.body.dataset.rcReady;
-      $('#msg').className = 'msg'; $('#msg').textContent = T.checking;
+      bsSet(view, 'checking', { msg: T.checking });
       const ok = await judge(g, it, uci); if (!alive(sid)) return;
       finish(ok, uci);
     }
     async function finish(ok, uci, saidSafeOnBlunder = false) {
       if (finished) return; finished = true; board.disable();
       ok ? env.sfx.good() : env.sfx.bad(); onGraded(ok);
-      const rows = [], sans = it.replySan, pv = g.ev[it.ply + 1].l[0].pv;
-      $('#msg').className = 'msg ' + (ok ? 'ok' : 'bad');
+      const pv = g.ev[it.ply + 1].l[0].pv;
+      // one sentence, and the small line under it
+      let say, small, wins = '';
       if (safeAlt) {
-        $('#msg').textContent = ok ? T.rightSafe : T.wrongNotSafe;
-        rows.push(T.temptFails(safeAlt.tempt.san), T.betterNo(safeAlt.san), T.gameMove(it.san));
+        say = ok ? T.rightSafe : T.wrongNotSafe;
+        small = T.temptFails(safeAlt.tempt.san);
       } else {
-        $('#msg').textContent = ok ? (uci && uci.slice(0, 4) !== it.reply.slice(0, 4) ? T.rightAlt(sans) : T.right) : saidSafeOnBlunder ? T.wrongSafe(sans) : T.wrong(sans);
-        rows.push(...whyRows(g, it));
-        const actual = g.san[it.ply + 1];
-        rows.push(actual && g.uci[it.ply + 1] && g.uci[it.ply + 1].slice(0, 4) === it.reply.slice(0, 4) ? T.gameFound(actual) : T.gameNot);
-        rows.push(T.better(it.bestSan));
-        if (!ok) rows.push(T.comesBack);
+        const [story, won = ''] = whyRows(g, it);
+        say = story; wins = won;
+        const other = ok && uci && uci.slice(0, 4) !== it.reply.slice(0, 4) ? T.also(it.replySan) : saidSafeOnBlunder ? T.notWasSafe : '';
+        small = [other, T.better(it.bestSan)].filter(Boolean).join(' ');
       }
-      $('#why').innerHTML = `<div class="helpbox ${ok ? '' : 'warn'}">${rows.map(t => `<p>${esc(t)}</p>`).join('')}<div id="sd"></div></div>`;
+      const lastOf = k => (k > 0 ? g.uci[k - 1] : null);
+      let better = ok;
       const showHis = async () => {
         await board.set(fen1, false); if (!alive(sid)) return; board.lastMove(it.uci);
-        if (safeAlt) { board.arrow(safeAlt.tempt.uci, 'bad'); return; }
-        env.boardDemo($('#sd'), { start: fen1, moves: pv.slice(0, 6), me, firstLast: it.uci })(0);
+        board.arrow(safeAlt ? safeAlt.tempt.uci : it.reply, 'bad');
       };
-      const showBetter = async () => { await board.set(fen0, false); if (!alive(sid)) return; board.lastMove(it.ply > 0 ? g.uci[it.ply - 1] : null); board.arrow(it.best, 'good'); board.arrow(it.uci, 'warning'); };
-      if (safeAlt) { await board.set(fen0, false); board.lastMove(it.ply > 0 ? g.uci[it.ply - 1] : null); board.arrow(safeAlt.uci, 'good'); const c = new Chess(fen0); c.move({ from: safeAlt.uci.slice(0, 2), to: safeAlt.uci.slice(2, 4), promotion: safeAlt.uci[4] || 'q' }); await board.set(c.fen(), false); board.lastMove(safeAlt.uci); board.arrow(safeAlt.tempt.uci, 'bad'); }
-      else if (ok) await showBetter(); else await showHis();
-      $('#act').innerHTML = `${safeAlt ? '' : `<button type="button" class="alt" id="rcalt">${esc(ok ? T.showHisAnswer : T.showBetter)}</button>`}<button type="button" id="nx">${esc(T.next)}</button>`;
-      if ($('#rcalt')) { let better = ok; $('#rcalt').onclick = async () => { better = !better; $('#rcalt').textContent = T[better ? 'showHisAnswer' : 'showBetter']; if (better) await showBetter(); else await showHis(); }; }
-      $('#nx').onclick = onNext;
+      const showBetter = async () => { await board.set(fen0, false); if (!alive(sid)) return; board.lastMove(lastOf(it.ply)); board.arrow(it.best, 'good'); board.arrow(it.uci, 'warning'); };
+      const drawBoard = async () => {
+        if (safeAlt) {
+          await board.set(fen0, false); const c = new Chess(fen0); c.move({ from: safeAlt.uci.slice(0, 2), to: safeAlt.uci.slice(2, 4), promotion: safeAlt.uci[4] || 'q' });
+          await board.set(c.fen(), false); board.lastMove(safeAlt.uci); board.arrow(safeAlt.tempt.uci, 'bad');
+        } else if (better) await showBetter(); else await showHis();
+      };
+      const toggle = () => { if (!safeAlt) menuAdd(view, [['rcalt', esc(T[better ? 'showHisAnswer' : 'showBetter'])]]); if ($('#rcalt')) $('#rcalt').onclick = async () => { better = !better; toggle(); paint(); }; };
+      const paint = async () => {
+        bsSet(view, ok ? 'right' : 'wrong', { say, small: esc(small), why: '', act: btns(!safeAlt && ['more', esc(T.showMe), 'alt'], ['nx', esc(T.next)]) });
+        $('#nx').onclick = onNext;
+        if ($('#more')) $('#more').onclick = () => showLine(view, { demo: env.boardDemo, start: fen1, moves: pv.slice(0, 6), me, done: ['nx', esc(T.next)], onDone: onNext, onBack: paint, tail: esc(wins) });
+        await drawBoard();
+      };
+      toggle();
+      await paint(); if (!alive(sid)) return;
       document.body.dataset.rcDone = ok ? 'right' : 'wrong';
-      env.showBelowBoard($('#msg'));
     }
   }
 

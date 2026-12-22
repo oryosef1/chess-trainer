@@ -4,7 +4,7 @@
 import { chromium } from 'playwright';
 import { existsSync } from 'node:fs';
 import { Chess } from '../lib/chess.js';
-import { launch, openApp, loadBackup, errors, noHorizontalScroll, shot, visibleEnglish, opponentNames } from './helpers.mjs';
+import { launch, openApp, loadBackup, errors, noHorizontalScroll, shot, visibleEnglish, opponentNames, barClick } from './helpers.mjs';
 
 const posOf = fen => fen.split(' ').slice(0, 3).join(' ');
 const sleep = ms => new Promise(r => setTimeout(r, ms));
@@ -24,9 +24,10 @@ async function state(page) {
   return page.evaluate(() => {
     const tb = window.__tb; if (!tb) return { kind: 'none' };
     const txt = document.querySelector('#view')?.innerText || '';
-    if (document.querySelector('#hub') && document.querySelector('.hero h2') && !document.querySelector('#show')) return { kind: 'end' };
+    if (document.querySelector('#hub') && document.querySelector('.hero h2') && !document.querySelector('#hint, #show')) return { kind: 'end' };
     if (document.querySelector('#nx') && document.querySelector('#msg.ok')) return { kind: 'continue' };
-    if (document.querySelector('#show') && tb.inputOn) return { kind: 'ask', fen: tb.fen(), redo: !!document.querySelector('.topbar.redo'), msg: document.querySelector('#msg')?.textContent || '' };
+    // asking: the quiet Hint is there; or a wrong answer, with the move still his to make
+    if (document.querySelector('#hint, #retry, .bs[data-bs=wrong]') && tb.inputOn) return { kind: 'ask', fen: tb.fen(), redo: !!document.querySelector('.topbar.redo'), msg: document.querySelector('#msg')?.textContent || '' };
     if (tb.inputOn && document.querySelector('#msg')) return { kind: 'wait', fen: tb.fen(), msg: document.querySelector('#msg').textContent };
     return { kind: 'none' };
   });
@@ -144,8 +145,9 @@ export async function book({ url, browser }) {
         }
         await playSan(page, s.fen, NOTE_BOOK[k]);
         await until(page, ['continue'], 8000);
+        if (await page.$('#more')) await page.click('#more'); // "Show me": the rest of the note
         const box = await text(page, '#notebox'); seen[k] = box;
-        check(!(await page.$('#show')), k + ': no auto-advance, Continue is on screen: ' + !!(await page.$('#nx')));
+        check(!(await page.$('#hint')), k + ': no auto-advance, Continue is on screen: ' + !!(await page.$('#nx')));
         if (k === 'tk') {
           check(box.startsWith('Natural, because ...Bf5 is your move after 3.Nc3 dxe4 4.Nxe4.'), 'Two Knights: the quiz reason first: ' + box.slice(0, 120));
           check(/Bf5 is your move in\s+.+\./.test(box) && /Here his knight is on f3, not g1; his pawn is on d2, not d4\./.test(box.replace(/\s+/g, ' ')), 'Two Knights: the look-alike line: ' + box.replace(/\s+/g, ' ').slice(-220));
@@ -274,7 +276,7 @@ export async function cards({ url, browser }) {
         if (await page.$('#pq')) { await page.click('#pq'); await sleep(300); continue; }
         if (await page.$('#go2')) { await page.click('#go2'); await sleep(300); continue; }
         const s = await state(page);
-        if (s.kind === 'wait') { const cs = await cardsAt(page, posOf(s.fen)); await playSan(page, s.fen, cs[0].san); await sleep(500); continue; }
+        if (s.kind === 'wait' || s.kind === 'ask') /* from memory the quiet Hint is there too */ { const cs = await cardsAt(page, posOf(s.fen)); await playSan(page, s.fen, cs[0].san); await sleep(500); continue; }
         await sleep(300);
       }
       check(!!(await page.$('#nx')), 'the first piece was learned');
@@ -417,10 +419,10 @@ export async function cards({ url, browser }) {
         await sleep(300);
         if (lang === 'en') await shot(page, `qol-browse-${dev}`);
         // tapping the buttons while viewing only brings the live position back; the card is not graded or skipped
-        await page.click('#show', { force: true }); await sleep(500);
-        check(await page.evaluate(() => !window.__tb.snap && window.__tb.inputOn && !!document.querySelector('#show') && !document.querySelector('.ar-good')), `${where}: Show me while viewing only returns to the live position`);
+        await page.click('#hint', { force: true }); await sleep(500);
+        check(await page.evaluate(() => !window.__tb.snap && window.__tb.inputOn && !!document.querySelector('#hint') && !document.querySelector('.ar-good') && !document.querySelector('.mk-hint')), `${where}: Hint while viewing only returns to the live position`);
         // the replay from move 1: read-only, ends live
-        await page.click('#rp'); await sleep(200);
+        await barClick(page, '#rp'); await sleep(200);
         check(await page.evaluate(() => !window.__tb.inputOn && !!window.__tb.snap && /Replaying from move 1|^[^A-Za-z]*$|[֐-׿]/.test(document.querySelector('#msg').textContent)), `${where}: the replay is read-only`);
         const t0 = Date.now(); await page.waitForFunction(() => !window.__tb.snap && window.__tb.inputOn, null, { timeout: 20000 });
         v = await page.evaluate(() => ({ fen: window.__tb.fen(), msg: document.querySelector('#msg').textContent }));
@@ -456,7 +458,7 @@ export async function cards({ url, browser }) {
           await page.evaluate(() => { location.hash = 'caro'; }); await page.waitForTimeout(1000); await page.click('#rev');
           let s = await until(page, ['ask']), g = 0;
           while (!(await page.$('#rp')) && g++ < 5) { const cs = (await cardsAt(page, posOf(s.fen))).filter(c => c.due); await playSan(page, s.fen, cs[0].san); s = await until(page, ['ask']); await sleep(200); }
-          const t0 = Date.now(); await page.click('#rp');
+          const t0 = Date.now(); await barClick(page, '#rp');
           await page.waitForSelector('#lm .view', { timeout: 10000 }); waits[sp] = Date.now() - t0;
           await page.click('#lm span.last'); await sleep(300);
         }
@@ -490,7 +492,7 @@ export async function cards({ url, browser }) {
           if (i === 0) { // a card with buttons showing
             if (w === 3440) await shot(page, 'qol-wide');
             if (w === 1280 || w === 1920) await shot(page, `qol-wide-${w}`);
-            await page.click('#show'); await sleep(500);
+            await page.click('#hint'); await page.click('#hint'); await sleep(500); // (the second tap shows the move)
           }
         }
         check(errs.list.length === 0, `${w}x${h}: errors ${errs.list.join(' | ')}`);
@@ -556,7 +558,7 @@ export async function cards({ url, browser }) {
         await page.evaluate(() => { location.hash = 'caro'; }); await page.waitForTimeout(900);
         await page.click('#rev'); s = await until(page, ['ask']);
         let g = 0; while (!(await page.$('#rp')) && g++ < 4) { const cs = (await cardsAt(page, posOf(s.fen))).filter(c => c.due); if (!cs.length) break; await playSan(page, s.fen, cs[0].san); s = await until(page, ['ask']); await sleep(300); }
-        if (await page.$('#rp')) { await page.click('#rp'); await sleep(500); await page.evaluate(() => { location.hash = 'openings'; }); await sleep(2500); }
+        if (await page.$('#rp')) { await barClick(page, '#rp'); await sleep(500); await page.evaluate(() => { location.hash = 'openings'; }); await sleep(2500); }
         /* d. piece(): learning a later line: chips, view, then the from-memory round with the replay button */
         await ct(page, () => { const t = __ct.CD.addDays(__ct.nowCtx().today, 1); for (const T of __ct.activeTrees()) for (const c of Object.values(__ct.cardsOf(T))) { c.due = t; delete c.at; } }); // nothing due: the line page offers Learn it
         const pid = await ct(page, () => { const T = __ct.TREES.caro; const P = T.P.find(P => P.from >= 5 && !__ct.pieceItem(P) && P.requires.every(q => __ct.pieceItem(T.P.find(x => x.id === q)))); return P && P.id; });
@@ -572,7 +574,7 @@ export async function cards({ url, browser }) {
             const st = await page.evaluate(() => ({ on: !!window.__tb && window.__tb.inputOn, turn: window.__tb ? window.__tb.fen().split(' ')[1] : '', msg: document.querySelector('#msg')?.textContent || '', k: document.querySelectorAll('#lm span.done').length, phase: document.querySelector('#phase')?.textContent || '', rp: !!document.querySelector('#rp') && !document.querySelector('#rp').hidden }));
             if (st.rp && /memory|Step 2/.test(st.phase)) {
               const fenA = await liveNow(page);
-              await page.click('#rp'); await sleep(300);
+              await barClick(page, '#rp'); await sleep(300);
               check(await page.evaluate(() => !!window.__tb.snap && !window.__tb.inputOn), `${where}: the replay in a line is read-only`);
               await page.waitForFunction(() => !window.__tb.snap && window.__tb.inputOn, null, { timeout: 25000 });
               await sleep(2500); // the line goes on by itself after the replay

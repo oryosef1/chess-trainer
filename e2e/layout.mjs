@@ -130,8 +130,8 @@ export async function layout({ url, browser }) {
         await go(page, 'games', 1500); const h = await page.$eval('main a[href^="#game-"]', a => a.getAttribute('href').slice(1)); await go(page, h, 3500);
         const ub = await page.evaluate(() => { const p = document.querySelector('.rvopen'); return p ? getComputedStyle(p).unicodeBidi : 'none'; });
         check(dev, 'the review\'s "open on chess.com" line is isolated, not plain left to right', ub === 'isolate' || ub === 'none', ub);
-        const sub = await page.evaluate(() => [...document.querySelectorAll('.topbar .tt small')].every(s => s.classList.contains('wrap2')));
-        check(dev, 'top-bar subtitles may wrap instead of cutting the name', sub);
+        const sub = await page.evaluate(() => [...document.querySelectorAll('.topbar .tt b, .topbar .tt small')].filter(e => e.offsetParent && e.scrollWidth > e.clientWidth + 1).map(e => e.textContent));
+        check(dev, 'no top-bar title or subtitle is cut', sub.length === 0, sub.join(' | '));
       } catch (e) { check(dev, 'run finished', false, String(e).slice(0, 160)); }
       check(dev, 'no console errors', errs.list.length === 0, errs.list.slice(0, 2).join(' | '));
       await ctx.close();

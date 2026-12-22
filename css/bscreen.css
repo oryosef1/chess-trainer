@@ -1,0 +1,64 @@
+/* The board screen (js/bscreen.js, docs/specs/2026-12-22-ui-plan.md): the board has one place and size in every state; under it (a phone)
+   or beside it (a computer) one short text and the buttons at the bottom. Sizes: 28, 20, 17, 14. A look changes none of this. */
+.panel.bs{display:flex;flex-direction:column;padding:16px 0 0}
+.bs .bsay{display:flex;flex-direction:column;gap:8px}
+.bs .bsay > *{margin:0}
+.bs .bsay :is(.prompt,.msg,.say,p){font-size:calc(17px*var(--desk-scale,1));line-height:1.35;font-weight:500;min-height:0}
+.bs .bsay :is(.prompt,.msg,.say,#why):empty{display:none}
+.bs:is([data-bs=right],[data-bs=wrong]) .bsay .msg{font-family:var(--f-head);font-size:calc(20px*var(--desk-scale,1));font-weight:600}
+.bs:is([data-bs=right],[data-bs=wrong],[data-bs=show]) .prompt{display:none}
+.bs .bsmall{margin:12px 0 0;font-size:calc(14px*var(--desk-scale,1));line-height:1.35;color:var(--soft)}.bs .bsmall:empty{display:none}
+body.tx-l .bs .bsay :is(.prompt,.msg,.say,p){font-size:calc(20px*var(--desk-scale,1))}
+body.session .panel.bs > #act > *,body.session .panel.bs > #act > a > button{font-size:calc(17px*var(--desk-scale,1));font-weight:700;text-transform:none;letter-spacing:0}
+html.rtl .bs .bsay .say{unicode-bidi:plaintext}
+
+/* a lesson beside its board (the rook course): text to read, not a question */
+.bs .rcless{display:flex;flex-direction:column;gap:12px;padding-bottom:12px;line-height:1.4}
+.bs .rcless > *{margin:0}
+.bs .rcless :is(p,b,span,.chips button){font-size:calc(17px*var(--desk-scale,1));line-height:1.4}
+.bs .rcless p.soft{font-size:calc(14px*var(--desk-scale,1))}
+.bs .rcless p{margin:0}
+body .panel.bs .rcless .helpbox{background:none;border:0;border-radius:0;box-shadow:none;margin:0;padding:0;display:flex;flex-direction:column;gap:8px}
+
+/* a line's moves: one row that scrolls sideways; reasons and notes are plain text here, not boxes */
+.bs > .linemoves{flex:none;white-space:nowrap;overflow-x:auto;scrollbar-width:none;margin:-8px 0 8px;font-size:calc(14px*var(--desk-scale,1));line-height:1.3}
+.bs > .linemoves::-webkit-scrollbar{display:none}
+.bs > .linemoves{padding:0 12px;-webkit-mask-image:linear-gradient(90deg,transparent,#000 12px,#000 calc(100% - 12px),transparent);mask-image:linear-gradient(90deg,transparent,#000 12px,#000 calc(100% - 12px),transparent)}
+body .panel.bs #why .helpbox.helpbox{background:none;border:0;border-radius:0;box-shadow:none;margin:0;padding:0;color:var(--soft)}
+body .panel.bs #why .helpbox p{margin:0 0 4px}
+.bs #notebox:not(.open) > :not(:first-child){display:none}
+.bs .bmore{display:flex;flex-direction:column;gap:8px}.bs .bmore[hidden]{display:none}
+.bs > .linemoves[hidden],.bs #phase[hidden]{display:none}
+.bs #qopts button[hidden]{display:none}
+.bs #qopts button{width:100%;text-align:start;min-height:44px;padding:8px 12px;font-size:calc(17px*var(--desk-scale,1))}
+
+body.session main:is(#view,#anaview):has(> .panel.bs){padding-bottom:calc(var(--bar-h) + 8px)}
+body.session main:is(#view,#anaview):has(> .panel.bs > #act:empty){padding-bottom:8px}
+body.session main:is(#view,#anaview):has(> .panel.bs) > .boardwrap{margin-bottom:0}
+body.session main:is(#view,#anaview):has(> .panel.bs) > .boardwrap::after{display:none}
+.boardwrap > .nav{min-height:52px}
+.boardwrap > .nav[hidden]{display:none}
+
+/* a phone: the board touches both edges (the sizes M and S, a choice in the menu, stay smaller) */
+@media (max-width:759px) and (orientation:portrait),(max-width:559px){
+  body main:is(#view,#anaview):has(> .panel.bs) > .boardwrap > .board{border-radius:0}
+  body.bsz-a main:is(#view,#anaview):has(> .panel.bs) > .boardwrap > .board{width:min(100%,calc(100svh - var(--top-h) - var(--bar-h) - 190px));min-width:min(100%,250px)}
+}
+
+/* a computer (or a phone turned sideways): the board as large as fits, one panel beside it: the bar at its top, the buttons at its bottom */
+@media (min-width:760px),(orientation:landscape) and (min-width:560px){
+  body.session main:is(#view,#anaview):has(> .panel.bs){--bx:0px;--bw:min(calc(100vh - 32px - var(--bx)),calc(100vw - 412px));--tw:min(calc(480px*var(--desk-scale,1)),calc(100vw - var(--bw) - 72px));
+    display:grid;grid-template-columns:var(--bw) var(--tw);grid-template-rows:auto minmax(calc(var(--bw) + var(--bx) - var(--top-h)),auto);column-gap:24px;row-gap:0;align-items:stretch;justify-content:center;max-width:none;width:auto;margin:0;padding:16px 24px}
+  body.session main:is(#view,#anaview):has(> .panel.bs):has(> .boardwrap > :not(.board)){--bx:60px}
+  body.session main:is(#view,#anaview):has(> .panel.bs)::before,body.session main:is(#view,#anaview):has(> .panel.bs)::after{content:none}
+  body.session main:is(#view,#anaview):has(> .panel.bs) > .boardwrap{grid-column:1;grid-row:1/-1;position:sticky;top:16px;align-self:start;margin:0}
+  body.session main:is(#view,#anaview):has(> .panel.bs) > .boardwrap > .board{width:100%;min-width:0}
+  body.session main:is(#view,#anaview):has(> .panel.bs) > .topbar{grid-column:2;grid-row:1;position:relative;top:0;z-index:6;margin:0;padding:0;height:var(--top-h);min-height:0;direction:inherit}
+  html.rtl body.session main:is(#view,#anaview):has(> .panel.bs) > .topbar{direction:rtl}
+  html.rtl body.session main:is(#view,#anaview):has(> .panel.bs) > .topbar.topbar .x svg{transform:scaleX(-1)}
+  body.session main:is(#view,#anaview):has(> .panel.bs) > .topbar.topbar .tt{flex:1;margin:0}
+  body.session main:is(#view,#anaview):has(> .panel.bs) > .topbar.topbar .cnt{position:static;transform:none}
+  body.session main:is(#view,#anaview):has(> .panel.bs) > .topbar.mopen{z-index:22}
+  body.session main:is(#view,#anaview):has(> .panel.bs) > .panel.bs{grid-column:2;grid-row:2;min-width:0}
+  body.session main:is(#view,#anaview):has(> .panel.bs) > .panel.bs > #act{position:sticky;bottom:0;left:auto;right:auto;order:0;margin:auto 0 0;padding:12px 0 0;border:0;border-radius:0;background:var(--bg)}
+}

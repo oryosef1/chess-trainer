@@ -192,3 +192,11 @@ export async function tapMore(page, sel) {
 // two thirds of the screen (the page's own scrolling heuristics of a click try the top and the bottom edge, which are both covered there).
 export const clickBand = async (page, sel) => { await page.evaluate(q => { const b = document.querySelector(q); if (b) window.scrollTo(0, b.getBoundingClientRect().top + scrollY - innerHeight * 0.66); }, sel); await page.waitForTimeout(300); await page.click(sel); };
 export const clickLine = page => clickBand(page, '#lines [data-l="0"]'); // the analysis board's first engine line
+
+// a top-bar button, wherever it is now: one that sits in the "..." menu gets the menu opened first
+export async function barClick(page, sel, { tap = false, ...opt } = {}) {
+  const h = await page.evaluateHandle(s => { const b = document.querySelector(s), m = b && b.closest('.tmenu[hidden]'); return m ? m.closest('.topbar').querySelector('.tmb') : null; }, sel);
+  const tmb = h.asElement(), how = tap ? 'tap' : 'click';
+  if (tmb) await tmb[how](opt);
+  await page[how](sel, opt);
+}

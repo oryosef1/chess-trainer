@@ -63,6 +63,8 @@ export async function rookend({ url, browser }) {
       await shot(page, `rookend-${dev}-lesson`);
       // 3. a Lucena practice, won with the cached best moves
       await page.click('#start'); await sleep(page, 1200);
+      const bar = () => page.evaluate(() => [...document.querySelectorAll('#act button')].map(b => `${b.id}${b.classList.contains('alt') ? ':alt' : ''}`).join());
+      check(dev, 'a question has only Hint, the quiet button', (await bar()) === 'hintb:alt', await bar());
       check(dev, 'the practice shows its count and its task', /1 \/ 5/.test(await page.innerText('.topbar .cnt')) && (await page.innerText('#prompt')).length > 15);
       let moves = 0, st = '';
       for (let i = 0; i < 60; i++) {
@@ -79,6 +81,7 @@ export async function rookend({ url, browser }) {
       const saved = await page.evaluate(() => (window.__ct.S.meta.rookc || {}).lucena);
       check(dev, 'the win is saved: position 1 of Lucena is solved on the first try', saved && saved.ok.includes(0) && saved.first.includes(0), JSON.stringify(saved));
       check(dev, 'the exit button now reads Next', /Next|הבא/.test(await page.innerText('#exit')));
+      check(dev, 'after a win there is one button, the main one (Next)', (await bar()) === 'exit', await bar());
       if (!en) { const e = await visibleEnglish(page, opponentNames()); check(dev, 'no English left on the practice screen', e.length === 0, e.join(' | ')); }
       if (phone) { const s = await noHorizontalScroll(page); check(dev, 'the practice: no horizontal scroll', s.ok, `${s.scrollWidth}>${s.clientWidth}`); }
       // 4. a Philidor practice failed (the engine wins), the retry, then held
@@ -88,13 +91,21 @@ export async function rookend({ url, browser }) {
       const losing = nodeP.m.split(' ').map(t => ({ u: t.slice(0, -1), c: t.slice(-1) })).find(m => m.c === 'l');
       await playUci(page, losing.u);
       const failed = await waitFor(page, () => document.body.dataset.rcState === 'fail', 20000);
-      check(dev, 'a losing move in the Philidor position fails: the engine wins, and the screen says so', failed && /tablebase|טבלת/.test(await msg(page)), await msg(page));
-      check(dev, 'the retry button is there, and the hint of the lesson with it', !!(await page.$('#retry')) && (await page.innerText('#help')).length > 30);
-      if (!en) { const e = await visibleEnglish(page, opponentNames()); check(dev, 'no English left on the failed-move screen (the lesson\'s hint is in Hebrew)', e.length === 0, e.join(' | ')); }
+      const why = await page.innerText('#say');
+      check(dev, 'a losing move in the Philidor position fails: the engine wins, and the screen says so', failed && /Not this|לא זה/.test(await msg(page)) && /tablebase|טבלת/.test(why), `${await msg(page)} | ${why}`);
+      check(dev, 'Show me beside Try again, the main button', (await bar()) === 'showme:alt,retry', await bar());
+      if (!en) { const e = await visibleEnglish(page, opponentNames()); check(dev, 'no English left on the failed-move screen', e.length === 0, e.join(' | ')); }
       await shot(page, `rookend-${dev}-fail`);
       await page.click('#retry'); await sleep(page, 700);
       const fenR = await page.evaluate(() => window.__tb.fen());
       check(dev, 'Retry puts the position back, and your move is on', fenR === fenP && await page.evaluate(() => window.__tb.inputOn), fenR);
+      await page.click('#hintb'); await sleep(page, 300);
+      const tip = await page.innerText('#why');
+      check(dev, 'Hint gives the lesson\'s hint', tip.length > 30, tip);
+      if (!en) { const e = await visibleEnglish(page, opponentNames()); check(dev, 'no English left in the lesson\'s hint', e.length === 0, e.join(' | ')); }
+      await page.click('#hintb'); await sleep(page, 700);
+      const ans = await page.innerText('#say');
+      check(dev, 'the second Hint shows the best move', /The best move was|המסע הכי טוב/.test(ans) && (await bar()) === '', `${ans} | ${await bar()}`);
       let held = '';
       for (let i = 0; i < 40; i++) {
         if (!(await ready(page))) break;

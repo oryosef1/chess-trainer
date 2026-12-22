@@ -31,7 +31,7 @@ export const STEP = '.nav button, .bnav button, .demo button, #aprev, #anext, #s
 export const focusKeepsEnter = ({ control = false, step = false, viaTab = false } = {}) => !!control && (!step || !!viaTab);
 
 // what is not the primary action: the secondary buttons, list rows, chips and the controls of the board, the move list and the top bar
-const SECONDARY = '.alt, .ghost, .item, .chip, .x, .bsz, .cnt, .rx, .opt, .dp, .dn, .opnseen';
+const SECONDARY = '.alt, .ghost, .item, .chip, .x, .tmb, .bsz, .cnt, .rx, .opt, .dp, .dn, .opnseen';
 const NOT_HERE = '.nav, .moves, .chips, .board, .demo, .tabs, .topbar, .linemoves, .pagehead, [role="dialog"]';
 const HINT = '[data-key="h"], #hintb, #hint, #chint';
 // on screen: a box, and no hidden ancestor (a closed <details> keeps its content laid out but hidden, which only checkVisibility sees)
@@ -50,8 +50,10 @@ export function backButton() {
   for (const q of ['[data-esc]', '.topbar .x', '.pagehead a.back']) { const b = [...document.querySelectorAll(q)].find(q === '[data-esc]' ? usable : shown); if (b) return b; }
   return null;
 }
-export const analyzeButton = () => [...document.querySelectorAll('.topbar .ana')].find(usable) || null;
-export const flipButton = () => [...document.querySelectorAll('.topbar .flip')].find(usable) || null;
+// (in the top bar's closed menu: usable while its bar is on screen)
+const inMenu = b => (b.closest('.tmenu') ? !b.disabled && !b.hidden && shown(b.closest('.topbar')) : usable(b));
+export const analyzeButton = () => [...document.querySelectorAll('.topbar .ana')].find(inMenu) || null;
+export const flipButton = () => [...document.querySelectorAll('.topbar .flip')].find(inMenu) || null;
 
 const TITLE = { enter: 'Enter', hint: 'H', back: 'Esc', analyze: 'A', flip: 'F' }, ARIA = { enter: 'Enter', hint: 'H', back: 'Escape', analyze: 'A', flip: 'F' };
 // root: the page (#view); boardWaits(): the board takes a move now

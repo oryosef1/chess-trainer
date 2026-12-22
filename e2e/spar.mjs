@@ -267,7 +267,7 @@ export async function spar({ url, browser }) {
     const fix = await page.evaluate(() => document.querySelector('[data-learn="ad-bb3"]')?.textContent || '');
     check(dev, `12. with ${nDue} Dragon moves due the button offers the review`, new RegExp(`^Review first: ${nDue} due in this tree\\.$`).test(fix), fix);
     await page.click('[data-learn="ad-bb3"]'); await sleep(page, 1500);
-    check(dev, '12. it runs that review', await page.evaluate(() => !!document.querySelector('#show') || /Opening moves/.test(document.querySelector('.topbar')?.textContent || '')), await page.evaluate(() => document.querySelector('.topbar')?.textContent || ''));
+    check(dev, '12. it runs that review', await page.evaluate(() => !!document.querySelector('#hint') || /Opening moves/.test(document.querySelector('.topbar')?.textContent || '')), await page.evaluate(() => document.querySelector('.topbar')?.textContent || ''));
     // 17. links: #spar-dragon-g1; the tree screen's group Spar button; the line screen's Spar it
     await page.evaluate(() => { const T = window.__ct.TREES.dragon, m = window.__ct.cardsOf(T); for (const c of Object.values(m)) c.due = '2099-01-01'; });
     await go(page, 'spar-dragon-g1', 1800);

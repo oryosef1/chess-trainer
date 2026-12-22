@@ -152,8 +152,10 @@ export async function calc({ url, browser }) {
         else if (info.kind === 'safe') await page.click('#safe'); // a repeat
         else { await playUci(page, info.answer); done.rightBlunder++; }
         check(await settled(page), tag(`drill A: no answer shown for ${info.kind} (${how})`));
+        const said = await page.evaluate(() => document.querySelector('#say')?.textContent || '');
+        if (await page.$('#more')) await page.click('#more'); // "Show me": the rows under the one sentence
         if (!first['he' + info.kind + how]) { first['he' + info.kind + how] = true; await he(`drill A answer ${info.kind} ${how}`); await scroll(`drill A answer ${info.kind} ${how}`); }
-        const msg = await page.evaluate(() => document.querySelector('#msg')?.textContent || '');
+        const msg = said;
         if (full) {
           const want = info.kind === 'blunder' ? (how === 'safe' ? /It was not safe/ : how === 'wrong' ? /Not his best reply/ : /^Yes/) : (how === 'safe' ? /^Yes, it is safe/ : /It was safe/);
           if (!first[info.id + 'seen']) { first[info.id + 'seen'] = true; check(want.test(msg), tag(`drill A ${info.kind} ${how}: message "${msg}"`)); }

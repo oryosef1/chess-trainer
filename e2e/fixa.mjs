@@ -58,8 +58,8 @@ export async function fixa({ url, browser }) {
       const r0 = await page.evaluate(() => window.__ct.S.meta.puz.rating);
       const sol = await page.evaluate(id => window.__ct.PZ.byId(id).moves.slice(1), pid);
       for (let k = 0; k < sol.length; k += 2) { await mvUci(page, sol[k]); await sleep(page, 1100); }
-      await page.waitForFunction(() => /Pattern:/.test(document.querySelector('#why')?.textContent || ''), null, { timeout: 15000 }).catch(() => {});
-      const why = await text(page, '#why'), msg = await text(page, '#msg');
+      await page.waitForFunction(() => /Pattern:/.test(document.querySelector('#bsmall')?.textContent || ''), null, { timeout: 15000 }).catch(() => {});
+      const why = await text(page, '#bsmall'), msg = await text(page, '#msg');
       const r1 = await page.evaluate(() => window.__ct.S.meta.puz.rating);
       check(dev, 'A3 Pattern line shows after solving', /Pattern:/.test(why), why.slice(0, 60));
       check(dev, 'A4 a seen puzzle does not move the rating', r0 === r1, `${r0} -> ${r1}; "${msg}"`);
@@ -103,15 +103,23 @@ export async function fixa({ url, browser }) {
 
       // ---- A6: missed positions answer panel
       await nav(page, 'deck');
-      await page.waitForFunction(() => /You are (White|Black)/.test(document.querySelector('#prompt')?.textContent || '') && window.__tb, null, { timeout: 60000 });
+      await page.waitForFunction(() => /^As (White|Black) /.test(document.querySelector('#prompt')?.textContent || '') && window.__tb, null, { timeout: 60000 });
       await sleep(page, 800);
       const dp = await text(page, '#prompt');
-      check(dev, 'A6 prompt names the side and the kind of mistake', /You are (White|Black) and it is your move\. In the game you (blundered|missed a win|let a won position slip|made a mistake) here\./.test(dp), dp);
-      await page.click('#giveup');
-      await page.waitForFunction(() => document.querySelector('#lineText') && !/Checking the line more deeply/.test(document.querySelector('#lineText').textContent), null, { timeout: 90000 }).catch(() => {});
-      const lt = await text(page, '#lineText'), cmp = await text(page, '.compare');
-      check(dev, 'A6 the deeper check finishes and the note goes', !/Checking the line more deeply/.test(lt), lt.slice(0, 80));
-      check(dev, 'A6 "Now" never shows a dash', !/Now\s*[–-]\s*$/.test(cmp.trim()) && !/–/.test(cmp), cmp.replace(/\s+/g, ' '));
+      check(dev, 'A6 prompt names the side and the kind of mistake', /^As (White|Black) you (blundered|missed a win|let a win slip|made a mistake) here: find the best move\.$/.test(dp), dp);
+      await page.click('#hint'); await page.click('#hint'); // the second tap shows the answer
+      const answer = await text(page, '#say');
+      check(dev, 'A6 the answer is one sentence', !!answer && !/[.!?] +[A-Z]/.test(answer) && !/–/.test(answer), answer);
+      await page.click('#show');
+      await page.waitForFunction(() => document.querySelector('.bs')?.dataset.bs === 'show' && document.querySelector('#shownext, #cont'), null, { timeout: 90000 }).catch(() => {});
+      const seen = [];
+      for (let k = 0; k < 14; k++) {
+        seen.push(`${await text(page, '#say')} | ${await text(page, '#bsmall')}`);
+        if (!(await page.$('#shownext'))) break;
+        await page.click('#shownext'); await sleep(page, 400);
+      }
+      check(dev, 'A6 the deeper check finishes and the line plays to its end', !!(await page.$('#cont')) && (await page.evaluate(() => document.querySelector('.bs').dataset.bs)) === 'show' && !/Checking/.test(await text(page, '.panel.bs')), seen.join(' / ').slice(0, 120));
+      check(dev, 'A6 no step shows a dash for a missing value', !seen.some(x => /–/.test(x)), seen.join(' / ').slice(0, 160));
       await hs('deck-answer');
 
       // ---- A7: one blunder number: the games list row, the "With blunders" filter and the cached counts all equal labelCounts (js/review.js)
@@ -161,19 +169,19 @@ export async function fixa({ url, browser }) {
         for (let n = 0; n < 5 && !wrongDone; n++) {
           const cand = await page.evaluate(n => { const ms = window.__tb.chess.moves({ verbose: true }); const o = ms.sort((a, b) => (a.piece === 'k' ? 0 : 1) - (b.piece === 'k' ? 0 : 1) || (a.captured ? 1 : 0) - (b.captured ? 1 : 0)); return o[n % o.length].lan; }, n);
           await mvUci(page, cand);
-          await page.waitForFunction(() => /Try once more|^Yes|His best reply/.test(document.querySelector('#msg')?.textContent || ''), null, { timeout: 60000 });
-          const m = await text(page, '#msg');
-          if (/Try once more/.test(m)) {
+          await page.waitForFunction(() => document.querySelector('#nx') || document.querySelector('#retry'), null, { timeout: 60000 });
+          const m = await text(page, '#say');
+          if (await page.$('#retry')) {
             check(dev, 'A8 a wrong move gets one line why', / is not it: /.test(m) && m.split('\n').length === 1, m);
-            await sleep(page, 1800);
+            await page.click('#retry'); await sleep(page, 700);
             const again = await page.evaluate(() => !!window.__tb.inputOn);
             check(dev, 'A8 one retry: the board takes a second move', again, 'inputOn=' + again);
             await hs('refute-wrong');
             await mvUci(page, cand); // wrong again: now the answer
-            await page.waitForFunction(() => /His best reply/.test(document.querySelector('#msg')?.textContent || ''), null, { timeout: 60000 });
-            check(dev, 'A8 second wrong move shows the answer', true, await text(page, '#msg'));
+            await page.waitForFunction(() => document.querySelector('#nx') && /Not this/.test(document.querySelector('#msg')?.textContent || ''), null, { timeout: 60000 });
+            check(dev, 'A8 second wrong move shows the answer', /[a-h][1-8]|O-O/.test(await text(page, '#say')), await text(page, '#say'));
             wrongDone = true;
-          } else if (/^Yes/.test(m)) { await page.click('#nx'); break; }
+          } else { await page.click('#nx'); break; }
         }
       }
       check(dev, 'A8 prompt names the side', /^You played \d+\.+\S+\. Find (White|Black)'s best reply\.$/.test(p8), p8);

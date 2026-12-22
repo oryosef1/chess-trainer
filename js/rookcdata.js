@@ -153,7 +153,7 @@ export const LESSONS = [
     ],
   },
   {
-    id: 'active', level: 'key', name: 'An active rook beats material: the seventh rank',
+    id: 'active', level: 'key', name: 'An active rook beats material: the seventh rank', bar: 'The active rook',
     hint: 'put your rook on the seventh rank, with check if you can, before you think about pawns.',
     idea: [
       'In a rook ending, activity matters more than material: an active rook can be worth a whole pawn.',
@@ -175,7 +175,7 @@ export const LESSONS = [
     ],
   },
   {
-    id: 'fourthree', level: 'practical', name: 'Rook and four against rook and three: how to hold',
+    id: 'fourthree', level: 'practical', name: 'Rook and four against rook and three: how to hold', bar: 'Four pawns against three',
     hint: 'keep your rook active, your king near your pawns, and do not push pawns or trade rooks.',
     idea: [
       'Rook and four pawns against rook and three, all on the same side, is usually a draw, and you hold it with activity.',
@@ -196,7 +196,7 @@ export const LESSONS = [
     ],
   },
   {
-    id: 'trade', level: 'practical', name: 'When to trade into a pawn ending: count first',
+    id: 'trade', level: 'practical', name: 'When to trade into a pawn ending: count first', bar: 'Trade the rooks?',
     hint: 'count the pawn’s square and the opposition before you trade, and when it is close, keep the rooks.',
     idea: [
       'Before you trade rooks into a pawn ending, count it to the end: a pawn ending leaves no second chances.',
@@ -205,7 +205,7 @@ export const LESSONS = [
       'Count the other choice too, keeping the rooks: what do you really have there?',
       'If you cannot count it to the end, keep the rooks.',
     ],
-    task: 'The rooks can be traded here. Count first, then find the move that keeps the win.',
+    task: 'Count before you trade rooks: keep the win.',
     demos: [
       { fen: '8/8/8/3P4/2kr2p1/3R4/4K3/8 w - - 0 1', me: 'w', verdict: 'win', moves: 'd3d4 c4d4 d5d6 d4c3 d6d7 c3b4 d7d8q b4c4 d8h4',
         notes: ['Rxd4+: the trade. It is the only move that keeps the win.', 'He has to take back.', 'd6: the pawn runs, and his king is too far to catch it.', '', 'd7: one step from the queen.', '', 'd8=Q: a new queen, and his pawn is still three moves from queening.', '', 'Qh4: the queen attacks his pawn.'] },

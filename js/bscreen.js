@@ -1,0 +1,203 @@
+// The board screen (docs/specs/2026-12-22-ui-plan.md): every screen where you answer on a board has the top bar, the board,
+// one short task and the bottom bar; after the answer one word, one sentence, Next. Here: the top bar's "..." menu, the title that
+// is never cut, the screen's markup and states, "Show me" on the same board, and the sentences the board proves.
+import { Chess } from '../lib/chess.js';
+import { PIECE_NAME, attacksFrom, seeGain, pvGain, pvToSan } from './core.js';
+import { tradeOf, wonWords } from './trade.js';
+import { explainBetter } from './explain.js';
+import { trNow } from './i18n.js';
+
+const q = (root, s) => root.querySelector(s);
+// the move as chess.js plays it, or null
+const play = (c, u) => { try { return c.move({ from: u.slice(0, 2), to: u.slice(2, 4), promotion: u[4] || 'q' }); } catch (e) { return null; } };
+
+/* ---------------- the top bar's menu ---------------- */
+const DOTS = '<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><g fill="currentColor" stroke="none"><circle cx="5" cy="12" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="19" cy="12" r="2"/></g></svg>';
+// items: the menu's buttons (each with its words in <em class="lbl">)
+export const menuHtml = items => `<button type="button" class="tmb" aria-haspopup="dialog" aria-expanded="false" aria-label="${trNow('Menu')}">${DOTS}</button><div class="tmenu" hidden><div class="tscrim"></div><div class="tsheet" role="dialog" aria-label="${trNow('Menu')}"><p class="tmsub"></p>${items}</div></div>`;
+
+const listed = sheet => [...sheet.querySelectorAll(':scope > button')].filter(b => !b.hidden && getComputedStyle(b).display !== 'none');
+let opened = null; // the bar whose menu is open: a screen that repaints itself (a drill dropping a stale item) keeps it open
+function openMenu(bar) {
+  opened = bar;
+  const tt = q(bar, '.tt'), sheet = q(bar, '.tsheet'), title = q(tt, 'b');
+  // the session's sub line (and the whole title, when the bar shows only its start) as a small first line
+  const lines = [q(title, '.tmore') ? title.textContent : '', ...[...tt.querySelectorAll('small')].map(s => s.textContent)].map(s => s.trim()).filter(Boolean);
+  q(sheet, '.tmsub').textContent = lines.join(' · ');
+  q(bar, '.tmenu').hidden = false; bar.classList.add('mopen');
+  q(bar, '.tmb').setAttribute('aria-expanded', 'true');
+  const first = listed(sheet)[0]; if (first) first.focus();
+}
+function closeMenu(bar, refocus = true) {
+  const m = q(bar, '.tmenu'); if (!m || m.hidden) return;
+  if (opened === bar) opened = null;
+  const inside = m.contains(document.activeElement);
+  m.hidden = true; bar.classList.remove('mopen');
+  const b = q(bar, '.tmb'); b.setAttribute('aria-expanded', 'false');
+  if (refocus && inside) b.focus();
+}
+const openBar = () => document.querySelector('.topbar.mopen');
+export function installMenu() {
+  document.addEventListener('click', e => {
+    const t = e.target.closest && e.target.closest('.topbar .tmb, .topbar .tscrim'); if (!t) return;
+    const bar = t.closest('.topbar');
+    if (t.classList.contains('tmb')) openMenu(bar); else closeMenu(bar);
+  });
+  // a row: the menu closes before the row acts, so a sheet it opens gives the focus back to the "..." button
+  document.addEventListener('click', e => {
+    const t = e.target.closest && e.target.closest('.topbar .tsheet > button'); if (!t) return;
+    const bar = t.closest('.topbar'); closeMenu(bar, false); q(bar, '.tmb').focus({ preventScroll: true });
+  }, true);
+  window.addEventListener('keydown', e => {
+    const bar = openBar(); if (!bar) return;
+    if (e.key === 'Escape') { e.preventDefault(); e.stopImmediatePropagation(); closeMenu(bar); return; }
+    if (e.key !== 'Tab') { if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') e.stopImmediatePropagation(); return; }
+    const bs = listed(q(bar, '.tsheet')); if (!bs.length) return;
+    e.preventDefault();
+    const i = bs.indexOf(document.activeElement);
+    bs[(i + (e.shiftKey ? -1 : 1) + bs.length) % bs.length].focus();
+  }, true);
+}
+// no menu when it would hold only Home: then Home stands in the bar itself (Home is one tap from every screen)
+function paintMenu(bar) {
+  const b = q(bar, '.tmb'), sheet = q(bar, '.tsheet'); if (!b) return;
+  const only = listed(sheet).every(x => x.classList.contains('home')), home = q(bar, '.home');
+  if (home && only && home.parentNode === sheet) bar.insertBefore(home, b);
+  else if (home && !only && home.parentNode !== sheet) sheet.insertBefore(home, q(sheet, '.tmsub').nextSibling);
+  if (b.hidden !== only) b.hidden = only;
+}
+
+// a screen's own rows ([id, label (html), attributes]): they replace the ones it added before
+export function menuAdd(root, items) {
+  const sheet = q(root, '.tsheet'); if (!sheet) return;
+  sheet.querySelectorAll('[data-x]').forEach(b => b.remove());
+  const size = q(sheet, '.bsz');
+  for (const [id, label, attr = ''] of items.filter(Boolean)) {
+    const t = document.createElement('template'); t.innerHTML = `<button type="button" id="${id}" data-x="1" ${attr}><i class="ico"></i><em class="lbl">${label}</em></button>`;
+    sheet.insertBefore(t.content.firstChild, size);
+  }
+  barFit(root);
+}
+
+/* ---------------- the title, never cut ---------------- */
+const FIT = new WeakMap();
+// too long for one line: the part after ':' or '(' goes into the menu's first line, then the type gets smaller
+function fitTitle(b) {
+  if (!b.clientWidth) return;
+  const he = !b.querySelector('.tmore') && trNow(b.textContent); // translated whole, before a cut: the dictionary has no half titles
+  if (he && he !== b.textContent) b.textContent = he;
+  const key = `${b.textContent}|${b.parentElement.clientWidth}`;
+  if (FIT.get(b) === key) return;
+  b.classList.remove('t17', 't14');
+  if (b.querySelector('.tmore')) b.textContent = b.textContent;
+  const over = () => b.scrollWidth > b.clientWidth;
+  if (over()) {
+    const m = /^(.+?)(\s*(?::\s|\().*)$/.exec(b.textContent);
+    if (m) { const tail = document.createElement('span'); tail.className = 'tmore'; tail.textContent = m[2]; b.textContent = m[1]; b.appendChild(tail); }
+  }
+  if (over()) b.classList.add('t17');
+  if (over()) { b.classList.remove('t17'); b.classList.add('t14'); }
+  FIT.set(b, key);
+}
+export function barFit(root) {
+  for (const bar of root.querySelectorAll('.topbar')) {
+    paintMenu(bar); const b = q(bar, '.tt b'); if (b) fitTitle(b);
+    if (!opened || opened.isConnected) continue;
+    const same = b && q(opened, '.tt b')?.textContent === b.textContent && q(bar, '.tmb') && !q(bar, '.tmb').hidden;
+    opened = null; if (same) openMenu(bar);
+  }
+}
+
+/* ---------------- the screen ---------------- */
+// header: the top bar; before: what stands above the board on every state; nav: the step buttons under it; extra: above the task
+export const bsHtml = (header, { before = '', nav = '', extra = '', small = '' } = {}) => `${header}<div class="boardwrap">${before}<div class="board" id="b"></div>${nav}</div>
+    <section class="panel bs" data-bs="ask">${extra}<div class="bsay"><p class="msg" id="msg"></p><p class="prompt" id="prompt"></p><p class="say" id="say"></p><div id="why" class="explain"></div></div><p class="bsmall" id="bsmall">${small}</p><div class="row" id="act"></div></section>`;
+
+// [id, label, kind ('main' | 'alt'), attributes]; the quiet one first, the main one last
+export const btns = (...list) => list.filter(Boolean).map(([id, label, kind = 'main', attr = '']) => `<button type="button" id="${id}"${kind === 'main' ? '' : ` class="${kind}"`}${attr}>${label}</button>`).join('');
+
+// state: ask | checking | right | wrong | show. Only what is given changes; msg is the one word after an answer, a short note before it.
+export function bsSet(root, state, { msg, say, small, act, why, prompt } = {}) {
+  const p = q(root, '.bs'); if (!p) return;
+  p.dataset.bs = state;
+  const m = q(p, '#msg');
+  if (msg === undefined && (state === 'right' || state === 'wrong')) msg = state === 'right' ? 'Right' : 'Not this';
+  if (msg !== undefined) { m.textContent = msg; m.className = `msg${state === 'right' ? ' ok' : state === 'wrong' ? ' bad' : ''}`; }
+  if (prompt !== undefined) q(p, '#prompt').textContent = prompt;
+  if (say !== undefined) q(p, '#say').textContent = say;
+  if (why !== undefined) q(p, '#why').innerHTML = why;
+  if (small !== undefined) q(p, '#bsmall').innerHTML = small;
+  if (act !== undefined) q(p, '#act').innerHTML = act;
+}
+
+// "Show me": the line on the same board, one move a tap, one sentence a move. demo: the app's boardDemo (it draws the positions, and
+// "Analyze from here" follows it). done: [id, label] of the button on the last step; onDone: its tap; onBack: Back before the first move;
+// tail: what the small line keeps after the move and the count.
+export async function showLine(root, { demo, start, moves, me, done = ['nx', 'Next'], onDone, onBack = null, tail = '' }) {
+  const c = new Chess(start), fens = [start], ucis = [];
+  for (const u of moves) { if (!play(c, u)) break; fens.push(c.fen()); ucis.push(u); }
+  const sans = pvToSan(start, ucis, ucis.length);
+  const host = document.createElement('div'); host.id = 'sd'; host.hidden = true; q(root, '.bsay').appendChild(host);
+  const draw = demo(host, { start, moves: ucis, me, quiet: true });
+  const step = async k => {
+    const mine = k ? fens[k - 1].split(' ')[1] === me : false;
+    bsSet(root, 'show', {
+      msg: '', say: k ? moveSay(fens[k - 1], ucis[k - 1], mine) : '', why: '', small: `<span data-notr>${k ? `${moveNo(fens[k - 1])}${sans[k - 1]} · ` : ''}${k} / ${ucis.length}</span>${tail ? ` · ${tail}` : ''}`,
+      act: btns(['showback', 'Back', 'alt', k === 0 && !onBack ? ' disabled' : ''], k < ucis.length ? ['shownext', 'Next move'] : done),
+    });
+    q(root, '#why').appendChild(host);
+    q(root, '#showback').onclick = () => (k === 0 ? onBack && onBack() : step(k - 1));
+    const n = q(root, k < ucis.length ? '#shownext' : `#${done[0]}`);
+    n.onclick = () => (k < ucis.length ? step(k + 1) : onDone && onDone());
+    await draw(k);
+  };
+  await step(ucis.length ? 1 : 0);
+}
+const moveNo = fen => { const f = fen.split(' '); return `${f[5]}${f[1] === 'w' ? '.' : '...'} `; };
+
+/* ---------------- sentences the board proves ---------------- */
+// what a move does, as far as the board shows it: mate, a capture, check, a new attack on a piece that can be won. '' when nothing is certain.
+export function moveSay(fen, uci, mine) {
+  const c = new Chess(fen), mv = play(c, uci); if (!mv) return '';
+  if (c.isCheckmate()) return `${mv.san} is checkmate.`;
+  const me = fen.split(' ')[1];
+  if (mine) {
+    const out = explainBetter({ fenBefore: fen, best: uci, betterLine: [uci], betterEval: null, me, afterBadLine: null, punishFirst: null, punishSan: null });
+    return out[0] && out[0].startsWith(mv.san + ' ') ? out[0] : '';
+  }
+  const did = [];
+  if (mv.captured) did.push(`takes your ${PIECE_NAME[mv.captured]}`);
+  if (c.inCheck()) did.push('gives check');
+  const was = new Set(attacksFrom(new Chess(fen), mv.from)), after = c.fen(), hits = [];
+  for (const sq of attacksFrom(c, mv.to)) {
+    const p = c.get(sq);
+    if (p && p.color !== me && p.type !== 'k' && seeGain(after, sq) >= 2 && !was.has(sq)) hits.push(`${PIECE_NAME[p.type]} on ${sq}`);
+  }
+  if (hits.length) did.push(`attacks your ${hits.join(' and ')}`);
+  return did.length ? `${mv.san} ${did.join(' and ')}.` : '';
+}
+// the one sentence of a solved (or shown) line: a mate, else what it wins by its end, else what the first move does
+export function solveSay(fen, line) {
+  const me = fen.split(' ')[1], first = line.length ? moveSay(fen, line[0], true) : '';
+  if (/is checkmate\.$/.test(first)) return first;
+  const c = new Chess(fen); let n = 0;
+  for (const u of line) { if (!play(c, u)) break; n++; }
+  if (c.isCheckmate() && c.turn() !== me) return 'It ends in checkmate.';
+  const gain = pvGain(fen, line, me, n).gain, words = gain >= 1 ? wonWords(tradeOf(fen, line, me === 'w' ? 'b' : 'w', n)) : '';
+  if (gain >= 2 && words) return `At the end of the line you have won ${words}.`;
+  return first || (words ? `At the end of the line you have won ${words}.` : 'That was the best move.');
+}
+export const words = s => String(s).split(/\s+/).filter(w => /[A-Za-z֐-׿]/.test(w)).length;
+// the first of the candidate sentences (most concrete first) that is short enough to stand alone
+export const oneSentence = (list, max = 18) => list.find(s => s && words(s) <= max && !/[.!?] +[A-Z]/.test(s)) || '';
+// the first sentence of a reason, when it is short enough to be the one sentence of an answer (in Hebrew the stop may sit inside a move's isolate)
+export const oneLine = (text, max = 17) => { const s = String(text || '').split(/(?<=[.!?]\u2069?)\s+(?=[A-Z֐-׿\u2066])/)[0]; return s && words(s) <= max ? s : ''; };
+// what does not fit in one sentence, kept until "Show me" (#more) is tapped
+export const moreBox = html => (html ? `<div class="bmore" hidden>${html}</div>` : '');
+// keep: the sentence stays (a drill whose rows say more, not the same again)
+export function wireMore(root, keep = false) {
+  const b = q(root, '#more'); if (!b) return;
+  b.onclick = () => { b.remove(); q(root, '.bmore').hidden = false; if (!keep) q(root, '#say').textContent = ''; };
+}
+// an explanation line that points at something on the board (a piece, a square, a mate), not only "you are worse"
+export const concrete = s => /\b(pawn|knight|bishop|rook|queen|king|mate|check|fork|pin)|\b[a-h][1-8]\b/i.test(s);
