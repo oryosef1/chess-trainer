@@ -181,7 +181,7 @@ export async function looks({ url, browser, shape = 'studio' }) {
       if (backup) {
         await page.evaluate(() => { location.hash = 'games'; }); await sleep(1500);
         const h = await page.$eval('main a[href^="#game-"]', a => a.getAttribute('href').slice(1)).catch(() => null);
-        if (h) { await page.evaluate(x => { location.hash = x; }, h); await sleep(3500); await page.click('#rv-mine').catch(() => {}); await sleep(1200); await screen('review'); }
+        if (h) { await page.evaluate(x => { location.hash = x + '-full'; }, h); await sleep(3500); await page.click('#rv-mine').catch(() => {}); await sleep(1200); await screen('review'); }
         else check(dev, 'a game to review', false, 'no game link');
         await page.evaluate(() => { location.hash = 'deck'; }); await sleep(1800); await screen('drill');
       }

@@ -83,7 +83,7 @@ export async function layout({ url, browser }) {
       const w = await page.evaluate(() => document.querySelector('main .board')?.getBoundingClientRect().width || 0);
       check(dev, 'the deck board is big on a 3440x1440 screen', w > 1000, Math.round(w));
       if (backup) {
-        await loadBackup(page, backup); await go(page, 'games'); const h = await page.$eval('main a[href^="#game-"]', a => a.getAttribute('href').slice(1)); await go(page, h, 3500);
+        await loadBackup(page, backup); await go(page, 'games'); const h = await page.$eval('main a[href^="#game-"]', a => a.getAttribute('href').slice(1)); await go(page, h + '-full', 3500);
         // into the step-through: Your mistakes, or (a lost game, since Fix my mistakes took that slot on 2026-12-17) Start review
         await page.click(await page.$('#rv-mine') ? '#rv-mine' : '#rv-start'); await sleep(page, 1500);
         const r = await page.evaluate(() => { const b = document.querySelector('main .board').getBoundingClientRect(), n = document.querySelector('#rv-panel') ? null : null; return { w: b.width, bottom: b.bottom + 56, vh: innerHeight }; });
@@ -127,7 +127,7 @@ export async function layout({ url, browser }) {
         await go(page, 'grtree', 1800);
         const hts = await page.evaluate(() => [...document.querySelectorAll('a.tag[href]')].map(a => a.getBoundingClientRect().height));
         check(dev, 'the Line link is a tap target', hts.length === 0 || hts.every(h => h >= 40), hts.slice(0, 3).join(','));
-        await go(page, 'games', 1500); const h = await page.$eval('main a[href^="#game-"]', a => a.getAttribute('href').slice(1)); await go(page, h, 3500);
+        await go(page, 'games', 1500); const h = await page.$eval('main a[href^="#game-"]', a => a.getAttribute('href').slice(1)); await go(page, h + '-full', 3500);
         const ub = await page.evaluate(() => { const p = document.querySelector('.rvopen'); return p ? getComputedStyle(p).unicodeBidi : 'none'; });
         check(dev, 'the review\'s "open on chess.com" line is isolated, not plain left to right', ub === 'isolate' || ub === 'none', ub);
         const sub = await page.evaluate(() => [...document.querySelectorAll('.topbar .tt b, .topbar .tt small')].filter(e => e.offsetParent && e.scrollWidth > e.clientWidth + 1).map(e => e.textContent));

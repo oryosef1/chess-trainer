@@ -408,7 +408,7 @@ export async function analyzehere({ url, browser }) {
       /* ---------- 5. Flip on the game review ---------- */
       if (want('flip')) {
         const rid = await page.evaluate(() => window.__ct.S.games[0].rid);
-        await go(page, 'game-' + rid, 2500); await page.click('#rv-start'); await sleep(page, 1500);
+        await go(page, 'game-' + rid + '-full', 2500); await page.click('#rv-start'); await sleep(page, 1500);
         await page.evaluate(() => document.querySelector('#rv-next:not([hidden])')?.click()); await sleep(page, 1200); // a key moment: its badge on the board
         if (phone) { // the review's move list tapped back and forth: no flicker
           await page.evaluate(() => { const m = document.querySelector('#mv'), top = (document.querySelector('#view .topbar')?.offsetHeight || 0) + (document.querySelector('#view .boardwrap')?.offsetHeight || 0); window.scrollTo(0, m.getBoundingClientRect().top + scrollY - top - 20); }); await sleep(page, 500);
@@ -470,7 +470,7 @@ export async function analyzehere({ url, browser }) {
       await stepper('a lesson step\'s line', '#demo .demo', '#demo .demo .dn');
       // the game review's step-through
       const rid = await page.evaluate(() => window.__ct.S.games[0].rid);
-      await go(page, 'game-' + rid, 2500); await page.click('#rv-start'); await sleep(page, 1500);
+      await go(page, 'game-' + rid + '-full', 2500); await page.click('#rv-start'); await sleep(page, 1500);
       await stepper('the game review step-through', '#nextm', '#nextm', { bar: true });
       // a key moment's line in the review (the same step-through as the trap's)
       await page.evaluate(() => document.querySelector('#rv-next:not([hidden])')?.click()); await sleep(page, 1200);

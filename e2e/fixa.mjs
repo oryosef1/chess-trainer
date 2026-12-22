@@ -145,7 +145,7 @@ export async function fixa({ url, browser }) {
       // the review summary shows the same number (#rv-bl); no silent skip: a missing element fails
       const agree = [];
       for (const o of bad.rows ? bad.rows.slice(0, 5) : []) {
-        await nav(page, 'game-' + o.rid);
+        await nav(page, 'game-' + o.rid + '-full');
         // #rv-bl sits in the summary's "More" fold (fix-ux), (the report card of 2026-12-18 moved the numbers out: the label chips are always shown): open it as he would, then read both
         // (the summary can be drawn again once its labels are in: read and open it by selector, never through a handle that may be detached)
         const fold = await page.waitForSelector('#rv-fold > summary', { timeout: 30000 }).catch(() => null);

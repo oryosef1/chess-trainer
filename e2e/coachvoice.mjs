@@ -41,7 +41,7 @@ export async function coachvoice({ url, browser }) {
       check(dev, 'the pick is in the prefs', (await page.evaluate(() => window.__ct.PREF.voice)) === voice);
       const rid = await page.evaluate(id => (window.__ct.S.games.find(g => g.id === id) || {}).rid || null, MOMENT.id);
       if (!rid) { check(dev, "the blunder's game is in the backup", false, MOMENT.id); continue; }
-      await go(page, 'game-' + rid, 2500);
+      await go(page, 'game-' + rid + '-full', 2500);
       // the summary: a won / lost / drew line under the result, a key-moments line under its heading
       const sum = await page.evaluate(() => ({ r: document.querySelector('#rv-result')?.dataset.r || '', line: document.querySelector('#rv-result .rvvoice')?.textContent || '', key: document.querySelector('.rvkh + .rvvoice')?.textContent || '' }));
       const slot = { win: 'won', loss: 'lost', draw: 'drew' }[sum.r];

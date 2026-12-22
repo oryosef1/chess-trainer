@@ -31,6 +31,7 @@ import { HE_TRUTH } from './i18n-he-truth.js';
 import { HE_LOOKS } from './i18n-he-looks.js';
 import { HE_RANK } from './i18n-he-rank.js';
 import { HE_BSCREEN } from './i18n-he-bscreen.js';
+import { HE_KEYREV } from './i18n-he-keyrev.js';
 import { HE_SLOWPZ } from './i18n-he-slowpz.js';
 import { HE_FACTS } from './i18n-he-facts.js';
 import { HE_SPAR } from './i18n-he-spar.js';
@@ -178,5 +179,6 @@ Object.assign(S, HE_PERSBOT); // Play a person (js/persbottext.js)
 Object.assign(S, HE_EXPLORER); // the opening explorer panel (js/explorer.js)
 Object.assign(S, HE_READY); // the calendar reminder and Delete my data (2026-12-19)
 Object.assign(S, HE_WEEKLY); // Your week (docs/specs/2026-12-22-weekly.md)
+Object.assign(S, HE_KEYREV); // the game review (js/keyrev.js, js/keyrevui.js)
 Object.assign(S, HE_TODAY); // the day in four steps and the four tabs (docs/specs/2026-12-22-ui-plan.md): last, so its words win
 export const HE = S;

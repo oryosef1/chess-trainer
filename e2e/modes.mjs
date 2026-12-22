@@ -159,7 +159,7 @@ export async function modes({ url, browser }) {
             await go('games', 1500);
             const h = await page.$eval('main a[href^="#game-"]', a => a.getAttribute('href').slice(1)).catch(() => null);
             check(dev, `${id} ${mode}: a game to review`, !!h, '');
-            if (h) { await go(h, 3500); await page.click('#rv-start').catch(() => {}); await sleep(800); for (let k = 0; k < 2; k++) { await page.click('#rv-next').catch(() => {}); await sleep(900); } } // the step-through at the second key moment: board, arrows, move label
+            if (h) { await go(h + '-full', 3500); await page.click('#rv-start').catch(() => {}); await sleep(800); for (let k = 0; k < 2; k++) { await page.click('#rv-next').catch(() => {}); await sleep(900); } } // the step-through at the second key moment: board, arrows, move label
             const hs = (await noHorizontalScroll(page)).ok, r = await shot(page, `mode-${id}-${mode}-phone-review`);
             check(dev, `${id} ${mode}: the review has a board and no horizontal scroll`, hs && !!(await page.$('main .board, .board')), '');
             await composite(browser, [t, r], `mode-${id}-${mode}-phone`);

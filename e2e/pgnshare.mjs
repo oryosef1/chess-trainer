@@ -62,7 +62,7 @@ export async function pgnshare({ url, browser }) {
       await openApp(page, 'today'); await loadBackup(page, backup); errs.clear();
       const info = await page.evaluate(() => { const S = window.__ct.S; const g = S.games.find(g => g.ev && g.ev.length > 40 && g.uci.length > 40 && Array.isArray(g.clk) && g.clk.length > 40 && g.ev.slice(0, 30).every(e => e && e.l && e.l.length >= 2)) || S.games.find(g => g.uci.length > 20) || S.games[0];
         return { rid: g.rid, id: g.id, san: g.san, uci: g.uci, opp: g.opp, color: g.color, tc: g.tc, url: g.url, myElo: g.myElo, oppElo: g.oppElo, clk: g.clk && g.clk.length }; });
-      await go(page, 'game-' + info.rid, 2500);
+      await go(page, 'game-' + info.rid + '-full', 2500);
 
       // 1. the Share button: a share icon in the top bar of the review (the summary), one tap opens the in-app sheet, never a browser dialog
       await page.click('.topbar .tmb');

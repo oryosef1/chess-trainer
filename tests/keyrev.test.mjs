@@ -1,0 +1,264 @@
+// The new game review (js/keyrev.js): which moments are picked, what counts as answered, and that every sentence is true on its board and has
+// Hebrew. The sentences run over the analysed seed games, plus Or's backup with CT_BACKUP (read only, nothing of it is printed on success).
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync, existsSync } from 'node:fs';
+globalThis.localStorage = { getItem: () => null, setItem: () => {} };
+const { Chess } = await import('../lib/chess.js');
+const { fensOf, winFor, material, resultScore, goodMoves } = await import('../js/core.js');
+const { makeBook, labelGame, mistakePlies, reviewState, keyOrder, graphPoints, LOST_W } = await import('../js/review.js');
+const K = await import('../js/keyrev.js');
+const { mask, unmaskHe, queenFix, hasHebrew } = await import('../js/i18n.js');
+const { HE } = await import('../js/i18n-he.js');
+
+const read = f => JSON.parse(readFileSync(new URL(f, import.meta.url), 'utf8'));
+const BACKUP = process.env.CT_BACKUP && existsSync(process.env.CT_BACKUP) ? process.env.CT_BACKUP : null;
+const book = makeBook({ openings: read('../data/openings.json') });
+const byId = new Map();
+for (const g of [...(BACKUP ? JSON.parse(readFileSync(BACKUP, 'utf8')).games : []), ...read('../data/games-seed.json')]) if (!byId.has(g.id)) byId.set(g.id, g);
+const games = [...byId.values()].filter(g => g.ev && g.ev.length > g.san.length);
+// (labelled once, for every test)
+let ALL = null;
+const all = () => ALL || (ALL = games.map(g => { const L = labelGame(g, { book }); return { g, L, plies: K.momentPlies(g, L), fens: fensOf(g) }; }));
+const uci = u => ({ from: u.slice(0, 2), to: u.slice(2, 4), promotion: u[4] || 'q' });
+const after = (fen, u) => { const c = new Chess(fen); c.move(uci(u)); return c.fen(); };
+const where = (x, p) => `game ${x.g.id} ply ${p}`;
+
+/* ---------- picking ---------- */
+test('moments: up to 3 of his own mistakes, in move order, none in a game already lost, a clear missed win always in', () => {
+  assert.ok(all().length >= 20, 'analysed games to run over');
+  let missed = 0;
+  for (const x of all()) {
+    const { g, L, plies } = x, lineOf = p => g.ev[p] && g.ev[p].l && g.ev[p].l[0];
+    assert.ok(plies.length <= K.MOMENTS, g.id);
+    assert.deepEqual(plies, [...plies].sort((a, b) => a - b), g.id);
+    for (const p of plies) {
+      assert.equal(L[p].color, g.color, where(x, p));
+      assert.ok(L[p].wb >= LOST_W, `${where(x, p)}: the game was already lost`);
+      assert.ok(lineOf(p), `${where(x, p)}: no engine line`);
+      assert.ok(!goodMoves(g.ev[p], g.color).includes(g.uci[p]), `${where(x, p)}: the move he played is as good as the best`);
+    }
+    const askable = e => lineOf(e.ply) && !goodMoves(g.ev[e.ply], g.color).includes(g.uci[e.ply]);
+    const wins = keyOrder(g, L, Infinity).top.filter(e => e.wb >= K.WIN_AT && e.wa < K.WIN_GONE && askable(e));
+    if (wins.length) { missed++; assert.ok(wins.some(e => plies.includes(e.ply)), `${g.id}: a missed win is not among the moments`); }
+    if (!plies.length) assert.ok(!keyOrder(g, L, Infinity).top.some(e => e.wb >= LOST_W && askable(e)), g.id);
+  }
+  assert.ok(missed > 0, 'some games have a clear missed win');
+});
+
+test('moments: a missed win replaces the smallest of three bigger drops; the same missed move is asked once', () => {
+  // made-up labels on a real position: the picker reads only the labels and the first engine line
+  const x = all().find(v => v.g.color === 'w' && v.g.san.length > 40), g = x.g, ply = k => 2 * k;
+  const lines = new Map([[ply(3), 'a2a3'], [ply(6), 'b2b3'], [ply(9), 'c2c3'], [ply(12), 'd2d3'], [ply(13), 'd2d3']]);
+  const fake = { ...g, ev: g.ev.map((e, i) => (lines.has(i) ? { l: [{ t: 'c', v: 0, pv: [lines.get(i)] }] } : null)) };
+  const L = fake.san.map((s, i) => ({ ply: i, color: i % 2 ? 'b' : 'w', label: 'good', loss: 0, wb: 50, wa: 50 }));
+  const bad = (i, wb, wa) => { L[i] = { ...L[i], label: 'blunder', wb, wa, loss: wb - wa }; };
+  bad(ply(3), 70, 20); bad(ply(6), 72, 28); bad(ply(9), 74, 32); bad(ply(12), 80, 55);
+  assert.deepEqual(K.momentPlies(fake, L), [ply(3), ply(6), ply(12)]);
+  bad(ply(13), 79, 50);
+  assert.deepEqual(K.momentPlies(fake, L).filter(p => p >= ply(12)), [ply(13)], 'one of the two positions with the same better move');
+});
+
+/* ---------- answered, and reviewed ---------- */
+test('state: answering all the moments reviews the game; it stays reviewed; old reviews still count', () => {
+  const rev = { id: 'x', gameId: 'x' }, plies = [10, 20, 30];
+  assert.deepEqual(K.keyState(plies, rev), { plies, answered: 0, next: 0, done: false });
+  assert.equal(K.markAnswered(rev, plies, 10), true);
+  assert.equal(K.keyState(plies, rev).next, 1);
+  assert.equal(K.markAnswered(rev, plies, 10), false, 'nothing changes the second time');
+  assert.equal(K.nextMoment(plies, rev, 0), 1);
+  K.markAnswered(rev, plies, 30);
+  assert.equal(K.keyState(plies, rev).done, false);
+  assert.equal(K.nextMoment(plies, rev, 2), 1, 'left halfway and answered the last one first');
+  K.markAnswered(rev, plies, 20);
+  assert.equal(rev.km, true);
+  assert.deepEqual(rev.seen, [10, 30, 20], 'what the earlier review counted is kept up to date');
+  assert.equal(K.keyState(plies, rev).done, true);
+  assert.equal(K.keyState([12, 40], rev).done, true, 'a later look picks other moments: still reviewed');
+  assert.equal(K.nextMoment(plies, rev, 0, true), 1);
+  assert.equal(K.nextMoment(plies, rev, 2, true), null);
+  assert.equal(K.nextMoment(plies, rev, 2), null);
+});
+
+test('state: reviewState (the Today gate) takes the new rev.km and both old kinds of review', () => {
+  for (const x of all()) {
+    const need = mistakePlies(x.g, x.L);
+    const old = need.length ? { seen: need } : { sum: true };
+    assert.equal(reviewState(x.g, x.L, old).done, true, `${x.g.id}: an old review stays reviewed`);
+    assert.equal(reviewState(x.g, x.L, { km: true }).done, true, x.g.id);
+    assert.equal(reviewState(x.g, x.L, {}).done, false, x.g.id);
+    assert.equal(reviewState(x.g, x.L, null).done, false, x.g.id);
+  }
+});
+
+test('accepted: the stored lines close to the best, and any mate', () => {
+  for (const x of all()) for (const p of x.plies) {
+    const fen = x.fens[p];
+    assert.ok(K.accepted(x.g, p, fen, x.g.ev[p].l[0].pv[0]), where(x, p));
+    assert.ok(!K.accepted(x.g, p, fen, x.g.uci[p]), `${where(x, p)}: the move he played is not an answer`);
+    for (const l of x.g.ev[p].l) if (K.accepted(x.g, p, fen, l.pv[0]) && !new Chess(after(fen, l.pv[0])).isCheckmate())
+      assert.ok(winFor(x.g.ev[p].l[0], x.g.color) - winFor(l, x.g.color) <= 5, where(x, p));
+  }
+});
+
+/* ---------- the words are true ---------- */
+const VALUE = { 'a queen': 8, 'a rook': 4, 'a bishop': 2, 'a knight': 2, 'a pawn': 1, 'two pawns': 2, 'the exchange': 1, 'a piece': 2, "a rook's worth of material": 4, "a queen's worth of material": 8 };
+
+// the gains of `side` after each of the other side's replies, from the first one where it is ahead
+const gains = (fen, moves, side) => {
+  const c = new Chess(fen), other = side === 'w' ? 'b' : 'w', bal = () => material(c, side) - material(c, other), start = bal(), out = [];
+  let n = 0;
+  for (const u of moves.slice(0, 10)) { try { c.move(uci(u)); } catch (e) { break; } if (++n % 2 === 0 || c.isCheckmate()) out.push(bal() - start); }
+  const i = out.findIndex(v => v > 0);
+  return i < 0 ? [] : out.slice(i);
+};
+
+test('wins: the smallest gain from the first settled point on, not what the line happens to pick up later', () => {
+  // 1.e4 c5 2.Nf3 e5: Nxe5 wins one pawn; the second one of this line is Black's to give away later
+  const c = new Chess(); for (const m of ['e4', 'c5', 'Nf3', 'e5']) c.move(m);
+  const pv = ['f3e5', 'g8f6', 'f1c4', 'd7d5', 'e4d5', 'f8d6'];
+  assert.equal(gains(c.fen(), pv, 'w').at(-1), 2, 'the line does end two pawns up');
+  assert.deepEqual(K.winsAlong(c.fen(), pv), { n: 1, words: 'a pawn' });
+  // a pawn taken and given back is not won; two taken at once are two
+  assert.deepEqual(K.winsAlong(c.fen(), ['f3e5', 'g8f6', 'e5f7', 'e8f7', 'b1c3', 'd7d6']), { n: 0, words: '' });
+  assert.deepEqual(K.winsAlong('4k3/8/8/3p4/8/2pp4/1PP5/3QK3 w - - 0 1', ['b2c3', 'e8e7']), { n: 1, words: 'a pawn' });
+  // and one that only falls on the fourth move of the line is not the first move's doing
+  const wait = ['d1d2', 'e8e7', 'd2d1', 'e7e8'], quiet = '4k3/8/8/3p4/8/8/8/3QK3 w - - 0 1';
+  assert.equal(K.winsAlong(quiet, [...wait, 'd1d5', 'e8e7']).words, 'a pawn');
+  assert.equal(K.winsAlong(quiet, [...wait, 'd1d2', 'e8e7', 'd2d5', 'e7e8']).words, '');
+});
+
+test('mates: none longer than 5 is named, and only a check gets the advice about checks', () => {
+  // made-up lines on a bare board: a quiet first move, a long mate, a check
+  const fen = '6k1/5ppp/8/8/8/8/5PPP/R2Q2K1 w - - 0 1';
+  const game = (best, mate, played = 'h2h3', reply = { t: 'c', v: 0, pv: ['g8f8'] }) => ({ id: 'x', color: 'w', startFen: fen, san: [new Chess(fen).move(uci(played)).san], uci: [played],
+    ev: [{ l: [{ t: 'm', v: mate, pv: [best] }] }, { l: [reply] }] });
+  const L = [{ ply: 0, color: 'w', loss: 40 }];
+  const open = '6k1/5pp1/7p/8/8/8/5PPP/R2Q2K1 w - - 0 1'; // (with a flight square Qd8+ is a check and not yet mate)
+  const quiet = game('a1b1', 3), check = { ...game('d1d8', 2), startFen: open }, long = game('a1b1', 9);
+  assert.equal(K.reason(quiet, 0, 'a1b1').kind, 'mate');
+  assert.equal(K.rememberSay(quiet, L, [0]), 'Rb1 starts a forced mate in 3.');
+  assert.match(K.rememberSay(check, L, [0]), /^Look at every check first: on move 1, Qd8\+ would have led to mate\.$/);
+  assert.equal(K.reason(long, 0, 'a1b1').kind === 'mate', false);
+  assert.doesNotMatch(K.reason(long, 0, 'a1b1').say, /mate/);
+  assert.doesNotMatch(K.rememberSay(long, L, [0]), /every check|his checks|mate/);
+  // and against him: a long mate allowed is not named; a quiet mating reply gets the fact, not "look at his checks"
+  const allow = mate => ({ ...game('a1b1', 0, 'h2h3', { t: 'm', v: -mate, pv: ['g8f8'] }), ev: [{ l: [{ t: 'c', v: 0, pv: ['a1b1'] }] }, { l: [{ t: 'm', v: -mate, pv: ['g8f8'] }] }] });
+  assert.equal(K.rememberSay(allow(3), L, [0]), 'h3 allows a forced mate in 3; Rb1 does not.');
+  assert.notEqual(K.reason(allow(13), 0, 'a1b1').kind, 'allowed');
+  assert.doesNotMatch(K.rememberSay(allow(13), L, [0]), /every check|his checks|mate/);
+});
+
+// every sentence about a moment, for the engine's move and for every other move that would be accepted
+function* reasons() {
+  for (const x of all()) for (const p of x.plies) for (const l of x.g.ev[p].l) {
+    const u = l.pv[0];
+    if (K.accepted(x.g, p, x.fens[p], u)) yield { x, p, u, r: K.reason(x.g, p, u) };
+  }
+}
+
+test('reasons: every sentence is true on its board', () => {
+  const kinds = {};
+  for (const { x, p, u, r } of reasons()) {
+    const { g, fens } = x, fen = fens[p], at = where(x, p), me = g.color, mv = new Chess(fen).move(uci(u));
+    kinds[r.kind] = (kinds[r.kind] || 0) + 1;
+    assert.equal(r.m, mv.san, at);
+    assert.equal(r.played, g.san[p], at);
+    assert.ok(r.say.includes(r.m) && /\.$/.test(r.say) && !/undefined|null|NaN/.test(r.say), `${at}: ${r.say}`);
+    assert.ok(r.say.split(/\s+/).length <= 16, `${at}: too long: ${r.say}`);
+    const line = g.ev[p].l.find(l => l.pv[0] === u), reply = g.ev[p + 1] && g.ev[p + 1].l && g.ev[p + 1].l[0];
+    const mateFor = l => l && l.t === 'm' && l.v !== 0 ? ((me === 'w') === (l.v > 0) ? Math.abs(l.v) : -Math.abs(l.v)) : 0;
+    if (r.kind === 'mate') {
+      if (r.n === 1) assert.ok(new Chess(after(fen, u)).isCheckmate(), at);
+      else {
+        assert.equal(mateFor(line), r.n, at);
+        const c = new Chess(fen); for (const m of line.pv) c.move(uci(m));
+        if (line.pv.length >= r.n * 2 - 1) assert.ok(c.isCheckmate(), `${at}: the stored mate does not end in mate`);
+      }
+    } else if (r.kind === 'stalemate') {
+      assert.ok(new Chess(fens[p + 1]).isStalemate(), at);
+      assert.ok(!new Chess(after(fen, u)).isStalemate(), at);
+    } else if (r.kind === 'allowed') {
+      assert.equal(-mateFor(reply), r.n, at);
+      assert.ok(mateFor(line) >= 0, `${at}: the better move is mated too`);
+    } else if (r.kind === 'wins' || r.kind === 'back') {
+      assert.ok(K.WON_PHRASES.includes(r.words), `${at}: ${r.words}`);
+      assert.ok(Math.min(...gains(fen, line.pv, me)) >= VALUE[r.words], `${at}: ${r.say}`);
+      const c = new Chess(fen), behind = material(c, me) < material(c, me === 'w' ? 'b' : 'w');
+      assert.equal(r.kind === 'back', behind, at);
+    } else if (r.kind === 'loses') {
+      assert.ok(K.WON_PHRASES.includes(r.words), `${at}: ${r.words}`);
+      assert.ok(Math.min(...gains(fens[p + 1], reply.pv, me === 'w' ? 'b' : 'w')) >= VALUE[r.words], `${at}: ${r.say}`);
+    } else if (r.kind === 'bands') {
+      assert.ok(K.BANDS.indexOf(r.a) < K.BANDS.indexOf(r.b), `${at}: ${r.say}`);
+      assert.equal(r.say.startsWith('With '), K.BANDS.indexOf(r.a) > K.BANDS.indexOf('about equal'), `${at}: ${r.say}`); // "keeps you" only for equal and better
+      assert.equal(r.b, K.bandAt(g, fens, p + 1), at);
+    } else if (r.kind === 'pawns') {
+      const d = (me === 'w' ? 1 : -1) * (line.v - reply.v) / 100;
+      assert.ok(Math.abs(d - r.d) <= 0.25 + 1e-9, `${at}: ${r.say} (${d})`);
+    } else assert.ok(['move', 'plain'].includes(r.kind), r.kind);
+  }
+  assert.ok(kinds.move && kinds.bands && kinds.loses && kinds.wins, JSON.stringify(kinds));
+});
+
+test('the start: the result, and a sentence that fits the game', () => {
+  for (const x of all()) {
+    const { g, L, fens, plies } = x, score = resultScore(g.result), { say, none } = K.startLines(g, L, plies);
+    assert.equal(K.resultWord(g), score === 1 ? 'You won' : score === 0 ? 'You lost' : 'A draw');
+    assert.equal(!!none, !plies.length, g.id);
+    if (none.startsWith('No real')) assert.equal(mistakePlies(g, L).length, 0, g.id);
+    if (!say) continue;
+    assert.ok(/\.$/.test(say) && say.split(/\s+/).length <= 16, `${g.id}: ${say}`);
+    const pts = graphPoints(g).map(v => (g.color === 'w' ? v : 100 - v)), end = pts[pts.length - 1];
+    const m = /move (\d+)/.exec(say);
+    if (m) assert.ok(+m[1] >= 1 && +m[1] <= K.moveNo(fens, g.san.length), `${g.id}: ${say}`);
+    if (/^You /.test(say) && /ran out of time/.test(say)) assert.ok(score === 0 && end >= 40, g.id);
+    if (/^He ran out of time/.test(say)) assert.ok(score === 1 && end <= 35, g.id);
+    if (/resigned/.test(say)) assert.ok(score === 0 && end >= 40, g.id);
+    if (/came back from a losing|saved a losing/.test(say)) assert.ok(Math.min(...pts) <= 20 && score > 0, `${g.id}: ${say}`);
+    const turn = /turned on move (\d+): from (.+) to (.+)\.$/.exec(say);
+    if (turn) assert.ok(K.BANDS.includes(turn[2]) && K.BANDS.includes(turn[3]) && turn[2] !== turn[3], `${g.id}: ${say}`);
+    if (/on you were winning|then on you were winning/.test(say)) assert.ok(score === 1 && end >= 70, g.id);
+  }
+});
+
+test('the end: one thing to remember, about the biggest moment', () => {
+  for (const x of all()) {
+    const { g, L, plies, fens } = x, s = K.rememberSay(g, L, plies);
+    if (!plies.length) { assert.equal(s, ''); continue; }
+    const p = K.biggestOf(L, plies), r = K.reason(g, p, g.ev[p].l[0].pv[0]);
+    assert.ok(plies.every(q => L[q].loss <= L[p].loss), g.id);
+    assert.ok(s.includes(r.m) || s.includes(r.played) || /You spent/.test(s) || s === r.say, `${where(x, p)}: ${s}`);
+    const m = /move (\d+)/.exec(s);
+    if (m) assert.equal(+m[1], K.moveNo(fens, p), `${where(x, p)}: ${s}`);
+    const t = /spent (\d+) seconds/.exec(s);
+    if (t) assert.equal(+t[1], K.spentOn(g, p).spent, where(x, p));
+  }
+});
+
+/* ---------- Hebrew ---------- */
+const he = s => { const { t, keep } = mask(s); return HE[t] ? unmaskHe(queenFix(HE[t], keep), keep) : null; };
+test('every sentence the review can say has Hebrew', () => {
+  const said = new Set(['Find a better move.', 'Move 12', 'Full game', 'Review again', 'Remember this', 'You won', 'You lost', 'A draw', 'Start review', 'Continue', 'Done', 'Next',
+    'Hint', 'Show me', 'Try again', 'Right', 'Not this', 'Answer', 'Checking…', 'Game review', '1 of 3', 'In the game: Nf3', 'What happened after Nf3', 'The marked piece moves. It counts as a miss.',
+    'That is what you played in the game.', 'There is a better move.']);
+  for (const x of all()) {
+    const { say, none } = K.startLines(x.g, x.L, x.plies);
+    for (const s of [say, none, K.rememberSay(x.g, x.L, x.plies)]) if (s) said.add(s);
+  }
+  for (const { r } of reasons()) said.add(r.say);
+  // the variants the games at hand may not reach
+  for (const a of K.BANDS) for (const b of K.BANDS) if (a !== b) { said.add(`The game turned on move 9: from ${a} to ${b}.`); said.add(`Nf3 keeps you ${a}; after h3 you were ${b}.`); said.add(`With Nf3 you are ${a}; after h3 you were ${b}.`); }
+  for (const w of K.WON_PHRASES) for (const s of [`Nf3 wins ${w}.`, `Nf3 wins back ${w}.`, `After h3 he wins ${w}; after Nf3 he does not.`, `Look at captures and threats first: on move 9, Nf3 would have won ${w}.`,
+    `Look at captures and threats first: on move 9, Nf3 would have won back ${w}.`, `Before you move, ask what he can take: h3 gave him ${w}.`]) said.add(s);
+  for (const s of ['Qh7# is checkmate.', 'h3 was stalemate; Nf3 keeps the game going.', 'Nf3 starts a forced mate in 4.', 'h3 allows mate in one; Nf3 does not.', 'h3 allows a forced mate in 3; Nf3 does not.',
+    'Nf3 was about a pawn better than h3.', 'Nf3 was about 1.5 pawns better than h3.', 'Nf3 was stronger than h3.', 'Look at every check first: on move 9, Qh7# would have led to mate.',
+    'When you are winning, check that he still has a move: h3 was stalemate.', 'Before you move, look at his checks: h3 allowed a mate.', 'You spent 4 seconds on move 9. Next time, check his replies.']) said.add(s);
+  const missing = [...said].filter(s => !hasHebrew(s));
+  assert.deepEqual([...new Set(missing.map(s => mask(s).t))].slice(0, 30), []);
+  for (const s of said) {
+    const out = he(s); if (out == null) continue; // (a word of the word list, not a sentence)
+    const bare = out.replace(/⁦[^⁩]*⁩/g, '');
+    assert.doesNotMatch(bare, /[A-Za-z]{2}|⟦/, `${mask(s).t} -> ${out}`);
+  }
+});

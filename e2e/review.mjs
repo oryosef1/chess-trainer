@@ -69,7 +69,7 @@ export async function review({ url, browser }) {
       // the games list row, then the summary
       await go(page, 'games', 1200);
       const row = await page.evaluate(rid => document.querySelector(`a[href="#game-${rid}"]`)?.textContent.replace(/\s+/g, ' ') || '', pick.rid);
-      await go(page, 'game-' + pick.rid, 2500);
+      await go(page, 'game-' + pick.rid + '-full', 2500);
       check(dev, 'the summary opens', !!(await page.$('#rv-summary')), '');
       const sm = await page.evaluate(() => ({
         acc: [...document.querySelectorAll('#rv-summary .rvacc b')].map(b => b.textContent), rows: document.querySelectorAll('#rv-table tbody tr').length,
@@ -116,12 +116,15 @@ export async function review({ url, browser }) {
 
       // reviewed: every own Mistake, Miss and Blunder shown -> Games to review drops by one, +15 XP once
       if (en) {
-        await go(page, 'today', 2200);
-        // the queue of games to review (the chip shows only today's planned share of it, capped by the day's time)
-        // (the newest unreviewed game is its own entry 'last' ("Review your last loss") and is left out of the 'games' count: the queue is both, so a review drops the sum by one)
-        const todayN = async () => { const n = await page.evaluate(() => { const b = (window.__ct.lastPlan?.blocks || []).find(x => x.id === 'games'), e = b && b.entries.find(x => x.id === 'games'), l = b && b.entries.find(x => x.id === 'last'); return e ? e.n + (l ? l.n : 0) : -1; }); const chipN = +((/Games to review: (\d+)/.exec(await text(page, '#view')) || [])[1] ?? 0); return chipN <= n ? n : -2; };
-        const n0 = await todayN(), x0 = await page.evaluate(() => window.__ct.S.meta.xp.total);
-        await go(page, 'game-' + pick.rid, 2200); await page.click(`#rv-key [data-p="${pick.mistakeAt - 1}"]`); await sleep(page, 600);
+        // the queue of games to review is the Games filter "Losses not reviewed" (Today no longer counts them: its own steps hold today's)
+        const queueN = async () => {
+          await go(page, 'games', 2200); await page.click('#gf [data-f="unrev"]'); await sleep(page, 600);
+          const q = await page.evaluate(rid => ({ n: document.querySelectorAll('.gi').length, has: !!document.querySelector(`.gi a[href="#game-${rid}"]`) }), pick.rid);
+          await page.click('#gf [data-f="all"]'); await sleep(page, 300);
+          return q;
+        };
+        const n0 = await queueN(), x0 = await page.evaluate(() => window.__ct.S.meta.xp.total);
+        await go(page, 'game-' + pick.rid + '-full', 2200); await page.click(`#rv-key [data-p="${pick.mistakeAt - 1}"]`); await sleep(page, 600);
         const seenNow = () => page.evaluate(r => { const v = window.__ct.S.reviews[window.__ct.S.byRid[r].id]; return (v && v.seen || []).length; }, pick.rid);
         check(dev, 'a mistake that has been on screen under 1.5 s is not seen yet', (await seenNow()) === 0, '');
         // a drag on the graph that rests on the mistake does not count, however long it is held
@@ -141,10 +144,9 @@ export async function review({ url, browser }) {
         for (let k = 0; k < 40; k++) { if (await reviewed()) break; const nx = await page.$('#rv-next:not([disabled]):not([hidden])'); if (!nx) break; await nx.click(); await sleep(page, 1700 + glide); }
         const done = await reviewed();
         check(dev, 'after the last mistake is shown the game is reviewed', done, '');
-        await go(page, 'today', 2200);
-        const n1 = await todayN(), x1 = await page.evaluate(() => window.__ct.S.meta.xp.total);
-        check(dev, 'Games to review drops by one and the XP rises by 15', n0 > 0 && n1 === n0 - 1 && x1 === x0 + 15, `${n0}->${n1} xp ${x0}->${x1}`);
-        await go(page, 'game-' + pick.rid, 2200); await page.click(`#rv-key [data-p="${pick.mistakeAt - 1}"]`); await sleep(page, 1200);
+        const n1 = await queueN(), x1 = await page.evaluate(() => window.__ct.S.meta.xp.total);
+        check(dev, 'Games to review drops by one and the XP rises by 15', n0.has && !n1.has && n1.n === n0.n - 1 && x1 === x0 + 15, `${n0.n}->${n1.n} has ${n0.has}->${n1.has} xp ${x0}->${x1}`);
+        await go(page, 'game-' + pick.rid + '-full', 2200); await page.click(`#rv-key [data-p="${pick.mistakeAt - 1}"]`); await sleep(page, 1200);
         for (let k = 0; k < 12; k++) { const nx = await page.$('#rv-next:not([disabled]):not([hidden])'); if (!nx) break; await nx.click(); await sleep(page, 250); }
         check(dev, 'a second walk through gives no more XP', (await page.evaluate(() => window.__ct.S.meta.xp.total)) === x1, '');
       }
@@ -152,7 +154,7 @@ export async function review({ url, browser }) {
 
       // tapping the Blunder count lands on that move: badge, arrow, coach text. (The review is opened afresh first, so what was walked
       // through before does not count: his blunder's best move is not drawn yet, e2e/retry.mjs)
-      await go(page, 'today', 1200); await go(page, 'game-' + pick.rid, 2200);
+      await go(page, 'today', 1200); await go(page, 'game-' + pick.rid + '-full', 2200);
       await openFold(); await page.click('#rv-table [data-lb="blunder"][data-side="me"]'); await sleep(page, 1800);
       const st = await page.evaluate(() => ({ badge: document.querySelector('#b .rvbadge')?.dataset.label, arrow: !!document.querySelector('#b g.arrow.ar-good'), coach: document.querySelector('#rv-coach')?.innerText || '', info: document.querySelector('#moveinfo')?.textContent || '', filt: !document.querySelector('#rv-filter')?.hidden,
         badgeBox: (() => { const b = document.querySelector('#b .rvbadge')?.getBoundingClientRect(), br = document.querySelector('#b')?.getBoundingClientRect(); return b && br ? b.left >= br.left && b.right <= br.right && b.top >= br.top && b.bottom <= br.bottom : false; })() }));
@@ -235,7 +237,7 @@ export async function review({ url, browser }) {
       // Fix my mistakes (a lost game): his 1 or 2 biggest moments as a retry first, one try (or Skip), the engine's move and arrow only after the try,
       // then the step-through from his first mistake. A fresh review, so the moments the retry marks as seen can be read.
       await page.evaluate(r => { const S = window.__ct.S; delete S.reviews[S.byRid[r].id]; }, pick.rid);
-      await go(page, 'games', 1000); await go(page, 'game-' + pick.rid, 2500); // (the same address again would not open it anew)
+      await go(page, 'games', 1000); await go(page, 'game-' + pick.rid + '-full', 2500); // (the same address again would not open it anew)
       const fensOf = async () => page.evaluate(async r => { const { fensOf: f } = await import('./js/core.js'); return f(window.__ct.S.byRid[r]); }, pick.rid);
       const FENS = await fensOf(), n = pick.fixes.length;
       await page.click('#rv-fix');
@@ -275,12 +277,12 @@ export async function review({ url, browser }) {
       const d5 = await page.evaluate(() => { const S = window.__ct.S, f = g => g.color === 'b' && g.san[0] === 'e4' && g.san[1] === 'd5', caro = S.games.find(g => g.color === 'b' && g.san[0] === 'e4' && g.san[1] === 'c6' && S.imported.has(g.id)); const d = S.games.find(g => f(g) && Date.now() - g.end * 1000 < 20 * 86400000) || S.games.find(f) || {}; return { d5: d.rid, opp: d.opp, caro: caro && caro.rid }; });
       if (d5.opp) ign.push(d5.opp.toLowerCase());
       if (d5.d5) {
-        await go(page, 'games', 1000); await go(page, 'game-' + d5.d5, 2500); // (it can be the game open now: the same address would not open it anew)
+        await go(page, 'games', 1000); await go(page, 'game-' + d5.d5 + '-full', 2500); // (it can be the game open now: the same address would not open it anew)
         const pr = await text(page, '#rv-price');
         check(dev, 'a 1.e4 d5 game shows the price line', en ? /^1\.\.\.d5 again\. In your last 60 days you scored \d+% in \d+ games with 1\.e4 d5, and \d+% in your other Black games\./.test(pr) && /Accelerated Dragon/.test(pr) : /[֐-׿]/.test(pr), pr);
         await he('the price line'); await page.evaluate(() => window.scrollTo(0, 0)); await shot(page, `review-price-${sfx}${en ? '' : '-he'}`);
       } else check(dev, 'a 1.e4 d5 game exists in the backup', false, '');
-      if (d5.caro) { await go(page, 'game-' + d5.caro, 2200); check(dev, 'a Caro-Kann game shows no price line', !(await page.$('#rv-price')), ''); }
+      if (d5.caro) { await go(page, 'game-' + d5.caro + '-full', 2200); check(dev, 'a Caro-Kann game shows no price line', !(await page.$('#rv-price')), ''); }
 
       // a loss with Misses in a position already lost (his chances under 30 before his move or before the slip): left out, and a note says how many
       const lg = await page.evaluate(async () => {
@@ -292,7 +294,7 @@ export async function review({ url, browser }) {
       });
       if (lg) {
         ign.push(lg.opp.toLowerCase());
-        await go(page, 'games', 1000); await go(page, 'game-' + lg.rid, 2500);
+        await go(page, 'games', 1000); await go(page, 'game-' + lg.rid + '-full', 2500);
         const kl = await page.evaluate(() => ({ order: [...document.querySelectorAll('#rv-key [data-p]')].map(b => +b.dataset.p), note: document.querySelector('#rv-klost')?.textContent || '' }));
         check(dev, 'a Miss in a position already lost is not a key moment, and the note counts them', !kl.order.some(p => lg.lost.includes(p)) && (en ? kl.note === (lg.lost.length === 1 ? 'Not shown: 1 miss in a position that was already lost.' : `Not shown: ${lg.lost.length} misses in positions that were already lost.`) : /[֐-׿]/.test(kl.note)),
           `${kl.order.join(',')} | lost ${lg.lost.join(',')} | ${kl.note}`);

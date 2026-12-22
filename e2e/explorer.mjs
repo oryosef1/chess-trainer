@@ -84,7 +84,7 @@ export async function explorer({ url, browser }) {
       if (backup && en && phone) {
         await loadBackup(page, backup);
         const rid = await page.evaluate(() => window.__ct.S.games[0].rid);
-        await go(page, 'game-' + rid, 2500); await page.click('#rv-start'); await sleep(page, 1200);
+        await go(page, 'game-' + rid + '-full', 2500); await page.click('#rv-start'); await sleep(page, 1200);
         await page.click('#next, #nextm').catch(() => {}); await sleep(page, 800);
         await page.evaluate(() => document.querySelector('#rv-exp')?.scrollIntoView({ block: 'center' })); // (on a phone the panel stands below the move list, and is fetched when it comes on screen)
         const ok = await page.waitForSelector('#rv-exp .expm', { timeout: 20000 }).then(() => true, () => false);

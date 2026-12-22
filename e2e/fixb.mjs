@@ -118,7 +118,8 @@ export async function hebrewSweep(page, { games = 8, steps = 10, parts = 'lesson
   found.missing = [];
   const need = async (sel, where) => { const el = await page.$(sel); if (!el) found.missing.push(`${sel} (${where})`); return el; };   // a missing id fails the test: no silent skipping
   for (const gid of gids.slice(0, games)) {
-    await go(page, gid, 2200); await see('game');
+    await go(page, gid, 2200); await see('game-start');
+    await go(page, gid + '-full', 2200); await see('game');
     for (const sel of ['#rv-summary', '#rv-table', '#rv-graph', '#rv-key']) await need(sel, gid);
     // the summary, then the step-through: moves, More, key moments, the line, a retry, the way back
     // the label table sits in the summary's "More" fold (fix-ux): open it as he would before tapping a count
@@ -234,7 +235,7 @@ export async function fixb({ url, browser }) {
     // the picture of the review screen in Hebrew: the first game, a few mistakes in
     await go(page, 'games', 1200);
     const g1 = await page.$('a[href^="#game-"]');
-    if (g1) { await g1.click(); await page.waitForTimeout(1800); const st = await page.$('#rv-start'); check(`B6 ${dev}: the game opens on the review summary`, !!st, ''); if (st) { await st.click(); await page.waitForTimeout(1500); for (let k = 0; k < 4; k++) { await (await page.$('#rv-next'))?.click({ timeout: 2000 }).catch(() => {}); await page.waitForTimeout(900); } await shot(page, `hebrew-review-${dev}`); } }
+    if (g1) { await g1.click(); await page.waitForTimeout(1800); check(`B6 ${dev}: the game opens on the start of its review`, !!(await page.$('#kr-start')), ''); await page.click('#view .topbar .tmb'); await page.click('#krfull'); await page.waitForTimeout(1800); const st = await page.$('#rv-start'); check(`B6 ${dev}: the full game opens on the review summary`, !!st, ''); if (st) { await st.click(); await page.waitForTimeout(1500); for (let k = 0; k < 4; k++) { await (await page.$('#rv-next'))?.click({ timeout: 2000 }).catch(() => {}); await page.waitForTimeout(900); } await shot(page, `hebrew-review-${dev}`); } }
     check(`${dev}: no console errors in Hebrew`, errs.list.length === 0, errs.list.slice(0, 3).join(' | '));
     await close();
   }

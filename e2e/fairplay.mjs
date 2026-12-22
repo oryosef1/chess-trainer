@@ -114,6 +114,8 @@ export async function fairplay({ url, browser }) {
       check(await page.evaluate(() => window.__ct.fpToasts) === 1 && !(await page.$('#fptoast')), tag('the toast came once: ' + await page.evaluate(() => window.__ct.fpToasts)));
       /* the review still opens, with the badge; his mistakes stay */
       await go(page, `game-${ids.c}`, 600);
+      check(await waitFor(page, () => !!document.querySelector('#kr-start .fpbadge'), 20000), tag('the start of the review opens, with the badge'));
+      await go(page, `game-${ids.c}-full`, 600);
       check(await waitFor(page, () => !!document.querySelector('#rv-summary'), 20000), tag('the review opens'));
       const rv = await page.evaluate(() => ({ badge: document.querySelector('#rv-fp .fpbadge')?.innerText || '', note: document.querySelector('#rv-fp small')?.innerText || '', keys: document.querySelectorAll('#rv-key .item').length, graph: !!document.querySelector('#rv-graph svg, #rv-graph *') }));
       check(rv.badge && (he || rv.badge === 'Opponent closed for cheating') && rv.note && rv.graph, tag('the review header has the badge and the note: ' + JSON.stringify(rv)));
@@ -124,7 +126,7 @@ export async function fairplay({ url, browser }) {
       const kept = await page.evaluate(c => ({ inList: !!__ct.S.byId[c], moments: (__ct.S.cls[c].events || []).length, left: __ct.fpState().void.includes(c) }), CHEAT_G.id);
       check(kept.inList && kept.left && kept.moments === (CHEAT_G.cls.events || []).length, tag('the game stays in his games with its key moments, its result left out: ' + JSON.stringify(kept)));
       // a game against an account closed for another reason: a neutral note, its result counts
-      await go(page, 'games', 600); await go(page, `game-${ids.a}`, 600);
+      await go(page, 'games', 600); await go(page, `game-${ids.a}-full`, 600);
       check(await waitFor(page, () => !!document.querySelector('#rv-summary'), 20000), tag('the abuse game opens'));
       const ab = await page.evaluate(a => ({ note: document.querySelector('#rv-fp.note')?.innerText || '', badge: !!document.querySelector('#rv-fp .fpbadge'), counted: !__ct.fpState().void.includes(a) }), ABUSE_G.id);
       check(ab.note && !ab.badge && ab.counted && (he || ab.note === "Opponent's account closed"), tag('another closure: a neutral note only, still counted: ' + JSON.stringify(ab)));
