@@ -110,12 +110,14 @@ export async function settings6({ url, browser: given } = {}) {
         if (v.phone) check(heights[sub] <= 2.3, `${sub}: at most about 2 screens (${heights[sub]})`);
         await back(); check(await pageName() === 'settings', `${sub}: back goes to Settings`);
       }
-      await back(); check(await pageName() === 'profile', `back from Settings goes to Profile (${await pageName()})`);
+      await back(); // (on a wide screen Profile is the list beside a page of its own)
+      const atProfile = await page.evaluate(() => ({ hash: location.hash, shown: !!document.querySelector('#view [data-page="profile"]') }));
+      check(atProfile.hash === '#me' && atProfile.shown, `back from Settings goes to Profile (${JSON.stringify(atProfile)})`);
 
       /* keyboard: Tab reaches a row, Enter opens it, Esc goes back */
       await go('settings'); await page.keyboard.press('Tab');
-      for (let i = 0; i < 25 && !(await page.evaluate(() => document.activeElement?.matches('.p5list a'))); i++) await page.keyboard.press('Tab');
-      check(await page.evaluate(() => document.activeElement?.matches('.p5list a') && (s => s.outlineStyle !== 'none' || s.boxShadow !== 'none')(getComputedStyle(document.activeElement))), 'a focused row shows it');
+      for (let i = 0; i < 60 && !(await page.evaluate(() => document.activeElement?.matches('.p5list a[href^="#settings-"]'))); i++) await page.keyboard.press('Tab');
+      check(await page.evaluate(() => document.activeElement?.matches('.p5list a[href^="#settings-"]') && (s => s.outlineStyle !== 'none' || s.boxShadow !== 'none')(getComputedStyle(document.activeElement))), 'a focused row shows it');
       await page.keyboard.press('Enter'); await sleep(700);
       check((await pageName()).startsWith('settings-'), 'Enter opens the focused row');
       await page.keyboard.press('Escape'); await sleep(600);

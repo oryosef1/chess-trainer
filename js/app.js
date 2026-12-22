@@ -10302,7 +10302,7 @@ function settingsValues() {
     board: set === 'look' ? t("The look's own") : set === 'classic' ? n(he ? 'קלאסי' : 'Classic') : n(setName(set, named ? named.name : set)),
     look: join([n(LOOKS[PREF.look].name), t(MODE_WORD[PREF.mode] || 'Auto'), ...(PREF.text === 'l' ? [t('Large text')] : [])]),
     sound: join([t(PREF.sound ? 'Sounds on' : 'Sounds off'), `${t('Coach')}: ${n(VNAME[PREF.voice || 'classic'][he ? 'he' : 'en'])}`]),
-    games: join([LI.sitesOf(S.meta).some(k => (k === 'lichess' ? liUser() : USER)) ? acctHtml('span') : t('No username yet'), t(gamesMode() === 'rapid' ? 'Rapid only' : 'Rapid and blitz')]),
+    games: join([LI.sitesOf(S.meta).some(k => (k === 'lichess' ? liUser() : USER)) ? `<bdi dir="ltr">${acctHtml('span')}</bdi>` : t('No username yet'), t(gamesMode() === 'rapid' ? 'Rapid only' : 'Rapid and blitz')]),
     language: n(he ? 'עברית' : 'English'),
     data: mail ? n(mail) : t('Not signed in'),
     engine: t(engine.wanted() === 'full' ? 'Full engine' : 'Lite engine'),
@@ -10327,7 +10327,7 @@ function settingsData(sub) {
   if (sub === 'language') o.lang = getLang();
   if (sub === 'data') {
     const cur = store.currentProfile(), plist = S.profiles && S.profiles.length ? S.profiles : [{ id: '', name: 'Me' }], signedIn = store.storageMode() === 'db';
-    Object.assign(o, { acct: acctHtml(), gameCount: S.games.length, importedCount: S.imported.size, email: (store.user && store.user.email) || '', delData: DELDATA,
+    Object.assign(o, { acct: `<bdi dir="ltr">${acctHtml()}</bdi>`, gameCount: S.games.length, importedCount: S.imported.size, email: (store.user && store.user.email) || '', delData: DELDATA,
       profiles: { signedIn, on: signedIn && !!S.profilesOk, addIcon: pi('wq'), acct: acctHtml('span'), list: plist.map(p => ({ id: p.id, name: p.name, active: p.id === cur, icon: pi(p.id === cur ? 'wk' : 'wp') })) } });
   }
   if (sub === 'engine') Object.assign(o, { wanted: engine.wanted(), credits: creditsCard() });

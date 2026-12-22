@@ -90,6 +90,9 @@ body.tx-l #view .p5:is([data-page^="settings"],[data-page="import"]) :is(.item b
 .p5[data-page^="settings"] .opts.two{grid-template-columns:repeat(2,minmax(0,1fr))}
 .p5[data-page^="settings"] .lookopts{margin-bottom:0}
 .p5[data-page^="settings"] .opt:not(.lookopt,.voiceopt){justify-content:center}
+/* the steps of bringing in a file are rows, not buttons: the page keeps one main button */
+#view .p5:is([data-page^="settings"],[data-page="import"]) .btnlink{background:var(--surface);color:var(--ink);border:1px solid var(--line);box-shadow:none}
+#view .p5:is([data-page^="settings"],[data-page="import"]) .btnlink span{background:color-mix(in srgb,var(--ink) 10%,transparent);color:var(--ink)}
 .p5 .setprev{width:100%;margin-block:0}
 @media (max-width:559px){.p5 .setgal{grid-template-columns:repeat(4,minmax(0,1fr))}.p5 .settile{padding:4px}}
 /* rows and switches on one surface */
