@@ -119,7 +119,7 @@ export async function keyrev({ url, browser: given } = {}) {
         check(dev, 'a second tap on Hint shows the answer', !!(await page.$('#cont')) && !(await page.$('#hint')));
         await state('answer', MAX.after);
         await page.click('#cont'); await ready();
-        await tap(x.best[2]); await has('#cont'); await sleep(page, 700); await page.click('#cont');
+        await tap(x.best[2]); await has('#cont'); await sleep(page, 700); await page.dblclick('#cont'); // (Done comes up where Next was)
         await has('#krdone'); await sleep(page, 700);
         check(dev, 'the end: one thing to remember, Done and Full game', (await at()) === 'end' && (await text('#say')).length > 5 && await page.evaluate(() => [...document.querySelectorAll('#act button')].map(b => b.id).join() === 'krall,krdone'));
         await state('end', MAX.step);
@@ -154,6 +154,15 @@ export async function keyrev({ url, browser: given } = {}) {
         await start(x.rid); await startBtn(); await page.click('#krgo'); await ready();
         await menu('#krfull'); await has('#rv-summary');
         check(dev, 'Full game is in the menu of a moment', (await page.evaluate(() => location.hash)) === `#game-${x.rid}-full`);
+      }
+
+      /* what a reload in the middle of a review leaves: its history entry, on top of the start. (A reload loses the backup here, so the entry is made by hand.) */
+      if (g.lost) {
+        const x = g.lost, left = () => page.evaluate(() => history.pushState({ s: 'gone:1', d: history.state.d + 1 }, '', location.href));
+        await start(x.rid); await left(); await startBtn(); await page.click('#krgo'); await ready();
+        for (let k = 0; k < x.plies.length; k++) { await giveUp(); await page.click('#cont'); }
+        await has('#krdone'); await sleep(page, 500); await page.click('#krdone'); await sleep(page, 1200);
+        check(dev, 'after a reload in a review, Done at the end still leaves', (await page.evaluate(() => location.hash)) === '#games' && !(await page.$('#krdone')), await page.evaluate(() => location.hash));
       }
 
       /* a clean win */
@@ -196,6 +205,15 @@ export async function keyrev({ url, browser: given } = {}) {
         await sleep(page, 900);
         check(dev, 'a link to a move opens the full game at it', !(await page.$('#kr-start')) && (await page.evaluate(() => window.__tb.fen())).split(' ')[0] === g.deep.fen.split(' ')[0]);
         await state('deeplink', 0);
+      }
+      /* last (the reload drops the backup): one Back leaves a page whose session a reload ended */
+      if (g.lost) {
+        await go('train', '#view .t2, #view h1, #view .topbar');
+        await page.evaluate(() => history.pushState({ s: 'gone:1', d: history.state.d + 1 }, '', location.href));
+        await page.reload(); await page.waitForFunction(() => window.__boot === '', null, { timeout: 30000 }); await sleep(page, 900);
+        const was = await page.evaluate(() => location.hash);
+        await page.goBack(); await sleep(page, 1200);
+        check(dev, 'after a reload in a session, one Back leaves the page', (await page.evaluate(() => location.hash)) !== was, `${was} stayed`);
       }
     } catch (e) {
       check(dev, 'the run', false, e.message.split('\n')[0]);

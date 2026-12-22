@@ -315,6 +315,9 @@ const areaOfHash = () => { const n = (location.hash.replace('#', '') || 'today')
 const buzz = ms => { if (PREF.vibe) try { navigator.vibrate && navigator.vibrate(ms); } catch (e) { /* not allowed */ } };
 // a primary button (not .alt, .ghost, a chip or a back arrow) gives an 8ms tick when the Vibration switch is on
 document.addEventListener('click', e => { const b = e.target.closest && e.target.closest('button'); if (b && !b.disabled && !b.matches('.alt, .ghost, .x, .tmb, .bsz, .chips button, [role=tab]')) motion.tick(!!PREF.vibe); }, true);
+// A double tap presses one button, never the one that came up under the finger after the first tap (Next, then Hint there counted as a miss;
+// the last Next, then Done there left the end screen unread). The same button drawn again (▶) still takes every tap.
+{ let was = null, key = ''; document.addEventListener('click', e => { const b = e.target.closest && e.target.closest('button'); if (!b) return; const k = b.id || b.textContent; if (e.detail > 1 && was && b !== was && k !== key) { e.stopImmediatePropagation(); e.preventDefault(); return; } was = b; key = k; }, true); }
 // a small chess piece as an icon (the Classic pieces: vector, they read at icon size on every look)
 const pi = (id, cls = '') => `<span class="pi ${cls}" aria-hidden="true"><svg viewBox="0 0 40 40"><use href="lib/cm-assets/pieces/standard.svg#${id}"/></svg></span>`;
 
@@ -526,7 +529,7 @@ function signInScreen(msg = '') {
   $('#gsign').onclick = async () => {
     $('#gsign').disabled = true; $('#smsg').textContent = '';
     try { const u = await store.signIn(); if (u) location.replace('./' + location.hash); }
-    catch (e) { $('#gsign').disabled = false; $('#smsg').textContent = 'Sign-in failed: ' + (e.code || e.message); }
+    catch (e) { $('#gsign').disabled = false; $('#smsg').replaceChildren('Sign-in failed.', ' ', asIs(e.code || e.message)); }
   };
 }
 // bring over the progress saved in the Claude version (Me, Save backup file there)
@@ -1455,6 +1458,8 @@ const go = h => {
 
 // Training screens share one layout: a top bar (leave, title, count, one menu, progress), the board,
 // a panel under it, and a fixed bar of actions at the bottom. The tabs are hidden meanwhile. The menu: js/bscreen.js.
+// "Capablanca vs Marshall, 1914": the names stay as written, "vs" is a word of its own so Hebrew can say it
+const vsHtml = title => String(title).split(' vs ').map(x => `<bdi data-notr>${esc(x)}</bdi>`).join(' <span>vs</span> ');
 function topbar(title, { sub = '', subName = '', subHtml = '', cnt = '', pct = null, close = 'today', share = false } = {}) {
   return `<header class="topbar"${areaOfHash() ? ` data-area="${areaOfHash()}"` : ''}><button type="button" class="x" data-close="${esc(close)}" aria-label="Back"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button>
     <div class="tt"><b>${esc(title)}</b>${subHtml ? `<small>${subHtml}</small>` : sub ? `<small>${esc(sub)}${subName ? ` <span data-notr>${esc(subName)}</span>` : ''}</small>` : ''}${CAPNOTE ? `<small class="plancap">${esc(capNote(CAPNOTE))}</small>` : ''}</div>${cnt ? `<span class="cnt">${esc(cnt)}</span>` : ''}${menuHtml(`${homeBtn()}${flipBtn()}${anaBtn()}${share ? shareBtn() : ''}<button type="button" class="bsz"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="4" width="16" height="16" rx="2"/><path d="M4 12h16M12 4v16"/></svg><em class="lbl">Board size</em><span></span></button>`)}
@@ -2983,13 +2988,16 @@ function playOut({ startFen, color, lastUci = null, title = 'Play it out', onExi
     <div class="evalrow"><div class="evalbar" role="img" aria-label="Winning chances"><i id="evw"></i></div><b id="evt">…</b></div>
     <p class="msg warn" id="fifty" hidden></p>
     ${goal && goal.type === 'hold' ? '<p class="note" id="holdinfo"></p>' : ''}<p class="soft" id="pmoves"></p>
-    <div class="chips" role="group" aria-label="Opponent strength" ${strength ? 'hidden' : ''}><small class="soft" style="align-self:center">Opponent:</small>${Object.entries(LEVELS).filter(([k]) => k !== 'coach' && k !== 'club' && !HU.isHuman(k)).map(([k, v]) => `<button type="button" data-lv="${k}" class="${k === level() ? 'on' : ''}">${v.label}</button>`).join('')}</div>
-    <div class="chips" role="group" aria-label="Plays like a human" ${strength ? 'hidden' : ''}><small class="soft" style="align-self:center">Plays like a human:</small>${HU.HUMAN_CHIPS.map(l => `<button type="button" data-lv="${HU.humanKey(l)}" class="${HU.humanKey(l) === level() ? 'on' : ''}">${l}</button>`).join('')}</div>`;
+    <details class="rvfold oppfold" ${strength ? 'hidden' : ''}><summary><span>Opponent:</span> <b id="oppnow">${LEVELS[level()].label}</b> <span class="rvfa" aria-hidden="true">▾</span></summary>
+    <div class="chips" role="group" aria-label="Opponent strength">${Object.entries(LEVELS).filter(([k]) => k !== 'coach' && k !== 'club' && !HU.isHuman(k)).map(([k, v]) => `<button type="button" data-lv="${k}" class="${k === level() ? 'on' : ''}">${v.label}</button>`).join('')}</div>
+    <div class="chips" role="group" aria-label="Plays like a human"><small class="soft" style="align-self:center">Plays like a human:</small>${HU.HUMAN_CHIPS.map(l => `<button type="button" data-lv="${HU.humanKey(l)}" class="${HU.humanKey(l) === level() ? 'on' : ''}">${l}</button>`).join('')}</div></details>`;
   $('#actions').innerHTML = exam ? `<button type="button" id="exit">${esc(exitLabel)}</button>` : `${goal && goal.type === 'hold' ? '' : '<button type="button" class="alt" id="undo">Undo</button>'}<button type="button" class="alt" id="restart">Restart</button><button type="button" id="exit">${esc(exitLabel)}</button>`;
   for (const b of $('#exp').querySelectorAll('[data-lv]')) b.onclick = () => {
     S.meta.oppLevel = b.dataset.lv; saveMeta();
     if (HU.isHuman(b.dataset.lv)) HU.humanPreload(HU.humanLevel(b.dataset.lv)); // the 1.3 MB net starts downloading now
     for (const x of $('#exp').querySelectorAll('[data-lv]')) x.classList.toggle('on', x === b);
+    $('#oppnow').textContent = LEVELS[b.dataset.lv].label; $('#exp .oppfold').open = false;
+    movesText(); // (the line before the first move names the strength)
   };
   const say = (t, cls = '') => { const m = $('#msg'); if (!m) return; m.className = 'msg ' + cls; m.textContent = t; };
   say('');
@@ -5220,8 +5228,8 @@ function tradeStep(list, i, right) {
     const pawnsTxt = x.pawnDiff > 0 ? `you are ${x.pawnDiff === 1 ? 'a pawn' : x.pawnDiff + ' pawns'} up` : x.pawnDiff < 0 ? `you are ${-x.pawnDiff === 1 ? 'a pawn' : -x.pawnDiff + ' pawns'} down` : 'the pawns are equal';
     bsSet(view, ok ? 'right' : 'wrong', { say: x.yes ? `Trade: the pawn ending is ${cpWords(x.tradeEval)}.` : `Keep the pieces: the pawn ending is only ${cpWords(x.tradeEval)}.` });
     $('#why').innerHTML = moreBox(`<div class="helpbox ${ok ? '' : 'warn'}">
-      <p>After the trade ${pawnsTxt}. ${x.yes ? (x.pawnDiff > 0 ? 'With the pieces gone nothing can stop your extra pawn.' : 'Your king or your passed pawn decides the race.') + ` The line: ${esc(x.tradeLine.join(' '))}.` : `${x.tradeEval < -150 ? 'The pawn ending is lost for you.' : `The pawn ending is only a draw${x.pawnDiff > 0 ? ', even a pawn up' : ''}.`} The line: ${esc(x.tradeLine.join(' '))}.`}</p>
-      ${x.yes ? '' : `<p><b>Better: ${esc(x.altSan)}</b> (${cpWords(x.altEval)}). Line: ${esc(x.altLine.join(' '))}.</p>`}
+      <p><span>After the trade ${pawnsTxt}.</span> <span>${x.yes ? (x.pawnDiff > 0 ? 'With the pieces gone nothing can stop your extra pawn.' : 'Your king or your passed pawn decides the race.') : x.tradeEval < -150 ? 'The pawn ending is lost for you.' : `The pawn ending is only a draw${x.pawnDiff > 0 ? ', even a pawn up' : ''}.`}</span> <span>The line: ${esc(x.tradeLine.join(' '))}.</span></p>
+      ${x.yes ? '' : `<p><b>Better: ${esc(x.altSan)}</b> <span>(<span>${cpWords(x.altEval)}</span>).</span> <span>Line: ${esc(x.altLine.join(' '))}.</span></p>`}
       <div id="sd"></div></div>`);
     boardDemo($('#sd'), { start: x.fen, moves: x.yes ? x.tradePv : x.altPv, me })(0);
     $('#act').innerHTML = btns(['more', 'Show me', 'alt'], ['nx', 'Next']); wireMore(view, true);
@@ -5735,8 +5743,8 @@ let STRUCT_UI = null;
 function structPlay({ title, bar, sub, close, fen, me, note: [text, src], goalText, goal, onExit }) {
   view.innerHTML = `${topbar(bar, { sub, close })}
     <div class="boardwrap"><div class="board" id="b"></div></div>
-    <section class="panel"><p class="prompt" id="prompt"></p><p><b>${esc(SWT.goalPrefix)}</b> <span>${esc(goalText)}</span></p><p class="msg" id="msg"></p><div id="exp" class="explain"></div>
-    <p class="note">${esc(text)}</p><p class="note">${esc(src)}</p><div class="row" id="actions"></div></section>`;
+    <section class="panel"><p class="prompt" id="prompt"></p><p><b>${esc(SWT.goalPrefix)}</b> <span>${esc(goalText)}</span></p><p class="note" id="stnote">${esc(text)}</p><p class="msg" id="msg"></p><div id="exp" class="explain"></div>
+    <p class="note">${esc(src)}</p><div class="row" id="actions"></div></section>`;
   board = new Board($('#b'), { fen, orientation: me });
   playOut({ startFen: fen, color: me, title, goal, exitLabel: 'Done', onExit });
 }
@@ -5769,13 +5777,13 @@ async function vRookEnd(idArg) {
     <section class="hero" style="margin-top:8px"><h2>Rook endings from real games</h2><p>${esc(CT.rookHero)}</p>
     <button type="button" id="go">Play the next one</button></section>
     <section class="card"><h2>The rules</h2><p class="note">${esc(ROOK_RULES)}</p></section>
-    <section class="card"><h2>Positions</h2><div class="list">${all.map((x, i) => `<a class="item" href="#rookend-${i}"><span><b>${x.goal === 'convert' ? CT.rookConvert : 'Hold the draw'}</b><br><small>${esc(x.src === 'master' ? x.title : ownGames() && mineOpp(x) ? 'Your game against ' + mineOpp(x) : 'A real game')}</small></span><span class="tag ${done.has(i) ? 'win' : ''}">${done.has(i) ? 'Done' : x.me === 'w' ? 'White' : 'Black'}</span></a>`).join('')}</div></section>`;
+    <section class="card"><h2>Positions</h2><div class="list">${all.map((x, i) => `<a class="item" href="#rookend-${i}"><span><b>${x.goal === 'convert' ? CT.rookConvert : 'Hold the draw'}</b><br><small>${x.src === 'master' ? vsHtml(x.title) : esc(ownGames() && mineOpp(x) ? 'Your game against ' + mineOpp(x) : 'A real game')}</small></span><span class="tag ${done.has(i) ? 'win' : ''}">${done.has(i) ? 'Done' : x.me === 'w' ? 'White' : 'Black'}</span></a>`).join('')}</div></section>`;
   $('#go').onclick = () => { const i = all.findIndex((_, j) => !done.has(j)); go('rookend-' + (i < 0 ? 0 : i)); };
 }
 function rookPlay(all, i) {
   const x = all[i], fromPlan = S.fromPlan, played = () => { const d = daily(); d.rookend = (d.rookend || 0) + 1; saveMeta(); };   // one a day in Today's Endgames block
   paceStart('rookend', 1);
-  view.innerHTML = `${topbar(x.goal === 'convert' ? CT.rookConvert : CT.rookHold, { sub: x.src === 'master' ? x.title : ownGames() && mineOpp(x) ? 'Your game against ' + mineOpp(x) : 'A real game', close: 'rookend' })}
+  view.innerHTML = `${topbar(x.goal === 'convert' ? CT.rookConvert : CT.rookHold, { sub: ownGames() && mineOpp(x) ? 'Your game against ' + mineOpp(x) : 'A real game', subHtml: x.src === 'master' ? vsHtml(x.title) : '', close: 'rookend' })}
     <div class="boardwrap"><div class="board" id="b"></div></div>
     <section class="panel"><p class="prompt" id="prompt"></p><p class="msg" id="msg"></p><div id="exp" class="explain"></div>
     <p class="note"><span>${x.goal === 'convert' ? CT.rookNote : 'You are worse. Hold for 30 moves without dropping below 25%.'}</span> <span>${esc(ROOK_RULES)}</span></p><div class="row" id="actions"></div></section>`;
@@ -6628,10 +6636,17 @@ function puzState() {
   return S.meta.puz;
 }
 function markSeen(id) { const P = puzState(); P.seen.push(id); if (P.seen.length > 3000) P.seen.splice(0, P.seen.length - 3000); }
+// the puzzle file did not come (offline before it was ever kept): the page says it and offers a new try; the screen that asked does not go on
+function noPuzzles() {
+  view.innerHTML = `${topbar('Puzzles', { close: 'train' })}<p class="banner stop" id="pzfail">Could not load the puzzles. Check the connection and try again.</p><p class="row"><button type="button" id="pzretry">Try again</button></p>`;
+  $('#pzretry').onclick = () => route();
+  return new Promise(() => {});
+}
 async function ensurePuzzles() {
   if (S.puzLoaded) return;
   view.innerHTML = `${topbar('Puzzles', { close: 'train' })}${motion.skeleton('drill')}`;
-  await PZ.load(n => { const el = $('#pl'); if (el) el.textContent = `${(n / 1e6).toFixed(1)} MB`; });
+  const at = location.hash, sid = SID;
+  try { await PZ.load(n => { const el = $('#pl'); if (el) el.textContent = `${(n / 1e6).toFixed(1)} MB`; }); } catch (e) { return location.hash === at && SID === sid ? noPuzzles() : new Promise(() => {}); }
   // stronger and weaker players get the extra sets, so puzzles never run out at their level
   const r = Math.max(puzState().rating, (S.meta.calc && S.meta.calc.rating) || 0), lo = Math.min(puzState().rating, (S.meta.calc && S.meta.calc.rating) || 9999);
   try { if (r >= 2050) await PZ.loadExtra('high'); if (lo <= 1150) await PZ.loadExtra('low'); } catch (e) { /* the main set still works */ }
@@ -6857,7 +6872,18 @@ window.addEventListener('popstate', navSync); window.addEventListener('hashchang
 // A session entry carries a token of the session that pushed it (this page load's nonce + a counter). Forward into an entry whose session is gone
 // (it was left, or the page was reloaded since) cannot show it: it goes back to the entry he was on.
 const SESS_NONCE = Math.random().toString(36).slice(2) + Date.now().toString(36); let SESS_N = 0, LIVE_SESS = null; const RESUME_SESS = new Set(); // (RESUME_SESS: a session left for the analysis board, whose entry comes back to life at sparBack)
-function pushSess() { LIVE_SESS = SESS_NONCE + ':' + (++SESS_N); try { history.pushState({ s: LIVE_SESS, d: (S.navDepth || 0) + 1 }, '', location.href); } catch (e) { /* not allowed here */ } navSync(); }
+// A reload in a session leaves its entry on top of the screen it started from. The next session takes that entry over (a second one made Done
+// land on the same address and do nothing), and a Back before that goes past its twin in one press
+let leftEntry = !!(history.state && history.state.s);
+window.addEventListener('hashchange', () => { leftEntry = false; });
+function pushSess() {
+  LIVE_SESS = SESS_NONCE + ':' + (++SESS_N);
+  try {
+    const st = history.state, left = !!(st && st.s && !st.s.startsWith(SESS_NONCE + ':'));
+    history[left ? 'replaceState' : 'pushState']({ s: LIVE_SESS, d: left ? st.d : (S.navDepth || 0) + 1 }, '', location.href);
+  } catch (e) { /* not allowed here */ }
+  leftEntry = false; navSync();
+}
 let inSession = null;
 function enterSession() { if (inSession === location.hash) return; inSession = location.hash; pushSess(); }
 window.addEventListener('popstate', () => {
@@ -6866,6 +6892,7 @@ window.addEventListener('popstate', () => {
   // Forward into an analysis board already closed: nothing happens (back to the entry he was on, silently)
   if (!ANA && history.state && history.state.ana) { skipPop = true; try { history.back(); } catch (e) { skipPop = false; } return; }
   if (skipPop) { skipPop = false; return; }
+  if (leftEntry) { leftEntry = false; if (!inSession && location.hash === '#' + HERE) return history.back(); }
   // Forward into a session's entry after he left it: the session is gone and the address is the screen he is on, so the entry cannot be shown
   // (it showed the page under it, with the session's history on top, and Back then landed on the wrong page): back to the entry he was on
   if (!inSession && history.state && history.state.s && history.state.s !== LIVE_SESS && !RESUME_SESS.has(history.state.s)) { skipPop = true; try { history.back(); } catch (e) { skipPop = false; } return; }
@@ -8614,7 +8641,7 @@ function vPlay() {
   view.innerHTML = `${topbar('Play the coach', { close: 'tr-play' })}
     <section class="hero" style="margin-top:8px"><h2>A full game against the engine</h2>
       <p>It plays ${coachStrength()} now and adjusts after each game so you win about half.${rec.games ? ` Your record: ${rec.wins} won, ${rec.draws} drawn, ${rec.losses} lost.` : ''}</p></section>
-    ${coachSaved() ? `<section class="card next"><h2>Unfinished game</h2><p>You play ${coachSaved().color === 'w' ? 'White' : 'Black'}, ${Math.ceil(coachSaved().sans.length / 2)} moves played.</p><div class="row"><button type="button" id="resume">Continue it</button><button type="button" class="alt" id="drop">Discard</button></div></section>` : ''}
+    ${coachSaved() ? `<section class="card next"><h2>Unfinished game</h2><p>You play ${coachSaved().color === 'w' ? 'White' : 'Black'}, ${Math.ceil(coachSaved().sans.length / 2)} move${Math.ceil(coachSaved().sans.length / 2) === 1 ? '' : 's'} played.</p><div class="row"><button type="button" id="resume">Continue it</button><button type="button" class="alt" id="drop">Discard</button></div></section>` : ''}
     <section class="card"><h2>Your colour</h2><div class="chips" data-g="color">${[['w', 'White'], ['b', 'Black'], ['r', 'Random']].map(([k, t]) => `<button type="button" data-v="${k}" class="${pref.color === k ? 'on' : ''}">${t}</button>`).join('')}</div></section>
     <section class="card"><h2>Coaching</h2><div class="chips" data-g="mode">${[['coached', 'Coached'], ['exam', 'Exam']].map(([k, t]) => `<button type="button" data-v="${k}" class="${pref.mode === k ? 'on' : ''}">${t}</button>`).join('')}</div>
       <p class="note" id="modenote"></p></section>
@@ -9734,7 +9761,7 @@ function meSub(sub) {
   const P = puzState(), head = t => topbar(t, { close: 'me' });
   if (sub === 'spots') return vSpots();
   if (sub === 'skills') return vSkills();
-  if (sub === 'weeks') { const weeks = snap().weeks; view.innerHTML = `${head(RSTAT('me.past'))}${weeksBars(weeks)}${weeksList(weeks)}`; return; }
+  if (sub === 'weeks') { const weeks = snap().weeks; view.innerHTML = `${head(RSTAT('me.past'))}${weeks.length ? weeksBars(weeks) + weeksList(weeks) : '<p class="note" id="noweeks" style="margin-top:12px">No weeks yet. Each week shows here after you import its games.</p>'}`; return; }
   if (sub === 'ratings') {
     view.innerHTML = `${head('Ratings')}<section class="card" id="me-ratings" style="margin-top:12px"><div class="stat"><div><b class="num" data-count="rating-puz">${P.rating}</b>puzzles</div><div><b class="num" data-count="rating-calc">${S.meta.calc.rating}</b>calculation</div></div>
     <div class="stat"><div><b class="num">${streak()}</b>blunder-free games in a row</div></div></section>`;
@@ -10310,7 +10337,7 @@ function settingsValues() {
   return {
     training: n(he ? `${heHours(dayHours())} ביום` : `${hoursLabel(dayHours())} a day`),
     board: set === 'look' ? t("The look's own") : set === 'classic' ? n(he ? 'קלאסי' : 'Classic') : n(setName(set, named ? named.name : set)),
-    look: join([n(LOOKS[PREF.look].name), t(MODE_WORD[PREF.mode] || 'Auto'), ...(PREF.text === 'l' ? [t('Large text')] : [])]),
+    look: join([n(setName(PREF.look, LOOKS[PREF.look].name)), t(MODE_WORD[PREF.mode] || 'Auto'), ...(PREF.text === 'l' ? [t('Large text')] : [])]),
     sound: join([t(PREF.sound ? 'Sounds on' : 'Sounds off'), `${t('Coach')}: ${n(VNAME[PREF.voice || 'classic'][he ? 'he' : 'en'])}`]),
     games: join([LI.sitesOf(S.meta).some(k => (k === 'lichess' ? liUser() : USER)) ? `<bdi dir="ltr">${acctHtml('span')}</bdi>` : t('No username yet'), t(gamesMode() === 'rapid' ? 'Rapid only' : 'Rapid and blitz')]),
     language: n(he ? 'עברית' : 'English'),
@@ -10822,18 +10849,20 @@ async function runImport2(text, li = null) {
   if (S.sync.running) await S.sync.running; else await pumpQueue();
   const pr = $('#prog'); if (!pr || !pr.isConnected) return;
   const done = fresh.filter(g => S.byId[g.id]);
-  if (done.length < fresh.length) { pr.innerHTML = `<p class="msg bad">The engine stopped${S.sync.err ? ': ' + esc(S.sync.err) : ''}. ${done.length} of ${fresh.length} games are added; the rest are waiting and go on when it is back.</p>`; if (!done.length) return; }
+  if (done.length < fresh.length) { pr.innerHTML = `<p class="msg bad"><span>The engine stopped.</span>${S.sync.err ? ` <bdi data-notr>(${esc(S.sync.err)})</bdi>` : ''} <span>${done.length} of ${fresh.length} games are added; the rest are waiting and go on when it is back.</span></p>`; if (!done.length) return; }
   const newest = done[done.length - 1];
   const bl = done.reduce((s, g) => s + nBl(g), 0), clean = done.filter(g => !nBl(g)).length;
   sfx.good();
   const freshIds = new Set(done.map(x => x.id)); const surN = Object.values(S.deck).filter(x => x.kind === 'sur' && surOn(x) && freshIds.has(x.gameId) && x.reps === 0).length;
   { const lg = $('#lastg'); if (lg && newest) lg.textContent = `Last game: ${newest.opp}, ${shortDate(newest.end * 1000)}`; }
-  pr.innerHTML = `<p class="msg ok">${done.length} game${done.length > 1 ? 's' : ''} added. ${clean} of ${done.length} without a clear blunder${bl ? `; ${bl} blunder${bl > 1 ? 's' : ''} to fix` : ''}.</p>${surN ? `<p class="banner">${surN === 1 ? 'Your opponent played a move' : `Your opponents played ${surN} moves`} your lines don't cover. <a href="#surprise">Learn the answer${surN === 1 ? '' : 's'}</a>.</p>` : ''}
+  pr.innerHTML = `<p class="msg ok"><span>${done.length} game${done.length > 1 ? 's' : ''} added.</span> <span>${clean} of ${done.length} without a clear blunder.</span>${bl ? ` <span>Blunders to fix: ${bl}.</span>` : ''}</p>${surN ? `<p class="banner"><span>${surN === 1 ? "Your opponent played a move your lines don't cover." : `Your opponents played ${surN} moves your lines don't cover.`}</span> <a href="#surprise">${surN === 1 ? 'Learn the answer' : 'Learn the answers'}</a></p>` : ''}
     <div class="row"><a href="#game-${newest.rid}"><button type="button">Review the newest game</button></a><a href="#today"><button type="button" class="alt">Today</button></a></div>`;
   S.sync.ready = null; refreshPill();
 }
 
 /* ---------------- save status and errors ---------------- */
+// an error code or an engine's own message beside a sentence: its own element, so the sentence is still found in the Hebrew words
+function asIs(text) { const b = document.createElement('bdi'); b.dataset.notr = ''; b.textContent = text; return b; }
 function statusLine() {
   let el = document.getElementById('savestate');
   if (!el) { el = document.createElement('p'); el.id = 'savestate'; el.className = 'savestate'; el.setAttribute('role', 'status'); document.body.appendChild(el); }
@@ -10841,7 +10870,7 @@ function statusLine() {
 }
 store.onSaveState((n, err) => {
   const el = statusLine();
-  if (err && n > 0) { el.textContent = (err.code === 'invalid_argument' || err.code === 'quota_exceeded') ? `Couldn't save (${err.code}). ${legacyNow() ? 'Send Claude a screenshot.' : 'Try again later.'}` : `Couldn't save just now (${err.code || err.message}). Retrying by itself…`; el.className = 'savestate bad'; }
+  if (err && n > 0) { el.textContent = (err.code === 'invalid_argument' || err.code === 'quota_exceeded') ? (legacyNow() ? "Couldn't save. Send Claude a screenshot." : "Couldn't save. Try again later.") : "Couldn't save just now. Retrying by itself…"; el.append(asIs(` (${err.code || err.message})`)); el.className = 'savestate bad'; }
   else if (n > 0) { el.textContent = 'Saving…'; el.className = 'savestate'; }
   else { el.textContent = 'Saved'; el.className = 'savestate ok'; const t = Date.now(); el.dataset.t = t; setTimeout(() => { if (el.dataset.t === String(t)) el.textContent = ''; }, 1500); }
 });
@@ -10850,7 +10879,8 @@ function showError(msg) {
   let p = document.getElementById('errbar');
   if (!p) { p = document.createElement('div'); p.id = 'errbar'; p.className = 'errbar'; p.setAttribute('role', 'alert'); document.body.appendChild(p); }
   p.innerHTML = `<span></span><button type="button" aria-label="Close">✕</button>`;
-  p.querySelector('span').textContent = 'Something went wrong: ' + msg + (legacyNow() ? '. Send Claude a screenshot of this.' : '. Try again, or reload the app.');
+  const said = p.querySelector('span'); said.textContent = legacyNow() ? 'Something went wrong. Send Claude a screenshot of this.' : 'Something went wrong. Try again, or reload the app.';
+  said.append(asIs(` (${msg})`));
   p.querySelector('button').onclick = () => p.remove();
 }
 window.addEventListener('error', e => showError(e.message || 'unknown error'));
@@ -11006,15 +11036,15 @@ async function bootWarm(rep, url) {
 function loadFailedScreen() {
   if (/permission/.test(String(S.loadError))) { signInScreen(legacyNow() ? "This Google account can't use the app yet. Ask Or to add it, or sign in with another account." : "This Google account can't use the app yet. Sign in with another account."); store.signOut(); return Promise.resolve(false); }
   return new Promise(resolve => {
-    const draw = msg => {
+    const draw = (msg, code) => {
       view.innerHTML = `<section class="hero" style="margin-top:24px"><h2>Your saved progress didn't load</h2>
-        <p>${esc(msg)}</p><p>Your progress is safe: the app saves nothing until it has loaded it.</p>
+        <p><span>${esc(msg)}</span> <bdi data-notr>${esc(code)}</bdi></p><p>Your progress is safe: the app saves nothing until it has loaded it.</p>
         <button type="button" id="retry">Try again</button></section>
         <div class="list"><button type="button" class="item" id="nosave"><span><b>Train without saving</b><br><small>Nothing you do now will be saved.</small></span></button></div>`;
       $('#retry').onclick = async () => {
         $('#retry').disabled = true; $('#retry').textContent = 'Loading…';
         await loadSaved();
-        if (!S.loadError) resolve(true); else draw(`It failed again (${S.loadError}). Check your connection and try again in a moment.`);
+        if (!S.loadError) resolve(true); else draw('It failed again. Check your connection and try again in a moment.', S.loadError);
       };
       $('#nosave').onclick = () => {
         const el = statusLine(); el.className = 'savestate bad'; el.textContent = 'Not saving: tap to load your progress';
@@ -11023,6 +11053,6 @@ function loadFailedScreen() {
         resolve(true);
       };
     };
-    draw(`Reason: ${S.loadError}.`);
+    draw('Reason:', S.loadError);
   });
 }

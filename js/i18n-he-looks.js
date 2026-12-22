@@ -6,7 +6,7 @@ export const HE_LOOKS = {
   "The look's own": "לפי המראה",
   "Pick your look": "בחר את המראה שלך",
   "You can change it any time in Settings.": "אפשר לשנות בכל רגע בהגדרות.",
-  "Keep Club Night": "להישאר עם Club Night",
+  "Keep Club Night": "להישאר עם ליל מועדון",
   "Felt and brass": "לבד ופליז",
   "Bright, chunky, playful": "בהיר, עבה ומשחקי",
   "Quiet paper and graphite": "נייר וגרפיט שקטים",

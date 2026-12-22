@@ -111,7 +111,7 @@ export const HE_UI = {
   "rapid and blitz games": "משחקי ראפיד ובליץ",
   "No rapid or blitz games this month yet.": "אין עדיין משחקי ראפיד או בליץ החודש.",
   "No rapid or blitz games in this text.": "אין משחקי ראפיד או בליץ בטקסט הזה.",
-  "Only your own games at 3 minutes or longer are imported; bullet is skipped.": "רק המשחקים שלך באורך 3 דקות ומעלה מיובאים; בולט מדולג.",
+  "Only your own games at ⟦0⟧ minutes or longer are imported; bullet is skipped.": "רק המשחקים שלך באורך ⟦0⟧ דקות ומעלה מיובאים; בולט מדולג.",
   "+⟦0⟧ in ⟦1⟧ games": "+⟦0⟧ ב־⟦1⟧ משחקים",
   "Low ⟦0⟧ · high ⟦1⟧": "נמוך ⟦0⟧ · גבוה ⟦1⟧",
   "Blunders per game, by week": "טעויות גסות למשחק, לפי שבוע",
