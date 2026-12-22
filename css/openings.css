@@ -72,10 +72,19 @@ main:has(> .t2.opp){padding:8px 16px env(safe-area-inset-bottom)}
 .opp .list.pwrong > p{margin:0;padding:12px 14px}
 .opp .prephead{margin-top:6px}
 .opp .prepline .meter{margin-bottom:2px}
+.opp .prepline small{margin-top:2px}
+.opp .prepline .pl-moves{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}   /* (a tap opens the whole line on the board) */
 .opp .btnlink,.opp .opblock .row button,.opp .opmore .row button{font-size:calc(17px*var(--desk-scale,1));min-height:44px}
 .opp .opform,.opp .opfor,.opp .prephead,.opp .prepart,.opp #scout,.opp #scform,.opp .opblocks{display:flex;flex-direction:column;gap:10px}
 .opp #scform:empty{display:none}
 .opp .opblocks{gap:0}
+.opp .prephead p{margin:0}
+.opp .pside .opmorebody .opmore{margin:0}
+/* the closed rows stand together, without the page's gap between them (the head, three lines and the rows on one screen) */
+.opp[data-page=prep] .t2one > :is(.prepart,details) + details{margin-top:-12px}
+.opp[data-page=prep] .prepart > .plines{margin-top:-10px;margin-bottom:-4px}
+.opp[data-page=prep] .prephead .meter{margin:0}
+.opp[data-page=prep] .prepart h2{margin:0}
 .opp .opwho{display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:calc(20px*var(--desk-scale,1));font-weight:600}
 .opp .prepline,.opp .item{text-align:start}
 .opp .pl-moves{font-size:calc(17px*var(--desk-scale,1))}

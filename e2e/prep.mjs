@@ -84,6 +84,8 @@ export async function prep({ url, browser }) {
     return page.evaluate(() => window.__ct.prep.id);
   };
   const linesCheck = async (page, dev, en, phone) => {
+    // the lines after the third are behind a closed row: open it, as he would, to read them all
+    if (await page.$('.plines:not([open]) > summary')) { await tap(page, '.plines > summary', phone); await sleep(page, 300); }
     const L = await page.evaluate(() => ({ rows: [...document.querySelectorAll('.prepline')].map(b => ({ moves: b.querySelector('.pl-moves').textContent, tag: b.querySelector('.tag').textContent.trim(), text: b.innerText })),
       lines: window.__ct.prep.prep.parts[0].lines.map(x => ({ san: x.san.join(' '), p: x.p })) }));
     check(dev, 'predicted lines: 3 to 6 rows, each with its probability', L.rows.length >= 3 && L.rows.length <= 6 && L.rows.every(r => /^\d+%$/.test(r.tag)), JSON.stringify(L.rows.map(r => r.tag)));
@@ -112,6 +114,19 @@ export async function prep({ url, browser }) {
     await tap(page, `[data-gsur="${ga6}"]`, phone); await sleep(page, 300);
     const sur = await page.evaluate(() => Object.values(window.__ct.S.deck).filter(x => x.kind === 'sur'));
     check(dev, 'Add to my surprises makes an Opening surprises item for his move', sur.length === sur0 + 1 && sur.some(x => x.his === '2...a6' && x.opp === 'prepfix' && x.prep), JSON.stringify(sur.slice(-1)));
+    // about one phone screen (it was 1.89 at 390x844): three lines, the others and the rest behind closed rows, nothing out of reach
+    const fold = () => page.evaluate(() => ({ screens: +(document.documentElement.scrollHeight / innerHeight).toFixed(2), all: document.querySelectorAll('.prepline').length,
+      seen: [...document.querySelectorAll('.prepline')].filter(b => b.checkVisibility()).length, more: document.querySelector('.plines > summary')?.textContent || '', main: [...document.querySelectorAll('#view .t2main')].filter(b => b.checkVisibility()).length }));
+    await page.evaluate(() => { for (const d of document.querySelectorAll('#view details')) d.open = false; window.scrollTo(0, 0); });
+    const f0 = await fold();
+    check(dev, 'prep page: about one screen, with one main button', f0.screens <= 1.2 && f0.main === 1, JSON.stringify(f0));
+    const want = await page.evaluate(() => (document.querySelector('#habit, #preptree') ? 2 : 3));
+    check(dev, 'prep page: the likeliest lines show, the others are behind "N more lines"', f0.seen === Math.min(want, f0.all) && (f0.all <= want || f0.more === `${f0.all - want} more line${f0.all - want === 1 ? '' : 's'}`), JSON.stringify(f0));
+    if (f0.all > want) { await tap(page, '.plines > summary', phone); await sleep(page, 300); const f1 = await fold(); check(dev, 'prep page: the row opens all his lines', f1.seen === f1.all, JSON.stringify(f1)); }
+    await tap(page, '#opmore > summary', phone); await sleep(page, 300);
+    check(dev, 'prep page: More keeps the spar choice, the date, Scout him again and Delete', await page.evaluate(() => ['#pdate2', '#prescout', '#pdel'].every(q => document.querySelector(q)?.checkVisibility())));
+    await page.evaluate(() => { for (const d of document.querySelectorAll('#view details')) d.open = false; window.scrollTo(0, 0); });
+    await shot(page, 'prep-fold-phone');
     // a scout again within 24 h: no request
     hits.length = 0; await go(page, `scout-chesscom-${USER}`, 2500);
     check(dev, 'a scout within 24 h is served from the kept games (no request)', hits.length === 0 && !!(await page.$('#prepfor')), hits.join(' '));
@@ -194,6 +209,7 @@ export async function prep({ url, browser }) {
     const op = await waitFor(page, () => /^#prep-p/.test(location.hash) && !!document.querySelector('.prepline'), 30000);
     check(dev, 'by opening: Make the prep opens its page', op);
     await sleep(page, 800);
+    if (await page.$('.plines > summary')) { await tap(page, '.plines > summary', phone); await sleep(page, 300); }   // (all his lines: the rest are behind a row)
     const bo = await page.evaluate(() => ({ prep: window.__ct.prep.prep, rows: [...document.querySelectorAll('.prepline')].map(b => b.innerText), why: document.querySelector('.prepwhy')?.innerText || '', habit: document.querySelector('#habit')?.innerText || '', tree: document.querySelector('#preptree')?.innerText || '' }));
     // the Open Sicilian is part of his White (2026-12-22), no prep tree: an opponent known only as a Najdorf player is met 2.Nf3 and 6.Be3
     check(dev, 'by opening: the lines go 2.Nf3 into his Open Sicilian (6...e5, 6...e6 or 6...Ng4 among them), no prep-tree note, no habit warning', bo.rows.every(r => /^1\.e4 c5 2\.Nf3 d6 3\.d4 cxd4 4\.Nxd4 Nf6 5\.Nc3 a6 6\.Be3/.test(r)) && ['e5', 'e6', 'Ng4'].every(m => bo.prep.parts[0].lines.some(L => L.san[11] === m)) && !bo.tree && !bo.habit, bo.rows.map(r => r.split('\n')[0]).join(' | ') + ' | ' + bo.tree + ' | ' + bo.habit);

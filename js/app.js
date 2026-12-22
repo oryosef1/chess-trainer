@@ -3844,6 +3844,7 @@ function prepByOpeningWire() {
 }
 
 /* -- the page -- */
+const PREP_SHOWN = 3;
 function vPrep(id) {
   if (!id) return vScout();
   const prep = prepById(id); if (!prep) return go('prep');
@@ -3852,11 +3853,11 @@ function vPrep(id) {
   const src = prep.mode === 'games'
     ? `<span class="tag" data-notr>${prep.site === 'lichess' ? 'Lichess' : 'Chess.com'}</span>`
     : '';
-  const srcLine = prep.mode === 'games' ? `<p class="soft">${esc(PT.fromGames(prep.parts[0].n, prep.parts[0].slow))}</p>`
-    : `<p class="soft"><span>${esc(PT.fromOpenings)}</span> <span data-notr>${esc(prep.openings.join(' · '))}</span></p>`;
+  const srcLine = prep.mode === 'games' ? `<span>${esc(PT.fromGames(prep.parts[0].n, prep.parts[0].slow))}</span>`
+    : `<span><span>${esc(PT.fromOpenings)}</span> <span data-notr>${esc(prep.openings.join(' · '))}</span></span>`;
   const reason = prep.mode === 'opening' ? prep.parts.filter(pt => pt.why && pt.why.length).map(pt => `<p class="soft prepwhy"><b><bdi data-notr>${esc(PR.shortName(prep.openings[0]))}</bdi></b><span>:</span> <span>${esc(PT.why(pt.why.map(m => '...' + m)))}</span></p>`).join('') : '';
-  const head = `<section class="prephead"><div class="opwho"><b data-notr>${esc(prep.name)}</b>${src}</div>${srcLine}${reason}
-    ${when ? `<p class="soft" id="pwhen">${esc(when)}</p>` : ''}
+  // (his name is in the top bar, so the head is one row of facts, the readiness and its bar)
+  const head = `<section class="prephead"><div class="opfacts">${src}${srcLine}${when ? `<span id="pwhen">${esc(when)}</span>` : ''}</div>${reason}
     <p><b>${esc(PT.head(R.n, R.all.pct))}</b></p><div class="meter"><i class="good" style="width:${R.all.pct}%"></i></div></section>`;
   const parts = prep.parts.map((pt, pi) => {
     const t = prep.parts.length > 1 ? (pt.side === 'w' ? PT.whenWhite : PT.whenBlack) : PT.linesHead;
@@ -3864,8 +3865,8 @@ function vPrep(id) {
       const r = R.per[pi][k].r, re = L.reach;
       const reach = re ? (re.n ? PT.reached(re.n, pct0(re.pts, re.n)) : re.last && re.last.ply > 0 ? PT.stopsAt(SP.plyText(re.last.ply - 1, L.san[re.last.ply - 1]), re.last.n, pct0(re.last.pts, re.last.n)) : PT.noneReached) : '';
       const shown = L.san.length > 16 ? lineText(L.san.slice(0, 16)) + ' …' : lineText(L.san);
-      return `<button type="button" class="item prepline" data-line="${pi}:${k}"><span><span class="pl-moves" data-notr>${esc(shown)}</span>${reach ? `<br><small>${esc(reach)}</small>` : ''}<br><small>${esc(PT.readyRow(r.pct, r.known, r.total, r.due))}</small><span class="meter"><i class="good" style="width:${r.pct}%"></i></span></span><span class="tag">${Math.max(1, Math.round(L.p * 100))}%</span></button>`;
-    }).join('');
+      return `<button type="button" class="item prepline" data-line="${pi}:${k}"><span><span class="pl-moves" data-notr>${esc(shown)}</span>${reach ? `<small>${esc(reach)}</small>` : ''}<small>${esc(PT.readyRow(r.pct, r.known, r.total, r.due))}</small><span class="meter"><i class="good" style="width:${r.pct}%"></i></span></span><span class="tag">${Math.max(1, Math.round(L.p * 100))}%</span></button>`;
+    });
     const habit = pt.prepTree ? `<div class="helpbox" id="preptree"><p><span>${esc(PT.prepTree)}</span> <b data-notr>${esc(pt.prepTree)}</b></p></div>`
       : pt.habit ? (() => {
         const h = pt.habit, out = [`<p><b>${esc(PT.habitWarn(SP.plyText(h.ply, h.prep), SP.plyText(h.ply, h.usual), h.n, h.total))}</b></p>`];
@@ -3882,15 +3883,22 @@ function vPrep(id) {
     const wrong = prep.mode === 'games' ? moreHtml(`<div class="list pwrong"><p class="soft">${esc(PT.wrongWait)}</p></div>`, { id: `pwrong-${pi}`, cls: 'opmore opblock pwrongbox', summary: PT.wrongHead }) : '';
     // the crests of the trees its lines go through (else of his trees of that colour), beside the part's title
     const tk = [...new Set(pt.lines.flatMap(L => L.trees || []))], crs = PICS.crestsOf(tk.length ? tk.map(k => TREES[k]) : sideTrees(pt.side)).slice(0, 2);
-    return `<section class="prepart"><h2>${crs.map(id => PICS.img('crest', id, { size: 30, lang: getLang(), cls: 'crest' })).join('')}${esc(t)}</h2>${habit}${pt.lines.length ? `<p class="note">${esc(PT.linesNote)}</p><div class="list">${rows}</div>` : `<p class="soft">${esc(PT.noLines)}</p>`}</section>${gaps}${wrong}`;
+    // the likeliest lines are on the page, the others behind one row (the page is about one phone screen; a warning takes a line's room)
+    const shown = habit ? PREP_SHOWN - 1 : PREP_SHOWN, top = rows.slice(0, shown).join(''), more = rows.length > shown
+      ? moreHtml(`<div class="list">${rows.slice(shown).join('')}</div>`, { id: '', cls: 'opmore opblock plines', summary: PT.moreLines(rows.length - shown) }) : '';
+    const crests = crs.map(id => PICS.img('crest', id, { size: 30, lang: getLang(), cls: 'crest' })).join('');
+    const body = `${habit}${pt.lines.length ? `<div class="list">${top}</div>${more}` : `<p class="soft">${esc(PT.noLines)}</p>`}`;
+    // a prep for both colours: the first colour is on the page, the other one behind a row with its name
+    return pi ? moreHtml(`<section class="prepart">${body}</section>${gaps}${wrong}`, { id: '', cls: 'opmore opblock pside', summary: t })
+      : `<section class="prepart"><h2>${crests}${esc(t)}</h2>${body}</section>${gaps}${wrong}`;
   }).join('');
   const notLearned = R.all.total - R.all.known;
-  const rest = `${sparOppRow()}<p class="note">${esc(PT.drillSub)}</p><p class="note">${esc(PT.sparSub)}</p>
+  const rest = `<p class="note">${esc(PT.linesNote)}</p>${notLearned ? `<p class="note" id="pnotl">${esc(PT.notLearned(notLearned))}</p>` : ''}${sparOppRow()}<p class="note">${esc(PT.drillSub)}</p><p class="note">${esc(PT.sparSub)}</p>
     <label class="soft" for="pdate2">${esc(PT.dateLabel)}</label><input type="date" id="pdate2" class="field" value="${esc(prep.date || '')}">
     ${prep.mode === 'games' && prep.user ? `<a class="opelse" id="prescout" href="#scout-${prep.site}-${esc(prep.user)}">Scout him again</a>` : ''}
     <div class="row">${prep.date && !prep.dismissed && dl >= 0 ? `<button type="button" class="ghost" id="phide">${esc(PT.dismiss)}</button>` : ''}<button type="button" class="ghost" id="pdel">${esc(PT.del)}</button></div>`;
   view.innerHTML = topbar('Next opponent', { sub: PT.against, subName: prep.name, close: 'prep' })
-    + opponentHtml(`${head}${notLearned ? `<p class="note" id="pnotl">${esc(PT.notLearned(notLearned))}</p>` : ''}${parts}${moreHtml(rest)}`,
+    + opponentHtml(`${head}${parts}${moreHtml(rest)}`,
       { page: 'prep', main: { id: 'pdrill', label: 'Practise his lines' }, quiet: { id: 'pspar', label: PT.spar } });
   if (window.__ct) window.__ct.prep = { id: prep.id, prep, ready: R };
   $('#pdrill').onclick = () => prepDrill(prep);
