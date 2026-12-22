@@ -131,6 +131,17 @@ export async function struct({ url, browser }) {
           check(await poReady(page), tag(`day ${day}: the board waits for his move`));
           check((await page.evaluate(() => __ct.structPlay?.day)) === day, tag(`day ${day}: the play-out is set up`));
           await look(`day ${day} start`, `day${day}-start`);
+          // the explanation is on the first screen, and the strengths are one line that names the chosen one
+          const fold = await page.evaluate(() => { const n = document.querySelector('#stnote'), d = document.querySelector('#exp details.oppfold');
+            return { bottom: n?.getBoundingClientRect().bottom, vh: innerHeight, open: d?.open, chips: d?.querySelectorAll('[data-lv]').length, now: document.querySelector('#oppnow')?.textContent }; });
+          check(fold.bottom > 0 && fold.bottom <= fold.vh, tag(`day ${day}: the explanation shows without scrolling (${Math.round(fold.bottom)} of ${fold.vh})`));
+          check(fold.open === false && fold.chips >= 9 && /1800/.test(fold.now), tag(`day ${day}: the strengths are folded behind the chosen one (${fold.now})`));
+          if (day === 5) {
+            await page.click('#exp details.oppfold summary'); await page.click('#exp [data-lv="2100"]');
+            const picked = await page.evaluate(() => ({ now: document.querySelector('#oppnow').textContent, open: document.querySelector('#exp details.oppfold').open, line: document.querySelector('#pmoves').textContent }));
+            check(picked.now === '2100' && !picked.open && /2100/.test(picked.line), tag(`day ${day}: a picked strength is named and the fold closes: ${picked.line}`));
+            await page.click('#exp details.oppfold summary'); await page.click('#exp [data-lv="1800"]');
+          }
           let reached = false;
           for (const m of lines[day].mine) {
             if (!(await poReady(page))) break;

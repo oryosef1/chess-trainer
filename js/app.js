@@ -526,7 +526,7 @@ function signInScreen(msg = '') {
   $('#gsign').onclick = async () => {
     $('#gsign').disabled = true; $('#smsg').textContent = '';
     try { const u = await store.signIn(); if (u) location.replace('./' + location.hash); }
-    catch (e) { $('#gsign').disabled = false; $('#smsg').textContent = 'Sign-in failed: ' + (e.code || e.message); }
+    catch (e) { $('#gsign').disabled = false; $('#smsg').replaceChildren('Sign-in failed.', ' ', asIs(e.code || e.message)); }
   };
 }
 // bring over the progress saved in the Claude version (Me, Save backup file there)
@@ -2983,13 +2983,16 @@ function playOut({ startFen, color, lastUci = null, title = 'Play it out', onExi
     <div class="evalrow"><div class="evalbar" role="img" aria-label="Winning chances"><i id="evw"></i></div><b id="evt">…</b></div>
     <p class="msg warn" id="fifty" hidden></p>
     ${goal && goal.type === 'hold' ? '<p class="note" id="holdinfo"></p>' : ''}<p class="soft" id="pmoves"></p>
-    <div class="chips" role="group" aria-label="Opponent strength" ${strength ? 'hidden' : ''}><small class="soft" style="align-self:center">Opponent:</small>${Object.entries(LEVELS).filter(([k]) => k !== 'coach' && k !== 'club' && !HU.isHuman(k)).map(([k, v]) => `<button type="button" data-lv="${k}" class="${k === level() ? 'on' : ''}">${v.label}</button>`).join('')}</div>
-    <div class="chips" role="group" aria-label="Plays like a human" ${strength ? 'hidden' : ''}><small class="soft" style="align-self:center">Plays like a human:</small>${HU.HUMAN_CHIPS.map(l => `<button type="button" data-lv="${HU.humanKey(l)}" class="${HU.humanKey(l) === level() ? 'on' : ''}">${l}</button>`).join('')}</div>`;
+    <details class="rvfold oppfold" ${strength ? 'hidden' : ''}><summary><span>Opponent:</span> <b id="oppnow">${LEVELS[level()].label}</b> <span class="rvfa" aria-hidden="true">▾</span></summary>
+    <div class="chips" role="group" aria-label="Opponent strength">${Object.entries(LEVELS).filter(([k]) => k !== 'coach' && k !== 'club' && !HU.isHuman(k)).map(([k, v]) => `<button type="button" data-lv="${k}" class="${k === level() ? 'on' : ''}">${v.label}</button>`).join('')}</div>
+    <div class="chips" role="group" aria-label="Plays like a human"><small class="soft" style="align-self:center">Plays like a human:</small>${HU.HUMAN_CHIPS.map(l => `<button type="button" data-lv="${HU.humanKey(l)}" class="${HU.humanKey(l) === level() ? 'on' : ''}">${l}</button>`).join('')}</div></details>`;
   $('#actions').innerHTML = exam ? `<button type="button" id="exit">${esc(exitLabel)}</button>` : `${goal && goal.type === 'hold' ? '' : '<button type="button" class="alt" id="undo">Undo</button>'}<button type="button" class="alt" id="restart">Restart</button><button type="button" id="exit">${esc(exitLabel)}</button>`;
   for (const b of $('#exp').querySelectorAll('[data-lv]')) b.onclick = () => {
     S.meta.oppLevel = b.dataset.lv; saveMeta();
     if (HU.isHuman(b.dataset.lv)) HU.humanPreload(HU.humanLevel(b.dataset.lv)); // the 1.3 MB net starts downloading now
     for (const x of $('#exp').querySelectorAll('[data-lv]')) x.classList.toggle('on', x === b);
+    $('#oppnow').textContent = LEVELS[b.dataset.lv].label; $('#exp .oppfold').open = false;
+    movesText(); // (the line before the first move names the strength)
   };
   const say = (t, cls = '') => { const m = $('#msg'); if (!m) return; m.className = 'msg ' + cls; m.textContent = t; };
   say('');
@@ -5220,8 +5223,8 @@ function tradeStep(list, i, right) {
     const pawnsTxt = x.pawnDiff > 0 ? `you are ${x.pawnDiff === 1 ? 'a pawn' : x.pawnDiff + ' pawns'} up` : x.pawnDiff < 0 ? `you are ${-x.pawnDiff === 1 ? 'a pawn' : -x.pawnDiff + ' pawns'} down` : 'the pawns are equal';
     bsSet(view, ok ? 'right' : 'wrong', { say: x.yes ? `Trade: the pawn ending is ${cpWords(x.tradeEval)}.` : `Keep the pieces: the pawn ending is only ${cpWords(x.tradeEval)}.` });
     $('#why').innerHTML = moreBox(`<div class="helpbox ${ok ? '' : 'warn'}">
-      <p>After the trade ${pawnsTxt}. ${x.yes ? (x.pawnDiff > 0 ? 'With the pieces gone nothing can stop your extra pawn.' : 'Your king or your passed pawn decides the race.') + ` The line: ${esc(x.tradeLine.join(' '))}.` : `${x.tradeEval < -150 ? 'The pawn ending is lost for you.' : `The pawn ending is only a draw${x.pawnDiff > 0 ? ', even a pawn up' : ''}.`} The line: ${esc(x.tradeLine.join(' '))}.`}</p>
-      ${x.yes ? '' : `<p><b>Better: ${esc(x.altSan)}</b> (${cpWords(x.altEval)}). Line: ${esc(x.altLine.join(' '))}.</p>`}
+      <p><span>After the trade ${pawnsTxt}.</span> <span>${x.yes ? (x.pawnDiff > 0 ? 'With the pieces gone nothing can stop your extra pawn.' : 'Your king or your passed pawn decides the race.') : x.tradeEval < -150 ? 'The pawn ending is lost for you.' : `The pawn ending is only a draw${x.pawnDiff > 0 ? ', even a pawn up' : ''}.`}</span> <span>The line: ${esc(x.tradeLine.join(' '))}.</span></p>
+      ${x.yes ? '' : `<p><b>Better: ${esc(x.altSan)}</b> <span>(<span>${cpWords(x.altEval)}</span>).</span> <span>Line: ${esc(x.altLine.join(' '))}.</span></p>`}
       <div id="sd"></div></div>`);
     boardDemo($('#sd'), { start: x.fen, moves: x.yes ? x.tradePv : x.altPv, me })(0);
     $('#act').innerHTML = btns(['more', 'Show me', 'alt'], ['nx', 'Next']); wireMore(view, true);
@@ -5735,8 +5738,8 @@ let STRUCT_UI = null;
 function structPlay({ title, bar, sub, close, fen, me, note: [text, src], goalText, goal, onExit }) {
   view.innerHTML = `${topbar(bar, { sub, close })}
     <div class="boardwrap"><div class="board" id="b"></div></div>
-    <section class="panel"><p class="prompt" id="prompt"></p><p><b>${esc(SWT.goalPrefix)}</b> <span>${esc(goalText)}</span></p><p class="msg" id="msg"></p><div id="exp" class="explain"></div>
-    <p class="note">${esc(text)}</p><p class="note">${esc(src)}</p><div class="row" id="actions"></div></section>`;
+    <section class="panel"><p class="prompt" id="prompt"></p><p><b>${esc(SWT.goalPrefix)}</b> <span>${esc(goalText)}</span></p><p class="note" id="stnote">${esc(text)}</p><p class="msg" id="msg"></p><div id="exp" class="explain"></div>
+    <p class="note">${esc(src)}</p><div class="row" id="actions"></div></section>`;
   board = new Board($('#b'), { fen, orientation: me });
   playOut({ startFen: fen, color: me, title, goal, exitLabel: 'Done', onExit });
 }
@@ -8614,7 +8617,7 @@ function vPlay() {
   view.innerHTML = `${topbar('Play the coach', { close: 'tr-play' })}
     <section class="hero" style="margin-top:8px"><h2>A full game against the engine</h2>
       <p>It plays ${coachStrength()} now and adjusts after each game so you win about half.${rec.games ? ` Your record: ${rec.wins} won, ${rec.draws} drawn, ${rec.losses} lost.` : ''}</p></section>
-    ${coachSaved() ? `<section class="card next"><h2>Unfinished game</h2><p>You play ${coachSaved().color === 'w' ? 'White' : 'Black'}, ${Math.ceil(coachSaved().sans.length / 2)} moves played.</p><div class="row"><button type="button" id="resume">Continue it</button><button type="button" class="alt" id="drop">Discard</button></div></section>` : ''}
+    ${coachSaved() ? `<section class="card next"><h2>Unfinished game</h2><p>You play ${coachSaved().color === 'w' ? 'White' : 'Black'}, ${Math.ceil(coachSaved().sans.length / 2)} move${Math.ceil(coachSaved().sans.length / 2) === 1 ? '' : 's'} played.</p><div class="row"><button type="button" id="resume">Continue it</button><button type="button" class="alt" id="drop">Discard</button></div></section>` : ''}
     <section class="card"><h2>Your colour</h2><div class="chips" data-g="color">${[['w', 'White'], ['b', 'Black'], ['r', 'Random']].map(([k, t]) => `<button type="button" data-v="${k}" class="${pref.color === k ? 'on' : ''}">${t}</button>`).join('')}</div></section>
     <section class="card"><h2>Coaching</h2><div class="chips" data-g="mode">${[['coached', 'Coached'], ['exam', 'Exam']].map(([k, t]) => `<button type="button" data-v="${k}" class="${pref.mode === k ? 'on' : ''}">${t}</button>`).join('')}</div>
       <p class="note" id="modenote"></p></section>
@@ -9734,7 +9737,7 @@ function meSub(sub) {
   const P = puzState(), head = t => topbar(t, { close: 'me' });
   if (sub === 'spots') return vSpots();
   if (sub === 'skills') return vSkills();
-  if (sub === 'weeks') { const weeks = snap().weeks; view.innerHTML = `${head(RSTAT('me.past'))}${weeksBars(weeks)}${weeksList(weeks)}`; return; }
+  if (sub === 'weeks') { const weeks = snap().weeks; view.innerHTML = `${head(RSTAT('me.past'))}${weeks.length ? weeksBars(weeks) + weeksList(weeks) : '<p class="note" id="noweeks" style="margin-top:12px">No weeks yet. Each week shows here after you import its games.</p>'}`; return; }
   if (sub === 'ratings') {
     view.innerHTML = `${head('Ratings')}<section class="card" id="me-ratings" style="margin-top:12px"><div class="stat"><div><b class="num" data-count="rating-puz">${P.rating}</b>puzzles</div><div><b class="num" data-count="rating-calc">${S.meta.calc.rating}</b>calculation</div></div>
     <div class="stat"><div><b class="num">${streak()}</b>blunder-free games in a row</div></div></section>`;

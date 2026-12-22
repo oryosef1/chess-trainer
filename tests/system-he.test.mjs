@@ -38,3 +38,22 @@ test('no Hebrew entry is keyed with a number the lookup has already masked', () 
   const dead = Object.keys(HE).filter(k => !k.includes('⟦') && /\d/.test(k) && mask(k).t !== k && !HE[mask(k).t]);
   assert.deepEqual(dead, []);
 });
+
+// the pages with nothing on them, the drills' results, play the coach and the import's paste errors, as the source writes them
+const PAGES = [
+  'No surprises yet', 'Nothing due right now', 'No boss today', 'You have converted every winning position from your games so far.', 'Nothing to do',
+  'No blunders from your games are waiting. Import more games, or come back when reviews are due.', 'Before you press Play', 'Preparing your positions…',
+  'Your weak spot', 'Nothing left here', 'Time is up.', 'Three mistakes.', 'No more puzzles at this level.', 'Nothing left here right now', 'Stay', 'Leave',
+  'Blunder check first.', 'Checking your line…', 'Unfinished game', 'Continue it', 'Discard', 'What is he threatening? Tap the piece in danger.',
+  'Play it anyway', 'Your biggest swings', 'Your clock', 'Loading puzzles…', 'Coming soon', 'No endgame mistakes yet', 'All endgames', 'Set up a position',
+  'No weeks yet. Each week shows here after you import its games.', 'No game found in this text.', 'An import is already running. Wait for it to finish.', 'Loading your games…', 'Opening offline…',
+];
+
+test('the empty pages, the drills and play the coach have Hebrew', () => {
+  for (const s of PAGES) { assert.ok(hasHebrew(s), 'no Hebrew: ' + s); assert.ok(app.includes(s), 'not the words the app uses: ' + s); }
+});
+
+test('the trade drill says each sentence on its own, so each has Hebrew', () => {
+  for (const s of ['After the trade you are a pawn up.', 'After the trade you are 2 pawns down.', 'After the trade the pawns are equal.', 'With the pieces gone nothing can stop your extra pawn.',
+    'Your king or your passed pawn decides the race.', 'The pawn ending is lost for you.', 'The pawn ending is only a draw, even a pawn up.', 'The line: Rxd4 cxd4 Kf3.', 'Line: Rxd4 cxd4 Kf3.']) assert.ok(hasHebrew(s), 'no Hebrew: ' + s);
+});
