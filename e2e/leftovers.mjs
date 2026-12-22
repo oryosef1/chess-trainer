@@ -1,6 +1,7 @@
 // Small fixes of 2026-12-22.
 // 1. Offline after the first visit (js/warm.js): a new install opens once, the page fetches what the core pages need, and with the server gone
 //    and the network off Today, Openings, Games, Learn, the board and the puzzles still work, engine and pieces included; nothing is fetched twice.
+// 3. Toasts (js/keepoff.js): the "Saved" line never covers a board; the XP toast never covers a title or a button of an end card.
 // 2. Hebrew: a lesson's source line says "נגד" between the two players, each name isolated; "Not saved: ... Use Copy instead." is Hebrew.
 import { serve } from './serve.mjs';
 import { launch, errors, shot, openApp } from './helpers.mjs';
@@ -12,6 +13,7 @@ export async function leftovers({ browser }) {
   const want = name => !only || name.startsWith(only) || only.startsWith(name);
   if (want('offline')) await offline({ browser, check });
   if (want('hebrew')) await withServer(url => hebrew({ browser, check, url }));
+  if (want('toasts')) await withServer(url => toasts({ browser, check, url }));
   console.log(fails.length ? `\nleftovers: ${fails.length} FAILED\n  ` + fails.join('\n  ') : '\nleftovers: all passed');
   return fails.length;
 }
@@ -104,6 +106,61 @@ async function hebrew({ browser, check, url }) {
       await shot(page, `leftovers-he-notsaved-${tag}`);
       check(`${tag}: Hebrew, no page errors`, !errs.list.length, errs.list.slice(0, 3).join(' | '));
     } catch (e) { check(`${tag}: Hebrew run finished`, false, e.stack || e); }
+    await close();
+  }
+}
+
+// what of `sel` the element `toast` lies over (nothing: []), and whether it is shown inside the screen
+const over = (page, toast, sel) => page.evaluate(async ([toast, sel]) => {
+  const t = document.querySelector(toast);
+  if (!t) return { shown: false, over: [] };
+  await Promise.all(t.getAnimations().map(a => a.finished.catch(() => {}))); // where it stands, not where it slides in from
+  const a = t.getBoundingClientRect(), shown = a.width > 0 && a.height > 0 && getComputedStyle(t).visibility !== 'hidden' && a.left >= 0 && a.right <= innerWidth + 1 && a.top >= 0 && a.bottom <= innerHeight + 1;
+  const list = [...document.querySelectorAll(sel)].filter(e => { const b = e.getBoundingClientRect(); return b.width > 1 && b.height > 1 && getComputedStyle(e).visibility !== 'hidden' && a.left < b.right - 1 && a.right > b.left + 1 && a.top < b.bottom - 1 && a.bottom > b.top + 1; });
+  return { shown, at: [Math.round(a.left), Math.round(a.top), Math.round(a.width), Math.round(a.height)], over: list.map(e => `${e.tagName}.${e.className} ${e.textContent.trim().slice(0, 30)}`) };
+}, [toast, sel]);
+
+const SIZES = [['phone', { phone: true }, null], ['computer', {}, null], ['wide', { wide: true }, null], ['landscape', { phone: true }, { width: 844, height: 390 }]];
+
+async function toasts({ browser, check, url }) {
+  console.log('toasts keep off the board, the titles and the buttons');
+  for (const lang of ['en', 'he']) for (const [dev, opts, size] of SIZES) {
+    if (process.env.CT_ONLY?.includes('-') && !`toasts-${dev}-${lang}`.startsWith(process.env.CT_ONLY)) continue;
+    const tag = `${dev} ${lang}`;
+    const { page, close } = await launch({ ...opts, lang, baseURL: url, browser });
+    const errs = errors(page);
+    try {
+      if (size) await page.setViewportSize(size);
+      // the "Saved" line on pages with a board
+      const saved = async (name, shotName) => {
+        await page.waitForSelector('#view .board .cm-chessboard', { timeout: 20000 }); await page.waitForTimeout(900);
+        await page.evaluate(() => { const el = document.getElementById('savestate'); el.dataset.t = ''; el.className = 'savestate ok'; el.textContent = 'Saved'; });
+        await page.waitForTimeout(250);
+        const r = await over(page, '#savestate', '#view .board, #view .seeboard');
+        check(`${tag}: "Saved" covers no board (${name})`, r.shown && !r.over.length, JSON.stringify(r));
+        if (shotName) await shot(page, `leftovers-toast-${shotName}-${dev}-${lang}`);
+      };
+      await openApp(page, 'slow', { wait: 1500 });
+      await saved('slow puzzles', 'slow');
+      await page.goto('about:blank'); await openApp(page, 'analysis', { wait: 1200 }); await saved('analysis board');
+      await page.goto('about:blank'); await openApp(page, 'lesson-threats', { wait: 1200 }); await page.click('#start'); await saved('a lesson');
+      // the XP toast on the coach game's end card (resign the game), then on a drill's end card
+      const TITLES = '#view .topbar .tt > *, #view h1, #view h2, #view h3, #view .prompt, #view button, .actions, .tabs a';
+      await page.goto('about:blank'); await openApp(page, 'play', { wait: 900 });
+      await page.click('#go'); await page.waitForFunction(() => !!document.querySelector('#resign'), null, { timeout: 30000 }); await page.waitForTimeout(1200);
+      await page.click('#resign'); await page.click('#resign'); await page.waitForTimeout(350);
+      let r = await over(page, '.xptoast', TITLES);
+      check(`${tag}: the XP toast covers no title or button (a coach game's end)`, r.shown && !r.over.length, JSON.stringify(r));
+      await shot(page, `leftovers-toast-coach-${dev}-${lang}`);
+      // as a session does it: the XP is counted on the session's screen (its top bar places the toast), then the end card is drawn
+      await page.goto('about:blank'); await openApp(page, 'lesson-threats', { wait: 1200 });
+      await page.evaluate(() => { window.__ct.addXP(20, 'lesson'); window.__ct.resultScreen('Threats', 'lessons', 'You won', '<p>8 of 8 right.</p>', '<button type="button">Done</button>'); });
+      await page.waitForTimeout(350);
+      r = await over(page, '.xptoast', TITLES);
+      check(`${tag}: the XP toast covers no title or button (an end card)`, r.shown && !r.over.length, JSON.stringify(r));
+      await shot(page, `leftovers-toast-end-${dev}-${lang}`);
+      check(`${tag}: toasts, no page errors`, !errs.list.length, errs.list.slice(0, 3).join(' | '));
+    } catch (e) { check(`${tag}: toasts run finished`, false, e.message); }
     await close();
   }
 }
