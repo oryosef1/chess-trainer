@@ -44,5 +44,5 @@ checked in the primary licence text of its source repository, and a line here an
 
 - Source: the Lichess broadcast database, <https://database.lichess.org/#broadcasts>: games relayed from over-the-board events (moves, players, event, result).
 - Licence: **CC BY-SA 4.0** (<https://creativecommons.org/licenses/by-sa/4.0/>), as the site states for the broadcast exports. Each data file keeps each game's players, event and a link to it.
-- Where it is used: days 2, 3, 5, 6 and 7 of `#structure` (`js/structui.js`). The plan sentences on those positions are our own; anyone who reuses a file must keep the credit and the same licence.
+- Where it is used: days 2, 3, 5, 6 and 7 of `#structure` (`js/structui.js`), and one position on day 1 of the isolated pawn. The plan sentences on those positions are our own; anyone who reuses a file must keep the credit and the same licence.
 - Credit in the app: the Structure of the week page and each master game.

@@ -239,7 +239,7 @@ export const HE_STRUCT = {
   "Bring the rooks to the middle files, and do not swap pieces without a reason: every piece you keep helps the attack.": "תביא את הצריחים לטורים המרכזיים, ואל תחליף כלים בלי סיבה: כל כלי שתשאיר עוזר להתקפה.",
   "The ⟦0⟧ push": "הדחיפה ל־⟦0⟧",
   "When your pieces are ready, pushing ⟦0⟧ to ⟦1⟧ is the big moment: the ⟦2⟧ stops being a target and opens lines.": "כשהכלים שלך מוכנים, הדחיפה מ־⟦0⟧ ל־⟦1⟧ היא הרגע הגדול: ה⟦2⟧ מפסיק להיות מטרה ופותח קווים.",
-  "Here the best move is ⟦0⟧. If Black takes with ⟦1⟧, ⟦2⟧ hits the ⟦3⟧ on ⟦4⟧.": "כאן המסע הטוב ביותר הוא ⟦0⟧. אם השחור לוקח עם ⟦1⟧, אז ⟦2⟧ תוקף את ה⟦3⟧ ב־⟦4⟧.",
+  "Here the best move is ⟦0⟧, hitting the ⟦1⟧ ⟦2⟧. After ⟦3⟧ the ⟦4⟧ hits the ⟦5⟧.": "כאן המסע הטוב ביותר הוא ⟦0⟧, שתוקף את ה⟦2⟧ ב־⟦1⟧. אחרי ⟦3⟧ ה⟦4⟧ תוקף את ה⟦5⟧.",
   "Against the ⟦0⟧: stop it": "נגד ה⟦0⟧: עצור אותו",
   "Put a piece on the square in front of the ⟦0⟧ first. Here a Black ⟦1⟧ stands on ⟦2⟧.": "קודם תשים כלי על המשבצת שלפני ה⟦0⟧. כאן ⟦1⟧ של השחור עומד על ⟦2⟧.",
   "No White ⟦0⟧ can chase it away, and the ⟦1⟧ ⟦2⟧ cannot move.": "אף ⟦0⟧ של הלבן לא יכול לגרש אותו, וה⟦2⟧ ב־⟦1⟧ לא יכול לזוז.",

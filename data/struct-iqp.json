@@ -173,11 +173,11 @@
    },
    {
     "t": "show",
-    "fen": "2rq1rk1/1b2bppp/p1n1pn2/1p6/3P4/P1NBBN2/1PQ2PPP/2RR2K1 w - - 2 17",
+    "fen": "r4rk1/1p1qbppp/p1n1pn2/P7/2BP3P/2N5/1P2QPP1/R1BR2K1 w - - 0 16",
     "title": "The d5 push",
     "text": [
      "When your pieces are ready, pushing d4 to d5 is the big moment: the pawn stops being a target and opens lines.",
-     "Here the best move is 17.d5. If Black takes with exd5, 18.Bf5 hits the rook on c8."
+     "Here the best move is 16.d5, hitting the c6 knight. After exd5 17.Nxd5 Nxd5 18.Rxd5 the rook hits the queen."
     ],
     "arrows": [
      [
@@ -194,18 +194,31 @@
      ],
      [
       "after",
-      "d5 exd5 Bf5",
+      "d5",
       "attacks",
-      "f5",
-      "c8"
+      "d5",
+      "c6"
+     ],
+     [
+      "piece",
+      "d7",
+      "q"
+     ],
+     [
+      "after",
+      "d5 exd5 Nxd5 Nxd5 Rxd5",
+      "attacks",
+      "d5",
+      "d7"
      ]
     ],
     "proof": {
-     "fen": "2rq1rk1/1b2bppp/p1n1pn2/1p6/3P4/P1NBBN2/1PQ2PPP/2RR2K1 w - - 2 17",
+     "fen": "r4rk1/1p1qbppp/p1n1pn2/P7/2BP3P/2N5/1P2QPP1/R1BR2K1 w - - 0 16",
      "good": "d5",
-     "bad": "Qb1",
+     "bad": "Qf3",
      "margin": 0.4
-    }
+    },
+    "url": "https://lichess.org/broadcast/turkish-chess-championship-2024/round-2--tiebreak/qxQMKGAA/9OfY4HsR"
    },
    {
     "t": "show",
@@ -1779,7 +1792,8 @@
     "d",
     "b"
    ]
-  ]
+  ],
+  "url": "https://lichess.org/broadcast/cct-chessable-masters-2025--play-in-swiss/round-9/yHpuOiYs/bKyS5pB6"
  },
  "day6": {
   "fen": "r2q1rk1/ppp1bppp/8/8/1nBPbB2/5N2/PP3PPP/R2Q1RK1 b - - 0 14",
@@ -1822,7 +1836,8 @@
     "d5",
     "w"
    ]
-  ]
+  ],
+  "url": "https://lichess.org/broadcast/fide-world-cup-2023-open-section/round-1-tiebreaks/JUTisVrY/CTA4uqgr"
  },
  "check": [
   {
