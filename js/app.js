@@ -108,6 +108,7 @@ import * as RM from './remind.js'; // the daily reminder as a calendar file (no 
 import * as MG from './merge.js'; // merging what two devices saved (cards, deck items, settings): the start from this device's copy and the held writes
 import * as SU from './skillui.js'; // the Skills page: a rating per skill, its trend and the moments behind it
 import * as SX from './stats.js'; // one truth about him (docs/specs/2026-12-19-one-truth.md): every stat label, its window and the one name of each weak spot
+import { memo } from './memo.js';
 import { K as KT, WORD as SKW, WINDOW as SKWIN, HOW as SKHOW, TRAINERS as SKTR, RATING_OF as SKRAT, THROWN_KIND, BOOK_NAMES, MEAN as SKMEAN, EV_TAG, insightText } from './skilltext.js'; // the skill card's words (docs/specs/2026-12-18-skills.md)
 
 // Whose games these are: the Chess.com username, kept in the saved data (S.meta.ccUser).
@@ -4047,6 +4048,8 @@ const treeOf = P => allTrees().find(T => T.P.includes(P)) || allTrees().find(T =
 const pieceById = id => { for (const T of allTrees()) { const P = linesOf(T).find(x => x.id === id); if (P) return P; } return undefined; };
 // which tree a game belongs to: by side and first move, then (when two trees answer the same move) by Black's reply
 const slotOf = g => (g.color === 'w' ? (g.san[0] === 'e4' ? 'w' : null) : g.san[0] === 'e4' ? 'e4' : 'd');
+// (kept per line of first moves: the weak spots ask for 80 games a tree, and replaying them each time was a long task on a phone)
+const openingPos = memo(line => { const c = new Chess(); for (const m of line.split(' ')) c.move(m); return posKey(c); }, { max: 2000 });
 function treeForGame(g) {
   if (!g.san || !g.san.length) return null;
   const pre = prepTrees().find(T => T.match && T.match(g)); // a prep claims the games it was made for (switched on or not)
@@ -4055,9 +4058,8 @@ function treeForGame(g) {
   if (ts.length < 2) return ts[0] || null;
   // the tree that holds the position after my second move (2.Nf3 against ...c5 is the Open Sicilian), else after Black's first move
   for (const n of [3, 2]) {
-    const c = new Chess();
-    try { for (const m of g.san.slice(0, n)) c.move(m); } catch (e) { continue; }
-    const T = ts.find(t => treeIndex(t).has(posKey(c)));
+    let k; try { k = openingPos(g.san.slice(0, n).join(' ')); } catch (e) { continue; }
+    const T = ts.find(t => treeIndex(t).has(k));
     if (T) return T;
   }
   return ts[0];
@@ -5545,8 +5547,8 @@ function weakSpots() {
 // the one week of the app (Sunday to Saturday, local time: js/roast.js weekOf): the weekly focus, the weeks bars and the weekly roast
 const weekKey = () => weekOf(Date.now()).key;
 // this week's three weak spots: picked on Sunday (or first visit of the week) and kept all week
-function focusSpots() {
-  const all = weakSpots(); if (!all.length) return [];
+function focusSpots(all = weakSpots()) { // (a caller that has the weak spots already passes them: counting them twice is a long task)
+  if (!all.length) return [];
   const f = SX.pickFocus(all, S.meta.focus, weekKey()); // the 3, at most one opening spot, kept all week (js/stats.js)
   if (f !== S.meta.focus) { S.meta.focus = f; saveMeta(); }
   return S.meta.focus.keys.map(k => all.find(x => x.key === k)).filter(Boolean);
@@ -9695,7 +9697,7 @@ async function vRoast(arg) {
   if (!R) { $('#rload').textContent = RSTAT('nothing'); return; }
   // the last card is one of your 3 focus spots (docs/specs/2026-12-19-one-truth.md D4): the costliest of the week's kinds that is one of them
   // (a tactic with the week's own motif), else the first of them; with no focus yet, the first of the week's kinds that has a weak spot
-  const spots = weakSpots(); await tick(); if (SID !== sid) return; const focus = focusSpots(); await tick(); if (SID !== sid) return; const fixes = (R.cards.find(c => c.id === 'fix') || { fixes: [] }).fixes;
+  const spots = weakSpots(); await tick(); if (SID !== sid) return; const focus = focusSpots(spots); await tick(); if (SID !== sid) return; const fixes = (R.cards.find(c => c.id === 'fix') || { fixes: [] }).fixes;
   let fixItem = null, fixSpot = null;
   if (focus.length) {
     const f = fixes.find(x => focus.some(y => y.key === x.key));
