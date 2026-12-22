@@ -57,6 +57,7 @@ export async function skins({ url, browser, shape = 'studio' }) {
     const errs = errors(page);
     const go = async (hash, ms = 1500) => { await page.evaluate(h => { location.hash = h; }, hash); await sleep(ms); };
     const pick = async id => { await go('settings-board', 1300); await page.click(`#setcard [data-set="${id}"]`); await sleep(500); };
+    const pickMode = async v => { await go('settings-look', 900); await page.click(`#modeopts .opt[data-v="${v}"]`); await sleep(300); };
     const drill = backup ? 'deck' : 'tactics';
     // Today, a drill (after "Show answer", its primary button), Settings (the switch's track is its brand control; it has no tab bar, so Me checks the tabs)
     const screens = async () => {
@@ -108,7 +109,7 @@ export async function skins({ url, browser, shape = 'studio' }) {
         check(dev, `CT_NET: document.fonts has ${SKINS.neon.font} loaded`, loaded, '');
       }
       await go('today', 1800); await shot(page, `skin-neon-today-${sfx}`); await go(drill, 2200); await shot(page, `skin-neon-drill-${sfx}`);
-      await go('settings', 1300); await page.evaluate(() => document.querySelector('[data-sw="setSkin"]').scrollIntoView({ block: 'end' })); await sleep(300); await shot(page, `skin-neon-settings-${sfx}`);
+      await go('settings-board', 1300); await page.evaluate(() => document.querySelector('[data-sw="setSkin"]').scrollIntoView({ block: 'end' })); await sleep(300); await shot(page, `skin-neon-settings-${sfx}`);
       await page.evaluate(() => window.scrollTo(0, 0)); await sleep(200); await shot(page, `skin-neon-colours-${sfx}`);
       // ---- the switch off: the look's colours, mode and fonts; the set's pieces stay
       await page.click('[data-sw="setSkin"]'); await sleep(500);
@@ -120,11 +121,12 @@ export async function skins({ url, browser, shape = 'studio' }) {
         check(dev, `${k}: switch off restores the look's colours (background, button, active tab)`, s.body === b.body && s.btn === b.btn && s.tab === b.tab && s.scheme === b.scheme && (k !== 'settings' || !s.track), JSON.stringify({ body: [s.body, b.body], btn: [s.btn, b.btn], tab: [s.tab, b.tab], scheme: [s.scheme, b.scheme] }));
       }
       check(dev, "switch off: the headings take the look's font again", first(back.today.h1) === LOOK_FONT[L][0] || first(back.today.h1) === first(base.today.h1), `${back.today.h1} vs ${base.today.h1}`);
-      await go('settings', 1300); await page.click('[data-sw="setSkin"]'); await sleep(500);
+      await go('settings-board', 1300); await page.click('[data-sw="setSkin"]'); await sleep(500);
       check(dev, 'switch on again: Neon is back', await page.evaluate(() => document.documentElement.dataset.skin === 'neon' && document.documentElement.dataset.theme === 'dark'), '');
       // ---- the mode does not follow the set: Marble (drawn light) is dark while the mode is Dark, in this light browser
       await page.click('#setcard [data-set="marble"]'); await sleep(500);
-      const mb = await page.evaluate(() => ({ skin: document.documentElement.dataset.skin, theme: document.documentElement.dataset.theme, on: document.querySelector('#modeopts .opt.on')?.dataset.v, body: getComputedStyle(document.body).backgroundColor }));
+      const mb = await page.evaluate(() => ({ skin: document.documentElement.dataset.skin, theme: document.documentElement.dataset.theme, body: getComputedStyle(document.body).backgroundColor }));
+      await go('settings-look', 900); mb.on = await page.evaluate(() => document.querySelector('#modeopts .opt.on')?.dataset.v); await go('settings-board', 900);
       check(dev, 'Marble: dark with the mode on Dark, its dark background', mb.skin === 'marble' && mb.theme === 'dark' && mb.on === 'dark' && mb.body === rgb(tokens('marble', 'dark')['--bg']), JSON.stringify(mb));
       // the look's own set and Classic carry no skin
       for (const id of ['look', 'classic']) { await page.click(`#setcard [data-set="${id}"]`); await sleep(400); check(dev, `"${id}" carries no skin`, await page.evaluate(() => !document.documentElement.dataset.skin), ''); }
@@ -132,7 +134,7 @@ export async function skins({ url, browser, shape = 'studio' }) {
       // ---- the shots: every set's Today (phone English: all 20; phone Hebrew: 6; computer English: 4)
       const list = vp === 'phone' && en ? (process.env.CT_SKINS ? process.env.CT_SKINS.split(',') : SKIN_IDS) : vp === 'phone' ? SHOT_HE : en ? SHOT_PC : [];
       for (const id of list) {
-        await pick(id); await page.click(`#modeopts .opt[data-v="${SKINS[id].mode}"]`); await sleep(300); await go('today', 1800); // its preferred mode (the shots as before)
+        await pick(id); await pickMode(SKINS[id].mode); await go('today', 1800); // its preferred mode (the shots as before)
         const r = await look(page);
         check(dev, `${id}: Today in its skin (${SKINS[id].mode}), no horizontal scroll, no text under 12px`, r.skin === id && r.theme === SKINS[id].mode && r.body === rgb(tokens(id, SKINS[id].mode)['--bg']) && first(r.h1) === SKINS[id].font && (await noHorizontalScroll(page)).ok && r.small.length === 0, JSON.stringify({ skin: r.skin, theme: r.theme, body: r.body, h1: r.h1, small: r.small.slice(0, 2) }));
         await page.evaluate(() => document.fonts.ready); await sleep(300);
@@ -141,7 +143,7 @@ export async function skins({ url, browser, shape = 'studio' }) {
 
       // ---- a reload keeps the skin, and the first paint (before app.js) already has it (no flash of the look)
       if (vp === 'phone' && en) {
-        await pick('neon'); await page.click('#modeopts .opt[data-v="dark"]'); await sleep(300);
+        await pick('neon'); await pickMode('dark');
         await ctx.route('**/js/app.js', r => r.abort());
         const p2 = await ctx.newPage(); await p2.goto('/?dev#today'); await sleep(500);
         const fp = await p2.evaluate(() => ({ skin: document.documentElement.dataset.skin, theme: document.documentElement.dataset.theme, bg: getComputedStyle(document.documentElement).backgroundColor, meta: document.querySelector('meta[name=theme-color]').content, font: document.getElementById('skinfont')?.href, co: document.getElementById('skinfont')?.crossOrigin }));

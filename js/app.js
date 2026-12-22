@@ -1340,7 +1340,7 @@ function route(nav) {
   Object.assign(views, PERSON.views);
   if (!hasRep() && ['caro', 'white', 'dtree', 'caroline', 'whiteline', 'dline', 'dragon', 'dragonline', 'grtree', 'grline', 'najdorf', 'najline', 'spar', 'surprise', 'prep'].includes(name)) vNoRep();
   else if (['caro', 'caroline', 'dragon', 'dragonline', 'grtree', 'grline', 'dtree', 'dline', 'najdorf', 'najline'].includes(name) && TREES[name.startsWith('dragon') ? 'dragon' : name.startsWith('gr') ? 'gr' : name.startsWith('caro') ? 'caro' : name.startsWith('naj') ? 'najdorf' : 'd'].off) location.replace('#openings'); // (replace: Back must not land on the address that sends him on again)
-  else if (h === 'me-data') location.replace('#settings-data'); // (Your data lives in Settings since step 6)
+  else if (h === 'me-data') (FROM === 'settings-data' ? history.back() : location.replace('#settings-data')); // (Your data lives in Settings since step 6; from that very page: no second copy of it in the history)
   else if (!deskSplit(h, views)) (views[name] || vToday)(...args);
   window.scrollTo(0, 0);
   roastCheck(); fpNotice();
@@ -10133,7 +10133,7 @@ function noteDevice() {
   const info = engine.deviceInfo(); info.at = Date.now();
   S.meta.devices = S.meta.devices || {}; S.meta.devices[info.phone ? 'phone' : 'pc'] = info; saveMeta();
 }
-// Settings -> Sounds: which pack plays ("The look's own" follows the look), each with a play button; the Sounds switch under Comfort stays the master
+// Settings -> Sounds: which pack plays ("The look's own" follows the look), each with a play button; the Sounds switch on Sound and coach stays the master
 // Settings -> Coach: the voice of the coach (js/voice.js), each with its preview line in the language of the app (docs/specs/2026-12-19-coach-voices.md)
 const voiceOpt = v => { const L = getLang() === 'he' ? 'he' : 'en', on = (PREF.voice || 'classic') === v;
   return `<button type="button" class="opt voiceopt ${on ? 'on' : ''}" data-voice-pick="${v}" aria-pressed="${on}"><span class="vo-nm"><b>${esc(VNAME[v][L])}</b><small>${esc(VBLURB[v][L])}</small></span><span class="vo-pv">${esc(VPREV[v][L])}</span></button>`; };

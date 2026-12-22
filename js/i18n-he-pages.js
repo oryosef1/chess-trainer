@@ -37,6 +37,8 @@ export const HE_PAGES = {
   'Not signed in': 'לא מחובר',
   'Full engine': 'מנוע מלא',
   'Lite engine': 'מנוע קל',
+  'Drill': 'תרגול',
+  'Your move. The engine plays at full strength.': 'המסע שלך. המנוע משחק בעוצמה מלאה.',
   'Puzzles and games': 'חידות ומשחקים',
   'Everything here, in one file': 'הכול כאן, בקובץ אחד',
   'The same, to paste somewhere safe': 'אותו דבר, להדבקה במקום בטוח',
