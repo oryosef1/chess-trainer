@@ -34,7 +34,7 @@ export const HE_PREP = {
   '⟦0⟧ line · readiness ⟦1⟧': "וריאנט אחד · מוכנות ⟦1⟧",
   '⟦0⟧ lines · readiness ⟦1⟧': '⟦0⟧ וריאנטים · מוכנות ⟦1⟧',
   'Spar': 'ספארינג',
-  "Practise his lines: exactly these lines' moves, due or not, until each is right once.": 'תרגל את הווריאנטים שלו: בדיוק המסעים של הווריאנטים האלה, גם אם עוד לא הגיע זמנם, עד שכל אחד נכון פעם אחת.',
+  "The practice: exactly these lines' moves, due or not, until each is right once.": 'התרגול: בדיוק המסעים של הווריאנטים האלה, גם אם עוד לא הגיע זמנם, עד שכל אחד נכון פעם אחת.',
   'Spar: three games from the first move against his own moves.': 'ספארינג: שלושה משחקים מהמסע הראשון נגד המסעים שלו.',
   'When you have White': 'כשאתה לבן',
   'When you have Black': 'כשאתה שחור',
