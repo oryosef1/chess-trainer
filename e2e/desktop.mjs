@@ -92,7 +92,7 @@ const look = page => page.evaluate(async () => {
   const blocks = [...root.children].filter(e => vis(e) && !e.matches('.topbar, .syncslot')).map(box);
   const used = blocks.length ? Math.round(Math.max(...blocks.map(b => b.r)) - Math.min(...blocks.map(b => b.x))) : 0;
   const ids = [...root.querySelectorAll('[id]')].map(e => e.id), dup = ids.filter((x, i) => ids.indexOf(x) !== i);
-  return { kind, board: B && { w: Math.round(B.w), h: Math.round(B.h), x: Math.round(B.x) }, wrapBottom: W && Math.round(W.b), vh: innerHeight, vw: innerWidth,
+  return { kind, oneCol: !!root.querySelector(':scope > .t2:is([data-page="today"],[data-page="learn"])'), board: B && { w: Math.round(B.w), h: Math.round(B.h), x: Math.round(B.x) }, wrapBottom: W && Math.round(W.b), vh: innerHeight, vw: innerWidth,
     panelX: panel.length ? Math.round(Math.min(...panel.map(p => p.x))) : null, chs: column && ch ? +(column / ch).toFixed(1) : null, overlaps: [...new Set(overlaps)].slice(0, 3), out: out.slice(0, 2),
     dup: [...new Set(dup)].slice(0, 3), hdr, gap, graphs, panelW, void: void_, ttGap, bodyPx: parseFloat(getComputedStyle(document.body).fontSize), smallText: chars ? +(small / chars).toFixed(3) : 0, smallBy: Object.entries(smallBy).sort((a, b) => b[1] - a[1]).slice(0, 6).map(([k, v]) => `${k} x${v}`), statBad: statBad.slice(0, 2), used, roastBoard, dir: getComputedStyle(root.querySelector(':scope > :not(.boardwrap):not(.dsk-list):not(.topbar)') || root).direction };
 });
@@ -132,7 +132,7 @@ export async function desktop({ url, browser }) {
     }
     if (L.roastBoard && (L.roastBoard.w < 0.5 * L.vh || L.roastBoard.scroll)) bad.push(`the roast's board is ${L.roastBoard.w}px (at least ${Math.round(0.5 * L.vh)})${L.roastBoard.scroll ? ' and the card scrolls' : ''}`);
     if (L.statBad.length) bad.push('stat card: ' + L.statBad.join(', '));
-    if (wide && L.vw >= 3000 && L.used < 0.7 * L.vw) bad.push(`the page uses ${L.used}px of ${L.vw} (under 70%)`);
+    if (wide && !L.oneCol && L.vw >= 3000 && L.used < 0.7 * L.vw) bad.push(`the page uses ${L.used}px of ${L.vw} (under 70%)`);
     for (const g of L.graphs) if (g.h < 64 || !g.line) bad.push(`a graph ${g.h}px high ${g.line ? '' : 'with no line drawn'}`);
     if ((L.kind === 'board' || L.kind === 'list' || L.kind === 'split') && L.chs > 75) bad.push(`text column ${L.chs}ch`);
     check(dev, what, !bad.length, bad.join(' | ') || `${L.kind}${L.board ? ' board ' + L.board.h : ''}${L.chs ? ' ' + L.chs + 'ch' : ''}`);

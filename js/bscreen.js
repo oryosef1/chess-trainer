@@ -123,7 +123,7 @@ export function bsSet(root, state, { msg, say, small, act, why, prompt } = {}) {
   p.dataset.bs = state;
   const m = q(p, '#msg');
   if (msg === undefined && (state === 'right' || state === 'wrong')) msg = state === 'right' ? 'Right' : 'Not this';
-  if (msg !== undefined) { m.textContent = msg; m.className = `msg${state === 'right' ? ' ok' : state === 'wrong' ? ' bad' : ''}`; }
+  if (msg !== undefined) { m.textContent = msg; m.className = `msg${state === 'right' ? ' ok' : state === 'wrong' && msg !== 'Answer' ? ' bad' : ''}`; } // (an answer he asked for is not a mistake: no red)
   if (prompt !== undefined) q(p, '#prompt').textContent = prompt;
   if (say !== undefined) q(p, '#say').textContent = say;
   if (why !== undefined) q(p, '#why').innerHTML = why;
