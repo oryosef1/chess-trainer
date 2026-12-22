@@ -76,7 +76,7 @@ html[data-look=study] .tag{font-weight:500}
 html[data-look=study] .res{border-radius:4px;font-size:calc(12px*var(--desk-scale,1));font-weight:600}
 
 /* ---- lists and cards: one surface, 1px lines, 8px corners */
-html[data-look=study] .list,html[data-look=study] .stat,html[data-look=study] .compare,html[data-look=study] .wdl,html[data-look=study] .xpbar,
+html[data-look=study] .list,html[data-look=study] .stat,html[data-look=study] .wdl,html[data-look=study] .xpbar,
 html[data-look=study] .rvacc > div,html[data-look=study] .rvtab,html[data-look=study] .tile,html[data-look=study] .tcard,html[data-look=study] .group,
 html[data-look=study] .item.wkline,html[data-look=study] .banner.intro,html[data-look=study] .syncpill{border:var(--line-w) solid var(--line);border-radius:var(--r)}
 html[data-look=study] .item{gap:10px;padding:8px 12px}

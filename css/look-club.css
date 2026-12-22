@@ -76,7 +76,7 @@
 [data-look=club] .topbar .progress i{background:var(--acc);box-shadow:0 0 8px var(--glow)}
 
 /* surfaces: one hairline instead of a fill change */
-[data-look=club] .list,[data-look=club] .stat,[data-look=club] .xpbar,[data-look=club] .wdl,[data-look=club] .compare,[data-look=club] .rvacc > div,[data-look=club] .rvtab,[data-look=club] .vrow,[data-look=club] .tile,[data-look=club] .item,[data-look=club] .lvchip,[data-look=club] .gear,[data-look=club] .modebtn,[data-look=club] .savestate,[data-look=club] .leavebar,[data-look=club] .sheet{box-shadow:inset 0 0 0 1px var(--line)}
+[data-look=club] .list,[data-look=club] .stat,[data-look=club] .xpbar,[data-look=club] .wdl,[data-look=club] .rvacc > div,[data-look=club] .rvtab,[data-look=club] .vrow,[data-look=club] .tile,[data-look=club] .item,[data-look=club] .lvchip,[data-look=club] .gear,[data-look=club] .modebtn,[data-look=club] .savestate,[data-look=club] .leavebar,[data-look=club] .sheet{box-shadow:inset 0 0 0 1px var(--line)}
 [data-look=club] .list > .item{background:transparent;box-shadow:none}
 [data-look=club] .pblock > .item{background:transparent;box-shadow:none}
 [data-look=club] .savestate,[data-look=club] .leavebar{box-shadow:inset 0 0 0 1px var(--line),0 8px 24px -8px var(--shadow)}

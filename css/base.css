@@ -206,8 +206,6 @@ svg.cm-chessboard .promotion-dialog-group .promotion-dialog-button-group:focus r
 .chips{display:flex;gap:8px;flex-wrap:wrap;margin:8px 0}.chips[hidden]{display:none}
 .explain p{margin:6px 0}
 .line{font-weight:600}
-.compare{display:grid;grid-template-columns:1fr 1fr;gap:0;margin:10px 0;background:var(--surface);border-radius:var(--r);overflow:hidden}
-.compare div{padding:10px 14px}.compare div + div{border-left:var(--line-w) solid var(--line)}
 .trophies{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:12px}
 .trophies .mini{aspect-ratio:1}
 textarea{width:100%;min-height:90px;border-radius:12px;border:var(--line-w) solid var(--line);background:var(--surface);color:var(--ink);padding:10px;font-size:calc(16px*var(--desk-scale,1))}
