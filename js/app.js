@@ -201,6 +201,8 @@ const hasRep = () => RC.hasRep(S.meta && SR.effRep(S.meta));
 const DAY = 86400000;
 const $ = s => document.querySelector(s);
 const view = $('#view');
+// a paragraph of a helpbox; a list is one sentence a span, so each has its Hebrew
+const sentences = l => `<p>${[].concat(l).map(x => `<span>${esc(x)}</span>`).join(' ')}</p>`;
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 // a player's name or username: never translated, and isolated so a Latin name cannot flip the Hebrew line around it
 const nm = v => `<bdi data-notr>${esc(v)}</bdi>`;
@@ -550,14 +552,14 @@ function backupPicker(el, after) {
     $('#bkf').disabled = true; $('#bkm').className = 'msg';
     if (store.storageMode() !== 'db') { // localhost ?dev: no database, so fill the memory and re-render (nothing is saved)
       try { await loadBackupMemory(data); $('#bkm').className = 'msg ok'; $('#bkm').textContent = 'Loaded into memory.'; if (after) after(); route(); }
-      catch (e) { $('#bkf').disabled = false; $('#bkm').className = 'msg bad'; $('#bkm').textContent = 'It did not work: ' + (e.code || e.message); }
+      catch (e) { $('#bkf').disabled = false; $('#bkm').className = 'msg bad'; $('#bkm').innerHTML = `<span>It did not work:</span> <bdi data-notr>${esc(e.code || e.message)}</bdi>`; }
       return;
     }
     try {
       await store.importBackup(data, (k, n) => { $('#bkm').textContent = `Bringing over your progress: ${k} of ${n}…`; });
       $('#bkm').className = 'msg ok'; $('#bkm').textContent = 'Done. Opening your progress…';
       setTimeout(() => { if (after) after(); location.reload(); }, 900);
-    } catch (e) { $('#bkf').disabled = false; $('#bkm').className = 'msg bad'; $('#bkm').textContent = 'It did not work: ' + (e.code || e.message); }
+    } catch (e) { $('#bkf').disabled = false; $('#bkm').className = 'msg bad'; $('#bkm').innerHTML = `<span>It did not work:</span> <bdi data-notr>${esc(e.code || e.message)}</bdi>`; }
   };
 }
 // Memory mode (localhost ?dev): load a backup into the store's memory and the app state S, as loadSaved + decideUser would after a real import.
@@ -3264,11 +3266,11 @@ function playOut({ startFen, color, lastUci = null, title = 'Play it out', onExi
     const pv = fullPv.slice(0, nx.loss >= 1 && nx.end >= 0 ? Math.min(12, Math.max(4, nx.end + 2)) : 4);
     let betterWhy = [];
     if (tries >= 2) betterWhy = explainBetter({ fenBefore: before, best: mine.l[0].pv[0], betterLine: mine.l[0].pv, betterEval: mine.l[0], me: color, afterBadLine: reply.l[0], punishFirst: pv[0], punishSan: pv[0] ? uciToSan(after, pv[0]) : '', fenAfterBad: after });
-    if (goal && goal.hint && tries === 1) why = [...why.filter(l => !/much stronger|list every check/.test(l)), `Remember: ${goal.hint}`];
+    if (goal && goal.hint && tries === 1) why = [...why.filter(l => !/much stronger|list every check/.test(l)), ['Remember:', goal.hint]];
     if (tbNote) why = [tbNote, ...why];
     { const hm = +(after.split(' ')[4] || 0);
       if (hm >= 60 && w0 >= 90 && w1 > 30 && w1 < 70) why = [`This is the 50-move rule. There has been no capture and no pawn move for ${Math.floor(hm / 2)} moves, so after ${Math.ceil((100 - hm) / 2)} more the game is a draw. ${san} doesn't win anything in time.`, 'With few moves left, look for the fastest way to win material: checks that end in a capture, like a skewer or a fork.']; }
-    $('#help').innerHTML = `<div class="helpbox ${tries === 1 ? 'warn' : ''}"><p><b>Why ${esc(san)} doesn't work</b></p>${why.map(l => `<p>${esc(l)}</p>`).join('')}
+    $('#help').innerHTML = `<div class="helpbox ${tries === 1 ? 'warn' : ''}"><p><b>Why ${esc(san)} doesn't work</b></p>${why.map(sentences).join('')}
       ${showPunish ? '<div id="demoBad"></div>' : ''}</div>
       ${tries >= 2 ? `<div class="helpbox"><p><b>Why ${esc(bestSan)} works</b></p>${betterWhy.map(l => `<p>${esc(l)}</p>`).join('')}<div id="demoGood"></div></div>` : ''}
       <div class="row"><button type="button" id="tryagain">${tries >= 2 ? 'Back to the position' : 'Try another move'}</button></div>`;
@@ -4011,8 +4013,8 @@ async function vDeck() {
     const top = Object.entries(kinds).sort((a, b) => b[1] - a[1])[0];
     const tomorrow = Object.values(S.deck).filter(x => x.kind === 'pos' && x.due === addDays(localDate(), 1)).length;
     resultScreen('Missed positions', S.lastPage || 'today', queue.length ? `${right} of ${queue.length} found first time` : 'Nothing due right now',
-      `${top ? `<p>Most of these were ${esc((VILLAINS[top[0]] ? VILLAINS[top[0]].name : KINDS[top[0]]).replace(/^./, c => c.toLowerCase()))}. In your next game, at the end of each line, check his checks, captures and threats.</p>` : ''}
-      <p>Tomorrow: ${tomorrow} position${tomorrow === 1 ? '' : 's'} come back, plus up to 5 new ones from your games.</p>`,
+      `${top ? `<p><span>Most of these were:</span> <span>${esc(VILLAINS[top[0]] ? VILLAINS[top[0]].name : KINDS[top[0]])}</span>. <span>In your next game, at the end of each line, check his checks, captures and threats.</span></p>` : ''}
+      <p>Tomorrow: ${tomorrow} position${tomorrow === 1 ? '' : 's'} come${tomorrow === 1 ? 's' : ''} back, plus up to 5 new ones from your games.</p>`,
       `<button type="button" id="backtoday">Done</button>`);
     $('#backtoday').onclick = () => go(S.lastPage || 'today');
   };
@@ -4525,7 +4527,7 @@ function runPieces(queue, { onDone = null } = {}) {
       cleanup();
       const nx = treeNext(T), block = nx ? learnBlock(T) : '', more = !!nx && !block, last = queue[queue.length - 1].P;
       resultScreen(T.name, T.route, 'Done',
-        `<p>${treeLearned(T).length} of ${T.P.length} lines learned.${nx ? ` Next: ${esc(nx.name)}.` : ''}</p>${block ? `<p class="note">${esc(block)}</p>` : ''}`,
+        `<p>${treeLearned(T).length} of ${T.P.length} lines learned.${nx ? ` <span>Next:</span> <span>${esc(nx.name)}</span>.` : ''}</p>${block ? `<p class="note">${esc(block)}</p>` : ''}`,
         more ? '<button type="button" class="alt" id="sparit">Play it out</button><button type="button" id="more">Learn the next one</button>'
           : '<button type="button" class="alt" id="totree">Back to the tree</button><button type="button" id="sparit">Play it out</button>');
       if (more) $('#more').onclick = () => startLearn(nx);
@@ -5938,7 +5940,7 @@ async function rushRun(mode) {
     if (over) return; if (board) board.disable();
     saveRun();
     cleanup();
-    resultScreen('Puzzle Rush', 'rush', `${score} solved`, `<p>${esc(why)} ${newBest ? '<b>New best!</b>' : best ? `Your best: ${best}.` : ''}</p>${missed.length ? `<p>${missed.length} miss${missed.length > 1 ? 'es' : ''}: ${missed.length > 1 ? 'they come' : 'it comes'} back tomorrow in "Puzzles you missed".</p>` : ''}`,
+    resultScreen('Puzzle Rush', 'rush', `${score} solved`, `<p><span>${esc(why)}</span> ${newBest ? '<b>New best!</b>' : best ? `<span>Your best: ${best}.</span>` : ''}</p>${missed.length ? `<p>${missed.length} miss${missed.length > 1 ? 'es' : ''}: ${missed.length > 1 ? 'they come' : 'it comes'} back tomorrow in "Puzzles you missed".</p>` : ''}`,
       `${missed.length ? '<button type="button" class="alt" id="rv">Review misses now</button>' : '<button type="button" class="alt" id="hub">Done</button>'}<button type="button" id="again">Again</button>`);
     if ($('#hub')) $('#hub').onclick = () => go('rush');
     if ($('#rv')) $('#rv').onclick = () => drill({ title: 'Rush misses', preset: () => missed.slice(), showTheme: false, review: true });
@@ -6088,7 +6090,7 @@ async function visionRun(kind) {
         if (off) { off(); off = null; }
         const ok = loose.size === picked.size && [...loose].every(s => picked.has(s));
         board.clearMarks('hint'); for (const s of loose) board.mark(s, 'zone');
-        flash(ok, ok ? `✓ ${loose.size ? [...loose].join(', ') : 'none: everything is defended'}` : `✕ Loose: ${loose.size ? [...loose].join(', ') : 'none'}`);
+        flash(ok, ok ? `✓ ${loose.size ? [...loose].join(' ') : 'none: everything is defended'}` : `✕ Loose: ${loose.size ? [...loose].join(' ') : 'none'}`);
         $('#act').innerHTML = '<button type="button" id="nx">Next</button>'; $('#nx').onclick = next;
       };
     }
@@ -6769,7 +6771,7 @@ async function drill({ title, themes, n = 10, showTheme, review = false, preset 
       const top = Object.entries(missed).sort((a, b) => b[1] - a[1])[0];
       if (onFinish) return onFinish(right, list.length, P.rating - start);
       resultScreen(title, here(), `${right} of ${list.length} solved`,
-        `<p>Puzzle rating ${P.rating} (${P.rating >= start ? '+' : ''}${P.rating - start}).</p>${top ? `<p>Most missed: ${esc(top[0])}. A ${esc(top[0].toLowerCase())} drill would help next.</p>` : ''}${!review && !preset ? `<p class="note">These puzzles come from other players' games. Positions from your own games are in Missed positions.</p>` : ''}`,
+        `<p>Puzzle rating ${P.rating} (${P.rating >= start ? '+' : ''}${P.rating - start}).</p>${top ? `<p><span>Most missed:</span> <span>${esc(top[0])}</span>. <span>A drill on it would help next.</span></p>` : ''}${!review && !preset ? `<p class="note">These puzzles come from other players' games. Positions from your own games are in Missed positions.</p>` : ''}`,
         `<button type="button" class="alt" id="hub">Done</button><button type="button" id="again">${review || preset ? '10 mixed puzzles' : `Another ${list.length}`}</button>`);
       $('#again').onclick = () => (review || preset) ? drill({ title: 'Mixed puzzles', themes: null, n: 10, showTheme: false }) : drill({ title, themes, n, showTheme, review: false });
       $('#hub').onclick = () => go(here());
@@ -8796,7 +8798,7 @@ function vPlay() {
   const rec = S.meta.coach || { games: 0, wins: 0, draws: 0, losses: 0, asked: 0, spotted: 0 };
   view.innerHTML = `${topbar('Play the coach', { close: 'tr-play' })}
     <section class="hero" style="margin-top:8px"><h2>A full game against the engine</h2>
-      <p>It plays ${coachStrength()} now and adjusts after each game so you win about half.${rec.games ? ` Your record: ${rec.wins} won, ${rec.draws} drawn, ${rec.losses} lost.` : ''}</p></section>
+      <p><span>It plays ${coachStrength()} now and adjusts after each game so you win about half.</span>${rec.games ? ` <span>Your record: ${rec.wins} won, ${rec.draws} drawn, ${rec.losses} lost.</span>` : ''}</p></section>
     ${coachSaved() ? `<section class="card next"><h2>Unfinished game</h2><p>You play ${coachSaved().color === 'w' ? 'White' : 'Black'}, ${Math.ceil(coachSaved().sans.length / 2)} move${Math.ceil(coachSaved().sans.length / 2) === 1 ? '' : 's'} played.</p><div class="row"><button type="button" id="resume">Continue it</button><button type="button" class="alt" id="drop">Discard</button></div></section>` : ''}
     <section class="card"><h2>Your colour</h2><div class="chips" data-g="color">${[['w', 'White'], ['b', 'Black'], ['r', 'Random']].map(([k, t]) => `<button type="button" data-v="${k}" class="${pref.color === k ? 'on' : ''}">${t}</button>`).join('')}</div></section>
     <section class="card"><h2>Coaching</h2><div class="chips" data-g="mode">${[['coached', 'Coached'], ['exam', 'Exam']].map(([k, t]) => `<button type="button" data-v="${k}" class="${pref.mode === k ? 'on' : ''}">${t}</button>`).join('')}</div>
@@ -8925,7 +8927,7 @@ function coachGame({ color, mode, routine = false, clock = null, resume = null, 
     if (carry && carry.t) say(carry.t, carry.cls); else say('');
     carry = null;
     bookHere = hist.length <= 30 ? bookAt(top.fen) : null;
-    if (!bookHere && bookPlan && coached) { $('#exp').innerHTML += `<div class="helpbox"><p><b>Out of the book: ${esc(bookPlan.name)}</b></p><p>${esc(bookPlan.plan.text)}</p></div>`; bookPlan = null; }
+    if (!bookHere && bookPlan && coached) { $('#exp').innerHTML += `<div class="helpbox"><p><b><span>Out of the book:</span> <span>${esc(bookPlan.name)}</span></b></p><p>${esc(bookPlan.plan.text)}</p></div>`; bookPlan = null; }
     if (bookHere) { const { P } = bookWhy(bookHere, hist.length - 1, [...bookHere.next][0]); if (P) { bookPlan = P; if (!pieceItem(P)) metLines.add(P.id); } }
     if (routine && !bookHere && myMoves() > 0) await threatQuestion(top.fen);
     else if (coached && myMoves() > 0 && !bookHere) {
@@ -9037,7 +9039,7 @@ function coachGame({ color, mode, routine = false, clock = null, resume = null, 
       if (!coached && !bookHere.next.has(san) && !bookLeft) { const { P } = bookWhy(bookHere, ply, books[0]); bookLeft = { ply, san, bk: books[0], P }; if (P) metLines.add(P.id); }
       if (bookHere.next.has(san)) {
         const { why } = bookWhy(bookHere, ply, san);
-        if (coached && why) { const note = `Book move ✓ ${why}`; if (carry) carry.html = (carry.html || '') + `<p class="note">${esc(note)}</p>`; else carry = { t: note, cls: 'ok' }; } // the blunder-check verdict stays the headline
+        if (coached && why) { const note = `<p class="note">${esc(why)}</p>`; carry = carry ? { ...carry, html: (carry.html || '') + `<p class="note"><span>Book move ✓</span> <span>${esc(why)}</span></p>` } : { t: 'Book move ✓', cls: 'ok', html: note }; } // the blunder-check verdict stays the headline
       } else if (coached) {
         const bk = books[0], { P, why } = bookWhy(bookHere, ply, bk);
         bookLeft = { ply, san, bk, P }; if (P) metLines.add(P.id);
@@ -9077,10 +9079,10 @@ function coachGame({ color, mode, routine = false, clock = null, resume = null, 
       const x = ev ? explain(mini, ev) : null;
       let why = x && ev.kind !== 'missed' ? lessBest(x, bestSan).filter(l => !l.includes('not counted')) : [];
       if (!why.length) why = blunder ? ['There is something much stronger here. Look at every check, capture and threat, for both sides.']
-        : [`After ${san}, his best answer is ${uciToSan(after, reply.l[0].pv[0])}, and your position gets worse: ${evalWords(reply.l[0])}.`, 'Think about your worst piece, his weak squares, and what your pawns want to do.'];
+        : [[`After ${san}, his best answer is ${uciToSan(after, reply.l[0].pv[0])}, and your position gets worse:`, `${evalWords(reply.l[0])}.`], 'Think about your worst piece, his weak squares, and what your pawns want to do.'];
       prompt(blunder ? 'Blunder: one retry' : 'Mistake: one retry');
       say(dropLine(san, w0, w1), 'bad');
-      $('#exp').innerHTML = `<div class="helpbox warn"><p><b>Why ${esc(san)} doesn't work</b></p>${why.map(l => `<p>${esc(l)}</p>`).join('')}<div id="demoBad"></div></div>`;
+      $('#exp').innerHTML = `<div class="helpbox warn"><p><b>Why ${esc(san)} doesn't work</b></p>${why.map(sentences).join('')}<div id="demoBad"></div></div>`;
       $('#gact').innerHTML = '<button type="button" class="alt" id="keepit">Keep my move</button><button type="button" id="retry">Try again</button>';
       boardDemo($('#demoBad'), { start: after, moves: (reply.l[0].pv || []).slice(0, 4), me: color, firstLast: uci })(0);
       showBelowBoard($('#msg'));
@@ -9159,7 +9161,7 @@ function coachGame({ color, mode, routine = false, clock = null, resume = null, 
     const goal = CK.base >= 900000 ? 120000 : 90000;
     return `<div class="helpbox"><p><b>Your clock</b></p>
       <p>Moves 1–10: <b class="${o > goal ? 'loss' : 'win'}">${mmssMs(o)}</b> (goal: under ${mmssMs(goal)}). Moves 11–20: ${mmssMs(m)}. After move 20: ${mmssMs(l)}. Left at the end: ${mmssMs(myTime)}.</p>
-      ${long.length ? `<p>Longest thinks: ${long.map(x => `move ${x.n} (${Math.round(x.ms / 1000)} s${badAt.has(x.n) ? ', and it was a mistake' : ''})`).join(', ')}.</p>` : ''}
+      ${long.length ? `<p><span>Longest thinks:</span> ${long.map(x => `<span>move ${x.n} (${Math.round(x.ms / 1000)} s${badAt.has(x.n) ? ', and it was a mistake' : ''})</span>`).join(', ')}.</p>` : ''}
       ${long.some(x => badAt.has(x.n)) ? '<p>A long think ended in a mistake. When you think long, don\'t go deeper into your own idea: check his checks, captures and threats at the end of your line.</p>' : o > goal ? '<p>The opening took too long. Learn your lines until they are fast, and keep the time for the middlegame.</p>' : '<p>Good time use.</p>'}</div>`;
   }
   if (resume && hist.length >= 2 && color === 'b' && hasRep()) bookTree = slotBook(hist[1].san === 'e4' ? 'e4' : 'd');
@@ -9299,7 +9301,7 @@ function vCourse(L, i, score) {
     if (st.once) return shownAfter(uci, mv.san);
     $('#msg').className = 'msg bad';
     $('#msg').textContent = (st.wrong && st.wrong[mv.san]) || `${mv.san} is not it. Look again.`;
-    if (tries >= 2) $('#msg').textContent += ` The move is ${st.accept[0]} (green arrow).`;
+    if (tries >= 2) $('#msg').insertAdjacentHTML('beforeend', ` <span>The move is ${esc(st.accept[0])} (green arrow).</span>`);
     await board.set(st.fen, false); if (left()) return; paint();   // set() clears the arrows and marks, so the green arrow and the hint squares go on after it
     if (tries >= 2) { const a = new Chess(st.fen).move(st.accept[0]); board.arrow(a.from + a.to, 'good'); open = false; } // the move is shown: the question is over
     if (hinted) for (const q of st.hintSq || []) board.mark(q, 'hint');
@@ -10331,7 +10333,7 @@ async function switchTo(id) {
 function vNoRep() {
   view.innerHTML = `${topbar('Openings', { close: 'today' })}<section class="hero" style="margin-top:12px">${emptyFig()}<h2>Your repertoire isn't built yet</h2>
     ${S.meta.legacy ? `<p>The opening trees in this app are built for one player, from his games, with every move checked by the engine.</p>
-    <p>To get yours: in your chat with Claude, say "build the opening repertoire for ${esc(USER)}". Claude looks at what you play and what your opponents play against you, then builds your lines.</p>` : '<p>Soon you pick your openings here: a few trees of lines, every move checked by the engine.</p>'}</section>`;
+    <p><span>To get yours, say this in your chat with Claude:</span> <bdi data-notr>build the opening repertoire for ${esc(USER)}</bdi></p><p>Claude looks at what you play and what your opponents play against you, then builds your lines.</p>` : '<p>Soon you pick your openings here: a few trees of lines, every move checked by the engine.</p>'}</section>`;
 }
 
 /* ---- settings ---- */
@@ -10669,7 +10671,7 @@ function vSettings(arg) {
     };
   });
   one('addprof', () => {
-    $('#profform').innerHTML = `<div class="helpbox" style="margin-top:10px"><label for="pn"><b>Name</b></label><input id="pn" class="field" maxlength="24" placeholder="For example: Dan"><div class="row"><button type="button" id="pnadd">Add and switch to it</button></div><p class="note">Next, the new profile asks for its Chess.com username.</p></div>`;
+    $('#profform').innerHTML = `<div class="helpbox" style="margin-top:10px"><label for="pn"><b>Name</b></label><input id="pn" class="field" maxlength="24" placeholder="${esc(trNow('For example: Dan'))}"><div class="row"><button type="button" id="pnadd">Add and switch to it</button></div><p class="note">Next, the new profile asks for its Chess.com username.</p></div>`;
     $('#pn').focus();
     $('#pnadd').onclick = async () => {
       const name = $('#pn').value.trim(); if (!name) return;
@@ -10718,7 +10720,7 @@ function vImport() {
         try { const r = await fetch(url(d), { signal: ac.signal }); if (r.ok) text += (await r.text()) + '\n\n'; else if (r.status !== 404) throw new Error('Chess.com answered ' + r.status); }
         finally { clearTimeout(t); }
       }
-    } catch (e) { errs.push(e.name === 'AbortError' ? '<p class="msg bad">Chess.com did not answer. Try again, or use a downloaded file.</p>' : `<p class="msg bad">Couldn't reach Chess.com: ${esc(e.message)}. Try again, or use a downloaded file.</p>`); }
+    } catch (e) { errs.push(e.name === 'AbortError' ? '<p class="msg bad">Chess.com did not answer. Try again, or use a downloaded file.</p>' : `<p class="msg bad"><span>Couldn't reach Chess.com:</span> <bdi data-notr>${esc(e.message)}</bdi>. <span>Try again, or use a downloaded file.</span></p>`); }
     if (li) try {
       bt.textContent = 'Getting your games from Lichess…';
       const r = await fetchLichess(n => { const p = $('#prog'); if (p) p.innerHTML = `<p class="msg" id="liread">Reading Lichess: ${n} games</p>`; });
@@ -11121,7 +11123,7 @@ async function bootWarm(rep, url) {
   if (!(await fbUser()) && !(location.hostname === 'localhost' && /dev/.test(location.search))) { await signInScreen(); return; }
   step('your saved games');
   try { await load(); }
-  catch (e) { view.innerHTML = `<p class="banner stop">Could not load your games: ${esc(e.message)}</p>`; return; }
+  catch (e) { view.innerHTML = `<p class="banner stop"><span>Could not load your games:</span> <bdi data-notr>${esc(e.message)}</bdi></p>`; return; }
   if (S.loadError && !(await loadFailedScreen())) return;
   LI.LIQ.wait = devMs('li429', LI.WAIT_429); LI.LIQ.onWait = liWaitShow; // (?li429=ms: the e2e's shorter wait after a 429, memory mode only)
   step('profiles');

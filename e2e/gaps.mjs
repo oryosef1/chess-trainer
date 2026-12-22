@@ -35,6 +35,7 @@ export async function gaps({ url, browser }) {
 
       await surprises({ page, check, go, text, snap, L, phone });
       await noSlow({ page, check, go, text, snap, L, phone, url });
+      await translated({ page, check, go, text, snap, L });
       check(!errs.list.length, `no errors (${[...new Set(errs.list)].slice(0, 4).join(' | ')})`);
     } catch (e) {
       failures.push(`${name}: stopped: ${e.message.split('\n').slice(0, 3).join(' ')}`);
@@ -105,6 +106,19 @@ async function surprises({ page, check, go, text, snap, L, phone }) {
   await go('surprise', 900); await nx();
   check(await text('#view h2') === L('Nothing to learn here', 'אין כאן מה ללמוד'), `surprises: nothing asked, no score (${await text('#view h2')})`);
   await go('openings', 700);
+}
+
+/* ---- screens whose sentences had no Hebrew (tools/he_missing.mjs): the warm-up's checklist and the coach page, read whole ---- */
+async function translated({ page, check, go, text, snap, L }) {
+  await page.evaluate(() => { // nothing left to warm up on: the screen is the checklist itself
+    const S = __ct.S; S.meta.wuSeen = S.games.flatMap(g => (S.cls[g.id]?.events || []).map(e => `${g.id}-${e.ply}`));
+    for (const k of Object.keys(S.deck)) if (S.deck[k].kind === 'bc') delete S.deck[k];
+  });
+  await go('warmup', 900);
+  check((await text('#view')).includes(L('Before you let go of the piece, look once more at the end of your line.', 'לפני שאתה עוזב את הכלי, תסתכל עוד פעם על סוף הווריאנט שלך.')), 'translated: the checklist');
+  await snap('he-warmup');
+  await go('play', 1500);
+  await snap('he-coach');
 }
 
 /* ---- slow puzzles: every puzzle was solved in the last 60 days and he has no games, so today's set comes out empty ---- */

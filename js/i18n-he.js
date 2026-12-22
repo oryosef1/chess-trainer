@@ -33,6 +33,7 @@ import { HE_TRUTH } from './i18n-he-truth.js';
 import { HE_LOOKS } from './i18n-he-looks.js';
 import { HE_RANK } from './i18n-he-rank.js';
 import { HE_BSCREEN } from './i18n-he-bscreen.js';
+import { HE_GAPS } from './i18n-he-gaps.js';
 import { HE_KEYREV } from './i18n-he-keyrev.js';
 import { HE_SLOWPZ } from './i18n-he-slowpz.js';
 import { HE_FACTS } from './i18n-he-facts.js';
@@ -183,4 +184,5 @@ Object.assign(S, HE_KEYREV); // the game review (js/keyrev.js, js/keyrevui.js)
 Object.assign(S, HE_TODAY); // the day in four steps and the four tabs (docs/specs/2026-12-22-ui-plan.md): last, so its words win
 Object.assign(S, HE_PAGES); // Games, Learn and Profile (step 5)
 Object.assign(S, HE_OPENINGS); // the Openings pages (step 4)
+Object.assign(S, HE_GAPS);
 export const HE = S;
