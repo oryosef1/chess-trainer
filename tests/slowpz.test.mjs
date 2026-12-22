@@ -139,7 +139,7 @@ test('an empty account: 5 from the files', () => {
 
 test('few puzzles left: what there is, any rating, short lines too', () => {
   const three = PUZZLES.filter(p => p.rating > 2000 && p.moves.length <= 6 && !p.themes.includes('mateIn1') && !p.themes.includes('veryLong')).slice(0, 2)
-    .concat(PUZZLES.filter(p => p.rating < 1300 && p.moves.length === 2 && !p.themes.includes('mateIn1')).slice(0, 1));
+    .concat({ id: 'short', fen: 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1', moves: ['e2e4', 'e7e5'], rating: 1000, themes: ['opening'] });
   const set = SL.chooseSet({ date: D, puzzles: three, level: 1700, weights });
   assert.equal(set.length, 3);
   assert.equal(SL.chooseSet({ date: D, puzzles: [], level: 1700, weights }).length, 0);
