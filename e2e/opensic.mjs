@@ -72,6 +72,8 @@ export async function opensic({ url, browser }) {
       await go(page, 'today', 1800);
       const plan = await page.evaluate(ids => ({ n: (__ct.lastPlan.blocks.find(b => b.id === 'openings')?.entries.find(e => e.id === 'cards') || {}).n || 0, all: __ct.allDueN(), due: __ct.planTrees().flatMap(T => __ct.treeDue(T)).filter(id => ids.includes(id)).length }), al.ids);
       check(`${where}: today's openings have ${plan.all} due moves, none of them from the Alapin`, plan.due === 0, JSON.stringify(plan));
+      const first = await page.evaluate(() => { const e = __ct.lastPlan.blocks.find(b => b.id === 'openings')?.entries.find(e => e.id === 'new'); return e ? { tree: e.tree, n: e.n } : null; });
+      check(`${where}: today's new moves come from the Open Sicilian first`, !!first && first.tree === 'najdorf' && first.n > 0, JSON.stringify(first));
       const after = await page.evaluate(ids => JSON.stringify(ids.map(id => [id, __ct.cardsOf(__ct.TREES.white)[id]])), al.ids);
       check(`${where}: the Alapin cards are as they were`, after === al.kept);
 

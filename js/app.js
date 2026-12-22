@@ -1499,7 +1499,9 @@ function vToday() {
   // then the trees with a line his games asked for
   const learnable = TS.filter(t => !t.prep && treeNext(t)).sort((a, b) => (b.P.some(P => flagged.has(P.id) && !pieceItem(P)) ? 1 : 0) - (a.P.some(P => flagged.has(P.id) && !pieceItem(P)) ? 1 : 0));
   const newC = dl.newMoves || 0;
-  const newT = prepRec || !learnable.length ? null : learnable[Math.floor(newC / 8) % learnable.length];
+  // while the Alapin is parked the Open Sicilian is his only answer to 1...c5: its moves of the day come first, the other trees share the rest
+  const sic = TREES.white.parked ? learnable.find(T => T.key === 'najdorf' && treeBudget(T).left > 0) : null;
+  const newT = prepRec || !learnable.length ? null : sic || learnable[Math.floor(newC / 8) % learnable.length];
   const sd = surDue().length;
   // opening sparring (docs/specs/2026-12-18-sparring.md D9): a session of 3 lines when no sparring must-do is open
   const sparSc = must.some(x => x.task.spar && focusDone(x) < x.task.target) ? null : sparPlanScope();
@@ -1581,7 +1583,7 @@ function vToday() {
       why: hasMust ? 'A weak spot from your recent games comes first.' : b.id === 'games' && unrev ? (unrevLoss ? 'Review your last loss first, while you remember it.' : 'Review your last game first, while you remember it.') : n('skill') ? KT.weekWhy : I.why };
   });
   const extra = [];
-  if (boss) extra.push({ href: '#boss', short: 'Boss of the day', g: 'mine', sHtml: `You once had this won against <span data-notr><bdi>${esc(boss.g.opp)}.</bdi></span> <span>Win it now.</span>`, s: 'You once had this won against someone. Win it now.', tagMin: 10, done: !!dl.bossDone });
+  if (boss) extra.push({ href: '#boss', short: 'Boss of the day', g: 'mine', sHtml: `You once had this won against <span data-notr><bdi>${esc(boss.g.opp)}</bdi>.</span> <span>Win it now.</span>`, s: 'You once had this won against someone. Win it now.', tagMin: 10, done: !!dl.bossDone });
   // after a loss: an hour's break before the next rated game (your games right after a loss go badly)
   // the game rules (review your last game before the next, stop after 2 losses, an hour's break after a loss) are a choice per profile
   const RULES = gameRules();
@@ -9007,7 +9009,7 @@ function gameLessonSession(L, list, i, right) {
   view.innerHTML = `${topbar(L.name, { sub: x.src === 'master' ? 'From a master game:' : ownGames() ? 'From your own games' : 'From a real game', subName: x.src === 'master' ? x.title : '', cnt: `${i + 1} / ${list.length}`, pct: i / list.length * 100, close: 'lesson-' + L.id })}
     <div class="boardwrap"><div class="board" id="b"></div></div>
     <section class="panel"><p class="prompt">${getLang() === 'he'   // Hebrew order, the names in one isolate with their full stop: "מסע 11 במשחק Capablanca vs Euwe, 1938." (a name between commas and a colon turned the line inside out)
-      ? `<span>Move ${x.game ? x.game.moveNo : x.moveNo} in ${x.src === 'master' ? 'the game' : ownGames() && mineOpp(x) ? 'your game against' : 'a real game'}</span>${x.src === 'master' ? ` <bdi data-notr>${esc(x.title)}.</bdi>` : ownGames() && mineOpp(x) ? ` <bdi data-notr>${esc(mineOpp(x))}.</bdi>` : '.'} <span>${x.color === 'w' ? 'White' : 'Black'} to move: find the best move.</span>`
+      ? `<span>Move ${x.game ? x.game.moveNo : x.moveNo} in ${x.src === 'master' ? 'the game' : ownGames() && mineOpp(x) ? 'your game against' : 'a real game'}</span>${x.src === 'master' ? ` <bdi data-notr>${esc(x.title)}</bdi>.` : ownGames() && mineOpp(x) ? ` <bdi data-notr>${esc(mineOpp(x))}.</bdi>` : '.'} <span>${x.color === 'w' ? 'White' : 'Black'} to move: find the best move.</span>`
       : `${x.src === 'master' ? `<span data-notr>${esc(x.title)}</span>` : ownGames() && mineOpp(x) ? `Your game against <span data-notr>${nm(mineOpp(x))}</span>` : 'A real game'}, move ${x.game ? x.game.moveNo : x.moveNo}. ${x.color === 'w' ? 'White' : 'Black'} to move: find the best move.`}</p>
     <p class="msg" id="msg"></p><div id="why" class="explain"></div><div class="row" id="act"></div></section>`;
   board = new Board($('#b'), { fen: x.fen, orientation: x.color, onMove: uci => attempt(uci) });

@@ -846,6 +846,11 @@ html.rtl .sktr{justify-content:flex-start}
   body:not(.session):not(.setup) main#view:has(> .tcards) > *{grid-column:1;max-width:none;margin:0}
   body:not(.session):not(.setup) main#view:has(> .tcards) > .pagehead{grid-column:1/-1;margin:4px 0 16px}
   body:not(.session):not(.setup) main#view:has(> .tcards) > section.card{grid-column:2;grid-row:2/span 4}
+  /* the repertoire switch sits on top of the practice list, each in its own row of the right column */
+  body:not(.session):not(.setup) main#view:has(> #repmode){grid-template-rows:auto auto 1fr}
+  body:not(.session):not(.setup) main#view:has(> .tcards) > section#repmode{grid-row:2}
+  body:not(.session):not(.setup) main#view:has(> .tcards) > #repmode ~ section.card{grid-row:3}
+  body:not(.session):not(.setup) main#view:has(> .tcards) > .tcards:not(#prepcards){grid-row:2/span 2}
   main#view > .tcards{grid-template-columns:repeat(auto-fill,minmax(calc(300px * var(--desk-scale,1)),1fr))}
   /* Skills: the cards in a grid, every one open (js/app.js vSkills) */
   main#view > .skgrid{grid-template-columns:repeat(auto-fill,minmax(calc(480px * var(--desk-scale,1)),1fr));gap:16px}

@@ -2,7 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { HE } from '../js/i18n-he.js';
-import { isolateMoves, unmaskHe, mask, punctIn, heHours } from '../js/i18n.js';
+import { isolateMoves, unmaskHe, mask, heHours } from '../js/i18n.js';
 import { BANNED, badPlural } from './he-glossary.mjs';
 
 test('no banned chess word is in any Hebrew string', () => {
@@ -65,11 +65,10 @@ test('hours: 1 is שעה, 2 is שעתיים, otherwise N שעות (the Today hou
   assert.ok(![...Array(9).keys()].map(h => heHours(h + 1)).some(t => /(?:^|\s)[12] שעות/.test(t)));
 });
 
-test('a full stop, colon, ! or ? after a name or move goes inside its isolate; a comma stays outside', () => {
-  assert.equal(punctIn('נגד \u2066Mirnuiy\u2069. תור'), 'נגד \u2066Mirnuiy.\u2069 תור');
-  assert.equal(unmaskHe('נגד ⟦0⟧.', ['Mirnuiy']), 'נגד \u2066Mirnuiy.\u2069');
+test('a full stop, colon or comma after a name or move stays outside its isolate, so it shows on the left', () => {
+  assert.equal(unmaskHe('נגד ⟦0⟧.', ['Mirnuiy']), 'נגד \u2066Mirnuiy\u2069.');
+  assert.equal(unmaskHe('נגד ⟦0⟧: הדרקון', ['4...g6']), 'נגד \u20664...g6\u2069: הדרקון');
   assert.equal(unmaskHe('שיחקת ⟦0⟧, ואז', ['Qf3']), 'שיחקת \u2066Qf3\u2069, ואז');
-  assert.equal(punctIn('\u2066Qf3\u2069.5'), '\u2066Qf3\u2069.5');
 });
 
 // ---- Voice: buttons are commanded, coach and instruction sentences are spoken in the future ----
