@@ -102,6 +102,8 @@ export async function flow({ url, browser }) {
     const t2 = await card(), me = await page.evaluate(() => document.querySelector('#view').innerText);
     check('T12: Me says rapid and blitz games for a blitz profile', /\d+ rapid and blitz games/.test(t2) && !/\brapid games\b/.test(t2), t2);
     check('T12: the rating card says rapid and blitz', !/\d{3,4}\s+rapid(?! and)/i.test(me.replace(/\n/g, ' ')), me.slice(0, 200));
+    // the game's page offers a game: learning done, nothing left to review
+    await page.evaluate(() => { const c = __ct, dl = c.daily(); dl.blockSecs = { ...(dl.blockSecs || {}), games: 21600, calc: 21600, tactics: 21600, openings: 21600 }; for (const g of c.S.games) c.S.reviews[g.id] = { ...(c.S.reviews[g.id] || { id: g.id, flags: {} }), done: true }; });
     await go(page, 'dayplay', 1500);
     const rated = await page.evaluate(() => document.querySelector('#view .t2')?.innerText.replace(/\s+/g, ' ') || '');
     check('T12: the game page does not ask a blitz profile for rapid', /Rated, on/.test(rated) && !/\brapid\b/i.test(rated), rated);
