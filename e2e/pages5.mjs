@@ -15,7 +15,7 @@ const OLD = {
   'tr-endgames': 'endgames', 'tr-lessons': 'lessons', endgames: 'endgames', lessons: 'lessons', models: 'structures', games: 'games', me: 'profile',
   progress: 'profile', 'tr-play': '.pagehead h1', extras: '.pagehead h1', trades: '.topbar', rookend: '.topbar', villains: '.topbar', analysis: '.board',
   import: '#view input', 'me-weeks': '.topbar', 'me-ratings': '#me-ratings', 'me-level': '.topbar', 'me-lines': '.topbar', 'me-spots': '.topbar',
-  'me-data': '.topbar', 'me-skills': '.topbar', week: '#view h1, #view h2',
+  'me-data': '.topbar', 'me-skills': '.topbar', week: '#view h1, #view h2', structure: '.topbar',
 };
 
 const measure = page => page.evaluate(() => {
@@ -133,6 +133,12 @@ export async function pages5({ url, browser: given } = {}) {
         await page.click('#view .t2back'); await sleep(600);
         check(await pageName() === 'learn', `${want}: back goes to Learn`);
       }
+      // the structure of the week: its row at the top of Structures, and its page closes back to Structures
+      await go('models');
+      await page.click('#weekslot a[href="#structure"]'); await sleep(900);
+      check(await page.$('#view a.item[data-day]'), 'the structure of the week opens from Structures');
+      await page.click('#view .topbar .x'); await sleep(900);
+      check(await pageName() === 'structures', 'closing it lands on Structures');
       // a fold opens, stays open, and a row in it works
       await go('puzzles');
       const folds = await page.evaluate(() => [...document.querySelectorAll('[data-page="puzzles"] details')].map(d => [d.dataset.k, d.open]));

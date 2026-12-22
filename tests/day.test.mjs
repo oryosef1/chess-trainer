@@ -155,8 +155,23 @@ test('Learn 2: the rook lesson is asked for only when the endgames are weak, the
   assert.equal(d.next.why, 'your endgames are weak.');
   d = run({ queues: rook(0), done: full, games: g });
   assert.equal(d.next.entry.id, 'trd');
-  const q = rook(1); q.lesson = [{ id: 'struct', kind: 'lesson', n: 1, href: '#struct' }, ...q.lesson];
+  const q = rook(1); q.lesson = [{ id: 'struct', kind: 'struct', n: 1, href: '#structure-d1' }, ...q.lesson];
   d = run({ queues: q, done: full, games: g });
   assert.equal(d.next.label, 'Start the structure');
   assert.equal(d.next.why, 'one a week, from your openings.');
+});
+
+test('the structure of the week: an entry while there is work today, done after it, nothing for someone who does not play it', async () => {
+  const { weekFocus } = await import('../js/day.js'); const SW = await import('../js/struct.js'); const PL = await import('../js/plan.js'); const { KIND_SKILL } = await import('../js/skills.js');
+  const meta = {}, deck = {}, today = '2026-12-22', at = (day = today) => weekFocus({ on: true, title: 'The Open Sicilian', task: SW.structTask(meta, deck, day), left: SW.nextDay(meta) > 0 });
+  assert.deepEqual(at(), { title: 'The Open Sicilian', href: '#structure', done: false, entry: { id: 'struct', kind: 'struct', n: 1, href: '#structure-d1' } });
+  SW.finishDay(meta, 1, today);
+  assert.equal(at().done, true); assert.equal(at().entry, null);
+  assert.equal(at('2026-12-23').entry.href, '#structure-d2');
+  for (let d = 2; d <= 7; d++) SW.finishDay(meta, d, today);
+  assert.equal(at('2026-12-23'), null, 'all seven done and nothing due');
+  const r = SW.newReview('x', today); deck[r.id] = r;
+  assert.deepEqual(at().entry, { id: 'struct', kind: 'structrev', n: 1, href: '#structure-review' });
+  assert.equal(weekFocus({ on: false, title: 't', task: null, left: true }), null);
+  for (const k of ['struct', 'structrev']) { assert.equal(PL.KIND_BLOCK[k], 'lesson'); assert.ok(PL.START_PACE[k] > 0); assert.equal(KIND_SKILL[k], 'positional'); }
 });
