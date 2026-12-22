@@ -226,6 +226,43 @@ export async function openings4({ url, browser }) {
       if (got === 'question') { await tap('#skip'); await sleep(600); }
       await mkSur('sur-e2e-4', due.k, due.id); await makeDue(); got = await reviewLine();
       check(`${dev} surprise: no fourth one in a day`, got === 'end' && (await item('sur-e2e-4')).n === 3, got);
+
+      // the same after learning a line (a new day's count, so one may follow)
+      step = 'surprise after learning';
+      const fresh = await page.evaluate(k => {
+        const T = __ct.TREES[k]; __ct.daily().newMoves = 0; __ct.daily().surFollow = 0; __ct.S.deck['sur-e2e-4'].due = '2099-01-01';
+        const P = T.P.find(P => !__ct.pieceItem(P) && P.requires.every(q => __ct.pieceItem(T.P.find(x => x.id === q))));
+        return P && { id: P.id, route: `${T.line}-${P.id}`, moves: P.moves.split(' ') };
+      }, due.k);
+      check(`${dev} surprise: there is a line left to learn`, !!fresh);
+      if (fresh) {
+        await mkSur('sur-e2e-5', due.k, fresh.id);
+        await go(fresh.route, 900); await tap('#rev'); await sleep(900);
+        let after = 'stuck';
+        for (let i = 0; i < 200 && after === 'stuck'; i++) {
+          if (await page.$('#skip')) { after = 'question'; break; }
+          if (await page.$('#more, #totree')) { after = 'end'; break; }
+          if (await page.$('#qopts')) { for (const b of await page.$$('#qopts button')) { if (await page.$('#qnext')) break; await b.click().catch(() => {}); await sleep(150); } if (await page.$('#qnext')) await page.click('#qnext').catch(() => {}); await sleep(300); continue; }
+          const next = (await page.$('#pq')) ? '#pq' : (await page.$('#go2')) ? '#go2' : (await page.$('#nx')) ? '#nx' : '';
+          if (next) { await page.click(next).catch(() => {}); await sleep(400); continue; }
+          const mv = await page.evaluate(sans => {
+            const tb = window.__tb; if (!tb || !tb.inputOn) return null;
+            const pos = f => f.split(' ').slice(0, 3).join(' '), c = new window.__Chess();
+            for (const san of sans) { if (pos(c.fen()) === pos(tb.fen())) { const m = new window.__Chess(tb.fen()).move(san); return { from: m.from, to: m.to }; } c.move(san); }
+            return null;
+          }, fresh.moves).catch(() => null);
+          if (mv) { await page.evaluate(m => window.__tb.handle({ type: 'validateMoveInput', squareFrom: m.from, squareTo: m.to }), mv); await sleep(500); continue; }
+          await sleep(300);
+        }
+        check(`${dev} surprise after learning a line: one more question, with a way to skip it`, after === 'question', after);
+        if (after === 'question') {
+          await page.waitForFunction(() => window.__tb.inputOn, null, { timeout: 30000 }).catch(() => {});
+          await board('surprise after learning', { words: 15 });
+          await tap('#skip'); await sleep(700);
+          check(`${dev} surprise after learning, skipped: the finish of the line`, !!(await page.$('#more, #totree')) && !!(await page.$('#sparit')) && (await item('sur-e2e-5')).n === 1);
+          await board('learn end');
+        }
+      }
       await go('today', 1800);
       check(`${dev} Today: no surprise entry and no surprise debt`, await page.evaluate(() => !(__ct.lastPlan?.blocks || []).some(b => b.entries.some(e => e.id === 'sur')) && !/surprise|הפתעות/i.test(document.querySelector('#view').textContent)));
       await go('surprise', 1500);
