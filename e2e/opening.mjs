@@ -1,6 +1,6 @@
 // The opening panel (docs/specs/2026-12-18-opening-panel.md) on the analysis board and on the game review step. Phone and computer, English and Hebrew.
 // Analysis: 1.e4 c5 2.Nf3 Nc6 3.d4 cxd4 4.Nxd4 g6 5.Nc3 Bg7 (the spec's screenshot), then a move out of the tree. Review: a backup game that left White's tree (CT_BACKUP).
-import { launch, openApp, loadBackup, errors, noHorizontalScroll, shot, visibleEnglish, opponentNames, clickLine } from './helpers.mjs';
+import { launch, openApp, loadBackup, errors, noHorizontalScroll, shot, visibleEnglish, opponentNames } from './helpers.mjs';
 import { existsSync } from 'node:fs';
 
 const sleep = (page, ms) => page.waitForTimeout(ms);
@@ -57,7 +57,8 @@ export async function opening({ url, browser }) {
       t = await text(page, '#opening-panel');
       check(dev, 'your move out of the tree: You left your Accelerated Dragon here: your line plays g6', en ? /You left your Accelerated Dragon here:\s*your line plays\s*g6/.test(t) : HE.test(t) && /g6/.test(t), t.replace(/\n/g, ' | '));
       // later: only the name (the panel collapses)
-      for (let k = 0; k < 6; k++) { await page.waitForSelector('#lines [data-l="0"]', { timeout: 90000 }); await clickLine(page); await sleep(page, 500); }
+      // (fixed quiet moves, not the engine's lines: its best moves from here now walk into his Open Sicilian, and whether they did varied by run)
+      await play(page, ['h2h3', 'a7a6', 'a2a3', 'h7h6', 'a3a4', 'a6a5']); await sleep(page, 600);
       t = await text(page, '#opening');
       check(dev, 'out of the opening the block collapses to the name', !/Practise|You left|prep/.test(t) && t.split('\n').filter(Boolean).length <= 2, t.replace(/\n/g, ' | '));
       // Practise this line opens the line screen

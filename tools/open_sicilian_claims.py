@@ -649,7 +649,7 @@ opt('nj-2nf6', 'Bd3', lambda b, y: both(on(y, 'd3', 'B') and on(y, 'd2', 'P'), e
 fact('nj-2nf6', 'If he plays 5...f5 to chase your knight, go back with 6.Nc3.', lambda: both(att(n2f + ' f5', 'f5', 'e4'), near(n2f + ' f5', 'Nc3', 0.1)))
 fact('nj-2nf6', 'Against 5...Nc6 or 5...Qc7, push 6.c4 and hit his d5 knight.',
      lambda: both(near(n2f + ' Nc6', 'c4', 0.15), near(n2f + ' Qc7', 'c4', 0.15), att(n2f + ' Nc6 c4', 'c4', 'd5') and on(n2f + ' Nc6 c4', 'd5', 'n')))
-fact('nj-2nf6', 'If 4...d6, nothing guards that knight: take it with 5.Nxd5.',
+fact('nj-2nf6', 'If 4...d6, nothing guards the knight on d5: take it with 5.Nxd5.',
      lambda: both(not guards(L('nj-2nf6', 7) + ' d6', 'd5', False), bm(L('nj-2nf6', 7) + ' d6', 'Nxd5'), sound(L('nj-2nf6', 7) + ' d6 Nxd5', 3)))
 fact('nj-2nf6', 'If he takes 4...Nxc3, take back with the d-pawn, 5.dxc3, and your pieces come out fast (engine: about +1).',
      lambda: both(near(L('nj-2nf6', 7) + ' Nxc3', 'dxc3', 0.1), fig(L('nj-2nf6', 7) + ' Nxc3 dxc3', False, '1')))

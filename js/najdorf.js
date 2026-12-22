@@ -387,7 +387,7 @@ export const NPIECES = [
     quiz: { before: 'g4', q: 'He played 6...Nbd7. Which move starts your attack at once?', mark: ['g2', 'f6'],
       options: [
         { san: 'g4', t: 'g4, the pawn storm', why: 'Right. g5 comes next and chases his f6 knight (engine: about +0.5).' },
-        { san: 'a3', t: 'a3, a quiet move', why: 'Too slow: ...Nc5 and ...e5 and his pieces are out first (engine: about +0.3).' },
+        { san: 'a3', t: 'a3, a quiet move', why: 'Playable (engine: about +0.3), but slower: ...Nc5 and ...e5 and his pieces are out before your storm starts.' },
         { san: 'f4', t: 'f4, a big centre', why: 'Playable (engine: about +0.5), but ...g6 and ...Bg7 give his bishop a long diagonal, and it is another set-up to learn.' },
       ], answer: 0 },
     plan: { text: 'Castle long, then h4 and g5. If he plays ...e6 and ...Bb7, it is the 6...e6 set-up: the same plan. If he plays ...e5, your d4 knight goes to b3 or f5.',
@@ -466,7 +466,7 @@ export const NPIECES = [
         { san: 'f3', t: 'f3, guarding e4 with a pawn', why: 'He just castles, and your c3 knight is still pinned (engine: about equal).' },
       ], answer: 0 },
     plan: { text: 'His king has to stay in the middle. Next castle short. If he takes on c3, take back with the b-pawn, then Nb5 and c4 go after his d5 knight. If 8...Nc6, trade first: 9.Nxc6 (engine: about +1.7).',
-      q: 'What did Qg4 cost him?', options: ['His right to castle: he had to move his king', 'His queen', 'A rook'], answer: 0 },
+      q: 'What did Qg4 cost him?', options: ['His right to castle: he had to move his king', 'His queen', 'One of his rooks'], answer: 0 },
     trap: { start: line(SE, 'Nf6 Nc3 Bb4 e5 Nd5 Qg4'), moves: 'O-O Bh6 g6 Nb5',
       text: 'If he castles with 7...O-O, 8.Bh6! threatens mate on g7. After 8...g6 your bishop attacks his rook on f8, and 9.Nb5 brings more pieces in (engine: about +1.9).' },
   },
@@ -561,7 +561,7 @@ export const NPIECES = [
         { san: 'N5a3', t: 'N5a3, to the edge', why: '...Nf6 and ...b5 come, ...b4 would fork your knights, and one of them goes home to b1 (engine: Black about +0.5).' },
       ], answer: 0 },
     plan: { text: 'You have both bishops and he gave up his dark one. Play Nc3, then Be3 and castle long, and put pressure on d6.',
-      q: 'What did you get for your knight?', options: ['His dark bishop, so you have the two bishops', 'A rook', 'A pawn'], answer: 0 },
+      q: 'What did you get for your knight?', options: ['His dark bishop, so you have the two bishops', 'An extra rook', 'An extra pawn'], answer: 0 },
   },
   {
     id: 'nj-classical', group: 'Sveshnikov and Classical', name: 'The Classical: 5...d6 6.Bg5 e6 7.Qd2', requires: ['nj-acc'],
@@ -616,7 +616,7 @@ export const NPIECES = [
         { san: 'Nc3', t: 'Nc3, guarding e4', why: 'Playable (engine: about +0.3), but e5 gets more.' },
         { san: 'Bd3', t: 'Bd3, with the bishop', why: 'The bishop stands in front of your d-pawn (engine: about equal).' },
       ], answer: 0 },
-    plan: { text: 'If he plays 5...f5 to chase your knight, go back with 6.Nc3. Against 5...Nc6 or 5...Qc7, push 6.c4 and hit his d5 knight. If 4...d6, nothing guards that knight: take it with 5.Nxd5. If he takes 4...Nxc3, take back with the d-pawn, 5.dxc3, and your pieces come out fast (engine: about +1).',
+    plan: { text: 'If he plays 5...f5 to chase your knight, go back with 6.Nc3. Against 5...Nc6 or 5...Qc7, push 6.c4 and hit his d5 knight. If 4...d6, nothing guards the knight on d5: take it with 5.Nxd5. If he takes 4...Nxc3, take back with the d-pawn, 5.dxc3, and your pieces come out fast (engine: about +1).',
       q: 'How do you take back after 4...Nxc3?', options: ['With the d-pawn, to open your pieces', 'With the b-pawn', 'You do not take back'], answer: 0 },
   },
   {

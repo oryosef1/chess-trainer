@@ -633,7 +633,7 @@ export async function cards({ url, browser }) {
     try {
       await openApp(page, 'today'); await loadBackup(page, backup);
       const info = await ct(page, () => ({ active: __ct.activeTrees().map(T => T.key), caroCards: Object.keys(__ct.S.cards.caro || {}).length, k: Object.keys(__ct.S.deck).filter(k => /^k-/.test(k)).length }));
-      check(JSON.stringify(info.active) === '["white","dragon","gr"]', "Or's trees are White, the Dragon and the Grünfeld: " + JSON.stringify(info));
+      check(JSON.stringify(info.active) === '["white","najdorf","dragon","gr"]', "Or's trees are White, the Open Sicilian, the Dragon and the Grünfeld: " + JSON.stringify(info));
       check(info.k > 0, "his Caro progress (the k- markers) is kept: " + JSON.stringify(info));
       await page.evaluate(() => { location.hash = 'openings'; }); await page.waitForTimeout(900);
       const t = await page.innerText('#view');

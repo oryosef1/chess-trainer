@@ -110,11 +110,11 @@ export async function opensic({ url, browser }) {
       check(`${where}: switched off again, nothing is due and nothing changed`, off.sw === 'false' && off.due === 0 && off.kept === al.kept, JSON.stringify({ sw: off.sw, due: off.due }));
       // the Alapin lines can still be opened from the tree page
       await go(page, 'white');
-      const parked = await page.evaluate(() => ({ rows: document.querySelectorAll('#parked a[data-p]').length, open: document.querySelector('#parked')?.open }));
+      const parked = await page.evaluate(() => ({ rows: document.querySelectorAll('#parked a.item').length, open: document.querySelector('#parked')?.open }));
       check(`${where}: its ${parked.rows} lines are still on the White page, folded away`, parked.rows >= 7 && parked.open === false, JSON.stringify(parked));
       await page.click('#parked summary'); await sleep(300);
       await noEnglish('White page'); if (phone) await shot(page, `opensic-parked-${where}`);
-      await page.click('#parked a[data-p]'); await sleep(1200);
+      await page.click('#parked a.item'); await sleep(1200);
       check(`${where}: an Alapin line opens and says it is switched off`, await page.evaluate(() => !!document.querySelector('#parkednote')));
       await noEnglish('Alapin line');
       check(`${where}: no console errors`, errs.list.length === 0, errs.list.slice(0, 3).join(' | '));
