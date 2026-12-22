@@ -10768,7 +10768,7 @@ async function bootWarm(rep, url) {
   // while it is open, the screen under it takes no keys (its move browser, Enter, H): ◀ ▶ step the analysis, Esc is Back
   window.addEventListener('keydown', e => {
     if (!ANA) return;
-    if ([...ANA.ov.querySelectorAll('[role="dialog"]')].some(d => d.childElementCount > 0)) return; // the promotion picker keeps its keys
+    if ([...ANA.ov.querySelectorAll('[role="dialog"]')].some(d => d.childElementCount > 0 && !d.closest('.tmenu'))) return; // the promotion picker keeps its keys (not the "..." menu)
     if (document.getElementById('shsheet')) return; // (the Share sheet has its own keys)
     e.stopImmediatePropagation();
     { const so = ANA.ov.querySelector('#aopts'); if (so) { if (e.key === 'Escape' && !e.repeat) { e.preventDefault(); so.querySelector('#aoptx').click(); } return; } } // (the options sheet is open: Esc closes it)
