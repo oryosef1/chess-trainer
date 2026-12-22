@@ -4,7 +4,7 @@
 // under the bottom bar (no scroll on a phone), the title not cut, no sideways scroll. Phone 360x740 and 412x915, computer 1440x900,
 // English and Hebrew.   CT_BACKUP=... CT_E2E=uirules node e2e/run.mjs   (CT_ONLY=360-en picks one; without CT_BACKUP: puzzles and learn)
 import { chromium } from 'playwright';
-import { existsSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { Chess } from '../lib/chess.js';
 import { launch, openApp, loadBackup, errors } from './helpers.mjs';
 
@@ -14,7 +14,12 @@ const MAX = { ask: 15, after: 25 };
 const LONG = {
   'trades ask': 'the trade question is as before', 'thrdrill ask': 'the threat question is as before', 'thrdrill step2': 'the threat question is as before',
   'pundrill ask': 'the punish question is as before', 'bcdrill ask': 'the safety question is as before', 'learn guided': 'the guided round teaches: the move and its reason',
+  'rooklesson lesson': 'a lesson to read', 'rook hint': 'the hint is the lesson\'s own hint, as before',
 };
+
+const DB = JSON.parse(readFileSync(new URL('../data/rookc-tb.json', import.meta.url), 'utf8'));
+// a lesson beside its board is text to read: it may be long and scroll; its board and buttons still follow the rules
+const READ = new Set(['rooklesson lesson']);
 
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const measure = page => page.evaluate(() => {
@@ -32,7 +37,7 @@ const measure = page => page.evaluate(() => {
     texts.push(el);
   }
   const panel = view.querySelector('.panel.bs'), act = panel.querySelector('#act');
-  const buttons = [...panel.querySelectorAll('button')].filter(b => vis(b) && !b.closest('.linemoves, .demo, #qopts'));
+  const buttons = [...panel.querySelectorAll('button')].filter(b => vis(b) && !b.closest('.linemoves, .demo, .chips, #qopts'));
   const r = view.querySelector('#b').getBoundingClientRect();
   const actTop = act.children.length ? act.getBoundingClientRect().top : innerHeight, phone = innerWidth < 760;
   const under = [...new Set(texts)].filter(e => !e.closest('#act') && e.getBoundingClientRect().bottom > (phone ? actTop : innerHeight) + 1).map(e => e.textContent.trim().slice(0, 30));
@@ -51,7 +56,7 @@ const measure = page => page.evaluate(() => {
 export async function uirules({ url, browser: given } = {}) {
   const browser = given || await chromium.launch(), rows = [], fails = [];
   const backup = process.env.CT_BACKUP && existsSync(process.env.CT_BACKUP) ? process.env.CT_BACKUP : null;
-  if (!backup) console.log('uirules: no CT_BACKUP, only the puzzles and the learning round are measured');
+  if (!backup) console.log('uirules: no CT_BACKUP, only the puzzles, the learning round and the rook course are measured');
   for (const [name, W, H] of DEVICES) for (const lang of ['en', 'he']) {
     const dev = `${name}-${lang}`;
     if (process.env.CT_ONLY && !process.env.CT_ONLY.split(',').includes(dev)) continue;
@@ -71,8 +76,8 @@ export async function uirules({ url, browser: given } = {}) {
       boards ||= m.board;
       if (m.board !== boards) fail(id, `the board moved: ${boards} -> ${m.board}`);
       if (!m.edges) fail(id, `the board does not touch both edges: ${m.board}`);
-      if (m.under.length) fail(id, `under the bottom bar: ${m.under.join(' | ')}`);
-      if (m.scroll > 1 && !(st === 'more')) fail(id, `the page scrolls ${m.scroll}px`);
+      if (m.under.length && !READ.has(id)) fail(id, `under the bottom bar: ${m.under.join(' | ')}`);
+      if (m.scroll > 1 && !READ.has(id)) fail(id, `the page scrolls ${m.scroll}px`);
       if (m.cut) fail(id, 'the title is cut');
       if (m.english.length && id !== 'learn guided') fail(id, `English in Hebrew: ${m.english.join(' | ')}`);
       if (m.clipped.length) fail(id, `a button's words are cut: ${m.clipped.join(' | ')}`);
@@ -115,6 +120,38 @@ export async function uirules({ url, browser: given } = {}) {
       }
       await page.click('#go2'); await ready('#hint'); await state('ask', false);
       await page.click('#hint'); await state('hint', false);
+    });
+
+    // the rook endgame course: the lesson, a practice won and one failed, the cards
+    const on = () => page.waitForFunction(() => document.body.dataset.poReady === '1' && window.__tb && window.__tb.inputOn, null, { timeout: 60000 });
+    const over = st => page.waitForFunction(x => document.body.dataset.rcState === x, st, { timeout: 60000 });
+    const node = () => page.evaluate(() => window.__tb.fen()).then(f => DB.nodes[f.split(' ').slice(0, 4).join(' ')]);
+    // a best move of the table may be a promotion: it goes past the board's piece picker
+    const play = u => u[4] ? page.evaluate(([f, t, pr]) => { const tb = window.__tb, m = tb.chess.move({ from: f, to: t, promotion: pr }); tb.onMove(m.lan, m.san, m); }, [u.slice(0, 2), u.slice(2, 4), u[4]]) : tap(u);
+    await run('rooklesson', async () => { await go('rookc-lucena'); await has('#start'); await state('lesson', false); });
+    await run('rook', async () => {
+      await go('rookc-lucena-1'); await on(); await state('ask', false);
+      await page.click('#hintb'); await state('hint', false);
+      await page.click('#hintb'); await state('answer', false);
+      for (let k = 0; k < 40 && (await page.evaluate(() => document.body.dataset.rcState)) === 'play'; k++) {
+        await page.waitForFunction(() => document.body.dataset.poReady === '1' || document.body.dataset.rcState !== 'play', null, { timeout: 60000 });
+        if ((await page.evaluate(() => document.body.dataset.rcState)) !== 'play') break;
+        await play((await node()).b); await sleep(250);
+      }
+      await over('won'); await state('right');
+    });
+    await run('rookfail', async () => {
+      await go('rookc-philidor-1'); await on(); await state('ask', false);
+      const lose = (await node()).m.split(' ').find(t => t.endsWith('l')).slice(0, -1);
+      await tap(lose); await over('fail'); await state('wrong');
+      await page.click('#showme'); await state('show');
+    });
+    await run('rookcard', async () => {
+      await go('rookc-mine-1'); await has('#hintb'); await on().catch(() => {}); await state('ask', false);
+      await tap(await other(await page.evaluate(() => window.__ct.rookcPlay.card.ok))); await has('#retry'); await state('wrong');
+      await page.click('#showme'); await state('show');
+      await go('rookc-mine-2'); await has('#hintb'); await sleep(600);
+      await tap(await page.evaluate(() => window.__ct.rookcPlay.card.ok[0])); await has('#nx, #exit'); await state('right');
     });
 
     if (backup) {
