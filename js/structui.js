@@ -47,9 +47,10 @@ export function makeStructUI(env) {
             : { eyebrow: T.done, h: T.weekDone, p: T.allDone, btn: T.again, to: link(7) };
     // the other structures he has finished, in one quiet list
     const done = ST.STRUCTS.map(s => s.id).filter(x => x !== shown && !ST.nextDay(meta, x));
-    view.innerHTML = `${topbar(T.title, { sub: shown ? PER[shown].name : '', close: id ? 'structure' : 'tr-lessons' })}
+    view.innerHTML = `${topbar(T.title, { sub: shown ? PER[shown].name : '', close: id ? 'structure' : 'train' })}
       <section class="hero" style="margin-top:8px"><div class="eyebrow">${esc(hero.eyebrow)}</div><h2>${esc(hero.h)}</h2><p>${esc(hero.p)}</p>
       ${hero.btn ? `<button type="button" id="go">${esc(hero.btn)}</button>` : ''}${hero.sub ? `<p class="soft" style="margin-top:8px">${esc(hero.sub)}</p>` : ''}</section>
+      ${id ? '' : `<div class="list" style="margin-bottom:12px"><a class="item" href="#models"><span><b>Master games</b><br><small>Guess the master's move</small></span></a></div>`}
       ${shown ? `<section class="card"><h2>${esc(T.daysCard)}</h2><div class="list">${P().days.map((_, i) => `<a class="item" href="#${link(i + 1)}" data-day="${i + 1}"><span><b>${esc(title(i + 1))}</b><br><small>${esc(T.day)} ${i + 1}</small></span><span class="tag ${ST.dayDone(meta, i + 1, shown) ? 'win' : ''}">${ST.dayDone(meta, i + 1, shown) ? esc(T.done) : i + 1 === next && !wait ? esc(T.next) : ''}</span></a>`).join('')}</div></section>` : ''}
       ${done.length ? `<section class="card"><h2>${esc(T.other)}</h2><div class="list">${done.map(x => `<a class="item" href="#structure-${x}" data-struct="${x}"><span><b>${esc(PER[x].name)}</b></span><span class="tag win">${esc(T.done)}</span></a>`).join('')}</div></section>` : ''}
       <p class="note" style="margin-top:14px">${esc(T.source)}</p>`;

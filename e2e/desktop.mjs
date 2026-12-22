@@ -188,6 +188,7 @@ export async function desktop({ url, browser }) {
           const p1 = await rv();
           check(dev, 'Games: its Full game counts as the summary seen, the list beside it', p1.rid === p0.rid && p1.sum, JSON.stringify(p1));
           // a filter chip clicked, then Enter: the chip's own (the list again), never the summary's "Fix my mistakes"
+          await page.click('.dsk-list #gfind'); await sleep(page, 500);   // the chips are behind "Filter and search"
           await page.click('.dsk-list #gf [data-f="loss"]'); await sleep(page, 1500);
           const c0 = await page.evaluate(() => ({ f: document.activeElement?.dataset?.f || '', in: !!document.activeElement?.closest('.dsk-list'), hash: location.hash }));
           await page.keyboard.press('Enter'); await sleep(page, 1500);
@@ -213,7 +214,7 @@ export async function desktop({ url, browser }) {
         check(dev, 'Games: a row opens the start of its review beside the same list, which keeps its place', g2.hash === href && g2.cur === href && g2.sum && Math.abs(g2.st - st0) < 2, JSON.stringify({ ...g2, st0, href }));
         // background work (a game analysed): the list draws again in place, its scroll and marked row kept, the summary beside it untouched
         const chg = await page.evaluate(() => {
-          const S = window.__ct.S, row = [...document.querySelectorAll('.dsk-list a.item[href^="#game-"]')].find(a => !a.classList.contains('dsk-cur') && /Review/.test(a.textContent));
+          const S = window.__ct.S, row = [...document.querySelectorAll('.dsk-list a.item[href^="#game-"]')].find(a => !a.classList.contains('dsk-cur') && /To review/.test(a.textContent)); // (a row says To review or Reviewed)
           if (!row) return null; const g = S.byRid[row.getAttribute('href').replace('#game-', '')];
           S.reviews[g.id] = { id: g.id, flags: {}, done: true }; document.querySelector('#kr-start').dataset.keep = '1';
           row.focus({ preventScroll: true }); // (a row with the focus keeps it)
@@ -223,7 +224,7 @@ export async function desktop({ url, browser }) {
         });
         await sleep(page, 1500);
         const g3 = await page.evaluate(h => { const row = document.querySelector(`.dsk-list a[href="${h}"]`); return { row: row ? row.textContent.replace(/\s+/g, ' ').trim().slice(0, 80) : '', st: document.querySelector('.dsk-list')?.scrollTop, cur: document.querySelector('.dsk-list a.dsk-cur')?.getAttribute('href'), keep: document.querySelector('main#view > #kr-start')?.dataset.keep || '', hash: location.hash, focus: document.activeElement?.getAttribute('href') || '', redraws: window.__redraws }; }, chg);
-        check(dev, 'Games: background work redraws the list beside the review in place (the row now reviewed; scroll, marked row and the start of the review kept)', !!chg && /reviewed/.test(g3.row) && Math.abs(g3.st - g2.st) < 2 && g3.cur === href && g3.keep === '1' && g3.hash === href, JSON.stringify({ chg, ...g3, st2: g2.st }));
+        check(dev, 'Games: background work redraws the list beside the review in place (the row now reviewed; scroll, marked row and the start of the review kept)', !!chg && /Reviewed/.test(g3.row) && Math.abs(g3.st - g2.st) < 2 && g3.cur === href && g3.keep === '1' && g3.hash === href, JSON.stringify({ chg, ...g3, st2: g2.st }));
         check(dev, 'Games: five finished games redraw the list once, the focused row keeps the focus', g3.redraws === 1 && g3.focus === chg, JSON.stringify({ redraws: g3.redraws, focus: g3.focus, chg }));
         await fullGame();
         const g4 = await page.evaluate(() => ({ list: !!document.querySelector('main#view > .dsk-list'), sum: !!document.querySelector('main#view > #rv-summary'), cur: document.querySelector('.dsk-list a.dsk-cur')?.getAttribute('href') || '' }));

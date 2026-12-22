@@ -114,14 +114,10 @@ export async function keys({ url, browser }) {
         check(dev, 'in a text field Enter and H type, nothing else happens', (await page.evaluate(() => location.hash)) === '#import' && (await page.$eval('#paste', t => t.value)) === 'h\nh', await page.$eval('#paste', t => JSON.stringify(t.value)));
       } else check(dev, 'the import page has its paste field', false, '');
 
-      // Learn and its Puzzles: one row per thing
-      const tiles = () => page.evaluate(() => ({ quick: /Quick start/.test(document.querySelector('#view').innerText), rows: [...document.querySelectorAll('#view .item b')].map(b => b.textContent), groups: [...document.querySelectorAll('#view .group')].map(a => a.getAttribute('href')).join(' ') }));
+      // Learn: four rows, one per thing, and no drill copied beside them
       await go(page, 'train', 1200);
-      const tr = await tiles();
-      check(dev, 'Learn: Puzzles, Endgames, Lessons and no Quick start copies of their rows', !tr.quick && tr.rows.length === 0 && tr.groups === '#puzzles #tr-endgames #tr-lessons', JSON.stringify(tr));
-      await go(page, 'puzzles', 900);
-      const pz = await tiles();
-      check(dev, 'Puzzles: its four groups and no rows of its own', !pz.quick && pz.rows.length === 0 && pz.groups === '#tr-tactics #tr-calc #tr-see #tr-mine', JSON.stringify(pz));
+      const tr = await page.evaluate(() => ({ quick: /Quick start/.test(document.querySelector('#view').innerText), rows: [...document.querySelectorAll('#view .item b')].map(b => b.textContent.trim()) }));
+      check(dev, 'Learn: its four rows and no Quick start copies', !tr.quick && tr.rows.join() === 'Puzzles,Structures,Endgames,Lessons', JSON.stringify(tr));
       const dup = [];
       for (const k of ['tactics', 'calc', 'mine', 'endgames', 'lessons', 'play']) {
         await go(page, 'tr-' + k, 900);

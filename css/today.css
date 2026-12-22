@@ -76,8 +76,6 @@ html.rtl .t2back svg{transform:scaleX(-1)}   /* back points to the start side: r
 .t2 .remind{font-size:calc(14px*var(--desk-scale,1))}
 
 /* what moved off Today: Games' two buttons under its title, the hours in Settings, Profile's way back */
-.gamesacts{display:flex;justify-content:flex-end;gap:8px;margin:0 0 10px}
-.gamesacts button{min-height:44px}
 #hrsset button{min-height:44px}
 #me-top a.lvtag{display:inline-flex;align-items:center;justify-content:flex-end;min-width:44px;min-height:44px}   /* (the way to Level and rank) */
 

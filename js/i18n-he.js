@@ -1,6 +1,7 @@
 import { HE_LESSONS } from './i18n-he-lessons.js';
 import { HE_WEEKLY } from './i18n-he-weekly.js';
 import { HE_TODAY } from './i18n-he-today.js';
+import { HE_PAGES } from './i18n-he-pages.js';
 import { HE_CARO } from './i18n-he-caro.js';
 import { HE_DTREE } from './i18n-he-dtree.js';
 import { HE_WHITE } from './i18n-he-white.js';
@@ -181,4 +182,5 @@ Object.assign(S, HE_READY); // the calendar reminder and Delete my data (2026-12
 Object.assign(S, HE_WEEKLY); // Your week (docs/specs/2026-12-22-weekly.md)
 Object.assign(S, HE_KEYREV); // the game review (js/keyrev.js, js/keyrevui.js)
 Object.assign(S, HE_TODAY); // the day in four steps and the four tabs (docs/specs/2026-12-22-ui-plan.md): last, so its words win
+Object.assign(S, HE_PAGES); // Games, Learn and Profile (step 5)
 export const HE = S;

@@ -47,10 +47,10 @@ export async function skills({ url, browser }) {
       await page.waitForFunction(() => !__ct.SKQ.running && !__ct.SKQ.q.length && __ct.S.meta.skillWeek, null, { timeout: 180000 });
       const D = await page.evaluate(() => { const R = __ct.skillData(); return { n: R.n, total: R.total, read: R.read, recheck: R.recheck, rows: Object.fromEntries(Object.entries(R.rows).map(([k, r]) => [k, { word: r.word, n: r.n }])), conv: { won: R.conv.won, n: R.conv.n }, week: __ct.S.meta.skillWeek }; });
       check(dev, `every game has its facts (${D.read} of ${D.total}), the week is computed (pick ${D.week.pick}, insights ${D.week.insights.map(x => x.key)})`, D.read === D.total && D.total >= 220 && D.week.week === '2026-12-13', JSON.stringify(D).slice(0, 300));
-      // 9. Me: the card between Your focus and This week
+      // 9. Me: the card after This week and Your focus
       await go('me', 1800);
       const me = await page.evaluate(() => { const c = document.querySelector('#me-skill'); return { h: document.documentElement.scrollHeight, vh: innerHeight, ids: [...document.querySelectorAll('#mepage > section')].map(x => x.id), card: c && Math.round(c.getBoundingClientRect().height), txt: c ? c.innerText : '', href: c && c.querySelector('a.item')?.getAttribute('href') }; });
-      check(dev, 'Me: the skills card between Your focus and This week', me.ids.join() === 'me-top,me-focus,me-skill,me-week,me-details', me.ids.join());
+      check(dev, 'Me: the skills card after This week and Your focus', me.ids.join() === 'me-top,me-week,me-focus,me-skill,me-details', me.ids.join());
       check(dev, `Me: the card is compact (${me.card}px) and opens the Skills page`, me.card <= CARD_MAX && me.href === '#me-skills', JSON.stringify(me));
       if (en) check(dev, 'Me: the card says every skill is at his level, with the re-check count', /Every skill at your level/.test(me.txt) && /Re-checking 2 games|Converting: won/.test(me.txt), me.txt);
       if (phone) {

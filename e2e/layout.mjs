@@ -112,7 +112,7 @@ export async function layout({ url, browser }) {
         await openApp(page, 'today'); await loadBackup(page, backup);
         for (const r of ['today', 'white', 'dragon', 'games', 'openings', 'week', 'me', 'lessons']) {
           await go(page, r, r === 'today' ? 2200 : 1500);
-          const bad = await readingOrder(page, 'main .tag, main summary b, main .sectitle, main .card > h2, main .today-time, main .wdl, main .pagehead .meta');
+          const bad = await readingOrder(page, 'main .tag, main summary b, main .sectitle, main .card > h2, main .today-time, main .p5wdl, main .pagehead .meta');
           check(dev, `${r}: counts, dates and signs read in order`, bad.length === 0, bad.slice(0, 2).join(' | '));
         }
         await go(page, 'me', 1500);
@@ -139,7 +139,7 @@ export async function layout({ url, browser }) {
     // the phone's English: the same days read in the app's language, not the phone's
     { const dev = 'phone-he'; const { ctx, page } = await ctxPage(browser, url, { w: 390, h: 844, lang: 'he', phone: true });
       try { await openApp(page, 'today'); await loadBackup(page, backup); await go(page, 'games', 1800);
-        const hs = await page.$$eval('main .card > h2', e => e.map(x => x.textContent.trim()));
+        const hs = await page.$$eval('main .p5day > h2', e => e.map(x => x.textContent.trim()));
         check(dev, 'day headers on Games carry no English month', hs.length > 0 && !hs.some(t => /\b(Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)\b/.test(t)), hs.slice(0, 2).join(' | '));
       } catch (e) { check(dev, 'run finished', false, String(e).slice(0, 160)); }
       await ctx.close(); }

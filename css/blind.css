@@ -54,10 +54,6 @@ html.rtl .seeopt span:not(.pi){direction:rtl}
 .seehero .seelevel{margin-top:10px}
 .seesetup .chips{margin:6px 0 2px}.seesetup .chips button.on{background:var(--ink);color:var(--bg)}
 /* the Train card: seven groups */
-@media (max-width:999px){.groups .group:last-child:nth-child(odd){grid-column:1/-1}}
-@media (min-width:1000px) and (max-width:1199px){.groups .group:last-child:nth-child(odd){grid-column:1/-1}}
-@media (min-width:1200px) and (max-width:2799px){.groups .group:last-child:nth-child(3n+1){grid-column:1/-1}}
-@media (min-width:2800px){main#view > .groups{grid-template-columns:repeat(7,minmax(0,1fr))}}
 @media (min-width:1000px){.seecard{margin-top:24px}.seeopts{gap:14px}.pkkeys,.pkrow{gap:8px}}
 [data-look=arcade] [data-area=see]{--arcade-c:var(--a-calc);--arcade-c-ink:var(--a-calc-ink);--arcade-c-edge:var(--a-calc-edge)}
 /* the moves he just followed, small and grey, under the question; on a wide screen they are the second column (the desktop rules: a centred panel, the page's width) */

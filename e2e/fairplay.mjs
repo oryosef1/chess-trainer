@@ -52,13 +52,19 @@ const countSounds = ctx => ctx.addInitScript(() => {
   window.__fpCalls = []; const f0 = window.fetch;
   window.fetch = function (u, o) { if (String(u).includes('/pub/player/')) window.__fpCalls.push({ t: performance.now(), headers: o && o.headers ? JSON.stringify(o.headers) : '' }); return f0.apply(this, arguments); };
 });
-// the day card of the Games list that lists this game: its title's points and games, and whether the game's row has the badge
+// the day group of the Games list that lists this game: its title's points and games, and whether the game's row has the badge
 const dayOf = (page, rid) => page.evaluate(r => {
-  // (the row in the list by day: the note above it, which links to the same game, comes first on the page)
-  const a = document.querySelector(`.daycols a[href="#game-${r}"]`), card = a && a.closest('section.card');
-  const wdl = document.querySelector('.wdl'), tags = wdl ? [...wdl.querySelectorAll('.tag')].map(t => t.textContent) : null;
-  return { found: !!a, h2: card ? card.querySelector('h2').textContent : '', badge: !!(a && a.querySelector('.fpbadge')), badgeText: a && a.querySelector('.fpbadge') ? a.querySelector('.fpbadge').textContent : '', void: !!(a && a.querySelector('.res.void')), wdl: tags };
+  const a = document.querySelector(`#glist a[href="#game-${r}"]`), card = a && a.closest('section.p5day'); // (the list's row, not the folded link in the closed-for-cheating notice)
+  return { found: !!a, h2: card ? card.querySelector('h2').textContent : '', badge: !!(a && a.querySelector('.fpbadge')), badgeText: a && a.querySelector('.fpbadge') ? a.querySelector('.fpbadge').textContent : '', void: !!(a && a.querySelector('.p5res.void')) };
 }, rid);
+
+// the week's won, drawn and lost: on Profile (they were over the Games list); then back to the list
+const weekWdl = async page => {
+  await go(page, 'me', 900);
+  const t = await page.evaluate(() => document.querySelector('#me-week .p5wdl')?.textContent || '');
+  await go(page, 'games', 900);
+  return t ? nums(t) : null;
+};
 
 export async function fairplay({ url, browser }) {
   const failures = [], rows = [], englishLeft = [];
@@ -81,7 +87,7 @@ export async function fairplay({ url, browser }) {
       check(ids.c && ids.a, tag('the two games are in his list: ' + JSON.stringify(ids)));
       /* before the closure is known: the game counts, no badge */
       check(await waitFor(page, () => window.__ct.fpState().running, 8000), tag('the status check starts by itself after the first screen'));
-      await go(page, 'games', 1000);
+      const wdl0 = await weekWdl(page);
       const before = await dayOf(page, ids.c);
       check(before.found && !before.badge && !before.void, tag('before: the game is listed, no badge: ' + JSON.stringify(before)));
       const snd0 = await page.evaluate(() => window.__snd);
@@ -92,10 +98,6 @@ export async function fairplay({ url, browser }) {
       check(after.badge && after.void && (he ? /נחסם על רמאות/.test(after.badgeText) || after.badgeText === 'Opponent closed for cheating' : after.badgeText === 'Opponent closed for cheating'), tag('badge text and the struck result: ' + JSON.stringify(after)));
       const [p0, n0] = nums(before.h2).slice(-2), [p1, n1] = nums(after.h2).slice(-2);
       check(n1 === n0 - 1 && p1 === p0 - ids.score, tag(`the day's points leave the game out: "${before.h2}" -> "${after.h2}" (his score there ${ids.score})`));
-      if (before.wdl && after.wdl && Date.now() - CHEAT_G.end * 1000 < 6.5 * 86400000) { // (the last 7 days hold the game while the seed is that new)
-        const tot = t => t.map(x => nums(x)[0] || 0); const b = tot(before.wdl), a = tot(after.wdl), k = ids.score === 1 ? 0 : ids.score === 0 ? 2 : 1;
-        check(a[k] === b[k] - 1 && a.reduce((x, y) => x + y, 0) === b.reduce((x, y) => x + y, 0) - 1, tag(`the last 7 days leave it out: ${before.wdl.join(' ')} -> ${after.wdl.join(' ')}`));
-      }
       // the toast, once, on the page he is on; no sound
       check(await waitFor(page, () => !!document.querySelector('#fptoast'), 5000), tag('the toast appears'));
       const toast = await page.evaluate(() => document.querySelector('#fptoast')?.innerText || '');
@@ -105,6 +107,11 @@ export async function fairplay({ url, browser }) {
       check(await page.evaluate(() => window.__snd) === snd0, tag('no sound with the notice'));
       await page.click('#fptoast .fpx'); await sleep(300);
       check(!(await page.$('#fptoast')), tag('the toast closes'));
+      const wdl1 = await weekWdl(page);
+      if (wdl0 && wdl1 && Date.now() - CHEAT_G.end * 1000 < 6.5 * 86400000) { // (the last 7 days hold the game while the seed is that new)
+        const a = wdl1, b = wdl0, k = ids.score === 1 ? 0 : ids.score === 0 ? 2 : 1;
+        check(a[k] === b[k] - 1 && a.reduce((x, y) => x + y, 0) === b.reduce((x, y) => x + y, 0) - 1, tag(`the last 7 days leave it out: ${b.join(' ')} -> ${a.join(' ')}`));
+      }
       await page.evaluate(() => window.scrollTo(0, 0));
       await heCheck('Games with the badge'); await scroll('Games with the badge');
       await shot(page, `fairplay-list-${sfx}`);
