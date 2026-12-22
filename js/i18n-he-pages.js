@@ -26,5 +26,6 @@ export const HE_PAGES = {
   'Your move. The engine plays at full strength.': 'המסע שלך. המנוע משחק בעוצמה מלאה.',
   'Play the coach, the boss, rush, trophies and more': 'משחק מול המאמן, הבוס, מרוץ החידות, הגביעים ועוד',
   'Hours a day, look, sounds, account': 'שעות ביום, מראה, צלילים, חשבון',
+  'A new ⟦0⟧, and the win is safe. Well played!': '⟦0⟧ חדשה, והניצחון בטוח. כל הכבוד!',
   'Drill': 'תרגול', 'Review the lesson': 'חזור על השיעור', 'Back to Openings': 'חזרה לפתיחות',
 };
