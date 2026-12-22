@@ -4,8 +4,6 @@
 const s = (n, one, many) => (n === 1 ? one : many);
 export const T = {
   // the entries
-  openingsRow: 'Prep for an opponent',
-  openingsSub: 'His likely lines, your readiness, a drill and spars',
   prepFor: 'Prep for him',
   prepForSub: 'The lines he is likely to reach against yours, how ready you are, a drill of exactly those moves, and spars against his moves.',
   dateLabel: 'Game date (optional)',
@@ -67,11 +65,6 @@ export const T = {
   noLines: 'Your trees for this colour have no lines against what he plays.',
   dismiss: 'Hide from Today',
   del: 'Delete this prep', delSure: 'Tap again to delete',
-  // the list
-  listTitle: 'Your preps',
-  listNew: 'New prep',
-  listNewSub: 'Scout him, or tell me what he plays',
-  listEmpty: 'No preps yet.',
   // the drill
   drillTitle: 'Drill the prep',
   drillNone: 'No learned moves in these lines yet. Learn them on the tree screen first.',
@@ -90,8 +83,6 @@ export const T = {
   sparTap: 'Tap a game to open it on the board.',
   sparAgain: 'Three more',
   xpWhy: 'prep', // the XP toast: "+5 XP · prep"
-  // Today
-  todayHead: 'Prep for',
 };
 
 // every sentence the screens can show, for the Hebrew test

@@ -3,7 +3,6 @@
 // openings', the trees') are not here: the screens show them as they are.
 export const HE_PREP = {
   'Prep for an opponent': 'הכנה ליריב',
-  'His likely lines, your readiness, a drill and spars': 'הווריאנטים הסבירים שלו, המוכנות שלך, תרגול וספארינג',
   'Prep for him': 'הכנה מולו',
   'The lines he is likely to reach against yours, how ready you are, a drill of exactly those moves, and spars against his moves.': 'הווריאנטים שהוא כנראה יגיע אליהם מול שלך, כמה אתה מוכן, תרגול של בדיוק המסעים האלה, וספארינג נגד המסעים שלו.',
   'Game date (optional)': 'תאריך המשחק (לא חובה)',
@@ -78,10 +77,6 @@ export const HE_PREP = {
   'Hide from Today': 'הסתר ממסך היום',
   'Delete this prep': 'מחק את ההכנה הזו',
   'Tap again to delete': 'לחץ שוב כדי למחוק',
-  'Your preps': 'ההכנות שלך',
-  'New prep': 'הכנה חדשה',
-  'Scout him, or tell me what he plays': 'בדוק אותו, או ספר לי מה הוא משחק',
-  'No preps yet.': 'עוד אין הכנות.',
   'Drill the prep': 'תרגול ההכנה',
   'No learned moves in these lines yet. Learn them on the tree screen first.': 'עוד אין מסעים שלמדת בווריאנטים האלה. קודם תלמד אותם במסך העץ.',
   '⟦0⟧ of ⟦1⟧ right first time': '⟦0⟧ מתוך ⟦1⟧ נכון בפעם הראשונה',
@@ -99,5 +94,4 @@ export const HE_PREP = {
   'Tap a game to open it on the board.': 'תלחץ על משחק כדי לפתוח אותו על הלוח.',
   'Three more': 'עוד שלושה',
   '+⟦0⟧ XP · prep': '+⟦0⟧ XP · הכנה',
-  'Prep for': 'הכנה מול',
 };

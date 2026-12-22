@@ -12,7 +12,7 @@ export const toReview = n => (n === 1 ? '1 move to review' : `${n} moves to revi
 export const reviewLabel = n => (n === 1 ? 'Review 1 move' : `Review ${n} moves`);
 
 // the closed row at the bottom of a page; body: HTML
-export const moreHtml = (body, { open = false, id = 'opmore', cls = 'opmore' } = {}) => `<details class="${cls}" id="${id}"${open ? ' open' : ''}><summary>More</summary><div class="opmorebody">${body}</div></details>`;
+export const moreHtml = (body, { open = false, id = 'opmore', cls = 'opmore', summary = 'More' } = {}) => `<details class="${cls}"${id ? ` id="${id}"` : ''}${open ? ' open' : ''}><summary>${esc(summary)}</summary><div class="opmorebody">${body}</div></details>`;
 
 const act = (main, reason, quiet) => (main || reason ? `<div class="t2act">${main ? `<button type="button" class="t2main" id="${main.id}" data-key="enter">${esc(main.label)}</button>` : ''}
   ${quiet ? `<button type="button" class="alt t2quiet" id="${quiet.id}">${esc(quiet.label)}</button>` : ''}${reason ? `<p class="why">${reason}</p>` : ''}</div>` : '');
@@ -50,3 +50,15 @@ export function openingHtml(o) {
     ${moreHtml(o.more, { open: o.moreOpen })}
     ${act(o.main, o.reason, o.quiet)}</div></div>`;
 }
+
+/* ---------- Next opponent: scouting and preparing are one page ---------- */
+// type his name. site: 'chesscom' | 'lichess'
+export const findHimHtml = ({ site, user, userLabel = 'Username', siteLabel = 'Site' }) => `<div class="opform"><h2>Who do you play?</h2>
+  <input id="scu" class="field" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="${esc(userLabel)}" value="${esc(user)}" aria-label="${esc(userLabel)}">
+  <div class="chips" role="group" aria-label="${esc(siteLabel)}" id="sites">${[['chesscom', 'Chess.com'], ['lichess', 'Lichess']].map(([k, label]) => `<button type="button" class="${site === k ? 'on' : ''}" data-site="${k}" aria-pressed="${site === k}">${label}</button>`).join('')}</div>
+  <button type="button" class="t2main" id="scgo" data-key="enter">Scout him</button><p class="msg" id="scmsg"></p></div>`;
+// or pick a saved one. r: { href, name, facts: [..] }
+const savedRow = r => `<a class="item oprow" href="#${esc(r.href)}"><span class="optext"><b data-notr>${esc(r.name)}</b><small>${spans(r.facts)}</small></span></a>`;
+export const savedHtml = rows => (rows.length ? `<div class="list" id="oppsaved">${rows.map(savedRow).join('')}</div>` : '');
+// body: HTML; page: 'opponent' | 'prep'; act: the main and the quiet button of a prep page
+export const opponentHtml = (body, { page = 'opponent', main = null, quiet = null } = {}) => `<div class="t2 op opp" data-page="${page}"><div class="t2one">${body}${act(main, '', quiet)}</div></div>`;

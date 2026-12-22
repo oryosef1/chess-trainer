@@ -69,7 +69,7 @@ import { initI18n, setLang, getLang, setNames, trNow, heHours, setName } from '.
 import { day as planDay, weekFocus, learnedFirst, gameStart, FIVE_ITEMS } from './day.js';
 import { todayHtml, playHtml, doneHtml, profileButton, backButton } from './todayui.js';
 import { chaptersOf, linesIn, pickNew as pickOpening, nextStep as openingStep, followUp, firstSentence } from './openpage.js';
-import { openingsHtml, openingHtml, moreHtml, reviewLabel, nextReason, textReason } from './openui.js';
+import { openingsHtml, openingHtml, moreHtml, reviewLabel, nextReason, textReason, findHimHtml, savedHtml, opponentHtml } from './openui.js';
 import * as motion from './motion.js';
 import * as PICS from './pics.js';
 import { rankOf, rankAt, nextRankLevel, RANK_IDS, rankImg } from './rank.js';
@@ -3435,25 +3435,31 @@ function scoutBlock(A, T, title, first, site, user) {
   const P = W.stop.P, learned = P && pieceItem(P);
   const L = W.steps.length;
   const verdict = W.stop.kind === 'leaves'
-    ? `<p>At move ${Math.floor((L - 1) / 2) + 1} he plays <b>${esc(W.stop.san)}</b> (${W.stop.n} of ${W.stop.tot} games). <b>That's not in your lines yet.</b></p><div class="row"><button type="button" class="alt" data-an="${esc(W.stop.fen)}">Find the best answer</button></div>`
+    ? `<p><span>At move ${Math.floor((L - 1) / 2) + 1} he plays</span> <b data-notr>${esc(W.stop.san)}</b> <span>(${W.stop.n} of ${W.stop.tot} games).</span> <b>That's not in your lines yet.</b></p><div class="row"><button type="button" class="alt" data-an="${esc(W.stop.fen)}" data-color="${T.side}">Find the best answer</button></div>`
     : W.stop.kind === 'end' ? `<p>He follows your lines to the end of your preparation. You know more here than he does.</p>`
     : `<p>After this he has played different moves every time, so you are on your own from here. Your lines cover this far.</p>`;
-  return `<section class="card"><h2>${esc(title)}</h2><p class="sc-line">${chips || '<span class="soft">No games yet.</span>'}</p>${verdict}
-    ${P ? `<a class="item" href="#${treeOf(P).line}-${P.id}">${ic('book', 'var(--brand)')}<span><b>${esc(P.name)}</b><br><small>${learned ? 'Learned: practise it once more' : 'Your line here: learn it'}</small></span></a>` : ''}</section>`;
+  return moreHtml(`<p class="sc-line">${chips || '<span class="soft">No games yet.</span>'}</p>${verdict}
+    ${P ? `<div class="list"><a class="item" href="#${treeOf(P).line}-${P.id}"><span class="optext"><b>${esc(P.name)}</b><small>${learned ? 'Learned: practise it once more' : 'Your line here: learn it'}</small></span></a></div>` : ''}`, { id: '', cls: 'opmore opblock', summary: title });
+}
+// Next opponent (#scout, #prep): type his name or pick a saved one; #scout-<site>-<user>: what he plays, then "which colour" makes the prep,
+// whose page (vPrep) has his likely lines and one button to practise them
+function savedOpponents() {
+  const preps = prepsAll().map(p => {
+    const R = prepReady(p), d = prepDaysLeft(p);
+    return { href: 'prep-' + p.id, name: p.name, facts: [PT.head(R.n, R.all.pct), p.date ? (d === 0 ? PT.gameToday : d === 1 ? PT.gameTomorrow : d > 1 ? PT.daysLeft(d) : PT.gamePast) : ''] };
+  });
+  const made = new Set(prepsAll().filter(p => p.user).map(p => scoutKey(p.site, p.user)));
+  const seen = (S.meta.scouts || []).filter(x => !made.has(scoutKey(x.site, x.user))).slice(0, 8)
+    .map(x => ({ href: `scout-${x.site}-${x.user}`, name: x.user, facts: ['Scouted before', x.site === 'lichess' ? 'Lichess' : 'Chess.com', x.note || ''] }));
+  return [...preps, ...seen];
 }
 async function vScout(site, ...rest) {
   if (!hasRep()) return vNoRep();
   const user = rest.join('-');
   S.meta.scouts = S.meta.scouts || [];
-  const recent = S.meta.scouts.slice(0, 8);
-  const form = `<section class="card" style="margin-top:8px"><h2>Who do you play?</h2>
-    <p class="note">His recent games (up to 300, no bullet) show what he plays against your lines.</p>
-    <div class="row" role="group" aria-label="Site" id="sites"><button type="button" class="opt ${site !== 'lichess' ? 'on' : ''}" data-site="chesscom" aria-pressed="${site !== 'lichess'}">Chess.com</button><button type="button" class="opt ${site === 'lichess' ? 'on' : ''}" data-site="lichess" aria-pressed="${site === 'lichess'}">Lichess</button></div>
-    <input id="scu" class="field" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Username" value="${esc(user || '')}" aria-label="Username">
-    <div class="row"><button type="button" id="scgo">Scout him</button></div><p class="msg" id="scmsg"></p></section>`;
-  const list = recent.length ? `<section class="card"><h2>Scouted before</h2><div class="list">${recent.map(x => `<a class="item" href="#scout-${x.site}-${esc(x.user)}">${ic('search', 'var(--soft)')}<span><b>${nm(x.user)}</b><br><small>${x.site === 'lichess' ? 'Lichess' : 'Chess.com'}${x.note ? ' · ' + esc(x.note) : ''}</small></span></a>`).join('')}</div></section>` : '';
-  view.innerHTML = `${topbar('Scout an opponent', { close: 'openings' })}<div id="scform">${form}</div><div id="scout"></div>${user ? '' : prepByOpeningHtml() + list}
-    <p class="note">Only use usernames people share with you or show on their own profile.</p>`;
+  const form = findHimHtml({ site: site === 'lichess' ? 'lichess' : 'chesscom', user, userLabel: trNow('Username'), siteLabel: trNow('Site') });
+  view.innerHTML = topbar('Next opponent', { close: 'openings' }) + opponentHtml(`<div id="scform">${form}</div><div id="scout"></div>
+    ${user ? '' : savedHtml(savedOpponents()) + prepByOpeningHtml()}<p class="note">Only use usernames people share with you or show on their own profile.</p>`);
   if (!user) prepByOpeningWire();
   let pick = site === 'lichess' ? 'lichess' : 'chesscom';
   for (const b of view.querySelectorAll('[data-site]')) b.onclick = () => { pick = b.dataset.site; for (const o of view.querySelectorAll('[data-site]')) { o.classList.toggle('on', o === b); o.setAttribute('aria-pressed', o === b); } };
@@ -3476,21 +3482,22 @@ async function vScout(site, ...rest) {
   S.meta.scouts = [{ site: pick, user, at: Date.now() }, ...S.meta.scouts.filter(x => !(x.site === pick && x.user.toLowerCase() === user.toLowerCase()))].slice(0, 30); saveMeta();
   $('#scform').innerHTML = '';
   const start = new Chess(), firsts = SC.choices(A, start).filter(x => x.share >= 0.15).slice(0, 3);
-  const sp = Object.entries(A.speeds).sort((a, b) => b[1] - a[1]).map(([k, v]) => `${v} ${k}`).join(', ');
-  const head = `<section class="card"><div class="tc-top"><b>${nm(user)}</b><span class="tag">${pick === 'lichess' ? 'Lichess' : 'Chess.com'}${A.rating ? ' · ' + A.rating : ''}</span></div>
-    <p class="soft">${A.n} games (${esc(sp)}). As White he scores ${A.scoreW ?? '–'}%, as Black ${A.scoreB ?? '–'}%.${A.last ? ` Last game ${shortDate(A.last * 1000)}.` : ''}</p>
-    <div class="row"><a class="btnlink" href="#scout">Scout someone else</a></div></section>`;
+  const sp = Object.entries(A.speeds).sort((a, b) => b[1] - a[1]).map(([k, v]) => `<span>${v} ${esc(k)}</span>`).join('<i class="opdot" data-notr> · </i>');
+  const mine = prepsAll().filter(p => p.user && scoutKey(p.site, p.user) === scoutKey(pick, user));
+  const head = `<div class="opwho"><b>${nm(user)}</b><span class="tag">${pick === 'lichess' ? 'Lichess' : 'Chess.com'}${A.rating ? ' · ' + A.rating : ''}</span></div>
+    <p class="soft"><span>${A.n} games</span><i class="opdot" data-notr> · </i>${sp}</p><p class="soft"><span>As White he scores ${A.scoreW ?? '–'}%, as Black ${A.scoreB ?? '–'}%.</span>${A.last ? ` <span>Last game</span> <bdi data-notr>${shortDateL(A.last * 1000)}</bdi>` : ''}</p>`;
+  const kept = mine.length ? `<div class="list">${mine.slice(0, 1).map(p => `<a class="item oprow" id="opkept" href="#prep-${p.id}"><span class="optext"><b>Your saved lines for him</b><small>${esc(PT.head(prepReady(p).n, prepReady(p).all.pct))}</small></span></a>`).join('')}</div>` : '';
   const blocks = [];
   blocks.push(scoutBlock(A, slotBook('w'), 'When you have White', [], pick, user));
   for (const f of firsts) {
     const ts = activeTrees().filter(T => T.slot === (f.san === 'e4' ? 'e4' : 'd'));
     for (const T of ts) blocks.push(scoutBlock(A, T, `When you have Black: he plays 1.${f.san} (${Math.round(f.share * 100)}%)${ts.length > 1 ? ' · ' + T.name : ''}`, [f.san], pick, user));
   }
-  if (!firsts.length) blocks.push(`<section class="card"><h2>When you have Black</h2><p class="soft">Not enough games with White to see a pattern.</p></section>`);
-  const weak = A.weak.length ? `<section class="card"><h2>Where he scores badly</h2><p class="soft">Lines he played at least 3 times and scored 40% or less. Steer the game there if you can.</p><div class="list">${A.weak.map(w => `<div class="item"><span><b>${esc(lineText(w.san))}</b><br><small>He was ${w.color === 'w' ? 'White' : 'Black'} · ${Math.round(w.pts / w.n * 100)}% in ${w.n} games</small></span></div>`).join('')}</div></section>` : '';
-  out.innerHTML = head + prepForHtml() + blocks.join('') + weak;
+  if (!firsts.length) blocks.push(`<p class="soft">Not enough games with White to see a pattern.</p>`);
+  const weak = A.weak.length ? moreHtml(`<p class="soft">Lines he played at least 3 times and scored 40% or less. Steer the game there if you can.</p><div class="list">${A.weak.map(w => `<div class="item nochev"><span><b>${esc(lineText(w.san))}</b><br><small>He was ${w.color === 'w' ? 'White' : 'Black'} · ${Math.round(w.pts / w.n * 100)}% in ${w.n} games</small></span></div>`).join('')}</div>`, { id: '', cls: 'opmore opblock', summary: 'Where he scores badly' }) : '';
+  out.innerHTML = head + kept + prepForHtml() + `<div class="opblocks">${blocks.join('')}${weak}</div><a class="opelse" href="#scout">Scout someone else</a>`;
   prepForWire(pick, user);
-  for (const b of out.querySelectorAll('[data-an]')) b.onclick = () => { S.analysisFen = b.dataset.an; S.analysisColor = b.closest('section').querySelector('h2').textContent.includes('White') ? 'w' : 'b'; S.analysisBack = location.hash.slice(1); go('analysis'); };
+  for (const b of out.querySelectorAll('[data-an]')) b.onclick = () => { S.analysisFen = b.dataset.an; S.analysisColor = b.dataset.color; S.analysisBack = location.hash.slice(1); go('analysis'); };
 }
 
 /* ---- prep for an opponent (docs/specs/2026-12-18-prep.md): his likely lines against your trees, your readiness, a drill, spars against his moves ---- */
@@ -3579,10 +3586,10 @@ function prepReady(prep) {
 }
 
 /* -- the entries -- */
-// on a scout's result: Prep for him (his games)
-const prepForHtml = () => `<section class="card" id="prepfor"><h2>${esc(PT.prepFor)}</h2><p class="soft">${esc(PT.prepForSub)}</p>
-  <label class="soft" for="pdate">${esc(PT.dateLabel)}</label><input type="date" id="pdate" class="field" min="${localDate()}">
-  <div class="row"><button type="button" data-pc="w">${esc(PT.imWhite)}</button><button type="button" class="alt" data-pc="b">${esc(PT.imBlack)}</button><button type="button" class="alt" data-pc="both">${esc(PT.both)}</button></div><p class="msg" id="pmsg"></p></section>`;
+// on a scout's result: the colour you play makes the prep from his games
+const prepForHtml = () => `<section class="opfor" id="prepfor"><label class="soft" for="pdate">${esc(PT.dateLabel)}</label><input type="date" id="pdate" class="field" min="${localDate()}">
+  <h2>Which colour do you play?</h2><div class="chips" role="group">${[['w', PT.imWhite], ['b', PT.imBlack], ['both', PT.both]].map(([c, label]) => `<button type="button" data-pc="${c}">${esc(label)}</button>`).join('')}</div>
+  <p class="soft">${esc(PT.prepForSub)}</p><p class="msg" id="pmsg"></p></section>`;
 function prepForWire(site, user) {
   for (const b of view.querySelectorAll('[data-pc]')) b.onclick = async () => {
     $('#pmsg').className = 'msg'; $('#pmsg').textContent = PT.making;
@@ -3593,13 +3600,12 @@ function prepForWire(site, user) {
   };
 }
 // "No username? Tell me what he plays": his name, your colour, a date, his openings by name
-const prepByOpeningHtml = () => `<section class="card" id="byop"><h2>${esc(PT.byHead)}</h2>
-  <input id="bname" class="field" autocomplete="off" maxlength="40" placeholder="${esc(trNow(PT.byName))}" aria-label="${esc(trNow(PT.byName))}">
+const prepByOpeningHtml = () => moreHtml(`<input id="bname" class="field" autocomplete="off" maxlength="40" placeholder="${esc(trNow(PT.byName))}" aria-label="${esc(trNow(PT.byName))}">
   <div class="chips" role="group" id="bcol"><button type="button" class="on" data-c="w">${esc(PT.imWhite)}</button><button type="button" data-c="b">${esc(PT.imBlack)}</button></div>
   <label class="soft" for="bdate">${esc(PT.dateLabel)}</label><input type="date" id="bdate" class="field" min="${localDate()}">
   <input id="bq" class="field" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="${esc(trNow(PT.byOpening))}" aria-label="${esc(trNow(PT.byOpening))}">
   <div class="list psug" id="bsug"></div><div id="bchips"></div>
-  <div class="row"><button type="button" id="bgo">${esc(PT.byGo)}</button></div><p class="msg" id="bmsg"></p></section>`;
+  <button type="button" class="alt" id="bgo">${esc(PT.byGo)}</button><p class="msg" id="bmsg"></p>`, { id: 'byop', summary: PT.byHead });
 function prepByOpeningWire() {
   let color = 'w'; const picked = [];
   for (const b of view.querySelectorAll('#bcol [data-c]')) b.onclick = () => { color = b.dataset.c; for (const o of view.querySelectorAll('#bcol [data-c]')) o.classList.toggle('on', o === b); };
@@ -3628,7 +3634,7 @@ function prepByOpeningWire() {
 
 /* -- the page -- */
 function vPrep(id) {
-  if (!id) return vPrepList();
+  if (!id) return vScout();
   const prep = prepById(id); if (!prep) return go('prep');
   const sid = SID, back = 'prep-' + prep.id, R = prepReady(prep), dl = prepDaysLeft(prep);
   const when = prep.date ? (dl === 0 ? PT.gameToday : dl === 1 ? PT.gameTomorrow : dl > 1 ? PT.daysLeft(dl) : PT.gamePast) : '';
@@ -3638,10 +3644,9 @@ function vPrep(id) {
   const srcLine = prep.mode === 'games' ? `<p class="soft">${esc(PT.fromGames(prep.parts[0].n, prep.parts[0].slow))}</p>`
     : `<p class="soft"><span>${esc(PT.fromOpenings)}</span> <span data-notr>${esc(prep.openings.join(' · '))}</span></p>`;
   const reason = prep.mode === 'opening' ? prep.parts.filter(pt => pt.why && pt.why.length).map(pt => `<p class="soft prepwhy"><b><bdi data-notr>${esc(PR.shortName(prep.openings[0]))}</bdi></b><span>:</span> <span>${esc(PT.why(pt.why.map(m => '...' + m)))}</span></p>`).join('') : '';
-  const head = `<section class="card prephead"><div class="prep-top"><b data-notr>${esc(prep.name)}</b>${src}</div>${srcLine}${reason}
+  const head = `<section class="prephead"><div class="opwho"><b data-notr>${esc(prep.name)}</b>${src}</div>${srcLine}${reason}
     ${when ? `<p class="soft" id="pwhen">${esc(when)}</p>` : ''}
-    <p><b>${esc(PT.head(R.n, R.all.pct))}</b></p><div class="meter"><i class="good" style="width:${R.all.pct}%"></i></div>
-    ${sparOppRow()}<div class="row"><button type="button" id="pdrill">${esc(PT.drill)}</button><button type="button" class="alt" id="pspar">${esc(PT.spar)}</button>${qm(`<p class="note">${esc(PT.drillSub)}</p><p class="note">${esc(PT.sparSub)}</p>`)}</div></section>`;
+    <p><b>${esc(PT.head(R.n, R.all.pct))}</b></p><div class="meter"><i class="good" style="width:${R.all.pct}%"></i></div></section>`;
   const parts = prep.parts.map((pt, pi) => {
     const t = prep.parts.length > 1 ? (pt.side === 'w' ? PT.whenWhite : PT.whenBlack) : PT.linesHead;
     const rows = pt.lines.map((L, k) => {
@@ -3658,20 +3663,24 @@ function vPrep(id) {
         if (h.reply && h.score && h.score.n >= 3) out.push(`<p>${esc(PT.habitScore(lineText([h.usual, h.reply.san], h.ply), pct0(h.score.pts, h.score.n), h.score.n))}</p>`);
         return `<div class="helpbox warn" id="habit">${out.join('')}</div>`;
       })() : '';
-    const gaps = pt.gaps.length ? `<section class="card"><h2>${esc(PT.gapsHead)}</h2><p class="note">${esc(PT.surNote)}</p><div class="list prepgaps">${pt.gaps.map((g, k) => {
+    const gaps = pt.gaps.length ? moreHtml(`<p class="note">${esc(PT.surNote)}</p><div class="list prepgaps">${pt.gaps.map((g, k) => {
       const mv = SP.plyText(g.path.length, g.san), have = !!S.deck[prepSurId(g)];
       return `<div class="item nochev prepgap" data-gap="${pi}:${k}"><span><small data-notr>${esc(lineText(g.path))}</small><br><b>${esc(prep.mode === 'games' ? PT.gapGames(mv, Math.round(g.share * 100)) : PT.gapOpening(mv))}</b><br><small class="gbest">${esc(PT.finding)}</small></span></div>
-        <div class="row"><button type="button" class="alt" data-gsur="${pi}:${k}"${have ? ' disabled' : ''}>${esc(have ? PT.inSur : PT.addSur)}</button><button type="button" class="alt" data-gan="${pi}:${k}">${esc(PT.openBoard)}</button></div>`;
-    }).join('')}</div></section>` : '';
-    const wrong = prep.mode === 'games' ? `<section class="card" id="pwrong-${pi}"><h2>${esc(PT.wrongHead)}</h2><div class="list pwrong"><p class="soft">${esc(PT.wrongWait)}</p></div></section>` : '';
+        <div class="row"><button type="button" class="ghost" data-gsur="${pi}:${k}"${have ? ' disabled' : ''}>${esc(have ? PT.inSur : PT.addSur)}</button><button type="button" class="ghost" data-gan="${pi}:${k}">${esc(PT.openBoard)}</button></div>`;
+    }).join('')}</div>`, { id: '', cls: 'opmore opblock pgaps', summary: PT.gapsHead }) : '';
+    const wrong = prep.mode === 'games' ? moreHtml(`<div class="list pwrong"><p class="soft">${esc(PT.wrongWait)}</p></div>`, { id: `pwrong-${pi}`, cls: 'opmore opblock pwrongbox', summary: PT.wrongHead }) : '';
     // the crests of the trees its lines go through (else of his trees of that colour), beside the part's title
     const tk = [...new Set(pt.lines.flatMap(L => L.trees || []))], crs = PICS.crestsOf(tk.length ? tk.map(k => TREES[k]) : sideTrees(pt.side)).slice(0, 2);
-    return `<section class="card prepart"><h2>${crs.map(id => PICS.img('crest', id, { size: 30, lang: getLang(), cls: 'crest' })).join('')}${esc(t)}</h2>${habit}${pt.lines.length ? `<p class="note">${esc(PT.linesNote)}</p><div class="list">${rows}</div>` : `<p class="soft">${esc(PT.noLines)}</p>`}</section>${gaps}${wrong}`;
+    return `<section class="prepart"><h2>${crs.map(id => PICS.img('crest', id, { size: 30, lang: getLang(), cls: 'crest' })).join('')}${esc(t)}</h2>${habit}${pt.lines.length ? `<p class="note">${esc(PT.linesNote)}</p><div class="list">${rows}</div>` : `<p class="soft">${esc(PT.noLines)}</p>`}</section>${gaps}${wrong}`;
   }).join('');
   const notLearned = R.all.total - R.all.known;
-  const foot = `<section class="card"><label class="soft" for="pdate2">${esc(PT.dateLabel)}</label><input type="date" id="pdate2" class="field" value="${esc(prep.date || '')}">
-    <div class="row">${prep.date && !prep.dismissed && dl >= 0 ? `<button type="button" class="alt" id="phide">${esc(PT.dismiss)}</button>` : ''}<button type="button" class="ghost" id="pdel">${esc(PT.del)}</button></div></section>`;
-  view.innerHTML = `${topbar(PT.title, { sub: PT.against, subName: prep.name, close: 'prep' })}${head}${notLearned ? `<p class="note" id="pnotl">${esc(PT.notLearned(notLearned))}</p>` : ''}${parts}${foot}`;
+  const rest = `${sparOppRow()}<p class="note">${esc(PT.drillSub)}</p><p class="note">${esc(PT.sparSub)}</p>
+    <label class="soft" for="pdate2">${esc(PT.dateLabel)}</label><input type="date" id="pdate2" class="field" value="${esc(prep.date || '')}">
+    ${prep.mode === 'games' && prep.user ? `<a class="opelse" id="prescout" href="#scout-${prep.site}-${esc(prep.user)}">Scout him again</a>` : ''}
+    <div class="row">${prep.date && !prep.dismissed && dl >= 0 ? `<button type="button" class="ghost" id="phide">${esc(PT.dismiss)}</button>` : ''}<button type="button" class="ghost" id="pdel">${esc(PT.del)}</button></div>`;
+  view.innerHTML = topbar('Next opponent', { sub: PT.against, subName: prep.name, close: 'prep' })
+    + opponentHtml(`${head}${notLearned ? `<p class="note" id="pnotl">${esc(PT.notLearned(notLearned))}</p>` : ''}${parts}${moreHtml(rest)}`,
+      { page: 'prep', main: { id: 'pdrill', label: 'Practise his lines' }, quiet: { id: 'pspar', label: PT.spar } });
   if (window.__ct) window.__ct.prep = { id: prep.id, prep, ready: R };
   $('#pdrill').onclick = () => prepDrill(prep);
   wireSparOpp(view); $('#pspar').onclick = () => prepSparStart(prep);
@@ -3745,13 +3754,6 @@ function prepAddSurprise(prep, pt, g) {
   const item = { id, kind: 'sur', fen: c.fen(), his: plyLabel(L, g.san), book: g.replies.map(m => plyLabel(L, m)).join(' or '), tree: treeKey(T) || T.key, gameId: null, opp: prep.name, lastUci: mv.from + mv.to + (mv.promotion || ''), mine: null, due: localDate(), step: -1, reps: 0, lapses: 0, prep: prep.id };
   S.deck[id] = item; store.put('deck', id, item).catch(() => {});
 }
-function vPrepList() {
-  const L = prepsAll();
-  view.innerHTML = `${topbar(PT.listTitle, { close: 'openings' })}
-    <div class="list" style="margin-top:12px"><a class="item" href="#scout">${ic('search', 'var(--a-openings)')}<span><b>${esc(PT.listNew)}</b><br><small>${esc(PT.listNewSub)}</small></span></a></div>
-    ${L.length ? `<section class="card"><div class="list">${L.map(p => { const R = prepReady(p), dl = prepDaysLeft(p); return `<a class="item" href="#prep-${p.id}"><span><b data-notr>${esc(p.name)}</b><br><small>${esc(PT.head(R.n, R.all.pct))}</small>${p.date ? `<br><small>${esc(dl === 0 ? PT.gameToday : dl === 1 ? PT.gameTomorrow : dl > 1 ? PT.daysLeft(dl) : PT.gamePast)}</small>` : ''}</span></a>`; }).join('')}</div></section>` : `<p class="soft">${esc(PT.listEmpty)}</p>`}`;
-}
-
 /* -- Drill: exactly these lines' cards, due or not, until each is right once; a card is graded at most once a day (a normal review) -- */
 function prepDrill(prep) {
   const R = prepReady(prep), cards = Object.fromEntries(oppTrees().map(T => [T.key, cardsOf(T)]));
