@@ -34,7 +34,9 @@ export async function he({ url, browser }) {
     await page.evaluate(() => { const gs = [...window.__ct.S.games].sort((a, b) => b.end - a.end); ['Hint', 'Light', 'Start', 'Random'].forEach((n, i) => { if (gs[i]) gs[i].opp = n; }); });
     const want = await page.evaluate(() => window.__ct.S.games.map(g => g.opp));
     await go(page, 'me', 500); await go(page, 'games', 1500);
-    const shown = await page.$$eval('a.item > span > b', bs => bs.map(b => ({ t: b.textContent.trim(), bdi: !!b.querySelector('bdi'), notr: !!b.querySelector('[data-notr]') || b.hasAttribute('data-notr') })));
+    // the game rows only (the Analysis board row is no opponent); the page shows 15 and "Show more" adds the rest; the rating stands beside the name
+    for (let i = 0; i < 3; i++) await click('#gmore', 400);
+    const shown = await page.$$eval('a.p5game .p5tx > b', bs => bs.map(b => ({ t: (b.querySelector('bdi') || b).textContent.trim(), bdi: !!b.querySelector('bdi'), notr: !!b.querySelector('[data-notr]') || b.hasAttribute('data-notr') })));
     const listed = shown.filter(x => x.t.length > 0);
     const strange = listed.filter(x => !want.includes(x.t));
     check('names: every opponent in Games shows exactly as written (' + listed.length + ' rows)', listed.length > 20 && strange.length === 0, strange.slice(0, 5).map(x => x.t).join(', '));

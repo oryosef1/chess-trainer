@@ -22,5 +22,6 @@ export const HE_PAGES = {
   'lost ⟦0⟧': 'הפסדים: ⟦0⟧',
   'last week': 'בשבוע שעבר', 'Last week': 'בשבוע שעבר',
   'Play the coach, the boss, rush, trophies and more': 'משחק מול המאמן, הבוס, מרוץ החידות, הגביעים ועוד',
+  'Hours a day, look, sounds, account': 'שעות ביום, מראה, צלילים, חשבון',
   'Drill': 'תרגול', 'Review the lesson': 'חזור על השיעור', 'Back to Openings': 'חזרה לפתיחות',
 };
