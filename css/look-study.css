@@ -63,7 +63,7 @@ html[data-look=study] body.session :is(#act,#actions) > a > button:not(.alt):not
 html[data-look=study] button:focus-visible,html[data-look=study] a:focus-visible,html[data-look=study] textarea:focus-visible,html[data-look=study] input:focus-visible{outline:2px solid var(--ink);outline-offset:2px}
 html[data-look=study] body.session :is(#act,#actions,.actions){background:var(--bg);border-top:var(--line-w) solid var(--line)}
 html[data-look=study] body.session .actions button{min-height:44px}
-html[data-look=study] .btnlink,html[data-look=study] .contplan{border-radius:var(--r-btn)}
+html[data-look=study] .btnlink{border-radius:var(--r-btn)}
 html[data-look=study] .btnlink span{background:var(--tonal-2);color:var(--ink)}
 html[data-look=study] input[type=file]::file-selector-button{color:var(--brand-ink);border-radius:var(--r-btn)}
 
@@ -88,10 +88,9 @@ html[data-look=study] .ic{position:relative;background:var(--tonal);color:var(--
 html[data-look=study] .ic svg{stroke-width:1.6}
 html[data-look=study] .card{margin-bottom:20px}
 html[data-look=study] .stat b{font-weight:600;letter-spacing:-.02em}
-html[data-look=study] .ratecard svg polyline{stroke:var(--ink);stroke-width:1.6}
 html[data-look=study] .tile .pi{background:var(--tonal)}
 /* bars: 4px, square-ish, graphite on a line */
-html[data-look=study] .progress,html[data-look=study] .meter,html[data-look=study] .segs i{border-radius:1px}
+html[data-look=study] .progress,html[data-look=study] .meter{border-radius:1px}
 html[data-look=study] .progress{background:var(--line)}
 html[data-look=study] .progress i{background:var(--ink);border-radius:1px}
 html[data-look=study] .meter{height:4px;background:var(--line)}
@@ -139,11 +138,8 @@ html[data-look=study] .hero .eyebrow{color:var(--soft)}
 html[data-look=study] .hero.next .eyebrow{font-size:calc(13px*var(--desk-scale,1));align-items:center}
 html[data-look=study] .hero.next .eyebrow span:first-child{background:var(--acc);color:var(--acc-ink);font-size:calc(12px*var(--desk-scale,1));font-weight:600;line-height:1.5;padding:0 6px;border-radius:3px;text-transform:uppercase;letter-spacing:.06em}
 html.rtl[data-look=study] .hero.next .eyebrow span:first-child{letter-spacing:0}
-html[data-look=study] .hero.next .plan-bar{height:4px;margin-bottom:14px}
 html[data-look=study] .hero.next .nx h2{font-size:calc(20px*var(--desk-scale,1));letter-spacing:-.02em}
 html[data-look=study] .hero.urgent .nx h2::after{content:"";display:inline-block;width:7px;height:7px;border-radius:50%;background:var(--bad);margin-inline-start:8px;vertical-align:.2em}
-
-html[data-look=study] .segs i{height:4px}
 
 /* ---- the board frame (never its size) */
 @media (min-width:601px){html[data-look=study] .board{border-radius:4px}}

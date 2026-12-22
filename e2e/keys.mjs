@@ -143,7 +143,7 @@ export async function keys({ url, browser }) {
       // his newest game a loss 10 minutes ago, the rules on, nothing left to review: the break line
       await page.evaluate(() => { const { S } = window.__ct, g = S.games[0]; S.meta.rules = true; S.cls[g.id].score = 0; g.end = Math.round(Date.now() / 1000) - 600; for (const x of S.games) S.reviews[x.id] = { ...S.reviews[x.id], done: true }; });
       for (const look of ['club', 'arcade', 'study', 'classic']) {
-        await go(page, 'settings', 1200);
+        await go(page, 'settings-look', 1200);
         const b = await page.$(`#lookcard [data-pick="${look}"]`); if (b) { await b.click(); await sleep(page, 600); }
         await go(page, 'train', 500); await go(page, 'today', 2500);
         const bn = await page.evaluate(() => [...document.querySelectorAll('#view .t2note')].map(p => p.textContent.trim()));

@@ -28,7 +28,7 @@ export async function ready({ url, browser }) {
     {
       const { page, close } = await launch({ phone: true, lang, baseURL: url, browser }); const errs = errors(page);
       const outside = []; page.on('request', r => { if (!r.url().startsWith(url) && !/^(data|blob):/.test(r.url()) && !/gstatic|googleapis/.test(r.url())) outside.push(r.url()); });
-      await openApp(page, 'settings');
+      await openApp(page, 'settings-training');
       check(`${lang} settings: the reminder card and its button are there`, !!(await page.$('#remind-s .remindbtn')) && (await page.inputValue('#remind-s .remindat')) === '18:00', await page.inputValue('#remind-s .remindat').catch(() => 'no input'));
       if (lang === 'he') check('he settings: the button and note are in Hebrew', HEB.test(await page.textContent('#remind-s .remindbtn')) && HEB.test(await page.textContent('#remindcard .note')), await page.textContent('#remindcard'));
       await page.fill('#remind-s .remindat', '07:45'); await page.dispatchEvent('#remind-s .remindat', 'change');
@@ -64,10 +64,10 @@ export async function ready({ url, browser }) {
     {
       const { page, close } = await launch({ phone: true, lang, baseURL: url, browser }); const errs = errors(page);
       const dialogs = []; page.on('dialog', d => { dialogs.push(d.message()); d.dismiss(); });
-      await page.goto(`${url}/?dev#settings`); await page.waitForFunction(() => window.__boot === '' && document.querySelector('#view')?.children.length > 0, null, { timeout: 30000 }); await sleep(900);
+      await page.goto(`${url}/?dev#settings-data`); await page.waitForFunction(() => window.__boot === '' && document.querySelector('#view')?.children.length > 0, null, { timeout: 30000 }); await sleep(900);
       check(`${lang} delete: without the flag there is no Delete card`, !(await page.$('#delcard')));
       const reload = lang === 'he'; // one language runs the real sign-out and reload
-      await page.goto(`${url}/?dev&deldata${reload ? '' : '&nodelreload'}#settings`); await page.waitForFunction(() => window.__boot === '' && document.querySelector('#view')?.children.length > 0, null, { timeout: 30000 }); await sleep(900);
+      await page.goto(`${url}/?dev&deldata${reload ? '' : '&nodelreload'}#settings-data`); await page.waitForFunction(() => window.__boot === '' && document.querySelector('#view')?.children.length > 0, null, { timeout: 30000 }); await sleep(900);
       check(`${lang} delete: with ?deldata on localhost the card shows`, !!(await page.$('#deldata')));
       if (lang === 'he') check('he delete: the card is in Hebrew', HEB.test(await page.textContent('#delcard')), await page.textContent('#delcard'));
       await page.evaluate(() => { __ct.store.put('deck', 'ready-1', { id: 'ready-1', kind: 'x' }); __ct.store.put('games', 'ready-g', { id: 'ready-g' }); __ct.store.put('reviews', 'ready-g', { id: 'ready-g' }); });

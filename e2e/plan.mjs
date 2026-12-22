@@ -31,7 +31,7 @@ export async function plan({ url, browser }) {
     const errs = errors(page);
     await openApp(page, 'today');
     // a fresh profile: the hours default to 5 (the chip in Settings), nothing is saved until one is picked
-    await go(page, 'settings', 900);
+    await go(page, 'settings-training', 900);
     check(`${dev}: no saved hours yet, the 5 h chip is the chosen one`, await page.evaluate(() => __ct.S.meta.dayHours == null) && await page.$eval('#hrsset button.on', b => b.dataset.h) === '5');
     await go(page, 'today', 900);
     if (backup) await loadBackup(page, backup);

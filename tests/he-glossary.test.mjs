@@ -80,7 +80,7 @@ const read = f => fs.readFileSync(root + f, 'utf8');
 const DICT = (() => { const s = read('js/i18n.js'), a = s.indexOf('const DICT = {'), b = s.indexOf('\n};', a); return new Function('return ' + s.slice(a + 13, b + 3))(); })();
 const heOf = k => HE[k] ?? DICT[k];
 // every literal button label in the app (<button ...>Label</button>), as the code writes it
-const STATIC_BUTTONS = [...new Set(['js/app.js', 'js/rvlines.js'].flatMap(f => [...read(f).matchAll(/<button\b[^>]*>([^<${}]+)<\/button>/g)].map(m => m[1].trim().replace(/\\'/g, "'"))))].filter(t => /[A-Za-z]/.test(t));
+const STATIC_BUTTONS = [...new Set(['js/app.js', 'js/rvlines.js', 'js/settingsui.js'].flatMap(f => [...read(f).matchAll(/<button\b[^>]*>([^<${}]+)<\/button>/g)].map(m => m[1].trim().replace(/\\'/g, "'"))))].filter(t => /[A-Za-z]/.test(t));
 // Buttons and tiles whose label is a command, by hand: the ones set by a variable that the scan above cannot see (js/*text.js, drill names, the tree and plan buttons).
 const BUTTON_KEYS = [
   'Start', 'Check', 'Review now', 'Learn it', 'Show answer', 'Try again', 'Undo', 'Restart', 'Skip', 'Play', 'Play on', 'Play on from here', 'Analyze here', 'Continue',

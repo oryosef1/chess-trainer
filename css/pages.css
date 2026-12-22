@@ -79,6 +79,33 @@ html.rtl .p5 .p5tx > small{unicode-bidi:isolate}
 .p5 .mepage .card .item b,.p5 .mepage .card .item .sksum{font-size:calc(17px*var(--desk-scale,1))}
 .p5streak{font-size:calc(14px*var(--desk-scale,1));color:var(--soft);text-align:center}
 
+/* Settings and Import (step 6): the same frame and the same four sizes; the cards keep their controls, one rhythm inside */
+.p5[data-page^="settings"] > .card,.p5[data-page="import"] > .card{margin:0}
+.p5[data-page^="settings"] .card > * + *,.p5[data-page="import"] .card > * + *{margin-top:8px}
+/* (#view: the four sizes hold under every look and every set, which have their own label and small-text sizes) */
+#view .p5:is([data-page^="settings"],[data-page="import"]) :is(h2,.sectitle){text-transform:none;letter-spacing:normal}
+#view .p5:is([data-page^="settings"],[data-page="import"]) h2{color:var(--ink);font-size:calc(20px*var(--desk-scale,1))}
+#view .p5:is([data-page^="settings"],[data-page="import"]) :is(.sectitle,.item b,.opt,.opt b,.opt span,.chips button,summary b,.field,textarea,.alt,.btnlink,.sndplay){font-size:calc(17px*var(--desk-scale,1))}
+#view .p5:is([data-page^="settings"],[data-page="import"]) :is(small,small span,.note,.note span,.tag,.msg,.helpbox p,.opt.settile .stnm,.opt.shapeopt > span,.opt .vo-pv){font-size:calc(14px*var(--desk-scale,1))}
+#view .p5[data-page^="settings"] .opt :is(.aa,.lp-aa){font-size:calc(20px*var(--desk-scale,1))}
+#view .p5[data-page^="settings"] .opt .aa.big2{font-size:calc(28px*var(--desk-scale,1))}
+/* the Large text setting: one step up, inside the same four */
+body.tx-l #view .p5:is([data-page^="settings"],[data-page="import"]) :is(small,small span,.note,.note span,.tag,.msg,.helpbox p){font-size:calc(17px*var(--desk-scale,1))}
+body.tx-l #view .p5:is([data-page^="settings"],[data-page="import"]) :is(.item b,summary b){font-size:calc(20px*var(--desk-scale,1))}
+.p5[data-page^="settings"] .opts.two{grid-template-columns:repeat(2,minmax(0,1fr))}
+.p5[data-page^="settings"] .lookopts{margin-bottom:0}
+.p5[data-page^="settings"] .opt:not(.lookopt,.voiceopt){justify-content:center}
+/* the steps of bringing in a file are rows, not buttons: the page keeps one main button */
+#view .p5:is([data-page^="settings"],[data-page="import"]) .btnlink{background:var(--surface);color:var(--ink);border:1px solid var(--line);box-shadow:none}
+#view .p5:is([data-page^="settings"],[data-page="import"]) .btnlink span{background:color-mix(in srgb,var(--ink) 10%,transparent);color:var(--ink)}
+.p5 .setprev{width:100%;margin-block:0}
+@media (max-width:559px){.p5 .setgal{grid-template-columns:repeat(4,minmax(0,1fr))}.p5 .settile{padding:4px}}
+/* rows and switches on one surface */
+.p5list > .item{margin:0;min-height:60px;border-radius:0;background:none;box-shadow:none}
+.p5list > .item + .item{border-top:var(--line-w) solid var(--line)}
+/* the page's own drawing rule (css/today.css .t2 svg) is for icons: a board and the set and shape pictures keep their own paint */
+.p5 .board svg,.p5 svg.cltile,.p5 svg.shapeprev{fill:initial;stroke:initial;stroke-width:initial;stroke-linecap:initial;stroke-linejoin:initial}
+
 /* a computer: a calm column; in the list beside a game or a page (js/app.js deskSplit) the days and Profile's cards in two */
 @media (min-width:1000px){
   main > .t2.p5{width:100%;max-width:calc(720px*var(--desk-scale,1));margin-inline:auto}

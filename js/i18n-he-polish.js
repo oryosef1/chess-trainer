@@ -3,7 +3,6 @@
 export const HE_POLISH = {
   "What is this?": "מה זה?",
   "Last game: ⟦0⟧, ⟦1⟧": "המשחק האחרון: ⟦0⟧, ⟦1⟧",
-  "His recent games (up to ⟦0⟧, no bullet) show what he plays against your lines.": "המשחקים האחרונים שלו (עד ⟦0⟧, בלי בולט) מראים מה הוא משחק נגד הווריאנטים שלך.",
   "⟦0⟧ of ⟦1⟧ lines": "⟦0⟧ מתוך ⟦1⟧ וריאנטים",
   "⟦0⟧ of ⟦1⟧ moves": "⟦0⟧ מתוך ⟦1⟧ מסעים",
   "⟦0⟧ moves": "⟦0⟧ מסעים",

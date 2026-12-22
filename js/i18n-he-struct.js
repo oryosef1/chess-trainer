@@ -195,7 +195,6 @@ export const HE_STRUCT = {
   "Not what the master played, and not as strong. One more try.": "לא מה שהמאסטר שיחק, וגם לא חזק כמוהו. עוד ניסיון אחד.",
   "⟦0⟧ key moment left. Step through, or jump to the next question.": "נשאר רגע חשוב אחד. עבור על המשחק, או דלג לשאלה הבאה.",
   "All master games": "כל משחקי המאסטרים",
-  "Tactics, mates, plans, structures": "טקטיקה, מטים, תוכניות, מבנים",
   "+⟦0⟧ XP · structure": "+⟦0⟧ נק׳ ניסיון · מבנה",
   "Move ⟦0⟧: what did Dominguez Perez play?": "מסע ⟦0⟧: מה שיחק Dominguez Perez?",
   "Dominguez Perez played ⟦0⟧.": "Dominguez Perez שיחק ⟦0⟧.",

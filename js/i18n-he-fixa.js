@@ -8,7 +8,6 @@ export const HE_FIXA = {
   'Blunders: ⟦0⟧.': 'טעויות גסות: ⟦0⟧.',
   'No blunders. Smaller mistakes: ⟦0⟧.': 'אין טעויות גסות. טעויות קטנות יותר: ⟦0⟧.',
   'No blunders.': 'אין טעויות גסות.',
-  'Gave up': 'ויתרת',
   "You played ⟦0⟧. Find White's best reply.": 'שיחקת ⟦0⟧. תמצא את התשובה הטובה ביותר של הלבן.',
   "You played ⟦0⟧. Find Black's best reply.": 'שיחקת ⟦0⟧. תמצא את התשובה הטובה ביותר של השחור.',
   '⟦0⟧ is not it: you answer ⟦1⟧, and his chances fall from ⟦2⟧ to ⟦3⟧. Try once more.': '⟦0⟧ לא נכון: אתה עונה ⟦1⟧, והסיכויים שלו יורדים מ־⟦2⟧ ל־⟦3⟧. תנסה עוד פעם.',

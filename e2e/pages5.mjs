@@ -15,7 +15,7 @@ const OLD = {
   'tr-endgames': 'endgames', 'tr-lessons': 'lessons', endgames: 'endgames', lessons: 'lessons', models: 'mastergames', games: 'games', me: 'profile',
   progress: 'profile', 'tr-play': '.pagehead h1', extras: '.pagehead h1', trades: '.topbar', rookend: '.topbar', villains: '.topbar', analysis: '.board',
   import: '#view input', 'me-weeks': '.topbar', 'me-ratings': '#me-ratings', 'me-level': '.topbar', 'me-lines': '.topbar', 'me-spots': '.topbar',
-  'me-data': '.topbar', 'me-skills': '.topbar', week: '#view h1, #view h2', structure: 'structure',
+  'me-data': 'settings-data', settings: 'settings', 'me-skills': '.topbar', week: '#view h1, #view h2', structure: 'structure',
 };
 
 const measure = page => page.evaluate(() => {
@@ -171,7 +171,8 @@ export async function pages5({ url, browser: given } = {}) {
       const me = await page.evaluate(() => ({ ids: [...document.querySelectorAll('#mepage > section')].map(s => s.id), rows: [...document.querySelectorAll('#me-details a')].map(a => a.getAttribute('href')),
         spots: document.querySelectorAll('#me-focus [data-fz]').length, screens: document.documentElement.scrollHeight / innerHeight }));
       check(me.ids.filter(i => i !== 'me-focus').join() === 'me-top,me-week,me-skill,me-details', `rating, the week, the skills, the rows (${me.ids})`);
-      for (const h of ['#me-spots', '#me-weeks', '#me-ratings', '#me-level', '#me-data', '#extras', '#settings']) check(me.rows.includes(h), `Profile has the row ${h}`);
+      for (const h of ['#me-spots', '#me-weeks', '#me-ratings', '#me-level', '#extras', '#settings']) check(me.rows.includes(h), `Profile has the row ${h}`);
+      await go('settings'); check(await page.$('#view a[href="#settings-data"]'), 'Your data is reached through Settings'); await go('me');
       check(me.spots <= 3, `at most 3 weak spots (${me.spots})`);
       row.profile = +me.screens.toFixed(2);
       if (me.spots) {
@@ -186,7 +187,9 @@ export async function pages5({ url, browser: given } = {}) {
       /* every old address */
       for (const [hash, want] of Object.entries(OLD)) {
         await go('today', 250); await go(hash, 800);
-        const ok = /^[a-z]+$/.test(want) ? await pageName() === want : !!(await page.$(`#view ${want.replace(/^#view /, '')}`)) || !!(await page.$(want));
+        // a page of Settings: the last page drawn, as on a wide computer Profile's list stands beside it
+        const last = () => page.evaluate(() => [...document.querySelectorAll('#view [data-page]')].at(-1)?.dataset.page || '');
+        const ok = /^settings(-[a-z]+)?$/.test(want) ? await last() === want : /^[a-z]+$/.test(want) ? await pageName() === want : !!(await page.$(`#view ${want.replace(/^#view /, '')}`)) || !!(await page.$(want));
         check(ok, `#${hash} lands on ${want} (${await page.evaluate(() => document.querySelector('#view [data-page]')?.dataset.page || document.querySelector('#view h1, #view h2, .topbar .tt b')?.textContent || '')})`);
       }
       check(!errs.list.length, `no errors (${errs.list.slice(0, 3).join(' | ')})`);

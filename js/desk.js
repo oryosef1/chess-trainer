@@ -9,7 +9,7 @@ export const deskScale = h => (h >= 1300 ? 1.4 : h >= 1000 ? 1.1 : 1);
 // Me's sub-pages: on a computer they open in the pane beside the Me page. A new sub-page of Me registers here (the roast stays full screen):
 // ME_PAGES are routes of their own, ME_SUBS the Details pages of Me (#me-<sub>, vProgress(sub)).
 export const ME_PAGES = ['week', 'trophies', 'villains', 'settings', 'extras'];
-export const ME_SUBS = ['spots', 'weeks', 'ratings', 'level', 'lines', 'data'];
+export const ME_SUBS = ['spots', 'weeks', 'ratings', 'level', 'lines'];
 // the Skills page (#me-skills) and a skill's detail (#skill-<id>) take the whole screen: the page is a grid of cards (docs/specs/2026-12-18-skills.md), not a list
 // the route that draws each list
 export const LISTS = { games: ['games'], me: ['me'] };
@@ -24,6 +24,7 @@ export function splitOf(hash) {
   if ((name === 'me' || name === 'progress') && !args.length) return { list: 'me', detail: null };
   if (name === 'me' && args.length === 1 && ME_SUBS.includes(args[0])) return { list: 'me', detail: ['me', args[0]] };
   if (ME_PAGES.includes(name) && !args.length) return { list: 'me', detail: [name] };
+  if (name === 'settings' && args.length === 1 && args[0]) return { list: 'me', detail: ['settings', args[0]] }; // a page of Settings
   return null;
 }
 

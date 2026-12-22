@@ -19,7 +19,7 @@ const PIXEL = { viewport: { width: 412, height: 915 }, isMobile: true, hasTouch:
 const DESK = { viewport: { width: 3440, height: 1440 } };
 const DEVICES = [{ dev: 'phone-en', phone: true, lang: 'en' }, { dev: 'desktop-en', phone: false, lang: 'en' }, { dev: 'phone-he', phone: true, lang: 'he' }];
 const TOP = ['today', 'train', 'openings', 'games', 'me'];
-const ROUTES = (process.env.CT_ROUTES || 'today,train,openings,games,me,dayplay,daydone,extras,puzzles,settings,caro,white,dtree,spar,scout,surprise,prep,lessons,endgames,tactics,rush,vision,blind,models,trades,rookend,refute,convert,deck,play,analysis,week,roast,trophies,villains,me-spots,me-weeks,me-ratings,me-level,me-lines,me-data,import,boss,patterns,tr-mine').split(',');
+const ROUTES = (process.env.CT_ROUTES || 'today,train,openings,games,me,dayplay,daydone,extras,puzzles,settings,settings-training,settings-board,settings-look,settings-sound,settings-games,settings-language,settings-data,settings-engine,caro,white,dtree,spar,scout,surprise,prep,lessons,endgames,tactics,rush,vision,blind,models,trades,rookend,refute,convert,deck,play,analysis,week,roast,trophies,villains,me-spots,me-weeks,me-ratings,me-level,me-lines,me-data,import,boss,patterns,tr-mine').split(',');
 const DESTRUCTIVE = /sign ?out|log ?out|delete|erase|wipe|remove all|clear (all|data|progress)|reset (all|progress|everything|my)|forget|התנתק|מחק|אפס/i;
 const SKIP_BTN = '.x, .tmb, .tabs *, #langs *, #engcard *, .lookopt, [data-l], [data-eng], .bsz, .flip, .ana';
 const sleep = (page, ms) => page.waitForTimeout(ms);

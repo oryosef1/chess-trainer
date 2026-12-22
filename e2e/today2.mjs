@@ -213,7 +213,7 @@ export async function today2({ url, browser }) {
       /* ---- the hours: 1 h and 5 h, set in Settings ---- */
       await fresh();
       for (const [h, steps, mins] of [[1, 'learn1,games1', 20], [5, 'learn1,games1,learn2,games2', 75]]) {
-        await go('settings', 900);
+        await go('settings-training', 900);
         await page.click(`#hrsset button[data-h="${h}"]`); await sleep(300);
         await go('today', 700);
         v = await screen(`17-hours-${h}`);

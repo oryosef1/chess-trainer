@@ -30,7 +30,7 @@ export async function shapes({ url, browser }) {
     const errs = errors(page), reqs = [];
     page.on('request', r => { if (/lib\/cm-assets\/pieces\/[^/]+\.svg/.test(r.url())) reqs.push(r.url().replace(/^.*pieces\//, '')); });
     try {
-      await openApp(page, 'settings', { wait: 1500 });
+      await openApp(page, 'settings-board', { wait: 1500 });
       check(dev, 'a profile with no shape: the body says classic, prefs1 has none (the default applies)', await page.evaluate(() => document.body.dataset.shape === 'classic'), '');
       await waitDrawn(page, '.setprev .board');
       let h = await hrefsOf(page, '.setprev .board');
@@ -54,7 +54,7 @@ export async function shapes({ url, browser }) {
       // the chips: each sprite once. Settings was opened with Club (its two sprites: the board's and the other chip's), a set picked fetches its two, a pick seen again none
       {
         const c0 = sprites();
-        await openApp(page, 'settings', { wait: 1500 });
+        await openApp(page, 'settings-board', { wait: 1500 });
         check(dev, 'opening Settings again (Neon already seen) fetches no sprite', sprites() === c0, reqs.slice(c0).join(','));
         await page.click('#setcard [data-set="candy"]'); await sleep(1200);
         const c1 = reqs.filter(f => /candy/.test(f));
@@ -131,7 +131,7 @@ export async function shapes({ url, browser }) {
     const { page, close } = await launch({ phone, lang, baseURL: url, browser, look: 'club' });
     const errs = errors(page);
     try {
-      await openApp(page, 'settings', { wait: 1800 });
+      await openApp(page, 'settings-board', { wait: 1800 });
       const r = await page.evaluate(() => {
         const o = document.getElementById('shapeopts'); if (!o) return null;
         const chips = [...o.querySelectorAll('.shapeopt')].map(c => ({ v: c.dataset.v, on: c.classList.contains('on'), pressed: c.getAttribute('aria-pressed'), name: c.querySelector('b').textContent.trim(),

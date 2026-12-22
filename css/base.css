@@ -136,7 +136,6 @@ body.session #act > a,body.session #actions > a{display:flex}body.session #act >
 .rvprog{flex:1;max-width:160px;height:4px;border-radius:99px;background:var(--line);overflow:hidden}
 .rvprog i{display:block;height:100%;width:30%;border-radius:99px;background:var(--brand);animation:rvprog 1.1s var(--ease) infinite}
 @keyframes rvprog{0%{transform:translateX(-100%)}100%{transform:translateX(340%)}}
-.stepinfo{align-self:center;color:var(--soft);min-width:64px;text-align:center;font-size:calc(14px*var(--desk-scale,1))}
 
 /* board look */
 .cm-chessboard.trainer .board .square.white{fill:var(--bt-green-l)}
@@ -289,10 +288,7 @@ html.rtl p,html.rtl small,html.rtl .helpbox,html.rtl .prompt,html.rtl .msg,html.
 .streak{display:flex;align-items:center;gap:10px;margin:-6px 0 14px;color:var(--soft)}.streak b{color:var(--ink)}.streak .pi{width:30px;height:30px;border-radius:9px}.streak .pi svg{width:22px;height:22px}
 .hero{background:linear-gradient(160deg,color-mix(in srgb,var(--brand) 26%,var(--surface)),var(--surface) 70%);border:1px solid color-mix(in srgb,var(--brand) 30%,transparent)}
 .hero .eyebrow{display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap}
-.segs{display:flex;gap:4px;margin:2px 0 12px}.segs i{flex:1;height:6px;border-radius:99px;background:var(--tonal-2)}.segs i.on{background:var(--brand)}.segs i.cur{background:var(--acc)}
 .hero h2{font-size:calc(24px*var(--desk-scale,1))}
-.contplan{width:100%;display:flex;align-items:center;gap:12px;text-align:start;padding:14px 16px;min-height:64px;border-radius:16px;margin:0 0 12px;font-weight:400}
-.contplan span{flex:1}.contplan small{opacity:.85;font-size:calc(14px*var(--desk-scale,1))}
 .tiles{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin:0 0 22px}
 .tile{display:flex;flex-direction:column;align-items:flex-start;gap:2px;padding:14px;min-height:112px;border-radius:16px;background:var(--surface);color:var(--ink);text-decoration:none;font-weight:400;text-align:start;border:0}
 .tile .pi{margin-bottom:8px;background:color-mix(in srgb,var(--brand) 22%,var(--tonal))}
@@ -325,8 +321,6 @@ body.tx-l .prompt{font-size:calc(20px*var(--desk-scale,1))}body.tx-l .item b,bod
 .sk.hero-sk{height:190px;border-radius:18px;margin-bottom:22px}
 @keyframes skp{from{opacity:.55}to{opacity:1}}
 .field{width:100%;min-height:48px;font-size:calc(16px*var(--desk-scale,1));margin:8px 0;padding:0 12px;border-radius:10px;border:var(--line-w) solid var(--line);background:var(--surface);color:var(--ink)}
-
-.wk-dot{flex:none;width:10px;height:10px;border-radius:50%;background:var(--acc);align-self:flex-start;margin-top:7px}
 .cm-chessboard-draggable-piece{z-index:60;filter:var(--mk-ghost-now,none);image-rendering:var(--mk-ghost-ir,auto)} /* the dragged piece: its board's --mk-ghost and pixel rendering (js/board.js ghost()) */
 .clocks{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:6px 12px;font-variant-numeric:tabular-nums}
 .ck{font-weight:700;font-size:calc(16px*var(--desk-scale,1));padding:4px 10px;border-radius:8px;background:var(--tonal);color:var(--soft)}
@@ -366,12 +360,8 @@ body.norep .tabs{grid-template-columns:repeat(3,1fr)}body.norep .tabs .tab-op{di
 .hero.next .nx p{margin:0}
 .hero.next .eyebrow{font-size:calc(13px*var(--desk-scale,1))}
 .hero.next .eyebrow span:first-child{font-weight:700;color:var(--ink)}
-
-.phr{display:flex;align-items:center;gap:8px}
 .topbar .tt small.plancap{line-height:1.15;color:var(--acc-text)}
 html body .topbar .tt:has(.plancap) > b{line-height:1.1}html body .topbar .tt:has(.plancap) > small{line-height:1.1}
-
-.plan-bar{margin:0 0 12px;height:6px}
 
 .banner.intro{display:flex;align-items:center;gap:12px;text-decoration:none;color:var(--ink);background:var(--surface);font-weight:600;padding:10px 14px}
 .banner.intro .ic{width:34px;height:34px;border-radius:10px}
@@ -525,7 +515,7 @@ body.roasting main{padding:0}
 
 /* ---- looks: the number, move and chip hooks every look styles ---- */
 .num,.stat b,.rvacc b,.rstat b,.rnum,.big,.ring b{font-family:var(--f-num);font-variant-numeric:tabular-nums}
-.moves button,.linemoves,.ck,.clocks,.stepinfo,.rvtab .cnt{font-family:var(--f-move)}
+.moves button,.linemoves,.ck,.clocks,.rvtab .cnt{font-family:var(--f-move)}
 .chips button,.gear,.modebtn,#qopts.chips button,.rvmore .chip,.xptoast{border-radius:var(--r-chip)}
 /* ---- our own sets (docs/specs/2026-12-17-looks.md, "Our own art"; js/board.js paints the board's svg) ----
    set-img: the set's board image (img/boards) under transparent squares (still hit by taps and clicks; every marker, arrow and dialog draws above);
@@ -605,7 +595,7 @@ html.rtl .fprow .fpchev{transform:rotate(135deg)}html.rtl .fprow .fpopen[aria-ex
 .prepgap small,.prept small{overflow-wrap:anywhere}
 .prepgaps > .row{margin:0;padding:0 14px 12px}
 .prept{margin-top:12px}
-.prept .pdis,#bchips .ghost{min-height:40px;min-width:40px;padding:0 10px;font-size:calc(20px*var(--desk-scale,1));line-height:1}
+#bchips .ghost{min-height:40px;min-width:40px;padding:0 10px;font-size:calc(20px*var(--desk-scale,1));line-height:1}
 .psug .item{min-height:48px}
 input[type=date].field{max-width:100%;min-width:0}
 
@@ -667,8 +657,7 @@ html.rtl .sktr{justify-content:flex-start}
 .sktrains{flex-basis:100%;margin:0}
 .skmore{margin-inline-start:auto;font-size:calc(13px*var(--desk-scale,1));color:var(--acc-text)}
 .skcard[data-open="1"] .sktop{background:color-mix(in srgb,var(--tonal) 40%,transparent)}
-.skw{font-size:calc(13px*var(--desk-scale,1));color:var(--soft);line-height:1.2}
-.skw.below,.skbig.below{color:var(--acc-text)}.skw.above,.skbig.above{color:var(--ok)}
+.skbig.below{color:var(--acc-text)}.skbig.above{color:var(--ok)}
 .sktrack{position:relative;display:block;width:100%;height:22px}
 .sktrack i{position:absolute;display:block}
 .sktrack .skl{left:0;right:0;top:10px;height:2px;border-radius:1px;background:var(--line-2)}

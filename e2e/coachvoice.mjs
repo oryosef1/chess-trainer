@@ -82,7 +82,7 @@ export async function coachvoice({ url, browser }) {
     if (only && !only.includes(dev)) continue;
     const { page, close } = await launch({ phone: true, lang, baseURL: url, browser });
     try {
-      await openApp(page, 'settings', { wait: 1400 });
+      await openApp(page, 'settings-sound', { wait: 1400 });
       const q = () => page.evaluate(() => ({ n: document.querySelectorAll('#voiceopts [data-voice-pick]').length, on: [...document.querySelectorAll('#voiceopts [aria-pressed=true]')].map(b => b.dataset.voicePick),
         h2: document.querySelector('#coachcard h2')?.textContent || '', names: [...document.querySelectorAll('#voiceopts .vo-nm b')].map(b => b.textContent), prev: [...document.querySelectorAll('#voiceopts .vo-pv')].map(b => b.textContent.replace(/[⁦⁩]/g, '')),
         pref: window.__ct.PREF.voice, saved: JSON.parse(localStorage.getItem('prefs1') || '{}').voice || null }));
@@ -102,7 +102,9 @@ export async function coachvoice({ url, browser }) {
       await page.reload(); await page.waitForFunction(() => window.__boot === '' && document.querySelector('#view')?.children.length > 0, null, { timeout: 30000 }); await sleep(page, 1200);
       s = await q(); check(dev, 'the pick is still there after a reload', s.on.join() === 'friend' && s.pref === 'friend', JSON.stringify(s).slice(0, 160));
       // the language switch re-draws the card in the other language, the pick stays
+      await page.evaluate(() => { location.hash = 'settings-language'; }); await sleep(page, 700);
       await page.evaluate(l => document.querySelector(`#langs [data-l="${l}"]`).click(), he ? 'en' : 'he'); await sleep(page, 1500);
+      await page.evaluate(() => { location.hash = 'settings-sound'; }); await sleep(page, 1200);
       s = await q(); const other = he ? 'en' : 'he';
       check(dev, `switching the language to ${other} re-draws the previews in it and keeps the pick`, s.on.join() === 'friend' && s.prev.join('|') === V.VOICES.map(v => V.PREVIEW[v][other]).join('|'), JSON.stringify(s).slice(0, 260));
     } catch (e) { check(dev, 'ran to the end', false, e && e.stack || e); } finally { await close(); }
