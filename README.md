@@ -400,6 +400,11 @@ first screen up and the page idle); on a returning computer whose full engine is
 connection is cellular or saving data, while a phone's background analysis waits for the first screen that needs the engine (the analysis
 board, a review, a game). `tools/engine_quality.mjs` measures the two builds at the app's budgets (docs/notes/2026-12-18-perf.md).
 
+Offline after the first visit (`js/warm.js`; tests/warm.test.mjs, e2e/leftovers.mjs): once the service worker controls the page and it is idle,
+the page fetches what the core pages need and the install does not precache (the set on screen, the pictures, the sounds, the puzzles and lesson
+data, the small engine, the sign-in modules), one file at a time and only what no cache holds: about 10 MB on disk, about 5 MB compressed, none
+with the data saver on. Not fetched ahead: the other sets, the fonts, the explorer's shards, the Human opponent's nets, the full engine.
+
 ## A bad mobile link (start from this device's copy)
 
 Or's phone stuck on "Loading your training" on 4G (2026-12-21): the start waited for the network at every step (Firebase's sign-in check, the

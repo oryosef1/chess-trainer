@@ -109,6 +109,7 @@ import * as MG from './merge.js'; // merging what two devices saved (cards, deck
 import * as SU from './skillui.js'; // the Skills page: a rating per skill, its trend and the moments behind it
 import * as SX from './stats.js'; // one truth about him (docs/specs/2026-12-19-one-truth.md): every stat label, its window and the one name of each weak spot
 import { memo } from './memo.js';
+import { coreFiles, warmSoon } from './warm.js';
 import { K as KT, WORD as SKW, WINDOW as SKWIN, HOW as SKHOW, TRAINERS as SKTR, RATING_OF as SKRAT, THROWN_KIND, BOOK_NAMES, MEAN as SKMEAN, EV_TAG, insightText } from './skilltext.js'; // the skill card's words (docs/specs/2026-12-18-skills.md)
 
 // Whose games these are: the Chess.com username, kept in the saved data (S.meta.ccUser).
@@ -10199,6 +10200,11 @@ const soundsCard = () => `<section class="card" id="soundcard"><h2>Sounds</h2><d
 const gameRules = () => S.meta.rules ?? false; // (the profile's config: off by default)
 /* ---- Board and pieces: our own sets (img/sets/sets.json), the look's own first, Classic last (the old pieces on four board colours) ---- */
 const curSet = () => resolveSet(PREF.set, PREF.look, setList().map(s => s.id));
+// what the offline copy needs to know about this player (js/warm.js coreFiles); reads only, no puzzle state is made here
+function offlineNeeds() {
+  const set = curSet(), s = setList().find(x => x.id === set), r = [(S.meta.puz && S.meta.puz.rating) || myLevel(), S.meta.calc && S.meta.calc.rating].filter(Boolean);
+  return { set, board: !!(s && s.board), pack: soundPack(), rating: r.length ? Math.max(...r) : 0, lo: r.length ? Math.min(...r) : 0, threads: (navigator.hardwareConcurrency || 1) > 1 };
+}
 // Classic's tile: the corner of a board in its colours with the old pieces, like the sets' own tiles
 function classicTile() {
   const b = classicBoard(PREF.board), P = ['br', 'bn', 'bb', 'bq', 'bp', 'bp', 'bp', 'bp', '', '', '', '', 'wp', 'wp', 'wp', 'wp'];
@@ -11037,6 +11043,7 @@ async function bootWarm(rep, url) {
   });
   warmStop = true; route();
   window.dispatchEvent(new Event('ct-ready')); // the first screen is up: index.html registers the service worker once the page is idle
+  warmSoon(() => coreFiles(offlineNeeds())); // once it controls the page: what the core pages need offline (js/warm.js)
   idleWait(3000).then(() => engine.allowBackground()); // background work may start the engine now (a full engine not yet downloaded still waits for a screen)
   // the puzzles (4 MB; Today's plan, drill A and the tactics use them every day) are read once the page is idle, in slices, so the first
   // drill that needs them finds them ready (on the database; memory mode, localhost ?dev, keeps its tests as they were)
