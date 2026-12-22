@@ -67,6 +67,21 @@ export const PER = {
       break: 'Goal reached: you played the break and you are not worse.',
     },
   },
+  sicblack: {
+    name: 'Dragon and Najdorf',
+    rowSub: 'Dragon and Najdorf, seven short days',
+    days: ['Read the pawns', 'A master game: the Dragon', 'Two master games: the Najdorf', 'Positions from real games', 'Play it out: the Dragon', 'Play it out: the Najdorf', 'Check: eight new positions'],
+    why: ['Every plan here comes from where the pawns stand. Learn to read them first.',
+      'See how a strong player uses the Dragon bishop and the open file, and guess the moves.',
+      'Now the Najdorf pawns. Black won both games.',
+      'Positions from real games where the plan went wrong.',
+      'Use the plan yourself, against the bot.',
+      'Now the other set-up, with the e-pawn on e5.',
+      'No hints. What you miss comes back later.'],
+    goalWon: {
+      break: 'Goal reached: you played the break and you are not worse.',
+    },
+  },
   carlsbad: {
     name: 'The Carlsbad pawns',
     rowSub: 'The Carlsbad pawns, seven short days',

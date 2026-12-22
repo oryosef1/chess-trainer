@@ -8,9 +8,9 @@ import { existsSync, readFileSync } from 'node:fs';
 import { launch, openApp, loadBackup, errors, noHorizontalScroll, shot, visibleEnglish, opponentNames } from './helpers.mjs';
 
 const read = id => JSON.parse(readFileSync(new URL(`../data/struct-${id}.json`, import.meta.url), 'utf8'));
-const DATA = { sicilian: read('sicilian'), iqp: read('iqp'), caro: read('caro'), chain: read('chain'), carlsbad: read('carlsbad') };
+const DATA = { sicilian: read('sicilian'), iqp: read('iqp'), caro: read('caro'), chain: read('chain'), sicblack: read('sicblack'), carlsbad: read('carlsbad') };
 // the ones after the second, in the order taught, with a word of each Hebrew name
-const LATER = [['caro', /קארו/], ['chain', /שרשרת/], ['carlsbad', /קרלסבד/]];
+const LATER = [['caro', /קארו/], ['chain', /שרשרת/], ['sicblack', /דרקון/], ['carlsbad', /קרלסבאד/]];
 const FULL = 'phone-he';
 // days 5 and 6: his moves to the goal and the bot's fixed replies
 const LINES = {
@@ -29,6 +29,10 @@ const LINES = {
   chain: {
     5: { mine: ['c3a4', 'c2c3', 'f4f5', 'a2a3', 'b2b4'], his: ['b6a5', 'b7b6', 'e6f5', 'c5c4', 'a5a6'] },
     6: { mine: ['f8e7', 'e8g8', 'f7f6', 'f6e5', 'a8c8'], his: ['e1g1', 'e2d3', 'c1f4', 'f3e5', 'e5c6'] },
+  },
+  sicblack: {
+    5: { mine: ['a8b8', 'e7e6', 'd7f6', 'd6d5', 'f6d5', 'c6e7'], his: ['a1a2', 'd5e3', 'e3c4', 'e4d5', 'c4e3', 'f1c4'] },
+    6: { mine: ['e8g8', 'd7b6', 'd8c7', 'b5b4', 'e6a2', 'd6d5'], his: ['g1h1', 'b3a5', 'a2a4', 'c3a2', 'a1a2', 'e2d3'] },
   },
   carlsbad: {
     5: { mine: ['b2b4', 'b4b5', 'b5c6', 'a1c1'], his: ['e8g8', 'f6d6', 'b7c6', 'a8b8'] },

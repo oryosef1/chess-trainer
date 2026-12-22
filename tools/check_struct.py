@@ -8,7 +8,7 @@
 What it checks:
   - every position is legal and every move in it can be played;
   - practice positions are in their structure:
-      sicilian: White no d-pawn, e-pawn on e4/e5; Black no c-pawn, d-pawn on d5, d6 or d7;
+      sicilian and sicblack: White no d-pawn, e-pawn on e4/e5; Black no c-pawn, d-pawn on d5, d6 or d7;
       iqp: one side has a pawn on its own fourth rank of the d-file (d4, or d5 for Black), no c- or e-pawn, and the other no d-pawn;
       caro: White a pawn on d4, a c-pawn and no e-pawn; Black no d-pawn, a pawn on e6, and the c-pawn on c6 or still on c7;
       chain: White pawns on d4 and e5, Black on d5 and e6; a c-pawn may be at home, on c3, c5, c6 or gone;
@@ -30,7 +30,7 @@ import chess
 import chess.engine
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-STRUCTS = ['sicilian', 'iqp', 'caro', 'chain', 'carlsbad']   # as in js/struct.js
+STRUCTS = ['sicilian', 'iqp', 'caro', 'chain', 'sicblack', 'carlsbad']   # as in js/struct.js
 ONLY = sys.argv[sys.argv.index('--only') + 1] if '--only' in sys.argv else None
 CACHE = os.path.join(ROOT, 'tools', 'check_struct_cache.json')
 STOCKFISH = os.environ.get('STOCKFISH', '/opt/homebrew/bin/stockfish')
@@ -184,7 +184,7 @@ def carlsbad(board):
     return e_home and 2 not in files and 4 not in theirs and files.count(3) == 1 and theirs.count(3) == 1
 
 
-IN = {'sicilian': open_sicilian, 'iqp': isolated_queen_pawn, 'caro': caro_kann, 'chain': pawn_chain, 'carlsbad': carlsbad}
+IN = {'sicilian': open_sicilian, 'iqp': isolated_queen_pawn, 'caro': caro_kann, 'chain': pawn_chain, 'sicblack': open_sicilian, 'carlsbad': carlsbad}
 in_structure = open_sicilian   # set for each file in main()
 
 
