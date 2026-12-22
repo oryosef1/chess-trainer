@@ -14,7 +14,7 @@ export function buildDb(n = 200) {
   return { meta: { v: 1, ccUser: 'oryosef2030', xp: { total: 900 }, startedAt: Date.now() - 20 * 864e5, introDone: true }, games, reviews: {}, deck: {} };
 }
 const FS = `
-const DB = { 'users/u1/data/app': null }; const FSURL = new URLSearchParams(location.search).get('fsurl'); const load = async n => (await fetch(FSURL + '/' + n + '.json')).json(); const loaded = {}; const need = async n => (loaded[n] ||= load(n).then(j => { DB[n] = j; }).catch(e => { delete loaded[n]; throw e; })); const LAT = +(new URLSearchParams(location.search).get('fslat')||0);
+const DB = { 'users/u1/data/app': null }; const FSURL = new URLSearchParams(location.search).get('fsurl'); const load = async n => (await fetch(FSURL + '/' + n + '.json')).json(); const loaded = {}; const FRESH = new URLSearchParams(location.search).get('fsfresh') === '1'; /* ?fsfresh=1: every read asks the test's server again, so what another device saved is seen */ const need = async n => (loaded[n] = (!FRESH && loaded[n]) || load(n).then(j => { DB[n] = j; }).catch(e => { delete loaded[n]; throw e; })); const LAT = +(new URLSearchParams(location.search).get('fslat')||0);
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 window.__fsCalls = window.__fsCalls || [];
 // the real SDK's request queue serves nothing, not even a read of its own local copy, until Auth has given its first answer (measured with the real 10.12.2 SDK: e2e/fbreal.mjs)

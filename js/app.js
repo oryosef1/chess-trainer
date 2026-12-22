@@ -739,6 +739,15 @@ function startRefresh(all, baseMeta) {
   S.refreshNow = () => { if (S.syncing && !refreshing) retryRefresh(); };
   function retryRefresh() { if (!S.syncing || refreshing) return; refreshing = true; syncShow('Syncing…'); store.reload(null).then(done, again); }
 }
+// An open app does not see what another device saved meanwhile, and its next write of the settings or of a deck document would replace it. So after
+// being offline, or untouched for a while, those writes are held and the server's copy is merged in first, as at a start from this device's copy
+const AWAY_MS = 10 * 60 * 1000;
+let usedAt = Date.now();
+function catchUp(server) { if (S.syncing || !routed || S.loadError || store.storageMode() !== 'db') return; startRefresh({ refresh: server() }, store.serverBase()); }
+function backAfterAway() { const away = Date.now() - usedAt > (S.awayMs || AWAY_MS); usedAt = Date.now(); if (away) catchUp(() => store.reload(null)); }
+for (const ev of ['pointerdown', 'keydown']) window.addEventListener(ev, backAfterAway, true); // (capture: before the tap's own handler writes)
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') backAfterAway(); });
+window.addEventListener('offline', () => catchUp(() => Promise.reject({ code: 'offline' })));
 window.addEventListener('online', () => { if (S.refreshNow) S.refreshNow(); });
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && S.refreshNow) S.refreshNow(); });
 function mergeServer(srv) {

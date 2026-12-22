@@ -210,6 +210,7 @@ export function holdWrites(baseMeta) { holding = true; journalBase = baseMeta ? 
 export const holdingWrites = () => holding;
 // the settings as the server last had them (what this device's changes to them are measured against, in the next start's three-way merge)
 export function setBase(meta) { journalBase = meta ? JSON.parse(JSON.stringify(meta)) : null; persistSoon(); }
+export const serverBase = () => (journalBase ? unpackDoc(journalBase) : null);
 // fix(coll, id, body) -> the body to write, or null to write nothing (the server already has it)
 export function releaseWrites(fix) {
   if (!holding) return;

@@ -117,3 +117,31 @@ test('deck items: the surprise of a deleted put-away prep stays put away', () =>
   assert.equal(mergeItem(item, { ...item, off: true }).off, true);
   assert.equal(mergeItem({ ...item, off: true }, item).off, true);
 });
+
+// The switch that put the Alapin out of the daily plan (S.meta.alapinOn: present when on, deleted when off) and the cards of both its lines and
+// the Open Sicilian's, which are one tree's map
+test('the Alapin switch: switched on one device while the other still holds the old copy and works on', () => {
+  const base = { xp: { total: 900, day: '2026-12-22', today: 0 } };
+  const on = { ...base, alapinOn: true, xp: { total: 910, day: '2026-12-22', today: 10 } };
+  const stale = { ...base, xp: { total: 905, day: '2026-12-22', today: 5 } };
+  for (const [ours, theirs] of [[on, stale], [stale, on]]) {
+    const m = mergeMeta(base, ours, theirs);
+    assert.equal(m.alapinOn, true);
+    assert.equal(m.xp.total, 915, 'the work of both');
+  }
+});
+test('the Alapin switch: switched off (the field deleted) on one device, the other unchanged but busy, it stays off', () => {
+  const base = { alapinOn: true, xp: { total: 900 } };
+  const off = { xp: { total: 910 } }, busy = { alapinOn: true, xp: { total: 905 } };
+  for (const [ours, theirs] of [[off, busy], [busy, off]]) {
+    const m = mergeMeta(base, ours, theirs);
+    assert.ok(!('alapinOn' in m));
+    assert.equal(m.xp.total, 915);
+  }
+  assert.equal(mergeMeta({}, { alapinOn: true }, { alapinOn: true }).alapinOn, true, 'switched on on both');
+});
+test('the Alapin switch: the cards of the parked lines and of the new ones are all kept', () => {
+  const m = mergeCards({ alapin: card(T0 + 1000, 4), najdorf: card(T0 + 2000) }, { alapin: card(T0 + 9000, 5), other: card(T0 + 3000) });
+  assert.deepEqual(Object.keys(m).sort(), ['alapin', 'najdorf', 'other']);
+  assert.equal(m.alapin.reps, 5);
+});

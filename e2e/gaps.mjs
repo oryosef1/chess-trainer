@@ -1,5 +1,5 @@
 // Small gaps closed together. Memory mode (?dev&sync: the seed games ship with that player), Chess.com mocked; the offline start runs the real load
-// path against e2e/fakefb.mjs with the service worker on. Shots: e2e/shots/gaps-*.
+// path against e2e/fakefb.mjs with the service worker on; the two devices share one fake server. Shots: e2e/shots/gaps-*.
 //   node e2e/gaps.mjs      (CT_ONLY=phone-en picks variants)
 import { readFileSync } from 'node:fs';
 import { chromium } from 'playwright';
@@ -44,6 +44,7 @@ export async function gaps({ url, browser }) {
     if (OFFLINE_VARIANTS.includes(name)) await offline({ name, phone, lang, browser, check, english });
     console.log(`  ${name} done`);
   }
+  if (!process.env.CT_ONLY || process.env.CT_ONLY.includes('phone-en')) await twoDevices({ browser, check: (cond, msg) => { if (!cond) failures.push(msg); return !!cond; } });
   for (const s of english) failures.push('English on a Hebrew screen: ' + s);
   for (const f of failures) console.log('FAIL ' + f);
   return failures.length;
@@ -156,6 +157,55 @@ async function noSlow({ page, check, go, text, snap, L, phone, url }) {
 // Signed in and opened with no network: Today, Openings, Games and Learn open, what he changes is still there after closing and opening again, and
 // all of it reaches the server when the network is back. The app is opened once online (the service worker then keeps what it needs), then the
 // web server is closed and the database made unreachable.
+// Two devices on one account. One of them stays open (or is opened again from its own old copy) while the other switches the Alapin and works:
+// neither the switch nor either device's cards and XP may be lost, on the server or on the device that was behind
+async function twoDevices({ browser, check }) {
+  const site = await serve(), db = await dbServer(0, buildDb(20));
+  const ready = page => page.waitForFunction(() => window.__boot === '' && window.__ct?.S.games.length > 0, null, { timeout: 60000 });
+  async function device() {
+    const { page, ctx, close } = await launch({ phone: true, baseURL: site.url, browser });
+    await installFake(ctx);
+    await ctx.route('https://api.chess.com/**', r => r.fulfill({ status: 200, contentType: 'application/x-chess-pgn', headers: { 'access-control-allow-origin': '*' }, body: '' }));
+    await ctx.addInitScript(() => { window.__fsOffline = localStorage.getItem('t:off') === '1'; });
+    return {
+      page, close,
+      open: async () => { await page.goto(`${site.url}/?fsurl=${encodeURIComponent(db.url)}&fscache=1&fsfresh=1&dev=1#today`); await ready(page); await sleep(1500); },
+      reopen: async () => { await page.reload(); await ready(page); await sleep(500); },
+      net: up => page.evaluate(up => { localStorage.setItem('t:off', up ? '0' : '1'); window.__fsOffline = !up; window.dispatchEvent(new Event(up ? 'online' : 'offline')); }, up),
+      flip: async () => { await page.evaluate(() => { location.hash = 'openings'; }); await page.waitForSelector('#alapinsw', { state: 'attached' }); await page.evaluate(() => document.querySelector('#alapinsw').click()); await sleep(800); },
+      work: async (id, xp) => { await page.evaluate(([id, xp]) => { __ct.addXP(xp, 'review'); const map = __ct.cardsOf(__ct.TREES.white); map[id] = { S: 3, D: 4, due: '2027-01-01', reps: 1, lapses: 0, learnedAt: Date.now(), last: Date.now() }; __ct.store.putCards('white', map); }, [id, xp]); await sleep(800); },
+      state: () => page.evaluate(() => ({ on: !!__ct.S.meta.alapinOn, xp: __ct.S.meta.xp.total, cards: Object.keys(__ct.cardsOf(__ct.TREES.white)).filter(k => k.startsWith('t:')).sort().join(), lines: __ct.TREES.white.P.some(p => p.id.startsWith('w-al-')) })),
+    };
+  }
+  const server = () => {
+    const m = db.data.meta.__json ? JSON.parse(db.data.meta.__json) : db.data.meta, c = (db.data.deck || {})['cards-white'];
+    return { on: !!m.alapinOn, xp: m.xp.total, cards: c ? Object.keys(JSON.parse(c.__json).cards).filter(k => k.startsWith('t:')).sort().join() : '' };
+  };
+  // `behind` is the device that missed what `ahead` saved
+  const CASES = [
+    ['closed, then opened from its old copy', false, async (ahead, behind) => { await behind.net(false); await ahead.flip(); await ahead.work('t:a', 10); await behind.reopen(); await behind.work('t:b', 5); await behind.net(true); }],
+    ['open while it goes offline', false, async (ahead, behind) => { await behind.net(false); await ahead.flip(); await ahead.work('t:a', 10); await behind.work('t:b', 5); await behind.net(true); }],
+    ['open and untouched for a while', false, async (ahead, behind) => { await behind.page.evaluate(() => { __ct.S.awayMs = 500; }); await ahead.flip(); await ahead.work('t:a', 10); await sleep(600); await behind.page.mouse.click(4, 4); await behind.work('t:b', 5); }],
+    ['switched off while the other is offline', true, async (ahead, behind) => { await behind.net(false); await ahead.flip(); await ahead.work('t:a', 10); await behind.work('t:b', 5); await behind.net(true); }],
+  ];
+  try {
+    for (const [what, wasOn, run] of CASES) {
+      db.data.meta = { ...buildDb(1).meta, ...(wasOn ? { alapinOn: true } : {}) }; db.data.deck = {};
+      const ahead = await device(), behind = await device();
+      try {
+        await behind.open(); await ahead.open();
+        await run(ahead, behind);
+        const want = { on: !wasOn, xp: 915, cards: 't:a,t:b' };
+        let got;
+        for (let i = 0; i < 40; i++) { got = { server: server(), device: await behind.state() }; if (JSON.stringify(got.server) === JSON.stringify(want) && got.device.xp === want.xp) break; await sleep(500); }
+        check(JSON.stringify(got.server) === JSON.stringify(want), `two devices, ${what}: the server keeps both (${JSON.stringify(got.server)}, want ${JSON.stringify(want)})`);
+        check(JSON.stringify(got.device) === JSON.stringify({ ...want, lines: want.on }), `two devices, ${what}: the device that was behind has both (${JSON.stringify(got.device)})`);
+      } catch (e) { check(false, `two devices, ${what}: stopped: ${e.message.split('\n')[0]}`); }
+      await ahead.close(); await behind.close();
+    }
+  } finally { await site.close(); await db.close(); }
+}
+
 async function offline({ name, phone, lang, browser, check, english }) {
   const site = await serve(), db = await dbServer(0, buildDb(60));
   const { page, ctx, close } = await launch({ phone, lang, baseURL: site.url, browser, sw: 'allow' });
