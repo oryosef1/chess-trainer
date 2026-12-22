@@ -54,7 +54,7 @@ const countSounds = ctx => ctx.addInitScript(() => {
 });
 // the day group of the Games list that lists this game: its title's points and games, and whether the game's row has the badge
 const dayOf = (page, rid) => page.evaluate(r => {
-  const a = document.querySelector(`a[href="#game-${r}"]`), card = a && a.closest('section.p5day');
+  const a = document.querySelector(`#glist a[href="#game-${r}"]`), card = a && a.closest('section.p5day'); // (the list's row, not the folded link in the closed-for-cheating notice)
   return { found: !!a, h2: card ? card.querySelector('h2').textContent : '', badge: !!(a && a.querySelector('.fpbadge')), badgeText: a && a.querySelector('.fpbadge') ? a.querySelector('.fpbadge').textContent : '', void: !!(a && a.querySelector('.p5res.void')) };
 }, rid);
 

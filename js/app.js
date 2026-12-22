@@ -8948,10 +8948,11 @@ async function vLessons() {
   const tracks = [...new Set(LESSONS.map(L => L.track))];
   const due = lessonDue(), newOk = PL.newLessonsLeft(daily().lessonNew) > 0, next = newOk ? lessonNext() : null, pick = due[0] || next;
   const row = L => GU.rowHtml({ href: `#lesson-${L.id}`, title: esc(L.name), side: lessonTag(L) });
-  const done = LESSONS.filter(lessonItem);
+  const dueList = due.length > 1 ? due : [], listed = new Set(dueList.map(L => L.id)); // (one row per thing: what is due is not listed again below)
+  const done = LESSONS.filter(L => lessonItem(L) && !listed.has(L.id));
   const folds = tracks.map(t => { const of = LESSONS.filter(L => L.track === t && !lessonItem(L)), k = 'ls-' + t;
     return of.length ? LU.foldHtml({ k, title: t, side: String(of.length), open: foldOpen(k, pick && pick.track === t), body: GU.listHtml(of.map(row)) }) : ''; }).join('');
-  const dueFold = due.length > 1 ? LU.foldHtml({ k: 'ls-due', title: 'Due for review', side: String(due.length), open: foldOpen('ls-due'), body: GU.listHtml(due.map(row)) }) : '';
+  const dueFold = dueList.length ? LU.foldHtml({ k: 'ls-due', title: 'Due for review', side: String(dueList.length), open: foldOpen('ls-due'), body: GU.listHtml(dueList.map(row)) }) : '';
   underLearn({ page: 'lessons', title: 'Lessons',
     main: pick ? { label: due.length ? 'Review it' : 'Start the lesson', why: `<span>${esc(pick.name)}</span>` } : null,
     top: !pick && !newOk && lessonNext() ? '<p class="note">2 new lessons today. More tomorrow.</p><p class="note">Ideas stick better spaced out. Your lesson reviews are open any time.</p>' : '',
@@ -9328,9 +9329,10 @@ function vEndgames() {
       GU.rowHtml({ href: '#trades', title: 'Trade or keep?', sub: '<span>Go into the pawn ending, or keep the pieces?</span>', side: trd ? `${trd} due` : '' }),
       GU.rowHtml({ attrs: 'id="mine"', title: 'Your endgames', sub: `<span>${egMoments().length} endgame positions you misplayed: win or hold them now</span>` })])}`;
   const puz = LU.foldHtml({ k: 'eg-puz', title: 'Endgame puzzles', open: foldOpen('eg-puz'), body: GU.listHtml(EG_PUZ.map(([t, n]) => GU.rowHtml({ attrs: `data-t="${t}"`, title: n, side: '10' }))) });
-  const folds = tracks.map(t => { const of = ENDGAMES.filter(L => L.track === t), k = 'eg-' + t;
-    return LU.foldHtml({ k, title: t, side: `${of.filter(egItem).length}/${of.length}`, open: foldOpen(k), body: GU.listHtml(of.map(row)) }); }).join('');
-  const dueFold = due.length > 1 ? LU.foldHtml({ k: 'eg-due', title: 'Due for review', side: String(due.length), open: foldOpen('eg-due'), body: GU.listHtml(due.map(row)) }) : '';
+  const dueList = due.length > 1 ? due : [], listed = new Set(dueList.map(L => L.id)); // (one row per thing: what is due is not listed again below)
+  const folds = tracks.map(t => { const of = ENDGAMES.filter(L => L.track === t), rest = of.filter(L => !listed.has(L.id)), k = 'eg-' + t;
+    return rest.length ? LU.foldHtml({ k, title: t, side: `${of.filter(egItem).length}/${of.length}`, open: foldOpen(k), body: GU.listHtml(rest.map(row)) }) : ''; }).join('');
+  const dueFold = dueList.length ? LU.foldHtml({ k: 'eg-due', title: 'Due for review', side: String(dueList.length), open: foldOpen('eg-due'), body: GU.listHtml(dueList.map(row)) }) : '';
   underLearn({ page: 'endgames', title: 'Endgames',
     main: pick ? { label: due.length ? 'Review it' : 'Start the lesson', why: `<span>${esc(pick.name)}</span>` } : null,
     body: `${dueFold}${rows}${puz}${folds}` });
