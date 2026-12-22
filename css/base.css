@@ -95,6 +95,7 @@ a.item[href]::after,button.item::after{content:"";width:8px;height:8px;border-ri
 .topbar{position:sticky;top:0;z-index:6;height:var(--top-h);display:flex;align-items:center;gap:8px;margin:0 -16px;padding:0 4px;background:var(--bg)}
 .topbar .x,.topbar .tmb{width:44px;min-width:44px;min-height:44px;padding:0;background:transparent;color:var(--ink);display:grid;place-items:center;flex:none}
 .topbar .tmb{color:var(--soft)}.topbar .tmb[hidden]{display:none}.topbar .tmb .ico{width:22px;height:22px}
+.topbar > .home{width:44px;min-width:44px;min-height:44px;padding:0;background:transparent;color:var(--soft);display:grid;place-items:center;flex:none}.topbar > .home .ico{width:22px;height:22px}.topbar > .home .lbl{display:none}
 .rx .ico{width:24px;height:24px}
 .rx.rhome{inset-inline-end:calc(10px + 48px + 6px)} /* beside the close button, never over it: 48 wide, 6 apart, from the same edge in both directions */
 .topbar .tt{flex:1;min-width:0;display:flex;flex-direction:column;line-height:1.2}
@@ -105,7 +106,6 @@ a.item[href]::after,button.item::after{content:"";width:8px;height:8px;border-ri
 main:not(:has(.boardwrap)) .topbar{height:auto;min-height:var(--top-h)}
 main:has(.boardwrap) .topbar .tt small{display:none} /* a board screen: the sub line is the menu's first line */
 .topbar .cnt{flex:none;font-size:calc(14px*var(--desk-scale,1));color:var(--soft);font-weight:600;white-space:nowrap}
-.topbar .cnt:last-of-type:has(~ .tmb[hidden]){padding-inline-end:12px}
 .topbar .progress{position:absolute;left:0;right:0;bottom:0;height:3px;border-radius:0}
 /* the menu: a sheet on a phone, a small popover on a computer */
 .topbar.mopen{z-index:22}.tmenu[hidden]{display:none}

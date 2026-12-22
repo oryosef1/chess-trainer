@@ -52,7 +52,7 @@ button.ghost:active:not(:disabled){background:var(--bt-gh-hi);filter:none}
 .ibtn{display:inline-grid;place-items:center;width:var(--bt-h);min-width:var(--bt-h);padding:0;border-radius:var(--bt-r-ico);background:var(--bt-sec-bg);color:var(--bt-sec-ink);box-shadow:none}
 .ibtn.ghost{background:transparent;color:var(--bt-gh-ink)}
 .ibtn .ico{width:22px;height:22px}
-.topbar :is(.x,.tmb){border-radius:var(--bt-r-ico);box-shadow:none}
+.topbar :is(.x,.tmb,.home){border-radius:var(--bt-r-ico);box-shadow:none}
 .topbar :is(.x,.tmb):active:not(:disabled),.topbar .tsheet > button:active:not(:disabled){background:var(--bt-gh-hi);transform:none}
 
 /* ---- steppers: |◀ ◀ ▶ ▶| are icons drawn here (the glyph stays in the markup for text and tests, hidden at font-size 0), joined into a segmented pill ---- */
