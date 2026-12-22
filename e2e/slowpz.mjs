@@ -77,7 +77,19 @@ export async function slowpz({ url, browser: given } = {}) {
         await hash('tr-tactics');
         check(await page.$('#view a.item[href="#slow"]'), 'the row on the Tactics page', 'missing');
         await shot('row');
-        await page.click('#view a.item[href="#slow"]');
+        // the puzzle file does not come: the page says it with a way on, and the next try works
+        if (device === 'phone' && who === 'new') {
+          await page.route('**/data/puzzles.json', r => r.abort());
+          await page.click('#view a.item[href="#slow"]');
+          await page.waitForSelector('#pzretry', { timeout: 30000 }).catch(() => fail('no puzzle file', 'the page stays empty'));
+          await shot('nofile');
+          const said = await page.evaluate(() => document.querySelector('#pzfail')?.textContent || '');
+          check(lang === 'he' ? /[֐-׿]/.test(said) : /Could not load the puzzles/.test(said), 'no puzzle file: the page says it', said);
+          await page.unroute('**/data/puzzles.json');
+          await page.click('#pzretry');
+          await page.waitForSelector('#hintb', { timeout: 60000 }).catch(() => fail('try again', 'no position after it'));
+          errs.clear(); // the refused request
+        } else await page.click('#view a.item[href="#slow"]');
         const ids = [];
         if (who === 'new') {
           // 1: right

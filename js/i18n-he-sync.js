@@ -278,3 +278,7 @@ Object.assign(HE_SYNC, {
   'a draw': 'תיקו',
   'No weeks yet. Each week shows here after you import its games.': 'עוד אין שבועות. כל שבוע יופיע כאן אחרי שתייבא את המשחקים שלו.',
 });
+// the puzzle file did not load (2026-12-22)
+Object.assign(HE_SYNC, {
+  'Could not load the puzzles. Check the connection and try again.': 'הטעינה של החידות נכשלה. תבדוק את החיבור ותנסה שוב.',
+});

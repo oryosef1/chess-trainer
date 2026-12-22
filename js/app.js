@@ -6631,10 +6631,17 @@ function puzState() {
   return S.meta.puz;
 }
 function markSeen(id) { const P = puzState(); P.seen.push(id); if (P.seen.length > 3000) P.seen.splice(0, P.seen.length - 3000); }
+// the puzzle file did not come (offline before it was ever kept): the page says it and offers a new try; the screen that asked does not go on
+function noPuzzles() {
+  view.innerHTML = `${topbar('Puzzles', { close: 'train' })}<p class="banner stop" id="pzfail">Could not load the puzzles. Check the connection and try again.</p><p class="row"><button type="button" id="pzretry">Try again</button></p>`;
+  $('#pzretry').onclick = () => route();
+  return new Promise(() => {});
+}
 async function ensurePuzzles() {
   if (S.puzLoaded) return;
   view.innerHTML = `${topbar('Puzzles', { close: 'train' })}${motion.skeleton('drill')}`;
-  await PZ.load(n => { const el = $('#pl'); if (el) el.textContent = `${(n / 1e6).toFixed(1)} MB`; });
+  const at = location.hash, sid = SID;
+  try { await PZ.load(n => { const el = $('#pl'); if (el) el.textContent = `${(n / 1e6).toFixed(1)} MB`; }); } catch (e) { return location.hash === at && SID === sid ? noPuzzles() : new Promise(() => {}); }
   // stronger and weaker players get the extra sets, so puzzles never run out at their level
   const r = Math.max(puzState().rating, (S.meta.calc && S.meta.calc.rating) || 0), lo = Math.min(puzState().rating, (S.meta.calc && S.meta.calc.rating) || 9999);
   try { if (r >= 2050) await PZ.loadExtra('high'); if (lo <= 1150) await PZ.loadExtra('low'); } catch (e) { /* the main set still works */ }

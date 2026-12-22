@@ -38,6 +38,7 @@ export function load(onProgress, { background = false } = {}) {
   const sl = background ? slicer(25) : null, pause = () => (urgent || !sl ? null : sl());
   loading = (async () => {
     const res = await fetch('data/puzzles.json');
+    if (res.ok === false) throw new Error(`puzzles.json answered ${res.status}`);
     let text = '';
     if (res.body && res.body.getReader) {
       const reader = res.body.getReader(), dec = new TextDecoder(); let got = 0;
@@ -54,7 +55,7 @@ export function load(onProgress, { background = false } = {}) {
     all = list; byTheme = idx;
     return all;
   })();
-  { const p = loading; if (background) p.catch(() => { if (loading === p) { loading = null; urgent = false; } }); } // a failed early load leaves the screen's own try
+  { const p = loading; p.catch(() => { if (loading === p) { loading = null; urgent = false; } }); } // a failed load is tried again by the next screen
   return loading;
 }
 // The rows of the file: one JSON.parse per line when it is written a row per line (data/puzzles.json is: "[", the rows, "]"), so the work can
