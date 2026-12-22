@@ -38,7 +38,7 @@ export const mergeItem = (ours, theirs) => (itemWins(theirs, ours) ? theirs : ou
 // (hist) and a per-id map (devs) merge key by key, a list of ids (converted, fzFixed, rookDone, bossBeaten, convBad, puz.seen ...) joins. What is
 // left, a scalar both sides changed (a rating, a setting), goes to ours: the open app's value, written last.
 const COUNTERS = new Set(['xp.total', 'puz.games', 'puz.solved', 'calc.games', 'calc.solved', 'rush.runs']);
-const MAXED = p => /^(rush|vision|hist|daily|devs|bcNoTempt|skillWeeks|see|spar|fpSeen)\b/.test(p) || /(^|\.)(best|bestStreak|streak|longest)$/.test(p);
+const MAXED = p => /^(rush|vision|hist|daily|devs|bcNoTempt|skillWeeks|see|spar|fpSeen|weekSeen)\b/.test(p) || /(^|\.)(best|bestStreak|streak|longest)$/.test(p);
 const isObj = x => x && typeof x === 'object' && !Array.isArray(x);
 const union = (a, b) => { const seen = new Set(a.map(x => JSON.stringify(x))), out = [...a]; for (const x of b) { const k = JSON.stringify(x); if (!seen.has(k)) { seen.add(k); out.push(x); } } return out; };
 function mg(path, b, o, t) {
@@ -54,6 +54,7 @@ function mg(path, b, o, t) {
     return out;
   }
   if (path === 'daily' && isObj(o) && isObj(t) && o.date !== t.date) return String(o.date) > String(t.date) ? o : t; // (another day: the later day's record is the day)
+  if (path === 'weekGoal' && isObj(o) && isObj(t) && o.week !== t.week) return String(o.week) > String(t.week) ? o : t; // (the later week's goal, whole)
   if (Array.isArray(o) && Array.isArray(t)) return union(o, t);
   if (isObj(o) && isObj(t)) {
     const out = {}, B = isObj(b) ? b : {};
@@ -63,6 +64,7 @@ function mg(path, b, o, t) {
   if (typeof o === 'number' && typeof t === 'number') {
     if (COUNTERS.has(path) && typeof b === 'number' && o >= b && t >= b) return b + (o - b) + (t - b);
     if (MAXED(path)) return Math.max(o, t);
+    if (/^learnDays\./.test(path)) return Math.min(o, t); // the day's learning was first done at the earlier time (js/day.js, the streak)
     return o;
   }
   if (o === undefined) return t; // (only the other side has it, and it changed it: kept)

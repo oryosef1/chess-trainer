@@ -54,13 +54,13 @@ export async function art({ url, browser, shape = 'studio' }) {
     const PV = '.setprev .board';
     const pick = async id => { await page.click(`#setcard [data-set="${id}"]`); await sleep(400); };
     try {
-      await openApp(page, 'settings', { wait: 1500 });
+      await openApp(page, 'settings-board', { wait: 1500 });
       // ---- the gallery
       const g = await page.evaluate(() => {
         const card = document.getElementById('setcard'); if (!card) return null;
         const tiles = [...card.querySelectorAll('.setgal [data-set]')].map(t => { const im = t.querySelector('img'); return { id: t.dataset.set, on: t.classList.contains('on'), pressed: t.getAttribute('aria-pressed'), src: im ? im.getAttribute('src') : '', svg: !!t.querySelector('svg'), name: (t.querySelector('.stnm') || {}).textContent || '', notr: !!t.querySelector('.stnm[data-notr]'), h: t.getBoundingClientRect().height }; });
         const cards = [...document.querySelectorAll('main .card h2')].map(h => h.textContent.trim());
-        return { title: card.querySelector('h2').textContent.trim(), tiles, cards, cols: getComputedStyle(card.querySelector('.setgal')).gridTemplateColumns.split(' ').length, main: document.querySelector('main').innerText, pieceOpts: document.querySelectorAll('.opt[data-k="pieces"]').length, swatches: document.querySelectorAll('#classicbt [data-v]').length, classicShown: !!document.querySelector('#classicbt:not([hidden])') };
+        return { title: document.querySelector('main .t2head h1').textContent.trim(), tiles, cards, cols: getComputedStyle(card.querySelector('.setgal')).gridTemplateColumns.split(' ').length, main: document.querySelector('main').innerText, pieceOpts: document.querySelectorAll('.opt[data-k="pieces"]').length, swatches: document.querySelectorAll('#classicbt [data-v]').length, classicShown: !!document.querySelector('#classicbt:not([hidden])') };
       });
       check(dev, 'the "Board and pieces" card is there', !!g, '');
       if (!g) throw new Error('no gallery');
@@ -117,7 +117,9 @@ export async function art({ url, browser, shape = 'studio' }) {
       await pick('look');
       check(dev, 'back to the look\'s own: the four colours hide', await page.evaluate(() => !document.querySelector('#classicbt:not([hidden])') && JSON.parse(localStorage.getItem('prefs1')).set === 'look'), '');
       for (const look of en ? ['arcade', 'study', 'classic', 'club'] : ['arcade', 'club']) {
+        await page.evaluate(() => { location.hash = 'settings-look'; }); await sleep(700);
         await page.click(`#lookcard [data-pick="${look}"]`); await sleep(500);
+        await page.evaluate(() => { location.hash = 'settings-board'; }); await sleep(900);
         const id = LOOK_SET[look]; const drawn = await waitDrawn(page, PV, fileOf(id)); const bb = await boardState(page, PV);
         const t = await page.evaluate(() => { const o = document.querySelector('#setcard [data-set="look"]'); return { src: o.querySelector('img')?.getAttribute('src') || '', svg: !!o.querySelector('svg'), on: o.classList.contains('on') }; });
         check(dev, `look ${look}: the look's own board shows ${id === 'classic' ? 'Classic' : id} and its tile follows`, drawn && JSON.stringify(bb.files) === JSON.stringify([fileOf(id)]) && t.on && (id === 'classic' ? t.svg && !t.src : t.src === `img/sets/${id}.webp`), JSON.stringify({ bb, t }));
@@ -167,7 +169,7 @@ export async function art({ url, browser, shape = 'studio' }) {
           });
           check(dev, 'a game of his with a blunder', !!pk, '');
           // the counts table sits in the summary's fold (closed at first since the folded summary): open it, then tap his blunders
-          const toBlunder = async () => { await page.evaluate(r => { location.hash = 'game-' + r; }, pk); await sleep(2600); if (!(await page.$('#rv-fold[open]'))) { await page.click('#rv-fold > summary'); await sleep(300); } await page.click('#rv-table [data-lb="blunder"][data-side="me"]'); await sleep(1800); };
+          const toBlunder = async () => { await page.evaluate(r => { location.hash = 'game-' + r + '-full'; }, pk); await sleep(2600); if (!(await page.$('#rv-fold[open]'))) { await page.click('#rv-fold > summary'); await sleep(300); } await page.click('#rv-table [data-lb="blunder"][data-side="me"]'); await sleep(1800); };
           if (pk) {
             await toBlunder();
             const bd = await page.evaluate(() => {
@@ -184,7 +186,7 @@ export async function art({ url, browser, shape = 'studio' }) {
             const tb = await page.evaluate(() => [...document.querySelectorAll('#rv-table .lb')].map(e => ({ l: e.dataset.label, ok: getComputedStyle(e).backgroundImage.includes(`img/marks/${e.dataset.label}.webp`) })));
             check(dev, 'every badge of the review table is its image', tb.length === 10 && tb.every(x => x.ok), JSON.stringify(tb.filter(x => !x.ok)));
             if (phone) for (const id of ['club', 'neon', 'pixel', 'bauhaus']) { // the set shots: the review at the blunder (board, pieces, badge, arrow, highlights)
-              await page.evaluate(() => { location.hash = 'settings'; }); await sleep(1500);
+              await page.evaluate(() => { location.hash = 'settings-board'; }); await sleep(1500);
               await pick(id === 'club' ? 'look' : id);
               await toBlunder(); await waitDrawn(page, '#b', fileOf(id)); await sleep(600);
               const st = await boardState(page, '#b');
@@ -193,7 +195,7 @@ export async function art({ url, browser, shape = 'studio' }) {
             }
           }
         } else if (phone) for (const id of ['club', 'neon', 'pixel', 'bauhaus']) { // no backup: the shots of the Settings preview
-          await page.evaluate(() => { location.hash = 'settings'; }); await sleep(1500);
+          await page.evaluate(() => { location.hash = 'settings-board'; }); await sleep(1500);
           await pick(id === 'club' ? 'look' : id); await waitDrawn(page, PV, fileOf(id));
           await page.evaluate(s => document.querySelector(s).scrollIntoView({ block: 'center' }), PV); await shot(page, `art-${id}-phone`);
         }

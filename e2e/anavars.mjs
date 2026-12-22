@@ -58,7 +58,7 @@ export async function anavars({ url, browser }) {
     try {
       await openApp(page, 'today'); await loadBackup(page, backup); errs.clear();
       const rid = await page.evaluate(() => { const S = window.__ct.S; const g = S.games.find(g => g.ev && g.ev.length > 40 && g.uci.length > 40 && g.ev.slice(0, 30).every(e => e && e.l && e.l.length >= 2)) || S.games[0]; return g.rid; });
-      await go(page, 'game-' + rid, 2500);
+      await go(page, 'game-' + rid + '-full', 2500);
       await page.click('#rv-start'); await sleep(page, 1500);
       await waitFor(page, () => !!window.__ct.review, 10000);
       const info = await page.evaluate(() => { const R = window.__ct.review; return { fens: R.fens, uci: R.g.uci, san: R.g.san, me: R.me }; });
@@ -170,7 +170,7 @@ export async function anavars({ url, browser }) {
       check(dev, 'delete the free variation: the main line stays', s.vars.length === 0 && s.main.length === 3, JSON.stringify({ n: s.main.length }));
       // 9. the eval follows the position on the board (English; Or, 2026-12-20): stepping into a variation never leaves the branch point's number on the bar
       if (en) {
-        await go(page, 'game-' + rid, 2500); await page.click('#rv-start').catch(() => {}); await sleep(page, 1200);
+        await go(page, 'game-' + rid + '-full', 2500); await page.click('#rv-start').catch(() => {}); await sleep(page, 1200);
         await clickMid(page, `#mv button[data-i="${P}"]`); await sleep(page, 700);
         await tapMore(page, '#analyze'); await waitFor(page, () => location.hash === '#analysis' && document.querySelectorAll('#mv > button[data-i]').length > 0, 20000); await sleep(page, 1200);
         const seen = new Map(); // fen -> the number it settled on

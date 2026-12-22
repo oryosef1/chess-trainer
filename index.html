@@ -49,9 +49,24 @@
 <link rel="stylesheet" href="css/review.css">
 <link rel="stylesheet" href="css/blind.css">
 <link rel="stylesheet" href="css/reply.css">
+<link rel="stylesheet" href="css/bscreen.css">
+<link rel="stylesheet" href="css/keyrev.css">
+<link rel="stylesheet" href="css/today.css">
+<link rel="stylesheet" href="css/pages.css">
+<link rel="stylesheet" href="css/openings.css">
 <!-- Every module js/app.js imports, fetched at once instead of level by level as the imports are found (the Hebrew dictionary is not here:
      it loads only when Hebrew is on). tests/perf.test.mjs checks the list against the imports. -->
 <link rel="modulepreload" href="js/app.js">
+<link rel="modulepreload" href="js/day.js">
+<link rel="modulepreload" href="js/todayui.js">
+<link rel="modulepreload" href="js/gamesui.js">
+<link rel="modulepreload" href="js/learnui.js">
+<link rel="modulepreload" href="js/profileui.js">
+<link rel="modulepreload" href="js/settingsui.js">
+<link rel="modulepreload" href="js/openpage.js">
+<link rel="modulepreload" href="js/openui.js">
+<link rel="modulepreload" href="js/weekly.js">
+<link rel="modulepreload" href="js/weeklyui.js">
 <link rel="modulepreload" href="js/human.js">
 <link rel="modulepreload" href="js/maia.js">
 <link rel="modulepreload" href="js/persbot.js">
@@ -171,14 +186,21 @@
 <link rel="modulepreload" href="js/reply.js">
 <link rel="modulepreload" href="js/replytext.js">
 <link rel="modulepreload" href="js/replyui.js">
+<link rel="modulepreload" href="js/bscreen.js">
+<link rel="modulepreload" href="js/keyrev.js">
+<link rel="modulepreload" href="js/keyrevui.js">
+<link rel="modulepreload" href="js/struct.js">
+<link rel="modulepreload" href="js/structtext.js">
+<link rel="modulepreload" href="js/structui.js">
+<link rel="modulepreload" href="js/slowpzui.js">
+<link rel="modulepreload" href="js/slowpz.js">
 </head>
 <body>
 <nav class="tabs" aria-label="Sections">
 <a href="#today"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 11l8-7 8 7"/><path d="M6 9.5V20h12V9.5"/></svg>Today</a>
-<a href="#train"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="4"/><circle cx="12" cy="12" r=".5"/></svg>Train</a>
 <a href="#openings" class="tab-op"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="6" cy="18" r="2.5"/><circle cx="6" cy="5.5" r="2.5"/><circle cx="18" cy="8" r="2.5"/><path d="M6 8v7.5"/><path d="M18 10.5c0 4-4 5-10.5 6"/></svg>Openings</a>
 <a href="#games"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 20h6l-1-5h-4z"/><path d="M8 20h8"/><circle cx="12" cy="7" r="3"/><path d="M10 10.5L9 15h6l-1-4.5"/></svg>Games</a>
-<a href="#me"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21c1-4 4-6 8-6s7 2 8 6"/></svg>Me</a>
+<a href="#train"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 6c-2-1.5-5-2-8-1.5v13c3-.5 6 0 8 1.5 2-1.5 5-2 8-1.5v-13c-3-.5-6 0-8 1.5z"/><path d="M12 6v13"/></svg>Learn</a>
 </nav>
 <main id="view"><div class="skel" aria-label="Loading"><div class="pagehead"><h1>Today</h1></div><i class="sk hero-sk"></i><i class="sk"></i><i class="sk"></i><i class="sk"></i><p class="soft" id="bootnote" style="text-align:center;margin-top:16px">Loading your training…</p></div></main>
 

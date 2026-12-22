@@ -6,7 +6,7 @@
 // Shots: e2e/shots/pgnshare-{phone,3440}-{en,he}.png, pgnshare-list-{phone,3440}-{en,he}.png
 import { existsSync } from 'node:fs';
 import { Chess } from '../lib/chess.js';
-import { launch, openApp, loadBackup, errors, shot, visibleEnglish, opponentNames, seedLook, noHorizontalScroll } from './helpers.mjs';
+import { launch, openApp, loadBackup, errors, shot, visibleEnglish, opponentNames, seedLook, noHorizontalScroll, barClick } from './helpers.mjs';
 
 const sleep = (page, ms) => page.waitForTimeout(ms);
 const go = async (page, h, ms = 1500) => { await page.evaluate(x => { location.hash = x; }, h); await sleep(page, ms); };
@@ -39,7 +39,7 @@ const sheet = page => page.evaluate(() => { const s = document.querySelector('#s
     buttons: [...s.querySelectorAll('.shacts button')].filter(vis).map(b => b.textContent.trim()), rtl: getComputedStyle(s.querySelector('.sheet')).direction, active: document.activeElement?.id || '' }; });
 const toastText = page => page.evaluate(() => document.querySelector('.shtoast')?.textContent.trim() || '');
 const clip = page => page.evaluate(() => navigator.clipboard.readText());
-const openSheet = async (page, sel = '.topbar .shr') => { await page.click(sel); return waitFor(page, () => !!document.querySelector('#shsheet'), 5000); };
+const openSheet = async (page, sel = '.topbar .shr') => { await barClick(page, sel); return waitFor(page, () => !!document.querySelector('#shsheet'), 5000); };
 const closeSheet = async page => { await page.keyboard.press('Escape'); await sleep(page, 250); };
 
 export async function pgnshare({ url, browser }) {
@@ -55,18 +55,20 @@ export async function pgnshare({ url, browser }) {
     await page.context().grantPermissions(['clipboard-read', 'clipboard-write'], { origin: new URL(url).origin }).catch(() => {});
     const errs = errors(page);
     // the analysis board's Share: the ⚙ in the top bar, then its first row
-    const openAna = async () => { await page.click('.topbar .aopt'); return waitFor(page, () => !!document.querySelector('#aopts'), 5000); };
+    const openAna = async () => { await barClick(page, '.topbar .aopt'); return waitFor(page, () => !!document.querySelector('#aopts'), 5000); };
     const openAnaShare = async () => { await openAna(); await page.click('#ashare'); await waitFor(page, () => !!document.querySelector('#shsheet'), 5000); await sleep(page, 300); };
     let popups = 0; page.on('popup', () => { popups++; });
     try {
       await openApp(page, 'today'); await loadBackup(page, backup); errs.clear();
       const info = await page.evaluate(() => { const S = window.__ct.S; const g = S.games.find(g => g.ev && g.ev.length > 40 && g.uci.length > 40 && Array.isArray(g.clk) && g.clk.length > 40 && g.ev.slice(0, 30).every(e => e && e.l && e.l.length >= 2)) || S.games.find(g => g.uci.length > 20) || S.games[0];
         return { rid: g.rid, id: g.id, san: g.san, uci: g.uci, opp: g.opp, color: g.color, tc: g.tc, url: g.url, myElo: g.myElo, oppElo: g.oppElo, clk: g.clk && g.clk.length }; });
-      await go(page, 'game-' + info.rid, 2500);
+      await go(page, 'game-' + info.rid + '-full', 2500);
 
       // 1. the Share button: a share icon in the top bar of the review (the summary), one tap opens the in-app sheet, never a browser dialog
+      await page.click('.topbar .tmb');
       const btn = await page.evaluate(() => { const b = document.querySelector('.topbar .shr'); const r = b && b.getBoundingClientRect(); return b ? { label: b.getAttribute('aria-label'), w: r.width, h: r.height, svg: !!b.querySelector('svg'), vis: r.width > 0 } : null; });
-      check(dev, 'a Share icon button in the review\'s top bar, 44 px (38 on a narrow phone), named Share', !!btn && btn.svg && btn.vis && btn.h >= 38 && btn.label === (en ? 'Share' : 'שתף'), JSON.stringify(btn));
+      await page.keyboard.press('Escape');
+      check(dev, 'a Share row with its icon in the top bar\'s "..." menu, at least 44 px, named Share', !!btn && btn.svg && btn.vis && btn.h >= 44 && btn.label === (en ? 'Share' : 'שתף'), JSON.stringify(btn));
       check(dev, 'the title and the back button still fit the phone\'s top bar', await page.evaluate(() => { const t = document.querySelector('.topbar .tt'); return !!t && t.getBoundingClientRect().width >= 90; }), await page.evaluate(() => document.querySelector('.topbar .tt')?.getBoundingClientRect().width));
       let dialogs = 0; const onDialog = d => { dialogs++; d.dismiss().catch(() => {}); }; page.on('dialog', onDialog);
       check(dev, 'one tap opens the sheet', await openSheet(page));
@@ -76,6 +78,7 @@ export async function pgnshare({ url, browser }) {
       await shot(page, `pgnshare-${phone ? 'phone' : '3440'}-${lang}`);
       if (!en) { const e = await visibleEnglish(page, ign, '#shsheet'); check(dev, 'no English in the sheet', e.length === 0, e.slice(0, 5).join(' | ')); check(dev, 'the sheet reads right to left, the PGN left to right', s.rtl === 'rtl' && (await page.evaluate(() => getComputedStyle(document.querySelector('#sh-text')).direction)) === 'ltr', s.rtl); }
       if (phone) { const h = await noHorizontalScroll(page); check(dev, 'no horizontal scroll with the sheet open', h.ok, `${h.scrollWidth}>${h.clientWidth}`); }
+      await sleep(page, 300); // (the sheet slides in: measure it where it stops)
       const fits = await page.evaluate(() => { const r = document.querySelector('#shsheet .sheet').getBoundingClientRect(); return r.right <= innerWidth + 1 && r.left >= -1 && r.bottom <= innerHeight + 1; });
       check(dev, 'the sheet is inside the screen', fits);
 
@@ -169,9 +172,9 @@ export async function pgnshare({ url, browser }) {
       V = variationsOf(s.text);
       check(dev, 'labels and side lines together: still reads, the variation keeps its place', !!parsePgn(s.text) && V.length === 1 && V[0].at === 10 && /\(\s*\d+\.+\s*\S+[^)]*\)/.test(s.text), s.text.slice(-300));
       await page.click('#sh-labels'); await sleep(page, 200);
-      // Esc and the scrim close it; the focus goes back to the Share button
+      // Esc and the scrim close it; the focus goes back to the "..." button, where the Share row lives
       await page.keyboard.press('Escape'); await sleep(page, 300);
-      check(dev, 'Esc closes the sheet, the focus is back on the Share button, still on the same review position', !(await sheet(page)) && (await page.evaluate(() => document.activeElement?.classList.contains('shr'))) && (await page.evaluate(() => window.__tb.fen())) === fenLine);
+      check(dev, 'Esc closes the sheet, the focus is back on the menu button, still on the same review position', !(await sheet(page)) && (await page.evaluate(() => document.activeElement?.classList.contains('tmb'))) && (await page.evaluate(() => window.__tb.fen())) === fenLine);
       await openSheet(page); await page.evaluate(() => document.querySelector('#shsheet .scrim').click()); await sleep(page, 250);
       check(dev, 'a tap outside (the scrim) closes it', !(await sheet(page)));
       check(dev, 'the whole time: no browser dialog (alert, prompt) and no window opened by itself', dialogs === 0 && popups === 0, `${dialogs} ${popups}`);
@@ -207,22 +210,21 @@ export async function pgnshare({ url, browser }) {
       check(dev, 'a free board has the Lichess link too', s.li && /pgn\//.test(s.href));
       await closeSheet(page);
 
-      // 9. the Games list: a ⋯ on each game opens the sheet of that game without opening the game
+      // 9. the Games list: a row has no button of its own; one tap opens the game, and Share is in there
       await go(page, 'games', 1500);
-      const nGames = await page.evaluate(() => document.querySelectorAll('.gi .gmore').length);
-      check(dev, 'each game on the Games list has a ⋯ button named Share this game', nGames > 5 && await page.evaluate(() => { const b = document.querySelector('.gi .gmore'); return b.getBoundingClientRect().width >= 38 && b.getAttribute('aria-label') === (document.documentElement.lang === 'he' || /[֐-׿]/.test(b.getAttribute('aria-label')) ? 'שתף את המשחק' : 'Share this game'); }), `${nGames}`);
-      const row = await page.evaluate(() => { const b = document.querySelector('.gi .gmore'), a = b.parentElement.querySelector('a.item'); return { opp: a.querySelector('b')?.textContent.trim(), rid: b.dataset.rid, hash: location.hash }; });
-      await page.click('.gi .gmore'); await waitFor(page, () => !!document.querySelector('#shsheet'), 5000); s = await sheet(page);
-      const ge = await page.evaluate(rid => { const g = window.__ct.S.byRid[rid]; return { san: g.san, opp: g.opp }; }, row.rid);
-      const GP = parsePgn(s.text);
-      check(dev, 'the list\'s ⋯ opens that game\'s sheet (its PGN), the list stays (no navigation), no FEN button', !!GP && GP.moves.join(' ') === ge.san.join(' ') && (GP.headers.White === ge.opp || GP.headers.Black === ge.opp) && !s.fen && (await page.evaluate(() => location.hash)) === row.hash, `${row.hash} ${(await page.evaluate(() => location.hash))}`);
-      await page.click('#sh-copy'); await sleep(page, 300);
-      check(dev, 'Copy PGN from the list', (await clip(page)).trim() === s.text.trim());
+      const list = await page.evaluate(() => ({ rows: document.querySelectorAll('#view .p5game').length, extra: document.querySelectorAll('#view .p5game button').length, rid: document.querySelector('#view .p5game')?.getAttribute('href').slice(6) }));
+      check(dev, 'each game on the Games list is one link to the game', list.rows > 5 && !list.extra, JSON.stringify(list));
       await shot(page, `pgnshare-list-${phone ? 'phone' : '3440'}-${lang}`);
-      await closeSheet(page);
-      check(dev, 'the game row still opens its game (the link is not covered by the ⋯)', await page.evaluate(() => { const a = document.querySelector('.gi a.item'), r = a.getBoundingClientRect(), x = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2); return a.contains(x); }));
-      await page.click('.gi .gmore'); await waitFor(page, () => !!document.querySelector('#shsheet'), 5000); await page.evaluate(() => { location.hash = 'train'; }); await sleep(page, 700);
-      check(dev, 'another page (Back, a link) takes the sheet away with the list', await page.evaluate(() => !document.querySelector('#shsheet') && location.hash === '#train'));
+      await page.click('#view .p5game'); await waitFor(page, () => !!document.querySelector('.topbar .shr'), 20000); await sleep(page, 900);
+      check(dev, 'one tap on the row opens its game', await page.evaluate(rid => location.hash === '#game-' + rid, list.rid));
+      await openSheet(page); s = await sheet(page);
+      const ge = await page.evaluate(rid => { const g = window.__ct.S.byRid[rid]; return { san: g.san, opp: g.opp }; }, list.rid);
+      const GP = parsePgn(s.text);
+      check(dev, 'Share in the game opens that game\'s sheet (its PGN)', !!GP && GP.moves.join(' ') === ge.san.join(' ') && (GP.headers.White === ge.opp || GP.headers.Black === ge.opp), s.text.slice(0, 160));
+      await page.click('#sh-copy'); await sleep(page, 300);
+      check(dev, 'Copy PGN from that sheet', (await clip(page)).trim() === s.text.trim());
+      await page.evaluate(() => { location.hash = 'train'; }); await sleep(page, 700);
+      check(dev, 'another page (Back, a link) takes the sheet away with the game', await page.evaluate(() => !document.querySelector('#shsheet') && location.hash === '#train'));
       await go(page, 'games', 1500);
       if (phone) { const h = await noHorizontalScroll(page); check(dev, 'no horizontal scroll on the Games list', h.ok, `${h.scrollWidth}>${h.clientWidth}`); }
       if (!en) { const e = await visibleEnglish(page, ign); check(dev, 'no English on the Games list in Hebrew', e.length === 0, e.slice(0, 5).join(' | ')); }

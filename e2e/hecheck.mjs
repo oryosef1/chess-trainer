@@ -5,7 +5,7 @@ const isName = s => /^[\p{L}.'’ -]+ vs [\p{L}.'’ -]+(, \d{4})?$/u.test(s) ||
 // what the screen shows right now: the lines of text (a line per text node), the English ones, the moves that are not isolated left-to-right
 // runs in the page: the visible lines, the English ones, the moves inside Hebrew that are not isolated left-to-right
 export const scanScreen = (cheap = false) => {
-    const SKIP = '.board, .moves, .linemoves, #seq, #pmoves, #lm, svg, textarea, input, script, style, [data-notr], #lines, .cm-chessboard';
+    const SKIP = '.board, .moves, .linemoves, #seq, #lm, svg, textarea, input, script, style, [data-notr], #lines, .cm-chessboard';
     const SAN = /(?<![\w-])(?:\d+\.{1,3}\s*|\.\.\.|…)?(?:O-O(?:-O)?[+#]?|[KQRBN][a-h]?[1-8]?x?[a-h][1-8](?:=[QRBN])?[+#]?|[a-h]x[a-h][1-8](?:=[QRBN])?[+#]?|[a-h][1-8](?:=[QRBN])?[+#]?)(?![\w])/g;
     const isolated = el => { for (let e = el; e && e !== document.body; e = e.parentElement) { const cs = getComputedStyle(e); if (e.tagName === 'BDI' || /isolate|override|embed/.test(cs.unicodeBidi) && cs.direction === 'ltr' || e.getAttribute('dir') === 'ltr') return true; if (/^(P|DIV|LI|H\d|SMALL|BUTTON|A|SECTION)$/.test(e.tagName) && e.children.length === 0 && false) return false; } return false; };
     const lines = [], english = [], bare = [];

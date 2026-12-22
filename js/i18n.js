@@ -29,7 +29,7 @@ const DICT = {
   'The tree': 'העץ', 'Your games': 'המשחקים שלך', 'The plan from here': 'התוכנית מכאן', 'Not learned yet': 'עוד לא נלמד', 'Auto': 'אוטומטי', 'Board: auto size': 'לוח: גודל אוטומטי', 'Board: large': 'לוח: גדול', 'Board: medium': 'לוח: בינוני', 'Board: small': 'לוח: קטן', 'Natural moves that are wrong': 'מסעים טבעיים ושגויים',
   'A trap to know': 'מלכודת שכדאי להכיר', 'Review it': 'חזור עליו', 'Play on from here': 'המשך לשחק מכאן', 'Back to the tree': 'חזרה לעץ',
   'Learn the next one': 'למד את הבא', 'The idea': 'הרעיון', 'Key moments': 'רגעים חשובים', 'Your move.': 'המסע שלך.',
-  'Yes, take': 'כן, קח', 'No, it loses material': 'לא, זה מפסיד חומר', 'Yes, trade': 'כן, החלף', 'No, keep the pieces': 'לא, השאר את הכלים',
+  'Yes, take': 'כן, קח', 'No, it loses material': 'לא, זה מפסיד חומר', 'Yes, trade': 'כן, החלף', 'No, keep them': 'לא, תשאיר',
   "I don't see it": 'אני לא רואה', 'Show me': 'הראה לי', 'Now stop it': 'עכשיו עצור את זה', 'End run': 'סיים ריצה',
   'Take it back': 'קח בחזרה', 'I checked: play it': 'בדקתי: שחק', 'Change my line': 'שנה את הווריאנט', 'It holds: check it': 'זה מחזיק: בדוק',
   'Light': 'בהיר', 'Dark': 'כהה', 'Clear tap': 'נקה בחירה', 'Other drills': 'תרגילים אחרים', 'Review misses now': 'חזור על הטעויות עכשיו',
@@ -42,7 +42,7 @@ const DICT = {
   'Other endings': 'סיומים אחרים', 'Basic mates': 'מטים בסיסיים',
 };
 const SAN = /\b(?:O-O(?:-O)?[+#]?|[KQRBN][a-h]?[1-8]?x?[a-h][1-8](?:=[QRBN])?[+#]?|[a-h]x[a-h][1-8](?:=[QRBN])?[+#]?|[a-h][1-8](?:=[QRBN])?[+#]?)/g;
-const SKIP = '.board, .moves, .linemoves, #seq, #pmoves, #lm, svg, textarea, input, script, style, [data-notr], #lines';
+const SKIP = '.board, .moves, .linemoves, #seq, #lm, svg, textarea, input, script, style, [data-notr], #lines';
 let lang = 'en', sample = null, cache = {}, queue = new Map(), timer = null, busy = false;
 const orig = new WeakMap();
 const touched = new Set();

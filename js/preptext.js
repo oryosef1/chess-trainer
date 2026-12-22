@@ -4,9 +4,6 @@
 const s = (n, one, many) => (n === 1 ? one : many);
 export const T = {
   // the entries
-  openingsRow: 'Prep for an opponent',
-  openingsSub: 'His likely lines, your readiness, a drill and spars',
-  prepFor: 'Prep for him',
   prepForSub: 'The lines he is likely to reach against yours, how ready you are, a drill of exactly those moves, and spars against his moves.',
   dateLabel: 'Game date (optional)',
   imWhite: "I'm White", imBlack: "I'm Black", both: 'Both',
@@ -33,8 +30,8 @@ export const T = {
   fromOpenings: 'From his openings:',
   why: ms => (ms.length === 1 ? `Its players like ${ms[0]}, so that line comes first.` : `Its players like ${ms[0]} and ${ms[1]}, so those lines come first.`),
   head: (n, r) => s(n, `1 line · readiness ${r}%`, `${n} lines · readiness ${r}%`),
-  drill: 'Drill', spar: 'Spar',
-  drillSub: "Drill: exactly these lines' moves, due or not, until each is right once.",
+  spar: 'Spar',
+  drillSub: "The practice: exactly these lines' moves, due or not, until each is right once.",
   sparSub: 'Spar: three games from the first move against his own moves.',
   whenWhite: 'When you have White', whenBlack: 'When you have Black',
   linesHead: 'The lines he is likely to reach',
@@ -43,7 +40,7 @@ export const T = {
   stopsAt: (mv, n, p) => s(n, `His games stop at ${mv}: 1 game, he scored ${p}%`, `His games stop at ${mv}: ${n} games, he scored ${p}%`),
   noneReached: 'None of his games got this far.',
   readyRow: (p, known, total, due) => `Readiness ${p}% · ${known} of ${total} ${total === 1 ? 'move' : 'moves'} known${due ? ` · ${due} due` : ''}`,
-  notLearned: n => s(n, '1 move is not learned yet: the tree screen has it.', `${n} moves are not learned yet: the tree screen has them.`),
+  notLearned: n => s(n, "1 move is not learned yet: its opening's page has it.", `${n} moves are not learned yet: their opening's page has them.`),
   prepTree: 'You have a prep tree for this:',
   habitWarn: (prep, usual, n, tot) => `Against him, play your prepared ${prep}. In your games you usually play ${usual} here (${n} of ${tot}).`,
   habitIntoOpening: 'That walks into his opening:',
@@ -65,16 +62,11 @@ export const T = {
   wrongNone: 'No clear weak move of his in these lines.',
   wrongOffline: 'His games are not on this device. Scout him again to check his moves.',
   noLines: 'Your trees for this colour have no lines against what he plays.',
-  dismiss: 'Hide from Today',
+  dismiss: 'Hide this prep',
   del: 'Delete this prep', delSure: 'Tap again to delete',
-  // the list
-  listTitle: 'Your preps',
-  listNew: 'New prep',
-  listNewSub: 'Scout him, or tell me what he plays',
-  listEmpty: 'No preps yet.',
   // the drill
   drillTitle: 'Drill the prep',
-  drillNone: 'No learned moves in these lines yet. Learn them on the tree screen first.',
+  drillNone: "No learned moves in these lines yet. Learn them on the opening's page first.",
   drillHead: (r, t) => `${r} of ${t} right first time`,
   drillAll: 'Every move of these lines answered right today.',
   reviewedToday: 'Already reviewed today: this answer is not counted again.',
@@ -90,8 +82,6 @@ export const T = {
   sparTap: 'Tap a game to open it on the board.',
   sparAgain: 'Three more',
   xpWhy: 'prep', // the XP toast: "+5 XP · prep"
-  // Today
-  todayHead: 'Prep for',
 };
 
 // every sentence the screens can show, for the Hebrew test

@@ -1,0 +1,115 @@
+// Structure of the week (docs/specs/2026-12-22-structures.md): the pure part. One pawn structure at a time, seven days each.
+// The content of a structure is data/struct-<id>.json; the words of the screens are js/structtext.js.
+import { Chess } from '../lib/chess.js';
+
+// in the order they are taught; `sicilian`: only for someone with a Sicilian switched on
+export const STRUCTS = [{ id: 'sicilian', file: 'data/struct-sicilian.json', sicilian: true }, { id: 'iqp', file: 'data/struct-iqp.json' }, { id: 'caro', file: 'data/struct-caro.json' }, { id: 'chain', file: 'data/struct-chain.json' }];
+export const CURRENT = STRUCTS[0].id;   // the default id of the per-structure functions below
+export const idsFor = sicilian => STRUCTS.filter(s => sicilian || !s.sicilian).map(s => s.id);
+const ALL = STRUCTS.map(s => s.id);
+export const DAYS = 7;
+export const MINUTES = 25;
+
+export const stateOf = (meta, id = CURRENT) => ((meta && meta.struct) || {})[id] || {};
+export const dayDone = (meta, day, id = CURRENT) => !!stateOf(meta, id)['d' + day];
+export const doneCount = (meta, id = CURRENT) => { let n = 0; for (let d = 1; d <= DAYS; d++) if (dayDone(meta, d, id)) n++; return n; };
+// the next day to do: the first one not done (0: all seven are done)
+export const nextDay = (meta, id = CURRENT) => { for (let d = 1; d <= DAYS; d++) if (!dayDone(meta, d, id)) return d; return 0; };
+
+// the structure being taught: the first of `ids` that is not finished (null: all are)
+export const currentId = (meta, ids = ALL) => ids.find(id => nextDay(meta, id)) || null;
+// the last date any day of any structure was finished
+export const lastDate = meta => ALL.map(id => stateOf(meta, id).last || '').sort().pop() || null;
+
+// A finished day. Every field merges between two devices on its own: dates only get set, counts only grow.
+export function finishDay(meta, day, today, score = null, id = CURRENT) {
+  const was = stateOf(meta, id), st = { ...was, n: (was.n || 0) + 1, last: today };
+  if (!st['d' + day]) st['d' + day] = today;
+  if (score != null) st.best = Math.max(was.best || 0, score);
+  meta.struct = { ...(meta.struct || {}), [id]: st };
+  return st;
+}
+
+// check misses live in the review deck, scheduled like every other item (js/srs.js)
+export const reviewId = (key, id = CURRENT) => `st-${id}-${key}`;
+export const newReview = (key, today, id = CURRENT) => ({ id: reviewId(key, id), kind: 'struct', struct: id, key, due: today, step: -1, reps: 0, lapses: 0 });
+// the check misses due today, of one structure or (id null) of all of them: a finished structure's misses still come up
+export const dueReviews = (deck, today, id = null) => Object.values(deck || {})
+  .filter(x => x && x.kind === 'struct' && ALL.includes(x.struct) && (id == null || x.struct === id) && x.due <= today)
+  .sort((a, b) => a.due.localeCompare(b.due) || a.id.localeCompare(b.id));
+
+// What today's structure task is, for the Today screen: reviews first, else the next day of the current structure. One new day per
+// calendar day, across structures. Returns null when there is nothing to do today.
+export function structTask(meta, deck, today, ids = ALL) {
+  const due = dueReviews(deck, today);
+  if (due.length) return { id: due[0].struct, kind: 'review', n: due.length, minutes: Math.max(2, due.length * 2), href: '#structure-review' };
+  const id = currentId(meta, ids);
+  if (!id || lastDate(meta) === today) return null;
+  const day = nextDay(meta, id);
+  return { id, kind: 'day', day, minutes: MINUTES, href: '#structure-d' + day };
+}
+
+/* ---- days 5 and 6: has the goal of the play-out been reached? ---- */
+// goal: { type: 'outpost', square, hold, max } : a knight of his colour stands on `square` and no enemy knight, bishop or pawn can take it,
+//         at `hold` + 1 of his turns in a row
+//       { type: 'break', from, to, hold, max } : his pawn has left `from` and stood on `to`, and `hold` moves later he is not worse
+//       { type: 'blockade', square, pawn, hold, max } : a piece of his (not a pawn or the king) stands on `square` in front of the enemy pawn on
+//         `pawn` at `hold` + 1 of his turns in a row; or he has taken that pawn on its square and `hold` moves later he is clearly fine
+// at: { fens: every position of the game so far (his turn last), win: his winning chances, moves: moves he has made }
+// Returns null (play on) or { won, why }. It reads the history only, so Undo and Restart need nothing.
+export function judgeGoal(goal, color, at) {
+  const { fens, win, moves } = at;
+  if (win < (goal.floor || 30)) return { won: false, why: 'worse' };
+  if (goal.type === 'outpost') {
+    let safe = 0;
+    for (let i = fens.length - 1; i >= 0; i--) {
+      const c = new Chess(fens[i]); if (c.turn() !== color) continue;
+      if (!outpost(c, goal.square, color)) break;
+      safe++;
+    }
+    if (safe > (goal.hold || 2) && win >= (goal.ok || 50)) return { won: true, why: 'outpost' };
+  } else if (goal.type === 'break') {
+    let at0 = null, n = 0;
+    for (const f of fens) {
+      const c = new Chess(f), to = c.get(goal.to), from = c.get(goal.from);
+      if (to && to.type === 'p' && to.color === color && !(from && from.type === 'p' && from.color === color)) { at0 = n; break; }
+      if (c.turn() === color) n++;
+    }
+    if (at0 != null && moves - at0 >= (goal.hold || 2) && win >= (goal.ok || 45)) return { won: true, why: 'break' };
+  } else if (goal.type === 'blockade') {
+    const hold = goal.hold || 2;
+    let held = 0;
+    for (let i = fens.length - 1; i >= 0; i--) {
+      const c = new Chess(fens[i]); if (c.turn() !== color) continue;
+      if (!blocks(c, goal, color)) break;
+      held++;
+    }
+    if (held > hold && win >= (goal.ok || 50)) return { won: true, why: 'blockade' };
+    const took = takenAt(fens, goal.pawn, color);
+    if (took != null && moves - took >= hold && win >= Math.max(goal.ok || 50, 60)) return { won: true, why: 'taken' };
+  }
+  if (moves >= (goal.max || 25)) return { won: false, why: 'slow' };
+  return null;
+}
+// a knight of `color` on `square` that no enemy knight, bishop or pawn attacks
+export function outpost(chess, square, color) {
+  const p = chess.get(square), his = color === 'w' ? 'b' : 'w';
+  return !!p && p.type === 'n' && p.color === color && !chess.attackers(square, his).some(sq => ['n', 'b', 'p'].includes(chess.get(sq).type));
+}
+// a piece of `color` (not a pawn, not the king) on `square`, with the enemy pawn still on `pawn`
+export function blocks(chess, goal, color) {
+  const p = chess.get(goal.square), q = chess.get(goal.pawn);
+  return !!p && p.color === color && !['p', 'k'].includes(p.type) && !!q && q.type === 'p' && q.color !== color;
+}
+// the number of his moves made before he took the enemy pawn that stood on `square` (null: he has not)
+function takenAt(fens, square, color) {
+  let moves = 0;
+  for (let i = 1; i < fens.length; i++) {
+    const was = new Chess(fens[i - 1]), now = new Chess(fens[i]), before = was.get(square), after = now.get(square);
+    if (was.turn() === color) {
+      if (before && before.type === 'p' && before.color !== color && after && after.color === color) return moves;
+      moves++;
+    }
+  }
+  return null;
+}

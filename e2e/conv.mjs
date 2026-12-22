@@ -5,7 +5,7 @@
 //   CT_BACKUP=~/Downloads/chess-trainer-backup-2026-12-15.json node e2e/conv.mjs      (CT_ONLY=phone-en,computer-he picks variants)
 import { chromium } from 'playwright';
 import { existsSync } from 'node:fs';
-import { launch, openApp, loadBackup, errors, noHorizontalScroll, shot, visibleEnglish, opponentNames, hebrewSweep, openBlock, todayEnglish } from './helpers.mjs';
+import { launch, openApp, loadBackup, errors, noHorizontalScroll, shot, visibleEnglish, opponentNames, hebrewSweep, planBlock } from './helpers.mjs';
 
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const go = async (page, h, wait = 900) => { await page.evaluate(h => { location.hash = h; }, h); await page.waitForTimeout(wait); };
@@ -18,7 +18,7 @@ const play = (page, from, to) => page.evaluate(([f, t]) => {
   return tb.handle({ type: 'validateMoveInput', squareFrom: f, squareTo: t });
 }, [from, to]);
 const playUci = (page, u) => play(page, u.slice(0, 2), u.slice(2, 4));
-async function leftover(page, where, sink, ign) { for (const s of (await page.evaluate(() => location.hash)) === '#today' && await page.$('.plan .pbh') ? await todayEnglish(page, ign) : await visibleEnglish(page, ign)) sink.push(`${where}: ${s}`); }   // (on Today every block is opened in turn)
+async function leftover(page, where, sink, ign) { for (const s of await visibleEnglish(page, ign)) sink.push(`${where}: ${s}`); }
 const asked = page => waitFor(page, () => !!document.body.dataset.pun && !!document.querySelector('#nothing'), 20000);
 const answered = page => waitFor(page, () => !!document.querySelector('#nx'), 15000);
 
@@ -70,6 +70,7 @@ async function prepare(page) {
 }
 const runList = (page, names) => page.evaluate(names => { const ct = window.__ct, list = names.map(n => window.__e2e[n]); ct.punRun({ list, title: 'Punish his mistake', close: 'tr-mine', again: () => {} }); }, names);
 const recOf = (page, name) => page.evaluate(n => window.__ct.convRecSync(window.__e2e[n]), name);
+const showMe = async page => { if (await page.$('#more')) { await page.click('#more'); await sleep(400); } };
 const wrongMoveOf = (page, name) => page.evaluate(n => { const it = window.__e2e[n], rec = window.__ct.convRecSync(it), tb = window.__tb; const listed = new Set(rec.lines.map(l => l.uci.slice(0, 4)));
   const m = tb.chess.moves({ verbose: true }).find(x => !listed.has(x.from + x.to) && !(it.tempt && x.from + x.to === it.tempt.slice(0, 4))); return m.from + m.to + (m.promotion || ''); }, name);
 
@@ -238,10 +239,10 @@ export async function conv({ url, browser }) {
       await asked(page);
       const rating0 = await page.evaluate(() => window.__ct.punState().rating);
       await playUci(page, await wrongMoveOf(page, 'loose'));
-      check(await answered(page), tag('a wrong move is answered')); await sleep(800);
+      check(await answered(page), tag('a wrong move is answered')); await sleep(800); await showMe(page);
       { const t = await text(page);
         if (full) {
-          check(/is not the punishment/.test(t) && /The punishment: /.test(t), tag('wrong: the answer is shown: ' + t.slice(0, 200).replace(/\n/g, ' ')));
+          check(/Not this/.test(t) && /The punishment: /.test(t), tag('wrong: the answer is shown: ' + t.slice(0, 200).replace(/\n/g, ' ')));
           check(/His last move (left the .* on [a-h][1-8] loose: |lets you win material on [a-h][1-8]: )/.test(t), tag('wrong: the loose sentence'));
           check(/In the game you played .*: your chances fell from \d+% to \d+%/.test(t), tag('wrong: the cost of his move'));
           check(/comes back at the end/.test(t), tag('wrong: says it comes back'));
@@ -258,28 +259,28 @@ export async function conv({ url, browser }) {
       // "Nothing to punish" on a real punishment costs more (K x 1.5)
       { const ex = await page.evaluate(async () => { const ct = window.__ct, it = window.__e2e.punB, D = ct.punState(), { drillRate } = await import('/js/bc.js'), { convRating } = await import('/js/conv.js');
           return { r: D.rating, games: D.games, exp15: drillRate(D.rating, D.games, convRating(it), false, 1.5), exp1: drillRate(D.rating, D.games, convRating(it), false, 1) }; });
-        await runList(page, ['punB']); await asked(page); await page.click('#nothing'); await answered(page);
+        await runList(page, ['punB']); await asked(page); await page.click('#nothing'); await answered(page); await showMe(page);
         const t = await text(page), r2 = await page.evaluate(() => window.__ct.punState().rating);
-        if (full) check(/Not this time: there was a punishment/.test(t) && /The punishment: /.test(t), tag('Nothing on a punishment: ' + t.slice(0, 120).replace(/\n/g, ' ')));
+        if (full) check(/Not this/.test(t) && /The punishment: /.test(t), tag('Nothing on a punishment: ' + t.slice(0, 120).replace(/\n/g, ' ')));
         check(r2 === ex.exp15 && ex.exp15 < ex.exp1, tag(`Nothing on a punishment costs K x 1.5: ${ex.r} to ${r2}, expected ${ex.exp15} (plain wrong ${ex.exp1})`));
         await he('drill D nothing'); await scroll('drill D nothing'); }
       // controls: a tempting one right by the button, wrong by the capture; a plain one right by the button and by a move
       await runList(page, ['tempt']); await asked(page);
-      await page.click('#nothing'); check(await answered(page), tag('Nothing on a control is answered')); await sleep(800);
+      await page.click('#nothing'); check(await answered(page), tag('Nothing on a control is answered')); await sleep(800); await showMe(page);
       { const t = await text(page);
-        if (full) { check(/^Right: there was nothing to punish\./m.test(t) || /Right: there was nothing to punish/.test(t), tag('control right: ' + t.slice(0, 160).replace(/\n/g, ' ')));
+        if (full) { check(/Right/.test(t) && /There was nothing to punish/.test(t), tag('control right: ' + t.slice(0, 160).replace(/\n/g, ' ')));
           check(/looks tempting, but it does not pay/.test(t) && /takes (his|your)/.test(t) && /would drop your chances from \d+% to \d+%/.test(t), tag('control right: the tempting capture and why it fails: ' + t.slice(0, 400).replace(/\n/g, ' ')));
           check(/His last move was not a mistake: your chances stayed about the same/.test(t), tag('control right: his last move was not a mistake')); }
         await he('control right'); await scroll('control right'); if (full) { await page.evaluate(() => window.scrollTo(0, 0)); await sleep(2400); await shot(page, `pun-control-${sfx}`); } }
       await page.click('#nx'); await sleep(900);
       await runList(page, ['tempt']); await asked(page);
-      { const u = await page.evaluate(() => window.__e2e.tempt.tempt); await playUci(page, u); check(await answered(page), tag('the tempting capture is answered'));
+      { const u = await page.evaluate(() => window.__e2e.tempt.tempt); await playUci(page, u); check(await answered(page), tag('the tempting capture is answered')); await showMe(page);
         const t = await text(page); if (full) check(/is the tempting capture, and it is not the move/.test(t) && /looks tempting, but it does not pay/.test(t), tag('control wrong by the capture: ' + t.slice(0, 200).replace(/\n/g, ' ')));
         await he('control wrong'); await scroll('control wrong'); }
       await page.click('#nx'); await sleep(1000); // the miss comes back
       await runList(page, ['plainC']); await asked(page);
       await page.click('#nothing'); check(await answered(page), tag('Nothing on a plain control is answered'));
-      if (full) check(/Right: there was nothing to punish/.test(await text(page)), tag('plain control right by the button'));
+      if (full) check(/There was nothing to punish/.test(await text(page)), tag('plain control right by the button'));
       await page.click('#nx'); await sleep(900);
       await runList(page, ['plainC']); await asked(page);
       { const r = await recOf(page, 'plainC'); await playUci(page, r.lines[0].uci); check(await answered(page), tag('plain control: a sound move is answered'));
@@ -358,19 +359,20 @@ export async function conv({ url, browser }) {
 
       /* Today: the rows in order, and the weak spot launches the drill */
       await page.evaluate(() => { const S = window.__ct.S; delete S.deck['l-finish']; window.__ct.daily().punNew = false; });
-      await go(page, 'train', 600); await go(page, 'today', 2000); await openBlock(page, 'games');
-      const t1 = await text(page);
-      if (full) check(/Lesson: Finishing a won game/.test(t1) && !/Punish his mistake: \d+ new/.test(t1), tag('Today shows the lesson row first'));
+      await go(page, 'train', 600); await go(page, 'today', 2000);
+      const warm = async () => Object.fromEntries((await planBlock(page, 'games') || []).map(x => [x.id, x]));   // (the plan behind Today's Warm-up)
+      const e1 = await warm();
+      if (full) check(e1.convlesson?.n === 1 && !e1.punnew?.n, tag('the warm-up holds the lesson and no new item before it: ' + JSON.stringify([e1.convlesson, e1.punnew])));
       // drill D items already due before the six below: His threats moved the old "Find his reply" items to their owners with their schedules (refMig)
       const punBefore = await page.evaluate(() => ((window.__ct.lastPlan.blocks.find(b => b.id === 'games') || { entries: [] }).entries.find(e => e.id === 'pun') || { n: 0 }).n);
       await page.evaluate(() => { const S = window.__ct.S, d = window.__ct.localDate(); S.deck['l-finish'] = { id: 'l-finish', kind: 'lesson', lesson: 'finish', due: window.__ct.addDays(d, 3), step: 1, reps: 1, lapses: 0 };
         const P = window.__ct.convPoolNow(); let k = 0; for (const it of P.punish) { if (k >= 6) break; if (!S.deck[it.id]) { S.deck[it.id] = { id: it.id, kind: 'pun', gameId: it.gameId, ply: it.ply, due: d, step: -1, reps: 0, lapses: 0 }; k++; } } window.__ct.daily().punNew = false; });
-      await go(page, 'train', 600); await go(page, 'today', 2000); await openBlock(page, 'games');
-      const t2 = await text(page), order = await page.evaluate(() => (window.__ct.lastPlan.blocks.find(b => b.id === 'games') || { entries: [] }).entries.filter(e => !e.must).map(e => e.id).join(','));
-      if (full) check(new RegExp(`Punish his mistake: ${punBefore + 6} due`).test(t2) && /Punish his mistake: \d+ new/.test(t2) && !/Lesson: Finishing a won game/.test(t2), tag(`Today shows the due (${punBefore} + 6) and new rows: ` + (t2.match(/Punish his mistake[^\n]*/g) || []).join(' | ')));
-      // no "reply": His threats took "Find his reply" out of the day (its items moved to their owners, js/threat.js refMoves); the review of the last game opens the block
-      check(order === 'last,convlesson,pun,punnew,games,pos', tag('the games block order (without the must-dos, which open the block): ' + order));
-      await he('today'); await scroll('today'); if (full) { await page.evaluate(() => { const b = document.querySelector('[data-blk="games"]'); if (b) b.scrollIntoView({ block: 'center' }); }); await sleep(300); await shot(page, `conv-today-${sfx}`); }
+      await go(page, 'train', 600); await go(page, 'today', 2000);
+      const e2 = await warm(), order = await page.evaluate(() => (window.__ct.lastPlan.blocks.find(b => b.id === 'games') || { entries: [] }).entries.filter(e => !e.must).map(e => e.id).join(','));
+      if (full) check(e2.pun?.n === punBefore + 6 && e2.punnew?.n > 0 && !e2.convlesson?.n, tag(`the warm-up holds the due (${punBefore} + 6) and the new items: ` + JSON.stringify([e2.pun, e2.punnew, e2.convlesson])));
+      // no "reply": His threats took "Find his reply" out of the day (its items moved to their owners, js/threat.js refMoves); reviews are the games steps now
+      check(order === 'slow,convlesson,pun,punnew,pos', tag('the games block order (without the must-dos, which open the block): ' + order));
+      await he('today'); await scroll('today'); if (full) await shot(page, `conv-today-${sfx}`);
       { // the old lessons never come due as their own row, and finishing the new one retires them
         const r = await page.evaluate(() => { const ct = window.__ct, S = ct.S, d = ct.localDate(); for (const id of ['ctrades', 'simplify']) S.deck['l-' + id] = { id: 'l-' + id, kind: 'lesson', lesson: id, due: d, step: 1, reps: 1, lapses: 0 };
           const before = ct.lessonDue().map(L => L.id); return { before }; });

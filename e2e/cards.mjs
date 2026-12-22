@@ -4,11 +4,13 @@
 import { chromium } from 'playwright';
 import { existsSync } from 'node:fs';
 import { Chess } from '../lib/chess.js';
-import { launch, openApp, loadBackup, errors, noHorizontalScroll, shot, visibleEnglish, opponentNames } from './helpers.mjs';
+import { launch, openApp, loadBackup, errors, noHorizontalScroll, shot, visibleEnglish, opponentNames, barClick } from './helpers.mjs';
 
 const posOf = fen => fen.split(' ').slice(0, 3).join(' ');
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const ct = (page, fn, arg) => page.evaluate(fn, arg);
+// an opening's page keeps its chapters closed: open them all before reading or sweeping their lines
+const openChapters = page => page.evaluate(() => document.querySelectorAll('#view details.tgroup').forEach(d => { d.open = true; }));
 
 // every due card now, per tree key
 const dueNow = page => ct(page, () => { const o = {}; for (const T of __ct.activeTrees()) o[T.key] = __ct.treeDue(T); return o; });
@@ -24,9 +26,10 @@ async function state(page) {
   return page.evaluate(() => {
     const tb = window.__tb; if (!tb) return { kind: 'none' };
     const txt = document.querySelector('#view')?.innerText || '';
-    if (document.querySelector('#hub') && document.querySelector('.hero h2') && !document.querySelector('#show')) return { kind: 'end' };
+    if (document.querySelector('#hub') && document.querySelector('.hero h2') && !document.querySelector('#hint, #show')) return { kind: 'end' };
     if (document.querySelector('#nx') && document.querySelector('#msg.ok')) return { kind: 'continue' };
-    if (document.querySelector('#show') && tb.inputOn) return { kind: 'ask', fen: tb.fen(), redo: !!document.querySelector('.topbar.redo'), msg: document.querySelector('#msg')?.textContent || '' };
+    // asking: the quiet Hint is there; or a wrong answer, with the move still his to make
+    if (document.querySelector('#hint, #retry, .bs[data-bs=wrong]') && tb.inputOn) return { kind: 'ask', fen: tb.fen(), redo: !!document.querySelector('.topbar.redo'), msg: document.querySelector('#msg')?.textContent || '' };
     if (tb.inputOn && document.querySelector('#msg')) return { kind: 'wait', fen: tb.fen(), msg: document.querySelector('#msg').textContent };
     return { kind: 'none' };
   });
@@ -144,8 +147,9 @@ export async function book({ url, browser }) {
         }
         await playSan(page, s.fen, NOTE_BOOK[k]);
         await until(page, ['continue'], 8000);
+        if (await page.$('#more')) await page.click('#more'); // "Show me": the rest of the note
         const box = await text(page, '#notebox'); seen[k] = box;
-        check(!(await page.$('#show')), k + ': no auto-advance, Continue is on screen: ' + !!(await page.$('#nx')));
+        check(!(await page.$('#hint')), k + ': no auto-advance, Continue is on screen: ' + !!(await page.$('#nx')));
         if (k === 'tk') {
           check(box.startsWith('Natural, because ...Bf5 is your move after 3.Nc3 dxe4 4.Nxe4.'), 'Two Knights: the quiz reason first: ' + box.slice(0, 120));
           check(/Bf5 is your move in\s+.+\./.test(box) && /Here his knight is on f3, not g1; his pawn is on d2, not d4\./.test(box.replace(/\s+/g, ' ')), 'Two Knights: the look-alike line: ' + box.replace(/\s+/g, ' ').slice(-220));
@@ -193,7 +197,7 @@ export async function book({ url, browser }) {
       await openApp(page, 'today', { caro: true }); await loadBackup(page, backup);
       const ids = await injectNotes(page);
       await page.evaluate(() => { location.hash = 'caro'; }); await page.waitForTimeout(1500);
-      await sweep('tree page (game rows)');
+      await openChapters(page); await sweep('tree page (game rows)');
       await page.click('#rev'); await until(page, ['ask']);
       await sessionLoop(page, async (k, s) => {
         await sweep(k + ' prompt');
@@ -265,7 +269,7 @@ export async function cards({ url, browser }) {
     try {
       await page.clock.install({ time: new Date(2026, 11, 16, 10, 0, 0) });
       await openApp(page, 'caro', { caro: true }); await page.waitForTimeout(500);
-      check((await page.innerText('#view')).includes('Learn it'), 'a fresh Caro-Kann tree offers "Learn it"');
+      check((await page.innerText('#view')).includes('Learn the next line'), 'a fresh Caro-Kann tree offers to learn the next line');
       await page.click('#learn');
       // learn "The start": guided, from memory, the plan
       for (let i = 0; i < 80; i++) {
@@ -274,7 +278,7 @@ export async function cards({ url, browser }) {
         if (await page.$('#pq')) { await page.click('#pq'); await sleep(300); continue; }
         if (await page.$('#go2')) { await page.click('#go2'); await sleep(300); continue; }
         const s = await state(page);
-        if (s.kind === 'wait') { const cs = await cardsAt(page, posOf(s.fen)); await playSan(page, s.fen, cs[0].san); await sleep(500); continue; }
+        if (s.kind === 'wait' || s.kind === 'ask') /* from memory the quiet Hint is there too */ { const cs = await cardsAt(page, posOf(s.fen)); await playSan(page, s.fen, cs[0].san); await sleep(500); continue; }
         await sleep(300);
       }
       check(!!(await page.$('#nx')), 'the first piece was learned');
@@ -283,20 +287,21 @@ export async function cards({ url, browser }) {
       const made = await ct(page, () => ({ n: Object.keys(__ct.S.cards.caro || {}).length, daily: __ct.daily().newMoves, pending: Object.values(__ct.S.cards.caro).every(c => c.at > Date.now()) }));
       check(made.n === 2 && made.daily === 2 && made.pending, 'two cards were made, waiting for their second look: ' + JSON.stringify(made));
       await page.click('#nx'); await sleep(500);
-      await page.click('#totree'); await page.waitForTimeout(900);
+      await page.click('.topbar .x'); await page.waitForTimeout(900); // (with a next line to learn the finish offers it and "Play it out": the close button goes back to the tree)
       const t1 = await page.innerText('#view');
       check(/2 new moves ready again at 10:3\d/.test(t1) && t1.includes('Check now'), 'the tree page says 2 new moves are ready again at 10:3x: ' + t1.slice(0, 200));
       check(!/moves? to review/.test(t1), 'the waiting moves are not counted as due');
       // the budget: 15 a day, 15 already learned
-      await page.evaluate(() => { location.hash = 'settings'; }); await page.waitForTimeout(500);
+      await page.evaluate(() => { location.hash = 'settings-training'; }); await page.waitForTimeout(500);
       await page.click('[data-nm="15"]');
       await page.evaluate(() => { __ct.daily().newMoves = 15; location.hash = 'caro'; }); await page.waitForTimeout(700);
       const t2 = await page.innerText('#view');
       check(t2.includes('Daily limit reached: 15 new moves today. More tomorrow.'), 'the tree page shows the daily limit message: ' + t2.slice(0, 200));
       check(!(await page.$('#learn')), 'no Learn button at the limit');
-      await page.click('a[data-p]:not([data-done])').catch(() => {});
+      await openChapters(page);
+      await page.locator('#view a[data-p]').filter({ has: page.locator('.tag', { hasText: /^(Learn|Next)$/ }) }).first().click();
       await page.waitForTimeout(400);
-      check((await page.innerText('#view')).includes('Daily limit reached'), 'opening an unlearned line at the limit shows the message');
+      check(await page.locator('#view .lblock').innerText().then(t => t.includes('Daily limit reached'), () => false), 'opening an unlearned line at the limit shows the message');
       await shot(page, 'cards-limit-phone');
       // "Check now" starts the review of the waiting moves early (leave it before answering: nothing is graded)
       await page.evaluate(() => { __ct.daily().newMoves = 0; location.hash = 'caro'; }); await page.waitForTimeout(500);
@@ -336,7 +341,7 @@ export async function cards({ url, browser }) {
         const kept = await trimDue(page, 'caro', 3);
         await page.evaluate(() => { location.hash = 'caro'; }); await page.waitForTimeout(1500);
         if (lang === 'en') await shot(page, `cards-tree-${dev}`);
-        await sweep('tree');
+        await openChapters(page); await sweep('tree');
         await page.evaluate(() => { location.hash = 'openings'; }); await page.waitForTimeout(800); await sweep('openings hub');
         await page.evaluate(() => { location.hash = 'caro'; }); await page.waitForTimeout(800);
         await page.click('#rev'); const s0 = await until(page, ['ask']);
@@ -358,7 +363,7 @@ export async function cards({ url, browser }) {
         await sweep('line page');
         const lid = await ct(page, () => __ct.TREES.caro.P.find(P => __ct.pieceItem(P)).id);
         await page.evaluate(id => { location.hash = 'caroline-' + id; }, lid); await page.waitForTimeout(1000); await sweep('learned line page');
-        await page.evaluate(() => { location.hash = 'settings'; }); await page.waitForTimeout(800); await sweep('settings');
+        for (const r of ['settings', 'settings-training', 'settings-board', 'settings-look', 'settings-sound', 'settings-games', 'settings-language', 'settings-data', 'settings-engine']) { await page.evaluate(h => { location.hash = h; }, r); await page.waitForTimeout(800); await sweep(r); }
         await page.evaluate(() => { location.hash = 'today'; }); await page.waitForTimeout(1500); await sweep('today', /Openings|moves? (to|left)/);
         check(errs.list.length === 0, `${where}: errors ${errs.list.join(' | ')}`);
         rows.push({ test: '9/10 screens', where, asked: r.asked.length });
@@ -417,10 +422,10 @@ export async function cards({ url, browser }) {
         await sleep(300);
         if (lang === 'en') await shot(page, `qol-browse-${dev}`);
         // tapping the buttons while viewing only brings the live position back; the card is not graded or skipped
-        await page.click('#show', { force: true }); await sleep(500);
-        check(await page.evaluate(() => !window.__tb.snap && window.__tb.inputOn && !!document.querySelector('#show') && !document.querySelector('.ar-good')), `${where}: Show me while viewing only returns to the live position`);
+        await page.click('#hint', { force: true }); await sleep(500);
+        check(await page.evaluate(() => !window.__tb.snap && window.__tb.inputOn && !!document.querySelector('#hint') && !document.querySelector('.ar-good') && !document.querySelector('.mk-hint')), `${where}: Hint while viewing only returns to the live position`);
         // the replay from move 1: read-only, ends live
-        await page.click('#rp'); await sleep(200);
+        await barClick(page, '#rp'); await sleep(200);
         check(await page.evaluate(() => !window.__tb.inputOn && !!window.__tb.snap && /Replaying from move 1|^[^A-Za-z]*$|[֐-׿]/.test(document.querySelector('#msg').textContent)), `${where}: the replay is read-only`);
         const t0 = Date.now(); await page.waitForFunction(() => !window.__tb.snap && window.__tb.inputOn, null, { timeout: 20000 });
         v = await page.evaluate(() => ({ fen: window.__tb.fen(), msg: document.querySelector('#msg').textContent }));
@@ -442,21 +447,21 @@ export async function cards({ url, browser }) {
       const { page, close } = await launch({ phone: false, baseURL: url, browser });
       const errs = errors(page);
       try {
-        await openApp(page, 'settings', { caro: true });
+        await openApp(page, 'settings-training', { caro: true });
         const on = () => page.evaluate(() => [...document.querySelectorAll('[data-k="speed"]')].filter(b => b.getAttribute('aria-pressed') === 'true').map(b => b.dataset.v));
         check(JSON.stringify(await on()) === '["n"]', 'the speed is Normal by default: ' + JSON.stringify(await on()));
         await page.click('[data-k="speed"][data-v="s"]');
         check(JSON.stringify(await on()) === '["s"]' && await page.evaluate(() => JSON.parse(localStorage.getItem('prefs1')).speed) === 's', 'Slow is chosen and saved');
-        await openApp(page, 'settings', { caro: true });
+        await openApp(page, 'settings-training', { caro: true });
         check(JSON.stringify(await on()) === '["s"]', 'Slow is still chosen after a reload');
         const waits = {};
         for (const sp of ['f', 's']) {
           await openApp(page, 'today', { caro: true }); await loadBackup(page, backup); await trimDue(page, 'caro', 3);
-          await page.evaluate(() => { location.hash = 'settings'; }); await page.waitForTimeout(700); await page.click(`[data-k="speed"][data-v="${sp}"]`);
+          await page.evaluate(() => { location.hash = 'settings-training'; }); await page.waitForTimeout(700); await page.click(`[data-k="speed"][data-v="${sp}"]`);
           await page.evaluate(() => { location.hash = 'caro'; }); await page.waitForTimeout(1000); await page.click('#rev');
           let s = await until(page, ['ask']), g = 0;
           while (!(await page.$('#rp')) && g++ < 5) { const cs = (await cardsAt(page, posOf(s.fen))).filter(c => c.due); await playSan(page, s.fen, cs[0].san); s = await until(page, ['ask']); await sleep(200); }
-          const t0 = Date.now(); await page.click('#rp');
+          const t0 = Date.now(); await barClick(page, '#rp');
           await page.waitForSelector('#lm .view', { timeout: 10000 }); waits[sp] = Date.now() - t0;
           await page.click('#lm span.last'); await sleep(300);
         }
@@ -490,7 +495,7 @@ export async function cards({ url, browser }) {
           if (i === 0) { // a card with buttons showing
             if (w === 3440) await shot(page, 'qol-wide');
             if (w === 1280 || w === 1920) await shot(page, `qol-wide-${w}`);
-            await page.click('#show'); await sleep(500);
+            await page.click('#hint'); await page.click('#hint'); await sleep(500); // (the second tap shows the move)
           }
         }
         check(errs.list.length === 0, `${w}x${h}: errors ${errs.list.join(' | ')}`);
@@ -556,7 +561,7 @@ export async function cards({ url, browser }) {
         await page.evaluate(() => { location.hash = 'caro'; }); await page.waitForTimeout(900);
         await page.click('#rev'); s = await until(page, ['ask']);
         let g = 0; while (!(await page.$('#rp')) && g++ < 4) { const cs = (await cardsAt(page, posOf(s.fen))).filter(c => c.due); if (!cs.length) break; await playSan(page, s.fen, cs[0].san); s = await until(page, ['ask']); await sleep(300); }
-        if (await page.$('#rp')) { await page.click('#rp'); await sleep(500); await page.evaluate(() => { location.hash = 'openings'; }); await sleep(2500); }
+        if (await page.$('#rp')) { await barClick(page, '#rp'); await sleep(500); await page.evaluate(() => { location.hash = 'openings'; }); await sleep(2500); }
         /* d. piece(): learning a later line: chips, view, then the from-memory round with the replay button */
         await ct(page, () => { const t = __ct.CD.addDays(__ct.nowCtx().today, 1); for (const T of __ct.activeTrees()) for (const c of Object.values(__ct.cardsOf(T))) { c.due = t; delete c.at; } }); // nothing due: the line page offers Learn it
         const pid = await ct(page, () => { const T = __ct.TREES.caro; const P = T.P.find(P => P.from >= 5 && !__ct.pieceItem(P) && P.requires.every(q => __ct.pieceItem(T.P.find(x => x.id === q)))); return P && P.id; });
@@ -572,7 +577,7 @@ export async function cards({ url, browser }) {
             const st = await page.evaluate(() => ({ on: !!window.__tb && window.__tb.inputOn, turn: window.__tb ? window.__tb.fen().split(' ')[1] : '', msg: document.querySelector('#msg')?.textContent || '', k: document.querySelectorAll('#lm span.done').length, phase: document.querySelector('#phase')?.textContent || '', rp: !!document.querySelector('#rp') && !document.querySelector('#rp').hidden }));
             if (st.rp && /memory|Step 2/.test(st.phase)) {
               const fenA = await liveNow(page);
-              await page.click('#rp'); await sleep(300);
+              await barClick(page, '#rp'); await sleep(300);
               check(await page.evaluate(() => !!window.__tb.snap && !window.__tb.inputOn), `${where}: the replay in a line is read-only`);
               await page.waitForFunction(() => !window.__tb.snap && window.__tb.inputOn, null, { timeout: 25000 });
               await sleep(2500); // the line goes on by itself after the replay
@@ -616,7 +621,7 @@ export async function cards({ url, browser }) {
       const info = await ct(page, () => ({ active: __ct.activeTrees().map(T => T.key), off: [__ct.TREES.dragon.off, __ct.TREES.gr.off], caroOff: __ct.TREES.caro.off, cardTrees: Object.keys(__ct.S.cards), bad: Object.entries(__ct.S.cards).flatMap(([k, m]) => Object.keys(m).filter(id => !__ct.regOf(__ct.TREES[k]).cards.has(id))).length, n: Object.values(__ct.S.cards).reduce((a, m) => a + Object.keys(m).length, 0) }));
       check(JSON.stringify(info.active) === '["white","dragon","d"]' && info.off[1] && info.caroOff, "Bini's profile has three trees, the Dragon in place of his Scandinavian: " + JSON.stringify(info));
       check(!info.cardTrees.includes('gr') && info.bad === 0, 'no cards for the trees that are off, none outside his registry: ' + JSON.stringify(info));
-      for (const r of ['today', 'openings', 'white', 'dtree', 'dragon', 'spar', 'settings']) { await page.evaluate(h => { location.hash = h; }, r); await page.waitForTimeout(900); }
+      for (const r of ['today', 'openings', 'white', 'dtree', 'dragon', 'spar', 'settings', 'settings-training', 'settings-board', 'settings-look', 'settings-sound', 'settings-games', 'settings-language', 'settings-data', 'settings-engine']) { await page.evaluate(h => { location.hash = h; }, r); await page.waitForTimeout(900); }
       for (const r of ['caro', 'caroline-trunk', 'grtree']) { await page.evaluate(h => { location.hash = h; }, r); await page.waitForTimeout(900); check(await page.evaluate(() => location.hash) === '#openings', `#${r} goes to the Openings page for Bini`); }
       const bt = await page.innerText('#view'); check(/Accelerated Dragon/.test(bt) && /Your answer to 1\.e4/.test(bt) && !/Scandinavian|Caro-Kann/.test(bt), "Bini's Openings page shows the Dragon and no Scandinavian tree: " + bt.slice(0, 200));
       check(await page.evaluate(() => __ct.activeTrees().filter(T => T.slot === 'e4').every(T => !T.P.some(P => P.moves.startsWith('e4 d5')))), "no active Black tree of Bini's has 1.e4 d5, so the price line shows");
@@ -670,6 +675,7 @@ export async function cards({ url, browser }) {
         // his own games with 2...g6 now stay in the book past move 3 (with Or's tree they left it at 2...g6), his 4...Bg7 games to move 7
         check(info.games >= 6 && info.inBook.every(L => L >= 5) && info.bg7.length >= 3 && info.bg7.every(L => L >= 12), `${lang}: his 2...g6 games stay in his tree: ` + JSON.stringify(info.inBook) + ' 4...Bg7: ' + JSON.stringify(info.bg7));
         await page.evaluate(() => { location.hash = 'dragon'; }); await page.waitForTimeout(1200);
+        await openChapters(page);
         const t = await page.innerText('#view');
         if (lang === 'en') {
           check(/Developing: 2\.Nf3 g6/.test(t) && /4\.Nxd4 Bg7/.test(t) && /Main line: 5\.Nc3 Nc6 6\.Be3 Nf6/.test(t) && /Against 4\.Qxd4/.test(t) && /Other third moves: 3\.c3, 3\.Nc3, 3\.Bc4, 3\.c4/.test(t) && !/Rossolimo|2\.Nf3 Nc6/.test(t), 'his Dragon screen shows his start and his tries, no 2...Nc6 line: ' + t.slice(0, 300).replace(/\n/g, ' / '));

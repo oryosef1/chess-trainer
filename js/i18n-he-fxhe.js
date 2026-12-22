@@ -32,7 +32,7 @@ export const HE_FXHE = {
   'Back on schedule': 'חזרה ללוח הזמנים',
   'Scouted before': 'נסרקו בעבר',
   'Best ⟦0⟧': 'שיא ⟦0⟧',
-  '⟦0⟧ XP': '⟦0⟧ נק׳ ניסיון',
+  '⟦0⟧ XP': '⟦0⟧ נק׳ ניסיון', 'Level ⟦0⟧! +⟦1⟧ XP': 'רמה ⟦0⟧! +⟦1⟧ נק׳ ניסיון',
   'Block the square in front of the ⟦0⟧ with a ⟦1⟧, trade pieces (minor pieces first), then win the ⟦2⟧ in the endgame. The fewer pieces, the weaker the ⟦3⟧.':
     'תחסום את המשבצת שלפני ה⟦0⟧ עם ⟦1⟧, תחליף כלים (קודם הכלים הקלים), ואז תנצח את ה⟦2⟧ בסיום. ככל שיש פחות כלים, ה⟦3⟧ חלש יותר.',
   // ---- Me and the weekly report ----
@@ -96,7 +96,6 @@ export const HE_FXHE = {
   'Blunder: one retry': 'טעות גסה: ניסיון אחד נוסף',
   'Mistake: one retry': 'טעות: ניסיון אחד נוסף',
   'Your game, played on from here': 'המשחק שלך, ממשיך מכאן',
-  'Red arrows are his moves. Step with ◀ ▶.': 'החצים האדומים הם המסעים שלו. עבור עליהם עם ◀ ▶.',
   'The engine did not answer.': 'המנוע לא ענה.',
   'From your line "': 'מהווריאנט שלך "',
   '" (not learned yet: it is in your tree).': '" (עוד לא נלמד: הוא בעץ שלך).',

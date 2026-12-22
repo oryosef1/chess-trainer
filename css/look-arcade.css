@@ -49,8 +49,8 @@ html[data-look=arcade]{background:var(--bg)}
 
 /* ---- type ---- */
 [data-look=arcade] h1{letter-spacing:0}
-[data-look=arcade] .card > h2,[data-look=arcade] .card > h3,[data-look=arcade] .sectitle,[data-look=arcade] .donebox summary h2{font-family:var(--f-head);font-size:calc(14px*var(--desk-scale,1));font-weight:600;letter-spacing:.07em;text-transform:uppercase;color:var(--soft)}
-[data-look=arcade] .item b,[data-look=arcade] .tile b,[data-look=arcade] .group b,[data-look=arcade] .tcard b,[data-look=arcade] .hero h2,[data-look=arcade] .xpbar b,[data-look=arcade] .wdl b{font-family:var(--f-head);font-weight:600}
+[data-look=arcade] .card > h2,[data-look=arcade] .card > h3,[data-look=arcade] .sectitle{font-family:var(--f-head);font-size:calc(14px*var(--desk-scale,1));font-weight:600;letter-spacing:.07em;text-transform:uppercase;color:var(--soft)}
+[data-look=arcade] .item b,[data-look=arcade] .tile b,[data-look=arcade] .hero h2,[data-look=arcade] .xpbar b{font-family:var(--f-head);font-weight:600}
 [data-look=arcade] .tag{font-family:var(--f-head);font-weight:600}
 [data-look=arcade] .big,[data-look=arcade] .stat b,[data-look=arcade] .rvacc b{font-weight:700;letter-spacing:-.01em}
 [data-look=arcade] .msg.ok,[data-look=arcade] .msg.bad,[data-look=arcade] .msg.warn{font-family:var(--f-head);font-weight:600}
@@ -63,7 +63,7 @@ html[data-look=arcade]{background:var(--bg)}
 [data-look=arcade] .chips button{color:var(--ink);font-weight:600}
 [data-look=arcade] .chips button.on{--arcade-be:var(--arcade-sel-edge);background:var(--arcade-sel-tint);color:var(--arcade-sel)}
 /* ---- buttons: chunky, a pressable bottom edge that flattens on press (springy on release). --arcade-be is the edge colour ---- */
-[data-look=arcade] button:where(:not(.item,.opt,.x,.home,.bsz,.ana,.flip,.rx,.ghost,.cnt,.lookopt,.tile,.moves button,.errbar button)){--arcade-be:var(--arcade-brand-edge);font-family:var(--f-head);font-weight:600;letter-spacing:.01em;box-shadow:0 var(--btn-edge) 0 var(--arcade-be);transition:transform var(--dur-m) var(--ease),box-shadow var(--dur-m) var(--ease),filter var(--dur-s)}
+[data-look=arcade] button:where(:not(.item,.opt,.x,.tmb,.home,.bsz,.ana,.flip,.shr,.aopt,.rx,.ghost,.cnt,.lookopt,.tile,.moves button,.errbar button)){--arcade-be:var(--arcade-brand-edge);font-family:var(--f-head);font-weight:600;letter-spacing:.01em;box-shadow:0 var(--btn-edge) 0 var(--arcade-be);transition:transform var(--dur-m) var(--ease),box-shadow var(--dur-m) var(--ease),filter var(--dur-s)}
 [data-look=arcade] button.acc{--arcade-be:var(--arcade-acc-edge)}
 [data-look=arcade] button.ghost{font-family:var(--f-head);font-weight:600;color:var(--arcade-sel)}
 [data-look=arcade] .rvmore .chip{--arcade-be:var(--arcade-sel-edge);background:var(--arcade-sel-tint);color:var(--arcade-sel);border:var(--line-w) solid var(--arcade-sel-line)}
@@ -72,15 +72,14 @@ html[data-look=arcade]{background:var(--bg)}
 /* the big actions (the hero's Start, the action bar) shout in capitals; Hebrew has no case and stays as it is */
 [data-look=arcade] :is(.hero,.actions,#act,#actions) > button,[data-look=arcade] :is(.hero,#act,#actions) > a > button{text-transform:uppercase;letter-spacing:.05em;font-weight:700}
 [data-look=arcade] body.session :is(.actions,#act,#actions) > button,[data-look=arcade] body.session :is(#act,#actions) > a > button{font-size:calc(14px*var(--desk-scale,1));letter-spacing:.03em}
-[data-look=arcade] button:where(:not(.item,.opt,.x,.home,.bsz,.ana,.flip,.rx,.ghost,.cnt,.lookopt,.tile,.moves button,.errbar button)):active:where(:not(:disabled)){transform:translateY(var(--btn-edge));box-shadow:0 0 0 var(--arcade-be);transition-duration:60ms;transition-timing-function:ease-out}
+[data-look=arcade] button:where(:not(.item,.opt,.x,.tmb,.home,.bsz,.ana,.flip,.shr,.aopt,.rx,.ghost,.cnt,.lookopt,.tile,.moves button,.errbar button)):active:where(:not(:disabled)){transform:translateY(var(--btn-edge));box-shadow:0 0 0 var(--arcade-be);transition-duration:60ms;transition-timing-function:ease-out}
 [data-look=arcade] button:disabled{box-shadow:none}
-@media (hover:hover){[data-look=arcade] button:where(:not(.item,.opt,.x,.home,.bsz,.ana,.flip,.rx,.cnt,.lookopt,.tile,.moves button,.errbar button)):hover:where(:not(:disabled)){filter:brightness(1.06)}}
+@media (hover:hover){[data-look=arcade] button:where(:not(.item,.opt,.x,.tmb,.home,.bsz,.ana,.flip,.shr,.aopt,.rx,.cnt,.lookopt,.tile,.moves button,.errbar button)):hover:where(:not(:disabled)){filter:brightness(1.06)}}
 [data-look=arcade] .btnlink{border-radius:var(--r-btn);color:var(--brand-ink);box-shadow:0 var(--btn-edge) 0 var(--arcade-brand-edge);font-family:var(--f-head);transition:transform var(--dur-m) var(--ease),box-shadow var(--dur-m) var(--ease)}
 [data-look=arcade] .btnlink:active{transform:translateY(var(--btn-edge));box-shadow:0 0 0 var(--arcade-brand-edge);transition-duration:60ms}
 [data-look=arcade] .btnlink span{background:var(--arcade-shine)}
 [data-look=arcade] .topbar .x .ico,[data-look=arcade] .back .ico{stroke-width:2.6}
-[data-look=arcade] .topbar .x,[data-look=arcade] .topbar .home,[data-look=arcade] .topbar .bsz,[data-look=arcade] .topbar .ana,[data-look=arcade] .topbar .flip,[data-look=arcade] .topbar .shr{color:var(--soft)}
-[data-look=arcade] .topbar .bsz{font-family:var(--f-head)}
+[data-look=arcade] .topbar .x,[data-look=arcade] .topbar .tmb{color:var(--soft)}
 
 /* ---- cards and lists: 2px lines, a 4px bottom edge ---- */
 [data-look=arcade] .list:not(.plan){border:var(--line-w) solid var(--line);border-bottom-width:4px;border-radius:var(--r)}
@@ -88,7 +87,7 @@ html[data-look=arcade]{background:var(--bg)}
 [data-look=arcade] .list:not(.plan) > .item{border:0;border-radius:0}
 [data-look=arcade] .list:not(.plan) > .item + .item{border-top:var(--line-w) solid var(--line)}
 [data-look=arcade] a.item[href]::after,[data-look=arcade] button.item::after{border-width:0 3px 3px 0;border-radius:0 0 2px 0;width:9px;height:9px}
-[data-look=arcade] .hero,[data-look=arcade] .helpbox.helpbox,[data-look=arcade] .wdl,[data-look=arcade] .xpbar,[data-look=arcade] .stat,[data-look=arcade] .compare,[data-look=arcade] .rvtab,[data-look=arcade] .rvacc > div,[data-look=arcade] .leavebar,[data-look=arcade] .syncpill,[data-look=arcade] .banner.intro{border:var(--line-w) solid var(--line);border-bottom-width:4px;box-shadow:none}
+[data-look=arcade] .hero,[data-look=arcade] .helpbox.helpbox,[data-look=arcade] .xpbar,[data-look=arcade] .stat,[data-look=arcade] .rvtab,[data-look=arcade] .rvacc > div,[data-look=arcade] .leavebar,[data-look=arcade] .syncpill,[data-look=arcade] .banner.intro{border:var(--line-w) solid var(--line);border-bottom-width:4px;box-shadow:none}
 [data-look=arcade] .hero{background:var(--surface);background-image:none;border-radius:20px}
 [data-look=arcade] .rvtab{border-collapse:separate;border-spacing:0}
 [data-look=arcade] .rvtab .cnt{background-color:var(--tonal);box-shadow:inset 0 0 0 var(--line-w) var(--line);font-family:var(--f-num);font-weight:600} /* the edge drawn inside: the 5px transparent borders are the tap target (base.css) */
@@ -101,10 +100,8 @@ html[data-look=arcade]{background:var(--bg)}
 [data-look=arcade] .rvcoach .rvevn,[data-look=arcade] .rvwrap .evh .evn{font-family:var(--f-num);font-weight:600}
 [data-look=arcade] .rvprice.rvprice{border:var(--line-w) solid var(--line);border-inline-start:6px solid var(--acc);border-bottom-width:4px;box-shadow:none}
 /* clickable cards press down */
-[data-look=arcade] .group,[data-look=arcade] .tcard,[data-look=arcade] .tile{border:var(--line-w) solid var(--line);border-bottom-width:4px;background:var(--surface);transition:transform var(--dur-m) var(--ease)}
-[data-look=arcade] .group::before{display:none}
-[data-look=arcade] :is(.group,.tcard,.tile,a.item,button.item):active{transform:translateY(2px);transition-duration:60ms}
-[data-look=arcade] .group b{font-size:calc(18px*var(--desk-scale,1))}
+[data-look=arcade] .tile{border:var(--line-w) solid var(--line);border-bottom-width:4px;background:var(--surface);transition:transform var(--dur-m) var(--ease)}
+[data-look=arcade] :is(.tile,a.item,button.item):active{transform:translateY(2px);transition-duration:60ms}
 
 /* ---- icon tiles: one bold colour, a dark ink icon, a pressed edge inside ---- */
 [data-look=arcade] .ic{background:var(--c);color:var(--arcade-tile-ink);border-radius:12px;box-shadow:inset 0 -4px 0 var(--arcade-tile-edge)}
@@ -114,15 +111,11 @@ html[data-look=arcade]{background:var(--bg)}
 [data-look=arcade] .pi{border-radius:12px;box-shadow:inset 0 -3px 0 var(--line)}
 
 /* ---- the tab bar: the current tab is a box in the selection blue ---- */
-[data-look=arcade] .tabs{border-top:var(--line-w) solid var(--line);background:var(--bg);padding-inline:4px}
-[data-look=arcade] .tabs a{font-family:var(--f-head);font-weight:600;font-size:calc(12px*var(--desk-scale,1));letter-spacing:.02em;height:calc(var(--tabs-h) - 10px);margin:5px 2px;border-radius:14px;border:var(--line-w) solid transparent;gap:1px}
-[data-look=arcade] .tabs a .ico{stroke-width:2.3}
-[data-look=arcade] .tabs a[aria-current=page]{color:var(--arcade-sel);background:var(--arcade-sel-tint);border-color:var(--arcade-sel-line)}
-[data-look=arcade] .tabs a[aria-current=page] .ico{color:var(--arcade-sel);background:none;stroke-width:2.6}
+[data-look=arcade] .tabs{background:var(--bg)}
 
 /* ---- the top bar of a training screen: an area-coloured chunky progress bar ---- */
 [data-look=arcade] .topbar .tt b{font-family:var(--f-head);font-weight:600}
-[data-look=arcade] .topbar .cnt{font-family:var(--f-num);font-weight:700;font-size:calc(15px*var(--desk-scale,1));color:var(--ink)}
+[data-look=arcade] .topbar .cnt{font-family:var(--f-num);font-weight:700;color:var(--ink)}
 [data-look=arcade] .topbar .progress{height:6px;background:var(--tonal-2);box-shadow:none}
 [data-look=arcade] .topbar .progress i{background:var(--arcade-c,var(--acc));box-shadow:none}
 
@@ -130,17 +123,9 @@ html[data-look=arcade]{background:var(--bg)}
 [data-look=arcade] .progress,[data-look=arcade] .meter{height:12px;border-radius:99px;background:var(--tonal);box-shadow:inset 0 0 0 2px var(--line)}
 [data-look=arcade] .progress i,[data-look=arcade] .meter i{border-radius:99px;box-shadow:inset 0 -4px 0 var(--arcade-tile-edge),inset 0 3px 0 var(--arcade-shine)}
 [data-look=arcade] .meter i.good{background:var(--ok)}
-[data-look=arcade] .tcard .meter i.good{background:var(--a-openings)}
-[data-look=arcade] .xpbar .progress,[data-look=arcade] .tcard .meter{height:12px}
-[data-look=arcade] .hero .plan-bar{height:14px;margin:4px 0 12px}
-[data-look=arcade] .hero .plan-bar i{background:var(--arcade-c,var(--acc))}
-[data-look=arcade] .wdlbar{height:12px;gap:4px}
-[data-look=arcade] .wdlbar i{border-radius:99px;box-shadow:inset 0 -4px 0 var(--arcade-tile-edge),inset 0 3px 0 var(--arcade-shine)}
+[data-look=arcade] .xpbar .progress{height:12px}
 /* the level chip: the level on a yellow tile, the way to the next level as a chunky bar under the XP */
-[data-look=arcade] .lvchip{position:relative;gap:10px;padding:4px 14px 15px 4px;border:var(--line-w) solid var(--line);border-bottom-width:4px;border-radius:16px;font-family:var(--f-head);font-weight:600;font-size:calc(15px*var(--desk-scale,1))}
-html.rtl[data-look=arcade] .lvchip{padding:4px 4px 15px 14px}
-[data-look=arcade] .lvchip > span:last-child{min-width:64px}
-[data-look=arcade] .lvchip small{font-family:var(--f-body);font-weight:500}
+
 [data-look=arcade] .ring{width:40px;height:40px;border-radius:12px;background:var(--acc);box-shadow:inset 0 -4px 0 var(--arcade-acc-edge),inset 0 3px 0 var(--arcade-shine)}
 [data-look=arcade] .ring b{width:auto;height:auto;background:none;color:var(--acc-ink);font-size:calc(19px*var(--desk-scale,1));margin-top:-3px}
 [data-look=arcade] .ring::after{content:"";position:absolute;inset-inline:54px 14px;bottom:6px;height:8px;border-radius:99px;background:linear-gradient(90deg,var(--acc) calc(var(--p) * 1%),var(--tonal-2) 0);box-shadow:inset 0 -2px 0 var(--arcade-tile-edge)}
@@ -153,21 +138,7 @@ html.rtl[data-look=arcade] .ring::after{background:linear-gradient(270deg,var(--
 [data-look=arcade] .hero.next .eyebrow{align-items:center;font-family:var(--f-head);font-weight:600}
 [data-look=arcade] .hero.next .eyebrow span:first-child{font-size:calc(13px*var(--desk-scale,1));font-weight:700;letter-spacing:.08em;text-transform:uppercase;padding:3px 10px;border-radius:9px;background:var(--arcade-c,var(--acc));color:var(--arcade-c-ink,var(--acc-ink));box-shadow:inset 0 -3px 0 var(--arcade-c-edge,var(--arcade-acc-edge))}
 [data-look=arcade] .hero.next .nx h2{font-weight:700}
-[data-look=arcade] .hero.next .nxmin{font-family:var(--f-head);font-weight:600}
-[data-look=arcade] .list.plan{background:transparent;overflow:visible;display:flex;flex-direction:column;gap:8px;border-radius:0}
-[data-look=arcade] .list.plan > .item{border:var(--line-w) solid var(--line);border-bottom-width:4px;border-radius:var(--r)}
-[data-look=arcade] .list.plan > .pblock{border:var(--line-w) solid var(--line);border-bottom-width:4px;border-radius:var(--r);overflow:hidden;background:var(--surface)}
-[data-look=arcade] .list.plan > .pblock > .item{border:0}
-[data-look=arcade] .list.plan > .pblock.now{border-color:var(--arcade-c,var(--acc));border-bottom-color:var(--arcade-c-edge,var(--arcade-acc-edge))}
-[data-look=arcade] .plan .pblock.now .pbh .tag{background:var(--arcade-c,var(--acc));color:var(--arcade-c-ink,var(--acc-ink));box-shadow:inset 0 -3px 0 var(--arcade-c-edge,var(--arcade-acc-edge))}
-[data-look=arcade] .list.plan .item.now{box-shadow:none;border-color:var(--arcade-c,var(--acc));border-bottom-color:var(--arcade-c-edge,var(--arcade-acc-edge))}
-[data-look=arcade] .plan .brk{border-top:0;padding:0 14px}
-[data-look=arcade] .plan .check{border-radius:9px;border-color:var(--arcade-c,var(--line-2));border-width:var(--line-w)}
-[data-look=arcade] .plan .done .check{background:var(--arcade-c,var(--brand));border-color:var(--arcade-c,var(--brand));color:var(--arcade-c-ink,var(--brand-ink));box-shadow:inset 0 -3px 0 var(--arcade-c-edge,var(--arcade-brand-edge))}
-[data-look=arcade] .plan .item .tag{font-size:calc(13px*var(--desk-scale,1));padding:5px 10px;border-radius:99px;background:var(--tonal);color:var(--soft)}
-[data-look=arcade] .plan .item.now .tag{background:var(--arcade-c,var(--acc));color:var(--arcade-c-ink,var(--acc-ink));box-shadow:inset 0 -3px 0 var(--arcade-c-edge,var(--arcade-acc-edge))}
-[data-look=arcade] .plan .pb .urg{display:inline-block;padding:2px 9px;margin:2px 0;border-radius:9px;background:var(--a-mine);color:var(--a-mine-ink);box-shadow:inset 0 -3px 0 var(--a-mine-edge)}
-[data-look=arcade] .musttag{font-family:var(--f-head);font-weight:700;font-size:calc(12px*var(--desk-scale,1));letter-spacing:.04em;padding:2px 8px;border-radius:8px;background:var(--acc);color:var(--acc-ink);box-shadow:inset 0 -2px 0 var(--arcade-acc-edge)}
+
 [data-look=arcade] .tag.acc{padding:3px 10px;border-radius:99px;background:var(--acc);color:var(--acc-ink);box-shadow:inset 0 -3px 0 var(--arcade-acc-edge)}
 [data-look=arcade] .res{border-radius:10px;font-family:var(--f-num)}
 [data-look=arcade] .res.win{background:var(--ok);color:var(--ok-ink)}
@@ -230,10 +201,10 @@ html.rtl[data-look=arcade] .ring::after{background:linear-gradient(270deg,var(--
   [data-look=arcade] body:not(.session):not(.setup) .tabs{border-right:var(--line-w) solid var(--line);background:var(--bg);padding:20px 14px}
   html.rtl[data-look=arcade] body:not(.session):not(.setup) .tabs{border-right:0;border-left:var(--line-w) solid var(--line)}
   [data-look=arcade] body:not(.session):not(.setup) .tabs::before{font-family:var(--f-head);font-weight:700;font-size:calc(22px*var(--desk-scale,1))}
-  [data-look=arcade] body:not(.session):not(.setup) .tabs a{height:50px;margin:0;font-size:calc(16px*var(--desk-scale,1));border-radius:14px}
+  [data-look=arcade] body:not(.session):not(.setup) .tabs a{height:50px;margin:0;font-size:calc(17px*var(--desk-scale,1));border-radius:14px;border:var(--line-w) solid transparent}
   [data-look=arcade] body:not(.session):not(.setup) .tabs a[aria-current=page]{background:var(--arcade-sel-tint);color:var(--arcade-sel);border-color:var(--arcade-sel-line);border-bottom-width:4px}
   [data-look=arcade] body:not(.session):not(.setup) .tabs a:hover:not([aria-current=page]){background:var(--tonal)}
-  [data-look=arcade] :is(a.item,button.item,.group,.tcard):hover{filter:none;border-color:var(--line-2)}
+  [data-look=arcade] :is(a.item,button.item):hover{filter:none;border-color:var(--line-2)}
 }
 
 /* ---- board marks: Arcade's own (its set's board wherever it is shown, and the look's default; docs/specs/2026-12-17-looks.md, "Board marks") ---- */
@@ -247,5 +218,4 @@ html.rtl[data-look=arcade] .ring::after{background:linear-gradient(270deg,var(--
   --mk-promo:#ffffff;--mk-promo-op:0.92;--mk-promo-line:#1d2337;--mk-hover:#1cb0f6;--mk-ghost:drop-shadow(0 6px 0 #1d233766);--mk-badge:drop-shadow(0 1px 2px #00000066);--mk-lb-op:0.4;
 }
 /* Today's blocks (docs/specs/2026-12-19-today-plan.md): the block, not its rows, carries the look's mark for the next one */
-[data-look=arcade] .list.plan > .pblock.now > .pbh,[data-look=arcade] .list.plan > .pblock.now > .pbb{box-shadow:none}
-[data-look=arcade] .list.plan > .pblock > .pbb{background:transparent}
+

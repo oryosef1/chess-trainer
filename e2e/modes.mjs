@@ -48,11 +48,12 @@ export async function modes({ url, browser }) {
     console.log(`\n-- ${dev}: every skin, both modes --`);
     const { page, close } = await launch({ phone, lang, baseURL: url, browser, scheme: 'light' }); const errs = errors(page);
     try {
-      await openApp(page, 'settings', { wait: 1200 });
+      await openApp(page, 'settings-board', { wait: 1200 });
       await page.evaluate(() => { window.__mk = 1; });
+      const at = async sub => { await page.evaluate(h => { location.hash = h; }, 'settings-' + sub); await sleep(700); }; // the sets are on Board and pieces, the colours on Look and text
       const ids = process.env.CT_SKINS ? process.env.CT_SKINS.split(',') : SKIN_IDS;
       for (const id of ids) {
-        await page.click(`#setcard [data-set="${id}"]`); await sleep(250);
+        await at('board'); await page.click(`#setcard [data-set="${id}"]`); await sleep(250); await at('look');
         for (const mode of ['light', 'dark', 'light']) {
           await page.click(`#modeopts .opt[data-v="${mode}"]`); await sleep(120); // no waiting for a reload: the page restyles at once
           const s = await state(page);
@@ -60,10 +61,10 @@ export async function modes({ url, browser }) {
         }
       }
       // the mode applies to the looks too (no skin): look sets stay as they were
-      await page.click('#setcard [data-set="look"]'); await sleep(250);
+      await at('board'); await page.click('#setcard [data-set="look"]'); await sleep(250); await at('look');
       for (const mode of ['dark', 'light']) { await page.click(`#modeopts .opt[data-v="${mode}"]`); await sleep(120); const s = await state(page); check(dev, `the look's own set, ${mode}: no skin, the mode follows`, !s.skin && s.theme === mode && s.scheme === mode, JSON.stringify(s)); }
       // Settings -> Colours is enabled with a skin on, and shows the mode (no "Set by")
-      await page.click('#setcard [data-set="neon"]'); await sleep(250); await page.click('#modeopts .opt[data-v="auto"]'); await sleep(150);
+      await at('board'); await page.click('#setcard [data-set="neon"]'); await sleep(250); await at('look'); await page.click('#modeopts .opt[data-v="auto"]'); await sleep(150);
       const col = await page.evaluate(() => ({ dis: [...document.querySelectorAll('#modeopts .opt')].map(o => o.disabled), on: document.querySelector('#modeopts .opt.on')?.dataset.v, by: !!document.getElementById('modeby') }));
       check(dev, 'Colours: Auto / Light / Dark all enabled under a skin, Auto marked, no "Set by"', col.dis.length === 3 && col.dis.every(d => !d) && col.on === 'auto' && !col.by, JSON.stringify(col));
       // Auto follows the system, live
@@ -140,7 +141,7 @@ export async function modes({ url, browser }) {
         if (await page.$('#rx')) { await page.click('#rx'); await sleep(700); }
       }
       const go = async (h, ms = 1500) => { await page.evaluate(x => { location.hash = x; }, h); await sleep(ms); };
-      const setMode = async mode => { await go('settings', 1000); await page.click(`#modeopts .opt[data-v="${mode}"]`); await sleep(300); };
+      const setMode = async mode => { await go('settings-look', 1000); await page.click(`#modeopts .opt[data-v="${mode}"]`); await sleep(300); };
       for (const mode of ['light', 'dark']) {
         await setMode(mode); await go('me', 1600);
         const b = await page.$('#modebtn'), box = b && await b.boundingBox();
@@ -151,7 +152,7 @@ export async function modes({ url, browser }) {
       }
       if (phone && lang === 'en' && backup) {
         for (const id of SHOT_SKINS) {
-          await go('settings', 1000);
+          await go('settings-board', 1000);
           if (id !== 'club') await page.click(`#setcard [data-set="${id}"]`); else await page.click('#setcard [data-set="look"]');
           for (const mode of ['light', 'dark']) {
             await setMode(mode);
@@ -159,7 +160,7 @@ export async function modes({ url, browser }) {
             await go('games', 1500);
             const h = await page.$eval('main a[href^="#game-"]', a => a.getAttribute('href').slice(1)).catch(() => null);
             check(dev, `${id} ${mode}: a game to review`, !!h, '');
-            if (h) { await go(h, 3500); await page.click('#rv-start').catch(() => {}); await sleep(800); for (let k = 0; k < 2; k++) { await page.click('#rv-next').catch(() => {}); await sleep(900); } } // the step-through at the second key moment: board, arrows, move label
+            if (h) { await go(h + '-full', 3500); await page.click('#rv-start').catch(() => {}); await sleep(800); for (let k = 0; k < 2; k++) { await page.click('#rv-next').catch(() => {}); await sleep(900); } } // the step-through at the second key moment: board, arrows, move label
             const hs = (await noHorizontalScroll(page)).ok, r = await shot(page, `mode-${id}-${mode}-phone-review`);
             check(dev, `${id} ${mode}: the review has a board and no horizontal scroll`, hs && !!(await page.$('main .board, .board')), '');
             await composite(browser, [t, r], `mode-${id}-${mode}-phone`);

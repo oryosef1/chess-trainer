@@ -30,5 +30,5 @@ test('Enter with a control focused is that control\'s, however the focus came; a
   assert.equal(focusKeepsEnter({ control: true, step: true }), false, 'a ◀ ▶ step button clicked with the mouse: Enter is the screen\'s primary');
   assert.equal(focusKeepsEnter({ control: true, step: true, viaTab: true }), true, 'a ◀ ▶ step button reached with Tab: its own');
   assert.equal(focusKeepsEnter({ control: false }), false, 'nothing focused: the primary');
-  for (const q of ['.nav button', '.bnav button', '.demo button', '#aprev', '#anext']) assert.ok(STEP.includes(q), q);
+  for (const q of ['.nav button', '.bnav button', '.demo button', '#aprev', '#anext', '.topbar .tmb']) assert.ok(STEP.includes(q), q);
 });

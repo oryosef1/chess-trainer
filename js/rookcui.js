@@ -10,6 +10,7 @@ import { Chess } from '../lib/chess.js';
 import * as R from './rookc.js';
 import { LESSONS, CARDS_LESSON } from './rookcdata.js';
 import { T } from './rookctext.js';
+import { bsHtml, bsSet, btns, showLine, menuAdd, moveSay, oneSentence } from './bscreen.js';
 
 const NAMES = { p: 'pawn', n: 'knight', b: 'bishop', r: 'rook', q: 'queen', k: 'king' };
 const sans = (fen, ucis) => { const c = new Chess(fen), out = []; for (const u of ucis) { try { const num = c.moveNumber(), white = c.turn() === 'w', m = c.move({ from: u.slice(0, 2), to: u.slice(2, 4), promotion: u[4] || 'q' }); out.push((white ? `${num}.` : out.length ? '' : `${num}...`) + m.san); } catch (e) { break; } } return out; };
@@ -51,13 +52,11 @@ export function makeRookCUI(env) {
     env.paceStart('rookc', L.practice.length);
     R.markSeen(prog(), L.id); env.saveMeta();
     const me0 = L.demos[0].me, pick = L.demos.length > 1;
-    view.innerHTML = `${env.topbar(L.name, { sub: T.course, close: 'rookc' })}
-      <div class="boardwrap"><div class="board" id="b"></div></div>
-      <section class="panel"><div class="helpbox"><p><b>${esc(T.watch)}</b></p><p class="soft">${esc(T.stepHint)}</p>
+    view.innerHTML = bsHtml(env.topbar(L.bar || L.name, { sub: T.course, close: 'rookc' }), { extra: `<div class="rcless"><div class="helpbox"><p><b>${esc(T.watch)}</b></p><p class="soft">${esc(T.stepHint)}</p>
         ${pick ? `<div class="chips" id="dpick" role="group">${L.demos.map((d, i) => `<button type="button" data-d="${i}" class="${i ? '' : 'on'}">${esc(d.title || T.demoN(i + 1, L.demos.length))}</button>`).join('')}</div>` : ''}
         <div id="demo"></div></div>
-        <p class="prompt">${esc(T.idea)}</p>${L.idea.map(t => `<p>${esc(t)}</p>`).join('')}</section>
-      <div class="actions"><button type="button" id="start">${esc(T.play(L.practice.length))}</button></div>`;
+        <p><b>${esc(T.idea)}</b></p>${L.idea.map(t => `<p>${esc(t)}</p>`).join('')}</div>` });
+    bsSet(view, 'ask', { act: btns(['start', esc(T.play(L.practice.length))]) });
     env.makeBoard($('#b'), { fen: L.demos[0].fen, orientation: me0 });
     const show = async i => {
       if (!alive(sid)) return;
@@ -73,41 +72,55 @@ export function makeRookCUI(env) {
   }
 
   /* ---------- practice: play a position out ---------- */
+  const spans = (...list) => list.filter(Boolean).map(t => `<span>${esc(t)}</span>`).join(' ');
+  const hintHtml = L => `<p>${spans(T.remember, L.hint)}</p>`;
+  const on = (id, f) => { const e = $(id); if (e) e.onclick = f; };
+
   async function play(L, k, results) {
     if (L.id === CARDS_LESSON) return cards(L, k, results);
     env.cleanup(); env.enterSession();
     await loadDb();
-    const sid = env.sid(), P = L.practice[k], me = P.me, goal = R.goalOf(P), n = L.practice.length, isSf = P.src === 'sf';
+    const sid = env.sid(), P = L.practice[k], me = P.me, goal = R.goalOf(P), n = L.practice.length, isSf = P.src === 'sf', hold = goal.moves || R.HOLD_MOVES;
     env.paceStart('rookc', n);
-    view.innerHTML = `${env.topbar(L.name, { sub: T.vs, cnt: `${k + 1} / ${n}`, pct: k / n * 100, close: 'rookc-' + L.id })}
-      <div class="boardwrap"><div class="board" id="b"></div></div>
-      <section class="panel"><p class="prompt" id="prompt"></p><p class="msg" id="msg"></p>
-        <div id="exp" class="explain"><div id="help"></div><p class="note" id="rcinfo"></p><p class="soft" id="pmoves"></p></div>
-        <div class="row" id="actions"><button type="button" class="alt" id="hintb">${esc(T.hint)}</button><button type="button" class="alt" id="undo">${esc(T.takeBack)}</button><button type="button" class="alt" id="restart">${esc(T.restart)}</button><button type="button" id="exit">${esc(k + 1 < n ? T.skip : T.finish)}</button></div></section>`;
+    view.innerHTML = bsHtml(env.topbar(L.bar || L.name, { sub: T.vs, cnt: `${k + 1} / ${n}`, pct: k / n * 100, close: 'rookc-' + L.id }), { extra: '<div class="linemoves" id="pmoves" data-notr hidden></div>' });
     const board = env.makeBoard($('#b'), { fen: P.fen, orientation: me });
-    $('#prompt').textContent = P.task || L.task || (goal.type === 'promote' ? (me === 'w' ? T.taskWinW : T.taskWinB) : (me === 'w' ? T.taskHoldW : T.taskHoldB)(goal.moves || R.HOLD_MOVES));
-    const say = (t, cls = '') => { const m = $('#msg'); if (!m) return; m.className = 'msg ' + cls; m.textContent = t; };
+    const task = P.task || L.task || (goal.type === 'promote' ? (me === 'w' ? T.taskWinW : T.taskWinB) : (me === 'w' ? T.taskHoldW : T.taskHoldB)(hold));
     const gone = () => !alive(sid) || env.board() !== board || !$('#prompt');
-    let hist = [{ fen: P.fen, uci: null }], moves = 0, tries = 0, helped = false, ended = false, busy = false, failed = null;
+    let hist = [{ fen: P.fen, uci: null }], moves = 0, tries = 0, hints = 0, helped = false, ended = false, busy = false, failed = null;
+    let good = false, reply = '';   // what the small line says: the last move held, and his answer to it
     const top = () => hist[hist.length - 1];
     const state = s => { document.body.dataset.rcState = s; };
-    const movesText = () => {
-      const ucis = hist.slice(1).map(h => h.uci), out = sans(P.fen, ucis);
-      $('#pmoves').textContent = out.join(' ');
-      $('#undo').disabled = (hist.length < 2 && !failed) || busy; $('#restart').disabled = hist.length < 2 || busy;
-      const info = $('#rcinfo');
-      info.textContent = goal.type === 'promote' ? '' : T.holdCount(Math.min(moves + 1, goal.moves || R.HOLD_MOVES), goal.moves || R.HOLD_MOVES);
+    const poReady = v => { if (v) document.body.dataset.poReady = '1'; else delete document.body.dataset.poReady; };
+    const note = () => spans(good && (goal.type === 'promote' ? T.goodWin : T.goodHold), reply && T.hisReply(reply), goal.type !== 'promote' && T.holdCount(Math.min(moves + 1, hold), hold));
+    const movesText = () => { const el = $('#pmoves'); el.textContent = sans(P.fen, hist.slice(1).map(h => h.uci)).join(' '); el.hidden = hist.length < 2; el.scrollLeft = el.scrollWidth; };
+    const next = () => (k + 1 < n ? play(L, k + 1, results) : done(L, results));
+    // the "..." menu: take back, start over, leave the position (only what does something now)
+    const menu = () => {
+      const open = results[k] == null, back = open && !busy && hist.length > 1;
+      menuAdd(view, [back && !failed && ['undo', esc(T.takeBack)], back && !ended && ['restart', esc(T.restart)], open && ['exit', esc(k + 1 < n ? T.skip : T.finish)]]);
+      on('#undo', undo); on('#restart', restart); if (open) on('#exit', next);
+    };
+    const ask = () => { bsSet(view, 'ask', { msg: '', say: '', why: '', prompt: task, small: note(), act: btns(['hintb', esc(T.hint), 'alt']) }); on('#hintb', hint); };
+    // the first tap: the lesson's hint (free, as before). The second: the move, and the position no longer counts as a first try
+    const hint = async () => {
+      if (busy || ended || gone()) return;
+      if (!hints++) return bsSet(view, 'ask', { prompt: '', why: hintHtml(L), small: '' });
+      const fen = top().fen, best = await bestFor(fen); if (gone() || busy || !best || top().fen !== fen) return;
+      helped = true; board.arrow(best, 'good');
+      bsSet(view, 'ask', { why: '', prompt: '', say: T.bestWas(env.uciToSan(fen, best)), act: '' });
     };
     const finishWith = (won, text) => {
-      ended = true; busy = false; board.disable(); state(won ? 'won' : 'lost');
-      say(text, won ? 'ok' : 'bad'); if (won) env.sfx.good(); else env.sfx.bad();
+      ended = true; busy = false; board.disable(); poReady(false); state(won ? 'won' : 'lost');
+      if (won) env.sfx.good(); else env.sfx.bad();
       if (won) {
         const first = tries === 0 && !helped;
         const again = ((prog()[L.id] || {}).ok || []).includes(k);   // XP once a position (a repeat is practice)
         results[k] = first; R.markSolved(prog(), L.id, k, first); { const dl = env.daily(); dl.rookc = (dl.rookc || 0) + 1; } if (!again) env.addXP(first ? 15 : 8, 'rook ending'); env.saveMeta();
-        $('#exit').textContent = k + 1 < n ? T.next : T.finish; $('#exit').focus();
         dev(c => { c.rookc = { ...(c.rookc || {}), solved: [...(c.rookc && c.rookc.solved || []), `${L.id}:${k}`] }; });
       }
+      bsSet(view, won ? 'right' : 'wrong', { say: text, why: '', small: '', act: won ? btns(['exit', esc(k + 1 < n ? T.next : T.finish)]) : btns(['retry', esc(T.retry)]) });
+      menu();
+      if (won) { on('#exit', next); $('#exit').focus(); } else on('#retry', restart);
     };
     // the engine: a search of the position the player's move left (it gives his reply too)
     const search = (fen, nodes = 400000) => env.search(fen, { nodes, multipv: 1 });
@@ -130,59 +143,67 @@ export function makeRookCUI(env) {
     const yourTurn = async () => {
       if (gone()) return;
       const t = top(); await board.set(t.fen, true); board.lastMove(t.uci); movesText();
-      busy = false; board.enable(me); state('play'); document.body.dataset.poReady = '1';
+      busy = false; hints = 0; ask(); menu(); board.enable(me); state('play'); poReady(true);
     };
     const engineMove = async fen => {
-      delete document.body.dataset.poReady;
+      poReady(false);
       const r = await replyFor(fen); if (gone() || !r) return;
       const mv = await board.play(r.uci); env.moveSound(mv); if (gone()) return;
-      hist.push({ fen: board.fen(), uci: r.uci });
-      say(T.hisReply(mv ? mv.san : r.uci), '');
+      hist.push({ fen: board.fen(), uci: r.uci }); reply = mv ? mv.san : r.uci; movesText();
       const es = R.endState(board.fen(), me, goal, { moves });
       if (es === 'lost') return finishWith(false, T.mated);
       if (es === 'drawn') return goal.type === 'promote' ? finishWith(false, T.notDraw) : finishWith(true, new Chess(board.fen()).isStalemate() ? T.heldStale : T.heldDraw);
       await yourTurn();
     };
-    const failMove = async (before, after, uci, san, why) => {
-      tries++; failed = { before, uci };
-      say(why, 'bad'); env.sfx.bad();
+    // a move that fails: the word, why, his punishment on the board; the second time in a position the best move instead of why
+    const failMove = async (before, after, why) => {
+      tries++; failed = { before, best: null }; good = false;
+      bsSet(view, 'wrong', { say: why, why: '', small: '', act: '' }); env.sfx.bad();
       const r = await replyFor(after);
       if (gone()) return;
       if (r) { const mv = await board.play(r.uci); if (mv) env.moveSound(mv); board.arrow(r.uci, 'bad'); }
       const best = tries >= 2 ? await bestFor(before) : null;
       if (gone()) return;
-      $('#help').innerHTML = `<div class="helpbox warn"><p><span>${esc(T.remember)}</span> <span>${esc(L.hint)}</span></p>${best ? `<p><b>${esc(T.bestWas(env.uciToSan(before, best)))}</b></p><p class="note">${esc(T.helped)}</p>` : ''}</div>
-        <div class="row"><button type="button" id="retry">${esc(T.retry)}</button></div>`;
-      if (best) helped = true;
-      $('#retry').onclick = async () => {
-        $('#help').innerHTML = ''; say('');
-        await board.set(before, false); board.lastMove(top().uci);
-        if (best) board.arrow(best, 'good');
-        failed = null; busy = false; board.enable(me); state('play'); document.body.dataset.poReady = '1';
-      };
-      busy = false; state('fail');   // (the screen is complete: the e2e waits for this)
+      if (best) { helped = true; failed.best = best; }
+      bsSet(view, 'wrong', { say: best ? T.bestWas(env.uciToSan(before, best)) : why, act: btns(['showme', 'Show me', 'alt'], ['retry', esc(T.retry)]) });
+      busy = false; menu(); on('#showme', showMe); on('#retry', retry);
+      state('fail');   // (the screen is complete: the e2e waits for this)
+    };
+    const retry = async () => {
+      if (!failed) return;
+      const { before, best } = failed; failed = null; hints = 0; busy = true; ask();
+      await board.set(before, false); if (gone()) return;
+      board.lastMove(top().uci); if (best) board.arrow(best, 'good');
+      busy = false; menu(); board.enable(me); state('play'); poReady(true);
+    };
+    const showMe = async () => {
+      if (busy || !failed) return;
+      const f = failed, best = f.best || await bestFor(f.before); if (gone() || failed !== f || !best) return;
+      f.best = best; helped = true;
+      await showLine(view, { demo: env.demo, start: f.before, moves: [best], me, done: ['retry', esc(T.retry)], onDone: retry });
     };
     board.onMove = async (uci, san, mv) => {
       if (busy || ended || gone()) return;
-      busy = true; board.disable(); env.moveSound(mv); delete document.body.dataset.poReady;
+      busy = true; board.disable(); env.moveSound(mv); poReady(false); board.clearArrows && board.clearArrows();
       const before = top().fen, after = board.fen(), promoted = !!(mv && mv.promotion);
       let j = R.judgeMove(DB, before, uci, P), line = null;
       if (j.ok === null || isSf) { const e = await engineJudge(after); if (gone()) return; j = { ok: e.ok, v: e.v }; line = e.line; }
       if (!j.ok) {
         const win = goal.type === 'promote';
-        return failMove(before, after, uci, san, isSf || j.v === null ? (win ? T.lossEngineDraw : T.lossEngine) : j.v === 'l' ? T.lossToLost : win ? T.lossWinToDraw : T.lossToLost);
+        return failMove(before, after, isSf || j.v === null ? (win ? T.lossEngineDraw : T.lossEngine) : j.v === 'l' ? T.lossToLost : win ? T.lossWinToDraw : T.lossToLost);
       }
-      hist.push({ fen: after, uci }); moves++; failed = null; say(goal.type === 'promote' ? T.goodWin : T.goodHold, 'ok'); movesText();
+      hist.push({ fen: after, uci }); moves++; failed = null; good = true; reply = ''; movesText();
+      bsSet(view, 'checking', { say: '', why: '', prompt: task, small: note() });
       const es = R.endState(after, me, goal, { moves, promoted });
       if (es === 'won') { const bb = new Chess(after); return finishWith(true, bb.isCheckmate() ? T.winMate : promoted ? T.winQueen : T.winBare); }
-      if (es === 'drawn') return goal.type === 'promote' ? finishWith(false, T.notDraw) : finishWith(true, new Chess(after).isStalemate() ? T.heldStale : moves >= (goal.moves || R.HOLD_MOVES) ? T.heldMoves(moves) : T.heldDraw);
+      if (es === 'drawn') return goal.type === 'promote' ? finishWith(false, T.notDraw) : finishWith(true, new Chess(after).isStalemate() ? T.heldStale : moves >= hold ? T.heldMoves(moves) : T.heldDraw);
       if (es === 'lost') return finishWith(false, T.mated);
       if (R.deadDraw(DB, after, goal)) return finishWith(true, T.heldDead);
       if (goal.type === 'promote' && moves >= (goal.max || R.WIN_MAX)) return finishWith(false, T.slowWin(moves));
       // his reply: the cache, else the engine (the search that judged the move gave it already)
       if (line && !R.cachedReply(DB, after)) {
         const u = line.pv[0], mv2 = await board.play(u); env.moveSound(mv2); if (gone()) return;
-        hist.push({ fen: board.fen(), uci: u }); say(T.hisReply(mv2 ? mv2.san : u), '');
+        hist.push({ fen: board.fen(), uci: u }); reply = mv2 ? mv2.san : u;
         const e2 = R.endState(board.fen(), me, goal, { moves });
         if (e2 === 'lost') return finishWith(false, T.mated);
         if (e2 === 'drawn') return goal.type === 'promote' ? finishWith(false, T.notDraw) : finishWith(true, T.heldDraw);
@@ -190,27 +211,20 @@ export function makeRookCUI(env) {
       }
       return engineMove(after);
     };
-    $('#hintb').onclick = () => {
-      $('#help').innerHTML = `<div class="helpbox"><p><span>${esc(T.remember)}</span> <span>${esc(L.hint)}</span></p></div>`;
-    };
-    $('#undo').onclick = async () => {
-      if (failed && $('#retry')) return $('#retry').click();   // a move that failed: Undo is the retry
-      if (busy || hist.length < 2) return;
-      if (ended && (results[k] != null)) return;
-      ended = false; $('#help').innerHTML = ''; say('');
+    const undo = async () => {
+      if (busy || failed || hist.length < 2 || results[k] != null) return;
+      ended = false; good = false; reply = '';
       hist.pop(); moves = Math.max(0, moves - 1);
       while (hist.length > 1 && new Chess(top().fen).turn() !== me) hist.pop();
       await yourTurn();
     };
-    $('#restart').onclick = async () => {
-      if (busy || hist.length < 2) return;
-      if (ended && results[k] != null) return;
-      ended = false; $('#help').innerHTML = ''; say(''); hist = [hist[0]]; moves = 0;
+    const restart = async () => {
+      if (busy || results[k] != null) return;
+      ended = false; failed = null; good = false; reply = ''; hist = [hist[0]]; moves = 0;
       await start();
     };
-    $('#exit').onclick = () => { if (k + 1 < n) play(L, k + 1, results); else done(L, results); };
     const start = async () => {
-      busy = true; await board.set(P.fen, false);
+      busy = true; ask(); menu(); movesText(); await board.set(P.fen, false);
       if (new Chess(P.fen).turn() !== me) { await engineMove(P.fen); } else { await yourTurn(); }
     };
     dev(c => { c.rookcPlay = { id: L.id, k, fen: () => top().fen, me, goal, tries: () => tries, moves: () => moves, ended: () => ended, db: () => DB }; });
@@ -220,38 +234,45 @@ export function makeRookCUI(env) {
   /* ---------- find the move: cards from real games ---------- */
   async function cards(L, k, results) {
     env.cleanup(); env.enterSession(); await loadDb();
-    const sid = env.sid(), C = L.practice[k], n = L.practice.length, own = !!S.meta.owner;
+    const sid = env.sid(), C = L.practice[k], n = L.practice.length, own = !!S.meta.owner, best = C.ok[0], ok = new Set(C.ok);
     env.paceStart('rookc', n);
-    view.innerHTML = `${env.topbar(L.name, { sub: T.cardTitle, cnt: `${k + 1} / ${n}`, pct: k / n * 100, close: 'rookc-' + L.id })}
-      <div class="boardwrap"><div class="board" id="b"></div></div>
-      <section class="panel"><p class="prompt" id="prompt"></p><p class="msg" id="msg"></p><div id="exp" class="explain"><div id="help"></div></div>
-        <p class="note">${esc(own ? T.cardFrom : T.cardFromReal)}</p>
-        <div class="row" id="actions"><button type="button" class="alt" id="hintb">${esc(T.hint)}</button><button type="button" id="exit">${esc(k + 1 < n ? T.skip : T.finish)}</button></div></section>`;
+    view.innerHTML = bsHtml(env.topbar(L.bar || L.name, { sub: T.cardTitle, cnt: `${k + 1} / ${n}`, pct: k / n * 100, close: 'rookc-' + L.id }));
     const board = env.makeBoard($('#b'), { fen: C.fen, orientation: C.me });
-    $('#prompt').textContent = own ? T.cardAsk : T.cardAskG;
-    const say = (t, cls = '') => { const m = $('#msg'); m.className = 'msg ' + cls; m.textContent = t; };
-    let tries = 0, over = false, busy = false;
+    let tries = 0, over = false, busy = false, hints = 0;
     const gone = () => !alive(sid) || env.board() !== board || !$('#prompt');
-    const ok = new Set(C.ok);
-    const reveal = async won => {
-      over = true; board.disable(); document.body.dataset.rcState = won ? 'won' : 'lost';
-      const best = C.ok[0], san = env.uciToSan(C.fen, best);
-      $('#help').innerHTML = `<div class="helpbox"><p><b>${esc(T.cardAnswer(san))}</b></p><p>${esc(C.loss >= 900 ? T.cardLostBig(env.uciToSan(C.fen, C.played)) : T.cardLost(env.uciToSan(C.fen, C.played), (C.loss / 100).toFixed(1)))}</p><p class="note">${esc(C.src === 'tb' ? T.cardWhyTb : T.cardWhySf)}</p></div>`;
-      if (!won) { board.arrow(best, 'good'); }
+    const state = s => { document.body.dataset.rcState = s; };
+    const label = () => esc(k + 1 < n ? T.next : T.finish);
+    const next = () => (k + 1 < n ? play(L, k + 1, results) : done(L, results));
+    const menu = () => { menuAdd(view, [!over && ['exit', esc(k + 1 < n ? T.skip : T.finish)]]); if (!over) on('#exit', next); };
+    const played = () => { const san = env.uciToSan(C.fen, C.played); return C.loss >= 900 ? T.cardLostBig(san) : T.cardLost(san, (C.loss / 100).toFixed(1)); };
+    const end = won => {
+      over = true; board.disable(); state(won ? 'won' : 'lost');
       if (won) { const first = tries === 0, again = ((prog()[L.id] || {}).ok || []).includes(k); results[k] = first; R.markSolved(prog(), L.id, k, first); { const dl = env.daily(); dl.rookc = (dl.rookc || 0) + 1; } if (!again) env.addXP(first ? 12 : 6, 'rook ending'); env.saveMeta(); }
-      $('#exit').textContent = k + 1 < n ? T.next : T.finish;
     };
+    const verdict = (won, sentence, uci) => {
+      bsSet(view, won ? 'right' : 'wrong', { say: sentence, why: '', small: spans(played()), act: btns(['showme', 'Show me', 'alt'], ['exit', label()]) });
+      menu(); on('#showme', () => show(uci)); on('#exit', next);
+    };
+    // "Show me" (or the second Hint): the move on the same board; the card is then not solved, unless it already was
+    const show = async uci => {
+      if (!over) end(false);
+      menu(); await board.set(C.fen, false); if (gone()) return;
+      await showLine(view, { demo: env.demo, start: C.fen, moves: [uci], me: C.me, done: ['exit', label()], onDone: next });
+    };
+    const ask = () => { bsSet(view, 'ask', { msg: '', say: '', why: '', prompt: own ? T.cardAsk : T.cardAskG, small: spans(own ? T.cardFrom : T.cardFromReal), act: btns(['hintb', esc(T.hint), 'alt']) }); on('#hintb', hint); };
+    const hint = () => { if (busy || over) return; if (!hints++) return bsSet(view, 'ask', { prompt: '', why: hintHtml(L), small: '' }); show(best); };
     board.onMove = async uci => {
-      if (busy || over) return; busy = true; board.disable();
-      if (ok.has(uci)) { say(T.cardRight, 'ok'); env.sfx.good(); await reveal(true); busy = false; return; }
+      if (busy || over) return; busy = true; board.disable(); board.clearArrows && board.clearArrows();
+      if (ok.has(uci)) { env.sfx.good(); end(true); verdict(true, oneSentence([moveSay(C.fen, uci, true), T.cardRight], 12), uci); busy = false; return; }
       tries++; env.sfx.bad();
-      await board.set(C.fen, false);
-      if (tries >= 2) { say(T.cardWrong, 'bad'); await reveal(false); busy = false; return; }
-      say(T.cardWrong, 'bad'); busy = false; board.enable(C.me);
+      await board.set(C.fen, false); if (gone()) return;
+      if (tries >= 2) { end(false); board.arrow(best, 'good'); verdict(false, T.cardAnswer(env.uciToSan(C.fen, best)), best); busy = false; return; }
+      bsSet(view, 'wrong', { say: T.cardWrong, why: '', small: '', act: btns(['showme', 'Show me', 'alt'], ['retry', esc(T.retry)]) });
+      on('#showme', () => show(best)); on('#retry', () => { board.lastMove(null); ask(); state('play'); });
+      busy = false; board.enable(C.me);
     };
-    $('#hintb').onclick = () => { $('#help').innerHTML = `<div class="helpbox"><p><span>${esc(T.remember)}</span> <span>${esc(L.hint)}</span></p></div>`; };
-    $('#exit').onclick = () => { if (k + 1 < n) play(L, k + 1, results); else done(L, results); };
-    await board.set(C.fen, false); if (gone()) return; board.enable(C.me); document.body.dataset.poReady = '1'; document.body.dataset.rcState = 'play';
+    ask(); menu();
+    await board.set(C.fen, false); if (gone()) return; board.enable(C.me); document.body.dataset.poReady = '1'; state('play');
     dev(c => { c.rookcPlay = { id: L.id, k, card: C, tries: () => tries, over: () => over }; });
   }
 

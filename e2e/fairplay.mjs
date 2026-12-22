@@ -1,11 +1,11 @@
 // Fair play (js/fairplay.js): his opponents' Chess.com statuses, asked in the background. Chess.com is mocked by request interception (never the
 // real network): Or's seed games (no backup needed), the opponent of his third newest game closed for fair-play violations, the second newest
 // closed for abuse, the rest open. Before the closure is answered the game counts; once it is, the Games list shows the badge and leaves the
-// result out of the day's points and the last 7 days, Today has its line, the toast comes once (no sound), the review still opens with the badge,
+// result out of the day's points and the last 7 days, Games has its row, the toast comes once (no sound), the review still opens with the badge,
 // the abuse closure only gets a neutral note, the Settings switch counts the game again; requests come one at a time with the gap and no
 // User-Agent of the app's own. Then (computer, English) offline fails silently and resumes, a 429 or server error backs off and goes on by
 // itself, and Bini's profile asks his own opponents.
-// Today: one compact row (details on a tap, x dismisses it, back for a new closure, gone after two days), the Next card above the fold at 412x915.
+// Games: one compact row (details on a tap, x dismisses it, back for a new closure, gone after two days), in the first screen at 412x915.
 // Shots: fairplay-list-phone[-he], fairplay-review-phone[-he], fairplay-toast-*, fp-today-* (phone-en, phone-he, computer ...).
 //   node e2e/fairplay.mjs      (CT_ONLY=phone-en,computer-he picks variants; CT_E2E=fairplay for npm run e2e)
 import { chromium } from 'playwright';
@@ -52,12 +52,19 @@ const countSounds = ctx => ctx.addInitScript(() => {
   window.__fpCalls = []; const f0 = window.fetch;
   window.fetch = function (u, o) { if (String(u).includes('/pub/player/')) window.__fpCalls.push({ t: performance.now(), headers: o && o.headers ? JSON.stringify(o.headers) : '' }); return f0.apply(this, arguments); };
 });
-// the day card of the Games list that lists this game: its title's points and games, and whether the game's row has the badge
+// the day group of the Games list that lists this game: its title's points and games, and whether the game's row has the badge
 const dayOf = (page, rid) => page.evaluate(r => {
-  const a = document.querySelector(`a[href="#game-${r}"]`), card = a && a.closest('section.card');
-  const wdl = document.querySelector('.wdl'), tags = wdl ? [...wdl.querySelectorAll('.tag')].map(t => t.textContent) : null;
-  return { found: !!a, h2: card ? card.querySelector('h2').textContent : '', badge: !!(a && a.querySelector('.fpbadge')), badgeText: a && a.querySelector('.fpbadge') ? a.querySelector('.fpbadge').textContent : '', void: !!(a && a.querySelector('.res.void')), wdl: tags };
+  const a = document.querySelector(`#glist a[href="#game-${r}"]`), card = a && a.closest('section.p5day'); // (the list's row, not the folded link in the closed-for-cheating notice)
+  return { found: !!a, h2: card ? card.querySelector('h2').textContent : '', badge: !!(a && a.querySelector('.fpbadge')), badgeText: a && a.querySelector('.fpbadge') ? a.querySelector('.fpbadge').textContent : '', void: !!(a && a.querySelector('.p5res.void')) };
 }, rid);
+
+// the week's won, drawn and lost: on Profile (they were over the Games list); then back to the list
+const weekWdl = async page => {
+  await go(page, 'me', 900);
+  const t = await page.evaluate(() => document.querySelector('#me-week .p5wdl')?.textContent || '');
+  await go(page, 'games', 900);
+  return t ? nums(t) : null;
+};
 
 export async function fairplay({ url, browser }) {
   const failures = [], rows = [], englishLeft = [];
@@ -80,21 +87,17 @@ export async function fairplay({ url, browser }) {
       check(ids.c && ids.a, tag('the two games are in his list: ' + JSON.stringify(ids)));
       /* before the closure is known: the game counts, no badge */
       check(await waitFor(page, () => window.__ct.fpState().running, 8000), tag('the status check starts by itself after the first screen'));
-      await go(page, 'games', 1000);
+      const wdl0 = await weekWdl(page);
       const before = await dayOf(page, ids.c);
       check(before.found && !before.badge && !before.void, tag('before: the game is listed, no badge: ' + JSON.stringify(before)));
       const snd0 = await page.evaluate(() => window.__snd);
       /* Chess.com answers: closed for fair-play violations */
       open();
-      check(await waitFor(page, r => !!document.querySelector(`a[href="#game-${r}"] .fpbadge`), 15000, ids.c), tag('the Games list shows the badge by itself once the closure is known'));
+      check(await waitFor(page, r => !!document.querySelector(`#glist a[href="#game-${r}"] .fpbadge`), 15000, ids.c), tag('the Games list shows the badge by itself once the closure is known'));
       const after = await dayOf(page, ids.c);
       check(after.badge && after.void && (he ? /נחסם על רמאות/.test(after.badgeText) || after.badgeText === 'Opponent closed for cheating' : after.badgeText === 'Opponent closed for cheating'), tag('badge text and the struck result: ' + JSON.stringify(after)));
       const [p0, n0] = nums(before.h2).slice(-2), [p1, n1] = nums(after.h2).slice(-2);
       check(n1 === n0 - 1 && p1 === p0 - ids.score, tag(`the day's points leave the game out: "${before.h2}" -> "${after.h2}" (his score there ${ids.score})`));
-      if (before.wdl && after.wdl && Date.now() - CHEAT_G.end * 1000 < 6.5 * 86400000) { // (the last 7 days hold the game while the seed is that new)
-        const tot = t => t.map(x => nums(x)[0] || 0); const b = tot(before.wdl), a = tot(after.wdl), k = ids.score === 1 ? 0 : ids.score === 0 ? 2 : 1;
-        check(a[k] === b[k] - 1 && a.reduce((x, y) => x + y, 0) === b.reduce((x, y) => x + y, 0) - 1, tag(`the last 7 days leave it out: ${before.wdl.join(' ')} -> ${after.wdl.join(' ')}`));
-      }
       // the toast, once, on the page he is on; no sound
       check(await waitFor(page, () => !!document.querySelector('#fptoast'), 5000), tag('the toast appears'));
       const toast = await page.evaluate(() => document.querySelector('#fptoast')?.innerText || '');
@@ -104,6 +107,11 @@ export async function fairplay({ url, browser }) {
       check(await page.evaluate(() => window.__snd) === snd0, tag('no sound with the notice'));
       await page.click('#fptoast .fpx'); await sleep(300);
       check(!(await page.$('#fptoast')), tag('the toast closes'));
+      const wdl1 = await weekWdl(page);
+      if (wdl0 && wdl1 && Date.now() - CHEAT_G.end * 1000 < 6.5 * 86400000) { // (the last 7 days hold the game while the seed is that new)
+        const a = wdl1, b = wdl0, k = ids.score === 1 ? 0 : ids.score === 0 ? 2 : 1;
+        check(a[k] === b[k] - 1 && a.reduce((x, y) => x + y, 0) === b.reduce((x, y) => x + y, 0) - 1, tag(`the last 7 days leave it out: ${b.join(' ')} -> ${a.join(' ')}`));
+      }
       await page.evaluate(() => window.scrollTo(0, 0));
       await heCheck('Games with the badge'); await scroll('Games with the badge');
       await shot(page, `fairplay-list-${sfx}`);
@@ -114,6 +122,8 @@ export async function fairplay({ url, browser }) {
       check(await page.evaluate(() => window.__ct.fpToasts) === 1 && !(await page.$('#fptoast')), tag('the toast came once: ' + await page.evaluate(() => window.__ct.fpToasts)));
       /* the review still opens, with the badge; his mistakes stay */
       await go(page, `game-${ids.c}`, 600);
+      check(await waitFor(page, () => !!document.querySelector('#kr-start .fpbadge'), 20000), tag('the start of the review opens, with the badge'));
+      await go(page, `game-${ids.c}-full`, 600);
       check(await waitFor(page, () => !!document.querySelector('#rv-summary'), 20000), tag('the review opens'));
       const rv = await page.evaluate(() => ({ badge: document.querySelector('#rv-fp .fpbadge')?.innerText || '', note: document.querySelector('#rv-fp small')?.innerText || '', keys: document.querySelectorAll('#rv-key .item').length, graph: !!document.querySelector('#rv-graph svg, #rv-graph *') }));
       check(rv.badge && (he || rv.badge === 'Opponent closed for cheating') && rv.note && rv.graph, tag('the review header has the badge and the note: ' + JSON.stringify(rv)));
@@ -124,13 +134,13 @@ export async function fairplay({ url, browser }) {
       const kept = await page.evaluate(c => ({ inList: !!__ct.S.byId[c], moments: (__ct.S.cls[c].events || []).length, left: __ct.fpState().void.includes(c) }), CHEAT_G.id);
       check(kept.inList && kept.left && kept.moments === (CHEAT_G.cls.events || []).length, tag('the game stays in his games with its key moments, its result left out: ' + JSON.stringify(kept)));
       // a game against an account closed for another reason: a neutral note, its result counts
-      await go(page, 'games', 600); await go(page, `game-${ids.a}`, 600);
+      await go(page, 'games', 600); await go(page, `game-${ids.a}-full`, 600);
       check(await waitFor(page, () => !!document.querySelector('#rv-summary'), 20000), tag('the abuse game opens'));
       const ab = await page.evaluate(a => ({ note: document.querySelector('#rv-fp.note')?.innerText || '', badge: !!document.querySelector('#rv-fp .fpbadge'), counted: !__ct.fpState().void.includes(a) }), ABUSE_G.id);
       check(ab.note && !ab.badge && ab.counted && (he || ab.note === "Opponent's account closed"), tag('another closure: a neutral note only, still counted: ' + JSON.stringify(ab)));
       await heCheck('the abuse review');
       /* Settings: count those games again, then not */
-      await go(page, 'settings', 900);
+      await go(page, 'settings-games', 900);
       const sw = await page.evaluate(() => ({ on: document.querySelector('#fpcount')?.getAttribute('aria-checked'), text: document.querySelector('#fpcount')?.innerText || '' }));
       check(sw.on === 'false' && (he || /Count games against closed cheaters/.test(sw.text)), tag('the switch is there, off: ' + JSON.stringify(sw)));
       await heCheck('Settings', '#fpcount'); await scroll('Settings'); // (the switch: the rest of Settings is the smoke test's)
@@ -138,9 +148,9 @@ export async function fairplay({ url, browser }) {
       await go(page, 'games', 900);
       const counted = await dayOf(page, ids.c);
       check(counted.h2 === before.h2 && counted.badge && !counted.void, tag(`switched on: the game counts again (badge kept): "${counted.h2}" vs "${before.h2}"`));
-      await go(page, 'today', 900);
-      check(!(await page.$('.fpline')), tag('switched on: no line on Today'));
-      await go(page, 'settings', 900); await page.click('#fpcount'); await sleep(300);
+      await go(page, 'games', 900);
+      check(!(await page.$('.fpline')) && !(await page.$('#fprow')), tag('switched on: no row on Games'));
+      await go(page, 'settings-games', 900); await page.click('#fpcount'); await sleep(300);
       await go(page, 'games', 900);
       check((await dayOf(page, ids.c)).h2 === after.h2, tag('switched off again: left out again'));
       /* the requests: his opponents' profiles only, one at a time with the gap, the browser's own User-Agent */
@@ -152,19 +162,19 @@ export async function fairplay({ url, browser }) {
       check(new Set(rq.map(r => r.name)).size === rq.length, tag('no account asked twice in a pass'));
       check(rq.every(r => r.ua === ua && !/chess-trainer/.test(r.ua)), tag('the browser sends its own User-Agent, nothing made up: ' + (rq[0] && rq[0].ua)));
       check(calls.length >= rq.length && calls.every(c => !c.headers), tag('the app sets no header of its own on these requests: ' + [...new Set(calls.map(c => c.headers))].join(' ')));
-      /* Today: ONE compact row (not a card per opponent), above the fold; the Next card stays the first big card */
+      /* Games: ONE compact row (not a card per opponent), above the fold */
       if (phone) await page.setViewportSize({ width: 412, height: 915 });
-      await go(page, 'today', 1200);
-      const rowOf = () => page.evaluate(() => { const r = document.querySelector('#fprow'), n = document.querySelector('.hero.next'), d = document.querySelector('#fpdet');
-        const rr = r && r.getBoundingClientRect(), nr = n && n.getBoundingClientRect();
-        return { rows: document.querySelectorAll('#fprow').length, old: document.querySelectorAll('.fpline').length, text: r ? r.innerText.trim() : '', h: rr ? Math.round(rr.height) : 0, nextTop: nr ? Math.round(nr.top) : -1, vh: innerHeight,
+      await go(page, 'games', 1500);
+      const rowOf = () => page.evaluate(() => { const r = document.querySelector('#fprow'), d = document.querySelector('#fpdet');
+        const rr = r && r.getBoundingClientRect();
+        return { rows: document.querySelectorAll('#fprow').length, old: document.querySelectorAll('.fpline').length, text: r ? r.innerText.trim() : '', h: rr ? Math.round(rr.height) : 0, top: rr ? Math.round(rr.top) : -1, vh: innerHeight,
           open: !!d && !d.hidden, det: d && !d.hidden ? d.innerText : '', links: d ? [...d.querySelectorAll('a')].map(a => a.getAttribute('href')) : [], voidRes: d ? d.querySelectorAll('.res.void').length : 0, big: !!document.querySelector('.fplist') }; });
       const r1 = await rowOf();
-      check(r1.rows === 1 && !r1.old && !r1.big && (he ? /נחסם על רמאות/.test(r1.text) : /^⚑\s*Opponent closed for cheating on \w{3} \d{1,2}$/.test(r1.text.replace(/\s+/g, ' ').replace(/×$/, '').trim())), tag('Today has one grouped row naming the date (one opponent): ' + JSON.stringify(r1.text)));
+      check(r1.rows === 1 && !r1.old && !r1.big && (he ? /נחסם על רמאות/.test(r1.text) : /^⚑\s*Opponent closed for cheating on \w{3} \d{1,2}$/.test(r1.text.replace(/\s+/g, ' ').replace(/×$/, '').trim())), tag('Games has one grouped row naming the date (one opponent): ' + JSON.stringify(r1.text)));
       check(r1.h > 0 && r1.h <= 48, tag('the row is about one line tall: ' + r1.h + ' px'));
-      check(r1.nextTop > 0 && r1.nextTop < r1.vh * 0.6, tag(`the Next card starts inside the first screen: top ${r1.nextTop} of ${r1.vh} px`));
+      check(r1.top >= 0 && r1.top < r1.vh * 0.6, tag(`the row is inside the first screen: top ${r1.top} of ${r1.vh} px`));
       check(!r1.open, tag('the details start closed'));
-      await heCheck('Today'); await scroll('Today');
+      await heCheck('Games'); await scroll('Games');
       await shot(page, `fp-today-${name}`);
       await page.click('#fpopen'); await sleep(250);
       const r2 = await rowOf();
@@ -185,7 +195,7 @@ export async function fairplay({ url, browser }) {
       check((await rowOf()).rows === 0, tag('x hides the row'));
       const keep = await page.evaluate(() => ({ fp: __ct.S.meta.fp, seen: __ct.S.meta.fpSeen, row: __ct.S.meta.fpRow }));
       check(Object.values(keep.row || {}).filter(v => v === 'x').length >= 2, tag('the dismissal is kept per profile in S.meta: ' + JSON.stringify(keep.row)));
-      await boot(page, url);
+      await boot(page, url, 'games');
       await page.evaluate(k => { __ct.S.meta.fp = k.fp; __ct.S.meta.fpSeen = k.seen; __ct.S.meta.fpRow = k.row; __ct.routeIdle(); }, keep);
       await sleep(900);
       check((await rowOf()).rows === 0, tag('after a reload the row stays hidden'));

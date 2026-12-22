@@ -10,7 +10,7 @@ export const HE_WATCH = new Map();
 const HERE = fileURLToPath(new URL('.', import.meta.url));
 export const SHOTS = join(HERE, 'shots');
 
-export const ROUTES = 'today,train,openings,games,me,settings,caro,dragon,white,dtree,grtree,najdorf,spar,scout,surprise,lessons,endgames,tactics,rush,vision,blind,models,trades,rookend,rookc,refute,convert,deck,play,analysis,week,roast,trophies,villains,me-spots,me-weeks,me-ratings,me-level,me-lines,me-data,import,boss,patterns'.split(',');
+export const ROUTES = 'today,train,openings,games,me,settings,settings-training,settings-board,settings-look,settings-sound,settings-games,settings-language,settings-data,settings-engine,caro,dragon,white,dtree,grtree,najdorf,spar,scout,surprise,lessons,endgames,tactics,rush,vision,blind,models,trades,rookend,rookc,refute,convert,deck,play,analysis,week,roast,trophies,villains,me-spots,me-weeks,me-ratings,me-level,me-lines,me-data,import,boss,patterns'.split(',');
 
 // The look every file runs under: CT_LOOK=club|arcade|study|classic (default club). The helpers seed prefs1 before load (only when the page has none yet,
 // so a test that changes a setting and reloads keeps it): lookAsked true (no picker) and the look. look: null seeds nothing (the picker tests).
@@ -54,8 +54,8 @@ export async function loadBackup(page, file) {
     const el = await page.$(sel + ' input[type=file]'); return el;
   };
   let input = await seeIn('today', '#bkin3');
-  if (!input) input = await seeIn('settings', '#bkin2');
-  if (!input) throw new Error('no backup input found on Today or Settings');
+  if (!input) input = await seeIn('settings-data', '#bkin2');
+  if (!input) throw new Error('no backup input found on Today or the data page of Settings');
   await input.setInputFiles(file);
   await page.waitForFunction(() => window.__backupLoaded, null, { timeout: 60000 }); // set by loadBackupMemory in app.js
   await page.evaluate(() => { location.hash = 'today'; }); await page.waitForTimeout(800);
@@ -67,7 +67,10 @@ export async function loadBackup(page, file) {
 export async function alapinOn(page) {
   await page.evaluate(() => { location.hash = 'openings'; }); await page.waitForTimeout(700);
   const off = await page.$('#alapinsw[aria-checked="false"]');
-  if (off) { await off.click(); await page.waitForTimeout(300); }
+  if (off) {   // (the switch sits behind "More" at the bottom of Openings)
+    await page.evaluate(() => { const d = document.querySelector('#opmore'); if (d && !d.open) d.querySelector('summary').click(); }); await page.waitForTimeout(300);
+    await off.click(); await page.waitForTimeout(300);
+  }
   await page.evaluate(() => { location.hash = 'today'; }); await page.waitForTimeout(800);
 }
 
@@ -109,7 +112,7 @@ export async function shot(page, name) {
 // The English sentences still showing on the current screen in Hebrew mode (moves and numbers masked, board/move lists skipped).
 export async function visibleEnglish(page, ignore = [], root = 'body') {
   const list = await page.evaluate(rootSel => {
-    const SKIP = '.board, .moves, .linemoves, #seq, #pmoves, #lm, svg, textarea, input, script, style, [data-notr], #lines';
+    const SKIP = '.board, .moves, .linemoves, #seq, #lm, svg, textarea, input, script, style, [data-notr], #lines';
     const out = []; const w = document.createTreeWalker(document.querySelector(rootSel) || document.body, NodeFilter.SHOW_TEXT);
     while (w.nextNode()) {
       const n = w.currentNode, el = n.parentElement; if (!el || el.closest(SKIP)) continue;
@@ -135,50 +138,25 @@ export async function hebrewSweep(page, routes = ROUTES, { wait = 1200 } = {}) {
   const found = new Map(), ign = opponentNames();
   for (const r of routes) {
     await page.evaluate(h => { location.hash = h; }, r); await page.waitForTimeout(r === 'today' ? 2000 : wait);
-    for (const s of r === 'today' ? await todayEnglish(page, ign) : await visibleEnglish(page, ign)) { const e = found.get(s) || new Set(); e.add(r); found.set(s, e); }
+    for (const s of await visibleEnglish(page, ign)) { const e = found.get(s) || new Set(); e.add(r); found.set(s, e); }
   }
   return found;
 }
 
-// Today (docs/specs/2026-12-19-today-plan.md): each block is one line that opens on a tap (one open at a time, kept open across redraws);
-// its Start is inside. The hours are a button in the header with a menu.
-// (robust to a redraw: the block is found again by its data-blk each try, and it counts as open only when its tasks are on screen)
-export async function openBlock(page, blk) {
-  for (let k = 0; k < 4; k++) {
-    const st = await page.evaluate(b => { const h = document.querySelector(`.plan .pbh[data-blk="${b}"]`), d = document.getElementById('pbb-' + b); return !h ? 'none' : h.getAttribute('aria-expanded') === 'true' && d && !d.hidden ? 'open' : 'closed'; }, blk);
-    if (st === 'none') return false;
-    if (st === 'open') return true;
-    await page.click(`.plan .pbh[data-blk="${blk}"]`).catch(() => {});
-    if (await page.waitForFunction(b => { const d = document.getElementById('pbb-' + b); return !!d && !d.hidden; }, blk, { timeout: 1500 }).then(() => true, () => false)) return true;
-  }
-  return false;
-}
+// Today (docs/specs/2026-12-22-ui-plan.md) shows four steps; what of each planner block fits today is read from the app itself
+// (?dev: __ct.lastPlan, the parts of js/day.js). planBlock -> that block's entries, or null; startBlock starts its first session,
+// as the main button does. The hours are in Settings.
+export const planBlock = (page, blk) => page.evaluate(b => { const x = (window.__ct.lastPlan?.blocks || []).find(y => y.id === b);
+  return x ? x.entries.map(e => ({ id: e.id, kind: e.kind, n: e.n, planned: e.planned, over: e.over, open: !!e.open, must: !!e.must, minutes: e.minutes })) : null; }, blk);
 export async function startBlock(page, blk) {
-  if (!(await openBlock(page, blk))) return false;
-  await page.click(`#pbb-${blk} [data-go="${blk}"]`); return true;
+  const ok = await page.evaluate(b => (window.__ct.lastPlan?.blocks || []).some(x => x.id === b && x.entries.some(e => (e.open || e.planned > 0) && (e.href || e.act))), blk);
+  if (ok) await page.evaluate(b => window.__ct.startBlock(b), blk);
+  return ok;
 }
 export async function setHours(page, h) {
-  await page.click('#hrsbtn'); await page.waitForTimeout(100);
-  await page.click(`#hrs button[data-v="${h}"]`); await page.waitForTimeout(500);
+  const go = async (to, wait) => { await page.evaluate(x => { location.hash = x; }, to); await page.waitForTimeout(wait); };
+  await go('settings-training', 700); await page.click(`#hrsset button[data-h="${h}"]`); await page.waitForTimeout(200); await go('today', 700);
 }
-// The English left on Today in Hebrew mode, with every block opened in turn (a closed block's tasks are hidden from a plain sweep).
-// The block that was open is opened again at the end.
-export async function todayEnglish(page, ignore = []) {
-  const was = await page.evaluate(() => document.querySelector('.plan .pbh[aria-expanded="true"]')?.dataset.blk || null);
-  const blks = await page.evaluate(() => [...document.querySelectorAll('.plan .pbh')].map(h => h.dataset.blk));
-  const out = new Set(await visibleEnglish(page, ignore));
-  for (const b of blks) { if (await openBlock(page, b)) for (const s of await visibleEnglish(page, ignore)) out.add(s); }
-  if (was) await openBlock(page, was);
-  else { const o = await page.$('.plan .pbh[aria-expanded="true"]'); if (o) { await o.click(); await page.waitForTimeout(150); } }
-  return [...out];
-}
-// Today's rows: a block (its line and its tasks, open or not) or a single row (warm-up, rated games)
-export const todayRows = page => page.evaluate(() => [...document.querySelectorAll('.plancard .list.plan > .pblock, .plancard .list.plan > .item')].map(r => {
-  const h = r.classList.contains('pblock') ? r.querySelector('.pbh') : r;
-  return { blk: h.dataset.blk || '', must: !!h.querySelector('.musttag'), tag: h.querySelector('.tag')?.textContent.trim() || '', text: r.textContent.replace(/\s+/g, ' ').trim(),
-    sub: [...r.querySelectorAll('.sub > span')].map(s => ({ t: s.textContent.trim(), urg: s.classList.contains('urg'), must: s.classList.contains('mustc') })), chips: [...r.querySelectorAll('.sub > span')].map(c => c.textContent.trim()),
-    over: r.querySelector('.over')?.textContent || '', open: h.getAttribute('aria-expanded') === 'true', wrapsTag: (h.querySelector('.tag')?.getBoundingClientRect().height || 0) > 40, lineH: Math.round(h.getBoundingClientRect().height) };
-}));
 
 // A button of the review's "⋯ More" sheet (#rv-sum, #playhere, #analyze) with a real, hit-tested tap. On a phone the sheet is closed until the bar's
 // #rv-opts opens it; a computer shows the buttons in the text, and is tapped straight.
@@ -192,3 +170,11 @@ export async function tapMore(page, sel) {
 // two thirds of the screen (the page's own scrolling heuristics of a click try the top and the bottom edge, which are both covered there).
 export const clickBand = async (page, sel) => { await page.evaluate(q => { const b = document.querySelector(q); if (b) window.scrollTo(0, b.getBoundingClientRect().top + scrollY - innerHeight * 0.66); }, sel); await page.waitForTimeout(300); await page.click(sel); };
 export const clickLine = page => clickBand(page, '#lines [data-l="0"]'); // the analysis board's first engine line
+
+// a top-bar button, wherever it is now: one that sits in the "..." menu gets the menu opened first
+export async function barClick(page, sel, { tap = false, ...opt } = {}) {
+  const h = await page.evaluateHandle(s => { const b = document.querySelector(s), m = b && b.closest('.tmenu[hidden]'); return m ? m.closest('.topbar').querySelector('.tmb') : null; }, sel);
+  const tmb = h.asElement(), how = tap ? 'tap' : 'click';
+  if (tmb) await tmb[how](opt);
+  await page[how](sel, opt);
+}

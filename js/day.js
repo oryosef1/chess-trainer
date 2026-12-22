@@ -1,0 +1,162 @@
+// The day in four steps (docs/specs/2026-12-22-ui-plan.md, "Today"). Pure: no DOM, no store.
+// Learn 1, games (each reviewed straight after), Learn 2, one more game. js/plan.js says what of each queue fits; this says
+// which step it belongs to, what is done, and the one next thing with its reason.
+import * as PL from './plan.js';
+
+// hours a day -> [Learn 1 minutes, games before Learn 2, Learn 2 minutes, games after it]
+export const SHAPE = { 0.5: [30, 0, 0, 0], 1: [20, 1, 0, 0], 2: [45, 1, 30, 0], 3: [45, 2, 45, 0], 4: [45, 2, 45, 1], 5: [75, 2, 75, 1], 6: [105, 2, 105, 1] };
+export const shapeOf = hours => { const [learn1, games1, learn2, games2] = SHAPE[hours] || SHAPE[5]; return { learn1, games1, learn2, games2 }; };
+export const FIVE_ITEMS = 2;   // the 5-minute day: two slow positions
+
+// The structure of the week: { title, href, done, entry } or null. title is Today's focus; entry is its planner queue entry for the
+// 'lesson' block, or null when today's part is done.
+// o: { on: he plays an opening that leads to it, title, task: structTask() of js/struct.js, left: a day of the seven is still open }
+export function weekFocus({ on, title, task, left }) {
+  if (!on || !(task || left)) return null;
+  const entry = !task ? null : task.kind === 'review' ? { id: 'struct', kind: 'structrev', n: task.n, href: task.href } : { id: 'struct', kind: 'struct', n: 1, href: task.href };
+  return { title, href: '#structure', done: !task, entry };
+}
+
+const PART_BLOCKS = { warm: ['games'], tactics: ['calc', 'tactics'], openings: ['openings'], learn2: ['endgames', 'lesson'] };
+const REVIEWS = ['last', 'games'];   // reviews belong to the games steps, never to learning time
+
+// one part of the day: its queues planned into `budget` minutes
+function part(id, budget, o) {
+  const blocks = PART_BLOCKS[id];
+  const done = {};
+  for (const b of blocks) done[b] = Math.max(0, ((o.done || {})[b] || 0) - (b === 'games' ? o.reviewSecs || 0 : 0));
+  const queues = Object.fromEntries(blocks.map(b => [b, ((o.queues || {})[b] || []).filter(e => !REVIEWS.includes(e.id))]));
+  const P = PL.plan({
+    hours: budget / 60, queues, done, pace: o.pace || {}, half: false, minBlock: PL.MIN_SHOWN,
+    mustDos: (o.mustDos || []).filter(m => blocks.includes(m.block)),
+    maxes: id === 'openings' ? { openings: Math.max(1, budget) } : {},
+    skill: o.skill && blocks.includes(o.skill.block) ? o.skill : null,
+  });
+  const plan = P.blocks.filter(b => blocks.includes(b.id));
+  const todo = plan.flatMap(b => b.entries).filter(e => (e.open ? e.minutes >= PL.MIN_SHOWN : e.planned > 0));
+  const spent = blocks.reduce((a, b) => a + done[b], 0) / 60;
+  const used = plan.reduce((a, b) => a + b.minutes, 0);
+  // the session to start: planned work that can be started, else the open-ended one
+  // the structure of the week comes first in its step, whatever block plans before it
+  const go = todo.find(e => e.id === 'struct') || todo.find(e => !e.open && (e.href || e.act)) || todo.find(e => e.open && (e.href || e.act)) || null;
+  return { id, budget, plan, go, spent, used, empty: !go && spent < 1, done: !go || spent >= budget };
+}
+
+// Learn 1: the warm-up (his own positions), openings (more when a dated game needs it), tactics with the rest.
+function learnOne(minutes, o) {
+  const share = f => Math.max(PL.MIN_SHOWN, Math.round(minutes * f));
+  const need = o.prepNeed > 0 ? Math.min(Math.ceil(o.prepNeed) + 10, Math.round(minutes * 0.6)) : 0;
+  const warm = part('warm', share(0.2), o);
+  const openings = part('openings', Math.max(share(0.3), need), o);
+  const tactics = part('tactics', Math.max(PL.MIN_SHOWN, minutes - Math.round(warm.used) - Math.round(openings.used)), o);
+  return [warm, tactics, openings];
+}
+
+// o: { hours, queues, pace, mustDos, done: { block: secs today }, reviewSecs, prepNeed, skill,
+//      games: [{ id, rid, start, end, reviewed, pending }] his rated games of today, oldest first (ms),
+//      last: the newest unreviewed game of any day, or null, gate: PL.ratedGate(...), breakUntil,
+//      learnedAt: when today's learning was done (ms) or null, five: { on, from, items }, waitFrom: ms he went to play, or 0 }
+export function day(o) {
+  const shape = shapeOf(o.hours), games = o.games || [], gate = o.gate || {};
+  const one = learnOne(shape.learn1, o), two = shape.learn2 ? [part('learn2', shape.learn2, o)] : [];
+  const learn1Done = one.every(p => p.done), learn2Done = two.every(p => p.done);
+  const analysed = games.filter(g => !g.pending);
+  const unrev = analysed.filter(g => !g.reviewed);
+  if (o.last && !games.some(g => g.id === o.last.id)) unrev.unshift(o.last);
+  const stopped = gate.why === 'stop';
+  const total = shape.games1 + shape.games2;
+  const gamesDone = (from, count) => (stopped || games.length >= from + count) && games.slice(from, from + count).every(g => g.reviewed);
+
+  const slot = i => { const g = games[i]; return { n: i + 1, state: !g ? (o.waitFrom && i === games.length ? 'waiting' : '') : g.pending ? 'checking' : g.reviewed ? 'reviewed' : 'to review' }; };
+  const gameStep = (id, from, count) => ({ id, kind: 'games', count, slots: Array.from({ length: count }, (_, i) => slot(from + i)), done: gamesDone(from, count) });
+  const learnStep = (id, min, parts, done) => ({ id, kind: 'learn', min, done, parts: parts.filter(p => !p.empty).map(p => ({ id: p.id, done: p.done })) });
+  const steps = [learnStep('learn1', shape.learn1, one, learn1Done)];
+  if (shape.games1) steps.push(gameStep('games1', 0, shape.games1));
+  if (shape.learn2 && !two.every(p => p.empty)) steps.push(learnStep('learn2', shape.learn2, two, learn2Done));
+  if (shape.games2) steps.push(gameStep('games2', shape.games1, shape.games2));
+
+  // the rules that can be broken: playing before learning, a second game before the review
+  const five = o.five || {}, fiveDone = !!five.on && (five.items || 0) >= (five.from || 0) + FIVE_ITEMS;
+  const firstStart = games.length ? Math.min(...games.map(g => g.start)) : null;
+  const early = firstStart != null && !(o.learnedAt && o.learnedAt <= firstStart);
+  const checking = games.some(g => g.pending);
+  const allDone = !unrev.length && !checking && (five.on ? fiveDone : steps.every(s => s.done));
+
+  const next = nextOf({ o, shape, one, two, games, unrev, steps, learn1Done, five, fiveDone, gate, total, checking });
+  const note = unrev.length > 1 ? 'Two games need a review.' : unrev.length && games.length && early ? 'You played early. That is OK.'
+    : allDone ? 'Day done. Good work.' : early ? 'No streak today. The day still counts.' : '';
+  if (next.entry && next.entry.id === 'skill') next.why = 'the skill of the week.';
+  const offer = !five.on && !unrev.length && next.kind === 'learn' && !learn1Done && one.every(p => !p.spent);
+  return { shape, parts: { warm: one[0], tactics: one[1], openings: one[2], learn2: two[0] || null }, steps, next, note, early, learn1Done,
+    five: { on: !!five.on, done: fiveDone, offer }, done: allDone, unreviewed: unrev.length };
+}
+
+const step = (kind, label, why, more) => ({ kind, label, why, ...more });
+const gameStepOf = (i, shape) => (i < shape.games1 || !shape.games2 ? 'games1' : 'games2');
+
+// the one next thing: { kind: review | waiting | five | full | learn | play | break | done, label, why, step, ... }
+function nextOf({ o, shape, one, two, games, unrev, steps, learn1Done, five, fiveDone, gate, total, checking }) {
+  if (unrev.length) {
+    const g = unrev[unrev.length - 1], i = games.findIndex(x => x.id === g.id);
+    const more = { game: g, step: i >= 0 ? gameStepOf(i, shape) : learn1Done && shape.games1 ? 'games1' : 'learn1' }; // (an earlier day's game is not one of today's)
+    if (unrev.length > 1) return step('review', 'Review last game', 'you remember it best.', more);
+    if (i < 0) return step('review', 'Review last game', 'no new game before this.', more);
+    if (!learn1Done) return step('review', 'Review that game', 'do it while you remember it.', more);
+    return step('review', `Review game ${i + 1}`, 'no new game before this.', more);
+  }
+  if (five.on) return fiveDone ? step('full', 'Start the full day', 'only if you have time now.') : step('five', 'Start 5 minutes', 'a short day keeps the habit.');
+  if (checking) return step('waiting', 'Checking your game', 'the review comes next.', { step: gameStepOf(games.length - 1, shape) });
+  const learn = (stepId, p, label, why) => step('learn', label, why, { step: stepId, part: p.id, entry: p.go });
+  if (!learn1Done) {
+    const p = one.find(x => !x.done);
+    if (p.id === 'warm') return learn('learn1', p, 'Start warm-up', total ? 'no rated game before learning.' : p.go.id === 'slow' ? 'a calm start.' : 'your own mistakes first.');
+    if (p.id === 'tactics') return learn('learn1', p, 'Start tactics', one[0].spent ? 'your head is warm now.' : total ? 'no rated game before learning.' : 'sharpen your eye first.');
+    return learn('learn1', p, 'Start openings', total ? 'after this, you can play.' : 'this ends the day.');
+  }
+  const play = id => {
+    const s = steps.find(x => x.id === id);
+    if (!s || s.done) return null;
+    if (gate.why === 'break') return learn2() || step('break', 'Do a few puzzles', 'a calm head plays better.', { step: id, until: o.breakUntil });
+    const n = games.length + 1, why = id === 'games2' ? 'one more, then you are done.' : n === 1 ? 'play while you are fresh.' : 'your last game is reviewed.';
+    if (o.waitFrom) return step('waiting', 'Waiting for your game', 'review it as soon as it ends.', { step: id, n });
+    return step('play', `Play game ${n}`, why, { step: id, n });
+  };
+  const learn2 = () => {
+    const p = two[0];
+    if (!p || p.done) return null;
+    if (p.go.id === 'struct') return learn('learn2', p, 'Start the structure', 'one a week, from your openings.');
+    if (p.go.id === 'rookc') return learn('learn2', p, 'Start endgames', 'your endgames are weak.');   // the rook course: asked for only then
+    if (!p.spent) return learn('learn2', p, 'Start Learn 2', 'a rest from playing.');
+    const endgames = p.plan.find(b => b.id === 'endgames'), eg = endgames && endgames.entries.includes(p.go);
+    return learn('learn2', p, eg ? 'Start endgames' : 'Start lessons', 'this ends Learn 2.');
+  };
+  return play('games1') || learn2() || play('games2') || step('done', 'See your day', 'everything for today is done.');
+}
+
+// "Learned first: N days": days in a row on which he learned before the first rated game. today: 'YYYY-MM-DD';
+// learnDays: { day: ms the learning was done }; firstGame: { day: ms the first rated game of that day started }
+const DAY_MS = 864e5;
+const prevDay = d => new Date(Date.parse(d + 'T12:00:00Z') - DAY_MS).toISOString().slice(0, 10);
+export function learnedFirst(today, learnDays = {}, firstGame = {}) {
+  const ok = d => !!learnDays[d] && !(firstGame[d] < learnDays[d]);
+  let d = today, n = 0;
+  if (!ok(d)) {
+    if (firstGame[d]) return 0;   // he played before learning today
+    d = prevDay(d);
+  }
+  while (ok(d)) { n++; d = prevDay(d); }
+  return n;
+}
+
+// when a game started (ms), from its end and the clock time both sides used (his clocks and the time control "900+10")
+export function gameStart(g) {
+  const end = (g.end || 0) * 1000, m = /^(\d+)(?:\+(\d+))?$/.exec(g.tc || ''), clk = g.clk || [];
+  if (!m) return end;
+  const base = +m[1], inc = +(m[2] || 0);
+  let used = 0;
+  for (const side of [0, 1]) {
+    const own = clk.filter((c, i) => i % 2 === side && c != null);
+    if (own.length) used += Math.max(0, base + inc * own.length - own[own.length - 1]);
+  }
+  return end - (used || base) * 1000;
+}

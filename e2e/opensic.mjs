@@ -41,17 +41,23 @@ export async function opensic({ url, browser }) {
     const { page, close } = await launch({ phone, lang, baseURL: url, browser });
     const errs = errors(page);
     const noEnglish = async what => { if (en) return; await sleep(500); const left = (await visibleEnglish(page, opponentNames())).filter(x => !/^[\w-]+$/.test(x)); check(`${where} ${what}: no English left`, !left.length, JSON.stringify(left.slice(0, 6))); };
+    const openMore = async () => { await page.evaluate(() => { const d = document.querySelector('#opmore'); if (d && !d.open) d.querySelector('summary').click(); }); await sleep(300); };
     const noScroll = async what => { if (!phone) return; const s = await noHorizontalScroll(page); check(`${where} ${what}: no sideways scroll`, s.ok, `${s.scrollWidth}>${s.clientWidth}`); };
     try {
       await openApp(page, 'today');
       if (backup) await loadBackup(page, backup);
       await go(page, 'openings');
 
-      // 1. the Openings page: the Open Sicilian among his trees, the Alapin switched off with its progress
-      const op = await page.evaluate(() => ({ card: document.querySelector('.tcards a.tcard[href="#najdorf"]')?.innerText || '', prep: !!document.querySelector('#prephead'),
+      // 1. the Openings page: the Open Sicilian a chapter of his White, the Alapin switched off with its progress (under "More")
+      await openMore();
+      const op = await page.evaluate(() => ({ row: !!document.querySelector('#oprows a[data-tree="najdorf"]'), white: !!document.querySelector('#oprows a[data-tree="white"]'), prep: !!document.querySelector('#prephead'),
         al: document.querySelector('#alapin')?.innerText || '', sw: document.querySelector('#alapinsw')?.getAttribute('aria-checked'),
         plan: __ct.planTrees().map(T => T.key), marks: Object.keys(__ct.S.deck).filter(k => k.startsWith('k-w-al-')).sort() }));
-      check(`${where}: the Open Sicilian is one of his trees, not a prep`, !!op.card && !op.prep && op.plan.includes('najdorf') && op.plan.includes('white') && (!en || /Open Sicilian[\s\S]*Your answer to 1\.\.\.c5[\s\S]*you play White/.test(op.card.replace(/[⁦⁩]/g, ''))), JSON.stringify(op).slice(0, 300));
+      await go(page, 'white');
+      await openMore();
+      const inW = await page.evaluate(() => ({ chapter: document.querySelector('#view details[data-ch="najdorf"] summary b')?.textContent || '', facts: [...document.querySelectorAll('#view .opfacts')].map(p => p.textContent).join(' / ') }));
+      check(`${where}: the Open Sicilian is part of his White opening, not a card of its own and not a prep`, !op.row && op.white && !op.prep && op.plan.includes('najdorf') && op.plan.includes('white') && !!inW.chapter && (!en || (/Open Sicilian/.test(inW.chapter) && /Open Sicilian\s*you play White/.test(inW.facts))), JSON.stringify({ op, inW }).slice(0, 300));
+      await go(page, 'openings'); await openMore();
       check(`${where}: the Alapin has its own card, switched off`, op.sw === 'false' && (!en || /The Alapin \(2\.c3\)[\s\S]*Off/i.test(op.al)), op.al.replace(/\n/g, ' / '));
       if (backup) check(`${where}: his Alapin progress is there (${op.marks.length} lines)`, op.marks.length >= 7, JSON.stringify(op.marks));
       await noEnglish('Openings'); await noScroll('Openings');
@@ -79,8 +85,8 @@ export async function opensic({ url, browser }) {
 
       // 3. the tree and line screens
       await go(page, 'najdorf');
-      const tr = await page.evaluate(() => ({ title: document.querySelector('.topbar')?.innerText || '', groups: [...document.querySelectorAll('#view details.tgroup summary b')].map(b => b.textContent), rows: document.querySelectorAll('#view a[data-p]').length }));
-      check(`${where}: the tree lists its groups and ${tr.rows} lines`, tr.groups.length >= 6 && tr.rows >= 25 && tr.rows <= 37 && (!en || /Open Sicilian/.test(tr.title)), JSON.stringify(tr));
+      const tr = await page.evaluate(() => { const ch = document.querySelector('#view details[data-ch="najdorf"]'); return { title: ch?.querySelector('summary b')?.textContent || '', open: !!ch?.open, groups: [...(ch?.querySelectorAll('h3') || [])].map(b => b.textContent), rows: ch?.querySelectorAll('a[data-p]').length || 0 }; });
+      check(`${where}: #najdorf opens White with that chapter open: its groups and ${tr.rows} lines`, tr.open && tr.groups.length >= 6 && tr.rows >= 25 && tr.rows <= 37 && (!en || /Open Sicilian/.test(tr.title)), JSON.stringify(tr));
       await noEnglish('tree'); await noScroll('tree');
       if (phone) await shot(page, `opensic-tree-${where}`);
 
@@ -96,13 +102,14 @@ export async function opensic({ url, browser }) {
 
       // 5. its line screen, and the trap from his game
       await go(page, 'najline-nj-acc', 1500);
+      await page.click('#lmore > summary'); await sleep(400); // (the plan, the wrong moves and the trap sit behind "More")
       const ln = await page.evaluate(() => ({ moves: document.querySelector('.linemoves')?.textContent || '', plan: document.querySelector('.helpbox')?.innerText || '', board: !!document.querySelector('#b'), wrong: document.querySelectorAll('[data-w]').length, trap: !!document.querySelector('#trap') }));
       check(`${where}: the line screen shows the line, its plan, the wrong moves and the trap`, ln.moves.startsWith('1.e4 c5 2.Nf3 Nc6 3.d4 cxd4 4.Nxd4 g6') && ln.board && ln.wrong >= 1 && ln.plan.length > 40 && ln.trap, JSON.stringify(ln).slice(0, 260));
       await noEnglish('line'); await noScroll('line');
       if (phone) { await page.evaluate(() => window.scrollTo(0, 0)); await sleep(300); await shot(page, `opensic-line-${where}`); await page.evaluate(() => document.querySelector('#trap').scrollIntoView({ block: 'center' })); await sleep(500); await shot(page, `opensic-trap-${where}`); }
 
       // 6. the switch: the Alapin back in the plan, and off again, its progress intact
-      await go(page, 'openings');
+      await go(page, 'openings'); await openMore();
       await page.click('#alapinsw'); await sleep(900);
       const on = await page.evaluate(ids => ({ sw: document.querySelector('#alapinsw').getAttribute('aria-checked'), due: __ct.treeDue(__ct.TREES.white).filter(id => ids.includes(id)).length, lines: __ct.TREES.white.P.filter(p => /^w-al-/.test(p.id)).length, meta: __ct.S.meta.alapinOn }), al.ids);
       check(`${where}: switched on, its ${on.due} due moves are back`, on.sw === 'true' && on.meta === true && on.due === al.n && on.lines > 0, JSON.stringify(on));
@@ -111,7 +118,7 @@ export async function opensic({ url, browser }) {
       const off = await page.evaluate(ids => ({ sw: document.querySelector('#alapinsw').getAttribute('aria-checked'), due: __ct.treeDue(__ct.TREES.white).filter(id => ids.includes(id)).length, kept: JSON.stringify(ids.map(id => [id, __ct.cardsOf(__ct.TREES.white)[id]])) }), al.ids);
       check(`${where}: switched off again, nothing is due and nothing changed`, off.sw === 'false' && off.due === 0 && off.kept === al.kept, JSON.stringify({ sw: off.sw, due: off.due }));
       // the Alapin lines can still be opened from the tree page
-      await go(page, 'white');
+      await go(page, 'white'); await openMore();
       const parked = await page.evaluate(() => ({ rows: document.querySelectorAll('#parked a.item').length, open: document.querySelector('#parked')?.open }));
       check(`${where}: its ${parked.rows} lines are still on the White page, folded away`, parked.rows >= 7 && parked.open === false, JSON.stringify(parked));
       await page.click('#parked summary'); await sleep(300);

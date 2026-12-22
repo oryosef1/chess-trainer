@@ -69,3 +69,7 @@ test('settings: no base known (null): both sides kept where they differ', () => 
   assert.deepEqual([...m.converted].sort(), ['x', 'y']);
   assert.equal(m.xp.total, 20, 'xp without a base is the larger, never the sum of two copies of one history');
 });
+test('settings: a day keeps the earlier time its learning was done (the streak, js/day.js)', () => {
+  const m = mergeMeta(null, { learnDays: { '2026-12-22': 900, '2026-12-21': 5 } }, { learnDays: { '2026-12-22': 400, '2026-12-20': 7 } });
+  assert.deepEqual(m.learnDays, { '2026-12-22': 400, '2026-12-21': 5, '2026-12-20': 7 });
+});

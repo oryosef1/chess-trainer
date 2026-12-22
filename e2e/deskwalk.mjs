@@ -81,6 +81,7 @@ export async function walk(page, { on, only }) {
   await route('spar-picker', 'spar', 2000);
   if (!only || only.includes('endgame')) {
     await go(page, 'endgames', 1500);
+    await page.evaluate(() => document.querySelectorAll('main details').forEach(d => { d.open = true; })); // (the tracks are folded groups)
     const eg = await page.$('main a.item[href^="#eg-"]');
     if (eg) { await eg.click(); await sleep(page, 2500); await at('endgame-lesson', { board: true }); }
   }
@@ -184,10 +185,10 @@ async function drillsWalk(page, at, only) {
 async function openingsWalk(page, at, only) {
   if (!want(only, 'opening') && !want(only, 'line') && !want(only, 'prep')) return;
   await go(page, 'dragon', 1800); await at('tree', {});
-  await page.click('main a.item[data-p]'); await sleep(page, 2000);
+  await page.evaluate(() => { const d = document.querySelector('#opchapters details.tgroup'); if (d) d.open = true; }); await page.click('main a.item[data-p]'); await sleep(page, 2000);
   await at('line-learn', { board: true });
   await go(page, 'white', 1800); await at('tree-white', {});
-  await go(page, 'scout', 1200); await page.fill('#bname', 'Desk prep'); await page.click('#bcol [data-c="w"]'); await page.fill('#bq', 'najdorf');
+  await go(page, 'scout', 1200); await page.click('#byop > summary'); await page.fill('#bname', 'Desk prep'); await page.click('#bcol [data-c="w"]'); await page.fill('#bq', 'najdorf');
   await page.waitForSelector('#bsug [data-on="Sicilian Defense: Najdorf Variation"]', { timeout: 20000 }); await page.click('#bsug [data-on="Sicilian Defense: Najdorf Variation"]'); await page.click('#bgo');
   await page.waitForFunction(() => /^#prep-p/.test(location.hash) && !!document.querySelector('.prepline'), null, { timeout: 30000 }); await sleep(page, 800);
   await at('prep', {});
@@ -197,7 +198,9 @@ async function openingsWalk(page, at, only) {
 async function gamesWalk(page, at, only) {
   if (!want(only, 'game') && !want(only, 'review') && !want(only, 'analyze')) return;
   await go(page, 'games', 3500); await at('games', {});
-  if (!(await page.$('#rv-start'))) { const g = await page.$('a.item[href^="#game-"]:has(.res.loss)') || await page.$('a.item[href^="#game-"]'); if (g) { await g.click(); await sleep(page, 2500); } } // (a phone lists the games: open one)
+  if (!(await page.$('#kr-start'))) { const g = await page.$('a.item[href^="#game-"]:has(.p5res.loss)') || await page.$('a.item[href^="#game-"]'); if (g) { await g.click(); await sleep(page, 2500); } } // (a phone lists the games: open one)
+  // the start of the review, then its Full game (the summary, move by move and all that goes with them)
+  if (await page.$('#kr-start')) { await at('review-start', {}); await page.click('main#view > .topbar .tmb'); await page.click('#krfull'); await sleep(page, 2500); }
   await at('review-intro', {});
   await page.click(await page.$('#rv-mine') ? '#rv-mine' : '#rv-start'); await sleep(page, 2000);
   await at('review-step', { board: true });

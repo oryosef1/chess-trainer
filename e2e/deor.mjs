@@ -20,8 +20,8 @@ const BINI_SEED = JSON.parse(readFileSync(new URL('../data/games-seed-bi-p.json'
 const booted = page => page.waitForFunction(() => window.__boot === '' && document.querySelector('#view')?.children.length > 0, null, { timeout: 60000 });
 const state = page => page.evaluate(() => {
   const c = window.__ct, S = c.S;
-  return { user: S.meta.ccUser || '', cfg: S.meta.cfg || 0, trees: c.activeTrees().map(T => T.key).join(','), preps: c.prepTrees().map(T => T.key).join(','), seed: S.seedCount, games: S.games.length,
-    welcome: !!document.querySelector('#welcome'), plan: !!document.querySelector('#view .todaygrid'), hash: location.hash };
+  return { user: S.meta.ccUser || '', cfg: S.meta.cfg || 0, trees: c.activeTrees().map(T => T.key).join(','), starter: c.activeTrees().length === 3 && c.activeTrees().every(T => T.P.every(P => /^(sw|sb|sbd)-/.test(P.id))), preps: c.prepTrees().map(T => T.key).join(','), seed: S.seedCount, games: S.games.length,
+    welcome: !!document.querySelector('#welcome'), plan: !!document.querySelector('#view .t2 .t2steps'), hash: location.hash };
 });
 
 export async function deor({ url, browser }) {
@@ -56,7 +56,7 @@ export async function deor({ url, browser }) {
       await page.goto(`${url}/?dev&loadfail#today`);
       await page.waitForSelector('#nosave', { timeout: 30000 }); await page.click('#nosave'); await booted(page); await page.waitForTimeout(1200);
       const s = await state(page);
-      check('B: nothing kept on this device: the welcome, no trees, no seed', s.welcome && !s.user && !s.cfg && s.trees === '' && s.seed === 0 && !seeds.length, JSON.stringify({ ...s, seeds }));
+      check('B: nothing kept on this device: the welcome, only the starter lines, no seed', s.welcome && !s.user && !s.cfg && s.starter && s.seed === 0 && !seeds.length, JSON.stringify({ ...s, seeds }));
       check('B: no errors', errs.list.length === 0, errs.list.join(' | '));
     } catch (e) { check('B: ran', false, e.message.split('\n')[0]); }
     await close();
@@ -84,7 +84,7 @@ export async function deor({ url, browser }) {
       await page.click('#whoyes'); await page.waitForTimeout(2000);
       const s = await state(page);
       if (k === 'C') check('C: Or\'s old backup (no username) is his again: his name from his games, his trees and seed, Today his plan', s.user === name && s.cfg === 1 && s.trees === 'white,najdorf,dragon,gr' && s.preps === '' && s.seed > 200 && !s.welcome && s.plan, JSON.stringify(s));
-      else check('D: a made-up player\'s old backup: his name from his games, the defaults (no trees, no seed request), Today his plan', s.user === name && s.cfg === 1 && s.trees === '' && s.seed === 0 && !seeds.length && !s.welcome && s.plan, JSON.stringify({ ...s, seeds }));
+      else check('D: a made-up player\'s old backup: his name from his games, the defaults (only the starter lines, no seed request), Today his plan', s.user === name && s.cfg === 1 && s.starter && s.seed === 0 && !seeds.length && !s.welcome && s.plan, JSON.stringify({ ...s, seeds }));
       check(`${k}: no errors`, errs.list.length === 0, errs.list.join(' | '));
     } catch (e) { check(`${k}: ran`, false, e.message.split('\n')[0]); }
     await close();
@@ -111,9 +111,9 @@ export async function deor({ url, browser }) {
     try {
       await page.goto(`${url}/?dev&fresh#today`); await booted(page); await page.waitForTimeout(1000);
       await page.fill('#ccu', 'bip'); await page.click('#ccgo'); await page.waitForTimeout(2000);
-      const t = await page.evaluate(() => ({ user: window.__ct.S.meta.ccUser, cfg: window.__ct.S.meta.cfg, trees: window.__ct.activeTrees().length }));
-      check(`F ${lang}: "bip" (a typo) gets the defaults`, t.user === 'bip' && t.cfg === 1 && t.trees === 0, JSON.stringify(t));
-      await page.evaluate(() => { location.hash = 'settings'; }); await page.waitForTimeout(1500);
+      const t = await page.evaluate(() => ({ user: window.__ct.S.meta.ccUser, cfg: window.__ct.S.meta.cfg, trees: window.__ct.activeTrees().length, starter: window.__ct.activeTrees().every(T => T.P.every(P => /^(sw|sb|sbd)-/.test(P.id))) }));
+      check(`F ${lang}: "bip" (a typo) gets the defaults`, t.user === 'bip' && t.cfg === 1 && t.trees === 3 && t.starter, JSON.stringify(t));
+      await page.evaluate(() => { location.hash = 'settings-games'; }); await page.waitForTimeout(1500);
       const card = await page.evaluate(() => { const c = document.querySelector('#namecard'); return c && { h: c.querySelector('h2').textContent, save: c.querySelector('#ccnsave').textContent, v: c.querySelector('#ccn').value }; });
       check(`F ${lang}: Settings has the Chess.com username, in ${lang === 'he' ? 'Hebrew' : 'English'}`, card && card.v === 'bip' && (lang === 'he' ? /[֐-׿]/.test(card.h) && /[֐-׿]/.test(card.save) : card.h === 'Chess.com username'), JSON.stringify(card));
       await page.fill('#ccn', 'bi-p'); await page.click('#ccnsave'); await page.waitForTimeout(4000);
@@ -140,8 +140,8 @@ export async function deor({ url, browser }) {
       const legacyB = await page.evaluate(() => /Ask Or|Claude/.test(document.body.innerText));
       await page.click('#nosave'); await booted(page); await page.waitForTimeout(1500);
       const s = await state(page), left = await page.evaluate(() => Object.keys(localStorage).filter(k => /^(ctCfg|ccUser):/.test(k)));
-      check('G: account b, its saved data not loading, gets nothing of a\'s: no name, no trees, no seed, no legacy texts; a\'s copy is gone', !s.user && !s.cfg && s.trees === '' && s.seed === 0 && !seeds.length && s.welcome && !legacyB && !left.length, JSON.stringify({ ...s, seeds, legacyB, left }));
-      await page.goto(`${url}/?dev&uid=acct-b#settings`); await booted(page); await page.waitForTimeout(1200);
+      check('G: account b, its saved data not loading, gets nothing of a\'s: no name, only the starter lines, no seed, no legacy texts; a\'s copy is gone', !s.user && !s.cfg && s.starter && s.seed === 0 && !seeds.length && s.welcome && !legacyB && !left.length, JSON.stringify({ ...s, seeds, legacyB, left }));
+      await page.goto(`${url}/?dev&uid=acct-b#settings-data`); await booted(page); await page.waitForTimeout(1200);
       await page.evaluate(() => { localStorage.setItem('ctCfg:acct-b:', '{"ccUser":"x"}'); localStorage.setItem('ccUser:acct-b:', 'x'); window.addEventListener('beforeunload', () => sessionStorage.setItem('keysAtUnload', JSON.stringify(Object.keys(localStorage).filter(k => /^(ctCfg|ccUser):/.test(k))))); });
       await page.click('#sout'); await page.click('#sout'); await page.waitForTimeout(3000); // (Sign out asks for a second tap)
       const atUnload = await page.evaluate(() => sessionStorage.getItem('keysAtUnload'));

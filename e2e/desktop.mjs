@@ -60,7 +60,8 @@ const look = page => page.evaluate(async () => {
   const bar = root.querySelector(':scope > .topbar'), act = [...root.children].find(e => e.matches('#act, #actions, .actions') && vis(e));
   const pn = bw ? [...root.children].filter(e => e !== bw && !e.matches('.topbar') && vis(e)) : [];
   const px = pn.length ? Math.max(...pn.map(e => box(e).r)) : 0, pl = pn.length ? Math.min(...pn.map(e => box(e).x)) : 0;
-  const hdr = bar && B ? { l: Math.round(box(bar).x - box(bw).x), r: Math.round(px - box(bar).r), bot: Math.round(box(bw).y - box(bar).b) } : null;
+  const onPanel = !!root.querySelector(':scope > .panel.bs'); // the board screen (2026-12-22 ui plan): the bar heads the panel, level with the board's top
+  const hdr = bar && B ? (onPanel ? { onPanel, l: Math.round(box(bar).x - pl), r: Math.round(px - box(bar).r), bot: Math.round(box(bar).y - box(bw).y) } : { l: Math.round(box(bar).x - box(bw).x), r: Math.round(px - box(bar).r), bot: Math.round(box(bw).y - box(bar).b) }) : null;
   const before = act ? pn.filter(e => e !== act && box(e).b <= box(act).y + 1) : [];
   const flat = document.documentElement.scrollHeight <= innerHeight + 2;
   const gap = act && before.length && flat ? Math.round(box(act).y - Math.max(...before.map(e => box(e).b))) : null;
@@ -70,7 +71,7 @@ const look = page => page.evaluate(async () => {
   // (Or 2026-12-21, big-screen round 2) the panel beside the board: the empty height above and below its content block (text, lines, buttons, action bar)
   const void_ = B && pn.length ? { above: Math.round(Math.min(...pn.map(e => box(e).y)) - B.y), below: Math.round(B.b - Math.max(...pn.map(e => box(e).b))) } : null;
   // the header's title sits right beside the back arrow (English and Hebrew alike): the gap between the arrow's box and the title's box
-  const xb = bar && (bar.querySelector('.home') || bar.querySelector('.x')), tt /* (the control next to the title: Home sits between the arrow and the title) */ = bar && bar.querySelector('.tt');
+  const xb = bar && bar.querySelector('.x'), tt = bar && bar.querySelector('.tt'); // (Home is in the "..." menu, or at the far end of the bar)
   const ttGap = B && xb && tt ? Math.round(Math.min(Math.abs(box(tt).x - box(xb).r), Math.abs(box(xb).x - box(tt).r))) : null;
   // how much of the text is smaller than 17 px (counted in characters; the boards, svg, hidden things and the move-quality badges, which are symbols, are not text to read)
   const tw = document.createTreeWalker(root, NodeFilter.SHOW_TEXT); let chars = 0, small = 0; const smallBy = {};
@@ -91,7 +92,7 @@ const look = page => page.evaluate(async () => {
   const blocks = [...root.children].filter(e => vis(e) && !e.matches('.topbar, .syncslot')).map(box);
   const used = blocks.length ? Math.round(Math.max(...blocks.map(b => b.r)) - Math.min(...blocks.map(b => b.x))) : 0;
   const ids = [...root.querySelectorAll('[id]')].map(e => e.id), dup = ids.filter((x, i) => ids.indexOf(x) !== i);
-  return { kind, board: B && { w: Math.round(B.w), h: Math.round(B.h), x: Math.round(B.x) }, wrapBottom: W && Math.round(W.b), vh: innerHeight, vw: innerWidth,
+  return { kind, oneCol: !!root.querySelector(':scope > .t2:is([data-page="today"],[data-page="learn"])'), board: B && { w: Math.round(B.w), h: Math.round(B.h), x: Math.round(B.x) }, wrapBottom: W && Math.round(W.b), vh: innerHeight, vw: innerWidth,
     panelX: panel.length ? Math.round(Math.min(...panel.map(p => p.x))) : null, chs: column && ch ? +(column / ch).toFixed(1) : null, overlaps: [...new Set(overlaps)].slice(0, 3), out: out.slice(0, 2),
     dup: [...new Set(dup)].slice(0, 3), hdr, gap, graphs, panelW, void: void_, ttGap, bodyPx: parseFloat(getComputedStyle(document.body).fontSize), smallText: chars ? +(small / chars).toFixed(3) : 0, smallBy: Object.entries(smallBy).sort((a, b) => b[1] - a[1]).slice(0, 6).map(([k, v]) => `${k} x${v}`), statBad: statBad.slice(0, 2), used, roastBoard, dir: getComputedStyle(root.querySelector(':scope > :not(.boardwrap):not(.dsk-list):not(.topbar)') || root).direction };
 });
@@ -113,7 +114,8 @@ export async function desktop({ url, browser }) {
       if (L.wrapBottom > L.vh + 1) bad.push(`the board and its row end at ${L.wrapBottom} > ${L.vh}`);
     }
     if (L.kind === 'board') {
-      if (L.hdr && (L.hdr.l < -4 || L.hdr.l > 4 || L.hdr.r < -4 || L.hdr.r > 4 || L.hdr.bot < -2)) bad.push(`the header does not span the board and the panel (left ${L.hdr.l}, right ${L.hdr.r}, above the board by ${L.hdr.bot})`);
+      if (L.hdr && L.hdr.onPanel && (Math.abs(L.hdr.l) > 4 || Math.abs(L.hdr.r) > 4 || Math.abs(L.hdr.bot) > 4)) bad.push(`the header does not head the panel (left ${L.hdr.l}, right ${L.hdr.r}, below the board's top by ${L.hdr.bot})`);
+      if (L.hdr && !L.hdr.onPanel && (L.hdr.l < -4 || L.hdr.l > 4 || L.hdr.r < -4 || L.hdr.r > 4 || L.hdr.bot < -2)) bad.push(`the header does not span the board and the panel (left ${L.hdr.l}, right ${L.hdr.r}, above the board by ${L.hdr.bot})`);
       if (L.gap != null && L.gap > 56) bad.push(`its actions sit ${L.gap}px under the content`);
       if (L.panelW < 480) bad.push(`panel ${L.panelW}px wide`);
     }
@@ -130,7 +132,7 @@ export async function desktop({ url, browser }) {
     }
     if (L.roastBoard && (L.roastBoard.w < 0.5 * L.vh || L.roastBoard.scroll)) bad.push(`the roast's board is ${L.roastBoard.w}px (at least ${Math.round(0.5 * L.vh)})${L.roastBoard.scroll ? ' and the card scrolls' : ''}`);
     if (L.statBad.length) bad.push('stat card: ' + L.statBad.join(', '));
-    if (wide && L.vw >= 3000 && L.used < 0.7 * L.vw) bad.push(`the page uses ${L.used}px of ${L.vw} (under 70%)`);
+    if (wide && !L.oneCol && L.vw >= 3000 && L.used < 0.7 * L.vw) bad.push(`the page uses ${L.used}px of ${L.vw} (under 70%)`);
     for (const g of L.graphs) if (g.h < 64 || !g.line) bad.push(`a graph ${g.h}px high ${g.line ? '' : 'with no line drawn'}`);
     if ((L.kind === 'board' || L.kind === 'list' || L.kind === 'split') && L.chs > 75) bad.push(`text column ${L.chs}ch`);
     check(dev, what, !bad.length, bad.join(' | ') || `${L.kind}${L.board ? ' board ' + L.board.h : ''}${L.chs ? ' ' + L.chs + 'ch' : ''}`);
@@ -145,11 +147,11 @@ export async function desktop({ url, browser }) {
       // every route
       for (const r of ROUTES) { await go(page, r, r === 'today' ? 2200 : 1500); await screen(page, dev, `#${r}`); }
       await go(page, 'today', 2200); if (big) await shot(page, 'desktop-today-3440');
-      const tg = await page.evaluate(() => ['.today-next', '.today-plan', '.today-side'].map(q => { const e = document.querySelector('.todaygrid > ' + q); return e ? Math.round(e.getBoundingClientRect().left) : null; }));
-      check(dev, 'Today: Next, the plan and the week side by side, left to right', tg.every(x => x != null) && tg[0] < tg[1] && tg[1] < tg[2], tg.join(','));
+      const tg = await page.evaluate(() => ['.t2day', '.t2info'].map(q => { const e = document.querySelector('.t2cols > ' + q); return e ? Math.round(e.getBoundingClientRect().left) : null; }));
+      check(dev, 'Today: the steps and the day beside them, left to right', tg.every(x => x != null) && tg[0] < tg[1], tg.join(','));
       if (backup) {
         // a tree line (learning its first piece), a drill, sparring, the analysis board, Blindfold
-        await go(page, 'dragon', 1500); await page.click('main a.item[data-p]'); await sleep(page, 1800);
+        await go(page, 'dragon', 1500); await page.evaluate(() => { const d = document.querySelector('#opchapters details.tgroup'); if (d) d.open = true; }); await page.click('main a.item[data-p]'); await sleep(page, 1800);
         await screen(page, dev, 'a tree line (learning)', { needBoard: true }); if (big) await shot(page, 'desktop-line-3440');
         for (const [r, ms] of [['bcdrill', 2500], ['swapdrill', 2500], ['spar-white-p-w-al-d5', 2500], ['analysis', 2500], ['deck', 1800], ['blind', 1800]]) {
           await go(page, r, ms); await screen(page, dev, `#${r} (board screen)`, { needBoard: true });
@@ -160,32 +162,38 @@ export async function desktop({ url, browser }) {
         await screen(page, dev, 'a game against the coach', { needBoard: true });
         await page.evaluate(() => { window.__ct.S.guard = null; }); await go(page, 'today', 1500); // (no "Leave?" for the game)
         // the prep page (made by opening, no network)
-        await go(page, 'scout', 1200); await page.fill('#bname', 'Desk prep'); await page.click('#bcol [data-c="w"]'); await page.fill('#bq', 'najdorf');
+        await go(page, 'scout', 1200); await page.click('#byop > summary'); await page.fill('#bname', 'Desk prep'); await page.click('#bcol [data-c="w"]'); await page.fill('#bq', 'najdorf');
         await page.waitForSelector('#bsug [data-on="Sicilian Defense: Najdorf Variation"]', { timeout: 20000 }); await page.click('#bsug [data-on="Sicilian Defense: Najdorf Variation"]'); await page.click('#bgo');
         await page.waitForFunction(() => /^#prep-p/.test(location.hash) && !!document.querySelector('.prepline'), null, { timeout: 30000 }); await sleep(page, 800);
         await screen(page, dev, 'the prep page');
 
         // Games: the list beside a game's summary; the open row marked; a row opens its summary beside the same list (which keeps its place)
         await go(page, 'games', 3500);
-        const g1 = await page.evaluate(() => ({ list: !!document.querySelector('main#view > .dsk-list'), sum: !!document.querySelector('main#view > #rv-summary'), cur: document.querySelector('.dsk-list a.dsk-cur')?.getAttribute('href') || '', tabs: getComputedStyle(document.querySelector('.tabs')).display !== 'none', x: (() => { const a = document.querySelector('.dsk-list')?.getBoundingClientRect(), b = document.querySelector('#rv-summary')?.getBoundingClientRect(); return a && b ? [Math.round(a.left), Math.round(b.left)] : null; })() }));
-        check(dev, 'Games: the list on the left, the open game\'s summary beside it, its row marked, the sidebar shown', g1.list && g1.sum && /^#game-/.test(g1.cur) && g1.tabs && g1.x && g1.x[0] < g1.x[1], JSON.stringify(g1));
+        const g1 = await page.evaluate(() => ({ list: !!document.querySelector('main#view > .dsk-list'), sum: !!document.querySelector('main#view > #kr-start'), cur: document.querySelector('.dsk-list a.dsk-cur')?.getAttribute('href') || '', tabs: getComputedStyle(document.querySelector('.tabs')).display !== 'none', x: (() => { const a = document.querySelector('.dsk-list')?.getBoundingClientRect(), b = document.querySelector('#kr-start')?.getBoundingClientRect(); return a && b ? [Math.round(a.left), Math.round(b.left)] : null; })() }));
+        check(dev, 'Games: the list on the left, the start of the open game\'s review beside it, its row marked, the sidebar shown', g1.list && g1.sum && /^#game-/.test(g1.cur) && g1.tabs && g1.x && g1.x[0] < g1.x[1], JSON.stringify(g1));
         await screen(page, dev, 'Games (list and summary)'); if (big) await shot(page, 'desktop-games-3440');
         // the game Games opens by itself is a preview: 5 s later it is still not reviewed (no summary seen, nothing marked); Start review makes it his review
+        const fullGame = async () => { await page.click('main#view > .topbar .tmb'); await page.click('#krfull'); await sleep(page, 2500); };
         if (big) {
           await sleep(page, 5000);
           const rv = () => page.evaluate(() => { const rid = document.querySelector('.dsk-list a.dsk-cur')?.getAttribute('href').replace('#game-', ''), S = window.__ct.S, g = S.byRid[rid], r = g && S.reviews[g.id];
             return { rid, loss: !!g && S.cls[g.id].score === 0, imported: !!g && S.imported.has(g.id), done: !!(r && r.done), sum: !!(r && r.sum), seen: (r && r.seen || []).length }; });
           const p0 = await rv();
           check(dev, 'Games: the loss it opens by itself is a preview, still not reviewed after 5 s', p0.loss && p0.imported && !p0.done && !p0.sum && !p0.seen, JSON.stringify(p0));
-          await page.click('#rv-start'); await sleep(page, 1500); await page.click('#rv-sum'); await sleep(page, 1500);
+          await page.click('#krgo'); await sleep(page, 1500);
+          await page.click('.bs #hint'); await sleep(page, 400); await page.click('.bs #hint'); await sleep(page, 900);
+          const kp = await page.evaluate(rid => { const S = window.__ct.S, r = S.reviews[S.byRid[rid].id]; return (r && r.kp || []).length; }, p0.rid);
+          check(dev, 'Games: Start review makes the preview his review (the answered moment is kept)', kp >= 1, `${kp} answered`);
+          await page.click('.topbar .tmb'); await page.click('#krfull'); await sleep(page, 2500);
           const p1 = await rv();
-          check(dev, 'Games: Start review makes the preview his review (the summary counts as seen)', p1.rid === p0.rid && p1.sum, JSON.stringify(p1));
+          check(dev, 'Games: its Full game counts as the summary seen, the list beside it', p1.rid === p0.rid && p1.sum, JSON.stringify(p1));
           // a filter chip clicked, then Enter: the chip's own (the list again), never the summary's "Fix my mistakes"
+          await page.click('.dsk-list #gfind'); await sleep(page, 500);   // the chips are behind "Filter and search"
           await page.click('.dsk-list #gf [data-f="loss"]'); await sleep(page, 1500);
-          const c0 = await page.evaluate(() => ({ f: document.activeElement?.dataset?.f || '', in: !!document.activeElement?.closest('.dsk-list') }));
+          const c0 = await page.evaluate(() => ({ f: document.activeElement?.dataset?.f || '', in: !!document.activeElement?.closest('.dsk-list'), hash: location.hash }));
           await page.keyboard.press('Enter'); await sleep(page, 1500);
           const c1 = await page.evaluate(() => ({ hash: location.hash, board: !!document.querySelector('main#view > .boardwrap'), f: document.activeElement?.dataset?.f || '' }));
-          check(dev, 'keys: Enter after a click on a filter chip is the chip\'s, not "Fix my mistakes"', c0.f === 'loss' && c0.in && c1.hash === '#games' && !c1.board, JSON.stringify({ c0, c1 }));
+          check(dev, 'keys: Enter after a click on a filter chip is the chip\'s, not "Fix my mistakes"', c0.f === 'loss' && c0.in && c1.hash === c0.hash && !c1.board, JSON.stringify({ c0, c1 }));
           await page.click('.dsk-list #gf [data-f="all"]'); await sleep(page, 1500);
           // the games still being classified at the first paint: the game Games opens is picked again once they are (not after he picked one)
           const rp = await page.evaluate(async () => {
@@ -194,7 +202,7 @@ export async function desktop({ url, browser }) {
             const first = document.querySelector('.dsk-list a.dsk-cur')?.getAttribute('href'), g = first && S.byRid[first.replace('#game-', '')];
             if (!g) return { first };
             S.reviews[g.id] = { id: g.id, flags: {}, done: true }; S.clsStale.delete('desk-e2e'); window.__ct.routeIdle(); await sleep(3000);
-            return { first, now: document.querySelector('.dsk-list a.dsk-cur')?.getAttribute('href'), hash: location.hash, sum: !!document.querySelector('main#view > #rv-summary') };
+            return { first, now: document.querySelector('.dsk-list a.dsk-cur')?.getAttribute('href'), hash: location.hash, sum: !!document.querySelector('main#view > #kr-start') };
           });
           check(dev, 'Games: picked before the games were classified, it picks again once they are (the newest loss not reviewed)', !!rp.now && rp.now !== rp.first && rp.hash === '#games' && rp.sum, JSON.stringify(rp));
         }
@@ -202,22 +210,29 @@ export async function desktop({ url, browser }) {
         const href = await page.evaluate(() => { const rows = [...document.querySelectorAll('.dsk-list a.item[href^="#game-"]')].filter(a => !a.classList.contains('dsk-cur')); const a = rows.find(r => r.getBoundingClientRect().top > 200 && r.getBoundingClientRect().bottom < innerHeight - 50) || rows[3]; return a.getAttribute('href'); });
         const st0 = await page.evaluate(() => document.querySelector('.dsk-list').scrollTop);
         await page.click(`.dsk-list a[href="${href}"]`); await sleep(page, 3500);
-        const g2 = await page.evaluate(() => ({ hash: location.hash, cur: document.querySelector('.dsk-list a.dsk-cur')?.getAttribute('href'), st: document.querySelector('.dsk-list')?.scrollTop, sum: !!document.querySelector('main#view > #rv-summary'), x: !!document.querySelector('main#view > .topbar .x:not([hidden])') && getComputedStyle(document.querySelector('main#view > .topbar .x')).visibility }));
-        check(dev, 'Games: a row opens its summary beside the same list, which keeps its place', g2.hash === href && g2.cur === href && g2.sum && Math.abs(g2.st - st0) < 2, JSON.stringify({ ...g2, st0, href }));
+        const g2 = await page.evaluate(() => ({ hash: location.hash, cur: document.querySelector('.dsk-list a.dsk-cur')?.getAttribute('href'), st: document.querySelector('.dsk-list')?.scrollTop, sum: !!document.querySelector('main#view > #kr-start'), x: !!document.querySelector('main#view > .topbar .x:not([hidden])') && getComputedStyle(document.querySelector('main#view > .topbar .x')).visibility }));
+        check(dev, 'Games: a row opens the start of its review beside the same list, which keeps its place', g2.hash === href && g2.cur === href && g2.sum && Math.abs(g2.st - st0) < 2, JSON.stringify({ ...g2, st0, href }));
         // background work (a game analysed): the list draws again in place, its scroll and marked row kept, the summary beside it untouched
         const chg = await page.evaluate(() => {
-          const S = window.__ct.S, row = [...document.querySelectorAll('.dsk-list a.item[href^="#game-"]')].find(a => !a.classList.contains('dsk-cur') && /Review/.test(a.textContent));
+          // a row says To review or Reviewed. Not the game the main button offers, when there is another: reviewing that one takes the button
+          // away, the list gets shorter, and a list scrolled to its end cannot keep its place
+          const S = window.__ct.S, wait = '#game-' + document.querySelector('.dsk-list #greview')?.dataset.rid;
+          const open = [...document.querySelectorAll('.dsk-list a.item[href^="#game-"]')].filter(a => !a.classList.contains('dsk-cur') && /To review/.test(a.textContent)), row = open.find(a => a.getAttribute('href') !== wait) || open[0];
           if (!row) return null; const g = S.byRid[row.getAttribute('href').replace('#game-', '')];
-          S.reviews[g.id] = { id: g.id, flags: {}, done: true }; document.querySelector('#rv-summary').dataset.keep = '1';
+          S.reviews[g.id] = { id: g.id, flags: {}, done: true }; document.querySelector('#kr-start').dataset.keep = '1';
           row.focus({ preventScroll: true }); // (a row with the focus keeps it)
           const a = document.querySelector('.dsk-list'); window.__redraws = 0; new MutationObserver(() => window.__redraws++).observe(a, { childList: true });
           for (let i = 0; i < 5; i++) window.__ct.routeIdle(); // five games finished at once: one redraw
           return row.getAttribute('href');
         });
         await sleep(page, 1500);
-        const g3 = await page.evaluate(h => { const row = document.querySelector(`.dsk-list a[href="${h}"]`); return { row: row ? row.textContent.replace(/\s+/g, ' ').trim().slice(0, 80) : '', st: document.querySelector('.dsk-list')?.scrollTop, cur: document.querySelector('.dsk-list a.dsk-cur')?.getAttribute('href'), keep: document.querySelector('main#view > #rv-summary')?.dataset.keep || '', hash: location.hash, focus: document.activeElement?.getAttribute('href') || '', redraws: window.__redraws }; }, chg);
-        check(dev, 'Games: background work redraws the list beside the summary in place (the row now reviewed; scroll, marked row and the summary kept)', !!chg && /reviewed/.test(g3.row) && Math.abs(g3.st - g2.st) < 2 && g3.cur === href && g3.keep === '1' && g3.hash === href, JSON.stringify({ chg, ...g3, st2: g2.st }));
+        const g3 = await page.evaluate(h => { const row = document.querySelector(`.dsk-list a[href="${h}"]`); return { row: row ? row.textContent.replace(/\s+/g, ' ').trim().slice(0, 80) : '', st: document.querySelector('.dsk-list')?.scrollTop, cur: document.querySelector('.dsk-list a.dsk-cur')?.getAttribute('href'), keep: document.querySelector('main#view > #kr-start')?.dataset.keep || '', hash: location.hash, focus: document.activeElement?.getAttribute('href') || '', redraws: window.__redraws }; }, chg);
+        check(dev, 'Games: background work redraws the list beside the review in place (the row now reviewed; scroll, marked row and the start of the review kept)', !!chg && /Reviewed/.test(g3.row) && Math.abs(g3.st - g2.st) < 2 && g3.cur === href && g3.keep === '1' && g3.hash === href, JSON.stringify({ chg, ...g3, st2: g2.st }));
         check(dev, 'Games: five finished games redraw the list once, the focused row keeps the focus', g3.redraws === 1 && g3.focus === chg, JSON.stringify({ redraws: g3.redraws, focus: g3.focus, chg }));
+        await fullGame();
+        const g4 = await page.evaluate(() => ({ list: !!document.querySelector('main#view > .dsk-list'), sum: !!document.querySelector('main#view > #rv-summary'), cur: document.querySelector('.dsk-list a.dsk-cur')?.getAttribute('href') || '' }));
+        check(dev, 'Games: Full game opens the summary beside the same list, its row still marked', g4.list && g4.sum && g4.cur === href, JSON.stringify({ g4, href }));
+        await screen(page, dev, 'Games (list and full summary)');
         // the step-through is a board screen with no list; Back to the summary brings the list back
         await page.click(await page.$('#rv-mine') ? '#rv-mine' : '#rv-start'); await sleep(page, 2000);
         const L3 = await screen(page, dev, 'the review step', { needBoard: true });
@@ -313,16 +328,17 @@ export async function desktop({ url, browser }) {
       if (backup) { await loadBackup(page, backup); await alapinOn(page); }
       for (const r of ROUTES) { await go(page, r, r === 'today' ? 2200 : 1500); await screen(page, dev, `#${r}`); }
       await go(page, 'today', 2200); await shot(page, 'desktop-today-3440-he');
-      const t = await page.evaluate(() => ({ tabs: Math.round(document.querySelector('.tabs').getBoundingClientRect().left), cols: ['.today-next', '.today-plan', '.today-side'].map(q => Math.round(document.querySelector('.todaygrid > ' + q)?.getBoundingClientRect().left ?? -1)) }));
-      check(dev, 'Hebrew: the sidebar on the right, Today\'s columns from the right (Next first)', t.tabs > 3000 && t.cols[0] > t.cols[1] && t.cols[1] > t.cols[2], JSON.stringify(t));
+      const t = await page.evaluate(() => ({ tabs: Math.round(document.querySelector('.tabs').getBoundingClientRect().left), cols: ['.t2day', '.t2info'].map(q => Math.round(document.querySelector('.t2cols > ' + q)?.getBoundingClientRect().left ?? -1)) }));
+      check(dev, 'Hebrew: the sidebar on the right, Today\'s columns from the right (the steps first)', t.tabs > 3000 && t.cols[0] > t.cols[1] && t.cols[1] > 0, JSON.stringify(t));
       if (backup) {
-        await go(page, 'dragon', 1500); await page.click('main a.item[data-p]'); await sleep(page, 1800);
+        await go(page, 'dragon', 1500); await page.evaluate(() => { const d = document.querySelector('#opchapters details.tgroup'); if (d) d.open = true; }); await page.click('main a.item[data-p]'); await sleep(page, 1800);
         const L = await screen(page, dev, 'a tree line (learning)', { needBoard: true }); await shot(page, 'desktop-line-3440-he');
         check(dev, 'Hebrew: the board on the left, the text beside it right to left', L.board && L.panelX > L.board.x + L.board.w && L.dir === 'rtl', JSON.stringify({ b: L.board, p: L.panelX, dir: L.dir }));
         await go(page, 'analysis', 2500); await screen(page, dev, '#analysis', { needBoard: true }); await shot(page, 'desktop-analysis-3440-he');
         await go(page, 'games', 3500); await screen(page, dev, 'Games (list and summary)'); await shot(page, 'desktop-games-3440-he');
-        const g = await page.evaluate(() => { const a = document.querySelector('.dsk-list')?.getBoundingClientRect(), b = document.querySelector('#rv-summary')?.getBoundingClientRect(); return a && b ? [Math.round(a.left), Math.round(b.left)] : null; });
+        const g = await page.evaluate(() => { const a = document.querySelector('.dsk-list')?.getBoundingClientRect(), b = document.querySelector('#kr-start')?.getBoundingClientRect(); return a && b ? [Math.round(a.left), Math.round(b.left)] : null; });
         check(dev, 'Hebrew: the list on the right of its detail', g && g[0] > g[1], JSON.stringify(g));
+        await page.click('main#view > .topbar .tmb'); await page.click('#krfull'); await sleep(page, 2500);
         await page.click(await page.$('#rv-mine') ? '#rv-mine' : '#rv-start'); await sleep(page, 2000);
         const R = await screen(page, dev, 'the review step', { needBoard: true }); await shot(page, 'desktop-review-3440-he');
         check(dev, 'Hebrew: the review board on the left', R.board && R.panelX > R.board.x + R.board.w, JSON.stringify(R.board) + ' ' + R.panelX);

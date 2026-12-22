@@ -83,7 +83,7 @@ export async function layout({ url, browser }) {
       const w = await page.evaluate(() => document.querySelector('main .board')?.getBoundingClientRect().width || 0);
       check(dev, 'the deck board is big on a 3440x1440 screen', w > 1000, Math.round(w));
       if (backup) {
-        await loadBackup(page, backup); await go(page, 'games'); const h = await page.$eval('main a[href^="#game-"]', a => a.getAttribute('href').slice(1)); await go(page, h, 3500);
+        await loadBackup(page, backup); await go(page, 'games'); const h = await page.$eval('main a[href^="#game-"]', a => a.getAttribute('href').slice(1)); await go(page, h + '-full', 3500);
         // into the step-through: Your mistakes, or (a lost game, since Fix my mistakes took that slot on 2026-12-17) Start review
         await page.click(await page.$('#rv-mine') ? '#rv-mine' : '#rv-start'); await sleep(page, 1500);
         const r = await page.evaluate(() => { const b = document.querySelector('main .board').getBoundingClientRect(), n = document.querySelector('#rv-panel') ? null : null; return { w: b.width, bottom: b.bottom + 56, vh: innerHeight }; });
@@ -95,7 +95,7 @@ export async function layout({ url, browser }) {
   // Hebrew, phone: structure checks that need no games
   { const dev = 'phone-he'; const { ctx, page } = await ctxPage(browser, url, { w: 390, h: 844, lang: 'he', phone: true });
     try {
-      await openApp(page, 'settings');
+      await openApp(page, 'settings-board');
       const d = await page.evaluate(() => { const p = document.querySelector('.setprev'); return p ? getComputedStyle(p).direction : 'none'; });
       check(dev, 'the settings board preview keeps its coordinates (left to right)', d === 'ltr', d);
       await go(page, 'dragon', 1500);
@@ -112,7 +112,7 @@ export async function layout({ url, browser }) {
         await openApp(page, 'today'); await loadBackup(page, backup);
         for (const r of ['today', 'white', 'dragon', 'games', 'openings', 'week', 'me', 'lessons']) {
           await go(page, r, r === 'today' ? 2200 : 1500);
-          const bad = await readingOrder(page, 'main .tag, main summary b, main .sectitle, main .card > h2, main .today-time, main .wdl, main .pagehead .meta');
+          const bad = await readingOrder(page, 'main .tag, main summary b, main .sectitle, main .card > h2, main .today-time, main .p5wdl, main .pagehead .meta');
           check(dev, `${r}: counts, dates and signs read in order`, bad.length === 0, bad.slice(0, 2).join(' | '));
         }
         await go(page, 'me', 1500);
@@ -127,11 +127,11 @@ export async function layout({ url, browser }) {
         await go(page, 'grtree', 1800);
         const hts = await page.evaluate(() => [...document.querySelectorAll('a.tag[href]')].map(a => a.getBoundingClientRect().height));
         check(dev, 'the Line link is a tap target', hts.length === 0 || hts.every(h => h >= 40), hts.slice(0, 3).join(','));
-        await go(page, 'games', 1500); const h = await page.$eval('main a[href^="#game-"]', a => a.getAttribute('href').slice(1)); await go(page, h, 3500);
+        await go(page, 'games', 1500); const h = await page.$eval('main a[href^="#game-"]', a => a.getAttribute('href').slice(1)); await go(page, h + '-full', 3500);
         const ub = await page.evaluate(() => { const p = document.querySelector('.rvopen'); return p ? getComputedStyle(p).unicodeBidi : 'none'; });
         check(dev, 'the review\'s "open on chess.com" line is isolated, not plain left to right', ub === 'isolate' || ub === 'none', ub);
-        const sub = await page.evaluate(() => [...document.querySelectorAll('.topbar .tt small')].every(s => s.classList.contains('wrap2')));
-        check(dev, 'top-bar subtitles may wrap instead of cutting the name', sub);
+        const sub = await page.evaluate(() => [...document.querySelectorAll('.topbar .tt b, .topbar .tt small')].filter(e => e.offsetParent && e.scrollWidth > e.clientWidth + 1).map(e => e.textContent));
+        check(dev, 'no top-bar title or subtitle is cut', sub.length === 0, sub.join(' | '));
       } catch (e) { check(dev, 'run finished', false, String(e).slice(0, 160)); }
       check(dev, 'no console errors', errs.list.length === 0, errs.list.slice(0, 2).join(' | '));
       await ctx.close();
@@ -139,7 +139,7 @@ export async function layout({ url, browser }) {
     // the phone's English: the same days read in the app's language, not the phone's
     { const dev = 'phone-he'; const { ctx, page } = await ctxPage(browser, url, { w: 390, h: 844, lang: 'he', phone: true });
       try { await openApp(page, 'today'); await loadBackup(page, backup); await go(page, 'games', 1800);
-        const hs = await page.$$eval('main .card > h2', e => e.map(x => x.textContent.trim()));
+        const hs = await page.$$eval('main .p5day > h2', e => e.map(x => x.textContent.trim()));
         check(dev, 'day headers on Games carry no English month', hs.length > 0 && !hs.some(t => /\b(Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)\b/.test(t)), hs.slice(0, 2).join(' | '));
       } catch (e) { check(dev, 'run finished', false, String(e).slice(0, 160)); }
       await ctx.close(); }
@@ -154,11 +154,11 @@ export async function layout({ url, browser }) {
       await openApp(page, 'today'); await loadBackup(page, backup);
       const ign = opponentNames(); ign.push(...(await page.evaluate(() => window.__ct.S.games.map(g => String(g.opp).toLowerCase()))));
       const bad = new Map(); const see = async where => { for (const x of await visibleEnglish(page, ign)) if (!BRAND.test(x)) { const e = bad.get(x) || new Set(); e.add(where); bad.set(x, e); } };
-      for (const r of ['today', 'train', 'openings', 'games', 'me', 'settings', 'week', 'villains', 'intro-1', 'intro-2', 'intro-3', 'intro-4', 'scout', 'rush', 'vision', 'trophies', 'import', 'dragon', 'white', 'warmup', 'tr-mine', 'boss', 'spar', 'models']) { await go(page, r, r === 'today' ? 2200 : 1500); await see(r); }
+      for (const r of ['today', 'train', 'openings', 'games', 'me', 'settings', 'settings-training', 'settings-board', 'settings-look', 'settings-sound', 'settings-games', 'settings-language', 'settings-data', 'settings-engine', 'week', 'villains', 'intro-1', 'intro-2', 'intro-3', 'intro-4', 'scout', 'rush', 'vision', 'trophies', 'import', 'dragon', 'white', 'warmup', 'tr-mine', 'boss', 'spar', 'models']) { await go(page, r, r === 'today' ? 2200 : 1500); await see(r); }
       // Play the coach: setup, the game, a first move, the resign bar
       await go(page, 'play', 1800); await see('play'); await page.click('#go').catch(() => {}); await sleep(page, 3500); await see('play-game'); await mv(1); await sleep(page, 3500); await see('play-move'); await page.click('#resign').catch(() => {}); await sleep(page, 400); await see('play-resign');
       // learning a line: a wrong move first
-      await go(page, 'dragon', 1500); await page.click('main a.item[data-p]').catch(() => {}); await sleep(page, 1500); await see('learn'); await mv(9); await sleep(page, 900); await see('learn-wrong');
+      await go(page, 'dragon', 1500); await page.evaluate(() => { const d = document.querySelector('#opchapters details.tgroup'); if (d) d.open = true; }); await page.click('main a.item[data-p]').catch(() => {}); await sleep(page, 1500); await see('learn'); await mv(9); await sleep(page, 900); await see('learn-wrong');
       // Board vision and Rush: a first prompt each
       for (const k of ['sq', 'col', 'kn', 'att', 'loose']) { await go(page, 'vision', 1200); await page.click(`[data-v="${k}"]`).catch(() => {}); await sleep(page, 2500); await see('vision-' + k); }
       await go(page, 'rush', 1200); await page.click('main .list > .item').catch(() => {}); await sleep(page, 2500); await see('rush-run'); await mv(0); await sleep(page, 800); await see('rush-move');

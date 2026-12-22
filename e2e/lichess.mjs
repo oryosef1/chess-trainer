@@ -52,7 +52,7 @@ export async function lichess({ url, browser }) {
     const scroll = async where => { if (phone) { const s = await noHorizontalScroll(page); check(s.ok, tag(`horizontal scroll at ${where}: ${s.scrollWidth}>${s.clientWidth}`)); } };
     const he = async where => { if (!en) for (const s of await visibleEnglish(page, ign)) if (!BRAND.test(s)) englishLeft.push(`${name} ${where}: ${s}`); };
     try {
-      await page.goto(`${url}/?dev&sync&li429=1500#settings`);
+      await page.goto(`${url}/?dev&sync&li429=1500#settings-games`);
       await page.waitForFunction(() => window.__boot === '' && document.querySelector('#view')?.children.length > 0, null, { timeout: 30000 });
       await waitFor(page, () => !window.__ct.S.sync.fetching, 20000); await sleep(800);
 
@@ -121,7 +121,7 @@ export async function lichess({ url, browser }) {
 
       /* the review: labels, the opening, "Open on Lichess" */
       const rid = 'li' + A;
-      await go(page, 'game-' + rid, 2500);
+      await go(page, 'game-' + rid + '-full', 2500);
       check(!!(await page.$('#rv-summary')), tag('the review opens'));
       const rv = await page.evaluate(id => {
         const S = window.__ct.S, lab = S.labels[id] || {};
@@ -177,7 +177,7 @@ export async function lichess({ url, browser }) {
       /* both sites: each its own rating series; the main site (by default the one with more rated games in 90 days: here the seed's Chess.com) feeds
          Me's numbers, the other one's rating is a small figure beside them; picking Lichess as main switches them */
       const exp = await page.evaluate(() => { const S = window.__ct.S, nw = site => S.games.filter(g => (g.site === 'lichess') === (site === 'lichess') && g.myElo).sort((a, b) => b.end - a.end)[0]?.myElo; return { cc: nw('chesscom'), li: nw('lichess') }; });
-      await go(page, 'settings', 1200);
+      await go(page, 'settings-games', 1200);
       await page.click('[data-src="both"]');
       check(await page.evaluate(() => !document.querySelector('#mainrow').hidden && document.querySelector('[data-main].on')?.dataset.main === 'chesscom'), tag('Both: the main site row shows, Chess.com picked by default (more rated games in 90 days)'));
       await he('Settings, both sites');
@@ -186,7 +186,7 @@ export async function lichess({ url, browser }) {
       const me1 = await page.evaluate(() => ({ now: +document.querySelector('[data-st="rating-now"]')?.dataset.v, other: document.querySelector('#me-other')?.innerText || '', main: window.__ct.S.meta.mainSite }));
       check(me1.main === 'chesscom' && me1.now === exp.cc && me1.other === `Lichess ${exp.li}`, tag(`Me: the Chess.com rating, Lichess's small beside it: ${JSON.stringify(me1)} want ${JSON.stringify(exp)}`));
       await he('Me, both sites'); await scroll('Me, both sites'); await shot(page, `lichess-me-both-${sfx}`);
-      await go(page, 'settings', 1200);
+      await go(page, 'settings-games', 1200);
       await page.click('[data-main="lichess"]'); await page.click('#srcsave'); await waitFor(page, () => window.__ct.S.meta.mainSite === 'lichess', 10000);
       await go(page, 'me', 1500);
       const me2 = await page.evaluate(() => ({ now: +document.querySelector('[data-st="rating-now"]')?.dataset.v, other: document.querySelector('#me-other')?.innerText || '', recent: window.__ct.snapshot().recent.elo }));

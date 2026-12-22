@@ -57,26 +57,31 @@ export async function looks({ url, browser, shape = 'studio' }) {
     const dev = 'switch-' + vp;
     const ctx = await newCtx(browser, url, { vp, look: 'classic', mode: 'dark' }); const page = await ctx.newPage(); const errs = errors(page);
     try {
-      await boot(page, 'settings');
-      check(dev, 'the Look card is the first card on Settings', await page.evaluate(() => document.querySelector('main .card')?.id === 'lookcard'));
+      await boot(page, 'settings-look');
+      const at = async sub => { await page.evaluate(h => { location.hash = h; }, 'settings-' + sub); await sleep(700); }; // the look and its colours on one page, the board and its sets on another
+      check(dev, 'the Look card is the first card on Look and text', await page.evaluate(() => document.querySelector('main .card')?.id === 'lookcard'));
       check(dev, 'four live previews, each with its own data-look', JSON.stringify(await page.$$eval('#lookcard .lp', e => e.map(x => x.dataset.look))) === JSON.stringify(LOOK_IDS), '');
       for (const id of ['arcade', 'study', 'club', 'classic']) {
+        await at('look');
         await page.click(`#lookcard [data-pick="${id}"]`); await sleep(500);
+        const picked = await page.evaluate(() => document.querySelector('#lookcard .lookopt.on')?.dataset.pick);
+        await at('board');
         const own = LOOK_SET[id], file = own === 'classic' ? 'pieces/standard.svg' : `pieces/${own}${SHAPE === 'classic' ? '-classic' : ''}.svg`, set = SETS.find(s => s.id === own);
         await page.waitForFunction(f => (h => { const m = /^#ct-(.+)-[wb][kqrbnp]$/.exec(h || ''); return m ? 'pieces/' + m[1] + '.svg' : (h || '').split('#')[0].replace(/^\.\/lib\/cm-assets\//, ''); })(document.querySelector('.setprev svg .pieces use')?.getAttribute('href')).includes(f), file, { timeout: 15000 }).catch(() => {});
         const r = await page.evaluate(() => {
           const probe = document.createElement('div'); probe.style.cssText = 'position:absolute;background:var(--sq-light);color:var(--sq-dark)'; document.body.append(probe);
           const cs = getComputedStyle(probe), want = { l: cs.backgroundColor, d: cs.color }; probe.remove();
           const svg = document.querySelector('.setprev svg.cm-chessboard'), sq = document.querySelector('.setprev .square.white'), sd = document.querySelector('.setprev .square.black');
-          return { look: document.documentElement.dataset.look, font: getComputedStyle(document.body).fontFamily, set: JSON.parse(localStorage.getItem('prefs1')).set, href: (h => { const m = /^#ct-(.+)-[wb][kqrbnp]$/.exec(h || ''); return m ? 'pieces/' + m[1] + '.svg' : (h || '').split('#')[0].replace(/^\.\/lib\/cm-assets\//, ''); })(svg?.querySelector('.pieces use')?.getAttribute('href')), bg: svg ? getComputedStyle(svg).backgroundImage : '', l: sq && getComputedStyle(sq).fill, d: sd && getComputedStyle(sd).fill, want, on: document.querySelector('#lookcard .lookopt.on')?.dataset.pick };
+          return { look: document.documentElement.dataset.look, font: getComputedStyle(document.body).fontFamily, set: JSON.parse(localStorage.getItem('prefs1')).set, href: (h => { const m = /^#ct-(.+)-[wb][kqrbnp]$/.exec(h || ''); return m ? 'pieces/' + m[1] + '.svg' : (h || '').split('#')[0].replace(/^\.\/lib\/cm-assets\//, ''); })(svg?.querySelector('.pieces use')?.getAttribute('href')), bg: svg ? getComputedStyle(svg).backgroundImage : '', l: sq && getComputedStyle(sq).fill, d: sd && getComputedStyle(sd).fill, want };
         });
-        check(dev, `${id}: data-look changes at once`, r.look === id && r.on === id, JSON.stringify(r));
+        check(dev, `${id}: data-look changes at once`, r.look === id && picked === id, JSON.stringify({ ...r, picked }));
         check(dev, `${id}: the body font starts with the look's font`, r.font.replace(/"/g, '').startsWith(FIRST_FONT[id]), r.font);
         // the board follows the look: its own set (Our own art: club, arcade with their board images, study in its colours, classic on the green board = Classic's --sq-*)
         const boardOk = r.set === 'look' && r.href.includes(file) && (set && set.board ? r.bg.includes(`img/boards/${own}.webp`) : set ? r.l === rgbOf(set.light) && r.d === rgbOf(set.dark) : r.l === r.want.l && r.d === r.want.d);
         check(dev, `${id}: the board shows the look's own set`, boardOk, JSON.stringify({ href: r.href, bg: r.bg, l: r.l, d: r.d, want: r.want }));
       }
       // colours: Light, Dark
+      await at('look');
       await page.click('#lookcard [data-pick="club"]'); await sleep(300);
       await page.click('#modeopts [data-v="light"]'); await sleep(400);
       let t = await page.evaluate(() => ({ th: document.documentElement.dataset.theme, bg: getComputedStyle(document.body).backgroundColor }));
@@ -85,10 +90,12 @@ export async function looks({ url, browser, shape = 'studio' }) {
       t = await page.evaluate(() => ({ th: document.documentElement.dataset.theme, bg: getComputedStyle(document.body).backgroundColor }));
       check(dev, 'Colours: Dark applies at once', t.th === 'dark' && t.bg === rgbOf(bootBg('club', 'dark')), JSON.stringify(t));
       // a Classic board colour is still at hand (Board and pieces -> Classic -> Wood), then back to the look's own
+      await at('board');
       await page.click('#setcard [data-set="classic"]'); await sleep(300); await page.click('#classicbt .opt[data-k="board"][data-v="brown"]'); await sleep(300);
       check(dev, 'a classic board colour is still at hand', await page.evaluate(() => document.body.classList.contains('bt-brown') && getComputedStyle(document.querySelector('.setprev .square.white')).fill === 'rgb(240, 217, 181)'));
       await page.click('#classicbt .opt[data-k="board"][data-v="green"]'); await sleep(200); await page.click('#setcard [data-set="look"]'); await sleep(200);
       // arcade + dark persist across a reload, and the first paint (before app.js runs) already has the look's colour
+      await at('look');
       await page.click('#lookcard [data-pick="arcade"]'); await sleep(300);
       const saved = await page.evaluate(() => JSON.parse(localStorage.getItem('prefs1')));
       check(dev, 'prefs1 holds look, mode and lookAsked (and the look\'s own set)', saved.look === 'arcade' && saved.mode === 'dark' && saved.lookAsked === true && saved.set === 'look', JSON.stringify(saved));
@@ -181,11 +188,11 @@ export async function looks({ url, browser, shape = 'studio' }) {
       if (backup) {
         await page.evaluate(() => { location.hash = 'games'; }); await sleep(1500);
         const h = await page.$eval('main a[href^="#game-"]', a => a.getAttribute('href').slice(1)).catch(() => null);
-        if (h) { await page.evaluate(x => { location.hash = x; }, h); await sleep(3500); await page.click('#rv-mine').catch(() => {}); await sleep(1200); await screen('review'); }
+        if (h) { await page.evaluate(x => { location.hash = x + '-full'; }, h); await sleep(3500); await page.click('#rv-mine').catch(() => {}); await sleep(1200); await screen('review'); }
         else check(dev, 'a game to review', false, 'no game link');
         await page.evaluate(() => { location.hash = 'deck'; }); await sleep(1800); await screen('drill');
       }
-      await page.evaluate(() => { location.hash = 'settings'; }); await sleep(1500); await screen('settings');
+      for (const r of ['settings', 'settings-look', 'settings-board']) { await page.evaluate(x => { location.hash = x; }, r); await sleep(1500); await screen(r); }
       // Study's lane also checks the Openings tab and Me (Classic measures them as the baseline when Study runs)
       if (id === 'study' || (id === 'classic' && ids.includes('study'))) for (const r of ['openings', 'me']) { await page.evaluate(x => { location.hash = x; }, r); await sleep(1500); await screen(r); }
     } catch (e) { check(dev, 'run finished', false, e.stack || e); }

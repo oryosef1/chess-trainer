@@ -1,0 +1,2227 @@
+{
+ "id": "chain",
+ "day1": {
+  "steps": [
+   {
+    "t": "show",
+    "fen": "rnbqkbnr/ppp2ppp/4p3/3pP3/3P4/8/PPP2PPP/RNBQKBNR b KQkq - 0 3",
+    "title": "The shape",
+    "text": [
+     "White has pawns on d4 and e5. Black has pawns on d5 and e6. None of these four pawns can step forward.",
+     "Pawns that guard each other on a slant are a pawn chain. It often comes from the French (1.e4 e6) and the Caro-Kann (1.e4 c6)."
+    ],
+    "arrows": [
+     [
+      "d4e5",
+      "info"
+     ],
+     [
+      "e6d5",
+      "info"
+     ]
+    ],
+    "marks": [
+     "d4",
+     "e5",
+     "d5",
+     "e6"
+    ],
+    "check": [
+     [
+      "piece",
+      "d4",
+      "P"
+     ],
+     [
+      "piece",
+      "e5",
+      "P"
+     ],
+     [
+      "piece",
+      "d5",
+      "p"
+     ],
+     [
+      "piece",
+      "e6",
+      "p"
+     ],
+     [
+      "attacks",
+      "d4",
+      "e5"
+     ],
+     [
+      "attacks",
+      "e6",
+      "d5"
+     ]
+    ]
+   },
+   {
+    "t": "show",
+    "fen": "rnbqkbnr/ppp2ppp/4p3/3pP3/3P4/8/PPP2PPP/RNBQKBNR b KQkq - 0 3",
+    "title": "Where each side has room",
+    "text": [
+     "White's chain goes from d4 up to e5, so it points at the king side. The e5 pawn takes f6 from Black, so White has more room there.",
+     "Black's chain goes from e6 down to d5, so it points at the queen side. The d5 pawn takes c4 from White, and Black usually plays there."
+    ],
+    "arrows": [
+     [
+      "e5f6",
+      "good"
+     ],
+     [
+      "e5d6",
+      "good"
+     ],
+     [
+      "d5c4",
+      "info"
+     ],
+     [
+      "d5e4",
+      "info"
+     ]
+    ],
+    "marks": [],
+    "check": [
+     [
+      "attacks",
+      "e5",
+      "d6"
+     ],
+     [
+      "attacks",
+      "e5",
+      "f6"
+     ],
+     [
+      "attacks",
+      "d5",
+      "c4"
+     ],
+     [
+      "attacks",
+      "d5",
+      "e4"
+     ]
+    ]
+   },
+   {
+    "t": "show",
+    "fen": "rn1qkbnr/pp3ppp/4p3/2ppPb2/3P4/5N2/PPP1BPPP/RNBQK2R w KQkq - 0 6",
+    "title": "Attack the back: c5",
+    "text": [
+     "d4 is the pawn at the back of White's centre chain. It holds e5.",
+     "c5 attacks d4. If the d4 pawn goes away, e5 loses its pawn guard."
+    ],
+    "arrows": [
+     [
+      "c5d4",
+      "good"
+     ],
+     [
+      "d4e5",
+      "info"
+     ]
+    ],
+    "marks": [
+     "d4"
+    ],
+    "check": [
+     [
+      "attacks",
+      "c5",
+      "d4"
+     ],
+     [
+      "attacks",
+      "d4",
+      "e5"
+     ]
+    ]
+   },
+   {
+    "t": "show",
+    "fen": "r2q1rk1/pp1bbppp/2n1p3/3pPn2/3P4/3B1N2/PPN2PPP/R1BQ1RK1 b - - 6 11",
+    "title": "Attack the front: f6",
+    "text": [
+     "f6 attacks e5, the pawn at the front of the chain.",
+     "The e5 pawn takes d6 and f6 from your pieces, so you want to get rid of it."
+    ],
+    "arrows": [
+     [
+      "f7f6",
+      "good"
+     ],
+     [
+      "f6e5",
+      "info"
+     ]
+    ],
+    "marks": [
+     "e5"
+    ],
+    "check": [
+     [
+      "after",
+      "f6",
+      "attacks",
+      "f6",
+      "e5"
+     ],
+     [
+      "after",
+      "f6 exf6 Bxf6",
+      "attacks",
+      "f6",
+      "d4"
+     ]
+    ]
+   },
+   {
+    "t": "show",
+    "fen": "r2q1rk1/pp1bbppp/2n1p3/3pPn2/3P4/3B1N2/PPN2PPP/R1BQ1RK1 b - - 6 11",
+    "title": "When the chain breaks",
+    "text": [
+     "After f6 exf6 Bxf6 White has no pawn on e5 any more. Black gets more squares, and his bishop looks at d4.",
+     "But White would have no pawn on the e-file, so he could attack the e6 pawn with his pieces."
+    ],
+    "arrows": [
+     [
+      "f7f6",
+      "good"
+     ],
+     [
+      "e5f6",
+      "info"
+     ]
+    ],
+    "marks": [
+     "e6"
+    ],
+    "check": [
+     [
+      "after",
+      "f6 exf6 Bxf6",
+      "piece",
+      "f6",
+      "b"
+     ],
+     [
+      "after",
+      "f6 exf6 Bxf6",
+      "attacks",
+      "f6",
+      "d4"
+     ],
+     [
+      "after",
+      "f6 exf6 Bxf6",
+      "nopawn_file",
+      "e",
+      "w"
+     ]
+    ]
+   },
+   {
+    "t": "show",
+    "fen": "r1bqkb1r/3n1ppp/p1n1p3/1pppP3/3P1P2/2N1BN2/PPPQ2PP/R3KB1R w KQkq - 0 9",
+    "title": "White's break: f5",
+    "text": [
+     "White can attack the chain too. f5 hits e6.",
+     "e6 is the pawn that holds d5, so this attacks Black's chain. Bring your pieces up before you push it."
+    ],
+    "arrows": [
+     [
+      "f4f5",
+      "good"
+     ],
+     [
+      "f5e6",
+      "info"
+     ]
+    ],
+    "marks": [
+     "e6"
+    ],
+    "check": [
+     [
+      "after",
+      "f5",
+      "attacks",
+      "f5",
+      "e6"
+     ],
+     [
+      "attacks",
+      "e6",
+      "d5"
+     ]
+    ]
+   },
+   {
+    "t": "show",
+    "fen": "rnbqkbnr/ppp2ppp/4p3/3pP3/3P4/8/PPP2PPP/RNBQKBNR b KQkq - 0 3",
+    "title": "Black's light bishop",
+    "text": [
+     "Black's d5 and e6 pawns stand on light squares, the squares his light bishop moves on. They get in its way.",
+     "From c8 it has only one step, to d7. Black often tries to trade it or find it a way out."
+    ],
+    "arrows": [
+     [
+      "c8d7",
+      "info"
+     ]
+    ],
+    "marks": [
+     "c8",
+     "e6"
+    ],
+    "check": [
+     [
+      "piece",
+      "c8",
+      "b"
+     ],
+     [
+      "attacks",
+      "c8",
+      "d7"
+     ]
+    ]
+   },
+   {
+    "t": "show",
+    "fen": "rn1qkbnr/pp3ppp/2p1p3/3pPb2/3P4/5N2/PPP1BPPP/RNBQK2R b KQkq - 1 5",
+    "title": "The Caro-Kann lets it out",
+    "text": [
+     "In the Caro-Kann, Black can bring the bishop out to f5 first and play e6 after it. Later it can step back to g6.",
+     "The bishop stands outside the pawns, so they do not shut it in."
+    ],
+    "arrows": [],
+    "marks": [
+     "f5",
+     "e6"
+    ],
+    "check": [
+     [
+      "piece",
+      "f5",
+      "b"
+     ],
+     [
+      "piece",
+      "e6",
+      "p"
+     ]
+    ]
+   },
+   {
+    "t": "show",
+    "fen": "r2q1rk1/pp1bbppp/2n1p3/3pPn2/3P4/3B1N2/PPN2PPP/R1BQ1RK1 b - - 6 11",
+    "title": "No knight on f6",
+    "text": [
+     "Black has castled short. A knight on f6 would be a good guard of h7, but White's e5 pawn covers f6.",
+     "That is why White often attacks the king side in this structure."
+    ],
+    "arrows": [
+     [
+      "e5f6",
+      "good"
+     ]
+    ],
+    "marks": [
+     "f6",
+     "h7"
+    ],
+    "check": [
+     [
+      "piece",
+      "g8",
+      "k"
+     ],
+     [
+      "attacks",
+      "e5",
+      "f6"
+     ]
+    ]
+   },
+   {
+    "t": "show",
+    "fen": "r2q1rk1/pp1bbppp/2n1p3/3pPn2/3P4/3B1N2/PPN2PPP/R1BQ1RK1 b - - 6 11",
+    "title": "The f5 square",
+    "text": [
+     "f5 is a good square for a black knight here. No white pawn attacks it now.",
+     "From f5 the knight hits d4. It also covers e3, g3 and h4."
+    ],
+    "arrows": [
+     [
+      "f5d4",
+      "good"
+     ]
+    ],
+    "marks": [
+     "f5"
+    ],
+    "check": [
+     [
+      "piece",
+      "f5",
+      "n"
+     ],
+     [
+      "attacks",
+      "f5",
+      "d4"
+     ],
+     [
+      "attacks",
+      "f5",
+      "e3"
+     ],
+     [
+      "attacks",
+      "f5",
+      "g3"
+     ],
+     [
+      "attacks",
+      "f5",
+      "h4"
+     ]
+    ]
+   },
+   {
+    "t": "show",
+    "fen": "r1bqkb1r/p2n1ppp/2n1p3/1pppP3/3P1N2/2P2N2/PP3PPP/R1BQKB1R b KQkq - 1 8",
+    "title": "The f4 square",
+    "text": [
+     "For a white knight, f4 can be a square like that. Here no black pawn attacks it.",
+     "From f4 the knight hits d5 and e6, the two pawns of the black chain."
+    ],
+    "arrows": [
+     [
+      "f4d5",
+      "good"
+     ],
+     [
+      "f4e6",
+      "good"
+     ]
+    ],
+    "marks": [
+     "f4"
+    ],
+    "check": [
+     [
+      "piece",
+      "f4",
+      "N"
+     ],
+     [
+      "attacks",
+      "f4",
+      "d5"
+     ],
+     [
+      "attacks",
+      "f4",
+      "e6"
+     ]
+    ]
+   },
+   {
+    "t": "show",
+    "fen": "r1bqkbnr/pp3ppp/2n1p3/2ppP3/3P4/2P2N2/PP3PPP/RNBQKB1R b KQkq - 2 5",
+    "title": "Swapping on d4",
+    "text": [
+     "Black can also take on d4. After cxd4 cxd4 there is no pawn left on the c-file.",
+     "Then a rook on the c-file can move far forward, so both sides want a rook there."
+    ],
+    "arrows": [
+     [
+      "c5d4",
+      "good"
+     ]
+    ],
+    "marks": [
+     "c5",
+     "d4"
+    ],
+    "check": [
+     [
+      "after",
+      "cxd4 cxd4",
+      "nopawn_file",
+      "c",
+      "w"
+     ],
+     [
+      "after",
+      "cxd4 cxd4",
+      "nopawn_file",
+      "c",
+      "b"
+     ]
+    ]
+   },
+   {
+    "t": "pick",
+    "fen": "rn1qkbnr/pp3ppp/2p1p3/3pPb2/3P4/5N2/PPP1BPPP/RNBQK2R b KQkq - 1 5",
+    "title": "Question 1",
+    "q": "You are Black. Which pawn move attacks the back of the chain?",
+    "check": [
+     [
+      "after",
+      "c5",
+      "attacks",
+      "c5",
+      "d4"
+     ],
+     [
+      "after",
+      "f6",
+      "attacks",
+      "f6",
+      "e5"
+     ]
+    ],
+    "options": [
+     {
+      "t": "c5",
+      "ok": true,
+      "why": "It hits d4, the pawn that holds e5."
+     },
+     {
+      "t": "f6",
+      "ok": false,
+      "why": "It hits e5, the pawn at the front, not the back one."
+     },
+     {
+      "t": "h6",
+      "ok": false,
+      "why": "It does not touch d4 or e5."
+     }
+    ]
+   },
+   {
+    "t": "pick",
+    "fen": "rnbqkbnr/ppp2ppp/4p3/3pP3/3P4/8/PPP2PPP/RNBQKBNR b KQkq - 0 3",
+    "title": "Question 2",
+    "q": "Where does White usually have more room in this shape?",
+    "check": [
+     [
+      "attacks",
+      "e5",
+      "f6"
+     ],
+     [
+      "attacks",
+      "d5",
+      "c4"
+     ]
+    ],
+    "options": [
+     {
+      "t": "On the king side.",
+      "ok": true,
+      "why": "The e5 pawn covers f6 and takes that square from a black knight."
+     },
+     {
+      "t": "On the queen side.",
+      "ok": false,
+      "why": "On the queen side it is Black's d5 pawn that takes c4 from White."
+     },
+     {
+      "t": "It is the same on both sides.",
+      "ok": false,
+      "why": "The chain is not the same on both sides. White's front pawn e5 points at the king side."
+     }
+    ]
+   },
+   {
+    "t": "pick",
+    "fen": "rnbqkbnr/ppp2ppp/4p3/3pP3/3P4/8/PPP2PPP/RNBQKBNR b KQkq - 0 3",
+    "title": "Question 3",
+    "q": "Why is Black's c8 bishop a problem here?",
+    "check": [
+     [
+      "piece",
+      "c8",
+      "b"
+     ],
+     [
+      "unattacked",
+      "c8",
+      "w"
+     ]
+    ],
+    "options": [
+     {
+      "t": "His own pawns block it.",
+      "ok": true,
+      "why": "d5 and e6 stand on light squares, the same colour as the bishop."
+     },
+     {
+      "t": "It cannot move at all.",
+      "ok": false,
+      "why": "It can go to d7."
+     },
+     {
+      "t": "White can take it on the next move.",
+      "ok": false,
+      "why": "No white piece attacks c8."
+     }
+    ]
+   },
+   {
+    "t": "pick",
+    "fen": "r1bqkb1r/3n1ppp/p1n1p3/1pppP3/3P1P2/2N1BN2/PPPQ2PP/R3KB1R w KQkq - 0 9",
+    "title": "Question 4",
+    "q": "You are White. Which pawn move attacks Black's chain?",
+    "check": [
+     [
+      "after",
+      "f5",
+      "attacks",
+      "f5",
+      "e6"
+     ]
+    ],
+    "options": [
+     {
+      "t": "f5",
+      "ok": true,
+      "why": "It hits e6, the pawn that holds d5."
+     },
+     {
+      "t": "dxc5",
+      "ok": false,
+      "why": "It takes a pawn, but your d4 pawn leaves the centre and d5 and e6 stay."
+     },
+     {
+      "t": "h4",
+      "ok": false,
+      "why": "It does not touch d5 or e6."
+     }
+    ]
+   }
+  ]
+ },
+ "games": {
+  "d2": [
+   {
+    "w": "Saleh",
+    "b": "Daneshvar",
+    "year": "2023",
+    "result": "1-0",
+    "winner": "w",
+    "san": [
+     "e4",
+     "c6",
+     "d4",
+     "d5",
+     "e5",
+     "Bf5",
+     "Nf3",
+     "e6",
+     "Be2",
+     "c5",
+     "c3",
+     "Nc6",
+     "O-O",
+     "Bg4",
+     "Nbd2",
+     "cxd4",
+     "Nxd4",
+     "Bxe2",
+     "Qxe2",
+     "Nxd4",
+     "cxd4",
+     "Ne7",
+     "Nf3",
+     "Nc6",
+     "h4",
+     "Be7",
+     "h5",
+     "h6",
+     "Bd2",
+     "Qb6",
+     "Bc3",
+     "Bb4",
+     "Rfd1",
+     "O-O",
+     "Rac1",
+     "Rac8",
+     "Qd2",
+     "Be7",
+     "Qe2",
+     "Nb4",
+     "Ra1",
+     "Rc6",
+     "a3",
+     "Na6",
+     "Nh2",
+     "Nc7",
+     "a4",
+     "Bb4",
+     "Rd3",
+     "Bxc3",
+     "bxc3",
+     "Rc8",
+     "Ng4",
+     "Ne8",
+     "Nxh6+",
+     "gxh6",
+     "Rg3+",
+     "Kf8",
+     "Qd2",
+     "Ke7",
+     "Qxh6",
+     "Qb2",
+     "Rf1",
+     "Qc2",
+     "Qg5+",
+     "Kd7",
+     "Qg8",
+     "Nd6",
+     "Qg7",
+     "Nf5",
+     "Qxf7+",
+     "Ne7",
+     "Rg7",
+     "Re8",
+     "h6",
+     "Qf5",
+     "Qf6",
+     "Qh5",
+     "h7",
+     "Rcc8",
+     "c4",
+     "dxc4",
+     "d5"
+    ],
+    "moments": [
+     {
+      "ply": 24,
+      "san": "h4",
+      "uci": "h2h4",
+      "accept": [
+       "h2h4",
+       "f1d1",
+       "a2a3"
+      ],
+      "note": "Your e5 pawn points at the king side, so that is your side. h4 starts to take room there.",
+      "check": [
+       [
+        "after",
+        "h4",
+        "piece",
+        "h4",
+        "P"
+       ]
+      ]
+     },
+     {
+      "ply": 26,
+      "san": "h5",
+      "uci": "h4h5",
+      "accept": [
+       "h4h5",
+       "g2g3"
+      ],
+      "note": "The pawn goes on to h5 and covers g6. Black has one square less for his pieces there.",
+      "check": [
+       [
+        "after",
+        "h5",
+        "attacks",
+        "h5",
+        "g6"
+       ]
+      ]
+     },
+     {
+      "ply": 44,
+      "san": "Nh2",
+      "uci": "f3h2",
+      "accept": [
+       "f3h2",
+       "d1d3"
+      ],
+      "note": "The knight steps back to h2. It wants to reach g4, where it will look at h6.",
+      "check": [
+       [
+        "after",
+        "Nh2",
+        "attacks",
+        "h2",
+        "g4"
+       ],
+       [
+        "after",
+        "Nh2",
+        "piece",
+        "h6",
+        "p"
+       ]
+      ]
+     },
+     {
+      "ply": 48,
+      "san": "Rd3",
+      "uci": "d1d3",
+      "accept": [
+       "d1d3",
+       "g2g4"
+      ],
+      "note": "The rook comes up to d3. From there it can slide to g3, in front of the black king.",
+      "check": [
+       [
+        "after",
+        "Rd3",
+        "attacks",
+        "d3",
+        "g3"
+       ]
+      ]
+     },
+     {
+      "ply": 52,
+      "san": "Ng4",
+      "uci": "h2g4",
+      "accept": [
+       "h2g4"
+      ],
+      "note": "The knight arrives on g4 and hits h6, one of the pawns in front of the black king.",
+      "check": [
+       [
+        "after",
+        "Ng4",
+        "attacks",
+        "g4",
+        "h6"
+       ]
+      ]
+     },
+     {
+      "ply": 54,
+      "san": "Nxh6+",
+      "uci": "g4h6",
+      "accept": [
+       "g4h6"
+      ],
+      "note": "The knight takes on h6 with check. If Black takes it, the rook comes to g3 with check.",
+      "check": [
+       [
+        "after",
+        "Nxh6+",
+        "check"
+       ],
+       [
+        "after",
+        "Nxh6+ gxh6 Rg3+",
+        "check"
+       ]
+      ]
+     },
+     {
+      "ply": 56,
+      "san": "Rg3+",
+      "uci": "d3g3",
+      "accept": [
+       "d3g3"
+      ],
+      "note": "The rook comes to g3 with check, just as planned. Black's g-pawn is gone, so nothing stands between your rook and his king.",
+      "check": [
+       [
+        "after",
+        "Rg3+",
+        "check"
+       ]
+      ]
+     }
+    ],
+    "plan": "Take room on the king side with the h-pawn, bring a rook over to g3, and open the black king with a knight.",
+    "white": "Saleh, Salem A.R.",
+    "black": "Daneshvar, Bardiya",
+    "event": "World Cup 2023",
+    "url": "https://lichess.org/broadcast/fide-world-cup-2023-open-section/round-3-game-1/m8Li6uw5/hCedbAm0"
+   }
+  ],
+  "d3": [
+   {
+    "w": "Puranik",
+    "b": "Van Foreest",
+    "year": "2025",
+    "result": "0-1",
+    "winner": "b",
+    "san": [
+     "e4",
+     "c6",
+     "d4",
+     "d5",
+     "e5",
+     "Bf5",
+     "Bd3",
+     "Bxd3",
+     "Qxd3",
+     "e6",
+     "Ne2",
+     "c5",
+     "c3",
+     "Nc6",
+     "O-O",
+     "Rc8",
+     "Nd2",
+     "cxd4",
+     "cxd4",
+     "Nb4",
+     "Qb3",
+     "Qb6",
+     "Nf3",
+     "Nc6",
+     "Qxb6",
+     "axb6",
+     "Nc3",
+     "h5",
+     "Nb5",
+     "Kd7",
+     "Bd2",
+     "Be7",
+     "g3",
+     "Nh6",
+     "Rfe1",
+     "Nf5",
+     "h3",
+     "g5",
+     "g4",
+     "hxg4",
+     "hxg4",
+     "Nh4",
+     "Re3",
+     "Nxf3+",
+     "Rxf3",
+     "Rh4",
+     "Rg3",
+     "Rch8",
+     "Kf1",
+     "f6",
+     "exf6",
+     "Bxf6",
+     "Ke2",
+     "Nxd4+",
+     "Nxd4",
+     "Bxd4",
+     "Bxg5",
+     "Rh2",
+     "Be3",
+     "Bxb2",
+     "Rb1",
+     "Be5",
+     "Rf3",
+     "Ra8",
+     "Rxb6",
+     "Rxa2+",
+     "Bd2",
+     "Bd4",
+     "Rxb7+",
+     "Kc6",
+     "Rbf7",
+     "Rg2",
+     "Rd3",
+     "Rxg4",
+     "Kf3",
+     "Rg7",
+     "Rxg7",
+     "Bxg7",
+     "Kg4",
+     "d4",
+     "Be1",
+     "Kd5",
+     "Rd1",
+     "e5",
+     "f3",
+     "Bh6",
+     "Bg3",
+     "Rg2",
+     "Kh3",
+     "Rc2",
+     "Kg4",
+     "Rc1"
+    ],
+    "moments": [
+     {
+      "ply": 11,
+      "san": "c5",
+      "uci": "c6c5",
+      "accept": [
+       "c6c5",
+       "d8b6",
+       "g8e7"
+      ],
+      "note": "The light bishops are already traded. Now Black hits d4, the back of the chain, with c5.",
+      "check": [
+       [
+        "after",
+        "c5",
+        "attacks",
+        "c5",
+        "d4"
+       ]
+      ]
+     },
+     {
+      "ply": 19,
+      "san": "Nb4",
+      "uci": "c6b4",
+      "accept": [
+       "c6b4",
+       "d8b6"
+      ],
+      "note": "The knight jumps to b4 and hits White's queen.",
+      "check": [
+       [
+        "after",
+        "Nb4",
+        "attacks",
+        "b4",
+        "d3"
+       ],
+       [
+        "piece",
+        "d3",
+        "Q"
+       ]
+      ]
+     },
+     {
+      "ply": 27,
+      "san": "h5",
+      "uci": "h7h5",
+      "accept": [
+       "h7h5",
+       "e8d7"
+      ],
+      "note": "h5 covers g4. Later a black knight can go to f5, and White cannot easily chase it with g4.",
+      "check": [
+       [
+        "after",
+        "h5",
+        "attacks",
+        "h5",
+        "g4"
+       ]
+      ]
+     },
+     {
+      "ply": 33,
+      "san": "Nh6",
+      "uci": "g8h6",
+      "accept": [
+       "g8h6",
+       "h5h4"
+      ],
+      "note": "The knight starts on its way to f5, by way of h6.",
+      "check": [
+       [
+        "after",
+        "Nh6",
+        "attacks",
+        "h6",
+        "f5"
+       ]
+      ]
+     },
+     {
+      "ply": 35,
+      "san": "Nf5",
+      "uci": "h6f5",
+      "accept": [
+       "h6f5",
+       "c6a5"
+      ],
+      "note": "The knight is on f5. From there it hits d4.",
+      "check": [
+       [
+        "after",
+        "Nf5",
+        "attacks",
+        "f5",
+        "d4"
+       ]
+      ]
+     },
+     {
+      "ply": 41,
+      "san": "Nh4",
+      "uci": "f5h4",
+      "accept": [
+       "f5h4",
+       "f5h6"
+      ],
+      "note": "The g4 pawn chases the knight, and the knight goes to h4. There it can swap itself for the f3 knight, which guards d4.",
+      "check": [
+       [
+        "after",
+        "Nh4",
+        "attacks",
+        "h4",
+        "f3"
+       ],
+       [
+        "after",
+        "Nh4",
+        "attacks",
+        "f3",
+        "d4"
+       ]
+      ]
+     },
+     {
+      "ply": 49,
+      "san": "f6",
+      "uci": "f7f6",
+      "accept": [
+       "f7f6",
+       "f7f5"
+      ],
+      "note": "Now f6 attacks e5, the front of the chain. If White takes on f6, your bishop takes back and looks at d4.",
+      "check": [
+       [
+        "after",
+        "f6",
+        "attacks",
+        "f6",
+        "e5"
+       ],
+       [
+        "piece",
+        "h4",
+        "r"
+       ]
+      ]
+     }
+    ],
+    "plan": "Trade the light bishops, hit d4 with c5, bring a knight to f5, and break with f6 at the right time.",
+    "white": "Puranik, Abhimanyu",
+    "black": "Van Foreest, Jorden",
+    "event": "French Top 16 Club Championship 2025",
+    "url": "https://lichess.org/broadcast/french-top-16-club-championship-2025--higher-pool/round-4/CF35vHPi/B7PDZlsA"
+   },
+   {
+    "w": "Andersen",
+    "b": "Santos Latasa",
+    "year": "2023",
+    "result": "0-1",
+    "winner": "b",
+    "san": [
+     "e4",
+     "e6",
+     "d4",
+     "d5",
+     "e5",
+     "c5",
+     "c3",
+     "Nc6",
+     "Nf3",
+     "Qb6",
+     "a3",
+     "Bd7",
+     "b4",
+     "cxd4",
+     "cxd4",
+     "Rc8",
+     "Be3",
+     "Nh6",
+     "Bd3",
+     "Ng4",
+     "Nbd2",
+     "Nxe3",
+     "fxe3",
+     "Nd8",
+     "Qe2",
+     "Rc3",
+     "Kf2",
+     "Qc7",
+     "Nb1",
+     "Rc1",
+     "Rxc1",
+     "Qxc1",
+     "Ra2",
+     "Ba4",
+     "b5",
+     "Be7",
+     "Qd2",
+     "Qc7",
+     "Qc3",
+     "Qd7",
+     "Qa5",
+     "Bd1",
+     "Qxa7",
+     "Bxf3",
+     "gxf3",
+     "f6",
+     "Rc2",
+     "O-O",
+     "Nd2",
+     "Nf7",
+     "exf6",
+     "Bxf6",
+     "Kg2",
+     "e5",
+     "Qc5",
+     "Ng5",
+     "Kh1",
+     "exd4",
+     "e4",
+     "Nh3",
+     "Bf1",
+     "Nf2+",
+     "Kg1",
+     "d3",
+     "Ra2",
+     "dxe4",
+     "Qc4+",
+     "Kh8",
+     "Kxf2",
+     "Bd4+",
+     "Ke1",
+     "Rc8",
+     "fxe4",
+     "Rxc4",
+     "Nxc4",
+     "Bc3+"
+    ],
+    "moments": [
+     {
+      "ply": 13,
+      "san": "cxd4",
+      "uci": "c5d4",
+      "accept": [
+       "c5d4",
+       "c5c4"
+      ],
+      "note": "Black swaps on d4 to open the c-file. After White takes back, there is no pawn left on it.",
+      "check": [
+       [
+        "after",
+        "cxd4 cxd4",
+        "nopawn_file",
+        "c",
+        "w"
+       ],
+       [
+        "after",
+        "cxd4 cxd4",
+        "nopawn_file",
+        "c",
+        "b"
+       ]
+      ]
+     },
+     {
+      "ply": 15,
+      "san": "Rc8",
+      "uci": "a8c8",
+      "accept": [
+       "a8c8",
+       "g8h6",
+       "g8e7"
+      ],
+      "note": "The rook takes the open c-file at once.",
+      "check": [
+       [
+        "after",
+        "Rc8",
+        "piece",
+        "c8",
+        "r"
+       ],
+       [
+        "nopawn_file",
+        "c",
+        "b"
+       ]
+      ]
+     },
+     {
+      "ply": 17,
+      "san": "Nh6",
+      "uci": "g8h6",
+      "accept": [
+       "g8h6",
+       "g8e7"
+      ],
+      "note": "The knight goes to h6. From there it can reach f5 or g4.",
+      "check": [
+       [
+        "after",
+        "Nh6",
+        "attacks",
+        "h6",
+        "f5"
+       ],
+       [
+        "after",
+        "Nh6",
+        "attacks",
+        "h6",
+        "g4"
+       ]
+      ]
+     },
+     {
+      "ply": 25,
+      "san": "Rc3",
+      "uci": "c8c3",
+      "accept": [
+       "c8c3",
+       "a7a5"
+      ],
+      "note": "The rook goes deep into White's side. From c3 it hits the d3 bishop and the a3 pawn.",
+      "check": [
+       [
+        "after",
+        "Rc3",
+        "attacks",
+        "c3",
+        "d3"
+       ],
+       [
+        "after",
+        "Rc3",
+        "attacks",
+        "c3",
+        "a3"
+       ]
+      ]
+     },
+     {
+      "ply": 29,
+      "san": "Rc1",
+      "uci": "c3c1",
+      "accept": [
+       "c3c1",
+       "c3c6"
+      ],
+      "note": "The rook goes to c1. It hits the b1 knight and the h1 rook.",
+      "check": [
+       [
+        "after",
+        "Rc1",
+        "attacks",
+        "c1",
+        "b1"
+       ],
+       [
+        "after",
+        "Rc1",
+        "attacks",
+        "c1",
+        "h1"
+       ]
+      ]
+     },
+     {
+      "ply": 45,
+      "san": "f6",
+      "uci": "f7f6",
+      "accept": [
+       "f7f6",
+       "e8g8"
+      ],
+      "note": "White's queen is far away on a7. Black attacks e5 with f6.",
+      "check": [
+       [
+        "after",
+        "f6",
+        "attacks",
+        "f6",
+        "e5"
+       ],
+       [
+        "piece",
+        "a7",
+        "Q"
+       ]
+      ]
+     },
+     {
+      "ply": 53,
+      "san": "e5",
+      "uci": "e6e5",
+      "accept": [
+       "e6e5"
+      ],
+      "note": "The e-pawn moves up to e5 and hits d4. Black now has two pawns side by side in the centre.",
+      "check": [
+       [
+        "after",
+        "e5",
+        "attacks",
+        "e5",
+        "d4"
+       ],
+       [
+        "after",
+        "e5",
+        "piece",
+        "d5",
+        "p"
+       ]
+      ]
+     }
+    ],
+    "plan": "Open the c-file, send a rook deep into White's side, then attack e5 with f6 and push e5.",
+    "white": "Andersen, Mads",
+    "black": "Santos Latasa, Jaime",
+    "event": "European Team Championship 2023",
+    "url": "https://lichess.org/broadcast/european-team-championship--open/round-3/AmegLqs5/hc72ckhr"
+   }
+  ]
+ },
+ "day4": [
+  {
+   "fen": "rn1qkbnr/pp3ppp/2p1p3/3pPb2/3P4/5N1P/PPP2PP1/RNBQKB1R b KQkq - 0 5",
+   "last": "d2d4",
+   "end": 1797145018,
+   "note": "White has just played d4 and built the chain. Your light bishop is already out on f5.",
+   "plans": [
+    {
+     "t": "Attack the back of the chain with c5.",
+     "ok": true,
+     "why": "c5 hits d4, the back of the chain, and your light bishop is already outside your pawns.",
+     "move": "c5"
+    },
+    {
+     "t": "Start on the queen side with b5.",
+     "why": "b5 does not touch d4 or e5. After 6.a4 your b5 pawn is under attack.",
+     "move": "b5",
+     "line": [
+      "b5",
+      "a4"
+     ]
+    },
+    {
+     "t": "Chase White's knight with g5.",
+     "why": "g5 gives a pawn away: after 6.Bxg5 your queen cannot take the bishop, because the f3 knight guards it.",
+     "move": "g5",
+     "line": [
+      "g5",
+      "Bxg5"
+     ]
+    }
+   ],
+   "accept": [
+    "c5"
+   ],
+   "why": "c5 hits d4, the back of the chain, and your light bishop is already outside your pawns.",
+   "played": "f6",
+   "check": [
+    [
+     "after",
+     "c5",
+     "attacks",
+     "c5",
+     "d4"
+    ],
+    [
+     "after",
+     "b5 a4",
+     "attacks",
+     "a4",
+     "b5"
+    ],
+    [
+     "after",
+     "g5 Bxg5",
+     "attacks",
+     "f3",
+     "g5"
+    ]
+   ]
+  },
+  {
+   "fen": "r2qk1nr/pp1nbppp/2p1p3/3pP3/3P4/3Q1N1P/PPP2PP1/RNB2RK1 b kq - 0 8",
+   "last": "h2h3",
+   "end": 1797241288,
+   "note": "The light bishops are already traded, and your king is still in the middle. White has just played h3.",
+   "plans": [
+    {
+     "t": "Play h5 and hold White back on the king side.",
+     "ok": true,
+     "why": "h5 covers g4, so White cannot easily push g4. Then f5 stays a good square for your knight.",
+     "move": "h5"
+    },
+    {
+     "t": "Break with f6 and attack e5.",
+     "why": "Your king is in the middle. After 9.c4 fxe5 10.dxe5 the c4 pawn hits d5 and the centre starts to open while your king is still there.",
+     "move": "f6",
+     "line": [
+      "f6",
+      "c4",
+      "fxe5",
+      "dxe5"
+     ]
+    },
+    {
+     "t": "Break with c5 and attack d4.",
+     "why": "Your king is in the middle. After 9.c4 dxc4 10.Qxc4 cxd4 11.Qxd4 Bc5 12.Qg4 Ne7 13.Qxg7 White has won a pawn.",
+     "move": "c5",
+     "line": [
+      "c5",
+      "c4",
+      "dxc4",
+      "Qxc4",
+      "cxd4",
+      "Qxd4",
+      "Bc5",
+      "Qg4",
+      "Ne7",
+      "Qxg7"
+     ]
+    }
+   ],
+   "accept": [
+    "h5"
+   ],
+   "why": "h5 covers g4, so White cannot easily push g4. Then f5 stays a good square for your knight.",
+   "played": "f6",
+   "check": [
+    [
+     "after",
+     "h5",
+     "attacks",
+     "h5",
+     "g4"
+    ],
+    [
+     "after",
+     "f6 c4 fxe5 dxe5",
+     "attacks",
+     "c4",
+     "d5"
+    ],
+    [
+     "after",
+     "c5 c4 dxc4 Qxc4 cxd4 Qxd4 Bc5 Qg4 Ne7 Qxg7",
+     "piece",
+     "g7",
+     "Q"
+    ]
+   ]
+  },
+  {
+   "fen": "r1bqk2r/1p2nppp/p1n1p3/3pP3/B2P4/5N2/PP1N1PPP/R2QK2R b KQkq - 1 10",
+   "last": "b5a4",
+   "end": 1796961996,
+   "note": "White's bishop has just stepped back to a4. Neither side has castled yet.",
+   "plans": [
+    {
+     "t": "Bring the queen to b6.",
+     "ok": true,
+     "why": "Qb6 hits d4, the back of White's chain, and the b2 pawn too.",
+     "move": "Qb6"
+    },
+    {
+     "t": "Chase the bishop with b5.",
+     "why": "After b5 no black pawn can ever cover c5 again, and White's d2 knight can head there.",
+     "move": "b5",
+     "line": [
+      "b5",
+      "Bc2",
+      "a5",
+      "O-O",
+      "a4"
+     ]
+    },
+    {
+     "t": "Break with f6 at once.",
+     "why": "Once the f-pawn leaves f7, no black pawn can guard e6 again, and your king is still in the middle.",
+     "move": "f6",
+     "line": [
+      "f6",
+      "O-O",
+      "fxe5",
+      "Bxc6+",
+      "bxc6",
+      "dxe5"
+     ]
+    }
+   ],
+   "accept": [
+    "Qb6"
+   ],
+   "why": "Qb6 hits d4, the back of White's chain, and the b2 pawn too.",
+   "played": "b5",
+   "check": [
+    [
+     "after",
+     "Qb6",
+     "attacks",
+     "b6",
+     "d4"
+    ],
+    [
+     "after",
+     "Qb6",
+     "attacks",
+     "b6",
+     "b2"
+    ],
+    [
+     "after",
+     "b5",
+     "nopawn_can_ever",
+     "c5",
+     "b"
+    ],
+    [
+     "after",
+     "f6",
+     "nopawn_can_ever",
+     "e6",
+     "b"
+    ]
+   ]
+  },
+  {
+   "fen": "rn1qk1nr/pp2bppb/2p1p2p/3pP3/3P2PP/2NB1P2/PPP5/R1BQK1NR w KQkq - 2 9",
+   "last": "f8e7",
+   "end": 1797327335,
+   "note": "Black has just played Be7. His light bishop is on h7, outside his pawns.",
+   "plans": [
+    {
+     "t": "Push h5 and take g6 from that bishop.",
+     "ok": true,
+     "why": "h5 takes g6 away from the light bishop on h7 and wins more room on the king side.",
+     "move": "h5"
+    },
+    {
+     "t": "Push g5 and open the king side.",
+     "why": "After 9...Bxd3 10.Qxd3 hxg5 you cannot take back with the h-pawn, because the h8 rook would then take your h1 rook.",
+     "move": "g5",
+     "line": [
+      "g5",
+      "Bxd3",
+      "Qxd3",
+      "hxg5"
+     ]
+    },
+    {
+     "t": "Develop first with Bf4.",
+     "why": "9...Bxh4+ takes your h-pawn with check. If your rook takes the bishop, the queen takes the rook.",
+     "move": "Bf4",
+     "line": [
+      "Bf4",
+      "Bxh4+"
+     ]
+    }
+   ],
+   "accept": [
+    "h5"
+   ],
+   "why": "h5 takes g6 away from the light bishop on h7 and wins more room on the king side.",
+   "played": "g5",
+   "check": [
+    [
+     "after",
+     "h5",
+     "attacks",
+     "h5",
+     "g6"
+    ],
+    [
+     "after",
+     "g5 Bxd3 Qxd3 hxg5 hxg5",
+     "attacks",
+     "h8",
+     "h1"
+    ],
+    [
+     "after",
+     "g5 Bxd3 Qxd3 hxg5 hxg5",
+     "nodefender",
+     "h1"
+    ],
+    [
+     "after",
+     "Bf4 Bxh4+",
+     "check"
+    ],
+    [
+     "after",
+     "Bf4 Bxh4+ Rxh4",
+     "attacks",
+     "d8",
+     "h4"
+    ]
+   ]
+  },
+  {
+   "fen": "r4rk1/pp3pb1/2n1p1pp/q2pPb2/3P4/P1N3Q1/1PPB1PPP/2KRN2R w - - 1 18",
+   "last": "b4c6",
+   "end": 1795373086,
+   "note": "Black's knight has just come to c6 and hits d4. Nothing of yours guards d4 now.",
+   "plans": [
+    {
+     "t": "Guard d4 with your queen on e3.",
+     "ok": true,
+     "why": "Qe3 guards d4, the pawn that holds e5, so the chain stays whole.",
+     "move": "Qe3"
+    },
+    {
+     "t": "Attack with Ne4.",
+     "why": "18...Qa4 hits your c2 pawn and looks at d4. After 19.Nc3 Qxd4 the base of your chain is gone.",
+     "move": "Ne4",
+     "line": [
+      "Ne4",
+      "Qa4",
+      "Nc3",
+      "Qxd4"
+     ]
+    },
+    {
+     "t": "Move the king to b1 first.",
+     "why": "18...Nxd4 takes the pawn and hits c2. Your d2 bishop stands between your rook and d4.",
+     "move": "Kb1",
+     "line": [
+      "Kb1",
+      "Nxd4"
+     ]
+    }
+   ],
+   "accept": [
+    "Qe3"
+   ],
+   "why": "Qe3 guards d4, the pawn that holds e5, so the chain stays whole.",
+   "played": "Ne4",
+   "check": [
+    [
+     "nodefender",
+     "d4"
+    ],
+    [
+     "after",
+     "Qe3",
+     "attacks",
+     "e3",
+     "d4"
+    ],
+    [
+     "after",
+     "Ne4 Qa4",
+     "attacks",
+     "a4",
+     "c2"
+    ],
+    [
+     "after",
+     "Ne4 Qa4",
+     "attacks",
+     "a4",
+     "d4"
+    ],
+    [
+     "after",
+     "Kb1 Nxd4",
+     "attacks",
+     "d4",
+     "c2"
+    ],
+    [
+     "piece",
+     "d2",
+     "B"
+    ],
+    [
+     "piece",
+     "d1",
+     "R"
+    ]
+   ]
+  },
+  {
+   "fen": "q1n5/1p1k1p1r/2pNp1p1/r2pP3/3P1P2/1P4R1/P1Q5/1K1R4 w - - 1 29",
+   "last": "b6c8",
+   "end": 1797327335,
+   "note": "Black has just put his knight on c8, where it hits your d6 knight.",
+   "plans": [
+    {
+     "t": "Push f5 and attack e6.",
+     "ok": true,
+     "why": "f5 attacks e6. If 29...Nxd6, then 30.fxe6+ is check, so you still have time to take the knight back.",
+     "move": "f5"
+    },
+    {
+     "t": "Swap knights with Nxc8.",
+     "why": "29...Qxc8 and Black's queen comes out of the corner. Your best piece, the d6 knight, is gone.",
+     "move": "Nxc8",
+     "line": [
+      "Nxc8",
+      "Qxc8"
+     ]
+    },
+    {
+     "t": "Chase the rook with b4.",
+     "why": "29...Ra4 hits b4. After 30.Nxc8 Rxb4+ Black takes that pawn.",
+     "move": "b4",
+     "line": [
+      "b4",
+      "Ra4",
+      "Nxc8",
+      "Rxb4+",
+      "Rb3",
+      "Rxb3+",
+      "Qxb3",
+      "Kxc8"
+     ]
+    }
+   ],
+   "accept": [
+    "f5"
+   ],
+   "why": "f5 attacks e6. If 29...Nxd6, then 30.fxe6+ is check, so you still have time to take the knight back.",
+   "played": "Nxc8",
+   "check": [
+    [
+     "after",
+     "f5",
+     "attacks",
+     "f5",
+     "e6"
+    ],
+    [
+     "after",
+     "f5 Nxd6 fxe6+",
+     "check"
+    ],
+    [
+     "after",
+     "b4 Ra4",
+     "attacks",
+     "a4",
+     "b4"
+    ]
+   ]
+  }
+ ],
+ "day5": {
+  "fen": "r1b1kb1r/pp1n1ppp/1qn1p3/2ppP3/3P1P2/2N1BN2/PPP3PP/R2QKB1R w KQkq - 4 8",
+  "me": "w",
+  "text": "Black's queen on b6 is looking at b2. Deal with that first, then push f5 against e6.",
+  "src": "From a real game: Perunovic against Krstulovic, 2023.",
+  "goalText": "Play f5 and do not end up worse.",
+  "goal": {
+   "type": "break",
+   "from": "f4",
+   "to": "f5",
+   "hold": 2,
+   "max": 25,
+   "floor": 30,
+   "ok": 45
+  },
+  "line": [
+   "Na4",
+   "Qa5+",
+   "c3",
+   "b6",
+   "f5"
+  ],
+  "check": [
+   [
+    "attacks",
+    "b6",
+    "b2"
+   ],
+   [
+    "after",
+    "Na4 Qa5+ c3 b6 f5",
+    "attacks",
+    "f5",
+    "e6"
+   ],
+   [
+    "piece",
+    "e6",
+    "p"
+   ]
+  ],
+  "url": "https://lichess.org/broadcast/serbian-league-2023--division-1/round-3/uwkkadIy/iraBnzX9"
+ },
+ "day6": {
+  "fen": "r2qkb1r/pp1b1ppp/2n1p3/3pPn2/3P4/5N2/PPN1BPPP/R1BQK2R b KQkq - 2 9",
+  "me": "b",
+  "text": "Your knight is already on f5. Finish your development and castle, then attack e5 with f6.",
+  "src": "From a real game: Sadhwani against Theodorou, 2023.",
+  "goalText": "Play f6 and do not end up worse.",
+  "goal": {
+   "type": "break",
+   "from": "f7",
+   "to": "f6",
+   "hold": 2,
+   "max": 25,
+   "floor": 30,
+   "ok": 45
+  },
+  "line": [
+   "Be7",
+   "O-O",
+   "O-O",
+   "Bd3",
+   "f6"
+  ],
+  "check": [
+   [
+    "piece",
+    "f5",
+    "n"
+   ],
+   [
+    "after",
+    "Be7 O-O O-O Bd3 f6",
+    "attacks",
+    "f6",
+    "e5"
+   ]
+  ],
+  "url": "https://lichess.org/broadcast/summer-chess-classic-2023-group-a/round-3/OxxxWCNH/bETVUiAz"
+ },
+ "check": [
+  {
+   "key": "c1",
+   "fen": "1k1r2r1/pp3R1p/1qn1p3/3pP1bP/3P4/2N1BQ2/PP1R2P1/6K1 b - - 0 24",
+   "last": "f4f7",
+   "why": "Nxe5 takes the front pawn of the chain. If the d4 pawn takes back, Bxe3+ takes a bishop with check and also hits the rook on d2.",
+   "src": "master",
+   "title": "Nasuta vs Kosakowski, 2025",
+   "url": "https://lichess.org/broadcast/szansa-chess-open-2025/round-8/xmOP7Zid/hthcC08p",
+   "check": [
+    [
+     "piece",
+     "e5",
+     "P"
+    ],
+    [
+     "piece",
+     "d4",
+     "P"
+    ],
+    [
+     "piece",
+     "e3",
+     "B"
+    ],
+    [
+     "after",
+     "Nxe5 dxe5 Bxe3+",
+     "check"
+    ],
+    [
+     "after",
+     "Nxe5 dxe5 Bxe3+",
+     "attacks",
+     "e3",
+     "d2"
+    ],
+    [
+     "after",
+     "Nxe5 dxe5 Bxe3+",
+     "piece",
+     "d2",
+     "R"
+    ]
+   ],
+   "accept": [
+    "Nxe5"
+   ]
+  },
+  {
+   "key": "c2",
+   "fen": "r3kb1r/pp1b1ppp/1qn1p3/3pPn2/3P4/5N2/PPB2PPP/RNBQK2R w KQkq - 5 10",
+   "last": "h6f5",
+   "why": "Three black pieces attack d4, the base of your chain, and only two of your pieces guard it. Bxf5 removes one of the three.",
+   "src": "master",
+   "title": "Bharath Subramaniyam vs Kong, 2024",
+   "url": "https://lichess.org/broadcast/30th-abu-dhabi-chess-festival-2024--masters/round-9/cKHbDBQf/xSZD9H5J",
+   "check": [
+    [
+     "attacks",
+     "c6",
+     "d4"
+    ],
+    [
+     "attacks",
+     "b6",
+     "d4"
+    ],
+    [
+     "attacks",
+     "f5",
+     "d4"
+    ],
+    [
+     "attacks",
+     "f3",
+     "d4"
+    ],
+    [
+     "attacks",
+     "d1",
+     "d4"
+    ],
+    [
+     "after",
+     "Bxf5",
+     "piece",
+     "f5",
+     "B"
+    ]
+   ],
+   "accept": [
+    "Bxf5"
+   ]
+  },
+  {
+   "key": "c3",
+   "fen": "1r2brk1/6pp/1qp1pp2/p2pPn2/Pb1P4/1NB2N1P/1P3PP1/2RQ1RK1 b - - 2 17",
+   "last": "a1c1",
+   "why": "fxe5 takes the front pawn of the chain. If the knight takes back on e5, Bd6 attacks it.",
+   "src": "master",
+   "title": "Can vs Eren, 2025",
+   "url": "https://lichess.org/broadcast/european-championship-2025/round-9/O25vSUBh/hRiesy0P",
+   "check": [
+    [
+     "after",
+     "fxe5",
+     "piece",
+     "e5",
+     "p"
+    ],
+    [
+     "after",
+     "fxe5 Nxe5 Bd6",
+     "attacks",
+     "d6",
+     "e5"
+    ]
+   ],
+   "accept": [
+    "fxe5"
+   ]
+  },
+  {
+   "key": "c4",
+   "fen": "r3k2r/pp2qpb1/2p1p1np/2NpPbp1/3P4/8/PPP1BPPP/R1BQ1RK1 w kq - 1 13",
+   "last": "d8e7",
+   "why": "g4 attacks the bishop on f5. If it goes to e4, f3 attacks it again and it has no safe square.",
+   "src": "master",
+   "title": "Kalogeris vs Paichadze, 2024",
+   "url": "https://lichess.org/broadcast/european-individual-chess-championship-2024--boards-1-64/round-9/96NFjaQd/F5gzOAOz",
+   "check": [
+    [
+     "after",
+     "g4",
+     "attacks",
+     "g4",
+     "f5"
+    ],
+    [
+     "after",
+     "g4 Be4 f3",
+     "attacks",
+     "f3",
+     "e4"
+    ],
+    [
+     "after",
+     "g4 Be4 f3",
+     "attacks",
+     "g4",
+     "f5"
+    ],
+    [
+     "after",
+     "g4 Be4 f3",
+     "attacks",
+     "e2",
+     "f3"
+    ],
+    [
+     "after",
+     "g4 Be4 f3",
+     "attacks",
+     "c2",
+     "d3"
+    ],
+    [
+     "after",
+     "g4 Be4 f3",
+     "attacks",
+     "d1",
+     "c2"
+    ]
+   ],
+   "accept": [
+    "g4"
+   ]
+  },
+  {
+   "key": "c5",
+   "fen": "r5r1/2q1bp1k/p1n1p1bp/1p1pP3/1P1P3P/P4N2/1R1NBP2/3Q2RK b - - 0 24",
+   "last": "b3b2",
+   "why": "Nxd4 takes the base of the chain. After Nxd4 Qc3 your queen attacks the knight on d4 and the rook on b2.",
+   "src": "master",
+   "title": "Zilka vs Teclaf, 2024",
+   "url": "https://lichess.org/broadcast/druzynowe-mistrzostwa-polski-ekstraliga-2024/round-2/m9pZrzfd/oRbyW4f1",
+   "check": [
+    [
+     "piece",
+     "d4",
+     "P"
+    ],
+    [
+     "after",
+     "Nxd4 Nxd4 Qc3",
+     "attacks",
+     "c3",
+     "d4"
+    ],
+    [
+     "after",
+     "Nxd4 Nxd4 Qc3",
+     "attacks",
+     "c3",
+     "b2"
+    ],
+    [
+     "after",
+     "Nxd4 Nxd4 Qc3",
+     "piece",
+     "b2",
+     "R"
+    ]
+   ],
+   "accept": [
+    "Nxd4"
+   ]
+  },
+  {
+   "key": "c6",
+   "fen": "2k4r/1pb5/1qp1ppn1/p1NpP1p1/P2P2P1/2P1B2r/1P1Q1R1P/4R2K w - - 0 29",
+   "last": "f7f6",
+   "why": "Nxe6 takes the base of Black's chain. No black piece can take back on e6, and the knight also attacks c7.",
+   "src": "master",
+   "title": "Schmakel vs Liang, 2024",
+   "url": "https://lichess.org/broadcast/cca-world-open-2024/round-3/Sxh4VKHb/bIcC9LiE",
+   "check": [
+    [
+     "piece",
+     "e6",
+     "p"
+    ],
+    [
+     "after",
+     "Nxe6",
+     "unattacked",
+     "e6",
+     "b"
+    ],
+    [
+     "after",
+     "Nxe6",
+     "attacks",
+     "e6",
+     "c7"
+    ]
+   ],
+   "accept": [
+    "Nxe6"
+   ]
+  },
+  {
+   "key": "c7",
+   "fen": "1r4k1/5pp1/4p1n1/3pP2p/1P1P4/3Q1P2/6K1/2R1B3 b - - 0 36",
+   "last": "g1g2",
+   "why": "White's e-pawn is on e5 and the g-pawn is gone, so f4 is free for your knight. From f4 it gives check and attacks the queen.",
+   "src": "master",
+   "title": "Narva vs Donchenko, 2024",
+   "url": "https://lichess.org/broadcast/25th-sants-open--group-a/round-4/97M8iAJP/Hmn94ogu",
+   "check": [
+    [
+     "piece",
+     "e5",
+     "P"
+    ],
+    [
+     "nopawn_file",
+     "g",
+     "w"
+    ],
+    [
+     "nopawn_can_ever",
+     "f4",
+     "w"
+    ],
+    [
+     "after",
+     "Nf4+",
+     "check"
+    ],
+    [
+     "after",
+     "Nf4+",
+     "attacks",
+     "f4",
+     "d3"
+    ],
+    [
+     "piece",
+     "d3",
+     "Q"
+    ]
+   ],
+   "accept": [
+    "Nf4+"
+   ]
+  },
+  {
+   "key": "c8",
+   "fen": "2kb3r/1pqn3r/2p1p1p1/3pPp2/p2P4/2P1BR1P/PP2Q1PN/R5K1 w - f6 0 26",
+   "last": "f7f5",
+   "why": "Take the f5 pawn en passant with exf6. Then no black pawn or piece guards e6, and after Nxf6 Bf4 your queen attacks e6.",
+   "src": "master",
+   "title": "Pichot vs Garcia Ramos, 2024",
+   "url": "https://lichess.org/broadcast/x-campeonato-iberoamericano-individual-absoluto-linares-2024/round-9/TbWW6xIM/MGH6p78Z",
+   "check": [
+    [
+     "after",
+     "exf6",
+     "nodefender",
+     "e6"
+    ],
+    [
+     "after",
+     "exf6 Nxf6 Bf4",
+     "nodefender",
+     "e6"
+    ],
+    [
+     "after",
+     "exf6 Nxf6 Bf4",
+     "attacks",
+     "e2",
+     "e6"
+    ]
+   ],
+   "accept": [
+    "exf6"
+   ]
+  }
+ ]
+}

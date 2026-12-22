@@ -294,7 +294,8 @@ export const fixMoments = (g, labels, n = 2) => keyOrder(g, labels, Infinity).to
 export function reviewState(g, labels, rev) {
   const need = mistakePlies(g, labels), seen = new Set((rev && rev.seen) || []);
   const k = need.filter(p => seen.has(p)).length;
-  return { need, seen: k, done: need.length ? k === need.length : !!(rev && rev.sum) };
+  // km: the key moments were answered (js/keyrev.js); the earlier rule (every mistake seen, or the summary of a game with none) still counts
+  return { need, seen: k, done: !!(rev && rev.km) || (need.length ? k === need.length : !!(rev && rev.sum)) };
 }
 // White's win% at every position 0..N (a position that is not analysed repeats the one before it; the start is 50).
 export function graphPoints(g) {

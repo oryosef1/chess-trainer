@@ -1,7 +1,7 @@
 // What the app says is true on the board (2026-12-17 bug hunt "chess truth"): OP-2 the line page shows the position of the quiz, not another one.
 // No backup needed: a fresh profile has every line locked, which is exactly the case that went wrong.
 // Part 2, one truth about him (docs/specs/2026-12-19-one-truth.md), with Or's backup (CT_BACKUP), the clock at Tuesday 2026-12-15 22:00: Me, the weekly
-// report, the roast, Past weeks and Today show the same numbers and the same 3 focus names, on a phone and a computer, in English and Hebrew; Me is
+// report, the roast, Past weeks and Today show the same numbers and focus names, on a phone and a computer, in English and Hebrew; Me is
 // 2 phone screens; no English in Hebrew. Shots: me-phone, me-phone-full, me-phone-he, me-computer (and -he). CT_ONLY=phone-en,computer-he picks variants.
 import { chromium } from 'playwright';
 import { existsSync, readFileSync } from 'node:fs';
@@ -18,6 +18,7 @@ export async function truth({ url, browser }) {
     // OP-2: tap each "natural move that is wrong"; the board shows the position before the move the line plays there, with my side to move
     for (const [hash, label] of [['dragonline-ad-bb3-oo', 'Accelerated Dragon bb3-oo'], ['whiteline-w-ml-nxe5', 'White ml-nxe5'], ['grline-gd-london-d5', 'Grunfeld london-d5'], ['whiteline-w-sc-nf6-exd5', 'White sc-nf6-exd5']]) {
       await page.evaluate(h => { location.hash = h; }, hash); await page.waitForTimeout(1200);
+      await page.evaluate(() => { const d = document.querySelector('#lmore'); if (d) d.open = true; }); await page.waitForTimeout(300); // (the wrong moves sit behind "More")
       const n = await page.evaluate(() => document.querySelectorAll('[data-w]').length);
       check(`${label}: has wrong-move buttons`, n > 0, n);
       for (let i = 0; i < n; i++) {
@@ -75,8 +76,8 @@ export async function oneTruth({ url, browser }) {
       await go('me', 1800);
       const me = await vals(), meH = await page.evaluate(() => ({ h: document.documentElement.scrollHeight, vh: innerHeight, ids: [...document.querySelectorAll('#mepage > section')].map(x => x.id) }));
       const one = (o, k, f = 't') => (o[k] && o[k][0] ? o[k][0][f] : null);
-      // the skills card (docs/specs/2026-12-18-skills.md) sits between Your focus and This week
-      check(dev, 'Me: one container per card, in order (top, focus, skills, this week, details)', meH.ids.join() === 'me-top,me-focus,me-skill,me-week,me-details', meH.ids.join());
+      // Profile (docs/specs/2026-12-22-ui-plan.md, step 5): rating, this week, your focus, the skills card, the rows
+      check(dev, 'Me: one container per card, in order (top, this week, focus, skills, details)', meH.ids.join() === 'me-top,me-week,me-focus,me-skill,me-details', meH.ids.join());
       if (phone) check(dev, `Me fits in 2.2 phone screens (${meH.h}px of ${meH.vh})`, meH.h <= 2.2 * meH.vh, meH.h);
       check(dev, 'Me: rating now and +N are the module\'s', +one(me, 'rating-now', 'v') === want.now && +one(me, 'recent-diff', 'v') === want.diff && one(me, 'rating-now') === String(want.now), JSON.stringify([me['rating-now'], me['recent-diff']]));
       check(dev, 'Me: This week is the module\'s (games, blunders a game, score, rating)', +one(me, 'week-n', 'v') === want.n && one(me, 'week-bpg') === want.bpg && one(me, 'week-pct') === `${want.pct}%` && one(me, 'week-rating', 'v') === want.rating, JSON.stringify(me));
@@ -93,11 +94,13 @@ export async function oneTruth({ url, browser }) {
       check(dev, 'the report: its rating line ends at Me\'s rating now', new RegExp(`\\b${want.now}\\D*$`).test(one(rp, 'recent-line') || ''), one(rp, 'recent-line'));
       check(dev, 'the report: the same 3 focus names as Me, in order', (rp.focus || []).map(x => x.t).join('|') === meFocus.join('|'), (rp.focus || []).map(x => x.t).join('|'));
       await noScroll('the report'); await english('the report');
-      // Today: the focus line and the level
+      // Today: its focus line is the first focus spot of Me (a note about a rule takes the line's place); the level: Level and rank = Me
       await go('today', 2000);
-      const td = await page.evaluate(() => ({ focus: [...document.querySelectorAll('.wkline .wks span')].map(s => s.textContent.trim()), lv: (/(\d+)/.exec(document.querySelector('.lvchip')?.title || '') || [])[1] || null }));
-      check(dev, 'Today: the same 3 focus names as Me, in order', td.focus.join('|') === meFocus.join('|'), td.focus.join('|'));
-      check(dev, 'Today: the same level as Me', td.lv === lv, JSON.stringify([td.lv, lv]));
+      const td = await page.evaluate(() => ({ focus: document.querySelector('.t2focus b')?.textContent.trim() || null, note: !!document.querySelector('.t2note') }));
+      check(dev, 'Today: the focus is the first of Me\'s 3 focus names', td.note || td.focus === meFocus[0], JSON.stringify([td, meFocus[0]]));
+      await go('me-level', 1200);
+      const lvl = await page.evaluate(() => (/(\d+)/.exec(document.querySelector('.xpbar b')?.textContent || '') || [])[1] || null);
+      check(dev, 'Level and rank: the same level as Me', lvl === lv, JSON.stringify([lvl, lv]));
       // Past weeks: the roast's week
       await go('me-weeks', 1300);
       const row = await page.evaluate(k => document.querySelector(`#roastcard [data-week="${k}"]`)?.innerText.replace(/\s+/g, ' ') || '', want.wk.key);

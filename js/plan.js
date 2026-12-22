@@ -20,9 +20,9 @@ export const FLOOR_FROM = 120;
 export const SPARE = [['tactics', 90], ['calc', 60], ['play', 90]];
 // lessonpz: a lesson of puzzles (its idea, then 8 puzzles); lesson: the others. place: a puzzle of the placement test. trd: one "Trade or keep?"
 // question; rookend: one real rook ending played out. prepspar: a session of three spars against the prep's opponent. bctac: a drill A item of the tactic must-do
-export const START_PACE = { card: 20, newmove: 60, puzzle: 75, missed: 60, calc: 240, bc: 45, swap: 60, pun: 60, convlesson: 900, position: 90, reply: 60, lesson: 1500, lessonpz: 600, place: 75, endgame: 900, trd: 45, rookend: 600, rookc: 600, review: 600, coach: 2700, spar: 330, prepspar: 900, bforce: 100, thr: 70, rc: 60, bctac: 45, see: 330 };
+export const START_PACE = { card: 20, newmove: 60, puzzle: 75, missed: 60, calc: 240, bc: 45, swap: 60, pun: 60, convlesson: 900, position: 90, reply: 60, lesson: 1500, lessonpz: 600, struct: 1500, structrev: 90, slow: 150, place: 75, endgame: 900, trd: 45, rookend: 600, rookc: 600, review: 600, coach: 2700, spar: 330, prepspar: 900, bforce: 100, thr: 70, rc: 60, bctac: 45, see: 330 };
 // the block each kind of session belongs to
-export const KIND_BLOCK = { see: 'calc', card: 'openings', newmove: 'openings', calc: 'calc', bc: 'calc', swap: 'calc', pun: 'games', convlesson: 'games', puzzle: 'tactics', missed: 'tactics', position: 'games', reply: 'games', review: 'games', lesson: 'lesson', lessonpz: 'lesson', place: 'lesson', endgame: 'endgames', trd: 'endgames', rookend: 'endgames', rookc: 'endgames', coach: 'play', spar: 'openings', prepspar: 'openings', bforce: 'calc', thr: 'calc', rc: 'calc', bctac: 'tactics' };
+export const KIND_BLOCK = { see: 'calc', card: 'openings', newmove: 'openings', calc: 'calc', bc: 'calc', swap: 'calc', pun: 'games', convlesson: 'games', puzzle: 'tactics', missed: 'tactics', position: 'games', reply: 'games', review: 'games', lesson: 'lesson', lessonpz: 'lesson', struct: 'lesson', structrev: 'lesson', slow: 'games', place: 'lesson', endgame: 'endgames', trd: 'endgames', rookend: 'endgames', rookc: 'endgames', coach: 'play', spar: 'openings', prepspar: 'openings', bforce: 'calc', thr: 'calc', rc: 'calc', bctac: 'tactics' };
 export const HOURS = [0.5, 1, 2, 3, 4, 5, 6];
 export const IDLE_SECS = 90;
 
@@ -56,8 +56,9 @@ const r1 = x => Math.round(x * 10) / 10;
 // Must-dos are funded first, in any block (the 30-minute day: up to 15 minutes in all); one that cannot get 5 minutes has planned 0 and counts as overflow.
 // A block's minutes include what is already done today, so the plan stays still while he works; a block with nothing left to do has exactly the minutes done.
 // maxes: { [blockId]: minutes } in place of a block's max (a dated prep that needs more of Openings)
-export function plan({ hours = 5, queues = {}, pace = {}, mustDos = [], done = {}, maxes = {}, skill = null }) {
-  const total = Math.round(hours * 60), half = total <= 30;
+// half, minBlock: js/day.js plans one part of a day at a time (a few minutes is not a 30-minute day there)
+export function plan({ hours = 5, queues = {}, pace = {}, mustDos = [], done = {}, maxes = {}, skill = null, half: halfDay, minBlock = MIN_BLOCK }) {
+  const total = Math.round(hours * 60), half = halfDay ?? total <= 30;
   queues = withSkill(queues, half ? null : skill); // the skill of the week (docs/specs/2026-12-18-skills.md): first in its block, not a must-do; never on the 30-minute day
   const info = BLOCKS.map(b0 => {
     const b = maxes[b0.id] > 0 ? { ...b0, max: maxes[b0.id] } : b0;
@@ -101,8 +102,8 @@ export function plan({ hours = 5, queues = {}, pace = {}, mustDos = [], done = {
     if (half) { if (b.id === 'openings') { const c = nd + carry; alloc = c > 0 ? Math.min(15, Math.max(c, MIN_SHOWN)) : 0; } }
     else if (nd <= 0) alloc = Math.min(Math.floor(carry), Math.max(0, b.max - b.mustMin));              // finished: exactly the minutes done
     else {
-      const want = Math.max(MIN_BLOCK, Math.min(Math.max(0, b.max - b.mustMin), nd + carry));
-      alloc = want <= remaining ? want : remaining >= MIN_BLOCK ? remaining : fl ? Math.min(want, remaining) : Math.min(Math.floor(carry), want);
+      const want = Math.max(minBlock, Math.min(Math.max(0, b.max - b.mustMin), nd + carry));
+      alloc = want <= remaining ? want : remaining >= minBlock ? remaining : fl ? Math.min(want, remaining) : Math.min(Math.floor(carry), want);
     }
     b.norm = Math.round(alloc); remaining = Math.max(0, remaining - b.norm);
   }
@@ -113,7 +114,7 @@ export function plan({ hours = 5, queues = {}, pace = {}, mustDos = [], done = {
     if (!b.entries.some(e => e.open) || remaining <= 0) continue;
     const room = cap - (b.norm + b.mustR); if (room <= 0) continue;
     const add = Math.min(room, remaining);
-    if (b.norm + b.mustMin === 0 && add < MIN_BLOCK) continue;
+    if (b.norm + b.mustMin === 0 && add < minBlock) continue;
     b.spare = add; remaining -= add;
   }
   const blocks = info.map(b => {

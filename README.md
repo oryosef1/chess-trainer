@@ -17,11 +17,11 @@ It started on 2026-12-18 as a prep tree for one game against a Najdorf player, a
 piece ids (`nj-*`) stay, because a card's id holds the tree key: `tests/fixtures/najdorf-ids.json` pins the ids his progress is saved under. It goes with
 his White (`js/repcat.js`: `white.with`), in the White slot, so games go to it from 2.Nf3 on (`treeForGame` looks at three plies first).
 The **Alapin** (2.c3, the `w-al-*` pieces of `js/white.js`) left his daily plan the same day: `applyRep` moves it to `TREES.white.parked`, where its lines can
-still be opened and read, its progress stays saved, and nothing from it comes up (no new moves, no due moves, no spar). The card "The Alapin (2.c3)" on the
-Openings page has the switch "In your daily plan" (`S.meta.alapinOn`) that puts it back.
+still be opened and read, its progress stays saved, and nothing from it comes up (no new moves, no due moves, no spar). Under "More" on the Openings tab,
+"The Alapin (2.c3)" has the switch "In your daily plan" (`S.meta.alapinOn`) that puts it back.
 
 A prep tree (none today) is for one game against one opponent, next to the repertoire, not in it: a `TREES` entry with `prep: true`, `slot: 'prep'` and its key
-in `PREP_KEYS`. It gets its own card under Prep on the Openings page and a switch (`S.meta.prepOff[key]`, default on) that puts it in the daily plan
+in `PREP_KEYS`. It gets its own row on the Openings tab (with its switch under "More"): a switch (`S.meta.prepOff[key]`, default on) that puts it in the daily plan
 (`planTrees()`) or leaves it out (`activeTrees()` is the repertoire, `allTrees()` adds the preps).
 
 The Open Sicilian is checked like the other trees, and the result kept for the unit test; `tools/check_open_sicilian.py` checks the claims in its texts (the claims are in `tools/open_sicilian_claims.py`: a new or changed sentence needs a claim there, or the check fails):
@@ -35,6 +35,17 @@ Check them with `tools/check.py js/dragon.js BINI_DRPIECES b --sf --only <ids>`.
 The Smith-Morra Gambit (1.e4 c5 2.d4 cxd4 3.c3) is one group of seven pieces, `ad-morra*`: Or accepts with 3...dxc3 (Stockfish: -0.2 for White, against +0.1 for 3...e5 and +0.1 for 3...Nf6), and the pieces cover 4.Nxc3 Nc6 5.Nf3 d6 with 6.Bc4, 6.Bf4, 6.Bg5 and 6.Bb5, and 4.Bc4. The game note from his rapid game of 20 December 2026 (3...e5, 7...h6? instead of 7...dxc3) is the `trap` of `ad-morra`; it reads the same for Bini, who shares the pieces.
 `ad-6nxc6-bg5` (6.Nxc6 bxc6 7.Be3 Nf6 8.Bc4 e6 9.Bg5 h6) teaches "Bg5 pins Nf6, so check e4-e5 before ...d5": Stockfish d18 has 9...d5? at +4.3 for White (10.e5!) and 9...h6 at +0.5 for Black; the game note on it is his game 190173261512, where White missed 10.e5 with 10.exd5. Bini reaches it through 5.Nc3 Nc6.
 The Anti-Sicilians (second moves other than 2.Nf3 and 2.d4) are four groups of their own plus the three rare ones (`ad-2bc4`, `ad-2b3`, `ad-2b4`, "Other second moves"): Grand Prix 2.f4 (`ad-f4*`, five pieces), Alapin 2.c3 (`ad-alapin*`, five), Closed Sicilian 2.Nc3 (`ad-closed*`, `ad-gp`, four) and the King's Indian Attack 2.d3 (`ad-d3*`, two). One set-up against all of them: ...Nc6, ...g6, ...Bg7, then ...e6/...Nge7 or ...d6/...Nf6, short castling and a central ...d5 (or ...Rb8 and ...b5 against the Closed Sicilian). Against 2.f4 he plays 2...Nc6 3.Nf3 g6 (Stockfish d20: 2...Nc6 +0.09 for White, 2...d5 -0.08, 2...g6 +0.05, so equal; 2...Nc6 keeps the Dragon set-up and transposes into the 2.Nc3 f4 piece, and one move per position rules out 2...d5 beside it, so the old `ad-2f4` is gone). The root piece of each group carries the group's plan in `plan.text`. Two game notes: `ad-f4-h4` has game 190330060698 (5.h4 d6? instead of 5...d5!, and 14...O-O-O?? instead of 14...Na5!), `ad-alapin` has game 189779252308 (2.c3 g6 3.d4 c4? 4.Bxc4; the 8...Nxd4? trap moved to `ad-alapin-2`). `tests/antisic.test.mjs`; check with `tools/check.py js/dragon.js DRPIECES b --sf --depth 18 --ends --only <ids>`.
+
+## The Openings pages
+
+Step 4 of the UI plan (`docs/specs/2026-12-22-ui-plan.md`). Pure logic in `js/openpage.js` (chapters, which line is next, which surprise follows a
+line), HTML in `js/openui.js`, styles in `css/openings.css`, wiring in `js/app.js` (`vOpenings`, `vTree`, `vCaroLine`, `surAfter`, `vScout`,
+`vPrepList`, `vPrep`). The tab has one row per opening, one main button, "Next opponent" and a closed "More". Every opening has the same page: progress
+in one line, chapters as closed rows, one main button. The Open Sicilian is a chapter of White on these pages only (its tree, routes and ids are as
+before; `#najdorf` opens White with that chapter open). A line page is the board screen with one sentence of the plan and a closed "More". Surprises
+follow lines: after a line is learned or reviewed, at most one due surprise that starts from it is one more question, with Skip, 3 a day at most
+(`followUp`, `S.meta.daily.surFollow`); nothing counts them as due anywhere, and `#surprise` still asks all due ones. Tests: `tests/openpage.test.mjs`,
+`e2e/openings4.mjs` (`CT_E2E=openings4`, needs `CT_BACKUP`; `CT_SHOTS=<dir>` saves every screen).
 
 ## The starter repertoire
 
@@ -54,7 +65,7 @@ card. Names: "Starter repertoire — White", "— Black vs 1.e4", "— Black vs 
 cards are `c-<key>-<hash>` of the position and the move, like Bini's. `js/starter.js` (pure) decides which trees a profile has: `S.meta.repMode` is
 `'starter'`, `'own'` or unset; unset follows the profile (its own picks when it has any, Or's and Bini's, else the starter trees). `effRep` is the rep
 `js/app.js` builds its trees from (`hasRep`, `applyRep`, `metaEarly`); the profile's own picks (`S.meta.rep`) are never changed by the switch and are kept,
-switched off, with their progress. The switch is the "Your repertoire" card at the top of Openings (Starter | My own; My own is off for a profile with
+switched off, with their progress. The switch is "Your repertoire" under "More" at the bottom of Openings (Starter | My own; My own is off for a profile with
 none). Hebrew: `js/i18n-he-starter.js`. Tests: `tests/starter.test.mjs`, `e2e/starter.mjs` (`CT_E2E=starter`, with `CT_BACKUP` for Or's profile).
 
 ## Profiles and their config
@@ -85,7 +96,7 @@ On a phone the opening panel and the explorer stand below the move list (the rev
 
 ## Opening sparring
 
-Pick a tree, a group or a line, recall it from memory, then (Spar) play 10 moves on against "Like your opponents" (spec: `docs/specs/2026-12-18-sparring.md`). `js/spar.js` is pure: scopes, end lines, the draw, `judge`, the calibrated opponent (`clubProbs`, tuned on `tests/fixtures/spar-opp.json`, made by `tools/make_spar_opp.mjs` with native Stockfish), the play-out `verdict`, and `bookWalk` (the walk `caroMatch` uses). Its words are in `js/spartext.js`, their Hebrew in `js/i18n-he-spar.js`. The screens are `vSpar`, `sparRound` and `sparShowVerdict` in `js/app.js`; the play-out is `playOut({ exam: true, maxMoves, onDone })`. Tests: `tests/spar.test.mjs`, `e2e/spar.mjs` (`CT_SPAR=main,learn,plan,bini,screens` picks parts).
+"Play it out" at the end of a line starts it from that line. Pick a tree, a group or a line, recall it from memory, then (Spar) play 10 moves on against "Like your opponents" (spec: `docs/specs/2026-12-18-sparring.md`). `js/spar.js` is pure: scopes, end lines, the draw, `judge`, the calibrated opponent (`clubProbs`, tuned on `tests/fixtures/spar-opp.json`, made by `tools/make_spar_opp.mjs` with native Stockfish), the play-out `verdict`, and `bookWalk` (the walk `caroMatch` uses). Its words are in `js/spartext.js`, their Hebrew in `js/i18n-he-spar.js`. The screens are `vSpar`, `sparRound` and `sparShowVerdict` in `js/app.js`; the play-out is `playOut({ exam: true, maxMoves, onDone })`. Tests: `tests/spar.test.mjs`, `e2e/spar.mjs` (`CT_SPAR=main,learn,plan,bini,screens` picks parts).
 
 ## Analyze from here
 
@@ -93,13 +104,21 @@ On the screens where he learns or practises moves (a tree line's guided and from
 
 Variations on the analysis board (`e2e/anavars.mjs`): the moves it opens with (the review's "Analyze here" hands the whole game; sparring's Analyse and the prep pages hand their line) are the main line; a move that is not the main line's next move opens a variation under the main move it replaces (`place` in `js/rvlines.js`, the review's own module, with `share` so a fork shares its entries) and never deletes a main move; the same move steps on. `anaBoard` keeps a tree of entries `{ fen, uci, san, prev, k }` (the label and coach are made once per entry) and `line` is the path shown. The list shows the variations inline in brackets (`blockHtml`), each with a ×; tapping a move jumps to it, "Back to the game" (the bar's button, Esc, Enter) returns to the branch point, ◀ ▶ and the arrow keys step the path. A free board (no moves) makes its first line the main line and a take-back plus another move a variation (button: "Back to the main line"). The variations of a handed game live as long as the page (`recOf('ana:' + start + moves)`), not in the saved data. Promote to main line is not built.
 
-PGN export and sharing (`js/pgn.js`, `js/pgnshare.js`, `e2e/pgnshare.mjs`, `tests/pgn.test.mjs`): a share icon in the game review's top bar, Share in the analysis board's ⚙ sheet, a ⋯ on each game of the Games list. One in-app sheet: Copy PGN, Share (`navigator.share`, text and a `.pgn` file where `canShare` allows; hidden without it), Download .pgn (`me-vs-opponent-date.pgn`), Open in Lichess analysis (`https://lichess.org/analysis/pgn/<encoded PGN>`, checked in a real browser, side lines included; names without `_`, which Lichess reads as a space; no link when over 6500 characters), Copy FEN. Two remembered options: side lines as variations (`pgnVars`, on) and labels as NAGs, words and `[%eval]` (`pgnLabels`, off). Clocks `[%clk]` are always in. A side line at the end of the game replaces no move and is left out.
+PGN export and sharing (`js/pgn.js`, `js/pgnshare.js`, `e2e/pgnshare.mjs`, `tests/pgn.test.mjs`): a share icon in the game review's top bar, Share in the analysis board's ⚙ sheet (a row of the Games list is one tap to its game; Share is in there). One in-app sheet: Copy PGN, Share (`navigator.share`, text and a `.pgn` file where `canShare` allows; hidden without it), Download .pgn (`me-vs-opponent-date.pgn`), Open in Lichess analysis (`https://lichess.org/analysis/pgn/<encoded PGN>`, checked in a real browser, side lines included; names without `_`, which Lichess reads as a space; no link when over 6500 characters), Copy FEN. Two remembered options: side lines as variations (`pgnVars`, on) and labels as NAGs, words and `[%eval]` (`pgnLabels`, off). Clocks `[%clk]` are always in. A side line at the end of the game replaces no move and is left out.
 
 Analysis options: the ⚙ in the analysis board's top bar opens a sheet with Engine, Best-move arrow, Eval bar, Engine lines, Move feedback and Opening explorer, and a one-tap Hide engine / Show engine. Each is a pref (`anaEngine`, `anaArrow`, `anaEval`, `anaLines`, `anaFeedback`, `anaExplorer`; `ANA_PREFS` in `js/looks.js`, all on by default, migrated), kept on the device and applied at once. The engine off asks for no search at all (`engine.requests()` counts the screens' searches; `cancelOwner` stops the running one) and, because the arrow, eval, lines and feedback all come from a search, shows none of them; the other switches keep their value for when it is back on. The explorer switch is only the pref until the explorer panel lands. `e2e/anaopts.mjs` tests each switch and the request count.
 
 ◀ ▶ under the board (`boardNav`, `navHtml` in `js/app.js`): on a tree line (`piece`, every step), move cards (`pieceRun`), a surprise after its answer (`viewWalk`), the line page and lesson/course lines (a step-through's steps); ← → Home End on a computer. ◀ looks back (read-only, `lineBrowser`/`Board.view`), ▶ comes back and stops at the move he is asked; in the learn step ▶ on the live position plays the line's next move for him. "Back to the current move" while he looks back. On a phone the review's move list sits right under the board.
 
 Flip board: the top bar's Flip (F on a computer) on every screen with a board turns it (`Board.flip()`: cm-chessboard's `setOrientation`, never during a drag; a half-made tap move is dropped, input comes back). `FLIPPED` lasts while the screen is open, and a new board of the same drill session comes turned too (`flipHook` in `js/board.js`); `route` turns it back. The analysis board turns itself (`#aflip`, `noFlip` boards; a set-up position turns it back); what a screen paints over its board by square registers in `ONFLIP` (the review's badges).
+
+## Game review
+
+`#game-<id>` is a short review (spec: step 3 of `docs/specs/2026-12-22-ui-plan.md`): a **start** (the result, one sentence on what decided the game, one button), up to **3 key moments** on the board screen, and a short **end** (one thing to remember, on its board). `#game-<id>-full` is the **full game**: the summary, move by move with labels, the graph, engine lines, Retry, Fix my mistakes, Analyze from here and share (`docs/specs/2026-12-16-game-review.md`). Full game is in the "..." menu of the start, of each moment and of the end, and is a button at the end. A deep link with a ply (`#game-<id>-<ply>`) opens the move by move there; a game still waiting for its analysis opens on the summary.
+
+The moments are his own mistakes, the biggest result changes first (`keyOrder`), shown in move order; left out: a game already lost (under 30% before his move), a move the stored lines call as good as the best, and the same missed move twice within a few plies. A clear missed win is always one of them. Each shows the position before his move and asks for a better one; Hint marks the piece, a second Hint shows the answer, and two wrong tries show it too. A move the stored lines accept (within 5 win % of the best, or a mate) counts as right. Then one word, one sentence with the reason and Next; "Show me" plays the line one move per tap. The move he played is named only after he answers.
+
+A game is **reviewed** when its key moments are answered (`kp` and `km` in its `reviews` document; `reviewState` in `js/review.js`, which still counts a review finished under the earlier rule), so the Today plan's rated-game gate reads it as before. A game with no real mistake to go through says so and is reviewed by opening it. Picking, state and every sentence are pure (`js/keyrev.js`, proved from the board and the stored lines; `tests/keyrev.test.mjs`), Hebrew in `js/i18n-he-keyrev.js`, the screens in `js/keyrevui.js`, styles in `css/keyrev.css`, the browser test `e2e/keyrev.mjs`.
 
 ## The review's Retry
 
@@ -118,7 +137,7 @@ Depth 16 fits 1.5 s at the 90th percentile on both; 18 does not. His phone (full
 
 ## Coach voices
 
-Settings, Coach: Classic (today's coach, the default), Savage, Calm GM and Friend (spec: `docs/specs/2026-12-19-coach-voices.md`). `js/voice.js` is pure (no imports) and holds each voice's lines in English and Hebrew (the Hebrew is written, not translated: the Friend speaks Israeli teenage chat), the slots (`open.<label>`, `his.<label>`, `retry.*`, `key`, `won`/`lost`/`drew`, `roast.in`/`roast.out`, `drill.*`, `sign`), `tone`, `opener`, `signoff`. A voice is a tone layer: its lines never state a chess fact (no square, number or piece: `tests/voice.test.mjs` scans them), and the generators of the facts (`js/explain.js`, `js/reviewtext.js`, `js/retry.js`, `js/roast.js`, `js/roasttext.js`) never import it. `PREF.voice` (`js/looks.js`) is the pick; `app.js` `voiceBits`/`voiceLine`/`vsay` put the lines in the review's coach box and summary, the analysis board's move feedback, Retry's verdict, the roast's cover and fix cards and the drills' "right / second try / not quite". Classic adds nothing. `e2e/coachvoice.mjs` tests each voice in both languages and the picker.
+Settings > Sound and coach: Classic (today's coach, the default), Savage, Calm GM and Friend (spec: `docs/specs/2026-12-19-coach-voices.md`). `js/voice.js` is pure (no imports) and holds each voice's lines in English and Hebrew (the Hebrew is written, not translated: the Friend speaks Israeli teenage chat), the slots (`open.<label>`, `his.<label>`, `retry.*`, `key`, `won`/`lost`/`drew`, `roast.in`/`roast.out`, `drill.*`, `sign`), `tone`, `opener`, `signoff`. A voice is a tone layer: its lines never state a chess fact (no square, number or piece: `tests/voice.test.mjs` scans them), and the generators of the facts (`js/explain.js`, `js/reviewtext.js`, `js/retry.js`, `js/roast.js`, `js/roasttext.js`) never import it. `PREF.voice` (`js/looks.js`) is the pick; `app.js` `voiceBits`/`voiceLine`/`vsay` put the lines in the review's coach box and summary, the analysis board's move feedback, Retry's verdict, the roast's cover and fix cards and the drills' "right / second try / not quite". Classic adds nothing. `e2e/coachvoice.mjs` tests each voice in both languages and the picker.
 
 ## Checking lines
 
@@ -146,42 +165,57 @@ The Hebrew words are one list, `docs/he-glossary.md` (its banned words are code 
 
 ## The day plan
 
-Today is built from seven blocks (Calculation, Tactics, Your games, Endgames, Lesson, Openings, Play, in that order) that get minutes for the hours he picks
-(specs: `docs/specs/2026-12-16-day-plan.md`, `docs/specs/2026-12-19-today-plan.md`). The hours are one button in the header. Each block is one line ("3 tasks ·
-45 min", `section.pblock[data-block]`) that opens on a tap to show its tasks and its Start. A session started from the plan takes its planned count
+Today is four steps: Learn 1, rated games each reviewed straight after, Learn 2, one more game (specs: `docs/specs/2026-12-22-ui-plan.md`,
+"Step 2"; the fitting: `docs/specs/2026-12-16-day-plan.md`). One main button does the next thing. `js/day.js` (pure) maps the planner's
+queues onto the steps and picks the next one; `js/todayui.js` draws Today, the game's page (`#dayplay`) and Day done (`#daydone`). The hours
+(Settings > Training) pick the shape of the day. A session started from the plan takes its planned count
 (`S.planCap`, `planTake`), says "3 for today (20 waiting)" and ends on "Next in plan". A prep tree's new moves (none today) come first in Openings, paced to a dated
-prep's game (`treeBudget`). `js/plan.js` is pure: `plan({ hours, queues, pace, mustDos, done })`, `ewma`, the active-time timer. `js/app.js` builds the queues in `vToday`, and every session calls `paceStart(kind, items)` / `paceStop(items)` (`resultScreen` and a route change stop it). Saved in `S.meta.dayHours`, `S.meta.pace` and `daily().blockSecs` / `blockItems`; all default safely when absent. Calculation drill A plugs in at `bcDueCount` in `vToday`. Hebrew: `js/i18n-he-plan.js`.
+prep's game (`treeBudget`). `js/plan.js` is pure: `plan({ hours, queues, pace, mustDos, done })`, `ewma`, the active-time timer. `js/app.js` builds the queues in `dayState`, and every session calls `paceStart(kind, items)` / `paceStop(items)` (`resultScreen` and a route change stop it). Saved in `S.meta.dayHours`, `S.meta.pace` and `daily().blockSecs` / `blockItems`; all default safely when absent. Calculation drill A plugs in at `bcDueCount` in `dayState`. Hebrew: `js/i18n-he-plan.js`.
+
+## Games, Learn and Profile
+
+Three pages of one design (`docs/specs/2026-12-22-ui-plan.md`, "Step 5"): a title, at most one main button, then plain rows; long lists folded.
+`js/gamesui.js`, `js/learnui.js` and `js/profileui.js` are the pure HTML, `css/pages.css` the styles, the wiring is in `js/app.js`.
+
+- Games (`#games`): the newest first, by day, 15 at a time and "Show more". A row is result, opponent, opening, reviewed or not; a tap opens the
+  review. "Review your last game" only when a game waits. Filters and search behind "Filter and search"; Analysis board and Import are rows.
+- Learn (`#train`): the next thing to learn (the planner Today uses, `js/day.js`) and four rows: Puzzles (`#puzzles`: the drills in four folded
+  groups), Structures (the structure of the week, `#structure`, "N of 7 done"; the master games `#models` are a row there), Endgames
+  (`#endgames`) and Lessons (`#lessons`). The old `#tr-` addresses land on these.
+- Profile (`#me`, the round button): rating and level, this week in three facts, at most 3 weak spots (a tap trains one), the skills card, rows.
+
+Tests: `tests/pages.test.mjs`, `e2e/pages5.mjs`.
 
 ## One truth about him
 
-Every number the screens show about the player, and the one name of each weak spot, come from `js/stats.js` (spec: `docs/specs/2026-12-19-one-truth.md`). It is pure: `snapshot(save)` gives This week (today and the 6 days before, its dates shown) and Last week, the rating line of the last 40 games (`ratingRecent`), the villains (each weak-spot kind this week against usually) and Past weeks (calendar weeks, `calWeeks`, which the roast's cover and trend read too). The rating of a window is A → B: after the last game before it, then after its last game (`ratingSpan`; `myElo` is the rating after the game). "blunders a game" is `blundersOf` (labelCounts); a weak spot's "times" are costly moves by `FIX_KEY` (`kindOf`, `kindCounts`). `NAMES` is the glossary (one name per idea, Hebrew in `js/i18n-he-stats.js`), `mustLabel` Today's Must chip, `lvText`, `LV_NOTE` and `MUST_NOTE` the level and Must wording. `app.js` builds the save (`saveOf()`) and formats; it counts nothing itself (`tests/stats.test.mjs` guards that). Me is the rating, Your focus (`focusSpots()`, one tap to each drill), This week and Details (`#me-spots`, `#me-weeks`, `#me-ratings`, `#me-level`, `#me-lines`, `#me-data`). Tests: `tests/stats.test.mjs` (Or's numbers with `CT_BACKUP`), `e2e/truth.mjs` part 2.
+Every number the screens show about the player, and the one name of each weak spot, come from `js/stats.js` (spec: `docs/specs/2026-12-19-one-truth.md`). It is pure: `snapshot(save)` gives This week (today and the 6 days before, its dates shown) and Last week, the rating line of the last 40 games (`ratingRecent`), the villains (each weak-spot kind this week against usually) and Past weeks (calendar weeks, `calWeeks`, which the roast's cover and trend read too). The rating of a window is A → B: after the last game before it, then after its last game (`ratingSpan`; `myElo` is the rating after the game). "blunders a game" is `blundersOf` (labelCounts); a weak spot's "times" are costly moves by `FIX_KEY` (`kindOf`, `kindCounts`). `NAMES` is the glossary (one name per idea, Hebrew in `js/i18n-he-stats.js`), `mustLabel` Today's Must chip, `lvText`, `LV_NOTE` and `MUST_NOTE` the level and Must wording. `app.js` builds the save (`saveOf()`) and formats; it counts nothing itself (`tests/stats.test.mjs` guards that). Profile (`#me`) is the rating and level, This week, Your focus (`focusSpots()`, one tap to each drill), the skills card and rows (`#me-spots`, `#me-weeks`, `#me-ratings`, `#me-level`, `#me-lines`, `#me-data`, `#extras`, `#settings`). Tests: `tests/stats.test.mjs` (Or's numbers with `CT_BACKUP`), `e2e/truth.mjs` part 2.
 
 Skill ratings and insights (spec: `docs/specs/2026-12-18-skills.md`). Each game's facts (both sides' loss in each lens, the duel inputs) are made by
 `js/skills.js` `factsOfGame` in a module worker (`js/skillwork.js`; idle slices where workers fail), kept on the game document as `skf` with `skfv`
 (SKV.CLSV.LABV) and its labels' signature; `setLabels` asks for them again. `js/stats.js` owns the window ("your last 4 weeks", `SKILL_DAYS`), the week
 ends (`weekEnds`) and the names (`SKILL_NAMES`), and gives `skillsNow` (every row, the trend, Converting's rate), `skillDuels`, `skillWeek` (the skill of
-the week and the insights, once at the week change, `S.meta.skillWeek`) and `skillHistory` (`S.meta.skillWeeks`). Me has a compact card between Your
-focus and This week; the rows are on `#me-skills`, each skill's detail on `#skill-<id>`. The day plan's entry is `skillEntry` (first in its block, never a
+the week and the insights, once at the week change, `S.meta.skillWeek`) and `skillHistory` (`S.meta.skillWeeks`). Profile has a compact card after Your
+focus; the rows are on `#me-skills`, each skill's detail on `#skill-<id>`. The day plan's entry is `skillEntry` (first in its block, never a
 must-do), added through js/plan.js's one hook (`withSkill`). Words: `js/skilltext.js`, Hebrew `js/i18n-he-skills.js`. Seeds: `node tools/seeds_all.mjs` (below).
 The Skills page `#me-skills` is a card per skill (an estimated rating, its trend, the moments behind it, one action): `js/skillui.js` (pure) and `skillWeekly` / `skillMoments` in js/stats.js.
 Tests: `tests/skills.test.mjs`, `tests/skillui.test.mjs`, `tests/skills-he.test.mjs`, `e2e/skills.mjs`, `e2e/skillsui.mjs`.
 
 ## Looks
 
-Four looks (Club Night, Arcade, Study, Classic), each light and dark, picked in Settings (`docs/specs/2026-12-17-looks.md`). A look is `css/look-<id>.css`:
+Four looks (Club Night, Arcade, Study, Classic), each light and dark, picked in Settings > Look and text (`docs/specs/2026-12-17-looks.md`). A look is `css/look-<id>.css`:
 tokens under `[data-look=<id>]` (Classic's also under `:where(:root)`, the fallback); `css/base.css` uses only those tokens. `js/looks.js` holds the names, boot
 colours, font links and the prefs migration; the head script in `index.html` sets `data-look`/`data-theme` before first paint. `CT_LOOK=<id>` runs any e2e file under a look.
 
-Board and pieces (Settings): 23 sets drawn in code in `art/` (artgen2, exported by `art/export_app.py`; the app never runs Python): sprites `lib/cm-assets/pieces/<id>.svg`,
+Board and pieces (Settings > Board and pieces): 23 sets drawn in code in `art/` (artgen2, exported by `art/export_app.py`; the app never runs Python): sprites `lib/cm-assets/pieces/<id>.svg`,
 boards `img/boards/<id>.webp`, tiles and the list `img/sets/` (`sets.json`, gallery order), move-label badges `img/marks/<label>.webp`. `PREF.set` is `look` (the look's own:
 club, arcade, study, or Classic for the Classic look), `classic` (the old pieces on `PREF.board`) or a set id; `js/board.js` resolves it with `data-look`, shows the board image
 under transparent squares and restyles the boards on screen when the set or the look changes (`assetsCache: false`). `sw.js` caches sprites and boards when first used in
 `ART` (kept across versions): bump `ART` when the art is re-exported. `e2e/art.mjs` tests it.
 
-Set skins: with "Match the app to the set" on (`PREF.setSkin`, default on; Settings under Board and pieces) and one of the 20 extra sets chosen, `<html data-skin=<id>>`
+Set skins: with "Match the app to the set" on (`PREF.setSkin`, default on; Settings > Board and pieces) and one of the 20 extra sets chosen, `<html data-skin=<id>>`
 (the head script for the first paint, `applyPrefs` on a change) gives the whole app that set's colours over the look (`css/set-skins.css`, one hand-written block
-per set in plain hex, plus the looks' private colours mapped to it), the set's mode (`data-theme`; Settings -> Colours says "Set by <set>") and a display font for
-page titles, Today's headline and big numbers (`#skinfont`, a Google Fonts family with Hebrew). `SKINS` in `js/looks.js` holds each set's mode, boot colour and
+per set in plain hex, plus the looks' private colours mapped to it), the set's mode (`data-theme`; Settings > Look and text, Colours, says "Set by <set>") and a display font for
+page titles, headlines and big numbers (`#skinfont`, a Google Fonts family with Hebrew). `SKINS` in `js/looks.js` holds each set's mode, boot colour and
 font; `tests/skins.test.mjs` checks every skin against the looks' contrast rules and the head script against `SKINS`; `e2e/skins.mjs` tests it (shots `skin-<id>-*`).
 
 Our own pictures (drawn in `art/`, exported by `art/export_app.py`): the weekly roast's stickers `img/stickers/<card id>.webp` (256 px), the opening crests
@@ -190,16 +224,16 @@ a tree: Or's caro, d, dragon, gr, white, Bini's Scandinavian and Grünfeld, the 
 `scoreOf`/`endFace`/`cheers` an end screen's headline), the alt text in English and Hebrew and the `<img>` (lazy, its width and height, `data-pic`); styles
 `css/pics.css` (frames and borders in tokens; the pictures keep their colours). Each roast card has its sticker; the tree cards, the opening panel (beside the
 tree's name) and the prep page's part titles their crests; the coach sits in the coach box of the review and the analysis board (one `<img>` per box, its
-picture swapped: `coachFig`), on end screens (`resultScreen`: proud from 80%, happy from half, thinking below) and empty states; Settings -> Comfort ->
+picture swapped: `coachFig`), on end screens (`resultScreen`: proud from 80%, happy from half, thinking below) and empty states; Settings > Sound and coach ->
 "Show the coach" (`PREF.coach`, default on; `body[data-coach=off]`). The effects are in `js/motion.js` (off under reduced motion, and under webdriver
 without `?motion`): the sticker's slap, sparkles on a Brilliant badge and a crack on a Blunder badge (once per move), confetti (a drill session with 80% or
-more right, a lesson's first finish or a repeat at 100%, a rank-up (once per rank), a won sparring play-out), a flame on Today when the day's plan is done; CSS animations from a few nodes, no work per frame.
+more right, a lesson's first finish or a repeat at 100%, a rank-up (once per rank), a won sparring play-out), a flame on the Day done page; CSS animations from a few nodes, no work per frame.
 The service worker caches the pictures when first used (ART), never in the precache. Tests: `tests/pics.test.mjs`, `e2e/artwire.mjs` (shots `artwire-*`);
 `node tools/perf.mjs --parts cold,fx --devices phone --runs 1` fires each effect with motion on and reports its long tasks.
 
 ## Games from Lichess
 
-A profile's games come from Chess.com, Lichess or both (Settings, Games to bring in: `S.meta.source`, `S.meta.ccUser`, `S.meta.liUser`; a new Lichess
+A profile's games come from Chess.com, Lichess or both (Settings > Your chess accounts, Games to bring in: `S.meta.source`, `S.meta.ccUser`, `S.meta.liUser`; a new Lichess
 name is checked with `GET /api/user/<name>` first). Spec: `docs/specs/2026-12-19-new-users.md` D2. `js/sites.js` is pure: the export's URL
 (`gamesUrl`: the first import asks for the last 90 days, 100 games, newest first; a sync asks `since` the cursor, 30 games, oldest first; `pgnInJson`,
 `clocks`, `evals`, `accuracy`, `opening`, `perfType` from the speed setting), the NDJSON body read as it arrives (`readNdjson`, which also says whether
@@ -212,7 +246,7 @@ centipawns and mates from White's side, one position later than Lichess numbers 
 new speeds ask as a first import again. `g.lev` orders a batch (`queueOrder`) and seeds the deep check (`levPlies`: the positions Lichess flags and
 the quick pass does not); the app's own analysis always runs and replaces it. Each site is its own rating series: every rating number (Me, This
 week's A -> B, the rating line, the skills' anchor, the roast's cover) reads the main site's (`mainSite()`: the only site, or for a player on both
-`S.meta.mainSite`, Settings' Main site, by default the one with the most rated games in 90 days, kept); Me shows the other site's rating small beside
+`S.meta.mainSite`, the Main site row of Settings > Your chess accounts, by default the one with the most rated games in 90 days, kept); Me shows the other site's rating small beside
 it (`js/stats.js` `onSite`, `siteRating`, `mainSiteOf`). Tests: `tests/lichess.test.mjs` (the recorded fixture
 `tests/fixtures/lichess-penguingim1.ndjson`; no network), `e2e/lichess.mjs` (lichess.org mocked).
 
@@ -220,7 +254,7 @@ it (`js/stats.js` `onSite`, `siteRating`, `mainSiteOf`). Tests: `tests/lichess.t
 
 From 1600×760 px (`DESK_QUERY` in `js/desk.js`; `docs/specs/2026-12-19-desktop.md`), tuned for a 3440×1440 monitor: board screens put the board top to bottom on
 the left and the top bar, text and action bar in one 72ch column on the right (the bar right under the text; the board stays left in Hebrew); lists in a session
-are one 72ch column with their bar; Today has three columns (`.today-next`, `.today-plan`, `.today-side`); Games and Me show their page in an aside beside the
+are one 72ch column with their bar; Today puts the steps beside the day's details and its button (`.t2cols`); Games and Profile show their page in an aside beside the
 detail it opens (`deskSplit`/`deskAttach` in `js/app.js`: a game's summary, the weekly report and the `ME_PAGES`). Text scales with the height: every font size
 is `calc(Npx*var(--desk-scale,1))`, 1 below desktop mode, so after adding CSS with a px font size run `node tools/desk_scale.mjs` (`tests/desk.test.mjs` fails
 until then). `e2e/desktop.mjs` checks every route at 3440, 2560 and 1920 (shots `desktop-<screen>-3440[-he]`).
@@ -232,10 +266,10 @@ until then). `e2e/desktop.mjs` checks every route at 3440, 2560 and 1920 (shots 
     npm run e2e                                  # Playwright: smoke (every route, phone and computer, English and Hebrew, about 2 minutes), e2e/fixa.mjs (practice queues), e2e/cards.mjs (move cards; CT_CARDS=7,8,9,11 picks tests) e2e/fixb.mjs (lessons, endgames, the Hebrew sweep) and e2e/plan.mjs (the day plan; `CT_E2E=plan,smoke` runs just those files, `CT_ONLY=phone-he` picks devices)
     CT_BACKUP=~/Downloads/chess-trainer-backup-2026-12-15.json npm run e2e    # the same again after loading a backup
     npm run test:rules                           # firestore.rules against the Firestore emulator (needs Java 11+; skips with a message without it): own docs only, approved verified emails only, and the ready-but-off open sign-up mode. Nothing is deployed from the repo
-    CT_E2E=ready npm run e2e                     # the daily calendar reminder (js/remind.js: an .ics download, daily, Asia/Jerusalem) and Delete my data (Settings, only on localhost with ?deldata)
+    CT_E2E=ready npm run e2e                     # the daily calendar reminder (js/remind.js: an .ics download, daily, Asia/Jerusalem) and Delete my data (Settings > Account and data, only on localhost with ?deldata)
 
 `e2e/` serves the repo on a free localhost port and opens `?dev` (memory mode, no sign-in; Firebase still loads from gstatic, so it needs network).
-On `?dev` the "Bring over your progress" card (Today) and the backup input (Settings) load a backup into memory (`loadBackupMemory` in `js/app.js`, `importBackupMemory` in `js/store.js`); in `db` mode they work as before. Screenshots go to `e2e/shots/` (ignored). Helpers (`launch`, `openApp`, `loadBackup`, `errors`, `noHorizontalScroll`, `shot`, `hebrewSweep`, and for Today `openBlock`, `startBlock`, `setHours`, `todayRows`) are in `e2e/helpers.mjs`.
+On `?dev` the "Bring over your progress" card (Today) and the backup input (Settings > Account and data) load a backup into memory (`loadBackupMemory` in `js/app.js`, `importBackupMemory` in `js/store.js`); in `db` mode they work as before. Screenshots go to `e2e/shots/` (ignored). Helpers (`launch`, `openApp`, `loadBackup`, `errors`, `noHorizontalScroll`, `shot`, `hebrewSweep`, and for Today `openBlock`, `startBlock`, `setHours`, `todayRows`) are in `e2e/helpers.mjs`.
 
 Games that arrive by themselves (`js/sync.js`, `fetchNew`/`pumpQueue` in `js/app.js`): in memory mode (`?dev`) the fetch only runs with `?dev&sync` and after a backup is loaded; chess.com is mocked in the browser tests by request interception (`e2e/sync.mjs`). `engine.search(fen, { bg: true })` is a background search: screens are served first, `engine.hold()`/`release()` keep background work out while a coach game or a timed drill is open.
 
@@ -247,7 +281,7 @@ never again; offline stops the pass quietly; a 429 or a server error backs off (
 `fair_play_violations` (not `closed` or `closed:abuse`, which get a neutral note in the review) shows the badge wherever it is listed and in the review, and its result is left
 out (`resGames`, `FP.tally`): win/draw/loss counts, points, rating and score trends, the opening scores, the price of 1...d5, the roast's results lines (`roastWeek`/`weekRows`
 `voidIds`) and the expected-score numbers; his mistakes in it stay (weak spots, drills, His threats, villains, the review, the roast's move cards). A one-time toast
-(`S.meta.fpSeen`) and a line on Today for 7 days; Settings: "Count games against closed cheaters" (`S.meta.fpCount`, off). Memory mode only with `?dev&fp` (`&fpgap=ms`, `&fpbackoff=ms`).
+(`S.meta.fpSeen`) and a line on Today for 7 days; Settings > Your chess accounts: "Count games against closed cheaters" (`S.meta.fpCount`, off). Memory mode only with `?dev&fp` (`&fpgap=ms`, `&fpbackoff=ms`).
 Tests: `tests/fairplay.test.mjs` (mocked fetch), `e2e/fairplay.mjs` (Chess.com mocked by request interception; shots `fairplay-list-*`, `fairplay-review-*`, `fairplay-toast-*`, `fairplay-today-*`).
 
 Engine lines (`js/pv.js`): a node-limited search often stops on a bound info line (`lowerbound`/`upperbound`) whose PV is 1-2 plies; `pickLines` keeps the last exact line of the same move and multipv instead when it is at most 2 plies shallower, else the bound line stays, flagged `bnd: 'lower'|'upper'` (White's point of view). `engine.search(fen, { full: true })` (the stored analysis: `analyseQuick`, `deepCheck`) searches a bound first line again (`exactFirst`) and extends any line still under 6 plies from where it ends (`lineOk`: 6+ plies, a tablebase line, or it ends the game); a failing extra search leaves the search's own answer. The quick pass gives his and his opponent's positions the same budget (`quick`), and the deep re-check also takes his moves by the rule for Or's (`recheckPlies` rule 3, at most 4 extra positions a game). Stored games analysed before carry no `anav`: `repairKick` in `js/app.js` extends their short first lines in the background (`repairGame`; stamped when none is left, else tried again at up to 2 later starts, `anavTry`; memory mode only with `?dev&repair`, `e2e/pvfix.mjs`). The seed files are repaired offline with native Stockfish:
@@ -359,7 +393,7 @@ his games' positions and the memo caches are kept across starts in IndexedDB (`j
 so a code change starts it empty), and while the first start waits on the network the trees are walked and the seed's moments worked out
 (`bootWarm`). A memoised function gets an `id` (kept by dcache) only when its module is in `CODE` of `js/dcache.js`; the cache's key starts
 with `js/version.js` V, which a release bumps with `sw.js` V (the test checks they agree). The engine (`js/engine.js`): the full engine
-on computers and on phones with 6 GB or more, lite on smaller phones (or as chosen in Settings); the full engine's build is decided once per
+on computers and on phones with 6 GB or more, lite on smaller phones (or as chosen in Settings > Engine and credits); the full engine's build is decided once per
 device (`engineFullBuild`: threaded where the page is isolated) and never downloaded twice; the first visit (no service worker, so no
 isolation) runs lite until the full one is cached. Nothing downloads at startup: background work waits for `engine.allowBackground()` (the
 first screen up and the page idle); on a returning computer whose full engine is not cached yet it may download it then, unless the
@@ -399,6 +433,10 @@ value, written last): a rating or other number both sides changed (`puz.rating`,
 `CT_E2E=slownet npm run e2e` (slow 4G, lossy, Firestore hanging, the sign-in check hanging, a fresh device and the way out; a stale start where the
 other device saved newer cards and settings; an offline session closed and reopened; a partial copy; the sign-in answers).
 
+## Slow puzzles
+
+Learn > Puzzles > Tactics > 5 slow puzzles (`#slow`, `docs/specs/2026-12-22-slow-puzzles.md`): 5 positions a day, no clock and no streak. At most 2 are missed moments of his own games, the rest come from the puzzle files at or a little above his level, more often from themes he misses, and at least one is a quiet move when the files hold one. The same day always gives the same 5, a solved puzzle rests 60 days, a set left halfway continues, and a missed position returns by the deck of missed ones. `js/slowpz.js` is the pure part (Today asks `slowStatus(S.meta, date)` -> `{ waiting, left, href }`), `js/slowpzui.js` the screens, Hebrew in `js/i18n-he-slowpz.js`; tests in `tests/slowpz.test.mjs` and `e2e/slowpz.mjs`.
+
 ## See it blind
 
-Board visualisation without a board (`docs/specs/2026-12-19-visualise.md`): Train > See it blind. Five drills, each with its own level (1 to 8, up at 80% right, down at 40%): Squares (colours, diagonals, knight moves, timed), Paths (knight, bishop and king distances), Follow the moves (a position from his games or lines, then 2 to 8 moves as text, then questions), Blind puzzles (mate in 1 or 2 and one-move tactics as a piece list) and Your lines, blind (a learned line said with no board; a clean recitation grades its cards Good once a day). A sixth mode is a whole blind game against the computer (his colour, the play-out's strengths, the normal start or a midgame from his games) that ends by revealing the board and can be reviewed on the analysis board. Shared: the move picker (`pickerPress`, `resolveMove` in `js/blind.js`), a 2 s peek that costs 3 points, a score and a streak per drill, and the summary after each round. Progress is `S.meta.see`. A switch on the Train page puts one round a day in the Calculation block of Today. The questions and levels are pure (`js/blind.js`, `tests/blind.test.mjs`), the words are `js/blindtext.js` with Hebrew in `js/i18n-he-blind.js`, the screens are `js/blindui.js`, the styles `css/blind.css`, the browser test `e2e/blind.mjs`.
+Board visualisation without a board (`docs/specs/2026-12-19-visualise.md`): Learn > Puzzles > See it blind. Five drills, each with its own level (1 to 8, up at 80% right, down at 40%): Squares (colours, diagonals, knight moves, timed), Paths (knight, bishop and king distances), Follow the moves (a position from his games or lines, then 2 to 8 moves as text, then questions), Blind puzzles (mate in 1 or 2 and one-move tactics as a piece list) and Your lines, blind (a learned line said with no board; a clean recitation grades its cards Good once a day). A sixth mode is a whole blind game against the computer (his colour, the play-out's strengths, the normal start or a midgame from his games) that ends by revealing the board and can be reviewed on the analysis board. Shared: the move picker (`pickerPress`, `resolveMove` in `js/blind.js`), a 2 s peek that costs 3 points, a score and a streak per drill, and the summary after each round. Progress is `S.meta.see`. A switch in that group puts one round a day in the Calculation block of Today. The questions and levels are pure (`js/blind.js`, `tests/blind.test.mjs`), the words are `js/blindtext.js` with Hebrew in `js/i18n-he-blind.js`, the screens are `js/blindui.js`, the styles `css/blind.css`, the browser test `e2e/blind.mjs`.

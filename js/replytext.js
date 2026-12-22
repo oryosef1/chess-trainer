@@ -8,26 +8,19 @@ export const T = {
   // the three questions, the strip above the board
   habit1: 'My checks', habit2: 'My captures', habit3: 'His checks & captures', habitLabel: 'Before every move, ask three questions',
   // the two modes
-  askName: san => `You want to play ${san}. What is his best answer?`,
-  askSafe: san => `You want to play ${san}. Is it safe?`,
-  youMove: 'Move his pieces and find his best answer.',
+  askName: san => `You want ${san}. What is his best answer?`,
+  askSafe: san => `Is ${san} safe?`,
   safe: 'Safe', notSafe: 'Not safe',
-  showHim: 'It is not safe. Now show his answer on the board.',
+  showHim: 'Now play his best answer.',
   // the answers
-  right: 'Yes, that is why it was a mistake.',
-  rightAlt: san => `Yes, that works too. His best answer was ${san}.`,
-  wrong: san => `Not quite. His best answer is ${san}.`,
-  wrongSafe: san => `It was not safe. His answer ${san} punishes it.`,
+  also: san => `His best answer was ${san}.`,
+  notWasSafe: 'It was not safe.',
   rightSafe: 'Yes, it is safe.',
   wrongNotSafe: 'It was safe: he has no answer that punishes it.',
   temptFails: san => `He can play ${san}, but it does not hurt you.`,
   better: san => `The better move was ${san}.`,
-  betterNo: san => `${san} is the safe move here.`,
-  gameFound: san => `In your game he found ${san}.`,
-  gameNot: 'In your game he did not find it.',
-  gameMove: san => `In your game you played ${san}.`,
-  showBetter: 'Show the better move', showMine: 'Show my move', showHisAnswer: 'Show his answer',
-  comesBack: 'This one comes back tomorrow.',
+  showBetter: 'Show the better move', showHisAnswer: 'Show his answer', showMe: 'Show me',
+  comeBack: 'The ones you missed come back tomorrow.',
   // why: one line by motif
   mate: san => `${san} is checkmate.`, mateBack: san => `${san} is a back-rank mate.`,
   mateThreat: (san, follow) => `${san} threatens mate with ${follow}.`,
@@ -53,8 +46,8 @@ export const T = {
 
 export function allSamples() {
   const out = [];
-  const one = { drillRating: [1450], askName: ['Nf5'], askSafe: ['Nf5'], rightAlt: ['Qxd4'], wrong: ['Qxd4'], wrongSafe: ['Qxd4'], temptFails: ['Qxd4'], better: ['Nd4'], betterNo: ['Nd4'],
-    gameFound: ['Qxd4'], gameMove: ['Nf5'], mate: ['Qxf7#'], mateBack: ['Rxe8#'], check: ['Qxf7+'], discovered: ['Bxc4'], threatQuiet: ['Qd5'], rightOf: [7, 10], another: [5], dueRow: [4], newRow: [3] };
+  const one = { drillRating: [1450], askName: ['Nf5'], askSafe: ['Nf5'], also: ['Qxd4'], temptFails: ['Qxd4'], better: ['Nd4'], 
+    mate: ['Qxf7#'], mateBack: ['Rxe8#'], check: ['Qxf7+'], discovered: ['Bxc4'], threatQuiet: ['Qd5'], rightOf: [7, 10], another: [5], dueRow: [4], newRow: [3] };
   for (const [k, v] of Object.entries(T)) {
     if (k === 'xp') continue; // (only as the toast, below)
     if (typeof v === 'string') { out.push(v); continue; }

@@ -1,0 +1,89 @@
+/* The new Openings pages (docs/specs/2026-12-22-ui-plan.md, step 4), on top of css/today.css (.t2): the tab, one opening, Next opponent.
+   Four text sizes: 28, 20, 17, 14. */
+.op .t2one{gap:12px}
+.op .list{margin:0}
+.op .list:empty{display:none}
+.op .item{min-height:56px}
+.op .item small{display:block;font-size:calc(14px*var(--desk-scale,1))}
+.op .item .optext{flex:1;min-width:0}
+.op .item .optext b{display:block}
+.op .oprow .meter{display:block;margin:6px 0 0}
+.op .oprow .meter i{display:block;height:100%}
+.op .oprole + small{margin-top:0}
+.opdot{font-style:normal}
+.op .opline{font-size:calc(14px*var(--desk-scale,1));color:var(--soft);margin:-6px 0 0}
+.op .oppend{font-size:calc(14px*var(--desk-scale,1));color:var(--soft)}
+.op .oppend a{display:inline-flex;align-items:center;min-height:44px;font-weight:700}
+.op .tag.win{color:var(--soft)}   /* (green and red only mean right and wrong) */
+
+/* chapters: closed rows with their progress */
+.op .tgroup{margin:0;border-top:1px solid var(--line)}
+.op #opchapters > .tgroup:last-child{border-bottom:1px solid var(--line)}
+.op .tgroup summary{min-height:52px}
+.op .tgroup summary b{font-weight:600}
+.op .tgroup h3{margin:10px 2px 4px;font-size:calc(14px*var(--desk-scale,1));color:var(--soft);font-weight:700}
+.op .tgroup .list{margin:4px 0 10px}
+
+/* the one quiet row for the rarely used */
+.op .opmore{margin:0}
+.opmore > summary,.lmore > summary{display:flex;align-items:center;gap:6px;min-height:48px;cursor:pointer;list-style:none;color:var(--soft);font-weight:600}
+.opmore > summary::-webkit-details-marker,.lmore > summary::-webkit-details-marker{display:none}
+.opmore > summary::before,.lmore > summary::before{content:'▸';width:18px;transition:transform .15s}
+.opmore[open] > summary::before,.lmore[open] > summary::before{transform:rotate(90deg)}
+html.rtl .opmore:not([open]) > summary::before,html.rtl .lmore:not([open]) > summary::before{transform:rotate(180deg)}
+.opmorebody{display:flex;flex-direction:column;gap:12px;padding:0 0 8px}
+.opmorebody > *{margin:0}
+.opmorebody > .card{margin:0}
+.opmorebody .note{font-size:calc(14px*var(--desk-scale,1))}
+.opmorebody h3{font-size:calc(17px*var(--desk-scale,1));margin:0}
+.op .opfacts{display:flex;flex-wrap:wrap;gap:4px 12px;font-size:calc(14px*var(--desk-scale,1));color:var(--soft)}
+.op #alapin .item{box-shadow:none}
+
+/* a line's page (the board screen): its closed "More", and the one sentence of the plan */
+.lmore{margin:4px 0 0}
+.lmore h3{margin:14px 0 8px}
+.bs .lmore > summary,.bs .lmore h3{font-size:calc(17px*var(--desk-scale,1))}
+.bs .demo span{font-size:calc(17px*var(--desk-scale,1))}   /* (the step counter of a shown line: one of the four sizes) */
+
+/* Next opponent: a page with a top bar (no tabs), so nothing under it redraws while he types; the same rows */
+main:has(> .t2.opp){padding:8px 16px env(safe-area-inset-bottom)}
+.t2.opp{min-height:calc(100svh - 76px)}
+.opp .t2act{bottom:0;padding-bottom:calc(8px + env(safe-area-inset-bottom))}
+.opp h2{display:flex;align-items:center;gap:8px}
+.opp .field{width:100%;margin:0;font-size:calc(17px*var(--desk-scale,1))}
+.opp .chips{margin:0;flex-wrap:wrap}
+.opp .chips button{min-height:44px;font-size:calc(17px*var(--desk-scale,1))}
+.opp .row{margin:0}
+.opp .note,.opp .soft,.opp small,.opp .tag,.opp label{font-size:calc(14px*var(--desk-scale,1))}
+.opp .item b,.opp .helpbox p,.opp .msg,.opp .sc-line{font-size:calc(17px*var(--desk-scale,1))}
+.opp .msg:empty{display:none}
+.opp a.opelse{display:flex;align-items:center;min-height:48px;color:var(--soft);font-weight:600;font-size:calc(17px*var(--desk-scale,1));text-decoration:underline;text-underline-offset:4px}
+.opp .list.pwrong > p{margin:0;padding:12px 14px}
+.opp .prephead{margin-top:6px}
+.opp .prepline .meter{margin-bottom:2px}
+.opp .btnlink,.opp .opblock .row button,.opp .opmore .row button{font-size:calc(17px*var(--desk-scale,1));min-height:44px}
+.opp .opform,.opp .opfor,.opp .prephead,.opp .prepart,.opp #scout,.opp #scform,.opp .opblocks{display:flex;flex-direction:column;gap:10px}
+.opp #scform:empty{display:none}
+.opp .opblocks{gap:0}
+.opp .opwho{display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:calc(20px*var(--desk-scale,1));font-weight:600}
+.opp .prepline,.opp .item{text-align:start}
+.opp .pl-moves{font-size:calc(17px*var(--desk-scale,1))}
+
+@media (max-width:999px){
+  body:has(main#view > .t2.opp) .savestate{bottom:calc(env(safe-area-inset-bottom) + 76px)}
+  body:has(main#view > .t2.op:not(.opp)) .savestate{bottom:calc(var(--tabs-h) + env(safe-area-inset-bottom) + 126px)}
+  body:has(main#view > .t2.op:not(.opp) .t2quiet) .savestate{bottom:calc(var(--tabs-h) + env(safe-area-inset-bottom) + 176px)}
+}
+@media (min-width:1000px){
+  main > .t2.op{max-width:560px;margin:0 auto}
+  .t2.op .t2act{position:static;margin:4px 0 0;padding:0;border:0;background:none}
+}
+/* a very wide screen: a tab page uses at least 70% of it (Or 2026-12-21), so the openings stand side by side (the id outweighs base.css desktop mode) */
+@media (min-width:3000px){
+  body:not(.session):not(.setup) main#view > .t2.op[data-page=openings]{max-width:2440px}
+  .t2.op[data-page=openings] #oprows{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr)}
+  .t2.op[data-page=openings] #oprows > .item{border-top:0;border-inline-start:1px solid var(--line)}
+  .t2.op[data-page=openings] #oprows > .item:first-child{border-inline-start:0}
+  .t2.op[data-page=openings] :is(.opmore,.t2act){width:100%;max-width:1080px;align-self:flex-start}
+}
+@media (max-width:700px){.bs .lmore :is(button,a,summary){scroll-margin-top:58vh;scroll-margin-bottom:14vh}}   /* (as .opn in base.css: between the board and the buttons) */

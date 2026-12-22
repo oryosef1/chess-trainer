@@ -4,7 +4,7 @@
 import { chromium } from 'playwright';
 import { existsSync } from 'node:fs';
 import { Chess } from '../lib/chess.js';
-import { launch, openApp, loadBackup, errors, startBlock, setHours, todayRows } from './helpers.mjs';
+import { launch, openApp, loadBackup, errors, startBlock, setHours } from './helpers.mjs';
 
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const go = async (page, h, wait = 900) => { await page.evaluate(h => { location.hash = h; }, h); await page.waitForTimeout(wait); };
@@ -48,7 +48,7 @@ export async function flow({ url, browser }) {
     check('T1: an idle Today is drawn again', !(await kept()));
     for (const blk of ['openings', 'tactics']) {
       if (await page.$('.topbar .x')) { await page.click('.topbar .x'); await sleep(1200); } else await go(page, 'today', 1500);
-      if (!(await startBlock(page, blk))) { check(`T1 ${blk}: the row is on Today`, false, await page.evaluate(() => location.hash + ' ' + [...document.querySelectorAll('[data-blk]')].map(r => r.dataset.blk))); continue; }
+      if (!(await startBlock(page, blk))) { check(`T1 ${blk}: the block starts`, false, await page.evaluate(() => location.hash)); continue; }
       await sleep(2500);
       const w = await where(page); await mark();
       await page.evaluate(() => __ct.routeIdle()); await sleep(600);
@@ -57,28 +57,15 @@ export async function flow({ url, browser }) {
     if (await page.$('.topbar .x')) { await page.click('.topbar .x'); await sleep(1200); }
   }
 
-  // T4, T6: Today's counts are what is planned, "+N tomorrow" counts only rows with a chip; the last-loss review is on the 1- and 2-hour days
-  if ((on('T4') || on('T6')) && backup) {
-    await go(page, 'today', 1500);
-    const rows = () => todayRows(page);
-    const pl = () => page.evaluate(() => __ct.lastPlan.blocks.map(b => ({ id: b.id, entries: b.entries.map(e => ({ id: e.id, n: e.n, planned: e.planned, over: e.over })) })));
-    for (const h of [5, 1, 2]) {
-      await setHours(page, h); await sleep(300);
-      const R = await rows(), P = await pl();
-      if (h === 5) {
-        const g = R.find(r => r.blk === 'games'), pg = P.find(b => b.id === 'games').entries.find(e => e.id === 'games'), c = g && g.chips.find(x => /^Games to review: \d+/.test(x));
-        check('T4: Games to review shows the planned count', !c || Number(c.match(/\d+/)[0]) === pg.planned, JSON.stringify([c, pg]));
-        const l = R.find(r => r.blk === 'lesson'), pe = P.find(b => b.id === 'lesson').entries.find(e => e.id === 'lesson') || { planned: 0 }, lc = l && l.chips.find(x => /^Lessons due: \d+/.test(x));
-        check('T4: Lessons due shows the planned count', !lc || Number(lc.match(/\d+/)[0]) === pe.planned, JSON.stringify([lc, pe]));
-        for (const b of P) { const row = R.find(r => r.blk === b.id); if (!row) continue; const want = b.entries.reduce((a, e) => a + (e.planned > 0 ? e.over : 0), 0), got = Number((row.over.match(/\d+/) || [0])[0]);
-          check(`T4: ${b.id}: "+N tomorrow" counts only the rows with a chip (${want})`, got === want, row.over); }
-      } else {
-        const g = R.find(r => r.blk === 'games');
-        check(`T6 ${h} h: the review of the last game is in Your games`, !!g && g.chips.some(x => /^Review your last (loss|game)/.test(x)), JSON.stringify(g));
-        const rated = R.find(r => /Rated games/.test(r.text));
-        check(`T6 ${h} h: rated games wait for it`, !!rated && /after/i.test(rated.text), rated && rated.text);
-      }
+  // T6: the review of the last game comes first on the 1- and 2-hour days too, and no rated game is offered before it
+  // (T4 counted the rows of the old Today; Today shows no counts since docs/specs/2026-12-22-ui-plan.md)
+  if (on('T6') && backup) {
+    for (const h of [1, 2, 5]) {
+      await setHours(page, h); await sleep(600);
+      const r = await page.evaluate(() => { const n = __ct.lastDay.next, g = __ct.S.games[0]; return { kind: n.kind, game: n.game?.id, last: g.id, btn: document.querySelector('#daygo')?.textContent.trim() || '' }; });
+      check(`T6 ${h} h: the review of the last game comes first (${r.btn})`, r.kind === 'review' && r.game === r.last && /^Review/.test(r.btn), JSON.stringify(r));
     }
+    await setHours(page, 5);
   }
 
   // T3: the intro's detour ends when it is left: a later "find better" screen goes back to its game, not to the trophy page
@@ -115,9 +102,11 @@ export async function flow({ url, browser }) {
     const t2 = await card(), me = await page.evaluate(() => document.querySelector('#view').innerText);
     check('T12: Me says rapid and blitz games for a blitz profile', /\d+ rapid and blitz games/.test(t2) && !/\brapid games\b/.test(t2), t2);
     check('T12: the rating card says rapid and blitz', !/\d{3,4}\s+rapid(?! and)/i.test(me.replace(/\n/g, ' ')), me.slice(0, 200));
-    await go(page, 'today', 1500);
-    const rated = await page.evaluate(() => [...document.querySelectorAll('#view .item')].map(x => x.innerText).filter(x => /Rated games/.test(x)).join(' | '));
-    check('T12: the Rated games row on Today names rapid or blitz', !/Rapid on Chess\.com/.test(rated), rated);
+    // the game's page offers a game: learning done, nothing left to review
+    await page.evaluate(() => { const c = __ct, dl = c.daily(); dl.blockSecs = { ...(dl.blockSecs || {}), games: 21600, calc: 21600, tactics: 21600, openings: 21600 }; for (const g of c.S.games) c.S.reviews[g.id] = { ...(c.S.reviews[g.id] || { id: g.id, flags: {} }), done: true }; });
+    await go(page, 'dayplay', 1500);
+    const rated = await page.evaluate(() => document.querySelector('#view .t2')?.innerText.replace(/\s+/g, ' ') || '');
+    check('T12: the game page does not ask a blitz profile for rapid', /Rated, on/.test(rated) && !/\brapid\b/i.test(rated), rated);
     await page.evaluate(() => { __ct.S.meta.games = 'rapid'; });
   }
 
@@ -184,11 +173,11 @@ export async function flow({ url, browser }) {
   if (on('T2')) {
     for (const first of ['settings', 'week']) {
       await page.goto('about:blank'); await page.goto(`${url}/?dev#${first}`); await page.waitForFunction(() => window.__boot === '' && document.querySelector('#view')?.children.length > 0, null, { timeout: 30000 }); await sleep(800);
-      await page.click('.topbar .x'); await sleep(900);
+      await page.click('.topbar .x, #view .t2back'); await sleep(900);
       const a = await where(page);
       await page.goBack(); await sleep(900);
       const b = await where(page);
-      await page.click('.topbar .x'); await sleep(900);
+      await page.click('.topbar .x, #view .t2back'); await sleep(900);
       const c = await where(page);
       check(`T2 #${first}: ‹ goes to Me, Back returns, ‹ again goes to Me and the app stays open`, a.hash === '#me' && b.hash === '#' + first && c.hash === '#me' && page.url().startsWith(url), JSON.stringify([a.hash, b.hash, c.hash, page.url()]));
     }

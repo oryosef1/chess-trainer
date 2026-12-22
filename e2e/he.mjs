@@ -34,7 +34,9 @@ export async function he({ url, browser }) {
     await page.evaluate(() => { const gs = [...window.__ct.S.games].sort((a, b) => b.end - a.end); ['Hint', 'Light', 'Start', 'Random'].forEach((n, i) => { if (gs[i]) gs[i].opp = n; }); });
     const want = await page.evaluate(() => window.__ct.S.games.map(g => g.opp));
     await go(page, 'me', 500); await go(page, 'games', 1500);
-    const shown = await page.$$eval('a.item > span > b', bs => bs.map(b => ({ t: b.textContent.trim(), bdi: !!b.querySelector('bdi'), notr: !!b.querySelector('[data-notr]') || b.hasAttribute('data-notr') })));
+    // the game rows only (the Analysis board row is no opponent); the page shows 15 and "Show more" adds the rest; the rating stands beside the name
+    for (let i = 0; i < 3; i++) await click('#gmore', 400);
+    const shown = await page.$$eval('a.p5game .p5tx > b', bs => bs.map(b => ({ t: (b.querySelector('bdi') || b).textContent.trim(), bdi: !!b.querySelector('bdi'), notr: !!b.querySelector('[data-notr]') || b.hasAttribute('data-notr') })));
     const listed = shown.filter(x => x.t.length > 0);
     const strange = listed.filter(x => !want.includes(x.t));
     check('names: every opponent in Games shows exactly as written (' + listed.length + ' rows)', listed.length > 20 && strange.length === 0, strange.slice(0, 5).map(x => x.t).join(', '));
@@ -53,17 +55,12 @@ export async function he({ url, browser }) {
   }
 
   // the main screens (the ones with a name are the pictures Bini sees most)
-  const SHOTS = { today: 'today', train: 'train', games: 'games', me: 'me', settings: 'settings', lessons: 'lessons', openings: 'openings', endgames: 'endgames', roast: 'roast', analysis: 'analysis', 'me-spots': 'skills', spar: 'spar', dragon: 'opening-tree', import: 'import' };
-  const routes = 'today,train,openings,games,me,settings,dragon,white,dtree,grtree,najdorf,spar,scout,surprise,lessons,endgames,tactics,rush,vision,blind,models,trades,rookend,refute,convert,deck,play,analysis,week,roast,trophies,villains,me-spots,me-weeks,me-ratings,me-level,me-lines,me-data,import,boss,patterns,tr-mine,tr-calc,tr-openings,tr-endgames,tr-tactics,tr-play'.split(',');
+  const SHOTS = { today: 'today', dayplay: 'dayplay', daydone: 'daydone', extras: 'extras', puzzles: 'puzzles', train: 'train', games: 'games', me: 'me', settings: 'settings', lessons: 'lessons', openings: 'openings', endgames: 'endgames', roast: 'roast', analysis: 'analysis', 'me-spots': 'skills', spar: 'spar', dragon: 'opening-tree', import: 'import' };
+  const routes = 'today,dayplay,daydone,extras,puzzles,train,openings,games,me,settings,settings-training,settings-board,settings-look,settings-sound,settings-games,settings-language,settings-data,settings-engine,dragon,white,dtree,grtree,najdorf,spar,scout,surprise,lessons,endgames,tactics,rush,vision,blind,models,trades,rookend,refute,convert,deck,play,analysis,week,roast,trophies,villains,me-spots,me-weeks,me-ratings,me-level,me-lines,me-data,import,boss,patterns,tr-mine,tr-calc,tr-openings,tr-endgames,tr-tactics,tr-play'.split(',');
   for (const r of routes) {
     await go(page, r, r === 'today' ? 2200 : 1100);
     await see(r, SHOTS[r] ? `he-${SHOTS[r]}-phone` : null);
   }
-  // Today: every block open in turn
-  await go(page, 'today', 2200);
-  for (const b of await page.evaluate(() => [...document.querySelectorAll('.plan .pbh')].map(h => h.dataset.blk))) { await click(`.plan .pbh[data-blk="${b}"]`, 350); await see('today#' + b); }
-  await page.evaluate(() => { document.querySelector('#hrsbtn')?.click(); }); await page.waitForTimeout(300); await see('today#hours');
-
   // the lessons (every step type, wrong and right answers), the drills, the endgames, the game reviews (labels, key moments, the line, Retry): the sweep of fixb, read by this file as well
   const SHOT_AT = [[/^lesson-.*#step0$/, 'lesson'], [/#session$/, 'drill'], [/^game$/, 'game-summary'], [/^game-review$/, 'review'], [/^game-review#line$/, 'line'], [/^game-review#retry$/, 'retry'], [/^lesson-histhreats$/, 'threats']];
   const shotDone = new Set();
@@ -73,12 +70,15 @@ export async function he({ url, browser }) {
   check('he: the sweep found every review id', found.missing.length === 0, found.missing.slice(0, 4).join(' | '));
   if (process.env.CT_HE_DUMP) writeFileSync(process.env.CT_HE_DUMP, [...by.entries()].map(([w, a]) => `## ${w}\n${a.join('\n')}`).join('\n\n'));
   for (const [name, m] of [['English left', eng], ['move not isolated', bares], ['glossary/plural', bad]]) { const l = fmt(m); console.log(`Hebrew pass: ${name}: ${m.size}`); for (const x of l) console.log('   ' + x); check(`he: no ${name} on the screens`, m.size === 0, l.slice(0, 5).join(' | ')); }
+  await go(page, 'rookend');
+  const vs = await page.$$eval('#view .list small', l => l.map(e => e.textContent).filter(t => / vs /.test(t)));
+  check('he: a master game reads X נגד Y', vs.length === 0, vs[0]);
   // a new user (no save): Today with its Welcome, the import page, settings, the intro of his games
   {
     const f = await launch({ phone: true, lang: 'he', baseURL: url, browser });
     await openApp(f.page, 'today');
     const fc = collector([]);
-    for (const r of ['today', 'import', 'settings', 'train', 'openings', 'games', 'me', 'scout', 'intro-1', 'intro-2', 'intro-3', 'intro-4']) { await go(f.page, r, r === 'today' ? 1800 : 900); await fc.see(f.page, 'new#' + r); if (r === 'today') await shot(f.page, 'he-welcome-phone'); }
+    for (const r of ['today', 'import', 'settings', 'settings-training', 'settings-board', 'settings-look', 'settings-sound', 'settings-games', 'settings-language', 'settings-data', 'settings-engine', 'train', 'openings', 'games', 'me', 'scout', 'intro-1', 'intro-2', 'intro-3', 'intro-4']) { await go(f.page, r, r === 'today' ? 1800 : 900); await fc.see(f.page, 'new#' + r); if (r === 'today') await shot(f.page, 'he-welcome-phone'); }
     for (const [name, m] of [['English left (new user)', fc.eng], ['move not isolated (new user)', fc.bares], ['glossary/plural (new user)', fc.bad]]) { const l = fc.fmt(m); console.log(`Hebrew pass: ${name}: ${m.size}`); for (const x of l) console.log('   ' + x); check(`he: no ${name}`, m.size === 0, l.slice(0, 5).join(' | ')); }
     for (const [w, a] of fc.by) by.set(w, a);
     await f.close();

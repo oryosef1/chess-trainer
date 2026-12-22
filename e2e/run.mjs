@@ -1,6 +1,8 @@
 // Runs every e2e file against one static server and one browser. Exit 1 if any fails.
 import { chromium } from 'playwright';
 import { serve } from './serve.mjs';
+import { today2 } from './today2.mjs';
+import { weekly } from './weekly.mjs';
 import { smoke } from './smoke.mjs';
 import { cards } from './cards.mjs';
 import { leadin } from './leadin.mjs';
@@ -13,6 +15,7 @@ import { conv } from './conv.mjs';
 import { sync } from './sync.mjs';
 import { lichess } from './lichess.mjs';
 import { review } from './review.mjs';
+import { keyrev } from './keyrev.mjs';
 import { rvpolish } from './rvpolish.mjs';
 import { roast } from './roast.mjs';
 import { analysis } from './analysis.mjs';
@@ -36,6 +39,8 @@ import { shapes } from './shapes.mjs';
 const layout4 = async a => { let n = 0; const keep = process.env.CT_LOOK; for (const l of ['club', 'arcade', 'study', 'classic']) { process.env.CT_LOOK = l; console.log('-- layout under ' + l); n += await layout(a); } if (keep === undefined) delete process.env.CT_LOOK; else process.env.CT_LOOK = keep; return n; };
 import { opening } from './opening.mjs';
 import { spar } from './spar.mjs';
+import { uirules } from './uirules.mjs';
+import { slowpz } from './slowpz.mjs';
 import { blind } from './blind.mjs';
 import { prep } from './prep.mjs';
 import { keys } from './keys.mjs';
@@ -69,11 +74,15 @@ import { navanim } from './navanim.mjs';
 import { reply } from './reply.mjs';
 import { rookend } from './rookend.mjs';
 import { opensic } from './opensic.mjs';
+import { pages5 } from './pages5.mjs';
+import { openings4 } from './openings4.mjs';
+import { settings6 } from './settings6.mjs';
+import { struct } from './struct.mjs';
 
 const s = await serve(); const browser = await chromium.launch();
 const results = [];
 const only = process.env.CT_E2E ? process.env.CT_E2E.split(',') : null; // CT_E2E=calc,plan,smoke runs just those files
-for (const [name, fn] of [['smoke', smoke], ['fixa', fixa], ['cards', cards], ['leadin', leadin], ['fixb', fixb], ['plan', plan], ['calc', calc], ['swap', swap], ['conv', conv], ['sync', sync], ['seed', seed], ['cloud', cloud], ['lichess', lichess], ['fairplay', fairplay], ['review', review], ['roast', roast], ['analysis', analysis], ['gfix', gfix], ['flicker', flicker], ['shapes', shapes], ['art-classic', a => art({ ...a, shape: 'classic' })], ['skins-classic', a => skins({ ...a, shape: 'classic' })], ['looks-classic', a => looks({ ...a, shape: 'classic' })], ['threats', threats], ['skins', skins], ['keys', keys], ['spar', spar], ['prep', prep], ['analyzehere', analyzehere], ['retry', retry], ['pvfix', pvfix], ['art', art], ['artwire', artwire], ['marks', marks], ['opening', opening], ['motion', motion], ['fixlearn', fixlearn], ['flow', flow], ['layout', layout], ['desktop', desktop], ['truth', truth], ['skills', skills], ['skillsui', skillsui], ['he', he], ['looks', looks], ['rank', rank], ['layout4', layout4], ['stranger', stranger], ['starter', starter], ['deor', deor], ['human', human], ['rvpolish', rvpolish], ['nav', navCrawl], ['nav-flows', navFlows], ['rvlines', rvlines], ['anavars', anavars], ['pgnshare', pgnshare], ['anaopts', anaopts], ['coachvoice', coachvoice], ['ready', ready], ['blind', blind], ['explorer', explorer], ['loadorder', loadorder], ['navanim', navanim], ['modes', modes], ['persbot', persbot], ['reply', reply], ['slownet', slownet], ['rookend', rookend], ['opensic', opensic]]) {
+for (const [name, fn] of [['smoke', smoke], ['fixa', fixa], ['cards', cards], ['leadin', leadin], ['fixb', fixb], ['plan', plan], ['calc', calc], ['swap', swap], ['conv', conv], ['sync', sync], ['seed', seed], ['cloud', cloud], ['lichess', lichess], ['fairplay', fairplay], ['review', review], ['roast', roast], ['analysis', analysis], ['gfix', gfix], ['flicker', flicker], ['shapes', shapes], ['art-classic', a => art({ ...a, shape: 'classic' })], ['skins-classic', a => skins({ ...a, shape: 'classic' })], ['looks-classic', a => looks({ ...a, shape: 'classic' })], ['threats', threats], ['skins', skins], ['keys', keys], ['spar', spar], ['prep', prep], ['analyzehere', analyzehere], ['retry', retry], ['pvfix', pvfix], ['art', art], ['artwire', artwire], ['marks', marks], ['opening', opening], ['motion', motion], ['fixlearn', fixlearn], ['flow', flow], ['layout', layout], ['desktop', desktop], ['truth', truth], ['skills', skills], ['skillsui', skillsui], ['he', he], ['looks', looks], ['rank', rank], ['layout4', layout4], ['stranger', stranger], ['starter', starter], ['deor', deor], ['human', human], ['rvpolish', rvpolish], ['nav', navCrawl], ['nav-flows', navFlows], ['rvlines', rvlines], ['anavars', anavars], ['pgnshare', pgnshare], ['anaopts', anaopts], ['coachvoice', coachvoice], ['ready', ready], ['blind', blind], ['explorer', explorer], ['loadorder', loadorder], ['navanim', navanim], ['modes', modes], ['persbot', persbot], ['reply', reply], ['slownet', slownet], ['rookend', rookend], ['opensic', opensic], ['uirules', uirules], ['today2', today2], ['weekly', weekly], ['struct', struct], ['slowpz', slowpz], ['keyrev', keyrev], ['pages5', pages5], ['openings4', openings4], ['settings6', settings6]]) {
   if (only && !only.includes(name)) continue;
   if (name === 'layout4' && !only) continue; // the same sweep as layout, four times: asked for by name
   console.log(`\n== ${name} ==`);

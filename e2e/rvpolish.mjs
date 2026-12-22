@@ -160,7 +160,7 @@ export async function rvpolish({ url, browser }) {
       const nm = k => tag.replace('%', k);
 
       // ---- the summary ----
-      await go(page, 'game-' + pick.rid, 2800);
+      await go(page, 'game-' + pick.rid + '-full', 2800);
       const sm = await page.evaluate(() => ({
         res: document.querySelector('#rv-result .rvrp')?.textContent || '', rings: [...document.querySelectorAll('#rv-summary .rvacc .rvring b')].map(b => b.textContent),
         names: [...document.querySelectorAll('#rv-summary .rvacc .rvpn')].map(e => e.textContent.trim()), chips: [...document.querySelectorAll('#rv-chips .rvchip')].map(c => c.dataset.lb + ':' + c.querySelector('b').textContent),

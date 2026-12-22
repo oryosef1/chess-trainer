@@ -3,7 +3,7 @@
 // (counted by engine.requests(): window.__ct.engineRequests()). Phone and computer, English and Hebrew, with real taps and clicks.
 //   CT_E2E=anaopts node e2e/run.mjs   (CT_ONLY=phone-en,desk-he)
 // Shots: e2e/shots/anaopts-{phone,desk}-{en,he}.png
-import { launch, openApp, errors, shot, visibleEnglish, opponentNames, noHorizontalScroll } from './helpers.mjs';
+import { launch, openApp, errors, shot, visibleEnglish, opponentNames, noHorizontalScroll, barClick } from './helpers.mjs';
 
 const sleep = (page, ms) => page.waitForTimeout(ms);
 const go = async (page, h, ms = 1500) => { await page.evaluate(x => { location.hash = x; }, h); await sleep(page, ms); };
@@ -37,10 +37,10 @@ export async function anaopts({ url, browser }) {
       await openApp(page, 'today'); errs.clear();
       await go(page, 'analysis', 1500);
       const toggle = async k => { await press(page, `#aopts [data-ao="${k}"]`, phone); await sleep(page, 500); };
-      const openSheet = async () => { if (!(await vis(page, '#aopts'))) { await press(page, '.topbar .aopt', phone); await sleep(page, 400); } };
+      const openSheet = async () => { if (!(await vis(page, '#aopts'))) { await barClick(page, '.topbar .aopt', { tap: phone }); await sleep(page, 400); } };
       const closeSheet = async () => { if (await vis(page, '#aopts')) { await press(page, '#aopts #aoptx', phone); await sleep(page, 300); } };
       // 0. defaults: the ⚙ is in the top bar, all six switches on
-      check(dev, 'a ⚙ button is in the top bar (named, tappable)', await vis(page, '.topbar .aopt') && !!(await page.getAttribute('.topbar .aopt', 'aria-label')), '');
+      check(dev, 'a ⚙ button is in the top bar (named, tappable)', await vis(page, '.topbar .tmb') && !!(await page.$('.topbar .tsheet .aopt')) && !!(await page.getAttribute('.topbar .aopt', 'aria-label')), '');
       await openSheet();
       const defaults = await Promise.all(['anaEngine', 'anaArrow', 'anaEval', 'anaLines', 'anaFeedback', 'anaExplorer'].map(k => sw(page, k)));
       check(dev, 'the sheet has six switches, all on by default (today\'s behaviour), and a Hide engine button', defaults.every(x => x && x.on) && await vis(page, '#ahide'), JSON.stringify(defaults));

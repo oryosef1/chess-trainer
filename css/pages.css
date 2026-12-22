@@ -1,0 +1,116 @@
+/* Games, Learn and its pages, and Profile (docs/specs/2026-12-22-ui-plan.md, step 5), on the frame of css/today.css.
+   Four text sizes: 28, 20, 17, 14. Three kinds of button: the main one, one quiet one, rows. Green and red only for right and wrong. */
+.p5{gap:12px}
+.p5 h2 small,.p5 .p5side,.p5 .note,.p5 .chk,.p5 .chk button.ghost,.p5 .syncpill,.p5 .fpbadge,.p5 .fprow button,.p5 .modebtn,.p5 .chips button{font-size:calc(14px*var(--desk-scale,1))}
+.p5 .fprow .fpdis{font-size:calc(20px*var(--desk-scale,1))}
+.p5 .res{font-size:calc(14px*var(--desk-scale,1))}
+.p5 .syncpill,.p5 .chk,.p5 .fprow,.p5 .banner{margin:0}
+.p5 .chk:not(:has(.chkbad)){display:none}
+.p5 .syncpill,.p5 .chk button.ghost{min-height:44px}
+.t2head.p5back{justify-content:flex-start}
+.p5 .t2head h1{flex:1;min-width:0;overflow-wrap:anywhere}
+
+/* the one main button and its reason */
+.p5act{display:flex;flex-direction:column;gap:4px;text-align:center}
+.p5done{text-align:center}
+
+/* what the page is about now, over its main button (Structures) */
+.p5lead{display:flex;flex-direction:column;gap:4px}
+.p5lead p{color:var(--soft)}
+
+/* rows: one surface, divided by hairlines */
+.p5list{background:var(--surface);border-radius:var(--r);box-shadow:inset 0 0 0 1px var(--line);overflow:hidden;flex:none}
+.p5list > .p5row{border-radius:0;background:none;box-shadow:none}
+.p5list > .p5row + .p5row{border-top:var(--line-w) solid var(--line)}
+.p5 .p5row{min-height:60px}
+.p5 .p5row b{overflow-wrap:anywhere}
+.p5row > .p5tx{display:flex;flex-direction:column;min-width:0}
+/* in Hebrew a second line made of isolated parts has no letter of its own to take a direction from: it takes the page's */
+html.rtl .p5 .p5tx > small{unicode-bidi:isolate}
+.p5row > .p5side{flex:none!important;color:var(--soft);white-space:nowrap}
+.p5row b i{font-style:normal;font-weight:400;color:var(--soft);font-size:calc(14px*var(--desk-scale,1))}
+.p5row > .p5res{flex:none!important;width:30px;height:30px;border-radius:8px;display:grid;place-items:center;font-size:calc(14px*var(--desk-scale,1));font-weight:700}
+.p5res.win{background:var(--ink);color:var(--bg)}
+.p5res.loss{box-shadow:inset 0 0 0 2px var(--ink)}
+.p5res.draw{background:var(--tonal);color:var(--soft)}
+.p5res.void{background:var(--tonal);color:var(--soft);box-shadow:none}
+.p5row > .p5side.review{color:var(--ink);font-weight:700}
+.p5game .fpbadge{align-self:flex-start}
+
+/* Games */
+.p5tools{display:flex;flex-direction:column;gap:8px}
+.p5 .p5find{align-self:center;display:flex;align-items:center;gap:8px;min-height:44px;font-size:calc(17px*var(--desk-scale,1))}
+.p5find svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round}
+.p5panel{display:flex;flex-direction:column;gap:8px}
+.p5panel[hidden]{display:none}
+.p5 .p5panel input{width:100%;min-height:44px;padding:0 14px;border-radius:var(--r);border:0;box-shadow:inset 0 0 0 1.5px var(--line-2);background:var(--surface);color:var(--ink);font:inherit;font-size:calc(17px*var(--desk-scale,1))}
+.p5 .p5panel .chips{margin:0}
+.p5 .p5panel .chips button{min-height:44px}
+.p5 #glist{display:flex;flex-direction:column;gap:12px}
+.p5day{display:flex;flex-direction:column;gap:6px;break-inside:avoid}
+.p5day h2{display:flex;justify-content:space-between;align-items:baseline;gap:8px}
+.p5day h2 small{color:var(--soft);font-weight:400}
+.p5more .p5tx{align-items:center}
+.p5 .item.p5more{box-shadow:inset 0 0 0 1px var(--line)}
+
+/* folded groups (Puzzles, Structures, Endgames, Lessons) */
+.p5fold{flex:none}
+.p5fold > summary{display:flex;align-items:center;gap:8px;min-height:52px;padding:4px 14px;border-radius:var(--r);box-shadow:inset 0 0 0 1px var(--line);cursor:pointer;list-style:none}
+.p5fold > summary::-webkit-details-marker{display:none}
+.p5fold > summary b{flex:1;font-weight:600}
+.p5fold > summary::after{content:"";width:8px;height:8px;border-right:2px solid var(--soft);border-bottom:2px solid var(--soft);transform:rotate(45deg);flex:none}
+.p5fold[open] > summary::after{transform:rotate(225deg)}
+.p5fold > :not(summary){margin-top:8px}
+
+/* Profile */
+.p5 .mepage > section,.p5 .mepage > .card{margin:0 0 12px;break-inside:avoid}
+.p5rating{display:flex;align-items:center;gap:12px;padding:12px 14px;border-radius:var(--r);background:var(--surface);box-shadow:inset 0 0 0 1px var(--line)}
+.p5big{font:600 calc(28px*var(--desk-scale,1))/1.1 var(--f-head);font-variant-numeric:tabular-nums}
+.p5kind{flex:1;min-width:0;color:var(--soft);font-size:calc(14px*var(--desk-scale,1))}
+.p5diff{font-weight:700;color:var(--ink)}
+#me-top > .soft{flex:1}
+.p5 #me-top a.lvtag{font-size:calc(14px*var(--desk-scale,1))}
+.p5week{display:flex;flex-direction:column;gap:8px}
+.p5week h2{display:flex;justify-content:space-between;align-items:baseline;gap:8px;flex-wrap:wrap}
+.p5week h2 small{color:var(--soft);font-weight:400}
+.p5wdl{display:block;color:var(--soft);font-size:calc(14px*var(--desk-scale,1))}
+.p5 .mepage .card > h2{font:600 calc(20px*var(--desk-scale,1))/1.2 var(--f-head);letter-spacing:0;text-transform:none;color:var(--ink)}
+.p5 .mepage .card h2{font-size:calc(20px*var(--desk-scale,1))}
+.p5 .mepage .card .item b,.p5 .mepage .card .item .sksum{font-size:calc(17px*var(--desk-scale,1))}
+.p5streak{font-size:calc(14px*var(--desk-scale,1));color:var(--soft);text-align:center}
+
+/* Settings and Import (step 6): the same frame and the same four sizes; the cards keep their controls, one rhythm inside */
+.p5[data-page^="settings"] > .card,.p5[data-page="import"] > .card{margin:0}
+.p5[data-page^="settings"] .card > * + *,.p5[data-page="import"] .card > * + *{margin-top:8px}
+/* (#view: the four sizes hold under every look and every set, which have their own label and small-text sizes) */
+#view .p5:is([data-page^="settings"],[data-page="import"]) :is(h2,.sectitle){text-transform:none;letter-spacing:normal}
+#view .p5:is([data-page^="settings"],[data-page="import"]) h2{color:var(--ink);font-size:calc(20px*var(--desk-scale,1))}
+#view .p5:is([data-page^="settings"],[data-page="import"]) :is(.sectitle,.item b,.opt,.opt b,.opt span,.chips button,summary b,.field,textarea,.alt,.btnlink,.sndplay){font-size:calc(17px*var(--desk-scale,1))}
+#view .p5:is([data-page^="settings"],[data-page="import"]) :is(small,small span,.note,.note span,.tag,.msg,.helpbox p,.opt.settile .stnm,.opt.shapeopt > span,.opt .vo-pv){font-size:calc(14px*var(--desk-scale,1))}
+#view .p5[data-page^="settings"] .opt :is(.aa,.lp-aa){font-size:calc(20px*var(--desk-scale,1))}
+#view .p5[data-page^="settings"] .opt .aa.big2{font-size:calc(28px*var(--desk-scale,1))}
+/* the Large text setting: one step up, inside the same four */
+body.tx-l #view .p5:is([data-page^="settings"],[data-page="import"]) :is(small,small span,.note,.note span,.tag,.msg,.helpbox p){font-size:calc(17px*var(--desk-scale,1))}
+body.tx-l #view .p5:is([data-page^="settings"],[data-page="import"]) :is(.item b,summary b){font-size:calc(20px*var(--desk-scale,1))}
+.p5[data-page^="settings"] .opts.two{grid-template-columns:repeat(2,minmax(0,1fr))}
+.p5[data-page^="settings"] .lookopts{margin-bottom:0}
+.p5[data-page^="settings"] .opt:not(.lookopt,.voiceopt){justify-content:center}
+/* the steps of bringing in a file are rows, not buttons: the page keeps one main button */
+#view .p5:is([data-page^="settings"],[data-page="import"]) .btnlink{background:var(--surface);color:var(--ink);border:1px solid var(--line);box-shadow:none}
+#view .p5:is([data-page^="settings"],[data-page="import"]) .btnlink span{background:color-mix(in srgb,var(--ink) 10%,transparent);color:var(--ink)}
+.p5 .setprev{width:100%;margin-block:0}
+@media (max-width:559px){.p5 .settile{padding:4px;gap:2px}.p5 .settile .stimg{width:72px;max-width:100%;align-self:center}#view .p5 .settile .stnm{min-height:0}} /* three tiles across, small pictures: the page stays about two screens */
+/* rows and switches on one surface */
+.p5list > .item{margin:0;min-height:60px;border-radius:0;background:none;box-shadow:none}
+.p5list > .item + .item{border-top:var(--line-w) solid var(--line)}
+/* the page's own drawing rule (css/today.css .t2 svg) is for icons: a board and the set and shape pictures keep their own paint */
+.p5 .board svg,.p5 svg.cltile,.p5 svg.shapeprev{fill:initial;stroke:initial;stroke-width:initial;stroke-linecap:initial;stroke-linejoin:initial}
+
+/* a computer: a calm column; in the list beside a game or a page (js/app.js deskSplit) the days and Profile's cards in two */
+@media (min-width:1000px){
+  main > .t2.p5{width:100%;max-width:calc(720px*var(--desk-scale,1));margin-inline:auto}
+  body.dsk-split main#view > .t2.p5{margin-inline:0}
+  body.dsk-split .dsk-list .t2.p5 #glist{display:block;columns:2;column-gap:40px}
+  body.dsk-split .dsk-list .p5day{margin-bottom:12px}
+  body.dsk-split .dsk-list #gmore{width:100%}
+}

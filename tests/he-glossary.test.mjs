@@ -80,7 +80,7 @@ const read = f => fs.readFileSync(root + f, 'utf8');
 const DICT = (() => { const s = read('js/i18n.js'), a = s.indexOf('const DICT = {'), b = s.indexOf('\n};', a); return new Function('return ' + s.slice(a + 13, b + 3))(); })();
 const heOf = k => HE[k] ?? DICT[k];
 // every literal button label in the app (<button ...>Label</button>), as the code writes it
-const STATIC_BUTTONS = [...new Set(['js/app.js', 'js/rvlines.js'].flatMap(f => [...read(f).matchAll(/<button\b[^>]*>([^<${}]+)<\/button>/g)].map(m => m[1].trim().replace(/\\'/g, "'"))))].filter(t => /[A-Za-z]/.test(t));
+const STATIC_BUTTONS = [...new Set(['js/app.js', 'js/rvlines.js', 'js/settingsui.js'].flatMap(f => [...read(f).matchAll(/<button\b[^>]*>([^<${}]+)<\/button>/g)].map(m => m[1].trim().replace(/\\'/g, "'"))))].filter(t => /[A-Za-z]/.test(t));
 // Buttons and tiles whose label is a command, by hand: the ones set by a variable that the scan above cannot see (js/*text.js, drill names, the tree and plan buttons).
 const BUTTON_KEYS = [
   'Start', 'Check', 'Review now', 'Learn it', 'Show answer', 'Try again', 'Undo', 'Restart', 'Skip', 'Play', 'Play on', 'Play on from here', 'Analyze here', 'Continue',
@@ -88,10 +88,12 @@ const BUTTON_KEYS = [
   'Now stop it', 'Find his reply', 'Win the won position', 'Play the engine', 'Learn', 'Play the coach', 'Scout an opponent', 'Scout him', 'Start the lesson', 'Play the next one',
   'Replay your own endgames', 'Save backup file', 'Add a profile', 'Start the drill', 'Save', 'Check now', 'Show line', 'Retry', 'Retry a mistake', 'Close', 'Try to fix it',
   'Start training', 'Keep my move', 'Play the book move', 'Try another move', 'Check the plan', 'Play it and go on', 'Practise this line', 'Pick what to practise', 'Pick your look',
-  'Stop', 'Stop here', 'Keep playing', 'Practise it', 'Dismiss', 'Add to my surprises', 'Open on the board', 'Hide from Today', 'Delete this prep', 'Delete this line',
+  'Stop', 'Stop here', 'Keep playing', 'Practise it', 'Dismiss', 'Add to my surprises', 'Open on the board', 'Hide this prep', 'Delete this prep', 'Delete this line',
   'Tap again to delete', 'Tap again to sign out', 'Open on chess.com', 'Open on Lichess', 'Start review', 'Check for new games', 'Review your last game', 'Review your last loss',
   'Replay the turning point', 'Show the better move', 'Show the answer', 'Choose backup file', 'Choose the downloaded file', 'Open the line', 'Find the win you missed',
-  'Download this month\'s games', 'Download your newest Lichess games', 'Test it on this device', 'Show your best answer', 'Now solve the puzzle', 'Learn it, then spar it',
+  'Download this month\'s games', 'Download your newest Lichess games', 'Review game ⟦0⟧', 'Review last game', 'Review that game', 'Start ⟦0⟧ minutes', 'Start the full day', 'Start warm-up', 'Start tactics', 'Start openings', 'Start endgames', 'Start lessons',
+  'Start the structure', 'Start Learn ⟦0⟧', 'Play game ⟦0⟧', 'Do a few puzzles', 'See your day', 'Review the lesson',
+  'Test it on this device', 'Show your best answer', 'Now solve the puzzle', 'Learn it, then spar it',
 ];
 
 // the buttons whose Hebrew is in the future: [] when every button is commanded

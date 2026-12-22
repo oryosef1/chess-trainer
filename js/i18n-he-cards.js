@@ -18,7 +18,6 @@ export const HE_CARDS = {
   '⟦0⟧ move due': 'מסע אחד לחזרה',
   'Nothing is due right now.': 'אין כרגע מה לחזור עליו.',
   'Nothing from this line is due.': 'אין כרגע מה לחזור עליו מהווריאנט הזה.',
-  'Your moves keep coming back on their schedule. New lines open up again soon.': 'המסעים שלך ממשיכים לחזור לפי לוח הזמנים. וריאנטים חדשים ייפתחו שוב בקרוב.',
   // today
   'Openings: ⟦0⟧ moves to review': 'פתיחות: ⟦0⟧ מסעים לחזרה',
   'Openings: ⟦0⟧ move to review': 'פתיחות: מסע אחד לחזרה',
@@ -35,7 +34,6 @@ export const HE_CARDS = {
   'That is your move in': 'זה המסע שלך גם ב־',
   'too. This line goes on with ⟦0⟧.': '. הווריאנט הזה ממשיך עם ⟦0⟧.',
   'Right.': 'נכון.',
-  'Right. Remember it.': 'נכון. תזכור את זה.',
   '⟦0⟧ (your move)': '⟦0⟧ (המסע שלך)',
   // the end of a run
   '+⟦0⟧ XP · opening moves': '+⟦0⟧ נק׳ ניסיון · מסעי פתיחה',

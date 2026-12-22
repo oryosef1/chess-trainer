@@ -1,5 +1,7 @@
 // The hand-written flows of e2e/nav.mjs: the sessions that need moves played. Sparring (a line, Play on, Stop, Keep playing, Analyse and back,
 // Next line, Results, browser Back and Forward), a lesson, and a game review stepped through.
+import { barClick } from './helpers.mjs';
+
 const waitFor = async (page, fn, ms = 30000, arg) => { try { await page.waitForFunction(fn, arg, { timeout: ms }); return true; } catch (e) { return false; } };
 const plyOf = fen => { const f = fen.split(' '); return (parseInt(f[5], 10) - 1) * 2 + (f[1] === 'b' ? 1 : 0); };
 const uciOf = m => m.from + m.to + (m.promotion || '');
@@ -13,7 +15,7 @@ const playUci = (page, u) => page.evaluate(([f, t, pr]) => {
 export async function flows(c) {
   const { page, dev, phone, lang, report, settle, probe, health, checkHealth, tabWorks, sleep, goHash, Chess, boot } = c;
   const he = lang === 'he';
-  const tap = sel => page.click(sel, { timeout: 5000 });
+  const tap = sel => barClick(page, sel, { timeout: 5000 }); // (Home sits in the "..." menu)
   const sparHash = async (where, want = '#spar') => { const h = await page.evaluate(() => location.hash); if (h !== want) report(dev, where, `the address is ${h}, not ${want}`); return h; };
   const arrow = async where => { const p = await probe(); if (!p.x) report(dev, where, '(a) no header arrow'); return p; };
 
@@ -59,10 +61,10 @@ export async function flows(c) {
     await start();
     if (await playLine()) {
       const ab = await waitFor(page, () => !!document.querySelector('.topbar .ana:not([hidden])'), 20000);
-      if (ab) await page.click('.topbar .ana:not([hidden])').catch(() => {});
+      if (ab) await barClick(page, '.topbar .ana:not([hidden])').catch(() => {});
       await sleep(page, 900);
       if (await page.$('#anaview')) {
-        await page.click('#anaview .topbar .home', { timeout: 3000 }).catch(e => report(dev, 'analysis overlay', '(h) Home cannot be tapped: ' + e.message.split('\n')[0]));
+        await barClick(page, '#anaview .topbar .home', { timeout: 3000 }).catch(e => report(dev, 'analysis overlay', '(h) Home cannot be tapped: ' + e.message.split('\n')[0]));
         const q = await settle(900);
         if (q.hash !== '#today' || q.len < 30) report(dev, 'analysis overlay (Home)', `(h) Home landed on ${q.hash}, not on Today`);
         await checkHealth('analysis overlay (Home)', q); await tabWorks('analysis overlay (Home)');
@@ -222,14 +224,14 @@ export async function flows(c) {
     await coach('w', false); await coach('w', true); await coach('b', false);
 
     // an open analysis board (the review's "Analyze from here" over the screen) and the analysis page
-    await goHash('analysis'); await page.click('.topbar .home', { timeout: 3000 }).catch(e => report(dev, 'analysis page', '(h) Home cannot be tapped')); await landed('analysis page (Home)', await settle(900));
+    await goHash('analysis'); await barClick(page, '.topbar .home', { timeout: 3000 }).catch(e => report(dev, 'analysis page', '(h) Home cannot be tapped')); await landed('analysis page (Home)', await settle(900));
 
     // a timed drill: Home stops the clock and the engine
     await goHash('rush'); const rp = await probe(); const rb = rp.btns.find(b => b.kind.includes('item'));
     if (rb) {
       await page.click(`[data-nvi="${rb.i}"]`).catch(() => {}); await sleep(page, 2500);
       if (!(await page.$('.topbar .cnt'))) report(dev, 'timed drill', 'the drill did not start');
-      await page.click('.topbar .home', { timeout: 3000 }).catch(() => {}); const q = await settle(900); await landed('timed drill (Home)', q);
+      await barClick(page, '.topbar .home', { timeout: 3000 }).catch(() => {}); const q = await settle(900); await landed('timed drill (Home)', q);
       await sleep(page, 1500);
       const w = await page.evaluate(() => window.__ct.engineWaiting && window.__ct.engineWaiting());
       if (w && (w.screen || w.background || w.running)) report(dev, 'timed drill', '(h) an engine search is still running after Home: ' + JSON.stringify(w));
@@ -264,7 +266,7 @@ export async function flows(c) {
   // ---------- a lesson: start, steps, finish ----------
   {
     await goHash('lessons'); const lp = await probe();
-    const first = lp.btns.find(b => /lesson|\d/i.test(b.text) || b.kind.includes('item')) || lp.btns[0];
+    const first = lp.btns.find(b => b.id === 'p5go') || lp.btns.find(b => b.kind.includes('p5row')); // (Start the lesson, else a lesson's row)
     if (!first) report(dev, 'lessons', 'no lesson to open');
     else {
       await page.click(`[data-nvi="${first.i}"]`).catch(() => {}); await settle(1200);
@@ -288,7 +290,7 @@ export async function flows(c) {
   // ---------- a game review: stepping through, the arrow, the browser's Back ----------
   {
     await goHash('games'); const gp = await probe();
-    const row = gp.btns.find(b => b.kind.includes('item'));
+    const row = gp.btns.find(b => b.kind.includes('p5game'));
     if (!row) report(dev, 'games', 'no game to open');
     else {
       await page.click(`[data-nvi="${row.i}"]`).catch(() => {}); await settle(1500);

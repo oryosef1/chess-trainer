@@ -1,5 +1,5 @@
 /* Ranks and sound packs (docs/specs/2026-12-17-looks.md, "Sounds and ranks"). Tokens only: every look fills them. */
-.lvchip .rkimg{width:28px;height:28px;display:block;object-fit:contain}
+
 .ring b.num{overflow:hidden}
 .rankcard{padding-bottom:10px}
 .rkhead{display:flex;align-items:center;gap:14px}

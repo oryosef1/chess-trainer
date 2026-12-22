@@ -3,7 +3,7 @@
 // phone 390 px and the 3440 px monitor, English and Hebrew. Shots in e2e/shots/: reply-name-<dev>, reply-wrong-<dev>, reply-safe-<dev>, reply-end-<dev> (dev = phone, wide, phone-he, wide-he).
 //   CT_BACKUP=~/Downloads/chess-trainer-backup-2026-12-15.json CT_E2E=reply node e2e/run.mjs   (CT_ONLY=phone-en,wide-he picks variants)
 import { existsSync } from 'node:fs';
-import { launch, openApp, loadBackup, errors, noHorizontalScroll, shot, visibleEnglish, opponentNames, openBlock, todayEnglish } from './helpers.mjs';
+import { launch, openApp, loadBackup, errors, noHorizontalScroll, shot, visibleEnglish, opponentNames } from './helpers.mjs';
 
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const go = async (page, h, wait = 900) => { await page.evaluate(h => { location.hash = h; }, h); await page.waitForTimeout(wait); };
@@ -30,12 +30,12 @@ export async function reply({ url, browser }) {
     const en = lang === 'en', tag = s => `${name}: ${s}`, row = { variant: name }, t0 = Date.now();
     const { page, close } = await launch({ phone: !wide, wide, lang, baseURL: url, browser });
     const errs = errors(page);
-    const he = async where => { if (!en) for (const s of (await page.evaluate(() => location.hash)) === '#today' && await page.$('.plan .pbh') ? await todayEnglish(page, ign) : await visibleEnglish(page, ign)) englishLeft.push(`${name} ${where}: ${s}`); };
+    const he = async where => { if (!en) for (const s of await visibleEnglish(page, ign)) englishLeft.push(`${name} ${where}: ${s}`); };
     const scroll = async where => { const s = await noHorizontalScroll(page); check(s.ok, tag(`horizontal scroll at ${where}: ${s.scrollWidth}>${s.clientWidth}`)); };
     const look = async (where, shotName = null) => { await he(where); await scroll(where); if (shotName) await shot(page, shotName); };
     // the sentences in both languages
-    const S_ = en ? { right: /that is why it was a mistake/, wrong: /Not quite\. His best answer is/, wrongSafe: /It was not safe\. His answer/, rightSafe: /Yes, it is safe\./, wrongNot: /It was safe: he has no answer that punishes it/, of: /3 of 6 right/, strip: /My checks\s*·\s*My captures\s*·\s*His checks & captures/ }
-      : { right: /בגלל זה זו הייתה טעות/, wrong: /לא בדיוק\. התשובה הכי טובה שלו היא/, wrongSafe: /זה לא היה בטוח\. התשובה שלו/, rightSafe: /נכון: זה בטוח|זה בטוח/, wrongNot: /זה היה בטוח: אין לו תשובה/, of: /3 מתוך 6 נכונות/, strip: /השחים שלי\s*·\s*הלקיחות שלי\s*·\s*השחים והלקיחות שלו/ };
+    const S_ = en ? { wrongSafe: /It was not safe\./, back: /The ones you missed come back tomorrow\./, rightSafe: /Yes, it is safe\./, wrongNot: /It was safe: he has no answer that punishes it/, of: /3 of 6 right/, strip: /My checks\s*·\s*My captures\s*·\s*His checks & captures/ }
+      : { wrongSafe: /זה לא היה בטוח/, back: /את מה שפספסת תראה שוב מחר/, rightSafe: /נכון: זה בטוח|זה בטוח/, wrongNot: /זה היה בטוח: אין לו תשובה/, of: /3 מתוך 6 נכונות/, strip: /השחים שלי\s*·\s*הלקיחות שלי\s*·\s*השחים והלקיחות שלו/ };
     try {
       await openApp(page, 'today'); await loadBackup(page, backup);
       /* 1. the pool is not empty, and Today, Train and the Skills page know the drill */
@@ -43,11 +43,9 @@ export async function reply({ url, browser }) {
       check(pool.n >= 50 && pool.games >= 20 && /capture/.test(pool.kinds), tag('the pool is not empty: ' + JSON.stringify(pool)));
       row.pool = pool.n;
       check(await waitFor(page, () => __ct.S.meta.rcPoolN > 0, 30000), tag('the background count of the pool fills S.meta.rcPoolN'));
-      await go(page, 'today', 1800); await openBlock(page, 'calc');
+      await go(page, 'today', 1800);
       const calcE = await page.evaluate(() => (__ct.lastPlan.blocks.find(b => b.id === 'calc') || { entries: [] }).entries.map(e => `${e.id}:${e.n}`).join(','));
       check(/,rc:0,rcnew:5,/.test(calcE), tag(`Today's Calculation block holds 5 new positions of the drill (${calcE})`));
-      const td = await text(page);
-      if (en) check(/Check his reply, new: 5/.test(td), tag('Today shows the row "Check his reply, new: 5"')); else check(/בדוק את התשובה שלו, חדשים: 5/.test(td), tag('Today shows the Hebrew row'));
       await look('today');
       await go(page, 'tr-calc', 900);
       const tr = await text(page); check(en ? /Check his reply/.test(tr) && /Find his punishing answer before you move/.test(tr) : /בדוק את התשובה שלו/.test(tr), tag('the Calculation hub lists the drill'));
@@ -81,7 +79,7 @@ export async function reply({ url, browser }) {
       check(st.has && S_.strip.test(st.text) && st.vis, tag('the strip of three questions is shown: ' + JSON.stringify(st)));
       if (!wide) check(st.sBottom <= st.bTop + 1, tag(`the strip is above the board: ${st.sBottom} <= ${st.bTop}`));
       const prompt0 = await page.evaluate(() => document.querySelector('#prompt').textContent);
-      check(en ? /^You want to play .+\. What is his best answer\?$/.test(prompt0) : /אתה רוצה לשחק/.test(prompt0), tag('the prompt asks "You want to play X": ' + prompt0));
+      check(en ? /^You want .+\. What is his best answer\?$/.test(prompt0) : /אתה רוצה .+ מה תשובתו הטובה/.test(prompt0), tag('the prompt asks "You want to play X": ' + prompt0));
       check(await arrows(page) >= 1, tag('the ghost arrow of his played move is drawn'));
       check(await ready(page), tag('the move is played and his answer can be moved'));
       const after = await page.evaluate(() => { const a = __ct.rcAsking, g = __ct.S.byId[a.gameId]; return { turn: __tb.chess.turn(), me: g.color, last: __tb.chess.history({ verbose: true }).length }; });
@@ -89,8 +87,11 @@ export async function reply({ url, browser }) {
       await look('question 1', `reply-name-${sfx}`);
       // 1: right
       let r = await step(0, async a => { await play(page, a.reply); });
-      check(S_.right.test(r.t) && await page.evaluate(() => document.querySelector('#msg').classList.contains('ok')), tag('a right answer scores: ' + r.t.slice(0, 160)));
-      check(await page.evaluate(() => document.querySelectorAll('.helpbox p').length) >= 3 && await arrows(page) >= 1, tag('the right answer shows the story and the better move (an arrow)'));
+      const told = () => page.evaluate(() => ({ ok: document.querySelector('#msg').classList.contains('ok'), bad: document.querySelector('#msg').classList.contains('bad'), say: document.querySelector('#say').textContent, small: document.querySelector('#bsmall').textContent, san: __ct.rcAsking.replySan }));
+      let y = await told();
+      check(y.ok && y.say.includes(y.san), tag('a right answer scores and one sentence names his best answer: ' + JSON.stringify(y)));
+      check(y.small.length > 8 && await arrows(page) >= 1, tag('the right answer shows the better move (the small line and an arrow)'));
+      check(!!(await page.$('#more')), tag('Show me plays his answer'));
       check(!!(await page.$('#rcalt')), tag('a button toggles the better move and his answer'));
       await look('question 1 answered'); await next();
       // 2: wrong (a quiet move the game has no line for)
@@ -105,12 +106,10 @@ export async function reply({ url, browser }) {
       }, wrongMv);
       check(quiet.good === true && quiet.bad === false && quiet.asked === 'three,only,three,only', tag('a quiet move is judged by the engine, not refused: ' + JSON.stringify(quiet)));
       r = await step(1, async a => { await play(page, wrongMv); }); await page.evaluate(() => { delete __ct.rcEngine; });
-      const bad = await page.evaluate(() => document.querySelector('#msg').classList.contains('bad'));
-      check(S_.wrong.test(r.t) && bad, tag('a wrong answer says so and gives his best answer: ' + r.t.slice(0, 160)));
-      const one = await page.evaluate(() => [...document.querySelectorAll('.helpbox p')].map(p => p.textContent.trim()));
-      check(one.length >= 3 && one[0].length > 8 && !/undefined|NaN/.test(one.join()), tag('a one-line explanation of the punishment is shown: ' + JSON.stringify(one.slice(0, 3))));
+      y = await told();
+      check(y.bad && y.say.includes(y.san), tag('a wrong answer says so and gives his best answer: ' + JSON.stringify(y)));
+      check(y.say.length > 8 && !/undefined|NaN/.test(y.say + y.small), tag('a one-line explanation of the punishment is shown: ' + y.say));
       check(await arrows(page) >= 1, tag('the wrong answer shows his reply as an arrow'));
-      check(/tomorrow|מחר/.test(r.t), tag('a miss says it comes back tomorrow'));
       await look('question 2 wrong', `reply-wrong-${sfx}`); await next();
       // 3: Safe or not? on his blunder: Not safe, then his reply
       check(!!(await page.$('#rcsafe')) && !!(await page.$('#rcnot')), tag('Safe / Not safe buttons are shown'));
@@ -118,7 +117,7 @@ export async function reply({ url, browser }) {
       check(en ? btn[0] === 'Safe' && btn[1] === 'Not safe' : btn[0] === 'בטוח' && btn[1] === 'לא בטוח', tag('the buttons read Safe / Not safe: ' + btn));
       await look('safe question', `reply-safe-${sfx}`);
       r = await step(2, async a => { await page.click('#rcnot'); check(await ready(page), tag('Not safe: the board plays his move and waits for his answer')); await play(page, a.reply); });
-      check(S_.right.test(r.t), tag('Not safe on his blunder, then showing the refutation, scores: ' + r.t.slice(0, 120))); await next();
+      y = await told(); check(y.ok && y.say.includes(y.san), tag('Not safe on his blunder, then showing the refutation, scores: ' + JSON.stringify(y))); await next();
       // 4: the safe move, Safe
       r = await step(3, async () => { await page.click('#rcsafe'); });
       check(S_.rightSafe.test(r.t) && await page.evaluate(() => document.querySelector('#msg').classList.contains('ok')), tag('Safe on the safe move scores: ' + r.t.slice(0, 120)));
@@ -134,6 +133,7 @@ export async function reply({ url, browser }) {
       /* 3. the end: 3 of 6, and the spaced repetition: a right one is due in 1 day or more and a miss is due tomorrow */
       check(await waitFor(page, () => /\d/.test(document.querySelector('.hero h2')?.textContent || ''), 10000), tag('the end screen shows'));
       const end = await text(page); check(S_.of.test(end), tag('the end screen counts 3 of 6: ' + end.slice(0, 100)));
+      check(S_.back.test(end), tag('the end screen says the misses come back tomorrow'));
       await look('end', `reply-end-${sfx}`);
       const deck = await page.evaluate(ids => { const d = __ct.S.deck, tm = __ct.addDays(__ct.localDate(), 1); return ids.map(i => d[i] ? { due: d[i].due, tm, step: d[i].step, lapses: d[i].lapses, kind: d[i].kind } : null); }, list);
       check(deck.every(x => x && x.kind === 'rc'), tag('every answered item is in the deck: ' + JSON.stringify(deck)));

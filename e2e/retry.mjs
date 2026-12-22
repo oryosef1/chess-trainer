@@ -43,7 +43,7 @@ export async function retry({ url, browser }) {
       const hrid = await page.evaluate(id => (window.__ct.S.games.find(g => g.id === id) || {}).rid || null, HINT.id);
       if (!hrid) check(dev, 'the hint-form moment\'s game is in the backup', false, HINT.id);
       else {
-        await go(page, 'game-' + hrid, 2500); await tap(page, '#rv-start', phone); await sleep(page, 1200);
+        await go(page, 'game-' + hrid + '-full', 2500); await tap(page, '#rv-start', phone); await sleep(page, 1200);
         await waitFor(page, () => !!window.__ct.review, 8000);
         await page.evaluate(n => document.querySelector(`#mv button[data-i="${n}"]`)?.click(), HINT.ply + 1); await sleep(page, 1200);
         const m0 = await page.evaluate(() => ({ cur: window.__ct.review.cur(), plies: window.__ct.review.plies(), good: document.querySelectorAll('#b g.arrow.ar-good').length,
@@ -55,7 +55,7 @@ export async function retry({ url, browser }) {
       }
       // a game of his with three or more retry moments
       const rid = await page.evaluate(() => { const S = window.__ct.S; const g = S.games.find(g => g.ev && g.ev.length > 30 && (S.cls[g.id].events || []).filter(e => e.ply % 2 === (g.color === 'w' ? 0 : 1)).length >= 3) || S.games[0]; return g.rid; });
-      await go(page, 'game-' + rid, 2500); await tap(page, '#rv-start', phone); await sleep(page, 1500);
+      await go(page, 'game-' + rid + '-full', 2500); await tap(page, '#rv-start', phone); await sleep(page, 1500);
       await waitFor(page, () => !!window.__ct.review, 8000);
       const plies = await page.evaluate(() => window.__ct.review.plies());
       await page.evaluate(() => document.querySelector('#first').click()); await sleep(page, 500);
@@ -172,7 +172,7 @@ export async function retry({ url, browser }) {
         }, rid);
         if (!pick) check(dev, 'a game to double-check during a Retry', false, 'none');
         else {
-          await go(page, 'today', 800); await go(page, 'game-' + pick.rid, 2500); await tap(page, '#rv-start', phone); await sleep(page, 800);
+          await go(page, 'today', 800); await go(page, 'game-' + pick.rid + '-full', 2500); await tap(page, '#rv-start', phone); await sleep(page, 800);
           const busy = await waitFor(page, () => !!window.__ct.review && window.__ct.engineWaiting().progress?.resume === true, 20000);
           const c0 = await page.evaluate(() => window.__ct.engineWaiting().resumes); // (a count that only grows)
           await tap(page, '#rv-retry', phone); await waitFor(page, () => window.__tb.inputOn, 6000);

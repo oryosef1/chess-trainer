@@ -1,7 +1,7 @@
 // The opening explorer ("what people play here", js/explorer.js, data/explorer/): on the analysis board after 1.e4 the panel lists the moves; a tap plays one; the band chips
 // switch the numbers; a position past the data says so; nothing is fetched at app start; and once a shard is fetched the panel works offline (service worker, cache-first).
 // Phone and the 3440 monitor, English and Hebrew. Shots explorer-{phone,3440}-{en,he}. With CT_BACKUP also the game review's step-through.
-import { launch, openApp, loadBackup, errors, noHorizontalScroll, shot, visibleEnglish, opponentNames } from './helpers.mjs';
+import { launch, openApp, loadBackup, errors, noHorizontalScroll, shot, visibleEnglish, opponentNames, barClick } from './helpers.mjs';
 import { existsSync } from 'node:fs';
 import { bandFor } from '../js/explorer.js';
 
@@ -65,7 +65,7 @@ export async function explorer({ url, browser }) {
       check(dev, 'tapping c5 plays it on the analysis board (2 moves in the list, c5 current)', st.moves.length === 2 && /c5/.test(st.cur || ''), JSON.stringify(st));
       check(dev, 'after 1.e4 c5 the panel is for the new position and 2.Nf3 is the most played move', r3[0] && r3[0].san === 'Nf3', JSON.stringify(r3.slice(0, 3)));
       // the ⚙ option "Opening explorer": off hides the panel at once, on shows it again
-      await page.evaluate(() => window.scrollTo(0, 0)); await page.click('.topbar .aopt'); await sleep(page, 300);
+      await page.evaluate(() => window.scrollTo(0, 0)); await barClick(page, '.topbar .aopt'); await sleep(page, 300);
       await page.click('#aopts [data-ao="anaExplorer"]'); await sleep(page, 400);
       const hid = await page.evaluate(() => getComputedStyle(document.querySelector('#expl')).display === 'none');
       await page.click('#aopts [data-ao="anaExplorer"]'); await sleep(page, 800);
@@ -84,7 +84,7 @@ export async function explorer({ url, browser }) {
       if (backup && en && phone) {
         await loadBackup(page, backup);
         const rid = await page.evaluate(() => window.__ct.S.games[0].rid);
-        await go(page, 'game-' + rid, 2500); await page.click('#rv-start'); await sleep(page, 1200);
+        await go(page, 'game-' + rid + '-full', 2500); await page.click('#rv-start'); await sleep(page, 1200);
         await page.click('#next, #nextm').catch(() => {}); await sleep(page, 800);
         await page.evaluate(() => document.querySelector('#rv-exp')?.scrollIntoView({ block: 'center' })); // (on a phone the panel stands below the move list, and is fetched when it comes on screen)
         const ok = await page.waitForSelector('#rv-exp .expm', { timeout: 20000 }).then(() => true, () => false);
@@ -106,6 +106,7 @@ export async function explorer({ url, browser }) {
       await openApp(page, 'today');
       const route = await page.evaluate(async () => { const { DRPIECES } = await import('./js/dragon.js'); return 'dragonline-' + DRPIECES[1].id; });
       await go(page, route, 2000);
+      await page.evaluate(() => { const d = document.querySelector('#lmore'); if (d) d.open = true; }); await sleep(page, 600); // (the panel sits behind "More")
       await page.evaluate(() => document.querySelector('#expl').scrollIntoView({ block: 'center' })); await sleep(page, 1500);
       await page.waitForSelector('#expl .expm', { timeout: 20000 });
       // back to the start of the line with ◀ until the move marked is the first move

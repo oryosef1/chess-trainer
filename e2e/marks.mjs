@@ -70,9 +70,9 @@ export async function marks({ url, browser }) {
     const dev = 'phone';
     const { page, close } = await launch({ phone: true, baseURL: url, browser, look: 'club' });
     const errs = errors(page);
-    const pick = async id => { await page.evaluate(() => { location.hash = 'settings'; }); await sleep(1300); await page.click(`#setcard [data-set="${id}"]`); await sleep(500); };
+    const pick = async id => { await page.evaluate(() => { location.hash = 'settings-board'; }); await sleep(1300); await page.click(`#setcard [data-set="${id}"]`); await sleep(500); };
     try {
-      await openApp(page, 'settings', { wait: 1500 });
+      await openApp(page, 'settings-board', { wait: 1500 });
       for (const id of PHONE) {
         const T = tokensFor(`[data-marks=${id}]`), name = SET[id].name;
         await pick(id === 'club' ? 'look' : id);
@@ -110,13 +110,13 @@ export async function marks({ url, browser }) {
           await page.evaluate(l => { document.documentElement.dataset.look = l; }, look0);
           await page.emulateMedia({ colorScheme: 'light' });
           // "Match the app to the set" off: the app takes the look's colours, the board keeps Neon's marks
-          await page.evaluate(() => { location.hash = 'settings'; }); await sleep(1300);
+          await page.evaluate(() => { location.hash = 'settings-board'; }); await sleep(1300);
           await page.click('[data-sw="setSkin"]'); await sleep(500);
           await page.evaluate(() => { location.hash = 'analysis'; }); await sleep(2200);
           await page.evaluate(DRAW, {}); await sleep(300);
           const o = await page.evaluate(READ, null), sk = await page.evaluate(() => document.documentElement.dataset.skin || '');
           check(dev, 'Neon with "Match the app to the set" off: no skin, the board still draws Neon\'s marks', !sk && o.marks === 'neon' && o.from === rgb(T['mk-from']) && o.good === rgb(T['ar-good']) && o.dot === rgb(T['mk-dot']), JSON.stringify({ sk, marks: o.marks, from: o.from, good: o.good, dot: o.dot }));
-          await page.evaluate(() => { location.hash = 'settings'; }); await sleep(1300);
+          await page.evaluate(() => { location.hash = 'settings-board'; }); await sleep(1300);
           await page.click('[data-sw="setSkin"]'); await sleep(400);
         }
       }
@@ -268,11 +268,11 @@ export async function marks({ url, browser }) {
     const { page, close } = await launch({ phone: true, baseURL: url, browser, look: 'club' });
     const errs = errors(page);
     try {
-      await openApp(page, 'settings', { wait: 1500 });
+      await openApp(page, 'settings-board', { wait: 1500 });
       const cdp = await page.context().newCDPSession(page); await cdp.send('Emulation.setCPUThrottlingRate', { rate: 4 });
       const ms = {};
       for (const id of ['club', ...PERF_SETS]) {
-        await page.evaluate(() => { location.hash = 'settings'; }); await sleep(1500);
+        await page.evaluate(() => { location.hash = 'settings-board'; }); await sleep(1500);
         await page.click(`#setcard [data-set="${id === 'club' ? 'look' : id}"]`); await sleep(600);
         await page.evaluate(() => { location.hash = 'analysis'; }); await sleep(3000);
         ms[id] = await page.evaluate(TAP);

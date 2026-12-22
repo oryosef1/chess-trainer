@@ -1,7 +1,7 @@
 // Lane A (practice queues): A1-A9 against Or's real backup (env CT_BACKUP). Phone and computer; shots go to e2e/shots/.
 import { chromium } from 'playwright';
 import { existsSync } from 'node:fs';
-import { launch, openApp, loadBackup, errors, noHorizontalScroll, shot } from './helpers.mjs';
+import { launch, openApp, loadBackup, errors, noHorizontalScroll, shot, planBlock } from './helpers.mjs';
 
 const mv = (page, from, to) => page.evaluate(([f, t]) => window.__tb.handle({ type: 'validateMoveInput', squareFrom: f, squareTo: t }), [from, to]);
 const mvUci = (page, u) => mv(page, u.slice(0, 2), u.slice(2, 4));
@@ -42,8 +42,8 @@ export async function fixa({ url, browser }) {
       // ---- A2: Missed puzzles row on Today
       await page.evaluate(() => { location.hash = 'today'; }); await sleep(page, 1500);
       const dueZ = await page.evaluate(() => window.__ct.dueItems('puz').length);
-      const row = await page.evaluate(() => { const b = [...document.querySelectorAll('.plan .pblock, .plan > .item')].find(x => /Missed puzzles/.test(x.textContent)); return b ? b.textContent.replace(/\s+/g, ' ').trim() : null; });
-      check(dev, 'A2 Today shows Missed puzzles with the due count (inside the Tactics block of the day plan)', !!row && /^Tactics/.test(row) && row.includes(`Missed puzzles: ${dueZ}`) && dueZ > 0, `${row} (due puz: ${dueZ})`);
+      const row = (await planBlock(page, 'tactics') || []).find(e => e.id === 'missed');   // (the plan behind Today's Tactics)
+      check(dev, 'A2 Today plans the missed puzzles with the due count', !!row && row.n === dueZ && dueZ > 0, `${JSON.stringify(row)} (due puz: ${dueZ})`);
       await hs('today-missed-puzzles');
 
       // ---- A3 + A4: a missed puzzle shows no theme before solving; solving it (a replay) leaves the rating alone
@@ -58,8 +58,8 @@ export async function fixa({ url, browser }) {
       const r0 = await page.evaluate(() => window.__ct.S.meta.puz.rating);
       const sol = await page.evaluate(id => window.__ct.PZ.byId(id).moves.slice(1), pid);
       for (let k = 0; k < sol.length; k += 2) { await mvUci(page, sol[k]); await sleep(page, 1100); }
-      await page.waitForFunction(() => /Pattern:/.test(document.querySelector('#why')?.textContent || ''), null, { timeout: 15000 }).catch(() => {});
-      const why = await text(page, '#why'), msg = await text(page, '#msg');
+      await page.waitForFunction(() => /Pattern:/.test(document.querySelector('#bsmall')?.textContent || ''), null, { timeout: 15000 }).catch(() => {});
+      const why = await text(page, '#bsmall'), msg = await text(page, '#msg');
       const r1 = await page.evaluate(() => window.__ct.S.meta.puz.rating);
       check(dev, 'A3 Pattern line shows after solving', /Pattern:/.test(why), why.slice(0, 60));
       check(dev, 'A4 a seen puzzle does not move the rating', r0 === r1, `${r0} -> ${r1}; "${msg}"`);
@@ -103,41 +103,48 @@ export async function fixa({ url, browser }) {
 
       // ---- A6: missed positions answer panel
       await nav(page, 'deck');
-      await page.waitForFunction(() => /You are (White|Black)/.test(document.querySelector('#prompt')?.textContent || '') && window.__tb, null, { timeout: 60000 });
+      await page.waitForFunction(() => /^As (White|Black) /.test(document.querySelector('#prompt')?.textContent || '') && window.__tb, null, { timeout: 60000 });
       await sleep(page, 800);
       const dp = await text(page, '#prompt');
-      check(dev, 'A6 prompt names the side and the kind of mistake', /You are (White|Black) and it is your move\. In the game you (blundered|missed a win|let a won position slip|made a mistake) here\./.test(dp), dp);
-      await page.click('#giveup');
-      await page.waitForFunction(() => document.querySelector('#lineText') && !/Checking the line more deeply/.test(document.querySelector('#lineText').textContent), null, { timeout: 90000 }).catch(() => {});
-      const lt = await text(page, '#lineText'), cmp = await text(page, '.compare');
-      check(dev, 'A6 the deeper check finishes and the note goes', !/Checking the line more deeply/.test(lt), lt.slice(0, 80));
-      check(dev, 'A6 "Now" never shows a dash', !/Now\s*[–-]\s*$/.test(cmp.trim()) && !/–/.test(cmp), cmp.replace(/\s+/g, ' '));
+      check(dev, 'A6 prompt names the side and the kind of mistake', /^As (White|Black) you (blundered|missed a win|let a win slip|made a mistake) here: find the best move\.$/.test(dp), dp);
+      await page.click('#hint'); await page.click('#hint'); // the second tap shows the answer
+      const answer = await text(page, '#say');
+      check(dev, 'A6 the answer is one sentence', !!answer && !/[.!?] +[A-Z]/.test(answer) && !/–/.test(answer), answer);
+      await page.click('#show');
+      await page.waitForFunction(() => document.querySelector('.bs')?.dataset.bs === 'show' && document.querySelector('#shownext, #cont'), null, { timeout: 90000 }).catch(() => {});
+      const seen = [];
+      for (let k = 0; k < 14; k++) {
+        seen.push(`${await text(page, '#say')} | ${await text(page, '#bsmall')}`);
+        if (!(await page.$('#shownext'))) break;
+        await page.click('#shownext'); await sleep(page, 400);
+      }
+      check(dev, 'A6 the deeper check finishes and the line plays to its end', !!(await page.$('#cont')) && (await page.evaluate(() => document.querySelector('.bs').dataset.bs)) === 'show' && !/Checking/.test(await text(page, '.panel.bs')), seen.join(' / ').slice(0, 120));
+      check(dev, 'A6 no step shows a dash for a missing value', !seen.some(x => /–/.test(x)), seen.join(' / ').slice(0, 160));
       await hs('deck-answer');
 
-      // ---- A7: one blunder number: the games list row, the "With blunders" filter and the cached counts all equal labelCounts (js/review.js)
+      // ---- A7: one blunder number: the "With blunders" filter and the cached counts equal labelCounts (js/review.js). The list's rows show no
+      // count since the Games page of step 5 (the number is in the game's summary, checked below)
       const bad = await page.evaluate(async () => {
         const { S, nBl } = window.__ct, { labelCounts } = await import('./js/review.js'); const out = { rows: [], n: S.games.length, filter: null };
         if (!S.games.length) return { ...out, error: 'no games loaded' };
         const pick = [...S.games.filter(g => nBl(g) === 0).slice(0, 3), ...S.games.filter(g => nBl(g) > 0).slice(0, 5), ...S.games.slice(0, 2)].filter((g, i, a) => a.indexOf(g) === i);
         location.hash = 'games'; await new Promise(r => setTimeout(r, 800));
-        const list = [...document.querySelectorAll('.daycols .item')].map(a => a.textContent.replace(/\s+/g, ' '));
-        for (const g of pick) {
-          const n = labelCounts(g).blunders, row = list.find(x => x.includes(g.opp) && x.includes(n ? `${n} blunder${n === 1 ? '' : 's'}` : 'no blunders'));
-          out.rows.push({ rid: g.rid, opp: g.opp, n, cached: S.labels[g.id].blunders, inList: !!row, old: S.cls[g.id].counted });
-        }
-        // the filter shows exactly the games with a blunder (the list shows at most 150)
-        document.querySelector('#gf [data-f="bl"]').click(); await new Promise(r => setTimeout(r, 500));
-        const shown = document.querySelectorAll('.daycols .item').length, want = Math.min(150, S.games.filter(g => labelCounts(g).blunders > 0).length);
-        out.filter = { shown, want }; document.querySelector('#gf [data-f="all"]').click();
+        for (const g of pick) out.rows.push({ rid: g.rid, opp: g.opp, n: labelCounts(g).blunders, cached: S.labels[g.id].blunders, old: S.cls[g.id].counted });
+        // the filter shows exactly the games with a blunder, 15 at a time: "Show more" to the end
+        document.querySelector('#gfind').click(); document.querySelector('#gf [data-f="bl"]').click(); await new Promise(r => setTimeout(r, 500));
+        for (let k = 0; k < 500 && document.querySelector('#gmore'); k++) document.querySelector('#gmore').click();
+        const shown = [...document.querySelectorAll('#view .p5game')].map(a => a.getAttribute('href').slice(6)), want = S.games.filter(g => labelCounts(g).blunders > 0).map(g => g.rid);
+        out.filter = { shown: shown.length, want: want.length, same: shown.length === want.length && want.every(r => shown.includes(r)) };
+        document.querySelector('#gfind').click();
         return out;
       });
-      check(dev, 'A7 games list, filter and cached counts all equal labelCounts', !bad.error && bad.rows.length >= 5 && bad.rows.every(o => o.n === o.cached && o.inList) && bad.filter.shown === bad.filter.want && bad.filter.want > 0,
-        bad.error || `${bad.rows.length} games (the old count differs in ${bad.rows.filter(o => o.old !== o.n).length}), filter ${JSON.stringify(bad.filter)}: ` + JSON.stringify(bad.rows.map(o => [o.n, o.cached, o.old, o.inList])));
+      check(dev, 'A7 the filter and the cached counts equal labelCounts', !bad.error && bad.rows.length >= 5 && bad.rows.every(o => o.n === o.cached) && bad.filter.same && bad.filter.want > 0,
+        bad.error || `${bad.rows.length} games (the old count differs in ${bad.rows.filter(o => o.old !== o.n).length}), filter ${JSON.stringify(bad.filter)}: ` + JSON.stringify(bad.rows.map(o => [o.n, o.cached, o.old])));
 
       // the review summary shows the same number (#rv-bl); no silent skip: a missing element fails
       const agree = [];
       for (const o of bad.rows ? bad.rows.slice(0, 5) : []) {
-        await nav(page, 'game-' + o.rid);
+        await nav(page, 'game-' + o.rid + '-full');
         // #rv-bl sits in the summary's "More" fold (fix-ux), (the report card of 2026-12-18 moved the numbers out: the label chips are always shown): open it as he would, then read both
         // (the summary can be drawn again once its labels are in: read and open it by selector, never through a handle that may be detached)
         const fold = await page.waitForSelector('#rv-fold > summary', { timeout: 30000 }).catch(() => null);
@@ -149,7 +156,7 @@ export async function fixa({ url, browser }) {
         agree.push({ opp: o.opp, n: o.n, t: el ? (await el.textContent()).trim() : null, sum });
       }
       const foldBl = n => (n === 0 ? 'No blunders' : n === 1 ? '1 blunder' : `${n} blunders`);
-      check(dev, 'A7 the review summary blunder number (#rv-bl) equals the list row', agree.length >= 5 && agree.every(a => a.t !== null && (a.n ? a.t.startsWith(`Blunders: ${a.n}`) : a.t === 'No blunders.') && a.sum !== null), JSON.stringify(agree));
+      check(dev, 'A7 the review summary blunder number (#rv-bl) equals labelCounts', agree.length >= 5 && agree.every(a => a.t !== null && (a.n ? a.t.startsWith(`Blunders: ${a.n}`) : a.t === 'No blunders.') && a.sum !== null), JSON.stringify(agree));
 
       // ---- A8: find his reply
       await nav(page, 'refute');
@@ -161,19 +168,19 @@ export async function fixa({ url, browser }) {
         for (let n = 0; n < 5 && !wrongDone; n++) {
           const cand = await page.evaluate(n => { const ms = window.__tb.chess.moves({ verbose: true }); const o = ms.sort((a, b) => (a.piece === 'k' ? 0 : 1) - (b.piece === 'k' ? 0 : 1) || (a.captured ? 1 : 0) - (b.captured ? 1 : 0)); return o[n % o.length].lan; }, n);
           await mvUci(page, cand);
-          await page.waitForFunction(() => /Try once more|^Yes|His best reply/.test(document.querySelector('#msg')?.textContent || ''), null, { timeout: 60000 });
-          const m = await text(page, '#msg');
-          if (/Try once more/.test(m)) {
+          await page.waitForFunction(() => document.querySelector('#nx') || document.querySelector('#retry'), null, { timeout: 60000 });
+          const m = await text(page, '#say');
+          if (await page.$('#retry')) {
             check(dev, 'A8 a wrong move gets one line why', / is not it: /.test(m) && m.split('\n').length === 1, m);
-            await sleep(page, 1800);
+            await page.click('#retry'); await sleep(page, 700);
             const again = await page.evaluate(() => !!window.__tb.inputOn);
             check(dev, 'A8 one retry: the board takes a second move', again, 'inputOn=' + again);
             await hs('refute-wrong');
             await mvUci(page, cand); // wrong again: now the answer
-            await page.waitForFunction(() => /His best reply/.test(document.querySelector('#msg')?.textContent || ''), null, { timeout: 60000 });
-            check(dev, 'A8 second wrong move shows the answer', true, await text(page, '#msg'));
+            await page.waitForFunction(() => document.querySelector('#nx') && /Not this/.test(document.querySelector('#msg')?.textContent || ''), null, { timeout: 60000 });
+            check(dev, 'A8 second wrong move shows the answer', /[a-h][1-8]|O-O/.test(await text(page, '#say')), await text(page, '#say'));
             wrongDone = true;
-          } else if (/^Yes/.test(m)) { await page.click('#nx'); break; }
+          } else { await page.click('#nx'); break; }
         }
       }
       check(dev, 'A8 prompt names the side', /^You played \d+\.+\S+\. Find (White|Black)'s best reply\.$/.test(p8), p8);

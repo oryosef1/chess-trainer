@@ -1,8 +1,8 @@
 // The UX fixes of 2026-12-17 (lane fix-ux) that are not the game review (e2e/review.mjs has those):
 // - keys on a computer: Enter = the screen's primary button, H = hint, Esc = back, each shown in its button's title; nothing while typing in a field,
 //   no Enter while the board waits for his move. On Today, a puzzle, Drill A and the game review.
-// - Train: one row per thing (no Quick start copies; the lesson and the drill of "Count the swap" have different names)
-// - the break banner on Today in Hebrew under all four looks; the not-signed-in toast leaves after a few seconds (phone)
+// - Learn (the tab, #train): one row per thing (no Quick start copies; the lesson and the drill of "Count the swap" have different names)
+// - the break line on Today in Hebrew under all four looks; the not-signed-in toast leaves after a few seconds (phone)
 // Needs CT_BACKUP (Or's backup). Shots go to e2e/shots/.
 import { chromium } from 'playwright';
 import { existsSync } from 'node:fs';
@@ -33,13 +33,13 @@ export async function keys({ url, browser }) {
     try {
       await openApp(page, 'today'); await loadBackup(page, backup);
 
-      // Today: Enter starts the Next block (its Start button), Esc comes back
+      // Today: Enter is its one main button, Esc comes back
       await go(page, 'today', 2500);
-      const t0 = await title(page, '.hero.next button');
-      check(dev, 'Today: the Start button shows Enter in its title', t0 === 'Enter', t0);
+      const t0 = await title(page, '#daygo');
+      check(dev, 'Today: the main button shows Enter in its title', t0 === 'Enter', t0);
       await page.keyboard.press('Enter'); await sleep(page, 2500);
       const h1 = await page.evaluate(() => location.hash);
-      check(dev, 'Today: Enter starts the Next block', h1 !== '#today' || !!(await page.$('.topbar')), h1);
+      check(dev, 'Today: Enter does the next thing', h1 !== '#today' || !!(await page.$('.topbar')), h1);
       const backT = await title(page, '.topbar .x, .pagehead a.back');
       await page.keyboard.press('Escape'); await sleep(page, 1800);
       check(dev, 'Esc goes back (the top bar back shows Esc)', backT === 'Esc' && (await page.evaluate(() => location.hash)) === '#today', `${backT} ${await page.evaluate(() => location.hash)}`);
@@ -82,12 +82,23 @@ export async function keys({ url, browser }) {
       // the game review: Enter on the summary is Fix my mistakes; in the step-through Next key moment; Esc leaves the review
       const rid = await page.evaluate(() => { const S = window.__ct.S; const g = S.games.find(x => S.imported.has(x.id) && S.cls[x.id].score === 0 && window.__ct.nBl(x) > 0); return g && g.rid; });
       await go(page, 'games', 1200); await go(page, 'game-' + rid, 2500);
+      // the start of the review: Enter is its one button, and on a moment the board waits (Enter does nothing), Esc leaves
+      check(dev, 'review start: the main button shows Enter in its title', (await title(page, '#krgo')) === 'Enter', '');
+      await page.keyboard.press('Enter'); await sleep(page, 1500);
+      check(dev, 'review start: Enter starts the key moments', !!(await page.$('.bs #hint')), '');
+      await page.keyboard.press('Enter'); await sleep(page, 700);
+      check(dev, 'review moment: Enter does nothing while the board waits for his move', !!(await page.$('.bs #hint')) && !(await page.$('.bs #cont')), '');
+      await page.keyboard.press('h'); await sleep(page, 400); await page.keyboard.press('h'); await sleep(page, 900);
+      check(dev, 'review moment: H twice shows the answer', !!(await page.$('.bs #cont')), '');
+      await page.keyboard.press('Escape'); await sleep(page, 1500);
+      check(dev, 'review moment: Esc leaves the review', !(await page.$('.bs')), await page.evaluate(() => location.hash));
+      await go(page, 'game-' + rid + '-full', 2500);
       check(dev, 'review: Fix my mistakes shows Enter in its title', (await title(page, '#rv-fix')) === 'Enter', '');
       await page.keyboard.press('Enter'); await sleep(page, 2000);
       check(dev, 'review: Enter on the summary starts Fix my mistakes', !!(await page.$('#rv-coach .rvfixk')), '');
       await page.keyboard.press('Escape'); await sleep(page, 1500);
       check(dev, 'review: Esc leaves the review', !(await page.$('#rv-coach')) && !(await page.$('#rv-summary')), await page.evaluate(() => location.hash));
-      await go(page, 'game-' + rid, 2500);
+      await go(page, 'game-' + rid + '-full', 2500);
       await page.click('#rv-start'); await sleep(page, 1500);
       const i0 = await page.evaluate(() => document.querySelector('#moveinfo')?.textContent || '');
       await page.keyboard.press('Enter'); await sleep(page, 1500);
@@ -103,10 +114,10 @@ export async function keys({ url, browser }) {
         check(dev, 'in a text field Enter and H type, nothing else happens', (await page.evaluate(() => location.hash)) === '#import' && (await page.$eval('#paste', t => t.value)) === 'h\nh', await page.$eval('#paste', t => JSON.stringify(t.value)));
       } else check(dev, 'the import page has its paste field', false, '');
 
-      // Train: one row per thing
+      // Learn: four rows, one per thing, and no drill copied beside them
       await go(page, 'train', 1200);
-      const tr = await page.evaluate(() => ({ quick: /Quick start/.test(document.querySelector('#view').innerText), rows: [...document.querySelectorAll('#view .item b')].map(b => b.textContent), groups: document.querySelectorAll('#view .group').length }));
-      check(dev, 'Train: the seven groups and no Quick start copies of their rows', !tr.quick && tr.rows.length === 0 && tr.groups === 7, JSON.stringify(tr));
+      const tr = await page.evaluate(() => ({ quick: /Quick start/.test(document.querySelector('#view').innerText), rows: [...document.querySelectorAll('#view .item b')].map(b => b.textContent.trim()) }));
+      check(dev, 'Learn: its four rows and no Quick start copies', !tr.quick && tr.rows.join() === 'Puzzles,Structures,Endgames,Lessons', JSON.stringify(tr));
       const dup = [];
       for (const k of ['tactics', 'calc', 'mine', 'endgames', 'lessons', 'play']) {
         await go(page, 'tr-' + k, 900);
@@ -114,35 +125,39 @@ export async function keys({ url, browser }) {
         for (const n of names) if (names.filter(x => x === n).length > 1) dup.push(`${k}: ${n}`);
         if (k === 'calc') check(dev, 'Calculation: the lesson and the drill of Count the swap have different names, both there', names.includes('Lesson: Count the swap') && names.includes('Count the swap'), names.join(' | '));
       }
-      check(dev, 'no group of Train lists the same name twice', dup.length === 0, [...new Set(dup)].join(' | '));
+      await go(page, 'extras', 900);
+      const ex = await page.evaluate(() => [...document.querySelectorAll('#view .item b')].map(b => b.textContent.trim()));
+      for (const n of ex) if (ex.filter(x => x === n).length > 1) dup.push(`extras: ${n}`);
+      check(dev, 'Profile > Extras has the coach to play', ex.includes('Play the coach') && ex.includes('Analysis board'), ex.join(' | '));
+      check(dev, 'no group of Learn or Extras lists the same name twice', dup.length === 0, [...new Set(dup)].join(' | '));
     } catch (e) { check(dev, 'run completed', false, e.message.split('\n')[0]); }
     check(dev, 'no console or page errors', errs.list.length === 0, errs.list.slice(0, 2).join(' | '));
     await close();
   }
 
-  /* ---- the computer, Hebrew: the break banner under the four looks ---- */
+  /* ---- the computer, Hebrew: the break line under the four looks ---- */
   {
     const dev = 'computer-he'; const { page, close } = await launch({ phone: false, lang: 'he', baseURL: url, browser }); const errs = errors(page);
     try {
       await openApp(page, 'today'); await loadBackup(page, backup);
-      // his newest game a loss 10 minutes ago, the rules on: the break banner
-      await page.evaluate(() => { const { S } = window.__ct, g = S.games[0]; S.meta.rules = true; S.cls[g.id].score = 0; g.end = Math.round(Date.now() / 1000) - 600; });
+      // his newest game a loss 10 minutes ago, the rules on, nothing left to review: the break line
+      await page.evaluate(() => { const { S } = window.__ct, g = S.games[0]; S.meta.rules = true; S.cls[g.id].score = 0; g.end = Math.round(Date.now() / 1000) - 600; for (const x of S.games) S.reviews[x.id] = { ...S.reviews[x.id], done: true }; });
       for (const look of ['club', 'arcade', 'study', 'classic']) {
-        await go(page, 'settings', 1200);
+        await go(page, 'settings-look', 1200);
         const b = await page.$(`#lookcard [data-pick="${look}"]`); if (b) { await b.click(); await sleep(page, 600); }
         await go(page, 'train', 500); await go(page, 'today', 2500);
-        const bn = await page.evaluate(() => [...document.querySelectorAll('#view .banner.stop')].map(p => p.textContent.trim()));
+        const bn = await page.evaluate(() => [...document.querySelectorAll('#view .t2note')].map(p => p.textContent.trim()));
         const now = await page.evaluate(() => document.documentElement.dataset.look || document.body.dataset.look || '');
-        check(dev, `the break banner is Hebrew, with the time (${look})`, bn.length === 1 && /[֐-׿]/.test(bn[0]) && !/[A-Za-z]/.test(bn[0]) && /\d{1,2}:\d\d/.test(bn[0]), `${now}: ${bn.join(' | ')}`);
+        check(dev, `the break line is Hebrew, with the time (${look})`, bn.length === 1 && /[֐-׿]/.test(bn[0]) && !/[A-Za-z]/.test(bn[0]) && /\d{1,2}:\d\d/.test(bn[0]), `${now}: ${bn.join(' | ')}`);
         if (look === 'club') await shot(page, 'keys-break-banner-computer-he');
       }
       // two losses today: the other banner
       await page.evaluate(() => { const { S } = window.__ct, [a, b] = S.games; for (const g of [a, b]) { S.cls[g.id].score = 0; } a.end = Math.round(Date.now() / 1000) - 600; b.end = a.end - 1800; });
       await go(page, 'train', 500); await go(page, 'today', 2500);
-      const two = await page.evaluate(() => [...document.querySelectorAll('#view .banner.stop')].map(p => p.textContent.trim()));
-      check(dev, 'the two-losses banner is Hebrew', two.length === 1 && /[֐-׿]/.test(two[0]) && !/[A-Za-z]/.test(two[0]), two.join(' | '));
-      const eng = await visibleEnglish(page, opponentNames(), '#view .banner');
-      check(dev, 'no English in the banners', eng.length === 0, eng.join(' | '));
+      const two = await page.evaluate(() => [...document.querySelectorAll('#view .t2note')].map(p => p.textContent.trim()));
+      check(dev, 'the two-losses line is Hebrew', two.length === 1 && /[֐-׿]/.test(two[0]) && !/[A-Za-z]/.test(two[0]), two.join(' | '));
+      const eng = await visibleEnglish(page, opponentNames(), '#view .t2note');
+      check(dev, 'no English in those lines', eng.length === 0, eng.join(' | '));
     } catch (e) { check(dev, 'run completed', false, e.message.split('\n')[0]); }
     check(dev, 'no console or page errors', errs.list.length === 0, errs.list.slice(0, 2).join(' | '));
     await close();
@@ -159,7 +174,7 @@ export async function keys({ url, browser }) {
       const s1 = await page.evaluate(() => { const e = document.querySelector('#savestate'); return e ? e.getClientRects().length > 0 : false; });
       check(dev, 'then it leaves (a few seconds)', !s1, '');
       const rid = await page.evaluate(() => { const S = window.__ct.S; const g = S.games.find(x => S.imported.has(x.id) && S.cls[x.id].score === 0 && window.__ct.nBl(x) > 0); return g && g.rid; });
-      await go(page, 'game-' + rid, 2500); await page.click('#rv-start'); await sleep(page, 1500);
+      await go(page, 'game-' + rid + '-full', 2500); await page.click('#rv-start'); await sleep(page, 1500);
       await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight)); await sleep(page, 400);
       // every button of the step-through can be tapped: nothing fixed lies on it (the bottom bar's own buttons excepted)
       const covered = await page.evaluate(() => [...document.querySelectorAll('#rv-panel button, .actions button')].filter(b => { const r = b.getBoundingClientRect(); if (!r.width || r.bottom < 0 || r.top > innerHeight) return false; const e = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2); return e && !b.contains(e) && !e.closest('.actions') && !!e.closest('#savestate, .xptoast'); }).map(b => b.id || b.textContent));

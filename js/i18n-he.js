@@ -1,4 +1,8 @@
 import { HE_LESSONS } from './i18n-he-lessons.js';
+import { HE_WEEKLY } from './i18n-he-weekly.js';
+import { HE_TODAY } from './i18n-he-today.js';
+import { HE_PAGES } from './i18n-he-pages.js';
+import { HE_OPENINGS } from './i18n-he-openings.js';
 import { HE_CARO } from './i18n-he-caro.js';
 import { HE_DTREE } from './i18n-he-dtree.js';
 import { HE_WHITE } from './i18n-he-white.js';
@@ -28,6 +32,9 @@ import { HE_OPENING } from './i18n-he-opening.js';
 import { HE_TRUTH } from './i18n-he-truth.js';
 import { HE_LOOKS } from './i18n-he-looks.js';
 import { HE_RANK } from './i18n-he-rank.js';
+import { HE_BSCREEN } from './i18n-he-bscreen.js';
+import { HE_KEYREV } from './i18n-he-keyrev.js';
+import { HE_SLOWPZ } from './i18n-he-slowpz.js';
 import { HE_FACTS } from './i18n-he-facts.js';
 import { HE_SPAR } from './i18n-he-spar.js';
 import { HE_BLIND } from './i18n-he-blind.js';
@@ -36,6 +43,7 @@ import { HE_ENDS } from './i18n-he-ends.js';
 import { HE_NAJDORF } from './i18n-he-najdorf.js';
 import { HE_THR } from './i18n-he-thr.js';
 import { HE_REPLY } from './i18n-he-reply.js';
+import { HE_STRUCT } from './i18n-he-struct.js';
 import { HE_FP } from './i18n-he-fp.js';
 import { HE_PREP } from './i18n-he-prep.js';
 import { HE_STATS } from './i18n-he-stats.js';
@@ -130,26 +138,25 @@ S['Move ⟦0⟧: you played ⟦1⟧. Find something better.'] = 'מסע ⟦0⟧:
 S['Here is the answer, and what happened in the game.'] = 'הנה התשובה, ומה קרה במשחק.';
 S['You played ⟦0⟧. Better was ⟦1⟧.'] = 'שיחקת ⟦0⟧. טוב יותר היה ⟦1⟧.';
 S['What happened after ⟦0⟧'] = 'מה קרה אחרי ⟦0⟧';
-S['The better line, ⟦0⟧'] = 'הווריאנט הטוב יותר, ⟦0⟧';
 S['In the game'] = 'במשחק';
 S['Now'] = 'עכשיו';
 S['Play on from ⟦0⟧'] = 'המשך לשחק מ־⟦0⟧';
-S['Use ◀ ▶ under the board to step through it: green arrows are your moves, red his.'] = 'תשתמש ב־◀ ▶ מתחת ללוח כדי לעבור על הווריאנט: חצים ירוקים הם המסעים שלך, אדומים שלו.';
-S['(Checking the line more deeply…)'] = '(בודק את הווריאנט לעומק…)';
 S['You spent ⟦0⟧ s on ⟦1⟧, with ⟦2⟧ left on your clock.'] = 'השקעת ⟦0⟧ שניות ב־⟦1⟧, ונשארו לך ⟦2⟧ בשעון.';
 S['Key moments'] = 'רגעים חשובים';
 S['Start position'] = 'עמדת פתיחה';
 S['Open the line'] = 'פתח את הווריאנט';
 S['You left your line with ⟦0⟧. The line goes ⟦1⟧.'] = 'יצאת מהווריאנט שלך עם ⟦0⟧. הווריאנט ממשיך ⟦1⟧.';
-Object.assign(S, HE_LESSONS, HE_CARO, HE_DTREE, HE_WHITE, HE_DRAGON, HE_CARO2, HE_GRUNFELD, HE_DTREE2, HE_WHITE2, HE_UI, HE_CARDS, HE_FIXA, HE_FIXB, HE_EXPLAIN, HE_PLAN, HE_CALC, HE_SWAP, HE_CONV, HE_SYNC, HE_REVIEW, HE_RVLINES, HE_PGN, HE_ROAST, HE_FXLEARN, HE_FXHE, HE_BINI, HE_ROAST, HE_LOOKS, HE_RANK, HE_OPENING, HE_SPAR, HE_BLIND);
+Object.assign(S, HE_BSCREEN, HE_LESSONS, HE_CARO, HE_DTREE, HE_WHITE, HE_DRAGON, HE_CARO2, HE_GRUNFELD, HE_DTREE2, HE_WHITE2, HE_UI, HE_CARDS, HE_FIXA, HE_FIXB, HE_EXPLAIN, HE_PLAN, HE_CALC, HE_SWAP, HE_CONV, HE_SYNC, HE_REVIEW, HE_RVLINES, HE_PGN, HE_ROAST, HE_FXLEARN, HE_FXHE, HE_BINI, HE_ROAST, HE_LOOKS, HE_RANK, HE_OPENING, HE_SPAR, HE_BLIND, HE_SLOWPZ);
 Object.assign(S, HE_TRUTH);
 Object.assign(S, HE_FIXUX); // the UX fixes of 2026-12-17 (the break banner on Today)
 Object.assign(S, HE_FACTS); // the content review fixes (js/trade.js and the coach's absolute words): after the older files, so a corrected sentence wins
 Object.assign(S, HE_ENDS); // the line-end extensions of the opening trees (2026-12-18)
 Object.assign(S, HE_THR); // His threats (docs/specs/2026-12-18-his-threats.md)
 Object.assign(S, HE_REPLY); // Check his reply (docs/specs/2026-12-21-check-his-reply.md)
+Object.assign(S, HE_STRUCT); // Structure of the week (docs/specs/2026-12-22-structures.md)
 Object.assign(S, HE_FP); // fair play: games against accounts Chess.com closed for cheating (js/fairplay.js)
 Object.assign(S, HE_PREP); // Prep for an opponent (docs/specs/2026-12-18-prep.md)
+Object.assign(S, { 'Drill': 'תרגול' }); // the drill button on many pages (weak spots, the week, the trainers); it came with the prep words before
 Object.assign(S, HE_NAJDORF); // the Najdorf prep tree and its Prep card (2026-12-18)
 Object.assign(S, HE_STARTER); // the starter repertoire and its switch on Openings (2026-12-22)
 Object.assign(S, HE_STATS); // one truth about him (docs/specs/2026-12-19-one-truth.md): the glossary's names, Me, the report
@@ -171,4 +178,9 @@ Object.assign(S, HE_ROOKC); // the rook-endgame course (js/rookc*.js, js/i18n-he
 Object.assign(S, HE_PERSBOT); // Play a person (js/persbottext.js)
 Object.assign(S, HE_EXPLORER); // the opening explorer panel (js/explorer.js)
 Object.assign(S, HE_READY); // the calendar reminder and Delete my data (2026-12-19)
+Object.assign(S, HE_WEEKLY); // Your week (docs/specs/2026-12-22-weekly.md)
+Object.assign(S, HE_KEYREV); // the game review (js/keyrev.js, js/keyrevui.js)
+Object.assign(S, HE_TODAY); // the day in four steps and the four tabs (docs/specs/2026-12-22-ui-plan.md): last, so its words win
+Object.assign(S, HE_PAGES); // Games, Learn and Profile (step 5)
+Object.assign(S, HE_OPENINGS); // the Openings pages (step 4)
 export const HE = S;

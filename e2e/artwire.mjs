@@ -67,6 +67,7 @@ const openStep = async (page, at, ms = 2200) => { await hash(page, `game-${at.ri
 const coachFace = page => page.evaluate(() => { const f = document.querySelector('#rv-coach .coachfig'); return f ? { pic: f.dataset.pic, done: f.complete && f.naturalWidth > 0, shown: getComputedStyle(f).display !== 'none' } : null; });
 // make the day's plan complete: every block's time used, the boss done, the game rules on (the backup has 5 games on PLAYDAY)
 const finishDay = page => page.evaluate(() => {
+  __ct.S.meta.dayHours = 0.5; // (a day without games: there are none today in the backup)
   const dl = __ct.daily(); dl.bossDone = true; dl.warm = 99; dl.blockSecs ||= {};
   for (const b of (__ct.lastPlan || { blocks: [] }).blocks) dl.blockSecs[b.id] = 6 * 3600;
   for (const id of ['openings', 'calc', 'tactics', 'games', 'lesson', 'endgames', 'play']) dl.blockSecs[id] = 6 * 3600;
@@ -97,24 +98,24 @@ export async function artwire({ url, browser }) {
         // -- the Openings page: a crest on every tree card; nothing moves when they arrive
         H.on = true;
         await openApp(page, 'openings', { wait: 1200 });
-        const before = await rects(page, '.tcard .tc-top b, .tcard small, .tcard .meter');
-        const boxes = await pics(page, '.tcard img.crest');
+        const before = await rects(page, '#oprows .optext b, #oprows small, #oprows .meter');
+        const boxes = await pics(page, '#oprows img.crest');
         check(dev, 'the crests are still on their way (the test holds them)', boxes.length >= 3 && boxes.every(b => !b.done), JSON.stringify(boxes.map(b => b.done)));
-        check(dev, 'each crest has its width and height (52) and its box is kept before it arrives', boxes.every(b => b.aw === 52 && b.ah === 52 && b.w === 52 && b.h === 52), JSON.stringify(boxes));
-        await H.release(); await waitPics(page, '.tcard img.crest');
-        const after = await rects(page, '.tcard .tc-top b, .tcard small, .tcard .meter');
+        check(dev, 'each crest has its width and height (44, a row) and its box is kept before it arrives', boxes.every(b => b.aw === 44 && b.ah === 44 && b.w === 44 && b.h === 44), JSON.stringify(boxes));
+        await H.release(); await waitPics(page, '#oprows img.crest');
+        const after = await rects(page, '#oprows .optext b, #oprows small, #oprows .meter');
         check(dev, 'no layout shift on the Openings page when the crests load', before === after && !!before, `${before}\n${after}`);
         const card = sel => page.evaluate(s => { const i = document.querySelector(s + ' img.crest'); return i ? i.dataset.pic : null; }, sel);
-        check(dev, 'White with 1.e4 has the e4 crest', (await card('.tcards a.tcard[href="#white"]')) === 'crest:e4');
-        check(dev, 'the Accelerated Dragon has the dragon crest', (await card('.tcards a.tcard[href="#dragon"]')) === 'crest:dragon');
-        check(dev, 'the Grünfeld has the grunfeld crest', (await card('.tcards a.tcard[href="#grtree"]')) === 'crest:grunfeld');
-        check(dev, 'the Open Sicilian reuses the e4 crest', (await card('.tcards a.tcard[href="#najdorf"]')) === 'crest:e4');
-        const cr = await pics(page, '.tcard img.crest');
+        check(dev, 'White with 1.e4 has the e4 crest', (await card('#oprows a.oprow[href="#white"]')) === 'crest:e4');
+        check(dev, 'the Accelerated Dragon has the dragon crest', (await card('#oprows a.oprow[href="#dragon"]')) === 'crest:dragon');
+        check(dev, 'the Grünfeld has the grunfeld crest', (await card('#oprows a.oprow[href="#grtree"]')) === 'crest:grunfeld');
+        check(dev, 'the Open Sicilian has no row or crest of its own: it is part of White', !(await page.$('#oprows a[href="#najdorf"]')));
+        const cr = await pics(page, '#oprows img.crest');
         check(dev, 'the crests load (192 px files), lazily, with alt text in the language', cr.every(b => b.done && b.nw === 192 && b.lazy && altOk(b.alt)), JSON.stringify(cr.map(b => [b.pic, b.nw, b.alt])));
         // the Slav and Caro trees, when on
         await page.evaluate(() => { __ct.TREES.caro.off = false; __ct.TREES.d.off = false; __ct.routeIdle(); }); await sleep(900);
-        check(dev, 'the Caro-Kann tree, when on, has the caro crest', (await card('.tcards a.tcard[href="#caro"]')) === 'crest:caro');
-        check(dev, 'the Slav tree, when on, has the slav crest', (await card('.tcards a.tcard[href="#dtree"]')) === 'crest:slav');
+        check(dev, 'the Caro-Kann tree, when on, has the caro crest', (await card('#oprows a.oprow[href="#caro"]')) === 'crest:caro');
+        check(dev, 'the Slav tree, when on, has the slav crest', (await card('#oprows a.oprow[href="#dtree"]')) === 'crest:slav');
         await page.evaluate(() => { __ct.TREES.caro.off = true; __ct.TREES.d.off = true; __ct.routeIdle(); }); await sleep(900);
         if (phone) { const s = await noHorizontalScroll(page); check(dev, 'Openings: no horizontal scroll', s.ok, s.culprit); }
         if (phone && en) await shot(page, 'artwire-openings-phone');
@@ -146,7 +147,7 @@ export async function artwire({ url, browser }) {
         await hash(page, 'today'); await sleep(900);
 
         // -- the switch: on by default; off hides the coach everywhere at once; on brings it back
-        await hash(page, 'settings'); await sleep(1300);
+        await hash(page, 'settings-sound'); await sleep(1300);
         const sw0 = await page.evaluate(() => document.querySelector('[data-sw="coach"]')?.getAttribute('aria-checked'));
         check(dev, 'Settings has "Show the coach", on by default', sw0 === 'true', sw0);
         if (!en) check(dev, 'the switch is in Hebrew', HE.test(await page.evaluate(() => document.querySelector('[data-sw="coach"]').innerText)), await page.evaluate(() => document.querySelector('[data-sw="coach"]').innerText));
@@ -162,7 +163,7 @@ export async function artwire({ url, browser }) {
           if (M.blunder) {
             await openStep(page, M.blunder);
             check(dev, 'off: the review coach box shows no coach', !((await coachFace(page)) || {}).shown, JSON.stringify(await coachFace(page)));
-            await hash(page, 'settings'); await sleep(1200); await page.evaluate(() => document.querySelector('[data-sw="coach"]').click()); await sleep(300);
+            await hash(page, 'settings-sound'); await sleep(1200); await page.evaluate(() => document.querySelector('[data-sw="coach"]').click()); await sleep(300);
             check(dev, 'on again: the switch and the body agree', await page.evaluate(() => document.querySelector('[data-sw="coach"]').getAttribute('aria-checked') === 'true' && document.body.dataset.coach === 'on'));
             // -- the coach box: a blunder of his -> sad; nothing moves when the coach arrives (held)
             H.on = true;
@@ -202,8 +203,8 @@ export async function artwire({ url, browser }) {
           await page.evaluate(() => { __ct.S.meta.rankSeen = 0; }); await hash(page, 'today'); await sleep(1200);
           check(dev, 'a rank-up card without ?motion: no confetti', !!(await page.$('#rankup')) && noFx(await fxNodes(page)), JSON.stringify(await fxNodes(page)));
           await page.evaluate(() => document.getElementById('rankup')?.remove());
-          await finishDay(page); await page.evaluate(() => __ct.routeIdle()); await sleep(900);
-          check(dev, "the day's plan is complete (the test made it so)", !!(await page.$('#plandone')), await page.evaluate(() => document.querySelector('.hero.next h2')?.textContent));
+          await finishDay(page); await hash(page, 'daydone'); await sleep(900);
+          check(dev, "the day's plan is complete (the test made it so)", !!(await page.$('#plandone')), await page.evaluate(() => location.hash + ' ' + document.querySelector('#view h1')?.textContent));
           check(dev, 'without ?motion the finished day has no flame', (await fxNodes(page)).flame === 0);
         }
         check(dev, 'no console errors', errs.list.length === 0, errs.list.slice(0, 3).join(' | '));
@@ -339,7 +340,7 @@ export async function artwire({ url, browser }) {
           await page.evaluate(() => document.getElementById('rankup')?.remove());
           // the finished day: a flame lit once, steady on a redraw
           await finishDay(page);
-          await page.evaluate(() => __ct.routeIdle()); await sleep(200);
+          await page.evaluate(() => { location.hash = 'daydone'; }); await sleep(200);
           const fl = await page.evaluate(() => { const f = document.querySelector('#plandone .m-flame'); return f ? { lit: f.hasAttribute('data-lit'), anims: f.getAnimations().map(a => a.animationName), inside: (() => { const a = f.getBoundingClientRect(), b = f.parentElement.getBoundingClientRect(); return a.left >= b.left && a.right <= b.right && a.top >= b.top && a.bottom <= b.bottom; })() } : null; });
           check(dev, "the day's plan is complete: a small flame lights in its box", !!fl && fl.lit && fl.anims.includes('m-ignite') && fl.inside, JSON.stringify(fl));
           if (phone && en) await shot(page, 'artwire-flame-phone');
