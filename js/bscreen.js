@@ -55,11 +55,13 @@ export function installMenu() {
     bs[(i + (e.shiftKey ? -1 : 1) + bs.length) % bs.length].focus();
   }, true);
 }
-// no menu when it would hold only Home
+// no menu when it would hold only Home: then Home stands in the bar itself (Home is one tap from every screen)
 function paintMenu(bar) {
   const b = q(bar, '.tmb'), sheet = q(bar, '.tsheet'); if (!b) return;
-  const items = listed(sheet), off = items.every(x => x.classList.contains('home'));
-  if (b.hidden !== off) b.hidden = off;
+  const only = listed(sheet).every(x => x.classList.contains('home')), home = q(bar, '.home');
+  if (home && only && home.parentNode === sheet) bar.insertBefore(home, b);
+  else if (home && !only && home.parentNode !== sheet) sheet.insertBefore(home, q(sheet, '.tmsub').nextSibling);
+  if (b.hidden !== only) b.hidden = only;
 }
 
 // a screen's own rows ([id, label (html), attributes]): they replace the ones it added before
