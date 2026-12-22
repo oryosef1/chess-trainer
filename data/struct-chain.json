@@ -1895,47 +1895,50 @@
  "check": [
   {
    "key": "c1",
-   "fen": "r3kb1r/pp1b1ppp/2n1p3/q2pP3/3P1n1P/P4N2/1P1N1PP1/R1BQKB1R b KQkq - 0 11",
-   "last": "a2a3",
-   "why": "Nb4 gives you two knights that can jump to d3, a square no white pawn can ever guard. If White plays axb4, your queen takes the rook on a1.",
+   "fen": "1k1r2r1/pp3R1p/1qn1p3/3pP1bP/3P4/2N1BQ2/PP1R2P1/6K1 b - - 0 24",
+   "last": "f4f7",
+   "why": "Nxe5 takes the front pawn of the chain. If the d4 pawn takes back, Bxe3+ takes a bishop with check and also hits the rook on d2.",
    "src": "master",
-   "title": "Durarbayli vs Bartel, 2023",
-   "url": "https://lichess.org/broadcast/fide-grand-swiss-2023/round-9/BIizWiK7/Dk3sspqW",
+   "title": "Nasuta vs Kosakowski, 2025",
+   "url": "https://lichess.org/broadcast/szansa-chess-open-2025/round-8/xmOP7Zid/hthcC08p",
    "check": [
     [
-     "after",
-     "Nb4",
-     "attacks",
-     "b4",
-     "d3"
-    ],
-    [
-     "attacks",
-     "f4",
-     "d3"
-    ],
-    [
-     "after",
-     "Nb4",
-     "nopawn_can_ever",
-     "d3",
-     "w"
-    ],
-    [
-     "after",
-     "Nb4 axb4",
-     "attacks",
-     "a5",
-     "a1"
+     "piece",
+     "e5",
+     "P"
     ],
     [
      "piece",
-     "a1",
+     "d4",
+     "P"
+    ],
+    [
+     "piece",
+     "e3",
+     "B"
+    ],
+    [
+     "after",
+     "Nxe5 dxe5 Bxe3+",
+     "check"
+    ],
+    [
+     "after",
+     "Nxe5 dxe5 Bxe3+",
+     "attacks",
+     "e3",
+     "d2"
+    ],
+    [
+     "after",
+     "Nxe5 dxe5 Bxe3+",
+     "piece",
+     "d2",
      "R"
     ]
    ],
    "accept": [
-    "Nb4"
+    "Nxe5"
    ]
   },
   {
@@ -2014,12 +2017,12 @@
   },
   {
    "key": "c4",
-   "fen": "2rq1rk1/1p4p1/p1b1pp1p/3pPn2/P1nP4/3Q4/P1B2PPP/1RB2RNK w - - 0 18",
-   "last": "f7f6",
-   "why": "g4 attacks the knight on f5. If Black takes on e5 first, you still take the knight, and a knight is worth more than the pawns Black gets for it.",
+   "fen": "r3k2r/pp2qpb1/2p1p1np/2NpPbp1/3P4/8/PPP1BPPP/R1BQ1RK1 w kq - 1 13",
+   "last": "d8e7",
+   "why": "g4 attacks the bishop on f5. If it goes to e4, f3 attacks it again and it has no safe square.",
    "src": "master",
-   "title": "Rapport vs Bartel, 2023",
-   "url": "https://lichess.org/broadcast/fide-grand-swiss-2023/round-7/Y1yEHnI1/yR0qDyHi",
+   "title": "Kalogeris vs Paichadze, 2024",
+   "url": "https://lichess.org/broadcast/european-individual-chess-championship-2024--boards-1-64/round-9/96NFjaQd/F5gzOAOz",
    "check": [
     [
      "after",
@@ -2030,17 +2033,38 @@
     ],
     [
      "after",
-     "g4 fxe5",
+     "g4 Be4 f3",
+     "attacks",
+     "f3",
+     "e4"
+    ],
+    [
+     "after",
+     "g4 Be4 f3",
      "attacks",
      "g4",
      "f5"
     ],
     [
      "after",
-     "g4 fxe5 gxf5",
-     "piece",
-     "f5",
-     "P"
+     "g4 Be4 f3",
+     "attacks",
+     "e2",
+     "f3"
+    ],
+    [
+     "after",
+     "g4 Be4 f3",
+     "attacks",
+     "c2",
+     "d3"
+    ],
+    [
+     "after",
+     "g4 Be4 f3",
+     "attacks",
+     "d1",
+     "c2"
     ]
    ],
    "accept": [
