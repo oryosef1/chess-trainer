@@ -10389,6 +10389,11 @@ function vSettings(arg) {
     document.body.classList.toggle('norep', !hasRep());
     msg.className = 'msg ok'; msg.textContent = trNow('Saved.');
   });
+  // Enter in a username field saves it, like the button (js/keys.js leaves Enter alone while he types)
+  for (const [field, save] of [['ccn', 'ccnsave'], ['liname', 'srcsave']]) {
+    const el = view.querySelector('#' + field);
+    if (el) el.onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); view.querySelector('#' + save).click(); } };
+  }
   one('rules', b => { S.meta.rules = !gameRules(); saveMeta(); b.setAttribute('aria-checked', !!S.meta.rules); });
   one('fpcount', b => { S.meta.fpCount = !fpCountThem(); saveMeta(); b.setAttribute('aria-checked', fpCountThem()); }); // fair play (js/fairplay.js): per profile
   all('#langs [data-l]', b => { setLang(b.dataset.l); applyDir(); route(); });

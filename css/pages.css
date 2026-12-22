@@ -77,16 +77,19 @@ html.rtl .p5 .p5tx > small{unicode-bidi:isolate}
 /* Settings and Import (step 6): the same frame and the same four sizes; the cards keep their controls, one rhythm inside */
 .p5[data-page^="settings"] > .card,.p5[data-page="import"] > .card{margin:0}
 .p5[data-page^="settings"] .card > * + *,.p5[data-page="import"] .card > * + *{margin-top:8px}
-.p5[data-page^="settings"] h2,.p5[data-page="import"] h2{color:var(--ink);font-size:calc(20px*var(--desk-scale,1))}
-.p5[data-page^="settings"] .sectitle{font-size:calc(17px*var(--desk-scale,1));margin:16px 0 0}
-.p5[data-page^="settings"] .aa{font-size:calc(20px*var(--desk-scale,1))}
-.p5[data-page^="settings"] .aa.big2{font-size:calc(28px*var(--desk-scale,1))}
-.p5[data-page^="settings"] .lp-aa{font-size:calc(20px*var(--desk-scale,1))}
-.p5[data-page^="settings"] .lookopt small,.p5[data-page^="settings"] .lp-nm small,.p5[data-page^="settings"] .settile .stnm,.p5[data-page^="settings"] .shapeopt span{font-size:calc(14px*var(--desk-scale,1))}
-.p5[data-page^="settings"] .shapeopt b{font-size:calc(17px*var(--desk-scale,1))}
-.p5[data-page^="settings"] .alt,.p5[data-page^="settings"] .field,.p5[data-page^="settings"] .sndplay,.p5[data-page="import"] .alt,.p5[data-page="import"] textarea,.p5[data-page="import"] .btnlink{font-size:calc(17px*var(--desk-scale,1))}
+/* (#view: the four sizes hold under every look and every set, which have their own label and small-text sizes) */
+#view .p5:is([data-page^="settings"],[data-page="import"]) :is(h2,.sectitle){text-transform:none;letter-spacing:normal}
+#view .p5:is([data-page^="settings"],[data-page="import"]) h2{color:var(--ink);font-size:calc(20px*var(--desk-scale,1))}
+#view .p5:is([data-page^="settings"],[data-page="import"]) :is(.sectitle,.item b,.opt,.opt b,.opt span,.chips button,summary b,.field,textarea,.alt,.btnlink,.sndplay){font-size:calc(17px*var(--desk-scale,1))}
+#view .p5:is([data-page^="settings"],[data-page="import"]) :is(small,small span,.note,.note span,.tag,.msg,.helpbox p,.opt.settile .stnm,.opt.shapeopt > span,.opt .vo-pv){font-size:calc(14px*var(--desk-scale,1))}
+#view .p5[data-page^="settings"] .opt :is(.aa,.lp-aa){font-size:calc(20px*var(--desk-scale,1))}
+#view .p5[data-page^="settings"] .opt .aa.big2{font-size:calc(28px*var(--desk-scale,1))}
+/* the Large text setting: one step up, inside the same four */
+body.tx-l #view .p5:is([data-page^="settings"],[data-page="import"]) :is(small,small span,.note,.note span,.tag,.msg,.helpbox p){font-size:calc(17px*var(--desk-scale,1))}
+body.tx-l #view .p5:is([data-page^="settings"],[data-page="import"]) :is(.item b,summary b){font-size:calc(20px*var(--desk-scale,1))}
 .p5[data-page^="settings"] .opts.two{grid-template-columns:repeat(2,minmax(0,1fr))}
 .p5[data-page^="settings"] .lookopts{margin-bottom:0}
+.p5[data-page^="settings"] .opt:not(.lookopt,.voiceopt){justify-content:center}
 .p5 .setprev{width:100%;margin-block:0}
 @media (max-width:559px){.p5 .setgal{grid-template-columns:repeat(4,minmax(0,1fr))}.p5 .settile{padding:4px}}
 /* rows and switches on one surface */
