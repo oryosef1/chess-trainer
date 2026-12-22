@@ -1,0 +1,228 @@
+// The new game review (docs/specs/2026-12-22-ui-plan.md, step 3): which moments are worth learning from, what counts as answered, and the
+// sentences about them. Pure: no DOM, no store. Every sentence is proved from the board (chess.js), the stored engine lines and the helpers the
+// board screen already uses; when nothing more can be proved it says the plain fact (what the better move keeps).
+// Sentences are English templates; js/i18n-he-keyrev.js holds the Hebrew of every one of them (tests/keyrev.test.mjs).
+import { Chess } from '../lib/chess.js';
+import { fensOf, winFor, takenOf, material, goodMoves, resultScore, PIECE_NAME } from './core.js';
+import { tradeOf, settle, amountWords } from './trade.js';
+import { stands } from './explain.js';
+import { keyOrder, mistakePlies, graphPoints, LOST_W } from './review.js';
+import { moveSay, concrete } from './bscreen.js';
+
+export const MOMENTS = 3;
+export const WIN_AT = 75, WIN_GONE = 60; // a clear missed win: he was winning (75%+) and is not (under 60%) after his move
+
+const lineAt = (g, p) => g.ev && g.ev[p] && g.ev[p].l && g.ev[p].l[0] && g.ev[p].l[0].pv && g.ev[p].l[0].pv.length ? g.ev[p].l[0] : null;
+const moveNo = (fens, ply) => +fens[ply].split(' ')[5] || Math.floor(ply / 2) + 1;
+const sanOf = (fen, uci) => { try { return new Chess(fen).move({ from: uci.slice(0, 2), to: uci.slice(2, 4), promotion: uci[4] }).san; } catch (e) { return ''; } };
+
+/* ---------- the moments ---------- */
+// Up to 3 of his own mistakes, the biggest result changes first (js/review.js keyOrder), shown in move order. Left out: a moment in a game
+// already lost (under 30% before his move), a position with no engine line, and a second moment on the same missed move a few plies on. A clear
+// missed win is always one of them.
+export function momentPlies(g, labels) {
+  const all = keyOrder(g, labels, Infinity).top.filter(e => lineAt(g, e.ply) && e.wb >= LOST_W);
+  const same = (a, b) => Math.abs(a.ply - b.ply) <= 4 && lineAt(g, a.ply).pv[0] === lineAt(g, b.ply).pv[0];
+  const pick = [];
+  for (const e of all) if (pick.length < MOMENTS && !pick.some(p => same(p, e))) pick.push(e);
+  const missedWin = e => e.wb >= WIN_AT && e.wa < WIN_GONE;
+  if (!pick.some(missedWin)) {
+    const w = all.find(e => missedWin(e) && !pick.some(p => same(p, e)));
+    if (w) { if (pick.length < MOMENTS) pick.push(w); else pick[MOMENTS - 1] = w; }
+  }
+  return pick.map(e => e.ply).sort((a, b) => a - b);
+}
+
+/* ---------- what is answered ---------- */
+// rev.kp: the key moments he has answered (plies); rev.km: every moment of this game was answered (or it has none): reviewed, and it stays so
+// when a later look at the game picks other moments. `plies`: the moments picked for the run on screen. -> { plies, answered, next, done }
+export function keyState(plies, rev) {
+  const kp = new Set((rev && rev.kp) || []), answered = plies.filter(p => kp.has(p)).length;
+  const next = plies.findIndex(p => !kp.has(p));
+  return { plies, answered, next: next < 0 ? null : next, done: !!(rev && rev.km) || (!!plies.length && answered === plies.length) };
+}
+// One moment answered. Writes rev.kp, rev.seen (what the earlier review counted) and rev.km; true when something changed.
+export function markAnswered(rev, plies, ply) {
+  let changed = false;
+  for (const k of ['kp', 'seen']) if (!(rev[k] || []).includes(ply)) { rev[k] = [...(rev[k] || []), ply]; changed = true; }
+  if (!rev.km && plies.every(p => rev.kp.includes(p))) { rev.km = true; changed = true; }
+  return changed;
+}
+// The moves that count as right: the stored lines within 5% of the best (js/core.js goodMoves), and any mate.
+export function accepted(g, ply, fen, uci) {
+  const ev = g.ev[ply];
+  if (goodMoves(ev, g.color).includes(uci)) return true;
+  try { const c = new Chess(fen); c.move({ from: uci.slice(0, 2), to: uci.slice(2, 4), promotion: uci[4] }); return c.isCheckmate(); } catch (e) { return false; }
+}
+
+/* ---------- material along a line ---------- */
+// What the side to move at `fen` wins along `pv`, counted after the other side's reply (never in the middle of an exchange) and only if it is
+// still there at the end of the line. `credit`: the piece letter the other side took with the move just before (not won twice).
+// -> { n: points won, words: 'a rook' | 'two pawns' | 'the exchange' | 'a piece' | ... } ({ n: 0 } when nothing is won)
+export function winsAlong(fen, pv, credit = '') {
+  const side = fen.split(' ')[1], other = side === 'w' ? 'b' : 'w', c = new Chess(fen);
+  let n = 0, mate = false;
+  for (const u of (pv || []).slice(0, 10)) {
+    try { c.move({ from: u.slice(0, 2), to: u.slice(2, 4), promotion: u[4] || 'q' }); } catch (e) { break; }
+    n++; if (c.isCheckmate()) { mate = true; break; }
+  }
+  const ends = mate ? [n] : [Math.min(6, n - n % 2), n - n % 2];
+  if (!ends[0]) return { n: 0, words: '' };
+  const ts = ends.map(k => tradeOf(fen, pv, other, k, credit)), t = ts[0].net <= ts[1 % ts.length].net ? ts[0] : ts[ts.length - 1];
+  if (t.net < 1) return { n: 0, words: '' };
+  return { n: t.net, words: wonPhrase(t) };
+}
+function wonPhrase(t) {
+  if (t.promo) return ''; // (a promotion on the way: its worth says nothing plain)
+  {
+    const { m, h } = settle(t), list = s => Object.entries(s).filter(([, v]) => v > 0), won = list(m), lost = list(h);
+    if (!lost.length && won.length === 1 && won[0][1] === 1) return `a ${PIECE_NAME[won[0][0]]}`;
+    if (!lost.length && won.length === 1 && won[0][0] === 'p' && won[0][1] === 2) return 'two pawns';
+    if (won.length === 1 && won[0][0] === 'r' && won[0][1] === 1 && lost.length === 1 && lost[0][1] === 1 && 'nb'.includes(lost[0][0])) return 'the exchange';
+    // several pieces for nothing but pawns: said by their worth; a mixed trade (a queen for a rook and a bishop) has no plain words
+    if (lost.some(([k]) => k !== 'p') || won.every(([k]) => k === 'p') && t.net < 2) return '';
+  }
+  return amountWords(t.net);
+}
+export const WON_PHRASES = ['a queen', 'a rook', 'a bishop', 'a knight', 'a pawn', 'two pawns', 'the exchange', 'a piece', 'a rook\'s worth of material', 'a queen\'s worth of material'];
+
+/* ---------- where he stands ---------- */
+export const BANDS = ['winning', 'clearly better', 'a bit better', 'about equal', 'a bit worse', 'clearly worse', 'losing'];
+// the band of the position after `p` plies, from his side ('' when it is not analysed)
+export function bandAt(g, fens, p) {
+  const l = g.ev[p] && g.ev[p].l && g.ev[p].l[0];
+  if (l) return bandOfLine(l, g.color, fens[p]);
+  const c = new Chess(fens[p]);
+  return c.isCheckmate() ? (c.turn() === g.color ? 'losing' : 'winning') : c.isGameOver() ? 'about equal' : '';
+}
+function bandOfLine(line, me, fen) {
+  const s = stands(line, me, fen);
+  return s.startsWith('winning') ? 'winning' : s.startsWith('getting mated') ? 'losing' : BANDS.includes(s) ? s : '';
+}
+
+/* ---------- the start: the result and what decided it ---------- */
+export function resultWord(g) { const s = resultScore(g.result); return s === 1 ? 'You won' : s === 0 ? 'You lost' : 'A draw'; }
+const onTime = g => /time/i.test(g.term || '') || g.result === 'timeout';
+const resigned = g => /resign/i.test(g.term || '') || g.result === 'resigned';
+// One sentence about what decided the game. `labels` from labelGame.
+export function startSay(g, labels) {
+  const score = resultScore(g.result), me = g.color, fens = fensOf(g), N = g.san.length;
+  const pts = graphPoints(g).map(x => me === 'w' ? x : 100 - x), end = pts[N];
+  const own = labels.filter(e => e.color === me && e.label);
+  const after = i => pts.slice(i + 1);
+  const no = i => moveNo(fens, i);
+  if (!own.length) return '';
+  const biggest = own.reduce((a, e) => e.loss > a.loss ? e : a);
+  if (score === 0) {
+    if (onTime(g) && end >= 70) return 'You ran out of time in a winning position.';
+    if (onTime(g) && end >= 40) return 'You ran out of time in a position that was not lost.';
+    if (resigned(g) && end >= 40) return 'You resigned in a position that was not lost.';
+    for (let k = own.length - 1; k >= 0; k--) {
+      const e = own[k], i = e.ply;
+      if (!(e.loss >= 10 && pts[i] >= LOST_W && pts[i + 1] < LOST_W && Math.max(...after(i)) < 45)) continue;
+      const a = bandAt(g, fens, i), b = bandAt(g, fens, i + 1);
+      if (a && b && a !== b) return `The game turned on move ${no(i)}: from ${a} to ${b}.`;
+      break;
+    }
+    if (biggest.loss < 10) return 'No single move lost it: the position slipped bit by bit.';
+    return `Your biggest slip came on move ${no(biggest.ply)}.`;
+  }
+  if (score === 1) {
+    if (onTime(g) && end <= 35) return 'He ran out of time while you were worse.';
+    if (Math.min(...pts) <= 20) return 'You came back from a losing position.';
+    // the first move after which he was winning to the end
+    let from = -1;
+    for (let i = N; i >= 0 && pts[i] >= 70; i--) from = i;
+    if (from > 0 && Math.min(...pts) >= 35) return `From move ${no(from - 1)} on you were winning.`;
+    if (from > 0) return `The game turned on move ${no(from - 1)}: from then on you were winning.`;
+    if (end > 30 && end < 70) return 'The position was still open when it ended.';
+  } else {
+    const best = Math.max(...pts), worst = Math.min(...pts);
+    if (best >= 80) return `You had a winning position on move ${no(Math.min(pts.indexOf(best), N - 1))}, and it ended level.`;
+    if (worst <= 20) return 'You saved a losing position.';
+    if (best <= 70 && worst >= 30) return 'The game stayed close from start to finish.';
+    return 'Both sides had chances.';
+  }
+  if (biggest.loss >= 10) return `Your biggest slip came on move ${no(biggest.ply)}.`;
+  return 'The key moments show what decided it.';
+}
+// Why there is no moment to go through ('' when there is one).
+export function noneSay(g, labels, plies) {
+  if (plies.length) return '';
+  return mistakePlies(g, labels).length ? 'The mistakes came when the game was already lost.' : 'No real mistakes in this game.';
+}
+
+/* ---------- a moment: the reason, after he has answered ---------- */
+// The facts about move `uci` (the accepted move he found, or the engine's) against the move he played at `ply`.
+// -> { kind, m (SAN), played (SAN), n?, words?, say }
+export function reason(g, ply, uci) {
+  const fens = fensOf(g), fen = fens[ply], fenAfter = fens[ply + 1], me = g.color;
+  const ev = g.ev[ply], line = ev.l.find(l => l.pv[0] === uci) || (uci === ev.l[0].pv[0] ? ev.l[0] : null);
+  const reply = g.ev[ply + 1] && g.ev[ply + 1].l && g.ev[ply + 1].l[0];
+  const m = sanOf(fen, uci), played = g.san[ply], base = { m, played };
+  const done = (kind, say, extra = {}) => ({ kind, ...base, ...extra, say });
+  const mine = l => l && l.t === 'm' && l.v !== 0 ? ((me === 'w') === (l.v > 0) ? Math.abs(l.v) : -Math.abs(l.v)) : 0; // +N: he mates in N, -N: he is mated
+  const c = new Chess(fen); c.move({ from: uci.slice(0, 2), to: uci.slice(2, 4), promotion: uci[4] });
+  if (c.isCheckmate()) return done('mate', `${m} is checkmate.`, { n: 1 });
+  if (new Chess(fenAfter).isStalemate()) return done('stalemate', `${played} was stalemate; ${m} keeps the game going.`);
+  if (mine(line) > 1) return done('mate', `${m} starts a forced mate in ${mine(line)}.`, { n: mine(line) });
+  const against = -mine(reply);
+  if (against > 0 && line && !(mine(line) < 0)) return done('allowed', against === 1 ? `${played} allows mate in one; ${m} does not.` : `${played} allows a forced mate in ${against}; ${m} does not.`, { n: against });
+  if (line) {
+    const credit = ply ? takenOf(fens[ply - 1], g.uci[ply - 1]) : '';
+    const won = winsAlong(fen, line.pv, credit);
+    if (won.n && winFor(line, me) >= 45) {
+      const got = reply ? winsAlong(fen, [g.uci[ply], ...reply.pv], credit).n : 0; // what the move he played wins too
+      const gap = reply ? winFor(line, me) - winFor(reply, me) : 0;
+      // a small gain is not the reason for a big gap: then another sentence says it
+      if (won.words && won.n - got >= 1 && (won.n >= 3 || gap < 30)) {
+        const back = balance(fen, me) < 0; // he was behind: he gets material back
+        return done(back ? 'back' : 'wins', back ? `${m} wins back ${won.words}.` : `${m} wins ${won.words}.`, { words: won.words });
+      }
+    }
+    if (reply) {
+      const lost = winsAlong(fenAfter, reply.pv, takenOf(fen, g.uci[ply]));
+      // and the better move does not give the same away
+      if (lost.words && !winsAlong(afterOf(fen, uci), line.pv.slice(1), takenOf(fen, uci)).n) return done('loses', `After ${played} he wins ${lost.words}; after ${m} he does not.`, { words: lost.words });
+    }
+  }
+  const s = moveSay(fen, uci, true);
+  if (s && concrete(s) && /attacks|pins|check|safe|no longer|idea/.test(s) && s.split(/\s+/).length <= 16) return done('move', s);
+  if (line && reply) {
+    const a = bandOfLine(line, me, fen), b = bandOfLine(reply, me, fenAfter);
+    if (a && b && BANDS.indexOf(a) < BANDS.indexOf(b)) return done('bands', `${m} keeps you ${a}; after ${played} you were ${b}.`, { a, b });
+    if (line.t !== 'm' && reply.t !== 'm') {
+      const d = Math.round((winSign(me) * (line.v - reply.v)) / 50) / 2;
+      if (d >= 1) return done('pawns', d === 1 ? `${m} was about a pawn better than ${played}.` : `${m} was about ${d} pawns better than ${played}.`, { d });
+    }
+  }
+  return done('plain', `${m} was stronger than ${played}.`);
+}
+const balance = (fen, me) => { const c = new Chess(fen); return material(c, me) - material(c, me === 'w' ? 'b' : 'w'); };
+const winSign = me => me === 'w' ? 1 : -1;
+const afterOf = (fen, uci) => { const c = new Chess(fen); c.move({ from: uci.slice(0, 2), to: uci.slice(2, 4), promotion: uci[4] }); return c.fen(); };
+
+/* ---------- the end: one thing to remember ---------- */
+// The biggest of the moments (the largest drop).
+export const biggestOf = (labels, plies) => plies.reduce((a, p) => a == null || labels[p].loss > labels[a].loss ? p : a, null);
+// seconds he spent on move `ply` (null when the clocks do not say)
+export function spentOn(g, ply) {
+  const t = /^(\d+)(?:\+(\d+))?$/.exec(String(g.tc || ''));
+  if (!t || !g.clk || g.clk[ply] == null) return null;
+  const before = ply >= 2 ? g.clk[ply - 2] : +t[1], s = Math.round(before + +(t[2] || 0) - g.clk[ply]);
+  return before == null || s < 0 ? null : { spent: s, had: before };
+}
+export function rememberSay(g, labels, plies) {
+  const p = biggestOf(labels, plies);
+  if (p == null) return '';
+  const fens = fensOf(g), no = moveNo(fens, p), r = reason(g, p, g.ev[p].l[0].pv[0]), { m, played } = r;
+  if (r.kind === 'mate') return `Look at every check first: on move ${no}, ${m} led to mate.`;
+  if (r.kind === 'stalemate') return `When you are winning, check that he still has a move: ${played} was stalemate.`;
+  if (r.kind === 'allowed') return `Before you move, look at his checks: ${played} allowed a mate.`;
+  if (r.kind === 'wins') return `Look at captures and threats first: on move ${no}, ${m} won ${r.words}.`;
+  if (r.kind === 'back') return `Look at captures and threats first: on move ${no}, ${m} won back ${r.words}.`;
+  if (r.kind === 'loses') return `Before you move, ask what he can take: ${played} gave him ${r.words}.`;
+  const t = spentOn(g, p);
+  if (t && t.spent <= 10 && t.had >= 60) return `You spent ${t.spent} seconds on move ${no}. Next time, check his replies.`;
+  return `On move ${no}, ${m} was better than ${played}. Compare two moves first.`;
+}
