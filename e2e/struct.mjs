@@ -1,12 +1,14 @@
 // Structure of the week (docs/specs/2026-12-22-structures.md) on Or's backup (CT_BACKUP): all seven days of the first structure in order and the
-// review of the check's misses, then the move to the second one and its seven days (not on desk-he); phone 390 px and a 1280 px screen, English
-// and Hebrew. Shots in e2e/shots/: struct-<screen>-<dev>, struct-iqp-<screen>-<dev> (dev = phone, desk, phone-he, desk-he).
+// review of the check's misses, then the move to the second one and its seven days (not on desk-he). The third is played in full once
+// (phone-he); the other variants look at its screens by its own address. Phone 390 px and a 1280 px screen, English and Hebrew. Shots in
+// e2e/shots/: struct-<screen>-<dev>, struct-iqp-<screen>-<dev>, struct-caro-<screen>-<dev> (dev = phone, desk, phone-he, desk-he).
 //   CT_BACKUP=~/Downloads/chess-trainer-backup-2026-12-15.json CT_E2E=struct node e2e/run.mjs   (CT_ONLY=phone-en,desk-he picks variants)
 import { existsSync, readFileSync } from 'node:fs';
 import { launch, openApp, loadBackup, errors, noHorizontalScroll, shot, visibleEnglish, opponentNames } from './helpers.mjs';
 
 const read = id => JSON.parse(readFileSync(new URL(`../data/struct-${id}.json`, import.meta.url), 'utf8'));
-const DATA = { sicilian: read('sicilian'), iqp: read('iqp') };
+const DATA = { sicilian: read('sicilian'), iqp: read('iqp'), caro: read('caro') };
+const FULL_CARO = 'phone-he';
 // days 5 and 6: his moves to the goal and the bot's fixed replies
 const LINES = {
   sicilian: {
@@ -16,6 +18,10 @@ const LINES = {
   iqp: {
     5: { mine: ['d2e3', 'd1a4', 'a1c1', 'f1d1', 'a4c2', 'd4d5', 'd3f5', 'c3d5'], his: ['b7b6', 'c8b7', 'a7a6', 'b6b5', 'a8c8', 'e6d5', 'c8b8', 'f6d5'] },
     6: { mine: ['e4d5', 'b4d5', 'c7c6', 'f8e8'], his: ['c4d5', 'f4g3', 'd1c2', 'a2a3'] },
+  },
+  caro: {
+    5: { mine: ['f3e5', 'f1d3', 'd1d3', 'c1d2', 'e1c1', 'c1b1', 'd3e2'], his: ['g6h7', 'h7d3', 'g8f6', 'f8e7', 'e8g8', 'b8d7', 'd8b6'] },
+    6: { mine: ['g8f6', 'f8e7', 'e8g8', 'c6c5', 'd7c5', 'e7f6', 'f8d8'], his: ['e1c1', 'c1b1', 'g3e4', 'd4c5', 'e4f6', 'd3d8', 'd2e3'] },
   },
 };
 const go = async (page, h, wait = 900) => { await page.evaluate(h => { location.hash = h; }, h); await page.waitForTimeout(wait); };
@@ -42,8 +48,12 @@ export async function struct({ url, browser }) {
     const en = lang === 'en', tag = s => `${name}: ${s}`, row = { variant: name }, t0 = Date.now();
     const { page, close } = await launch({ phone: !wide, lang, baseURL: url, browser });
     const errs = errors(page);
+    // the XP of three weeks can bring a new rank: its card is closed, it is not what is tested here
+    const calm = () => page.evaluate(() => document.querySelector('#ru-x')?.click());
+    await page.addLocatorHandler(page.locator('#ru-x'), x => x.click());
     let id = 'sicilian';   // the structure being played
     const look = async (where, shotName = null) => {
+      await calm();
       if (!en) for (const s of await visibleEnglish(page, ign)) englishLeft.push(`${name} ${where}: ${s}`);
       const s = await noHorizontalScroll(page); check(s.ok, tag(`horizontal scroll at ${where}: ${s.scrollWidth}>${s.clientWidth}`));
       if (shotName) await shot(page, `struct-${id === 'sicilian' ? '' : id + '-'}${shotName}-${sfx}`);
@@ -154,6 +164,34 @@ export async function struct({ url, browser }) {
         check((await home()).next === 0, tag('the week is done'));
         await look('week done', 'home-done');
     };
+    // the third structure's screens by its own address, nothing finished
+    const peek = async () => {
+      id = 'caro';
+      await go(page, 'structure-caro');
+      check((await home()).id === 'caro', tag('the third structure opens by its address'));
+      check(await page.evaluate(() => document.querySelectorAll('#view a.item[data-day]').length) === 7, tag('seven days are listed'));
+      await look('third home', 'home');
+      await go(page, 'structure-caro-d1', 1200);
+      await look('third day 1', 'day1-fact1');
+      for (let k = 0; k < 4; k++) await next();
+      await look('third day 1 push', 'day1-fact5');
+      await go(page, 'structure-caro-d2', 1200);
+      await page.click('#nextq'); await page.waitForTimeout(900);
+      await look('third day 2', 'day2-game1');
+      await go(page, 'structure-caro-d4', 1200);
+      await look('third day 4 plan', 'day4-plan');
+      const wrong = await page.evaluate(() => __ct.step.options.findIndex(o => !o.ok));
+      await page.click(`#qopts [data-k="${wrong}"]`); await page.waitForTimeout(700);
+      await look('third day 4 wrong plan', 'day4-wrong');
+      for (const day of [5, 6]) {
+        await go(page, `structure-caro-d${day}`, 1200);
+        check(await poReady(page), tag(`third day ${day}: the board waits for his move`));
+        await look(`third day ${day} start`, `day${day}-start`);
+      }
+      await go(page, 'structure-caro-d7', 1200);
+      await look('third day 7', 'day7-q');
+      check(!(await state()).n, tag('looking marks nothing done'));
+    };
     try {
       await openApp(page, 'today'); await loadBackup(page, backup);
       await page.evaluate(() => { delete __ct.S.meta.struct; for (const [k, v] of Object.entries(__ct.S.deck)) if (v.kind === 'struct') delete __ct.S.deck[k]; });
@@ -213,10 +251,28 @@ export async function struct({ url, browser }) {
         check((await page.evaluate(() => JSON.stringify(__ct.S.meta.struct.sicilian))) === sicilian, tag('the first structure is not touched'));
         await go(page, 'structure');
         h = await home();
-        check(h.id === null, tag('both are finished: ' + JSON.stringify(h)));
-        check(await page.evaluate(() => document.querySelectorAll('#view a[data-struct]').length) === 2, tag('both are listed to do again'));
-        await look('all finished', 'all-done');
+        check(h.id === 'caro' && h.next === 1, tag('the third structure is the current one: ' + JSON.stringify(h)));
+        check(await page.evaluate(() => !document.querySelector('#go')), tag('it does not start on the day the second one was finished'));
+        check(await page.evaluate(() => document.querySelectorAll('#view a[data-struct]').length) === 2, tag('the two finished ones are listed'));
       }
+      if (name === FULL_CARO) {
+        const before = await page.evaluate(() => { __ct.S.meta.struct.iqp.last = '2026-01-01'; return JSON.stringify([__ct.S.meta.struct.sicilian, __ct.S.meta.struct.iqp]); });
+        id = 'caro';
+        await go(page, 'today');
+        check(/קארו/.test(await text(page)), tag('Today names the third structure'));
+        await look('today', 'today');
+        await go(page, 'structure');
+        let h = await home();
+        check(h.id === 'caro' && h.next === 1 && await page.evaluate(() => !!document.querySelector('#go')), tag('the third can start the next day'));
+        await look('home', 'home');
+        await week();
+        check((await page.evaluate(() => JSON.stringify([__ct.S.meta.struct.sicilian, __ct.S.meta.struct.iqp]))) === before, tag('the finished ones are not touched'));
+        await go(page, 'structure');
+        h = await home();
+        check(h.id === null, tag('all three are finished: ' + JSON.stringify(h)));
+        check(await page.evaluate(() => document.querySelectorAll('#view a[data-struct]').length) === 3, tag('all three are listed to do again'));
+        await look('all finished', 'all-done');
+      } else await peek();
       check(errs.list.length === 0, tag('console errors: ' + [...new Set(errs.list)].slice(0, 4).join(' | ')));
       if (!en) check(await page.evaluate(() => document.documentElement.dir === 'rtl' || document.documentElement.classList.contains('rtl')), tag('Hebrew is right to left'));
     } catch (e) { failures.push(tag('crashed: ' + e.message.split('\n').slice(0, 3).join(' / '))); try { await shot(page, `struct-crash-${name}`); } catch (e2) { /* none */ } }

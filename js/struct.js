@@ -3,7 +3,7 @@
 import { Chess } from '../lib/chess.js';
 
 // in the order they are taught; `sicilian`: only for someone with a Sicilian switched on
-export const STRUCTS = [{ id: 'sicilian', file: 'data/struct-sicilian.json', sicilian: true }, { id: 'iqp', file: 'data/struct-iqp.json' }];
+export const STRUCTS = [{ id: 'sicilian', file: 'data/struct-sicilian.json', sicilian: true }, { id: 'iqp', file: 'data/struct-iqp.json' }, { id: 'caro', file: 'data/struct-caro.json' }];
 export const CURRENT = STRUCTS[0].id;   // the default id of the per-structure functions below
 export const idsFor = sicilian => STRUCTS.filter(s => sicilian || !s.sicilian).map(s => s.id);
 const ALL = STRUCTS.map(s => s.id);

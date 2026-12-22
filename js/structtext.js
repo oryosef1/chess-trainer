@@ -36,6 +36,22 @@ export const PER = {
       taken: 'Goal reached: you won the pawn on d4.',
     },
   },
+  caro: {
+    name: 'The Caro-Kann pawns',
+    rowSub: 'The Caro-Kann pawns, seven short days',
+    days: ['Read the pawns', 'A master game: play White', 'Two master games: play Black', 'Your own games', 'Play it out as White', 'Play it out as Black', 'Check: eight new positions'],
+    why: ['Every plan here comes from where the pawns stand. Learn to read them first.',
+      "See how a strong player uses White's extra room, and guess the moves.",
+      'The same pawns from the other side. Black won both games.',
+      'Positions from your games where the plan went wrong.',
+      'Use the plan yourself, against the bot.',
+      'Now you have the other side of the same pawns.',
+      'No hints. What you miss comes back later.'],
+    goalWon: {
+      outpost: 'Goal reached: your knight stands on e5 and no black knight, bishop or pawn can take it.',
+      break: 'Goal reached: you played the break and you are not worse.',
+    },
+  },
 };
 
 export const T = {

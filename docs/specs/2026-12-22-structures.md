@@ -1,7 +1,7 @@
 # Structure of the week
 
 He asked to understand positional chess and pawn structures. One structure is taught over seven short days
-(about 25 minutes each). There are two, taught in this order:
+(about 25 minutes each). There are three, taught in this order:
 
 1. **The Open Sicilian** (`sicilian`): White has a pawn on e4 and no d-pawn, Black has no c-pawn and a pawn
    on d6 with e6, e5 or g6. He meets it from both sides (English Attack as White, Dragon and Najdorf as
@@ -10,14 +10,19 @@ He asked to understand positional chess and pawn structures. One structure is ta
    For every profile: it comes from many openings, so everybody meets it, with it and against it. The point:
    the pawn is strong while pieces are on the board (space, e5 or c5, open files, the d5 push, the attack)
    and weak once they are swapped (the square in front of it, it needs piece defence).
+3. **The Caro-Kann pawns** (`caro`): White has a pawn on d4 and no e-pawn, Black has no d-pawn and has pawns
+   on e6 and c6 (or c7, the same structure one move earlier). For every profile: it comes from the Caro-Kann
+   and the Scandinavian. The point: White has more room, a knight on e5, and the c4 and d5 pushes; Black has
+   no weakness, frees himself with c5 or e5, swaps a pair of minor pieces and gets the light bishop out
+   before e6 (or to b7).
 
 ## The seven days
 
 | Day | What | Screen it reuses |
 |---|---|---|
 | 1 Read the pawns | The bare pawns, then one fact at a time with arrows and marked squares, then 4 questions | the board |
-| 2 A master game | Guess the moves (Sicilian: White; isolated pawn: the side that has it) | the Master games screen |
-| 3 Two master games | The other side; both games are Black wins (isolated pawn: Black plays against it) | the Master games screen |
+| 2 A master game | Guess the moves (Sicilian: White; isolated pawn: the side that has it; Caro-Kann: White) | the Master games screen |
+| 3 Two master games | The other side; both games are Black wins (isolated pawn: Black plays against it; Caro-Kann: Black) | the Master games screen |
 | 4 Your own games | His positions where the plan went wrong: pick a plan out of three, then the move, then why | the board |
 | 5 Play it out, side one | A set position against the bot, goal in one line | Play it out |
 | 6 Play it out, side two | The same from the other side | Play it out |
