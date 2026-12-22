@@ -96,7 +96,6 @@ export const HE_FXHE = {
   'Blunder: one retry': 'טעות גסה: ניסיון אחד נוסף',
   'Mistake: one retry': 'טעות: ניסיון אחד נוסף',
   'Your game, played on from here': 'המשחק שלך, ממשיך מכאן',
-  'Red arrows are his moves. Step with ◀ ▶.': 'החצים האדומים הם המסעים שלו. עבור עליהם עם ◀ ▶.',
   'The engine did not answer.': 'המנוע לא ענה.',
   'From your line "': 'מהווריאנט שלך "',
   '" (not learned yet: it is in your tree).': '" (עוד לא נלמד: הוא בעץ שלך).',
