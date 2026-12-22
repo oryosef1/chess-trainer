@@ -238,6 +238,16 @@ test('every sentence of the screens and the data has Hebrew with its placeholder
   assert.ok(Object.keys(HE_STRUCT).length > 150);
 });
 
+// app.js builds these three lines around the master's name (the guess screen of days 2 and 3), so each name needs its own entries
+test('the lines that name a master have Hebrew', () => {
+  const miss = [];
+  for (const D of Object.values(DATA)) for (const m of [...D.games.d2, ...D.games.d3]) {
+    const who = m.winner === 'w' ? m.w : m.b;
+    for (const s of [`Move 16: what did ${who} play?`, `${who} played e4.`, `Good, that works too. ${who} played e4.`]) if (!HE[mask(s).t]) miss.push(mask(s).t);
+  }
+  assert.deepEqual([...new Set(miss)], []);
+});
+
 test('it is wired: shell, index, dictionary, the view and the Train row; the licence names the source', () => {
   const sw = read('../sw.js'), idx = read('../index.html'), app = read('../js/app.js');
   for (const f of ['./js/struct.js', './js/structtext.js', './js/structui.js', './js/i18n-he-struct.js', ...ST.STRUCTS.map(s => './' + s.file)]) assert.ok(sw.includes(`'${f}'`), f);

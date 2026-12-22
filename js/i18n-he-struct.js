@@ -490,4 +490,13 @@ export const HE_STRUCT = {
   "⟦0⟧ hits ⟦1⟧. If ⟦2⟧, your ⟦3⟧ ⟦4⟧ takes on ⟦5⟧, hits the ⟦6⟧ and frees your ⟦7⟧ ⟦8⟧.": "⟦0⟧ תוקף את ⟦1⟧. אם ⟦2⟧, ה⟦4⟧ שלך מ־⟦3⟧ לוקח ב־⟦5⟧, תוקף את ה⟦6⟧ ומשחרר את ה⟦8⟧ שלך ב־⟦7⟧.",
   "From a real game: Mazur against Cernousek, ⟦0⟧.": "ממשחק אמיתי: Mazur נגד Cernousek, ⟦0⟧.",
   "Play ⟦0⟧ and do not end up worse.": "תשחק ⟦0⟧ בלי להגיע לעמדה גרועה יותר.",
+  "Move ⟦0⟧: what did Adams play?": "מסע ⟦0⟧: מה שיחק Adams?",
+  "Adams played ⟦0⟧.": "Adams שיחק ⟦0⟧.",
+  "Good, that works too. Adams played ⟦0⟧.": "טוב, גם זה עובד. Adams שיחק ⟦0⟧.",
+  "Move ⟦0⟧: what did Oro play?": "מסע ⟦0⟧: מה שיחק Oro?",
+  "Oro played ⟦0⟧.": "Oro שיחק ⟦0⟧.",
+  "Good, that works too. Oro played ⟦0⟧.": "טוב, גם זה עובד. Oro שיחק ⟦0⟧.",
+  "Move ⟦0⟧: what did Krstulovic play?": "מסע ⟦0⟧: מה שיחק Krstulovic?",
+  "Krstulovic played ⟦0⟧.": "Krstulovic שיחק ⟦0⟧.",
+  "Good, that works too. Krstulovic played ⟦0⟧.": "טוב, גם זה עובד. Krstulovic שיחק ⟦0⟧.",
 };

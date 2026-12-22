@@ -48,8 +48,12 @@ export async function struct({ url, browser }) {
     const en = lang === 'en', tag = s => `${name}: ${s}`, row = { variant: name }, t0 = Date.now();
     const { page, close } = await launch({ phone: !wide, lang, baseURL: url, browser });
     const errs = errors(page);
+    // the XP of three weeks can bring a new rank: its card is closed, it is not what is tested here
+    const calm = () => page.evaluate(() => document.querySelector('#ru-x')?.click());
+    await page.addLocatorHandler(page.locator('#ru-x'), x => x.click());
     let id = 'sicilian';   // the structure being played
     const look = async (where, shotName = null) => {
+      await calm();
       if (!en) for (const s of await visibleEnglish(page, ign)) englishLeft.push(`${name} ${where}: ${s}`);
       const s = await noHorizontalScroll(page); check(s.ok, tag(`horizontal scroll at ${where}: ${s.scrollWidth}>${s.clientWidth}`));
       if (shotName) await shot(page, `struct-${id === 'sicilian' ? '' : id + '-'}${shotName}-${sfx}`);
