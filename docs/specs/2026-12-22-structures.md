@@ -38,10 +38,10 @@ He asked to understand positional chess and pawn structures. One structure is ta
 | 1 Read the pawns | The bare pawns, then one fact at a time with arrows and marked squares, then 4 questions | the board |
 | 2 A master game | Guess the moves (Sicilian: White; isolated pawn: the side that has it; Dragon and Najdorf: Black; the others: White) | the Master games screen |
 | 3 Two master games | The other side; both games are Black wins (isolated pawn: Black plays against it; the others: Black) | the Master games screen |
-| 4 Your own games | His positions where the plan went wrong: pick a plan out of three, then the move, then why. The Dragon and Najdorf and the Carlsbad use positions from master games, with the players named, and the day is called so | the board |
+| 4 Your own games | His positions where the plan went wrong: pick a plan out of three, then the move, then why. The Dragon and Najdorf and the Carlsbad use positions from master games, with the players named, and the day is called so. Up to 2 are replaced by positions from his last 60 days (below) | the board |
 | 5 Play it out, side one | A set position against the bot, goal in one line | Play it out |
 | 6 Play it out, side two | The same from the other side (Dragon and Najdorf: Black again, day 5 the Dragon pawns, day 6 the Najdorf pawns) | Play it out |
-| 7 Check | 8 new positions, no hints. A miss goes into the review deck | the board, the existing scheduling |
+| 7 Check | 8 new positions, no hints. A miss goes into the review deck. Up to 3 of the 8 are from his own games (below) | the board, the existing scheduling |
 
 Goals of days 5 and 6 (`judgeGoal` in `js/struct.js`): `outpost` (a knight stays on a square nothing small can
 take it from), `break` (the pawn push happens and he is not worse two moves later), `blockade` (a piece stays
@@ -87,6 +87,48 @@ with no key moment (it starts and ends on its first screen) does not show it, an
 scanned only when this page asks, in slices of about 10 ms with the page free between them, and each game's
 answer is kept for the session.
 
+## His positions on the practice days
+
+Days 4 and 7 use moments from his own games with the week's structure (`js/ownstruct.js`, pure): the position,
+his move, and the better move the review or the game check had already stored in the game (`g.ev`). No engine is
+ever started to find one.
+
+A move qualifies when all of this holds:
+
+- the game is from the last 60 days, had this week's structure (as above) and names its opponent;
+- he was to move, the structure was on the board at that moment, and his move is a stored Mistake or Blunder
+  (the review's own labels: 10 points of winning chances or more);
+- the stored analysis has a verdict for the position before and after, and its best move is not the one he played;
+- the game was not decided: not 85 or more winning chances both before and after, and not 15 or less both.
+
+Right answers are the stored best move and any other stored line within 3 points of it, never the move he played.
+
+**How many.** Day 4: up to 2 of its positions. Day 7: up to 3 of its 8. Each takes the place of one hand-written
+position (the last ones); with none the day is as before. The newest games first, one position per game (its
+worst move), and no position twice in a week (also not one the hand-written days show).
+
+**The exercise** is the find-the-move step of those days: the same look, "From your game against <name>" above
+the buttons, and "In the game you played <move>." with the answer. Day 4 asks only the move for his own
+positions: there is no written plan to choose for them.
+
+**When they are looked for.** Only when day 4 or 7 is opened, in slices of about 12 ms, so Today never waits for
+it. What is found (also nothing) is kept with the date the day started
+(`S.meta.struct[<id>].own = { d4, d7: { date, items } }`), so a day begun does not change. A missed one in the
+check goes into the review deck with its position kept in the item (`pos`), so it comes back after the game
+itself is gone.
+
+## Which game to review
+
+When Today's next step is a review and several games wait (`reviewPick` in `js/day.js`):
+
+1. A game just played (it ended less than an hour ago) comes first, as before: he remembers it best.
+2. Else the newest waiting game that had this week's structure, with one line in place of the "Why" line:
+   "Has this week's structure: <name>".
+3. Else the newest, as before.
+
+It changes which game, never the steps or their number. With one game waiting, or all seven days of every
+structure done, Today says nothing about it. The Games page keeps its own order (the newest).
+
 ## Screens
 
 `#structure`: the current structure's seven days with what is done, one main button that starts the next day
@@ -105,9 +147,10 @@ second learning block, with the structure's name in the "This week" line.
 - Master games are real games from the Lichess broadcast database (CC BY-SA 4.0), with the source link kept
   per game. His own positions come from his games.
 - Progress: `S.meta.struct[<id>] = { d1..d7: date of the first finish, n: days finished (only grows),
-  best: best check score, last: date }`. The date is the one the day was started on: a day begun before
+  best: best check score, last: date, own }` (own: the day's own positions, see above). The date is the one the day was started on: a day begun before
   midnight and finished after it leaves the new date its own day. Every field can be merged between two devices on its own.
-- Check misses: deck items `{ id: 'st-<id>-<k>', kind: 'struct' }`, scheduled by `js/srs.js`.
+- Check misses: deck items `{ id: 'st-<id>-<k>', kind: 'struct' }`, scheduled by `js/srs.js`. A miss of one of his
+  own positions has the key `own-<game>-<ply>` and keeps the position in `pos`.
 
 ## Truth
 

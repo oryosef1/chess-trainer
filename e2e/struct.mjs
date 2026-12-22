@@ -129,11 +129,17 @@ export async function struct({ url, browser }) {
 
         /* day 4: the plan in words, then the move */
         await go(page, 'structure-d4', 1200);
-        for (let k = 0; k < D.day4.length * 2; k++) {
+        // (up to two of the positions come from the backup's own games: they close the day, a move only, in place of the last written ones)
+        const own = await page.evaluate(id => (__ct.S.meta.struct?.[id]?.own?.d4?.items || []).length, id);
+        check(own <= 2, tag(`day 4 takes at most two of his positions (${own})`));
+        const written = (D.day4.length - own) * 2;
+        for (let k = 0; k < written + own; k++) {
           const st = await step(k, k !== 0);
           if (k === 0) await look('day 4 plan', 'day4-plan');
           if (k === 1) await look('day 4 move', 'day4-move');
-          check(st.t === (k % 2 ? 'find' : 'pick'), tag(`day 4 step ${k + 1} is a ${k % 2 ? 'move' : 'plan'}`));
+          if (k === written) await look('day 4 own move', 'day4-own');
+          const want = k < written && !(k % 2) ? 'pick' : 'find';
+          check(st.t === want, tag(`day 4 step ${k + 1} is a ${want === 'find' ? 'move' : 'plan'}`));
           await next();
         }
         await backHome(4);

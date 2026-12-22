@@ -104,6 +104,7 @@ import { makeStructUI } from './structui.js';
 import { makeResume, contentId } from './resume.js';
 import * as SW from './struct.js';
 import { T as SWT, PER as SWP } from './structtext.js';
+import { structureIdOf } from './gamestruct.js';
 import * as FP from './fairplay.js';
 import * as RM from './remind.js'; // the daily reminder as a calendar file (no server)
 import * as MG from './merge.js'; // merging what two devices saved (cards, deck items, settings): the start from this device's copy and the held writes
@@ -1759,7 +1760,8 @@ function dayState() {
   const input = () => ({ hours, queues, pace, mustDos: mustOpen, done: dl.blockSecs || {}, reviewSecs: dl.reviewSecs || 0, prepNeed, skill,
     games, last: unrev ? dayGame(unrev) : null, gate, breakUntil, learnedAt: (S.meta.learnDays || {})[today] || null,
     five: { on: (dl.five || 0) > (dl.full || 0), from: dl.fiveFrom || 0, items: itemsToday(dl) },
-    waitFrom: (dl.waitFrom || 0) > (dl.waitStop || 0) && !games.some(g => g.end >= dl.waitFrom) ? dl.waitFrom : 0 });   // (two stamps: daily counters merge by max)
+    waitFrom: (dl.waitFrom || 0) > (dl.waitStop || 0) && !games.some(g => g.end >= dl.waitFrom) ? dl.waitFrom : 0,   // (two stamps: daily counters merge by max)
+    week: weekReview(), now: Date.now() });
   let D = planDay(input());
   // the day's learning, once done, is kept (the streak, and "learn before you play"), whatever is played after
   if ((D.learn1Done || D.five.done) && dl.lastAt && !(S.meta.learnDays || {})[today]) { (S.meta.learnDays ||= {})[today] = dl.lastAt; saveMeta(); D = planDay(input()); }
@@ -5939,10 +5941,15 @@ function structPlay({ title, bar, sub, close, fen, me, note: [text, src], goalTe
 const hasSicilian = () => hasRep() && ['najdorf', 'dragon'].some(k => TREES[k] && !TREES[k].off);
 const structNow = () => { const ids = SW.idsFor(hasSicilian()), now = SW.currentId(S.meta, ids), id = now || ids[ids.length - 1]; return { ids, id, left: !!now, done: SW.doneCount(S.meta, id), ...SWP[id] }; };
 // Today's focus: the current structure; on the day one was finished, still that one (the next starts tomorrow)
-const weekNow = () => {
+const weekStruct = () => {
   const s = structNow(), today = localDate(), task = SW.structTask(S.meta, S.deck, today, s.ids);
-  const id = !task && !s.done ? s.ids.find(x => SW.stateOf(S.meta, x).last === today) || s.id : s.id;
-  return weekFocus({ on: true, title: SWP[id].name, task, left: s.left });
+  return { s, task, id: !task && !s.done ? s.ids.find(x => SW.stateOf(S.meta, x).last === today) || s.id : s.id };
+};
+const weekNow = () => { const { s, task, id } = weekStruct(); return weekFocus({ on: true, title: SWP[id].name, task, left: s.left }); };
+// for the order of the reviews (js/day.js reviewPick): which waiting game had this week's structure. Asked only when several wait.
+const weekReview = () => {
+  const { s, id } = weekStruct();
+  return s.left ? { name: SWP[id].name, has: gid => { const g = S.games.find(x => x.id === gid); return !!g && structureIdOf(g, hasSicilian()) === id; } } : null;
 };
 const structUI = () => STRUCT_UI || (STRUCT_UI = makeStructUI({
   S, view, $, esc, topbar, go, resultScreen, addXP, saveMeta, localDate, grade, modelScreen, at: AT, course: vCourse, playScreen: structPlay, srcLine: srcLine2, ready: seedOppReady, paceStart, paceCount, sicilian: hasSicilian, games: () => S.games, gameList: (games, shown) => gameList(games, shown),
