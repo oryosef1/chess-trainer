@@ -43,6 +43,7 @@ html.rtl .opmore:not([open]) > summary::before,html.rtl .lmore:not([open]) > sum
 .lmore{margin:4px 0 0}
 .lmore h3{margin:14px 0 8px}
 .bs .lmore > summary,.bs .lmore h3{font-size:calc(17px*var(--desk-scale,1))}
+.bs .demo span{font-size:calc(17px*var(--desk-scale,1))}   /* (the step counter of a shown line: one of the four sizes) */
 
 /* Next opponent: a page with a top bar (no tabs), so nothing under it redraws while he types; the same rows */
 main:has(> .t2.opp){padding:8px 16px env(safe-area-inset-bottom)}

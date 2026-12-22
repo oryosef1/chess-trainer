@@ -5271,6 +5271,7 @@ function surStep(list, i, right, after = null) {
   $('#show').onclick = () => { if (best && !done) finish(false, null); };
   const finish = async (ok, uci) => {
     done = true; shownUci = ok ? uci : null; board.disable(); grade(item, ok && tries === 0);
+    $('#prompt').textContent = ''; // (the question is done: the answer alone stays, 25 words)
     if (ok && tries === 0) { right++; addXP(8, 'opening answer'); sfx.good(); }
     const b0 = best[0], bestSan = uciToSan(item.fen, b0.uci);
     const yours = uci ? uciToSan(item.fen, uci) : null;

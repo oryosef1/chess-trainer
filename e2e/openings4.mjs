@@ -24,7 +24,7 @@ const measureT2 = page => page.evaluate(() => {
     if (![28, 20, 17, 14].some(s => Math.abs(px - s * scale) < 0.6)) bad.push(`${px}px "${n.textContent.trim().slice(0, 20)}"`);
   }
   const actions = [...view.querySelectorAll('a[href], button, summary, input, select, textarea')].filter(vis);
-  const solid = actions.filter(e => e.matches('button, a.btn') && e.matches('.t2main, :not(.alt):not(.ghost):not(.item):not(.opelse):not(.probtn):not(.chips button)') && !e.closest('.chips, details, .list, .row, .opblock'));
+  const solid = actions.filter(e => e.matches('button, a.btn') && e.matches('.t2main, :not(.alt):not(.ghost):not(.item):not(.opelse):not(.probtn):not(.chips button)') && !e.closest('.topbar, .chips, details, .list, .row, .opblock'));
   return { page: root?.dataset.page || '', key: root?.dataset.open || '', title: view.querySelector('h1')?.textContent || '',
     screens: Math.round(document.documentElement.scrollHeight / innerHeight * 100) / 100, actions: actions.length,
     main: actions.filter(e => e.matches('.t2main')).length, quiet: actions.filter(e => e.matches('.t2quiet')).length, loud: solid.filter(e => !e.matches('.t2main')).map(e => e.textContent.trim()),
@@ -45,6 +45,8 @@ export async function openings4({ url, browser }) {
     const errs = errors(page), hits = [], ign = [...opponentNames(), USER.toLowerCase(), 'chess.com', 'lichess'];
     let step = 'start';
     const go = async (h, ms = 900) => { await page.evaluate(() => { location.hash = 'today'; }); await sleep(350); await page.evaluate(x => { location.hash = x; }, h); await sleep(ms); await page.evaluate(() => window.scrollTo(0, 0)); };
+    // "More" stays as he left it until the app is closed (S.opOpen), so it is opened and closed by its state, not by a blind tap
+    const setMore = async open => { if ((await page.$eval('#opmore', d => d.open)) !== open) { await tap('#opmore > summary'); await sleep(300); } };
     const snap = async name => { if (shots) await page.screenshot({ path: `${shots}/${dev}-${name}.png`, fullPage: true }); };
     const tap = async sel => { await page.evaluate(q => document.querySelector(q)?.scrollIntoView({ block: 'center' }), sel); await sleep(150); if (phone) await page.tap(sel); else await page.click(sel); };
     const noEnglish = async (what, root = '#view') => { if (en) return; const left = (await visibleEnglish(page, ign, root)).filter(x => !/^[\w-]+$/.test(x)); check(`${dev} ${what}: no English left`, !left.length, JSON.stringify(left.slice(0, 6))); };
@@ -83,7 +85,7 @@ export async function openings4({ url, browser }) {
       const main = await page.evaluate(() => document.querySelector('#view .t2main')?.textContent || '');
       if (t.all) check(`${dev} ${who}: the main button reviews the ${t.all} moves due`, main.includes(String(t.all)), main);
       check(`${dev} ${who}: nothing on the tab counts surprises`, !(await page.evaluate(() => /surprise|הפתעות/i.test(document.querySelector('#view').textContent.replace(document.querySelector('#opmore')?.textContent || '', '')))));
-      await tap('#opmore summary'); await sleep(300); await noEnglish(`${who} Openings More`); await snap(`${who}-openings-more`);
+      await setMore(true); await noEnglish(`${who} Openings More`); await snap(`${who}-openings-more`); await setMore(false);
       for (const x of t.list) {
         const h = await page.evaluate(k => __ct.TREES[k].route, x.key);
         await go(h);
@@ -113,16 +115,23 @@ export async function openings4({ url, browser }) {
 
       step = 'every old address';
       const ids = await page.evaluate(() => ['white', 'najdorf', 'caro', 'dragon', 'd', 'gr'].flatMap(k => { const T = __ct.TREES[k]; return T && T.P.length ? [{ k, h: `${T.line}-${T.P[0].id}` }] : []; }));
-      for (const h of ['openings', 'white', 'caro', 'dragon', 'dtree', 'grtree', 'najdorf', 'spar', 'spar-white', 'spar-najdorf', 'scout', 'prep', 'surprise']) {
+      // a tree that is switched off sends him to Openings (as before), a sparring scope starts and stays on #spar (as before).
+      // #surprise comes after the comparison: asking a surprise stores its engine lines, as it always did.
+      const off = await page.evaluate(() => Object.values(__ct.TREES).filter(T => T.off).flatMap(T => [T.route, T.line]));
+      const openOld = async h => {
         await go(h);
         const r = await page.evaluate(() => ({ h: location.hash.slice(1), text: document.querySelector('#view').innerText.length, p: document.querySelector('#view .t2')?.dataset.page || (document.querySelector('#view .topbar') ? 'screen' : '') }));
-        check(`${dev} #${h} still opens`, r.text > 20 && !!r.p && (h === 'prep' || r.h === h), JSON.stringify(r));
-      }
+        const want = off.includes(h.split('-')[0]) ? 'openings' : h.startsWith('spar-') ? 'spar' : h;
+        check(`${dev} #${h} still opens`, r.text > 20 && !!r.p && (h === 'prep' || r.h === want), JSON.stringify(r));
+      };
+      for (const h of ['openings', 'white', 'caro', 'dragon', 'dtree', 'grtree', 'najdorf', 'spar', 'spar-white', 'spar-najdorf', 'scout', 'prep']) await openOld(h);
       for (const x of ids) {
+        if (off.includes(x.h.split('-')[0])) { await openOld(x.h); continue; }
         await go(x.h);
         check(`${dev} #${x.h} still opens`, await page.evaluate(h => location.hash === '#' + h && !!document.querySelector('.panel.bs[data-page="line"]') && !!document.querySelector('#b'), x.h));
       }
       check(`${dev}: looking at every page changed no card and no progress`, (await progress()) === before);
+      await openOld('surprise');
 
       step = 'line page';
       const due = await page.evaluate(() => { // a learned White or Open Sicilian line, its cards made due today
@@ -151,7 +160,8 @@ export async function openings4({ url, browser }) {
 
       step = 'play it out';
       await go(due.route, 1000); await tap('#sparit'); await sleep(2500);
-      check(`${dev}: Play it out starts sparring from that line`, await page.evaluate(h => location.hash === h && !!document.querySelector('#b'), `#spar-${due.k}-p-${due.id}`), await page.evaluate(() => location.hash));
+      const sp = await page.evaluate(() => ({ h: location.hash, scope: __ct.S.sparSess?.scope?.id || '', board: !!document.querySelector('#b') }));
+      check(`${dev}: Play it out starts sparring from that line`, sp.board && sp.scope === `${due.k}-p-${due.id}`, JSON.stringify(sp));
       await snap('play-it-out'); await noEnglish('play it out');
 
       // the surprise after a line
@@ -207,7 +217,7 @@ export async function openings4({ url, browser }) {
         await page.evaluate(u => window.__tb.handle({ type: 'validateMoveInput', squareFrom: u.slice(0, 2), squareTo: u.slice(2, 4), promotion: 'q' }), two.best); await sleep(900);
         const s = await item('sur-e2e-2'), msg = await page.evaluate(() => document.querySelector('#msg')?.textContent || '');
         check(`${dev} surprise answered: graded and scheduled, 2 of 3 today`, s.due > s.today && s.n === 2 && !!(await page.$('#nx')) && (!en || msg.includes('is the best answer')), JSON.stringify({ s, msg }));
-        await board('surprise answered');
+        await board('surprise answered', { words: 25 });
         await tap('#nx'); await sleep(700);
         check(`${dev} surprise: Next goes to the end of the review`, !!(await page.$('#hub')));
       }
@@ -246,10 +256,11 @@ export async function openings4({ url, browser }) {
       step = 'starter repertoire';
       const cards = () => page.evaluate(() => JSON.stringify(Object.keys(__ct.S.deck).filter(k => !k.startsWith('sur-')).sort().map(k => [k, __ct.S.deck[k]])));
       await go('openings'); const ownCards = await cards(), ownKeys = (await tabRows()).map(r => r.key).join();
-      await tap('#opmore summary'); await sleep(300); await tap('#repmode [data-rm="starter"]'); await sleep(2000);
+      await setMore(true); await tap('#repmode [data-rm="starter"]'); await sleep(2000);
+      await go('openings'); await setMore(false);
       const st = await tabAndPages('starter');
       check(`${dev} starter: the rows are the starter openings`, st.list.map(x => x.key).join() !== '' && st.list.length >= 3, JSON.stringify(st.list.map(x => x.key)));
-      await go('openings'); await tap('#opmore summary'); await sleep(300); await tap('#repmode [data-rm="own"]'); await sleep(2000); await go('openings');
+      await go('openings'); await setMore(true); await tap('#repmode [data-rm="own"]'); await sleep(2000); await go('openings');
       check(`${dev} back to My own: the same rows, every card as it was`, (await tabRows()).map(r => r.key).join() === ownKeys && (await cards()) === ownCards);
       check(`${dev}: no console errors`, errs.list.length === 0, [...new Set(errs.list)].slice(0, 3).join(' | '));
     } catch (e) { check(`${dev} ran (${step})`, false, e.message.split('\n').slice(0, 3).join(' / ')); await snap('crash').catch(() => {}); }
