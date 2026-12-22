@@ -30,14 +30,15 @@ export async function blind({ url, browser }) {
       await openApp(page, 'today'); await loadBackup(page, backup); errs.clear();
       await page.evaluate(() => { window.__ct.S.meta.see = undefined; });
 
-      /* ---- the Train card and the drills' page ---- */
+      /* ---- the See it blind group of Learn > Puzzles and its rows ---- */
       await go(page, 'train', 1500);
-      const grp = await page.evaluate(() => ({ n: document.querySelectorAll('.groups .group').length, see: !!document.querySelector('.group[href="#tr-see"]'), txt: document.querySelector('.group[href="#tr-see"]')?.textContent || '' }));
-      check(dev, 'Train has the See it blind card (7 cards)', grp.n === 7 && grp.see, JSON.stringify(grp));
+      const grp = await page.evaluate(() => [...document.querySelectorAll('[data-page="learn"] .p5list a')].map(a => a.getAttribute('href')));
+      check(dev, 'Learn has its four rows, Puzzles first', grp.length === 4 && grp[0] === '#puzzles', grp.join());
       if (!phone) await shot(page, 'blind-train-3440');
       await noEnglish();
       await go(page, 'tr-see', 900);
-      const rowsN = await page.evaluate(() => [...document.querySelectorAll('.list a.item[href^="#see-"]')].map(a => a.getAttribute('href')));
+      check(dev, '#tr-see opens Puzzles with the See it blind group open', await page.evaluate(() => !!document.querySelector('details[data-k="see"]')?.open));
+      const rowsN = await page.evaluate(() => [...document.querySelectorAll('#view a.item[href^="#see-"]')].map(a => a.getAttribute('href')));
       check(dev, 'the page lists the five drills and the game', rowsN.join() === '#see-sq,#see-pa,#see-fm,#see-bp,#see-ln,#see-gm', rowsN.join());
       if (phone) { const s = await noHorizontalScroll(page); check(dev, 'drills page: no sideways scroll', s.ok, `${s.scrollWidth}>${s.clientWidth}`); }
       await noEnglish();

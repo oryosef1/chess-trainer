@@ -112,7 +112,7 @@ export async function layout({ url, browser }) {
         await openApp(page, 'today'); await loadBackup(page, backup);
         for (const r of ['today', 'white', 'dragon', 'games', 'openings', 'week', 'me', 'lessons']) {
           await go(page, r, r === 'today' ? 2200 : 1500);
-          const bad = await readingOrder(page, 'main .tag, main summary b, main .sectitle, main .card > h2, main .today-time, main .wdl, main .pagehead .meta');
+          const bad = await readingOrder(page, 'main .tag, main summary b, main .sectitle, main .card > h2, main .today-time, main .p5wdl, main .pagehead .meta');
           check(dev, `${r}: counts, dates and signs read in order`, bad.length === 0, bad.slice(0, 2).join(' | '));
         }
         await go(page, 'me', 1500);

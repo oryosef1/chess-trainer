@@ -103,10 +103,10 @@ export async function keys({ url, browser }) {
         check(dev, 'in a text field Enter and H type, nothing else happens', (await page.evaluate(() => location.hash)) === '#import' && (await page.$eval('#paste', t => t.value)) === 'h\nh', await page.$eval('#paste', t => JSON.stringify(t.value)));
       } else check(dev, 'the import page has its paste field', false, '');
 
-      // Train: one row per thing
+      // Learn: four rows, one per thing, and no drill copied beside them
       await go(page, 'train', 1200);
-      const tr = await page.evaluate(() => ({ quick: /Quick start/.test(document.querySelector('#view').innerText), rows: [...document.querySelectorAll('#view .item b')].map(b => b.textContent), groups: document.querySelectorAll('#view .group').length }));
-      check(dev, 'Train: the seven groups and no Quick start copies of their rows', !tr.quick && tr.rows.length === 0 && tr.groups === 7, JSON.stringify(tr));
+      const tr = await page.evaluate(() => ({ quick: /Quick start/.test(document.querySelector('#view').innerText), rows: [...document.querySelectorAll('#view .item b')].map(b => b.textContent.trim()) }));
+      check(dev, 'Learn: its four rows and no Quick start copies', !tr.quick && tr.rows.join() === 'Puzzles,Structures,Endgames,Lessons', JSON.stringify(tr));
       const dup = [];
       for (const k of ['tactics', 'calc', 'mine', 'endgames', 'lessons', 'play']) {
         await go(page, 'tr-' + k, 900);

@@ -209,22 +209,21 @@ export async function pgnshare({ url, browser }) {
       check(dev, 'a free board has the Lichess link too', s.li && /pgn\//.test(s.href));
       await closeSheet(page);
 
-      // 9. the Games list: a ⋯ on each game opens the sheet of that game without opening the game
+      // 9. the Games list: a row has no button of its own; one tap opens the game, and Share is in there
       await go(page, 'games', 1500);
-      const nGames = await page.evaluate(() => document.querySelectorAll('.gi .gmore').length);
-      check(dev, 'each game on the Games list has a ⋯ button named Share this game', nGames > 5 && await page.evaluate(() => { const b = document.querySelector('.gi .gmore'); return b.getBoundingClientRect().width >= 38 && b.getAttribute('aria-label') === (document.documentElement.lang === 'he' || /[֐-׿]/.test(b.getAttribute('aria-label')) ? 'שתף את המשחק' : 'Share this game'); }), `${nGames}`);
-      const row = await page.evaluate(() => { const b = document.querySelector('.gi .gmore'), a = b.parentElement.querySelector('a.item'); return { opp: a.querySelector('b')?.textContent.trim(), rid: b.dataset.rid, hash: location.hash }; });
-      await page.click('.gi .gmore'); await waitFor(page, () => !!document.querySelector('#shsheet'), 5000); s = await sheet(page);
-      const ge = await page.evaluate(rid => { const g = window.__ct.S.byRid[rid]; return { san: g.san, opp: g.opp }; }, row.rid);
-      const GP = parsePgn(s.text);
-      check(dev, 'the list\'s ⋯ opens that game\'s sheet (its PGN), the list stays (no navigation), no FEN button', !!GP && GP.moves.join(' ') === ge.san.join(' ') && (GP.headers.White === ge.opp || GP.headers.Black === ge.opp) && !s.fen && (await page.evaluate(() => location.hash)) === row.hash, `${row.hash} ${(await page.evaluate(() => location.hash))}`);
-      await page.click('#sh-copy'); await sleep(page, 300);
-      check(dev, 'Copy PGN from the list', (await clip(page)).trim() === s.text.trim());
+      const list = await page.evaluate(() => ({ rows: document.querySelectorAll('#view .p5game').length, extra: document.querySelectorAll('#view .p5game button').length, rid: document.querySelector('#view .p5game')?.getAttribute('href').slice(6) }));
+      check(dev, 'each game on the Games list is one link to the game', list.rows > 5 && !list.extra, JSON.stringify(list));
       await shot(page, `pgnshare-list-${phone ? 'phone' : '3440'}-${lang}`);
-      await closeSheet(page);
-      check(dev, 'the game row still opens its game (the link is not covered by the ⋯)', await page.evaluate(() => { const a = document.querySelector('.gi a.item'), r = a.getBoundingClientRect(), x = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2); return a.contains(x); }));
-      await page.click('.gi .gmore'); await waitFor(page, () => !!document.querySelector('#shsheet'), 5000); await page.evaluate(() => { location.hash = 'train'; }); await sleep(page, 700);
-      check(dev, 'another page (Back, a link) takes the sheet away with the list', await page.evaluate(() => !document.querySelector('#shsheet') && location.hash === '#train'));
+      await page.click('#view .p5game'); await waitFor(page, () => !!document.querySelector('.topbar .shr'), 20000); await sleep(page, 900);
+      check(dev, 'one tap on the row opens its game', await page.evaluate(rid => location.hash === '#game-' + rid, list.rid));
+      await openSheet(page); s = await sheet(page);
+      const ge = await page.evaluate(rid => { const g = window.__ct.S.byRid[rid]; return { san: g.san, opp: g.opp }; }, list.rid);
+      const GP = parsePgn(s.text);
+      check(dev, 'Share in the game opens that game\'s sheet (its PGN)', !!GP && GP.moves.join(' ') === ge.san.join(' ') && (GP.headers.White === ge.opp || GP.headers.Black === ge.opp), s.text.slice(0, 160));
+      await page.click('#sh-copy'); await sleep(page, 300);
+      check(dev, 'Copy PGN from that sheet', (await clip(page)).trim() === s.text.trim());
+      await page.evaluate(() => { location.hash = 'train'; }); await sleep(page, 700);
+      check(dev, 'another page (Back, a link) takes the sheet away with the game', await page.evaluate(() => !document.querySelector('#shsheet') && location.hash === '#train'));
       await go(page, 'games', 1500);
       if (phone) { const h = await noHorizontalScroll(page); check(dev, 'no horizontal scroll on the Games list', h.ok, `${h.scrollWidth}>${h.clientWidth}`); }
       if (!en) { const e = await visibleEnglish(page, ign); check(dev, 'no English on the Games list in Hebrew', e.length === 0, e.slice(0, 5).join(' | ')); }

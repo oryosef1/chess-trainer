@@ -181,6 +181,7 @@ export async function desktop({ url, browser }) {
           const p1 = await rv();
           check(dev, 'Games: Start review makes the preview his review (the summary counts as seen)', p1.rid === p0.rid && p1.sum, JSON.stringify(p1));
           // a filter chip clicked, then Enter: the chip's own (the list again), never the summary's "Fix my mistakes"
+          await page.click('.dsk-list #gfind'); await sleep(page, 500);   // the chips are behind "Filter and search"
           await page.click('.dsk-list #gf [data-f="loss"]'); await sleep(page, 1500);
           const c0 = await page.evaluate(() => ({ f: document.activeElement?.dataset?.f || '', in: !!document.activeElement?.closest('.dsk-list') }));
           await page.keyboard.press('Enter'); await sleep(page, 1500);
