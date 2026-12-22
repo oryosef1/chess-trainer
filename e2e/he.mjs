@@ -70,6 +70,9 @@ export async function he({ url, browser }) {
   check('he: the sweep found every review id', found.missing.length === 0, found.missing.slice(0, 4).join(' | '));
   if (process.env.CT_HE_DUMP) writeFileSync(process.env.CT_HE_DUMP, [...by.entries()].map(([w, a]) => `## ${w}\n${a.join('\n')}`).join('\n\n'));
   for (const [name, m] of [['English left', eng], ['move not isolated', bares], ['glossary/plural', bad]]) { const l = fmt(m); console.log(`Hebrew pass: ${name}: ${m.size}`); for (const x of l) console.log('   ' + x); check(`he: no ${name} on the screens`, m.size === 0, l.slice(0, 5).join(' | ')); }
+  await go(page, 'rookend');
+  const vs = await page.$$eval('#view .list small', l => l.map(e => e.textContent).filter(t => / vs /.test(t)));
+  check('he: a master game reads X נגד Y', vs.length === 0, vs[0]);
   // a new user (no save): Today with its Welcome, the import page, settings, the intro of his games
   {
     const f = await launch({ phone: true, lang: 'he', baseURL: url, browser });
