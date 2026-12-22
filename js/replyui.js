@@ -145,7 +145,7 @@ export function makeReplyUI(env) {
   }
   function ask(it, g, x, { header, onGraded, onNext }) {
     env.puzzleLayout(header);
-    $('.boardwrap').insertAdjacentHTML('afterbegin', strip()); // kept (hidden) after the answer, so the board never moves
+    $('.boardwrap').insertAdjacentHTML('afterbegin', strip()); // inside the board's column and kept after the answer, so the board never moves
     const sid = env.sid(), fens = fensOf(g), me = g.color, him = me === 'w' ? 'b' : 'w', fen0 = fens[it.ply], fen1 = fens[it.ply + 1];
     const safeAlt = x.mode === 'safe' && x.cand === 'alt' ? R.safeAlt(g, it) : null;
     const candUci = safeAlt ? safeAlt.uci : it.uci, candSan = safeAlt ? safeAlt.san : it.san;
@@ -185,7 +185,6 @@ export function makeReplyUI(env) {
     async function finish(ok, uci, saidSafeOnBlunder = false) {
       if (finished) return; finished = true; board.disable();
       ok ? env.sfx.good() : env.sfx.bad(); onGraded(ok);
-      $('.rcstrip').style.visibility = 'hidden';
       const pv = g.ev[it.ply + 1].l[0].pv;
       // one sentence, and the small line under it
       let say, small, wins = '';
