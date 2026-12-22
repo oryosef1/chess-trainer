@@ -9250,7 +9250,9 @@ async function seedOppReady() {
   if (!ownGames() || S.seedOpp || !seedUrl()) return;
   try { const seed = await seedFetch(seedUrl()); if (!S.seedOpp) { S.seedOpp = new Map(seed.map(g => [g.end, g.opp])); S.gamesV = (S.gamesV || 0) + 1; } } catch (e) { /* named from his games alone */ }
 }
-const srcLine2 = x => x.src === 'master' ? `From <span data-notr>${esc(x.title)}</span>` : ownGames() && mineOpp(x) ? `From your game against <span data-notr>${esc(mineOpp(x))}</span>` : 'From a real game';
+// a master game's title, "White vs Black, 1909": each name isolated and kept as written, "vs" a word of its own (Hebrew: "נגד")
+const vsTitle = t => { const m = /^(.+?) vs (.+?)(, \d{4})?$/.exec(t); return m ? `<bdi data-notr>${esc(m[1])}</bdi> <span>vs</span> <bdi data-notr>${esc(m[2])}</bdi>${m[3] || ''}` : `<bdi data-notr>${esc(t)}</bdi>`; };
+const srcLine2 = x => x.src === 'master' ? `From ${vsTitle(x.title)}` : ownGames() && mineOpp(x) ? `From your game against <span data-notr>${esc(mineOpp(x))}</span>` : 'From a real game';
 /* ---- what does he want? spot the threat, then stop it ---- */
 async function vThreatLesson(L) {
   const all = (await loadL2()).threat || []; if (location.hash !== '#lesson-' + L.id) return;
@@ -9344,7 +9346,7 @@ async function vGameLesson(L) {
   view.innerHTML = `${topbar(L.name, { sub: L.track, close: 'lessons' })}
     <div class="boardwrap"><div class="board" id="b"></div></div>
     <section class="panel"><p class="prompt">The idea</p>${L.idea.map(t => `<p>${esc(t)}</p>`).join('')}
-    <div class="helpbox"><p><b>An example ${ex.src === 'master' ? `from <span data-notr>${esc(ex.title)}</span>` : ownGames() && mineOpp(ex) ? `from your game against <span data-notr>${nm(mineOpp(ex))}</span>` : 'from a real game'}</b></p><p>${esc(ex.why)}</p></div>
+    <div class="helpbox"><p><b>An example ${ex.src === 'master' ? `from ${vsTitle(ex.title)}` : ownGames() && mineOpp(ex) ? `from your game against <span data-notr>${nm(mineOpp(ex))}</span>` : 'from a real game'}</b></p><p>${esc(ex.why)}</p></div>
     <p class="note">${ownGames() ? `The ${list.length} positions come from your own games and from master games.` : `The ${list.length} positions come from real games.`}</p></section>
     <div class="actions"><button type="button" id="start">Solve ${list.length} position${list.length === 1 ? '' : 's'}</button></div>`;
   board = new Board($('#b'), { fen: ex.fen, orientation: ex.color });
@@ -9357,11 +9359,11 @@ function gameLessonSession(L, list, i, right) {
   if (i >= list.length) return lessonFinish(L, right, list.length);
   const x = list[i];
   let tries = 0, done = false;
-  view.innerHTML = `${topbar(L.name, { sub: x.src === 'master' ? 'From a master game:' : ownGames() ? 'From your own games' : 'From a real game', subName: x.src === 'master' ? x.title : '', cnt: `${i + 1} / ${list.length}`, pct: i / list.length * 100, close: 'lesson-' + L.id })}
+  view.innerHTML = `${topbar(L.name, { sub: x.src === 'master' ? 'From a master game:' : ownGames() ? 'From your own games' : 'From a real game', subHtml: x.src === 'master' ? `<span>From a master game:</span> ${vsTitle(x.title)}` : '', cnt: `${i + 1} / ${list.length}`, pct: i / list.length * 100, close: 'lesson-' + L.id })}
     <div class="boardwrap"><div class="board" id="b"></div></div>
     <section class="panel"><p class="prompt">${getLang() === 'he'   // Hebrew order, the names in one isolate with their full stop: "מסע 11 במשחק Capablanca vs Euwe, 1938." (a name between commas and a colon turned the line inside out)
-      ? `<span>Move ${x.game ? x.game.moveNo : x.moveNo} in ${x.src === 'master' ? 'the game' : ownGames() && mineOpp(x) ? 'your game against' : 'a real game'}</span>${x.src === 'master' ? ` <bdi data-notr>${esc(x.title)}</bdi>.` : ownGames() && mineOpp(x) ? ` <bdi data-notr>${esc(mineOpp(x))}.</bdi>` : '.'} <span>${x.color === 'w' ? 'White' : 'Black'} to move: find the best move.</span>`
-      : `${x.src === 'master' ? `<span data-notr>${esc(x.title)}</span>` : ownGames() && mineOpp(x) ? `Your game against <span data-notr>${nm(mineOpp(x))}</span>` : 'A real game'}, move ${x.game ? x.game.moveNo : x.moveNo}. ${x.color === 'w' ? 'White' : 'Black'} to move: find the best move.`}</p>
+      ? `<span>Move ${x.game ? x.game.moveNo : x.moveNo} in ${x.src === 'master' ? 'the game' : ownGames() && mineOpp(x) ? 'your game against' : 'a real game'}</span>${x.src === 'master' ? ` ${vsTitle(x.title)}.` : ownGames() && mineOpp(x) ? ` <bdi data-notr>${esc(mineOpp(x))}.</bdi>` : '.'} <span>${x.color === 'w' ? 'White' : 'Black'} to move: find the best move.</span>`
+      : `${x.src === 'master' ? vsTitle(x.title) : ownGames() && mineOpp(x) ? `Your game against <span data-notr>${nm(mineOpp(x))}</span>` : 'A real game'}, move ${x.game ? x.game.moveNo : x.moveNo}. ${x.color === 'w' ? 'White' : 'Black'} to move: find the best move.`}</p>
     <p class="msg" id="msg"></p><div id="why" class="explain"></div><div class="row" id="act"></div></section>`;
   board = new Board($('#b'), { fen: x.fen, orientation: x.color, onMove: uci => attempt(uci) });
   if (x.last) board.lastMove(x.last);
@@ -10442,7 +10444,7 @@ function vSettings(arg) {
   if (view.querySelector('#bkin2')) backupPicker(view.querySelector('#bkin2'));
   one('exp', () => {
     try { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([backupJson()], { type: 'application/json' })); a.download = `chess-trainer-backup-${localDate()}.json`; document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 2000); $('#emsg').textContent = 'Backup saved.'; }
-    catch (e) { $('#emsg').textContent = 'Not saved: ' + (e.code || e.message) + '. Use Copy instead.'; }
+    catch (e) { $('#emsg').innerHTML = `<span>Not saved:</span> <bdi data-notr>${esc(e.code || e.message)}</bdi>. <span>Use Copy instead.</span>`; }
   });
   one('cp', async () => { try { await navigator.clipboard.writeText(backupJson()); $('#emsg').textContent = 'Copied.'; } catch (e) { $('#emsg').textContent = 'Copy failed.'; } });
   remindWire(view.querySelector('#remind-s')); deleteDataWire();
