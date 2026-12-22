@@ -32,7 +32,8 @@ function part(id, budget, o) {
   const spent = blocks.reduce((a, b) => a + done[b], 0) / 60;
   const used = plan.reduce((a, b) => a + b.minutes, 0);
   // the session to start: planned work that can be started, else the open-ended one
-  const go = todo.find(e => !e.open && (e.href || e.act)) || todo.find(e => e.open && (e.href || e.act)) || null;
+  // the structure of the week comes first in its step, whatever block plans before it
+  const go = todo.find(e => e.id === 'struct') || todo.find(e => !e.open && (e.href || e.act)) || todo.find(e => e.open && (e.href || e.act)) || null;
   return { id, budget, plan, go, spent, used, empty: !go && spent < 1, done: !go || spent >= budget };
 }
 
@@ -119,6 +120,7 @@ function nextOf({ o, shape, one, two, games, unrev, steps, learn1Done, five, fiv
     const p = two[0];
     if (!p || p.done) return null;
     if (p.go.id === 'struct') return learn('learn2', p, 'Start the structure', 'one a week, from your openings.');
+    if (p.go.id === 'rookc') return learn('learn2', p, 'Start endgames', 'your endgames are weak.');   // the rook course: asked for only then
     if (!p.spent) return learn('learn2', p, 'Start Learn 2', 'a rest from playing.');
     const endgames = p.plan.find(b => b.id === 'endgames'), eg = endgames && endgames.entries.includes(p.go);
     return learn('learn2', p, eg ? 'Start endgames' : 'Start lessons', 'this ends Learn 2.');

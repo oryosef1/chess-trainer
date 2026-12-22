@@ -52,6 +52,7 @@ export const HE_TODAY = {
   'everything for today is done.': 'כל מה שתכננת להיום בוצע.',
   'one a week, from your openings.': 'אחד בשבוע, מהפתיחות שלך.',
   'the skill of the week.': 'המיומנות של השבוע.',
+  'your endgames are weak.': 'הסיומים שלך חלשים.',
 
   // the calm line when a rule was broken, and at the end
   'Two games need a review.': 'שני משחקים מחכים לסקירה.',

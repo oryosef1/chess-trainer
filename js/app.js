@@ -35,6 +35,10 @@ import * as BL from './blind.js';
 import { T as BT } from './blindtext.js';
 import { makeSeeUI } from './blindui.js';
 import { ENDGAMES } from './endgames.js';
+import { makeRookCUI } from './rookcui.js'; // the rook-endgame course (Endgames > Rook endgames)
+import * as RK from './rookc.js';
+import { LESSONS as RK_LESSONS } from './rookcdata.js';
+import { T as RKT } from './rookctext.js';
 import { LESSONS } from './lessons.js';
 import { COURSES } from './courses.js';
 import * as CD from './cards.js';
@@ -1302,7 +1306,7 @@ function route(nav) {
   setNames(S.games.map(g => g.opp));
   cleanup();
   const h = location.hash.replace('#', '') || (S.meta.introDone || !configured() || !S.games.length ? 'today' : 'intro-1');
-  const TAB = { analysis: 'train', bcdrill: 'train', thrdrill: 'train', rcdrill: 'train', swapdrill: 'train', pundrill: 'train', bforce: 'train', lessons: 'train', lesson: 'train', caroline: 'openings', spar: 'openings', tr: 'train', vision: 'train', blind: 'train', see: 'train', week: 'me', rush: 'train', roast: 'me', rookend: 'train', models: 'train', model: 'train', dtree: 'openings', dline: 'openings', dragon: 'openings', dragonline: 'openings', grtree: 'openings', grline: 'openings', najdorf: 'openings', najline: 'openings', trades: 'train', refute: 'train', convert: 'train', whiteline: 'openings', white: 'openings', play: 'train', endgames: 'train', eg: 'train', deck: 'train', boss: 'train', caro: 'openings', tactics: 'train', patterns: 'train', calc: 'train', trophies: 'me', fix: 'games', game: 'games', import: 'games', villains: 'me', progress: 'me', skill: 'me', settings: 'me', surprise: 'openings', scout: 'openings', prep: 'openings', warmup: 'today', intro: 'today', dayplay: 'today', daydone: 'today', extras: 'me', puzzles: 'train', learn: 'train' };
+  const TAB = { analysis: 'train', bcdrill: 'train', thrdrill: 'train', rcdrill: 'train', swapdrill: 'train', pundrill: 'train', bforce: 'train', lessons: 'train', lesson: 'train', caroline: 'openings', spar: 'openings', tr: 'train', vision: 'train', blind: 'train', see: 'train', week: 'me', rush: 'train', roast: 'me', rookend: 'train', rookc: 'train', models: 'train', model: 'train', dtree: 'openings', dline: 'openings', dragon: 'openings', dragonline: 'openings', grtree: 'openings', grline: 'openings', najdorf: 'openings', najline: 'openings', trades: 'train', refute: 'train', convert: 'train', whiteline: 'openings', white: 'openings', play: 'train', endgames: 'train', eg: 'train', deck: 'train', boss: 'train', caro: 'openings', tactics: 'train', patterns: 'train', calc: 'train', trophies: 'me', fix: 'games', game: 'games', import: 'games', villains: 'me', progress: 'me', skill: 'me', settings: 'me', surprise: 'openings', scout: 'openings', prep: 'openings', warmup: 'today', intro: 'today', dayplay: 'today', daydone: 'today', extras: 'me', puzzles: 'train', learn: 'train' };
   Object.assign(TAB, PERS_TABS);
   const tab = TAB[h.split('-')[0]] || h.split('-')[0];
   if (['today', 'train', 'openings', 'games', 'me', 'daydone', 'extras', 'puzzles'].includes(h)) { S.lastPage = h; S.fromPlan = false; S.planCap = null; }
@@ -1313,7 +1317,7 @@ function route(nav) {
   if (name !== 'fix' && name !== 'intro') S.introNext = null;   // the intro's "find better" detour ends when the intro or the fix screen is left
   if (HOLD_ROUTES.includes(name)) holdEngine();
   if (NEW_FEATURES.includes(name) && !(S.meta.seenFeat || []).includes(name)) { S.meta.seenFeat = [...(S.meta.seenFeat || []), name]; saveMeta(); }
-  const views = { roast: vRoast, analysis: vAnalysis, lessons: vLessons, lesson: vLesson, caroline: vCaroLine, spar: vSpar, vision: vVision, blind: vBlind, see: a => SEE.run(a || ''), week: vWeek, bcdrill: vBcDrill, thrdrill: vThrDrill, rcdrill: a => RCD.run(a || ''), swapdrill: vSwapDrill, pundrill: vPunDrill, bforce: vBForce, rush: vRush, rookend: vRookEnd, models: vModels, model: vModel, dtree: vDTree, dline: vWhiteLine, dragon: () => vTree(TREES.dragon), dragonline: vWhiteLine, grtree: () => vTree(TREES.gr), grline: vWhiteLine, najdorf: () => vTree(TREES.najdorf), najline: vWhiteLine, trades: vTrades, refute: vRefute, convert: vConvert, whiteline: vWhiteLine, white: vWhite, play: vPlay, endgames: vEndgames, eg: vEg, calc: (id) => calcSession(5, id || null), me: vProgress, settings: vSettings, surprise: vSurprise, scout: vScout, prep: vPrep, warmup: vWarmup, tactics: vTrain, tr: vGroup, openings: vOpenings, patterns: vPatterns, today: vToday, intro: vIntro, games: vGames, game: vGame, fix: vFix, train: vTrain, deck: vDeck, boss: vBoss, caro: vCaro, villains: vSpots, trophies: vTrophies, progress: vProgress, skill: vSkill, import: vImport, dayplay: vDayPlay, daydone: vDayDone, extras: vExtras, puzzles: vPuzzles, learn: () => location.replace('#train') };
+  const views = { roast: vRoast, analysis: vAnalysis, lessons: vLessons, lesson: vLesson, caroline: vCaroLine, spar: vSpar, vision: vVision, blind: vBlind, see: a => SEE.run(a || ''), week: vWeek, bcdrill: vBcDrill, thrdrill: vThrDrill, rcdrill: a => RCD.run(a || ''), swapdrill: vSwapDrill, pundrill: vPunDrill, bforce: vBForce, rush: vRush, rookend: vRookEnd, rookc: (a, b) => ROOKC.run(a, b), models: vModels, model: vModel, dtree: vDTree, dline: vWhiteLine, dragon: () => vTree(TREES.dragon), dragonline: vWhiteLine, grtree: () => vTree(TREES.gr), grline: vWhiteLine, najdorf: () => vTree(TREES.najdorf), najline: vWhiteLine, trades: vTrades, refute: vRefute, convert: vConvert, whiteline: vWhiteLine, white: vWhite, play: vPlay, endgames: vEndgames, eg: vEg, calc: (id) => calcSession(5, id || null), me: vProgress, settings: vSettings, surprise: vSurprise, scout: vScout, prep: vPrep, warmup: vWarmup, tactics: vTrain, tr: vGroup, openings: vOpenings, patterns: vPatterns, today: vToday, intro: vIntro, games: vGames, game: vGame, fix: vFix, train: vTrain, deck: vDeck, boss: vBoss, caro: vCaro, villains: vSpots, trophies: vTrophies, progress: vProgress, skill: vSkill, import: vImport, dayplay: vDayPlay, daydone: vDayDone, extras: vExtras, puzzles: vPuzzles, learn: () => location.replace('#train') };
   Object.assign(views, PERSON.views);
   if (!hasRep() && ['caro', 'white', 'dtree', 'caroline', 'whiteline', 'dline', 'dragon', 'dragonline', 'grtree', 'grline', 'najdorf', 'najline', 'spar', 'surprise', 'prep'].includes(name)) vNoRep();
   else if (['caro', 'caroline', 'dragon', 'dragonline', 'grtree', 'grline', 'dtree', 'dline', 'najdorf', 'najline'].includes(name) && TREES[name.startsWith('dragon') ? 'dragon' : name.startsWith('gr') ? 'gr' : name.startsWith('caro') ? 'caro' : name.startsWith('naj') ? 'najdorf' : 'd'].off) location.replace('#openings'); // (replace: Back must not land on the address that sends him on again)
@@ -1642,7 +1646,7 @@ function dayState() {
       { id: 'pos', kind: 'position', n: S.games.length ? dueP : 0, href: '#deck' }],
     // the due "Trade or keep?" questions, one real rook ending, then the due endgames or the next one (learning review, finding 11: the
     // quick practice first, so a day with two endgame lessons due still plays them)
-    endgames: [{ id: 'trd', kind: 'trd', n: trdD, href: '#trades' }, { id: 'rookend', kind: 'rookend', n: rookToday(), act: 'rookend' }, ...(egPick ? [{ id: 'eg', kind: 'endgame', n: egD.length || 1, href: `#eg-${egPick.id}` }] : [])],
+    endgames: [{ id: 'rookc', kind: 'rookc', n: rookcToday(), href: rookcNext() ? `#rookc-${rookcNext().id}` : '#rookc' }, { id: 'trd', kind: 'trd', n: trdD, href: '#trades' }, { id: 'rookend', kind: 'rookend', n: rookToday(), act: 'rookend' }, ...(egPick ? [{ id: 'eg', kind: 'endgame', n: egD.length || 1, href: `#eg-${egPick.id}` }] : [])],
     lesson: [...(place.length >= PL.PLACE_N ? [{ id: 'place', kind: 'place', n: place.length * PL.PLACE_PER, act: 'place' }] : []),
       ...(lsD.length ? [{ id: 'lesson', kind: PL.lessonKind(lsD[0]), n: lsD.length, href: `#lesson-${lsD[0].id}` }] : []),
       ...(lsNext ? [{ id: 'lessonnew', kind: PL.lessonKind(lsNext), n: lsNewN, href: `#lesson-${lsNext.id}` }] : [])],
@@ -9133,6 +9137,17 @@ function gameLessonSession(L, list, i, right) {
 }
 
 /* ---- endgames ---- */
+// the rook-endgame course (js/rookcui.js; its lessons js/rookcdata.js, its cache data/rookc-tb.json): progress in S.meta.rookc
+const ROOKC = makeRookCUI({ S, view, $, esc, topbar, go, enterSession, cleanup, sfx, saveMeta, addXP, resultScreen, paceStart, moveSound, uciToSan, winFor, daily,
+  sid: () => SID, board: () => board, makeBoard: (el, o) => (board = new Board(el, o)), demo: (el, o) => boardDemo(el, o), search: (f, o) => engine.search(f, o) });
+const rookcNext = () => RK.nextLesson(RK_LESSONS, S.meta.rookc || {});
+// Today: one rook lesson a day while the Endgames skill reads below his level (js/skills.js), none once he has played a position of it today
+const rookcToday = () => { const nx = rookcNext(); if (!nx || daily().rookc) return 0; if (window.__ct && window.__ct.rookcLow != null) return window.__ct.rookcLow ? 1 : 0; /* dev: the e2e */ const r = skillData().rows.endgames; return r && r.n >= SKL.MIN_DUELS && r.word === 'below' ? 1 : 0; };
+// the Endgames skill's evidence from the course: lessons done and positions solved (Me > Skills, the card and its detail)
+function rookcEvidence() {
+  const p = S.meta.rookc || {}, n = RK_LESSONS.length, d = RK.doneCount(RK_LESSONS, p), sv = RK.solvedCount(RK_LESSONS, p);
+  return `<p class="note" id="sk-rookc"><a href="#rookc"><span>${esc(d || sv ? RKT.skillRow(d, n) : RKT.skillNone)}</span></a>${sv ? ` · <span>${esc(RKT.skillSolved(sv))}</span>` : ''}</p>`;
+}
 const egItem = L => S.deck['e-' + L.id];
 const egDue = () => ENDGAMES.filter(L => egItem(L) && egItem(L).due <= localDate());
 const egNext = () => ENDGAMES.find(L => !egItem(L));
@@ -9147,6 +9162,7 @@ function vEndgames() {
   const tracks = [...new Set(ENDGAMES.map(L => L.track))];
   view.innerHTML = `${topbar('Endgames', { sub: `${done} of ${ENDGAMES.length} lessons done`, close: 'tr-endgames' })}
     ${pick ? `<section class="hero" style="margin-top:8px"><div class="eyebrow">${due.length ? 'Due for review' : 'Next lesson'}</div><h2>${esc(pick.name)}</h2><p>${esc(pick.idea[0])}</p><button type="button" id="go1">${due.length ? 'Review it' : 'Start the lesson'}</button></section>` : ''}
+    <section class="card" id="rookc-card"><div class="list"><a class="item" href="#rookc"><span><b>${esc(RKT.title)}</b><br><small>${esc(RKT.cardSub)}</small></span><span class="tag ${RK.doneCount(RK_LESSONS, S.meta.rookc || {}) === RK_LESSONS.length ? 'win' : ''}">${RK.doneCount(RK_LESSONS, S.meta.rookc || {})}/${RK_LESSONS.length}</span></a></div></section>
     <section class="card"><h2>Practice</h2><div class="list">
     <a class="item" href="#rookend"><span><b>Real rook endings</b><br><small>Win or hold rook endings from master games and yours</small></span></a><a class="item" href="#trades"><span><b>Trade or keep?</b><br><small>Go into the pawn ending, or keep the pieces?</small></span>${dueItems('trd').length ? `<span class="tag">${dueItems('trd').length} due</span>` : ''}</a><button type="button" class="item" id="mine"><span><b>Your endgames</b><br><small>${egMoments().length} endgame positions you misplayed: win or hold them now</small></span></button></div></section>
     <section class="card"><h2>Endgame puzzles</h2><div class="list">${EG_PUZ.map(([t, n]) => `<button type="button" class="item" data-t="${t}"><span><b>${n}</b></span><span class="tag">10</span></button>`).join('')}</div></section>
@@ -9693,6 +9709,7 @@ function skillTasks() {
     lesson: { has: () => !!skillLesson(), start: () => go('lesson-' + skillLesson().id) },
     egmine: { has: () => egMoments().some(x => !x.done), start: () => egMine(egMoments().filter(x => !x.done).slice(0, 2), 0, 0) },
     rush: { has: () => true, start: () => go('rush') },
+    rookc: { has: () => !!rookcNext(), start: () => go('rookc-' + rookcNext().id) },
   };
 }
 // The skill of the week's entry for js/plan.js (its one hook, SK.withSkill): this week's pick, with material, unless a focus spot is that skill;
@@ -9769,7 +9786,7 @@ function skMoment(id, x) {
 }
 function skEvidence(id) {
   const list = SX.skillMoments(saveOf(), id, 3), conv = id === 'converting';
-  return `<h3 class="sectitle">${esc(KT.evT)}</h3><p class="note">${esc(conv ? KT.evSubConv : KT.evSub)}</p>${list.length ? `<div class="skmoms">${list.map(x => skMoment(id, x)).join('')}</div>` : `<p class="note">${esc(KT.evNone)}</p>`}`;
+  return `<h3 class="sectitle">${esc(KT.evT)}</h3><p class="note">${esc(conv ? KT.evSubConv : KT.evSub)}</p>${list.length ? `<div class="skmoms">${list.map(x => skMoment(id, x)).join('')}</div>` : `<p class="note">${esc(KT.evNone)}</p>`}${id === 'endgames' ? rookcEvidence() : ''}`;
 }
 function skCard(id, e, R, W, sw, open) {
   const conv = id === 'converting', tr = SU.trendOf(W, id), few = e.state === 'few', lang = getLang();
@@ -9881,7 +9898,7 @@ function vSkill(id) {
   }
   const mins = skillMinutes(id), rk = SKRAT[id], ch = rk ? skillRateChange(rk[0]) : null;
   const moves = `<p class="note">${esc(KT.movesGames)}</p><p class="skkinds"><span>${esc(KT.trainers)}</span> ${SKTR[id].map(t => `<span class="skchip">${esc(t)}</span>`).join('')}</p>
-    <p id="skmin"><span>${esc(mins ? KT.trainMin(mins) : KT.trainNone)}</span></p>${ch != null ? `<p id="skrate"><span>${esc(rk[1])}</span> <span>${esc(KT.rateCh(ch))}</span></p>` : ''}`;
+    <p id="skmin"><span>${esc(mins ? KT.trainMin(mins) : KT.trainNone)}</span></p>${id === 'endgames' ? rookcEvidence() : ''}${ch != null ? `<p id="skrate"><span>${esc(rk[1])}</span> <span>${esc(KT.rateCh(ch))}</span></p>` : ''}`;
   const ins = (sw ? sw.insights : []).filter(x => x.skill === id);
   view.innerHTML = `${topbar(SX.skillName(id), { sub: KT.window, close: 'me-skills' })}
     <section class="card skhead" id="skill-head" style="margin-top:12px">${head}</section>

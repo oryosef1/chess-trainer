@@ -145,3 +145,18 @@ test('when a game started, from its clocks', () => {
   assert.equal(gameStart({ end: 10000, tc: '900+10', clk: [900, 900, 600, 700] }), (10000 - 320 - 220) * 1000);
   assert.equal(gameStart({ end: 10000, tc: '-' }), 10000 * 1000);
 });
+
+test('Learn 2: the rook lesson is asked for only when the endgames are weak, the structure comes first', () => {
+  const g = [game('a', 10, true), game('b', 11, true)];
+  const rook = n => ({ ...queues(), endgames: [{ id: 'rookc', kind: 'rookc', n, href: '#rookc-cut' }, ...queues().endgames] });
+  let d = run({ queues: rook(1), done: full, games: g });
+  assert.equal(d.next.entry.id, 'rookc');
+  assert.equal(d.next.label, 'Start endgames');
+  assert.equal(d.next.why, 'your endgames are weak.');
+  d = run({ queues: rook(0), done: full, games: g });
+  assert.equal(d.next.entry.id, 'trd');
+  const q = rook(1); q.lesson = [{ id: 'struct', kind: 'lesson', n: 1, href: '#struct' }, ...q.lesson];
+  d = run({ queues: q, done: full, games: g });
+  assert.equal(d.next.label, 'Start the structure');
+  assert.equal(d.next.why, 'one a week, from your openings.');
+});
