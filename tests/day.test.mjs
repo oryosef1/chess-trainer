@@ -163,7 +163,7 @@ test('Learn 2: the rook lesson is asked for only when the endgames are weak, the
 
 test('the structure of the week: an entry while there is work today, done after it, nothing for someone who does not play it', async () => {
   const { weekFocus } = await import('../js/day.js'); const SW = await import('../js/struct.js'); const PL = await import('../js/plan.js'); const { KIND_SKILL } = await import('../js/skills.js');
-  const meta = {}, deck = {}, today = '2026-12-22', at = (day = today) => weekFocus({ on: true, title: 'The Open Sicilian', task: SW.structTask(meta, deck, day), left: SW.nextDay(meta) > 0 });
+  const meta = {}, deck = {}, today = '2026-12-22', at = (day = today) => weekFocus({ on: true, title: 'The Open Sicilian', task: SW.structTask(meta, deck, day, ['sicilian']), left: SW.nextDay(meta) > 0 });
   assert.deepEqual(at(), { title: 'The Open Sicilian', href: '#structure', done: false, entry: { id: 'struct', kind: 'struct', n: 1, href: '#structure-d1' } });
   SW.finishDay(meta, 1, today);
   assert.equal(at().done, true); assert.equal(at().entry, null);
