@@ -22,6 +22,8 @@ export const HE_PAGES = {
   'lost ⟦0⟧': 'הפסדים: ⟦0⟧',
   'last week': 'בשבוע שעבר', 'Last week': 'בשבוע שעבר',
   'Rook endgame course': 'קורס סיומי צריחים',
+  // Your endgames at the top level: the sentence had no Hebrew (the other levels go through the "about" pattern)
+  'Your move. The engine plays at full strength.': 'המסע שלך. המנוע משחק בעוצמה מלאה.',
   'Play the coach, the boss, rush, trophies and more': 'משחק מול המאמן, הבוס, מרוץ החידות, הגביעים ועוד',
   'Hours a day, look, sounds, account': 'שעות ביום, מראה, צלילים, חשבון',
   'Drill': 'תרגול', 'Review the lesson': 'חזור על השיעור', 'Back to Openings': 'חזרה לפתיחות',
