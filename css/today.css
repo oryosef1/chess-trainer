@@ -51,7 +51,7 @@ main:has(> .t2){padding:8px 16px calc(var(--tabs-h) + env(safe-area-inset-bottom
 .prohead .t2back{width:44px;height:44px;min-height:44px;padding:0;border-radius:50%;display:grid;place-items:center;color:var(--ink);background:var(--tonal)}
 #view .prohead h1{flex:1;min-width:0;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;font-size:calc(20px*var(--desk-scale,1))}
 .prohead .phr{flex:none}
-@media (max-width:480px){.prohead .modebtn{width:44px;padding:0}.prohead .modebtn span{display:none}}   /* the icon alone: the name needs the room */
+@media (max-width:480px){.prohead .gear{width:44px;justify-content:center;padding:0}.prohead .gear span{display:none}}   /* the gear alone: the name needs the room */
 .probtn svg,.t2back svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
 
 /* the game's page and "Day done": their own header, no tabs on a phone */
