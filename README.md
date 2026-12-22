@@ -80,6 +80,8 @@ card on Today (the username form, a backup file) until the first run is built. A
 file that knows Or's and Bini's names (`migrate`); `tests/deor.test.mjs` fails when another file in `js/` names them. `?dev` opens as Or (the
 backups' player), `?dev&fresh` as a stranger, `?dev&loadfail` as a start whose saved data did not load (`CT_E2E=stranger,deor npm run e2e`).
 
+After a release: `node tools/live.mjs [backup.json]` plays the published files as a new visitor and as a returning player.
+
 ## Move cards
 
 Opening moves are remembered one position at a time (spec: `docs/specs/2026-12-16-move-cards.md`). `js/cards.js` is pure (no DOM, no store) and holds the card ids, the registry of each tree, FSRS-4.5, the due rule, the run builder, the daily budget, "ensure cards" (moves old line progress over) and the game grader; `js/app.js` wires it to the tree page, review runs (`reviewMoves`, `pieceRun`), learning (`piece`), Today, sparring and games. A piece is still "learned" when its `k-<id>` marker exists; the schedule is in the cards, saved one document per tree in the `cards` collection (`store.putCards`, also in the backup). Hebrew for the new screens: `js/i18n-he-cards.js`. On `?dev` on localhost, `window.__ct` gives the e2e tests the state and card functions.
