@@ -91,5 +91,5 @@ export const HE_PREP = {
   '⟦0⟧ of ⟦1⟧ games without a mistake': '⟦0⟧ מתוך ⟦1⟧ משחקים בלי טעות',
   'Tap a game to open it on the board.': 'תלחץ על משחק כדי לפתוח אותו על הלוח.',
   'Three more': 'עוד שלושה',
-  '+⟦0⟧ XP · prep': '+⟦0⟧ XP · הכנה',
+  '+⟦0⟧ XP · prep': '+⟦0⟧ נק׳ ניסיון · הכנה',
 };
