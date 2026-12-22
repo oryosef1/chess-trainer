@@ -56,13 +56,14 @@ function paintMenu(bar) {
   if (b.hidden !== off) b.hidden = off;
 }
 
-// a screen's own rows ([id, label], after an answer): they replace the ones it added before
+// a screen's own rows ([id, label (html), attributes]): they replace the ones it added before
 export function menuAdd(root, items) {
   const sheet = q(root, '.tsheet'); if (!sheet) return;
   sheet.querySelectorAll('[data-x]').forEach(b => b.remove());
-  for (const [id, label] of items.filter(Boolean)) {
-    const b = document.createElement('button'); b.type = 'button'; b.id = id; b.dataset.x = '1'; b.innerHTML = '<span class="ico"></span><em class="lbl"></em>';
-    b.querySelector('em').textContent = label; sheet.insertBefore(b, q(sheet, '.bsz'));
+  const size = q(sheet, '.bsz');
+  for (const [id, label, attr = ''] of items.filter(Boolean)) {
+    const t = document.createElement('template'); t.innerHTML = `<button type="button" id="${id}" data-x="1" ${attr}><i class="ico"></i><em class="lbl">${label}</em></button>`;
+    sheet.insertBefore(t.content.firstChild, size);
   }
   barFit(root);
 }
@@ -171,5 +172,13 @@ export function solveSay(fen, line) {
 export const words = s => String(s).split(/\s+/).filter(w => /[A-Za-z֐-׿]/.test(w)).length;
 // the first of the candidate sentences (most concrete first) that is short enough to stand alone
 export const oneSentence = (list, max = 18) => list.find(s => s && words(s) <= max && !/[.!?] +[A-Z]/.test(s)) || '';
+// the first sentence of a reason, when it is short enough to be the one sentence of an answer
+export const oneLine = (text, max = 17) => { const s = String(text || '').split(/(?<=[.!?])\s+(?=[A-Z])/)[0]; return s && words(s) <= max ? s : ''; };
+// what does not fit in one sentence, kept until "Show me" (#more) is tapped
+export const moreBox = html => (html ? `<div class="bmore" hidden>${html}</div>` : '');
+export function wireMore(root) {
+  const b = q(root, '#more'); if (!b) return;
+  b.onclick = () => { b.remove(); q(root, '.bmore').hidden = false; q(root, '#say').textContent = ''; };
+}
 // an explanation line that points at something on the board (a piece, a square, a mate), not only "you are worse"
 export const concrete = s => /\b(pawn|knight|bishop|rook|queen|king|mate|check|fork|pin)|\b[a-h][1-8]\b/i.test(s);

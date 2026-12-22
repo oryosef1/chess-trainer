@@ -12,7 +12,20 @@ body.tx-l .bs .bsay :is(.prompt,.msg,.say,p){font-size:calc(20px*var(--desk-scal
 body.session .panel.bs > #act > *,body.session .panel.bs > #act > a > button{font-size:calc(17px*var(--desk-scale,1));font-weight:700;text-transform:none;letter-spacing:0}
 html.rtl .bs .bsay .say{unicode-bidi:plaintext}
 
+/* a line's moves: one row that scrolls sideways; reasons and notes are plain text here, not boxes */
+.bs > .linemoves{flex:none;white-space:nowrap;overflow-x:auto;scrollbar-width:none;margin:-8px 0 8px;font-size:calc(14px*var(--desk-scale,1));line-height:1.3}
+.bs > .linemoves::-webkit-scrollbar{display:none}
+.bs > .linemoves{padding:0 12px;-webkit-mask-image:linear-gradient(90deg,transparent,#000 12px,#000 calc(100% - 12px),transparent);mask-image:linear-gradient(90deg,transparent,#000 12px,#000 calc(100% - 12px),transparent)}
+body .panel.bs #why .helpbox.helpbox{background:none;border:0;border-radius:0;box-shadow:none;margin:0;padding:0;color:var(--soft)}
+body .panel.bs #why .helpbox p{margin:0 0 4px}
+.bs #notebox:not(.open) > :not(:first-child){display:none}
+.bs .bmore{display:flex;flex-direction:column;gap:8px}.bs .bmore[hidden]{display:none}
+.bs > .linemoves[hidden],.bs #phase[hidden]{display:none}
+.bs #qopts button[hidden]{display:none}
+.bs #qopts button{width:100%;text-align:start;min-height:44px;padding:8px 12px;font-size:calc(17px*var(--desk-scale,1))}
+
 body.session main:is(#view,#anaview):has(> .panel.bs){padding-bottom:calc(var(--bar-h) + 8px)}
+body.session main:is(#view,#anaview):has(> .panel.bs > #act:empty){padding-bottom:8px}
 body.session main:is(#view,#anaview):has(> .panel.bs) > .boardwrap{margin-bottom:0}
 body.session main:is(#view,#anaview):has(> .panel.bs) > .boardwrap::after{display:none}
 .boardwrap > .nav{min-height:52px}

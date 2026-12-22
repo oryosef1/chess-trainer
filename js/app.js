@@ -12,7 +12,7 @@ import { hasClocks, clockAt, spentAt, timeStats, clockText, spentText, spentTone
 import { weekOf, weekAt, argOfKey, keyOfArg, weekGames, roastWeek, labelsOf, labelsOfAsync, labelsReady, compactLabels, primeLabels, MIN_GAMES, MOTIF, pickMotif } from './roast.js';
 import { stat as RSTAT } from './roasttext.js';
 import { classifyGame, classifyGameAsync, setFensFrom, recheckPlies, fensOf, goodMoves, uciToSan, pvToSan, winFor, resultScore, KINDS, nullMoveFen, PIECE_NAME, pvLoss, pvGain, evalText, attacksFrom, CLSV, wantGame, threefold, captureNet, takenOf, RECHECK_RULE, creditOf, spotKey, replayLine } from './core.js';
-import { bsHtml, bsSet, btns, showLine, menuHtml, installMenu, barFit, moveSay, solveSay, oneSentence, concrete, menuAdd } from './bscreen.js';
+import { bsHtml, bsSet, btns, showLine, menuHtml, installMenu, barFit, moveSay, solveSay, oneSentence, concrete, menuAdd, moreBox, wireMore, oneLine } from './bscreen.js';
 import { dropLine, dangerOf, winningWords, refuteOk, quizPly, otherLineWith } from './truth.js';
 import { ANAV, repairGame } from './pv.js';
 import { narrate, explain, explainBetter, lessBest, whyNotText } from './explain.js';
@@ -4589,11 +4589,9 @@ function pieceRun(run, sess, done) {
   const isLead = () => leadMe() && k < lastAsk && !asks.has(k) && CD.isMine(T.side, k);
   sess.noted ||= new Set();
   const total = sess.redo ? sess.redoTotal : sess.total, doneN = sess.redo ? sess.redoDone : sess.answered;
-  view.innerHTML = `${topbar(T.name, { sub: sess.redo ? 'One more look at the ones you missed' : `You play ${T.you}`, cnt: `${Math.min(doneN + 1, total)} / ${total}`, pct: doneN / total * 100, close: sess.close || T.route })}
-    <div class="boardwrap"><div class="board" id="b"></div>${navHtml()}</div>
-    <section class="panel"><p class="linemoves br" id="lm">${moves.map((m, n) => `<span data-n="${n}"></span>`).join(' ')}</p>
-    ${k > 0 ? '<button type="button" class="alt replay" id="rp">▶ Replay from move 1</button>' : ''}
-    <p class="msg" id="msg"></p><div id="why" class="explain"></div><div class="row" id="act"></div>${firstAsk >= 2 ? leadRow() : ''}</section>`;
+  view.innerHTML = bsHtml(topbar(T.name, { sub: sess.redo ? 'One more look at the ones you missed' : `You play ${T.you}`, cnt: `${Math.min(doneN + 1, total)} / ${total}`, pct: doneN / total * 100, close: sess.close || T.route }),
+    { nav: navHtml(), extra: `<p class="linemoves br" id="lm">${moves.map((m, n) => `<span data-n="${n}"></span>`).join(' ')}</p>` });
+  menuAdd(view, [k > 0 && ['rp', '▶ Replay from move 1'], firstAsk >= 2 && ['leadtog', `Lead-in moves: <span>${leadLabel()}</span>`, 'data-leadtog']]);
   board = new Board($('#b'), { fen: fenAt(k), orientation: T.side, onMove: (uci, san) => onMove(uci, san) });
   if (k > 0) board.lastMove(ucis[k - 1]);
   const br = lineBrowser({ board, fenAt, ucis, heLabel, getK: () => k, repaint: () => paint() });
@@ -4608,8 +4606,22 @@ function pieceRun(run, sess, done) {
       sp.textContent = n < k ? label(n) : n === k ? (n % 2 === 0 ? `${n / 2 + 1}.…` : '…') : '';
       if (n < k) { sp.setAttribute('role', 'button'); sp.tabIndex = 0; if (n === k - 1) sp.classList.add('last'); if (br.at() != null && n === br.at() - 1) sp.classList.add('view'); } else { sp.removeAttribute('role'); sp.removeAttribute('tabindex'); }
     }
+    stripShow();
   };
   const say = (t, cls = '') => { $('#msg').className = 'msg ' + cls; $('#msg').textContent = t; };
+  const stripShow = () => { const lm = $('#lm'), on = lm.querySelector('.now, .view') || lm.lastElementChild; lm.scrollLeft = Math.max(0, on.offsetLeft - lm.offsetLeft - lm.clientWidth / 2); };
+  const played = () => (k > 0 ? `${T.him} played ${heLabel(k - 1)}. ` : '');
+  let askNote = '';
+  // the question: one sentence and a quiet Hint
+  const askScreen = () => {
+    bsSet(view, 'ask', { msg: curNote ? 'Your move.' : `${played()}Your move.`, say: '', why: curNote ? notePrompt(curNote) : '', small: askNote ? `<span id="asknote">${esc(askNote)}</span>` : '', act: btns(['hint', 'Hint', 'alt']) });
+    $('#hint').onclick = hint;
+  };
+  // the first tap marks the piece (a miss, as a wrong move is), the second shows the move
+  const hint = () => {
+    if (slipped) return reveal('Answer');
+    slip(); board.mark(ucis[k].slice(0, 2), 'hint'); say('The marked piece moves. It counts as a miss.');
+  };
   const grade = sess.grade || gradeCard; // the prep's drill grades a card at most once a day (docs/specs/2026-12-18-prep.md D7)
   const slip = () => {
     if (slipped) return; slipped = true;
@@ -4631,54 +4643,54 @@ function pieceRun(run, sess, done) {
     board.clearArrows(); board.clearMarks('hint');
     if (isLead()) { // a lead-in move of his: he plays it from memory, lightly graded
       leadNow = true; tries = 0; slipped = false; wrong = [];
-      say(`${k > 0 ? `${T.him} played ${heLabel(k - 1)}. ` : ''}Your move: you know this part already.`);
-      $('#why').innerHTML = ''; $('#act').innerHTML = ''; board.enable(T.side); return;
+      bsSet(view, 'ask', { msg: `${played()}Your move: you know this part already.`, say: '', why: '', small: '', act: '' }); board.enable(T.side); return;
     }
     tries = 0; slipped = false; wrong = [];
-    say(`${k > 0 ? `${T.him} played ${heLabel(k - 1)}. ` : ''}Your move.`);
     if (sess.onAsk) sess.onAsk(asks.get(k));
     curNote = noteOf(reg, asks.get(k), sess);
     if (curNote) { sess.noted.add(asks.get(k)); curNote.shown = (curNote.shown || 0) + 1; saveMeta(); }
-    const askNote = !curNote && sess.askNote ? sess.askNote(asks.get(k)) : ''; // (the prep's drill: "Already reviewed today")
-    $('#why').innerHTML = curNote ? notePrompt(curNote) : askNote ? `<p class="note soft" id="asknote">${esc(askNote)}</p>` : ''; $('#act').innerHTML = '<button type="button" class="alt" id="show">Show me</button>';
-    $('#show').onclick = () => reveal();
+    askNote = !curNote && sess.askNote ? sess.askNote(asks.get(k)) : ''; // (the prep's drill: "Already reviewed today")
+    askScreen();
     board.enable(T.side);
   }
-  // the move, its reason, and why your move was not it
-  async function reveal() {
+  // the move and its reason: one sentence here, the rest (your game's note, the other reason) under "Show me"
+  function answerShown(word, why, bad, note = '') {
+    const one = oneLine(bad ? bad.why : why);
+    const box = (text, label, cls = '') => (text ? `<div class="helpbox${cls}"><p><b>${label}</b></p><p>${esc(text)}</p></div>` : '');
+    const rest = note + (why && why !== one ? box(why, `${esc(heLabel(k))} (your move)`) : '') + (bad ? box(bad.why, `${esc(wrong[wrong.length - 1])}?`, ' warn') : '');
+    bsSet(view, 'wrong', { msg: word, say: one || `The move is ${moves[k]}. Play it.`, why: moreBox(rest), small: one ? `Play ${moves[k]}.` : '', act: btns(rest && ['more', 'Show me', 'alt']) });
+    wireMore(view);
+  }
+  async function reveal(word = 'Not this') {
     slip(); tries = 2; board.disable();
     await board.set(fenAt(k), false); if (k > 0) board.lastMove(ucis[k - 1]); board.arrow(ucis[k], 'good');
-    say(`The move is ${moves[k]}. Play it.`, 'bad');
     const why = P.why[moves[k]], bad = wrong.length && moves[k] === P.quiz.before ? (P.quiz.options || []).find(o => typeof o === 'object' && o.san === wrong[wrong.length - 1] && o.why) : null;
-    $('#why').innerHTML = `${curNote ? notePrompt(curNote) : ''}${why ? `<div class="helpbox"><p><b>${esc(heLabel(k))} (your move)</b></p><p>${esc(why)}</p></div>` : ''}${bad ? `<div class="helpbox warn"><p><b>${esc(wrong[wrong.length - 1])}?</b></p><p>${esc(bad.why)}</p></div>` : ''}`;
-    $('#act').innerHTML = ''; board.enable(T.side);
-    showBelowBoard($('#msg'));
+    answerShown(word, why, bad, curNote ? notePrompt(curNote) : '');
+    board.enable(T.side);
   }
   async function onMove(uci, san) {
     const id = asks.get(k);
-    if (leadNow && uci === ucis[k]) { sfx.move(); board.disable(); $('#why').innerHTML = ''; k++; paint(); board.clearArrows(); board.clearMarks('hint'); return step(); } // quick: no pause, no "Right."
+    if (leadNow && uci === ucis[k]) { sfx.move(); board.disable(); bsSet(view, 'ask', { say: '', why: '', act: '' }); $('#msg').className = 'msg'; k++; paint(); board.clearArrows(); board.clearMarks('hint'); return step(); } // quick: no pause, no "Right."
     if (uci === ucis[k]) {
       sfx.move(); board.disable();
       if (!slipped && !sess.redo) { grade(T, id, 3); sess.right++; addXP(3, 'opening moves'); }
       if (sess.redo) sess.redoDone++; else sess.answered++;
       { const dn = sess.redo ? sess.redoDone : sess.answered, cn = view.querySelector('.topbar .cnt'), pb = view.querySelector('.topbar .progress i'); if (cn) cn.textContent = `${Math.min(dn + 1, total)} / ${total}`; if (pb) pb.style.width = Math.round(dn / total * 100) + '%'; }   // the counter and the bar move with each answer
-      $('#act').innerHTML = ''; k++; paint(); board.clearArrows(); board.clearMarks('hint');
-      if (k > lastAsk) { const tt = view.querySelector('.topbar .tt b'); if (tt) tt.textContent = P.name; } // the line's name only once its last move is answered
-      // a card with a note does not move on by itself: the box says what his game allowed, and Continue goes on
+      k++; paint(); board.clearArrows(); board.clearMarks('hint');
+      if (k > lastAsk) { const tt = view.querySelector('.topbar .tt b'); if (tt) { tt.textContent = P.name; barFit(view); } } // the line's name only once its last move is answered
+      // a card with a note does not move on by itself: one sentence on what his game allowed ("Show me": the rest), and Next goes on
+      const next = () => { $('#nx').onclick = async () => { bsSet(view, 'ask', { msg: '', say: '', why: '', act: '' }); board.clearArrows(); board.clearMarks('zone'); await board.set(fenAt(k), false); if (k > 0) board.lastMove(ucis[k - 1]); step(); }; };
       if (curNote) {
         const nb = noteBox(T, reg, id, curNote); curNote = null;
         if (nb) {
-          say(slipped ? 'Right. Remember it.' : 'Right.', 'ok'); const w = $('#why');
-          w.innerHTML = (slipped ? w.innerHTML.replace(/<div class="helpbox note" id="note">[\s\S]*?<\/div>/, '') : '') + nb.html;
-          if (nb.demo) { const draw = boardDemo($('#ndemo'), nb.demo); draw(0); }
-          $('#act').innerHTML = '<button type="button" id="nx">Continue</button>';
-          $('#nx').onclick = async () => { $('#act').innerHTML = ''; board.clearArrows(); board.clearMarks('zone'); await board.set(fenAt(k), false); if (k > 0) board.lastMove(ucis[k - 1]); step(); };
-          showBelowBoard($('#notebox'));
-          return;
+          const rest = nb.demo || (nb.html.match(/<p>/g) || []).length > 1;
+          bsSet(view, 'right', { say: slipped ? 'Remember it.' : '', why: nb.html, small: '', act: btns(rest && ['more', 'Show me', 'alt'], ['nx', 'Next']) });
+          if (rest) $('#more').onclick = () => { $('#more').remove(); $('#notebox').classList.add('open'); $('#say').textContent = ''; if (nb.demo) boardDemo($('#ndemo'), nb.demo)(0); };
+          next(); return;
         }
       }
-      if (!slipped) { say('Right.', 'ok'); $('#why').innerHTML = ''; await new Promise(r => setTimeout(r, 350)); return step(); }
-      say('Right. Remember it.', 'ok'); $('#act').innerHTML = '<button type="button" id="nx">Continue</button>'; $('#nx').onclick = () => { $('#act').innerHTML = ''; step(); };
+      if (!slipped) { bsSet(view, 'right', { say: '', why: '', small: '', act: '' }); await new Promise(r => setTimeout(r, 350)); return step(); }
+      bsSet(view, 'right', { say: 'Remember it.', why: '', small: '', act: btns(['nx', 'Next']) }); next();
       return;
     }
     sfx.bad(); board.disable();
@@ -4687,19 +4699,21 @@ function pieceRun(run, sess, done) {
     const other = (reg.byPos.get(CD.posKey(fenAt(k))) || []).find(x => x !== id && reg.cards.get(x).san === san);
     if (other) {
       const pc = reg.cards.get(other).pieces[0].P;
+      bsSet(view, 'ask', { say: '', small: '' });
       $('#msg').className = 'msg warn'; $('#msg').innerHTML = `That is your move in <b>${esc(pc.name)}</b> too. This line goes on with ${esc(moves[k])}.`;
       board.enable(T.side); return;
     }
     if (leadNow) { // a lead-in slip: the right move and its reason, no grade, no card; he plays it to go on
       leadSlips++; sess.leadSlips = (sess.leadSlips || 0) + 1;
-      board.arrow(ucis[k], 'good'); say(`Not this one. The move is ${moves[k]}.`, 'bad');
-      const why = P.why[moves[k]]; $('#why').innerHTML = why ? `<div class="helpbox"><p><b>${esc(heLabel(k))} (your move)</b></p><p>${esc(why)}</p></div>` : '';
-      board.enable(T.side); showBelowBoard($('#msg')); return;
+      board.arrow(ucis[k], 'good'); answerShown('Not this', P.why[moves[k]], null);
+      board.enable(T.side); return;
     }
     wrong.push(san); tries++;
     if (tries >= 2) return reveal();
     slip();
-    say('Not this one. The marked piece moves.', 'bad');
+    bsSet(view, 'wrong', { say: 'The marked piece moves.', small: '', act: btns(['show', 'Show me', 'alt'], ['retry', 'Try again']) });
+    $('#show').onclick = () => reveal();
+    $('#retry').onclick = () => { askScreen(); };
     board.mark(ucis[k].slice(0, 2), 'hint'); board.enable(T.side);
   }
   wireLead(() => { if (leadNow && !leadMe()) { board.disable(); board.clearArrows(); step(); } }); // switched to "Played for me" at a lead-in move: it plays itself
@@ -4733,11 +4747,10 @@ function piece(P0, mode, done) {
   // after any slip, the new moves have to be played clean twice in a row
   let slipped = false, streak = 0, leadSlips = 0;
   const NEED = 2;
-  view.innerHTML = `${topbar(P.name, { sub: `You play ${T.you}`, close: T.route })}
-    <div class="boardwrap"><div class="board" id="b"></div>${navHtml()}</div>
-    <section class="panel"><p class="note" id="phase" style="margin:0 0 4px"></p><p class="linemoves br" id="lm">${moves.map((m, n) => `<span data-n="${n}"></span>`).join(' ')}</p>
-    <button type="button" class="alt replay" id="rp" hidden>▶ Replay from move 1</button>
-    <p class="msg" id="msg"></p><div id="why" class="explain"></div><div class="row" id="act"></div><div id="leadbox" hidden>${newFirst >= 2 ? leadRow() : ''}</div></section>`;
+  view.innerHTML = bsHtml(topbar(P.name, { sub: `You play ${T.you}`, close: T.route }),
+    { nav: navHtml(), extra: `<p class="linemoves br" id="lm">${moves.map((m, n) => `<span data-n="${n}"></span>`).join(' ')}</p>`, small: '<span id="phase"></span>' });
+  menuAdd(view, [['rp', '▶ Replay from move 1'], newFirst >= 2 && ['leadtog', `Lead-in moves: <span>${leadLabel()}</span>`, 'data-leadtog']]);
+  $('#rp').hidden = true;
   board = new Board($('#b'), { fen: fenAt(0), orientation: T.side, onMove: uci => onMove(uci) });
   const startAt = () => (round === 'guided' ? 0 : memStart());
   const br = lineBrowser({ board, fenAt, ucis, heLabel, getK: () => k, repaint: () => paint() });
@@ -4749,7 +4762,7 @@ function piece(P0, mode, done) {
   if (window.__ct) window.__ct.line = { k: () => k, errors: () => errors, leadSlips: () => leadSlips, lead: () => isLead(), moves, newFirst, round: () => round, streak: () => streak, id: P0.id, tree: T.key };
   const toStart = async () => { k = round === 'guided' ? 0 : memStart(); await board.set(fenAt(k), false); if (k > 0) board.lastMove(ucis[k - 1]); };
   const phase = () => {
-    $('#leadbox').hidden = round === 'guided'; // the toggle matters from the memory round on
+    if ($('#leadtog')) $('#leadtog').hidden = round === 'guided'; // the toggle matters from the memory round on
     $('#phase').textContent = round === 'guided' ? 'Step 1 of 3: learn it.'
       : slipped || streak ? `From memory: ${streak} of ${NEED} clean in a row.` : 'Step 2 of 3: play it from memory.';
   };
@@ -4763,11 +4776,22 @@ function piece(P0, mode, done) {
       sp.textContent = hidden ? (n % 2 === 0 ? `${n / 2 + 1}.…` : '…') : label(n);
       sp.style.opacity = n < P.from && n >= k ? '.6' : '';
     }
+    const lm = $('#lm'), on = lm.querySelector('.now, .view') || lm.lastElementChild; lm.scrollLeft = Math.max(0, on.offsetLeft - lm.offsetLeft - lm.clientWidth / 2);
+  };
+  const say = (t, cls = '') => { $('#msg').className = 'msg ' + cls; $('#msg').textContent = t; };
+  let hinted = false;
+  // from memory: the first tap marks the piece (a miss, as a wrong move is), the second shows the move
+  const hint = () => {
+    if (!hinted) { hinted = true; if (isLead()) leadSlips++; else errors++; board.mark(ucis[k].slice(0, 2), 'hint'); say('The marked piece moves. It counts as a miss.'); return; }
+    board.clearMarks('hint'); board.arrow(ucis[k], 'good'); say(`The move is ${moves[k]}. Play it.`);
+    $('#act').innerHTML = '';
   };
   const showWhy = (n, after = false) => {
     const r = P.why[moves[n]];
-    $('#why').innerHTML = r ? `<div class="helpbox"><p><b>${esc(heLabel(n))}${after ? '' : ' (your move)'}</b></p><p>${esc(r)}</p></div>` : '';
+    $('#why').innerHTML = r ? `<div class="helpbox">${after ? `<p><b>${esc(heLabel(n))}</b></p>` : ''}<p>${esc(r)}</p></div>` : ''; // (before the move the line above already names it)
   };
+  // a question or the plan needs the room: the move strip and the step buttons step aside (the board stays where it is)
+  const bare = on => { for (const id of ['#bnav', '#lm', '#phase']) $(id).hidden = on; };
   async function step() {
     board.disable(); // no input while his moves and the known start play by themselves: a tap there is not a slip (enabled again below)
     // his moves play by themselves; you play your own moves (from memory: only the new ones)
@@ -4781,17 +4805,22 @@ function piece(P0, mode, done) {
     board.cb.removeArrows();
     // the question comes once, before its move
     if (!quizDone && k >= P.qFrom && moves[k] === P.quiz.before) return quiz(P.quiz, () => { quizDone = true; step(); }, true);
-    if (round === 'guided' && k < P.from) { if (!$('#msg').classList.contains('bad')) { $('#msg').className = 'msg'; $('#msg').textContent = `${played()}Your move: you know this part already.`; } }
-    else if (round === 'guided') { board.arrow(ucis[k], 'good'); showWhy(k); $('#msg').className = 'msg'; $('#msg').textContent = `${played()}Play ${moves[k]} (green arrow).`; }
-    else { if (!$('#msg').classList.contains('bad')) { $('#msg').className = 'msg'; $('#msg').textContent = `${played()}${isLead() ? 'Your move: you know this part already.' : 'Your move.'}`; } }
+    hinted = false;
+    if (round === 'guided' && k < P.from) say(`${played()}Your move: you know this part already.`);
+    else if (round === 'guided') { board.arrow(ucis[k], 'good'); showWhy(k); say(`${played()}Play ${moves[k]} (green arrow).`); }
+    else {
+      say(`${played()}${isLead() ? 'Your move: you know this part already.' : 'Your move.'}`); $('#why').innerHTML = '';
+      $('#act').innerHTML = btns(['hint', 'Hint', 'alt']); $('#hint').onclick = hint;
+    }
     board.enable(T.side); if (NAVP) NAVP();
   }
   async function onMove(uci) {
     if (uci === ucis[k]) {
       sfx.move();
       // reasons only while learning the new moves; from memory it stays quiet unless you go wrong
+      bsSet(view, 'ask', { say: '', act: '' }); board.clearMarks('hint');
       if (round === 'guided' && k < P.from && P.why[moves[k]]) showWhy(k, true);
-      else if (round !== 'guided') $('#why').innerHTML = '';
+      else $('#why').innerHTML = '';
       $('#msg').className = 'msg'; k++; await step();
     } else {
       // the move of another line of yours from this position (the same position by another move order): not a slip (OP-4)
@@ -4799,12 +4828,14 @@ function piece(P0, mode, done) {
       const other = san && san !== moves[k] ? otherLineWith(T.P, P0, fenAt(k), san, mine) : null;
       if (other) {
         sfx.bad(); await board.set(fenAt(k), false); if (k > 0) board.lastMove(ucis[k - 1]);
+        bsSet(view, 'ask', { say: '' });
         $('#msg').className = 'msg warn'; $('#msg').innerHTML = `That is your move in <b>${esc(other.name)}</b> too. This line goes on with ${esc(moves[k])}.`;
         board.enable(T.side); if (NAVP) NAVP(); return;
       }
       sfx.bad(); if (isLead()) leadSlips++; else errors++; // a lead-in slip shows the move and counts for nothing
-      $('#msg').className = 'msg bad'; $('#msg').textContent = `Not this one. The move is ${moves[k]}.`;
-      showWhy(k);
+      const why = P.why[moves[k]], one = oneLine(why), rest = why && why !== one ? `<div class="helpbox"><p>${esc(why)}</p></div>` : '';
+      bsSet(view, 'wrong', { say: one || `The move is ${moves[k]}. Play it.`, why: moreBox(rest), act: btns(rest && ['more', 'Show me', 'alt']) });
+      wireMore(view);
       await board.set(fenAt(k), false); if (k > 0) board.lastMove(ucis[k - 1]); board.arrow(ucis[k], 'good'); board.enable(T.side); if (NAVP) NAVP();
     }
   }
@@ -4817,40 +4848,34 @@ function piece(P0, mode, done) {
     const opts = shuffle(Q.options.map((o, i) => typeof o === 'string' ? { t: o, ok: i === Q.answer } : { ...o, ok: i === Q.answer }));
     const ucis = opts.map(o => { if (!o.san) return null; try { const m = new Chess(fen).move(o.san); return m.from + m.to; } catch (e) { return null; } });
     for (const sq of Q.mark || []) board.mark(sq, 'hint');
-    $('#msg').className = 'msg'; $('#msg').textContent = '';
-    $('#why').innerHTML = `<div class="helpbox"><p><b>${esc(Q.q)}</b></p><div class="list" id="qopts">${opts.map((o, i) => `<button type="button" class="alt" data-i="${i}" style="text-align:left;min-height:44px;padding:8px 12px">${esc(o.t)}</button>`).join('')}</div><div id="qwhy"></div></div>`;
-    setTimeout(() => showBelowBoard($('#msg')), 50);
+    bare(true);
+    bsSet(view, 'ask', { msg: '', prompt: Q.q, say: '', act: '', why: `<div class="list" id="qopts">${opts.map((o, i) => `<button type="button" class="alt" data-i="${i}">${esc(o.t)}</button>`).join('')}</div>` });
     const show = i => { board.clearArrows && board.clearArrows(); if (ucis[i]) board.arrow(ucis[i], opts[i].ok ? 'good' : 'bad'); };
     for (const b of $('#qopts').querySelectorAll('button')) b.onclick = () => {
       const i = +b.dataset.i, o = opts[i];
       show(i);
       if (o.ok) {
-        sfx.good(); b.style.borderColor = 'var(--ok)'; asking = false;
-        for (const x of $('#qopts').querySelectorAll('button')) x.disabled = true;
-        $('#qwhy').innerHTML = `<p class="ok"><b>${esc(o.why || 'Right.')}</b></p><div class="row"><button type="button" id="qnext">Continue</button></div>`;
-        $('#qnext').onclick = () => { board.clearArrows && board.clearArrows(); board.clearMarks && board.clearMarks('hint'); if (hide) { quizOn = false; if (title) title.textContent = P.name; paint(); } then(); };
+        sfx.good(); asking = false;
+        bsSet(view, 'right', { say: (o.why || '').replace(/^Right[.!]\s*/, ''), why: '', prompt: '', act: btns(['qnext', 'Next']) });
+        $('#qnext').onclick = () => { board.clearArrows && board.clearArrows(); board.clearMarks && board.clearMarks('hint'); if (hide) { quizOn = false; if (title) { title.textContent = P.name; barFit(view); } paint(); } bare(false); bsSet(view, 'ask', { msg: '', say: '', act: '' }); then(); };
       } else {
-        sfx.bad(); b.style.borderColor = 'var(--bad)'; b.disabled = true;
-        $('#qwhy').innerHTML = `<p class="bad">${o.why ? esc(o.why) : 'Not this one.'}</p><p class="soft">Try another answer.</p>`;
+        sfx.bad(); b.disabled = true; b.hidden = true; // its reason takes its place
+        bsSet(view, 'wrong', { say: o.why || 'Try another answer.' });
       }
-      showBelowBoard($('#qwhy'));
     };
   }
   async function endRound() {
     board.disable();
     if (round === 'guided') {
       round = 'memory'; errors = 0; phase();
-      $('#msg').className = 'msg ok'; $('#msg').textContent = 'Now play it again, from memory.';
-      $('#why').innerHTML = '';
-      $('#act').innerHTML = '<button type="button" id="go2">Start</button>';
+      bsSet(view, 'ask', { say: '', why: '', act: btns(['go2', 'Start']) }); say('Now play it again, from memory.', 'ok');
       $('#go2').onclick = async () => { $('#act').innerHTML = ''; await toStart(); step(); };
       await toStart();
       return;
     }
     const again = async (text, cls) => {
-      $('#msg').className = 'msg ' + cls; $('#msg').textContent = text;
-      errors = 0; phase();
-      $('#act').innerHTML = '<button type="button" id="go2">Again</button>';
+      bsSet(view, 'ask', { say: '', act: btns(['go2', 'Again']) }); say(text, cls);
+      errors = 0; phase(); $('#phase').textContent = ''; // the line above says the count
       $('#go2').onclick = async () => { $('#act').innerHTML = ''; $('#why').innerHTML = ''; await toStart(); step(); };
       await toStart();
     };
@@ -4861,9 +4886,7 @@ function piece(P0, mode, done) {
   }
   function planStep() {
     $('#phase').textContent = 'Step 3 of 3: the plan.';
-    $('#msg').className = 'msg ok'; $('#msg').textContent = 'Clean from memory!';
-    $('#why').innerHTML = `<div class="helpbox"><p><b>The plan from here</b></p><p>${esc(P.plan.text)}</p></div>`;
-    $('#act').innerHTML = '<button type="button" id="pq">Check the plan</button>';
+    bsSet(view, 'ask', { say: '', why: `<div class="helpbox"><p>${esc(P.plan.text)}</p></div>`, act: btns(['pq', 'Check the plan']) }); bare(true); say('Clean from memory!', 'ok');
     $('#pq').onclick = () => quiz({ q: P.plan.q, options: P.plan.options, answer: P.plan.answer }, () => {
       // the marker says the piece is learned; the moves of its whole line that are not cards yet become cards (a second look in 30 minutes)
       const ctx = nowCtx(), made = CD.learnPiece({ reg: regOf(T), cards: cardsOf(T), P: P0, ...ctx });
@@ -4872,9 +4895,8 @@ function piece(P0, mode, done) {
       const item = { id: 'k-' + P.id, kind: 'caro2', piece: P.id, due: addDays(ctx.today, 1), step: -1, reps: 0, lapses: 0, learnedAt: ctx.now };
       addXP(2 * made.length, 'new moves');
       S.deck[item.id] = item; store.put('deck', item.id, item).catch(() => {});
-      $('#msg').className = 'msg ok'; $('#msg').textContent = made.length ? `Learned. ${made.length} new move${made.length > 1 ? 's' : ''}: you see ${made.length > 1 ? 'them' : 'it'} again in 30 minutes, then tomorrow.` : 'Learned. Every move in it was already one of your cards.';
-      $('#why').innerHTML = '';
-      $('#act').innerHTML = '<button type="button" id="nx">Continue</button>'; $('#nx').onclick = done;
+      bsSet(view, 'ask', { say: '', why: '', prompt: '' }); $('#msg').className = 'msg ok'; $('#msg').textContent = made.length ? `Learned. ${made.length} new move${made.length > 1 ? 's' : ''}: you see ${made.length > 1 ? 'them' : 'it'} again in 30 minutes, then tomorrow.` : 'Learned. Every move in it was already one of your cards.';
+      $('#act').innerHTML = btns(['nx', 'Next']); $('#nx').onclick = done;
     });
   }
   phase();
