@@ -17,7 +17,9 @@ const DOTS = '<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><g fill="c
 export const menuHtml = items => `<button type="button" class="tmb" aria-haspopup="dialog" aria-expanded="false" aria-label="${trNow('Menu')}">${DOTS}</button><div class="tmenu" hidden><div class="tscrim"></div><div class="tsheet" role="dialog" aria-label="${trNow('Menu')}"><p class="tmsub"></p>${items}</div></div>`;
 
 const listed = sheet => [...sheet.querySelectorAll(':scope > button')].filter(b => !b.hidden && getComputedStyle(b).display !== 'none');
+let opened = null; // the bar whose menu is open: a screen that repaints itself (a drill dropping a stale item) keeps it open
 function openMenu(bar) {
+  opened = bar;
   const tt = q(bar, '.tt'), sheet = q(bar, '.tsheet'), title = q(tt, 'b');
   // the session's sub line (and the whole title, when the bar shows only its start) as a small first line
   const lines = [q(title, '.tmore') ? title.textContent : '', ...[...tt.querySelectorAll('small')].map(s => s.textContent)].map(s => s.trim()).filter(Boolean);
@@ -28,6 +30,7 @@ function openMenu(bar) {
 }
 function closeMenu(bar, refocus = true) {
   const m = q(bar, '.tmenu'); if (!m || m.hidden) return;
+  if (opened === bar) opened = null;
   const inside = m.contains(document.activeElement);
   m.hidden = true; bar.classList.remove('mopen');
   const b = q(bar, '.tmb'); b.setAttribute('aria-expanded', 'false');
@@ -97,7 +100,12 @@ function fitTitle(b) {
   FIT.set(b, key);
 }
 export function barFit(root) {
-  for (const bar of root.querySelectorAll('.topbar')) { paintMenu(bar); const b = q(bar, '.tt b'); if (b) fitTitle(b); }
+  for (const bar of root.querySelectorAll('.topbar')) {
+    paintMenu(bar); const b = q(bar, '.tt b'); if (b) fitTitle(b);
+    if (!opened || opened.isConnected) continue;
+    const same = b && q(opened, '.tt b')?.textContent === b.textContent && q(bar, '.tmb') && !q(bar, '.tmb').hidden;
+    opened = null; if (same) openMenu(bar);
+  }
 }
 
 /* ---------------- the screen ---------------- */
