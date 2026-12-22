@@ -37,6 +37,8 @@ He asked to understand positional chess and pawn structures. One structure is ta
 Goals of days 5 and 6 (`judgeGoal` in `js/struct.js`): `outpost` (a knight stays on a square nothing small can
 take it from), `break` (the pawn push happens and he is not worse two moves later), `blockade` (a piece stays
 on the square in front of the pawn for three of his turns, or he takes the pawn and is clearly fine).
+A goal is judged only in a quiet position: not while he is in check, and not while he can still take back, without
+losing material, on the square where the bot has just taken. A lost position is called at once.
 
 ## More than one structure
 

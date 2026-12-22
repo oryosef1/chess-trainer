@@ -26,7 +26,7 @@ const LINES = {
   },
   chain: {
     5: { mine: ['c3a4', 'c2c3', 'f4f5', 'a2a3', 'b2b4'], his: ['b6a5', 'b7b6', 'e6f5', 'c5c4', 'a5a6'] },
-    6: { mine: ['f8e7', 'e8g8', 'f7f6', 'f6e5', 'a8c8'], his: ['e1g1', 'e2d3', 'c1f4', 'f3e5', 'e5c6'] },
+    6: { mine: ['f8e7', 'e8g8', 'f7f6', 'f6e5', 'a8c8', 'd7c6'], his: ['e1g1', 'e2d3', 'c1f4', 'f3e5', 'e5c6', 'h2h3'] },
   },
 };
 const go = async (page, h, wait = 900) => { await page.evaluate(h => { location.hash = h; }, h); await page.waitForTimeout(wait); };

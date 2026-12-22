@@ -158,6 +158,36 @@ test('the blockade goal: a piece of his stays in front of the pawn, or he takes 
   assert.equal(ST.judgeGoal(goal, 'b', { fens, win: 55, moves: 3 }), null, 'a pawn that costs too much does not count');
 });
 
+// the positions after each of the moves, from `fen`
+const line = (fen, ...moves) => { const c = new Chess(fen); return [c.fen(), ...moves.map(m => { c.move(m); return c.fen(); })]; };
+
+test('a position is settled once nothing is left to take back and he is not in check', () => {
+  const at = (fen, ...moves) => ST.settled(line(fen, ...moves));
+  assert.ok(at('6k1/5ppp/8/3P4/8/8/5PPP/6K1 b - - 0 1'));
+  // Bxd5 and his e6 pawn can take the bishop: still going on; after exd5 it is over
+  const hit = '6k1/5ppp/4p3/3n4/8/5B2/5PPP/6K1 w - - 0 1';
+  assert.ok(!at(hit, 'Bxd5'));
+  assert.ok(at(hit, 'Bxd5', 'exd5'), 'he took back and nothing answers that');
+  assert.ok(!at('6k1/5ppp/4p3/3p4/4P3/8/5PPP/6K1 w - - 0 1', 'exd5'), 'a pawn for a pawn, not yet taken back');
+  assert.ok(at('6k1/5ppp/8/3p4/8/8/5PPP/3R2K1 w - - 0 1', 'Rxd5'), 'nothing of his reaches d5');
+  // only the queen can take back a defended pawn: that loses, so nothing is pending
+  assert.ok(at('3q2k1/5ppp/8/3p4/2P1P3/8/5PPP/6K1 w - - 0 1', 'cxd5'));
+  assert.ok(!at('6k1/5ppp/8/8/3pP3/8/5PPP/2B3K1 b - - 0 1', 'h6', 'Bf4', 'd3', 'Bg3', 'd2', 'Bf4', 'd1=Q+'), 'in check');
+  // en passant: the pawn stands where it moved to, not where his pawn was
+  assert.ok(!at('6k1/2p2ppp/8/3pP3/8/8/5PPP/6K1 w - d6 0 1', 'exd6'));
+});
+
+test('no goal is judged in the middle of an exchange', () => {
+  const goal = { type: 'outpost', square: 'd5', hold: 2, max: 25 };
+  // his knight has stood on d5 for three turns; now his bishop on g4 is taken and he has to take back first
+  const fens = line('6k1/5pp1/7p/3N4/6B1/8/5PPP/3R2K1 b - - 0 1', 'h5', 'h3', 'Kh7', 'Kh2', 'hxg4');
+  assert.equal(ST.judgeGoal(goal, 'w', { fens, win: 60, moves: 3 }), null);
+  assert.equal(ST.judgeGoal({ ...goal, max: 3 }, 'w', { fens, win: 60, moves: 3 }), null, 'the move limit waits too');
+  assert.deepEqual(ST.judgeGoal(goal, 'w', { fens, win: 20, moves: 3 }), { won: false, why: 'worse' });
+  const after = [...fens, ...line(fens[fens.length - 1], 'hxg4', 'Kg8').slice(1)];
+  assert.deepEqual(ST.judgeGoal(goal, 'w', { fens: after, win: 60, moves: 4 }), { won: true, why: 'outpost' });
+});
+
 /* ---- the content ---- */
 const pawnsOf = (c, col) => 'abcdefgh'.split('').flatMap(f => [2, 3, 4, 5, 6, 7].filter(r => { const p = c.get(f + r); return p && p.type === 'p' && p.color === col; }).map(() => f));
 const IN = {
