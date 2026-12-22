@@ -61,3 +61,14 @@ Object.assign(HE_BSCREEN, {
   [`Pattern: Two-${ph(0)} mates`]: 'דפוס: מט שני רצים', [`Pattern: Mate in ${ph(0)}`]: `דפוס: מט ב־${ph(0)} מסעים`,
   [`Pattern: Exposed ${ph(0)}`]: 'דפוס: מלך חשוף', [`Pattern: Queen and ${ph(0)} endgames`]: 'דפוס: סיומי מלכה וצריח',
 });
+// one sentence cut out of a longer line, or two put together: each needs its own entry
+Object.assign(HE_BSCREEN, {
+  [`In the game you needed ${ph(0)}, not ${ph(1)}.`]: `במשחק היית צריך את ${ph(0)}, לא את ${ph(1)}.`,
+  [`${ph(0)} is not it: you answer ${ph(1)}.`]: `${ph(0)} לא נכון: אתה עונה ${ph(1)}.`,
+  [`${ph(0)} is not it: it gives up most of what he had.`]: `${ph(0)} לא נכון: זה מוותר על רוב מה שהיה לו.`,
+  [`It was not safe. The better move was ${ph(0)}.`]: `זה לא היה בטוח. המסע הטוב יותר היה ${ph(0)}.`,
+  [`His best answer was ${ph(0)}. The better move was ${ph(1)}.`]: `התשובה הטובה ביותר שלו הייתה ${ph(0)}. המסע הטוב יותר היה ${ph(1)}.`,
+  [`${ph(0)} is a mistake: your winning chances drop from ${ph(1)} to ${ph(2)}.`]: `${ph(0)} זו טעות: סיכויי הניצחון שלך יורדים מ־${ph(1)} ל־${ph(2)}.`,
+  [`The engine's first choice is ${ph(0)}.`]: `הבחירה הראשונה של המנוע היא ${ph(0)}.`,
+  [`His best reply is ${ph(0)}.`]: `התשובה הטובה ביותר שלו היא ${ph(0)}.`,
+});
