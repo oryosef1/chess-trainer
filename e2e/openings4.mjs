@@ -231,6 +231,7 @@ export async function openings4({ url, browser }) {
       step = 'surprise after learning';
       const fresh = await page.evaluate(k => {
         const T = __ct.TREES[k]; __ct.daily().newMoves = 0; __ct.daily().surFollow = 0; __ct.S.deck['sur-e2e-4'].due = '2099-01-01';
+        for (const t of __ct.planTrees()) for (const c of Object.values(__ct.cardsOf(t))) c.due = '2099-01-01';   // (moves due come before a new line)
         const P = T.P.find(P => !__ct.pieceItem(P) && P.requires.every(q => __ct.pieceItem(T.P.find(x => x.id === q))));
         return P && { id: P.id, route: `${T.line}-${P.id}`, moves: P.moves.split(' ') };
       }, due.k);
@@ -254,13 +255,17 @@ export async function openings4({ url, browser }) {
           if (mv) { await page.evaluate(m => window.__tb.handle({ type: 'validateMoveInput', squareFrom: m.from, squareTo: m.to }), mv); await sleep(500); continue; }
           await sleep(300);
         }
-        check(`${dev} surprise after learning a line: one more question, with a way to skip it`, after === 'question', after);
+        check(`${dev} surprise after learning a line: one more question, with a way to skip it`, after === 'question', after === 'question' ? '' : JSON.stringify(await page.evaluate(() => ({ at: location.hash, title: document.querySelector('.topbar h1, .topbar b')?.textContent, msg: document.querySelector('#msg')?.textContent, prompt: document.querySelector('#prompt')?.textContent, act: document.querySelector('#act')?.innerText, ids: [...document.querySelectorAll('#view button[id]')].map(b => b.id), input: !!window.__tb?.inputOn, fen: window.__tb?.fen() }))));
         if (after === 'question') {
           await page.waitForFunction(() => window.__tb.inputOn, null, { timeout: 30000 }).catch(() => {});
           await board('surprise after learning', { words: 15 });
           await tap('#skip'); await sleep(700);
           check(`${dev} surprise after learning, skipped: the finish of the line`, !!(await page.$('#more, #totree')) && !!(await page.$('#sparit')) && (await item('sur-e2e-5')).n === 1);
-          await board('learn end');
+          // the finish of a line is a result screen, not a board
+          await snap('learn-end');
+          const f = await page.evaluate(() => { const bs = [...document.querySelectorAll('#view button')].filter(b => b.checkVisibility() && b.offsetWidth && !b.closest('.topbar')); return { main: bs.filter(b => !b.matches('.alt, .ghost')).length, quiet: bs.filter(b => b.matches('.alt, .ghost')).length, side: document.documentElement.scrollWidth > innerWidth + 1, clipped: bs.filter(b => b.scrollWidth > b.clientWidth + 1).length }; });
+          check(`${dev} learn end: 1 main, 1 quiet`, f.main === 1 && f.quiet === 1 && !f.side && !f.clipped, JSON.stringify(f));
+          await noEnglish('learn end');
         }
       }
       await go('today', 1800);
