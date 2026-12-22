@@ -61,6 +61,8 @@ window.__appStarted = true;
 { const at = LESSONS.findIndex(L => L.track !== 'Fundamentals'); LESSONS.splice(at < 0 ? LESSONS.length : at, 0, ...COURSES.map(c => ({ ...c, kind: 'course', idea: [c.intro] })), { id: 'bcheck', track: T.lessonTrack, name: T.lesson, kind: 'course', idea: [T.lessonIdea], steps: [], practice: 'bcdrill', build: true }, { id: 'histhreats', track: TT.lessonTrack, name: TT.lesson, kind: 'course', idea: [TT.lessonIdea], steps: [], practice: 'thrdrill', build: true, calc: true }, { id: 'swap', track: ST.lessonTrack, name: ST.lesson, kind: 'course', idea: [ST.idea1a], steps: [], practice: 'swapdrill', build: true, calc: true }, { id: 'finish', track: CT.lessonTrack, name: CT.lesson, kind: 'course', idea: [CT.idea1a], steps: [], practice: 'pundrill', build: true, calc: true, concept: 'simplify' }); }
 import { migratePrefs, needsPicker, LOOKS, LOOK_IDS, fontHref, bootBg, logLook, resolveSet, classicBoard, LOOK_SET, skinOf, skinFontHref, skinBg } from './looks.js';
 import { initI18n, setLang, getLang, setNames, trNow, heHours, setName } from './i18n.js';
+import { day as planDay, weekFocus, learnedFirst, gameStart, FIVE_ITEMS } from './day.js';
+import { todayHtml, playHtml, doneHtml, profileButton, backButton } from './todayui.js';
 import * as motion from './motion.js';
 import * as PICS from './pics.js';
 import { rankOf, rankAt, nextRankLevel, RANK_IDS, rankImg } from './rank.js';
@@ -561,7 +563,7 @@ async function loadBackupMemory(data) {
 // first-run lane replaces it. Once the name is saved the profile has its config (the defaults) and Today is its plan.
 function vWelcome() {
   const ask = S.inferred;
-  view.innerHTML = `${pageHead('Today')}<section class="card" id="welcome"><h2>Welcome to Chess trainer</h2>
+  view.innerHTML = `${pageHead('Today', profileButton(trNow('Profile')))}<section class="card" id="welcome"><h2>Welcome to Chess trainer</h2>
       <p>It trains you on your own games.</p>
       ${ask ? `<div class="helpbox" id="whoask"><p><b>Is this your Chess.com username?</b></p><p class="big" data-notr>${esc(ask)}</p>
         <div class="row"><button type="button" id="whoyes">Yes</button><button type="button" class="alt" id="whochange">Change</button></div></div>` : ''}
@@ -1034,11 +1036,6 @@ function addXP(n, why = '') {
   toastAt(t); document.body.appendChild(t); setTimeout(() => t.remove(), up ? 2600 : 1500);
   if (up) sfx.good();
 }
-function levelChip() {
-  const X = xp(), lv = xpLevel(X.total), a = xpFor(lv), b = xpFor(lv + 1), pct = Math.round((X.total - a) / (b - a) * 100), rk = rankOf(lv);
-  // "Lv 8" in words (UX review, finding 18: the ring said nothing); it opens Me › Level and rank, where js/stats.js LV_NOTE explains it
-  return `<a class="lvchip" href="#me-level" aria-label="${rk.name}, level ${lv}, ${X.today} XP today" title="Level ${lv}"><span class="ring" style="--p:${pct}"><b class="num"><img class="rkimg" src="${rankImg(rk.id)}" alt="" width="28" height="28" data-rank="${rk.id}"></b></span><span><b class="lvt">${esc(SX.lvText(lv))}</b><br><small><span data-count="xp-today">${X.today} XP</span> today</small></span></a>`;
-}
 // Me: the Rank card (emblem, name, XP to the next rank, the ladder of all 19: earned in colour, the next outlined, the rest dimmed)
 function rankCard() {
   const X = xp(), lv = xpLevel(X.total), rk = rankOf(lv), nl = nextRankLevel(lv), nx = nl ? rankOf(nl) : null;
@@ -1135,7 +1132,7 @@ function fpKick() {
 }
 // a game newly left out: the list screens show it at once, and the notice is given once
 function fpFound() {
-  if (listPage(['today', 'games'])) routeIdle();
+  if (listPage(['today', 'games', 'dayplay'])) routeIdle();
   fpNotice();
 }
 // The one-time notice: a toast on a main page (never in a drill), once per game (S.meta.fpSeen: game id -> when he was told). No sound.
@@ -1234,12 +1231,14 @@ function paceStop(items) {
   const { t, n, skill, run, skItems } = PACE; PACE = null;
   const secs = t.secs(Date.now()); if (secs < 1) return;
   const it = items === undefined ? n : items, dl = daily(), b = PL.KIND_BLOCK[t.kind];
-  (dl.blockSecs ||= {})[b] = (dl.blockSecs[b] || 0) + Math.round(secs); dl.lastBlk = b;   // (Today's break shows once this block is done)
+  (dl.blockSecs ||= {})[b] = (dl.blockSecs[b] || 0) + Math.round(secs);
+  if (t.kind === 'review') dl.reviewSecs = (dl.reviewSecs || 0) + Math.round(secs); else dl.lastAt = Date.now();   // a review is not learning time
   const sk = skill || SX.SK.KIND_SKILL[t.kind]; if (sk) (dl.ss ||= {})[sk] = (dl.ss[sk] || 0) + Math.round(secs); // the minutes each skill trained (its detail)
   if (run && (it > 0 || (skItems && skItems() > 0))) { dl.skillDone = run; skillLog(e => { e.entryDone = true; }); } // the skill of the week's session, with an answer
   if (it > 0) (dl.blockItems ||= {})[b] = (dl.blockItems[b] || 0) + it;
   if (PL.sampleOk(t.kind, secs, it)) { const pc = (S.meta.pace ||= {}); pc[t.kind] = PL.ewma(PL.paceOf(pc, t.kind), secs / it); }
   saveMeta();
+  if (t.kind !== 'review' && !(S.meta.learnDays || {})[localDate()]) setTimeout(() => { if (configured()) dayState(); }, 0);   // (Learn 1 done: the day is noted)
 }
 const dayHours = () => (PL.HOURS.includes(S.meta.dayHours) ? S.meta.dayHours : 5);
 async function ensureNewPositions() {
@@ -1303,10 +1302,10 @@ function route(nav) {
   setNames(S.games.map(g => g.opp));
   cleanup();
   const h = location.hash.replace('#', '') || (S.meta.introDone || !configured() || !S.games.length ? 'today' : 'intro-1');
-  const TAB = { analysis: 'train', bcdrill: 'train', thrdrill: 'train', rcdrill: 'train', swapdrill: 'train', pundrill: 'train', bforce: 'train', lessons: 'train', lesson: 'train', caroline: 'openings', spar: 'openings', tr: 'train', vision: 'train', blind: 'train', see: 'train', week: 'me', rush: 'train', roast: 'me', rookend: 'train', models: 'train', model: 'train', dtree: 'openings', dline: 'openings', dragon: 'openings', dragonline: 'openings', grtree: 'openings', grline: 'openings', najdorf: 'openings', najline: 'openings', trades: 'train', refute: 'train', convert: 'train', whiteline: 'openings', white: 'openings', play: 'train', endgames: 'train', eg: 'train', deck: 'train', boss: 'train', caro: 'openings', tactics: 'train', patterns: 'train', calc: 'train', trophies: 'me', fix: 'games', game: 'games', import: 'games', villains: 'me', progress: 'me', skill: 'me', settings: 'me', surprise: 'openings', scout: 'openings', prep: 'openings', warmup: 'today', intro: 'today' };
+  const TAB = { analysis: 'train', bcdrill: 'train', thrdrill: 'train', rcdrill: 'train', swapdrill: 'train', pundrill: 'train', bforce: 'train', lessons: 'train', lesson: 'train', caroline: 'openings', spar: 'openings', tr: 'train', vision: 'train', blind: 'train', see: 'train', week: 'me', rush: 'train', roast: 'me', rookend: 'train', models: 'train', model: 'train', dtree: 'openings', dline: 'openings', dragon: 'openings', dragonline: 'openings', grtree: 'openings', grline: 'openings', najdorf: 'openings', najline: 'openings', trades: 'train', refute: 'train', convert: 'train', whiteline: 'openings', white: 'openings', play: 'train', endgames: 'train', eg: 'train', deck: 'train', boss: 'train', caro: 'openings', tactics: 'train', patterns: 'train', calc: 'train', trophies: 'me', fix: 'games', game: 'games', import: 'games', villains: 'me', progress: 'me', skill: 'me', settings: 'me', surprise: 'openings', scout: 'openings', prep: 'openings', warmup: 'today', intro: 'today', dayplay: 'today', daydone: 'today', extras: 'me', puzzles: 'train', learn: 'train' };
   Object.assign(TAB, PERS_TABS);
   const tab = TAB[h.split('-')[0]] || h.split('-')[0];
-  if (['today', 'train', 'openings', 'games', 'me'].includes(h)) { S.lastPage = h; S.fromPlan = false; S.planCap = null; }
+  if (['today', 'train', 'openings', 'games', 'me', 'daydone', 'extras', 'puzzles'].includes(h)) { S.lastPage = h; S.fromPlan = false; S.planCap = null; }
   document.body.classList.toggle('norep', !hasRep());
   for (const a of document.querySelectorAll('.tabs a')) a.toggleAttribute('aria-current', a.getAttribute('href') === '#' + tab);
   for (const a of document.querySelectorAll('.tabs a')) if (a.hasAttribute('aria-current')) a.setAttribute('aria-current', 'page');
@@ -1314,7 +1313,7 @@ function route(nav) {
   if (name !== 'fix' && name !== 'intro') S.introNext = null;   // the intro's "find better" detour ends when the intro or the fix screen is left
   if (HOLD_ROUTES.includes(name)) holdEngine();
   if (NEW_FEATURES.includes(name) && !(S.meta.seenFeat || []).includes(name)) { S.meta.seenFeat = [...(S.meta.seenFeat || []), name]; saveMeta(); }
-  const views = { roast: vRoast, analysis: vAnalysis, lessons: vLessons, lesson: vLesson, caroline: vCaroLine, spar: vSpar, vision: vVision, blind: vBlind, see: a => SEE.run(a || ''), week: vWeek, bcdrill: vBcDrill, thrdrill: vThrDrill, rcdrill: a => RCD.run(a || ''), swapdrill: vSwapDrill, pundrill: vPunDrill, bforce: vBForce, rush: vRush, rookend: vRookEnd, models: vModels, model: vModel, dtree: vDTree, dline: vWhiteLine, dragon: () => vTree(TREES.dragon), dragonline: vWhiteLine, grtree: () => vTree(TREES.gr), grline: vWhiteLine, najdorf: () => vTree(TREES.najdorf), najline: vWhiteLine, trades: vTrades, refute: vRefute, convert: vConvert, whiteline: vWhiteLine, white: vWhite, play: vPlay, endgames: vEndgames, eg: vEg, calc: (id) => calcSession(5, id || null), me: vProgress, settings: vSettings, surprise: vSurprise, scout: vScout, prep: vPrep, warmup: vWarmup, tactics: vTrain, tr: vGroup, openings: vOpenings, patterns: vPatterns, today: vToday, intro: vIntro, games: vGames, game: vGame, fix: vFix, train: vTrain, deck: vDeck, boss: vBoss, caro: vCaro, villains: vSpots, trophies: vTrophies, progress: vProgress, skill: vSkill, import: vImport };
+  const views = { roast: vRoast, analysis: vAnalysis, lessons: vLessons, lesson: vLesson, caroline: vCaroLine, spar: vSpar, vision: vVision, blind: vBlind, see: a => SEE.run(a || ''), week: vWeek, bcdrill: vBcDrill, thrdrill: vThrDrill, rcdrill: a => RCD.run(a || ''), swapdrill: vSwapDrill, pundrill: vPunDrill, bforce: vBForce, rush: vRush, rookend: vRookEnd, models: vModels, model: vModel, dtree: vDTree, dline: vWhiteLine, dragon: () => vTree(TREES.dragon), dragonline: vWhiteLine, grtree: () => vTree(TREES.gr), grline: vWhiteLine, najdorf: () => vTree(TREES.najdorf), najline: vWhiteLine, trades: vTrades, refute: vRefute, convert: vConvert, whiteline: vWhiteLine, white: vWhite, play: vPlay, endgames: vEndgames, eg: vEg, calc: (id) => calcSession(5, id || null), me: vProgress, settings: vSettings, surprise: vSurprise, scout: vScout, prep: vPrep, warmup: vWarmup, tactics: vTrain, tr: vGroup, openings: vOpenings, patterns: vPatterns, today: vToday, intro: vIntro, games: vGames, game: vGame, fix: vFix, train: vTrain, deck: vDeck, boss: vBoss, caro: vCaro, villains: vSpots, trophies: vTrophies, progress: vProgress, skill: vSkill, import: vImport, dayplay: vDayPlay, daydone: vDayDone, extras: vExtras, puzzles: vPuzzles, learn: () => location.replace('#train') };
   Object.assign(views, PERSON.views);
   if (!hasRep() && ['caro', 'white', 'dtree', 'caroline', 'whiteline', 'dline', 'dragon', 'dragonline', 'grtree', 'grline', 'najdorf', 'najline', 'spar', 'surprise', 'prep'].includes(name)) vNoRep();
   else if (['caro', 'caroline', 'dragon', 'dragonline', 'grtree', 'grline', 'dtree', 'dline', 'najdorf', 'najline'].includes(name) && TREES[name.startsWith('dragon') ? 'dragon' : name.startsWith('gr') ? 'gr' : name.startsWith('caro') ? 'caro' : name.startsWith('naj') ? 'najdorf' : 'd'].off) location.replace('#openings'); // (replace: Back must not land on the address that sends him on again)
@@ -1574,16 +1573,6 @@ function barPaint() {
 
 
 /* ---------------- views ---------------- */
-// Today's plan is built from blocks (docs/specs/2026-12-16-day-plan.md): js/plan.js gives each block its minutes from the queues and his pace.
-const PLAN_INFO = {
-  openings: { t: 'Openings', g: 'openings', why: 'Due reviews first: they fade fastest.' },
-  calc: { t: 'Calculation', g: 'calc', why: 'Hard thinking while your mind is fresh.' },
-  tactics: { t: 'Tactics', g: 'tactics', why: 'The puzzles you missed come back first.' },
-  games: { t: 'Your games', g: 'mine', why: 'Learn from your own games while you remember them.' },
-  lesson: { t: 'Lesson', g: 'lessons', why: 'One idea, then positions to check it stuck.' },
-  endgames: { t: 'Endgames', g: 'endgames', why: 'Small skills that turn draws into wins.' },
-  play: { t: 'Play', g: 'play', why: 'Use it in a real game against the coach.' },
-};
 // where a weekly weak spot belongs: [block, kind of work, items per unit of its target]
 const MUST_AT = { miscount: ['calc', 'swap', 1], punish: ['games', 'pun', 1], missed: ['games', 'position', 1], hung: ['games', 'position', 1], ignored: ['calc', 'thr', 1], tactic: ['tactics', 'puzzle', 1], endgame: ['endgames', 'endgame', 1], slip: ['games', 'position', 3], fast: ['calc', 'calc', 1], clock: ['tactics', 'puzzle', 3], op: ['openings', 'card', 8], opspar: ['openings', 'spar', 3] };
 // Calculation drill A ("bc"): its due items are counted here, in the Calculation block (cheap: no position is rebuilt; a puzzle item counts by its id)
@@ -1609,22 +1598,20 @@ const rookToday = () => (daily().rookend || (ROOKEND && ROOKEND.every((_, i) => 
 // the placement test (docs/specs/2026-12-19-today-plan.md D3 (8)): once, while 5 or more lessons of puzzles are untouched
 const placeNow = () => (S.meta.placeDone || !S.games.length ? [] : PL.placeLessons(LESSONS, lessonItem));
 const newLessonsN = () => LESSONS.filter(L => !lessonItem(L) && !L.calc).length;
-let hrsOutside = false;
 const prepLine = (n, d) => (d == null ? `Prep: ${n} new today` : `Prep: ${n} new today (game in ${d} days)`);
-function vToday() {
-  if (!configured()) return vWelcome(); // a stranger, until the first run is built
-  if (needsPicker(PREF)) showLookPicker(); else rankCheck();
-  skillWeekCheck();
-  caroCheckGames(); surScanOnce(); if (!ROOKEND) loadRookEnd().catch(() => {});
-  const dl = daily(), P = puzState();
-  const tg = todayGames(), lossRun = lossRunToday(), unrev = lastGameUnreviewed(), unrevLoss = !!unrev && S.cls[unrev.id] && S.cls[unrev.id].score === 0;
-  const v = topVillain();
+/* ---- Today (docs/specs/2026-12-22-ui-plan.md): the app's state handed to js/day.js, and the pages of js/todayui.js ---- */
+// his rated games: of his time controls (bullet, and blitz on a rapid profile, never count), not cut short or abandoned
+const ratedGames = () => [...S.games.filter(g => S.imported.has(g.id)), ...S.queue.filter(g => !S.byId[g.id])]
+  .filter(g => g.end && !PL.reviewsItself(g) && (!g.tc || wantGame(g.tc, gamesMode())));
+const dayGame = g => ({ id: g.id, rid: g.rid, start: gameStart(g), end: g.end * 1000, pending: !!g.pending, reviewed: !g.pending && !!(S.reviews[g.id] && S.reviews[g.id].done) });
+const itemsToday = dl => Object.values(dl.blockItems || {}).reduce((a, n) => a + n, 0);
+function dayState() {
+  const dl = daily(), v = topVillain();
+  puzState();
   const dueP = dueItems('pos').length + (hasPositionCandidate() ? Math.max(0, 5 - dl.newPos) : 0);
-  const boss = todaysBoss();
   const pz = dl.puzzles || 0;
   const must = focusSpots();
-  const hours = dayHours(), pace = S.meta.pace || {}, secsOf = id => (dl.blockSecs || {})[id] || 0;
-  const left = (goal, done) => done < goal ? goal - done : goal;
+  const hours = dayHours(), pace = S.meta.pace || {};
   // ---- the queues: what is waiting, block by block
   const TS = planTrees(), dues = TS.map(T => treeDue(T).length), oD = dues.reduce((a, d) => a + d, 0);
   const flagged = new Set(S.meta.learnFirst || []);
@@ -1642,9 +1629,7 @@ function vToday() {
   const sd = surDue().length;
   // opening sparring (docs/specs/2026-12-18-sparring.md D9): a session of 3 lines when no sparring must-do is open
   const sparSc = must.some(x => x.task.spar && focusDone(x) < x.task.target) ? null : sparPlanScope();
-  const unrevGames = S.games.filter(g => !(unrev && g.id === unrev.id) && S.imported.has(g.id) && Date.now() - g.end * 1000 < 7 * DAY && !(S.reviews[g.id] && S.reviews[g.id].done))
-    .sort((a, b) => (S.cls[a.id].score === 0 ? 0 : 1) - (S.cls[b.id].score === 0 ? 0 : 1));
-  const pd = dueItems('puz').length, punD = punDueCount(), punN = punNewCount(), thrQ = thrDay(), rcQ = RCD.day(); RCD.warm(() => { if (location.hash === '#today') vToday(); });
+  const pd = dueItems('puz').length, punD = punDueCount(), punN = punNewCount(), thrQ = thrDay(), rcQ = RCD.day(); RCD.warm(() => { if (curHash() === 'today') routeIdle(); });
   // lessons: the placement test, the due ones, then at most 2 new ones a day
   const place = placeNow(), lsD = lessonDue(), lsNewN = Math.min(PL.newLessonsLeft(dl.lessonNew), newLessonsN()), lsNext = lsNewN ? lessonNext() : null;
   const egD = egDue(), egPick = egD[0] || egNext(), trdD = dueItems('trd').length;
@@ -1652,8 +1637,8 @@ function vToday() {
     // drill A comes first in the block every day (its due items, its lesson once, its 10 new items), then drill B, then the due calculation puzzles
     calc: [{ id: 'bc', kind: 'bc', n: bcDueCount(), act: 'bc' }, { id: 'bclesson', kind: 'calc', n: bcLessonOpen() ? 1 : 0, href: '#lesson-bcheck' }, { id: 'bcnew', kind: 'bc', n: bcNewCount(), act: 'bcnew' }, { id: 'thrlesson', kind: 'calc', n: thrLessonOpen() ? 1 : 0, href: '#lesson-histhreats' }, ...(BL.seeState(S.meta).plan ? [{ id: 'see', kind: 'see', n: BL.seeState(S.meta).days.last !== localDate() ? 1 : 0, act: 'see' }] : []), { id: 'thr', kind: 'thr', n: thrQ.due, act: 'thr' }, { id: 'thrnew', kind: 'thr', n: thrQ.new, act: 'thrnew' }, { id: 'rc', kind: 'rc', n: rcQ.due, act: 'rc' }, { id: 'rcnew', kind: 'rc', n: rcQ.new, act: 'rcnew' }, { id: 'bforce', kind: 'bforce', n: bforceLeft(), act: 'bforce' }, { id: 'calc', kind: 'calc', n: dueItems('calc').length, act: 'calc' }, { id: 'swaplesson', kind: 'calc', n: swapLessonOpen() ? 1 : 0, href: '#lesson-swap' }, { id: 'swap', kind: 'swap', n: swapDueCount(), act: 'swap' }, { id: 'swapnew', kind: 'swap', n: swapNewCount(), act: 'swapnew' }, { id: 'calcnew', kind: 'calc', open: true, act: 'calc' }],
     tactics: [{ id: 'missed', kind: 'missed', n: pd, act: 'rev' }, { id: 'weak', kind: 'puzzle', n: v && !must.some(m => m.key === v.k) ? Math.max(0, 20 - pz) : 0, act: 'vil' }, { id: 'rating', kind: 'puzzle', open: true, act: 'puz' }],
-    // the review of the last game opens the block, whatever its result (the next rated game waits for it)
-    games: [{ id: 'last', kind: 'review', n: unrev ? 1 : 0, urgent: true, first: true, href: unrev ? `#game-${unrev.rid}` : '' }, { id: 'convlesson', kind: 'convlesson', n: convLessonOpen() ? 1 : 0, href: '#lesson-finish' }, { id: 'pun', kind: 'pun', n: punD, act: 'pun' }, { id: 'punnew', kind: 'pun', n: punN, act: 'punnew' }, { id: 'games', kind: 'review', n: unrevGames.length, href: unrevGames[0] ? `#game-${unrevGames[0].rid}` : '' },
+    // the warm-up: his own games' positions (reviews are the games steps' work, js/day.js)
+    games: [{ id: 'convlesson', kind: 'convlesson', n: convLessonOpen() ? 1 : 0, href: '#lesson-finish' }, { id: 'pun', kind: 'pun', n: punD, act: 'pun' }, { id: 'punnew', kind: 'pun', n: punN, act: 'punnew' },
       { id: 'pos', kind: 'position', n: S.games.length ? dueP : 0, href: '#deck' }],
     // the due "Trade or keep?" questions, one real rook ending, then the due endgames or the next one (learning review, finding 11: the
     // quick practice first, so a day with two endgame lessons due still plays them)
@@ -1665,195 +1650,162 @@ function vToday() {
       ...(prepReview && !dl.prepSpar ? [{ id: 'prepspar', kind: 'prepspar', n: 1, act: 'pspar' }] : []),
       ...(hasRep() ? [{ id: 'cards', kind: 'card', n: oD, act: 'cards' }] : []), { id: 'sur', kind: 'card', n: sd, urgent: true, href: '#surprise' }, ...(sparSc ? [{ id: 'spar', kind: 'spar', n: 3, act: 'spar' }] : []),
       ...(hasRep() ? [{ id: 'new', kind: 'newmove', n: newT ? treeBudget(newT).left : 0, act: 'learn', tree: newT ? newT.key : '' }] : [])],
-    play: [{ id: 'coach', kind: 'coach', open: true, act: 'play' }],
   };
+  const wk = weekFocus(); if (wk && wk.entry) queues.lesson.unshift(wk.entry);
   const mustAll = must.map(x => { const [block, kind, mult] = MUST_AT[x.task.spar ? 'opspar' : x.key.startsWith('op:') ? 'op' : x.key] || ['tactics', 'puzzle', 1], todo = Math.max(0, x.task.target - focusDone(x)); return { x, id: 'must:' + x.key, block, kind, mult, n: todo * mult, todo, act: 'fz:' + x.key, label: x.task.label }; });
   const mustOpen = mustAll.filter(m => m.todo > 0);
-  // a dated prep may need more than Openings' 30 minutes: the block grows to its new moves plus 10 minutes for the due cards (within the day)
+  // a dated prep may need more than Openings' share: the step grows to its new moves plus 10 minutes for the due cards (within Learn 1)
   const prepNeed = prepT && prepB.prep && !prepReview ? prepB.left * PL.paceOf(pace, 'newmove') / 60 : 0;
-  // skill: the skill of the week's entry (docs/specs/2026-12-18-skills.md), or null: first in its block, never a must-do
-  const PLAN = PL.plan({ hours, queues, pace, mustDos: mustOpen, done: dl.blockSecs || {}, maxes: prepNeed ? { openings: Math.max(30, Math.ceil(prepNeed) + 10) } : {}, skill: skillPlanEntry(must) });
-  if (window.__ct) window.__ct.lastPlan = PLAN;   // dev only: the e2e reads it
+  // the day's rated games, the one to review, and the game rules (stop after 2 losses, a break after a loss): a choice per profile
+  const today = localDate(), games = ratedGames().filter(g => localDate(g.end * 1000) === today).sort((a, b) => a.end - b.end).map(dayGame);
+  const unrev = lastGameUnreviewed(), RULES = gameRules();
+  const lg = S.games[0], breakUntil = RULES && lg && S.cls[lg.id] && S.cls[lg.id].score === 0 && Date.now() - lg.end * 1000 < 3600e3 ? lg.end * 1000 + 3600e3 : 0;
+  const gate = PL.ratedGate({ rules: RULES, lossRun: lossRunToday(), breakUntil, mustLeft: 0, lastUnreviewed: !!unrev });
+  const skill = skillPlanEntry(must);
+  const input = () => ({ hours, queues, pace, mustDos: mustOpen, done: dl.blockSecs || {}, reviewSecs: dl.reviewSecs || 0, prepNeed, skill,
+    games, last: unrev ? dayGame(unrev) : null, gate, breakUntil, learnedAt: (S.meta.learnDays || {})[today] || null,
+    five: { on: (dl.five || 0) > (dl.full || 0), from: dl.fiveFrom || 0, items: itemsToday(dl) },
+    waitFrom: (dl.waitFrom || 0) > (dl.waitStop || 0) && !games.some(g => g.end >= dl.waitFrom) ? dl.waitFrom : 0 });   // (two stamps: daily counters merge by max)
+  let D = planDay(input());
+  // the day's learning, once done, is kept (the streak, and "learn before you play"), whatever is played after
+  if ((D.learn1Done || D.five.done) && dl.lastAt && !(S.meta.learnDays || {})[today]) { (S.meta.learnDays ||= {})[today] = dl.lastAt; saveMeta(); D = planDay(input()); }
+  const PLAN = { blocks: Object.values(D.parts).filter(Boolean).flatMap(p => p.plan) };
   skillTodayNote(PLAN);
   const entryOf = id => { for (const b of PLAN.blocks) { const e = b.entries.find(x => x.id === id); if (e) return e; } return null; };
-  // Rated games wait only for the must-dos Today offers (a must-do that did not fit shows as "tomorrow")
-  const hiddenMust = PLAN.blocks.filter(b => b.minutes === 0).reduce((a, b) => a + b.entries.filter(e => e.must).length, 0);
-  const mustLeft = PLAN.blocks.reduce((a, b) => a + b.entries.filter(e => e.must && e.planned > 0).length, 0);
   // the prep's new moves that do not fit in the day (D4): one line
   const prepE = entryOf('prepnew'), prepFull = prepE && prepE.n > prepE.planned ? `Prep needs ~${PL.roundMin(prepE.n * PL.paceOf(pace, 'newmove') / 60)} min; your day is full` : '';
-  // what the prep's line says: today's count; the moves that will not fit before the game (learn the main lines first: its lines come in
-  // the tree's own order, main lines first); a count above his usual daily limit, said so
+  // what the prep's line says (on Openings): today's count; the moves that will not fit before the game (learn the main lines first: its
+  // lines come in the tree's own order, main lines first); a count above his usual daily limit, said so
   const prepNote = prepReview ? (prepDays === 0 ? 'Prep: review day (game today)' : 'Prep: review day (game tomorrow)')
     : !prepT || !prepE || !prepE.planned ? ''
     : prepB.prep && prepB.wontFit > 0 ? `Prep: ${prepE.planned} new today; ${prepB.wontFit} won't fit before the game. Learn the main lines first.`
     : prepB.prep && prepE.planned > prepB.usual ? `Prep: ${prepE.planned} new today (game in ${prepDays} days, above your usual ${prepB.usual})`
     : prepLine(prepE.planned, prepRec ? prepDays : null);
-  // ---- the rows
-  const chip = (t, cls = '') => `<span${cls ? ` class="${cls}"` : ''}>${t}</span>`;
-  const blockRows = PLAN.blocks.filter(b => b.minutes > 0).map(b => {
-    const I = PLAN_INFO[b.id], secs = secsOf(b.id), items = (dl.blockItems || {})[b.id] || 0;
-    // only what is planned is listed: an entry that got no time today shows as "tomorrow" in the count
-    const n = id => { const e = b.entries.find(x => x.id === id); return e && e.planned > 0 ? e.planned : 0; };   // the planned count: the queue is longer than today's time (the rest is in +N tomorrow)
-    const opn = id => { const e = b.entries.find(x => x.id === id); return !!e && e.open && e.minutes >= 5; };
-    const sub = [];
-    if (b.id === 'games' && n('last')) sub.push(chip(`${unrevLoss ? 'Review your last loss' : 'Review your last game'} <span data-notr>· ${nm(unrev.opp)}</span>`, 'urg'));
-    for (const e of b.entries) if (e.must && e.planned > 0) sub.push(chip(esc(e.label) + skillSpotTag(e.id), 'mustc'));
-    if (b.id === 'openings') { if (n('prepnew')) sub.push(chip(esc(prepNote), 'urg')); if (n('prepspar')) sub.push(chip(`Spar against <span data-notr>${esc(prepRec.name)}</span>`, 'urg')); if (n('cards')) sub.push(chip(`Move cards: ${n('cards')}`)); if (n('sur')) sub.push(chip(`Surprises: ${n('sur')}`)); if (n('spar')) sub.push(chip(`${esc(SPT.planChip)} <span>${esc(sparSc.name)}</span> ${esc(SPT.planLines(3))}`)); if (n('new')) sub.push(chip(`New moves: ${n('new')}`)); }
-    if (b.id === 'calc') { if (n('calc')) sub.push(chip(`Calculation due: ${n('calc')}`)); if (n('bc')) sub.push(chip(`Is it safe?: ${n('bc')}`)); if (n('bclesson')) sub.push(chip(T.lessonRow)); if (n('bcnew')) sub.push(chip(T.newRow(n('bcnew')))); if (n('thrlesson')) sub.push(chip(TT.lessonRow)); if (n('see')) sub.push(chip(`${BT.planChip} <span>${esc(BT.names[BL.planDrill(S.meta.see, localDate())])}</span>`)); if (n('thr')) sub.push(chip(TT.dueRow(n('thr')))); if (n('thrnew')) sub.push(chip(TT.newRow(n('thrnew')))); if (n('rc')) sub.push(chip(RCT.dueRow(n('rc')))); if (n('rcnew')) sub.push(chip(RCT.newRow(n('rcnew')))); if (n('bforce')) sub.push(chip(T.bRow(n('bforce')))); if (n('swaplesson')) sub.push(chip(ST.lessonRow)); if (n('swap')) sub.push(chip(ST.dueRow(n('swap')))); if (n('swapnew')) sub.push(chip(ST.newRow(n('swapnew')))); if (opn('calcnew')) sub.push(chip('Long puzzles')); }
-    if (b.id === 'tactics') { if (n('missed')) sub.push(chip(`Missed puzzles: ${n('missed')}`)); else if (!pd && (dl.missedRev || 0) > 0) sub.push(chip('Missed puzzles: done')); if (n('weak')) sub.push(chip(`Weak-spot puzzles: ${n('weak')}`)); if (opn('rating')) sub.push(chip('Puzzles at your level')); }
-    if (b.id === 'games') { if (n('convlesson')) sub.push(chip(CT.lessonRow)); if (n('pun')) sub.push(chip(CT.drillDdue(n('pun')))); if (n('punnew')) sub.push(chip(CT.drillDnew(n('punnew')))); if (n('games')) sub.push(chip(`Games to review: ${n('games')}`)); if (n('pos')) sub.push(chip(`Missed positions: ${n('pos')}`)); }
-    if (b.id === 'lesson') { if (n('place')) sub.push(chip(`Placement test: ${n('place')} puzzles`)); if (n('lesson')) sub.push(chip(`Lessons due: ${n('lesson')}`)); if (n('lessonnew')) sub.push(n('lessonnew') > 1 ? chip(`New lessons: ${n('lessonnew')}`) : chip(`New lesson: <span>${esc(lsNext.name)}</span>`)); }
-    if (b.id === 'endgames') { if (n('eg')) sub.push(egD.length ? chip(`Endgames due: ${n('eg')}`) : chip(`New endgame: <span>${esc(egPick.name)}</span>`)); if (n('trd')) sub.push(chip(`Trade or keep?: ${n('trd')}`)); if (n('rookend')) sub.push(chip('A real rook ending')); }
-    if (b.id === 'play' && opn('coach')) sub.push(chip('A game against the coach, exam mode'));
-    if (n('skill')) sub.unshift(chip(skillChipHtml(), 'skc')); // the skill of the week, first in its block (not a must-do)
-    const actionable = b.entries.some(e => e.open || e.planned > 0);
-    const done = !actionable || secs >= b.minutes * 60, more = b.entries.some(e => e.open || e.n > 0);
-    const leftN = PL.blockLeft(b), prog = [];
-    // "Done: X of Y": Y is what is done today plus what the plan still holds (UX review, finding 5: the counts agree)
-    if (secs >= 30 || items) prog.push(chip(`Done: ${items} of ${items + leftN}`));
-    if (secs >= 30) prog.push(chip(`${Math.max(1, Math.round(secs / 60))} min done`));
-    const over = b.entries.reduce((a, e) => a + (e.planned > 0 ? e.over : 0), 0);   // only what has a chip on the row: a row with no time today is not counted
-    if (over) prog.push(chip(`+${over} tomorrow`, 'over'));
-    const hasMust = b.entries.some(e => e.must && e.planned > 0);
-    const note = b.id === 'openings' ? [prepNote, prepFull].filter(Boolean) : [];
-    return { blk: b.id, short: I.t, g: I.g, must: hasMust, urgent: b.entries.some(e => e.urgent && e.n > 0), sub, prog, note, tasks: PL.blockTasks(b), left: leftN, started: secs >= 30 || items > 0, minutes: b.minutes, secs, done, more, wait: false,
-      why: hasMust ? 'A weak spot from your recent games comes first.' : b.id === 'games' && unrev ? (unrevLoss ? 'Review your last loss first, while you remember it.' : 'Review your last game first, while you remember it.') : n('skill') ? KT.weekWhy : I.why };
-  });
-  const extra = [];
-  if (boss) extra.push({ href: '#boss', short: 'Boss of the day', g: 'mine', sHtml: `You once had this won against <span data-notr><bdi>${esc(boss.g.opp)}.</bdi></span> <span>Win it now.</span>`, s: 'You once had this won against someone. Win it now.', tagMin: 10, done: !!dl.bossDone });
-  // after a loss: an hour's break before the next rated game (your games right after a loss go badly)
-  // the game rules (review your last game before the next, stop after 2 losses, an hour's break after a loss) are a choice per profile
-  const RULES = gameRules();
-  const lg = S.games[0], breakUntil = RULES && lg && S.cls[lg.id] && S.cls[lg.id].score === 0 && Date.now() - lg.end * 1000 < 3600e3 ? lg.end * 1000 + 3600e3 : 0;
-  const hhmm = t => new Date(t).toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit', hour12: false });
-  const gate = PL.ratedGate({ rules: RULES, lossRun, breakUntil, mustLeft, lastUnreviewed: !!unrev });
-  if (!RULES || !(lossRun >= 2)) extra.push({ href: '#warmup', short: 'Warm-up before a game', g: 'mine', s: `${3} of your recent mistakes, then your game checklist.`, tagMin: 3, done: (dl.warm || 0) > tg.length });
-  if (!RULES) extra.push({ href: '#import', short: 'Rated games', g: 'play', s: 'Play on Chess.com, then import them here.', count: tg.length ? `${tg.length} today` : '', gameMin: 20, done: false });
-  else extra.push({ href: gate.why === 'review' ? `#game-${unrev.rid}` : '#import', g: 'play', gameMin: 20, done: gate.done || tg.length >= 1, wait: gate.wait, count: tg.length ? `${tg.length} today` : '',
-    short: gate.why === 'break' ? `Rated games: after ${hhmm(breakUntil)}` : gate.why === 'must' ? 'Rated games: after your must-dos' : gate.why === 'review' ? (unrevLoss ? 'Rated games: after your last-loss review' : 'Rated games: after your last-game review') : 'Rated games',
-    s: gate.why === 'stop' ? 'Two losses in a row: done for today.' : gate.why === 'break' ? `After your break, from ${hhmm(breakUntil)}. Train meanwhile.` : gate.why === 'must' ? `First your ${mustLeft} must-do${mustLeft > 1 ? 's' : ''}.` : gate.why === 'review' ? (unrevLoss ? 'First review your last loss, while you remember it.' : 'First review your last game, while you remember it.') : (isBlitz() ? 'Rapid or blitz on Chess.com (3 min or more), then import it.' : 'Rapid on Chess.com (10 min or more), then import it.') });
-  // must-dos finished today: a line in the Done box, with the minutes they asked for
-  const mustDone = mustAll.filter(m => m.todo === 0).map(m => ({ short: m.label, g: 'mine', must: true, sub: [], prog: [], tagMin: m.x.task.target * m.mult * PL.paceOf(pace, m.kind) / 60, done: true, noact: true, mustDone: true }));
-  const steps = [...blockRows, ...extra];
-  const doneN = steps.filter(x => x.done).length;
-  const next = steps.find(x => !x.done && !x.wait);
-  const planMin = Math.round(blockRows.reduce((a, b) => a + b.minutes, 0)), doneMin = Math.round(blockRows.reduce((a, b) => a + Math.min(b.secs / 60, b.minutes), 0));
-  const minTxt = m => `about ${PL.roundMin(m)} min`;
-  const GI = { mine: 'history', tactics: 'target', calc: 'eye', endgames: 'flag', lessons: 'book', play: 'board', openings: 'tree' };
-  const check = x => `<span class="check">${x.done ? '<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12l5 5 9-10"/></svg>' : ''}</span>`;
-  const wrap = (x, inner, cls) => x.noact ? `<div class="item nochev ${cls}" data-area="${x.g}">${inner}</div>` : `<a class="item ${cls}" data-area="${x.g}" href="${x.href}">${inner}</a>`;
-  // the button of a block: Start, "Continue · 41 left" once it is under way (UX review, finding 17), or Keep going past its time
-  const goLabel = x => (x.done && x.more ? 'Keep going' : x.started && x.left > 0 ? `Continue · ${x.left} left` : 'Start');
-  const tasksTxt = x => `${x.tasks} task${x.tasks === 1 ? '' : 's'} · ${PL.roundMin(x.minutes)} min`;
-  // a block is one line ("3 tasks · 45 min") in its own container; a tap opens its tasks, its progress and its Start (D1)
-  const blockHtml = x => {
-    const open = S.todayOpen === x.blk, cls = `${x.done ? 'done' : ''} ${x.must ? 'must' : ''}`;
-    const tag = x.done && x.more ? 'Keep going' : tasksTxt(x);
-    return `<section class="pblock ${cls} ${x === next ? 'now' : ''}" data-block="${x.blk}" data-area="${x.g}"><button type="button" class="item pbh ${cls}" data-area="${x.g}" data-blk="${x.blk}" aria-expanded="${open}" aria-controls="pbb-${x.blk}">${check(x)}<span class="pb"><span class="pt"><b>${esc(x.short)}</b>${x.must && !x.done ? '<span class="musttag">Must</span>' : ''}</span>${x.note.length ? `<span class="pnote">${x.note.map(t => `<span>${esc(t)}</span>`).join('')}</span>` : ''}</span><span class="tag">${tag}</span></button>
-      <div class="pbb" id="pbb-${x.blk}"${open ? '' : ' hidden'}>${x.sub.length ? `<span class="sub">${x.sub.join('')}</span>` : ''}${x.prog.length ? `<span class="prog">${x.prog.join('')}</span>` : ''}<button type="button" class="pgo" data-go="${x.blk}">${goLabel(x)}</button></div></section>`;
-  };
-  const rowHtml = x => {
-    if (x.blk) return blockHtml(x);
-    const cls = `${x.done ? 'done' : ''} ${x === next ? 'now' : ''} ${x.must ? 'must' : ''} ${x.wait ? 'wait' : ''}`;
-    const tag = x.gameMin ? minTxt(x.gameMin) : minTxt(x.tagMin);
-    const sub = x.mustDone ? '' : chip(x.sHtml || esc(x.s)) + (x.count ? chip(esc(x.count)) : '');
-    const body = `<span class="pb"><span class="pt"><b>${esc(x.short)}</b>${x.must && !x.done ? '<span class="musttag">Must</span>' : ''}</span>${sub ? `<span class="sub">${sub}</span>` : ''}</span><span class="tag">${tag}</span>`;
-    return wrap(x, check(x) + body, cls);
-  };
-  const open = steps.filter(x => !x.done), shut = steps.filter(x => x.done);
-  // the break, once: after a block ends (the last block worked on today is done) and before the next one is started
-  const lastB = dl.lastBlk && blockRows.find(r => r.blk === dl.lastBlk);
-  const brk = !!(next && next.blk && lastB && lastB.done && lastB !== next && next.secs < 30);
-  const hrsLabel = h => (getLang() === 'he' ? heHours(h) : h === 0.5 ? '30 min' : `${h} h`);   // ("5 h" has one Latin letter: the dictionary would leave it)
-  const hoursHtml = `<div class="hrswrap"><button type="button" class="hrsbtn" id="hrsbtn" aria-haspopup="true" aria-expanded="false" aria-controls="hrs" aria-label="Training today"><span>${hrsLabel(hours)}</span><span class="caret" aria-hidden="true">▾</span></button>
-    <div class="chips hrs hrsmenu" id="hrs" role="group" aria-label="Training today" hidden>${PL.HOURS.map(h => `<button type="button" data-v="${h}" class="${h === hours ? 'on' : ''}" aria-pressed="${h === hours}">${getLang() === 'he' ? heHours(h) : h === 0.5 ? '30 min' : h === 1 ? '1 hour' : h + ' hours'}</button>`).join('')}</div></div>`;
-  view.innerHTML = `${pageHead('Today', `<div class="phr">${hoursHtml}${levelChip()}</div>`)}${syncPill()}${chkLine()}${fpTodayHtml()}
-  ${RULES && lossRun >= 2 ? '<p class="banner stop">Two losses today. No more rated games: train instead.</p>' : breakUntil ? `<p class="banner stop">Break after your loss: next rated game after ${hhmm(breakUntil)}.</p>` : ''}
-  ${S.meta.legacy && !S.meta.movedIn && !S.meta.noMove && !((S.meta.xp || {}).total) && !S.imported.size ? `<section class="hero" style="--c:var(--acc)"><h2>Bring over your progress</h2><p>From the Claude version: there, go to Me and tap Save backup file. Then choose that file here.</p><div id="bkin3"></div><button type="button" class="ghost" id="nomove" style="margin-top:4px">I'm new: start fresh</button></section>` : ''}
-  ${!S.meta.introDone && S.games.length ? `<a class="banner intro" href="#intro-1">${ic('spark', 'var(--acc)')}<span>See what your games say · 2 min</span></a>` : ''}
-  ${prepTodayHtml()}
-  <div class="todaygrid"><div class="today-next">
-  ${next ? `<section class="hero next ${next.urgent ? 'urgent' : ''}" data-area="${next.g}" style="--c:${GC[next.g]}">
-    <div class="eyebrow"><span>Next</span><span${planMin ? ' data-count="min-done"' : ''}>${planMin ? `${doneMin} of ${planMin} min done` : `${doneN} of ${steps.length} done`}</span></div>
-    <div class="progress plan-bar" aria-hidden="true"><i style="width:${planMin ? Math.min(100, Math.round(doneMin / planMin * 100)) : 0}%"></i></div>
-    ${brk ? '<p class="brk" id="brk">Break: 5 minutes. Stand up, drink water.</p>' : ''}
-    <div class="nx">${ic(GI[next.g], GC[next.g], 'big')}<div><h2>${esc(next.short)}${next.must ? ' <span class="musttag">Must</span>' : ''}</h2><p>${next.sHtml || esc(next.why || next.s)}</p>${next.blk ? `<p class="soft nxmin">${minTxt(next.minutes)}</p>` : ''}</div></div>
-    ${next.href ? `<a href="${next.href}" tabindex="-1"><button type="button">Start</button></a>` : `<button type="button" data-go="${next.blk}">${goLabel(next)}</button>`}</section>`
-    : open.length ? `<section class="hero next"><div class="eyebrow"><span>Training done</span></div><h2>${esc(open[0].short)}</h2><p>${esc(open[0].s)}</p>${open[0].wait && open[0].href && open[0].href.startsWith('#game-') ? `<a href="${open[0].href}" tabindex="-1"><button type="button">Review it now</button></a>` : ''}</section>`
-    : `<section class="hero next" id="plandone"><div class="eyebrow"><span>All ${steps.length} done</span></div><h2>Today's plan is complete</h2><p>Anything more is a bonus. Pick something in Train.</p>${remindHtml('remind-t')}</section>`}
-  </div><div class="today-plan">
-  <section class="card plancard"><h2>Training today</h2>
-  ${open.length ? `<div class="list plan">${open.map(rowHtml).join('')}</div>` : ''}
-  ${hiddenMust ? `<p class="note lighter">Must-dos left for tomorrow: ${hiddenMust}</p>` : ''}
-  ${prepFull && !blockRows.some(r => r.blk === 'openings' && !r.done) ? `<p class="note lighter">${esc(prepFull)}</p>` : ''}
-  ${PLAN.light ? `<p class="note lighter">Your plan is lighter today: ${PLAN.free} minutes free.</p>` : ''}
-  ${blockRows.some(r => r.must && !r.done) ? `<p class="note lighter mustnote">${esc(SX.MUST_NOTE)}</p>` : ''}</section>
-  ${shut.length + mustDone.length ? `<details class="card donebox"><summary><h2>Done today · ${shut.length + mustDone.length}</h2></summary><div class="list plan">${[...shut, ...mustDone].map(rowHtml).join('')}</div></details>` : ''}
-  </div><div class="today-side">
-  ${must.length ? `<a class="item wkline" href="#me">${ic('fire', 'var(--acc)')}<span><b>${esc(SX.FOCUS_TITLE)}</b><br><small class="wks">${must.map(x => `<span>${esc(x.title)}</span>`).join('')}</small></span></a>` : ''}
-  </div></div>`;
+  const X = { must, v, pz, sparSc, prepRec, prepNote, prepFull, PLAN, gate, games };
+  if (window.__ct) Object.assign(window.__ct, { lastPlan: PLAN, lastDay: D, startBlock: id => startBlock(id, X) });   // dev only: the e2e reads it
+  return { D, X };
+}
+// start one planner entry: its page, or its session at the count the plan holds for it
+function startEntry(e, X) {
+  const dl = daily();
+  S.fromPlan = true;
+  S.planCap = PL.planCap(e);
+  if (e.href) return go(e.href.slice(1));
+  const a = e.act;
+  if (a.startsWith('fz:')) { const x = X.must.find(m => 'fz:' + m.key === a); if (x) x.task.start(); return; }
+  if (a === 'skill') return skillStart(e.skill, true);
+  if (a === 'cards') return reviewMoves();
+  if (a === 'learn') { const Tr = TREES[e.tree]; if (!Tr) return; if (treeDue(Tr).length) return reviewMoves({ treeKeys: [Tr.key] }); const P0 = treeNext(Tr); return P0 ? startLearn(P0) : go(Tr.route); }   // its due moves first, then its next line
+  if (a === 'pspar') { if (X.prepRec) { dl.prepSpar = true; saveMeta(); prepSparStart(X.prepRec); } return; }
+  if (a === 'spar') return sparStart(sparScope(X.sparSc.id) || X.sparSc, 'spar', { remember: false });
+  if (a === 'vil') { const c = planTake('weak'); return drill({ title: X.v.name, themes: PZ.VILLAIN_THEMES[X.v.k], n: c ? c.n : X.pz < 20 ? 20 - X.pz : 20, showTheme: false }); }
+  if (a === 'rev') return drill({ title: 'Puzzles you missed', review: true, showTheme: false });
+  if (a === 'puz') return drill({ title: 'Mixed puzzles', themes: null, n: 10, showTheme: false });
+  if (a === 'calc') {   // due calc items first (only those, when drill A comes after them)
+    const bc = X.PLAN.blocks.some(b => b.id === 'calc' && b.entries.some(x => ['bc', 'bclesson', 'bcnew', 'thrlesson', 'thr', 'thrnew', 'rc', 'rcnew', 'bforce', 'swaplesson', 'swap', 'swapnew'].includes(x.id) && x.planned > 0));
+    return calcSession(5, null, e.id === 'calc' && bc);
+  }
+  if (a === 'bc') return go('bcdrill-due');
+  if (a === 'bcnew') return go('bcdrill-new');
+  if (a === 'see') return go('see-' + BL.planDrill(S.meta.see, localDate()));
+  if (a === 'thr') return go('thrdrill-due');
+  if (a === 'thrnew') return go('thrdrill-new');
+  if (a === 'rc') return go('rcdrill-due');
+  if (a === 'rcnew') return go('rcdrill-new');
+  if (a === 'bforce') return go('bforce-' + Math.max(1, Math.min(BFORCE_DAY, e.planned || e.n || 1)));
+  if (a === 'swap') return go('swapdrill-due');
+  if (a === 'swapnew') return go('swapdrill-new');
+  if (a === 'pun') return go('pundrill-due');
+  if (a === 'punnew') return go('pundrill-new');
+  if (a === 'place') return placeTest();
+  if (a === 'rookend') return loadRookEnd().then(all => { const done = new Set(S.meta.rookDone || []), i = all.findIndex((_, j) => !done.has(j)); go(i >= 0 ? 'rookend-' + i : 'rookend'); });
+}
+// one block of today's plan: its first entry with planned work, then its open-ended one
+function startBlock(id, X) {
+  const b = X.PLAN.blocks.find(x => x.id === id); if (!b) return;
+  const e = b.entries.find(x => !x.open && x.planned > 0 && (x.href || x.act)) || b.entries.find(x => x.open && x.act);
+  if (e) startEntry(e, X);
+}
+// the main button's action (D.next of js/day.js)
+function dayAct(n, X) {
+  S.fromPlan = true;
+  if (n.kind === 'review') return go('game-' + n.game.rid);
+  if (n.kind === 'waiting' || n.kind === 'play') return go('dayplay');
+  if (n.kind === 'five') return startFive();
+  if (n.kind === 'full') { daily().full = Date.now(); saveMeta(); return vToday(); }
+  if (n.kind === 'done') return go('daydone');
+  if (n.kind === 'break') return drill({ title: 'Mixed puzzles', themes: null, n: 10, showTheme: false });
+  return startEntry(n.entry, X);
+}
+// the 5-minute day: two slow positions, from his missed positions, else two long calculation puzzles
+function startFive() {
+  const dl = daily(), need = Math.max(1, FIVE_ITEMS - (itemsToday(dl) - (dl.fiveFrom || 0)));
+  const pos = dueItems('pos').length + (hasPositionCandidate() ? Math.max(0, 5 - dl.newPos) : 0);
+  if (pos) { S.planCap = { id: 'pos', n: Math.min(need, pos), waiting: 0 }; return go('deck'); }
+  S.planCap = null; return calcSession(need);
+}
+// days in a row on which he learned before the first rated game (counted from S.meta.learnDays, never made up)
+function learnedDays() {
+  const ld = S.meta.learnDays || {}, today = localDate(), first = {};
+  for (const g of ratedGames()) { const d = localDate(g.end * 1000); if (d !== today && !ld[d]) continue; const s = gameStart(g); if (!(first[d] < s)) first[d] = s; }
+  return learnedFirst(today, ld, first);
+}
+const wireBack = () => { const b = view.querySelector('.t2back'); if (b) b.onclick = () => (S.navDepth > 0 ? history.back() : go('today')); };
+function vToday() {
+  if (!configured()) return vWelcome(); // a stranger, until the first run is built
+  if (needsPicker(PREF)) showLookPicker(); else rankCheck();
+  skillWeekCheck();
+  caroCheckGames(); surScanOnce(); if (!ROOKEND) loadRookEnd().catch(() => {});
+  const { D, X } = dayState();
+  const legacy = S.meta.legacy && !S.meta.movedIn && !S.meta.noMove && !((S.meta.xp || {}).total) && !S.imported.size;
+  const notices = `${syncPill()}${chkLine()}${legacy ? `<section class="hero" style="--c:var(--acc)"><h2>Bring over your progress</h2><p>From the Claude version: there, go to Me and tap Save backup file. Then choose that file here.</p><div id="bkin3"></div><button type="button" class="ghost" id="nomove" style="margin-top:4px">I'm new: start fresh</button></section>` : ''}
+    ${!S.meta.introDone && S.games.length ? `<a class="banner intro" href="#intro-1">${ic('spark', 'var(--acc)')}<span>See what your games say · 2 min</span></a>` : ''}`;
+  const wk = weekFocus();
+  view.innerHTML = todayHtml(D, { notices, learned: learnedDays(), week: wk, focus: wk ? wk.title : X.must[0] ? X.must[0].title : '', stopped: X.gate.why === 'stop', tc: '15+10', profileLabel: trNow('Profile') });
   if ($('#bkin3')) { backupPicker($('#bkin3')); $('#nomove').onclick = () => { S.meta.noMove = true; saveMeta(); vToday(); }; }
+  $('#daygo').onclick = () => dayAct(D.next, X);
+  if ($('#dayfive')) $('#dayfive').onclick = () => { const dl = daily(); dl.five = Date.now(); dl.fiveFrom = itemsToday(dl); saveMeta(); vToday(); };
+  if ($('#dayfull')) $('#dayfull').onclick = () => { daily().full = Date.now(); saveMeta(); vToday(); };
+  if ($('#daysee')) $('#daysee').onclick = () => go('daydone');
+  // a session started from here ended on "Next in plan": the next thing starts
+  if (S.autoNext) { S.autoNext = false; if (['learn', 'review', 'play', 'break', 'done', 'five'].includes(D.next.kind)) dayAct(D.next, X); }
+}
+// the game's page: play one, wait for it, then its review
+function vDayPlay(msg = '') {
+  if (!configured()) return vWelcome();
+  const { D, X } = dayState(), n = D.next;
+  if (!['play', 'waiting', 'review'].includes(n.kind)) return location.replace('#today');
+  const auto = syncOn() && (fromSite('chesscom') || fromSite('lichess')), li = fromSite('lichess') && !fromSite('chesscom');
+  const state = n.kind === 'review' ? 'review' : n.kind === 'play' ? 'ready' : X.games.some(g => g.pending) ? 'checking' : 'waiting';
+  const at = n.kind === 'review' ? X.games.findIndex(g => g.id === n.game.id) + 1 : n.n || X.games.length;
+  view.innerHTML = playHtml({ n: at, total: at ? D.shape.games1 + D.shape.games2 : 0, state, tc: '15+10', auto, msg, backLabel: trNow('Back'),
+    site: li ? 'Lichess' : 'Chess.com', url: li ? 'https://lichess.org/' : 'https://www.chess.com/play/online' });
+  wireBack();
+  const on = (id, f) => { const b = $('#' + id); if (b) b.onclick = f; };
+  on('dpreview', () => { S.fromPlan = true; go('game-' + n.game.rid); });
+  on('dpimport', () => go('import'));
+  on('dpgo', () => { daily().waitFrom = Date.now(); saveMeta(); vDayPlay(); });
+  on('dpstop', () => { daily().waitStop = Date.now(); saveMeta(); go('today'); });
+  on('dpcheck', async () => {
+    const b = $('#dpcheck'); b.disabled = true; $('#dpmsg').textContent = `Checking ${SITE_NAME[chkSite()]}…`;
+    let found = 0, err = '';
+    try { found = await fetchNew({ force: true }); pumpQueue(); if (!found) retryArm('now'); } catch (e) { err = e.message; }
+    if (curHash() === 'dayplay') vDayPlay(found ? '' : err || 'Not there yet. It can take a few minutes.');
+  });
+}
+// "Day done": the streak, what was done, the reminder
+function vDayDone() {
+  if (!configured()) return vWelcome();
+  const { D, X } = dayState();
+  if (!D.done && D.next.kind !== 'done') return location.replace('#today');
+  const n = X.games.length, r = X.games.filter(g => g.reviewed).length, five = D.five.done;
+  const items = five ? ['Two slow positions.'] : [!D.early && 'You learned first', D.steps.some(x => x.id === 'learn2') ? 'Learn 1 and Learn 2' : 'Learn 1',
+    n && (n === 1 ? '1 game' : `${n} games`), r && (r === 1 ? '1 review' : `${r} reviews`)].filter(Boolean);
+  view.innerHTML = doneHtml({ learned: learnedDays(), early: D.early, five, items, extra: remindHtml('remind-t'), backLabel: trNow('Back') });
+  wireBack();
+  $('#ddclose').onclick = () => go('today');
   remindWire($('#remind-t'));
-  motion.flame($('#plandone'), 'flame:' + localDate()); // the day's plan is done (lit once a day; steady on a redraw)
-  prepTodayWire(); fpTodayWire();
-  // the hours: one button in the header, a menu of the choices (a tap outside it closes it)
-  if (!hrsOutside) { hrsOutside = true; document.addEventListener('click', ev => { const m = document.getElementById('hrs'); if (m && !m.hidden && !ev.target.closest('.hrswrap')) { m.hidden = true; const b = document.getElementById('hrsbtn'); if (b) b.setAttribute('aria-expanded', 'false'); } }); }
-  { const hb = $('#hrsbtn'), menu = $('#hrs');
-    hb.onclick = () => { const on = menu.hidden; menu.hidden = !on; hb.setAttribute('aria-expanded', String(on)); if (on) (menu.querySelector('button.on') || menu.querySelector('button')).focus(); };
-    for (const b of menu.querySelectorAll('button')) b.onclick = () => { S.meta.dayHours = Number(b.dataset.v); saveMeta(); vToday(); }; }
-  const play = () => {
-    const sv = coachSaved(); if (sv) return coachGame({ ...sv, resume: sv });
-    const pref = S.meta.coachPrefs || {}, color = pref.color === 'w' || pref.color === 'b' ? pref.color : Math.random() < 0.5 ? 'w' : 'b';
-    coachGame({ color, mode: 'exam', routine: pref.routine === 'on', clock: '900+10' });
-  };
-  const bcPlanned = () => { const b = PLAN.blocks.find(x => x.id === 'calc'); return !!b && b.entries.some(x => ['bc', 'bclesson', 'bcnew', 'thrlesson', 'thr', 'thrnew', 'rc', 'rcnew', 'bforce', 'swaplesson', 'swap', 'swapnew'].includes(x.id) && x.planned > 0); };
-  const startAct = e => {
-    S.planCap = PL.planCap(e);   // the session takes the count its row shows (D2)
-    if (e.href) return go(e.href.slice(1));
-    const a = e.act;
-    if (a.startsWith('fz:')) { const x = must.find(m => 'fz:' + m.key === a); if (x) x.task.start(); return; }
-    if (a === 'skill') return skillStart(e.skill, true);
-    if (a === 'cards') return reviewMoves();
-    if (a === 'learn') { const Tr = TREES[e.tree]; if (!Tr) return; if (treeDue(Tr).length) return reviewMoves({ treeKeys: [Tr.key] }); const P0 = treeNext(Tr); return P0 ? startLearn(P0) : go(Tr.route); }   // its due moves first, then its next line
-    if (a === 'pspar') { if (prepRec) { dl.prepSpar = true; saveMeta(); prepSparStart(prepRec); } return; }
-    if (a === 'spar') return sparStart(sparScope(sparSc.id) || sparSc, 'spar', { remember: false });
-    if (a === 'vil') { const c = planTake('weak'); return drill({ title: v.name, themes: PZ.VILLAIN_THEMES[v.k], n: c ? c.n : left(20, pz), showTheme: false }); }
-    if (a === 'rev') return drill({ title: 'Puzzles you missed', review: true, showTheme: false });
-    if (a === 'puz') return drill({ title: 'Mixed puzzles', themes: null, n: 10, showTheme: false });
-    if (a === 'calc') return calcSession(5, null, e.id === 'calc' && bcPlanned());  // due calc items first (only those, when drill A comes after them)
-    if (a === 'bc') return go('bcdrill-due');
-    if (a === 'bcnew') return go('bcdrill-new');
-    if (a === 'see') return go('see-' + BL.planDrill(S.meta.see, localDate()));
-    if (a === 'thr') return go('thrdrill-due');
-    if (a === 'thrnew') return go('thrdrill-new');
-    if (a === 'rc') return go('rcdrill-due');
-    if (a === 'rcnew') return go('rcdrill-new');
-    if (a === 'bforce') return go('bforce-' + Math.max(1, Math.min(BFORCE_DAY, e.planned || e.n || 1)));
-    if (a === 'swap') return go('swapdrill-due');
-    if (a === 'swapnew') return go('swapdrill-new');
-    if (a === 'pun') return go('pundrill-due');
-    if (a === 'punnew') return go('pundrill-new');
-    if (a === 'place') return placeTest();
-    if (a === 'rookend') return loadRookEnd().then(all => { const done = new Set(S.meta.rookDone || []), i = all.findIndex((_, j) => !done.has(j)); go(i >= 0 ? 'rookend-' + i : 'rookend'); });
-    if (a === 'play') return play();
-  };
-  // a block starts its first entry that still has planned work (or any work, once its time is used: "Keep going"); then its open-ended one
-  const startBlock = (id, keep = false) => {
-    const b = PLAN.blocks.find(x => x.id === id); if (!b) return;
-    const e = b.entries.find(x => !x.open && (keep ? x.n : x.planned) > 0 && (x.href || x.act)) || b.entries.find(x => x.open && x.act);
-    if (e) startAct(keep ? { ...e, planned: 0 } : e);
-  };
-  // a block's line opens and closes its tasks (one block open at a time)
-  for (const h of view.querySelectorAll('.pbh')) h.onclick = () => {
-    const k = h.dataset.blk, was = h.getAttribute('aria-expanded') === 'true';
-    for (const o of view.querySelectorAll('.pbh[aria-expanded="true"]')) { o.setAttribute('aria-expanded', 'false'); const bd = document.getElementById('pbb-' + o.dataset.blk); if (bd) bd.hidden = true; }
-    if (!was) { h.setAttribute('aria-expanded', 'true'); const bd = document.getElementById('pbb-' + k); if (bd) bd.hidden = false; }
-    S.todayOpen = was ? null : k;
-  };
-  for (const b of view.querySelectorAll('[data-go]')) b.onclick = () => { S.fromPlan = true; startBlock(b.dataset.go, !!blockRows.find(r => r.blk === b.dataset.go && r.done)); };
-  // steps started from here: their result screens offer the next step of the plan
-  for (const a of view.querySelectorAll('.plan a.item, .hero a')) a.addEventListener('click', () => { S.fromPlan = true; });
-  if (S.autoNext) { S.autoNext = false; if (next) { S.fromPlan = true; if (next.blk) startBlock(next.blk); else if (next.href) go(next.href.slice(1)); } }
+  motion.flame(view.querySelector('.t2card'), 'flame:' + localDate());   // lit once a day; steady on a redraw
 }
 // how you score in games that end within 90 minutes of a loss (so started soon after it)
 function afterLossRate() {
@@ -1942,7 +1894,7 @@ function vGames() {
   const today = localDate(), yest = addDays(today, -1);
   const dayName = d => d === today ? '<span>Today</span>' : d === yest ? '<span>Yesterday</span>' : `<span data-notr>${shortDateL(new Date(d + 'T12:00').getTime())}</span>`; // the date stays as the phone writes it
   const wkT = snap().week, wn = wkT.wins, ln = wkT.losses0, dn = wkT.draws; // This week (js/stats.js: the last 7 days; a game against an account closed for cheating: not counted)
-  view.innerHTML = `${pageHead('Games', '<a href="#analysis" tabindex="-1"><button type="button" class="alt" style="min-height:40px">Analysis board</button></a> <a href="#import" tabindex="-1"><button type="button" style="min-height:40px">Import</button></a>')}${syncPill()}${chkLine()}
+  view.innerHTML = `${pageHead('Games', profileButton(trNow('Profile')))}<div class="row gamesacts"><a href="#analysis" tabindex="-1"><button type="button" class="alt" style="min-height:40px">Analysis board</button></a> <a href="#import" tabindex="-1"><button type="button" style="min-height:40px">Import</button></a></div>${syncPill()}${chkLine()}${fpTodayHtml()}
   ${wn + dn + ln ? `<section class="wdl"><div class="row" style="justify-content:space-between"><b>This week</b><span><span class="tag win">${wn} won</span> · <span class="tag">${dn} drawn</span> · <span class="tag loss">${ln} lost</span></span></div>
     <div class="wdlbar" aria-hidden="true"><i class="w" style="flex:${wn}"></i><i class="d" style="flex:${dn}"></i><i class="l" style="flex:${ln}"></i></div></section>` : ''}
   <div class="chips filters" id="gf">${[['all', 'All'], ['loss', 'Losses'], ['unrev', 'Losses not reviewed'], ['bl', 'With blunders']].map(([k, t]) => `<button type="button" data-f="${k}" class="${F === k ? 'on' : ''}">${t}</button>`).join('')}</div>
@@ -1957,6 +1909,7 @@ function vGames() {
   }).join('')}</div>
   ${S.games.filter(keep).length > 150 ? '<p class="note">Showing your newest 150 games.</p>' : ''}`;
   // (on a computer the list sits beside a game: both again, the focus back on the chip so Enter stays the chip's, never the summary's primary)
+  fpTodayWire();
   for (const b of view.querySelectorAll('.gmore')) b.onclick = e => { e.preventDefault(); e.stopPropagation(); const g = S.byRid[b.dataset.rid]; if (g) openShare({ tr: trNow, pref: sharePref }, gameShare(g, { lines: () => RVL.recOf(g.id).vars })); };
   for (const b of view.querySelectorAll('#gf [data-f]')) b.onclick = () => { S.gameFilter = b.dataset.f; if (!SPLIT) return vGames(); route(); const c = document.querySelector(`.dsk-list #gf [data-f="${CSS.escape(b.dataset.f)}"]`); if (c) c.focus({ preventScroll: true }); };
 }
@@ -3345,15 +3298,41 @@ function trainAct(act) {
   if (act === 'calc') calcSession(5);
   if (act === 'seeplan') { const st = BL.seeState(S.meta); S.meta.see = { ...st, plan: !st.plan }; saveMeta(); vGroup('see'); }
 }
+// Learn (the tab; its address stays #train): Puzzles, Structures (once there is one), Endgames, Lessons (docs/specs/2026-12-22-ui-plan.md, map)
+const tile = (href, k, icon, name, status) => `<a class="group" href="${href}" style="--c:${GC[k]}">${ic(icon, GC[k], 'big')}<b>${esc(name)}</b><small>${esc(status)}</small></a>`;
+const groupTile = g => tile(`#tr-${g.k}`, g.k, g.icon, g.name, g.status);
+const PUZZLE_GROUPS = ['tactics', 'calc', 'see', 'mine'];
 function vTrain() {
+  const G = trainGroups(), of = k => G.find(g => g.k === k), wk = weekFocus();
+  view.innerHTML = `${pageHead('Learn', profileButton(trNow('Profile')))}
+  <div class="groups">${tile('#puzzles', 'tactics', 'target', 'Puzzles', `Puzzle rating ${puzState().rating}`)}${wk ? tile(wk.href, 'openings', 'tree', 'Structures', wk.title) : ''}${groupTile(of('endgames'))}${groupTile(of('lessons'))}</div>`;
+}
+const subHead = (href, label, title, area, icon = '', status = '') => `<div class="pagehead sub" data-area="${area}"><a class="back" href="${href}" aria-label="${label}"><svg class="ico" viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></a>${icon}<div><h1>${esc(title)}</h1>${status ? `<small class="soft">${esc(status)}</small>` : ''}</div></div>`;
+function vPuzzles() {
   const G = trainGroups();
-  view.innerHTML = `${pageHead('Train', levelChip())}
-  <div class="groups">${G.map(g => `<a class="group" href="#tr-${g.k}" style="--c:${GC[g.k]}">${ic(g.icon, GC[g.k], 'big')}<b>${esc(g.name)}</b><small>${esc(g.status)}</small></a>`).join('')}</div>`;
-  // (no "Quick start" list: its three rows were Puzzles, Play the coach and the Analysis board again; each has one home, in its group)
+  view.innerHTML = `${subHead('#train', 'Back to Learn', 'Puzzles', 'tactics')}
+  <div class="groups">${PUZZLE_GROUPS.map(k => groupTile(G.find(g => g.k === k))).join('')}</div>`;
+}
+// Profile > Extras: playing for practice, the boss, and the rest that was on Today or Train
+function vExtras() {
+  const boss = todaysBoss(), rows = [
+    ...trainGroups().find(g => g.k === 'play').rows,
+    boss && { href: '#boss', icon: 'fire', t: 'Boss of the day', sub: 'A game you had won. Win it now.', right: daily().bossDone ? 'Done' : '' },
+    { href: '#rush', icon: 'bolt', t: 'Puzzle Rush', sub: '3 min, 5 min or Survival' },
+    { href: '#vision', icon: 'search', t: 'Board vision', sub: 'One-minute drills' },
+    { href: '#blind', icon: 'spark', t: 'Blindfold', sub: `Moves in your head · level ${S.meta.blindLevel || 1}` },
+    S.games.length && { href: '#roast', icon: 'history', t: 'Weekly roast', sub: 'Your week, move by move' },
+    { href: '#trophies', icon: 'crown', t: 'Trophy wall', sub: 'Only-moves you found in real games' },
+    S.games.length && { href: '#warmup', icon: 'sun', t: 'Warm-up', sub: 'Before a rated game · 3 min' },
+    { href: '#import', icon: 'history', t: 'Import games', sub: 'Play on Chess.com, then import them here.' },
+  ].filter(Boolean);
+  view.innerHTML = `${subHead('#me', 'Back to Profile', 'Extras', 'play')}
+  <div class="list">${rows.map(x => trRow(x, GC.play)).join('')}</div>`;
 }
 function vGroup(k) {
   const g = trainGroups().find(x => x.k === k); if (!g) return go('train');
-  view.innerHTML = `<div class="pagehead sub" data-area="${k === 'see' ? 'calc' : k}"><a class="back" href="#train" aria-label="Back to Train"><svg class="ico" viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></a>${ic(g.icon, GC[k], 'big')}<div><h1>${esc(g.name)}</h1><small class="soft">${esc(g.status)}</small></div></div>
+  const [up, label] = PUZZLE_GROUPS.includes(k) ? ['#puzzles', 'Back to Puzzles'] : k === 'play' ? ['#extras', 'Back to Extras'] : ['#train', 'Back to Learn'];
+  view.innerHTML = `${subHead(up, label, g.name, k === 'see' ? 'calc' : k, ic(g.icon, GC[k], 'big'), g.status)}
   <div class="list">${g.rows.map(x => trRow(x, GC[k])).join('')}</div>`;
   for (const b of view.querySelectorAll('[data-act]')) b.onclick = () => trainAct(b.dataset.act);
 }
@@ -3386,7 +3365,9 @@ function vOpenings() {
   const rm = SR.useStarter(S.meta), own = SR.hasOwn(S.meta);
   const repSwitch = `<section class="card" id="repmode"><h2>Your repertoire</h2><div class="opts two">${[['starter', 'Starter', 'Simple, solid lines for 800 to 1400'], ['own', 'My own', own ? 'The trees made for you' : 'None yet']].map(([k, t, sub]) => `<button type="button" class="opt ${(k === 'starter') === rm ? 'on' : ''}" data-rm="${k}" aria-pressed="${(k === 'starter') === rm}" ${k === 'own' && !own ? 'disabled' : ''}><b>${t}</b><span>${sub}</span></button>`).join('')}</div>
     <p class="note" style="margin-top:8px">${rm ? 'The starter repertoire: a few simple openings, every move checked by the engine. Your own trees and their progress are kept when you switch.' : 'Your own trees. Switch to the starter repertoire any time: your progress stays.'}</p></section>`;
-  view.innerHTML = `${pageHead('Openings', levelChip())}
+  const X = preps.length ? dayState().X : null, plines = X ? [X.prepNote, X.prepFull].filter(Boolean) : [];
+  view.innerHTML = `${pageHead('Openings', profileButton(trNow('Profile')))}
+  ${prepTodayHtml()}${plines.map(t => `<p class="note pnote">${esc(t)}</p>`).join('')}
   ${repSwitch}
   <div class="tcards">${activeTrees().map(card).join('')}</div>
   ${preps.length ? `<h2 class="sectitle" id="prephead">Prep</h2><div class="tcards" id="prepcards">${preps.map(prepCard).join('')}</div>` : ''}
@@ -3405,6 +3386,7 @@ function vOpenings() {
     if (off[k]) delete off[k]; else off[k] = true;
     saveMeta(); vOpenings();
   };
+  prepTodayWire();
 }
 /* ---- opponent scout: his online games against your trees ---- */
 const scoutCache = new Map();
@@ -3868,7 +3850,7 @@ function prepSparSummary(sess) {
   for (const b of view.querySelectorAll('[data-r]')) b.onclick = () => { const r = rs[+b.dataset.r]; if (r.record) { sess.i = +b.dataset.r; sparAnalyse(sess, r); } };
 }
 
-/* -- Today: a dated prep until its day -- */
+/* -- Openings: a dated prep until its day -- */
 function prepTodayHtml() {
   const list = prepsToday(); if (!list.length || !hasRep()) return '';
   return list.map(p => {
@@ -3879,7 +3861,7 @@ function prepTodayHtml() {
   }).join('');
 }
 function prepTodayWire() {
-  for (const b of view.querySelectorAll('[data-pdis]')) b.onclick = () => { const p = prepById(b.dataset.pdis); if (p) { p.dismissed = true; prepSave(p); } vToday(); };
+  for (const b of view.querySelectorAll('[data-pdis]')) b.onclick = () => { const p = prepById(b.dataset.pdis); if (p) { p.dismissed = true; prepSave(p); } route(); };
   for (const b of view.querySelectorAll('[data-pdrill]')) b.onclick = () => { const p = prepById(b.dataset.pdrill); if (p) prepDrill(p); };
   for (const b of view.querySelectorAll('[data-pspar]')) b.onclick = () => { const p = prepById(b.dataset.pspar); if (p) prepSparStart(p); };
 }
@@ -9326,7 +9308,9 @@ function detailsCard() {
     ${row('me-level', 'Level and rank', `<span>${esc(SX.lvText(lv))}</span> · <span>${esc(rk.name)}</span>`)}
     ${hasRep() ? row('me-lines', 'Lines', 'Your opening lines learned') : ''}
     ${row('trophies', 'Trophy wall', 'Only-moves you found in real games', bestTrophies(999).length)}
-    ${row('me-data', 'Your data', 'Backup, and your Chess.com account')}</div></section>`;
+    ${row('me-data', 'Your data', 'Backup, and your Chess.com account')}
+    ${row('extras', 'Extras', 'Play the coach, the boss, rush and more')}
+    ${row('settings', 'Settings', 'Hours a day, look, sounds, account')}</div></section>`;
 }
 // Past weeks: the calendar weeks, named by their dates (js/stats.js calWeeks): the bars and the rows read the same weeks, and each row opens its roast
 function weeksBars(weeks) {
@@ -9508,7 +9492,9 @@ async function vRoast(arg) {
 function vProgress(sub) {
   if (sub) return meSub(sub);
   const sn = snap(), m = focusSpots();
-  view.innerHTML = `${pageHead(profName() || 'Me', `<div class="phr">${modeBtn()}<a href="#settings" class="gear" aria-label="Settings"><svg class="ico" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg><span>Settings</span></a></div>`)}
+  const learned = learnedDays();
+  view.innerHTML = `<div class="probar">${backButton(trNow('Back'))}</div>${pageHead(profName() || 'Profile', `<div class="phr">${modeBtn()}<a href="#settings" class="gear" aria-label="Settings"><svg class="ico" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg><span>Settings</span></a></div>`)}
+  ${learned > 0 ? `<p class="t2streak">${esc(learned === 1 ? 'Learned first: 1 day' : `Learned first: ${learned} days`)}</p>` : ''}
   <div class="mepage" id="mepage">
   ${meTop(sn)}
   ${focusCard(m)}
@@ -9516,6 +9502,7 @@ function vProgress(sub) {
   ${weekCard(sn)}
   ${detailsCard()}
   </div>`;
+  wireBack();
   wireFocus(m);
   { const mb = $('#modebtn'); if (mb) { syncModeBtn(); mb.onclick = () => setPref('mode', MODE_NEXT[PREF.mode] || 'dark'); } } // one tap: Auto -> Dark -> Light -> Auto
   rankCheck();
@@ -9717,9 +9704,6 @@ function skillPlanEntry(must) {
   const e = SKL.skillEntry(sw.pick, (must || []).map(x => x.key), material);
   return e && { ...e, n: daily().skillDone === sw.pick ? 0 : e.n, label: `${KT.weekChip} ${SX.skillName(sw.pick)}` };
 }
-const skillChipHtml = () => { const sw = curSkillWeek(); return `<span>${esc(KT.weekChip)}</span> <span>${esc(SX.skillName(sw && sw.pick))}</span>`; };
-// a focus spot of the picked skill: its Must chip is tagged (and no entry is added)
-const skillSpotTag = id => { const sw = curSkillWeek(); return sw && sw.pick && String(id).startsWith('must:') && SKL.focusSkill(String(id).slice(5)) === sw.pick ? ` <span class="sktag">${esc(KT.weekTag)}</span>` : ''; };
 // "Train it now" (the detail) and the plan's entry: the entry column's task; from the plan, its session marks the entry done (paceStart)
 function skillStart(id, fromPlan = false) {
   S.fromPlan = !!fromPlan; S.skillRun = fromPlan ? { id, at: Date.now() } : null;
@@ -10113,6 +10097,8 @@ function vSettings() {
   view.innerHTML = `${topbar('Settings', { close: 'me' })}
   <section class="card" id="lookcard" style="margin-top:8px"><h2>Look</h2><div class="lookopts">${LOOK_IDS.map(lookOpt).join('')}</div>
     <h3 class="sectitle">Colours</h3><p class="note" style="margin:0 0 8px">Light, dark, or the phone's own setting. It applies to every look and every set.</p><div class="opts" id="modeopts">${[['auto', 'Auto'], ['light', 'Light'], ['dark', 'Dark']].map(([v, l]) => opt('mode', v, l, `<b class="aa" data-notr>${v === 'auto' ? '◐' : v === 'light' ? '○' : '●'}</b>`)).join('')}</div></section>
+  <section class="card" id="hourscard"><h2>Training a day</h2><div class="chips" id="hrsset" role="group" aria-label="Training a day">${PL.HOURS.map(h => `<button type="button" data-h="${h}" class="${h === dayHours() ? 'on' : ''}" aria-pressed="${h === dayHours()}">${getLang() === 'he' ? heHours(h) : h === 0.5 ? '30 min' : h === 1 ? '1 hour' : h + ' hours'}</button>`).join('')}</div>
+    <p class="note" style="margin-top:8px">Fewer hours give fewer and shorter steps: learning first, then games.</p></section>
   ${soundsCard()}
   ${coachCard()}
   ${!profOn ? `<p class="note" style="margin-top:8px">${store.storageMode() === 'db' ? 'Profiles could not be loaded right now. Reopen the app to manage them.' : 'Profiles need you to be signed in.'}</p>` : ''}
@@ -10161,6 +10147,10 @@ function vSettings() {
   const draw = () => { if (board) board.destroy(); board = new Board($('#b'), { fen: FEN, orientation: 'w' }); board.lastMove('d1h5'); board.arrow('h5f7', 'good'); };
   draw();
   markMode();
+  for (const b of view.querySelectorAll('#hrsset button')) b.onclick = () => {
+    S.meta.dayHours = Number(b.dataset.h); saveMeta();
+    for (const o of view.querySelectorAll('#hrsset button')) { o.classList.toggle('on', o === b); o.setAttribute('aria-pressed', o === b); }
+  };
   for (const b of view.querySelectorAll('.lookopt[data-pick]')) b.onclick = () => {
     setLook(b.dataset.pick);
     for (const o of view.querySelectorAll('.lookopt')) { o.classList.toggle('on', o === b); o.setAttribute('aria-pressed', o === b); }

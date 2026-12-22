@@ -39,8 +39,8 @@
 [data-look=club] h1,[data-look=club] h2,[data-look=club] h3{font-weight:500;letter-spacing:-.005em}
 [data-look=club] .pagehead h1{font-size:calc(30px*var(--desk-scale,1))}
 [data-look=club] .pagehead.sub h1{font-size:calc(26px*var(--desk-scale,1))}
-[data-look=club] .card > h2,[data-look=club] .card > h3,[data-look=club] .sectitle,[data-look=club] .donebox summary h2{font:700 calc(12.5px*var(--desk-scale,1))/1.4 var(--f-body);letter-spacing:.14em;text-transform:uppercase;color:var(--soft)}
-[data-look=club].rtl .card > h2,[data-look=club].rtl .card > h3,[data-look=club].rtl .sectitle,[data-look=club].rtl .donebox summary h2{letter-spacing:0;font-size:calc(14px*var(--desk-scale,1))}
+[data-look=club] .card > h2,[data-look=club] .card > h3,[data-look=club] .sectitle{font:700 calc(12.5px*var(--desk-scale,1))/1.4 var(--f-body);letter-spacing:.14em;text-transform:uppercase;color:var(--soft)}
+[data-look=club].rtl .card > h2,[data-look=club].rtl .card > h3,[data-look=club].rtl .sectitle{letter-spacing:0;font-size:calc(14px*var(--desk-scale,1))}
 [data-look=club] .num,[data-look=club] .stat b,[data-look=club] .big,[data-look=club] .rvacc b{font-weight:500;font-variant-numeric:lining-nums tabular-nums}
 [data-look=club] .big,[data-look=club] .rvacc b{color:var(--acc-text);letter-spacing:-.01em}[data-look=club] .big{font-size:calc(42px*var(--desk-scale,1))}
 [data-look=club] .stat b{font-size:calc(26px*var(--desk-scale,1))}
@@ -69,9 +69,9 @@
 [data-look=club] .topbar .progress i{background:var(--acc);box-shadow:0 0 8px var(--glow)}
 
 /* surfaces: one hairline instead of a fill change */
-[data-look=club] .list,[data-look=club] .stat,[data-look=club] .xpbar,[data-look=club] .wdl,[data-look=club] .compare,[data-look=club] .rvacc > div,[data-look=club] .rvtab,[data-look=club] .vrow,[data-look=club] .tile,[data-look=club] .item,[data-look=club] .lvchip,[data-look=club] .gear,[data-look=club] .modebtn,[data-look=club] .savestate,[data-look=club] .leavebar,[data-look=club] .sheet{box-shadow:inset 0 0 0 1px var(--line)}
+[data-look=club] .list,[data-look=club] .stat,[data-look=club] .xpbar,[data-look=club] .wdl,[data-look=club] .compare,[data-look=club] .rvacc > div,[data-look=club] .rvtab,[data-look=club] .vrow,[data-look=club] .tile,[data-look=club] .item,[data-look=club] .gear,[data-look=club] .modebtn,[data-look=club] .savestate,[data-look=club] .leavebar,[data-look=club] .sheet{box-shadow:inset 0 0 0 1px var(--line)}
 [data-look=club] .list > .item{background:transparent;box-shadow:none}
-[data-look=club] .pblock > .item{background:transparent;box-shadow:none}
+
 [data-look=club] .savestate,[data-look=club] .leavebar{box-shadow:inset 0 0 0 1px var(--line),0 8px 24px -8px var(--shadow)}
 [data-look=club] a.item[href]::after,[data-look=club] button.item::after{border-width:0 1.5px 1.5px 0}
 [data-look=club] .group,[data-look=club] .tcard{border-color:var(--line)}
@@ -89,24 +89,11 @@
 [data-look=club] .hero.next .eyebrow span:first-child{color:var(--club-brass);font-weight:700;font-size:calc(12.5px*var(--desk-scale,1));letter-spacing:.16em;text-transform:uppercase}
 [data-look=club].rtl .hero.next .eyebrow span:first-child{letter-spacing:0;font-size:calc(14px*var(--desk-scale,1))}
 [data-look=club] .hero.next h2{font-weight:500;font-size:calc(23px*var(--desk-scale,1));color:var(--club-felt-ink)}
-[data-look=club] .hero.next p,[data-look=club] .hero.next .nxmin{color:var(--club-felt-soft)}
+[data-look=club] .hero.next p{color:var(--club-felt-soft)}
 [data-look=club] .hero.next .ic{background:color-mix(in srgb,var(--club-felt-ink) 9%,transparent);color:var(--club-brass);box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--club-brass) 30%,transparent)}
 [data-look=club] .hero.next .progress{height:4px;background:color-mix(in srgb,var(--club-felt-soft) 28%,transparent)}
 [data-look=club] .hero.next .progress i{background:var(--club-brass);box-shadow:0 0 8px var(--club-brass)}
-[data-look=club] .hero.next .musttag{background:transparent;color:var(--club-brass);box-shadow:inset 0 0 0 1px var(--club-brass)}
-[data-look=club] .list.plan{background:transparent;box-shadow:none;border-radius:0;overflow:visible}
-[data-look=club] .list.plan > .item + .item,[data-look=club] .plan .brk{border-top-color:var(--line)}
-[data-look=club] .plan .check{border-width:1.5px;border-color:var(--line-2)}
-[data-look=club] .plan .done .check{background:transparent;border-color:var(--brand);color:var(--acc-text)}
-[data-look=club] .plan .done b{text-decoration:line-through;text-decoration-color:var(--brand);text-decoration-thickness:1px}
-[data-look=club] .plan .tag{font:500 calc(15px*var(--desk-scale,1))/1.2 var(--f-num);color:var(--soft);font-variant-numeric:lining-nums tabular-nums}
-[data-look=club] .plan .now .tag{color:var(--ink)}
-[data-look=club] .plan .pb .urg{color:var(--acc-text)}
-[data-look=club] .plan .pb .urg::before{content:"";display:inline-block;width:6px;height:6px;border-radius:50%;background:var(--acc-text);margin-inline-end:6px;vertical-align:2px;box-shadow:0 0 6px var(--glow)}
-[data-look=club] .plan .now,[data-look=club] .plan .must.now{box-shadow:inset 2px 0 0 var(--brand);background:linear-gradient(90deg,color-mix(in srgb,var(--brand) 10%,transparent),transparent 70%)}
-[data-look=club].rtl .plan .now,[data-look=club].rtl .plan .must.now{box-shadow:inset -2px 0 0 var(--brand);background:linear-gradient(270deg,color-mix(in srgb,var(--brand) 10%,transparent),transparent 70%)}
-[data-look=club] .musttag{background:transparent;color:var(--acc-text);box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--brand) 70%,transparent);letter-spacing:.06em;text-transform:uppercase;padding:1px 8px}
-[data-look=club].rtl .musttag{letter-spacing:0}
+
 [data-look=club] .wk-dot{background:var(--brand);box-shadow:0 0 6px var(--glow)}
 
 /* chips, the move list, the level ring, progress */
@@ -114,7 +101,7 @@
 [data-look=club] .moves button{border-radius:99px}
 [data-look=club] .moves button.cur[class],[data-look=club] .linemoves .now,[data-look=club] .linemoves span.view{background:var(--tonal-2);color:var(--ink);box-shadow:inset 0 0 0 1px var(--acc)}
 [data-look=club] .linemoves span{border-radius:99px}
-[data-look=club] .lvchip{font-weight:600}
+
 [data-look=club] .ring{background:conic-gradient(var(--brand) calc(var(--p)*1%),var(--line-2) 0);filter:drop-shadow(0 0 4px var(--glow))}
 [data-look=club] .ring b{color:var(--acc-text);font-size:calc(17px*var(--desk-scale,1))}
 [data-look=club] .progress i{background:var(--brand);box-shadow:0 0 8px var(--glow)}
@@ -191,5 +178,4 @@
   --mk-promo:#1f3a2e;--mk-promo-op:0.92;--mk-promo-line:#c8a45d;--mk-hover:#e8c987;--mk-ghost:drop-shadow(0 8px 12px #00000080);--mk-badge:drop-shadow(0 1px 3px #000000a6);--mk-lb-op:0.4;
 }
 /* Today's blocks (docs/specs/2026-12-19-today-plan.md): the block, not its rows, carries the look's mark for the next one */
-[data-look=club] .list.plan > .pblock.now > .pbh,[data-look=club] .list.plan > .pblock.now > .pbb{box-shadow:none}
-[data-look=club] .list.plan > .pblock > .pbb{background:transparent}
+

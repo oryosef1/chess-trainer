@@ -11,6 +11,7 @@ main:has(> .t2){padding:8px 16px calc(var(--tabs-h) + env(safe-area-inset-bottom
 .t2info,.t2day{display:flex;flex-direction:column;gap:8px}
 .t2info > *{margin:0}
 .t2info .banner,.t2info .syncpill,.t2info .btnlink,.t2info .hero{font-size:calc(14px*var(--desk-scale,1));margin:0}
+.t2info .btnlink{background:var(--surface);color:var(--ink);box-shadow:inset 0 0 0 1.5px var(--line-2)}   /* (one main button a page) */
 .t2 .chk:not(:has(.chkbad)){display:none}
 .t2streak{font-size:calc(14px*var(--desk-scale,1));color:var(--soft)}
 .t2note{padding:10px 14px;border-radius:var(--r);background:var(--surface);box-shadow:inset 0 0 0 1.5px var(--line-2);font-weight:600}
@@ -63,6 +64,13 @@ main:has(> .t2){padding:8px 16px calc(var(--tabs-h) + env(safe-area-inset-bottom
 .t2ticks li{display:flex;align-items:center;gap:12px;min-height:48px;padding:8px 14px}
 .t2ticks li + li{border-top:1px solid var(--line)}
 .t2 .remind{font-size:calc(14px*var(--desk-scale,1))}
+
+/* what moved off Today: Games' two buttons under its title, the hours in Settings, Profile's way back */
+.gamesacts{display:flex;justify-content:flex-end;gap:8px;margin:0 0 10px}
+.gamesacts button{min-height:44px}
+.probar{display:flex;margin:0 0 4px}
+.probar .t2back{width:44px;height:44px;min-height:44px;padding:0;border-radius:50%;display:grid;place-items:center;color:var(--ink);background:var(--tonal)}
+#hrsset button{min-height:44px}
 
 /* short phones: tighter, so the day still fits */
 @media (max-height:700px){
