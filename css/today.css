@@ -51,6 +51,7 @@ main:has(> .t2){padding:8px 16px calc(var(--tabs-h) + env(safe-area-inset-bottom
 .probtn svg,.t2back svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
 
 /* the game's page and "Day done": their own header, no tabs on a phone */
+html.rtl .t2back svg{transform:scaleX(-1)}   /* back points to the start side: right in Hebrew */
 .t2head .t2back + h1{flex:1;font-size:calc(20px*var(--desk-scale,1))}
 .t2card{background:var(--surface);border-radius:var(--r);box-shadow:inset 0 0 0 1px var(--line);padding:16px;text-align:center}
 .t2 .t2card h2{font-size:calc(17px*var(--desk-scale,1))}

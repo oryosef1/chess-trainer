@@ -11,7 +11,7 @@ export const HE_WEEKLY = {
   'Better: fewer hanging pieces a game than usual.': 'שיפור: פחות כלים תלויים למשחק מהרגיל.',
   'Better: fewer missed threats a game than usual.': 'שיפור: פחות איומים שפספסת למשחק מהרגיל.',
   'Better: fewer bad trades a game than usual.': 'שיפור: פחות חילופים גרועים למשחק מהרגיל.',
-  'Better: you walked into fewer tactics a game than usual.': 'שיפור: נפלת לפחות טקטיקות למשחק מהרגיל.',
+  'Better: you walked into fewer tactics a game than usual.': 'שיפור: פחות נפילות לטקטיקות למשחק מהרגיל.',
   'Better: fewer missed wins a game than usual.': 'שיפור: פחות ניצחונות שפספסת למשחק מהרגיל.',
   'Better: fewer of his mistakes let go a game than usual.': 'שיפור: פחות טעויות שלו שלא ניצלת למשחק מהרגיל.',
   'Better: fewer winning positions slipped a game than usual.': 'שיפור: פחות עמדות מנצחות שחמקו למשחק מהרגיל.',
