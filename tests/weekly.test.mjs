@@ -141,24 +141,35 @@ test('a missed threat, a missed punishment and a trade are told apart as in the 
 /* ---------- better than usual ---------- */
 test('"better" needs enough games, a real habit before and a clear fall', () => {
   const cls = {};
-  const base = fill(cls, 'b', '2026-11-29', 10, i => (i < 6 ? [ev('hung')] : []));
+  const half = (p, w, k) => fill(cls, p, w, 10, i => (i < k ? [ev('hung')] : []));
+  const base = [...half('b', '2026-11-29', 6), ...half('c', '2026-11-22', 6)];
   const week = (n, k) => fill(cls, 'w', LAST, n, i => (i < k ? [ev('hung')] : []));
   assert.equal(W.improved(week(5, 1), base, cls), 'hung');            // 0.2 a game against 0.6
   assert.equal(W.improved(week(5, 2), base, cls), null);              // 0.4: not under 60% of 0.6
   assert.equal(W.improved(week(4, 0), base, cls), null);              // too few games in the week
-  assert.equal(W.improved(week(5, 0), base.slice(0, 9), cls), null);  // too few games before
+  assert.equal(W.improved(week(5, 0), base.slice(0, 19), cls), null); // too few games before
   assert.equal(W.improved(week(5, 0), base, cls, 'hung'), null);      // never the one named as costliest
-  const rare = fill(cls, 'r', '2026-11-29', 10, i => (i < 3 ? [ev('hung')] : []));
-  assert.equal(W.improved(week(5, 0), rare, cls), null);              // 3 moves in 10 games is not a habit
+  const rare = [...half('r', '2026-11-29', 2), ...half('s', '2026-11-22', 1)];
+  assert.equal(W.improved(week(5, 0), rare, cls), null);              // 3 moves are not a habit
+});
+
+test('"usual" is never one week, nor a handful of games', () => {
+  const cls = {}, week = fill(cls, 'w', LAST, 6, () => []);
+  const prior = (p, w, n) => fill(cls, p, w, n, () => [ev('hung')]);
+  const better = base => W.weekSummary({ games: [...base, ...week], cls, now: NOW }).better;
+  assert.equal(better(prior('a', '2026-11-29', 40)), null);                                                // one week, however full
+  assert.equal(better([...prior('b', '2026-11-29', 30), ...prior('c', '2026-11-22', 4)]), null);           // the second week is a handful
+  assert.equal(better([...prior('d', '2026-11-29', 10), ...prior('e', '2026-11-22', 9)]), null);           // 19 games in all
+  assert.equal(better([...prior('f', '2026-11-29', 15), ...prior('g', '2026-11-22', 5)]), 'hung');         // two weeks, 20 games
 });
 
 test('"better" takes the largest fall, only from the 4 weeks before', () => {
   const cls = {};
   const week = fill(cls, 'w', LAST, 6, () => []);
-  const base = fill(cls, 'b', '2026-11-15', 10, i => [ev('hung'), ...(i < 4 ? [ev('tactic')] : [])]);
+  const base = ['2026-11-15', '2026-11-08'].flatMap((w, n) => fill(cls, 'b' + n, w, 10, i => [ev('hung'), ...(i < 4 ? [ev('tactic')] : [])]));
   const s = W.weekSummary({ games: [...base, ...week], cls, now: NOW });
   assert.equal(s.better, 'hung');
-  const old = fill(cls, 'o', '2026-11-01', 10, () => [ev('hung')]); // 5 weeks before: not "usual"
+  const old = ['2026-11-01', '2026-10-25'].flatMap((w, n) => fill(cls, 'o' + n, w, 10, () => [ev('hung')])); // 5 and 6 weeks before: not "usual"
   assert.equal(W.weekSummary({ games: [...old, ...week], cls, now: NOW }).better, null);
 });
 
@@ -259,7 +270,8 @@ function check(games, cls, learnDays, now) {
   if (s.better) {
     const rate = list => list.reduce((a, g) => a + costly(g, s.better).length, 0) / list.length;
     const share = list => list.filter(g => costly(g, s.better).length).length / list.length;
-    assert.ok(week.length >= 5 && base.length >= 10);
+    const weeksBefore = [1, 2, 3, 4].map(n => weekGames(base, weekAt(s.key, -n).key).filter(g => cls[g.id]).length);
+    assert.ok(week.length >= 5 && base.length >= 20 && weeksBefore.filter(n => n >= 5).length >= 2, s.key + ' ' + weeksBefore);
     assert.ok(rate(week) <= 0.6 * rate(base) && share(week) < share(base), s.key);
     assert.notEqual(s.better, s.cost && s.cost.kind);
   }
