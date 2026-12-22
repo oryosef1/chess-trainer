@@ -6,6 +6,8 @@ import { T, PER } from './structtext.js';
 import { contentId } from './resume.js';
 import { listHtml, rowHtml, PAGE } from './gamesui.js';
 import { gamesWith } from './gamestruct.js';
+import * as OWN from './ownstruct.js';
+import { slicer, idleWait } from './idle.js';
 
 export function makeStructUI(env) {
   const { S, view, $, esc, topbar, go } = env;
@@ -129,17 +131,33 @@ export function makeStructUI(env) {
   }
 
   /* ---------- day 4: his own positions: the plan in words, then the move ---------- */
-  function day4(D) {
-    const steps = [];
-    D.day4.forEach((x, i) => {
+  // His own positions of a practice day (js/ownstruct.js): kept with the day when it starts, so the day's steps stay the same until it
+  // ends. Looked for in slices, only when that day is opened.
+  async function ownFor(D, day) {
+    const state = ST.stateOf(S.meta, cur), was = OWN.kept(state, day, began);
+    if (was) return was;
+    const used = [...D.day4.map(x => x.fen), ...D.check.map(x => x.fen), ...OWN.otherDay(state, day)];
+    const items = await OWN.ownPositions(env.games(), cur, { sicilian: env.sicilian(), max: OWN.OWN_MAX['d' + day], used, pause: slicer(12) });
+    OWN.keep(S.meta, cur, day, began, items); env.saveMeta();
+    await idleWait(100);   // (the scan's last slice and the drawing of the lesson are two tasks)
+    return items;
+  }
+  const ownSrc = x => `From your game against <span data-notr>${esc(x.opp)}</span>`;
+  // a find-the-move step of one of his own positions
+  const ownStep = (x, n) => ({ t: 'find', fen: x.fen, last: x.last, title: `${T.pos} ${n}`, src: ownSrc(x), accept: x.accept, why: x.why, once: true, noHint: true, own: { played: OWN.playedOf(x) } });   // (own: app.js asks the engine about a move not in accept)
+
+  function day4(D, own) {
+    const steps = [], base = OWN.planned(D.day4, own);
+    base.forEach((x, i) => {
       const head = `${T.pos} ${i + 1}`, src = env.srcLine(x);
       steps.push({ t: 'pick', fen: x.fen, last: x.last, title: head, src, text: [x.note], q: T.wrongPlanQ, options: x.plans.map(p => ({ t: p.t, ok: !!p.ok, why: p.why })) });
       steps.push({ t: 'find', fen: x.fen, last: x.last, title: head, ask: T.nowMove, accept: x.accept, why: x.why, once: true, noHint: true });
     });
+    own.forEach((x, i) => steps.push(ownStep(x, base.length + i + 1)));
     env.course({
       name: bar(4), track: P().name, close: 'structure', steps,
       onFinish: score => {
-        const by = Object.values(score.by), right = by.reduce((n, x) => n + x.f, 0);
+        const by = Object.values(score.by).filter(x => !x.skip), right = by.reduce((n, x) => n + x.f, 0);   // (skip: a move of his the engine could not judge)
         finished(4); result(4, `${right} of ${by.length} solved`, T.dayDoneBody);
       },
     });
@@ -169,23 +187,26 @@ export function makeStructUI(env) {
   }
 
   /* ---------- day 7: eight new positions; a miss becomes a review ---------- */
-  const checkStep = (x, i, n) => ({ t: 'find', fen: x.fen, last: x.last, title: `${T.pos} ${i + 1}`, src: env.srcLine(x), accept: x.accept, why: x.why, once: true, noHint: true, key: x.key });
-  function day7(D) {
-    const steps = D.check.map((x, i) => checkStep(x, i, D.check.length));
+  const checkStep = (x, i, n) => ({ t: 'find', fen: x.fen, last: x.last, title: `${T.pos} ${i + 1}`, src: x.k ? ownSrc(x) : env.srcLine(x), accept: x.accept, why: x.why, once: true, noHint: true, key: x.key, ...(x.k ? { own: { played: OWN.playedOf(x) } } : {}) });   // (x.k: a position of his own)
+  function day7(D, own) {
+    const base = OWN.planned(D.check, own), mine = new Map(own.map(x => [`own-${x.k.replace(':', '-')}`, x]));
+    const steps = [...base.map((x, i) => checkStep(x, i)), ...[...mine].map(([key, x], i) => ({ ...ownStep(x, base.length + i + 1), key }))];
     env.course({
       name: bar(7), track: P().name, close: 'structure', steps,
       onFinish: score => {
         const today = env.localDate();
-        let right = 0, missed = 0;
+        let right = 0, missed = 0, skipped = 0;
         steps.forEach((s, i) => {
           if (!score.by[i]) return;
+          if (score.by[i].skip) { skipped++; return; }
           if (score.by[i].f) { right++; return; }
           const id = ST.reviewId(s.key, cur);
-          const item = S.deck[id] || ST.newReview(s.key, today, cur);
+          // (a position of his own is not in the structure's file: the review item carries it)
+          const item = S.deck[id] || { ...ST.newReview(s.key, today, cur), ...(mine.has(s.key) ? { pos: mine.get(s.key) } : {}) };
           S.deck[id] = item; env.grade(item, false); missed++;
         });
         finished(7, right);
-        result(7, `${right} of ${steps.length} solved`, missed ? T.missedAdded : T.allRight);
+        result(7, `${right} of ${steps.length - skipped} solved`, missed ? T.missedAdded : skipped ? T.dayDoneBody : T.allRight);
       },
     });
   }
@@ -194,7 +215,7 @@ export function makeStructUI(env) {
   async function reviewList() {
     const due = ST.dueReviews(S.deck, env.localDate()), sets = {};
     for (const id of new Set(due.map(it => it.struct))) sets[id] = new Map((await load(id)).check.map(x => [x.key, x]));
-    return due.map(it => ({ it, x: sets[it.struct].get(it.key) })).filter(q => q.x);
+    return due.map(it => ({ it, x: it.pos || sets[it.struct].get(it.key) })).filter(q => q.x);
   }
   function runReview(list) {
     if (!list.length) return go('structure');
@@ -202,10 +223,11 @@ export function makeStructUI(env) {
     env.course({
       name: T.review, track: names.size === 1 ? PER[list[0].it.struct].name : T.title, close: 'structure', steps: list.map((q, i) => checkStep(q.x, i, list.length)),
       onFinish: score => {
-        let right = 0;
-        list.forEach((q, i) => { const s = score.by[i]; if (!s) return; if (s.f) right++; env.grade(q.it, !!s.f); });
+        let right = 0, skipped = 0;   // (one the engine could not judge is not graded: it stays due)
+        list.forEach((q, i) => { const s = score.by[i]; if (!s) return; if (s.skip) { skipped++; return; } if (s.f) right++; env.grade(q.it, !!s.f); });
         env.addXP(right * 6, 'structure'); env.saveMeta();
-        env.resultScreen(T.review, 'structure', `${right} of ${list.length} solved`, `<p>${esc(right === list.length ? T.allRight : T.missedAdded)}</p>`, `<button type="button" id="back">${esc(T.back)}</button>`);
+        const total = list.length - skipped, body = right < total ? T.missedAdded : skipped ? "Couldn't check that move." : T.allRight;
+        env.resultScreen(T.review, 'structure', total ? `${right} of ${total} solved` : T.review, `<p>${esc(body)}</p>`, `<button type="button" id="back">${esc(T.back)}</button>`);
         $('#back').onclick = () => go('structure');
       },
     });
@@ -232,9 +254,10 @@ export function makeStructUI(env) {
     env.paceStart('struct', 1); env.paceCount(() => (ended ? 1 : 0));   // a day left halfway counts its time only
     if (day === 1) return day1(D);
     if (day === 2 || day === 3) return games(D, day);
-    if (day === 4) return day4(D);
     if (day === 5 || day === 6) return play(D, day);
-    return day7(D);
+    const own = await ownFor(D, day);
+    if (location.hash !== hash) return;
+    return day === 4 ? day4(D, own) : day7(D, own);
   }
   return { route };
 }

@@ -101,9 +101,11 @@ import { makeSlowUI } from './slowpzui.js'; // Slow puzzles (#slow): 5 a day, no
 import { slowStatus } from './slowpz.js';
 import { T as RCT } from './replytext.js';
 import { makeStructUI } from './structui.js';
+import { judgeOwnMove } from './ownstruct.js';
 import { makeResume, contentId } from './resume.js';
 import * as SW from './struct.js';
 import { T as SWT, PER as SWP } from './structtext.js';
+import { structureIdOf } from './gamestruct.js';
 import * as FP from './fairplay.js';
 import * as RM from './remind.js'; // the daily reminder as a calendar file (no server)
 import * as MG from './merge.js'; // merging what two devices saved (cards, deck items, settings): the start from this device's copy and the held writes
@@ -1759,7 +1761,8 @@ function dayState() {
   const input = () => ({ hours, queues, pace, mustDos: mustOpen, done: dl.blockSecs || {}, reviewSecs: dl.reviewSecs || 0, prepNeed, skill,
     games, last: unrev ? dayGame(unrev) : null, gate, breakUntil, learnedAt: (S.meta.learnDays || {})[today] || null,
     five: { on: (dl.five || 0) > (dl.full || 0), from: dl.fiveFrom || 0, items: itemsToday(dl) },
-    waitFrom: (dl.waitFrom || 0) > (dl.waitStop || 0) && !games.some(g => g.end >= dl.waitFrom) ? dl.waitFrom : 0 });   // (two stamps: daily counters merge by max)
+    waitFrom: (dl.waitFrom || 0) > (dl.waitStop || 0) && !games.some(g => g.end >= dl.waitFrom) ? dl.waitFrom : 0,   // (two stamps: daily counters merge by max)
+    week: weekReview(), now: Date.now() });
   let D = planDay(input());
   // the day's learning, once done, is kept (the streak, and "learn before you play"), whatever is played after
   if ((D.learn1Done || D.five.done) && dl.lastAt && !(S.meta.learnDays || {})[today]) { (S.meta.learnDays ||= {})[today] = dl.lastAt; saveMeta(); D = planDay(input()); }
@@ -5939,10 +5942,15 @@ function structPlay({ title, bar, sub, close, fen, me, note: [text, src], goalTe
 const hasSicilian = () => hasRep() && ['najdorf', 'dragon'].some(k => TREES[k] && !TREES[k].off);
 const structNow = () => { const ids = SW.idsFor(hasSicilian()), now = SW.currentId(S.meta, ids), id = now || ids[ids.length - 1]; return { ids, id, left: !!now, done: SW.doneCount(S.meta, id), ...SWP[id] }; };
 // Today's focus: the current structure; on the day one was finished, still that one (the next starts tomorrow)
-const weekNow = () => {
+const weekStruct = () => {
   const s = structNow(), today = localDate(), task = SW.structTask(S.meta, S.deck, today, s.ids);
-  const id = !task && !s.done ? s.ids.find(x => SW.stateOf(S.meta, x).last === today) || s.id : s.id;
-  return weekFocus({ on: true, title: SWP[id].name, task, left: s.left });
+  return { s, task, id: !task && !s.done ? s.ids.find(x => SW.stateOf(S.meta, x).last === today) || s.id : s.id };
+};
+const weekNow = () => { const { s, task, id } = weekStruct(); return weekFocus({ on: true, title: SWP[id].name, task, left: s.left }); };
+// for the order of the reviews (js/day.js reviewPick): which waiting game had this week's structure. Asked only when several wait.
+const weekReview = () => {
+  const { s, id } = weekStruct();
+  return s.left ? { name: SWP[id].name, has: gid => { const g = S.games.find(x => x.id === gid); return !!g && structureIdOf(g, hasSicilian()) === id; } } : null;
 };
 const structUI = () => STRUCT_UI || (STRUCT_UI = makeStructUI({
   S, view, $, esc, topbar, go, resultScreen, addXP, saveMeta, localDate, grade, modelScreen, at: AT, course: vCourse, playScreen: structPlay, srcLine: srcLine2, ready: seedOppReady, paceStart, paceCount, sicilian: hasSicilian, games: () => S.games, gameList: (games, shown) => gameList(games, shown),
@@ -9379,11 +9387,25 @@ function vCourse(L, i, score) {
     const c = new Chess(st.fen); let mv;
     try { mv = c.move({ from: uci.slice(0, 2), to: uci.slice(2, 4), promotion: uci[4] || 'q' }); } catch (e) { return; }
     board.disable();
-    if (st.accept.includes(mv.san)) {
+    let verdict = st.accept.includes(mv.san) ? 'right' : 'wrong', also = false;
+    // a position of his own (js/ownstruct.js): the stored analysis may not name every good move, so the engine looks before anything is
+    // said or kept; the move he played in the game needs no look
+    if (verdict === 'wrong' && st.own && mv.san !== st.own.played) {
+      await board.play(uci, false); if (left()) return;
+      const slow = setTimeout(() => { if (!left()) $('#msg').textContent = 'Checking your move…'; }, 300);
+      verdict = await judgeOwnMove(st.fen, mv.san, st.accept[0], engine.search);
+      clearTimeout(slow); if (left()) return;
+      also = verdict === 'right';
+    }
+    if (verdict === 'unknown') {   // not scored, also when he comes back to it: the better move is shown, his is not called wrong
+      if (!score.by[i]) { score.by[i] = { f: 0, skip: true }; keep(); }
+      return shownAfter(uci, mv.san, true);
+    }
+    if (verdict === 'right') {
       rec(tries ? 0 : 1); open = false; shownU = mv.from + mv.to + (mv.promotion || '');
-      sfx.good(); buzz(30); await board.play(uci, false);
+      sfx.good(); buzz(30); if (!also) await board.play(uci, false);
       if (left()) return;
-      $('#msg').className = 'msg ok'; $('#msg').textContent = `${mv.san}: right.`;
+      $('#msg').className = 'msg ok'; $('#msg').textContent = also ? T.rightAlt(st.accept[0]) : `${mv.san}: right.`;
       $('#why').innerHTML = `<div class="helpbox">${[].concat(st.why).map(t => `<p>${esc(t)}</p>`).join('')}</div>`;
       $('#cnext').disabled = false; if ($('#chint')) $('#chint').disabled = true; showBelowBoard($('#why'));
       return;
@@ -9400,13 +9422,14 @@ function vCourse(L, i, score) {
     board.enable(me);
   }
   // one try (a check, or the move of a plan already picked): what is wrong with his move, then the right one with its reason
-  async function shownAfter(uci, san) {
+  async function shownAfter(uci, san, unsure = false) {
     open = false; const sid = SID;
-    $('#msg').className = 'msg bad'; $('#msg').textContent = `${san} is not it.`;
+    $('#msg').className = unsure ? 'msg' : 'msg bad'; $('#msg').textContent = unsure ? "Couldn't check that move." : `${san} is not it.`;
     await board.set(st.fen, false); if (left()) return; paint();
     const a = new Chess(st.fen).move(st.accept[0]); board.arrow(a.from + a.to, 'good');
     $('#why').innerHTML = `<div class="helpbox"><p><b><span>The move:</span> <span data-notr>${esc(st.accept[0])}</span></b></p>${[].concat(st.why).map(t => `<p>${esc(t)}</p>`).join('')}</div>`;
     $('#cnext').disabled = false; showBelowBoard($('#why'));
+    if (unsure) return;
     const wrong = await whyNotMove(st.fen, uci, me);
     if (sid === SID && wrong && $('#why')) $('#why').insertAdjacentHTML('afterbegin', `<div class="helpbox warn"><p>${esc(wrong)}</p></div>`);
   }

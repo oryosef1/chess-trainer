@@ -91,14 +91,28 @@ export function day(o) {
     five: { on: !!five.on, done: fiveDone, offer }, done: allDone, unreviewed: unrev.length };
 }
 
+// Which of the games waiting for review (oldest first) comes now. A game just played comes first ("you remember it best"); once none
+// is that fresh, the newest with this week's structure (docs/specs/2026-12-22-structures.md). week: { name, has(id) }, or nothing.
+// -> { game, week: the structure's name when it is why this game is the one, else '' }
+export const JUST_PLAYED_MS = 3600e3;
+export function reviewPick(unrev, { week = null, now = 0 } = {}) {
+  const newest = unrev[unrev.length - 1];
+  if (unrev.length > 1 && week && !(now - newest.end < JUST_PLAYED_MS)) {
+    for (let i = unrev.length - 1; i >= 0; i--) if (week.has(unrev[i].id)) return { game: unrev[i], week: week.name };
+  }
+  return { game: newest, week: '' };
+}
+
 const step = (kind, label, why, more) => ({ kind, label, why, ...more });
 const gameStepOf = (i, shape) => (i < shape.games1 || !shape.games2 ? 'games1' : 'games2');
 
 // the one next thing: { kind: review | waiting | five | full | learn | play | break | done, label, why, step, ... }
 function nextOf({ o, shape, one, two, games, unrev, steps, learn1Done, five, fiveDone, gate, total, checking }) {
   if (unrev.length) {
-    const g = unrev[unrev.length - 1], i = games.findIndex(x => x.id === g.id);
+    const pick = reviewPick(unrev, o), g = pick.game, i = games.findIndex(x => x.id === g.id);
     const more = { game: g, step: i >= 0 ? gameStepOf(i, shape) : learn1Done && shape.games1 ? 'games1' : 'learn1' }; // (an earlier day's game is not one of today's)
+    // chosen for the week's structure: its own line says so, in place of the why
+    if (pick.week) return step('review', g === unrev[unrev.length - 1] ? 'Review last game' : i < 0 ? 'Review that game' : `Review game ${i + 1}`, '', { ...more, week: pick.week });
     if (unrev.length > 1) return step('review', 'Review last game', 'you remember it best.', more);
     if (i < 0) return step('review', 'Review last game', 'no new game before this.', more);
     if (!learn1Done) return step('review', 'Review that game', 'do it while you remember it.', more);
