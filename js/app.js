@@ -1886,7 +1886,7 @@ function afterLossRate() {
 function villainRow(x) {
   const pct = x.base ? Math.min(100, Math.round(x.rate / (x.base * 2) * 100)) : 0;
   const better = x.trend !== 'worse';
-  return `<div class="vrow" role="button" tabindex="0" data-vk="${x.k}" style="cursor:pointer"><div class="row" style="justify-content:space-between"><b>${esc(x.name)}</b><span class="tag ${x.trend === 'better' ? 'win' : x.trend === 'worse' ? 'loss' : ''}">${x.retired ? 'Retired' : x.trend === 'better' ? 'Better this week' : x.trend === 'worse' ? 'Worse this week' : 'Steady'}</span></div>
+  return `<div class="vrow" role="button" tabindex="0" data-vk="${x.k}" style="cursor:pointer"><div class="row" style="justify-content:space-between"><b>${esc(x.name)}</b>${x.few ? '' : `<span class="tag ${x.trend === 'better' ? 'win' : x.trend === 'worse' ? 'loss' : ''}">${x.retired ? 'Retired' : x.trend === 'better' ? 'Better this week' : x.trend === 'worse' ? 'Worse this week' : 'Steady'}</span>`}</div>
     <div class="meter" role="img" aria-label="${esc(x.name)} level"><i class="${better ? 'good' : ''}" style="width:${pct}%"></i></div>
     <small class="soft">${esc(x.you)}. ${x.rec} this week: ${x.rate.toFixed(2)} a game, usually ${x.base.toFixed(2)}. <b>Tap to drill it.</b></small></div>`;
 }
@@ -6170,7 +6170,7 @@ function blindStep(level, list, i, right) {
 function vWeek() {
   const sn = snap(), a = sn.week, b = sn.prev, R = sn.recent, r = a.rating, f = SX.perGameText;
   const spark = R.elo.length > 1 ? `${ratingLine(R, 70)}<p class="note" style="margin:0" data-st="recent-line">Last ${R.n} games: ${R.lo} to ${R.hi}, now ${R.now}</p>` : '';
-  const vs = sn.villains.filter(v => v.total);
+  const vs = sn.villains.filter(v => v.total && !v.few);
   const better = vs.filter(v => v.rate < v.base).sort((x, y) => (x.rate - x.base) - (y.rate - y.base))[0];
   const worse = vs.filter(v => v.rate > v.base).sort((x, y) => (y.rate - y.base) - (x.rate - x.base))[0];
   // training: the days of this week's window (today's numbers are still in daily(), not yet in the history)

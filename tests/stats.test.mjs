@@ -78,11 +78,18 @@ test('your last 40 games: the line, rating now and +N follow the A → B rule ov
 test('the weak-spot kinds: costly moves (15% or more, not deep) by FIX_KEY, the same count for the focus, the villains and the roast', () => {
   const evs = [ev('missed', { oppJustBlundered: true }), ev('missed'), ev('trade'), ev('miscount'), ev('tactic', { thr: 'missed' }), ev('hung', { sev: 'mistake' }), ev('deep')];
   assert.deepEqual(SX.kindCounts([{ id: 'a' }], { a: { events: evs } }), { punish: 1, missed: 1, miscount: 2, ignored: 1 });
-  const s = mini([['old', 1, { events: [ev('hung'), ev('hung')] }], ['new', 14, { events: [ev('hung'), ev('missed', { oppJustBlundered: true })] }], ['n2', 13]]);
+  const s = mini([['old', 1, { events: [ev('hung'), ev('hung')] }], ['new', 14, { events: [ev('hung'), ev('missed', { oppJustBlundered: true })] }], ['n2', 13], ['n3', 13], ['n4', 12], ['n5', 12]]);
   const v = SX.villains(s), hung = v.find(x => x.k === 'hung'), pun = v.find(x => x.k === 'punish');
   assert.deepEqual(v.map(x => x.k).sort(), [...SX.KINDS].sort()); // one row per glossary kind: no 'trade', 'punish' apart from 'missed'
-  assert.equal(hung.total, 3); assert.equal(hung.rec, 1); assert.equal(hung.rate, 1 / 2); assert.equal(hung.base, 2); assert.equal(hung.trend, 'better');
+  assert.equal(hung.total, 3); assert.equal(hung.rec, 1); assert.equal(hung.rate, 1 / 5); assert.equal(hung.base, 2); assert.equal(hung.trend, 'better');
   assert.equal(pun.name, 'Unpunished mistakes'); assert.equal(pun.trend, 'worse'); assert.equal(v.find(x => x.k === 'missed').total, 0);
+});
+
+test('a week off is not progress: under 5 games this week nothing is better, worse or beaten', () => {
+  const old = ['old', 1, { events: [ev('hung'), ev('hung')] }], clean = n => Array.from({ length: n }, (_, i) => ['c' + i, 14, { hour: 8 + i }]);
+  const hung = rows => SX.villains(mini([old, ...rows])).find(x => x.k === 'hung');
+  for (const n of [0, 1, 4]) { const x = hung(clean(n)); assert.equal(x.few, true); assert.equal(x.trend, 'steady'); assert.equal(x.retired, false); }
+  const x = hung(clean(5)); assert.equal(x.few, false); assert.equal(x.trend, 'better'); assert.equal(x.retired, true);
 });
 
 test('the focus: 3 spots, at most one opening spot, kept for the week while each still has material', () => {

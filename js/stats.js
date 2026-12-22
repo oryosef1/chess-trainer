@@ -145,10 +145,11 @@ export const weekStats = (save, w) => statsOf(save, save.games.filter(g => inWin
 export const perGameText = v => (v == null ? '–' : v.toFixed(2));
 
 /* ---------- the villains: each kind this week against usually ---------- */
-// -> [{ k, name, you, total, rec (this week), rate (a game this week), base (usually: a game before this week), trend, last, retired, games }],
+export const VILLAIN_MIN = 5; // under this many games this week nothing is called better, worse or beaten: a week off is not progress
+// -> [{ k, name, you, total, rec (this week), rate (a game this week), base (usually: a game before this week), trend, last, retired, games, few }],
 // the worst rate first
 export function villains(save) {
-  const now = save.now ?? Date.now(), W = rollingWeek(now, 0), all = save.games, recent = all.filter(g => inWin(g, W)), older = all.length - recent.length;
+  const now = save.now ?? Date.now(), W = rollingWeek(now, 0), all = save.games, recent = all.filter(g => inWin(g, W)), older = all.length - recent.length, few = recent.length < VILLAIN_MIN;
   const by = Object.fromEntries(KINDS.map(k => [k, { total: 0, rec: 0, last: 0 }]));
   for (const g of all) {
     const now7 = inWin(g, W);
@@ -157,8 +158,8 @@ export function villains(save) {
   return KINDS.map(k => {
     const { total, rec, last } = by[k];
     const base = older > 0 ? (total - rec) / older : all.length ? total / all.length : 0, rate = recent.length ? rec / recent.length : 0;
-    const trend = base === 0 ? (rate > 0 ? 'worse' : 'steady') : rate > base * 1.15 ? 'worse' : rate < base * 0.85 ? 'better' : 'steady';
-    return { k, name: NAMES[k].name, you: NAMES[k].you, total, rec, base, rate, trend, last, retired: total > 0 && last < W.from, games: recent.length };
+    const trend = few ? 'steady' : base === 0 ? (rate > 0 ? 'worse' : 'steady') : rate > base * 1.15 ? 'worse' : rate < base * 0.85 ? 'better' : 'steady';
+    return { k, name: NAMES[k].name, you: NAMES[k].you, total, rec, base, rate, trend, last, retired: !few && total > 0 && last < W.from, games: recent.length, few };
   }).sort((a, b) => b.rate - a.rate || b.total - a.total);
 }
 
