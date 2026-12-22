@@ -268,6 +268,10 @@ function enqueue(key, ref, body, jr) {
   if (jr && heldKey(key)) { journal.set(key, { key, coll: jr[0], id: jr[1], body }); persistSoon(); }
   let q = queue.get(key);
   if (!q) queue.set(key, q = { ref, body: null, running: false, tries: 0, timer: null });
+  // The SDK keeps a write it was handed (its persistent cache outlives the page), not one still waiting here behind another; offline that other one
+  // does not return until the network does. Settings and deck writes are in the journal above; a newer game or review is handed over at once too,
+  // so closing the app offline does not lose it (it is written again in turn).
+  if (q.running && !heldKey(key)) (body.__delete ? ref.delete() : ref.set(body)).catch(() => {});
   q.ref = ref; q.body = body;
   pump(key);
   return Promise.resolve();

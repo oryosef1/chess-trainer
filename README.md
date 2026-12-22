@@ -402,7 +402,7 @@ board, a review, a game). `tools/engine_quality.mjs` measures the two builds at 
 
 Offline after the first visit (`js/warm.js`; tests/warm.test.mjs, e2e/leftovers.mjs): once the service worker controls the page and it is idle,
 the page fetches what the core pages need and the install does not precache (the set on screen, the pictures, the sounds, the puzzles and lesson
-data, the small engine, the sign-in modules), one file at a time and only what no cache holds: about 10 MB on disk, about 5 MB compressed, none
+data, the small engine, the sign-in modules, the profile's shipped games), one file at a time and only what no cache holds: about 10 MB on disk, about 5 MB compressed, none
 with the data saver on. Not fetched ahead: the other sets, the fonts, the explorer's shards, the Human opponent's nets, the full engine.
 
 ## A bad mobile link (start from this device's copy)
@@ -427,7 +427,9 @@ then), the device copy read 3 s at most, then the seed (2.2 s), profiles (2.3 s)
 
 **A stale start never overwrites the other device.** Until the server's copy is merged in, the settings and every deck document (review items and the
 move-card maps) are held, not written (`store.holdWrites`), never released by a timer; each such write is also kept on the device from the moment it is
-made until the server has it (the journal, kv store key `journal:<uid>` per profile, with the settings it started from). Closing the app offline loses
+made until the server has it (the journal, kv store key `journal:<uid>` per profile, with the settings it started from). Games and reviews are not held:
+the SDK's persistent cache keeps each write it is handed, so a newer version of one is handed to it at once, not queued behind a write that waits for
+the network. Closing the app offline loses
 nothing: the next start merges the journal with what it loads (`applyJournal`) and writes the result. The merge is `js/merge.js` (pure, `tests/merge.test.mjs`):
 cards and deck items go one by one to the later review (`last`; a tie: more reviews, then learned earlier; a retired item beats a live one), in place so an
 open drill holds the live item; a card or item only one side has is kept; the settings go three ways (the copy the start began from, ours, the server's).

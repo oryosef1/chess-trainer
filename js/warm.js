@@ -15,8 +15,8 @@ const DATA = ['puzzles', 'lessons2', 'opening-lines', 'positional', 'trades', 'm
 const engine = n => [`engine/${n}.js`, `engine/${n}.wasm`];
 
 // set: the set on screen (an id or 'classic'), board: it has a board image, pack: the sound pack, rating and lo: the player's higher and lower
-// puzzle rating (0: not known yet), threads: the threaded engine can run here once the worker isolates the page
-export function coreFiles({ set = 'classic', board = false, pack = 'classic', rating = 0, lo = 0, threads = true } = {}) {
+// puzzle rating (0: not known yet), threads: the threaded engine can run here once the worker isolates the page, seed: the profile's games file
+export function coreFiles({ set = 'classic', board = false, pack = 'classic', rating = 0, lo = 0, threads = true, seed = null } = {}) {
   return [
     'lib/cm-assets/pieces/standard.svg',
     ...(set === 'classic' ? [] : [`lib/cm-assets/${pieceFile(set, 'classic')}`, `lib/cm-assets/${pieceFile(set, 'studio')}`]),
@@ -25,6 +25,8 @@ export function coreFiles({ set = 'classic', board = false, pack = 'classic', ra
     ...(pack === 'classic' ? [] : CUES.map(c => cueFile(pack, c))),
     ...FIREBASE,
     ...DATA,
+    // the games that ship for this profile (js/legacy.js seedUrl): the first visit asked for them before the worker was there, and a new version drops its cache
+    ...(seed ? [seed] : []),
     // the harder and easier puzzle sets only for who gets them (js/app.js ensurePuzzles: from 2050, up to 1150), with 100 points to spare
     ...(rating >= 1950 ? ['data/puzzles-high.json'] : []),
     ...(lo && lo <= 1250 ? ['data/puzzles-low.json'] : []),

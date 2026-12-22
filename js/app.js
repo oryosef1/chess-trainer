@@ -10362,7 +10362,7 @@ const curSet = () => resolveSet(PREF.set, PREF.look, setList().map(s => s.id));
 // what the offline copy needs to know about this player (js/warm.js coreFiles); reads only, no puzzle state is made here
 function offlineNeeds() {
   const set = curSet(), s = setList().find(x => x.id === set), r = [(S.meta.puz && S.meta.puz.rating) || myLevel(), S.meta.calc && S.meta.calc.rating].filter(Boolean);
-  return { set, board: !!(s && s.board), pack: soundPack(), rating: r.length ? Math.max(...r) : 0, lo: r.length ? Math.min(...r) : 0, threads: (navigator.hardwareConcurrency || 1) > 1 };
+  return { set, board: !!(s && s.board), pack: soundPack(), rating: r.length ? Math.max(...r) : 0, lo: r.length ? Math.min(...r) : 0, threads: (navigator.hardwareConcurrency || 1) > 1, seed: seedUrl() };
 }
 // Classic's tile: the corner of a board in its colours with the old pieces, like the sets' own tiles
 function classicTile() {

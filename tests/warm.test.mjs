@@ -27,6 +27,7 @@ test('the set on screen, the puzzle sets for the rating, the engine for the devi
   assert.ok(coreFiles({ rating: 2000, lo: 2000 }).includes('data/puzzles-high.json'));
   assert.ok(coreFiles({ rating: 1000, lo: 1000 }).includes('data/puzzles-low.json'));
   assert.ok(!coreFiles({ threads: false }).some(f => f.includes('sf19-lite-mt')));
+  assert.ok(coreFiles({ seed: 'data/games-seed.json' }).includes('data/games-seed.json'), 'a profile with shipped games keeps them for offline');
 });
 
 test('the extra download stays about 10 MB at most', () => {

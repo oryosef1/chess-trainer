@@ -28,7 +28,7 @@ export const initializeFirestore = () => ({}); export const persistentLocalCache
 export const doc = (fs, path) => ({ path, kind: 'doc' }); export const collection = (fs, path) => ({ path, kind: 'coll', cons: [] });
 export const query = (c, ...cons) => ({ ...c, cons });
 export const where = (f, op, v) => ({ t: 'where', f, op, v }); export const orderBy = f => ({ t: 'ob', f }); export const limit = n => ({ t: 'lim', n });
-// window.__fsOffline (a test sets it): reads and transactions fail like an offline client's; a write waits (the SDK queues it) and goes through when it is cleared
+// window.__fsOffline (a test sets it): reads and transactions fail like an offline client's; a write (or delete) waits (the SDK queues it) and goes through when it is cleared
 const away = async () => { if (window.__fsOffline) { const e = new Error('Failed to get document because the client is offline.'); e.code = 'unavailable'; throw e; } };
 // (the cloud-<profile> document: what the cloud job keeps beside a profile; the test's server may hold it)
 const lookup = async p => { const c = p[3]; if (p.length === 4) { if (c === 'profiles') return null; if (/^cloud-/.test(c)) return fetch(FSURL + '/' + c + '.json').then(r => (r.ok ? r.json() : null)).catch(() => null); await need('meta'); return DB.meta || DB['users/u1/data/app']; } return (DB[p[4]] || {})[p[5]] || (await fetch(FSURL + '/' + p[4] + '/' + encodeURIComponent(p[5]) + '.json').then(r => (r.ok ? r.json() : null)).catch(() => null)); }; // (a document the page does not know: another device, or the cloud job, wrote it since the page loaded: the test's server has it)
@@ -41,8 +41,16 @@ export const getDocsFromServer = async q => { const r = await getDocsServer(q); 
 const getDocsServer = async q => { await authReady(); window.__fsCalls.push('docs ' + q.path); await sleep(LAT); await away(); const name = q.path.split('/').pop(); const inn = q.cons.find(c => c.t === 'where' && c.op === 'in'); if (inn) { window.__fsCalls.push('docs ' + q.path + ' in ' + inn.v.length); const pp = q.path.split('/'); const got = await Promise.all(inn.v.map(id => lookup([...pp, id]))); return { docs: got.filter(Boolean).map(d => ({ id: String(d.id), data: () => JSON.parse(JSON.stringify(d)) })), metadata: { fromCache: false } }; } await need(name); let docs = Object.values(DB[name] || {}); for (const c of q.cons) if (c.t === 'where') docs = docs.filter(d => d[c.f] > c.v); docs.sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0)); for (const c of q.cons) if (c.t === 'lim') docs = docs.slice(0, c.n); return { docs: docs.map(d => ({ id: String(d.id), data: () => JSON.parse(JSON.stringify(d)) })), metadata: { fromCache: false } }; };
 export const getDocs = getDocsFromServer;
 const keep = (op, p, body) => fetch(FSURL + '/__' + op + '/' + (p.length === 4 ? (/^cloud-/.test(p[3]) ? p[3] : 'meta') : p[4] + '/' + p[5]), { method: 'POST', body: JSON.stringify(body || null) }).catch(() => {}); // (the test's server keeps the writes: a reload reads them)
-export const setDoc = async (ref, body) => { await authReady(); while (window.__fsOffline) await sleep(50); const p = ref.path.split('/'); if (p.length === 4) DB.meta = body; else (DB[p[4]] ||= {})[p[5]] = body; window.__fsCalls.push('set ' + ref.path); cput(ref.path, body); await keep('set', p, body); };
-export const deleteDoc = async ref => { await authReady(); const p = ref.path.split('/'); if (p.length > 4 && DB[p[4]]) delete DB[p[4]][p[5]]; window.__fsCalls.push('delete ' + ref.path); cput(ref.path, null); await keep('del', p); };
+// the persistent cache also keeps the writes not yet sent: with ?fscache=1 a write is in the copy at once, outlives a reload and is sent when the network is back
+const PK = 'fakefs:pending';
+const pget = () => { try { return JSON.parse(localStorage.getItem(PK) || '{}'); } catch (e) { return {}; } };
+let pseq = 0;
+const pend = (path, body) => { if (!CACHE) return ''; const c = pget(), n = Date.now() + ':' + (++pseq); c[path] = { n, body }; try { localStorage.setItem(PK, JSON.stringify(c)); } catch (e) { /* quota */ } return n; };
+const sent = (path, n) => { if (!CACHE) return; const c = pget(); if (!c[path] || c[path].n !== n) return; delete c[path]; try { localStorage.setItem(PK, JSON.stringify(c)); } catch (e) { /* quota */ } };
+const send = async (path, body, n) => { while (window.__fsOffline) await sleep(50); const p = path.split('/'); if (body == null) { if (p.length > 4 && DB[p[4]]) delete DB[p[4]][p[5]]; window.__fsCalls.push('delete ' + path); await keep('del', p); } else { if (p.length === 4) DB.meta = body; else (DB[p[4]] ||= {})[p[5]] = body; window.__fsCalls.push('set ' + path); await keep('set', p, body); } sent(path, n); };
+export const setDoc = async (ref, body) => { await authReady(); const n = pend(ref.path, body); cput(ref.path, body); await send(ref.path, body, n); };
+export const deleteDoc = async ref => { await authReady(); const n = pend(ref.path, null); cput(ref.path, null); await send(ref.path, null, n); };
+if (CACHE) for (const [path, w] of Object.entries(pget())) send(path, w.body, w.n);
 export const runTransaction = async (fs, fn) => { await authReady(); await away(); const r = await fn({ get: async ref => { window.__fsCalls.push('tget ' + ref.path); const d = await lookup(ref.path.split('/')); return snap(d); }, set: (ref, body) => { tx.push([ref, body]); } }); for (const [ref, body] of tx.splice(0)) await setDoc(ref, body); return r; }; // (one transaction at a time in a test)
 const tx = [];
 export const writeBatch = () => { const ops = []; return { set: (r, b) => ops.push([r, b]), commit: async () => { for (const [r, b] of ops) await setDoc(r, b); } }; };
@@ -72,6 +80,8 @@ export async function dbServer(n, db = null) {
   await new Promise(r => srv.listen(0, '127.0.0.1', r));
   return { url: 'http://127.0.0.1:' + srv.address().port, data, close: () => srv.close() };
 }
+// (the fakes by file name: a test with the service worker on puts them in its cache)
+export const FAKES = () => ({ 'firebase-app.js': APP, 'firebase-auth.js': AUTH, 'firebase-firestore.js': FS });
 // answer the page's firebase imports with the fakes
 export async function installFake(ctx) {
   await ctx.route('https://identitytoolkit.googleapis.com/**', async r => { const lat = +(new URL(r.request().url()).searchParams.get('lat') || 0); if (lat) await new Promise(res => setTimeout(res, lat)); r.fulfill({ status: 200, contentType: 'application/json', headers: { 'access-control-allow-origin': '*' }, body: JSON.stringify({ users: [{ localId: 'u1' }] }) }).catch(() => {}); });

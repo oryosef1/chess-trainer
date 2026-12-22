@@ -1,10 +1,15 @@
-// Small gaps closed together. Memory mode (?dev&sync: the seed games ship with that player), Chess.com mocked. Shots: e2e/shots/gaps-*.
+// Small gaps closed together. Memory mode (?dev&sync: the seed games ship with that player), Chess.com mocked; the offline start runs the real load
+// path against e2e/fakefb.mjs with the service worker on. Shots: e2e/shots/gaps-*.
 //   node e2e/gaps.mjs      (CT_ONLY=phone-en picks variants)
+import { readFileSync } from 'node:fs';
 import { chromium } from 'playwright';
+import { serve } from './serve.mjs';
+import { installFake, dbServer, buildDb, FAKES } from './fakefb.mjs';
 import { launch, errors, noHorizontalScroll, shot, visibleEnglish, opponentNames, barClick } from './helpers.mjs';
 
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const VARIANTS = [['phone-en', true, 'en'], ['phone-he', true, 'he'], ['computer-en', false, 'en'], ['computer-he', false, 'he']];
+const OFFLINE_VARIANTS = ['phone-he', 'computer-en']; // (each takes minutes: the service worker fetches what the core pages need first)
 
 export async function gaps({ url, browser }) {
   const failures = [], english = new Set();
@@ -36,6 +41,7 @@ export async function gaps({ url, browser }) {
       await shot(page, `gaps-stopped-${name}`).catch(() => {});
     }
     await close();
+    if (OFFLINE_VARIANTS.includes(name)) await offline({ name, phone, lang, browser, check, english });
     console.log(`  ${name} done`);
   }
   for (const s of english) failures.push('English on a Hebrew screen: ' + s);
@@ -147,8 +153,87 @@ async function noSlow({ page, check, go, text, snap, L, phone, url }) {
   check(!(await slowRow()), 'noslow: Today does not ask for it again');
 }
 
+// Signed in and opened with no network: Today, Openings, Games and Learn open, what he changes is still there after closing and opening again, and
+// all of it reaches the server when the network is back. The app is opened once online (the service worker then keeps what it needs), then the
+// web server is closed and the database made unreachable.
+async function offline({ name, phone, lang, browser, check, english }) {
+  const site = await serve(), db = await dbServer(0, buildDb(60));
+  const { page, ctx, close } = await launch({ phone, lang, baseURL: site.url, browser, sw: 'allow' });
+  const errs = errors(page), failed = new Set();
+  let off = false, siteOpen = true;
+  try {
+    // (the routes are taken off before the network is cut: with request interception on, the browser goes round the service worker)
+    const mockChess = () => ctx.route('https://api.chess.com/**', r => r.fulfill({ status: 200, contentType: 'application/x-chess-pgn', headers: { 'access-control-allow-origin': '*' }, body: '' }));
+    await installFake(ctx); await mockChess();
+    await ctx.addInitScript(() => { window.__fsOffline = localStorage.getItem('t:off') === '1'; });
+    page.on('requestfailed', r => { if (off && r.url().startsWith(site.url)) failed.add(`${r.url().slice(site.url.length)} (${r.failure()?.errorText})`); });
+    const ready = () => page.waitForFunction(() => window.__boot === '' && !document.querySelector('#view .skel') && window.__ct?.S.games.length > 0, null, { timeout: 60000 });
+    await page.goto(`${site.url}/?fsurl=${encodeURIComponent(db.url)}&fscache=1&dev=1#today`);
+    await ready();
+    // the Firebase code: the worker keeps what it serves, and here that is the fake (never Google's own files)
+    const V = /const V = '([^']+)'/.exec(readFileSync(new URL('../sw.js', import.meta.url), 'utf8'))[1];
+    await page.evaluate(async ([v, fakes]) => { const c = await caches.open(v); for (const [f, body] of Object.entries(fakes)) await c.put('https://www.gstatic.com/firebasejs/10.12.2/' + f, new Response(body, { headers: { 'content-type': 'text/javascript', 'access-control-allow-origin': '*' } })); }, [V, FAKES()]);
+    const WANT = ['data/puzzles.json', 'data/lessons2.json', 'data/rookend.json', 'engine/stockfish-19-lite-single.wasm'];
+    const missing = () => page.evaluate(async list => { const out = []; if (!navigator.serviceWorker.controller) out.push('the service worker'); for (const f of list) if (!await caches.match(f, { ignoreSearch: true })) out.push(f); return out; }, WANT);
+    let left = WANT; // (one visit: the worker installs, then the page fetches what the core pages need, one file at a time)
+    for (let i = 0; i < 120 && left.length; i++) { await sleep(2000); left = await missing(); }
+    check(!left.length, `offline: one visit keeps what the pages need (${left.join(' ')})`);
+    await sleep(3000);
+    const seed = await page.evaluate(() => __ct.S.seedCount || 0);
+
+    off = true; siteOpen = false;
+    await page.evaluate(() => { localStorage.setItem('t:off', '1'); window.__fsOffline = true; });
+    await ctx.unrouteAll({ behavior: 'ignoreErrors' }); await ctx.setOffline(true); await site.close();
+    const tabs = async when => {
+      for (const [h, state] of [['today', 'off-today'], ['openings', 'off-openings'], ['games', 'off-games'], ['train', 'off-learn']]) {
+        await page.evaluate(h => { location.hash = h; }, h); await sleep(1500);
+        const v = await page.evaluate(() => ({ n: (document.querySelector('#view')?.innerText || '').trim().length, skel: !!document.querySelector('#view .skel'), err: document.querySelector('#errbar')?.textContent || '', stuck: !!document.querySelector('#retry, #nosave') }));
+        check(v.n > 60 && !v.skel && !v.err && !v.stuck, `offline ${when}: ${h} opens (${JSON.stringify(v)})`);
+        if (when === 'first') { const s = await noHorizontalScroll(page); check(s.ok, `${state}: no sideways scroll`); await shot(page, `gaps-${state}-${name}`); if (lang === 'he') for (const s of await visibleEnglish(page, opponentNames(), '#view')) english.add(`${state}: ${s}`); }
+      }
+    };
+    await page.reload(); await ready();
+    check(await page.evaluate(() => __ct.S.seedCount || 0) === seed, `offline: the seed games are there (${await page.evaluate(() => __ct.S.seedCount || 0)} of ${seed})`);
+    await tabs('first');
+
+    // changes made offline: XP (settings), a review item, a game review and a game, each written twice as a drill and a review do
+    const before = await page.evaluate(() => (__ct.S.meta.xp || {}).total || 0);
+    const gid = Object.keys(db.data.games)[0];
+    await page.evaluate(async id => {
+      const s = __ct.store;
+      __ct.addXP(15, 'review');
+      for (const step of [1, 2]) { __ct.S.deck.off1 = { id: 'off1', kind: 'puz', step, last: Date.now(), due: Date.now() + 864e5 }; await s.put('deck', 'off1', __ct.S.deck.off1); }
+      for (const seen of [[1], [1, 2]]) await s.put('reviews', 'offrv', { id: 'offrv', seen, done: seen.length > 1 });
+      for (const mark of [1, 2]) await s.put('games', id, { ...__ct.S.byId[id], mark });
+    }, gid);
+    await sleep(900);
+    await page.reload(); await ready(); // closed and opened again, still with no network
+    const kept = await page.evaluate(id => ({ xp: (__ct.S.meta.xp || {}).total, deck: __ct.S.deck.off1?.step, review: __ct.S.reviews.offrv?.seen.length, game: __ct.S.byId[id]?.mark }), gid);
+    check(kept.xp === before + 15 && kept.deck === 2 && kept.review === 2 && kept.game === 2, `offline: after opening again every change is there (XP ${before}+15; ${JSON.stringify(kept)})`);
+    await tabs('again');
+
+    off = false;
+    await page.evaluate(() => { localStorage.setItem('t:off', '0'); window.__fsOffline = false; });
+    await mockChess(); await ctx.setOffline(false);
+    await page.evaluate(() => window.dispatchEvent(new Event('online')));
+    const doc = d => (d && d.__json ? JSON.parse(d.__json) : d);
+    const onServer = () => ({ xp: db.data.meta.xp?.total, deck: doc(db.data.deck.off1)?.step, review: doc(db.data.reviews.offrv)?.seen.length, game: doc(db.data.games[gid])?.mark });
+    const want = JSON.stringify({ xp: before + 15, deck: 2, review: 2, game: 2 });
+    for (let i = 0; i < 80 && JSON.stringify(onServer()) !== want; i++) await sleep(500);
+    check(JSON.stringify(onServer()) === want, `offline: on return everything reaches the server (${JSON.stringify(onServer())}, want ${want})`);
+    await page.waitForFunction(() => !__ct.S.syncing, null, { timeout: 30000 }).catch(() => {});
+    check(await page.evaluate(() => !__ct.S.syncing && !document.querySelector('#syncstate')?.textContent), 'offline: the "not synced" line goes away');
+    const bad = errs.list.filter(e => !/ERR_INTERNET_DISCONNECTED|ERR_CONNECTION_REFUSED|Failed to fetch|Failed to load resource/.test(e));
+    check(!bad.length, `offline: no errors (${[...new Set(bad)].slice(0, 4).join(' | ')})`);
+    console.log(`  ${name}: offline requests that failed: ${[...failed].join(' ') || 'none'}`);
+  } catch (e) {
+    check(false, `offline: stopped: ${e.message.split('\n').slice(0, 3).join(' ')} (failed offline: ${[...failed].join(' ')})`);
+    await shot(page, `gaps-off-stopped-${name}`).catch(() => {});
+  }
+  await close(); db.close(); if (siteOpen) await site.close();
+}
+
 if (import.meta.url === `file://${process.argv[1]}`) {
-  const { serve } = await import('./serve.mjs');
   const s = await serve(); const browser = await chromium.launch();
   const n = await gaps({ url: s.url, browser });
   await browser.close(); await s.close(); process.exit(n ? 1 : 0);
