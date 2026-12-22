@@ -172,7 +172,7 @@ export const HE_NAJDORF = {
  "Castle long, then ⟦0⟧ and ⟦1⟧. If he plays ...⟦2⟧ and ...⟦3⟧, it is the ⟦4⟧ set-up: the same plan. If he plays ...⟦5⟧, your ⟦6⟧ ⟦7⟧ goes to ⟦8⟧ or ⟦9⟧.": "הצרחה ארוכה, ואז ⟦0⟧ ו־⟦1⟧. אם הוא משחק ...⟦2⟧ ו־...⟦3⟧, זה המערך של ⟦4⟧: אותה תוכנית. אם הוא משחק ...⟦5⟧, ה⟦7⟧ שלך מ־⟦6⟧ הולך ל־⟦8⟧ או ל־⟦9⟧.",
  "What comes after ⟦0⟧?": "מה בא אחרי ⟦0⟧?",
  "Castle long, then ⟦0⟧ and ⟦1⟧": "הצרחה ארוכה, ואז ⟦0⟧ ו־⟦1⟧",
- "Trade queens": "להחליף מלכות",
+ "Trade queens": "תחליף מלכות",
  "The ⟦0⟧ steps away, and now your ⟦1⟧ ⟦2⟧ attacks his ⟦3⟧ on ⟦4⟧. It has to move again.": "ה⟦0⟧ זז הצידה, ועכשיו ה⟦2⟧ שלך ב־⟦1⟧ תוקף את ה⟦3⟧ שלו ב־⟦4⟧. היא צריכה לזוז שוב.",
  "Back to the English Attack set-up: guard ⟦0⟧, then ⟦1⟧, castle long and ⟦2⟧.": "חזרה למערך של ההתקפה האנגלית: תגן על ⟦0⟧, ואז ⟦1⟧, הצרחה ארוכה ו־⟦2⟧.",
  "His ⟦0⟧ hits ⟦1⟧ and your ⟦2⟧ ⟦3⟧. What do you play?": "ה⟦0⟧ שלו תוקפת את ⟦1⟧ ואת ה⟦3⟧ שלך ב־⟦2⟧. מה אתה משחק?",

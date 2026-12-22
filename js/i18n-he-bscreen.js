@@ -63,7 +63,17 @@ const THEMES = {
   Zugzwang: 'צוגצוואנג', 'Pawn endgames': 'סיומי רגלים', 'Rook endgames': 'סיומי צריחים', 'Queen endgames': 'סיומי מלכה', 'Bishop endgames': 'סיומי רצים',
   'Knight endgames': 'סיומי פרשים', 'Queen and rook endgames': 'סיומי מלכה וצריח',
 };
+Object.assign(THEMES, { 'Long lines': 'וריאנטים ארוכים', 'Very long lines': 'וריאנטים ארוכים מאוד' });
 for (const [en, he] of Object.entries(THEMES)) HE_BSCREEN[`Pattern: ${en}`] = `דפוס: ${he}`;
+// a theme's name alone ("Most missed: …") and in a drill that shows it
+Object.assign(HE_BSCREEN, THEMES, {
+  [`Two-${ph(0)} mates`]: 'מט שני רצים', [`Exposed ${ph(0)}`]: 'מלך חשוף', [`Queen and ${ph(0)} endgames`]: 'סיומי מלכה וצריח',
+});
+for (const [side, heSide] of [['White', 'תור הלבן'], ['Black', 'תור השחור']]) {
+  const task = (en, he) => { HE_BSCREEN[`${side} to move: ${en}. Find the best move.`] = `${heSide}: ${he}. תמצא את המסע הטוב ביותר.`; };
+  for (const [en, he] of Object.entries(THEMES)) task(en, he);
+  task(`Two-${ph(0)} mates`, 'מט שני רצים'); task(`Mate in ${ph(0)}`, `מט ב־${ph(0)} מסעים`); task(`Exposed ${ph(0)}`, 'מלך חשוף'); task(`Queen and ${ph(0)} endgames`, 'סיומי מלכה וצריח');
+}
 // (the same names as the walker masks them: piece words and numbers become placeholders)
 Object.assign(HE_BSCREEN, {
   [`Pattern: Two-${ph(0)} mates`]: 'דפוס: מט שני רצים', [`Pattern: Mate in ${ph(0)}`]: `דפוס: מט ב־${ph(0)} מסעים`,

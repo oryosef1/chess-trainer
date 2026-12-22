@@ -404,7 +404,7 @@ board, a review, a game). `tools/engine_quality.mjs` measures the two builds at 
 
 Offline after the first visit (`js/warm.js`; tests/warm.test.mjs, e2e/leftovers.mjs): once the service worker controls the page and it is idle,
 the page fetches what the core pages need and the install does not precache (the set on screen, the pictures, the sounds, the puzzles and lesson
-data, the small engine, the sign-in modules), one file at a time and only what no cache holds: about 10 MB on disk, about 5 MB compressed, none
+data, the small engine, the sign-in modules, the profile's shipped games), one file at a time and only what no cache holds: about 10 MB on disk, about 5 MB compressed, none
 with the data saver on. Not fetched ahead: the other sets, the fonts, the explorer's shards, the Human opponent's nets, the full engine.
 
 ## A bad mobile link (start from this device's copy)
@@ -429,7 +429,9 @@ then), the device copy read 3 s at most, then the seed (2.2 s), profiles (2.3 s)
 
 **A stale start never overwrites the other device.** Until the server's copy is merged in, the settings and every deck document (review items and the
 move-card maps) are held, not written (`store.holdWrites`), never released by a timer; each such write is also kept on the device from the moment it is
-made until the server has it (the journal, kv store key `journal:<uid>` per profile, with the settings it started from). Closing the app offline loses
+made until the server has it (the journal, kv store key `journal:<uid>` per profile, with the settings it started from). Games and reviews are not held:
+the SDK's persistent cache keeps each write it is handed, so a newer version of one is handed to it at once, not queued behind a write that waits for
+the network. Closing the app offline loses
 nothing: the next start merges the journal with what it loads (`applyJournal`) and writes the result. The merge is `js/merge.js` (pure, `tests/merge.test.mjs`):
 cards and deck items go one by one to the later review (`last`; a tie: more reviews, then learned earlier; a retired item beats a live one), in place so an
 open drill holds the live item; a card or item only one side has is kept; the settings go three ways (the copy the start began from, ours, the server's).
@@ -437,6 +439,14 @@ Where both sides changed a settings field: counters add the work of both (`xp.to
 `hist`, `daily` (same day), `devs`, `rush`, `vision`, `see`, `spar` and anything named best/streak/longest key by key, the larger number; every list joins
 (`converted`, `fzFixed`, `rookDone`, `bossBeaten`, `puz.seen`, the logs); another day's `daily` or `xp` day is the later day. **Still ours** (the open app's
 value, written last): a rating or other number both sides changed (`puz.rating`, `calc.rating`, the drill ratings), every string, flag and setting.
+**An open app catches up** (`catchUp` in `js/app.js`): when the browser says it is offline, and at the first tap, key or return to the front after 10
+minutes without one, the same writes are held. A try (`readSince`) waits for the writes already on their way (`store.writesSettled`, 10 s; the server's copy
+holds them, so the base must too), then reads the settings alone, one document. As this device knows them (`merge.js equalDoc`, whatever the key order):
+the held writes go out, nothing else is read or drawn. Otherwise the whole profile is read and merged as at a start. A try that fails or times out is
+repeated. So that the settings tell of a deck change too (a wrong answer or a card grade earns no XP), every deck write stamps them (`meta.deckAt`,
+`store.onDeckSave`). Without the catch-up the next write of the settings or of a card map replaced what another device had saved meanwhile
+(`e2e/gaps.mjs`, two devices and coming back). Two devices both in use within the same 10 minutes still replace each other's documents.
+
 `CT_E2E=slownet npm run e2e` (slow 4G, lossy, Firestore hanging, the sign-in check hanging, a fresh device and the way out; a stale start where the
 other device saved newer cards and settings; an offline session closed and reopened; a partial copy; the sign-in answers).
 

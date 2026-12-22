@@ -88,7 +88,7 @@ export const HE_DTREE2 = {
  "The ⟦0⟧ goes to the edge, away from the centre. White is clearly better.": "ה⟦0⟧ הולך לקצה, רחוק מהמרכז. הלבן עדיף בבירור.",
  "Your structure is solid and the game is equal. Aim for ...⟦0⟧ or ...⟦1⟧. If White plays ⟦2⟧, take on ⟦3⟧ and trade pieces.": "המבנה שלך יציב והמשחק שווה. תכוון ל־...⟦0⟧ או ל־...⟦1⟧. אם הלבן משחק ⟦2⟧, תיקח ב־⟦3⟧ ותחליף כלים.",
  "What do you do if White plays ⟦0⟧?": "מה עושים אם הלבן משחק ⟦0⟧?",
- "Take on ⟦0⟧ and trade pieces": "לקחת ב־⟦0⟧ ולהחליף כלים",
+ "Take on ⟦0⟧ and trade pieces": "תיקח ב־⟦0⟧ ותחליף כלים",
  "Free your ⟦0⟧ ⟦1⟧ and guard ⟦2⟧.": "תשחרר את ה⟦1⟧ ב־⟦0⟧ ותגן על ⟦2⟧.",
  "Pin the ⟦0⟧ on ⟦1⟧ so White cannot easily use it.": "תרתק את ה⟦0⟧ ב־⟦1⟧ כדי שהלבן לא יוכל להשתמש בו בקלות.",
  "Take the ⟦0⟧: ⟦1⟧ gives White doubled pawns.": "תיקח את ה⟦0⟧: ⟦1⟧ נותן ללבן רגלים כפולים.",

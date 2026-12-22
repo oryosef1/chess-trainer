@@ -6,7 +6,8 @@ import { gameStart } from './day.js';
 export const OFFER_DAYS = 3;          // Today offers the week for this many days after it ended
 export const BASE_WEEKS = 4;          // "usual": the weeks before the week
 export const MIN_WEEK = 5;            // "better" needs this many analysed games in the week,
-export const MIN_BASE = 10;           // this many in the weeks before,
+export const MIN_BASE_WEEKS = 2;      // at least this many of the weeks before with MIN_WEEK analysed games each (one week is not "usual"),
+export const MIN_BASE = 20;           // this many analysed games in them all,
 export const MIN_BASE_MOVES = 4;      // this many of those moves there (it was a real habit),
 export const MIN_GAIN = 0.15;         // and at least this many fewer a game (and under 60% of the usual rate)
 export const MIN_ANALYSED = 0.8;      // the share of the week's games analysed before anything is said about mistakes
@@ -52,7 +53,9 @@ export function costliest(week, cls) {
 }
 // the kind that fell most against his usual, per game; never the one named as costliest. Ties: the order of KINDS
 export function improved(week, base, cls, not = null) {
-  if (week.length < MIN_WEEK || base.length < MIN_BASE) return null;
+  const perWeek = {};
+  for (const g of base) { const k = weekOf(g.end * 1000).key; perWeek[k] = (perWeek[k] || 0) + 1; }
+  if (week.length < MIN_WEEK || base.length < MIN_BASE || Object.values(perWeek).filter(n => n >= MIN_WEEK).length < MIN_BASE_WEEKS) return null;
   const a = mistakes(week, cls), b = mistakes(base, cls);
   let best = null;
   for (const kind of KINDS) {
