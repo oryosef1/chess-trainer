@@ -1,14 +1,16 @@
 // Structure of the week (docs/specs/2026-12-22-structures.md) on Or's backup (CT_BACKUP): all seven days of the first structure in order and the
-// review of the check's misses, then the move to the second one and its seven days (not on desk-he). The third and the fourth are played in
-// full once (phone-he); the other variants look at their screens by their own addresses. Phone 390 px and a 1280 px screen, English and
-// Hebrew. Shots in e2e/shots/: struct-<screen>-<dev>, struct-iqp-<screen>-<dev>, struct-caro-<screen>-<dev>, struct-chain-<screen>-<dev>
-// (dev = phone, desk, phone-he, desk-he).
+// review of the check's misses, then the move to the second one and its seven days (not on desk-he). The later ones are played in full
+// once (phone-he); the other variants look at their screens by their own addresses. Phone 390 px and a 1280 px screen, English and
+// Hebrew. Shots in e2e/shots/: struct-<screen>-<dev>, struct-iqp-<screen>-<dev>, struct-<id>-<screen>-<dev> for the later
+// ones (dev = phone, desk, phone-he, desk-he).
 //   CT_BACKUP=~/Downloads/chess-trainer-backup-2026-12-15.json CT_E2E=struct node e2e/run.mjs   (CT_ONLY=phone-en,desk-he picks variants)
 import { existsSync, readFileSync } from 'node:fs';
 import { launch, openApp, loadBackup, errors, noHorizontalScroll, shot, visibleEnglish, opponentNames } from './helpers.mjs';
 
 const read = id => JSON.parse(readFileSync(new URL(`../data/struct-${id}.json`, import.meta.url), 'utf8'));
-const DATA = { sicilian: read('sicilian'), iqp: read('iqp'), caro: read('caro'), chain: read('chain') };
+const DATA = { sicilian: read('sicilian'), iqp: read('iqp'), caro: read('caro'), chain: read('chain'), sicblack: read('sicblack'), carlsbad: read('carlsbad') };
+// the ones after the second, in the order taught, with a word of each Hebrew name
+const LATER = [['caro', /קארו/], ['chain', /שרשרת/], ['sicblack', /דרקון/], ['carlsbad', /קרלסבאד/]];
 const FULL = 'phone-he';
 // days 5 and 6: his moves to the goal and the bot's fixed replies
 const LINES = {
@@ -27,6 +29,14 @@ const LINES = {
   chain: {
     5: { mine: ['c3a4', 'c2c3', 'f4f5', 'a2a3', 'b2b4'], his: ['b6a5', 'b7b6', 'e6f5', 'c5c4', 'a5a6'] },
     6: { mine: ['f8e7', 'e8g8', 'f7f6', 'f6e5', 'a8c8', 'd7c6'], his: ['e1g1', 'e2d3', 'c1f4', 'f3e5', 'e5c6', 'h2h3'] },
+  },
+  sicblack: {
+    5: { mine: ['a8b8', 'e7e6', 'd7f6', 'd6d5', 'f6d5', 'c6e7'], his: ['a1a2', 'd5e3', 'e3c4', 'e4d5', 'c4e3', 'f1c4'] },
+    6: { mine: ['e8g8', 'd7b6', 'd8c7', 'b5b4', 'e6a2', 'd6d5'], his: ['g1h1', 'b3a5', 'a2a4', 'c3a2', 'a1a2', 'e2d3'] },
+  },
+  carlsbad: {
+    5: { mine: ['b2b4', 'b4b5', 'b5c6', 'a1c1'], his: ['e8g8', 'f6d6', 'b7c6', 'a8b8'] },
+    6: { mine: ['b6b5', 'a7a5', 'd8b6', 'e7f8', 'b5b4', 'c6c5', 'e6c5', 'c5e6'], his: ['a4b3', 'c3e2', 'g2h3', 'b3c2', 'c2f5', 'd4c5', 'f5c2', 'f1d1'] },
   },
 };
 const go = async (page, h, wait = 900) => { await page.evaluate(h => { location.hash = h; }, h); await page.waitForTimeout(wait); };
@@ -180,7 +190,7 @@ export async function struct({ url, browser }) {
         check((await home()).next === 0, tag('the week is done'));
         await look('week done', 'home-done');
     };
-    // the screens of the third or fourth structure by its own address, nothing finished
+    // the screens of a later structure by its own address, nothing finished
     const peek = async sid => {
       id = sid;
       await go(page, `structure-${sid}`);
@@ -272,9 +282,9 @@ export async function struct({ url, browser }) {
         check(await page.evaluate(() => document.querySelectorAll('#view a[data-struct]').length) === 2, tag('the two finished ones are listed'));
       }
       if (name === FULL) {
-        // the third and the fourth: each can start the day after the one before it was finished
+        // the later ones: each can start the day after the one before it was finished
         const done = ['sicilian', 'iqp'];
-        for (const [sid, heName] of [['caro', /קארו/], ['chain', /שרשרת/]]) {
+        for (const [i, [sid, heName]] of LATER.entries()) {
           const before = await page.evaluate(([last, done]) => { __ct.S.meta.struct[last].last = '2026-01-01'; return JSON.stringify(done.map(x => __ct.S.meta.struct[x])); }, [done[done.length - 1], done]);
           id = sid;
           await go(page, 'today');
@@ -289,17 +299,17 @@ export async function struct({ url, browser }) {
           done.push(sid);
           await go(page, 'structure');
           h = await home();
-          if (sid === 'caro') {
-            check(h.id === 'chain' && h.next === 1, tag('the fourth structure is the current one: ' + JSON.stringify(h)));
-            check(await page.evaluate(() => !document.querySelector('#go')), tag('it does not start on the day the third one was finished'));
-            check(await page.evaluate(() => document.querySelectorAll('#view a[data-struct]').length) === 3, tag('the three finished ones are listed'));
+          if (LATER[i + 1]) {
+            check(h.id === LATER[i + 1][0] && h.next === 1, tag(`${LATER[i + 1][0]} is the current one: ` + JSON.stringify(h)));
+            check(await page.evaluate(() => !document.querySelector('#go')), tag(`it does not start on the day ${sid} was finished`));
+            check(await page.evaluate(() => document.querySelectorAll('#view a[data-struct]').length) === done.length, tag(`the ${done.length} finished ones are listed`));
           }
         }
         const h = await home();
-        check(h.id === null, tag('all four are finished: ' + JSON.stringify(h)));
-        check(await page.evaluate(() => document.querySelectorAll('#view a[data-struct]').length) === 4, tag('all four are listed to do again'));
+        check(h.id === null, tag('every structure is finished: ' + JSON.stringify(h)));
+        check(await page.evaluate(() => document.querySelectorAll('#view a[data-struct]').length) === done.length, tag('all are listed to do again'));
         await look('all finished', 'all-done');
-      } else { await peek('caro'); await peek('chain'); }
+      } else for (const [sid] of LATER) await peek(sid);
       check(errs.list.length === 0, tag('console errors: ' + [...new Set(errs.list)].slice(0, 4).join(' | ')));
       if (!en) check(await page.evaluate(() => document.documentElement.dir === 'rtl' || document.documentElement.classList.contains('rtl')), tag('Hebrew is right to left'));
     } catch (e) { failures.push(tag('crashed: ' + e.message.split('\n').slice(0, 3).join(' / '))); try { await shot(page, `struct-crash-${name}`); } catch (e2) { /* none */ } }

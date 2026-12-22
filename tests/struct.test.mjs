@@ -50,7 +50,7 @@ test('today: one new day a calendar day, reviews first, nothing when the week is
 const finishAll = (meta, id, date) => { for (let d = 1; d <= ST.DAYS; d++) ST.finishDay(meta, d, date, null, id); };
 
 test('the current structure is the first one not finished; the next starts the day after, never two new days on one date', () => {
-  assert.deepEqual(ST.STRUCTS.map(s => s.id), ['sicilian', 'iqp', 'caro', 'chain']);
+  assert.deepEqual(ST.STRUCTS.map(s => s.id), ['sicilian', 'iqp', 'caro', 'chain', 'sicblack', 'carlsbad']);
   const meta = {};
   assert.equal(ST.currentId(meta), 'sicilian');
   for (let d = 1; d <= 6; d++) ST.finishDay(meta, d, '2026-12-20');
@@ -74,6 +74,12 @@ test('the current structure is the first one not finished; the next starts the d
   assert.equal(ST.currentId(meta), 'chain');
   assert.deepEqual(ST.structTask(meta, {}, '2026-12-29'), { id: 'chain', kind: 'day', day: 1, minutes: ST.MINUTES, href: '#structure-d1' });
   finishAll(meta, 'chain', '2026-12-30');
+  assert.equal(ST.currentId(meta), 'sicblack');
+  assert.deepEqual(ST.structTask(meta, {}, '2026-12-31'), { id: 'sicblack', kind: 'day', day: 1, minutes: ST.MINUTES, href: '#structure-d1' });
+  finishAll(meta, 'sicblack', '2026-12-30');
+  assert.equal(ST.currentId(meta), 'carlsbad');
+  assert.deepEqual(ST.structTask(meta, {}, '2026-12-31'), { id: 'carlsbad', kind: 'day', day: 1, minutes: ST.MINUTES, href: '#structure-d1' });
+  finishAll(meta, 'carlsbad', '2026-12-31');
   assert.equal(ST.currentId(meta), null);
   assert.equal(ST.structTask(meta, {}, '2027-01-01'), null);
 });
@@ -92,7 +98,7 @@ test('reviews of all structures come up together, also those of a finished one',
 });
 
 test('without a Sicilian switched on the isolated pawn comes first', () => {
-  assert.deepEqual(ST.idsFor(false), ['iqp', 'caro', 'chain']); assert.deepEqual(ST.idsFor(true), ['sicilian', 'iqp', 'caro', 'chain']);
+  assert.deepEqual(ST.idsFor(false), ['iqp', 'caro', 'chain', 'carlsbad']); assert.deepEqual(ST.idsFor(true), ['sicilian', 'iqp', 'caro', 'chain', 'sicblack', 'carlsbad']);
   assert.equal(ST.currentId({}, ST.idsFor(false)), 'iqp');
   assert.deepEqual(ST.structTask({}, {}, '2026-12-22', ST.idsFor(false)), { id: 'iqp', kind: 'day', day: 1, minutes: ST.MINUTES, href: '#structure-d1' });
 });
@@ -190,8 +196,10 @@ test('no goal is judged in the middle of an exchange', () => {
 
 /* ---- the content ---- */
 const pawnsOf = (c, col) => 'abcdefgh'.split('').flatMap(f => [2, 3, 4, 5, 6, 7].filter(r => { const p = c.get(f + r); return p && p.type === 'p' && p.color === col; }).map(() => f));
+const openSicilian = c => !pawnsOf(c, 'w').includes('d') && !pawnsOf(c, 'b').includes('c');
 const IN = {
-  sicilian: c => !pawnsOf(c, 'w').includes('d') && !pawnsOf(c, 'b').includes('c'),
+  sicilian: openSicilian,
+  sicblack: openSicilian,
   // one side's only d-pawn stands on its fourth rank with no c- or e-pawn beside it, and the other side has no d-pawn
   iqp: c => [['w', 'd4', 'b'], ['b', 'd5', 'w']].some(([col, home, other]) => {
     const p = c.get(home), his = pawnsOf(c, col);
@@ -209,8 +217,17 @@ const IN = {
     const only = (col, ok) => [2, 3, 4, 5, 6, 7].every(r => !at('c' + r, col) || ok.includes(r));
     return at('d4', 'w') && at('e5', 'w') && at('d5', 'b') && at('e6', 'b') && only('w', [2, 3]) && only('b', [7, 6, 5]);
   },
+  // White: pawns on d4 and e2 or e3, no c-pawn. Black: pawns on d5 and c6, no e-pawn
+  carlsbad: c => {
+    const at = (sq, col) => { const p = c.get(sq); return !!p && p.type === 'p' && p.color === col; };
+    const w = pawnsOf(c, 'w'), b = pawnsOf(c, 'b');
+    return at('d4', 'w') && (at('e2', 'w') || at('e3', 'w')) && !w.includes('c') && at('d5', 'b') && at('c6', 'b') && !b.includes('e')
+      && w.filter(f => f === 'd').length === 1 && b.filter(f => f === 'd').length === 1;
+  },
 };
 const legal = (fen, san) => new Chess(fen).moves().some(m => m === san);   // the course screen compares SAN
+// the sides of days 5 and 6: White then Black, except where the course is Black's alone
+const SIDES = { sicblack: ['b', 'b'] };
 
 for (const { id } of ST.STRUCTS) {
   const D = DATA[id], inStruct = fen => IN[id](new Chess(fen));
@@ -230,7 +247,7 @@ for (const { id } of ST.STRUCTS) {
     for (const x of [...D.day4, ...D.check]) for (const u of x.accept) assert.ok(legal(x.fen, u), x.fen + ' ' + u);
     for (const x of D.check) assert.ok(inStruct(x.fen), x.key);
     for (const k of ['day5', 'day6']) { assert.ok(inStruct(D[k].fen), k); assert.equal(new Chess(D[k].fen).turn(), D[k].me, k); assert.ok(PER[id].goalWon[D[k].goal.type], k); }
-    assert.equal(D.day5.me, 'w'); assert.equal(D.day6.me, 'b');
+    assert.deepEqual([D.day5.me, D.day6.me], SIDES[id] || ['w', 'b']);
   });
 
   test(`${id}: days 2 and 3 are real games with a source, replayable, Black wins one`, () => {
