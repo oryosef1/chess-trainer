@@ -189,7 +189,7 @@ test('the end: one thing to remember, about the biggest moment', () => {
     if (!plies.length) { assert.equal(s, ''); continue; }
     const p = K.biggestOf(L, plies), r = K.reason(g, p, g.ev[p].l[0].pv[0]);
     assert.ok(plies.every(q => L[q].loss <= L[p].loss), g.id);
-    assert.ok(s.includes(r.m) || s.includes(r.played) || /You spent/.test(s), `${where(x, p)}: ${s}`);
+    assert.ok(s.includes(r.m) || s.includes(r.played) || /You spent/.test(s) || s === r.say, `${where(x, p)}: ${s}`);
     const m = /move (\d+)/.exec(s);
     if (m) assert.equal(+m[1], K.moveNo(fens, p), `${where(x, p)}: ${s}`);
     const t = /spent (\d+) seconds/.exec(s);
@@ -214,8 +214,7 @@ test('every sentence the review can say has Hebrew', () => {
     `Look at captures and threats first: on move 9, Nf3 won back ${w}.`, `Before you move, ask what he can take: h3 gave him ${w}.`]) said.add(s);
   for (const s of ['Qh7# is checkmate.', 'h3 was stalemate; Nf3 keeps the game going.', 'Nf3 starts a forced mate in 4.', 'h3 allows mate in one; Nf3 does not.', 'h3 allows a forced mate in 3; Nf3 does not.',
     'Nf3 was about a pawn better than h3.', 'Nf3 was about 1.5 pawns better than h3.', 'Nf3 was stronger than h3.', 'Look at every check first: on move 9, Qh7# led to mate.',
-    'When you are winning, check that he still has a move: h3 was stalemate.', 'Before you move, look at his checks: h3 allowed a mate.', 'You spent 4 seconds on move 9. Next time, check his replies.',
-    'On move 9, Nf3 was better than h3. Compare two moves first.']) said.add(s);
+    'When you are winning, check that he still has a move: h3 was stalemate.', 'Before you move, look at his checks: h3 allowed a mate.', 'You spent 4 seconds on move 9. Next time, check his replies.']) said.add(s);
   const missing = [...said].filter(s => !hasHebrew(s));
   assert.deepEqual([...new Set(missing.map(s => mask(s).t))].slice(0, 30), []);
   for (const s of said) {

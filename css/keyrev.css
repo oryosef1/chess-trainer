@@ -7,6 +7,38 @@
 #view .kr #kr-none{color:var(--soft);font-size:calc(17px*var(--desk-scale,1))}
 #view .kr .deepnote{font-size:calc(14px*var(--desk-scale,1))}
 #view .kr .deepnote[hidden],#view .kr .fpbadge[hidden]{display:none}
-body.session #view:has(> .kr) > .actions > button{font-size:calc(17px*var(--desk-scale,1));font-weight:700;text-transform:none;letter-spacing:0}
+body #view:has(> .kr) > .actions > button{font-size:calc(17px*var(--desk-scale,1));font-weight:700;text-transform:none;letter-spacing:0}
 /* the end: "Remember this" is the word of the screen */
 #view .bs.krend .bsay .msg{font-family:var(--f-head);font-size:calc(20px*var(--desk-scale,1));font-weight:600}
+
+/* ----- the full game (the earlier review, all of it) ----- the same four text sizes, and three kinds of button: main, quiet, row.
+   (The label badges are icons: they keep their size.) */
+#view :is(#rv-summary,.rvwrap,#rv-panel){font-size:calc(17px*var(--desk-scale,1))}
+#view :is(#rv-summary,#rv-panel) :is(.rvre,.rvrg .rvpn,.helpbox,.helpbox p,.opnname,.opnrep,.opnrep b,.opnseen,.demo .di,.item b){font-size:calc(17px*var(--desk-scale,1))}
+#view :is(#rv-summary,#rv-panel) :is(.rvopen,.rvopen a,.rvh,.rvaccq,.rvbl,.rvtk,.rvth .rvtv,.rvrg figcaption small,.rvfold summary,.note,.item small,
+  .rvtab th,.rvtab td,.rvtab .cnt,.rvjump small,.opnk,.opnname small,.exph b,.expsrc,.rvlt,.rvmv .mvlab,.rvspent){font-size:calc(14px*var(--desk-scale,1))}
+#view #rv-summary .rvring b{font-size:calc(28px*var(--desk-scale,1))}
+#view #rv-panel .rvmv :is(.mvno,.evn){font-size:calc(17px*var(--desk-scale,1))}
+#view #rv-panel .rvcoach .rvhead b{font-size:calc(20px*var(--desk-scale,1))}
+#view :is(.rvwrap,#rv-panel) .rvclk{font-size:calc(14px*var(--desk-scale,1))}
+#view :is(.rvwrap,#rv-panel) .rvclk .rvelo{font-size:calc(14px*var(--desk-scale,1))}
+#view :is(.rvwrap,#rv-panel) .rvclk .rvtm{font-size:calc(17px*var(--desk-scale,1))}
+#view .rvwrap .nav button{font-size:calc(20px*var(--desk-scale,1))}
+#view #rv-panel .moves button{font-size:calc(17px*var(--desk-scale,1))}
+#view #rv-panel .moves .rvvar button.rvm{font-size:calc(14px*var(--desk-scale,1))}
+#view #rv-panel .moves .rvvar button.rvx{font-size:calc(20px*var(--desk-scale,1))}
+#view :is(#rv-summary,#rv-panel) .rvmore button,#view #rv-summary .rvq,
+body #view:has(> :is(#rv-summary,.rvwrap)) > .actions > button{font-size:calc(17px*var(--desk-scale,1));text-transform:none;letter-spacing:0}
+#view :is(#rv-summary,#rv-panel) .rvmore button span,body #view:has(> :is(#rv-summary,.rvwrap)) > .actions > button span{font-size:inherit}
+body.tx-l #view :is(#rv-summary,#rv-panel) :is(.helpbox,.helpbox p){font-size:calc(20px*var(--desk-scale,1))}
+/* the move counts open their moves: quiet buttons, the label's colour stays on its badge */
+#view #rv-summary .rvchip{background:var(--bt-sec-bg);color:var(--bt-sec-ink);box-shadow:none;border-radius:var(--r-btn,12px);font-size:calc(17px*var(--desk-scale,1))}
+html body #view #rv-panel #rv-sheet button{font-size:calc(17px*var(--desk-scale,1))}
+/* the explorer inside the full game (a computer shows its rows) */
+#view #rv-panel .exp .expsan{font-size:calc(17px*var(--desk-scale,1))}
+#view #rv-panel .exp :is(.expsh,.expct,.expbar i,.chips button){font-size:calc(14px*var(--desk-scale,1))}
+/* a computer: the start's buttons keep to the text's column, not the window's width */
+@media (min-width:900px){
+  body #view:has(> .kr) > .actions{justify-content:center}
+  body #view:has(> .kr) > .actions > button{flex:0 1 calc(280px*var(--desk-scale,1))}
+}

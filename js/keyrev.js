@@ -126,12 +126,11 @@ export function startSay(g, labels) {
     if (onTime(g) && end >= 70) return 'You ran out of time in a winning position.';
     if (onTime(g) && end >= 40) return 'You ran out of time in a position that was not lost.';
     if (resigned(g) && end >= 40) return 'You resigned in a position that was not lost.';
-    for (let k = own.length - 1; k >= 0; k--) {
-      const e = own[k], i = e.ply;
-      if (!(e.loss >= 10 && pts[i] >= LOST_W && pts[i + 1] < LOST_W && Math.max(...after(i)) < 45)) continue;
+    // the turn: the biggest of his slips that started with the game still open and after which he never got back to level
+    const turns = own.filter(e => e.loss >= 10 && pts[e.ply] >= LOST_W && Math.max(...after(e.ply)) < 45).sort((a, b) => b.loss - a.loss || a.ply - b.ply);
+    for (const { ply: i } of turns) {
       const a = bandAt(g, fens, i), b = bandAt(g, fens, i + 1);
-      if (a && b && a !== b) return `The game turned on move ${no(i)}: from ${a} to ${b}.`;
-      break;
+      if (a && b && BANDS.indexOf(a) < BANDS.indexOf(b)) return `The game turned on move ${no(i)}: from ${a} to ${b}.`;
     }
     if (biggest.loss < 10) return 'No single move lost it: the position slipped bit by bit.';
     return `Your biggest slip came on move ${no(biggest.ply)}.`;
@@ -242,5 +241,5 @@ export function rememberSay(g, labels, plies) {
   if (r.kind === 'loses') return `Before you move, ask what he can take: ${played} gave him ${r.words}.`;
   const t = spentOn(g, p);
   if (t && t.spent >= 2 && t.spent <= 10 && t.had >= 60) return `You spent ${t.spent} seconds on move ${no}. Next time, check his replies.`;
-  return `On move ${no}, ${m} was better than ${played}. Compare two moves first.`;
+  return r.say; // nothing more general is proved: the fact about that board
 }

@@ -62,7 +62,7 @@ export function keyReview(ctx) {
     const after = uci => { const c = new Chess(before); c.move({ from: uci.slice(0, 2), to: uci.slice(2, 4), promotion: uci[4] || 'q' }); return c.fen(); };
     let solvedWith = null;
     const mount = () => {
-      view.innerHTML = bsHtml(ctx.bar('Game review', { cnt: `${i + 1} of ${run.plies.length}`, close: 'games' }));
+      view.innerHTML = bsHtml(ctx.bar('Game review', { cnt: `${i + 1} / ${run.plies.length}`, close: 'games' }));
       view.querySelector('.topbar').dataset.kr = i;
       ctx.newBoard($('#b'), { fen: before, orientation: me, onMove: uci => attempt(uci) });
       prev();
@@ -145,7 +145,7 @@ export function keyReview(ctx) {
     view.innerHTML = bsHtml(ctx.bar('Game review', { close: 'games' }));
     view.querySelector('.topbar').dataset.kr = 'end';
     ctx.newBoard($('#b'), { fen: fens[ply], orientation: me });
-    const b = ctx.board(); if (ply > 0) b.lastMove(g.uci[ply - 1]); b.arrow(best, 'good');
+    const b = ctx.board(); if (ply > 0) b.lastMove(g.uci[ply - 1]); b.arrow(best, 'good'); b.arrow(g.uci[ply], 'bad');
     ctx.anaHere(() => ({ start: ctx.startFen, moves: g.uci.slice(0, ply), color: me }));
     $('.bs').classList.add('krend');
     bsSet(view, 'show', { msg: 'Remember this', prompt: '', say: rememberSay(g, ctx.labels(), run.plies), small: `Move ${moveNo(fens, ply)}`, act: btns(['krall', 'Full game', 'alt'], ['krdone', 'Done']) });

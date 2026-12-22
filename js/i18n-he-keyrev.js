@@ -66,6 +66,5 @@ add(`Look at every check first: on move ${ph(0)}, ${ph(1)} led to mate.`, `קו�
 add(`When you are winning, check that he still has a move: ${ph(0)} was stalemate.`, `כשהעמדה שלך מנצחת תבדוק שעוד יש לו מסע: ${ph(0)} היה פט.`);
 add(`Before you move, look at his checks: ${ph(0)} allowed a mate.`, `לפני כל מסע תבדוק את השחים שלו: ${ph(0)} אפשר מט.`);
 add(`You spent ${ph(0)} seconds on move ${ph(1)}. Next time, check his replies.`, `חשבת ${ph(0)} שניות על מסע ${ph(1)}. בפעם הבאה תבדוק את התשובות שלו.`);
-add(`On move ${ph(0)}, ${ph(1)} was better than ${ph(2)}. Compare two moves first.`, `במסע ${ph(0)}, ${ph(1)} היה טוב יותר מ־${ph(2)}. כדאי להשוות קודם שני מסעים.`);
 
 export const HE_KEYREV = E;
