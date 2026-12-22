@@ -8,7 +8,7 @@ import { launch, openApp, loadBackup, errors, noHorizontalScroll, shot, visibleE
 
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const go = async (page, h, wait = 900) => { await page.evaluate(h => { location.hash = h; }, h); await page.waitForTimeout(wait); };
-const openReviewAt = async (page, rid, ply) => { await go(page, `game-${rid}-${ply + 1}`, 1500); await page.waitForSelector('#rv-coach .rvhead', { timeout: 20000 }).catch(() => {}); await sleep(600); const m = await page.$('#rv-more'); if (m) { await m.evaluate(b => { // as a person does on the phone: scroll it into the free band between the pinned board and the action bar, then tap it
+const openReviewAt = async (page, rid, ply) => { await go(page, `game-${rid}-${ply + 1}`, 1500); await page.waitForSelector('#rv-coach .rvhead', { state: 'attached', timeout: 20000 }).catch(() => {}); await sleep(600); const m = await page.$('.rvmorefold:not([open]) > #rv-more'); if (m) { await m.evaluate(b => { // as a person does on the phone: scroll it into the free band between the pinned board and the action bar, then tap it
     const lo = Math.max(document.querySelector('.rvwrap')?.getBoundingClientRect().bottom || 0, 0), hi = Math.min(document.querySelector('#gameact')?.getBoundingClientRect().top ?? innerHeight, innerHeight), r = b.getBoundingClientRect(), want = (lo + hi) / 2 - (r.top + r.height / 2);
     if (hi - lo > r.height && Math.abs(want) > 1 && (r.top < lo || r.bottom > hi)) window.scrollBy(0, -want); }); await m.click(); await sleep(300); } }; // the review of one move: the coach box, with More opened
 const text = page => page.evaluate(() => document.querySelector('#view')?.innerText || '');

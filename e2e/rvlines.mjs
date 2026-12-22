@@ -6,7 +6,7 @@
 // Shots: e2e/shots/rvlines-{phone,3440}-{en,he}.png
 import { existsSync } from 'node:fs';
 import { Chess } from '../lib/chess.js';
-import { launch, openApp, loadBackup, errors, shot, visibleEnglish, opponentNames, seedLook, noHorizontalScroll, clickBand } from './helpers.mjs';
+import { launch, openApp, loadBackup, errors, shot, visibleEnglish, opponentNames, seedLook, noHorizontalScroll, clickBand, openRvMore } from './helpers.mjs';
 
 const sleep = (page, ms) => page.waitForTimeout(ms);
 const go = async (page, h, ms = 1500) => { await page.evaluate(x => { location.hash = x; }, h); await sleep(page, ms); };
@@ -88,7 +88,7 @@ export async function rvlines({ url, browser }) {
       // a game of his with the engine's lines all the way and a mistake of his
       const rid = await page.evaluate(() => { const S = window.__ct.S; const g = S.games.find(g => g.ev && g.ev.length > 40 && g.ev.slice(0, 30).every(e => e && e.l && e.l.length >= 2) && (S.cls[g.id].events || []).some(e => e.ply % 2 === (g.color === 'w' ? 0 : 1) && e.ply > 12)) || S.games[0]; return g.rid; });
       await go(page, 'game-' + rid + '-full', 2500);
-      await page.click('#rv-start'); await sleep(page, 1500);
+      await page.click('#rv-start'); await sleep(page, 1500); await openRvMore(page); // (on a phone the move list is under More)
       await waitFor(page, () => !!window.__ct.review, 10000);
       const info = await page.evaluate(() => { const R = window.__ct.review; return { fens: R.fens, uci: R.g.uci, san: R.g.san, plies: R.plies(), me: R.me, second: R.g.ev[10] && R.g.ev[10].l[1] ? R.g.ev[10].l[1].pv[0] : null }; });
       const hint0 = await page.evaluate(() => { const h = document.querySelector('#rv-lhint'); return h ? { hidden: h.hidden, text: h.textContent } : null; });
@@ -228,7 +228,7 @@ export async function rvlines({ url, browser }) {
         check(dev, 'Enter goes back to the game from a line', !s.line && s.cur === 10, JSON.stringify({ line: s.line, cur: s.cur }));
       }
       // a line stays when he leaves the review and comes back (for the session)
-      await go(page, 'games', 800); await go(page, 'game-' + rid + '-full', 2000); await page.click('#rv-start'); await sleep(page, 1200);
+      await go(page, 'games', 800); await go(page, 'game-' + rid + '-full', 2000); await page.click('#rv-start'); await sleep(page, 1200); await openRvMore(page); // (on a phone the move list is under More)
       s = await st(page);
       check(dev, 'the lines are kept for the session: back in the review they are still in the list', s.vars === 2 && s.list.length === 2 && !s.line, JSON.stringify({ vars: s.vars, list: s.list.length }));
 

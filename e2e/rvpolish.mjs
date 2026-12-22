@@ -4,7 +4,7 @@
 // arcade, light and dark. Shots: e2e/shots/rvpolish-{summary,step,blunder,clocks}-{phone,3440}[-arcade][-dark][-he].
 import { existsSync, mkdirSync } from 'node:fs';
 import { join } from 'node:path';
-import { openApp, loadBackup, errors, noHorizontalScroll, shot, seedLook, visibleEnglish, opponentNames, tapMore, SHOTS } from './helpers.mjs';
+import { openApp, loadBackup, errors, noHorizontalScroll, shot, seedLook, visibleEnglish, opponentNames, tapMore, openRvMore, SHOTS } from './helpers.mjs';
 
 const sleep = (page, ms) => page.waitForTimeout(ms);
 const go = async (page, h, ms = 1800) => { await page.evaluate(x => { location.hash = x; }, h); await sleep(page, ms); };
@@ -58,28 +58,32 @@ export async function phoneStrip({ url, browser, backup, fails, check }) {
       });
       await go(page, `game-${pick.rid}-${pick.blunder + 1}`, 2800);
       await page.evaluate(() => window.scrollTo(0, 0)); await sleep(page, 300);
-      // 1. scroll 0: the coach's first lines and the bar
+      // 1. scroll 0, More closed: the move, its one sentence and More under the board, and the bar
       const c0 = await page.evaluate(() => {
-        const el = document.querySelector('#rv-coach'), bar = document.querySelector('#gameact').getBoundingClientRect(), ps = [...el.querySelectorAll('.rvhead, p')].slice(0, 3), out = [];
-        for (const e of ps) { const r = e.getBoundingClientRect(), t = document.elementFromPoint(r.left + Math.min(40, r.width / 2), r.top + r.height / 2); out.push({ tag: e.tagName, bottom: Math.round(r.bottom), ok: r.bottom <= bar.top - 2 && r.top >= 0 && !!t && el.contains(t) }); }
-        return { lines: out, barTop: Math.round(bar.top), clocks: [...document.querySelectorAll('.rvwrap .rvclk')].filter(e => e.checkVisibility()).length, y: scrollY };
+        const bar = document.querySelector('#gameact').getBoundingClientRect(), out = [];
+        for (const q of ['#moveinfo', '#rv-coach > p.rvone', '#rv-more']) { const e = document.querySelector(q), r = e.getBoundingClientRect(), t = document.elementFromPoint(r.left + Math.min(40, r.width / 2), r.top + r.height / 2); out.push({ q, bottom: Math.round(r.bottom), ok: r.bottom <= bar.top - 2 && r.top >= 0 && !!t && e.contains(t) }); }
+        const bd = document.querySelector('#b').getBoundingClientRect();
+        return { lines: out, barTop: Math.round(bar.top), folded: ['.rvhead', '.rvclk', '#rv-graph', '#mv', '#rv-lower'].filter(q => document.querySelector(q)?.checkVisibility()), edges: [Math.round(bd.left), Math.round(innerWidth - bd.right)], y: scrollY };
       });
-      check(dev, 'scroll 0, clocks showing: the coach heading and its first two lines are on screen and nothing covers them', c0.clocks === 2 && c0.lines.length === 3 && c0.lines.every(l => l.ok) && c0.y === 0, JSON.stringify(c0));
-      const bar0 = await hit(page, '#gameact button');
-      check(dev, 'scroll 0: every button of the action bar is on screen and hit-testable (Retry, Show line, Next key moment, More)', bar0.length === 4 && bar0.every(b => b.ok), JSON.stringify(bar0));
-      check(dev, 'scroll 0: Back to the summary / Play on / Analyze here are not in the text any more', (await hit(page, '#rv-sum,#playhere,#analyze', 'n')) === 0, '');
+      check(dev, 'scroll 0: the move, its sentence and More are on screen and nothing covers them; the rest is folded; the board touches both edges or nearly', c0.lines.every(l => l.ok) && !c0.folded.length && c0.edges.every(x => x <= 20) && c0.y === 0, JSON.stringify(c0));
+      const bar0 = await hit(page, '#gameact button'), kinds = await page.evaluate(() => [...document.querySelectorAll('#gameact button')].filter(e => e.checkVisibility()).map(e => e.classList.contains('alt') ? 'quiet' : 'main').sort().join());
+      check(dev, 'scroll 0: the bar is one main button and one quiet one, on screen and hit-testable', bar0.length === 2 && bar0.every(b => b.ok) && kinds === 'main,quiet', JSON.stringify([bar0, kinds]));
+      check(dev, 'scroll 0: Back to the summary / Play on / Analyze here are not on the screen until the menu is opened', (await hit(page, '#rv-sum,#playhere,#analyze', 'n')) === 0, '');
       await shot(page, nm('full'));
-      // 2. More: a sheet above the bar with the three buttons; Esc closes it; a tap outside closes it; a real tap on Analyze here
-      await page.tap('#rv-opts'); await sleep(page, 400);
-      const sh = await hit(page, '#rv-sum,#playhere,#analyze'), geo = await page.evaluate(() => { const s = document.querySelector('#rv-sheet').getBoundingClientRect(), b = document.querySelector('#gameact').getBoundingClientRect(); return { gap: Math.round(b.top - s.bottom), w: Math.round(s.width), ex: document.querySelector('#rv-opts').getAttribute('aria-expanded') }; });
-      check(dev, 'More opens a sheet above the bar: three hit-testable buttons, aria-expanded', sh.length === 3 && sh.every(b => b.ok) && geo.gap >= 0 && geo.gap <= 24 && geo.ex === 'true', JSON.stringify([sh, geo]));
+      // 2. the top bar's menu: its rows (the three and the button the bar has no room for); Esc closes it; a tap outside closes it
+      const tmbAt = await page.evaluate(() => { const r = document.querySelector('.topbar .tmb').getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 }; });
+      const openMenu = async () => { await page.touchscreen.tap(tmbAt.x, tmbAt.y); await sleep(page, 400); };
+      await openMenu();
+      const sh = await hit(page, '.topbar .tsheet > button'), geo = await page.evaluate(() => ({ h: Math.min(...[...document.querySelectorAll('.topbar .tsheet > button')].filter(e => e.checkVisibility()).map(e => Math.round(e.getBoundingClientRect().height))), ex: document.querySelector('.topbar .tmb').getAttribute('aria-expanded') }));
+      check(dev, 'the menu holds Back to the summary, the other of Retry / Show line, Play on and Analyze here: hit-testable rows of 44 px or more, aria-expanded', ['rv-sum', 'playhere', 'analyze'].every(id => sh.some(b => b.id === id)) && sh.some(b => b.id === 'rv-line' || b.id === 'rv-retry') && sh.every(b => b.ok) && geo.h >= 44 && geo.ex === 'true', JSON.stringify([sh, geo]));
       await shot(page, nm('more'));
       await page.keyboard.press('Escape'); await sleep(page, 300);
-      check(dev, 'Esc closes the sheet and stays in the review', (await hit(page, '#analyze', 'n')) === 0 && /^#game-/.test(await page.evaluate(() => location.hash)), '');
-      await page.tap('#rv-opts'); await sleep(page, 300); await page.tap('#rv-scrim', { position: { x: 20, y: 120 } }); await sleep(page, 300);
-      check(dev, 'a tap outside closes the sheet', (await hit(page, '#analyze', 'n')) === 0, '');
-      await page.tap('#rv-opts'); await sleep(page, 300); await page.tap('#rv-opts'); await sleep(page, 300);
-      check(dev, 'a second tap on More closes it', (await hit(page, '#analyze', 'n')) === 0, '');
+      check(dev, 'Esc closes the menu and stays in the review', (await hit(page, '#analyze', 'n')) === 0 && /^#game-/.test(await page.evaluate(() => location.hash)), '');
+      await openMenu(); await page.touchscreen.tap(20, size.h * 0.2); await sleep(page, 400); // (above the sheet: the menu is a bottom sheet on a phone)
+      check(dev, 'a tap outside closes the menu and does nothing else', (await hit(page, '#analyze', 'n')) === 0 && !!(await page.$('#rv-coach .rvmorefold')), '');
+      await openMenu(); await openMenu();
+      check(dev, 'a second tap where the menu button is closes it', (await hit(page, '#analyze', 'n')) === 0 && /^#game-/.test(await page.evaluate(() => location.hash)), '');
+      await openRvMore(page); await page.evaluate(() => window.scrollTo(0, 0)); await sleep(page, 400); // (the rest of the panel, to have something to scroll)
       // 3. the board shrinks when the panel scrolls down and comes back
       const bw = () => page.evaluate(() => Math.round(document.querySelector('#b').getBoundingClientRect().width));
       const w0 = await bw(); await page.mouse.move(size.w / 2, size.h * 0.8); await page.mouse.wheel(0, 140); await sleep(page, 700);
@@ -94,8 +98,8 @@ export async function phoneStrip({ url, browser, backup, fails, check }) {
       await page.touchscreen.tap(mvv.from.x, mvv.from.y); await sleep(page, 300); await page.touchscreen.tap(mvv.to.x, mvv.to.y); await sleep(page, 900);
       const mo = await page.evaluate(() => ({ inLine: window.__ct.review.rv.inLine(), fen: window.__tb.fen(), small: document.querySelector('.rvwrap').classList.contains('rvsmall') }));
       check(dev, 'a move played by two taps on the shrunk board is made (a line opens) and the board stays small', mo.inLine && mo.fen !== mvv.fen && mo.small, JSON.stringify(mo));
-      await page.tap('#rv-lback'); await sleep(page, 900); await page.evaluate(() => window.scrollTo(0, 0)); await sleep(page, 400); // (Back to the game: More and the rest of the bar come back)
-      check(dev, 'Back to the game from the line brings More back', await page.isVisible('#rv-opts') && (await hit(page, '#gameact button', 'n')) === 4, '');
+      await page.tap('#rv-lback'); await sleep(page, 900); await page.evaluate(() => window.scrollTo(0, 0)); await sleep(page, 400); // (Back to the game: the bar's two buttons come back)
+      check(dev, 'Back to the game from the line brings the two buttons of the bar back', (await hit(page, '#gameact button', 'n')) === 2 && await page.isVisible('.topbar .tmb'), '');
       await page.mouse.move(size.w / 2, size.h * 0.8); await page.mouse.wheel(0, 140); await sleep(page, 700);
       await page.mouse.wheel(0, -120); await sleep(page, 700);
       const w2 = await bw(); check(dev, 'a scroll back up restores the full board', Math.abs(w2 - w0) <= 2, JSON.stringify({ w0, w2 }));
@@ -103,10 +107,10 @@ export async function phoneStrip({ url, browser, backup, fails, check }) {
       const tapAt = await page.evaluate(() => { const c = window.__tb.chess; for (const q of ['d5', 'e5', 'c5', 'd4', 'e4', 'f5']) if (!c.get(q)) { const r = document.querySelector(`#b rect[data-square="${q}"]`).getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 }; } return null; });
       await page.touchscreen.tap(tapAt.x, tapAt.y); await sleep(page, 700);
       const w3 = await bw(); check(dev, 'a tap on the shrunk board (an empty square) restores it', Math.abs(w3 - w0) <= 2, JSON.stringify({ w0, w3 }));
-      // 4. a real tap on More, then Analyze here
+      // 4. a real tap on the menu, then Analyze here
       await page.evaluate(() => window.scrollTo(0, 0)); await sleep(page, 600);
       await tapMore(page, '#analyze'); await sleep(page, 1800);
-      check(dev, 'More, then a real tap on Analyze here, opens the analysis board', await page.evaluate(() => !!document.querySelector('#anaview, #lines') || /analysis/.test(location.hash)), await page.evaluate(() => location.hash));
+      check(dev, 'the menu, then a real tap on Analyze here, opens the analysis board', await page.evaluate(() => !!document.querySelector('#anaview, #lines') || /analysis/.test(location.hash)), await page.evaluate(() => location.hash));
       check(dev, 'no page errors', errs.list.length === 0, errs.list.slice(0, 2).join(' | '));
     } catch (e) { check(dev, 'run completes', false, e.message.slice(0, 220)); }
     await ctx.close();
@@ -162,11 +166,11 @@ export async function rvpolish({ url, browser }) {
       // ---- the summary ----
       await go(page, 'game-' + pick.rid + '-full', 2800);
       const sm = await page.evaluate(() => ({
-        res: document.querySelector('#rv-result .rvrp')?.textContent || '', rings: [...document.querySelectorAll('#rv-summary .rvacc .rvring b')].map(b => b.textContent),
+        res: document.querySelector('#rv-result .rvrp')?.textContent || '', acc: [...document.querySelectorAll('#rv-summary .rvacc b')].map(b => b.textContent), oneLine: (() => { const a = document.querySelector('#rv-acc'); return a.getBoundingClientRect().height < 2 * parseFloat(getComputedStyle(a.querySelector('b')).fontSize) * 1.5; })(),
         names: [...document.querySelectorAll('#rv-summary .rvacc .rvpn')].map(e => e.textContent.trim()), chips: [...document.querySelectorAll('#rv-chips .rvchip')].map(c => c.dataset.lb + ':' + c.querySelector('b').textContent),
-        time: [...document.querySelectorAll('#rv-time .rvtr')].map(r => r.textContent.replace(/\s+/g, ' ').trim()), fold: !!document.querySelector('#rv-fold:not([open])'), graph: !!document.querySelector('#rv-graph svg polygon'),
-        timeBdi: document.querySelectorAll('#rv-time .rvtv bdi[data-notr]').length, nameNotr: document.querySelectorAll('#rv-summary .rvrg .rvpn bdi[data-notr]').length }));
-      check(dev, 'summary: result, two accuracy rings with names, label chips, graph, a folded table for both sides', !!sm.res && sm.rings.length === 2 && sm.rings.every(a => /^\d+\.\d$/.test(a)) && sm.names.length === 2 && sm.chips.length >= 2 && sm.graph && sm.fold, JSON.stringify(sm).slice(0, 200));
+        time: [...document.querySelectorAll('#rv-time .rvtr')].map(r => r.textContent.replace(/\s+/g, ' ').trim()), fold: !!document.querySelector('#rv-both:not([open])') && !!document.querySelector('#rv-yours:not([open])'), graph: !!document.querySelector('#rv-graph svg polygon'),
+        timeBdi: document.querySelectorAll('#rv-time .rvtv bdi[data-notr]').length, nameNotr: document.querySelectorAll('#rv-summary .rvacc .rvpn bdi[data-notr]').length }));
+      check(dev, 'summary: result, both accuracies with names in one small line, graph, label chips and the table of both sides folded', !!sm.res && sm.oneLine && sm.acc.length === 2 && sm.acc.every(a => /^\d+\.\d$/.test(a)) && sm.names.length === 2 && sm.chips.length >= 2 && sm.graph && sm.fold, JSON.stringify(sm).slice(0, 200));
       check(dev, 'summary: time card with the average, the longest think and the clock at the end for both sides; times and names are isolates', sm.time.length === 4 && sm.timeBdi >= 6 && sm.nameNotr >= 1, JSON.stringify(sm.time) + ' ' + sm.timeBdi);
       await he('the summary'); await noScroll('the summary');
       await page.evaluate(() => window.scrollTo(0, 0));
@@ -183,24 +187,22 @@ export async function rvpolish({ url, browser }) {
         // the chips shown: by the board (a phone, a screen 1300 px high or more) or in a row of the text column (a computer under that)
         const vis = [...document.querySelectorAll('.rvclk[data-slot]')].filter(e => e.checkVisibility()), pick = k => vis.find(e => e.dataset.slot === k);
         const r = s => document.querySelector(s)?.getBoundingClientRect(), box = r('#b'), topE = pick('top'), botE = pick('bot'), top = topE?.getBoundingClientRect(), bot = botE?.getBoundingClientRect(), vh = innerHeight;
-        const tm = e => e?.querySelector('.rvtm bdi')?.textContent || '', mi = document.querySelector('#moveinfo'), byBoard = !!topE && !!topE.closest('.rvwrap');
-        return { top: tm(topE), bot: tm(botE), byBoard, on: vis.filter(e => e.classList.contains('on')).map(e => e.dataset.c), low: vis.filter(e => e.classList.contains('low')).map(e => e.dataset.c),
+        const tm = e => e?.querySelector('.rvtm bdi')?.textContent || '', mi = document.querySelector('#moveinfo'), row = topE?.closest('.rvclkrow'), rr = row?.getBoundingClientRect(), pr = r('#rv-panel');
+        return { top: tm(topE), bot: tm(botE), inRow: !!row && botE?.closest('.rvclkrow') === row, on: vis.filter(e => e.classList.contains('on')).map(e => e.dataset.c), low: vis.filter(e => e.classList.contains('low')).map(e => e.dataset.c),
           topName: topE?.querySelector('.rvnm bdi[data-notr]')?.textContent || '', botName: botE?.querySelector('.rvnm bdi[data-notr]')?.textContent || '', topC: topE?.dataset.c, botC: botE?.dataset.c,
           mv: mi?.querySelector('.mvno bdi')?.textContent || '', label: mi?.querySelector('.mvlab')?.textContent || '', ev: mi?.querySelector('.evn')?.textContent || '', adv: mi?.querySelector('.evn')?.dataset.adv || '', mate: mi?.querySelector('.evn')?.dataset.mate || '',
           spent: mi?.querySelector('.rvspent bdi')?.textContent || '', tone: mi?.querySelector('.rvspent')?.dataset.tone || '', info: mi?.textContent.replace(/\s+/g, ' ').trim() || '',
-          geo: byBoard && box && top && bot ? { gapTop: Math.round(box.top - top.bottom), gapBot: Math.round(bot.top - box.bottom), wBoard: Math.round(box.width), wChip: Math.round(top.width), xBoard: Math.round(box.left), xChip: Math.round(top.left), boardBottom: Math.round(box.bottom), chipBottom: Math.round(bot.bottom), vh } : null };
+          geo: box && top && bot && rr && pr ? { inPanel: [top, bot].every(c => c.left >= pr.left - 1 && c.right <= pr.right + 1 && c.right <= innerWidth), offBoard: [top, bot].every(c => c.top >= box.bottom || c.left >= box.right || c.right <= box.left), whole: vis.every(e => { const n = e.querySelector('.rvnm'); return !n || n.scrollWidth <= n.clientWidth + 1; }), boardBottom: Math.round(box.bottom), vh } : null };
       });
       const clockRe = /^\d+:\d\d(?:\.\d)?$|^\d+:\d\d:\d\d$/;
       await go(page, `game-${pick.rid}-${pick.stepP + 1}`, 2600);
+      if (run.phone) { const shut = await stepInfo(); check(dev, 'step: on a phone the clocks are folded under More until it is opened', !shut.top && !shut.bot, JSON.stringify([shut.top, shut.bot])); }
+      await openRvMore(page); await page.evaluate(() => window.scrollTo(0, 0)); await sleep(page, 400); // (it stays open from step to step)
       const st = await stepInfo();
       const col = pick.me, ot = col === 'w' ? 'b' : 'w', moverAfter = (pick.stepP + 1) % 2 === 0 ? 'w' : 'b';
-      check(dev, 'step: a clock chip above and below the board, each with a time; the side to move is lit; his side at the bottom', clockRe.test(st.top) && clockRe.test(st.bot) && st.on.length === 1 && st.on[0] === moverAfter && st.botC === col && st.topC === ot, JSON.stringify(st).slice(0, 220));
+      check(dev, 'step: two clock chips, each with a time; the side to move is lit; his side second', clockRe.test(st.top) && clockRe.test(st.bot) && st.on.length === 1 && st.on[0] === moverAfter && st.botC === col && st.topC === ot, JSON.stringify(st).slice(0, 220));
       check(dev, 'step: names are isolates and the move is a chip with its label, an eval pill and a time pill (no "spent" or "left" text line)', !!st.topName && !!st.botName && /^\d+\.(\.\.)? \S+$/.test(st.mv) && !!st.label && /^[+-]\d+\.\d$|^-?M\d+$|^0\.0$/.test(st.ev) && !!st.adv && !!st.spent && !/spent|left/.test(st.info), JSON.stringify(st).slice(0, 220));
-      check(dev, run.dev === '3440' || run.phone ? 'step: the chips are by the board (a phone, a screen 1300 px high)' : 'step: the chips are in the text column on a short computer', run.dev === '3440' || run.phone ? st.byBoard : !st.byBoard, JSON.stringify({ byBoard: st.byBoard }));
-      if (st.geo) {
-        const G = st.geo;
-        check(dev, 'step: the chips by the board sit against it (2-14 px), as wide as it, and the board and both chips fit the screen', G.gapTop >= 2 && G.gapTop <= 14 && G.gapBot >= 2 && G.gapBot <= 14 && Math.abs(G.wBoard - G.wChip) <= 3 && Math.abs(G.xBoard - G.xChip) <= 3 && (run.phone || G.chipBottom <= G.vh), JSON.stringify(G));
-      }
+      check(dev, 'step: the chips are one row of the panel, whole names, not over the board, and the board fits the screen', st.inRow && !!st.geo && st.geo.inPanel && st.geo.offBoard && st.geo.whole && st.geo.boardBottom <= st.geo.vh, JSON.stringify(st.geo));
       await he('the step'); await noScroll('the step');
       await page.evaluate(() => window.scrollTo(0, 0)); await shot(page, nm('step'));
       if (first) { const f = await fontsOf(page); check(dev, 'no monospace font on the step', !f.some(x => MONO.test(x)), f.filter(x => MONO.test(x)).slice(0, 3).join(' | ')); }
@@ -244,6 +246,7 @@ export async function rvpolish({ url, browser }) {
       // ---- a game without clocks: no clock numbers, no time pill, the names stay ----
       if (first && en && pick.noClk) {
         await go(page, `game-${pick.noClk}-12`, 2400);
+        await openRvMore(page);
         const nc = await page.evaluate(() => ({ tm: [...document.querySelectorAll('.rvclk .rvtm')].filter(e => e.checkVisibility()).length, chips: [...document.querySelectorAll('.rvclk[data-slot]')].filter(e => e.checkVisibility()).length, sp: document.querySelectorAll('.rvspent').length }));
         check(dev, 'a game without clocks: no clock numbers and no time pill, the names stay', nc.tm === 0 && nc.sp === 0 && nc.chips === 2, JSON.stringify(nc));
       } else if (first && en) {
@@ -251,6 +254,7 @@ export async function rvpolish({ url, browser }) {
         await go(page, `game-${pick.rid}-12`, 2200);
         await page.evaluate(() => { const g = window.__ct.S.byRid[location.hash.split('-')[1]]; if (g) g.clk = []; });
         await go(page, `game-${pick.rid}`, 1200); await go(page, `game-${pick.rid}-12`, 2200);
+        await openRvMore(page);
         const nc = await page.evaluate(() => ({ tm: [...document.querySelectorAll('.rvclk .rvtm')].filter(e => e.checkVisibility()).length, chips: [...document.querySelectorAll('.rvclk[data-slot]')].filter(e => e.checkVisibility()).length, sp: document.querySelectorAll('.rvspent').length }));
         check(dev, 'a game without clocks: no clock numbers and no time pill, the names stay', nc.tm === 0 && nc.sp === 0 && nc.chips === 2, JSON.stringify(nc));
       }

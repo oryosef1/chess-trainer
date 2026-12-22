@@ -2,7 +2,7 @@
 // walk(page, { on(name, { board }), only }) reaches each state and calls on(name) there; a state that cannot be reached throws, so a
 // missing screen fails the run rather than going unchecked.
 import { Chess } from '../lib/chess.js';
-import { alapinOn } from './helpers.mjs';
+import { alapinOn, barClick } from './helpers.mjs';
 const sleep = (page, ms) => page.waitForTimeout(ms);
 export const go = async (page, h, ms = 1500) => { await page.evaluate(x => { location.hash = x; }, h); await sleep(page, ms); };
 
@@ -215,11 +215,11 @@ async function gamesWalk(page, at, only) {
   }
   const lineAt = await page.evaluate(() => { const b = [...document.querySelectorAll('#mv button')].find(x => x.className.includes('l-')); return b ? +b.dataset.i : null; });
   if (lineAt) { await page.click(`#mv button[data-i="${lineAt}"]`); await sleep(page, 1200); }
-  if (await page.$('#rv-line:not([hidden])')) { await page.click('#rv-line'); await sleep(page, 1200); await at('review-line', { board: true }); await page.keyboard.press('Escape'); await sleep(page, 900); }
+  if (await page.$('#rv-line:not([hidden])')) { await barClick(page, '#rv-line'); await sleep(page, 1200); await at('review-line', { board: true }); await page.keyboard.press('Escape'); await sleep(page, 900); }
   await page.keyboard.press('a'); await sleep(page, 3000);
   await at('analyze-here', { board: true });
   await go(page, 'games', 2500);
-  if (await page.$('#rv-sum')) { await page.click('#rv-sum'); await sleep(page, 1500); }
+  if (await page.$('#rv-sum')) { await barClick(page, '#rv-sum'); await sleep(page, 1500); }
   await at('review-summary', {});
 }
 

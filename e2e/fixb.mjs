@@ -44,7 +44,10 @@ async function tryMove(page, pick = 0) {
 // retry forever, so bring it to the middle of the free band first; the click stays fully strict (visible, enabled, nothing on top of it).
 async function tap(page, el, timeout = 30000) {
   if (!el) return;
-  if (await el.evaluate(b => !b.checkVisibility())) { const o = await page.$('#rv-opts'); if (o && await o.isVisible()) { await o.click(); await page.waitForTimeout(300); } } // (a phone keeps Back to the summary, Play on and Analyze here in the "⋯ More" sheet)
+  if (await el.evaluate(b => b.id === 'rv-sum' && b.hidden)) el = await page.$('#rv-done'); // (after the last key moment the way back is the bar's main button)
+  // a row of the top bar's menu (Back to the summary, Play on, Analyze here) or a button folded under More
+  if (await el.evaluate(b => !!b.closest('.tmenu[hidden]'))) { await page.click('.topbar .tmb'); await page.waitForTimeout(300); }
+  else if (await el.evaluate(b => !b.checkVisibility() && !!b.closest('details:not([open])'))) { await el.evaluate(b => b.closest('details:not([open])').querySelector(':scope > summary').click()); await page.waitForTimeout(400); }
   await el.evaluate(b => {
     const bottom = e => e ? e.getBoundingClientRect().bottom : 0, top = e => e ? e.getBoundingClientRect().top : innerHeight;
     const lo = Math.max(bottom(document.querySelector('.rvwrap')), 0), hi = Math.min(top(document.querySelector('#gameact')), innerHeight);
@@ -122,8 +125,8 @@ export async function hebrewSweep(page, { games = 8, steps = 10, parts = 'lesson
     await go(page, gid + '-full', 2200); await see('game');
     for (const sel of ['#rv-summary', '#rv-table', '#rv-graph', '#rv-key']) await need(sel, gid);
     // the summary, then the step-through: moves, More, key moments, the line, a retry, the way back
-    // the label table sits in the summary's "More" fold (fix-ux): open it as he would before tapping a count
-    if (!(await page.$('#rv-fold[open]'))) { await (await need('#rv-fold > summary', gid))?.click(); await page.waitForTimeout(300); }
+    // the label table sits in the summary's "Both players" fold: open it as he would before tapping a count
+    if (!(await page.$('#rv-both[open]'))) { await (await need('#rv-both > summary', gid))?.click(); await page.waitForTimeout(300); }
     const cnt = await page.$('#rv-table .cnt'); if (cnt) { await cnt.click(); await page.waitForTimeout(1500); await see('game-review#count'); await tap(page, await need('#rv-sum', gid)); await page.waitForTimeout(800); }
     const st = await need('#rv-start', gid); if (!st) continue;
     await st.click(); await page.waitForTimeout(1500); await need('#rv-coach', gid); await see('game-review');

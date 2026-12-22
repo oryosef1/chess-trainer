@@ -158,13 +158,12 @@ export async function setHours(page, h) {
   await go('settings-training', 700); await page.click(`#hrsset button[data-h="${h}"]`); await page.waitForTimeout(200); await go('today', 700);
 }
 
-// A button of the review's "⋯ More" sheet (#rv-sum, #playhere, #analyze) with a real, hit-tested tap. On a phone the sheet is closed until the bar's
-// #rv-opts opens it; a computer shows the buttons in the text, and is tapped straight.
-export async function tapMore(page, sel) {
-  const touch = await page.evaluate(() => navigator.maxTouchPoints > 0), press = q => touch ? page.tap(q) : page.click(q); // (a computer context has no touch: a click)
-  if (await page.evaluate(q => { const e = document.querySelector(q); return !!e && !e.checkVisibility(); }, sel) && await page.isVisible('#rv-opts')) { await press('#rv-opts'); await page.waitForTimeout(300); }
-  await press(sel);
-}
+// A button of the game screens' top-bar menu (#rv-sum, #playhere, #analyze) with a real, hit-tested press: the menu is opened first when it holds it.
+export async function tapMore(page, sel) { await barClick(page, sel, { tap: await page.evaluate(() => navigator.maxTouchPoints > 0) }); }
+// A fold of the game screens, opened by a real press on its title (a fold he opened stays open for the session).
+export async function openFold(page, id) { if (await page.$(`#${id}:not([open]) > summary`)) { await page.click(`#${id} > summary`); await page.waitForTimeout(300); } }
+// The step screen's "More": the coach's heading, further lines and practise buttons; on a phone also the clocks, the graph and the move list.
+export async function openRvMore(page) { if (await page.$('.rvmorefold:not([open]) > #rv-more')) { await page.click('#rv-more'); await page.waitForTimeout(400); } }
 
 // Clicks `sel` as a finger would on a phone whose pinned board covers the top of the page and whose bar covers its bottom: the element is first put at
 // two thirds of the screen (the page's own scrolling heuristics of a click try the top and the bottom edge, which are both covered there).

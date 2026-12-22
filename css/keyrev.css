@@ -14,10 +14,9 @@ body #view:has(> .kr) > .actions > button{font-size:calc(17px*var(--desk-scale,1
 /* ----- the full game (the earlier review, all of it) ----- the same four text sizes, and three kinds of button: main, quiet, row.
    (The label badges are icons: they keep their size.) */
 #view :is(#rv-summary,.rvwrap,#rv-panel){font-size:calc(17px*var(--desk-scale,1))}
-#view :is(#rv-summary,#rv-panel) :is(.rvre,.rvrg .rvpn,.helpbox,.helpbox p,.opnname,.opnrep,.opnrep b,.opnseen,.demo .di,.item b){font-size:calc(17px*var(--desk-scale,1))}
-#view :is(#rv-summary,#rv-panel) :is(.rvopen,.rvopen a,.rvh,.rvaccq,.rvbl,.rvtk,.rvth .rvtv,.rvrg figcaption small,.rvfold summary,.note,.item small,
-  .rvtab th,.rvtab td,.rvtab .cnt,.rvjump small,.opnk,.opnname small,.exph b,.expsrc,.rvlt,.rvmv .mvlab,.rvspent){font-size:calc(14px*var(--desk-scale,1))}
-#view #rv-summary .rvring b{font-size:calc(28px*var(--desk-scale,1))}
+#view :is(#rv-summary,#rv-panel) :is(.rvre,.helpbox,.helpbox p,.opnname,.opnrep,.opnrep b,.opnseen,.demo .di,.item b){font-size:calc(17px*var(--desk-scale,1))}
+#view :is(#rv-summary,#rv-panel) :is(.rvopen,.rvopen a,.rvbl,.rvtk,.rvth .rvtv,.note,.item small,
+  .rvtab th,.rvtab th small,.rvtab td,.rvtab .cnt,.rvjump small,.opnk,.opnname small,.exph b,.expsrc,.rvlt,.rvmv .mvlab,.rvspent){font-size:calc(14px*var(--desk-scale,1))}
 #view #rv-panel .rvmv :is(.mvno,.evn){font-size:calc(17px*var(--desk-scale,1))}
 #view #rv-panel .rvcoach .rvhead b{font-size:calc(20px*var(--desk-scale,1))}
 #view :is(.rvwrap,#rv-panel) .rvclk{font-size:calc(14px*var(--desk-scale,1))}
@@ -27,20 +26,19 @@ body #view:has(> .kr) > .actions > button{font-size:calc(17px*var(--desk-scale,1
 #view #rv-panel .moves button{font-size:calc(17px*var(--desk-scale,1))}
 #view #rv-panel .moves .rvvar button.rvm{font-size:calc(14px*var(--desk-scale,1))}
 #view #rv-panel .moves .rvvar button.rvx{font-size:calc(20px*var(--desk-scale,1))}
-#view :is(#rv-summary,#rv-panel) .rvmore button,#view #rv-summary .rvq,
+#view #rv-panel .rvmore button,
 body #view:has(> #rv-summary) > .actions > button{font-size:calc(17px*var(--desk-scale,1));text-transform:none;letter-spacing:0}
-#view :is(#rv-summary,#rv-panel) .rvmore button span,body #view:has(> :is(#rv-summary,.rvwrap)) > .actions > button span{font-size:inherit}
-/* move by move has four buttons in the bar: the small size, so their words keep to two short lines */
-body #view:has(> .rvwrap) > .actions > button{font-size:calc(14px*var(--desk-scale,1));text-transform:none;letter-spacing:0}
+#view #rv-panel .rvmore button span,body #view:has(> #rv-summary) > .actions > button span{font-size:inherit}
 body.tx-l #view :is(#rv-summary,#rv-panel) :is(.helpbox,.helpbox p){font-size:calc(20px*var(--desk-scale,1))}
 /* the move counts open their moves: quiet buttons, the label's colour stays on its badge */
 #view #rv-summary .rvchip{background:var(--bt-sec-bg);color:var(--bt-sec-ink);box-shadow:none;border-radius:var(--r-btn,12px);font-size:calc(17px*var(--desk-scale,1))}
-html body #view #rv-panel #rv-sheet button{font-size:calc(17px*var(--desk-scale,1))}
 /* the explorer inside the full game (a computer shows its rows) */
 #view #rv-panel .exp .expsan{font-size:calc(17px*var(--desk-scale,1))}
 #view #rv-panel .exp :is(.expsh,.expct,.expbar i,.chips button){font-size:calc(14px*var(--desk-scale,1))}
-/* a computer: the start's buttons keep to the text's column, not the window's width */
+/* a phone: the summary's main button is the wider one, so that its words keep to one line */
+@media (max-width:599px){body #view:has(> #rv-summary) > .actions > #rv-fix{flex-grow:1.6}}
+/* a computer: the start's and the summary's buttons keep to the text's column, not the window's width */
 @media (min-width:900px){
-  body #view:has(> .kr) > .actions{justify-content:center}
-  body #view:has(> .kr) > .actions > button{flex:0 1 calc(280px*var(--desk-scale,1))}
+  body #view:has(> .kr, > #rv-summary) > .actions{justify-content:center}
+  body #view:has(> .kr, > #rv-summary) > .actions > button{flex:0 1 calc(280px*var(--desk-scale,1))}
 }

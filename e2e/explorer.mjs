@@ -1,7 +1,7 @@
 // The opening explorer ("what people play here", js/explorer.js, data/explorer/): on the analysis board after 1.e4 the panel lists the moves; a tap plays one; the band chips
 // switch the numbers; a position past the data says so; nothing is fetched at app start; and once a shard is fetched the panel works offline (service worker, cache-first).
 // Phone and the 3440 monitor, English and Hebrew. Shots explorer-{phone,3440}-{en,he}. With CT_BACKUP also the game review's step-through.
-import { launch, openApp, loadBackup, errors, noHorizontalScroll, shot, visibleEnglish, opponentNames, barClick } from './helpers.mjs';
+import { launch, openApp, loadBackup, errors, noHorizontalScroll, shot, visibleEnglish, opponentNames, barClick, openRvMore } from './helpers.mjs';
 import { existsSync } from 'node:fs';
 import { bandFor } from '../js/explorer.js';
 
@@ -86,6 +86,7 @@ export async function explorer({ url, browser }) {
         const rid = await page.evaluate(() => window.__ct.S.games[0].rid);
         await go(page, 'game-' + rid + '-full', 2500); await page.click('#rv-start'); await sleep(page, 1200);
         await page.click('#next, #nextm').catch(() => {}); await sleep(page, 800);
+        await openRvMore(page); // (the panel is under More)
         await page.evaluate(() => document.querySelector('#rv-exp')?.scrollIntoView({ block: 'center' })); // (on a phone the panel stands below the move list, and is fetched when it comes on screen)
         const ok = await page.waitForSelector('#rv-exp .expm', { timeout: 20000 }).then(() => true, () => false);
         check(dev, 'the game review step-through has the panel', ok);

@@ -44,14 +44,14 @@ export async function keyrev({ url, browser: given } = {}) {
     if (process.env.CT_ONLY && !process.env.CT_ONLY.split(',').includes(dev)) continue;
     const L = await launch({ phone, wide: !phone, lang, baseURL: url, browser });
     const { page } = L, errs = errors(page);
-    let board = '';
-    // one state: the plan's rules measured, then a picture. max: its word limit (0: the full game, where only sizes, the title and the width count)
-    const state = async (name, max) => {
+    let board = '', fullBoard = ''; // (the full game's step screen has its arrows under the board: it keeps its own place, the same from state to state)
+    // one state: the plan's rules measured, then a picture. max: its word limit
+    const state = async (name, max, full = false) => {
       await sleep(page, 450);
       const m = await measure(page);
-      const f = max ? faults(m, { max, board }) : faults({ ...m, main: 0, quiet: 0, under: [], scroll: 0, board: '', edges: true, english: [], clipped: [] });
+      const f = faults(m, { max, board: full ? fullBoard : board });
       check(dev, `the rules on ${name}`, !f.length, f.join(' ; '));
-      if (max) board ||= m.board;
+      if (full) fullBoard ||= m.board; else board ||= m.board;
       await shot(page, `keyrev-${dev}-${name}`);
     };
     const go = async (hash, sel) => { await page.evaluate(() => { location.hash = 'games'; }); await sleep(page, 500); await page.evaluate(h => { location.hash = h; }, hash); await page.waitForSelector(sel, { timeout: 60000 }); await sleep(page, 900); };
@@ -129,9 +129,9 @@ export async function keyrev({ url, browser: given } = {}) {
         /* Full game, from the end */
         await page.click('#krall'); await has('#rv-summary'); await sleep(page, 900);
         check(dev, 'Full game opens the whole review', (await page.evaluate(() => location.hash)) === `#game-${x.rid}-full` && !!(await page.$('#rv-start')) && !!(await page.$('#rv-fix, #rv-mine')));
-        await state('full', 0);
+        await state('full', MAX.step);
         await page.click('#rv-start'); await has('#rv-panel'); await sleep(page, 900);
-        await state('full-step', 0);
+        await state('full-step', MAX.step, true);
 
         await start(x.rid);
         const again = await startBtn();
@@ -195,7 +195,7 @@ export async function keyrev({ url, browser: given } = {}) {
         await go(`game-${g.deep.rid}-${g.deep.ply}`, '#rv-panel');
         await sleep(page, 900);
         check(dev, 'a link to a move opens the full game at it', !(await page.$('#kr-start')) && (await page.evaluate(() => window.__tb.fen())).split(' ')[0] === g.deep.fen.split(' ')[0]);
-        await state('deeplink', 0);
+        await state('deeplink', MAX.step, true);
       }
     } catch (e) {
       check(dev, 'the run', false, e.message.split('\n')[0]);

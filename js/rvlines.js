@@ -132,7 +132,7 @@ export function make(o) {
     else if (label === 'great') lines = [RT.greatLine];
     else if (label === 'book') lines = [RT.bookLine];
     else if (label === 'forced') lines = [RT.forcedLine];
-    else if (['best', 'excellent', 'good'].includes(label)) { if (differs) lines = [RT.altLine(label, bestSan)]; }
+    else if (['best', 'excellent', 'good'].includes(label)) { lines = [differs ? RT.altLine(label, bestSan) : RT.topLine]; }
     else {
       warn = label !== 'inaccuracy'; if (differs) lines = [RT.bestWas(bestSan)];
       if (after && L.loss >= 8 && !(L.wb > 97 && L.wa > 90)) {

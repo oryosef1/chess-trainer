@@ -1,6 +1,6 @@
 // The opening panel (docs/specs/2026-12-18-opening-panel.md) on the analysis board and on the game review step. Phone and computer, English and Hebrew.
 // Analysis: 1.e4 c5 2.Nf3 Nc6 3.d4 cxd4 4.Nxd4 g6 5.Nc3 Bg7 (the spec's screenshot), then a move out of the tree. Review: a backup game that left White's tree (CT_BACKUP).
-import { launch, openApp, loadBackup, errors, noHorizontalScroll, shot, visibleEnglish, opponentNames } from './helpers.mjs';
+import { launch, openApp, loadBackup, errors, noHorizontalScroll, shot, visibleEnglish, opponentNames, openRvMore } from './helpers.mjs';
 import { existsSync } from 'node:fs';
 
 const sleep = (page, ms) => page.waitForTimeout(ms);
@@ -73,7 +73,7 @@ export async function opening({ url, browser }) {
       if (backup) {
         const rid = await page.evaluate(() => window.__ct.S.games.find(g => g.color === 'w' && g.san.slice(0, 14).join(' ') === 'e4 e5 Nf3 Nc6 Bc4 Bc5 O-O d6 c3 h6 d4 exd4 cxd4 Bb6').rid);
         await go(page, 'game-' + rid + '-full', 2500);
-        await page.click('#rv-start'); await sleep(page, 900);
+        await page.click('#rv-start'); await sleep(page, 900); await openRvMore(page); // (the opening panel and, on a phone, the move list are under More)
         await page.$eval('#mv button[data-i=\"5\"]', b => b.click()); await sleep(page, 700);
         await page.waitForSelector('#opn-seen', { timeout: 20000 }).catch(() => {}); // the games are counted in idle time, after the first paint
         t = await text(page, '#rv-open');
@@ -86,7 +86,7 @@ export async function opening({ url, browser }) {
           if (phone) { await band(page, '#rv-open .opnlist a.item'); await page.tap('#rv-open .opnlist a.item'); } else await page.click('#rv-open .opnlist a.item'); await sleep(page, 1500);
           const h2 = await page.evaluate(() => location.hash);
           check(dev, 'a game in the list opens its review', /^#game-/.test(h2) && !h2.endsWith(rid), h2);
-          await go(page, 'game-' + rid + '-full', 2000); await page.click('#rv-start'); await sleep(page, 900);
+          await go(page, 'game-' + rid + '-full', 2000); await page.click('#rv-start'); await sleep(page, 900); await openRvMore(page);
         }
         await page.$eval('#mv button[data-i=\"15\"]', b => b.click()); await sleep(page, 700);
         t = await text(page, '#rv-open');

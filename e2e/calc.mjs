@@ -8,7 +8,7 @@ import { launch, openApp, loadBackup, errors, noHorizontalScroll, shot, visibleE
 
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const go = async (page, h, wait = 900) => { await page.evaluate(h => { location.hash = h; }, h); await page.waitForTimeout(wait); };
-const openReviewAt = async (page, rid, ply) => { await go(page, `game-${rid}-${ply + 1}`, 1500); await page.waitForSelector('#rv-coach .rvhead', { timeout: 20000 }).catch(() => {}); await sleep(600); const m = await page.$('#rv-more'); if (m) { await m.click(); await sleep(300); } }; // the review of one move: the coach box, with More opened
+const openReviewAt = async (page, rid, ply) => { await go(page, `game-${rid}-${ply + 1}`, 1500); await page.waitForSelector('#rv-coach .rvhead', { state: 'attached', timeout: 20000 }).catch(() => {}); await sleep(600); const m = await page.$('.rvmorefold:not([open]) > #rv-more'); if (m) { await m.click(); await sleep(300); } }; // the review of one move: the coach box, with More opened
 const text = page => page.evaluate(() => document.querySelector('#view')?.innerText || '');
 async function waitFor(page, fn, ms = 20000, arg) { try { await page.waitForFunction(fn, arg, { timeout: ms }); return true; } catch (e) { return false; } }
 // play a move through the board's own handler, the way a tap or drag would
