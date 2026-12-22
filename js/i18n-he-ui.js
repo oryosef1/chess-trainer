@@ -86,6 +86,7 @@ export const HE_UI = {
   "Played your line to the end": "שיחקת את הווריאנט שלך עד הסוף",
   "Max Lange, Alapin, Advance · you play White": "מקס לאנגה, אלאפין, המתקדמת · אתה משחק לבן",
   "⟦0⟧ of ⟦1⟧ lines learned": "⟦0⟧ מתוך ⟦1⟧ וריאנטים נלמדו",
+  "⟦0⟧ of ⟦1⟧ lines learned.": "⟦0⟧ מתוך ⟦1⟧ וריאנטים נלמדו.",
   "Your answer to ⟦0⟧ · you play Black": "התשובה שלך ל־⟦0⟧ · אתה משחק שחור",
   "Your other answer to ⟦0⟧: trying it out · you play Black": "התשובה השנייה שלך ל־⟦0⟧: בניסוי · אתה משחק שחור",
   "Slav, London, ⟦0⟧, ⟦1⟧ · you play Black": "סלאבית, לונדון, ⟦0⟧, ⟦1⟧ · אתה משחק שחור",
