@@ -4,6 +4,7 @@
 // 2. Hebrew: a lesson's source line says "נגד" between the two players, each name isolated; "Not saved: ... Use Copy instead." is Hebrew.
 // 3. Toasts (js/keepoff.js): the "Saved" line never covers a board; the XP toast never covers a title or a button of an end card.
 // 4. A Structure of the week day begun before midnight and ended after it counts for the day it was begun.
+// 5. The coach stays inside an end card, however short the card is, and what follows keeps its full width.
 import { readFileSync } from 'node:fs';
 import { serve } from './serve.mjs';
 import { launch, errors, shot, openApp } from './helpers.mjs';
@@ -17,6 +18,7 @@ export async function leftovers({ browser }) {
   if (want('hebrew')) await withServer(url => hebrew({ browser, check, url }));
   if (want('toasts')) await withServer(url => toasts({ browser, check, url }));
   if (want('midnight')) await withServer(url => midnight({ browser, check, url }));
+  if (want('mascot')) await withServer(url => mascot({ browser, check, url }));
   console.log(fails.length ? `\nleftovers: ${fails.length} FAILED\n  ` + fails.join('\n  ') : '\nleftovers: all passed');
   return fails.length;
 }
@@ -193,4 +195,29 @@ async function midnight({ browser, check, url }) {
     check('midnight: no page errors', !errs.list.length, errs.list.slice(0, 3).join(' | '));
   } catch (e) { check('midnight run finished', false, e.message); }
   await close();
+}
+
+async function mascot({ browser, check, url }) {
+  console.log('the coach on end cards');
+  const long = '<p>Each answer comes back on a schedule until you know it. New surprises are added when you import games.</p>';
+  for (const lang of ['en', 'he']) for (const [dev, opts] of [['phone', { phone: true }], ['computer', {}], ['wide', { wide: true }]]) {
+    const { page, close } = await launch({ ...opts, lang, baseURL: url, browser });
+    const errs = errors(page), bad = [];
+    try {
+      await openApp(page, 'today');
+      for (const [name, head, body] of [['no text', 'Done', ''], ['one line', '8 of 8 solved', '<p>Well done.</p>'], ['long', '12 of 14 right first time', long]]) {
+        await page.evaluate(([h, b]) => window.__ct.resultScreen('Test drill', 'today', h, b, '<button type="button">Done</button>'), [head, body]);
+        await page.waitForTimeout(250);
+        const r = await page.evaluate(() => {
+          const f = document.querySelector('#view .coachfig.endfig').getBoundingClientRect(), h = document.querySelector('#view .hero').getBoundingClientRect(), a = document.querySelector('#view .actions').getBoundingClientRect();
+          return { inside: f.width > 0 && f.top >= h.top && f.bottom <= h.bottom + 0.5 && f.left >= h.left && f.right <= h.right, under: a.top >= f.bottom - 0.5, narrowed: a.width < h.width - 1, out: Math.round(f.bottom - h.bottom) };
+        });
+        if (!r.inside || !r.under || r.narrowed) bad.push(`${name}: ${JSON.stringify(r)}`);
+        if (name === 'no text') await shot(page, `leftovers-mascot-${dev}-${lang}`);
+      }
+      check(`${dev} ${lang}: the coach stays inside the end card and the buttons keep their width`, !bad.length, bad.join(' | '));
+      check(`${dev} ${lang}: mascot, no page errors`, !errs.list.length, errs.list.slice(0, 3).join(' | '));
+    } catch (e) { check(`${dev} ${lang}: mascot run finished`, false, e.message); }
+    await close();
+  }
 }
