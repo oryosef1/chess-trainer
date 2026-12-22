@@ -1,7 +1,7 @@
 # Structure of the week
 
 He asked to understand positional chess and pawn structures. One structure is taught over seven short days
-(about 25 minutes each). There are four, taught in this order:
+(about 25 minutes each). There are five, taught in this order:
 
 1. **The Open Sicilian** (`sicilian`): White has a pawn on e4 and no d-pawn, Black has no c-pawn and a pawn
    on d6 with e6, e5 or g6. He meets it from both sides (English Attack as White, Dragon and Najdorf as
@@ -21,15 +21,20 @@ He asked to understand positional chess and pawn structures. One structure is ta
    side, Black the queen side); a chain is attacked at its base (c5 against d4) or at its front (f6 against e5),
    and White has f5 against e6; Black's light bishop is shut in unless it gets out before e6; the f5 and f4
    squares for a knight; what changes when the chain is broken up.
+5. **The Carlsbad pawns** (`carlsbad`): White has pawns on d4 and e3 (or e2) and no c-pawn, Black has pawns on
+   d5 and c6 and no e-pawn (the Queen's Gambit Exchange and its relatives). For every profile. The point: the
+   c-file is White's road and the e-file Black's; White's minority attack (b4, b5, take on c6) leaves a pawn no
+   pawn can guard; the knight on e5 and the king side; White's other plan, f3 and e4; Black's knight on e4, b5
+   with a knight to c4, king-side play, and stopping b5.
 
 ## The seven days
 
 | Day | What | Screen it reuses |
 |---|---|---|
 | 1 Read the pawns | The bare pawns, then one fact at a time with arrows and marked squares, then 4 questions | the board |
-| 2 A master game | Guess the moves (Sicilian: White; isolated pawn: the side that has it; Caro-Kann and pawn chain: White) | the Master games screen |
-| 3 Two master games | The other side; both games are Black wins (isolated pawn: Black plays against it; Caro-Kann and pawn chain: Black) | the Master games screen |
-| 4 Your own games | His positions where the plan went wrong: pick a plan out of three, then the move, then why | the board |
+| 2 A master game | Guess the moves (Sicilian: White; isolated pawn: the side that has it; the others: White) | the Master games screen |
+| 3 Two master games | The other side; both games are Black wins (isolated pawn: Black plays against it; the others: Black) | the Master games screen |
+| 4 Your own games | His positions where the plan went wrong: pick a plan out of three, then the move, then why. The Carlsbad uses positions from master games, with the players named, and the day is called so | the board |
 | 5 Play it out, side one | A set position against the bot, goal in one line | Play it out |
 | 6 Play it out, side two | The same from the other side | Play it out |
 | 7 Check | 8 new positions, no hints. A miss goes into the review deck | the board, the existing scheduling |
@@ -61,7 +66,7 @@ second learning block, with the structure's name in the "This week" line.
   of the same shape, one entry in `STRUCTS` (`js/struct.js`), its names and day titles in `PER`
   (`js/structtext.js`), its board definition in `tools/check_struct.py`, its Hebrew in
   `js/i18n-he-struct.js`, the file in `sw.js` and its source in `LICENSES.md`. Planned later: Dragon and
-  Najdorf from Black's side only, Carlsbad.
+  Najdorf from Black's side only.
 - Master games are real games from the Lichess broadcast database (CC BY-SA 4.0), with the source link kept
   per game. His own positions come from his games.
 - Progress: `S.meta.struct[<id>] = { d1..d7: date of the first finish, n: days finished (only grows),

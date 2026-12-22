@@ -12,6 +12,7 @@ What it checks:
       iqp: one side has a pawn on its own fourth rank of the d-file (d4, or d5 for Black), no c- or e-pawn, and the other no d-pawn;
       caro: White a pawn on d4, a c-pawn and no e-pawn; Black no d-pawn, a pawn on e6, and the c-pawn on c6 or still on c7;
       chain: White pawns on d4 and e5, Black on d5 and e6; a c-pawn may be at home, on c3, c5, c6 or gone;
+      carlsbad: White pawns on d4 and e2 or e3 and no c-pawn, Black pawns on d5 and c6 and no e-pawn;
   - no two practice positions are equal up to mirror or colour swap, in either file;
   - the `check` claims next to a sentence (who attacks what, which pawns are gone, what a line leaves);
   - master moves and accepted answers are within 0.7 pawns (or 8 points of winning chances) of the best;
@@ -29,7 +30,7 @@ import chess
 import chess.engine
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-STRUCTS = ['sicilian', 'iqp', 'caro', 'chain']   # as in js/struct.js
+STRUCTS = ['sicilian', 'iqp', 'caro', 'chain', 'carlsbad']   # as in js/struct.js
 ONLY = sys.argv[sys.argv.index('--only') + 1] if '--only' in sys.argv else None
 CACHE = os.path.join(ROOT, 'tools', 'check_struct_cache.json')
 STOCKFISH = os.environ.get('STOCKFISH', '/opt/homebrew/bin/stockfish')
@@ -173,7 +174,17 @@ def pawn_chain(board):
     return True
 
 
-IN = {'sicilian': open_sicilian, 'iqp': isolated_queen_pawn, 'caro': caro_kann, 'chain': pawn_chain}
+def carlsbad(board):
+    """White pawns on d4 and e2 or e3 with the c-pawn gone, Black pawns on d5 and c6 with the e-pawn gone."""
+    if not all(board.piece_at(sq(at)) == chess.Piece(chess.PAWN, color(c)) for at, c in (('d4', 'w'), ('d5', 'b'), ('c6', 'b'))):
+        return False
+    files = [chess.square_file(s) for s in board.pieces(chess.PAWN, chess.WHITE)]
+    theirs = [chess.square_file(s) for s in board.pieces(chess.PAWN, chess.BLACK)]
+    e_home = any(board.piece_at(sq(at)) == chess.Piece(chess.PAWN, chess.WHITE) for at in ('e2', 'e3'))
+    return e_home and 2 not in files and 4 not in theirs and files.count(3) == 1 and theirs.count(3) == 1
+
+
+IN = {'sicilian': open_sicilian, 'iqp': isolated_queen_pawn, 'caro': caro_kann, 'chain': pawn_chain, 'carlsbad': carlsbad}
 in_structure = open_sicilian   # set for each file in main()
 
 
