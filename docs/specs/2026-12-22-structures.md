@@ -1,34 +1,56 @@
 # Structure of the week
 
 He asked to understand positional chess and pawn structures. One structure is taught over seven short days
-(about 25 minutes each). The first one is the **Open Sicilian**: White has a pawn on e4 and no d-pawn,
-Black has no c-pawn and a pawn on d6 with e6, e5 or g6. He meets it from both sides (English Attack as
-White, Dragon and Najdorf as Black).
+(about 25 minutes each). There are two, taught in this order:
+
+1. **The Open Sicilian** (`sicilian`): White has a pawn on e4 and no d-pawn, Black has no c-pawn and a pawn
+   on d6 with e6, e5 or g6. He meets it from both sides (English Attack as White, Dragon and Najdorf as
+   Black). Only for a profile with a Sicilian tree switched on.
+2. **The isolated pawn** (`iqp`): a pawn on d4 with no c- or e-pawn beside it, or the same for Black on d5.
+   For every profile: it comes from many openings, so everybody meets it, with it and against it. The point:
+   the pawn is strong while pieces are on the board (space, e5 or c5, open files, the d5 push, the attack)
+   and weak once they are swapped (the square in front of it, it needs piece defence).
 
 ## The seven days
 
 | Day | What | Screen it reuses |
 |---|---|---|
 | 1 Read the pawns | The bare pawns, then one fact at a time with arrows and marked squares, then 4 questions | the board |
-| 2 A master game (White) | Guess White's moves at the key moments | the Master games screen |
-| 3 Two master games (Black) | Guess Black's moves; both games are Black wins | the Master games screen |
+| 2 A master game | Guess the moves (Sicilian: White; isolated pawn: the side that has it) | the Master games screen |
+| 3 Two master games | The other side; both games are Black wins (isolated pawn: Black plays against it) | the Master games screen |
 | 4 Your own games | His positions where the plan went wrong: pick a plan out of three, then the move, then why | the board |
-| 5 Play it as White | A set position against the bot, goal in one line | Play it out |
-| 6 Play it as Black | The same from the other side | Play it out |
+| 5 Play it out, side one | A set position against the bot, goal in one line | Play it out |
+| 6 Play it out, side two | The same from the other side | Play it out |
 | 7 Check | 8 new positions, no hints. A miss goes into the review deck | the board, the existing scheduling |
+
+Goals of days 5 and 6 (`judgeGoal` in `js/struct.js`): `outpost` (a knight stays on a square nothing small can
+take it from), `break` (the pawn push happens and he is not worse two moves later), `blockade` (a piece stays
+on the square in front of the pawn for three of his turns, or he takes the pawn and is clearly fine).
+
+## More than one structure
+
+- The current structure is the first one of the profile not finished (`currentId`). When its seven days are
+  done the next one starts on a later date: there is one new day per calendar date across all structures.
+- Misses of the day-7 check come back for every structure together, also while the next one runs.
+- When all are finished the page says so in one line and lists each one to do again. Today then has no
+  structure entry except due reviews.
 
 ## Screens
 
-`#structure`: the seven days with what is done, one main button that starts the next day (or the due
-reviews), one line of why. `#structure-d<n>` opens a day, `#structure-review` the due misses. The entry is a
-row on the Train page (Lessons group). The Today screen is not changed; `structTask(meta, deck, today)` in
-`js/struct.js` says what today's structure task is, for Today to call later.
+`#structure`: the current structure's seven days with what is done, one main button that starts the next day
+(or the due reviews), one line of why, and below it a quiet list of the finished structures.
+`#structure-d<n>` opens a day of the current one, `#structure-review` the due misses, `#structure-<id>` and
+`#structure-<id>-d<n>` a structure by name. The ways in: the Structures tile on the Learn page ("N of 7
+done"), a row in the Lessons group, and on Today the structure's day or review is the first entry of the
+second learning block, with the structure's name in the "This week" line.
 
 ## Data
 
-- `data/struct-sicilian.json`: every position, game and sentence of the structure. A new structure is a new
-  file of the same shape plus one entry in `STRUCTS` (`js/struct.js`). Planned later: Dragon and Najdorf
-  from Black's side only, isolated queen's pawn, pawn chains, Carlsbad.
+- `data/struct-<id>.json`: every position, game and sentence of one structure. A new structure is a new file
+  of the same shape, one entry in `STRUCTS` (`js/struct.js`), its names and day titles in `PER`
+  (`js/structtext.js`), its board definition in `tools/check_struct.py`, its Hebrew in
+  `js/i18n-he-struct.js`, the file in `sw.js` and its source in `LICENSES.md`. Planned later: Dragon and
+  Najdorf from Black's side only, pawn chains, Carlsbad.
 - Master games are real games from the Lichess broadcast database (CC BY-SA 4.0), with the source link kept
   per game. His own positions come from his games.
 - Progress: `S.meta.struct[<id>] = { d1..d7: date of the first finish, n: days finished (only grows),
@@ -37,8 +59,9 @@ row on the Train page (Lessons group). The Today screen is not changed; `structT
 
 ## Truth
 
-`tools/check_struct.py` reads the data file and checks every claim it can: legal moves, the structure of
-each position, squares and attacks named in facts, the master move and every accepted move against
+`tools/check_struct.py` reads every data file and checks every claim it can: legal moves, the structure of
+each practice position, squares and attacks named in facts, the master move and every accepted move against
 Stockfish at depth 22, the right plan clearly ahead of the wrong ones (at least 0.7 pawns, or 8 points of
-winning chances), no two positions equal up to mirror or colour swap. Results are cached in
-`tools/check_struct_cache.json`, so a rerun only searches what changed.
+winning chances), no two positions equal up to mirror or colour swap, also across files. Results are cached
+in `tools/check_struct_cache.json`, so a rerun only searches what changed (`--only <id>` for one file). The
+tool cannot tell whether an explanation is true: every sentence is also read against its board by hand.

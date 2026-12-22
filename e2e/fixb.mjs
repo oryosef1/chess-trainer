@@ -15,7 +15,7 @@ const isName = s => /^[\p{L}.'’ -]+ vs [\p{L}.'’ -]+(, \d{4})?$/u.test(s) ||
 // and with the game-review pieces that hold a name kept out. Moves and numbers are masked; names of players are not sentences.
 async function english(page, ign) {
   const list = await page.evaluate(() => {
-    const SKIP = '.board, .moves, .linemoves, #seq, #pmoves, #lm, svg, textarea, input, script, style, [data-notr], #lines';
+    const SKIP = '.board, .moves, .linemoves, #seq, #lm, svg, textarea, input, script, style, [data-notr], #lines';
     const out = []; const w = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
     while (w.nextNode()) {
       const n = w.currentNode, el = n.parentElement; if (!el || el.closest(SKIP)) continue;

@@ -109,7 +109,7 @@ export async function shot(page, name) {
 // The English sentences still showing on the current screen in Hebrew mode (moves and numbers masked, board/move lists skipped).
 export async function visibleEnglish(page, ignore = [], root = 'body') {
   const list = await page.evaluate(rootSel => {
-    const SKIP = '.board, .moves, .linemoves, #seq, #pmoves, #lm, svg, textarea, input, script, style, [data-notr], #lines';
+    const SKIP = '.board, .moves, .linemoves, #seq, #lm, svg, textarea, input, script, style, [data-notr], #lines';
     const out = []; const w = document.createTreeWalker(document.querySelector(rootSel) || document.body, NodeFilter.SHOW_TEXT);
     while (w.nextNode()) {
       const n = w.currentNode, el = n.parentElement; if (!el || el.closest(SKIP)) continue;

@@ -40,9 +40,9 @@ checked in the primary licence text of its source repository, and a line here an
 - Where it is used: `js/explorer.js` and the explorer panel (analysis board, game review, opening line screen). Built by `tools/explorer/` (the build is documented in `tools/explorer/README.md`).
 - Credit in the app: Settings, Credits: "Opening explorer data: lichess.org database, Dec 2017, CC0".
 
-## The master games of Structure of the week (`data/struct-sicilian.json`)
+## The master games of Structure of the week (`data/struct-sicilian.json`, `data/struct-iqp.json`)
 
 - Source: the Lichess broadcast database, <https://database.lichess.org/#broadcasts>: games relayed from over-the-board events (moves, players, event, result).
-- Licence: **CC BY-SA 4.0** (<https://creativecommons.org/licenses/by-sa/4.0/>), as the site states for the broadcast exports. The data file keeps each game's players, event and a link to it.
-- Where it is used: days 2, 3, 5, 6 and 7 of `#structure` (`js/structui.js`). The plan sentences on those positions are our own; anyone who reuses the file must keep the credit and the same licence.
+- Licence: **CC BY-SA 4.0** (<https://creativecommons.org/licenses/by-sa/4.0/>), as the site states for the broadcast exports. Each data file keeps each game's players, event and a link to it.
+- Where it is used: days 2, 3, 5, 6 and 7 of `#structure` (`js/structui.js`), and one position on day 1 of the isolated pawn. The plan sentences on those positions are our own; anyone who reuses a file must keep the credit and the same licence.
 - Credit in the app: the Structure of the week page and each master game.

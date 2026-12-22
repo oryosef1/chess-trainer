@@ -82,7 +82,7 @@ export function makeRookCUI(env) {
     await loadDb();
     const sid = env.sid(), P = L.practice[k], me = P.me, goal = R.goalOf(P), n = L.practice.length, isSf = P.src === 'sf', hold = goal.moves || R.HOLD_MOVES;
     env.paceStart('rookc', n);
-    view.innerHTML = bsHtml(env.topbar(L.bar || L.name, { sub: T.vs, cnt: `${k + 1} / ${n}`, pct: k / n * 100, close: 'rookc-' + L.id }), { extra: '<div class="linemoves" id="pmoves" hidden></div>' });
+    view.innerHTML = bsHtml(env.topbar(L.bar || L.name, { sub: T.vs, cnt: `${k + 1} / ${n}`, pct: k / n * 100, close: 'rookc-' + L.id }), { extra: '<div class="linemoves" id="pmoves" data-notr hidden></div>' });
     const board = env.makeBoard($('#b'), { fen: P.fen, orientation: me });
     const task = P.task || L.task || (goal.type === 'promote' ? (me === 'w' ? T.taskWinW : T.taskWinB) : (me === 'w' ? T.taskHoldW : T.taskHoldB)(hold));
     const gone = () => !alive(sid) || env.board() !== board || !$('#prompt');
