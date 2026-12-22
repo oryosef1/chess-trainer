@@ -139,7 +139,7 @@ export async function layout({ url, browser }) {
     // the phone's English: the same days read in the app's language, not the phone's
     { const dev = 'phone-he'; const { ctx, page } = await ctxPage(browser, url, { w: 390, h: 844, lang: 'he', phone: true });
       try { await openApp(page, 'today'); await loadBackup(page, backup); await go(page, 'games', 1800);
-        const hs = await page.$$eval('main .card > h2', e => e.map(x => x.textContent.trim()));
+        const hs = await page.$$eval('main .p5day > h2', e => e.map(x => x.textContent.trim()));
         check(dev, 'day headers on Games carry no English month', hs.length > 0 && !hs.some(t => /\b(Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)\b/.test(t)), hs.slice(0, 2).join(' | '));
       } catch (e) { check(dev, 'run finished', false, String(e).slice(0, 160)); }
       await ctx.close(); }
