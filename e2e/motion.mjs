@@ -122,7 +122,8 @@ export async function motion({ url, browser }) {
         await hash(page, 'today'); await sleep(900); await hash(page, 'me-ratings'); await frames(page, 3);
         check(dev, 'the same value does not count again on a redraw', await page.evaluate(() => !document.querySelector('.m-cu')));
 
-        // label pop: a review step
+        // label pop: a review step (the coach's heading with the badge is under "More": the fold is opened first)
+        await page.evaluate(() => { (__ct.S.folds ||= {})['rv-more'] = true; });
         const where = await page.evaluate(() => { const it = __ct.bcPoolNow().blunders[0], g = __ct.S.byId[it.gameId]; return { rid: g.rid || g.id, ply: it.ply }; });
         const popSeen = () => page.evaluate(() => new Promise(res => { let seen = false; const t0 = performance.now(); (function f() { if (document.getAnimations().some(a => a.animationName === 'm-pop')) seen = true; if (seen || performance.now() - t0 > 5000) res({ seen, badges: document.querySelectorAll('#rv-coach .lb[data-k]').length }); else requestAnimationFrame(f); })(); }));
         await hash(page, `game-${where.rid}-${where.ply + 1}`);
