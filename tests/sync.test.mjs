@@ -56,7 +56,7 @@ test('a stale game stops', async () => {
   const ok = await analyseQuick(g, { search: async f => fakeEv(f), budget: () => 1, stale: () => n++ > 3 });
   assert.equal(ok, false); assert.ok(g.ev.length < fensOf(g).length);
 });
-import { splitSaved, exportable, savePendingGame } from '../js/sync.js';
+import { splitSaved, playable, exportable, savePendingGame } from '../js/sync.js';
 import { recheckPlies } from '../js/core.js';
 const doc = (id, extra = {}) => ({ id, san: ['e4'], uci: ['e2e4'], ev: [], end: 1, ...extra });
 test('a stored pending game goes to the queue, never to the games or the export', () => {
@@ -276,4 +276,11 @@ test('the app wires them: the queue sorts newest first, a game outside the newes
   assert.match(src, /etaHtml\('eta'\)/); assert.match(src, /id="peta"/);
   const he = readFileSync(new URL('../js/i18n-he-sync.js', import.meta.url), 'utf8');
   for (const k of ['less than a minute left', 'about a minute left', 'about ⟦0⟧ min left', 'about ⟦0⟧ h left', 'All ⟦0⟧ games are already in your games.']) assert.ok(he.includes(`'${k}'`), 'Hebrew for ' + k);
+});
+
+test('a stored game whose moves do not play from its start is told from one that does', () => {
+  const g = (san, x = {}) => ({ pending: true, san, uci: [], color: 'w', ev: [], ...x });
+  assert.equal(playable(g(['e6', 'd4'])), false); // black's move first: an arena's set-up position, saved without it
+  assert.equal(playable(g(['e4', 'e5'])), true);
+  assert.equal(playable(g(['e6'], { startFen: 'rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b KQkq - 0 1' })), true);
 });

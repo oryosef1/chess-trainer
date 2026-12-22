@@ -4,7 +4,7 @@ import * as store from './store.js';
 import * as engine from './engine.js';
 import * as TB from './tb.js';
 import { labelCounts, labelGame, labelMove, accuracy, keyMovesFound, quickPlies, s2Of, QUICK_DEPTH, makeBook, LABV, OWN_BAD, TABLE, LABEL_SYM, LABEL_COLOR, keyMoments, reviewState, graphPoints, evShow, priceOfD5, openingName, LABELS, keyOrder, fixMoments, lostMiss, mistakePlies } from './review.js';
-import { monthUrls, pickNew, pickFresh, keyIndex, addKey, findSame, seedFresh, analyseQuick, due as syncDue, EVERY as SYNC_EVERY, RETRY_AT, RECENT_GAME, BACK as SYNC_BACK, SITE_NAME, checkedText, failInfo, failText, relabelInChunks, splitSaved, exportable, seedQueued, queuedOwn, savePendingGame, deepAuto, newestFirst, etaMs, etaText } from './sync.js';
+import { monthUrls, pickNew, pickFresh, keyIndex, addKey, findSame, seedFresh, analyseQuick, due as syncDue, EVERY as SYNC_EVERY, RETRY_AT, RECENT_GAME, BACK as SYNC_BACK, SITE_NAME, checkedText, failInfo, failText, relabelInChunks, splitSaved, playable, exportable, seedQueued, queuedOwn, savePendingGame, deepAuto, newestFirst, etaMs, etaText } from './sync.js';
 import * as LI from './sites.js'; // games from Lichess (docs/specs/2026-12-19-new-users.md D2)
 import { T as RT, LABEL_EN } from './reviewtext.js';
 import { tone as VT, opener as VO, signoff as VS, VOICES, NAME as VNAME, BLURB as VBLURB, PREVIEW as VPREV } from './voice.js'; // the coach's voice (docs/specs/2026-12-19-coach-voices.md)
@@ -11056,7 +11056,7 @@ function pumpQueue() {
       while (S.queue.length) {
         newestFirst(S.queue, Y.cur); // (a game saved as pending by an earlier start comes back in any order)
         const g = S.queue[0];
-        if (S.byId[g.id]) { dropFromQueue(g); continue; }
+        if (S.byId[g.id] || !playable(g)) { dropFromQueue(g); continue; }
         setProg(g, 0, null);
         const ok = await analyseGame(g);
         if (!ok && !Y.skip.has(g.id)) { Y.err = 'the analysis was cut short'; Y.errAt = Date.now(); break; }

@@ -15,7 +15,7 @@
 import { fileURLToPath } from 'node:url';
 import { initializeApp, cert } from 'firebase-admin/app';
 import { getFirestore } from 'firebase-admin/firestore';
-import { monthUrls, pickNew, pickFresh, keyIndex, findSame, deepAuto } from '../../js/sync.js';
+import { monthUrls, pickNew, pickFresh, keyIndex, findSame, deepAuto, playable } from '../../js/sync.js';
 import { parseGame } from '../seedlib.mjs';
 import { haveNative } from '../sfnode.mjs';
 import { makeEngines, finishedGame, toDoc, unpack } from './game.mjs';
@@ -96,7 +96,7 @@ export async function run(env = process.env, log = console.log) {
       stat.fetched += month.read;
       const seen = await seenOf(P.base, P.id); seen.monthIds = monthIds; states.push(seen);
       const queued = await pendingGames(P.base); seen.queuedIds = new Set(queued.map(g => String(g.id)));
-      const queue = queued.filter(g => !covered(g) && Array.isArray(g.san) && Array.isArray(g.uci) && g.color);
+      const queue = queued.filter(g => !covered(g) && Array.isArray(g.san) && Array.isArray(g.uci) && g.color && playable(g));
       let fresh = [], done = [];
       const unseen = month.fresh.filter(g => !seen.ids.has(g.id));
       if (unseen.length) {

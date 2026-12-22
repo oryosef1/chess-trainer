@@ -41,6 +41,8 @@ Until the secret exists the job runs, prints `FIREBASE_SA not set: skipping` and
 - A game that fails (the engine chokes, a bad document) is counted in that same document (`fails`: a count and a time per game, no
   text): the first 3 failures retry at the next run, then it waits 6 hours between tries, and after 6 failures it is given up for good. The
   log says only counts (`failed`, `waiting after failures`, `given up`). Deleting the profile in the app deletes this document too.
+- A game waiting in the queue whose moves do not play from its start (saved from an arena's set-up position before the import left those out) is not
+  tried, here or in the app (`playable` in `js/sync.js`): it stays stored, and the games behind it go on.
 - At most 40 games a run and no new game after 17 minutes; what is left waits for the next run, newest games first.
 
 ## What the app does with them

@@ -97,13 +97,15 @@ export async function sync({ url, browser }) {
       const saved = await page.evaluate(() => __ct.peekSaved('games', '9900112233'));
       check(saved && saved.pending === true && saved.ev.length >= half && saved.ev.length <= plies, tag(`saved at ${saved && saved.ev.length} of ${plies + 1} positions, pending`));
       const file = join(dir, `${name}.json`);
-      writeFileSync(file, JSON.stringify({ ...data, games: [...data.games, saved] }));
+      // (with a newer waiting game that cannot be analysed, black's move first: an arena's set-up position saved before the import left those out)
+      const arena = { ...saved, id: '9900112299', opp: 'arena_opp_e2e', end: now, san: ['e6', 'd4', 'd5'], uci: ['e7e6', 'd2d4', 'd7d5'], clk: [], ev: [] };
+      writeFileSync(file, JSON.stringify({ ...data, games: [...data.games, saved, arena] }));
       await page.reload();
       await page.waitForFunction(() => window.__boot === '' && document.querySelector('#view')?.children.length > 0, null, { timeout: 30000 });
       await sleep(600); await loadBackup(page, file);
-      const back = await page.evaluate(() => ({ n: __ct.S.queue.length, evs: __ct.S.queue[0]?.ev.length ?? -1, inList: __ct.S.games.some(g => g.id === '9900112233') }));
+      const back = await page.evaluate(() => ({ n: __ct.S.queue.filter(g => g.id !== '9900112299').length, evs: __ct.S.queue.find(g => g.id === '9900112233')?.ev.length ?? -1, inList: __ct.S.games.some(g => g.id === '9900112233') }));
       check(back.n === 1 && back.evs >= saved.ev.length && !back.inList, tag(`after the reload the game is back in the queue with its analysis: ${JSON.stringify(back)}`));
-      const same = await page.evaluate(s => JSON.stringify(__ct.S.queue[0].ev.slice(0, s.ev.length)) === JSON.stringify(s.ev), saved);
+      const same = await page.evaluate(s => JSON.stringify(__ct.S.queue.find(g => g.id === '9900112233').ev.slice(0, s.ev.length)) === JSON.stringify(s.ev), saved);
       check(same, tag('the positions already analysed were not done again'));
       check(await waitFor(page, () => !!document.querySelector('#syncslot .syncpill.busy'), 20000), tag('the pill is back after the reload'));
 

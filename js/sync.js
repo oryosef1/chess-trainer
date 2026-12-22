@@ -173,6 +173,12 @@ export function relabelInChunks(items, each, { size = 10, ms = 12, schedule = id
   if (items.length) schedule(slice); else if (onDone) schedule(onDone);
 }
 
+// Can a stored game be played through from where it starts? One saved from a set-up position (an arena's) before the import left those out cannot:
+// its analysis failed at the first move every time, and every older game waited behind it. It stays stored and is
+// passed over when its turn comes (pumpQueue in app.js, the cloud's run).
+export function playable(g) {
+  try { fensOf(g); return true; } catch (e) { return false; }
+}
 // What a load of the stored games means for the queue: -> { queue, finished }.
 // `finished` are the stored games with their analysis done (not on `byId` yet is the caller's check). The queue is the one in memory plus the
 // stored pending games, by id: a game already in it keeps its in-memory copy (it is further along than the stored one); the game being analysed
