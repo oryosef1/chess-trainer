@@ -10310,7 +10310,7 @@ function settingsValues() {
   return {
     training: n(he ? `${heHours(dayHours())} ביום` : `${hoursLabel(dayHours())} a day`),
     board: set === 'look' ? t("The look's own") : set === 'classic' ? n(he ? 'קלאסי' : 'Classic') : n(setName(set, named ? named.name : set)),
-    look: join([n(LOOKS[PREF.look].name), t(MODE_WORD[PREF.mode] || 'Auto'), ...(PREF.text === 'l' ? [t('Large text')] : [])]),
+    look: join([n(setName(PREF.look, LOOKS[PREF.look].name)), t(MODE_WORD[PREF.mode] || 'Auto'), ...(PREF.text === 'l' ? [t('Large text')] : [])]),
     sound: join([t(PREF.sound ? 'Sounds on' : 'Sounds off'), `${t('Coach')}: ${n(VNAME[PREF.voice || 'classic'][he ? 'he' : 'en'])}`]),
     games: join([LI.sitesOf(S.meta).some(k => (k === 'lichess' ? liUser() : USER)) ? `<bdi dir="ltr">${acctHtml('span')}</bdi>` : t('No username yet'), t(gamesMode() === 'rapid' ? 'Rapid only' : 'Rapid and blitz')]),
     language: n(he ? 'עברית' : 'English'),
@@ -10821,18 +10821,20 @@ async function runImport2(text, li = null) {
   if (S.sync.running) await S.sync.running; else await pumpQueue();
   const pr = $('#prog'); if (!pr || !pr.isConnected) return;
   const done = fresh.filter(g => S.byId[g.id]);
-  if (done.length < fresh.length) { pr.innerHTML = `<p class="msg bad">The engine stopped${S.sync.err ? ': ' + esc(S.sync.err) : ''}. ${done.length} of ${fresh.length} games are added; the rest are waiting and go on when it is back.</p>`; if (!done.length) return; }
+  if (done.length < fresh.length) { pr.innerHTML = `<p class="msg bad"><span>The engine stopped.</span>${S.sync.err ? ` <bdi data-notr>(${esc(S.sync.err)})</bdi>` : ''} <span>${done.length} of ${fresh.length} games are added; the rest are waiting and go on when it is back.</span></p>`; if (!done.length) return; }
   const newest = done[done.length - 1];
   const bl = done.reduce((s, g) => s + nBl(g), 0), clean = done.filter(g => !nBl(g)).length;
   sfx.good();
   const freshIds = new Set(done.map(x => x.id)); const surN = Object.values(S.deck).filter(x => x.kind === 'sur' && surOn(x) && freshIds.has(x.gameId) && x.reps === 0).length;
   { const lg = $('#lastg'); if (lg && newest) lg.textContent = `Last game: ${newest.opp}, ${shortDate(newest.end * 1000)}`; }
-  pr.innerHTML = `<p class="msg ok">${done.length} game${done.length > 1 ? 's' : ''} added. ${clean} of ${done.length} without a clear blunder${bl ? `; ${bl} blunder${bl > 1 ? 's' : ''} to fix` : ''}.</p>${surN ? `<p class="banner">${surN === 1 ? 'Your opponent played a move' : `Your opponents played ${surN} moves`} your lines don't cover. <a href="#surprise">Learn the answer${surN === 1 ? '' : 's'}</a>.</p>` : ''}
+  pr.innerHTML = `<p class="msg ok"><span>${done.length} game${done.length > 1 ? 's' : ''} added.</span> <span>${clean} of ${done.length} without a clear blunder.</span>${bl ? ` <span>Blunders to fix: ${bl}.</span>` : ''}</p>${surN ? `<p class="banner"><span>${surN === 1 ? "Your opponent played a move your lines don't cover." : `Your opponents played ${surN} moves your lines don't cover.`}</span> <a href="#surprise">${surN === 1 ? 'Learn the answer' : 'Learn the answers'}</a></p>` : ''}
     <div class="row"><a href="#game-${newest.rid}"><button type="button">Review the newest game</button></a><a href="#today"><button type="button" class="alt">Today</button></a></div>`;
   S.sync.ready = null; refreshPill();
 }
 
 /* ---------------- save status and errors ---------------- */
+// an error code or an engine's own message beside a sentence: its own element, so the sentence is still found in the Hebrew words
+function asIs(text) { const b = document.createElement('bdi'); b.dataset.notr = ''; b.textContent = text; return b; }
 function statusLine() {
   let el = document.getElementById('savestate');
   if (!el) { el = document.createElement('p'); el.id = 'savestate'; el.className = 'savestate'; el.setAttribute('role', 'status'); document.body.appendChild(el); }
@@ -10840,7 +10842,7 @@ function statusLine() {
 }
 store.onSaveState((n, err) => {
   const el = statusLine();
-  if (err && n > 0) { el.textContent = (err.code === 'invalid_argument' || err.code === 'quota_exceeded') ? `Couldn't save (${err.code}). ${legacyNow() ? 'Send Claude a screenshot.' : 'Try again later.'}` : `Couldn't save just now (${err.code || err.message}). Retrying by itself…`; el.className = 'savestate bad'; }
+  if (err && n > 0) { el.textContent = (err.code === 'invalid_argument' || err.code === 'quota_exceeded') ? (legacyNow() ? "Couldn't save. Send Claude a screenshot." : "Couldn't save. Try again later.") : "Couldn't save just now. Retrying by itself…"; el.append(asIs(` (${err.code || err.message})`)); el.className = 'savestate bad'; }
   else if (n > 0) { el.textContent = 'Saving…'; el.className = 'savestate'; }
   else { el.textContent = 'Saved'; el.className = 'savestate ok'; const t = Date.now(); el.dataset.t = t; setTimeout(() => { if (el.dataset.t === String(t)) el.textContent = ''; }, 1500); }
 });
@@ -10849,7 +10851,8 @@ function showError(msg) {
   let p = document.getElementById('errbar');
   if (!p) { p = document.createElement('div'); p.id = 'errbar'; p.className = 'errbar'; p.setAttribute('role', 'alert'); document.body.appendChild(p); }
   p.innerHTML = `<span></span><button type="button" aria-label="Close">✕</button>`;
-  p.querySelector('span').textContent = 'Something went wrong: ' + msg + (legacyNow() ? '. Send Claude a screenshot of this.' : '. Try again, or reload the app.');
+  const said = p.querySelector('span'); said.textContent = legacyNow() ? 'Something went wrong. Send Claude a screenshot of this.' : 'Something went wrong. Try again, or reload the app.';
+  said.append(asIs(` (${msg})`));
   p.querySelector('button').onclick = () => p.remove();
 }
 window.addEventListener('error', e => showError(e.message || 'unknown error'));
@@ -11005,15 +11008,15 @@ async function bootWarm(rep, url) {
 function loadFailedScreen() {
   if (/permission/.test(String(S.loadError))) { signInScreen(legacyNow() ? "This Google account can't use the app yet. Ask Or to add it, or sign in with another account." : "This Google account can't use the app yet. Sign in with another account."); store.signOut(); return Promise.resolve(false); }
   return new Promise(resolve => {
-    const draw = msg => {
+    const draw = (msg, code) => {
       view.innerHTML = `<section class="hero" style="margin-top:24px"><h2>Your saved progress didn't load</h2>
-        <p>${esc(msg)}</p><p>Your progress is safe: the app saves nothing until it has loaded it.</p>
+        <p><span>${esc(msg)}</span> <bdi data-notr>${esc(code)}</bdi></p><p>Your progress is safe: the app saves nothing until it has loaded it.</p>
         <button type="button" id="retry">Try again</button></section>
         <div class="list"><button type="button" class="item" id="nosave"><span><b>Train without saving</b><br><small>Nothing you do now will be saved.</small></span></button></div>`;
       $('#retry').onclick = async () => {
         $('#retry').disabled = true; $('#retry').textContent = 'Loading…';
         await loadSaved();
-        if (!S.loadError) resolve(true); else draw(`It failed again (${S.loadError}). Check your connection and try again in a moment.`);
+        if (!S.loadError) resolve(true); else draw('It failed again. Check your connection and try again in a moment.', S.loadError);
       };
       $('#nosave').onclick = () => {
         const el = statusLine(); el.className = 'savestate bad'; el.textContent = 'Not saving: tap to load your progress';
@@ -11022,6 +11025,6 @@ function loadFailedScreen() {
         resolve(true);
       };
     };
-    draw(`Reason: ${S.loadError}.`);
+    draw('Reason:', S.loadError);
   });
 }

@@ -102,6 +102,8 @@ export async function settings6({ url, browser: given } = {}) {
       const rows = await page.evaluate(() => [...document.querySelectorAll('#view > .p5 .p5list a')].map(a => ({ href: a.getAttribute('href'), title: a.querySelector('b')?.textContent.trim(), value: a.querySelector('small')?.textContent.trim() })));
       check(rows.map(r => r.href).join() === SUBS.map(s => '#settings-' + s).join(), `the rows (${rows.map(r => r.href)})`);
       check(rows.every(r => r.title && r.value), `every row says its value (${rows.filter(r => !r.value).map(r => r.title)})`);
+      // the look's row says the look's name as the picker does (a data-notr name, so the English sweep does not see it)
+      if (v.lang === 'he') { const look = rows.find(r => r.href === '#settings-look').value; check(!/[A-Za-z]{3}/.test(look), `the look row is Hebrew (${look})`); }
       if (v.phone) check(heights.settings <= 1.5, `the first page is at most 1.5 screens (${heights.settings})`);
       for (const sub of SUBS) {
         await page.click(`#view > .p5 a[href="#settings-${sub}"]`); await sleep(sub === 'board' ? 1800 : 800);
