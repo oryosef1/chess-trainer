@@ -147,7 +147,10 @@ export async function plan({ url, browser }) {
       await page.click('.topbar .x'); await page.waitForTimeout(1500);
       if (!/#today/.test(await page.evaluate(() => location.hash))) await go(page, 'today', 1500);
       const nxt = await day(page);
-      check(`${dev} plan session: left halfway, the main button goes on with the plan (${nxt.kind} ${nxt.part} ${nxt.entry})`, nxt.kind === 'learn' && !!nxt.entry && !!(await page.$('#daygo')), JSON.stringify([nxt.kind, nxt.part, nxt.entry]));
+      // what he left halfway is what the button offers: that game's review, or a learning session
+      const rid = await page.evaluate(() => __ct.lastDay.next.game?.rid || null), left = (w.hash.match(/^#game-(.+)$/) || [])[1];
+      const same = left ? nxt.kind === 'review' && rid === left : nxt.kind === 'learn' && !!nxt.entry;
+      check(`${dev} plan session: left halfway, the main button goes on with the plan (${nxt.kind})`, same && !!(await page.$('#daygo')), JSON.stringify([w.hash, nxt.kind, rid, nxt.part, nxt.entry]));
       await page.evaluate(() => { __ct.forceSpots(null); __ct.S.meta.focus = null; __ct.daily().blockSecs = {}; });
       check(`${dev}: no console errors in the plan session`, errs.list.length === 0, errs.list.slice(0, 3).join(' | '));
     }
