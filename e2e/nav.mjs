@@ -13,7 +13,7 @@ import { chromium } from 'playwright';
 import { existsSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { Chess } from '../lib/chess.js';
-import { seedLook, openApp, loadBackup, errors } from './helpers.mjs';
+import { seedLook, openApp, loadBackup, errors, barClick } from './helpers.mjs';
 
 const PIXEL = { viewport: { width: 412, height: 915 }, isMobile: true, hasTouch: true, deviceScaleFactor: 2.625 };
 const DESK = { viewport: { width: 3440, height: 1440 } };
@@ -21,7 +21,7 @@ const DEVICES = [{ dev: 'phone-en', phone: true, lang: 'en' }, { dev: 'desktop-e
 const TOP = ['today', 'train', 'openings', 'games', 'me'];
 const ROUTES = (process.env.CT_ROUTES || 'today,train,openings,games,me,settings,caro,white,dtree,spar,scout,surprise,prep,lessons,endgames,tactics,rush,vision,blind,models,trades,rookend,refute,convert,deck,play,analysis,week,roast,trophies,villains,me-spots,me-weeks,me-ratings,me-level,me-lines,me-data,import,boss,patterns,tr-mine').split(',');
 const DESTRUCTIVE = /sign ?out|log ?out|delete|erase|wipe|remove all|clear (all|data|progress)|reset (all|progress|everything|my)|forget|התנתק|מחק|אפס/i;
-const SKIP_BTN = '.x, .tabs *, #langs *, #engcard *, .lookopt, [data-l], [data-eng], .bsz, .flip, .ana';
+const SKIP_BTN = '.x, .tmb, .tabs *, #langs *, #engcard *, .lookopt, [data-l], [data-eng], .bsz, .flip, .ana';
 const sleep = (page, ms) => page.waitForTimeout(ms);
 
 // ---- in the page ----
@@ -41,7 +41,7 @@ const PROBE = skip => {
   const x = document.querySelector('.topbar .x') || document.querySelector('#rx'), tabs = document.querySelector('.tabs');
   const tabsVis = !!tabs && vis(tabs) && [...tabs.querySelectorAll('a')].some(a => vis(a));
   const len = (root.innerText || '').trim().length, skel = !!root.querySelector('.skel');
-  const home = !!document.querySelector('.topbar .home, #rhome') && vis(document.querySelector('.topbar .home, #rhome'));
+  const hb = document.querySelector('.topbar .home, #rhome'), home = !!hb && (vis(hb) || !!hb.closest('.tmenu') && vis(hb.closest('.topbar').querySelector('.tmb')));
   return { home, hash: location.hash, title: title.trim().slice(0, 50), len, skel, btns: list, x: !!x && vis(x), tabs: tabsVis, ana: !!document.querySelector('#anaview'), lang: document.documentElement.lang };
 };
 // a cheap fingerprint of everything on the page, to see that a tap changed something
@@ -147,7 +147,7 @@ export async function nav({ url, browser, parts: parts0 = null }) {
         if (hp && hp.hash !== '#today') {
           if (!hp.home && !hp.tabs) report(dev, where, '(h) no Home button and no nav: no way to Today in one tap');
           else {
-            if (hp.home) await page.click('.topbar .home, #rhome', { timeout: 3000 }).catch(e => report(dev, where, '(h) Home cannot be tapped: ' + e.message.split('\n')[0]));
+            if (hp.home) await barClick(page, '.topbar .home, #rhome', { timeout: 3000 }).catch(e => report(dev, where, '(h) Home cannot be tapped: ' + e.message.split('\n')[0]));
             else await page.click('.tabs a[href="#today"]', { timeout: 3000 }).catch(() => {});
             const q = await settle(900);
             if (q.hash !== '#today' || q.len < 30) report(dev, where, `(h) Home landed on ${q.hash} "${q.title}", not on Today`);

@@ -6,7 +6,7 @@
 // Shots: e2e/shots/pgnshare-{phone,3440}-{en,he}.png, pgnshare-list-{phone,3440}-{en,he}.png
 import { existsSync } from 'node:fs';
 import { Chess } from '../lib/chess.js';
-import { launch, openApp, loadBackup, errors, shot, visibleEnglish, opponentNames, seedLook, noHorizontalScroll } from './helpers.mjs';
+import { launch, openApp, loadBackup, errors, shot, visibleEnglish, opponentNames, seedLook, noHorizontalScroll, barClick } from './helpers.mjs';
 
 const sleep = (page, ms) => page.waitForTimeout(ms);
 const go = async (page, h, ms = 1500) => { await page.evaluate(x => { location.hash = x; }, h); await sleep(page, ms); };
@@ -39,7 +39,7 @@ const sheet = page => page.evaluate(() => { const s = document.querySelector('#s
     buttons: [...s.querySelectorAll('.shacts button')].filter(vis).map(b => b.textContent.trim()), rtl: getComputedStyle(s.querySelector('.sheet')).direction, active: document.activeElement?.id || '' }; });
 const toastText = page => page.evaluate(() => document.querySelector('.shtoast')?.textContent.trim() || '');
 const clip = page => page.evaluate(() => navigator.clipboard.readText());
-const openSheet = async (page, sel = '.topbar .shr') => { await page.click(sel); return waitFor(page, () => !!document.querySelector('#shsheet'), 5000); };
+const openSheet = async (page, sel = '.topbar .shr') => { await barClick(page, sel); return waitFor(page, () => !!document.querySelector('#shsheet'), 5000); };
 const closeSheet = async page => { await page.keyboard.press('Escape'); await sleep(page, 250); };
 
 export async function pgnshare({ url, browser }) {
@@ -55,7 +55,7 @@ export async function pgnshare({ url, browser }) {
     await page.context().grantPermissions(['clipboard-read', 'clipboard-write'], { origin: new URL(url).origin }).catch(() => {});
     const errs = errors(page);
     // the analysis board's Share: the ⚙ in the top bar, then its first row
-    const openAna = async () => { await page.click('.topbar .aopt'); return waitFor(page, () => !!document.querySelector('#aopts'), 5000); };
+    const openAna = async () => { await barClick(page, '.topbar .aopt'); return waitFor(page, () => !!document.querySelector('#aopts'), 5000); };
     const openAnaShare = async () => { await openAna(); await page.click('#ashare'); await waitFor(page, () => !!document.querySelector('#shsheet'), 5000); await sleep(page, 300); };
     let popups = 0; page.on('popup', () => { popups++; });
     try {
@@ -65,8 +65,10 @@ export async function pgnshare({ url, browser }) {
       await go(page, 'game-' + info.rid, 2500);
 
       // 1. the Share button: a share icon in the top bar of the review (the summary), one tap opens the in-app sheet, never a browser dialog
+      await page.click('.topbar .tmb');
       const btn = await page.evaluate(() => { const b = document.querySelector('.topbar .shr'); const r = b && b.getBoundingClientRect(); return b ? { label: b.getAttribute('aria-label'), w: r.width, h: r.height, svg: !!b.querySelector('svg'), vis: r.width > 0 } : null; });
-      check(dev, 'a Share icon button in the review\'s top bar, 44 px (38 on a narrow phone), named Share', !!btn && btn.svg && btn.vis && btn.h >= 38 && btn.label === (en ? 'Share' : 'שתף'), JSON.stringify(btn));
+      await page.keyboard.press('Escape');
+      check(dev, 'a Share row with its icon in the top bar\'s "..." menu, at least 44 px, named Share', !!btn && btn.svg && btn.vis && btn.h >= 44 && btn.label === (en ? 'Share' : 'שתף'), JSON.stringify(btn));
       check(dev, 'the title and the back button still fit the phone\'s top bar', await page.evaluate(() => { const t = document.querySelector('.topbar .tt'); return !!t && t.getBoundingClientRect().width >= 90; }), await page.evaluate(() => document.querySelector('.topbar .tt')?.getBoundingClientRect().width));
       let dialogs = 0; const onDialog = d => { dialogs++; d.dismiss().catch(() => {}); }; page.on('dialog', onDialog);
       check(dev, 'one tap opens the sheet', await openSheet(page));
@@ -169,9 +171,9 @@ export async function pgnshare({ url, browser }) {
       V = variationsOf(s.text);
       check(dev, 'labels and side lines together: still reads, the variation keeps its place', !!parsePgn(s.text) && V.length === 1 && V[0].at === 10 && /\(\s*\d+\.+\s*\S+[^)]*\)/.test(s.text), s.text.slice(-300));
       await page.click('#sh-labels'); await sleep(page, 200);
-      // Esc and the scrim close it; the focus goes back to the Share button
+      // Esc and the scrim close it; the focus goes back to the "..." button, where the Share row lives
       await page.keyboard.press('Escape'); await sleep(page, 300);
-      check(dev, 'Esc closes the sheet, the focus is back on the Share button, still on the same review position', !(await sheet(page)) && (await page.evaluate(() => document.activeElement?.classList.contains('shr'))) && (await page.evaluate(() => window.__tb.fen())) === fenLine);
+      check(dev, 'Esc closes the sheet, the focus is back on the menu button, still on the same review position', !(await sheet(page)) && (await page.evaluate(() => document.activeElement?.classList.contains('tmb'))) && (await page.evaluate(() => window.__tb.fen())) === fenLine);
       await openSheet(page); await page.evaluate(() => document.querySelector('#shsheet .scrim').click()); await sleep(page, 250);
       check(dev, 'a tap outside (the scrim) closes it', !(await sheet(page)));
       check(dev, 'the whole time: no browser dialog (alert, prompt) and no window opened by itself', dialogs === 0 && popups === 0, `${dialogs} ${popups}`);

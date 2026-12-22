@@ -35,10 +35,15 @@ function closeMenu(bar, refocus = true) {
 const openBar = () => document.querySelector('.topbar.mopen');
 export function installMenu() {
   document.addEventListener('click', e => {
-    const t = e.target.closest && e.target.closest('.topbar .tmb, .topbar .tscrim, .topbar .tsheet > button'); if (!t) return;
+    const t = e.target.closest && e.target.closest('.topbar .tmb, .topbar .tscrim'); if (!t) return;
     const bar = t.closest('.topbar');
     if (t.classList.contains('tmb')) openMenu(bar); else closeMenu(bar);
   });
+  // a row: the menu closes before the row acts, so a sheet it opens gives the focus back to the "..." button
+  document.addEventListener('click', e => {
+    const t = e.target.closest && e.target.closest('.topbar .tsheet > button'); if (!t) return;
+    const bar = t.closest('.topbar'); closeMenu(bar, false); q(bar, '.tmb').focus({ preventScroll: true });
+  }, true);
   window.addEventListener('keydown', e => {
     const bar = openBar(); if (!bar) return;
     if (e.key === 'Escape') { e.preventDefault(); e.stopImmediatePropagation(); closeMenu(bar); return; }

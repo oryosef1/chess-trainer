@@ -63,7 +63,7 @@ export async function skins({ url, browser, shape = 'studio' }) {
       const r = {};
       for (const [k, hash] of [['today', 'today'], ['drill', drill], ['settings', 'settings'], ['me', 'me']]) {
         await go(hash, k === 'today' ? 2000 : 2200); r[k] = await look(page); r[k].hs = (await noHorizontalScroll(page)).ok;
-        if (k === 'drill' && await page.$('#giveup')) { await page.click('#giveup'); await sleep(1500); const a = await look(page); r[k].btn = a.btn; r[k].btnT = a.btnT; }
+        if (k === 'drill' && await page.$('#hint')) { await page.click('#hint'); await page.click('#hint'); await sleep(1500); const a = await look(page); r[k].btn = a.btn; r[k].btnT = a.btnT; }
         if (k === 'settings') { await page.evaluate(() => document.querySelector('[data-sw="setSkin"]')?.scrollIntoView({ block: 'center' })); await sleep(200); r[k].track = (await look(page)).track; }
       }
       return r;

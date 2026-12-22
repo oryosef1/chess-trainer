@@ -7,7 +7,7 @@
 import { chromium } from 'playwright';
 import { existsSync } from 'node:fs';
 import { Chess } from '../lib/chess.js';
-import { launch, openApp, loadBackup, errors, noHorizontalScroll, shot, visibleEnglish, opponentNames } from './helpers.mjs';
+import { launch, openApp, loadBackup, errors, noHorizontalScroll, shot, visibleEnglish, opponentNames, barClick } from './helpers.mjs';
 
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const ct = (page, fn, arg) => page.evaluate(fn, arg);
@@ -15,7 +15,7 @@ const play = (page, from, to) => page.evaluate(([f, t]) => window.__tb.handle({ 
 async function playSan(page, san) { const fen = await page.evaluate(() => window.__tb.fen()); const m = new Chess(fen).move(san); await play(page, m.from, m.to); }
 const waitFor = async (page, fn, ms = 20000, arg) => { try { await page.waitForFunction(fn, arg, { timeout: ms }); return true; } catch (e) { return false; } };
 const go = async (page, h, ms = 900) => { await page.evaluate(x => { location.hash = x; }, h); await page.waitForTimeout(ms); };
-const runState = page => page.evaluate(() => { const r = window.__ct && window.__ct.run; return r ? { k: r.k(), lead: r.lead(), moves: r.moves, first: r.firstAsk, slips: r.leadSlips(), on: !!window.__tb.inputOn, fen: window.__tb.fen(), msg: document.querySelector('#msg')?.textContent || '', show: !!document.querySelector('#show') } : null; });
+const runState = page => page.evaluate(() => { const r = window.__ct && window.__ct.run; return r ? { k: r.k(), lead: r.lead(), moves: r.moves, first: r.firstAsk, slips: r.leadSlips(), on: !!window.__tb.inputOn, fen: window.__tb.fen(), msg: document.querySelector('#msg')?.textContent || '', show: !!document.querySelector('#hint') } : null; });
 const lineState = page => page.evaluate(() => { const r = window.__ct && window.__ct.line; return r ? { k: r.k(), lead: r.lead(), errors: r.errors(), slips: r.leadSlips(), round: r.round(), streak: r.streak(), moves: r.moves, newFirst: r.newFirst, on: !!window.__tb.inputOn, msg: document.querySelector('#msg')?.textContent || '' } : null; });
 
 // a Caro-Kann card at his move 7 (ply 13) of a learned line becomes the only due card of the profile
@@ -126,9 +126,8 @@ export async function leadin({ url, browser }) {
       await go(page, `caroline-${pick2.piece}`, 1000);
       check(where, 'the line screen has the toggle, set to "Played for me"', /Played for me|משוחקים בשבילי/.test(await page.innerText('#leadtog')));
       await sweep('line screen');
-      await page.evaluate(() => document.querySelector('#leadtog').scrollIntoView({ block: 'center' })); await page.waitForTimeout(200);
       await shot(page, `leadin-line-${where}`);
-      await page.tap('#leadtog'); await page.waitForTimeout(300);
+      await barClick(page, '#leadtog', { tap: true }); await page.waitForTimeout(300); // (a row of the "..." menu)
       check(where, 'the line screen toggle flips it to "I play them" and keeps it', await ct(page, () => __ct.PREF.leadin) === 'me' && await prefNow(page) === 'me' && /I play them|אני משחק אותם/.test(await page.innerText('#leadtog')));
       // in a run: switch to "Played for me" at a lead-in move, the rest of the lead-in plays itself
       await oneDueCard(page);
@@ -136,7 +135,7 @@ export async function leadin({ url, browser }) {
       await waitFor(page, () => !!(window.__ct && window.__ct.run && window.__tb.inputOn));
       const z0 = await runState(page);
       check(where, 'back on "I play them": the run asks from move 1 again', z0 && z0.lead && z0.k === 1);
-      await page.tap('#leadtog');
+      await barClick(page, '#leadtog', { tap: true });
       check(where, 'switching in the run plays the rest of the lead-in itself', await waitFor(page, () => { const r = window.__ct.run; return r.k() === 13 && !r.lead() && window.__tb.inputOn; }, 15000));
       await page.click('.topbar .x').catch(() => {}); await page.waitForTimeout(500);
 
@@ -168,7 +167,7 @@ export async function leadin({ url, browser }) {
         await waitFor(page, () => window.__ct.line.round() === 'memory' && window.__tb.inputOn, 10000);
         const m0 = await lineState(page);
         check(where, 'memory round: the first ask is his move 1 (the lead-in is asked)', m0 && m0.k === 1 && m0.lead, JSON.stringify(m0 && { k: m0.k, lead: m0.lead, newFirst: m0.newFirst }));
-        check(where, 'the toggle shows in the memory round', await page.evaluate(() => { const b = document.querySelector('#leadbox'); return !!b && !b.hidden && !!b.querySelector('#leadtog'); }));
+        check(where, 'the toggle shows in the memory round', await page.evaluate(() => { const b = document.querySelector('.topbar .tmenu #leadtog'); return !!b && !b.hidden; }));
         await shot(page, `leadin-memory-${where}`); await sweep('memory round, lead-in');
         // a lead-in slip: the right move is shown; the new part has no slip
         await playSan(page, wrongSan(await page.evaluate(() => window.__tb.fen()), m0.moves[m0.k])); await page.waitForTimeout(500);

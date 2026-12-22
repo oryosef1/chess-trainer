@@ -219,7 +219,7 @@ export async function fixlearn({ url, browser }) {
     const posOf = f => f.split(' ').slice(0, 3).join(' ');
     const seen = [];
     for (let n = 0; n < 4; n++) {
-      if (!await waitFor(page, () => !!document.querySelector('#show') && window.__tb && window.__tb.inputOn, 15000)) break;
+      if (!await waitFor(page, () => !!document.querySelector('#hint') && window.__tb && window.__tb.inputOn, 15000)) break;
       await sleep(300);
       const st = await page.evaluate(() => ({ fen: window.__tb.fen(), cnt: document.querySelector('.topbar .cnt')?.textContent, bar: document.querySelector('.topbar .progress i')?.style.width }));
       seen.push(st.cnt + ' ' + st.bar);
@@ -243,8 +243,8 @@ export async function fixlearn({ url, browser }) {
     await go(page, 'deck', 2500);
     for (let n = 0; n < 40; n++) {
       if (await page.$('#backtoday')) break;
-      if (await page.$('#giveup')) { await page.click('#giveup'); await sleep(900); }
-      const b = await page.$('#actions button:last-child, #nx, #next'); if (b) { await b.click().catch(() => {}); await sleep(700); } else await sleep(500);
+      if (await page.$('#hint')) { await page.click('#hint'); await page.click('#hint'); await sleep(900); } // (the second tap shows the answer)
+      const b = await page.$('#cont, #actions button:last-child, #nx, #next'); if (b) { await b.click().catch(() => {}); await sleep(700); } else await sleep(500);
     }
     const end = await text(page);
     check(/Most of these were/.test(end) ? !/Most of these were [A-Z]/.test(end) : true, 'D8: lower case mid-sentence: ' + (end.match(/Most of these were[^.]*/) || ['(no such line)'])[0]);

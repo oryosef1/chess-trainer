@@ -6564,8 +6564,7 @@ function solvePuzzle(p, { header, showTheme, onResult, onNext }) {
   const finish = (solved, say = '') => {
     finished = true; board.disable();
     const delta = onResult(solved && !failed), theme = PZ.themeWords(p)[0];
-    const how = failed ? `<span>${hinted ? 'Solved with a hint' : 'Solved on the second try'}</span> · ` : '';
-    const small = `${how}<span>Rating ${delta >= 0 ? '+' : ''}${delta}</span>${theme ? ` · <span>Pattern: ${esc(theme)}</span>` : ''}`;
+    const small = `<span>Rating ${delta >= 0 ? '+' : ''}${delta}</span>${theme ? ` · <span>Pattern: ${esc(theme)}</span>` : ''}`;
     let gone = false; const nx = () => { if (gone) return; gone = true; onNext(); };
     const verdict = () => {
       showing = false;
@@ -6651,7 +6650,7 @@ function solvePuzzle(p, { header, showTheme, onResult, onNext }) {
       if (x && ev.kind !== 'missed') why = lessBest(x, bestSan, solSan).filter(l => !/^You were |forced mate|mate in \d/i.test(l));
     }
     const pv = reply ? reply.l[0].pv || [] : [];
-    miss(oneSentence(why.filter(concrete), 17) || (pv.length && moveSay(after, pv[0], false)) || oneSentence(why, 17) || `${san} is a mistake: your winning chances drop from ${Math.round(w0)}% to ${Math.round(w1)}%.`, restore);
+    miss(oneSentence(why.filter(concrete), 16) || (pv.length && moveSay(after, pv[0], false)) || oneSentence(why, 16) || `${san} is a mistake: your winning chances drop from ${Math.round(w0)}% to ${Math.round(w1)}%.`, restore);
     if (pv.length) board.arrow(pv[0], 'bad');
   }
 }
