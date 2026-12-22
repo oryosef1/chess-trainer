@@ -6,7 +6,8 @@ const TICK = svg('<path d="M5 12l5 5 9-10"/>');
 const tick = '<i class="t2tick" data-notr>' + TICK + '</i>';
 
 export const profileButton = (label = 'Profile') => `<a class="probtn" href="#me" aria-label="${esc(label)}">${svg('<circle cx="12" cy="8" r="4"/><path d="M4 21c1-5 4-7 8-7s7 2 8 7"/>')}</a>`;
-export const backButton = (label = 'Back') => `<button type="button" class="ghost t2back" aria-label="${esc(label)}">${svg('<path d="M15 5l-7 7 7 7"/>')}</button>`;
+// home: this arrow leads to Today (the pages only Today leads to), so it is their Home too: js/app.js wires #rhome
+export const backButton = (label = 'Back', home = false) => `<button type="button" class="ghost t2back"${home ? ' id="rhome"' : ''} aria-label="${esc(label)}">${svg('<path d="M15 5l-7 7 7 7"/>')}</button>`;
 
 const why = text => (text ? `<p class="why"><span>Why:</span> <span>${esc(text)}</span></p>` : '');
 const act = (main, reason) => `<div class="t2act">${main}${reason}</div>`;
@@ -80,7 +81,7 @@ export function playHtml(o) {
     : o.state === 'review' ? mainBtn(o.n ? `Review game ${o.n}` : 'Review last game', 'dpreview')
     : o.state === 'ready' && o.auto ? mainBtn('I am going to play', 'dpgo')
     : o.auto ? mainBtn('Check for my game', 'dpcheck') : mainBtn('Import my game', 'dpimport');
-  return `<div class="t2" data-page="dayplay"><div class="t2head">${backButton(o.backLabel)}<h1>${esc(title)}</h1></div>
+  return `<div class="t2" data-page="dayplay"><div class="t2head">${backButton(o.backLabel, true)}<h1>${esc(title)}</h1></div>
     <div class="t2one">${card}${how}${msg}
     ${o.state === 'waiting' ? quietBtn('Not playing now', 'dpstop') : ''}
     ${act(main, why(o.state === 'review' ? 'no new game before this.' : o.state === 'checking' ? 'the review opens when the check ends.' : 'one game, then its review.'))}</div></div>`;
@@ -91,7 +92,7 @@ export function playHtml(o) {
 export function doneHtml(o) {
   const big = o.early ? `<section class="t2card" id="plandone"><h2>All done</h2><p>Tomorrow, learn before you play.</p></section>`
     : `<section class="t2card" id="plandone"><h2>Days you learned first</h2><p class="t2big" data-notr>${o.learned}</p></section>`;
-  return `<div class="t2" data-page="daydone"><div class="t2head">${backButton(o.backLabel)}<h1>Day done</h1></div>
+  return `<div class="t2" data-page="daydone"><div class="t2head">${backButton(o.backLabel, true)}<h1>Day done</h1></div>
     <div class="t2one">${big}
     <ul class="t2ticks">${o.items.map(t => `<li>${tick}<span>${esc(t)}</span></li>`).join('')}</ul>
     ${o.five ? '' : '<p class="t2hint">Tomorrow: learn first, then play.</p>'}

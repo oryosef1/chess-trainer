@@ -1784,7 +1784,6 @@ function vDayPlay(msg = '') {
   const at = n.kind === 'review' ? X.games.findIndex(g => g.id === n.game.id) + 1 : n.n || X.games.length;
   view.innerHTML = playHtml({ n: at, total: at ? D.shape.games1 + D.shape.games2 : 0, state, tc: '15+10', auto, msg, backLabel: trNow('Back'), pill: syncPill(),
     site: li ? 'Lichess' : 'Chess.com', url: li ? 'https://lichess.org/' : 'https://www.chess.com/play/online' });
-  wireBack();
   const on = (id, f) => { const b = $('#' + id); if (b) b.onclick = f; };
   on('dpreview', () => { S.fromPlan = true; go('game-' + n.game.rid); });
   on('dpimport', () => go('import'));
@@ -1808,7 +1807,6 @@ function vDayDone() {
   const items = five ? ['Two slow positions.'] : [!D.early && 'You learned first', D.steps.some(x => x.id === 'learn2') ? 'Learn 1 and Learn 2' : 'Learn 1',
     n && (n === 1 ? '1 game' : `${n} games`), r && (r === 1 ? '1 review' : `${r} reviews`)].filter(Boolean);
   view.innerHTML = doneHtml({ learned: learnedDays(), early: D.early, five, items, extra: remindHtml('remind-t'), backLabel: trNow('Back') });
-  wireBack();
   $('#ddclose').onclick = () => go('today');
   remindWire($('#remind-t'));
   motion.flame($('#plandone'), 'flame:' + localDate());   // lit once a day; steady on a redraw
