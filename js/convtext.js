@@ -12,8 +12,8 @@ export const T = {
   want: san => `He just played ${san}. Is there a punishment? Find it, or tap Nothing to punish.`,
   nothingBtn: 'Nothing to punish', checking: 'Checking…', checkingSub: 'The engine is looking at this position.',
   rightPunish: san => `Yes, ${san} punishes it.`, rightOther: san => `Yes, ${san} punishes it too.`, bestWas: san => `The engine's first choice was ${san}.`,
-  rightNothing: 'Right: there was nothing to punish.', rightSound: san => `Right: there was nothing to punish, and ${san} is a sound move.`,
-  wrongNothing: 'Not this time: there was a punishment.', wrongMove: san => `${san} is not the punishment.`, wrongWeak: san => `${san} is clearly worse than the best moves here.`,
+  rightNothing: 'There was nothing to punish.', rightSound: san => `There was nothing to punish, and ${san} is a sound move.`,
+  wrongWeak: san => `${san} is clearly worse than the best moves here.`,
   wrongTempt: san => `${san} is the tempting capture, and it is not the move.`,
   answerIs: san => `The punishment: ${san}.`,
   looseFree: (piece, sq, san) => `His last move left the ${name(piece)} on ${sq} loose: ${san} wins it.`,
@@ -107,7 +107,7 @@ export function allSamples() {
     switch (k) {
       case 'drillDnew': case 'drillDdue': case 'another': add(v(6)); break;
       case 'rating': add(v(1400)); break;
-      case 'want': case 'rightPunish': case 'rightOther': case 'bestWas': case 'rightSound': case 'wrongMove': case 'wrongWeak': case 'wrongTempt': case 'answerIs': case 'isCapture': case 'isCheck': case 'isQuiet': case 'temptHead': case 'bestHere': case 'exFindPunish': add(v('Nxd4')); break;
+      case 'want': case 'rightPunish': case 'rightOther': case 'bestWas': case 'rightSound': case 'wrongWeak': case 'wrongTempt': case 'answerIs': case 'isCapture': case 'isCheck': case 'isQuiet': case 'temptHead': case 'bestHere': case 'exFindPunish': add(v('Nxd4')); break;
       case 'looseFree': case 'looseLine': for (const p of ['p', 'n', 'b', 'r', 'q']) add(v(p, 'd4', 'Bxd4')); break;
       case 'looseHalf': case 'looseLineHalf': add(v('n', 'd4', 'exd4', 1), v('n', 'd4', 'exd4', 2)); break;
       case 'lineWins': for (const w of ['a pawn', 'two pawns', 'a piece', "a rook's worth of material", "a queen's worth of material", 'a knight for a pawn', 'the exchange (a rook for a bishop)']) add(v('Bxd4 exd4 Qxd4', w)); break;

@@ -70,6 +70,7 @@ async function prepare(page) {
 }
 const runList = (page, names) => page.evaluate(names => { const ct = window.__ct, list = names.map(n => window.__e2e[n]); ct.punRun({ list, title: 'Punish his mistake', close: 'tr-mine', again: () => {} }); }, names);
 const recOf = (page, name) => page.evaluate(n => window.__ct.convRecSync(window.__e2e[n]), name);
+const showMe = async page => { if (await page.$('#more')) { await page.click('#more'); await sleep(400); } };
 const wrongMoveOf = (page, name) => page.evaluate(n => { const it = window.__e2e[n], rec = window.__ct.convRecSync(it), tb = window.__tb; const listed = new Set(rec.lines.map(l => l.uci.slice(0, 4)));
   const m = tb.chess.moves({ verbose: true }).find(x => !listed.has(x.from + x.to) && !(it.tempt && x.from + x.to === it.tempt.slice(0, 4))); return m.from + m.to + (m.promotion || ''); }, name);
 
@@ -238,10 +239,10 @@ export async function conv({ url, browser }) {
       await asked(page);
       const rating0 = await page.evaluate(() => window.__ct.punState().rating);
       await playUci(page, await wrongMoveOf(page, 'loose'));
-      check(await answered(page), tag('a wrong move is answered')); await sleep(800);
+      check(await answered(page), tag('a wrong move is answered')); await sleep(800); await showMe(page);
       { const t = await text(page);
         if (full) {
-          check(/is not the punishment/.test(t) && /The punishment: /.test(t), tag('wrong: the answer is shown: ' + t.slice(0, 200).replace(/\n/g, ' ')));
+          check(/Not this/.test(t) && /The punishment: /.test(t), tag('wrong: the answer is shown: ' + t.slice(0, 200).replace(/\n/g, ' ')));
           check(/His last move (left the .* on [a-h][1-8] loose: |lets you win material on [a-h][1-8]: )/.test(t), tag('wrong: the loose sentence'));
           check(/In the game you played .*: your chances fell from \d+% to \d+%/.test(t), tag('wrong: the cost of his move'));
           check(/comes back at the end/.test(t), tag('wrong: says it comes back'));
@@ -258,28 +259,28 @@ export async function conv({ url, browser }) {
       // "Nothing to punish" on a real punishment costs more (K x 1.5)
       { const ex = await page.evaluate(async () => { const ct = window.__ct, it = window.__e2e.punB, D = ct.punState(), { drillRate } = await import('/js/bc.js'), { convRating } = await import('/js/conv.js');
           return { r: D.rating, games: D.games, exp15: drillRate(D.rating, D.games, convRating(it), false, 1.5), exp1: drillRate(D.rating, D.games, convRating(it), false, 1) }; });
-        await runList(page, ['punB']); await asked(page); await page.click('#nothing'); await answered(page);
+        await runList(page, ['punB']); await asked(page); await page.click('#nothing'); await answered(page); await showMe(page);
         const t = await text(page), r2 = await page.evaluate(() => window.__ct.punState().rating);
-        if (full) check(/Not this time: there was a punishment/.test(t) && /The punishment: /.test(t), tag('Nothing on a punishment: ' + t.slice(0, 120).replace(/\n/g, ' ')));
+        if (full) check(/Not this/.test(t) && /The punishment: /.test(t), tag('Nothing on a punishment: ' + t.slice(0, 120).replace(/\n/g, ' ')));
         check(r2 === ex.exp15 && ex.exp15 < ex.exp1, tag(`Nothing on a punishment costs K x 1.5: ${ex.r} to ${r2}, expected ${ex.exp15} (plain wrong ${ex.exp1})`));
         await he('drill D nothing'); await scroll('drill D nothing'); }
       // controls: a tempting one right by the button, wrong by the capture; a plain one right by the button and by a move
       await runList(page, ['tempt']); await asked(page);
-      await page.click('#nothing'); check(await answered(page), tag('Nothing on a control is answered')); await sleep(800);
+      await page.click('#nothing'); check(await answered(page), tag('Nothing on a control is answered')); await sleep(800); await showMe(page);
       { const t = await text(page);
-        if (full) { check(/^Right: there was nothing to punish\./m.test(t) || /Right: there was nothing to punish/.test(t), tag('control right: ' + t.slice(0, 160).replace(/\n/g, ' ')));
+        if (full) { check(/Right/.test(t) && /There was nothing to punish/.test(t), tag('control right: ' + t.slice(0, 160).replace(/\n/g, ' ')));
           check(/looks tempting, but it does not pay/.test(t) && /takes (his|your)/.test(t) && /would drop your chances from \d+% to \d+%/.test(t), tag('control right: the tempting capture and why it fails: ' + t.slice(0, 400).replace(/\n/g, ' ')));
           check(/His last move was not a mistake: your chances stayed about the same/.test(t), tag('control right: his last move was not a mistake')); }
         await he('control right'); await scroll('control right'); if (full) { await page.evaluate(() => window.scrollTo(0, 0)); await sleep(2400); await shot(page, `pun-control-${sfx}`); } }
       await page.click('#nx'); await sleep(900);
       await runList(page, ['tempt']); await asked(page);
-      { const u = await page.evaluate(() => window.__e2e.tempt.tempt); await playUci(page, u); check(await answered(page), tag('the tempting capture is answered'));
+      { const u = await page.evaluate(() => window.__e2e.tempt.tempt); await playUci(page, u); check(await answered(page), tag('the tempting capture is answered')); await showMe(page);
         const t = await text(page); if (full) check(/is the tempting capture, and it is not the move/.test(t) && /looks tempting, but it does not pay/.test(t), tag('control wrong by the capture: ' + t.slice(0, 200).replace(/\n/g, ' ')));
         await he('control wrong'); await scroll('control wrong'); }
       await page.click('#nx'); await sleep(1000); // the miss comes back
       await runList(page, ['plainC']); await asked(page);
       await page.click('#nothing'); check(await answered(page), tag('Nothing on a plain control is answered'));
-      if (full) check(/Right: there was nothing to punish/.test(await text(page)), tag('plain control right by the button'));
+      if (full) check(/There was nothing to punish/.test(await text(page)), tag('plain control right by the button'));
       await page.click('#nx'); await sleep(900);
       await runList(page, ['plainC']); await asked(page);
       { const r = await recOf(page, 'plainC'); await playUci(page, r.lines[0].uci); check(await answered(page), tag('plain control: a sound move is answered'));
