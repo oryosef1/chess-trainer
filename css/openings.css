@@ -1,0 +1,54 @@
+/* The new Openings pages (docs/specs/2026-12-22-ui-plan.md, step 4), on top of css/today.css (.t2): the tab, one opening, Next opponent.
+   Four text sizes: 28, 20, 17, 14. */
+.op .t2one{gap:12px}
+.op .list{margin:0}
+.op .list:empty{display:none}
+.op .item{min-height:56px}
+.op .item small{display:block;font-size:calc(14px*var(--desk-scale,1))}
+.op .item .optext{flex:1;min-width:0}
+.op .item .optext b{display:block}
+.op .oprow .crest{flex:none;width:44px;height:44px;object-fit:contain}
+.op .oprow .meter{display:block;margin:6px 0 0}
+.op .oprow .meter i{display:block;height:100%}
+.op .oprole + small{margin-top:0}
+.opdot{font-style:normal}
+.op .opline{font-size:calc(14px*var(--desk-scale,1));color:var(--soft);margin:-6px 0 0}
+.op .oppend{font-size:calc(14px*var(--desk-scale,1));color:var(--soft)}
+.op .oppend a{display:inline-flex;align-items:center;min-height:44px;font-weight:700}
+.op .tag.win{color:var(--soft)}   /* (green and red only mean right and wrong) */
+
+/* chapters: closed rows with their progress */
+.op .tgroup{margin:0;border-top:1px solid var(--line)}
+.op #opchapters > .tgroup:last-child{border-bottom:1px solid var(--line)}
+.op .tgroup summary{min-height:52px}
+.op .tgroup summary b{font-weight:600}
+.op .tgroup h3{margin:10px 2px 4px;font-size:calc(14px*var(--desk-scale,1));color:var(--soft);font-weight:700}
+.op .tgroup .list{margin:4px 0 10px}
+
+/* the one quiet row for the rarely used */
+.op .opmore{margin:0}
+.opmore > summary,.lmore > summary{display:flex;align-items:center;gap:6px;min-height:48px;cursor:pointer;list-style:none;color:var(--soft);font-weight:600}
+.opmore > summary::-webkit-details-marker,.lmore > summary::-webkit-details-marker{display:none}
+.opmore > summary::before,.lmore > summary::before{content:'▸';width:18px;transition:transform .15s}
+.opmore[open] > summary::before,.lmore[open] > summary::before{transform:rotate(90deg)}
+html.rtl .opmore:not([open]) > summary::before,html.rtl .lmore:not([open]) > summary::before{transform:rotate(180deg)}
+.opmorebody{display:flex;flex-direction:column;gap:12px;padding:0 0 8px}
+.opmorebody > *{margin:0}
+.opmorebody > .card{margin:0}
+.opmorebody .note{font-size:calc(14px*var(--desk-scale,1))}
+.opmorebody h3{font-size:calc(17px*var(--desk-scale,1));margin:0}
+.op .opfacts{display:flex;flex-wrap:wrap;gap:4px 12px;font-size:calc(14px*var(--desk-scale,1));color:var(--soft)}
+.op #alapin .item{box-shadow:none}
+
+/* a line's page (the board screen): its closed "More", and the one sentence of the plan */
+.lmore{margin:4px 0 0}
+.lmore h3{margin:14px 0 8px}
+
+@media (max-width:999px){
+  body:has(main#view > .t2.op) .savestate{bottom:calc(var(--tabs-h) + env(safe-area-inset-bottom) + 126px)}
+  body:has(main#view > .t2.op .t2quiet) .savestate{bottom:calc(var(--tabs-h) + env(safe-area-inset-bottom) + 176px)}
+}
+@media (min-width:1000px){
+  main > .t2.op{max-width:560px;margin:0 auto}
+  .t2.op .t2act{position:static;margin:4px 0 0;padding:0;border:0;background:none}
+}
