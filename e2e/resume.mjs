@@ -131,14 +131,14 @@ export async function resume({ url, browser }) {
         await page.waitForTimeout(1200);
         const before = await fen();
         await reload(); await restore('structure-d2');
-        const x0 = await xp(), at = (await kept('structure-d2'))[0];
+        const x0 = await xp(), at = (await kept('games:#structure-d2'))[0];
         check((await fen()) === before, tag('day 2: a reload keeps the position of the game'));
         check(at?.screen?.found === 1 && at.screen.asked === 1, tag('day 2: the count is kept: ' + JSON.stringify(at?.screen)));
         await page.click('#nextq'); await page.waitForTimeout(700);
-        const asked = (await kept('structure-d2'))[0]?.screen;
+        const asked = (await kept('games:#structure-d2'))[0]?.screen;
         check(asked?.asked === 2 && asked.found === 1 && asked.k === m.moments[1].ply, tag('day 2: the next moment is the second one: ' + JSON.stringify(asked)));
         await reload(); await restore('structure-d2');
-        check((await kept('structure-d2'))[0]?.screen.asked === 2, tag('day 2: a question asked again after a reload is not counted twice'));
+        check((await kept('games:#structure-d2'))[0]?.screen.asked === 2, tag('day 2: a question asked again after a reload is not counted twice'));
         check((await xp()) === x0, tag('day 2: coming back gives no XP'));
         check(await play(page, m.moments[1].uci), tag('day 2: and it can be answered'));
         await waitFor(page, () => document.querySelector('#msg').classList.contains('ok'));
