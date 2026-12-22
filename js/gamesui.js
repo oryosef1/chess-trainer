@@ -67,7 +67,8 @@ export function daysHtml(m) {
 export function gamesHtml(o) {
   const act = o.empty ? actHtml('Import your games', '', 'id="gimport"')
     : o.review ? actHtml('Review your last game', `<span>Your game vs</span> <bdi data-notr>${esc(o.review.opp)}</bdi> <span>is not reviewed yet.</span>`, `id="greview" data-rid="${esc(o.review.rid)}"`) : '';
-  const tools = o.empty ? '' : `<div class="p5tools">${listHtml([rowHtml({ href: '#analysis', title: 'Analysis board' })])}<button type="button" class="alt p5find" id="gfind" aria-expanded="${o.panel}" aria-controls="gpanel">${sv('<circle cx="11" cy="11" r="6"/><path d="M16 16l4 4"/>')}<span>Filter and search</span></button></div>
+  const board = listHtml([rowHtml({ href: '#analysis', title: 'Analysis board' })]);
+  const tools = o.empty ? board : `<div class="p5tools">${board}<button type="button" class="alt p5find" id="gfind" aria-expanded="${o.panel}" aria-controls="gpanel">${sv('<circle cx="11" cy="11" r="6"/><path d="M16 16l4 4"/>')}<span>Filter and search</span></button></div>
     <div class="p5panel" id="gpanel"${o.panel ? '' : ' hidden'}><input type="search" id="gq" value="${esc(o.q)}" placeholder="${esc(o.qLabel)}" aria-label="${esc(o.qLabel)}" autocomplete="off"><div class="chips filters" id="gf">${FILTERS.map(([k, t]) => `<button type="button" data-f="${k}" class="${o.f === k ? 'on' : ''}">${t}</button>`).join('')}</div></div>`;
   const tail = o.empty ? '' : listHtml([rowHtml({ href: '#import', title: 'Import a game' })]);
   return pageHtml({ page: 'games', title: 'Games', profile: true, profileLabel: o.profileLabel, body: `${o.notices || ''}${act}${tools}<div id="glist">${o.list}</div>${tail}` });

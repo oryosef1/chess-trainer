@@ -30,7 +30,7 @@ const measure = page => page.evaluate(() => {
     if (![28, 20, 17, 14].some(s => Math.abs(px - s * scale) < 0.6)) badSize.push(`${px}px "${n.textContent.trim().slice(0, 24)}" .${el.className}`);
   }
   // buttons that are not rows: a row (.item), a filter chip, the back arrow and the Profile / light-dark buttons are not the page's buttons
-  const buttons = [...root.querySelectorAll('button, a.btn')].filter(b => vis(b) && !b.matches('.item, .t2back, .t2prof, .modebtn') && !b.closest('.chips, .syncpill, .chk, .fprow, .banner, summary'));
+  const buttons = [...root.querySelectorAll('button, a.btn')].filter(b => vis(b) && !b.matches('.item, .t2back, .probtn, .modebtn') && !b.closest('.chips, .syncpill, .chk, .fprow, .banner, summary'));
   return { main: buttons.filter(b => !b.matches('.alt, .ghost')).map(b => b.textContent.trim()), quiet: buttons.filter(b => b.matches('.alt, .ghost')).map(b => b.textContent.trim()), sizes: [...sizes].sort((a, b) => b - a), badSize: badSize.slice(0, 4) };
 });
 
@@ -46,8 +46,9 @@ export async function pages5({ url, browser: given } = {}) {
     const { page, close } = await launch({ phone, lang, baseURL: url, browser, wide: !phone });
     try {
       const errs = errors(page);
-      await openApp(page, 'today');
-      if (who === 'his') await loadBackup(page, backup);
+      // a new profile is a stranger's (?dev&fresh: no username, no games, nothing saved)
+      if (who === 'new') { await page.goto(`${url}/?dev&fresh#today`); await page.waitForFunction(() => window.__boot === '' && document.querySelector('#view')?.children.length > 0, null, { timeout: 30000 }); await sleep(900); }
+      else { await openApp(page, 'today'); await loadBackup(page, backup); }
       await page.evaluate(() => Object.assign(window.__ct.S.meta, { introDone: true, noMove: true, rankSeen: 99 }));
       const go = async (h, wait = 700) => { await page.evaluate(h => { location.hash = h; }, h); await sleep(wait); };
       const pageName = () => page.evaluate(() => document.querySelector('#view [data-page]')?.dataset.page || '');
@@ -78,7 +79,7 @@ export async function pages5({ url, browser: given } = {}) {
       if (who === 'new') {
         check(v.all === 0 && v.n === 0, `an empty profile has no games (${v.all})`);
         check(await page.$('#gimport'), 'an empty profile: the main button imports games');
-        check(v.imp, 'an empty profile: the import row');
+        check(v.analysis && !v.find, 'an empty profile: the Analysis board row, nothing to filter');
         await page.click('#gimport'); await sleep(600); check(await page.evaluate(() => location.hash) === '#import', 'the button opens the import page');
       } else {
         check(v.n === Math.min(15, v.all), `the first 15 games (${v.n} of ${v.all})`);
@@ -148,7 +149,7 @@ export async function pages5({ url, browser: given } = {}) {
       if (await page.$('[data-page="learn"] #p5go')) { await page.click('[data-page="learn"] #p5go'); await sleep(1800); check(await pageName() !== 'learn', 'the main button of Learn starts the item'); }
 
       /* Profile */
-      await go('games'); await page.click('#view .t2prof'); await sleep(700);
+      await go('games'); await page.click('#view .probtn'); await sleep(700);
       check(await pageName() === 'profile', 'the round button opens Profile');
       await rules('profile');
       const me = await page.evaluate(() => ({ ids: [...document.querySelectorAll('#mepage > section')].map(s => s.id), rows: [...document.querySelectorAll('#me-details a')].map(a => a.getAttribute('href')),
@@ -173,7 +174,7 @@ export async function pages5({ url, browser: given } = {}) {
         check(ok, `#${hash} lands on ${want} (${await page.evaluate(() => document.querySelector('#view [data-page]')?.dataset.page || document.querySelector('#view h1, #view h2, .topbar .tt b')?.textContent || '')})`);
       }
       check(!errs.list.length, `no errors (${errs.list.slice(0, 3).join(' | ')})`);
-    } catch (e) { failures.push(`${name}: ${e.message.split('\n')[0]}`); }
+    } catch (e) { failures.push(`${name}: ${e.message.split('\n').slice(0, 6).join(' / ')}`); }
     await close();
     rows.push({ variant: name, ...row, secs: Math.round((Date.now() - t0) / 1000) });
     Object.keys(row).forEach(k => delete row[k]);

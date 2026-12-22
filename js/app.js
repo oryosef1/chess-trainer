@@ -5562,12 +5562,14 @@ async function vModels() {
   // (a row another part of the app adds to Train's lessons group, beside Lessons and Master games, sits at the top too)
   const extra = trainGroups().find(g => g.k === 'lessons').rows.filter(x => x.href !== '#lessons' && x.href !== '#models');
   const top = [...(wk ? [{ href: wk.href, t: wk.title }] : []), ...extra.filter(x => !wk || x.href !== wk.href)];
-  const row = ([m, i]) => GU.rowHtml({ href: `#model-${i}`, title: `${esc(m.w)} vs ${esc(m.b)}`, sub: `${m.year && m.year !== '????' ? esc(m.year) + ' · ' : ''}${m.result} · ${m.moments.length} key moments`, side: done[i] != null ? `${done[i]}/${m.moments.length}` : '' });
+  // the players' names stay as they are in Hebrew
+  const vs = m => `<bdi data-notr>${esc(m.w)}</bdi> <span>vs</span> <bdi data-notr>${esc(m.b)}</bdi>`;
+  const row = ([m, i]) => GU.rowHtml({ href: `#model-${i}`, title: vs(m), sub: `${m.year && m.year !== '????' ? esc(m.year) + ' · ' : ''}${m.result} · ${m.moments.length} key moments`, side: done[i] != null ? `${done[i]}/${m.moments.length}` : '' });
   const folds = kinds.map(k => { const of = all.map((m, i) => [m, i]).filter(([m]) => m.kind === k);
     return LU.foldHtml({ k: 'md-' + k, title: MODEL_KINDS[k].name, side: `${of.filter(([, i]) => done[i] != null).length}/${of.length}`, open: foldOpen('md-' + k), body: `<p class="note">${esc(MODEL_KINDS[k].idea)}</p>${GU.listHtml(of.map(row))}` }); }).join('');
   const m = all[next];
   underLearn({ page: 'structures', title: 'Structures', top: `<div id="weekslot">${top.length ? GU.listHtml(top.map(LU.plainRow)) : ''}</div>`,
-    main: m ? { label: 'Play the next master game', why: `<span>${esc(m.w)} vs ${esc(m.b)}</span>` } : null,
+    main: m ? { label: 'Play the next master game', why: vs(m) } : null,
     body: `<h2>Master games</h2><p class="note">Each game shows one structure. Play through it and guess the winner's move at the key moments.</p><p class="note">${Object.keys(done).length} of ${all.length} played</p>${folds}` });
   wireMain(m && (() => go('model-' + next)));
 }
@@ -8888,10 +8890,11 @@ async function vLessons() {
   const done = LESSONS.filter(lessonItem);
   const folds = tracks.map(t => { const of = LESSONS.filter(L => L.track === t && !lessonItem(L)), k = 'ls-' + t;
     return of.length ? LU.foldHtml({ k, title: t, side: String(of.length), open: foldOpen(k, pick && pick.track === t), body: GU.listHtml(of.map(row)) }) : ''; }).join('');
+  const dueFold = due.length > 1 ? LU.foldHtml({ k: 'ls-due', title: 'Due for review', side: String(due.length), open: foldOpen('ls-due'), body: GU.listHtml(due.map(row)) }) : '';
   underLearn({ page: 'lessons', title: 'Lessons',
     main: pick ? { label: due.length ? 'Review it' : 'Start the lesson', why: `<span>${esc(pick.name)}</span>` } : null,
     top: !pick && !newOk && lessonNext() ? '<p class="note">2 new lessons today. More tomorrow.</p><p class="note">Ideas stick better spaced out. Your lesson reviews are open any time.</p>' : '',
-    body: `${due.length > 1 ? `<h2>Due for review</h2>${GU.listHtml(due.map(row))}` : ''}${folds}${done.length ? LU.foldHtml({ k: 'ls-done', title: 'Finished', side: String(done.length), open: foldOpen('ls-done'), body: GU.listHtml(done.map(row)) }) : ''}` });
+    body: `${dueFold}${folds}${done.length ? LU.foldHtml({ k: 'ls-done', title: 'Finished', side: String(done.length), open: foldOpen('ls-done'), body: GU.listHtml(done.map(row)) }) : ''}` });
   wireMain(pick && (() => go('lesson-' + pick.id)));
 }
 // one easy example for the lesson page: the lowest-rated short puzzle of the theme
@@ -9251,9 +9254,10 @@ function vEndgames() {
   const puz = LU.foldHtml({ k: 'eg-puz', title: 'Endgame puzzles', open: foldOpen('eg-puz'), body: GU.listHtml(EG_PUZ.map(([t, n]) => GU.rowHtml({ attrs: `data-t="${t}"`, title: n, side: '10' }))) });
   const folds = tracks.map(t => { const of = ENDGAMES.filter(L => L.track === t), k = 'eg-' + t;
     return LU.foldHtml({ k, title: t, side: `${of.filter(egItem).length}/${of.length}`, open: foldOpen(k), body: GU.listHtml(of.map(row)) }); }).join('');
+  const dueFold = due.length > 1 ? LU.foldHtml({ k: 'eg-due', title: 'Due for review', side: String(due.length), open: foldOpen('eg-due'), body: GU.listHtml(due.map(row)) }) : '';
   underLearn({ page: 'endgames', title: 'Endgames',
     main: pick ? { label: due.length ? 'Review it' : 'Start the lesson', why: `<span>${esc(pick.name)}</span>` } : null,
-    body: `${due.length > 1 ? `<h2>Due for review</h2>${GU.listHtml(due.map(row))}` : ''}${rows}${puz}${folds}` });
+    body: `${dueFold}${rows}${puz}${folds}` });
   wireMain(pick && (() => go('eg-' + pick.id)));
   $('#mine').onclick = () => { S.fzEg = false; egMine(egMoments().slice(0, 5), 0, 0); };
   for (const b of view.querySelectorAll('[data-t]')) b.onclick = () => drill({ title: EG_PUZ.find(x => x[0] === b.dataset.t)[1], themes: [b.dataset.t], n: 10, showTheme: false });

@@ -14,6 +14,7 @@ export const HE_PAGES = {
   'Start puzzles': 'התחל חידות',
   'Play the next master game': 'שחק את משחק המאסטרים הבא',
   "Each game shows one structure. Play through it and guess the winner's move at the key moments.": 'בכל משחק יש מבנה אחד. תעבור עליו ותנחש את המסע של המנצח ברגעים החשובים.',
+  'vs': 'נגד',
   'Finished': 'הושלמו',
   // Profile
   'Won ⟦0⟧': 'ניצחונות: ⟦0⟧',

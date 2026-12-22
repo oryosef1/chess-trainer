@@ -48,6 +48,7 @@ test('Games has one main button only when a game waits for review', () => {
   assert.equal((html({ review: { rid: 'r1', opp: '<x>' } }).match(/t2main/g) || []).length, 1);
   assert.ok(html({ review: { rid: 'r1', opp: '<x>' } }).includes('&lt;x&gt;'));
   assert.ok(html({ empty: true }).includes('id="gimport"'));
+  assert.ok(html({ empty: true }).includes('href="#analysis"') && !html({ empty: true }).includes('id="gfind"'));
 });
 
 const queues = () => ({
