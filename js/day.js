@@ -100,7 +100,7 @@ function nextOf({ o, shape, one, two, games, unrev, steps, learn1Done, five, fiv
     return step('review', `Review game ${i + 1}`, 'no new game before this.', more);
   }
   if (five.on) return fiveDone ? step('full', 'Start the full day', 'only if you have time now.') : step('five', 'Start 5 minutes', 'a short day keeps the habit.');
-  if (checking) return step('waiting', 'Waiting for your game', 'review it as soon as it ends.', { step: gameStepOf(games.length - 1, shape) });
+  if (checking) return step('waiting', 'Checking your game', 'the review comes next.', { step: gameStepOf(games.length - 1, shape) });
   const learn = (stepId, p, label, why) => step('learn', label, why, { step: stepId, part: p.id, entry: p.go });
   if (!learn1Done) {
     const p = one.find(x => !x.done);

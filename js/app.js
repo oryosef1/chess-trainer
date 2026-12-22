@@ -846,7 +846,7 @@ function quickKick() {
       }
     } finally {
       QK.running = null;
-      if (changed && listPage(['today', 'games', 'me', 'progress'])) routeIdle();
+      if (changed && listPage(['today', 'games', 'me', 'progress', 'dayplay'])) routeIdle();
     }
   })();
 }
@@ -954,7 +954,7 @@ function repairKick() {
     } catch (e) { RP.err = e.message || String(e); } // the engine failed: the games left keep no anav and are tried at the next start
     finally {
       RP.running = null;
-      if (changed && listPage(['today', 'games', 'me', 'progress'])) routeIdle();
+      if (changed && listPage(['today', 'games', 'me', 'progress', 'dayplay'])) routeIdle();
     }
   })();
 }
@@ -992,7 +992,7 @@ function pillInner() {
   const Y = S.sync;
   if (Y.cur) return { key: 'busy' + Y.cur.id, html: `<div class="syncpill busy" role="status"><span class="dot" aria-hidden="true"></span><span class="pt"><span>Analysing your game vs</span> <b data-notr>${nm(Y.cur.opp)}</b>${etaHtml('eta')}</span><span class="pct" data-notr>${Y.pct}%</span></div>` };
   if (Y.liWait) return { key: 'liwait', html: `<div class="syncpill busy" role="status" id="liwait"><span class="dot" aria-hidden="true"></span><span class="pt">${LI_WAIT_TEXT}</span></div>` };
-  if (Y.ready) return { key: 'ready' + Y.ready.rid, html: `<a class="syncpill ready" href="#game-${esc(Y.ready.rid)}" id="syncready" role="status"><span class="dot" aria-hidden="true"></span><span class="pt"><span>Your game vs</span> <b data-notr>${nm(Y.ready.opp)}</b> <span>is ready</span></span></a>` };
+  if (Y.ready && !S.games.some(g => g.rid === Y.ready.rid && S.reviews[g.id]?.done)) return { key: 'ready' + Y.ready.rid, html: `<a class="syncpill ready" href="#game-${esc(Y.ready.rid)}" id="syncready" role="status"><span class="dot" aria-hidden="true"></span><span class="pt"><span>Your game vs</span> <b data-notr>${nm(Y.ready.opp)}</b> <span>is ready</span></span></a>` };
   return { key: '', html: '' };
 }
 let pillKey = null;
@@ -1782,12 +1782,14 @@ function vDayPlay(msg = '') {
   const auto = syncOn() && (fromSite('chesscom') || fromSite('lichess')), li = fromSite('lichess') && !fromSite('chesscom');
   const state = n.kind === 'review' ? 'review' : n.kind === 'play' ? 'ready' : X.games.some(g => g.pending) ? 'checking' : 'waiting';
   const at = n.kind === 'review' ? X.games.findIndex(g => g.id === n.game.id) + 1 : n.n || X.games.length;
-  view.innerHTML = playHtml({ n: at, total: at ? D.shape.games1 + D.shape.games2 : 0, state, tc: '15+10', auto, msg, backLabel: trNow('Back'),
+  view.innerHTML = playHtml({ n: at, total: at ? D.shape.games1 + D.shape.games2 : 0, state, tc: '15+10', auto, msg, backLabel: trNow('Back'), pill: syncPill(),
     site: li ? 'Lichess' : 'Chess.com', url: li ? 'https://lichess.org/' : 'https://www.chess.com/play/online' });
   wireBack();
   const on = (id, f) => { const b = $('#' + id); if (b) b.onclick = f; };
   on('dpreview', () => { S.fromPlan = true; go('game-' + n.game.rid); });
   on('dpimport', () => go('import'));
+  on('dpback', () => go('today'));
+  if (state === 'checking') { pumpQueue(); refreshPill(); }
   on('dpgo', () => { daily().waitFrom = Date.now(); saveMeta(); vDayPlay(); });
   on('dpstop', () => { daily().waitStop = Date.now(); saveMeta(); go('today'); });
   on('dpcheck', async () => {
@@ -10397,7 +10399,7 @@ async function takeStored(fresh) {
     const st = found.get(String(g.id)) || null;
     if (st && !st.pending && Array.isArray(st.ev) && Array.isArray(st.san) && st.ev.length === st.san.length + 1) { adoptStored(st); took++; } else todo.push(g);
   }
-  if (took) { caroCheckGames(); surpriseScan(); quickKick(); fpKick(); if (listPage(['today', 'games'])) routeIdle(); } // (as when a game of the queue is finished here)
+  if (took) { caroCheckGames(); surpriseScan(); quickKick(); fpKick(); if (listPage(['today', 'games', 'dayplay'])) routeIdle(); } // (as when a game of the queue is finished here)
   return todo;
 }
 function enqueue(fresh) {
@@ -10564,7 +10566,7 @@ function pumpQueue() {
       Y.running = null; Y.cur = null; Y.line = null;
       if (any) { caroCheckGames(); surpriseScan(); quickKick(); fpKick(); } // (fpKick: the new games' opponents)
       refreshPill();
-      if (any && listPage(['today', 'games'])) routeIdle(); // the list and Today show the new game
+      if (any && listPage(['today', 'games', 'dayplay'])) routeIdle(); // the list and Today show the new game
     }
   })();
 }

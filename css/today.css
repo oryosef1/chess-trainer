@@ -11,6 +11,9 @@ main:has(> .t2){padding:8px 16px calc(var(--tabs-h) + env(safe-area-inset-bottom
 .t2info,.t2day{display:flex;flex-direction:column;gap:8px}
 .t2info > *{margin:0}
 .t2info .banner,.t2info .syncpill,.t2info .btnlink,.t2info .hero{font-size:calc(14px*var(--desk-scale,1));margin:0}
+.t2info .syncpill{min-height:44px}
+.t2[data-next=review] .t2info .syncpill.ready{display:none}   /* (the main button already says it) */
+.t2play .syncpill{margin:12px 0 0;text-align:start;font-size:calc(14px*var(--desk-scale,1))}
 .t2info .btnlink{background:var(--surface);color:var(--ink);box-shadow:inset 0 0 0 1.5px var(--line-2)}   /* (one main button a page) */
 .t2info .btnlink{justify-content:center}
 .t2info .btnlink span{display:block;width:auto;height:auto;border-radius:0;background:none}

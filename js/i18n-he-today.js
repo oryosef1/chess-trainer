@@ -79,6 +79,9 @@ export const HE_TODAY = {
   'Import my game': 'תייבא את המשחק',
   'Not playing now': 'לא משחק עכשיו',
   'one game, then its review.': 'משחק אחד ואז הסקירה שלו.',
+  'Back to Today': 'חזרה להיום',
+  'the review opens when the check ends.': 'הסקירה תיפתח כשהבדיקה תסתיים.',
+  'the review comes next.': 'אחר כך מגיעה הסקירה.',
   'Not there yet. It can take a few minutes.': 'הוא עוד לא הגיע. זה יכול לקחת כמה דקות.',
 
   // Day done

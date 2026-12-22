@@ -56,31 +56,34 @@ export function todayHtml(D, o) {
     : stepsHtml(D, o);
   const reason = next.kind === 'full' ? `<p class="why"><span>${esc('Only if you have time now.')}</span></p>` : why(next.why);
   const quiet = five.on ? (five.done ? quietBtn('See your day', 'daysee') : quietBtn('Full day', 'dayfull')) : five.offer ? quietBtn('Only 5 minutes today', 'dayfive') : '';
-  return `<div class="t2" data-page="today"><div class="t2head"><h1>Today</h1>${profileButton(o.profileLabel)}</div>
+  return `<div class="t2" data-page="today" data-next="${next.kind}"><div class="t2head"><h1>Today</h1>${profileButton(o.profileLabel)}</div>
     <div class="t2cols"><div class="t2info">${o.notices || ''}${streak}${line}</div>
     <div class="t2day"><ol class="t2steps">${steps}</ol>${quiet}</div>
     ${act(mainBtn(next.label), reason)}</div></div>`;
 }
 
 /* ---------- the game's page: play, wait, then review ---------- */
-// o: { n, total, state: 'ready'|'waiting'|'checking'|'review', tc, auto (the games arrive by themselves), site ('Chess.com'|'Lichess'), url, msg, backLabel }
+// o: { n, total, state: 'ready'|'waiting'|'checking'|'review', tc, auto (the games arrive by themselves), site ('Chess.com'|'Lichess'), url, msg, backLabel,
+//      pill (the analysis progress, shown while the game is checked) }
 export function playHtml(o) {
   const title = o.n && o.total ? `Game ${o.n} of ${o.total}` : 'Your game';
   const head = { ready: 'Play your game', waiting: 'Waiting for your game', checking: 'Checking your game', review: 'Your game is in' }[o.state];
   const played = o.state === 'ready' || o.state === 'waiting';
   const card = `<section class="t2card t2play"><h2>${esc(head)}</h2><p class="t2tc" data-notr>${esc(o.tc)}</p>
     ${played ? `<p><a class="t2link" href="${esc(o.url)}" target="_blank" rel="noopener">${esc(`Rated, on ${o.site}`)}</a></p>` : ''}
-    ${o.state === 'waiting' || o.state === 'checking' ? '<p class="t2dots" data-notr aria-hidden="true"><i></i><i></i><i></i></p>' : ''}</section>`;
+    ${o.state === 'waiting' ? '<p class="t2dots" data-notr aria-hidden="true"><i></i><i></i><i></i></p>' : ''}
+    ${o.state === 'checking' ? o.pill || '' : ''}</section>`;
   const how = o.state === 'ready' ? `<ol class="t2how"><li>${esc(`Open ${o.site}.`)}</li><li><span>Play one game:</span> <b data-notr>${esc(o.tc)}</b></li><li>Come back to fix it.</li></ol>`
     : o.state === 'waiting' ? '<p class="t2hint">Finish your game, then come back here.</p>' : '';
   const msg = `<p class="note t2msg" id="dpmsg" role="status">${esc(o.msg || '')}</p>`;
-  const main = o.state === 'review' ? mainBtn(o.n ? `Review game ${o.n}` : 'Review last game', 'dpreview')
+  const main = o.state === 'checking' ? mainBtn('Back to Today', 'dpback')
+    : o.state === 'review' ? mainBtn(o.n ? `Review game ${o.n}` : 'Review last game', 'dpreview')
     : o.state === 'ready' && o.auto ? mainBtn('I am going to play', 'dpgo')
     : o.auto ? mainBtn('Check for my game', 'dpcheck') : mainBtn('Import my game', 'dpimport');
   return `<div class="t2" data-page="dayplay"><div class="t2head">${backButton(o.backLabel)}<h1>${esc(title)}</h1></div>
     <div class="t2one">${card}${how}${msg}
     ${o.state === 'waiting' ? quietBtn('Not playing now', 'dpstop') : ''}
-    ${act(main, why(o.state === 'review' ? 'no new game before this.' : 'one game, then its review.'))}</div></div>`;
+    ${act(main, why(o.state === 'review' ? 'no new game before this.' : o.state === 'checking' ? 'the review opens when the check ends.' : 'one game, then its review.'))}</div></div>`;
 }
 
 /* ---------- Day done ---------- */
