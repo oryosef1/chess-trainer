@@ -50,7 +50,7 @@ test('today: one new day a calendar day, reviews first, nothing when the week is
 const finishAll = (meta, id, date) => { for (let d = 1; d <= ST.DAYS; d++) ST.finishDay(meta, d, date, null, id); };
 
 test('the current structure is the first one not finished; the next starts the day after, never two new days on one date', () => {
-  assert.deepEqual(ST.STRUCTS.map(s => s.id), ['sicilian', 'iqp']);
+  assert.deepEqual(ST.STRUCTS.map(s => s.id), ['sicilian', 'iqp', 'caro']);
   const meta = {};
   assert.equal(ST.currentId(meta), 'sicilian');
   for (let d = 1; d <= 6; d++) ST.finishDay(meta, d, '2026-12-20');
@@ -68,6 +68,9 @@ test('the current structure is the first one not finished; the next starts the d
   assert.equal(ST.structTask(meta, {}, '2026-12-24'), null);
   assert.equal(ST.structTask(meta, {}, '2026-12-25').href, '#structure-d2');
   finishAll(meta, 'iqp', '2026-12-26');
+  assert.equal(ST.currentId(meta), 'caro');
+  assert.deepEqual(ST.structTask(meta, {}, '2026-12-27'), { id: 'caro', kind: 'day', day: 1, minutes: ST.MINUTES, href: '#structure-d1' });
+  finishAll(meta, 'caro', '2026-12-28');
   assert.equal(ST.currentId(meta), null);
   assert.equal(ST.structTask(meta, {}, '2027-01-01'), null);
 });
@@ -86,12 +89,12 @@ test('reviews of all structures come up together, also those of a finished one',
 });
 
 test('without a Sicilian switched on the isolated pawn comes first', () => {
-  assert.deepEqual(ST.idsFor(false), ['iqp']); assert.deepEqual(ST.idsFor(true), ['sicilian', 'iqp']);
+  assert.deepEqual(ST.idsFor(false), ['iqp', 'caro']); assert.deepEqual(ST.idsFor(true), ['sicilian', 'iqp', 'caro']);
   assert.equal(ST.currentId({}, ST.idsFor(false)), 'iqp');
   assert.deepEqual(ST.structTask({}, {}, '2026-12-22', ST.idsFor(false)), { id: 'iqp', kind: 'day', day: 1, minutes: ST.MINUTES, href: '#structure-d1' });
 });
 
-test('progress and reviews of both structures merge between two devices', () => {
+test('progress and reviews of two structures merge between two devices', () => {
   const base = {};
   for (let d = 1; d <= 6; d++) ST.finishDay(base, d, '2026-12-20');
   const phone = structuredClone(base), laptop = structuredClone(base);
@@ -161,6 +164,12 @@ const IN = {
     const p = c.get(home), his = pawnsOf(c, col);
     return !!p && p.type === 'p' && p.color === col && !his.includes('c') && !his.includes('e') && his.filter(f => f === 'd').length === 1 && !pawnsOf(c, other).includes('d');
   }),
+  // White: a pawn on d4, a c-pawn and no e-pawn. Black: no d-pawn, pawns on e6 and on c6 (or still on c7)
+  caro: c => {
+    const at = (sq, col) => { const p = c.get(sq); return !!p && p.type === 'p' && p.color === col; };
+    const w = pawnsOf(c, 'w'), b = pawnsOf(c, 'b');
+    return at('d4', 'w') && w.filter(f => f === 'd').length === 1 && w.includes('c') && !w.includes('e') && !b.includes('d') && at('e6', 'b') && (at('c6', 'b') || at('c7', 'b'));
+  },
 };
 const legal = (fen, san) => new Chess(fen).moves().some(m => m === san);   // the course screen compares SAN
 
