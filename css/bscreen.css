@@ -47,7 +47,7 @@ body.session main:is(#view,#anaview):has(> .panel.bs) > .boardwrap::after{displa
 
 /* a computer (or a phone turned sideways): the board as large as fits, one panel beside it: the bar at its top, the buttons at its bottom */
 @media (min-width:760px),(orientation:landscape) and (min-width:560px){
-  body.session main:is(#view,#anaview):has(> .panel.bs){--bx:0px;--bw:min(calc(100vh - 32px - var(--bx)),calc(100vw - 380px));--tw:min(calc(480px*var(--desk-scale,1)),calc(100vw - var(--bw) - 72px));
+  body.session main:is(#view,#anaview):has(> .panel.bs){--bx:0px;--bw:min(calc(100vh - 32px - var(--bx)),calc(100vw - 412px));--tw:min(calc(480px*var(--desk-scale,1)),calc(100vw - var(--bw) - 72px));
     display:grid;grid-template-columns:var(--bw) var(--tw);grid-template-rows:auto minmax(calc(var(--bw) + var(--bx) - var(--top-h)),auto);column-gap:24px;row-gap:0;align-items:stretch;justify-content:center;max-width:none;width:auto;margin:0;padding:16px 24px}
   body.session main:is(#view,#anaview):has(> .panel.bs):has(> .boardwrap > :not(.board)){--bx:60px}
   body.session main:is(#view,#anaview):has(> .panel.bs)::before,body.session main:is(#view,#anaview):has(> .panel.bs)::after{content:none}
