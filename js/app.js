@@ -8117,9 +8117,9 @@ function punAsk(it, g, rec, { header, replay, onGraded, onShown, onNext }) {
     let msg, demo = null;
     if (it.kind === 'punish') {
       const same4 = uci && uci.slice(0, 4) === bestUci.slice(0, 4);
-      msg = ok ? (same4 ? CT.rightPunish(mv) : CT.rightOther(mv)) : saidNothing ? CT.wrongNothing : CT.wrongMove(mv);
+      msg = ok ? (same4 ? CT.rightPunish(mv) : CT.rightOther(mv)) : W.rows[it.loose ? 1 : 0]; // after a miss: the most concrete line (what he left loose, else the move)
       if (ok && !same4) rows.push(CT.bestWas(bestSan));
-      rows.push(...W.rows.filter((r, k) => !ok || k > 0)); demo = { start: fen, moves: W.pv };
+      rows.push(...W.rows.filter((r, k) => ok ? k > 0 : r !== msg)); demo = { start: fen, moves: W.pv };
     } else {
       const N = convNumbers(g, it, rec), tempting = !!it.tempt, tSan = tempting ? uciToSan(fen, it.tempt) : null, tookTempt = tempting && uci && uci.slice(0, 4) === it.tempt.slice(0, 4);
       msg = ok ? (saidNothing ? CT.rightNothing : CT.rightSound(mv)) : (tookTempt ? CT.wrongTempt(mv) : CT.wrongWeak(mv));

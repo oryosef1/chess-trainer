@@ -78,6 +78,7 @@ export async function pgnshare({ url, browser }) {
       await shot(page, `pgnshare-${phone ? 'phone' : '3440'}-${lang}`);
       if (!en) { const e = await visibleEnglish(page, ign, '#shsheet'); check(dev, 'no English in the sheet', e.length === 0, e.slice(0, 5).join(' | ')); check(dev, 'the sheet reads right to left, the PGN left to right', s.rtl === 'rtl' && (await page.evaluate(() => getComputedStyle(document.querySelector('#sh-text')).direction)) === 'ltr', s.rtl); }
       if (phone) { const h = await noHorizontalScroll(page); check(dev, 'no horizontal scroll with the sheet open', h.ok, `${h.scrollWidth}>${h.clientWidth}`); }
+      await sleep(page, 300); // (the sheet slides in: measure it where it stops)
       const fits = await page.evaluate(() => { const r = document.querySelector('#shsheet .sheet').getBoundingClientRect(); return r.right <= innerWidth + 1 && r.left >= -1 && r.bottom <= innerHeight + 1; });
       check(dev, 'the sheet is inside the screen', fits);
 
