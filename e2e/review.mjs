@@ -116,11 +116,14 @@ export async function review({ url, browser }) {
 
       // reviewed: every own Mistake, Miss and Blunder shown -> Games to review drops by one, +15 XP once
       if (en) {
-        await go(page, 'today', 2200);
-        // the queue of games to review (the chip shows only today's planned share of it, capped by the day's time)
-        // (the newest unreviewed game is its own entry 'last' ("Review your last loss") and is left out of the 'games' count: the queue is both, so a review drops the sum by one)
-        const todayN = async () => { const n = await page.evaluate(() => { const b = (window.__ct.lastPlan?.blocks || []).find(x => x.id === 'games'), e = b && b.entries.find(x => x.id === 'games'), l = b && b.entries.find(x => x.id === 'last'); return e ? e.n + (l ? l.n : 0) : -1; }); const chipN = +((/Games to review: (\d+)/.exec(await text(page, '#view')) || [])[1] ?? 0); return chipN <= n ? n : -2; };
-        const n0 = await todayN(), x0 = await page.evaluate(() => window.__ct.S.meta.xp.total);
+        // the queue of games to review is the Games filter "Losses not reviewed" (Today no longer counts them: its own steps hold today's)
+        const queueN = async () => {
+          await go(page, 'games', 2200); await page.click('#gf [data-f="unrev"]'); await sleep(page, 600);
+          const q = await page.evaluate(rid => ({ n: document.querySelectorAll('.gi').length, has: !!document.querySelector(`.gi a[href="#game-${rid}"]`) }), pick.rid);
+          await page.click('#gf [data-f="all"]'); await sleep(page, 300);
+          return q;
+        };
+        const n0 = await queueN(), x0 = await page.evaluate(() => window.__ct.S.meta.xp.total);
         await go(page, 'game-' + pick.rid + '-full', 2200); await page.click(`#rv-key [data-p="${pick.mistakeAt - 1}"]`); await sleep(page, 600);
         const seenNow = () => page.evaluate(r => { const v = window.__ct.S.reviews[window.__ct.S.byRid[r].id]; return (v && v.seen || []).length; }, pick.rid);
         check(dev, 'a mistake that has been on screen under 1.5 s is not seen yet', (await seenNow()) === 0, '');
@@ -141,9 +144,8 @@ export async function review({ url, browser }) {
         for (let k = 0; k < 40; k++) { if (await reviewed()) break; const nx = await page.$('#rv-next:not([disabled]):not([hidden])'); if (!nx) break; await nx.click(); await sleep(page, 1700 + glide); }
         const done = await reviewed();
         check(dev, 'after the last mistake is shown the game is reviewed', done, '');
-        await go(page, 'today', 2200);
-        const n1 = await todayN(), x1 = await page.evaluate(() => window.__ct.S.meta.xp.total);
-        check(dev, 'Games to review drops by one and the XP rises by 15', n0 > 0 && n1 === n0 - 1 && x1 === x0 + 15, `${n0}->${n1} xp ${x0}->${x1}`);
+        const n1 = await queueN(), x1 = await page.evaluate(() => window.__ct.S.meta.xp.total);
+        check(dev, 'Games to review drops by one and the XP rises by 15', n0.has && !n1.has && n1.n === n0.n - 1 && x1 === x0 + 15, `${n0.n}->${n1.n} has ${n0.has}->${n1.has} xp ${x0}->${x1}`);
         await go(page, 'game-' + pick.rid + '-full', 2200); await page.click(`#rv-key [data-p="${pick.mistakeAt - 1}"]`); await sleep(page, 1200);
         for (let k = 0; k < 12; k++) { const nx = await page.$('#rv-next:not([disabled]):not([hidden])'); if (!nx) break; await nx.click(); await sleep(page, 250); }
         check(dev, 'a second walk through gives no more XP', (await page.evaluate(() => window.__ct.S.meta.xp.total)) === x1, '');
