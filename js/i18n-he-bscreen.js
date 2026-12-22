@@ -33,6 +33,13 @@ export const HE_BSCREEN = {
   [`${ph(0)} takes your ${ph(1)} and gives check.`]: `${ph(0)} לוקח את ה${ph(1)} שלך ונותן שח.`,
   [`${ph(0)} takes your ${ph(1)} and attacks your ${ph(2)} on ${ph(3)}.`]: `${ph(0)} לוקח את ה${ph(1)} שלך ותוקף את ה${ph(2)} שלך ב־${ph(3)}.`,
 };
+// (moveSay again: every mix of a capture, a check and one to six attacked pieces; the entries written out above win)
+for (const taking of [false, true]) for (const check of [false, true]) for (let n = 1; n <= 6; n++) {
+  const f = taking ? 2 : 1, on = Array.from({ length: n }, (_, k) => [ph(f + 2 * k), ph(f + 2 * k + 1)]);
+  const en = [taking && `takes your ${ph(1)}`, check && 'gives check', `attacks your ${on.map(([p, q]) => `${p} on ${q}`).join(' and ')}`].filter(Boolean);
+  const he = [taking && `לוקח את ה${ph(1)} שלך`, check && 'נותן שח', `תוקף את ${on.map(([p, q]) => `ה${p} שלך ב־${q}`).join(' ואת ')}`].filter(Boolean);
+  HE_BSCREEN[`${ph(0)} ${en.join(' and ')}.`] ||= `${ph(0)} ${he.length > 2 ? `${he[0]}, ${he[1]} ו${he[2]}` : he.join(' ו')}.`;
+}
 // a missed position (fixScreen): the side and the kind of mistake
 for (const [en, he] of [['White', 'הלבן'], ['Black', 'השחור']]) {
   for (const [t, h] of [['blundered', 'עשית כאן טעות גסה'], ['missed a win', 'החמצת כאן ניצחון'], ['let a win slip', 'נתת כאן לניצחון לחמוק'], ['made a mistake', 'טעית כאן']])
