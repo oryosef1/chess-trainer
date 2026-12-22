@@ -101,9 +101,11 @@ export async function slowpz({ url, browser: given } = {}) {
           await solve(sol); await state('2-right', 'right');
           await sleep(1800); check((await cnt()) === '1 / 5' && await page.$('#nx'), 'it waits for Next');
           if (await page.$('#show')) { await page.click('#show'); await page.waitForSelector('#showback'); await state('3-show', 'show'); await step(); }
-          await next();
+          // (a double tap on Next: the second tap lands on the next position's Hint, which must not take it)
+          await page.dblclick('#nx');
           // 2: wrong, then right
           sol = await asked(2); ids.push(await id());
+          check(await page.evaluate(() => !document.querySelector('#msg')?.textContent), 'a double tap on Next asks no hint', await page.evaluate(() => document.querySelector('#msg')?.textContent));
           await tap(await other([sol[0]])); await page.waitForSelector('#retry, #nx', { timeout: 60000 });
           check(!!(await page.$('#retry')), 'a wrong first move', 'was accepted');
           await state('4-wrong', 'wrong');
