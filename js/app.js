@@ -1337,6 +1337,7 @@ function route(nav) {
   Object.assign(TAB, PERS_TABS);
   const tab = TAB[h.split('-')[0]] || h.split('-')[0];
   if (['today', 'train', 'openings', 'games', 'me', 'daydone', 'extras', 'puzzles'].includes(h)) { S.lastPage = h; S.fromPlan = false; S.planCap = null; }
+  if (!/^(game-|surprise$)/.test(h)) S.surRun = null; // (the surprises left for anywhere but their game: the next visit is a new session)
   document.body.classList.toggle('norep', !hasRep());
   for (const a of document.querySelectorAll('.tabs a')) a.toggleAttribute('aria-current', a.getAttribute('href') === '#' + tab);
   for (const a of document.querySelectorAll('.tabs a')) if (a.hasAttribute('aria-current')) a.setAttribute('aria-current', 'page');
@@ -5329,6 +5330,8 @@ async function surBest(item) {
 }
 function vSurprise() {
   setTab('train'); /* its own page: no extra history entry */
+  const run = S.surRun; S.surRun = null; // back from "Your game": the same session goes on, with the same count
+  if (run) { run.list.from = run.i; paceStart('card', run.list.length - run.i); return surStep(run.list, run.i, run.right); }
   const all = Object.values(S.deck).filter(x => x.kind === 'sur' && !x.retired && surOn(x));
   const cap = planTake('sur'), list = surDue().slice(0, cap ? cap.n : 10);
   if (!list.length) {
@@ -5349,10 +5352,11 @@ function surAfter(lines, then) {
 }
 // after: the question follows a line (surAfter): it has Skip, and `after` comes next in place of the #surprise result screen
 function surStep(list, i, right, after = null) {
-  cleanup(); if (!after) paceCount(() => i);
+  cleanup(); if (!after) paceCount(() => i - (list.from || 0));
   if (i >= list.length && after) return after();
   if (i >= list.length) {
-    resultScreen('Opening surprises', 'train', `${right} of ${list.length} found first time`, '<p>Each answer comes back on a schedule until you know it. New surprises are added when you import games.</p>', '<button type="button" id="hub">Done</button>');
+    const asked = list.length - (list.fine || 0);
+    resultScreen('Opening surprises', 'train', asked ? `${right} of ${asked} found first time` : 'Nothing to learn here', '<p>Each answer comes back on a schedule until you know it. New surprises are added when you import games.</p>', '<button type="button" id="hub">Done</button>');
     $('#hub').onclick = () => go(S.lastPage || 'train');
     return;
   }
@@ -5386,11 +5390,14 @@ function surStep(list, i, right, after = null) {
   ask();
   surBest(item).then(b => {
     if (sid !== SID) return;
-    // an old item whose move was in fact fine: done without asking
+    // an old item whose move was in fact fine: done without asking. It keeps its place, so the count he saw at the start stays
     const m = item.mine && b.find(x => uciToSan(item.fen, x.uci) === item.mine);
     if (m && m.w >= b[0].w - SUR_MARGIN) {
       item.due = addDays(localDate(), 3650); item.retired = true; store.put('deck', item.id, item).catch(() => {});
-      list.splice(i, 1); return list.length || after ? surStep(list, i, right, after) : vSurprise();
+      if (after) return next();
+      list.fine = (list.fine || 0) + 1; done = true; board.arrow(m.uci, 'good'); menuAdd(view, []);
+      bsSet(view, 'right', { prompt: '', msg: 'Nothing to learn here', say: `In your game you played ${item.mine}, which was good.`, act: btns(['nx', 'Next']) });
+      $('#nx').onclick = next; return;
     }
     best = b; board.enable(me);
   }).catch(() => { if (sid === SID) bsSet(view, 'ask', { msg: 'The engine could not start. Try again later.' }); });
@@ -5425,7 +5432,7 @@ function surStep(list, i, right, after = null) {
       $('#nx').onclick = next;
       menuAdd(view, [['po', 'Play it out'], g && ['yg', 'Your game'], ['about', 'About this answer']]);
       $('#about').onclick = about;
-      if (g) $('#yg').onclick = () => go('game-' + g.rid);
+      if (g) $('#yg').onclick = () => { if (!after) S.surRun = { list, i: i + 1, right }; go('game-' + g.rid); };
       $('#po').onclick = () => {
         cleanup();
         playView(topbar('Play it out', { sub: 'From the surprise, against the engine', close: S.lastPage || 'train' }));

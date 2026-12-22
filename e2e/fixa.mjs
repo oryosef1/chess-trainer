@@ -210,11 +210,14 @@ export async function fixa({ url, browser }) {
       });
       await nav(page, 'surprise');
       await page.waitForFunction(() => window.__tb && /Find the best answer/.test(document.querySelector('#prompt')?.textContent || ''), null, { timeout: 60000 });
-      // read it when the board first takes a move (the engine's answer, a 500k-node search: a fixed 2.5 s raced it on a loaded machine);
-      // by then sur-t1 must be gone unasked (the count shows 1 / 1) and sur-t2 asked
+      // the engine's answer (a 500k-node search: a fixed wait raced it on a loaded machine): sur-t1 is retired unasked and keeps its place in
+      // the count (1 / 2); Next goes to sur-t2, which is asked
+      await page.waitForSelector('#nx', { timeout: 60000 });
+      const cntFine = await text(page, '.topbar .cnt');
+      await page.click('#nx');
       await page.waitForFunction(() => window.__tb && window.__tb.inputOn, null, { timeout: 60000 });
       const st = await page.evaluate(() => { const d = window.__ct.S.deck; return { t1: !!d['sur-t1'].retired, t2: !!d['sur-t2'].retired, cnt: document.querySelector('.topbar .cnt')?.textContent }; });
-      check(dev, 'A9 an old item whose move was fine is retired without asking', st.t1 && !st.t2 && st.cnt === '1 / 1', JSON.stringify(st));
+      check(dev, 'A9 an old item whose move was fine is retired without asking', st.t1 && !st.t2 && cntFine === '1 / 2' && st.cnt === '2 / 2', JSON.stringify({ cntFine, ...st }));
       await mv(page, 'g7', 'g5'); // a clearly poor answer to 1.e4 (1...a6 is close enough to the best that the engine sometimes accepts it)
       await page.waitForSelector('#retry, #nx', { timeout: 60000 });
       const sm = await text(page, '#say'), sv = await page.evaluate(() => ({ msg: document.querySelector('#msg')?.textContent, retry: document.querySelector('#retry')?.textContent }));

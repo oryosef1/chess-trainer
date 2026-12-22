@@ -33,6 +33,9 @@ export const HE_OPENINGS = {
   "you played ⟦0⟧, which the engine doesn't rank among the best moves.": 'שיחקת ⟦0⟧, והמנוע לא מדרג אותו בין המסעים הטובים.',
   'From the surprise, against the engine': 'מההפתעה, נגד המנוע',
   'Next surprise': 'ההפתעה הבאה',
+  // an old surprise whose move turned out to be fine: it keeps its place in the count
+  'Nothing to learn here': 'אין כאן מה ללמוד',
+  'In your game you played ⟦0⟧, which was good.': 'במשחק שלך שיחקת ⟦0⟧, וזה היה טוב.',
   // Next opponent
   'Prep for': 'הכנה מול',
   'Which colour do you play?': 'באיזה צבע תשחק?',
