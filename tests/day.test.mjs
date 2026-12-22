@@ -103,6 +103,8 @@ test('broken rules: playing before learning, and two games without a review', ()
   d = run({ done: full, learnedAt: at(9), last: game('old', 1) });   // an older game still blocks the next one
   assert.equal(d.next.label, 'Review last game');
   d = run({ last: game('old', 1) });   // nothing played today: nothing was early
+  assert.deepEqual([d.next.kind, d.next.step], ['review', 'learn1']);   // the old game is not one of today's: Today stays on Learn 1
+  assert.equal(run({ done: full, learnedAt: at(9), last: game('old', 1) }).next.step, 'games1');
   assert.deepEqual([d.next.label, d.next.why, d.note], ['Review last game', 'no new game before this.', '']);
 });
 

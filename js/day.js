@@ -98,7 +98,7 @@ const gameStepOf = (i, shape) => (i < shape.games1 || !shape.games2 ? 'games1' :
 function nextOf({ o, shape, one, two, games, unrev, steps, learn1Done, five, fiveDone, gate, total, checking }) {
   if (unrev.length) {
     const g = unrev[unrev.length - 1], i = games.findIndex(x => x.id === g.id);
-    const more = { game: g, step: i >= 0 ? gameStepOf(i, shape) : shape.games1 ? 'games1' : 'learn1' };
+    const more = { game: g, step: i >= 0 ? gameStepOf(i, shape) : learn1Done && shape.games1 ? 'games1' : 'learn1' }; // (an earlier day's game is not one of today's)
     if (unrev.length > 1) return step('review', 'Review last game', 'you remember it best.', more);
     if (i < 0) return step('review', 'Review last game', 'no new game before this.', more);
     if (!learn1Done) return step('review', 'Review that game', 'do it while you remember it.', more);
