@@ -239,11 +239,20 @@ export async function uirules({ url, browser: given } = {}) {
       // opening surprises: a wrong try, the answer shown, then the hint and a right answer
       await run('surprise', async () => {
         await page.evaluate(() => window.__ct.surpriseScan());
-        await go('surprise'); await ready('#hintb'); await state('ask', false);
+        // a card whose game move was good ("Nothing to learn here") has only Next: which cards those are depends on the day, so it steps past them
+        const asked = async () => {
+          for (let k = 0; k < 40; k++) {
+            await page.waitForFunction(() => document.querySelector('#nx') || (document.querySelector('#hintb') && window.__tb && window.__tb.inputOn), null, { timeout: 60000 });
+            if (!(await page.$('#nx'))) return;
+            await page.click('#nx'); await sleep(200);
+          }
+          throw new Error('no surprise that asks a question');
+        };
+        await go('surprise'); await asked(); await state('ask', false);
         await tap(await other(await page.evaluate(() => Object.values(window.__ct.S.deck).filter(x => x.kind === 'sur' && x.best).flatMap(x => x.best.map(b => b.uci)))));
         await has('#retry, #nx'); await state('wrong');
         if (await page.$('#retry')) { await page.click('#show'); await has('#shownext'); await state('show'); while (await page.$('#shownext')) { await page.click('#shownext'); await sleep(350); } }
-        await page.click('#nx'); await ready('#hintb');
+        await page.click('#nx'); await sleep(200); await asked();
         await page.click('#hintb'); await state('hint', false);
         await tap(await page.evaluate(() => { const fen = window.__tb.chess.fen(); return Object.values(window.__ct.S.deck).find(x => x.kind === 'sur' && x.best && x.fen === fen).best[0].uci; }));
         await has('#nx'); await state('right');
