@@ -12,7 +12,7 @@ export const ratingHtml = o => `<section class="p5rating" id="me-top">${o.now ==
 export function weekHtml(o) {
   const rating = o.from != null;
   return `<section class="p5week" id="me-week"><h2><span>This week</span> <small>${o.range}</small></h2>
-    <p><b data-st="week-n" data-v="${o.n}">${o.n}</b> <span>${esc(o.games)}</span>${o.n ? `<span class="p5wdl"><span>${o.won} won</span> · <span>${o.drawn} drawn</span> · <span>${o.lost} lost</span></span>` : ''}</p>
+    <p><b data-st="week-n" data-v="${o.n}">${o.n}</b> <span>${esc(o.games)}</span>${o.n ? `<span class="p5wdl"><span>Won ${o.won}</span> · <span>drawn ${o.drawn}</span> · <span>lost ${o.lost}</span></span>` : ''}</p>
     <p><span>Rating</span> <b data-notr data-st="week-rating" data-v="${rating ? `${o.from}>${o.to}` : ''}">${rating ? `⁦${o.from} → ${o.to}⁩` : '–'}</b> · <b data-st="week-pct">${o.pct != null ? o.pct + '%' : '–'}</b> <span>score</span></p>
     <p><b data-st="week-bpg">${esc(o.perGame)}</b> <span>blunders a game</span> · <span>last week</span> <b>${esc(o.prevPerGame)}</b></p>
     ${listHtml([rowHtml({ href: '#week', title: 'Weekly report' }), ...(o.roast ? [rowHtml({ href: '#roast', attrs: 'id="meroast"', title: esc(o.roast.title), sub: o.roast.sub })] : [])])}</section>`;

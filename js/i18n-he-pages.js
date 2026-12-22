@@ -1,0 +1,24 @@
+// Hebrew of the new sentences of Games, Learn and its pages, and Profile (docs/specs/2026-12-22-ui-plan.md, step 5); wired in js/i18n-he.js
+export const HE_PAGES = {
+  // Games
+  'is not reviewed yet.': 'עדיין לא נסקר.',
+  'Import your games': 'ייבא את המשחקים שלך',
+  'Import a game': 'ייבוא משחק',
+  'Filter and search': 'סינון וחיפוש',
+  'Opponent or opening': 'יריב או פתיחה',
+  'Show more': 'הראה עוד',
+  // Learn and its pages
+  "Today's learning is done.": 'סיימת את הלימוד להיום.',
+  '⟦0⟧ model game played': 'שיחקת משחק מאסטרים אחד',
+  '⟦0⟧ model games played': 'שיחקת ⟦0⟧ משחקי מאסטרים',
+  'Start puzzles': 'התחל חידות',
+  'Play the next master game': 'שחק את משחק המאסטרים הבא',
+  "Each game shows one structure. Play through it and guess the winner's move at the key moments.": 'בכל משחק יש מבנה אחד. תעבור עליו ותנחש את המסע של המנצח ברגעים החשובים.',
+  'Finished': 'הושלמו',
+  // Profile
+  'Won ⟦0⟧': 'ניצחונות: ⟦0⟧',
+  'drawn ⟦0⟧': 'תיקו: ⟦0⟧',
+  'lost ⟦0⟧': 'הפסדים: ⟦0⟧',
+  'last week': 'בשבוע שעבר',
+  'Play the coach, the boss, rush, trophies and more': 'משחק מול המאמן, הבוס, מרוץ החידות, הגביעים ועוד',
+};

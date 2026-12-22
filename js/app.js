@@ -1915,7 +1915,7 @@ function vGames() {
     const { groups, more } = GU.byDay(games, S.gameShown || GU.PAGE, g => localDate(g.end * 1000));
     return GU.daysHtml({ empty: !S.games.length, more, days: groups.map(G => { const t = FP.tally(G.all, scoreG, voidRes); return { name: dayName(G.d), n: t.n, pts: t.pts, rows: G.gs.map(row) }; }) });
   };
-  view.innerHTML = GU.gamesHtml({ notices: `${syncPill()}${chkLine()}${fpTodayHtml()}`, review: wait && { rid: wait.rid, opp: wait.opp }, f: F, q, panel, list: list(), empty: !S.games.length, profileLabel: trNow('Profile') });
+  view.innerHTML = GU.gamesHtml({ notices: `${syncPill()}${chkLine()}${fpTodayHtml()}`, review: wait && { rid: wait.rid, opp: wait.opp }, f: F, q, qLabel: trNow('Opponent or opening'), panel, list: list(), empty: !S.games.length, profileLabel: trNow('Profile') });
   // (the handlers hold the page's own element: on a computer the list is moved beside a game)
   const root = view.querySelector('[data-page="games"]'), $r = sel => root.querySelector(sel);
   const redraw = () => { $r('#glist').innerHTML = list(); wireMore(); };
@@ -3301,11 +3301,12 @@ const wireFolds = () => { for (const d of view.querySelectorAll('details.p5fold'
 const wireBackTo = home => { const b = view.querySelector('.t2back'); if (b) b.onclick = () => (S.navDepth > 0 ? history.back() : go(home)); };
 const wireMain = fn => { const b = view.querySelector('#p5go'); if (b && fn) b.onclick = fn; };
 const underLearn = o => { view.innerHTML = LU.subHtml({ backLabel: trNow('Back to Learn'), ...o }); wireBackTo('train'); wireFolds(); };
+const modelsWord = n => `${n} model game${n === 1 ? '' : 's'} played`;
 function vTrain() {
   const { X } = dayState(), n = LU.nextLearn(X.input()), wk = weekFocus();
   view.innerHTML = LU.learnHtml({ next: n && { label: n.label, why: n.why }, profileLabel: trNow('Profile'), rows: [
     { href: '#puzzles', t: 'Puzzles', sub: `Puzzle rating ${puzState().rating}` },
-    { href: '#models', t: 'Structures', sub: wk ? wk.title : `${Object.keys(S.meta.models || {}).length} model games played` },
+    { href: '#models', t: 'Structures', sub: wk ? wk.title : modelsWord(Object.keys(S.meta.models || {}).length) },
     { href: '#endgames', t: 'Endgames', sub: `${ENDGAMES.filter(egItem).length} of ${ENDGAMES.length} lessons` },
     { href: '#lessons', t: 'Lessons', sub: `${LESSONS.filter(lessonItem).length} of ${LESSONS.length} done` },
   ] });
@@ -5561,13 +5562,13 @@ async function vModels() {
   // (a row another part of the app adds to Train's lessons group, beside Lessons and Master games, sits at the top too)
   const extra = trainGroups().find(g => g.k === 'lessons').rows.filter(x => x.href !== '#lessons' && x.href !== '#models');
   const top = [...(wk ? [{ href: wk.href, t: wk.title }] : []), ...extra.filter(x => !wk || x.href !== wk.href)];
-  const row = ([m, i]) => GU.rowHtml({ href: `#model-${i}`, title: `${esc(m.w)} vs ${esc(m.b)}`, sub: `${m.year && m.year !== '????' ? esc(m.year) + ' · ' : ''}${m.result} · ${m.moments.length} key moments`, side: done[i] != null ? `${done[i]}/${m.moments.length}` : 'Play' });
+  const row = ([m, i]) => GU.rowHtml({ href: `#model-${i}`, title: `${esc(m.w)} vs ${esc(m.b)}`, sub: `${m.year && m.year !== '????' ? esc(m.year) + ' · ' : ''}${m.result} · ${m.moments.length} key moments`, side: done[i] != null ? `${done[i]}/${m.moments.length}` : '' });
   const folds = kinds.map(k => { const of = all.map((m, i) => [m, i]).filter(([m]) => m.kind === k);
     return LU.foldHtml({ k: 'md-' + k, title: MODEL_KINDS[k].name, side: `${of.filter(([, i]) => done[i] != null).length}/${of.length}`, open: foldOpen('md-' + k), body: `<p class="note">${esc(MODEL_KINDS[k].idea)}</p>${GU.listHtml(of.map(row))}` }); }).join('');
   const m = all[next];
   underLearn({ page: 'structures', title: 'Structures', top: `<div id="weekslot">${top.length ? GU.listHtml(top.map(LU.plainRow)) : ''}</div>`,
     main: m ? { label: 'Play the next master game', why: `<span>${esc(m.w)} vs ${esc(m.b)}</span>` } : null,
-    body: `<h2>Master games</h2><p class="note">Each game shows one pawn structure. Play through it and guess the winner's move at the key moments.</p><p class="note">${Object.keys(done).length} of ${all.length} played</p>${folds}` });
+    body: `<h2>Master games</h2><p class="note">Each game shows one structure. Play through it and guess the winner's move at the key moments.</p><p class="note">${Object.keys(done).length} of ${all.length} played</p>${folds}` });
   wireMain(m && (() => go('model-' + next)));
 }
 async function vModel(idx) {
