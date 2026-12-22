@@ -11,6 +11,7 @@ export const HE_BSCREEN = {
   'There is a better move.': 'יש מסע טוב יותר.',
   'That was a good move.': 'זה היה מסע טוב.',
   'That was the best move.': 'זה היה המסע הטוב ביותר.',
+  '⟦0⟧ is not bad, but there is something much stronger.': '⟦0⟧ לא רע, אבל יש משהו הרבה יותר חזק.',
   'That wins too, by a different road than the puzzle.': 'גם זה מנצח, בדרך אחרת מזו של החידה.',
   [`The best move was ${ph(0)}.`]: `המסע הטוב ביותר היה ${ph(0)}.`,
   [`In the game: ${ph(0)}`]: `במשחק: ${ph(0)}`,
