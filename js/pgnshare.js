@@ -24,12 +24,9 @@ export function download(text, file) {
   const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([text], { type: 'application/x-chess-pgn' })); a.download = file; a.rel = 'noopener'; document.body.appendChild(a); a.click();
   setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1500);
 }
-// the share data: the PGN as text, and as a .pgn file where the browser lets files through (Android's list has no chess type: a plain-text file named .pgn)
-export function shareData(text, file) {
-  const d = { title: file.replace(/\.pgn$/, ''), text };
-  try { const f = new File([text], file, { type: 'text/plain' }); if (navigator.canShare && navigator.canShare({ files: [f] })) d.files = [f]; } catch (e) { /* text only */ }
-  return d;
-}
+// the share data: the PGN as text only. Not a .pgn file: Chrome's canShare says yes to one and share() then refuses it (NotAllowedError), so nothing was
+// shared at all (Or, 2026-12-23). Whoever wants the file has Download .pgn.
+export const shareData = (text, file) => ({ title: file.replace(/\.pgn$/, ''), text });
 
 let OPEN = null;
 // env: { tr(s), pref: { get(k), set(k, v) } }
@@ -76,7 +73,9 @@ export function openShare(env, ctx) {
   $('#sh-fen').onclick = async () => { const f = ctx.fen && ctx.fen(); if (f && await copyText(f, $('#sh-text'))) say(T.copied); else say(T.copyFailed); };
   $('#sh-dl').onclick = () => { try { download(cur.pgn, ctx.file); say(T.downloaded); } catch (e) { say(T.shareFailed); } };
   $('#sh-share').onclick = async () => {
-    try { await navigator.share(shareData(cur.pgn, ctx.file)); } catch (e) { if (!e || e.name !== 'AbortError') say(T.shareFailed); } // (he closed the phone's sheet: nothing to say)
+    try { await navigator.share(shareData(cur.pgn, ctx.file)); } catch (e) { // (he closed the phone's sheet, AbortError: nothing to say)
+      if (!e || e.name !== 'AbortError') say(await copyText(cur.pgn, $('#sh-text')) ? T.shareCopied : T.shareFailed); // refused: the PGN is copied instead
+    }
   };
   $('#sh-copy').focus();
   return close;
