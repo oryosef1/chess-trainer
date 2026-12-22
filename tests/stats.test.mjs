@@ -176,3 +176,12 @@ test('Or\'s save on Tuesday Dec 15, 22:00: This week, Last week, the rating, Pas
   assert.deepEqual(K, { slip: 8, punish: 12, tactic: 12, miscount: 4, endgame: 6, ignored: 9, hung: 1, missed: 1 });
   assert.deepEqual(sn.villains.slice(0, 3).map(v => [v.k, v.rec]), [['tactic', 10], ['punish', 9], ['ignored', 9]]);
 });
+
+test('mainTc: the time control played most; games without clock times count only when asked', () => {
+  const g = (tc, end, clk = true) => ({ tc, end, clk: clk ? Array(30).fill(60) : [] });
+  const games = [g('900+10', 1), g('600', 2), g('600', 3), g('300', 4, false), g('300', 5, false), g('300', 6, false), g('1/86400', 7)];
+  assert.equal(SX.mainTc(games), '600');
+  assert.equal(SX.mainTc(games, false), '300', 'a daily game is never the answer');
+  assert.equal(SX.mainTc([g('300', 1, false)]), null);
+  assert.equal(SX.mainTc([]), null);
+});

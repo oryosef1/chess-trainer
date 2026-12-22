@@ -286,3 +286,28 @@ test('every prep sentence has Hebrew with its placeholders; the service worker c
   assert.equal((/const V = '([\w-]+)'/.exec(sw) || [])[1], VJS, 'sw.js V is js/version.js V'); assert.match(sw, /const ART = 'art-ct-4'/);
   assert.ok(readFileSync(new URL('../js/i18n-he.js', import.meta.url), 'utf8').includes('HE_PREP'), 'merged in js/i18n-he.js');
 });
+
+/* ---------- after the game's date ---------- */
+test('after the date: no share of its own, asked until answered; put away and bring back change nothing else', () => {
+  const today = '2026-12-22';
+  const mk = () => [
+    { id: 'today', date: today, name: 'a' }, { id: 'ahead', date: '2026-12-30', name: 'b' }, { id: 'none', date: null, name: 'c' },
+    { id: 'old', date: '2026-12-10', name: 'd', parts: [1], wrong: { w: [] }, drilled: '2026-12-09' }, { id: 'yesterday', date: '2026-12-21', name: 'e', dismissed: true },
+  ];
+  const preps = mk(), by = id => preps.find(p => p.id === id);
+  assert.deepEqual(PR.upcoming(preps, today).map(p => p.id), ['today', 'ahead'], 'the extra share of the day ends with the date');
+  assert.deepEqual(PR.upcoming(preps, '2026-12-31').map(p => p.id), []);
+  assert.deepEqual(PR.askable(preps, today).map(p => p.id), ['yesterday', 'old'], 'latest first; never one without a date, never before the day is over');
+  PR.setAnswer(by('old'), 'away', 5);
+  assert.deepEqual(by('old'), { ...mk()[3], answer: 'away', answerAt: 5 }, 'put away: nothing deleted, the date and the history stay');
+  assert.ok(PR.isAway(by('old')));
+  assert.deepEqual(PR.askable(preps, today).map(p => p.id), ['yesterday']);
+  PR.setAnswer(by('yesterday'), 'keep', 6);
+  assert.equal(by('yesterday').date, null, 'kept: an ordinary set of lines');
+  assert.deepEqual(PR.askable(preps, today), []);
+  PR.setAnswer(by('old'), 'keep', 7);   // bring back
+  assert.ok(!PR.isAway(by('old')) && by('old').date === null);
+  assert.deepEqual([by('old').parts, by('old').drilled], [[1], '2026-12-09']);
+  PR.setDate(by('old'), '2026-12-01', 8);
+  assert.deepEqual(PR.askable(preps, today).map(p => p.id), ['old'], 'a new date is a new question after it');
+});

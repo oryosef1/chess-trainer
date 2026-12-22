@@ -2,6 +2,7 @@
 // worked out; js/app.js wires the buttons. Which line is next, the chapters and the surprise after a line: js/openpage.js.
 // One main button at the bottom (.t2act), every other control a row; the rarely used ones inside one closed "More" (#opmore).
 import { profileButton, backButton } from './todayui.js';
+import { T as PT } from './preptext.js';
 
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const DOT = '<i class="opdot" data-notr> · </i>';
@@ -25,12 +26,19 @@ const openingRow = r => `<a class="item oprow" href="#${r.route}" data-tree="${r
 // a saved prep whose game is coming: { id, name, head, when }
 const prepRow = p => `<a class="item oprow prept" href="#prep-${esc(p.id)}" data-prep="${esc(p.id)}"><span class="optext"><b><span>Prep for</span> <span data-notr>${esc(p.name)}</span></b><small>${spans([p.head, p.when])}</small></span></a>`;
 
-// o: { profileLabel, notices (HTML), rows, preps, main: {id,label}|null, reason (HTML), more (HTML), moreOpen }
+// the one question about a prep whose game day has passed (not a popup; the page's main button stays the review). q: { id, name, date }
+const askHtml = q => (q ? `<div class="opask" id="opask" data-prep="${esc(q.id)}"><p><span>${esc(PT.askYour)}</span> <b data-notr>${esc(q.name)}</b> <span>${esc(PT.askWas)}</span> <bdi data-notr>${esc(q.date)}</bdi><span>.</span> <span>${esc(PT.askKeep)}</span></p>
+  <div class="row"><button type="button" class="alt" data-ans="keep">${esc(PT.keep)}</button><button type="button" class="alt" data-ans="away">${esc(PT.away)}</button></div></div>` : '');
+// the preps put away: closed, at the end of the list. away: [{ id, name }]
+const awayHtml = (away, open) => (away && away.length ? moreHtml(`<div class="list">${away.map(p => `<div class="opaway-row"><a class="item oprow" href="#prep-${esc(p.id)}"><span class="optext"><b data-notr>${esc(p.name)}</b></span></a><button type="button" class="alt" data-back="${esc(p.id)}">${esc(PT.back)}</button></div>`).join('')}</div>`, { id: 'opaway', open, summary: PT.awayHead(away.length) }) : '');
+
+// o: { profileLabel, notices (HTML), ask, away, awayOpen, rows, preps, main: {id,label}|null, reason (HTML), more (HTML), moreOpen }
 export function openingsHtml(o) {
   return `<div class="t2 op" data-page="openings"><div class="t2head"><h1>Openings</h1>${profileButton(o.profileLabel)}</div>
-    <div class="t2one">${o.notices || ''}
+    <div class="t2one">${o.notices || ''}${askHtml(o.ask)}
     <div class="list" id="oprows">${o.rows.map(openingRow).join('')}</div>
     <div class="list" id="opopp">${o.preps.map(prepRow).join('')}<a class="item oprow" id="opnext" href="#scout"><span class="optext"><b>Next opponent</b><small>Scout him, or pick a saved one</small></span></a></div>
+    ${awayHtml(o.away, o.awayOpen)}
     ${moreHtml(o.more, { open: o.moreOpen })}
     ${act(o.main, o.reason)}</div></div>`;
 }

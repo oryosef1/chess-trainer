@@ -209,8 +209,8 @@ export function weekEnds(now, n = SKILL_WEEKS) {
 }
 // the profile's main time control: the most common among his last 60 games with clocks (the rule of the clock card); rating now: the rating
 // after his latest counted game of it (fair play: a voided game's rating is left out)
-export function mainTc(games) {
-  const n = {}; for (const g of [...games].sort((a, b) => b.end - a.end).filter(g => g.clk && g.clk.length > 20 && /^\d+(\+\d+)?$/.test(g.tc || '')).slice(0, 60)) n[g.tc] = (n[g.tc] || 0) + 1;
+export function mainTc(games, clocks = true) {   // clocks false: games without clock times count too
+  const n = {}; for (const g of [...games].sort((a, b) => b.end - a.end).filter(g => (!clocks || (g.clk && g.clk.length > 20)) && /^\d+(\+\d+)?$/.test(g.tc || '')).slice(0, 60)) n[g.tc] = (n[g.tc] || 0) + 1;
   const top = Object.entries(n).sort((a, b) => b[1] - a[1])[0]; return top ? top[0] : null;
 }
 export function skillRating(games, voided = null, site = null) {

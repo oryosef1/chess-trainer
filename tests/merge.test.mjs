@@ -73,3 +73,47 @@ test('settings: a day keeps the earlier time its learning was done (the streak, 
   const m = mergeMeta(null, { learnDays: { '2026-12-22': 900, '2026-12-21': 5 } }, { learnDays: { '2026-12-22': 400, '2026-12-20': 7 } });
   assert.deepEqual(m.learnDays, { '2026-12-22': 400, '2026-12-21': 5, '2026-12-20': 7 });
 });
+
+// preps (S.meta.preps): one record per id; the answer after the game is the later one's
+const prep = (id, over = {}) => ({ id, name: 'Club player', at: T0, date: '2026-12-01', dismissed: false, parts: [{ side: 'w', lines: [{ san: ['e4'] }] }], wrong: {}, ...over });
+test('preps: two devices answer differently: the later answer wins, whichever side and whatever the base', () => {
+  const base = { preps: [prep('p1')] };
+  const keep = { preps: [prep('p1', { answer: 'keep', answerAt: T0 + 100, date: null })] };
+  const away = { preps: [prep('p1', { answer: 'away', answerAt: T0 + 200 })] };
+  for (const [o, t] of [[keep, away], [away, keep]]) for (const b of [base, null, keep]) {   // (keep as base: the other device answered again, later)
+    const m = mergeMeta(b, o, t).preps;
+    assert.equal(m.length, 1, 'one record, not two');
+    assert.equal(m[0].answer, 'away'); assert.equal(m[0].answerAt, T0 + 200); assert.equal(m[0].date, '2026-12-01');
+  }
+  const back = { preps: [prep('p1', { answer: 'keep', answerAt: T0 + 300, date: null })] };   // brought back later
+  for (const [o, t] of [[back, away], [away, back]]) {
+    const m = mergeMeta(base, o, t).preps[0];
+    assert.equal(m.answer, 'keep'); assert.equal(m.date, null);
+  }
+  assert.equal(away.preps[0].answer, 'away', 'the inputs are not changed');
+});
+test('preps: an answer one side does not know about stays; each side\'s other changes stay; a new game date asks again', () => {
+  const base = { preps: [prep('p1')] };
+  const ours = { preps: [prep('p1', { answer: 'away', answerAt: T0 + 100 })] };
+  const theirs = { preps: [prep('p1', { drilled: '2026-12-21', spars: [{ at: T0 + 5 }] })] };
+  const m = mergeMeta(base, ours, theirs).preps[0];
+  assert.equal(m.answer, 'away'); assert.equal(m.drilled, '2026-12-21'); assert.equal(m.spars.length, 1);
+  const dated = { preps: [prep('p1', { answer: null, answerAt: T0 + 500, date: '2027-01-05' })] };
+  const n = mergeMeta(base, ours, dated).preps[0];
+  assert.equal(n.answer, null); assert.equal(n.date, '2027-01-05');
+});
+test('preps: both lists join by id, a deleted one stays deleted, at most 12, newest first', () => {
+  const base = { preps: [prep('p1'), prep('p2')] };
+  const ours = { preps: [prep('p3', { at: T0 + 3 }), prep('p1')] };                          // p2 deleted here
+  const theirs = { preps: [prep('p4', { at: T0 + 4 }), prep('p1', { answer: 'keep', answerAt: T0 + 9, date: null }), prep('p2')] };
+  const m = mergeMeta(base, ours, theirs).preps;
+  assert.deepEqual(m.map(p => p.id), ['p4', 'p3', 'p1']);
+  assert.equal(m[2].answer, 'keep');
+  const many = k => ({ preps: Array.from({ length: 10 }, (_, i) => prep(k + i, { at: T0 + i })) });
+  assert.equal(mergeMeta(null, many('a'), many('b')).preps.length, 12);
+});
+test('deck items: the surprise of a deleted put-away prep stays put away', () => {
+  const item = { id: 's', kind: 'sur', reps: 0, lapses: 0, step: -1 };
+  assert.equal(mergeItem(item, { ...item, off: true }).off, true);
+  assert.equal(mergeItem({ ...item, off: true }, item).off, true);
+});

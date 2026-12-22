@@ -1793,7 +1793,7 @@ function vToday() {
     ${!S.meta.introDone && S.games.length ? `<a class="banner intro" href="#intro-1">${ic('spark', 'var(--acc)')}<span>See what your games say · 2 min</span></a>` : ''}
     ${offerWeek({ games: weekPool(), seen: S.meta.weekSeen, now: Date.now() }) ? weekOffer() : ''}`;
   const wk = weekNow();
-  view.innerHTML = todayHtml(D, { notices, learned: learnedDays(), week: wk, focus: wk ? wk.title : X.must[0] ? X.must[0].title : '', stopped: X.gate.why === 'stop', until: X.gate.why === 'break' ? new Date(X.breakUntil).toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit', hour12: false }) : '', tc: '15+10', profileLabel: trNow('Profile') });
+  view.innerHTML = todayHtml(D, { notices, learned: learnedDays(), week: wk, focus: wk ? wk.title : X.must[0] ? X.must[0].title : '', stopped: X.gate.why === 'stop', until: X.gate.why === 'break' ? new Date(X.breakUntil).toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit', hour12: false }) : '', tc: fmtTc(myTc()), profileLabel: trNow('Profile') });
   if ($('#bkin3')) { backupPicker($('#bkin3')); $('#nomove').onclick = () => { S.meta.noMove = true; saveMeta(); vToday(); }; }
   $('#daygo').onclick = () => dayAct(D.next, X);
   if ($('#dayfive')) $('#dayfive').onclick = () => { const dl = daily(); dl.five = Date.now(); dl.fiveFrom = itemsToday(dl); saveMeta(); vToday(); };
@@ -1805,6 +1805,13 @@ function vToday() {
 // all his games of the main time controls, the shipped ones too (ratedGames is only the imported ones: enough for today, not for past weeks)
 function weekPool() {
   return [...S.games, ...S.queue.filter(g => !S.byId[g.id])].filter(g => g.end && !PL.reviewsItself(g) && (!g.tc || wantGame(g.tc, gamesMode())));
+}
+// the time control he really plays most, as "seconds+increment" (js/stats.js mainTc): of the main time controls, else of any; 15+10 with no games
+function myTc() { const pool = weekPool(); return SX.mainTc(pool) || SX.mainTc(pool, false) || SX.mainTc(S.games, false) || '900+10'; }
+// a bot game's clock chips: his time control first, then 10+5 and 10+0 (and the one he chose before, so it stays marked)
+function clockChoices(chosen) {
+  const key = tc => { const [b, i] = String(tc).split('+'); return `${+b}+${+i || 0}`; };
+  return [...new Set([myTc(), '600+5', '600+0', ...(chosen && chosen !== 'off' ? [chosen] : [])].map(key))].map(k => [k, fmtTc(k)]);
 }
 // Your week (js/weekly.js decides, js/weeklyui.js shows): its button opens the drill of the week's mistake, when it has something to practise
 function weekDrill(kind) {
@@ -1834,7 +1841,7 @@ function vDayPlay(msg = '') {
   const auto = syncOn() && (fromSite('chesscom') || fromSite('lichess')), li = fromSite('lichess') && !fromSite('chesscom');
   const state = n.kind === 'review' ? 'review' : n.kind === 'play' ? 'ready' : X.games.some(g => g.pending) ? 'checking' : 'waiting';
   const at = n.kind === 'review' ? X.games.findIndex(g => g.id === n.game.id) + 1 : n.n || X.games.length;
-  view.innerHTML = playHtml({ n: at, total: at ? D.shape.games1 + D.shape.games2 : 0, state, tc: '15+10', auto, msg, backLabel: trNow('Back'), pill: syncPill(),
+  view.innerHTML = playHtml({ n: at, total: at ? D.shape.games1 + D.shape.games2 : 0, state, tc: fmtTc(myTc()), auto, msg, backLabel: trNow('Back'), pill: syncPill(),
     site: li ? 'Lichess' : 'Chess.com', url: li ? 'https://lichess.org/' : 'https://www.chess.com/play/online' });
   const on = (id, f) => { const b = $('#' + id); if (b) b.onclick = f; };
   on('dpreview', () => { S.fromPlan = true; go('game-' + n.game.rid); });
@@ -3426,7 +3433,7 @@ const treeCrest = T => { const id = PICS.crestOf(T); return id ? PICS.img('crest
 // which "More" rows and chapters are open, so a page drawn again (background work, a switch) keeps them
 const opOpen = () => (S.opOpen ||= new Set());
 function keepOpen(key) {
-  for (const d of view.querySelectorAll('.t2.op details[data-ch], .t2.op details#opmore')) d.addEventListener('toggle', () => { const k = `${key}:${d.dataset.ch || 'more'}`; if (d.open) opOpen().add(k); else opOpen().delete(k); });
+  for (const d of view.querySelectorAll('.t2.op details[data-ch], .t2.op details#opmore, .t2.op details#opaway')) d.addEventListener('toggle', () => { const k = `${key}:${d.dataset.ch || (d.id === 'opaway' ? 'away' : 'more')}`; if (d.open) opOpen().add(k); else opOpen().delete(k); });
 }
 const repSwitchHtml = () => {
   const rm = SR.useStarter(S.meta), own = SR.hasOwn(S.meta);
@@ -3449,6 +3456,9 @@ function vOpenings() {
     return { route: T.route, key: T.key, crest: treeCrest(T), name: T.name, role: /^Your answer to /.test(T.sub) ? T.sub : '', due: sumOf(js, t => treeDue(t).length), learned: sumOf(js, t => treeLearned(t).length), total: sumOf(js, t => t.P.length) };
   });
   const coming = prepsToday().map(p => { const R = prepReady(p), d = prepDaysLeft(p); return { id: p.id, name: p.name, head: PT.head(R.n, R.all.pct), when: d === 0 ? PT.gameToday : d === 1 ? PT.gameTomorrow : PT.daysLeft(d) }; });
+  const asked = PR.askable(prepsAll(), localDate())[0];   // one question at a time
+  const ask = asked ? { id: asked.id, name: asked.name, date: shortDateL(new Date(asked.date + 'T12:00').getTime()) } : null;
+  const away = prepsAll().filter(PR.isAway).map(p => ({ id: p.id, name: p.name }));
   const step = openStep(planTrees(), allDueN(), !!TREES.white.parked), next = step.kind === 'learn' ? treeNext(step.tree) : null;
   const main = step.kind === 'review' ? { id: 'opgo', label: reviewLabel(step.n) } : next ? { id: 'opgo', label: 'Learn the next line' } : null;
   const reason = step.kind === 'review' ? textReason('Each one comes as a position on the board. Play your move from memory.') : next ? nextReason(next.name, step.tree.name) : textReason(step.kind === 'blocked' ? step.why : 'Nothing to review today.');
@@ -3456,9 +3466,11 @@ function vOpenings() {
   const more = `${repSwitchHtml()}${alapinHtml()}
     ${preps.length ? `<div class="list" id="prepcards">${preps.map(T => `<div data-prep="${T.key}"><a class="item" href="#${T.route}"><span class="optext"><b>${esc(T.name)}</b></span></a>${planSwitch(prepOn(T), `data-prep="${T.key}"`)}</div>`).join('')}</div>` : ''}
     <div class="list">${trRow({ href: '#spar', icon: 'swords', t: SPT.title, sub: SPT.entrySub }, GC.openings)}${trRow({ href: '#surprise', icon: 'spark', t: 'Opening surprises', sub: 'Moves outside your lines' }, GC.openings)}</div>`;
-  view.innerHTML = openingsHtml({ profileLabel: trNow('Profile'), notices: plines.map(t => `<p class="note pnote">${esc(t)}</p>`).join(''), rows, preps: coming, main, reason, more, moreOpen: opOpen().has('tab:more') });
+  view.innerHTML = openingsHtml({ profileLabel: trNow('Profile'), notices: plines.map(t => `<p class="note pnote">${esc(t)}</p>`).join(''), ask, away, awayOpen: opOpen().has('tab:away'), rows, preps: coming, main, reason, more, moreOpen: opOpen().has('tab:more') });
   keepOpen('tab');
   if ($('#opgo')) $('#opgo').onclick = () => (next ? startLearn(next) : reviewMoves());
+  for (const b of view.querySelectorAll('[data-ans]')) b.onclick = () => { prepAnswer(asked.id, b.dataset.ans); vOpenings(); };
+  for (const b of view.querySelectorAll('[data-back]')) b.onclick = () => { prepAnswer(b.dataset.back, 'keep'); vOpenings(); };
   const redraw = () => { saveMeta(); applyRep(); for (const x of Object.keys(reachCache)) delete reachCache[x]; ensureCards(); vOpenings(); };
   for (const b of view.querySelectorAll('[data-rm]')) b.onclick = () => {
     const k = b.dataset.rm; if (b.disabled || (k === 'starter') === SR.useStarter(S.meta)) return;
@@ -3520,8 +3532,8 @@ function scoutBlock(A, T, title, first, site, user) {
 function savedOpponents() {
   const preps = prepsAll().map(p => {
     const R = prepReady(p), d = prepDaysLeft(p);
-    return { href: 'prep-' + p.id, name: p.name, facts: [PT.head(R.n, R.all.pct), p.date ? (d === 0 ? PT.gameToday : d === 1 ? PT.gameTomorrow : d > 1 ? PT.daysLeft(d) : PT.gamePast) : ''] };
-  });
+    return { href: 'prep-' + p.id, name: p.name, facts: [PT.head(R.n, R.all.pct), PR.isAway(p) ? PT.awayFact : p.date ? (d === 0 ? PT.gameToday : d === 1 ? PT.gameTomorrow : d > 1 ? PT.daysLeft(d) : PT.gamePast) : ''], away: PR.isAway(p) };
+  }).sort((a, b) => a.away - b.away);
   const made = new Set(prepsAll().filter(p => p.user).map(p => scoutKey(p.site, p.user)));
   const seen = (S.meta.scouts || []).filter(x => !made.has(scoutKey(x.site, x.user))).slice(0, 8)
     .map(x => ({ href: `scout-${x.site}-${x.user}`, name: x.user, facts: ['Scouted before', x.site === 'lichess' ? 'Lichess' : 'Chess.com', x.note || ''] }));
@@ -3604,7 +3616,12 @@ async function loadOpeningLines() { if (!OPLINES) OPLINES = (await (await fetch(
 const prepsAll = () => (S.meta.preps ||= []);
 const prepById = id => prepsAll().find(p => p.id === id);
 const prepsOpen = () => prepsAll().filter(p => !p.date || p.date >= localDate());
-const prepsToday = () => prepsAll().filter(p => p.date && p.date >= localDate() && !p.dismissed);
+const prepsToday = () => PR.upcoming(prepsAll(), localDate());
+// after the game day: the answer on Openings (or "Bring back"); 'away' hides the prep's surprises and deletes nothing
+function prepAnswer(id, v) { const p = prepById(id); if (!p) return; PR.setAnswer(p, v, Date.now()); saveMeta(); }
+const prepHides = x => !!x.off || !!(x.prep && PR.isAway(prepById(x.prep)));
+// a put-away prep that leaves the list (deleted, or the oldest beyond 12) keeps its surprises put away
+const prepGone = p => { if (PR.isAway(p)) for (const x of Object.values(S.deck)) if (x.prep === p.id && !x.off) { x.off = true; store.put('deck', x.id, x).catch(() => {}); } };
 // the trees a prep walks: the repertoire and the prep trees that are switched on (planTrees: prepTrees() and prepOn, whatever their keys)
 const oppTrees = () => planTrees();
 const sideTrees = side => oppTrees().filter(T => T.side === side);
@@ -3648,7 +3665,7 @@ function prepMake({ mode, name, site = null, user = null, color, date = null, op
   });
   return { id: 'p' + Date.now().toString(36), mode, name, site, user, color, date: date || null, openings, at: Date.now(), dismissed: false, parts, wrong: {} };
 }
-function prepSave(prep) { const L = prepsAll(); const i = L.findIndex(p => p.id === prep.id); if (i >= 0) L[i] = prep; else L.unshift(prep); if (L.length > 12) L.splice(12); saveMeta(); }
+function prepSave(prep) { const L = prepsAll(); const i = L.findIndex(p => p.id === prep.id); if (i >= 0) L[i] = prep; else L.unshift(prep); if (L.length > 12) L.splice(12).forEach(prepGone); saveMeta(); }
 
 // readiness: per line, and over the whole prep (each move once)
 function prepReady(prep) {
@@ -3712,7 +3729,7 @@ function vPrep(id) {
   if (!id) return vScout();
   const prep = prepById(id); if (!prep) return go('prep');
   const sid = SID, back = 'prep-' + prep.id, R = prepReady(prep), dl = prepDaysLeft(prep);
-  const when = prep.date ? (dl === 0 ? PT.gameToday : dl === 1 ? PT.gameTomorrow : dl > 1 ? PT.daysLeft(dl) : PT.gamePast) : '';
+  const when = PR.isAway(prep) ? PT.awayFact : prep.date ? (dl === 0 ? PT.gameToday : dl === 1 ? PT.gameTomorrow : dl > 1 ? PT.daysLeft(dl) : PT.gamePast) : '';
   const src = prep.mode === 'games'
     ? `<span class="tag" data-notr>${prep.site === 'lichess' ? 'Lichess' : 'Chess.com'}</span>`
     : '';
@@ -3739,7 +3756,7 @@ function vPrep(id) {
         return `<div class="helpbox warn" id="habit">${out.join('')}</div>`;
       })() : '';
     const gaps = pt.gaps.length ? moreHtml(`<p class="note">${esc(PT.surNote)}</p><div class="list prepgaps">${pt.gaps.map((g, k) => {
-      const mv = SP.plyText(g.path.length, g.san), have = !!S.deck[prepSurId(g)];
+      const mv = SP.plyText(g.path.length, g.san), have = !!S.deck[prepSurId(g)] && !prepHides(S.deck[prepSurId(g)]);
       return `<div class="item nochev prepgap" data-gap="${pi}:${k}"><span><small data-notr>${esc(lineText(g.path))}</small><br><b>${esc(prep.mode === 'games' ? PT.gapGames(mv, Math.round(g.share * 100)) : PT.gapOpening(mv))}</b><br><small class="gbest">${esc(PT.finding)}</small></span></div>
         <div class="row"><button type="button" class="ghost" data-gsur="${pi}:${k}"${have ? ' disabled' : ''}>${esc(have ? PT.inSur : PT.addSur)}</button><button type="button" class="ghost" data-gan="${pi}:${k}">${esc(PT.openBoard)}</button></div>`;
     }).join('')}</div>`, { id: '', cls: 'opmore opblock pgaps', summary: PT.gapsHead }) : '';
@@ -3762,9 +3779,9 @@ function vPrep(id) {
   for (const b of view.querySelectorAll('[data-line]')) b.onclick = () => { const [pi, k] = b.dataset.line.split(':').map(Number), pt = prep.parts[pi], L = pt.lines[k]; openAnalysis(new Chess().fen(), pt.side, back, { moves: sanUcis(L.san), ply: L.san.length }); };
   for (const b of view.querySelectorAll('[data-gan]')) b.onclick = () => { const [pi, k] = b.dataset.gan.split(':').map(Number), pt = prep.parts[pi], g = pt.gaps[k]; openAnalysis(new Chess().fen(), pt.side, back, { moves: sanUcis([...g.path, g.san]), ply: g.path.length + 1 }); };
   for (const b of view.querySelectorAll('[data-gsur]')) b.onclick = () => { const [pi, k] = b.dataset.gsur.split(':').map(Number); prepAddSurprise(prep, prep.parts[pi], prep.parts[pi].gaps[k]); b.disabled = true; b.textContent = PT.inSur; };
-  $('#pdate2').onchange = () => { prep.date = $('#pdate2').value || null; prep.dismissed = false; prepSave(prep); vPrep(prep.id); };
+  $('#pdate2').onchange = () => { PR.setDate(prep, $('#pdate2').value, Date.now()); prepSave(prep); vPrep(prep.id); };
   if ($('#phide')) $('#phide').onclick = () => { prep.dismissed = true; prepSave(prep); vPrep(prep.id); };
-  $('#pdel').onclick = () => { const b = $('#pdel'); if (!b.dataset.sure) { b.dataset.sure = '1'; b.textContent = PT.delSure; return; } S.meta.preps = prepsAll().filter(p => p.id !== prep.id); saveMeta(); go('prep'); };
+  $('#pdel').onclick = () => { const b = $('#pdel'); if (!b.dataset.sure) { b.dataset.sure = '1'; b.textContent = PT.delSure; return; } prepGone(prep); S.meta.preps = prepsAll().filter(p => p.id !== prep.id); saveMeta(); go('prep'); };
   prepBackground(prep, sid);
 }
 // the engine's answers, in the background (the engine queue's background priority, cached on this device): the gaps' best answers, then
@@ -3823,10 +3840,11 @@ async function prepBackground(prep, sid) {
 // a gap, as an Opening surprises item: his move, your tree's moves there, the best answer learned once and back on its schedule
 const prepSurId = g => { const c = new Chess(g.fen); c.move(g.san); return 'sur-' + strHash(posKey(c)); };
 function prepAddSurprise(prep, pt, g) {
-  const id = prepSurId(g); if (S.deck[id]) return;
+  const id = prepSurId(g), had = S.deck[id], owner = PR.isAway(prep) ? null : prep.id;   // (added from a prep already put away: he asked for it, so it is his own)
+  if (had) { if (prepHides(had)) { had.prep = owner; delete had.off; store.put('deck', id, had).catch(() => {}); } return; }   // (stored, but put away: asked again)
   const c = new Chess(g.fen), mv = c.move(g.san), L = g.path.length;
   const T = sideTrees(pt.side).find(t => treeIndex(t).has(CD.posKey(g.fen))) || sideTrees(pt.side)[0];
-  const item = { id, kind: 'sur', fen: c.fen(), his: plyLabel(L, g.san), book: g.replies.map(m => plyLabel(L, m)).join(' or '), tree: treeKey(T) || T.key, gameId: null, opp: prep.name, lastUci: mv.from + mv.to + (mv.promotion || ''), mine: null, due: localDate(), step: -1, reps: 0, lapses: 0, prep: prep.id };
+  const item = { id, kind: 'sur', fen: c.fen(), his: plyLabel(L, g.san), book: g.replies.map(m => plyLabel(L, m)).join(' or '), tree: treeKey(T) || T.key, gameId: null, opp: prep.name, lastUci: mv.from + mv.to + (mv.promotion || ''), mine: null, due: localDate(), step: -1, reps: 0, lapses: 0, prep: owner };
   S.deck[id] = item; store.put('deck', id, item).catch(() => {});
 }
 /* -- Drill: exactly these lines' cards, due or not, until each is right once; a card is graded at most once a day (a normal review) -- */
@@ -5281,7 +5299,7 @@ function surpriseScan() {
   return added;
 }
 const surScanOnce = () => { if (!S.surScanned) { S.surScanned = true; surpriseScan(); } };
-const surOn = x => !(TREES[x.tree] && TREES[x.tree].off);   // a surprise of a tree that is switched off is not asked or counted
+const surOn = x => !prepHides(x) && !(TREES[x.tree] && TREES[x.tree].off);   // a surprise of a tree that is switched off, or of a prep put away, is not asked or counted
 const surDue = () => { surScanOnce(); return dueItems('sur').filter(surOn); };
 async function surBest(item) {
   if (item.best && item.best.length) return item.best;
@@ -8645,7 +8663,7 @@ function vPlay() {
     <section class="card"><h2>Your colour</h2><div class="chips" data-g="color">${[['w', 'White'], ['b', 'Black'], ['r', 'Random']].map(([k, t]) => `<button type="button" data-v="${k}" class="${pref.color === k ? 'on' : ''}">${t}</button>`).join('')}</div></section>
     <section class="card"><h2>Coaching</h2><div class="chips" data-g="mode">${[['coached', 'Coached'], ['exam', 'Exam']].map(([k, t]) => `<button type="button" data-v="${k}" class="${pref.mode === k ? 'on' : ''}">${t}</button>`).join('')}</div>
       <p class="note" id="modenote"></p></section>
-    <section class="card"><h2>Clock</h2><div class="chips" data-g="clock">${[['off', 'No clock'], ['900+10', '15+10'], ['600+5', '10+5'], ['600+0', '10+0']].map(([k, t]) => `<button type="button" data-v="${k}" class="${(pref.clock || 'off') === k ? 'on' : ''}">${t}</button>`).join('')}</div>
+    <section class="card"><h2>Clock</h2><div class="chips" data-g="clock">${[['off', 'No clock'], ...clockChoices(pref.clock)].map(([k, t]) => `<button type="button" data-v="${k}" class="${(pref.clock || 'off') === k ? 'on' : ''}">${t}</button>`).join('')}</div>
       <p class="note">With a clock you get a time budget for each move, a warning when the opening takes too long, and a report of where your time went. The clock stops while the coach talks to you.</p></section>
     <section class="card"><h2>Thinking routine</h2><div class="chips" data-g="routine">${[['off', 'Off'], ['on', 'On']].map(([k, t]) => `<button type="button" data-v="${k}" class="${(pref.routine || 'off') === k ? 'on' : ''}">${t}</button>`).join('')}</div>
       <p class="note">On: before and after each move, you show his threat and what he can take. The engine checks you.</p></section>
@@ -9012,7 +9030,7 @@ function coachGame({ color, mode, routine = false, clock = null, resume = null, 
 }
 
 // Play a person (js/persbotui.js): the entry, a player's card, his repertoire; the game itself is coachGame with a `persona`
-const PERSON = makePersonUI({ S, view, $, esc, nm, ic, topbar, go, saveMeta, store, scoutGames, lineText, coachGame, accuracy: g => { const a = accuracy(g); return a && typeof a.me === 'number' ? a.me : null; },
+const PERSON = makePersonUI({ S, view, $, esc, nm, ic, topbar, go, saveMeta, store, scoutGames, lineText, coachGame, clockChoices, accuracy: g => { const a = accuracy(g); return a && typeof a.me === 'number' ? a.me : null; },
   ownRecords: () => S.games, labelsOf: g => { const l = S.labels[g.id]; return l && !l.lazy ? l : null; }, myName: () => USER,
   fallback: async fen => { try { await engine.start(); const r = await engine.search(fen, { nodes: 60000, multipv: 5 }); return r.l.length ? pickReply(r, fen, '1500') : null; } catch (e) { return null; } } });
 

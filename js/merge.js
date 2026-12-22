@@ -28,6 +28,7 @@ export function itemWins(a, b) {
   if (!b) return true; if (!a) return false;
   if (stamp(a) !== stamp(b)) return stamp(a) > stamp(b);
   if (!!a.retired !== !!b.retired) return !!a.retired;
+  if (!!a.off !== !!b.off) return !!a.off; // (the surprise of a put-away prep that was then deleted)
   return count(a) > count(b);
 }
 // -> the later of two states of one item (ours on a tie)
@@ -41,8 +42,29 @@ const COUNTERS = new Set(['xp.total', 'puz.games', 'puz.solved', 'calc.games', '
 const MAXED = p => /^(rush|vision|hist|daily|devs|bcNoTempt|skillWeeks|see|spar|fpSeen|weekSeen)\b/.test(p) || /(^|\.)(best|bestStreak|streak|longest)$/.test(p);
 const isObj = x => x && typeof x === 'object' && !Array.isArray(x);
 const union = (a, b) => { const seen = new Set(a.map(x => JSON.stringify(x))), out = [...a]; for (const x of b) { const k = JSON.stringify(x); if (!seen.has(k)) { seen.add(k); out.push(x); } } return out; };
+// ---- preps (S.meta.preps, docs/specs/2026-12-18-prep.md) ----
+// One prep is one record, by its id: a union of the two lists would hold a changed prep twice and bring a deleted one back. A field one side
+// changed is that side's (ours when both did); of two answers after the game the later one (answerAt), with its date, wins. A prep the copy the
+// start began from holds and one side no longer has was deleted there.
+function mergePreps(b, o, t) {
+  const by = l => new Map((Array.isArray(l) ? l : []).filter(p => p && p.id).map(p => [p.id, p]));
+  const B = by(b), O = by(o), T = by(t), out = [];
+  for (const id of new Set([...O.keys(), ...T.keys()])) {
+    const x = B.get(id), y = O.get(id), z = T.get(id);
+    if (!y || !z) { if (!x) out.push(y || z); continue; }
+    const m = {};
+    for (const k of new Set([...Object.keys(y), ...Object.keys(z)])) { const v = x && same(y[k], x[k]) ? z[k] : y[k] !== undefined ? y[k] : z[k]; if (v !== undefined) m[k] = v; }
+    if (y.spars && z.spars) m.spars = union(y.spars, z.spars).sort((p, q) => num(p.at) - num(q.at)).slice(-20); // (history only grows)
+    if (y.drilled && z.drilled) m.drilled = y.drilled > z.drilled ? y.drilled : z.drilled;
+    const last = num(z.answerAt) > num(y.answerAt) ? z : y;
+    if (last.answerAt) Object.assign(m, { answer: last.answer, answerAt: last.answerAt, date: last.date });
+    out.push(m);
+  }
+  return out.sort((p, q) => num(q.at) - num(p.at)).slice(0, 12); // (newest first, at most 12, as prepSave keeps them)
+}
 function mg(path, b, o, t) {
   if (same(o, t)) return o;
+  if (path === 'preps') return mergePreps(b, o, t);
   if (same(o, b)) return t;
   if (same(t, b)) return o;
   if (path === 'xp' && isObj(o) && isObj(t)) {

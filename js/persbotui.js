@@ -166,7 +166,7 @@ export function makePersonUI(env) {
           <div class="row"><a class="btnlink" id="pbrep" href="#${repRouteOf(kind, user)}">${esc(me ? T.repLinkMe : T.repLink)}</a></div></section>
         <section class="card"><h2>${esc(T.colour)}</h2><div class="chips" data-g="color">${[['w', 'White'], ['b', 'Black'], ['r', 'Random']].map(([k, t]) => chip('color', k, t, pref.color === k)).join('')}</div></section>
         <section class="card"><h2>${esc(T.coaching)}</h2><div class="chips" data-g="mode">${[['coached', 'Coached'], ['exam', 'Exam']].map(([k, t]) => chip('mode', k, t, pref.mode === k)).join('')}</div></section>
-        <section class="card"><h2>${esc(T.clock)}</h2><div class="chips" data-g="clock">${[['off', T.noClock], ['900+10', '15+10'], ['600+5', '10+5'], ['600+0', '10+0']].map(([k, t]) => chip('clock', k, t, (pref.clock || 'off') === k)).join('')}</div><p class="note">${esc(T.clockNote)}</p></section>
+        <section class="card"><h2>${esc(T.clock)}</h2><div class="chips" data-g="clock">${[['off', T.noClock], ...env.clockChoices(pref.clock)].map(([k, t]) => chip('clock', k, t, (pref.clock || 'off') === k)).join('')}</div><p class="note">${esc(T.clockNote)}</p></section>
         <div class="actions"><button type="button" class="alt" id="pbagain">${esc(T.buildAgain)}</button><button type="button" id="pbplay">${esc(me ? T.playMe : T.playHim)}</button></div>`;
       for (const g of view.querySelectorAll('.chips[data-g]')) for (const b of g.querySelectorAll('button')) b.onclick = () => {
         if (g.dataset.g === 'speed') { PB.setSpeed(p, b.dataset.v); keep(idOf(kind, user), p); return draw(p); }

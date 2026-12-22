@@ -39,6 +39,17 @@ html.rtl .opmore:not([open]) > summary::before,html.rtl .lmore:not([open]) > sum
 .op .opfacts{display:flex;flex-wrap:wrap;gap:4px 12px;font-size:calc(14px*var(--desk-scale,1));color:var(--soft)}
 .op #alapin .item{box-shadow:none}
 
+/* after a prep's game day: the one question, and the preps put away */
+.op .opask{display:flex;flex-direction:column;gap:10px;padding:14px;background:var(--surface);border:var(--line-w) solid var(--line);border-radius:var(--r)}
+.op .opask p{margin:0;font-size:calc(17px*var(--desk-scale,1))}
+.op .opask .row{margin:0}
+.op .opask button,.op .opaway-row button{min-height:44px;font-size:calc(17px*var(--desk-scale,1))}
+.op .opask .row button{flex:1 1 140px}
+.op .opaway-row{display:flex;align-items:center;gap:8px;padding-inline-end:8px}
+.op .opaway-row + .opaway-row{border-top:var(--line-w) solid var(--line)}
+.op .opaway-row .item{flex:1;min-width:0;background:none;border:0;box-shadow:none;border-radius:0}
+.op .opaway-row button{flex:none}
+
 /* a line's page (the board screen): its closed "More", and the one sentence of the plan */
 .lmore{margin:4px 0 0}
 .lmore h3{margin:14px 0 8px}

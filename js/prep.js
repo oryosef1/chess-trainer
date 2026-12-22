@@ -358,3 +358,17 @@ export function openLinesFor(rows, names) {
 }
 // which colour an opening is his: the side whose name it is. A Defense is Black's; anything else White's unless asked otherwise.
 export const sideOfOpening = name => (/\b(Defen[cs]e|Counter[- ]?Gambit)\b/i.test(name.split(':')[0]) ? 'b' : 'w');
+
+/* ---------- after the game's date (docs/specs/2026-12-22-ui-plan.md, "After the game") ---------- */
+// p.date: 'YYYY-MM-DD' or null. p.answer: what he said once the date had passed: 'keep' (an ordinary set of lines: the date goes) or 'away'
+// (out of the reviews and Today, nothing deleted). p.answerAt: when (js/merge.js: the later answer of two devices wins).
+export const isPast = (p, today) => !!p.date && p.date < today;
+export const isAway = p => !!p && p.answer === 'away';
+// the preps to ask about: the date passed and no answer yet; the latest game first
+export const askable = (preps, today) => preps.filter(p => isPast(p, today) && !p.answer).sort((a, b) => (a.date < b.date ? 1 : a.date > b.date ? -1 : 0));
+// the preps with a game today or later: only these take their own share of the day
+export const upcoming = (preps, today) => preps.filter(p => p.date && p.date >= today && !p.dismissed && !isAway(p));
+// "Bring back" is the answer 'keep' too
+export const setAnswer = (p, v, at) => { p.answer = v; p.answerAt = at; if (v === 'keep') p.date = null; return p; };
+// a new game date is a new question after it
+export const setDate = (p, date, at) => { p.date = date || null; p.answer = null; p.answerAt = at; p.dismissed = false; return p; };
