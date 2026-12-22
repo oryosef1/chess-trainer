@@ -4822,7 +4822,7 @@ function piece(P0, mode, done) {
     if (uci === ucis[k]) {
       sfx.move();
       // reasons only while learning the new moves; from memory it stays quiet unless you go wrong
-      bsSet(view, 'ask', { say: '', act: '' }); board.clearMarks('hint');
+      bsSet(view, 'ask', { say: '', act: '' }); board.clearMarks('hint'); phase();
       if (round === 'guided' && k < P.from && P.why[moves[k]]) showWhy(k, true);
       else $('#why').innerHTML = '';
       $('#msg').className = 'msg'; k++; await step();
@@ -4839,6 +4839,7 @@ function piece(P0, mode, done) {
       sfx.bad(); if (isLead()) leadSlips++; else errors++; // a lead-in slip shows the move and counts for nothing
       const why = P.why[moves[k]], one = oneLine(trNow(why || '')), rest = why && trNow(why) !== one ? `<div class="helpbox"><p>${esc(why)}</p></div>` : '';
       bsSet(view, 'wrong', { say: one || `The move is ${moves[k]}. Play it.`, why: moreBox(rest), act: btns(rest && ['more', 'Show me', 'alt']) });
+      if (one) $('#phase').textContent = `Play ${moves[k]}.`; // the small line names the move when the sentence does not
       wireMore(view);
       await board.set(fenAt(k), false); if (k > 0) board.lastMove(ucis[k - 1]); board.arrow(ucis[k], 'good'); board.enable(T.side); if (NAVP) NAVP();
     }

@@ -15,8 +15,8 @@ const play = (page, from, to) => page.evaluate(([f, t]) => window.__tb.handle({ 
 async function playSan(page, san) { const fen = await page.evaluate(() => window.__tb.fen()); const m = new Chess(fen).move(san); await play(page, m.from, m.to); }
 const waitFor = async (page, fn, ms = 20000, arg) => { try { await page.waitForFunction(fn, arg, { timeout: ms }); return true; } catch (e) { return false; } };
 const go = async (page, h, ms = 900) => { await page.evaluate(x => { location.hash = x; }, h); await page.waitForTimeout(ms); };
-const runState = page => page.evaluate(() => { const r = window.__ct && window.__ct.run; return r ? { k: r.k(), lead: r.lead(), moves: r.moves, first: r.firstAsk, slips: r.leadSlips(), on: !!window.__tb.inputOn, fen: window.__tb.fen(), msg: document.querySelector('#msg')?.textContent || '', show: !!document.querySelector('#hint') } : null; });
-const lineState = page => page.evaluate(() => { const r = window.__ct && window.__ct.line; return r ? { k: r.k(), lead: r.lead(), errors: r.errors(), slips: r.leadSlips(), round: r.round(), streak: r.streak(), moves: r.moves, newFirst: r.newFirst, on: !!window.__tb.inputOn, msg: document.querySelector('#msg')?.textContent || '' } : null; });
+const runState = page => page.evaluate(() => { const r = window.__ct && window.__ct.run; return r ? { k: r.k(), lead: r.lead(), moves: r.moves, first: r.firstAsk, slips: r.leadSlips(), on: !!window.__tb.inputOn, fen: window.__tb.fen(), msg: ['#msg', '#say', '#bsmall'].map(s => document.querySelector(s)?.textContent || '').join(' '), show: !!document.querySelector('#hint') } : null; });
+const lineState = page => page.evaluate(() => { const r = window.__ct && window.__ct.line; return r ? { k: r.k(), lead: r.lead(), errors: r.errors(), slips: r.leadSlips(), round: r.round(), streak: r.streak(), moves: r.moves, newFirst: r.newFirst, on: !!window.__tb.inputOn, msg: ['#msg', '#say', '#bsmall'].map(s => document.querySelector(s)?.textContent || '').join(' ') } : null; });
 
 // a Caro-Kann card at his move 7 (ply 13) of a learned line becomes the only due card of the profile
 async function oneDueCard(page) {
@@ -79,7 +79,7 @@ export async function leadin({ url, browser }) {
           wrongDone = true;
           await playSan(page, wrongSan(s.fen, book)); await page.waitForTimeout(500);
           const w = await runState(page), arrow = await page.evaluate(() => !!document.querySelector('.ar-good'));
-          check(where, 'a wrong lead-in move shows the right move (message and green arrow)', w && w.k === s.k && w.slips === 1 && arrow && /Not this one|לא זה/.test(w.msg) && w.msg.includes(book), JSON.stringify(w && { k: w.k, slips: w.slips, msg: w.msg, arrow }));
+          check(where, 'a wrong lead-in move shows the right move (message and green arrow)', w && w.k === s.k && w.slips === 1 && arrow && /Not this|לא זה/.test(w.msg) && w.msg.includes(book), JSON.stringify(w && { k: w.k, slips: w.slips, msg: w.msg, arrow }));
           await shot(page, `leadin-wrong-${where}`);
           await sweep('lead-in slip');
         }
@@ -172,7 +172,7 @@ export async function leadin({ url, browser }) {
         // a lead-in slip: the right move is shown; the new part has no slip
         await playSan(page, wrongSan(await page.evaluate(() => window.__tb.fen()), m0.moves[m0.k])); await page.waitForTimeout(500);
         const m1 = await lineState(page);
-        check(where, 'a wrong lead-in move in the memory round shows the move and is no slip', m1 && m1.k === m0.k && m1.errors === 0 && m1.slips === 1 && /Not this one|לא זה/.test(m1.msg), JSON.stringify(m1 && { k: m1.k, errors: m1.errors, slips: m1.slips, msg: m1.msg }));
+        check(where, 'a wrong lead-in move in the memory round shows the move and is no slip', m1 && m1.k === m0.k && m1.errors === 0 && m1.slips === 1 && /Not this|לא זה/.test(m1.msg), JSON.stringify(m1 && { k: m1.k, errors: m1.errors, slips: m1.slips, msg: m1.msg }));
         // play the round to its end; then "Played for me" and the next round starts at the new part
         let g2 = 0, again = false;
         while (g2++ < 200) {
