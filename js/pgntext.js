@@ -9,6 +9,7 @@ export const T = {
   copyFailed: 'Copy failed. Select the text below and copy it.',
   shareBtn: 'Share',
   shareFailed: 'Sharing failed',
+  shareCopied: 'Sharing failed. PGN copied instead.',
   download: 'Download .pgn',
   downloaded: 'Download started',
   lichess: 'Open in Lichess analysis',
