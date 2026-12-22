@@ -15,7 +15,7 @@ const OLD = {
   'tr-endgames': 'endgames', 'tr-lessons': 'lessons', endgames: 'endgames', lessons: 'lessons', models: 'mastergames', games: 'games', me: 'profile',
   progress: 'profile', 'tr-play': '.pagehead h1', extras: '.pagehead h1', trades: '.topbar', rookend: '.topbar', villains: '.topbar', analysis: '.board',
   import: '#view input', 'me-weeks': '.topbar', 'me-ratings': '#me-ratings', 'me-level': '.topbar', 'me-lines': '.topbar', 'me-spots': '.topbar',
-  'me-data': '.topbar', 'me-skills': '.topbar', week: '#view h1, #view h2', structure: '.topbar',
+  'me-data': '.topbar', 'me-skills': '.topbar', week: '#view h1, #view h2', structure: 'structure',
 };
 
 const measure = page => page.evaluate(() => {
@@ -144,7 +144,7 @@ export async function pages5({ url, browser: given } = {}) {
       await rules('mastergames');
       await page.click('#view .t2back'); await sleep(900);
       check(await page.$('#view a.item[data-day]'), 'back from the master games lands on the structure page');
-      await page.click('#view .topbar .x'); await sleep(900);
+      await page.click('#view .t2back'); await sleep(900);
       check(await pageName() === 'learn', 'closing the structure page lands on Learn');
       // the 5 slow puzzles stay reachable from Puzzles
       await go('puzzles');

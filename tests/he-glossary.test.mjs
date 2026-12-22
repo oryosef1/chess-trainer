@@ -91,7 +91,9 @@ const BUTTON_KEYS = [
   'Stop', 'Stop here', 'Keep playing', 'Practise it', 'Dismiss', 'Add to my surprises', 'Open on the board', 'Hide this prep', 'Delete this prep', 'Delete this line',
   'Tap again to delete', 'Tap again to sign out', 'Open on chess.com', 'Open on Lichess', 'Start review', 'Check for new games', 'Review your last game', 'Review your last loss',
   'Replay the turning point', 'Show the better move', 'Show the answer', 'Choose backup file', 'Choose the downloaded file', 'Open the line', 'Find the win you missed',
-  'Download this month\'s games', 'Download your newest Lichess games', 'Test it on this device', 'Show your best answer', 'Now solve the puzzle', 'Learn it, then spar it',
+  'Download this month\'s games', 'Download your newest Lichess games', 'Review game ⟦0⟧', 'Review last game', 'Review that game', 'Start ⟦0⟧ minutes', 'Start the full day', 'Start warm-up', 'Start tactics', 'Start openings', 'Start endgames', 'Start lessons',
+  'Start the structure', 'Start Learn ⟦0⟧', 'Play game ⟦0⟧', 'Do a few puzzles', 'See your day', 'Review the lesson',
+  'Test it on this device', 'Show your best answer', 'Now solve the puzzle', 'Learn it, then spar it',
 ];
 
 // the buttons whose Hebrew is in the future: [] when every button is commanded

@@ -23,7 +23,7 @@ export function learnHtml(o) {
   return pageHtml({ page: 'learn', title: 'Learn', profile: true, profileLabel: o.profileLabel, body: `${act}${listHtml(o.rows.map(plainRow))}` });
 }
 
-// a page under Learn. o: { page, title, main: { label, why (HTML) } | null, top (HTML over the button), body }
+// a page under Learn. o: { page, title, main: { label, why (HTML), attrs } | null, top (HTML over the button), body }
 export const subHtml = o => pageHtml({ page: o.page, title: o.title, back: true, backLabel: o.backLabel,
-  body: `${o.top || ''}${o.main ? actHtml(o.main.label, o.main.why || '') : ''}${o.body || ''}` });
+  body: `${o.top || ''}${o.main ? actHtml(o.main.label, o.main.why || '', o.main.attrs) : ''}${o.body || ''}` });
 export const reason = why;

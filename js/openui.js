@@ -61,4 +61,4 @@ export const findHimHtml = ({ site, user, userLabel = 'Username', siteLabel = 'S
 const savedRow = r => `<a class="item oprow" href="#${esc(r.href)}"><span class="optext"><b data-notr>${esc(r.name)}</b><small>${spans(r.facts)}</small></span></a>`;
 export const savedHtml = rows => (rows.length ? `<div class="list" id="oppsaved">${rows.map(savedRow).join('')}</div>` : '');
 // body: HTML; page: 'opponent' | 'prep'; act: the main and the quiet button of a prep page
-export const opponentHtml = (body, { page = 'opponent', main = null, quiet = null } = {}) => `<div class="t2 op opp" data-page="${page}"><div class="t2one">${body}${act(main, '', quiet)}</div></div>`;
+export const opponentHtml = (body, { page = 'opponent', title = '', backLabel = '', main = null, quiet = null } = {}) => `<div class="t2 op opp" data-page="${page}">${title ? `<div class="t2head">${backButton(backLabel)}<h1>${esc(title)}</h1></div>` : ''}<div class="t2one">${body}${act(main, '', quiet)}</div></div>`;

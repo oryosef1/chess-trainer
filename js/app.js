@@ -3510,8 +3510,9 @@ async function vScout(site, ...rest) {
   const user = rest.join('-');
   S.meta.scouts = S.meta.scouts || [];
   const form = findHimHtml({ site: site === 'lichess' ? 'lichess' : 'chesscom', user, userLabel: trNow('Username'), siteLabel: trNow('Site') });
-  view.innerHTML = topbar('Next opponent', { close: 'openings' }) + opponentHtml(`<div id="scform">${form}</div><div id="scout"></div>
-    ${user ? '' : savedHtml(savedOpponents()) + prepByOpeningHtml()}<p class="note">Only use usernames people share with you or show on their own profile.</p>`);
+  view.innerHTML = opponentHtml(`<div id="scform">${form}</div><div id="scout"></div>
+    ${user ? '' : savedHtml(savedOpponents()) + prepByOpeningHtml()}<p class="note">Only use usernames people share with you or show on their own profile.</p>`, { title: 'Next opponent', backLabel: trNow('Back to Openings') });
+  wireBackTo(user ? 'scout' : 'openings');
   if (!user) prepByOpeningWire();
   let pick = site === 'lichess' ? 'lichess' : 'chesscom';
   for (const b of view.querySelectorAll('[data-site]')) b.onclick = () => { pick = b.dataset.site; for (const o of view.querySelectorAll('[data-site]')) { o.classList.toggle('on', o === b); o.setAttribute('aria-pressed', o === b); } };
@@ -5737,6 +5738,7 @@ const weekNow = () => {
 };
 const structUI = () => STRUCT_UI || (STRUCT_UI = makeStructUI({
   S, view, $, esc, topbar, go, resultScreen, addXP, saveMeta, localDate, grade, modelScreen, course: vCourse, playScreen: structPlay, srcLine: srcLine2, ready: seedOppReady, paceStart, paceCount, sicilian: hasSicilian,
+  page: (o, home) => { view.innerHTML = LU.subHtml(o); wireBackTo(home); }, backLabel: () => trNow('Back to Learn'), backToWeek: () => trNow('Back'),
   fromPlan: () => S.fromPlan, nextInPlan: () => { S.autoNext = true; go('today'); },
 }));
 
@@ -8990,7 +8992,7 @@ async function vLessons() {
     return of.length ? LU.foldHtml({ k, title: t, side: String(of.length), open: foldOpen(k, pick && pick.track === t), body: GU.listHtml(of.map(row)) }) : ''; }).join('');
   const dueFold = dueList.length ? LU.foldHtml({ k: 'ls-due', title: 'Due for review', side: String(dueList.length), open: foldOpen('ls-due'), body: GU.listHtml(dueList.map(row)) }) : '';
   underLearn({ page: 'lessons', title: 'Lessons',
-    main: pick ? { label: due.length ? 'Review it' : 'Start the lesson', why: `<span>${esc(pick.name)}</span>` } : null,
+    main: pick ? { label: due.length ? 'Review the lesson' : 'Start the lesson', why: `<span>${esc(pick.name)}</span>` } : null,
     top: !pick && !newOk && lessonNext() ? '<p class="note">2 new lessons today. More tomorrow.</p><p class="note">Ideas stick better spaced out. Your lesson reviews are open any time.</p>' : '',
     body: `${dueFold}${folds}${done.length ? LU.foldHtml({ k: 'ls-done', title: 'Finished', side: String(done.length), open: foldOpen('ls-done'), body: GU.listHtml(done.map(row)) }) : ''}` });
   wireMain(pick && (() => go('lesson-' + pick.id)));
@@ -9370,7 +9372,7 @@ function vEndgames() {
     return rest.length ? LU.foldHtml({ k, title: t, side: `${of.filter(egItem).length}/${of.length}`, open: foldOpen(k), body: GU.listHtml(rest.map(row)) }) : ''; }).join('');
   const dueFold = dueList.length ? LU.foldHtml({ k: 'eg-due', title: 'Due for review', side: String(dueList.length), open: foldOpen('eg-due'), body: GU.listHtml(dueList.map(row)) }) : '';
   underLearn({ page: 'endgames', title: 'Endgames',
-    main: pick ? { label: due.length ? 'Review it' : 'Start the lesson', why: `<span>${esc(pick.name)}</span>` } : null,
+    main: pick ? { label: due.length ? 'Review the lesson' : 'Start the lesson', why: `<span>${esc(pick.name)}</span>` } : null,
     body: `${dueFold}${rows}${puz}${folds}` });
   wireMain(pick && (() => go('eg-' + pick.id)));
   $('#mine').onclick = () => { S.fzEg = false; egMine(egMoments().slice(0, 5), 0, 0); };

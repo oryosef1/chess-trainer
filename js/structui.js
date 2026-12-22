@@ -3,6 +3,7 @@
 // part is js/struct.js, the words js/structtext.js and data/struct-sicilian.json. app.js gives what it needs (makeStructUI(env)).
 import * as ST from './struct.js';
 import { T, PER } from './structtext.js';
+import { listHtml, rowHtml } from './gamesui.js';
 
 export function makeStructUI(env) {
   const { S, view, $, esc, topbar, go } = env;
@@ -39,22 +40,26 @@ export function makeStructUI(env) {
     if (shown) cur = shown;
     // a structure not yet begun waits for the next date when a day of another one was finished today
     const wait = !!shown && shown === now && !id && !ST.doneCount(meta, shown) && ST.lastDate(meta) === today;
-    const hero = due.length
-      ? { eyebrow: T.reviewTitle, h: T.review, p: T.reviewSub, btn: T.review, to: 'structure-review' }
-      : !shown ? { eyebrow: T.done, h: T.allStructs, p: T.allStructsSub }
-        : wait ? { eyebrow: `${T.day} 1 / ${ST.DAYS}`, h: title(1), p: T.tomorrow }
-          : next ? { eyebrow: `${T.day} ${next} / ${ST.DAYS}`, h: title(next), p: whyOf(next), btn: `${T.start} ${next}`, to: link(next), sub: T.minutes }
-            : { eyebrow: T.done, h: T.weekDone, p: T.allDone, btn: T.again, to: link(7) };
+    // one main button for the next thing, and one line that says what it is (the same frame as every page under Learn)
+    const act = due.length ? { h: T.reviewTitle, p: T.reviewSub, btn: T.review, to: 'structure-review' }
+      : !shown ? { h: T.allStructs, p: T.allStructsSub }
+        : wait ? { h: P().name, p: T.tomorrow }
+          : next ? { h: P().name, p: whyOf(next), btn: `${T.start} ${next}`, to: link(next), sub: [title(next), T.minutes] }
+            : { h: T.weekDone, p: T.allDone, btn: T.again, to: link(7) };
     // the other structures he has finished, in one quiet list
     const done = ST.STRUCTS.map(s => s.id).filter(x => x !== shown && !ST.nextDay(meta, x));
-    view.innerHTML = `${topbar(T.title, { sub: shown ? PER[shown].name : '', close: id ? 'structure' : 'train' })}
-      <section class="hero" style="margin-top:8px"><div class="eyebrow">${esc(hero.eyebrow)}</div><h2>${esc(hero.h)}</h2><p>${esc(hero.p)}</p>
-      ${hero.btn ? `<button type="button" id="go">${esc(hero.btn)}</button>` : ''}${hero.sub ? `<p class="soft" style="margin-top:8px">${esc(hero.sub)}</p>` : ''}</section>
-      ${id ? '' : `<div class="list" style="margin-bottom:12px"><a class="item" href="#models"><span><b>Master games</b><br><small>Guess the master's move</small></span></a></div>`}
-      ${shown ? `<section class="card"><h2>${esc(T.daysCard)}</h2><div class="list">${P().days.map((_, i) => `<a class="item" href="#${link(i + 1)}" data-day="${i + 1}"><span><b>${esc(title(i + 1))}</b><br><small>${esc(T.day)} ${i + 1}</small></span><span class="tag ${ST.dayDone(meta, i + 1, shown) ? 'win' : ''}">${ST.dayDone(meta, i + 1, shown) ? esc(T.done) : i + 1 === next && !wait ? esc(T.next) : ''}</span></a>`).join('')}</div></section>` : ''}
-      ${done.length ? `<section class="card"><h2>${esc(T.other)}</h2><div class="list">${done.map(x => `<a class="item" href="#structure-${x}" data-struct="${x}"><span><b>${esc(PER[x].name)}</b></span><span class="tag win">${esc(T.done)}</span></a>`).join('')}</div></section>` : ''}
-      <p class="note" style="margin-top:14px">${esc(T.source)}</p>`;
-    if (hero.btn) $('#go').onclick = () => go(hero.to);
+    const spans = a => a.map(t => `<span>${esc(t)}</span>`).join('<i class="opdot" data-notr> · </i>');
+    const side = d => (ST.dayDone(meta, d, shown) ? T.done : d === next && !wait ? T.next : '');
+    env.page({
+      page: 'structure', title: T.title, backLabel: id ? env.backToWeek() : env.backLabel(),
+      top: `<div class="p5lead"><h2>${esc(act.h)}</h2><p>${esc(act.p)}</p></div>`,
+      main: act.btn ? { label: act.btn, attrs: 'id="go"', why: act.sub ? spans(act.sub) : '' } : null,
+      body: `${shown ? `<h2>${esc(T.daysCard)}</h2>${listHtml(P().days.map((_, i) => rowHtml({ href: '#' + link(i + 1), attrs: `data-day="${i + 1}"`, title: esc(title(i + 1)), sub: `${esc(T.day)} ${i + 1}`, side: esc(side(i + 1)) })))}` : ''}
+      ${id ? '' : listHtml([rowHtml({ href: '#models', title: 'Master games', sub: 'Guess the master\'s move' })])}
+      ${done.length ? `<h2>${esc(T.other)}</h2>${listHtml(done.map(x => rowHtml({ href: `#structure-${x}`, attrs: `data-struct="${x}"`, title: esc(PER[x].name), side: esc(T.done) })))}` : ''}
+      <p class="note">${esc(T.source)}</p>`,
+    }, id ? 'structure' : 'train');
+    if (act.btn) $('#go').onclick = () => go(act.to);
     dev(x => { x.structHome = { id: shown, next, due: due.length }; });
   }
 

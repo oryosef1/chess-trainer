@@ -122,20 +122,20 @@ export async function today2({ url, browser }) {
       await fresh();
       let v = await screen('1-morning');
       check(v.steps.join() === 'learn1,games1,learn2,games2' && v.now.join() === 'learn1', `morning: four steps, Learn 1 open (${v.steps} / ${v.now})`);
-      check(v.main[0] === L('Start warm-up', 'תתחיל בחימום'), `morning: the button starts the warm-up (${v.main[0]})`);
+      check(v.main[0] === L('Start warm-up', 'התחל בחימום'), `morning: the button starts the warm-up (${v.main[0]})`);
       check(v.reason.length > 5 && !v.note, `morning: one short reason, no rule line (${v.reason} / ${v.note})`);
       check(v.quiet.join() === L('Only 5 minutes today', 'רק 5 דקות היום'), `morning: the short day is offered (${v.quiet})`);
 
       await page.click('#dayfive'); await sleep(500);
       v = await screen('2-five');
-      check(v.steps.join() === 'five' && v.main[0] === L('Start 5 minutes', 'תתחיל 5 דקות'), `five: one step, one button (${v.steps} ${v.main[0]})`);
+      check(v.steps.join() === 'five' && v.main[0] === L('Start 5 minutes', 'התחל 5 דקות'), `five: one step, one button (${v.steps} ${v.main[0]})`);
       await page.click('#daygo'); await sleep(1500);
       const s5 = await page.evaluate(() => location.hash);
       check(/^#(deck|calc|warm|session)/.test(s5), `five: the button opens a session (${s5})`);
       await go('today', 900);
       await page.evaluate(() => { const dl = __ct.daily(); dl.blockItems = { ...(dl.blockItems || {}), games: (dl.fiveFrom || 0) + 2 }; }); await redraw();
       v = await screen('3-five-done');
-      check(v.main[0] === L('Start the full day', 'תתחיל יום מלא') && v.quiet.join() === L('See your day', 'תראה את היום שלך'), `five done: the full day is offered, the day can be seen (${v.main[0]} / ${v.quiet})`);
+      check(v.main[0] === L('Start the full day', 'התחל יום מלא') && v.quiet.join() === L('See your day', 'ראה את היום שלך'), `five done: the full day is offered, the day can be seen (${v.main[0]} / ${v.quiet})`);
       await page.click('#daysee'); await sleep(600);
       v = await screen('4-five-day-done');
       check(v.page === 'daydone' && v.main[0] === L('Close', 'סגור'), `five: Day done (${v.page})`);
@@ -159,7 +159,7 @@ export async function today2({ url, browser }) {
       /* ---- Learn 1 done, play, wait, review, three times ---- */
       await learned(LEARN1); await redraw();
       v = await screen('6-learned');
-      check(v.now.join() === 'games1' && v.main[0] === L('Play game 1', 'תשחק את משחק 1'), `learned: game 1 is next (${v.now} ${v.main[0]})`);
+      check(v.now.join() === 'games1' && v.main[0] === L('Play game 1', 'שחק את משחק 1'), `learned: game 1 is next (${v.now} ${v.main[0]})`);
       check(v.streak === L('Learned first: 1 day', 'למדת קודם: יום אחד'), `learned: the streak counts today (${v.streak})`);
       check(!v.quiet.length, `learned: no short day any more (${v.quiet})`);
       await later(5);
@@ -183,15 +183,15 @@ export async function today2({ url, browser }) {
       await page.click('#dpcheck');
       await page.waitForFunction(() => document.querySelector('#view .t2 #dpreview'), null, { timeout: 120000 }).catch(() => {});
       v = await screen('10-game-in');
-      check(v.main[0] === L('Review game 1', 'תסקור את משחק 1'), `game in: its review (${v.main[0]})`);
+      check(v.main[0] === L('Review game 1', 'סקור את משחק 1'), `game in: its review (${v.main[0]})`);
       await go('today', 700);
       v = await screen('11-review');
-      check(v.main[0] === L('Review game 1', 'תסקור את משחק 1') && v.now.join() === 'games1', `review: the next step is the review (${v.main[0]} ${v.now})`);
+      check(v.main[0] === L('Review game 1', 'סקור את משחק 1') && v.now.join() === 'games1', `review: the next step is the review (${v.main[0]} ${v.now})`);
       await page.click('#daygo'); await sleep(1500);
       check(/^#game-880011000/.test(await page.evaluate(() => location.hash)), 'review: the button opens the game');
       await reviewGame(0);
       v = await screen('12-game-2');
-      check(v.main[0] === L('Play game 2', 'תשחק את משחק 2') && !v.note, `after a reviewed game: game 2 (${v.main[0]} ${v.note})`);
+      check(v.main[0] === L('Play game 2', 'שחק את משחק 2') && !v.note, `after a reviewed game: game 2 (${v.main[0]} ${v.note})`);
       await later(30); await played(1); await arrived(2); await reviewGame(1);
       v = await screen('13-learn-2');
       check(v.now.join() === 'learn2' && v.mins === L('75 min', '75 דק׳'), `after two games: Learn 2 (${v.now} ${v.mins})`);
@@ -199,10 +199,10 @@ export async function today2({ url, browser }) {
       check(await page.evaluate(() => !document.querySelector('#view .t2')), 'Learn 2: the button opens a session');   // some sessions open in place
       await learned(LEARN2); await redraw();
       v = await screen('14-game-3');
-      check(v.now.join() === 'games2' && v.main[0] === L('Play game 3', 'תשחק את משחק 3'), `after Learn 2: the third game (${v.now} ${v.main[0]})`);
+      check(v.now.join() === 'games2' && v.main[0] === L('Play game 3', 'שחק את משחק 3'), `after Learn 2: the third game (${v.now} ${v.main[0]})`);
       await later(30); await played(2); await arrived(3); await reviewGame(2);
       v = await screen('15-done');
-      check(v.note === L('Day done. Good work.', 'סיימת את היום. כל הכבוד.') && v.main[0] === L('See your day', 'תראה את היום שלך'), `the end: day done (${v.note} / ${v.main[0]})`);
+      check(v.note === L('Day done. Good work.', 'סיימת את היום. כל הכבוד.') && v.main[0] === L('See your day', 'ראה את היום שלך'), `the end: day done (${v.note} / ${v.main[0]})`);
       await page.click('#daygo'); await sleep(700);
       v = await screen('16-day-done');
       check(v.page === 'daydone' && v.card === L('Days you learned first', 'ימים שבהם למדת קודם'), `Day done shows the streak (${v.page} ${v.card})`);
@@ -242,16 +242,16 @@ export async function today2({ url, browser }) {
       await learned(LEARN1); await redraw(); await later(5);
       await later(25); await played(0); await later(30); await played(1); await arrived(2);
       v = await screen('18-two-unreviewed');
-      check(v.note === L('Two games need a review.', 'שני משחקים מחכים לסקירה.') && v.main[0] === L('Review last game', 'תסקור את המשחק האחרון'), `two not reviewed: said, and the review is next (${v.note} / ${v.main[0]})`);
+      check(v.note === L('Two games need a review.', 'שני משחקים מחכים לסקירה.') && v.main[0] === L('Review last game', 'סקור את המשחק האחרון'), `two not reviewed: said, and the review is next (${v.note} / ${v.main[0]})`);
       await reviewGame(1);
       v = await look();
-      check(v.main[0] === L('Review game 1', 'תסקור את משחק 1'), `then the other one (${v.main[0]})`);
+      check(v.main[0] === L('Review game 1', 'סקור את משחק 1'), `then the other one (${v.main[0]})`);
 
       /* ---- broken rule: he played before learning ---- */
       await fresh();
       await later(30); await played(0); await arrived(1);
       v = await screen('19-played-early');
-      check(v.note === L('You played early. That is OK.', 'שיחקת מוקדם. זה בסדר.') && v.main[0] === L('Review that game', 'תסקור את המשחק הזה'), `played early: said calmly, the review is next (${v.note} / ${v.main[0]})`);
+      check(v.note === L('You played early. That is OK.', 'שיחקת מוקדם. זה בסדר.') && v.main[0] === L('Review that game', 'סקור את המשחק הזה'), `played early: said calmly, the review is next (${v.note} / ${v.main[0]})`);
       check(!v.streak || !/: 1|אחד/.test(v.streak), `played early: today does not count (${v.streak})`);
       await reviewGame(0);
       v = await screen('20-early-learn');

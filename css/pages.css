@@ -14,6 +14,10 @@
 .p5act{display:flex;flex-direction:column;gap:4px;text-align:center}
 .p5done{text-align:center}
 
+/* what the page is about now, over its main button (Structures) */
+.p5lead{display:flex;flex-direction:column;gap:4px}
+.p5lead p{color:var(--soft)}
+
 /* rows: one surface, divided by hairlines */
 .p5list{background:var(--surface);border-radius:var(--r);box-shadow:inset 0 0 0 1px var(--line);overflow:hidden;flex:none}
 .p5list > .p5row{border-radius:0;background:none;box-shadow:none}
@@ -70,6 +74,7 @@ html.rtl .p5 .p5tx > small{unicode-bidi:isolate}
 .p5week h2{display:flex;justify-content:space-between;align-items:baseline;gap:8px;flex-wrap:wrap}
 .p5week h2 small{color:var(--soft);font-weight:400}
 .p5wdl{display:block;color:var(--soft);font-size:calc(14px*var(--desk-scale,1))}
+.p5 .mepage .card > h2{font:600 calc(20px*var(--desk-scale,1))/1.2 var(--f-head);letter-spacing:0;text-transform:none;color:var(--ink)}
 .p5 .mepage .card h2{font-size:calc(20px*var(--desk-scale,1))}
 .p5 .mepage .card .item b,.p5 .mepage .card .item .sksum{font-size:calc(17px*var(--desk-scale,1))}
 .p5streak{font-size:calc(14px*var(--desk-scale,1));color:var(--soft);text-align:center}

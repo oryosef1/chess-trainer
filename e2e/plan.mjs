@@ -62,7 +62,7 @@ export async function plan({ url, browser }) {
       check(`${dev} ${tag}: no block with less than 5 minutes`, Object.values(D.parts).every(p => p.blocks.every(b => b.minutes === 0 || b.minutes >= 5)), JSON.stringify(D.parts));
       if (backup) {
         check(`${dev} ${tag}: the review of the last lost game comes before anything (${D.kind})`, D.kind === 'review' && D.game === lastId, JSON.stringify([D.kind, D.game, lastId]));
-        check(`${dev} ${tag}: the main button says so (${await mainText(page)})`, lang === 'en' ? /^Review/.test(await mainText(page)) : /^תסקור/.test(await mainText(page)));
+        check(`${dev} ${tag}: the main button says so (${await mainText(page)})`, lang === 'en' ? /^Review/.test(await mainText(page)) : /^סקור/.test(await mainText(page)));
       }
       if (h === 5) {
         const ids = Object.values(D.parts).flatMap(p => p.blocks.flatMap(b => b.ids));
