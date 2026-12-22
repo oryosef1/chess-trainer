@@ -71,8 +71,8 @@
 }
 
 /* the top bar of a training screen */
-[data-look=club] .topbar .tt b{font:500 calc(17px*var(--desk-scale,1))/1.25 var(--f-head);letter-spacing:0}
-[data-look=club] .topbar .cnt{font:500 calc(16px*var(--desk-scale,1))/1 var(--f-num);color:var(--ink);font-variant-numeric:lining-nums tabular-nums}
+[data-look=club] .topbar .tt b{font-family:var(--f-head);font-weight:500;letter-spacing:0}
+[data-look=club] .topbar .cnt{font-family:var(--f-num);font-weight:500;color:var(--ink);font-variant-numeric:lining-nums tabular-nums}
 [data-look=club] .topbar .progress i{background:var(--acc);box-shadow:0 0 8px var(--glow)}
 
 /* surfaces: one hairline instead of a fill change */

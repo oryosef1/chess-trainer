@@ -91,19 +91,33 @@ a.item[href]::after,button.item::after{content:"";width:8px;height:8px;border-ri
 .vrow + .vrow{border-top:var(--line-w) solid var(--line)}
 .progress{height:4px;background:var(--tonal);border-radius:99px;overflow:hidden}.progress i{display:block;height:100%;background:var(--acc);transition:width .3s}
 
-/* training screens: top bar, board, panel, bottom action bar */
-.topbar{position:sticky;top:0;z-index:6;height:var(--top-h);display:flex;align-items:center;gap:6px;margin:0 -16px;padding:0 8px 0 4px;background:var(--bg)}
-.topbar .x{width:44px;min-height:44px;padding:0;background:transparent;color:var(--ink);display:grid;place-items:center}
-.topbar .home{width:44px;min-width:44px;min-height:44px;padding:0;background:transparent;color:var(--soft);display:grid;place-items:center}
-.topbar .home .ico{width:22px;height:22px}
-@media (max-width:400px){.topbar .home{width:38px;min-width:38px}}
+/* training screens: top bar (back, title, count, one menu: js/bscreen.js), board, panel, bottom action bar */
+.topbar{position:sticky;top:0;z-index:6;height:var(--top-h);display:flex;align-items:center;gap:8px;margin:0 -16px;padding:0 4px;background:var(--bg)}
+.topbar .x,.topbar .tmb{width:44px;min-width:44px;min-height:44px;padding:0;background:transparent;color:var(--ink);display:grid;place-items:center;flex:none}
+.topbar .tmb{color:var(--soft)}.topbar .tmb[hidden]{display:none}.topbar .tmb .ico{width:22px;height:22px}
 .rx .ico{width:24px;height:24px}
 .rx.rhome{inset-inline-end:calc(10px + 48px + 6px)} /* beside the close button, never over it: 48 wide, 6 apart, from the same edge in both directions */
-.topbar .tt{flex:1;display:flex;flex-direction:column;line-height:1.2}
-.topbar .tt b{font-size:calc(16px*var(--desk-scale,1));font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.topbar .tt small{font-size:calc(13px*var(--desk-scale,1));color:var(--soft)}
-.topbar .cnt{font-size:calc(14px*var(--desk-scale,1));color:var(--soft);font-weight:600;padding-right:6px}
+.topbar .tt{flex:1;min-width:0;display:flex;flex-direction:column;line-height:1.2}
+/* one line, never cut: a long one loses its tail to the menu and then takes a smaller step (js/bscreen.js fitTitle) */
+.topbar .tt b{font-family:var(--f-head);font-size:calc(20px*var(--desk-scale,1));font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.topbar .tt b.t17{font-size:calc(17px*var(--desk-scale,1))}.topbar .tt b.t14{font-size:calc(14px*var(--desk-scale,1))}.topbar .tmore{display:none}
+.topbar .tt small{font-size:calc(14px*var(--desk-scale,1));color:var(--soft);line-height:1.15;overflow-wrap:anywhere}
+main:not(:has(.boardwrap)) .topbar{height:auto;min-height:var(--top-h)}
+main:has(.boardwrap) .topbar .tt small{display:none} /* a board screen: the sub line is the menu's first line */
+.topbar .cnt{flex:none;font-size:calc(14px*var(--desk-scale,1));color:var(--soft);font-weight:600;white-space:nowrap}
+.topbar .cnt:last-of-type:has(~ .tmb[hidden]){padding-inline-end:12px}
 .topbar .progress{position:absolute;left:0;right:0;bottom:0;height:3px;border-radius:0}
+/* the menu: a sheet on a phone, a small popover on a computer */
+.topbar.mopen{z-index:22}.tmenu[hidden]{display:none}
+.tscrim{position:fixed;inset:0;background:var(--scrim)}
+.tsheet{position:fixed;left:0;right:0;bottom:0;max-height:80svh;overflow:auto;background:var(--surface);color:var(--ink);border-radius:16px 16px 0 0;padding:8px 8px calc(12px + env(safe-area-inset-bottom));box-shadow:0 -8px 30px var(--shadow);animation:rvsheet-in .16s var(--ease)}
+.tmsub{margin:0;padding:8px 12px;font-size:calc(14px*var(--desk-scale,1));line-height:1.35;color:var(--soft)}.tmsub:empty{display:none}
+.topbar .tsheet > button{display:flex;width:100%;min-width:0;min-height:calc(48px*var(--desk-scale,1));align-items:center;justify-content:flex-start;gap:12px;padding:0 12px;border-radius:12px;background:transparent;color:var(--ink);box-shadow:none;font-size:calc(17px*var(--desk-scale,1));font-weight:600;text-align:start;white-space:nowrap}
+.topbar .tsheet > button[hidden]{display:none}
+.topbar .tsheet .ico{width:22px;height:22px;flex:none;color:var(--soft)}
+.topbar .tsheet .lbl{flex:1;font-style:normal}
+@media (min-width:760px){.tscrim{background:transparent}
+  .tsheet{position:absolute;top:calc(100% - 4px);bottom:auto;left:auto;right:auto;inset-inline-end:8px;width:max-content;min-width:240px;max-width:320px;border-radius:12px;border:var(--line-w) solid var(--line);box-shadow:0 8px 30px var(--shadow);padding:8px;animation:none}}
 .boardwrap{position:sticky;top:0;z-index:4;margin:0 -16px 12px;background:var(--bg)}
 body.session .boardwrap{top:var(--top-h)}
 .board{width:min(100%,560px);margin:0 auto;aspect-ratio:1}
@@ -218,18 +232,10 @@ input[type=file]::file-selector-button{font:inherit;font-weight:600;border:0;bor
 .tgroup{margin:10px 0;border-top:var(--line-w) solid var(--line)}.tgroup summary{display:flex;justify-content:space-between;align-items:center;gap:10px;min-height:48px;padding:6px 2px;cursor:pointer;list-style:none}.tgroup summary::-webkit-details-marker{display:none}.tgroup summary .tag{flex:none}.tgroup summary b::before{content:'▸';display:inline-block;width:18px;color:var(--soft);transition:transform .15s}.tgroup[open] summary b::before{transform:rotate(90deg)}.tgroup .list{margin:4px 0 10px}
 .item .ok,p .ok{color:var(--ok)}.item .bad,p .bad{color:var(--bad)}
 .moves button.mk-b{color:var(--bad);font-weight:700}.moves button.mk-m{color:var(--warn);font-weight:700}.moves button.mk-i{color:var(--warn)}
-/* board size button in the top bar (only when a board is on screen) */
-.topbar .bsz{width:auto;min-height:40px;padding:0 8px;background:transparent;color:var(--soft);display:flex;align-items:center;gap:3px;font-size:calc(13px*var(--desk-scale,1));font-weight:700}
-.topbar .bsz .ico{width:20px;height:20px}
-/* Analyze from here: the top bar's analysis button (shown while the screen gives a position); the screen stays under the analysis board, hidden */
-/* Flip board: the same kind of button, shown while a board is on screen */
-.topbar .ana,.topbar .flip,.topbar .aopt,.topbar .shr{width:44px;min-width:44px;min-height:44px;padding:0;background:transparent;color:var(--soft);display:grid;place-items:center}
+/* Analyze from here and Flip board: in the menu while the screen gives a position / a board; the screen stays under the analysis board, hidden */
 .topbar .ana[hidden],.topbar .flip[hidden]{display:none}
-.topbar .ana .ico,.topbar .flip .ico,.topbar .aopt .ico,.topbar .shr .ico{width:22px;height:22px}
-@media (max-width:400px){.topbar .ana,.topbar .flip,.topbar .aopt,.topbar .shr{width:38px;min-width:38px}
-  .topbar .bsz{padding:0 3px;gap:2px} .topbar .cnt{padding-right:2px} /* a Hebrew title ("עמדות שפספסת") needs the room: it is cut off with an ellipsis otherwise */
-  /* the game review's title ("vs GlitteringBarbecue (1648)", "נגד …") with the Share icon: tighter gaps and 14px so a long opponent name still fits at 360; a longer one ends in an ellipsis (the summary shows the full name) */
-  .topbar:has(.shr){gap:2px} .topbar:has(.shr) .tt b{font-size:calc(14px*var(--desk-scale,1))}}
+/* board size (in the menu, only when a board is on screen) */
+.topbar .bsz span{font-size:calc(14px*var(--desk-scale,1));color:var(--soft)}
 #view[hidden]{display:none!important}
 main:not(:has(.boardwrap)) .topbar .bsz{display:none}
 body.bsz-m .board{width:min(76%,560px)}
@@ -252,12 +258,7 @@ html.rtl .topbar .x svg{transform:scaleX(-1)}
 html.rtl .helpbox{box-shadow:inset -3px 0 0 var(--ok)}
 /* review fixes */
 .boardwrap::after{content:"";position:absolute;left:0;right:0;bottom:-14px;height:14px;background:linear-gradient(var(--bg),transparent);pointer-events:none}
-.topbar .tt small{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.topbar .tt{min-width:0}
-.topbar .tt small.wrap2{white-space:normal;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;font-size:calc(12px*var(--desk-scale,1));line-height:1.15}
 body.session #act > *,body.session #actions > *,body.session .actions > *{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
-.topbar .bsz{min-width:44px;min-height:44px;justify-content:center}
-.topbar .bsz span{font-size:calc(12px*var(--desk-scale,1))}
 /* Hebrew: keep numbers, counters, arrows and moves in reading order */
 html.rtl .demo,html.rtl .topbar .cnt,html.rtl .res,html.rtl .stat b,html.rtl body.session .actions,html.rtl body.session #act,html.rtl body.session #actions,html.rtl #gact{direction:ltr;unicode-bidi:isolate}
 html.rtl .demo > span{direction:rtl;unicode-bidi:isolate}
@@ -438,8 +439,7 @@ html.rtl .pbb{padding:0 48px 14px 14px}
 .plan .pnote{display:flex;flex-direction:column;font-size:calc(13px*var(--desk-scale,1));line-height:1.35;color:var(--soft)}
 .plan .pnote span:first-child{color:var(--acc-text);font-weight:600}
 .hero.next .brk{margin:0 0 10px;padding:0;border:0;text-align:start;font-size:calc(14px*var(--desk-scale,1));color:var(--soft)}
-.topbar .tt small.plancap{font-size:calc(12px*var(--desk-scale,1));line-height:1.15;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:var(--acc-text)}
-.topbar .tt:has(.plancap) small.wrap2{-webkit-line-clamp:1}
+.topbar .tt small.plancap{line-height:1.15;color:var(--acc-text)}
 html body .topbar .tt:has(.plancap) > b{line-height:1.1}html body .topbar .tt:has(.plancap) > small{line-height:1.1}
 .plancard .lighter{margin:10px 2px 2px}
 .plan-bar{margin:0 0 12px;height:6px}
@@ -886,7 +886,7 @@ html.rtl .sktr{justify-content:flex-start}
   @media (min-height:1000px){.roast .rboard.board{width:min(100%,640px,calc(100vh - 520px))}}
   @media (min-height:1300px){.roast .rboard.board{width:min(100%,760px,calc(100vh - 640px))}}
   /* the smallest designed sizes (12 px) read 16.8 px at 1.4: the sub-lines of a header and of the level chip take the 13 px step (18 px) */
-  html[data-look] :is(.topbar .tt small.wrap2,.topbar .tt small.plancap,.lvchip small,.musttag,.sktag,.fpbadge,.opn .opnk,.plan .brk,.rk small,.topbar .bsz span){font-size:calc(13px * var(--desk-scale,1))}
+  html[data-look] :is(.lvchip small,.musttag,.sktag,.fpbadge,.opn .opnk,.plan .brk,.rk small){font-size:calc(13px * var(--desk-scale,1))}
   /* the stat cells fill the card (two cells are two halves, not two of four), the divider on the side of the next cell, the number on the side of its label */
   .stat{grid-template-columns:repeat(auto-fit,minmax(calc(130px * var(--desk-scale,1)),1fr))}
   html.rtl .stat > div + div{border-left:0;border-right:var(--line-w) solid var(--line)}

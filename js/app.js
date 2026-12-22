@@ -12,6 +12,7 @@ import { hasClocks, clockAt, spentAt, timeStats, clockText, spentText, spentTone
 import { weekOf, weekAt, argOfKey, keyOfArg, weekGames, roastWeek, labelsOf, labelsOfAsync, labelsReady, compactLabels, primeLabels, MIN_GAMES, MOTIF, pickMotif } from './roast.js';
 import { stat as RSTAT } from './roasttext.js';
 import { classifyGame, classifyGameAsync, setFensFrom, recheckPlies, fensOf, goodMoves, uciToSan, pvToSan, winFor, resultScore, KINDS, nullMoveFen, PIECE_NAME, pvLoss, pvGain, evalText, attacksFrom, CLSV, wantGame, threefold, captureNet, takenOf, RECHECK_RULE, creditOf, spotKey, replayLine } from './core.js';
+import { bsHtml, bsSet, btns, showLine, menuHtml, installMenu, barFit, moveSay, solveSay, oneSentence, concrete } from './bscreen.js';
 import { dropLine, dangerOf, winningWords, refuteOk, quizPly, otherLineWith } from './truth.js';
 import { ANAV, repairGame } from './pv.js';
 import { narrate, explain, explainBetter, lessBest, whyNotText } from './explain.js';
@@ -293,7 +294,7 @@ const AREA_OF = { tr: '', tactics: 'tactics', rush: 'tactics', vision: 'tactics'
 const areaOfHash = () => { const n = (location.hash.replace('#', '') || 'today').split('-'); return n[0] === 'tr' ? (n[1] === 'see' ? 'calc' : n[1] || '') : AREA_OF[n[0]] || ''; };
 const buzz = ms => { if (PREF.vibe) try { navigator.vibrate && navigator.vibrate(ms); } catch (e) { /* not allowed */ } };
 // a primary button (not .alt, .ghost, a chip or a back arrow) gives an 8ms tick when the Vibration switch is on
-document.addEventListener('click', e => { const b = e.target.closest && e.target.closest('button'); if (b && !b.disabled && !b.matches('.alt, .ghost, .x, .bsz, .chips button, [role=tab]')) motion.tick(!!PREF.vibe); }, true);
+document.addEventListener('click', e => { const b = e.target.closest && e.target.closest('button'); if (b && !b.disabled && !b.matches('.alt, .ghost, .x, .tmb, .bsz, .chips button, [role=tab]')) motion.tick(!!PREF.vibe); }, true);
 // a small chess piece as an icon (the Classic pieces: vector, they read at icon size on every look)
 const pi = (id, cls = '') => `<span class="pi ${cls}" aria-hidden="true"><svg viewBox="0 0 40 40"><use href="lib/cm-assets/pieces/standard.svg#${id}"/></svg></span>`;
 
@@ -1430,18 +1431,18 @@ const go = h => {
   else location.hash = h;
 };
 
-// Training screens share one layout: a top bar (leave, title, count, progress), the board,
-// a panel under it, and a fixed bar of actions at the bottom. The tabs are hidden meanwhile.
+// Training screens share one layout: a top bar (leave, title, count, one menu, progress), the board,
+// a panel under it, and a fixed bar of actions at the bottom. The tabs are hidden meanwhile. The menu: js/bscreen.js.
 function topbar(title, { sub = '', subName = '', subHtml = '', cnt = '', pct = null, close = 'today', share = false } = {}) {
-  return `<header class="topbar"${areaOfHash() ? ` data-area="${areaOfHash()}"` : ''}><button type="button" class="x" data-close="${esc(close)}" aria-label="Back"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button>${homeBtn()}
-    <div class="tt"><b>${esc(title)}</b>${subHtml ? `<small class="wrap2">${subHtml}</small>` : sub ? `<small class="wrap2">${esc(sub)}${subName ? ` <span data-notr>${esc(subName)}</span>` : ''}</small>` : ''}${CAPNOTE ? `<small class="plancap">${esc(capNote(CAPNOTE))}</small>` : ''}</div>${anaBtn()}${flipBtn()}${share ? shareBtn() : ''}<button type="button" class="bsz" aria-label="Board size"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="4" width="16" height="16" rx="2"/><path d="M4 12h16M12 4v16"/></svg><span></span></button>${cnt ? `<span class="cnt">${esc(cnt)}</span>` : ''}
+  return `<header class="topbar"${areaOfHash() ? ` data-area="${areaOfHash()}"` : ''}><button type="button" class="x" data-close="${esc(close)}" aria-label="Back"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button>
+    <div class="tt"><b>${esc(title)}</b>${subHtml ? `<small>${subHtml}</small>` : sub ? `<small>${esc(sub)}${subName ? ` <span data-notr>${esc(subName)}</span>` : ''}</small>` : ''}${CAPNOTE ? `<small class="plancap">${esc(capNote(CAPNOTE))}</small>` : ''}</div>${cnt ? `<span class="cnt">${esc(cnt)}</span>` : ''}${menuHtml(`${homeBtn()}${flipBtn()}${anaBtn()}${share ? shareBtn() : ''}<button type="button" class="bsz"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="4" width="16" height="16" rx="2"/><path d="M4 12h16M12 4v16"/></svg><em class="lbl">Board size</em><span></span></button>`)}
     ${pct != null ? `<div class="progress"><i style="width:${Math.round(pct)}%"></i></div>` : ''}</header>`;
 }
 // Share (PGN export, Or 2026-12-21): a share icon in the top bar of the game review and the analysis board, a ⋯ on each game of the Games list. They open the
 // Share sheet (js/pgnshare.js) with the PGN of the game or board on screen (js/pgn.js). SHARE is the screen's way to build it, set while the screen is open.
 let SHARE = null;
 const shareLabel = () => (getLang() === 'he' ? 'שתף' : 'Share');
-const shareBtn = () => `<button type="button" class="shr" aria-haspopup="dialog" aria-label="${shareLabel()}" title="${shareLabel()}"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="18" cy="5.5" r="2.6"/><circle cx="6" cy="12" r="2.6"/><circle cx="18" cy="18.5" r="2.6"/><path d="M8.3 10.8l7.4-4.1M8.3 13.2l7.4 4.1"/></svg></button>`;
+const shareBtn = () => `<button type="button" class="shr" aria-haspopup="dialog" aria-label="${shareLabel()}" title="${shareLabel()}"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="18" cy="5.5" r="2.6"/><circle cx="6" cy="12" r="2.6"/><circle cx="18" cy="18.5" r="2.6"/><path d="M8.3 10.8l7.4-4.1M8.3 13.2l7.4 4.1"/></svg><em class="lbl">${shareLabel()}</em></button>`;
 const sharePref = { get: k => PREF[k], set: (k, v) => { PREF[k] = v; try { localStorage.setItem('prefs1', JSON.stringify(PREF)); } catch (e) { /* no storage */ } } };
 const shareNow = () => { if (SHARE) openShare({ tr: trNow, pref: sharePref }, SHARE); };
 const myName = g => String((LI.isLi(g) ? S.meta.liUser : USER) || '');
@@ -1457,20 +1458,20 @@ function gameShare(g, { LB = null, lines = () => [], evOf = () => null, fen = ()
       return { pgn: PGN.buildPgn(o, { vars, labels }), url: PGN.lichessUrl({ ...o, fen: fen() }, { vars }) };
     } };
 }
-// Home: a house in every top bar (and the roast), to Today. A session saves as it goes, so it leaves without asking; a coach game with moves asks first.
+// Home: in every top bar's menu (and on the roast), to Today. A session saves as it goes, so it leaves without asking; a coach game with moves asks first.
 const homeLabel = () => (getLang() === 'he' ? 'בית' : 'Home');
 const HOME_SVG = '<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 11l8-7 8 7"/><path d="M6 9.5V20h12V9.5"/></svg>';
-const homeBtn = () => `<button type="button" class="home" aria-label="${homeLabel()}" title="${homeLabel()}">${HOME_SVG}</button>`;
+const homeBtn = () => `<button type="button" class="home" aria-label="${homeLabel()}" title="${homeLabel()}">${HOME_SVG}<em class="lbl">${homeLabel()}</em></button>`;
 function goHome() {
   if (S.guard && !(S.guard.idle && S.guard.idle())) return askLeave(() => { S.guard = null; go('today'); });
   S.guard = null; go('today');
 }
 // "Analyze from here": a magnifier over a line of play; shown only while the screen gives a position (anaHere). A computer shows its key.
 const anaLabel = () => (getLang() === 'he' ? 'נתח מכאן' : 'Analyze from here');
-const anaBtn = () => `<button type="button" class="ana" hidden aria-label="${anaLabel()}" title="${anaLabel()}"${window.matchMedia && matchMedia('(pointer: fine)').matches ? ' aria-keyshortcuts="A"' : ''}><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5L21 21"/><path d="M7 12l2-2.5 2 1.5 2.5-3"/></svg></button>`;
+const anaBtn = () => `<button type="button" class="ana" hidden aria-label="${anaLabel()}" title="${anaLabel()}"${window.matchMedia && matchMedia('(pointer: fine)').matches ? ' aria-keyshortcuts="A"' : ''}><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5L21 21"/><path d="M7 12l2-2.5 2 1.5 2.5-3"/></svg><em class="lbl">${anaLabel()}</em></button>`;
 // Flip: two arrows turning; shown while the screen has a board on it (barPaint). A computer shows its key, F.
 const flipLabel = () => (getLang() === 'he' ? 'הפוך לוח' : 'Flip board');
-const flipBtn = () => `<button type="button" class="flip" hidden aria-label="${flipLabel()}" title="${flipLabel()}"${window.matchMedia && matchMedia('(pointer: fine)').matches ? ' aria-keyshortcuts="F"' : ''}><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4v13"/><path d="M4 14l3 3 3-3"/><path d="M17 20V7"/><path d="M14 10l3-3 3 3"/></svg></button>`;
+const flipBtn = () => `<button type="button" class="flip" hidden aria-label="${flipLabel()}" title="${flipLabel()}"${window.matchMedia && matchMedia('(pointer: fine)').matches ? ' aria-keyshortcuts="F"' : ''}><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4v13"/><path d="M4 14l3 3 3-3"/><path d="M17 20V7"/><path d="M14 10l3-3 3 3"/></svg><em class="lbl">${flipLabel()}</em></button>`;
 // end of a session: what happened, then the next actions in the bottom bar. The coach's face follows the score in the headline (js/pics.js);
 // confetti for a drill session with 80% or more right; o.cheer (true or false) decides instead (a lesson: its first finish, or a repeat at 100%).
 // o.face: a face of its own.
@@ -1570,6 +1571,7 @@ function barPaint() {
     const off = !(root.querySelector('#aflip') || (root === view && board && board.el && board.el.isConnected && board.el.getClientRects().length));
     if (b.hidden !== off) b.hidden = off;
   }
+  for (const root of [view, ANA && ANA.ov].filter(Boolean)) barFit(root);
 }
 
 
@@ -2885,7 +2887,7 @@ function fixScreen(g, e, fens, { mode, onDone, onGraded, head = '' }) {
 
 /* ---- step through a line on the board: green arrows for your moves, red for his ---- */
 // from: { start, moves } leading to start (the line from move 1, for "Analyze from here"), when the screen's own line does not
-function boardDemo(el, { start, moves, me, firstLast = null, notes = null, marks = null, from = null, onStep = null }) {
+function boardDemo(el, { start, moves, me, firstLast = null, notes = null, marks = null, from = null, onStep = null, quiet = false }) { // quiet: no arrows ("Show me")
   const steps = [start], played = [];
   const c = new Chess(start);
   for (const u of moves) { try { c.move({ from: u.slice(0, 2), to: u.slice(2, 4), promotion: u[4] || 'q' }); steps.push(c.fen()); played.push(u); } catch (err) { break; } }
@@ -2902,7 +2904,7 @@ function boardDemo(el, { start, moves, me, firstLast = null, notes = null, marks
     const note = k > 0 && notes && notes[k - 1] ? `<b>${esc(notes[k - 1])}</b><br>` : '';
     if (k < played.length) {
       const mine = steps[k].split(' ')[1] === me;
-      board.arrow(played[k], mine ? 'good' : 'bad');
+      if (!quiet) board.arrow(played[k], mine ? 'good' : 'bad');
       el.querySelector('.dt').innerHTML = `${note}${mine ? 'Your next move' : 'His next move'}: ${esc(sans[k])}`;
     } else el.querySelector('.dt').innerHTML = `${note}${notes ? '' : `End of the line: ${esc(sans.join(' '))}.`}`;
     el.querySelector('.di').textContent = `${k} of ${played.length}`;
@@ -6482,7 +6484,7 @@ async function drill({ title, themes, n = 10, showTheme, review = false, preset 
       const top = Object.entries(missed).sort((a, b) => b[1] - a[1])[0];
       if (onFinish) return onFinish(right, list.length, P.rating - start);
       resultScreen(title, here(), `${right} of ${list.length} solved`,
-        `<p>Puzzle rating ${P.rating} (${P.rating >= start ? '+' : ''}${P.rating - start}).</p>${top ? `<p>Most missed: ${esc(top[0])}. A ${esc(top[0].toLowerCase())} drill would help next.</p>` : ''}`,
+        `<p>Puzzle rating ${P.rating} (${P.rating >= start ? '+' : ''}${P.rating - start}).</p>${top ? `<p>Most missed: ${esc(top[0])}. A ${esc(top[0].toLowerCase())} drill would help next.</p>` : ''}${!review && !preset ? `<p class="note">These puzzles come from other players' games. Positions from your own games are in Missed positions.</p>` : ''}`,
         `<button type="button" class="alt" id="hub">Done</button><button type="button" id="again">${review || preset ? '10 mixed puzzles' : `Another ${list.length}`}</button>`);
       $('#again').onclick = () => (review || preset) ? drill({ title: 'Mixed puzzles', themes: null, n: 10, showTheme: false }) : drill({ title, themes, n, showTheme, review: false });
       $('#hub').onclick = () => go(here());
@@ -6491,7 +6493,6 @@ async function drill({ title, themes, n = 10, showTheme, review = false, preset 
     const p = list[i];
     solvePuzzle(p, {
       header: topbar(title, { sub: `Puzzle rating ${P.rating}`, cnt: `${i + 1} / ${list.length}`, pct: i / list.length * 100, close: here() }),
-      note: i === 0 && !review && !preset ? 'These puzzles come from other players\' games. Positions from your own games are in Missed positions.' : '',
       showTheme,
       onResult: ok => {
         if (ok) { right++; addXP(p.rating > P.rating ? 8 : 5); } else for (const w of PZ.themeWords(p).slice(0, 1)) missed[w] = (missed[w] || 0) + 1;
@@ -6499,7 +6500,7 @@ async function drill({ title, themes, n = 10, showTheme, review = false, preset 
         const replay = P.seen.includes(p.id) || !!S.deck['z-' + p.id]; // read before markSeen: a puzzle seen before does not move the rating
         if (!replay) { P.rating = PZ.rate(P.rating, P.games, p.rating, ok); P.games++; }
         if (ok) P.solved++;
-        { const sm = $('.topbar .tt small.wrap2'); if (sm) sm.textContent = `Puzzle rating ${P.rating}`; }   // the header shows the new rating at once
+        { const sm = $('.topbar .tt small'); if (sm) sm.textContent = `Puzzle rating ${P.rating}`; }   // the header shows the new rating at once
         if (!review) daily().puzzles = (daily().puzzles || 0) + 1; else if (title === 'Puzzles you missed') daily().missedRev = (daily().missedRev || 0) + 1;
         if (focusKey) fzAdd(focusKey);
         if (onEach) onEach(p, ok);
@@ -6517,55 +6518,76 @@ async function drill({ title, themes, n = 10, showTheme, review = false, preset 
 }
 
 function puzzleLayout(header, note = '', { nav = false } = {}) {
-  view.innerHTML = `${header}<div class="boardwrap"><div class="board" id="b"></div>${nav ? navHtml(true) : ''}</div>
-    <section class="panel"><p class="prompt" id="prompt"></p><p class="msg" id="msg"></p><div id="why" class="explain"></div>${note ? `<p class="note">${esc(note)}</p>` : ''}<div class="row" id="act"></div></section>`;
+  view.innerHTML = bsHtml(header, { nav: nav ? navHtml(true) : '', small: esc(note) });
 }
 
-function solvePuzzle(p, { header, note, showTheme, onResult, onNext }) {
-  puzzleLayout(header, note);
+function solvePuzzle(p, { header, showTheme, onResult, onNext }) {
+  puzzleLayout(header);
   document.body.dataset.puzzle = p.id;
   const setup = p.moves[0], sol = p.moves.slice(1);
   const c0 = new Chess(p.fen); c0.move({ from: setup.slice(0, 2), to: setup.slice(2, 4), promotion: setup[4] || 'q' });
-  const me = c0.turn();
-  let k = 0, failed = false, finished = false, posFen = c0.fen(), lastUci = setup;
+  const me = c0.turn(), startFen = c0.fen();
+  let k = 0, failed = false, finished = false, posFen = startFen, lastUci = setup, showing = false;
   const played = [], wrong = { u: null }; // the moves on the board from the puzzle's position; his wrong move while it is shown
   board = new Board($('#b'), { fen: p.fen, orientation: me, onMove: uci => onMove(uci) });
   anaHere(() => (finished ? { start: p.fen, moves: [...played, ...(wrong.u ? [wrong.u] : [])], color: me } : null)); // only once it is solved or shown
-  $('#prompt').textContent = `${me === 'w' ? 'White' : 'Black'} to move${showTheme ? ': ' + PZ.themeWords(p).slice(0, 2).join(', ') : ''}. Find the best move.`;
+  const task = `${me === 'w' ? 'White' : 'Black'} to move${showTheme ? ': ' + PZ.themeWords(p).slice(0, 1).join('') : ''}. Find the best move.`;
   { const sid = SID; setTimeout(async () => { if (sid !== SID) return; played.push(setup); const mv = await board.play(setup); moveSound(mv); board.enable(me); }, 500); }
-  // a hint marks the piece to move; it counts as a miss for the rating
-  $('#act').innerHTML = '<button type="button" class="alt" id="hintb">Hint</button>';
-  let hintAt = -1, replying = false, hinted = false;
-  $('#hintb').onclick = () => {
-    if (finished || busy || replying) return;
-    failed = true; hinted = true; board.clearMarks();
-    if (hintAt === k) { board.clearArrows(); board.arrow(sol[k], 'good'); $('#msg').className = 'msg warn'; $('#msg').textContent = 'Play the move on the arrow.'; return; }
-    hintAt = k; board.mark(sol[k].slice(0, 2));
-    $('#msg').className = 'msg warn'; $('#msg').textContent = 'The marked piece moves. A hint counts as a miss. Tap again to see the move.';
-    $('#hintb').textContent = 'Show the move';
+  // a hint marks the piece to move, a second one shows the move; it counts as a miss for the rating
+  let hintAt = -1, replying = false, hinted = false, busy = false;
+  const ask = (msg = '') => {
+    bsSet(view, 'ask', { msg, prompt: msg ? '' : task, say: '', small: '', act: btns(['hintb', 'Hint', 'alt']) });
+    $('#hintb').onclick = () => {
+      if (finished || busy || replying) return;
+      failed = true; hinted = true; board.clearMarks();
+      $('#prompt').textContent = '';
+      if (hintAt === k) { board.clearArrows(); board.arrow(sol[k], 'good'); $('#msg').textContent = 'Play the move on the arrow.'; return; }
+      hintAt = k; board.mark(sol[k].slice(0, 2));
+      $('#msg').textContent = 'The marked piece moves. It counts as a miss.';
+    };
   };
-  const finish = solved => {
+  ask();
+  // "Show me": the solution on the same board, one move a tap
+  const show = (from, moves, tail, back) => {
+    showing = true; board.disable(); board.clearMarks();
+    showLine(view, { demo: boardDemo, start: from, moves, me, tail, onDone: onNext, onBack: back });
+  };
+  const finish = (solved, say = '') => {
     finished = true; board.disable();
-    const delta = onResult(solved && !failed);
-    $('#msg').className = 'msg ' + (failed ? 'bad' : 'ok');
-    $('#msg').textContent = failed ? `${hinted ? 'Solved with a hint' : 'Solved on the second try'}. Rating ${delta >= 0 ? '+' : ''}${delta}.` : `Solved! Rating +${delta}.`;
-    if (!failed) sfx.good();
-    $('#why').innerHTML += `<p class="soft">Pattern: ${esc(PZ.themeWords(p).join(', ') || 'tactic')} · puzzle rated ${p.rating}</p>`;
-    $('#act').innerHTML = '<button type="button" id="nx">Next puzzle</button>';
+    const delta = onResult(solved && !failed), theme = PZ.themeWords(p)[0];
+    const how = failed ? `<span>${hinted ? 'Solved with a hint' : 'Solved on the second try'}</span> · ` : '';
+    const small = `${how}<span>Rating ${delta >= 0 ? '+' : ''}${delta}</span>${theme ? ` · <span>Pattern: ${esc(theme)}</span>` : ''}`;
     let gone = false; const nx = () => { if (gone) return; gone = true; onNext(); };
-    $('#nx').onclick = nx;
-    showBelowBoard($('#msg'));
+    const verdict = () => {
+      showing = false;
+      bsSet(view, 'right', { say: say || solveSay(startFen, sol), small, act: btns(['show', 'Show me', 'alt'], ['nx', 'Next']) });
+      $('#nx').onclick = nx;
+      $('#show').onclick = () => show(startFen, sol, '', verdict);
+    };
+    if (!failed) sfx.good();
+    verdict();
     // optional: after a first-try solve, the next puzzle starts by itself
     // (while he analyses it the advance waits, and comes 1.3 s after he is back)
-    if (PREF.auto && !failed) { const sid = SID, tick = () => { if (sid !== SID || !$('#nx')) return; if (ANA) return anaIdle().then(() => setTimeout(tick, 1300)); nx(); }; setTimeout(tick, 1300); }
+    if (PREF.auto && !failed) { const sid = SID, tick = () => { if (sid !== SID || showing || !$('#nx')) return; if (ANA) return anaIdle().then(() => setTimeout(tick, 1300)); nx(); }; setTimeout(tick, 1300); }
   };
-  let busy = false;
+  // after a wrong move: one sentence, "Try again" and "Show me" (which ends this puzzle as a miss)
+  const miss = (say, retry) => {
+    bsSet(view, 'wrong', { say, small: '', act: btns(['show', 'Show me', 'alt'], ['retry', 'Try again']) });
+    $('#retry').onclick = async () => { ask(); if (retry) await retry(); };
+    $('#show').onclick = async () => {
+      finished = true; wrong.u = null; board.clearArrows();
+      const delta = onResult(false);
+      await board.set(posFen, false); board.lastMove(lastUci);
+      show(posFen, sol.slice(k), `<span>Rating ${delta >= 0 ? '+' : ''}${delta}</span>`);
+    };
+  };
   async function onMove(uci) {
     if (finished || busy) return;
+    if ($('#retry')) ask();
     const expected = sol[k];
     const mate = new Chess(board.fen()).isCheckmate();
     if (uci === expected || mate) {
-      board.clearMarks(); board.clearArrows(); if ($('#hintb')) $('#hintb').textContent = 'Hint';
+      board.clearMarks(); board.clearArrows();
       moveSound(new Chess(posFen).move({ from: uci.slice(0, 2), to: uci.slice(2, 4), promotion: uci[4] || 'q' }));
       played.push(uci); k++;
       if (mate || k >= sol.length) return finish(true);
@@ -6574,7 +6596,7 @@ function solvePuzzle(p, { header, note, showTheme, onResult, onNext }) {
       played.push(sol[k]); const mv = await board.play(sol[k]); moveSound(mv); lastUci = sol[k]; k++; replying = false;
       posFen = board.fen();
       if (k >= sol.length) return finish(true);
-      $('#msg').className = 'msg ok'; $('#msg').textContent = 'Good. Keep going.';
+      ask('Good. Keep going.'); $('#msg').classList.add('ok');
       board.enable(me);
       return;
     }
@@ -6582,7 +6604,7 @@ function solvePuzzle(p, { header, note, showTheme, onResult, onNext }) {
     board.disable(); busy = true; wrong.u = uci;
     const after = board.fen(), mv = new Chess(posFen).move({ from: uci.slice(0, 2), to: uci.slice(2, 4), promotion: uci[4] || 'q' });
     moveSound(mv);
-    $('#msg').className = 'msg'; $('#msg').textContent = 'Checking your move…';
+    bsSet(view, 'checking', { msg: 'Checking your move…', prompt: '', say: '', act: '' });
     let mine, reply;
     const sid = SID;
     try {
@@ -6598,36 +6620,18 @@ function solvePuzzle(p, { header, note, showTheme, onResult, onNext }) {
     const stillMate = reply && reply.l[0] && reply.l[0].t === 'm' && w1 > 50 && Math.abs(reply.l[0].v) <= Math.abs(mine.l[0].v);
     if (mateWas ? (stillMate || new Chess(after).isCheckmate()) : (w1 >= 85 && w0 - w1 < 4)) {
       // a second winning move: count it
-      $('#why').innerHTML = '<p class="soft">That wins too, just by a different route than the puzzle had in mind.</p>';
       played.push(uci); wrong.u = null;
-      return finish(true);
+      return finish(true, 'That wins too, by a different road than the puzzle.');
     }
-    sfx.bad(); failed = true; if ($('#hintb')) $('#act').innerHTML = '';
-    const restore = async () => { $('#why').innerHTML = ''; wrong.u = null; await board.set(posFen, false); board.lastMove(lastUci); board.enable(me); };
-    const solutionBtn = () => {
-      $('#show').onclick = () => {
-        board.disable(); $('#act').innerHTML = '';
-        $('#why').innerHTML = '<div class="helpbox"><p><b>The solution</b></p><div id="sd"></div></div>';
-        boardDemo($('#sd'), { start: posFen, moves: sol.slice(k), me, firstLast: lastUci })(0);
-        finished = true;
-        const delta = onResult(false);
-        $('#msg').className = 'msg bad'; $('#msg').textContent = `Step through the solution with ◀ ▶. Rating ${delta}.`;
-        $('#act').innerHTML = '<button type="button" id="nx">Next puzzle</button>'; $('#nx').onclick = onNext;
-        showBelowBoard($('#msg'));
-      };
-    };
+    sfx.bad(); failed = true;
+    const restore = async () => { wrong.u = null; board.clearArrows(); await board.set(posFen, false); board.lastMove(lastUci); board.enable(me); };
     const san = mv.san;
     if (w1 >= 40) {
       // not a bad move, just not the strongest: no explanation, so the puzzle isn't spoiled
       await restore();
-      $('#msg').className = 'msg warn';
-      $('#msg').textContent = `${san} is not bad, but there is something much stronger. Look again.`;
-      $('#act').innerHTML = '<button type="button" class="alt" id="show">Show solution</button>';
-      solutionBtn();
-      showBelowBoard($('#msg'));
-      return;
+      return miss(`${san} is not bad, but there is something much stronger.`);
     }
-    // a bad move: explain why on the board, without giving away the solution
+    // a bad move: one reason, without giving away the solution
     const bestSan = mine ? uciToSan(posFen, mine.l[0].pv[0]) : '';
     const solSan = uciToSan(posFen, sol[k]);
     let why = [];
@@ -6637,16 +6641,9 @@ function solvePuzzle(p, { header, note, showTheme, onResult, onNext }) {
       const x = ev ? explain(mini, ev) : null;
       if (x && ev.kind !== 'missed') why = lessBest(x, bestSan, solSan).filter(l => !/^You were |forced mate|mate in \d/i.test(l));
     }
-    const pv = reply ? (reply.l[0].pv || []).slice(0, 6) : [];
-    if (!why.length && pv.length) why = [`His best answer is ${uciToSan(after, pv[0])}.`];
-    $('#msg').className = 'msg bad';
-    $('#msg').textContent = `${san} is a mistake: your winning chances drop from ${Math.round(w0)}% to ${Math.round(w1)}%.`;
-    $('#why').innerHTML = `<div class="helpbox warn"><p><b>Why ${esc(san)} doesn't work</b></p>${why.map(l => `<p>${esc(l)}</p>`).join('')}${pv.length ? '<div id="demoBad"></div><p class="soft">Red arrows are his moves. Step with ◀ ▶.</p>' : ''}</div>`;
-    $('#act').innerHTML = '<button type="button" class="alt" id="show">Show solution</button><button type="button" id="retry">Try again</button>';
-    $('#retry').onclick = async () => { $('#act').innerHTML = ''; $('#msg').textContent = ''; await restore(); };
-    solutionBtn();
-    if (pv.length) await boardDemo($('#demoBad'), { start: after, moves: pv, me, firstLast: uci })(0);
-    showBelowBoard($('#msg'));
+    const pv = reply ? reply.l[0].pv || [] : [];
+    miss(oneSentence(why.filter(concrete), 17) || (pv.length && moveSay(after, pv[0], false)) || oneSentence(why, 17) || `${san} is a mistake: your winning chances drop from ${Math.round(w0)}% to ${Math.round(w1)}%.`, restore);
+    if (pv.length) board.arrow(pv[0], 'bad');
   }
 }
 
@@ -8356,7 +8353,7 @@ function anaBoard(root, { start, startLast = null, color = 'w', back = 'train', 
     };
   };
   /* ----- the options (the ⚙ in the top bar): what the board shows of the engine; each switch is a pref, applied at once ----- */
-  $('.topbar .bsz').insertAdjacentHTML('beforebegin', `<button type="button" class="aopt" aria-haspopup="true" aria-label="${esc(trNow(LT.options))}" title="${esc(trNow(LT.options))}"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M12 3v3M12 18v3M3 12h3M18 12h3M5.6 5.6l2.1 2.1M16.3 16.3l2.1 2.1M18.4 5.6l-2.1 2.1M7.7 16.3l-2.1 2.1"/></svg></button>`);
+  $('.topbar .bsz').insertAdjacentHTML('beforebegin', `<button type="button" class="aopt" aria-haspopup="true" aria-label="${esc(trNow(LT.options))}" title="${esc(trNow(LT.options))}"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M12 3v3M12 18v3M3 12h3M18 12h3M5.6 5.6l2.1 2.1M16.3 16.3l2.1 2.1M18.4 5.6l-2.1 2.1M7.7 16.3l-2.1 2.1"/></svg><em class="lbl">${esc(LT.options)}</em></button>`);
   const applyOpts = () => {
     $('#evrow').style.display = evOn() ? '' : 'none';
     paintExpl();
@@ -8369,7 +8366,7 @@ function anaBoard(root, { start, startLast = null, color = 'w', back = 'train', 
     <button type="button" class="alt" id="ashare"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="18" cy="5.5" r="2.6"/><circle cx="6" cy="12" r="2.6"/><circle cx="18" cy="18.5" r="2.6"/><path d="M8.3 10.8l7.4-4.1M8.3 13.2l7.4 4.1"/></svg><span>${esc(SHT.titleAna)}</span></button>
     <button type="button" class="alt" id="ahide">${esc(engOn() ? LT.hideEngine : LT.showEngine)}</button>
     <div class="list">${optRows.map(([k, t, sub]) => `<button type="button" class="item nochev sw" data-ao="${k}" role="switch" aria-checked="${PREF[k] !== false}"${k !== 'anaEngine' && k !== 'anaExplorer' && !engOn() ? ' aria-disabled="true"' : ''}><span><b>${esc(LT[t])}</b><br><small>${esc(LT[sub])}</small></span><span class="switch"><i></i></span></button>`).join('')}</div></div>`;
-  const closeOpts = () => { const o = $('#aopts'); if (o) { o.remove(); const b = $('.topbar .aopt'); if (b) b.focus(); } };
+  const closeOpts = () => { const o = $('#aopts'); if (o) { o.remove(); const b = $('.topbar .tmb'); if (b) b.focus(); } };
   const paintOpts = () => { const o = $('#aopts'); if (o) { const f = document.activeElement && document.activeElement.dataset ? document.activeElement.dataset.ao : null; o.innerHTML = optHtml(); const n = f && o.querySelector(`[data-ao="${f}"]`); (n || o.querySelector('#aoptx')).focus(); } };
   const setOpt = (k, v) => { setPref(k, v); applyOpts(); if (k === 'anaEngine' && v) startEngine(); else show(); paintOpts(); };
   $('.topbar .aopt').onclick = () => {
@@ -10730,10 +10727,13 @@ async function bootWarm(rep, url) {
   // PC: the arrow keys step through the game, the analysis line or a shown line
   document.addEventListener('keydown', e => {
     if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight' || /input|textarea/i.test((e.target && e.target.tagName) || '')) return;
-    const ids = e.key === 'ArrowLeft' ? ['#prev', '#aprev', '#sb', '.demo .dp'] : ['#nextm', '#anext', '#sf', '.demo .dn'];
+    const ids = e.key === 'ArrowLeft' ? ['#prev', '#aprev', '#sb', '#showback', '.demo .dp'] : ['#nextm', '#anext', '#sf', '#shownext', '.demo .dn'];
     for (const q of ids) { const b = document.querySelector(q); if (b && b.offsetParent && !b.disabled) { e.preventDefault(); b.click(); return; } }
   });
   // PC: Enter = the screen's primary button, H = the hint, Esc = back (js/keys.js); Enter waits while the board takes his move
+  installMenu(); // the top bar's "..." (before the keys: its Esc is its own)
+  window.addEventListener('resize', barPaint);
+  if (document.fonts && document.fonts.ready) document.fonts.ready.then(barPaint);
   installKeys({ root: view, boardWaits: () => !!(board && board.inputOn && !board.free) }); // (board.free: the review's board takes a move any time, it does not wait for his)
   // Analyze from here: the top bar's button (or A) opens the analysis board over the screen; the button shows while the screen gives a position
   document.addEventListener('click', e => { if (e.target.closest('.topbar .ana')) { e.preventDefault(); anaOpen(); } else if (e.target.closest('.topbar .flip')) { e.preventDefault(); flipNow(); } else if (e.target.closest('.topbar .shr')) { e.preventDefault(); shareNow(); } });

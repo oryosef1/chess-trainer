@@ -49,7 +49,7 @@ html[data-look=study] .pagehead{margin-bottom:14px}
 html[data-look=study] .topbar .cnt,html[data-look=study] #moveinfo,html[data-look=study] .evn,html[data-look=study] .hero.next .eyebrow [data-count],
 html[data-look=study] .hero.next .nxmin,html[data-look=study] .plan .tag,html[data-look=study] .lvchip [data-count],
 html[data-look=study] .res,html[data-look=study] .syncpill .pct,html[data-look=study] .ckb{font-family:var(--f-num);font-variant-numeric:tabular-nums}
-html[data-look=study] .topbar .cnt{font-size:calc(13px*var(--desk-scale,1));font-weight:600;color:var(--soft)}
+html[data-look=study] .topbar .cnt{font-weight:600;color:var(--soft)}
 html[data-look=study] #moveinfo{font-size:calc(13px*var(--desk-scale,1))}
 
 /* ---- buttons: primary graphite, .alt paper with a 1px line, the next step (the hero's and the action bar's primary) in highlighter.
@@ -137,8 +137,7 @@ html[data-look=study] .tabs a[aria-current=page]::before{content:"";position:abs
 
 /* ---- top bar */
 html[data-look=study] .topbar{border-bottom:var(--line-w) solid var(--line)}
-html[data-look=study] .topbar .tt b{font-size:calc(15px*var(--desk-scale,1));font-weight:600}
-html[data-look=study] .topbar .bsz{color:var(--soft);font-weight:500}
+html[data-look=study] .topbar .tt b{font-weight:600}
 
 /* ---- Today: the level chip, the hero ("Next"), the hours and the plan as a table */
 html[data-look=study] .lvchip{background:var(--surface);border:var(--line-w) solid var(--line);font-weight:600;padding:4px 10px 4px 4px}
