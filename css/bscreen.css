@@ -12,6 +12,14 @@ body.tx-l .bs .bsay :is(.prompt,.msg,.say,p){font-size:calc(20px*var(--desk-scal
 body.session .panel.bs > #act > *,body.session .panel.bs > #act > a > button{font-size:calc(17px*var(--desk-scale,1));font-weight:700;text-transform:none;letter-spacing:0}
 html.rtl .bs .bsay .say{unicode-bidi:plaintext}
 
+/* a lesson beside its board (the rook course): text to read, not a question */
+.bs .rcless{display:flex;flex-direction:column;gap:12px;padding-bottom:12px;line-height:1.4}
+.bs .rcless > *{margin:0}
+.bs .rcless :is(p,b,span,.chips button){font-size:calc(17px*var(--desk-scale,1));line-height:1.4}
+.bs .rcless p.soft{font-size:calc(14px*var(--desk-scale,1))}
+.bs .rcless p{margin:0}
+body .panel.bs .rcless .helpbox{background:none;border:0;border-radius:0;box-shadow:none;margin:0;padding:0;display:flex;flex-direction:column;gap:8px}
+
 /* a line's moves: one row that scrolls sideways; reasons and notes are plain text here, not boxes */
 .bs > .linemoves{flex:none;white-space:nowrap;overflow-x:auto;scrollbar-width:none;margin:-8px 0 8px;font-size:calc(14px*var(--desk-scale,1));line-height:1.3}
 .bs > .linemoves::-webkit-scrollbar{display:none}

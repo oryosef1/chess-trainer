@@ -79,6 +79,8 @@ const FIT = new WeakMap();
 // too long for one line: the part after ':' or '(' goes into the menu's first line, then the type gets smaller
 function fitTitle(b) {
   if (!b.clientWidth) return;
+  const he = !b.querySelector('.tmore') && trNow(b.textContent); // translated whole, before a cut: the dictionary has no half titles
+  if (he && he !== b.textContent) b.textContent = he;
   const key = `${b.textContent}|${b.parentElement.clientWidth}`;
   if (FIT.get(b) === key) return;
   b.classList.remove('t17', 't14');
