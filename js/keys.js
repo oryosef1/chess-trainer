@@ -1,5 +1,5 @@
 // Keys on a computer (UX review 2026-12-17, finding 3): Enter presses the screen's primary button, H the hint, Esc a [data-esc] button (a state of the screen,
-// such as a shown line) or else the top bar's back or close,
+// such as a shown line) or else the top bar's or the page's back or close,
 // A the top bar's "Analyze from here" (where the screen shows it; it works while the board waits for his move too), F its Flip board.
 // Never while he types in a field, never a key held down; Enter never while the board waits for his move (no key answers for him).
 // A dialog (the roast, the look picker) keeps its own keys; the "Leave?" bar takes only Esc (Stay). Each key shows in its button's title.
@@ -47,7 +47,7 @@ export const hintButton = root => [...root.querySelectorAll(HINT)].find(usable) 
 export function backButton() {
   const lb = document.getElementById('leavebar'); if (lb) return lb.querySelector('#lstay');
   // a button marked data-esc leaves a state of the screen first (the review's "Back to the game" from a shown line), then the top bar's back
-  for (const q of ['[data-esc]', '.topbar .x', '.pagehead a.back']) { const b = [...document.querySelectorAll(q)].find(q === '[data-esc]' ? usable : shown); if (b) return b; }
+  for (const q of ['[data-esc]', '.topbar .x', '.pagehead a.back', 'main#view > .t2 .t2back']) { const b = [...document.querySelectorAll(q)].find(q === '[data-esc]' ? usable : shown); if (b) return b; }
   return null;
 }
 // (in the top bar's closed menu: usable while its bar is on screen)

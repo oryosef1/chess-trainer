@@ -72,6 +72,7 @@ import { todayHtml, playHtml, doneHtml, profileButton, backButton } from './toda
 import * as GU from './gamesui.js';
 import * as LU from './learnui.js';
 import * as PU from './profileui.js';
+import * as SG from './settingsui.js';
 import { chaptersOf, linesIn, pickNew as pickOpening, nextStep as openingStep, followUp, firstSentence } from './openpage.js';
 import { openingsHtml, openingHtml, moreHtml, reviewLabel, nextReason, textReason, findHimHtml, savedHtml, opponentHtml } from './openui.js';
 import { weekSummary, offerWeek, keepWeek, goalFirst } from './weekly.js';
@@ -594,7 +595,7 @@ function vWelcome() {
       <input id="ccr" inputmode="numeric" placeholder="${esc(trNow('for example 1200'))}" autocomplete="off" class="field" value="${S.meta.selfRating || ''}">
       <p class="soft">Puzzles and the engine start at your level. If you don't know, leave it empty.</p>
       <div class="row"><button type="button" id="ccgo">Start</button></div><p class="msg bad" id="ccmsg"></p>
-      <p class="soft" id="welli"><span>Playing on Lichess?</span> <a href="#settings">Set your Lichess username in Settings</a>.</p>
+      <p class="soft" id="welli"><span>Playing on Lichess?</span> <a href="#settings-games">Set your Lichess username in Settings</a>.</p>
       <details class="helpbox" style="margin-top:12px"><summary><b>Bring over progress from a backup file</b></summary><p>Replaces this profile's progress with the backup's.</p><div id="bkin"></div></details></div></section>`;
   const done = () => { const h = S.games.length && !S.meta.introDone ? '#intro-1' : '#today'; if (location.hash === h) route(); else location.hash = h; };
   const go1 = async () => {
@@ -1311,6 +1312,8 @@ function cleanup() { ANAFN = null; DEMO = null; NAVP = null; ONFLIP.clear(); if 
 const NEW_FEATURES = ['surprise', 'refute', 'convert', 'rush', 'vision', 'blind', 'see', 'spar', 'models', 'dtree', 'trades', 'rookend', 'dragon', 'grtree'];
 // nav: a real navigation (a hashchange, go(), leaving a session) animates; 1 = deeper, -1 = shallower. A redraw (routeIdle, a language change) passes nothing.
 let lastDepth = 0, routed = false;
+// the address before this one, noted in each Settings page's history entry: its Back goes the way he came (wireUp)
+let HERE = '', FROM = '';
 function route(nav) {
   routed = true; LIVE_SESS = null; // (a session's history entry belongs to the session that pushed it: see pushSess)
   closeShare(); // (a Share sheet opened from the Games list: Back or another page takes it away with the page)
@@ -1328,6 +1331,8 @@ function route(nav) {
   for (const a of document.querySelectorAll('.tabs a')) a.toggleAttribute('aria-current', a.getAttribute('href') === '#' + tab);
   for (const a of document.querySelectorAll('.tabs a')) if (a.hasAttribute('aria-current')) a.setAttribute('aria-current', 'page');
   const [name, ...args] = h.split('-');
+  if (h !== HERE) { FROM = HERE; HERE = h; }
+  if (name === 'settings' && history.state && history.state.from === undefined) try { history.replaceState({ ...history.state, from: FROM }, '', location.href); } catch (e) { /* not allowed here */ }
   if (name !== 'fix' && name !== 'intro') S.introNext = null;   // the intro's "find better" detour ends when the intro or the fix screen is left
   if (HOLD_ROUTES.includes(name)) holdEngine();
   if (NEW_FEATURES.includes(name) && !(S.meta.seenFeat || []).includes(name)) { S.meta.seenFeat = [...(S.meta.seenFeat || []), name]; saveMeta(); }
@@ -1335,6 +1340,7 @@ function route(nav) {
   Object.assign(views, PERSON.views);
   if (!hasRep() && ['caro', 'white', 'dtree', 'caroline', 'whiteline', 'dline', 'dragon', 'dragonline', 'grtree', 'grline', 'najdorf', 'najline', 'spar', 'surprise', 'prep'].includes(name)) vNoRep();
   else if (['caro', 'caroline', 'dragon', 'dragonline', 'grtree', 'grline', 'dtree', 'dline', 'najdorf', 'najline'].includes(name) && TREES[name.startsWith('dragon') ? 'dragon' : name.startsWith('gr') ? 'gr' : name.startsWith('caro') ? 'caro' : name.startsWith('naj') ? 'najdorf' : 'd'].off) location.replace('#openings'); // (replace: Back must not land on the address that sends him on again)
+  else if (h === 'me-data') location.replace('#settings-data'); // (Your data lives in Settings since step 6)
   else if (!deskSplit(h, views)) (views[name] || vToday)(...args);
   window.scrollTo(0, 0);
   roastCheck(); fpNotice();
@@ -1346,7 +1352,7 @@ function route(nav) {
 function routeIdle() {
   if (!routed || inSession || S.guard) return; // (not before the start draws the first screen: it has the data then)
   if (SPLIT && SPLIT.hash === curHash()) return deskRefreshSoon(); // a computer's list beside its detail: the list alone, in place
-  if (view.querySelector('.topbar, .t2[data-page="opening"]')) return; // (nor an opening's page: a redraw would lose his place in a chapter)
+  if (view.querySelector('.topbar, .t2[data-page="opening"], .t2[data-page^="settings"], .t2[data-page="import"]')) return; // (nor a page he types in, or an opening's: a redraw would lose his place)
   route();
 }
 
@@ -1373,7 +1379,7 @@ function deskSplit(h, views) {
   const aside = document.createElement('aside');
   aside.className = 'dsk-list'; aside.dataset.list = sp.list; aside.setAttribute('aria-label', sp.list === 'games' ? 'Games' : sp.list === 'skills' ? 'Skills' : 'Me');
   aside.append(...view.childNodes);
-  const href = '#' + (det[0] === 'game' ? det.slice(0, 2) : det).join('-'); // (the whole game is still that game's row)
+  const href = '#' + (det[0] === 'game' ? det.slice(0, 2) : det[0] === 'settings' ? ['settings'] : det).join('-'); // (the whole game is still that game's row, a page of Settings the Settings row)
   for (const a of aside.querySelectorAll('a[href]')) if (a.getAttribute('href') === href) { a.setAttribute('aria-current', 'true'); a.classList.add('dsk-cur'); }
   // st: where the list is scrolled (an element taken off the page and put back starts at its top: the detail draws itself again)
   // auto: the game Games picked by itself, picked again once if the games were still being classified (S.clsStale) at the first paint
@@ -9523,9 +9529,8 @@ function detailsRows() {
     row('me-ratings', 'Ratings', `<span>Puzzles ${P.rating} · calculation ${S.meta.calc.rating}</span>`),
     row('me-level', 'Level and rank', `<span>${esc(SX.lvText(lv))}</span> · <span>${esc(rk.name)}</span>`),
     ...(hasRep() ? [row('me-lines', 'Lines', '<span>Your opening lines learned</span>')] : []),
-    row('me-data', 'Your data', '<span>Backup, and your Chess.com account</span>'),
     row('extras', 'Extras', '<span>Play the coach, the boss, rush, trophies and more</span>'),
-    row('settings', 'Settings', '<span>Hours a day, look, sounds, account</span>'),
+    row('settings', 'Settings', '<span>Training, board, look, account and your data</span>'),
   ];
 }
 // Past weeks: the calendar weeks, named by their dates (js/stats.js calWeeks): the bars and the rows read the same weeks, and each row opens its roast
@@ -9731,19 +9736,6 @@ function meSub(sub) {
   }
   if (sub === 'lines' && hasRep()) {
     view.innerHTML = `${head('Lines')}<section class="card" id="me-lines" style="margin-top:12px"><div class="stat">${activeTrees().map(T => `<div><b class="num">${treeLearned(T).length}/${T.P.length}</b>${esc(T.key === 'white' ? 'White lines' : T.key === 'najdorf' ? 'Open Sicilian lines' : T.key === 'd' ? (TREES.gr.off ? 'Black vs 1.d4 lines' : 'Slav lines') : T.name + ' lines')}</div>`).join('')}</div></section>`;
-    return;
-  }
-  if (sub === 'data') {
-    view.innerHTML = `${head('Your data')}<div style="margin-top:12px"></div>
-  <section class="card"><h2>Your data</h2><p class="note">${acctHtml()}. ${S.games.length} games, ${S.imported.size} imported here. Progress is saved ${store.storageMode() === 'db' ? 'to your Google account' : 'only until you close this page'}.</p>
-  <div class="row"><button type="button" class="alt" id="cp">Copy backup</button><button type="button" class="alt" id="exp">Save backup file</button></div><p class="msg" id="emsg"></p></section>
-`;
-  const payload = () => JSON.stringify({ exported: new Date().toString(), meta: S.meta, reviews: S.reviews, deck: { ...S.deck, ...Object.fromEntries(Object.entries(S.cards).map(([k, m]) => [store.cardsDocId(k), store.packCards(k, m)])) }, games: exportable(S.games, S.imported) }); // a game still being analysed is in S.queue, not here
-  $('#exp').onclick = async () => {
-    try { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([payload()], { type: 'application/json' })); a.download = `chess-trainer-backup-${localDate()}.json`; document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 2000); $('#emsg').textContent = 'Backup saved.'; }
-    catch (e) { $('#emsg').textContent = 'Not saved: ' + (e.code || e.message) + '. Use Copy instead.'; }
-  };
-  $('#cp').onclick = async () => { try { await navigator.clipboard.writeText(payload()); $('#emsg').textContent = 'Copied.'; } catch (e) { $('#emsg').textContent = 'Copy failed.'; } };
     return;
   }
   go('me');
@@ -10182,7 +10174,7 @@ const creditsCard = () => {
 };
 function setCard() {
   const on = classicBoard(PREF.board);
-  return `<section class="card" id="setcard"><h2>Board and pieces</h2><div class="setgal">${setTiles()}</div>
+  return `<section class="card" id="setcard"><div class="setgal">${setTiles()}</div>
     <h3 class="sectitle">Piece shape</h3><div class="opts two" id="shapeopts">${shapeChips()}</div>
     ${shapeCredit()}
     <div class="list skinsw"><button type="button" class="item nochev sw" data-sw="setSkin" role="switch" aria-checked="${!!PREF.setSkin}"><span><b>Match the app to the set</b><br><small>The whole app in the set's colours and heading font</small></span><span class="switch"><i></i></span></button></div>
@@ -10297,108 +10289,109 @@ function syncModeBtn() {
   b.innerHTML = `${dark ? MOON : SUN}<span data-notr>${esc(word)}</span>`; b.setAttribute('aria-label', label); b.title = label; b.dataset.mode = PREF.mode; b.dataset.now = dark ? 'dark' : 'light';
 }
 try { new MutationObserver(syncModeBtn).observe(document.documentElement, { attributes: true, attributeFilter: ['lang'] }); } catch (e) { /* old browser */ } // the language changed: the label follows
-function vSettings() {
-  const opt = (k, v, label, extra = '') => `<button type="button" class="opt ${PREF[k] === v ? 'on' : ''}" data-k="${k}" data-v="${v}" aria-pressed="${PREF[k] === v}">${extra}<span>${label}</span></button>`;
-  const sw = (k, label, sub) => `<button type="button" class="item nochev sw" data-sw="${k}" role="switch" aria-checked="${!!PREF[k]}"><span><b>${label}</b><br><small>${sub}</small></span><span class="switch"><i></i></span></button>`;
-  const cur = store.currentProfile(), plist = S.profiles && S.profiles.length ? S.profiles : [{ id: '', name: 'Me' }];
-  const profOn = store.storageMode() === 'db' && S.profilesOk;
-  loadPreviewFonts();
-  view.innerHTML = `${topbar('Settings', { close: 'me' })}
-  <section class="card" id="lookcard" style="margin-top:8px"><h2>Look</h2><div class="lookopts">${LOOK_IDS.map(lookOpt).join('')}</div>
-    <h3 class="sectitle">Colours</h3><p class="note" style="margin:0 0 8px">Light, dark, or the phone's own setting. It applies to every look and every set.</p><div class="opts" id="modeopts">${[['auto', 'Auto'], ['light', 'Light'], ['dark', 'Dark']].map(([v, l]) => opt('mode', v, l, `<b class="aa" data-notr>${v === 'auto' ? '◐' : v === 'light' ? '○' : '●'}</b>`)).join('')}</div></section>
-  ${soundsCard()}
-  <section class="card" id="hourscard"><h2>Training a day</h2><div class="chips" id="hrsset" role="group" aria-label="Training a day">${PL.HOURS.map(h => `<button type="button" data-h="${h}" class="${h === dayHours() ? 'on' : ''}" aria-pressed="${h === dayHours()}">${getLang() === 'he' ? heHours(h) : h === 0.5 ? '30 min' : h === 1 ? '1 hour' : h + ' hours'}</button>`).join('')}</div>
-    <p class="note" style="margin-top:8px">Fewer hours give fewer and shorter steps: learning first, then games.</p></section>
-  ${coachCard()}
-  ${!profOn ? `<p class="note" style="margin-top:8px">${store.storageMode() === 'db' ? 'Profiles could not be loaded right now. Reopen the app to manage them.' : 'Profiles need you to be signed in.'}</p>` : ''}
-  <section class="card" ${profOn ? '' : 'hidden'}><h2>Profiles</h2><div class="list" id="profs">
-    ${plist.map(p => `<button type="button" class="item nochev" data-prof="${esc(p.id)}">${pi(p.id === cur ? 'wk' : 'wp')}<span><b>${esc(p.name)}</b>${p.id === cur ? ' <span class="tag win">Active</span>' : ''}<br><small>${p.id === cur ? acctHtml('span') : 'Tap to switch'}</small></span></button>`).join('')}
-    <button type="button" class="item nochev" id="addprof">${pi('wq')}<span><b>Add a profile</b><br><small>For someone else using this Google account</small></span></button>
-  </div>
-  <div id="profform"></div>
-  <p class="note" style="margin-top:8px">Each profile has its own games, progress and settings for openings. Anyone signed in with this Google account can open every profile. Someone with their own Google account doesn't need a profile: they sign in with their own.</p></section>
-  <div class="setprev"><div class="board" id="b"></div></div>
-  ${setCard()}
-  <section class="card"><h2>Text size</h2><div class="opts two">${opt('text', 'm', 'Normal', '<b class="aa" data-notr>Aa</b>')}${opt('text', 'l', 'Large', '<b class="aa big2" data-notr>Aa</b>')}</div></section>
-  <section class="card"><h2>Comfort</h2><div class="list">
-    ${sw('sound', 'Sounds', 'Moves, right and wrong answers')}
-    ${sw('vibe', 'Vibration', 'A short buzz on right and wrong answers (Android)')}
-    ${sw('coords', 'Coordinates', 'Letters and numbers on the board edge')}
-    ${sw('coach', 'Show the coach', "The knight beside the coach's words and on end screens")}
-    ${sw('auto', 'Next puzzle automatically', 'After a first-try solve, the next puzzle starts by itself')}
-    <button type="button" class="item nochev sw" id="rules" role="switch" aria-checked="${!!gameRules()}"><span><b>Game rules</b><br><small>Review your last game before the next one, stop after 2 losses, 1 hour break after a loss. For this profile.</small></span><span class="switch"><i></i></span></button>
-  </div><p class="note" style="margin-top:8px">Board size: tap the size button at the top of any board screen (Auto, L, M, S).</p></section>
-  <section class="card"><h2>Speed of his moves</h2><div class="opts">${[['f', 'Fast', '0.25 s'], ['n', 'Normal', '0.7 s'], ['s', 'Slow', '1.2 s']].map(([v, l, t]) => opt('speed', v, l, `<b class="aa">${t}</b>`)).join('')}</div>
-    <p class="note" style="margin-top:8px">How long the board waits between moves when it plays his side of a line, and in the replay from move 1.</p></section>
-  <section class="card" ${hasRep() ? '' : 'hidden'}><h2>New opening moves a day</h2><div class="opts" id="nmopts">${[15, 25, 40].map(n => `<button type="button" class="opt ${newLimit() === n ? 'on' : ''}" data-nm="${n}" aria-pressed="${newLimit() === n}"><b class="aa">${n}</b><span>${n === 25 ? 'Usual' : n < 25 ? 'Slower' : 'Faster'}</span></button>`).join('')}</div>
-    <p class="note" style="margin-top:8px">How many new moves of your lines you learn each day. It halves when 60 moves are due and stops at 120. Each move comes back again and again, further apart as you know it better.</p></section>
-  <section class="card" id="leadcard" ${hasRep() ? '' : 'hidden'}><h2>Lead-in moves</h2><div class="opts two">${opt('leadin', 'me', 'I play them')}${opt('leadin', 'auto', 'Played for me')}</div>
-    <p class="note" style="margin-top:8px">The moves before the part of a line you are learning or reviewing. I play them: you play your own moves from the first move, and his replies are played for you. Played for me: the start plays itself and you only enter the new moves. A slip in the lead-in shows the right move and does not hurt your review schedule.</p></section>
-  <section class="card" id="gamescard"><h2>Games to bring in</h2>${srcCard()}<div class="opts two" id="gmopts">${[['rapid', 'Rapid only', 'Ten minutes and up'], ['blitz', 'Rapid and blitz', 'From three minutes']].map(([k, t, sub]) => `<button type="button" class="opt ${gamesMode() === k ? 'on' : ''}" data-gm="${k}" aria-pressed="${gamesMode() === k}"><b>${t}</b><span>${sub}</span></button>`).join('')}</div>
-    <p class="note" style="margin-top:8px" id="gmnote">${LI.sourceOf(S.meta) === 'chesscom' ? 'Which of your Chess.com games are imported and arrive by themselves. Bullet never comes in. Games already in your list stay.' : 'Which of your games are imported and arrive by themselves. Bullet never comes in. Games already in your list stay.'}</p>
-    <div class="list" style="margin-top:10px"><button type="button" class="item nochev sw" id="fpcount" role="switch" aria-checked="${fpCountThem()}"><span><b>${esc(FP.T.setting)}</b><br><small>${esc(FP.T.settingSub)}</small></span><span class="switch"><i></i></span></button></div></section>
-  <section class="card"><h2>Language</h2><div class="opts two" id="langs" data-notr><button type="button" data-l="en" class="opt ${getLang() === 'en' ? 'on' : ''}"><b class="aa">En</b><span>English</span></button><button type="button" data-l="he" class="opt ${getLang() === 'he' ? 'on' : ''}"><b class="aa">עב</b><span>עברית</span></button></div>
-    <p class="note" data-notr style="margin-top:8px">${getLang() === 'he' ? 'התפריטים, השיעורים, הסיומים, הפתיחות שלך וההסברים בסקירת המשחקים בעברית. רק שמות של שחקנים ושל פתיחות נשארים באנגלית.' : 'Menus, lessons, endgames, your opening lines and game-review explanations switch to Hebrew. Only names of players and openings stay in English.'}</p></section>
-  <section class="card" id="engcard"><h2>Engine</h2>
-    <div class="opts two">${['full', 'lite'].map(k => `<button type="button" class="opt ${engine.wanted() === k ? 'on' : ''}" data-eng="${k}" aria-pressed="${engine.wanted() === k}"><b class="aa">${k === 'full' ? 'Full' : 'Lite'}</b><span>${k === 'full' ? 'Strongest · 100 MB once' : 'Small · fast'}</span></button>`).join('')}</div>
-    <p class="note" id="engstat" style="margin-top:8px"></p>
-    <div class="row"><button type="button" class="alt" id="engtest">Test it on this device</button></div></section>
-  <section class="card" id="namecard"><h2>Chess.com username</h2><p class="note">Your games are found by this name.</p>
-    <input id="ccn" class="field" autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="Chess.com username" value="${esc(USER)}">
-    <div class="row"><button type="button" class="alt" id="ccnsave">Save</button></div><p class="msg" id="ccnmsg"></p></section>
-  <section class="card" id="remindcard"><h2>Daily reminder</h2>${remindHtml('remind-s')}<p class="note">Saves a calendar file with one event a day. Open it to add it to your calendar. Nothing is sent anywhere.</p></section>
-  <section class="card"><h2>Account</h2><p class="note">Signed in as <b>${esc((store.user && store.user.email) || '')}</b>. ${acctHtml()}. These settings are kept on this device; your training progress is in your Google account.</p>
-    <div class="row"><button type="button" class="alt" id="sout">Sign out</button></div>
-    <details class="helpbox" style="margin-top:12px"><summary><b>Bring over progress from a backup file</b></summary><p>Replaces this profile's progress with the backup's.</p><div id="bkin2"></div></details></section>
-  ${creditsCard()}
-  ${DELDATA ? `<section class="card" id="delcard"><h2>Delete my data</h2><p class="note">Deletes this profile's games, reviews and opening cards from your account and signs you out. Backup files you saved stay where you put them.</p><div class="row"><button type="button" class="alt" id="deldata">Delete my data</button></div><div id="delbox"></div></section>` : ''}`;
-  const FEN = 'r1bqkb1r/pppp1ppp/2n2n2/4p2Q/2B1P3/8/PPPP1PPP/RNB1K1NR w KQkq - 4 4';
-  const draw = () => { if (board) board.destroy(); board = new Board($('#b'), { fen: FEN, orientation: 'w' }); board.lastMove('d1h5'); board.arrow('h5f7', 'good'); };
+/* ---- Settings (docs/specs/2026-12-22-ui-plan.md, step 6; js/settingsui.js draws them): the first page (#settings) and one page per group
+   (#settings-<sub>). A setting applies at once and is kept where it always was: PREF on this device, S.meta per profile. ---- */
+const SET_FEN = 'r1bqkb1r/pppp1ppp/2n2n2/4p2Q/2B1P3/8/PPPP1PPP/RNB1K1NR w KQkq - 4 4'; // (the preview board, and the engine's test position)
+const hoursLabel = h => (getLang() === 'he' ? heHours(h) : h === 0.5 ? '30 min' : h === 1 ? '1 hour' : `${h} hours`);
+// what each row of the first page says under its title: the value in use
+function settingsValues() {
+  const he = getLang() === 'he', t = w => `<span>${w}</span>`, n = w => `<span data-notr>${esc(w)}</span>`, join = xs => xs.join(' · ');
+  const set = PREF.set, named = setList().find(x => x.id === set), mail = (store.user && store.user.email) || '';
+  return {
+    training: n(he ? `${heHours(dayHours())} ביום` : `${hoursLabel(dayHours())} a day`),
+    board: set === 'look' ? t("The look's own") : set === 'classic' ? n(he ? 'קלאסי' : 'Classic') : n(setName(set, named ? named.name : set)),
+    look: join([n(LOOKS[PREF.look].name), t(MODE_WORD[PREF.mode] || 'Auto'), ...(PREF.text === 'l' ? [t('Large text')] : [])]),
+    sound: join([t(PREF.sound ? 'Sounds on' : 'Sounds off'), `${t('Coach')}: ${n(VNAME[PREF.voice || 'classic'][he ? 'he' : 'en'])}`]),
+    games: join([LI.sitesOf(S.meta).some(k => (k === 'lichess' ? liUser() : USER)) ? acctHtml('span') : t('No username yet'), t(gamesMode() === 'rapid' ? 'Rapid only' : 'Rapid and blitz')]),
+    language: n(he ? 'עברית' : 'English'),
+    data: mail ? n(mail) : t('Not signed in'),
+    engine: t(engine.wanted() === 'full' ? 'Full engine' : 'Lite engine'),
+  };
+}
+// Back to the page above this one: the way he came, when he came from there (the history keeps its order), else that page itself
+function wireUp(parent) {
+  const b = view.querySelector(':scope > .t2 .t2back');
+  if (b) b.onclick = () => (history.state && history.state.from === parent ? history.back() : location.replace('#' + parent));
+}
+// the backup file's content (a game still being analysed is in S.queue, not here)
+const backupJson = () => JSON.stringify({ exported: new Date().toString(), meta: S.meta, reviews: S.reviews, deck: { ...S.deck, ...Object.fromEntries(Object.entries(S.cards).map(([k, m]) => [store.cardsDocId(k), store.packCards(k, m)])) }, games: exportable(S.games, S.imported) });
+// what one page of settings is drawn from
+function settingsData(sub) {
+  const o = { prefs: PREF, backLabel: trNow('Back') };
+  if (sub === 'training') Object.assign(o, { hours: PL.HOURS.map(h => ({ h, on: h === dayHours(), label: hoursLabel(h) })), remind: remindHtml('remind-s'), hasRep: hasRep(), newLimit: newLimit(), rules: !!gameRules() });
+  if (sub === 'board') o.setCard = setCard();
+  if (sub === 'look') { loadPreviewFonts(); o.looks = LOOK_IDS.map(lookOpt).join(''); }
+  if (sub === 'sound') Object.assign(o, { sounds: soundsCard(), voices: coachCard() });
+  if (sub === 'games') Object.assign(o, { username: USER, src: srcCard(), gamesMode: gamesMode(), fp: { on: fpCountThem(), label: FP.T.setting, sub: FP.T.settingSub },
+    gmNote: LI.sourceOf(S.meta) === 'chesscom' ? 'Which of your Chess.com games are imported and arrive by themselves. Bullet never comes in. Games already in your list stay.' : 'Which of your games are imported and arrive by themselves. Bullet never comes in. Games already in your list stay.' });
+  if (sub === 'language') o.lang = getLang();
+  if (sub === 'data') {
+    const cur = store.currentProfile(), plist = S.profiles && S.profiles.length ? S.profiles : [{ id: '', name: 'Me' }], signedIn = store.storageMode() === 'db';
+    Object.assign(o, { acct: acctHtml(), gameCount: S.games.length, importedCount: S.imported.size, email: (store.user && store.user.email) || '', delData: DELDATA,
+      profiles: { signedIn, on: signedIn && !!S.profilesOk, addIcon: pi('wq'), acct: acctHtml('span'), list: plist.map(p => ({ id: p.id, name: p.name, active: p.id === cur, icon: pi(p.id === cur ? 'wk' : 'wp') })) } });
+  }
+  if (sub === 'engine') Object.assign(o, { wanted: engine.wanted(), credits: creditsCard() });
+  return o;
+}
+function vSettings(arg) {
+  const sub = SG.subOf(arg);
+  if (!sub) {
+    view.innerHTML = SG.mainHtml({ values: settingsValues(), backLabel: trNow('Back') });
+    wireUp(SG.parentOf(sub));
+    if (!setList().length) setsReady.then(() => { if (location.hash === '#settings') vSettings(); }); // the set's name, once sets.json is here
+    return;
+  }
+  view.innerHTML = SG.subHtml(sub, settingsData(sub));
+  wireUp(SG.parentOf(sub));
+  const all = (sel, f) => { for (const b of view.querySelectorAll(sel)) b.onclick = () => f(b); };
+  const one = (id, f) => { const b = view.querySelector('#' + id); if (b) b.onclick = () => f(b); };
+  const mark = (sel, b) => { for (const o of view.querySelectorAll(sel)) { o.classList.toggle('on', o === b); o.setAttribute('aria-pressed', o === b); } };
+  const draw = () => { const el = view.querySelector('#b'); if (!el) return; if (board) board.destroy(); board = new Board(el, { fen: SET_FEN, orientation: 'w' }); board.lastMove('d1h5'); board.arrow('h5f7', 'good'); };
   draw();
+  all('#hrsset button', b => { S.meta.dayHours = Number(b.dataset.h); saveMeta(); mark('#hrsset button', b); });
+  all('.lookopt[data-pick]', b => { setLook(b.dataset.pick); mark('.lookopt', b); markSets(); });
   markMode();
-  for (const b of view.querySelectorAll('#hrsset button')) b.onclick = () => {
-    S.meta.dayHours = Number(b.dataset.h); saveMeta();
-    for (const o of view.querySelectorAll('#hrsset button')) { o.classList.toggle('on', o === b); o.setAttribute('aria-pressed', o === b); }
-  };
-  for (const b of view.querySelectorAll('.lookopt[data-pick]')) b.onclick = () => {
-    setLook(b.dataset.pick);
-    for (const o of view.querySelectorAll('.lookopt')) { o.classList.toggle('on', o === b); o.setAttribute('aria-pressed', o === b); }
-    draw(); markSets();
-  };
-  for (const b of view.querySelectorAll('.opt[data-k]')) b.onclick = () => {
-    setPref(b.dataset.k, b.dataset.v);
-    for (const o of view.querySelectorAll(`.opt[data-k="${b.dataset.k}"]`)) { o.classList.toggle('on', o === b); o.setAttribute('aria-pressed', o === b); }
+  all('.opt[data-k]', b => {
+    setPref(b.dataset.k, b.dataset.v); mark(`.opt[data-k="${b.dataset.k}"]`, b);
     if (b.dataset.k === 'board') markSets();
     if (b.dataset.k === 'sounds') preloadPack();
-  };
-  for (const b of view.querySelectorAll('[data-voice-pick]')) b.onclick = () => { // the coach's voice: kept in the prefs, used by the next screen that speaks
+  });
+  all('[data-voice-pick]', b => { // the coach's voice: kept in the prefs, used by the next screen that speaks
     setPref('voice', b.dataset.voicePick);
     for (const o of view.querySelectorAll('[data-voice-pick]')) { const on = o === b; o.classList.toggle('on', on); o.setAttribute('aria-pressed', on); }
-  };
-  for (const b of view.querySelectorAll('[data-play]')) b.onclick = () => previewPack(packFor(b.dataset.play === 'look' ? PREF.look : b.dataset.play, PREF.look));
+  });
+  all('[data-play]', b => previewPack(packFor(b.dataset.play === 'look' ? PREF.look : b.dataset.play, PREF.look)));
   // Board and pieces: a pick applies to the boards on screen at once (board.js restyles them in place)
-  $('#setcard').onclick = e => { const t = e.target.closest('[data-set]'); if (t) { setPref('set', t.dataset.set); markSets(); } };
-  if (!setList().length) setsReady.then(() => { const g = $('#setcard .setgal'); if (g) { g.innerHTML = setTiles(); markSets(); } }); // sets.json still on its way
-  for (const b of view.querySelectorAll('[data-sw]')) b.onclick = () => {
+  if (view.querySelector('#setcard')) {
+    view.querySelector('#setcard').onclick = e => { const t = e.target.closest('[data-set]'); if (t) { setPref('set', t.dataset.set); markSets(); } };
+    if (!setList().length) setsReady.then(() => { const g = $('#setcard .setgal'); if (g) { g.innerHTML = setTiles(); markSets(); } }); // sets.json still on its way
+  }
+  all('[data-sw]', b => {
     const k = b.dataset.sw; setPref(k, !PREF[k]); b.setAttribute('aria-checked', !!PREF[k]);
     if (k === 'coords') draw(); if (k === 'sound' && PREF.sound) sfx.move(); if (k === 'vibe') buzz(40); if (k === 'setSkin') markMode();
-  };
-  $('#sout').onclick = async () => { // a second tap confirms (it leaves this device: it must not be one stray tap)
-    const b = $('#sout'); if (!b.dataset.sure) { b.dataset.sure = '1'; b.textContent = 'Tap again to sign out'; setTimeout(() => { if (b.isConnected) { delete b.dataset.sure; b.textContent = 'Sign out'; } }, 5000); return; }
+  });
+  one('sout', async b => { // a second tap confirms (it leaves this device: it must not be one stray tap)
+    const t = b.querySelector('b');
+    if (!b.dataset.sure) { b.dataset.sure = '1'; t.textContent = 'Tap again to sign out'; setTimeout(() => { if (b.isConnected) { delete b.dataset.sure; t.textContent = 'Sign out'; } }, 5000); return; }
     forgetAccount(); await store.signOut(); location.hash = ''; location.reload();
-  };
-  backupPicker($('#bkin2'));
-  remindWire($('#remind-s')); deleteDataWire();
-  $('#ccnsave').onclick = async () => {
+  });
+  if (view.querySelector('#bkin2')) backupPicker(view.querySelector('#bkin2'));
+  one('exp', () => {
+    try { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([backupJson()], { type: 'application/json' })); a.download = `chess-trainer-backup-${localDate()}.json`; document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 2000); $('#emsg').textContent = 'Backup saved.'; }
+    catch (e) { $('#emsg').textContent = 'Not saved: ' + (e.code || e.message) + '. Use Copy instead.'; }
+  });
+  one('cp', async () => { try { await navigator.clipboard.writeText(backupJson()); $('#emsg').textContent = 'Copied.'; } catch (e) { $('#emsg').textContent = 'Copy failed.'; } });
+  remindWire(view.querySelector('#remind-s')); deleteDataWire();
+  one('ccnsave', async () => {
     const u = $('#ccn').value.trim().toLowerCase(), msg = $('#ccnmsg');
     if (!/^[a-z0-9_-]{3,25}$/.test(u)) { msg.className = 'msg bad'; msg.textContent = trNow('Type your username as it shows on Chess.com.'); return; }
     if (u !== USER) await setUsername(u);
     document.body.classList.toggle('norep', !hasRep());
     msg.className = 'msg ok'; msg.textContent = trNow('Saved.');
-  };
-  $('#rules').onclick = () => { S.meta.rules = !gameRules(); saveMeta(); $('#rules').setAttribute('aria-checked', !!S.meta.rules); };
-  $('#fpcount').onclick = () => { S.meta.fpCount = !fpCountThem(); saveMeta(); $('#fpcount').setAttribute('aria-checked', fpCountThem()); }; // fair play (js/fairplay.js): per profile
-  for (const b of view.querySelectorAll('#langs [data-l]')) b.onclick = () => { setLang(b.dataset.l); applyDir(); route(); };
+  });
+  one('rules', b => { S.meta.rules = !gameRules(); saveMeta(); b.setAttribute('aria-checked', !!S.meta.rules); });
+  one('fpcount', b => { S.meta.fpCount = !fpCountThem(); saveMeta(); b.setAttribute('aria-checked', fpCountThem()); }); // fair play (js/fairplay.js): per profile
+  all('#langs [data-l]', b => { setLang(b.dataset.l); applyDir(); route(); });
   const engStat = () => {
     const k = engine.kind(), nps = engine.speed(k), w = engine.wanted();
     // one sentence a span, so each has its Hebrew (js/i18n-he-ui.js)
@@ -10408,45 +10401,37 @@ function vSettings() {
       w === 'full' ? 'The download is about 100 MB, once; use Wi-Fi.' : ''].filter(Boolean);
     $('#engstat').innerHTML = says.map(x => `<span>${esc(x)}</span>`).join(' ');
   };
-  engStat();
-  for (const b of view.querySelectorAll('[data-nm]')) b.onclick = () => {
-    S.meta.newMoves = +b.dataset.nm; saveMeta();
-    for (const o of view.querySelectorAll('[data-nm]')) { o.classList.toggle('on', o === b); o.setAttribute('aria-pressed', o === b); }
-  };
-  srcWire();
-  for (const b of view.querySelectorAll('[data-gm]')) b.onclick = () => {
+  if (view.querySelector('#engstat')) engStat();
+  all('[data-nm]', b => { S.meta.newMoves = +b.dataset.nm; saveMeta(); mark('[data-nm]', b); });
+  if (view.querySelector('#srcsave')) srcWire();
+  all('[data-gm]', b => {
     if (S.meta.games !== b.dataset.gm && fromSite('lichess')) { S.meta.liCur = { u: liUser(), t: null }; chkSet({ tried: 0 }); } // Lichess is asked again from the start (the speeds it left out)
-    S.meta.games = b.dataset.gm; saveMeta();
-    for (const o of view.querySelectorAll('[data-gm]')) { o.classList.toggle('on', o === b); o.setAttribute('aria-pressed', o === b); }
-  };
-  for (const b of view.querySelectorAll('[data-eng]')) b.onclick = () => {
-    engine.choose(b.dataset.eng);
-    for (const o of view.querySelectorAll('[data-eng]')) { o.classList.toggle('on', o === b); o.setAttribute('aria-pressed', o === b); }
-    engStat();
-  };
-  $('#engtest').onclick = async () => {
-    const bt = $('#engtest'); bt.disabled = true; bt.textContent = 'Starting…';
+    S.meta.games = b.dataset.gm; saveMeta(); mark('[data-gm]', b);
+  });
+  all('[data-eng]', b => { engine.choose(b.dataset.eng); mark('[data-eng]', b); engStat(); });
+  one('engtest', async bt => {
+    bt.disabled = true; bt.textContent = 'Starting…';
     engine.onDownload((d, n) => { if (bt.isConnected) bt.textContent = `Downloading ${d} of ${n}…`; });
-    try { await engine.search(FEN, { nodes: 200000, multipv: 1, keep: true }); noteDevice(); } catch (e) { $('#engstat').textContent = 'The engine could not start: ' + e.message; }
+    try { await engine.search(SET_FEN, { nodes: 200000, multipv: 1, keep: true }); noteDevice(); } catch (e) { $('#engstat').textContent = 'The engine could not start: ' + e.message; }
     engine.onDownload(null);
     if (bt.isConnected) { bt.disabled = false; bt.textContent = 'Test it on this device'; engStat(); }
-  };
-  for (const b of view.querySelectorAll('[data-prof]')) b.onclick = () => {
-    const id = b.dataset.prof;
+  });
+  all('[data-prof]', b => {
+    const id = b.dataset.prof, cur = store.currentProfile(), plist = S.profiles && S.profiles.length ? S.profiles : [{ id: '', name: 'Me' }];
     if (id !== cur) return switchTo(id);
     // the active profile: rename it
     $('#profform').innerHTML = `<div class="helpbox" style="margin-top:10px"><label for="pn"><b>Name of this profile</b></label><input id="pn" class="field" maxlength="24" value="${esc(profName() || 'Me')}"><div class="row"><button type="button" id="pnsave">Save</button>${cur ? '<button type="button" class="alt" id="prm">Remove this profile</button>' : ''}</div><p class="note" id="pnmsg"></p></div>`;
     $('#pnsave').onclick = async () => {
       const name = $('#pn').value.trim(); if (!name) return;
       const list = plist.map(p => p.id === cur ? { ...p, name } : p); if (!list.some(p => p.id === cur)) list.unshift({ id: cur, name });
-      await store.saveProfiles(list); S.profiles = list; vSettings();
+      await store.saveProfiles(list); S.profiles = list; vSettings('data');
     };
     if ($('#prm')) $('#prm').onclick = () => {
       $('#pnmsg').innerHTML = 'Remove it from the list? Its saved progress stays, but nobody can open it any more. <button type="button" class="alt" id="prmyes" style="margin-top:6px">Yes, remove</button>';
       $('#prmyes').onclick = async () => { const list = plist.filter(p => p.id !== cur); await store.saveProfiles(list); switchTo(''); };
     };
-  };
-  $('#addprof').onclick = () => {
+  });
+  one('addprof', () => {
     $('#profform').innerHTML = `<div class="helpbox" style="margin-top:10px"><label for="pn"><b>Name</b></label><input id="pn" class="field" maxlength="24" placeholder="For example: Dan"><div class="row"><button type="button" id="pnadd">Add and switch to it</button></div><p class="note">Next, the new profile asks for its Chess.com username.</p></div>`;
     $('#pn').focus();
     $('#pnadd').onclick = async () => {
@@ -10456,7 +10441,7 @@ function vSettings() {
       const list = [...base, { id, name }];
       await store.saveProfiles(list); switchTo(id);
     };
-  };
+  });
 }
 
 /* ---- import ---- */
