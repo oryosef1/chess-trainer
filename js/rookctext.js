@@ -75,7 +75,7 @@ export const T = {
   cardLost: (san, pawns) => `In the game you played ${san} here and lost about ${pawns} pawns.`,
   cardLostBig: san => `In the game you played ${san} here and let a forced win slip.`,
   cardAnswer: san => `The move was ${san}.`,
-  cardWhyTb: 'The tablebase checked this: every other move changes the result.',
+  cardWhyTb: 'The tablebase checked every move here.',
   cardWhySf: 'Stockfish checked this at depth 24 or more.',
   cardFrom: 'From one of your games',
   cardFromReal: 'From a real game',

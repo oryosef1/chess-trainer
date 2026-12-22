@@ -85,7 +85,7 @@ export const LESSONS = [
     ],
   },
   {
-    id: 'longside', level: 'key', name: 'Back-rank defence: king on the short side, rook on the long side',
+    id: 'longside', level: 'key', name: 'Side checks: king on the short side, rook on the long side',
     hint: 'keep your king on the short side and your rook far away on the long side, then check along the ranks.',
     idea: [
       'When his pawn and king are far advanced, you cannot stop them, so you defend with checks.',
@@ -117,8 +117,10 @@ export const LESSONS = [
       'When the pawn steps onto the seventh rank, put your rook behind it, and keep checking from there.',
     ],
     demos: [
-      { fen: 'R7/6k1/P4r2/8/4K3/8/8/8 w - - 0 1', me: 'b', verdict: 'draw', moves: 'e4d5 g7h7 d5c5 h7g7 a6a7 f6a6 c5b5 a6a2 b5b6 a2b2 b6a5 b2a2',
-        notes: ['His king comes closer.', 'Kh7: your king stays far from the pawn.', 'Kc5: his king heads for the pawn.', '', 'a7: the pawn steps onto the seventh rank.', 'Ra6: your rook goes behind the pawn.', 'His king attacks your rook.', 'Ra2: your rook stays behind the pawn, out of reach.', '', 'Rb2+: your rook checks along the b-file.', '', 'Ra2+: and again, from behind the pawn.'] },
+      { title: 'Checks from the side', fen: 'R7/6k1/P4r2/8/4K3/8/8/8 w - - 0 1', me: 'b', verdict: 'draw', moves: 'e4d4 g7h7 d4c5 f6f5 c5b6 f5f6 b6b7 f6f7 b7b6 f7f6 b6b5 f6f5',
+        notes: ['His king comes closer.', 'Kh7: your king stays far from the pawn.', 'Kc5: his king heads for the pawn.', 'Rf5+: your rook checks from the side.', 'His king steps next to the pawn.', 'Rf6+: back to the sixth rank, with check.', '', 'Rf7+: a check along the seventh rank.', '', 'Rf6+: again.', '', 'Rf5+: the checks never end, so he has no time to free his rook.'] },
+      { title: 'The pawn on the seventh rank', fen: 'R7/6k1/P4r2/2K5/8/8/8/8 w - - 0 1', me: 'b', verdict: 'draw', moves: 'a6a7 f6a6 c5b5 a6a2 b5b6 a2b2 b6a5 b2a2',
+        notes: ['a7: the pawn steps onto the seventh rank.', 'Ra6: your rook goes behind the pawn.', 'His king attacks your rook.', 'Ra2: your rook stays behind the pawn, out of reach.', '', 'Rb2+: your rook checks along the b-file.', '', 'Ra2+: and again, from behind the pawn.'] },
     ],
     practice: [
       { fen: 'R7/6k1/P4r2/8/4K3/8/8/8 w - - 0 1', me: 'b', verdict: 'draw' },
