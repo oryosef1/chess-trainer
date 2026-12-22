@@ -86,7 +86,7 @@ import { resume } from './resume.mjs';
 import { gaps } from './gaps.mjs';
 
 const s = await serve(); const browser = await chromium.launch();
-const results = [];
+const results = [], heSaid = new Set();
 const only = process.env.CT_E2E ? process.env.CT_E2E.split(',') : null; // CT_E2E=calc,plan,smoke runs just those files
 for (const [name, fn] of [['smoke', smoke], ['fixa', fixa], ['cards', cards], ['leadin', leadin], ['fixb', fixb], ['plan', plan], ['calc', calc], ['swap', swap], ['conv', conv], ['sync', sync], ['seed', seed], ['cloud', cloud], ['lichess', lichess], ['fairplay', fairplay], ['review', review], ['roast', roast], ['analysis', analysis], ['gfix', gfix], ['flicker', flicker], ['shapes', shapes], ['art-classic', a => art({ ...a, shape: 'classic' })], ['skins-classic', a => skins({ ...a, shape: 'classic' })], ['looks-classic', a => looks({ ...a, shape: 'classic' })], ['threats', threats], ['skins', skins], ['keys', keys], ['spar', spar], ['prep', prep], ['analyzehere', analyzehere], ['retry', retry], ['pvfix', pvfix], ['art', art], ['artwire', artwire], ['marks', marks], ['opening', opening], ['motion', motion], ['fixlearn', fixlearn], ['flow', flow], ['layout', layout], ['desktop', desktop], ['truth', truth], ['skills', skills], ['skillsui', skillsui], ['he', he], ['looks', looks], ['rank', rank], ['layout4', layout4], ['stranger', stranger], ['starter', starter], ['deor', deor], ['human', human], ['rvpolish', rvpolish], ['nav', navCrawl], ['nav-flows', navFlows], ['rvlines', rvlines], ['anavars', anavars], ['pgnshare', pgnshare], ['anaopts', anaopts], ['coachvoice', coachvoice], ['ready', ready], ['blind', blind], ['explorer', explorer], ['loadorder', loadorder], ['navanim', navanim], ['navfeel', navfeel], ['modes', modes], ['persbot', persbot], ['reply', reply], ['slownet', slownet], ['rookend', rookend], ['opensic', opensic], ['uirules', uirules], ['today2', today2], ['afterprep', afterprep], ['weekly', weekly], ['struct', struct], ['slowpz', slowpz], ['keyrev', keyrev], ['pages5', pages5], ['openings4', openings4], ['settings6', settings6], ['resume', resume], ['leftovers', leftovers], ['gamestruct', gamestruct], ['gaps', gaps]]) {
   if (only && !only.includes(name)) continue;
@@ -95,6 +95,7 @@ for (const [name, fn] of [['smoke', smoke], ['fixa', fixa], ['cards', cards], ['
   const t = Date.now(); let failed;
   try { failed = await fn({ url: s.url, browser }); } catch (e) { console.log('CRASH', e); failed = 1; }
   results.push({ file: name, failures: failed, seconds: Math.round((Date.now() - t) / 1000) });
+  for (const m of HE_WATCH.keys()) if (!heSaid.has(m)) { heSaid.add(m); console.log(`FAIL hebrew-watch, seen in ${name}: ${m}`); }   // (said at once: a run cut short would never reach the summary)
 }
 await browser.close(); await s.close();
 // every Hebrew session of every file above was watched: a move not isolated, a banned word or a wrong plural in what it showed fails the run
