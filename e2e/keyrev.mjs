@@ -119,7 +119,7 @@ export async function keyrev({ url, browser: given } = {}) {
         check(dev, 'a second tap on Hint shows the answer', !!(await page.$('#cont')) && !(await page.$('#hint')));
         await state('answer', MAX.after);
         await page.click('#cont'); await ready();
-        await tap(x.best[2]); await has('#cont'); await sleep(page, 700); await page.click('#cont');
+        await tap(x.best[2]); await has('#cont'); await sleep(page, 700); await page.dblclick('#cont'); // (Done comes up where Next was)
         await has('#krdone'); await sleep(page, 700);
         check(dev, 'the end: one thing to remember, Done and Full game', (await at()) === 'end' && (await text('#say')).length > 5 && await page.evaluate(() => [...document.querySelectorAll('#act button')].map(b => b.id).join() === 'krall,krdone'));
         await state('end', MAX.step);

@@ -315,8 +315,9 @@ const areaOfHash = () => { const n = (location.hash.replace('#', '') || 'today')
 const buzz = ms => { if (PREF.vibe) try { navigator.vibrate && navigator.vibrate(ms); } catch (e) { /* not allowed */ } };
 // a primary button (not .alt, .ghost, a chip or a back arrow) gives an 8ms tick when the Vibration switch is on
 document.addEventListener('click', e => { const b = e.target.closest && e.target.closest('button'); if (b && !b.disabled && !b.matches('.alt, .ghost, .x, .tmb, .bsz, .chips button, [role=tab]')) motion.tick(!!PREF.vibe); }, true);
-// Hint comes up where Next was: the second tap of a double tap on Next must not ask for it (it counts as a miss)
-{ const tapped = new WeakSet(); document.addEventListener('click', e => { const b = e.target.closest && e.target.closest('#hint, #hintb'); if (!b) return; if (e.detail > 1 && !tapped.has(b)) e.stopImmediatePropagation(); else tapped.add(b); }, true); }
+// A double tap presses one button, never the one that came up under the finger after the first tap (Next, then Hint there counted as a miss;
+// the last Next, then Done there left the end screen unread). The same button drawn again (▶) still takes every tap.
+{ let last = ''; document.addEventListener('click', e => { const b = e.target.closest && e.target.closest('button'); if (!b) return; const k = b.id || b.textContent; if (e.detail > 1 && last && k !== last) { e.stopImmediatePropagation(); e.preventDefault(); return; } last = k; }, true); }
 // a small chess piece as an icon (the Classic pieces: vector, they read at icon size on every look)
 const pi = (id, cls = '') => `<span class="pi ${cls}" aria-hidden="true"><svg viewBox="0 0 40 40"><use href="lib/cm-assets/pieces/standard.svg#${id}"/></svg></span>`;
 
