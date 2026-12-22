@@ -83,7 +83,7 @@ export async function prep({ url, browser }) {
     await sleep(page, 800);
     return page.evaluate(() => window.__ct.prep.id);
   };
-  const linesCheck = async (page, dev, en) => {
+  const linesCheck = async (page, dev, en, phone) => {
     const L = await page.evaluate(() => ({ rows: [...document.querySelectorAll('.prepline')].map(b => ({ moves: b.querySelector('.pl-moves').textContent, tag: b.querySelector('.tag').textContent.trim(), text: b.innerText })),
       lines: window.__ct.prep.prep.parts[0].lines.map(x => ({ san: x.san.join(' '), p: x.p })) }));
     check(dev, 'predicted lines: 3 to 6 rows, each with its probability', L.rows.length >= 3 && L.rows.length <= 6 && L.rows.every(r => /^\d+%$/.test(r.tag)), JSON.stringify(L.rows.map(r => r.tag)));
@@ -91,6 +91,9 @@ export async function prep({ url, browser }) {
     check(dev, 'each line shows his games there and the readiness', L.rows.every(r => (en ? /Readiness \d+% · \d+ of \d+ moves? known/ : /מוכנות/).test(r.text)) && (en ? /6 of his games got here|His games stop at 10\.Nc3: 6 games, he scored 75%/.test(L.rows[0].text) : HE.test(L.rows[0].text)), L.rows[0].text);
     const ready = await page.evaluate(() => window.__ct.prep.ready.all);
     check(dev, 'readiness from the backup\'s cards (some of the Alapin lines are learned)', ready.total > 10 && ready.known > 0, JSON.stringify(ready));
+    // the moves of his that are not in the tree sit behind one closed row
+    check(dev, 'the gaps are behind one closed row', await page.evaluate(() => { const d = document.querySelector('.pgaps'); return !!d && !d.open; }));
+    await tap(page, '.pgaps > summary', phone); await sleep(page, 300);
     const gap = await page.evaluate(() => [...document.querySelectorAll('.prepgap')].map(g => g.innerText));
     check(dev, 'a gap row: 2...a6, not in the tree', gap.some(t => (en ? /He plays 2\.\.\.a6 in 10% of games: not in your tree/ : /2\.\.\.a6/).test(t)), gap.join(' | '));
     check(dev, 'the gap offers Add to my surprises and Open on the board', (await page.$$('[data-gsur]')).length >= 1 && (await page.$$('[data-gan]')).length >= 1);
@@ -100,8 +103,8 @@ export async function prep({ url, browser }) {
   await session({ phone: true, lang: 'en' }, async (page, dev, phone, en, hits) => {
     const id = await fromScout(page, dev, phone);
     check(dev, 'network: only scout\'s two Chess.com requests', hits.length === 2 && hits.every(u => u.startsWith('https://api.chess.com/pub/player/' + USER)), hits.join(' '));
-    await linesCheck(page, dev, en);
-    const s1 = await noHorizontalScroll(page); check(dev, 'prep page: no sideways scroll', s1.ok, `${s1.scrollWidth}>${s1.clientWidth}`);
+    await linesCheck(page, dev, en, phone);
+    const s1 =await noHorizontalScroll(page); check(dev, 'prep page: no sideways scroll', s1.ok, `${s1.scrollWidth}>${s1.clientWidth}`);
     await page.evaluate(() => window.scrollTo(0, 0)); await shot(page, 'prep-lines-phone');
     // a gap into the surprises
     const sur0 = await page.evaluate(() => Object.values(window.__ct.S.deck).filter(x => x.kind === 'sur').length);
@@ -115,13 +118,16 @@ export async function prep({ url, browser }) {
 
     // Openings: the dated prep (it moved there from Today)
     await go(page, 'openings', 2500);
-    const t = await page.evaluate(() => { const b = document.querySelector('.prept'); return b ? { text: b.innerText, drill: !!b.querySelector('[data-pdrill]'), spar: !!b.querySelector('[data-pspar]') } : null; });
-    check(dev, 'Openings: "Prep for prepfix: N lines, readiness R%" with Drill and Spar', !!t && /Prep for\s+prepfix/.test(t.text) && /\d+ lines · readiness \d+%/.test(t.text) && /The game is in 3 days/.test(t.text) && t.drill && t.spar, t && t.text);
+    const t = await page.evaluate(() => document.querySelector('.prept')?.innerText || '');
+    check(dev, 'Openings: a row "Prep for prepfix: N lines, readiness R%" with the days left', /Prep for\s+prepfix/.test(t) && /\d+ lines · readiness \d+%/.test(t) && /The game is in 3 days/.test(t), t);
     await page.evaluate(() => document.querySelector('.prept').scrollIntoView({ block: 'center' })); await sleep(page, 300);
     await shot(page, 'prep-today-phone');
 
-    // Drill: only these lines' cards
-    await tap(page, '.prept [data-pdrill]', phone);
+    // Drill: only these lines' cards (the row opens the prep's page, where Drill and Spar are)
+    await tap(page, '.prept', phone);
+    await waitFor(page, () => !!document.querySelector('#pdrill'), 10000);
+    check(dev, 'the row opens the prep page, with Drill and Spar', !!(await page.$('#pdrill')) && !!(await page.$('#pspar')));
+    await tap(page, '#pdrill', phone);
     const started = await waitFor(page, () => !!(window.__ct.run && window.__tb && window.__tb.inputOn), 20000);
     check(dev, 'Drill starts a card session', started);
     const d0 = await page.evaluate(() => ({ ids: window.__ct.prepDrill.ids, cnt: document.querySelector('.topbar .cnt')?.textContent || '' }));
@@ -173,6 +179,7 @@ export async function prep({ url, browser }) {
 
     // No username: the Najdorf, White, a date
     await go(page, 'scout', 1200);
+    await tap(page, '#byop > summary', phone);
     await page.fill('#bname', 'Club Najdorf');
     await tap(page, '#bcol [data-c="w"]', phone);
     await page.fill('#bdate', dayPlus(2));
@@ -193,9 +200,12 @@ export async function prep({ url, browser }) {
     await go(page, 'openings', 2500);
     const tt = await page.evaluate(() => [...document.querySelectorAll('.prept')].map(b => b.innerText));
     check(dev, 'by opening: the dated prep shows on Openings too', tt.length === 2 && tt.some(x => /Club Najdorf/.test(x) && /The game is in 2 days/.test(x)), tt.join(' | '));
-    // dismissed: gone from Today
-    await page.evaluate(() => document.querySelector('.prept [data-pdis]').click()); await sleep(page, 800);
-    check(dev, 'Openings: × hides a prep', (await page.$$('.prept')).length === 1);
+    // dismissed: gone from Openings (the control is on the prep's page, under More)
+    await tap(page, '.prept', phone); await sleep(page, 1200);
+    await tap(page, '#opmore > summary', phone); await sleep(page, 300);
+    await tap(page, '#phide', phone); await sleep(page, 800);
+    await go(page, 'openings', 1500);
+    check(dev, 'a prep can be hidden from Openings', (await page.$$('.prept')).length === 1);
   });
 
   /* ---------- phone, Hebrew: the screens ---------- */
@@ -204,13 +214,14 @@ export async function prep({ url, browser }) {
     await waitFor(page, () => !!document.querySelector('#prepfor [data-pc="w"]'), 30000); await sleep(page, 600);
     await noEnglish(dev, 'Prep for him', page, '#prepfor');
     await fromScout(page, dev, phone);
-    await linesCheck(page, dev, en);
+    await linesCheck(page, dev, en, phone);
     await sleep(page, 1500);
     await noEnglish(dev, 'the prep page', page, '#view');
     await page.evaluate(() => window.scrollTo(0, 0)); await shot(page, 'prep-lines-phone-he');
     await go(page, 'openings', 2500);
     await noEnglish(dev, 'the prep card on Openings', page, '.prept');
     await go(page, 'scout', 1200);
+    await tap(page, '#byop > summary', phone);
     await noEnglish(dev, 'No username? Tell me what he plays', page, '#byop');
     await page.fill('#bname', 'Club Najdorf');
     await page.fill('#bdate', dayPlus(2));
@@ -229,8 +240,9 @@ export async function prep({ url, browser }) {
   await session({ phone: false, lang: 'en' }, async (page, dev, phone, en, hits) => {
     await fromScout(page, dev, phone, { site: 'lichess' });
     check(dev, 'network: one Lichess request', hits.length === 1 && hits[0].startsWith('https://lichess.org/api/games/user/' + USER), hits.join(' '));
-    await linesCheck(page, dev, en);
+    await linesCheck(page, dev, en, phone);
     await shot(page, 'prep-lines-computer');
+    await page.click('.pwrongbox > summary');
     // where he goes wrong: his moves checked in the background (engine queue, background priority), then up to 5 rows
     const wr = await waitFor(page, () => !!document.querySelector('.pwrong [data-wr]') || /No clear weak move/.test(document.querySelector('.pwrong')?.innerText || ''), 300000);
     const rows = await page.evaluate(() => [...document.querySelectorAll('.pwrong [data-wr]')].map(b => b.innerText));

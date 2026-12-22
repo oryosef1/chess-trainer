@@ -5280,8 +5280,8 @@ function surStep(list, i, right, after = null) {
     const others = best.slice(1).filter(x => x.w >= b0.w - 3).map(x => uciToSan(item.fen, x.uci));
     const g = S.byId[item.gameId];
     let inGame = '';
-    if (item.mine) { const m = best.find(x => uciToSan(item.fen, x.uci) === item.mine); inGame = `<p>In your game against ${esc(item.opp)} you played ${esc(item.mine)}${m && m.w >= b0.w - 3 ? ', which was good.' : m ? ', which is playable but not the best.' : ', which the engine doesn\'t rank among the best moves.'}</p>`; }
-    $('#why').innerHTML = `<div class="helpbox"><p><b>The line: ${esc(pvToSan(item.fen, b0.pv, 8).join(' '))}</b> (${esc(b0.ev)})</p>${others.length ? `<p class="note">Also good: ${esc(others.join(', '))}.</p>` : ''}${inGame}<div id="sd"></div></div>`;
+    if (item.mine) { const m = best.find(x => uciToSan(item.fen, x.uci) === item.mine); inGame = `<p><span>In your game against</span> <span data-notr>${esc(item.opp)}</span> <span>you played ${esc(item.mine)}${m && m.w >= b0.w - 3 ? ', which was good.' : m ? ', which is playable but not the best.' : ', which the engine doesn\'t rank among the best moves.'}</span></p>`; }
+    $('#why').innerHTML = `<div class="helpbox"><p><b><span>The line:</span> <span data-notr dir="ltr">${esc(pvToSan(item.fen, b0.pv, 8).join(' '))}</span></b> <span data-notr dir="ltr">(${esc(b0.ev)})</span></p>${others.length ? `<p class="note">Also good: ${esc(others.join(', '))}.</p>` : ''}${inGame}<div id="sd"></div></div>`;
     boardDemo($('#sd'), { start: item.fen, moves: b0.pv.slice(0, 8), me, firstLast: item.lastUci })(0);
     { const gl = gline(); walk = viewWalk(fensFrom(gl.start, gl.moves), gl.moves); if (NAVP) NAVP(); }
     $('#act').innerHTML = btns(['po', 'Play it out', 'alt'], ['nx', 'Next']);

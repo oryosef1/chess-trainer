@@ -23,6 +23,16 @@ export const HE_OPENINGS = {
   'Black plays something else': 'השחור משחק משהו אחר',
   'White plays something else': 'הלבן משחק משהו אחר',
   'Your openings': 'הפתיחות שלך',
+  // the answer to a surprise
+  'Right: ⟦0⟧ is the best answer.': 'נכון: ⟦0⟧ זו התשובה הטובה ביותר.',
+  "⟦0⟧ is good too. The engine's first choice is ⟦1⟧.": 'גם ⟦0⟧ מסע טוב. הבחירה הראשונה של המנוע היא ⟦1⟧.',
+  'The best answer is ⟦0⟧.': 'התשובה הטובה ביותר היא ⟦0⟧.',
+  'The line:': 'הווריאנט:',
+  'you played ⟦0⟧, which was good.': 'שיחקת ⟦0⟧, וזה היה טוב.',
+  'you played ⟦0⟧, which is playable but not the best.': 'שיחקת ⟦0⟧, מסע אפשרי אבל לא הטוב ביותר.',
+  "you played ⟦0⟧, which the engine doesn't rank among the best moves.": 'שיחקת ⟦0⟧, והמנוע לא מדרג אותו בין המסעים הטובים.',
+  'From the surprise, against the engine': 'מההפתעה, נגד המנוע',
+  'Next surprise': 'ההפתעה הבאה',
   // Next opponent
   'Prep for': 'הכנה מול',
   'Which colour do you play?': 'באיזה צבע תשחק?',
