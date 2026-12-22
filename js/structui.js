@@ -144,7 +144,7 @@ export function makeStructUI(env) {
   }
   const ownSrc = x => `From your game against <span data-notr>${esc(x.opp)}</span>`;
   // a find-the-move step of one of his own positions
-  const ownStep = (x, n) => ({ t: 'find', fen: x.fen, last: x.last, title: `${T.pos} ${n}`, src: ownSrc(x), accept: x.accept, why: x.why, once: true, noHint: true });
+  const ownStep = (x, n) => ({ t: 'find', fen: x.fen, last: x.last, title: `${T.pos} ${n}`, src: ownSrc(x), accept: x.accept, why: x.why, once: true, noHint: true, own: { played: OWN.playedOf(x) } });   // (own: app.js asks the engine about a move not in accept)
 
   function day4(D, own) {
     const steps = [], base = OWN.planned(D.day4, own);
@@ -157,7 +157,7 @@ export function makeStructUI(env) {
     env.course({
       name: bar(4), track: P().name, close: 'structure', steps,
       onFinish: score => {
-        const by = Object.values(score.by), right = by.reduce((n, x) => n + x.f, 0);
+        const by = Object.values(score.by).filter(x => !x.skip), right = by.reduce((n, x) => n + x.f, 0);   // (skip: a move of his the engine could not judge)
         finished(4); result(4, `${right} of ${by.length} solved`, T.dayDoneBody);
       },
     });
@@ -187,7 +187,7 @@ export function makeStructUI(env) {
   }
 
   /* ---------- day 7: eight new positions; a miss becomes a review ---------- */
-  const checkStep = (x, i, n) => ({ t: 'find', fen: x.fen, last: x.last, title: `${T.pos} ${i + 1}`, src: x.k ? ownSrc(x) : env.srcLine(x), accept: x.accept, why: x.why, once: true, noHint: true, key: x.key });   // (x.k: a position of his own)
+  const checkStep = (x, i, n) => ({ t: 'find', fen: x.fen, last: x.last, title: `${T.pos} ${i + 1}`, src: x.k ? ownSrc(x) : env.srcLine(x), accept: x.accept, why: x.why, once: true, noHint: true, key: x.key, ...(x.k ? { own: { played: OWN.playedOf(x) } } : {}) });   // (x.k: a position of his own)
   function day7(D, own) {
     const base = OWN.planned(D.check, own), mine = new Map(own.map(x => [`own-${x.k.replace(':', '-')}`, x]));
     const steps = [...base.map((x, i) => checkStep(x, i)), ...[...mine].map(([key, x], i) => ({ ...ownStep(x, base.length + i + 1), key }))];
@@ -195,9 +195,10 @@ export function makeStructUI(env) {
       name: bar(7), track: P().name, close: 'structure', steps,
       onFinish: score => {
         const today = env.localDate();
-        let right = 0, missed = 0;
+        let right = 0, missed = 0, skipped = 0;
         steps.forEach((s, i) => {
           if (!score.by[i]) return;
+          if (score.by[i].skip) { skipped++; return; }
           if (score.by[i].f) { right++; return; }
           const id = ST.reviewId(s.key, cur);
           // (a position of his own is not in the structure's file: the review item carries it)
@@ -205,7 +206,7 @@ export function makeStructUI(env) {
           S.deck[id] = item; env.grade(item, false); missed++;
         });
         finished(7, right);
-        result(7, `${right} of ${steps.length} solved`, missed ? T.missedAdded : T.allRight);
+        result(7, `${right} of ${steps.length - skipped} solved`, missed ? T.missedAdded : skipped ? T.dayDoneBody : T.allRight);
       },
     });
   }
@@ -222,10 +223,11 @@ export function makeStructUI(env) {
     env.course({
       name: T.review, track: names.size === 1 ? PER[list[0].it.struct].name : T.title, close: 'structure', steps: list.map((q, i) => checkStep(q.x, i, list.length)),
       onFinish: score => {
-        let right = 0;
-        list.forEach((q, i) => { const s = score.by[i]; if (!s) return; if (s.f) right++; env.grade(q.it, !!s.f); });
+        let right = 0, skipped = 0;   // (one the engine could not judge is not graded: it stays due)
+        list.forEach((q, i) => { const s = score.by[i]; if (!s) return; if (s.skip) { skipped++; return; } if (s.f) right++; env.grade(q.it, !!s.f); });
         env.addXP(right * 6, 'structure'); env.saveMeta();
-        env.resultScreen(T.review, 'structure', `${right} of ${list.length} solved`, `<p>${esc(right === list.length ? T.allRight : T.missedAdded)}</p>`, `<button type="button" id="back">${esc(T.back)}</button>`);
+        const total = list.length - skipped, body = right < total ? T.missedAdded : skipped ? "Couldn't check that move." : T.allRight;
+        env.resultScreen(T.review, 'structure', total ? `${right} of ${total} solved` : T.review, `<p>${esc(body)}</p>`, `<button type="button" id="back">${esc(T.back)}</button>`);
         $('#back').onclick = () => go('structure');
       },
     });

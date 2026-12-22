@@ -185,6 +185,7 @@ export const HE_STRUCT = {
   "⟦0⟧ is not it.": "⟦0⟧ זה לא זה.",
   "In the game you played ⟦0⟧.": "במשחק שיחקת ⟦0⟧.",
   "Has this week's structure:": "עם המבנה של השבוע:",
+  "Couldn't check that move.": "לא הצלחתי לבדוק את המסע הזה.",
   "The move:": "המסע:",
   "Position ⟦0⟧": "עמדה ⟦0⟧",
   "Day ⟦0⟧": "יום ⟦0⟧",

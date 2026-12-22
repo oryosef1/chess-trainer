@@ -91,7 +91,7 @@ answer is kept for the session.
 
 Days 4 and 7 use moments from his own games with the week's structure (`js/ownstruct.js`, pure): the position,
 his move, and the better move the review or the game check had already stored in the game (`g.ev`). No engine is
-ever started to find one.
+ever started to find one (only to judge a move of his that the stored answers do not name, below).
 
 A move qualifies when all of this holds:
 
@@ -102,6 +102,17 @@ A move qualifies when all of this holds:
 - the game was not decided: not 85 or more winning chances both before and after, and not 15 or less both.
 
 Right answers are the stored best move and any other stored line within 3 points of it, never the move he played.
+
+**A move as good as the best is never marked wrong.** The stored analysis often holds one line, so another good move
+is not in it. In these positions (days 4 and 7, and their later reviews) a move that is neither a stored right
+answer nor the one he played is judged by the engine before anything is said, scored or added to the review: the
+position after his move and the one after the stored best are each searched with 150,000 nodes (`judgeOwnMove`), and
+his is right when it is within 3 points. "Checking your move…" shows when this takes a moment. When it is right:
+it counts, with "Yes, that works too. The engine's first choice is <best>." The move he played in the game is
+wrong without a search. If the engine fails, answers nothing or takes more than 10 seconds, his move is not called
+wrong: "Couldn't check that move." with the better move, not counted in the day's score (7 of 7, not of 8), no
+review item, and a review that was due stays due. Leaving the step during the check records nothing. The written
+positions of the days are judged as before, by their listed answers.
 
 **How many.** Day 4: up to 2 of its positions. Day 7: up to 3 of its 8. Each takes the place of one hand-written
 position (the last ones); with none the day is as before. The newest games first, one position per game (its

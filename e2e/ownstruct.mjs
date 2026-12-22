@@ -1,6 +1,7 @@
 // Structure of the week, his own positions on the practice days and the order of the reviews (docs/specs/2026-12-22-structures.md,
 // "His positions" and "Which game to review"), on invented games with a fixed clock: day 4 and day 7 with his positions and without
-// any, the same day keeps its positions, a miss comes back in the review, Today's one line (and none for a game just played), the
+// any, the same day keeps its positions, a miss comes back in the review, a good move the stored analysis does not name counts (the
+// engine judges it), an engine that fails or never answers makes nothing wrong, Today's one line (and none for a game just played), the
 // rules of the screens, and with 1200 games at a quarter of the CPU speed no long task on Today or on opening a practice day.
 // Phone 360 px English and Hebrew, and a computer. Shots: e2e/shots/own-*.
 //   CT_E2E=ownstruct node e2e/run.mjs   (CT_ONLY=phone-en,computer picks variants)
@@ -57,11 +58,19 @@ export async function ownstruct({ url, browser: given } = {}) {
     const he = lang === 'he', L = (en, h) => (he ? h : en);
     let page, close, errs;
     const sleep = ms => page.waitForTimeout(ms);
-    // a new page at 18:00 of the same day, with a backup loaded
-    const open = async data => {
+    // a new page at 18:00 of the same day, with a backup loaded; engine: 'broken' cannot start, 'silent' never answers
+    const open = async (data, { engine = '' } = {}) => {
       if (close) await close();
       ({ page, close } = await launch({ phone, lang, baseURL: url, browser }));
       if (phone) await page.setViewportSize({ width: 360, height: 740 });
+      if (engine) await page.addInitScript(how => {
+        const W = window.Worker;
+        window.Worker = function (u, o) {
+          if (!/stockfish/.test(String(u))) return new W(u, o);
+          if (how === 'broken') throw new Error('no engine');
+          return { postMessage() {}, terminate() {} };
+        };
+      }, engine);
       await page.clock.install({ time: DAY });
       errs = errors(page);
       await openApp(page, 'today');
@@ -81,19 +90,20 @@ export async function ownstruct({ url, browser: given } = {}) {
       return x ? (tb.handle({ type: 'validateMoveInput', squareFrom: x.from, squareTo: x.to }), true) : false;
     }, m);
     const opened = () => page.waitForFunction(() => !document.querySelector('#cnext').disabled, null, { timeout: 60000 }).then(() => true, () => false);
-    const answer = async (st, right = true) => {
+    const ready = () => page.waitForFunction(() => window.__tb && window.__tb.inputOn, null, { timeout: 30000 });
+    const answer = async (st, move = '') => {
       if (st.t === 'pick') await page.click(`#qopts [data-k="${st.options.indexOf(true)}"]`);
       else {
-        await page.waitForFunction(() => window.__tb && window.__tb.inputOn, null, { timeout: 30000 });
-        const m = right ? st.accept[0] : await page.evaluate(ok => window.__tb.chess.moves().find(m => !ok.includes(m) && !/[x+#=]/.test(m)), st.accept);
+        await ready();
+        const m = move || st.accept[0];
         check(dev, `${m} can be played`, await play(m));
       }
       check(dev, `${st.title} opens the next one`, await opened());
     };
     const next = async () => { await page.click('#cnext'); await sleep(450); };
     const own = day => page.evaluate(d => (__ct.S.meta.struct.carlsbad.own || {})['d' + d], day);
-    // a whole practice day: -> its steps, each with the text that was above the board; `miss`: the steps answered wrong
-    const walk = async (hash, { miss = () => false, look = () => false } = {}) => {
+    // a whole practice day: -> its steps, each with the text that was above the board; `move`: a move to play in place of the right one
+    const walk = async (hash, { move = () => '', look = () => false } = {}) => {
       await page.evaluate(() => { __ct.step = null; });
       await go(hash, 600);
       await page.waitForFunction(() => __ct.step && document.querySelector('#view #cnext'), null, { timeout: 60000 });
@@ -104,7 +114,7 @@ export async function ownstruct({ url, browser: given } = {}) {
         await sleep(350);
         const before = await view(), name = look(st, k);
         if (name) await rules(name);
-        await answer(st, !miss(st, k));
+        await answer(st, move(st, k));
         const after = await view();
         if (name) { await sleep(500); await rules(`${name} answered`); }
         steps.push({ ...st, before, after });
@@ -153,19 +163,71 @@ export async function ownstruct({ url, browser: given } = {}) {
       await page.evaluate(() => { __ct.step = null; }); await go('structure-carlsbad-d4', 1500);
       check(dev, 'the day keeps its positions', JSON.stringify(await own(4)) === JSON.stringify(kept4), JSON.stringify(await own(4)));
 
-      /* ---- day 7: three other positions of his; a miss comes back in the review ---- */
+      /* ---- day 7: three other positions of his; a good move the stored analysis does not name counts ---- */
+      // His three, in the order asked (the better move stored; the move he played): Rc1; O-O, Nf3; Bd3, Rc1; e3
+      const own7 = () => { let n = -1; const seen = new Set(); return st => { if (!/^own-/.test(st.key || '')) return -1; if (!seen.has(st.key)) { seen.add(st.key); n++; } return n; }; };
+      const day7 = async (moves, names) => {
+        await page.evaluate(k => { __ct.S.meta.struct.carlsbad.own = { d4: k }; }, kept4);
+        const at = own7(), at2 = own7();
+        return walk('structure-carlsbad-d7', { move: st => moves[at(st)] || '', look: st => names[at2(st)] || '' });
+      };
+      const misses = () => page.evaluate(() => Object.values(__ct.S.deck).filter(x => x.kind === 'struct' && x.pos).map(x => ({ id: x.id, due: x.due, reps: x.reps, opp: x.pos.opp, played: x.pos.played })).sort((a, b) => a.opp.localeCompare(b.opp)));
+      const solved = (n, of) => new RegExp(`${n} (of|מתוך) ${of}(?!\\d)`);
+      const worksToo = m => L(`Yes, that works too. The engine's first choice is ${m}.`, `כן, גם זה עובד. הבחירה הראשונה של המנוע היא ${m}.`);
+      const notIt = m => L(`${m} is not it.`, `${m} זה לא זה.`), unchecked = L("Couldn't check that move.", 'לא הצלחתי לבדוק את המסע הזה.');
+
       await open(backup());
-      await page.evaluate(k => { __ct.S.meta.struct.carlsbad.own = { d4: k }; }, kept4);
-      let ownSeen = 0;
-      const d7 = await walk('structure-carlsbad-d7', { miss: st => /^own-/.test(st.key || '') && !ownSeen++, look: st => (/^own-/.test(st.key || '') && !ownSeen ? 'day7 own' : '') });
-      const kept7 = await own(7);
+      // h3 is as good as the stored Rc1 and not listed; Qh5 loses the queen; e3 is what he played
+      const d7 = await day7(['h3', 'Qh5', 'e3'], ['day7 own works too', 'day7 own miss']);
+      const kept7 = await own(7), end7 = await view();
       check(dev, 'day 7: eight positions, three of them his', d7.length === 8 && d7.filter(s => /^own-/.test(s.key)).length === 3 && kept7.items.length === 3, `${d7.map(s => s.key).join()}`);
       check(dev, 'none of day 4 again, none twice', new Set(d7.map(s => s.fen)).size === 8 && !kept7.items.some(x => kept4.items.some(y => y.fen === x.fen)), JSON.stringify(kept7.items.map(x => x.k)));
-      const item = await page.evaluate(() => Object.values(__ct.S.deck).find(x => x.kind === 'struct' && x.pos));
-      check(dev, 'the miss is a review that carries its position', !!item && item.pos.opp === OPPS[2], JSON.stringify(item));
-      await page.evaluate(id => { __ct.S.deck[id].due = __ct.localDate(); }, item && item.id);
-      const rev = await walk('structure-review', { look: () => 'review own' });
-      check(dev, 'the review asks it again and names the game', rev.length === 1 && rev[0].fen === item.pos.fen && rev[0].before.includes(src(OPPS[2])), rev.map(s => s.before.slice(0, 80)).join());
+      const mine = d7.filter(s => /^own-/.test(s.key));
+      check(dev, 'an unlisted move as good as the best is right, and the best is named', mine[0] && !mine[0].accept.includes('h3') && mine[0].after.includes(worksToo(mine[0].accept[0])), mine[0] && mine[0].after.slice(0, 200));
+      check(dev, 'a clearly worse unlisted move is a miss', mine[1] && mine[1].after.includes(notIt('Qh5')), mine[1] && mine[1].after.slice(0, 200));
+      check(dev, 'the move he played is a miss', mine[2] && mine[2].after.includes(notIt('e3')), mine[2] && mine[2].after.slice(0, 200));
+      check(dev, 'the score counts the good one', solved(6, 8).test(end7), end7.slice(0, 160));
+      const item = await misses();
+      check(dev, 'the two misses are reviews that carry their positions, the good one is not', item.map(x => `${x.opp} ${x.played}`).join() === `${OPPS[3]} Bd3,${OPPS[4]} e3`, JSON.stringify(item));
+      await page.evaluate(ids => { for (const id of ids) __ct.S.deck[id].due = __ct.localDate(); }, item.map(x => x.id));
+      const rev = await walk('structure-review', { look: (st, k) => (k ? '' : 'review own') });
+      check(dev, 'the review asks them again and names the game', rev.length === 2 && rev.every(s => kept7.items.some(x => x.fen === s.fen && s.before.includes(src(x.opp)))), rev.map(s => s.before.slice(0, 80)).join());
+
+      /* ---- an engine that cannot start: the better move is shown, his is not called wrong ---- */
+      await open(backup(), { engine: 'broken' });
+      const b7 = await day7(['h3', '', 'e3'], ['day7 own unchecked']);
+      const bm = b7.filter(s => /^own-/.test(s.key)), bend = await view(), bitems = await misses();
+      check(dev, 'without the engine the move is not called wrong', bm[0] && bm[0].after.includes(unchecked) && !bm[0].after.includes(notIt('h3')) && bm[0].after.includes(bm[0].accept[0]), bm[0] && bm[0].after.slice(0, 200));
+      check(dev, 'the move he played is still a miss', bm[2] && bm[2].after.includes(notIt('e3')), bm[2] && bm[2].after.slice(0, 200));
+      check(dev, 'it is left out of the score', solved(6, 7).test(bend), bend.slice(0, 160));
+      check(dev, 'and makes no review', bitems.length === 1 && bitems[0].opp === OPPS[4], JSON.stringify(bitems));
+      await page.evaluate(id => { __ct.S.deck[id].due = __ct.localDate(); }, bitems[0] && bitems[0].id);
+      const before = await misses();
+      const brev = await walk('structure-review', { move: () => 'h3' });
+      check(dev, 'a review it cannot judge stays due, ungraded', brev.length === 1 && brev[0].after.includes(unchecked) && JSON.stringify(await misses()) === JSON.stringify(before), `${JSON.stringify(before)} / ${JSON.stringify(await misses())}`);
+
+      /* ---- an engine that never answers, and he leaves the step during the check ---- */
+      await open(backup(), { engine: 'silent' });
+      await page.evaluate(k => { __ct.S.meta.struct.carlsbad.own = { d4: k }; __ct.step = null; }, kept4);
+      await go('structure-carlsbad-d7', 600);
+      await page.waitForFunction(() => __ct.step && document.querySelector('#view #cnext'), null, { timeout: 60000 });
+      let st = await current();
+      for (let k = 0; k < 8 && !/^own-/.test(st.key || ''); k++) { await answer(st); await next(); st = await current(); }
+      await ready();
+      check(dev, 'h3 can be played', await play('h3'));
+      await sleep(1200);
+      const wait = await view(), locked = await page.$eval('#cnext', b => b.disabled);
+      check(dev, 'it says it is checking, and waits', wait.includes(L('Checking your move…', 'בודק את המסע שלך…')) && !wait.includes(notIt('h3')) && locked, wait.slice(0, 200));
+      await rules('day7 checking');
+      await page.click('#cprev'); await sleep(600);
+      await answer(await current()); await next();
+      await answer(await current());
+      await sleep(12000);   // (past the longest the check may take)
+      const late = await view();
+      check(dev, 'the abandoned check says and records nothing', !late.includes(unchecked) && !late.includes(notIt('h3')) && !(await misses()).length, late.slice(0, 200));
+      for (let k = 0; k < 8; k++) { await next(); if (!(await page.$('#cnext'))) break; await answer(await current()); }
+      const send = await view();
+      check(dev, 'the step counts once, by the answer he gave after coming back', solved(8, 8).test(send), send.slice(0, 160));
 
       /* ---- no mistake of his on file: the day is as before ---- */
       await open(backup({ mistakes: false }));

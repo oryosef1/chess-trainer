@@ -101,6 +101,7 @@ import { makeSlowUI } from './slowpzui.js'; // Slow puzzles (#slow): 5 a day, no
 import { slowStatus } from './slowpz.js';
 import { T as RCT } from './replytext.js';
 import { makeStructUI } from './structui.js';
+import { judgeOwnMove } from './ownstruct.js';
 import { makeResume, contentId } from './resume.js';
 import * as SW from './struct.js';
 import { T as SWT, PER as SWP } from './structtext.js';
@@ -9386,11 +9387,25 @@ function vCourse(L, i, score) {
     const c = new Chess(st.fen); let mv;
     try { mv = c.move({ from: uci.slice(0, 2), to: uci.slice(2, 4), promotion: uci[4] || 'q' }); } catch (e) { return; }
     board.disable();
-    if (st.accept.includes(mv.san)) {
+    let verdict = st.accept.includes(mv.san) ? 'right' : 'wrong', also = false;
+    // a position of his own (js/ownstruct.js): the stored analysis may not name every good move, so the engine looks before anything is
+    // said or kept; the move he played in the game needs no look
+    if (verdict === 'wrong' && st.own && mv.san !== st.own.played) {
+      await board.play(uci, false); if (left()) return;
+      const slow = setTimeout(() => { if (!left()) $('#msg').textContent = 'Checking your move…'; }, 300);
+      verdict = await judgeOwnMove(st.fen, mv.san, st.accept[0], engine.search);
+      clearTimeout(slow); if (left()) return;
+      also = verdict === 'right';
+    }
+    if (verdict === 'unknown') {   // not scored, also when he comes back to it: the better move is shown, his is not called wrong
+      if (!score.by[i]) { score.by[i] = { f: 0, skip: true }; keep(); }
+      return shownAfter(uci, mv.san, true);
+    }
+    if (verdict === 'right') {
       rec(tries ? 0 : 1); open = false; shownU = mv.from + mv.to + (mv.promotion || '');
-      sfx.good(); buzz(30); await board.play(uci, false);
+      sfx.good(); buzz(30); if (!also) await board.play(uci, false);
       if (left()) return;
-      $('#msg').className = 'msg ok'; $('#msg').textContent = `${mv.san}: right.`;
+      $('#msg').className = 'msg ok'; $('#msg').textContent = also ? T.rightAlt(st.accept[0]) : `${mv.san}: right.`;
       $('#why').innerHTML = `<div class="helpbox">${[].concat(st.why).map(t => `<p>${esc(t)}</p>`).join('')}</div>`;
       $('#cnext').disabled = false; if ($('#chint')) $('#chint').disabled = true; showBelowBoard($('#why'));
       return;
@@ -9407,13 +9422,14 @@ function vCourse(L, i, score) {
     board.enable(me);
   }
   // one try (a check, or the move of a plan already picked): what is wrong with his move, then the right one with its reason
-  async function shownAfter(uci, san) {
+  async function shownAfter(uci, san, unsure = false) {
     open = false; const sid = SID;
-    $('#msg').className = 'msg bad'; $('#msg').textContent = `${san} is not it.`;
+    $('#msg').className = unsure ? 'msg' : 'msg bad'; $('#msg').textContent = unsure ? "Couldn't check that move." : `${san} is not it.`;
     await board.set(st.fen, false); if (left()) return; paint();
     const a = new Chess(st.fen).move(st.accept[0]); board.arrow(a.from + a.to, 'good');
     $('#why').innerHTML = `<div class="helpbox"><p><b><span>The move:</span> <span data-notr>${esc(st.accept[0])}</span></b></p>${[].concat(st.why).map(t => `<p>${esc(t)}</p>`).join('')}</div>`;
     $('#cnext').disabled = false; showBelowBoard($('#why'));
+    if (unsure) return;
     const wrong = await whyNotMove(st.fen, uci, me);
     if (sid === SID && wrong && $('#why')) $('#why').insertAdjacentHTML('afterbegin', `<div class="helpbox warn"><p>${esc(wrong)}</p></div>`);
   }
