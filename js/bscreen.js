@@ -56,6 +56,17 @@ function paintMenu(bar) {
   if (b.hidden !== off) b.hidden = off;
 }
 
+// a screen's own rows ([id, label], after an answer): they replace the ones it added before
+export function menuAdd(root, items) {
+  const sheet = q(root, '.tsheet'); if (!sheet) return;
+  sheet.querySelectorAll('[data-x]').forEach(b => b.remove());
+  for (const [id, label] of items.filter(Boolean)) {
+    const b = document.createElement('button'); b.type = 'button'; b.id = id; b.dataset.x = '1'; b.innerHTML = '<span class="ico"></span><em class="lbl"></em>';
+    b.querySelector('em').textContent = label; sheet.insertBefore(b, q(sheet, '.bsz'));
+  }
+  barFit(root);
+}
+
 /* ---------------- the title, never cut ---------------- */
 const FIT = new WeakMap();
 // too long for one line: the part after ':' or '(' goes into the menu's first line, then the type gets smaller

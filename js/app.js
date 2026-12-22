@@ -12,7 +12,7 @@ import { hasClocks, clockAt, spentAt, timeStats, clockText, spentText, spentTone
 import { weekOf, weekAt, argOfKey, keyOfArg, weekGames, roastWeek, labelsOf, labelsOfAsync, labelsReady, compactLabels, primeLabels, MIN_GAMES, MOTIF, pickMotif } from './roast.js';
 import { stat as RSTAT } from './roasttext.js';
 import { classifyGame, classifyGameAsync, setFensFrom, recheckPlies, fensOf, goodMoves, uciToSan, pvToSan, winFor, resultScore, KINDS, nullMoveFen, PIECE_NAME, pvLoss, pvGain, evalText, attacksFrom, CLSV, wantGame, threefold, captureNet, takenOf, RECHECK_RULE, creditOf, spotKey, replayLine } from './core.js';
-import { bsHtml, bsSet, btns, showLine, menuHtml, installMenu, barFit, moveSay, solveSay, oneSentence, concrete } from './bscreen.js';
+import { bsHtml, bsSet, btns, showLine, menuHtml, installMenu, barFit, moveSay, solveSay, oneSentence, concrete, menuAdd } from './bscreen.js';
 import { dropLine, dangerOf, winningWords, refuteOk, quizPly, otherLineWith } from './truth.js';
 import { ANAV, repairGame } from './pv.js';
 import { narrate, explain, explainBetter, lessBest, whyNotText } from './explain.js';
@@ -2755,132 +2755,106 @@ function vFix(rid, plyStr, mode = 'review') {
     onDone: () => { if (S.introNext) { S.introNext = null; return go('intro-4'); } if (S.lastGame === rid) history.back(); else location.replace('#game-' + rid); } });
 }
 function fixScreen(g, e, fens, { mode, onDone, onGraded, head = '' }) {
-  const accepted = goodMoves(g.ev[e.ply], g.color);
+  const accepted = goodMoves(g.ev[e.ply], g.color), before = fens[e.ply];
   if (window.__ct) window.__ct.fixNow = { accepted, best: e.best }; // (for the e2e: the moves this screen accepts)
-  let tries = 0, finished = false, firstTry = null;
-  view.innerHTML = `${head}<div class="boardwrap"><div class="board" id="b"></div><div class="nav" id="scrub" hidden><button type="button" id="sb" aria-label="Back">◀</button><span id="stepinfo" class="stepinfo"></span><button type="button" id="sf" aria-label="Forward">▶</button></div></div>
-    <section class="panel"><p class="prompt" id="prompt"></p><p class="msg" id="msg"></p><div id="exp" class="explain"></div><div class="row" id="actions"></div></section>`;
-  board = new Board($('#b'), { fen: fens[e.ply], orientation: g.color, onMove: uci => attempt(uci) });
-  if (e.ply > 0) board.lastMove(g.uci[e.ply - 1]);
-  board.enable(g.color);
-  let hinted = false;
-  $('#actions').innerHTML = '<button type="button" class="alt" id="hint">Hint</button><button type="button" class="alt" id="giveup">Show answer</button>';
-  $('#hint').onclick = () => {
-    if (finished) return;
-    hinted = true; board.mark(e.best.slice(0, 2), 'hint');
-    $('#msg').className = 'msg'; $('#msg').textContent = 'The highlighted piece is the one to move.';
+  let tries = 0, finished = false, hinted = false;
+  const thing = e.kind === 'missed' ? 'missed a win' : e.kind === 'slip' ? 'let a win slip' : e.sev === 'blunder' ? 'blundered' : 'made a mistake';
+  const side = g.color === 'w' ? 'White' : 'Black';
+  const task = mode === 'deck' ? `As ${side} you ${thing} here: find the best move.` : `As ${side} you played ${moveLabel(e.ply, e.san)}: find something better.`;
+  const small = `Move ${e.moveNo}`;
+  const mount = () => {
+    view.innerHTML = bsHtml(head);
+    board = new Board($('#b'), { fen: before, orientation: g.color, onMove: uci => attempt(uci) });
+    if (e.ply > 0) board.lastMove(g.uci[e.ply - 1]);
   };
-  $('#giveup').onclick = () => {
+  const ask = () => {
+    bsSet(view, 'ask', { prompt: task, msg: '', say: '', small, act: btns(['hint', 'Hint', 'alt']) });
+    $('#hint').onclick = () => {
+      if (finished) return;
+      if (hinted) return giveUp(); // the second tap shows the answer
+      hinted = true; board.mark(e.best.slice(0, 2), 'hint');
+      bsSet(view, 'ask', { prompt: '', msg: 'The marked piece moves. It counts as a miss.' });
+    };
+  };
+  const giveUp = () => {
     if (finished) return;
-    finished = true; board.disable(); tries = Math.max(tries, 2);
-    $('#msg').className = 'msg bad'; $('#msg').textContent = 'Here is the answer, and what happened in the game.';
-    reveal(false, null);
+    finished = true; board.disable(); board.clearMarks(); tries = 2;
+    answer(false, null);
     if (onGraded) onGraded(false);
   };
-  { // who is to move, what kind of mistake it was and who made it (you)
-    const side = g.color === 'w' ? 'White' : 'Black', thing = e.kind === 'missed' ? 'missed a win here' : e.kind === 'slip' ? 'let a won position slip here' : e.sev === 'blunder' ? 'blundered here' : 'made a mistake here';
-    $('#prompt').textContent = mode === 'deck'
-      ? `Move ${e.moveNo}. You are ${side} and it is your move. In the game you ${thing}. Find the best move.`
-      : `Move ${e.moveNo}: as ${side} you played ${moveLabel(e.ply, e.san)} and ${thing}. Find something better.`;
-  }
+  mount(); board.enable(g.color); ask();
   async function attempt(uci) {
     if (finished) return;
+    if ($('#retry')) ask();
     tries++;
-    const ok = accepted.includes(uci);
-    if (ok) {
-      sfx.good(); finished = true; board.disable();
-      $('#msg').className = 'msg ok'; $('#msg').textContent = vsay(tries === 1 ? 'drill.right' : 'drill.second', tries === 1 ? 'Yes! That\'s it.' : 'Got it on the second try.', e.ply);
-      firstTry = firstTry ?? uci;
-      reveal(true, uci);
+    if (accepted.includes(uci)) {
+      sfx.good(); finished = true; board.disable(); board.clearMarks();
+      answer(true, uci);
       if (onGraded) onGraded(tries === 1 && !hinted);
       return;
     }
     sfx.bad();
-    if (tries === 1) {
-      $('#msg').className = 'msg bad'; $('#msg').textContent = vsay('drill.wrong', 'Not quite. One more try.', e.ply);
-      firstTry = uci;
-      { const sidF = SID; setTimeout(async () => { if (sidF !== SID || finished) return; await board.set(fens[e.ply], false); if (sidF !== SID || finished) return; if (e.ply > 0) board.lastMove(g.uci[e.ply - 1]); if (hinted) board.mark(e.best.slice(0, 2), 'hint'); board.enable(g.color); }, 500); }
-    } else {
-      finished = true; board.disable();
-      $('#msg').className = 'msg bad'; $('#msg').textContent = 'Here is what happens.';
-      reveal(false, uci);
-      if (onGraded) onGraded(false);
-    }
+    if (tries > 1) { finished = true; board.disable(); board.clearMarks(); answer(false, uci); if (onGraded) onGraded(false); return; }
+    bsSet(view, 'wrong', { say: uci === g.uci[e.ply] ? 'That is what you played in the game.' : 'There is a better move.', small, act: btns(['show', 'Show me', 'alt'], ['retry', 'Try again']) });
+    $('#retry').onclick = ask;
+    $('#show').onclick = () => { giveUp(); if ($('#show')) $('#show').click(); };
+    const sidF = SID;
+    setTimeout(async () => { if (sidF !== SID || finished) return; await board.set(before, false); if (sidF !== SID || finished) return; if (e.ply > 0) board.lastMove(g.uci[e.ply - 1]); if (hinted) board.mark(e.best.slice(0, 2), 'hint'); board.enable(g.color); }, 500);
   }
-  function reveal(solved, uci) {
-    const x = explain(g, e);
-    const line = (startFen, first, pv) => {
-      const steps = [startFen], moves = [];
-      const c = new Chess(startFen);
-      for (const u of [first, ...pv]) { try { c.move({ from: u.slice(0, 2), to: u.slice(2, 4), promotion: u[4] || 'q' }); steps.push(c.fen()); moves.push(u); } catch (err) { break; } }
-      return { steps, moves };
+  // the answer: one word, one sentence, Next. "Show me" plays the better line; what happened in the game and the drills are in the menu
+  function answer(solved, uci) {
+    const x = explain(g, e), bef = g.ev[e.ply], after = g.ev[e.ply + 1];
+    const line = (first, pv) => {
+      const c = new Chess(before), moves = [];
+      for (const u of [first, ...pv]) { try { c.move({ from: u.slice(0, 2), to: u.slice(2, 4), promotion: u[4] || 'q' }); moves.push(u); } catch (err) { break; } }
+      return moves;
     };
-    const after = g.ev[e.ply + 1], bef = g.ev[e.ply];
-    const lines = {
-      what: line(fens[e.ply], g.uci[e.ply], (after && after.l[0] ? after.l[0].pv : []).slice(0, 4)),
-      better: line(fens[e.ply], e.best, bef.l[0].pv.slice(1, 5)),
-    };
+    const lines = { what: line(g.uci[e.ply], (after && after.l[0] ? after.l[0].pv : []).slice(0, 4)), better: line(e.best, bef.l[0].pv.slice(1, 5)) };
     // The stored analysis is quick: right about the first move, sloppy further down.
     // Recheck both lines here with a deeper search before trusting the later moves.
-    const sidR = SID;
-    const refine = async () => {
+    let checked = false;
+    const refine = (async () => {
       const deep = async (fen, nodes = Math.min(engine.budget('deep'), 1500000)) => (await engine.search(fen, { nodes, multipv: 1 })).l[0] || null;
-      const afterBest = new Chess(fens[e.ply]); afterBest.move({ from: e.best.slice(0, 2), to: e.best.slice(2, 4), promotion: e.best[4] || 'q' });
+      const afterBest = new Chess(before); afterBest.move({ from: e.best.slice(0, 2), to: e.best.slice(2, 4), promotion: e.best[4] || 'q' });
       const ra = new Chess(fens[e.ply + 1]).isGameOver() ? null : await deep(fens[e.ply + 1]);
       const rb = afterBest.isGameOver() ? null : await deep(afterBest.fen());
-      if (sidR !== SID || !$('#lineText')) return;
-      lines.what = line(fens[e.ply], g.uci[e.ply], ra ? ra.pv.slice(0, 5) : []);
-      lines.better = line(fens[e.ply], e.best, rb ? rb.pv.slice(0, 5) : []);
-      checked = true;
-      setLine(cur, si);
-    };
-    let checked = false;
-    let cur = 'what', si = 0;
-    $('#scrub').hidden = false;
-    const showStep = async i => {
-      const L = lines[cur];
-      si = Math.max(0, Math.min(L.steps.length - 1, i));
-      await board.set(L.steps[si], true);
-      if (si > 0) board.lastMove(L.moves[si - 1]);
-      if (si < L.moves.length) {
-        const mineMove = L.steps[si].split(' ')[1] === g.color;
-        const isBad = cur === 'what' && si === 0;
-        board.arrow(L.moves[si], isBad ? 'bad' : mineMove ? 'good' : 'bad');
-      }
-      $('#stepinfo').textContent = si === 0 ? 'Start' : `${si} of ${L.steps.length - 1}`;
-    };
-    $('#sb').onclick = () => showStep(si - 1); $('#sf').onclick = () => showStep(si + 1);
-    const yours = uciToSan(fens[e.ply], uci);
-    const bcIt = blunderItem(g, e);
-    $('#exp').innerHTML = `<p><b>${esc(x.headline)}</b></p>${x.lines.map(l => `<p>${esc(l)}</p>`).join('')}${x.swap ? `<p><button type="button" class="alt" id="swapprac">${esc(ST.practise)}</button></p>` : ''}${x.punD ? `<p><button type="button" class="alt" id="punprac">${esc(CT.practise)}</button></p>` : ''}${bcIt ? `<p class="bcfinds">${esc(T.finds(uciToSan(fens[e.ply + 1], bcIt.answer), bcIt.label))}${bcCons(g, bcIt).map(t => ' ' + esc(t)).join('')}</p>` : ''}
-      <div class="chips" role="group" aria-label="Line to step through"><button type="button" data-l="what" class="on">What happened after ${esc(e.san)}</button><button type="button" data-l="better">The better line, ${esc(x.bestSan)}</button></div>
-      <div id="betterWhy" class="helpbox" hidden></div>
-      <p class="soft" id="lineText"></p>
-      <div class="compare"><div><small class="soft">In the game</small><br><b>${esc(e.san)}</b></div><div><small class="soft">Now</small><br><b>${esc(solved ? yours : (uci ? uciToSan(fens[e.ply], uci) : (firstTry && firstTry !== e.uci ? uciToSan(fens[e.ply], firstTry) : 'Gave up')))}</b> ${solved ? '✓' : ''}</div></div>
-      ${x.clock ? `<p class="note">${esc(x.clock)}</p>` : ''}`;
-    if ($('#swapprac')) $('#swapprac').onclick = () => go('swapdrill');
-    if ($('#punprac')) $('#punprac').onclick = () => go('pundrill');
-    const bw = explainBetter({ fenBefore: fens[e.ply], best: e.best, betterLine: bef.l[0].pv, betterEval: bef.l[0], me: g.color,
+      lines.what = line(g.uci[e.ply], ra ? ra.pv.slice(0, 5) : []);
+      lines.better = line(e.best, rb ? rb.pv.slice(0, 5) : []);
+    })().catch(() => {}).then(() => { checked = true; }); // the check failed: the line as it is
+    const bw = explainBetter({ fenBefore: before, best: e.best, betterLine: bef.l[0].pv, betterEval: bef.l[0], me: g.color,
       afterBadLine: after && after.l[0], punishFirst: after && after.l[0] ? after.l[0].pv[0] : null, punishSan: x.punish[0], fenAfterBad: fens[e.ply + 1] });
-    $('#betterWhy').innerHTML = `<p><b>Why ${esc(x.bestSan)} works</b></p>` + bw.map(l => `<p>${esc(l)}</p>`).join('');
-    const setLine = (l, at = 0) => {
-      cur = l;
-      $('#betterWhy').hidden = l !== 'better';
-      for (const b of $('#exp').querySelectorAll('.chips button')) b.classList.toggle('on', b.dataset.l === l);
-      const L = lines[l];
-      $('#lineText').innerHTML = `${esc(pvToSan(fens[e.ply], L.moves, L.moves.length).join(' '))}. ${checked ? '' : '<span>(Checking the line more deeply…)</span> '}<span>Use ◀ ▶ under the board to step through it: green arrows are your moves, red his.</span>`;
-      showStep(at);
+    const shown = solved ? uci : e.best;
+    const say = moveSay(before, shown, true) || (shown === e.best && oneSentence(bw.filter(concrete), 14)) || (solved ? 'That was a good move.' : `The best move was ${uciToSan(before, e.best)}.`);
+    const showMe = async which => {
+      const sid = SID;
+      board.disable();
+      if (!checked) bsSet(view, 'checking', { msg: 'Checking the line…', prompt: '', say: '', act: '' });
+      await refine;
+      if (sid !== SID) return;
+      board.clearArrows();
+      showLine(view, { demo: boardDemo, start: before, moves: lines[which], me: g.color, done: ['cont', 'Next'], onDone, onBack: paint });
     };
-    for (const b of $('#exp').querySelectorAll('.chips button')) b.onclick = () => setLine(b.dataset.l);
-    setLine('what');
-    refine().catch(() => { if (sidR === SID && $('#lineText')) { checked = true; setLine(cur, si); } }); // the check failed: show the line as it is, without the waiting note
-    const startAfter = solved ? uci : e.best;
-    $('#actions').innerHTML = `<button type="button" class="alt" id="play">Play on from ${esc(uciToSan(fens[e.ply], startAfter))}</button><button type="button" id="cont">Continue</button>`;
-    $('#cont').onclick = onDone;
-    $('#play').onclick = () => {
-      const c = new Chess(fens[e.ply]); c.move({ from: startAfter.slice(0, 2), to: startAfter.slice(2, 4), promotion: startAfter[4] || 'q' });
-      playOut({ startFen: c.fen(), color: g.color, lastUci: startAfter, title: `Playing on after ${uciToSan(fens[e.ply], startAfter)}`, onExit: () => reveal(solved, uci) });
+    const paint = async () => {
+      const sid = SID;
+      board.disable(); board.clearArrows(); board.clearMarks();
+      bsSet(view, solved ? 'right' : 'wrong', { msg: solved ? 'Right' : uci ? 'Not this' : 'Answer', say, why: '', small: `In the game: ${esc(e.san)}`, act: btns(['show', 'Show me', 'alt'], ['cont', 'Next']) });
+      $('#cont').onclick = onDone;
+      $('#show').onclick = () => showMe('better');
+      menuAdd(view, [['whatline', `What happened after ${e.san}`], ['play', `Play on from ${uciToSan(before, shown)}`], x.swap && ['swapprac', ST.practise], x.punD && ['punprac', CT.practise]]);
+      $('#whatline').onclick = () => showMe('what');
+      $('#play').onclick = () => {
+        const c = new Chess(before); c.move({ from: shown.slice(0, 2), to: shown.slice(2, 4), promotion: shown[4] || 'q' });
+        playOut({ startFen: c.fen(), color: g.color, lastUci: shown, title: `Playing on after ${uciToSan(before, shown)}`, onExit: () => { mount(); paint(); } });
+      };
+      if ($('#swapprac')) $('#swapprac').onclick = () => go('swapdrill');
+      if ($('#punprac')) $('#punprac').onclick = () => go('pundrill');
+      if (solved) return;
+      await board.set(before, false);
+      if (sid !== SID || !$('#cont') || $('.bs').dataset.bs !== 'wrong') return;
+      if (e.ply > 0) board.lastMove(g.uci[e.ply - 1]);
+      board.arrow(e.best, 'good'); if (uci) board.arrow(uci, 'bad');
     };
+    paint();
   }
 }
 
