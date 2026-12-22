@@ -9,6 +9,8 @@ import { launch, openApp, loadBackup, errors, noHorizontalScroll, shot, visibleE
 const posOf = fen => fen.split(' ').slice(0, 3).join(' ');
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const ct = (page, fn, arg) => page.evaluate(fn, arg);
+// an opening's page keeps its chapters closed: open them all before reading or sweeping their lines
+const openChapters = page => page.evaluate(() => document.querySelectorAll('#view details.tgroup').forEach(d => { d.open = true; }));
 
 // every due card now, per tree key
 const dueNow = page => ct(page, () => { const o = {}; for (const T of __ct.activeTrees()) o[T.key] = __ct.treeDue(T); return o; });
@@ -195,7 +197,7 @@ export async function book({ url, browser }) {
       await openApp(page, 'today', { caro: true }); await loadBackup(page, backup);
       const ids = await injectNotes(page);
       await page.evaluate(() => { location.hash = 'caro'; }); await page.waitForTimeout(1500);
-      await sweep('tree page (game rows)');
+      await openChapters(page); await sweep('tree page (game rows)');
       await page.click('#rev'); await until(page, ['ask']);
       await sessionLoop(page, async (k, s) => {
         await sweep(k + ' prompt');
@@ -267,7 +269,7 @@ export async function cards({ url, browser }) {
     try {
       await page.clock.install({ time: new Date(2026, 11, 16, 10, 0, 0) });
       await openApp(page, 'caro', { caro: true }); await page.waitForTimeout(500);
-      check((await page.innerText('#view')).includes('Learn it'), 'a fresh Caro-Kann tree offers "Learn it"');
+      check((await page.innerText('#view')).includes('Learn the next line'), 'a fresh Caro-Kann tree offers to learn the next line');
       await page.click('#learn');
       // learn "The start": guided, from memory, the plan
       for (let i = 0; i < 80; i++) {
@@ -285,7 +287,7 @@ export async function cards({ url, browser }) {
       const made = await ct(page, () => ({ n: Object.keys(__ct.S.cards.caro || {}).length, daily: __ct.daily().newMoves, pending: Object.values(__ct.S.cards.caro).every(c => c.at > Date.now()) }));
       check(made.n === 2 && made.daily === 2 && made.pending, 'two cards were made, waiting for their second look: ' + JSON.stringify(made));
       await page.click('#nx'); await sleep(500);
-      await page.click('#totree'); await page.waitForTimeout(900);
+      await page.click('.topbar .x'); await page.waitForTimeout(900); // (with a next line to learn the finish offers it and "Play it out": the close button goes back to the tree)
       const t1 = await page.innerText('#view');
       check(/2 new moves ready again at 10:3\d/.test(t1) && t1.includes('Check now'), 'the tree page says 2 new moves are ready again at 10:3x: ' + t1.slice(0, 200));
       check(!/moves? to review/.test(t1), 'the waiting moves are not counted as due');
@@ -296,9 +298,10 @@ export async function cards({ url, browser }) {
       const t2 = await page.innerText('#view');
       check(t2.includes('Daily limit reached: 15 new moves today. More tomorrow.'), 'the tree page shows the daily limit message: ' + t2.slice(0, 200));
       check(!(await page.$('#learn')), 'no Learn button at the limit');
-      await page.click('a[data-p]:not([data-done])').catch(() => {});
+      await openChapters(page);
+      await page.locator('#view a[data-p]').filter({ has: page.locator('.tag', { hasText: /^(Learn|Next)$/ }) }).first().click();
       await page.waitForTimeout(400);
-      check((await page.innerText('#view')).includes('Daily limit reached'), 'opening an unlearned line at the limit shows the message');
+      check(await page.locator('#view .lblock').innerText().then(t => t.includes('Daily limit reached'), () => false), 'opening an unlearned line at the limit shows the message');
       await shot(page, 'cards-limit-phone');
       // "Check now" starts the review of the waiting moves early (leave it before answering: nothing is graded)
       await page.evaluate(() => { __ct.daily().newMoves = 0; location.hash = 'caro'; }); await page.waitForTimeout(500);
@@ -338,7 +341,7 @@ export async function cards({ url, browser }) {
         const kept = await trimDue(page, 'caro', 3);
         await page.evaluate(() => { location.hash = 'caro'; }); await page.waitForTimeout(1500);
         if (lang === 'en') await shot(page, `cards-tree-${dev}`);
-        await sweep('tree');
+        await openChapters(page); await sweep('tree');
         await page.evaluate(() => { location.hash = 'openings'; }); await page.waitForTimeout(800); await sweep('openings hub');
         await page.evaluate(() => { location.hash = 'caro'; }); await page.waitForTimeout(800);
         await page.click('#rev'); const s0 = await until(page, ['ask']);
@@ -672,6 +675,7 @@ export async function cards({ url, browser }) {
         // his own games with 2...g6 now stay in the book past move 3 (with Or's tree they left it at 2...g6), his 4...Bg7 games to move 7
         check(info.games >= 6 && info.inBook.every(L => L >= 5) && info.bg7.length >= 3 && info.bg7.every(L => L >= 12), `${lang}: his 2...g6 games stay in his tree: ` + JSON.stringify(info.inBook) + ' 4...Bg7: ' + JSON.stringify(info.bg7));
         await page.evaluate(() => { location.hash = 'dragon'; }); await page.waitForTimeout(1200);
+        await openChapters(page);
         const t = await page.innerText('#view');
         if (lang === 'en') {
           check(/Developing: 2\.Nf3 g6/.test(t) && /4\.Nxd4 Bg7/.test(t) && /Main line: 5\.Nc3 Nc6 6\.Be3 Nf6/.test(t) && /Against 4\.Qxd4/.test(t) && /Other third moves: 3\.c3, 3\.Nc3, 3\.Bc4, 3\.c4/.test(t) && !/Rossolimo|2\.Nf3 Nc6/.test(t), 'his Dragon screen shows his start and his tries, no 2...Nc6 line: ' + t.slice(0, 300).replace(/\n/g, ' / '));
