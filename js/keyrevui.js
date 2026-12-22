@@ -45,6 +45,7 @@ export function keyReview(ctx) {
       const list = picks(), s = keyState(list, rev), again = s.done || !!rev.done || s.next == null;
       run = { plies: list, again };
       if (!list.length) return start();
+      ctx.enter();
       moment(again ? 0 : s.next);
     };
     if (busy) setTimeout(() => { if (waited || !ctx.alive() || !$('#kr-start')) return; waited = true; start(); }, WAIT_MAX);

@@ -2704,7 +2704,15 @@ function vGame(rid, plyArg, { preview = false } = {}) {
     labels: () => LB, alive: () => sid === SID, tracked: () => track, busy: () => !!deepPend, engage, save: () => checkDone(true),
     header: head, badge: () => fpHead(), bar: topbar, newBoard: (el, o) => { if (board) board.destroy(); board = new Board(el, o); return board; },
     dropBoard: () => { if (board) { board.destroy(); board = null; } }, board: () => board, demo: boardDemo, anaHere,
-    full: () => go(`game-${rid}-full`), leave: () => (S.navDepth > 0 ? history.back() : go('games')), mode: m => { mode = m; } });
+    full: () => go(`game-${rid}-full`), mode: m => { mode = m; },
+    // the key moments are a session on the start's own address: Back from one is the start (or Games, where its preview stands beside the list)
+    enter: enterSession,
+    leave: () => {
+      const sess = inSession === location.hash, on = location.hash.startsWith('#game-');
+      if (sess && on && S.navDepth > 1) { inSession = null; return history.go(-2); } // (the session and the start under it)
+      if (sess || !(S.navDepth > 0)) return go('games');
+      history.back();
+    } });
   view.innerHTML = `${head()}${motion.skeleton('review')}`;
   loadOpenings().then(() => {
     if (sid !== SID) return;

@@ -266,7 +266,7 @@ export async function flows(c) {
   // ---------- a lesson: start, steps, finish ----------
   {
     await goHash('lessons'); const lp = await probe();
-    const first = lp.btns.find(b => /lesson|\d/i.test(b.text) || b.kind.includes('item')) || lp.btns[0];
+    const first = lp.btns.find(b => b.id === 'p5go') || lp.btns.find(b => b.kind.includes('p5row')); // (Start the lesson, else a lesson's row)
     if (!first) report(dev, 'lessons', 'no lesson to open');
     else {
       await page.click(`[data-nvi="${first.i}"]`).catch(() => {}); await settle(1200);
@@ -290,7 +290,7 @@ export async function flows(c) {
   // ---------- a game review: stepping through, the arrow, the browser's Back ----------
   {
     await goHash('games'); const gp = await probe();
-    const row = gp.btns.find(b => b.kind.includes('item'));
+    const row = gp.btns.find(b => b.kind.includes('p5game'));
     if (!row) report(dev, 'games', 'no game to open');
     else {
       await page.click(`[data-nvi="${row.i}"]`).catch(() => {}); await settle(1500);

@@ -139,6 +139,19 @@ export async function keyrev({ url, browser: given } = {}) {
         await state('reviewed', MAX.step);
         await page.click('#krgo'); await ready();
         check(dev, 'the second run starts at the first moment', (await at()) === '0');
+        /* Back from a moment is the start; Done at the end is the screen he came from */
+        await page.goBack(); await has('#kr-start'); await sleep(page, 500);
+        check(dev, 'the browser Back from a moment is the start of the review', (await page.evaluate(() => location.hash)) === `#game-${x.rid}` && !!(await page.$('#krgo')));
+        await page.evaluate(() => { location.hash = 'games'; }); await sleep(page, 900);
+        await page.evaluate(h => { location.hash = h; }, `game-${x.rid}`); await has('#krgo:not([disabled])'); await sleep(page, 400);
+        await page.click('#krgo'); await ready();
+        await page.click('.topbar .x'); await has('#kr-start'); await sleep(page, 500);
+        check(dev, 'the header arrow from a moment is the start too', !!(await page.$('#krgo')));
+        await page.click('#krgo'); await ready();
+        for (let k = 0; k < x.plies.length; k++) { await giveUp(); await page.click('#cont'); }
+        await has('#krdone'); await sleep(page, 500); await page.click('#krdone'); await sleep(page, 1200);
+        check(dev, 'Done at the end is the screen he came from', (await page.evaluate(() => location.hash)) === '#games', await page.evaluate(() => location.hash));
+        await start(x.rid); await startBtn(); await page.click('#krgo'); await ready();
         await menu('#krfull'); await has('#rv-summary');
         check(dev, 'Full game is in the menu of a moment', (await page.evaluate(() => location.hash)) === `#game-${x.rid}-full`);
       }
