@@ -9,6 +9,7 @@ import { Chess } from '../lib/chess.js';
 import { launch, openApp, loadBackup, errors } from './helpers.mjs';
 
 const DEVICES = [['360', 360, 740], ['412', 412, 915], ['1440', 1440, 900]];
+if (/390/.test(process.env.CT_ONLY || '')) DEVICES.push(['390', 390, 844]); // the plan's third phone, run on request
 const MAX = { ask: 15, after: 25 };
 // States the word limit does not hold for yet. Their questions were not changed in this step, or the screen is a lesson, not an answer.
 const LONG = {
