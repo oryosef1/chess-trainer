@@ -7,6 +7,8 @@ export const HE_STRUCT = {
   "A master game: play White": "משחק מאסטרים: שחק בלבן",
   "Two master games: play Black": "שני משחקי מאסטרים: שחק בשחור",
   "Your own games": "המשחקים שלך",
+  "Positions from real games": "עמדות ממשחקים אמיתיים",
+  "Positions from real games where the plan went wrong.": "עמדות ממשחקים אמיתיים שבהן התוכנית השתבשה.",
   "Play it out as White": "שחק את זה בלבן",
   "Play it out as Black": "שחק את זה בשחור",
   "Check: eight new positions": "מבחן: שמונה עמדות חדשות",

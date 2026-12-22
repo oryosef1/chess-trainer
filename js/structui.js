@@ -10,7 +10,8 @@ export function makeStructUI(env) {
   let DATA = null;
   const load = async () => { if (!DATA) { const r = await fetch(ST.STRUCTS[0].file); if (!r.ok) throw new Error('struct ' + r.status); DATA = await r.json(); } return DATA; };
   const sideText = me => (me === 'w' ? T.playAs : T.playAsB);
-  const title = d => T.days[d - 1];
+  const others = d => d === 4 && !S.meta.owner;   // day 4 holds the owner's games: anyone else reads that they are real games
+  const title = d => (others(d) ? T.day4Other.title : T.days[d - 1]), whyOf = d => (others(d) ? T.day4Other.why : T.why[d - 1]);
   const bar = d => `${T.day} ${d}`;   // the top bar on a phone has room for the day's number only; the day's name is on the page
 
   const finished = (day, score = null) => { ST.finishDay(S.meta, day, env.localDate(), score); env.addXP(30, 'structure'); env.saveMeta(); };
@@ -24,12 +25,12 @@ export function makeStructUI(env) {
     const meta = S.meta, today = env.localDate(), due = ST.dueReviews(S.deck, today), next = ST.nextDay(meta);
     const hero = due.length
       ? { eyebrow: T.reviewTitle, h: T.review, p: T.reviewSub, btn: T.review, to: 'structure-review' }
-      : next ? { eyebrow: `${T.day} ${next} / ${ST.DAYS}`, h: title(next), p: T.why[next - 1], btn: `${T.start} ${next}`, to: 'structure-d' + next, sub: T.minutes }
+      : next ? { eyebrow: `${T.day} ${next} / ${ST.DAYS}`, h: title(next), p: whyOf(next), btn: `${T.start} ${next}`, to: 'structure-d' + next, sub: T.minutes }
         : { eyebrow: T.done, h: T.weekDone, p: T.allDone, btn: T.again, to: 'structure-d7' };
     view.innerHTML = `${topbar(T.title, { sub: T.name, close: 'tr-lessons' })}
       <section class="hero" style="margin-top:8px"><div class="eyebrow">${esc(hero.eyebrow)}</div><h2>${esc(hero.h)}</h2><p>${esc(hero.p)}</p>
       <button type="button" id="go">${esc(hero.btn)}</button>${hero.sub ? `<p class="soft" style="margin-top:8px">${esc(hero.sub)}</p>` : ''}</section>
-      <section class="card"><h2>${esc(T.daysCard)}</h2><div class="list">${T.days.map((t, i) => `<a class="item" href="#structure-d${i + 1}" data-day="${i + 1}"><span><b>${esc(t)}</b><br><small>${esc(T.day)} ${i + 1}</small></span><span class="tag ${ST.dayDone(meta, i + 1) ? 'win' : ''}">${ST.dayDone(meta, i + 1) ? esc(T.done) : i + 1 === next ? esc(T.next) : ''}</span></a>`).join('')}</div></section>
+      <section class="card"><h2>${esc(T.daysCard)}</h2><div class="list">${T.days.map((_, i) => `<a class="item" href="#structure-d${i + 1}" data-day="${i + 1}"><span><b>${esc(title(i + 1))}</b><br><small>${esc(T.day)} ${i + 1}</small></span><span class="tag ${ST.dayDone(meta, i + 1) ? 'win' : ''}">${ST.dayDone(meta, i + 1) ? esc(T.done) : i + 1 === next ? esc(T.next) : ''}</span></a>`).join('')}</div></section>
       <p class="note" style="margin-top:14px">${esc(T.source)}</p>`;
     $('#go').onclick = () => go(hero.to);
     dev(x => { x.structHome = { next, due: due.length }; });

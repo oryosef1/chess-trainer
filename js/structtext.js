@@ -14,6 +14,8 @@ export const T = {
     'Use the plan yourself, against the bot.',
     'Now you have the other side of the same pawns.',
     'No hints. What you miss comes back later.'],
+  // day 4 for anyone but the player whose games these are (S.meta.owner)
+  day4Other: { title: 'Positions from real games', why: 'Positions from real games where the plan went wrong.' },
   done: 'Done',
   next: 'Next',
   start: 'Start day',
