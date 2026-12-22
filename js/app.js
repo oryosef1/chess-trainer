@@ -9362,7 +9362,7 @@ function vEndgames() {
   const tracks = [...new Set(ENDGAMES.map(L => L.track))];
   const row = L => GU.rowHtml({ href: `#eg-${L.id}`, title: esc(L.name), sub: `${L.positions.length} position${L.positions.length === 1 ? '' : 's'} against the engine`, side: egTag(L) });
   const rc = RK.doneCount(RK_LESSONS, S.meta.rookc || {}), trd = dueItems('trd').length;
-  const rows = `<div id="rookc-card">${GU.listHtml([GU.rowHtml({ href: '#rookc', title: esc(RKT.title), sub: `<span>${esc(RKT.cardSub)}</span>`, side: `${rc}/${RK_LESSONS.length}` })])}</div>
+  const rows = `<div id="rookc-card">${GU.listHtml([GU.rowHtml({ href: '#rookc', title: 'Rook endgame course', sub: `<span>${esc(RKT.cardSub)}</span>`, side: `${rc}/${RK_LESSONS.length}` })])}</div>
     ${GU.listHtml([GU.rowHtml({ href: '#rookend', title: 'Real rook endings', sub: '<span>Win or hold rook endings from master games and yours</span>' }),
       GU.rowHtml({ href: '#trades', title: 'Trade or keep?', sub: '<span>Go into the pawn ending, or keep the pieces?</span>', side: trd ? `${trd} due` : '' }),
       GU.rowHtml({ attrs: 'id="mine"', title: 'Your endgames', sub: `<span>${egMoments().length} endgame positions you misplayed: win or hold them now</span>` })])}`;

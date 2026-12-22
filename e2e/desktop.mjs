@@ -214,7 +214,10 @@ export async function desktop({ url, browser }) {
         check(dev, 'Games: a row opens the start of its review beside the same list, which keeps its place', g2.hash === href && g2.cur === href && g2.sum && Math.abs(g2.st - st0) < 2, JSON.stringify({ ...g2, st0, href }));
         // background work (a game analysed): the list draws again in place, its scroll and marked row kept, the summary beside it untouched
         const chg = await page.evaluate(() => {
-          const S = window.__ct.S, row = [...document.querySelectorAll('.dsk-list a.item[href^="#game-"]')].find(a => !a.classList.contains('dsk-cur') && /To review/.test(a.textContent)); // (a row says To review or Reviewed)
+          // a row says To review or Reviewed. Not the game the main button offers, when there is another: reviewing that one takes the button
+          // away, the list gets shorter, and a list scrolled to its end cannot keep its place
+          const S = window.__ct.S, wait = '#game-' + document.querySelector('.dsk-list #greview')?.dataset.rid;
+          const open = [...document.querySelectorAll('.dsk-list a.item[href^="#game-"]')].filter(a => !a.classList.contains('dsk-cur') && /To review/.test(a.textContent)), row = open.find(a => a.getAttribute('href') !== wait) || open[0];
           if (!row) return null; const g = S.byRid[row.getAttribute('href').replace('#game-', '')];
           S.reviews[g.id] = { id: g.id, flags: {}, done: true }; document.querySelector('#kr-start').dataset.keep = '1';
           row.focus({ preventScroll: true }); // (a row with the focus keeps it)
