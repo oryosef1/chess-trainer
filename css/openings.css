@@ -7,7 +7,6 @@
 .op .item small{display:block;font-size:calc(14px*var(--desk-scale,1))}
 .op .item .optext{flex:1;min-width:0}
 .op .item .optext b{display:block}
-.op .oprow .crest{flex:none;width:44px;height:44px;object-fit:contain}
 .op .oprow .meter{display:block;margin:6px 0 0}
 .op .oprow .meter i{display:block;height:100%}
 .op .oprole + small{margin-top:0}

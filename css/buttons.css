@@ -108,8 +108,6 @@ button.ghost:active:not(:disabled){background:var(--bt-gh-hi);filter:none}
 .qmb{margin:8px 0 0}.qmb p{margin:0 0 6px}
 
 /* ---- facts as chips and stat rows, not grey paragraphs ---- */
-.tchips{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
-.tcost{display:inline-block;padding:3px 10px;border-radius:99px;background:color-mix(in srgb,var(--ink) 8%,transparent);color:var(--soft);font-size:calc(13px*var(--desk-scale,1));font-weight:600;line-height:1.5}
 .vsrow{display:block;margin:8px 0 0;padding:8px 12px;border-radius:12px;background:color-mix(in srgb,var(--soft) 10%,transparent);color:var(--ink);box-shadow:inset 3px 0 0 var(--soft)}
 html.rtl .vsrow{box-shadow:inset -3px 0 0 var(--soft)}
 .vsrow.up{background:color-mix(in srgb,var(--ok) 12%,transparent);box-shadow:inset 3px 0 0 var(--ok)}
