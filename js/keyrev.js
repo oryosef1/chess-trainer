@@ -10,6 +10,7 @@ import { keyOrder, mistakePlies, graphPoints, LOST_W } from './review.js';
 import { moveSay, concrete } from './bscreen.js';
 
 export const MOMENTS = 3;
+export const MATE_SAY = 5; // the longest forced mate a sentence names
 export const WIN_AT = 75, WIN_GONE = 60; // a clear missed win: he was winning (75%+) and is not (under 60%) after his move
 
 const lineAt = (g, p) => g.ev && g.ev[p] && g.ev[p].l && g.ev[p].l[0] && g.ev[p].l[0].pv && g.ev[p].l[0].pv.length ? g.ev[p].l[0] : null;
@@ -65,8 +66,10 @@ export function accepted(g, ply, fen, uci) {
 }
 
 /* ---------- material along a line ---------- */
-// What the side to move at `fen` wins along `pv`, counted after the other side's reply (never in the middle of an exchange) and only if it is
-// still there at the end of the line. `credit`: the piece letter the other side took with the move just before (not won twice).
+// What the side to move at `fen` wins along `pv`: looked at after each of the other side's replies (never in the middle of an exchange), from
+// the first such point where it is ahead, the SMALLEST gain to the end of the line. So a pawn taken now is one pawn, even when the stored line
+// later happens to pick up another, and what is given back is not won. What first shows up after the third reply is not the move's doing.
+// `credit`: the piece letter the other side took with the move just before (not won twice).
 // -> { n: points won, words: 'a rook' | 'two pawns' | 'the exchange' | 'a piece' | ... } ({ n: 0 } when nothing is won)
 export function winsAlong(fen, pv, credit = '') {
   const side = fen.split(' ')[1], other = side === 'w' ? 'b' : 'w', c = new Chess(fen);
@@ -75,10 +78,13 @@ export function winsAlong(fen, pv, credit = '') {
     try { c.move({ from: u.slice(0, 2), to: u.slice(2, 4), promotion: u[4] || 'q' }); } catch (e) { break; }
     n++; if (c.isCheckmate()) { mate = true; break; }
   }
-  const ends = mate ? [n] : [Math.min(6, n - n % 2), n - n % 2];
-  if (!ends[0]) return { n: 0, words: '' };
-  const ts = ends.map(k => tradeOf(fen, pv, other, k, credit)), t = ts[0].net <= ts[1 % ts.length].net ? ts[0] : ts[ts.length - 1];
-  if (t.net < 1) return { n: 0, words: '' };
+  let t = null;
+  for (let k = 2; k <= n + 1; k += 2) {
+    if (k > n && !(mate && n % 2)) break; // (a mate ends the line after his own move: that position is settled too)
+    const at = tradeOf(fen, pv, other, Math.min(k, n), credit);
+    if (t ? at.net < t.net : at.net >= 1 && k <= 6) t = at;
+  }
+  if (!t || t.net < 1) return { n: 0, words: '' };
   return { n: t.net, words: wonPhrase(t) };
 }
 function wonPhrase(t) {
@@ -182,9 +188,10 @@ export function reason(g, ply, uci) {
   const c = new Chess(fen); c.move({ from: uci.slice(0, 2), to: uci.slice(2, 4), promotion: uci[4] });
   if (c.isCheckmate()) return done('mate', `${m} is checkmate.`, { n: 1 });
   if (new Chess(fenAfter).isStalemate()) return done('stalemate', `${played} was stalemate; ${m} keeps the game going.`);
-  if (mine(line) > 1) return done('mate', `${m} starts a forced mate in ${mine(line)}.`, { n: mine(line) });
+  // a long mate is nothing he can learn from: the later sentences speak then
+  if (mine(line) > 1 && mine(line) <= MATE_SAY) return done('mate', `${m} starts a forced mate in ${mine(line)}.`, { n: mine(line) });
   const against = -mine(reply);
-  if (against > 0 && line && !(mine(line) < 0)) return done('allowed', against === 1 ? `${played} allows mate in one; ${m} does not.` : `${played} allows a forced mate in ${against}; ${m} does not.`, { n: against });
+  if (against > 0 && against <= MATE_SAY && line && !(mine(line) < 0)) return done('allowed', against === 1 ? `${played} allows mate in one; ${m} does not.` : `${played} allows a forced mate in ${against}; ${m} does not.`, { n: against });
   if (line) {
     const credit = ply ? takenOf(fens[ply - 1], g.uci[ply - 1]) : '';
     const won = winsAlong(fen, line.pv, credit);
@@ -207,7 +214,11 @@ export function reason(g, ply, uci) {
   if (s && concrete(s) && /attacks|pins|check|safe|no longer|idea/.test(s) && s.split(/\s+/).length <= 16) return done('move', s);
   if (line && reply) {
     const a = bandOfLine(line, me, fen), b = bandOfLine(reply, me, fenAfter);
-    if (a && b && BANDS.indexOf(a) < BANDS.indexOf(b)) return done('bands', `${m} keeps you ${a}; after ${played} you were ${b}.`, { a, b });
+    if (a && b && BANDS.indexOf(a) < BANDS.indexOf(b)) {
+      // (nobody is "kept" in a worse position: below equal the sentence says where the better move leaves him)
+      const worse = BANDS.indexOf(a) > BANDS.indexOf('about equal');
+      return done('bands', worse ? `With ${m} you are ${a}; after ${played} you were ${b}.` : `${m} keeps you ${a}; after ${played} you were ${b}.`, { a, b });
+    }
     if (line.t !== 'm' && reply.t !== 'm') {
       const d = Math.round((winSign(me) * (line.v - reply.v)) / 50) / 2;
       if (d >= 1) return done('pawns', d === 1 ? `${m} was about a pawn better than ${played}.` : `${m} was about ${d} pawns better than ${played}.`, { d });
@@ -233,9 +244,11 @@ export function rememberSay(g, labels, plies) {
   const p = biggestOf(labels, plies);
   if (p == null) return '';
   const fens = fensOf(g), no = moveNo(fens, p), r = reason(g, p, g.ev[p].l[0].pv[0]), { m, played } = r;
-  if (r.kind === 'mate') return `Look at every check first: on move ${no}, ${m} led to mate.`;
+  // advice about checks only when the mating move is one: a quiet move gets the plain fact
+  const checks = san => /[+#]/.test(san);
+  if (r.kind === 'mate') return checks(m) ? `Look at every check first: on move ${no}, ${m} led to mate.` : r.say;
   if (r.kind === 'stalemate') return `When you are winning, check that he still has a move: ${played} was stalemate.`;
-  if (r.kind === 'allowed') return `Before you move, look at his checks: ${played} allowed a mate.`;
+  if (r.kind === 'allowed') return checks(sanOf(fens[p + 1], g.ev[p + 1].l[0].pv[0])) ? `Before you move, look at his checks: ${played} allowed a mate.` : r.say;
   if (r.kind === 'wins') return `Look at captures and threats first: on move ${no}, ${m} won ${r.words}.`;
   if (r.kind === 'back') return `Look at captures and threats first: on move ${no}, ${m} won back ${r.words}.`;
   if (r.kind === 'loses') return `Before you move, ask what he can take: ${played} gave him ${r.words}.`;

@@ -39,6 +39,7 @@ for (const [a, ha] of BANDS) for (const [b, hb] of BANDS) {
   if (a === b) continue;
   add(`The game turned on move ${ph(0)}: from ${a} to ${b}.`, `המשחק התהפך במסע ${ph(0)}: מעמדה ${ha} לעמדה ${hb}.`);
   add(`${ph(0)} keeps you ${a}; after ${ph(1)} you were ${b}.`, `${ph(0)} משאיר אותך בעמדה ${ha}; אחרי ${ph(1)} העמדה שלך הייתה ${hb}.`);
+  add(`With ${ph(0)} you are ${a}; after ${ph(1)} you were ${b}.`, `עם ${ph(0)} העמדה שלך ${ha}; אחרי ${ph(1)} היא הייתה ${hb}.`);
 }
 
 // ---- a moment: the reason
