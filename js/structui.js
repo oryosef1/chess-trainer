@@ -4,7 +4,8 @@
 import * as ST from './struct.js';
 import { T, PER } from './structtext.js';
 import { contentId } from './resume.js';
-import { listHtml, rowHtml } from './gamesui.js';
+import { listHtml, rowHtml, PAGE } from './gamesui.js';
+import { gamesWith } from './gamestruct.js';
 
 export function makeStructUI(env) {
   const { S, view, $, esc, topbar, go } = env;
@@ -65,12 +66,33 @@ export function makeStructUI(env) {
       top: `<div class="p5lead"><h2>${esc(act.h)}</h2><p>${esc(act.p)}</p></div>`,
       main: act.btn ? { label: act.btn, attrs: 'id="go"', why: act.sub ? spans(act.sub) : '' } : null,
       body: `${shown ? `<h2>${esc(T.daysCard)}</h2>${listHtml(P().days.map((_, i) => rowHtml({ href: '#' + link(i + 1), attrs: `data-day="${i + 1}"`, title: esc(title(i + 1)), sub: `${esc(T.day)} ${i + 1}`, side: esc(side(i + 1)) })))}` : ''}
+      <div id="mygames" hidden></div>
       ${id ? '' : listHtml([rowHtml({ href: '#models', title: 'Master games', sub: 'Guess the master\'s move' })])}
       ${done.length ? `<h2>${esc(T.other)}</h2>${listHtml(done.map(x => rowHtml({ href: `#structure-${x}`, attrs: `data-struct="${x}"`, title: esc(PER[x].name), side: esc(T.done) })))}` : ''}
       <p class="note">${esc(T.source)}</p>`,
     }, id ? 'structure' : 'train');
     if (act.btn) $('#go').onclick = () => go(act.to);
     dev(x => { x.structHome = { id: shown, next, due: due.length }; });
+    if (shown) gamesRow(shown);
+  }
+
+  /* ---------- his own games with the structure (js/gamestruct.js): one row on its page, then the list. Nothing when there are none ---------- */
+  const mineOf = id => gamesWith(env.games(), id, { sicilian: env.sicilian() });
+  async function gamesRow(id) {
+    const box = $('#mygames'), list = await mineOf(id);
+    if (!box.isConnected || !list.length) return;
+    box.innerHTML = listHtml([rowHtml({ href: `#structure-${id}-games`, attrs: 'data-mygames', title: `<span>${esc(T.myGames)}: ${list.length}</span>`, sub: esc(T.window) })]);
+    box.hidden = false;
+  }
+  let paged = null; // how far the list was opened: { id, shown }
+  async function myGames(id) {
+    if (!paged || paged.id !== id) paged = { id, shown: PAGE };
+    env.page({ page: 'structure-games', title: PER[id].name, backLabel: env.backToWeek(),
+      body: `<p class="note"><span>${esc(T.myGames)}</span><i class="opdot" data-notr> · </i><span>${esc(T.window)}</span></p><div id="mylist"></div>` }, `structure-${id}`);
+    const box = $('#mylist'), list = await mineOf(id);
+    if (!box.isConnected) return;
+    const draw = () => { box.innerHTML = env.gameList(list, paged.shown); const m = box.querySelector('#gmore'); if (m) m.onclick = () => { paged.shown += PAGE; draw(); }; };
+    draw();
   }
 
   /* ---------- day 1: the pawns, one fact at a time, then four questions (the course screen) ---------- */
@@ -189,10 +211,11 @@ export function makeStructUI(env) {
     });
   }
 
-  // #structure, #structure-d1 … -d7, #structure-review; #structure-<id> and #structure-<id>-d<n> for one structure by name
+  // #structure, #structure-d1 … -d7, #structure-review; #structure-<id>, #structure-<id>-d<n> and #structure-<id>-games for one structure by name
   async function route(a, b) {
     const named = ST.STRUCTS.some(s => s.id === a), id = named ? a : null, arg = named ? b : a;
     if (!arg) { home(id); return; }
+    if (id && arg === 'games') return myGames(id);
     const mine = ids(), day = +String(arg).slice(1), valid = day >= 1 && day <= ST.DAYS;
     if (arg !== 'review' && !valid) { home(id); return; }
     cur = id || ST.currentId(S.meta, mine) || mine[mine.length - 1];

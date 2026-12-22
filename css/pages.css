@@ -46,7 +46,7 @@ html.rtl .p5 .p5tx > small{unicode-bidi:isolate}
 .p5 .p5panel input{width:100%;min-height:44px;padding:0 14px;border-radius:var(--r);border:0;box-shadow:inset 0 0 0 1.5px var(--line-2);background:var(--surface);color:var(--ink);font:inherit;font-size:calc(17px*var(--desk-scale,1))}
 .p5 .p5panel .chips{margin:0}
 .p5 .p5panel .chips button{min-height:44px}
-.p5 #glist{display:flex;flex-direction:column;gap:12px}
+.p5 #glist,.p5 #mylist{display:flex;flex-direction:column;gap:12px} /* #mylist: a structure's own games (js/structui.js) */
 .p5day{display:flex;flex-direction:column;gap:6px;break-inside:avoid}
 .p5day h2{display:flex;justify-content:space-between;align-items:baseline;gap:8px}
 .p5day h2 small{color:var(--soft);font-weight:400}

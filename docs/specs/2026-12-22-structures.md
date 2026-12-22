@@ -57,12 +57,42 @@ losing material, on the square where the bot has just taken. A lost position is 
 - When all are finished the page says so in one line and lists each one to do again. Today then has no
   structure entry except due reviews.
 
+## His games
+
+The course is tied to the games he plays (`js/gamestruct.js`, pure; the board definitions are the ones of
+`tools/check_struct.py`, and `tests/gamestruct.test.mjs` holds the two together on the positions of the data files).
+
+**When a game had a structure.** The board matched after at least 8 half-moves in a row (4 moves of each side),
+starting before the endgame (6 or fewer queens, rooks, bishops and knights left on the board). One half-move out
+between two matches is an exchange being answered and does not break the stay. If several stood, the longest one
+(the isolated pawn first at a tie). The Open Sicilian is `sicilian` when he had White and `sicblack` when he had
+Black, and neither without a Sicilian (`idsFor`). Why 8: on the 803 games shipped with the app the number of games
+found falls smoothly (at least 4 half-moves: 279, 6: 234, 8: 202, 10: 177, 12: 153, 16: 118), so the data has no
+natural break. 8 is a judgement: 4 moves of each side is long enough for a plan to be played in it.
+
+**At the end of a game review** (`js/keyrevui.js`), one quiet link under "Remember this": "Pawns: <structure> (you
+had it | he had it).", one plan sentence for his side and, when the board proves it, one sentence of what he did.
+It links to `#structure-<id>`. No structure: nothing. The screen keeps to 40 words and to what fits above the
+buttons: what does not fit is left out, the fact first, then the plan. It is on the end screen only, so a review
+with no key moment (it starts and ends on its first screen) does not show it, and neither does the full game.
+
+- Every plan sentence is one the course teaches, shortened, and leans only on what the definition guarantees
+  (or asks the board: a knight plan needs his knight, the b4-b5 plan his b-pawn).
+- A fact is only said for something the board alone proves: he pushed the break, or his knight reached the square
+  safe from knight, bishop and pawn, or his piece stood in front of the isolated pawn, for 3 of his turns.
+  Nothing is said about what he did not do, and nothing about why the game was won or lost.
+
+**On the structure's page**, one row "Your games with it: N / The last 60 days" (no row when N is 0) opens
+`#structure-<id>-games`: the same day-by-day rows as the Games list, each opening its review. The games are
+scanned only when this page asks, in slices of about 10 ms with the page free between them, and each game's
+answer is kept for the session.
+
 ## Screens
 
 `#structure`: the current structure's seven days with what is done, one main button that starts the next day
 (or the due reviews), one line of why, and below it a quiet list of the finished structures.
 `#structure-d<n>` opens a day of the current one, `#structure-review` the due misses, `#structure-<id>` and
-`#structure-<id>-d<n>` a structure by name. The ways in: the Structures tile on the Learn page ("N of 7
+`#structure-<id>-d<n>` a structure by name, `#structure-<id>-games` his games with it. The ways in: the Structures tile on the Learn page ("N of 7
 done"), a row in the Lessons group, and on Today the structure's day or review is the first entry of the
 second learning block, with the structure's name in the "This week" line.
 

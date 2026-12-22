@@ -5,11 +5,13 @@ import { Chess } from '../lib/chess.js';
 import { fensOf } from './core.js';
 import { bsHtml, bsSet, btns, showLine, menuAdd } from './bscreen.js';
 import { momentPlies, keyState, nextMoment, markAnswered, accepted, moveNo, resultWord, startLines, reason, biggestOf, rememberSay } from './keyrev.js';
+import { reviewStructure, fitWords } from './gamestruct.js';
 
 const WAIT_MAX = 20000; // the deeper check still runs: the start waits for it this long
 
 // ctx: { view, g, rev, labels(), alive(), tracked(), busy() (the deeper check runs), engage(), save() (reviewed? stored), header(), badge(),
-//   bar(title, opts), newBoard(el, opts), dropBoard(), board(), demo, anaHere(fn), sfx, esc, startFen, full(), leave(), mode(name), resultKind }
+//   bar(title, opts), newBoard(el, opts), dropBoard(), board(), demo, anaHere(fn), sfx, esc, startFen, full(), leave(), mode(name), resultKind,
+//   sicilian() (does this player have a Sicilian), go(address) }
 export function keyReview(ctx) {
   const { view, g, rev, sfx, esc } = ctx, $ = s => view.querySelector(s);
   const fens = fensOf(g), me = g.color;
@@ -20,6 +22,24 @@ export function keyReview(ctx) {
   const full = () => { ctx.engage(); ctx.full(); };
   const menuRows = extra => [...extra, ['krfull', 'Full game']];
   const wireMenu = () => { $('#krfull').onclick = full; };
+
+  /* ----- the pawn structure the game had (js/gamestruct.js): one quiet link to its page. No structure: nothing ----- */
+  function structLine(say) {
+    const r = reviewStructure(g, me, { sicilian: ctx.sicilian() });
+    if (!r) return;
+    const used = `Remember this ${say} Move Full game Done`.split(/\s+/).filter(w => /[A-Za-z]/.test(w)).length;
+    const t = fitWords(r, used), a = document.createElement('a');
+    a.className = 'krstruct'; a.id = 'krstruct'; a.href = `#structure-${r.id}`;
+    a.innerHTML = `<span class="krsname">${esc(t.line)}</span>${t.plan ? ` <span>${esc(t.plan)}</span>` : ''}${t.did ? ` <span class="krsdid">${esc(t.did)}</span>` : ''}`;
+    a.onclick = e => { e.preventDefault(); ctx.go(`structure-${r.id}`); }; // (go: the session's own history entry is replaced, Back is the review)
+    $('#bsmall').after(a);
+    // on a phone nothing may go under the buttons: a small one, or a long sentence above, costs first the fact, then the plan (the link stays)
+    const act = $('#act'), fit = () => {
+      if (!a.isConnected || window.innerWidth >= 760) return;
+      while (a.children.length > 1 && a.getBoundingClientRect().bottom > act.getBoundingClientRect().top - 4) a.lastElementChild.remove();
+    };
+    requestAnimationFrame(fit);
+  }
 
   /* ----- the start: the result, what decided it, one button ----- */
   function start() {
@@ -149,7 +169,9 @@ export function keyReview(ctx) {
     const b = ctx.board(); if (ply > 0) b.lastMove(g.uci[ply - 1]); b.arrow(best, 'good'); b.arrow(g.uci[ply], 'bad');
     ctx.anaHere(() => ({ start: ctx.startFen, moves: g.uci.slice(0, ply), color: me }));
     $('.bs').classList.add('krend');
-    bsSet(view, 'show', { msg: 'Remember this', prompt: '', say: rememberSay(g, ctx.labels(), run.plies), small: `Move ${moveNo(fens, ply)}`, act: btns(['krall', 'Full game', 'alt'], ['krdone', 'Done']) });
+    const say = rememberSay(g, ctx.labels(), run.plies);
+    bsSet(view, 'show', { msg: 'Remember this', prompt: '', say, small: `Move ${moveNo(fens, ply)}`, act: btns(['krall', 'Full game', 'alt'], ['krdone', 'Done']) });
+    structLine(say);
     menuAdd(view, menuRows([])); wireMenu();
     $('#krall').onclick = full;
     $('#krdone').onclick = ctx.leave;
