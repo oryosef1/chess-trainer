@@ -175,3 +175,11 @@ test('the structure of the week: an entry while there is work today, done after 
   assert.equal(weekFocus({ on: false, title: 't', task: null, left: true }), null);
   for (const k of ['struct', 'structrev']) { assert.equal(PL.KIND_BLOCK[k], 'lesson'); assert.ok(PL.START_PACE[k] > 0); assert.equal(KIND_SKILL[k], 'positional'); }
 });
+
+test('the 5 slow puzzles open the warm-up, and count as time in it', async () => {
+  const PL = await import('../js/plan.js');
+  const q = queues(); q.games = [{ id: 'slow', kind: 'slow', n: 5, href: '#slow' }, ...(q.games || [])];
+  const d = run({ queues: q });
+  assert.equal(d.next.part, 'warm'); assert.equal(d.next.entry.id, 'slow'); assert.equal(d.next.entry.planned, 5, 'the whole set is planned');
+  assert.equal(PL.KIND_BLOCK.slow, 'games'); assert.ok(PL.START_PACE.slow > 0);
+});

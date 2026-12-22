@@ -194,13 +194,13 @@ export async function plan({ url, browser }) {
       const D = await day(page);
       check('a part whose time is used is done: the main button goes on elsewhere', D.parts.openings.done && D.part !== 'openings', JSON.stringify([D.part, D.entry, D.parts.openings]));
       await page.evaluate(() => { __ct.daily().blockSecs = {}; });
-      // starting a block starts its work: the Lesson block opens its placement test (while 5 lessons of puzzles are untouched) or its lesson
+      // starting a block starts its work: the Lesson block opens the structure of the week (someone with a Sicilian), its placement test (while 5 lessons of puzzles are untouched) or its lesson
       await redraw(page);
       const first = await page.evaluate(() => { const b = __ct.lastPlan.blocks.find(x => x.id === 'lesson'); const e = b && b.entries.find(x => x.planned > 0); return e ? { id: e.id, planned: e.planned } : null; });
       if (first && await startBlock(page, 'lesson')) {
         await page.waitForTimeout(4000);
         const w = await page.evaluate(() => ({ hash: location.hash, title: document.querySelector('.topbar .tt b')?.textContent || '', cnt: document.querySelector('.topbar .cnt')?.textContent || '' }));
-        check(`starting the Lesson block opens its first task (${first.id})`, first.id === 'place' ? w.title === 'Placement test' && w.cnt === `1 / ${first.planned}` : /^#lesson-/.test(w.hash), JSON.stringify([first, w]));
+        check(`starting the Lesson block opens its first task (${first.id})`, first.id === 'place' ? w.title === 'Placement test' && w.cnt === `1 / ${first.planned}` : first.id === 'struct' ? w.hash === '#structure-d1' && w.title === 'Day 1' : /^#lesson-/.test(w.hash), JSON.stringify([first, w]));
         if (await page.$('.topbar .x')) { await page.click('.topbar .x'); await page.waitForTimeout(1200); }
       }
       check(`${dev}: no console errors after starting a block`, errs.list.length === 0, errs.list.slice(0, 3).join(' | '));
