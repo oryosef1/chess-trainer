@@ -2,7 +2,8 @@
 // it has: visible words (question 15, after an answer 25, buttons included, the top bar and the move strip not), at most one main
 // button and one quiet button beside it, text sizes 28/20/17/14 (times --desk-scale), the board in the same place and size, nothing
 // under the bottom bar (no scroll on a phone), the title not cut, no sideways scroll. Phone 360x740 and 412x915, computer 1440x900,
-// English and Hebrew.   CT_BACKUP=... CT_E2E=uirules node e2e/run.mjs   (CT_ONLY=360-en picks one; without CT_BACKUP: puzzles and learn)
+// English and Hebrew.   CT_BACKUP=... CT_E2E=uirules node e2e/run.mjs   (CT_ONLY=360-en picks one; without CT_BACKUP: puzzles, learn,
+// the rook course and the slow puzzles)
 import { chromium } from 'playwright';
 import { existsSync, readFileSync } from 'node:fs';
 import { Chess } from '../lib/chess.js';
@@ -23,7 +24,7 @@ const DB = JSON.parse(readFileSync(new URL('../data/rookc-tb.json', import.meta.
 const READ = new Set(['rooklesson lesson']);
 
 const sleep = ms => new Promise(r => setTimeout(r, ms));
-const measure = page => page.evaluate(() => {
+export const measure = page => page.evaluate(() => {
   const view = document.querySelector('#view'), vis = e => e.checkVisibility({ checkVisibilityCSS: true }) && e.getBoundingClientRect().width > 0;
   const scale = parseFloat(getComputedStyle(view.querySelector('.topbar') || view).getPropertyValue('--desk-scale')) || 1;
   const words = [], sizes = new Set(), badSize = [], walk = document.createTreeWalker(view, NodeFilter.SHOW_TEXT), texts = [];
@@ -57,7 +58,7 @@ const measure = page => page.evaluate(() => {
 export async function uirules({ url, browser: given } = {}) {
   const browser = given || await chromium.launch(), rows = [], fails = [];
   const backup = process.env.CT_BACKUP && existsSync(process.env.CT_BACKUP) ? process.env.CT_BACKUP : null;
-  if (!backup) console.log('uirules: no CT_BACKUP, only the puzzles, the learning round and the rook course are measured');
+  if (!backup) console.log('uirules: no CT_BACKUP, only the puzzles, the learning round, the rook course and the slow puzzles are measured');
   for (const [name, W, H] of DEVICES) for (const lang of ['en', 'he']) {
     const dev = `${name}-${lang}`;
     if (process.env.CT_ONLY && !process.env.CT_ONLY.split(',').includes(dev)) continue;
@@ -153,6 +154,22 @@ export async function uirules({ url, browser: given } = {}) {
       await page.click('#showme'); await state('show');
       await go('rookc-mine-2'); await has('#hintb'); await sleep(600);
       await tap(await page.evaluate(() => window.__ct.rookcPlay.card.ok[0])); await has('#nx, #exit'); await state('right');
+    });
+
+    // slow puzzles (js/slowpzui.js): the first position wrong and shown, the second hinted twice and solved (the end screen: e2e/slowpz.mjs)
+    await run('slow', async () => {
+      await go('slow');
+      const next = async n => { await page.waitForFunction(x => document.querySelector('#view .topbar .cnt')?.textContent === x && window.__tb && window.__tb.inputOn && document.querySelector('#hintb'), `${n} / 5`, { timeout: 90000 }); return page.evaluate(() => window.__ct.slowNow.moves.slice(1)); };
+      let sol = await next(1); await state('ask', false);
+      await tap(await other([sol[0]])); await has('#retry, #nx'); await state((await page.$('#retry')) ? 'wrong' : 'right');
+      if (await page.$('#show')) { await page.click('#show'); await has('#shownext, #nx'); await state('show'); }
+      while (await page.$('#shownext')) { await page.click('#shownext'); await sleep(350); }
+      await state('show end'); await page.click('#nx');
+      sol = await next(2);
+      await page.click('#hintb'); await state('hint', false);
+      await page.click('#hintb'); await state('answer', false);
+      for (let k = 0; k < sol.length; k += 2) { await ready(); await play(sol[k]); await sleep(900); }
+      await has('#nx'); await state('hinted right');
     });
 
     if (backup) {

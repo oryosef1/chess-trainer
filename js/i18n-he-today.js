@@ -39,6 +39,7 @@ export const HE_TODAY = {
   'review it as soon as it ends.': 'תסקור אותו מיד כשייגמר.',
   'no rated game before learning.': 'לא תשחק מדורג לפני הלימוד.',
   'your own mistakes first.': 'קודם הטעויות שלך.',
+  'a calm start.': 'התחלה רגועה.',
   'your head is warm now.': 'הראש שלך כבר חם.',
   'sharpen your eye first.': 'קודם תחדד את העין.',
   'after this, you can play.': 'אחרי זה תוכל לשחק.',
