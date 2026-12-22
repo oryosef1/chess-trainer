@@ -10,7 +10,7 @@ export const backButton = (label = 'Back') => `<button type="button" class="ghos
 
 const why = text => (text ? `<p class="why"><span>Why:</span> <span>${esc(text)}</span></p>` : '');
 const act = (main, reason) => `<div class="t2act">${main}${reason}</div>`;
-const mainBtn = (label, id = 'daygo') => `<button type="button" class="t2main" id="${id}">${esc(label)}</button>`;
+const mainBtn = (label, id = 'daygo') => `<button type="button" class="t2main" id="${id}" data-key="enter">${esc(label)}</button>`;
 const quietBtn = (label, id) => `<button type="button" class="alt t2quiet" id="${id}">${esc(label)}</button>`;
 
 /* ---------- the steps ---------- */
@@ -89,8 +89,8 @@ export function playHtml(o) {
 /* ---------- Day done ---------- */
 // o: { learned (days), early, five, items: [..what was done], extra (HTML), backLabel }
 export function doneHtml(o) {
-  const big = o.early ? `<section class="t2card"><h2>All done</h2><p>Tomorrow, learn before you play.</p></section>`
-    : `<section class="t2card"><h2>Days you learned first</h2><p class="t2big" data-notr>${o.learned}</p></section>`;
+  const big = o.early ? `<section class="t2card" id="plandone"><h2>All done</h2><p>Tomorrow, learn before you play.</p></section>`
+    : `<section class="t2card" id="plandone"><h2>Days you learned first</h2><p class="t2big" data-notr>${o.learned}</p></section>`;
   return `<div class="t2" data-page="daydone"><div class="t2head">${backButton(o.backLabel)}<h1>Day done</h1></div>
     <div class="t2one">${big}
     <ul class="t2ticks">${o.items.map(t => `<li>${tick}<span>${esc(t)}</span></li>`).join('')}</ul>

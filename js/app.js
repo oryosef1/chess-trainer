@@ -1164,7 +1164,7 @@ function fpToast(lines) {
   if (window.__ct) window.__ct.fpToasts = (window.__ct.fpToasts || 0) + 1; // dev only: the e2e counts them
   clearTimeout(t._tm); t._tm = setTimeout(() => t.remove(), 12000);
 }
-// Today: ONE compact row for the opponents found in the last 7 days (and not told yet): "2 opponents were closed for cheating ›", the date with one.
+// Games: ONE compact row for the opponents found in the last 7 days (and not told yet): "2 opponents were closed for cheating ›", the date with one.
 // A tap opens the games (each opens its review); × dismisses it for good; it also goes after two days of showing (S.meta.fpRow, per profile).
 let fpRowList = [], fpRowOpen = false;
 function fpTodayHtml() {
@@ -1184,7 +1184,7 @@ function fpTodayHtml() {
 function fpTodayWire() {
   const o = $('#fpopen'); if (!o) return;
   o.onclick = () => { fpRowOpen = !fpRowOpen; o.setAttribute('aria-expanded', String(fpRowOpen)); $('#fpdet').hidden = !fpRowOpen; };
-  $('#fpdis').onclick = () => { FP.rowDismiss(S.meta.fpRow, fpRowList); fpRowOpen = false; saveMeta(); vToday(); };
+  $('#fpdis').onclick = () => { FP.rowDismiss(S.meta.fpRow, fpRowList); fpRowOpen = false; saveMeta(); route(); };
 }
 
 /* ---------------- deck (spaced repetition) ---------------- */
@@ -1811,7 +1811,7 @@ function vDayDone() {
   wireBack();
   $('#ddclose').onclick = () => go('today');
   remindWire($('#remind-t'));
-  motion.flame(view.querySelector('.t2card'), 'flame:' + localDate());   // lit once a day; steady on a redraw
+  motion.flame($('#plandone'), 'flame:' + localDate());   // lit once a day; steady on a redraw
 }
 // how you score in games that end within 90 minutes of a loss (so started soon after it)
 function afterLossRate() {
