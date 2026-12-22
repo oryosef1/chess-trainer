@@ -1,8 +1,8 @@
 // The UX fixes of 2026-12-17 (lane fix-ux) that are not the game review (e2e/review.mjs has those):
 // - keys on a computer: Enter = the screen's primary button, H = hint, Esc = back, each shown in its button's title; nothing while typing in a field,
 //   no Enter while the board waits for his move. On Today, a puzzle, Drill A and the game review.
-// - Train: one row per thing (no Quick start copies; the lesson and the drill of "Count the swap" have different names)
-// - the break banner on Today in Hebrew under all four looks; the not-signed-in toast leaves after a few seconds (phone)
+// - Learn (the tab, #train): one row per thing (no Quick start copies; the lesson and the drill of "Count the swap" have different names)
+// - the break line on Today in Hebrew under all four looks; the not-signed-in toast leaves after a few seconds (phone)
 // Needs CT_BACKUP (Or's backup). Shots go to e2e/shots/.
 import { chromium } from 'playwright';
 import { existsSync } from 'node:fs';
@@ -103,10 +103,14 @@ export async function keys({ url, browser }) {
         check(dev, 'in a text field Enter and H type, nothing else happens', (await page.evaluate(() => location.hash)) === '#import' && (await page.$eval('#paste', t => t.value)) === 'h\nh', await page.$eval('#paste', t => JSON.stringify(t.value)));
       } else check(dev, 'the import page has its paste field', false, '');
 
-      // Train: one row per thing
+      // Learn and its Puzzles: one row per thing
+      const tiles = () => page.evaluate(() => ({ quick: /Quick start/.test(document.querySelector('#view').innerText), rows: [...document.querySelectorAll('#view .item b')].map(b => b.textContent), groups: [...document.querySelectorAll('#view .group')].map(a => a.getAttribute('href')).join(' ') }));
       await go(page, 'train', 1200);
-      const tr = await page.evaluate(() => ({ quick: /Quick start/.test(document.querySelector('#view').innerText), rows: [...document.querySelectorAll('#view .item b')].map(b => b.textContent), groups: document.querySelectorAll('#view .group').length }));
-      check(dev, 'Train: the seven groups and no Quick start copies of their rows', !tr.quick && tr.rows.length === 0 && tr.groups === 7, JSON.stringify(tr));
+      const tr = await tiles();
+      check(dev, 'Learn: Puzzles, Endgames, Lessons and no Quick start copies of their rows', !tr.quick && tr.rows.length === 0 && tr.groups === '#puzzles #tr-endgames #tr-lessons', JSON.stringify(tr));
+      await go(page, 'puzzles', 900);
+      const pz = await tiles();
+      check(dev, 'Puzzles: its four groups and no rows of its own', !pz.quick && pz.rows.length === 0 && pz.groups === '#tr-tactics #tr-calc #tr-see #tr-mine', JSON.stringify(pz));
       const dup = [];
       for (const k of ['tactics', 'calc', 'mine', 'endgames', 'lessons', 'play']) {
         await go(page, 'tr-' + k, 900);
@@ -114,35 +118,39 @@ export async function keys({ url, browser }) {
         for (const n of names) if (names.filter(x => x === n).length > 1) dup.push(`${k}: ${n}`);
         if (k === 'calc') check(dev, 'Calculation: the lesson and the drill of Count the swap have different names, both there', names.includes('Lesson: Count the swap') && names.includes('Count the swap'), names.join(' | '));
       }
-      check(dev, 'no group of Train lists the same name twice', dup.length === 0, [...new Set(dup)].join(' | '));
+      await go(page, 'extras', 900);
+      const ex = await page.evaluate(() => [...document.querySelectorAll('#view .item b')].map(b => b.textContent.trim()));
+      for (const n of ex) if (ex.filter(x => x === n).length > 1) dup.push(`extras: ${n}`);
+      check(dev, 'Profile > Extras has the coach to play', ex.includes('Play the coach') && ex.includes('Analysis board'), ex.join(' | '));
+      check(dev, 'no group of Learn or Extras lists the same name twice', dup.length === 0, [...new Set(dup)].join(' | '));
     } catch (e) { check(dev, 'run completed', false, e.message.split('\n')[0]); }
     check(dev, 'no console or page errors', errs.list.length === 0, errs.list.slice(0, 2).join(' | '));
     await close();
   }
 
-  /* ---- the computer, Hebrew: the break banner under the four looks ---- */
+  /* ---- the computer, Hebrew: the break line under the four looks ---- */
   {
     const dev = 'computer-he'; const { page, close } = await launch({ phone: false, lang: 'he', baseURL: url, browser }); const errs = errors(page);
     try {
       await openApp(page, 'today'); await loadBackup(page, backup);
-      // his newest game a loss 10 minutes ago, the rules on: the break banner
-      await page.evaluate(() => { const { S } = window.__ct, g = S.games[0]; S.meta.rules = true; S.cls[g.id].score = 0; g.end = Math.round(Date.now() / 1000) - 600; });
+      // his newest game a loss 10 minutes ago, the rules on, nothing left to review: the break line
+      await page.evaluate(() => { const { S } = window.__ct, g = S.games[0]; S.meta.rules = true; S.cls[g.id].score = 0; g.end = Math.round(Date.now() / 1000) - 600; for (const x of S.games) S.reviews[x.id] = { ...S.reviews[x.id], done: true }; });
       for (const look of ['club', 'arcade', 'study', 'classic']) {
         await go(page, 'settings', 1200);
         const b = await page.$(`#lookcard [data-pick="${look}"]`); if (b) { await b.click(); await sleep(page, 600); }
         await go(page, 'train', 500); await go(page, 'today', 2500);
-        const bn = await page.evaluate(() => [...document.querySelectorAll('#view .banner.stop')].map(p => p.textContent.trim()));
+        const bn = await page.evaluate(() => [...document.querySelectorAll('#view .t2note')].map(p => p.textContent.trim()));
         const now = await page.evaluate(() => document.documentElement.dataset.look || document.body.dataset.look || '');
-        check(dev, `the break banner is Hebrew, with the time (${look})`, bn.length === 1 && /[֐-׿]/.test(bn[0]) && !/[A-Za-z]/.test(bn[0]) && /\d{1,2}:\d\d/.test(bn[0]), `${now}: ${bn.join(' | ')}`);
+        check(dev, `the break line is Hebrew, with the time (${look})`, bn.length === 1 && /[֐-׿]/.test(bn[0]) && !/[A-Za-z]/.test(bn[0]) && /\d{1,2}:\d\d/.test(bn[0]), `${now}: ${bn.join(' | ')}`);
         if (look === 'club') await shot(page, 'keys-break-banner-computer-he');
       }
       // two losses today: the other banner
       await page.evaluate(() => { const { S } = window.__ct, [a, b] = S.games; for (const g of [a, b]) { S.cls[g.id].score = 0; } a.end = Math.round(Date.now() / 1000) - 600; b.end = a.end - 1800; });
       await go(page, 'train', 500); await go(page, 'today', 2500);
-      const two = await page.evaluate(() => [...document.querySelectorAll('#view .banner.stop')].map(p => p.textContent.trim()));
-      check(dev, 'the two-losses banner is Hebrew', two.length === 1 && /[֐-׿]/.test(two[0]) && !/[A-Za-z]/.test(two[0]), two.join(' | '));
-      const eng = await visibleEnglish(page, opponentNames(), '#view .banner');
-      check(dev, 'no English in the banners', eng.length === 0, eng.join(' | '));
+      const two = await page.evaluate(() => [...document.querySelectorAll('#view .t2note')].map(p => p.textContent.trim()));
+      check(dev, 'the two-losses line is Hebrew', two.length === 1 && /[֐-׿]/.test(two[0]) && !/[A-Za-z]/.test(two[0]), two.join(' | '));
+      const eng = await visibleEnglish(page, opponentNames(), '#view .t2note');
+      check(dev, 'no English in those lines', eng.length === 0, eng.join(' | '));
     } catch (e) { check(dev, 'run completed', false, e.message.split('\n')[0]); }
     check(dev, 'no console or page errors', errs.list.length === 0, errs.list.slice(0, 2).join(' | '));
     await close();

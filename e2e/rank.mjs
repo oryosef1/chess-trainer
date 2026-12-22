@@ -25,7 +25,7 @@ export async function rank({ url, browser }) {
       await go('me-level');
       const chip = await page.evaluate(() => { const i = document.querySelector('#rankcard img.rkbig'), x = document.querySelector('.xpbar'); return i && x && { src: i.getAttribute('src'), w: i.naturalWidth, text: x.textContent.replace(/\s+/g, ' ').trim(), bar: x.querySelector('.progress i').style.width }; });
       check(dev, 'Level and rank shows the Bishop II emblem, loaded', chip && /bishop2/.test(chip.src) && chip.w > 0, JSON.stringify(chip));
-      check(dev, 'the level number and XP today, and the bar fills', chip && /8/.test(chip.text) && /XP/.test(chip.text) && /^\d+%$/.test(chip.bar), JSON.stringify(chip));
+      check(dev, 'the level number and XP today, and the bar fills', chip && /8/.test(chip.text) && /XP|ניסיון/.test(chip.text) && /^\d+%$/.test(chip.bar), JSON.stringify(chip));
       await shot(page, `rank-chip-${sfx}`);
       await go('today');
       check(dev, 'the backup first lands silently: no rank-up card, rankSeen recorded', !(await page.$('#rankup')) && await page.evaluate(() => __ct.S.meta.rankSeen) === 7);

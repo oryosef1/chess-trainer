@@ -54,7 +54,8 @@ const countSounds = ctx => ctx.addInitScript(() => {
 });
 // the day card of the Games list that lists this game: its title's points and games, and whether the game's row has the badge
 const dayOf = (page, rid) => page.evaluate(r => {
-  const a = document.querySelector(`a[href="#game-${r}"]`), card = a && a.closest('section.card');
+  // (the row in the list by day: the note above it, which links to the same game, comes first on the page)
+  const a = document.querySelector(`.daycols a[href="#game-${r}"]`), card = a && a.closest('section.card');
   const wdl = document.querySelector('.wdl'), tags = wdl ? [...wdl.querySelectorAll('.tag')].map(t => t.textContent) : null;
   return { found: !!a, h2: card ? card.querySelector('h2').textContent : '', badge: !!(a && a.querySelector('.fpbadge')), badgeText: a && a.querySelector('.fpbadge') ? a.querySelector('.fpbadge').textContent : '', void: !!(a && a.querySelector('.res.void')), wdl: tags };
 }, rid);
@@ -86,7 +87,7 @@ export async function fairplay({ url, browser }) {
       const snd0 = await page.evaluate(() => window.__snd);
       /* Chess.com answers: closed for fair-play violations */
       open();
-      check(await waitFor(page, r => !!document.querySelector(`a[href="#game-${r}"] .fpbadge`), 15000, ids.c), tag('the Games list shows the badge by itself once the closure is known'));
+      check(await waitFor(page, r => !!document.querySelector(`.daycols a[href="#game-${r}"] .fpbadge`), 15000, ids.c), tag('the Games list shows the badge by itself once the closure is known'));
       const after = await dayOf(page, ids.c);
       check(after.badge && after.void && (he ? /נחסם על רמאות/.test(after.badgeText) || after.badgeText === 'Opponent closed for cheating' : after.badgeText === 'Opponent closed for cheating'), tag('badge text and the struck result: ' + JSON.stringify(after)));
       const [p0, n0] = nums(before.h2).slice(-2), [p1, n1] = nums(after.h2).slice(-2);
