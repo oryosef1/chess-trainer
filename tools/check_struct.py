@@ -11,6 +11,7 @@ What it checks:
       sicilian: White no d-pawn, e-pawn on e4/e5; Black no c-pawn, d-pawn on d5, d6 or d7;
       iqp: one side has a pawn on its own fourth rank of the d-file (d4, or d5 for Black), no c- or e-pawn, and the other no d-pawn;
       caro: White a pawn on d4, a c-pawn and no e-pawn; Black no d-pawn, a pawn on e6, and the c-pawn on c6 or still on c7;
+      chain: White pawns on d4 and e5, Black on d5 and e6; a c-pawn may be at home, on c3, c5, c6 or gone;
   - no two practice positions are equal up to mirror or colour swap, in either file;
   - the `check` claims next to a sentence (who attacks what, which pawns are gone, what a line leaves);
   - master moves and accepted answers are within 0.7 pawns (or 8 points of winning chances) of the best;
@@ -28,7 +29,7 @@ import chess
 import chess.engine
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-STRUCTS = ['sicilian', 'iqp', 'caro']   # as in js/struct.js
+STRUCTS = ['sicilian', 'iqp', 'caro', 'chain']   # as in js/struct.js
 ONLY = sys.argv[sys.argv.index('--only') + 1] if '--only' in sys.argv else None
 CACHE = os.path.join(ROOT, 'tools', 'check_struct_cache.json')
 STOCKFISH = os.environ.get('STOCKFISH', '/opt/homebrew/bin/stockfish')
@@ -161,7 +162,18 @@ def caro_kann(board):
             and board.piece_at(chess.E6) == pawn and pawn in (board.piece_at(chess.C6), board.piece_at(chess.C7)))
 
 
-IN = {'sicilian': open_sicilian, 'iqp': isolated_queen_pawn, 'caro': caro_kann}
+def pawn_chain(board):
+    """White pawns on d4 and e5, Black pawns on d5 and e6; a c-pawn may be at home, on c3, c5, c6 or gone."""
+    if not all(board.piece_at(sq(at)) == chess.Piece(chess.PAWN, color(c)) for at, c in (('d4', 'w'), ('e5', 'w'), ('d5', 'b'), ('e6', 'b'))):
+        return False
+    for c, ok in (('w', ('c2', 'c3')), ('b', ('c7', 'c6', 'c5'))):
+        cs = [s for s in board.pieces(chess.PAWN, color(c)) if chess.square_file(s) == 2]
+        if len(cs) > 1 or (cs and chess.square_name(cs[0]) not in ok):
+            return False
+    return True
+
+
+IN = {'sicilian': open_sicilian, 'iqp': isolated_queen_pawn, 'caro': caro_kann, 'chain': pawn_chain}
 in_structure = open_sicilian   # set for each file in main()
 
 
