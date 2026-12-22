@@ -68,6 +68,9 @@ import { migratePrefs, needsPicker, LOOKS, LOOK_IDS, fontHref, bootBg, logLook, 
 import { initI18n, setLang, getLang, setNames, trNow, heHours, setName } from './i18n.js';
 import { day as planDay, weekFocus, learnedFirst, gameStart, FIVE_ITEMS } from './day.js';
 import { todayHtml, playHtml, doneHtml, profileButton, backButton } from './todayui.js';
+import * as GU from './gamesui.js';
+import * as LU from './learnui.js';
+import * as PU from './profileui.js';
 import * as motion from './motion.js';
 import * as PICS from './pics.js';
 import { rankOf, rankAt, nextRankLevel, RANK_IDS, rankImg } from './rank.js';
@@ -1318,7 +1321,7 @@ function route(nav) {
   if (name !== 'fix' && name !== 'intro') S.introNext = null;   // the intro's "find better" detour ends when the intro or the fix screen is left
   if (HOLD_ROUTES.includes(name)) holdEngine();
   if (NEW_FEATURES.includes(name) && !(S.meta.seenFeat || []).includes(name)) { S.meta.seenFeat = [...(S.meta.seenFeat || []), name]; saveMeta(); }
-  const views = { roast: vRoast, analysis: vAnalysis, lessons: vLessons, lesson: vLesson, caroline: vCaroLine, spar: vSpar, vision: vVision, blind: vBlind, see: a => SEE.run(a || ''), week: vWeek, bcdrill: vBcDrill, thrdrill: vThrDrill, rcdrill: a => RCD.run(a || ''), swapdrill: vSwapDrill, pundrill: vPunDrill, bforce: vBForce, rush: vRush, rookend: vRookEnd, rookc: (a, b) => ROOKC.run(a, b), models: vModels, model: vModel, dtree: vDTree, dline: vWhiteLine, dragon: () => vTree(TREES.dragon), dragonline: vWhiteLine, grtree: () => vTree(TREES.gr), grline: vWhiteLine, najdorf: () => vTree(TREES.najdorf), najline: vWhiteLine, trades: vTrades, refute: vRefute, convert: vConvert, whiteline: vWhiteLine, white: vWhite, play: vPlay, endgames: vEndgames, eg: vEg, calc: (id) => calcSession(5, id || null), me: vProgress, settings: vSettings, surprise: vSurprise, scout: vScout, prep: vPrep, warmup: vWarmup, tactics: vTrain, tr: vGroup, openings: vOpenings, patterns: vPatterns, today: vToday, intro: vIntro, games: vGames, game: vGame, fix: vFix, train: vTrain, deck: vDeck, boss: vBoss, caro: vCaro, villains: vSpots, trophies: vTrophies, progress: vProgress, skill: vSkill, import: vImport, dayplay: vDayPlay, daydone: vDayDone, extras: vExtras, puzzles: vPuzzles, learn: () => location.replace('#train') };
+  const views = { roast: vRoast, analysis: vAnalysis, lessons: vLessons, lesson: vLesson, caroline: vCaroLine, spar: vSpar, vision: vVision, blind: vBlind, see: a => SEE.run(a || ''), week: vWeek, bcdrill: vBcDrill, thrdrill: vThrDrill, rcdrill: a => RCD.run(a || ''), swapdrill: vSwapDrill, pundrill: vPunDrill, bforce: vBForce, rush: vRush, rookend: vRookEnd, rookc: (a, b) => ROOKC.run(a, b), models: vModels, model: vModel, dtree: vDTree, dline: vWhiteLine, dragon: () => vTree(TREES.dragon), dragonline: vWhiteLine, grtree: () => vTree(TREES.gr), grline: vWhiteLine, najdorf: () => vTree(TREES.najdorf), najline: vWhiteLine, trades: vTrades, refute: vRefute, convert: vConvert, whiteline: vWhiteLine, white: vWhite, play: vPlay, endgames: vEndgames, eg: vEg, calc: (id) => calcSession(5, id || null), me: vProgress, settings: vSettings, surprise: vSurprise, scout: vScout, prep: vPrep, warmup: vWarmup, tactics: () => vPuzzles('tactics'), tr: vGroup, openings: vOpenings, patterns: vPatterns, today: vToday, intro: vIntro, games: vGames, game: vGame, fix: vFix, train: vTrain, deck: vDeck, boss: vBoss, caro: vCaro, villains: vSpots, trophies: vTrophies, progress: vProgress, skill: vSkill, import: vImport, dayplay: vDayPlay, daydone: vDayDone, extras: vExtras, puzzles: vPuzzles, learn: () => location.replace('#train') };
   Object.assign(views, PERSON.views);
   if (!hasRep() && ['caro', 'white', 'dtree', 'caroline', 'whiteline', 'dline', 'dragon', 'dragonline', 'grtree', 'grline', 'najdorf', 'najline', 'spar', 'surprise', 'prep'].includes(name)) vNoRep();
   else if (['caro', 'caroline', 'dragon', 'dragonline', 'grtree', 'grline', 'dtree', 'dline', 'najdorf', 'najline'].includes(name) && TREES[name.startsWith('dragon') ? 'dragon' : name.startsWith('gr') ? 'gr' : name.startsWith('caro') ? 'caro' : name.startsWith('naj') ? 'najdorf' : 'd'].off) location.replace('#openings'); // (replace: Back must not land on the address that sends him on again)
@@ -1689,7 +1692,7 @@ function dayState() {
     : prepB.prep && prepB.wontFit > 0 ? `Prep: ${prepE.planned} new today; ${prepB.wontFit} won't fit before the game. Learn the main lines first.`
     : prepB.prep && prepE.planned > prepB.usual ? `Prep: ${prepE.planned} new today (game in ${prepDays} days, above your usual ${prepB.usual})`
     : prepLine(prepE.planned, prepRec ? prepDays : null);
-  const X = { must, v, pz, sparSc, prepRec, prepNote, prepFull, PLAN, gate, games };
+  const X = { must, v, pz, sparSc, prepRec, prepNote, prepFull, PLAN, gate, games, input };
   if (window.__ct) Object.assign(window.__ct, { lastPlan: PLAN, lastDay: D, startBlock: id => startBlock(id, X) });   // dev only: the e2e reads it
   return { D, X };
 }
@@ -1894,32 +1897,41 @@ function endWord(g, score) {
   if (/insufficient/.test(t) || r === 'insufficient') return 'not enough material';
   return '';
 }
+// Games: the newest first, by day, GU.PAGE at a time; one main button only when a game waits for review (js/gamesui.js)
 function vGames() {
-  const F = S.gameFilter || 'all';
-  const keep = g => { const c = S.cls[g.id]; return F === 'all' || (F === 'loss' && c.score === 0) || (F === 'unrev' && c.score === 0 && S.imported.has(g.id) && !(S.reviews[g.id] && S.reviews[g.id].done)) || (F === 'bl' && nBl(g) > 0); };
-  const shown = S.games.filter(keep).slice(0, 150), groups = [];
-  for (const g of shown) { const d = localDate(g.end * 1000); if (!groups.length || groups[groups.length - 1].d !== d) groups.push({ d, gs: [] }); groups[groups.length - 1].gs.push(g); }
-  const today = localDate(), yest = addDays(today, -1);
+  const F = S.gameFilter || 'all', q = S.gameQ || '', panel = !!S.gamePanel || F !== 'all' || !!q;
+  const wait = lastGameUnreviewed(), today = localDate(), yest = addDays(today, -1);
+  const reviewed = g => !!(S.reviews[g.id] && S.reviews[g.id].done);
+  const keep = g => { const f = S.gameFilter || 'all', score = S.cls[g.id].score; return f === 'all' || (f === 'loss' && score === 0) || (f === 'unrev' && score === 0 && S.imported.has(g.id) && !reviewed(g)) || (f === 'bl' && nBl(g) > 0); };
+  const opening = g => openingName(g, S.openings);
   const dayName = d => d === today ? '<span>Today</span>' : d === yest ? '<span>Yesterday</span>' : `<span data-notr>${shortDateL(new Date(d + 'T12:00').getTime())}</span>`; // the date stays as the phone writes it
-  const wkT = snap().week, wn = wkT.wins, ln = wkT.losses0, dn = wkT.draws; // This week (js/stats.js: the last 7 days; a game against an account closed for cheating: not counted)
-  view.innerHTML = `${pageHead('Games', profileButton(trNow('Profile')))}<div class="row gamesacts"><a href="#analysis" tabindex="-1"><button type="button" class="alt" style="min-height:40px">Analysis board</button></a> <a href="#import" tabindex="-1"><button type="button" style="min-height:40px">Import</button></a></div>${syncPill()}${chkLine()}${fpTodayHtml()}
-  ${wn + dn + ln ? `<section class="wdl"><div class="row" style="justify-content:space-between"><b>This week</b><span><span class="tag win">${wn} won</span> · <span class="tag">${dn} drawn</span> · <span class="tag loss">${ln} lost</span></span></div>
-    <div class="wdlbar" aria-hidden="true"><i class="w" style="flex:${wn}"></i><i class="d" style="flex:${dn}"></i><i class="l" style="flex:${ln}"></i></div></section>` : ''}
-  <div class="chips filters" id="gf">${[['all', 'All'], ['loss', 'Losses'], ['unrev', 'Losses not reviewed'], ['bl', 'With blunders']].map(([k, t]) => `<button type="button" data-f="${k}" class="${F === k ? 'on' : ''}">${t}</button>`).join('')}</div>
-  ${!shown.length ? '<p class="note">No games here.</p>' : ''}
-  <div class="daycols">${groups.map(G => {
-    const dt = FP.tally(G.gs, scoreG, voidRes);
-    return `<section class="card"><h2>${dayName(G.d)}${dt.n ? ` · ${dt.pts} of ${dt.n}` : ''}</h2><div class="list">${G.gs.map(g => {
-      const c = S.cls[g.id], r = c.score === 1 ? 'win' : c.score === 0 ? 'loss' : '';
-      const rev = S.reviews[g.id] && S.reviews[g.id].done;
-      return `<div class="gi"><a class="item" href="#game-${g.rid}"><span class="${resCls(g, r)}">${wld(r)}</span><span><b>${nm(g.opp)}</b>${r === 'loss' && !rev && S.imported.has(g.id) ? ' <span class="tag loss">Review</span>' : ''} <small>${esc(g.oppElo)}</small><br><small>${g.color === 'w' ? 'White' : 'Black'}${blitzOf(g) ? ` · <span>Blitz</span> <span data-notr>${esc(fmtTc(g.tc))}</span>` : ''} · ${nBl(g) ? `${nBl(g)} blunder${nBl(g) === 1 ? '' : 's'}` : 'no blunders'}${rev ? ' · reviewed' : ''}</small>${fpBadge(g) ? `<br>${fpBadge(g)}` : ''}</span></a><button type="button" class="gmore" data-rid="${esc(g.rid)}" aria-haspopup="dialog" aria-label="${esc(trNow(SHT.titleGame))}" title="${esc(trNow(SHT.titleGame))}"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="5.5" cy="12" r="1.9"/><circle cx="12" cy="12" r="1.9"/><circle cx="18.5" cy="12" r="1.9"/></svg></button></div>`;
-    }).join('')}</div></section>`;
-  }).join('')}</div>
-  ${S.games.filter(keep).length > 150 ? '<p class="note">Showing your newest 150 games.</p>' : ''}`;
+  const row = g => {
+    const score = S.cls[g.id].score, r = score === 1 ? 'win' : score === 0 ? 'loss' : 'draw';
+    const status = reviewed(g) ? 'reviewed' : S.imported.has(g.id) && (score === 0 || (wait && g.id === wait.id)) ? 'review' : '';
+    return GU.gameRow({ rid: g.rid, res: r + (voidRes(g) ? ' void' : ''), letter: wld(r), opp: g.opp, elo: g.oppElo, color: g.color, tc: blitzOf(g) ? fmtTc(g.tc) : '', opening: GU.shortOpening(opening(g)), status, badge: fpBadge(g) });
+  };
+  const list = () => {
+    const games = GU.searchGames(S.games.filter(keep), S.gameQ, opening);
+    const { groups, more } = GU.byDay(games, S.gameShown || GU.PAGE, g => localDate(g.end * 1000));
+    return GU.daysHtml({ empty: !S.games.length, more, days: groups.map(G => { const t = FP.tally(G.all, scoreG, voidRes); return { name: dayName(G.d), n: t.n, pts: t.pts, rows: G.gs.map(row) }; }) });
+  };
+  view.innerHTML = GU.gamesHtml({ notices: `${syncPill()}${chkLine()}${fpTodayHtml()}`, review: wait && { rid: wait.rid, opp: wait.opp }, f: F, q, panel, list: list(), empty: !S.games.length, profileLabel: trNow('Profile') });
+  // (the handlers hold the page's own element: on a computer the list is moved beside a game)
+  const root = view.querySelector('[data-page="games"]'), $r = sel => root.querySelector(sel);
+  const redraw = () => { $r('#glist').innerHTML = list(); wireMore(); };
+  const wireMore = () => { const m = $r('#gmore'); if (m) m.onclick = () => { S.gameShown = (S.gameShown || GU.PAGE) + GU.PAGE; redraw(); }; };
+  wireMore();
   // (on a computer the list sits beside a game: both again, the focus back on the chip so Enter stays the chip's, never the summary's primary)
   fpTodayWire();
-  for (const b of view.querySelectorAll('.gmore')) b.onclick = e => { e.preventDefault(); e.stopPropagation(); const g = S.byRid[b.dataset.rid]; if (g) openShare({ tr: trNow, pref: sharePref }, gameShare(g, { lines: () => RVL.recOf(g.id).vars })); };
-  for (const b of view.querySelectorAll('#gf [data-f]')) b.onclick = () => { S.gameFilter = b.dataset.f; if (!SPLIT) return vGames(); route(); const c = document.querySelector(`.dsk-list #gf [data-f="${CSS.escape(b.dataset.f)}"]`); if (c) c.focus({ preventScroll: true }); };
+  { const b = $r('#greview'); if (b) b.onclick = () => go('game-' + b.dataset.rid); }
+  { const b = $r('#gimport'); if (b) b.onclick = () => go('import'); }
+  { const b = $r('#gfind'); if (b) b.onclick = () => {
+    const open = b.getAttribute('aria-expanded') !== 'true';
+    S.gamePanel = open; b.setAttribute('aria-expanded', String(open)); $r('#gpanel').hidden = !open;
+    if (!open) { S.gameFilter = 'all'; S.gameQ = ''; $r('#gq').value = ''; for (const c of root.querySelectorAll('#gf [data-f]')) c.classList.toggle('on', c.dataset.f === 'all'); redraw(); }
+  }; }
+  { const i = $r('#gq'); if (i) i.oninput = () => { S.gameQ = i.value; S.gameShown = 0; redraw(); }; }
+  for (const b of root.querySelectorAll('#gf [data-f]')) b.onclick = () => { S.gameFilter = b.dataset.f; S.gameShown = 0; if (!SPLIT) return vGames(); route(); const c = document.querySelector(`.dsk-list #gf [data-f="${CSS.escape(b.dataset.f)}"]`); if (c) c.focus({ preventScroll: true }); };
 }
 
 /* ---- the review (docs/specs/2026-12-16-game-review.md, lane R): the summary of a game, then the game move by move ---- */
@@ -3280,20 +3292,32 @@ function trainAct(act) {
   if (act === 'calc') calcSession(5);
   if (act === 'seeplan') { const st = BL.seeState(S.meta); S.meta.see = { ...st, plan: !st.plan }; saveMeta(); vGroup('see'); }
 }
-// Learn (the tab; its address stays #train): Puzzles, Structures (once there is one), Endgames, Lessons (docs/specs/2026-12-22-ui-plan.md, map)
-const tile = (href, k, icon, name, status) => `<a class="group" href="${href}" style="--c:${GC[k]}">${ic(icon, GC[k], 'big')}<b>${esc(name)}</b><small>${esc(status)}</small></a>`;
-const groupTile = g => tile(`#tr-${g.k}`, g.k, g.icon, g.name, g.status);
+// Learn (the tab; its address stays #train) and its pages (docs/specs/2026-12-22-ui-plan.md, step 5; js/learnui.js)
 const PUZZLE_GROUPS = ['tactics', 'calc', 'see', 'mine'];
-function vTrain() {
-  const G = trainGroups(), of = k => G.find(g => g.k === k), wk = weekFocus();
-  view.innerHTML = `${pageHead('Learn', profileButton(trNow('Profile')))}
-  <div class="groups">${tile('#puzzles', 'tactics', 'target', 'Puzzles', `Puzzle rating ${puzState().rating}`)}${wk ? tile(wk.href, 'openings', 'tree', 'Structures', wk.title) : ''}${groupTile(of('endgames'))}${groupTile(of('lessons'))}</div>`;
-}
 const subHead = (href, label, title, area, icon = '', status = '') => `<div class="pagehead sub" data-area="${area}"><a class="back" href="${href}" aria-label="${label}"><svg class="ico" viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></a>${icon}<div><h1>${esc(title)}</h1>${status ? `<small class="soft">${esc(status)}</small>` : ''}</div></div>`;
-function vPuzzles() {
-  const G = trainGroups();
-  view.innerHTML = `${subHead('#train', 'Back to Learn', 'Puzzles', 'tactics')}
-  <div class="groups">${PUZZLE_GROUPS.map(k => groupTile(G.find(g => g.k === k))).join('')}</div>`;
+// a folded group stays as he left it while the app is open
+const foldOpen = (k, d) => (S.folds && k in S.folds ? S.folds[k] : !!d);
+const wireFolds = () => { for (const d of view.querySelectorAll('details.p5fold')) d.querySelector(':scope > summary').addEventListener('click', () => { (S.folds ||= {})[d.dataset.k] = !d.open; }); };
+const wireBackTo = home => { const b = view.querySelector('.t2back'); if (b) b.onclick = () => (S.navDepth > 0 ? history.back() : go(home)); };
+const wireMain = fn => { const b = view.querySelector('#p5go'); if (b && fn) b.onclick = fn; };
+const underLearn = o => { view.innerHTML = LU.subHtml({ backLabel: trNow('Back to Learn'), ...o }); wireBackTo('train'); wireFolds(); };
+function vTrain() {
+  const { X } = dayState(), n = LU.nextLearn(X.input()), wk = weekFocus();
+  view.innerHTML = LU.learnHtml({ next: n && { label: n.label, why: n.why }, profileLabel: trNow('Profile'), rows: [
+    { href: '#puzzles', t: 'Puzzles', sub: `Puzzle rating ${puzState().rating}` },
+    { href: '#models', t: 'Structures', sub: wk ? wk.title : `${Object.keys(S.meta.models || {}).length} model games played` },
+    { href: '#endgames', t: 'Endgames', sub: `${ENDGAMES.filter(egItem).length} of ${ENDGAMES.length} lessons` },
+    { href: '#lessons', t: 'Lessons', sub: `${LESSONS.filter(lessonItem).length} of ${LESSONS.length} done` },
+  ] });
+  wireMain(n && (() => dayAct(n, X)));
+}
+// Puzzles: the day's puzzle item when it is next, else puzzles; the drills in four folded groups (open: the one an old #tr- address asks for)
+function vPuzzles(open = '') {
+  const G = trainGroups(), { X } = dayState(), n = LU.nextLearn(X.input()), mine = n && (n.part === 'warm' || n.part === 'tactics') ? n : null;
+  const folds = PUZZLE_GROUPS.map(k => G.find(g => g.k === k)).map(g => LU.foldHtml({ k: g.k, title: g.name, side: g.status, open: g.k === open || foldOpen(g.k, !open && g.k === 'tactics'), body: GU.listHtml(g.rows.map(LU.plainRow)) })).join('');
+  underLearn({ page: 'puzzles', title: 'Puzzles', main: mine ? { label: mine.label, why: LU.reason(mine.why) } : { label: 'Start puzzles' }, body: folds });
+  wireMain(mine ? () => dayAct(mine, X) : () => trainAct('mix'));
+  for (const b of view.querySelectorAll('[data-act]')) b.onclick = () => trainAct(b.dataset.act);
 }
 // Profile > Extras: playing for practice, the boss, and the rest that was on Today or Train
 function vExtras() {
@@ -3311,12 +3335,13 @@ function vExtras() {
   view.innerHTML = `${subHead('#me', 'Back to Profile', 'Extras', 'play')}
   <div class="list">${rows.map(x => trRow(x, GC.play)).join('')}</div>`;
 }
+// the addresses of the groups Train had: each lands on the page that holds its rows
 function vGroup(k) {
-  const g = trainGroups().find(x => x.k === k); if (!g) return go('train');
-  const [up, label] = PUZZLE_GROUPS.includes(k) ? ['#puzzles', 'Back to Puzzles'] : k === 'play' ? ['#extras', 'Back to Extras'] : ['#train', 'Back to Learn'];
-  view.innerHTML = `${subHead(up, label, g.name, k === 'see' ? 'calc' : k, ic(g.icon, GC[k], 'big'), g.status)}
-  <div class="list">${g.rows.map(x => trRow(x, GC[k])).join('')}</div>`;
-  for (const b of view.querySelectorAll('[data-act]')) b.onclick = () => trainAct(b.dataset.act);
+  if (PUZZLE_GROUPS.includes(k)) return vPuzzles(k);
+  if (k === 'play') return vExtras();
+  if (k === 'endgames') return vEndgames();
+  if (k === 'lessons') return vLessons();
+  go('train');
 }
 // Openings: one card per tree, then the drills that mix them
 // what switching a tree costs (learning review 2026-12-17, finding 3): when it started, its moves known, and the days its new moves take
@@ -5528,13 +5553,22 @@ const MODEL_KINDS = {
   'chain-white': { name: 'The pawn chain (as White)', idea: 'With the chain on d4 and e5, White has space on the kingside. Keep d4 safe, then attack with f4-f5 or pieces against Black\'s king.' },
   oppcastle: { name: 'Opposite-side castling', idea: 'Kings on opposite sides: a race. Throw your pawns at his king to open files, and bring rooks and queen to them. Speed matters more than a pawn.' },
 };
+// Structures: the next master game, the games by pawn structure, and a place at the top for the structure of the week (js/day.js weekFocus)
 async function vModels() {
   const all = await loadModels(); if (location.hash !== '#models') return;
-  const done = S.meta.models || {};
+  const done = S.meta.models || {}, wk = weekFocus(), next = all.findIndex((m, i) => done[i] == null);
   const kinds = [...new Set(all.map(m => m.kind))];
-  view.innerHTML = `${topbar('Master games', { sub: `${Object.keys(done).length} of ${all.length} played`, close: 'tr-lessons' })}
-    <section class="hero" style="margin-top:8px"><h2>Learn plans from the masters</h2><p>Each game shows one pawn structure. Play through it and guess the winner's move at the key moments. Every guess is checked by the engine.</p></section>
-    ${kinds.map(k => `<section class="card"><h2>${esc(MODEL_KINDS[k].name)}</h2><p class="note" style="margin:0 0 10px">${esc(MODEL_KINDS[k].idea)}</p><div class="list">${all.map((m, i) => [m, i]).filter(([m]) => m.kind === k).map(([m, i]) => `<a class="item" href="#model-${i}"><span><b>${esc(m.w)} vs ${esc(m.b)}</b><br><small>${m.year && m.year !== '????' ? esc(m.year) + ' · ' : ''}${m.result} · ${m.moments.length} key moments</small></span><span class="tag ${done[i] != null ? 'win' : ''}">${done[i] != null ? `${done[i]}/${m.moments.length}` : 'Play'}</span></a>`).join('')}</div></section>`).join('')}`;
+  // (a row another part of the app adds to Train's lessons group, beside Lessons and Master games, sits at the top too)
+  const extra = trainGroups().find(g => g.k === 'lessons').rows.filter(x => x.href !== '#lessons' && x.href !== '#models');
+  const top = [...(wk ? [{ href: wk.href, t: wk.title }] : []), ...extra.filter(x => !wk || x.href !== wk.href)];
+  const row = ([m, i]) => GU.rowHtml({ href: `#model-${i}`, title: `${esc(m.w)} vs ${esc(m.b)}`, sub: `${m.year && m.year !== '????' ? esc(m.year) + ' · ' : ''}${m.result} · ${m.moments.length} key moments`, side: done[i] != null ? `${done[i]}/${m.moments.length}` : 'Play' });
+  const folds = kinds.map(k => { const of = all.map((m, i) => [m, i]).filter(([m]) => m.kind === k);
+    return LU.foldHtml({ k: 'md-' + k, title: MODEL_KINDS[k].name, side: `${of.filter(([, i]) => done[i] != null).length}/${of.length}`, open: foldOpen('md-' + k), body: `<p class="note">${esc(MODEL_KINDS[k].idea)}</p>${GU.listHtml(of.map(row))}` }); }).join('');
+  const m = all[next];
+  underLearn({ page: 'structures', title: 'Structures', top: `<div id="weekslot">${top.length ? GU.listHtml(top.map(LU.plainRow)) : ''}</div>`,
+    main: m ? { label: 'Play the next master game', why: `<span>${esc(m.w)} vs ${esc(m.b)}</span>` } : null,
+    body: `<h2>Master games</h2><p class="note">Each game shows one pawn structure. Play through it and guess the winner's move at the key moments.</p><p class="note">${Object.keys(done).length} of ${all.length} played</p>${folds}` });
+  wireMain(m && (() => go('model-' + next)));
 }
 async function vModel(idx) {
   const all = await loadModels(); const m = all[+idx]; if (!m) return go('models');
@@ -5953,6 +5987,7 @@ function vWeek() {
     <section class="hero" id="wk-hero" style="margin-top:8px"><h2 data-st="week-n" data-v="${a.n}">${a.n} ${gamesWord(a.n)}${a.pct != null ? `, ${a.pct}% score` : ''}</h2><p data-st="week-rating" data-v="${r.from != null ? `${r.from}>${r.to}` : ''}">${r.from != null ? `Rating ${r.from} → ${r.to} (${sign(r.diff)}).` : 'No games this week yet.'} Last week: ${b.n} games${b.pct != null ? `, ${b.pct}%` : ''}.</p></section>
     ${spark ? `<section class="card" id="wk-rating"><h2>Your rating</h2>${spark}</section>` : ''}
     <section class="card" id="wk-blunders"><h2>Blunders</h2><div class="stat"><div><b class="num" data-st="week-bpg">${f(a.perGame)}</b>a game this week</div><div><b class="num" data-st="prev-bpg">${f(b.perGame)}</b>a game last week</div></div>
+      <p class="note wkfacts"><span>losses reviewed</span> <b data-st="week-reviewed">${a.losses ? `${a.reviewed}/${a.losses}` : '–'}</b> · <span>blunder-free games</span> <b data-st="week-clean">${a.clean}</b></p>
       ${better ? `<p class="note vsrow up">Better: <b>${esc(better.name)}</b> (${better.rate.toFixed(2)} a game, usually ${better.base.toFixed(2)}).</p>` : ''}${worse ? `<p class="note vsrow down">Worse: <b>${esc(worse.name)}</b> (${worse.rate.toFixed(2)} a game, usually ${worse.base.toFixed(2)}).</p>` : ''}</section>
     <section class="card" id="wk-training"><h2>Training this week</h2><div class="stat"><div><b class="num">${days.filter(([, x]) => Object.entries(x).some(([k2, v]) => k2 !== 'date' && typeof v === 'number' && v > 0)).length + trainedToday}</b>days trained</div><div><b class="num">${sum('puzzles')}</b>puzzles</div></div><div class="stat"><div><b class="num">${learned}</b>new lines and lessons</div><div><b class="num">${sum('lesson')}</b>lessons played</div></div></section>
     ${m.length ? focusCard(m, 'wk-focus') : `<section class="card" id="wk-focus"><h2>${esc(SX.FOCUS_TITLE)}</h2><p>Keep the routine: Today's plan every day, and review every loss before the next game.</p></section>`}`;
@@ -8844,14 +8879,19 @@ const lessonTag = L => { const it = lessonItem(L); if (!it) return ''; const d =
 const lessonDue = () => LESSONS.filter(L => lessonItem(L) && !lessonItem(L).retired && lessonItem(L).due <= localDate());
 // the next lesson: at 1500 and above the Fundamentals are skipped (they stay in the list to open any time)
 const lessonNext = () => { const lv = myLevel() || 1500; return LESSONS.find(L => !lessonItem(L) && !L.calc && !(lv >= 1500 && L.track === 'Fundamentals')) || LESSONS.find(L => !lessonItem(L) && !L.calc); };
+// Lessons: the next one first, the ones to do by track, the finished ones folded
 async function vLessons() {
   const tracks = [...new Set(LESSONS.map(L => L.track))];
   const due = lessonDue(), newOk = PL.newLessonsLeft(daily().lessonNew) > 0, next = newOk ? lessonNext() : null, pick = due[0] || next;
-  view.innerHTML = `${topbar('Lessons', { sub: `${LESSONS.filter(lessonItem).length} of ${LESSONS.length} done`, close: 'tr-lessons' })}
-    ${pick ? `<section class="hero" style="margin-top:8px"><div class="eyebrow">${due.length ? 'Due for review' : 'Next lesson'}</div><h2>${esc(pick.name)}</h2><p>${esc(pick.idea[0])}</p><button type="button" id="go1">${due.length ? 'Review it' : 'Start the lesson'}</button></section>`
-      : !newOk && lessonNext() ? '<section class="hero" style="margin-top:8px"><div class="eyebrow">Next lesson</div><h2>2 new lessons today. More tomorrow.</h2><p>Ideas stick better spaced out. Your lesson reviews are open any time.</p></section>' : ''}
-    ${tracks.map(t => `<section class="card"><h2>${esc(t)}</h2><div class="list">${LESSONS.filter(L => L.track === t).map(L => `<a class="item" href="#lesson-${L.id}"><span><b>${esc(L.name)}</b></span><span class="tag ${lessonItem(L) ? 'win' : ''}">${lessonTag(L)}</span></a>`).join('')}</div></section>`).join('')}`;
-  if (pick) $('#go1').onclick = () => go('lesson-' + pick.id);
+  const row = L => GU.rowHtml({ href: `#lesson-${L.id}`, title: esc(L.name), side: lessonTag(L) });
+  const done = LESSONS.filter(lessonItem);
+  const folds = tracks.map(t => { const of = LESSONS.filter(L => L.track === t && !lessonItem(L)), k = 'ls-' + t;
+    return of.length ? LU.foldHtml({ k, title: t, side: String(of.length), open: foldOpen(k, pick && pick.track === t), body: GU.listHtml(of.map(row)) }) : ''; }).join('');
+  underLearn({ page: 'lessons', title: 'Lessons',
+    main: pick ? { label: due.length ? 'Review it' : 'Start the lesson', why: `<span>${esc(pick.name)}</span>` } : null,
+    top: !pick && !newOk && lessonNext() ? '<p class="note">2 new lessons today. More tomorrow.</p><p class="note">Ideas stick better spaced out. Your lesson reviews are open any time.</p>' : '',
+    body: `${due.length > 1 ? `<h2>Due for review</h2>${GU.listHtml(due.map(row))}` : ''}${folds}${done.length ? LU.foldHtml({ k: 'ls-done', title: 'Finished', side: String(done.length), open: foldOpen('ls-done'), body: GU.listHtml(done.map(row)) }) : ''}` });
+  wireMain(pick && (() => go('lesson-' + pick.id)));
 }
 // one easy example for the lesson page: the lowest-rated short puzzle of the theme
 function lessonExample(L) { const all = PZ.themeList(L.theme).slice().sort((a, b) => a.rating - b.rating); const short = all.filter(p => p.moves.length <= 4); return short[Math.min(3, short.length - 1)] || all[0]; }
@@ -9197,18 +9237,23 @@ const egTag = L => {
   const days = Math.round((new Date(it.due + 'T12:00') - new Date(localDate() + 'T12:00')) / 864e5);
   return days <= 0 ? 'Review now' : days === 1 ? 'Review tomorrow' : `Review in ${days} days`;
 };
+// Endgames: the next lesson, then the rook course, the practice rows, the endgame puzzles and the lessons by track
 function vEndgames() {
-  const due = egDue(), next = egNext(), done = ENDGAMES.filter(egItem).length;
-  const pick = due[0] || next;
+  const due = egDue(), next = egNext(), pick = due[0] || next;
   const tracks = [...new Set(ENDGAMES.map(L => L.track))];
-  view.innerHTML = `${topbar('Endgames', { sub: `${done} of ${ENDGAMES.length} lessons done`, close: 'tr-endgames' })}
-    ${pick ? `<section class="hero" style="margin-top:8px"><div class="eyebrow">${due.length ? 'Due for review' : 'Next lesson'}</div><h2>${esc(pick.name)}</h2><p>${esc(pick.idea[0])}</p><button type="button" id="go1">${due.length ? 'Review it' : 'Start the lesson'}</button></section>` : ''}
-    <section class="card" id="rookc-card"><div class="list"><a class="item" href="#rookc"><span><b>${esc(RKT.title)}</b><br><small>${esc(RKT.cardSub)}</small></span><span class="tag ${RK.doneCount(RK_LESSONS, S.meta.rookc || {}) === RK_LESSONS.length ? 'win' : ''}">${RK.doneCount(RK_LESSONS, S.meta.rookc || {})}/${RK_LESSONS.length}</span></a></div></section>
-    <section class="card"><h2>Practice</h2><div class="list">
-    <a class="item" href="#rookend"><span><b>Real rook endings</b><br><small>Win or hold rook endings from master games and yours</small></span></a><a class="item" href="#trades"><span><b>Trade or keep?</b><br><small>Go into the pawn ending, or keep the pieces?</small></span>${dueItems('trd').length ? `<span class="tag">${dueItems('trd').length} due</span>` : ''}</a><button type="button" class="item" id="mine"><span><b>Your endgames</b><br><small>${egMoments().length} endgame positions you misplayed: win or hold them now</small></span></button></div></section>
-    <section class="card"><h2>Endgame puzzles</h2><div class="list">${EG_PUZ.map(([t, n]) => `<button type="button" class="item" data-t="${t}"><span><b>${n}</b></span><span class="tag">10</span></button>`).join('')}</div></section>
-    ${tracks.map(t => `<section class="card"><h2>${esc(t)}</h2><div class="list">${ENDGAMES.filter(L => L.track === t).map(L => `<a class="item" href="#eg-${L.id}"><span><b>${esc(L.name)}</b><br><small>${L.positions.length} position${L.positions.length === 1 ? '' : 's'} against the engine</small></span><span class="tag ${egItem(L) ? 'win' : ''}">${egTag(L)}</span></a>`).join('')}</div></section>`).join('')}`;
-  if (pick) $('#go1').onclick = () => go('eg-' + pick.id);
+  const row = L => GU.rowHtml({ href: `#eg-${L.id}`, title: esc(L.name), sub: `${L.positions.length} position${L.positions.length === 1 ? '' : 's'} against the engine`, side: egTag(L) });
+  const rc = RK.doneCount(RK_LESSONS, S.meta.rookc || {}), trd = dueItems('trd').length;
+  const rows = `<div id="rookc-card">${GU.listHtml([GU.rowHtml({ href: '#rookc', title: esc(RKT.title), sub: `<span>${esc(RKT.cardSub)}</span>`, side: `${rc}/${RK_LESSONS.length}` })])}</div>
+    ${GU.listHtml([GU.rowHtml({ href: '#rookend', title: 'Real rook endings', sub: '<span>Win or hold rook endings from master games and yours</span>' }),
+      GU.rowHtml({ href: '#trades', title: 'Trade or keep?', sub: '<span>Go into the pawn ending, or keep the pieces?</span>', side: trd ? `${trd} due` : '' }),
+      GU.rowHtml({ attrs: 'id="mine"', title: 'Your endgames', sub: `<span>${egMoments().length} endgame positions you misplayed: win or hold them now</span>` })])}`;
+  const puz = LU.foldHtml({ k: 'eg-puz', title: 'Endgame puzzles', open: foldOpen('eg-puz'), body: GU.listHtml(EG_PUZ.map(([t, n]) => GU.rowHtml({ attrs: `data-t="${t}"`, title: n, side: '10' }))) });
+  const folds = tracks.map(t => { const of = ENDGAMES.filter(L => L.track === t), k = 'eg-' + t;
+    return LU.foldHtml({ k, title: t, side: `${of.filter(egItem).length}/${of.length}`, open: foldOpen(k), body: GU.listHtml(of.map(row)) }); }).join('');
+  underLearn({ page: 'endgames', title: 'Endgames',
+    main: pick ? { label: due.length ? 'Review it' : 'Start the lesson', why: `<span>${esc(pick.name)}</span>` } : null,
+    body: `${due.length > 1 ? `<h2>Due for review</h2>${GU.listHtml(due.map(row))}` : ''}${rows}${puz}${folds}` });
+  wireMain(pick && (() => go('eg-' + pick.id)));
   $('#mine').onclick = () => { S.fzEg = false; egMine(egMoments().slice(0, 5), 0, 0); };
   for (const b of view.querySelectorAll('[data-t]')) b.onclick = () => drill({ title: EG_PUZ.find(x => x[0] === b.dataset.t)[1], themes: [b.dataset.t], n: 10, showTheme: false });
 }
@@ -9311,13 +9356,12 @@ function vTrophies() {
   const boards = ts.map((t, i) => { const b = new Board($('#t' + i), { fen: t.fen, orientation: t.g.color, coords: false }); b.arrow(t.g.uci[t.ply]); return b; });
   board = { destroy: () => boards.forEach(b => b.destroy()) };
 }
-/* ---- Me (docs/specs/2026-12-19-one-truth.md D6): the rating, your focus, this week, then Details; every number from js/stats.js ---- */
+/* ---- Profile (docs/specs/2026-12-19-one-truth.md D6, layout: docs/specs/2026-12-22-ui-plan.md step 5): the rating, this week, your focus, the rows; every number from js/stats.js ---- */
 const snap = () => SX.snapshot(saveOf());
 const gamesWord = (n = 2) => (n === 1 ? (isBlitz() ? 'rapid or blitz game' : 'rapid game') : isBlitz() ? 'rapid and blitz games' : 'rapid games');
 const rangeHtml = (from, last) => `<span data-notr>${esc(SX.rangeText(from, last, getLang()))}</span>`;
 const sign = d => `${d >= 0 ? '+' : ''}${d}`;
-// the rating line of your last 40 games (counted games, js/stats.js ratingRecent): Me and the report draw the same one
-// (each its own gradient id: on a computer the Me page and the report are on screen together, desktop mode)
+// the rating line of your last 40 games (counted games, js/stats.js ratingRecent), drawn by the report (a gradient id of its own each time)
 let rgN = 0;
 function ratingLine(R, h = 84) {
   if (R.elo.length < 2) return '';
@@ -9325,49 +9369,45 @@ function ratingLine(R, h = 84) {
   const W = 320, H = h, pts = R.elo.map((e, i) => `${(i / (R.elo.length - 1) * W).toFixed(1)},${(H - 6 - (e - R.lo) / Math.max(1, R.hi - R.lo) * (H - 14)).toFixed(1)}`).join(' ');
   return `<svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" style="width:100%;height:${H + 6}px;display:block;margin-top:6px" role="img" aria-label="${isBlitz() ? 'Rapid and blitz' : 'Rapid'} rating over your last ${R.n} games, from ${R.from} to ${R.now}"><defs><linearGradient id="${rg}" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="var(--brand)" stop-opacity=".35"/><stop offset="1" stop-color="var(--brand)" stop-opacity="0"/></linearGradient></defs><polygon points="0,${H} ${pts} ${W},${H}" fill="url(#${rg})"/><polyline points="${pts}" fill="none" stroke="var(--ok)" stroke-width="2.4" stroke-linejoin="round" vector-effect="non-scaling-stroke"/></svg>`;
 }
-// Me's top: rating now, +N in your last 40 games, the line, and Lv (it opens Level and rank)
 // for a player on both sites: the other site's rating, a small figure beside the main one (never mixed into its numbers)
 function otherRating() {
   if (LI.sourceOf(S.meta) !== 'both') return '';
   const k = mainSite() === 'lichess' ? 'chesscom' : 'lichess', r = SX.siteRating(S.games, k, voidIds());
   return r == null ? '' : ` <span class="soft" id="me-other" data-st="other-rating" data-v="${r}"><span data-notr>${k === 'lichess' ? 'Lichess' : 'Chess.com'} ${r}</span></span>`;
 }
+// Profile's first line: rating now, +N in your last 40 games, and Lv (it opens Level and rank)
 function meTop(sn) {
   const R = sn.recent, lv = xpLevel(xp().total);
-  const lvA = `<a class="tag lvtag" href="#me-level" data-st="lv" data-v="${lv}">${esc(SX.lvText(lv))}</a>`;
-  if (R.now == null) return `<section class="card ratecard" id="me-top"><div class="row" style="justify-content:space-between;align-items:baseline"><span class="soft">No rated games yet</span>${lvA}</div></section>`;
-  return `<section class="card ratecard" id="me-top"><div class="row" style="justify-content:space-between;align-items:baseline;gap:8px"><div><span class="big" data-count="rating-now" data-st="rating-now" data-v="${R.now}">${R.now}</span> <span class="soft">${isBlitz() ? 'rapid and blitz' : 'rapid'}</span>${otherRating()}</div>${lvA}</div>
-    <p class="note" style="margin:2px 0 0"><span class="tag ${R.diff >= 0 ? 'win' : 'loss'}" data-st="recent-diff" data-v="${R.diff}">${sign(R.diff)}</span> <span>in your last ${R.n} games</span></p>${ratingLine(R)}</section>`;
+  return PU.ratingHtml({ now: R.now, kind: isBlitz() ? 'rapid and blitz' : 'rapid', other: otherRating(), diff: R.diff, n: R.n, lv: `<a class="tag lvtag" href="#me-level" data-st="lv" data-v="${lv}">${esc(SX.lvText(lv))}</a>` });
 }
 // your focus (D4): the 3 focus spots, one tap to each drill (Me and the report); Must explained once, from js/stats.js
 function focusCard(m, id = 'me-focus') {
   if (!m.length) return '';
   return `<section class="card" id="${id}"><h2>${esc(SX.FOCUS_TITLE)}</h2><p class="note" style="margin:0 0 8px">${esc(SX.focusNote(Math.min(FOCUS_GAMES, S.games.length)))}</p>
     <div class="list">${m.map(x => `<button type="button" class="item fzrow" data-fz="${esc(x.key)}">${ic('fire', 'var(--acc)')}<span><b data-st="focus">${esc(x.title)}</b><br><small>${esc(x.why)}</small></span><span class="tag">Drill</span></button>`).join('')}</div>
-    <p class="note" style="margin-top:6px">${esc(SX.MUST_NOTE)}</p></section>`;
+    ${id === 'me-focus' ? '' : `<p class="note" style="margin-top:6px">${esc(SX.MUST_NOTE)}</p>`}</section>`;
 }
 function wireFocus(m) { for (const b of view.querySelectorAll('[data-fz]')) b.onclick = () => { const x = m.find(y => y.key === b.dataset.fz); if (x) x.task.start(); }; }
-// This week (the last 7 days, its dates shown) against Last week; it opens the report and the latest roast
+// This week (the last 7 days, its dates shown) in three facts; it opens the report and the latest roast
 function weekCard(sn) {
   const a = sn.week, b = sn.prev, r = a.rating, f = SX.perGameText, rk = roastLatest();
-  return `<section class="card" id="me-week"><h2>This week</h2><p class="note" style="margin:-2px 0 8px">${rangeHtml(a.from, a.last)}</p>
-  <div class="stat"><div><b class="num" data-st="week-n" data-v="${a.n}">${a.n}</b>${gamesWord(a.n)}<br>last week ${b.n}</div><div><b class="num" data-st="week-bpg">${f(a.perGame)}</b>blunders a game<br>last week ${f(b.perGame)}</div></div>
-  <p class="note wkfacts" style="margin:8px 0 10px"><b data-st="week-pct">${a.pct != null ? a.pct + '%' : '–'}</b> <span>score</span> · <span>rating</span> <b data-notr data-st="week-rating" data-v="${r.from != null ? `${r.from}>${r.to}` : ''}">${r.from != null ? `\u2066${r.from} → ${r.to}\u2069` : '–'}</b> · <span>losses reviewed</span> <b>${a.losses ? `${a.reviewed}/${a.losses}` : '–'}</b> · <span>blunder-free games</span> <b>${a.clean}</b></p>
-  <div class="list"><a class="item" href="#week"><span><b>Weekly report</b><br><small>Rating, blunders, training and your focus</small></span></a>${rk ? `<a class="item" href="#roast" id="meroast"><span><b>${RSTAT('me.row')}</b><br><small>${rangeHtml(weekAt(rk).start, weekAt(rk).last)}</small></span></a>` : ''}</div></section>`;
+  return PU.weekHtml({ range: rangeHtml(a.from, a.last), n: a.n, games: gamesWord(a.n), won: a.wins, drawn: a.draws, lost: a.losses0, pct: a.pct, from: r.from, to: r.to,
+    perGame: f(a.perGame), prevPerGame: f(b.perGame), roast: rk ? { title: RSTAT('me.row'), sub: rangeHtml(weekAt(rk).start, weekAt(rk).last) } : null });
 }
-function detailsCard() {
+// Profile's rows: everything else about him is one tap away
+function detailsRows() {
   const P = puzState(), lv = xpLevel(xp().total), rk = rankOf(lv);
-  const row = (href, t, sub, tag = '') => `<a class="item" href="#${href}"><span><b>${t}</b><br><small>${sub}</small></span>${tag !== '' ? `<span class="tag">${tag}</span>` : ''}</a>`;
-  return `<section class="card" id="me-details"><h2>Details</h2><div class="list">
-    ${row('me-spots', 'Weak spots', 'Every weak spot, the mistakes you repeat, your clock')}
-    ${row('me-weeks', 'Past weeks', 'Blunders a game and the roast, week by week')}
-    ${row('me-ratings', 'Ratings', `Puzzles ${P.rating} · calculation ${S.meta.calc.rating}`)}
-    ${row('me-level', 'Level and rank', `<span>${esc(SX.lvText(lv))}</span> · <span>${esc(rk.name)}</span>`)}
-    ${hasRep() ? row('me-lines', 'Lines', 'Your opening lines learned') : ''}
-    ${row('trophies', 'Trophy wall', 'Only-moves you found in real games', bestTrophies(999).length)}
-    ${row('me-data', 'Your data', 'Backup, and your Chess.com account')}
-    ${row('extras', 'Extras', 'Play the coach, the boss, rush and more')}
-    ${row('settings', 'Settings', 'Hours a day, look, sounds, account')}</div></section>`;
+  const row = (href, t, sub) => ({ href: '#' + href, t, sub });
+  return [
+    row('me-spots', 'Weak spots', '<span>Every weak spot, the mistakes you repeat, your clock</span>'),
+    row('me-weeks', 'Past weeks', '<span>Blunders a game and the roast, week by week</span>'),
+    row('me-ratings', 'Ratings', `<span>Puzzles ${P.rating} · calculation ${S.meta.calc.rating}</span>`),
+    row('me-level', 'Level and rank', `<span>${esc(SX.lvText(lv))}</span> · <span>${esc(rk.name)}</span>`),
+    ...(hasRep() ? [row('me-lines', 'Lines', '<span>Your opening lines learned</span>')] : []),
+    row('me-data', 'Your data', '<span>Backup, and your Chess.com account</span>'),
+    row('extras', 'Extras', '<span>Play the coach, the boss, rush, trophies and more</span>'),
+    row('settings', 'Settings', '<span>Hours a day, look, sounds, account</span>'),
+  ];
 }
 // Past weeks: the calendar weeks, named by their dates (js/stats.js calWeeks): the bars and the rows read the same weeks, and each row opens its roast
 function weeksBars(weeks) {
@@ -9549,16 +9589,8 @@ async function vRoast(arg) {
 function vProgress(sub) {
   if (sub) return meSub(sub);
   const sn = snap(), m = focusSpots();
-  const learned = learnedDays();
-  view.innerHTML = `<div class="probar">${backButton(trNow('Back'))}</div>${pageHead(profName() || 'Profile', `<div class="phr">${modeBtn()}<a href="#settings" class="gear" aria-label="Settings"><svg class="ico" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg><span>Settings</span></a></div>`)}
-  ${learned > 0 ? `<p class="t2streak">${esc(learned === 1 ? 'Learned first: 1 day' : `Learned first: ${learned} days`)}</p>` : ''}
-  <div class="mepage" id="mepage">
-  ${meTop(sn)}
-  ${focusCard(m)}
-  ${skillMeCard()}
-  ${weekCard(sn)}
-  ${detailsCard()}
-  </div>`;
+  view.innerHTML = PU.profileHtml({ name: profName(), backLabel: trNow('Back'), tools: modeBtn(), learned: learnedDays(),
+    top: meTop(sn), week: weekCard(sn), focus: focusCard(m), skill: skillMeCard(), rows: detailsRows() });
   wireBack();
   wireFocus(m);
   { const mb = $('#modebtn'); if (mb) { syncModeBtn(); mb.onclick = () => setPref('mode', MODE_NEXT[PREF.mode] || 'dark'); } } // one tap: Auto -> Dark -> Light -> Auto

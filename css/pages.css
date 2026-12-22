@@ -1,0 +1,82 @@
+/* Games, Learn and its pages, and Profile (docs/specs/2026-12-22-ui-plan.md, step 5), on the frame of css/today.css.
+   Four text sizes: 28, 20, 17, 14. Three kinds of button: the main one, one quiet one, rows. Green and red only for right and wrong. */
+.p5{gap:12px}
+.p5 h2 small,.p5 .p5side,.p5 .note,.p5 .chk,.p5 .chk button.ghost,.p5 .syncpill,.p5 .fpbadge,.p5 .fprow button,.p5 .modebtn,.p5 .chips button{font-size:calc(14px*var(--desk-scale,1))}
+.p5 .fprow .fpdis{font-size:calc(20px*var(--desk-scale,1))}
+.p5 .res{font-size:calc(14px*var(--desk-scale,1))}
+.p5 .syncpill,.p5 .chk,.p5 .fprow,.p5 .banner{margin:0}
+.p5 .chk:not(:has(.chkbad)){display:none}
+.p5 .syncpill,.p5 .chk button.ghost{min-height:44px}
+.t2head.p5back{justify-content:flex-start}
+.p5 .t2head h1{flex:1;min-width:0;overflow-wrap:anywhere}
+
+/* the one main button and its reason */
+.p5act{display:flex;flex-direction:column;gap:4px;text-align:center}
+.p5done{text-align:center}
+
+/* rows: one surface, divided by hairlines */
+.p5list{background:var(--surface);border-radius:var(--r);box-shadow:inset 0 0 0 1px var(--line);overflow:hidden;flex:none}
+.p5list > .p5row{border-radius:0;background:none;box-shadow:none}
+.p5list > .p5row + .p5row{border-top:var(--line-w) solid var(--line)}
+.p5 .p5row{min-height:60px}
+.p5 .p5row b{overflow-wrap:anywhere}
+.p5row > .p5tx{display:flex;flex-direction:column;min-width:0}
+.p5row > .p5side{flex:none!important;color:var(--soft);white-space:nowrap}
+.p5row b i{font-style:normal;font-weight:400;color:var(--soft);font-size:calc(14px*var(--desk-scale,1))}
+.p5row > .p5res{flex:none!important;width:30px;height:30px;border-radius:8px;display:grid;place-items:center;font-size:calc(14px*var(--desk-scale,1));font-weight:700}
+.p5res.win{background:var(--ink);color:var(--bg)}
+.p5res.loss{box-shadow:inset 0 0 0 2px var(--ink)}
+.p5res.draw{background:var(--tonal);color:var(--soft)}
+.p5res.void{background:var(--tonal);color:var(--soft);box-shadow:none}
+.p5row > .p5side.review{color:var(--ink);font-weight:700}
+.p5game .fpbadge{align-self:flex-start}
+
+/* Games */
+.p5tools{display:flex;flex-direction:column;gap:8px}
+.p5 .p5find{align-self:center;display:flex;align-items:center;gap:8px;min-height:44px;font-size:calc(17px*var(--desk-scale,1))}
+.p5find svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round}
+.p5panel{display:flex;flex-direction:column;gap:8px}
+.p5panel[hidden]{display:none}
+.p5 .p5panel input{width:100%;min-height:44px;padding:0 14px;border-radius:var(--r);border:0;box-shadow:inset 0 0 0 1.5px var(--line-2);background:var(--surface);color:var(--ink);font:inherit;font-size:calc(17px*var(--desk-scale,1))}
+.p5 .p5panel .chips{margin:0}
+.p5 .p5panel .chips button{min-height:44px}
+.p5 #glist{display:flex;flex-direction:column;gap:12px}
+.p5day{display:flex;flex-direction:column;gap:6px;break-inside:avoid}
+.p5day h2{display:flex;justify-content:space-between;align-items:baseline;gap:8px}
+.p5day h2 small{color:var(--soft);font-weight:400}
+.p5more .p5tx{align-items:center}
+.p5 .item.p5more{box-shadow:inset 0 0 0 1px var(--line)}
+
+/* folded groups (Puzzles, Structures, Endgames, Lessons) */
+.p5fold{flex:none}
+.p5fold > summary{display:flex;align-items:center;gap:8px;min-height:52px;padding:4px 14px;border-radius:var(--r);box-shadow:inset 0 0 0 1px var(--line);cursor:pointer;list-style:none}
+.p5fold > summary::-webkit-details-marker{display:none}
+.p5fold > summary b{flex:1;font-weight:600}
+.p5fold > summary::after{content:"";width:8px;height:8px;border-right:2px solid var(--soft);border-bottom:2px solid var(--soft);transform:rotate(45deg);flex:none}
+.p5fold[open] > summary::after{transform:rotate(225deg)}
+.p5fold > :not(summary){margin-top:8px}
+
+/* Profile */
+.p5 .mepage > section,.p5 .mepage > .card{margin:0 0 12px;break-inside:avoid}
+.p5rating{display:flex;align-items:center;gap:12px;padding:12px 14px;border-radius:var(--r);background:var(--surface);box-shadow:inset 0 0 0 1px var(--line)}
+.p5big{font:600 calc(28px*var(--desk-scale,1))/1.1 var(--f-head);font-variant-numeric:tabular-nums}
+.p5kind{flex:1;min-width:0;color:var(--soft);font-size:calc(14px*var(--desk-scale,1))}
+.p5diff{font-weight:700;color:var(--ink)}
+#me-top > .soft{flex:1}
+.p5 #me-top a.lvtag{font-size:calc(14px*var(--desk-scale,1))}
+.p5week{display:flex;flex-direction:column;gap:8px}
+.p5week h2{display:flex;justify-content:space-between;align-items:baseline;gap:8px;flex-wrap:wrap}
+.p5week h2 small{color:var(--soft);font-weight:400}
+.p5wdl{display:block;color:var(--soft);font-size:calc(14px*var(--desk-scale,1))}
+.p5 .mepage .card h2{font-size:calc(20px*var(--desk-scale,1))}
+.p5 .mepage .card .item b,.p5 .mepage .card .item .sksum{font-size:calc(17px*var(--desk-scale,1))}
+.p5streak{font-size:calc(14px*var(--desk-scale,1));color:var(--soft);text-align:center}
+
+/* a computer: a calm column; in the list beside a game or a page (js/app.js deskSplit) the days and Profile's cards in two */
+@media (min-width:1000px){
+  main > .t2.p5{width:100%;max-width:calc(720px*var(--desk-scale,1));margin-inline:auto}
+  body.dsk-split main#view > .t2.p5{margin-inline:0}
+  body.dsk-split .dsk-list .t2.p5 #glist{display:block;columns:2;column-gap:40px}
+  body.dsk-split .dsk-list .p5day{margin-bottom:12px}
+  body.dsk-split .dsk-list #gmore{width:100%}
+}
