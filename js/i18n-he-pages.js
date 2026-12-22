@@ -10,6 +10,8 @@ export const HE_PAGES = {
   // Learn and its pages
   "Today's learning is done.": 'סיימת את הלימוד להיום.',
   'Start puzzles': 'התחל חידות',
+  'Import games first': 'קודם תייבא משחקים',
+  'Everything here starts from them': 'הכול כאן מתחיל מהם',
   'Play the next master game': 'שחק את משחק המאסטרים הבא',
   "Each game shows one structure. Play through it and guess the winner's move at the key moments.": 'בכל משחק יש מבנה אחד. תעבור עליו ותנחש את המסע של המנצח ברגעים החשובים.',
   'vs': 'נגד',
