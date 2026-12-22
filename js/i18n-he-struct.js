@@ -304,7 +304,7 @@ export const HE_STRUCT = {
   "Take on ⟦0⟧.": "תיקח ב־⟦0⟧.",
   "⟦0⟧ attacks your ⟦1⟧ and your ⟦2⟧ ⟦3⟧ at the same time.": "⟦0⟧ תוקף את ה⟦1⟧ ואת ה⟦3⟧ שלך ב־⟦2⟧ בו־זמנית.",
   "Send the ⟦0⟧ to ⟦1⟧ to attack ⟦2⟧.": "תשלח את ה⟦0⟧ אל ⟦1⟧ כדי לתקוף את ⟦2⟧.",
-  "⟦0⟧ hits the ⟦1⟧ and guards ⟦2⟧, and ⟦3⟧ is still attacked.": "⟦0⟧ תוקף את ה⟦1⟧ ושומר על ⟦2⟧, ו־⟦3⟧ עדיין מותקף.",
+  "⟦0⟧ hits the ⟦1⟧ and guards ⟦2⟧, and ⟦3⟧ is still attacked.": "⟦0⟧ תוקף את ה⟦1⟧, ושומר על ⟦2⟧, ו־⟦3⟧ עדיין מותקף.",
   "Black's ⟦0⟧ ⟦1⟧ is isolated, his ⟦2⟧ is still on ⟦3⟧, and his ⟦4⟧ has just come to ⟦5⟧.": "ה⟦1⟧ של השחור ב־⟦0⟧ מבודד, ה⟦2⟧ שלו עדיין ב־⟦3⟧, וה⟦4⟧ שלו הגיע עכשיו ל־⟦5⟧.",
   "⟦0⟧ pins the ⟦1⟧, Black's ⟦2⟧ is stuck in the middle, and the ⟦3⟧ ⟦4⟧ is next.": "⟦0⟧ מרתק את ה⟦1⟧, ה⟦2⟧ של השחור תקוע במרכז, וה⟦4⟧ ב־⟦3⟧ הוא הבא בתור.",
   "Use the open e-file: pin the ⟦0⟧ ⟦1⟧ to the ⟦2⟧.": "תשתמש בטור e הפתוח: תרתק את ה⟦1⟧ ב־⟦0⟧ אל ה⟦2⟧.",
