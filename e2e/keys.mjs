@@ -82,12 +82,23 @@ export async function keys({ url, browser }) {
       // the game review: Enter on the summary is Fix my mistakes; in the step-through Next key moment; Esc leaves the review
       const rid = await page.evaluate(() => { const S = window.__ct.S; const g = S.games.find(x => S.imported.has(x.id) && S.cls[x.id].score === 0 && window.__ct.nBl(x) > 0); return g && g.rid; });
       await go(page, 'games', 1200); await go(page, 'game-' + rid, 2500);
+      // the start of the review: Enter is its one button, and on a moment the board waits (Enter does nothing), Esc leaves
+      check(dev, 'review start: the main button shows Enter in its title', (await title(page, '#krgo')) === 'Enter', '');
+      await page.keyboard.press('Enter'); await sleep(page, 1500);
+      check(dev, 'review start: Enter starts the key moments', !!(await page.$('.bs #hint')), '');
+      await page.keyboard.press('Enter'); await sleep(page, 700);
+      check(dev, 'review moment: Enter does nothing while the board waits for his move', !!(await page.$('.bs #hint')) && !(await page.$('.bs #cont')), '');
+      await page.keyboard.press('h'); await sleep(page, 400); await page.keyboard.press('h'); await sleep(page, 900);
+      check(dev, 'review moment: H twice shows the answer', !!(await page.$('.bs #cont')), '');
+      await page.keyboard.press('Escape'); await sleep(page, 1500);
+      check(dev, 'review moment: Esc leaves the review', !(await page.$('.bs')), await page.evaluate(() => location.hash));
+      await go(page, 'game-' + rid + '-full', 2500);
       check(dev, 'review: Fix my mistakes shows Enter in its title', (await title(page, '#rv-fix')) === 'Enter', '');
       await page.keyboard.press('Enter'); await sleep(page, 2000);
       check(dev, 'review: Enter on the summary starts Fix my mistakes', !!(await page.$('#rv-coach .rvfixk')), '');
       await page.keyboard.press('Escape'); await sleep(page, 1500);
       check(dev, 'review: Esc leaves the review', !(await page.$('#rv-coach')) && !(await page.$('#rv-summary')), await page.evaluate(() => location.hash));
-      await go(page, 'game-' + rid, 2500);
+      await go(page, 'game-' + rid + '-full', 2500);
       await page.click('#rv-start'); await sleep(page, 1500);
       const i0 = await page.evaluate(() => document.querySelector('#moveinfo')?.textContent || '');
       await page.keyboard.press('Enter'); await sleep(page, 1500);
@@ -159,7 +170,7 @@ export async function keys({ url, browser }) {
       const s1 = await page.evaluate(() => { const e = document.querySelector('#savestate'); return e ? e.getClientRects().length > 0 : false; });
       check(dev, 'then it leaves (a few seconds)', !s1, '');
       const rid = await page.evaluate(() => { const S = window.__ct.S; const g = S.games.find(x => S.imported.has(x.id) && S.cls[x.id].score === 0 && window.__ct.nBl(x) > 0); return g && g.rid; });
-      await go(page, 'game-' + rid, 2500); await page.click('#rv-start'); await sleep(page, 1500);
+      await go(page, 'game-' + rid + '-full', 2500); await page.click('#rv-start'); await sleep(page, 1500);
       await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight)); await sleep(page, 400);
       // every button of the step-through can be tapped: nothing fixed lies on it (the bottom bar's own buttons excepted)
       const covered = await page.evaluate(() => [...document.querySelectorAll('#rv-panel button, .actions button')].filter(b => { const r = b.getBoundingClientRect(); if (!r.width || r.bottom < 0 || r.top > innerHeight) return false; const e = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2); return e && !b.contains(e) && !e.closest('.actions') && !!e.closest('#savestate, .xptoast'); }).map(b => b.id || b.textContent));

@@ -121,7 +121,7 @@ export async function lichess({ url, browser }) {
 
       /* the review: labels, the opening, "Open on Lichess" */
       const rid = 'li' + A;
-      await go(page, 'game-' + rid, 2500);
+      await go(page, 'game-' + rid + '-full', 2500);
       check(!!(await page.$('#rv-summary')), tag('the review opens'));
       const rv = await page.evaluate(id => {
         const S = window.__ct.S, lab = S.labels[id] || {};

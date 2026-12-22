@@ -122,6 +122,8 @@ export async function sync({ url, browser }) {
       await go(page, 'today', 900);
       await page.click('#syncready'); await sleep(1500);
       check(await page.evaluate(() => /^#game-9900112233$/.test(location.hash)), tag('tapping the pill opens the game'));
+      check(await waitFor(page, () => !!document.querySelector('#kr-start .krres') && !!document.querySelector('#view .actions button:not(.alt)'), 20000), tag('the game screen has the start of its review: the result and the main button'));
+      await go(page, 'game-9900112233-full', 900);
       check(await page.evaluate(() => (document.querySelector('#view')?.innerText || '').length > 200), tag('the game screen has content'));
       await go(page, 'today', 900);
       check(await page.evaluate(() => !document.querySelector('#syncready')), tag('the pill is gone once it was used'));

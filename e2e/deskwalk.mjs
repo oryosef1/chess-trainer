@@ -195,7 +195,9 @@ async function openingsWalk(page, at, only) {
 async function gamesWalk(page, at, only) {
   if (!want(only, 'game') && !want(only, 'review') && !want(only, 'analyze')) return;
   await go(page, 'games', 3500); await at('games', {});
-  if (!(await page.$('#rv-start'))) { const g = await page.$('a.item[href^="#game-"]:has(.res.loss)') || await page.$('a.item[href^="#game-"]'); if (g) { await g.click(); await sleep(page, 2500); } } // (a phone lists the games: open one)
+  if (!(await page.$('#kr-start'))) { const g = await page.$('a.item[href^="#game-"]:has(.res.loss)') || await page.$('a.item[href^="#game-"]'); if (g) { await g.click(); await sleep(page, 2500); } } // (a phone lists the games: open one)
+  // the start of the review, then its Full game (the summary, move by move and all that goes with them)
+  if (await page.$('#kr-start')) { await at('review-start', {}); await page.click('main#view > .topbar .tmb'); await page.click('#krfull'); await sleep(page, 2500); }
   await at('review-intro', {});
   await page.click(await page.$('#rv-mine') ? '#rv-mine' : '#rv-start'); await sleep(page, 2000);
   await at('review-step', { board: true });

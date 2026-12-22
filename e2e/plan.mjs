@@ -184,11 +184,13 @@ export async function plan({ url, browser }) {
     }
 
     // the review gate (D3 (10)): the next rated game waits for the review of the newest imported game; a review left halfway still holds
-    // it, and finishing that review frees it. (The newest imported game here: the newest one with two or more mistakes of his.)
+    // it, and finishing that review frees it. (The newest imported game here: the newest one with two or more mistakes of his, and so
+    // two or more key moments to go through: js/keyrev.js.)
     if (backup && dev === 'phone-en') {
-      const g = await page.evaluate(() => {
+      const g = await page.evaluate(async () => {
         const c = __ct, S = c.S; c.forceSpots([]); S.meta.focus = null;
-        const i = S.games.findIndex(x => S.cls[x.id] && S.cls[x.id].events.filter(e => e.sev === 'blunder' || e.sev === 'mistake').length >= 2 && x.san.length >= 30);
+        const R = await import('./js/review.js'), K = await import('./js/keyrev.js');
+        const i = S.games.findIndex(x => S.cls[x.id] && S.cls[x.id].events.filter(e => e.sev === 'blunder' || e.sev === 'mistake').length >= 2 && x.san.length >= 30 && x.ev && !x.pending && K.momentPlies(x, R.labelGame(x, { book: c.bookNow() })).length >= 2);
         window.__keptImp = S.games.slice(0, i).filter(x => S.imported.has(x.id)).map(x => x.id); for (const id of window.__keptImp) S.imported.delete(id);
         const x = S.games[i]; S.imported.add(x.id); S.reviews[x.id] = { id: x.id, flags: {}, done: false }; S.meta.startedAt = 1;
         return { id: x.id, rid: x.rid, i };
@@ -197,22 +199,22 @@ export async function plan({ url, browser }) {
       await redraw(page);
       const r0 = await rated();
       check(`review gate: the newest imported game not reviewed holds the next rated game (${r0 && r0.text.slice(0, 60)})`, !!r0 && r0.wait && /after your last-(loss|game) review/.test(r0.text) && r0.href === '#game-' + g.rid, JSON.stringify(r0));
-      // open its review from that row, see one key moment, leave: the review is halfway
-      await page.click(`.plancard a.item[href="#game-${g.rid}"]`); await page.waitForTimeout(2500);
-      await page.waitForSelector('#rv-key [data-p]', { timeout: 30000 }).catch(() => {});
-      const firstKey = await page.$('#rv-key [data-p]');
-      if (firstKey) { await firstKey.click(); await page.waitForTimeout(2200); }
-      const half = await page.evaluate(id => { const v = __ct.S.reviews[id] || {}; return { seen: (v.seen || []).length, done: !!v.done }; }, g.id);
+      // open its review from that row, answer one key moment, leave: the review is halfway
+      const openRow = async () => { await page.click(`.plancard a.item[href="#game-${g.rid}"]`); await page.waitForSelector('#krgo:not([disabled])', { timeout: 30000 }).catch(() => {}); };
+      const answer = async () => { await page.click('.bs #hint'); await page.waitForTimeout(400); await page.click('.bs #hint'); await page.waitForSelector('.bs #cont', { timeout: 10000 }).catch(() => {}); };
+      await openRow();
+      await page.click('#krgo').catch(() => {}); await page.waitForTimeout(1200);
+      await answer().catch(() => {});
+      const half = await page.evaluate(id => { const v = __ct.S.reviews[id] || {}; return { seen: (v.kp || []).length, done: !!v.done }; }, g.id);
       await page.click('.topbar .x').catch(() => {}); await page.waitForTimeout(1000); await redraw(page);
       const r1 = await rated();
-      check(`review gate: a review left halfway (${half.seen} seen) still holds it`, half.seen >= 1 && !half.done && !!r1 && r1.wait && r1.href === '#game-' + g.rid, JSON.stringify([half, r1]));
-      // finish it: every key moment shown; then the next rated game is free
-      await page.click(`.plancard a.item[href="#game-${g.rid}"]`); await page.waitForTimeout(2500);
-      await page.waitForSelector('#rv-key [data-p]', { timeout: 30000 }).catch(() => {});
-      { const k = await page.$('#rv-key [data-p]'); if (k) { await k.click(); await page.waitForTimeout(1900); } }
+      check(`review gate: a review left halfway (${half.seen} answered) still holds it`, half.seen >= 1 && !half.done && !!r1 && r1.wait && r1.href === '#game-' + g.rid, JSON.stringify([half, r1]));
+      // finish it: every key moment answered; then the next rated game is free
+      await openRow();
+      await page.click('#krgo').catch(() => {}); await page.waitForTimeout(1200);
       const reviewed = () => page.evaluate(id => !!(__ct.S.reviews[id] && __ct.S.reviews[id].done), g.id);
-      for (let k = 0; k < 40; k++) { if (await reviewed()) break; const nx = await page.$('#rv-next:not([disabled]):not([hidden])'); if (!nx) break; await nx.click(); await page.waitForTimeout(1900); }
-      check('review gate: the review can be finished (every key moment shown)', await reviewed());
+      for (let k = 0; k < 4 && !(await page.$('.bs.krend')); k++) { await answer().catch(() => {}); await page.click('.bs #cont').catch(() => {}); await page.waitForTimeout(1200); }
+      check('review gate: the review can be finished (every key moment answered)', await reviewed() && !!(await page.$('.bs.krend')));
       await page.click('.topbar .x').catch(() => {}); await page.waitForTimeout(1000); await redraw(page);
       const r2 = await rated();
       check(`review gate: once it is reviewed the next rated game is free (${r2 && r2.text.slice(0, 50)})`, !!r2 && !r2.wait && r2.href === '#import', JSON.stringify(r2));

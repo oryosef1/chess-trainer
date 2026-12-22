@@ -58,7 +58,7 @@ export async function analysis({ url, browser }) {
       // from a review's "Analyze here", then play on
       if (backup && en) {
         const rid = await page.evaluate(() => window.__ct.S.games[0].rid);
-        await go(page, 'game-' + rid, 2500); await page.click('#rv-start'); await sleep(page, 900); await tapMore(page, '#analyze'); await sleep(page, 1500);
+        await go(page, 'game-' + rid + '-full', 2500); await page.click('#rv-start'); await sleep(page, 900); await tapMore(page, '#analyze'); await sleep(page, 1500);
         await page.waitForSelector('#lines [data-l="0"]', { timeout: 90000 }); await clickLine(page);
         const l4 = await badge(page); st = await state(page);
         check(dev, 'a move played from "Analyze here" is labelled (the whole game is in the list; only the moves up to it have a label, the rest of the game none)', !!l4 && st.moves > 20 && st.icons >= 1 && st.icons <= +st.cur, JSON.stringify(st).slice(0, 160));
