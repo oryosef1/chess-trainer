@@ -158,7 +158,7 @@ export async function layout({ url, browser }) {
       // Play the coach: setup, the game, a first move, the resign bar
       await go(page, 'play', 1800); await see('play'); await page.click('#go').catch(() => {}); await sleep(page, 3500); await see('play-game'); await mv(1); await sleep(page, 3500); await see('play-move'); await page.click('#resign').catch(() => {}); await sleep(page, 400); await see('play-resign');
       // learning a line: a wrong move first
-      await go(page, 'dragon', 1500); await page.click('main a.item[data-p]').catch(() => {}); await sleep(page, 1500); await see('learn'); await mv(9); await sleep(page, 900); await see('learn-wrong');
+      await go(page, 'dragon', 1500); await page.evaluate(() => { const d = document.querySelector('#opchapters details.tgroup'); if (d) d.open = true; }); await page.click('main a.item[data-p]').catch(() => {}); await sleep(page, 1500); await see('learn'); await mv(9); await sleep(page, 900); await see('learn-wrong');
       // Board vision and Rush: a first prompt each
       for (const k of ['sq', 'col', 'kn', 'att', 'loose']) { await go(page, 'vision', 1200); await page.click(`[data-v="${k}"]`).catch(() => {}); await sleep(page, 2500); await see('vision-' + k); }
       await go(page, 'rush', 1200); await page.click('main .list > .item').catch(() => {}); await sleep(page, 2500); await see('rush-run'); await mv(0); await sleep(page, 800); await see('rush-move');

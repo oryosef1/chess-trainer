@@ -18,6 +18,7 @@ export async function truth({ url, browser }) {
     // OP-2: tap each "natural move that is wrong"; the board shows the position before the move the line plays there, with my side to move
     for (const [hash, label] of [['dragonline-ad-bb3-oo', 'Accelerated Dragon bb3-oo'], ['whiteline-w-ml-nxe5', 'White ml-nxe5'], ['grline-gd-london-d5', 'Grunfeld london-d5'], ['whiteline-w-sc-nf6-exd5', 'White sc-nf6-exd5']]) {
       await page.evaluate(h => { location.hash = h; }, hash); await page.waitForTimeout(1200);
+      await page.evaluate(() => { const d = document.querySelector('#lmore'); if (d) d.open = true; }); await page.waitForTimeout(300); // (the wrong moves sit behind "More")
       const n = await page.evaluate(() => document.querySelectorAll('[data-w]').length);
       check(`${label}: has wrong-move buttons`, n > 0, n);
       for (let i = 0; i < n; i++) {
