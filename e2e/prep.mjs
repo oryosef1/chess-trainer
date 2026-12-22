@@ -6,7 +6,7 @@
 // prep-lines-computer.
 import { existsSync, readFileSync } from 'node:fs';
 import { Chess } from '../lib/chess.js';
-import { launch, openApp, loadBackup, errors, noHorizontalScroll, shot, visibleEnglish, opponentNames } from './helpers.mjs';
+import { launch, openApp, loadBackup, errors, noHorizontalScroll, shot, visibleEnglish, opponentNames, alapinOn } from './helpers.mjs';
 
 const FIX = JSON.parse(readFileSync(new URL('../tests/fixtures/prep-games.json', import.meta.url), 'utf8'));
 const USER = FIX.user;
@@ -65,7 +65,7 @@ export async function prep({ url, browser }) {
     if (only && !only.includes(dev)) return;
     const { page, close } = await launch({ phone, lang, baseURL: url, browser });
     const errs = errors(page), hits = [];
-    try { await mock(page, hits); await openApp(page, 'today'); await loadBackup(page, backup); errs.clear(); await body(page, dev, phone, lang === 'en', hits); }
+    try { await mock(page, hits); await openApp(page, 'today'); await loadBackup(page, backup); await alapinOn(page); errs.clear(); await body(page, dev, phone, lang === 'en', hits); }
     catch (e) { check(dev, 'ran without crashing', false, e.message.split('\n').slice(0, 3).join(' / ')); await shot(page, `prep-crash-${dev}`).catch(() => {}); }
     check(dev, 'no console errors', errs.list.length === 0, [...new Set(errs.list)].slice(0, 3).join(' | '));
     await close();
@@ -184,39 +184,15 @@ export async function prep({ url, browser }) {
     const op = await waitFor(page, () => /^#prep-p/.test(location.hash) && !!document.querySelector('.prepline'), 30000);
     check(dev, 'by opening: Make the prep opens its page', op);
     await sleep(page, 800);
-    const bo = await page.evaluate(() => ({ prep: window.__ct.prep.prep, rows: [...document.querySelectorAll('.prepline')].map(b => b.innerText), why: document.querySelector('.prepwhy')?.innerText || '', habit: document.querySelector('#habit')?.innerText || '', tree: document.querySelector('#preptree')?.innerText || '',
-      prepTree: Object.values(window.__ct.TREES).some(T => T && !T.off && T.slot === 'prep' && T.side === 'w' && !(window.__ct.S.meta.prepOff || {})[T.key]) }));
-    if (bo.prepTree) {
-      check(dev, 'by opening, with the Najdorf prep tree on: "You have a prep tree for this: vs the Najdorf: English Attack", no habit warning', /You have a prep tree for this:\s*vs the Najdorf: English Attack/.test(bo.tree) && !bo.habit, bo.tree + ' | ' + bo.habit);
-      check(dev, 'by opening, with the Najdorf prep tree on: the lines go 2.Nf3 into it (6...e5, 6...e6 or 6...Ng4 among them)', bo.rows.every(r => /^1\.e4 c5 2\.Nf3 d6 3\.d4 cxd4 4\.Nxd4 Nf6 5\.Nc3 a6 6\.Be3/.test(r)) && ['e5', 'e6', 'Ng4'].every(m => bo.prep.parts[0].lines.some(L => L.san[11] === m)), bo.rows.map(r => r.split('\n')[0]).join(' | '));
-    } else {
-      check(dev, 'by opening: the lines start 1.e4 c5 2.c3 d6, then 2...Nf6 (Najdorf style)', /^1\.e4 c5 2\.c3 d6/.test(bo.rows[0]) && bo.rows.slice(0, 3).every(r => /^1\.e4 c5 2\.c3 (d6|Nf6)/.test(r)), bo.rows.slice(0, 3).join(' | '));
-      check(dev, 'by opening: the reason in one line: "Najdorf: Its players like ...d6 and ...Nf6"', /Najdorf/.test(bo.why) && /\.\.\.d6 and \.\.\.Nf6/.test(bo.why), bo.why);
-      check(dev, 'by opening: his habit from his own games: 2.Nf3, not the prepared 2.c3', /play your prepared 2\.c3\. In your games you usually play 2\.Nf3 here \(\d+ of \d+\)/.test(bo.habit) && /walks into his opening/.test(bo.habit), bo.habit);
-    }
+    const bo = await page.evaluate(() => ({ prep: window.__ct.prep.prep, rows: [...document.querySelectorAll('.prepline')].map(b => b.innerText), why: document.querySelector('.prepwhy')?.innerText || '', habit: document.querySelector('#habit')?.innerText || '', tree: document.querySelector('#preptree')?.innerText || '' }));
+    // the Open Sicilian is part of his White (2026-12-22), no prep tree: an opponent known only as a Najdorf player is met 2.Nf3 and 6.Be3
+    check(dev, 'by opening: the lines go 2.Nf3 into his Open Sicilian (6...e5, 6...e6 or 6...Ng4 among them), no prep-tree note, no habit warning', bo.rows.every(r => /^1\.e4 c5 2\.Nf3 d6 3\.d4 cxd4 4\.Nxd4 Nf6 5\.Nc3 a6 6\.Be3/.test(r)) && ['e5', 'e6', 'Ng4'].every(m => bo.prep.parts[0].lines.some(L => L.san[11] === m)) && !bo.tree && !bo.habit, bo.rows.map(r => r.split('\n')[0]).join(' | ') + ' | ' + bo.tree + ' | ' + bo.habit);
     check(dev, 'by opening: readiness on every line, no games count', bo.rows.every(r => /Readiness \d+%/.test(r) && !/his games/.test(r)), bo.rows[0]);
     const s2 = await noHorizontalScroll(page); check(dev, 'by-opening page: no sideways scroll', s2.ok, `${s2.scrollWidth}>${s2.clientWidth}`);
     await page.evaluate(() => window.scrollTo(0, 0)); await shot(page, 'prep-byopening-phone');
     await go(page, 'today', 2500);
     const tt = await page.evaluate(() => [...document.querySelectorAll('.prept')].map(b => b.innerText));
     check(dev, 'by opening: the dated prep shows on Today too', tt.length === 2 && tt.some(x => /Club Najdorf/.test(x) && /The game is in 2 days/.test(x)), tt.join(' | '));
-    // its prep tree's new moves are paced to the game (docs/specs/2026-12-19-today-plan.md D4): in 2 days, so today takes what is left, at
-    // most 40, and the line says honestly how many will not fit before the game (the day before is for review); they open Openings, the
-    // plan still fits the day, and the next line is on the most likely predicted line (main lines first)
-    if (bo.prepTree) {
-      const pp = await page.evaluate(() => { const c = window.__ct, T = c.TREES.najdorf, reg = c.regOf(T), m = c.cardsOf(T), o = c.lastPlan.blocks.find(b => b.id === 'openings'), e = o.entries.find(x => x.id === 'prepnew');
-        const rec = c.S.meta.preps.find(p => /Club Najdorf/.test(p.name)), lines = rec ? rec.parts.flatMap(pt => pt.lines).sort((x, y) => y.p - x.p) : [], nx = c.treeNext(T);
-        // the most likely line that still has a move to learn, and whether the next line starts on it
-        const onLine = L => { const cs = c.PR.lineCards({ [T.key]: reg }, L.san, T.side); return cs.some(mv => mv.cards.some(k => !m[k.id])) ? cs : null; };
-        const top = lines.find(onLine), nxFrom = nx ? nx.moves.split(' ').slice(0, (nx.from || 0) + 1).join(' ') : '';
-        return { left: [...reg.cards.keys()].filter(id => !m[id]).length + ((c.daily().newBy || {}).najdorf || 0), e: e && { n: e.n, planned: e.planned }, first: o.entries[0] && o.entries[0].id, minutes: o.minutes, sum: c.lastPlan.blocks.reduce((a, b) => a + b.minutes, 0), hours: c.dayHours(),
-          note: document.querySelector('.pblock[data-block="openings"] .pnote')?.textContent || '', card: document.querySelector('.plancard')?.textContent || '', next: nx && nx.name, onTop: !!top && top.san.slice(0, (nx ? nx.from || 0 : 0) + 1).join(' ') === nxFrom }; });
-      check(dev, 'Today: the prep tree\'s new moves open Openings, paced to the game in 2 days: what is left, at most 40', pp.first === 'prepnew' && !!pp.e && pp.e.n === Math.min(40, pp.left), JSON.stringify(pp).slice(0, 300));
-      check(dev, 'Today: the plan still fits the day with the prep', pp.sum <= pp.hours * 60, `${pp.sum} of ${pp.hours * 60}`);
-      check(dev, `Today: "Prep: N new today; ${pp.left - 40} won't fit before the game. Learn the main lines first.", and "Prep needs ~M min; your day is full" when they do not fit today`,
-        (pp.minutes === 0 || (pp.left > 40 ? new RegExp(`Prep: \\d+ new today; ${pp.left - 40} won't fit before the game\\. Learn the main lines first\\.`).test(pp.note) : /Prep: \d+ new today \(game in 2 days/.test(pp.note))) && (!pp.e || pp.e.planned === pp.e.n || /Prep needs ~\d+ min; your day is full/.test(pp.card)), pp.note + ' | ' + JSON.stringify(pp.e));
-      check(dev, `Today: the prep's next line is on its most likely line, main lines first (${pp.next})`, pp.onTop, JSON.stringify(pp).slice(0, 300));
-    }
     // dismissed: gone from Today
     await page.evaluate(() => document.querySelector('.prept [data-pdis]').click()); await sleep(page, 800);
     check(dev, 'Today: × hides a prep', (await page.$$('.prept')).length === 1);

@@ -1,6 +1,6 @@
 // De-Or's edges (docs/specs/2026-12-19-new-users.md section 0), phone, English:
 // A  his saved data does not load (?dev&loadfail stands for offline or "only an old copy") and he trains without saving: the profile comes
-//    back as this device kept its config (keepCfg), so Or has his trees, his prep and his seed games, not a stranger's empty app;
+//    back as this device kept its config (keepCfg), so Or has his trees and his seed games, not a stranger's empty app;
 // B  the same on a device that never opened a profile: the welcome, no errors, no seed;
 // C  a backup from before usernames (no ccUser), brought over on the welcome card: its games name him, the welcome asks once ("Is this
 //    your Chess.com username?"), and on his yes Or's backup is Or's again (his trees and seed) and Today is his plan;
@@ -42,7 +42,7 @@ export async function deor({ url, browser }) {
       check('A: the load failed: "Your saved progress didn\'t load"', /didn't load/.test(await page.textContent('#view')));
       await page.click('#nosave'); await booted(page); await page.waitForTimeout(1500);
       const s = await state(page);
-      check('A: training without saving, he is Or with his trees, his prep and his seed games (no welcome)', s.user === 'oryosef2030' && s.cfg === 1 && s.trees === 'white,dragon,gr' && s.preps === 'najdorf' && s.seed > 200 && s.games > 200 && !s.welcome && s.plan, JSON.stringify(s));
+      check('A: training without saving, he is Or with his trees and his seed games (no welcome)', s.user === 'oryosef2030' && s.cfg === 1 && s.trees === 'white,najdorf,dragon,gr' && s.preps === '' && s.seed > 200 && s.games > 200 && !s.welcome && s.plan, JSON.stringify(s));
       check('A: no errors', errs.list.length === 0, errs.list.join(' | '));
     } catch (e) { check('A: ran', false, e.message.split('\n')[0]); }
     await close();
@@ -83,7 +83,7 @@ export async function deor({ url, browser }) {
       check(`${k}: the welcome asks once, in ${lang === 'he' ? 'Hebrew' : 'English'}, before anything is saved: is ${name} his Chess.com username?`, ask && ask.name === name && !ask.user && !ask.cfg && (lang === 'he' ? /[֐-׿]/.test(ask.q) && /[֐-׿]/.test(ask.yes) : ask.q === 'Is this your Chess.com username?'), JSON.stringify(ask));
       await page.click('#whoyes'); await page.waitForTimeout(2000);
       const s = await state(page);
-      if (k === 'C') check('C: Or\'s old backup (no username) is his again: his name from his games, his trees, prep and seed, Today his plan', s.user === name && s.cfg === 1 && s.trees === 'white,dragon,gr' && s.preps === 'najdorf' && s.seed > 200 && !s.welcome && s.plan, JSON.stringify(s));
+      if (k === 'C') check('C: Or\'s old backup (no username) is his again: his name from his games, his trees and seed, Today his plan', s.user === name && s.cfg === 1 && s.trees === 'white,najdorf,dragon,gr' && s.preps === '' && s.seed > 200 && !s.welcome && s.plan, JSON.stringify(s));
       else check('D: a made-up player\'s old backup: his name from his games, the defaults (no trees, no seed request), Today his plan', s.user === name && s.cfg === 1 && s.trees === '' && s.seed === 0 && !seeds.length && !s.welcome && s.plan, JSON.stringify({ ...s, seeds }));
       check(`${k}: no errors`, errs.list.length === 0, errs.list.join(' | '));
     } catch (e) { check(`${k}: ran`, false, e.message.split('\n')[0]); }

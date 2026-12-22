@@ -62,6 +62,15 @@ export async function loadBackup(page, file) {
   return page.evaluate(() => window.__backupLoaded);
 }
 
+// Or's Alapin left the daily plan when the Open Sicilian took its place (2026-12-22): the suites that drill its lines switch it back on, on
+// the Openings page, as he would (a profile with no Alapin of its own has no switch, and nothing happens)
+export async function alapinOn(page) {
+  await page.evaluate(() => { location.hash = 'openings'; }); await page.waitForTimeout(700);
+  const off = await page.$('#alapinsw[aria-checked="false"]');
+  if (off) { await off.click(); await page.waitForTimeout(300); }
+  await page.evaluate(() => { location.hash = 'today'; }); await page.waitForTimeout(800);
+}
+
 const IGNORED_ERR = /service ?worker|serviceWorker|sw\.js/i;
 // Collect page errors and console errors. -> { list, clear() }
 export function errors(page) {

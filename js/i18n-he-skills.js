@@ -129,7 +129,7 @@ for (const [id, he] of Object.entries(HE_SKILL_NAMES)) {
 }
 for (const a of ['b', 'a']) for (const b of ['b', 'a'])
   HE_SKILLS[`As Black you played about ${lvlEn(a, '⟦0⟧')}, as White about ${lvlEn(b, '⟦1⟧')} (last ⟦2⟧ weeks).`] = `בשחור שיחקת בערך ${lvl(a, '⟦0⟧')}, בלבן בערך ${lvl(b, '⟦1⟧')} (⟦2⟧ השבועות האחרונים).`;
-const BOOK_HE = { 'Caro-Kann': 'בקארו-קאן', Dragon: 'בדרקון', 'Grünfeld': 'בגרינפלד', Najdorf: 'בנאידורף' };
+const BOOK_HE = { 'Caro-Kann': 'בקארו-קאן', Dragon: 'בדרקון', 'Grünfeld': 'בגרינפלד', 'Open Sicilian': 'בסיציליאנית הפתוחה' };
 for (const [en, he] of Object.entries(BOOK_HE))
   HE_SKILLS[`In ⟦0⟧ of your last ⟦1⟧ ${en} games you left the moves you have learned before he left them, on move ⟦2⟧ on average.`] = `ב־⟦0⟧ מתוך ⟦1⟧ המשחקים האחרונים שלך ${he} יצאת מהמסעים שלמדת לפני שהוא יצא מהם, בממוצע במסע ⟦2⟧.`;
 // 1.e4 and 1.d4 are moves (masked)

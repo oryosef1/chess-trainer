@@ -21,7 +21,7 @@ import { WPIECES, WORDER } from './white.js';
 import { DPIECES, DORDER } from './dtree.js';
 import { DRPIECES, DRORDER } from './dragon.js';
 import { GPIECES, GORDER } from './grunfeld.js';
-import { NPIECES, NORDER, najdorfGame } from './najdorf.js';
+import { NPIECES, NORDER } from './najdorf.js';
 import * as SC from './scout.js';
 import * as PR from './prep.js';
 import { T as PT } from './preptext.js';
@@ -3243,13 +3243,21 @@ function vOpenings() {
       <button type="button" class="item nochev sw prepsw" data-prep="${T.key}" role="switch" aria-checked="${on}"><span><b>In your daily plan</b><br><small>${on ? 'Its moves are in Today\'s plan.' : 'Off: not in Today\'s plan.'}</small></span><span class="switch"><i></i></span></button></div>`;
   };
   const preps = prepTrees();
+  // the Alapin, switched off or back on (applyRep): his progress in it, the switch, and its lines
+  const alapinCard = () => {
+    const al = TREES.white.alapin; if (!al || TREES.white.off) return '';
+    const on = !!S.meta.alapinOn;
+    return `<div class="tcard prepcard" id="alapin"><a class="tclink" href="#white"><div class="tc-top"><b>The Alapin (2.c3)</b><span class="tag">${on ? 'On' : 'Off'}</span></div>
+      <small>${on ? 'Its lines are with your White lines again.' : 'The Open Sicilian takes its place. Its lines and your progress are saved.'}</small><div class="tchips"><span class="tcost">${al.filter(pieceItem).length} of ${al.length} lines</span></div></a>
+      <button type="button" class="item nochev sw prepsw" id="alapinsw" role="switch" aria-checked="${on}"><span><b>In your daily plan</b><br><small>${on ? 'Its moves are in Today\'s plan.' : 'Off: not in Today\'s plan.'}</small></span><span class="switch"><i></i></span></button></div>`;
+  };
   const sd = surDue().length;
   const rm = SR.useStarter(S.meta), own = SR.hasOwn(S.meta);
   const repSwitch = `<section class="card" id="repmode"><h2>Your repertoire</h2><div class="opts two">${[['starter', 'Starter', 'Simple, solid lines for 800 to 1400'], ['own', 'My own', own ? 'The trees made for you' : 'None yet']].map(([k, t, sub]) => `<button type="button" class="opt ${(k === 'starter') === rm ? 'on' : ''}" data-rm="${k}" aria-pressed="${(k === 'starter') === rm}" ${k === 'own' && !own ? 'disabled' : ''}><b>${t}</b><span>${sub}</span></button>`).join('')}</div>
     <p class="note" style="margin-top:8px">${rm ? 'The starter repertoire: a few simple openings, every move checked by the engine. Your own trees and their progress are kept when you switch.' : 'Your own trees. Switch to the starter repertoire any time: your progress stays.'}</p></section>`;
   view.innerHTML = `${pageHead('Openings', levelChip())}
   ${repSwitch}
-  <div class="tcards">${activeTrees().map(card).join('')}</div>
+  <div class="tcards">${activeTrees().map(card).join('')}${alapinCard()}</div>
   ${preps.length ? `<h2 class="sectitle" id="prephead">Prep</h2><div class="tcards" id="prepcards">${preps.map(prepCard).join('')}</div>` : ''}
   <section class="card"><h2>Practice</h2><div class="list">
     ${trRow({ href: '#surprise', icon: 'spark', t: 'Opening surprises', sub: 'Moves outside your lines', right: sd ? `${sd} due` : '' }, GC.openings)}
@@ -3261,7 +3269,11 @@ function vOpenings() {
     const k = b.dataset.rm; if (b.disabled || (k === 'starter') === SR.useStarter(S.meta)) return;
     S.meta.repMode = k; saveMeta(); applyRep(); for (const x of Object.keys(reachCache)) delete reachCache[x]; ensureCards(); vOpenings();
   };
-  for (const b of view.querySelectorAll('.prepsw')) b.onclick = () => {
+  if ($('#alapinsw')) $('#alapinsw').onclick = () => {
+    if (S.meta.alapinOn) delete S.meta.alapinOn; else S.meta.alapinOn = true;
+    saveMeta(); applyRep(); for (const x of Object.keys(reachCache)) delete reachCache[x]; ensureCards(); vOpenings();
+  };
+  for (const b of view.querySelectorAll('.prepsw[data-prep]')) b.onclick = () => {
     const off = (S.meta.prepOff ||= {}), k = b.dataset.prep;
     if (off[k]) delete off[k]; else off[k] = true;
     saveMeta(); vOpenings();
@@ -3309,7 +3321,7 @@ function scoutBlock(A, T, title, first, site, user) {
     : W.stop.kind === 'end' ? `<p>He follows your lines to the end of your preparation. You know more here than he does.</p>`
     : `<p>After this he has played different moves every time, so you are on your own from here. Your lines cover this far.</p>`;
   return `<section class="card"><h2>${esc(title)}</h2><p class="sc-line">${chips || '<span class="soft">No games yet.</span>'}</p>${verdict}
-    ${P ? `<a class="item" href="#${T.line}-${P.id}">${ic('book', 'var(--brand)')}<span><b>${esc(P.name)}</b><br><small>${learned ? 'Learned: practise it once more' : 'Your line here: learn it'}</small></span></a>` : ''}</section>`;
+    ${P ? `<a class="item" href="#${treeOf(P).line}-${P.id}">${ic('book', 'var(--brand)')}<span><b>${esc(P.name)}</b><br><small>${learned ? 'Learned: practise it once more' : 'Your line here: learn it'}</small></span></a>` : ''}</section>`;
 }
 async function vScout(site, ...rest) {
   if (!hasRep()) return vNoRep();
@@ -3351,7 +3363,7 @@ async function vScout(site, ...rest) {
     <p class="soft">${A.n} games (${esc(sp)}). As White he scores ${A.scoreW ?? '–'}%, as Black ${A.scoreB ?? '–'}%.${A.last ? ` Last game ${shortDate(A.last * 1000)}.` : ''}</p>
     <div class="row"><a class="btnlink" href="#scout">Scout someone else</a></div></section>`;
   const blocks = [];
-  blocks.push(scoutBlock(A, TREES.white, 'When you have White', [], pick, user));
+  blocks.push(scoutBlock(A, slotBook('w'), 'When you have White', [], pick, user));
   for (const f of firsts) {
     const ts = activeTrees().filter(T => T.slot === (f.san === 'e4' ? 'e4' : 'd'));
     for (const T of ts) blocks.push(scoutBlock(A, T, `When you have Black: he plays 1.${f.san} (${Math.round(f.share * 100)}%)${ts.length > 1 ? ' · ' + T.name : ''}`, [f.san], pick, user));
@@ -3816,23 +3828,26 @@ const TREES = {
   d: { key: 'd', name: 'Black against 1.d4 and the rest', sub: 'Slav, London, 1.c4, 1.Nf3', P: DPIECES, side: 'b', route: 'dtree', line: 'dline', you: 'Black', him: 'White', order: DORDER, slot: 'd', off: true },
   // an answer to 1.d4 and the rest: Bini's engine-checked Grünfeld tree (js/grunfeld.js)
   gr: { key: 'gr', name: 'Grünfeld', sub: 'Your answer to 1.d4, 1.c4 and 1.Nf3', P: GPIECES, side: 'b', route: 'grtree', line: 'grline', you: 'Black', him: 'White', order: GORDER, slot: 'd', off: true },
-  // A prep tree (Or, 2026-12-18): for one game against one opponent, next to his repertoire, not in it. It has no slot of its own (Or's White
-  // repertoire stays 2.c3 against the Sicilian); a game goes to it by `match` (2.Nf3 d6 3.d4 ... 5...a6). It shows under Prep on the Openings page
-  // and is in the daily plan (Today, the moves due, the new-move budget) only while its switch is on (S.meta.prepOff[key], default on).
-  najdorf: { key: 'najdorf', name: 'vs the Najdorf: English Attack', sub: 'For your game against the Najdorf player', P: NPIECES, side: 'w', route: 'najdorf', line: 'najline', you: 'White', him: 'Black', order: NORDER, slot: 'prep', prep: true, match: najdorfGame, off: true },
+  // Or's White against 1...c5 since 2026-12-22 (2.Nf3 and 3.d4, in place of the Alapin). The key, routes and piece ids are still `najdorf`/`nj-*`
+  // from the one-game prep it started as (2026-12-18): a card's id holds the tree's key, so renaming any of them would lose his progress.
+  najdorf: { key: 'najdorf', name: 'Open Sicilian', sub: 'Your answer to 1...c5', P: NPIECES, side: 'w', route: 'najdorf', line: 'najline', you: 'White', him: 'Black', order: NORDER, slot: 'w', off: true },
 };
 // the trees this profile has, in the order the Openings page shows them (a tree with .off is not this profile's)
 const DEV_CARO = typeof location !== 'undefined' && location.hostname === 'localhost' && /[?&]dev\b/.test(location.search) && /[?&]caro\b/.test(location.search);
-const REP_ORDER = ['white', 'caro', 'dragon', 'd', 'gr'];
+const REP_ORDER = ['white', 'najdorf', 'caro', 'dragon', 'd', 'gr'];
 const activeTrees = () => REP_ORDER.map(k => TREES[k]).filter(T => !T.off);
-// the prep trees this profile has (rep.prep), and the switch that puts one in the daily plan
-const prepTrees = () => ['najdorf'].map(k => TREES[k]).filter(T => !T.off);
+// the prep trees this profile has (a tree for one game, next to the repertoire), and the switch that puts one in the daily plan. None today:
+// the Najdorf prep became part of White (2026-12-22); a new one is a TREES entry with prep: true, slot: 'prep' and its key here
+const PREP_KEYS = [];
+const prepTrees = () => PREP_KEYS.map(k => TREES[k]).filter(T => !T.off);
 const prepOn = T => !(S.meta.prepOff || {})[T.key];
 // every tree of the profile (finding a piece, its cards, the book), and the trees of the daily plan (the repertoire and the preps that are on)
 const allTrees = () => [...activeTrees(), ...prepTrees()];
 const planTrees = () => [...activeTrees(), ...prepTrees().filter(prepOn)];
-const treeOf = P => allTrees().find(T => T.P.includes(P)) || allTrees().find(T => T.P.some(x => x.id === P.id)) || activeTrees().find(T => T.side === 'b');
-const pieceById = id => { for (const T of allTrees()) { const P = T.P.find(x => x.id === id); if (P) return P; } return undefined; };
+// (T.parked: lines switched off and kept, the Alapin: they can be opened and read, and nothing from them comes up)
+const linesOf = T => (T.parked ? [...T.P, ...T.parked] : T.P);
+const treeOf = P => allTrees().find(T => T.P.includes(P)) || allTrees().find(T => linesOf(T).some(x => x.id === P.id)) || activeTrees().find(T => T.side === 'b');
+const pieceById = id => { for (const T of allTrees()) { const P = linesOf(T).find(x => x.id === id); if (P) return P; } return undefined; };
 // which tree a game belongs to: by side and first move, then (when two trees answer the same move) by Black's reply
 const slotOf = g => (g.color === 'w' ? (g.san[0] === 'e4' ? 'w' : null) : g.san[0] === 'e4' ? 'e4' : 'd');
 function treeForGame(g) {
@@ -3841,9 +3856,14 @@ function treeForGame(g) {
   if (pre) return pre;
   const ts = activeTrees().filter(T => T.slot === slotOf(g));
   if (ts.length < 2) return ts[0] || null;
-  const c = new Chess();
-  try { c.move(g.san[0]); if (g.san[1]) c.move(g.san[1]); } catch (e) { return ts[0]; }
-  return ts.find(T => treeIndex(T).has(posKey(c))) || ts[0];
+  // the tree that holds the position after my second move (2.Nf3 against ...c5 is the Open Sicilian), else after Black's first move
+  for (const n of [3, 2]) {
+    const c = new Chess();
+    try { for (const m of g.san.slice(0, n)) c.move(m); } catch (e) { continue; }
+    const T = ts.find(t => treeIndex(t).has(posKey(c)));
+    if (T) return T;
+  }
+  return ts[0];
 }
 // the book for a game in progress, before Black has answered: every tree of that slot together
 const slotBooks = {};
@@ -3856,6 +3876,9 @@ function slotBook(slot) {
 // The trees of this profile's config (S.meta.rep, js/repcat.js): each tree it picked is switched on with its lines (Bini's own lines in the
 // trees under Or's keys), a kept one stays off with its lines, and the rest are off with their own. Done again from the trees' first
 // form each time (a backup of another profile loaded in ?dev), so nothing of the last profile stays.
+// (constants: a tree's registry and spar scopes are cached by its list of lines)
+const ALAPIN = WPIECES.filter(P => /^w-al-/.test(P.id)), NO_ALAPIN = WPIECES.filter(P => !ALAPIN.includes(P));
+const NO_ALAPIN_ORDER = WORDER.filter(id => !/^w-al-/.test(id));
 const TREE_BASE = Object.fromEntries(Object.entries(TREES).map(([k, T]) => [k, { ...T }]));
 function applyRep() {
   const want = RC.repTrees(SR.effRep(S.meta));
@@ -3865,11 +3888,18 @@ function applyRep() {
     for (const f of Object.keys(T)) delete T[f]; // a swapped tree's own fields, and the index of its old lines (idx)
     Object.assign(T, TREE_BASE[k], (w && w.lines) || {}, { off: !(w && w.on) });
   }
+  // Or's Alapin (his own White lines only) left the daily plan when the Open Sicilian took its place (2026-12-22): its lines and progress
+  // stay, and the switch on the Openings page (S.meta.alapinOn) puts them back
+  const W = TREES.white;
+  if (W.P === WPIECES) {
+    W.alapin = ALAPIN;
+    if (!S.meta.alapinOn) Object.assign(W, { P: NO_ALAPIN, order: NO_ALAPIN_ORDER, parked: ALAPIN, sub: 'Max Lange, Advance' });
+  }
   matchCache.clear(); for (const k of Object.keys(slotBooks)) delete slotBooks[k];
 }
 const pieceItem = P => S.deck['k-' + P.id]; // the marker that a piece is learned; the schedule lives in the move cards
 const treeLearned = T => T.P.filter(P => pieceItem(P));
-const treeUnlocked = (T, P) => P.requires.every(r => pieceItem(T.P.find(x => x.id === r)));
+const treeUnlocked = (T, P) => P.requires.every(r => pieceItem({ id: r }));
 
 // ---- move cards (js/cards.js, docs/specs/2026-12-16-move-cards.md): one card per move of yours in a position ----
 const regCache = new WeakMap(); // by the tree's piece list, so Bini's swapped trees get their own registry
@@ -4019,7 +4049,7 @@ function vTree(T) {
     const open = ps.includes(next) || ps.some(P => stats.get(P).due);
     const spar = SP.endLines(ps, pieceItem).length >= 2 ? `<button type="button" class="alt gspar" data-spar="${T.key}-g${groups.indexOf(gname)}" style="min-height:34px;padding:0 14px;font-size:calc(14px*var(--desk-scale,1))">${esc(SPT.spar)}</button>` : '';
     return `<details class="tgroup" ${open ? 'open' : ''}><summary><b>${esc(gname)}</b><span style="display:flex;gap:8px;align-items:center;flex:none">${spar}<span class="tag ${n === ps.length ? 'win' : ''}">${n} of ${ps.length}</span></span></summary><div class="list">${ps.map(rowOf).join('')}</div></details>`;
-  }).join('');
+  }).join('') + (T.parked ? `<details class="tgroup" id="parked"><summary><b>The Alapin (2.c3)</b><span class="tag">Off</span></summary><p class="note" style="margin:8px 0">Nothing from these lines comes up. Your progress is saved. To switch them back on: <a href="#openings">Openings</a>.</p><div class="list">${T.parked.map(P => `<a class="item" href="#${T.line}-${P.id}"><span><b>${esc(P.name)}</b></span>${pieceItem(P) ? '<span class="tag win">Learned</span>' : ''}</a>`).join('')}</div></details>` : '');
   const cardN = Object.keys(m).filter(id => reg.cards.has(id)).length;
   view.innerHTML = `${topbar(T.name, { sub: `${learned.length} of ${T.P.length} lines learned · ${cardN} moves · you play ${T.you}`, close: 'openings' })}
     <section class="hero" style="margin-top:8px">${dueN ? `<h2>${dueN} move${dueN > 1 ? 's' : ''} to review</h2><p>Each one comes as a position on the board. Play your move from memory.</p>` : next && block ? `<h2>${esc(block)}</h2><p>Your moves keep coming back on their schedule. New lines open up again soon.</p>` : next ? `<h2>Next: ${esc(next.name)}</h2><p>New moves with reasons, then from memory.</p>` : '<h2>Every piece learned</h2><p>Moves come back on their own schedule: the better you know one, the later.</p>'}
@@ -4184,23 +4214,25 @@ function vCaroLine(...parts) {
   const moves = P.moves.split(' ');
   const end = sanLine(P.moves);
   const label = n => `${n % 2 === 0 ? (n / 2 + 1) + '.' : (n - 1) / 2 + 1 + '...'}${moves[n]}`;
-  const it = pieceItem(P0), st = it ? pieceStats(T, P0) : null;
+  const parked = !!T.parked && T.parked.includes(P0);
+  const it = pieceItem(P0), st = it && !parked ? pieceStats(T, P0) : null;
   // the quiz comes before the first of my own moves with that name (the same move name can come earlier for the other side)
   const Q = P.quiz; let qk = quizPly(moves, P0.from, T.side === 'w' ? 0 : 1, Q); // the same rule as piece(): my own move, from the line's first new move on (OP-2)
   if (qk < 0) qk = Math.max(0, moves.indexOf(Q.before));
   const qfen = sanLine(moves.slice(0, qk).join(' ')).fen;
   const wrong = Q.options.filter((o, i) => i !== Q.answer && typeof o === 'object');
   const trap = TRAPS[P.id] || P0.trap;
-  view.innerHTML = `${topbar(P.name, { sub: it ? `Learned · ${!st.n ? 'no moves yet' : st.due ? `${st.due} of ${st.n} moves due` : `next move ${egDaysLike(st.nextDue)}`}` : 'Not learned yet', close: T.route })}
+  view.innerHTML = `${topbar(P.name, { sub: parked ? 'Switched off' : it ? `Learned · ${!st.n ? 'no moves yet' : st.due ? `${st.due} of ${st.n} moves due` : `next move ${egDaysLike(st.nextDue)}`}` : 'Not learned yet', close: T.route })}
     <div class="boardwrap"><div class="board" id="b"></div>${navHtml()}</div>
     <section class="panel"><p class="linemoves">${moves.map((m, n) => `${n % 2 === 0 ? (n / 2 + 1) + '.' : ''}${m}`).join(' ')}</p>
       <div id="expl" class="explwrap"></div>
       <div class="helpbox"><p><b>The plan from here</b></p><p>${esc(P.plan.text)}</p></div>
+      ${parked ? '<div class="helpbox warn" id="parkednote"><p>This line is switched off, so nothing from it comes up. Your progress is saved. To switch it back on: <a href="#openings">Openings</a>.</p></div>' : ''}
       ${P0.from >= 2 ? leadRow() : ''}
       ${wrong.length ? `<h3 style="margin:16px 0 8px">Natural moves that are wrong</h3><div class="list">${wrong.map((o, i) => `<button type="button" class="item" data-w="${i}"><span><b>${esc(o.t)}</b></span></button>`).join('')}</div><div id="wwhy"></div>` : ''}
       ${trap ? `<h3 style="margin:16px 0 8px">A trap to know</h3><div class="helpbox warn"><p>${esc(trap.text)}</p><div id="trap"></div></div>` : ''}
     </section>
-    <div class="actions"><button type="button" class="alt" id="sparit">${esc(SPT.sparIt)}</button><button type="button" class="alt" id="rev">${it ? 'Review it' : 'Learn it'}</button><button type="button" id="play">Play on from here</button></div>`;
+    <div class="actions">${parked ? '' : `<button type="button" class="alt" id="sparit">${esc(SPT.sparIt)}</button><button type="button" class="alt" id="rev">${it ? 'Review it' : 'Learn it'}</button>`}<button type="button" id="play">Play on from here</button></div>`;
   board = new Board($('#b'), { fen: end.fen, orientation: T.side });
   board.lastMove(end.u[end.u.length - 1]);
   let shownU = end.u; // the moves from move 1 to the position on the board (the trap's steps: boardDemo's from)
@@ -4228,8 +4260,8 @@ function vCaroLine(...parts) {
     // (◀ ▶ keep the page where it is: the board above is sticky, so it is in view; a jump to the top on each tap was Or's complaint, 2026-12-18)
   }
   wireLead();
-  $('#rev').onclick = () => (it ? reviewMoves({ only: new Set([P0.id]), nothing: 'Nothing from this line is due.' }) : startLearn(P0));
-  $('#sparit').onclick = () => (it ? go(`spar-${T.key}-p-${P0.id}`) : learnThenSpar(T, P0));
+  if ($('#rev')) $('#rev').onclick = () => (it ? reviewMoves({ only: new Set([P0.id]), nothing: 'Nothing from this line is due.' }) : startLearn(P0));
+  if ($('#sparit')) $('#sparit').onclick = () => (it ? go(`spar-${T.key}-p-${P0.id}`) : learnThenSpar(T, P0));
   $('#play').onclick = () => {
     cleanup();
     view.innerHTML = `${topbar(P.name, { sub: `Play on · You are ${T.you}. The engine plays ${T.him}.`, close: T.line + '-' + P.id })}
@@ -8330,7 +8362,7 @@ function coachGame({ color, mode, routine = false, clock = null, resume = null, 
   const swings = [];
   let asked = 0, spotted = 0, busy = true, ended = false, retryUsed = false, mine = null, prevW = 50, decisive = 0;
   // the opening book: your own repertoire tree. The engine plays its lines, and you are corrected when you leave yours.
-  let bookTree = color === 'w' && hasRep() && !persona ? TREES.white : null, bookHere = null, bookLeft = null, bookPlan = null, checks = 0, checksRight = 0;
+  let bookTree = color === 'w' && hasRep() && !persona ? slotBook('w') : null, bookHere = null, bookLeft = null, bookPlan = null, checks = 0, checksRight = 0;
   const metLines = new Set();
   let carry = null; // a note about your last move, kept on screen through his reply
   const bookAt = fen => { if (!bookTree) return null; const e = treeIndex(bookTree).get(posKey(new Chess(fen))); return e && e.next.size ? e : null; };
@@ -9396,7 +9428,7 @@ function meSub(sub) {
     ladderToCurrent(); rankCheck(); return;
   }
   if (sub === 'lines' && hasRep()) {
-    view.innerHTML = `${head('Lines')}<section class="card" id="me-lines" style="margin-top:12px"><div class="stat">${activeTrees().map(T => `<div><b class="num">${treeLearned(T).length}/${T.P.length}</b>${esc(T.key === 'white' ? 'White lines' : T.key === 'd' ? (TREES.gr.off ? 'Black vs 1.d4 lines' : 'Slav lines') : T.name + ' lines')}</div>`).join('')}</div></section>`;
+    view.innerHTML = `${head('Lines')}<section class="card" id="me-lines" style="margin-top:12px"><div class="stat">${activeTrees().map(T => `<div><b class="num">${treeLearned(T).length}/${T.P.length}</b>${esc(T.key === 'white' ? 'White lines' : T.key === 'najdorf' ? 'Open Sicilian lines' : T.key === 'd' ? (TREES.gr.off ? 'Black vs 1.d4 lines' : 'Slav lines') : T.name + ' lines')}</div>`).join('')}</div></section>`;
     return;
   }
   if (sub === 'data') {

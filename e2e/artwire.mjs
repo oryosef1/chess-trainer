@@ -108,7 +108,7 @@ export async function artwire({ url, browser }) {
         check(dev, 'White with 1.e4 has the e4 crest', (await card('.tcards a.tcard[href="#white"]')) === 'crest:e4');
         check(dev, 'the Accelerated Dragon has the dragon crest', (await card('.tcards a.tcard[href="#dragon"]')) === 'crest:dragon');
         check(dev, 'the Grünfeld has the grunfeld crest', (await card('.tcards a.tcard[href="#grtree"]')) === 'crest:grunfeld');
-        check(dev, 'the Najdorf prep card reuses the e4 crest', (await card('#prepcards .prepcard[data-prep="najdorf"]')) === 'crest:e4');
+        check(dev, 'the Open Sicilian reuses the e4 crest', (await card('.tcards a.tcard[href="#najdorf"]')) === 'crest:e4');
         const cr = await pics(page, '.tcard img.crest');
         check(dev, 'the crests load (192 px files), lazily, with alt text in the language', cr.every(b => b.done && b.nw === 192 && b.lazy && altOk(b.alt)), JSON.stringify(cr.map(b => [b.pic, b.nw, b.alt])));
         // the Slav and Caro trees, when on
