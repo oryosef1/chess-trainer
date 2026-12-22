@@ -60,7 +60,8 @@ const look = page => page.evaluate(async () => {
   const bar = root.querySelector(':scope > .topbar'), act = [...root.children].find(e => e.matches('#act, #actions, .actions') && vis(e));
   const pn = bw ? [...root.children].filter(e => e !== bw && !e.matches('.topbar') && vis(e)) : [];
   const px = pn.length ? Math.max(...pn.map(e => box(e).r)) : 0, pl = pn.length ? Math.min(...pn.map(e => box(e).x)) : 0;
-  const hdr = bar && B ? { l: Math.round(box(bar).x - box(bw).x), r: Math.round(px - box(bar).r), bot: Math.round(box(bw).y - box(bar).b) } : null;
+  const onPanel = !!root.querySelector(':scope > .panel.bs'); // the board screen (2026-12-22 ui plan): the bar heads the panel, level with the board's top
+  const hdr = bar && B ? (onPanel ? { onPanel, l: Math.round(box(bar).x - pl), r: Math.round(px - box(bar).r), bot: Math.round(box(bar).y - box(bw).y) } : { l: Math.round(box(bar).x - box(bw).x), r: Math.round(px - box(bar).r), bot: Math.round(box(bw).y - box(bar).b) }) : null;
   const before = act ? pn.filter(e => e !== act && box(e).b <= box(act).y + 1) : [];
   const flat = document.documentElement.scrollHeight <= innerHeight + 2;
   const gap = act && before.length && flat ? Math.round(box(act).y - Math.max(...before.map(e => box(e).b))) : null;
@@ -70,7 +71,7 @@ const look = page => page.evaluate(async () => {
   // (Or 2026-12-21, big-screen round 2) the panel beside the board: the empty height above and below its content block (text, lines, buttons, action bar)
   const void_ = B && pn.length ? { above: Math.round(Math.min(...pn.map(e => box(e).y)) - B.y), below: Math.round(B.b - Math.max(...pn.map(e => box(e).b))) } : null;
   // the header's title sits right beside the back arrow (English and Hebrew alike): the gap between the arrow's box and the title's box
-  const xb = bar && (bar.querySelector('.home') || bar.querySelector('.x')), tt /* (the control next to the title: Home sits between the arrow and the title) */ = bar && bar.querySelector('.tt');
+  const xb = bar && bar.querySelector('.x'), tt = bar && bar.querySelector('.tt'); // (Home is in the "..." menu, or at the far end of the bar)
   const ttGap = B && xb && tt ? Math.round(Math.min(Math.abs(box(tt).x - box(xb).r), Math.abs(box(xb).x - box(tt).r))) : null;
   // how much of the text is smaller than 17 px (counted in characters; the boards, svg, hidden things and the move-quality badges, which are symbols, are not text to read)
   const tw = document.createTreeWalker(root, NodeFilter.SHOW_TEXT); let chars = 0, small = 0; const smallBy = {};
@@ -113,7 +114,8 @@ export async function desktop({ url, browser }) {
       if (L.wrapBottom > L.vh + 1) bad.push(`the board and its row end at ${L.wrapBottom} > ${L.vh}`);
     }
     if (L.kind === 'board') {
-      if (L.hdr && (L.hdr.l < -4 || L.hdr.l > 4 || L.hdr.r < -4 || L.hdr.r > 4 || L.hdr.bot < -2)) bad.push(`the header does not span the board and the panel (left ${L.hdr.l}, right ${L.hdr.r}, above the board by ${L.hdr.bot})`);
+      if (L.hdr && L.hdr.onPanel && (Math.abs(L.hdr.l) > 4 || Math.abs(L.hdr.r) > 4 || Math.abs(L.hdr.bot) > 4)) bad.push(`the header does not head the panel (left ${L.hdr.l}, right ${L.hdr.r}, below the board's top by ${L.hdr.bot})`);
+      if (L.hdr && !L.hdr.onPanel && (L.hdr.l < -4 || L.hdr.l > 4 || L.hdr.r < -4 || L.hdr.r > 4 || L.hdr.bot < -2)) bad.push(`the header does not span the board and the panel (left ${L.hdr.l}, right ${L.hdr.r}, above the board by ${L.hdr.bot})`);
       if (L.gap != null && L.gap > 56) bad.push(`its actions sit ${L.gap}px under the content`);
       if (L.panelW < 480) bad.push(`panel ${L.panelW}px wide`);
     }
