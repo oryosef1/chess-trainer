@@ -13,7 +13,7 @@ export const MOMENTS = 3;
 export const WIN_AT = 75, WIN_GONE = 60; // a clear missed win: he was winning (75%+) and is not (under 60%) after his move
 
 const lineAt = (g, p) => g.ev && g.ev[p] && g.ev[p].l && g.ev[p].l[0] && g.ev[p].l[0].pv && g.ev[p].l[0].pv.length ? g.ev[p].l[0] : null;
-const moveNo = (fens, ply) => +fens[ply].split(' ')[5] || Math.floor(ply / 2) + 1;
+export const moveNo = (fens, ply) => +fens[ply].split(' ')[5] || Math.floor(ply / 2) + 1;
 const sanOf = (fen, uci) => { try { return new Chess(fen).move({ from: uci.slice(0, 2), to: uci.slice(2, 4), promotion: uci[4] }).san; } catch (e) { return ''; } };
 
 /* ---------- the moments ---------- */
@@ -40,6 +40,13 @@ export function keyState(plies, rev) {
   const kp = new Set((rev && rev.kp) || []), answered = plies.filter(p => kp.has(p)).length;
   const next = plies.findIndex(p => !kp.has(p));
   return { plies, answered, next: next < 0 ? null : next, done: !!(rev && rev.km) || (!!plies.length && answered === plies.length) };
+}
+// The moment to show after moment `i` (null: the end). A first run: the next one not answered, after i or else before it. A second run
+// (`again`: everything was answered when it started): the next in move order.
+export function nextMoment(plies, rev, i, again = false) {
+  if (again) return i + 1 < plies.length ? i + 1 : null;
+  const kp = new Set((rev && rev.kp) || []), open = plies.map((p, k) => k).filter(k => k !== i && !kp.has(plies[k]));
+  return open.find(k => k > i) ?? open[0] ?? null;
 }
 // One moment answered. Writes rev.kp, rev.seen (what the earlier review counted) and rev.km; true when something changed.
 export function markAnswered(rev, plies, ply) {
