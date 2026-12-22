@@ -142,8 +142,11 @@ export async function prep({ url, browser }) {
     const d1 = await page.evaluate(() => { const asked = window.__ct.prepDrill.asked, ids = new Set(window.__ct.prepDrill.ids), T = window.__ct.TREES; const cards = Object.assign({}, ...Object.keys(T).map(k => window.__ct.S.cards[k] || {})); return { asked, inside: asked.every(id => ids.has(id)), graded: asked.filter(id => cards[id] && cards[id].last && window.__ct.localDate(cards[id].last) === window.__ct.localDate()).length }; });
     check(dev, 'Drill asks only those lines\' cards', d1.asked.length >= 3 && d1.inside, JSON.stringify(d1));
     check(dev, 'Drill: a right answer is a normal review (the card was reviewed today)', d1.graded >= 3, JSON.stringify(d1));
-    // a second drill today: the cards reviewed today are asked again, say so, and are not graded twice
-    await go(page, 'prep-' + id, 1500);
+    // a second drill today: the cards reviewed today are asked again, say so, and are not graded twice. (The drill now starts on the prep
+    // page, at its address: the back button of the drill is the way back to the page.)
+    await tap(page, '.topbar .x', phone);
+    await waitFor(page, () => !!document.querySelector('#pdrill'), 10000);
+    check(dev, 'back from the drill: the prep page', !!(await page.$('#pdrill')));
     await tap(page, '#pdrill', phone);
     await waitFor(page, () => !!(window.__ct.run && window.__tb && window.__tb.inputOn), 20000);
     const again = await page.evaluate(() => ({ id: window.__ct.run.id(), note: document.querySelector('#asknote')?.textContent || '' }));

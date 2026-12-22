@@ -1340,7 +1340,7 @@ function route(nav) {
 function routeIdle() {
   if (!routed || inSession || S.guard) return; // (not before the start draws the first screen: it has the data then)
   if (SPLIT && SPLIT.hash === curHash()) return deskRefreshSoon(); // a computer's list beside its detail: the list alone, in place
-  if (view.querySelector('.topbar')) return;
+  if (view.querySelector('.topbar, .t2[data-page="opening"]')) return; // (nor an opening's page: a redraw would lose his place in a chapter)
   route();
 }
 
@@ -4168,6 +4168,8 @@ function vTree(T, { show = '' } = {}) {
   view.innerHTML = openingHtml({ key: T.key, title: T.name, backLabel: trNow('Back'), done, total, due: dueN, pend: pendInline ? pendHtml : '', chapters, main, quiet, reason,
     more: `${pendInline ? '' : pendHtml}${facts}${parked}${trees.map(treeReport).join('')}`, moreOpen: opOpen().has(`${T.key}:more`) });
   keepOpen(T.key);
+  // the chapter the address names, when it is far down the page (chapters above it left open): in view, after route()'s scroll to the top
+  if (show) requestAnimationFrame(() => { const d = view.querySelector(`details[data-ch="${show}"]`); if (d && d.getBoundingClientRect().top > window.innerHeight / 2) d.scrollIntoView({ block: 'start' }); });
   view.querySelector('.t2back').onclick = () => (S.navDepth > 0 ? history.back() : go('openings'));
   const keys = trees.map(t => t.key);
   if ($('#rev')) $('#rev').onclick = () => reviewMoves({ treeKeys: keys });
