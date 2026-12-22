@@ -101,6 +101,7 @@ import { makeSlowUI } from './slowpzui.js'; // Slow puzzles (#slow): 5 a day, no
 import { slowStatus } from './slowpz.js';
 import { T as RCT } from './replytext.js';
 import { makeStructUI } from './structui.js';
+import { makeResume, contentId } from './resume.js';
 import * as SW from './struct.js';
 import { T as SWT, PER as SWP } from './structtext.js';
 import * as FP from './fairplay.js';
@@ -440,7 +441,10 @@ const cfgKept = () => { if (!uidNow()) return null; try { return JSON.parse(loca
 // ?dev: 'dev', or ?dev&uid=<x> for the e2e) and the profile, and goes when he signs out or another account signs in on this device.
 const uidNow = () => (store.user && store.user.uid) || (store.storageMode() === 'memory' ? devUid() : '');
 const devKey = k => `${k}:${uidNow()}:${store.currentProfile()}`;
-function forgetAccount() { try { for (const k of Object.keys(localStorage)) if (/^(ctCfg|ccUser):/.test(k)) localStorage.removeItem(k); localStorage.removeItem('ctUid'); } catch (e) { /* no storage */ } }
+// where he is in a multi-step screen, kept on this device so a reload comes back to it (js/resume.js)
+const AT = makeResume({ scope: () => `${uidNow()}:${store.currentProfile()}` });
+window.addEventListener('hashchange', () => AT.away());
+function forgetAccount() { try { for (const k of Object.keys(localStorage)) if (/^(ctCfg|ccUser|ctAt):/.test(k)) localStorage.removeItem(k); localStorage.removeItem('ctUid'); } catch (e) { /* no storage */ } }
 function forgetOtherAccount() { const uid = uidNow(); let last = null; try { last = localStorage.getItem('ctUid'); } catch (e) { /* no storage */ } if (last === uid) return; forgetAccount(); try { localStorage.setItem('ctUid', uid); } catch (e) { /* no storage */ } }
 // the texts of the claude.ai version: for a legacy profile (before its saved data is in: as this device last saw it)
 const legacyNow = () => !!(S.meta.cfg ? S.meta.legacy : (cfgKept() || {}).legacy);
@@ -2953,7 +2957,7 @@ function pickReply(res, fen, lvKey = level()) {
 // from: { start, moves } leading to startFen (the game from move 1, for "Analyze from here"; else the analysis starts at startFen)
 // reply(fen, res) -> uci | null: the opponent's move from elsewhere first (a prep's spar: his own moves), else the level's. limit(rec) -> the
 // exam's end as a count of his moves, asked after each of them (a prep's spar: 8 after the game leaves the prep's lines); maxMoves still caps it.
-function playOut({ startFen, color, lastUci = null, title = 'Play it out', onExit, goal = null, strength = null, exitLabel = 'Done', exam = false, maxMoves = Infinity, onDone = null, countText = null, from = null, reply: replyFn = null, limit = null }) {
+function playOut({ startFen, color, lastUci = null, title = 'Play it out', onExit, goal = null, strength = null, exitLabel = 'Done', exam = false, maxMoves = Infinity, onDone = null, countText = null, from = null, reply: replyFn = null, limit = null, saved = [], onMoves = null }) {
   const lvk = () => strength || level();
   const maxNow = () => (limit && maxMoves !== Infinity ? Math.min(maxMoves, limit(rec)) : maxMoves);
   const f0 = startFen.split(' '), rec = { color, startPly: (Math.max(1, parseInt(f0[5], 10) || 1) - 1) * 2 + (f0[1] === 'b' ? 1 : 0), plies: [] };
@@ -2971,6 +2975,8 @@ function playOut({ startFen, color, lastUci = null, title = 'Play it out', onExi
   const sid = SID, myBoard = board, gone = () => exited || sid !== SID || board !== myBoard || !$('#prompt');
   const sc = $('#scrub'); if (sc) sc.hidden = true;
   const hist = [{ fen: startFen, uci: lastUci }];
+  // the moves played before a reload (js/resume.js), as far as they are legal here
+  for (const u of saved) { const c = new Chess(hist[hist.length - 1].fen); try { c.move({ from: u.slice(0, 2), to: u.slice(2, 4), promotion: u[4] || 'q' }); } catch (e) { break; } hist.push({ fen: c.fen(), uci: u }); }
   let busy = false, mine = null, tries = 0, helped = false, ended = false, lastPair = null, explainOnReturn = null, hold = null;
   let humanDown = false; // the last Human reply could not be had: the screen says so instead of "plays like a human"
   const goal0 = goal;
@@ -3004,6 +3010,7 @@ function playOut({ startFen, color, lastUci = null, title = 'Play it out', onExi
   const myMoves = () => hist.slice(1).filter((_, k) => new Chess(hist[k].fen).turn() === color).length;
   const movesText = () => {
     for (const id of ['#undo', '#restart']) { const b = $(id); if (b) b.disabled = hist.length < 2; } // nothing played: nothing to undo or restart
+    if (onMoves) onMoves(hist.slice(1).map(h => h.uci));
     const c = new Chess(startFen); const out = [];
     for (const h of hist.slice(1)) { try { const w = c.turn() === 'w', n = c.moveNumber(), m = c.move({ from: h.uci.slice(0, 2), to: h.uci.slice(2, 4), promotion: h.uci[4] || 'q' }); out.push((w ? `${n}.` : out.length ? '' : `${n}...`) + m.san); } catch (err) { break; } }
     $('#pmoves').toggleAttribute('data-notr', !!out.length); // moves stay as they are; the line before the first move is a sentence
@@ -5655,23 +5662,29 @@ async function vModels() {
 async function vModel(idx) {
   const all = await loadModels(); const m = all[+idx]; if (!m) return go('models');
   if (location.hash !== '#model-' + idx) return;
+  const flow = 'model:' + idx, cid = contentId(m.san);
   modelScreen(m, MODEL_KINDS[m.kind], {
-    close: 'models',
+    close: 'models', kept: AT.load(flow, cid), onState: state => AT.save(flow, cid, state.k, state),
     onFinish: found => {
+      AT.clear(flow);
       S.meta.models = { ...(S.meta.models || {}), [idx]: Math.max(found, (S.meta.models || {})[idx] || 0) }; saveMeta();
       return { label: 'All master games', go: () => go('models') };
     },
   });
 }
 // guess the winner's moves at a game's key moments: m = { w, b, result, winner, san[], moments[] }, K = { name, idea } (the plan in words);
-// onFinish(found, asked) -> { label, go } : the button at the end (called once)
-function modelScreen(m, K, { close, onFinish, extra = '', bar = `${m.w} vs ${m.b}`, sub = K.name }) {
+// onFinish(found, asked) -> { label, go } : the button at the end (called once). onState(state) as the screen changes, until the end; kept: that state
+// after a reload (the move on the board, what was asked and found, the question being answered)
+function modelScreen(m, K, { close, onFinish, extra = '', bar = `${m.w} vs ${m.b}`, sub = K.name, kept = null, onState = null }) {
   const sid = SID;
   const fens = [new Chess().fen()], ucis = [];
   { const c = new Chess(); for (const s of m.san) { const mv = c.move(s); ucis.push(mv.lan); fens.push(c.fen()); } }
   const winName = m.winner === 'w' ? m.w : m.b;
   let k = 0, asking = null, found = 0, asked = 0, tries = 0;
-  const answered = new Set();   // plies already asked: stepping back never asks (or counts) a moment twice
+  const answered = new Set(kept ? kept.answered : []);   // plies already asked: stepping back never asks (or counts) a moment twice
+  if (kept) { found = kept.found; asked = kept.asked; }
+  let after = null;
+  const keep = () => { if (onState && !after) onState({ k, found, asked, tries, asking: !!asking, answered: [...answered] }); };
   const qs = new Map(m.moments.map(x => [x.ply, x]));
   view.innerHTML = `${topbar(bar, { sub, close })}
     <div class="boardwrap"><div class="board" id="b"></div></div>
@@ -5687,19 +5700,22 @@ function modelScreen(m, K, { close, onFinish, extra = '', bar = `${m.w} vs ${m.b
     $('#back').disabled = k <= 0 || !!asking; $('#fwd').disabled = !!asking; // (while a move is asked, the steps do nothing)
     const left = m.moments.filter(x => x.ply >= k && !answered.has(x.ply)).length;
     $('#prompt').textContent = asking ? `Move ${Math.floor(k / 2) + 1}: what did ${winName} play?` : k >= m.san.length ? `Game over: ${m.result}.` : `${left} key moment${left === 1 ? '' : 's'} left. Step through, or jump to the next question.`;
+    keep();
   };
   const show = async (n, animate = false) => {
     if (animate && n === k + 1) { await board.play(ucis[k], true); sfx.move(); } else { await board.set(fens[n], false); }
+    if (sid !== SID) return; // left while the board was drawing: nothing here to paint or keep
     k = n; if (k > 0) board.lastMove(ucis[k - 1]); paint();
   };
-  const ask = () => {
-    asking = qs.get(k); tries = 0; asked++; answered.add(k);
+  const ask = (again = false) => {
+    asking = qs.get(k); if (!again) { tries = 0; asked++; answered.add(k); }
     $('#msg').className = 'msg'; $('#msg').textContent = 'Find the move. Think about the plan of this structure.';
     $('#why').innerHTML = ''; paint(); board.enable(m.winner);
   };
   const reveal = (ok, why = '') => {
     const x = asking; asking = null; board.disable();
     if (ok) { found++; addXP(6); sfx.good(); } else sfx.bad();
+    keep();
     $('#msg').className = 'msg ' + (ok ? 'ok' : 'bad');
     $('#msg').textContent = ok ? (x.accept[0] === x.uci || ok === 'exact' ? `Yes: ${x.san}.` : `Good, that works too. ${winName} played ${x.san}.`) : `${winName} played ${x.san}.`;
     $('#why').innerHTML = `<div class="helpbox">${why ? `<p>${esc(why)}</p>` : ''}<p>${esc(x.note)}</p></div>`;
@@ -5711,7 +5727,7 @@ function modelScreen(m, K, { close, onFinish, extra = '', bar = `${m.w} vs ${m.b
     const x = asking;
     if (uci === x.uci) return reveal('exact');
     if (x.accept.includes(uci)) return reveal(true);
-    tries++; board.disable();
+    tries++; board.disable(); keep();
     $('#msg').className = 'msg'; $('#msg').textContent = 'Checking…';
     const why = await whyNotMove(fens[k], uci, m.winner);
     if (sid !== SID || asking !== x) return;
@@ -5720,7 +5736,6 @@ function modelScreen(m, K, { close, onFinish, extra = '', bar = `${m.w} vs ${m.b
     $('#msg').className = 'msg bad'; $('#msg').textContent = why ? `${why} One more try.` : 'Not what the master played, and not as strong. One more try.';
     board.enable(m.winner);
   }
-  let after = null;
   const finish = () => {
     after = after || onFinish(found, asked);
     $('#msg').className = 'msg ok'; $('#msg').textContent = `Game over (${m.result}). You found ${found} of ${asked} key moves.`;
@@ -5735,18 +5750,20 @@ function modelScreen(m, K, { close, onFinish, extra = '', bar = `${m.w} vs ${m.b
     if (!nx) { await show(m.san.length); return finish(); }
     await show(nx.ply); ask();
   };
-  paint();
+  if (!kept) return paint();
+  tries = kept.tries; if (kept.asking) asking = qs.get(kept.k) || null;   // the question he was answering, with the tries it had
+  show(kept.k).then(() => { if (sid === SID && asking) ask(true); }, () => { /* left while the board was drawing */ });
 }
 
 /* ---- structure of the week (docs/specs/2026-12-22-structures.md): the screens are js/structui.js, on the course, master game and play screens ---- */
 let STRUCT_UI = null;
-function structPlay({ title, bar, sub, close, fen, me, note: [text, src], goalText, goal, onExit }) {
+function structPlay({ title, bar, sub, close, fen, me, note: [text, src], goalText, goal, onExit, saved, onMoves }) {
   view.innerHTML = `${topbar(bar, { sub, close })}
     <div class="boardwrap"><div class="board" id="b"></div></div>
     <section class="panel"><p class="prompt" id="prompt"></p><p><b>${esc(SWT.goalPrefix)}</b> <span>${esc(goalText)}</span></p><p class="note" id="stnote">${esc(text)}</p><p class="msg" id="msg"></p><div id="exp" class="explain"></div>
     <p class="note">${esc(src)}</p><div class="row" id="actions"></div></section>`;
   board = new Board($('#b'), { fen, orientation: me });
-  playOut({ startFen: fen, color: me, title, goal, exitLabel: 'Done', onExit });
+  playOut({ startFen: fen, color: me, title, goal, exitLabel: 'Done', onExit, saved, onMoves });
 }
 // the structure of the week. The Open Sicilian only for someone whose openings lead to it (a Sicilian as White or Black);
 // the others for everyone. `structNow`: the current one (the last one when all are finished), for Today and the Learn pages.
@@ -5759,7 +5776,7 @@ const weekNow = () => {
   return weekFocus({ on: true, title: SWP[id].name, task, left: s.left });
 };
 const structUI = () => STRUCT_UI || (STRUCT_UI = makeStructUI({
-  S, view, $, esc, topbar, go, resultScreen, addXP, saveMeta, localDate, grade, modelScreen, course: vCourse, playScreen: structPlay, srcLine: srcLine2, ready: seedOppReady, paceStart, paceCount, sicilian: hasSicilian,
+  S, view, $, esc, topbar, go, resultScreen, addXP, saveMeta, localDate, grade, modelScreen, at: AT, course: vCourse, playScreen: structPlay, srcLine: srcLine2, ready: seedOppReady, paceStart, paceCount, sicilian: hasSicilian,
   page: (o, home) => { view.innerHTML = LU.subHtml(o); wireBackTo(home); }, backLabel: () => trNow('Back to Learn'), backToWeek: () => trNow('Back'),
   fromPlan: () => S.fromPlan, nextInPlan: () => { S.autoNext = true; go('today'); },
 }));
@@ -8129,33 +8146,50 @@ async function vPunDrill(mode) {
   const h0 = location.hash, sid0 = SID;
   await ensureConvOk(); if (location.hash !== h0 || SID !== sid0) return;
   const cap = mode === 'due' || mode === 'new' ? planTake(mode === 'new' ? 'punnew' : 'pun') : null;
+  // a kept session can point at a game that ships with the app: after a reload it may not be read yet, and starting over would lose the session
+  if (AT.load('pun:' + location.hash, 'pun') && seedUrl() && !S.seedCount) { await loadSeed().catch(() => {}); if (location.hash !== h0 || SID !== sid0) return; }
+  const at = punKept(), o = { title: CT.drillD, close: mode === 'fz' ? 'today' : 'tr-mine', fz: mode === 'fz', newMode: mode === 'new', again: () => vPunDrill() };
+  if (at) return punRun({ ...o, list: at.q.map(x => x.it), at });
   const list = mode === 'due' ? punDue().slice(0, cap ? cap.n : 10) : mode === 'fz' ? punPick(5, { onlyPunish: true }) : punPick(cap ? cap.n : mode === 'new' ? 4 : 6, { newOnly: mode === 'new' });
   if (!list.length) {
     view.innerHTML = `${topbar(CT.drillD, { close: 'tr-mine' })}<section class="hero" style="margin-top:12px"><h2>${esc(S.games.length ? CT.drillD : CT.nothingYet)}</h2><p>${esc(S.games.length ? CT.noneLeft : CT.needGames)}</p></section>`;
     return;
   }
-  punRun({ list, title: CT.drillD, close: mode === 'fz' ? 'today' : 'tr-mine', fz: mode === 'fz', newMode: mode === 'new', again: () => vPunDrill() });
+  punRun({ ...o, list });
+}
+// the session a reload cut (js/resume.js): the same positions in the same order; null when one of them cannot be built again (its game is not here)
+function punKept() {
+  const at = AT.load('pun:' + location.hash, 'pun'); if (!at) return null;
+  const q = at.q.map(([id, gameId, ply, replay]) => {
+    const g = S.byId[gameId], it = g && S.cls[gameId] && (convItemAt(g, S.cls[gameId].events, ply) || controlItem(g, ply));
+    return it && it.id === id ? { it, replay } : null;
+  });
+  return q.every(Boolean) ? { ...at, q } : null;
 }
 // one session of drill D: the items, then each one he got wrong again (as an ordinary question, counted once for the rating)
 function punRun(o) {
-  const D = punState(), q = o.list.map(it => ({ it, replay: false })), start = D.rating, repeated = new Set(); let i = 0, right = 0, firsts = 0;
-  paceStart('pun', o.list.length); paceCount(() => firsts);
+  const D = punState(), at = o.at, q = at ? at.q : o.list.map(it => ({ it, replay: false })), start = at ? at.start : D.rating, repeated = new Set(at ? at.repeated : []);
+  let i = at ? at.step : 0, right = at ? at.right : 0, firsts = at ? at.firsts : 0;
+  const flow = 'pun:' + location.hash, before = firsts, keep = step => AT.save(flow, 'pun', step, { q: q.map(x => [x.it.id, x.it.gameId, x.it.ply, x.replay]), start, right, firsts, repeated: [...repeated] });
+  paceStart('pun', o.list.length - before); paceCount(() => firsts - before);   // the pace sample is of what is asked now
   const next = async () => {
     cleanup();
     if (i >= q.length) {
+      AT.clear(flow);
       if (!firsts && o.list.length) { // every live check timed out: nothing was asked, so no "0 of 0 right" and the waiting does not count as training time
         PACE = null;
         resultScreen(o.title, o.close, esc(CT.noCheckH), `<p>${esc(CT.noCheck)}</p>`, `<button type="button" class="alt" id="hub">${esc(CT.done)}</button><button type="button" id="again">${esc(CT.another(6))}</button>`);
         $('#hub').onclick = () => go(o.close); $('#again').onclick = o.again;
         return;
       }
-      paceStop(firsts);
+      paceStop(firsts - before);
       resultScreen(o.title, o.close, esc(CT.rightOf(right, firsts)), `<p>${esc(CT.ratingMove(D.rating, D.rating - start))}</p><p>${esc(CT.askEvery)}</p>`,
         `<button type="button" class="alt" id="hub">${esc(CT.done)}</button><button type="button" id="again">${esc(CT.another(6))}</button>`);
       $('#hub').onclick = () => go(o.close); $('#again').onclick = o.again;
       return;
     }
     const { it, replay } = q[i], g = S.byId[it.gameId], sid1 = SID;
+    keep(i);
     const header = topbar(o.title, { sub: CT.rating(D.rating), cnt: `${i + 1} / ${q.length}`, pct: i / q.length * 100, close: o.close });
     let rec = convRecSync(it);
     if (!rec) { // a game the file has not seen: one live search, with a time limit
@@ -8167,7 +8201,8 @@ function punRun(o) {
     }
     punAsk(it, g, rec, {
       header, replay,
-      onGraded: (ok, said) => { if (replay) return 0; if (o.newMode && !daily().punNew) { daily().punNew = true; saveMeta(); } firsts++; if (ok) right++; if (o.fz) fzAdd('punish'); const d = punGrade(it, ok, said && it.kind === 'punish'); if (!ok && !repeated.has(it.id)) { repeated.add(it.id); q.push({ it, replay: true }); } return d; },
+      // answered: a reload from here on opens the next one, so nothing is graded or counted twice
+      onGraded: (ok, said) => { if (replay) { keep(i + 1); return 0; } if (o.newMode && !daily().punNew) { daily().punNew = true; saveMeta(); } firsts++; if (ok) right++; if (o.fz) fzAdd('punish'); const d = punGrade(it, ok, said && it.kind === 'punish'); if (!ok && !repeated.has(it.id)) { repeated.add(it.id); q.push({ it, replay: true }); } keep(i + 1); return d; },
       onShown: () => convWarm((q[i + 1] || {}).it),
       onNext: () => { i++; next(); },
     });
@@ -9078,8 +9113,12 @@ async function vLesson(id) {
 }
 
 /* ---- step-by-step lessons (courses.js): show on the board, then you find the move or pick the idea ---- */
-function vCourse(L, i = 0, score = { by: {} }) {
-  const st = L.steps[i]; if (!st) return courseFinish(L, score);
+function vCourse(L, i, score) {
+  const flow = 'course:' + location.hash, cid = contentId(L.steps.map(s => `${s.t}|${s.fen || ''}`));
+  if (i === undefined) { const at = AT.load(flow, cid); i = at ? at.step : 0; score = { by: (at && at.by) || {} }; } // opened (or reloaded): at the step he was on
+  const st = L.steps[i]; if (!st) { AT.clear(flow); return courseFinish(L, score); }
+  const keep = () => AT.save(flow, cid, i, { by: score.by });
+  keep();
   if (window.__ct) window.__ct.step = st;
   const n = L.steps.length;
   const me = st.me || (st.fen ? st.fen.split(' ')[1] : 'w');
@@ -9092,7 +9131,7 @@ function vCourse(L, i = 0, score = { by: {} }) {
       ${st.t === 'sum' ? `<div class="helpbox"><p><b>Remember</b></p>${st.points.map(t => `<p><span data-notr>• </span>${esc(t)}</p>`).join('')}</div>` : ''}
     </section>
     <div class="actions"><button type="button" class="alt" id="cprev" ${i ? '' : 'disabled'}>Back</button>${st.t === 'find' && !st.noHint ? '<button type="button" class="alt" id="chint">Hint</button>' : ''}<button type="button" id="cnext" ${st.t === 'find' || st.t === 'pick' ? 'disabled' : ''}>${i === n - 1 ? 'Finish' : 'Next'}</button></div>`;
-  const rec = f => { if (!score.by[i]) score.by[i] = { f }; };   // a step is scored once, by its first try, however often you come back to it
+  const rec = f => { if (!score.by[i]) { score.by[i] = { f }; keep(); } };   // a step is scored once, by its first try, however often you come back to it
   // Analyze from here: a shown position at once; a question (find the move, pick the idea) once it is answered or the move is shown
   let open = st.t === 'find' || st.t === 'pick', shownU = null;
   $('#cprev').onclick = () => vCourse(L, i - 1, score);
@@ -9377,7 +9416,7 @@ function gameLessonSession(L, list, i, right) {
 
 /* ---- endgames ---- */
 // the rook-endgame course (js/rookcui.js; its lessons js/rookcdata.js, its cache data/rookc-tb.json): progress in S.meta.rookc
-const ROOKC = makeRookCUI({ S, view, $, esc, topbar, go, enterSession, cleanup, sfx, saveMeta, addXP, resultScreen, paceStart, moveSound, uciToSan, winFor, daily,
+const ROOKC = makeRookCUI({ S, view, $, esc, topbar, go, at: AT, fresh: () => !FROM, enterSession, cleanup, sfx, saveMeta, addXP, resultScreen, paceStart, moveSound, uciToSan, winFor, daily,
   sid: () => SID, board: () => board, makeBoard: (el, o) => (board = new Board(el, o)), demo: (el, o) => boardDemo(el, o), search: (f, o) => engine.search(f, o) });
 const SLOW = makeSlowUI({ S, view, $, esc, topbar, go, cleanup, sfx, saveMeta, addXP, resultScreen, skeleton: () => motion.skeleton('drill'), ensurePuzzles, solvePuzzle, puzState, markSeen, grade, store, daily,
   dueItems, positionCandidates, myLevel, villains: () => villainStats(), localDate, addDays, engine, sid: () => SID, setTab, paceStart, paceCount, paceStop });
@@ -9456,6 +9495,9 @@ function egMine(list, i, wins) {
 function vEg(id) {
   const L = ENDGAMES.find(x => x.id === id); if (!L) return go('endgames');
   paceStart('endgame', 1);
+  // a reload while a position was on the board opens that position (the page is not drawn under it: its demo's board would still be drawing)
+  const kept = AT.page('eg:' + L.id, egContent(L), !FROM);
+  if (kept.straight) return egResume(L, kept.at);
   const me = L.positions[0].color || 'w';
   view.innerHTML = `${topbar(L.name, { sub: L.track, close: 'endgames' })}
     <div class="boardwrap"><div class="board" id="b"></div></div>
@@ -9464,10 +9506,19 @@ function vEg(id) {
     <div class="actions"><button type="button" id="start">Play ${L.positions.length} position${L.positions.length === 1 ? '' : 's'}</button></div>`;
   board = new Board($('#b'), { fen: L.demo.fen, orientation: me });
   boardDemo($('#demo'), { start: L.demo.fen, moves: L.demo.moves.split(' '), me: L.demo.fen.split(' ')[1], notes: L.demo.notes, marks: L.marks })(0);
-  $('#start').onclick = () => egSession(L, 0, []);
+  $('#start').onclick = () => egResume(L, AT.load('eg:' + L.id, egContent(L)));   // Play goes on from the one he was on
 }
-function egSession(L, k, results) {
+const egContent = L => contentId(L.positions.map(p => p.fen));
+function egResume(L, at) {
+  if (!at) return egSession(L, 0, []);
+  const results = at.results.map(r => r ?? undefined);   // (JSON keeps a position not yet decided as null)
+  if (!results[at.step]) return egSession(L, at.step, results, at.moves);
+  return at.step + 1 < L.positions.length ? egSession(L, at.step + 1, results) : egDone(L, results);
+}
+function egSession(L, k, results, moves = []) {
   cleanup();
+  const flow = 'eg:' + L.id, keep = () => AT.save(flow, egContent(L), k, { results, moves, on: true });
+  keep(); AT.playing(flow);
   const P = L.positions[k], color = P.color || 'w', n = L.positions.length;
   view.innerHTML = `${topbar(L.name, { sub: 'Against the engine at full strength', cnt: `${k + 1} / ${n}`, pct: k / n * 100, close: 'eg-' + L.id })}
     <div class="boardwrap"><div class="board" id="b"></div></div>
@@ -9475,12 +9526,13 @@ function egSession(L, k, results) {
   board = new Board($('#b'), { fen: P.fen, orientation: color });
   playOut({
     startFen: P.fen, color, title: P.task, strength: 'full', exitLabel: k + 1 < n ? 'Next' : 'Finish',
-    goal: { ...P.goal, hint: L.hint, onEnd: won => { if (results[k] === undefined) { results[k] = won; if (won) addXP(15); } } },
+    goal: { ...P.goal, hint: L.hint, onEnd: won => { if (results[k] === undefined) { results[k] = won; keep(); if (won) addXP(15); } } },
+    saved: moves, onMoves: ucis => { moves = ucis; keep(); },
     onExit: () => k + 1 < n ? egSession(L, k + 1, results) : egDone(L, results),
   });
 }
 function egDone(L, results) {
-  cleanup();
+  cleanup(); AT.clear('eg:' + L.id);
   const n = L.positions.length, wins = results.filter(Boolean).length, ok = wins === n;
   const first = !egItem(L); // its first finish: confetti (a repeat only when every position is done on the first try)
   let it = egItem(L);

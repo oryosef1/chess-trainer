@@ -11,6 +11,7 @@ import * as R from './rookc.js';
 import { LESSONS, CARDS_LESSON } from './rookcdata.js';
 import { T } from './rookctext.js';
 import { bsHtml, bsSet, btns, showLine, menuAdd, moveSay, oneSentence } from './bscreen.js';
+import { contentId } from './resume.js';
 
 const NAMES = { p: 'pawn', n: 'knight', b: 'bishop', r: 'rook', q: 'queen', k: 'king' };
 const sans = (fen, ucis) => { const c = new Chess(fen), out = []; for (const u of ucis) { try { const num = c.moveNumber(), white = c.turn() === 'w', m = c.move({ from: u.slice(0, 2), to: u.slice(2, 4), promotion: u[4] || 'q' }); out.push((white ? `${num}.` : out.length ? '' : `${num}...`) + m.san); } catch (e) { break; } } return out; };
@@ -45,12 +46,24 @@ export function makeRookCUI(env) {
     if (nx) $('#go1').onclick = () => env.go('rookc-' + nx.id);
   }
 
+  /* ---------- where he was in a lesson's practice (js/resume.js) ---------- */
+  const flowOf = L => 'rookc:' + L.id, contentOf = L => contentId(L.practice.map(p => p.fen));
+  function goOn(L, at) {
+    if (!at) return play(L, 0, []);
+    const results = at.results.map(r => r ?? undefined);   // (JSON keeps a position not solved as null)
+    if (!at.past) return play(L, at.step, results, at);
+    return at.step + 1 < L.practice.length ? play(L, at.step + 1, results) : done(L, results);
+  }
+
   /* ---------- a lesson: the idea and the demos ---------- */
   async function lesson(id) {
     const L = lessonOf(id); if (!L) return env.go('rookc');
     await loadDb(); const sid = env.sid();
     env.paceStart('rookc', L.practice.length);
     R.markSeen(prog(), L.id); env.saveMeta();
+    // a reload while a position was on the board opens that position (the page is not drawn under it: its demo's board would still be drawing)
+    const kept = env.at.page(flowOf(L), contentOf(L), env.fresh());
+    if (kept.straight) return goOn(L, kept.at);
     const me0 = L.demos[0].me, pick = L.demos.length > 1;
     view.innerHTML = bsHtml(env.topbar(L.bar || L.name, { sub: T.course, close: 'rookc' }), { extra: `<div class="rcless"><div class="helpbox"><p><b>${esc(T.watch)}</b></p><p class="soft">${esc(T.stepHint)}</p>
         ${pick ? `<div class="chips" id="dpick" role="group">${L.demos.map((d, i) => `<button type="button" data-d="${i}" class="${i ? '' : 'on'}">${esc(d.title || T.demoN(i + 1, L.demos.length))}</button>`).join('')}</div>` : ''}
@@ -67,7 +80,7 @@ export function makeRookCUI(env) {
     };
     for (const x of view.querySelectorAll('#dpick button')) x.onclick = () => show(+x.dataset.d);
     show(0);
-    $('#start').onclick = () => play(L, 0, []);
+    $('#start').onclick = () => goOn(L, env.at.load(flowOf(L), contentOf(L)));
     dev(c => { c.rookcLesson = { id: L.id, demos: L.demos.length, practice: L.practice.length }; });
   }
 
@@ -76,8 +89,8 @@ export function makeRookCUI(env) {
   const hintHtml = L => `<p>${spans(T.remember, L.hint)}</p>`;
   const on = (id, f) => { const e = $(id); if (e) e.onclick = f; };
 
-  async function play(L, k, results) {
-    if (L.id === CARDS_LESSON) return cards(L, k, results);
+  async function play(L, k, results, at = null) {
+    if (L.id === CARDS_LESSON) return cards(L, k, results, at);
     env.cleanup(); env.enterSession();
     await loadDb();
     const sid = env.sid(), P = L.practice[k], me = P.me, goal = R.goalOf(P), n = L.practice.length, isSf = P.src === 'sf', hold = goal.moves || R.HOLD_MOVES;
@@ -89,10 +102,21 @@ export function makeRookCUI(env) {
     let hist = [{ fen: P.fen, uci: null }], moves = 0, tries = 0, hints = 0, helped = false, ended = false, busy = false, failed = null;
     let good = false, reply = '';   // what the small line says: the last move held, and his answer to it
     const top = () => hist[hist.length - 1];
+    if (at) {   // the moves, the misses and the help of the visit before a reload
+      for (const u of at.ucis || []) {
+        const c = new Chess(top().fen), mine = c.turn() === me;
+        try { c.move({ from: u.slice(0, 2), to: u.slice(2, 4), promotion: u[4] || 'q' }); } catch (e) { break; }
+        hist.push({ fen: c.fen(), uci: u }); if (mine) moves++;
+      }
+      tries = at.tries; hints = at.hints; helped = at.helped;
+    }
+    // (a lost position is not kept: what he comes back to is the start of it, as after Retry)
+    const keep = () => env.at.save(flowOf(L), contentOf(L), k, { results, past: results[k] != null, ucis: ended && results[k] == null ? [] : hist.slice(1).map(h => h.uci), tries, hints, helped, on: true });
+    env.at.playing(flowOf(L)); keep();
     const state = s => { document.body.dataset.rcState = s; };
     const poReady = v => { if (v) document.body.dataset.poReady = '1'; else delete document.body.dataset.poReady; };
     const note = () => spans(good && (goal.type === 'promote' ? T.goodWin : T.goodHold), reply && T.hisReply(reply), goal.type !== 'promote' && T.holdCount(Math.min(moves + 1, hold), hold));
-    const movesText = () => { const el = $('#pmoves'); el.textContent = sans(P.fen, hist.slice(1).map(h => h.uci)).join(' '); el.hidden = hist.length < 2; el.scrollLeft = el.scrollWidth; };
+    const movesText = () => { const el = $('#pmoves'); el.textContent = sans(P.fen, hist.slice(1).map(h => h.uci)).join(' '); el.hidden = hist.length < 2; el.scrollLeft = el.scrollWidth; keep(); };
     const next = () => (k + 1 < n ? play(L, k + 1, results) : done(L, results));
     // the "..." menu: take back, start over, leave the position (only what does something now)
     const menu = () => {
@@ -106,7 +130,7 @@ export function makeRookCUI(env) {
       if (busy || ended || gone()) return;
       if (!hints++) return bsSet(view, 'ask', { prompt: '', why: hintHtml(L), small: '' });
       const fen = top().fen, best = await bestFor(fen); if (gone() || busy || !best || top().fen !== fen) return;
-      helped = true; board.arrow(best, 'good');
+      helped = true; keep(); board.arrow(best, 'good');
       bsSet(view, 'ask', { why: '', prompt: '', say: T.bestWas(env.uciToSan(fen, best)), act: '' });
     };
     const finishWith = (won, text) => {
@@ -118,6 +142,7 @@ export function makeRookCUI(env) {
         results[k] = first; R.markSolved(prog(), L.id, k, first); { const dl = env.daily(); dl.rookc = (dl.rookc || 0) + 1; } if (!again) env.addXP(first ? 15 : 8, 'rook ending'); env.saveMeta();
         dev(c => { c.rookc = { ...(c.rookc || {}), solved: [...(c.rookc && c.rookc.solved || []), `${L.id}:${k}`] }; });
       }
+      keep();
       bsSet(view, won ? 'right' : 'wrong', { say: text, why: '', small: '', act: won ? btns(['exit', esc(k + 1 < n ? T.next : T.finish)]) : btns(['retry', esc(T.retry)]) });
       menu();
       if (won) { on('#exit', next); $('#exit').focus(); } else on('#retry', restart);
@@ -157,14 +182,14 @@ export function makeRookCUI(env) {
     };
     // a move that fails: the word, why, his punishment on the board; the second time in a position the best move instead of why
     const failMove = async (before, after, why) => {
-      tries++; failed = { before, best: null }; good = false;
+      tries++; keep(); failed = { before, best: null }; good = false;
       bsSet(view, 'wrong', { say: why, why: '', small: '', act: '' }); env.sfx.bad();
       const r = await replyFor(after);
       if (gone()) return;
       if (r) { const mv = await board.play(r.uci); if (mv) env.moveSound(mv); board.arrow(r.uci, 'bad'); }
       const best = tries >= 2 ? await bestFor(before) : null;
       if (gone()) return;
-      if (best) { helped = true; failed.best = best; }
+      if (best) { helped = true; failed.best = best; keep(); }
       bsSet(view, 'wrong', { say: best ? T.bestWas(env.uciToSan(before, best)) : why, act: btns(['showme', 'Show me', 'alt'], ['retry', esc(T.retry)]) });
       busy = false; menu(); on('#showme', showMe); on('#retry', retry);
       state('fail');   // (the screen is complete: the e2e waits for this)
@@ -179,7 +204,7 @@ export function makeRookCUI(env) {
     const showMe = async () => {
       if (busy || !failed) return;
       const f = failed, best = f.best || await bestFor(f.before); if (gone() || failed !== f || !best) return;
-      f.best = best; helped = true;
+      f.best = best; helped = true; keep();
       await showLine(view, { demo: env.demo, start: f.before, moves: [best], me, done: ['retry', esc(T.retry)], onDone: retry });
     };
     board.onMove = async (uci, san, mv) => {
@@ -224,21 +249,25 @@ export function makeRookCUI(env) {
       await start();
     };
     const start = async () => {
-      busy = true; ask(); menu(); movesText(); await board.set(P.fen, false);
-      if (new Chess(P.fen).turn() !== me) { await engineMove(P.fen); } else { await yourTurn(); }
+      busy = true; ask(); menu(); movesText(); await board.set(top().fen, false);   // (the top: the start, or where a reload left it)
+      if (new Chess(top().fen).turn() === me) return yourTurn();
+      await engineMove(top().fen);
     };
     dev(c => { c.rookcPlay = { id: L.id, k, fen: () => top().fen, me, goal, tries: () => tries, moves: () => moves, ended: () => ended, db: () => DB }; });
     await start();
   }
 
   /* ---------- find the move: cards from real games ---------- */
-  async function cards(L, k, results) {
+  async function cards(L, k, results, at = null) {
     env.cleanup(); env.enterSession(); await loadDb();
     const sid = env.sid(), C = L.practice[k], n = L.practice.length, own = !!S.meta.owner, best = C.ok[0], ok = new Set(C.ok);
     env.paceStart('rookc', n);
     view.innerHTML = bsHtml(env.topbar(L.bar || L.name, { sub: T.cardTitle, cnt: `${k + 1} / ${n}`, pct: k / n * 100, close: 'rookc-' + L.id }));
     const board = env.makeBoard($('#b'), { fen: C.fen, orientation: C.me });
-    let tries = 0, over = false, busy = false, hints = 0;
+    let tries = at ? at.tries : 0, over = false, busy = false, hints = at ? at.hints : 0;
+    // a card that is over (solved, or the move shown) is not asked again: after a reload comes the next one
+    const keep = () => env.at.save(flowOf(L), contentOf(L), k, { results, past: over, tries, hints, on: true });
+    env.at.playing(flowOf(L)); keep();
     const gone = () => !alive(sid) || env.board() !== board || !$('#prompt');
     const state = s => { document.body.dataset.rcState = s; };
     const label = () => esc(k + 1 < n ? T.next : T.finish);
@@ -248,6 +277,7 @@ export function makeRookCUI(env) {
     const end = won => {
       over = true; board.disable(); state(won ? 'won' : 'lost');
       if (won) { const first = tries === 0, again = ((prog()[L.id] || {}).ok || []).includes(k); results[k] = first; R.markSolved(prog(), L.id, k, first); { const dl = env.daily(); dl.rookc = (dl.rookc || 0) + 1; } if (!again) env.addXP(first ? 12 : 6, 'rook ending'); env.saveMeta(); }
+      keep();
     };
     const verdict = (won, sentence, uci) => {
       bsSet(view, won ? 'right' : 'wrong', { say: sentence, why: '', small: spans(played()), act: btns(['showme', 'Show me', 'alt'], ['exit', label()]) });
@@ -260,11 +290,11 @@ export function makeRookCUI(env) {
       await showLine(view, { demo: env.demo, start: C.fen, moves: [uci], me: C.me, done: ['exit', label()], onDone: next });
     };
     const ask = () => { bsSet(view, 'ask', { msg: '', say: '', why: '', prompt: own ? T.cardAsk : T.cardAskG, small: spans(own ? T.cardFrom : T.cardFromReal), act: btns(['hintb', esc(T.hint), 'alt']) }); on('#hintb', hint); };
-    const hint = () => { if (busy || over) return; if (!hints++) return bsSet(view, 'ask', { prompt: '', why: hintHtml(L), small: '' }); show(best); };
+    const hint = () => { if (busy || over) return; if (!hints++) return keep(), bsSet(view, 'ask', { prompt: '', why: hintHtml(L), small: '' }); show(best); };
     board.onMove = async uci => {
       if (busy || over) return; busy = true; board.disable(); board.clearArrows && board.clearArrows();
       if (ok.has(uci)) { env.sfx.good(); end(true); verdict(true, oneSentence([moveSay(C.fen, uci, true), T.cardRight], 12), uci); busy = false; return; }
-      tries++; env.sfx.bad();
+      tries++; keep(); env.sfx.bad();
       await board.set(C.fen, false); if (gone()) return;
       if (tries >= 2) { end(false); board.arrow(best, 'good'); verdict(false, T.cardAnswer(env.uciToSan(C.fen, best)), best); busy = false; return; }
       bsSet(view, 'wrong', { say: T.cardWrong, why: '', small: '', act: btns(['showme', 'Show me', 'alt'], ['retry', esc(T.retry)]) });
@@ -278,7 +308,7 @@ export function makeRookCUI(env) {
 
   /* ---------- the end of a lesson's practice ---------- */
   function done(L, results) {
-    env.cleanup();
+    env.cleanup(); env.at.clear(flowOf(L));
     const n = L.practice.length, firsts = results.filter(Boolean).length, s = R.lessonState(prog(), L);
     const nx = R.nextLesson(LESSONS, prog());
     const body = `<p>${esc(s.done ? (firsts === n ? T.resultClean : T.resultOk) : T.resultMore)}</p>${nx && nx.id !== L.id ? `<p class="note"><span>${esc(T.nextIs)}</span> <b>${esc(nx.name)}</b></p>` : ''}`;

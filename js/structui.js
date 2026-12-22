@@ -3,6 +3,7 @@
 // part is js/struct.js, the words js/structtext.js and data/struct-sicilian.json. app.js gives what it needs (makeStructUI(env)).
 import * as ST from './struct.js';
 import { T, PER } from './structtext.js';
+import { contentId } from './resume.js';
 import { listHtml, rowHtml } from './gamesui.js';
 
 export function makeStructUI(env) {
@@ -75,15 +76,22 @@ export function makeStructUI(env) {
   }
 
   /* ---------- days 2 and 3: guess the master's moves (the master games screen) ---------- */
-  function games(D, day, k = 0, total = { found: 0, asked: 0 }) {
-    const list = D.games['d' + day], m = list[k];
+  function games(D, day, k, total) {
+    const list = D.games['d' + day], flow = 'games:' + location.hash, cid = contentId(list.map(x => x.san.join(' ')));
+    let kept = null;
+    if (k === undefined) {   // opened (or reloaded): at the game and the move he was on
+      const at = env.at.load(flow, cid);
+      k = at ? at.step : 0; total = at ? at.total : { found: 0, asked: 0 }; kept = at && at.screen;
+    }
+    const m = list[k];
     env.modelScreen(m, { name: P().name, idea: m.plan }, {
       close: 'structure', bar: bar(day), sub: `${m.w} vs ${m.b}`,   // two long surnames do not fit a phone's top bar as its title
+      kept, onState: screen => env.at.save(flow, cid, k, { total, screen }),
       extra: m.url ? `<p class="note"><a href="${esc(m.url)}" target="_blank" rel="noopener" data-notr>${esc(m.white)} - ${esc(m.black)}, ${esc(m.event)}</a></p>` : '',
       onFinish: (found, asked) => {
         const sum = { found: total.found + found, asked: total.asked + asked };
-        if (k + 1 < list.length) return { label: T.nextGame, go: () => games(D, day, k + 1, sum) };
-        finished(day);
+        if (k + 1 < list.length) { env.at.save(flow, cid, k + 1, { total: sum }); return { label: T.nextGame, go: () => games(D, day, k + 1, sum) }; }
+        env.at.clear(flow); finished(day);
         return { label: T.finishDay, go: () => result(day, `${sum.found} of ${sum.asked} solved`, T.dayDoneBody) };
       },
     });
@@ -109,7 +117,8 @@ export function makeStructUI(env) {
   /* ---------- days 5 and 6: play it out, with one goal ---------- */
   function play(D, day) {
     const x = D['day' + day], mem = { done: false };
-    const mark = () => { if (mem.done) return; mem.done = true; finished(day); };
+    const flow = 'play:' + location.hash, cid = contentId([x.fen]), at = env.at.load(flow, cid);   // his moves, for a reload
+    const mark = () => { if (mem.done) return; mem.done = true; env.at.clear(flow); finished(day); };
     const to = back();
     env.playScreen({
       title: title(day), bar: bar(day), sub: sideText(x.me), close: 'structure', fen: x.fen, me: x.me,
@@ -122,6 +131,7 @@ export function makeStructUI(env) {
         },
         onEnd: () => mark(),
       },
+      saved: at ? at.moves : [], onMoves: moves => { if (!mem.done) env.at.save(flow, cid, moves.length, { moves }); },
       onExit: () => (mem.done && env.fromPlan() ? env.nextInPlan() : go(to)),
     });
     dev(c => { c.structPlay = { day, fen: x.fen, goal: x.goal }; });
