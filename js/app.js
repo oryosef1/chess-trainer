@@ -6869,7 +6869,18 @@ window.addEventListener('popstate', navSync); window.addEventListener('hashchang
 // A session entry carries a token of the session that pushed it (this page load's nonce + a counter). Forward into an entry whose session is gone
 // (it was left, or the page was reloaded since) cannot show it: it goes back to the entry he was on.
 const SESS_NONCE = Math.random().toString(36).slice(2) + Date.now().toString(36); let SESS_N = 0, LIVE_SESS = null; const RESUME_SESS = new Set(); // (RESUME_SESS: a session left for the analysis board, whose entry comes back to life at sparBack)
-function pushSess() { LIVE_SESS = SESS_NONCE + ':' + (++SESS_N); try { history.pushState({ s: LIVE_SESS, d: (S.navDepth || 0) + 1 }, '', location.href); } catch (e) { /* not allowed here */ } navSync(); }
+// A reload in a session leaves its entry on top of the screen it started from. The next session takes that entry over (a second one made Done
+// land on the same address and do nothing), and a Back before that goes past its twin in one press
+let leftEntry = !!(history.state && history.state.s);
+window.addEventListener('hashchange', () => { leftEntry = false; });
+function pushSess() {
+  LIVE_SESS = SESS_NONCE + ':' + (++SESS_N);
+  try {
+    const st = history.state, left = !!(st && st.s && !st.s.startsWith(SESS_NONCE + ':'));
+    history[left ? 'replaceState' : 'pushState']({ s: LIVE_SESS, d: left ? st.d : (S.navDepth || 0) + 1 }, '', location.href);
+  } catch (e) { /* not allowed here */ }
+  leftEntry = false; navSync();
+}
 let inSession = null;
 function enterSession() { if (inSession === location.hash) return; inSession = location.hash; pushSess(); }
 window.addEventListener('popstate', () => {
@@ -6878,6 +6889,7 @@ window.addEventListener('popstate', () => {
   // Forward into an analysis board already closed: nothing happens (back to the entry he was on, silently)
   if (!ANA && history.state && history.state.ana) { skipPop = true; try { history.back(); } catch (e) { skipPop = false; } return; }
   if (skipPop) { skipPop = false; return; }
+  if (leftEntry) { leftEntry = false; if (!inSession && location.hash === '#' + HERE) return history.back(); }
   // Forward into a session's entry after he left it: the session is gone and the address is the screen he is on, so the entry cannot be shown
   // (it showed the page under it, with the session's history on top, and Back then landed on the wrong page): back to the entry he was on
   if (!inSession && history.state && history.state.s && history.state.s !== LIVE_SESS && !RESUME_SESS.has(history.state.s)) { skipPop = true; try { history.back(); } catch (e) { skipPop = false; } return; }
