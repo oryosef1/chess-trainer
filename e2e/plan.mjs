@@ -1,24 +1,27 @@
-// The day plan (docs/specs/2026-12-16-day-plan.md, acceptance tests 6 and 7; docs/specs/2026-12-19-today-plan.md): Today at 5 hours and at
-// 30 minutes, phone and computer, English and Hebrew, with Or's backup (CT_BACKUP). Today is compact (one line a block, opened on a tap),
-// a session from the plan stops at its count and offers Next in plan, the prep tree's new moves open Openings.
-// Shots: e2e/shots/today-phone.png, today-phone-he.png, today-block-open-phone.png, today-computer.png (and plan-5h, plan-30m, plan-phone-he,
-// plan-phone-5h, plan-30m-he, today-plan-session-phone).
-//   CT_BACKUP=~/Downloads/chess-trainer-backup-2026-12-15.json node e2e/plan.mjs      (CT_ONLY=phone-en,computer-he picks devices)
+// The day plan (docs/specs/2026-12-16-day-plan.md, acceptance tests 6 and 7) behind the four steps of Today
+// (docs/specs/2026-12-22-ui-plan.md): the planner's work at 5 hours and at 30 minutes, phone and computer, English and Hebrew, with a
+// backup (CT_BACKUP). A session from the plan stops at its count and offers Next in plan, the prep tree's new moves open Openings,
+// the next rated game waits for the last review. What fits is read from the app (__ct.lastPlan, __ct.lastDay).
+// Shots: e2e/shots/today-phone.png, today-phone-he.png, today-computer.png (and plan-5h, plan-30m, plan-phone-he, plan-phone-5h,
+// plan-30m-he, today-plan-session-phone).
+//   CT_BACKUP=<backup.json> node e2e/plan.mjs      (CT_ONLY=phone-en,computer-he picks devices)
 import { chromium } from 'playwright';
 import { existsSync, mkdirSync } from 'node:fs';
-import { launch, openApp, loadBackup, errors, noHorizontalScroll, SHOTS, visibleEnglish, todayEnglish, openBlock, startBlock, setHours, todayRows } from './helpers.mjs';
+import { launch, openApp, loadBackup, errors, noHorizontalScroll, SHOTS, visibleEnglish, startBlock, setHours } from './helpers.mjs';
 import { join } from 'node:path';
 
 export async function plan({ url, browser }) {
   const backup = process.env.CT_BACKUP && existsSync(process.env.CT_BACKUP) ? process.env.CT_BACKUP : null;
-  if (!backup) console.log('CT_BACKUP not set or not found: the plan runs on the small starter data, not on Or\'s games');
+  if (!backup) console.log('CT_BACKUP not set or not found: the plan runs on the small starter data, not on a real player\'s games');
   let fails = 0;
   const check = (name, ok, extra = '') => { console.log(`${ok ? 'PASS' : 'FAIL'}  ${name}${ok || !extra ? '' : '  <= ' + extra}`); if (!ok) fails++; };
   const full = async (page, name) => { mkdirSync(SHOTS, { recursive: true }); await page.screenshot({ path: join(SHOTS, name + '.png'), fullPage: true }); };
   const view = async (page, name, top = true) => { mkdirSync(SHOTS, { recursive: true }); if (top) { await page.evaluate(() => window.scrollTo(0, 0)); await page.waitForTimeout(150); } await page.screenshot({ path: join(SHOTS, name + '.png'), fullPage: false }); };
   const go = async (page, h, wait = 900) => { await page.evaluate(h => { location.hash = h; }, h); await page.waitForTimeout(wait); };
   const redraw = async page => { await go(page, 'train', 400); await go(page, 'today', 1500); };
-  const minOf = tag => Number((tag.match(/\d+/g) || [0]).slice(-1)[0]);   // "3 tasks · 45 min": the last number is the minutes
+  const day = page => page.evaluate(() => { const D = __ct.lastDay, n = D.next; return { shape: D.shape, steps: D.steps.map(x => x.id), kind: n.kind, step: n.step, game: n.game && n.game.id, part: n.part && n.part.id, entry: n.entry && n.entry.id,
+    parts: Object.fromEntries(Object.entries(D.parts).filter(([, p]) => p).map(([k, p]) => [k, { budget: p.budget, used: p.used, done: p.done, blocks: p.plan.map(b => ({ id: b.id, minutes: b.minutes, ids: b.entries.map(e => e.id) })) }])) }; });
+  const mainText = page => page.$eval('#daygo', e => e.textContent.trim());
 
   for (const phone of [true, false]) for (const lang of ['en', 'he']) {
     const dev = `${phone ? 'phone' : 'computer'}-${lang}`;
@@ -27,8 +30,10 @@ export async function plan({ url, browser }) {
     const { page, close } = await launch({ phone, lang, baseURL: url, browser });
     const errs = errors(page);
     await openApp(page, 'today');
-    // a fresh profile: the hours default to 5 and the shape is saved safely
-    check(`${dev}: no saved hours yet, the 5 h button reads 5`, await page.evaluate(() => !('dayHours' in __ct.S.meta) || __ct.S.meta.dayHours == null) && await page.$eval('#hrs button.on', b => b.dataset.v) === '5' && /^5\b/.test(await page.$eval('#hrsbtn', b => b.textContent.trim())));
+    // a fresh profile: the hours default to 5 (the chip in Settings), nothing is saved until one is picked
+    await go(page, 'settings', 900);
+    check(`${dev}: no saved hours yet, the 5 h chip is the chosen one`, await page.evaluate(() => __ct.S.meta.dayHours == null) && await page.$eval('#hrsset button.on', b => b.dataset.h) === '5');
+    await go(page, 'today', 900);
     if (backup) await loadBackup(page, backup);
     // the test state: a lost game not reviewed yet, and three missed puzzles due
     await page.evaluate(() => {
@@ -41,73 +46,46 @@ export async function plan({ url, browser }) {
     await page.evaluate(() => { location.hash = 'today'; }); await page.waitForTimeout(1500);
     errs.clear();
 
+    const lastId = backup ? await page.evaluate(() => __ct.S.games[0].id) : null;
     for (const h of [5, 0.5]) {
       await setHours(page, h);
       const tag = h === 5 ? '5h' : '30m';
-      const R = await todayRows(page);
-      check(`${dev} ${tag}: the saved choice is ${h}, the header button says so`, await page.evaluate(() => __ct.S.meta.dayHours) === h && (await page.$eval('#hrsbtn', b => b.textContent.trim())).startsWith(h === 5 ? '5' : lang === 'he' ? 'חצי' : '30'));
-      check(`${dev} ${tag}: the hours menu is closed again`, await page.$eval('#hrs', m => m.hidden));
-      check(`${dev} ${tag}: the plan has rows (${R.map(r => r.blk || 'extra').join(',')})`, R.length > 0);
-      check(`${dev} ${tag}: every row shows minutes`, R.every(r => /\d/.test(r.tag) && (lang === 'he' || /min/.test(r.tag))), JSON.stringify(R.filter(r => !/\d/.test(r.tag)).map(r => r.text.slice(0, 60))));
-      check(`${dev} ${tag}: no wrapped minutes tag`, R.every(r => !r.wrapsTag), JSON.stringify(R.filter(r => r.wrapsTag).map(r => r.tag)));
-      check(`${dev} ${tag}: no Missed puzzles row of its own (they are in Tactics)`, !R.some(r => !r.blk && /Missed puzzles|חידות שפספסת/.test(r.text.slice(0, 40))));
-      check(`${dev} ${tag}: no break between the rows`, await page.$$eval('.plan .brk', b => b.length) === 0);
+      const D = await day(page);
+      check(`${dev} ${tag}: the saved choice is ${h}`, await page.evaluate(() => __ct.S.meta.dayHours) === h);
+      const shape = h === 5 ? { learn1: 75, games1: 2, learn2: 75, games2: 1 } : { learn1: 30, games1: 0, learn2: 0, games2: 0 };
+      check(`${dev} ${tag}: the day has that shape`, JSON.stringify(D.shape) === JSON.stringify(shape), JSON.stringify(D.shape));
+      check(`${dev} ${tag}: a box for every step (${D.steps})`, (await page.$$eval('.t2 .t2step', x => x.map(e => e.dataset.step))).join() === D.steps.join() && D.steps.join() === (h === 5 ? 'learn1,games1,learn2,games2' : 'learn1'));
+      check(`${dev} ${tag}: one main button`, await page.$$eval('.t2 .t2main', x => x.length) === 1);
+      const learn1 = ['warm', 'tactics', 'openings'].map(k => D.parts[k]).reduce((a, p) => a + p.used, 0);
+      console.log(`   ${tag}: ` + Object.entries(D.parts).map(([k, p]) => `${k} ${Math.round(p.used)}/${p.budget}`).join(', '));
+      check(`${dev} ${tag}: Learn 1 holds about ${shape.learn1} minutes (${Math.round(learn1)})`, Math.abs(learn1 - shape.learn1) <= 15);
+      check(`${dev} ${tag}: no block with less than 5 minutes`, Object.values(D.parts).every(p => p.blocks.every(b => b.minutes === 0 || b.minutes >= 5)), JSON.stringify(D.parts));
+      if (backup) {
+        check(`${dev} ${tag}: the review of the last lost game comes before anything (${D.kind})`, D.kind === 'review' && D.game === lastId, JSON.stringify([D.kind, D.game, lastId]));
+        check(`${dev} ${tag}: the main button says so (${await mainText(page)})`, lang === 'en' ? /^Review/.test(await mainText(page)) : /^תסקור/.test(await mainText(page)));
+      }
       if (h === 5) {
-        const t = R.find(r => r.blk === 'tactics'), g = R.find(r => r.blk === 'games');
-        check(`${dev} 5h: Tactics holds the missed puzzles`, !!t && t.sub.some(s => /\d/.test(s.t)) && (lang === 'he' || t.sub.some(s => /^Missed puzzles: \d+$/.test(s.t) && Number(s.t.match(/\d+/)[0]) >= 3)), JSON.stringify(t && t.sub));
-        check(`${dev} 5h: the last-game review is first in Your games`, !!g && g.sub.length > 0 && g.sub[0].urg && (lang === 'he' || /^Review your last loss/.test(g.sub[0].t)), JSON.stringify(g && g.sub));
-        const blocks = R.filter(r => r.blk).map(r => r.blk), order = ['calc', 'tactics', 'games', 'endgames', 'lesson', 'openings', 'play'];
-        check(`${dev} 5h: the blocks are in order (${blocks})`, blocks.every((b, i) => i === 0 || order.indexOf(b) > order.indexOf(blocks[i - 1])));
-        const mins = R.filter(r => r.blk).map(r => minOf(r.tag)), total = mins.reduce((a, b) => a + b, 0);
-        console.log(`   blocks: ${R.filter(r => r.blk).map((r, i) => r.blk + ' ' + mins[i]).join(', ')}  = ${total} min` + (await page.$('.lighter') ? '  (a lighter day)' : ''));
-        const lp = await page.evaluate(() => __ct.lastPlan.blocks.reduce((a, b) => a + b.minutes, 0) + __ct.lastPlan.free);
-        check(`${dev} 5h: the plan (minutes + free) is 300 +- 15 (${lp}); the shown tags add to ${total}`, Math.abs(lp - 300) <= 15 && total >= 285 && total <= 315);
-        // the block lines count their tasks, and the count is what the plan holds
-        const tasks = await page.evaluate(() => __ct.lastPlan.blocks.filter(b => b.minutes > 0).map(b => [b.id, __ct.PL.blockTasks(b)]));
-        check(`${dev} 5h: each line counts its tasks (${tasks.map(x => x.join(' ')).join(', ')})`, R.filter(r => r.blk).every(r => { const k = tasks.find(x => x[0] === r.blk); return k && (lang === 'he' && k[1] === 1 ? /אחת/.test(r.tag) : Number(r.tag.match(/\d+/)[0]) === k[1]); }), JSON.stringify(R.map(r => r.tag)));
-        // compact: the blocks are closed, one line each; the phone's first screen holds the Next card and 4 lines or more
-        const closed = await page.evaluate(() => [...document.querySelectorAll('.plancard .pbh')].map(h => ({ exp: h.getAttribute('aria-expanded'), body: document.getElementById('pbb-' + h.dataset.blk)?.hidden, h: Math.round(h.getBoundingClientRect().height), bottom: Math.round(h.getBoundingClientRect().bottom + window.scrollY) })));
-        check(`${dev} 5h: every block is one closed line`, closed.length > 0 && closed.every(c => c.exp === 'false' && c.body === true && c.h <= (phone ? 92 : 80)), JSON.stringify(closed));
+        const ids = Object.values(D.parts).flatMap(p => p.blocks.flatMap(b => b.ids));
+        const missed = await page.evaluate(() => (__ct.lastPlan.blocks.find(b => b.id === 'tactics')?.entries.find(e => e.id === 'missed') || { n: 0 }).n);
+        check(`${dev} 5h: the missed puzzles are in Tactics (${missed})`, !backup || missed >= 3, JSON.stringify(ids));
+        const want = { warm: ['games'], tactics: ['calc', 'tactics'], openings: ['openings'], learn2: ['endgames', 'lesson'] };
+        check(`${dev} 5h: each part holds its own blocks only`, Object.entries(D.parts).every(([k, p]) => p.blocks.every(b => want[k].includes(b.id))), JSON.stringify(D.parts));
         if (phone) {
-          const shown = closed.filter(c => c.bottom <= 844).length;
-          check(`${dev} 5h: the first phone screen shows the Next card and ${shown} block lines (4 or more)`, shown >= 4 && !!(await page.$('.hero.next')), JSON.stringify(closed.map(c => c.bottom)));
-        }
-        // a tap opens a block (its tasks and its Start), another tap closes it; one block open at a time
-        const bl = R.filter(r => r.blk), blkA = (bl[1] || bl[0]).blk, blkB = bl[2] && bl[2].blk;
-        await page.click(`.plan .pbh[data-blk="${blkA}"]`); await page.waitForTimeout(250);
-        const o1 = await page.evaluate(k => { const b = document.getElementById('pbb-' + k); return { exp: document.querySelector(`.plan .pbh[data-blk="${k}"]`).getAttribute('aria-expanded'), shown: !!b && !b.hidden && b.getBoundingClientRect().height > 0, start: !!b && !!b.querySelector(`[data-go="${k}"]`), subs: b ? b.querySelectorAll('.sub > span').length : 0 }; }, blkA);
-        check(`${dev} 5h: a tap opens ${blkA}: its tasks and its Start`, o1.exp === 'true' && o1.shown && o1.start && o1.subs > 0, JSON.stringify(o1));
-        if (blkB) {
-          await page.click(`.plan .pbh[data-blk="${blkB}"]`); await page.waitForTimeout(250);
-          check(`${dev} 5h: opening ${blkB} closes ${blkA}`, await page.evaluate(([a, b]) => document.getElementById('pbb-' + a).hidden && !document.getElementById('pbb-' + b).hidden, [blkA, blkB]));
-          await page.click(`.plan .pbh[data-blk="${blkB}"]`); await page.waitForTimeout(250);
-          check(`${dev} 5h: a second tap closes it`, await page.evaluate(b => document.getElementById('pbb-' + b).hidden, blkB));
+          const box = await page.evaluate(() => ({ btn: document.querySelector('#daygo').getBoundingClientRect().bottom, h: innerHeight }));
+          check(`${dev} 5h: the main button is on the first screen`, box.btn <= box.h, JSON.stringify(box));
         }
         await page.evaluate(() => window.scrollTo(0, 0));
         if (!phone && lang === 'en') { await full(page, 'plan-5h'); await view(page, 'today-computer'); }
         if (phone && lang === 'en') { await full(page, 'plan-phone-5h'); await view(page, 'today-phone'); }
         if (phone && lang === 'he') { await full(page, 'plan-phone-he'); await view(page, 'today-phone-he'); }
-        if (phone && lang === 'en') {
-          await openBlock(page, 'games'); await page.evaluate(() => document.querySelector('.pblock[data-block="games"]').scrollIntoView({ block: 'start' })); await page.waitForTimeout(200);
-          await view(page, 'today-block-open-phone', false);
-          await page.click('.plan .pbh[data-blk="games"]'); await page.waitForTimeout(200); await page.evaluate(() => window.scrollTo(0, 0));
-        }
       } else {
-        const blk = R.filter(r => r.blk);
-        const ok = blk.every(r => r.blk === 'openings' || r.sub.some(s => s.must));
-        check(`${dev} 30m: only Openings and must-do blocks (${blk.map(r => r.blk)})`, ok, JSON.stringify(blk.map(r => [r.blk, r.sub.map(s => s.must)])));
-        const lp = await page.evaluate(() => __ct.lastPlan.blocks.map(b => ({ id: b.id, minutes: b.minutes, cards: b.entries.filter(e => !e.must).reduce((a, e) => a + e.minutes, 0), must: b.entries.filter(e => e.must).reduce((a, e) => a + e.minutes, 0) })));
-        const cards = lp.reduce((a, b) => a + b.cards, 0), mustMin = lp.reduce((a, b) => a + b.must, 0);
-        check(`${dev} 30m: Openings <= 15 min (${cards}) and must-dos <= 15 min in all (${mustMin})`, cards <= 15 + 1e-9 && mustMin <= 15 + 1e-9);
-        check(`${dev} 30m: only the openings block has non-must time; no shown block under 5 min`, lp.every(b => (b.id === 'openings' || b.cards === 0) && (b.minutes === 0 || b.minutes >= 5)), JSON.stringify(lp));
         if (!phone && lang === 'en') await full(page, 'plan-30m');
         if (phone && lang === 'he') await full(page, 'plan-30m-he');
       }
       if (phone) { const s = await noHorizontalScroll(page); check(`${dev} ${tag}: no horizontal scroll`, s.ok, JSON.stringify(s)); }
       if (lang === 'he') {
-        // every block opened in turn: the tasks of a closed block are checked too
-        const left = await todayEnglish(page, []);
-        check(`${dev} ${tag}: the Hebrew sweep (every block opened) finds no English sentence (${left.length})`, left.length === 0, left.slice(0, 6).join(' | '));
+        const left = await visibleEnglish(page, []);
+        check(`${dev} ${tag}: the Hebrew sweep finds no English sentence (${left.length})`, left.length === 0, left.slice(0, 6).join(' | '));
       }
       check(`${dev} ${tag}: no console errors`, errs.list.length === 0, errs.list.slice(0, 3).join(' | '));
     }
@@ -124,10 +102,7 @@ export async function plan({ url, browser }) {
       });
       await redraw(page);
       const e = await page.evaluate(() => { const b = __ct.lastPlan.blocks.find(x => x.id === 'calc'); return b.entries.find(x => x.id === 'bc'); });
-      await openBlock(page, 'calc');
-      const chips = await page.evaluate(() => [...document.querySelectorAll('#pbb-calc .sub > span')].map(s => s.textContent.trim()));
-      const chip = lang === 'en' ? chips.find(t => /^Is it safe\?: \d+$/.test(t)) || '' : chips.find(t => /^האם זה בטוח\?: \d+$/.test(t)) || '';   // (as in i18n-he: "Is it safe?: ⟦0⟧")
-      check(`${dev} plan session: Today says "Is it safe?: ${e && e.planned}" (${st.due} due)`, !!e && e.planned === 4 && chip.endsWith(`: ${e.planned}`), JSON.stringify([chips, e && { n: e.n, planned: e.planned }]));
+      check(`${dev} plan session: the plan holds some of the due, not all (${e && e.planned} of ${st.due})`, !!e && e.planned > 0 && e.planned < e.n, JSON.stringify(e && { n: e.n, planned: e.planned }));
       const items0 = await page.evaluate(() => (__ct.daily().blockItems || {}).calc || 0);
       await startBlock(page, 'calc');
       await page.waitForFunction(() => /bcdrill-due/.test(location.hash) && !!document.querySelector('.topbar .cnt'), null, { timeout: 20000 });
@@ -149,16 +124,8 @@ export async function plan({ url, browser }) {
       check(`${dev} plan session: Next in plan opens the next task of the plan (${w.hash})`, w.topbar, JSON.stringify(w));
       await page.click('.topbar .x'); await page.waitForTimeout(1500);
       if (!/#today/.test(await page.evaluate(() => location.hash))) await go(page, 'today', 1500);
-      const hero = await page.evaluate(() => { const b = __ct.lastPlan.blocks.find(x => x.id === 'calc'); return { btn: document.querySelector('.hero.next [data-go]')?.textContent.trim() || '', go: document.querySelector('.hero.next [data-go]')?.dataset.go, left: b ? __ct.PL.blockLeft(b) : 0 }; });
-      check(`${dev} resume: the Next card reads "Continue · ${hero.left} left"`, hero.go === 'calc' && (lang === 'en' ? hero.btn === `Continue · ${hero.left} left` : hero.btn.includes(String(hero.left)) && /[א-ת]/.test(hero.btn)), JSON.stringify(hero));
-      // the break, once: after a block ends, before the next one starts
-      await page.evaluate(() => { const dl = __ct.daily(), b = __ct.lastPlan.blocks.find(x => x.id === 'calc'); dl.blockSecs = { ...(dl.blockSecs || {}), calc: b.minutes * 60 }; dl.lastBlk = 'calc'; });
-      await redraw(page);
-      const brk = await page.evaluate(() => ({ n: document.querySelectorAll('#brk').length, inHero: !!document.querySelector('.hero.next #brk'), between: document.querySelectorAll('.plan .brk').length, next: document.querySelector('.hero.next [data-go]')?.dataset.go }));
-      check(`${dev}: the break shows once, in the Next card, after a block ends`, brk.n === 1 && brk.inHero && brk.between === 0 && brk.next !== 'calc', JSON.stringify(brk));
-      await page.evaluate(() => { const dl = __ct.daily(), nx = document.querySelector('.hero.next [data-go]')?.dataset.go; if (nx) dl.blockSecs[nx] = 60; });
-      await redraw(page);
-      check(`${dev}: the break is gone once the next block has started`, await page.$$eval('#brk', b => b.length) === 0);
+      const nxt = await day(page);
+      check(`${dev} plan session: left halfway, the main button goes on with the plan (${nxt.kind} ${nxt.part} ${nxt.entry})`, nxt.kind === 'learn' && !!nxt.entry && !!(await page.$('#daygo')), JSON.stringify([nxt.kind, nxt.part, nxt.entry]));
       await page.evaluate(() => { __ct.forceSpots(null); __ct.S.meta.focus = null; __ct.daily().blockSecs = {}; });
       check(`${dev}: no console errors in the plan session`, errs.list.length === 0, errs.list.slice(0, 3).join(' | '));
     }
@@ -173,29 +140,30 @@ export async function plan({ url, browser }) {
         const x = S.games[i]; S.imported.add(x.id); S.reviews[x.id] = { id: x.id, flags: {}, done: false }; S.meta.startedAt = 1;
         return { id: x.id, rid: x.rid, i };
       });
-      const rated = () => page.evaluate(() => { const a = [...document.querySelectorAll('.plancard .list.plan > a.item')].find(x => /Rated games/.test(x.textContent)); return a ? { href: a.getAttribute('href'), text: a.textContent.replace(/\s+/g, ' ').trim(), wait: a.classList.contains('wait') } : null; });
+      const gate = async () => { const D = await day(page); return { kind: D.kind, game: D.game, text: await mainText(page), note: await page.evaluate(() => document.querySelector('.t2 .why')?.textContent.replace(/\s+/g, ' ').trim() || '') }; };
       await redraw(page);
-      const r0 = await rated();
-      check(`review gate: the newest imported game not reviewed holds the next rated game (${r0 && r0.text.slice(0, 60)})`, !!r0 && r0.wait && /after your last-(loss|game) review/.test(r0.text) && r0.href === '#game-' + g.rid, JSON.stringify(r0));
-      // open its review from that row, see one key moment, leave: the review is halfway
-      await page.click(`.plancard a.item[href="#game-${g.rid}"]`); await page.waitForTimeout(2500);
+      const r0 = await gate();
+      check(`review gate: the newest imported game not reviewed holds the next rated game (${r0.text}; ${r0.note})`, r0.kind === 'review' && r0.game === g.id && /^Review/.test(r0.text), JSON.stringify(r0));
+      // open its review from the main button, see one key moment, leave: the review is halfway
+      await page.click('#daygo'); await page.waitForTimeout(2500);
+      check('review gate: the main button opens that game', await page.evaluate(rid => location.hash === '#game-' + rid, g.rid));
       await page.waitForSelector('#rv-key [data-p]', { timeout: 30000 }).catch(() => {});
       const firstKey = await page.$('#rv-key [data-p]');
       if (firstKey) { await firstKey.click(); await page.waitForTimeout(2200); }
       const half = await page.evaluate(id => { const v = __ct.S.reviews[id] || {}; return { seen: (v.seen || []).length, done: !!v.done }; }, g.id);
       await page.click('.topbar .x').catch(() => {}); await page.waitForTimeout(1000); await redraw(page);
-      const r1 = await rated();
-      check(`review gate: a review left halfway (${half.seen} seen) still holds it`, half.seen >= 1 && !half.done && !!r1 && r1.wait && r1.href === '#game-' + g.rid, JSON.stringify([half, r1]));
+      const r1 = await gate();
+      check(`review gate: a review left halfway (${half.seen} seen) still holds it`, half.seen >= 1 && !half.done && r1.kind === 'review' && r1.game === g.id, JSON.stringify([half, r1]));
       // finish it: every key moment shown; then the next rated game is free
-      await page.click(`.plancard a.item[href="#game-${g.rid}"]`); await page.waitForTimeout(2500);
+      await page.click('#daygo'); await page.waitForTimeout(2500);
       await page.waitForSelector('#rv-key [data-p]', { timeout: 30000 }).catch(() => {});
       { const k = await page.$('#rv-key [data-p]'); if (k) { await k.click(); await page.waitForTimeout(1900); } }
       const reviewed = () => page.evaluate(id => !!(__ct.S.reviews[id] && __ct.S.reviews[id].done), g.id);
       for (let k = 0; k < 40; k++) { if (await reviewed()) break; const nx = await page.$('#rv-next:not([disabled]):not([hidden])'); if (!nx) break; await nx.click(); await page.waitForTimeout(1900); }
       check('review gate: the review can be finished (every key moment shown)', await reviewed());
       await page.click('.topbar .x').catch(() => {}); await page.waitForTimeout(1000); await redraw(page);
-      const r2 = await rated();
-      check(`review gate: once it is reviewed the next rated game is free (${r2 && r2.text.slice(0, 50)})`, !!r2 && !r2.wait && r2.href === '#import', JSON.stringify(r2));
+      const r2 = await gate();
+      check(`review gate: once it is reviewed the next rated game is free (${r2.text})`, r2.kind !== 'review' && r2.game !== g.id, JSON.stringify(r2));
       await page.evaluate(() => { const S = __ct.S; for (const id of window.__keptImp || []) S.imported.add(id); __ct.forceSpots(null); S.meta.focus = null; });
       check(`${dev}: no console errors in the review gate`, errs.list.length === 0, errs.list.slice(0, 3).join(' | '));
     }
@@ -220,8 +188,8 @@ export async function plan({ url, browser }) {
       check('pace: a sample inside the band (3.5 s an item) moves the pace, one outside (0.02 s) does not', inb.a > 15 && inb.a < 20 && inb.b === inb.a, JSON.stringify(inb));
       await page.evaluate(() => { __ct.S.meta.pace = { card: 20 }; const dl = __ct.daily(); dl.blockSecs = { openings: 3000 }; location.hash = 'today'; });
       await page.waitForTimeout(800); await redraw(page);
-      const R = await todayRows(page);
-      check('a block whose time is used is done: it leaves the plan (Keep going in the Done box)', !R.some(r => r.blk === 'openings') && (await page.$eval('.donebox', d => d.textContent)).includes('Keep going'), JSON.stringify(R.map(r => r.blk)));
+      const D = await day(page);
+      check('a part whose time is used is done: the main button goes on elsewhere', D.parts.openings.done && D.part !== 'openings', JSON.stringify([D.part, D.entry, D.parts.openings]));
       await page.evaluate(() => { __ct.daily().blockSecs = {}; });
       // starting a block starts its work: the Lesson block opens its placement test (while 5 lessons of puzzles are untouched) or its lesson
       await redraw(page);

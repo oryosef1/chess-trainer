@@ -56,8 +56,9 @@ const r1 = x => Math.round(x * 10) / 10;
 // Must-dos are funded first, in any block (the 30-minute day: up to 15 minutes in all); one that cannot get 5 minutes has planned 0 and counts as overflow.
 // A block's minutes include what is already done today, so the plan stays still while he works; a block with nothing left to do has exactly the minutes done.
 // maxes: { [blockId]: minutes } in place of a block's max (a dated prep that needs more of Openings)
-export function plan({ hours = 5, queues = {}, pace = {}, mustDos = [], done = {}, maxes = {}, skill = null }) {
-  const total = Math.round(hours * 60), half = total <= 30;
+// half, minBlock: js/day.js plans one part of a day at a time (a few minutes is not a 30-minute day there)
+export function plan({ hours = 5, queues = {}, pace = {}, mustDos = [], done = {}, maxes = {}, skill = null, half: halfDay, minBlock = MIN_BLOCK }) {
+  const total = Math.round(hours * 60), half = halfDay ?? total <= 30;
   queues = withSkill(queues, half ? null : skill); // the skill of the week (docs/specs/2026-12-18-skills.md): first in its block, not a must-do; never on the 30-minute day
   const info = BLOCKS.map(b0 => {
     const b = maxes[b0.id] > 0 ? { ...b0, max: maxes[b0.id] } : b0;
@@ -101,8 +102,8 @@ export function plan({ hours = 5, queues = {}, pace = {}, mustDos = [], done = {
     if (half) { if (b.id === 'openings') { const c = nd + carry; alloc = c > 0 ? Math.min(15, Math.max(c, MIN_SHOWN)) : 0; } }
     else if (nd <= 0) alloc = Math.min(Math.floor(carry), Math.max(0, b.max - b.mustMin));              // finished: exactly the minutes done
     else {
-      const want = Math.max(MIN_BLOCK, Math.min(Math.max(0, b.max - b.mustMin), nd + carry));
-      alloc = want <= remaining ? want : remaining >= MIN_BLOCK ? remaining : fl ? Math.min(want, remaining) : Math.min(Math.floor(carry), want);
+      const want = Math.max(minBlock, Math.min(Math.max(0, b.max - b.mustMin), nd + carry));
+      alloc = want <= remaining ? want : remaining >= minBlock ? remaining : fl ? Math.min(want, remaining) : Math.min(Math.floor(carry), want);
     }
     b.norm = Math.round(alloc); remaining = Math.max(0, remaining - b.norm);
   }
@@ -113,7 +114,7 @@ export function plan({ hours = 5, queues = {}, pace = {}, mustDos = [], done = {
     if (!b.entries.some(e => e.open) || remaining <= 0) continue;
     const room = cap - (b.norm + b.mustR); if (room <= 0) continue;
     const add = Math.min(room, remaining);
-    if (b.norm + b.mustMin === 0 && add < MIN_BLOCK) continue;
+    if (b.norm + b.mustMin === 0 && add < minBlock) continue;
     b.spare = add; remaining -= add;
   }
   const blocks = info.map(b => {

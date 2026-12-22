@@ -146,11 +146,12 @@ The Hebrew words are one list, `docs/he-glossary.md` (its banned words are code 
 
 ## The day plan
 
-Today is built from seven blocks (Calculation, Tactics, Your games, Endgames, Lesson, Openings, Play, in that order) that get minutes for the hours he picks
-(specs: `docs/specs/2026-12-16-day-plan.md`, `docs/specs/2026-12-19-today-plan.md`). The hours are one button in the header. Each block is one line ("3 tasks ·
-45 min", `section.pblock[data-block]`) that opens on a tap to show its tasks and its Start. A session started from the plan takes its planned count
+Today is four steps: Learn 1, rated games each reviewed straight after, Learn 2, one more game (specs: `docs/specs/2026-12-22-ui-plan.md`,
+"Step 2"; the fitting: `docs/specs/2026-12-16-day-plan.md`). One main button does the next thing. `js/day.js` (pure) maps the planner's
+queues onto the steps and picks the next one; `js/todayui.js` draws Today, the game's page (`#dayplay`) and Day done (`#daydone`). The hours
+(Settings) pick the shape of the day. A session started from the plan takes its planned count
 (`S.planCap`, `planTake`), says "3 for today (20 waiting)" and ends on "Next in plan". A prep tree's new moves (none today) come first in Openings, paced to a dated
-prep's game (`treeBudget`). `js/plan.js` is pure: `plan({ hours, queues, pace, mustDos, done })`, `ewma`, the active-time timer. `js/app.js` builds the queues in `vToday`, and every session calls `paceStart(kind, items)` / `paceStop(items)` (`resultScreen` and a route change stop it). Saved in `S.meta.dayHours`, `S.meta.pace` and `daily().blockSecs` / `blockItems`; all default safely when absent. Calculation drill A plugs in at `bcDueCount` in `vToday`. Hebrew: `js/i18n-he-plan.js`.
+prep's game (`treeBudget`). `js/plan.js` is pure: `plan({ hours, queues, pace, mustDos, done })`, `ewma`, the active-time timer. `js/app.js` builds the queues in `dayState`, and every session calls `paceStart(kind, items)` / `paceStop(items)` (`resultScreen` and a route change stop it). Saved in `S.meta.dayHours`, `S.meta.pace` and `daily().blockSecs` / `blockItems`; all default safely when absent. Calculation drill A plugs in at `bcDueCount` in `dayState`. Hebrew: `js/i18n-he-plan.js`.
 
 ## One truth about him
 
@@ -181,7 +182,7 @@ under transparent squares and restyles the boards on screen when the set or the 
 Set skins: with "Match the app to the set" on (`PREF.setSkin`, default on; Settings under Board and pieces) and one of the 20 extra sets chosen, `<html data-skin=<id>>`
 (the head script for the first paint, `applyPrefs` on a change) gives the whole app that set's colours over the look (`css/set-skins.css`, one hand-written block
 per set in plain hex, plus the looks' private colours mapped to it), the set's mode (`data-theme`; Settings -> Colours says "Set by <set>") and a display font for
-page titles, Today's headline and big numbers (`#skinfont`, a Google Fonts family with Hebrew). `SKINS` in `js/looks.js` holds each set's mode, boot colour and
+page titles, headlines and big numbers (`#skinfont`, a Google Fonts family with Hebrew). `SKINS` in `js/looks.js` holds each set's mode, boot colour and
 font; `tests/skins.test.mjs` checks every skin against the looks' contrast rules and the head script against `SKINS`; `e2e/skins.mjs` tests it (shots `skin-<id>-*`).
 
 Our own pictures (drawn in `art/`, exported by `art/export_app.py`): the weekly roast's stickers `img/stickers/<card id>.webp` (256 px), the opening crests
@@ -193,7 +194,7 @@ tree's name) and the prep page's part titles their crests; the coach sits in the
 picture swapped: `coachFig`), on end screens (`resultScreen`: proud from 80%, happy from half, thinking below) and empty states; Settings -> Comfort ->
 "Show the coach" (`PREF.coach`, default on; `body[data-coach=off]`). The effects are in `js/motion.js` (off under reduced motion, and under webdriver
 without `?motion`): the sticker's slap, sparkles on a Brilliant badge and a crack on a Blunder badge (once per move), confetti (a drill session with 80% or
-more right, a lesson's first finish or a repeat at 100%, a rank-up (once per rank), a won sparring play-out), a flame on Today when the day's plan is done; CSS animations from a few nodes, no work per frame.
+more right, a lesson's first finish or a repeat at 100%, a rank-up (once per rank), a won sparring play-out), a flame on the Day done page; CSS animations from a few nodes, no work per frame.
 The service worker caches the pictures when first used (ART), never in the precache. Tests: `tests/pics.test.mjs`, `e2e/artwire.mjs` (shots `artwire-*`);
 `node tools/perf.mjs --parts cold,fx --devices phone --runs 1` fires each effect with motion on and reports its long tasks.
 
@@ -220,7 +221,7 @@ it (`js/stats.js` `onSite`, `siteRating`, `mainSiteOf`). Tests: `tests/lichess.t
 
 From 1600×760 px (`DESK_QUERY` in `js/desk.js`; `docs/specs/2026-12-19-desktop.md`), tuned for a 3440×1440 monitor: board screens put the board top to bottom on
 the left and the top bar, text and action bar in one 72ch column on the right (the bar right under the text; the board stays left in Hebrew); lists in a session
-are one 72ch column with their bar; Today has three columns (`.today-next`, `.today-plan`, `.today-side`); Games and Me show their page in an aside beside the
+are one 72ch column with their bar; Today puts the steps beside the day's details and its button (`.t2cols`); Games and Me show their page in an aside beside the
 detail it opens (`deskSplit`/`deskAttach` in `js/app.js`: a game's summary, the weekly report and the `ME_PAGES`). Text scales with the height: every font size
 is `calc(Npx*var(--desk-scale,1))`, 1 below desktop mode, so after adding CSS with a px font size run `node tools/desk_scale.mjs` (`tests/desk.test.mjs` fails
 until then). `e2e/desktop.mjs` checks every route at 3440, 2560 and 1920 (shots `desktop-<screen>-3440[-he]`).

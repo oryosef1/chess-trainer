@@ -113,10 +113,10 @@ export async function prep({ url, browser }) {
     hits.length = 0; await go(page, `scout-chesscom-${USER}`, 2500);
     check(dev, 'a scout within 24 h is served from the kept games (no request)', hits.length === 0 && !!(await page.$('#prepfor')), hits.join(' '));
 
-    // Today: the dated prep
-    await go(page, 'today', 2500);
+    // Openings: the dated prep (it moved there from Today)
+    await go(page, 'openings', 2500);
     const t = await page.evaluate(() => { const b = document.querySelector('.prept'); return b ? { text: b.innerText, drill: !!b.querySelector('[data-pdrill]'), spar: !!b.querySelector('[data-pspar]') } : null; });
-    check(dev, 'Today: "Prep for prepfix: N lines, readiness R%" with Drill and Spar', !!t && /Prep for\s+prepfix/.test(t.text) && /\d+ lines · readiness \d+%/.test(t.text) && /The game is in 3 days/.test(t.text) && t.drill && t.spar, t && t.text);
+    check(dev, 'Openings: "Prep for prepfix: N lines, readiness R%" with Drill and Spar', !!t && /Prep for\s+prepfix/.test(t.text) && /\d+ lines · readiness \d+%/.test(t.text) && /The game is in 3 days/.test(t.text) && t.drill && t.spar, t && t.text);
     await page.evaluate(() => document.querySelector('.prept').scrollIntoView({ block: 'center' })); await sleep(page, 300);
     await shot(page, 'prep-today-phone');
 
@@ -190,12 +190,12 @@ export async function prep({ url, browser }) {
     check(dev, 'by opening: readiness on every line, no games count', bo.rows.every(r => /Readiness \d+%/.test(r) && !/his games/.test(r)), bo.rows[0]);
     const s2 = await noHorizontalScroll(page); check(dev, 'by-opening page: no sideways scroll', s2.ok, `${s2.scrollWidth}>${s2.clientWidth}`);
     await page.evaluate(() => window.scrollTo(0, 0)); await shot(page, 'prep-byopening-phone');
-    await go(page, 'today', 2500);
+    await go(page, 'openings', 2500);
     const tt = await page.evaluate(() => [...document.querySelectorAll('.prept')].map(b => b.innerText));
-    check(dev, 'by opening: the dated prep shows on Today too', tt.length === 2 && tt.some(x => /Club Najdorf/.test(x) && /The game is in 2 days/.test(x)), tt.join(' | '));
+    check(dev, 'by opening: the dated prep shows on Openings too', tt.length === 2 && tt.some(x => /Club Najdorf/.test(x) && /The game is in 2 days/.test(x)), tt.join(' | '));
     // dismissed: gone from Today
     await page.evaluate(() => document.querySelector('.prept [data-pdis]').click()); await sleep(page, 800);
-    check(dev, 'Today: × hides a prep', (await page.$$('.prept')).length === 1);
+    check(dev, 'Openings: × hides a prep', (await page.$$('.prept')).length === 1);
   });
 
   /* ---------- phone, Hebrew: the screens ---------- */
@@ -208,8 +208,8 @@ export async function prep({ url, browser }) {
     await sleep(page, 1500);
     await noEnglish(dev, 'the prep page', page, '#view');
     await page.evaluate(() => window.scrollTo(0, 0)); await shot(page, 'prep-lines-phone-he');
-    await go(page, 'today', 2500);
-    await noEnglish(dev, 'the Today block', page, '.prept');
+    await go(page, 'openings', 2500);
+    await noEnglish(dev, 'the prep card on Openings', page, '.prept');
     await go(page, 'scout', 1200);
     await noEnglish(dev, 'No username? Tell me what he plays', page, '#byop');
     await page.fill('#bname', 'Club Najdorf');
@@ -243,8 +243,8 @@ export async function prep({ url, browser }) {
       const an = await waitFor(page, () => /^#analysis/.test(location.hash), 10000);
       check(dev, 'a row opens the analysis board', an, await page.evaluate(() => location.hash));
     }
-    await go(page, 'today', 2500);
-    check(dev, 'Today shows the prep', /Prep for\s+prepfix/.test(await page.evaluate(() => document.querySelector('.prept')?.innerText || '')));
+    await go(page, 'openings', 2500);
+    check(dev, 'Openings shows the prep', /Prep for\s+prepfix/.test(await page.evaluate(() => document.querySelector('.prept')?.innerText || '')));
   });
 
   if (fails.length) console.log('\nprep failures:\n' + fails.join('\n'));

@@ -3,7 +3,7 @@
 // phone 390 px and the 3440 px monitor, English and Hebrew. Shots in e2e/shots/: reply-name-<dev>, reply-wrong-<dev>, reply-safe-<dev>, reply-end-<dev> (dev = phone, wide, phone-he, wide-he).
 //   CT_BACKUP=~/Downloads/chess-trainer-backup-2026-12-15.json CT_E2E=reply node e2e/run.mjs   (CT_ONLY=phone-en,wide-he picks variants)
 import { existsSync } from 'node:fs';
-import { launch, openApp, loadBackup, errors, noHorizontalScroll, shot, visibleEnglish, opponentNames, openBlock, todayEnglish } from './helpers.mjs';
+import { launch, openApp, loadBackup, errors, noHorizontalScroll, shot, visibleEnglish, opponentNames } from './helpers.mjs';
 
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const go = async (page, h, wait = 900) => { await page.evaluate(h => { location.hash = h; }, h); await page.waitForTimeout(wait); };
@@ -30,7 +30,7 @@ export async function reply({ url, browser }) {
     const en = lang === 'en', tag = s => `${name}: ${s}`, row = { variant: name }, t0 = Date.now();
     const { page, close } = await launch({ phone: !wide, wide, lang, baseURL: url, browser });
     const errs = errors(page);
-    const he = async where => { if (!en) for (const s of (await page.evaluate(() => location.hash)) === '#today' && await page.$('.plan .pbh') ? await todayEnglish(page, ign) : await visibleEnglish(page, ign)) englishLeft.push(`${name} ${where}: ${s}`); };
+    const he = async where => { if (!en) for (const s of await visibleEnglish(page, ign)) englishLeft.push(`${name} ${where}: ${s}`); };
     const scroll = async where => { const s = await noHorizontalScroll(page); check(s.ok, tag(`horizontal scroll at ${where}: ${s.scrollWidth}>${s.clientWidth}`)); };
     const look = async (where, shotName = null) => { await he(where); await scroll(where); if (shotName) await shot(page, shotName); };
     // the sentences in both languages
@@ -43,11 +43,9 @@ export async function reply({ url, browser }) {
       check(pool.n >= 50 && pool.games >= 20 && /capture/.test(pool.kinds), tag('the pool is not empty: ' + JSON.stringify(pool)));
       row.pool = pool.n;
       check(await waitFor(page, () => __ct.S.meta.rcPoolN > 0, 30000), tag('the background count of the pool fills S.meta.rcPoolN'));
-      await go(page, 'today', 1800); await openBlock(page, 'calc');
+      await go(page, 'today', 1800);
       const calcE = await page.evaluate(() => (__ct.lastPlan.blocks.find(b => b.id === 'calc') || { entries: [] }).entries.map(e => `${e.id}:${e.n}`).join(','));
       check(/,rc:0,rcnew:5,/.test(calcE), tag(`Today's Calculation block holds 5 new positions of the drill (${calcE})`));
-      const td = await text(page);
-      if (en) check(/Check his reply, new: 5/.test(td), tag('Today shows the row "Check his reply, new: 5"')); else check(/בדוק את התשובה שלו, חדשים: 5/.test(td), tag('Today shows the Hebrew row'));
       await look('today');
       await go(page, 'tr-calc', 900);
       const tr = await text(page); check(en ? /Check his reply/.test(tr) && /Find his punishing answer before you move/.test(tr) : /בדוק את התשובה שלו/.test(tr), tag('the Calculation hub lists the drill'));

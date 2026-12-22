@@ -53,17 +53,12 @@ export async function he({ url, browser }) {
   }
 
   // the main screens (the ones with a name are the pictures Bini sees most)
-  const SHOTS = { today: 'today', train: 'train', games: 'games', me: 'me', settings: 'settings', lessons: 'lessons', openings: 'openings', endgames: 'endgames', roast: 'roast', analysis: 'analysis', 'me-spots': 'skills', spar: 'spar', dragon: 'opening-tree', import: 'import' };
-  const routes = 'today,train,openings,games,me,settings,dragon,white,dtree,grtree,najdorf,spar,scout,surprise,lessons,endgames,tactics,rush,vision,blind,models,trades,rookend,refute,convert,deck,play,analysis,week,roast,trophies,villains,me-spots,me-weeks,me-ratings,me-level,me-lines,me-data,import,boss,patterns,tr-mine,tr-calc,tr-openings,tr-endgames,tr-tactics,tr-play'.split(',');
+  const SHOTS = { today: 'today', dayplay: 'dayplay', daydone: 'daydone', extras: 'extras', puzzles: 'puzzles', train: 'train', games: 'games', me: 'me', settings: 'settings', lessons: 'lessons', openings: 'openings', endgames: 'endgames', roast: 'roast', analysis: 'analysis', 'me-spots': 'skills', spar: 'spar', dragon: 'opening-tree', import: 'import' };
+  const routes = 'today,dayplay,daydone,extras,puzzles,train,openings,games,me,settings,dragon,white,dtree,grtree,najdorf,spar,scout,surprise,lessons,endgames,tactics,rush,vision,blind,models,trades,rookend,refute,convert,deck,play,analysis,week,roast,trophies,villains,me-spots,me-weeks,me-ratings,me-level,me-lines,me-data,import,boss,patterns,tr-mine,tr-calc,tr-openings,tr-endgames,tr-tactics,tr-play'.split(',');
   for (const r of routes) {
     await go(page, r, r === 'today' ? 2200 : 1100);
     await see(r, SHOTS[r] ? `he-${SHOTS[r]}-phone` : null);
   }
-  // Today: every block open in turn
-  await go(page, 'today', 2200);
-  for (const b of await page.evaluate(() => [...document.querySelectorAll('.plan .pbh')].map(h => h.dataset.blk))) { await click(`.plan .pbh[data-blk="${b}"]`, 350); await see('today#' + b); }
-  await page.evaluate(() => { document.querySelector('#hrsbtn')?.click(); }); await page.waitForTimeout(300); await see('today#hours');
-
   // the lessons (every step type, wrong and right answers), the drills, the endgames, the game reviews (labels, key moments, the line, Retry): the sweep of fixb, read by this file as well
   const SHOT_AT = [[/^lesson-.*#step0$/, 'lesson'], [/#session$/, 'drill'], [/^game$/, 'game-summary'], [/^game-review$/, 'review'], [/^game-review#line$/, 'line'], [/^game-review#retry$/, 'retry'], [/^lesson-histhreats$/, 'threats']];
   const shotDone = new Set();

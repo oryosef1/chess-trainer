@@ -63,6 +63,7 @@ function mg(path, b, o, t) {
   if (typeof o === 'number' && typeof t === 'number') {
     if (COUNTERS.has(path) && typeof b === 'number' && o >= b && t >= b) return b + (o - b) + (t - b);
     if (MAXED(path)) return Math.max(o, t);
+    if (/^learnDays\./.test(path)) return Math.min(o, t); // the day's learning was first done at the earlier time (js/day.js, the streak)
     return o;
   }
   if (o === undefined) return t; // (only the other side has it, and it changed it: kept)

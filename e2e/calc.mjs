@@ -4,7 +4,7 @@
 //   CT_BACKUP=~/Downloads/chess-trainer-backup-2026-12-15.json node e2e/calc.mjs      (CT_ONLY=phone-en,computer-he picks variants)
 import { chromium } from 'playwright';
 import { existsSync } from 'node:fs';
-import { launch, openApp, loadBackup, errors, noHorizontalScroll, shot, visibleEnglish, opponentNames, openBlock, startBlock, todayEnglish } from './helpers.mjs';
+import { launch, openApp, loadBackup, errors, noHorizontalScroll, shot, visibleEnglish, opponentNames, startBlock, planBlock } from './helpers.mjs';
 
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const go = async (page, h, wait = 900) => { await page.evaluate(h => { location.hash = h; }, h); await page.waitForTimeout(wait); };
@@ -48,8 +48,8 @@ const askInfo = page => page.evaluate(async () => {
 const settled = page => waitFor(page, () => !!document.querySelector('#nx') && !!document.querySelector('#msg.ok, #msg.bad'), 15000);
 
 // the English that is still showing in Hebrew mode (names and moves ignored)
-async function leftover(page, where, sink, ign) {   // (on Today every block is opened in turn: their tasks are checked too)
-  for (const s of (await page.evaluate(() => location.hash)) === '#today' && await page.$('.plan .pbh') ? await todayEnglish(page, ign) : await visibleEnglish(page, ign)) sink.push(`${where}: ${s}`);
+async function leftover(page, where, sink, ign) {   // (: their tasks are checked too)
+  for (const s of await visibleEnglish(page, ign)) sink.push(`${where}: ${s}`);
 }
 
 // the lesson, end to end. -> the lesson ended on the summary and the practice button
@@ -283,9 +283,10 @@ export async function calc({ url, browser }) {
         const n = await page.evaluate(() => { const P = __ct.bcPoolNow(); for (const it of P.blunders.slice(20, 32)) __ct.S.deck[it.id] = { id: it.id, kind: 'bc', gameId: it.gameId, ply: it.ply, due: __ct.localDate(), step: -1, reps: 0, lapses: 0 }; return __ct.dueItems('bc').filter(d => __ct.S.byId[d.gameId]).length; });
         const ms = await page.evaluate(() => { const t = performance.now(); for (let i = 0; i < 20; i++) __ct.bcCounts; return 0; });
         void ms;
-        await go(page, 'train', 600); await go(page, 'today', 1800); await openBlock(page, 'calc');   // (its tasks show once the block is open; it stays open)
-        const t = await text(page);
-        if (full) check(new RegExp(`Is it safe\\?: ${n}`).test(t), tag('the Calculation block lists "Is it safe?: ' + n + '"'));
+        await go(page, 'train', 600); await go(page, 'today', 1800);
+        const calcIds = async () => Object.fromEntries((await planBlock(page, 'calc') || []).map(x => [x.id, x]));   // (the plan behind Today's Tactics)
+        const e1 = await calcIds();
+        if (full) check(e1.bc?.n === n, tag('the Calculation block holds the ' + n + ' due blunder checks: ' + JSON.stringify(e1.bc)));
         await he('today with blunder checks'); await scroll('today');
         if (full) await shot(page, `today-calc-block-${sfx}`);
         const cost = await page.evaluate(() => { const t0 = performance.now(); for (let i = 0; i < 50; i++) __ct.dueItems('bc').filter(d => __ct.S.byId[d.gameId]).length; return (performance.now() - t0) / 50; });
@@ -296,8 +297,8 @@ export async function calc({ url, browser }) {
         /* with nothing due: the lesson row first (once), then one new drill A session a day, in that order */
         await page.evaluate(() => { const t = __ct.addDays(__ct.localDate(), 5); for (const d of Object.values(__ct.S.deck)) if (d.kind === 'bc') d.due = t; delete __ct.S.deck['l-bcheck']; __ct.daily().bcNew = false; });
         await go(page, 'train', 600); await go(page, 'today', 1800);
-        const t2 = await text(page);
-        if (full) check(/Lesson: The blunder check/.test(t2) && /Is it safe\?: \d+ new/.test(t2) && !/Is it safe\?: \d+\s/.test(t2.replace(/Is it safe\?: \d+ new/, '')), tag('the Calculation block shows the lesson row and the new drill A row'));
+        const e2 = await calcIds();
+        if (full) check(e2.bclesson?.n === 1 && e2.bcnew?.n > 0 && !e2.bc?.n, tag('the Calculation block holds the lesson and the new drill A items: ' + JSON.stringify([e2.bc, e2.bclesson, e2.bcnew])));
         const order = await page.evaluate(() => (__ct.lastPlan.blocks.find(b => b.id === 'calc') || { entries: [] }).entries.map(e => e.id).join(','));
         check(order === 'bc,bclesson,bcnew,thrlesson,thr,thrnew,rc,rcnew,bforce,calc,swaplesson,swap,swapnew,calcnew', tag('the Calculation block order (drill A first, His threats after its new row, then drill B): ' + order));
         await he('today lesson and new rows'); await scroll('today 2');
@@ -310,14 +311,14 @@ export async function calc({ url, browser }) {
         check(await waitFor(page, () => /bcdrill-new/.test(location.hash) && !!document.body.dataset.bc, 8000), tag('then it opens a new drill A session'));
         check(await page.evaluate(() => !!__ct.daily().bcNew), tag('the new session is counted for today'));
         await go(page, 'train', 600); await go(page, 'today', 1800);
-        check(!/new/.test((await text(page)).match(/Is it safe\?: [^\n]*/g)?.join(' ') || ''), tag('after that session the new row is gone for today'));
+        check(!(await calcIds()).bcnew?.n, tag('after that session the new items are gone for today'));
         /* drill B "Forcing moves first": 5 a day in the Calculation block, after drill A; starting the block opens a session of 5 */
         // His threats comes between drill A and drill B: its day is done here (10 answered), so the block goes on to drill B
         await page.evaluate(() => { __ct.daily().bforce = 0; __ct.daily().thr = 10; __ct.daily().rc = 5; __ct.S.deck['l-histhreats'] = { id: 'l-histhreats', kind: 'lesson', lesson: 'histhreats', due: __ct.addDays(__ct.localDate(), 3), step: 1, reps: 1, lapses: 0 }; });
         await go(page, 'train', 600); await go(page, 'today', 1800);
         const bfe = await page.evaluate(() => (__ct.lastPlan.blocks.find(b => b.id === 'calc') || { entries: [] }).entries.find(e => e.id === 'bforce'));
         check(!!bfe && bfe.n === 5 && bfe.planned > 0, tag('drill B is planned: ' + JSON.stringify(bfe && { n: bfe.n, planned: bfe.planned })));
-        if (full) check(/Forcing moves first: \d/.test(await text(page)), tag('the Calculation block lists "Forcing moves first"'));
+        if (full) check((await calcIds()).bforce?.planned > 0, tag('the Calculation block plans "Forcing moves first"'));
         await he('today drill B row');
         await startBlock(page, 'calc'); await sleep(1500);
         check(await waitFor(page, () => /^#bforce-\d/.test(location.hash) && !!document.querySelector('#bdone'), 30000), tag('starting the block opens drill B'));

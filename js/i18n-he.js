@@ -1,4 +1,5 @@
 import { HE_LESSONS } from './i18n-he-lessons.js';
+import { HE_TODAY } from './i18n-he-today.js';
 import { HE_CARO } from './i18n-he-caro.js';
 import { HE_DTREE } from './i18n-he-dtree.js';
 import { HE_WHITE } from './i18n-he-white.js';
@@ -172,4 +173,5 @@ Object.assign(S, HE_ROOKC); // the rook-endgame course (js/rookc*.js, js/i18n-he
 Object.assign(S, HE_PERSBOT); // Play a person (js/persbottext.js)
 Object.assign(S, HE_EXPLORER); // the opening explorer panel (js/explorer.js)
 Object.assign(S, HE_READY); // the calendar reminder and Delete my data (2026-12-19)
+Object.assign(S, HE_TODAY); // the day in four steps and the four tabs (docs/specs/2026-12-22-ui-plan.md): last, so its words win
 export const HE = S;

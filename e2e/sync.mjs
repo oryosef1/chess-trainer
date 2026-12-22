@@ -109,6 +109,9 @@ export async function sync({ url, browser }) {
 
       /* done: ready, the list updates, the pill opens its game */
       check(await waitFor(page, () => !!document.querySelector('#syncslot #syncready'), 240000), tag('the pill ends "ready"'));
+      // Today's main button says it already when the next step is that review, so the pill is read and used on Games then
+      const byButton = await page.evaluate(() => document.querySelector('#view .t2')?.dataset.next === 'review');
+      if (byButton) { check(await page.evaluate(() => getComputedStyle(document.querySelector('#syncready')).display === 'none' && !!document.querySelector('#daygo')), tag('Today offers the review on its main button')); await go(page, 'games', 1000); }
       const rt = await page.evaluate(() => document.querySelector('#syncslot')?.innerText || '');
       check(lang === 'he' ? /המשחק שלך נגד[^]*מוכן/.test(rt) : /Your game vs[^]*is ready/.test(rt), tag('ready text: ' + rt.replace(/\n/g, ' ')));
       await he('Today with the ready pill'); await scroll('Today with the ready pill');
@@ -119,7 +122,7 @@ export async function sync({ url, browser }) {
       check(await waitFor(page, () => !!window.__ct.skillFacts()['9900112233'] && !!(window.__ct.peekSaved('games', '9900112233') || {}).skf, 60000), tag('its skill facts are made and stored with it (js/skills.js)'));
       await go(page, 'games', 1000); await he('Games'); await scroll('Games');
       check(await page.evaluate(() => !!document.querySelector('a[href^="#game-"][href*="9900112233"]')), tag('the Games list has the new game'));
-      await go(page, 'today', 900);
+      await go(page, byButton ? 'games' : 'today', 900);
       await page.click('#syncready'); await sleep(1500);
       check(await page.evaluate(() => /^#game-9900112233$/.test(location.hash)), tag('tapping the pill opens the game'));
       check(await page.evaluate(() => (document.querySelector('#view')?.innerText || '').length > 200), tag('the game screen has content'));
@@ -176,6 +179,7 @@ async function whenCases({ url, browser, lang, data, known, tpl, user }) {
     await page.goto(`${url}/?dev&sync#today`);
     await page.waitForFunction(() => window.__boot === '' && document.querySelector('#view')?.children.length > 0, null, { timeout: 30000 });
     await sleep(600); await loadBackup(page, file);
+    await go(page, 'games', 700);   // the line is read on Games: Today shows it only when a check failed
 
     /* the start: a game appears although the synced meta says another device fetched a minute ago */
     check(await waitFor(page, () => __ct.S.queue.some(g => g.id === '9900112244') || __ct.S.games.some(g => g.id === '9900112244'), 30000), 'the new game is found at the start although the synced meta says a fetch a minute ago');
@@ -222,7 +226,7 @@ async function whenCases({ url, browser, lang, data, known, tpl, user }) {
     /* Paste a game: the Import screen with its paste box open */
     await page.click('#chkpaste'); await sleep(900);
     check(await page.evaluate(() => location.hash === '#import' && document.querySelector('#paste')?.closest('details')?.open && document.activeElement?.id === 'paste'), 'Paste a game opens the Import screen\'s paste box');
-    await go(page, 'today', 700);
+    await go(page, 'games', 700);
 
     /* a failing Chess.com shows the note, which is the button; a good answer clears it */
     mode = 'fail'; h0 = hits; await page.click('#chknow'); await settle();
@@ -231,8 +235,9 @@ async function whenCases({ url, browser, lang, data, known, tpl, user }) {
     const bad = await page.evaluate(() => { const b = document.querySelector('#chk .chkbad'); return !!b && b.tagName === 'BUTTON' && b.classList.contains('ghost'); });
     check(bad, 'the note is a ghost button');
     if (lang === 'he') { const eng = await visibleEnglish(page, [...opponentNames(), OPP.toLowerCase()]); check(!eng.length, 'English left on the failed line: ' + eng.slice(0, 4).join(' || ')); }
+    await go(page, 'today', 900);
+    check(/503|ענה/.test(await line()) && await page.evaluate(() => !!document.querySelector('#chk .chkbad')?.offsetParent), 'Today shows the same note: ' + await line());
     await go(page, 'games', 900);
-    check(/503|ענה/.test(await line()), 'the Games page shows the same note: ' + await line());
     mode = 'offline'; await page.click('#chknow'); await settle(); t = await line();
     check(lang === 'he' ? /אין חיבור ל־Chess\.com/.test(t) : t.startsWith('Could not reach Chess.com — tap to try again'), 'offline shows: ' + t);
     mode = 'hang'; await page.evaluate(() => { __ct.S.fetchMs = 1000; }); await page.click('#chknow'); await waitFor(page, () => !__ct.S.sync.fetching, 15000); t = await line();
