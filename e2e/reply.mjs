@@ -81,7 +81,7 @@ export async function reply({ url, browser }) {
       check(st.has && S_.strip.test(st.text) && st.vis, tag('the strip of three questions is shown: ' + JSON.stringify(st)));
       if (!wide) check(st.sBottom <= st.bTop + 1, tag(`the strip is above the board: ${st.sBottom} <= ${st.bTop}`));
       const prompt0 = await page.evaluate(() => document.querySelector('#prompt').textContent);
-      check(en ? /^You want .+\. What is his best answer\?$/.test(prompt0) : /אתה רוצה לשחק/.test(prompt0), tag('the prompt asks "You want to play X": ' + prompt0));
+      check(en ? /^You want .+\. What is his best answer\?$/.test(prompt0) : /אתה רוצה .+ מה תשובתו הטובה/.test(prompt0), tag('the prompt asks "You want to play X": ' + prompt0));
       check(await arrows(page) >= 1, tag('the ghost arrow of his played move is drawn'));
       check(await ready(page), tag('the move is played and his answer can be moved'));
       const after = await page.evaluate(() => { const a = __ct.rcAsking, g = __ct.S.byId[a.gameId]; return { turn: __tb.chess.turn(), me: g.color, last: __tb.chess.history({ verbose: true }).length }; });

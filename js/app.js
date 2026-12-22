@@ -4655,9 +4655,9 @@ function pieceRun(run, sess, done) {
   }
   // the move and its reason: one sentence here, the rest (your game's note, the other reason) under "Show me"
   function answerShown(word, why, bad, note = '') {
-    const one = oneLine(bad ? bad.why : why);
+    const one = oneLine(trNow(bad ? bad.why : why || '')); // translated whole, then cut: the dictionary has no half entries
     const box = (text, label, cls = '') => (text ? `<div class="helpbox${cls}"><p><b>${label}</b></p><p>${esc(text)}</p></div>` : '');
-    const rest = note + (why && why !== one ? box(why, `${esc(heLabel(k))} (your move)`) : '') + (bad ? box(bad.why, `${esc(wrong[wrong.length - 1])}?`, ' warn') : '');
+    const rest = note + (why && trNow(why) !== one ? box(why, `${esc(heLabel(k))} (your move)`) : '') + (bad ? box(bad.why, `${esc(wrong[wrong.length - 1])}?`, ' warn') : '');
     bsSet(view, 'wrong', { msg: word, say: one || `The move is ${moves[k]}. Play it.`, why: moreBox(rest), small: one ? `Play ${moves[k]}.` : '', act: btns(rest && ['more', 'Show me', 'alt']) });
     wireMore(view);
   }
@@ -4833,7 +4833,7 @@ function piece(P0, mode, done) {
         board.enable(T.side); if (NAVP) NAVP(); return;
       }
       sfx.bad(); if (isLead()) leadSlips++; else errors++; // a lead-in slip shows the move and counts for nothing
-      const why = P.why[moves[k]], one = oneLine(why), rest = why && why !== one ? `<div class="helpbox"><p>${esc(why)}</p></div>` : '';
+      const why = P.why[moves[k]], one = oneLine(trNow(why || '')), rest = why && trNow(why) !== one ? `<div class="helpbox"><p>${esc(why)}</p></div>` : '';
       bsSet(view, 'wrong', { say: one || `The move is ${moves[k]}. Play it.`, why: moreBox(rest), act: btns(rest && ['more', 'Show me', 'alt']) });
       wireMore(view);
       await board.set(fenAt(k), false); if (k > 0) board.lastMove(ucis[k - 1]); board.arrow(ucis[k], 'good'); board.enable(T.side); if (NAVP) NAVP();
@@ -5106,7 +5106,7 @@ function tradeStep(list, i, right) {
   board = new Board($('#b'), { fen: x.fen, orientation: me });
   const tu = new Chess(x.fen).move(x.tradeSan); board.arrow(tu.from + tu.to, 'info');
   $('#prompt').textContent = `${me === 'w' ? 'White' : 'Black'} to move. ${x.tradeSan} trades off the last pieces. Is the pawn ending good for you?`;
-  $('#act').innerHTML = btns(['no', 'No, keep the pieces', 'alt'], ['yes', 'Yes, trade']);
+  $('#act').innerHTML = btns(['no', 'No, keep them', 'alt'], ['yes', 'Yes, trade']);
   const answer = async said => {
     const ok = said === x.yes;
     const id = 'd-' + x.id, item = S.deck[id] || { id, kind: 'trd', due: localDate(), step: -1, reps: 0, lapses: 0 };

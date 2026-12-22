@@ -41,6 +41,8 @@ const measure = page => page.evaluate(() => {
   return {
     words: words.length, text: words.join(' '), main: buttons.filter(b => !b.matches('.alt, .ghost')).length, quiet: buttons.filter(b => b.matches('.alt, .ghost')).length,
     sizes: [...sizes].sort((a, b) => b - a).join('/'), badSize: badSize.slice(0, 3), board: [r.x, r.y + scrollY, r.width, r.height].map(Math.round).join(','),
+    clipped: buttons.filter(b => b.scrollWidth > b.clientWidth + 1).map(b => b.textContent.trim()),
+    english: document.documentElement.lang === 'he' || document.documentElement.classList.contains('rtl') ? [...new Set(texts)].map(e => e.textContent).filter(t => /\b[A-Za-z]{3,} [a-z]{2,}\b/.test(t)).slice(0, 3) : [],
     under, scroll: phone ? Math.max(0, document.documentElement.scrollHeight - innerHeight) : 0, edges: !phone || (Math.round(r.x) === 0 && Math.round(r.width) === innerWidth),
     cut: !!title && (title.scrollWidth > title.clientWidth + 1), side: document.documentElement.scrollWidth > innerWidth + 1,
   };
@@ -53,7 +55,7 @@ export async function uirules({ url, browser: given } = {}) {
   for (const [name, W, H] of DEVICES) for (const lang of ['en', 'he']) {
     const dev = `${name}-${lang}`;
     if (process.env.CT_ONLY && !process.env.CT_ONLY.split(',').includes(dev)) continue;
-    const L = await launch({ phone: W < 760, lang, baseURL: url, browser });
+    const L = await launch({ phone: W < 760, lang, baseURL: url, browser, scheme: process.env.CT_SCHEME || undefined }); // CT_LOOK, CT_SCHEME=dark: the other looks
     const { page } = L, errs = errors(page);
     await page.setViewportSize({ width: W, height: H });
     let boards = null, screen = '';
@@ -72,6 +74,8 @@ export async function uirules({ url, browser: given } = {}) {
       if (m.under.length) fail(id, `under the bottom bar: ${m.under.join(' | ')}`);
       if (m.scroll > 1 && !(st === 'more')) fail(id, `the page scrolls ${m.scroll}px`);
       if (m.cut) fail(id, 'the title is cut');
+      if (m.english.length && id !== 'learn guided') fail(id, `English in Hebrew: ${m.english.join(' | ')}`);
+      if (m.clipped.length) fail(id, `a button's words are cut: ${m.clipped.join(' | ')}`);
       if (m.side) fail(id, 'sideways scroll');
     };
     const go = async hash => { await page.evaluate(() => { location.hash = 'today'; }); await sleep(500); await page.evaluate(h => { location.hash = h; }, hash); await sleep(900); };

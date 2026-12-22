@@ -7,7 +7,7 @@ export const HE_REPLY = {
   'My captures': 'הלקיחות שלי',
   'His checks & captures': 'השחים והלקיחות שלו',
   'Before every move, ask three questions': 'לפני כל מסע תשאל שלוש שאלות',
-  'You want ⟦0⟧. What is his best answer?': 'אתה רוצה לשחק ⟦0⟧. מה התשובה הכי טובה שלו?',
+  'You want ⟦0⟧. What is his best answer?': 'אתה רוצה ⟦0⟧. מה תשובתו הטובה?',
   'Is ⟦0⟧ safe?': 'האם ⟦0⟧ בטוח?',
   'Not safe': 'לא בטוח',
   'Yes, it is safe.': 'כן, זה בטוח.',
