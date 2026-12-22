@@ -173,11 +173,11 @@ export async function flow({ url, browser }) {
   if (on('T2')) {
     for (const first of ['settings', 'week']) {
       await page.goto('about:blank'); await page.goto(`${url}/?dev#${first}`); await page.waitForFunction(() => window.__boot === '' && document.querySelector('#view')?.children.length > 0, null, { timeout: 30000 }); await sleep(800);
-      await page.click('.topbar .x'); await sleep(900);
+      await page.click('.topbar .x, #view .t2back'); await sleep(900);
       const a = await where(page);
       await page.goBack(); await sleep(900);
       const b = await where(page);
-      await page.click('.topbar .x'); await sleep(900);
+      await page.click('.topbar .x, #view .t2back'); await sleep(900);
       const c = await where(page);
       check(`T2 #${first}: ‹ goes to Me, Back returns, ‹ again goes to Me and the app stays open`, a.hash === '#me' && b.hash === '#' + first && c.hash === '#me' && page.url().startsWith(url), JSON.stringify([a.hash, b.hash, c.hash, page.url()]));
     }

@@ -87,7 +87,7 @@ test('every English line of the pages has its Hebrew', () => {
 
 test('js/app.js: the old addresses still land, and the shell has the module', () => {
   const read = f => readFileSync(new URL('../' + f, import.meta.url), 'utf8');
-  assert.ok(read('js/app.js').includes("else if (h === 'me-data') location.replace('#settings-data')"));
+  assert.match(read('js/app.js'), /else if \(h === 'me-data'\) \(FROM === 'settings-data' \? history\.back\(\) : location\.replace\('#settings-data'\)\)/);
   assert.ok(read('sw.js').includes("'./js/settingsui.js'"));
   assert.ok(read('index.html').includes('href="js/settingsui.js"'));
 });
