@@ -78,16 +78,25 @@ main:has(> .t2){padding:8px 16px calc(var(--tabs-h) + env(safe-area-inset-bottom
 #hrsset button{min-height:44px}
 #me-top a.lvtag{display:inline-flex;align-items:center;justify-content:flex-end;min-width:44px;min-height:44px}   /* (the way to Level and rank) */
 
+/* Your week (#weekly), and its one quiet line on Today */
+a.t2week{display:flex;justify-content:space-between;align-items:center;gap:8px;min-height:44px;padding:0 14px;border-radius:var(--r);background:var(--surface);box-shadow:inset 0 0 0 1.5px var(--line-2);color:var(--ink);font-weight:600;text-decoration:none}
+.t2 .wkdates{font-size:calc(14px*var(--desk-scale,1));color:var(--soft)}
+.wklines{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:8px}
+.wklines li{padding:16px 14px;border-radius:var(--r);background:var(--surface);box-shadow:inset 0 0 0 1px var(--line);font-size:calc(20px*var(--desk-scale,1));line-height:1.35;text-wrap:pretty}
+.wklines li[data-part=cost]{box-shadow:inset 0 0 0 2px var(--line-2);font-weight:600}
+.t2[data-page=weekly] .t2act .t2quiet{display:block;margin:4px auto 0}
+#wk-short{margin:8px 0}
+
 /* short phones: tighter, so the day still fits */
 @media (max-height:700px){
   .t2cols,.t2one{gap:6px}.t2info,.t2day{gap:6px}.t2steps{gap:6px}.t2step{padding:8px 14px}.t2step.now{padding:10px 14px}.t2parts{margin-top:2px}.t2parts li{padding:3px 0}
   .t2act{padding:4px 16px}.t2 .t2main{min-height:44px}
 }
 @media (max-width:999px){
-  body:has(main#view > .t2[data-page=dayplay],main#view > .t2[data-page=daydone]) .tabs{display:none}
-  main:has(> .t2[data-page=dayplay],> .t2[data-page=daydone]){padding-bottom:env(safe-area-inset-bottom)}
-  .t2[data-page=dayplay],.t2[data-page=daydone]{min-height:calc(100svh - 8px - env(safe-area-inset-bottom))}
-  .t2[data-page=dayplay] .t2act,.t2[data-page=daydone] .t2act{bottom:env(safe-area-inset-bottom)}
+  body:has(main#view > .t2[data-page=dayplay],main#view > .t2[data-page=daydone],main#view > .t2[data-page=weekly]) .tabs{display:none}
+  main:has(> .t2[data-page=dayplay],> .t2[data-page=daydone],> .t2[data-page=weekly]){padding-bottom:env(safe-area-inset-bottom)}
+  .t2[data-page=dayplay],.t2[data-page=daydone],.t2[data-page=weekly]{min-height:calc(100svh - 8px - env(safe-area-inset-bottom))}
+  .t2[data-page=dayplay] .t2act,.t2[data-page=daydone] .t2act,.t2[data-page=weekly] .t2act{bottom:env(safe-area-inset-bottom)}
   body:has(main#view > .t2) .savestate{bottom:calc(var(--tabs-h) + env(safe-area-inset-bottom) + 112px)}   /* above the button and its reason */
 }
 
@@ -101,7 +110,7 @@ main:has(> .t2){padding:8px 16px calc(var(--tabs-h) + env(safe-area-inset-bottom
   .t2[data-page=today] .t2info{grid-column:2;grid-row:1}
   .t2[data-page=today] .t2act{grid-column:2;grid-row:2;position:static;margin:0;padding:0;border:0;background:none}
   .t2[data-page=today] .t2quiet{align-self:flex-start}
-  main > .t2[data-page=dayplay],main > .t2[data-page=daydone]{max-width:520px}
-  .t2[data-page=dayplay] .t2act,.t2[data-page=daydone] .t2act{position:static;margin:8px 0 0;padding:0;border:0;background:none}
+  main > .t2[data-page=dayplay],main > .t2[data-page=daydone],main > .t2[data-page=weekly]{max-width:520px}
+  .t2[data-page=dayplay] .t2act,.t2[data-page=daydone] .t2act,.t2[data-page=weekly] .t2act{position:static;margin:8px 0 0;padding:0;border:0;background:none}
 }
 
