@@ -17,11 +17,11 @@ It started on 2026-12-18 as a prep tree for one game against a Najdorf player, a
 piece ids (`nj-*`) stay, because a card's id holds the tree key: `tests/fixtures/najdorf-ids.json` pins the ids his progress is saved under. It goes with
 his White (`js/repcat.js`: `white.with`), in the White slot, so games go to it from 2.Nf3 on (`treeForGame` looks at three plies first).
 The **Alapin** (2.c3, the `w-al-*` pieces of `js/white.js`) left his daily plan the same day: `applyRep` moves it to `TREES.white.parked`, where its lines can
-still be opened and read, its progress stays saved, and nothing from it comes up (no new moves, no due moves, no spar). The card "The Alapin (2.c3)" on the
-Openings page has the switch "In your daily plan" (`S.meta.alapinOn`) that puts it back.
+still be opened and read, its progress stays saved, and nothing from it comes up (no new moves, no due moves, no spar). Under "More" on the Openings tab,
+"The Alapin (2.c3)" has the switch "In your daily plan" (`S.meta.alapinOn`) that puts it back.
 
 A prep tree (none today) is for one game against one opponent, next to the repertoire, not in it: a `TREES` entry with `prep: true`, `slot: 'prep'` and its key
-in `PREP_KEYS`. It gets its own card under Prep on the Openings page and a switch (`S.meta.prepOff[key]`, default on) that puts it in the daily plan
+in `PREP_KEYS`. It gets its own row on the Openings tab (with its switch under "More"): a switch (`S.meta.prepOff[key]`, default on) that puts it in the daily plan
 (`planTrees()`) or leaves it out (`activeTrees()` is the repertoire, `allTrees()` adds the preps).
 
 The Open Sicilian is checked like the other trees, and the result kept for the unit test; `tools/check_open_sicilian.py` checks the claims in its texts (the claims are in `tools/open_sicilian_claims.py`: a new or changed sentence needs a claim there, or the check fails):
@@ -35,6 +35,17 @@ Check them with `tools/check.py js/dragon.js BINI_DRPIECES b --sf --only <ids>`.
 The Smith-Morra Gambit (1.e4 c5 2.d4 cxd4 3.c3) is one group of seven pieces, `ad-morra*`: Or accepts with 3...dxc3 (Stockfish: -0.2 for White, against +0.1 for 3...e5 and +0.1 for 3...Nf6), and the pieces cover 4.Nxc3 Nc6 5.Nf3 d6 with 6.Bc4, 6.Bf4, 6.Bg5 and 6.Bb5, and 4.Bc4. The game note from his rapid game of 20 December 2026 (3...e5, 7...h6? instead of 7...dxc3) is the `trap` of `ad-morra`; it reads the same for Bini, who shares the pieces.
 `ad-6nxc6-bg5` (6.Nxc6 bxc6 7.Be3 Nf6 8.Bc4 e6 9.Bg5 h6) teaches "Bg5 pins Nf6, so check e4-e5 before ...d5": Stockfish d18 has 9...d5? at +4.3 for White (10.e5!) and 9...h6 at +0.5 for Black; the game note on it is his game 190173261512, where White missed 10.e5 with 10.exd5. Bini reaches it through 5.Nc3 Nc6.
 The Anti-Sicilians (second moves other than 2.Nf3 and 2.d4) are four groups of their own plus the three rare ones (`ad-2bc4`, `ad-2b3`, `ad-2b4`, "Other second moves"): Grand Prix 2.f4 (`ad-f4*`, five pieces), Alapin 2.c3 (`ad-alapin*`, five), Closed Sicilian 2.Nc3 (`ad-closed*`, `ad-gp`, four) and the King's Indian Attack 2.d3 (`ad-d3*`, two). One set-up against all of them: ...Nc6, ...g6, ...Bg7, then ...e6/...Nge7 or ...d6/...Nf6, short castling and a central ...d5 (or ...Rb8 and ...b5 against the Closed Sicilian). Against 2.f4 he plays 2...Nc6 3.Nf3 g6 (Stockfish d20: 2...Nc6 +0.09 for White, 2...d5 -0.08, 2...g6 +0.05, so equal; 2...Nc6 keeps the Dragon set-up and transposes into the 2.Nc3 f4 piece, and one move per position rules out 2...d5 beside it, so the old `ad-2f4` is gone). The root piece of each group carries the group's plan in `plan.text`. Two game notes: `ad-f4-h4` has game 190330060698 (5.h4 d6? instead of 5...d5!, and 14...O-O-O?? instead of 14...Na5!), `ad-alapin` has game 189779252308 (2.c3 g6 3.d4 c4? 4.Bxc4; the 8...Nxd4? trap moved to `ad-alapin-2`). `tests/antisic.test.mjs`; check with `tools/check.py js/dragon.js DRPIECES b --sf --depth 18 --ends --only <ids>`.
+
+## The Openings pages
+
+Step 4 of the UI plan (`docs/specs/2026-12-22-ui-plan.md`). Pure logic in `js/openpage.js` (chapters, which line is next, which surprise follows a
+line), HTML in `js/openui.js`, styles in `css/openings.css`, wiring in `js/app.js` (`vOpenings`, `vTree`, `vCaroLine`, `surAfter`, `vScout`,
+`vPrepList`, `vPrep`). The tab has one row per opening, one main button, "Next opponent" and a closed "More". Every opening has the same page: progress
+in one line, chapters as closed rows, one main button. The Open Sicilian is a chapter of White on these pages only (its tree, routes and ids are as
+before; `#najdorf` opens White with that chapter open). A line page is the board screen with one sentence of the plan and a closed "More". Surprises
+follow lines: after a line is learned or reviewed, at most one due surprise that starts from it is one more question, with Skip, 3 a day at most
+(`followUp`, `S.meta.daily.surFollow`); nothing counts them as due anywhere, and `#surprise` still asks all due ones. Tests: `tests/openpage.test.mjs`,
+`e2e/openings4.mjs` (`CT_E2E=openings4`, needs `CT_BACKUP`; `CT_SHOTS=<dir>` saves every screen).
 
 ## The starter repertoire
 
@@ -54,7 +65,7 @@ card. Names: "Starter repertoire — White", "— Black vs 1.e4", "— Black vs 
 cards are `c-<key>-<hash>` of the position and the move, like Bini's. `js/starter.js` (pure) decides which trees a profile has: `S.meta.repMode` is
 `'starter'`, `'own'` or unset; unset follows the profile (its own picks when it has any, Or's and Bini's, else the starter trees). `effRep` is the rep
 `js/app.js` builds its trees from (`hasRep`, `applyRep`, `metaEarly`); the profile's own picks (`S.meta.rep`) are never changed by the switch and are kept,
-switched off, with their progress. The switch is the "Your repertoire" card at the top of Openings (Starter | My own; My own is off for a profile with
+switched off, with their progress. The switch is "Your repertoire" under "More" at the bottom of Openings (Starter | My own; My own is off for a profile with
 none). Hebrew: `js/i18n-he-starter.js`. Tests: `tests/starter.test.mjs`, `e2e/starter.mjs` (`CT_E2E=starter`, with `CT_BACKUP` for Or's profile).
 
 ## Profiles and their config
@@ -85,7 +96,7 @@ On a phone the opening panel and the explorer stand below the move list (the rev
 
 ## Opening sparring
 
-Pick a tree, a group or a line, recall it from memory, then (Spar) play 10 moves on against "Like your opponents" (spec: `docs/specs/2026-12-18-sparring.md`). `js/spar.js` is pure: scopes, end lines, the draw, `judge`, the calibrated opponent (`clubProbs`, tuned on `tests/fixtures/spar-opp.json`, made by `tools/make_spar_opp.mjs` with native Stockfish), the play-out `verdict`, and `bookWalk` (the walk `caroMatch` uses). Its words are in `js/spartext.js`, their Hebrew in `js/i18n-he-spar.js`. The screens are `vSpar`, `sparRound` and `sparShowVerdict` in `js/app.js`; the play-out is `playOut({ exam: true, maxMoves, onDone })`. Tests: `tests/spar.test.mjs`, `e2e/spar.mjs` (`CT_SPAR=main,learn,plan,bini,screens` picks parts).
+"Play it out" at the end of a line starts it from that line. Pick a tree, a group or a line, recall it from memory, then (Spar) play 10 moves on against "Like your opponents" (spec: `docs/specs/2026-12-18-sparring.md`). `js/spar.js` is pure: scopes, end lines, the draw, `judge`, the calibrated opponent (`clubProbs`, tuned on `tests/fixtures/spar-opp.json`, made by `tools/make_spar_opp.mjs` with native Stockfish), the play-out `verdict`, and `bookWalk` (the walk `caroMatch` uses). Its words are in `js/spartext.js`, their Hebrew in `js/i18n-he-spar.js`. The screens are `vSpar`, `sparRound` and `sparShowVerdict` in `js/app.js`; the play-out is `playOut({ exam: true, maxMoves, onDone })`. Tests: `tests/spar.test.mjs`, `e2e/spar.mjs` (`CT_SPAR=main,learn,plan,bini,screens` picks parts).
 
 ## Analyze from here
 
