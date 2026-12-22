@@ -106,4 +106,12 @@ main:has(> .t2){padding:8px 16px calc(var(--tabs-h) + env(safe-area-inset-bottom
   main > .t2[data-page=dayplay],main > .t2[data-page=daydone]{max-width:520px}
   .t2[data-page=dayplay] .t2act,.t2[data-page=daydone] .t2act{position:static;margin:8px 0 0;padding:0;border:0;background:none}
 }
-
+/* a very wide screen: the steps side by side, the one button centred under them (the page uses the width, nothing stretches) */
+@media (min-width:2800px){
+  body:not(.session):not(.setup) main#view > .t2[data-page=today]{max-width:calc(1900px*var(--desk-scale,1))}
+  .t2[data-page=today] .t2cols{display:flex;flex-direction:column;align-items:stretch;gap:24px}
+  .t2[data-page=today] .t2info > *{max-width:calc(720px*var(--desk-scale,1))}
+  .t2[data-page=today] .t2steps{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:16px;align-items:stretch}
+  .t2[data-page=today] .t2act{align-self:center;width:calc(560px*var(--desk-scale,1))}
+  .t2[data-page=today] .t2quiet{align-self:center}
+}
