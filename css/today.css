@@ -87,6 +87,7 @@ main:has(> .t2){padding:8px 16px calc(var(--tabs-h) + env(safe-area-inset-bottom
   main:has(> .t2[data-page=dayplay],> .t2[data-page=daydone]){padding-bottom:env(safe-area-inset-bottom)}
   .t2[data-page=dayplay],.t2[data-page=daydone]{min-height:calc(100svh - 8px - env(safe-area-inset-bottom))}
   .t2[data-page=dayplay] .t2act,.t2[data-page=daydone] .t2act{bottom:env(safe-area-inset-bottom)}
+  body:has(main#view > .t2) .savestate{bottom:calc(var(--tabs-h) + env(safe-area-inset-bottom) + 112px)}   /* above the button and its reason */
 }
 
 /* a computer: the steps on the left, the day's line and the button beside them; the other two pages are a calm centred column */
