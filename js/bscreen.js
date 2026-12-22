@@ -180,8 +180,8 @@ export function solveSay(fen, line) {
 export const words = s => String(s).split(/\s+/).filter(w => /[A-Za-z֐-׿]/.test(w)).length;
 // the first of the candidate sentences (most concrete first) that is short enough to stand alone
 export const oneSentence = (list, max = 18) => list.find(s => s && words(s) <= max && !/[.!?] +[A-Z]/.test(s)) || '';
-// the first sentence of a reason, when it is short enough to be the one sentence of an answer
-export const oneLine = (text, max = 17) => { const s = String(text || '').split(/(?<=[.!?])\s+(?=[A-Z֐-׿⁦])/)[0]; return s && words(s) <= max ? s : ''; };
+// the first sentence of a reason, when it is short enough to be the one sentence of an answer (in Hebrew the stop may sit inside a move's isolate)
+export const oneLine = (text, max = 17) => { const s = String(text || '').split(/(?<=[.!?]\u2069?)\s+(?=[A-Z֐-׿\u2066])/)[0]; return s && words(s) <= max ? s : ''; };
 // what does not fit in one sentence, kept until "Show me" (#more) is tapped
 export const moreBox = html => (html ? `<div class="bmore" hidden>${html}</div>` : '');
 // keep: the sentence stays (a drill whose rows say more, not the same again)
