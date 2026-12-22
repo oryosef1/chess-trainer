@@ -99,17 +99,20 @@ export async function swap({ url, browser }) {
       const trade = await page.evaluate(async () => { const { gameItem } = await import('/js/swap.js'), P = window.__ct.swapPoolNow(); for (const c of P.trouble) { const r = gameItem(c.g, c.ply, 'trouble', { kind: c.kind }); if (r.item && r.item.ek === 'trade' && r.item.keep) return { gameId: c.g.id, ply: c.ply }; } return null; });
       const items = [{ n: 9001, fen: RXC5, uci: 'f5c5' }, { n: 9002, fen: pin.fen, uci: pin.uci }, { n: 9003, fen: xray.fen, uci: xray.uci }];
       await runItems(page, items.slice(0, 1));
-      check(await waitFor(page, () => !!document.body.dataset.swap && !!document.querySelector('#act button'), 15000), tag('drill C asks a question'));
+      check(await waitFor(page, () => !!document.body.dataset.swap && !!document.querySelector('#view button[data-n]'), 15000), tag('drill C asks a question'));
       await he('drill C ask'); await scroll('drill C ask');
       if (full) { await shot(page, `swap-ask-${sfx}`); check(await page.$$eval('.ar-warn', e => e.length) >= 1, tag('his move is an arrow')); check(/You want to play Rxc5/.test(await text(page)), tag('the prompt names the capture')); }
-      const chips = await page.$$eval('#act button', bs => bs.map(b => +b.dataset.n));
+      const chips = await page.$$eval('#view button[data-n]', bs => bs.map(b => +b.dataset.n));
       check(chips.length === 5 && new Set(chips).size === 5 && chips.includes(-1) && chips.includes(3) && chips.includes(0), tag('five chips with the count, the naive count and 0: ' + chips));
-      await page.click('#act button[data-n="3"]'); // the naive count: the bishop is worth 3
+      await page.click('#view button[data-n="3"]'); // the naive count: the bishop is worth 3
       check(await answered(page), tag('a wrong count is answered'));
       await sleep(900);
+      const word = () => page.evaluate(() => document.querySelector('#msg')?.textContent || '');
+      const open = async () => { if (await page.$('#more')) await page.click('#more'); await sleep(300); }; // "Show me": the why and the stepped swap
+      const wm = await word(); await open();
       const wr = await text(page);
       if (full) {
-        check(/Not this count/.test(wr) && /You end 1 point down/.test(wr), tag('wrong: told the right result'));
+        check(wm === 'Not this' && /You end 1 point down/.test(wr), tag('wrong: told the right result'));
         check(/He stops|Nothing more can be taken/.test(wr) && /Starting with Bxc5 would end 1 point up/.test(wr) && /The cheaper piece goes first/.test(wr), tag('wrong: where each side stops and the better start'));
         check(/comes back at the end/.test(wr), tag('wrong: says it comes back'));
       }
@@ -124,7 +127,7 @@ export async function swap({ url, browser }) {
       await playUci(page, 'f5c5'); await sleep(1200); // Rxc5: the app takes back with dxc5
       if (full) check(/He takes back: dxc5/.test(await text(page)), tag('play-out: the app takes back'));
       await page.click('#stop'); await sleep(600); // stops at -2... a pawn-bad result
-      if (full) check(/Not the best result/.test(await text(page)) && /The best was 1 point up/.test(await text(page)), tag('play-out wrong: ' + (await text(page)).slice(0, 120).replace(/\n/g, ' ')));
+      if (full) check(await word() === 'Not this' && /The best was 1 point up/.test(await text(page)), tag('play-out wrong: ' + (await text(page)).slice(0, 120).replace(/\n/g, ' ')));
       await page.click('#nx'); await sleep(900);
       await he('drill C end');
       check(/of 1 right/.test(await text(page)) || /1/.test(await text(page)), tag('the session ends'));
@@ -132,19 +135,20 @@ export async function swap({ url, browser }) {
       /* the pin and the x-ray sentences, and a right answer; then the play-out of a wrong one, played right */
       for (const [r, re] of [[items[1], /is pinned to (his|your)/], [items[2], /was behind another piece on the line/]]) {
         await runItems(page, [r]);
-        check(await waitFor(page, () => !!document.body.dataset.swap && !!document.querySelector('#act button'), 15000), tag('a question for ' + r.n));
+        check(await waitFor(page, () => !!document.body.dataset.swap && !!document.querySelector('#view button[data-n]'), 15000), tag('a question for ' + r.n));
         const net = await page.evaluate(() => window.__ct.asking.net), flags = await page.evaluate(() => window.__ct.asking.flags);
-        await page.click(`#act button[data-n="${net}"]`); check(await answered(page), tag('a right count is answered'));
+        await page.click(`#view button[data-n="${net}"]`); check(await answered(page), tag('a right count is answered'));
+        const rw = await word(); await open();
         const rt = await text(page);
         if (full && ((re.source.includes('pinned') && flags.pin) || (!re.source.includes('pinned') && flags.xray))) check(re.test(rt), tag(`the flag sentence shows (${re.source}): ` + rt.slice(0, 200).replace(/\n/g, ' ')));
-        if (full) check(/Yes, that is the count/.test(rt), tag('right: told so'));
+        if (full) check(rw === 'Right', tag('right: told so'));
         await he('drill C right ' + r.n); await scroll('drill C right ' + r.n);
       }
       // a wrong answer on the pin item, then the play-out played the best way
       await runItems(page, [items[1]]);
-      await waitFor(page, () => !!document.body.dataset.swap && !!document.querySelector('#act button'), 15000);
-      const wrongChip = await page.evaluate(() => { const it = window.__ct.asking, bs = [...document.querySelectorAll('#act button')].map(b => +b.dataset.n); return bs.find(n => n !== it.net); });
-      await page.click(`#act button[data-n="${wrongChip}"]`); await answered(page); await page.click('#nx'); await sleep(900);
+      await waitFor(page, () => !!document.body.dataset.swap && !!document.querySelector('#view button[data-n]'), 15000);
+      const wrongChip = await page.evaluate(() => { const it = window.__ct.asking, bs = [...document.querySelectorAll('#view button[data-n]')].map(b => +b.dataset.n); return bs.find(n => n !== it.net); });
+      await page.click(`#view button[data-n="${wrongChip}"]`); await answered(page); await page.click('#nx'); await sleep(900);
       if (await waitFor(page, () => !!document.querySelector('#stop'), 8000)) {
         for (let k = 0; k < 8; k++) {
           const st = await page.evaluate(async () => { const { swapFacts } = await import('/js/swap.js'), { Chess } = await import('/lib/chess.js'), it = window.__ct.asking, F = swapFacts(it), tb = window.__tb, sq = it.uci.slice(2, 4);
@@ -155,18 +159,18 @@ export async function swap({ url, browser }) {
           await playUci(page, u); await sleep(1100);
         }
         check(await waitFor(page, () => !!document.querySelector('#nx'), 8000), tag('the play-out ends'));
-        if (full) check(/Right: that is the best result|Not the best result/.test(await text(page)), tag('play-out gives a verdict'));
+        if (full) check(['Right', 'Not this'].includes(await word()), tag('play-out gives a verdict'));
       } else failures.push(tag('no play-out for the wrong pin answer'));
       // take or keep on an even trade that gave up the edge
       if (trade) {
         await page.evaluate(async t => { const { gameItem } = await import('/js/swap.js'), P = window.__ct.swapPoolNow(), c = P.trouble.find(x => x.g.id === t.gameId && x.ply === t.ply); const it = gameItem(c.g, c.ply, 'trouble', { kind: c.kind }).item; window.__ct.swapRun({ list: [it], title: 'Count the swap', close: 'tr-calc', again: () => {} }); }, trade);
-        await waitFor(page, () => !!document.body.dataset.swap && !!document.querySelector('#act button'), 15000);
-        await page.click('#act button[data-n="0"]');
+        await waitFor(page, () => !!document.body.dataset.swap && !!document.querySelector('#view button[data-n]'), 15000);
+        await page.click('#view button[data-n="0"]');
         check(await waitFor(page, () => !!document.querySelector('#keep'), 8000), tag('an even trade asks take or keep'));
         if (full) check(/Take it or keep the pieces/.test(await text(page)), tag('the second question'));
         await he('drill C take or keep'); await scroll('drill C take or keep');
         await page.click('#keep'); await answered(page);
-        if (full) { const t = await text(page); check(/Material is even, but your chances fall from \d+% to \d+%/.test(t) && /^Right\./m.test(t.replace(/\n+/g, '\n')) || /Right\./.test(t), tag('keep is right on a trade that gave up the edge: ' + t.slice(0, 160).replace(/\n/g, ' '))); }
+        if (full) { const t = await text(page); check(await word() === 'Right', tag('keep is right on a trade that gave up the edge: ' + t.slice(0, 160).replace(/\n/g, ' '))); }
         await he('drill C keep'); await scroll('drill C keep');
       } else failures.push(tag('no trade item with keep in the games'));
 

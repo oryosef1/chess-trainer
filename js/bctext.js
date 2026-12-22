@@ -42,7 +42,7 @@ export const T = {
   bMissed: (san, check, capture) => check && capture ? `You missed ${san}. It is a capture with check.` : check ? `You missed ${san}. It is a check.` : `You missed ${san}. It is a capture.`,
   bColors: 'Green arrows are the ones you found. Orange arrows are the ones you missed.',
   bAll: 'You found them all.', bThreat: 'Threats are not counted here, but look for them too: a quiet move can threaten something.',
-  bSolve: 'Now solve the puzzle', bDone: 'Done', bPuzzleOk: 'Puzzle solved.', bPuzzleNo: 'Puzzle missed.', bNoPuzzle: 'No puzzle is ready. Try again in a moment.',
+  bSolve: 'Solve it', bDone: 'Done', bPuzzleOk: 'Puzzle solved.', bPuzzleNo: 'Puzzle missed.', bNoPuzzle: 'No puzzle is ready. Try again in a moment.',
   bSummary: (a, b) => `Forcing moves: ${a} of ${b} found.`, bRow: n => `Forcing moves first: ${n}`, bPuzzles: (k, n) => `${k} of ${n} puzzles solved.`,
   // calculation puzzles
   before: 'Before you move', c1: 'List your checks and captures first.', c2: 'For each move you like, look at his checks and captures.', c3: 'At the end of your line, look again.',

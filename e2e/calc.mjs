@@ -4,7 +4,7 @@
 //   CT_BACKUP=~/Downloads/chess-trainer-backup-2026-12-15.json node e2e/calc.mjs      (CT_ONLY=phone-en,computer-he picks variants)
 import { chromium } from 'playwright';
 import { existsSync } from 'node:fs';
-import { launch, openApp, loadBackup, errors, noHorizontalScroll, shot, visibleEnglish, opponentNames, startBlock, planBlock } from './helpers.mjs';
+import { launch, openApp, loadBackup, errors, noHorizontalScroll, shot, visibleEnglish, opponentNames, startBlock, planBlock, barClick } from './helpers.mjs';
 
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const go = async (page, h, wait = 900) => { await page.evaluate(h => { location.hash = h; }, h); await page.waitForTimeout(wait); };
@@ -196,6 +196,7 @@ export async function calc({ url, browser }) {
           if (quiet) { await play(page, quiet.slice(0, 2), quiet.slice(2, 4)); await sleep(500); check(/is not a check or a capture/.test(await text(page)), tag('a quiet move is not counted in drill B')); }
         }
         await page.click('#bdone'); await sleep(900);
+        if (await page.$('#more')) await page.click('#more'); // "Show me": the missed moves, under the one sentence
         const t = await text(page);
         if (full) check(new RegExp(`You found ${pairs.length - 1} of ${pairs.length}`).test(t) && /You missed .*\. It is a (check|capture)/.test(t), tag('drill B shows the one missed move: ' + t.slice(0, 160).replace(/\n/g, ' ')));
         check((await page.$$eval('.ar-warn', e => e.length)) >= 1 || skip, tag('the missed move has an arrow'));
@@ -205,16 +206,17 @@ export async function calc({ url, browser }) {
         await he('drill B puzzle'); await scroll('drill B puzzle');
       }
 
-      /* the checklist before a calculation puzzle (until 20 solved, then behind a button) */
+      /* one task on the calculation screen: the checklist and how it works are rows of the "..." menu */
       await page.evaluate(() => { __ct.S.meta.calc.solved = 3; });
       await go(page, 'calc', 3000);
       if (await waitFor(page, () => !!document.querySelector('#seq'), 40000)) {
-        const t = await text(page); if (full) check(/Before you move/.test(t) && /List your checks and captures first/.test(t) && !(await page.$('#howto')), tag('the checklist shows before the puzzle while fewer than 20 are solved'));
-        await he('calc puzzle'); await scroll('calc puzzle');
-        await page.evaluate(() => { __ct.S.meta.calc.solved = 25; });
+        if (full) {
+          check(!/List your checks and captures first/.test(await text(page)) && !!(await page.$('#chk')) && !!(await page.$('#how')), tag('the checklist is not in the way of the question: it is in the menu'));
+          await barClick(page, '#chk'); check(/List your checks and captures first/.test(await text(page)), tag('"Before you move" shows the checklist'));
+          await barClick(page, '#how'); check(/The pieces stay still/.test(await text(page)) && !!(await page.$('#frozenhelp')), tag('"How it works" says why the pieces stay still'));
+        }
+        await he('calc puzzle'); await scroll('calc puzzle menu');
         await go(page, 'today', 600); await go(page, 'calc', 3000); await waitFor(page, () => !!document.querySelector('#seq'), 40000);
-        if (full) { check(!!(await page.$('#howto')) && !(await page.$eval('#howbox', e => !e.hidden)), tag('after 20 the checklist is behind "How to calculate"')); await page.click('#howto'); check(await page.$eval('#howbox', e => !e.hidden), tag('the button opens it')); }
-        await he('calc puzzle after 20');
         /* the line in the head (learning review 2026-12-17): the board stays still while the line is entered by taps; Peek shows the line's
            position for 3 s and gives half credit; a line solved without a peek gets full credit */
         await waitFor(page, () => !!window.__tb && window.__tb.fen() === __ct.calcLine.startFen && __ct.calcLine.ready(), 10000);
@@ -230,7 +232,7 @@ export async function calc({ url, browser }) {
           await tapUci(page, L0.sol[1]); L1 = await calcLine(page);
           check(L1.entered.length === 2 && await shown(page) === start, tag('his reply is listed and the board stays still'));
         }
-        await page.click('#peek'); await sleep(400);
+        await barClick(page, '#peek'); await sleep(400);
         const lineEnd = await page.evaluate(async e => { const { lineFen } = await import('/js/calcline.js'); return lineFen(__ct.calcLine.startFen, e).split(' ')[0]; }, L1.entered);
         check(await page.evaluate(() => window.__tb.viewing) && await shown(page) === lineEnd, tag('Peek shows the position after the line'));
         if (full) check(/A peek gives half credit/.test(await text(page)), tag('Peek says it gives half credit'));
@@ -243,7 +245,7 @@ export async function calc({ url, browser }) {
         await page.click('#check'); await sleep(500);
         if (await page.$('#bcok')) { await page.click('#bcok'); await sleep(500); }
         check(await waitFor(page, () => !!document.querySelector('#nx'), 20000), tag('the peeked line is checked'));
-        const r1 = await page.evaluate(id => ({ r: __ct.S.meta.calc.rating, solved: __ct.S.meta.calc.solved || 0, item: __ct.S.deck['c-' + id] || null, msg: document.querySelector('#msg')?.textContent || '' }), r0.id);
+        const r1 = await page.evaluate(id => ({ r: __ct.S.meta.calc.rating, solved: __ct.S.meta.calc.solved || 0, item: __ct.S.deck['c-' + id] || null, msg: document.querySelector('#say')?.textContent || '' }), r0.id);
         check(r1.r - r0.r === Math.trunc(r0.full / 2), tag(`a peek gives half the rating gain: ${r1.r - r0.r} of ${r0.full}`));
         check(r1.solved === r0.solved && !!r1.item && r1.item.due === await page.evaluate(() => __ct.addDays(__ct.localDate(), 1)), tag('a peeked line is not counted solved and comes back tomorrow'));
         if (full) check(/with a peek: half credit/.test(r1.msg), tag('the message says half credit: ' + r1.msg));
@@ -256,7 +258,7 @@ export async function calc({ url, browser }) {
         await page.click('#check'); await sleep(500);
         if (await page.$('#bcok')) { await page.click('#bcok'); await sleep(500); }
         check(await waitFor(page, () => !!document.querySelector('#nx'), 20000), tag('the line is checked'));
-        const m1 = await page.evaluate(() => ({ r: __ct.S.meta.calc.rating, msg: document.querySelector('#msg')?.textContent || '' }));
+        const m1 = await page.evaluate(() => ({ r: __ct.S.meta.calc.rating, msg: document.querySelector('#say')?.textContent || '' }));
         check(m1.r - s0.r === s0.full, tag(`no peek: the full rating gain ${m1.r - s0.r} of ${s0.full}`));
         if (full) check(/^You saw the whole line!/.test(m1.msg), tag('the message: ' + m1.msg));
       } else failures.push(tag('the calculation puzzle did not open'));

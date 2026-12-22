@@ -79,8 +79,9 @@ const read = f => fs.readFileSync(root + f, 'utf8');
 // the word list in js/i18n.js (menus and buttons that switch at once), read from the source
 const DICT = (() => { const s = read('js/i18n.js'), a = s.indexOf('const DICT = {'), b = s.indexOf('\n};', a); return new Function('return ' + s.slice(a + 13, b + 3))(); })();
 const heOf = k => HE[k] ?? DICT[k];
-// every literal button label in the app (<button ...>Label</button>), as the code writes it
-const STATIC_BUTTONS = [...new Set(['js/app.js', 'js/rvlines.js', 'js/settingsui.js'].flatMap(f => [...read(f).matchAll(/<button\b[^>]*>([^<${}]+)<\/button>/g)].map(m => m[1].trim().replace(/\\'/g, "'"))))].filter(t => /[A-Za-z]/.test(t));
+// every literal button label in the app, as the code writes it: <button ...>Label</button>, and the board screen's btns(['id', 'Label']) and menuAdd rows
+const rowLabels = src => src.split('\n').filter(l => /btns\(|menuAdd\(/.test(l)).flatMap(l => [...l.matchAll(/\['[\w-]+', '([^'$<{}]+)'(?=, '|\])/g)].map(m => m[1]));
+const STATIC_BUTTONS = [...new Set(['js/app.js', 'js/rvlines.js', 'js/settingsui.js'].flatMap(f => { const src = read(f); return [...[...src.matchAll(/<button\b[^>]*>([^<${}]+)<\/button>/g)].map(m => m[1]), ...rowLabels(src)].map(t => t.trim().replace(/\\'/g, "'")); }))].filter(t => /[A-Za-z]/.test(t));
 // Buttons and tiles whose label is a command, by hand: the ones set by a variable that the scan above cannot see (js/*text.js, drill names, the tree and plan buttons).
 const BUTTON_KEYS = [
   'Start', 'Check', 'Review now', 'Learn it', 'Show answer', 'Try again', 'Undo', 'Restart', 'Skip', 'Play', 'Play on', 'Play on from here', 'Analyze here', 'Continue',
@@ -93,7 +94,7 @@ const BUTTON_KEYS = [
   'Replay the turning point', 'Show the better move', 'Show the answer', 'Choose backup file', 'Choose the downloaded file', 'Open the line', 'Find the win you missed',
   'Download this month\'s games', 'Download your newest Lichess games', 'Review game ⟦0⟧', 'Review last game', 'Review that game', 'Start ⟦0⟧ minutes', 'Start the full day', 'Start warm-up', 'Start tactics', 'Start openings', 'Start endgames', 'Start lessons',
   'Start the structure', 'Start Learn ⟦0⟧', 'Play game ⟦0⟧', 'Do a few puzzles', 'See your day', 'Review the lesson',
-  'Test it on this device', 'Show your best answer', 'Now solve the puzzle', 'Learn it, then spar it',
+  'Test it on this device', 'Show your best answer', 'Solve it', 'Learn it, then spar it',
 ];
 
 // the buttons whose Hebrew is in the future: [] when every button is commanded

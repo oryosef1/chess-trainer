@@ -16,6 +16,7 @@ export const T = {
   rating: r => `Drill rating ${r}`,
   want: san => `You want to play ${san}. Count the swap.`,
   ask: 'Tap your result in points when both sides play it out. Pawn 1, minor piece 3, rook 5, queen 9. Either side may stop.',
+  askShort: 'In points. Either side may stop.',
   rightCount: 'Yes, that is the count.', wrongCount: 'Not this count.',
   end: n => ends(n),
   takeKeepQ: 'Take it or keep the pieces?', takeBtn: 'Take it', keepBtn: 'Keep the pieces',
