@@ -26,10 +26,10 @@ export async function review({ url, browser }) {
     const errs = errors(page);
     try {
       await openApp(page, 'today'); await loadBackup(page, backup);
-      // a lost game of his own import, more than two days old, with at least one blunder and a few mistakes
+      // a lost game of his own import, more than two days old (no upper limit: the backup file gets older), with at least one blunder and a few mistakes
       const pick = await page.evaluate(async () => {
         const { S, nBl, loadOpenings, bookNow } = window.__ct, R = await import('./js/review.js'); await loadOpenings();
-        const day = 86400000, ok = g => S.imported.has(g.id) && S.cls[g.id].score === 0 && Date.now() - g.end * 1000 > 2 * day && Date.now() - g.end * 1000 < 7 * day && !(S.reviews[g.id] && S.reviews[g.id].done) && nBl(g) > 0;
+        const day = 86400000, ok = g => S.imported.has(g.id) && S.cls[g.id].score === 0 && Date.now() - g.end * 1000 > 2 * day && !(S.reviews[g.id] && S.reviews[g.id].done) && nBl(g) > 0;
         const cands = S.games.filter(ok).map(g => { const L = R.labelGame(g, { book: bookNow() }); return { g, L, mist: R.mistakePlies(g, L).length }; }).filter(x => x.mist >= 1 && x.mist <= 14 && !R.quickPlies(x.L).length).sort((a, b) => a.mist - b.mist); // (no label waiting on the quick search: it would change the labels while the checks run)
         const x = cands[0]; if (!x) return null;
         const blunder = x.L.find(e => e.label === 'blunder' && e.color === x.g.color);

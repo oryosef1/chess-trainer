@@ -93,7 +93,7 @@ export async function fairplay({ url, browser }) {
       const snd0 = await page.evaluate(() => window.__snd);
       /* Chess.com answers: closed for fair-play violations */
       open();
-      check(await waitFor(page, r => !!document.querySelector(`.daycols a[href="#game-${r}"] .fpbadge`), 15000, ids.c), tag('the Games list shows the badge by itself once the closure is known'));
+      check(await waitFor(page, r => !!document.querySelector(`#glist a[href="#game-${r}"] .fpbadge`), 15000, ids.c), tag('the Games list shows the badge by itself once the closure is known'));
       const after = await dayOf(page, ids.c);
       check(after.badge && after.void && (he ? /נחסם על רמאות/.test(after.badgeText) || after.badgeText === 'Opponent closed for cheating' : after.badgeText === 'Opponent closed for cheating'), tag('badge text and the struck result: ' + JSON.stringify(after)));
       const [p0, n0] = nums(before.h2).slice(-2), [p1, n1] = nums(after.h2).slice(-2);
