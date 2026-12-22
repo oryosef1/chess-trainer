@@ -241,3 +241,11 @@ test('it is wired: shell, index, dictionary, the view and the Train row; the lic
     assert.equal(PER[id].days.length, ST.DAYS); assert.equal(PER[id].why.length, ST.DAYS);
   }
 });
+
+// "the g7 bishop" is ⟦square⟧ ⟦piece⟧ in the English; Hebrew says the piece first: "ה⟦piece⟧ ב־⟦square⟧". The other way round reads "the g7 on bishop".
+test('no Hebrew sentence swaps a piece and its square', () => {
+  const bad = [];
+  for (const [en, he] of Object.entries(HE)) for (const [, a, b] of en.matchAll(/(?:[Tt]he|[Yy]our|[Hh]is) ⟦(\d+)⟧ ⟦(\d+)⟧/g))
+    if (new RegExp(`⟦${a}⟧ (?:שלך |שלו |של הלבן |של השחור )?[במ]־⟦${b}⟧`).test(he)) bad.push(en + ' => ' + he);
+  assert.deepEqual(bad, []);
+});

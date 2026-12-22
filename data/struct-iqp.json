@@ -756,7 +756,7 @@
        "h2h3",
        "a2a3"
       ],
-      "note": "Now the isolated pawn runs. On d5 it holds up the e6 bishop, and d4 is free for the d2 bishop to aim at g7 from c3.",
+      "note": "Now the isolated pawn runs. On d5 it holds up the e6 bishop, and the d2 bishop can go to c3 and aim at g7.",
       "check": [
        [
         "after",
