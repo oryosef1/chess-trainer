@@ -1,0 +1,135 @@
+// The rook-endgame course (Endgames > Rook endgames: js/rookcui.js, js/rookcdata.js, data/rookc-tb.json): the hub card, the course list, a lesson with its demo stepped,
+// a Lucena practice played to the win with the cached best moves, a Philidor failed (the engine wins) with its retry and then held, the Today plan and the Skills
+// evidence. Phone and the 3440 monitor, English and Hebrew. Shots rookend-{phone,3440}-{en,he}-*.
+//   CT_E2E=rookend node e2e/run.mjs     (CT_ONLY=phone-en for one device)
+import { readFileSync } from 'node:fs';
+import { launch, openApp, errors, noHorizontalScroll, shot, visibleEnglish, opponentNames } from './helpers.mjs';
+
+const DB = JSON.parse(readFileSync(new URL('../data/rookc-tb.json', import.meta.url), 'utf8'));
+const key4 = fen => fen.split(' ').slice(0, 4).join(' ');
+const sleep = (page, ms) => page.waitForTimeout(ms);
+const go = async (page, h, ms = 1200) => { await page.evaluate(x => { location.hash = x; }, h); await sleep(page, ms); };
+const waitFor = async (page, fn, ms = 30000, arg) => { try { await page.waitForFunction(fn, arg, { timeout: ms }); return true; } catch (e) { return false; } };
+// a move on the board (a promotion through the board's own handler)
+const playUci = (page, u) => page.evaluate(([f, t, pr]) => {
+  const tb = window.__tb, m = tb.chess.moves({ verbose: true }).find(x => x.from === f && x.to === t && (!x.promotion || x.promotion === (pr || 'q')));
+  if (m && m.promotion) { const mv = tb.chess.move({ from: f, to: t, promotion: m.promotion }); tb.onMove(mv.lan, mv.san, mv); return true; }
+  return tb.handle({ type: 'validateMoveInput', squareFrom: f, squareTo: t });
+}, [u.slice(0, 2), u.slice(2, 4), u[4]]);
+const state = page => page.evaluate(() => document.body.dataset.rcState || '');
+const ready = page => waitFor(page, () => document.body.dataset.poReady === '1' || ['won', 'lost', 'fail'].includes(document.body.dataset.rcState), 60000);
+const msg = page => page.evaluate(() => document.querySelector('#msg')?.textContent.trim() || '');
+const HE = /[֐-׿]/;
+
+export async function rookend({ url, browser }) {
+  const rows = [], fails = [];
+  const only = process.env.CT_ONLY ? process.env.CT_ONLY.split(',') : null;
+  const check = (dev, name, ok, info = '') => { rows.push({ dev, check: name, ok: ok ? 'yes' : 'NO', info: String(info).slice(0, 130) }); if (!ok) fails.push(`${dev} ${name}: ${info}`); };
+  for (const wide of [false, true]) for (const lang of ['en', 'he']) {
+    const phone = !wide, dev = `${phone ? 'phone' : '3440'}-${lang}`, en = lang === 'en';
+    if (only && !only.includes(dev)) continue;
+    const { page, close } = await launch({ phone, wide, lang, baseURL: url, browser });
+    const errs = errors(page);
+    try {
+      await openApp(page, 'endgames'); await sleep(page, 1200);
+      // 1. the hub card, and the course list with its progress
+      check(dev, 'the Endgames page has the Rook endgames card', !!(await page.$('#rookc-card a[href="#rookc"]')));
+      await page.click('#rookc-card a[href="#rookc"]'); await sleep(page, 1200);
+      const list = await page.evaluate(() => [...document.querySelectorAll('#rclist a.item')].map(a => ({ href: a.getAttribute('href'), name: a.querySelector('b')?.textContent, tag: a.querySelector('.tag')?.textContent })));
+      check(dev, 'the course lists ten lessons, each with a progress tag (new)', list.length === 10 && list.every(x => x.tag && /^#rookc-\w+$/.test(x.href)), list.map(x => x.tag).join(','));
+      check(dev, 'the first lessons are the essentials (cut, Lucena, Philidor)', list.slice(0, 3).map(x => x.href).join() === '#rookc-cut,#rookc-lucena,#rookc-philidor', list.map(x => x.href).join());
+      check(dev, en ? 'English: the course title and its trust line' : 'Hebrew: the course is in Hebrew', en ? /Rook endgames/.test(await page.innerText('#view')) && /tablebase/.test(await page.innerText('#view')) : HE.test(await page.innerText('.topbar')));
+      if (!en) check(dev, 'no English left on the course list', (await visibleEnglish(page, opponentNames())).length === 0, (await visibleEnglish(page, opponentNames())).join(' | '));
+      if (phone) { const s = await noHorizontalScroll(page); check(dev, 'the course list: no horizontal scroll', s.ok, `${s.scrollWidth}>${s.clientWidth}`); }
+      await shot(page, `rookend-${dev}-list`);
+      // Today's plan: with the Endgames skill low, one rook lesson (the next, Cutting off the king) is in the Endgames block
+      await page.evaluate(() => { window.__ct.rookcLow = true; });
+      await go(page, 'today', 2200);
+      const plan = await page.evaluate(() => { const P = window.__ct.lastPlan; const b = P && P.blocks.find(x => x.id === 'endgames'); return b ? b.entries.filter(e => e.id === 'rookc').map(e => ({ n: e.n, planned: e.planned, href: e.href })) : null; });
+      check(dev, 'Today\'s Endgames block holds the next rook lesson when the Endgames skill is low', plan && plan.length === 1 && plan[0].n === 1 && plan[0].planned > 0 && plan[0].href === '#rookc-cut', JSON.stringify(plan));
+      await page.evaluate(() => { window.__ct.rookcLow = false; });
+      await go(page, 'rookc', 1200);
+      // 2. a lesson: the idea, the demo stepped
+      await page.click('#rclist a[href="#rookc-lucena"]'); await sleep(page, 1500);
+      const les = await page.evaluate(() => ({ demo: !!document.querySelector('#demo .demo'), n: document.querySelector('#demo .di')?.textContent, ps: document.querySelectorAll('.panel p').length, start: document.querySelector('#start')?.textContent.trim() }));
+      check(dev, 'a lesson shows the board, the demo stepper, the idea and the practice button', les.demo && les.ps >= 4 && !!les.start, JSON.stringify(les));
+      const f0 = await page.evaluate(() => window.__tb.fen());
+      for (let i = 0; i < 3; i++) { await page.click('#demo .dn'); await sleep(page, 450); }
+      const f3 = await page.evaluate(() => window.__tb.fen()), n3 = await page.innerText('#demo .di'), note = await page.innerText('#demo .dt');
+      check(dev, 'three steps of the demo move the board (Rd1+, Ke7, Rd4) and the note speaks', f3 !== f0 && /3/.test(n3) && note.length > 10, `${n3} | ${note.slice(0, 60)}`);
+      check(dev, 'the demo\'s third position is the bridge: the rook on the fourth rank', f3.split(' ')[0].split('/')[4].includes('R'), f3);
+      if (!en) { const e = await visibleEnglish(page, opponentNames()); check(dev, 'no English left in the lesson', e.length === 0, e.join(' | ')); }
+      if (phone) { const s = await noHorizontalScroll(page); check(dev, 'the lesson: no horizontal scroll', s.ok, `${s.scrollWidth}>${s.clientWidth}`); }
+      await shot(page, `rookend-${dev}-lesson`);
+      // 3. a Lucena practice, won with the cached best moves
+      await page.click('#start'); await sleep(page, 1200);
+      check(dev, 'the practice shows its count and its task', /1 \/ 5/.test(await page.innerText('.topbar .cnt')) && (await page.innerText('#prompt')).length > 15);
+      let moves = 0, st = '';
+      for (let i = 0; i < 60; i++) {
+        if (!(await ready(page))) break;
+        st = await state(page); if (st === 'won' || st === 'lost' || st === 'fail') break;
+        const fen = await page.evaluate(() => window.__tb.fen()), n = DB.nodes[key4(fen)];
+        if (!n || !n.b) { check(dev, 'the cache has a best move at every step', false, fen); break; }
+        await playUci(page, n.b); moves++;
+        await sleep(page, 250);
+      }
+      st = await state(page);
+      check(dev, 'the Lucena position is won with the cached best moves (a queen), in under 40 moves', st === 'won' && moves > 4 && moves < 40, `${st} after ${moves} moves, ${await msg(page)}`);
+      await shot(page, `rookend-${dev}-won`);
+      const saved = await page.evaluate(() => (window.__ct.S.meta.rookc || {}).lucena);
+      check(dev, 'the win is saved: position 1 of Lucena is solved on the first try', saved && saved.ok.includes(0) && saved.first.includes(0), JSON.stringify(saved));
+      check(dev, 'the exit button now reads Next', /Next|הבא/.test(await page.innerText('#exit')));
+      if (!en) { const e = await visibleEnglish(page, opponentNames()); check(dev, 'no English left on the practice screen', e.length === 0, e.join(' | ')); }
+      if (phone) { const s = await noHorizontalScroll(page); check(dev, 'the practice: no horizontal scroll', s.ok, `${s.scrollWidth}>${s.clientWidth}`); }
+      // 4. a Philidor practice failed (the engine wins), the retry, then held
+      await go(page, 'rookc-philidor-1', 1800);
+      await ready(page);
+      const fenP = await page.evaluate(() => window.__tb.fen()), nodeP = DB.nodes[key4(fenP)];
+      const losing = nodeP.m.split(' ').map(t => ({ u: t.slice(0, -1), c: t.slice(-1) })).find(m => m.c === 'l');
+      await playUci(page, losing.u);
+      const failed = await waitFor(page, () => document.body.dataset.rcState === 'fail', 20000);
+      check(dev, 'a losing move in the Philidor position fails: the engine wins, and the screen says so', failed && /tablebase|טבלת/.test(await msg(page)), await msg(page));
+      check(dev, 'the retry button is there, and the hint of the lesson with it', !!(await page.$('#retry')) && (await page.innerText('#help')).length > 30);
+      if (!en) { const e = await visibleEnglish(page, opponentNames()); check(dev, 'no English left on the failed-move screen (the lesson\'s hint is in Hebrew)', e.length === 0, e.join(' | ')); }
+      await shot(page, `rookend-${dev}-fail`);
+      await page.click('#retry'); await sleep(page, 700);
+      const fenR = await page.evaluate(() => window.__tb.fen());
+      check(dev, 'Retry puts the position back, and your move is on', fenR === fenP && await page.evaluate(() => window.__tb.inputOn), fenR);
+      let held = '';
+      for (let i = 0; i < 40; i++) {
+        if (!(await ready(page))) break;
+        held = await state(page); if (held === 'won' || held === 'lost') break;
+        const fen = await page.evaluate(() => window.__tb.fen()), n = DB.nodes[key4(fen)];
+        if (!n || !n.b) break;
+        await playUci(page, n.b); await sleep(page, 250);
+      }
+      held = await state(page);
+      check(dev, 'the Philidor draw is held with the cached best moves', held === 'won', `${held} ${await msg(page)}`);
+      const sp = await page.evaluate(() => (window.__ct.S.meta.rookc || {}).philidor);
+      check(dev, 'it is saved, but not as a first try (there was a failed move)', sp && sp.ok.includes(0) && !sp.first.includes(0), JSON.stringify(sp));
+      // 4b. rook and four against rook and three has no tablebase: the app's own Stockfish answers and judges (its best move is accepted)
+      await go(page, 'rookc-fourthree-1', 1500);
+      const sfReady = await waitFor(page, () => document.body.dataset.poReady === '1', 150000);
+      const fenS = await page.evaluate(() => window.__tb.fen());
+      check(dev, 'the Stockfish position: the engine moved first (White), and it is the player\'s turn', sfReady && fenS.split(' ')[1] === 'b' && !fenS.startsWith('8/5pk1/6p1/7p/4P2P/r4PP1/6K1/1R6'), fenS);
+      const best = await page.evaluate(async f => { const E = await import('/js/engine.js'); const r = await E.search(f, { nodes: 150000, multipv: 1 }); return r.l[0].pv[0]; }, fenS);
+      await playUci(page, best);
+      const okS = await waitFor(page, () => window.__ct.rookcPlay && window.__ct.rookcPlay.moves() === 1 && document.body.dataset.poReady === '1', 150000);
+      check(dev, 'the engine\'s own best move is accepted (the position stays held), and it answers', okS && (await state(page)) === 'play', `${best} ${await msg(page)}`);
+      // 5. Today and Skills
+      await page.evaluate(() => { window.__ct.rookcLow = true; });
+      await go(page, 'today', 2200);
+      const plan2 = await page.evaluate(() => { const P = window.__ct.lastPlan; const b = P && P.blocks.find(x => x.id === 'endgames'); return b ? b.entries.filter(e => e.id === 'rookc').map(e => e.n) : null; });
+      check(dev, 'once a position is played today the rook lesson is off Today\'s plan (one lesson a day)', plan2 && plan2.length === 1 && plan2[0] === 0, JSON.stringify(plan2));
+      await page.evaluate(() => { window.__ct.rookcLow = false; });
+      await go(page, 'skill-endgames', 1800);
+      const ev = await page.evaluate(() => document.querySelector('#sk-rookc')?.textContent || '');
+      check(dev, 'the Endgames skill shows the course as evidence: lessons done and positions solved', /2/.test(ev) && ev.length > 20 && !!(await page.$('#sk-rookc a[href="#rookc"]')), ev);
+      if (!en) { const e = await visibleEnglish(page, opponentNames()); check(dev, 'no English left on the skill page', e.length === 0, e.join(' | ')); }
+      check(dev, 'no page errors', errs.list.length === 0, errs.list.join(' | '));
+    } catch (e) { check(dev, 'the run did not crash', false, e.stack || e.message); }
+    finally { await close(); }
+  }
+  console.table(rows); if (fails.length) console.log('FAILED:\n' + fails.join('\n'));
+  return fails.length;
+}
