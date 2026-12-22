@@ -277,3 +277,14 @@ test('no Hebrew sentence swaps a piece and its square', () => {
     if (new RegExp(`⟦${a}⟧ (?:שלך |שלו |של הלבן |של השחור )?[במ]־⟦${b}⟧`).test(he)) bad.push(en + ' => ' + he);
   assert.deepEqual(bad, []);
 });
+
+test('a day counts for the date it was started on, and leaves the next date its own day', () => {
+  const meta = {};
+  ST.finishDay(meta, 1, '2026-12-22');   // started on the 22nd, finished after midnight: the caller gives the start date
+  assert.equal(ST.stateOf(meta).d1, '2026-12-22');
+  assert.equal(ST.structTask(meta, {}, '2026-12-23').href, '#structure-d2');
+  // an older start date never moves the last finished date back
+  ST.finishDay(meta, 2, '2026-12-24');
+  ST.finishDay(meta, 1, '2026-12-23');
+  assert.equal(ST.lastDate(meta), '2026-12-24');
+});

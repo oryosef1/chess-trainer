@@ -65,7 +65,8 @@ second learning block, with the structure's name in the "This week" line.
 - Master games are real games from the Lichess broadcast database (CC BY-SA 4.0), with the source link kept
   per game. His own positions come from his games.
 - Progress: `S.meta.struct[<id>] = { d1..d7: date of the first finish, n: days finished (only grows),
-  best: best check score, last: date }`. Every field can be merged between two devices on its own.
+  best: best check score, last: date }`. The date is the one the day was started on: a day begun before
+  midnight and finished after it leaves the new date its own day. Every field can be merged between two devices on its own.
 - Check misses: deck items `{ id: 'st-<id>-<k>', kind: 'struct' }`, scheduled by `js/srs.js`.
 
 ## Truth

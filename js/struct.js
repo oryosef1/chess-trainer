@@ -22,9 +22,10 @@ export const currentId = (meta, ids = ALL) => ids.find(id => nextDay(meta, id)) 
 export const lastDate = meta => ALL.map(id => stateOf(meta, id).last || '').sort().pop() || null;
 
 // A finished day. Every field merges between two devices on its own: dates only get set, counts only grow.
-export function finishDay(meta, day, today, score = null, id = CURRENT) {
-  const was = stateOf(meta, id), st = { ...was, n: (was.n || 0) + 1, last: today };
-  if (!st['d' + day]) st['d' + day] = today;
+// `date` is the date the day was STARTED: one begun before midnight and finished after it leaves the new date's day free.
+export function finishDay(meta, day, date, score = null, id = CURRENT) {
+  const was = stateOf(meta, id), st = { ...was, n: (was.n || 0) + 1, last: was.last > date ? was.last : date };
+  if (!st['d' + day]) st['d' + day] = date;
   if (score != null) st.best = Math.max(was.best || 0, score);
   meta.struct = { ...(meta.struct || {}), [id]: st };
   return st;

@@ -1,8 +1,10 @@
 // Small fixes of 2026-12-22.
 // 1. Offline after the first visit (js/warm.js): a new install opens once, the page fetches what the core pages need, and with the server gone
 //    and the network off Today, Openings, Games, Learn, the board and the puzzles still work, engine and pieces included; nothing is fetched twice.
-// 3. Toasts (js/keepoff.js): the "Saved" line never covers a board; the XP toast never covers a title or a button of an end card.
 // 2. Hebrew: a lesson's source line says "נגד" between the two players, each name isolated; "Not saved: ... Use Copy instead." is Hebrew.
+// 3. Toasts (js/keepoff.js): the "Saved" line never covers a board; the XP toast never covers a title or a button of an end card.
+// 4. A Structure of the week day begun before midnight and ended after it counts for the day it was begun.
+import { readFileSync } from 'node:fs';
 import { serve } from './serve.mjs';
 import { launch, errors, shot, openApp } from './helpers.mjs';
 
@@ -14,6 +16,7 @@ export async function leftovers({ browser }) {
   if (want('offline')) await offline({ browser, check });
   if (want('hebrew')) await withServer(url => hebrew({ browser, check, url }));
   if (want('toasts')) await withServer(url => toasts({ browser, check, url }));
+  if (want('midnight')) await withServer(url => midnight({ browser, check, url }));
   console.log(fails.length ? `\nleftovers: ${fails.length} FAILED\n  ` + fails.join('\n  ') : '\nleftovers: all passed');
   return fails.length;
 }
@@ -163,4 +166,31 @@ async function toasts({ browser, check, url }) {
     } catch (e) { check(`${tag}: toasts run finished`, false, e.message); }
     await close();
   }
+}
+
+async function midnight({ browser, check, url }) {
+  console.log('a structure day over midnight');
+  const steps = JSON.parse(readFileSync(new URL('../data/struct-sicilian.json', import.meta.url), 'utf8')).day1.steps;
+  const { page, close } = await launch({ phone: true, baseURL: url, browser });
+  const errs = errors(page);
+  try {
+    await page.clock.setFixedTime(new Date(2027, 0, 10, 23, 58));
+    await openApp(page, 'structure-d1', { wait: 1500 });
+    for (let k = 0; k < steps.length; k++) {
+      if (k === 2) await page.clock.setFixedTime(new Date(2027, 0, 11, 0, 4));   // midnight passes on the way
+      await page.waitForFunction(() => !!__ct.step);
+      const s = await page.evaluate(() => { const x = __ct.step; return { t: x.t, right: x.options?.findIndex(o => o.ok), accept: x.accept }; });
+      if (s.t === 'pick') await page.click(`#qopts [data-k="${s.right}"]`);
+      if (s.t === 'find') await page.evaluate(san => { const tb = window.__tb, m = tb.chess.moves({ verbose: true }).find(x => x.san === san || x.from + x.to === san); tb.handle({ type: 'validateMoveInput', squareFrom: m.from, squareTo: m.to }); }, s.accept[0]);
+      await page.waitForFunction(() => !document.querySelector('#cnext').disabled, null, { timeout: 30000 });
+      await page.click('#cnext'); await page.waitForTimeout(350);
+    }
+    await page.waitForSelector('#view .actions #back', { timeout: 20000 });
+    const st = await page.evaluate(() => ({ s: __ct.S.meta.struct.sicilian, today: __ct.localDate() }));
+    check('day 1 counts for the date it was started on', st.today === '2027-01-11' && st.s.d1 === '2027-01-10' && st.s.last === '2027-01-10', JSON.stringify(st));
+    const task = await page.evaluate(async () => (await import('/js/struct.js')).structTask(__ct.S.meta, {}, __ct.localDate()));
+    check("the new date still has its own day in Today's plan", task?.kind === 'day' && task.day === 2, JSON.stringify(task));
+    check('midnight: no page errors', !errs.list.length, errs.list.slice(0, 3).join(' | '));
+  } catch (e) { check('midnight run finished', false, e.message); }
+  await close();
 }

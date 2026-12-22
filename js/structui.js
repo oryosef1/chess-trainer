@@ -25,7 +25,8 @@ export function makeStructUI(env) {
   const bar = d => `${T.day} ${d}`;   // the top bar on a phone has room for the day's number only; the day's name is on the page
 
   let ended = false;   // the running day was finished (its pace sample)
-  const finished = (day, score = null) => { ended = true; ST.finishDay(S.meta, day, env.localDate(), score, cur); env.addXP(30, 'structure'); env.saveMeta(); };
+  let began = '';   // the date the running day was started: it counts for that date, also when it ends after midnight
+  const finished = (day, score = null) => { ended = true; ST.finishDay(S.meta, day, began, score, cur); env.addXP(30, 'structure'); env.saveMeta(); };
   const result = (day, headline, body, actions = '') => {
     env.resultScreen(title(day), 'structure', headline, `<p>${esc(body)}</p>`, `${actions}<button type="button" id="back">${esc(T.back)}</button>`);
     const to = back();   // read now: finishing the last day makes the next structure the current one
@@ -184,7 +185,7 @@ export function makeStructUI(env) {
     try { if (arg === 'review') list = await reviewList(); else D = await load(cur); await env.ready(); }
     catch (e) { if (location.hash === hash) view.innerHTML = `${topbar(T.title, { close: 'structure' })}<p class="soft">${esc(T.load)}</p>`; return; }
     if (location.hash !== hash) return;
-    ended = false;
+    ended = false; began = env.localDate();
     if (arg === 'review') { env.paceStart('structrev', list.length); return runReview(list); }
     env.paceStart('struct', 1); env.paceCount(() => (ended ? 1 : 0));   // a day left halfway counts its time only
     if (day === 1) return day1(D);
