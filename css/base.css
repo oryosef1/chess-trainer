@@ -43,12 +43,7 @@ body.session main{padding:0 16px calc(var(--bar-h) + 24px)}
 /* grouped list: one surface, rows divided by hairlines */
 .list{background:var(--surface);border-radius:var(--r);overflow:hidden}
 .list > .item{border-radius:0}
-.list > .item + .item,.list > .gi + .gi{border-top:var(--line-w) solid var(--line)}
-.gi{position:relative}.gi > .item{padding-inline-end:52px}
-.gi > .gmore{position:absolute;inset-inline-end:4px;top:50%;transform:translateY(-50%);width:var(--bt-h,44px);min-width:var(--bt-h,44px);min-height:var(--bt-h,44px);padding:0;display:grid;place-items:center;border-radius:50%;background:transparent;color:var(--soft);box-shadow:none}
-.gi > .gmore .ico{width:22px;height:22px;fill:currentColor;stroke:none}
-.gi > .gmore:active:not(:disabled){background:var(--bt-gh-hi);transform:translateY(-50%)}
-@media (hover:hover){.gi > .gmore:hover{background:var(--bt-gh-hi);color:var(--ink)}}
+.list > .item + .item{border-top:var(--line-w) solid var(--line)}
 .item{display:flex;align-items:center;gap:12px;min-height:60px;padding:10px 14px;text-decoration:none;color:inherit;background:var(--surface);border:0;border-radius:var(--r);width:100%;text-align:start;font:inherit;font-weight:400;cursor:pointer}
 button.item{color:var(--ink)}
 .item > span:not(.check):not(.res):not(.tag):not(.pi):not(.switch):not(.wk-dot):not(.musttag):not(.ic){flex:1}
@@ -303,8 +298,6 @@ html.rtl p,html.rtl small,html.rtl .helpbox,html.rtl .prompt,html.rtl .msg,html.
 .tile .pi{margin-bottom:8px;background:color-mix(in srgb,var(--brand) 22%,var(--tonal))}
 .tile b{font-size:calc(16px*var(--desk-scale,1));font-weight:700}.tile small{color:var(--soft);font-size:calc(13px*var(--desk-scale,1))}
 .tile:active{transform:scale(.98)}
-.wdl{background:var(--surface);border-radius:var(--r);padding:12px 14px;margin:0 0 14px;font-size:calc(14px*var(--desk-scale,1))}
-.wdlbar{display:flex;gap:3px;height:8px;margin-top:8px;border-radius:99px;overflow:hidden}.wdlbar i{min-width:0}.wdlbar .w{background:var(--ok)}.wdlbar .d{background:var(--tonal-2)}.wdlbar .l{background:var(--bad)}
 .gear{display:flex;align-items:center;gap:6px;text-decoration:none;color:var(--ink);font-weight:600;font-size:calc(14px*var(--desk-scale,1));min-height:44px;padding:0 14px;border-radius:99px;background:var(--surface)}
 .gear .ico{width:18px;height:18px}
 .setprev{max-width:260px;margin:8px auto 18px}.setprev .board{border-radius:10px;overflow:hidden;box-shadow:0 6px 24px var(--shadow)}
@@ -363,13 +356,6 @@ body.norep .tabs{grid-template-columns:repeat(3,1fr)}body.norep .tabs .tab-op{di
 .ic.big{width:46px;height:46px;border-radius:14px}.ic.big svg{width:25px;height:25px}
 .item .ic{margin-left:-2px}
 .item small{line-height:1.35}
-.groups{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin:0 0 24px}
-.group{position:relative;display:flex;flex-direction:column;gap:2px;padding:14px 14px 15px;min-height:128px;border-radius:18px;background:var(--surface);text-decoration:none;color:var(--ink);overflow:hidden;border:1px solid color-mix(in srgb,var(--c) 14%,transparent)}
-.group::before{content:"";position:absolute;inset:auto -30% -55% auto;width:120px;height:120px;border-radius:50%;background:radial-gradient(color-mix(in srgb,var(--c) 22%,transparent),transparent 70%);pointer-events:none}
-.group .ic{margin-bottom:auto}
-.group b{font-size:calc(17px*var(--desk-scale,1));font-weight:700;margin-top:12px}
-.group small{color:var(--soft);font-size:calc(13px*var(--desk-scale,1))}
-.group:active{transform:scale(.98)}
 .pagehead.sub{justify-content:flex-start;gap:12px;margin:0 0 18px}
 .pagehead.sub h1{font-size:calc(24px*var(--desk-scale,1))}.pagehead.sub small{font-size:calc(14px*var(--desk-scale,1))}
 .back{display:grid;place-items:center;width:40px;height:44px;margin-left:-10px;color:var(--ink)}
@@ -417,8 +403,6 @@ body.setup .tabs{display:none}
   body:not(.session):not(.setup) .savestate{left:244px;bottom:16px}
   body:not(.session):not(.setup) .errbar{left:244px;bottom:16px}
   .pagehead h1{font-size:calc(30px*var(--desk-scale,1))}
-  .groups{grid-template-columns:repeat(3,minmax(0,1fr));gap:14px}
-  .group{min-height:150px;padding:18px}
   .tcards{grid-template-columns:repeat(3,minmax(0,1fr))}
   .tiles{grid-template-columns:repeat(4,minmax(0,1fr))}
   .hero.next{padding:24px 28px}
@@ -428,9 +412,8 @@ body.setup .tabs{display:none}
   .opts{grid-template-columns:repeat(4,minmax(0,1fr))}
   .opts.two{grid-template-columns:repeat(4,minmax(0,1fr))}
   .item{min-height:56px}
-  a.item:hover,button.item:hover,.group:hover,.tcard:hover{filter:brightness(1.12)}
+  a.item:hover,button.item:hover,.tcard:hover{filter:brightness(1.12)}
   /* games: two columns of days */
-  .daycols{columns:2;column-gap:20px}.daycols > .card{break-inside:avoid}
 }
 @media (min-width:1000px){
   html.rtl body:not(.session):not(.setup) .tabs{left:auto;right:0;border-right:0;border-left:var(--line-w) solid var(--line)}
@@ -440,7 +423,6 @@ body.setup .tabs{display:none}
 }
 
 html.rtl a.item[href]::after,html.rtl button.item::after{transform:rotate(135deg);margin-left:0;margin-right:4px}
-@media (min-width:1000px) and (max-width:1199px){.groups{grid-template-columns:repeat(2,minmax(0,1fr))}}
 /* sync pill */
 .syncslot:empty{display:none}
 .syncpill{display:flex;align-items:center;gap:10px;margin:0 0 16px;padding:10px 14px;border-radius:var(--r);background:var(--surface);color:var(--ink);font-weight:600;font-size:calc(15px*var(--desk-scale,1));text-decoration:none;border:1px solid color-mix(in srgb,var(--acc) 35%,transparent)}
@@ -771,11 +753,8 @@ html.rtl .sktr{justify-content:flex-start}
   .tcard .tc-top{flex-wrap:wrap}
   /* the tab pages use the width (a dashboard, not a column): Learn and Openings up to 1900 px of the unscaled design, centred; no line of text runs past
      75ch (a card or a list row is only as wide as its column) */
-  body:not(.session):not(.setup) main#view:is(:has(> .groups),:has(> .tcards),:has(> .skgrid)) > *{max-width:calc(1900px * var(--desk-scale,1))}
+  body:not(.session):not(.setup) main#view:is(:has(> .tcards),:has(> .skgrid)) > *{max-width:calc(1900px * var(--desk-scale,1))}
   /* Train: the six groups in one row on an ultrawide, three across otherwise */
-  main#view > .groups .group{min-height:calc(190px * var(--desk-scale,1))}
-  main#view > .groups .group b{font-size:calc(21px * var(--desk-scale,1))}
-  @media (min-width:2800px){main#view > .groups{grid-template-columns:repeat(6,minmax(0,1fr))}}
   /* Openings: the trees and the prep cards on the left, the practice list on the right */
   body:not(.session):not(.setup) .tabs::before{font-size:calc(15px * var(--desk-scale,1));white-space:nowrap}
   body:not(.session):not(.setup) main#view:has(> .tcards){display:grid;grid-template-columns:minmax(0,calc(1100px * var(--desk-scale,1))) minmax(0,calc(760px * var(--desk-scale,1)));column-gap:48px;justify-content:center;align-items:start}
@@ -801,10 +780,9 @@ html.rtl .sktr{justify-content:flex-start}
   /* a list that is itself a sub-page (the Skills page beside a skill): its top bar is the list's title; Esc and the back are the detail's */
   body.dsk-split .dsk-list > .topbar{position:static;margin:0 0 8px;padding:0;height:auto;min-height:calc(52px * var(--desk-scale,1))}
   body.dsk-split .dsk-list > .topbar .x{visibility:hidden}
-  body.dsk-split .dsk-list .daycols{columns:1}
   /* the list in two columns (days in Games, cards on Me), the way a dashboard fills the width; a sub-page's list (Skills) stays one column */
-  body.dsk-split .dsk-list:not(:has(> .topbar)) :is(.daycols,.mepage){columns:2;column-gap:40px}
-  body.dsk-split .dsk-list .daycols > .card,body.dsk-split .dsk-list .mepage > .card{break-inside:avoid}
+  body.dsk-split .dsk-list:not(:has(> .topbar)) .mepage{columns:2;column-gap:40px}
+  body.dsk-split .dsk-list .mepage > .card{break-inside:avoid}
   body.dsk-split main#view:has(> .dsk-list > .topbar){grid-template-columns:minmax(0,calc(500px * var(--desk-scale,1))) minmax(0,72ch)}
   body.dsk-split .dsk-list a.dsk-cur{background:color-mix(in srgb,var(--brand) 16%,var(--surface));box-shadow:inset 4px 0 0 var(--brand)}
   html.rtl body.dsk-split .dsk-list a.dsk-cur{box-shadow:inset -4px 0 0 var(--brand)}
