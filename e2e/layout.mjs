@@ -95,7 +95,7 @@ export async function layout({ url, browser }) {
   // Hebrew, phone: structure checks that need no games
   { const dev = 'phone-he'; const { ctx, page } = await ctxPage(browser, url, { w: 390, h: 844, lang: 'he', phone: true });
     try {
-      await openApp(page, 'settings');
+      await openApp(page, 'settings-board');
       const d = await page.evaluate(() => { const p = document.querySelector('.setprev'); return p ? getComputedStyle(p).direction : 'none'; });
       check(dev, 'the settings board preview keeps its coordinates (left to right)', d === 'ltr', d);
       await go(page, 'dragon', 1500);
@@ -154,7 +154,7 @@ export async function layout({ url, browser }) {
       await openApp(page, 'today'); await loadBackup(page, backup);
       const ign = opponentNames(); ign.push(...(await page.evaluate(() => window.__ct.S.games.map(g => String(g.opp).toLowerCase()))));
       const bad = new Map(); const see = async where => { for (const x of await visibleEnglish(page, ign)) if (!BRAND.test(x)) { const e = bad.get(x) || new Set(); e.add(where); bad.set(x, e); } };
-      for (const r of ['today', 'train', 'openings', 'games', 'me', 'settings', 'week', 'villains', 'intro-1', 'intro-2', 'intro-3', 'intro-4', 'scout', 'rush', 'vision', 'trophies', 'import', 'dragon', 'white', 'warmup', 'tr-mine', 'boss', 'spar', 'models']) { await go(page, r, r === 'today' ? 2200 : 1500); await see(r); }
+      for (const r of ['today', 'train', 'openings', 'games', 'me', 'settings', 'settings-training', 'settings-board', 'settings-look', 'settings-sound', 'settings-games', 'settings-language', 'settings-data', 'settings-engine', 'week', 'villains', 'intro-1', 'intro-2', 'intro-3', 'intro-4', 'scout', 'rush', 'vision', 'trophies', 'import', 'dragon', 'white', 'warmup', 'tr-mine', 'boss', 'spar', 'models']) { await go(page, r, r === 'today' ? 2200 : 1500); await see(r); }
       // Play the coach: setup, the game, a first move, the resign bar
       await go(page, 'play', 1800); await see('play'); await page.click('#go').catch(() => {}); await sleep(page, 3500); await see('play-game'); await mv(1); await sleep(page, 3500); await see('play-move'); await page.click('#resign').catch(() => {}); await sleep(page, 400); await see('play-resign');
       // learning a line: a wrong move first

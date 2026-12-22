@@ -10,7 +10,7 @@ export const HE_WATCH = new Map();
 const HERE = fileURLToPath(new URL('.', import.meta.url));
 export const SHOTS = join(HERE, 'shots');
 
-export const ROUTES = 'today,train,openings,games,me,settings,caro,dragon,white,dtree,grtree,najdorf,spar,scout,surprise,lessons,endgames,tactics,rush,vision,blind,models,trades,rookend,rookc,refute,convert,deck,play,analysis,week,roast,trophies,villains,me-spots,me-weeks,me-ratings,me-level,me-lines,me-data,import,boss,patterns'.split(',');
+export const ROUTES = 'today,train,openings,games,me,settings,settings-training,settings-board,settings-look,settings-sound,settings-games,settings-language,settings-data,settings-engine,caro,dragon,white,dtree,grtree,najdorf,spar,scout,surprise,lessons,endgames,tactics,rush,vision,blind,models,trades,rookend,rookc,refute,convert,deck,play,analysis,week,roast,trophies,villains,me-spots,me-weeks,me-ratings,me-level,me-lines,me-data,import,boss,patterns'.split(',');
 
 // The look every file runs under: CT_LOOK=club|arcade|study|classic (default club). The helpers seed prefs1 before load (only when the page has none yet,
 // so a test that changes a setting and reloads keeps it): lookAsked true (no picker) and the look. look: null seeds nothing (the picker tests).
@@ -54,8 +54,8 @@ export async function loadBackup(page, file) {
     const el = await page.$(sel + ' input[type=file]'); return el;
   };
   let input = await seeIn('today', '#bkin3');
-  if (!input) input = await seeIn('settings', '#bkin2');
-  if (!input) throw new Error('no backup input found on Today or Settings');
+  if (!input) input = await seeIn('settings-data', '#bkin2');
+  if (!input) throw new Error('no backup input found on Today or the data page of Settings');
   await input.setInputFiles(file);
   await page.waitForFunction(() => window.__backupLoaded, null, { timeout: 60000 }); // set by loadBackupMemory in app.js
   await page.evaluate(() => { location.hash = 'today'; }); await page.waitForTimeout(800);
@@ -155,7 +155,7 @@ export async function startBlock(page, blk) {
 }
 export async function setHours(page, h) {
   const go = async (to, wait) => { await page.evaluate(x => { location.hash = x; }, to); await page.waitForTimeout(wait); };
-  await go('settings', 700); await page.click(`#hrsset button[data-h="${h}"]`); await page.waitForTimeout(200); await go('today', 700);
+  await go('settings-training', 700); await page.click(`#hrsset button[data-h="${h}"]`); await page.waitForTimeout(200); await go('today', 700);
 }
 
 // A button of the review's "⋯ More" sheet (#rv-sum, #playhere, #analyze) with a real, hit-tested tap. On a phone the sheet is closed until the bar's

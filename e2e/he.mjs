@@ -54,7 +54,7 @@ export async function he({ url, browser }) {
 
   // the main screens (the ones with a name are the pictures Bini sees most)
   const SHOTS = { today: 'today', dayplay: 'dayplay', daydone: 'daydone', extras: 'extras', puzzles: 'puzzles', train: 'train', games: 'games', me: 'me', settings: 'settings', lessons: 'lessons', openings: 'openings', endgames: 'endgames', roast: 'roast', analysis: 'analysis', 'me-spots': 'skills', spar: 'spar', dragon: 'opening-tree', import: 'import' };
-  const routes = 'today,dayplay,daydone,extras,puzzles,train,openings,games,me,settings,dragon,white,dtree,grtree,najdorf,spar,scout,surprise,lessons,endgames,tactics,rush,vision,blind,models,trades,rookend,refute,convert,deck,play,analysis,week,roast,trophies,villains,me-spots,me-weeks,me-ratings,me-level,me-lines,me-data,import,boss,patterns,tr-mine,tr-calc,tr-openings,tr-endgames,tr-tactics,tr-play'.split(',');
+  const routes = 'today,dayplay,daydone,extras,puzzles,train,openings,games,me,settings,settings-training,settings-board,settings-look,settings-sound,settings-games,settings-language,settings-data,settings-engine,dragon,white,dtree,grtree,najdorf,spar,scout,surprise,lessons,endgames,tactics,rush,vision,blind,models,trades,rookend,refute,convert,deck,play,analysis,week,roast,trophies,villains,me-spots,me-weeks,me-ratings,me-level,me-lines,me-data,import,boss,patterns,tr-mine,tr-calc,tr-openings,tr-endgames,tr-tactics,tr-play'.split(',');
   for (const r of routes) {
     await go(page, r, r === 'today' ? 2200 : 1100);
     await see(r, SHOTS[r] ? `he-${SHOTS[r]}-phone` : null);
@@ -73,7 +73,7 @@ export async function he({ url, browser }) {
     const f = await launch({ phone: true, lang: 'he', baseURL: url, browser });
     await openApp(f.page, 'today');
     const fc = collector([]);
-    for (const r of ['today', 'import', 'settings', 'train', 'openings', 'games', 'me', 'scout', 'intro-1', 'intro-2', 'intro-3', 'intro-4']) { await go(f.page, r, r === 'today' ? 1800 : 900); await fc.see(f.page, 'new#' + r); if (r === 'today') await shot(f.page, 'he-welcome-phone'); }
+    for (const r of ['today', 'import', 'settings', 'settings-training', 'settings-board', 'settings-look', 'settings-sound', 'settings-games', 'settings-language', 'settings-data', 'settings-engine', 'train', 'openings', 'games', 'me', 'scout', 'intro-1', 'intro-2', 'intro-3', 'intro-4']) { await go(f.page, r, r === 'today' ? 1800 : 900); await fc.see(f.page, 'new#' + r); if (r === 'today') await shot(f.page, 'he-welcome-phone'); }
     for (const [name, m] of [['English left (new user)', fc.eng], ['move not isolated (new user)', fc.bares], ['glossary/plural (new user)', fc.bad]]) { const l = fc.fmt(m); console.log(`Hebrew pass: ${name}: ${m.size}`); for (const x of l) console.log('   ' + x); check(`he: no ${name}`, m.size === 0, l.slice(0, 5).join(' | ')); }
     for (const [w, a] of fc.by) by.set(w, a);
     await f.close();

@@ -75,7 +75,7 @@ export async function human({ url, browser }) {
         await go(page, 'today', 300);
         await sleep(page, 1500);
         check('H12 Home mid-reply: the worker and nets are released, no error', await page.evaluate(() => !window.__ct.HU.humanActive()) && errs.list.length === 0, errs.list.slice(0, 2).join(' | '));
-        await go(page, 'settings', 1500);
+        await go(page, 'settings-engine', 1500);
         const cr = await page.evaluate(() => document.querySelector('#creditscard')?.textContent || '');
         check('H14 Settings lists the credits: Stockfish, Maia, the pieces, the source', /Credits/.test(cr) && /Stockfish/.test(cr) && /GPLv3/.test(cr) && /Maia/.test(cr) && /GPL-3\.0/.test(cr) && /cburnett/.test(cr) && /github\.com\/oryosef1/.test(cr), cr.slice(0, 100));
       } else {
@@ -85,7 +85,7 @@ export async function human({ url, browser }) {
         await page.waitForFunction(() => document.body.dataset.poReady === '1', null, { timeout: 90000 });
         const chips = await page.evaluate(() => [...document.querySelectorAll('.chips[aria-label]')].map(c => c.textContent.replace(/\s+/g, ' ').trim()).join(' | '));
         check('H13 Hebrew: Play it out\'s human chips read in Hebrew', /משחק כמו בן אדם/.test(chips) && !/Plays like/.test(chips), chips);
-        await go(page, 'settings', 1500);
+        await go(page, 'settings-engine', 1500);
         const crh = await page.evaluate(() => document.querySelector('#creditscard')?.textContent || '');
         check('H15 Hebrew: the credits are in Hebrew', /קרדיטים/.test(crh) && /Stockfish/.test(crh) && /Maia/.test(crh) && !/Credits|licence/.test(crh), crh.slice(0, 100));
         await go(page, 'spar', 1500);

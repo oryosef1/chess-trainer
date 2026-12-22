@@ -140,7 +140,7 @@ export async function fairplay({ url, browser }) {
       check(ab.note && !ab.badge && ab.counted && (he || ab.note === "Opponent's account closed"), tag('another closure: a neutral note only, still counted: ' + JSON.stringify(ab)));
       await heCheck('the abuse review');
       /* Settings: count those games again, then not */
-      await go(page, 'settings', 900);
+      await go(page, 'settings-games', 900);
       const sw = await page.evaluate(() => ({ on: document.querySelector('#fpcount')?.getAttribute('aria-checked'), text: document.querySelector('#fpcount')?.innerText || '' }));
       check(sw.on === 'false' && (he || /Count games against closed cheaters/.test(sw.text)), tag('the switch is there, off: ' + JSON.stringify(sw)));
       await heCheck('Settings', '#fpcount'); await scroll('Settings'); // (the switch: the rest of Settings is the smoke test's)
@@ -150,7 +150,7 @@ export async function fairplay({ url, browser }) {
       check(counted.h2 === before.h2 && counted.badge && !counted.void, tag(`switched on: the game counts again (badge kept): "${counted.h2}" vs "${before.h2}"`));
       await go(page, 'games', 900);
       check(!(await page.$('.fpline')) && !(await page.$('#fprow')), tag('switched on: no row on Games'));
-      await go(page, 'settings', 900); await page.click('#fpcount'); await sleep(300);
+      await go(page, 'settings-games', 900); await page.click('#fpcount'); await sleep(300);
       await go(page, 'games', 900);
       check((await dayOf(page, ids.c)).h2 === after.h2, tag('switched off again: left out again'));
       /* the requests: his opponents' profiles only, one at a time with the gap, the browser's own User-Agent */

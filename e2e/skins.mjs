@@ -56,12 +56,12 @@ export async function skins({ url, browser, shape = 'studio' }) {
     const { page, ctx, close } = await launch({ phone, lang, baseURL: url, browser, look: L, scheme: 'light', mode: 'dark', shape: SHAPE });
     const errs = errors(page);
     const go = async (hash, ms = 1500) => { await page.evaluate(h => { location.hash = h; }, hash); await sleep(ms); };
-    const pick = async id => { await go('settings', 1300); await page.click(`#setcard [data-set="${id}"]`); await sleep(500); };
+    const pick = async id => { await go('settings-board', 1300); await page.click(`#setcard [data-set="${id}"]`); await sleep(500); };
     const drill = backup ? 'deck' : 'tactics';
     // Today, a drill (after "Show answer", its primary button), Settings (the switch's track is its brand control; it has no tab bar, so Me checks the tabs)
     const screens = async () => {
       const r = {};
-      for (const [k, hash] of [['today', 'today'], ['drill', drill], ['settings', 'settings'], ['me', 'me']]) {
+      for (const [k, hash] of [['today', 'today'], ['drill', drill], ['settings', 'settings-board'], ['me', 'me']]) {
         await go(hash, k === 'today' ? 2000 : 2200); r[k] = await look(page); r[k].hs = (await noHorizontalScroll(page)).ok;
         if (k === 'drill' && await page.$('#hint')) { await page.click('#hint'); await page.click('#hint'); await sleep(1500); const a = await look(page); r[k].btn = a.btn; r[k].btnT = a.btnT; }
         if (k === 'settings') { await page.evaluate(() => document.querySelector('[data-sw="setSkin"]')?.scrollIntoView({ block: 'center' })); await sleep(200); r[k].track = (await look(page)).track; }
@@ -81,11 +81,14 @@ export async function skins({ url, browser, shape = 'studio' }) {
       // ---- Neon
       await pick('neon');
       const st = await page.evaluate(() => ({ skin: document.documentElement.dataset.skin, theme: document.documentElement.dataset.theme, sw: document.querySelector('[data-sw="setSkin"]')?.getAttribute('aria-checked') }));
-      const set = await page.evaluate(() => { const b = document.getElementById('modeby'); return { shown: b && !b.hidden, text: b ? b.textContent.trim() : '', dis: [...document.querySelectorAll('#modeopts .opt')].map(o => o.disabled), on: document.querySelector('#modeopts .opt.on')?.dataset.v, sw: document.querySelector('[data-sw="setSkin"]')?.getAttribute('aria-checked'), swText: document.querySelector('[data-sw="setSkin"] b')?.textContent.trim() }; });
+      const set = await page.evaluate(() => ({ sw: document.querySelector('[data-sw="setSkin"]')?.getAttribute('aria-checked'), swText: document.querySelector('[data-sw="setSkin"] b')?.textContent.trim() }));
+      const galleryEnglish = en ? [] : await visibleEnglish(page, [], '#setcard');
+      await go('settings-look', 900); // the colours are on Look and text
+      Object.assign(set, await page.evaluate(() => { const b = document.getElementById('modeby'); return { shown: b && !b.hidden, text: b ? b.textContent.trim() : '', dis: [...document.querySelectorAll('#modeopts .opt')].map(o => o.disabled), on: document.querySelector('#modeopts .opt.on')?.dataset.v }; }));
       check(dev, 'picking Neon puts its skin on at once, dark (the mode) in a light browser', st.skin === 'neon' && st.theme === 'dark', JSON.stringify(st));
       check(dev, `the switch "${en ? 'Match the app to the set' : he['Match the app to the set']}" is under the gallery, on`, set.sw === 'true' && set.swText === (en ? 'Match the app to the set' : he['Match the app to the set']), JSON.stringify(set));
       check(dev, 'Colours: Dark marked, the three options on (the set no longer decides the mode)', !set.shown && set.on === 'dark' && set.dis.every(d => !d) && set.dis.length === 3, JSON.stringify(set));
-      if (!en) { const t = [...await visibleEnglish(page, [], '#setcard'), ...await visibleEnglish(page, [], '#lookcard')]; check(dev, 'no English in the Look card and the gallery', t.length === 0, t.slice(0, 4).join(' | ')); }
+      if (!en) { const t = [...galleryEnglish, ...await visibleEnglish(page, [], '#lookcard')]; check(dev, 'no English in the Look card and the gallery', t.length === 0, t.slice(0, 4).join(' | ')); }
       const sk = await screens();
       for (const k of ['today', 'drill', 'settings', 'me']) {
         const s = sk[k], b = base[k];

@@ -59,10 +59,12 @@ export async function rank({ url, browser }) {
       await go('me-level');
       const chip2 = await page.evaluate(() => document.querySelector('#rankcard img.rkbig')?.getAttribute('src'));
       check(dev, 'Level and rank now shows Rook I', /rook1/.test(chip2 || ''), chip2);
-      // Settings -> Sounds
+      // Settings -> Sounds: its row is right after Look's on the first page, the choices are on the Sound page
       await go('settings');
-      const sn = await page.evaluate(() => ({ card: !!document.getElementById('soundcard'), order: [...document.querySelectorAll('main .card, #view .card')].slice(0, 2).map(e => e.id), rows: [...document.querySelectorAll('#soundcard .sndrow .sndopt')].map(e => e.dataset.v), on: document.querySelector('#soundcard .sndopt.on')?.dataset.v, plays: document.querySelectorAll('#soundcard .sndplay').length }));
-      check(dev, 'Settings -> Sounds sits right after Look and lists the five choices with a play button each', sn.card && sn.order.join() === 'lookcard,soundcard' && sn.rows.join() === 'look,club,arcade,study,classic' && sn.plays === 5 && sn.on === 'look', JSON.stringify(sn));
+      const order = await page.evaluate(() => [...document.querySelectorAll('.p5[data-page="settings"] .p5list a')].map(a => a.getAttribute('href')));
+      await go('settings-sound');
+      const sn = await page.evaluate(() => ({ card: !!document.getElementById('soundcard'), rows: [...document.querySelectorAll('#soundcard .sndrow .sndopt')].map(e => e.dataset.v), on: document.querySelector('#soundcard .sndopt.on')?.dataset.v, plays: document.querySelectorAll('#soundcard .sndplay').length }));
+      check(dev, 'Settings -> Sounds sits right after Look and lists the five choices with a play button each', sn.card && order.indexOf('#settings-look') >= 0 && order.indexOf('#settings-sound') === order.indexOf('#settings-look') + 1 && sn.rows.join() === 'look,club,arcade,study,classic' && sn.plays === 5 && sn.on === 'look', JSON.stringify(sn));
       check(dev, 'the Sounds master switch is still there', await page.evaluate(() => !!document.querySelector('[data-sw=sound]')));
       await page.evaluate(() => { window.__src = 0; }); errs.clear();
       await page.click('#soundcard [data-play=club]'); await sleep(900);

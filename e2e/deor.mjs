@@ -113,7 +113,7 @@ export async function deor({ url, browser }) {
       await page.fill('#ccu', 'bip'); await page.click('#ccgo'); await page.waitForTimeout(2000);
       const t = await page.evaluate(() => ({ user: window.__ct.S.meta.ccUser, cfg: window.__ct.S.meta.cfg, trees: window.__ct.activeTrees().length }));
       check(`F ${lang}: "bip" (a typo) gets the defaults`, t.user === 'bip' && t.cfg === 1 && t.trees === 0, JSON.stringify(t));
-      await page.evaluate(() => { location.hash = 'settings'; }); await page.waitForTimeout(1500);
+      await page.evaluate(() => { location.hash = 'settings-games'; }); await page.waitForTimeout(1500);
       const card = await page.evaluate(() => { const c = document.querySelector('#namecard'); return c && { h: c.querySelector('h2').textContent, save: c.querySelector('#ccnsave').textContent, v: c.querySelector('#ccn').value }; });
       check(`F ${lang}: Settings has the Chess.com username, in ${lang === 'he' ? 'Hebrew' : 'English'}`, card && card.v === 'bip' && (lang === 'he' ? /[֐-׿]/.test(card.h) && /[֐-׿]/.test(card.save) : card.h === 'Chess.com username'), JSON.stringify(card));
       await page.fill('#ccn', 'bi-p'); await page.click('#ccnsave'); await page.waitForTimeout(4000);
@@ -141,7 +141,7 @@ export async function deor({ url, browser }) {
       await page.click('#nosave'); await booted(page); await page.waitForTimeout(1500);
       const s = await state(page), left = await page.evaluate(() => Object.keys(localStorage).filter(k => /^(ctCfg|ccUser):/.test(k)));
       check('G: account b, its saved data not loading, gets nothing of a\'s: no name, no trees, no seed, no legacy texts; a\'s copy is gone', !s.user && !s.cfg && s.trees === '' && s.seed === 0 && !seeds.length && s.welcome && !legacyB && !left.length, JSON.stringify({ ...s, seeds, legacyB, left }));
-      await page.goto(`${url}/?dev&uid=acct-b#settings`); await booted(page); await page.waitForTimeout(1200);
+      await page.goto(`${url}/?dev&uid=acct-b#settings-data`); await booted(page); await page.waitForTimeout(1200);
       await page.evaluate(() => { localStorage.setItem('ctCfg:acct-b:', '{"ccUser":"x"}'); localStorage.setItem('ccUser:acct-b:', 'x'); window.addEventListener('beforeunload', () => sessionStorage.setItem('keysAtUnload', JSON.stringify(Object.keys(localStorage).filter(k => /^(ctCfg|ccUser):/.test(k))))); });
       await page.click('#sout'); await page.click('#sout'); await page.waitForTimeout(3000); // (Sign out asks for a second tap)
       const atUnload = await page.evaluate(() => sessionStorage.getItem('keysAtUnload'));

@@ -292,7 +292,7 @@ export async function cards({ url, browser }) {
       check(/2 new moves ready again at 10:3\d/.test(t1) && t1.includes('Check now'), 'the tree page says 2 new moves are ready again at 10:3x: ' + t1.slice(0, 200));
       check(!/moves? to review/.test(t1), 'the waiting moves are not counted as due');
       // the budget: 15 a day, 15 already learned
-      await page.evaluate(() => { location.hash = 'settings'; }); await page.waitForTimeout(500);
+      await page.evaluate(() => { location.hash = 'settings-training'; }); await page.waitForTimeout(500);
       await page.click('[data-nm="15"]');
       await page.evaluate(() => { __ct.daily().newMoves = 15; location.hash = 'caro'; }); await page.waitForTimeout(700);
       const t2 = await page.innerText('#view');
@@ -363,7 +363,7 @@ export async function cards({ url, browser }) {
         await sweep('line page');
         const lid = await ct(page, () => __ct.TREES.caro.P.find(P => __ct.pieceItem(P)).id);
         await page.evaluate(id => { location.hash = 'caroline-' + id; }, lid); await page.waitForTimeout(1000); await sweep('learned line page');
-        await page.evaluate(() => { location.hash = 'settings'; }); await page.waitForTimeout(800); await sweep('settings');
+        for (const r of ['settings', 'settings-training', 'settings-board', 'settings-look', 'settings-sound', 'settings-games', 'settings-language', 'settings-data', 'settings-engine']) { await page.evaluate(h => { location.hash = h; }, r); await page.waitForTimeout(800); await sweep(r); }
         await page.evaluate(() => { location.hash = 'today'; }); await page.waitForTimeout(1500); await sweep('today', /Openings|moves? (to|left)/);
         check(errs.list.length === 0, `${where}: errors ${errs.list.join(' | ')}`);
         rows.push({ test: '9/10 screens', where, asked: r.asked.length });
@@ -447,17 +447,17 @@ export async function cards({ url, browser }) {
       const { page, close } = await launch({ phone: false, baseURL: url, browser });
       const errs = errors(page);
       try {
-        await openApp(page, 'settings', { caro: true });
+        await openApp(page, 'settings-training', { caro: true });
         const on = () => page.evaluate(() => [...document.querySelectorAll('[data-k="speed"]')].filter(b => b.getAttribute('aria-pressed') === 'true').map(b => b.dataset.v));
         check(JSON.stringify(await on()) === '["n"]', 'the speed is Normal by default: ' + JSON.stringify(await on()));
         await page.click('[data-k="speed"][data-v="s"]');
         check(JSON.stringify(await on()) === '["s"]' && await page.evaluate(() => JSON.parse(localStorage.getItem('prefs1')).speed) === 's', 'Slow is chosen and saved');
-        await openApp(page, 'settings', { caro: true });
+        await openApp(page, 'settings-training', { caro: true });
         check(JSON.stringify(await on()) === '["s"]', 'Slow is still chosen after a reload');
         const waits = {};
         for (const sp of ['f', 's']) {
           await openApp(page, 'today', { caro: true }); await loadBackup(page, backup); await trimDue(page, 'caro', 3);
-          await page.evaluate(() => { location.hash = 'settings'; }); await page.waitForTimeout(700); await page.click(`[data-k="speed"][data-v="${sp}"]`);
+          await page.evaluate(() => { location.hash = 'settings-training'; }); await page.waitForTimeout(700); await page.click(`[data-k="speed"][data-v="${sp}"]`);
           await page.evaluate(() => { location.hash = 'caro'; }); await page.waitForTimeout(1000); await page.click('#rev');
           let s = await until(page, ['ask']), g = 0;
           while (!(await page.$('#rp')) && g++ < 5) { const cs = (await cardsAt(page, posOf(s.fen))).filter(c => c.due); await playSan(page, s.fen, cs[0].san); s = await until(page, ['ask']); await sleep(200); }
@@ -621,7 +621,7 @@ export async function cards({ url, browser }) {
       const info = await ct(page, () => ({ active: __ct.activeTrees().map(T => T.key), off: [__ct.TREES.dragon.off, __ct.TREES.gr.off], caroOff: __ct.TREES.caro.off, cardTrees: Object.keys(__ct.S.cards), bad: Object.entries(__ct.S.cards).flatMap(([k, m]) => Object.keys(m).filter(id => !__ct.regOf(__ct.TREES[k]).cards.has(id))).length, n: Object.values(__ct.S.cards).reduce((a, m) => a + Object.keys(m).length, 0) }));
       check(JSON.stringify(info.active) === '["white","dragon","d"]' && info.off[1] && info.caroOff, "Bini's profile has three trees, the Dragon in place of his Scandinavian: " + JSON.stringify(info));
       check(!info.cardTrees.includes('gr') && info.bad === 0, 'no cards for the trees that are off, none outside his registry: ' + JSON.stringify(info));
-      for (const r of ['today', 'openings', 'white', 'dtree', 'dragon', 'spar', 'settings']) { await page.evaluate(h => { location.hash = h; }, r); await page.waitForTimeout(900); }
+      for (const r of ['today', 'openings', 'white', 'dtree', 'dragon', 'spar', 'settings', 'settings-training', 'settings-board', 'settings-look', 'settings-sound', 'settings-games', 'settings-language', 'settings-data', 'settings-engine']) { await page.evaluate(h => { location.hash = h; }, r); await page.waitForTimeout(900); }
       for (const r of ['caro', 'caroline-trunk', 'grtree']) { await page.evaluate(h => { location.hash = h; }, r); await page.waitForTimeout(900); check(await page.evaluate(() => location.hash) === '#openings', `#${r} goes to the Openings page for Bini`); }
       const bt = await page.innerText('#view'); check(/Accelerated Dragon/.test(bt) && /Your answer to 1\.e4/.test(bt) && !/Scandinavian|Caro-Kann/.test(bt), "Bini's Openings page shows the Dragon and no Scandinavian tree: " + bt.slice(0, 200));
       check(await page.evaluate(() => __ct.activeTrees().filter(T => T.slot === 'e4').every(T => !T.P.some(P => P.moves.startsWith('e4 d5')))), "no active Black tree of Bini's has 1.e4 d5, so the price line shows");

@@ -15,7 +15,7 @@ const OLD = {
   'tr-endgames': 'endgames', 'tr-lessons': 'lessons', endgames: 'endgames', lessons: 'lessons', models: 'mastergames', games: 'games', me: 'profile',
   progress: 'profile', 'tr-play': '.pagehead h1', extras: '.pagehead h1', trades: '.topbar', rookend: '.topbar', villains: '.topbar', analysis: '.board',
   import: '#view input', 'me-weeks': '.topbar', 'me-ratings': '#me-ratings', 'me-level': '.topbar', 'me-lines': '.topbar', 'me-spots': '.topbar',
-  'me-data': '.topbar', 'me-skills': '.topbar', week: '#view h1, #view h2', structure: '.topbar',
+  'me-data': 'settings-data', settings: 'settings', 'me-skills': '.topbar', week: '#view h1, #view h2', structure: '.topbar',
 };
 
 const measure = page => page.evaluate(() => {
@@ -171,7 +171,8 @@ export async function pages5({ url, browser: given } = {}) {
       const me = await page.evaluate(() => ({ ids: [...document.querySelectorAll('#mepage > section')].map(s => s.id), rows: [...document.querySelectorAll('#me-details a')].map(a => a.getAttribute('href')),
         spots: document.querySelectorAll('#me-focus [data-fz]').length, screens: document.documentElement.scrollHeight / innerHeight }));
       check(me.ids.filter(i => i !== 'me-focus').join() === 'me-top,me-week,me-skill,me-details', `rating, the week, the skills, the rows (${me.ids})`);
-      for (const h of ['#me-spots', '#me-weeks', '#me-ratings', '#me-level', '#me-data', '#extras', '#settings']) check(me.rows.includes(h), `Profile has the row ${h}`);
+      for (const h of ['#me-spots', '#me-weeks', '#me-ratings', '#me-level', '#extras', '#settings']) check(me.rows.includes(h), `Profile has the row ${h}`);
+      await go('settings'); check(await page.$('#view a[href="#settings-data"]'), 'Your data is reached through Settings'); await go('me');
       check(me.spots <= 3, `at most 3 weak spots (${me.spots})`);
       row.profile = +me.screens.toFixed(2);
       if (me.spots) {

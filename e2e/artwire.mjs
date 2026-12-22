@@ -147,7 +147,7 @@ export async function artwire({ url, browser }) {
         await hash(page, 'today'); await sleep(900);
 
         // -- the switch: on by default; off hides the coach everywhere at once; on brings it back
-        await hash(page, 'settings'); await sleep(1300);
+        await hash(page, 'settings-sound'); await sleep(1300);
         const sw0 = await page.evaluate(() => document.querySelector('[data-sw="coach"]')?.getAttribute('aria-checked'));
         check(dev, 'Settings has "Show the coach", on by default', sw0 === 'true', sw0);
         if (!en) check(dev, 'the switch is in Hebrew', HE.test(await page.evaluate(() => document.querySelector('[data-sw="coach"]').innerText)), await page.evaluate(() => document.querySelector('[data-sw="coach"]').innerText));
@@ -163,7 +163,7 @@ export async function artwire({ url, browser }) {
           if (M.blunder) {
             await openStep(page, M.blunder);
             check(dev, 'off: the review coach box shows no coach', !((await coachFace(page)) || {}).shown, JSON.stringify(await coachFace(page)));
-            await hash(page, 'settings'); await sleep(1200); await page.evaluate(() => document.querySelector('[data-sw="coach"]').click()); await sleep(300);
+            await hash(page, 'settings-sound'); await sleep(1200); await page.evaluate(() => document.querySelector('[data-sw="coach"]').click()); await sleep(300);
             check(dev, 'on again: the switch and the body agree', await page.evaluate(() => document.querySelector('[data-sw="coach"]').getAttribute('aria-checked') === 'true' && document.body.dataset.coach === 'on'));
             // -- the coach box: a blunder of his -> sad; nothing moves when the coach arrives (held)
             H.on = true;

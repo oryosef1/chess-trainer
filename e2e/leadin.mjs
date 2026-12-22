@@ -104,7 +104,7 @@ export async function leadin({ url, browser }) {
       check(where, 'the card was graded right: no lapse, one more rep, due later', (after.lapses || 0) === (pick.before.lapses || 0) && after.reps === (pick.before.reps || 0) + 1 && after.due >= pick.tomorrow, JSON.stringify(after));
 
       /* 2. "Played for me": the lead-in plays itself; the setting persists */
-      await go(page, 'settings', 900);
+      await go(page, 'settings-training', 900);
       check(where, 'Settings has the Lead-in moves card', await page.evaluate(() => !!document.querySelector('#leadcard') && !document.querySelector('#leadcard').hidden));
       await page.evaluate(() => document.querySelector('#leadcard').scrollIntoView({ block: 'center' })); await page.waitForTimeout(300);
       await sweep('Settings, lead-in'); await shot(page, `leadin-settings-${where}`);
