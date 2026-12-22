@@ -23,13 +23,15 @@ const DB = JSON.parse(readFileSync(new URL('../data/rookc-tb.json', import.meta.
 const READ = new Set(['rooklesson lesson']);
 
 const sleep = ms => new Promise(r => setTimeout(r, ms));
-const measure = page => page.evaluate(() => {
+// What the rules look at. Also used by e2e/keyrev.mjs for the game review, whose start has no board: then `board` is '' and the board rules
+// do not apply. The list of games beside the screen on a computer and the label badges (icons) are not this screen's text.
+export const measure = page => page.evaluate(() => {
   const view = document.querySelector('#view'), vis = e => e.checkVisibility({ checkVisibilityCSS: true }) && e.getBoundingClientRect().width > 0;
   const scale = parseFloat(getComputedStyle(view.querySelector('.topbar') || view).getPropertyValue('--desk-scale')) || 1;
   const words = [], sizes = new Set(), badSize = [], walk = document.createTreeWalker(view, NodeFilter.SHOW_TEXT), texts = [];
   while (walk.nextNode()) {
     const n = walk.currentNode, el = n.parentElement;
-    if (!n.textContent.trim() || el.closest('.board, svg, .tmenu') || !vis(el)) continue;
+    if (!n.textContent.trim() || el.closest('.board, svg, .tmenu, .dsk-list, i.lb') || !vis(el)) continue;
     if (getComputedStyle(el).color === 'rgba(0, 0, 0, 0)') continue; // an arrow button: its glyph is not drawn, an icon is
     const px = parseFloat(getComputedStyle(el).fontSize); sizes.add(Math.round(px * 10) / 10);
     if (![28, 20, 17, 14].some(s => Math.abs(px - s * scale) < 0.6)) badSize.push(`${px}px "${n.textContent.trim().slice(0, 20)}"`);
@@ -37,22 +39,40 @@ const measure = page => page.evaluate(() => {
     words.push(...n.textContent.split(/\s+/).filter(w => /[A-Za-z֐-׿]/.test(w)));
     texts.push(el);
   }
-  const panel = view.querySelector('.panel.bs'), act = panel.querySelector('#act');
-  const buttons = [...panel.querySelectorAll('button')].filter(b => vis(b) && !b.closest('.linemoves, .demo, .chips, #qopts'));
-  const r = view.querySelector('#b').getBoundingClientRect();
+  const panel = view.querySelector('.panel.bs') || view, act = panel.querySelector('#act') || view.querySelector(':scope > .actions') || document.createElement('div');
+  const buttons = [...panel.querySelectorAll('button')].filter(b => vis(b) && !b.closest('.linemoves, .demo, .chips, #qopts, .topbar, .tmenu, .dsk-list'));
+  const boardEl = view.querySelector('.panel.bs') && view.querySelector('#b'), r = boardEl ? boardEl.getBoundingClientRect() : null;
   const actTop = act.children.length ? act.getBoundingClientRect().top : innerHeight, phone = innerWidth < 760;
-  const under = [...new Set(texts)].filter(e => !e.closest('#act') && e.getBoundingClientRect().bottom > (phone ? actTop : innerHeight) + 1).map(e => e.textContent.trim().slice(0, 30));
+  const under = [...new Set(texts)].filter(e => !act.contains(e) && e.getBoundingClientRect().bottom > (phone ? actTop : innerHeight) + 1).map(e => e.textContent.trim().slice(0, 30));
   if (act.children.length && act.getBoundingClientRect().bottom > innerHeight + 1) under.push('the buttons themselves');
   const title = view.querySelector('.topbar .tt b');
   return {
     words: words.length, text: words.join(' '), main: buttons.filter(b => !b.matches('.alt, .ghost')).length, quiet: buttons.filter(b => b.matches('.alt, .ghost')).length,
-    sizes: [...sizes].sort((a, b) => b - a).join('/'), badSize: badSize.slice(0, 3), board: [r.x, r.y + scrollY, r.width, r.height].map(Math.round).join(','),
+    sizes: [...sizes].sort((a, b) => b - a).join('/'), badSize: badSize.slice(0, 3), board: r ? [r.x, r.y + scrollY, r.width, r.height].map(Math.round).join(',') : '',
     clipped: buttons.filter(b => b.scrollWidth > b.clientWidth + 1).map(b => b.textContent.trim()),
     english: document.documentElement.lang === 'he' || document.documentElement.classList.contains('rtl') ? [...new Set(texts)].map(e => e.textContent).filter(t => /\b[A-Za-z]{3,} [a-z]{2,}\b/.test(t)).slice(0, 3) : [],
-    under, scroll: phone ? Math.max(0, document.documentElement.scrollHeight - innerHeight) : 0, edges: !phone || (Math.round(r.x) === 0 && Math.round(r.width) === innerWidth),
+    under, scroll: phone ? Math.max(0, document.documentElement.scrollHeight - innerHeight) : 0, edges: !r || !phone || (Math.round(r.x) === 0 && Math.round(r.width) === innerWidth),
     cut: !!title && (title.scrollWidth > title.clientWidth + 1), side: document.documentElement.scrollWidth > innerWidth + 1,
   };
 });
+
+// The rules one measured state breaks, as [what] sentences. max: the word limit (0: none); board: the board's place on the states before it;
+// read: a lesson beside its board may be long and scroll.
+export function faults(m, { max = 0, board = '', read = false, english = true } = {}) {
+  const out = [];
+  if (max && m.words > max) out.push(`${m.words} words (max ${max}): ${m.text}`);
+  if (m.main > 1 || m.quiet > 1) out.push(`${m.main} main and ${m.quiet} quiet buttons`);
+  if (m.badSize.length) out.push(`text size: ${m.badSize.join(', ')}`);
+  if (board && m.board && m.board !== board) out.push(`the board moved: ${board} -> ${m.board}`);
+  if (!m.edges) out.push(`the board does not touch both edges: ${m.board}`);
+  if (m.under.length && !read) out.push(`under the bottom bar: ${m.under.join(' | ')}`);
+  if (m.scroll > 1 && !read) out.push(`the page scrolls ${m.scroll}px`);
+  if (m.cut) out.push('the title is cut');
+  if (m.english.length && english) out.push(`English in Hebrew: ${m.english.join(' | ')}`);
+  if (m.clipped.length) out.push(`a button's words are cut: ${m.clipped.join(' | ')}`);
+  if (m.side) out.push('sideways scroll');
+  return out;
+}
 
 export async function uirules({ url, browser: given } = {}) {
   const browser = given || await chromium.launch(), rows = [], fails = [];
@@ -71,18 +91,8 @@ export async function uirules({ url, browser: given } = {}) {
       const m = await measure(page), id = `${screen} ${st}`, max = after ? MAX.after : MAX.ask;
       rows.push({ dev, state: id, words: m.words, main: m.main, quiet: m.quiet, sizes: m.sizes, board: m.board, scroll: m.scroll });
       if (process.env.CT_SHOTS) await page.screenshot({ path: `${process.env.CT_SHOTS}/${dev}-${id.replace(/ /g, '-')}.png` });
-      if (m.words > max && !LONG[id]) fail(id, `${m.words} words (max ${max}): ${m.text}`);
-      if (m.main > 1 || m.quiet > 1) fail(id, `${m.main} main and ${m.quiet} quiet buttons`);
-      if (m.badSize.length) fail(id, `text size: ${m.badSize.join(', ')}`);
+      for (const f of faults(m, { max: LONG[id] ? 0 : max, board: boards, read: READ.has(id), english: id !== 'learn guided' })) fail(id, f);
       boards ||= m.board;
-      if (m.board !== boards) fail(id, `the board moved: ${boards} -> ${m.board}`);
-      if (!m.edges) fail(id, `the board does not touch both edges: ${m.board}`);
-      if (m.under.length && !READ.has(id)) fail(id, `under the bottom bar: ${m.under.join(' | ')}`);
-      if (m.scroll > 1 && !READ.has(id)) fail(id, `the page scrolls ${m.scroll}px`);
-      if (m.cut) fail(id, 'the title is cut');
-      if (m.english.length && id !== 'learn guided') fail(id, `English in Hebrew: ${m.english.join(' | ')}`);
-      if (m.clipped.length) fail(id, `a button's words are cut: ${m.clipped.join(' | ')}`);
-      if (m.side) fail(id, 'sideways scroll');
     };
     const go = async hash => { await page.evaluate(() => { location.hash = 'today'; }); await sleep(500); await page.evaluate(h => { location.hash = h; }, hash); await sleep(900); };
     const ready = sel => page.waitForFunction(s => window.__tb && window.__tb.inputOn && (!s || document.querySelector(s)), sel || null, { timeout: 60000 });

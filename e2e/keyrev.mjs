@@ -1,0 +1,206 @@
+// The new game review (docs/specs/2026-12-22-ui-plan.md, step 3; js/keyrev.js, js/keyrevui.js) against a backup (env CT_BACKUP): the start,
+// the key moments on the board screen (wrong, right, another move that is as good, Hint and its second tap, Show me), leaving halfway and
+// coming back, the end, "Full game", a clean win, a missed win, an old saved review and a deep link. The plan's rules are measured on every
+// state with e2e/uirules.mjs. Phone 390x844 and computer 3440x1440, English and Hebrew.   CT_BACKUP=... CT_E2E=keyrev node e2e/run.mjs
+// (CT_ONLY=phone-en picks one device). The games are picked at run time: nothing of the backup is written here.
+import { chromium } from 'playwright';
+import { existsSync } from 'node:fs';
+import { launch, openApp, loadBackup, errors, shot } from './helpers.mjs';
+import { measure, faults } from './uirules.mjs';
+
+const sleep = (page, ms) => page.waitForTimeout(ms);
+const MAX = { ask: 15, after: 25, step: 40 }; // the plan's word limits (rule 2)
+
+// The games the run needs, found in the loaded backup: analysed already (no deeper or quick search left, so the labels stay as they are).
+const pickGames = page => page.evaluate(async () => {
+  const { S, loadOpenings, bookNow } = window.__ct, R = await import('./js/review.js'), K = await import('./js/keyrev.js'), C = await import('./js/core.js'); await loadOpenings();
+  // (mine: a game he imported, the only kind a review is tracked on; a screen to look at may be any analysed game)
+  const all = S.games.filter(g => g.ev && g.ev.length === g.san.length + 1 && !C.recheckPlies(g).length && !g.pending).map(g => {
+    const L = R.labelGame(g, { book: bookNow() });
+    return { g, L, p: K.momentPlies(g, L), fens: C.fensOf(g), mine: S.imported.has(g.id), done: !!(S.reviews[g.id] && S.reviews[g.id].done), score: S.cls[g.id].score };
+  }).filter(x => !R.quickPlies(x.L).length);
+  const out = x => x && { id: x.g.id, rid: x.g.rid, plies: x.p, fens: x.p.map(p => x.fens[p]), uci: x.p.map(p => x.g.uci[p]), san: x.p.map(p => x.g.san[p]), best: x.p.map(p => x.g.ev[p].l[0].pv[0]) };
+  const alt = x => x.p.length && x.g.ev[x.p[0]].l.some(l => l.pv[0] !== x.g.ev[x.p[0]].l[0].pv[0] && K.accepted(x.g, x.p[0], x.fens[x.p[0]], l.pv[0]));
+  const losses = all.filter(x => x.mine && !x.done && x.score === 0 && x.p.length === 3);
+  const missed = p => x => x.p.some(q => x.L[q].label === 'miss' && x.L[q].wb >= p);
+  const win = all.find(x => x.mine && !x.done && x.score === 1 && !x.p.length && !R.mistakePlies(x.g, x.L).length);
+  const miss = all.find(x => !x.done && x !== losses[0] && missed(75)(x));
+  const old = all.find(x => x.mine && x.done && !S.reviews[x.g.id].km && x.p.length) || all.find(x => x.mine && x.done && !S.reviews[x.g.id].km);
+  const deep = all.find(x => !x.done && x.g.san.length > 30 && x !== losses[0]);
+  return {
+    lost: out(losses.find(alt) || losses[0]), hasAlt: !!losses.find(alt), win: out(win), miss: miss ? { ...out(miss), at: miss.p.findIndex(q => miss.L[q].label === 'miss') } : null,
+    old: out(old), deep: deep ? { rid: deep.g.rid, ply: 25, fen: deep.fens[25] } : null,
+  };
+});
+
+export async function keyrev({ url, browser: given } = {}) {
+  const backup = process.env.CT_BACKUP && existsSync(process.env.CT_BACKUP) ? process.env.CT_BACKUP : null;
+  if (!backup) { console.log('keyrev: CT_BACKUP not set or not found, skipped'); return 0; }
+  const browser = given || await chromium.launch(), rows = [], fails = [];
+  const check = (dev, name, ok, info = '') => { rows.push({ dev, check: name, ok: ok ? 'yes' : 'NO', info: ok ? '' : String(info).slice(0, 160) }); if (!ok) { fails.push(`${dev} ${name}: ${info}`); console.log(`FAIL ${dev} ${name}: ${info}`); } };
+
+  for (const phone of [true, false]) for (const lang of ['en', 'he']) {
+    const dev = `${phone ? 'phone' : 'wide'}-${lang}`;
+    if (process.env.CT_ONLY && !process.env.CT_ONLY.split(',').includes(dev)) continue;
+    const L = await launch({ phone, wide: !phone, lang, baseURL: url, browser });
+    const { page } = L, errs = errors(page);
+    let board = '';
+    // one state: the plan's rules measured, then a picture. max: its word limit (0: the full game, where only sizes, the title and the width count)
+    const state = async (name, max) => {
+      await sleep(page, 450);
+      const m = await measure(page);
+      const f = max ? faults(m, { max, board }) : faults({ ...m, main: 0, quiet: 0, under: [], scroll: 0, board: '', edges: true, english: [], clipped: [] });
+      check(dev, `the rules on ${name}`, !f.length, f.join(' ; '));
+      if (max) board ||= m.board;
+      await shot(page, `keyrev-${dev}-${name}`);
+    };
+    const go = async (hash, sel) => { await page.evaluate(() => { location.hash = 'games'; }); await sleep(page, 500); await page.evaluate(h => { location.hash = h; }, hash); await page.waitForSelector(sel, { timeout: 60000 }); await sleep(page, 900); };
+    const start = rid => go(`game-${rid}`, '#kr-start');
+    const has = sel => page.waitForSelector(sel, { timeout: 30000 });
+    const tap = u => page.evaluate(([f, t]) => window.__tb.handle({ type: 'validateMoveInput', squareFrom: f, squareTo: t, promotion: 'q' }), [u.slice(0, 2), u.slice(2, 4)]);
+    const ready = async () => { await has('#hint'); await page.waitForFunction(() => window.__tb && window.__tb.inputOn, null, { timeout: 30000 }); };
+    const text = sel => page.evaluate(s => [...document.querySelectorAll(s)].map(e => e.textContent.trim()).join(' | '), sel);
+    const at = () => page.evaluate(() => document.querySelector('#view .topbar')?.dataset.kr);
+    const rev = id => page.evaluate(i => JSON.stringify(window.__ct.S.reviews[i] || null), id);
+    const giveUp = async () => { await ready(); await page.click('#hint'); await sleep(page, 200); await page.click('#hint'); await has('#cont'); await sleep(page, 700); };
+    const startBtn = async () => { await has('#krgo:not([disabled])'); return text('#krgo'); };
+    const menu = async id => { await page.click('#view .topbar .tmb'); await page.click(id); };
+    try {
+      await openApp(page, 'today'); await loadBackup(page, backup);
+      const g = await pickGames(page);
+      for (const k of ['lost', 'win', 'miss', 'old', 'deep']) check(dev, `the backup has a game for: ${k}`, !!g[k]);
+
+      /* a lost game: the start, three moments, the end */
+      if (g.lost) {
+        const x = g.lost;
+        await start(x.rid);
+        const first = await startBtn();
+        check(dev, 'the start: one main button, no table and no label counts', await page.evaluate(() => !document.querySelector('#view :is(#rv-summary, #rv-table, #rv-chips, table)') && document.querySelectorAll('#view > .actions button').length === 1));
+        const said = await text('.krsay');
+        check(dev, 'the start says what decided the game, without the move he played', said.length > 10 && !x.san.some(s => said.split(/\s+/).includes(s)), said);
+        await state('start', MAX.step);
+        check(dev, 'opening a game marks nothing as reviewed', !JSON.parse(await rev(x.id))?.done);
+        await page.click('#krgo'); await ready();
+        check(dev, 'the first moment is number 1 of 3', (await at()) === '0' && (await text('#view .topbar .cnt')) === '1 / 3', await text('#view .topbar .cnt'));
+        check(dev, 'a question: only Hint, and nothing of what he played', await page.evaluate(() => [...document.querySelectorAll('#act button')].map(b => b.id).join() === 'hint' && !document.querySelector('#whatline') && !document.querySelector('#bsmall').textContent.includes(':')));
+        await state('ask', MAX.ask);
+        await tap(x.uci[0]); await has('#retry');
+        check(dev, 'the move he played in the game is not accepted', (await text('#say')).length > 5 && !!(await page.$('.bs[data-bs="wrong"]')));
+        await state('wrong', MAX.after);
+        await sleep(page, 900);
+        const other = await page.evaluate(() => { const n = window.__ct.krNow; return n.accepted.find(u => u !== n.best) || n.best; });
+        check(dev, 'another move the stored lines accept is offered to the test', !g.hasAlt || other !== x.best[0], other);
+        await tap(other); await has('#cont'); await sleep(page, 700);
+        check(dev, g.hasAlt ? 'a move as good as the best counts as right' : 'the best move counts as right', !!(await page.$('.bs[data-bs="right"]')));
+        check(dev, 'after the answer: one word, one sentence, Next and Show me', await page.evaluate(() => !!document.querySelector('#msg').textContent && !!document.querySelector('#say').textContent && [...document.querySelectorAll('#act button')].map(b => b.id).join() === 'show,cont'));
+        check(dev, 'the move he played is named once he answered', (await text('#bsmall')).includes(x.san[0]), await text('#bsmall'));
+        await state('right', MAX.after);
+        // Show me: one move a tap, then Next
+        await page.click('#show'); await has('#shownext, #cont'); await sleep(page, 500);
+        await state('line', MAX.after);
+        let taps = 0, stepped = true;
+        while (await page.$('#shownext')) { const a = await text('#bsmall'); await page.click('#shownext'); await sleep(page, 400); taps++; const b = await text('#bsmall'); stepped = stepped && a !== b; if (taps > 24) break; }
+        check(dev, 'Show me plays one move a tap and ends on Next', stepped && !!(await page.$('#cont')), taps);
+        await state('line-end', MAX.after);
+        await page.click('#cont'); await ready();
+        check(dev, 'the second moment follows', (await at()) === '1', await at());
+        check(dev, 'one moment answered is not yet a review', !JSON.parse(await rev(x.id))?.done);
+
+        /* leave halfway, come back */
+        await start(x.rid);
+        const half = await startBtn();
+        check(dev, 'coming back, the start offers to continue', half !== first && !!half, `${first} -> ${half}`);
+        await state('halfway', MAX.step);
+        await page.click('#krgo'); await ready();
+        check(dev, 'and goes on from the moment he had not answered', (await at()) === '1', await at());
+        await page.click('#hint'); await sleep(page, 400);
+        await state('hint', MAX.ask);
+        await page.click('#hint'); await has('#cont'); await sleep(page, 900);
+        check(dev, 'a second tap on Hint shows the answer', !!(await page.$('#cont')) && !(await page.$('#hint')));
+        await state('answer', MAX.after);
+        await page.click('#cont'); await ready();
+        await tap(x.best[2]); await has('#cont'); await sleep(page, 700); await page.click('#cont');
+        await has('#krdone'); await sleep(page, 700);
+        check(dev, 'the end: one thing to remember, Done and Full game', (await at()) === 'end' && (await text('#say')).length > 5 && await page.evaluate(() => [...document.querySelectorAll('#act button')].map(b => b.id).join() === 'krall,krdone'));
+        await state('end', MAX.step);
+        const saved = JSON.parse(await rev(x.id));
+        check(dev, 'finishing the key moments is a review', !!saved?.done && !!saved.km && x.plies.every(p => saved.kp.includes(p)), JSON.stringify(saved));
+
+        /* Full game, from the end */
+        await page.click('#krall'); await has('#rv-summary'); await sleep(page, 900);
+        check(dev, 'Full game opens the whole review', (await page.evaluate(() => location.hash)) === `#game-${x.rid}-full` && !!(await page.$('#rv-start')) && !!(await page.$('#rv-fix, #rv-mine')));
+        await state('full', 0);
+        await page.click('#rv-start'); await has('#rv-panel'); await sleep(page, 900);
+        await state('full-step', 0);
+
+        await start(x.rid);
+        const again = await startBtn();
+        check(dev, 'a reviewed game offers the review again and the full game', again !== first && again !== half && !!(await page.$('#krall.alt')), again);
+        await state('reviewed', MAX.step);
+        await page.click('#krgo'); await ready();
+        check(dev, 'the second run starts at the first moment', (await at()) === '0');
+        await menu('#krfull'); await has('#rv-summary');
+        check(dev, 'Full game is in the menu of a moment', (await page.evaluate(() => location.hash)) === `#game-${x.rid}-full`);
+      }
+
+      /* a clean win */
+      if (g.win) {
+        await start(g.win.rid);
+        check(dev, 'a clean win says so and offers the full game', !!(await page.$('#kr-none')) && !!(await page.$('#krall')) && !(await page.$('#krgo')), await text('#kr-start'));
+        await state('clean', MAX.step);
+        check(dev, 'opening it is its review', !!JSON.parse(await rev(g.win.id))?.done);
+        await page.click('#krall'); await has('#rv-summary');
+        check(dev, 'its full game opens', !!(await page.$('#rv-start')));
+      }
+
+      /* a missed win */
+      if (g.miss) {
+        await start(g.miss.rid); await startBtn(); await page.click('#krgo');
+        for (let k = 0; k < g.miss.at; k++) { await giveUp(); await page.click('#cont'); }
+        await ready();
+        check(dev, 'the missed win is one of the moments', (await at()) === String(g.miss.at), `${await at()} of ${g.miss.at}`);
+        await state('miss-ask', MAX.ask);
+        await tap(g.miss.best[g.miss.at]); await has('#cont'); await sleep(page, 900);
+        check(dev, 'finding the win is right, with a reason', !!(await page.$('.bs[data-bs="right"]')) && (await text('#say')).length > 5, await text('#say'));
+        await state('miss-right', MAX.after);
+      }
+
+      /* a review saved before this screen existed */
+      if (g.old) {
+        const before = await rev(g.old.id);
+        await start(g.old.rid);
+        if (g.old.plies.length) await startBtn();
+        check(dev, 'an old review still reads as reviewed', !!(await page.$('#krall')), await text('#view > .actions'));
+        await state('old', MAX.step);
+        await page.click('#krall'); await has('#rv-summary'); await sleep(page, 900);
+        const after = JSON.parse(await rev(g.old.id)), was = JSON.parse(before);
+        check(dev, 'and nothing saved in it is lost', after.done === true && Object.keys(was).every(k => JSON.stringify(after[k]) === JSON.stringify(was[k])), `${before} -> ${JSON.stringify(after)}`);
+      }
+
+      /* a deep link to a move */
+      if (g.deep) {
+        await go(`game-${g.deep.rid}-${g.deep.ply}`, '#rv-panel');
+        await sleep(page, 900);
+        check(dev, 'a link to a move opens the full game at it', !(await page.$('#kr-start')) && (await page.evaluate(() => window.__tb.fen())).split(' ')[0] === g.deep.fen.split(' ')[0]);
+        await state('deeplink', 0);
+      }
+    } catch (e) {
+      check(dev, 'the run', false, e.message.split('\n')[0]);
+      await shot(page, `keyrev-${dev}-fail`).catch(() => {});
+    }
+    check(dev, 'no page errors', !errs.list.length, errs.list.slice(0, 2).join(' | '));
+    await L.close();
+  }
+  console.table(rows);
+  for (const f of fails) console.log('FAIL ' + f);
+  console.log(`keyrev: ${rows.length} checks, ${fails.length} failed`);
+  if (!given) await browser.close();
+  return fails.length;
+}
+
+if (import.meta.url === `file://${process.argv[1]}`) {
+  const { serve } = await import('./serve.mjs');
+  const s = await serve();
+  const n = await keyrev({ url: s.url });
+  await s.close(); process.exit(n ? 1 : 0);
+}
