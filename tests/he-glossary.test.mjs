@@ -88,7 +88,7 @@ const BUTTON_KEYS = [
   'Now stop it', 'Find his reply', 'Win the won position', 'Play the engine', 'Learn', 'Play the coach', 'Scout an opponent', 'Scout him', 'Start the lesson', 'Play the next one',
   'Replay your own endgames', 'Save backup file', 'Add a profile', 'Start the drill', 'Save', 'Check now', 'Show line', 'Retry', 'Retry a mistake', 'Close', 'Try to fix it',
   'Start training', 'Keep my move', 'Play the book move', 'Try another move', 'Check the plan', 'Play it and go on', 'Practise this line', 'Pick what to practise', 'Pick your look',
-  'Stop', 'Stop here', 'Keep playing', 'Practise it', 'Dismiss', 'Add to my surprises', 'Open on the board', 'Hide from Today', 'Delete this prep', 'Delete this line',
+  'Stop', 'Stop here', 'Keep playing', 'Practise it', 'Dismiss', 'Add to my surprises', 'Open on the board', 'Hide this prep', 'Delete this prep', 'Delete this line',
   'Tap again to delete', 'Tap again to sign out', 'Open on chess.com', 'Open on Lichess', 'Start review', 'Check for new games', 'Review your last game', 'Review your last loss',
   'Replay the turning point', 'Show the better move', 'Show the answer', 'Choose backup file', 'Choose the downloaded file', 'Open the line', 'Find the win you missed',
   'Download this month\'s games', 'Download your newest Lichess games', 'Test it on this device', 'Show your best answer', 'Now solve the puzzle', 'Learn it, then spar it',

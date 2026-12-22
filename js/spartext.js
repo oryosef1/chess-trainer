@@ -84,7 +84,6 @@ export const T = {
   newLines: 'New lines',
   // links and the plan
   spar: 'Spar',
-  sparIt: 'Spar it',
   planChip: 'Sparring:',
   planLines: n => `· ${n} lines`,
   must: (tree, moves) => `${tree}: spar your lines after ${moves}`,

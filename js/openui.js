@@ -1,0 +1,64 @@
+// The Openings pages (docs/specs/2026-12-22-ui-plan.md, step 4): the tab, one opening's page and its rows. Pure HTML from what js/app.js
+// worked out; js/app.js wires the buttons. Which line is next, the chapters and the surprise after a line: js/openpage.js.
+// One main button at the bottom (.t2act), every other control a row; the rarely used ones inside one closed "More" (#opmore).
+import { profileButton, backButton } from './todayui.js';
+
+const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const DOT = '<i class="opdot" data-notr> · </i>';
+const spans = list => list.filter(Boolean).map(t => `<span>${esc(t)}</span>`).join(DOT);
+const meter = (n, of) => `<span class="meter"><i class="good" style="width:${of ? Math.round(n / of * 100) : 0}%"></i></span>`;
+
+export const toReview = n => (n === 1 ? '1 move to review' : `${n} moves to review`);
+export const reviewLabel = n => (n === 1 ? 'Review 1 move' : `Review ${n} moves`);
+
+// the closed row at the bottom of a page; body: HTML
+export const moreHtml = (body, { open = false, id = 'opmore', cls = 'opmore', summary = 'More' } = {}) => `<details class="${cls}"${id ? ` id="${id}"` : ''}${open ? ' open' : ''}><summary>${esc(summary)}</summary><div class="opmorebody">${body}</div></details>`;
+
+const act = (main, reason, quiet) => (main || reason ? `<div class="t2act">${main ? `<button type="button" class="t2main" id="${main.id}" data-key="enter">${esc(main.label)}</button>` : ''}
+  ${quiet ? `<button type="button" class="alt t2quiet" id="${quiet.id}">${esc(quiet.label)}</button>` : ''}${reason ? `<p class="why">${reason}</p>` : ''}</div>` : '');
+export const nextReason = (name, opening = '') => `<span>Next:</span> <span>${esc(name)}</span>${opening ? `<br><span>${esc(opening)}</span>` : ''}`;
+export const textReason = text => `<span>${esc(text)}</span>`;
+
+/* ---------- the Openings tab ---------- */
+// rows: { route, key, crest (HTML), name, role, due, learned, total }
+const openingRow = r => `<a class="item oprow" href="#${r.route}" data-tree="${r.key}">${r.crest || ''}<span class="optext"><b>${esc(r.name)}</b>${r.role ? `<small class="oprole">${esc(r.role)}</small>` : ''}<small>${spans([r.due ? toReview(r.due) : '', `${r.learned} of ${r.total} lines`])}</small>${meter(r.learned, r.total)}</span></a>`;
+// a saved prep whose game is coming: { id, name, head, when }
+const prepRow = p => `<a class="item oprow prept" href="#prep-${esc(p.id)}" data-prep="${esc(p.id)}"><span class="optext"><b><span>Prep for</span> <span data-notr>${esc(p.name)}</span></b><small>${spans([p.head, p.when])}</small></span></a>`;
+
+// o: { profileLabel, notices (HTML), rows, preps, main: {id,label}|null, reason (HTML), more (HTML), moreOpen }
+export function openingsHtml(o) {
+  return `<div class="t2 op" data-page="openings"><div class="t2head"><h1>Openings</h1>${profileButton(o.profileLabel)}</div>
+    <div class="t2one">${o.notices || ''}
+    <div class="list" id="oprows">${o.rows.map(openingRow).join('')}</div>
+    <div class="list" id="opopp">${o.preps.map(prepRow).join('')}<a class="item oprow" id="opnext" href="#scout"><span class="optext"><b>Next opponent</b><small>Scout him, or pick a saved one</small></span></a></div>
+    ${moreHtml(o.more, { open: o.moreOpen })}
+    ${act(o.main, o.reason)}</div></div>`;
+}
+
+/* ---------- one opening ---------- */
+// row: { id, route, name, sub (HTML), tag, tone ('acc'|'win'|''), depth }
+const lineRow = r => `<a class="item" href="#${r.route}" data-p="${r.id}" style="padding-inline-start:${14 + Math.min(r.depth, 2) * 18}px"><span><b>${esc(r.name)}</b>${r.sub || ''}</span><span class="tag ${r.tone}">${esc(r.tag)}</span></a>`;
+// c: { id, title, n, total, open, subs: [{ title, sid, spar (label or ''), rows }] }
+const chapterHtml = c => `<details class="tgroup" data-ch="${c.id}"${c.open ? ' open' : ''}><summary><b>${esc(c.title)}</b><span class="tag ${c.n === c.total ? 'win' : ''}">${c.n} of ${c.total}</span></summary>
+  ${c.subs.map(s => `${s.title ? `<h3>${esc(s.title)}</h3>` : ''}<div class="list">${s.rows.map(lineRow).join('')}${s.spar ? `<button type="button" class="item gspar" data-spar="${s.sid}"><span><b>${esc(s.spar)}</b></span></button>` : ''}</div>`).join('')}</details>`;
+
+// o: { key, title, backLabel, done, total, due, pend (HTML or ''), chapters, main, quiet, reason (HTML), more (HTML), moreOpen }
+export function openingHtml(o) {
+  return `<div class="t2 op" data-page="opening" data-open="${o.key}"><div class="t2head">${backButton(o.backLabel)}<h1>${esc(o.title)}</h1></div>
+    <div class="t2one"><p class="opline">${spans([`${o.done} of ${o.total} lines`, o.due ? toReview(o.due) : ''])}</p>${o.pend || ''}
+    <div id="opchapters">${o.chapters.map(chapterHtml).join('')}</div>
+    ${moreHtml(o.more, { open: o.moreOpen })}
+    ${act(o.main, o.reason, o.quiet)}</div></div>`;
+}
+
+/* ---------- Next opponent: scouting and preparing are one page ---------- */
+// type his name. site: 'chesscom' | 'lichess'
+export const findHimHtml = ({ site, user, userLabel = 'Username', siteLabel = 'Site' }) => `<div class="opform"><h2>Who do you play?</h2>
+  <input id="scu" class="field" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="${esc(userLabel)}" value="${esc(user)}" aria-label="${esc(userLabel)}">
+  <div class="chips" role="group" aria-label="${esc(siteLabel)}" id="sites">${[['chesscom', 'Chess.com'], ['lichess', 'Lichess']].map(([k, label]) => `<button type="button" class="${site === k ? 'on' : ''}" data-site="${k}" aria-pressed="${site === k}">${label}</button>`).join('')}</div>
+  <button type="button" class="t2main" id="scgo" data-key="enter">Scout him</button><p class="msg" id="scmsg"></p></div>`;
+// or pick a saved one. r: { href, name, facts: [..] }
+const savedRow = r => `<a class="item oprow" href="#${esc(r.href)}"><span class="optext"><b data-notr>${esc(r.name)}</b><small>${spans(r.facts)}</small></span></a>`;
+export const savedHtml = rows => (rows.length ? `<div class="list" id="oppsaved">${rows.map(savedRow).join('')}</div>` : '');
+// body: HTML; page: 'opponent' | 'prep'; act: the main and the quiet button of a prep page
+export const opponentHtml = (body, { page = 'opponent', main = null, quiet = null } = {}) => `<div class="t2 op opp" data-page="${page}"><div class="t2one">${body}${act(main, '', quiet)}</div></div>`;

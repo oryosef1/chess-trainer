@@ -124,6 +124,7 @@ export async function leadin({ url, browser }) {
       await waitFor(page, () => !!document.querySelector('#hub'), 10000);
       // the toggle on the line screen
       await go(page, `caroline-${pick2.piece}`, 1000);
+      await page.tap('#lmore > summary'); await page.waitForTimeout(400); // (the toggle sits behind "More" on the line page)
       check(where, 'the line screen has the toggle, set to "Played for me"', /Played for me|משוחקים בשבילי/.test(await page.innerText('#leadtog')));
       await sweep('line screen');
       await shot(page, `leadin-line-${where}`);

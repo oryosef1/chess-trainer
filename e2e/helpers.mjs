@@ -67,7 +67,10 @@ export async function loadBackup(page, file) {
 export async function alapinOn(page) {
   await page.evaluate(() => { location.hash = 'openings'; }); await page.waitForTimeout(700);
   const off = await page.$('#alapinsw[aria-checked="false"]');
-  if (off) { await off.click(); await page.waitForTimeout(300); }
+  if (off) {   // (the switch sits behind "More" at the bottom of Openings)
+    await page.evaluate(() => { const d = document.querySelector('#opmore'); if (d && !d.open) d.querySelector('summary').click(); }); await page.waitForTimeout(300);
+    await off.click(); await page.waitForTimeout(300);
+  }
   await page.evaluate(() => { location.hash = 'today'; }); await page.waitForTimeout(800);
 }
 

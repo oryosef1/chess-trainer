@@ -84,7 +84,6 @@ export const HE_SPAR = {
   'Tap a line to see its slip or its worst move.': 'תלחץ על וריאנט כדי לראות את המעידה או את המסע הגרוע ביותר שלו.',
   'Again: the slipped lines': 'שוב: הווריאנטים שמעדת בהם',
   'New lines': 'וריאנטים חדשים',
-  'Spar it': 'ספארינג על הווריאנט',
   'Sparring:': 'ספארינג:',
   '· ⟦0⟧ lines': '· ⟦0⟧ וריאנטים',
   'White with ⟦0⟧: spar your lines after ⟦1⟧': 'לבן עם ⟦0⟧: ספארינג על הווריאנטים שלך אחרי ⟦1⟧',

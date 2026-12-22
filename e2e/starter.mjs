@@ -67,8 +67,8 @@ export async function starter({ url, browser }) {
         check(where, 'a fresh profile has the three starter trees', st.trees.length === 3 && st.trees.every(t => t.name.startsWith('Starter repertoire')) && !st.rep, JSON.stringify(st));
         check(where, 'White: 21 lines, Black vs 1.e4: 11, Black vs 1.d4: 6 (38 in all)', st.trees.map(t => t.n).join() === '21,11,6', JSON.stringify(st.trees.map(t => t.n)));
         check(where, 'the White tree is called "Starter repertoire — White", the Black ones "— Black"', st.trees.some(t => t.name === 'Starter repertoire — White') && st.trees.filter(t => /^Starter repertoire — Black/.test(t.name)).length === 2, JSON.stringify(st.trees.map(t => t.name)));
-        const cards = await page.$$eval('.tcard', as => as.map(a => a.textContent.replace(/\s+/g, ' ').trim()));
-        check(where, 'Openings shows three tree cards', cards.length === 3, JSON.stringify(cards));
+        const cards = await page.$$eval('#oprows a.oprow', as => as.map(a => a.textContent.replace(/\s+/g, ' ').trim()));
+        check(where, 'Openings shows three opening rows', cards.length === 3, JSON.stringify(cards));
         if (he) check(where, 'the cards are in Hebrew', cards.every(c => HE.test(c)) && cards.some(c => /רפרטואר המתחילים/.test(c)), JSON.stringify(cards));
         const sw = await ct(page, () => { const on = document.querySelector('#repmode [data-rm="starter"]'), own = document.querySelector('#repmode [data-rm="own"]'); return on && own ? { starter: on.getAttribute('aria-pressed'), ownDisabled: own.disabled, ownPressed: own.getAttribute('aria-pressed') } : null; });
         check(where, 'the switch on Openings: Starter is on, My own is off (he has none)', !!sw && sw.starter === 'true' && sw.ownPressed === 'false' && sw.ownDisabled, JSON.stringify(sw));
@@ -77,6 +77,8 @@ export async function starter({ url, browser }) {
 
         for (const [route, key, expect] of [['white', 'white', /Italian|Petrov|Alapin/], ['caro', 'caro', /Two Knights|Berlin|Scotch/], ['dtree', 'd', /Queen's Gambit|London/]]) {
           await go(page, route, 1000);
+          await page.evaluate(() => { for (const d of document.querySelectorAll('#view details.tgroup')) d.open = true; }); // (the chapters are closed rows)
+          await page.waitForTimeout(300);
           const t = await page.innerText('#view');
           const lines = await page.$$eval('a[data-p]', as => as.length);
           check(where, `#${route}: the starter lines are listed (${lines})`, lines === (await ct(page, k => __ct.TREES[k].P.length, key)) && (he ? HE.test(t) : expect.test(t)), `${lines} lines; ${t.slice(0, 100).replace(/\n/g, ' | ')}`);
@@ -86,6 +88,7 @@ export async function starter({ url, browser }) {
 
         /* 3 a line with a trap: Legal's mate */
         await go(page, 'whiteline-sw-it-d6', 1400);
+        await page.click('#lmore > summary'); await page.waitForTimeout(400); // (the plan and the trap sit behind "More")
         const trap = await page.evaluate(() => ({ has: /trap to know|מלכודת/i.test(document.querySelector('#view').innerText), demo: !!document.querySelector('#trap .dp, #trap button, #trap .demo'), plan: /plan from here|התוכנית מכאן/i.test(document.querySelector('#view').innerText) }));
         check(where, 'the Legal\'s mate line page shows its plan and a trap card', trap.has && trap.plan && trap.demo, JSON.stringify(trap));
         await sweep(page, 'a line page with a trap');

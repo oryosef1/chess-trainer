@@ -359,16 +359,6 @@ body.norep .tabs{grid-template-columns:repeat(3,1fr)}body.norep .tabs .tab-op{di
 .pagehead.sub{justify-content:flex-start;gap:12px;margin:0 0 18px}
 .pagehead.sub h1{font-size:calc(24px*var(--desk-scale,1))}.pagehead.sub small{font-size:calc(14px*var(--desk-scale,1))}
 .back{display:grid;place-items:center;width:40px;height:44px;margin-left:-10px;color:var(--ink)}
-.tcards{display:grid;gap:10px;margin:0 0 24px}
-.tcard{display:block;padding:14px 16px;border-radius:18px;background:var(--surface);text-decoration:none;color:var(--ink);border:1px solid color-mix(in srgb,var(--c,var(--a-openings)) 14%,transparent)}
-.tcard .tc-top{display:flex;justify-content:space-between;gap:10px;align-items:baseline}.tcard .tc-top .tag{flex:none}
-.tcard b{font-size:calc(17px*var(--desk-scale,1))}.tcard small{color:var(--soft);font-size:calc(13px*var(--desk-scale,1));display:block}
-.tcard .meter{margin:10px 0 4px;height:6px}.tcard .meter i.good{background:var(--a-openings)}
-/* a prep tree's card (Openings, under Prep): the link part and the switch that puts it in the daily plan */
-#prephead{margin:-8px 0 8px}
-.prepcard .tclink{display:block;color:inherit;text-decoration:none}
-.prepcard .prepsw{min-height:0;margin:12px 0 0;padding:10px 0 0;background:none;border:0;border-top:1px solid color-mix(in srgb,var(--soft) 25%,transparent);border-radius:0;box-shadow:none;outline-offset:2px}
-.prepcard .prepsw b{font:600 calc(15px*var(--desk-scale,1))/1.35 var(--f-body);letter-spacing:0}.prepcard .prepsw small{font-size:calc(13px*var(--desk-scale,1))}
 .tag.acc{color:var(--acc-text)}
 .hero.next{background:var(--surface);border:1px solid color-mix(in srgb,var(--c,var(--brand)) 28%,transparent);background-image:radial-gradient(120% 90% at 100% 0%,color-mix(in srgb,var(--c,var(--brand)) 20%,transparent),transparent 60%)}
 .hero.next .nx{display:flex;gap:14px;align-items:flex-start;margin:4px 0 2px}
@@ -403,7 +393,6 @@ body.setup .tabs{display:none}
   body:not(.session):not(.setup) .savestate{left:244px;bottom:16px}
   body:not(.session):not(.setup) .errbar{left:244px;bottom:16px}
   .pagehead h1{font-size:calc(30px*var(--desk-scale,1))}
-  .tcards{grid-template-columns:repeat(3,minmax(0,1fr))}
   .tiles{grid-template-columns:repeat(4,minmax(0,1fr))}
   .hero.next{padding:24px 28px}
   .hero.next .nx h2{font-size:calc(26px*var(--desk-scale,1))}
@@ -412,7 +401,7 @@ body.setup .tabs{display:none}
   .opts{grid-template-columns:repeat(4,minmax(0,1fr))}
   .opts.two{grid-template-columns:repeat(4,minmax(0,1fr))}
   .item{min-height:56px}
-  a.item:hover,button.item:hover,.tcard:hover{filter:brightness(1.12)}
+  a.item:hover,button.item:hover{filter:brightness(1.12)}
   /* games: two columns of days */
 }
 @media (min-width:1000px){
@@ -610,8 +599,6 @@ html.rtl .fprow .fpchev{transform:rotate(135deg)}html.rtl .fprow .fpopen[aria-ex
 .fpdet{margin:-4px 0 12px}.fpdet[hidden]{display:none}.fpdet .note{margin:0;padding:10px 14px 4px}
 
 /* prep for an opponent (docs/specs/2026-12-18-prep.md) */
-.prep-top{display:flex;justify-content:space-between;gap:10px;align-items:center}
-.prep-top a{color:inherit;text-decoration:none;min-width:0}
 .prepline .pl-moves{font-size:calc(14px*var(--desk-scale,1));line-height:1.4;overflow-wrap:anywhere}
 .prepline .meter{display:block;margin:6px 0 0;height:5px}
 .prepline > span:first-child{min-width:0;flex:1}
@@ -750,23 +737,10 @@ html.rtl .sktr{justify-content:flex-start}
   /* the pages beside the sidebar: their content scales; Today in three columns (Next, the plan, the week) */
   body:not(.session):not(.setup) main#view > *{max-width:calc(1080px * var(--desk-scale,1))}
   body:not(.session):not(.setup) main#view > .sectitle{margin-left:auto;margin-right:auto;width:100%}
-  .tcard .tc-top{flex-wrap:wrap}
   /* the tab pages use the width (a dashboard, not a column): Learn and Openings up to 1900 px of the unscaled design, centred; no line of text runs past
      75ch (a card or a list row is only as wide as its column) */
-  body:not(.session):not(.setup) main#view:is(:has(> .tcards),:has(> .skgrid)) > *{max-width:calc(1900px * var(--desk-scale,1))}
-  /* Train: the six groups in one row on an ultrawide, three across otherwise */
-  /* Openings: the trees and the prep cards on the left, the practice list on the right */
+  body:not(.session):not(.setup) main#view:has(> .skgrid) > *{max-width:calc(1900px * var(--desk-scale,1))}
   body:not(.session):not(.setup) .tabs::before{font-size:calc(15px * var(--desk-scale,1));white-space:nowrap}
-  body:not(.session):not(.setup) main#view:has(> .tcards){display:grid;grid-template-columns:minmax(0,calc(1100px * var(--desk-scale,1))) minmax(0,calc(760px * var(--desk-scale,1)));column-gap:48px;justify-content:center;align-items:start}
-  body:not(.session):not(.setup) main#view:has(> .tcards) > *{grid-column:1;max-width:none;margin:0}
-  body:not(.session):not(.setup) main#view:has(> .tcards) > .pagehead{grid-column:1/-1;margin:4px 0 16px}
-  body:not(.session):not(.setup) main#view:has(> .tcards) > section.card{grid-column:2;grid-row:2/span 4}
-  /* the repertoire switch sits on top of the practice list, each in its own row of the right column */
-  body:not(.session):not(.setup) main#view:has(> #repmode){grid-template-rows:auto auto 1fr}
-  body:not(.session):not(.setup) main#view:has(> .tcards) > section#repmode{grid-row:2}
-  body:not(.session):not(.setup) main#view:has(> .tcards) > #repmode ~ section.card{grid-row:3}
-  body:not(.session):not(.setup) main#view:has(> .tcards) > .tcards:not(#prepcards){grid-row:2/span 2}
-  main#view > .tcards{grid-template-columns:repeat(auto-fill,minmax(calc(300px * var(--desk-scale,1)),1fr))}
   /* Skills: the cards in a grid, every one open (js/app.js vSkills) */
   main#view > .skgrid{grid-template-columns:repeat(auto-fill,minmax(calc(480px * var(--desk-scale,1)),1fr));gap:16px}
   /* Games and Me: the list page in an aside (js/app.js deskSplit), its detail beside it */

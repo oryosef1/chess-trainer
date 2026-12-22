@@ -151,7 +151,7 @@ export async function desktop({ url, browser }) {
       check(dev, 'Today: the steps and the day beside them, left to right', tg.every(x => x != null) && tg[0] < tg[1], tg.join(','));
       if (backup) {
         // a tree line (learning its first piece), a drill, sparring, the analysis board, Blindfold
-        await go(page, 'dragon', 1500); await page.click('main a.item[data-p]'); await sleep(page, 1800);
+        await go(page, 'dragon', 1500); await page.evaluate(() => { const d = document.querySelector('#opchapters details.tgroup'); if (d) d.open = true; }); await page.click('main a.item[data-p]'); await sleep(page, 1800);
         await screen(page, dev, 'a tree line (learning)', { needBoard: true }); if (big) await shot(page, 'desktop-line-3440');
         for (const [r, ms] of [['bcdrill', 2500], ['swapdrill', 2500], ['spar-white-p-w-al-d5', 2500], ['analysis', 2500], ['deck', 1800], ['blind', 1800]]) {
           await go(page, r, ms); await screen(page, dev, `#${r} (board screen)`, { needBoard: true });
@@ -162,7 +162,7 @@ export async function desktop({ url, browser }) {
         await screen(page, dev, 'a game against the coach', { needBoard: true });
         await page.evaluate(() => { window.__ct.S.guard = null; }); await go(page, 'today', 1500); // (no "Leave?" for the game)
         // the prep page (made by opening, no network)
-        await go(page, 'scout', 1200); await page.fill('#bname', 'Desk prep'); await page.click('#bcol [data-c="w"]'); await page.fill('#bq', 'najdorf');
+        await go(page, 'scout', 1200); await page.click('#byop > summary'); await page.fill('#bname', 'Desk prep'); await page.click('#bcol [data-c="w"]'); await page.fill('#bq', 'najdorf');
         await page.waitForSelector('#bsug [data-on="Sicilian Defense: Najdorf Variation"]', { timeout: 20000 }); await page.click('#bsug [data-on="Sicilian Defense: Najdorf Variation"]'); await page.click('#bgo');
         await page.waitForFunction(() => /^#prep-p/.test(location.hash) && !!document.querySelector('.prepline'), null, { timeout: 30000 }); await sleep(page, 800);
         await screen(page, dev, 'the prep page');
@@ -328,7 +328,7 @@ export async function desktop({ url, browser }) {
       const t = await page.evaluate(() => ({ tabs: Math.round(document.querySelector('.tabs').getBoundingClientRect().left), cols: ['.t2day', '.t2info'].map(q => Math.round(document.querySelector('.t2cols > ' + q)?.getBoundingClientRect().left ?? -1)) }));
       check(dev, 'Hebrew: the sidebar on the right, Today\'s columns from the right (the steps first)', t.tabs > 3000 && t.cols[0] > t.cols[1] && t.cols[1] > 0, JSON.stringify(t));
       if (backup) {
-        await go(page, 'dragon', 1500); await page.click('main a.item[data-p]'); await sleep(page, 1800);
+        await go(page, 'dragon', 1500); await page.evaluate(() => { const d = document.querySelector('#opchapters details.tgroup'); if (d) d.open = true; }); await page.click('main a.item[data-p]'); await sleep(page, 1800);
         const L = await screen(page, dev, 'a tree line (learning)', { needBoard: true }); await shot(page, 'desktop-line-3440-he');
         check(dev, 'Hebrew: the board on the left, the text beside it right to left', L.board && L.panelX > L.board.x + L.board.w && L.dir === 'rtl', JSON.stringify({ b: L.board, p: L.panelX, dir: L.dir }));
         await go(page, 'analysis', 2500); await screen(page, dev, '#analysis', { needBoard: true }); await shot(page, 'desktop-analysis-3440-he');

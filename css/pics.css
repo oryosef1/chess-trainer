@@ -12,10 +12,7 @@ html.rtl .rstk{rotate:-7deg}
 @media (min-width:700px){.rbody.has-stk{--stk:140px}.rstk{inset-inline-end:-36px}}
 
 /* ---- the opening crests: the tree cards of the Openings page, the opening panel beside its tree's name, the prep page's part titles ---- */
-.tcards a.tcard.wcrest{position:relative;padding-inline-start:80px}
-.tcards a.tclink.wcrest{position:relative;padding-inline-start:64px}
-.tcard .crest{position:absolute;inset-inline-start:16px;inset-block-start:14px;width:52px;height:52px}
-.tcard .tclink .crest{inset-inline-start:0;inset-block-start:0}
+.oprow .crest{flex:none;width:44px;height:44px;object-fit:contain}
 .opnrep .crest{width:26px;height:26px;vertical-align:-7px;margin-inline-end:5px}
 h2 .crest{width:30px;height:30px;vertical-align:-8px;margin-inline-end:8px}
 

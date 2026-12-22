@@ -50,7 +50,7 @@ html[data-look=arcade]{background:var(--bg)}
 /* ---- type ---- */
 [data-look=arcade] h1{letter-spacing:0}
 [data-look=arcade] .card > h2,[data-look=arcade] .card > h3,[data-look=arcade] .sectitle{font-family:var(--f-head);font-size:calc(14px*var(--desk-scale,1));font-weight:600;letter-spacing:.07em;text-transform:uppercase;color:var(--soft)}
-[data-look=arcade] .item b,[data-look=arcade] .tile b,[data-look=arcade] .tcard b,[data-look=arcade] .hero h2,[data-look=arcade] .xpbar b{font-family:var(--f-head);font-weight:600}
+[data-look=arcade] .item b,[data-look=arcade] .tile b,[data-look=arcade] .hero h2,[data-look=arcade] .xpbar b{font-family:var(--f-head);font-weight:600}
 [data-look=arcade] .tag{font-family:var(--f-head);font-weight:600}
 [data-look=arcade] .big,[data-look=arcade] .stat b,[data-look=arcade] .rvacc b{font-weight:700;letter-spacing:-.01em}
 [data-look=arcade] .msg.ok,[data-look=arcade] .msg.bad,[data-look=arcade] .msg.warn{font-family:var(--f-head);font-weight:600}
@@ -100,8 +100,8 @@ html[data-look=arcade]{background:var(--bg)}
 [data-look=arcade] .rvcoach .rvevn,[data-look=arcade] .rvwrap .evh .evn{font-family:var(--f-num);font-weight:600}
 [data-look=arcade] .rvprice.rvprice{border:var(--line-w) solid var(--line);border-inline-start:6px solid var(--acc);border-bottom-width:4px;box-shadow:none}
 /* clickable cards press down */
-[data-look=arcade] .tcard,[data-look=arcade] .tile{border:var(--line-w) solid var(--line);border-bottom-width:4px;background:var(--surface);transition:transform var(--dur-m) var(--ease)}
-[data-look=arcade] :is(.tcard,.tile,a.item,button.item):active{transform:translateY(2px);transition-duration:60ms}
+[data-look=arcade] .tile{border:var(--line-w) solid var(--line);border-bottom-width:4px;background:var(--surface);transition:transform var(--dur-m) var(--ease)}
+[data-look=arcade] :is(.tile,a.item,button.item):active{transform:translateY(2px);transition-duration:60ms}
 
 /* ---- icon tiles: one bold colour, a dark ink icon, a pressed edge inside ---- */
 [data-look=arcade] .ic{background:var(--c);color:var(--arcade-tile-ink);border-radius:12px;box-shadow:inset 0 -4px 0 var(--arcade-tile-edge)}
@@ -123,8 +123,7 @@ html[data-look=arcade]{background:var(--bg)}
 [data-look=arcade] .progress,[data-look=arcade] .meter{height:12px;border-radius:99px;background:var(--tonal);box-shadow:inset 0 0 0 2px var(--line)}
 [data-look=arcade] .progress i,[data-look=arcade] .meter i{border-radius:99px;box-shadow:inset 0 -4px 0 var(--arcade-tile-edge),inset 0 3px 0 var(--arcade-shine)}
 [data-look=arcade] .meter i.good{background:var(--ok)}
-[data-look=arcade] .tcard .meter i.good{background:var(--a-openings)}
-[data-look=arcade] .xpbar .progress,[data-look=arcade] .tcard .meter{height:12px}
+[data-look=arcade] .xpbar .progress{height:12px}
 [data-look=arcade] .hero .plan-bar{height:14px;margin:4px 0 12px}
 [data-look=arcade] .hero .plan-bar i{background:var(--arcade-c,var(--acc))}
 /* the level chip: the level on a yellow tile, the way to the next level as a chunky bar under the XP */
@@ -207,7 +206,7 @@ html.rtl[data-look=arcade] .ring::after{background:linear-gradient(270deg,var(--
   [data-look=arcade] body:not(.session):not(.setup) .tabs a{height:50px;margin:0;font-size:calc(17px*var(--desk-scale,1));border-radius:14px;border:var(--line-w) solid transparent}
   [data-look=arcade] body:not(.session):not(.setup) .tabs a[aria-current=page]{background:var(--arcade-sel-tint);color:var(--arcade-sel);border-color:var(--arcade-sel-line);border-bottom-width:4px}
   [data-look=arcade] body:not(.session):not(.setup) .tabs a:hover:not([aria-current=page]){background:var(--tonal)}
-  [data-look=arcade] :is(a.item,button.item,.tcard):hover{filter:none;border-color:var(--line-2)}
+  [data-look=arcade] :is(a.item,button.item):hover{filter:none;border-color:var(--line-2)}
 }
 
 /* ---- board marks: Arcade's own (its set's board wherever it is shown, and the look's default; docs/specs/2026-12-17-looks.md, "Board marks") ---- */

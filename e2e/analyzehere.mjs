@@ -463,7 +463,7 @@ export async function analyzehere({ url, browser }) {
       await openApp(page, 'today'); await loadBackup(page, backup); errs.clear();
       // the line page's trap (Or's screenshot: Yugoslav 8.Bc4 Qb6)
       const tp = await page.evaluate(() => { for (const T of __ct.activeTrees()) { const P = T.P.find(P => P.trap); if (P) return `${T.line}-${P.id}`; } return null; });
-      if (tp) { await go(page, tp, 1500); await stepper('the line page\'s trap', '#trap .demo', '#trap .demo .dn'); }
+      if (tp) { await go(page, tp, 1500); await page.evaluate(() => { const d = document.querySelector('#lmore'); if (d) d.open = true; }); /* the trap sits behind "More" */ await sleep(page, 500); await stepper('the line page\'s trap', '#trap .demo', '#trap .demo .dn'); }
       else check(dev, 'stepper: a line with a trap', false, 'none found');
       // a lesson's shown line (a course step)
       await go(page, 'lesson-cvancura', 1800);

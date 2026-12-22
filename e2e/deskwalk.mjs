@@ -185,10 +185,10 @@ async function drillsWalk(page, at, only) {
 async function openingsWalk(page, at, only) {
   if (!want(only, 'opening') && !want(only, 'line') && !want(only, 'prep')) return;
   await go(page, 'dragon', 1800); await at('tree', {});
-  await page.click('main a.item[data-p]'); await sleep(page, 2000);
+  await page.evaluate(() => { const d = document.querySelector('#opchapters details.tgroup'); if (d) d.open = true; }); await page.click('main a.item[data-p]'); await sleep(page, 2000);
   await at('line-learn', { board: true });
   await go(page, 'white', 1800); await at('tree-white', {});
-  await go(page, 'scout', 1200); await page.fill('#bname', 'Desk prep'); await page.click('#bcol [data-c="w"]'); await page.fill('#bq', 'najdorf');
+  await go(page, 'scout', 1200); await page.click('#byop > summary'); await page.fill('#bname', 'Desk prep'); await page.click('#bcol [data-c="w"]'); await page.fill('#bq', 'najdorf');
   await page.waitForSelector('#bsug [data-on="Sicilian Defense: Najdorf Variation"]', { timeout: 20000 }); await page.click('#bsug [data-on="Sicilian Defense: Najdorf Variation"]'); await page.click('#bgo');
   await page.waitForFunction(() => /^#prep-p/.test(location.hash) && !!document.querySelector('.prepline'), null, { timeout: 30000 }); await sleep(page, 800);
   await at('prep', {});
