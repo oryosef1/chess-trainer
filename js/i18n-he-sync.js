@@ -282,3 +282,8 @@ Object.assign(HE_SYNC, {
 Object.assign(HE_SYNC, {
   'Could not load the puzzles. Check the connection and try again.': 'הטעינה של החידות נכשלה. תבדוק את החיבור ותנסה שוב.',
 });
+// the end card of a game against the coach: lines met and not learned yet
+Object.assign(HE_SYNC, {
+  "Lines you met that you haven't learned yet:": 'וריאנטים שפגשת ועוד לא למדת:',
+  'They are now first in your openings plan.': 'הם עכשיו ראשונים בתוכנית הפתיחות שלך.',
+});

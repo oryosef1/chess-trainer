@@ -109,6 +109,9 @@ import * as RM from './remind.js'; // the daily reminder as a calendar file (no 
 import * as MG from './merge.js'; // merging what two devices saved (cards, deck items, settings): the start from this device's copy and the held writes
 import * as SU from './skillui.js'; // the Skills page: a rating per skill, its trend and the moments behind it
 import * as SX from './stats.js'; // one truth about him (docs/specs/2026-12-19-one-truth.md): every stat label, its window and the one name of each weak spot
+import { memo } from './memo.js';
+import { coreFiles, warmSoon } from './warm.js';
+import { keepOff, BOARDS, CONTROLS, TITLES } from './keepoff.js';
 import { K as KT, WORD as SKW, WINDOW as SKWIN, HOW as SKHOW, TRAINERS as SKTR, RATING_OF as SKRAT, THROWN_KIND, BOOK_NAMES, MEAN as SKMEAN, EV_TAG, insightText } from './skilltext.js'; // the skill card's words (docs/specs/2026-12-18-skills.md)
 
 // Whose games these are: the Chess.com username, kept in the saved data (S.meta.ccUser).
@@ -714,7 +717,7 @@ async function loadSaved() {
 // Until the merge is done the settings and the deck documents are not written (store.holdWrites), and the device keeps them (the journal).
 let refreshing = false, refreshTries = 0, syncNote = null;
 function syncShow(t) {
-  if (!syncNote) { syncNote = document.createElement('p'); syncNote.id = 'syncstate'; syncNote.className = 'savestate'; syncNote.setAttribute('role', 'status'); syncNote.style.left = 'auto'; syncNote.style.right = '10px'; document.body.appendChild(syncNote); }
+  if (!syncNote) { syncNote = document.createElement('p'); syncNote.id = 'syncstate'; syncNote.className = 'savestate'; syncNote.setAttribute('role', 'status'); syncNote.style.left = 'auto'; syncNote.style.right = '10px'; document.body.appendChild(syncNote); keepOff(syncNote, BOARDS, CONTROLS); }
   syncNote.textContent = t;
 }
 function startRefresh(all, baseMeta) {
@@ -1059,7 +1062,7 @@ function addXP(n, why = '') {
   const t = document.createElement('div'); t.className = 'xptoast' + (up ? ' up' : '');
   t.textContent = up ? `Level ${xpLevel(X.total)}! +${n} XP` : `+${n} XP${why ? ' · ' + why : ''}`;
   if (!up) t.dataset.count = ''; // the +N counts up (js/motion.js)
-  toastAt(t); document.body.appendChild(t); setTimeout(() => t.remove(), up ? 2600 : 1500);
+  toastAt(t); document.body.appendChild(t); keepOff(t, TITLES); setTimeout(() => t.remove(), up ? 2600 : 1500);
   if (up) sfx.good();
 }
 // Me: the Rank card (emblem, name, XP to the next rank, the ladder of all 19: earned in colour, the next outlined, the rest dimmed)
@@ -4060,6 +4063,8 @@ const treeOf = P => allTrees().find(T => T.P.includes(P)) || allTrees().find(T =
 const pieceById = id => { for (const T of allTrees()) { const P = linesOf(T).find(x => x.id === id); if (P) return P; } return undefined; };
 // which tree a game belongs to: by side and first move, then (when two trees answer the same move) by Black's reply
 const slotOf = g => (g.color === 'w' ? (g.san[0] === 'e4' ? 'w' : null) : g.san[0] === 'e4' ? 'e4' : 'd');
+// (kept per line of first moves: the weak spots ask for 80 games a tree, and replaying them each time was a long task on a phone)
+const openingPos = memo(line => { const c = new Chess(); for (const m of line.split(' ')) c.move(m); return posKey(c); }, { max: 2000 });
 function treeForGame(g) {
   if (!g.san || !g.san.length) return null;
   const pre = prepTrees().find(T => T.match && T.match(g)); // a prep claims the games it was made for (switched on or not)
@@ -4068,9 +4073,8 @@ function treeForGame(g) {
   if (ts.length < 2) return ts[0] || null;
   // the tree that holds the position after my second move (2.Nf3 against ...c5 is the Open Sicilian), else after Black's first move
   for (const n of [3, 2]) {
-    const c = new Chess();
-    try { for (const m of g.san.slice(0, n)) c.move(m); } catch (e) { continue; }
-    const T = ts.find(t => treeIndex(t).has(posKey(c)));
+    let k; try { k = openingPos(g.san.slice(0, n).join(' ')); } catch (e) { continue; }
+    const T = ts.find(t => treeIndex(t).has(k));
     if (T) return T;
   }
   return ts[0];
@@ -5590,8 +5594,8 @@ function weakSpots() {
 // the one week of the app (Sunday to Saturday, local time: js/roast.js weekOf): the weekly focus, the weeks bars and the weekly roast
 const weekKey = () => weekOf(Date.now()).key;
 // this week's three weak spots: picked on Sunday (or first visit of the week) and kept all week
-function focusSpots() {
-  const all = weakSpots(); if (!all.length) return [];
+function focusSpots(all = weakSpots()) { // (a caller that has the weak spots already passes them: counting them twice is a long task)
+  if (!all.length) return [];
   const f = SX.pickFocus(all, S.meta.focus, weekKey()); // the 3, at most one opening spot, kept all week (js/stats.js)
   if (f !== S.meta.focus) { S.meta.focus = f; saveMeta(); }
   return S.meta.focus.keys.map(k => all.find(x => x.key === k)).filter(Boolean);
@@ -9108,7 +9112,7 @@ function coachGame({ color, mode, routine = false, clock = null, resume = null, 
     prompt(text);
     say(score === 1 ? 'Won' : score === 0 ? 'Lost' : 'Draw', score === 1 ? 'ok' : score === 0 ? 'bad' : '');
     const opening = bookTree || bookLeft ? `<div class="helpbox ${bookLeft ? 'warn' : ''}"><p><b>Opening</b></p><p>${bookLeft ? `You left your repertoire at move ${Math.floor(bookLeft.ply / 2) + 1} with ${esc(bookLeft.san)}. Your line is ${esc(bookLeft.bk)}.` : 'You stayed in your repertoire as long as it went.'}</p>
-      ${toLearn.length ? `<p>Lines you met that you haven't learned yet: ${toLearn.map(P => esc(P.name)).join('; ')}. They are now first in your openings plan.</p><div class="row"><button type="button" id="learnmet">Learn ${esc(toLearn[0].name)}</button></div>` : ''}</div>` : '';
+      ${toLearn.length ? `<p><span>Lines you met that you haven't learned yet:</span> ${toLearn.map(P => `<bdi>${esc(P.name)}</bdi>`).join('; ')}. <span>They are now first in your openings plan.</span></p><div class="row"><button type="button" id="learnmet"><span>Learn</span> <bdi>${esc(toLearn[0].name)}</bdi></button></div>` : ''}</div>` : '';
     $('#exp').innerHTML = `${opening}${coached && asked ? `<p>Threats spotted: <b>${spotted} of ${asked}</b>.</p>` : ''}${routine && checks ? `<p>Blunder checks right: <b>${checksRight} of ${checks}</b>.</p>` : ''}
       ${persona ? personEnd() : `<p>Next game the engine plays ${coachStrength()}.</p>`}${clockReport()}
       ${top.length ? `<h3 style="margin:14px 0 8px">Your biggest swings</h3><div class="list">${top.map((sw, i) => `<button type="button" class="item" data-sw="${i}"><span><b>${esc(sw.san)}</b> <small>instead of ${esc(sw.bestSan)}</small></span><span class="tag loss">−${Math.round(sw.drop)}%</span></button>`).join('')}</div><div id="swing"></div>` : '<p>No big swings: a clean game.</p>'}`;
@@ -9371,7 +9375,9 @@ async function seedOppReady() {
   if (!ownGames() || S.seedOpp || !seedUrl()) return;
   try { const seed = await seedFetch(seedUrl()); if (!S.seedOpp) { S.seedOpp = new Map(seed.map(g => [g.end, g.opp])); S.gamesV = (S.gamesV || 0) + 1; } } catch (e) { /* named from his games alone */ }
 }
-const srcLine2 = x => x.src === 'master' ? `From <span data-notr>${esc(x.title)}</span>` : ownGames() && mineOpp(x) ? `From your game against <span data-notr>${esc(mineOpp(x))}</span>` : 'From a real game';
+// a master game's title, "White vs Black, 1909": each name isolated and kept as written, "vs" a word of its own (Hebrew: "נגד")
+const vsTitle = t => { const m = /^(.+?) vs (.+?)(, \d{4})?$/.exec(t); return m ? `<bdi data-notr>${esc(m[1])}</bdi> <span>vs</span> <bdi data-notr>${esc(m[2])}</bdi>${m[3] || ''}` : `<bdi data-notr>${esc(t)}</bdi>`; };
+const srcLine2 = x => x.src === 'master' ? `From ${vsTitle(x.title)}` : ownGames() && mineOpp(x) ? `From your game against <span data-notr>${esc(mineOpp(x))}</span>` : 'From a real game';
 /* ---- what does he want? spot the threat, then stop it ---- */
 async function vThreatLesson(L) {
   const all = (await loadL2()).threat || []; if (location.hash !== '#lesson-' + L.id) return;
@@ -9477,7 +9483,7 @@ async function vGameLesson(L) {
   view.innerHTML = `${topbar(L.name, { sub: L.track, close: 'lessons' })}
     <div class="boardwrap"><div class="board" id="b"></div></div>
     <section class="panel"><p class="prompt">The idea</p>${L.idea.map(t => `<p>${esc(t)}</p>`).join('')}
-    <div class="helpbox"><p><b>An example ${ex.src === 'master' ? `from <span data-notr>${esc(ex.title)}</span>` : ownGames() && mineOpp(ex) ? `from your game against <span data-notr>${nm(mineOpp(ex))}</span>` : 'from a real game'}</b></p><p>${esc(ex.why)}</p></div>
+    <div class="helpbox"><p><b>An example ${ex.src === 'master' ? `from ${vsTitle(ex.title)}` : ownGames() && mineOpp(ex) ? `from your game against <span data-notr>${nm(mineOpp(ex))}</span>` : 'from a real game'}</b></p><p>${esc(ex.why)}</p></div>
     <p class="note">${ownGames() ? `The ${list.length} positions come from your own games and from master games.` : `The ${list.length} positions come from real games.`}</p></section>
     <div class="actions"><button type="button" id="start">Solve ${list.length} position${list.length === 1 ? '' : 's'}</button></div>`;
   board = new Board($('#b'), { fen: ex.fen, orientation: ex.color });
@@ -9490,11 +9496,11 @@ function gameLessonSession(L, list, i, right) {
   if (i >= list.length) return lessonFinish(L, right, list.length);
   const x = list[i];
   let tries = 0, done = false;
-  view.innerHTML = `${topbar(L.name, { sub: x.src === 'master' ? 'From a master game:' : ownGames() ? 'From your own games' : 'From a real game', subName: x.src === 'master' ? x.title : '', cnt: `${i + 1} / ${list.length}`, pct: i / list.length * 100, close: 'lesson-' + L.id })}
+  view.innerHTML = `${topbar(L.name, { sub: x.src === 'master' ? 'From a master game:' : ownGames() ? 'From your own games' : 'From a real game', subHtml: x.src === 'master' ? `<span>From a master game:</span> ${vsTitle(x.title)}` : '', cnt: `${i + 1} / ${list.length}`, pct: i / list.length * 100, close: 'lesson-' + L.id })}
     <div class="boardwrap"><div class="board" id="b"></div></div>
     <section class="panel"><p class="prompt">${getLang() === 'he'   // Hebrew order, the names in one isolate with their full stop: "מסע 11 במשחק Capablanca vs Euwe, 1938." (a name between commas and a colon turned the line inside out)
-      ? `<span>Move ${x.game ? x.game.moveNo : x.moveNo} in ${x.src === 'master' ? 'the game' : ownGames() && mineOpp(x) ? 'your game against' : 'a real game'}</span>${x.src === 'master' ? ` <bdi data-notr>${esc(x.title)}</bdi>.` : ownGames() && mineOpp(x) ? ` <bdi data-notr>${esc(mineOpp(x))}.</bdi>` : '.'} <span>${x.color === 'w' ? 'White' : 'Black'} to move: find the best move.</span>`
-      : `${x.src === 'master' ? `<span data-notr>${esc(x.title)}</span>` : ownGames() && mineOpp(x) ? `Your game against <span data-notr>${nm(mineOpp(x))}</span>` : 'A real game'}, move ${x.game ? x.game.moveNo : x.moveNo}. ${x.color === 'w' ? 'White' : 'Black'} to move: find the best move.`}</p>
+      ? `<span>Move ${x.game ? x.game.moveNo : x.moveNo} in ${x.src === 'master' ? 'the game' : ownGames() && mineOpp(x) ? 'your game against' : 'a real game'}</span>${x.src === 'master' ? ` ${vsTitle(x.title)}.` : ownGames() && mineOpp(x) ? ` <bdi data-notr>${esc(mineOpp(x))}.</bdi>` : '.'} <span>${x.color === 'w' ? 'White' : 'Black'} to move: find the best move.</span>`
+      : `${x.src === 'master' ? vsTitle(x.title) : ownGames() && mineOpp(x) ? `Your game against <span data-notr>${nm(mineOpp(x))}</span>` : 'A real game'}, move ${x.game ? x.game.moveNo : x.moveNo}. ${x.color === 'w' ? 'White' : 'Black'} to move: find the best move.`}</p>
     <p class="msg" id="msg"></p><div id="why" class="explain"></div><div class="row" id="act"></div></section>`;
   board = new Board($('#b'), { fen: x.fen, orientation: x.color, onMove: uci => attempt(uci) });
   if (x.last) board.lastMove(x.last);
@@ -9844,7 +9850,7 @@ async function vRoast(arg) {
   if (!R) { $('#rload').textContent = RSTAT('nothing'); return; }
   // the last card is one of your 3 focus spots (docs/specs/2026-12-19-one-truth.md D4): the costliest of the week's kinds that is one of them
   // (a tactic with the week's own motif), else the first of them; with no focus yet, the first of the week's kinds that has a weak spot
-  const spots = weakSpots(); await tick(); if (SID !== sid) return; const focus = focusSpots(); await tick(); if (SID !== sid) return; const fixes = (R.cards.find(c => c.id === 'fix') || { fixes: [] }).fixes;
+  const spots = weakSpots(); await tick(); if (SID !== sid) return; const focus = focusSpots(spots); await tick(); if (SID !== sid) return; const fixes = (R.cards.find(c => c.id === 'fix') || { fixes: [] }).fixes;
   let fixItem = null, fixSpot = null;
   if (focus.length) {
     const f = fixes.find(x => focus.some(y => y.key === x.key));
@@ -10346,6 +10352,11 @@ const soundsCard = () => `<section class="card" id="soundcard"><h2>Sounds</h2><d
 const gameRules = () => S.meta.rules ?? false; // (the profile's config: off by default)
 /* ---- Board and pieces: our own sets (img/sets/sets.json), the look's own first, Classic last (the old pieces on four board colours) ---- */
 const curSet = () => resolveSet(PREF.set, PREF.look, setList().map(s => s.id));
+// what the offline copy needs to know about this player (js/warm.js coreFiles); reads only, no puzzle state is made here
+function offlineNeeds() {
+  const set = curSet(), s = setList().find(x => x.id === set), r = [(S.meta.puz && S.meta.puz.rating) || myLevel(), S.meta.calc && S.meta.calc.rating].filter(Boolean);
+  return { set, board: !!(s && s.board), pack: soundPack(), rating: r.length ? Math.max(...r) : 0, lo: r.length ? Math.min(...r) : 0, threads: (navigator.hardwareConcurrency || 1) > 1 };
+}
 // Classic's tile: the corner of a board in its colours with the old pieces, like the sets' own tiles
 function classicTile() {
   const b = classicBoard(PREF.board), P = ['br', 'bn', 'bb', 'bq', 'bp', 'bp', 'bp', 'bp', '', '', '', '', 'wp', 'wp', 'wp', 'wp'];
@@ -10583,7 +10594,7 @@ function vSettings(arg) {
   if (view.querySelector('#bkin2')) backupPicker(view.querySelector('#bkin2'));
   one('exp', () => {
     try { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([backupJson()], { type: 'application/json' })); a.download = `chess-trainer-backup-${localDate()}.json`; document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 2000); $('#emsg').textContent = 'Backup saved.'; }
-    catch (e) { $('#emsg').textContent = 'Not saved: ' + (e.code || e.message) + '. Use Copy instead.'; }
+    catch (e) { $('#emsg').innerHTML = `<span>Not saved:</span> <bdi data-notr>${esc(e.code || e.message)}</bdi>. <span>Use Copy instead.</span>`; }
   });
   one('cp', async () => { try { await navigator.clipboard.writeText(backupJson()); $('#emsg').textContent = 'Copied.'; } catch (e) { $('#emsg').textContent = 'Copy failed.'; } });
   remindWire(view.querySelector('#remind-s')); deleteDataWire();
@@ -11032,7 +11043,7 @@ async function runImport2(text, li = null) {
 function asIs(text) { const b = document.createElement('bdi'); b.dataset.notr = ''; b.textContent = text; return b; }
 function statusLine() {
   let el = document.getElementById('savestate');
-  if (!el) { el = document.createElement('p'); el.id = 'savestate'; el.className = 'savestate'; el.setAttribute('role', 'status'); document.body.appendChild(el); }
+  if (!el) { el = document.createElement('p'); el.id = 'savestate'; el.className = 'savestate'; el.setAttribute('role', 'status'); document.body.appendChild(el); keepOff(el, BOARDS, CONTROLS); }
   return el;
 }
 store.onSaveState((n, err) => {
@@ -11082,7 +11093,7 @@ async function bootWarm(rep, url) {
 }
 (async () => {
   const step = s => { window.__boot = s; };
-  if (/[?&]dev\b/.test(location.search)) window.__ct = { S, weekDrill, HU, routeIdle, roastCheck, fpKick, fpNotice, fpState: () => ({ running: !!FPS.running, asked: FPS.asked, stopped: FPS.stopped, void: [...voidIds()] }), PZ, blunderCount, nBl, bookNow, loadOpenings, finishGame, surpriseScan, surDue, dueItems, grade, localDate, addDays, syncKick, fetchNew, pumpQueue, chkTick, retryArm, chkGet, chkSet, holdSeed, seedHeld: () => seedHold, peekSaved: (c, id) => store.peek(c, id), repairKick, repairState: () => ({ running: !!RP.running, games: RP.games, plies: RP.plies, left: RP.left, err: RP.err }) }; // dev only: for the e2e tests
+  if (/[?&]dev\b/.test(location.search)) window.__ct = { S, addXP, resultScreen, weekDrill, HU, routeIdle, roastCheck, fpKick, fpNotice, fpState: () => ({ running: !!FPS.running, asked: FPS.asked, stopped: FPS.stopped, void: [...voidIds()] }), PZ, blunderCount, nBl, bookNow, loadOpenings, finishGame, surpriseScan, surDue, dueItems, grade, localDate, addDays, syncKick, fetchNew, pumpQueue, chkTick, retryArm, chkGet, chkSet, holdSeed, seedHeld: () => seedHold, peekSaved: (c, id) => store.peek(c, id), repairKick, repairState: () => ({ running: !!RP.running, games: RP.games, plies: RP.plies, left: RP.left, err: RP.err }) }; // dev only: for the e2e tests
   const langReady = initI18n(); applyDir(); // (Hebrew: its dictionary loads meanwhile; the first screen waits for it below)
   ensureConvOk().catch(() => {}); // drill D's file is requested now, while the network is busy (bootWarm starts once the saved settings are read)
   for (const ev of ['pointerdown', 'keydown', 'touchstart']) document.addEventListener(ev, () => { if (PACE) PACE.t.touch(Date.now()); }, { passive: true, capture: true });
@@ -11184,6 +11195,7 @@ async function bootWarm(rep, url) {
   });
   warmStop = true; route();
   window.dispatchEvent(new Event('ct-ready')); // the first screen is up: index.html registers the service worker once the page is idle
+  warmSoon(() => coreFiles(offlineNeeds())); // once it controls the page: what the core pages need offline (js/warm.js)
   idleWait(3000).then(() => engine.allowBackground()); // background work may start the engine now (a full engine not yet downloaded still waits for a screen)
   // the puzzles (4 MB; Today's plan, drill A and the tactics use them every day) are read once the page is idle, in slices, so the first
   // drill that needs them finds them ready (on the database; memory mode, localhost ?dev, keeps its tests as they were)

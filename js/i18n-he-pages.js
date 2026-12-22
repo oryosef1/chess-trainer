@@ -54,4 +54,6 @@ export const HE_PAGES = {
   'Tap to switch': 'תלחץ כדי לעבור',
   'Profiles could not be loaded right now. Reopen the app to manage them.': 'כרגע אי אפשר לטעון את הפרופילים. תפתח את האפליקציה מחדש כדי לנהל אותם.',
   '. ⟦0⟧ games, ⟦1⟧ imported here. Progress is saved to your Google account.': '. ⟦0⟧ משחקים, ⟦1⟧ יובאו לכאן. ההתקדמות נשמרת בחשבון Google שלך.',
+  'Not saved:': 'לא נשמר:',
+  'Use Copy instead.': 'תשתמש במקום זה ב״העתק גיבוי״.',
 };

@@ -37,6 +37,8 @@ He asked to understand positional chess and pawn structures. One structure is ta
 Goals of days 5 and 6 (`judgeGoal` in `js/struct.js`): `outpost` (a knight stays on a square nothing small can
 take it from), `break` (the pawn push happens and he is not worse two moves later), `blockade` (a piece stays
 on the square in front of the pawn for three of his turns, or he takes the pawn and is clearly fine).
+A goal is judged only in a quiet position: not while he is in check, and not while he can still take back, without
+losing material, on the square where the bot has just taken. A lost position is called at once.
 
 ## More than one structure
 
@@ -65,7 +67,8 @@ second learning block, with the structure's name in the "This week" line.
 - Master games are real games from the Lichess broadcast database (CC BY-SA 4.0), with the source link kept
   per game. His own positions come from his games.
 - Progress: `S.meta.struct[<id>] = { d1..d7: date of the first finish, n: days finished (only grows),
-  best: best check score, last: date }`. Every field can be merged between two devices on its own.
+  best: best check score, last: date }`. The date is the one the day was started on: a day begun before
+  midnight and finished after it leaves the new date its own day. Every field can be merged between two devices on its own.
 - Check misses: deck items `{ id: 'st-<id>-<k>', kind: 'struct' }`, scheduled by `js/srs.js`.
 
 ## Truth

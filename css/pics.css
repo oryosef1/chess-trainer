@@ -21,6 +21,7 @@ h2 .crest{width:30px;height:30px;vertical-align:-8px;margin-inline-end:8px}
 .coachfig{float:right;float:inline-end;width:52px;height:52px;margin-block:-2px 4px;margin-inline:10px -2px;border-radius:50%;background:var(--tonal);border:var(--line-w,1px) solid var(--line);object-fit:cover;object-position:50% 100%;box-sizing:border-box}
 html.rtl .coachfig{float:left;float:inline-end;transform:scaleX(-1)}
 .coachfig.endfig{width:84px;height:84px;margin-block:-4px 6px;margin-inline:12px 0}
+.hero:has(>.endfig){display:flow-root} /* a short end card grows to hold the coach: he never hangs out of it over what follows */
 body[data-coach=off] .coachfig{display:none}
 
 /* the finished day's flame (js/motion.js flame) sits in this box's corner */

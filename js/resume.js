@@ -26,9 +26,11 @@ export function makeResume({ storage = () => localStorage, now = () => Date.now(
     return null;
   };
   // A lesson page whose positions are played on a screen with the same address (an endgame, the rook course).
+  // is a place kept for this flow? (whether it still fits its content is asked by load)
+  const has = flow => { try { const s = JSON.parse(storage().getItem(key(flow)) || 'null'); return !!s && now() - s.at < TTL_MS; } catch (e) { return false; } };
   let shown = null; // the flow whose play screen is up, or was until the address changed
   return {
-    save, load, clear,
+    save, load, clear, has,
     playing(flow) { shown = flow; },
     away() { shown = null; }, // the address changed: the next time he opens the lesson is not a Back
     // the lesson page is about to be drawn. `straight`: he was on the play screen and the app has just loaded (`fresh`), so open that screen at once;

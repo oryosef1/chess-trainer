@@ -60,6 +60,19 @@ test('clear forgets the place: a finished flow starts at its beginning', () => {
   assert.equal(AT.load('f', 'c'), null);
 });
 
+test('has: a place is kept for this flow, for a day', () => {
+  const { AT, store } = make();
+  assert.equal(AT.has('f'), false);
+  AT.save('f', 'c', 2);
+  assert.equal(AT.has('f'), true);
+  assert.equal(AT.has('g'), false);
+  const k = [...store.m.keys()][0];
+  store.m.set(k, JSON.stringify({ ...JSON.parse(store.m.get(k)), at: -TTL_MS * 2 }));
+  assert.equal(AT.has('f'), false);
+  store.m.set(k, 'not json');
+  assert.equal(AT.has('f'), false);
+});
+
 test('what is not ours is not a place', () => {
   const { AT, store } = make();
   for (const bad of ['{', 'null', '7', JSON.stringify({ id: 'c', step: -1, at: 1000 }), JSON.stringify({ id: 'c', step: '2', at: 1000 })]) {

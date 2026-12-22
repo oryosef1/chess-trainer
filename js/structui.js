@@ -26,7 +26,16 @@ export function makeStructUI(env) {
   const bar = d => `${T.day} ${d}`;   // the top bar on a phone has room for the day's number only; the day's name is on the page
 
   let ended = false;   // the running day was finished (its pace sample)
-  const finished = (day, score = null) => { ended = true; ST.finishDay(S.meta, day, env.localDate(), score, cur); env.addXP(30, 'structure'); env.saveMeta(); };
+  let began = '';   // the date the running day was started: it counts for that date, also when it ends after midnight
+  const startKey = () => 'start:' + location.hash;
+  // a day reopened where he left it (js/resume.js) keeps the date it was begun on; one opened with no kept place begins now
+  const startOf = day => {
+    const flow = startKey(), id = `d${day}`, left = ['course:', 'games:', 'play:'].some(f => env.at.has(f + location.hash));
+    const at = left ? env.at.load(flow, id) : null, date = at ? at.date : env.localDate();
+    env.at.save(flow, id, 0, { date });
+    return date;
+  };
+  const finished = (day, score = null) => { ended = true; env.at.clear(startKey()); ST.finishDay(S.meta, day, began, score, cur); env.addXP(30, 'structure'); env.saveMeta(); };
   const result = (day, headline, body, actions = '') => {
     env.resultScreen(title(day), 'structure', headline, `<p>${esc(body)}</p>`, `${actions}<button type="button" id="back">${esc(T.back)}</button>`);
     const to = back();   // read now: finishing the last day makes the next structure the current one
@@ -196,6 +205,7 @@ export function makeStructUI(env) {
     if (location.hash !== hash) return;
     ended = false;
     if (arg === 'review') { env.paceStart('structrev', list.length); return runReview(list); }
+    began = startOf(day);
     env.paceStart('struct', 1); env.paceCount(() => (ended ? 1 : 0));   // a day left halfway counts its time only
     if (day === 1) return day1(D);
     if (day === 2 || day === 3) return games(D, day);

@@ -22,9 +22,10 @@ export const currentId = (meta, ids = ALL) => ids.find(id => nextDay(meta, id)) 
 export const lastDate = meta => ALL.map(id => stateOf(meta, id).last || '').sort().pop() || null;
 
 // A finished day. Every field merges between two devices on its own: dates only get set, counts only grow.
-export function finishDay(meta, day, today, score = null, id = CURRENT) {
-  const was = stateOf(meta, id), st = { ...was, n: (was.n || 0) + 1, last: today };
-  if (!st['d' + day]) st['d' + day] = today;
+// `date` is the date the day was STARTED: one begun before midnight and finished after it leaves the new date's day free.
+export function finishDay(meta, day, date, score = null, id = CURRENT) {
+  const was = stateOf(meta, id), st = { ...was, n: (was.n || 0) + 1, last: was.last > date ? was.last : date };
+  if (!st['d' + day]) st['d' + day] = date;
   if (score != null) st.best = Math.max(was.best || 0, score);
   meta.struct = { ...(meta.struct || {}), [id]: st };
   return st;
@@ -56,10 +57,12 @@ export function structTask(meta, deck, today, ids = ALL) {
 //       { type: 'blockade', square, pawn, hold, max } : a piece of his (not a pawn or the king) stands on `square` in front of the enemy pawn on
 //         `pawn` at `hold` + 1 of his turns in a row; or he has taken that pawn on its square and `hold` moves later he is clearly fine
 // at: { fens: every position of the game so far (his turn last), win: his winning chances, moves: moves he has made }
-// Returns null (play on) or { won, why }. It reads the history only, so Undo and Restart need nothing.
+// Returns null (play on) or { won, why }. It reads the history only, so Undo and Restart need nothing. A goal is reached or missed only
+// in a quiet position (`settled`); 'worse' needs no wait, the engine's chances already see the exchange through.
 export function judgeGoal(goal, color, at) {
   const { fens, win, moves } = at;
   if (win < (goal.floor || 30)) return { won: false, why: 'worse' };
+  if (!settled(fens)) return null;
   if (goal.type === 'outpost') {
     let safe = 0;
     for (let i = fens.length - 1; i >= 0; i--) {
@@ -90,6 +93,31 @@ export function judgeGoal(goal, color, at) {
   }
   if (moves >= (goal.max || 25)) return { won: false, why: 'slow' };
   return null;
+}
+// No exchange is under way: he (to move in the last position) is not in check, and if the other side has just taken something, taking
+// back on that square would lose material or cannot be done.
+export function settled(fens) {
+  const now = new Chess(fens[fens.length - 1]);
+  if (now.inCheck()) return false;
+  if (fens.length < 2) return true;
+  const square = tookOn(new Chess(fens[fens.length - 2]), now);
+  return !square || !now.moves({ verbose: true }).some(m => m.to === square && m.captured && trade(now, m) >= 0);
+}
+// the square of the capture that led from `was` to `now` (also en passant), or null
+function tookOn(was, now) {
+  const his = c => c.board().flat().filter(p => p && p.color === now.turn()).length;
+  if (his(now) >= his(was)) return null;
+  const by = now.board().flat().find(p => p && p.color === was.turn() && (was.get(p.square) || {}).color !== p.color);
+  return by ? by.square : null;
+}
+const WORTH = { p: 1, n: 3, b: 3, r: 5, q: 9, k: 10 };
+// the material won by the capture m when both sides go on taking back on that square, cheapest piece first and only while it pays
+function trade(c, m) {
+  c.move(m);
+  const next = c.moves({ verbose: true }).filter(x => x.to === m.to && x.captured).sort((a, b) => WORTH[a.piece] - WORTH[b.piece])[0];
+  const value = WORTH[m.captured] - (next ? Math.max(0, trade(c, next)) : 0);
+  c.undo();
+  return value;
 }
 // a knight of `color` on `square` that no enemy knight, bishop or pawn attacks
 export function outpost(chess, square, color) {
