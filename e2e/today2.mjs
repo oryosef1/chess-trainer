@@ -196,8 +196,8 @@ export async function today2({ url, browser }) {
       v = await screen('13-learn-2');
       check(v.now.join() === 'learn2' && v.mins === L('75 min', '75 דק׳'), `after two games: Learn 2 (${v.now} ${v.mins})`);
       await page.click('#daygo'); await sleep(1500);
-      check(!/^#(today)?$/.test(await page.evaluate(() => location.hash)), 'Learn 2: the button opens a session');
-      await learned(LEARN2); await go('today', 900);
+      check(await page.evaluate(() => !document.querySelector('#view .t2')), 'Learn 2: the button opens a session');   // some sessions open in place
+      await learned(LEARN2); await redraw();
       v = await screen('14-game-3');
       check(v.now.join() === 'games2' && v.main[0] === L('Play game 3', 'תשחק את משחק 3'), `after Learn 2: the third game (${v.now} ${v.main[0]})`);
       await later(30); await played(2); await arrived(3); await reviewGame(2);
