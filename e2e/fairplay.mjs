@@ -1,11 +1,11 @@
 // Fair play (js/fairplay.js): his opponents' Chess.com statuses, asked in the background. Chess.com is mocked by request interception (never the
 // real network): Or's seed games (no backup needed), the opponent of his third newest game closed for fair-play violations, the second newest
 // closed for abuse, the rest open. Before the closure is answered the game counts; once it is, the Games list shows the badge and leaves the
-// result out of the day's points and the last 7 days, Today has its line, the toast comes once (no sound), the review still opens with the badge,
+// result out of the day's points and the last 7 days, Games has its row, the toast comes once (no sound), the review still opens with the badge,
 // the abuse closure only gets a neutral note, the Settings switch counts the game again; requests come one at a time with the gap and no
 // User-Agent of the app's own. Then (computer, English) offline fails silently and resumes, a 429 or server error backs off and goes on by
 // itself, and Bini's profile asks his own opponents.
-// Today: one compact row (details on a tap, x dismisses it, back for a new closure, gone after two days), the Next card above the fold at 412x915.
+// Games: one compact row (details on a tap, x dismisses it, back for a new closure, gone after two days), in the first screen at 412x915.
 // Shots: fairplay-list-phone[-he], fairplay-review-phone[-he], fairplay-toast-*, fp-today-* (phone-en, phone-he, computer ...).
 //   node e2e/fairplay.mjs      (CT_ONLY=phone-en,computer-he picks variants; CT_E2E=fairplay for npm run e2e)
 import { chromium } from 'playwright';
@@ -138,8 +138,8 @@ export async function fairplay({ url, browser }) {
       await go(page, 'games', 900);
       const counted = await dayOf(page, ids.c);
       check(counted.h2 === before.h2 && counted.badge && !counted.void, tag(`switched on: the game counts again (badge kept): "${counted.h2}" vs "${before.h2}"`));
-      await go(page, 'today', 900);
-      check(!(await page.$('.fpline')), tag('switched on: no line on Today'));
+      await go(page, 'games', 900);
+      check(!(await page.$('.fpline')) && !(await page.$('#fprow')), tag('switched on: no row on Games'));
       await go(page, 'settings', 900); await page.click('#fpcount'); await sleep(300);
       await go(page, 'games', 900);
       check((await dayOf(page, ids.c)).h2 === after.h2, tag('switched off again: left out again'));
@@ -152,19 +152,19 @@ export async function fairplay({ url, browser }) {
       check(new Set(rq.map(r => r.name)).size === rq.length, tag('no account asked twice in a pass'));
       check(rq.every(r => r.ua === ua && !/chess-trainer/.test(r.ua)), tag('the browser sends its own User-Agent, nothing made up: ' + (rq[0] && rq[0].ua)));
       check(calls.length >= rq.length && calls.every(c => !c.headers), tag('the app sets no header of its own on these requests: ' + [...new Set(calls.map(c => c.headers))].join(' ')));
-      /* Today: ONE compact row (not a card per opponent), above the fold; the Next card stays the first big card */
+      /* Games: ONE compact row (not a card per opponent), above the fold */
       if (phone) await page.setViewportSize({ width: 412, height: 915 });
-      await go(page, 'today', 1200);
-      const rowOf = () => page.evaluate(() => { const r = document.querySelector('#fprow'), n = document.querySelector('.hero.next'), d = document.querySelector('#fpdet');
-        const rr = r && r.getBoundingClientRect(), nr = n && n.getBoundingClientRect();
-        return { rows: document.querySelectorAll('#fprow').length, old: document.querySelectorAll('.fpline').length, text: r ? r.innerText.trim() : '', h: rr ? Math.round(rr.height) : 0, nextTop: nr ? Math.round(nr.top) : -1, vh: innerHeight,
+      await go(page, 'games', 1500);
+      const rowOf = () => page.evaluate(() => { const r = document.querySelector('#fprow'), d = document.querySelector('#fpdet');
+        const rr = r && r.getBoundingClientRect();
+        return { rows: document.querySelectorAll('#fprow').length, old: document.querySelectorAll('.fpline').length, text: r ? r.innerText.trim() : '', h: rr ? Math.round(rr.height) : 0, top: rr ? Math.round(rr.top) : -1, vh: innerHeight,
           open: !!d && !d.hidden, det: d && !d.hidden ? d.innerText : '', links: d ? [...d.querySelectorAll('a')].map(a => a.getAttribute('href')) : [], voidRes: d ? d.querySelectorAll('.res.void').length : 0, big: !!document.querySelector('.fplist') }; });
       const r1 = await rowOf();
-      check(r1.rows === 1 && !r1.old && !r1.big && (he ? /נחסם על רמאות/.test(r1.text) : /^⚑\s*Opponent closed for cheating on \w{3} \d{1,2}$/.test(r1.text.replace(/\s+/g, ' ').replace(/×$/, '').trim())), tag('Today has one grouped row naming the date (one opponent): ' + JSON.stringify(r1.text)));
+      check(r1.rows === 1 && !r1.old && !r1.big && (he ? /נחסם על רמאות/.test(r1.text) : /^⚑\s*Opponent closed for cheating on \w{3} \d{1,2}$/.test(r1.text.replace(/\s+/g, ' ').replace(/×$/, '').trim())), tag('Games has one grouped row naming the date (one opponent): ' + JSON.stringify(r1.text)));
       check(r1.h > 0 && r1.h <= 48, tag('the row is about one line tall: ' + r1.h + ' px'));
-      check(r1.nextTop > 0 && r1.nextTop < r1.vh * 0.6, tag(`the Next card starts inside the first screen: top ${r1.nextTop} of ${r1.vh} px`));
+      check(r1.top >= 0 && r1.top < r1.vh * 0.6, tag(`the row is inside the first screen: top ${r1.top} of ${r1.vh} px`));
       check(!r1.open, tag('the details start closed'));
-      await heCheck('Today'); await scroll('Today');
+      await heCheck('Games'); await scroll('Games');
       await shot(page, `fp-today-${name}`);
       await page.click('#fpopen'); await sleep(250);
       const r2 = await rowOf();
@@ -185,7 +185,7 @@ export async function fairplay({ url, browser }) {
       check((await rowOf()).rows === 0, tag('x hides the row'));
       const keep = await page.evaluate(() => ({ fp: __ct.S.meta.fp, seen: __ct.S.meta.fpSeen, row: __ct.S.meta.fpRow }));
       check(Object.values(keep.row || {}).filter(v => v === 'x').length >= 2, tag('the dismissal is kept per profile in S.meta: ' + JSON.stringify(keep.row)));
-      await boot(page, url);
+      await boot(page, url, 'games');
       await page.evaluate(k => { __ct.S.meta.fp = k.fp; __ct.S.meta.fpSeen = k.seen; __ct.S.meta.fpRow = k.row; __ct.routeIdle(); }, keep);
       await sleep(900);
       check((await rowOf()).rows === 0, tag('after a reload the row stays hidden'));

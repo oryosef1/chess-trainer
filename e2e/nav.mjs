@@ -19,7 +19,7 @@ const PIXEL = { viewport: { width: 412, height: 915 }, isMobile: true, hasTouch:
 const DESK = { viewport: { width: 3440, height: 1440 } };
 const DEVICES = [{ dev: 'phone-en', phone: true, lang: 'en' }, { dev: 'desktop-en', phone: false, lang: 'en' }, { dev: 'phone-he', phone: true, lang: 'he' }];
 const TOP = ['today', 'train', 'openings', 'games', 'me'];
-const ROUTES = (process.env.CT_ROUTES || 'today,train,openings,games,me,settings,caro,white,dtree,spar,scout,surprise,prep,lessons,endgames,tactics,rush,vision,blind,models,trades,rookend,refute,convert,deck,play,analysis,week,roast,trophies,villains,me-spots,me-weeks,me-ratings,me-level,me-lines,me-data,import,boss,patterns,tr-mine').split(',');
+const ROUTES = (process.env.CT_ROUTES || 'today,train,openings,games,me,dayplay,daydone,extras,puzzles,settings,caro,white,dtree,spar,scout,surprise,prep,lessons,endgames,tactics,rush,vision,blind,models,trades,rookend,refute,convert,deck,play,analysis,week,roast,trophies,villains,me-spots,me-weeks,me-ratings,me-level,me-lines,me-data,import,boss,patterns,tr-mine').split(',');
 const DESTRUCTIVE = /sign ?out|log ?out|delete|erase|wipe|remove all|clear (all|data|progress)|reset (all|progress|everything|my)|forget|התנתק|מחק|אפס/i;
 const SKIP_BTN = '.x, .tabs *, #langs *, #engcard *, .lookopt, [data-l], [data-eng], .bsz, .flip, .ana';
 const sleep = (page, ms) => page.waitForTimeout(ms);
@@ -38,7 +38,7 @@ const PROBE = skip => {
     list.push({ i, text, n, id: e.id || '', kind: e.tagName.toLowerCase() + '.' + [...e.classList].filter(c => c !== 'on' && c !== 'alt').join('.') + (e.id ? '#' + e.id : e.dataset.sc ? '[sc]' : '') });
   });
   const title = (document.querySelector('.topbar .tt b') || document.querySelector('#view h1, #view h2, #anaview h1') || {}).textContent || '';
-  const x = document.querySelector('.topbar .x') || document.querySelector('#rx'), tabs = document.querySelector('.tabs');
+  const x = document.querySelector('.topbar .x') || document.querySelector('#rx') || document.querySelector('#view .t2back'), tabs = document.querySelector('.tabs');
   const tabsVis = !!tabs && vis(tabs) && [...tabs.querySelectorAll('a')].some(a => vis(a));
   const len = (root.innerText || '').trim().length, skel = !!root.querySelector('.skel');
   const home = !!document.querySelector('.topbar .home, #rhome') && vis(document.querySelector('.topbar .home, #rhome'));
@@ -92,10 +92,7 @@ export async function nav({ url, browser, parts: parts0 = null }) {
       let p = null;
       for (const st of path) {
         if (st.hash !== undefined) p = await goHash(st.hash);
-        else if (st.blk) { // a block of Today's plan, opened
-          p = await probe(); const h = await page.$(`.plan .pbh[data-blk="${st.blk}"]`); if (!h) return null;
-          if ((await h.getAttribute('aria-expanded')) !== 'true') { await h.click().catch(() => {}); await sleep(page, 350); } p = await probe();
-        } else {
+        else {
           p = await probe(); const b = p.btns.find(x => x.text === st.text && x.n === st.n); if (!b) return null;
           await tapBtn(b).catch(() => {}); p = await settle(900);
         }
@@ -117,7 +114,7 @@ export async function nav({ url, browser, parts: parts0 = null }) {
     // a tab tap still works from here
     async function tabWorks(where) {
       const p = await probe(); if (!p.tabs) return;
-      const to = p.hash === '#train' ? 'me' : 'train';
+      const to = p.hash === '#train' ? 'games' : 'train';
       await page.click(`.tabs a[href="#${to}"]`, { timeout: 3000 }).catch(() => {}); const q = await settle(500);
       if (q.hash !== '#' + to || q.len < 30) report(dev, where, `(d) the nav tab to ${to} did not work (landed on ${q.hash})`);
     }
@@ -132,7 +129,7 @@ export async function nav({ url, browser, parts: parts0 = null }) {
       if (!p.x && !p.tabs) report(dev, where, '(a) no way out: no header arrow and no nav' + (p.ana ? ' (analysis board)' : ''));
       else {
         const parent = node.parentKey;
-        if (p.x) await page.click('.topbar .x, #rx', { timeout: 3000 }).catch(e => report(dev, where, '(a) the header arrow cannot be tapped: ' + e.message.split('\n')[0]));
+        if (p.x) await page.click('.topbar .x, #rx, #view .t2back', { timeout: 3000 }).catch(e => report(dev, where, '(a) the header arrow cannot be tapped: ' + e.message.split('\n')[0]));
         else { const to = p.hash === '#today' ? 'train' : 'today'; await page.click(`.tabs a[href="#${to}"]`, { timeout: 3000 }).catch(() => {}); }
         const q = await settle(900);
         if (key(q) === k0 && !(p.x && node.path.length > 1)) report(dev, where, `(a) the way out lands on the same screen (${q.hash})`);
@@ -163,7 +160,7 @@ export async function nav({ url, browser, parts: parts0 = null }) {
           const pk = key(pp);
           const into = await openPath([last.hash !== undefined && !par.length ? { hash: last.hash } : last]);
           if (into && last.hash !== undefined && par.length === 0 && pk === key(into)) { /* the same address as the start: nothing to step back to */ }
-          else if (into && !last.blk) {
+          else if (into) {
             await page.goBack().catch(() => {}); const back = await settle(800);
             if (key(back) !== pk) report(dev, where, `(b) browser Back from it landed on "${key(back)}", not on the screen before "${pk}"`);
             else if (back.len < 30) report(dev, where, '(b) browser Back shows a blank view');
@@ -225,7 +222,6 @@ export async function nav({ url, browser, parts: parts0 = null }) {
         if (p.len < 30) { report(dev, r, `(a) the route shows a blank view`); continue; }
         base.parentKey = null; visited.add(key(p));
         queue.push({ ...base, depth: 0, key: key(p) });
-        if (r === 'today') for (const blk of await page.$$eval('.plan .pbh', hs => hs.map(h => h.dataset.blk))) queue.push({ name: `today(${blk})`, path: [{ hash: 'today' }, { blk }], parentKey: null, depth: 0, key: key(p) + blk });
       }
       const n0 = queue.length; let done = 0;
       while (queue.length) {

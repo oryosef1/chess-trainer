@@ -67,6 +67,7 @@ const openStep = async (page, at, ms = 2200) => { await hash(page, `game-${at.ri
 const coachFace = page => page.evaluate(() => { const f = document.querySelector('#rv-coach .coachfig'); return f ? { pic: f.dataset.pic, done: f.complete && f.naturalWidth > 0, shown: getComputedStyle(f).display !== 'none' } : null; });
 // make the day's plan complete: every block's time used, the boss done, the game rules on (the backup has 5 games on PLAYDAY)
 const finishDay = page => page.evaluate(() => {
+  __ct.S.meta.dayHours = 0.5; // (a day without games: there are none today in the backup)
   const dl = __ct.daily(); dl.bossDone = true; dl.warm = 99; dl.blockSecs ||= {};
   for (const b of (__ct.lastPlan || { blocks: [] }).blocks) dl.blockSecs[b.id] = 6 * 3600;
   for (const id of ['openings', 'calc', 'tactics', 'games', 'lesson', 'endgames', 'play']) dl.blockSecs[id] = 6 * 3600;
@@ -202,8 +203,8 @@ export async function artwire({ url, browser }) {
           await page.evaluate(() => { __ct.S.meta.rankSeen = 0; }); await hash(page, 'today'); await sleep(1200);
           check(dev, 'a rank-up card without ?motion: no confetti', !!(await page.$('#rankup')) && noFx(await fxNodes(page)), JSON.stringify(await fxNodes(page)));
           await page.evaluate(() => document.getElementById('rankup')?.remove());
-          await finishDay(page); await page.evaluate(() => __ct.routeIdle()); await sleep(900);
-          check(dev, "the day's plan is complete (the test made it so)", !!(await page.$('#plandone')), await page.evaluate(() => document.querySelector('.hero.next h2')?.textContent));
+          await finishDay(page); await hash(page, 'daydone'); await sleep(900);
+          check(dev, "the day's plan is complete (the test made it so)", !!(await page.$('#plandone')), await page.evaluate(() => location.hash + ' ' + document.querySelector('#view h1')?.textContent));
           check(dev, 'without ?motion the finished day has no flame', (await fxNodes(page)).flame === 0);
         }
         check(dev, 'no console errors', errs.list.length === 0, errs.list.slice(0, 3).join(' | '));
@@ -339,7 +340,7 @@ export async function artwire({ url, browser }) {
           await page.evaluate(() => document.getElementById('rankup')?.remove());
           // the finished day: a flame lit once, steady on a redraw
           await finishDay(page);
-          await page.evaluate(() => __ct.routeIdle()); await sleep(200);
+          await page.evaluate(() => { location.hash = 'daydone'; }); await sleep(200);
           const fl = await page.evaluate(() => { const f = document.querySelector('#plandone .m-flame'); return f ? { lit: f.hasAttribute('data-lit'), anims: f.getAnimations().map(a => a.animationName), inside: (() => { const a = f.getBoundingClientRect(), b = f.parentElement.getBoundingClientRect(); return a.left >= b.left && a.right <= b.right && a.top >= b.top && a.bottom <= b.bottom; })() } : null; });
           check(dev, "the day's plan is complete: a small flame lights in its box", !!fl && fl.lit && fl.anims.includes('m-ignite') && fl.inside, JSON.stringify(fl));
           if (phone && en) await shot(page, 'artwire-flame-phone');

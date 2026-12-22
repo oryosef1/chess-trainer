@@ -49,7 +49,7 @@ export async function today2({ url, browser }) {
       errs = errors(page); month = '';
       await page.route('https://api.chess.com/**', r => r.fulfill({ status: 200, contentType: 'application/x-chess-pgn', headers: { 'access-control-allow-origin': '*' }, body: month }));
       await page.goto(`${url}/?dev&sync#today`); await ready(); await sleep(600);
-      await page.evaluate(() => { Object.assign(__ct.S.meta, { introDone: true, noMove: true }); });
+      await page.evaluate(() => { Object.assign(__ct.S.meta, { introDone: true, noMove: true, rankSeen: 99 }); });   // (no rank-up card over the page)
       await redraw();
     };
     // what a reload (or another device) has: the saved progress, put back into a new page

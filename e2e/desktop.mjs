@@ -145,8 +145,8 @@ export async function desktop({ url, browser }) {
       // every route
       for (const r of ROUTES) { await go(page, r, r === 'today' ? 2200 : 1500); await screen(page, dev, `#${r}`); }
       await go(page, 'today', 2200); if (big) await shot(page, 'desktop-today-3440');
-      const tg = await page.evaluate(() => ['.today-next', '.today-plan', '.today-side'].map(q => { const e = document.querySelector('.todaygrid > ' + q); return e ? Math.round(e.getBoundingClientRect().left) : null; }));
-      check(dev, 'Today: Next, the plan and the week side by side, left to right', tg.every(x => x != null) && tg[0] < tg[1] && tg[1] < tg[2], tg.join(','));
+      const tg = await page.evaluate(() => ['.t2day', '.t2info'].map(q => { const e = document.querySelector('.t2cols > ' + q); return e ? Math.round(e.getBoundingClientRect().left) : null; }));
+      check(dev, 'Today: the steps and the day beside them, left to right', tg.every(x => x != null) && tg[0] < tg[1], tg.join(','));
       if (backup) {
         // a tree line (learning its first piece), a drill, sparring, the analysis board, Blindfold
         await go(page, 'dragon', 1500); await page.click('main a.item[data-p]'); await sleep(page, 1800);
@@ -313,8 +313,8 @@ export async function desktop({ url, browser }) {
       if (backup) await loadBackup(page, backup);
       for (const r of ROUTES) { await go(page, r, r === 'today' ? 2200 : 1500); await screen(page, dev, `#${r}`); }
       await go(page, 'today', 2200); await shot(page, 'desktop-today-3440-he');
-      const t = await page.evaluate(() => ({ tabs: Math.round(document.querySelector('.tabs').getBoundingClientRect().left), cols: ['.today-next', '.today-plan', '.today-side'].map(q => Math.round(document.querySelector('.todaygrid > ' + q)?.getBoundingClientRect().left ?? -1)) }));
-      check(dev, 'Hebrew: the sidebar on the right, Today\'s columns from the right (Next first)', t.tabs > 3000 && t.cols[0] > t.cols[1] && t.cols[1] > t.cols[2], JSON.stringify(t));
+      const t = await page.evaluate(() => ({ tabs: Math.round(document.querySelector('.tabs').getBoundingClientRect().left), cols: ['.t2day', '.t2info'].map(q => Math.round(document.querySelector('.t2cols > ' + q)?.getBoundingClientRect().left ?? -1)) }));
+      check(dev, 'Hebrew: the sidebar on the right, Today\'s columns from the right (the steps first)', t.tabs > 3000 && t.cols[0] > t.cols[1] && t.cols[1] > 0, JSON.stringify(t));
       if (backup) {
         await go(page, 'dragon', 1500); await page.click('main a.item[data-p]'); await sleep(page, 1800);
         const L = await screen(page, dev, 'a tree line (learning)', { needBoard: true }); await shot(page, 'desktop-line-3440-he');

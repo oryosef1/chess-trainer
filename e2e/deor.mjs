@@ -21,7 +21,7 @@ const booted = page => page.waitForFunction(() => window.__boot === '' && docume
 const state = page => page.evaluate(() => {
   const c = window.__ct, S = c.S;
   return { user: S.meta.ccUser || '', cfg: S.meta.cfg || 0, trees: c.activeTrees().map(T => T.key).join(','), preps: c.prepTrees().map(T => T.key).join(','), seed: S.seedCount, games: S.games.length,
-    welcome: !!document.querySelector('#welcome'), plan: !!document.querySelector('#view .todaygrid'), hash: location.hash };
+    welcome: !!document.querySelector('#welcome'), plan: !!document.querySelector('#view .t2 .t2steps'), hash: location.hash };
 });
 
 export async function deor({ url, browser }) {
