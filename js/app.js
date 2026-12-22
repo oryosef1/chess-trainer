@@ -51,7 +51,7 @@ import { T as PBT } from './persbottext.js';
 import * as HU from './human.js'; // the "Human" opponent: Maia-1 picks the move a player of that rating would make (docs/specs/2026-12-19-human-bot.md)
 import { T as SPT } from './spartext.js';
 const HUT = { loading: 'Loading the human opponent…', failed: "Couldn't load the human opponent: playing the 1500 engine for now", after: 'After the book he plays:', club: 'Like your opponents', human: 'Like a human' };
-import { installKeys } from './keys.js';
+import { installKeys, mainButtons } from './keys.js';
 import { gradeMove, retryPlies, nextPly, nearestPly, sameMove } from './retry.js';
 import * as RVL from './rvlines.js';
 import { T as LT } from './rvlinestext.js';
@@ -1464,6 +1464,11 @@ function deskSplit(h, views) {
 }
 // the game Games opens by itself: the newest loss not reviewed yet, else the newest game (js/desk.js pickGame)
 const deskPick = () => DK.pickGame(S.games, { lost: g => S.cls[g.id] && S.cls[g.id].score === 0, reviewed: g => !S.imported.has(g.id) || !!(S.reviews[g.id] && S.reviews[g.id].done) });
+// one main button a screen: while the detail has its own, the list's ("Review your last game") is drawn as a secondary one
+function deskOneMain() {
+  const b = SPLIT && SPLIT.aside.querySelector('.t2main'); if (!b) return;
+  b.classList.toggle('alt', SPLIT.aside.isConnected && mainButtons(view).some(x => !SPLIT.aside.contains(x)));
+}
 // the aside in the page while its split is the screen; the body's classes: session (a training screen: no tabs, the bottom bar), dsk-split, dsk-top
 function deskAttach() {
   const on = !!SPLIT && SPLIT.hash === curHash() && !inSession && !view.querySelector(':scope > .boardwrap');
@@ -11305,6 +11310,7 @@ async function bootWarm(rep, url) {
     }
   }).observe(view, { childList: true, subtree: true });
   new MutationObserver(deskAttach).observe(view, { childList: true }); // session (a top bar: a training screen) or, on a computer, a list and its detail
+  new MutationObserver(deskOneMain).observe(view, { childList: true, subtree: true, attributes: true, attributeFilter: ['hidden', 'disabled', 'open'] });
   // tapping the tab of the page you're already on (or a link to it) still opens it fresh
   document.addEventListener('click', e => {
     const a = e.target.closest('a[href^="#"]');

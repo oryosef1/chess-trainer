@@ -49,6 +49,9 @@ const look = page => page.evaluate(async () => {
     }
     for (const e of els) { const B = box(e); if (B.r > innerWidth + 1 || B.x < -1) out.push(`${name(e)} ${Math.round(B.x)}..${Math.round(B.r)}`); }
   };
+  // the filled (main) buttons on a list-and-detail screen, by side
+  const tint = document.createElement('i'); tint.style.background = 'var(--brand)'; root.appendChild(tint); const brand = getComputedStyle(tint).backgroundColor; tint.remove();
+  const mains = !split ? [] : [...root.querySelectorAll('button, .btnlink')].filter(b => vis(b) && b.checkVisibility() && getComputedStyle(b).backgroundColor === brand).map(b => `${b.closest('.dsk-list') ? 'list' : 'page'} ${name(b)}`);
   window.scrollTo(0, 0); await new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)));
   pass('#act, #actions, .actions');
   window.scrollTo(0, document.documentElement.scrollHeight); await new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)));
@@ -94,7 +97,7 @@ const look = page => page.evaluate(async () => {
   const ids = [...root.querySelectorAll('[id]')].map(e => e.id), dup = ids.filter((x, i) => ids.indexOf(x) !== i);
   return { kind, oneCol: !!root.querySelector(':scope > .t2:is([data-page="today"],[data-page="learn"])'), board: B && { w: Math.round(B.w), h: Math.round(B.h), x: Math.round(B.x) }, wrapBottom: W && Math.round(W.b), vh: innerHeight, vw: innerWidth,
     panelX: panel.length ? Math.round(Math.min(...panel.map(p => p.x))) : null, chs: column && ch ? +(column / ch).toFixed(1) : null, overlaps: [...new Set(overlaps)].slice(0, 3), out: out.slice(0, 2),
-    dup: [...new Set(dup)].slice(0, 3), hdr, gap, graphs, panelW, void: void_, ttGap, bodyPx: parseFloat(getComputedStyle(document.body).fontSize), smallText: chars ? +(small / chars).toFixed(3) : 0, smallBy: Object.entries(smallBy).sort((a, b) => b[1] - a[1]).slice(0, 6).map(([k, v]) => `${k} x${v}`), statBad: statBad.slice(0, 2), used, roastBoard, dir: getComputedStyle(root.querySelector(':scope > :not(.boardwrap):not(.dsk-list):not(.topbar)') || root).direction };
+    dup: [...new Set(dup)].slice(0, 3), hdr, gap, graphs, panelW, void: void_, ttGap, bodyPx: parseFloat(getComputedStyle(document.body).fontSize), smallText: chars ? +(small / chars).toFixed(3) : 0, smallBy: Object.entries(smallBy).sort((a, b) => b[1] - a[1]).slice(0, 6).map(([k, v]) => `${k} x${v}`), statBad: statBad.slice(0, 2), used, roastBoard, mains, dir: getComputedStyle(root.querySelector(':scope > :not(.boardwrap):not(.dsk-list):not(.topbar)') || root).direction };
 });
 
 export async function desktop({ url, browser }) {
@@ -135,6 +138,7 @@ export async function desktop({ url, browser }) {
     if (wide && !L.oneCol && L.vw >= 3000 && L.used < 0.7 * L.vw) bad.push(`the page uses ${L.used}px of ${L.vw} (under 70%)`);
     for (const g of L.graphs) if (g.h < 64 || !g.line) bad.push(`a graph ${g.h}px high ${g.line ? '' : 'with no line drawn'}`);
     if ((L.kind === 'board' || L.kind === 'list' || L.kind === 'split') && L.chs > 75) bad.push(`text column ${L.chs}ch`);
+    if (L.mains.length > 1) bad.push(`two main buttons: ${L.mains.join(', ')}`);
     check(dev, what, !bad.length, bad.join(' | ') || `${L.kind}${L.board ? ' board ' + L.board.h : ''}${L.chs ? ' ' + L.chs + 'ch' : ''}`);
     return L;
   };
@@ -172,6 +176,14 @@ export async function desktop({ url, browser }) {
         const g1 = await page.evaluate(() => ({ list: !!document.querySelector('main#view > .dsk-list'), sum: !!document.querySelector('main#view > #kr-start'), cur: document.querySelector('.dsk-list a.dsk-cur')?.getAttribute('href') || '', tabs: getComputedStyle(document.querySelector('.tabs')).display !== 'none', x: (() => { const a = document.querySelector('.dsk-list')?.getBoundingClientRect(), b = document.querySelector('#kr-start')?.getBoundingClientRect(); return a && b ? [Math.round(a.left), Math.round(b.left)] : null; })() }));
         check(dev, 'Games: the list on the left, the start of the open game\'s review beside it, its row marked, the sidebar shown', g1.list && g1.sum && /^#game-/.test(g1.cur) && g1.tabs && g1.x && g1.x[0] < g1.x[1], JSON.stringify(g1));
         await screen(page, dev, 'Games (list and summary)'); if (big) await shot(page, 'desktop-games-3440');
+        // one main button: the summary's, the list's "Review your last game" beside it is secondary (and Enter is the page's); a page without one gives it back
+        const two = () => page.evaluate(() => { const b = document.querySelector('.dsk-list #greview'), k = document.querySelector('[aria-keyshortcuts~="Enter"]');
+          return { there: !!b, quiet: !!b && b.classList.contains('alt'), enter: k ? `${k.closest('.dsk-list') ? 'list' : 'page'} ${k.id}` : '' }; });
+        const q1 = await two();
+        await page.evaluate(() => { window.__acts = document.querySelector('main#view > .actions'); window.__acts.remove(); }); await sleep(page, 300);
+        const q2 = await two();
+        await page.evaluate(() => { document.querySelector('main#view').append(window.__acts); }); await sleep(page, 300);
+        check(dev, 'Games: one main button, the summary\'s (Enter is its), "Review your last game" secondary beside it and main again without it', q1.there && q1.quiet && /^page /.test(q1.enter) && q2.there && !q2.quiet && (await two()).quiet, JSON.stringify({ q1, q2 }));
         // the game Games opens by itself is a preview: 5 s later it is still not reviewed (no summary seen, nothing marked); Start review makes it his review
         const fullGame = async () => { await page.click('main#view > .topbar .tmb'); await page.click('#krfull'); await sleep(page, 2500); };
         if (big) {
