@@ -128,7 +128,7 @@ test('confetti: a rank-up once per rank; a lesson on its first finish or a repea
 test('"Show the coach": on by default, kept in the prefs, a switch in Settings with its Hebrew', () => {
   assert.equal(PREF_DEF.coach, true); assert.equal(migratePrefs({}).coach, true); assert.equal(migratePrefs({ coach: false }).coach, false);
   const app = read('js/app.js');
-  assert.match(app, /sw\('coach', 'Show the coach', "The knight beside the coach's words and on end screens"\)/);
+  assert.match(read('js/settingsui.js'), /sw\('coach', 'Show the coach', "The knight beside the coach's words and on end screens"\)/);
   assert.match(app, /b\.dataset\.coach = PREF\.coach === false \? 'off' : 'on'/);
   const he = read('js/i18n-he-looks.js');
   // (keyed as js/i18n.js looks it up: a piece name is masked, "knight" is ⟦0⟧; the literal key never matched, e2e/cards found English left in Settings)

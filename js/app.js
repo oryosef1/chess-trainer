@@ -10453,19 +10453,20 @@ function vImport() {
   const last = S.games.slice().sort((a, b) => b.end - a.end)[0];
   const li = fromSite('lichess'), cc = fromSite('chesscom') || !li;
   const liFile = `${LI.LI}/api/games/user/${encodeURIComponent(liUser())}?max=${LI.SYNC_MAX}&perfType=${LI.perfsOf(gamesMode()).join(',')}&clocks=true&evals=true&opening=true`; // (a PGN file)
-  view.innerHTML = `${topbar('Import games', { close: 'games' })}<section class="card" style="margin-top:8px">
+  view.innerHTML = GU.pageHtml({ page: 'import', title: 'Import games', back: true, backLabel: trNow('Back'), body: `<section class="card">
     <h2>${cc && li ? 'New games from Chess.com and Lichess' : li ? 'New games from Lichess' : 'New games from Chess.com'}</h2>
     <p class="note" id="lastg">${last ? `Last game: ${esc(last.opp)}, ${shortDate(last.end * 1000)}` : ''}</p>
-    <button type="button" id="fetchcc" style="width:100%">Check for new games</button>
-    <details style="margin-top:10px"><summary class="soft">Or from a downloaded file</summary>
+    <div class="p5act"><button type="button" class="t2main" id="fetchcc" data-key="enter">Check for new games</button></div>
+    <details class="p5fold" id="byfile"><summary><b>Or from a downloaded file</b></summary>
     ${cc ? `<a class="btnlink" href="${url(now)}" target="_blank" rel="noopener"><span>1</span>Download this month's games</a>` : ''}
     ${li ? `<a class="btnlink" href="${esc(liFile)}" target="_blank" rel="noopener" id="lifile"><span>1</span>Download your newest Lichess games</a>` : ''}
     <label class="btnlink" for="file"><span>2</span>Choose the downloaded file</label>
     <input type="file" id="file" accept=".pgn,text/plain,application/x-chess-pgn,application/vnd.chess-pgn,*/*" style="position:absolute;width:1px;height:1px;opacity:0"></details>
-    <div id="prog" style="margin-top:12px">${S.queue.length || S.sync.cur ? '<div id="qprog"></div>' : ''}</div></section>
-    <section class="card"><details><summary><b>Or paste one game</b></summary>
-    ${cc ? '<p class="soft">In the Chess.com app: open the game, Share, PGN, Copy.</p>' : ''}${li ? '<p class="soft">On Lichess: open the game, then Share & export, and copy its PGN.</p>' : ''}<textarea id="paste"></textarea>
-    <div class="row" style="margin-top:8px"><button type="button" id="go">Import pasted text</button></div></details></section>`;
+    <div id="prog">${S.queue.length || S.sync.cur ? '<div id="qprog"></div>' : ''}</div></section>
+    <details class="p5fold" id="bypaste"><summary><b>Or paste one game</b></summary>
+    ${cc ? '<p class="note">In the Chess.com app: open the game, Share, PGN, Copy.</p>' : ''}${li ? '<p class="note">On Lichess: open the game, then Share & export, and copy its PGN.</p>' : ''}<textarea id="paste" aria-label="${esc(trNow('Or paste one game'))}"></textarea>
+    <div class="row"><button type="button" class="alt" id="go">Import pasted text</button></div></details>` });
+  wireBackTo('games');
   tickImport();
   if (S.openPaste) { S.openPaste = false; const d = $('#paste') && $('#paste').closest('details'); if (d) { d.open = true; $('#paste').focus(); } } // (from Paste a game on Today and Games)
   // straight from the sites: Chess.com's month (and last month in the first days of a new month), Lichess's games after the newest one here
