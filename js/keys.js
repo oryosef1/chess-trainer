@@ -25,9 +25,9 @@ export function pickPrimary(cands) {
 }
 
 // Enter with a control focused is that control's own (its native press), however the focus came (a click, a Tab, .focus(), a screen reader):
-// a clicked filter chip keeps Enter, it never presses the screen's primary. The one exception: a ◀ ▶ step button clicked with the mouse keeps the
+// a clicked filter chip keeps Enter, it never presses the screen's primary. The one exception: a ◀ ▶ step button (or the ⋯ menu's) clicked with the mouse keeps the
 // focus but not Enter, so Enter is the screen's primary there (after a Tab it is the button's own). -> true when Enter is the focused control's
-export const STEP = '.nav button, .bnav button, .demo button, #aprev, #anext, #sb, #sf';
+export const STEP = '.nav button, .bnav button, .demo button, #aprev, #anext, #sb, #sf, .topbar .tmb';
 export const focusKeepsEnter = ({ control = false, step = false, viaTab = false } = {}) => !!control && (!step || !!viaTab);
 
 // what is not the primary action: the secondary buttons, list rows, chips and the controls of the board, the move list and the top bar

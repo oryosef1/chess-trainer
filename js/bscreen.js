@@ -46,7 +46,8 @@ export function installMenu() {
   // a row: the menu closes before the row acts, so a sheet it opens gives the focus back to the "..." button
   document.addEventListener('click', e => {
     const t = e.target.closest && e.target.closest('.topbar .tsheet > button'); if (!t) return;
-    const bar = t.closest('.topbar'); closeMenu(bar, false); q(bar, '.tmb').focus({ preventScroll: true });
+    const bar = t.closest('.topbar'); if (!bar.classList.contains('mopen')) return; // (F or A pressed with the menu closed: the focus stays where it was, or the next Enter would open the menu)
+    closeMenu(bar, false); q(bar, '.tmb').focus({ preventScroll: true });
   }, true);
   window.addEventListener('keydown', e => {
     const bar = openBar(); if (!bar) return;
