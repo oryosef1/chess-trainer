@@ -9,7 +9,7 @@ import { Chess } from '../lib/chess.js';
 import { launch, openApp, loadBackup, errors, noHorizontalScroll, shot, visibleEnglish, opponentNames, alapinOn } from './helpers.mjs';
 
 const FIX = JSON.parse(readFileSync(new URL('../tests/fixtures/prep-games.json', import.meta.url), 'utf8'));
-const USER = FIX.user;
+export const USER = FIX.user;
 const sleep = (page, ms) => page.waitForTimeout(ms);
 const go = async (page, h, ms = 1500) => { await page.evaluate(x => { location.hash = x; }, h); await sleep(page, ms); };
 const waitFor = async (page, fn, ms = 30000, arg) => { try { await page.waitForFunction(fn, arg, { timeout: ms }); return true; } catch (e) { return false; } };
@@ -41,7 +41,7 @@ function lichessNd() {
       players: { white: w ? me : opp, black: w ? opp : me }, moves: g.san.join(' '), lastMoveAt: g.end * 1000, createdAt: g.end * 1000 });
   }).join('\n') + '\n';
 }
-async function mock(page, hits) {
+export async function mock(page, hits) {
   const H = { 'access-control-allow-origin': '*' };
   await page.route('https://api.chess.com/**', r => {
     const u = r.request().url(); hits.push(u);
