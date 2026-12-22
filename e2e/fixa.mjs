@@ -161,19 +161,19 @@ export async function fixa({ url, browser }) {
         for (let n = 0; n < 5 && !wrongDone; n++) {
           const cand = await page.evaluate(n => { const ms = window.__tb.chess.moves({ verbose: true }); const o = ms.sort((a, b) => (a.piece === 'k' ? 0 : 1) - (b.piece === 'k' ? 0 : 1) || (a.captured ? 1 : 0) - (b.captured ? 1 : 0)); return o[n % o.length].lan; }, n);
           await mvUci(page, cand);
-          await page.waitForFunction(() => /Try once more|^Yes|His best reply/.test(document.querySelector('#msg')?.textContent || ''), null, { timeout: 60000 });
-          const m = await text(page, '#msg');
-          if (/Try once more/.test(m)) {
+          await page.waitForFunction(() => document.querySelector('#nx') || document.querySelector('#retry'), null, { timeout: 60000 });
+          const m = await text(page, '#say');
+          if (await page.$('#retry')) {
             check(dev, 'A8 a wrong move gets one line why', / is not it: /.test(m) && m.split('\n').length === 1, m);
-            await sleep(page, 1800);
+            await page.click('#retry'); await sleep(page, 700);
             const again = await page.evaluate(() => !!window.__tb.inputOn);
             check(dev, 'A8 one retry: the board takes a second move', again, 'inputOn=' + again);
             await hs('refute-wrong');
             await mvUci(page, cand); // wrong again: now the answer
-            await page.waitForFunction(() => /His best reply/.test(document.querySelector('#msg')?.textContent || ''), null, { timeout: 60000 });
-            check(dev, 'A8 second wrong move shows the answer', true, await text(page, '#msg'));
+            await page.waitForFunction(() => document.querySelector('#nx') && /Not this/.test(document.querySelector('#msg')?.textContent || ''), null, { timeout: 60000 });
+            check(dev, 'A8 second wrong move shows the answer', /[a-h][1-8]|O-O/.test(await text(page, '#say')), await text(page, '#say'));
             wrongDone = true;
-          } else if (/^Yes/.test(m)) { await page.click('#nx'); break; }
+          } else { await page.click('#nx'); break; }
         }
       }
       check(dev, 'A8 prompt names the side', /^You played \d+\.+\S+\. Find (White|Black)'s best reply\.$/.test(p8), p8);

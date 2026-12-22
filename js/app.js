@@ -4945,40 +4945,54 @@ function refuteSession(list, i, right) {
   const fens = fensOf(g), fen = fens[e.ply + 1], me = g.color, him = oppOf(me);
   const sid = SID;
   puzzleLayout(topbar('Find his reply', { sub: `Your game against ${g.opp}, ${shortDate(g.end * 1000)}`, cnt: `${i + 1} / ${list.length}`, pct: i / list.length * 100, close: back }),
-    'Board from your side, as in the game. You move his pieces.');
+    'Board from your side. You move his pieces.');
   board = new Board($('#b'), { fen, orientation: me, onMove: uci => answer(uci) });
   board.lastMove(e.uci);
-  $('#prompt').textContent = `You played ${moveLabel(e.ply, e.san)}. Find ${him === 'w' ? 'White' : 'Black'}'s best reply.`;
-  $('#msg').className = 'msg'; $('#msg').textContent = 'Look at his checks, captures and threats first.';
-  $('#act').innerHTML = '<button type="button" class="alt" id="give">I don\'t see it</button>';
+  const task = `You played ${moveLabel(e.ply, e.san)}. Find ${him === 'w' ? 'White' : 'Black'}'s best reply.`;
+  // a hint marks the piece to move, a second one shows the move; either way it is not counted as found
+  let hints = 0;
+  const ask = () => {
+    bsSet(view, 'ask', { msg: '', prompt: task, say: '', small: 'Board from your side. You move his pieces.', act: btns(['hintb', 'Hint', 'alt']) });
+    $('#hintb').onclick = async () => {
+      if (done) return;
+      const res = (await best) || stored; if (sid !== SID || done) return;
+      const u = res.l[0].pv[0];
+      if (++hints > 1) return finish(false, null);
+      board.clearArrows(); board.mark(u.slice(0, 2)); $('#prompt').textContent = ''; $('#msg').textContent = 'The marked piece moves. It counts as a miss.';
+    };
+  };
   // the engine starts at once, so the answer is ready when he moves
   const stored = g.ev[e.ply + 1];
   const best = engine.search(fen, { nodes: 300000, multipv: 3 }).catch(() => stored);
   let done = false, tries = 0;
+  ask();
   board.enable(him);
   let finished = false;
   const finish = async (ok, uci) => {
     if (finished) return; finished = true;
-    done = true; board.disable();
+    done = true; board.disable(); board.clearMarks();
+    ok = ok && !hints;
     let res = await best; if (sid !== SID) return;
     if (!res || !res.l || !res.l.length) res = stored;
     const line = res.l[0], pv = line.pv.slice(0, 5);
     void id; // free practice since His threats (docs/specs/2026-12-18-his-threats.md): no deck item, its moments belong to the other drills
     daily().ref = (daily().ref || 0) + 1; saveMeta();
     if (ok) { right++; sfx.good(); addXP(6, 'found his reply'); } else sfx.bad();
-    const bestSan = uciToSan(fen, line.pv[0]);
-    const ex = explain(g, e);
-    $('#msg').className = 'msg ' + (ok ? 'ok' : 'bad');
-    $('#msg').textContent = ok ? (uci === line.pv[0] ? `Yes: ${bestSan}.` : `Yes, that works too. The engine's first choice is ${bestSan}.`) : `His best reply is ${bestSan}.`;
-    $('#why').innerHTML = `<div class="helpbox ${ok ? '' : 'warn'}">${ex.lines.map(t => `<p>${esc(t)}</p>`).join('')}<p class="soft">In the game you would have needed ${esc(ex.bestSan)} instead of ${esc(e.san)}.</p><div id="sd"></div></div>`;
-    boardDemo($('#sd'), { start: fen, moves: pv, me, firstLast: e.uci })(0);
-    $('#act').innerHTML = '<button type="button" id="nx">Next</button>'; $('#nx').onclick = () => refuteSession(list, i + 1, right);
-    showBelowBoard($('#msg'));
+    const bestSan = uciToSan(fen, line.pv[0]), mine = ex => `In the game you needed ${ex.bestSan}, not ${e.san}.`;
+    const say = ok && uci !== line.pv[0] ? `The engine's first choice is ${bestSan}.` : moveSay(fen, line.pv[0], false) || `His best reply is ${bestSan}.`;
+    const small = esc(mine(explain(g, e)));
+    const paint = async () => {
+      bsSet(view, ok ? 'right' : 'wrong', { say, small, why: '', act: btns(['show', 'Show me', 'alt'], ['nx', 'Next']) });
+      $('#nx').onclick = () => refuteSession(list, i + 1, right);
+      $('#show').onclick = () => showLine(view, { demo: boardDemo, start: fen, moves: pv, me, onDone: () => refuteSession(list, i + 1, right), onBack: paint });
+      await board.set(fen, false); board.lastMove(e.uci); board.arrow(line.pv[0].slice(0, 4), 'good');
+    };
+    await paint();
   };
   async function answer(uci) {
     if (done) return;
-    board.disable(); sfx.move();
-    $('#msg').className = 'msg'; $('#msg').textContent = 'Checking…';
+    board.disable(); board.clearMarks(); sfx.move();
+    bsSet(view, 'checking', { msg: 'Checking…', prompt: '', act: '' });
     let res = await best; if (sid !== SID) return;
     if (!res || !res.l || !res.l.length) res = stored;
     const bestW = winFor(res.l[0], him);
@@ -4996,24 +5010,24 @@ function refuteSession(list, i, right) {
     if (!ok) {
       await board.set(fen, false); board.lastMove(e.uci);
       try { const m = new Chess(fen).move({ from: uci.slice(0, 2), to: uci.slice(2, 4), promotion: uci[4] || 'q' }); board.arrow(m.from + m.to, 'bad'); } catch (err) { /* */ }
-      if (++tries === 1) { // one line on why it fails, then one retry before the answer
+      if (++tries === 1) { // one sentence on why it fails, then "Try again" (or "Show me", which gives the answer)
         let why = '';
         try {
           const c2 = new Chess(fen), m2 = c2.move({ from: uci.slice(0, 2), to: uci.slice(2, 4), promotion: uci[4] || 'q' });
           const r2 = c2.isGameOver() ? null : await engine.search(c2.fen(), { nodes: 150000, multipv: 1 });
           const rs = r2 && r2.l.length ? uciToSan(c2.fen(), r2.l[0].pv[0]) : null;
-          why = rs ? `${m2.san} is not it: you answer ${rs}, and his chances fall from ${Math.round(bestW)}% to ${Math.round(w)}%.` : `${m2.san} is not it: it gives up most of what he had.`;
+          why = rs ? `${m2.san} is not it: you answer ${rs}.` : `${m2.san} is not it: it gives up most of what he had.`;
         } catch (err) { why = ''; }
         if (sid !== SID || done) return;
-        sfx.bad(); $('#msg').className = 'msg warn'; $('#msg').textContent = `${why || 'That is not his best move.'} Try once more.`;
-        await new Promise(r => setTimeout(r, 900)); if (sid !== SID || done) return;
-        await board.set(fen, false); board.lastMove(e.uci); board.enable(him);
+        sfx.bad();
+        bsSet(view, 'wrong', { say: why || 'That is not his best move.', small: '', act: btns(['show', 'Show me', 'alt'], ['retry', 'Try again']) });
+        $('#retry').onclick = async () => { await board.set(fen, false); if (sid !== SID || done) return; board.lastMove(e.uci); ask(); board.enable(him); };
+        $('#show').onclick = () => finish(false, null);
         return;
       }
     }
     finish(ok, uci);
   }
-  $('#give').onclick = () => { if (!done) finish(false, null); };
 }
 
 /* ---- win the won position: positions from your games where you were clearly better ---- */
