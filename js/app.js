@@ -9260,6 +9260,7 @@ function vCourse(L, i, score) {
     boardNav({ at: () => dr.at(), n: () => dr.n(), go: p => dr(p), noLive: true });
   }
   let tries = 0, hinted = false;
+  const mine = board, left = () => board !== mine || !$('#cnext');   // he went on (or away) while the board was drawing
   async function onMove(uci) {
     const c = new Chess(st.fen); let mv;
     try { mv = c.move({ from: uci.slice(0, 2), to: uci.slice(2, 4), promotion: uci[4] || 'q' }); } catch (e) { return; }
@@ -9267,6 +9268,7 @@ function vCourse(L, i, score) {
     if (st.accept.includes(mv.san)) {
       rec(tries ? 0 : 1); open = false; shownU = mv.from + mv.to + (mv.promotion || '');
       sfx.good(); buzz(30); await board.play(uci, false);
+      if (left()) return;
       $('#msg').className = 'msg ok'; $('#msg').textContent = `${mv.san}: right.`;
       $('#why').innerHTML = `<div class="helpbox">${[].concat(st.why).map(t => `<p>${esc(t)}</p>`).join('')}</div>`;
       $('#cnext').disabled = false; if ($('#chint')) $('#chint').disabled = true; showBelowBoard($('#why'));
@@ -9278,7 +9280,7 @@ function vCourse(L, i, score) {
     $('#msg').className = 'msg bad';
     $('#msg').textContent = (st.wrong && st.wrong[mv.san]) || `${mv.san} is not it. Look again.`;
     if (tries >= 2) $('#msg').textContent += ` The move is ${st.accept[0]} (green arrow).`;
-    await board.set(st.fen, false); paint();   // set() clears the arrows and marks, so the green arrow and the hint squares go on after it
+    await board.set(st.fen, false); if (left()) return; paint();   // set() clears the arrows and marks, so the green arrow and the hint squares go on after it
     if (tries >= 2) { const a = new Chess(st.fen).move(st.accept[0]); board.arrow(a.from + a.to, 'good'); open = false; } // the move is shown: the question is over
     if (hinted) for (const q of st.hintSq || []) board.mark(q, 'hint');
     board.enable(me);
@@ -9287,7 +9289,7 @@ function vCourse(L, i, score) {
   async function shownAfter(uci, san) {
     open = false; const sid = SID;
     $('#msg').className = 'msg bad'; $('#msg').textContent = `${san} is not it.`;
-    await board.set(st.fen, false); paint();
+    await board.set(st.fen, false); if (left()) return; paint();
     const a = new Chess(st.fen).move(st.accept[0]); board.arrow(a.from + a.to, 'good');
     $('#why').innerHTML = `<div class="helpbox"><p><b><span>The move:</span> <span data-notr>${esc(st.accept[0])}</span></b></p>${[].concat(st.why).map(t => `<p>${esc(t)}</p>`).join('')}</div>`;
     $('#cnext').disabled = false; showBelowBoard($('#why'));
