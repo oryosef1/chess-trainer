@@ -43,7 +43,10 @@ const play = (page, from, to) => page.evaluate(([f, t]) => window.__tb.handle({ 
 const cardsAt = (page, pos) => ct(page, pos => { const out = []; for (const T of (__ct.allTrees || __ct.activeTrees)()) { const reg = __ct.regOf(T), { today, now } = __ct.nowCtx(); for (const id of reg.byPos.get(pos) || []) { const c = __ct.cardsOf(T)[id]; out.push({ tree: T.key, id, san: reg.cards.get(id).san, due: !!c && __ct.CD.isDue(c, today, now) }); } } return out; }, pos);
 async function playSan(page, fen, san) { const m = new Chess(fen).move(san); await play(page, m.from, m.to); }
 // a legal move that is none of your cards here
-async function wrongSan(page, fen) { const cs = (await cardsAt(page, posOf(fen))).map(c => c.san); return new Chess(fen).moves().find(m => !cs.includes(m) && !/[+#]/.test(m)); }
+async function wrongSan(page, fen) { const cs = (await cardsAt(page, posOf(fen))).map(c => c.san); const all = new Chess(fen).moves().filter(m => !cs.includes(m) && !/[+#]/.test(m)); return all.find(m => hangs(fen, m)) || all[0]; }
+
+// does the move put a piece where a pawn takes it?
+const hangs = (fen, san) => { const c = new Chess(fen), m = c.move(san); return !m.captured && 'nbrq'.includes(m.piece) && c.moves({ verbose: true }).some(r => r.to === m.to && r.piece === 'p' && r.captured); };
 
 // answer every ask until the end screen. opts.slipAt: index of the ask to slip on (wrong, hint, wrong, reveal, right).
 async function answerAll(page, { slipAt = -1, onSlip = null, onAsk = null, tag = '' } = {}) {
@@ -59,6 +62,7 @@ async function answerAll(page, { slipAt = -1, onSlip = null, onAsk = null, tag =
       const bad = await wrongSan(page, s.fen); await playSan(page, s.fen, bad); await sleep(500);
       const hint = await page.evaluate(() => !!document.querySelector('.mk-hint') && !!document.querySelector('#msg.bad'));
       if (!hint) throw new Error('no hint after the first wrong move');
+      if (hangs(s.fen, bad) && !(await page.waitForSelector('#why > .lead', { timeout: 30000 }).catch(() => null))) throw new Error(`a move that hangs a piece (${bad}) is not told why`);
       if (onSlip) await onSlip('hint');
       await playSan(page, s.fen, bad); await sleep(600);
       const shown = await page.evaluate(() => !!document.querySelector('.ar-good') && !!document.querySelector('#msg.bad') && !document.querySelector('.mk-hint'));

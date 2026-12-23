@@ -3,6 +3,7 @@
 // evidence. Phone and the 3440 monitor, English and Hebrew. Shots rookend-{phone,3440}-{en,he}-*.
 //   CT_E2E=rookend node e2e/run.mjs     (CT_ONLY=phone-en for one device)
 import { readFileSync } from 'node:fs';
+import { Chess } from '../lib/chess.js';
 import { launch, openApp, errors, noHorizontalScroll, shot, visibleEnglish, opponentNames } from './helpers.mjs';
 
 const DB = JSON.parse(readFileSync(new URL('../data/rookc-tb.json', import.meta.url), 'utf8'));
@@ -95,6 +96,8 @@ export async function rookend({ url, browser }) {
       check(dev, 'a losing move in the Philidor position fails: the engine wins, and the screen says so', failed && /Not this|לא זה/.test(await msg(page)) && /tablebase|טבלת/.test(why), `${await msg(page)} | ${why}`);
       check(dev, 'Show me beside Try again, the main button', (await bar()) === 'showme:alt,retry', await bar());
       if (!en) { const e = await visibleEnglish(page, opponentNames()); check(dev, 'no English left on the failed-move screen', e.length === 0, e.join(' | ')); }
+      const under = await page.innerText('#bsmall');
+      check(dev, 'his reply to the losing move is said in words under the reason', /[a-h][1-8]|O-O/.test(under), under);
       await shot(page, `rookend-${dev}-fail`);
       await page.click('#retry'); await sleep(page, 700);
       const fenR = await page.evaluate(() => window.__tb.fen());
@@ -137,6 +140,22 @@ export async function rookend({ url, browser }) {
       const ev = await page.evaluate(() => document.querySelector('#sk-rookc')?.textContent || '');
       check(dev, 'the Endgames skill shows the course as evidence: lessons done and positions solved', /2/.test(ev) && ev.length > 20 && !!(await page.$('#sk-rookc a[href="#rookc"]')), ev);
       if (!en) { const e = await visibleEnglish(page, opponentNames()); check(dev, 'no English left on the skill page', e.length === 0, e.join(' | ')); }
+      // 6. a card from a game: a wrong move is told why, and on the last try the reason stays with the answer under it
+      await go(page, 'rookc-mine-1', 1500);
+      const cardUp = await waitFor(page, () => !!window.__ct.rookcPlay?.card && window.__tb.inputOn, 30000);
+      const C = await page.evaluate(() => ({ fen: window.__tb.fen(), ok: window.__ct.rookcPlay.card.ok }));
+      const bad = new Chess(C.fen).moves({ verbose: true }).map(m => m.from + m.to + (m.promotion || '')).find(u => !C.ok.includes(u));
+      const general = /Look at both kings|הסתכל/;
+      await playUci(page, bad);
+      const told = await waitFor(page, () => /[a-h][1-8]|O-O/.test(document.querySelector('#say')?.textContent || ''), 30000);
+      const one = await page.innerText('#say');
+      check(dev, 'a wrong card move is told why, in place of the general line', cardUp && told && !general.test(one), one);
+      if (!en) { const e = await visibleEnglish(page, opponentNames()); check(dev, 'no English left on the card\'s wrong answer', e.length === 0, e.join(' | ')); }
+      await shot(page, `rookend-${dev}-card-wrong`);
+      await page.click('#retry'); await waitFor(page, () => window.__tb.inputOn, 10000);
+      await playUci(page, bad);
+      const last = await waitFor(page, () => !!document.querySelector('#showme') && /[a-h][1-8]|O-O/.test(document.querySelector('#bsmall')?.textContent || '') && !/^(The move was|המסע היה)/.test(document.querySelector('#say')?.textContent || 'The move was'), 30000);
+      check(dev, 'the last try keeps the reason, with the answer under it', last, `${await page.innerText('#say')} | ${await page.innerText('#bsmall')}`);
       check(dev, 'no page errors', errs.list.length === 0, errs.list.join(' | '));
     } catch (e) { check(dev, 'the run did not crash', false, e.stack || e.message); }
     finally { await close(); }

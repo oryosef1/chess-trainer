@@ -190,7 +190,10 @@ export function makeRookCUI(env) {
       const best = tries >= 2 ? await bestFor(before) : null;
       if (gone()) return;
       if (best) { helped = true; failed.best = best; keep(); }
-      bsSet(view, 'wrong', { say: best ? T.bestWas(env.uciToSan(before, best)) : why, act: btns(['showme', 'Show me', 'alt'], ['retry', esc(T.retry)]) });
+      // why stays on the screen: under it his reply in words (what it takes, or the move), the second time the best move
+      let under = best ? T.bestWas(env.uciToSan(before, best)) : '';
+      if (!best && r) { const did = moveSay(after, r.uci, false); under = did && did.split(' ').length <= 7 ? did : T.hisReply(env.uciToSan(after, r.uci)); }
+      bsSet(view, 'wrong', { say: why, small: spans(under), act: btns(['showme', 'Show me', 'alt'], ['retry', esc(T.retry)]) });
       busy = false; menu(); on('#showme', showMe); on('#retry', retry);
       state('fail');   // (the screen is complete: the e2e waits for this)
     };
@@ -296,10 +299,17 @@ export function makeRookCUI(env) {
       if (ok.has(uci)) { env.sfx.good(); end(true); verdict(true, oneSentence([moveSay(C.fen, uci, true), T.cardRight], 12), uci); busy = false; return; }
       tries++; keep(); env.sfx.bad();
       await board.set(C.fen, false); if (gone()) return;
-      if (tries >= 2) { end(false); board.arrow(best, 'good'); verdict(false, T.cardAnswer(env.uciToSan(C.fen, best)), best); busy = false; return; }
+      // what the engine sees wrong with his move, said when it is ready in place of the general line; on the last try the answer goes under it
+      const n = tries, reason = then => env.whyWrong(C.fen, uci, C.me).then(t => { if (t && !gone() && tries === n && view.querySelector('.bs[data-bs=wrong]')) then(t); }, () => {});
+      if (tries >= 2) {
+        const ans = T.cardAnswer(env.uciToSan(C.fen, best));
+        end(false); board.arrow(best, 'good'); verdict(false, ans, best); busy = false;
+        reason(t => { $('#say').textContent = t; $('#bsmall').innerHTML = spans(ans); }); return;
+      }
       bsSet(view, 'wrong', { say: T.cardWrong, why: '', small: '', act: btns(['showme', 'Show me', 'alt'], ['retry', esc(T.retry)]) });
       on('#showme', () => show(best)); on('#retry', () => { board.lastMove(null); ask(); state('play'); });
       busy = false; board.enable(C.me);
+      reason(t => { if ($('#retry')) $('#say').textContent = t; });
     };
     ask(); menu();
     await board.set(C.fen, false); if (gone()) return; board.enable(C.me); document.body.dataset.poReady = '1'; state('play');

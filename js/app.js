@@ -5024,6 +5024,9 @@ function pieceRun(run, sess, done) {
     $('#show').onclick = () => reveal();
     $('#retry').onclick = () => { askScreen(); };
     board.mark(ucis[k].slice(0, 2), 'hint'); board.enable(T.side);
+    // a move that costs something (it hangs a piece, it allows mate) is told why at once; a near miss gets no more words
+    const at = k;
+    whyNotMove(fenAt(at), uci, fenAt(at).split(' ')[1]).then(why => { if (why && sidP === SID && k === at && tries === 1 && $('#retry')) $('#why').insertAdjacentHTML('afterbegin', `<p class="lead">${esc(why)}</p>`); }, () => {});
   }
   wireLead(() => { if (leadNow && !leadMe()) { board.disable(); board.clearArrows(); step(); } }); // switched to "Played for me" at a lead-in move: it plays itself
   paint(); step();
@@ -9785,7 +9788,7 @@ function gameLessonSession(L, list, i, right) {
 /* ---- endgames ---- */
 // the rook-endgame course (js/rookcui.js; its lessons js/rookcdata.js, its cache data/rookc-tb.json): progress in S.meta.rookc
 const ROOKC = makeRookCUI({ S, view, $, esc, topbar, go, at: AT, fresh: () => !FROM, enterSession, cleanup, sfx, saveMeta, addXP, resultScreen, paceStart, moveSound, uciToSan, winFor, daily,
-  sid: () => SID, board: () => board, makeBoard: (el, o) => (board = new Board(el, o)), demo: (el, o) => boardDemo(el, o), search: (f, o) => engine.search(f, o) });
+  sid: () => SID, board: () => board, makeBoard: (el, o) => (board = new Board(el, o)), demo: (el, o) => boardDemo(el, o), search: (f, o) => engine.search(f, o), whyWrong });
 const SLOW = makeSlowUI({ S, view, $, esc, topbar, go, cleanup, sfx, saveMeta, addXP, resultScreen, skeleton: () => motion.skeleton('drill'), ensurePuzzles, solvePuzzle, puzState, markSeen, grade, store, daily,
   dueItems, positionCandidates, myLevel, villains: () => villainStats(), localDate, addDays, engine, sid: () => SID, setTab, paceStart, paceCount, paceStop });
 const rookcNext = () => RK.nextLesson(RK_LESSONS, S.meta.rookc || {});
