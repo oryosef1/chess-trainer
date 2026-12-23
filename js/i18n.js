@@ -120,7 +120,7 @@ const latin = s => /[A-Za-z]{2}/.test(s) && !/[֐-׿]/.test(s);
 const MV2 = `${MV}(?:[?!]{1,2})?`;
 const MVRUN = new RegExp(`${MV2}(?:\\s+${MV2})*`, 'g');
 export const isolateMoves = v => v.includes('\u2066') ? v.split(/(\u2066[^\u2069]*\u2069)/).map((p, i) => i % 2 ? p : p.replace(MVRUN, '\u2066$&\u2069')).join('') : v.replace(MVRUN, '\u2066$&\u2069');
-export const isolateSigns = v => v.replace(/(^|[^\w\u2066])([+−](?=\d)[\d.,:]*%?)/g, '$1\u2066$2\u2069');
+export const isolateSigns = v => v.replace(/(^|[^\w\u2066])([+−]\d+(?:[.,:]\d+)*%?)/g, '$1\u2066$2\u2069');
 function apply(node) {
   const raw = orig.get(node) ?? node.nodeValue; const s = raw.trim();
   if (!s) return;

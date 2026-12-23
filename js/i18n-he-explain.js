@@ -5,6 +5,9 @@
 const E = {};
 const ph = i => `⟦${i}⟧`;
 const add = (en, he) => { E[en] = he; };
+// his answer was impossible while my piece pinned his (pinLeft); written as a noun, so no word has to agree with the pieces
+add('Your ⟦0⟧ on ⟦1⟧ was pinning his ⟦2⟧ on ⟦3⟧ to his ⟦4⟧.', 'היה כאן ריתוק אל ה⟦4⟧ שלו: ה⟦0⟧ שלך ב־⟦1⟧ נגד ה⟦2⟧ שלו ב־⟦3⟧.');
+add('After ⟦0⟧ the pin is gone, so he can play ⟦1⟧.', 'אחרי ⟦0⟧ הריתוק נעלם, אז הוא יכול לשחק ⟦1⟧.');
 
 // How a position stands (explain.js: stands). Each state is a function of the index of its first number: [English, Hebrew, how many numbers it holds].
 const EVAL = [['winning', 'בעמדה מנצחת'], ['clearly better', 'בעמדה עדיפה בבירור'], ['a bit better', 'בעמדה עדיפה מעט'], ['about equal', 'בעמדה שקולה בערך'],

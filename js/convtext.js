@@ -54,6 +54,9 @@ export const T = {
   holdFail: (w, floor, san) => `Your chances fell to ${w}%, below your floor of ${floor}%. Your last move was ${san}.`,
   holdPass: 'You kept the win for 10 moves. This position counts as converted.',
   holdMore: 'Keep playing to finish it', holdMoreNote: 'Reach +6 or mate within 40 moves, and stay above your floor.',
+  holdCost: (san, a, b) => `${san} cost you the most: from ${a}% to ${b}%.`,
+  holdRetry: san => `Go back before ${san}`,
+  holdPractice: 'This try is practice. Tap Restart for one that counts.',
   holdEndWin: 'You finished it.', holdEndLost: floor => `Your chances fell below your floor of ${floor}%.`,
   holdLimit: 'Forty moves and still not finished. The position stays converted.',
   holdPrompt: 'Keep the win', holdUnit: 'position from your games',
@@ -118,6 +121,8 @@ export function allSamples() {
       case 'weakWhy': add(v(5, 40)); break;
       case 'holdWas': add(v('5.4')); break;
       case 'holdFail': add(v(58, 67, 'Qh4')); break;
+      case 'holdCost': add(v('Bg4', 88, 40)); break;
+      case 'holdRetry': add(v('Bg4')); break;
       case 'holdEndLost': add(v(67)); break;
       case 'exTitle': add(v(1, 2)); break;
       case 'exFrom': add(v(18, 'w'), v(18, 'b')); break;

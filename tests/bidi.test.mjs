@@ -9,6 +9,7 @@ test('a sign stays with its number', () => {
   assert.equal(isolateSigns('הדירוג עלה (+50)'), `הדירוג עלה (${LRI}+50${PDI})`);
   assert.equal(isolateSigns('−56 נקודות'), `${LRI}−56${PDI} נקודות`);
   assert.equal(isolateSigns('+2.5%'), `${LRI}+2.5%${PDI}`);
+  assert.equal(isolateSigns('כאן על +5.3.'), `כאן על ${LRI}+5.3${PDI}.`); // the full stop is the sentence's, not the number's
 });
 test('plain numbers, moves and already isolated signs are left alone', () => {
   assert.equal(isolateSigns('15 מתוך 50'), '15 מתוך 50');
