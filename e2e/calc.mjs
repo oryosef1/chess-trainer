@@ -268,7 +268,8 @@ export async function calc({ url, browser }) {
         // a bad first move: the sentence says what is wrong with it (not only which move was right), and it is drawn red
         await page.click('#nx'); await waitFor(page, () => !!document.querySelector('#seq') && !!window.__tb && window.__tb.fen() === __ct.calcLine.startFen && __ct.calcLine.ready(), 20000); await sleep(300);
         const bad = await page.evaluate(async () => { const { Chess } = await import('/lib/chess.js'), fen = __ct.calcLine.startFen, c = new Chess(fen), them = c.turn() === 'w' ? 'b' : 'w', V = { q: 5, r: 4, b: 3, n: 3, p: 1, k: 0 };
-          const m = c.moves({ verbose: true }).filter(m => m.from + m.to !== __ct.calcLine.sol[0].slice(0, 4) && !m.promotion && !/[+#]/.test(m.san) && !m.captured && new Chess(m.after).isAttacked(m.to, them)).sort((a, b) => V[b.piece] - V[a.piece])[0];
+          const all = c.moves({ verbose: true }).filter(m => m.from + m.to !== __ct.calcLine.sol[0].slice(0, 4) && !m.promotion && !/[+#]/.test(m.san) && !m.captured);
+          const m = all.filter(m => new Chess(m.after).isAttacked(m.to, them)).sort((a, b) => V[b.piece] - V[a.piece])[0] || all[0]; // a piece put en prise, else (the puzzle has none) any other quiet move
           return m ? m.from + m.to : null; });
         if (bad) {
           await tapUci(page, bad); await page.click('#check'); await sleep(500);

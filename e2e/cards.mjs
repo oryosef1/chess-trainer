@@ -67,6 +67,7 @@ async function answerAll(page, { slipAt = -1, onSlip = null, onAsk = null, tag =
       await playSan(page, s.fen, bad); await sleep(600);
       const shown = await page.evaluate(() => !!document.querySelector('.ar-good') && !!document.querySelector('#msg.bad') && !document.querySelector('.mk-hint'));
       if (!shown) throw new Error('the move was not shown after the second wrong move');
+      if (hangs(s.fen, bad) && !(await page.waitForSelector('#why > .lead', { timeout: 30000 }).catch(() => null))) throw new Error(`the second miss (${bad}) is not told why`);
       if (onSlip) await onSlip('shown');
       slipped = cs.map(c => c.id);
     }

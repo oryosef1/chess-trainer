@@ -5018,15 +5018,16 @@ function pieceRun(run, sess, done) {
       board.enable(T.side); return;
     }
     wrong.push(san); tries++;
-    if (tries >= 2) return reveal();
+    // a move that costs something (it hangs a piece, it allows mate) is told why at once; a near miss gets no more words
+    const at = k, reason = whyNotMove(fenAt(at), uci, fenAt(at).split(' ')[1]).catch(() => '');
+    const tell = n => reason.then(t => { if (t && sidP === SID && k === at && tries === n && (n > 1 || $('#retry')) && !$('#why > .lead')) $('#why').insertAdjacentHTML('afterbegin', `<p class="lead">${esc(t)}</p>`); }); // n: the screen it is for (the first miss, or the move shown)
+    if (tries >= 2) { await reveal(); tell(2); return; }
     slip();
     bsSet(view, 'wrong', { say: 'The marked piece moves.', small: '', act: btns(['show', 'Show me', 'alt'], ['retry', 'Try again']) });
-    $('#show').onclick = () => reveal();
+    $('#show').onclick = async () => { await reveal(); tell(2); };
     $('#retry').onclick = () => { askScreen(); };
     board.mark(ucis[k].slice(0, 2), 'hint'); board.enable(T.side);
-    // a move that costs something (it hangs a piece, it allows mate) is told why at once; a near miss gets no more words
-    const at = k;
-    whyNotMove(fenAt(at), uci, fenAt(at).split(' ')[1]).then(why => { if (why && sidP === SID && k === at && tries === 1 && $('#retry')) $('#why').insertAdjacentHTML('afterbegin', `<p class="lead">${esc(why)}</p>`); }, () => {});
+    tell(1);
   }
   wireLead(() => { if (leadNow && !leadMe()) { board.disable(); board.clearArrows(); step(); } }); // switched to "Played for me" at a lead-in move: it plays itself
   paint(); step();
@@ -7927,12 +7928,12 @@ function thrStop(it, g, { T0, F, deep, ok1, mult, secs, replay, onGraded, onNext
     bsSet(view, ok2 ? 'right' : 'wrong', { say: said });
     // a worse move: why, at once (the first reason) and in full behind "Show me", each half with its line on the board
     const W = !ok2 && top && reply && reply.pv.length && !m.san.includes('#') ? moveWhy({ before: fen, after: c.fen(), uci, san, mine: { b: bestUci, l: top }, reply, me }) : null;
-    const flat = W ? W.why.map(l => [].concat(l).join(' ')) : [], one = flat.findIndex(concrete), lead = flat.length ? flat[Math.max(0, one)] : '';
+    const all = W ? W.why : [], at = all.length ? Math.max(0, all.findIndex(l => concrete([].concat(l).join(' ')))) : -1; // (a reason in two halves stays two text nodes: each has its Hebrew)
     const last2 = [...(!ok2 && w != null && bestUci ? [TT.odds(uciToSan(fen, bestUci), Math.round(best), Math.round(w))] : []), thrGameRow(it, F), ...(!ok && !replay ? [TT.comesBack] : [])];
     onGraded(ok, ok1 ? 1 : mult, { s1: ok1, s2: ok2, secs });
-    rows.push(...(flat[0] === lead ? flat.slice(1) : flat)); // (a line told move by move keeps all its steps)
+    rows.push(...(at === 0 ? all.slice(1) : all)); // (a line told move by move keeps all its steps)
     const good = W && W.better.length ? `<div class="helpbox"><p><b>Why ${esc(W.bestSan)} was better</b></p>${W.better.map(t => `<p>${esc(t)}</p>`).join('')}<div id="sd2"></div></div>` : '';
-    $('#why').innerHTML = `${lead ? `<p class="lead">${esc(lead)}</p>` : ''}${moreBox(`<div class="helpbox ${ok2 ? '' : 'warn'}">${rows.map(t => `<p>${esc(t)}</p>`).join('')}<div id="sd"></div></div>${good}<p class="bsmall">${last2.map(t => `<span>${esc(t)}</span>`).join(' ')}</p>`)}`;
+    $('#why').innerHTML = `${at >= 0 ? sentences(all[at]).replace('<p>', '<p class="lead">') : ''}${moreBox(`<div class="helpbox ${ok2 ? '' : 'warn'}">${rows.map(sentences).join('')}<div id="sd"></div></div>${good}<p class="bsmall">${last2.map(t => `<span>${esc(t)}</span>`).join(' ')}</p>`)}`;
     await board.set(fen, false); if (sid !== SID) return; board.lastMove(last);
     if (good) boardDemo($('#sd2'), { start: fen, moves: top[0].pv.slice(0, 6), me, firstLast: last });
     if (line && line.length > 1) boardDemo($('#sd'), { start: fen, moves: W ? [uci, ...W.pv] : line.slice(0, 6), me, firstLast: last });
@@ -9589,7 +9590,7 @@ async function whyWrong(before, uci, me, mine = null) {
   let one = say(false);
   if (!one && best && best.pv && best.pv.length && best.pv[0] !== uci) {
     const W = moveWhy({ before, after: c.fen(), uci, san: m.san, mine, reply, me });
-    one = W.why.map(l => [].concat(l).join(' ')).find(s => concrete(s) && words(s) <= 17 && !s.includes(W.bestSan)) || '';
+    one = W.why.find(s => typeof s === 'string' && concrete(s) && words(s) <= 17 && !s.includes(W.bestSan)) || ''; // (a reason in two halves has no Hebrew once joined)
   }
   return one || say(true);
 }
