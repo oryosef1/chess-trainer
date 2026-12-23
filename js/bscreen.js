@@ -2,9 +2,9 @@
 // one short task and the bottom bar; after the answer one word, one sentence, Next. Here: the top bar's "..." menu, the title that
 // is never cut, the screen's markup and states, "Show me" on the same board, and the sentences the board proves.
 import { Chess } from '../lib/chess.js';
-import { PIECE_NAME, attacksFrom, seeGain, pvGain, pvToSan } from './core.js';
+import { PIECE_NAME, attacksFrom, seeGain, pvGain, pvToSan, classifyGame } from './core.js';
 import { tradeOf, wonWords } from './trade.js';
-import { explainBetter } from './explain.js';
+import { explain, explainBetter, lessBest } from './explain.js';
 import { trNow } from './i18n.js';
 
 const q = (root, s) => root.querySelector(s);
@@ -210,3 +210,17 @@ export function wireMore(root, keep = false) {
 }
 // an explanation line that points at something on the board (a piece, a square, a mate), not only "you are worse"
 export const concrete = s => /\b(pawn|knight|bishop|rook|queen|king|mate|check|fork|pin)|\b[a-h][1-8]\b/i.test(s);
+
+// The one sentence of a wrong move in a puzzle, never giving the solution away (`hide`: the moves that must not be named). `mine`: the search
+// of the position before the move ({ b, l }); `reply`: the first line searched after it. (app.js solvePuzzle)
+export function puzzleWhy({ before, after, uci, san, me, mine, reply, hide, w0, w1 }) {
+  let why = [];
+  if (mine && reply) {
+    const mini = { startFen: before, color: me, san: [san], uci: [uci], clk: [], tc: '0', ev: [mine, { b: reply.pv[0], l: [reply] }] };
+    const ev = classifyGame(mini).events[0];
+    const x = ev ? explain(mini, ev) : null;
+    if (x && ev.kind !== 'missed') why = lessBest(x, ...hide).filter(l => !/^You were |forced mate|mate in \d/i.test(l));
+  }
+  const pv = reply ? reply.pv || [] : [];
+  return oneSentence(why.filter(concrete), 16) || (pv.length && moveSay(after, pv[0], false)) || oneSentence(why, 16) || `${san} is a mistake: your winning chances drop from ${Math.round(w0)}% to ${Math.round(w1)}%.`;
+}

@@ -13,10 +13,10 @@ import { weekOf, weekAt, argOfKey, keyOfArg, weekGames, roastWeek, labelsOf, lab
 import { stat as RSTAT } from './roasttext.js';
 import { classifyGame, classifyGameAsync, setFensFrom, recheckPlies, fensOf, goodMoves, uciToSan, pvToSan, winFor, resultScore, KINDS, nullMoveFen, PIECE_NAME, pvLoss, pvGain, evalText, attacksFrom, CLSV, wantGame, threefold, captureNet, takenOf, RECHECK_RULE, creditOf, spotKey, replayLine } from './core.js';
 import { keyReview } from './keyrevui.js'; // the game review's start, key moments and end (js/keyrevui.js)
-import { bsHtml, bsSet, btns, showLine, menuHtml, installMenu, barFit, barPlace, moveSay, solveSay, oneSentence, concrete, menuAdd, moreBox, wireMore, onMore, oneLine, words } from './bscreen.js';
+import { bsHtml, bsSet, btns, showLine, menuHtml, installMenu, barFit, barPlace, moveSay, solveSay, oneSentence, concrete, menuAdd, moreBox, wireMore, onMore, oneLine, words, puzzleWhy } from './bscreen.js';
 import { dropLine, dangerOf, winningWords, refuteOk, quizPly, otherLineWith } from './truth.js';
 import { ANAV, repairGame } from './pv.js';
-import { narrate, explain, explainBetter, lessBest, whyNotText, tellsWhy } from './explain.js';
+import { narrate, explain, explainBetter, lessBest, whyNotText, evalWords, moveWhy, wrongWhy } from './explain.js';
 import { tradeOf, wonWords } from './trade.js';
 import { PIECES } from './caro.js';
 import { WPIECES, WORDER } from './white.js';
@@ -3059,19 +3059,6 @@ function boardDemo(el, { start, moves, me, firstLast = null, notes = null, marks
   el.querySelector('.dp').onclick = () => draw(k - 1);
   el.querySelector('.dn').onclick = () => draw(k + 1);
   return draw;
-}
-
-// Why a move he just played is worse than the best one, from two searches: `mine` (the position before it: { b, l }) and `reply` (the first line
-// of the position after it). -> { why: the reasons, pv: the line that shows them, better: why the best move is better, bestSan }
-function moveWhy({ before, after, uci, san, mine, reply, me }) {
-  const best = mine.l[0].pv[0], bestSan = uciToSan(before, best), lines = reply.pv || [], isBest = best === uci;
-  const mini = { startFen: before, color: me, san: [san], uci: [uci], clk: [], tc: '0', ev: [mine, { b: lines[0], l: [reply] }] };
-  const ev = isBest ? null : classifyGame(mini).events[0], t = ev ? explain(mini, ev) : null;
-  let why = t ? t.lines.filter(l => !/not counted/.test(l)) : [];
-  if (!why.length && lines.length) why = [[`After ${san}, his best answer is ${uciToSan(after, lines[0])}, and your position gets worse:`, `${evalWords(reply)}.`]];
-  const nx = narrate(after, lines, me, 16, takenOf(before, uci)), pv = lines.slice(0, nx.loss >= 1 && nx.end >= 0 ? Math.min(12, Math.max(4, nx.end + 2)) : 4);
-  const better = isBest ? [] : explainBetter({ fenBefore: before, best, betterLine: mine.l[0].pv, betterEval: mine.l[0], me, afterBadLine: reply, punishFirst: pv[0], punishSan: pv[0] ? uciToSan(after, pv[0]) : '', fenAfterBad: after });
-  return { why, pv, better, bestSan };
 }
 
 /* ---- play it out: free play against the engine from any position ---- */
@@ -7188,15 +7175,8 @@ function solvePuzzle(p, { header, showTheme, onResult, onNext, task = '', auto =
     // a bad move: one reason, without giving away the solution
     const bestSan = mine ? uciToSan(posFen, mine.l[0].pv[0]) : '';
     const solSan = uciToSan(posFen, sol[k]);
-    let why = [];
-    if (mine && reply) {
-      const mini = { startFen: posFen, color: me, san: [san], uci: [uci], clk: [], tc: '0', ev: [mine, { b: reply.l[0].pv[0], l: [reply.l[0]] }] };
-      const ev = classifyGame(mini).events[0];
-      const x = ev ? explain(mini, ev) : null;
-      if (x && ev.kind !== 'missed') why = lessBest(x, bestSan, solSan).filter(l => !/^You were |forced mate|mate in \d/i.test(l));
-    }
     const pv = reply ? reply.l[0].pv || [] : [];
-    miss(oneSentence(why.filter(concrete), 16) || (pv.length && moveSay(after, pv[0], false)) || oneSentence(why, 16) || `${san} is a mistake: your winning chances drop from ${Math.round(w0)}% to ${Math.round(w1)}%.`, restore);
+    miss(puzzleWhy({ before: posFen, after, uci, san, me, mine, reply: reply && reply.l[0], hide: [bestSan, solSan], w0, w1 }), restore);
     if (pv.length) board.arrow(pv[0], 'bad');
   }
 }
@@ -8697,14 +8677,6 @@ function explorerAt(el, o) { if (el) import('./explorer.js').then(M => M.explore
 const sanToUci = (fen, san) => { try { const m = new Chess(fen).move(san); return m.from + m.to + (m.promotion || ''); } catch (e) { return null; } };
 
 /* ---- analysis board with a coach ---- */
-// Words for an evaluation, from White's point of view (lines are stored in White's view).
-function evalWords(line) {
-  if (!line) return '';
-  if (line.t === 'm') return `${line.v > 0 ? 'White' : 'Black'} mates in ${Math.abs(line.v)}`;
-  const v = line.v / 100, a = Math.abs(v), side = v > 0 ? 'White' : 'Black';
-  const n = `${v > 0 ? '+' : ''}${v.toFixed(1)}`;
-  return a < 0.5 ? `About equal (${n})` : a < 1.5 ? `Slightly better for ${side} (${n})` : a < 3 ? `Better for ${side} (${n})` : `Winning for ${side} (${n})`;
-}
 function vAnalysis() {
   const start = S.analysisFen || new Chess().fen(), startLast = S.analysisLast || null, color = S.analysisColor || 'w', back = S.analysisBack || 'train', moves = S.analysisMoves, ply = S.analysisPly, src = S.analysisSrc;
   S.analysisFen = null; S.analysisColor = null; S.analysisBack = null; S.analysisLast = null; S.analysisMoves = null; S.analysisPly = null; S.analysisSrc = null;
@@ -9692,13 +9664,7 @@ async function whyWrong(before, uci, me, mine = null) {
   let reply; try { reply = (await engine.search(c.fen(), { nodes: 150000, multipv: 1 })).l[0]; } catch (e) { return ''; }
   if (!reply || !reply.pv || !reply.pv.length) return '';
   if (!mine) try { mine = await engine.search(before, { nodes: 150000, multipv: 1 }); } catch (e) { mine = null; }
-  const best = mine && mine.l && mine.l[0], say = (force, plain) => whyNotText({ fen: before, uci, me, line: reply, bestW: best ? winFor(best, me) : null, best, force, plain });
-  let one = say(false, false);
-  if (!one && best && best.pv && best.pv.length && best.pv[0] !== uci) {
-    const W = moveWhy({ before, after: c.fen(), uci, san: m.san, mine, reply, me });
-    one = W.why.find(s => typeof s === 'string' && tellsWhy(s) && words(s) <= 17 && !s.includes(W.bestSan)) || ''; // (a reason in two halves has no Hebrew once joined)
-  }
-  return one || say(true, true);
+  return wrongWhy({ before, uci, me, san: m.san, after: c.fen(), reply, mine });
 }
 
 /* ---- is it safe to take? ---- */

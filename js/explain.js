@@ -1,6 +1,6 @@
 // Turns checked facts into short sentences. Every sentence states a computed fact.
 import { Chess } from '../lib/chess.js';
-import { PIECE_NAME, takenOf, nullMoveFen, goodMoves, fensOf, uciToSan, pvToSan, pvLoss, pvGain, tacticOf, attacksFrom, seeGain, winFor, visibleLoss, cpDropOf, cpFor } from './core.js';
+import { PIECE_NAME, takenOf, nullMoveFen, goodMoves, fensOf, uciToSan, pvToSan, pvLoss, pvGain, tacticOf, attacksFrom, seeGain, winFor, visibleLoss, cpDropOf, cpFor, classifyGame } from './core.js';
 import { tradeOf, wonWords, endWords, isEven, amountWords } from './trade.js';
 import { swapOf } from './see.js';
 import { verify } from './swap.js';
@@ -434,6 +434,28 @@ export function explainBetter({ fenBefore, best, betterLine, betterEval, me, aft
 }
 export { answerLine as _answerLine };
 
+// Words for an evaluation, from White's point of view (lines are stored in White's view).
+export function evalWords(line) {
+  if (!line) return '';
+  if (line.t === 'm') return `${line.v > 0 ? 'White' : 'Black'} mates in ${Math.abs(line.v)}`;
+  const v = line.v / 100, a = Math.abs(v), side = v > 0 ? 'White' : 'Black';
+  const n = `${v > 0 ? '+' : ''}${v.toFixed(1)}`;
+  return a < 0.5 ? `About equal (${n})` : a < 1.5 ? `Slightly better for ${side} (${n})` : a < 3 ? `Better for ${side} (${n})` : `Winning for ${side} (${n})`;
+}
+
+// Why a move he just played is worse than the best one, from two searches: `mine` (the position before it: { b, l }) and `reply` (the first line
+// of the position after it). -> { why: the reasons, pv: the line that shows them, better: why the best move is better, bestSan }
+export function moveWhy({ before, after, uci, san, mine, reply, me }) {
+  const best = mine.l[0].pv[0], bestSan = uciToSan(before, best), lines = reply.pv || [], isBest = best === uci;
+  const mini = { startFen: before, color: me, san: [san], uci: [uci], clk: [], tc: '0', ev: [mine, { b: lines[0], l: [reply] }] };
+  const ev = isBest ? null : classifyGame(mini).events[0], t = ev ? explain(mini, ev) : null;
+  let why = t ? t.lines.filter(l => !/not counted/.test(l)) : [];
+  if (!why.length && lines.length) why = [[`After ${san}, his best answer is ${uciToSan(after, lines[0])}, and your position gets worse:`, `${evalWords(reply)}.`]];
+  const nx = narrate(after, lines, me, 16, takenOf(before, uci)), pv = lines.slice(0, nx.loss >= 1 && nx.end >= 0 ? Math.min(12, Math.max(4, nx.end + 2)) : 4);
+  const better = isBest ? [] : explainBetter({ fenBefore: before, best, betterLine: mine.l[0].pv, betterEval: mine.l[0], me, afterBadLine: reply, punishFirst: pv[0], punishSan: pv[0] ? uciToSan(after, pv[0]) : '', fenAfterBad: after });
+  return { why, pv, better, bestSan };
+}
+
 // What is wrong with a move, in a sentence, if it is clearly bad (app.js whyNotMove: the lessons, the threat lesson, model games, the best-move
 // drill). `line`: the engine's best line for him after the move. The piece the move took counts (his retake of it is a trade, not a loss), and a
 // trade is named ("he wins a knight for a pawn"); an even trade says so. '' when the move is fine or only slightly worse.
@@ -481,4 +503,18 @@ export function whyNotText({ fen, uci, me, line, bestW = null, best = null, forc
   if (bestW != null && bestW - w >= 15) return `${m.san} is clearly weaker: he answers ${rs} and your position gets worse.`;
   if (force) return `${m.san} is not the best: he answers ${rs}${bestW != null && Math.round(bestW) > Math.round(w) ? `, and your chances fall from ${Math.round(bestW)}% to ${Math.round(w)}%` : ''}.`; // always one line, with the engine's reply (no "fall" that is a rise)
   return '';
+}
+
+const wordsIn = s => String(s).split(/\s+/).filter(w => /[A-Za-z\u0590-\u05ff]/.test(w)).length;
+// Why the wrong move he just played is wrong, as one sentence (never naming the better move): what his reply costs (whyNotText), else the
+// first of moveWhy's reasons that points at the board, else his reply and what it does to your chances (app.js whyWrong).
+// `after`: the position after the move; `reply`: the first line searched there; `mine`: the search of the position before it, or null.
+export function wrongWhy({ before, uci, me, san, after, reply, mine }) {
+  const best = mine && mine.l && mine.l[0], say = (force, plain) => whyNotText({ fen: before, uci, me, line: reply, bestW: best ? winFor(best, me) : null, best, force, plain });
+  let one = say(false, false);
+  if (!one && best && best.pv && best.pv.length && best.pv[0] !== uci) {
+    const W = moveWhy({ before, after, uci, san, mine, reply, me });
+    one = W.why.find(s => typeof s === 'string' && tellsWhy(s) && wordsIn(s) <= 17 && !s.includes(W.bestSan)) || ''; // (a reason in two halves has no Hebrew once joined)
+  }
+  return one || say(true, true);
 }
