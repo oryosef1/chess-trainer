@@ -28,6 +28,7 @@ export const HE_SYNC = {
   'Reading Lichess: ⟦0⟧ games': 'קורא מ־Lichess: ⟦0⟧ משחקים',
   'No new games on Lichess.': 'אין משחקים חדשים ב־Lichess.',
   'No Lichess player called': 'אין ב־Lichess שחקן בשם',
+  'No Chess.com player called': 'אין ב־Chess.com שחקן בשם',
   'Check your username in Settings.': 'תבדוק את שם המשתמש שלך בהגדרות.',
   'Lichess asked us to slow down; continuing in ⟦0⟧ minute': 'Lichess ביקש מאיתנו להאט; ממשיכים בעוד ⟦0⟧ דקה',
   'Lichess asked the app to slow down. Try again later.': 'Lichess ביקש מהאפליקציה להאט. תנסה שוב מאוחר יותר.',

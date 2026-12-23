@@ -617,7 +617,8 @@ function vWelcome() {
   const go1 = async () => {
     const u = $('#ccu').value.trim().toLowerCase();
     if (!/^[a-z0-9_-]{3,25}$/.test(u)) { $('#ccmsg').textContent = trNow('Type your username as it shows on Chess.com.'); return; }
-    $('#ccgo').disabled = true;
+    $('#ccgo').disabled = true; $('#ccmsg').textContent = '';
+    if (await noCcPlayer(u)) { if ($('#ccgo')) { $('#ccgo').disabled = false; $('#ccmsg').innerHTML = noCcHtml(u); } return; }
     const rr = +($('#ccr').value || '').replace(/\D/g, ''); if (rr >= 300 && rr <= 3200) S.meta.selfRating = rr;
     await setUsername(u); done();
   };
@@ -625,6 +626,16 @@ function vWelcome() {
   if (ask) { $('#whoyes').onclick = async () => { $('#whoyes').disabled = true; await setUsername(ask); done(); }; $('#whochange').onclick = () => { $('#whoask').hidden = true; $('#whoform').hidden = false; $('#ccu').focus(); }; }
   backupPicker($('#bkin'));
 }
+// A mistyped Chess.com name brings no games and nothing ever says why, so it is asked before it is kept. true only when Chess.com answers
+// that there is no such player: offline, slow or busy, the name is kept. (The app itself only: a test run in memory asks nothing outside.)
+async function noCcPlayer(u) {
+  if (!syncOn()) return false;
+  const ac = new AbortController(), t = setTimeout(() => ac.abort(), 6000);
+  try { return (await fetch(FP.playerUrl(u), { signal: ac.signal })).status === 404; }
+  catch (e) { return false; }
+  finally { clearTimeout(t); }
+}
+const noCcHtml = u => `<span>No Chess.com player called</span> <b data-notr>${esc(u)}</b>.`;
 // A username saved (the welcome, its yes, Settings). A profile without a config gets one (a legacy name its own, any other the defaults);
 // one that has a config keeps it, unless the new name is a legacy one and the profile has no trees or seed of its own yet: then it takes that
 // legacy config (a typo of a legacy name fixed in Settings; js/legacy.js adopt).
@@ -10960,7 +10971,11 @@ function vSettings(arg) {
   one('ccnsave', async () => {
     const u = $('#ccn').value.trim().toLowerCase(), msg = $('#ccnmsg');
     if (!/^[a-z0-9_-]{3,25}$/.test(u)) { msg.className = 'msg bad'; msg.textContent = trNow('Type your username as it shows on Chess.com.'); return; }
-    if (u !== USER) await setUsername(u);
+    if (u !== USER) {
+      msg.className = 'msg'; msg.textContent = '';
+      if (await noCcPlayer(u)) { msg.className = 'msg bad'; msg.innerHTML = noCcHtml(u); return; }
+      await setUsername(u);
+    }
     document.body.classList.toggle('norep', !hasRep());
     msg.className = 'msg ok'; msg.textContent = trNow('Saved.');
   });

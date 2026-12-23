@@ -39,6 +39,27 @@ export async function newuser({ url, browser }) {
     await d.close();
   });
 
+  // a mistyped Chess.com name is said at once, on the welcome and in Settings; a site that does not answer keeps the name
+  await run('name', async () => {
+    const d = await device(u => (/\/pub\/player\/newfriend_demo$/.test(u) ? { status: 200, body: '{}' } : /\/pub\/player\/offline_demo$/.test(u) ? { status: 503 } : { status: 404 }), 'dev&fresh&sync');
+    const user = () => d.page.evaluate(() => window.__ct.S.meta.ccUser || '');
+    await d.page.fill('#ccu', 'newfreind_demo'); await d.page.click('#ccgo'); await d.page.waitForTimeout(1500);
+    const msg = await d.page.textContent('#ccmsg');
+    check('name: a wrong name is refused on the welcome, by name', /No Chess\.com player called newfreind_demo\./.test(msg) && !(await user()) && await d.page.isEnabled('#ccgo'), msg);
+    await d.page.fill('#ccu', 'newfriend_demo'); await d.page.click('#ccgo'); await d.page.waitForTimeout(2000);
+    check('name: the right one is kept', await user() === 'newfriend_demo', await user());
+    await d.go('settings-games', 1200);
+    await d.page.fill('#ccn', 'newfreind_demo'); await d.page.click('#ccnsave'); await d.page.waitForTimeout(1500);
+    const set = await d.page.textContent('#ccnmsg');
+    check('name: Settings refuses it too and keeps the old one', /No Chess\.com player called/.test(set) && await user() === 'newfriend_demo', `${set} / ${await user()}`);
+    await d.page.fill('#ccn', 'offline_demo'); await d.page.click('#ccnsave'); await d.page.waitForTimeout(1500);
+    check('name: Chess.com busy: the name is kept', await user() === 'offline_demo', await user());
+    // (the two refused answers and the busy one are the browser's own console lines)
+    const other = d.errs.list.filter(e => !/Failed to load resource/.test(e));
+    check('name: no errors', other.length === 0, other.join(' | '));
+    await d.close();
+  });
+
   return fails;
 }
 
