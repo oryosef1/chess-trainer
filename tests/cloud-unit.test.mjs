@@ -14,6 +14,10 @@ test('the documents are packed as the app packs them', () => {
   assert.deepEqual(pack({ id: 'a', v: 1, ev: [{ l: [{ pv: ['e2e4'] }] }] }), { id: 'a', v: 1, ev: [{ l: [{ pv: ['e2e4'] }] }] });
   const nest = { id: 'a', v: 1, x: [[1, 2]] }, p = pack(nest);
   assert.deepEqual(Object.keys(p).sort(), ['__json', 'id', 'v']); assert.deepEqual(unpack(p), nest);
+  // the settings have no id: Firestore refuses `id: undefined`, so the packed document has none (and names Firestore refuses are packed too)
+  const meta = { v: 1, convOk: { x: [90, [['e2e4', 90]], 'e2e4'] } }, pm = pack(meta);
+  assert.deepEqual(Object.keys(pm).sort(), ['__json', 'v']); assert.deepEqual(unpack(pm), meta);
+  for (const m of [{ v: 1, a: { '': 1 } }, { v: 1, a: { __x__: 1 } }]) { assert.deepEqual(Object.keys(pack(m)).sort(), ['__json', 'v']); assert.deepEqual(unpack(pack(m)), m); }
   assert.deepEqual(toDoc({ id: 'a', gone: undefined, n: null }), { id: 'a', n: null, v: 1 });
 });
 
