@@ -119,6 +119,9 @@ export function keyReview(ctx) {
       bsSet(view, 'wrong', { say: uci === g.uci[ply] ? 'That is what you played in the game.' : 'There is a better move.', small, act: btns(['show', 'Show me', 'alt'], ['retry', 'Try again']) });
       $('#retry').onclick = ask;
       $('#show').onclick = () => { giveUp(); if ($('#show')) $('#show').click(); };
+      // why that move is wrong takes over as soon as the engine has his reply (the screen may have moved on by then)
+      const mark = $('#retry');
+      ctx.whyWrong(before, uci, me, ev).then(why => { if (why && here() && mark.isConnected) $('#say').textContent = why; });
       setTimeout(async () => {
         const b = ctx.board(); if (!here() || finished || !b) return;
         await b.set(before, false); if (!here() || finished || ctx.board() !== b) return;
@@ -136,13 +139,17 @@ export function keyReview(ctx) {
       const line = ev.l.find(l => l.pv[0] === shown), reply = g.ev[ply + 1] && g.ev[ply + 1].l && g.ev[ply + 1].l[0];
       // the stored line, as far as the sentence looks (a mate: to its end)
       const lines = { better: legal([shown, ...(line ? line.pv.slice(1, line.t === 'm' ? 20 : 7) : [])]), what: legal([g.uci[ply], ...(reply && reply.pv ? reply.pv.slice(0, 5) : [])]) };
+      // after a wrong move the one sentence says why it is wrong (the better move is the green arrow, and "Show me" says what it does)
+      const whyBad = !solved && uci ? ctx.whyWrong(before, uci, me, ev) : null;
       const show = which => {
         const b = ctx.board(); b.disable(); b.clearArrows();
-        showLine(view, { demo: ctx.demo, start: before, moves: lines[which], me, done: ['cont', 'Next'], onDone: next, onBack: paint });
+        showLine(view, { demo: ctx.demo, start: before, moves: lines[which], me, done: ['cont', 'Next'], onDone: next, onBack: paint, first: which === 'better' ? r.say : '' });
       };
       const paint = async () => {
         const b = ctx.board(); b.disable(); b.clearArrows(); b.clearMarks();
-        bsSet(view, solved ? 'right' : 'wrong', { msg: solved ? 'Right' : uci ? 'Not this' : 'Answer', say: r.say, why: '', small: `In the game: ${esc(played)}`, act: btns(['show', 'Show me', 'alt'], ['cont', 'Next']) });
+        const why = whyBad ? await whyBad : ''; // (no wait otherwise: the first try's "Show me" taps this screen's own button at once)
+        if (!here()) return;
+        bsSet(view, solved ? 'right' : 'wrong', { msg: solved ? 'Right' : uci ? 'Not this' : 'Answer', say: why || r.say, why: '', small: `In the game: ${esc(played)}`, act: btns(['show', 'Show me', 'alt'], ['cont', 'Next']) });
         $('#cont').onclick = next;
         $('#show').onclick = () => show('better');
         menuAdd(view, menuRows([['whatline', `What happened after ${esc(played)}`]])); wireMenu();

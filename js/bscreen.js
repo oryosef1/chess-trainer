@@ -137,7 +137,8 @@ export function bsSet(root, state, { msg, say, small, act, why, prompt } = {}) {
 // "Show me": the line on the same board, one move a tap, one sentence a move. demo: the app's boardDemo (it draws the positions, and
 // "Analyze from here" follows it). done: [id, label] of the button on the last step; onDone: its tap; onBack: Back before the first move;
 // tail: what the small line keeps after the move and the count.
-export async function showLine(root, { demo, start, moves, me, done = ['nx', 'Next'], onDone, onBack = null, tail = '' }) {
+// first: the sentence of the first move, when the board alone proves none.
+export async function showLine(root, { demo, start, moves, me, done = ['nx', 'Next'], onDone, onBack = null, tail = '', first = '' }) {
   const c = new Chess(start), fens = [start], ucis = [];
   for (const u of moves) { if (!play(c, u)) break; fens.push(c.fen()); ucis.push(u); }
   const sans = pvToSan(start, ucis, ucis.length);
@@ -146,7 +147,7 @@ export async function showLine(root, { demo, start, moves, me, done = ['nx', 'Ne
   const step = async k => {
     const mine = k ? fens[k - 1].split(' ')[1] === me : false;
     bsSet(root, 'show', {
-      msg: '', say: k ? moveSay(fens[k - 1], ucis[k - 1], mine) : '', why: '', small: `<span data-notr>${k ? `${moveNo(fens[k - 1])}${sans[k - 1]} · ` : ''}${k} / ${ucis.length}</span>${tail ? ` · ${tail}` : ''}`,
+      msg: '', say: k ? moveSay(fens[k - 1], ucis[k - 1], mine) || (k === 1 ? first : '') : '', why: '', small: `<span data-notr>${k ? `${moveNo(fens[k - 1])}${sans[k - 1]} · ` : ''}${k} / ${ucis.length}</span>${tail ? ` · ${tail}` : ''}`,
       act: btns(['showback', 'Back', 'alt', k === 0 && !onBack ? ' disabled' : ''], k < ucis.length ? ['shownext', 'Next move'] : done),
     });
     q(root, '#why').appendChild(host);

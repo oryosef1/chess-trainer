@@ -2844,7 +2844,7 @@ function vGame(rid, plyArg, { preview = false } = {}) {
     labels: () => LB, alive: () => sid === SID, tracked: () => track, busy: () => !!deepPend, engage, save: () => checkDone(true),
     header: head, badge: () => fpHead(), bar: topbar, newBoard: (el, o) => { if (board) board.destroy(); board = new Board(el, o); return board; },
     dropBoard: () => { if (board) { board.destroy(); board = null; } }, board: () => board, demo: boardDemo, anaHere,
-    full: () => go(`game-${rid}-full`), mode: m => { mode = m; },
+    full: () => go(`game-${rid}-full`), mode: m => { mode = m; }, whyWrong,
     // the key moments are a session on the start's own address: Back from one is the start (or Games, where its preview stands beside the list)
     enter: enterSession, sicilian: hasSicilian, go,
     leave: () => {
@@ -2955,7 +2955,9 @@ function fixScreen(g, e, fens, { mode, onDone, onGraded, head = '' }) {
     bsSet(view, 'wrong', { say: uci === g.uci[e.ply] ? 'That is what you played in the game.' : 'There is a better move.', small, act: btns(['show', 'Show me', 'alt'], ['retry', 'Try again']) });
     $('#retry').onclick = ask;
     $('#show').onclick = () => { giveUp(); if ($('#show')) $('#show').click(); };
-    const sidF = SID;
+    // why that move is wrong takes over as soon as the engine has his reply (the screen may have moved on by then)
+    const sidF = SID, mark = $('#retry');
+    whyWrong(before, uci, g.color, g.ev[e.ply]).then(why => { if (why && sidF === SID && mark.isConnected) $('#say').textContent = why; });
     setTimeout(async () => { if (sidF !== SID || finished) return; await board.set(before, false); if (sidF !== SID || finished) return; if (e.ply > 0) board.lastMove(g.uci[e.ply - 1]); if (hinted) board.mark(e.best.slice(0, 2), 'hint'); board.enable(g.color); }, 500);
   }
   // the answer: one word, one sentence, Next. "Show me" plays the better line; what happened in the game and the drills are in the menu
@@ -2967,6 +2969,9 @@ function fixScreen(g, e, fens, { mode, onDone, onGraded, head = '' }) {
       return moves;
     };
     const lines = { what: line(g.uci[e.ply], (after && after.l[0] ? after.l[0].pv : []).slice(0, 4)), better: line(e.best, bef.l[0].pv.slice(1, 5)) };
+    // after a wrong move the one sentence says why it is wrong (the better move is the green arrow, and "Show me" says what it does).
+    // Asked before the deep recheck below: the engine takes one search at a time, and this one is waited for.
+    const whyBad = !solved && uci ? whyWrong(before, uci, g.color, bef) : null;
     // The stored analysis is quick: right about the first move, sloppy further down.
     // Recheck both lines here with a deeper search before trusting the later moves.
     let checked = false;
@@ -2989,12 +2994,14 @@ function fixScreen(g, e, fens, { mode, onDone, onGraded, head = '' }) {
       await refine;
       if (sid !== SID) return;
       board.clearArrows();
-      showLine(view, { demo: boardDemo, start: before, moves: lines[which], me: g.color, done: ['cont', 'Next'], onDone, onBack: paint });
+      showLine(view, { demo: boardDemo, start: before, moves: lines[which], me: g.color, done: ['cont', 'Next'], onDone, onBack: paint, first: which === 'better' ? say : '' });
     };
     const paint = async () => {
       const sid = SID;
       board.disable(); board.clearArrows(); board.clearMarks();
-      bsSet(view, solved ? 'right' : 'wrong', { msg: solved ? 'Right' : uci ? 'Not this' : 'Answer', say, why: '', small: `In the game: ${esc(e.san)}`, act: btns(['show', 'Show me', 'alt'], ['cont', 'Next']) });
+      const why = whyBad ? await whyBad : ''; // (no wait otherwise: the first try's "Show me" taps this screen's own button at once)
+      if (sid !== SID) return;
+      bsSet(view, solved ? 'right' : 'wrong', { msg: solved ? 'Right' : uci ? 'Not this' : 'Answer', say: why || say, why: '', small: `In the game: ${esc(e.san)}`, act: btns(['show', 'Show me', 'alt'], ['cont', 'Next']) });
       $('#cont').onclick = onDone;
       $('#show').onclick = () => showMe('better');
       menuAdd(view, [['whatline', `What happened after ${e.san}`], ['play', `Play on from ${uciToSan(before, shown)}`], x.swap && ['swapprac', ST.practise], x.punD && ['punprac', CT.practise]]);
@@ -9541,6 +9548,24 @@ async function whyNotMove(fen, uci, me, bestW = null, force = false, bestUci = n
   let r; try { r = await engine.search(c.fen(), { nodes: 150000, multipv: 1 }); } catch (e) { return ''; }
   if (!r.l.length) return '';
   return whyNotText({ fen, uci, me, line: r.l[0], bestW, force, bestSan: bestUci ? uciToSan(fen, bestUci) : '' });
+}
+
+// Why the wrong move he just played is wrong, as one sentence for the screen at once (never naming the better move): what his reply costs
+// (whyNotText), else the first of moveWhy's reasons that points at the board, else his reply and what it does to your chances.
+// `mine`: the search of the position before the move ({ b, l }). '' when the engine cannot say.
+async function whyWrong(before, uci, me, mine) {
+  const c = new Chess(before); let m;
+  try { m = c.move({ from: uci.slice(0, 2), to: uci.slice(2, 4), promotion: uci[4] || 'q' }); } catch (e) { return ''; }
+  if (c.isGameOver()) return '';
+  let reply; try { reply = (await engine.search(c.fen(), { nodes: 150000, multipv: 1 })).l[0]; } catch (e) { return ''; }
+  if (!reply || !reply.pv || !reply.pv.length) return '';
+  const best = mine && mine.l && mine.l[0], say = force => whyNotText({ fen: before, uci, me, line: reply, bestW: best ? winFor(best, me) : null, force });
+  let one = say(false);
+  if (!one && best && best.pv && best.pv.length && best.pv[0] !== uci) {
+    const W = moveWhy({ before, after: c.fen(), uci, san: m.san, mine, reply, me });
+    one = W.why.map(l => [].concat(l).join(' ')).find(s => concrete(s) && words(s) <= 17 && !s.includes(W.bestSan)) || '';
+  }
+  return one || say(true);
 }
 
 /* ---- is it safe to take? ---- */

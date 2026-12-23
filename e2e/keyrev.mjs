@@ -61,6 +61,11 @@ export async function keyrev({ url, browser: given } = {}) {
     const ready = async () => { await has('#hint'); await page.waitForFunction(() => window.__tb && window.__tb.inputOn, null, { timeout: 30000 }); };
     const text = sel => page.evaluate(s => [...document.querySelectorAll(s)].map(e => e.textContent.trim()).join(' | '), sel);
     const at = () => page.evaluate(() => document.querySelector('#view .topbar')?.dataset.kr);
+    // the sentence of a wrong move names a square or a move: the plain "There is a better move." does not
+    const why = () => page.waitForFunction(() => /[a-h][1-8]/.test(document.querySelector('#say')?.textContent || ''), null, { timeout: 30000 }).then(() => true).catch(() => false);
+    // a legal move the "find better" screen does not accept, other than those given
+    const wrongMove = not => page.evaluate(async not => { const { Chess } = await import('./lib/chess.js'), c = new Chess(window.__tb.fen()), no = [...not, ...window.__ct.fixNow.accepted];
+      return c.moves({ verbose: true }).map(m => m.from + m.to).find(u => !no.some(a => a.slice(0, 4) === u)); }, not);
     const rev = id => page.evaluate(i => JSON.stringify(window.__ct.S.reviews[i] || null), id);
     const giveUp = async () => { await ready(); await page.click('#hint'); await sleep(page, 200); await page.click('#hint'); await has('#cont'); await sleep(page, 700); };
     const startBtn = async () => { await has('#krgo:not([disabled])'); return text('#krgo'); };
@@ -86,6 +91,7 @@ export async function keyrev({ url, browser: given } = {}) {
         await state('ask', MAX.ask);
         await tap(x.uci[0]); await has('#retry');
         check(dev, 'the move he played in the game is not accepted', (await text('#say')).length > 5 && !!(await page.$('.bs[data-bs="wrong"]')));
+        check(dev, 'and at once he reads why it is wrong, with his reply or a square', !!(await why()), await text('#say'));
         await state('wrong', MAX.after);
         await sleep(page, 900);
         const other = await page.evaluate(() => { const n = window.__ct.krNow; return n.accepted.find(u => u !== n.best) || n.best; });
@@ -185,6 +191,19 @@ export async function keyrev({ url, browser: given } = {}) {
         await tap(g.miss.best[g.miss.at]); await has('#cont'); await sleep(page, 900);
         check(dev, 'finding the win is right, with a reason', !!(await page.$('.bs[data-bs="right"]')) && (await text('#say')).length > 5, await text('#say'));
         await state('miss-right', MAX.after);
+      }
+
+      /* "find better" on one mistake (the same screen as your mistakes and the warm-up): both wrong tries say why */
+      if (g.lost) {
+        const x = g.lost;
+        await go(`fix-${x.rid}-${x.plies[0]}`, '#hint'); await ready();
+        await tap(x.uci[0]); await has('#retry');
+        check(dev, 'find better, a first wrong try: why it is wrong', !!(await why()), await text('#say'));
+        await state('fix-wrong', MAX.after);
+        await page.click('#retry'); await ready(); await sleep(page, 600);
+        await tap(await wrongMove([x.uci[0]])); await has('#cont');
+        check(dev, 'find better, the second wrong try: still why that move is wrong, not only the best one', !!(await why()) && !/The best move was/.test(await text('#say')) && !!(await page.$('.bs[data-bs="wrong"]')), await text('#say'));
+        await state('fix-answer', MAX.after);
       }
 
       /* a review saved before this screen existed */

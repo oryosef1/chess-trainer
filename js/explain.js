@@ -454,6 +454,6 @@ export function whyNotText({ fen, uci, me, line, bestW = null, force = false, be
     ? `${m.san} is an even trade after ${rs}, but your chances fall from ${Math.round(bestW)}% to ${Math.round(w)}%.`
     : `${m.san} is an even trade after ${rs}, but it leaves you ${stands(line, me, after)}.`;
   if (bestW != null && bestW - w >= 15) return `${m.san} is clearly weaker: he answers ${rs} and your position gets worse.`;
-  if (force) return `${m.san} is not the best: he answers ${rs}${bestW != null ? `, and your chances fall from ${Math.round(bestW)}% to ${Math.round(w)}%` : ''}.`; // always one line, with the engine's reply
+  if (force) return `${m.san} is not the best: he answers ${rs}${bestW != null && Math.round(bestW) > Math.round(w) ? `, and your chances fall from ${Math.round(bestW)}% to ${Math.round(w)}%` : ''}.`; // always one line, with the engine's reply (no "fall" that is a rise)
   return '';
 }
