@@ -205,6 +205,27 @@ export async function threats({ url, browser }) {
         const r = await page.evaluate(() => { const it = window.__ct.asking, d = __ct.S.deck[it.id]; return { lapses: d && d.lapses, due: d && d.due, tomorrow: __ct.addDays(__ct.localDate(), 1) }; });
         check(r.lapses === 1 && r.due === r.tomorrow, tag('a wrong item is due tomorrow: ' + JSON.stringify(r)));
       }
+      // a worse move in step 2: the first reason at once, the rest with both lines behind "Show me", read from its first word
+      const wy = await page.evaluate(async () => {
+        const { fensOf, winFor } = await import('/js/core.js');
+        const it = __ct.thrPoolNow().threats.find(x => { const g = __ct.S.byId[x.gameId], R = g.thr.p[x.ply].r, u = g.uci[x.ply], hit = Array.isArray(R) && R.find(l => l.pv[0] === u); return x.step2 && hit && hit.pv.length > 3 && winFor(R[0], g.color) - winFor(hit, g.color) > 7; });
+        if (!it) return null; const g = __ct.S.byId[it.gameId]; delete document.body.dataset.thr; delete document.body.dataset.thr2; __ct.thrRunList([it]);
+        return { id: it.id, move: it.move, u: g.uci[it.ply], fen: fensOf(g)[it.ply] };
+      });
+      check(!!wy, tag('an item whose played move has its own deep line'));
+      if (wy) {
+        await waitFor(page, id => document.body.dataset.thr === id && !!document.querySelector('#nothr'), 20000, wy.id); await play(page, wy.move); await settled(); await page.click('#nx2'); await sleep(900);
+        await waitFor(page, () => !!document.body.dataset.thr2, 10000); await play(page, wy.u); await waitFor(page, () => !!document.querySelector('#nx') && !!document.querySelector('#msg.bad'), 30000); await sleep(600);
+        const w1 = await page.evaluate(() => ({ lead: (document.querySelector('#why .lead') || {}).textContent || '', folded: document.querySelector('.bmore').hidden }));
+        check(/[a-h][1-8]|O-O/.test(w1.lead) && w1.folded, tag('a worse move says why at once: ' + JSON.stringify(w1))); await look('step 2 wrong', `threats-why-${sfx}`);
+        await page.click('#more'); await sleep(1000);
+        const w2 = await page.evaluate(() => { const m = document.querySelector('#msg').getBoundingClientRect(), b = document.querySelector('.boardwrap').getBoundingClientRect(); return { t: document.querySelector('.bmore').innerText, steppers: document.querySelectorAll('.bmore .demo').length, clear: b.right <= m.left + 1 || b.left >= m.right - 1 || m.top >= b.bottom, m: m.top, b: b.bottom }; });
+        check(w2.steppers === 2 && w2.clear, tag('"Show me": both lines, and the answer starts below the board: ' + JSON.stringify(w2))); if (full) check(/Why \S+ was better/.test(w2.t) && /winning chances are \d+%/.test(w2.t), tag('"Show me" says why the best move was better: ' + w2.t));
+        await look('step 2 why', `threats-why2-${sfx}`);
+        const nz = await page.evaluate(() => { const e = document.getElementById('savestate') || document.body.appendChild(Object.assign(document.createElement('p'), { id: 'savestate' })); const was = [e.className, e.textContent]; e.className = 'savestate'; e.textContent = 'Saving…'; const quiet = !e.getClientRects().length; e.className = 'savestate bad'; const loud = !!e.getClientRects().length; [e.className, e.textContent] = was; return { quiet, loud }; });
+        check(nz.quiet && nz.loud, tag('a normal save covers nothing in a session, a failed one shows: ' + JSON.stringify(nz)));
+        await page.click('#nx'); await sleep(500);
+      }
       const st = await page.evaluate(() => ({ ...__ct.thrState(), log: __ct.S.meta.thrLog && __ct.S.meta.thrLog[__ct.localDate()] }));
       check(st.games >= 4 && st.log && st.log.items >= 4, tag('the drill rating and the habit log moved: ' + JSON.stringify(st)));
       row.rating = st.rating;

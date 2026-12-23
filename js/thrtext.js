@@ -38,7 +38,8 @@ export const T = {
   wayBlock: san => `${san} blocks the line.`,
   wayTake: san => `${san} takes the piece that attacks.`,
   notDealt: (san, t) => `${san} does not deal with it: he plays ${t}.`,
-  half2: (san, best, a, b) => `${san} deals with it, but ${best} is better: ${a}% for you against ${b}%.`,
+  half2: (san, best) => `${san} deals with it, but ${best} is better.`,
+  odds: (best, a, b) => `With ${best} your winning chances are ${a}%, with your move ${b}%.`,
   gameMissed: (san, t) => `In the game you played ${san}, and he answered ${t}.`,
   gameSeen: san => `In the game you dealt with it: ${san}.`,
   gamePlayed: san => `In the game you played ${san}.`,
@@ -94,7 +95,7 @@ export const T = {
 export function allSamples() {
   const out = [];
   const one = { drillRating: [1450], step1: ['Rhc8'], right: ['Rxc1#'], rightAlt: ['Rxc1#'], half: ['Qxd5'], wrong: ['Bxf7+'], noneOnThreat: ['Bxf7+'], temptLoses: ['Qxd4'], temptEven: ['Nxd2'],
-    typeMate: ['Rxc1#'], wayBlock: ['Rc2'], wayTake: ['Nxe5'], rightStop: ['Rc2'], rightHit: ['Qd8+'], rightOk: ['Rc2'], notDealt: ['Rxb7', 'Rxc1#'], half2: ['Kd8', 'Rc2', 62, 55],
+    typeMate: ['Rxc1#'], wayBlock: ['Rc2'], wayTake: ['Nxe5'], rightStop: ['Rc2'], rightHit: ['Qd8+'], rightOk: ['Rc2'], notDealt: ['Rxb7', 'Rxc1#'], half2: ['Kd8', 'Rc2'], odds: ['Rc2', 62, 55],
     gameMissed: ['Rxb7', 'Rxc1#'], gameSeen: ['Rc2'], gamePlayed: ['Rc2'], another: [10], rightOf: [7, 10], dueRow: [4], newRow: [3], weakWhy: [6, 40], revMissed: ['Rxc1#'], revPrep: ['Nd5', 'Nxe7'],
     exTitle: [1, 3], exText: [27, 'Rhc8'] };
   for (const [k, v] of Object.entries(T)) {

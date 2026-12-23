@@ -157,13 +157,14 @@ async function toasts({ browser, check, url }) {
     const errs = errors(page);
     try {
       if (size) await page.setViewportSize(size);
-      // the "Saved" line on pages with a board
+      // the save line on pages with a board
       const saved = async (name, shotName) => {
         await page.waitForSelector('#view .board .cm-chessboard', { timeout: 20000 }); await page.waitForTimeout(900);
-        await page.evaluate(() => { const el = document.getElementById('savestate'); el.dataset.t = ''; el.className = 'savestate ok'; el.textContent = 'Saved'; });
-        await page.waitForTimeout(250);
-        const r = await over(page, '#savestate', '#view .board, #view .seeboard');
-        check(`${tag}: "Saved" covers no board (${name})`, r.shown && !r.over.length, JSON.stringify(r));
+        const put = async (cls, t) => { await page.evaluate(([c, x]) => { const el = document.getElementById('savestate'); el.dataset.t = ''; el.className = c; el.textContent = x; }, [cls, t]); await page.waitForTimeout(250); return over(page, '#savestate', '#view .board, #view .seeboard'); };
+        // in a session a normal save says nothing (it lay on the words under the board); a failed one shows, and covers no board
+        const quiet = await put('savestate ok', 'Saved'); check(`${tag}: "Saved" stays out of a session (${name})`, !quiet.shown, JSON.stringify(quiet));
+        const r = await put('savestate bad', 'Not signed in: nothing is saved.');
+        check(`${tag}: a failed save shows and covers no board (${name})`, r.shown && !r.over.length, JSON.stringify(r));
         if (shotName) await shot(page, `leftovers-toast-${shotName}-${dev}-${lang}`);
       };
       await openApp(page, 'slow', { wait: 1500 });
