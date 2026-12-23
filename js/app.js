@@ -4,7 +4,7 @@ import * as store from './store.js';
 import * as engine from './engine.js';
 import * as TB from './tb.js';
 import { labelCounts, labelGame, labelMove, accuracy, keyMovesFound, quickPlies, s2Of, QUICK_DEPTH, makeBook, LABV, OWN_BAD, TABLE, LABEL_SYM, LABEL_COLOR, keyMoments, reviewState, graphPoints, evShow, priceOfD5, openingName, LABELS, keyOrder, fixMoments, lostMiss, mistakePlies } from './review.js';
-import { monthUrls, pickNew, pickFresh, keyIndex, addKey, findSame, seedFresh, analyseQuick, due as syncDue, EVERY as SYNC_EVERY, RETRY_AT, RECENT_GAME, BACK as SYNC_BACK, SITE_NAME, checkedText, failInfo, failText, relabelInChunks, splitSaved, playable, exportable, seedQueued, queuedOwn, savePendingGame, deepAuto, newestFirst, etaMs, etaText } from './sync.js';
+import { monthUrls, olderUrls, splitPgn, pickNew, pickFresh, keyIndex, addKey, findSame, seedFresh, analyseQuick, due as syncDue, EVERY as SYNC_EVERY, RETRY_AT, RECENT_GAME, BACK as SYNC_BACK, SITE_NAME, checkedText, failInfo, failText, relabelInChunks, splitSaved, playable, exportable, seedQueued, queuedOwn, savePendingGame, deepAuto, newestFirst, etaMs, etaText } from './sync.js';
 import * as LI from './sites.js'; // games from Lichess (docs/specs/2026-12-19-new-users.md D2)
 import { T as RT, LABEL_EN } from './reviewtext.js';
 import { tone as VT, opener as VO, signoff as VS, VOICES, NAME as VNAME, BLURB as VBLURB, PREVIEW as VPREV } from './voice.js'; // the coach's voice (docs/specs/2026-12-19-coach-voices.md)
@@ -11044,7 +11044,6 @@ function vSettings(arg) {
 function vImport() {
   const now = new Date(), ym = d => `${d.getFullYear()}/${String(d.getMonth() + 1).padStart(2, '0')}`;
   const url = d => `https://api.chess.com/pub/player/${USER}/games/${ym(d)}/pgn`;
-  const prevM = new Date(now.getFullYear(), now.getMonth() - 1, 15);
   const last = S.games.slice().sort((a, b) => b.end - a.end)[0];
   const li = fromSite('lichess'), cc = fromSite('chesscom') || !li;
   const liFile = `${LI.LI}/api/games/user/${encodeURIComponent(liUser())}?max=${LI.SYNC_MAX}&perfType=${LI.perfsOf(gamesMode()).join(',')}&clocks=true&evals=true&opening=true`; // (a PGN file)
@@ -11070,12 +11069,7 @@ function vImport() {
     let text = '', liGames = null; const errs = [];
     if (cc) try {
       bt.textContent = 'Getting your games from Chess.com…';
-      const months = now.getDate() <= 3 ? [prevM, now] : [now];
-      for (const d of months) {   // every request gives up after 20 seconds, as the background fetch does
-        const ac = new AbortController(), t = setTimeout(() => ac.abort(), S.fetchMs || 20000);
-        try { const r = await fetch(url(d), { signal: ac.signal }); if (r.ok) text += (await r.text()) + '\n\n'; else if (r.status !== 404) throw new Error('Chess.com answered ' + r.status); }
-        finally { clearTimeout(t); }
-      }
+      text = await ccText(now);
     } catch (e) { errs.push(e.name === 'AbortError' ? '<p class="msg bad">Chess.com did not answer. Try again, or use a downloaded file.</p>' : `<p class="msg bad"><span>Couldn't reach Chess.com:</span> <bdi data-notr>${esc(e.message)}</bdi>. <span>Try again, or use a downloaded file.</span></p>`); }
     if (li) try {
       bt.textContent = 'Getting your games from Lichess…';
@@ -11242,15 +11236,28 @@ function retryArm(why) {
   const Y = S.sync; if (!fromSite('chesscom')) return;
   Y.retry = { t0: Date.now(), i: 0 }; (Y.retryLog ||= []).push(why);
 }
-// Chess.com: this month's games (and last month's in a month's first days), every request giving up after 20 seconds. -> the games not seen yet.
-async function fetchChessCom() {
-  let text = '';
-  for (const u of monthUrls(USER)) {
+// Chess.com's month files as one text: this month (and last month in a month's first days), every request giving up after 20 seconds.
+// A profile with no game yet that finds none of its speed there (a casual player, a month just begun) gets the newest FIRST_CC games of the
+// nearest of the two months before, so a new account does not open empty.
+const FIRST_CC = 30;
+async function ccText(now = new Date()) {
+  const get = async u => {
     const ac = new AbortController(), t = setTimeout(() => ac.abort(), S.fetchMs || 20000);
-    try { const r = await fetch(u, { signal: ac.signal }); if (r.ok) text += (await r.text()) + '\n\n'; else if (r.status !== 404) throw new Error('Chess.com answered ' + r.status); }
+    try { const r = await fetch(u, { signal: ac.signal }); if (r.ok) return await r.text(); if (r.status !== 404) throw new Error('Chess.com answered ' + r.status); return ''; }
     finally { clearTimeout(t); }
+  };
+  let text = '';
+  for (const u of monthUrls(USER, now)) text += (await get(u)) + '\n\n';
+  if (S.games.length || S.queue.length || pickNew(text, parsePgn, [], []).fresh.length) return text;
+  for (const u of olderUrls(USER, now)) {
+    const mine = splitPgn(await get(u)).filter(p => parsePgn(p)).slice(-FIRST_CC);
+    if (mine.length) return mine.join('\n\n');
   }
-  return pickNew(text, parsePgn, S.games, S.queue).fresh;
+  return text;
+}
+// -> the games not seen yet
+async function fetchChessCom() {
+  return pickNew(await ccText(), parsePgn, S.games, S.queue).fresh;
 }
 // What went wrong with Lichess, in words that have their Hebrew (the name stays as it is)
 function liErrHtml(e) {
