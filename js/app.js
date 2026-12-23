@@ -7268,18 +7268,20 @@ function calcPuzzle(p, { header, onResult, onNext }) {
     setTimeout(async () => { if (sid !== SID) return; await board.unview(); peeking = false; if ($('#msg').textContent === T.peekMsg) $('#msg').textContent = ''; }, PEEK_MS);
   }
   // the end: one word, one sentence, the rating; "Show me" plays the whole line
-  function result(ok, msg, text, delta, note = '') {
+  // right: the right move, named after the sentence when the board's arrow does not show it; wrong: his first move, drawn red
+  function result(ok, msg, text, delta, note = '', { right = '', wrong = null } = {}) {
     done = true; accepting = false; unpick(); board.clearMarks();
     const rating = `Rating ${ok && delta > 0 ? '+' : ''}${delta}`;
     const paint = async () => {
       bsSet(view, ok ? 'right' : 'wrong', { msg, say: text, why: '', small: note ? `<span>${rating}</span> · <span>${note}</span>` : rating, act: btns(['show', 'Show me', 'alt'], ['nx', 'Next']) });
+      if (right) $('#say').innerHTML = `<span>${esc(text)}</span> <span>The right move is ${esc(right)}.</span>`; // (two nodes: each is translated whole)
       $('#nx').onclick = onNext;
       $('#show').onclick = () => { board.clearArrows(); showLine(view, { demo: boardDemo, start: startFen, moves: sol, me, done: ['nx', 'Next'], onDone: onNext, onBack: paint }); };
       menuAdd(view, []);
       board.clearArrows();
       await board.set(startFen, false);
       if (sid !== SID || $('.bs').dataset.bs === 'show') return;
-      board.lastMove(setup); board.arrow(sol[0], 'good');
+      board.lastMove(setup); board.arrow(sol[0], 'good'); if (wrong) board.arrow(wrong, 'bad');
     };
     paint();
   }
@@ -7317,7 +7319,7 @@ function calcPuzzle(p, { header, onResult, onNext }) {
     // Walk his line. While it follows the solution, nothing to ask. Once it leaves it,
     // the engine judges each move: his own must keep the win, and the replies he expects
     // from the opponent must be about as good as the opponent's best defence.
-    let bad = -1, why = '', note = '', alt = '', diverged = false, pos = startFen;
+    let bad = -1, why = '', note = '', alt = '', diverged = false, pos = startFen, right = '', wrong = null;
     const need = sol.length;
     for (let j = 0; j < Math.min(entered.length, need); j++) {
       const u = entered[j], mine = j % 2 === 0;
@@ -7340,6 +7342,10 @@ function calcPuzzle(p, { header, onResult, onNext }) {
               if (reply && bestSan) why = `After ${uciToSan(pos, u)} he answers ${reply}; ${bestSan} keeps the win.`;
               note = w <= 60 && w >= 40 ? 'Only a draw.' : w < 40 ? 'You are worse.' : 'Your advantage is gone.';
             } catch (e) { /* the plain message is enough */ }
+          } else {
+            // his first own move that leaves the solution: what is wrong with it (the green arrow, or the second sentence, names the right one)
+            try { why = await whyWrong(pos, u, me, await engine.search(pos, { nodes: 120000, multipv: 1 })); } catch (e) { /* the plain message is enough */ }
+            if (why) { right = bad ? pvToSan(startFen, sol, bad + 1)[bad] : ''; wrong = bad ? null : u; }
           }
           break;
         }
@@ -7381,7 +7387,7 @@ function calcPuzzle(p, { header, onResult, onNext }) {
     if (ok) return result(true, 'Right', peeked ? T.peekRight(delta) : hinted ? 'With a hint it counts as a miss.' : diverged ? 'Your line differs from the puzzle, and works too.'
       : alt ? `He could also play ${alt}, and your line still works.` : 'You saw the whole line!', delta);
     const mine = bad % 2 === 0, at = pvToSan(startFen, entered, bad + 1)[bad];
-    result(false, 'Not this', why || (diverged ? `${at} does not keep the win.` : `${mine ? 'The right move is' : 'His reply is'} ${pvToSan(startFen, sol, bad + 1)[bad]}, not ${at}.`), delta, note);
+    result(false, 'Not this', why || (diverged ? `${at} does not keep the win.` : `${mine ? 'The right move is' : 'His reply is'} ${pvToSan(startFen, sol, bad + 1)[bad]}, not ${at}.`), delta, note, { right, wrong });
   }
 }
 

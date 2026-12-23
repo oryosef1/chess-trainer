@@ -261,6 +261,19 @@ export async function calc({ url, browser }) {
         const m1 = await page.evaluate(() => ({ r: __ct.S.meta.calc.rating, msg: document.querySelector('#say')?.textContent || '' }));
         check(m1.r - s0.r === s0.full, tag(`no peek: the full rating gain ${m1.r - s0.r} of ${s0.full}`));
         if (full) check(/^You saw the whole line!/.test(m1.msg), tag('the message: ' + m1.msg));
+        // a bad first move: the sentence says what is wrong with it (not only which move was right), and it is drawn red
+        await page.click('#nx'); await waitFor(page, () => !!document.querySelector('#seq') && !!window.__tb && window.__tb.fen() === __ct.calcLine.startFen && __ct.calcLine.ready(), 20000); await sleep(300);
+        const bad = await page.evaluate(async () => { const { Chess } = await import('/lib/chess.js'), fen = __ct.calcLine.startFen, c = new Chess(fen), them = c.turn() === 'w' ? 'b' : 'w', V = { q: 5, r: 4, b: 3, n: 3, p: 1, k: 0 };
+          const m = c.moves({ verbose: true }).filter(m => m.from + m.to !== __ct.calcLine.sol[0].slice(0, 4) && !m.promotion && !/[+#]/.test(m.san) && !m.captured && new Chess(m.after).isAttacked(m.to, them)).sort((a, b) => V[b.piece] - V[a.piece])[0];
+          return m ? m.from + m.to : null; });
+        if (bad) {
+          await tapUci(page, bad); await page.click('#check'); await sleep(500);
+          if (await page.$('#bcok')) { await page.click('#bcok'); await sleep(500); }
+          check(await waitFor(page, () => !!document.querySelector('#nx'), 40000), tag('the bad move is checked'));
+          await waitFor(page, () => !!document.querySelector('#b .ar-bad'), 10000);
+          const w = await page.evaluate(() => ({ msg: document.querySelector('#msg').textContent, say: document.querySelector('#say').textContent, red: !!document.querySelector('#b .ar-bad') }));
+          check(/Not this|לא זה/.test(w.msg) && /[a-h][1-8]/.test(w.say) && !/^The right move is/.test(w.say) && w.red, tag('a bad first move is told why, and drawn red: ' + JSON.stringify(w)));
+        } else failures.push(tag('no bad move to try on the calculation puzzle'));
       } else failures.push(tag('the calculation puzzle did not open'));
 
       /* the review line: "The blunder check finds it" on a blunder drill A would accept (found by the game's own ids) */
