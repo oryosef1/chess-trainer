@@ -36,6 +36,20 @@ export const HE_OPENINGS = {
   // an old surprise whose move turned out to be fine: it keeps its place in the count
   'Nothing to learn here': 'אין כאן מה ללמוד',
   'In your game you played ⟦0⟧, which was good.': 'במשחק שלך שיחקת ⟦0⟧, וזה היה טוב.',
+  // starting an opening over (js/openreset.js)
+  'Start openings over': 'התחל פתיחות מחדש',
+  'The openings you pick go back to zero, and you learn their lines again.': 'הפתיחות שתבחר חוזרות לאפס, ותלמד את הווריאנטים שלהן מחדש.',
+  'A line you still remember is quick: play it once from memory and it is learned again.': 'וריאנט שאתה עדיין זוכר עובר מהר: תשחק אותו פעם אחת מהזיכרון והוא שוב נלמד.',
+  'Start over': 'התחל מחדש',
+  'Pick an opening': 'בחר פתיחה',
+  'Started over': 'הותחלו מחדש',
+  'Started over:': 'הותחלו מחדש:',
+  'You can bring your old progress back for three months.': 'אפשר להחזיר את ההתקדמות הישנה במשך שלושה חודשים.',
+  'Forget what you learned here and learn it again': 'מה שלמדת כאן נמחק, ותלמד אותו מחדש',
+  'You learned this line before: play it from memory.': 'למדת את הווריאנט הזה בעבר. תשחק אותו מהזיכרון.',
+  'Last: the plan.': 'לסיום: התוכנית.',
+  '⟦0⟧ slip. Learn it again.': 'מעידה אחת. תלמד אותו מחדש.',
+  '⟦0⟧ slips. Learn it again.': '⟦0⟧ מעידות. תלמד אותו מחדש.',
   // Next opponent
   'Prep for': 'הכנה מול',
   'Which colour do you play?': 'באיזה צבע תשחק?',

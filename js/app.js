@@ -57,6 +57,7 @@ import * as RVL from './rvlines.js';
 import { T as LT } from './rvlinestext.js';
 import * as PGN from './pgn.js'; // PGN export (a game or the analysis board as text)
 import { openShare, closeShare } from './pgnshare.js';
+import * as OR from './openreset.js'; // starting an opening over (Openings, More)
 import { gameLink } from './gamelink.js'; // the Share sheet
 import { T as SHT } from './pgntext.js';
 import { idleWait, slicer } from './idle.js';
@@ -791,7 +792,8 @@ function mergeServer(srv) {
   if (S.games.length !== n0) { S.games.sort((a, b) => b.end - a.end); S.gamesV = (S.gamesV || 0) + 1; }
   for (const r of srv.reviews) if (!S.reviews[r.id] && !store.wasRemoved('reviews', r.id)) S.reviews[r.id] = r;
   // deck items: the later graded of the two (in place: a drill that holds an item keeps the live one); cards: card by card
-  const spl = store.splitCards(srv.deck.filter(d => !store.wasRemoved('deck', d.id))), srvDeck = new Map(spl.deck.map(d => [d.id, d]));
+  applyResets(); // an opening started over on the other device: its old progress goes first, here and in the server's copy, so it wins over nothing
+  const spl = pruneResets(store.splitCards(srv.deck.filter(d => !store.wasRemoved('deck', d.id) || relearned(d)))), srvDeck = new Map(spl.deck.map(d => [d.id, d]));
   for (const d of spl.deck) { const mine = S.deck[d.id]; if (!mine) S.deck[d.id] = d; else if (MG.mergeItem(mine, d) === d && !MG.same(mine, d)) replaceInPlace(mine, d); }
   for (const [k, theirs] of Object.entries(spl.cards)) { const mine = (S.cards[k] ||= {}); replaceInPlace(mine, MG.mergeCards(mine, theirs)); }
   S.metaBase = jcopy(theirsMeta);
@@ -800,7 +802,7 @@ function mergeServer(srv) {
   if (store.heldDeck()) stampDeck(); // (the merge may have left the other device's later stamp: it must see ours change)
   store.releaseWrites((coll, id, body) => {
     if (coll === null) return MG.same(S.meta, theirsMeta) ? null : spack(S.meta);
-    if (body && body.__delete) return body;
+    if (body && body.__delete && !(coll === 'deck' && S.deck[id])) return body; // (a line dropped here with a reset and learned again on the other device is back in S.deck: it stays)
     if (/^cards-/.test(id)) { const k = id.slice(6), map = S.cards[k], th = spl.cards[k]; if (!map) return null; return th && MG.same(map, th) ? null : spack(store.packCards(k, map)); }
     const it = S.deck[id], th = srvDeck.get(id); if (!it) return null;
     return th && MG.same(it, th) ? null : spack(it);
@@ -812,6 +814,7 @@ function mergeServer(srv) {
 function pruneDeck() {
   swapMig();
   const items = Object.values(S.deck);
+  for (const x of items) if (OR.expired(x, Date.now())) { delete S.deck[x.id]; store.remove('deck', x.id).catch(() => {}); } // (what an opening started over had, kept 90 days)
   if (items.length < 12000) return;
   const old = Date.now() - 30 * DAY;
   const drop = items.filter(x => ((x.kind === 'puz' || x.kind === 'calc' || x.kind === 'bc' || x.kind === 'swap' || x.kind === 'pun' || x.kind === 'thr') && x.step >= 2 && (x.last || 0) < old) || ((x.kind === 'ref' || x.kind === 'trd') && x.step >= 4 && (x.last || 0) < old)).slice(0, 150);
@@ -3589,7 +3592,7 @@ function vGroup(k) {
 // at the daily limit (10 a day for a tree under 30 days old)
 function treeCost(T) {
   const reg = regOf(T), m = cardsOf(T), total = reg.cards.size; let known = 0; for (const id of reg.cards.keys()) if (m[id]) known++;
-  const st = treeStart(T), cap = PL.treeNewCap({ limit: newLimit(), ageDays: treeAge(T) }), days = cap > 0 ? Math.ceil((total - known) / cap) : 0;
+  const st = treeStart(T), cap = PL.treeNewCap({ limit: dayLimit(), ageDays: treeAge(T) }), days = cap > 0 ? Math.ceil((total - known) / cap) : 0;
   return [!st ? `${total} moves` : `${known} of ${total} moves`, days ? (!st ? `about ${days} days to learn` : `about ${days} days left`) : ''].filter(Boolean);
 }
 const sumOf = (list, f) => list.reduce((a, x) => a + f(x), 0);
@@ -3636,10 +3639,13 @@ function vOpenings() {
   const reason = step.kind === 'review' ? textReason('Each one comes as a position on the board. Play your move from memory.') : next ? nextReason(next.name, step.tree.name) : textReason(step.kind === 'blocked' ? step.why : 'Nothing to review today.');
   const X = preps.length ? dayState().X : null, plines = X ? [X.prepNote, X.prepFull].filter(Boolean) : [];
   const more = `${repSwitchHtml()}${alapinHtml()}
+    ${resetRow(allTrees())}
     ${preps.length ? `<div class="list" id="prepcards">${preps.map(T => `<div data-prep="${T.key}"><a class="item" href="#${T.route}"><span class="optext"><b>${esc(T.name)}</b></span></a>${planSwitch(prepOn(T), `data-prep="${T.key}"`)}</div>`).join('')}</div>` : ''}
     <div class="list">${trRow({ href: '#spar', icon: 'swords', t: SPT.title, sub: SPT.entrySub }, GC.openings)}${trRow({ href: '#surprise', icon: 'spark', t: 'Opening surprises', sub: 'Moves outside your lines' }, GC.openings)}</div>`;
-  view.innerHTML = openingsHtml({ profileLabel: trNow('Profile'), notices: plines.map(t => `<p class="note pnote">${esc(t)}</p>`).join(''), ask, away, awayOpen: opOpen().has('tab:away'), rows, preps: coming, main, reason, more, moreOpen: opOpen().has('tab:more') });
+  view.innerHTML = openingsHtml({ profileLabel: trNow('Profile'), notices: resetNotice(allTrees()) + plines.map(t => `<p class="note pnote">${esc(t)}</p>`).join(''), ask, away, awayOpen: opOpen().has('tab:away'), rows, preps: coming, main, reason, more, moreOpen: opOpen().has('tab:more') });
   keepOpen('tab');
+  if ($('#opreset')) $('#opreset').onclick = () => resetSheet(allTrees().map(T => T.key));
+  if ($('#opundo')) $('#opundo').onclick = () => bringBack(S.opJust.keys);
   if ($('#opgo')) $('#opgo').onclick = () => (next ? startLearn(next) : reviewMoves());
   for (const b of view.querySelectorAll('[data-ans]')) b.onclick = () => { prepAnswer(asked.id, b.dataset.ans); vOpenings(); };
   for (const b of view.querySelectorAll('[data-back]')) b.onclick = () => { prepAnswer(b.dataset.back, 'keep'); vOpenings(); };
@@ -4288,15 +4294,88 @@ const nowCtx = () => ({ today: localDate(), now: Date.now() });
 const treeDue = T => CD.dueIds(regOf(T), cardsOf(T), nowCtx());
 const allDueN = () => planTrees().reduce((a, T) => a + treeDue(T).length, 0);
 const newLimit = () => S.meta.newMoves || 25;
+/* ---- an opening started over (js/openreset.js) ---- */
+// the starter repertoire's trees use the same keys as his own, so a reset is kept per repertoire
+const resetKey = T => T.key + (SR.useStarter(S.meta) ? '-s' : '');
+const resetOf = T => { const r = (S.meta.opReset || {})[resetKey(T)]; return r && !r.undone ? r : null; };
+// the cards of every line of the tree, the parked ones too
+const treeCardIds = T => [...regOf(T).cards.keys(), ...(T.parked ? regOf({ key: T.key, side: T.side, P: T.parked }).cards.keys() : [])];
+// Old progress in an opening that was started over is dropped here and never deleted in the database: the server's copy may already hold the line
+// learned again under the same id.
+function applyResets() {
+  if (!S.meta.opReset || !hasRep()) return;
+  for (const T of allTrees()) {
+    const r = resetOf(T); if (!r) continue;
+    for (const P of linesOf(T)) if (OR.isOld(pieceItem(P), r.at)) delete S.deck['k-' + P.id];
+    const m = cardsOf(T); for (const id of Object.keys(OR.splitOld(m, treeCardIds(T), r.at).gone)) delete m[id];
+  }
+}
+// the same for what the server sent ({ deck, cards }: js/store.js splitCards)
+function pruneResets(spl) {
+  if (!S.meta.opReset || !hasRep()) return spl;
+  const drop = new Map();
+  for (const T of allTrees()) { const r = resetOf(T); if (!r) continue; for (const P of linesOf(T)) drop.set('k-' + P.id, r.at); if (spl.cards[T.key]) spl.cards[T.key] = OR.splitOld(spl.cards[T.key], treeCardIds(T), r.at).map; }
+  return { deck: spl.deck.filter(d => !(drop.has(d.id) && OR.isOld(d, drop.get(d.id)))), cards: spl.cards };
+}
+// a line this device dropped with a reset and the other device has learned again since
+const relearned = d => { if (d.kind !== 'caro2' || !hasRep()) return false; const P = pieceById(d.piece), r = P && resetOf(treeOf(P)); return !!r && !OR.isOld(d, r.at); };
+// the lines he had learned before he started the opening over
+const undoDoc = T => S.deck[OR.undoId(resetKey(T))];
+const oldCache = new Map();
+function oldLines(T) {
+  const d = resetOf(T) && undoDoc(T); if (!d) return new Set();
+  let c = oldCache.get(d.id); if (!c || c.json !== d.json) oldCache.set(d.id, c = { json: d.json, ids: new Set(OR.readDoc(d).items.map(x => x.piece)) });
+  return c.ids;
+}
+const oldLeft = T => { const o = oldLines(T); return o.size ? T.P.filter(P => o.has(P.id) && !pieceItem(P)).length : 0; };
+// twice the day's new moves while lines he had learned before are left to learn again
+const dayLimit = () => newLimit() * (planTrees().some(oldLeft) ? OR.RELEARN_TIMES : 1);
+function startOver(keys) {
+  const at = Date.now();
+  for (const T of allTrees().filter(t => keys.includes(t.key))) {
+    const k = resetKey(T), start = treeStart(T), { map, gone } = OR.splitOld(cardsOf(T), treeCardIds(T), at), items = linesOf(T).map(pieceItem).filter(Boolean);
+    const doc = OR.keepDoc({ key: k, at, cards: gone, items, prev: resetOf(T) ? undoDoc(T) : null });
+    S.deck[doc.id] = doc; store.put('deck', doc.id, doc).catch(() => {});
+    (S.meta.opReset ||= {})[k] = { at, ...(start ? { start } : {}) };
+    for (const it of items) { delete S.deck[it.id]; store.remove('deck', it.id).catch(() => {}); }
+    replaceInPlace(cardsOf(T), map); saveCards(T);
+  }
+  S.opJust = { at, keys }; saveMeta(); resetRedraw();
+}
+function bringBack(keys) {
+  for (const T of allTrees().filter(t => keys.includes(t.key))) {
+    const d = undoDoc(T), r = resetOf(T); if (!d || !r) continue;
+    const old = OR.readDoc(d);
+    r.undone = true;
+    for (const it of old.items) { S.deck[it.id] = it; store.put('deck', it.id, it).catch(() => {}); }
+    replaceInPlace(cardsOf(T), MG.mergeCards(cardsOf(T), old.cards)); saveCards(T);
+    delete S.deck[d.id]; store.remove('deck', d.id).catch(() => {});
+  }
+  S.opJust = null; saveMeta(); resetRedraw();
+}
+const resetRedraw = () => { ensureCards(); route(); };
+const canReset = T => !T.prep && (linesOf(T).some(pieceItem) || (treeStart(T) != null && !resetOf(T)));
+const goneTrees = (trees = allTrees()) => trees.filter(T => resetOf(T) && undoDoc(T));
+// on: the openings ticked when it opens
+function resetSheet(on) {
+  const today = localDate();
+  OR.openResetSheet({ tr: trNow, start: startOver, back: k => bringBack([k]),
+    rows: allTrees().filter(canReset).map(T => { const c = Object.values(cardsOf(T)); return { key: T.key, name: T.name, learned: treeLearned(T).length, total: T.P.length, recall: c.length ? Math.round(sumOf(c, x => CD.recall(x, today)) / c.length * 100) : 0, on: on.includes(T.key) }; }),
+    gone: goneTrees().map(T => ({ key: T.key, name: T.name, when: shortDateL(resetOf(T).at) })) });
+}
+const resetRow = trees => (trees.some(canReset) || goneTrees(trees).length ? `<div class="list"><button type="button" class="item" id="opreset"><span class="optext"><b>${OR.T.row}</b><small>${OR.T.rowSub}</small></span></button></div>` : '');
+// right after: what was started over, and Undo (gone after ten minutes, or when the app is closed; the sheet keeps "Bring back")
+const resetNotice = trees => { const j = S.opJust; if (!j || Date.now() - j.at > 6e5 || !trees.some(T => j.keys.includes(T.key))) return ''; const names = allTrees().filter(T => j.keys.includes(T.key)).map(T => `<span>${esc(T.name)}</span>`).join('<i data-notr>, </i>'); return `<div class="opask" id="opjust"><p><span>Started over:</span> ${names}</p><div class="row"><button type="button" class="alt" id="opundo">${OR.T.undo}</button></div></div>`; };
 /* ---- the new moves each tree gives today (docs/specs/2026-12-19-today-plan.md D3 (3), D4) ---- */
 // a tree's age counts from its first learned card (or the first learned line of the old progress); a tree never started is 0 days old
 function treeStart(T) {
   let t = Infinity;
   for (const c of Object.values(cardsOf(T))) if (c && c.learnedAt && c.learnedAt < t) t = c.learnedAt;
   for (const P of T.P) { const it = pieceItem(P); if (it && it.learnedAt && it.learnedAt < t) t = it.learnedAt; }
+  { const r = resetOf(T); if (r && r.start && r.start < t) t = r.start; } // (started over: he has known it since then)
   return t === Infinity ? null : t;
 }
-const treeAge = T => { const t = treeStart(T); return t ? Math.max(0, CD.daysBetween(localDate(t), localDate())) : 0; };
+const treeAge = T => { if (oldLeft(T)) return PL.YOUNG_DAYS; const t = treeStart(T); return t ? Math.max(0, CD.daysBetween(localDate(t), localDate())) : 0; };
 const treeMovesLeft = T => { const m = cardsOf(T); let n = 0; for (const id of regOf(T).cards.keys()) if (!m[id]) n++; return n; };
 // the dated prep (S.meta.preps, not dismissed, its game today or later) whose lines go through this prep tree: the nearest game
 const prepFor = T => (T && T.prep ? prepsToday().filter(p => (p.parts || []).some(pt => pt.prepTree === T.name)).sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : 0))[0] || null : null);
@@ -4308,7 +4387,7 @@ const prepFor = T => (T && T.prep ? prepsToday().filter(p => (p.parts || []).som
 const dayNewLimit = () => {
   const dl = daily(), now = allDueN();
   if (dl.dueAt0 == null) { dl.dueAt0 = now; saveMeta(); }
-  return CD.budget({ limit: newLimit(), dueNow: Math.min(dl.dueAt0, now) }).limit;
+  return CD.budget({ limit: dayLimit(), dueNow: Math.min(dl.dueAt0, now) }).limit;
 };
 // an undated prep tree's moves still to come today (its 10 come first)
 function prepPending(eff) {
@@ -4326,6 +4405,7 @@ const gradeCard = (T, id, G, dueToday = false) => { const m = cardsOf(T); if (!m
 // Cards for every learned piece of this profile's trees: moves old progress over once, then fills in cards for lines that grew.
 function ensureCards() {
   if (!hasRep() || S.loadError) return;
+  applyResets();
   const trees = allTrees().map(T => ({ key: T.key, P: T.P, side: T.side, reg: regOf(T) }));
   const r = CD.ensureCards({ trees, deck: S.deck, cards: S.cards, cardsV: S.meta.cardsV === 1 || Object.keys(S.cards).length ? 1 : undefined, ...nowCtx() });
   for (const k of r.changed) saveCards(TREES[k]);
@@ -4439,13 +4519,15 @@ function vTree(T, { show = '' } = {}) {
   const pendInline = 2 + chapters.length + (main ? 1 : 0) + (quiet ? 1 : 0) + 1 <= 12;
   const parked = T.parked ? `<details class="tgroup" id="parked"><summary><b>The Alapin (2.c3)</b><span class="tag">Off</span></summary><p class="note" style="margin:8px 0">Nothing from these lines comes up. Your progress is saved. To switch them back on: <a href="#openings">Openings</a>.</p><div class="list">${T.parked.map(P => `<a class="item" href="#${T.line}-${P.id}"><span><b>${esc(P.name)}</b></span>${pieceItem(P) ? '<span class="tag win">Learned</span>' : ''}</a>`).join('')}</div></details>` : '';
   const facts = trees.map(t => `<p class="opfacts">${trees.length > 1 ? `<b>${esc(t.name)}</b>` : ''}<span>you play ${t.you}</span>${treeCost(t).map(x => `<span>${esc(x)}</span>`).join('')}</p>`).join('');
-  view.innerHTML = openingHtml({ key: T.key, title: T.name, backLabel: trNow('Back'), done, total, due: dueN, pend: pendInline ? pendHtml : '', chapters, main, quiet, reason,
-    more: `${pendInline ? '' : pendHtml}${facts}${parked}${trees.map(treeReport).join('')}`, moreOpen: opOpen().has(`${T.key}:more`) });
+  view.innerHTML = openingHtml({ key: T.key, title: T.name, backLabel: trNow('Back'), done, total, due: dueN, pend: resetNotice(trees) + (pendInline ? pendHtml : ''), chapters, main, quiet, reason,
+    more: `${pendInline ? '' : pendHtml}${facts}${parked}${resetRow(trees)}${trees.map(treeReport).join('')}`, moreOpen: opOpen().has(`${T.key}:more`) });
   keepOpen(T.key);
   // the chapter the address names, when it is far down the page (chapters above it left open): in view, after route()'s scroll to the top
   if (show) requestAnimationFrame(() => { const d = view.querySelector(`details[data-ch="${show}"]`); if (d && d.getBoundingClientRect().top > window.innerHeight / 2) d.scrollIntoView({ block: 'start' }); });
   view.querySelector('.t2back').onclick = () => (S.navDepth > 0 ? history.back() : go('openings'));
   const keys = trees.map(t => t.key);
+  if ($('#opreset')) $('#opreset').onclick = () => resetSheet(keys);
+  if ($('#opundo')) $('#opundo').onclick = () => bringBack(S.opJust.keys);
   if ($('#rev')) $('#rev').onclick = () => reviewMoves({ treeKeys: keys });
   if ($('#chk')) $('#chk').onclick = ev => { ev.preventDefault(); reviewMoves({ treeKeys: keys, pending: true }); };
   if ($('#learn')) $('#learn').onclick = () => startLearn(next);
@@ -5065,6 +5147,8 @@ function piece(P0, mode, done) {
   let round = 'guided', k = 0, errors = 0, quizDone = false, quizOn = false, asking = false; // asking: a question is open (no analysis meanwhile)
   // after any slip, the new moves have to be played clean twice in a row
   let slipped = false, streak = 0, leadSlips = 0;
+  // a line he had learned before he started the opening over: from memory at once, and one clean run is enough; after a slip it is taught as a new one
+  let knew = mode === 'learn' && oldLines(T).has(P0.id); if (knew) round = 'memory';
   const NEED = 2;
   view.innerHTML = bsHtml(topbar(P.name, { sub: `You play ${T.you}`, close: T.route }),
     { nav: navHtml(), extra: `<p class="linemoves br" id="lm">${moves.map((m, n) => `<span data-n="${n}"></span>`).join(' ')}</p>`, small: '<span id="phase"></span>' });
@@ -5082,7 +5166,7 @@ function piece(P0, mode, done) {
   const toStart = async () => { k = round === 'guided' ? 0 : memStart(); await board.set(fenAt(k), false); if (k > 0) board.lastMove(ucis[k - 1]); };
   const phase = () => {
     if ($('#leadtog')) $('#leadtog').hidden = round === 'guided'; // the toggle matters from the memory round on
-    $('#phase').textContent = round === 'guided' ? 'Step 1 of 3: learn it.'
+    $('#phase').textContent = knew ? 'You learned this line before: play it from memory.' : round === 'guided' ? 'Step 1 of 3: learn it.'
       : slipped || streak ? `From memory: ${streak} of ${NEED} clean in a row.` : 'Step 2 of 3: from memory.';
   };
   const paint = () => {
@@ -5199,13 +5283,20 @@ function piece(P0, mode, done) {
       $('#go2').onclick = async () => { $('#act').innerHTML = ''; $('#why').innerHTML = ''; await toStart(); step(); };
       await toStart();
     };
+    if (knew && errors) { // not remembered: the usual three steps
+      const n = errors; knew = false; round = 'guided'; errors = 0; leadSlips = 0; phase();
+      bsSet(view, 'ask', { say: '', why: '', act: btns(['go2', 'Start']) }); say(`${n} slip${n > 1 ? 's' : ''}. Learn it again.`, 'bad');
+      $('#go2').onclick = async () => { $('#act').innerHTML = ''; await toStart(); step(); };
+      await toStart();
+      return;
+    }
     if (errors) { slipped = true; streak = 0; return again(`${errors} slip${errors > 1 ? 's' : ''}. Back to 0 of ${NEED}: once more, from memory.`, 'bad'); }
     streak++; sfx.good();
-    if (streak < NEED) return again(`Clean! ${streak} of ${NEED} in a row.`, 'ok');
+    if (!knew && streak < NEED) return again(`Clean! ${streak} of ${NEED} in a row.`, 'ok');
     planStep();
   }
   function planStep() {
-    $('#phase').textContent = 'Step 3 of 3: the plan.';
+    $('#phase').textContent = knew ? 'Last: the plan.' : 'Step 3 of 3: the plan.';
     bsSet(view, 'ask', { say: '', why: `<div class="helpbox"><p>${esc(P.plan.text)}</p></div>`, act: btns(['pq', 'Check the plan']) }); bare(true); say('Clean from memory!', 'ok');
     $('#pq').onclick = () => quiz({ q: P.plan.q, options: P.plan.options, answer: P.plan.answer }, () => {
       // the marker says the piece is learned; the moves of its whole line that are not cards yet become cards (a second look in 30 minutes)
@@ -5221,7 +5312,7 @@ function piece(P0, mode, done) {
   }
   phase();
   wireLead(() => { paint(); if (round !== 'guided' && !leadMe() && k < newFirst && k % 2 === mine && board.inputOn && !asking) { board.disable(); board.clearArrows(); step(); } }); // switched to "Played for me" at a lead-in move: it plays itself
-  step();
+  if (knew) toStart().then(() => { if (sidP === SID) step(); }); else step();
 }
 
 /* ---- find his reply: your own blunders, seen from his side ---- */
@@ -11383,7 +11474,7 @@ async function bootWarm(rep, url) {
   }
   step('');
   // for the browser tests, on localhost ?dev only: the state and the card functions
-  if (location.hostname === 'localhost' && /dev/.test(location.search)) Object.assign(window.__ct ||= { }, { store, setupScreen: vWelcome, swapCourse, lessonFinish, lessonDue, punServes, positionCandidates, convRecSync, convBad, punRun, punPick, punDue, punState, convPoolNow, ensureConvOk, convRec, convPick: punPick, finishCourse, convertCandidates, swapRun, swapMig, weakSpots, swapBuilt, swapPoolNow, swapPick, swapDue, swapState, bcCounts, bcPick, bcDue, bcPoolNow, drillState, S, CD, TREES, activeTrees, prepTrees, allTrees, planTrees, prepOn, allDueN, regOf, cardsOf, treeDue, nowCtx, daily, learnBlock, newMovesLeft, dayNewLimit, treeBudget, lastGameUnreviewed, pieceItem, treeNext, PL, paceStart, paceStop, dayHours, caroMatch, bossCandidates, reviewMoves, PREF, engineRequests: () => engine.requests(), ana: () => ({ open: !!ANA, now: anaNow() }), engineWaiting: () => engine.waiting(), SP, sparScope, sparTargets, sparPlanScope, learnChain, PR, prepById, prepMake, prepSave, prepReady, scoutKept, focusSpots, focusDone, forceSpots: list => { FORCED_SPOTS = Array.isArray(list) ? list : null; }, ensureCards, bcPuzzles, replyRateLine, focusList, focusGraded, bforceLeft, markSeen, puzState, thrPoolNow, thrDue, thrDay, thrState, thrSearch, thrCatchUp, refMig, thrMissedOpen, thrPickNew, thrDueCount, ownerNow, villainStats, loadSeed, storeGame: g => store.put('games', g.id, gameDoc(g)), thrRunList: list => { S.thrList = list; go('thrdrill-list'); }, snapshot: () => SX.snapshot(saveOf()), saveOf, SX });
+  if (location.hostname === 'localhost' && /dev/.test(location.search)) Object.assign(window.__ct ||= { }, { store, setupScreen: vWelcome, swapCourse, lessonFinish, lessonDue, punServes, positionCandidates, convRecSync, convBad, punRun, punPick, punDue, punState, convPoolNow, ensureConvOk, convRec, convPick: punPick, finishCourse, convertCandidates, swapRun, swapMig, weakSpots, swapBuilt, swapPoolNow, swapPick, swapDue, swapState, bcCounts, bcPick, bcDue, bcPoolNow, drillState, S, CD, TREES, activeTrees, prepTrees, allTrees, planTrees, prepOn, allDueN, regOf, cardsOf, treeDue, nowCtx, daily, learnBlock, newMovesLeft, dayNewLimit, treeBudget, lastGameUnreviewed, pieceItem, treeNext, PL, paceStart, paceStop, dayHours, caroMatch, bossCandidates, reviewMoves, PREF, engineRequests: () => engine.requests(), ana: () => ({ open: !!ANA, now: anaNow() }), engineWaiting: () => engine.waiting(), SP, sparScope, sparTargets, sparPlanScope, learnChain, PR, prepById, prepMake, prepSave, prepReady, scoutKept, focusSpots, focusDone, forceSpots: list => { FORCED_SPOTS = Array.isArray(list) ? list : null; }, ensureCards, startOver, bringBack, resetOf, oldLeft, dayLimit, mergeServer, startLearn, bcPuzzles, replyRateLine, focusList, focusGraded, bforceLeft, markSeen, puzState, thrPoolNow, thrDue, thrDay, thrState, thrSearch, thrCatchUp, refMig, thrMissedOpen, thrPickNew, thrDueCount, ownerNow, villainStats, loadSeed, storeGame: g => store.put('games', g.id, gameDoc(g)), thrRunList: list => { S.thrList = list; go('thrdrill-list'); }, snapshot: () => SX.snapshot(saveOf()), saveOf, SX });
   if (location.hostname === 'localhost' && /dev/.test(location.search)) Object.assign(window.__ct, { RC: RCD, resultScreen, lessonList: () => LESSONS, navState: () => ({ inSession, guard: !!S.guard, ana: !!ANA, depth: S.navDepth || 0 }) }); // dev only: the end screens' coach and confetti (e2e/artwire.mjs)
   if (location.hostname === 'localhost' && /dev/.test(location.search)) Object.assign(window.__ct, { skillData: () => skillData(), skillFacts: () => S.skf, SKQ, setSkill, skillWeekCheck, skillClear: () => { S.skf = {}; skillDirty(); for (const g of S.games) setSkill(g); }, skillSetWeek: sw => { S.meta.skillWeek = sw; saveMeta(); }, skillPlanEntry: () => skillPlanEntry(focusSpots()) }); // dev only: the skills (e2e/skills.mjs)
   if (!USER) await decideUser();

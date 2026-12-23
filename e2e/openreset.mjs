@@ -1,0 +1,111 @@
+// Starting openings over (js/openreset.js) on a backup (CT_BACKUP, memory mode), phone and the wide computer, English and Hebrew: the row under
+// More, the sheet, what goes to zero and what does not, a device that still has the old progress, a line learned again on the other device, the
+// day's new moves, a line he knew before played from memory (clean: learned; a slip: taught), Undo and Bring back.
+//   CT_BACKUP=... CT_E2E=openreset node e2e/run.mjs   (CT_ONLY=phone-en picks devices; CT_SHOTS=<dir> saves the screens)
+import { existsSync } from 'node:fs';
+import { launch, openApp, loadBackup, errors, visibleEnglish, opponentNames } from './helpers.mjs';
+
+const DEVICES = [['phone-en', true, 'en'], ['phone-he', true, 'he'], ['wide-en', false, 'en'], ['wide-he', false, 'he']];
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+
+export async function openreset({ url, browser }) {
+  let fails = 0;
+  const check = (name, ok, extra = '') => { if (!ok) fails++; console.log(`${ok ? 'PASS' : 'FAIL'}  ${name}${ok || !extra ? '' : '  <= ' + String(extra).replace(/\n/g, ' | ').slice(0, 400)}`); };
+  const backup = process.env.CT_BACKUP && existsSync(process.env.CT_BACKUP) ? process.env.CT_BACKUP : null;
+  if (!backup) { console.log('openreset: CT_BACKUP is not set'); return 1; }
+  const only = process.env.CT_ONLY ? process.env.CT_ONLY.split(',') : null, shots = process.env.CT_SHOTS;
+  for (const [dev, phone, lang] of DEVICES) {
+    if (only && !only.includes(dev)) continue;
+    const en = lang === 'en', { page, close } = await launch({ phone, wide: !phone, lang, baseURL: url, browser }), errs = errors(page), ign = [...opponentNames(), 'chess.com', 'lichess'];
+    const go = async (h, ms = 900) => { await page.evaluate(() => { location.hash = 'today'; }); await sleep(350); await page.evaluate(x => { location.hash = x; }, h); await sleep(ms); };
+    const tap = async sel => { await page.waitForSelector(sel, { timeout: 8000 }); await page.evaluate(q => document.querySelector(q)?.scrollIntoView({ block: 'center' }), sel); await sleep(150); if (phone) await page.tap(sel); else await page.click(sel); };
+    const snap = async (name, fullPage = false) => { if (shots) await page.screenshot({ path: `${shots}/openreset-${dev}-${name}.png`, fullPage }); };
+    const more = async () => { if (!(await page.$eval('#opmore', d => d.open))) { await tap('#opmore > summary'); await sleep(300); } };
+    const noEnglish = async (what, root) => { if (en) return; const left = (await visibleEnglish(page, ign, root)).filter(x => !/^[\w-]+$/.test(x)); check(`${dev} ${what}: no English left`, !left.length, JSON.stringify(left.slice(0, 6))); };
+    // per tree: lines learned, cards, lines known before and still to learn again
+    const state = () => page.evaluate(() => { const c = window.__ct; return Object.fromEntries(c.allTrees().filter(t => !t.prep).map(t => [t.key, { lines: t.P.filter(c.pieceItem).length, cards: Object.keys(c.cardsOf(t)).length, old: c.oldLeft(t), reset: !!c.resetOf(t) }])); });
+    try {
+      await openApp(page, 'today'); await loadBackup(page, backup); errs.clear();
+      await page.evaluate(async () => { window.__Chess = (await import('/lib/chess.js')).Chess; });
+      // a second opening with learned lines (the backup may have one only), and what of the backup's lines no opening has any more
+      console.log('     lines in the backup, and those in today\'s openings:', await page.evaluate(() => { const c = window.__ct, it = Object.values(c.S.deck).filter(x => x.kind === 'caro2'); return `${it.length}, ${it.filter(x => c.allTrees().some(t => [...t.P, ...(t.parked || [])].some(P => P.id === x.piece))).length}`; }));
+      await page.evaluate(() => { const c = window.__ct, T = c.allTrees().find(t => !t.prep && !['white', 'najdorf'].includes(t.key) && !t.P.some(c.pieceItem)); if (!T) return; for (const P of T.P.slice(0, 4)) c.S.deck['k-' + P.id] = { id: 'k-' + P.id, kind: 'caro2', piece: P.id, due: c.localDate ? c.localDate() : '2026-12-01', step: 1, reps: 2, lapses: 0, learnedAt: Date.now() - 40 * 864e5, last: Date.now() - 5 * 864e5 }; c.S.meta.cardsV = 0; c.ensureCards(); });
+      await go('openings');
+      const s0 = await state(), keys = Object.keys(s0).filter(k => s0[k].lines), lim0 = await page.evaluate(() => window.__ct.dayLimit());
+      check(`${dev} the backup has two openings with learned lines`, keys.length >= 2, JSON.stringify(s0));
+      const sur0 = await page.evaluate(() => Object.values(window.__ct.S.deck).filter(x => x.kind !== 'caro2' && x.kind !== 'opundo').length);
+      const saved = await page.evaluate(() => { const c = window.__ct; return JSON.parse(JSON.stringify({ deck: Object.values(c.S.deck), cards: c.S.cards, meta: c.S.meta })); });
+
+      // 1. the row and the sheet
+      await more(); await tap('#opreset'); await sleep(300);
+      const sh = await page.evaluate(() => { const s = document.querySelector('#orsheet'), b = s.querySelector('#orgo').getBoundingClientRect(); return { rows: [...s.querySelectorAll('[data-or]')].map(x => [x.dataset.or, x.checked]), role: s.getAttribute('role'), side: s.querySelector('.sheet').scrollWidth > s.querySelector('.sheet').clientWidth + 1, go: b.height, dir: getComputedStyle(s.querySelector('.sheet')).direction }; });
+      check(`${dev} the sheet lists the openings with progress, all ticked`, sh.role === 'dialog' && sh.rows.length === keys.length && sh.rows.every(r => r[1] && keys.includes(r[0])) && !sh.side && sh.go >= 44 && sh.dir === (en ? 'ltr' : 'rtl'), JSON.stringify(sh));
+      await snap('sheet'); await noEnglish('the sheet', '#orsheet');
+      await page.keyboard.press('Escape'); await sleep(200);
+      check(`${dev} Esc closes it and nothing changed`, !(await page.$('#orsheet')) && JSON.stringify(await state()) === JSON.stringify(s0));
+      await tap('#opreset'); await sleep(200);
+      for (const k of keys) await tap(`[data-or="${k}"]`);
+      check(`${dev} nothing ticked: the button is off`, await page.$eval('#orgo', b => b.disabled));
+      const K = keys.includes('white') ? 'white' : keys[0]; await tap(`[data-or="${K}"]`); await tap('#orgo'); await sleep(500);
+
+      // 2. what went, what stayed
+      const s1 = await state();
+      check(`${dev} the picked opening is at zero`, s1[K].lines === 0 && s1[K].cards === 0 && s1[K].reset && s1[K].old === s0[K].lines, JSON.stringify(s1[K]));
+      check(`${dev} the others are as they were`, Object.keys(s0).filter(k => k !== K).every(k => JSON.stringify(s0[k]) === JSON.stringify(s1[k])), JSON.stringify(s1));
+      check(`${dev} surprises and the rest of the deck are as they were`, sur0 === await page.evaluate(() => Object.values(window.__ct.S.deck).filter(x => x.kind !== 'caro2' && x.kind !== 'opundo').length));
+      check(`${dev} twice the day's new moves while old lines are left`, (await page.evaluate(() => window.__ct.dayLimit())) === 2 * lim0);
+      check(`${dev} the notice with Undo is on the page`, !!(await page.$('#opjust #opundo'))); await page.evaluate(() => scrollTo(0, 0)); await snap('after'); await noEnglish('the page after', '#view');
+      await page.evaluate(() => window.__ct.ensureCards());
+      check(`${dev} loading again does not bring the cards back`, (await state())[K].cards === 0);
+
+      // 3. the server still has the old progress (another device wrote it after the reset): it does not come back, and it is not deleted there
+      await page.evaluate(sv => { const c = window.__ct, st = sv.deck.map(d => ({ ...d, last: Date.now() + 5000 })); c.mergeServer({ meta: { ...sv.meta }, games: [], reviews: [], deck: [...st, ...Object.entries(sv.cards).map(([k, m]) => c.store.packCards(k, m))] }); }, saved);
+      check(`${dev} a device with the old progress does not bring it back`, JSON.stringify((await state())[K]) === JSON.stringify(s1[K]), JSON.stringify(await state()));
+      // and a line learned again there does come in, though this device deleted its old item
+      const again = await page.evaluate(([sv, k]) => { const c = window.__ct, T = c.TREES[k], P = T.P[0], now = Date.now() + 1000; c.mergeServer({ meta: sv.meta, games: [], reviews: [], deck: [{ id: 'k-' + P.id, kind: 'caro2', piece: P.id, due: '2030-01-01', step: -1, reps: 0, lapses: 0, learnedAt: now }] }); const ok = !!c.pieceItem(P); delete c.S.deck['k-' + P.id]; return ok; }, [saved, K]);
+      check(`${dev} a line learned again on the other device comes in`, again);
+
+      // 4. a line he knew: from memory at once; a slip teaches it, a clean run is enough
+      const open = () => page.evaluate(k => { const c = window.__ct; c.startLearn(c.treeNext(c.TREES[k])); }, K);
+      const ready = () => page.waitForFunction(() => { const l = window.__ct.line; return document.querySelector('#qopts') || document.querySelector('#qnext') || document.querySelector('#pq') || document.querySelector('#go2') || (l && l.k() < l.moves.length && document.querySelector("#hint") && window.__tb.inputOn); }, null, { timeout: 30000 });
+      await open(); await ready();
+      check(`${dev} an old line starts from memory`, (await page.evaluate(() => window.__ct.line.round())) === 'memory'); await snap('memory'); await noEnglish('the line from memory', '#view');
+      // one step of the line: answers the question, plays the move, or (slip) a wrong one first
+      const drive = async slip => {
+        for (let i = 0; i < 80; i++) {
+          await ready(); await sleep(120);
+          const at = await page.evaluate(() => (document.querySelector('#pq') ? 'plan' : document.querySelector('#go2') ? 'end' : document.querySelector('#qnext') ? 'next' : document.querySelector('#qopts') ? 'quiz' : 'move'));
+          if (at === 'plan' || at === 'end') return at;
+          if (at === 'next') { await page.evaluate(() => document.querySelector('#qnext').click()); continue; }
+          if (at === 'quiz') { await page.evaluate(() => document.querySelector('#qopts button:not([hidden])').click()); await sleep(150); continue; }
+          if (slip) { slip = false; await page.evaluate(() => document.querySelector('#hint').click()); }
+          await page.evaluate(() => { const l = window.__ct.line, c = new window.__Chess(); for (let j = 0; j < l.k(); j++) c.move(l.moves[j]); const m = c.move(l.moves[l.k()]); window.__tb.handle({ type: 'validateMoveInput', squareFrom: m.from, squareTo: m.to }); });
+          await sleep(250);
+        }
+        return 'stuck';
+      };
+      const e1 = await drive(true);
+      check(`${dev} after a slip it is taught as a new line`, e1 === 'end' && (await page.evaluate(() => window.__ct.line.round())) === 'guided', e1); await snap('slip'); await noEnglish('after a slip', '#view');
+      await go('openings'); await open();
+      const e2 = await drive(false); check(`${dev} one clean run from memory is enough`, e2 === 'plan', e2); await snap('plan'); await noEnglish('the plan', '#view');
+      await page.evaluate(() => document.querySelector('#pq').click());
+      for (let i = 0; i < 8 && !(await page.$('#nx')); i++) { await sleep(250); await page.evaluate(() => (document.querySelector('#qnext') || document.querySelector('#qopts button:not([hidden])'))?.click()); }
+      const s2 = await state(); check(`${dev} the line is learned, with cards, and one less is left`, s2[K].lines === 1 && s2[K].cards > 0 && s2[K].old === s1[K].old - 1, JSON.stringify(s2[K]));
+
+      // 5. Bring back (the sheet), then a reset from the opening's own page and Undo
+      await go('openings'); await more(); await tap('#opreset'); await sleep(300); await snap('sheet-back'); await noEnglish('the sheet with Bring back', '#orsheet');
+      await tap(`[data-orback="${K}"]`); await sleep(500);
+      const s3 = await state(); check(`${dev} Bring back gives the old lines and cards back`, s3[K].lines === s0[K].lines && s3[K].cards >= s0[K].cards && !s3[K].reset && !s3[K].old, JSON.stringify([s0[K], s3[K]]));
+      check(`${dev} the usual number of new moves again, and no kept copy`, (await page.evaluate(() => [window.__ct.dayLimit(), Object.values(window.__ct.S.deck).filter(x => x.kind === 'opundo').length].join())) === `${lim0},0`);
+      await go(await page.evaluate(k => window.__ct.TREES[k].route, K)); await more(); await tap('#opreset'); await sleep(200);
+      check(`${dev} from an opening's page only that opening is ticked`, JSON.stringify(await page.evaluate(() => [...document.querySelectorAll('[data-or]')].filter(x => x.checked).map(x => x.dataset.or))) === JSON.stringify([K]));
+      await tap('#orgo'); await sleep(500); await page.evaluate(() => scrollTo(0, 0)); await snap('tree-after'); await noEnglish('the opening after', '#view');
+      check(`${dev} its page is at zero, with Undo`, (await state())[K].lines === 0 && !!(await page.$('#opundo')));
+      await tap('#opundo'); await sleep(500);
+      const s4 = await state(); check(`${dev} Undo gives it all back`, JSON.stringify(s4[K]) === JSON.stringify(s3[K]) && !(await page.$('#opundo')), JSON.stringify(s4[K]));
+      check(`${dev} no errors`, !errs.list.length, JSON.stringify(errs.list.slice(0, 3)));
+    } catch (e) { check(`${dev} ran to the end`, false, e.stack || e); await snap('crash'); }
+    await close();
+  }
+  return fails;
+}

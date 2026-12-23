@@ -47,6 +47,13 @@ follow lines: after a line is learned or reviewed, at most one due surprise that
 (`followUp`, `S.meta.daily.surFollow`); nothing counts them as due anywhere, and `#surprise` still asks all due ones. Tests: `tests/openpage.test.mjs`,
 `e2e/openings4.mjs` (`CT_E2E=openings4`, needs `CT_BACKUP`; `CT_SHOTS=<dir>` saves every screen).
 
+Starting an opening over ("Start over" under More; `js/openreset.js`, wiring in `js/app.js` under "an opening started over", `tests/openreset.test.mjs`,
+`e2e/openreset.mjs`): the picked openings lose their learned lines and move cards. `S.meta.opReset[<tree>] = { at, start, undone }` is the record (the key ends in
+`-s` for the starter repertoire); anything of that opening learned at or before `at` is dropped on every device (`applyResets`, `pruneResets`), in memory only, so
+a stale device cannot bring it back and nothing learned again is deleted. What went is kept 90 days in the deck document `opundo-<tree>` ("Undo" right after,
+"Bring back" in the sheet). While lines he knew are left, the day's new moves are doubled and the young-opening cap is off; such a line starts from memory, one
+clean run and the plan question learn it again, and a slip teaches it as a new line.
+
 ## The starter repertoire
 
 What a profile with no trees of its own gets, and what a friend at about 1000 starts with (spec: `docs/specs/2026-12-22-starter-repertoire.md`).

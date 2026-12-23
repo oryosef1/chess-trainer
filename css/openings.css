@@ -107,3 +107,8 @@ main:has(> .t2.opp){padding:8px 16px env(safe-area-inset-bottom)}
   .t2.op[data-page=openings] :is(.opmore,.t2act){width:100%;max-width:1080px;align-self:flex-start}
 }
 @media (max-width:700px){.bs .lmore :is(button,a,summary){scroll-margin-top:58vh;scroll-margin-bottom:14vh}}   /* (as .opn in base.css: between the board and the buttons) */
+/* starting openings over (js/openreset.js) */
+.orsheet .orgone{gap:12px;min-height:56px}
+.orsheet .orgone>span{flex:1;min-width:0}
+.orsheet .orgone button{flex:none;min-height:44px}
+.orsheet h3{margin:16px 0 8px}

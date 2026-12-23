@@ -78,6 +78,10 @@ function mg(path, b, o, t) {
     else out.today = Math.max(num(o.today), num(t.today));
     return out;
   }
+  if (/^opReset\.[^.]+$/.test(path) && isObj(o) && isObj(t)) { // an opening started over (js/openreset.js): the later time, whole; the same one brought back on one side stays so
+    if (num(o.at) !== num(t.at)) return num(o.at) > num(t.at) ? o : t;
+    return o.undone || t.undone ? { ...o, undone: true } : o;
+  }
   if (path === 'daily' && isObj(o) && isObj(t) && o.date !== t.date) return String(o.date) > String(t.date) ? o : t; // (another day: the later day's record is the day)
   if (path === 'weekGoal' && isObj(o) && isObj(t) && o.week !== t.week) return String(o.week) > String(t.week) ? o : t; // (the later week's goal, whole)
   if (Array.isArray(o) && Array.isArray(t)) return union(o, t);
