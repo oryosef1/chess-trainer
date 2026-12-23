@@ -51,8 +51,13 @@ jobs:
       - name: Install Stockfish
         if: steps.key.outputs.have == 'true'
         run: |
-          sudo apt-get update -qq
-          sudo apt-get install -y -qq stockfish
+          # Ubuntu's mirror sometimes hangs (2026-12-23: 28 minutes, the whole job): each try gets 90 seconds, then it starts over
+          ok=
+          for i in 1 2 3; do
+            if sudo timeout -k 5 90 apt-get update -qq && sudo timeout -k 5 90 apt-get install -y -qq stockfish; then ok=1; break; fi
+            echo "try $i did not finish"; sleep 5
+          done
+          [ -n "$ok" ]
           printf 'uci\nquit\n' | /usr/games/stockfish | head -n 1
 
       - name: Install the job's packages
