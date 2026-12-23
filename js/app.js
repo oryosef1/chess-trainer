@@ -13,7 +13,7 @@ import { weekOf, weekAt, argOfKey, keyOfArg, weekGames, roastWeek, labelsOf, lab
 import { stat as RSTAT } from './roasttext.js';
 import { classifyGame, classifyGameAsync, setFensFrom, recheckPlies, fensOf, goodMoves, uciToSan, pvToSan, winFor, resultScore, KINDS, nullMoveFen, PIECE_NAME, pvLoss, pvGain, evalText, attacksFrom, CLSV, wantGame, threefold, captureNet, takenOf, RECHECK_RULE, creditOf, spotKey, replayLine } from './core.js';
 import { keyReview } from './keyrevui.js'; // the game review's start, key moments and end (js/keyrevui.js)
-import { bsHtml, bsSet, btns, showLine, menuHtml, installMenu, barFit, barPlace, moveSay, solveSay, oneSentence, concrete, menuAdd, moreBox, wireMore, oneLine, words } from './bscreen.js';
+import { bsHtml, bsSet, btns, showLine, menuHtml, installMenu, barFit, barPlace, moveSay, solveSay, oneSentence, concrete, menuAdd, moreBox, wireMore, onMore, oneLine, words } from './bscreen.js';
 import { dropLine, dangerOf, winningWords, refuteOk, quizPly, otherLineWith } from './truth.js';
 import { ANAV, repairGame } from './pv.js';
 import { narrate, explain, explainBetter, lessBest, whyNotText } from './explain.js';
@@ -3024,7 +3024,8 @@ function boardDemo(el, { start, moves, me, firstLast = null, notes = null, marks
   const c = new Chess(start);
   for (const u of moves) { try { c.move({ from: u.slice(0, 2), to: u.slice(2, 4), promotion: u[4] || 'q' }); steps.push(c.fen()); played.push(u); } catch (err) { break; } }
   const sans = pvToSan(start, played, played.length);
-  el.innerHTML = `<div class="demo"><button type="button" class="dp" aria-label="Back">◀</button><span class="di"></span><button type="button" class="dn" aria-label="Forward">▶</button></div><p class="soft dt"></p>`;
+  el.innerHTML = `<div class="demo"><button type="button" class="dp" aria-label="Back">◀</button><span class="di">0 of ${played.length}</span><button type="button" class="dn" aria-label="Forward">▶</button></div><p class="soft dt"></p>`;
+  el.querySelector('.dp').disabled = true; el.querySelector('.dn').disabled = !played.length; // (before its first draw)
   let k = 0;
   const d = { el, start, steps, played, k: 0, from };
   const draw = async n => {
@@ -3046,6 +3047,19 @@ function boardDemo(el, { start, moves, me, firstLast = null, notes = null, marks
   el.querySelector('.dp').onclick = () => draw(k - 1);
   el.querySelector('.dn').onclick = () => draw(k + 1);
   return draw;
+}
+
+// Why a move he just played is worse than the best one, from two searches: `mine` (the position before it: { b, l }) and `reply` (the first line
+// of the position after it). -> { why: the reasons, pv: the line that shows them, better: why the best move is better, bestSan }
+function moveWhy({ before, after, uci, san, mine, reply, me }) {
+  const best = mine.l[0].pv[0], bestSan = uciToSan(before, best), lines = reply.pv || [], isBest = best === uci;
+  const mini = { startFen: before, color: me, san: [san], uci: [uci], clk: [], tc: '0', ev: [mine, { b: lines[0], l: [reply] }] };
+  const ev = isBest ? null : classifyGame(mini).events[0], t = ev ? explain(mini, ev) : null;
+  let why = t ? t.lines.filter(l => !/not counted/.test(l)) : [];
+  if (!why.length && lines.length) why = [[`After ${san}, his best answer is ${uciToSan(after, lines[0])}, and your position gets worse:`, `${evalWords(reply)}.`]];
+  const nx = narrate(after, lines, me, 16, takenOf(before, uci)), pv = lines.slice(0, nx.loss >= 1 && nx.end >= 0 ? Math.min(12, Math.max(4, nx.end + 2)) : 4);
+  const better = isBest ? [] : explainBetter({ fenBefore: before, best, betterLine: mine.l[0].pv, betterEval: mine.l[0], me, afterBadLine: reply, punishFirst: pv[0], punishSan: pv[0] ? uciToSan(after, pv[0]) : '', fenAfterBad: after });
+  return { why, pv, better, bestSan };
 }
 
 /* ---- play it out: free play against the engine from any position ---- */
@@ -3162,13 +3176,7 @@ function playOut({ startFen, color, lastUci = null, title = 'Play it out', onExi
   function holdWhy() {
     const last = holdLog[holdLog.length - 1]; if (!last || !last.reply.l.length || !last.mine.l.length) return;
     const top = holdLog.reduce((a, b) => (b.w0 - b.w1 > a.w0 - a.w1 ? b : a), last), x = top.w0 - top.w1 >= last.w0 - last.w1 + 8 ? top : last;
-    const best = x.mine.l[0].pv[0], bestSan = uciToSan(x.before, best), lines = x.reply.l[0].pv || [], isBest = best === x.uci;
-    const mini = { startFen: x.before, color, san: [x.san], uci: [x.uci], clk: [], tc: '0', ev: [x.mine, { b: lines[0], l: [x.reply.l[0]] }] };
-    const ev = isBest ? null : classifyGame(mini).events[0], t = ev ? explain(mini, ev) : null;
-    let why = t ? t.lines.filter(l => !/not counted/.test(l)) : [];
-    if (!why.length && lines.length) why = [[`After ${x.san}, his best answer is ${uciToSan(x.after, lines[0])}, and your position gets worse:`, `${evalWords(x.reply.l[0])}.`]];
-    const nx = narrate(x.after, lines, color, 16, takenOf(x.before, x.uci)), pv = lines.slice(0, nx.loss >= 1 && nx.end >= 0 ? Math.min(12, Math.max(4, nx.end + 2)) : 4);
-    const better = isBest ? [] : explainBetter({ fenBefore: x.before, best, betterLine: x.mine.l[0].pv, betterEval: x.mine.l[0], me: color, afterBadLine: x.reply.l[0], punishFirst: pv[0], punishSan: pv[0] ? uciToSan(x.after, pv[0]) : '', fenAfterBad: x.after });
+    const { why, pv, better, bestSan } = moveWhy({ before: x.before, after: x.after, uci: x.uci, san: x.san, mine: x.mine, reply: x.reply.l[0], me: color });
     $('#help').innerHTML = `<div class="helpbox warn">${x === last ? '' : `<p>${esc(CT.holdCost(x.san, Math.round(x.w0), Math.round(x.w1)))}</p>`}<p><b>Why ${esc(x.san)} doesn't work</b></p>${why.map(sentences).join('')}${pv.length ? '<div id="demoBad"></div>' : ''}</div>
       ${better.length ? `<div class="helpbox"><p><b>Why ${esc(bestSan)} was better</b></p>${better.map(l => `<p>${esc(l)}</p>`).join('')}<div id="demoGood"></div></div>` : ''}
       <div class="row"><button type="button" class="alt" id="holdretry">${esc(CT.holdRetry(x.san))}</button></div>`;
@@ -7092,6 +7100,7 @@ function showBelowBoard(el) {
   }
   window.scrollTo({ top: Math.max(0, target.getBoundingClientRect().top + window.scrollY - h - 12), behavior: 'smooth' });
 }
+onMore(view => showBelowBoard(view.querySelector('#msg'))); // "Show me" opens the rows: the answer is read from its first word, not cut under the board
 // Drills that don't change the address get a history entry, so the phone's Back gesture returns to the page you came from
 // How many app pages are behind this one: kept in history.state ({ d }), so a reload, a popstate or a replace cannot make it drift
 // (counting events did: a Back made the top-bar ‹ call history.back() on the first entry and close the app)
@@ -7861,14 +7870,14 @@ function thrStop(it, g, { T0, F, deep, ok1, mult, secs, replay, onGraded, onNext
     $('#msg').className = 'msg'; $('#msg').textContent = TT.checking;
     const r1 = deep ? await deep : null; if (sid !== SID) return;
     const R = (g.thr.p[it.ply] || {}).r, sets = [r1 && r1.l && r1.l.length ? r1.l : null, Array.isArray(R) && R.length ? R : null].filter(Boolean);
-    let best = null, bestUci = null; for (const ls of sets) { const w = winFor(ls[0], me); if (best == null || w > best) { best = w; bestUci = ls[0].pv[0]; } }
+    let best = null, bestUci = null, top = null; for (const ls of sets) { const w = winFor(ls[0], me); if (best == null || w > best) { best = w; bestUci = ls[0].pv[0]; top = ls; } }
     const u4 = uci.slice(0, 4), c = new Chess(fen); let m = null; try { m = c.move({ from: uci.slice(0, 2), to: uci.slice(2, 4), promotion: uci[4] || 'q' }); } catch (e) { m = null; }
     if (!m) { done = false; board.enable(me); return; }
-    let w = null, line = null;
-    for (const ls of sets) { const hit = ls.find(l => l.pv[0].slice(0, 4) === u4); if (hit && (w == null || winFor(hit, me) > w)) { w = winFor(hit, me); line = hit.pv; } }
+    let w = null, line = null, reply = null; // reply: his best answer to the move, as a line of the position after it
+    for (const ls of sets) { const hit = ls.find(l => l.pv[0].slice(0, 4) === u4); if (hit && (w == null || winFor(hit, me) > w)) { w = winFor(hit, me); line = hit.pv; reply = { ...hit, pv: hit.pv.slice(1) }; } }
     if (w == null) { // a move in neither: one search after it, at the same budget
       if (c.isCheckmate()) { w = 100; line = [uci]; } else if (c.isGameOver()) { w = 50; line = [uci]; }
-      else { const r = await thrEngine(c.fen(), { nodes: engine.budget('deep'), multipv: 1 }).catch(() => null); if (sid !== SID) return; if (r && r.l && r.l.length) { w = winFor(r.l[0], me); line = [uci, ...r.l[0].pv]; } }
+      else { const r = await thrEngine(c.fen(), { nodes: engine.budget('deep'), multipv: 1 }).catch(() => null); if (sid !== SID) return; if (r && r.l && r.l.length) { w = winFor(r.l[0], me); line = [uci, ...r.l[0].pv]; reply = r.l[0]; } }
     }
     if (best == null) best = w;
     const rr = replayLine(c.fen(), T0.pv, me), dealt = !(rr.n >= 1 && (rr.loss >= 2 || rr.mate));
@@ -7890,18 +7899,23 @@ function thrStop(it, g, { T0, F, deep, ok1, mult, secs, replay, onGraded, onNext
         else if (k === 'take') rows.push(TT.wayTake(san));
       }
     } else {
-      const bestSan = bestUci ? uciToSan(fen, bestUci) : null, reply = line && line[1] ? uciToSan(c.fen(), line[1]) : F.threatSan;
-      said = dealt && bestSan && w != null ? TT.half2(san, bestSan, Math.round(best), Math.round(w)) : TT.notDealt(san, reply);
+      const bestSan = bestUci ? uciToSan(fen, bestUci) : null;
+      said = dealt && bestSan && w != null ? TT.half2(san, bestSan) : TT.notDealt(san, line && line[1] ? uciToSan(c.fen(), line[1]) : F.threatSan);
     }
     bsSet(view, ok2 ? 'right' : 'wrong', { say: said });
-    rows.push(thrGameRow(it, F));
-    if (!ok && !replay) rows.push(TT.comesBack);
+    // a worse move: why, at once (the first reason) and in full behind "Show me", each half with its line on the board
+    const W = !ok2 && top && reply && reply.pv.length && !m.san.includes('#') ? moveWhy({ before: fen, after: c.fen(), uci, san, mine: { b: bestUci, l: top }, reply, me }) : null;
+    const flat = W ? W.why.map(l => [].concat(l).join(' ')) : [], one = flat.findIndex(concrete), lead = flat.length ? flat[Math.max(0, one)] : '';
+    const last2 = [...(!ok2 && w != null && bestUci ? [TT.odds(uciToSan(fen, bestUci), Math.round(best), Math.round(w))] : []), thrGameRow(it, F), ...(!ok && !replay ? [TT.comesBack] : [])];
     onGraded(ok, ok1 ? 1 : mult, { s1: ok1, s2: ok2, secs });
-    $('#why').innerHTML = moreBox(`<div class="helpbox ${ok2 ? '' : 'warn'}">${rows.map(t => `<p>${esc(t)}</p>`).join('')}<div id="sd"></div></div>`);
+    rows.push(...(flat[0] === lead ? flat.slice(1) : flat)); // (a line told move by move keeps all its steps)
+    const good = W && W.better.length ? `<div class="helpbox"><p><b>Why ${esc(W.bestSan)} was better</b></p>${W.better.map(t => `<p>${esc(t)}</p>`).join('')}<div id="sd2"></div></div>` : '';
+    $('#why').innerHTML = `${lead ? `<p class="lead">${esc(lead)}</p>` : ''}${moreBox(`<div class="helpbox ${ok2 ? '' : 'warn'}">${rows.map(t => `<p>${esc(t)}</p>`).join('')}<div id="sd"></div></div>${good}<p class="bsmall">${last2.map(t => `<span>${esc(t)}</span>`).join(' ')}</p>`)}`;
     await board.set(fen, false); if (sid !== SID) return; board.lastMove(last);
-    if (line && line.length > 1) boardDemo($('#sd'), { start: fen, moves: line.slice(0, 6), me, firstLast: last })(0);
-    else board.arrow(uci, ok2 ? 'good' : 'bad');
-    if (!ok2 && bestUci) board.arrow(bestUci, 'good');
+    if (good) boardDemo($('#sd2'), { start: fen, moves: top[0].pv.slice(0, 6), me, firstLast: last });
+    if (line && line.length > 1) boardDemo($('#sd'), { start: fen, moves: W ? [uci, ...W.pv] : line.slice(0, 6), me, firstLast: last });
+    // the board after the answer: his move in red, the better one in green
+    if (ok2) board.arrow(uci, 'good'); else { board.arrow(uci, 'bad'); if (bestUci) board.arrow(bestUci, 'good'); }
     $('#act').innerHTML = btns(['more', 'Show me', 'alt'], ['nx', esc(TT.next)]); $('#nx').onclick = onNext; wireMore(view, true);
     showBelowBoard($('#msg'));
   }
@@ -11223,12 +11237,12 @@ async function runImport2(text, li = null) {
 function asIs(text) { const b = document.createElement('bdi'); b.dataset.notr = ''; b.textContent = text; return b; }
 function statusLine() {
   let el = document.getElementById('savestate');
-  if (!el) { el = document.createElement('p'); el.id = 'savestate'; el.className = 'savestate'; el.setAttribute('role', 'status'); document.body.appendChild(el); keepOff(el, BOARDS, CONTROLS); }
+  if (!el) { el = document.createElement('p'); el.id = 'savestate'; el.className = 'savestate'; el.setAttribute('role', 'status'); document.body.appendChild(el); keepOff(el, BOARDS, `${CONTROLS}, .bs .bsay > *`); }
   return el;
 }
 store.onSaveState((n, err) => {
   const el = statusLine();
-  if (err && n > 0) { el.textContent = (err.code === 'invalid_argument' || err.code === 'quota_exceeded') ? (legacyNow() ? "Couldn't save. Send Claude a screenshot." : "Couldn't save. Try again later.") : "Couldn't save just now. Retrying by itself…"; el.append(asIs(` (${err.code || err.message})`)); el.className = 'savestate bad'; }
+  if (err && n > 0) { el.textContent = /^(invalid.argument|quota.exceeded|resource.exhausted)$/.test(err.code || '') ? (legacyNow() ? "Couldn't save. Send Claude a screenshot." : "Couldn't save. Try again later.") : "Couldn't save just now. Retrying by itself…"; el.append(asIs(` (${err.code || err.message})`)); el.className = 'savestate bad'; }
   else if (n > 0) { el.textContent = 'Saving…'; el.className = 'savestate'; }
   else { el.textContent = 'Saved'; el.className = 'savestate ok'; const t = Date.now(); el.dataset.t = t; setTimeout(() => { if (el.dataset.t === String(t)) el.textContent = ''; }, 1500); }
 });

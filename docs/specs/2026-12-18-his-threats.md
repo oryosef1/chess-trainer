@@ -207,7 +207,8 @@ has its own Hebrew key for each of the five, and `allSamples()` lists all of the
 | Way: block | {san} blocks the line. | {san} חוסם את הקו. |
 | Way: take the attacker | {san} takes the piece that attacks. | {san} אוכל את הכלי שתוקף. |
 | Not dealt with | {san} does not deal with it: he plays {t}. | {san} לא מטפל בזה: הוא משחק {t}. |
-| Half right | {san} deals with it, but {best} is better: {a}% for you against {b}%. | {san} מטפל בזה, אבל {best} טוב יותר: {a}% בשבילך לעומת {b}%. |
+| Half right | {san} deals with it, but {best} is better. | {san} מטפל בזה, אבל {best} טוב יותר. |
+| Half right or wrong: then the first reason, and behind "Show me" all of them, his line, why {best} was better and its line, and last: | With {best} your winning chances are {a}%, with your move {b}%. | עם {best} סיכויי הניצחון שלך הם {a}%, עם המסע שלך {b}%. |
 | His game, missed | In the game you played {san}, and he answered {t}. | במשחק שיחקת {san}, והוא ענה {t}. |
 | His game, seen | In the game you dealt with it: {san}. | במשחק טיפלת בזה: {san}. |
 | End of session | Before every move: what does his last move want? | לפני כל מסע: מה המסע האחרון שלו רוצה? |
