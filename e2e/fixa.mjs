@@ -208,7 +208,13 @@ export async function fixa({ url, browser }) {
         S.deck['sur-t2'] = { id: 'sur-t2', kind: 'sur', fen: f, his: '1.e4', book: '1.d4', tree: 'dragon', gameId: g.id, opp: g.opp, lastUci: 'e2e4', mine: 'f6', due: localDate(), step: -1, reps: 0, lapses: 0 };
         S.surScanned = true;
       });
+      // the engine fails: tried once more by itself, then the card has Try again and Next (never a screen with no way on)
+      await page.evaluate(() => { window.__surN = 0; window.__ct.surEngine = () => { window.__surN++; return Promise.reject(new Error('stopped')); }; });
       await nav(page, 'surprise');
+      await page.waitForSelector('#reload', { timeout: 30000 });
+      check(dev, 'A9 when the engine fails the card has Try again and Next', await page.evaluate(() => window.__surN === 2 && !!document.querySelector('#nx') && !document.querySelector('#hintb')), await text(page, '#msg'));
+      await hs('surprise-noengine');
+      await page.evaluate(() => { window.__ct.surEngine = null; }); await page.click('#reload');
       await page.waitForFunction(() => window.__tb && /Find the best answer/.test(document.querySelector('#prompt')?.textContent || ''), null, { timeout: 60000 });
       // the engine's answer (a 500k-node search: a fixed wait raced it on a loaded machine): sur-t1 is retired unasked and keeps its place in
       // the count (1 / 2); Next goes to sur-t2, which is asked

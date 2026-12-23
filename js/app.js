@@ -5490,7 +5490,7 @@ const surOn = x => !prepHides(x) && !(TREES[x.tree] && TREES[x.tree].off);   // 
 const surDue = () => { surScanOnce(); return dueItems('sur').filter(surOn); };
 async function surBest(item) {
   if (item.best && item.best.length) return item.best;
-  const r = await engine.search(item.fen, { nodes: 500000, multipv: 3 });
+  const r = await ((window.__ct && window.__ct.surEngine) || engine.search)(item.fen, { nodes: 500000, multipv: 3 });
   if (!r.l.length) throw new Error('no engine lines');
   const me = item.fen.split(' ')[1];
   item.best = r.l.map(l => ({ uci: l.pv[0], w: Math.round(winFor(l, me)), pv: l.pv.slice(0, 10), ev: evalText(l, me) }));
@@ -5557,8 +5557,9 @@ function surStep(list, i, right, after = null) {
     };
   };
   ask();
-  surBest(item).then(b => {
-    if (sid !== SID) return;
+  // a search that failed (the engine died or stopped answering) is tried once more by itself; after that he can try again or go on
+  const load = () => surBest(item).catch(e => { if (sid !== SID) throw e; return surBest(item); }).then(b => {
+    if (sid !== SID || done) return;
     // an old item whose move was in fact fine: done without asking. It keeps its place, so the count he saw at the start stays
     const m = item.mine && b.find(x => uciToSan(item.fen, x.uci) === item.mine);
     if (m && m.w >= b[0].w - SUR_MARGIN) {
@@ -5569,7 +5570,13 @@ function surStep(list, i, right, after = null) {
       $('#nx').onclick = next; return;
     }
     best = b; board.enable(me);
-  }).catch(() => { if (sid === SID) bsSet(view, 'ask', { msg: 'The engine could not start. Try again later.' }); });
+  }).catch(() => {
+    if (sid !== SID || done) return;
+    bsSet(view, 'ask', { msg: 'The engine could not start. Try again later.', act: btns(['reload', 'Try again', 'alt'], ['nx', 'Next']) });
+    $('#reload').onclick = () => { ask(); load(); };
+    $('#nx').onclick = () => { done = true; next(); };
+  });
+  load();
   const finish = (ok, uci, bad = '') => {
     done = true; shownUci = ok ? uci : null; board.disable();
     const clean = ok && tries === 0 && !hinted;
