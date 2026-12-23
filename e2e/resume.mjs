@@ -75,6 +75,7 @@ export async function resume({ url, browser }) {
     // a course screen: walk to step `at` (0-based), reload, the same step; Back; finish for `gain` XP, once; a new opening starts at step 1
     const course = async ({ what, hash, n, at, gain, list, result = null }) => {
       await go(page, hash);
+      if (typeof n === 'function') { n = await n(); result = result(n); }
       check((await cnt()) === `1/${n}`, tag(`${what} starts at step 1 (${await cnt()})`));
       let missed = false;
       for (let k = 0; k < at; k++) {
@@ -119,7 +120,9 @@ export async function resume({ url, browser }) {
       /* structure days 1 and 4 */
       const d1 = SIC.day1.steps, q = d1.findIndex(s => s.t !== 'show');
       await course({ what: 'day 1', hash: 'structure-d1', n: d1.length, at: q + 1, gain: 30, list: 'structure', result: '(^|\\D)3\\D+4(\\D|$)' });
-      await course({ what: 'day 4', hash: 'structure-d4', n: SIC.day4.length * 2, at: 3, gain: 30, list: 'structure', result: '(^|\\D)11\\D+12(\\D|$)' });
+      // (positions of the backup's own games close day 4, a move only, each in place of a written one, which has a plan and a move)
+      const steps4 = async () => { const own = await page.evaluate(() => (__ct.S.meta.struct?.sicilian?.own?.d4?.items || []).length); check(own <= 2, tag(`day 4 takes at most two of his positions (${own})`)); row.own4 = own; return (SIC.day4.length - own) * 2 + own; };
+      await course({ what: 'day 4', hash: 'structure-d4', n: steps4, at: 3, gain: 30, list: 'structure', result: n => `(^|\\D)${n - 1}\\D+${n}(\\D|$)` });
 
       /* day 2: a master game, one move guessed; after the reload that moment is not asked again and nothing is counted again */
       {
