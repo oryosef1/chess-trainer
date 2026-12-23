@@ -6,6 +6,7 @@
 // Shots: e2e/shots/pgnshare-{phone,3440}-{en,he}.png, pgnshare-list-{phone,3440}-{en,he}.png
 import { existsSync } from 'node:fs';
 import { Chess } from '../lib/chess.js';
+import { read } from '../js/gamelink.js';
 import { launch, openApp, loadBackup, errors, shot, visibleEnglish, opponentNames, seedLook, noHorizontalScroll, barClick } from './helpers.mjs';
 
 const sleep = (page, ms) => page.waitForTimeout(ms);
@@ -39,7 +40,9 @@ const sheet = page => page.evaluate(() => { const s = document.querySelector('#s
     buttons: [...s.querySelectorAll('.shacts button')].filter(vis).map(b => b.textContent.trim()), rtl: getComputedStyle(s.querySelector('.sheet')).direction, active: document.activeElement?.id || '' }; });
 const toastText = page => page.evaluate(() => document.querySelector('.shtoast')?.textContent.trim() || '');
 const clip = page => page.evaluate(() => navigator.clipboard.readText());
-const openSheet = async (page, sel = '.topbar .shr') => { await barClick(page, sel); return waitFor(page, () => !!document.querySelector('#shsheet'), 5000); };
+// the PGN part of the sheet is folded under the link: most checks here are about it
+const more = page => page.evaluate(() => { const d = document.querySelector('#sh-more'); window.__folded = !d.open; d.open = true; return true; });
+const openSheet = async (page, sel = '.topbar .shr') => { await barClick(page, sel); return (await waitFor(page, () => !!document.querySelector('#shsheet'), 5000)) && more(page); };
 const closeSheet = async page => { await page.keyboard.press('Escape'); await sleep(page, 250); };
 
 export async function pgnshare({ url, browser }) {
@@ -56,7 +59,7 @@ export async function pgnshare({ url, browser }) {
     const errs = errors(page);
     // the analysis board's Share: the ⚙ in the top bar, then its first row
     const openAna = async () => { await barClick(page, '.topbar .aopt'); return waitFor(page, () => !!document.querySelector('#aopts'), 5000); };
-    const openAnaShare = async () => { await openAna(); await page.click('#ashare'); await waitFor(page, () => !!document.querySelector('#shsheet'), 5000); await sleep(page, 300); };
+    const openAnaShare = async () => { await openAna(); await page.click('#ashare'); await waitFor(page, () => !!document.querySelector('#shsheet'), 5000); await more(page); await sleep(page, 300); };
     let popups = 0; page.on('popup', () => { popups++; });
     try {
       await openApp(page, 'today'); await loadBackup(page, backup); errs.clear();
@@ -73,7 +76,7 @@ export async function pgnshare({ url, browser }) {
       let dialogs = 0; const onDialog = d => { dialogs++; d.dismiss().catch(() => {}); }; page.on('dialog', onDialog);
       check(dev, 'one tap opens the sheet', await openSheet(page));
       let s = await sheet(page);
-      check(dev, 'the sheet is an in-app dialog, modal, with the game\'s names, and the focus is in it', s && s.dialog && s.modal && s.active === 'sh-copy' && s.who.includes(info.opp) && (en ? /Share this game/.test(s.title) : HE.test(s.title)), JSON.stringify(s && { t: s.title, who: s.who, a: s.active }));
+      check(dev, 'the sheet is an in-app dialog, modal, with the game\'s names, and the focus is in it', s && s.dialog && s.modal && /^sh-(send|link)$/.test(s.active) && s.who.includes(info.opp) && (en ? /Share this game/.test(s.title) : HE.test(s.title)), JSON.stringify(s && { t: s.title, who: s.who, a: s.active }));
       check(dev, 'the buttons: Copy PGN, Download, Open in Lichess, no FEN in the summary (no position on screen)', s.copy && s.dl && s.li && !s.fen, JSON.stringify(s.buttons));
       await shot(page, `pgnshare-${phone ? 'phone' : '3440'}-${lang}`);
       if (!en) { const e = await visibleEnglish(page, ign, '#shsheet'); check(dev, 'no English in the sheet', e.length === 0, e.slice(0, 5).join(' | ')); check(dev, 'the sheet reads right to left, the PGN left to right', s.rtl === 'rtl' && (await page.evaluate(() => getComputedStyle(document.querySelector('#sh-text')).direction)) === 'ltr', s.rtl); }
@@ -83,6 +86,15 @@ export async function pgnshare({ url, browser }) {
       check(dev, 'the sheet is inside the screen', fits);
 
       // 2. Copy PGN: the clipboard gets the PGN, a short "Copied" toast, chess.js reads it, the headers and his game's moves are there
+      // the link comes first and the PGN is folded; Copy link gives an address of game.html that carries this game, without labels until he turns them on
+      check(dev, 'the PGN part starts folded under the link', await page.evaluate(() => window.__folded));
+      const linked = async () => { await page.click('#sh-link'); await sleep(page, 300); const u = await clip(page); return { u, g: read(u.split('#g=')[1] || '') }; };
+      let LK = await linked();
+      check(dev, 'Copy link: game.html#g=..., the same moves, the names on their sides, his side at the bottom, no labels', /\/game\.html#g=1[\w-]+$/.test(LK.u) && !!LK.g && LK.g.san.join(' ') === info.san.join(' ') && LK.g[info.color === 'w' ? 'black' : 'white'] === info.opp && LK.g.flip === (info.color === 'b') && !LK.g.labels, LK.u.slice(0, 80));
+      await page.click('#sh-llab'); LK = await linked();
+      check(dev, 'Show labels puts the labels in the link', !!LK.g && !!LK.g.labels && LK.g.labels.some(Boolean)); await page.click('#sh-llab');
+      const visitor = await browser.newContext({ baseURL: url, serviceWorkers: 'block' }), vp = await visitor.newPage(); await vp.goto(LK.u.replace(/^https?:\/\/[^/]+/, url));
+      check(dev, 'the link opens for a visitor who never signed in', await waitFor(vp, () => window.__game && window.__game().n > 0, 15000)); await visitor.close();
       await page.click('#sh-copy'); await sleep(page, 400);
       const text = await clip(page), P = parsePgn(text), toast = await toastText(page);
       check(dev, 'a short "Copied" toast', en ? toast === 'Copied' : toast === 'הועתק', toast);
@@ -183,7 +195,7 @@ export async function pgnshare({ url, browser }) {
       await barClick(page, '#rv-sum', { timeout: 5000 }).catch(() => {}); await sleep(page, 800);
       await page.evaluate(() => document.querySelector('#analyze').click()); await sleep(page, 2500);
       check(dev, 'the analysis board has Share in its ⚙ sheet (the top bar of a phone is full) and none in the bar', await openAna() && await page.evaluate(() => !!document.querySelector('#aopts #ashare') && !document.querySelector('.topbar .shr')));
-      await page.click('#ashare'); await waitFor(page, () => !!document.querySelector('#shsheet'), 5000); await sleep(page, 300); s = await sheet(page);
+      await page.click('#ashare'); await waitFor(page, () => !!document.querySelector('#shsheet'), 5000); await more(page); await sleep(page, 300); s = await sheet(page);
       check(dev, 'the options sheet gave way to the Share sheet', await page.evaluate(() => !document.querySelector('#aopts')));
       let A = parsePgn(s.text);
       check(dev, 'the analysis board\'s sheet: the game\'s PGN (names, headers), the main line is the game', !!A && A.moves.length === info.san.length && A.headers.Link === info.url && s.fen && (en ? /Share this analysis/.test(s.title) : HE.test(s.title)), JSON.stringify(A && A.headers).slice(0, 160));

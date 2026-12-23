@@ -56,7 +56,8 @@ import { gradeMove, retryPlies, nextPly, nearestPly, sameMove } from './retry.js
 import * as RVL from './rvlines.js';
 import { T as LT } from './rvlinestext.js';
 import * as PGN from './pgn.js'; // PGN export (a game or the analysis board as text)
-import { openShare, closeShare } from './pgnshare.js'; // the Share sheet
+import { openShare, closeShare } from './pgnshare.js';
+import { gameLink } from './gamelink.js'; // the Share sheet
 import { T as SHT } from './pgntext.js';
 import { idleWait, slicer } from './idle.js';
 import { dcLoad, dcSave, movesSig } from './dcache.js';
@@ -1550,6 +1551,7 @@ function gameShare(g, { LB = null, lines = () => [], evOf = () => null, fen = ()
   const me = myName(g), c = S.cls[g.id], headers = PGN.gameHeaders(g, { me, score: c ? c.score : null, opening: openingName(g, S.openings), eco: PGN.ecoCode(g, S.openings) });
   const usable = () => lines().filter(v => v.moves.length && v.at < g.san.length);
   return { kind: 'game', who: `${me || '?'} vs ${g.opp}`, file: PGN.fileName(g, me), fen, counts: () => ({ vars: usable().length }),
+    link: ({ labels }) => gameLink({ headers, startFen: g.startFen, san: g.san, flip: g.color === 'b', labels: labels ? (LB ? LB() : labelGame(g, { book: bookNow() })).map(x => x && x.label) : null }, location.href),
     build: ({ vars, labels }) => {
       const o = { headers, startFen: g.startFen || PGN.START_FEN, moves: PGN.gameMoves(g, { LB: labels ? (LB ? LB() : labelGame(g, { book: bookNow() })) : null, vars: vars ? usable() : [], evOf }) };
       return { pgn: PGN.buildPgn(o, { vars, labels }), url: PGN.lichessUrl({ ...o, fen: fen() }, { vars }) };
@@ -8952,6 +8954,7 @@ function anaBoard(root, { start, startLast = null, color = 'w', back = 'train', 
     const headers = g ? PGN.gameHeaders(g, { me, score: c ? c.score : null, opening: openingName(g, S.openings), eco: PGN.ecoCode(g, S.openings) }) : PGN.analysisHeaders();
     return { kind: 'analysis', who: g ? `${me || '?'} vs ${g.opp}` : '', file: g ? PGN.fileName(g, me) : `analysis-${PGN.fileDate(Date.now())}.pgn`, fen: () => line[cur].fen,
       counts: () => ({ vars: rec.vars.filter(v => v.moves.length && v.at < main.length).length }),
+      link: ({ labels }) => (main.length ? gameLink({ headers, startFen: start, san: main.map(h => h.san), flip: orient === 'b', labels: !labels ? null : g ? labelGame(g, { book: bookNow() }).map(x => x && x.label) : main.map(h => h.lab && h.lab.label) }, location.href) : null),
       build: ({ vars, labels }) => {
         const lines = vars ? rec.vars : [];
         let moves;

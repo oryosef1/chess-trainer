@@ -831,6 +831,7 @@ html.rtl .aopts .sheet{direction:rtl}
 .shsheet .shacts a{display:block}
 .shsheet .shacts [hidden]{display:none}
 .shsheet .shpgn{margin-top:8px}
+.shsheet #sh-lnote{margin:0 0 10px}.shsheet summary::after{content:"";width:8px;height:8px;margin-inline-start:10px;border-right:2px solid var(--soft);border-bottom:2px solid var(--soft);transform:translateY(-2px) rotate(45deg);flex:none}.shsheet details[open] > summary::after{transform:translateY(2px) rotate(-135deg)}.shsheet #sh-more .shopts{margin-top:8px}
 .shsheet .shpgn summary{cursor:pointer;color:var(--soft);min-height:40px;display:flex;align-items:center}
 .shsheet textarea{width:100%;box-sizing:border-box;font-family:var(--f-num,ui-monospace,monospace);font-size:calc(12px*var(--desk-scale,1));line-height:1.45;color:var(--ink);background:var(--tonal);border:0;border-radius:var(--r);padding:10px;resize:vertical;direction:ltr;text-align:left}
 .shtoast{position:fixed;left:50%;top:14px;transform:translateX(-50%);z-index:60;max-width:calc(100vw - 32px);background:var(--acc);color:var(--acc-ink);font-weight:700;padding:8px 16px;border-radius:99px;box-shadow:0 2px 12px var(--shadow);animation:rvsheet-in .16s var(--ease)}

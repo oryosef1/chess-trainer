@@ -37,7 +37,7 @@ async function questions() {
       walk(o[k], src);
     }
   };
-  for (const f of list('js').filter(f => f.endsWith('.js') && !/^i18n|^app\.js|worker|firebase|^fb\.js|^store\.js|^skillwork\.js/.test(f))) walk(await import('../js/' + f), 'js/' + f);
+  for (const f of list('js').filter(f => f.endsWith('.js') && !/^i18n|^app\.js|^gamepage\.js|worker|firebase|^fb\.js|^store\.js|^skillwork\.js/.test(f))) walk(await import('../js/' + f), 'js/' + f);
   for (const f of list('data').filter(f => /^struct-.*\.json$/.test(f))) walk(JSON.parse(read('data/' + f)), 'data/' + f);
   // the answer buttons of a screen: btns([id, label], [id, label])
   for (const line of read('js/app.js').split('\n').filter(l => l.includes('btns(['))) add('js/app.js', [...line.matchAll(/\['[\w-]+', '((?:[^'\\]|\\.)*)'/g)].map(m => m[1].replace(/\\'/g, "'")));
