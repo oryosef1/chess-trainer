@@ -153,7 +153,8 @@ export async function holdSection(page, { full, heavy, sfx, tag, check, scroll, 
   // The app's own numbers decide (window.__ct.lastHold: its start, its floor and his chances after the move, from the search it runs then).
   // The wide MultiPV-40 estimate alone was off by up to 7 points on the lite engine (every e2e page runs lite since perf: no service worker,
   // a first visit), and even the app's own search repeated beforehand reads 2 to 4 points higher than the app's (a warm hash searches deeper).
-  // So: candidates are pre-checked with that search (appWinAfter), up to three are played per position, every decision must follow the floor
+  // The wide estimate also moves with what was searched before (the same move read 71 in one run and 67 in another), so its window is wide.
+  // So: candidates are pre-checked with that search (appWinAfter), up to eight are played per position, every decision must follow the floor
   // alone, and one move must drop 8 or more by the app's numbers and still continue.
   const tried = [];
   for (const c of cands.filter(x => x.cp >= 440).sort((x, y) => y.cp - x.cp).slice(0, 5)) {
@@ -162,11 +163,11 @@ export async function holdSection(page, { full, heavy, sfx, tag, check, scroll, 
     const [start, floor] = ((await page.evaluate(() => document.querySelector('#holdinfo')?.textContent || '')).match(/\d+(?=%)/g) || []).map(Number);
     if (!(start - 8 >= floor)) continue;
     const ms = await allMoves(page), tgt = Math.min(floor + 4, start - 6), pool = [];
-    for (const x of ms.filter(y => y.win >= floor - 4 && y.win <= start - 5).sort((a, b) => Math.abs(a.win - tgt) - Math.abs(b.win - tgt)).slice(0, 10)) {
+    for (const x of ms.filter(y => y.win >= floor - 10 && y.win <= start - 3).sort((a, b) => Math.abs(a.win - tgt) - Math.abs(b.win - tgt)).slice(0, 18)) {
       const v = await appWinAfter(page, x.uci); if (v !== null && v >= floor + 1 && v <= start - 6) pool.push({ ...x, v });
     }
     pool.sort((a, b) => Math.abs(a.v - tgt) - Math.abs(b.v - tgt));
-    for (const [k, m] of pool.slice(0, 3).entries()) {
+    for (const [k, m] of pool.slice(0, 8).entries()) {
       if (k) { await startHold(page, c.i); await ready(page); }
       await page.evaluate(() => { delete window.__ct.lastHold; });
       await playUci(page, m.uci);
