@@ -120,6 +120,8 @@ export async function fixlearn({ url, browser }) {
     const wrongs = await page.evaluate(async ([fen, acc]) => { const { Chess } = await import('/lib/chess.js'); const a = new Chess(fen).move(acc[0]); return new Chess(fen).moves({ verbose: true }).filter(m => m.from + m.to !== a.from + a.to).map(m => m.from + m.to).slice(0, 2); }, [f.fen, f.accept]);
     await page.click('#chint'); await sleep(200);
     await playUci(page, wrongs[0]); await sleep(900);
+    const own = await page.evaluate(() => !!window.__ct.step.wrong);
+    if (!own) check(await waitFor(page, () => /[a-h][1-8]/.test(document.querySelector('#msg').textContent) && !/is not it/.test(document.querySelector('#msg').textContent), 30000), 'L6: a wrong move is told why: ' + await page.textContent('#msg'));
     const marks1 = await page.evaluate(() => window.__tb.el.querySelectorAll('.marker-hint, .mk-hint, .marker').length);
     check(marks1 > 0, 'L6: the hint squares are still marked after a wrong move (' + marks1 + ')');
     await playUci(page, wrongs[1]); await sleep(900);
@@ -127,22 +129,39 @@ export async function fixlearn({ url, browser }) {
     check(await page.$$eval('.ar-good', e => e.length) > 0, 'L6: the green arrow is on the board');
   });
 
+  /* ---------- the threat lesson: a missed threat is shown with what it does ---------- */
+  await session({ phone: true }, async page => {
+    await go(page, 'lesson-threats', 2200);
+    await page.click('#start'); await sleep(900);
+    const said = [];
+    const give = async () => { await page.click('#hintb'); await sleep(200); await page.click('#hintb'); await waitFor(page, () => !!document.querySelector('#show') && /[a-h][1-8]/.test(document.querySelector('#say').textContent), 8000); return page.textContent('#say'); };
+    for (let n = 0; n < 8 && await page.$('#hintb'); n++) {
+      said.push(await give()); await page.click('#s2'); await sleep(400);
+      await give(); await page.click('#nx'); await sleep(700);
+    }
+    const does = said.filter(t => /takes your|gives check|attacks your|is checkmate/.test(t));
+    check(said.length >= 8 && does.length >= said.length / 2, 'a missed threat says what it does: ' + JSON.stringify(said));
+  });
+
   /* ---------- positional lessons (L7) and Bini (L5) ---------- */
   await session({}, async page => {
     await go(page, 'lesson-openfiles', 2200);
     const exFen = await page.evaluate(() => window.__tb.fen());
     await page.click('#start'); await sleep(900);
-    const fens = [];
+    const fens = [], told = [];
     for (let n = 0; n < 10; n++) {
       const cnt = await page.textContent('.topbar .cnt').catch(() => null); if (!cnt) break;
       fens.push(await page.evaluate(() => window.__tb.fen()));
       // give up on every one: a wrong move, then another, then the answer is shown
       const mv = await page.evaluate(async () => { const { Chess } = await import('/lib/chess.js'); const c = new Chess(window.__tb.fen()); const m = c.moves({ verbose: true }); return m.map(x => x.from + x.to); });
       for (let t = 0; t < 2; t++) { await playUci(page, mv[t * 7 % mv.length]); await sleep(1500); }
-      if (!await waitFor(page, () => !!document.querySelector('#nx'), 8000)) break;
+      if (!await waitFor(page, () => !!document.querySelector('#nx'), 30000)) break;
+      // the second wrong move keeps its own reason beside the move that was right (a move the lesson accepts ends it at once)
+      const end = await page.textContent('#msg'); if (/The move was/.test(end)) told.push(end);
       await page.click('#nx'); await sleep(600);
     }
     check(fens.length >= 5, 'L7: the lesson asked ' + fens.length + ' positions');
+    check(told.length && told.filter(m => !/^The move was/.test(m)).length >= told.length / 2, 'L7: a second wrong move still says why it is wrong: ' + JSON.stringify(told.slice(0, 3)));
     check(!fens.some(f => posOnly(f) === posOnly(exFen)), 'L7: the intro example is not one of the graded questions');
   });
   await session({ phone: true }, async page => {

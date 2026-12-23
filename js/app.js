@@ -9488,8 +9488,11 @@ function vCourse(L, i, score) {
     tries++; sfx.bad(); buzz(80);
     if (st.once) return shownAfter(uci, mv.san);
     $('#msg').className = 'msg bad';
-    $('#msg').textContent = (st.wrong && st.wrong[mv.san]) || `${mv.san} is not it. Look again.`;
+    const own = st.wrong && st.wrong[mv.san];
+    $('#msg').textContent = own || `${mv.san} is not it. Look again.`;
     if (tries >= 2) $('#msg').insertAdjacentHTML('beforeend', ` <span>The move is ${esc(st.accept[0])} (green arrow).</span>`);
+    // a move the lesson has no words for: what the engine sees wrong with it takes the place of "X is not it"
+    if (!own) { const n = tries; whyWrong(st.fen, uci, me).then(why => { if (why && !left() && n === tries && $('#msg.bad')) $('#msg').innerHTML = `<span>${esc(why)}</span> <span>${n >= 2 ? `The move is ${esc(st.accept[0])} (green arrow).` : 'Look again.'}</span>`; }); }
     await board.set(st.fen, false); if (left()) return; paint();   // set() clears the arrows and marks, so the green arrow and the hint squares go on after it
     if (tries >= 2) { const a = new Chess(st.fen).move(st.accept[0]); board.arrow(a.from + a.to, 'good'); open = false; } // the move is shown: the question is over
     if (hinted) for (const q of st.hintSq || []) board.mark(q, 'hint');
@@ -9504,7 +9507,7 @@ function vCourse(L, i, score) {
     $('#why').innerHTML = `<div class="helpbox"><p><b><span>The move:</span> <span data-notr>${esc(st.accept[0])}</span></b></p>${[].concat(st.why).map(t => `<p>${esc(t)}</p>`).join('')}</div>`;
     $('#cnext').disabled = false; showBelowBoard($('#why'));
     if (unsure) return;
-    const wrong = await whyNotMove(st.fen, uci, me);
+    const wrong = await whyWrong(st.fen, uci, me);
     if (sid === SID && wrong && $('#why')) $('#why').insertAdjacentHTML('afterbegin', `<div class="helpbox warn"><p>${esc(wrong)}</p></div>`);
   }
   if (st.t === 'find') {
@@ -9558,13 +9561,14 @@ async function whyNotMove(fen, uci, me, bestW = null, force = false, bestUci = n
 
 // Why the wrong move he just played is wrong, as one sentence for the screen at once (never naming the better move): what his reply costs
 // (whyNotText), else the first of moveWhy's reasons that points at the board, else his reply and what it does to your chances.
-// `mine`: the search of the position before the move ({ b, l }). '' when the engine cannot say.
-async function whyWrong(before, uci, me, mine) {
+// `mine`: the search of the position before the move ({ b, l }), searched here when the screen has none. '' when the engine cannot say.
+async function whyWrong(before, uci, me, mine = null) {
   const c = new Chess(before); let m;
   try { m = c.move({ from: uci.slice(0, 2), to: uci.slice(2, 4), promotion: uci[4] || 'q' }); } catch (e) { return ''; }
   if (c.isGameOver()) return '';
   let reply; try { reply = (await engine.search(c.fen(), { nodes: 150000, multipv: 1 })).l[0]; } catch (e) { return ''; }
   if (!reply || !reply.pv || !reply.pv.length) return '';
+  if (!mine) try { mine = await engine.search(before, { nodes: 150000, multipv: 1 }); } catch (e) { mine = null; }
   const best = mine && mine.l && mine.l[0], say = force => whyNotText({ fen: before, uci, me, line: reply, bestW: best ? winFor(best, me) : null, force });
   let one = say(false);
   if (!one && best && best.pv && best.pv.length && best.pv[0] !== uci) {
@@ -9658,7 +9662,8 @@ function threatStep(L, list, i, right) {
   };
   const finish1 = async (ok, uci) => {
     if (!ok) okAll = false;
-    answer({ ok, uci, say: `His threat is ${x.threatSan}.`, small: ok && hinted ? 'With a hint it counts as a miss.' : '', from: x.nullFen, moves: x.threatPv,
+    // a wrong guess: what his threat does, as far as the board proves it
+    answer({ ok, uci, say: (!ok && moveSay(x.nullFen, x.threatPv[0], false)) || `His threat is ${x.threatSan}.`, small: ok && hinted ? 'With a hint it counts as a miss.' : '', from: x.nullFen, moves: x.threatPv,
       next: ['s2', 'Now stop it', () => { stage = 2; ask(); position(); }] });
     if (!ok) { await board.set(x.nullFen, false); if (sid === SID && stage === 1 && $('.bs').dataset.bs !== 'show') board.arrow(t.from + t.to, 'bad'); }
   };
@@ -9748,13 +9753,17 @@ function gameLessonSession(L, list, i, right) {
       board.disable();
       $('#msg').className = 'msg bad'; $('#msg').textContent = 'Checking…';
       const sidA = SID;
-      const why = await whyNotMove(x.fen, uci, x.color);
+      const why = await whyWrong(x.fen, uci, x.color);
       if (done || sidA !== SID || !$('#msg')) return;
       $('#msg').innerHTML = `<span>${esc(why || 'Not the best here.')}</span> <span>Hint: ${esc(CONCEPT_HINT[L.concept] || 'think about the idea of this lesson.')}</span>`;
       await board.set(x.fen, false); if (x.last) board.lastMove(x.last); board.enable(x.color);
       return;
     }
-    $('#msg').className = 'msg bad'; $('#msg').textContent = `The move was ${x.bestSan}.`;
+    done = true; board.disable();
+    $('#msg').className = 'msg bad'; $('#msg').textContent = 'Checking…';
+    const sidB = SID, why = await whyWrong(x.fen, uci, x.color);
+    if (sidB !== SID || !$('#msg')) return;
+    $('#msg').innerHTML = `${why ? `<span>${esc(why)}</span> ` : ''}<span>The move was ${esc(x.bestSan)}.</span>`;
     await board.set(x.fen, false); if (x.last) board.lastMove(x.last); board.arrow(x.best, 'good');
     finish(false);
   }
