@@ -50,6 +50,8 @@ const WIN_FRAMES = [
   // His threats: what the threat wins, named by its pieces (js/threat.js thrFacts; the value-word forms are in js/i18n-he-thr.js)
   [`${ph(0)} gives check, and then he wins `, `${ph(0)} נותן שח, ואחר כך הוא זוכה ב`, '.', '.', 1, 1, true],
   [`${ph(0)} is a quiet move, and then he wins `, `${ph(0)} הוא מסע שקט, ואחר כך הוא זוכה ב`, '.', '.', 1, 1, true],
+  // what a move missed, when his answer wins nothing (explain.js missedText)
+  [`${ph(0)} misses a move that wins `, `${ph(0)} מפספס מסע שמרוויח `, '.', '.', 1, 1, true],
   // a visible loss he gives some of back later (explain.js giveBackLines, whyNotText; 2026-12-17)
   ['Later he gives back ', 'אחר כך הוא מחזיר ', '.', '.', 0, 0, true],
   ['At the end of the line he has won ', 'בסוף הווריאנט הוא הרוויח ', '.', '.', 0, 0, true],
@@ -58,6 +60,8 @@ const WIN_FRAMES = [
 ];
 add('At the end of the line the material is even.', 'בסוף הווריאנט החומר שווה.');
 add('At the end of the line you are ahead in material.', 'בסוף הווריאנט אתה ביתרון חומרי.');
+add(`${ph(0)} misses a forced mate in ${ph(1)}.`, `${ph(0)} מפספס מט כפוי ב־${ph(1)}.`);
+add(`${ph(0)} misses a way to get a new ${ph(1)}.`, `${ph(0)} מפספס דרך לקבל ${ph(1)} חדשה.`);
 const MOVES = {}; // per key: how many leading placeholders are moves (for the castling-with-check variants below)
 // a clean win names its pieces ("a rook", "a rook and a pawn", "two knights": js/trade.js wonWords, 2026-12-17): the lists in every frame
 for (const [en0, he0, en1, he1, n, moves, fresh] of WIN_FRAMES) for (const w of [...(fresh ? WON : TRADES), ...LISTS]) { const [en, he] = w(n); add(en0 + en + en1, he0 + he + he1); MOVES[en0 + en + en1] = moves; }

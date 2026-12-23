@@ -437,7 +437,26 @@ export { answerLine as _answerLine };
 // What is wrong with a move, in a sentence, if it is clearly bad (app.js whyNotMove: the lessons, the threat lesson, model games, the best-move
 // drill). `line`: the engine's best line for him after the move. The piece the move took counts (his retake of it is a trade, not a loss), and a
 // trade is named ("he wins a knight for a pawn"); an even trade says so. '' when the move is fine or only slightly worse.
-export function whyNotText({ fen, uci, me, line, bestW = null, force = false, bestSan = '' }) {
+// `best`: the engine's best line before the move. When his answer wins nothing, the reason is often what the move missed: a mate, or material
+// (missedText). `plain: false`: '' instead of "clearly weaker ...", for a caller that has more reasons to try.
+// What `me` is up along a line from `fen`, once it is settled: after his answer at move 3 and at move 4 (a capture he takes back wins nothing).
+function lineGain(fen, pv, me) {
+  const him = me === 'w' ? 'b' : 'w', n = Math.min(8, pv.length) & ~1;
+  const ts = (n > 6 ? [6, n] : [n]).filter(k => k > 0).map(k => tradeOf(fen, pv, him, k)); // (`mine` in tradeOf: what the side it is asked for loses, here him)
+  return ts.sort((a, b) => a.net - b.net)[0] || { net: 0 };
+}
+// "Bd2 misses a move that wins a rook." / "Bd2 misses a forced mate in 3." -> '' when the best line wins nothing certain, or the played one wins too
+function missedText(fen, uci, san, me, line, best) {
+  if (!best || !best.pv || !best.pv.length || best.pv[0] === uci) return '';
+  const mates = l => l.t === 'm' && (l.v > 0) === (me === 'w');
+  if (mates(best)) return mates(line) ? '' : `${san} misses a forced mate in ${Math.abs(best.v)}.`;
+  if (best.t === 'm') return '';
+  const t = lineGain(fen, best.pv, me), own = lineGain(fen, [uci, ...line.pv], me);
+  if (t.net < 1 || own.net >= 1 || cpFor(best, me) - cpFor(line, me) < 60 * Math.min(5, t.net)) return '';
+  if (t.promo && t.his.q < 0) return `${san} misses a way to get a new queen.`;
+  return `${san} misses a move that wins ${wonWords(t)}.`;
+}
+export function whyNotText({ fen, uci, me, line, bestW = null, best = null, force = false, plain = true }) {
   const c = new Chess(fen); let m;
   try { m = c.move({ from: uci.slice(0, 2), to: uci.slice(2, 4), promotion: uci[4] || 'q' }); } catch (e) { return ''; }
   if (c.isGameOver() || !line || !line.pv || !line.pv.length) return '';
@@ -450,9 +469,12 @@ export function whyNotText({ fen, uci, me, line, bestW = null, force = false, be
   const bad = w < 45 || (bestW != null && bestW - w >= 10);
   if (line.t === 'm' && w < 50) return `${m.san}? He has ${rs}, and it leads to mate.`;
   if (loss >= 1 && bad) return `${m.san}? He answers ${rs} and wins ${wonWords(t) || amountWords(loss)}.${vis && vis.final < vis.loss ? ' He gives some of it back later.' : ''}`;
+  const missed = force || (bestW != null && bestW - w >= 10) ? missedText(fen, uci, m.san, me, line, best) : '';
+  if (missed) return missed;
   if (taken && isEven(t) && bad) return bestW != null && bestW - w >= 10
     ? `${m.san} is an even trade after ${rs}, but your chances fall from ${Math.round(bestW)}% to ${Math.round(w)}%.`
     : `${m.san} is an even trade after ${rs}, but it leaves you ${stands(line, me, after)}.`;
+  if (!plain) return '';
   if (bestW != null && bestW - w >= 15) return `${m.san} is clearly weaker: he answers ${rs} and your position gets worse.`;
   if (force) return `${m.san} is not the best: he answers ${rs}${bestW != null && Math.round(bestW) > Math.round(w) ? `, and your chances fall from ${Math.round(bestW)}% to ${Math.round(w)}%` : ''}.`; // always one line, with the engine's reply (no "fall" that is a rise)
   return '';

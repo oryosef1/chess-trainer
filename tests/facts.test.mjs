@@ -328,3 +328,33 @@ test('Hebrew: the "leaves you" words, the missed lines, whyNotText and the lesso
   for (const x of read('../data/positional.json').filter(x => x.concept === 'rook7')) chk(x.why);
   assert.deepEqual(miss, []);
 });
+
+/* ---------- what a move missed (2026-12-23): his answer wins nothing, so the reason is what the best move had ---------- */
+const MISS = {
+  gain: {"fen": "2r2rk1/pp2qppp/4p3/3nQ3/3P4/5N2/PP3PPP/2R1R1K1 w - - 2 18", "me": "w", "uci": "g2g3", "best": {"t": "c", "v": 483, "pv": ["c1c8", "f8c8", "e5d5", "e6d5", "e1e7", "c8c1", "f3e1"]}, "line": {"t": "c", "v": -18, "pv": ["e7b4", "e5e2", "h7h6", "f3e5", "d5f6", "a2a3", "b4b6", "e5f3"]}, "bestW": 85.6},
+  trade: {"fen": "4r1k1/1p1q1p1p/p1n2Qp1/8/8/P7/BP3PPP/4R1K1 w - - 3 29", "me": "w", "uci": "e1e8", "best": {"t": "c", "v": 678, "pv": ["f6f7", "d7f7", "e1e8", "g8g7", "a2f7", "g7f7", "e8c8", "f7e6"]}, "line": {"t": "c", "v": 4, "pv": ["d7e8", "h2h3"]}, "bestW": 92.4},
+  mate: {"fen":"2kr3r/pp2Qp2/2p2p2/2N4p/6bP/6P1/PPP2q2/2K1RB1R b - - 1 20","me":"b","uci":"g4d7","best":{"t":"m","v":-3,"pv":["f2d2","c1b1","d2d1","e1d1","d8d1"]},"line":{"t":"c","v":748,"pv":["f1h3","f6f5","c5d7","d8d7","e7e5","f7f6","e5f6","h8d8"]},"bestW":97.5},
+  none: {"fen": "8/6p1/1pp5/5P2/1PK2kPp/7P/8/8 w - - 3 55", "me": "w", "uci": "c4d3", "best": {"t": "c", "v": 379, "pv": ["c4d4", "f4g5", "d4e5", "b6b5", "e5d6", "g5f4", "d6c5", "f4e5"]}, "line": {"t": "c", "v": 0, "pv": ["f4e5", "d3e3", "e5d5", "e3d2", "d5d4", "d2c2", "d4e4", "c2c3"]}, "bestW": 80.1},
+};
+test('missed: a move his answer does not punish says what it missed: material by its pieces, or a mate', () => {
+  assert.match(whyNotText(MISS.gain), /^\S+ misses a move that wins a piece\.$/);
+  assert.match(whyNotText(MISS.trade), /^\S+ misses a move that wins a rook and a pawn for a bishop\.$/);
+  assert.match(whyNotText(MISS.mate), new RegExp(`^\\S+ misses a forced mate in ${Math.abs(MISS.mate.best.v)}\\.$`));
+});
+test('missed: nothing is claimed without the best line, when it wins nothing, when the played move wins as much, or when the chances barely move', () => {
+  assert.match(whyNotText({ ...MISS.gain, best: null }), /is clearly weaker/);
+  assert.equal(whyNotText({ ...MISS.gain, best: null, plain: false }), '', 'a caller with more reasons gets nothing vague');
+  assert.match(whyNotText(MISS.none), /is clearly weaker/);
+  // a capture he simply takes back wins nothing: the count stops after his answer
+  const f = 'rnbqkbnr/ppp1pppp/8/3p4/4P3/8/PPPP1PPP/RNBQKBNR w KQkq - 0 2';
+  assert.doesNotMatch(whyNotText({ fen: f, uci: 'a2a3', me: 'w', force: true, bestW: 60, best: { t: 'c', v: 100, pv: ['e4d5', 'd8d5', 'b1c3'] }, line: { t: 'c', v: 0, pv: ['d5e4'] } }), /misses/);
+  // the same line without the evaluation behind it: no claim
+  assert.doesNotMatch(whyNotText({ ...MISS.gain, best: { ...MISS.gain.best, v: MISS.gain.line.v + 50 * (MISS.gain.me === 'w' ? 1 : -1) }, force: true }), /misses/);
+  // the played move wins the same piece another way: it missed nothing
+  assert.doesNotMatch(whyNotText({ ...MISS.gain, uci: MISS.gain.best.pv[0], line: { ...MISS.gain.line, pv: MISS.gain.best.pv.slice(1) }, force: true }), /misses/);
+});
+test('missed: the sentences have Hebrew', async () => {
+  const { hasHebrew } = await import('../js/i18n.js');
+  for (const s of ['a piece', 'a pawn', 'a rook', 'two pawns', 'a queen for a pawn', 'a rook and a pawn for a bishop', 'the exchange (a rook for a knight)', 'material worth 2 pawns', "a rook's worth of material"]) assert.ok(hasHebrew(`Bd2 misses a move that wins ${s}.`), s);
+  for (const s of ['Bd2 misses a forced mate in 3.', 'O-O misses a move that wins a rook.', 'Kf7 misses a way to get a new queen.']) assert.ok(hasHebrew(s), s);
+});

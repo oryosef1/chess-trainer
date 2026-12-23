@@ -2771,7 +2771,7 @@ function vGame(rid, plyArg, { preview = false } = {}) {
     if (gr.right == null) { retry.state = 'unknown'; retry.tried = uci; if (window.__ct) window.__ct.retry = { right: null, ms: Date.now() - t0, uci, error: gr.error || 'no lines' }; renderCoach(); renderBar(); return; }
     const right = gr.right === true;
     retry.state = right ? 'right' : 'wrong'; retry.tried = uci; retry.best = ev && ev.l.length ? ev.l[0].pv[0] : null; revealed.add(p);
-    retry.why = !right && gr.after && gr.after.pv && gr.after.pv.length ? whyNotText({ fen: fens[p], uci, me, line: gr.after, bestW: gr.best, force: true, bestSan: retry.best ? uciToSan(fens[p], retry.best) : '' }) : '';
+    retry.why = !right && gr.after && gr.after.pv && gr.after.pv.length ? whyNotText({ fen: fens[p], uci, me, line: gr.after, bestW: gr.best, best: ev && ev.l ? ev.l[0] : null, force: true }) : '';
     if (window.__ct) window.__ct.retry = { right, tried: gr.tried, best: gr.best, from: gr.from, depth: gr.depth, ms: Date.now() - t0, uci, reply: gr.after && gr.after.pv ? gr.after.pv[0] : null };
     if (right) sfx.good(); else sfx.bad();
     if (retry.fix) return fixShow(uci);
@@ -9571,13 +9571,13 @@ function lessonFinish(L, right, total, extra = '') {
 
 // What is wrong with a move, in a sentence, if it is clearly bad (a near-miss gets no explanation,
 // so the exercise isn't given away). Returns '' when the move is fine or only slightly worse. The words: whyNotText (js/explain.js).
-async function whyNotMove(fen, uci, me, bestW = null, force = false, bestUci = null) {
+async function whyNotMove(fen, uci, me, bestW = null, force = false, best = null) {
   const c = new Chess(fen);
   try { c.move({ from: uci.slice(0, 2), to: uci.slice(2, 4), promotion: uci[4] || 'q' }); } catch (e) { return ''; }
   if (c.isGameOver()) return '';
   let r; try { r = await engine.search(c.fen(), { nodes: 150000, multipv: 1 }); } catch (e) { return ''; }
   if (!r.l.length) return '';
-  return whyNotText({ fen, uci, me, line: r.l[0], bestW, force, bestSan: bestUci ? uciToSan(fen, bestUci) : '' });
+  return whyNotText({ fen, uci, me, line: r.l[0], bestW, force, best });
 }
 
 // Why the wrong move he just played is wrong, as one sentence for the screen at once (never naming the better move): what his reply costs
@@ -9591,13 +9591,13 @@ async function whyWrong(before, uci, me, mine = null) {
   let reply; try { reply = (await engine.search(c.fen(), { nodes: 150000, multipv: 1 })).l[0]; } catch (e) { return ''; }
   if (!reply || !reply.pv || !reply.pv.length) return '';
   if (!mine) try { mine = await engine.search(before, { nodes: 150000, multipv: 1 }); } catch (e) { mine = null; }
-  const best = mine && mine.l && mine.l[0], say = force => whyNotText({ fen: before, uci, me, line: reply, bestW: best ? winFor(best, me) : null, force });
-  let one = say(false);
+  const best = mine && mine.l && mine.l[0], say = (force, plain) => whyNotText({ fen: before, uci, me, line: reply, bestW: best ? winFor(best, me) : null, best, force, plain });
+  let one = say(false, false);
   if (!one && best && best.pv && best.pv.length && best.pv[0] !== uci) {
     const W = moveWhy({ before, after: c.fen(), uci, san: m.san, mine, reply, me });
     one = W.why.find(s => typeof s === 'string' && concrete(s) && words(s) <= 17 && !s.includes(W.bestSan)) || ''; // (a reason in two halves has no Hebrew once joined)
   }
-  return one || say(true);
+  return one || say(true, true);
 }
 
 /* ---- is it safe to take? ---- */
@@ -9709,7 +9709,7 @@ function threatStep(L, list, i, right) {
     }
     if (x.defend.includes(uci)) return finish2(true, uci);
     board.disable(); bsSet(view, 'checking', { msg: 'Checking…', act: '' });
-    const why = await whyNotMove(x.fen, uci, x.me, winFor({ t: 'c', v: x.me === 'w' ? x.ev : -x.ev }, x.me));
+    const why = await whyNotMove(x.fen, uci, x.me, winFor({ t: 'c', v: x.me === 'w' ? x.ev : -x.ev }, x.me), false, { t: 'c', v: x.me === 'w' ? x.ev : -x.ev, pv: x.defendPv });
     if (sid !== SID || stage !== 2) return;
     if (why || tries >= 3) return finish2(false, uci, why);
     tries++; sfx.bad(); again('Playable, but there is something better.', () => finish2(false, null));
