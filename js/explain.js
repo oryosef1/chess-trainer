@@ -456,6 +456,9 @@ function missedText(fen, uci, san, me, line, best) {
   if (t.promo && t.his.q < 0) return `${san} misses a way to get a new queen.`;
   return `${san} misses a move that wins ${wonWords(t)}.`;
 }
+// Is this line of explain() a reason on its own? It must point at the board ("an active king is worth a lot" says nothing about his move) and
+// say what happens: a bare move ("His best answer is h6.", "Then f6.") or a row of moves ("The problem only shows a few moves later: ...") does not.
+export const tellsWhy = s => /\b[a-h][1-8]\b|O-O/.test(s) && !/^(His best answer is|The problem only shows|Then|You play) /.test(s);
 export function whyNotText({ fen, uci, me, line, bestW = null, best = null, force = false, plain = true }) {
   const c = new Chess(fen); let m;
   try { m = c.move({ from: uci.slice(0, 2), to: uci.slice(2, 4), promotion: uci[4] || 'q' }); } catch (e) { return ''; }

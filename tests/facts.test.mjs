@@ -9,7 +9,7 @@ import { readFileSync } from 'node:fs';
 globalThis.localStorage = { getItem: () => null, setItem: () => {} };
 const { Chess } = await import('../lib/chess.js');
 const { fensOf, classifyGame, uciToSan, winFor, pvLoss, attacksFrom, pvGain } = await import('../js/core.js');
-const { explain, explainBetter, narrate, whyNotText, worseWords } = await import('../js/explain.js');
+const { explain, explainBetter, narrate, whyNotText, worseWords, tellsWhy } = await import('../js/explain.js');
 const { tradeOf, wonWords, endWords, isEven, ORDER } = await import('../js/trade.js');
 const { mask } = await import('../js/i18n.js');
 const { HE } = await import('../js/i18n-he.js');
@@ -357,4 +357,10 @@ test('missed: the sentences have Hebrew', async () => {
   const { hasHebrew } = await import('../js/i18n.js');
   for (const s of ['a piece', 'a pawn', 'a rook', 'two pawns', 'a queen for a pawn', 'a rook and a pawn for a bishop', 'the exchange (a rook for a knight)', 'material worth 2 pawns', "a rook's worth of material"]) assert.ok(hasHebrew(`Bd2 misses a move that wins ${s}.`), s);
   for (const s of ['Bd2 misses a forced mate in 3.', 'O-O misses a move that wins a rook.', 'Kf7 misses a way to get a new queen.']) assert.ok(hasHebrew(s), s);
+});
+
+test('tellsWhy: a line that only names a move, or a general rule, is not a reason', () => {
+  for (const s of ['His best answer is h6.', 'The problem only shows a few moves later: Qe2+ Be6 b4 Qc6 b5.', 'Then f6.', 'You play a6.',
+    'His king walks towards the centre. In an endgame an active king is worth a lot.']) assert.equal(tellsWhy(s), false, s);
+  for (const s of ['He answers Qd4, attacking your queen on f6.', 'He answers Bxe6, taking your bishop on e6.', 'You were winning. After g3 you are about equal.']) assert.equal(tellsWhy(s), true, s);
 });
