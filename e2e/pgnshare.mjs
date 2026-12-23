@@ -107,7 +107,7 @@ export async function pgnshare({ url, browser }) {
       const lp = s.href.startsWith('https://lichess.org/analysis/pgn/') ? parsePgn(decodeURIComponent(s.href.slice('https://lichess.org/analysis/pgn/'.length))) : null;
       check(dev, 'Open in Lichess analysis: a link to lichess.org/analysis/pgn/<encoded PGN>, new tab, noopener, the moves read back', s.li && s.target === '_blank' && /noopener/.test(s.rel) && !!lp && lp.moves.length === info.san.length && popups === 0, `${s.href.slice(0, 90)} popups=${popups}`);
 
-      // 5. Share: hidden where the browser has no navigator.share; with it, called with the PGN as text (and the .pgn file where canShare lets files)
+      // 5. Share: hidden where the browser has no navigator.share; with it, called with the PGN as text and never a file (Chrome refuses a .pgn after canShare says yes)
       await closeSheet(page);
       await page.evaluate(() => { Object.defineProperty(navigator, 'share', { value: undefined, configurable: true }); });
       await openSheet(page); s = await sheet(page);
@@ -117,17 +117,17 @@ export async function pgnshare({ url, browser }) {
       check(dev, 'navigator.share there: a Share button', s.share, JSON.stringify(s.buttons));
       await page.click('#sh-share'); await sleep(page, 300);
       let sh = await page.evaluate(() => window.__shared);
-      check(dev, 'Share calls navigator.share with the PGN as text (no file where canShare is missing)', sh.length === 1 && sh[0].text.trim() === text.trim() && !sh[0].files && /-vs-/.test(sh[0].title), JSON.stringify(sh).slice(0, 200));
+      check(dev, 'Share calls navigator.share with the PGN as text', sh.length === 1 && sh[0].text.trim() === text.trim() && !sh[0].files && /-vs-/.test(sh[0].title), JSON.stringify(sh).slice(0, 200));
       await page.evaluate(() => { Object.defineProperty(navigator, 'canShare', { value: d => !!(d && d.files && d.files.length), configurable: true }); });
       await page.click('#sh-share'); await sleep(page, 300); sh = await page.evaluate(() => window.__shared);
-      check(dev, 'where canShare({files}) allows: the text and a .pgn file with the same PGN', sh.length === 2 && sh[1].text.trim() === text.trim() && sh[1].files && sh[1].files.length === 1 && /\.pgn$/.test(sh[1].files[0].name) && sh[1].files[0].size === new TextEncoder().encode(sh[1].text).length, JSON.stringify(sh[1]).slice(0, 200));
+      check(dev, 'where canShare({files}) says yes: still text only (Chrome then refuses a .pgn file)', sh.length === 2 && sh[1].text.trim() === text.trim() && !sh[1].files, JSON.stringify(sh[1]).slice(0, 200));
       await page.evaluate(() => { Object.defineProperty(navigator, 'share', { value: async () => { const e = new Error('closed'); e.name = 'AbortError'; throw e; }, configurable: true }); });
       await page.evaluate(() => document.querySelectorAll('.shtoast').forEach(e => e.remove()));
       await page.click('#sh-share'); await sleep(page, 300);
       check(dev, 'he closes the phone\'s sheet (AbortError): no toast, no error', (await toastText(page)) === '');
       await page.evaluate(() => { Object.defineProperty(navigator, 'share', { value: async () => { throw new Error('boom'); }, configurable: true }); });
       await page.click('#sh-share'); await sleep(page, 300);
-      check(dev, 'a real failure says so', (await toastText(page)).length > 0);
+      const ft = await toastText(page); check(dev, 'a real failure says so, and the PGN is copied instead', /PGN/.test(ft), ft);
 
       // 6. the options: labels on -> NAGs and [%eval] (and words); remembered; turned off again
       await page.click('#sh-labels'); await sleep(page, 400); s = await sheet(page);

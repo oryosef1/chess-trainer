@@ -13,8 +13,8 @@ export const SCHEMA = 1; // js/store.js SCHEMA: every stored document carries it
 
 // Firestore cannot hold an array inside an array: such a document is kept as JSON text instead (js/store.js nested, pack; tests/cloud.test.mjs
 // checks these two lines are still the app's)
-const nested = x => Array.isArray(x) ? x.some(y => Array.isArray(y) || nested(y)) : (x && typeof x === 'object' ? Object.values(x).some(nested) : false);
-export const pack = b => nested(b) ? { id: b.id, v: b.v, __json: JSON.stringify(b) } : b;
+const nested = x => Array.isArray(x) ? x.some(y => Array.isArray(y) || nested(y)) : (x && typeof x === 'object' ? Object.entries(x).some(([k, y]) => !k || /^__.*__$/.test(k) || nested(y)) : false);
+export const pack = b => nested(b) ? { ...(b.id === undefined ? {} : { id: b.id }), v: b.v, __json: JSON.stringify(b) } : b;
 // a stored document back as the game (js/store.js migrate)
 export function unpack(doc) {
   if (!doc) return doc;

@@ -7,6 +7,7 @@ export const HE_PGN = {
   'Copied': 'הועתק',
   'Copy failed. Select the text below and copy it.': 'ההעתקה נכשלה. תסמן את הטקסט למטה ותעתיק אותו.',
   'Sharing failed': 'השיתוף נכשל',
+  'Sharing failed. PGN copied instead.': 'השיתוף נכשל. ה־PGN הועתק במקום.',
   'Download .pgn': 'הורד קובץ PGN',
   'Download started': 'ההורדה התחילה',
   'Open in Lichess analysis': 'פתח בניתוח של Lichess',
