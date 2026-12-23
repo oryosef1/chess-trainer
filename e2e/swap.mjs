@@ -47,7 +47,9 @@ async function lesson(page, { shots = '', onStep = null } = {}) {
     if (await page.$('#chint')) {
       seen.find++;
       const info = await page.evaluate(async () => { const { Chess } = await import('/lib/chess.js'), st = window.__ct.step, c = new Chess(st.fen), m = c.move(st.accept[0]); return { good: m.from + m.to, wrong: new Chess(st.fen).moves({ verbose: true }).map(x => x.from + x.to).find(u => u !== m.from + m.to) }; });
-      if (!seen.wrongFind) { await playUci(page, info.wrong); await sleep(700); seen.wrongFind = /not it/.test(await text(page)); }
+      if (!seen.wrongFind) { await playUci(page, info.wrong);
+        // the reason arrives from the engine and takes the place of "X is not it" (a step with its own words is left, the next one is tried)
+        seen.wrongFind = await page.waitForFunction(() => { const t = document.querySelector('#msg.bad')?.textContent || ''; return /Look again\./.test(t) && !/is not it/.test(t) && /[a-h][1-8]|O-O/.test(t); }, null, { timeout: 8000 }).then(() => true, () => false); }
       await playUci(page, info.good); await sleep(700);
     } else { seen.show++; if (await page.$('.demo')) seen.demo++; if (shots && seen.demo === 1 && !seen.shot) { seen.shot = true; await sleep(300); await shot(page, `swap-lesson-${shots}`); } }
     await page.click('#cnext'); await sleep(350);

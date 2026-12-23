@@ -45,7 +45,9 @@ async function lesson(page, { shots = '', onStep = null } = {}) {
     if (await page.$('#chint')) {
       seen.find++;
       const info = await page.evaluate(async () => { const { Chess } = await import('/lib/chess.js'), st = window.__ct.step, c = new Chess(st.fen), m = c.move(st.accept[0]); const acc = st.accept.map(a => { const x = new Chess(st.fen).move(a); return x.from + x.to; }); return { good: m.from + m.to, wrong: new Chess(st.fen).moves({ verbose: true }).map(x => x.from + x.to).find(u => !acc.includes(u)) }; });
-      if (!seen.wrongFind) { await playUci(page, info.wrong); await sleep(700); seen.wrongFind = /not it/.test(await text(page)); }
+      if (!seen.wrongFind) { await playUci(page, info.wrong);
+        // the reason arrives from the engine and takes the place of "X is not it" (a step with its own words is left, the next one is tried)
+        seen.wrongFind = await page.waitForFunction(() => { const t = document.querySelector('#msg.bad')?.textContent || ''; return /Look again\./.test(t) && !/is not it/.test(t) && /[a-h][1-8]|O-O/.test(t); }, null, { timeout: 8000 }).then(() => true, () => false); }
       await playUci(page, info.good); await sleep(700);
     } else { seen.show++; if (await page.$('.demo')) seen.demo++; if (shots && seen.demo === 2 && !seen.shot) { seen.shot = true; await sleep(300); await shot(page, `conv-lesson-${shots}`); } }
     await page.click('#cnext'); await sleep(350);
@@ -283,7 +285,9 @@ export async function conv({ url, browser }) {
         await he('control right'); await scroll('control right'); if (full) { await page.evaluate(() => window.scrollTo(0, 0)); await sleep(2400); await shot(page, `pun-control-${sfx}`); } }
       await page.click('#nx'); await sleep(900);
       await runList(page, ['tempt']); await asked(page);
-      { const u = await page.evaluate(() => window.__e2e.tempt.tempt); await playUci(page, u); check(await answered(page), tag('the tempting capture is answered')); await showMe(page);
+      { const u = await page.evaluate(() => window.__e2e.tempt.tempt); await playUci(page, u); check(await answered(page), tag('the tempting capture is answered'));
+        check(await waitFor(page, () => !!document.querySelector('#why > .lead') && /[a-h][1-8]/.test(document.querySelector('#why > .lead').textContent), 30000), tag('the tempting capture: why it is wrong is said without "Show me"'));
+        await showMe(page);
         const t = await text(page); if (full) check(/is the tempting capture, and it is not the move/.test(t) && /looks tempting, but it does not pay/.test(t), tag('control wrong by the capture: ' + t.slice(0, 200).replace(/\n/g, ' ')));
         await he('control wrong'); await scroll('control wrong'); }
       await page.click('#nx'); await sleep(1000); // the miss comes back

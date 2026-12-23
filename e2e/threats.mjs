@@ -178,6 +178,7 @@ export async function threats({ url, browser }) {
           await play(page, c2 === 0 ? plan.H : plan.W); check(await settled(), tag('C: step 1 answer'));
           const m1 = await msg();
           if (full) check(c2 === 0 ? /^That is a threat too, but a smaller one\./.test(m1) : /^No\. He threatens /.test(m1), tag(`C: step 1 ${c2 === 0 ? 'half right' : 'wrong'}: ${m1}`));
+          check(!!(await page.$('#why > .lead')), tag('C: a miss says what his threat does, without "Show me"'));
           await page.click('#nx2'); await sleep(900); await waitFor(page, () => !!document.body.dataset.thr2, 10000);
           await play(page, plan.Z); check(await settled(), tag('C: step 2 answer'));
           if (c2 === 0) check(!!(await page.$('#msg.ok')), tag(`C: an unlisted good move is right after its search: ${await msg()}`));
@@ -189,6 +190,7 @@ export async function threats({ url, browser }) {
           const m = await msg();
           if (full) check(wrong ? /^There was no real threat\./.test(m) : /^Right: no real threat\./.test(m), tag(`no-threat item ${wrong ? 'wrong' : 'right'}: ${m}`));
           if (full) check(/looks like a threat, but the swap loses for him|is only an even trade/.test(await text(page)), tag('the temptation is explained'));
+          if (wrong) check(!!(await page.$('#why > .lead')), tag('a wrong move on a no-threat item says why at once'));
           if (!shotNone) { shotNone = true; await look('no threat', `threats-none-${sfx}`); }
         } else { await page.click('#nothr'); await settled(); failures.push(tag('an item outside the chosen list: ' + id)); if (await page.$('#nx2')) break; }
         await page.click('#nx'); await sleep(500);

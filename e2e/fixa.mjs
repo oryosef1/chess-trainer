@@ -223,6 +223,12 @@ export async function fixa({ url, browser }) {
       const sm = await text(page, '#say'), sv = await page.evaluate(() => ({ msg: document.querySelector('#msg')?.textContent, retry: document.querySelector('#retry')?.textContent }));
       check(dev, 'A9 a wrong try says why in one line', /he answers/.test(sm) && sv.msg === 'Not this' && sv.retry === 'Try again' && sm.split('\n').length === 1, sm + ' ' + JSON.stringify(sv)); // the engine decides which wording applies
       await hs('surprise-wrong');
+      // the last try keeps its reason: the best answer goes under it, not in its place
+      await page.click('#retry'); await page.waitForFunction(() => window.__tb && window.__tb.inputOn, null, { timeout: 30000 });
+      await mv(page, 'g7', 'g5');
+      await page.waitForSelector('#nx', { timeout: 60000 });
+      const last = { say: await text(page, '#say'), small: await text(page, '#bsmall') };
+      check(dev, 'A9 the last wrong try still says why, and names the best answer', /he answers|He answers|leads to mate/.test(last.say) && /[a-h][1-8]|O-O/.test(last.small) && !/^The best answer/.test(last.say), JSON.stringify(last));
     } catch (e) { check(dev, 'run completed', false, e.message.split('\n')[0]); }
     check(dev, 'no console or page errors', errs.list.length === 0, errs.list.slice(0, 2).join(' | '));
     await close();

@@ -5562,18 +5562,19 @@ function surStep(list, i, right, after = null) {
     }
     best = b; board.enable(me);
   }).catch(() => { if (sid === SID) bsSet(view, 'ask', { msg: 'The engine could not start. Try again later.' }); });
-  const finish = (ok, uci) => {
+  const finish = (ok, uci, bad = '') => {
     done = true; shownUci = ok ? uci : null; board.disable();
     const clean = ok && tries === 0 && !hinted;
     grade(item, clean);
     if (clean) { right++; addXP(8, 'opening answer'); sfx.good(); }
-    answer(ok, uci);
+    answer(ok, uci, bad);
   };
   // the answer: one word, one sentence, Next. "Show me" plays the line; the rest is in the menu
-  function answer(ok, uci) {
+  function answer(ok, uci, bad = '') {
     const b0 = best[0], bestSan = uciToSan(item.fen, b0.uci), yours = ok ? uciToSan(item.fen, uci) : null, g = S.byId[item.gameId];
     const why = moveSay(item.fen, ok ? uci : b0.uci, true);
-    const say = ok && yours !== bestSan ? `${yours} is good too; the engine's first choice is ${bestSan}.` : (words(why) <= 16 && why) || `The best answer is ${bestSan}.`;
+    // bad: what is wrong with the move that used his last try; the best answer then goes on the small line
+    const say = bad || (ok && yours !== bestSan ? `${yours} is good too; the engine's first choice is ${bestSan}.` : (words(why) <= 16 && why) || `The best answer is ${bestSan}.`);
     const about = () => {
       const others = best.slice(1).filter(x => x.w >= b0.w - 3).map(x => uciToSan(item.fen, x.uci));
       const m = item.mine && best.find(x => uciToSan(item.fen, x.uci) === item.mine);
@@ -5588,7 +5589,7 @@ function surStep(list, i, right, after = null) {
     };
     const paint = async () => {
       board.disable(); board.clearArrows(); board.clearMarks();
-      bsSet(view, ok ? 'right' : 'wrong', { msg: ok ? 'Right' : uci ? 'Not this' : 'Answer', say, why: '', small: item.mine ? `In the game: ${esc(item.mine)}` : '', act: btns(['show', 'Show me', 'alt'], ['nx', 'Next']) });
+      bsSet(view, ok ? 'right' : 'wrong', { msg: ok ? 'Right' : uci ? 'Not this' : 'Answer', say, why: '', small: bad ? esc(`The best answer is ${bestSan}.`) : item.mine ? `In the game: ${esc(item.mine)}` : '', act: btns(['show', 'Show me', 'alt'], ['nx', 'Next']) });
       $('#show').onclick = showMe;
       $('#nx').onclick = next;
       menuAdd(view, [['po', 'Play it out'], g && ['yg', 'Your game'], ['about', 'About this answer']]);
@@ -5623,7 +5624,7 @@ function surStep(list, i, right, after = null) {
     sfx.bad(); tries++;
     const why = await whyNotMove(item.fen, uci, me, best[0].w, true, best[0].uci).catch(() => '');
     if (sid !== SID || done) return;
-    if (tries >= 2) return finish(false, uci);
+    if (tries >= 2) return finish(false, uci, why);
     bsSet(view, 'wrong', { say: why || `${uciToSan(item.fen, uci)} is not the best here.`, act: btns(['show', 'Show me', 'alt'], ['retry', 'Try again']) });
     $('#retry').onclick = ask;
     $('#show').onclick = () => { finish(false, null); $('#show').click(); };
@@ -7548,7 +7549,11 @@ function bcAsk(it, g, { header, replay, onGraded, onNext }) {
       rows.push(T.hisLine);
     }
     if (!ok && !replay) rows.push(T.comesBack);
-    bsSet(view, ok ? 'right' : 'wrong', { say: $('#msg').textContent, why: moreBox(`<div class="helpbox ${ok ? '' : 'warn'}">${rows.map(t => `<p>${esc(t)}</p>`).join('')}<div id="sd"></div></div>`) });
+    // a move that was not safe, missed: what his reply does is said at once (the story's first line that points at the board; the line
+    // itself, the last row, is not one), the rest behind "Show me"
+    const lead = !ok && R ? R.rows.slice(1, R.moves.length > 1 ? -1 : undefined).find(t => concrete(t) && words(t) <= 14) || '' : '';
+    if (lead && rows[1] === lead) rows.splice(1, 1); // (a story told move by move keeps all its steps)
+    bsSet(view, ok ? 'right' : 'wrong', { say: $('#msg').textContent, why: `${lead ? `<p class="lead">${esc(lead)}</p>` : ''}${moreBox(`<div class="helpbox ${ok ? '' : 'warn'}">${rows.map(t => `<p>${esc(t)}</p>`).join('')}<div id="sd"></div></div>`)}` });
     await board.set(fenAfter, false); if (sid !== SID) return; board.lastMove(it.mine);
     boardDemo($('#sd'), { start: fenAfter, moves: pv.slice(0, R ? R.moves.length : 6), me, firstLast: it.mine })(0); // the moves the words count
     void delta;
@@ -7860,7 +7865,8 @@ function thrAsk(it, g, { header, replay, onGraded, onNext }) {
     const rows = it.kind === 'none' ? [(F.net < 0 ? TT.temptLoses : TT.temptEven)(F.temptSan)] : [...thrTypeRows(F), ...narrate(T0.nm, T0.pv, me).lines];
     const two = it.kind === 'threat' && it.step2;
     if (!two) { rows.push(thrGameRow(it, F)); if (!ok1 && !replay) rows.push(TT.comesBack); onGraded(ok1, mult, { s1: ok1, s2: false, secs }); }
-    $('#why').innerHTML = moreBox(`<div class="helpbox ${ok1 ? '' : 'warn'}">${rows.map(t => `<p>${esc(t)}</p>`).join('')}<div id="sd"></div></div>`);
+    const lead = ok1 ? '' : rows[0]; if (lead) rows.shift(); // a miss: what his threat does (or what the tempting move really gets him), at once
+    $('#why').innerHTML = `${lead ? `<p class="lead">${esc(lead)}</p>` : ''}${moreBox(`<div class="helpbox ${ok1 ? '' : 'warn'}">${rows.map(t => `<p>${esc(t)}</p>`).join('')}<div id="sd"></div></div>`)}`;
     await board.set(T0.nm, false); if (sid !== SID) return; board.lastMove(last);
     if (it.kind === 'threat') boardDemo($('#sd'), { start: T0.nm, moves: T0.pv.slice(0, 6), me, firstLast: last })(0);
     else if (it.tempt) board.arrow(it.tempt, 'warning');
@@ -8562,6 +8568,13 @@ function punAsk(it, g, rec, { header, replay, onGraded, onShown, onNext }) {
     if (demo) boardDemo($('#sd'), { ...demo, me, firstLast: it.opp })(0);
     $('#act').innerHTML = btns(more && ['more', 'Show me', 'alt'], ['nx', esc(CT.next)]); $('#nx').onclick = onNext; wireMore(view, true);
     showBelowBoard($('#msg')); if (onShown) onShown();
+    if (ok) return;
+    // a miss: why, under the word, when the engine has looked. A punishment missed: what his move loses, else what the punishment does.
+    // A quiet position got wrong: what is wrong with his move.
+    const nx = $('#nx'), say = t => { if (t && sid === SID && nx.isConnected) $('#why').insertAdjacentHTML('afterbegin', `<p class="lead">${esc(t)}</p>`); };
+    if (it.kind !== 'punish') { if (uci) whyWrong(fen, uci, me).then(say); return; }
+    const does = it.loose ? '' : moveSay(fen, bestUci, true);
+    if (uci) whyNotMove(fen, uci, me).catch(() => '').then(t => say(t || does)); else say(does);
   }
 }
 // the lesson "Finishing a won game": the steps come from data/conv-lesson.json (tools/make_conv_lesson.py)

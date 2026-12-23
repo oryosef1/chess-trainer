@@ -75,7 +75,9 @@ async function lesson(page, { shots = '', onStep = null } = {}) {
         return { good: good[0], wrong, swing: it.swing };
       });
       if (shots && seen.find === 1) await shot(page, `calc-lesson-${shots}`);
-      if (!seen.wrongFirst && info.wrong) { await playUci(page, info.wrong); await sleep(700); seen.wrongFirst = /not it/.test(await text(page)); }
+      if (!seen.wrongFirst && info.wrong) { await playUci(page, info.wrong);
+        // the reason arrives from the engine and takes the place of "X is not it" (a step with its own words is left, the next one is tried)
+        seen.wrongFirst = await page.waitForFunction(() => { const t = document.querySelector('#msg.bad')?.textContent || ''; return /Look again\./.test(t) && !/is not it/.test(t) && /[a-h][1-8]|O-O/.test(t); }, null, { timeout: 8000 }).then(() => true, () => false); }
       await playUci(page, info.good); await sleep(700);
     } else if (await page.$('.demo')) seen.show++; else seen.show++;
     await page.click('#cnext'); await sleep(350);
@@ -117,7 +119,7 @@ export async function calc({ url, browser }) {
       /* the lesson */
       const L = await lesson(page, { shots: full ? sfx : '', onStep: async k => { await he(`lesson step ${k}`); await scroll(`lesson step ${k}`); } });
       check(L.find === 3 && L.pick === 2, tag(`the lesson has 3 worked examples and 2 questions, got ${JSON.stringify(L)}`));
-      if (full) check(L.wrongFirst, tag('a wrong answer in a worked example says "not it"'));
+      if (full) check(L.wrongFirst, tag('a wrong answer in a worked example says why'));
       await he('lesson summary'); await scroll('lesson summary');
       check(!!(await page.$('#prac')), tag('the lesson ends with the practice button'));
       if (full) check(/Practise: Is it safe\?/.test(await text(page)), tag('the practice button says so'));
@@ -153,6 +155,7 @@ export async function calc({ url, browser }) {
         else { await playUci(page, info.answer); done.rightBlunder++; }
         check(await settled(page), tag(`drill A: no answer shown for ${info.kind} (${how})`));
         const said = await page.evaluate(() => document.querySelector('#say')?.textContent || '');
+        if (info.kind === 'blunder' && how !== 'right') { first.misses = (first.misses || 0) + 1; if (await page.$('#why > .lead')) first.leads = (first.leads || 0) + 1; }
         if (await page.$('#more')) await page.click('#more'); // "Show me": the rows under the one sentence
         if (!first['he' + info.kind + how]) { first['he' + info.kind + how] = true; await he(`drill A answer ${info.kind} ${how}`); await scroll(`drill A answer ${info.kind} ${how}`); }
         const msg = said;
@@ -166,6 +169,7 @@ export async function calc({ url, browser }) {
         await page.click('#nx'); await sleep(450);
       }
       row.asked = asked; row.pz = pzAsked;
+      check(!first.misses || first.leads > 0, tag(`drill A: what his reply does is said without "Show me" (${first.leads || 0} of ${first.misses || 0} misses)`));
       check(asked > 10, tag(`the misses came back at the end (asked ${asked}, counter ${lastCnt})`));
       // learning review 2026-12-17: the unsafe half is mostly from Lichess puzzles (at most 2 of his own blunders), the safe half from his games
       check(pzAsked >= 3 && ownUnsafe <= 2 && safeAsked >= 4, tag(`drill A mixes puzzle items with his own: ${pzAsked} puzzle, ${ownUnsafe} own unsafe, ${safeAsked} safe`));
