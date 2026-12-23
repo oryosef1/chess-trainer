@@ -85,8 +85,11 @@ export const canSave = () => ready;
 
 // Snapshots from the database are frozen: always work on a deep, editable copy.
 // Firestore can't hold an array inside an array: such a document is kept as JSON text instead.
-const nested = x => Array.isArray(x) ? x.some(y => Array.isArray(y) || nested(y)) : (x && typeof x === 'object' ? Object.values(x).some(nested) : false);
-export const pack = b => nested(b) ? { id: b.id, v: b.v, __json: JSON.stringify(b) } : b;
+// What Firestore refuses in a document (invalid-argument, on every try): a list inside a list, an empty field name, a name like __x__, and a field that
+// is undefined. Such a document is kept as one JSON text; the settings have no id, and an `id: undefined` beside the text is refused too, which kept
+// every settings save of Or's phone from the server (S.meta.convOk, 2026-12-23).
+const nested = x => Array.isArray(x) ? x.some(y => Array.isArray(y) || nested(y)) : (x && typeof x === 'object' ? Object.entries(x).some(([k, y]) => !k || /^__.*__$/.test(k) || nested(y)) : false);
+export const pack = b => nested(b) ? { ...(b.id === undefined ? {} : { id: b.id }), v: b.v, __json: JSON.stringify(b) } : b;
 export const unpackDoc = doc => migrate(doc);
 function migrate(doc) {
   if (!doc) return doc;
@@ -252,7 +255,7 @@ async function pump(key) {
     if (body.__delete) await q.ref.delete(); else await q.ref.set(body);
     q.tries = 0; lastError = null;
     const j = journal.get(key); if (j && j.body === body) { journal.delete(key); persistSoon(); }
-    if (key === 'meta' && !body.__delete) { journalBase = JSON.parse(JSON.stringify(body)); }
+    if (key === 'meta' && !body.__delete) { journalBase = unpackDoc(body); persistSoon(); }
   } catch (e) {
     lastError = e;
     if (!q.body) q.body = body; // keep it, unless a newer body already replaced it
