@@ -88,6 +88,7 @@ export async function pgnshare({ url, browser }) {
       // 2. Copy PGN: the clipboard gets the PGN, a short "Copied" toast, chess.js reads it, the headers and his game's moves are there
       // the link comes first and the PGN is folded; Copy link gives an address of game.html that carries this game, without labels until he turns them on
       check(dev, 'the PGN part starts folded under the link', await page.evaluate(() => window.__folded));
+      await page.evaluate(() => { document.querySelector('#sh-more').open = false; }); await sleep(page, 500); await shot(page, `pgnshare-link-${phone ? 'phone' : '3440'}-${lang}`); await more(page);
       const linked = async () => { await page.click('#sh-link'); await sleep(page, 300); const u = await clip(page); return { u, g: read(u.split('#g=')[1] || '') }; };
       let LK = await linked();
       check(dev, 'Copy link: game.html#g=..., the same moves, the names on their sides, his side at the bottom, no labels', /\/game\.html#g=1[\w-]+$/.test(LK.u) && !!LK.g && LK.g.san.join(' ') === info.san.join(' ') && LK.g[info.color === 'w' ? 'black' : 'white'] === info.opp && LK.g.flip === (info.color === 'b') && !LK.g.labels, LK.u.slice(0, 80));
