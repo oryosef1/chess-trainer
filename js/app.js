@@ -6992,6 +6992,8 @@ function puzState() {
   const start = () => { const m = myLevel(); return m ? Math.max(700, Math.min(2700, Math.round(m / 50) * 50)) : 1500; };
   S.meta.puz ||= { rating: start(), games: 0, solved: 0, seen: [] };
   S.meta.calc ||= { rating: start(), games: 0, solved: 0 };
+  // a rating no answer has moved yet follows his games: the first visit may come before they are in, and it must not stay at 1500
+  for (const r of [S.meta.puz, S.meta.calc]) if (!r.games && myLevel()) r.rating = start();
   return S.meta.puz;
 }
 function markSeen(id) { const P = puzState(); P.seen.push(id); if (P.seen.length > 3000) P.seen.splice(0, P.seen.length - 3000); }
