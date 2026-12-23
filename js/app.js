@@ -3104,7 +3104,7 @@ function playOut({ startFen, color, lastUci = null, title = 'Play it out', onExi
   const hist = [{ fen: startFen, uci: lastUci }];
   // the moves played before a reload (js/resume.js), as far as they are legal here
   for (const u of saved) { const c = new Chess(hist[hist.length - 1].fen); try { c.move({ from: u.slice(0, 2), to: u.slice(2, 4), promotion: u[4] || 'q' }); } catch (e) { break; } hist.push({ fen: c.fen(), uci: u }); }
-  let busy = false, mine = null, tries = 0, helped = false, ended = false, lastPair = null, explainOnReturn = null, hold = null;
+  let busy = false, mine = null, tries = 0, helped = false, ended = false, lastPair = null, explainOnReturn = null, hold = null, holdLog = []; // holdLog: his moves in the hold goal, with the engine's lines before and after each
   let humanDown = false; // the last Human reply could not be had: the screen says so instead of "plays like a human"
   const goal0 = goal;
   // Analyze from here: the moves so far, and his move while it is on the board but not played yet (checked, or explained after a mistake)
@@ -3154,7 +3154,33 @@ function playOut({ startFen, color, lastUci = null, title = 'Play it out', onExi
       explainOnReturn = lastPair;
     }
     if (goal) { if (goal.type === 'hold' && !goal.stage2) goal.onHold(won); else goal.onEnd(won); }
+    if (!won && goal && goal.type === 'hold') holdWhy();
   };
+  // The hold goal is lost: why the move was bad, his line on the board, what was better, and the position before it to try again:
+  // the last move, or an earlier one that cost clearly more. A new try from there is practice: it
+  // does not count (Restart plays it for real).
+  function holdWhy() {
+    const last = holdLog[holdLog.length - 1]; if (!last || !last.reply.l.length || !last.mine.l.length) return;
+    const top = holdLog.reduce((a, b) => (b.w0 - b.w1 > a.w0 - a.w1 ? b : a), last), x = top.w0 - top.w1 >= last.w0 - last.w1 + 8 ? top : last;
+    const best = x.mine.l[0].pv[0], bestSan = uciToSan(x.before, best), lines = x.reply.l[0].pv || [], isBest = best === x.uci;
+    const mini = { startFen: x.before, color, san: [x.san], uci: [x.uci], clk: [], tc: '0', ev: [x.mine, { b: lines[0], l: [x.reply.l[0]] }] };
+    const ev = isBest ? null : classifyGame(mini).events[0], t = ev ? explain(mini, ev) : null;
+    let why = t ? t.lines.filter(l => !/not counted/.test(l)) : [];
+    if (!why.length && lines.length) why = [[`After ${x.san}, his best answer is ${uciToSan(x.after, lines[0])}, and your position gets worse:`, `${evalWords(x.reply.l[0])}.`]];
+    const nx = narrate(x.after, lines, color, 16, takenOf(x.before, x.uci)), pv = lines.slice(0, nx.loss >= 1 && nx.end >= 0 ? Math.min(12, Math.max(4, nx.end + 2)) : 4);
+    const better = isBest ? [] : explainBetter({ fenBefore: x.before, best, betterLine: x.mine.l[0].pv, betterEval: x.mine.l[0], me: color, afterBadLine: x.reply.l[0], punishFirst: pv[0], punishSan: pv[0] ? uciToSan(x.after, pv[0]) : '', fenAfterBad: x.after });
+    $('#help').innerHTML = `<div class="helpbox warn">${x === last ? '' : `<p>${esc(CT.holdCost(x.san, Math.round(x.w0), Math.round(x.w1)))}</p>`}<p><b>Why ${esc(x.san)} doesn't work</b></p>${why.map(sentences).join('')}${pv.length ? '<div id="demoBad"></div>' : ''}</div>
+      ${better.length ? `<div class="helpbox"><p><b>Why ${esc(bestSan)} was better</b></p>${better.map(l => `<p>${esc(l)}</p>`).join('')}<div id="demoGood"></div></div>` : ''}
+      <div class="row"><button type="button" class="alt" id="holdretry">${esc(CT.holdRetry(x.san))}</button></div>`;
+    if (pv.length) boardDemo($('#demoBad'), { start: x.after, moves: pv, me: color, firstLast: x.uci })(0);
+    if (better.length) boardDemo($('#demoGood'), { start: x.before, moves: x.mine.l[0].pv.slice(0, 4), me: color, firstLast: hist[x.at - 1].uci });
+    $('#holdretry').onclick = async () => {
+      if (busy) return;
+      goal = { ...goal, practice: true, onHold: () => {}, onEnd: () => {} }; hist.length = x.at; holdLog = holdLog.slice(0, holdLog.indexOf(x)); lastPair = null; shownTry = null;
+      const h = $('#holdinfo'); if (h) h.textContent = CT.holdPractice;
+      await resume(); if (!gone() && $('#b')) $('#b').scrollIntoView({ block: 'nearest' });
+    };
+  }
   const over = fen => {
     const c = new Chess(fen);
     if (!c.isGameOver()) return false;
@@ -3270,6 +3296,7 @@ function playOut({ startFen, color, lastUci = null, title = 'Play it out', onExi
     shownTry = uci;
     busy = true; board.disable(); moveSound(mv); delete document.body.dataset.poReady;
     const before = hist[hist.length - 1].fen, after = board.fen();
+    if (new Chess(after).isGameOver()) holdLog = []; // (his own last move ended it: the result says why)
     if (over(after)) { hist.push({ fen: after, uci }); movesText(); busy = false; if (exam) { rec.plies.push({ fen: before, fenAfter: after, uci, san, ev: mine, evNext: null }); examEnd('over'); } return; }
     let reply; try { reply = await engine.search(after, { nodes: 120000, multipv: levelMpv(lvk()) }); } catch (e) { reply = { l: [] }; }
     if (gone()) return;
@@ -3283,13 +3310,14 @@ function playOut({ startFen, color, lastUci = null, title = 'Play it out', onExi
     }
     if (goal && goal.type === 'hold') { // no takeback: the floor decides, after each of his moves
       const w1h = Math.round(winFor(reply.l[0], color));
+      holdLog.push({ before, after, uci, san, mine, reply, at: hist.length, w0: winFor(mine.l[0], color), w1: winFor(reply.l[0], color) });
       hist.push({ fen: after, uci }); movesText(); setBar(reply.l[0]);
       const done = myMoves();
       const st = goal.stage2 ? (w1h < hold.floor ? 'fail' : 'continue') : holdStep({ startWin: hold.startWin, floor: hold.floor, movesDone: done, w: w1h });
       if (window.__ct) window.__ct.lastHold = { start: hold.startWin, floor: hold.floor, w: w1h, moves: done, st };   // dev only: the e2e checks the decision against these numbers
       if (st === 'fail') { busy = false; finish(false, CT.holdFail(w1h, hold.floor, san)); return; }
       if (st === 'pass') {
-        { const h = $('#holdinfo'); if (h) h.textContent = CT.holdMove(done, hold.floor); }   // "Move 10 of 10", not the stale "Move 9 of 10" under the pass message
+        { const h = $('#holdinfo'); if (h) h.textContent = goal.practice ? CT.holdPractice : CT.holdMove(done, hold.floor); }   // "Move 10 of 10", not the stale "Move 9 of 10" under the pass message
         busy = false; finish(true, CT.holdPass);
         $('#help').innerHTML = `<div class="helpbox"><p>${esc(CT.holdMoreNote)}</p><div class="row"><button type="button" id="holdmore">${esc(CT.holdMore)}</button></div></div>`;
         $('#holdmore').onclick = () => { goal = { ...goal, stage2: true }; ended = false; $('#help').innerHTML = ''; say(''); const h = $('#holdinfo'); if (h) h.textContent = CT.holdMoreNote; engineMove(reply, after); };
@@ -3418,7 +3446,7 @@ function playOut({ startFen, color, lastUci = null, title = 'Play it out', onExi
       tries = 1;
     }
   };
-  if ($('#restart')) $('#restart').onclick = async () => { if (busy) return; goal = goal0; hold = null; hist.length = 1; await resume(); };
+  if ($('#restart')) $('#restart').onclick = async () => { if (busy) return; goal = goal0; hold = null; holdLog = []; hist.length = 1; await resume(); };
   $('#exit').onclick = () => { if (exam) { if (busy || examDone || !mine) return; return examEnd('stop'); } exited = true; board.onMove = null; board.disable(); onExit(); };
   // (the sentence apart from the browser's error, so the sentence has its Hebrew and the error stays as it came)
   engine.start().then(() => { if (!exited && $('#msg')) return resume(); }).catch(err => { const m = $('#msg'); if (!m) return; m.className = 'msg bad'; m.innerHTML = `<span>The engine could not start:</span> <span data-notr>${esc(err.message)}</span>`; });

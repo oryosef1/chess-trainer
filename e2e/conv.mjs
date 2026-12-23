@@ -136,8 +136,16 @@ export async function holdSection(page, { full, heavy, sfx, tag, check, scroll, 
   await playUci(page, moves[moves.length - 1].uci);
   check(await waitFor(page, () => /below your floor of|מתחת לרצפה/.test(document.querySelector('#msg')?.textContent || ''), 40000), tag('a blunder below the floor ends the attempt at once'));
   { const t = await text(page); if (full) check(/Your chances fell to \d+%, below your floor of \d+%\. Your last move was /.test(t), tag('the fail shows the floor: ' + t.slice(0, 200).replace(/\n/g, ' ')));
+    // why the move was bad, his line on the board, what was better, and the position before it again (practice: it does not count)
+    const w = await page.evaluate(() => ({ boxes: [...document.querySelectorAll('#help .helpbox')].map(b => b.innerText), bad: !!document.querySelector('#demoBad .dn'), good: !!document.querySelector('#demoGood .dn'), moves: document.querySelector('#pmoves').textContent }));
+    check(w.boxes.length === 2 && w.boxes[0].split('\n').filter(Boolean).length >= 2 && w.bad && w.good, tag('the fail says why the move is bad and what was better: ' + JSON.stringify(w).slice(0, 500)));
+    if (full) { check(/doesn't work/.test(w.boxes[0]) && /was better/.test(w.boxes[1]), tag('its two headings: ' + w.boxes.join(' / ').slice(0, 300))); console.log('  hold fail: ' + w.boxes.join(' // ').replace(/\n+/g, ' | ')); }
     check(!(await page.$('#undo')), tag('still no Undo after the fail')); check((await page.evaluate(() => (window.__ct.S.meta.converted || []).length)) === convN, tag('a fail does not count'));
-    await he('hold fail'); await scroll('hold fail'); if (full) { await page.evaluate(() => window.scrollTo(0, 0)); await shot(page, `hold-fail-${sfx}`); } }
+    await he('hold fail'); await scroll('hold fail'); if (full) { await page.evaluate(() => window.scrollTo(0, 0)); await shot(page, `hold-fail-${sfx}`); }
+    await page.click('#holdretry'); await ready(page);
+    const r = await page.evaluate(() => ({ help: document.querySelector('#help').innerText, info: document.querySelector('#holdinfo').textContent, moves: document.querySelectorAll('#restart[disabled]').length, turn: window.__tb.chess.turn() }));
+    check(!r.help && r.moves === 1 && /practice|אימון/.test(r.info), tag('Go back: the position before the move, as practice: ' + JSON.stringify(r))); await he('hold retry');
+    check((await page.evaluate(() => (window.__ct.S.meta.converted || []).length)) === convN, tag('nothing is counted by going back')); }
   void w0;
   // a drop of 8 or more that stays above the floor does not end it
   let cont = false;

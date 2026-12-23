@@ -329,10 +329,25 @@ export function explain(g, e) {
       const R = swapReview(swapS, { kind: 'miscount', san: e.san }, me, { fen: fenBefore });
       out.lines.push(...R.lines.slice(0, 4), ST.finds); out.swap = true;
     }
+    const pin = pinLeft(fenBefore, e.uci || g.uci[e.ply], fenAfter, reply[0]);
+    if (pin) out.lines.push(`Your ${PIECE_NAME[pin.piece]} on ${pin.from} was pinning his ${PIECE_NAME[pin.his]} on ${pin.sq} to his king.`, `After ${e.san} the pin is gone, so he can play ${pin.reply}.`);
     if (looseLine) out.lines.push(CT.finds);
     if (e.spent != null && e.clk != null) out.clock = `You spent ${Math.round(e.spent)} s on ${e.san}, with ${mmss(e.clk)} left on your clock.`;
     return out;
   }
+}
+
+// His answer was impossible before my move: my piece pinned the piece that plays it to his king, and it left. { piece, from, his, sq, reply } or null.
+export function pinLeft(fenBefore, uci, fenAfter, reply) {
+  if (!reply) return null;
+  try {
+    const c = new Chess(fenBefore.replace(/ ([wb]) (\S+) (\S+) /, (m, t) => ` ${t === 'w' ? 'b' : 'w'} - - `)), A = uci.slice(0, 2), S = reply.slice(0, 2), T = reply.slice(2, 4);
+    const mine = c.get(A), his = c.get(S); if (!mine || !his || his.type === 'k' || !'brq'.includes(mine.type) || c.inCheck()) return null;
+    if (T === A) return null; // (it takes my piece where it stood: that was possible before)
+    c.remove(S); c.remove(T); c.put(his, T); if (!c.inCheck()) return null; // (it could move there before too)
+    c.remove(A); if (c.inCheck()) return null; // (another piece pins it, not the one that moved)
+    return { piece: mine.type, from: A, his: his.type, sq: S, reply: uciToSan(fenAfter, reply) };
+  } catch (err) { return null; }
 }
 
 // Why the better move works: what it does, what it threatens, whether it stops his idea, and where it leads.
