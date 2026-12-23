@@ -17,6 +17,7 @@ export const HE_BSCREEN = {
   [`In the game: ${ph(0)}`]: `במשחק: ${ph(0)}`,
   [`Play the ${ph(0)} ending`]: `תשחק את סיום ה${ph(0)}`,
   [`Play ${ph(0)}.`]: `תשחק ${ph(0)}.`,
+  'Look again.': 'תסתכל שוב.',
   [`Play ${ph(0)} (green arrow).`]: `תשחק ${ph(0)} (החץ הירוק).`,
   [`${ph(0)} played ${ph(1)}. Play ${ph(2)} (green arrow).`]: `${ph(0)} שיחק ${ph(1)}. תשחק ${ph(2)} (החץ הירוק).`,
   'You move his pieces.': 'אתה מזיז את הכלים שלו.',

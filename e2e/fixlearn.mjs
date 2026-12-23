@@ -122,6 +122,8 @@ export async function fixlearn({ url, browser }) {
     await playUci(page, wrongs[0]); await sleep(900);
     const own = await page.evaluate(() => !!window.__ct.step.wrong);
     if (!own) check(await waitFor(page, () => /[a-h][1-8]/.test(document.querySelector('#msg').textContent) && !/is not it/.test(document.querySelector('#msg').textContent), 30000), 'L6: a wrong move is told why: ' + await page.textContent('#msg'));
+    // the reason and the retry cue are two sentences on the screen, so the cue needs Hebrew of its own
+    check(await page.evaluate(async () => { const I = await import('/js/i18n.js'); await I.loadHe(); return I.hasHebrew('Look again.'); }), 'L6: "Look again." has Hebrew on its own');
     const marks1 = await page.evaluate(() => window.__tb.el.querySelectorAll('.marker-hint, .mk-hint, .marker').length);
     check(marks1 > 0, 'L6: the hint squares are still marked after a wrong move (' + marks1 + ')');
     await playUci(page, wrongs[1]); await sleep(900);
