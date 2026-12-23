@@ -4963,18 +4963,19 @@ function pieceRun(run, sess, done) {
     board.enable(T.side);
   }
   // the move and its reason: one sentence here, the rest (your game's note, the other reason) under "Show me"
-  function answerShown(word, why, bad, note = '') {
+  function answerShown(word, why, bad, note = '', slipped2 = '') {
     const one = oneLine(trNow(bad ? bad.why : why || '')); // translated whole, then cut: the dictionary has no half entries
     const box = (text, label, cls = '') => (text ? `<div class="helpbox${cls}"><p><b>${label}</b></p><p>${esc(text)}</p></div>` : '');
-    const rest = note + (why && trNow(why) !== one ? box(why, `${esc(heLabel(k))} (your move)`) : '') + (bad ? box(bad.why, `${esc(wrong[wrong.length - 1])}?`, ' warn') : '');
-    bsSet(view, 'wrong', { msg: word, say: one || `The move is ${moves[k]}. Play it.`, why: moreBox(rest), small: one ? `Play ${moves[k]}.` : '', act: btns(rest && ['more', 'Show me', 'alt']) });
+    const cost = bad ? '' : slipped2; // what his second wrong move costs is then the one sentence; the right move's reason waits under "Show me"
+    const rest = note + (why && (cost || trNow(why) !== one) ? box(why, `${esc(heLabel(k))} (your move)`) : '') + (bad ? box(bad.why, `${esc(wrong[wrong.length - 1])}?`, ' warn') : '');
+    bsSet(view, 'wrong', { msg: word, say: cost ? '' : one || `The move is ${moves[k]}. Play it.`, why: (cost ? `<p class="lead">${esc(cost)}</p>` : '') + moreBox(rest), small: one || cost ? `Play ${moves[k]}.` : '', act: btns(rest && ['more', 'Show me', 'alt']) });
     wireMore(view);
   }
-  async function reveal(word = 'Not this') {
+  async function reveal(word = 'Not this', cost = '') {
     slip(); tries = 2; board.disable();
     await board.set(fenAt(k), false); if (k > 0) board.lastMove(ucis[k - 1]); board.arrow(ucis[k], 'good');
     const why = P.why[moves[k]], bad = wrong.length && moves[k] === P.quiz.before ? (P.quiz.options || []).find(o => typeof o === 'object' && o.san === wrong[wrong.length - 1] && o.why) : null;
-    answerShown(word, why, bad, curNote ? notePrompt(curNote) : '');
+    answerShown(word, why, bad, curNote ? notePrompt(curNote) : '', cost);
     board.enable(T.side);
   }
   async function onMove(uci, san) {
@@ -5020,14 +5021,17 @@ function pieceRun(run, sess, done) {
     wrong.push(san); tries++;
     // a move that costs something (it hangs a piece, it allows mate) is told why at once; a near miss gets no more words
     const at = k, reason = whyNotMove(fenAt(at), uci, fenAt(at).split(' ')[1]).catch(() => '');
-    const tell = n => reason.then(t => { if (t && sidP === SID && k === at && tries === n && (n > 1 || $('#retry')) && !$('#why > .lead')) $('#why').insertAdjacentHTML('afterbegin', `<p class="lead">${esc(t)}</p>`); }); // n: the screen it is for (the first miss, or the move shown)
-    if (tries >= 2) { await reveal(); tell(2); return; }
+    if (tries >= 2) { // the answer is shown once the engine has looked at this move too (never waited for long)
+      const cost = await Promise.race([reason, new Promise(r => setTimeout(r, 2500, ''))]);
+      if (sidP === SID && k === at) await reveal('Not this', cost);
+      return;
+    }
     slip();
     bsSet(view, 'wrong', { say: 'The marked piece moves.', small: '', act: btns(['show', 'Show me', 'alt'], ['retry', 'Try again']) });
-    $('#show').onclick = async () => { await reveal(); tell(2); };
+    $('#show').onclick = () => reveal();
     $('#retry').onclick = () => { askScreen(); };
     board.mark(ucis[k].slice(0, 2), 'hint'); board.enable(T.side);
-    tell(1);
+    reason.then(t => { if (t && sidP === SID && k === at && tries === 1 && $('#retry')) $('#why').insertAdjacentHTML('afterbegin', `<p class="lead">${esc(t)}</p>`); });
   }
   wireLead(() => { if (leadNow && !leadMe()) { board.disable(); board.clearArrows(); step(); } }); // switched to "Played for me" at a lead-in move: it plays itself
   paint(); step();
