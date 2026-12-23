@@ -5630,7 +5630,7 @@ function surStep(list, i, right, after = null) {
     }
     if (ok) return finish(true, uci);
     sfx.bad(); tries++;
-    const why = await whyNotMove(item.fen, uci, me, best[0].w, true, best[0].uci).catch(() => '');
+    const why = await soon(whyWrong(item.fen, uci, me)).catch(() => '');
     if (sid !== SID || done) return;
     if (tries >= 2) return finish(false, uci, why);
     bsSet(view, 'wrong', { say: why || `${uciToSan(item.fen, uci)} is not the best here.`, act: btns(['show', 'Show me', 'alt'], ['retry', 'Try again']) });
