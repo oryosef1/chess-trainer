@@ -9595,7 +9595,7 @@ async function whyWrong(before, uci, me, mine = null) {
   let one = say(false, false);
   if (!one && best && best.pv && best.pv.length && best.pv[0] !== uci) {
     const W = moveWhy({ before, after: c.fen(), uci, san: m.san, mine, reply, me });
-    one = W.why.find(s => typeof s === 'string' && concrete(s) && words(s) <= 17 && !s.includes(W.bestSan)) || ''; // (a reason in two halves has no Hebrew once joined)
+    one = W.why.find(s => typeof s === 'string' && /\b[a-h][1-8]\b|O-O/.test(s) && words(s) <= 17 && !s.includes(W.bestSan)) || ''; // (it must point at the board: "an active king is worth a lot" says nothing about his move; a reason in two halves has no Hebrew once joined)
   }
   return one || say(true, true);
 }
