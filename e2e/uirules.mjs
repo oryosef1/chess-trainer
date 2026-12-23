@@ -226,7 +226,7 @@ export async function uirules({ url, browser: given } = {}) {
       await go('lesson-threats'); await has('#start'); await page.click('#start'); await ready('#hintb'); await state('ask', false);
       await tap(await other([])); await has('#retry, #s2'); await state('wrong');
       if (await page.$('#retry')) { await page.click('#retry'); await ready('#hintb'); await page.click('#hintb'); await state('hint', false); await page.click('#hintb'); await has('#s2'); await state('answer'); }
-      await page.click('#show'); await has('#shownext'); await state('show');
+      await page.click('#show'); await has('.bs[data-bs=show]'); await state('show'); // (a threat of mate in one is a line of one move: no Next move)
       while (await page.$('#shownext')) { await page.click('#shownext'); await sleep(350); }
       await page.click('#s2'); await ready('#hintb'); await state('step2', false);
       await page.click('#hintb'); await state('step2 hint', false);

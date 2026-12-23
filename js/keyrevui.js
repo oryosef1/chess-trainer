@@ -140,7 +140,7 @@ export function keyReview(ctx) {
       // the stored line, as far as the sentence looks (a mate: to its end)
       const lines = { better: legal([shown, ...(line ? line.pv.slice(1, line.t === 'm' ? 20 : 7) : [])]), what: legal([g.uci[ply], ...(reply && reply.pv ? reply.pv.slice(0, 5) : [])]) };
       // after a wrong move the one sentence says why it is wrong (the better move is the green arrow, and "Show me" says what it does)
-      const whyBad = !solved && uci ? ctx.whyWrong(before, uci, me, ev) : null;
+      const whyBad = !solved && uci ? ctx.soon(ctx.whyWrong(before, uci, me, ev)) : null;
       const show = which => {
         const b = ctx.board(); b.disable(); b.clearArrows();
         showLine(view, { demo: ctx.demo, start: before, moves: lines[which], me, done: ['cont', 'Next'], onDone: next, onBack: paint, first: which === 'better' ? r.say : '' });

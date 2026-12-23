@@ -2844,7 +2844,7 @@ function vGame(rid, plyArg, { preview = false } = {}) {
     labels: () => LB, alive: () => sid === SID, tracked: () => track, busy: () => !!deepPend, engage, save: () => checkDone(true),
     header: head, badge: () => fpHead(), bar: topbar, newBoard: (el, o) => { if (board) board.destroy(); board = new Board(el, o); return board; },
     dropBoard: () => { if (board) { board.destroy(); board = null; } }, board: () => board, demo: boardDemo, anaHere,
-    full: () => go(`game-${rid}-full`), mode: m => { mode = m; }, whyWrong,
+    full: () => go(`game-${rid}-full`), mode: m => { mode = m; }, whyWrong, soon,
     // the key moments are a session on the start's own address: Back from one is the start (or Games, where its preview stands beside the list)
     enter: enterSession, sicilian: hasSicilian, go,
     leave: () => {
@@ -2971,7 +2971,7 @@ function fixScreen(g, e, fens, { mode, onDone, onGraded, head = '' }) {
     const lines = { what: line(g.uci[e.ply], (after && after.l[0] ? after.l[0].pv : []).slice(0, 4)), better: line(e.best, bef.l[0].pv.slice(1, 5)) };
     // after a wrong move the one sentence says why it is wrong (the better move is the green arrow, and "Show me" says what it does).
     // Asked before the deep recheck below: the engine takes one search at a time, and this one is waited for.
-    const whyBad = !solved && uci ? whyWrong(before, uci, g.color, bef) : null;
+    const whyBad = !solved && uci ? soon(whyWrong(before, uci, g.color, bef)) : null;
     // The stored analysis is quick: right about the first move, sloppy further down.
     // Recheck both lines here with a deeper search before trusting the later moves.
     let checked = false;
@@ -5022,7 +5022,7 @@ function pieceRun(run, sess, done) {
     // a move that costs something (it hangs a piece, it allows mate) is told why at once; a near miss gets no more words
     const at = k, reason = whyNotMove(fenAt(at), uci, fenAt(at).split(' ')[1]).catch(() => '');
     if (tries >= 2) { // the answer is shown once the engine has looked at this move too (never waited for long)
-      const cost = await Promise.race([reason, new Promise(r => setTimeout(r, 2500, ''))]);
+      const cost = await soon(reason);
       if (sidP === SID && k === at) await reveal('Not this', cost);
       return;
     }
@@ -9583,6 +9583,7 @@ async function whyNotMove(fen, uci, me, bestW = null, force = false, bestUci = n
 // Why the wrong move he just played is wrong, as one sentence for the screen at once (never naming the better move): what his reply costs
 // (whyNotText), else the first of moveWhy's reasons that points at the board, else his reply and what it does to your chances.
 // `mine`: the search of the position before the move ({ b, l }), searched here when the screen has none. '' when the engine cannot say.
+const soon = p => Promise.race([p, new Promise(r => setTimeout(r, 2500, ''))]); // an answer never waits longer than this for its reason (a slow phone, an engine still loading)
 async function whyWrong(before, uci, me, mine = null) {
   const c = new Chess(before); let m;
   try { m = c.move({ from: uci.slice(0, 2), to: uci.slice(2, 4), promotion: uci[4] || 'q' }); } catch (e) { return ''; }
@@ -9782,7 +9783,7 @@ function gameLessonSession(L, list, i, right) {
     }
     done = true; board.disable();
     $('#msg').className = 'msg bad'; $('#msg').textContent = 'Checking…';
-    const sidB = SID, why = await whyWrong(x.fen, uci, x.color);
+    const sidB = SID, why = await soon(whyWrong(x.fen, uci, x.color));
     if (sidB !== SID || !$('#msg')) return;
     $('#msg').innerHTML = `${why ? `<span>${esc(why)}</span> ` : ''}<span>The move was ${esc(x.bestSan)}.</span>`;
     await board.set(x.fen, false); if (x.last) board.lastMove(x.last); board.arrow(x.best, 'good');
