@@ -8589,8 +8589,10 @@ function punRun(o) {
         return;
       }
       paceStop(firsts - before);
+      // inside Today's plan the end has one button, Next in plan: Done and Another 6 wait in the menu
       resultScreen(o.title, o.close, esc(CT.rightOf(right, firsts)), `<p>${esc(CT.ratingMove(D.rating, D.rating - start))}</p><p>${esc(CT.askEvery)}</p>`,
-        `<button type="button" class="alt" id="hub">${esc(CT.done)}</button><button type="button" id="again">${esc(CT.another(6))}</button>`);
+        S.fromPlan ? '' : `<button type="button" class="alt" id="hub">${esc(CT.done)}</button><button type="button" id="again">${esc(CT.another(6))}</button>`);
+      if (S.fromPlan) menuAdd(view, [['hub', esc(CT.done)], ['again', esc(CT.another(6))]]);
       $('#hub').onclick = () => go(o.close); $('#again').onclick = o.again;
       return;
     }

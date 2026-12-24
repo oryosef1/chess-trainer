@@ -187,12 +187,15 @@ export async function resume({ url, browser }) {
         const c1 = await counts();
         check(JSON.stringify(c1) === JSON.stringify(c0), tag('punish: coming back grades and counts nothing: ' + Object.keys(c0).filter(k => c0[k] !== c1[k]).map(k => `${k} ${String(c0[k]).slice(0, 200)} -> ${String(c1[k]).slice(0, 200)}`).join('; ')));
         await shot(page, `resume-punish-${name}`);
+        await page.evaluate(() => { __ct.S.fromPlan = true; }); // (the end as the plan shows it)
         for (let k = 2; k < 20 && !(await page.$('#again')); k++) await nothing();
         check(!!(await page.$('#again')), tag('punish: the session ends'));
+        const ends = await page.evaluate(() => ({ bar: [...document.querySelectorAll('.actions button')].map(b => b.id).join(), menu: [...document.querySelectorAll('.tsheet [data-x]')].map(b => b.id).join() }));
+        check(ends.bar === 'plannext' && ends.menu === 'hub,again', tag(`punish: inside the plan only Next in plan on the page, Done and Another 6 in the menu (${ends.bar} | ${ends.menu})`));
         const text = await page.evaluate(() => document.querySelector('#view').innerText);
         check(new RegExp(`(^|\\D)${right}\\D+${n}(\\D|$)`).test(text), tag(`punish: ${right} right of ${n}, the two before the reload included, each once`));
         check((await kept('pundrill')).length === 0, tag('punish: finishing forgets the place'));
-        await page.click('#again'); await page.waitForTimeout(1500);
+        await page.click('.topbar .tmb'); await page.click('#again'); await page.waitForTimeout(1500);
         check((await cnt()).startsWith('1/'), tag(`punish: another session starts at 1 (${await cnt()})`));
       }
 
