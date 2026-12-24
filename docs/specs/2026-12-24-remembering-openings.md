@@ -1,6 +1,6 @@
 # Remembering the openings (2026-12-24)
 
-Status: design, not built. A player whose lines are marked learned can still fail to play them, and starting an opening over
+Status: decided 2026-12-24, all four changes are built (accuracy over breadth: a line that is lost again is worth less than a line fewer). A player whose lines are marked learned can still fail to play them, and starting an opening over
 (`js/openreset.js`) teaches them the same way again. This says why, and the smallest change that fixes it.
 It changes `2026-12-16-move-cards.md` (the intervals) and the starting-over part of the README.
 
@@ -75,6 +75,8 @@ No new screen, no new setting, no new question.
   one it was taught, no slip since, and not long overdue. (A move with many slips may need two right days.) A line is remembered when all its own moves are held.
 - Openings rows, an opening's page, Profile's lines and the reset sheet count remembered lines: "You remember 12 of 125 lines"
   (`אתה זוכר ⟦0⟧ מתוך ⟦1⟧ וריאנטים`). The bar follows. The number can go down; that is the point.
+- A line that is taught and not yet remembered still shows, or learning would look like it did nothing: "You remember 12 of 125 lines, 3 more to prove." (only when
+  there are any), and the bar has a lighter part for them.
 - "Recall n%" of a line is the product of its moves, not the average; the reset sheet shows the average of its learned lines' numbers.
 - After teaching, in place of "Learned. n new moves: you see them again in 30 minutes, then tomorrow.": "n new moves. Play them right tomorrow and the line
   counts." (`⟦0⟧ מסעים חדשים. תשחק אותם נכון מחר, והווריאנט ייספר.`) The 30-minute look stays, unpromised: Today has no place for it.
