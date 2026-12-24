@@ -5525,10 +5525,9 @@ function tradeStep(list, i, right) {
     if (ok) { right++; sfx.good(); addXP(6, 'endgame decision'); } else sfx.bad();
     const pawnsTxt = x.pawnDiff > 0 ? `you are ${x.pawnDiff === 1 ? 'a pawn' : x.pawnDiff + ' pawns'} up` : x.pawnDiff < 0 ? `you are ${-x.pawnDiff === 1 ? 'a pawn' : -x.pawnDiff + ' pawns'} down` : 'the pawns are equal';
     bsSet(view, ok ? 'right' : 'wrong', { say: x.yes ? `Trade: the pawn ending is ${cpWords(x.tradeEval)}.` : `Keep the pieces: the pawn ending is only ${cpWords(x.tradeEval)}.` });
-    $('#why').innerHTML = moreBox(`<div class="helpbox ${ok ? '' : 'warn'}">
+    $('#why').innerHTML = moreBox(`<div class="helpbox ${ok ? '' : 'warn'}"><div id="sd"></div>
       <p><span>After the trade ${pawnsTxt}.</span> <span>${x.yes ? (x.pawnDiff > 0 ? 'With the pieces gone nothing can stop your extra pawn.' : 'Your king or your passed pawn decides the race.') : x.tradeEval < -150 ? 'The pawn ending is lost for you.' : `The pawn ending is only a draw${x.pawnDiff > 0 ? ', even a pawn up' : ''}.`}</span> <span>The line: ${esc(x.tradeLine.join(' '))}.</span></p>
-      ${x.yes ? '' : `<p><b>Better: ${esc(x.altSan)}</b> <span>(<span>${cpWords(x.altEval)}</span>).</span> <span>Line: ${esc(x.altLine.join(' '))}.</span></p>`}
-      <div id="sd"></div></div>`);
+      ${x.yes ? '' : `<p><b>Better: ${esc(x.altSan)}</b> <span>(<span>${cpWords(x.altEval)}</span>).</span> <span>Line: ${esc(x.altLine.join(' '))}.</span></p>`}</div>`);
     boardDemo($('#sd'), { start: x.fen, moves: x.yes ? x.tradePv : x.altPv, me })(0);
     $('#act').innerHTML = btns(['more', 'Show me', 'alt'], ['nx', 'Next']); wireMore(view, true);
     if (x.yes) menuAdd(view, [['po', 'Play the pawn ending']]);
@@ -7661,7 +7660,7 @@ function bcAsk(it, g, { header, replay, onGraded, onNext }) {
     // itself, the last row, is not one), the rest behind "Show me"
     const lead = !ok && R ? R.rows.slice(1, R.moves.length > 1 ? -1 : undefined).find(t => concrete(t) && words(t) <= 14) || '' : '';
     if (lead && rows[1] === lead) rows.splice(1, 1); // (a story told move by move keeps all its steps)
-    bsSet(view, ok ? 'right' : 'wrong', { say: $('#msg').textContent, why: `${lead ? `<p class="lead">${esc(lead)}</p>` : ''}${moreBox(`<div class="helpbox ${ok ? '' : 'warn'}">${rows.map(t => `<p>${esc(t)}</p>`).join('')}<div id="sd"></div></div>`)}` });
+    bsSet(view, ok ? 'right' : 'wrong', { say: $('#msg').textContent, why: `${lead ? `<p class="lead">${esc(lead)}</p>` : ''}${moreBox(`<div class="helpbox ${ok ? '' : 'warn'}"><div id="sd"></div>${rows.map(t => `<p>${esc(t)}</p>`).join('')}</div>`)}` });
     await board.set(fenAfter, false); if (sid !== SID) return; board.lastMove(it.mine);
     boardDemo($('#sd'), { start: fenAfter, moves: pv.slice(0, R ? R.moves.length : 6), me, firstLast: it.mine })(0); // the moves the words count
     void delta;
@@ -7974,7 +7973,7 @@ function thrAsk(it, g, { header, replay, onGraded, onNext }) {
     const two = it.kind === 'threat' && it.step2;
     if (!two) { rows.push(thrGameRow(it, F)); if (!ok1 && !replay) rows.push(TT.comesBack); onGraded(ok1, mult, { s1: ok1, s2: false, secs }); }
     const lead = ok1 ? '' : rows[0]; if (lead) rows.shift(); // a miss: what his threat does (or what the tempting move really gets him), at once
-    $('#why').innerHTML = `${lead ? `<p class="lead">${esc(lead)}</p>` : ''}${moreBox(`<div class="helpbox ${ok1 ? '' : 'warn'}">${rows.map(t => `<p>${esc(t)}</p>`).join('')}<div id="sd"></div></div>`)}`;
+    $('#why').innerHTML = `${lead ? `<p class="lead">${esc(lead)}</p>` : ''}${moreBox(`<div class="helpbox ${ok1 ? '' : 'warn'}"><div id="sd"></div>${rows.map(t => `<p>${esc(t)}</p>`).join('')}</div>`)}`;
     await board.set(T0.nm, false); if (sid !== SID) return; board.lastMove(last);
     if (it.kind === 'threat') boardDemo($('#sd'), { start: T0.nm, moves: T0.pv.slice(0, 6), me, firstLast: last })(0);
     else if (it.tempt) board.arrow(it.tempt, 'warning');
@@ -8036,8 +8035,8 @@ function thrStop(it, g, { T0, F, deep, ok1, mult, secs, replay, onGraded, onNext
     const last2 = [...(!ok2 && w != null && bestUci ? [TT.odds(uciToSan(fen, bestUci), Math.round(best), Math.round(w))] : []), thrGameRow(it, F), ...(!ok && !replay ? [TT.comesBack] : [])];
     onGraded(ok, ok1 ? 1 : mult, { s1: ok1, s2: ok2, secs });
     rows.push(...(at === 0 ? all.slice(1) : all)); // (a line told move by move keeps all its steps)
-    const good = W && W.better.length ? `<div class="helpbox"><p><b>Why ${esc(W.bestSan)} was better</b></p>${W.better.map(t => `<p>${esc(t)}</p>`).join('')}<div id="sd2"></div></div>` : '';
-    $('#why').innerHTML = `${at >= 0 ? sentences(all[at]).replace('<p>', '<p class="lead">') : ''}${moreBox(`<div class="helpbox ${ok2 ? '' : 'warn'}">${rows.map(sentences).join('')}<div id="sd"></div></div>${good}<p class="bsmall">${last2.map(t => `<span>${esc(t)}</span>`).join(' ')}</p>`)}`;
+    const good = W && W.better.length ? `<div class="helpbox"><p><b>Why ${esc(W.bestSan)} was better</b></p><div id="sd2"></div>${W.better.map(t => `<p>${esc(t)}</p>`).join('')}</div>` : '';
+    $('#why').innerHTML = `${at >= 0 ? sentences(all[at]).replace('<p>', '<p class="lead">') : ''}${moreBox(`<div class="helpbox ${ok2 ? '' : 'warn'}"><div id="sd"></div>${rows.map(sentences).join('')}</div>${good}<p class="bsmall">${last2.map(t => `<span>${esc(t)}</span>`).join(' ')}</p>`)}`;
     await board.set(fen, false); if (sid !== SID) return; board.lastMove(last);
     if (good) boardDemo($('#sd2'), { start: fen, moves: top[0].pv.slice(0, 6), me, firstLast: last });
     if (line && line.length > 1) boardDemo($('#sd'), { start: fen, moves: W ? [uci, ...W.pv] : line.slice(0, 6), me, firstLast: last });
@@ -8240,7 +8239,7 @@ function swapDemo(el, it, F) {
 const swapRows = (it, F) => swapExplain(F, it.me, { fen: it.fen });
 // after the answer: one word, one sentence; "Show me" opens the rows and steps the swap on the board
 function swapAnswer(it, F, { state, msg, say, rows, onNext }) {
-  bsSet(view, state, { msg, say, why: moreBox(`<div class="helpbox">${rows.map(t => `<p>${esc(t)}</p>`).join('')}<div id="sd"></div></div>`), small: '', act: btns(['more', 'Show me', 'alt'], ['nx', esc(ST.next)]) });
+  bsSet(view, state, { msg, say, why: moreBox(`<div class="helpbox"><div id="sd"></div>${rows.map(t => `<p>${esc(t)}</p>`).join('')}</div>`), small: '', act: btns(['more', 'Show me', 'alt'], ['nx', esc(ST.next)]) });
   menuAdd(view, []);
   $('#nx').onclick = onNext;
   const draw = swapDemo($('#sd'), it, F);
@@ -8671,7 +8670,7 @@ function punAsk(it, g, rec, { header, replay, onGraded, onShown, onNext }) {
     if (!ok && !replay) rows.push(CT.comesBack);
     bsSet(view, ok ? 'right' : 'wrong', { say: msg });
     const more = rows.length || demo;
-    $('#why').innerHTML = more ? moreBox(`<div class="helpbox ${ok ? '' : 'warn'}">${rows.map(t => `<p>${esc(t)}</p>`).join('')}${demo ? '<div id="sd"></div>' : ''}</div>`) : '';
+    $('#why').innerHTML = more ? moreBox(`<div class="helpbox ${ok ? '' : 'warn'}">${demo ? '<div id="sd"></div>' : ''}${rows.map(t => `<p>${esc(t)}</p>`).join('')}</div>`) : '';
     await board.set(fen, false); if (sid !== SID) return; board.lastMove(it.opp);
     if (demo) boardDemo($('#sd'), { ...demo, me, firstLast: it.opp })(0);
     $('#act').innerHTML = btns(more && ['more', 'Show me', 'alt'], ['nx', esc(CT.next)]); $('#nx').onclick = onNext; wireMore(view, true);
