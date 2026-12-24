@@ -4786,7 +4786,7 @@ function reviewMoves({ only = null, treeKeys = null, pending = false, nothing = 
 }
 function reviewSession({ runs, total }) {
   enterSession(); paceStart('card', total);
-  const sess = { total, answered: 0, right: 0, slips: [], redo: false, redoTotal: 0, redoDone: 0 };
+  const sess = { total, answered: 0, right: 0, slips: [], redo: false, redoTotal: 0, redoDone: 0, tally: true }; // tally: its runs go into the day's `runs` and `clean`
   paceCount(() => sess.answered);
   let queue = runs.slice();
   const done = runs.map(r => ({ moves: r.P.moves, side: allTrees().find(T => T.key === r.tree).side })); // the lines of this session
@@ -4978,6 +4978,10 @@ function pieceRun(run, sess, done) {
   const asks = new Map(run.asks.map(a => [a.ply, a.id])), lastAsk = run.asks[run.asks.length - 1].ply;
   const firstAsk = run.asks[0].ply;
   let k = leadMe() ? 0 : run.start, tries = 0, slipped = false, wrong = [], curNote = null, leadNow = false, leadSlips = 0;
+  // A review's first asks count in the day's record: `runs`, and `clean` for a run with no slip on any of his moves, lead-in included
+  // (docs/specs/2026-12-24-remembering-openings.md). Only with "I play them" from start to end; no page shows the two numbers.
+  let whole = leadMe(), dirty = false;
+  const tally = () => { if (!sess.tally || sess.redo || !whole) return; const d = daily(); d.runs = (d.runs || 0) + 1; d.clean = (d.clean || 0) + (dirty ? 0 : 1); saveMeta(); };
   // one of his own moves before the last card that is not itself a card to ask (the lead-in): he plays it when PREF.leadin is 'me'; a slip there shows the move and costs nothing
   const isLead = () => leadMe() && k < lastAsk && !asks.has(k) && CD.isMine(T.side, k);
   sess.noted ||= new Set();
@@ -5017,7 +5021,7 @@ function pieceRun(run, sess, done) {
   };
   const grade = sess.grade || gradeCard; // the prep's drill grades a card at most once a day (docs/specs/2026-12-18-prep.md D7)
   const slip = () => {
-    if (slipped) return; slipped = true;
+    if (slipped) return; slipped = true; dirty = true;
     if (!sess.redo) { grade(T, asks.get(k), 1); sess.slips.push({ T, P: run.P, id: asks.get(k), ply: k }); }
     else (sess.redoSlips ||= []).push({ T, P: run.P, id: asks.get(k), ply: k }); // (the prep's drill asks these again until they come right)
   };
@@ -5071,7 +5075,7 @@ function pieceRun(run, sess, done) {
       if (sess.redo) sess.redoDone++; else sess.answered++;
       { const dn = sess.redo ? sess.redoDone : sess.answered, cn = view.querySelector('.topbar .cnt'), pb = view.querySelector('.topbar .progress i'); if (cn) cn.textContent = `${Math.min(dn + 1, total)} / ${total}`; if (pb) pb.style.width = Math.round(dn / total * 100) + '%'; }   // the counter and the bar move with each answer
       k++; paint(); board.clearArrows(); board.clearMarks('hint');
-      if (k > lastAsk) { const tt = view.querySelector('.topbar .tt b'); if (tt) { tt.textContent = P.name; barFit(view); } } // the line's name only once its last move is answered
+      if (k > lastAsk) { tally(); const tt = view.querySelector('.topbar .tt b'); if (tt) { tt.textContent = P.name; barFit(view); } } // the line's name only once its last move is answered
       // a card with a note does not move on by itself: one sentence on what his game allowed ("Show me": the rest), and Next goes on
       const next = () => { $('#nx').onclick = async () => { bsSet(view, 'ask', { msg: '', say: '', why: '', act: '' }); board.clearArrows(); board.clearMarks('zone'); await board.set(fenAt(k), false); if (k > 0) board.lastMove(ucis[k - 1]); step(); }; };
       if (curNote) {
@@ -5098,7 +5102,7 @@ function pieceRun(run, sess, done) {
       board.enable(T.side); return;
     }
     if (leadNow) { // a lead-in slip: the right move and its reason, no grade, no card; he plays it to go on
-      leadSlips++; sess.leadSlips = (sess.leadSlips || 0) + 1;
+      leadSlips++; sess.leadSlips = (sess.leadSlips || 0) + 1; dirty = true;
       board.arrow(ucis[k], 'good'); answerShown('Not this', P.why[moves[k]], null);
       board.enable(T.side); return;
     }
@@ -5117,7 +5121,7 @@ function pieceRun(run, sess, done) {
     board.mark(ucis[k].slice(0, 2), 'hint'); board.enable(T.side);
     reason.then(t => { if (t && sidP === SID && k === at && tries === 1 && $('#retry')) $('#why').insertAdjacentHTML('afterbegin', `<p class="lead">${esc(t)}</p>`); });
   }
-  wireLead(() => { if (leadNow && !leadMe()) { board.disable(); board.clearArrows(); step(); } }); // switched to "Played for me" at a lead-in move: it plays itself
+  wireLead(() => { whole &&= leadMe(); if (leadNow && !leadMe()) { board.disable(); board.clearArrows(); step(); } }); // switched to "Played for me" at a lead-in move: it plays itself
   paint(); step();
 }
 

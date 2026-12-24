@@ -83,6 +83,10 @@ Weights w0..w16 = 0.4872, 1.4003, 3.7145, 13.8206, 5.1618, 1.2298, 0.8975, 0.031
   is one of the piece's quiz options. Graded Again (from the first wrong try) and asked once more at the
   end of the session (no second grading).
 - **Session end**: "N of M right first time", slipped cards grouped by line, when they come back.
+- **Clean runs** (2026-12-24, `2026-12-24-remembering-openings.md`): the day's record counts `runs` (runs of a
+  review played to their last card; first asks only, not the second look at the end; only with "I play them"
+  from start to end) and `clean` (those with no slip on any of your moves, lead-in included). Kept in
+  `S.meta.hist` like the rest; no page shows them.
 
 ## Learning a new piece
 
