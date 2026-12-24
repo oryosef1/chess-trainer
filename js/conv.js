@@ -6,6 +6,7 @@ import { fensOf, winFor, cpOf } from './core.js';
 import { swapOf, capturesOn } from './see.js';
 import { replyLabel } from './bc.js';
 import { memo } from './memo.js';
+import { mineWinsToo } from './punwin.js';
 
 export const HOLD_MOVES = 10;            // the hold goal: this many of his moves above the floor
 export const X = 5;                      // an answer is accepted within X win-chance points of the best move
@@ -74,6 +75,7 @@ export function punishItem(g, e) {
   if (fens[e.ply].split(' ')[1] !== me || !legal(fens[e.ply], e.best)) return null;
   const opp = g.uci[e.ply - 1], label = replyLabel(fens[e.ply], e.best);
   if (!label) return null;
+  if (!same(g.uci[e.ply], e.best) && mineWinsToo(g, e.ply)) return null;   // the move of the game won too (js/punwin.js): nothing to ask
   const swing = Math.round(winFor(g.ev[e.ply].l[0], me) - winFor(g.ev[e.ply - 1].l[0], me));
   return { id: convId(g.id, e.ply), kind: 'punish', gameId: g.id, ply: e.ply, answer: e.best, opp, oppSan: g.san[e.ply - 1], mine: g.uci[e.ply], san: g.san[e.ply], swing, label, loose: looseOf(fens[e.ply], opp, e.best) };
 }

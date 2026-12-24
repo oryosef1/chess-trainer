@@ -97,6 +97,7 @@ import { swapId, staticId, gameItem, staticItem, itemAt as swapItemAt, swapChips
 import { T as ST, swapSteps, swapExplain } from './swaptext.js';
 import { servedByDrill, convId, punishItem, punishPool, controlCandidates, controlItem, convItemAt, idGame, acceptedOf, judgeMove, recordOk, legalCount, convNumbers, convRating, pickConv, looseFree, looseOf, holdFloor, holdStep, HOLD_MOVES, capturesOfMoved, holdTB, holdFloorAfter, rookNext } from './conv.js';
 import { T as CT } from './convtext.js';
+import { judgeWin, mayWin, rightFact, creditFor } from './punwin.js';
 import { convLessonSteps } from './convlesson.js';
 import { threatStands, punSay, extendLine } from './facts.js';
 import { moveWords, threatWords } from './anacoach.js';
@@ -8865,8 +8866,20 @@ function punAsk(it, g, rec, { header, replay, onGraded, onShown, onNext }) {
   const stored = lines[0].pv && lines[0].pv.length ? lines[0].pv : [lines[0].uci];
   const longer = extendLine(fen, stored, f => engine.search(f, { nodes: 200000 })).catch(() => stored);
   $('#nothing').onclick = () => finish(it.kind === 'control', true, null);
-  const answer = uci => finish(it.kind === 'punish' ? judgeMove(lines, uci) : !(it.tempt && uci.slice(0, 4) === it.tempt.slice(0, 4)) && judgeMove(lines, uci), false, uci);
-  async function finish(ok, saidNothing, uci) {
+  let judging = false;
+  const answer = async uci => {
+    if (done || judging) return;
+    if (it.kind !== 'punish') return finish(!(it.tempt && uci.slice(0, 4) === it.tempt.slice(0, 4)) && judgeMove(lines, uci), false, uci);
+    if (judgeMove(lines, uci)) return finish(true, false, uci);
+    if (!mayWin(rec, fen, uci, it.mine)) return finish(false, false, uci);
+    // not one of the accepted moves, but it may win as well, and a winning move is not refused (js/punwin.js): a quick look
+    judging = true; board.disable(); $('#nothing').disabled = true; $('#msg').textContent = CT.checking;
+    const search = (window.__ct && window.__ct.retrySearch) || ((f, o) => engine.search(f, o));
+    const J = await judgeWin({ rec, fen, uci, me, mine: it.mine, credit: creditFor(g, it.ply), search, ...engine.retryDepth() }).catch(() => ({ ok: false }));
+    if (sid !== SID) return;
+    finish(J.ok, false, uci, J);
+  };
+  async function finish(ok, saidNothing, uci, J = null) {
     if (done) return; done = true; board.disable();
     onGraded(ok, saidNothing); ok ? sfx.good() : sfx.bad();
     const mv = uci ? (() => { try { return new Chess(fen).move({ from: uci.slice(0, 2), to: uci.slice(2, 4), promotion: uci[4] || 'q' }).san; } catch (e) { return uci; } })() : null;
@@ -8874,10 +8887,13 @@ function punAsk(it, g, rec, { header, replay, onGraded, onShown, onNext }) {
     const W = punWhy(it, g, rec, long), bestUci = lines[0].uci, bestSan = W.san, rows = [];
     let msg, demo = null;
     if (it.kind === 'punish') {
-      const same4 = uci && uci.slice(0, 4) === bestUci.slice(0, 4);
-      msg = ok ? (same4 ? CT.rightPunish(mv) : CT.rightOther(mv)) : W.lead; // after a miss: the most concrete line (what he left loose, what the move does, else the move)
-      if (ok && !same4) rows.push(CT.bestWas(bestSan));
-      rows.push(...W.rows.filter((r, k) => r !== msg && (k > 0 || !ok))); demo = { start: fen, moves: W.pv }; // ("The punishment: X." once, after a miss)
+      const same4 = uci && uci.slice(0, 4) === bestUci.slice(0, 4), lo = it.loose;
+      // a right answer says what it wins, as a miss does; one that passed because it wins (js/punwin.js) and is clearly weaker names the stronger move
+      const fact = ok ? rightFact(CT, fen, uci, { pv: same4 ? long : J && J.pv, credit: creditFor(g, it.ply), loose: lo, looseSay: lo ? (looseFree(lo) ? CT.looseFree : CT.looseHalf)(lo.piece, lo.square, lo.san, lo.net) : '' }) : null;
+      const weaker = ok && !!J && J.gap > 5;
+      msg = !ok ? W.lead : weaker ? CT.stronger(bestSan) : fact || (same4 ? CT.rightPunish(mv) : CT.rightOther(mv)); // after a miss: the most concrete line (what he left loose, what the move does, else the move)
+      if (weaker && fact) rows.push(fact); else if (ok && !same4 && !weaker) rows.push(CT.bestWas(bestSan));
+      rows.push(...W.rows.filter((r, k) => r !== msg && (k > 0 || !ok || weaker))); demo = { start: fen, moves: W.pv }; // ("The punishment: X." once, after a miss)
     } else {
       const N = convNumbers(g, it, rec), tempting = !!it.tempt, tSan = tempting ? uciToSan(fen, it.tempt) : null, tookTempt = tempting && uci && uci.slice(0, 4) === it.tempt.slice(0, 4);
       msg = ok ? (saidNothing ? CT.rightNothing : CT.rightSound(mv)) : (tookTempt ? CT.wrongTempt(mv) : CT.wrongWeak(mv));

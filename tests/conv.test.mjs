@@ -6,6 +6,7 @@ import { existsSync, readFileSync } from 'node:fs';
 import { Chess } from '../lib/chess.js';
 import { fensOf, classifyGame, winFor, cpOf } from '../js/core.js';
 import { servedByDrill, looseOf, controlKind, punishItem, controlItem, controlCandidates, punishPool, convItemAt, acceptedOf, judgeMove, recordOk, holdFloor, holdStep, holdTB, holdFloorAfter, HOLD_MOVES, convStats, pickConv, convRating, legalCount, rookNext, X } from '../js/conv.js';
+import { mineWinsToo } from '../js/punwin.js';
 
 const read = f => JSON.parse(readFileSync(new URL(f, import.meta.url), 'utf8'));
 const BACKUP = process.env.CT_BACKUP && existsSync(process.env.CT_BACKUP) ? process.env.CT_BACKUP : null;
@@ -169,7 +170,10 @@ test('real data: pool sizes and totals equal an independent loop, conv-ok.json i
     }
   }
   const P = punishPool(games, eventsOf), C = controlCandidates(games, eventsOf);
-  assert.equal(P.length, pn); assert.equal(C.length, cc);
+  // moments where the move he played would itself pass the winning-move rule (js/punwin.js) are no longer questions
+  let gameWins = 0; for (const g of games) for (const e of eventsOf(g)) if (e.oppJustBlundered && e.ply > 0 && g.uci[e.ply].slice(0, 4) !== String(e.best).slice(0, 4) && mineWinsToo(g, e.ply)) gameWins++;
+  assert.ok(gameWins <= pn / 10, `few moments are dropped: ${gameWins} of ${pn}`);
+  assert.equal(P.length, pn - gameWins); assert.equal(C.length, cc);
   console.log(`# ${games.length} games: ${st.games} at +3 on two of his moves (${st.won} won), ${st.oppBlunders} opponent blunders, ${st.missedPunish} missed; punish pool ${P.length}, control candidates ${C.length}`);
   // conv-ok.json
   const ok = read('../data/conv-ok.json'), ids = Object.keys(ok.items), byId = new Map(games.map(g => [g.id, g]));
