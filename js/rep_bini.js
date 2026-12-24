@@ -173,7 +173,7 @@ const S_PIECES = [
         { san: 'e5', t: 'e5, hitting d4 with the e-pawn', why: 'dxe5 wins a pawn, and if ...Bxe5 then Nxe5 wins the bishop.' },
         { san: 'Bg4', t: 'Bg4, pinning the knight', why: 'Bxf7+ Kxf7 Ng5+ and Qxg4 wins the bishop: the knight on f3 was blocking the queen.' },
       ], answer: 0 },
-    plan: { text: 'After 5.bxc3 build ...g6, ...Bg7, ...O-O, then ...c5 and ...Nc6: d4 is hit three times. After the trade on d4 the queen goes to c7 and the bishop to g4. ...c5 at once is sound too, but it went 0 from 3 in your games, and the fianchetto first is simpler. If White plays Qf3 (hitting f7), answer ...e6.',
+    plan: { text: 'After 5.bxc3 build ...g6, ...Bg7, ...O-O, then ...c5 and ...Nc6: d4 is hit three times. After the trade on d4 the queen goes to c7 and the bishop to g4. ...c5 at once is sound too, but the fianchetto first is simpler. If White plays Qf3 (hitting f7), answer ...e6.',
       q: 'What does ...Bg7 do against White\'s big centre?', options: ['It hits d4, so ...c5 and ...Nc6 can pile up on it', 'It stops Qf3', 'It guards f7'], answer: 0 },
   },
   {
@@ -330,7 +330,7 @@ const S_PIECES = [
       options: [
         { san: 'dxe4', t: 'dxe4, take it', why: 'Right. After Nxe4 Bf5 you get a solid Caro-Kann position. (2...d4 is also good.)' },
         { san: 'Nc6', t: 'Nc6, developing', why: 'After exd5 the d5 pawn is gone and your knight is hit: White is better.' },
-        { san: 'e5', t: 'e5, a gambit', why: 'After exd5 and Nxd5 White wins a pawn cleanly.' },
+        { san: 'e5', t: 'e5, a gambit', why: 'After Nxd5 White wins a pawn cleanly.' },
       ], answer: 0 },
     plan: { text: 'Solid Caro-Kann style: ...Be7, ...O-O and ...c5 or ...c6. No weaknesses in your camp.',
       q: 'Why trade bishops on d3?', options: ['White\'s bishop was his best attacking piece', 'To win a pawn', 'To open the h-file'], answer: 0 },

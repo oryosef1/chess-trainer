@@ -43,6 +43,7 @@ import { HE_FIXUX } from './i18n-he-fixux.js';
 import { HE_ENDS } from './i18n-he-ends.js';
 import { HE_NAJDORF } from './i18n-he-najdorf.js';
 import { HE_GAMBITS } from './i18n-he-gambits.js';
+import { HE_SCANDI } from './i18n-he-scandi.js';
 import { HE_THR } from './i18n-he-thr.js';
 import { HE_REPLY } from './i18n-he-reply.js';
 import { HE_STRUCT } from './i18n-he-struct.js';
@@ -161,6 +162,8 @@ Object.assign(S, HE_PREP); // Prep for an opponent (docs/specs/2026-12-18-prep.m
 Object.assign(S, { 'Drill': 'תרגול' }); // the drill button on many pages (weak spots, the week, the trainers); it came with the prep words before
 Object.assign(S, HE_NAJDORF); // the Najdorf prep tree and its Prep card (2026-12-18)
 Object.assign(S, HE_GAMBITS); // the Evans and Vienna gambits (2026-12-24)
+Object.assign(S, HE_SCANDI); // the Scandinavian 2...Nf6 tree
+S['After ⟦0⟧:'] = 'אחרי ⟦0⟧:'; // the heading of a wrong move's box on a line's page (two nodes: this and the move's own text)
 Object.assign(S, HE_STARTER); // the starter repertoire and its switch on Openings (2026-12-22)
 Object.assign(S, HE_STATS); // one truth about him (docs/specs/2026-12-19-one-truth.md): the glossary's names, Me, the report
 Object.assign(S, HE_SKILLS); // skill ratings and insights (docs/specs/2026-12-18-skills.md): the card, the Skills page, each skill's detail
