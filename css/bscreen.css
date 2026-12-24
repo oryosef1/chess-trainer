@@ -31,7 +31,7 @@ body .panel.bs #why .helpbox p{margin:0 0 4px}
 .bs #why{display:flex;flex-direction:column;gap:8px}.bs #why p{margin:0}.bs #why p.bsmall{font-size:calc(14px*var(--desk-scale,1));color:var(--soft)}
 .bs #notebox:not(.open) > :not(:first-child){display:none}
 .bs .bmore{display:flex;flex-direction:column;gap:8px}.bs .bmore[hidden]{display:none}
-.bs > .linemoves:has(> span.done){margin:-12px 0 4px}   /* (the chips are 40 px high to the finger; the strip takes no more room) */
+.bs > .linemoves.br:has(> span.done){padding-block:4px;margin:-12px 0 4px}   /* (a chip is 40 px high to the finger: room for that inside the strip, which takes no more of the page) */
 .bs > .linemoves[hidden],.bs #phase[hidden]{display:none}
 .bs #qopts button[hidden]{display:none}
 .bs #qopts button{width:100%;text-align:start;min-height:44px;padding:8px 12px;font-size:calc(17px*var(--desk-scale,1))}
