@@ -12,14 +12,14 @@ import { chromium } from 'playwright';
 import { readFileSync, writeFileSync, mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { launch, loadBackup, errors, noHorizontalScroll, shot, visibleEnglish, opponentNames } from './helpers.mjs';
+import { launch, loadBackup, errors, noHorizontalScroll, shot, visibleEnglish, opponentNames, namedSeed, nameSeeds } from './helpers.mjs';
 
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 async function waitFor(page, fn, ms = 20000, arg) { try { await page.waitForFunction(fn, arg, { timeout: ms }); return true; } catch (e) { return false; } }
 const go = async (page, h, wait = 900) => { await page.evaluate(h => { location.hash = h; }, h); await page.waitForTimeout(wait); };
 const GAP = 150; // ?fpgap: the gap between two requests in the test (the app's own is a few seconds)
-const SEED = JSON.parse(readFileSync(new URL('../data/games-seed.json', import.meta.url), 'utf8')).sort((a, b) => b.end - a.end);
-const BINI = JSON.parse(readFileSync(new URL('../data/games-seed-bi-p.json', import.meta.url), 'utf8')).sort((a, b) => b.end - a.end);
+const SEED = namedSeed(JSON.parse(readFileSync(new URL('../data/games-seed.json', import.meta.url), 'utf8')), 'rival').sort((a, b) => b.end - a.end);
+const BINI = namedSeed(JSON.parse(readFileSync(new URL('../data/games-seed-bi-p.json', import.meta.url), 'utf8')), 'foe').sort((a, b) => b.end - a.end);
 const low = s => String(s).toLowerCase();
 const CHEAT_G = SEED[2], ABUSE_G = SEED.find(g => low(g.opp) !== low(CHEAT_G.opp) && g.end > CHEAT_G.end) || SEED[1];
 const CHEAT = low(CHEAT_G.opp), ABUSE = low(ABUSE_G.opp);
@@ -69,11 +69,12 @@ const weekWdl = async page => {
 export async function fairplay({ url, browser }) {
   const failures = [], rows = [], englishLeft = [];
   const check = (cond, msg) => { if (!cond) failures.push(msg); return cond; };
-  const ign = [...opponentNames(), CHEAT, ABUSE];
+  const ign = [...opponentNames(), CHEAT, ABUSE, 'rival_', 'foe_'];
   for (const phone of [true, false]) for (const lang of ['en', 'he']) {
     const name = `${phone ? 'phone' : 'computer'}-${lang}`;
     if (process.env.CT_ONLY && !process.env.CT_ONLY.split(',').includes(name)) continue;
     const { page, ctx, close } = await launch({ phone, lang, baseURL: url, browser });
+    await nameSeeds(page);
     await countSounds(ctx);
     const errs = errors(page), sfx = (phone ? 'phone' : 'computer') + (lang === 'he' ? '-he' : ''), t0 = Date.now(), tag = s => `${name}: ${s}`, he = lang === 'he';
     const row = { variant: name };
@@ -219,6 +220,7 @@ export async function fairplay({ url, browser }) {
   /* offline: fails silently, then goes on (computer, English) */
   if (!process.env.CT_ONLY || process.env.CT_ONLY.split(',').includes('offline')) {
     const { page, close } = await launch({ phone: false, lang: 'en', baseURL: url, browser });
+    await nameSeeds(page);
     const errs = errors(page), t0 = Date.now(); let off = true;
     const api = await mockApi(page, { status: statusOf, offline: () => off });
     try {
@@ -241,6 +243,7 @@ export async function fairplay({ url, browser }) {
   /* refused (429, then a 503): the pass waits, longer each time, and goes on by itself in the same session (computer, English) */
   if (!process.env.CT_ONLY || process.env.CT_ONLY.split(',').includes('busy')) {
     const { page, close } = await launch({ phone: false, lang: 'en', baseURL: url, browser });
+    await nameSeeds(page);
     const errs = errors(page), t0 = Date.now(), BACK = 400; let left = [429, 503];
     const api = await mockApi(page, { status: statusOf, busy: () => left.shift() || 0 });
     try {
@@ -264,6 +267,7 @@ export async function fairplay({ url, browser }) {
     const file = join(mkdtempSync(join(tmpdir(), 'ct-fp-')), 'bini.json');
     writeFileSync(file, JSON.stringify({ exported: Date.now(), meta: { ccUser: 'bi-p' }, reviews: {}, deck: {}, games }));
     const { page, close } = await launch({ phone: false, lang: 'en', baseURL: url, browser });
+    await nameSeeds(page);
     const errs = errors(page), t0 = Date.now();
     const api = await mockApi(page, { status: n => (n === BCHEAT ? 'closed:fair_play_violations' : 'basic') });
     try {

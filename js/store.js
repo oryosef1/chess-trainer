@@ -16,6 +16,7 @@ export const currentProfile = () => { try { return localStorage.getItem('profile
 export function switchProfile(id) { try { localStorage.setItem('profile1', id); } catch (e) { /* no storage */ } }
 import * as fb from './fb.js';
 import { PAGE_START, nextPageSize } from './pagesize.js';
+import { equalDoc, mergeCards, same } from './merge.js';
 export let user = null;
 // Signed in with Google: progress lives in Firestore under users/<uid>/data/...
 // Not signed in: nothing is saved (the sign-in screen comes first, so this is only a fallback).
@@ -99,9 +100,9 @@ function migrate(doc) {
 }
 const withTimeout = (p, ms, what) => Promise.race([p, new Promise((_, rej) => setTimeout(() => rej({ code: 'timeout', message: `${what} took too long` }), ms))]);
 // Read a whole collection in pages by the `id` field every document carries. A page of 1000 games is a 15 MB answer that a slow link cannot finish
-// inside any timeout (and every try would start it again), a page of 40 costs a round trip: the size starts at 40, doubles while pages come in under
-// 1.5 s and halves after a timeout (js/pagesize.js). A page that fails or times out is tried again (PAGE_TRIES); onProgress(name, docs so far) says
-// how far it is.
+// inside any timeout (and every try would start it again), a page of 40 costs a round trip, and every page makes the SDK go through its whole local copy
+// of the collection (a second of a frozen screen on a phone, 2026-12-24): the size starts at 40, then grows to what the link brings in about 10 s
+// and halves after a timeout (js/pagesize.js). A page that fails or times out is tried again (PAGE_TRIES); onProgress(name, docs so far) says how far it is.
 export const PAGE_TRIES = 3, PAGE_MS = 45000;
 async function readColl(name, onProgress) {
   if (mode !== 'db') return Object.values(mem[name]);
@@ -127,70 +128,136 @@ async function readColl(name, onProgress) {
   return out;
 }
 const at = st => { try { (globalThis.__stage ||= []).push([Math.round(performance.now()), st]); } catch (e) { /* none */ } }; // the stuck screen says where it waits (index.html)
-// the whole saved profile from the server: meta, then games, reviews and deck read together
-async function fromServer(onMeta, onProgress) {
-  at('settings');
-  const meta = await readMeta();
+// the whole saved profile from the server: meta (`meta`, when it was just read), then games, reviews and deck read together
+async function fromServer(onMeta, onProgress, asked) {
+  if (!asked) { at('settings'); asked = await readMeta(); }
+  const { meta, mark } = asked;
   at('games');
   const colls = Promise.all([readColl('games', onProgress), readColl('reviews', onProgress), readColl('deck', onProgress)]).then(r => { at('games read'); return r; });
   colls.catch(() => {});
   if (onMeta) try { onMeta(migrate(meta)); } catch (e) { /* only a head start */ }
   const [games, reviews, deck] = await colls;
   // this device now holds every document: the next start may begin from them. The counts say how many (fromDevice: a copy with fewer is not one)
-  try { localStorage.setItem(fullKey(), JSON.stringify({ at: Date.now(), n: { games: games.length, reviews: reviews.length, deck: deck.length }, del: {} })); } catch (e) { /* no storage */ }
+  // (another tab that asked for the settings after this one did has not read the rest yet: its mark stays)
+  const p = (fullRec() || {}).part;
+  putRec({ r: FULL_REC, at: Date.now(), n: { games: games.length, reviews: reviews.length, deck: deck.length }, del: {}, ...(p && p !== mark ? { part: p } : {}) });
   return { meta, games, reviews, deck };
 }
-// the settings alone, from the server (null: none saved)
-export async function readMeta() {
+// The settings alone, from the server: { meta (null: none saved), own, mark, was }. Reading them also puts them in this device's copy, beside games and
+// cards that may be older: so the copy is marked `part` before the read (each read its own mark, two tabs share one copy), until a full read, or until
+// the device turns out to have what the server has (unmark). A marked copy is never taken for the server's, however the app is closed in between.
+// own: this device's own write of them is still on its way, and the answer is that write laid over the server's: it says nothing about other devices.
+async function readMeta() {
+  const was = (fullRec() || {}).part, mark = Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
+  setPart(mark);
   const m = await withTimeout(base.get(), 30000, 'Loading your progress');
   if (m.metadata && m.metadata.fromCache) throw { code: 'unavailable', message: 'only an old copy of your progress was available' };
-  return m.exists ? migrate(m.data()) : null;
+  return { meta: m.exists ? migrate(m.data()) : null, own: !!(m.metadata && m.metadata.pending), mark, was };
+}
+const setPart = v => { const r = fullRec(); if (!r) return; if (v) r.part = v; else delete r.part; putRec(r); };
+const unmark = a => { if ((fullRec() || {}).part === a.mark) setPart(a.was); };
+// Does this device hold every card the server has, as late or later? `mine`: Map tree -> its cards. One small document per opening, read by its name
+// (no look through the copy). The settings alone do not prove it: two devices can write them over each other's stamp, and a card map is written
+// whole, so one stale map would take the other device's reviews with it.
+async function holdsCards(mine) {
+  const all = await Promise.all([...mine].map(async ([k, cards]) => {
+    const s = await withTimeout(base.collection('deck').doc(cardsDocId(k)).get(), 30000, 'Loading your cards');
+    if (s.metadata && (s.metadata.fromCache || s.metadata.pending)) return false;
+    if (!s.exists) return true;
+    const o = cards || {}; return same(mergeCards(o, unpackCards(migrate(s.data())).cards || {}), o);
+  }));
+  return all.every(Boolean);
+}
+// Has nothing been saved elsewhere since this device had the settings `known` and the cards `mine` ({ tree: map })? Every save of the settings changes
+// them, a deck or review write stamps them (onDeckSave), and the cards are looked at themselves. (A game stored without touching the settings, or an item
+// whose stamp was written over, is seen at the next full read: within FULL_MS.)
+export async function nothingNew(known, mine) {
+  const a = await readMeta(); if (a.own || !equalDoc(a.meta || {}, known || {}) || !await holdsCards(new Map(Object.entries(mine)))) return false;
+  unmark(a); return true;
 }
 // A device that read the whole profile once keeps it (the SDK's persistent cache, which also holds this device's own writes). The next start
-// begins from that copy when the server is slow to answer, then reads the server in the background (loadAll's `refresh`).
+// begins from that copy when the server is slow to answer, then looks at the server in the background (loadAll's `refresh`). When the settings there
+// are the copy's own, the card maps hold nothing later (holdsCards) and the last full read is not older than FULL_MS, nothing more is read.
+export const FULL_MS = 6 * 3600 * 1000;
+const FULL_REC = 2; // (a record an older version wrote may stand beside settings newer than its games and cards: `part` was not kept then)
+const recent = r => !!r && r.r === FULL_REC && !r.part && Date.now() - r.at >= 0 && Date.now() - r.at < FULL_MS;
 const fullKey = () => `ctFull:${user ? user.uid : ''}:${currentProfile()}`;
 export const returning = () => hasFull();
 const fullRec = () => { try { const r = JSON.parse(localStorage.getItem(fullKey()) || 'null'); return r && typeof r === 'object' && r.n ? r : null; } catch (e) { return null; } };
+const putRec = r => { try { localStorage.setItem(fullKey(), JSON.stringify(r)); } catch (e) { /* no storage */ } };
 const hasFull = () => !!fullRec();
 // a document this device deleted: the copy is allowed to hold one fewer of that collection
-function noteDeleted(coll) { const r = fullRec(); if (!r) return; r.del = r.del || {}; r.del[coll] = (r.del[coll] || 0) + 1; try { localStorage.setItem(fullKey(), JSON.stringify(r)); } catch (e) { /* no storage */ } }
-async function fromDevice() {
+function noteDeleted(coll) { const r = fullRec(); if (!r) return; r.del = r.del || {}; r.del[coll] = (r.del[coll] || 0) + 1; putRec(r); }
+// this device's copy (null: none, or not a whole one), with its settings, already read
+async function fromDevice(meta) {
   try {
-    const m = await withTimeout(base.getCached(), 3000, 'Reading this device');
-    if (!m.exists) return null;
-    const rd = async n => (await withTimeout(base.collection(n).getCached(), 8000, 'Reading this device')).docs.map(s => migrate(s.data()));
+    if (!meta) return null;
+    const rd = async n => (await withTimeout(base.collection(n).getCached(), COPY_MAX_MS, 'Reading this device')).docs.map(s => migrate(s.data()));
     const [games, reviews, deck] = await Promise.all([rd('games'), rd('reviews'), rd('deck')]);
+    at('copy read');
     // Firestore's cache may have dropped documents (its size limit, a cleared store): the copy must hold as many as the full read found, less what this
     // device deleted since. Fewer: it is no copy (the start waits for the server as a new device does).
     const r = fullRec(), got = { games: games.length, reviews: reviews.length, deck: deck.length };
     for (const k of ['games', 'reviews', 'deck']) if (!r || got[k] < ((r.n || {})[k] || 0) - ((r.del || {})[k] || 0)) return null;
-    return { meta: migrate(m.data()), games, reviews, deck };
+    return { meta, games, reviews, deck };
   } catch (e) { return null; }
 }
+// -> { meta, own } (own: with a write of this device that the server has not acknowledged)
+const keptMeta = async () => { try { const m = await withTimeout(base.getCached(), COPY_MS, 'Reading this device'); return m.exists ? { meta: migrate(m.data()), own: !!(m.metadata && m.metadata.pending) } : null; } catch (e) { return null; } };
 // How long the server may take before the start goes on from this device's copy: until 1.6 s after the page began (at least 0.25 s from now), so
 // the first screen is up in about 3 s on any link (the app's other waits at the start end at about the same moments: app.js bootLeft)
 export const LOCAL_WAIT_AT = 1600;
 const localWait = () => Math.max(250, LOCAL_WAIT_AT - (typeof performance !== 'undefined' ? performance.now() : 0));
 // onMeta(meta): called with the saved settings as soon as they are read, while the games, reviews and cards still load; onProgress(coll, n).
 // -> { meta, games, reviews, deck }; from this device's copy (when the server did not answer in LOCAL_WAIT_MS or the person chose Open offline)
-// also { fromCache: true, refresh: Promise of the server's copy }: the caller merges that when it comes (and asks `reload` again if it fails).
-export async function loadAll(onMeta, onProgress) {
+// also { fromCache: true, refresh: Promise of the server's copy, or of null when it has nothing this device lacks }: the caller merges that when it
+// comes (and asks `reload` again if it fails).
+// The order matters on a phone: the SDK does one thing at a time, so pages asked from the server while the copy is being read hold it up for many
+// seconds (17 s of frozen screen in place of 3, measured with the real SDK, 2026-12-24). So the copy is read first; the server's settings, one
+// document, are asked for meanwhile, and its games, reviews and deck only when they are needed. A slow copy is not given up: after COPY_MS the
+// server is read too, and whichever comes first is used.
+export const COPY_MS = 8000, COPY_MAX_MS = 60000; // (a copy that never answers is no copy)
+// `trees` () -> the key of every opening there is: one this device holds no cards of may have them on the server
+export async function loadAll(onMeta, onProgress, trees = () => []) {
   if (mode !== 'db') { ready = true; return { meta: mem.meta, games: [], reviews: [], deck: [] }; }
   ready = false;
   let metaGiven = false;
   const once = m => { if (!metaGiven) { metaGiven = true; if (onMeta) onMeta(m); } };
-  const server = fromServer(once, onProgress);
+  if (!hasFull()) {
+    const r = await Promise.race([fromServer(once, onProgress), gaveUpP().then(() => null)]);
+    if (!r) throw NOCOPY;
+    ready = true; return r;
+  }
+  const kept = await keptMeta(), known = kept && !kept.own && JSON.parse(JSON.stringify(kept.meta)); // (before the server's are asked for: its answer replaces them in the copy)
+  const copy = fromDevice(kept && kept.meta), soon = Promise.race([copy, delay(COPY_MS).then(() => null)]);
+  const server = (async () => {
+    const usable = recent(fullRec());
+    at('settings');
+    const a = await readMeta(), equal = usable && !!known && !a.own && equalDoc(a.meta || {}, known), local = await soon;
+    // (what the app has meanwhile changed in these cards is later still, and held until this is known)
+    if (local && equal && await holdsCards(everyTree(trees(), copyCards(local)))) { unmark(a); return null; }
+    return fromServer(once, onProgress, a);
+  })();
   server.catch(() => {});
-  const local = hasFull() ? await fromDevice() : null;
-  if (!local) { const r = await Promise.race([server, gaveUpP().then(() => null)]); if (!r) throw { code: 'unavailable', message: 'You chose to open offline, and this device has no copy of your progress yet' }; ready = true; return r; }
+  const denied = e => e && (e.code === 'permission-denied' || e.code === 'unauthenticated');
+  // the copy, or the whole server read when that is there first; a server that cannot be read leaves the copy to be waited for
+  const early = await Promise.race([copy.then(local => ({ local })), server.then(v => (v ? { v } : copy.then(local => ({ local }))), e => (denied(e) ? { e } : copy.then(local => ({ local })))),
+    gaveUpP().then(() => Promise.race([copy, delay(COPY_MS).then(() => null)])).then(local => ({ local }))]);
+  if (early.e) throw early.e;
+  if (early.v) { ready = true; return early.v; }
+  const local = early.local;
+  if (!local) { const r = await Promise.race([server, gaveUpP().then(() => null)]); if (!r) throw NOCOPY; ready = true; return r; }
   const first = await Promise.race([server.then(v => ({ v }), e => ({ e })), delay(localWait()).then(() => null), gaveUpP().then(() => null)]);
-  if (first && first.v) { ready = true; return first.v; }
-  if (first && first.e && (first.e.code === 'permission-denied' || first.e.code === 'unauthenticated')) throw first.e;
+  if (first && denied(first.e)) throw first.e;
+  if (first && !first.e) { ready = true; if (!first.v) once(local.meta); return first.v || local; }
   at('device copy');
   once(local.meta);
   ready = true;
   return { ...local, fromCache: true, refresh: server };
 }
+const everyTree = (keys, cards) => new Map([...keys.map(k => [k, {}]), ...Object.entries(cards)]);
+const copyCards = local => splitCards(local.deck.filter(d => d.kind === 'cards')).cards;
+const NOCOPY = { code: 'unavailable', message: 'You chose to open offline, and this device has no copy of your progress yet' };
 // the server's copy again (after a failed or stalled one), same rules
 export const reload = onProgress => fromServer(null, onProgress);
 const removed = new Set();
@@ -219,7 +286,7 @@ export const holdingWrites = () => holding;
 // the settings as the server last had them (what this device's changes to them are measured against, in the next start's three-way merge)
 export function setBase(meta) { journalBase = meta ? JSON.parse(JSON.stringify(meta)) : null; persistSoon(); }
 export const serverBase = () => (journalBase ? unpackDoc(journalBase) : null);
-export const heldDeck = () => [...queue].some(([k, q]) => k.startsWith('deck/') && q.body);
+export const heldDeck = () => [...queue].some(([k, q]) => STAMPED.includes(k.split('/')[0]) && q.body);
 // Waits until no settings or deck write is on its way to the server (held ones are not). Rejects after `ms`: offline, a write is not acknowledged
 // until the network is back.
 export const SETTLE_MS = 10000;
@@ -233,7 +300,7 @@ export async function writesSettled(ms = SETTLE_MS) {
 export function releaseWrites(fix) {
   if (!holding) return;
   holding = false;
-  const keys = [...queue.keys()].filter(heldKey);
+  const keys = [...queue.keys()].filter(heldKey).sort((a, b) => (a === 'meta') - (b === 'meta')); // (the settings, with the deck's stamp, last)
   for (const key of keys) {
     const q = queue.get(key), j = journal.get(key); if (!q || !q.body) continue;
     let nb = q.body; try { nb = fix(j ? j.coll : null, j ? j.id : null, q.body); } catch (e) { nb = q.body; }
@@ -302,6 +369,7 @@ if (typeof window !== 'undefined') {
 }
 // called at every write of a deck document to the database: the app stamps the settings, so that reading them alone tells another device that the
 // deck changed
+const STAMPED = ['deck', 'reviews']; // (a review holds what he stepped through: written whole too)
 let deckSaved = () => {};
 export const onDeckSave = f => { deckSaved = f; };
 export function saveMeta(meta) {
@@ -316,8 +384,9 @@ export function put(coll, id, body) {
   if (mode !== 'db') { mem[coll][id] = b; return Promise.resolve(); }
   removed.delete(coll + '/' + id);
   if (!b.pending) deferred.delete(coll + '/' + id); // (a checkpoint kept here is older than this)
-  if (coll === 'deck') deckSaved();
-  return enqueue(coll + '/' + id, base.collection(coll).doc(id), pack(b), [coll, id]);
+  const p = enqueue(coll + '/' + id, base.collection(coll).doc(id), pack(b), [coll, id]);
+  if (STAMPED.includes(coll)) deckSaved(); // (after the document: a stamp that came first would tell another device it has everything)
+  return p;
 }
 // A game saved part way (pending: true) never replaces a finished copy: another device or the cloud job may have finished it (docs/cloud-analysis.md).
 // Online it is read and written in one transaction. When that cannot be done (offline, slow) the checkpoint stays on this device only, in `deferred`
@@ -369,8 +438,9 @@ export function remove(coll, id) {
   if (!ready) return Promise.resolve();
   if (mode !== 'db') { delete mem[coll][id]; return Promise.resolve(); }
   deferred.delete(coll + '/' + id); removed.add(coll + '/' + id); noteDeleted(coll);
-  if (coll === 'deck') deckSaved();
-  return enqueue(coll + '/' + id, base.collection(coll).doc(id), { __delete: true }, [coll, id]);
+  const p = enqueue(coll + '/' + id, base.collection(coll).doc(id), { __delete: true }, [coll, id]);
+  if (STAMPED.includes(coll)) deckSaved();
+  return p;
 }
 // The move cards of one tree live in the deck collection as one document, id 'cards-<tree>', kind 'cards', the map packed as JSON text.
 // The app splits them off the deck on load (splitCards), so they are never review items.

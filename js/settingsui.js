@@ -33,7 +33,7 @@ function training(o) {
       ${under('How many new moves Today gives you. In Openings you can learn as many as you like. Today\'s number halves when 60 moves are due and stops at 120. Each move comes back again and again, further apart as you know it better.')}`, `id="nmcard"${o.hasRep ? '' : ' hidden'}`)
     + card(`<h2>Lead-in moves</h2><div class="opts two">${opt('leadin', 'me', 'I play them')}${opt('leadin', 'auto', 'Played for me')}</div>
       ${under('The moves before the part of a line you are learning or reviewing. I play them: you play your own moves from the first move, and his replies are played for you. Played for me: the start plays itself and you only enter the new moves. A slip in the lead-in shows the right move; in a review that move comes back tomorrow.')}`, `id="leadcard"${o.hasRep ? '' : ' hidden'}`)
-    + card(`<h2>Speed of his moves</h2><div class="opts">${[['f', 'Fast', '0.25 s'], ['n', 'Normal', '0.7 s'], ['s', 'Slow', '1.2 s']].map(([v, l, t]) => opt('speed', v, l, `<b class="aa">${t}</b>`)).join('')}</div>
+    + card(`<h2>Speed of his moves</h2><div class="opts">${[['f', 'Fast', '0.25 sec'], ['n', 'Normal', '0.7 sec'], ['s', 'Slow', '1.2 sec']].map(([v, l, t]) => opt('speed', v, l, `<b class="aa">${t}</b>`)).join('')}</div>
       ${under('How long the board waits between moves when it plays his side of a line, and in the replay from move 1.')}`, 'id="speedcard"')
     + card(`<h2>Puzzles and games</h2>${switches([
       sw('auto', 'Next puzzle automatically', 'After a first-try solve, the next puzzle starts by itself'),

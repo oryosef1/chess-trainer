@@ -21,11 +21,11 @@ const thr = (name, wb = null) => { const x = F[name]; return threatOf(x.fen, x.l
 
 /* ---------- 1. threatOf on hand-checked positions ---------- */
 test('1. the three positions of his games', () => {
-  // The-Shinwa, Nov 29: 26...Rhc8 threatened ...Rxc1# (he played 27.Rxb7 after 6 seconds)
-  const g1 = game('79fd2d56'), a = threatOf(fensOf(g1)[52], F.shinwa.lines, 'w', winFor(g1.ev[52].l[0], 'w'));
+  // The-Sample, Nov 29: 26...Rhc8 threatened ...Rxc1# (he played 27.Rxb7 after 6 seconds)
+  const g1 = game('79fd2d56'), a = threatOf(fensOf(g1)[52], F.sample.lines, 'w', winFor(g1.ev[52].l[0], 'w'));
   assert.equal(a.real, true); assert.equal(a.move, 'c8c1'); assert.equal(a.type, 'back-rank mate'); assert.equal(a.mate, true);
-  // santino0905, Dec 3: 5.dxc3 threatened Bxf7+ and Qxd8
-  const g2 = game('c1727cba'), b = threatOf(fensOf(g2)[9], F.santino.lines, 'b', winFor(g2.ev[9].l[0], 'b'));
+  // sampler0905, Dec 3: 5.dxc3 threatened Bxf7+ and Qxd8
+  const g2 = game('c1727cba'), b = threatOf(fensOf(g2)[9], F.sampler.lines, 'b', winFor(g2.ev[9].l[0], 'b'));
   assert.equal(b.real, true); assert.equal(b.move, 'c4f7'); assert.equal(b.type, 'check that wins material'); assert.equal(b.at, 3);
   // 1bd14e60 ply 25: the top move of the null move is O-O, never a threat. (At depth 20 its line wins nothing in 6 plies, so the first rule that fails is
   // the material rule; the castling rule itself is checked on the constructed position below.)
@@ -103,9 +103,9 @@ test('2. backup game phr8le7: sev, ply, drop and kind are the same with and with
   assert.ok(a.length >= 1);
 });
 test('2. the stored document of a game keeps thr (gameDoc spreads the game)', () => {
-  // app.js: gameDoc = g => ({ ...g, cls, clsv, lab, labv, ... }): the same spread, so a game with thr is stored with it
+  // app.js: gameDoc = g => ({ ...asStored(g), cls, clsv, lab, labv, ... }): the spread, so a game with thr is stored with it
   const src = readFileSync(new URL('../js/app.js', import.meta.url), 'utf8');
-  assert.match(src, /const gameDoc = g => \(\{ \.\.\.g, cls: S\.cls\[g\.id\]/);
+  assert.match(src, /const gameDoc = g => \(\{ \.\.\.asStored\(g\), cls: S\.cls\[g\.id\]/);
   const g = game('79fd2d56'), doc = { ...g, cls: classifyGame(g) };
   assert.deepEqual(doc.thr, g.thr);
 });
@@ -174,7 +174,7 @@ test('4. items: the recapture is dropped, no step 2 on a missed kind or after hi
   assert.equal(thrPick(pool, 1450, 4).length, 4);
 });
 test('4. tiers, the sentence pickers', () => {
-  // The-Shinwa: a mate threat is tier 3; santino: Bxf7+ after his capture dxc3: a check that wins material, tier 2
+  // The-Sample: a mate threat is tier 3; sampler: Bxf7+ after his capture dxc3: a check that wins material, tier 2
   assert.equal(tierOf(game('79fd2d56'), 52, threatAt(game('79fd2d56'), 52)), 3);
   assert.equal(tierOf(game('c1727cba'), 9, threatAt(game('c1727cba'), 9)), 2);
   // parryKind: his bishop on b4 attacks the knight on c3 (the line is typed here: ...Bxc3, then Kf1)
@@ -188,7 +188,7 @@ test('4. tiers, the sentence pickers', () => {
   assert.equal(parryKind(back.fen, TB, 'g2g3'), 'stop');  // luft: it stops the back-rank mate
   assert.equal(parryKind(back.fen, TB, 'c3e2'), 'block'); // the knight stands on the e-file
   assert.equal(parryKind(back.fen, TB, 'c5e7'), 'block');
-  // the last move: The-Shinwa's ...Rhc8 brought the rook to c8: "from there it hits your rook on c1"
+  // the last move: The-Sample's ...Rhc8 brought the rook to c8: "from there it hits your rook on c1"
   const g = game('79fd2d56'), R = lastMoveRole(fensOf(g)[51], g.uci[51], threatAt(g, 52));
   assert.deepEqual(R, { role: 'moved', piece: 'r', sq: 'c8', target: 'r', tsq: 'c1' });
 });

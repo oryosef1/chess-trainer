@@ -3,7 +3,6 @@ export const HE_CARDS = {
   // the tree page and the Openings page
   '⟦0⟧ moves to review': '⟦0⟧ מסעים לחזרה',
   '⟦0⟧ move to review': 'מסע אחד לחזרה',
-  'Each one comes as a position on the board. Play your move from memory.': 'כל אחד מגיע כעמדה על הלוח. תשחק את המסע שלך מהזיכרון.',
   '⟦0⟧ of ⟦1⟧ lines learned · ⟦2⟧ moves · you play Black': '⟦0⟧ מתוך ⟦1⟧ וריאנטים נלמדו · ⟦2⟧ מסעים · אתה משחק שחור',
   '⟦0⟧ of ⟦1⟧ lines learned · ⟦2⟧ moves · you play White': '⟦0⟧ מתוך ⟦1⟧ וריאנטים נלמדו · ⟦2⟧ מסעים · אתה משחק לבן',
   '⟦0⟧ of ⟦1⟧ moves due · recall ⟦2⟧': '⟦0⟧ מתוך ⟦1⟧ מסעים לחזרה · זיכרון ⟦2⟧',

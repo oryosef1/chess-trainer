@@ -57,8 +57,9 @@ Starting an opening over ("Start over" under More; `js/openreset.js`, wiring in 
 `e2e/openreset.mjs`): the picked openings lose their learned lines and move cards. `S.meta.opReset[<tree>] = { at, start, undone }` is the record (the key ends in
 `-s` for the starter repertoire); anything of that opening learned at or before `at` is dropped on every device (`applyResets`, `pruneResets`), in memory only, so
 a stale device cannot bring it back and nothing learned again is deleted. What went is kept 90 days in the deck document `opundo-<tree>` ("Undo" right after,
-"Bring back" in the sheet). The day's new moves stay his setting; while lines he knew are left the young-opening cap is off. Such a line starts from memory, one
-clean run and the plan question learn it again, and a slip teaches it as a new line.
+"Bring back" in the sheet). The day's new moves stay his setting; while lines he knew are left the young-opening cap is off. Nothing kept counts as known: every line is taught like a new one
+(the guided step, two clean runs from memory, the plan). A line learned before the reset has one item in its ⋮ menu during the guided step, "I remember it: play it
+from memory": from memory at once, one clean run is enough, and a slip goes back to the three steps (`piece(…, fromMemory)`).
 Lines that are switched off at that moment (the Alapin, under More) are not part of it: they keep their lines and cards, and so does a card they share with the
 others (the first move, a few transpositions), which may then still be due there. The record lists them (`keep`), so they also stay on the other device and after they are switched on again; the sheet does not count
 them. A record made before this rule has no list and took them; Undo and Bring back give them back.
@@ -83,6 +84,14 @@ cards are `c-<key>-<hash>` of the position and the move, like Bini's. `js/starte
 `js/app.js` builds its trees from (`hasRep`, `applyRep`, `metaEarly`); the profile's own picks (`S.meta.rep`) are never changed by the switch and are kept,
 switched off, with their progress. The switch is "Your repertoire" under "More" at the bottom of Openings (Starter | My own; My own is off for a profile with
 none). Hebrew: `js/i18n-he-starter.js`. Tests: `tests/starter.test.mjs`, `e2e/starter.mjs` (`CT_E2E=starter`, with `CT_BACKUP` for Or's profile).
+
+## The seed games name no opponent
+
+The repository is public, so `data/games-seed*.json` carry no opponent: `opp` is empty and `term` says "Opponent won ..." (`tools/seedlib.mjs`
+`writeSeed`, which every seed tool writes through; `tests/oppnames.test.mjs` guards it). The signed-in profile still sees the names: `js/oppnames.js`
+reads them from Chess.com's public month files, once per device, behind the new-games check, and keeps them in this browser per account and profile
+(gone at sign-out). A name read this way is never written to the account or to a file (`asStored`, `ownName`), and the fair-play check is not asked
+about it unless it already has an answer. Until it is known the screens say "Opponent" (`oppName` in `js/i18n.js`). `e2e/oppnames.mjs` fakes Chess.com.
 
 ## Profiles and their config
 
@@ -444,10 +453,20 @@ measured with the real 10.12.2 SDK): `js/startfetch.js` gives that one lookup 1.
 a redirect sign-in is under way), then fails it like a network error, so the stored user is kept and the device copy reads at once (`node e2e/fbreal.mjs`:
 the real SDK through `js/fb.js`; it needs the internet for gstatic, so it is not in `e2e/run.mjs`; `e2e/fakefb.mjs` makes its Firestore wait for its fake Auth
 the same way). `getRedirectResult` only waits after a redirect sign-in; Firestore uses `experimentalAutoDetectLongPolling`; collections are read in pages
-whose size starts at 40, doubles (to 1000) while pages come in under 1.5 s and halves (not under 20) after a timeout (`js/pagesize.js`), with retries and
+whose size starts at 40, grows to what the link brings in about 10 s (at most 1000) and halves (not under 20) after a timeout (`js/pagesize.js`), with retries and
 a progress line (`#bootnote`); after 8 s the loading screen adds a card with the stage and Open offline / Try again. The waits of a start, in order: the
 guarded lookup 1.2 s, the sign-in race 1.5 s (`AUTH_WAIT_MS`), the server race for the device copy until 1.6 s after the page began (at least 0.25 s from
-then), the device copy read 3 s at most, then the seed (2.2 s), profiles (2.3 s), drill D's file (2.5 s) and the kept positions (2.7 s) each at least 80 ms.
+then), the device copy, then the seed (2.2 s), profiles (2.3 s), drill D's file (2.5 s) and the kept positions (2.7 s) each at least 80 ms.
+
+**A start reads little (2026-12-24).** The Firestore SDK goes through its whole local copy of a collection for every page asked from the server, on the page's
+own thread, and one thing at a time: on a phone the full read beside the read of the copy froze the screen for a second again and again, and held the copy up
+until its old time limits gave it up, so the start waited for the server only. Now the copy is read first; the server's settings, one document, are asked for
+meanwhile. When they are the ones the copy has (and none of this device's own writes of them is unsent), the last full read is under 6 hours old (`FULL_MS`)
+and the card maps, one document per opening, hold nothing later (`holdsCards`), nothing more is read; otherwise the collections are read, after the copy.
+Every settings save changes them and a deck or review write stamps them after itself; the maps are looked at too because two devices can write the settings over each
+other's stamp and a map is written whole. A game stored without a settings save elsewhere is seen at the next full read. Asking for the settings puts the new ones in the copy beside older
+cards, so the record (`ctFull`) is marked `part` first and cleared by a full read or when nothing was new (each read has its own mark, two tabs share one copy): an app closed half way reads everything next time.
+A slow copy is not given up: after 8 s the server is read too and the first of the two is used (e2e `slownet`, `SLOWNET_ONLY=reads`).
 
 **A stale start never overwrites the other device.** Until the server's copy is merged in, the settings and every deck document (review items and the
 move-card maps) are held, not written (`store.holdWrites`), never released by a timer; each such write is also kept on the device from the moment it is

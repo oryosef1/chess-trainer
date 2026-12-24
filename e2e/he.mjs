@@ -4,7 +4,7 @@
 // Needs CT_BACKUP (the review screens come from his games).
 import { chromium } from 'playwright';
 import { existsSync, writeFileSync } from 'node:fs';
-import { launch, openApp, loadBackup, errors, noHorizontalScroll, shot, opponentNames } from './helpers.mjs';
+import { launch, openApp, loadBackup, errors, noHorizontalScroll, shot, opponentNames, nameSeeds } from './helpers.mjs';
 import { hebrewSweep as lessonSweep, HOOK } from './fixb.mjs';
 import { collector } from './hecheck.mjs';
 
@@ -17,9 +17,10 @@ export async function he({ url, browser }) {
   if (!backup) { console.log('CT_BACKUP not set: the Hebrew pass needs his games'); return 0; }
   const { page, close } = await launch({ phone: true, lang: 'he', baseURL: url, browser });
   const errs = errors(page);
+  await nameSeeds(page); // (the check is about names on the screens: every game here has one)
   await openApp(page, 'today');
   await loadBackup(page, backup);
-  const ign = opponentNames();
+  const ign = [...opponentNames(), 'rival_'];
   await go(page, 'games', 1500);
   ign.push(...(await page.$$eval('a.item b', bs => bs.map(b => b.textContent.trim().toLowerCase()))).filter(n => n.length > 2));
   const col = collector(ign);
@@ -79,7 +80,7 @@ export async function he({ url, browser }) {
     await openApp(f.page, 'today');
     const fc = collector([]);
     for (const r of ['today', 'import', 'settings', 'settings-training', 'settings-board', 'settings-look', 'settings-sound', 'settings-games', 'settings-language', 'settings-data', 'settings-engine', 'train', 'openings', 'games', 'me', 'scout', 'intro-1', 'intro-2', 'intro-3', 'intro-4']) { await go(f.page, r, r === 'today' ? 1800 : 900); await fc.see(f.page, 'new#' + r); if (r === 'today') await shot(f.page, 'he-welcome-phone'); }
-    for (const [name, m] of [['English left (new user)', fc.eng], ['move not isolated (new user)', fc.bares], ['glossary/plural (new user)', fc.bad]]) { const l = fc.fmt(m); console.log(`Hebrew pass: ${name}: ${m.size}`); for (const x of l) console.log('   ' + x); check(`he: no ${name}`, m.size === 0, l.slice(0, 5).join(' | ')); }
+    for (const [name, m] of [['English left (new user)', fc.eng], ['move not isolated (new user)', fc.bares], ['glossary/plural (new user)', fc.bad], ['Hebrew line left to right (new user)', fc.ltr]]) { const l = fc.fmt(m); console.log(`Hebrew pass: ${name}: ${m.size}`); for (const x of l) console.log('   ' + x); check(`he: no ${name}`, m.size === 0, l.slice(0, 5).join(' | ')); }
     for (const [w, a] of fc.by) by.set(w, a);
     await f.close();
   }

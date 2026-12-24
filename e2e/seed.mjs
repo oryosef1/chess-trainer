@@ -84,9 +84,10 @@ export async function seed({ url, browser }) {
   const check = (cond, msg) => { if (!cond) failures.push(msg); return cond; };
   const file = join(mkdtempSync(join(tmpdir(), 'ct-seed-')), 'bini-only.json');
   writeFileSync(file, JSON.stringify({ exported: Date.now(), meta: { ccUser: 'bi-p' }, reviews: {}, deck: {}, games: [] }));
-  // the control: his newest game again under another Chess.com id, against another opponent, ten minutes later (a game that is not in any seed)
+  // the control: his newest game again under another Chess.com id, against another opponent of another rating, five minutes later (a game that is not in any
+  // seed; the seed names no opponent, so the same moves within the hour against the same rating would be the same game: js/sync.js sameGame)
   const first = PGN.split(/\n(?=\[Event )/)[0];
-  const newGame = first.replace(/\[Link "([^"]*)\/[^"/]+"\]/, '[Link "$1/00000000-aaaa-11f1-bbbb-000000000001"]').replace(/\[Black "[^"]*"\]/, '[Black "seed_e2e_opp"]').replace(/\[White "[^"]*"\]/, '[White "bi-p"]').replace(/\[EndTime "(\d+):(\d+):/, (m, h, mi) => `[EndTime "${h}:${String((+mi + 5) % 60).padStart(2, '0')}:`);
+  const newGame = first.replace(/\[Link "([^"]*)\/[^"/]+"\]/, '[Link "$1/00000000-aaaa-11f1-bbbb-000000000001"]').replace(/\[Black "[^"]*"\]/, '[Black "seed_e2e_opp"]').replace(/\[White "[^"]*"\]/, '[White "bi-p"]').replace(/\[BlackElo "(\d+)"\]/, (m, e) => `[BlackElo "${+e + 40}"]`).replace(/\[EndTime "(\d+):(\d+):/, (m, h, mi) => `[EndTime "${h}:${String((+mi + 5) % 60).padStart(2, '0')}:`);
   for (const lang of ['en', 'he']) {
     const { page, close } = await launch({ phone: true, lang, baseURL: url, browser });
     const errs = errors(page), tag = s => `${lang}: ${s}`;

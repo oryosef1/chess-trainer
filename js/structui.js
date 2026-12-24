@@ -8,6 +8,7 @@ import { listHtml, rowHtml, PAGE } from './gamesui.js';
 import { gamesWith } from './gamestruct.js';
 import * as OWN from './ownstruct.js';
 import { slicer, idleWait } from './idle.js';
+import { oppName } from './i18n.js';
 
 export function makeStructUI(env) {
   const { S, view, $, esc, topbar, go } = env;
@@ -142,7 +143,7 @@ export function makeStructUI(env) {
     await idleWait(100);   // (the scan's last slice and the drawing of the lesson are two tasks)
     return items;
   }
-  const ownSrc = x => `From your game against <span data-notr>${esc(x.opp)}</span>`;
+  const ownSrc = x => `From your game against <span data-notr>${esc(oppName(OWN.oppOf(x, env.games())))}</span>`;
   // a find-the-move step of one of his own positions
   const ownStep = (x, n) => ({ t: 'find', fen: x.fen, last: x.last, title: `${T.pos} ${n}`, src: ownSrc(x), accept: x.accept, why: x.why, once: true, noHint: true, own: { played: OWN.playedOf(x) } });   // (own: app.js asks the engine about a move not in accept)
 

@@ -142,9 +142,9 @@ export function barGuard(root) {
 export const hintNext = (label = 'Show move') => { const b = document.querySelector('#hintb, #hint'); if (b) b.textContent = label; };
 
 /* ---------------- the screen ---------------- */
-// header: the top bar; before: what stands above the board on every state; nav: the step buttons under it; extra: above the task
+// header: the top bar; the question (#prompt) stands above the instruction or note (#msg); before: what stands above the board on every state; nav: the step buttons under it; extra: above the task
 export const bsHtml = (header, { before = '', nav = '', extra = '', small = '' } = {}) => `${header}<div class="boardwrap">${before}<div class="board" id="b"></div>${nav}</div>
-    <section class="panel bs" data-bs="ask">${extra}<div class="bsay"><p class="msg" id="msg"></p><p class="prompt" id="prompt"></p><p class="say" id="say"></p><div id="why" class="explain"></div></div><p class="bsmall" id="bsmall">${small}</p><div class="row" id="act"></div></section>`;
+    <section class="panel bs" data-bs="ask">${extra}<div class="bsay"><p class="prompt" id="prompt"></p><p class="msg" id="msg"></p><p class="say" id="say"></p><div id="why" class="explain"></div></div><p class="bsmall" id="bsmall">${small}</p><div class="row" id="act"></div></section>`;
 
 // [id, label, kind ('main' | 'alt'), attributes]; the quiet one first, the main one last
 export const btns = (...list) => list.filter(Boolean).map(([id, label, kind = 'main', attr = '']) => `<button type="button" id="${id}"${kind === 'main' ? '' : ` class="${kind}"`}${attr}>${label}</button>`).join('');

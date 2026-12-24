@@ -1,5 +1,6 @@
 // A game as the app's import reads it from a Chess.com PGN (js/app.js parsePgn, the same fields and the same rules), for tools/seedgen.mjs and
 // tests/seed-bini.test.mjs. Keep the two the same: e2e/seed.mjs runs the app's own import against the seed this makes.
+import { writeFileSync } from 'node:fs';
 import { Chess } from '../lib/chess.js';
 import { wantGame } from '../js/core.js';
 import { pgnOnChessCom } from '../js/fairplay.js';
@@ -29,3 +30,15 @@ export function parseGame(pgn, user, mode) {
     san: hist.map(h => h.san), uci: hist.map(h => h.lan), clk, ev: [], engine: 'sf19-lite-single', nodes: [100000, 60000] };
 }
 
+
+// The seed files are public: no opponent's name goes into them (the app reads the names from Chess.com at run time, js/oppnames.js).
+// `opp` is left empty, and a Termination naming the winner of a game the seed's owner did not win says NEUTRAL instead.
+export const NEUTRAL = 'Opponent';
+export function nameless(g) {
+  const term = String(g.term || '');
+  return { ...g, opp: '', term: g.result === 'win' ? term : term.replace(/^\S+(?= won\b)/, NEUTRAL) };
+}
+// The one way a seed file is written: one game a line, without names.
+export function writeSeed(path, games, newline = true) {
+  writeFileSync(path, '[\n' + games.map(g => JSON.stringify(nameless(g))).join(',\n') + '\n]' + (newline ? '\n' : ''));
+}

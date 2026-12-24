@@ -45,9 +45,9 @@ test('closed:fair_play_violations is a cheat; closed, closed:abuse and other clo
 });
 
 test('fetchStatus: the status from /pub/player/<name>, a 404 as missing, nothing to keep when refused, rate-limited, unreadable or offline', async () => {
-  const f = mockFetch({ rustamjanov_uzchess: 'closed:fair_play_violations', abuser: 'closed:abuse', friend: 'premium', gone: 404, busy: 429, down: 503, junk: 'garbage', away: 'offline' });
-  assert.deepEqual(await FP.fetchStatus('Rustamjanov_UzChess', { fetch: f }), { s: 'closed:fair_play_violations' });
-  assert.equal(f.calls[0].url, 'https://api.chess.com/pub/player/rustamjanov_uzchess');
+  const f = mockFetch({ closedplayer_xydemo: 'closed:fair_play_violations', abuser: 'closed:abuse', friend: 'premium', gone: 404, busy: 429, down: 503, junk: 'garbage', away: 'offline' });
+  assert.deepEqual(await FP.fetchStatus('Closedplayer_XyDemo', { fetch: f }), { s: 'closed:fair_play_violations' });
+  assert.equal(f.calls[0].url, 'https://api.chess.com/pub/player/closedplayer_xydemo');
   assert.deepEqual(await FP.fetchStatus('abuser', { fetch: f }), { s: 'closed:abuse' });
   assert.deepEqual(await FP.fetchStatus('friend', { fetch: f }), { s: 'premium' });
   assert.deepEqual(await FP.fetchStatus('gone', { fetch: f }), { s: 'missing' });
@@ -70,13 +70,13 @@ test('the User-Agent: the plain one outside a browser; in a browser no custom he
 /* ---------- the results left out ---------- */
 // his games: a win and a loss against the cheater, a win and a draw against an open account, a loss against an account closed for abuse
 const G = [
-  cc({ id: 'g1', opp: 'rustamjanov_uzchess', end: sec(NOW - 1 * DAY), score: 1, myElo: 1500 }),
-  cc({ id: 'g2', opp: 'Rustamjanov_UzChess', end: sec(NOW - 2 * DAY), score: 0, myElo: 1510 }),
+  cc({ id: 'g1', opp: 'closedplayer_xydemo', end: sec(NOW - 1 * DAY), score: 1, myElo: 1500 }),
+  cc({ id: 'g2', opp: 'Closedplayer_XyDemo', end: sec(NOW - 2 * DAY), score: 0, myElo: 1510 }),
   cc({ id: 'g3', opp: 'friend', end: sec(NOW - 3 * DAY), score: 1, myElo: 1490 }),
   cc({ id: 'g4', opp: 'other', end: sec(NOW - 4 * DAY), score: 0.5, myElo: 1488 }),
   cc({ id: 'g5', opp: 'abuser', end: sec(NOW - 5 * DAY), score: 0, myElo: 1495 }),
 ];
-const CACHE = { rustamjanov_uzchess: { s: 'closed:fair_play_violations', t: NOW }, friend: { s: 'basic', t: NOW }, other: { s: 'premium', t: NOW }, abuser: { s: 'closed:abuse', t: NOW } };
+const CACHE = { closedplayer_xydemo: { s: 'closed:fair_play_violations', t: NOW }, friend: { s: 'basic', t: NOW }, other: { s: 'premium', t: NOW }, abuser: { s: 'closed:abuse', t: NOW } };
 const score = g => g.score;
 
 test('a win against a cheater is not counted, and a loss against him is not counted either; another closure still counts', () => {
@@ -221,7 +221,11 @@ test('the Today row: shown until dismissed or seen on two days; a new closure br
 
 /* ---------- Bini's profile ---------- */
 test("Bini's profile: his own opponents are asked (his seed's), by the same rules", () => {
-  const bini = read('../data/games-seed-bi-p.json'), or = read('../data/games-seed.json');
+  // the seed files name no opponent: nothing to ask about until a name is there
+  const files = ['../data/games-seed-bi-p.json', '../data/games-seed.json'].map(read);
+  for (const f of files) assert.deepEqual(FP.toCheck(f, {}, NOW), []);
+  // with names (invented here, one per game in fifty), the same rules as before
+  const [bini, or] = files.map((f, k) => f.map((g, i) => ({ ...g, opp: (k ? 'Other_' : 'Rival_') + (i % 50) })));
   const names = FP.toCheck(bini, {}, NOW), want = new Set(bini.map(g => FP.nameKey(g.opp)));
   assert.equal(names.length, want.size); assert.ok(names.every(n => want.has(n)));
   const newest = bini.slice().sort((a, b) => b.end - a.end)[0];
@@ -258,7 +262,7 @@ test('sw.js SHELL covers the new files and keeps its versions; the app and the d
 /* ---------- a pasted game without a Chess.com marker ---------- */
 test('a pasted Lichess PGN has no Chess.com marker: its opponent is never asked about and its result never left out', () => {
   const lichess = `[Event "Rated Rapid game"]\n[Site "https://lichess.org/AbCdEfGh"]\n[Date "2026.12.16"]\n[White "oryosef2030"]\n[Black "SomeLichessName"]\n[Result "0-1"]\n[ECO "B12"]\n[TimeControl "900+10"]\n\n1. e4 c6 2. d4 d5 0-1\n`;
-  const chesscom = `[Event "Live Chess"]\n[Site "Chess.com"]\n[White "oryosef2030"]\n[Black "rustamjanov_uzchess"]\n[Result "0-1"]\n\n1. e4 c6 0-1\n`;
+  const chesscom = `[Event "Live Chess"]\n[Site "Chess.com"]\n[White "oryosef2030"]\n[Black "closedplayer_xydemo"]\n[Result "0-1"]\n\n1. e4 c6 0-1\n`;
   assert.equal(FP.pgnOnChessCom(lichess), false);
   assert.equal(FP.pgnOnChessCom(chesscom), true);
   assert.equal(FP.pgnOnChessCom('[Link "https://www.chess.com/game/live/189939130130"]'), true);

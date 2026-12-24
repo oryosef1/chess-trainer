@@ -54,6 +54,10 @@ export async function openings4({ url, browser }) {
     const rules = async (what, { screens = 1.5, actions = 12 } = {}) => {
       const m = await measureT2(page);
       check(`${dev} ${what}: ${m.screens} screens, ${m.actions} actions, ${m.main} main`, (!phone || m.screens <= screens) && m.actions <= actions && m.main <= 1 && m.quiet <= 1 && !m.loud.length && !m.bad.length && !m.side, JSON.stringify(m));
+      if (m.page === 'openings' || m.page === 'opening') { // with a quiet button the sticky footer is one low row, both easy to tap
+        const f = await page.evaluate(() => { const a = document.querySelector('#view .t2act'), q = a && a.querySelector('.t2quiet'); return q && { h: Math.round(a.getBoundingClientRect().height), quiet: Math.round(q.getBoundingClientRect().height), why: !!a.querySelector('.why') }; });
+        if (f) check(`${dev} ${what}: the footer is low: ${f.h} px, the quiet button ${f.quiet} px`, f.h <= 80 && f.quiet >= 40 && !f.why, JSON.stringify(f));
+      }
       await noEnglish(what); return m;
     };
     // the rules of a board screen (e2e/uirules.mjs)

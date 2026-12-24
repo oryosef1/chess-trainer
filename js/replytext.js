@@ -15,7 +15,7 @@ export const T = {
   // the answers
   also: san => `His best answer was ${san}.`,
   notWasSafe: 'It was not safe.',
-  rightSafe: 'Yes, it is safe.',
+  rightSafe: 'It is safe.',
   wrongNotSafe: 'It was safe: he has no answer that punishes it.',
   temptFails: san => `He can play ${san}, but it does not hurt you.`,
   better: san => `The better move was ${san}.`,

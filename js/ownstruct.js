@@ -4,6 +4,9 @@ import { Chess } from '../lib/chess.js';
 import { fensOf, winFor, uciToSan } from './core.js';
 import { labelMove, OWN_BAD } from './review.js';
 import { boardsOf, shapes, structureOf, structureIdOf, WINDOW_DAYS } from './gamestruct.js';
+import { ownName } from './oppnames.js';
+// whose game a kept position is from: the name kept with it, else the one its game has now ('' with neither)
+export const oppOf = (x, games) => x.opp || (games.find(g => x.k.startsWith(g.id + ':')) || {}).opp || '';
 
 // at most this many of a day's positions are his own; each takes the place of one hand-written position
 export const OWN_MAX = { d4: 2, d7: 3 };
@@ -38,7 +41,7 @@ export function verdictAt(g, p, fens = fensOf(g)) {
   const accept = acceptOf(fen, ev, color, uci);
   if (!accept.length) return null;
   const played = uciToSan(fen, uci);
-  return { k: `${g.id}:${p}`, fen, last: p ? g.uci[p - 1] : '', accept, played, why: `In the game you played ${played}.`, opp: g.opp, end: g.end, loss: Math.round(v.loss != null ? v.loss : v.wb - v.wa) };
+  return { k: `${g.id}:${p}`, fen, last: p ? g.uci[p - 1] : '', accept, played, why: `In the game you played ${played}.`, opp: ownName(g), end: g.end, loss: Math.round(v.loss != null ? v.loss : v.wb - v.wa) };
 }
 
 // The move he played there (an item kept before it had the field says it only in its line of text).
@@ -69,7 +72,7 @@ export async function judgeOwnMove(fen, san, best, search, ms = JUDGE_MS) {
 
 // Every exercise one game holds for structure `id`: his moves made while the structure stood on the board, the worst first.
 export async function candidates(g, id, { sicilian = true, pause = () => null } = {}) {
-  if (!g.opp || !Array.isArray(g.ev) || !Array.isArray(g.uci) || g.uci.length !== (g.san || []).length) return [];
+  if (!Array.isArray(g.ev) || !Array.isArray(g.uci) || g.uci.length !== (g.san || []).length) return [];
   const boards = boardsOf(g), s = structureOf(g, g.color, { sicilian }, boards);
   if (!s || s.id !== id) return [];
   const shape = id === 'sicblack' ? 'sicilian' : id, fens = fensOf(g), out = [];

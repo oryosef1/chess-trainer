@@ -23,7 +23,7 @@ export const HE_STARTER = {
  "Black's ⟦0⟧ is on ⟦1⟧, aiming at ⟦2⟧. You want to play ⟦3⟧. What is the first step?": "ה⟦0⟧ של השחור ב־⟦1⟧ ומכוון אל ⟦2⟧. אתה רוצה לשחק ⟦3⟧. מה הצעד הראשון?",
  "Right. With ⟦0⟧ you can play ⟦1⟧, and after ...⟦2⟧ take back with a ⟦3⟧ and keep a strong centre.": "נכון. עם ⟦0⟧ אפשר לשחק ⟦1⟧, ואחרי ...⟦2⟧ לקחת בחזרה עם ⟦3⟧ ולשמור על מרכז חזק.",
  "The ⟦0⟧ on ⟦1⟧ is not protected: ...⟦2⟧ simply wins it.": "ה⟦0⟧ ב־⟦1⟧ לא מוגן: ...⟦2⟧ פשוט לוקח אותו.",
- "...⟦0⟧ and then ⟦1⟧ does not win the ⟦2⟧ back: the ⟦3⟧ takes or retreats, and you are a piece down.": "...⟦0⟧ ואז ⟦1⟧ לא מחזיר את ה⟦2⟧: ה⟦3⟧ לוקח או נסוג, ואתה בחסרון של כלי.",
+ "...⟦0⟧ and then ⟦1⟧ does not win the ⟦2⟧ back: the ⟦3⟧ takes or retreats, and you are a piece down.": "...⟦0⟧ ואז ⟦1⟧ לא מחזיר את ה⟦2⟧: ה⟦3⟧ לוקח או נסוג, ויש לך כלי אחד פחות.",
  "Your plan is the big centre: ⟦0⟧, then ⟦1⟧. After ⟦2⟧ you block with ⟦3⟧ and trade bishops. If Black takes on ⟦4⟧ instead (⟦5⟧) or plays ⟦6⟧, each has its own piece.": "התוכנית שלך היא המרכז הגדול: ⟦0⟧ ואז ⟦1⟧. אחרי ⟦2⟧ אתה חוסם עם ⟦3⟧ ומחליף רצים. אם השחור לוקח ב־⟦4⟧ במקום זה (⟦5⟧) או משחק ⟦6⟧, לכל אחד יש קטע משלו.",
  "After ...⟦0⟧, how do you take back?": "אחרי ...⟦0⟧, איך אתה לוקח בחזרה?",
  "With the c-⟦0⟧ (⟦1⟧), keeping a ⟦2⟧ centre": "עם ה⟦0⟧ ב־c (⟦1⟧), ושומר על מרכז רגלים",

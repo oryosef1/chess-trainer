@@ -1,19 +1,20 @@
 // The page size rule of a big read (js/pagesize.js).
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { nextPageSize, PAGE_START, PAGE_MIN, PAGE_MAX, FAST_MS } from '../js/pagesize.js';
+import { nextPageSize, PAGE_START, PAGE_MIN, PAGE_MAX, TARGET_MS } from '../js/pagesize.js';
 
-test('doubles while pages come fast, up to 1000', () => {
-  let n = PAGE_START; const seen = [n];
-  for (let i = 0; i < 8; i++) { n = nextPageSize(n, 200); seen.push(n); }
-  assert.deepEqual(seen.slice(0, 6), [40, 80, 160, 320, 640, 1000]); assert.equal(n, PAGE_MAX);
+test('grows to what the link brings in ten seconds, up to 1000', () => {
+  assert.equal(nextPageSize(PAGE_START, 200), PAGE_MAX); assert.equal(nextPageSize(PAGE_START, 1000), 400); assert.equal(nextPageSize(PAGE_START, 0), PAGE_MAX);
+  assert.equal(nextPageSize(400, 5000), 800);
 });
 test('a slow page keeps the size, a timeout halves it, never under 20', () => {
-  assert.equal(nextPageSize(160, FAST_MS), 160); assert.equal(nextPageSize(160, 9000), 160);
+  assert.equal(nextPageSize(160, TARGET_MS), 160); assert.equal(nextPageSize(160, 20000), 160);
   assert.equal(nextPageSize(160, 45000, true), 80); assert.equal(nextPageSize(30, 45000, true), PAGE_MIN); assert.equal(nextPageSize(PAGE_MIN, 0, true), PAGE_MIN);
 });
-test('a deck of 2000 is read in a handful of pages on a fast link, in many small ones on a slow one', () => {
-  const pages = (total, ms) => { let n = PAGE_START, read = 0, p = 0; while (read < total) { read += n; p++; n = nextPageSize(n, ms); } return p; };
-  assert.ok(pages(2000, 300) <= 8, 'fast: ' + pages(2000, 300));
-  assert.equal(pages(2000, 5000), 50, 'a link that needs 5 s a page stays at 40');
+test('a deck of 2000 is read in few pages, and a page never outgrows a slow link', () => {
+  // perDoc: ms a document takes on the link, plus a round trip
+  const read = (total, perDoc, rtt) => { let n = PAGE_START, got = 0, p = 0, worst = 0; while (got < total) { const ms = rtt + n * perDoc; worst = Math.max(worst, ms); got += n; p++; n = nextPageSize(n, ms); } return { p, worst }; };
+  assert.ok(read(2000, 2, 100).p <= 4, 'fast: ' + read(2000, 2, 100).p);
+  assert.ok(read(2000, 25, 400).p <= 8, 'middling: ' + read(2000, 25, 400).p);
+  assert.ok(read(600, 300, 400).worst < 15000, 'slow 4G, 15 kB a game: ' + read(600, 300, 400).worst);
 });

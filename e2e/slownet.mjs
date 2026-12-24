@@ -18,7 +18,7 @@ const drawn = page => page.waitForFunction(() => window.__boot === '' && documen
 // the data the page asks for outside the app's code, and the one shared link they cross
 const DATA = [/\/data\/[^/]+\.json$/];
 function link(ctx, db, { kbit = 400, rtt = 400, drop = 0, stall = false }) {
-  const st = { free: 0, n: 0, held: [], stall, kbit, rtt, drop, bytes: 0 };
+  const st = { free: 0, n: 0, held: [], stall, kbit, rtt, drop, bytes: 0, due: 0 }; let up; st.up = new Promise(res => { up = res; });
   const go = async route => {
     const u = route.request().url();
     if (!u.startsWith(db.url) && !DATA.some(r => r.test(u))) return route.fallback();
@@ -27,11 +27,12 @@ function link(ctx, db, { kbit = 400, rtt = 400, drop = 0, stall = false }) {
     let r; try { r = await route.fetch(); } catch (e) { return route.abort().catch(() => {}); }
     let body; try { body = await r.body(); } catch (e) { return route.abort().catch(() => {}); } const now = Date.now();
     st.free = Math.max(st.free, now) + (body.length / (st.kbit * 125)) * 1000; st.bytes += body.length; // (kbit/s -> bytes/ms: 125 per kbit)
-    await sleep(Math.max(0, st.free - now) + st.rtt);
+    const due = st.free + st.rtt; st.due = Math.max(st.due, due);
+    await Promise.race([sleep(due - now), st.up]); // (a link that comes back good brings what it had begun at once: puzzles.json alone is 225 s at 150 kbit/s, and everything asked after it waits behind it)
     await route.fulfill({ response: r, body }).catch(() => {});
   };
   ctx.route('**/*', go);
-  return { st, lift: () => { st.stall = false; for (const f of st.held.splice(0)) f(); } };
+  return { st, good: () => { const left = Math.max(0, st.due - Date.now()); Object.assign(st, { kbit: 4000, rtt: 50, drop: 0, free: 0, due: 0 }); up(); st.up = new Promise(() => {}); return left; }, lift: () => { st.stall = false; for (const f of st.held.splice(0)) f(); } };
 }
 const S = page => page.evaluate(() => { const s = window.__ct && window.__ct.S; return s ? { games: s.games.length, review: !!s.reviews['rv-new'], xp: (s.meta.xp || {}).total, seed: s.seedCount, syncing: !!s.syncing } : null; });
 const note = page => page.evaluate(() => ({ boot: document.getElementById('bootnote')?.textContent || '', stuck: !!document.getElementById('stuckcard'), card: document.getElementById('stuckcard')?.textContent || '', sync: document.getElementById('syncstate')?.textContent || '' }));
@@ -86,6 +87,86 @@ function checkBoth(check, db, K, tag) {
   check(m.xp && m.xp.total === 1510, `${tag}: xp is both devices' (900 + 10 + 600): ${JSON.stringify(m.xp)}`);
   check(m.hist && m.hist['2026-12-01'], `${tag}: the day the other device logged is kept`);
   check([...(m.converted || [])].sort().join() === 'a,x,y', `${tag}: converted positions of both: ${JSON.stringify(m.converted)}`);
+}
+// ---- what a returning device reads from the server: the settings alone, when nothing was saved elsewhere (every page of a collection makes the real SDK
+// go through its whole local copy: seconds of a frozen screen on a phone, 2026-12-24) ----
+async function readsLittle({ url, browser, check }) {
+  const db = await dbServer(60);
+  const { ctx, close } = await launch({ phone: true, baseURL: url, browser });
+  await installFake(ctx);
+  const colls = calls => calls.filter(c => /^docs .*\/(games|reviews|deck)$/.test(c)).length;
+  const start = async (extra = '', settle = true) => {
+    const pg = await ctx.newPage(), t0 = Date.now();
+    await pg.goto(`${url}${QS(db, extra)}`, { waitUntil: 'commit' }); await drawn(pg);
+    const ms = Date.now() - t0;
+    if (settle) { await sleep(1500); await pg.waitForFunction(() => window.__ct.S.syncing !== true, null, { timeout: 30000 }).catch(() => {}); }
+    return { pg, ms, calls: await pg.evaluate(() => window.__fsCalls.slice()), s: await S(pg), sync: (await note(pg)).sync };
+  };
+  const rec = f => ctx.newPage().then(async p => { await p.goto(`${url}/robots.txt`).catch(() => {}); await p.evaluate(f => { const k = Object.keys(localStorage).find(k => k.startsWith('ctFull:')), r = JSON.parse(localStorage.getItem(k)); new Function('r', f)(r); localStorage.setItem(k, JSON.stringify(r)); }, f); await p.close(); });
+  const remote = (id, n) => { db.data.deck[id] = item(id, T0 + n, 1); db.data.meta = { ...db.data.meta, deckAt: T0 + n }; }; // (another device saves a deck document: the settings are stamped)
+  const has = (pg, id) => pg.evaluate(id => !!window.__ct.S.deck[id], id);
+  try {
+    const K = await firstStart(ctx, url, db);
+    let r = await start();
+    check(colls(r.calls) === 0 && r.calls.some(c => /^get .*\/app$/.test(c)), `nothing saved elsewhere: the settings are read and no collection is (${r.calls.join(', ')})`);
+    check(r.s.games >= 60 && !r.s.syncing && !r.sync, `nothing saved elsewhere: his games are there and nothing is being synced (${JSON.stringify(r.s)} "${r.sync}")`);
+    await ownProgress(r.pg, K);
+    check(await poll(async () => { try { return stored(db, K).c2.reps === 2 && !!db.data.deck['t-d2']; } catch (e) { return false; } }, 10000), 'nothing saved elsewhere: progress made then is saved');
+    await sleep(500); await r.pg.close();
+    r = await start(); check(colls(r.calls) === 0 && await has(r.pg, 't-d2'), `after its own saves: still only the settings are read (${r.calls.join(', ')})`); await r.pg.close();
+
+    remote('t-far1', 20000);
+    r = await start(); check(colls(r.calls) >= 3 && await has(r.pg, 't-far1'), `another device saved: everything is read and its item is here (${colls(r.calls)} reads)`);
+    { const last = r.calls.map((c, i) => (c.startsWith('cdocs ') ? i : -1)).reduce((a, b) => Math.max(a, b), -1), first = r.calls.findIndex(c => /^docs .*\/(games|reviews|deck)$/.test(c)); check(last >= 0 && first > last, `the device's copy is read before the server's collections are asked for (${last}, ${first})`); }
+    await r.pg.close();
+
+    // two devices wrote the settings over each other's stamp: the settings are the ones this device has, the other's card reviews are on the server
+    const farCard = (n, reps) => { db.data.deck['cards-' + K] = cardsDoc(K, { ...stored(db, K), c1: card(T0 + n, reps) }); };
+    farCard(25000, 5);
+    r = await start(); check(await r.pg.evaluate(K => window.__ct.S.cards[K].c1.reps, K) === 5, `a lost stamp: the start sees the other device's card review all the same (${colls(r.calls)} reads)`);
+    await r.pg.evaluate(async K => { const { S, CD, store } = window.__ct, m = S.cards[K]; m.c2 = CD.review(m.c2, 3, { today: CD.localDate(), now: Date.now(), id: 'c2' }); await store.putCards(K, m); }, K);
+    await sleep(1200); check(stored(db, K).c1.reps === 5 && stored(db, K).c2.reps >= 3, `a lost stamp: a card graded then does not write over it (${JSON.stringify(stored(db, K).c1)})`); await r.pg.close();
+    // the same for an app that stayed open and is used again after a while
+    r = await start('&fsfresh=1'); farCard(26000, 6);
+    await r.pg.evaluate(() => { window.__ct.S.awayMs = 1; }); await sleep(50); await r.pg.evaluate(() => window.dispatchEvent(new Event('pointerdown')));
+    check(await poll(() => r.pg.evaluate(K => window.__ct.S.cards[K].c1.reps === 6, K), 8000), 'a lost stamp, the app open all the while: the next tap brings the other device\'s review'); await r.pg.close();
+
+    // an opening learned on the other device alone: this device has no cards of it, and must not start its map from nothing
+    const K2 = await (async () => { const q = await start(), k = await q.pg.evaluate(() => Object.keys(window.__ct.TREES).find(k => !Object.keys(window.__ct.S.cards[k] || {}).length)); await q.pg.close(); return k; })();
+    check(K2 && !db.data.deck['cards-' + K2], `an opening with no cards anywhere (${K2})`); db.data.deck['cards-' + K2] = cardsDoc(K2, { n1: card(T0 + 27000, 4) });
+    r = await start(); check(await r.pg.evaluate(k => ((window.__ct.S.cards[k] || {}).n1 || {}).reps === 4, K2), 'a lost stamp, an opening only the other device learned: its cards are here'); await r.pg.close();
+
+    // a review he stepped through changes the settings' stamp, so the other device looks again
+    r = await start(); const at0 = db.data.meta.deckAt || 0; await r.pg.evaluate(() => window.__ct.store.put('reviews', 'rv-t', { id: 'rv-t', seen: [3] }));
+    check(await poll(async () => (db.data.meta.deckAt || 0) > at0 && !!db.data.reviews['rv-t'], 5000), 'a saved review stamps the settings'); await sleep(500); await r.pg.close();
+    // the other device went on with that review: this one starts from its copy, gets those steps too, and its next save keeps them
+    db.data.reviews['rv-t'] = { ...db.data.reviews['rv-t'], seen: [3, 7], sum: true }; db.data.meta = { ...db.data.meta, deckAt: Date.now() + 5 };
+    r = await start(); const rvNow = () => r.pg.evaluate(() => JSON.stringify((window.__ct.S.reviews['rv-t'] || {}).seen));
+    check(await poll(async () => await rvNow() === '[3,7]', 8000), `a review went on elsewhere: its steps are here (${await rvNow()})`);
+    await r.pg.evaluate(() => { const { S, store } = window.__ct, v = S.reviews['rv-t']; v.seen.push(11); return store.put('reviews', 'rv-t', v); });
+    await poll(async () => db.data.reviews['rv-t'].seen.includes(11), 5000); const kept = db.data.reviews['rv-t']; check(kept.seen.join() === '3,7,11' && kept.sum === true, `a review went on elsewhere: the next save keeps both (${JSON.stringify(kept)})`); await r.pg.close();
+
+    // settings this device never got to send: read back, they are its own, whatever another device saved meanwhile
+    r = await start(); await r.pg.evaluate(() => { const { S, store } = window.__ct; window.__fsOffline = true; S.meta.xp = { ...S.meta.xp, total: S.meta.xp.total + 1 }; store.saveMeta(S.meta); }); await sleep(600); await r.pg.close();
+    remote('t-far3', 28000);
+    r = await start(); check(colls(r.calls) >= 3 && await has(r.pg, 't-far3'), `unsent settings: the start reads everything (${colls(r.calls)} reads)`); await sleep(800); await r.pg.close();
+
+    // the app is closed after the new settings came and before the rest did: the next start must not take its copy for the server's
+    remote('t-far2', 30000);
+    const hang = u => u.href.startsWith(db.url) && /\/(games|reviews|deck)\.json/.test(u.pathname), hold = () => new Promise(() => {});
+    await ctx.route(hang, hold);
+    r = await start('', false); await sleep(2500); check(!(await has(r.pg, 't-far2')), 'closed half way: the rest had not come'); await r.pg.close();
+    await ctx.unroute(hang, hold);
+    r = await start(); check(colls(r.calls) >= 3 && await has(r.pg, 't-far2'), `closed half way: the next start reads everything (${colls(r.calls)} reads)`); await r.pg.close();
+
+    await rec('r.at -= 7 * 3600e3'); r = await start(); check(colls(r.calls) >= 3, `the last full read is 7 hours old: everything is read (${colls(r.calls)} reads)`); await r.pg.close();
+    await rec('delete r.r'); r = await start(); check(colls(r.calls) >= 3, `the record of an older version: everything is read (${colls(r.calls)} reads)`); await r.pg.close();
+
+    // a copy that takes long to read is waited for when the network gives nothing
+    const lk = link(ctx, db, { stall: true });
+    r = await start('&copylat=9000', false); check(r.s.games >= 60 && r.ms < 14000, `a slow copy and no network: the app opens from the copy when it is read (${r.ms} ms, ${JSON.stringify(r.s)})`); lk.lift(); await r.pg.close();
+  } catch (e) { check(false, 'reads little: ' + e.message); }
+  await close(); db.close();
 }
 async function copyAndAuth({ url, browser, check }) {
   // C. the device's copy lost documents (Firestore's cache evicts): it is no copy, the start waits for the server like a new device
@@ -186,10 +267,11 @@ async function staleMerge({ url, browser, check }) {
 export async function slownet({ url, browser }) {
   const failures = [], check = (c, m) => { if (!c) failures.push(m); return c; };
   const only = process.env.SLOWNET_ONLY || '';
+  if (only === 'reads') { await readsLittle({ url, browser, check }); for (const f of failures) console.log('  FAIL ' + f); console.log(failures.length ? `slownet(reads): ${failures.length} failures` : 'slownet(reads): ok'); return failures.length; }
   if (only === 'merge') { await staleMerge({ url, browser, check }); await copyAndAuth({ url, browser, check }); for (const f of failures) console.log('  FAIL ' + f); console.log(failures.length ? `slownet(merge): ${failures.length} failures` : 'slownet(merge): ok'); return failures.length; }
 
   const pick0 = (process.env.SLOWNET_PROFILES || '').trim();
-  if (!pick0) { await staleMerge({ url, browser, check }); await copyAndAuth({ url, browser, check }); }
+  if (!pick0) { await readsLittle({ url, browser, check }); await staleMerge({ url, browser, check }); await copyAndAuth({ url, browser, check }); }
 
   // ---- a returning device, under each link ----
   const profiles = [
@@ -229,7 +311,7 @@ export async function slownet({ url, browser }) {
       check(await pg.evaluate(() => !!document.querySelector('#view .list, #view .item, #view h1')), `${p.name}: another page opens while the network is bad`);
       // 4. the link comes back: the server's copy merges (no wait for the slow ones: the lossy and slow links finish by themselves)
       if (p.stall) check((await note(pg)).sync !== '', `${p.name}: the page says it is syncing or not synced (${JSON.stringify((await note(pg)).sync)})`);
-      lk.st.kbit = 4000; lk.st.rtt = 50; lk.st.drop = 0; lk.st.free = 0; lk.lift(); // (the link comes back, good)
+      const left = lk.good(); lk.lift(); console.log(`    the link is back (the last answer on the old one was ${Math.round(left / 1000)} s away)`);
       await pg.waitForFunction(() => { const s = window.__ct && window.__ct.S; return s && s.reviews['rv-new'] && (s.meta.xp || {}).total === 1500 && !s.syncing; }, null, { timeout: 120000 }).catch(() => {});
       const c = await S(pg);
       check(c && c.review && c.xp === 1500 && !c.syncing, `${p.name}: what another device saved came in after the link was back (${JSON.stringify(c)})`);

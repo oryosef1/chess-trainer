@@ -145,7 +145,7 @@ export async function calc({ url, browser }) {
         let how = first[info.id] ? 'repeat' : plan[info.kind][used[info.kind]++ % plan[info.kind].length];
         if (!info.wrong && (how === 'wrong' || how === 'tap')) how = 'safe'; // every legal reply is a good one: nothing wrong to play
         first[info.id] = true;
-        if (!askShot && info.kind === 'blunder') { askShot = true; await he('drill A ask'); await scroll('drill A ask'); if (full) await shot(page, `drill-a-ask-${sfx}`); if (full) check(await page.$$eval('.ar-warn', e => e.length) >= 1, tag('the arrow for "You want to play X" is drawn')); }
+        if (!askShot && info.kind === 'blunder') { askShot = true; await he('drill A ask'); await scroll('drill A ask'); if (full) await shot(page, `drill-a-ask-${sfx}`); if (full) check(await page.evaluate(() => document.querySelector('#prompt').getBoundingClientRect().bottom <= document.querySelector('#msg').getBoundingClientRect().top + 1), tag('the question stands above the instruction')); if (full) check(await page.$$eval('.ar-warn', e => e.length) >= 1, tag('the arrow for "You want to play X" is drawn')); }
         if (how === 'right' && info.kind === 'blunder') { await playUci(page, info.answer); done.rightBlunder++; }
         else if (how === 'wrong') { await playUci(page, info.wrong); done.wrongBlunder++; }
         else if (how === 'safe' && info.kind === 'blunder') { await page.click('#safe'); done.safeOnBlunder++; }
@@ -157,10 +157,15 @@ export async function calc({ url, browser }) {
         const said = await page.evaluate(() => document.querySelector('#say')?.textContent || '');
         if (info.kind === 'blunder' && how !== 'right') { first.misses = (first.misses || 0) + 1; if (await page.$('#why > .lead')) first.leads = (first.leads || 0) + 1; }
         if (await page.$('#more')) await page.click('#more'); // "Show me": the rows under the one sentence
+        if (full && info.kind === 'blunder') {
+          await waitFor(page, () => !!document.querySelector('#why .demo'), 8000);
+          const o = await page.evaluate(() => ({ dt: document.querySelector('#why .dt')?.textContent || '', box: [...document.querySelectorAll('#why .bmore p')].map(p => p.textContent).join('\n'), lead: !!document.querySelector('#why > .lead.once')?.getClientRects().length }));
+          check(!o.dt && !/^His reply \S+ is /m.test(o.box) && !o.lead, tag(`drill A answer opened says nothing twice: ${JSON.stringify(o)}`));
+        }
         if (!first['he' + info.kind + how]) { first['he' + info.kind + how] = true; await he(`drill A answer ${info.kind} ${how}`); await scroll(`drill A answer ${info.kind} ${how}`); }
         const msg = said;
         if (full) {
-          const want = info.kind === 'blunder' ? (how === 'safe' ? /It was not safe/ : how === 'wrong' ? /Not his best reply/ : /^Yes/) : (how === 'safe' ? /^Yes, it is safe/ : /It was safe/);
+          const want = info.kind === 'blunder' ? (how === 'safe' ? /It was not safe/ : how === 'wrong' ? /Not his best reply/ : /^His best reply is/) : (how === 'safe' ? /^It is safe/ : /It was safe/);
           if (!first[info.id + 'seen']) { first[info.id + 'seen'] = true; check(want.test(msg), tag(`drill A ${info.kind} ${how}: message "${msg}"`)); }
         }
         if (!wrongShot && (how === 'wrong' || how === 'safe') && info.kind === 'blunder') { wrongShot = true; await he('drill A wrong'); await scroll('drill A wrong'); if (full) await shot(page, `drill-a-wrong-${sfx}`); }

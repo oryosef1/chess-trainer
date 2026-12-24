@@ -5,6 +5,7 @@ import { Chess } from '../lib/chess.js';
 import { fensOf, winFor, resultScore } from './core.js';
 import { labelGame, labelGameAsync, labelCounts, accuracy, openingName, sigOf } from './review.js';
 import { say, stat } from './roasttext.js';
+import { oppName } from './i18n.js';
 import { weekOf, weekAt, keyOf, argOfKey, keyOfArg, weekGames, FIX_KEY, dateText, ratingSpan, calWeeks } from './stats.js';
 
 /* ---------- the week: Sunday 00:00 to Saturday 23:59, device local time (js/stats.js owns the windows; kept here for the callers) ---------- */
@@ -136,7 +137,7 @@ export function roastWeek(games, cls, labels, { weekKey, prevWeek = null, book =
   const mine = []; // all his labelled moves of the week
   for (const g of gs) for (const e of L.get(g.id)) if (e.label && own(g, e) && e.loss != null) mine.push({ g, e });
   const cards = [];
-  const gameFacts = (g, m) => [{ n: m.text }, { n: dateText(g.end * 1000) }, { t: 'f.against' }, { n: g.opp + (g.oppElo ? ` (${g.oppElo})` : '') }];
+  const gameFacts = (g, m) => [{ n: m.text }, { n: dateText(g.end * 1000) }, { t: 'f.against' }, { n: oppName(g.opp) + (g.oppElo ? ` (${g.oppElo})` : '') }];
   const resFact = g => ({ t: resultFact(g, sc.get(g.id)) });
   const boardOf = m => ({ fen: m.fen, orientation: m.orientation, bad: m.uci, best: m.best && m.best !== m.uci ? m.best : null });
 
@@ -280,7 +281,7 @@ export function roastWeek(games, cls, labels, { weekKey, prevWeek = null, book =
       const { g, e } = best.x, m = moveInfo(g, e), sit = 'good.' + best.kind;
       useMove(g, e.ply);
       cards.push({ id: 'good', big: { text: m.text, unit: best.kind === 'brilliant' ? 'f.brilliant' : 'f.great' }, line: say(sit, seed('good'), { move: m.text }), sit, move: m,
-        board: { fen: m.fen, orientation: m.orientation, bad: null, best: m.uci }, facts: [{ n: moveText(g, e.ply) }, { n: dateText(g.end * 1000) }, { t: 'f.against' }, { n: g.opp + (g.oppElo ? ` (${g.oppElo})` : '') }, { t: 'f.chance', a: pct(m.wb), b: pct(m.wa) }, resFact(g)] });
+        board: { fen: m.fen, orientation: m.orientation, bad: null, best: m.uci }, facts: [{ n: moveText(g, e.ply) }, { n: dateText(g.end * 1000) }, { t: 'f.against' }, { n: oppName(g.opp) + (g.oppElo ? ` (${g.oppElo})` : '') }, { t: 'f.chance', a: pct(m.wb), b: pct(m.wa) }, resFact(g)] });
     }
   }
 

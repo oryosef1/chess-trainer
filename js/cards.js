@@ -4,6 +4,7 @@
 // Times are ms; days are local dates 'YYYY-MM-DD'.
 import { Chess } from '../lib/chess.js';
 import { winFor } from './core.js';
+import { ownName } from './oppnames.js';
 
 /* ---- small helpers ---- */
 export const localDate = (t = Date.now()) => { const d = new Date(t); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
@@ -265,7 +266,7 @@ export function makeNote({ reg, g, left, grades }) {
   const lineAt = i => { const e = g.ev && g.ev[i]; return e && e.l && e.l[0] ? e.l[0] : null; };
   const after = lineAt(left.ply + 1);
   return { id, note: {
-    gid: g.id, ply: left.ply, played: left.played, playedUci: uciOf(card.fenBefore, left.played), end: g.end, opp: g.opp || '',
+    gid: g.id, ply: left.ply, played: left.played, playedUci: uciOf(card.fenBefore, left.played), end: g.end, opp: ownName(g),
     wb: winPct(lineAt(left.ply), g.color), wa: winPct(after, g.color), pv: after && Array.isArray(after.pv) ? after.pv.slice(0, 6) : [],
     learned: !!hit,
   } };

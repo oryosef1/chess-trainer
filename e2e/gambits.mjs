@@ -40,7 +40,7 @@ export async function gambits({ url, browser }) {
       // 1. the quiet place on Openings
       await go('openings'); await snap('openings');
       const rows = await page.$$eval('#opgambits a[data-gambit]', a => a.map(x => [x.dataset.gambit, x.innerText.replace(/\n/g, ' ')]));
-      check(`${dev} Openings lists the two gambits to try`, rows.map(r => r[0]).join() === 'evans,vienna' && (!en || (/Evans/.test(rows[0][1]) && /Vienna/.test(rows[1][1]))), JSON.stringify(rows));
+      check(`${dev} Openings lists the one gambit to try that keeps 2.Nf3`, rows.map(r => r[0]).join() === 'evans' && (!en || /Evans/.test(rows[0][1])), JSON.stringify(rows));
       check(`${dev} they are no rows of his openings, and add no main button`, !(await page.$('#oprows a[data-tree="evans"], #oprows a[data-tree="vienna"]')) && (await mains()) <= 1 && !(await sideways()));
       await noEnglish('Openings with the gambits');
 
@@ -125,8 +125,8 @@ export async function gambits({ url, browser }) {
       check(`${dev} started: it is a row of his openings`, !!(await page.$('#oprows a[data-tree="evans"]')) && !(await page.$('#opgambits a[data-gambit="evans"]')));
       await noEnglish('Openings with the Evans on');
 
-      // 6. the Vienna: its own start, and the Evans stays as it is
-      await tap('#opgambits a[data-gambit="vienna"]'); await page.waitForSelector('#gstart'); await sleep(400); await snap('vienna-start'); await noEnglish('the Vienna start page');
+      // 6. the Vienna: not offered in the list, its own page starts it (then it is listed), and the Evans stays as it is
+      await go('vienna', 400); await page.waitForSelector('#gstart'); await sleep(400); await snap('vienna-start'); await noEnglish('the Vienna start page');
       await tap('#gstart'); await sleep(700);
       const s7 = await state();
       check(`${dev} the Vienna starts by itself`, !s7.off.vienna && !s7.off.evans && s7.cards === s4.cards && s7.meta.vienna.on, JSON.stringify([s7.off, s7.meta]));

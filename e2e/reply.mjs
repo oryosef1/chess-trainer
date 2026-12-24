@@ -34,7 +34,7 @@ export async function reply({ url, browser }) {
     const scroll = async where => { const s = await noHorizontalScroll(page); check(s.ok, tag(`horizontal scroll at ${where}: ${s.scrollWidth}>${s.clientWidth}`)); };
     const look = async (where, shotName = null) => { await he(where); await scroll(where); if (shotName) await shot(page, shotName); };
     // the sentences in both languages
-    const S_ = en ? { wrongSafe: /It was not safe\./, back: /The ones you missed come back tomorrow\./, rightSafe: /Yes, it is safe\./, wrongNot: /It was safe: he has no answer that punishes it/, of: /3 of 6 right/, strip: /My checks\s*·\s*My captures\s*·\s*His checks & captures/ }
+    const S_ = en ? { wrongSafe: /It was not safe\./, back: /The ones you missed come back tomorrow\./, rightSafe: /It is safe\./, wrongNot: /It was safe: he has no answer that punishes it/, of: /3 of 6 right/, strip: /My checks\s*·\s*My captures\s*·\s*His checks & captures/ }
       : { wrongSafe: /זה לא היה בטוח/, back: /את מה שפספסת תראה שוב מחר/, rightSafe: /נכון: זה בטוח|זה בטוח/, wrongNot: /זה היה בטוח: אין לו תשובה/, of: /3 מתוך 6 נכונות/, strip: /השחים שלי\s*·\s*הלקיחות שלי\s*·\s*השחים והלקיחות שלו/ };
     try {
       await openApp(page, 'today'); await loadBackup(page, backup);

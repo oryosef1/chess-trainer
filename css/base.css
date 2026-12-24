@@ -107,7 +107,7 @@ main:has(.boardwrap) .topbar .tt small{display:none} /* a board screen: the sub 
 .topbar .tsheet > button{display:flex;width:100%;min-width:0;min-height:calc(48px*var(--desk-scale,1));align-items:center;justify-content:flex-start;gap:12px;padding:0 12px;border-radius:12px;background:transparent;color:var(--ink);box-shadow:none;font-size:calc(17px*var(--desk-scale,1));font-weight:600;text-align:start;white-space:nowrap}
 .topbar .tsheet > button[hidden]{display:none}
 .topbar .tsheet .ico{width:22px;height:22px;flex:none;color:var(--soft)}
-.topbar .tsheet .lbl{flex:1;font-style:normal}
+.topbar .tsheet .lbl{flex:1;min-width:0;font-style:normal;white-space:normal} /* a long item takes two lines, never cut off */
 @media (min-width:760px){.tscrim{background:transparent}
   .tsheet{position:absolute;top:calc(100% - 4px);bottom:auto;left:auto;right:auto;inset-inline-end:8px;width:max-content;min-width:240px;max-width:320px;border-radius:12px;border:var(--line-w) solid var(--line);box-shadow:0 8px 30px var(--shadow);padding:8px;animation:none}}
 .boardwrap{position:sticky;top:0;z-index:4;margin:0 -16px 12px;background:var(--bg)}
@@ -115,7 +115,7 @@ body.session .boardwrap{top:var(--top-h)}
 .board{width:min(100%,560px);margin:0 auto;aspect-ratio:1}
 @media (min-width:601px){.board{border-radius:8px;overflow:hidden}}
 .panel{padding:2px 0}
-.prompt{font-size:calc(18px*var(--desk-scale,1));font-weight:600;margin:4px 0 6px;line-height:1.35}
+.prompt{font-size:calc(18px*var(--desk-scale,1));font-weight:600;margin:4px 0 6px;line-height:1.35}.prompt:empty{display:none}
 .msg{min-height:1.4em;margin:4px 0 8px;line-height:1.4}
 .msg:empty{min-height:0;margin:0}
 .msg.ok{color:var(--ok);font-weight:600}.msg.bad{color:var(--bad);font-weight:600}.msg.warn{color:var(--warn);font-weight:600}
@@ -201,7 +201,7 @@ svg.cm-chessboard .promotion-dialog-group .promotion-dialog-button-group:focus r
 .trophies .mini{aspect-ratio:1}
 textarea{width:100%;min-height:90px;border-radius:12px;border:var(--line-w) solid var(--line);background:var(--surface);color:var(--ink);padding:10px;font-size:calc(16px*var(--desk-scale,1))}
 .linemoves{font-weight:600;line-height:1.9;margin:0}.linemoves span{padding:1px 4px;border-radius:6px}.linemoves .done{color:var(--soft)}.linemoves .now{background:var(--acc);color:var(--acc-ink)}
-.linemoves.br span.done{cursor:pointer;padding:5px 7px;margin:1px 0;display:inline-block;line-height:1.3;min-height:30px}.linemoves.br span.done:hover{background:var(--surface)}
+.linemoves.br span.done{cursor:pointer;padding:5px 7px;margin:1px 0;display:inline-block;line-height:1.3;min-height:30px;position:relative}.linemoves.br span.done::after{content:'';position:absolute;inset:-5px 0}.linemoves.br span.done:hover{background:var(--surface)}
 .linemoves span:empty{padding:0}
 .linemoves span.last{color:var(--ink);box-shadow:inset 0 -2px 0 var(--soft)}.linemoves span.view{background:var(--acc);color:var(--acc-ink);box-shadow:none}
 .replay{margin:6px 0 2px;min-height:44px;padding:0 14px;font-size:calc(14px*var(--desk-scale,1))}
@@ -257,6 +257,10 @@ html.rtl .rvopen{unicode-bidi:isolate}
 html.rtl .back svg{transform:scaleX(-1)}
 a.tag[href]{display:inline-flex;align-items:center;justify-content:center;min-height:44px;min-width:44px;padding:0 6px}
 html.rtl p,html.rtl small,html.rtl .helpbox,html.rtl .prompt,html.rtl .msg,html.rtl h2,html.rtl h3,html.rtl .item span{unicode-bidi:plaintext}
+/* A list row's lines are made of pieces (spans). If each piece is a run of its own the line has no letter to take its direction from
+   and is laid out left to right: pieces in the wrong order, flush left. So the pieces stay in the line, and the column is flush right. */
+html.rtl .item :is(span,small,b) span:not([data-notr]){unicode-bidi:normal}
+html.rtl .item>span,html.rtl .item>a>span{text-align:right}
 /* wide screens: the action bar sits under the text column, so the board can be taller */
 @media (min-width:760px),(orientation:landscape) and (min-width:560px){
   body.session main:has(> .boardwrap) ~ * {}
@@ -566,6 +570,11 @@ body.roasting main{padding:0}
 .opn{margin:8px 0}.opn p{margin:4px 0}.opn .opnk{color:var(--soft);text-transform:uppercase;letter-spacing:.06em;font-size:calc(12px*var(--desk-scale,1))}.opn .opnname{font-size:calc(16px*var(--desk-scale,1))}.opn small{color:var(--soft)}.opn1{padding:2px 2px;margin:6px 0}.opn1 .opnname{margin:0;font-size:calc(15px*var(--desk-scale,1))}
 .opn .opnleft{padding-top:4px;border-top:1px solid var(--line)}.opn .opnseen{all:unset;cursor:pointer;color:var(--brand);text-decoration:underline;text-underline-offset:3px;min-height:32px;display:inline-block}.opn .opnseen:focus-visible{outline:2px solid var(--brand);outline-offset:2px}.opn .opnlist{margin-top:6px}.opn .opngo{display:inline-block;text-decoration:none}
 html.rtl .opn bdi{unicode-bidi:isolate}
+/* the panel's Hebrew lines start at the right: the label is a line of its own, an explanation under a move gives its line its direction,
+   and an opening's name (English) and the practice link sit under the label */
+html.rtl .opn .opnk{display:block}
+html.rtl .opn p>small{unicode-bidi:normal}
+html.rtl .opn p{text-align:right}   /* (also the practice link, alone on its line) */
 @media (max-width:700px){.opn a,.opn button{scroll-margin-top:58vh;scroll-margin-bottom:14vh}} /* the sticky board above and the action bar below: a scrolled-to link or tap lands in the free band between them */
 /* fair play (js/fairplay.js): a game against an account Chess.com closed for cheating: the badge, its result greyed, the notice */
 .fpbadge{display:inline-block;margin-top:3px;font-size:calc(12px*var(--desk-scale,1));font-weight:700;line-height:1.3;padding:1px 8px;border-radius:99px;background:color-mix(in srgb,var(--bad) 16%,transparent);color:var(--bad);white-space:normal}
@@ -790,7 +799,7 @@ html.rtl .sktr{justify-content:flex-start}
 .explwrap{margin-top:12px}.explwrap:empty{display:none}
 .exp{margin:0;padding:12px 12px 10px}.exp .exph{display:flex;align-items:baseline;justify-content:space-between;gap:10px;flex-wrap:wrap}.exp .exph b{font-size:calc(15px*var(--desk-scale,1))}
 .exp .expsrc{font-size:calc(12.5px*var(--desk-scale,1));unicode-bidi:isolate}
-.exp .expbands{margin:8px 0 6px;gap:6px}.exp .expbands button{min-height:36px;padding:0 12px;font-size:calc(13px*var(--desk-scale,1))}
+.exp .expbands{margin:8px 0 6px;gap:6px}.exp .expbands button{min-height:40px;padding:0 12px;font-size:calc(13px*var(--desk-scale,1))}
 .exp .explist{display:flex;flex-direction:column;gap:6px;margin:4px 0}
 .exp .expm{all:unset;box-sizing:border-box;display:flex;flex-direction:column;gap:5px;padding:7px 10px 8px;min-height:44px;border-radius:10px;background:var(--tonal);cursor:pointer;width:100%}
 .exp .expm:hover{filter:brightness(1.06)}.exp .expm:focus-visible{outline:3px solid var(--acc);outline-offset:2px}.exp .expm:active{transform:scale(.99)}
@@ -808,6 +817,8 @@ html.rtl .exp .expbar{direction:ltr}
 @media (max-width:420px){.exp .expct{font-size:calc(11.5px*var(--desk-scale,1))}}
 /* ---- the analysis board's variations: Back to the game in the bar while he is in one (a phone's bar has no room for Flip and Set up position then: Flip is in the top bar) ---- */
 #aact #aback{flex:2 1 0}
+#aact #aflip{flex:0 0 auto;padding-inline:10px}            /* Flip takes what it needs, so "Set up position" stays on one line */
+#aact #apos{flex:1 1 0;min-width:0;padding-inline:4px;white-space:nowrap}
 @media (max-width:759px){#aact.invar #aflip,#aact.invar #apos{display:none}}
 /* ---- the analysis board's options: a sheet over the page (a card at the bottom on a phone, centred on a computer) ---- */
 .aopts{position:fixed;inset:0;z-index:30;display:flex;align-items:flex-end;justify-content:center}

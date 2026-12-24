@@ -10,7 +10,7 @@ export const HE_REPLY = {
   'You want ⟦0⟧. What is his best answer?': 'אתה רוצה ⟦0⟧. מה תשובתו הטובה?',
   'Is ⟦0⟧ safe?': 'האם ⟦0⟧ בטוח?',
   'Not safe': 'לא בטוח',
-  'Yes, it is safe.': 'כן, זה בטוח.',
+  'It is safe.': 'זה בטוח.',
   'Now play his best answer.': 'עכשיו תשחק את התשובה הכי טובה שלו.',
   'His best answer was ⟦0⟧.': 'התשובה הכי טובה שלו הייתה ⟦0⟧.',
   'It was not safe.': 'זה לא היה בטוח.',

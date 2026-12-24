@@ -5,12 +5,13 @@
 //   node tools/quick_labels.mjs --redo           searches every stored ev.q again first (after a change of the quick engine or its settings)
 //   node tools/quick_labels.mjs --apply          also writes ev.q into data/games-seed*.json and stamps their labels again (lab, labv, labm) and skill facts (skf)
 // CT_BACKUP=backup.json: its games are counted too (never written). --greats lists every Great as well.
-import { readFileSync, writeFileSync, existsSync } from 'node:fs';
+import { readFileSync, existsSync } from 'node:fs';
 import { labelGame, labelCounts, sacrifice, LABV, QUICK_DEPTH } from '../js/review.js';
 import { fensOf, winFor } from '../js/core.js';
 import { compactLabels } from '../js/roast.js';
 import { quickEngine, fillQuick } from './quicklib.mjs';
 import { factsOfGame, SKFV } from '../js/skills.js';
+import { writeSeed } from './seedlib.mjs';
 
 const has = k => process.argv.includes(k);
 const SEEDS = ['games-seed.json', 'games-seed-bi-p.json'].map(f => ({ name: f, path: new URL('../data/' + f, import.meta.url), seed: true }));
@@ -38,7 +39,7 @@ for (const f of files) {
     }
     if (has('--apply') && f.seed) { g.lab = c; g.labv = LABV; g.labm = compactLabels(L); g.skf = factsOfGame(g); g.skfv = SKFV; } // (a new ev.q changes the skill facts' signature)
   }
-  if (has('--apply') && f.seed) writeFileSync(f.path, '[\n' + games.map(g => JSON.stringify(g)).join(',\n') + '\n]' + (text.endsWith('\n') ? '\n' : ''));
+  if (has('--apply') && f.seed) writeSeed(f.path, games, text.endsWith('\n'));
 }
 qe.quit();
 const per = n => (100 * n / tot.games).toFixed(1);
