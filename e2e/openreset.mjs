@@ -1,6 +1,7 @@
 // Starting openings over (js/openreset.js) on a backup (CT_BACKUP, memory mode), phone and the wide computer, English and Hebrew: the row under
 // More, the sheet, what goes to zero and what does not, a device that still has the old progress, a line learned again on the other device, the
-// day's new moves, a line he knew before played from memory (clean: learned; a slip: taught), Undo and Bring back.
+// day's new moves, a line learned before the reset taught as a new one, the menu's "I remember it" (from memory: clean is enough; a slip: the
+// three steps), Undo and Bring back.
 //   CT_BACKUP=... CT_E2E=openreset node e2e/run.mjs   (CT_ONLY=phone-en picks devices; CT_SHOTS=<dir> saves the screens)
 import { existsSync } from 'node:fs';
 import { launch, openApp, loadBackup, errors, visibleEnglish, opponentNames } from './helpers.mjs';
@@ -87,32 +88,72 @@ export async function openreset({ url, browser }) {
         check(`${dev} what White still has due is shared with the switched-off opening`, left.other === 0 && left.due <= 3, JSON.stringify(left));
       }
 
-      // 4. a line he knew: from memory at once; a slip teaches it, a clean run is enough
-      const open = () => page.evaluate(k => { const c = window.__ct; c.startLearn(c.treeNext(c.TREES[k])); }, K);
-      const ready = () => page.waitForFunction(() => { const l = window.__ct.line; return document.querySelector('#qopts') || document.querySelector('#qnext') || document.querySelector('#pq') || document.querySelector('#go2') || (l && l.k() < l.moves.length && document.querySelector("#hint") && window.__tb.inputOn); }, null, { timeout: 30000 });
-      await open(); await ready();
-      check(`${dev} an old line starts from memory`, (await page.evaluate(() => window.__ct.line.round())) === 'memory'); await snap('memory'); await noEnglish('the line from memory', '#view');
+      // 4. a line learned before the reset is taught as a new one; only "I remember it" in the line's menu (the guided step) asks it from memory
+      const open = id => page.evaluate(([k, x]) => { const c = window.__ct; c.startLearn(c.TREES[k].P.find(P => P.id === x)); }, [K, id]);
+      const ready = () => page.waitForFunction(() => { const l = window.__ct.line, on = l && l.k() < l.moves.length && window.__tb.inputOn; return document.querySelector('#qopts') || document.querySelector('#qnext') || document.querySelector('#pq') || document.querySelector('#go2') || (on && (document.querySelector('#hint') || l.round() === 'guided')); }, null, { timeout: 30000 });
       // one step of the line: answers the question, plays the move, or (slip) a wrong one first
       const drive = async slip => {
-        for (let i = 0; i < 80; i++) {
+        for (let i = 0; i < 120; i++) {
           await ready(); await sleep(120);
           const at = await page.evaluate(() => (document.querySelector('#pq') ? 'plan' : document.querySelector('#go2') ? 'end' : document.querySelector('#qnext') ? 'next' : document.querySelector('#qopts') ? 'quiz' : 'move'));
           if (at === 'plan' || at === 'end') return at;
           if (at === 'next') { await page.evaluate(() => document.querySelector('#qnext').click()); continue; }
           if (at === 'quiz') { await page.evaluate(() => document.querySelector('#qopts button:not([hidden])').click()); await sleep(150); continue; }
-          if (slip) { slip = false; await page.evaluate(() => document.querySelector('#hint').click()); }
+          if (slip && await page.$('#hint')) { slip = false; await page.evaluate(() => document.querySelector('#hint').click()); }
           await page.evaluate(() => { const l = window.__ct.line, c = new window.__Chess(); for (let j = 0; j < l.k(); j++) c.move(l.moves[j]); const m = c.move(l.moves[l.k()]); window.__tb.handle({ type: 'validateMoveInput', squareFrom: m.from, squareTo: m.to }); });
           await sleep(250);
         }
         return 'stuck';
       };
-      const e1 = await drive(true);
-      check(`${dev} after a slip it is taught as a new line`, e1 === 'end' && (await page.evaluate(() => window.__ct.line.round())) === 'guided', e1); await snap('slip'); await noEnglish('after a slip', '#view');
-      await go('openings'); await open();
+      const finishPlan = async () => {
+        await page.evaluate(() => document.querySelector('#pq').click());
+        for (let i = 0; i < 8 && !(await page.$('#nx')); i++) { await sleep(250); await page.evaluate(() => (document.querySelector('#qnext') || document.querySelector('#qopts button:not([hidden])'))?.click()); }
+      };
+      const at = () => page.evaluate(() => { const l = window.__ct.line, b = document.querySelector('#irem'); return { id: l.id, round: l.round(), phase: (document.querySelector('#phase')?.textContent || '').replace(/[⁦-⁩]/g, '').trim(), item: !!b && !b.hidden, green: !!document.querySelector('#msg')?.textContent.trim() }; });
+      const STEP1 = en ? 'Step 1 of 3: learn it.' : 'שלב 1 מתוך 3: תלמד את זה.';
+      const MEMORY = en ? 'You learned this line before: play it from memory.' : 'למדת את הווריאנט הזה בעבר. תשחק אותו מהזיכרון.';
+      const guided = x => x.round === 'guided' && x.phase === STEP1;
+      const oldIds = new Set(saved.deck.filter(d => d.kind === 'caro2').map(d => d.piece));
+      const nextId = () => page.evaluate(k => { const c = window.__ct; return c.treeNext(c.TREES[k]).id; }, K);
+
+      // a line never learned: no such item
+      const never = await page.evaluate(([k, old]) => window.__ct.TREES[k].P.find(P => !old.includes(P.id))?.id, [K, [...oldIds]]);
+      check(`${dev} the tree has a line never learned`, !!never);
+      await open(never); await ready(); await sleep(200);
+      const n0 = await at();
+      check(`${dev} a line never learned starts at step 1, with no "I remember it" in its menu`, n0.id === never && guided(n0) && !(await page.$('#irem')), JSON.stringify(n0));
+
+      // a line learned before: step 1, and the item
+      await go('openings'); const A = await nextId(); await open(A); await ready(); await sleep(200);
+      const a0 = await at();
+      check(`${dev} a line learned before the reset starts at step 1, guided`, oldIds.has(A) && guided(a0) && a0.green, JSON.stringify(a0)); await snap('step1'); await noEnglish('step 1 of an old line', '#view');
+      await tap('.topbar .tmb'); await sleep(250);
+      const h = await page.evaluate(() => { const b = document.querySelector('#irem'); return b ? { h: b.getBoundingClientRect().height, text: b.textContent.trim(), cut: b.scrollWidth - b.clientWidth } : null; });
+      check(`${dev} its menu has "I remember it"`, !!h && h.h >= 40 && h.cut <= 0 && h.text === (en ? 'I remember it: play it from memory' : 'אני זוכר אותו: שחק מהזיכרון'), JSON.stringify(h)); await snap('menu'); await noEnglish('the menu', '.topbar .tsheet');
+      await tap('#irem'); await sleep(300); await ready();
+      const a1 = await at();
+      check(`${dev} the item asks it from memory, and is gone`, a1.id === A && a1.round === 'memory' && a1.phase === MEMORY && !a1.item && !!(await page.$('#hint')), JSON.stringify(a1)); await snap('memory'); await noEnglish('the line from memory', '#view');
+      const e1 = await drive(true), a2 = await at();
+      check(`${dev} after a slip it goes back to step 1`, e1 === 'end' && guided(a2) && !a2.item, JSON.stringify([e1, a2])); await snap('slip'); await noEnglish('after a slip', '#view');
+
+      // remembered: one clean run is enough
+      await go('openings'); await open(A); await ready(); await sleep(200);
+      await tap('.topbar .tmb'); await sleep(250); await tap('#irem'); await sleep(300);
       const e2 = await drive(false); check(`${dev} one clean run from memory is enough`, e2 === 'plan', e2); await snap('plan'); await noEnglish('the plan', '#view');
-      await page.evaluate(() => document.querySelector('#pq').click());
-      for (let i = 0; i < 8 && !(await page.$('#nx')); i++) { await sleep(250); await page.evaluate(() => (document.querySelector('#qnext') || document.querySelector('#qopts button:not([hidden])'))?.click()); }
+      await finishPlan();
       const s2 = await state(); check(`${dev} the line is learned, with cards, and one less is left`, s2[K].lines === 1 && s2[K].cards > 0 && s2[K].old === s1[K].old - 1, JSON.stringify(s2[K]));
+
+      // without the item: the guided step, then two clean runs from memory, then the plan
+      await go('openings'); const B = await nextId(); await open(B); await ready();
+      const e3 = await drive(false), b1 = await at();
+      check(`${dev} another old line: the guided step ends in "now from memory", with no item there`, oldIds.has(B) && e3 === 'end' && b1.round === 'memory' && !b1.item, JSON.stringify([e3, b1]));
+      await page.evaluate(() => document.querySelector('#go2').click()); await sleep(300);
+      const e4 = await drive(false), n1 = await page.evaluate(() => window.__ct.line.streak());
+      check(`${dev} one clean run is not enough there`, e4 === 'end' && n1 === 1, JSON.stringify([e4, n1]));
+      await page.evaluate(() => document.querySelector('#go2').click()); await sleep(300);
+      const e5 = await drive(false); check(`${dev} two clean runs, then the plan`, e5 === 'plan', e5);
+      await finishPlan();
+      check(`${dev} both lines are learned`, (await state())[K].lines === 2);
 
       // 5. Bring back (the sheet), then a reset from the opening's own page and Undo
       await go('openings'); await more(); await tap('#opreset'); await sleep(300); await snap('sheet-back'); await noEnglish('the sheet with Bring back', '#orsheet');
