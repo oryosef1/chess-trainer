@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 globalThis.localStorage ||= { getItem: () => null, setItem: () => {} };
 const { hasHebrew } = await import('../js/i18n.js');
-const { moveSay, solveSay } = await import('../js/bscreen.js');
+const { moveSay, solveSay, bsHtml } = await import('../js/bscreen.js');
 const { Chess } = await import('../lib/chess.js');
 
 const rows = JSON.parse(readFileSync(new URL('../data/puzzles.json', import.meta.url), 'utf8')).filter((_, i) => i % 25 === 0);
@@ -21,4 +21,9 @@ test('the sentence of every move, his and yours, and of every solved line has He
   }
   assert.ok(said > 300 && two > 10, `said ${said}, two targets ${two}`);
   assert.deepEqual([...miss], []);
+});
+
+test('the board screen: the question (#prompt) stands above the instruction (#msg)', () => {
+  const h = bsHtml('');
+  assert.ok(h.indexOf('id="prompt"') > 0 && h.indexOf('id="prompt"') < h.indexOf('id="msg"'), h);
 });
