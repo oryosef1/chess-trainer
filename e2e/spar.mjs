@@ -258,16 +258,16 @@ export async function spar({ url, browser }) {
     st = await sparState(page);
     if (!(st && st.target.id === 'ad-nc3')) { await shot(page, 'spar-learn-debug'); console.log('learn flow stopped at: ' + (await page.evaluate(() => (document.querySelector('#view')?.innerText || '').slice(0, 400))).replace(/\n/g, ' / ')); }
     check(dev, '12. it runs the learn flow for ad-start → ad-nc3, then 2 Spar rounds of ad-nc3', learned.length === 4 && st && st.fmt === 'spar' && st.total === 2 && st.target.id === 'ad-nc3' && st.scope === 'dragon-p-ad-nc3', JSON.stringify({ learned, st }));
-    // with the Dragon cards due, the button offers the fix and runs that review
+    // with the Dragon cards due, the button still offers the line and starts it
     await go(page, 'openings', 800);
     const nDue = await page.evaluate(() => { const T = window.__ct.TREES.dragon, m = window.__ct.cardsOf(T), today = window.__ct.nowCtx().today; for (const c of Object.values(m)) { c.due = today; delete c.at; } return window.__ct.treeDue(T).length; });
     await go(page, 'openings', 600); await go(page, 'spar', 1800);
     await page.evaluate(() => { const t = document.querySelector('details.sptree[data-t="dragon"]'); t.open = true; const g = t.querySelector('details[data-g="dragon-g1"]'); g.open = true; g.querySelector('details.splearn').open = true; }); await sleep(page, 300);
     // (ad-bb3, 7.Bc4 O-O 8.Bb3 a5: the next main line after ad-nc3; it was ad-bc4 before the Dragon's 7.Bc4 lines were renamed in 4f39f2e)
     const fix = await page.evaluate(() => document.querySelector('[data-learn="ad-bb3"]')?.textContent || '');
-    check(dev, `12. with ${nDue} Dragon moves due the button offers the review`, new RegExp(`^Review first: ${nDue} due in this opening\\.$`).test(fix), fix);
+    check(dev, `12. with ${nDue} Dragon moves due the button still offers the line`, nDue > 0 && fix === 'Learn this line, then spar it', fix);
     await page.click('[data-learn="ad-bb3"]'); await sleep(page, 1500);
-    check(dev, '12. it runs that review', await page.evaluate(() => !!document.querySelector('#hint') || /Opening moves/.test(document.querySelector('.topbar')?.textContent || '')), await page.evaluate(() => document.querySelector('.topbar')?.textContent || ''));
+    check(dev, '12. it teaches that line', await page.evaluate(() => !!document.querySelector('.panel.bs') && !document.querySelector('.lblock') && !/Opening moves/.test(document.querySelector('.topbar')?.textContent || '')), await page.evaluate(() => document.querySelector('.topbar')?.textContent || ''));
     // 17. links: #spar-dragon-g1; the tree screen's group Spar button; the line screen's Spar it
     await page.evaluate(() => { const T = window.__ct.TREES.dragon, m = window.__ct.cardsOf(T); for (const c of Object.values(m)) c.due = '2099-01-01'; });
     await go(page, 'spar-dragon-g1', 1800);

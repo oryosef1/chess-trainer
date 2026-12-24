@@ -3,7 +3,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { Chess } from '../lib/chess.js';
-import { chaptersOf, linesIn, pickNew, nextStep, surpriseStart, followUp, firstSentence, MAX_CHAPTERS, SUR_PER_DAY } from '../js/openpage.js';
+import { chaptersOf, linesIn, pickNew, surpriseStart, followUp, firstSentence, MAX_CHAPTERS, SUR_PER_DAY } from '../js/openpage.js';
 import { PIECES } from '../js/caro.js';
 import { DRPIECES } from '../js/dragon.js';
 import { WPIECES } from '../js/white.js';
@@ -67,13 +67,11 @@ test('the next new line: the Open Sicilian first while the Alapin is parked, els
   assert.equal(pickNew(t, { newMoves: 17 }).key, 'caro');
 });
 
-test('the one next step: review what is due, else learn, else say why not', () => {
-  const learnable = [{ key: 'white' }, { key: 'caro' }];
-  assert.deepEqual(nextStep({ due: 4, learnable }), { kind: 'review', n: 4 });
-  assert.equal(nextStep({ learnable }).tree.key, 'white');
-  assert.equal(nextStep({ learnable, block: t => (t.key === 'white' ? 'full' : '') }).tree.key, 'caro');
-  assert.deepEqual(nextStep({ learnable, block: () => 'Daily limit' }), { kind: 'blocked', why: 'Daily limit' });
-  assert.deepEqual(nextStep({ learnable: [] }), { kind: 'done' });
+test('past the day\'s number there is still a next opening', () => {
+  const learnable = [{ key: 'white' }, { key: 'najdorf' }];
+  assert.ok(pickNew(learnable, { newMoves: 200, left: () => 0 }));
+  assert.ok(pickNew(learnable, { parked: true, newMoves: 200, left: () => 0 }));
+  assert.equal(pickNew([]), null);
 });
 
 // his surprise as the app keeps it: the position after his move, and the move

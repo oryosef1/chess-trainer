@@ -11,9 +11,6 @@ export const HE_CARDS = {
   '⟦0⟧ new moves come back at ⟦1⟧ ·': '⟦0⟧ מסעים חדשים יחזרו ב־⟦1⟧ ·',
   '⟦0⟧ new move comes back at ⟦1⟧ ·': 'מסע חדש אחד יחזור ב־⟦1⟧ ·',
   'Check now': 'בדוק עכשיו',
-  'Daily limit reached: ⟦0⟧ new moves today. More tomorrow.': 'הגעת למגבלה היומית: ⟦0⟧ מסעים חדשים היום. עוד מחר.',
-  'Review first: ⟦0⟧ due in this opening.': 'קודם חזרה: ⟦0⟧ מסעים לחזרה בפתיחה הזאת.',
-  'Review first: ⟦0⟧ moves are due.': 'קודם חזרה: ⟦0⟧ מסעים מחכים לחזרה.',
   '⟦0⟧ moves due': '⟦0⟧ מסעים לחזרה',
   '⟦0⟧ move due': 'מסע אחד לחזרה',
   'Nothing is due right now.': 'אין כרגע מה לחזור עליו.',
@@ -74,7 +71,7 @@ export const HE_CARDS = {
   'Which of your Chess.com games are imported and arrive by themselves. Bullet never comes in. Games already in your list stay.': 'אילו ממשחקי ה־Chess.com שלך מיובאים ומגיעים מעצמם. בולט אף פעם לא נכנס. משחקים שכבר ברשימה נשארים.',
   'Slower': 'איטי יותר',
   'Faster': 'מהיר יותר',
-  'How many new moves of your lines you learn each day. It halves when ⟦0⟧ moves are due and stops at ⟦1⟧. Each move comes back again and again, further apart as you know it better.': 'כמה מסעים חדשים מהווריאנטים שלך לומדים בכל יום. המספר קטן בחצי כש־⟦0⟧ מסעים מחכים לחזרה, ונעצר ב־⟦1⟧. כל מסע חוזר שוב ושוב, במרווחים גדלים ככל שאתה מכיר אותו טוב יותר.',
+  'How many new moves Today gives you. In Openings you can learn as many as you like. Today\'s number halves when ⟦0⟧ moves are due and stops at ⟦1⟧. Each move comes back again and again, further apart as you know it better.': 'כמה מסעים חדשים תקבל במסך היום. בפתיחות אפשר ללמוד כמה שרוצים. המספר של היום קטן בחצי כש־⟦0⟧ מסעים מחכים לחזרה, ונעצר ב־⟦1⟧. כל מסע חוזר שוב ושוב, במרווחים גדלים ככל שאתה מכיר אותו טוב יותר.',
   // the game note on a card (docs/specs/2026-12-16-your-book.md)
   'In your game against': 'במשחק שלך נגד',
   'on': 'מתאריך',
