@@ -43,9 +43,10 @@ export function gradeTry({ uci, me, lines = [], pair = null, end = null, floor =
 // `depth` within `movetime` ms, and again to `floor` when that came back shallower. A result still shallower than `floor` is no grade.
 // Every search ends by `total` ms after `start` (his tap): past it, "couldn't check". search(fen, opts) is the engine's (js/engine.js
 // search). A search that fails, comes back empty or too shallow, or not in time gives right: null ("couldn't check"), never "wrong".
-export async function gradeMove({ fen, uci, me, lines = [], end = null, search, depth = 14, floor = 12, movetime = 1500, total = 4000, start = null, played = null }) {
-  // a grade from this search allows MARGIN on top of the rule; never for the move he played in the game (it is asked about because it was weak)
-  const tol = TOL + (played && sameMove(uci, played) ? 0 : MARGIN);
+export async function gradeMove({ fen, uci, me, lines = [], end = null, search, depth = 14, floor = 12, movetime = 1500, total = 4000, start = null, played = null, tol: rule = null }) {
+  // a grade from this search allows MARGIN on top of the rule; never for the move he played in the game (it is asked about because it was weak).
+  // rule: the caller's own tolerance, taken as it is (an opening move from memory, js/openfair.js)
+  const tol = rule != null ? rule : TOL + (played && sameMove(uci, played) ? 0 : MARGIN);
   const g0 = gradeTry({ uci, me, lines, end, floor });
   if (g0.right != null) return { ...g0, depth: Math.min(...[lines[0], ...lines.filter(l => l.pv && sameMove(l.pv[0], uci))].filter(Boolean).map(l => l.dp || 0)) };
   const deadline = (start == null ? Date.now() : start) + total, left = () => deadline - Date.now();
