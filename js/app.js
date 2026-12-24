@@ -6470,7 +6470,7 @@ async function visionRun(kind) {
   const head = () => {
     if (sid !== SID) { clearInterval(timer); return; }
     const left = D.secs ? Math.max(0, Math.ceil((end - Date.now()) / 1000)) : null;
-    const c = $('.topbar .cnt'); if (c) c.textContent = left != null ? `${left} s · ${score}` : `${round} / 5 · ${score}`;
+    const c = $('.topbar .cnt'); if (c) c.textContent = left != null ? `${left} sec · ${score}` : `${round} / 5 · ${score}`;
     if (left === 0 && !over) finish();
   };
   if (D.secs) timer = setInterval(head, 250);

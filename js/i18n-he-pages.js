@@ -34,7 +34,7 @@ export const HE_PAGES = {
   'Your chess accounts': 'חשבונות השחמט שלך',
   'Account and data': 'חשבון ונתונים',
   'Engine and credits': 'מנוע וקרדיטים',
-  "The look's own": 'של המראה',
+  '⟦0⟧ sec': '⟦0⟧ שנ׳', '⟦0⟧ sec · ⟦1⟧': '⟦0⟧ שנ׳ · ⟦1⟧',
   'Large text': 'טקסט גדול',
   'Sounds on': 'צלילים פועלים',
   'Sounds off': 'צלילים כבויים',
