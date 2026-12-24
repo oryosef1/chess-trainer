@@ -29,6 +29,12 @@ test('the hours setting gives fewer or shorter steps', () => {
   assert.deepEqual(run({ hours: 5 }).steps.map(s => s.count || s.min), [75, 2, 75, 1]);
 });
 
+test('a player with no games online: the same time, all of it learning, no game is asked for', () => {
+  assert.deepEqual(run({ hours: 1, noGames: true }).steps.map(s => [s.id, s.min]), [['learn1', 30], ['learn2', 30]]);
+  assert.deepEqual(run({ hours: 2, noGames: true }).steps.map(s => [s.id, s.min]), [['learn1', 60], ['learn2', 60]]);
+  assert.deepEqual(run({ hours: 0.5, noGames: true }).steps.map(s => s.id), ['learn1']);
+});
+
 test('Learn 1: warm-up, tactics, openings, each started from the planner', () => {
   let d = run();
   assert.equal(d.next.label, 'Start warm-up');

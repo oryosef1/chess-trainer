@@ -111,6 +111,9 @@ test('5 a profile that is not a legacy one gets the defaults once it has a usern
   assert.equal(PF.configure(named, 'bob123', { now: 5000 }), true);
   assert.deepEqual(named, { ccUser: 'bob123', games: 'blitz', rep: {}, rules: false, cfg: LEG.CFG_V, madeAt: 5000, dayHours: 1 }, 'no trees, no rules, no seed; his own choice of games kept; a new profile: its day is 1 hour');
   assert.equal(PF.configure(named, 'bob123'), false, 'once');
+  const alone = { noSite: true, selfRating: 1000 }; assert.equal(PF.configure(alone, '', { now: 9 }), true, 'no name, and he says he plays none');
+  assert.deepEqual([alone.madeAt, alone.dayHours, alone.games, alone.rules], [9, 1, 'rapid', false]);
+  assert.equal(PF.cfgCopy(alone).noSite, true);
   const busy = { xp: { total: 40 } }; assert.equal(PF.configure(busy, '', { data: true }), true); assert.equal(busy.cfg, LEG.CFG_V);
   assert.equal(busy.games, 'rapid');
   assert.deepEqual([busy.madeAt, busy.dayHours], [undefined, undefined], 'a profile with progress from before: nothing of a new profile');

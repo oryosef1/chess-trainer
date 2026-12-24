@@ -7,7 +7,7 @@ export async function newuser({ url, browser }) {
   let fails = 0;
   const check = (name, ok, extra = '') => { console.log(`${ok ? 'PASS' : 'FAIL'}  ${name}${ok || !extra ? '' : '  <= ' + extra}`); if (!ok) fails++; };
   // one device with an empty account; chess: (the request's url) -> { status, body }
-  const device = async (chess = () => ({ status: 404 }), query = 'dev&fresh') => {
+  const device = async (chess = () => ({ status: 404 }), query = 'dev&fresh', lichess = () => ({ status: 404 })) => {
     const { page, ctx, close } = await launch({ phone: true, baseURL: url, browser });
     const errs = errors(page), api = [];
     await ctx.route('https://api.chess.com/**', r => {
@@ -15,7 +15,10 @@ export async function newuser({ url, browser }) {
       const a = chess(u);
       return r.fulfill({ status: a.status, contentType: 'application/json', headers: { 'access-control-allow-origin': '*' }, body: a.body || '' });
     });
-    await ctx.route('https://lichess.org/**', r => r.fulfill({ status: 404, headers: { 'access-control-allow-origin': '*' }, body: '' }));
+    await ctx.route('https://lichess.org/**', r => {
+      const a = lichess(r.request().url());
+      return r.fulfill({ status: a.status, contentType: 'application/json', headers: { 'access-control-allow-origin': '*' }, body: a.body || '' });
+    });
     const go = async (h, ms = 900) => { await page.evaluate(x => { location.hash = x; }, h); await page.waitForTimeout(ms); };
     await page.goto(`${url}/?${query}#today`);
     await page.waitForFunction(() => window.__boot === '' && document.querySelector('#view')?.children.length > 0, null, { timeout: 30000 });
@@ -176,6 +179,40 @@ export async function newuser({ url, browser }) {
     got = await shown();
     check('first day: from the next day the rank card shows as before', got.sheet, JSON.stringify(got));
     check('first day: no errors', d.errs.list.length === 0, d.errs.list.join(' | '));
+    await d.close();
+  });
+
+  // the welcome takes a Lichess name too, and a wrong one is refused there
+  await run('welcome lichess', async () => {
+    const d = await device(undefined, 'dev&fresh&sync', u => (/\/api\/user\/newfriend_demo$/.test(u) ? { status: 200, body: '{"id":"newfriend_demo"}' } : /\/api\/user\//.test(u) ? { status: 404 } : { status: 200 }));
+    const meta = () => d.page.evaluate(() => ({ li: window.__ct.S.meta.liUser || '', source: window.__ct.S.meta.source || '', cc: window.__ct.S.meta.ccUser || '', cfg: window.__ct.S.meta.cfg || 0 }));
+    await d.page.click('#wsite [data-site="lichess"]');
+    check('welcome lichess: the field says which site', /Your Lichess username/.test(await d.page.textContent('#ccul')));
+    await d.page.fill('#ccu', 'newfreind_demo'); await d.page.click('#ccgo'); await d.page.waitForTimeout(2500);
+    const msg = await d.page.textContent('#ccmsg');
+    check('welcome lichess: a wrong name is refused by name', /No Lichess player called newfreind_demo\./.test(msg) && !(await meta()).li && await d.page.isEnabled('#ccgo'), msg);
+    await d.page.fill('#ccu', 'newfriend_demo'); await d.page.click('#ccgo'); await d.page.waitForTimeout(2500);
+    const got = await meta();
+    check('welcome lichess: the name and the site are kept, no Chess.com name', got.li === 'newfriend_demo' && got.source === 'lichess' && !got.cc && got.cfg > 0, JSON.stringify(got));
+    const other = d.errs.list.filter(e => !/Failed to load resource/.test(e));
+    check('welcome lichess: no errors', other.length === 0, other.join(' | '));
+    await d.close();
+  });
+
+  // no name at all: the day has no game in it, nothing asks for one, and it lasts over a reload
+  await run('no online', async () => {
+    const d = await device();
+    await d.page.click('#ccno'); await d.page.waitForTimeout(1500);
+    const meta = await d.page.evaluate(() => ({ noSite: window.__ct.S.meta.noSite, rating: window.__ct.S.meta.selfRating, hours: window.__ct.S.meta.dayHours }));
+    check('no online: in at 1000 with no name', meta.noSite === true && meta.rating === 1000 && meta.hours === 1, JSON.stringify(meta));
+    const today = await d.page.innerText('#view');
+    check('no online: Today has two learning steps and no game', /Learn 1/.test(today) && /Learn 2/.test(today) && !/game/i.test(today), today.replace(/\n+/g, ' | '));
+    await d.go('games', 900);
+    check('no online: Games does not ask for an import', !(await d.page.$('#gimport')) && /You play no games online/.test(await d.page.innerText('#view')));
+    await d.go('train', 900);
+    const learn = await d.page.textContent('#view');
+    check('no online: Learn does not ask for an import', !/Import games first/.test(learn) && !/Everything here starts from them/.test(learn), learn.slice(0, 200));
+    check('no online: no errors', d.errs.list.length === 0, d.errs.list.join(' | '));
     await d.close();
   });
 

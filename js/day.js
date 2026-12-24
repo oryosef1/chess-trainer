@@ -6,6 +6,8 @@ import * as PL from './plan.js';
 // hours a day -> [Learn 1 minutes, games before Learn 2, Learn 2 minutes, games after it]
 export const SHAPE = { 0.5: [30, 0, 0, 0], 1: [20, 1, 0, 0], 2: [45, 1, 30, 0], 3: [45, 2, 45, 0], 4: [45, 2, 45, 1], 5: [75, 2, 75, 1], 6: [105, 2, 105, 1] };
 export const shapeOf = hours => { const [learn1, games1, learn2, games2] = SHAPE[hours] || SHAPE[5]; return { learn1, games1, learn2, games2 }; };
+// a player who plays no games online (o.noGames): the same hours, all of it learning, in two halves
+const aloneShape = hours => { const min = Math.round((SHAPE[hours] ? hours : 5) * 60), two = min > 30 ? Math.round(min / 2) : 0; return { learn1: min - two, games1: 0, learn2: two, games2: 0 }; };
 export const FIVE_ITEMS = 2;   // the 5-minute day: two slow positions
 
 // The structure of the week: { title, href, done, entry } or null. title is Today's focus; entry is its planner queue entry for the
@@ -55,9 +57,9 @@ function learnOne(minutes, o) {
 // o: { hours, queues, pace, mustDos, done: { block: secs today }, reviewSecs, prepNeed, skill,
 //      games: [{ id, rid, start, end, reviewed, pending }] his rated games of today, oldest first (ms),
 //      last: the newest unreviewed game of any day, or null, gate: PL.ratedGate(...), breakUntil,
-//      learnedAt: when today's learning was done (ms) or null, five: { on, from, items }, waitFrom: ms he went to play, or 0 }
+//      noGames: he plays no games online, learnedAt: when today's learning was done (ms) or null, five: { on, from, items }, waitFrom: ms he went to play, or 0 }
 export function day(o) {
-  const shape = shapeOf(o.hours), games = o.games || [], gate = o.gate || {};
+  const shape = o.noGames ? aloneShape(o.hours) : shapeOf(o.hours), games = o.games || [], gate = o.gate || {};
   const one = learnOne(shape.learn1, o), two = shape.learn2 ? [part('learn2', shape.learn2, o)] : [];
   const learn1Done = one.every(p => p.done), learn2Done = two.every(p => p.done);
   const analysed = games.filter(g => !g.pending);
@@ -125,7 +127,7 @@ function nextOf({ o, shape, one, two, games, unrev, steps, learn1Done, five, fiv
     const p = one.find(x => !x.done);
     if (p.id === 'warm') return learn('learn1', p, 'Start warm-up', total ? 'learn first, then play.' : p.go.id === 'slow' ? 'a calm start.' : 'your own mistakes first.');
     if (p.id === 'tactics') return learn('learn1', p, 'Start tactics', one[0].spent ? 'your head is warm now.' : total ? 'learn first, then play.' : 'sharpen your eye first.');
-    return learn('learn1', p, 'Start openings', total ? 'after this, you can play.' : 'this ends the day.');
+    return learn('learn1', p, 'Start openings', total ? 'after this, you can play.' : two.length && !two[0].empty ? 'know your first moves.' : 'this ends the day.');
   }
   const play = id => {
     const s = steps.find(x => x.id === id);
@@ -140,7 +142,7 @@ function nextOf({ o, shape, one, two, games, unrev, steps, learn1Done, five, fiv
     if (!p || p.done) return null;
     if (p.go.id === 'struct') return learn('learn2', p, 'Start the structure', 'one a week, from your openings.');
     if (p.go.id === 'rookc') return learn('learn2', p, 'Start endgames', 'your endgames are weak.');   // the rook course: asked for only then
-    if (!p.spent) return learn('learn2', p, 'Start Learn 2', 'a rest from playing.');
+    if (!p.spent) return learn('learn2', p, 'Start Learn 2', o.noGames ? 'a change of pace.' : 'a rest from playing.');
     const endgames = p.plan.find(b => b.id === 'endgames'), eg = endgames && endgames.entries.includes(p.go);
     return learn('learn2', p, eg ? 'Start endgames' : 'Start lessons', 'this ends Learn 2.');
   };
