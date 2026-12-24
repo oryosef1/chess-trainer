@@ -65,7 +65,7 @@ const INSTR = () => {
   // the next frame, then the next task: what a tap needs to be answered
   const after = f => requestAnimationFrame(() => { const paint = performance.now(), ch = new MessageChannel(); ch.port1.onmessage = () => f(paint, performance.now()); ch.port2.postMessage(0); });
   // Today with its buttons, drawn once the start has loaded everything (window.__boot '': a Today drawn earlier by background work does not count)
-  P.today = () => { const v = document.getElementById('view'); return window.__boot === '' && !!v && !v.hidden && !v.querySelector('.skel') && !!v.querySelector('.pagehead h1') && !!v.querySelector('button, a.item') && /^(#today)?$/.test(location.hash); };
+  P.today = () => { const v = document.getElementById('view'); return window.__boot === '' && !!v && !v.hidden && !v.querySelector('.skel') && !!v.querySelector('.t2head h1, .pagehead h1') && !!v.querySelector('button, a.item') && /^(#today)?$/.test(location.hash); };
   const mo = new MutationObserver(() => { if (P.dom == null && P.today()) { P.dom = performance.now(); mo.disconnect(); after((paint, t) => { P.paint = paint; P.usable = t; }); } });
   mo.observe(document, { childList: true, subtree: true });
   P.nav = (act, ready, timeout = 30000) => new Promise(res => {
@@ -201,6 +201,8 @@ async function chessArchive() {
   } catch (e) { log('chess.com month file not available (' + e.message + '): the app gets an empty one'); return ''; }
 }
 const ARCHIVE = await chessArchive(), ARCHIVE_GZ = gzipSync(ARCHIVE).length;
+// no page, frame or worker of a run reaches Chess.com or Lichess (a page's api.chess.com requests are answered below, before any lookup)
+const BLOCK = '--host-resolver-rules=' + ['chess.com', '*.chess.com', 'lichess.org', '*.lichess.org', '*.lichess.ovh'].map(h => `MAP ${h} ~NOTFOUND`).join(', ');
 async function newPage(ctx, dev) {
   const page = await ctx.newPage(), cdp = await ctx.newCDPSession(page);
   // api.chess.com answers with the month file, and a player's account (fair play, js/fairplay.js) as an open one, after the network profile's
@@ -283,7 +285,7 @@ async function fxAll(page) {
 async function runOnce({ root, label, server, devName, runNo }) {
   const dev = DEV[devName], tag = `--perf-run=${label}-${devName}-${runNo}-${Date.now()}`;
   const R = { label, device: devName, run: runNo, load: loadavg().map(x => Math.round(x * 10) / 10), cores: cpus().length };
-  const browser = await chromium.launch({ args: [`--ignore-certificate-errors-spki-list=${server.spki}`, tag] });
+  const browser = await chromium.launch({ args: [`--ignore-certificate-errors-spki-list=${server.spki}`, BLOCK, tag] });
   server.resetDb();
   try {
     const ctx = await browser.newContext({ ...dev.ctx, serviceWorkers: 'allow', locale: 'en-US' });

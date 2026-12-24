@@ -11,6 +11,7 @@ import { createHash } from 'node:crypto';
 import { extname, join, normalize, resolve, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { performance } from 'node:perf_hooks';
+import { weekOf, weekAt } from '../../js/stats.js';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 export const CACHE = join(HERE, '..', '.perf-cache');
@@ -37,7 +38,9 @@ const pack = b => nested(b) ? { id: b.id, v: b.v, __json: JSON.stringify(b) } : 
 const clean = o => pack(JSON.parse(JSON.stringify({ ...o, v: 1 })));
 function dbOf(data) {
   const m = {}, root = 'users/perf/data/app';
-  m[root] = clean({ ...(data.meta || {}), movedIn: Date.now() });
+  // (last week's roast is marked as seen: it opens by itself at the first start, over Today, and Today is what is timed)
+  const roastSeen = [...((data.meta || {}).roastSeen || []), weekAt(weekOf(Date.now()).key, -1).key];
+  m[root] = clean({ ...(data.meta || {}), roastSeen, movedIn: Date.now() });
   for (const g of data.games || []) m[root + '/games/' + g.id] = clean(g);
   for (const r of Object.values(data.reviews || {})) m[root + '/reviews/' + r.id] = clean(r);
   for (const d of Object.values(data.deck || {})) m[root + '/deck/' + d.id] = clean(d);

@@ -174,7 +174,7 @@ test('bookWalk with the game\'s known positions walks as with its moves played a
   assert.ok(n > 200);
 });
 
-test('js/version.js V is sw.js V (the derived cache\'s key names the code a page runs)', async () => {
+test('js/version.js V is sw.js V (the derived cache checks the code a page runs by it)', async () => {
   const sw = readFileSync(new URL('../sw.js', import.meta.url), 'utf8'), { V } = await import('../js/version.js');
   assert.equal(V, /const V = '([^']+)'/.exec(sw)[1]);
 });
