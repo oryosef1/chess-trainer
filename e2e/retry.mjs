@@ -34,6 +34,7 @@ export async function retry({ url, browser }) {
     const dev = `${phone ? 'phone' : 'computer'}-${lang}`, en = lang === 'en';
     if (only && !only.includes(dev)) continue;
     const { page, close } = await launch({ phone, lang, baseURL: url, browser });
+    await page.context().route(/^https?:\/\/([^/]*\.)?(chess\.com|lichess\.org|lichess\.ovh)\//, r => r.abort()); // no outside service from a test
     const errs = errors(page);
     try {
       await openApp(page, 'today'); await loadBackup(page, backup); errs.clear();

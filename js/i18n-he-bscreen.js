@@ -2,7 +2,7 @@
 const ph = n => `⟦${n}⟧`;
 export const HE_BSCREEN = {
   'Menu': 'תפריט', 'Home': 'בית', 'Board size': 'גודל הלוח', 'Flip board': 'הפוך לוח', 'Analyze from here': 'נתח מכאן',
-  'Right': 'נכון', 'Not this': 'לא זה', 'Answer': 'התשובה', 'Remember it.': 'תזכור את זה.',
+  'Right': 'נכון', 'Not this': 'לא זה', 'Answer': 'התשובה',
   'Checking the line…': 'בודק את הווריאנט…',
   [`Move ${ph(0)}`]: `מסע ${ph(0)}`,
   'The marked piece moves.': 'הכלי המסומן זז.',

@@ -77,8 +77,8 @@ Weights w0..w16 = 0.4872, 1.4003, 3.7145, 13.8206, 5.1618, 1.2298, 0.8975, 0.031
   every one of his own moves before the cards, his replies play themselves in 250 ms at most, and a wrong lead-in move shows the right one.
   In a review (and the prep drill) that wrong move, if it has a card, is a slip of the card: due tomorrow, once a day per move (not when its
   `last` is today), and it joins the session's slips, so it is asked again at the end and is in "back tomorrow"
-  (`2026-12-24-remembering-openings.md`). A move of another of your lines is no slip, and a right lead-in move is not graded. With `'auto'` it is as described here. The same setting rules the memory round of learning (it starts at move 1
-  with `'me'`; a lead-in slip is not a slip of the new part), the prep drill (same run) and a toggle on the line, run and learn screens.
+  (`2026-12-24-remembering-openings.md`). A move of another of your lines is no slip, and a right lead-in move is not graded. With `'auto'` it is as described here. In the memory runs of learning the setting rules only the two moves before the new part (see
+  "Learning a new piece"; a lead-in slip is not a slip of the new part), the prep drill (same run) and a toggle on the line, run and learn screens.
   Not affected: the guided round of learning (always from move 1), "Your lines, blind" (always from move 1) and sparring (its start is set
   at once; lines start at their own ply). Remove those cards; repeat.
   At most 60 due cards per session, most overdue first, runs from different trees interleaved.
@@ -97,12 +97,21 @@ Weights w0..w16 = 0.4872, 1.4003, 3.7145, 13.8206, 5.1618, 1.2298, 0.8975, 0.031
 
 ## Learning a new piece
 
-Kept: step 1 guided (each move with its reason, the quiz before its move), step 3 the plan.
+Kept: step 1 guided (each move with its reason), step 3 the plan.
 Changed:
+- **The line's question comes after the line**, never in the middle of it (2026-12-24): when the guided round
+  ends the board goes back to the position the question is about (after "I remember it": when the clean run
+  ends). Every option can answer the question as worded (`tests/quiz-answerable.test.mjs`).
 - **No spoilers**: during the quiz the piece name and the move strip's next move stay hidden.
-- **Step 2 from memory**: as today, a slip shows the move and its reason; afterwards the learner needs
-  **two clean runs of the whole new part** (today: three from move 1). The second look 30 minutes later
+- **Step 2 from memory** (2026-12-24): a run starts at the first new move; the app plays what comes before it,
+  from two of your moves earlier (with "I play them" you play those two). A slip shows the move and its reason,
+  you play it on the spot and the run goes on. **Two clean runs in a row** finish. After a run with a slip only the
+  missed moves are asked again (each from one move before it), then one last run of the new part finishes the line,
+  clean or not: three runs at most. A move still wrong at its last try takes the usual FSRS slip, so it comes back
+  more often (a new card keeps the second look 30 minutes later; an older one is due by tomorrow). The second look
   and tomorrow's review follow automatically.
+- **A review's right move goes on by itself**, also after a wrong try. "Next" stays only where there is something to
+  read: the note from your own game on a missed card.
 - **Finishing** writes the `k-` marker and runs "ensure cards" for that piece: cards of the whole line
   that do not exist yet are created in the learning state. Existing cards are never touched.
 - **Daily budget**: a new piece can be started while the cards created by learning today are under the

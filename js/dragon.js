@@ -2227,7 +2227,7 @@ export const DRPIECES = [
   },
   "quiz": {
    "before": "Bf5",
-   "q": "White played 3.e5. The pawn chain is closed. Where does your c8 bishop go?",
+   "q": "White played 3.e5. The pawn chain is closed. Your c8 bishop is still at home. What do you play?",
    "mark": [
     "f5",
     "g4"

@@ -21,6 +21,7 @@ export async function slowpz({ url, browser: given } = {}) {
     for (const who of ['new', 'mine']) {
       const file = who === 'mine' ? backup : null;
       const L = await launch({ phone: device === 'phone', wide: device === 'wide', lang, baseURL: url, browser });
+      await L.page.context().route(/^https?:\/\/([^/]*\.)?(chess\.com|lichess\.org|lichess\.ovh)\//, r => r.abort()); // no outside service from a test
       const { page } = L, errs = errors(page);
       const fail = (what, detail) => { fails.push(`${dev} ${who} ${what}: ${detail}`); console.log(`FAIL ${dev} ${who} ${what}: ${detail}`); };
       const check = (ok, what, detail = '') => { if (!ok) fail(what, detail || 'is not so'); };

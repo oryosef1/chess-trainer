@@ -1371,7 +1371,7 @@ export const WPIECES = [
   },
   "quiz": {
    "before": "Nf3",
-   "q": "Black played ...d6, attacking your knight on e5. Where does it go?",
+   "q": "Black played ...d6, attacking your knight on e5. What do you play?",
    "mark": [
     "e5",
     "f7"
@@ -2882,7 +2882,7 @@ export const WPIECES = [
   },
   "quiz": {
    "before": "O-O-O",
-   "q": "Black castled short. Where does your king go?",
+   "q": "Black castled short. What do you play?",
    "mark": [
     "g8",
     "c1",
@@ -3876,7 +3876,7 @@ export const WPIECES = [
   },
   "quiz": {
    "before": "Nxe5",
-   "q": "Queens are off. Which black pawn is now not defended?",
+   "q": "Queens are off. One black pawn is now not defended. What do you play?",
    "mark": [
     "e5"
    ],
@@ -6063,7 +6063,7 @@ export const WPIECES = [
   },
   "quiz": {
    "before": "Bxf3",
-   "q": "Black took on f3 with the bishop. How do you take back?",
+   "q": "Black took on f3 with the bishop. What do you play?",
    "options": [
     {
      "san": "Bxf3",

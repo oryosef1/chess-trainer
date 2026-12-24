@@ -234,6 +234,7 @@ export const HE_GAMBITS = {
  "Take towards the centre, so the c-⟦0⟧ can support ⟦1⟧.": "תיקח לכיוון המרכז, כך שה⟦0⟧ ב־c יוכל לתמוך ב־⟦1⟧.",
  "A big centre: pawns on ⟦0⟧ and ⟦1⟧ give you room.": "מרכז גדול: רגלים ב־⟦0⟧ וב־⟦1⟧ נותנים לך מקום.",
  "He took your ⟦0⟧. How do you take back?": "הוא לקח את ה⟦0⟧ שלך. איך אתה לוקח בחזרה?",
+"He took your ⟦0⟧. What do you play?":"הוא לקח את ה⟦0⟧ שלך. מה תשחק?",
  "⟦0⟧, towards the centre": "⟦0⟧, לכיוון המרכז",
  "Right. ⟦0⟧ is next, with a ⟦1⟧ on ⟦2⟧ behind it.": "נכון. ⟦0⟧ הבא בתור, עם ⟦1⟧ ב־⟦2⟧ מאחוריו.",
  "Also playable, but then you have no ⟦0⟧ left to push to ⟦1⟧.": "אפשר גם, אבל אז לא נשאר לך ⟦0⟧ לדחוף אל ⟦1⟧.",

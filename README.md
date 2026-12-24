@@ -58,7 +58,7 @@ Starting an opening over ("Start over" under More; `js/openreset.js`, wiring in 
 `-s` for the starter repertoire); anything of that opening learned at or before `at` is dropped on every device (`applyResets`, `pruneResets`), in memory only, so
 a stale device cannot bring it back and nothing learned again is deleted. What went is kept 90 days in the deck document `opundo-<tree>` ("Undo" right after,
 "Bring back" in the sheet). The day's new moves stay his setting; while lines he knew are left the young-opening cap is off. Nothing kept counts as known: every line is taught like a new one
-(the guided step, two clean runs from memory, the plan). A line learned before the reset has one item in its ⋮ menu during the guided step, "I remember it: play it
+(the guided step, two clean runs from memory, the plan; after a slip only the missed moves again and one last run). A line learned before the reset has one item in its ⋮ menu during the guided step, "I remember it: play it
 from memory": from memory at once, one clean run is enough, and a slip goes back to the three steps (`piece(…, fromMemory)`).
 Lines that are switched off at that moment (the Alapin, under More) are not part of it: they keep their lines and cards, and so does a card they share with the
 others (the first move, a few transpositions), which may then still be due there. The record lists them (`keep`), so they also stay on the other device and after they are switched on again; the sheet does not count
@@ -147,17 +147,17 @@ Flip board: the top bar's Flip (F on a computer) on every screen with a board tu
 
 ## Game review
 
-`#game-<id>` is a short review (spec: step 3 of `docs/specs/2026-12-22-ui-plan.md`): a **start** (the result, one sentence on what decided the game, one button), up to **3 key moments** on the board screen, and a short **end** (one thing to remember, on its board). `#game-<id>-full` is the **full game**: the summary, move by move with labels, the graph, engine lines, Retry, Fix my mistakes, Analyze from here and share (`docs/specs/2026-12-16-game-review.md`). Full game is in the "..." menu of the start, of each moment and of the end, and is a button at the end. A deep link with a ply (`#game-<id>-<ply>`) opens the move by move there; a game still waiting for its analysis opens on the summary.
+`#game-<id>` is a short review (spec: step 3 of `docs/specs/2026-12-22-ui-plan.md`): a **start** (the result, one sentence on what decided the game, one button), up to **3 key moments** on the board screen, and a short **end** (one thing to remember, on its board; no box when no moment has a reason beyond where each move leaves him). `#game-<id>-full` is the **full game**: the summary, move by move with labels, the graph, engine lines, Retry, Fix my mistakes, Analyze from here and share (`docs/specs/2026-12-16-game-review.md`). Full game is in the "..." menu of the start, of each moment and of the end, and is a button at the end. A deep link with a ply (`#game-<id>-<ply>`) opens the move by move there; a game still waiting for its analysis opens on the summary.
 
-The moments are his own mistakes, the biggest result changes first (`keyOrder`), shown in move order; left out: a game already lost (under 30% before his move), a move the stored lines call as good as the best, and the same missed move twice within a few plies. A clear missed win is always one of them. Each shows the position before his move and asks for a better one; Hint marks the piece, a second Hint shows the answer, and two wrong tries show it too. A move the stored lines accept (within 5 win % of the best, or a mate) counts as right. Then one word, one sentence with the reason and Next; "Show me" plays the line one move per tap. The move he played is named only after he answers.
+The moments are his own mistakes, the biggest result changes first (`keyOrder`), shown in move order; left out: a game already lost (under 30% before his move), a played move within the rule (by the stored line of its position, or by the position after it), and the same missed move twice within a few plies. A clear missed win is always one of them. Each shows the position before his move and asks for one better than the move he played; Hint marks the piece, a second Hint shows the answer, and two wrong tries show it too. A try is graded as Retry grades one (`gradeKey`, `gradeMove` in `js/retry.js`, `engine.retryDepth()`): a mate and the stored best move are right; another move is settled by the stored lines only when they reach the depth floor, else by the engine, with "Checking…" and the board locked meanwhile; a failed or late search says "Couldn't check that move", never wrong; leaving the moment drops the check. The move he played in the game is wrong and says so. Then one word, one sentence and Next. "Show me" first plays the move of the game and his best reply, with one caption (what the reply mates, wins, forks or threatens, when the board and a long enough line prove it; else where he stands), then "Better move" and its line, one move per tap. The menu has "What happened after …": the moves of the game.
 
 A game is **reviewed** when its key moments are answered (`kp` and `km` in its `reviews` document; `reviewState` in `js/review.js`, which still counts a review finished under the earlier rule), so the Today plan's rated-game gate reads it as before. A game with no real mistake to go through says so and is reviewed by opening it. Picking, state and every sentence are pure (`js/keyrev.js`, proved from the board and the stored lines; `tests/keyrev.test.mjs`), Hebrew in `js/i18n-he-keyrev.js`, the screens in `js/keyrevui.js`, styles in `css/keyrev.css`, the browser test `e2e/keyrev.mjs`.
 
 ## The review's Retry
 
-Retry (and "Fix my mistakes", which reuses it) grades the move he tries against the best one with both values from one search, so both are at the same depth (`js/retry.js` `gradeMove`, `tests/retry.test.mjs`): the stored lines when they hold his move and reach the depth floor, else one search of his move and the best one together (`engine.search(fen, { depth, movetime, multipv: 2, only: [best, uci] })`, UCI `searchmoves`), again to the floor if it stopped shallower; a stored value counts only at the floor or deeper. Right within 5 win % of the best (the rule of `goodMoves`). A search that fails, comes back empty, stays below the floor, or has not answered 3 s (full) / 4 s (lite) after his tap says "Couldn't check that move. Try again.", never "Not this one". The review's deep check, stopped by a Retry's search, goes on where it stopped (`engine.search(..., { resume: true })`; only the review's check asks for it, other background searches start over). Wrong: his move stays on the board with his opponent's best reply as an arrow and one sentence why (`whyNotText`), then Try again (Enter) or Show me; right: "Yes, that works", the engine's move as "Also good", Next mistake (N). Off his mistakes the button reads "Retry a mistake" and opens the nearest one. `e2e/retry.mjs` tests it.
+Retry (and "Fix my mistakes", which reuses it) grades the move he tries against the best one with both values from one search, so both are at the same depth (`js/retry.js` `gradeMove`, `tests/retry.test.mjs`): the stored lines when they hold his move and reach the depth floor, else one search of his move and the best one together (`engine.search(fen, { depth, movetime, multipv: 2, only: [best, uci] })`, UCI `searchmoves`), again to the floor if it stopped shallower; a stored value counts only at the floor or deeper. Right within 5 win % of the best (the rule of `goodMoves`); a grade from that search allows 2 more (`MARGIN`), except for the move he played in the game: a wrong "Not this" on a good move is worse than a slightly weak move passing. A search that fails, comes back empty, stays below the floor, or has not answered 3 s (full) / 4 s (lite) after his tap says "Couldn't check that move. Try again.", never "Not this one". The review's deep check, stopped by a Retry's search, goes on where it stopped (`engine.search(..., { resume: true })`; only the review's check asks for it, other background searches start over). Wrong: his move stays on the board with his opponent's best reply as an arrow and one sentence why (`whyNotText`), then Try again (Enter) or Show me; right: "Yes, that works", the engine's move as "Also good", Next mistake (N). Off his mistakes the button reads "Retry a mistake" and opens the nearest one. `e2e/retry.mjs` tests it.
 
-The depth (`engine.retryDepth()`): full engine depth 16, floor 14; lite depth 14, floor 12; at most 1.5 s. Measured by `tools/retry_depth.mjs` (24 positions of his own mistakes from his backup, a two-move search, one thread, fresh hash, in Chromium, 2026-12-18), median / 90th percentile ms to finish a depth:
+The depth (`engine.retryDepth()`): depth 16, floor 14, on both engines (lite was 14 / 12 until 2026-12-24); at most 1.5 s. Measured by `tools/retry_depth.mjs` (24 positions of his own mistakes from his backup, a two-move search, one thread, fresh hash, in Chromium, 2026-12-18), median / 90th percentile ms to finish a depth:
 
 | depth | full (1 thread) | lite (1 thread) |
 |---|---|---|
@@ -166,7 +166,17 @@ The depth (`engine.retryDepth()`): full engine depth 16, floor 14; lite depth 14
 | 16 | 515 / 1339 | 349 / 737 |
 | 18 | 1286 / 3167 | 823 / 2039 |
 
-Depth 16 fits 1.5 s at the 90th percentile on both; 18 does not. His phone (full, 6 threads, 1.1 M nodes/s) is faster than these single threads. `tests/fixtures/retry-reject.json`: two moves of his the lite engine must grade wrong at its depth, one that hangs a piece (game phr8le7, a4?) and one that loses the exchange only at the 6th ply (game p19bv8s0, ...Nf6?).
+Depth 16 fits 1.5 s at the 90th percentile on both; 18 does not.
+
+The margin and the lite depth were chosen on every legal move of 47 review moments of 30 games, against native Stockfish depth 18 (834 moves graded by a search: 98 good, within 5; 590 mistakes, 10 or more below). Good moves refused / mistakes accepted:
+
+| margin | +0 | +2 | +3 | +4 | +5 | +7 |
+|---|---|---|---|---|---|---|
+| full, depth 16 | 14 / 0 | 0 / 0 | 0 / 2 | 0 / 7 | 0 / 16 | 0 / 57 |
+| lite, depth 14 | 17 / 3 | 4 / 16 | 3 / 19 | 3 / 30 | 1 / 49 | 0 / 94 |
+| lite, depth 16 | 17 / 0 | 3 / 4 | 2 / 9 | 0 / 21 | 0 / 38 | 0 / 88 |
+
+His phone (full, 6 threads, 1.1 M nodes/s) is faster than these single threads. `tests/fixtures/retry-reject.json`: two moves of his the lite engine must grade wrong at its depth, one that hangs a piece (game phr8le7, a4?) and one that loses the exchange only at the 6th ply (game p19bv8s0, ...Nf6?).
 
 ## Coach voices
 
@@ -423,9 +433,14 @@ them to each `Move` (whose SAN otherwise generated every legal move again; witho
 its legal moves too, and `playUci(uci, promotion)` plays a move without making its Move; the patch is marked "perf patch" in the file and
 guarded by `tests/perf.test.mjs` ("lib/chess.js patch: verbose moves, move() and playUci give what the library gave");
 his games' positions and the memo caches are kept across starts in IndexedDB (`js/dcache.js`, keyed by the text of the code that makes them,
-so a code change starts it empty), and while the first start waits on the network the trees are walked and the seed's moments worked out
-(`bootWarm`). A memoised function gets an `id` (kept by dcache) only when its module is in `CODE` of `js/dcache.js`; the cache's key starts
-with `js/version.js` V, which a release bumps with `sw.js` V (the test checks they agree). The engine (`js/engine.js`): the full engine
+`CODE`: a change there starts it empty, a release that changes none of it keeps it), and while the first start waits on the network the trees are walked and the seed's moments worked out
+(`bootWarm`). A memoised function gets an `id` (kept by dcache) only when its module, and all it imports that the function calls, are in `CODE`
+(tests/dcache.test.mjs fails otherwise). A page may run a mix of releases for a while (the browser keeps a file 10 minutes; an older
+release's worker answers a slow network from its older cache), and what it saved would outlast the next release, so it saves only when
+loaded 15 minutes after the device first ran its V and not served by another release's worker (the install asks the server for every
+file). The kept data is taken and saved only while `js/version.js` V reads as the running V (before the first save the network's copy
+too), and never from a newer V;
+a release bumps it with `sw.js` V (the test checks they agree). The engine (`js/engine.js`): the full engine
 on computers and on phones with 6 GB or more, lite on smaller phones (or as chosen in Settings > Engine and credits); the full engine's build is decided once per
 device (`engineFullBuild`: threaded where the page is isolated) and never downloaded twice; the first visit (no service worker, so no
 isolation) runs lite until the full one is cached. Nothing downloads at startup: background work waits for `engine.allowBackground()` (the
@@ -437,6 +452,10 @@ Offline after the first visit (`js/warm.js`; tests/warm.test.mjs, e2e/leftovers.
 the page fetches what the core pages need and the install does not precache (the set on screen, the pictures, the sounds, the puzzles and lesson
 data, the small engine, the sign-in modules, the profile's shipped games), one file at a time and only what no cache holds: about 10 MB on disk, about 5 MB compressed, none
 with the data saver on. Not fetched ahead: the other sets, the fonts, the explorer's shards, the Human opponent's nets, the full engine.
+
+Across a release the worker drops the old version's cache (page, code, data) and keeps what never changes under its address: the Firebase SDK
+(`firebase-ct`; an older SDK's files go when a newer one's arrive), the fonts, sounds, nets, set art, explorer shards and the small engine.
+The data files are not carried over: an old copy served to newer code could be in an older form.
 
 ## A bad mobile link (start from this device's copy)
 

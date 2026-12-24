@@ -26,7 +26,8 @@ function learnRows(step, D, week) {
     return (week ? row(week.title, week.done) : '') + (eg || ls ? row(eg && ls ? 'Endgames, lessons' : eg ? 'Endgames' : 'Lessons', step.done) : '');
   }
   const part = id => step.parts.find(p => p.id === id), w = part('warm'), t = part('tactics'), o = part('openings');
-  const first = w && t ? row('Warm-up, tactics', w.done && t.done) : w ? row('Warm-up', w.done) : t ? row('Tactics', t.done) : '';
+  // once something was done today each part has its own row and tick
+  const first = w && t && !step.started ? row('Warm-up, tactics', w.done && t.done) : (w ? row('Warm-up', w.done) : '') + (t ? row('Tactics', t.done) : '');
   return first + (o ? row('Openings', o.done) : '');
 }
 
@@ -35,13 +36,16 @@ const current = body => body.replace('<li class="">', '<li class="cur">');
 const stepBox = ({ id, n, title, side, body, done, now }) => `<li class="t2step${now ? ' now' : ''}${done ? ' done' : ''}" data-step="${id}"${now ? ' aria-current="step"' : ''}>
   <span class="t2n" data-notr>${done ? TICK : n}</span><div class="t2b"><div class="t2t"><h2>${title}</h2>${done ? '<span class="t2side">done</span>' : now && side ? side : ''}</div>${now && body ? `<ul class="t2parts">${current(body)}</ul>` : ''}</div></li>`;
 
+// a learning step before it is started: its length. After: the parts done, or (one part) the minutes left.
+const progress = s => (!s.started ? `${s.min} min` : s.parts.length > 1 ? `${s.parts.filter(p => p.done).length} of ${s.parts.length} done` : `${s.left} min left`);
+
 function stepsHtml(D, { tc, week }) {
   let learn = 0;
   return D.steps.map((s, i) => {
     const now = D.next.step === s.id && !s.done, base = { id: s.id, n: i + 1, done: s.done, now };
     if (s.kind === 'games') return stepBox({ ...base, title: esc(s.count === 1 ? '1 game' : `${s.count} games`), side: `<span class="t2side" data-notr>${esc(tc)}</span>`,
       body: s.slots.map((g, k) => row(`Game ${(s.id === 'games2' ? D.shape.games1 : 0) + k + 1}`, g.state === 'reviewed', STATE[g.state] || '')).join('') });
-    return stepBox({ ...base, title: esc(`Learn ${++learn}`), side: `<span class="t2side">${esc(`${s.min} min`)}</span>`, body: learnRows(s, D, week) });
+    return stepBox({ ...base, title: esc(`Learn ${++learn}`), side: `<span class="t2side">${esc(progress(s))}</span>`, body: learnRows(s, D, week) });
   }).join('');
 }
 

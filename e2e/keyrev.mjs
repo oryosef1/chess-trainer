@@ -1,5 +1,6 @@
 // The new game review (docs/specs/2026-12-22-ui-plan.md, step 3; js/keyrev.js, js/keyrevui.js) against a backup (env CT_BACKUP): the start,
-// the key moments on the board screen (wrong, right, another move that is as good, Hint and its second tap, Show me), leaving halfway and
+// the key moments on the board screen (wrong, right, another move that is as good, a move the engine grades as Retry does, a check that fails
+// or is left, Hint and its second tap, Show me), leaving halfway and
 // coming back, the end, "Full game", a clean win, a missed win, an old saved review and a deep link. The plan's rules are measured on every
 // state with e2e/uirules.mjs. Phone 390x844 and computer 3440x1440, English and Hebrew.   CT_BACKUP=... CT_E2E=keyrev node e2e/run.mjs
 // (CT_ONLY=phone-en picks one device). The games are picked at run time: nothing of the backup is written here.
@@ -19,7 +20,7 @@ const pickGames = page => page.evaluate(async () => {
     const L = R.labelGame(g, { book: bookNow() });
     return { g, L, p: K.momentPlies(g, L), fens: C.fensOf(g), mine: S.imported.has(g.id), done: !!(S.reviews[g.id] && S.reviews[g.id].done), score: S.cls[g.id].score };
   }).filter(x => !R.quickPlies(x.L).length);
-  const out = x => x && { id: x.g.id, rid: x.g.rid, plies: x.p, fens: x.p.map(p => x.fens[p]), uci: x.p.map(p => x.g.uci[p]), san: x.p.map(p => x.g.san[p]), best: x.p.map(p => x.g.ev[p].l[0].pv[0]) };
+  const out = x => x && { id: x.g.id, rid: x.g.rid, me: x.g.color, box: !!K.rememberPick(x.g, x.L, x.p), next: x.p.length ? x.g.san[x.p[0] + 1] : '', plies: x.p, fens: x.p.map(p => x.fens[p]), uci: x.p.map(p => x.g.uci[p]), san: x.p.map(p => x.g.san[p]), best: x.p.map(p => x.g.ev[p].l[0].pv[0]) };
   const alt = x => x.p.length && x.g.ev[x.p[0]].l.some(l => l.pv[0] !== x.g.ev[x.p[0]].l[0].pv[0] && K.accepted(x.g, x.p[0], x.fens[x.p[0]], l.pv[0]));
   const losses = all.filter(x => x.mine && !x.done && x.score === 0 && x.p.length === 3);
   const missed = p => x => x.p.some(q => x.L[q].label === 'miss' && x.L[q].wb >= p);
@@ -44,6 +45,8 @@ export async function keyrev({ url, browser: given } = {}) {
     if (process.env.CT_ONLY && !process.env.CT_ONLY.split(',').includes(dev)) continue;
     const L = await launch({ phone, wide: !phone, lang, baseURL: url, browser });
     const { page } = L, errs = errors(page);
+    // nothing of the run reaches chess.com or lichess
+    await L.ctx.route(/^https?:\/\/([^/]*\.)?(chess\.com|lichess\.org|lichess\.ovh)\//, r => r.fulfill({ status: 200, contentType: 'application/x-chess-pgn', headers: { 'access-control-allow-origin': '*' }, body: '' }));
     let board = '', fullBoard = ''; // (the full game's step screen has its arrows under the board: it keeps its own place, the same from state to state)
     // one state: the plan's rules measured, then a picture. max: its word limit
     const state = async (name, max, full = false) => {
@@ -89,9 +92,9 @@ export async function keyrev({ url, browser: given } = {}) {
         check(dev, 'the first moment is number 1 of 3', (await at()) === '0' && (await text('#view .topbar .cnt')) === '1 / 3', await text('#view .topbar .cnt'));
         check(dev, 'a question: only Hint, and nothing of what he played', await page.evaluate(() => [...document.querySelectorAll('#act button')].map(b => b.id).join() === 'hint' && !document.querySelector('#whatline') && !document.querySelector('#bsmall').textContent.includes(':')));
         await state('ask', MAX.ask);
+        check(dev, 'the question names the move to beat', (await text('#prompt')).includes(x.san[0]), await text('#prompt'));
         await tap(x.uci[0]); await has('#retry');
-        check(dev, 'the move he played in the game is not accepted', (await text('#say')).length > 5 && !!(await page.$('.bs[data-bs="wrong"]')));
-        check(dev, 'and at once he reads why it is wrong, with his reply or a square', !!(await why()), await text('#say'));
+        check(dev, 'the move he played in the game is not accepted, and it says so plainly', !!(await page.$('.bs[data-bs="wrong"]')) && (lang === 'en' ? (await text('#say')) === 'That is the move you played.' : /ששיחקת/.test(await text('#say'))), await text('#say'));
         await state('wrong', MAX.after);
         await sleep(page, 900);
         const other = await page.evaluate(() => { const n = window.__ct.krNow; return n.accepted.find(u => u !== n.best) || n.best; });
@@ -99,14 +102,19 @@ export async function keyrev({ url, browser: given } = {}) {
         await tap(other); await has('#cont'); await sleep(page, 700);
         check(dev, g.hasAlt ? 'a move as good as the best counts as right' : 'the best move counts as right', !!(await page.$('.bs[data-bs="right"]')));
         check(dev, 'after the answer: one word, one sentence, Next and Show me', await page.evaluate(() => !!document.querySelector('#msg').textContent && !!document.querySelector('#say').textContent && [...document.querySelectorAll('#act button')].map(b => b.id).join() === 'show,cont'));
-        check(dev, 'the move he played is named once he answered', (await text('#bsmall')).includes(x.san[0]), await text('#bsmall'));
+        check(dev, 'the move he played is named under the answer', (await text('#bsmall')).includes(x.san[0]), await text('#bsmall'));
         await state('right', MAX.after);
-        // Show me: one move a tap, then Next
-        await page.click('#show'); await has('#shownext, #cont'); await sleep(page, 500);
+        // Show me: the move of the game and his answer to it, then the better move and its line; one move a tap, then Next
+        await page.click('#show'); await has('#shownext, #better'); await sleep(page, 500);
+        check(dev, 'Show me starts with the move of the game', (await text('#bsmall')).includes(x.san[0]) && (lang === 'en' ? (await text('#say')) === `In the game you played ${x.san[0]}.` : /שיחקת/.test(await text('#say'))), `${await text('#bsmall')} / ${await text('#say')}`);
         await state('line', MAX.after);
-        let taps = 0, stepped = true;
-        while (await page.$('#shownext')) { const a = await text('#bsmall'); await page.click('#shownext'); await sleep(page, 400); taps++; const b = await text('#bsmall'); stepped = stepped && a !== b; if (taps > 24) break; }
-        check(dev, 'Show me plays one move a tap and ends on Next', stepped && !!(await page.$('#cont')), taps);
+        let taps = 0, stepped = true, halves = 0;
+        while (await page.$('#shownext, #better')) {
+          const a = await text('#bsmall');
+          if (await page.$('#better')) { halves++; await state('line-bad', MAX.after); await page.click('#better'); } else await page.click('#shownext');
+          await sleep(page, 400); taps++; const b = await text('#bsmall'); stepped = stepped && a !== b; if (taps > 30) break;
+        }
+        check(dev, 'Show me plays one move a tap, goes on to the better move and ends on Next', stepped && halves === 1 && !!(await page.$('#cont')), `${taps} taps, ${halves} halves`);
         await state('line-end', MAX.after);
         await page.click('#cont'); await ready();
         check(dev, 'the second moment follows', (await at()) === '1', await at());
@@ -127,7 +135,7 @@ export async function keyrev({ url, browser: given } = {}) {
         await page.click('#cont'); await ready();
         await tap(x.best[2]); await has('#cont'); await sleep(page, 700); await page.dblclick('#cont'); // (Done comes up where Next was)
         await has('#krdone'); await sleep(page, 700);
-        check(dev, 'the end: one thing to remember, Done and Full game', (await at()) === 'end' && (await text('#say')).length > 5 && await page.evaluate(() => [...document.querySelectorAll('#act button')].map(b => b.id).join() === 'krall,krdone'));
+        check(dev, 'the end: one thing to remember (or no box), Done and Full game', (await at()) === 'end' && (x.box ? (await text('#say')).length > 5 : (await text('#say')) === '' && (await text('#msg')) === '') && await page.evaluate(() => [...document.querySelectorAll('#act button')].map(b => b.id).join() === 'krall,krdone'));
         await state('end', MAX.step);
         const saved = JSON.parse(await rev(x.id));
         check(dev, 'finishing the key moments is a review', !!saved?.done && !!saved.km && x.plies.every(p => saved.kp.includes(p)), JSON.stringify(saved));
@@ -160,6 +168,54 @@ export async function keyrev({ url, browser: given } = {}) {
         await start(x.rid); await startBtn(); await page.click('#krgo'); await ready();
         await menu('#krfull'); await has('#rv-summary');
         check(dev, 'Full game is in the menu of a moment', (await page.evaluate(() => location.hash)) === `#game-${x.rid}-full`);
+      }
+
+      /* a move the stored lines do not settle: graded by the engine, as the full game's Retry grades it (retrySearch stands in for it) */
+      if (g.lost) {
+        const x = g.lost;
+        const moment = async () => { await start(x.rid); await startBtn(); await page.click('#krgo'); await ready(); };
+        // a legal move the stored lines say nothing about
+        const unstored = () => page.evaluate(async ([id, ply]) => {
+          const { Chess } = await import('./lib/chess.js'), g = window.__ct.S.games.find(x => x.id === id), c = new Chess(window.__tb.fen());
+          const no = new Set([g.uci[ply], ...g.ev[ply].l.map(l => l.pv[0])].map(u => u.slice(0, 4)));
+          return c.moves({ verbose: true }).filter(m => !/[#=]/.test(m.san) && !no.has(m.from + m.to)).map(m => m.from + m.to)[0];
+        }, [x.id, x.plies[0]]);
+        // an engine that answers after `ms` with his move `worse` centipawns below the best one (0: as good)
+        const stand = (worse, ms) => page.evaluate(([worse, ms, me]) => { window.__ct.retrySearch = (f, o) => new Promise(r => setTimeout(() => r({
+          l: (o.only || []).map((u, i) => ({ t: 'cp', v: (me === 'w' ? 1 : -1) * (i ? 300 - worse : 300), dp: o.depth, pv: [u] })) }), ms)); }, [worse, ms, x.me]);
+        await moment();
+        const u = await unstored();
+        await page.evaluate(() => { window.__ct.retrySearch = async () => { throw new Error('no engine'); }; });
+        await tap(u); await page.waitForFunction(() => /Couldn't check|לא הצלחתי/.test(document.querySelector('#prompt')?.textContent || ''), null, { timeout: 30000 });
+        await ready(); await sleep(page, 500);
+        check(dev, 'a check that fails says so, never wrong, and he may move again', !!(await page.$('.bs[data-bs="ask"]')) && !!(await page.$('#hint:not([disabled])')) && (await text('#msg')) === '', await text('.bsay'));
+        await state('couldnt', MAX.ask);
+        await stand(0, 2500);
+        await tap(u); await has('.bs[data-bs="checking"]');
+        check(dev, 'while it checks: Checking…, the board locked, Hint off', await page.evaluate(() => !window.__tb.inputOn && !!document.querySelector('#hint[disabled]')) && /Checking…|בודק/.test(await text('#prompt')), await text('.bsay'));
+        await state('checking', MAX.ask);
+        await has('#cont'); await sleep(page, 700);
+        check(dev, 'a good move the stored lines do not hold counts as right', !!(await page.$('.bs[data-bs="right"]')), await text('.bsay'));
+        await state('graded-right', MAX.after);
+        await menu('#whatline'); await has('#shownext, #cont'); await sleep(page, 500);
+        await state('real', MAX.after);
+        if (await page.$('#shownext')) { await page.click('#shownext'); await sleep(page, 400); check(dev, 'what happened after it plays the moves of the game', (await text('#bsmall')).includes(x.next), `${x.next} in ${await text('#bsmall')}`); }
+        /* leaving while it checks drops the answer */
+        await moment(); await stand(0, 1500); await tap(await unstored()); await has('.bs[data-bs="checking"]');
+        await page.click('.topbar .x'); await has('#kr-start'); await sleep(page, 2200);
+        check(dev, 'leaving the moment while it checks drops the check', !!(await page.$('#kr-start')) && !(await page.$('#cont')));
+        /* a worse move is wrong; the move of the game is said to be his, and Show me plays what follows it */
+        await moment(); await stand(400, 100); await tap(await unstored()); await has('#retry');
+        check(dev, 'a worse move the engine grades is wrong', !!(await page.$('.bs[data-bs="wrong"]')), await text('.bsay'));
+        await state('graded-wrong', MAX.after);
+        await page.evaluate(() => { delete window.__ct.retrySearch; });
+        await moment(); await tap(x.uci[0]); await has('#retry'); await sleep(page, 900);
+        await page.click('#show'); await has('#shownext, #better'); await sleep(page, 600);
+        check(dev, 'after his own move, Show me plays it first', (await text('#bsmall')).includes(x.san[0]), await text('#bsmall'));
+        if (await page.$('#shownext')) { await page.click('#shownext'); await sleep(page, 500); check(dev, 'and then the reply, with a caption', (await text('#say')).length > 5, await text('.bsay')); await state('punish', MAX.after); }
+        /* the real engine grades a move the stored lines do not settle */
+        await moment(); await tap(await unstored()); await page.waitForFunction(() => /right|wrong/.test(document.querySelector('.bs')?.dataset.bs) || /Couldn't check|לא הצלחתי/.test(document.querySelector('#prompt')?.textContent || ''), null, { timeout: 60000 });
+        check(dev, 'the real engine gives a verdict on an unstored move', !!(await page.$('.bs:is([data-bs="right"],[data-bs="wrong"])')), await text('.bsay'));
       }
 
       /* what a reload in the middle of a review leaves: its history entry, on top of the start. (A reload loses the backup here, so the entry is made by hand.) */

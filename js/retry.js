@@ -1,10 +1,20 @@
 // The game review's Retry: is the move he tried good enough? No DOM; the engine is given (gradeMove's `search`).
-// Right when his move is within 5 win % of the best line, the same rule as goodMoves (js/core.js), with both values from one search:
+// Right when his move is within 5 win % of the best line, the same rule as goodMoves (js/core.js) (MARGIN more from a search of this grading),
+// with both values from one search:
 // the stored lines when they hold his move, else one search of his move and the best one together to the same depth (js/engine.js
 // retryDepth()). A move that mates is right; a stalemate counts as a draw (50 %). A failed search is "couldn't check", never wrong.
 import { winFor } from './core.js';
 
 export const TOL = 5;
+// A grade from a search here gets 2 more (stored lines, searched far deeper, do not): a wrong "Not this" on a good move is worse than letting a
+// slightly weak one pass. Measured 2026-12-24 on every legal move of 47 review moments (30 games of the backup; 834 searched moves: 98 good,
+// within 5 of the best by native Stockfish depth 18, 590 real mistakes, 10 or more below), good moves refused / real mistakes accepted:
+//   margin          +0       +2       +3       +4       +5       +7
+//   full d16      14 / 0    0 / 0    0 / 2    0 / 7   0 / 16   0 / 57
+//   small d14     17 / 3   4 / 16   3 / 19   3 / 30   1 / 49   0 / 94
+//   small d16     17 / 0    3 / 4    2 / 9   0 / 21   0 / 38   0 / 88
+// So 2, and the small engine searches to 16 (js/engine.js retryDepth). A second, deeper look at the border cases only did worse (3-4 / 6).
+export const MARGIN = 2;
 // the same move: from and to squares, and the promotion piece (a queen when none is named)
 export const sameMove = (a, b) => !!a && !!b && a.slice(0, 4) === b.slice(0, 4) && (a[4] || 'q') === (b[4] || 'q');
 
@@ -33,7 +43,9 @@ export function gradeTry({ uci, me, lines = [], pair = null, end = null, floor =
 // `depth` within `movetime` ms, and again to `floor` when that came back shallower. A result still shallower than `floor` is no grade.
 // Every search ends by `total` ms after `start` (his tap): past it, "couldn't check". search(fen, opts) is the engine's (js/engine.js
 // search). A search that fails, comes back empty or too shallow, or not in time gives right: null ("couldn't check"), never "wrong".
-export async function gradeMove({ fen, uci, me, lines = [], end = null, search, depth = 14, floor = 12, movetime = 1500, total = 4000, start = null }) {
+export async function gradeMove({ fen, uci, me, lines = [], end = null, search, depth = 14, floor = 12, movetime = 1500, total = 4000, start = null, played = null }) {
+  // a grade from this search allows MARGIN on top of the rule; never for the move he played in the game (it is asked about because it was weak)
+  const tol = TOL + (played && sameMove(uci, played) ? 0 : MARGIN);
   const g0 = gradeTry({ uci, me, lines, end, floor });
   if (g0.right != null) return { ...g0, depth: Math.min(...[lines[0], ...lines.filter(l => l.pv && sameMove(l.pv[0], uci))].filter(Boolean).map(l => l.dp || 0)) };
   const deadline = (start == null ? Date.now() : start) + total, left = () => deadline - Date.now();
@@ -59,13 +71,13 @@ export async function gradeMove({ fen, uci, me, lines = [], end = null, search, 
     if (!best || sameMove(best, uci)) { // the best move first (nothing stored, or his move is the stored best, too shallow), then his move against it
       const r0 = await deepRun({ multipv: 3 }, 1);
       if (typeof r0 === 'string') return no(r0);
-      const g1 = gradeTry({ uci, me, lines: r0.l, end, floor }); if (g1.right != null) return { ...g1, from: 'search', depth: dOf(r0) };
+      const g1 = gradeTry({ uci, me, lines: r0.l, end, floor, tol }); if (g1.right != null) return { ...g1, from: 'search', depth: dOf(r0) };
       best = r0.l[0].pv[0];
       if (sameMove(best, uci)) return no('his move is the best, too shallow', dOf(r0));
     }
     const r = await deepRun({ multipv: 2, only: [best, uci] }, 2);
     if (typeof r === 'string') return no(r);
-    const gr = gradeTry({ uci, me, pair: r.l });
+    const gr = gradeTry({ uci, me, pair: r.l, tol });
     return gr.right == null ? no('his move not in the search', dOf(r)) : { ...gr, depth: dOf(r) };
   } catch (e) { return no(String(e && e.message || e)); }
 }

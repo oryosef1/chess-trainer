@@ -45,6 +45,7 @@ export const HE_DTREE2 = {
  "Your ⟦0⟧ ⟦1⟧ is now protected for good, and the ⟦2⟧ on ⟦3⟧ stays offside.": "ה⟦1⟧ שלך ב־⟦0⟧ מוגן עכשיו לתמיד, וה⟦2⟧ ב־⟦3⟧ נשאר מחוץ למשחק.",
  "The central break. Your pieces are active, so open the game.": "הפריצה במרכז. הכלים שלך פעילים, אז תפתח את המשחק.",
  "White won the ⟦0⟧ back with ⟦1⟧. Which move develops your ⟦2⟧ best?": "הלבן החזיר את ה⟦0⟧ עם ⟦1⟧. איזה מסע מפתח את ה⟦2⟧ שלך הכי טוב?",
+"White won the ⟦0⟧ back with ⟦1⟧. Which move is best?":"הלבן החזיר את ה⟦0⟧ עם ⟦1⟧. איזה מסע הוא הכי טוב?",
  "Right. The ⟦0⟧ looks at the centre and ⟦1⟧. Equal.": "נכון. ה⟦0⟧ מסתכל על המרכז ועל ⟦1⟧. שוויון.",
  "White simply trades and your ⟦0⟧ leaves the long diagonal. White is a little better.": "הלבן פשוט מחליף וה⟦0⟧ שלך עוזב את האלכסון הארוך. הלבן קצת עדיף.",
  "Look at your ⟦0⟧: after ⟦1⟧ or ⟦2⟧ you lose it. White wins material.": "תסתכל על ה⟦0⟧ שלך: אחרי ⟦1⟧ או ⟦2⟧ אתה מפסיד אותה. הלבן מנצח חומר.",

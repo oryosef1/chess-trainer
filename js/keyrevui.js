@@ -1,17 +1,17 @@
 // The new game review's screens (docs/specs/2026-12-22-ui-plan.md, step 3): a short start, up to 3 key moments on the board screen, a short
 // end. What is picked and said is js/keyrev.js; the board screen is js/bscreen.js; the app's own things (its board, its step-through board,
-// the store) come in as `ctx`. The move he played is named only after he answers.
+// the store, its engine) come in as `ctx`. A moment names the move he played and asks for a better one, as Retry does.
 import { Chess } from '../lib/chess.js';
 import { fensOf } from './core.js';
-import { bsHtml, bsSet, btns, showLine, menuAdd, hintNext } from './bscreen.js';
-import { momentPlies, keyState, nextMoment, markAnswered, accepted, moveNo, resultWord, startLines, reason, biggestOf, rememberSay } from './keyrev.js';
+import { bsHtml, bsSet, btns, showLine, menuAdd, hintNext, moveSay } from './bscreen.js';
+import { momentPlies, keyState, nextMoment, markAnswered, accepted, gradeStored, gradeKey, moveNo, resultWord, startLines, reason, punishOf, biggestOf, rememberPick } from './keyrev.js';
 import { reviewStructure, fitWords } from './gamestruct.js';
 
 const WAIT_MAX = 20000; // the deeper check still runs: the start waits for it this long
 
 // ctx: { view, g, rev, labels(), alive(), tracked(), busy() (the deeper check runs), engage(), save() (reviewed? stored), header(), badge(),
 //   bar(title, opts), newBoard(el, opts), dropBoard(), board(), demo, anaHere(fn), sfx, esc, startFen, full(), leave(), mode(name), resultKind,
-//   sicilian() (does this player have a Sicilian), go(address) }
+//   sicilian() (does this player have a Sicilian), go(address), search(fen, opts) (the engine's), depth() (engine.retryDepth()) }
 export function keyReview(ctx) {
   const { view, g, rev, sfx, esc } = ctx, $ = s => view.querySelector(s);
   const fens = fensOf(g), me = g.color;
@@ -77,14 +77,14 @@ export function keyReview(ctx) {
     ctx.mode('moment');
     const ply = run.plies[i], before = fens[ply], ev = g.ev[ply], best = ev.l[0].pv[0], played = g.san[ply];
     const small = `Move ${moveNo(fens, ply)}`;
-    let tries = 0, finished = false, hinted = false;
-    const here = () => i === +(view.querySelector('.topbar')?.dataset.kr ?? -1) && ctx.alive();
+    let tries = 0, finished = false, hinted = false, checking = false, el = null;
+    const here = () => !!el && el.isConnected && ctx.alive(); // (still on this stop: an engine answer for one he left is dropped)
     const prev = () => { if (ply > 0) ctx.board().lastMove(g.uci[ply - 1]); };
     const after = uci => { const c = new Chess(before); c.move({ from: uci.slice(0, 2), to: uci.slice(2, 4), promotion: uci[4] || 'q' }); return c.fen(); };
-    let solvedWith = null;
+    let solvedWith = null, solvedLine = null; // the move accepted, and its line when a search gave it
     const mount = () => {
       view.innerHTML = bsHtml(ctx.bar('Game review', { cnt: `${i + 1} / ${run.plies.length}`, close: 'games' }));
-      view.querySelector('.topbar').dataset.kr = i;
+      view.querySelector('.topbar').dataset.kr = i; el = view.querySelector('.bs');
       ctx.newBoard($('#b'), { fen: before, orientation: me, onMove: uci => attempt(uci) });
       prev();
       // "Analyze from here": only once he has answered (before, it would give the answer away)
@@ -95,7 +95,7 @@ export function keyReview(ctx) {
       });
     };
     const ask = () => {
-      bsSet(view, 'ask', { prompt: 'Find a better move.', msg: '', say: '', small, act: btns(['hint', hinted ? 'Show move' : 'Hint', 'alt']) });
+      bsSet(view, 'ask', { prompt: `Find a better move than ${played}.`, msg: '', say: '', small, act: btns(['hint', hinted ? 'Show move' : 'Hint', 'alt']) });
       menuAdd(view, menuRows([])); wireMenu();
       $('#hint').onclick = () => {
         if (finished) return;
@@ -109,51 +109,85 @@ export function keyReview(ctx) {
       if (markAnswered(rev, run.plies, ply) && ctx.tracked()) ctx.save();
     };
     const giveUp = () => { if (finished) return; answered(); answer(false, null); };
+    // the board back at the position, his to move again
+    const again = async () => {
+      const b = ctx.board(); if (!here() || finished || !b) return;
+      await b.set(before, false); if (!here() || finished || ctx.board() !== b) return;
+      prev(); if (hinted) b.mark(best.slice(0, 2), 'hint'); b.enable(me);
+    };
+    // right by what is stored, or graded by the engine as Retry grades it (a quiet "Checking…", the board locked). right: null = not known
+    const grade = async uci => {
+      const s = gradeStored(g, ply, before, uci, ctx.depth().floor);
+      if (s.right != null) return s;
+      checking = true; ctx.board().disable();
+      bsSet(view, 'checking', { prompt: 'Checking…', msg: '', say: '', act: btns(['hint', hinted ? 'Show move' : 'Hint', 'alt', ' disabled']) });
+      const gr = await gradeKey(g, ply, before, uci, { search: ctx.search, ...ctx.depth(), start: Date.now() });
+      checking = false;
+      return gr;
+    };
     async function attempt(uci) {
-      if (finished) return;
+      if (finished || checking) return;
       if ($('#retry')) ask();
+      const gr = await grade(uci);
+      if (!here() || finished) return;
+      if (gr.right == null) { // not a try: nothing is called wrong
+        ask(); bsSet(view, 'ask', { prompt: "Couldn't check that move. Try again." });
+        return again();
+      }
       tries++;
-      if (accepted(g, ply, before, uci)) { sfx.good(); answered(); solvedWith = uci; answer(true, uci); return; }
+      if (gr.right) {
+        sfx.good(); answered(); solvedWith = uci;
+        solvedLine = gr.after && !ev.l.some(l => l.pv[0] === uci) ? { ...gr.after, pv: [uci, ...gr.after.pv] } : null;
+        answer(true, uci); return;
+      }
       sfx.bad();
       if (tries > 1) { answered(); answer(false, uci); return; }
-      bsSet(view, 'wrong', { say: uci === g.uci[ply] ? 'That is what you played in the game.' : 'There is a better move.', small, act: btns(['show', 'Show me', 'alt'], ['retry', 'Try again']) });
+      const own = !!gr.own; // the move of the game: said plainly, and "Show me" plays what happens after it
+      bsSet(view, 'wrong', { prompt: '', say: own ? 'That is the move you played.' : 'There is a better move.', small, act: btns(['show', 'Show me', 'alt'], ['retry', 'Try again']) });
       $('#retry').onclick = ask;
       $('#show').onclick = () => { giveUp(); if ($('#show')) $('#show').click(); };
-      // why that move is wrong takes over as soon as the engine has his reply (the screen may have moved on by then)
+      // why another move is wrong takes over as soon as the engine has his reply (the screen may have moved on by then)
       const mark = $('#retry');
-      ctx.whyWrong(before, uci, me, ev).then(why => { if (why && here() && mark.isConnected) $('#say').textContent = why; });
-      setTimeout(async () => {
-        const b = ctx.board(); if (!here() || finished || !b) return;
-        await b.set(before, false); if (!here() || finished || ctx.board() !== b) return;
-        prev(); if (hinted) b.mark(best.slice(0, 2), 'hint'); b.enable(me);
-      }, 500);
+      if (!own) ctx.whyWrong(before, uci, me, ev).then(why => { if (why && here() && mark.isConnected) $('#say').textContent = why; });
+      setTimeout(again, 500);
     }
     const next = () => {
       const k = nextMoment(run.plies, rev, i, run.again);
       return k == null ? end() : moment(k);
     };
-    // one word, one sentence, Next. "Show me" plays the better line; what happened in the game is in the menu
+    // one word, one sentence, Next. "Show me" plays the move of the game and his answer to it, then the better move and its line
     function answer(solved, uci) {
-      const shown = solved ? uci : best, r = reason(g, ply, shown);
+      const shown = solved ? uci : best, r = reason(g, ply, shown, solved ? solvedLine : null), pun = punishOf(g, ply);
       const legal = moves => { const c = new Chess(before), out = []; for (const u of moves) { try { c.move({ from: u.slice(0, 2), to: u.slice(2, 4), promotion: u[4] || 'q' }); out.push(u); } catch (e) { break; } } return out; };
-      const line = ev.l.find(l => l.pv[0] === shown), reply = g.ev[ply + 1] && g.ev[ply + 1].l && g.ev[ply + 1].l[0];
+      const line = (solved && solvedLine) || ev.l.find(l => l.pv[0] === shown), reply = g.ev[ply + 1] && g.ev[ply + 1].l && g.ev[ply + 1].l[0];
       // the stored line, as far as the sentence looks (a mate: to its end)
-      const lines = { better: legal([shown, ...(line ? line.pv.slice(1, line.t === 'm' ? 20 : 7) : [])]), what: legal([g.uci[ply], ...(reply && reply.pv ? reply.pv.slice(0, 5) : [])]) };
+      const better = legal([shown, ...(line ? line.pv.slice(1, line.t === 'm' ? 20 : 7) : [])]);
+      const inGame = `In the game you played ${played}.`;
+      // his moves say what they take, check or attack; my own are not praised
+      const facts = moves => { const c = new Chess(before); return moves.map((u, k) => { const at = c.fen(); c.move({ from: u.slice(0, 2), to: u.slice(2, 4), promotion: u[4] || 'q' }); return k % 2 ? moveSay(at, u, false) : ''; }); };
+      // the move of the game and the reply that punishes it, as far as it takes to see it
+      const bad = legal([g.uci[ply], ...(pun ? reply.pv.slice(0, pun.plies) : reply && reply.pv ? reply.pv.slice(0, 1) : [])]);
+      const badSays = facts(bad); badSays[0] = inGame; if (pun && pun.cap) badSays[1] = pun.cap;
+      // what was really played next
+      const real = legal(g.uci.slice(ply, ply + 6)), realSays = facts(real); realSays[0] = inGame;
       // after a wrong move the one sentence says why it is wrong (the better move is the green arrow, and "Show me" says what it does)
-      const whyBad = !solved && uci ? ctx.soon(ctx.whyWrong(before, uci, me, ev)) : null;
+      const whyBad = !solved && uci && uci !== g.uci[ply] ? ctx.soon(ctx.whyWrong(before, uci, me, ev)) : null;
       const show = which => {
         const b = ctx.board(); b.disable(); b.clearArrows();
-        showLine(view, { demo: ctx.demo, start: before, moves: lines[which], me, done: ['cont', 'Next'], onDone: next, onBack: paint, first: which === 'better' ? r.say : '' });
+        const opts = { demo: ctx.demo, start: before, me, onBack: paint };
+        showLine(view, which === 'bad' ? { ...opts, moves: bad, says: badSays, done: ['better', 'Better move'], onDone: () => show('better') }
+          : which === 'real' ? { ...opts, moves: real, says: realSays, done: ['cont', 'Next'], onDone: next }
+            : { ...opts, moves: better, done: ['cont', 'Next'], onDone: next, first: r.say });
       };
       const paint = async () => {
         const b = ctx.board(); b.disable(); b.clearArrows(); b.clearMarks();
         const why = whyBad ? await whyBad : ''; // (no wait otherwise: the first try's "Show me" taps this screen's own button at once)
         if (!here()) return;
-        bsSet(view, solved ? 'right' : 'wrong', { msg: solved ? 'Right' : uci ? 'Not this' : 'Answer', say: why || r.say, why: '', small: `In the game: ${esc(played)}`, act: btns(['show', 'Show me', 'alt'], ['cont', 'Next']) });
+        bsSet(view, solved ? 'right' : 'wrong', { msg: solved ? 'Right' : uci ? 'Not this' : 'Answer', prompt: '', say: why || r.say, why: '', small: `In the game: ${esc(played)}`, act: btns(['show', 'Show me', 'alt'], ['cont', 'Next']) });
         $('#cont').onclick = next;
-        $('#show').onclick = () => show('better');
+        $('#show').onclick = () => show('bad');
         menuAdd(view, menuRows([['whatline', `What happened after ${esc(played)}`]])); wireMenu();
-        $('#whatline').onclick = () => show('what');
+        $('#whatline').onclick = () => show('real');
         if (solved) { if (b.fen && b.fen().split(' ')[0] !== after(uci).split(' ')[0]) { await b.set(after(uci), false); b.lastMove(uci); } return; }
         await b.set(before, false);
         if (!here() || ctx.board() !== b || !$('#cont') || $('.bs').dataset.bs !== 'wrong') return;
@@ -162,22 +196,23 @@ export function keyReview(ctx) {
       paint();
     }
     mount(); ctx.board().enable(me); ask();
-    if (window.__ct) window.__ct.krNow = { ply, i, plies: run.plies, accepted: ev.l.map(l => l.pv[0]).filter(u => accepted(g, ply, before, u)), best };
+    if (window.__ct) window.__ct.krNow = { ply, i, plies: run.plies, accepted: ev.l.map(l => l.pv[0]).filter(u => accepted(g, ply, before, u, ctx.depth().floor)), best };
     window.scrollTo(0, 0);
   }
 
   /* ----- the end: one thing to remember, on its board ----- */
   function end() {
     ctx.mode('end');
-    const ply = biggestOf(ctx.labels(), run.plies), best = g.ev[ply].l[0].pv[0];
+    // the moment with something to remember; none has more than which move was better: no box, the biggest one's board
+    const pick = rememberPick(g, ctx.labels(), run.plies), ply = pick ? pick.ply : biggestOf(ctx.labels(), run.plies), best = g.ev[ply].l[0].pv[0];
     view.innerHTML = bsHtml(ctx.bar('Game review', { close: 'games' }));
     view.querySelector('.topbar').dataset.kr = 'end';
     ctx.newBoard($('#b'), { fen: fens[ply], orientation: me });
     const b = ctx.board(); if (ply > 0) b.lastMove(g.uci[ply - 1]); b.arrow(best, 'good'); b.arrow(g.uci[ply], 'bad');
     ctx.anaHere(() => ({ start: ctx.startFen, moves: g.uci.slice(0, ply), color: me }));
     $('.bs').classList.add('krend');
-    const say = rememberSay(g, ctx.labels(), run.plies);
-    bsSet(view, 'show', { msg: 'Remember this', prompt: '', say, small: `Move ${moveNo(fens, ply)}`, act: btns(['krall', 'Full game', 'alt'], ['krdone', 'Done']) });
+    const say = pick ? pick.say : '';
+    bsSet(view, 'show', { msg: pick ? 'Remember this' : '', prompt: '', say, small: `Move ${moveNo(fens, ply)}`, act: btns(['krall', 'Full game', 'alt'], ['krdone', 'Done']) });
     structLine(say);
     menuAdd(view, menuRows([])); wireMenu();
     $('#krall').onclick = full;
