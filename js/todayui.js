@@ -87,7 +87,7 @@ export function playHtml(o) {
   return `<div class="t2" data-page="dayplay"><div class="t2head">${backButton(o.backLabel, true)}<h1>${esc(title)}</h1></div>
     <div class="t2one">${card}${how}${msg}
     ${o.state === 'waiting' ? quietBtn('Not playing now', 'dpstop') : ''}
-    ${act(main, why(o.state === 'review' ? 'no new game before this.' : o.state === 'checking' ? 'the review opens when the check ends.' : 'one game, then its review.'))}</div></div>`;
+    ${act(main, why(o.state === 'review' ? 'review it, then play on.' : o.state === 'checking' ? 'the review opens when the check ends.' : 'one game, then its review.'))}</div></div>`;
 }
 
 /* ---------- Day done ---------- */

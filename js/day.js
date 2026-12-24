@@ -114,17 +114,17 @@ function nextOf({ o, shape, one, two, games, unrev, steps, learn1Done, five, fiv
     // chosen for the week's structure: its own line says so, in place of the why
     if (pick.week) return step('review', g === unrev[unrev.length - 1] ? 'Review last game' : i < 0 ? 'Review that game' : `Review game ${i + 1}`, '', { ...more, week: pick.week });
     if (unrev.length > 1) return step('review', 'Review last game', 'you remember it best.', more);
-    if (i < 0) return step('review', 'Review last game', 'no new game before this.', more);
+    if (i < 0) return step('review', 'Review last game', 'review it, then play on.', more);
     if (!learn1Done) return step('review', 'Review that game', 'do it while you remember it.', more);
-    return step('review', `Review game ${i + 1}`, 'no new game before this.', more);
+    return step('review', `Review game ${i + 1}`, 'review it, then play on.', more);
   }
   if (five.on) return fiveDone ? step('full', 'Start the full day', 'only if you have time now.') : step('five', 'Start 5 minutes', 'a short day keeps the habit.');
   if (checking) return step('waiting', 'Checking your game', 'the review comes next.', { step: gameStepOf(games.length - 1, shape) });
   const learn = (stepId, p, label, why) => step('learn', label, why, { step: stepId, part: p.id, entry: p.go });
   if (!learn1Done) {
     const p = one.find(x => !x.done);
-    if (p.id === 'warm') return learn('learn1', p, 'Start warm-up', total ? 'no rated game before learning.' : p.go.id === 'slow' ? 'a calm start.' : 'your own mistakes first.');
-    if (p.id === 'tactics') return learn('learn1', p, 'Start tactics', one[0].spent ? 'your head is warm now.' : total ? 'no rated game before learning.' : 'sharpen your eye first.');
+    if (p.id === 'warm') return learn('learn1', p, 'Start warm-up', total ? 'learn first, then play.' : p.go.id === 'slow' ? 'a calm start.' : 'your own mistakes first.');
+    if (p.id === 'tactics') return learn('learn1', p, 'Start tactics', one[0].spent ? 'your head is warm now.' : total ? 'learn first, then play.' : 'sharpen your eye first.');
     return learn('learn1', p, 'Start openings', total ? 'after this, you can play.' : 'this ends the day.');
   }
   const play = id => {
