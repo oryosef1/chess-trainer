@@ -829,7 +829,7 @@ let usedAt = Date.now();
 async function readSince() {
   await store.writesSettled();
   S.metaBase = store.serverBase();
-  if (MG.equalDoc((await store.readMeta()) || {}, S.metaBase || {})) return null;
+  if (await store.sameSettings(S.metaBase)) return null;
   syncShow('Syncing…');
   return store.reload(null);
 }

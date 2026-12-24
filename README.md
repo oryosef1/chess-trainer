@@ -452,10 +452,18 @@ measured with the real 10.12.2 SDK): `js/startfetch.js` gives that one lookup 1.
 a redirect sign-in is under way), then fails it like a network error, so the stored user is kept and the device copy reads at once (`node e2e/fbreal.mjs`:
 the real SDK through `js/fb.js`; it needs the internet for gstatic, so it is not in `e2e/run.mjs`; `e2e/fakefb.mjs` makes its Firestore wait for its fake Auth
 the same way). `getRedirectResult` only waits after a redirect sign-in; Firestore uses `experimentalAutoDetectLongPolling`; collections are read in pages
-whose size starts at 40, doubles (to 1000) while pages come in under 1.5 s and halves (not under 20) after a timeout (`js/pagesize.js`), with retries and
+whose size starts at 40, grows to what the link brings in about 10 s (at most 1000) and halves (not under 20) after a timeout (`js/pagesize.js`), with retries and
 a progress line (`#bootnote`); after 8 s the loading screen adds a card with the stage and Open offline / Try again. The waits of a start, in order: the
 guarded lookup 1.2 s, the sign-in race 1.5 s (`AUTH_WAIT_MS`), the server race for the device copy until 1.6 s after the page began (at least 0.25 s from
-then), the device copy read 3 s at most, then the seed (2.2 s), profiles (2.3 s), drill D's file (2.5 s) and the kept positions (2.7 s) each at least 80 ms.
+then), the device copy, then the seed (2.2 s), profiles (2.3 s), drill D's file (2.5 s) and the kept positions (2.7 s) each at least 80 ms.
+
+**A start reads little (2026-12-24).** The Firestore SDK goes through its whole local copy of a collection for every page asked from the server, on the page's
+own thread, and one thing at a time: on a phone the full read beside the read of the copy froze the screen for a second again and again, and held the copy up
+until its old time limits gave it up, so the start waited for the server only. Now the copy is read first; the server's settings, one document, are asked for
+meanwhile. When they are the ones the copy has and the last full read is under 6 hours old (`FULL_MS`), nothing more is read (every settings save changes
+them and a deck write stamps them); otherwise the collections are read, after the copy. Asking for the settings puts the new ones in the copy beside older
+cards, so the record (`ctFull`) is marked `part` first and cleared by a full read or by equal settings: an app closed half way reads everything next time.
+A slow copy is not given up: after 8 s the server is read too and the first of the two is used (e2e `slownet`, `SLOWNET_ONLY=reads`).
 
 **A stale start never overwrites the other device.** Until the server's copy is merged in, the settings and every deck document (review items and the
 move-card maps) are held, not written (`store.holdWrites`), never released by a timer; each such write is also kept on the device from the moment it is
