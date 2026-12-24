@@ -157,16 +157,17 @@ export async function holdSection(page, { full, heavy, sfx, tag, check, scroll, 
   // a first visit), and even the app's own search repeated beforehand reads 2 to 4 points higher than the app's (a warm hash searches deeper).
   // The wide estimate also moves with what was searched before (the same move read 71 in one run and 67 in another), so its window is wide.
   // So: candidates are pre-checked with that search (appWinAfter), up to eight are played per position, every decision must follow the floor
-  // alone, and one move must drop 8 or more by the app's numbers and still continue.
+  // alone, and one move must drop 8 or more by the app's numbers and still continue. The app reads 2 to 6 points above the pre-check, so the ones
+  // tried first are those the pre-check puts at the floor itself (aimed 4 above it, every move tried dropped 5 to 7.9 on some runs).
   const tried = [];
-  for (const c of cands.filter(x => x.cp >= 440).sort((x, y) => y.cp - x.cp).slice(0, 5)) {
+  for (const c of cands.filter(x => x.cp >= 440).sort((x, y) => y.cp - x.cp).slice(0, 8)) { // (it stops at the first position that has one)
     if (cont) break;
     await startHold(page, c.i); await ready(page);
     const [start, floor] = ((await page.evaluate(() => document.querySelector('#holdinfo')?.textContent || '')).match(/\d+(?=%)/g) || []).map(Number);
     if (!(start - 8 >= floor)) continue;
-    const ms = await allMoves(page), tgt = Math.min(floor + 4, start - 6), pool = [];
+    const ms = await allMoves(page), tgt = Math.min(floor + 1, start - 9), pool = [];
     for (const x of ms.filter(y => y.win >= floor - 10 && y.win <= start - 3).sort((a, b) => Math.abs(a.win - tgt) - Math.abs(b.win - tgt)).slice(0, 18)) {
-      const v = await appWinAfter(page, x.uci); if (v !== null && v >= floor + 1 && v <= start - 6) pool.push({ ...x, v });
+      const v = await appWinAfter(page, x.uci); if (v !== null && v >= floor - 3 && v <= start - 6) pool.push({ ...x, v });
     }
     pool.sort((a, b) => Math.abs(a.v - tgt) - Math.abs(b.v - tgt));
     for (const [k, m] of pool.slice(0, 8).entries()) {

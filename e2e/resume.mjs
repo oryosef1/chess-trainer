@@ -197,6 +197,9 @@ export async function resume({ url, browser }) {
         await nothing(); await nothing();
         const now = () => page.evaluate(() => ({ id: document.body.dataset.pun, prompt: document.querySelector('#prompt')?.textContent }));
         const before = { ...(await now()), cnt: await cnt(), fen: await fen() };
+        // (the reload lands on Today: these pages keep nothing, so a drill opened before the backup is back misses the games only the backup has, and
+        // starts a new session over the kept one. In the app his games are read before any screen opens)
+        await page.evaluate(() => history.replaceState(null, '', '#today'));
         await reload(); await restore();
         const counts = () => page.evaluate(() => ({ xp: __ct.S.meta.xp?.total || 0, n: __ct.daily().pun || 0, deck: JSON.stringify(Object.values(__ct.S.deck).filter(x => x.kind === 'pun')), rated: __ct.S.meta.convDrill?.pun?.games || 0 }));
         // the background classifies a game again after a start and may see its mistakes differently: the session does not depend on it
