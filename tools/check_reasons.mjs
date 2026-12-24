@@ -57,7 +57,9 @@ function mistakes() {
   // every mistake of the backup, the rest shared between the two public sets, in a fixed pseudo-random order
   for (const k in by) by[k].sort((a, b) => a.key - b.key);
   const mine = by.backup || [], rest = Math.max(0, N - mine.length);
-  return [...mine, ...(by.seed || []).slice(0, Math.ceil(rest / 2)), ...(by.seed2 || []).slice(0, Math.floor(rest / 2))];
+  // --skip K: pass over the first K public mistakes of the order, for a set nobody has looked at
+  const off = +arg('skip', 0) / 2;
+  return [...(off ? [] : mine), ...(by.seed || []).slice(off, off + Math.ceil(rest / 2)), ...(by.seed2 || []).slice(off, off + Math.floor(rest / 2))];
 }
 
 /* ---------- engines (cached) ---------- */
@@ -75,11 +77,11 @@ function parse(fen, infos) {
 }
 const pool = { app: [], ref: [] };
 async function search(kind, fen, multipv = 1) {
-  const nodes = kind === 'app' ? APP_NODES : REF_NODES, key = `${kind}|${nodes}|${multipv}|${fen}`;
+  const app = kind.startsWith('app'), nodes = app ? +(kind.split(':')[1] || APP_NODES) : REF_NODES, key = `${app ? 'app' : 'ref'}|${nodes}|${multipv}|${fen}`;
   if (cache.has(key)) return cache.get(key);
   const c = new Chess(fen);
   if (c.isGameOver() && !c.moves().length) return { b: null, l: [] };
-  const p = pool[kind]; const e = p.pop() || await startEngine(kind === 'app' ? 'lite' : 'native', { hash: kind === 'app' ? 32 : 128 });
+  const p = pool[app ? 'app' : 'ref']; const e = p.pop() || await startEngine(app ? 'lite' : 'native', { hash: app ? 32 : 128 });
   const { infos } = await e.go(fen, nodes, multipv, { fresh: true });
   p.push(e);
   const r = parse(fen, infos);
@@ -232,7 +234,12 @@ async function check(sentence, ctx) {
   const eat = re => { const x = re.exec(rest); if (x) rest = rest.slice(x[0].length).trim(); return x; };
   while (rest) {
     ctx.betterNamed = null;
-    if (await fact(eat, ctx, claim, better)) reason = true;
+    if ((m = eat(new RegExp(`^(?:${S}\\? )?He answers (${S}), (pinning|trapping) your ${PC} on ([a-h][1-8])(?: to your king)?\\.`))) || (m = eat(new RegExp(`^After ${S}, (${S}) (pins|traps) your ${PC} on ([a-h][1-8])(?: to your king)?\\.`)))) {
+      const r = await replyLine(m[1]); reason = true;
+      // ("pins" claims the pin and no more; "traps" claims the piece is lost)
+      if (r && /^pin/.test(m[2])) { const [there, , , pinned] = trapClaims(r.c, m[4], TYPE[m[3]], me, true); claim(there[0], there[1]); claim(pinned[0], pinned[1]); claim('good for him', holdsFor(r, ctx)); }
+      else if (r) { for (const [what, ok] of trapClaims(r.c, m[4], TYPE[m[3]], me)) claim(what, ok); claim('the trap costs material', (r.line && r.line.t === 'm') || costOf(r.pv).down >= 1); }
+    } else if (await fact(eat, ctx, claim, better)) reason = true;
     else if ((m = eat(new RegExp(`^(${S}) is not bad, but there is (?:a stronger move|something much stronger)\\.`)))) claim('not a big drop', drop >= 0 && drop <= 20);
     else if ((m = eat(new RegExp(`^Best was (${S})\\.`)))) { better(m[1]); none = true; }
     else if ((m = eat(new RegExp(`^The best move was (${S})\\.`)))) { better(m[1]); none = true; }
@@ -287,12 +294,12 @@ async function check(sentence, ctx) {
       reason = true; const n = otherToMove(ctx.fenBefore);
       claim('was attacked before', n && n.moves({ verbose: true }).some(x => x.to === m[2] && x.captured === TYPE[m[1]]));
       claim('can be taken now', exchange(new Chess(ctx.fenAfter), m[2]) >= 1);
-    } else if ((m = eat(new RegExp(`^He captures it with (${S})(, and the line wins him (.+?))?\\.`)))) {
-      const r = await replyLine(m[1]); reason = true;
-      if (r) { claim('it captures', r.m.captured); if (m[3]) material('the line wins him', m[3], costOf(r.pv)); }
     } else if ((m = eat(new RegExp(`^He captures it with (${S})\\. You win some of it back, but (at the end of the line you are (.+?) down|the line wins him (.+?))\\.(?!\\d)`)))) {
       const r = await replyLine(m[1]); reason = true;
       if (r) material('at the end', m[3] || m[4], costOf(r.pv));
+    } else if ((m = eat(new RegExp(`^He captures it with (${S})(, and the line wins him (.+?))?\\.`)))) {
+      const r = await replyLine(m[1]); reason = true;
+      if (r) { claim('it captures', r.m.captured); if (m[3]) material('the line wins him', m[3], costOf(r.pv)); }
     } else if ((m = eat(new RegExp(`^After (${S}), he can take your ${PC} on ([a-h][1-8]), but you take back: (${S}) (${S})\\.`)))) {
       reason = true; const c = new Chess(ctx.fenAfter); claim('the trade is legal', san(c, m[4]) && san(c, m[5])); ctx.lineFen = c.fen(); ctx.tradeSans = [m[4], m[5]];
     } else if ((m = eat(new RegExp(`^Then (${S}) takes your ${PC} on ([a-h][1-8]), and the line wins him (.+?)\\.(?!\\d)`)))) {
@@ -410,6 +417,16 @@ function stand(words, ctx, ofBest = false) {
   const a = size ? size[1] : x[1].replace(/^(only|still) /, '');
   return bandHolds(a, mine, ctx.me) && (size || !x[2] || bandHolds(x[2], other, ctx.me));
 }
+// "traps" / "pins to the king", judged here without js/facts.js: `c` is after the move named, `owner` (to move) has the piece on `sq`.
+// Attacked at a profit now, and whichever square it goes to it can be taken at a profit (what it takes on the way counted).
+function trapClaims(c, sq, type, owner, pin) {
+  const p = c.get(sq), out = [['the piece is there', p && p.color === owner && p.type === type]];
+  const n = otherToMove(c.fen());
+  out.push(['it is attacked', !!n && exchange(n, sq) >= 1]);
+  out.push(['nowhere safe to go', c.moves({ square: sq, verbose: true }).every(x => { const d = new Chess(c.fen()); d.move(x.san); return exchange(d, x.to) - (x.captured ? VAL[x.captured] : 0) >= 1; })]);
+  if (pin) { const k = squareOf(c, 'k', owner), bare = new Chess(c.fen()); bare.remove(sq); out.push(['it is pinned to the king', bare.attackers(k, flip(owner)).length > c.attackers(k, flip(owner)).length]); }
+  return out;
+}
 // mate in one for `col` if the other side passed
 const mateNext = (c, col) => { const p = c.fen().split(' '); p[1] = col; p[3] = '-'; let d; try { d = new Chess(p.join(' ')); } catch (e) { return false; } return !c.inCheck() && d.moves().some(x => x.endsWith('#')); };
 const mine = c => c.board().flat().filter(Boolean);
@@ -422,6 +439,16 @@ async function fact(eat, ctx, claim, better) {
   const named = s => { better(s); const c = new Chess(ctx.fenBefore), x = san(c, s); return x && { c, x }; };
   if ((m = eat(new RegExp(`^He answers (${S}), threatening mate\\.`)))) {
     const r = await refAfterMove(ctx, m[1]); if (claim(`reply ${m[1]} is legal`, r)) { claim('threatens mate', mateNext(r.c, him)); claim('good for him', holdsFor(r, ctx)); } return true;
+  }
+  if ((m = eat(new RegExp(`^He answers (${S}), pinning your ${PC} on ([a-h][1-8]) to your ${PC}\\.`)))) {
+    const r = await refAfterMove(ctx, m[1]); if (claim(`reply ${m[1]} is legal`, r)) {
+      const front = r.c.get(m[3]), bare = new Chess(r.c.fen()); bare.remove(m[3]);
+      const behind = bare.board().flat().filter(p => p && p.color === me && p.type === TYPE[m[4]] && bare.attackers(p.square, him).includes(r.m.to) && !r.c.attackers(p.square, him).includes(r.m.to));
+      claim('pins it', front && front.color === me && front.type === TYPE[m[2]] && behind.length); claim('good for him', holdsFor(r, ctx));
+    } return true;
+  }
+  if ((m = eat(new RegExp(`^He answers (${S}), and his pawn is one step from queening\\.`)))) {
+    const r = await refAfterMove(ctx, m[1]); if (claim(`reply ${m[1]} is legal`, r)) { claim('a pawn on his seventh', r.m.piece === 'p' && r.m.to[1] === (him === 'w' ? '7' : '2')); claim('good for him', holdsFor(r, ctx)); } return true;
   }
   if ((m = eat(new RegExp(`^(${S}) threatens mate\\.`)))) { const a = named(m[1]); if (a) claim('threatens mate', mateNext(a.c, me)); return true; }
   if ((m = eat(new RegExp(`^(${S}) (?:moves your ${PC} out of danger|keeps your ${PC} on ([a-h][1-8]) safe)\\.`)))) {
@@ -440,6 +467,44 @@ async function fact(eat, ctx, claim, better) {
   }
   if ((m = eat(new RegExp(`^(${S}) puts your rook on (the seventh rank|an open file)\\.`)))) {
     const a = named(m[1]); if (a) claim(`rook on ${m[2]}`, a.x.piece === 'r' && (m[2] === 'an open file' ? !mine(a.c).some(q => q.type === 'p' && q.square[0] === a.x.to[0]) : rank(a.x.to, me) === 7)); return true;
+  }
+  if ((m = eat(new RegExp(`^(${S}) adds a defender to your ${PC} on ([a-h][1-8])\\.`)))) {
+    const a = named(m[1]); if (!a) return true;
+    claim('it is that piece', a.c.get(m[3])?.color === me && a.c.get(m[3])?.type === TYPE[m[2]] && a.x.to !== m[3]);
+    const before = otherToMove(ctx.fenBefore); claim('it was attacked', !before || before.moves({ verbose: true }).some(x => x.to === m[3]) || new Chess(ctx.fenBefore).attackers(m[3], him).length);
+    // whatever he takes it with (when anything may), the move's piece may take back: tried with each of his captures
+    const takes = a.c.moves({ verbose: true }).filter(x => x.to === m[3] && x.captured);
+    claim('one more than before', a.c.attackers(m[3], me).length > new Chess(ctx.fenBefore).attackers(m[3], me).length);
+    claim('it may take back', takes.some(x => { const d = new Chess(a.c.fen()); d.move(x.san); return d.moves({ verbose: true }).some(y => y.from === a.x.to && y.to === m[3]); }));
+    return true;
+  }
+  if ((m = eat(new RegExp(`^(${S}) puts your rook on a half-open file\\.`)))) {
+    const a = named(m[1]); if (a) { const f = mine(a.c).filter(q => q.type === 'p' && q.square[0] === a.x.to[0]); claim('a half-open file', a.x.piece === 'r' && f.length && f.every(q => q.color === him)); } return true;
+  }
+  if ((m = eat(new RegExp(`^(${S}) keeps your ${PC} on ([a-h][1-8]) defended\\.`)))) {
+    const a = named(m[1]); if (!a) return true;
+    claim('it is that piece, and he hits it', a.c.get(m[3])?.color === me && a.c.get(m[3])?.type === TYPE[m[2]] && a.c.attackers(m[3], him).length);
+    claim('it cannot be won', exchange(a.c, m[3]) < 1);
+    const d = after(ctx.fenBefore, ctx.uci); claim('after the move made it can', d && d.get(m[3])?.color === me && exchange(d, m[3]) >= 1);
+    return true;
+  }
+  if ((m = eat(new RegExp(`^(${S}) moves your ${PC} away from his ${PC}\\.`)))) {
+    const a = named(m[1]); if (!a) return true;
+    const before = otherToMove(ctx.fenBefore);
+    claim('that piece moves', a.x.piece === TYPE[m[2]]);
+    claim('his piece could take it', before && before.moves({ verbose: true }).some(x => x.to === a.x.from && x.piece === TYPE[m[3]]));
+    claim('nothing of his hits it after', !a.c.attackers(a.x.to, him).length);
+    return true;
+  }
+  if ((m = eat(new RegExp(`^(${S}) gives your king an escape square\\.`)))) {
+    const a = named(m[1]); if (!a) return true;
+    // his turn after the move: could the king step forward if it were mine? (a null move from the position after)
+    const ways = fen => { const c = new Chess(fen); return c.moves({ verbose: true }).filter(x => x.piece === 'k' && rank(x.from, me) === 1 && rank(x.to, me) === 2).length; };
+    const was = ways(ctx.fenBefore), now = otherToMove(a.c.fen());
+    claim('no step forward before, one after', was === 0 && now && ways(now.fen()) > 0); return true;
+  }
+  if ((m = eat(new RegExp(`^(${S}) connects your rooks\\.`)))) {
+    const a = named(m[1]); if (a) { const r = mine(a.c).filter(q => q.type === 'r' && q.color === me); claim('the rooks see each other', r.length === 2 && a.c.attackers(r[0].square, me).includes(r[1].square)); } return true;
   }
   if ((m = eat(new RegExp(`^(${S}) brings out your ${PC}\\.`)))) { const a = named(m[1]); if (a) claim('develops it', a.x.piece === TYPE[m[2]] && rank(a.x.from, me) === 1); return true; }
   if ((m = eat(new RegExp(`^(${S}) brings your king towards the centre\\.`)))) { const a = named(m[1]); if (a) claim('the king comes in', a.x.piece === 'k' && centre(a.x.to) < centre(a.x.from)); return true; }
@@ -612,6 +677,7 @@ async function punish() {
       if (F && F.punSay && (m = /^\S+ moves your (\w+) out of danger/.exec(r))) { const t = TYPE[m[1]], was = otherToMove(fen); if (!(is(now, m0.to, t, me) && m0.piece === t && !now.inCheck() && exchange(now, m0.to) === 0 && (!was || exchange(was, m0.from) > 0))) failed.push('saves: ' + r); }
       if (m = /^\S+ keeps your (\w+) on (\w\d) safe/.exec(r)) { const t = TYPE[m[1]], was = otherToMove(fen); if (!(is(now, m[2], t, me) && !now.inCheck() && exchange(now, m[2]) === 0 && (!was || exchange(was, m[2]) > 0))) failed.push('keeps: ' + r); }
       for (const h of r.matchAll(/his (pawn|knight|bishop|rook|queen) on (\w\d)/g)) if (/is still attacked|attacks/.test(r) && !(pass && is(pass, h[2], TYPE[h[1]], him) && exchange(pass, h[2]) > 0)) failed.push('attacks: ' + r);
+      if ((m = /^\S+ (traps|pins) his (\w+) on (\w\d)(?: to his king)?\.$/.exec(r))) for (const [what, ok] of trapClaims(now, m[3], TYPE[m[2]], him, m[1] === 'pins')) if (!ok) failed.push(`${what}: ${r}`);
       if (/still attacked/.test(r)) { const h = /his (\w+) on (\w\d) is still/.exec(r); if (h && !(exchange(here, h[2]) > 0)) failed.push('still: ' + r); }
       if (/threatens mate\.$/.test(r) && !mateNext(now, me)) failed.push('mate threat: ' + r);
       if (/stops his mate threat/.test(r) && !(mateNext(here, him) && !now.moves().some(x => x.endsWith('#')))) failed.push('stops: ' + r);
@@ -640,6 +706,40 @@ punish drill: ${P.length} positions; "quiet" said of ${q.length}, of which the a
   for (const x of qw.slice(0, +arg('examples', 0))) console.log(`  quiet but wins: ${x.fen} | ${x.answer} | ${x.shown}`);
 }
 
+/* ---------- the wrong-move sentence alone, searched several ways (--only wrong --ways 150,300,600,150e) ---------- */
+// --only wrong: the wrong-move sentence alone, with the position after the move searched at several node counts (--ways 150,300,600, in
+// thousands), to see what depth alone buys.
+async function wrongOnly() {
+  const ways = String(arg('ways', '150,300,600')).split(','), items = mistakes(), rows = [];
+  let next = 0, done = 0;
+  await Promise.all(Array.from({ length: JOBS }, async () => {
+    while (next < items.length) {
+      const it = items[next++];
+      try {
+        const { g, e } = it, fens = fensOf(g), p = e.ply, me = g.color, fenBefore = fens[p], fenAfter = fens[p + 1], uci = g.uci[p];
+        if (new Chess(fenAfter).isGameOver()) continue;
+        const refBefore = await search('ref', fenBefore, 2), refAfter = await search('ref', fenAfter);
+        if (!refBefore.l.length || !refAfter.l.length || winFor(refBefore.l[0], me) - winFor(refAfter.l[0], me) < 5) continue;
+        const base = { g, e, me, fenBefore, fenAfter, uci, best: e.best, ref: { before: refBefore, after: refAfter, prev: null } };
+        const row = { id: `${it.src}:${g.id}:${p}`, src: it.src, fen: fenBefore, san: g.san[p], best: g.ev[p].l[0].pv.slice(0, 8), ways: {} };
+        for (const way of ways) {
+          const reply = (await search(`app:${parseInt(way, 10) * 1000}`, fenAfter)).l[0]; if (!reply) continue;
+          row.ways[way] = await judge(X.wrongWhy({ before: fenBefore, uci, me, san: g.san[p], after: fenAfter, reply, mine: g.ev[p] }), { ...base, appReply: reply });
+        }
+        rows.push(row);
+      } catch (err) { console.error('failed', it.g.id, it.e.ply, err.stack); }
+      if (++done % 100 === 0) console.error(`  ${done}`);
+    }
+  }));
+  rows.sort((a, b) => hash(a.id) - hash(b.id));
+  writeFileSync(arg('out', join(CACHE, `wrong-${SET}${+arg('skip', 0) ? '-unseen' : ''}.json`)), JSON.stringify(rows));
+  console.log(`${rows.length} mistakes (${SET})\n${'way'.padEnd(8)}${'false'.padStart(7)}${'vague'.padStart(7)}${'none'.padStart(7)}${'reason'.padStart(7)}`);
+  for (const way of ways) {
+    const js = rows.map(r => r.ways[way]).filter(Boolean);
+    console.log(way.padEnd(8) + ['false', 'vague', 'none', 'reason'].map(s => (100 * js.filter(j => j.status === s).length / js.length).toFixed(1).padStart(6) + '%').join(''));
+  }
+}
+
 /* ---------- report ---------- */
 if (arg('only', '') === 'punish') {
   const P = await punish();
@@ -648,6 +748,7 @@ if (arg('only', '') === 'punish') {
   punishReport(P);
   process.exit(0);
 }
+if (arg('only', '') === 'wrong') { await wrongOnly(); for (const p of [...pool.app, ...pool.ref]) p.quit(); process.exit(0); }
 const items = mistakes();
 console.error(`${items.length} mistakes (${SET})`);
 const results = [];

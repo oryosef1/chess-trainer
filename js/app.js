@@ -2856,7 +2856,7 @@ function vGame(rid, plyArg, { preview = false } = {}) {
     if (gr.right == null) { retry.state = 'unknown'; retry.tried = uci; if (window.__ct) window.__ct.retry = { right: null, ms: Date.now() - t0, uci, error: gr.error || 'no lines' }; renderCoach(); renderBar(); return; }
     const right = gr.right === true;
     retry.state = right ? 'right' : 'wrong'; retry.tried = uci; retry.best = ev && ev.l.length ? ev.l[0].pv[0] : null; revealed.add(p);
-    retry.why = !right && gr.after && gr.after.pv && gr.after.pv.length ? whyNotText({ fen: fens[p], uci, me, line: gr.after, bestW: gr.best, best: ev && ev.l ? ev.l[0] : null, force: true }) : '';
+    retry.why = !right && gr.after && gr.after.pv && gr.after.pv.length ? whyNotText({ fen: fens[p], uci, me, line: gr.after, bestW: gr.best, best: ev && ev.l ? ev.l[0] : null, force: true, quick: true }) : '';
     if (window.__ct) window.__ct.retry = { right, tried: gr.tried, best: gr.best, from: gr.from, depth: gr.depth, ms: Date.now() - t0, uci, reply: gr.after && gr.after.pv ? gr.after.pv[0] : null };
     if (right) sfx.good(); else sfx.bad();
     if (retry.fix) return fixShow(uci);
@@ -9814,7 +9814,7 @@ async function whyNotMove(fen, uci, me, bestW = null, force = false, best = null
   if (c.isGameOver()) return '';
   let r; try { r = await engine.search(c.fen(), { nodes: 150000, multipv: 1 }); } catch (e) { return ''; }
   if (!r.l.length) return '';
-  return whyNotText({ fen, uci, me, line: r.l[0], bestW, force, best });
+  return whyNotText({ fen, uci, me, line: r.l[0], bestW, force, best, quick: true });
 }
 
 // Why the wrong move he just played is wrong, as one sentence for the screen at once (never naming the better move): what his reply costs

@@ -3,11 +3,11 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 globalThis.localStorage = { getItem: () => null, setItem: () => {} };
-const { threatLine, betterFact, missedFact, threatStands, punSay, punFacts, extendLine, winLine } = await import('../js/facts.js');
+const { threatLine, betterFact, missedFact, threatStands, punSay, punFacts, extendLine, winLine, winsSurely, shapeLine, trapped } = await import('../js/facts.js');
 const { T: CT } = await import('../js/convtext.js');
 const { HE } = await import('../js/i18n-he.js'); // the whole dictionary: a trade named by piece has its Hebrew in another file
 const { Chess } = await import('../lib/chess.js');
-const { _answerLine, narrate, whyNotText, explainBetter, laterSteps } = await import('../js/explain.js');
+const { _answerLine, narrate, whyNotText, wrongWhy, explainBetter, laterSteps } = await import('../js/explain.js');
 const { puzzleWhy } = await import('../js/bscreen.js');
 const { bcShownLine } = await import('../js/bc.js');
 const { HE_EXPLAIN } = await import('../js/i18n-he-explain.js');
@@ -49,7 +49,8 @@ test('an answer that threatens mate is said to', () => {
 test('what the better move does, only when the board shows it and the played move does not do it too', () => {
   const danger = '4k3/8/8/3p4/4N3/8/8/4K3 w - - 0 1';
   assert.equal(betterFact(danger, 'e4c3', 'e1d2'), 'Nc3 moves your knight out of danger.');
-  assert.equal(betterFact(danger, 'e4c3', 'e4g3'), '');
+  assert.equal(betterFact(danger, 'e4c3', 'e4g3'), 'Nc3 attacks his pawn on d5.'); // both get away: that is not said, what only c3 does is
+  assert.equal(betterFact(danger, 'e4c3', 'e4f6'), ''); // Nf6+ gets away and hits d5 too
   assert.equal(betterFact(CASTLE, 'e1g1', 'a2a3'), 'O-O takes your king out of the centre.');
   const file = '6k1/pp3pp1/7p/8/8/8/PP3PPP/R5K1 w - - 0 1';
   assert.equal(betterFact(file, 'a1e1', 'b2b3'), 'Re1 puts your rook on an open file.');
@@ -168,4 +169,83 @@ test('punish: a win is claimed only when it stands on the board at the end of th
   assert.deepEqual([now.words, now.pv], ['a rook', ['d1d5']]);
   const push = punSay(CT, '7k/8/8/8/8/1p6/6K1/8 b - - 0 1', { loose: null }, ['b3b2'], null);
   assert.ok(!push.rows.includes(CT.isQuiet()), push.rows.join(' '));
+});
+
+// the wrong-move sentence, as the screens ask for it: my move, his answer searched after it, and the best move of the position before
+const wrong = (before, uci, replyPv, bestPv, v = -300, bestV = 30) => {
+  const c = new Chess(before), me = c.turn(), m = c.move({ from: uci.slice(0, 2), to: uci.slice(2, 4) }), w = me === 'w' ? 1 : -1;
+  return wrongWhy({ before, after: c.fen(), uci, me, san: m.san, reply: { t: 'c', v: w * v, pv: replyPv }, mine: { b: bestPv[0], l: [{ t: 'c', v: w * bestV, pv: bestPv }] } });
+};
+
+test('winning material is proved on the board against every answer', () => {
+  assert.equal(winsSurely('r3k3/8/8/1N6/8/8/8/4K3 w q - 0 1', 'b5c7', 4), true);    // the knight forks king and rook
+  assert.equal(winsSurely('4k3/8/8/3n4/8/2P5/8/4K3 b - - 0 1', 'd5c3', 1), true);   // the pawn is not defended
+  assert.equal(winsSurely('4k3/8/8/3n4/8/2P5/1P6/4K3 b - - 0 1', 'd5c3', 1), false); // it is: the knight is lost for it
+});
+
+test('a pawn is not "won" because the searched line happens not to take back', () => {
+  assert.doesNotMatch(wrong('4k3/8/8/3n4/8/2P5/1P4P1/4K3 w - - 0 1', 'g2g3', ['d5c3', 'e1f1', 'e8e7', 'f1e1'], ['e1d2']), /wins|lose/);
+  assert.match(wrong('4k3/8/8/3n4/8/2P5/6P1/4K3 w - - 0 1', 'g2g3', ['d5c3', 'e1f2', 'e8e7'], ['c3c4']), /He answers Nxc3 and wins a pawn\./);
+});
+
+test('an even trade is named only when he takes back on the same square', () => {
+  assert.doesNotMatch(wrong('7k/8/2n5/1B2p3/5N2/8/8/4K3 w - - 0 1', 'b5c6', ['e5f4', 'e1e2', 'h8g7'], ['f4d5'], -20, 90), /even trade/);
+});
+
+test('a pin and a pawn one step from queening are said, with their Hebrew', () => {
+  const pin = wrong('2b1k3/8/8/8/8/5N2/P7/3QK3 w - - 0 1', 'a2a3', ['c8g4', 'e1f2'], ['d1d4'], -20, 90);
+  assert.equal(pin, 'He answers Bg4, pinning your knight on f3 to your queen.');
+  assert.equal(shapeLine('2b1k3/8/8/8/8/5N1P/8/3QK3 b - - 0 1', 'c8g4', 'w'), ''); // a bishop I can take pins nothing
+  const run = shapeLine('4k3/8/8/8/8/p7/8/5K2 b - - 0 1', 'a3a2', 'w');
+  assert.equal(run, 'He answers a2, and his pawn is one step from queening.');
+  hasHebrew(pin); hasHebrew(run);
+});
+
+test('a trap is said only when no square is safe: proved for the punishment, the reply and the better move, pins to the king named so', () => {
+  // ...b6 hits the knight on c5: every square it has is covered, and staying loses it too
+  const trap = 'r1b2rk1/1p4pp/p1p1p1n1/2N1bp2/P7/1PPB2P1/1BP2P2/R4RK1 b - - 1 18';
+  assert.deepEqual(trapped(trap, 'b7b6'), { piece: 'n', square: 'c5', pinned: false });
+  // ...Bg5 pins the queen to the king on d2
+  const pin = '6k1/pp2bpp1/4p2p/q3N3/4bQ2/2N5/PPPK1PPP/8 b - - 1 20';
+  assert.deepEqual(trapped(pin, 'e7g5'), { piece: 'q', square: 'f4', pinned: true });
+  // a pawn hits the knight, and it has squares to go to
+  assert.equal(trapped('4k3/8/8/2n5/8/8/1P6/4K3 w - - 0 1', 'b2b4'), null);
+  // the bishop was held before h3 and the queen before the king stepped out of check: neither move traps it
+  assert.equal(trapped('1R3bk1/2R5/6p1/p7/7p/n7/P1P2PPP/6K1 w - - 0 29', 'h2h3'), null);
+  assert.equal(trapped('8/pk1qR3/2p5/1p6/5P1P/1P4P1/P3RP2/3r2K1 w - - 4 35', 'g1g2'), null);
+  // ...while d5-d6 only opens the bishop's line to the rook, and that traps it
+  assert.equal(trapped('r5k1/1ppb1rp1/p6p/3P1p1q/P1B1pQ2/7P/1PP2PP1/R3R1K1 w - - 0 22', 'd5d6')?.square, 'f7');
+  const P = punSay(CT, trap, { loose: null }, ['b7b6'], null);
+  assert.ok(P.rows.includes('b6 traps his knight on c5.'), P.rows.join(' '));
+  assert.ok(!P.rows.includes(CT.isQuiet()));
+  assert.equal(betterFact(pin, 'e7g5'), 'Bg5 pins his queen on f4 to his king.');
+  assert.equal(_answerLine(trap, 'b7b6', 'w'), 'He answers b6, trapping your knight on c5.');
+  assert.equal(_answerLine(pin, 'e7g5', 'w'), 'He answers Bg5, pinning your queen on f4 to your king.');
+  // the knight was pinned before h4: the pawn traps it, it does not pin it
+  assert.deepEqual(trapped('r4r1k/ppp3p1/2nb1nq1/2N4p/3p4/PB1P2NP/1PQ2P1K/R1B2R2 b - - 1 19', 'h5h4'), { piece: 'n', square: 'g3', pinned: false });
+  for (const s of ['He answers b6, trapping your knight on c5.', 'He answers Bg5, pinning your queen on f4 to your king.', 'After Nc5, b6 traps your knight on c5.', 'After Qf4, Bg5 pins your queen on f4 to your king.', 'b6 traps his knight on c5.', 'Bg5 pins his queen on f4 to his king.', 'Nc5? He answers b6, trapping your knight on c5.', 'Qf4? He answers Bg5, pinning your queen on f4 to your king.']) hasHebrew(s);
+});
+
+test('a better move with nothing to take, check or fork still says what it does on the board, and only when the move made does not', () => {
+  const cases = [
+    // the knight goes to c3 and guards the e4 pawn his knight hits
+    ['4k3/8/5n2/8/4P3/3P4/N7/4K3 w - - 0 30', 'a2c3', 'e1d2', 'Nc3 adds a defender to your pawn on e4.'],
+    // the move made took the guard away from e4; this one leaves it there
+    ['4k3/8/5n2/8/4P3/2N5/8/4K3 w - - 0 30', 'e1d2', 'c3a2', 'Kd2 keeps your pawn on e4 defended.'],
+    // a level trade on offer, not wanted: the knight leaves
+    ['4k3/8/4n3/8/3N4/2P5/8/4K3 w - - 0 30', 'd4f3', 'e1d2', 'Nf3 moves your knight away from his knight.'],
+    ['3rk3/8/8/8/8/8/5PPP/6K1 w - - 0 30', 'h2h3', 'g1h1', 'h3 gives your king an escape square.'],
+    ['4k3/3p4/8/8/8/8/P7/R3K2R w - - 0 30', 'a1d1', 'e1f2', 'Rd1 puts your rook on a half-open file.'],
+    ['4k3/8/8/8/8/8/6K1/R2B3R w - - 0 30', 'd1e2', 'a1b1', 'Be2 connects your rooks.'],
+  ];
+  for (const [fen, best, played, want] of cases) { assert.equal(betterFact(fen, best, played), want); hasHebrew(want); }
+  // the move made guards e4 as well: that is not why the other one is better
+  assert.notEqual(betterFact('4k3/8/5n2/8/4P3/3P4/N7/4K3 w - - 0 30', 'a2c3', 'e1e2'), '');
+  assert.equal(betterFact('3rk3/8/8/8/8/8/5PPP/6K1 w - - 0 30', 'h2h3', 'g2g3'), '');
+  // the rook steps in front of the queen that guarded f3: no defender more than before
+  assert.equal(betterFact('3r3k/p4Bp1/5qQp/4r3/1b6/2N2n2/PP3PPP/R4RK1 b - - 0 1', 'e5f5', 'f6h4'), '');
+  // a bishop back at home in an endgame is not being "brought out"
+  assert.equal(betterFact('5b2/2R2kp1/8/p5PK/P2r4/8/8/8 b - - 0 31', 'f8e7', 'f7g8'), '');
+  // an f-pawn is pushed for other things than the king's air
+  assert.equal(betterFact('3rk3/8/8/8/8/8/5PPP/6K1 w - - 0 30', 'f2f3', 'g1h1'), '');
 });

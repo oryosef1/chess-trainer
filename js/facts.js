@@ -30,6 +30,26 @@ export function threatLine(fenAfter, uci, me) {
   return hit ? `He answers ${mv.san}, attacking your ${PIECE_NAME[hit.p.type]} on ${hit.sq}.` : '';
 }
 
+// What his answer does to the shape of my game, when it attacks nothing he can win yet: it pins a piece of mine, or brings a pawn of his to one
+// step from queening. -> "He answers X, pinning your knight on f3 to your queen." / "He answers X, and his pawn is one step from queening." / ''
+export function shapeLine(fenAfter, uci, me) {
+  const c = new Chess(fenAfter), mv = play(c, uci);
+  if (!mv || c.isCheckmate() || seeGain(c.fen(), mv.to) >= 1) return ''; // (a piece I can simply win pins nothing)
+  if (mv.piece === 'p' && !mv.promotion && relRank(mv.to, mv.color) === 7) return `He answers ${mv.san}, and his pawn is one step from queening.`;
+  const dirs = { b: [[1, 1], [1, -1], [-1, 1], [-1, -1]], r: [[1, 0], [-1, 0], [0, 1], [0, -1]] }, d = mv.promotion || mv.piece;
+  for (const [x, y] of d === 'q' ? [...dirs.b, ...dirs.r] : dirs[d] || []) {
+    const met = [];
+    for (let f = mv.to.charCodeAt(0) + x, r = +mv.to[1] + y; f >= 97 && f <= 104 && r >= 1 && r <= 8 && met.length < 2; f += x, r += y) {
+      const sq = String.fromCharCode(f) + r, p = c.get(sq); if (p) met.push({ sq, ...p });
+    }
+    const [a, b] = met;
+    // pinned: a piece of mine (not a pawn) with my king, or something worth more than both it and the piece pinning it, behind
+    if (b && a.color === me && b.color === me && a.type !== 'p' && a.type !== 'k' && (b.type === 'k' || (VAL[b.type] > VAL[a.type] && VAL[b.type] > VAL[d])))
+      return `He answers ${mv.san}, pinning your ${PIECE_NAME[a.type]} on ${a.sq} to your ${PIECE_NAME[b.type]}.`;
+  }
+  return '';
+}
+
 // What the better move `best` does that can be seen on the board (beyond what it takes, checks, hits and pins: explainBetter says those).
 // `played`: the move made instead (uci, or null): a fact it shares is not why the other one is better. -> one sentence that names `best`, or ''.
 export function betterFact(fen, best, played = null) {
@@ -37,6 +57,8 @@ export function betterFact(fen, best, played = null) {
   if (!mv || c.isCheckmate()) return '';
   const after = c.fen(), d = new Chess(fen), other = played ? play(d, played) : null, otherFen = other ? d.fen() : null;
   if (!c.inCheck() && threatensMate(after) && !(otherFen && threatensMate(otherFen))) return `${mv.san} threatens mate.`;
+  const trap = trapped(fen, best); // (proved with every answer played out, so also when the moving piece can be taken)
+  if (trap && !(other && trapped(fen, played)?.square === trap.square)) return trap.pinned ? `${mv.san} pins his ${PIECE_NAME[trap.piece]} on ${trap.square} to his king.` : `${mv.san} traps his ${PIECE_NAME[trap.piece]} on ${trap.square}.`;
   if (mv.piece !== 'k' && seeGain(after, mv.to) >= 1) return ''; // it can be taken: what else it does is not the point
   // a piece of mine that was about to be lost, safe after the better move and still not after the other one
   const start = new Chess(fen);
@@ -48,7 +70,21 @@ export function betterFact(fen, best, played = null) {
     if (otherFen) { const q = new Chess(otherFen).get(then); if (!q || q.color !== me || seeGain(otherFen, then) < 1) continue; }
     return mv.from === p.square ? `${mv.san} moves your ${PIECE_NAME[p.type]} out of danger.` : `${mv.san} keeps your ${PIECE_NAME[p.type]} on ${p.square} safe.`;
   }
+  const him = me === 'w' ? 'b' : 'w';
+  // what the move made leaves for him to win (a piece neither move touched) and this one does not, though he hits it here too
+  const kept = !other ? null : pieces(c).filter(p => p.color === me && p.type !== 'k' && ![mv.to, other.from, other.to].includes(p.square)
+    && d.get(p.square)?.type === p.type && d.get(p.square).color === me && c.attackers(p.square, him).length && seeGain(after, p.square) < 1 && seeGain(otherFen, p.square) >= 1)
+    .sort((a, b) => VAL[b.type] - VAL[a.type])[0];
+  if (kept) return `${mv.san} keeps your ${PIECE_NAME[kept.type]} on ${kept.square} defended.`;
   if (castles(mv)) return other && castles(other) ? '' : `${mv.san} takes your king out of the centre.`;
+  const pass = nullMoveFen(after);
+  // what the move newly threatens to win (it could not be won before it, and the other move does not hit it)
+  const threat = pawn => !pass ? null : pieces(c).filter(p => p.color === him && p.type !== 'k' && (p.type === 'p') === pawn
+    && c.attackers(p.square, me).includes(mv.to) && !start.attackers(p.square, me).includes(mv.from)
+    && seeGain(pass, p.square) >= 1 && seeGain(fen, p.square) < 1 && !(other && d.attackers(p.square, me).includes(other.to)))
+    .sort((a, b) => VAL[b.type] - VAL[a.type])[0];
+  const hit = threat(false);
+  if (hit) return `${mv.san} attacks his ${PIECE_NAME[hit.type]} on ${hit.square}.`;
   const pawnFiles = new Set(pieces(c).filter(p => p.type === 'p').map(p => p.square[0]));
   if (mv.piece === 'p' && relRank(mv.to, me) >= 5 && !pieces(c).some(p => p.type === 'p' && p.color !== me && Math.abs(p.square.charCodeAt(0) - mv.to.charCodeAt(0)) <= 1 && relRank(p.square, me) > relRank(mv.to, me))) return `${mv.san} pushes your passed pawn.`;
   if (mv.piece === 'r' && !mv.captured) {
@@ -57,9 +93,34 @@ export function betterFact(fen, best, played = null) {
     if (!pawnFiles.has(mv.to[0]) && !(wasOpen && mv.from[0] === mv.to[0]) && !(other && other.piece === 'r' && !pawnFiles.has(other.to[0]))) return `${mv.san} puts your rook on an open file.`;
   }
   const develops = m => m && 'nb'.includes(m.piece) && relRank(m.from, me) === 1 && relRank(m.to, me) > 1;
-  if (develops(mv) && !mv.captured && +fen.split(' ')[5] <= 12 && !develops(other)) return `${mv.san} brings out your ${PIECE_NAME[mv.piece]}.`;
   const endgame = !pieces(c).some(p => p.type === 'q') && pieces(c).filter(p => !'kp'.includes(p.type)).length <= 4;
+  // (after the opening only from its own starting square: a piece that went back home once is not "brought out")
+  if (develops(mv) && !mv.captured && (+fen.split(' ')[5] <= 12 || (!endgame && (mv.piece === 'n' ? 'bg' : 'cf').includes(mv.from[0]))) && !develops(other)) return `${mv.san} brings out your ${PIECE_NAME[mv.piece]}.`;
   if (mv.piece === 'k' && endgame && centreDist(mv.to) < centreDist(mv.from) && !(other && other.piece === 'k' && centreDist(other.to) < centreDist(other.from))) return `${mv.san} brings your king towards the centre.`;
+  // a piece of mine he could take where it stands (at a price), out of his reach after the move; the move made leaves it there
+  const before = 'nbrq'.includes(mv.piece) && !start.inCheck() && !c.attackers(mv.to, him).length && nullMoveFen(fen);
+  const hunter = !before || (other && (other.from === mv.from || !d.attackers(mv.from, him).length)) ? null
+    : new Chess(before).moves({ verbose: true }).filter(m => m.to === mv.from && m.captured).sort((a, b) => VAL[a.piece] - VAL[b.piece])[0];
+  if (hunter) return `${mv.san} moves your ${PIECE_NAME[mv.piece]} away from his ${PIECE_NAME[hunter.piece]}.`;
+  const weak = threat(true);
+  if (weak) return `${mv.san} attacks his pawn on ${weak.square}.`;
+  // a piece of mine he attacks, with no more defenders than attackers, gets one more: proved by taking back after his capture
+  const held = pieces(c).filter(p => p.color === me && p.type !== 'k' && p.square !== mv.to && c.attackers(p.square, me).includes(mv.to)
+    && c.attackers(p.square, me).length > start.attackers(p.square, me).length && start.attackers(p.square, him).length
+    && start.attackers(p.square, him).length >= start.attackers(p.square, me).length && !(other && d.attackers(p.square, me).includes(other.to)))
+    .sort((a, b) => VAL[b.type] - VAL[a.type])
+    .find(p => { const e = new Chess(after), take = e.moves({ verbose: true }).filter(m => m.to === p.square && m.captured).sort((a, b) => VAL[a.piece] - VAL[b.piece])[0];
+      return !!take && !!e.move(take.san) && e.moves({ verbose: true }).some(m => m.from === mv.to && m.to === p.square); });
+  if (held) return `${mv.san} adds a defender to your ${PIECE_NAME[held.type]} on ${held.square}.`;
+  // the king on its own back rank with nowhere to step forward, and he still has a rook or a queen: the move opens a square
+  const boxed = b => { const k = pieces(b).find(p => p.type === 'k' && p.color === me).square; return relRank(k, me) === 1 && ![-1, 0, 1].some(x => {
+    const f = String.fromCharCode(k.charCodeAt(0) + x), sq = f + (me === 'w' ? 2 : 7); return f >= 'a' && f <= 'h' && b.get(sq)?.color !== me && !b.attackers(sq, him).length; }); };
+  // (a knight's- or rook's-pawn move only: an f- or c-pawn is moved for other things)
+  if (mv.piece === 'p' && 'abgh'.includes(mv.from[0]) && !start.inCheck() && pieces(c).some(p => p.color === him && 'rq'.includes(p.type)) && boxed(start) && !boxed(c) && !(other && !boxed(d))) return `${mv.san} gives your king an escape square.`;
+  const mine = (b, file, col) => pieces(b).some(p => p.type === 'p' && p.color === col && p.square[0] === file);
+  if (mv.piece === 'r' && !mv.captured && !mine(c, mv.to[0], me) && mine(c, mv.to[0], him) && mine(start, mv.from[0], me) && !(other && other.piece === 'r' && !mine(d, other.to[0], me))) return `${mv.san} puts your rook on a half-open file.`;
+  const joined = b => { const r = pieces(b).filter(p => p.type === 'r' && p.color === me); return r.length === 2 && b.attackers(r[0].square, me).includes(r[1].square); };
+  if (joined(c) && !joined(start) && !(other && joined(d))) return `${mv.san} connects your rooks.`;
   return '';
 }
 
@@ -105,6 +166,143 @@ export function punFacts(fen, uci) {
     .sort((a, b) => VAL[b.piece] - VAL[a.piece]);
   const queening = !!pass && new Chess(pass).moves({ verbose: true }).some(m => m.promotion); // (a pawn one step from queening is a threat)
   return { san: mv.san, mate, stops, saved, hits, queening };
+}
+
+/* ---- a trap: one piece of his is lost whatever he does, proved by playing every answer out ---- */
+// (chess.js's internal move list and make / undo: moves({ verbose }) writes SAN and two FENs for every move, far too slow for a search)
+const legal = c => c._moves({ legal: true });
+const make = (c, m) => c._makeMove(m), undo = c => c._undoMove();
+const WORTH = { p: 1, n: 3, b: 3, r: 5, q: 9, k: 0 };
+const swing = m => (m.captured ? WORTH[m.captured] : 0) + (m.promotion ? WORTH[m.promotion] - 1 : 0);
+// what the side to move can still win by captures and queenings (it may stop at any time)
+function quiesce(c, alpha, beta, depth = 0) {
+  if (alpha < 0) alpha = 0;
+  if (alpha >= beta || depth >= 8) return alpha;
+  const caps = legal(c).filter(m => m.captured || m.promotion).sort((a, b) => swing(b) - swing(a) || WORTH[a.piece] - WORTH[b.piece]);
+  for (const m of caps) {
+    make(c, m); const v = swing(m) - quiesce(c, swing(m) - beta, swing(m) - alpha, depth + 1); undo(c);
+    if (v > alpha) alpha = v;
+    if (alpha >= beta) break;
+  }
+  return alpha;
+}
+const mated = c => c.isCheck() && !legal(c).length;
+const mateInOne = c => legal(c).some(m => { make(c, m); const x = mated(c); undo(c); return x; });
+// the most the side to move wins by taking on `at` first (-99: it cannot); a capture that lets him mate at once counts for nothing
+function takes(c, at, need) {
+  let best = -99;
+  for (const m of legal(c)) {
+    if (m.to !== at || !m.captured) continue;
+    make(c, m); let v = swing(m) - quiesce(c, -99, 99); if (v >= need && mateInOne(c)) v = -99; undo(c);
+    if (v > best) best = v;
+    if (best >= need) break;
+  }
+  return best;
+}
+const ALG = i => 'abcdefgh'[i & 15] + (8 - (i >> 4));
+// Is the mover of `uci` surely `need` pawns up after it? Every answer is played out; then he may take, get out of a check, or check again
+// (`depth` more checks or evasions, each with every answer again). A fork, a skewer, a hanging or a trapped-by-check piece is proved this way.
+// A win that needs a quiet move later is proved only through the moves of `line` (the engine's, from `fen`): they are tried as his too, and
+// every answer of mine is still played out, so a move from the line can only add a proof, never assume one.
+export function winsSurely(fen, uci, need, line = null, depth = line ? 2 : 1, nodes = 4000) {
+  const c = new Chess(fen), first = legal(c).find(m => ALG(m.from) + ALG(m.to) === uci.slice(0, 4) && (!m.promotion || m.promotion === (uci[4] || 'q')));
+  if (!first) return false;
+  make(c, first);
+  return holds(c, need - swing(first), depth, { left: nodes, his: new Set((line || []).filter((u, i) => i && i % 2 === 0).slice(0, 3).map(u => u.slice(0, 4))) });
+}
+// my turn: is he still `need` up whatever I play?
+function holds(c, need, depth, budget) {
+  const moves = legal(c);
+  if (!moves.length) return c.isCheck();
+  moves.sort((a, b) => swing(b) - swing(a));
+  for (const m of moves) {
+    if (--budget.left < 0) return false;
+    make(c, m); const ok = gets(c, need + swing(m), depth, budget); undo(c);
+    if (!ok) return false;
+  }
+  return true;
+}
+// his turn: can he be `need` up?
+function gets(c, need, depth, budget) {
+  const check = c.isCheck();
+  if (!check && need <= 0) return true;
+  const moves = legal(c).sort((a, b) => swing(b) - swing(a));
+  for (const m of moves) {
+    if (!check && !swing(m)) break;
+    make(c, m); const v = swing(m) - quiesce(c, swing(m) - need, 99), ok = v >= need && !mateInOne(c); undo(c);
+    if (ok) return true;
+  }
+  if (!depth) return false;
+  for (const m of moves) {
+    if (--budget.left < 0) return false;
+    make(c, m); const ok = (check || c.isCheck() || budget.his.has(ALG(m.from) + ALG(m.to))) && holds(c, need - swing(m), depth - 1, budget); undo(c);
+    if (ok) return true;
+  }
+  return false;
+}
+// his turn: is the piece on `at` lost after every answer? `got`: what I am up already, `more`: moves I may still use to close in. When the
+// piece itself runs, it must be takeable where it lands at once: no square it can go to is safe.
+function lost(c, at, got, need, more, me, budget) {
+  const replies = legal(c);
+  if (!replies.length) return false; // (mate or stalemate: not a trap)
+  replies.sort((a, b) => (b.from === at) - (a.from === at) || swing(b) - swing(a));
+  for (const r of replies) {
+    if (--budget.left < 0) return false;
+    make(c, r);
+    const ran = r.from === at, ok = closes(c, ran ? r.to : at, got - swing(r), need, ran ? 0 : more, me, budget);
+    undo(c);
+    if (!ok) return false;
+  }
+  return true;
+}
+// my turn: can I take it now, or move so that it is still lost
+function closes(c, at, got, need, more, me, budget) {
+  if (got + takes(c, at, need - got) >= need) return true;
+  if (!more) return false;
+  for (const m of legal(c)) {
+    if (--budget.left < 0) return false;
+    make(c, m);
+    let ok = c.isAttacked(ALG(at), me) && got + swing(m) - quiesce(c, -99, 99) >= got; // (it keeps the piece under attack and gives nothing away)
+    if (ok) ok = lost(c, at, got + swing(m), need, more - 1, me, budget);
+    undo(c);
+    if (ok) return true;
+  }
+  return false;
+}
+// Does the move `uci` from `fen` trap a piece of his: attacked, lost if it stays (within one more move of mine), and lost on every square it
+// can go to? Not said when it could be won before the move, or when the move is a check. -> { piece, square, pinned } or null
+// (`pinned`: the moved piece now pins it to his king)
+const trapSeen = new Map();
+export function trapped(fen, uci) {
+  const key = fen + ' ' + uci;
+  if (!trapSeen.has(key)) { if (trapSeen.size > 200) trapSeen.clear(); trapSeen.set(key, findTrap(fen, uci)); }
+  return trapSeen.get(key);
+}
+function findTrap(fen, uci) {
+  const c = new Chess(fen), me = c.turn(), before = new Chess(fen), mv = play(c, uci);
+  if (!mv || c.isCheck() || before.isCheck()) return null; // (a move out of check is not what traps anything)
+  const taken = mv.captured ? WORTH[mv.captured] : 0, after = c.fen();
+  if (taken >= 3 || !nullMoveFen(after)) return null;
+  const targets = pieces(c).filter(p => p.color !== me && 'nbrq'.includes(p.type) && c.isAttacked(p.square, me))
+    .sort((a, b) => WORTH[b.type] - WORTH[a.type]);
+  const budget = { left: 2500 };
+  for (const t of targets) {
+    if (before.get(t.square)?.type === t.type && seeGain(fen, t.square) >= 1) continue;
+    const at = (8 - +t.square[1]) * 16 + t.square.charCodeAt(0) - 97;
+    if (!lost(new Chess(after), at, taken, taken + 2, 1, me, budget)) continue;
+    // lost just as well with my move skipped: it was so already, and this move did not trap it
+    const idle = { left: 2500 };
+    if (lost(new Chess(nullMoveFen(fen)), at, 0, 2, 1, me, idle) || idle.left < 0) continue;
+    const d = new Chess(after), king = pieces(d).find(p => p.type === 'k' && p.color !== me).square;
+    d.remove(t.square);
+    return { piece: t.type, square: t.square, pinned: d.attackers(king, me).includes(mv.to) }; // (pinned by this move, not before it)
+  }
+  return null;
+}
+// His reply `uci` traps a piece of mine and I come out behind even with the piece my move took (`credit`), as a clause; '' when not
+export function trapsMine(fenAfter, uci, credit = '') {
+  const t = trapped(fenAfter, uci);
+  return t && (!credit || winsSurely(fenAfter, uci, 1 + VAL[credit])) ? t : null;
 }
 
 // The line cut where its win is on the board. The win is what the whole line (at most `max` moves) keeps once every capture is played out; the
@@ -154,6 +352,8 @@ export function punSay(T, fen, it, pv, lo) {
     else if (h.length > 1 && !h[0].still && !h[1].still) fact = T.hitsTwo(san, h[0].piece, h[0].square, h[1].piece, h[1].square);
     else if (x) fact = (x.still ? T.stillHit : T.hits)(san, x.piece, x.square);
   }
+  const trap = P && !it.loose && !P.mate ? trapped(fen, pv[0]) : null; // (says more than "attacks" or "a capture": the piece has no way out)
+  if (trap) fact = (trap.pinned ? T.pinsKing : T.traps)(san, trap.piece, trap.square);
   rows.push(answer);
   if (it.loose) rows.push(lo);
   else if (label === 'capture') rows.push(T.isCapture());

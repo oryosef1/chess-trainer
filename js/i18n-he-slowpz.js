@@ -16,8 +16,8 @@ export const HE_SLOWPZ = {
   'The moves you missed were checks: look at every check first.': 'המסעים שהחמצת היו שח: תבדוק קודם כל שח.',
   'The move you missed was a capture: look at every capture first.': 'המסע שהחמצת היה לקיחה: תבדוק קודם כל לקיחה.',
   'The moves you missed were captures: look at every capture first.': 'המסעים שהחמצת היו לקיחות: תבדוק קודם כל לקיחה.',
-  'The move you missed was quiet: look past checks and captures.': 'המסע שהחמצת היה שקט: תסתכל גם מעבר לשח וללקיחות.',
-  'The moves you missed were quiet: look past checks and captures.': 'המסעים שהחמצת היו שקטים: תסתכל גם מעבר לשח וללקיחות.',
+  'The move you missed gave no check and took nothing: look past checks and captures.': 'המסע שהחמצת לא נתן שח ולא לקח כלום: תסתכל גם מעבר לשח וללקיחות.',
+  'The moves you missed gave no check and took nothing: look past checks and captures.': 'המסעים שהחמצת לא נתנו שח ולא לקחו כלום: תסתכל גם מעבר לשח וללקיחות.',
   'Look at every check and capture, then at the other moves.': 'תבדוק כל שח וכל לקיחה, ואז את שאר המסעים.',
   'Look at every check and capture before you choose your move.': 'תבדוק כל שח וכל לקיחה לפני שתבחר את המסע.',
   // the puzzle screen
