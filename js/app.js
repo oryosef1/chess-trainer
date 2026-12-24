@@ -10978,50 +10978,62 @@ function markMode() {
   for (const o of row.querySelectorAll('.opt[data-k="mode"]')) { const on = o.dataset.v === PREF.mode; o.classList.toggle('on', on); o.setAttribute('aria-pressed', on); }
 }
 // Settings, Games to bring in: where his games come from (S.meta.source) and his username on each site. A new Lichess name is checked with Lichess
-// first (one request, through the queue: js/sites.js). Saved: the next sync asks the sites at once.
+// first (one request, through the queue: js/sites.js). Saved: the next sync asks the sites at once. A tap on a source or on the main site is
+// saved at once, like every other setting; the one Save button belongs to the Lichess name field and hides with it.
 function srcCard() {
   const src = LI.sourceOf(S.meta), sites = LI.sitesOf(S.meta), main = src === 'both' ? mainSite() : S.meta.mainSite || SX.mainSiteOf(S.games);
   const opt = (k, t) => `<button type="button" class="opt ${src === k ? 'on' : ''}" data-src="${k}" aria-pressed="${src === k}" style="min-height:52px;justify-content:center"><b${k === 'both' ? '' : ' data-notr'}>${t}</b></button>`;
-  const field = (id, site, label, v) => `<div class="srcname" data-site="${site}" style="margin-top:12px" ${sites.includes(site) ? '' : 'hidden'}><label for="${id}"><b>${label}</b></label><input id="${id}" class="field" value="${esc(v)}" autocomplete="off" autocapitalize="off" spellcheck="false"></div>`;
+  const field = (id, site, label, v, save) => `<div class="srcname" data-site="${site}" style="margin-top:12px" ${sites.includes(site) ? '' : 'hidden'}><label for="${id}"><b>${label}</b></label><input id="${id}" class="field" value="${esc(v)}" autocomplete="off" autocapitalize="off" spellcheck="false"><div class="row"><button type="button" class="alt" id="${save}">Save</button></div></div>`;
   return `<h3 class="sectitle">Where they come from</h3><div class="opts" id="srcopts" role="group" aria-label="Where your games come from" style="grid-template-columns:repeat(3,minmax(0,1fr))">${opt('chesscom', 'Chess.com')}${opt('lichess', 'Lichess')}${opt('both', 'Both')}</div>
-    ${field('liname', 'lichess', 'Your Lichess username', liUser())}
+    ${field('liname', 'lichess', 'Your Lichess username', liUser(), 'srcsave')}
     <div id="mainrow" style="margin-top:12px" ${src === 'both' ? '' : 'hidden'}><b>Main site</b><div class="opts" id="mainopts" role="group" aria-label="Main site" style="grid-template-columns:repeat(2,minmax(0,1fr));margin-top:6px">${['chesscom', 'lichess'].map(k => `<button type="button" class="opt ${main === k ? 'on' : ''}" data-main="${k}" aria-pressed="${main === k}" style="min-height:52px;justify-content:center"><b data-notr>${k === 'lichess' ? 'Lichess' : 'Chess.com'}</b></button>`).join('')}</div>
     <p class="note" style="margin-top:6px">Your rating numbers follow this site. The other one's rating shows beside them on Me.</p></div>
-    <div class="row"><button type="button" class="alt" id="srcsave">Save</button></div><p class="msg" id="srcmsg"></p><h3 class="sectitle">Speed</h3>`;
+    <p class="msg" id="srcmsg"></p><h3 class="sectitle">Speed</h3>`;
 }
 function srcWire() {
   let src = LI.sourceOf(S.meta), main = (view.querySelector('[data-main].on') || {}).dataset?.main || 'chesscom';
+  let turn = 0, waiting = false; // turn: a newer tap drops a Lichess check still in the air; waiting: the choice needs the Chess.com name
   const show = () => { const sites = src === 'both' ? ['chesscom', 'lichess'] : [src]; for (const el of view.querySelectorAll('.srcname')) el.hidden = !sites.includes(el.dataset.site); $('#mainrow').hidden = src !== 'both'; };
   for (const b of view.querySelectorAll('[data-main]')) b.onclick = () => {
+    if (main === b.dataset.main) return;
     main = b.dataset.main;
     for (const o of view.querySelectorAll('[data-main]')) { o.classList.toggle('on', o === b); o.setAttribute('aria-pressed', o === b); }
+    save(false);
   };
   for (const b of view.querySelectorAll('[data-src]')) b.onclick = () => {
+    if (src === b.dataset.src) return;
     src = b.dataset.src; show();
     for (const o of view.querySelectorAll('[data-src]')) { o.classList.toggle('on', o === b); o.setAttribute('aria-pressed', o === b); }
+    save(false);
   };
-  $('#srcsave').onclick = async () => {
-    const msg = $('#srcmsg'), bt = $('#srcsave'), bad = t => { msg.className = 'msg bad'; msg.textContent = t; };
-    const li = $('#liname').value.trim().toLowerCase(), needCc = src !== 'lichess', needLi = src !== 'chesscom';
-    if (needCc && !USER) { const c = $('#ccn'); if (c) c.focus(); return bad('Type your username as it shows on Chess.com.'); } // (the Chess.com username has its own card: setUsername)
-    if (needLi && !LI.LI_NAME.test(li)) return bad('Type your username as it shows on Lichess.');
+  // byButton: the field's Save (a missing name is then a mistake; after a tap it is only what comes next)
+  async function save(byButton) {
+    const my = ++turn, s = src, m = main, msg = $('#srcmsg'), bt = $('#srcsave'), bad = t => { msg.className = 'msg bad'; msg.textContent = t; };
+    const need = t => { msg.className = byButton ? 'msg bad' : 'msg'; msg.textContent = t; };
+    const li = $('#liname').value.trim().toLowerCase(), needCc = s !== 'lichess', needLi = s !== 'chesscom';
+    bt.disabled = false; waiting = needCc && !USER;
+    if (waiting) { const c = $('#ccn'); if (c && byButton) c.focus(); return need('Type your username as it shows on Chess.com.'); } // (the Chess.com username has its own card: setUsername)
+    if (needLi && !LI.LI_NAME.test(li)) return need('Type your username as it shows on Lichess.');
     const liNew = needLi && li !== liUser();
     if (liNew) { // is there such a player? (offline or busy: kept; the import says it if the name is wrong)
       msg.className = 'msg'; msg.textContent = 'Checking Lichess…'; bt.disabled = true;
       const no = await noLiPlayer(li);
+      if (my !== turn) return;
       bt.disabled = false;
       if (no === 'missing') { msg.className = 'msg bad'; msg.innerHTML = noLiHtml(li); return; }
       if (no === 'closed') return bad('That Lichess account is closed.');
     }
     // the profile's config (js/profile.js CFG_FIELDS: source, liUser, mainSite): a profile with only a Lichess name gets the defaults now
-    S.meta.source = src; if (src === 'both') S.meta.mainSite = main; // (the series his rating numbers read: js/stats.js)
+    S.meta.source = s; if (s === 'both') S.meta.mainSite = m; // (the series his rating numbers read: js/stats.js)
     if (needLi) S.meta.liUser = li;
     if (liNew) S.meta.liCur = { u: li, t: null }; // a new account: its last 90 days, as a first import
     chkSet({ tried: 0 }); saveMeta(); applyConfig(); ensureCards();
     msg.className = 'msg ok'; msg.textContent = 'Saved. Your new games come in by themselves.';
-    const note = $('#gmnote'); if (note) note.textContent = src === 'chesscom' ? 'Which of your Chess.com games are imported and arrive by themselves. Bullet never comes in. Games already in your list stay.' : 'Which of your games are imported and arrive by themselves. Bullet never comes in. Games already in your list stay.';
+    const note = $('#gmnote'); if (note) note.textContent = s === 'chesscom' ? 'Which of your Chess.com games are imported and arrive by themselves. Bullet never comes in. Games already in your list stay.' : 'Which of your games are imported and arrive by themselves. Bullet never comes in. Games already in your list stay.';
     if (syncOn()) fetchNew({ force: true }).then(() => pumpQueue()).catch(() => {});
-  };
+  }
+  $('#srcsave').onclick = () => save(true);
+  return () => { if (waiting) save(false); };
 }
 // ---- the daily reminder as a calendar file (docs/specs/2026-12-19-new-users.md section 2: no server, so no push) ----
 // The time is kept on this device (PREF.remindAt). One widget, used in Settings and on Today when the day's plan is done.
@@ -11165,6 +11177,7 @@ function vSettings(arg) {
   });
   one('cp', async () => { try { await navigator.clipboard.writeText(backupJson()); $('#emsg').textContent = 'Copied.'; } catch (e) { $('#emsg').textContent = 'Copy failed.'; } });
   remindWire(view.querySelector('#remind-s')); deleteDataWire();
+  let srcAgain = null; // a source chosen before the Chess.com name was given: saved once it is (srcWire)
   one('ccnsave', async () => {
     const u = $('#ccn').value.trim().toLowerCase(), msg = $('#ccnmsg');
     if (!/^[a-z0-9_-]{3,25}$/.test(u)) { msg.className = 'msg bad'; msg.textContent = trNow('Type your username as it shows on Chess.com.'); return; }
@@ -11175,6 +11188,7 @@ function vSettings(arg) {
     }
     document.body.classList.toggle('norep', !hasRep());
     msg.className = 'msg ok'; msg.textContent = trNow('Saved.');
+    if (srcAgain) srcAgain();
   });
   // Enter in a username field saves it, like the button (js/keys.js leaves Enter alone while he types)
   for (const [field, save] of [['ccn', 'ccnsave'], ['liname', 'srcsave']]) {
@@ -11195,7 +11209,7 @@ function vSettings(arg) {
   };
   if (view.querySelector('#engstat')) engStat();
   all('[data-nm]', b => { S.meta.newMoves = +b.dataset.nm; saveMeta(); mark('[data-nm]', b); });
-  if (view.querySelector('#srcsave')) srcWire();
+  if (view.querySelector('#srcsave')) srcAgain = srcWire();
   all('[data-gm]', b => {
     if (S.meta.games !== b.dataset.gm && fromSite('lichess')) { S.meta.liCur = { u: liUser(), t: null }; chkSet({ tried: 0 }); } // Lichess is asked again from the start (the speeds it left out)
     S.meta.games = b.dataset.gm; saveMeta(); mark('[data-gm]', b);
