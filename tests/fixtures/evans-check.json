@@ -1,0 +1,175 @@
+{
+ "depth": 22,
+ "ends": true,
+ "pieces": {
+  "ev-trunk": {
+   "errors": [],
+   "warns": [
+    "quiz option d4 = -0.22 vs answer b4 = -0.13 (wrong option is about as good: check its why)"
+   ],
+   "moves": "e4 e5 Nf3 Nc6 Bc4 Bc5 b4 Bxb4 c3",
+   "end": -0.13,
+   "ends": {
+    "best": "Ba5",
+    "e0": -0.07,
+    "flags": [],
+    "shown": [
+     "ev-ba5",
+     "ev-ba5-d6",
+     "ev-ba5-dxc3",
+     "ev-ba5-nf6",
+     "ev-ba5-nge7"
+    ],
+    "verdict": "ok"
+   }
+  },
+  "ev-bc5": {
+   "errors": [],
+   "warns": [],
+   "moves": "e4 e5 Nf3 Nc6 Bc4 Bc5 b4 Bxb4 c3 Bc5 d4 exd4 O-O",
+   "end": 0.25,
+   "ends": {
+    "best": "Bb6",
+    "e0": 0.25,
+    "flags": [],
+    "shown": [],
+    "verdict": "ok"
+   }
+  },
+  "ev-ba5": {
+   "errors": [],
+   "warns": [],
+   "moves": "e4 e5 Nf3 Nc6 Bc4 Bc5 b4 Bxb4 c3 Ba5 d4 exd4 O-O",
+   "end": -0.17,
+   "ends": {
+    "best": "Nf6",
+    "e0": -0.33,
+    "flags": [],
+    "shown": [
+     "ev-ba5-nf6"
+    ],
+    "verdict": "ok"
+   }
+  },
+  "ev-bb6": {
+   "errors": [],
+   "warns": [],
+   "moves": "e4 e5 Nf3 Nc6 Bc4 Bc5 b4 Bb6 a4 a6 c3",
+   "end": 0.29,
+   "ends": {
+    "best": "Nf6",
+    "e0": 0.25,
+    "flags": [],
+    "shown": [],
+    "verdict": "ok"
+   }
+  },
+  "ev-be7": {
+   "errors": [],
+   "warns": [],
+   "moves": "e4 e5 Nf3 Nc6 Bc4 Bc5 b4 Bxb4 c3 Be7 d4 exd4 Qb3 Na5 Bxf7+ Kf8 Qa4 Kxf7 Qxa5",
+   "end": 0.17,
+   "ends": {
+    "best": "c5",
+    "e0": 0.22,
+    "flags": [],
+    "shown": [],
+    "verdict": "ok"
+   }
+  },
+  "ev-bc5-dxc3": {
+   "errors": [],
+   "warns": [],
+   "moves": "e4 e5 Nf3 Nc6 Bc4 Bc5 b4 Bxb4 c3 Bc5 d4 exd4 O-O dxc3 Bxf7+ Kxf7 Qd5+ Kf8 Qxc5+ d6 Qxc3",
+   "end": 1.55,
+   "ends": {
+    "best": "h6",
+    "e0": 1.47,
+    "flags": [],
+    "shown": [],
+    "verdict": "ok"
+   }
+  },
+  "ev-ba5-dxc3": {
+   "errors": [],
+   "warns": [],
+   "moves": "e4 e5 Nf3 Nc6 Bc4 Bc5 b4 Bxb4 c3 Ba5 d4 exd4 O-O dxc3 Qb3 Qe7 Nxc3 Bxc3 Qxc3",
+   "end": 1.78,
+   "ends": {
+    "best": "Nf6",
+    "e0": 1.76,
+    "flags": [],
+    "shown": [],
+    "verdict": "ok"
+   }
+  },
+  "ev-ba5-nge7": {
+   "errors": [],
+   "warns": [],
+   "moves": "e4 e5 Nf3 Nc6 Bc4 Bc5 b4 Bxb4 c3 Ba5 d4 exd4 O-O Nge7 cxd4 d5 exd5 Nxd5 Ba3",
+   "end": 0.0,
+   "ends": {
+    "best": "Be6",
+    "e0": 0.0,
+    "flags": [],
+    "shown": [],
+    "verdict": "ok"
+   }
+  },
+  "ev-ba5-d6": {
+   "errors": [],
+   "warns": [],
+   "moves": "e4 e5 Nf3 Nc6 Bc4 Bc5 b4 Bxb4 c3 Ba5 d4 exd4 O-O d6 Qb3",
+   "end": 0.16,
+   "ends": {
+    "best": "Be6",
+    "e0": 0.15,
+    "flags": [],
+    "shown": [],
+    "verdict": "ok"
+   }
+  },
+  "ev-ba5-nf6": {
+   "errors": [],
+   "warns": [],
+   "moves": "e4 e5 Nf3 Nc6 Bc4 Bc5 b4 Bxb4 c3 Ba5 d4 exd4 O-O Nf6 Ba3 d6 e5",
+   "end": -0.3,
+   "ends": {
+    "best": "Ne4",
+    "e0": -0.25,
+    "flags": [],
+    "shown": [],
+    "verdict": "ok"
+   }
+  },
+  "ev-nxb4": {
+   "errors": [],
+   "warns": [],
+   "moves": "e4 e5 Nf3 Nc6 Bc4 Bc5 b4 Nxb4 c3 Nc6 d4",
+   "end": 0.26,
+   "ends": {
+    "best": "exd4",
+    "e0": 0.31,
+    "flags": [],
+    "shown": [
+     "ev-bc5",
+     "ev-bc5-dxc3"
+    ],
+    "verdict": "ok"
+   }
+  },
+  "ev-bd6": {
+   "errors": [],
+   "warns": [],
+   "moves": "e4 e5 Nf3 Nc6 Bc4 Bc5 b4 Bxb4 c3 Bd6 d4 exd4 O-O",
+   "end": 1.03,
+   "ends": {
+    "best": "d3",
+    "e0": 1.16,
+    "flags": [],
+    "shown": [],
+    "verdict": "ok"
+   }
+  }
+ }
+}
