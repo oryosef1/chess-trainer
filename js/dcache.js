@@ -5,9 +5,13 @@
 // any change to that code starts it empty, a release that changes none of it (only js/version.js V) keeps it. A game's positions are taken
 // only when its moves are the ones they were made from. No progress is kept here: it is a cache, and a failure anywhere leaves the app
 // working it all out as before.
-// A page may run modules of one version while the browser's cache already holds another's, so: nothing is taken or saved unless the text of
-// js/version.js names the version this page runs; before the first save the network's js/version.js must name it too (no newer release is
-// out); and a snapshot saved by a newer version is never taken by an older page.
+// A page can run a mix of releases, and what it saved would outlast the next release: the host lets the browser keep a file for 10 minutes,
+// so just after a release a new js/version.js may sit beside an old module, and an older release's service worker answers a slow network
+// from its older cache. So a page saves only when it was loaded SETTLE after this device first ran its V (every module has been asked for
+// again since; kept in localStorage, and without it nothing is saved) and it was not served by another release's worker. Also: nothing is
+// taken or saved unless the text of js/version.js names the version this page runs; before the first save the network's js/version.js must
+// name it too (the time rule does not see a newer release whose files reach the browser's cache while this older page starts); and a
+// snapshot saved by a newer version is never taken by an older page.
 import { memoDump, memoFill } from './memo.js';
 import { V } from './version.js';
 
@@ -49,8 +53,30 @@ function latest(base = '') {
   return latestP ||= text(base + VERSION, 'no-cache').then(t => versionIn(t) === V, e => { latestP = null; throw e; });
 }
 
+export const SETTLE = 15 * 60 * 1000;
+const RUN = 'ct-dc-run';
+// when this device first ran this V -> ms; a time ahead of the clock (it was set back) starts again from now
+function firstRan() {
+  try {
+    const now = Date.now(); let r = JSON.parse(localStorage.getItem(RUN) || 'null');
+    if (!r || r.v !== V || !(r.at <= now)) { r = { v: V, at: now }; localStorage.setItem(RUN, JSON.stringify(r)); }
+    return r.at;
+  } catch (e) { return Infinity; }
+}
+let ownP = null;
+// No worker served this page, or this release's did: its activation removed the older releases' code caches, so only V's is left. Asked
+// once, as the page starts (index.html registers a newer worker later).
+function ownWorker() {
+  return ownP ||= (async () => {
+    if (!globalThis.navigator?.serviceWorker?.controller) return true;
+    const code = (await caches.keys()).filter(k => /^ct-v\d+$/.test(k));
+    return code.length === 1 && code[0] === V;
+  })().catch(() => false);
+}
+
 // -> { fens: Map(gameId -> { sig, fens }) } after filling the memo caches, or null (nothing kept, another code, or no storage)
 export async function dcLoad() {
+  firstRan(); ownWorker(); // (noted as the page starts, for dcSave; not waited for)
   try {
     const [key, db] = await Promise.all([codeKey(), idb()]);
     const snap = await tx(db, 'readonly', s => s.get(KEY)); db.close();
@@ -62,6 +88,7 @@ export async function dcLoad() {
 // keep the positions of these games (those worked out) and the memo caches -> true when saved
 export async function dcSave(games) {
   try {
+    if (!(firstRan() <= performance.timeOrigin - SETTLE) || !(await ownWorker())) return false;
     const key = await codeKey(), fens = [];
     if (!(await latest())) return false;
     for (const g of games) if (g && g._fens && g.id) fens.push([g.id, movesSig(g), g._fens]);

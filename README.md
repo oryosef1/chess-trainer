@@ -425,8 +425,11 @@ guarded by `tests/perf.test.mjs` ("lib/chess.js patch: verbose moves, move() and
 his games' positions and the memo caches are kept across starts in IndexedDB (`js/dcache.js`, keyed by the text of the code that makes them,
 `CODE`: a change there starts it empty, a release that changes none of it keeps it), and while the first start waits on the network the trees are walked and the seed's moments worked out
 (`bootWarm`). A memoised function gets an `id` (kept by dcache) only when its module, and all it imports that the function calls, are in `CODE`
-(tests/dcache.test.mjs fails otherwise). A page may run modules of one version while the browser's cache holds another's, so the kept data is
-taken and saved only while `js/version.js` V reads as the running V (before the first save the network's copy too), and never from a newer V;
+(tests/dcache.test.mjs fails otherwise). A page may run a mix of releases for a while (the browser keeps a file 10 minutes; an older
+release's worker answers a slow network from its older cache), and what it saved would outlast the next release, so it saves only when
+loaded 15 minutes after the device first ran its V and not served by another release's worker (the install asks the server for every
+file). The kept data is taken and saved only while `js/version.js` V reads as the running V (before the first save the network's copy
+too), and never from a newer V;
 a release bumps it with `sw.js` V (the test checks they agree). The engine (`js/engine.js`): the full engine
 on computers and on phones with 6 GB or more, lite on smaller phones (or as chosen in Settings > Engine and credits); the full engine's build is decided once per
 device (`engineFullBuild`: threaded where the page is isolated) and never downloaded twice; the first visit (no service worker, so no

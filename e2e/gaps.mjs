@@ -307,27 +307,43 @@ const fakeSdk = page => page.evaluate(async ([name, fakes]) => { const c = await
 
 // A new release reaches a phone that has the app: the worker's new cache takes over and drops the old one, and what was worked out from
 // his games (js/dcache.js) and the Firebase code are still there. The release is the same files with another V (served that way, not edited).
+// A version's work is saved only by a page loaded 15 minutes after the device first ran it, and never under an older release's worker: the
+// 15 minutes are passed by moving the kept time of the first run back.
 async function update({ name, phone, lang, browser, check }) {
   const old = swName('V'), next = 'ct-v999999';
-  let released = false;
-  const site = await serve({ rewrite: (p, body) => (released && (p === '/sw.js' || p === '/js/version.js') ? String(body).replace(`V = '${old}'`, `V = '${next}'`) : body) });
+  const released = new Set(); // the files served as the next release's
+  const site = await serve({ rewrite: (p, body) => (released.has(p) ? String(body).replace(`V = '${old}'`, `V = '${next}'`) : body) });
   const { page, close } = await launch({ phone, lang, baseURL: site.url, browser, sw: 'allow' });
   const errs = errors(page);
   try {
     const ready = () => page.waitForFunction(() => window.__boot === '' && !document.querySelector('#view .skel') && window.__ct?.S.games.length > 0, null, { timeout: 60000 });
     const names = () => page.evaluate(() => caches.keys());
     const until = async f => { for (let i = 0; i < 120; i++) { if (await f().catch(() => false)) return true; await sleep(500); } return false; };
+    const save = () => page.evaluate(async () => (await import('/js/dcache.js')).dcSave(window.__ct.S.games));
+    const quarterHourLater = async () => {
+      await page.evaluate(() => { const r = JSON.parse(localStorage.getItem('ct-dc-run')); r.at -= 16 * 60 * 1000; localStorage.setItem('ct-dc-run', JSON.stringify(r)); });
+      await page.reload(); await ready();
+    };
     await page.goto(`${site.url}/?dev#today`); await ready();
     check(await until(() => page.evaluate(() => !!navigator.serviceWorker.controller)), 'update: the service worker is in control');
     await page.reload(); await ready(); // (a second start, through the worker)
     // a file in the SDK's cache that Google does not have: only that cache can answer for it (the real SDK files are left alone: ?dev runs without them)
     const marker = 'https://www.gstatic.com/firebasejs/10.12.2/e2e-marker.js';
     await page.evaluate(async ([sdk, u]) => (await caches.open(sdk)).put(u, new Response('kept', { headers: { 'content-type': 'text/javascript', 'access-control-allow-origin': '*' } })), [swName('SDK'), marker]);
-    check(await page.evaluate(async () => (await import('/js/dcache.js')).dcSave(window.__ct.S.games)), 'update: the positions of his games are kept');
+    check(!(await save()), 'update: the first run of a version saves nothing');
+    await quarterHourLater();
+    check(await save(), 'update: the positions of his games are kept a quarter of an hour later');
 
-    released = true;
+    released.add('/js/version.js'); // the new code, its worker not yet installed: the older worker serves the page
+    await page.reload(); await ready();
+    check(!(await save()), 'update: the first run of the new version saves nothing');
+    await quarterHourLater();
+    check(!(await save()), `update: nothing is saved under the older release's worker (${await names()})`);
+
+    released.add('/sw.js');
     await page.reload(); await ready(); // (the browser asks for sw.js again at a navigation)
     check(await until(async () => { const k = await names(); return k.includes(next) && !k.includes(old); }), `update: the new version's cache takes over (${await names()})`);
+    await page.evaluate(() => localStorage.removeItem('ct-dc-run')); // (as if this were the new version's first start)
     await page.reload(); await ready();
     const got = await page.evaluate(async u => {
       const d = await (await import('/js/dcache.js')).dcLoad();
@@ -336,6 +352,9 @@ async function update({ name, phone, lang, browser, check }) {
     check(got.v === next, `update: the page runs the new version (${got.v})`);
     check(got.games > 0, `update: what was worked out is still taken (${got.games} games)`);
     check(got.sdk === 'kept', `update: the Firebase code is still served from its cache (${got.sdk.slice(0, 40)})`);
+    check(!(await save()), 'update: the new version still saves nothing at its first start');
+    await quarterHourLater();
+    check(await save(), 'update: a quarter of an hour later the new version saves');
     check(!errs.list.length, `update: no errors (${[...new Set(errs.list)].slice(0, 4).join(' | ')})`);
   } catch (e) {
     const at = await page.evaluate(() => ({ boot: window.__boot, err: window.__bootErr, games: window.__ct?.S.games.length, skel: !!document.querySelector('#view .skel'), text: document.body.innerText.slice(0, 300) })).catch(x => x.message);

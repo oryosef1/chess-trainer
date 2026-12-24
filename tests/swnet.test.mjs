@@ -70,3 +70,12 @@ test('the Firebase SDK: from its own cache first, only good answers kept, an old
   await cacheFirstSdk({ url: sdk('9.23.0', 'app') }); await settle(); // (a page still on the older SDK: the newer files stay)
   assert.deepEqual(kept(), [sdk('10.12.2', 'app'), sdk('10.12.2', 'auth'), sdk('9.23.0', 'app')]);
 });
+
+test('the install asks the server for every file, not the browser\'s kept copy', async () => {
+  const added = [], on = {}, cache = { add: async r => { added.push(r); } };
+  new Function('self', 'caches', 'fetch', 'location', 'Request', src)({ addEventListener: (k, f) => { on[k] = f; }, skipWaiting() {} }, { open: async () => cache }, null, { origin: '' },
+    class { constructor(url, o) { this.url = url; this.cache = o && o.cache; } });
+  let done; on.install({ waitUntil: p => { done = p; } }); await done;
+  assert.ok(added.length > 100 && added.some(r => r.url === './js/app.js'));
+  assert.deepEqual(added.filter(r => r.cache !== 'no-cache'), []);
+});

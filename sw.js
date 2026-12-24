@@ -16,8 +16,9 @@ const SHELL = ['./js/resume.js', './', './game.html', './js/gamepage.js', './css
 const LITE = 'engine-lite-1'; // bump when one of the small engine's files changes without a new name
 const SDK = 'firebase-ct'; // the Firebase SDK files (www.gstatic.com/firebasejs/<version>/...): kept across versions; an older SDK's files go when a newer one's arrive
 
+// (the install asks the server about every file: a copy the browser still keeps from before the release must not enter the new version's cache)
 self.addEventListener('install', e => {
-  e.waitUntil(caches.open(V).then(c => Promise.all(SHELL.map(u => c.add(u).catch(() => {})))).then(() => self.skipWaiting()));
+  e.waitUntil(caches.open(V).then(c => Promise.all(SHELL.map(u => c.add(new Request(u, { cache: 'no-cache' })).catch(() => {})))).then(() => self.skipWaiting()));
 });
 self.addEventListener('activate', e => {
   e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => (k.startsWith('ct-') && k !== V && k !== 'fonts-ct' && k !== 'sounds-ct' && k !== 'models-ct') || (k.startsWith('art-ct') && k !== ART)).map(k => caches.delete(k)))).then(() => self.clients.claim()));
