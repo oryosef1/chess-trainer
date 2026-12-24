@@ -111,6 +111,25 @@ export async function newuser({ url, browser }) {
     }
   });
 
+  // under 1200 a new profile's day has no structure of the week until he starts a day of one himself
+  await run('structure', async () => {
+    const d = await device();
+    await d.page.fill('#ccu', 'newfriend_demo'); await d.page.click('#ccgo'); await d.page.waitForTimeout(1500);
+    const row = async () => { await d.go('today', 900); return d.page.evaluate(() => /This week:/.test(document.querySelector('#view').innerText)); };
+    check('structure: not in the day of a new profile under 1200', !(await row()), '');
+    await d.go('train', 900);
+    check('structure: open under Learn', !!(await d.page.$('#view a[href="#structure"]')), '');
+    await d.page.evaluate(() => { window.__ct.S.meta.selfRating = 1200; });
+    check('structure: from 1200 the day brings it', await row(), '');
+    await d.page.evaluate(() => { window.__ct.S.meta.selfRating = 1000; });
+    await d.go('structure', 900);
+    check('structure: looking at the page does not start it', !(await row()), '');
+    await d.go('structure-d1', 2500);
+    check('structure: a day he started brings it', await row(), '');
+    check('structure: no errors', d.errs.list.length === 0, d.errs.list.join(' | '));
+    await d.close();
+  });
+
   return fails;
 }
 
