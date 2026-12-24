@@ -5,7 +5,8 @@
 // Not "Find his reply" (the position after his move, no ghost, no ladder), not "Is it safe?" (it picks from classified blunders and asks a single
 // question), and not "His threats" (js/threat.js: the position after HIS move, a threat that was already on the board; those moments are left to it).
 import { Chess } from '../lib/chess.js';
-import { fensOf, cpFor, winFor, uciToSan, pvLoss, VAL, tacticOf } from './core.js';
+import { fensOf, cpFor, winFor, uciToSan, pvLoss, VAL, tacticOf, captureNet } from './core.js';
+import { passFen } from './see.js';
 import { amountWords } from './trade.js';
 import { temptingReply } from './bc.js';
 
@@ -131,6 +132,25 @@ export function pinsOn(fen, color) {
 // Is the capture on `to` free: the piece taken is not defended (he cannot take back)? fen: before the reply.
 const takenFree = (fen, reply, me) => { const c = new Chess(fen), m = mv(c, reply); if (!m || !m.captured) return false; return !c.moves({ verbose: true }).some(x => x.to === m.to && x.captured); };
 
+// What his quiet reply really threatens, read on the board: the position after it with him to move again (passFen). The third move of the engine's
+// line is named only when he can play it right now and it mates, checks or wins material there: in the line it is played after my answer, and
+// often takes the very piece that answer moved. Otherwise a mate in one, or a winning capture the reply itself made possible; otherwise nothing.
+// -> { mate, follow, piece, sq } or null
+export function replyThreat(fenAfter, pv) {
+  const c = new Chess(fenAfter); if (!mv(c, pv[0])) return null;
+  const pass = passFen(c.fen()); if (!pass) return null;
+  const moves = new Chess(pass).moves({ verbose: true });
+  const at = m => { const d = new Chess(pass); d.move({ from: m.from, to: m.to, promotion: m.promotion }); return d; };
+  const wins = m => !!m.captured && captureNet(pass, m.from + m.to + (m.promotion || '')) >= 1;
+  const out = m => ({ mate: at(m).isCheckmate(), follow: m.san, piece: wins(m) ? m.captured : null, sq: m.to });
+  const line = pv.length >= 3 && moves.find(m => m.from + m.to === pv[2].slice(0, 4) && (m.promotion || 'q') === (pv[2][4] || 'q'));
+  if (line && (at(line).isCheckmate() || wins(line) || (!line.captured && /\+/.test(line.san)))) return out(line);
+  const mate = moves.find(m => /#/.test(m.san)); if (mate) return out(mate);
+  const before = new Set(new Chess(fenAfter).moves({ verbose: true }).filter(m => m.captured && captureNet(fenAfter, m.from + m.to + (m.promotion || '')) >= 1).map(m => m.to));
+  const fresh = moves.filter(m => wins(m) && !before.has(m.to)).sort((a, b) => VAL[b.captured] - VAL[a.captured])[0];
+  return fresh ? out(fresh) : null;
+}
+
 // The motif of the punishing reply: { type, san, ... }. fenAfter: the position after his move (the opponent to move), pv: the engine's line for it.
 // type: 'mate' | 'mateThreat' | 'fork' | 'pin' | 'discovered' | 'hanging' | 'capture' | 'check' | 'threat'. `win` is what the line wins him in words ('' when it is not clear).
 export function replyMotif(fenAfter, pv, me, credit = '') {
@@ -148,9 +168,10 @@ export function replyMotif(fenAfter, pv, me, credit = '') {
     if (T.type === 'discovered attack') return { type: 'discovered', san, win };
     if (r.captured) return { type: 'capture', san, piece: r.captured, sq: r.to, win };
     if (/[+#]/.test(r.san)) return { type: 'check', san, win };
-    // a quiet reply: what its follow-up does
-    if (pv.length >= 3 && mv(c, pv[1])) { const f = mv(c, pv[2]); if (f && /#/.test(f.san)) return { type: 'mateThreat', san, follow: f.san }; if (f && f.captured) return { type: 'threat', san, follow: f.san, piece: f.captured, sq: f.to, win }; if (f) return { type: 'threat', san, follow: f.san, piece: null, sq: f.to, win }; }
   }
+  const t = replyThreat(fenAfter, pv);
+  if (t && t.mate) return { type: 'mateThreat', san, follow: t.follow };
+  if (t) return { type: 'threat', san, follow: t.follow, piece: t.piece, sq: t.sq, win };
   return { type: 'threat', san, follow: null, piece: null, sq: null, win };
 }
 

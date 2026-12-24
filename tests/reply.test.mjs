@@ -56,6 +56,16 @@ test('the motifs: hanging piece, mate, fork, pin, mate threat, discovered', () =
   const pin = R.replyMotif('4k3/4b3/8/8/8/8/3N4/4K3 b - - 0 1', ['e7b4', 'e1f1'], 'w');
   assert.equal(pin.type, 'pin'); assert.equal(pin.piece, 'n'); assert.equal(pin.sq, 'd2');
 });
+test('a threat is named only when he can carry it out now: never a follow-up that needs my answer first', () => {
+  // Bb6, then in the line I take on g5 and he takes back: my bishop is on h4, not g5, so nothing "takes your bishop on g5"
+  const fen = 'r2q1rk1/pp3p2/4pn1p/2b3p1/1PBn3B/2N1Q2P/P4PP1/3R1RK1 b - - 0 16';
+  const M = R.replyMotif(fen, ['c5b6', 'h4g5', 'h6g5'], 'w', '');
+  assert.ok(M.sq !== 'g5', JSON.stringify(M));
+  if (M.piece) { const c = new Chess(fen); c.move({ from: 'c5', to: 'b6' }); assert.equal(c.get(M.sq) && c.get(M.sq).type, M.piece, 'the piece named stands there now'); }
+  // a capture that wins nothing is no threat either (Nc6 "threatens Nxe4": the knight would be lost for a pawn)
+  const N = R.replyMotif('rnbqk2r/pp1pppbp/5np1/6B1/2BQP3/5N2/PPP2PPP/RN2K2R b KQkq - 4 6', ['b8c6', 'd4e3', 'f6e4'], 'w', '');
+  assert.ok(!(N.follow === 'Nxe4'), JSON.stringify(N));
+});
 test('the answer: the engine reply, a line within 5 points, a mate; a different move is wrong; one the game has no line for is undecided', () => {
   const g = fx({ 7: [-300, ['c6e5', 'f1c4']] }), it = R.rcItem(g, 6);
   assert.equal(R.rcAccepts(g, it, 'c6e5'), true);

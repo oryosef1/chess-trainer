@@ -24,7 +24,9 @@ a **check**, a **capture**, or a **threat** (a quiet reply whose follow-up in th
 - **Name his reply**: the answer is the engine's reply, a stored line within 5 points for the opponent, or a mate; any other move, quiet ones too, is asked of the engine
   (150k nodes, three lines, then the move alone; `window.__ct.rcEngine` in the tests). Right: "Yes, that is why it was a mistake", then the better move he had (a green arrow, the ghost stays); a toggle shows his
   answer's line. Wrong: his reply as an arrow, the line on the demo, and one sentence of why by motif (`replyMotif`): mate, mate threat, fork, pin (to the king), discovered
-  attack, a hanging piece, a capture, a check, a threat; then what it wins.
+  attack, a hanging piece, a capture, a check, a threat; then what it wins. A threat is named only when he can carry it out right now (`replyThreat`: the
+  position after his reply with him to move again): the line's next move of his if it mates, checks or wins material there, else a mate in one or a winning
+  capture the reply made possible, else no threat is named. The line's own third move comes after my answer and often takes the piece that answer moved.
 - **Safe or not?**: a candidate move, either his real blunder or the engine's best move in the same position (when it has a tempting forcing reply that fails,
   `safeAlt`). Safe / Not safe. Not safe on his blunder: he then shows the refutation on the board. About half of a session's items are asked this way, and the
   candidate is a coin toss between the blunder and the safe move (the safe move only when he stood at 40% or better); a repeat of an item is asked the other way round (`sessionModes`, `modeOf`).
