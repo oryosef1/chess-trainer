@@ -3742,7 +3742,7 @@ function vOpenings() {
   const dueN = allDueN(), nl = nextLine(planTrees(), !!TREES.white.parked), next = nl && nl.P;
   const main = dueN ? { id: 'opgo', label: reviewLabel(dueN) } : next ? { id: 'opgo', label: 'Learn the next line' } : null;
   const quiet = dueN && next ? { id: 'oplearn', label: 'Learn the next line' } : null;
-  const reason = dueN ? textReason('Each one comes as a position on the board. Play your move from memory.') : next ? nextReason(next.name, nl.T.name) : textReason('Nothing to review today.');
+  const reason = dueN ? '' : next ? nextReason(next.name, nl.T.name) : textReason('Nothing to review today.'); // (with moves due the footer is the two buttons alone)
   const X = preps.length ? dayState().X : null, plines = X ? [X.prepNote, X.prepFull].filter(Boolean) : [];
   const more = `${repSwitchHtml()}${alapinHtml()}
     ${resetRow(allTrees())}
@@ -4650,8 +4650,7 @@ function vTree(T, { show = '' } = {}) {
   });
   const main = dueN ? { id: 'rev', label: reviewLabel(dueN) } : next ? { id: 'learn', label: 'Learn the next line' } : null;
   const quiet = dueN && next ? { id: 'learn', label: 'Learn the next line' } : null;
-  const reason = dueN ? textReason('Each one comes as a position on the board. Play your move from memory.')
-    : next ? nextReason(next.name) : textReason('Moves come back on their own schedule: the better you know one, the later.');
+  const reason = dueN ? '' : next ? nextReason(next.name) : textReason('Moves come back on their own schedule: the better you know one, the later.');
   const pendHtml = pendN ? `<p class="oppend" id="pend">${pendN} new move${pendN > 1 ? 's come' : ' comes'} back at ${hhmm(pendAt)} · <a href="#${T.route}" id="chk"><b>Review now</b></a></p>` : '';
   // at most 12 actions before a chapter is opened: back, the chapters, More, the buttons, and Review now where it fits
   const pendInline = 2 + chapters.length + (main ? 1 : 0) + (quiet ? 1 : 0) + 1 <= 12;
