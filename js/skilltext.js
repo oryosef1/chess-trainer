@@ -125,7 +125,7 @@ export function insightText(c) {
   if (id === 'book') return `In ${p.k} of your last ${p.n} ${BOOK_NAMES[a] || 'opening'} games you left the moves you have learned before he left them, on move ${p.mv} on average.`;
   return '';
 }
-export const BOOK_NAMES = { caro: 'Caro-Kann', dragon: 'Dragon', white: '1.e4', d: '1.d4', gr: 'Grünfeld', najdorf: 'Open Sicilian' };
+export const BOOK_NAMES = { caro: 'Caro-Kann', dragon: 'Dragon', white: '1.e4', d: '1.d4', gr: 'Grünfeld', najdorf: 'Open Sicilian', evans: 'Evans Gambit', vienna: 'Vienna Gambit' };
 // every key the insights can make, with sample params (the Hebrew test)
 export function insightKeys() {
   const out = ['thrown.tac', 'thrown.quiet', 'clock.min', 'clock.low'];

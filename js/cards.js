@@ -115,7 +115,8 @@ export function buildRegistry(T) {
       const pos = w.pos[i]; known.add(pos);
       if (i === P.from) startPos[P.id] = pos;
       if (i === m.length) break;
-      if (isMine(T.side, i)) {
+      // T.skip: the first plies belong to the repertoire this tree hangs off (a gambit: 1.e4 e5 2.Nf3 Nc6 3.Bc4), so they are no cards of its own
+      if (isMine(T.side, i) && i >= (T.skip || 0)) {
         const key = pos + ' ' + m[i];
         let id = byKey.get(key);
         if (!id) {
@@ -130,7 +131,7 @@ export function buildRegistry(T) {
       }
     }
   }
-  return { key: T.key, side: T.side, cards, byPos, known, startPos };
+  return { key: T.key, side: T.side, skip: T.skip || 0, cards, byPos, known, startPos };
 }
 export const cardIdAt = (reg, pos, san) => { for (const id of reg.byPos.get(pos) || []) if (reg.cards.get(id).san === san) return id; return null; };
 // the ids of one piece's cards, in move order
@@ -225,11 +226,12 @@ export function gradeGame({ reg, cards, san, end, today, now }) {
   for (let i = 0; i < san.length; i++) {
     const pos = posKey(c);
     if (!reg.known.has(pos)) break;
-    if (isMine(reg.side, i)) {
+    if (isMine(reg.side, i) && i >= (reg.skip || 0)) { // (a gambit's first moves are the repertoire's: no cards of its own there)
       const ids = reg.byPos.get(pos) || [];
       if (!ids.length) break;
       const hit = ids.find(id => reg.cards.get(id).san === san[i]);
       if (hit) { const k = cards[hit]; if (k && isDue(k, today, now) && (k.learnedAt || 0) < end) grades.push({ id: hit, G: 3 }); }
+      else if (reg.skip && i === reg.skip) break; // (a gambit is a choice: another move where it begins is not a miss of its card)
       else {
         const line = ids.find(id => cards[id] && (cards[id].learnedAt || 0) < end);
         if (line) grades.push({ id: line, G: 1, dueToday: true });
