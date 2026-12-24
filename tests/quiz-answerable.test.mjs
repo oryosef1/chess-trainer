@@ -43,7 +43,7 @@ function limit(q) {
   return null;
 }
 
-// the Max Lange lines are being written in their own change; this one question is fixed there
+// the Max Lange lines are being written in their own change; these two questions are fixed there
 const ELSEWHERE = new Set(['w-ml-bb4', 'w-tk-4d6']);
 
 test('every option of every opening question can answer it', () => {
