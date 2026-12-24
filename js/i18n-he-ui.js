@@ -445,6 +445,8 @@ export const HE_UI = {
   "Your Chess.com username": "שם המשתמש שלך ב־Chess.com",
   "The app uses it to find your side in the games you import (rapid, ⟦0⟧ minutes or more).": "האפליקציה משתמשת בו כדי למצוא את הצד שלך במשחקים שאתה מייבא (ראפיד, ⟦0⟧ דקות או יותר).",
   "Your rapid rating, roughly": "הדירוג שלך בראפיד, בערך",
+  "How long do you want to train a day?": "כמה זמן תרצה להתאמן ביום?",
+  "⟦0⟧ hours or more": "שעתיים ומעלה",
   "Puzzles and the engine start at your level. If you don't know, leave it empty.": "החידות והמנוע מתחילים ברמה שלך. אם אתה לא יודע, תשאיר ריק.",
   "for example ⟦0⟧": "למשל ⟦0⟧",
   "Is this your Chess.com username?": "זה שם המשתמש שלך ב־Chess.com?",

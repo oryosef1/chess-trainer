@@ -435,10 +435,11 @@ async function decideUser(boot = false) {
   }
   S.games.sort((a, b) => b.end - a.end);
 }
+const hasProgress = () => !!(S.games.length || S.imported.size || Object.keys(S.deck).length || (S.meta.xp || {}).total);
 // The profile's config (see `configured`): written once (js/profile.js configure: a legacy profile's own, else the defaults once it has a
 // username or saved progress) and saved; this device keeps a copy; the trees follow it.
 function applyConfig() {
-  const data = !!(S.games.length || S.imported.size || Object.keys(S.deck).length || (S.meta.xp || {}).total);
+  const data = hasProgress();
   if (!S.inferred && PF.configure(S.meta, USER, { data }) && !S.loadError) saveMeta(); // (a name its games give waits for his yes)
   if (!S.loadError) keepCfg(S.meta, USER);
   applyRep();
@@ -597,7 +598,7 @@ async function loadBackupMemory(data) {
 // welcome card with the username form, which imports need to pick his side of each game, and the backup file of an earlier save. The
 // first-run lane replaces it. Once the name is saved the profile has its config (the defaults) and Today is its plan.
 function vWelcome() {
-  const ask = S.inferred;
+  const ask = S.inferred, fresh = !hasProgress(); // (the day's length is asked of a new profile only: one with progress keeps its own)
   view.innerHTML = `${pageHead('Today', profileButton(trNow('Profile')))}<section class="card" id="welcome"><h2>Welcome to Chess trainer</h2>
       <p>It trains you on your own games.</p>
       ${ask ? `<div class="helpbox" id="whoask"><p><b>Is this your Chess.com username?</b></p><p class="big" data-notr>${esc(ask)}</p>
@@ -610,16 +611,24 @@ function vWelcome() {
       <label for="ccr"><b>Your rapid rating, roughly</b></label>
       <input id="ccr" inputmode="numeric" placeholder="${esc(trNow('for example 1200'))}" autocomplete="off" class="field" value="${S.meta.selfRating || ''}">
       <p class="soft">Puzzles and the engine start at your level. If you don't know, leave it empty.</p>
+      ${fresh ? `<p><b>How long do you want to train a day?</b></p>
+      <div class="chips" id="whours" role="group" aria-label="How long do you want to train a day?">${[[0.5, '30 min'], [1, '1 hour'], [2, '2 hours or more']].map(([h, t]) => `<button type="button" data-h="${h}" class="${h === 1 ? 'on' : ''}" aria-pressed="${h === 1}">${t}</button>`).join('')}</div>` : ''}
       <div class="row"><button type="button" id="ccgo">Start</button></div><p class="msg bad" id="ccmsg"></p>
       <p class="soft" id="welli"><span>Playing on Lichess?</span> <a href="#settings-games">Set your Lichess username in Settings</a>.</p>
       <details class="helpbox" style="margin-top:12px"><summary><b>Bring over progress from a backup file</b></summary><p>Replaces this profile's progress with the backup's.</p><div id="bkin"></div></details></div></section>`;
   const done = () => { const h = S.games.length && !S.meta.introDone ? '#intro-1' : '#today'; if (location.hash === h) route(); else location.hash = h; };
+  let hours = 1;
+  for (const b of view.querySelectorAll('#whours button')) b.onclick = () => {
+    hours = Number(b.dataset.h);
+    for (const o of view.querySelectorAll('#whours button')) { o.classList.toggle('on', o === b); o.setAttribute('aria-pressed', o === b); }
+  };
   const go1 = async () => {
     const u = $('#ccu').value.trim().toLowerCase();
     if (!/^[a-z0-9_-]{3,25}$/.test(u)) { $('#ccmsg').textContent = trNow('Type your username as it shows on Chess.com.'); return; }
     $('#ccgo').disabled = true; $('#ccmsg').textContent = '';
     if (await noCcPlayer(u)) { if ($('#ccgo')) { $('#ccgo').disabled = false; $('#ccmsg').innerHTML = noCcHtml(u); } return; }
     const rr = +($('#ccr').value || '').replace(/\D/g, ''); if (rr >= 300 && rr <= 3200) S.meta.selfRating = rr;
+    if (fresh) S.meta.dayHours ??= hours;
     await setUsername(u); done();
   };
   $('#ccgo').onclick = go1; $('#ccu').onkeydown = e => { if (e.key === 'Enter') go1(); };
@@ -1895,7 +1904,7 @@ function weekPool() {
   return [...S.games, ...S.queue.filter(g => !S.byId[g.id])].filter(g => g.end && !PL.reviewsItself(g) && (!g.tc || wantGame(g.tc, gamesMode())));
 }
 // the time control he really plays most, as "seconds+increment" (js/stats.js mainTc): of the main time controls, else of any; 15+10 with no games
-function myTc() { const pool = weekPool(); return SX.mainTc(pool) || SX.mainTc(pool, false) || SX.mainTc(S.games, false) || '900+10'; }
+function myTc() { const pool = weekPool(); return SX.mainTc(pool) || SX.mainTc(pool, false) || SX.mainTc(S.games, false) || (S.meta.madeAt && dayHours() <= 1 ? '600+0' : '900+10'); } // (a new profile's short day: a game that fits it)
 // a bot game's clock chips: his time control first, then 10+5 and 10+0 (and the one he chose before, so it stays marked)
 function clockChoices(chosen) {
   const key = tc => { const [b, i] = String(tc).split('+'); return `${+b}+${+i || 0}`; };

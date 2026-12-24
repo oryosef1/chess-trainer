@@ -96,6 +96,21 @@ export async function newuser({ url, browser }) {
     await d.close();
   });
 
+  // the welcome asks how long he trains a day: 1 hour unless he says otherwise, and Today fits it
+  await run('day length', async () => {
+    for (const [pick, hours, game] of [[null, 1, true], ['0.5', 0.5, false], ['2', 2, true]]) {
+      const d = await device();
+      if (pick) await d.page.click(`#whours [data-h="${pick}"]`);
+      const on = await d.page.$$eval('#whours button[aria-pressed="true"]', b => b.map(x => x.dataset.h));
+      await d.page.fill('#ccu', 'newfriend_demo'); await d.page.click('#ccgo'); await d.page.waitForTimeout(1500);
+      await d.go('today', 900);
+      const got = await d.page.evaluate(() => [window.__ct.S.meta.dayHours, /\b1 game\b/.test(document.querySelector('#view').innerText)]);
+      check(`day length: ${pick || 'nothing pressed'} gives ${hours} h${game ? ' with a game' : ', learning only'}`, on.join() === String(hours) && got[0] === hours && got[1] === game, JSON.stringify({ on, got }));
+      check(`day length ${hours}: no errors`, d.errs.list.length === 0, d.errs.list.join(' | '));
+      await d.close();
+    }
+  });
+
   return fails;
 }
 

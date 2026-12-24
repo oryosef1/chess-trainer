@@ -3,16 +3,19 @@
 import { migrate, CFG_V } from './legacy.js';
 
 // the fields that make the config, and the username they belong to
-export const CFG_FIELDS = ['cfg', 'rep', 'repMode', 'games', 'rules', 'seed', 'owner', 'legacy', 'source', 'liUser', 'mainSite']; // (source, liUser, mainSite: where his games come from, js/sites.js)
+export const CFG_FIELDS = ['cfg', 'rep', 'repMode', 'games', 'rules', 'seed', 'owner', 'legacy', 'source', 'liUser', 'mainSite', 'madeAt']; // (source, liUser, mainSite: where his games come from, js/sites.js)
 
 // The config of a profile that has none yet. A legacy profile (Or's, Bini's) gets its own (js/legacy.js); any other profile that has a
 // username or saved progress gets the defaults: no trees, rapid games, no game rules, no seed. A fresh profile (no username, nothing
 // saved) gets nothing: Today welcomes it first. Fields it already has are kept. -> true when the meta changed.
-export function configure(meta, user, { data = false } = {}) {
+export function configure(meta, user, { data = false, now = Date.now() } = {}) {
   if (!meta || (meta.cfg || 0) >= CFG_V) return false;
   if (migrate(meta, user)) return true;
   if (!user && !meta.liUser && !data) return false; // (a Lichess username is a username: js/sites.js)
   meta.rep ??= {}; meta.games ??= 'rapid'; meta.rules ??= false;
+  // a new profile (nothing saved from before): madeAt marks it, and its day is 1 hour unless the welcome asked. A profile with no
+  // madeAt keeps everything as it was.
+  if (!data) { meta.madeAt ??= now; meta.dayHours ??= 1; }
   meta.cfg = CFG_V;
   return true;
 }
