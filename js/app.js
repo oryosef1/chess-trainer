@@ -11,7 +11,7 @@ import { tone as VT, opener as VO, signoff as VS, VOICES, NAME as VNAME, BLURB a
 import { hasClocks, clockAt, spentAt, timeStats, clockText, spentText, spentTone, TROUBLE } from './rvtime.js'; // the review's clocks (js/rvtime.js)
 import { weekOf, weekAt, argOfKey, keyOfArg, weekGames, roastWeek, labelsOf, labelsOfAsync, labelsReady, compactLabels, primeLabels, MIN_GAMES, MOTIF, pickMotif } from './roast.js';
 import { stat as RSTAT } from './roasttext.js';
-import { classifyGame, classifyGameAsync, setFensFrom, recheckPlies, fensOf, goodMoves, uciToSan, pvToSan, winFor, resultScore, KINDS, nullMoveFen, PIECE_NAME, pvLoss, evalText, attacksFrom, CLSV, wantGame, threefold, captureNet, takenOf, RECHECK_RULE, creditOf, spotKey, replayLine } from './core.js';
+import { classifyGame, classifyGameAsync, setFensFrom, recheckPlies, fensOf, goodMoves, uciToSan, pvToSan, winFor, resultScore, KINDS, nullMoveFen, PIECE_NAME, pvLoss, evalText, attacksFrom, CLSV, wantGame, threefold, captureNet, takenOf, RECHECK_RULE, creditOf, spotKey } from './core.js';
 import { keyReview } from './keyrevui.js'; // the game review's start, key moments and end (js/keyrevui.js)
 import { bsHtml, bsSet, btns, showLine, menuHtml, installMenu, barFit, barPlace, moveSay, solveSay, oneSentence, concrete, menuAdd, moreBox, wireMore, onMore, oneLine, words, puzzleWhy, barGuard, hintNext } from './bscreen.js';
 import { dropLine, dangerOf, winningWords, refuteOk, quizPly, otherLineWith, otherOpening } from './truth.js';
@@ -98,7 +98,7 @@ import { servedByDrill, convId, punishItem, punishPool, controlCandidates, contr
 import { T as CT } from './convtext.js';
 import { convLessonSteps } from './convlesson.js';
 import { threatStands, punSay, extendLine } from './facts.js';
-import { threatAt, thrItemAt, thrPool, thrPick, thrId, thrFacts, parryKind, ownerOf, thrQueue, refMoves, thrSearchGame, THR_V } from './threat.js';
+import { threatAt, thrItemAt, thrPool, thrPick, thrId, thrFacts, parryKind, threatCarried, smallerThreat, ownerOf, thrQueue, refMoves, thrSearchGame, THR_V } from './threat.js';
 import { T as TT } from './thrtext.js';
 import { makeReplyUI } from './replyui.js';
 import { makeSlowUI } from './slowpzui.js'; // Slow puzzles (#slow): 5 a day, no clock (docs/specs/2026-12-22-slow-puzzles.md)
@@ -8111,7 +8111,7 @@ function thrTypeRows(F) {
   else if (R && R.role === 'old') out.push(TT.roleOld);
   return out;
 }
-const thrGameRow = (it, F) => (it.kind === 'none' ? TT.gamePlayed(F.mineSan) : it.src === 'missed' && F.replySan ? TT.gameMissed(F.mineSan, F.replySan) : it.src === 'seen' ? TT.gameSeen(F.mineSan) : TT.gamePlayed(F.mineSan));
+const thrGameRow = (it, F) => (it.kind === 'none' ? TT.gamePlayed(F.mineSan) : it.src === 'missed' && F.replySan ? TT.gameMissed(F.mineSan, F.replySan) : it.src === 'seen' && !F.stands ? TT.gameSeen(F.mineSan) : TT.gamePlayed(F.mineSan));
 // step 1: the position after his move with Or to move, held as the null-move position: Or plays the opponent's threat, or taps No threat
 function thrAsk(it, g, { header, replay, onGraded, onNext }) {
   puzzleLayout(header);
@@ -8135,12 +8135,12 @@ function thrAsk(it, g, { header, replay, onGraded, onNext }) {
     if (T0.accepted.includes(uci.slice(0, 4))) return finish('right', uci, 1);
     done = true; $('#msg').className = 'msg'; $('#msg').textContent = TT.checking; // another move: one search after it
     const c = new Chess(T0.nm); try { c.move({ from: uci.slice(0, 2), to: uci.slice(2, 4), promotion: uci[4] || 'q' }); } catch (e) { done = false; board.enable(him); return; }
-    let w = null;
+    let w = null, mine = null;
     if (c.isCheckmate()) w = 0; else if (c.isGameOver()) w = 50;
-    else { const r = await thrEngine(c.fen(), { nodes: engine.budget('deep'), multipv: 1 }).catch(() => null); if (sid !== SID) return; w = r && r.l && r.l.length ? winFor(r.l[0], me) : null; }
+    else { const r = await thrEngine(c.fen(), { nodes: engine.budget('deep'), multipv: 1 }).catch(() => null); if (sid !== SID) return; mine = r && r.l && r.l[0]; w = mine ? winFor(mine, me) : null; }
     done = false;
     if (w != null && w <= topW + 5) return finish('right', uci, 1);
-    if (w != null && wb - w >= 10) return finish('half', uci, 0.5); // a smaller real threat: wrong for the ladder, half for the rating
+    if (w != null && wb - w >= 10 && smallerThreat(T0.nm, uci, mine, me)) return finish('half', uci, 0.5); // a smaller real threat: wrong for the ladder, half for the rating
     return finish('wrong', uci, 1);
   }
   async function finish(res, uci, mult) {
@@ -8187,7 +8187,7 @@ function thrStop(it, g, { T0, F, deep, ok1, mult, secs, replay, onGraded, onNext
       else { const r = await thrEngine(c.fen(), { nodes: engine.budget('deep'), multipv: 1 }).catch(() => null); if (sid !== SID) return; if (r && r.l && r.l.length) { w = winFor(r.l[0], me); line = [uci, ...r.l[0].pv]; reply = r.l[0]; } }
     }
     if (best == null) best = w;
-    const rr = replayLine(c.fen(), T0.pv, me), dealt = !(rr.n >= 1 && (rr.loss >= 2 || rr.mate));
+    const carried = threatCarried(fen, T0, uci, line), dealt = !carried;
     const ok2 = w != null && w >= best - 5, san = m.san, ok = ok1 && ok2;
     ok2 ? sfx.good() : sfx.bad();
     if (ok2 && !replay) addXP(4, TT.xp);
@@ -8207,7 +8207,7 @@ function thrStop(it, g, { T0, F, deep, ok1, mult, secs, replay, onGraded, onNext
       }
     } else {
       const bestSan = bestUci ? uciToSan(fen, bestUci) : null;
-      said = dealt && bestSan && w != null ? TT.half2(san, bestSan) : TT.notDealt(san, line && line[1] ? uciToSan(c.fen(), line[1]) : F.threatSan);
+      said = dealt && bestSan && w != null ? TT.half2(san, bestSan) : TT.notDealt(san, carried || (line && line[1]) ? uciToSan(c.fen(), carried || line[1]) : F.threatSan);
     }
     bsSet(view, ok2 ? 'right' : 'wrong', { say: said });
     // a worse move: why, at once (the first reason) and in full behind "Show me", each half with its line on the board

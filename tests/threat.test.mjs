@@ -4,9 +4,9 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { existsSync, readFileSync } from 'node:fs';
 import { Chess } from '../lib/chess.js';
-import { classifyGame, CLSV, threatOf, quietOf, spotKey, winFor, fensOf, captureNet } from '../js/core.js';
+import { classifyGame, CLSV, threatOf, quietOf, spotKey, winFor, fensOf, captureNet, nullMoveFen } from '../js/core.js';
 import { blunderItem } from '../js/bc.js';
-import { threatPlies, ownerOf, thrItem, thrItemAt, thrPool, thrPick, thrId, parryKind, lastMoveRole, thrQueue, refMoves, tierOf, threatAt, step2Of, temptOf, thrSearchGame } from '../js/threat.js';
+import { threatPlies, ownerOf, thrItem, thrItemAt, thrPool, thrPick, thrId, parryKind, lastMoveRole, thrQueue, refMoves, tierOf, threatAt, step2Of, temptOf, thrSearchGame, threatCarried, smallerThreat, thrFacts } from '../js/threat.js';
 import { FIX_KEY } from '../js/roast.js';
 import { kindCounts } from '../js/stats.js';
 import { plan } from '../js/plan.js';
@@ -252,4 +252,34 @@ test('6. the search of a game never blocks on a position with no line: it is rec
 test('6. thrItemAt rebuilds a stored item, and thrId names it', () => {
   const g = game('79fd2d56'), it = thrItemAt(g, classifyGame(g).events, 52);
   assert.equal(it.id, thrId(g.id, 52)); assert.equal(it.kind, 'threat'); assert.equal(it.src, 'missed'); assert.equal(it.move, 'c8c1');
+});
+
+test('a knight that moves to a square where it is simply taken has not moved out of the attack', () => {
+  const pf = '6k1/5ppp/8/3p4/1b6/P1N5/5PPP/3R2K1 w - - 0 1', PT = threatOf(pf, [{ t: 'c', v: -200, pv: ['b4c3', 'g1f1'] }], 'w', 70);
+  assert.equal(parryKind(pf, PT, 'c3e4'), 'stop');   // d5 takes it there
+  assert.equal(parryKind(pf, PT, 'c3b5'), 'move');
+});
+
+test('after my move: the threat is carried out only when he really wins by it (an even trade is not a loss)', () => {
+  const c = new Chess(); for (const m of ['e4', 'd5', 'exd5', 'Qxd5', 'Qf3']) c.move(m);
+  const fen = c.fen(), T = { move: 'f3d5', mate: false, pv: ['f3d5', 'b8c6'], nm: nullMoveFen(fen) };
+  // 3...Be6 4.Qxd5 Bxd5: the queens come off (the old threat line, replayed as it stands, reads it as a lost queen)
+  assert.equal(threatCarried(fen, T, 'c8e6', ['c8e6', 'f3d5', 'e6d5']), null);
+  assert.equal(threatCarried(fen, T, 'h7h6', ['h7h6', 'f3d5', 'c7c6']), 'f3d5'); // the queen is still there to be taken
+  // a counterattack answers it: after c4 the knight's capture of the bishop costs him the queen
+  const k = '4k3/8/8/3q2B1/4n3/8/2P5/4K3 w - - 0 1', K = { move: 'e4g5', mate: false, pv: ['e4g5'], nm: nullMoveFen(k) };
+  assert.equal(threatCarried(k, K, 'c2c4'), null);
+  assert.equal(threatCarried(k, K, 'e1e2'), 'e4g5');
+  // a fork that is a check: it takes nothing at once, his reply and the line show it
+  const f = 'r3k3/7p/8/1N6/8/8/8/4K3 b - - 0 1', F = { move: 'b5c7', mate: false, pv: ['b5c7', 'e8d7', 'c7a8'], nm: nullMoveFen(f) };
+  assert.equal(threatCarried(f, F, 'h7h6', ['h7h6', 'b5c7', 'e8d7', 'c7a8']), 'b5c7');
+  assert.equal(threatCarried(f, F, 'e8d7', ['e8d7', 'b5c3', 'a8e8']), null);
+});
+
+test('"a smaller threat" is only said of a move that wins something', () => {
+  // him (White) to move again: h3 changes nothing, Bxf7 wins a pawn, Re8 mates
+  const nm = '6k1/5ppp/8/8/2B5/8/5PPP/4R1K1 w - - 0 1';
+  assert.equal(smallerThreat(nm, 'h2h3', { t: 'c', v: 300, pv: ['h7h6', 'g1f1', 'g8f8'] }, 'b'), false);
+  assert.equal(smallerThreat(nm, 'c4f7', { t: 'c', v: 400, pv: ['g8f8', 'f7b3'] }, 'b'), true);
+  assert.equal(smallerThreat(nm, 'e1e7', { t: 'm', v: 3, pv: ['h7h6'] }, 'b'), true);
 });

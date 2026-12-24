@@ -202,14 +202,56 @@ export function parryKind(fen, T, uci, line = null) {
   const m = mv(c, uci); if (!m) return 'stop';
   const from = T.move.slice(0, 2), to = T.move.slice(2, 4), tgt = targetOf(T, me);
   if (m.to === from) return 'take';
-  if (tgt && m.from === tgt.sq) return 'move';
+  // (not when it can be taken where it lands: then he has traded it or left it in another attack, not moved it out)
+  if (tgt && m.from === tgt.sq && !c.moves({ verbose: true }).some(x => x.captured && x.to === m.to && captureNet(c.fen(), x.from + x.to + (x.promotion || '')) >= 2)) return 'move';
   if (/[+#]/.test(m.san) || (line && line.length && line[0].slice(0, 4) === uci.slice(0, 4) && pvGain(fen, line, me, 8).gain >= 2)) return 'hit';
-  if (tgt && tgt.piece !== 'k' && tgt.sq !== m.to) { // (a mate threat's king is not "guarded": it is blocked, or the mate is stopped)
+  if (tgt && tgt.piece !== 'k' && tgt.sq !== m.to && tgt.sq !== m.from) { // (a mate threat's king is not "guarded": it is blocked, or the mate is stopped)
     const def = b => { let n = 0; for (const row of b.board()) for (const p of row) if (p && p.color === me && p.square !== tgt.sq && attacksFrom(b, p.square).includes(tgt.sq)) n++; return n; };
     if (def(c) > def(new Chess(fen))) return 'guard';
   }
   if (between(from, to).includes(m.to)) return 'block';
   return 'stop';
+}
+// Is his threat still carried out after my move `uci` (fen: the real position, me to move; T: threatOf; line: the engine line that starts with
+// uci, when known)? -> the move he carries it out with (uci), or null. Yes when the threat move now mates, or wins 2 or more by exchange after
+// what my move took and what I can take elsewhere in return, or when his best reply mates (a mate threat), or is the threat move and the line
+// wins 2 or more, or the line takes the threatened piece and wins 2 or more (counted from before my move). Never read off the old threat
+// line: after my move his recaptures there need not exist, and an even trade reads as a loss.
+export function threatCarried(fen, T, uci, line = null) {
+  const me = fen.split(' ')[1];
+  let c; try { c = new Chess(fen); } catch (e) { return null; }
+  const m = mv(c, uci); if (!m) return null;
+  const after = c.fen(), took = m.captured ? VAL[m.captured] : 0, now = new Chess(after), t = mv(now, T.move);
+  if (t && now.isCheckmate()) return T.move;
+  if (t && t.captured) { // (a capture of mine elsewhere that wins as much answers it: a counterattack)
+    const back = now.fen(), counter = Math.max(0, ...now.moves({ verbose: true }).filter(x => x.captured && x.to !== t.to).map(x => captureNet(back, x.from + x.to + (x.promotion || ''))));
+    if (captureNet(after, T.move) - took - counter >= 2) return T.move;
+  }
+  const reply = line && line[0] && line[0].slice(0, 4) === uci.slice(0, 4) ? line.slice(1) : [];
+  if (!reply.length) return null;
+  const mate = replayLine(after, reply, me).mate;
+  if (T.mate) return mate ? reply[0] : null;
+  if (!mate && pvLoss(after, reply, me, 6, took).loss < 2) return null;
+  if (mate || reply[0].slice(0, 4) === T.move.slice(0, 4)) return reply[0];
+  const tgt = targetOf(T, me); if (!tgt || tgt.piece === 'k') return null;
+  let sq = tgt.sq === m.from ? m.to : tgt.sq;
+  const walk = new Chess(after);
+  for (let k = 0; k < Math.min(6, reply.length); k++) {
+    const x = mv(walk, reply[k]); if (!x) break;
+    if (k % 2 === 0) { if (x.captured && x.to === sq) return reply[0]; } else if (x.from === sq) sq = x.to;
+  }
+  return null;
+}
+// A wrong answer to "what does he want?" that still threatens something: his move `uci` in the null-move position `nm` with my best answer
+// `reply` (a line of the position after it). Only then may it be called a smaller threat: with a free move almost any quiet move gains
+// 10 win points, and most of them threaten nothing. It mates, or it wins material within its first two moves.
+export function smallerThreat(nm, uci, reply, me) {
+  if (reply && reply.t === 'm' && winFor(reply, me) < 50) return true;
+  const line = [uci, ...((reply && reply.pv) || [])], r = replayLine(nm, line, me);
+  if (r.mate) return true;
+  if (r.loss < 1) return false;
+  const at = pvLoss(nm, line, me, 6, 0, 1).at;
+  return at >= 0 && at <= 3;
 }
 // the squares strictly between two squares on one line (none when they are not on a rank, file or diagonal)
 export function between(a, b) {
@@ -253,6 +295,8 @@ export function thrFacts(g, it) {
   if (it.kind === 'none') {
     out.temptSan = uciToSan(T.nm, it.tempt); out.net = it.net; return out;
   }
+  const after = g.ev && g.ev[ply + 1] && g.ev[ply + 1].l && g.ev[ply + 1].l[0];
+  out.stands = !!g.uci[ply] && !!threatCarried(fens[ply], T, g.uci[ply], [g.uci[ply], ...((after && after.pv) || [])]);
   const n = T.loss;
   // what his threat wins, named by its pieces over the same 6 plies threatRules counts ("a rook", "a knight for a pawn": js/trade.js, as the
   // coach and drill A say it); the value words only when the pieces cannot be named (a promotion on the way)

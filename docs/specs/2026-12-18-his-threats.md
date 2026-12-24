@@ -113,7 +113,9 @@ Routes `thrdrill` (due, then new), `thrdrill-new`, `thrdrill-due`, `thrdrill-fz`
   could move again, what would he play? Play it for him, or tap No threat."
   - Right: the from-to is in `accepted`. A move outside it gets one live search after it (`budget('deep')`): right when Or's win
     chance there is within 5 of the top threat's. A smaller real threat (it costs Or 10 or more, but more than 5 less than the top)
-    gets the half-right sentence: the item counts as wrong for the ladder, the rating moves with `mult` 0.5.
+    gets the half-right sentence: the item counts as wrong for the ladder, the rating moves with `mult` 0.5. It must really threaten
+    something (`smallerThreat`: against Or's best answer it mates, or wins material within its first two moves); the win chance alone
+    is no proof, since with a free move almost any quiet move gains 10 points.
   - A no-threat item: right is **No threat**; a played move is wrong and the answer shows why the temptation is no threat.
   - "No threat" on a threat item costs K x 1.5 (as "safe on a blunder" in drill A).
 - **Step 2, "Your move"** on threat items whose best line keeps the material (`pvLoss` of the best line under 2, no mate against,
@@ -125,6 +127,9 @@ Routes `thrdrill` (due, then new), `thrdrill-new`, `thrdrill-due`, `thrdrill-fz`
     also starts `engine.search(fen, { nodes: budget('deep'), multipv: 5 })` (as `vRefute` starts its search at once). Right: within 5
     of the best of the two. A move in neither gets one search after it at the same budget. A move that deals with the threat but is
     more than 5 worse is wrong, with the half-right sentence.
+  - Whether a move **deals with** the threat (`threatCarried`) is read off the position after the move and the line that starts with
+    it, never off the old threat line replayed: the threat move still mates or wins 2 or more by exchange (after what the move took and
+    what Or can take elsewhere in return), or his best reply mates, or it wins the threatened piece. An even trade is not a loss.
 - **The item is right** only when step 1 and step 2 (if any) are right first time. Wrong: it comes back at the end of the session as
   a replay (no rating, no XP) and tomorrow (ladder step -1).
 - **Retiring.** An item from a good move of his ("seen": he dealt with the threat in the game) and a no-threat item retire when they
@@ -214,11 +219,13 @@ has its own Hebrew key for each of the five, and `allSamples()` lists all of the
 | End of session | Before every move: what does his last move want? | לפני כל מסע: מה המסע האחרון שלו רוצה? |
 
 `parryKind(fen, threat, move)` (pure, js/threat.js) picks the right sentence: it gives check or its own line wins 2+ (hit back:
-then "stops it" is never said); the moved piece is the threat's target (move it); the target gains a defender (guard it); the move
+then "stops it" is never said); the moved piece is the threat's target and cannot be taken for 2 or more where it lands (move it);
+the target gains a defender (guard it); the move
 lands between the threat piece and its target (block); it lands on the threat's from-square (take the attacker); else "stops it".
 `lastMoveRole(fenBefore, lastUci, threat)` picks the last-move sentence: the moved piece makes the threat, or a line piece whose line
 passes the moved piece's from-square, or the last move took a defender of the target; else the old-threat sentence when the threat
-line also works from the position before his last move.
+line also works from the position before his last move. "In the game you dealt with it" is said of a `seen` item only when
+`threatCarried` finds nothing for the game move (else "In the game you played").
 
 ## In the day
 
