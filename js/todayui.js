@@ -43,16 +43,18 @@ const progress = s => (!s.started ? `${s.min} min` : s.parts.length > 1 ? `${s.p
 function stepsHtml(D, { tc, week }) {
   let learn = 0;
   return D.steps.map((s, i) => {
-    const now = D.next.kind !== 'review' && D.next.step === s.id && !s.done, base = { id: s.id, n: i + 1, done: s.done, now };
+    const now = !loose(D) && D.next.step === s.id && !s.done, base = { id: s.id, n: i + 1, done: s.done, now };
     if (s.kind === 'games') return stepBox({ ...base, title: esc(s.count === 1 ? '1 game' : `${s.count} games`), side: `<span class="t2side" data-notr>${esc(tc)}</span>`,
       body: s.slots.map((g, k) => row(`Game ${(s.id === 'games2' ? D.shape.games1 : 0) + k + 1}`, g.state === 'reviewed', STATE[g.state] || '')).join('') });
     return stepBox({ ...base, title: esc(`Learn ${++learn}`), side: `<span class="t2side">${esc(progress(s))}</span>`, body: learnRows(s, D, week) });
   }).join('');
 }
 
-// a game waiting for its review is on no step: its own row on top, the one highlighted then (the button is its)
+// a game waiting for its review that is on no step (not one of today's, or a five-minute day): its own row on top, the one highlighted
+// then, as the button is its
+const loose = D => D.next.kind === 'review' && (!D.next.card || D.five.on);
 const LOOK = svg('<circle cx="11" cy="11" r="6"/><path d="M20 20l-4.5-4.5"/>');
-const reviewRow = next => (next.kind !== 'review' ? '' : `<li class="t2step now t2review" data-step="review" aria-current="step"><span class="t2n" data-notr>${LOOK}</span><div class="t2b"><div class="t2t"><h2>${esc(next.label)}</h2></div></div></li>`);
+const reviewRow = D => (!loose(D) ? '' : `<li class="t2step now t2review" data-step="review" aria-current="step"><span class="t2n" data-notr>${LOOK}</span><div class="t2b"><div class="t2t"><h2>${esc(D.next.label)}</h2></div></div></li>`);
 
 /* ---------- Today ---------- */
 // o: { alone (he plays no games online), notices (HTML), learned (days), focus (the week's focus, or ''), stopped, until ('14:20' while a break after a loss runs), tc, week, profileLabel }
@@ -65,14 +67,14 @@ export function todayHtml(D, o) {
   const note = o.stopped ? 'Two losses today. No more rated games.' : held ? `Break after your loss: next rated game after ${o.until}.` : D.note;
   const line = note ? `<p class="t2note">${esc(note)}</p>` : o.focus ? `<p class="t2focus"><span>This week:</span> <b>${esc(o.focus)}</b></p>` : '';
   const steps = five.on
-    ? stepBox({ id: 'five', n: 1, title: esc('5 minutes'), done: five.done, now: next.kind !== 'review', body: row('Two slow positions.', five.done) })
+    ? stepBox({ id: 'five', n: 1, title: esc('5 minutes'), done: five.done, now: !loose(D), body: row('Two slow positions.', five.done) })
     : stepsHtml(D, o);
   const reason = next.kind === 'full' ? `<p class="why"><span>${esc('Only if you have time now.')}</span></p>`
     : next.week ? `<p class="why t2week"><span>${esc("Has this week's structure:")}</span> <span>${esc(next.week)}</span></p>` : why(next.why);
   const quiet = five.on ? (five.done ? quietBtn('See your day', 'daysee') : quietBtn('Full day', 'dayfull')) : five.offer ? quietBtn('Only 5 minutes today', 'dayfive') : '';
   return `<div class="t2" data-page="today" data-next="${next.kind}"><div class="t2head"><h1>Today</h1>${profileButton(o.profileLabel)}</div>
     <div class="t2cols"><div class="t2info">${o.notices || ''}${streak}${line}</div>
-    <div class="t2day"><ol class="t2steps">${reviewRow(next)}${steps}</ol>${quiet}</div>
+    <div class="t2day"><ol class="t2steps">${reviewRow(D)}${steps}</ol>${quiet}</div>
     ${act(mainBtn(next.label), reason)}</div></div>`;
 }
 

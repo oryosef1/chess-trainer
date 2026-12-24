@@ -163,7 +163,7 @@ test('the part in hand says what is left of it, by its time or by the answers st
   assert.equal(html(d).match(/about \d+ min left/g).length, 1);
 });
 
-test('a game waiting for review has its own row on top, and only that row is highlighted', () => {
+test('a waiting review is highlighted where it is: its games step, or a row of its own on top when it is on no card', () => {
   const html = d => todayHtml(d, { tc: '15+10', learned: 0, focus: '', week: null });
   const now = h => [...h.matchAll(/class="t2step[^"]*\bnow\b[^"]*" data-step="(\w+)"/g)].map(m => m[1]);
   const steps = h => [...h.matchAll(/data-step="(\w+)"/g)].map(m => m[1]);
@@ -172,8 +172,8 @@ test('a game waiting for review has its own row on top, and only that row is hig
   assert.equal(steps(h)[0], 'review');
   assert.match(h, /<h2>Review last game<\/h2>/);
   h = html(run({ done: full, learnedAt: at(9), games: [game('a', 10)] }));
-  assert.deepEqual(now(h), ['review']);
-  assert.match(h, /<h2>Review game 1<\/h2>/);
+  assert.deepEqual(now(h), ['games1']); // the game is listed on that card
+  assert.ok(!steps(h).includes('review'));
   h = html(run());
   assert.deepEqual(now(h), ['learn1']);
   assert.ok(!steps(h).includes('review'));
