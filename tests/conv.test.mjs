@@ -188,7 +188,7 @@ test('data/conv-lesson.json: legal examples, the best beats the played move, two
   assert.equal(D.examples.filter(e => e.idea === 5).length, 1);
   for (const e of D.examples) {
     const c = new Chess(e.fen); assert.equal(c.turn(), e.me, e.key);
-    const g = seed.find(x => x.id === e.id); assert.ok(g, 'full game id ' + e.key); assert.ok(g.id.length > 8 && g.url === e.link, e.key);
+    const g = seed.find(x => x.id === e.id); assert.ok(g, 'full game id ' + e.key); assert.ok(g.id.length > 8, e.key); assert.ok(!('opp' in e) && !('link' in e), e.key + ': no opponent name and no game link');
     for (const a of e.accept) assert.ok(new Chess(e.fen).move(a.san), `${e.key}: ${a.san} is legal`);
     const best = e.accept[0], played = new Chess(e.fen).move(e.played);
     assert.ok(played, e.key + ' played is legal'); assert.equal(played.from + played.to + (played.promotion || ''), g.uci[(e.moveNo - 1) * 2 + (e.me === 'b' ? 1 : 0)], e.key + ': it is the move of the game');

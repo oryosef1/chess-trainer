@@ -33,6 +33,12 @@ export const REPCAT = {
   'starter-d': { slot: 'd', tree: 'd', lines: () => ({ P: SB_DPIECES, order: SB_DORDER, name: 'Starter repertoire — Black vs 1.d4', sub: 'Queen\'s Gambit Declined, London-proof', starter: true }) },
 };
 export const SLOTS = ['w', 'e4', 'd'];
+// Gambits to try (docs/specs/2026-12-24-gambits.md): two small White openings next to a 1.e4 repertoire, each off until he starts it and put
+// away again without losing its progress. A profile whose White is a 1.e4 tree may start them (js/app.js mayGambit). Saved as S.meta.gambits = { [id]: { on, at } }, apart from `rep`, so an older version that does not know
+// them keeps the field as it is, and the later of two devices' switches wins (js/merge.js).
+export const GAMBITS = ['evans', 'vienna'];
+export const gambitOn = (gambits, id) => !!(gambits && gambits[id] && gambits[id].on);
+export const setGambit = (gambits, id, on, now = Date.now()) => ({ ...(gambits || {}), [id]: { on: !!on, at: Math.max(now, ((gambits && gambits[id] && gambits[id].at) || 0) + 1) } });
 // does this rep pick any tree of the repertoire? (a profile without one sees no opening trees)
 export const hasRep = rep => !!rep && SLOTS.some(s => !!REPCAT[rep[s]]);
 // -> { [tree key]: { id, on, lines } }: the trees a rep fills, each with its catalogue id, whether it is switched on, and its own lines

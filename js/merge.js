@@ -78,6 +78,8 @@ function mg(path, b, o, t) {
     else out.today = Math.max(num(o.today), num(t.today));
     return out;
   }
+  // a gambit started or put away (js/repcat.js setGambit): one device's whole switch, the later one
+  if (/^gambits\.[^.]+$/.test(path) && isObj(o) && isObj(t)) return num(o.at) >= num(t.at) ? o : t;
   if (/^opReset\.[^.]+$/.test(path) && isObj(o) && isObj(t)) { // an opening started over (js/openreset.js): the later time, whole; the same one brought back on one side stays so
     if (num(o.at) !== num(t.at)) return num(o.at) > num(t.at) ? o : t;
     return o.undone || t.undone ? { ...o, undone: true } : o;

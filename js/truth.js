@@ -1,6 +1,7 @@
 // What the app says about a position must be true on the board (fixes T2-T4, G5, G6 of the 2026-12-17 bug hunt). Pure: chess.js and core.js only.
 import { Chess } from '../lib/chess.js';
 import { PIECE_NAME, captureNet, pvLoss, winFor } from './core.js';
+import { walkPiece, posKey } from './cards.js';
 
 // How a win chance (0..100) is worded.
 export const BANDS = ['winning', 'clearly better', 'a bit better', 'about equal', 'a bit worse', 'clearly worse', 'losing'];
@@ -61,6 +62,20 @@ export function quizPly(moves, from, mine, quiz) {
     if (quiz.options.every(o => legal(i, o))) return i;
   }
   return first;
+}
+
+// A move that answers this very position in another opening of mine: a gambit next to my White lines (2.Nc3 or 4.b4 where those play 2.Nf3 or 4.O-O),
+// or my White lines while a gambit is asked. It is no miss. -> the other tree, or null. One of the two must be a gambit (`gambit: true`).
+export function otherOpening(trees, T, fen, san) {
+  const key = posKey(fen);
+  for (const U of trees) {
+    if (U === T || U.key === T.key || U.side !== T.side || !(T.gambit || U.gambit)) continue;
+    for (const P of U.P) {
+      const i = walkPiece(P).pos.indexOf(key);
+      if (i >= 0 && P.moves.split(' ')[i] === san) return U;
+    }
+  }
+  return null;
 }
 
 // Another line of the tree that plays `san` for me from this very position (a move order the board cannot show), or null. (OP-4)

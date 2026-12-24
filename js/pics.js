@@ -56,7 +56,7 @@ export function crestOf(T) {
   if (k === 'd') return /Gr[uü]nfeld/i.test(n) ? 'grunfeld' : 'slav';
   if (k === 'gr') return 'grunfeld';
   if (k === 'dragon') return 'dragon';
-  if (k === 'white') return 'e4';
+  if (k === 'white' || k === 'evans' || k === 'vienna') return 'e4'; // the gambits are 1.e4 openings too
   if (T.prep || T.slot === 'prep' || k === 'najdorf') return T.side === 'w' ? 'e4' : null;
   return null;
 }

@@ -81,6 +81,11 @@ export function styleFromGames(games, color, moves = 12) {
 }
 
 /* ---------- the trees, merged ---------- */
+// Or's moves at a position of the merged index that a prediction walks: a gambit's move (`extra`) only where nothing else of his answers
+export function ownMoves(e) {
+  const all = [...e.mine], main = all.filter(([, ts]) => ts.some(t => !t.extra));
+  return main.length ? main : all;
+}
 // -> Map(pos -> { mine: Map(san -> [{ key, prep }]), his: [san] }): Or's moves (with the trees that play them) and the replies the trees
 // expect (in tree order), over every tree of that colour
 export function unionIndex(trees) {
@@ -90,7 +95,7 @@ export function unionIndex(trees) {
     const w = walkPiece(P), m = P.moves.split(' ');
     for (let i = 0; i < m.length; i++) {
       const e = at(w.pos[i]);
-      if (isMine(T.side, i)) { const l = e.mine.get(m[i]) || e.mine.set(m[i], []).get(m[i]); if (!l.some(x => x.key === T.key)) l.push({ key: T.key, prep: T.slot === 'prep' }); }
+      if (isMine(T.side, i)) { const l = e.mine.get(m[i]) || e.mine.set(m[i], []).get(m[i]); if (!l.some(x => x.key === T.key)) l.push({ key: T.key, prep: T.slot === 'prep', ...(T.gambit ? { extra: true } : {}) }); }
       else if (!e.his.includes(m[i])) e.his.push(m[i]);
     }
     at(w.pos[m.length]);
@@ -142,7 +147,7 @@ export function predict({ trees, side, book = null, style = null, minN = MIN_N, 
     if (onPath.has(k)) { cuts++; return 0; }
     onPath.add(k); const c0 = cuts;
     const e = idx.get(k); let v = 0;
-    if (c.turn() === side) { if (e && e.mine.size) v = Math.max(...[...e.mine.keys()].map(m => 1 + E(after(c, m), ply + 1))); }
+    if (c.turn() === side) { if (e && e.mine.size) v = Math.max(...ownMoves(e).map(([m]) => 1 + E(after(c, m), ply + 1))); }
     else for (const x of weights(k, e, OTHER).w) if (x.inTree && x.p > 0) v += x.p * (1 + E(after(c, x.san), ply + 1));
     onPath.delete(k);
     if (cuts === c0) memo.set(mk, v);
@@ -154,7 +159,7 @@ export function predict({ trees, side, book = null, style = null, minN = MIN_N, 
   // prep tree's move is valued by the style weights like any other and gets no preference.
   const choose = (c, ply) => {
     const e = idx.get(posKey(c)); if (!e || !e.mine.size) return null;
-    const opts = [...e.mine.entries()].map(([m, ts], i) => ({ m, ts, i, v: 1 + E(after(c, m), ply + 1), prep: ts.some(t => t.prep) }));
+    const opts = ownMoves(e).map(([m, ts], i) => ({ m, ts, i, v: 1 + E(after(c, m), ply + 1), prep: ts.some(t => t.prep) }));
     const best = Math.max(...opts.map(o => o.v)), bestAfter = best - 1;
     const hasData = o => { const at = get(book, posKey(after(c, o.m))); return !!at && Object.values(at.moves).reduce((a, x) => a + x.n, 0) >= minN; };
     const prepOk = o => o.prep && o.v - 1 > 0 && o.v - 1 >= bestAfter / 2 && hasData(o);
@@ -169,7 +174,7 @@ export function predict({ trees, side, book = null, style = null, minN = MIN_N, 
     if (c.turn() === side) {
       const ch = choose(c, ply);
       if (!ch) { lines.push({ san: path, p, end: 'tree', trees: used, prepKeys }); return; }
-      if (choices.length < 200) choices.push({ path, pick: ch.m, opts: [...idx.get(k).mine.entries()].map(([m, ts]) => ({ san: m, v: 1 + E(after(c, m), ply + 1), prep: ts.some(t => t.prep) })) });
+      if (choices.length < 200) choices.push({ path, pick: ch.m, opts: ownMoves(idx.get(k)).map(([m, ts]) => ({ san: m, v: 1 + E(after(c, m), ply + 1), prep: ts.some(t => t.prep) })) });
       const only = ch.ts.every(t => t.prep) ? ch.ts.map(t => t.key) : [];
       walk(after(c, ch.m), [...path, ch.m], p, ply + 1, [...new Set([...used, ...ch.ts.map(t => t.key)])], [...new Set([...prepKeys, ...only])]);
       return;

@@ -37,11 +37,26 @@ const askHtml = q => (q ? `<div class="opask" id="opask" data-prep="${esc(q.id)}
 // the preps put away: closed, at the end of the list. away: [{ id, name }]
 const awayHtml = (away, open) => (away && away.length ? moreHtml(`<div class="list">${away.map(p => `<div class="opaway-row"><a class="item oprow" href="#prep-${esc(p.id)}"><span class="optext"><b data-notr>${esc(p.name)}</b></span></a><button type="button" class="alt" data-back="${esc(p.id)}">${esc(PT.back)}</button></div>`).join('')}</div>`, { id: 'opaway', open, summary: PT.awayHead(away.length) }) : '');
 
-// o: { profileLabel, notices (HTML), ask, away, awayOpen, rows, preps, main: {id,label}|null, reason (HTML), more (HTML), moreOpen }
+// the gambits to try, one quiet group under White's row. One started is an opening's row like any other; one not started is its name and what it is
+// g: { key, route, name, line, row (an openingRow's data, when started) }
+const gambitRow = g => (g.row ? openingRow(g.row) : `<a class="item opgambit" href="#${g.route}" data-gambit="${g.key}"><span class="optext"><b>${esc(g.name)}</b><small>${esc(g.line)}</small></span></a>`);
+const gambitsHtml = list => (list && list.length ? `<section id="opgambits"><h3>Gambits to try</h3>${list.map(gambitRow).join('')}</section>` : '');
+const rowsHtml = (rows, gambits) => { const at = rows.findIndex(r => r.key === 'white') + 1; return rows.slice(0, at).map(openingRow).join('') + gambitsHtml(gambits) + rows.slice(at).map(openingRow).join(''); };
+
+// a gambit not started (or put away): what it is, and the one button that starts it
+// o: { key, title, backLabel, line (its first moves), about: [sentences], lines (how many), kept (the sentence about his saved progress, or ''), main }
+export const gambitStartHtml = o => `<div class="t2 op" data-page="gambit" data-open="${o.key}"><div class="t2head">${backButton(o.backLabel)}<h1>${esc(o.title)}</h1></div>
+  <div class="t2one"><p class="opline">${esc(o.line)}</p>${o.about.map(t => `<p class="opabout">${esc(t)}</p>`).join('')}
+  <p class="opline">${spans([o.lines === 1 ? '1 short line' : `${o.lines} short lines`, o.kept])}</p>
+  ${act({ id: 'gstart', label: o.main }, '')}</div></div>`;
+// (in an opening's More) putting a gambit away
+export const gambitAwayHtml = about => `<section id="gambitaway">${about.map(t => `<p class="note">${esc(t)}</p>`).join('')}<div class="list"><button type="button" class="item" id="gaway"><span class="optext"><b>Put it away</b><small>It leaves your plan. Your progress is kept.</small></span></button></div></section>`;
+
+// o: { profileLabel, notices (HTML), ask, away, awayOpen, rows, gambits, preps, main: {id,label}|null, reason (HTML), more (HTML), moreOpen }
 export function openingsHtml(o) {
   return `<div class="t2 op" data-page="openings"><div class="t2head"><h1>Openings</h1>${profileButton(o.profileLabel)}</div>
     <div class="t2one">${o.notices || ''}${askHtml(o.ask)}
-    <div class="list" id="oprows">${o.rows.map(openingRow).join('')}</div>
+    <div class="list" id="oprows">${rowsHtml(o.rows, o.gambits)}</div>
     <div class="list" id="opopp">${o.preps.map(prepRow).join('')}<a class="item oprow" id="opnext" href="#scout"><span class="optext"><b>Next opponent</b><small>Scout him, or pick a saved one</small></span></a></div>
     ${awayHtml(o.away, o.awayOpen)}
     ${moreHtml(o.more, { open: o.moreOpen })}

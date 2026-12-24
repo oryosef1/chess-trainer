@@ -272,7 +272,7 @@ export function makeSeeUI(env) {
       let clean = true, gave = false, lastShown = '';
       const list = () => shown.map((m, i) => B.moveLabel(steps[i].ply, m)).join(' ');
       const draw = (msg = '') => {
-        card(s, { prompt: esc(T.recite), extra: `<p class="soft">${esc(T.youPlay(l.side))}</p><p class="seeml" dir="ltr"><bdi data-notr>${esc(list())}</bdi></p>${lastShown}`, opts: false, pick: true });
+        card(s, { prompt: esc(T.recite), extra: `<p class="soft"><span>${esc(T.youPlay(l.side))}</span>${l.opening ? ` <b class="seeopening">${esc(l.opening)}</b>` : ''}</p><p class="seeml" dir="ltr"><bdi data-notr>${esc(list())}</bdi></p>${lastShown}`, opts: false, pick: true });
         if (msg) say(msg, 'bad');
       };
       for (const st of steps) {
@@ -280,7 +280,14 @@ export function makeSeeUI(env) {
         draw();
         const accept = new Set(env.accept(l, c.fen())); accept.add(st.san);
         s.qStart = Date.now();
-        const r = await askMove(s, { chess: c, giveLabel: T.giveUp, maxIll: Infinity, orient: l.side, expect: st.san }); if (!alive(s.sid)) return;
+        let r;
+        for (;;) {
+          r = await askMove(s, { chess: c, giveLabel: T.giveUp, maxIll: Infinity, orient: l.side, expect: st.san }); if (!alive(s.sid)) return;
+          // the move of my other opening from here (a gambit beside my White lines): not a miss, he says again
+          const other = !r.gave && !accept.has(r.move.san) && env.other && env.other(l, c.fen(), r.move.san);
+          if (!other) break;
+          draw(); $('#msg').className = 'msg warn'; $('#msg').innerHTML = `<span>That move is from your other opening:</span> <b>${esc(other)}</b><span>. Try again.</span>`;
+        }
         if (r.gave) { gave = true; clean = false; break; }
         const right = accept.has(r.move.san);
         if (s.qPeeks) clean = false;

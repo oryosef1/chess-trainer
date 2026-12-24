@@ -47,6 +47,12 @@ follow lines: after a line is learned or reviewed, at most one due surprise that
 (`followUp`, `S.meta.daily.surFollow`); nothing counts them as due anywhere, and `#surprise` still asks all due ones. Tests: `tests/openpage.test.mjs`,
 `e2e/openings4.mjs` (`CT_E2E=openings4`, needs `CT_BACKUP`; `CT_SHOTS=<dir>` saves every screen).
 
+Gambits to try (spec: `docs/specs/2026-12-24-gambits.md`): the Evans (`js/evans.js`) and the Vienna (`js/vienna.js`; Hebrew of both in
+`js/i18n-he-gambits.js`) are two small White openings under White on the Openings page, each off until started (`S.meta.gambits`). Where one has
+another move than White's lines, a drill says which opening is asked and the other move is not a miss; a game check counts both as book
+(`otherOpening` in `js/truth.js`). Check them like the other trees: `tools/check.py js/evans.js EPIECES w --sf --depth 22 --ends --json
+tests/fixtures/evans-check.json` (the Vienna: `js/vienna.js VPIECES`, `vienna-check.json`). Tests: `tests/gambits.test.mjs`, `e2e/gambits.mjs`.
+
 Starting an opening over ("Start over" under More; `js/openreset.js`, wiring in `js/app.js` under "an opening started over", `tests/openreset.test.mjs`,
 `e2e/openreset.mjs`): the picked openings lose their learned lines and move cards. `S.meta.opReset[<tree>] = { at, start, undone }` is the record (the key ends in
 `-s` for the starter repertoire); anything of that opening learned at or before `at` is dropped on every device (`applyResets`, `pruneResets`), in memory only, so

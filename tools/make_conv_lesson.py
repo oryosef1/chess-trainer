@@ -103,7 +103,7 @@ def main():
             bb = b.copy()
             for m in best['pv'][:6]:
                 line.append(bb.san(m)); bb.push(m)
-            row = {'key': key, 'idea': idea, 'id': g['id'], 'link': g.get('url'), 'opp': g['opp'], 'moveNo': mv, 'me': col, 'fen': b.fen(), 'prev': g['san'][ply - 1], 'prevUci': g['uci'][ply - 1], 'refute': refute,
+            row = {'key': key, 'idea': idea, 'id': g['id'], 'moveNo': mv, 'me': col, 'fen': b.fen(), 'prev': g['san'][ply - 1], 'prevUci': g['uci'][ply - 1], 'refute': refute,
                    'played': played_san, 'playedWin': round(pw, 1), 'accept': [{'san': s, 'win': round(l['win'], 1)} for s, l in zip(sans, accept)], 'line': line}
             if key == 'safe2':
                 row['many'] = sum(1 for l in L if l['win'] >= 90)
