@@ -112,6 +112,29 @@ export function barFit(root) {
   }
 }
 
+/* ---------------- a button that turns into another one ---------------- */
+// Where a button stood, another one comes up (Next move -> Next, Skip -> Next, Hint -> Show the move): for a moment it takes no tap,
+// so the second of two quick taps doesn't press what he never read. A Next that just appeared waits too, wherever it is. Only the
+// pointer waits: keys and el.click() go through, and a test's click waits as a finger would.
+const BAR_BUTTONS = ':is(#act, #actions, .actions) button, #nx, #next', HOLD = 350;
+export function barGuard(root) {
+  let was = [], gone = []; // the buttons on screen at the last change, and the ones that left in the last moment
+  const over = (o, r) => { const x = r.left + r.width / 2, y = r.top + r.height / 2; return x >= o.r.left && x <= o.r.right && y >= o.r.top && y <= o.r.bottom; };
+  new MutationObserver(() => {
+    const t = performance.now(), now = [];
+    for (const el of root.querySelectorAll(BAR_BUTTONS)) { const r = el.getBoundingClientRect(); if (r.width) now.push({ el, name: `${el.id}|${el.textContent}`, r }); }
+    gone = [...gone.filter(o => t - o.t < HOLD), ...was.filter(o => !now.some(b => b.el === o.el && b.name === o.name)).map(o => ({ ...o, t }))];
+    for (const b of now) {
+      if (was.some(o => o.el === b.el && o.name === b.name)) continue;
+      const under = [...was, ...gone].filter(o => over(o, b.r));
+      const changed = under.length && !under.some(o => o.name === b.name); // (the same button drawn again takes every tap)
+      if (!changed && !((b.el.id === 'nx' || b.el.id === 'next') && !was.some(o => o.el === b.el))) continue;
+      b.el.style.pointerEvents = 'none'; clearTimeout(b.el.holdT); b.el.holdT = setTimeout(() => { b.el.style.pointerEvents = ''; }, HOLD);
+    }
+    was = now;
+  }).observe(root, { childList: true, subtree: true, characterData: true, attributes: true, attributeFilter: ['hidden'] });
+}
+
 /* ---------------- the screen ---------------- */
 // header: the top bar; before: what stands above the board on every state; nav: the step buttons under it; extra: above the task
 export const bsHtml = (header, { before = '', nav = '', extra = '', small = '' } = {}) => `${header}<div class="boardwrap">${before}<div class="board" id="b"></div>${nav}</div>

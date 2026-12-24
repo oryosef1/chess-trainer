@@ -13,7 +13,7 @@ import { weekOf, weekAt, argOfKey, keyOfArg, weekGames, roastWeek, labelsOf, lab
 import { stat as RSTAT } from './roasttext.js';
 import { classifyGame, classifyGameAsync, setFensFrom, recheckPlies, fensOf, goodMoves, uciToSan, pvToSan, winFor, resultScore, KINDS, nullMoveFen, PIECE_NAME, pvLoss, pvGain, evalText, attacksFrom, CLSV, wantGame, threefold, captureNet, takenOf, RECHECK_RULE, creditOf, spotKey, replayLine } from './core.js';
 import { keyReview } from './keyrevui.js'; // the game review's start, key moments and end (js/keyrevui.js)
-import { bsHtml, bsSet, btns, showLine, menuHtml, installMenu, barFit, barPlace, moveSay, solveSay, oneSentence, concrete, menuAdd, moreBox, wireMore, onMore, oneLine, words } from './bscreen.js';
+import { bsHtml, bsSet, btns, showLine, menuHtml, installMenu, barFit, barPlace, moveSay, solveSay, oneSentence, concrete, menuAdd, moreBox, wireMore, onMore, oneLine, words, barGuard } from './bscreen.js';
 import { dropLine, dangerOf, winningWords, refuteOk, quizPly, otherLineWith } from './truth.js';
 import { ANAV, repairGame } from './pv.js';
 import { narrate, explain, explainBetter, lessBest, whyNotText, tellsWhy } from './explain.js';
@@ -11545,14 +11545,7 @@ async function bootWarm(rep, url) {
     try { localStorage.setItem('boardSize2', size); } catch (err) { /* no storage */ }
   });
   new MutationObserver(() => setSize(size)).observe(view, { childList: true });
-  // a Next button that just appeared under your finger waits a moment, so a double tap doesn't skip the explanation
-  new MutationObserver(muts => {
-    for (const m of muts) for (const n of m.addedNodes) {
-      if (!(n instanceof Element)) continue;
-      const bs = n.matches && n.matches('#nx, #next, #again') ? [n] : n.querySelectorAll ? [...n.querySelectorAll('#nx, #next')] : [];
-      for (const b of bs) { b.style.pointerEvents = 'none'; setTimeout(() => { b.style.pointerEvents = ''; }, 450); }
-    }
-  }).observe(view, { childList: true, subtree: true });
+  barGuard(document.body); // a button that turns into another one ignores the pointer for a moment (js/bscreen.js)
   new MutationObserver(deskAttach).observe(view, { childList: true }); // session (a top bar: a training screen) or, on a computer, a list and its detail
   new MutationObserver(deskOneMain).observe(view, { childList: true, subtree: true, attributes: true, attributeFilter: ['hidden', 'disabled', 'open'] });
   // tapping the tab of the page you're already on (or a link to it) still opens it fresh
