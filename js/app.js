@@ -1699,7 +1699,7 @@ function lastGameUnreviewed() {
   return g && !PL.reviewsItself(g) && !(S.reviews[g.id] && S.reviews[g.id].done) ? g : null;
 }
 // one real rook ending a day in the Endgames block (learning review, finding 11): while one is left that he has not passed
-const rookToday = () => (daily().rookend || (ROOKEND && ROOKEND.every((_, i) => (S.meta.rookDone || []).includes(i))) ? 0 : 1);
+const rookToday = () => (daily().rookend || daily().rookSkip || (ROOKEND && ROOKEND.every((_, i) => (S.meta.rookDone || []).includes(i))) ? 0 : 1);
 // the placement test (docs/specs/2026-12-19-today-plan.md D3 (8)): once, while 5 or more lessons of puzzles are untouched
 const placeNow = () => (S.meta.placeDone || !S.games.length ? [] : PL.placeLessons(LESSONS, lessonItem));
 const newLessonsN = () => LESSONS.filter(L => !lessonItem(L) && !L.calc).length;
@@ -3110,11 +3110,11 @@ function pickReply(res, fen, lvKey = level()) {
 // from: { start, moves } leading to startFen (the game from move 1, for "Analyze from here"; else the analysis starts at startFen)
 // reply(fen, res) -> uci | null: the opponent's move from elsewhere first (a prep's spar: his own moves), else the level's. limit(rec) -> the
 // exam's end as a count of his moves, asked after each of them (a prep's spar: 8 after the game leaves the prep's lines); maxMoves still caps it.
-function playOut({ startFen, color, lastUci = null, title = 'Play it out', onExit, goal = null, strength = null, exitLabel = 'Done', exam = false, maxMoves = Infinity, onDone = null, countText = null, from = null, reply: replyFn = null, limit = null, saved = [], onMoves = null }) {
+function playOut({ startFen, color, lastUci = null, title = 'Play it out', onExit, goal = null, strength = null, exitLabel = 'Done', skipLabel = null, exam = false, maxMoves = Infinity, onDone = null, countText = null, from = null, reply: replyFn = null, limit = null, saved = [], onMoves = null }) {
   const lvk = () => strength || level();
   const maxNow = () => (limit && maxMoves !== Infinity ? Math.min(maxMoves, limit(rec)) : maxMoves);
   const f0 = startFen.split(' '), rec = { color, startPly: (Math.max(1, parseInt(f0[5], 10) || 1) - 1) * 2 + (f0[1] === 'b' ? 1 : 0), plies: [] };
-  let examDone = false, streak = 0, unlimited = false;
+  let examDone = false, streak = 0, unlimited = false, judged = false; // judged: there was a result, so leaving is no longer a skip (skipLabel)
   // exam: the end, and the way on
   const examEnd = why => {
     if (examDone) return; examDone = true; ended = true; busy = false; board.disable(); delete document.body.dataset.poReady;
@@ -3150,7 +3150,7 @@ function playOut({ startFen, color, lastUci = null, title = 'Play it out', onExi
     <details class="rvfold oppfold" ${strength ? 'hidden' : ''}><summary><span>Opponent:</span> <b id="oppnow">${LEVELS[level()].label}</b> <span class="rvfa" aria-hidden="true">▾</span></summary>
     <div class="chips" role="group" aria-label="Opponent strength">${Object.entries(LEVELS).filter(([k]) => k !== 'coach' && k !== 'club' && !HU.isHuman(k)).map(([k, v]) => `<button type="button" data-lv="${k}" class="${k === level() ? 'on' : ''}">${v.label}</button>`).join('')}</div>
     <div class="chips" role="group" aria-label="Plays like a human"><small class="soft" style="align-self:center">Plays like a human:</small>${HU.HUMAN_CHIPS.map(l => `<button type="button" data-lv="${HU.humanKey(l)}" class="${HU.humanKey(l) === level() ? 'on' : ''}">${l}</button>`).join('')}</div></details>`;
-  $('#actions').innerHTML = exam ? `<button type="button" id="exit">${esc(exitLabel)}</button>` : `${goal && goal.type === 'hold' ? '' : '<button type="button" class="alt" id="undo">Undo</button>'}<button type="button" class="alt" id="restart">Restart</button><button type="button" id="exit">${esc(exitLabel)}</button>`;
+  $('#actions').innerHTML = exam ? `<button type="button" id="exit">${esc(exitLabel)}</button>` : `${goal && goal.type === 'hold' ? '' : '<button type="button" class="alt" id="undo">Undo</button>'}<button type="button" class="alt" id="restart">Restart</button><button type="button" ${skipLabel ? 'class="alt" ' : ''}id="exit">${esc(skipLabel || exitLabel)}</button>`;
   for (const b of $('#exp').querySelectorAll('[data-lv]')) b.onclick = () => {
     S.meta.oppLevel = b.dataset.lv; saveMeta();
     if (HU.isHuman(b.dataset.lv)) HU.humanPreload(HU.humanLevel(b.dataset.lv)); // the 1.3 MB net starts downloading now
@@ -3173,6 +3173,7 @@ function playOut({ startFen, color, lastUci = null, title = 'Play it out', onExi
   const setBar = line => { const w = winFor(line, color); if (!$('#evw')) return w; $('#evw').style.width = Math.round(w) + '%'; $('#evt').textContent = `${Math.round(w)}% for you`; return w; };
   const finish = (won, text) => {
     ended = true; board.disable();
+    if (skipLabel && !judged) { judged = true; const b = $('#exit'); b.textContent = exitLabel; b.classList.remove('alt'); }
     if (won) sfx.good(); else sfx.bad();
     say(text, won ? 'ok' : 'bad');
     if (!won && lastPair && $('#undo')) {
@@ -3467,7 +3468,7 @@ function playOut({ startFen, color, lastUci = null, title = 'Play it out', onExi
     }
   };
   if ($('#restart')) $('#restart').onclick = async () => { if (busy) return; goal = goal0; hold = null; holdLog = []; hist.length = 1; await resume(); };
-  $('#exit').onclick = () => { if (exam) { if (busy || examDone || !mine) return; return examEnd('stop'); } exited = true; board.onMove = null; board.disable(); onExit(); };
+  $('#exit').onclick = () => { if (exam) { if (busy || examDone || !mine) return; return examEnd('stop'); } exited = true; board.onMove = null; board.disable(); onExit(judged); };
   // (the sentence apart from the browser's error, so the sentence has its Hebrew and the error stays as it came)
   engine.start().then(() => { if (!exited && $('#msg')) return resume(); }).catch(err => { const m = $('#msg'); if (!m) return; m.className = 'msg bad'; m.innerHTML = `<span>The engine could not start:</span> <span data-notr>${esc(err.message)}</span>`; });
 }
@@ -6146,8 +6147,9 @@ function rookPlay(all, i) {
     <section class="panel"><p class="prompt" id="prompt"></p><p class="msg" id="msg"></p><div id="exp" class="explain"></div>
     <p class="note"><span>${x.goal === 'convert' ? CT.rookNote : 'You are worse. Hold for 30 moves without dropping below 25%.'}</span> <span>${esc(ROOK_RULES)}</span></p><div class="row" id="actions"></div></section>`;
   board = new Board($('#b'), { fen: x.fen, orientation: x.me });
-  playOut({ startFen: x.fen, color: x.me, title: x.goal === 'convert' ? CT.holdPrompt : 'Your move: hold it', strength: x.goal === 'convert' ? null : 'full', exitLabel: fromPlan ? 'Next in plan' : 'Next',
-    onExit: () => { played(); if (fromPlan) { S.autoNext = true; return go('today'); } const all2 = all, done = new Set(S.meta.rookDone || []); const nx = all2.findIndex((_, j) => j > i && !done.has(j)); go(nx >= 0 ? 'rookend-' + nx : 'rookend'); },
+  playOut({ startFen: x.fen, color: x.me, title: x.goal === 'convert' ? CT.holdPrompt : 'Your move: hold it', strength: x.goal === 'convert' ? null : 'full', exitLabel: fromPlan ? 'Next in plan' : 'Next', skipLabel: 'Skip',
+    // Skip (no result yet) counts nothing; inside the plan the step is dropped for today, or "next" would open the same position again
+    onExit: judged => { if (fromPlan) { if (!judged) { daily().rookSkip = 1; saveMeta(); } S.autoNext = true; return go('today'); } const all2 = all, done = new Set(S.meta.rookDone || []); const nx = all2.findIndex((_, j) => j > i && !done.has(j)); go(nx >= 0 ? 'rookend-' + nx : 'rookend'); },
     // a convert position is played as the hold goal (data/rookend.json is unchanged): the position counts once he has kept the win for 10 moves
     goal: { type: x.goal === 'convert' ? 'hold' : x.goal, max: x.goal === 'draw' ? 30 : 40,
       onHold: pass => { played(); if (pass) { S.meta.rookDone = [...new Set([...(S.meta.rookDone || []), i])]; addXP(20, 'rook ending'); saveMeta(); } },
