@@ -6,7 +6,7 @@
 --on-fill:#ffffff;--on-fill-ink:#14201a;--black:#000000;--dot-w:#ffffff;--dot-b:#222222;
 --bt-green-l:#eeeed2;--bt-green-d:#769656;--bt-brown-l:#f0d9b5;--bt-brown-d:#b58863;--bt-blue-l:#dee3e6;--bt-blue-d:#8ca2ad;--bt-grey-l:#e4e4e0;--bt-grey-d:#9a9a94;
 --ev-dark:#3a423c;--ev-light:#f4f4ef;--ev-area:#f1f1ec;--ev-mid:#8a948c;--ev-ring:light-dark(#3a423c,#55605a);
---rb-cover:#1d5a33;--rb-worst:#8e1f1a;--rb-fast:#8a4b00;--rb-thrown:#5b2a86;--rb-miss:#0f5f6e;--rb-tilt:#7a2150;--rb-opening:#5a4313;--rb-trend:#2a3f7a;--rb-fix:#22262b;--rg-good:#a5f2bc;--rg-bad:#ffbdb3}
+--rb-cover:#1d5a33;--rb-worst:#8e1f1a;--rb-fast:#8a4b00;--rb-thrown:#5b2a86;--rb-miss:#0f5f6e;--rb-tilt:#7a2150;--rb-opening:#5a4313;--rb-trend:#2a3f7a;--rb-fix:#22262b;--rg-good:#a5f2bc;--rg-bad:#ffbdb3;--key-blue:#1557e0;--key-frame:#ffffff}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
 html{-webkit-tap-highlight-color:transparent;background:var(--band)}
@@ -158,6 +158,8 @@ body.session #act > a,body.session #actions > a{display:flex}body.session #act >
 .cm-chessboard .markers use.marker.mk-sel{fill:var(--mk-sel);opacity:var(--mk-sel-op)}
 .cm-chessboard .markers use.marker.mk-hint{fill:var(--mk-hint);opacity:var(--mk-hint-op)}
 .cm-chessboard .markers use.marker.mk-zone{fill:var(--mk-zone);opacity:var(--mk-zone-op)}
+/* the endgame lessons say "the blue squares": one fixed blue with a white frame, on every set (hint and last-move tints have no frame) */
+.cm-chessboard .markers use.marker.mk-key{fill:var(--key-blue);opacity:.6;stroke:var(--key-frame);stroke-width:2.5px;paint-order:fill stroke}
 .cm-chessboard .markers use.marker.mk-check{fill:var(--mk-check);opacity:var(--mk-check-op);shape-rendering:var(--mk-render)}
 .cm-chessboard .markers use.marker:is(.mk-dot,.mk-cap,.marker-circle-success,.marker-circle-danger,.marker-circle-info,.marker-circle-warning){fill:var(--k);color:var(--k);stroke:var(--mk-halo);stroke-width:calc(var(--mk-halo-w) * 1px);paint-order:stroke fill;stroke-linejoin:round;shape-rendering:var(--mk-render)}
 /* the glow (--mk-fx, one drop-shadow in the mark's own colour) on rings and the check only: never on move dots (a queen shows 27 of them) */

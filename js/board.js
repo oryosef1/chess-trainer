@@ -62,6 +62,7 @@ const MK = {
   check: { class: 'mk-check', slice: 'markerCircleFilled' },
   hint: { class: 'mk-hint', slice: 'markerSquare' },
   zone: { class: 'mk-zone', slice: 'markerSquare' },
+  key: { class: 'mk-key', slice: 'markerSquare' }, // the endgame lessons' squares: their words say blue, so blue on every set
 };
 const ARROWS = {
   success: { class: 'ar-good' }, good: { class: 'ar-good' }, danger: { class: 'ar-bad' }, bad: { class: 'ar-bad' },

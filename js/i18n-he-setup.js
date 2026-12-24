@@ -1,0 +1,26 @@
+// Hebrew for the set-up screen (js/setupview.js, js/setup.js). Keys are the English as js/i18n.js looks them up (piece names and numbers masked).
+export const HE_SETUP = {
+  'Open one of my games': 'פתח משחק שלי',
+  'Paste a position (FEN) or a game (PGN)': 'הדבק עמדה (FEN) או משחק (PGN)',
+  'A game: it opens at its last move.': 'משחק: הוא ייפתח במסע האחרון.',
+  'A game with side lines: it opens at its last move.': 'משחק עם קווים צדדיים: הוא ייפתח במסע האחרון.',
+  'Eraser': 'מחק',
+  // a row of "Open one of my games": the date, then how it ended for him
+  '⟦0⟧ · won': '⟦0⟧ · ניצחון', '⟦0⟧ · lost': '⟦0⟧ · הפסד', '⟦0⟧ · draw': '⟦0⟧ · תיקו',
+  'White ⟦0⟧': '⟦0⟧ של הלבן',
+  'Black ⟦0⟧': '⟦0⟧ של השחור',
+  'White has no ⟦0⟧.': 'ללבן אין ⟦0⟧.',
+  'Black has no ⟦0⟧.': 'לשחור אין ⟦0⟧.',
+  'White has more than one ⟦0⟧.': 'ללבן יש יותר מ⟦0⟧ אחד.',
+  'Black has more than one ⟦0⟧.': 'לשחור יש יותר מ⟦0⟧ אחד.',
+  'A ⟦0⟧ can\'t stand on the first or last rank.': '⟦0⟧ לא יכול לעמוד בשורה הראשונה או האחרונה.',
+  'White has more than ⟦0⟧ pieces.': 'ללבן יש יותר מ־⟦0⟧ כלים.',
+  'Black has more than ⟦0⟧ pieces.': 'לשחור יש יותר מ־⟦0⟧ כלים.',
+  'White has more than ⟦0⟧ pawns.': 'ללבן יש יותר מ־⟦0⟧ רגלים.',
+  'Black has more than ⟦0⟧ pawns.': 'לשחור יש יותר מ־⟦0⟧ רגלים.',
+  'The two kings can\'t stand next to each other.': 'שני המלכים לא יכולים לעמוד זה ליד זה.',
+  'This position can\'t happen in a game.': 'עמדה כזאת לא יכולה להיווצר במשחק.',
+  'Both kings are in check, which can\'t happen.': 'שני המלכים בשח, וזה לא יכול לקרות.',
+  'White is in check, so it can\'t be Black\'s move.': 'הלבן בשח, ולכן זה לא יכול להיות התור של השחור.',
+  'Black is in check, so it can\'t be White\'s move.': 'השחור בשח, ולכן זה לא יכול להיות התור של הלבן.',
+};

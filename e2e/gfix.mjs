@@ -77,7 +77,7 @@ export async function gfix({ url, browser }) {
     }
     if (on('G9')) {
       await go(page, 'analysis', 2500);
-      await page.click('#apos'); await sleep(page, 300); await page.click('#pstart'); await sleep(page, 800);
+      await page.click('#apos'); await sleep(page, 300); await page.click('#pstart'); await page.click('#pset'); await sleep(page, 800);
       await page.waitForSelector('#lines [data-l="0"]', { timeout: 90000 });
       await mv(page, 'g1', 'h3');
       await page.waitForSelector('#b .rvbadge', { timeout: 90000 }); await sleep(page, 1500);
