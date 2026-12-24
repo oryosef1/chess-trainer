@@ -190,7 +190,11 @@ export async function openRvMore(page) { if (await page.$('.rvmorefold:not([open
 // Clicks `sel` as a finger would on a phone whose pinned board covers the top of the page and whose bar covers its bottom: the element is first put at
 // two thirds of the screen (the page's own scrolling heuristics of a click try the top and the bottom edge, which are both covered there).
 export const clickBand = async (page, sel) => { await page.evaluate(q => { const b = document.querySelector(q); if (b) window.scrollTo(0, b.getBoundingClientRect().top + scrollY - innerHeight * 0.66); }, sel); await page.waitForTimeout(300); await page.click(sel); };
-export const clickLine = page => clickBand(page, '#lines [data-l="0"]'); // the analysis board's first engine line
+// the analysis board's first engine line, played; on a phone the one line first opens the three (a tap on it)
+export const clickLine = async page => {
+  if (await page.$('#lines.one [data-l="0"]')) { await clickBand(page, '#lines [data-l="0"]'); await page.waitForSelector('#lines:not(.one) [data-l="0"]'); }
+  return clickBand(page, '#lines [data-l="0"]');
+};
 
 // a top-bar button, wherever it is now: one that sits in the "..." menu gets the menu opened first
 export async function barClick(page, sel, { tap = false, ...opt } = {}) {

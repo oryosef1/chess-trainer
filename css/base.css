@@ -342,6 +342,22 @@ body.tx-l .prompt{font-size:calc(20px*var(--desk-scale,1))}body.tx-l .item b,bod
 .moves .rvvar button.rvm{min-height:34px;padding:0 7px;font-size:calc(14px*var(--desk-scale,1))}
 .rvvar .rvp{padding:0 1px;font-weight:700;font-size:calc(15px*var(--desk-scale,1))}
 .moves .rvvar button.rvx{min-width:34px;min-height:34px;padding:0;color:var(--soft);font-size:calc(19px*var(--desk-scale,1));line-height:1}
+/* the analysis board on a phone: the number, the moves (one line, variations in brackets along it) and the engine's best move stay put under
+   the board; the coach card after them grows and shrinks with its words */
+.ana1 .moves,.ana1 .moves.rvhas{flex-wrap:nowrap;overflow-x:auto;overflow-y:hidden;max-height:none;min-height:44px;align-items:center;scrollbar-width:none;padding:2px 0 6px;scroll-snap-type:x proximity}
+.ana1 .moves::-webkit-scrollbar{display:none}
+.ana1 .moves:empty{display:none}
+.ana1 #mvempty{margin:0;min-height:44px;display:flex;align-items:center}
+.ana1 #mvempty[hidden]{display:none}
+.ana1 .rvvar{flex:0 0 auto;flex-wrap:nowrap;margin:0 4px}
+.ana1 #lines{min-height:46px;margin:0 0 8px}
+.ana1 #lines.one .item{min-height:46px;padding-block:4px}
+.ana1 #lines > .note{display:flex;align-items:center;height:46px;margin:0;padding-block:0!important;box-sizing:border-box} /* ("Thinking" is as tall as the line) */
+.ana1 #lines.one .item > span:not(.tag){min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+html.rtl .ana1 #lines.one .item > span:not(.tag){unicode-bidi:isolate;text-align:left} /* (moves run left to right after the Hebrew label, not before it) */
+.ana1 #lines.one em{font-style:normal;color:var(--soft);font-size:calc(14px*var(--desk-scale,1))}
+.ana1:not(.lopen) #lh{display:none}
+.ana1 #lh{margin-top:0!important}
 .rvcoach .rvlt{font-weight:500;color:var(--soft);font-size:calc(14px*var(--desk-scale,1))}
 .rvhint{margin:6px 0 0}
 

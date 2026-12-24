@@ -13,6 +13,13 @@ const state = page => page.evaluate(() => ({ label: document.querySelector('#b .
   arrow: !!document.querySelector('#b g.arrow.ar-good'), icons: document.querySelectorAll('#mv .lb').length, moves: document.querySelectorAll('#mv > button').length, vmoves: document.querySelectorAll('#mv .rvvar .rvm').length, cur: (() => { const c = document.querySelector('#mv .cur'); return c ? c.dataset.i || c.dataset.v.split(':')[1] : null; })(),
   graph: !!document.querySelector('#rv-graph:not([hidden]) svg polygon'), badgeIn: (() => { const b = document.querySelector('#b .rvbadge')?.getBoundingClientRect(), r = document.querySelector('#b')?.getBoundingClientRect(); return !!b && !!r && b.left >= r.left && b.right <= r.right + 1 && b.top >= r.top && b.bottom <= r.bottom; })() }));
 
+// where the board and what he reads after every move are, at the top of the page; floor: what the bar at the bottom leaves in view
+const spots = page => page.evaluate(() => { window.scrollTo(0, 0);
+  const r = q => { const e = document.querySelector(q); if (!e || !e.getClientRects().length) return null; const b = e.getBoundingClientRect(); return [Math.round(b.left), Math.round(b.top), Math.round(b.width), Math.round(b.bottom)]; };
+  return { board: r('#b'), ev: r('#evrow'), mv: r('#mv'), line: r('#lines'), coach: r('#coach'), floor: Math.round(Math.min(innerHeight, document.querySelector('#aact').getBoundingClientRect().top)) }; });
+const inView = (s, keys) => keys.every(k => s[k] && s[k][1] >= s.board[1] && s[k][3] <= s.floor);
+const same = (...a) => a.every(x => JSON.stringify(x) === JSON.stringify(a[0]));
+
 export async function analysis({ url, browser }) {
   const backup = process.env.CT_BACKUP && existsSync(process.env.CT_BACKUP) ? process.env.CT_BACKUP : null;
   const rows = [], fails = [], times = [];
@@ -34,8 +41,10 @@ export async function analysis({ url, browser }) {
       await page.click('#apos'); await sleep(page, 300); await page.fill('#pfen', FEN); await page.click('#pset'); await sleep(page, 800);
       const info = await page.evaluate(async () => { const E = await import('./js/engine.js'); return { budget: E.budget('quick'), ...E.deviceInfo() }; });
       console.log(dev, 'engine', JSON.stringify(info));
+      const at0 = phone ? await spots(page) : null;
       const t0 = Date.now();
       await mv(page, 'g8', 'f6');
+      await sleep(page, 300); const at1 = phone ? await spots(page) : null; // (while the engine thinks)
       const l1 = await badge(page); times.push(Date.now() - t0);
       let st = await state(page);
       check(dev, 'a blunder is labelled Blunder: badge in the square, heading, green arrow, icon in the move list', l1 === 'blunder' && st.badgeIn && st.arrow && st.icons === 1 && (en ? /Nf6 is a blunder/.test(st.head) && /Best was/.test(st.coach) : /[֐-׿]/.test(st.head)), JSON.stringify(st).slice(0, 220));
@@ -46,8 +55,18 @@ export async function analysis({ url, browser }) {
       if (phone) { const s = await noHorizontalScroll(page); check(dev, 'no horizontal scroll', s.ok, `${s.scrollWidth}>${s.clientWidth}`); }
       // the best move: the engine's suggestion for White (Qxf7#)
       await page.waitForSelector('#lines [data-l="0"]', { timeout: 90000 });
+      if (phone) { // evaluation, moves and the engine's line stay put under the board; the coach card comes after them
+        const at2 = await spots(page);
+        check(dev, 'after a long comment the evaluation, the moves and the engine line are in view, above the coach card', inView(at2, ['ev', 'mv', 'line']) && at2.ev[3] <= at2.mv[1] && at2.mv[3] <= at2.line[1] && at2.line[3] <= at2.coach[1], JSON.stringify(at2));
+        check(dev, 'the board and the engine line do not move: before the move, while the engine thinks, after the comment', same(at0.board, at1.board, at2.board) && same(at0.line, at1.line, at2.line), JSON.stringify([at0.line, at1.line, at2.line, at0.board, at2.board]));
+        const n = await page.$$eval('#lines [data-l]', a => a.length);
+        await page.click('#lines [data-l="0"]'); await page.waitForSelector('#lines [data-l="1"]', { timeout: 90000 }).catch(() => {});
+        const open = await page.evaluate(() => ({ lines: document.querySelectorAll('#lines [data-l]').length, moves: document.querySelectorAll('#mv > button').length }));
+        check(dev, 'the engine line is one line; a tap on it opens the lines and plays nothing', n === 1 && open.lines > 1 && open.moves === 1, JSON.stringify([n, open]));
+      }
       const more = await page.evaluate(() => document.querySelector('#morel')?.getBoundingClientRect().height || 0);
       check(dev, 'the show-more-lines button is at least 40 px high', more >= 39.5, String(more));
+      if (phone) { await page.click('#morel'); await page.waitForSelector('#lines.one [data-l="0"]', { timeout: 90000 }); }
       const t1 = Date.now(); await clickLine(page);
       await page.waitForFunction(() => document.querySelector('#b .rvbadge')?.dataset.label !== 'blunder', null, { timeout: 90000 }); times.push(Date.now() - t1);
       st = await state(page);
@@ -66,6 +85,14 @@ export async function analysis({ url, browser }) {
       await page.mouse.click(gb.x + gb.width * 0.25, gb.y + 20); await sleep(page, 900); st = await state(page);
       check(dev, 'a tap on the graph jumps to that move', st.cur === '1', JSON.stringify(st).slice(0, 120));
       // from a review's "Analyze here", then play on
+      if (phone) { // a phone on its side: the same order, in the column beside the board
+        await page.setViewportSize({ width: 844, height: 390 }); await go(page, 'today', 500); await go(page, 'analysis', 800);
+        await page.click('#apos'); await sleep(page, 300); await page.fill('#pfen', FEN); await page.click('#pset'); await sleep(page, 800);
+        await mv(page, 'g8', 'f6'); await badge(page); await page.waitForSelector('#lines [data-l="0"]', { timeout: 90000 }); await sleep(page, 500);
+        const at = await spots(page);
+        check(dev, 'on a phone on its side the evaluation, the moves and the engine line are in view', inView(at, ['ev', 'mv', 'line']), JSON.stringify(at));
+        await page.setViewportSize({ width: 390, height: 844 }); await go(page, 'today', 500); await go(page, 'analysis', 800);
+      }
       if (backup && en) {
         const rid = await page.evaluate(() => window.__ct.S.games[0].rid);
         await go(page, 'game-' + rid + '-full', 2500); await page.click('#rv-start'); await sleep(page, 900); await tapMore(page, '#analyze'); await sleep(page, 1500);

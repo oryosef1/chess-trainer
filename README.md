@@ -123,7 +123,9 @@ Clean runs (spec: `docs/specs/2026-12-24-remembering-openings.md`): the day's re
 
 "What people play here" (spec: `docs/specs/2026-12-19-opening-explorer.md`): a month of lichess games (CC0) as static shards in `data/explorer/`, read lazily by `js/explorer.js` and kept offline by the service worker (cache `explorer-ct`). The panel is on the analysis board, the game review's step-through and the opening line screen. The data is built by `tools/explorer/` (its README); the source month and thresholds are in `data/explorer/manifest.json`.
 
-On a phone the opening panel and the explorer stand below the move list (the review: `#rv-lower`, the analysis board: `#alower`), and the coach and that block never get shorter while the screen is open (`keepTall` in `js/app.js`): their heights differ by up to 600 px from one position to the next, and stepping with ▶ or tapping a move must not move the page (`e2e/analyzehere.mjs` steppers and flicker checks).
+On a phone the opening panel and the explorer stand below the rest (the review: `#rv-lower`, the analysis board: `#alower`), and that block never gets shorter while the screen is open (`keepTall` in `js/app.js`; in the review the coach too): their heights differ by up to 600 px from one position to the next, and stepping with ▶ or tapping a move must not move the page (`e2e/analyzehere.mjs` steppers and flicker checks).
+
+The analysis board on a phone (upright or on its side) reads from the board down: the evaluation bar, the moves (one line that scrolls sideways, variations in brackets along it), one line with the engine's best move (a tap opens the three lines, a tap on one of those plays it), then the coach card, the graph and the rest. Nothing above the card changes height, so the card may grow and shrink with its words (`e2e/analysis.mjs`). "The problem only shows a few moves later" is said only when the line ends with something to see: material, mate, or a pawn about to queen (`js/reason.js`, also used by the review); otherwise what the best move would have won, if proved, or how the evaluation changed.
 
 ## Opening sparring
 
