@@ -171,6 +171,10 @@ function lineMoves(fen, pv) {
   return pvToSan(fen, pv, Math.max(6, last + 1));
 }
 
+// The line stepped on the board under a card is the one the card tells. A safe move with a tempting reply tells that reply and the answer to
+// it, so those two are stepped; every other card tells his best reply, so his best line is (`R`: bcRows, whose words count its moves).
+export const bcShownLine = (it, tv, pv, R) => (it.kind === 'safe' && tv ? [it.tempt, tv.answer] : pv.slice(0, R ? R.moves.length : 6));
+
 // Is the tempting reply clearly worse for him than his best (10 win-chance points or more) according to a stored line?
 // -> { answer (uci), winAfter (my chances, 0-100) } or null (then the app asks the engine).
 export function temptStored(g, it) {

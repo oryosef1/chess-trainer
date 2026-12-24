@@ -49,7 +49,7 @@ const WIN_FRAMES = [
   [`Then ${ph(0)} takes your ${ph(1)} on ${ph(2)}, and the line wins him `, `אחר כך ${ph(0)} לוקח את ה${ph(1)} שלך ב־${ph(2)}, והווריאנט מרוויח לו `, '.', '.', 3, 1, true],
   // His threats: what the threat wins, named by its pieces (js/threat.js thrFacts; the value-word forms are in js/i18n-he-thr.js)
   [`${ph(0)} gives check, and then he wins `, `${ph(0)} נותן שח, ואחר כך הוא זוכה ב`, '.', '.', 1, 1, true],
-  [`${ph(0)} is a quiet move, and then he wins `, `${ph(0)} הוא מסע שקט, ואחר כך הוא זוכה ב`, '.', '.', 1, 1, true],
+  [`${ph(0)} is not a capture or a check, but after it he wins `, `${ph(0)} הוא לא לקיחה ולא שח, אבל אחריו הוא זוכה ב`, '.', '.', 1, 1, true],
   // what a move missed, when his answer wins nothing (explain.js missedText)
   [`${ph(0)} misses a move that wins `, `${ph(0)} מפספס מסע שמרוויח `, '.', '.', 1, 1, true],
   // a visible loss he gives some of back later (explain.js giveBackLines, whyNotText; 2026-12-17)

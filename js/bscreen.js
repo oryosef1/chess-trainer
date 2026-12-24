@@ -2,13 +2,15 @@
 // one short task and the bottom bar; after the answer one word, one sentence, Next. Here: the top bar's "..." menu, the title that
 // is never cut, the screen's markup and states, "Show me" on the same board, and the sentences the board proves.
 import { Chess } from '../lib/chess.js';
-import { PIECE_NAME, attacksFrom, seeGain, pvGain, pvToSan } from './core.js';
-import { tradeOf, wonWords } from './trade.js';
-import { explainBetter } from './explain.js';
+import { PIECE_NAME, attacksFrom, seeGain, pvGain, pvToSan, classifyGame } from './core.js';
+import { tradeOf, wonWords, heldTrade } from './trade.js';
+import { missedFact } from './facts.js';
+import { explain, explainBetter, lessBest, laterSteps } from './explain.js';
 import { trNow } from './i18n.js';
 
 const q = (root, s) => root.querySelector(s);
 // the move as chess.js plays it, or null
+const VALUE = { p: 1, n: 3, b: 3, r: 5, q: 9, k: 100 };
 const play = (c, u) => { try { return c.move({ from: u.slice(0, 2), to: u.slice(2, 4), promotion: u[4] || 'q' }); } catch (e) { return null; } };
 
 /* ---------------- the top bar's menu ---------------- */
@@ -162,12 +164,12 @@ const moveNo = fen => { const f = fen.split(' '); return `${f[5]}${f[1] === 'w' 
 
 /* ---------------- sentences the board proves ---------------- */
 // what a move does, as far as the board shows it: mate, a capture, check, a new attack on a piece that can be won. '' when nothing is certain.
-export function moveSay(fen, uci, mine) {
+export function moveSay(fen, uci, mine, played = null) { // played: the move made instead: what it does too is not said as the better one's point
   const c = new Chess(fen), mv = play(c, uci); if (!mv) return '';
   if (c.isCheckmate()) return `${mv.san} is checkmate.`;
   const me = fen.split(' ')[1];
   if (mine) {
-    const out = explainBetter({ fenBefore: fen, best: uci, betterLine: [uci], betterEval: null, me, afterBadLine: null, punishFirst: null, punishSan: null });
+    const out = explainBetter({ fenBefore: fen, best: uci, betterLine: [uci], betterEval: null, me, afterBadLine: null, punishFirst: null, punishSan: null, played: played === uci ? null : played });
     return out[0] && out[0].startsWith(mv.san + ' ') ? out[0] : '';
   }
   const did = [];
@@ -209,4 +211,29 @@ export function wireMore(root, keep = false) {
   b.onclick = () => { b.remove(); q(root, '.bmore').hidden = false; if (!keep) q(root, '#say').textContent = ''; if (opened2) opened2(root); };
 }
 // an explanation line that points at something on the board (a piece, a square, a mate), not only "you are worse"
-export const concrete = s => /\b(pawn|knight|bishop|rook|queen|king|mate|check|fork|pin)|\b[a-h][1-8]\b/i.test(s);
+export const concrete = s => /\b(pawn|knight|bishop|rook|queen|king|mate|check|fork|pin|castle)|\b[a-h][1-8]\b/i.test(s);
+
+// The one sentence of a wrong move in a puzzle, never giving the solution away (`hide`: the moves that must not be named). `mine`: the search
+// of the position before the move ({ b, l }); `reply`: the first line searched after it. (app.js solvePuzzle)
+export function puzzleWhy({ before, after, uci, san, me, mine, reply, hide, w0, w1 }) {
+  let why = [];
+  if (mine && reply) {
+    const mini = { startFen: before, color: me, san: [san], uci: [uci], clk: [], tc: '0', ev: [mine, { b: reply.pv[0], l: [reply] }] };
+    const ev = classifyGame(mini).events[0];
+    const x = ev ? explain(mini, ev) : null;
+    const later = laterSteps(x);
+    if (x && ev.kind !== 'missed') why = lessBest(x, ...hide).filter(l => !later.has(l) && !/^You were |forced mate|mate in \d/i.test(l));
+  }
+  const pv = reply ? reply.pv || [] : [];
+  // his answer in words, but "takes your ..." only when the line ends with me down material (a recapture is no loss)
+  let answer = pv.length ? moveSay(after, pv[0], false) : '';
+  // nor when it only takes back, on the same square, no more than my move took there
+  if (/ takes your /.test(answer)) {
+    const c = new Chess(before), m = play(c, uci), took = (m && m.captured) || '';
+    const retake = took && pv[0].slice(2, 4) === m.to && VALUE[c.get(m.to).type] <= VALUE[took];
+    if (retake || heldTrade(after, pv, me, 6, took).net < 1) answer = '';
+  }
+  const missed = mine && mine.l[0] ? missedFact(before, uci, mine.l[0].pv[0], san) : '';
+  return oneSentence(why.filter(concrete), 16) || answer || missed || oneSentence(why, 16) ||
+    (w0 - w1 < 10 ? `${san} is not bad, but there is a stronger move.` : `${san} is a mistake: your winning chances drop from ${Math.round(w0)}% to ${Math.round(w1)}%.`);
+}

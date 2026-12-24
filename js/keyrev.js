@@ -210,7 +210,7 @@ export function reason(g, ply, uci) {
       if (lost.words && !winsAlong(afterOf(fen, uci), line.pv.slice(1), takenOf(fen, uci)).n) return done('loses', `After ${played} he wins ${lost.words}; after ${m} he does not.`, { words: lost.words });
     }
   }
-  const s = moveSay(fen, uci, true);
+  const s = moveSay(fen, uci, true, g.uci[ply]);
   if (s && concrete(s) && /attacks|pins|check|safe|no longer|idea/.test(s) && s.split(/\s+/).length <= 16) return done('move', s);
   if (line && reply) {
     const a = bandOfLine(line, me, fen), b = bandOfLine(reply, me, fenAfter);

@@ -105,7 +105,7 @@ export function makeSlowUI(d) {
         if (line.length > 1) return solveSay(fen, line);
         const top = m.g.ev[e.ply].l[0];
         const why = explainBetter({ fenBefore: fen, best, betterLine: top.pv && top.pv[0] === best ? top.pv : [best], betterEval: top, me: m.g.color, afterBadLine: null, punishFirst: null, punishSan: null });
-        return moveSay(fen, best, true) || oneSentence(why.filter(concrete), 14) || 'That was the best move.';
+        return moveSay(fen, best, true, m.g.uci[e.ply]) || oneSentence(why.filter(concrete), 14) || 'That was the best move.';
       };
     }
     if (window.__ct) window.__ct.slowNow = p; // dev: for the e2e tests
