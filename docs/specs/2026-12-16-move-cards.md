@@ -106,10 +106,21 @@ Changed:
 - **Step 2 from memory** (2026-12-24): a run starts at the first new move; the app plays what comes before it,
   from two of your moves earlier (with "I play them" you play those two). A slip shows the move and its reason,
   you play it on the spot and the run goes on. **Two clean runs in a row** finish. After a run with a slip only the
-  missed moves are asked again (each from one move before it), then one last run of the new part finishes the line,
-  clean or not: three runs at most. A move still wrong at its last try takes the usual FSRS slip, so it comes back
+  missed moves are asked again (each from one move before it). ONE missed move: it is asked again and that is all, on to
+  the question and the plan. Two or more: then one last run of the new part finishes the line, clean or not (three runs
+  at most). A move still wrong at its last try takes the usual FSRS slip, so it comes back
   more often (a new card keeps the second look 30 minutes later; an older one is due by tomorrow). The second look
   and tomorrow's review follow automatically.
+- **A good move is not a miss** (2026-12-24, learning and spaced review alike, `js/openfair.js`): a legal move from
+  memory that is not the line's, and is not already "your move in another line or opening", is looked at before it
+  counts. The position right after it is in one of your lines for that side, or the engine gives it at most 3 points
+  of winning chance less than the line's move (7 when it leads into one of your lines a move later): no miss, the board
+  goes back, "Also good. Your line plays another move here." and the same question again, the line's move unsaid. The
+  engine is loaded when a move is first asked from memory and waited for about 1.5 s at most; off, not loaded or too
+  slow: a miss, as before. A move already shown is not asked about.
+- **Leaving a line keeps your place** (2026-12-24): the same line opened again the same day goes on at the same step
+  and move (learning, from memory, the missed ones, the plan). Kept per line on this device (`js/resume.js`), dropped
+  when the line is finished, when your openings are reset and after a day; "Start again" in the menu begins it anew.
 - **A review's right move goes on by itself**, also after a wrong try. "Next" stays only where there is something to
   read: the note from your own game on a missed card.
 - **Finishing** writes the `k-` marker and runs "ensure cards" for that piece: cards of the whole line

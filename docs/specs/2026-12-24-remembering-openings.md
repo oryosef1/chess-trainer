@@ -62,7 +62,7 @@ No new screen, no new setting, no new question.
   `last` is today). It joins the session's slips, so it is asked again at the end and is in "back tomorrow". A move that belongs to another of
   his lines is still no slip. A right lead-in move is still not graded, or every run would push all its moves away.
 - Screen: the review, unchanged but for that list. Saved: the card. Two devices: the later `last` wins, as now.
-- Lines being taught keep their rule (a lead-in slip costs nothing; since 2026-12-24 a memory run there asks at most two lead-in moves, `2026-12-16-move-cards.md`), and a line played from memory after a reset ("I remember it", change 3) keeps its one-run check. "Played for me" shows no slips and stays as it is.
+- Lines being taught keep their rule (a lead-in slip costs nothing; since 2026-12-24 a memory run there asks at most two lead-in moves, `2026-12-16-move-cards.md`), and a line played from memory after a reset ("I remember it", change 3) keeps its one-run check. A wrong move that is as good as the line's is no slip here either (`2026-12-16-move-cards.md`, "A good move is not a miss"). "Played for me" shows no slips and stays as it is.
 - Effect on top of change 1: 0 to 4 points at day 30, too small to be sure of. It is here because without it change 4 would count a line as remembered
   just after he got it wrong.
 
