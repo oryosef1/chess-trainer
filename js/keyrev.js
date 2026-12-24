@@ -347,23 +347,27 @@ export function spentOn(g, ply) {
 }
 // A reason that only says which move was better, or where each left him: not something to remember.
 export const VERDICTS = ['bands', 'pawns', 'plain'];
+// The lesson of the slip at `p`, always a general one he can take to the next game, chosen by what kind of slip it was; `ex`: the fact of this
+// board under it ('' when the lesson already names the move). -> { say, ex }
 function rememberAt(g, p) {
   const fens = fensOf(g), no = moveNo(fens, p), r = reason(g, p, g.ev[p].l[0].pv[0]), { m, played } = r;
-  // advice about checks only when the mating move is one: a quiet move gets the plain fact
-  const checks = san => /[+#]/.test(san);
-  if (r.kind === 'mate') return checks(m) ? `Look at every check first: on move ${no}, ${m} would have led to mate.` : r.say;
-  if (r.kind === 'stalemate') return `When you are winning, check that he still has a move: ${played} was stalemate.`;
-  if (r.kind === 'allowed') return checks(sanOf(fens[p + 1], g.ev[p + 1].l[0].pv[0])) ? `Before you move, look at his checks: ${played} allowed a mate.` : r.say;
-  if (r.kind === 'wins') return `Look at captures and threats first: on move ${no}, ${m} would have won ${r.words}.`;
-  if (r.kind === 'back') return `Look at captures and threats first: on move ${no}, ${m} would have won back ${r.words}.`;
-  if (r.kind === 'loses') return `Before you move, ask what he can take: ${played} gave him ${r.words}.`;
+  // advice about checks only when the mating move is one
+  const checks = san => /[+#]/.test(san), one = (say, ex = '') => ({ say, ex });
+  if (r.kind === 'mate') return checks(m) ? one(`Look at every check first: on move ${no}, ${m} would have led to mate.`) : one('Before you move, look for a forced mate.', r.say);
+  if (r.kind === 'stalemate') return one(`When you are winning, check that he still has a move: ${played} was stalemate.`);
+  if (r.kind === 'allowed') return checks(sanOf(fens[p + 1], g.ev[p + 1].l[0].pv[0])) ? one(`Before you move, look at his checks: ${played} allowed a mate.`) : one('Before you move, ask what he threatens.', r.say);
+  if (r.kind === 'wins') return one(`Look at captures and threats first: on move ${no}, ${m} would have won ${r.words}.`);
+  if (r.kind === 'back') return one(`Look at captures and threats first: on move ${no}, ${m} would have won back ${r.words}.`);
+  if (r.kind === 'loses') return one(`Before you move, ask what he can take: ${played} gave him ${r.words}.`);
+  if (r.kind === 'threat') return one('Before you move, ask what he threatens.', r.say);
+  if (r.kind === 'move') return one(/attacks|pins/.test(r.say) ? 'Look at captures and threats first.' : /gives check/.test(r.say) ? 'Look at every check first.' : 'Before you move, ask what he threatens.', r.say);
   const t = spentOn(g, p);
-  if (t && t.spent >= 2 && t.spent <= 10 && t.had >= 60) return `You spent ${t.spent} seconds on move ${no}. Next time, check his replies.`;
-  return VERDICTS.includes(r.kind) ? '' : r.say; // nothing more general is proved: the fact about that board
+  if (t && t.spent >= 2 && t.spent <= 10 && t.had >= 60) return one(`You spent ${t.spent} seconds on move ${no}. Next time, check his replies.`, r.say);
+  return one('Before you move, check what he can answer.', r.say);
 }
-// The one thing to remember: from the biggest moment that has more to say than which move was better. -> { ply, say }, or null (no box)
+// The one thing to remember: from his biggest slip, the moment the start of the review names. -> { ply, say, ex }, or null without a moment
 export function rememberPick(g, labels, plies) {
-  for (const ply of [...plies].sort((a, b) => labels[b].loss - labels[a].loss || a - b)) { const say = rememberAt(g, ply); if (say) return { ply, say }; }
-  return null;
+  const ply = biggestOf(labels, plies);
+  return ply == null ? null : { ply, ...rememberAt(g, ply) };
 }
 export const rememberSay = (g, labels, plies) => rememberPick(g, labels, plies)?.say || '';

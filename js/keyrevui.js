@@ -4,7 +4,7 @@
 import { Chess } from '../lib/chess.js';
 import { fensOf } from './core.js';
 import { bsHtml, bsSet, btns, showLine, menuAdd, hintNext, moveSay } from './bscreen.js';
-import { momentPlies, keyState, nextMoment, markAnswered, accepted, gradeStored, gradeKey, moveNo, resultWord, startLines, reason, punishOf, biggestOf, rememberPick } from './keyrev.js';
+import { momentPlies, keyState, nextMoment, markAnswered, accepted, gradeStored, gradeKey, moveNo, resultWord, startLines, reason, punishOf, rememberPick } from './keyrev.js';
 import { reviewStructure, fitWords } from './gamestruct.js';
 
 const WAIT_MAX = 20000; // the deeper check still runs: the start waits for it this long
@@ -203,17 +203,16 @@ export function keyReview(ctx) {
   /* ----- the end: one thing to remember, on its board ----- */
   function end() {
     ctx.mode('end');
-    // the moment with something to remember; none has more than which move was better: no box, the biggest one's board
-    const pick = rememberPick(g, ctx.labels(), run.plies), ply = pick ? pick.ply : biggestOf(ctx.labels(), run.plies), best = g.ev[ply].l[0].pv[0];
+    // his biggest slip: a general lesson to take along, the fact of that board under it
+    const { ply, say, ex } = rememberPick(g, ctx.labels(), run.plies), best = g.ev[ply].l[0].pv[0];
     view.innerHTML = bsHtml(ctx.bar('Game review', { close: 'games' }));
     view.querySelector('.topbar').dataset.kr = 'end';
     ctx.newBoard($('#b'), { fen: fens[ply], orientation: me });
     const b = ctx.board(); if (ply > 0) b.lastMove(g.uci[ply - 1]); b.arrow(best, 'good'); b.arrow(g.uci[ply], 'bad');
     ctx.anaHere(() => ({ start: ctx.startFen, moves: g.uci.slice(0, ply), color: me }));
     $('.bs').classList.add('krend');
-    const say = pick ? pick.say : '';
-    bsSet(view, 'show', { msg: pick ? 'Remember this' : '', prompt: '', say, small: `Move ${moveNo(fens, ply)}`, act: btns(['krall', 'Full game', 'alt'], ['krdone', 'Done']) });
-    structLine(say);
+    bsSet(view, 'show', { msg: 'Remember this', prompt: '', say, why: ex ? `<p class="bsmall">${esc(ex)}</p>` : '', small: `Move ${moveNo(fens, ply)}`, act: btns(['krall', 'Full game', 'alt'], ['krdone', 'Done']) });
+    structLine(`${say} ${ex}`);
     menuAdd(view, menuRows([])); wireMenu();
     $('#krall').onclick = full;
     $('#krdone').onclick = ctx.leave;

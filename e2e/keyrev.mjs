@@ -20,7 +20,7 @@ const pickGames = page => page.evaluate(async () => {
     const L = R.labelGame(g, { book: bookNow() });
     return { g, L, p: K.momentPlies(g, L), fens: C.fensOf(g), mine: S.imported.has(g.id), done: !!(S.reviews[g.id] && S.reviews[g.id].done), score: S.cls[g.id].score };
   }).filter(x => !R.quickPlies(x.L).length);
-  const out = x => x && { id: x.g.id, rid: x.g.rid, me: x.g.color, box: !!K.rememberPick(x.g, x.L, x.p), next: x.p.length ? x.g.san[x.p[0] + 1] : '', plies: x.p, fens: x.p.map(p => x.fens[p]), uci: x.p.map(p => x.g.uci[p]), san: x.p.map(p => x.g.san[p]), best: x.p.map(p => x.g.ev[p].l[0].pv[0]) };
+  const out = x => x && { id: x.g.id, rid: x.g.rid, me: x.g.color, lesson: (K.rememberPick(x.g, x.L, x.p) || {}).say || '', next: x.p.length ? x.g.san[x.p[0] + 1] : '', plies: x.p, fens: x.p.map(p => x.fens[p]), uci: x.p.map(p => x.g.uci[p]), san: x.p.map(p => x.g.san[p]), best: x.p.map(p => x.g.ev[p].l[0].pv[0]) };
   const alt = x => x.p.length && x.g.ev[x.p[0]].l.some(l => l.pv[0] !== x.g.ev[x.p[0]].l[0].pv[0] && K.accepted(x.g, x.p[0], x.fens[x.p[0]], l.pv[0]));
   const losses = all.filter(x => x.mine && !x.done && x.score === 0 && x.p.length === 3);
   const missed = p => x => x.p.some(q => x.L[q].label === 'miss' && x.L[q].wb >= p);
@@ -135,7 +135,7 @@ export async function keyrev({ url, browser: given } = {}) {
         await page.click('#cont'); await ready();
         await tap(x.best[2]); await has('#cont'); await sleep(page, 700); await page.dblclick('#cont'); // (Done comes up where Next was)
         await has('#krdone'); await sleep(page, 700);
-        check(dev, 'the end: one thing to remember (or no box), Done and Full game', (await at()) === 'end' && (x.box ? (await text('#say')).length > 5 : (await text('#say')) === '' && (await text('#msg')) === '') && await page.evaluate(() => [...document.querySelectorAll('#act button')].map(b => b.id).join() === 'krall,krdone'));
+        check(dev, 'the end: the lesson of his biggest slip, Done and Full game', (await at()) === 'end' && (await text('#msg')) !== '' && (dev.endsWith('-he') || (await text('#say')) === x.lesson) && (await text('#say')).length > 5 && await page.evaluate(() => [...document.querySelectorAll('#act button')].map(b => b.id).join() === 'krall,krdone'));
         await state('end', MAX.step);
         const saved = JSON.parse(await rev(x.id));
         check(dev, 'finishing the key moments is a review', !!saved?.done && !!saved.km && x.plies.every(p => saved.kp.includes(p)), JSON.stringify(saved));
