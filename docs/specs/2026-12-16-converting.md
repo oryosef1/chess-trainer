@@ -143,6 +143,9 @@ page card, the key-moments conversion line, a threat hint, play-out replays.
     `vRookEnd` maps `goal: 'convert'` to `hold` **in code** (`data/rookend.json` unchanged); its texts "Reach +6 or mate. Below
     60% the win is gone." and "Win the rook ending" change ("Keep the win for 10 moves"). **The boss keeps its +6-or-mate goal**
     (it is meant to be hard; `vBoss` text unchanged).
+  - 2026-12-24: six "Hold the draw" rows of `data/rookend.json` cannot be held by any play (their win chance falls under the 25%
+    line with Stockfish on both sides). They carry `off` and are not asked (`rookNext`, js/conv.js); they keep their index, which
+    `S.meta.rookDone` saves. Re-check with `node tools/check_rookend.mjs`.
 - **Weak spot.** `missed` keeps `focusMoments('missed')` for `missed` events without `oppJustBlundered`; a new spot key `punish`,
   scored from the punish pool, is added: `add('punish', n, 'You miss his mistakes', ..., { label: 'Punish his mistake', target:
   5, start: () => go('pundrill-fz') })`, `MUST_AT.punish = ['games', 'pun', 1]` (`MUST_AT` is at app.js:519), `avail.punish` = items

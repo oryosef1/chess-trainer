@@ -94,7 +94,7 @@ import { T } from './bctext.js';
 import { swapOf } from './see.js';
 import { swapId, staticId, gameItem, staticItem, itemAt as swapItemAt, swapChips, swapRating, swapCandidates, pickItems, playoutNew, playoutMoves, playoutPlay, playoutStop, playoutRight, needsTakeKeep, takeKeepAnswer, swapFacts } from './swap.js';
 import { T as ST, swapSteps, swapExplain } from './swaptext.js';
-import { servedByDrill, convId, punishItem, punishPool, controlCandidates, controlItem, convItemAt, idGame, acceptedOf, judgeMove, recordOk, legalCount, convNumbers, convRating, pickConv, looseFree, looseOf, holdFloor, holdStep, HOLD_MOVES, capturesOfMoved, holdTB, holdFloorAfter } from './conv.js';
+import { servedByDrill, convId, punishItem, punishPool, controlCandidates, controlItem, convItemAt, idGame, acceptedOf, judgeMove, recordOk, legalCount, convNumbers, convRating, pickConv, looseFree, looseOf, holdFloor, holdStep, HOLD_MOVES, capturesOfMoved, holdTB, holdFloorAfter, rookNext } from './conv.js';
 import { T as CT } from './convtext.js';
 import { convLessonSteps } from './convlesson.js';
 import { threatStands, punSay, extendLine } from './facts.js';
@@ -1774,7 +1774,7 @@ function oldGameToReview() {
   return g && beforeProfile(g) && S.imported.has(g.id) && !g.pending && S.cls[g.id] && !PL.reviewsItself(g) && !(S.reviews[g.id] && S.reviews[g.id].done) ? g : null;
 }
 // one real rook ending a day in the Endgames block (learning review, finding 11): while one is left that he has not passed
-const rookToday = () => (daily().rookend || daily().rookSkip || (ROOKEND && ROOKEND.every((_, i) => (S.meta.rookDone || []).includes(i))) ? 0 : 1);
+const rookToday = () => (daily().rookend || daily().rookSkip || (ROOKEND && rookNext(ROOKEND, new Set(S.meta.rookDone || [])) < 0) ? 0 : 1);
 // the placement test (docs/specs/2026-12-19-today-plan.md D3 (8)): once, while 5 or more lessons of puzzles are untouched
 const placeNow = () => (S.meta.placeDone || !S.games.length ? [] : PL.placeLessons(LESSONS, lessonItem));
 const newLessonsN = () => LESSONS.filter(L => !lessonItem(L) && !L.calc).length;
@@ -1900,7 +1900,7 @@ function startEntry(e, X) {
   if (a === 'pun') return go('pundrill-due');
   if (a === 'punnew') return go('pundrill-new');
   if (a === 'place') return placeTest();
-  if (a === 'rookend') return loadRookEnd().then(all => { const done = new Set(S.meta.rookDone || []), i = all.findIndex((_, j) => !done.has(j)); go(i >= 0 ? 'rookend-' + i : 'rookend'); });
+  if (a === 'rookend') return loadRookEnd().then(all => { const i = rookNext(all, new Set(S.meta.rookDone || [])); go(i >= 0 ? 'rookend-' + i : 'rookend'); });
 }
 // one block of today's plan: its first entry with planned work, then its open-ended one
 function startBlock(id, X) {
@@ -6307,14 +6307,14 @@ const ROOK_RULES = 'Rook behind passed pawns, yours and his. An active rook is w
 async function vRookEnd(idArg) {
   const all = await loadRookEnd(); if (!location.hash.startsWith('#rookend')) return;
   const done = new Set(S.meta.rookDone || []);
-  if (idArg != null && all[+idArg]) return rookPlay(all, +idArg);
-  const n = all.filter((_, i) => done.has(i)).length;
-  view.innerHTML = `${topbar('Real rook endings', { sub: `${n} of ${all.length} done`, close: 'endgames' })}
+  if (idArg != null && all[+idArg] && !all[+idArg].off) return rookPlay(all, +idArg);
+  const open = all.filter(x => !x.off).length, n = all.filter((x, i) => !x.off && done.has(i)).length;
+  view.innerHTML = `${topbar('Real rook endings', { sub: `${n} of ${open} done`, close: 'endgames' })}
     <section class="hero" style="margin-top:8px"><h2>Rook endings from real games</h2><p>${esc(CT.rookHero)}</p>
     <button type="button" id="go">Play the next one</button></section>
     <section class="card"><h2>The rules</h2><p class="note">${esc(ROOK_RULES)}</p></section>
-    <section class="card"><h2>Positions</h2><div class="list">${all.map((x, i) => `<a class="item" href="#rookend-${i}"><span><b>${x.goal === 'convert' ? CT.rookConvert : 'Hold the draw'}</b><br><small>${x.src === 'master' ? vsHtml(x.title) : esc(ownGames() && mineOpp(x) ? 'Your game against ' + mineOpp(x) : 'A real game')}</small></span><span class="tag ${done.has(i) ? 'win' : ''}">${done.has(i) ? 'Done' : x.me === 'w' ? 'White' : 'Black'}</span></a>`).join('')}</div></section>`;
-  $('#go').onclick = () => { const i = all.findIndex((_, j) => !done.has(j)); go('rookend-' + (i < 0 ? 0 : i)); };
+    <section class="card"><h2>Positions</h2><div class="list">${all.map((x, i) => x.off ? '' : `<a class="item" href="#rookend-${i}"><span><b>${x.goal === 'convert' ? CT.rookConvert : 'Hold the draw'}</b><br><small>${x.src === 'master' ? vsHtml(x.title) : esc(ownGames() && mineOpp(x) ? 'Your game against ' + mineOpp(x) : 'A real game')}</small></span><span class="tag ${done.has(i) ? 'win' : ''}">${done.has(i) ? 'Done' : x.me === 'w' ? 'White' : 'Black'}</span></a>`).join('')}</div></section>`;
+  $('#go').onclick = () => { const i = rookNext(all, done); go('rookend-' + (i < 0 ? rookNext(all, new Set()) : i)); };
 }
 function rookPlay(all, i) {
   const x = all[i], fromPlan = S.fromPlan, played = () => { const d = daily(); d.rookend = (d.rookend || 0) + 1; saveMeta(); };   // one a day in Today's Endgames block
@@ -6326,7 +6326,7 @@ function rookPlay(all, i) {
   board = new Board($('#b'), { fen: x.fen, orientation: x.me });
   playOut({ startFen: x.fen, color: x.me, title: x.goal === 'convert' ? CT.holdPrompt : 'Your move: hold it', strength: x.goal === 'convert' ? null : 'full', exitLabel: fromPlan ? 'Next in plan' : 'Next', skipLabel: 'Skip',
     // Skip (no result yet) counts nothing; inside the plan the step is dropped for today, or "next" would open the same position again
-    onExit: judged => { if (fromPlan) { if (!judged) { daily().rookSkip = 1; saveMeta(); } S.autoNext = true; return go('today'); } const all2 = all, done = new Set(S.meta.rookDone || []); const nx = all2.findIndex((_, j) => j > i && !done.has(j)); go(nx >= 0 ? 'rookend-' + nx : 'rookend'); },
+    onExit: judged => { if (fromPlan) { if (!judged) { daily().rookSkip = 1; saveMeta(); } S.autoNext = true; return go('today'); } const nx = rookNext(all, new Set(S.meta.rookDone || []), i); go(nx >= 0 ? 'rookend-' + nx : 'rookend'); },
     // a convert position is played as the hold goal (data/rookend.json is unchanged): the position counts once he has kept the win for 10 moves
     goal: { type: x.goal === 'convert' ? 'hold' : x.goal, max: x.goal === 'draw' ? 30 : 40,
       onHold: pass => { played(); if (pass) { S.meta.rookDone = [...new Set([...(S.meta.rookDone || []), i])]; addXP(20, 'rook ending'); saveMeta(); } },

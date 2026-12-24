@@ -235,3 +235,7 @@ export function convStats(games, clsOf) {
   }
   return { games: n, won, lost, drawn, oppBlunders, missedPunish };
 }
+
+// Real rook endings (#rookend): a position marked `off` in data/rookend.json cannot be held by any play (tools/check_rookend.mjs), so it is
+// not asked. It keeps its place in the file: S.meta.rookDone saves indices.
+export const rookNext = (all, done, after = -1) => all.findIndex((x, i) => i > after && !x.off && !done.has(i));

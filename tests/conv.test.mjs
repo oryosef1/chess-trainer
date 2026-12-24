@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import { existsSync, readFileSync } from 'node:fs';
 import { Chess } from '../lib/chess.js';
 import { fensOf, classifyGame, winFor, cpOf } from '../js/core.js';
-import { servedByDrill, looseOf, controlKind, punishItem, controlItem, controlCandidates, punishPool, convItemAt, acceptedOf, judgeMove, recordOk, holdFloor, holdStep, holdTB, holdFloorAfter, HOLD_MOVES, convStats, pickConv, convRating, legalCount, X } from '../js/conv.js';
+import { servedByDrill, looseOf, controlKind, punishItem, controlItem, controlCandidates, punishPool, convItemAt, acceptedOf, judgeMove, recordOk, holdFloor, holdStep, holdTB, holdFloorAfter, HOLD_MOVES, convStats, pickConv, convRating, legalCount, rookNext, X } from '../js/conv.js';
 
 const read = f => JSON.parse(readFileSync(new URL(f, import.meta.url), 'utf8'));
 const BACKUP = process.env.CT_BACKUP && existsSync(process.env.CT_BACKUP) ? process.env.CT_BACKUP : null;
@@ -261,4 +261,15 @@ test('real data: every punish event is served by drill D or stays a missed-posit
   }
   console.log(`# drill D serves ${served} punish events, ${stay} stay missed positions`);
   assert.ok(stay >= 20 && served >= 84, `served ${served}, stay ${stay}`);
+});
+
+test('real rook endings: a position nobody can hold is not asked, and the others keep their numbers', () => {
+  const rows = JSON.parse(readFileSync(new URL('../data/rookend.json', import.meta.url), 'utf8'));
+  assert.equal(rows.length, 28, 'S.meta.rookDone saves indices: a position is marked, never removed');
+  assert.deepEqual(rows.map((x, i) => (x.off ? i : null)).filter(i => i != null), [0, 6, 8, 13, 17, 25]);
+  const asked = [];
+  for (let i = rookNext(rows, new Set()); i >= 0; i = rookNext(rows, new Set(), i)) asked.push(i);
+  assert.equal(asked.length, 22);
+  assert.ok(asked.every(i => !rows[i].off) && asked.includes(18) && asked.includes(23));
+  assert.equal(rookNext(rows, new Set(asked)), -1, 'all done once every asked one is');
 });

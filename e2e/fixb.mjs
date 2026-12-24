@@ -115,7 +115,7 @@ export async function hebrewSweep(page, { games = 8, steps = 10, parts = 'lesson
   }
 
   // review and game review: his games, every position's explanation
-  if (want.has('review')) for (const r of ['rookend', 'rookend-0', 'deck', 'refute', 'trades', 'convert']) { await go(page, r, 1500); await see(r); }
+  if (want.has('review')) for (const r of ['rookend', 'rookend-18', 'deck', 'refute', 'trades', 'convert']) { await go(page, r, 1500); await see(r); }
   await go(page, 'games', 1500);
   const gids = await page.evaluate(() => [...document.querySelectorAll('a[href^="#game-"]')].map(a => a.getAttribute('href').slice(1)));
   found.missing = [];
