@@ -4,7 +4,7 @@
 export const HE_SCANDI = {
  "Hit the ⟦0⟧ ⟦1⟧ at once. This is the Scandinavian.": "תתקוף מיד את ה⟦1⟧ ב־⟦0⟧. זאת הסקנדינבית.",
  "Don't take back with the ⟦0⟧: the ⟦1⟧ wins the ⟦2⟧ back later, and your ⟦3⟧ is not chased around by ⟦4⟧.": "אל תיקח בחזרה עם ה⟦0⟧: ה⟦1⟧ יזכה אחר כך בחזרה ב⟦2⟧, ו־⟦4⟧ לא ירדוף את ה⟦3⟧ שלך על הלוח.",
- "White took on ⟦0⟧. Your repertoire wins the ⟦1⟧ back later with a piece. Which move?": "הלבן לקח ב־⟦0⟧. בחזרה ברפרטואר שלך זוכים ב⟦1⟧ אחר כך עם כלי. איזה מסע?",
+ "White took on ⟦0⟧. Your repertoire wins the ⟦1⟧ back later with a piece. Which move?": "הלבן לקח ב־⟦0⟧. ברפרטואר שלך זוכים בחזרה ב⟦1⟧ אחר כך, עם כלי. איזה מסע?",
  "Right. The ⟦0⟧ develops and eyes ⟦1⟧. You win the ⟦2⟧ back later, or gambit it for fast development.": "נכון. ה⟦0⟧ מתפתח ומסתכל על ⟦1⟧. תזכה אחר כך בחזרה ב⟦2⟧, או שתקריב אותו תמורת התפתחות מהירה.",
  "This ⟦0⟧ blocks your ⟦1⟧ ⟦2⟧ and doesn't hit ⟦3⟧: White keeps the ⟦4⟧ with ⟦5⟧.": "ה⟦0⟧ הזה חוסם את ה⟦2⟧ שלך ב־⟦1⟧ ולא תוקף את ⟦3⟧: הלבן שומר על ה⟦4⟧ עם ⟦5⟧.",
  "Against ⟦0⟧ you play ⟦1⟧ (the Portuguese). Against ⟦2⟧ you play ⟦3⟧ (the Icelandic gambit). Against ⟦4⟧ or ⟦5⟧ you take the ⟦6⟧ back calmly; against ⟦7⟧ you block with ...⟦8⟧.": "נגד ⟦0⟧ תשחק ⟦1⟧ (הפורטוגזית). נגד ⟦2⟧ תשחק ⟦3⟧ (הגמביט האיסלנדי). נגד ⟦4⟧ או ⟦5⟧ תיקח בשקט בחזרה את ה⟦6⟧; נגד ⟦7⟧ תחסום עם ...⟦8⟧.",
