@@ -5290,7 +5290,7 @@ function pieceRun(run, sess, done) {
     const other = (reg.byPos.get(CD.posKey(fenAt(k))) || []).find(x => x !== id && reg.cards.get(x).san === san);
     // the move of my other opening from here (a gambit beside my White lines): not a miss, and the move asked for stays unsaid
     const U = otherOpening(activeTrees(), T, fenAt(k), san);
-    if (!other && !U && !shownNow) { // as good as the line's move: not a miss either
+    if (!other && !U && !shownNow && !wrong.includes(san)) { // as good as the line's move: not a miss either (the same move again is not looked at twice)
       const at = k;
       bsSet(view, 'checking', { msg: 'Checking…', say: '', why: '', small: '', act: '' });
       const ok = await fairMove(T, P, at, san);
@@ -5463,7 +5463,7 @@ function piece(P0, mode, done, fromMemory = false, redrawn = false) {
       bsSet(view, 'ask', { say: '', act: '' }); board.clearMarks('hint'); phase();
       if (round === 'guided' && k < P.from && P.why[moves[k]]) showWhy(k, true);
       else $('#why').innerHTML = '';
-      $('#msg').className = 'msg'; k++; await step();
+      $('#msg').className = 'msg'; k++; missedHere = false; keep(); await step(); // kept at once: leaving while the reply plays loses nothing
     } else {
       // the move of another line of yours from this position (the same position by another move order): not a slip (OP-4)
       let san = null; try { san = new Chess(fenAt(k)).move({ from: uci.slice(0, 2), to: uci.slice(2, 4), promotion: uci[4] || 'q' }).san; } catch (e) { san = null; }

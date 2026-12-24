@@ -117,7 +117,7 @@ Changed:
   of winning chance less than the line's move (7 when it leads into one of your lines a move later): no miss, the board
   goes back, "Also good. Your line plays another move here." and the same question again, the line's move unsaid. The
   engine is loaded when a move is first asked from memory and waited for about 1.5 s at most; off, not loaded or too
-  slow: a miss, as before. A move already shown is not asked about.
+  slow: a miss, as before. A move already shown is not asked about, and a wrong move played again is looked at once.
 - **Leaving a line keeps your place** (2026-12-24): the same line opened again the same day goes on at the same step
   and move (learning, from memory, the missed ones, the plan). Kept per line on this device (`js/resume.js`), dropped
   when the line is finished, when your openings are reset and after a day; "Start again" in the menu begins it anew.
