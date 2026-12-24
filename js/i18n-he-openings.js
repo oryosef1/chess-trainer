@@ -39,7 +39,7 @@ export const HE_OPENINGS = {
   // starting an opening over (js/openreset.js)
   'Start openings over': 'התחל פתיחות מחדש',
   'The openings you pick go back to zero, and you learn their lines again.': 'הפתיחות שתבחר חוזרות לאפס, ותלמד את הווריאנטים שלהן מחדש.',
-  'A line you still remember is quick: play it once from memory and it is learned again.': 'וריאנט שאתה עדיין זוכר עובר מהר: תשחק אותו פעם אחת מהזיכרון והוא שוב נלמד.',
+  'A line you still remember is quick: play it once from memory, then again tomorrow.': 'וריאנט שאתה עדיין זוכר הולך מהר: תשחק אותו פעם אחת מהזיכרון, ושוב מחר.',
   'Start over': 'התחל מחדש',
   'Pick an opening': 'בחר פתיחה',
   'Started over': 'הותחלו מחדש',

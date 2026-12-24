@@ -5,7 +5,7 @@
 // All but openResetSheet is pure (tests/openreset.test.mjs).
 import { mergeCards } from './merge.js';
 
-export const KEEP_DAYS = 90, RELEARN_TIMES = 2; // the day's new moves while lines he had learned before are left: twice his usual limit
+export const KEEP_DAYS = 90;
 export const undoId = key => 'opundo-' + key;
 const num = x => (typeof x === 'number' && Number.isFinite(x) ? x : 0);
 export const isOld = (x, at) => !!x && num(x.learnedAt) <= at;
@@ -32,7 +32,7 @@ const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': 
 export const T = {
   title: 'Start openings over', close: 'Close',
   what: 'The openings you pick go back to zero, and you learn their lines again.',
-  fast: 'A line you still remember is quick: play it once from memory and it is learned again.',
+  fast: 'A line you still remember is quick: play it once from memory, then again tomorrow.',
   go: 'Start over', none: 'Pick an opening', back: 'Bring back', gone: 'Started over', kept: 'You can bring your old progress back for three months.',
   row: 'Start over', rowSub: 'Forget what you learned here and learn it again', undo: 'Undo',
 };

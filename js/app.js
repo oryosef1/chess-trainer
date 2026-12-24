@@ -4328,8 +4328,7 @@ function oldLines(T) {
   return c.ids;
 }
 const oldLeft = T => { const o = oldLines(T); return o.size ? T.P.filter(P => o.has(P.id) && !pieceItem(P)).length : 0; };
-// twice the day's new moves while lines he had learned before are left to learn again
-const dayLimit = () => newLimit() * (planTrees().some(oldLeft) ? OR.RELEARN_TIMES : 1);
+const dayLimit = () => newLimit(); // the setting; after starting over too (only the young-opening cap is off while old lines are left: treeAge)
 function startOver(keys) {
   const at = Date.now();
   for (const T of allTrees().filter(t => keys.includes(t.key))) {

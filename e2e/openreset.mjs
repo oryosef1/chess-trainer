@@ -53,7 +53,8 @@ export async function openreset({ url, browser }) {
       check(`${dev} the picked opening is at zero`, s1[K].lines === 0 && s1[K].cards === 0 && s1[K].reset && s1[K].old === s0[K].lines, JSON.stringify(s1[K]));
       check(`${dev} the others are as they were`, Object.keys(s0).filter(k => k !== K).every(k => JSON.stringify(s0[k]) === JSON.stringify(s1[k])), JSON.stringify(s1));
       check(`${dev} surprises and the rest of the deck are as they were`, sur0 === await page.evaluate(() => Object.values(window.__ct.S.deck).filter(x => x.kind !== 'caro2' && x.kind !== 'opundo').length));
-      check(`${dev} twice the day's new moves while old lines are left`, (await page.evaluate(() => window.__ct.dayLimit())) === 2 * lim0);
+      const lim = await page.evaluate(k => { const c = window.__ct, d = c.daily(), was = d.dueAt0; d.dueAt0 = 0; const b = c.treeBudget(c.TREES[k]); d.dueAt0 = was; return { day: c.dayLimit(), set: c.S.meta.newMoves || 25, cap: b.usual }; }, K); // (dueAt0 0: a morning with nothing due, so no pile halves the limit)
+      check(`${dev} the day's limit is the setting, and the young-opening cap is off while old lines are left`, lim.day === lim0 && lim.day === lim.set && lim.cap === lim.set && lim.set > 10, JSON.stringify(lim));
       check(`${dev} the notice with Undo is on the page`, !!(await page.$('#opjust #opundo'))); await page.evaluate(() => scrollTo(0, 0)); await snap('after'); await noEnglish('the page after', '#view');
       await page.evaluate(() => window.__ct.ensureCards());
       check(`${dev} loading again does not bring the cards back`, (await state())[K].cards === 0);

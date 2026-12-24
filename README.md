@@ -51,7 +51,7 @@ Starting an opening over ("Start over" under More; `js/openreset.js`, wiring in 
 `e2e/openreset.mjs`): the picked openings lose their learned lines and move cards. `S.meta.opReset[<tree>] = { at, start, undone }` is the record (the key ends in
 `-s` for the starter repertoire); anything of that opening learned at or before `at` is dropped on every device (`applyResets`, `pruneResets`), in memory only, so
 a stale device cannot bring it back and nothing learned again is deleted. What went is kept 90 days in the deck document `opundo-<tree>` ("Undo" right after,
-"Bring back" in the sheet). While lines he knew are left, the day's new moves are doubled and the young-opening cap is off; such a line starts from memory, one
+"Bring back" in the sheet). The day's new moves stay his setting; while lines he knew are left the young-opening cap is off. Such a line starts from memory, one
 clean run and the plan question learn it again, and a slip teaches it as a new line.
 
 ## The starter repertoire

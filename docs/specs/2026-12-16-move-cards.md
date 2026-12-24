@@ -106,6 +106,8 @@ Changed:
   limit halves when 60+ cards are due now and is 0 at 120+ (no new piece can be started). Count in
   `S.meta.daily.newMoves` (replaces the unused `newCaro`). Messages: "Daily limit reached: 25 new moves
   today. More tomorrow." / "Review first: 7 due in this tree." (any due card in the tree blocks starting).
+  After an opening is started over the limit stays the setting; only the young-opening cap (10 a day) is off
+  while lines he knew before are left (2026-12-24, `2026-12-24-remembering-openings.md`; before, it was doubled).
 - **What to learn next** (`treeNext`): `learnFirst` flags first (as now), then pieces ordered by how often
   your games (last 200, both colours) reached the position where the piece's new moves start, then
   `T.order`. The game counts are computed once per load and cached.
