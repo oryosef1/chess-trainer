@@ -160,6 +160,7 @@ export async function newuser({ url, browser }) {
     check('old games: no XP and no review to do first', got.xp === 0 && !got.wait, JSON.stringify(got));
     await d.go('games', 900);
     check('old games: it shows in Games', /demo_opp_a/.test(await d.page.textContent('#view')), '');
+    check('old games: Games still offers it as his first review', !!(await d.page.$('#greview')), '');
     await d.page.evaluate(() => { window.__ct.S.meta.madeAt = 1; });
     check('old games: the same game after the profile was made waits for its review', (await state()).wait, '');
     check('old games: no errors', d.errs.list.length === 0, d.errs.list.join(' | '));

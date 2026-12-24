@@ -1764,6 +1764,12 @@ function lastGameUnreviewed() {
   const g = (S.meta.startedAt ? newSinceStart() : todayGames()).find(x => S.imported.has(x.id) && !x.pending && S.cls[x.id]);
   return g && !PL.reviewsItself(g) && !(S.reviews[g.id] && S.reviews[g.id].done) ? g : null;
 }
+// Games only: a new account's newest game, when it ended before the profile was made. The day does not ask for it (beforeProfile), but it is
+// his first review, so the page offers it.
+function oldGameToReview() {
+  const g = S.games[0];
+  return g && beforeProfile(g) && S.imported.has(g.id) && !g.pending && S.cls[g.id] && !PL.reviewsItself(g) && !(S.reviews[g.id] && S.reviews[g.id].done) ? g : null;
+}
 // one real rook ending a day in the Endgames block (learning review, finding 11): while one is left that he has not passed
 const rookToday = () => (daily().rookend || (ROOKEND && ROOKEND.every((_, i) => (S.meta.rookDone || []).includes(i))) ? 0 : 1);
 // the placement test (docs/specs/2026-12-19-today-plan.md D3 (8)): once, while 5 or more lessons of puzzles are untouched
@@ -2100,7 +2106,7 @@ function endWord(g, score) {
 const rapidOnlyHtml = () => '<p class="note" id="rapidonly"><span>Only games of 10 minutes or more come in.</span> <a href="#settings-games">Bring in blitz too</a></p>';
 function vGames() {
   const F = S.gameFilter || 'all', q = S.gameQ || '', panel = !!S.gamePanel || F !== 'all' || !!q;
-  const wait = lastGameUnreviewed();
+  const wait = lastGameUnreviewed() || oldGameToReview();
   const reviewed = g => !!(S.reviews[g.id] && S.reviews[g.id].done);
   const keep = g => { const f = S.gameFilter || 'all', score = S.cls[g.id].score; return f === 'all' || (f === 'loss' && score === 0) || (f === 'unrev' && score === 0 && S.imported.has(g.id) && !reviewed(g)) || (f === 'bl' && nBl(g) > 0); };
   const opening = g => openingName(g, S.openings);
