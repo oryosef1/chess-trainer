@@ -603,7 +603,7 @@ function vWelcome() {
       ${ask ? `<div class="helpbox" id="whoask"><p><b>Is this your Chess.com username?</b></p><p class="big" data-notr>${esc(ask)}</p>
         <div class="row"><button type="button" id="whoyes">Yes</button><button type="button" class="alt" id="whochange">Change</button></div></div>` : ''}
       <div id="whoform" ${ask ? 'hidden' : ''}>
-      <p>The first-run setup (your games, your level and your openings) is coming soon. Meanwhile, tell the app your Chess.com username.</p>
+      <p>Tell it your Chess.com username, and your games come in by themselves.</p>
       <label for="ccu"><b>Your Chess.com username</b></label>
       <input id="ccu" class="field" autocomplete="off" autocapitalize="off" spellcheck="false" value="${esc(USER || ask || '')}">
       <p class="soft">The app uses it to find your side in the games you import (rapid, 10 minutes or more).</p>
