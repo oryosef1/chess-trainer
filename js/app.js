@@ -3334,7 +3334,7 @@ function playOut({ startFen, color, lastUci = null, title = 'Play it out', onExi
     }
     if (gt === 'draw') {
       if (w < 25) { finish(false, `This is now lost (${Math.round(w)}% for you). Undo and try again.`); return true; }
-      if (myMoves() >= max) { finish(true, `You held it for ${max} moves. Draw!`); return true; }
+      if (myMoves() >= max) { finish(true, `You held it for ${max} moves.`); return true; }
       return false;
     }
     const cp = line.t === 'm' ? (w > 50 ? 9999 : -9999) : (color === 'w' ? line.v : -line.v);

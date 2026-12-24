@@ -18,7 +18,7 @@ const ENDS = [
   'He gave up his pieces for your pawn. King and queen against a bare king is a win, so this counts as solved.',
   'The win is gone (45% winning chances). Undo and find a better plan.',
   '30 moves and no mate yet. Restart and look for a faster plan.', '30 moves and no queen yet. Restart and look for a faster plan.',
-  'This is now lost (12% for you). Undo and try again.', 'You held it for 30 moves. Draw!',
+  'This is now lost (12% for you). Undo and try again.', 'You held it for 30 moves.',
   'You reached a clearly won position (+6.2). Well played!', 'You reached a clearly won position (+6.2). Boss beaten!',
   'You reached a clearly won position (forced mate). Well played!', 'You reached a clearly won position (forced mate). Boss beaten!',
   'The advantage is gone (45% winning chances).', '40 moves and still not won. Retry, or start over.',
@@ -41,8 +41,13 @@ test('the list follows js/app.js: each wording is still written there', () => {
   for (const part of ['Checkmate. Boss beaten!', "'Checkmate!'", 'Draw! You held it.', 'check that his king still has a legal move.', 'The game ended in a draw. The win is gone.',
     'His pawn is gone and the win is safe. Well played!', 'winning chances). Undo and try again.', 'moves and his pawn is still there. Restart and look for a faster way.',
     'against a bare king is a win, so this counts as solved.', 'winning chances). Undo and find a better plan.', 'yet. Restart and look for a faster plan.',
-    'for you). Undo and try again.', 'moves. Draw!', 'You reached a clearly won position (', 'The advantage is gone (', '40 moves and still not won. Retry, or start over.',
+    'for you). Undo and try again.', 'moves.`); return true; }', 'You reached a clearly won position (', 'The advantage is gone (', '40 moves and still not won. Retry, or start over.',
     'Mate him within 30 moves. Wall with the rook, bring your king, check when the kings face each other.', 'The engine did not answer. Try your move again.',
     '<span>The engine could not start:</span> <span data-notr>'])
     assert.ok(app.includes(part), part);
+});
+
+test('holding for the move limit is not called a draw: the position is only not lost', () => {
+  const app = readFileSync(new URL('../js/app.js', import.meta.url), 'utf8');
+  assert.ok(!app.includes('moves. Draw!'));
 });

@@ -738,7 +738,7 @@ export const HE_FIXB = {
   "⟦0⟧ moves and no mate yet. Restart and look for a faster plan.": "⟦0⟧ מסעים ועדיין אין מט. תתחיל מחדש ותחפש תוכנית מהירה יותר.",
   "⟦0⟧ moves and no ⟦1⟧ yet. Restart and look for a faster plan.": "⟦0⟧ מסעים ועדיין אין ⟦1⟧. תתחיל מחדש ותחפש תוכנית מהירה יותר.",
   "This is now lost (⟦0⟧ for you). Undo and try again.": "העמדה עכשיו אבודה (⟦0⟧ בשבילך). לחץ על בטל ונסה שוב.",
-  "You held it for ⟦0⟧ moves. Draw!": "החזקת מעמד ⟦0⟧ מסעים. תיקו!",
+  "You held it for ⟦0⟧ moves.": "החזקת מעמד ⟦0⟧ מסעים.",
   "The advantage is gone (⟦0⟧ winning chances).": "היתרון אבד (⟦0⟧ סיכויי ניצחון).",
   "⟦0⟧ moves and still not won. Retry, or start over.": "⟦0⟧ מסעים ועדיין לא ניצחת. תנסה שוב, או תתחיל מההתחלה.",
   "You reached a clearly won position (+⟦0⟧). Well played!": "הגעת לעמדה מנצחת בבירור (+⟦0⟧). כל הכבוד!",
