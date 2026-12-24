@@ -115,6 +115,7 @@ export async function slowpz({ url, browser: given } = {}) {
           sol = await asked(3); ids.push(await id());
           await page.click('#hintb'); await state('6-hint', 'hint', false);
           await page.click('#hintb'); await state('7-answer', 'answer', false);
+          check(await page.$eval('#hintb', e => e.disabled), 'the move is on the board: Hint is off', 'still alive and does nothing');
           await solve(sol); await next();
           // 4: leave halfway and come back, then the shown answer
           sol = await asked(4); const at = await id(); ids.push(at);

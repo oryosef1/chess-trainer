@@ -7094,7 +7094,7 @@ function solvePuzzle(p, { header, showTheme, onResult, onNext, task = '', auto =
       if (finished || busy || replying) return;
       fail(); hinted = true; board.clearMarks();
       $('#prompt').textContent = '';
-      if (hintAt === k) { board.clearArrows(); board.arrow(sol[k], 'good'); $('#msg').textContent = 'Play the move on the arrow.'; return; }
+      if (hintAt === k) { board.clearArrows(); board.arrow(sol[k], 'good'); $('#msg').textContent = 'Play the move on the arrow.'; $('#hintb').disabled = true; return; } // (there is nothing further to hint)
       hintAt = k; board.mark(sol[k].slice(0, 2));
       $('#msg').textContent = 'The marked piece moves. It counts as a miss.';
     };
