@@ -156,7 +156,7 @@ is why one source matters.)
   game" restores.
 - **Retry** (Or's Inaccuracy, Mistake, Miss, Blunder): the position before; he moves; right when the move is a stored line within 5 of
   the best (the same rule as `vFix`), else a live check with `budget('recheck')`, MultiPV 3; wrong shows "Not this one" with Try again /
-  Show me; nothing graded.
+  Show me; nothing graded. (Since replaced: README, "The review's Retry"; a searched grade there allows 2 more than the rule.)
 - Move list with label icons, tap to jump; ←/→, Home/End; **swipe left/right on the board only while board input is off** (not in
   Retry); "Next key moment". On a computer (2026-12-17, `js/keys.js`, every screen): Enter presses the primary button, H the hint,
   Esc the top bar's back; not while typing in a field, and no Enter while the board takes his move.

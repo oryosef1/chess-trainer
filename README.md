@@ -155,9 +155,9 @@ A game is **reviewed** when its key moments are answered (`kp` and `km` in its `
 
 ## The review's Retry
 
-Retry (and "Fix my mistakes", which reuses it) grades the move he tries against the best one with both values from one search, so both are at the same depth (`js/retry.js` `gradeMove`, `tests/retry.test.mjs`): the stored lines when they hold his move and reach the depth floor, else one search of his move and the best one together (`engine.search(fen, { depth, movetime, multipv: 2, only: [best, uci] })`, UCI `searchmoves`), again to the floor if it stopped shallower; a stored value counts only at the floor or deeper. Right within 5 win % of the best (the rule of `goodMoves`). A search that fails, comes back empty, stays below the floor, or has not answered 3 s (full) / 4 s (lite) after his tap says "Couldn't check that move. Try again.", never "Not this one". The review's deep check, stopped by a Retry's search, goes on where it stopped (`engine.search(..., { resume: true })`; only the review's check asks for it, other background searches start over). Wrong: his move stays on the board with his opponent's best reply as an arrow and one sentence why (`whyNotText`), then Try again (Enter) or Show me; right: "Yes, that works", the engine's move as "Also good", Next mistake (N). Off his mistakes the button reads "Retry a mistake" and opens the nearest one. `e2e/retry.mjs` tests it.
+Retry (and "Fix my mistakes", which reuses it) grades the move he tries against the best one with both values from one search, so both are at the same depth (`js/retry.js` `gradeMove`, `tests/retry.test.mjs`): the stored lines when they hold his move and reach the depth floor, else one search of his move and the best one together (`engine.search(fen, { depth, movetime, multipv: 2, only: [best, uci] })`, UCI `searchmoves`), again to the floor if it stopped shallower; a stored value counts only at the floor or deeper. Right within 5 win % of the best (the rule of `goodMoves`); a grade from that search allows 2 more (`MARGIN`), except for the move he played in the game: a wrong "Not this" on a good move is worse than a slightly weak move passing. A search that fails, comes back empty, stays below the floor, or has not answered 3 s (full) / 4 s (lite) after his tap says "Couldn't check that move. Try again.", never "Not this one". The review's deep check, stopped by a Retry's search, goes on where it stopped (`engine.search(..., { resume: true })`; only the review's check asks for it, other background searches start over). Wrong: his move stays on the board with his opponent's best reply as an arrow and one sentence why (`whyNotText`), then Try again (Enter) or Show me; right: "Yes, that works", the engine's move as "Also good", Next mistake (N). Off his mistakes the button reads "Retry a mistake" and opens the nearest one. `e2e/retry.mjs` tests it.
 
-The depth (`engine.retryDepth()`): full engine depth 16, floor 14; lite depth 14, floor 12; at most 1.5 s. Measured by `tools/retry_depth.mjs` (24 positions of his own mistakes from his backup, a two-move search, one thread, fresh hash, in Chromium, 2026-12-18), median / 90th percentile ms to finish a depth:
+The depth (`engine.retryDepth()`): depth 16, floor 14, on both engines (lite was 14 / 12 until 2026-12-24); at most 1.5 s. Measured by `tools/retry_depth.mjs` (24 positions of his own mistakes from his backup, a two-move search, one thread, fresh hash, in Chromium, 2026-12-18), median / 90th percentile ms to finish a depth:
 
 | depth | full (1 thread) | lite (1 thread) |
 |---|---|---|
@@ -166,7 +166,17 @@ The depth (`engine.retryDepth()`): full engine depth 16, floor 14; lite depth 14
 | 16 | 515 / 1339 | 349 / 737 |
 | 18 | 1286 / 3167 | 823 / 2039 |
 
-Depth 16 fits 1.5 s at the 90th percentile on both; 18 does not. His phone (full, 6 threads, 1.1 M nodes/s) is faster than these single threads. `tests/fixtures/retry-reject.json`: two moves of his the lite engine must grade wrong at its depth, one that hangs a piece (game phr8le7, a4?) and one that loses the exchange only at the 6th ply (game p19bv8s0, ...Nf6?).
+Depth 16 fits 1.5 s at the 90th percentile on both; 18 does not.
+
+The margin and the lite depth were chosen on every legal move of 47 review moments of 30 games, against native Stockfish depth 18 (834 moves graded by a search: 98 good, within 5; 590 mistakes, 10 or more below). Good moves refused / mistakes accepted:
+
+| margin | +0 | +2 | +3 | +4 | +5 | +7 |
+|---|---|---|---|---|---|---|
+| full, depth 16 | 14 / 0 | 0 / 0 | 0 / 2 | 0 / 7 | 0 / 16 | 0 / 57 |
+| lite, depth 14 | 17 / 3 | 4 / 16 | 3 / 19 | 3 / 30 | 1 / 49 | 0 / 94 |
+| lite, depth 16 | 17 / 0 | 3 / 4 | 2 / 9 | 0 / 21 | 0 / 38 | 0 / 88 |
+
+His phone (full, 6 threads, 1.1 M nodes/s) is faster than these single threads. `tests/fixtures/retry-reject.json`: two moves of his the lite engine must grade wrong at its depth, one that hangs a piece (game phr8le7, a4?) and one that loses the exchange only at the 6th ply (game p19bv8s0, ...Nf6?).
 
 ## Coach voices
 
