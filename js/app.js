@@ -3298,7 +3298,7 @@ function playOut({ startFen, color, lastUci = null, title = 'Play it out', onExi
       if (!goal.stage2) return false;
       const cp2 = line.t === 'm' ? (w > 50 ? 9999 : -9999) : (color === 'w' ? line.v : -line.v);
       if (cp2 >= 600) { finish(true, CT.holdEndWin); return true; }
-      if (hold && Math.round(w) < hold.floor && !holdLog.at(-1)?.best) { finish(false, CT.holdEndLost(hold.floor)); return true; }
+      if (hold && Math.round(w) < hold.floor && !holdLog.at(-1)?.best && holdLog.at(-1)?.tb !== true) { finish(false, CT.holdEndLost(hold.floor)); return true; }
       if (myMoves() >= 40) { finish(false, CT.holdLimit); return true; }
       return false;
     }
@@ -3423,7 +3423,7 @@ function playOut({ startFen, color, lastUci = null, title = 'Play it out', onExi
       }
       const w1h = Math.round(w1), best = uci === mine.l[0].pv[0];
       if (tb === null) hold.floor = holdFloorAfter(hold.floor, w1h, best);
-      holdLog.push({ before, after, uci, san, mine, reply, at: hist.length, w0, w1, best, tbNote });
+      holdLog.push({ before, after, uci, san, mine, reply, at: hist.length, w0, w1, best, tb, tbNote });
       hist.push({ fen: after, uci }); movesText(); setBar(reply.l[0]);
       const done = myMoves();
       const st = holdStep({ startWin: hold.startWin, floor: hold.floor, movesDone: goal.stage2 ? 0 : done, w: w1h, tb });
