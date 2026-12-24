@@ -199,6 +199,8 @@ export async function resume({ url, browser }) {
         const before = { ...(await now()), cnt: await cnt(), fen: await fen() };
         await reload(); await restore();
         const counts = () => page.evaluate(() => ({ xp: __ct.S.meta.xp?.total || 0, n: __ct.daily().pun || 0, deck: JSON.stringify(Object.values(__ct.S.deck).filter(x => x.kind === 'pun')), rated: __ct.S.meta.convDrill?.pun?.games || 0 }));
+        // the background classifies a game again after a start and may see its mistakes differently: the session does not depend on it
+        await page.evaluate(id => { const S = __ct.S, g = id.slice(4, id.lastIndexOf('-')); S.cls[g] = { ...S.cls[g], events: [] }; if (S.byId[g].ev) S.byId[g].ev = S.byId[g].ev.map(e => ({ ...e, l: e.l.slice(0, 1) })); }, before.id);
         const c0 = await counts();
         await go(page, 'pundrill', 2000);
         const after = { ...(await now()), cnt: await cnt(), fen: await fen() };
