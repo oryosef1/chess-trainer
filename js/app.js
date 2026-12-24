@@ -6322,7 +6322,7 @@ function rookPlay(all, i) {
   view.innerHTML = `${topbar(x.goal === 'convert' ? CT.rookConvert : CT.rookHold, { sub: ownGames() && mineOpp(x) ? 'Your game against' : 'A real game', subName: ownGames() && mineOpp(x) || '', subHtml: x.src === 'master' ? vsHtml(x.title) : '', close: 'rookend' })}
     <div class="boardwrap"><div class="board" id="b"></div></div>
     <section class="panel"><p class="prompt" id="prompt"></p><p class="msg" id="msg"></p><div id="exp" class="explain"></div>
-    <p class="note"><span>${x.goal === 'convert' ? CT.rookNote : 'You are worse. Hold for 30 moves without dropping below 25%.'}</span> <span>${esc(ROOK_RULES)}</span></p><div class="row" id="actions"></div></section>`;
+    <p class="note">${x.goal === 'convert' ? '' : '<span>You are worse. Hold for 30 moves without dropping below 25%.</span> '}<span>${esc(ROOK_RULES)}</span></p><div class="row" id="actions"></div></section>`;
   board = new Board($('#b'), { fen: x.fen, orientation: x.me });
   playOut({ startFen: x.fen, color: x.me, title: x.goal === 'convert' ? CT.holdPrompt : 'Your move: hold it', strength: x.goal === 'convert' ? null : 'full', exitLabel: fromPlan ? 'Next in plan' : 'Next', skipLabel: 'Skip',
     // Skip (no result yet) counts nothing; inside the plan the step is dropped for today, or "next" would open the same position again

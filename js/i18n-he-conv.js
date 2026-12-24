@@ -74,7 +74,6 @@ export const HE_CONV = {
   'position from your games': 'עמדה מהמשחקים שלך',
   'Half of all endings have rooks on the board. Keep the win in the good ones, and hold the bad ones against full-strength Stockfish.': 'חצי מכל הסיומים הם סיומי צריחים. תשמור על הניצחון בטובים, ותחזיק את הגרועים מול סטוקפיש בעוצמה מלאה.',
   'Keep the win for ⟦0⟧ moves': 'שמור על הניצחון ⟦0⟧ מסעים',
-  'You are better. Keep your advantage for ⟦0⟧ moves without dropping below your floor.': 'אתה טוב יותר. תשמור על היתרון ⟦0⟧ מסעים בלי לרדת מתחת לרצפה שלך.',
   'Each position is from your games: you were clearly better, then the game slipped away. Keep the win for ⟦0⟧ moves: your chances must stay above a floor after every move. Then you may play on to finish it.': 'כל עמדה היא מהמשחקים שלך: היית טוב יותר בבירור, ואז המשחק חמק. תשמור על הניצחון ⟦0⟧ מסעים: הסיכויים שלך חייבים להישאר מעל רצפה אחרי כל מסע. אחר כך אפשר להמשיך ולסיים.',
   // the lesson
   'Punish the blunder': 'להעניש את הטעות',

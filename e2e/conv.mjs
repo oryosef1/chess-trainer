@@ -193,6 +193,7 @@ export async function holdSection(page, { full, heavy, sfx, tag, check, scroll, 
   check(await waitFor(page, () => /You start at|אתה מתחיל/.test(document.querySelector('#holdinfo')?.textContent || ''), 40000), tag('a rook-ending convert position starts as the hold goal'));
   if (full) check(/Keep the win for 10 moves/.test(await text(page)) && !/Reach \+6 or mate/.test(await text(page)), tag('the rook ending says keep the win for 10 moves'));
   check(!(await page.$('#undo')), tag('no Undo in the rook ending')); await he('rook ending'); await scroll('rook ending');
+  check(!/without dropping below|בלי לרדת מתחת/.test(await page.evaluate(() => document.querySelector('#view .note:not(#holdinfo)')?.textContent || '')), tag('the rook ending states the 10-move goal once, not again in the tips'));
   await go(page, 'boss', 1500);
   { const t = await text(page); if (/No boss today/.test(t)) console.log('conv: no boss today in this backup'); else { if (full) check(/Checkmate him or reach \+6 to win/.test(t), tag('the boss still says reach +6 or mate')); check(await waitFor(page, () => !!document.querySelector('#undo'), 40000), tag('the boss keeps Undo')); } }
 }

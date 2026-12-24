@@ -78,7 +78,6 @@ export const T = {
   holdPrompt: 'Keep the win', holdUnit: 'position from your games',
   rookHero: 'Half of all endings have rooks on the board. Keep the win in the good ones, and hold the bad ones against full-strength Stockfish.',
   rookConvert: 'Keep the win for 10 moves', rookHold: 'Hold the rook ending',
-  rookNote: 'You are better. Keep your advantage for 10 moves without dropping below your floor.',
   convertHero: 'Finish what you started',
   convertText: 'Each position is from your games: you were clearly better, then the game slipped away. Keep the win for 10 moves: your chances must stay above a floor after every move. Then you may play on to finish it.',
   convertTitle: 'Hold the won position', convertSub: 'Keep the win for 10 moves',
