@@ -11,7 +11,7 @@
 .p5 .t2head h1{flex:1;min-width:0;overflow-wrap:anywhere}
 
 /* the one main button and its reason */
-.p5act{display:flex;flex-direction:column;gap:4px;text-align:center}
+.p5act{display:flex;flex-direction:column;gap:4px;text-align:center}.p5act[hidden]{display:none}
 .p5done{text-align:center}
 
 /* what the page is about now, over its main button (Structures) */

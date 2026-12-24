@@ -1555,7 +1555,11 @@ const deskPick = () => DK.pickGame(S.games, { lost: g => S.cls[g.id] && S.cls[g.
 // one main button a screen: while the detail has its own, the list's ("Review your last game") is drawn as a secondary one
 function deskOneMain() {
   const b = SPLIT && SPLIT.aside.querySelector('.t2main'); if (!b) return;
-  b.classList.toggle('alt', SPLIT.aside.isConnected && mainButtons(view).some(x => !SPLIT.aside.contains(x)));
+  const alt = SPLIT.aside.isConnected && mainButtons(view).some(x => !SPLIT.aside.contains(x)), box = b.closest('.p5act');
+  b.classList.toggle('alt', alt);
+  // the game it offers is already open beside the list, with its own button: once is enough (set only on a change: the observer watches hidden)
+  const twice = alt && !!b.dataset.rid && SPLIT.aside.querySelector('.dsk-cur')?.getAttribute('href') === '#game-' + b.dataset.rid;
+  if (box && box.hidden !== twice) box.hidden = twice;
 }
 // the aside in the page while its split is the screen; the body's classes: session (a training screen: no tabs, the bottom bar), dsk-split, dsk-top
 function deskAttach() {

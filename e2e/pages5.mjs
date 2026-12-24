@@ -110,7 +110,10 @@ export async function pages5({ url, browser: given } = {}) {
         await go('train', 300); await go('games'); v = await g();
         check(await page.evaluate(() => { const g = window.__ct.S.games[0]; return document.querySelector('[data-page="games"] #greview')?.dataset.rid === g.rid; }), 'a game that waits: "Review your last game" opens it');
         await rules('games-waiting');
-        await page.click('#greview'); await sleep(900); check(await page.evaluate(() => location.hash.startsWith('#game-')), 'the button opens the review');
+        // on a computer that game is open beside the list already, with its own Start review: the list does not offer it a second time
+        const beside = await page.evaluate(() => { const b = document.querySelector('#greview'); return !b.offsetParent && document.querySelector('.dsk-list .dsk-cur')?.getAttribute('href') === '#game-' + b.dataset.rid && !!document.querySelector('main#view > #kr-start'); });
+        if (beside) await page.click('.dsk-list .dsk-cur'); else await page.click('#greview');
+        await sleep(900); check(await page.evaluate(() => location.hash.startsWith('#game-')), 'the button opens the review');
         await go('games');
         await page.evaluate(() => { const S = window.__ct.S; for (const g of S.games.slice(0, 40)) S.reviews[g.id] = { id: g.id, flags: {}, done: true, at: Date.now() }; });
         await go('train', 300); await go('games');
