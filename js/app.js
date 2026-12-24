@@ -5291,7 +5291,7 @@ function piece(P0, mode, done) {
       await toStart();
       return;
     }
-    if (errors) { slipped = true; streak = 0; return again(`${errors} slip${errors > 1 ? 's' : ''}. Back to 0 of ${NEED}: once more, from memory.`, 'bad'); }
+    if (errors) { slipped = true; streak = 0; return again(`Once more: ${NEED} clean runs in a row.`, 'bad'); }
     streak++; sfx.good();
     if (!knew && streak < NEED) return again(`Clean! ${streak} of ${NEED} in a row.`, 'ok');
     planStep();
