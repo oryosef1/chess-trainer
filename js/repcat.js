@@ -37,6 +37,9 @@ export const SLOTS = ['w', 'e4', 'd'];
 // away again without losing its progress. A profile whose White is a 1.e4 tree may start them (js/app.js mayGambit). Saved as S.meta.gambits = { [id]: { on, at } }, apart from `rep`, so an older version that does not know
 // them keeps the field as it is, and the later of two devices' switches wins (js/merge.js).
 export const GAMBITS = ['evans', 'vienna'];
+// offered on the Openings page before a start: only what keeps White's second move (2.Nf3); one already started is always listed
+export const OFFERED = ['evans'];
+export const gambitListed = (g, k) => OFFERED.includes(k) || !!(g || {})[k];
 export const gambitOn = (gambits, id) => !!(gambits && gambits[id] && gambits[id].on);
 export const setGambit = (gambits, id, on, now = Date.now()) => ({ ...(gambits || {}), [id]: { on: !!on, at: Math.max(now, ((gambits && gambits[id] && gambits[id].at) || 0) + 1) } });
 // does this rep pick any tree of the repertoire? (a profile without one sees no opening trees)

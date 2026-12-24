@@ -3734,7 +3734,7 @@ function vOpenings() {
     return { route: T.route, key: T.key, crest: treeCrest(T), name: T.name, role: /^Your answer to /.test(T.sub) ? T.sub : '', due: sumOf(js, t => treeDue(t).length), learned: r.n, more: r.more, total: r.total };
   };
   const rows = allTrees().filter(T => !(white && T === TREES.najdorf) && !T.gambit).map(rowOf);
-  const gambits = mayGambit() ? RC.GAMBITS.map(k => TREES[k]).map(T => ({ key: T.key, route: T.route, name: T.name, line: GAMBIT_TEXT[T.key].line, row: T.off ? null : rowOf(T) })) : [];
+  const gambits = mayGambit() ? RC.GAMBITS.filter(k => RC.gambitListed(S.meta.gambits, k)).map(k => TREES[k]).map(T => ({ key: T.key, route: T.route, name: T.name, line: GAMBIT_TEXT[T.key].line, row: T.off ? null : rowOf(T) })) : [];
   const coming = prepsToday().map(p => { const R = prepReady(p), d = prepDaysLeft(p); return { id: p.id, name: p.name, head: PT.head(R.n, R.all.pct), when: d === 0 ? PT.gameToday : d === 1 ? PT.gameTomorrow : PT.daysLeft(d) }; });
   const asked = PR.askable(prepsAll(), localDate())[0];   // one question at a time
   const ask = asked ? { id: asked.id, name: asked.name, date: shortDateL(new Date(asked.date + 'T12:00').getTime()) } : null;
