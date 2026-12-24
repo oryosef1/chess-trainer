@@ -8928,7 +8928,7 @@ function anaBoard(root, { start, startLast = null, color = 'w', back = 'train', 
       <div id="rv-graph" class="rvgraph small" role="img" aria-label="White's winning chances" hidden></div>
       <div class="moves" id="mv" style="margin-top:10px"></div><p class="note" id="mvempty" style="margin-top:10px"></p><p class="note rvhint" id="vhint" hidden>${LT.tryVar}</p>
       ${PHONEQ.matches ? '' : '<div id="expl" class="explwrap"></div>'}
-      <h3 id="lh" style="margin:12px 0 6px;font-size:calc(15px*var(--desk-scale,1));color:var(--soft)">Engine's best move <button type="button" class="ghost" id="morel" style="min-height:32px;padding:0 10px;font-size:calc(13px*var(--desk-scale,1))">${DESKQ.matches ? 'Show one line' : 'Show 3 lines'}</button></h3><div class="list" id="lines"></div>
+      <h3 id="lh" style="margin:12px 0 6px;font-size:calc(15px*var(--desk-scale,1));color:var(--soft)">Engine's best move <button type="button" class="ghost" id="morel" style="min-height:40px;padding:0 10px;font-size:calc(13px*var(--desk-scale,1))">${DESKQ.matches ? 'Show one line' : 'Show 3 lines'}</button></h3><div class="list" id="lines"></div>
       <div id="pos" style="margin-top:12px"></div>
       ${PHONEQ.matches ? '<div id="alower"><div id="opening"></div><div id="expl" class="explwrap"></div></div>' : ''}
     </section>

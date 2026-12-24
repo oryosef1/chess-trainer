@@ -40,6 +40,8 @@ export async function explorer({ url, browser }) {
       check(dev, 'after 1.e4 the panel lists the moves with their share and a W/D/L bar (e5 and c5 among them)', r.length >= 4 && r.some(x => x.san === 'e5') && r.some(x => x.san === 'c5') && r.every(x => x.share > 0 && x.w && x.d && x.l), JSON.stringify(r.slice(0, 4)));
       check(dev, 'the default band is the one around the profile\'s rating (' + level + ')', bandOn === String(bandFor(level)), bandOn);
       check(dev, 'the rows are sorted most played first', r.every((x, i) => !i || r[i - 1].share >= x.share), r.map(x => x.share).join(','));
+      const low = await page.evaluate(() => [...document.querySelectorAll('#expl .expbands button')].filter(b => b.getBoundingClientRect().height < 39.5).map(b => b.textContent));
+      check(dev, 'the rating chips are at least 40 px high', low.length === 0, low.join(' | '));
       const n0 = await foot(page);
       const panel = await page.evaluate(() => document.querySelector('#expl').innerText);
       check(dev, en ? 'English: heading, band chips, games count' : 'Hebrew: heading, band chips, games count', en ? /What people play here/.test(panel) && /1000–1400/.test(panel) && /games reached this position/.test(panel) : HE.test(panel) && /1000–1400/.test(panel), panel.replace(/\n/g, ' | '));

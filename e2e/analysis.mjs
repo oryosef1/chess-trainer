@@ -38,6 +38,8 @@ export async function analysis({ url, browser }) {
       if (phone) { const s = await noHorizontalScroll(page); check(dev, 'no horizontal scroll', s.ok, `${s.scrollWidth}>${s.clientWidth}`); }
       // the best move: the engine's suggestion for White (Qxf7#)
       await page.waitForSelector('#lines [data-l="0"]', { timeout: 90000 });
+      const more = await page.evaluate(() => document.querySelector('#morel')?.getBoundingClientRect().height || 0);
+      check(dev, 'the show-more-lines button is at least 40 px high', more >= 39.5, String(more));
       const t1 = Date.now(); await clickLine(page);
       await page.waitForFunction(() => document.querySelector('#b .rvbadge')?.dataset.label !== 'blunder', null, { timeout: 90000 }); times.push(Date.now() - t1);
       st = await state(page);
