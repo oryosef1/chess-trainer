@@ -236,7 +236,7 @@ export const WPIECES = [
     {
      "san": "Qd2",
      "t": "Qd2, getting ready for Bh6",
-     "why": "That was your game. ...f6 hits the bishop and ...g5 follows: your bishop and knight get pushed around and Black wins material (engine: Black about +3)."
+     "why": "That was your game. ...f6 hits the bishop and ...g5 follows: your bishop and knight get pushed around and Black wins material (engine: Black about +3.5)."
     },
     {
      "san": "h3",
@@ -453,7 +453,7 @@ export const WPIECES = [
     {
      "san": "Nxd4",
      "t": "Nxd4, winning the pawn back",
-     "why": "...Bxd4 or ...Qxd4 and your knight is lost for a pawn (engine: Black about +6)."
+     "why": "...Bxd4 or ...Qxd4 and your knight is lost for a pawn (engine: Black about +6.5)."
     }
    ],
    "answer": 0
@@ -3693,7 +3693,7 @@ export const WPIECES = [
     {
      "san": "Nb5",
      "t": "Nb5, attacking the queen and c7",
-     "why": "After ...Qd8 Rxe4+ Be7 you only get about +1.3. Just take the knight now."
+     "why": "After ...Qd8 Rxe4+ Be7 you only get about +0.7. Just take the knight now."
     }
    ],
    "answer": 0

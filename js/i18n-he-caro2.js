@@ -670,7 +670,7 @@ export const HE_CARO2 = {
  "White developed his second ⟦0⟧, so ⟦1⟧ is attacked. How do you support it and develop?": "הלבן פיתח את ה⟦0⟧ השני שלו, אז ⟦1⟧ מותקף. איך אתה מגבה אותו ומפתח?",
  "...⟦0⟧, a safe defender": "...⟦0⟧, מגן בטוח",
  "Right. The ⟦0⟧ guards ⟦1⟧ and gets out of the way for castling.": "נכון. ה⟦0⟧ שומר על ⟦1⟧ ויוצא מהדרך להצרחה.",
- "⟦0⟧ wins your ⟦1⟧ and gives White a very comfortable game.": "⟦0⟧ זוכה ב⟦1⟧ שלך ונותן ללבן משחק נוח מאוד.",
+ "⟦0⟧ takes your ⟦1⟧ and gives White a comfortable game.": "⟦0⟧ לוקח את ה⟦1⟧ שלך ונותן ללבן משחק נוח.",
  "⟦0⟧ or ⟦1⟧ and White opens the position while your ⟦2⟧ on ⟦3⟧ is still shut in.": "⟦0⟧ או ⟦1⟧ והלבן פותח את המצב בזמן שה⟦2⟧ שלך ב־⟦3⟧ עדיין סגור.",
  "If White plays ⟦0⟧, take on ⟦1⟧ and develop. Your centre pawns give you space, so keep them solid and castle.": "אם הלבן משחק ⟦0⟧, תיקח ב־⟦1⟧ ותפתח. רגלי המרכז שלך נותנים לך מקום, אז תשמור אותם יציבים ותעשה הצרחה.",
  "Why is the ⟦0⟧ on ⟦1⟧ a good defender of ⟦2⟧?": "למה ה⟦0⟧ ב־⟦1⟧ מגן טוב על ⟦2⟧?",
