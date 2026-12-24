@@ -151,7 +151,7 @@ export function keepWeek(meta, s, thisWeek) {
 // Learn 1 takes the goal's drill first in its block when it has something (a queue with nothing is dropped by the planner anyway). The 5 slow
 // positions stay first, and must-dos still come before it (js/plan.js). The other kinds have no drill in Learn 1 or are already first.
 const GOAL_FIRST = {
-  hung: ['games', ['pos']], missed: ['games', ['pos']], punish: ['games', ['convlesson', 'pun', 'punnew']],
+  hung: ['games', ['pos']], missed: ['games', ['pos']], punish: ['games', ['pun', 'punnew']],
   miscount: ['calc', ['swaplesson', 'swap', 'swapnew']], ignored: ['calc', ['thrlesson', 'thr', 'thrnew']],
 };
 export function goalFirst(queues, goal, thisWeek) {

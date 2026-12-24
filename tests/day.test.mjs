@@ -1,7 +1,7 @@
 // js/day.js: the day in four steps (docs/specs/2026-12-22-ui-plan.md)
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { SHAPE, shapeOf, day, learnedFirst, gameStart, wantsReview } from '../js/day.js';
+import { SHAPE, ENOUGH, shapeOf, day, learnedFirst, gameStart, wantsReview } from '../js/day.js';
 import { todayHtml } from '../js/todayui.js';
 import * as PL from '../js/plan.js';
 
@@ -122,17 +122,61 @@ test('once something in a learning step was done today, the button continues and
   assert.match(html(d), /Learn 1 75 min Warm-up, tactics Openings/);
   d = run({ done: { openings: 5 * 60 } });   // some reviews, the warm-up still to do
   assert.equal(d.next.label, 'Continue warm-up');
-  assert.match(html(d), /Learn 1 0 of 3 done Warm-up Tactics Openings/);
+  assert.match(html(d), /Learn 1 0 of 3 done Warm-up about 15 min left Tactics Openings/);
   d = run({ done: { games: 15 * 60, openings: 5 * 60 } });
   assert.equal(d.next.label, 'Continue tactics');
   assert.match(html(d), /Learn 1 1 of 3 done/);
   assert.doesNotMatch(html(d), /75 min/);
   // a part that was worked on and has nothing left stays, ticked
   d = run({ queues: { openings: queues().openings }, done: { tactics: 10 * 60 } });
-  assert.deepEqual(d.steps[0].parts, [{ id: 'tactics', done: true }, { id: 'openings', done: false }]);
+  assert.deepEqual(d.steps[0].parts.map(p => [p.id, p.done]), [['tactics', true], ['openings', false]]);
   // a step of one part says the minutes left, from the time the app measured
   d = run({ done: { ...full, endgames: 30 * 60 }, games: [game('a', 10, true), game('b', 11, true)] });
   assert.match(html(d), /Learn 2 45 min left/);
+});
+
+test('a part also ends by its answers: a quick player is not given warm-up after warm-up', () => {
+  // ten answers in three minutes: the warm-up is done, though its minutes are not
+  let d = run({ done: { games: 3 * 60 }, items: { games: ENOUGH.warm - 1 } });
+  assert.equal(d.next.label, 'Continue warm-up');
+  d = run({ done: { games: 3 * 60 }, items: { games: ENOUGH.warm } });
+  assert.equal(d.parts.warm.done, true);
+  assert.equal(d.next.label, 'Continue tactics');
+  // the reviews are counted apart: their items are no answers of the warm-up
+  assert.equal(run({ done: { games: 3 * 60 }, items: { games: ENOUGH.warm }, reviewItems: 1 }).next.label, 'Continue warm-up');
+  // tactics: its two blocks together
+  d = run({ done: { games: 15 * 60, calc: 5 * 60, tactics: 5 * 60 }, items: { calc: 10, tactics: ENOUGH.tactics - 10 } });
+  assert.equal(d.parts.tactics.done, true);
+  assert.equal(run({ done: { openings: 5 * 60 }, items: { openings: ENOUGH.openings } }).parts.openings.done, true);
+  // a dated prep's new moves are learnt by their minutes: no count ends openings then
+  assert.equal(run({ done: { openings: 5 * 60 }, items: { openings: 200 }, prepNeed: 30 }).parts.openings.done, false);
+});
+
+test('the part in hand says what is left of it, by its time or by the answers still missing', () => {
+  const html = d => todayHtml(d, { tc: '15+10', learned: 0, focus: '', week: null }).replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ');
+  let d = run({ done: { games: 6 * 60 } });
+  assert.equal(d.parts.warm.left, d.parts.warm.budget - 6);
+  assert.match(html(d), new RegExp(`Warm-up about ${d.parts.warm.budget - 6} min left Tactics Openings`));
+  // half of the ten answers in 3 minutes: about 3 more, not the 12 of its time
+  d = run({ done: { games: 3 * 60 }, items: { games: 5 } });
+  assert.match(html(d), /Warm-up about 3 min left Tactics Openings/);
+  assert.equal(html(d).match(/about \d+ min left/g).length, 1);
+});
+
+test('a waiting review is highlighted where it is: its games step, or a row of its own on top when it is on no card', () => {
+  const html = d => todayHtml(d, { tc: '15+10', learned: 0, focus: '', week: null });
+  const now = h => [...h.matchAll(/class="t2step[^"]*\bnow\b[^"]*" data-step="(\w+)"/g)].map(m => m[1]);
+  const steps = h => [...h.matchAll(/data-step="(\w+)"/g)].map(m => m[1]);
+  let h = html(run({ last: game('z', 8) }));
+  assert.deepEqual(now(h), ['review']);
+  assert.equal(steps(h)[0], 'review');
+  assert.match(h, /<h2>Review last game<\/h2>/);
+  h = html(run({ done: full, learnedAt: at(9), games: [game('a', 10)] }));
+  assert.deepEqual(now(h), ['games1']); // the game is listed on that card
+  assert.ok(!steps(h).includes('review'));
+  h = html(run());
+  assert.deepEqual(now(h), ['learn1']);
+  assert.ok(!steps(h).includes('review'));
 });
 
 test('three games waiting are called three', () => {

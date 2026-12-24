@@ -71,7 +71,7 @@ window.__appStarted = true;
 { const at = LESSONS.findIndex(L => L.track !== 'Fundamentals'); LESSONS.splice(at < 0 ? LESSONS.length : at, 0, ...COURSES.map(c => ({ ...c, kind: 'course', idea: [c.intro] })), { id: 'bcheck', track: T.lessonTrack, name: T.lesson, kind: 'course', idea: [T.lessonIdea], steps: [], practice: 'bcdrill', build: true }, { id: 'histhreats', track: TT.lessonTrack, name: TT.lesson, kind: 'course', idea: [TT.lessonIdea], steps: [], practice: 'thrdrill', build: true, calc: true }, { id: 'swap', track: ST.lessonTrack, name: ST.lesson, kind: 'course', idea: [ST.idea1a], steps: [], practice: 'swapdrill', build: true, calc: true }, { id: 'finish', track: CT.lessonTrack, name: CT.lesson, kind: 'course', idea: [CT.idea1a], steps: [], practice: 'pundrill', build: true, calc: true, concept: 'simplify' }); }
 import { migratePrefs, needsPicker, LOOKS, LOOK_IDS, fontHref, bootBg, logLook, resolveSet, classicBoard, LOOK_SET, skinOf, skinFontHref, skinBg } from './looks.js';
 import { initI18n, setLang, getLang, setNames, trNow, heHours, setName, oppName } from './i18n.js';
-import { day as planDay, weekFocus, learnedFirst, gameStart, wantsReview, FIVE_ITEMS } from './day.js';
+import { day as planDay, shapeOf, weekFocus, learnedFirst, gameStart, wantsReview, FIVE_ITEMS } from './day.js';
 import { todayHtml, playHtml, doneHtml, profileButton, backButton } from './todayui.js';
 import * as GU from './gamesui.js';
 import * as LU from './learnui.js';
@@ -97,6 +97,7 @@ import { swapId, staticId, gameItem, staticItem, itemAt as swapItemAt, swapChips
 import { T as ST, swapSteps, swapExplain } from './swaptext.js';
 import { servedByDrill, convId, punishItem, punishPool, controlCandidates, controlItem, convItemAt, idGame, acceptedOf, judgeMove, recordOk, legalCount, convNumbers, convRating, pickConv, looseFree, looseOf, holdFloor, holdStep, HOLD_MOVES, capturesOfMoved, holdTB, holdFloorAfter, rookNext } from './conv.js';
 import { T as CT } from './convtext.js';
+import { judgeWin, mayWin, rightFact, creditFor } from './punwin.js';
 import { convLessonSteps } from './convlesson.js';
 import { threatStands, punSay, extendLine } from './facts.js';
 import { moveWords, threatWords } from './anacoach.js';
@@ -1382,7 +1383,7 @@ function paceStop(items) {
   const secs = t.secs(Date.now()); if (secs < 1) return;
   const it = items === undefined ? n : items, dl = daily(), b = PL.KIND_BLOCK[t.kind];
   (dl.blockSecs ||= {})[b] = (dl.blockSecs[b] || 0) + Math.round(secs);
-  if (t.kind === 'review') dl.reviewSecs = (dl.reviewSecs || 0) + Math.round(secs); else dl.lastAt = Date.now();   // a review is not learning time
+  if (t.kind === 'review') { dl.reviewSecs = (dl.reviewSecs || 0) + Math.round(secs); if (it > 0) dl.reviewItems = (dl.reviewItems || 0) + it; } else dl.lastAt = Date.now();   // a review is not learning time
   const sk = skill || SX.SK.KIND_SKILL[t.kind]; if (sk) (dl.ss ||= {})[sk] = (dl.ss[sk] || 0) + Math.round(secs); // the minutes each skill trained (its detail)
   if (run && (it > 0 || (skItems && skItems() > 0))) { dl.skillDone = run; skillLog(e => { e.entryDone = true; }); } // the skill of the week's session, with an answer
   if (it > 0) (dl.blockItems ||= {})[b] = (dl.blockItems[b] || 0) + it;
@@ -1838,13 +1839,15 @@ function dayState() {
     calc: [{ id: 'bc', kind: 'bc', n: bcDueCount(), act: 'bc' }, { id: 'bclesson', kind: 'calc', n: bcLessonOpen() ? 1 : 0, href: '#lesson-bcheck' }, { id: 'bcnew', kind: 'bc', n: bcNewCount(), act: 'bcnew' }, { id: 'thrlesson', kind: 'calc', n: thrLessonOpen() ? 1 : 0, href: '#lesson-histhreats' }, ...(BL.seeState(S.meta).plan ? [{ id: 'see', kind: 'see', n: BL.seeState(S.meta).days.last !== localDate() ? 1 : 0, act: 'see' }] : []), { id: 'thr', kind: 'thr', n: thrQ.due, act: 'thr' }, { id: 'thrnew', kind: 'thr', n: thrQ.new, act: 'thrnew' }, { id: 'rc', kind: 'rc', n: rcQ.due, act: 'rc' }, { id: 'rcnew', kind: 'rc', n: rcQ.new, act: 'rcnew' }, { id: 'bforce', kind: 'bforce', n: bforceLeft(), act: 'bforce' }, { id: 'calc', kind: 'calc', n: dueItems('calc').length, act: 'calc' }, { id: 'swaplesson', kind: 'calc', n: swapLessonOpen() ? 1 : 0, href: '#lesson-swap' }, { id: 'swap', kind: 'swap', n: swapDueCount(), act: 'swap' }, { id: 'swapnew', kind: 'swap', n: swapNewCount(), act: 'swapnew' }, { id: 'calcnew', kind: 'calc', open: true, act: 'calc' }],
     tactics: [{ id: 'missed', kind: 'missed', n: pd, act: 'rev' }, { id: 'weak', kind: 'puzzle', n: v && !must.some(m => m.key === v.k) ? Math.max(0, 20 - pz) : 0, act: 'vil' }, { id: 'rating', kind: 'puzzle', open: true, act: 'puz' }],
     // the warm-up: his own games' positions (reviews are the games steps' work, js/day.js)
-    games: [...(slowNow.waiting ? [{ id: 'slow', kind: 'slow', n: slowNow.left, href: slowNow.href }] : []), { id: 'convlesson', kind: 'convlesson', n: convLessonOpen() && !dl.convDone ? 1 : 0, href: '#lesson-finish-day' }, { id: 'pun', kind: 'pun', n: punD, act: 'pun' }, { id: 'punnew', kind: 'pun', n: punN, act: 'punnew' },
+    games: [...(slowNow.waiting ? [{ id: 'slow', kind: 'slow', n: slowNow.left, href: slowNow.href }] : []), { id: 'pun', kind: 'pun', n: punD, act: 'pun' }, { id: 'punnew', kind: 'pun', n: punN, act: 'punnew' },
       { id: 'pos', kind: 'position', n: S.games.length ? dueP : 0, href: '#deck' }],
     // the due "Trade or keep?" questions, one real rook ending, then the due endgames or the next one (learning review, finding 11: the
     // quick practice first, so a day with two endgame lessons due still plays them)
     endgames: [{ id: 'rookc', kind: 'rookc', n: rookcToday(), href: rookcNext() ? `#rookc-${rookcNext().id}` : '#rookc' }, { id: 'trd', kind: 'trd', n: trdD, href: '#trades' }, { id: 'rookend', kind: 'rookend', n: rookToday(), act: 'rookend' }, ...(egPick ? [{ id: 'eg', kind: 'endgame', n: egD.length || 1, href: `#eg-${egPick.id}` }] : [])],
     lesson: [...(place.length >= PL.PLACE_N ? [{ id: 'place', kind: 'place', n: place.length * PL.PLACE_PER, act: 'place' }] : []),
       ...(lsD.length ? [{ id: 'lesson', kind: PL.lessonKind(lsD[0]), n: lsD.length, href: `#lesson-${lsD[0].id}` }] : []),
+      // "Finishing a won game" is a long course: it belongs to Learn 2, never to the warm-up
+      { id: 'convlesson', kind: 'convlesson', n: convLessonOpen() && !dl.convDone ? 1 : 0, href: '#lesson-finish-day' },
       ...(lsNext ? [{ id: 'lessonnew', kind: PL.lessonKind(lsNext), n: lsNewN, href: `#lesson-${lsNext.id}` }] : [])],
     openings: [...(prepT && !prepReview ? [{ id: 'prepnew', kind: 'newmove', n: prepB.left, act: 'learn', tree: prepT.key }] : []),
       ...(prepReview && !dl.prepSpar ? [{ id: 'prepspar', kind: 'prepspar', n: 1, act: 'pspar' }] : []),
@@ -1863,7 +1866,7 @@ function dayState() {
   const lg = S.games.find(g => !beforeProfile(g)), breakUntil = RULES && lg && S.cls[lg.id] && S.cls[lg.id].score === 0 && Date.now() - lg.end * 1000 < 3600e3 ? lg.end * 1000 + 3600e3 : 0;
   const gate = PL.ratedGate({ rules: RULES, lossRun: lossRunToday(), breakUntil, mustLeft: 0, lastUnreviewed: !!unrev });
   const skill = skillPlanEntry(must);
-  const input = () => ({ hours, queues, pace, mustDos: mustOpen, done: dl.blockSecs || {}, reviewSecs: dl.reviewSecs || 0, prepNeed, skill,
+  const input = () => ({ hours, queues, pace, mustDos: mustOpen, done: dl.blockSecs || {}, items: dl.blockItems || {}, reviewSecs: dl.reviewSecs || 0, reviewItems: dl.reviewItems || 0, prepNeed, skill,
     games, last: unrev ? { ...dayGame(unrev), reviewed: false } : null, gate, breakUntil, learnedAt: (S.meta.learnDays || {})[today] || null,
     five: { on: (dl.five || 0) > (dl.full || 0), from: dl.fiveFrom || 0, items: itemsToday(dl) },
     waitFrom: (dl.waitFrom || 0) > (dl.waitStop || 0) && !games.some(g => g.end >= dl.waitFrom) ? dl.waitFrom : 0,   // (two stamps: daily counters merge by max)
@@ -8732,9 +8735,9 @@ function convPoolNow() {
 const convCtl = c => { const P = convPoolNow(); if (!P.built.has(c.id)) P.built.set(c.id, controlItem(c.g, c.ply)); return P.built.get(c.id); };
 const punDueCount = () => punDue().length;
 const convLessonOpen = () => !!S.games.length && !S.deck['l-finish'];
-// four new a day, only after the lesson, while unseen items remain
+// four new a day, only after the lesson (a day too short to hold Learn 2 never offers the lesson: no wait there), while unseen items remain
 function punNewCount() {
-  if (!S.games.length || !S.deck['l-finish'] || daily().punNew) return 0;
+  if (!S.games.length || (!S.deck['l-finish'] && shapeOf(dayHours()).learn2) || daily().punNew) return 0;
   const c = S.meta.punPoolN, seen = Object.values(S.deck).filter(x => x.kind === 'pun').length;
   return c == null ? 4 : Math.max(0, Math.min(4, c - seen));
 }
@@ -8869,8 +8872,20 @@ function punAsk(it, g, rec, { header, replay, onGraded, onShown, onNext }) {
   const stored = lines[0].pv && lines[0].pv.length ? lines[0].pv : [lines[0].uci];
   const longer = extendLine(fen, stored, f => engine.search(f, { nodes: 200000 })).catch(() => stored);
   $('#nothing').onclick = () => finish(it.kind === 'control', true, null);
-  const answer = uci => finish(it.kind === 'punish' ? judgeMove(lines, uci) : !(it.tempt && uci.slice(0, 4) === it.tempt.slice(0, 4)) && judgeMove(lines, uci), false, uci);
-  async function finish(ok, saidNothing, uci) {
+  let judging = false;
+  const answer = async uci => {
+    if (done || judging) return;
+    if (it.kind !== 'punish') return finish(!(it.tempt && uci.slice(0, 4) === it.tempt.slice(0, 4)) && judgeMove(lines, uci), false, uci);
+    if (judgeMove(lines, uci)) return finish(true, false, uci);
+    if (!mayWin(rec, fen, uci, it.mine)) return finish(false, false, uci);
+    // not one of the accepted moves, but it may win as well, and a winning move is not refused (js/punwin.js): a quick look
+    judging = true; board.disable(); $('#nothing').disabled = true; $('#msg').textContent = CT.checking;
+    const search = (window.__ct && window.__ct.retrySearch) || ((f, o) => engine.search(f, o));
+    const J = await judgeWin({ rec, fen, uci, me, mine: it.mine, credit: creditFor(g, it.ply), search, ...engine.retryDepth() }).catch(() => ({ ok: false }));
+    if (sid !== SID) return;
+    finish(J.ok, false, uci, J);
+  };
+  async function finish(ok, saidNothing, uci, J = null) {
     if (done) return; done = true; board.disable();
     onGraded(ok, saidNothing); ok ? sfx.good() : sfx.bad();
     const mv = uci ? (() => { try { return new Chess(fen).move({ from: uci.slice(0, 2), to: uci.slice(2, 4), promotion: uci[4] || 'q' }).san; } catch (e) { return uci; } })() : null;
@@ -8878,10 +8893,15 @@ function punAsk(it, g, rec, { header, replay, onGraded, onShown, onNext }) {
     const W = punWhy(it, g, rec, long), bestUci = lines[0].uci, bestSan = W.san, rows = [];
     let msg, demo = null;
     if (it.kind === 'punish') {
-      const same4 = uci && uci.slice(0, 4) === bestUci.slice(0, 4);
-      msg = ok ? (same4 ? CT.rightPunish(mv) : CT.rightOther(mv)) : W.lead; // after a miss: the most concrete line (what he left loose, what the move does, else the move)
-      if (ok && !same4) rows.push(CT.bestWas(bestSan));
-      rows.push(...W.rows.filter((r, k) => r !== msg && (k > 0 || !ok))); demo = { start: fen, moves: W.pv }; // ("The punishment: X." once, after a miss)
+      const same4 = uci && uci.slice(0, 4) === bestUci.slice(0, 4), lo = it.loose;
+      // a right answer says what it wins, as a miss does; one that passed because it wins (js/punwin.js) and is clearly weaker names the stronger move
+      const fact = ok ? rightFact(CT, fen, uci, { pv: same4 ? long : J && J.pv, credit: creditFor(g, it.ply), loose: lo, looseSay: lo ? (looseFree(lo) ? CT.looseFree : CT.looseHalf)(lo.piece, lo.square, lo.san, lo.net) : '' }) : null;
+      const weaker = ok && !!J && J.gap > 5;
+      const again = !ok && uci && !!it.mine && uci.slice(0, 4) === it.mine.slice(0, 4);   // the move he played in the game: say so, it may look good
+      msg = again ? CT.fromGame(mv, bestSan) : !ok ? W.lead : weaker ? CT.stronger(bestSan) : fact || (same4 ? CT.rightPunish(mv) : CT.rightOther(mv)); // after a miss: the most concrete line (what he left loose, what the move does, else the move)
+      if (weaker && fact) rows.push(fact); else if (ok && !same4 && !weaker) rows.push(CT.bestWas(bestSan));
+      if (again && W.lead !== msg && !W.rows.includes(W.lead)) rows.push(W.lead);
+      rows.push(...W.rows.filter((r, k) => r !== msg && (k > 0 || !ok || weaker))); demo = { start: fen, moves: W.pv }; // ("The punishment: X." once, after a miss)
     } else {
       const N = convNumbers(g, it, rec), tempting = !!it.tempt, tSan = tempting ? uciToSan(fen, it.tempt) : null, tookTempt = tempting && uci && uci.slice(0, 4) === it.tempt.slice(0, 4);
       msg = ok ? (saidNothing ? CT.rightNothing : CT.rightSound(mv)) : (tookTempt ? CT.wrongTempt(mv) : CT.wrongWeak(mv));

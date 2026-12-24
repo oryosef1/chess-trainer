@@ -248,7 +248,13 @@ export async function conv({ url, browser }) {
       const recA = await recOf(page, 'punA');
       await playUci(page, recA.lines[0].uci);
       check(await answered(page), tag('a right punishment is answered'));
-      { const t = await text(page); if (full) check(/punishes it/.test(t) && !/comes back/.test(t), tag('right: ' + t.slice(0, 160).replace(/\n/g, ' '))); }
+      // a right answer is told what the move does on the board (js/punwin.js); the short sentence only when nothing can be shown
+      { const t = await text(page), msg = (await page.textContent('#msg')).replace(/\s+/g, ' ').trim(), fact = await page.evaluate(async () => {
+          const P = await import('/js/punwin.js'), { T } = await import('/js/convtext.js'), ct = window.__ct, it = window.__e2e.punA, l = ct.convRecSync(it).lines[0];
+          const g = ct.S.games.find(x => x.id === it.gameId);
+          return P.rightFact(T, window.__tbFen, l.uci, { pv: l.pv, credit: P.creditFor(g, it.ply) });
+        }, await page.evaluate(async () => { const { fensOf } = await import('/js/core.js'), it = window.__e2e.punA; window.__tbFen = fensOf(window.__ct.S.games.find(x => x.id === it.gameId))[it.ply]; }));
+        if (full) check(/Right/.test(msg) && (fact ? t.includes(fact) && !/punishes it/.test(t) : /punishes it/.test(t)) && !/comes back/.test(t), tag(`right: ${t.slice(0, 200).replace(/\n/g, ' ')} (provable: ${fact})`)); }
       await he('drill D right'); await scroll('drill D right');
       await page.click('#nx'); await sleep(900);
       // wrong, with a loose piece: the answer, the loose sentence, the cost, the line on the board; then it comes back
@@ -380,17 +386,19 @@ export async function conv({ url, browser }) {
       await page.evaluate(() => { const S = window.__ct.S; delete S.deck['l-finish']; window.__ct.daily().punNew = false; });
       await go(page, 'train', 600); await go(page, 'today', 2000);
       const warm = async () => Object.fromEntries((await planBlock(page, 'games') || []).map(x => [x.id, x]));   // (the plan behind Today's Warm-up)
-      const e1 = await warm();
-      if (full) check(e1.convlesson?.n === 1 && !e1.punnew?.n, tag('the warm-up holds the lesson and no new item before it: ' + JSON.stringify([e1.convlesson, e1.punnew])));
+      const later = async () => Object.fromEntries((await planBlock(page, 'lesson') || []).map(x => [x.id, x]));   // (Learn 2's lessons)
+      const e1 = await warm(), l1 = await later();
+      if (full) check(!e1.convlesson && l1.convlesson?.n === 1 && !e1.punnew?.n, tag('the lesson is in Learn 2, not in the warm-up, and no new item comes before it: ' + JSON.stringify([e1.convlesson, l1.convlesson, e1.punnew])));
       // drill D items already due before the six below: His threats moved the old "Find his reply" items to their owners with their schedules (refMig)
       const punBefore = await page.evaluate(() => ((window.__ct.lastPlan.blocks.find(b => b.id === 'games') || { entries: [] }).entries.find(e => e.id === 'pun') || { n: 0 }).n);
       await page.evaluate(() => { const S = window.__ct.S, d = window.__ct.localDate(); S.deck['l-finish'] = { id: 'l-finish', kind: 'lesson', lesson: 'finish', due: window.__ct.addDays(d, 3), step: 1, reps: 1, lapses: 0 };
         const P = window.__ct.convPoolNow(); let k = 0; for (const it of P.punish) { if (k >= 6) break; if (!S.deck[it.id]) { S.deck[it.id] = { id: it.id, kind: 'pun', gameId: it.gameId, ply: it.ply, due: d, step: -1, reps: 0, lapses: 0 }; k++; } } window.__ct.daily().punNew = false; });
       await go(page, 'train', 600); await go(page, 'today', 2000);
       const e2 = await warm(), order = await page.evaluate(() => (window.__ct.lastPlan.blocks.find(b => b.id === 'games') || { entries: [] }).entries.filter(e => !e.must).map(e => e.id).join(','));
-      if (full) check(e2.pun?.n === punBefore + 6 && e2.punnew?.n > 0 && !e2.convlesson?.n, tag(`the warm-up holds the due (${punBefore} + 6) and the new items: ` + JSON.stringify([e2.pun, e2.punnew, e2.convlesson])));
+      const l2 = await later();
+      if (full) check(e2.pun?.n === punBefore + 6 && e2.punnew?.n > 0 && !l2.convlesson?.n, tag(`the warm-up holds the due (${punBefore} + 6) and the new items: ` + JSON.stringify([e2.pun, e2.punnew, l2.convlesson])));
       // no "reply": His threats took "Find his reply" out of the day (its items moved to their owners, js/threat.js refMoves); reviews are the games steps now
-      check(order === 'slow,convlesson,pun,punnew,pos', tag('the games block order (without the must-dos, which open the block): ' + order));
+      check(order === 'slow,pun,punnew,pos', tag('the games block order (without the must-dos, which open the block): ' + order));
       await he('today'); await scroll('today'); if (full) await shot(page, `conv-today-${sfx}`);
       { // the old lessons never come due as their own row, and finishing the new one retires them
         const r = await page.evaluate(() => { const ct = window.__ct, S = ct.S, d = ct.localDate(); for (const id of ['ctrades', 'simplify']) S.deck['l-' + id] = { id: 'l-' + id, kind: 'lesson', lesson: id, due: d, step: 1, reps: 1, lapses: 0 };

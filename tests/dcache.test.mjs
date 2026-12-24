@@ -171,7 +171,7 @@ test('a page served by another release\'s service worker saves nothing', () => w
 
 // CODE is complete: a module that keeps answers across starts is in it, and so is all it imports, but for what no kept function calls.
 const importsOf = f => [...read(f).matchAll(/^\s*(?:import|export)\b[^'";]*?from\s*['"](\.[^'"]+)['"]|^\s*import\s*['"](\.[^'"]+)['"]/gm)].map(m => posix.join(posix.dirname(f), m[1] || m[2]));
-const APART = { 'js/dcache.js': ['js/version.js'], 'js/bc.js': ['js/explain.js', 'js/bctext.js'] };
+const APART = { 'js/dcache.js': ['js/version.js'], 'js/bc.js': ['js/explain.js', 'js/bctext.js'], 'js/conv.js': ['js/punwin.js'] };
 
 test('CODE names every module of a kept function and what those import', () => {
   // (a kept memo: `memo(..., { id: '...' ... })` on one line, or closed by `}, { id: '...' });`)

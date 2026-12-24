@@ -137,14 +137,14 @@ test('mates: none longer than 5 is named, and only a check gets the advice about
   const open = '6k1/5pp1/7p/8/8/8/5PPP/R2Q2K1 w - - 0 1'; // (with a flight square Qd8+ is a check and not yet mate)
   const quiet = game('a1b1', 3), check = { ...game('d1d8', 2), startFen: open }, long = game('a1b1', 9);
   assert.equal(K.reason(quiet, 0, 'a1b1').kind, 'mate');
-  assert.equal(K.rememberSay(quiet, L, [0]), 'Rb1 starts a forced mate in 3.');
+  assert.deepEqual(K.rememberPick(quiet, L, [0]), { ply: 0, say: 'Before you move, look for a forced mate.', ex: 'Rb1 starts a forced mate in 3.' });
   assert.match(K.rememberSay(check, L, [0]), /^Look at every check first: on move 1, Qd8\+ would have led to mate\.$/);
   assert.equal(K.reason(long, 0, 'a1b1').kind === 'mate', false);
   assert.doesNotMatch(K.reason(long, 0, 'a1b1').say, /mate/);
   assert.doesNotMatch(K.rememberSay(long, L, [0]), /every check|his checks|mate/);
   // and against him: a long mate allowed is not named; a quiet mating reply gets the fact, not "look at his checks"
   const allow = mate => ({ ...game('a1b1', 0, 'h2h3', { t: 'm', v: -mate, pv: ['g8f8'] }), ev: [{ l: [{ t: 'c', v: 0, pv: ['a1b1'] }] }, { l: [{ t: 'm', v: -mate, pv: ['g8f8'] }] }] });
-  assert.equal(K.rememberSay(allow(3), L, [0]), 'h3 allows a forced mate in 3; Rb1 does not.');
+  assert.deepEqual(K.rememberPick(allow(3), L, [0]), { ply: 0, say: 'Before you move, ask what he threatens.', ex: 'h3 allows a forced mate in 3; Rb1 does not.' });
   assert.notEqual(K.reason(allow(13), 0, 'a1b1').kind, 'allowed');
   assert.doesNotMatch(K.rememberSay(allow(13), L, [0]), /every check|his checks|mate/);
 });
@@ -228,24 +228,26 @@ test('the start: the result, and a sentence that fits the game', () => {
   }
 });
 
-test('the end: one thing to remember, about the biggest moment that has more to say than which move was better', () => {
-  const bare = (g, p) => K.VERDICTS.includes(K.reason(g, p, g.ev[p].l[0].pv[0]).kind);
-  let boxes = 0;
+const LESSON = /^(Look at captures and threats first[.:]|Look at every check first[.:]|Before you move, (ask what he threatens\.|look for a forced mate\.|check what he can answer\.|look at his checks:|ask what he can take:)|When you are winning, check that|You spent \d+ seconds)/;
+test('the end: a lesson from the biggest slip, always a general one, the fact of that board under it', () => {
+  let ends = 0, examples = 0;
   for (const x of all()) {
-    const { g, L, plies, fens } = x, pick = K.rememberPick(g, L, plies), s = K.rememberSay(g, L, plies);
-    if (!pick) { assert.equal(s, ''); assert.ok(plies.every(q => bare(g, q)), `${g.id}: a moment with a reason was left out`); continue; }
-    boxes++;
+    const { g, L, plies, fens } = x, pick = K.rememberPick(g, L, plies);
+    if (!plies.length) { assert.equal(pick, null); continue; }
+    ends++;
     const p = pick.ply, r = K.reason(g, p, g.ev[p].l[0].pv[0]);
-    assert.equal(s, pick.say);
-    assert.ok(plies.filter(q => L[q].loss > L[p].loss).every(q => bare(g, q)), g.id);
-    assert.ok(!bare(g, p) || /You spent/.test(s), `${where(x, p)}: a bare verdict is nothing to remember: ${s}`);
-    assert.ok(s.includes(r.m) || s.includes(r.played) || /You spent/.test(s) || s === r.say, `${where(x, p)}: ${s}`);
-    const m = /move (\d+)/.exec(s);
-    if (m) assert.equal(+m[1], K.moveNo(fens, p), `${where(x, p)}: ${s}`);
-    const t = /spent (\d+) seconds/.exec(s);
+    assert.equal(p, K.biggestOf(L, plies), g.id);
+    assert.ok(plies.every(q => L[q].loss <= L[p].loss), g.id);
+    assert.match(pick.say, LESSON, where(x, p));
+    assert.equal(K.rememberSay(g, L, plies), pick.say);
+    // under it only what is true of this board: the reason the moment's own screen gives, and nothing when the lesson already names the move
+    if (pick.ex) { examples++; assert.equal(pick.ex, r.say, where(x, p)); } else assert.ok(pick.say.includes(r.m) || pick.say.includes(r.played), `${where(x, p)}: ${pick.say}`);
+    const m = /move (\d+)/.exec(pick.say);
+    if (m) assert.equal(+m[1], K.moveNo(fens, p), `${where(x, p)}: ${pick.say}`);
+    const t = /spent (\d+) seconds/.exec(pick.say);
     if (t) assert.equal(+t[1], K.spentOn(g, p).spent, where(x, p));
   }
-  assert.ok(boxes > 0);
+  assert.ok(ends > 0 && examples > 0);
 });
 
 /* ---------- a try the stored lines do not settle, graded as Retry grades it ---------- */
@@ -335,7 +337,8 @@ test('every sentence the review can say has Hebrew', () => {
     'That is the move you played.', 'There is a better move.', 'Better move', 'In the game you played Nf3.', "Couldn't check that move. Try again.", 'Previous move', 'Next move', 'Back to the answer']);
   for (const x of all()) {
     const { say, none } = K.startLines(x.g, x.L, x.plies);
-    for (const s of [say, none, K.rememberSay(x.g, x.L, x.plies)]) if (s) said.add(s);
+    const last = K.rememberPick(x.g, x.L, x.plies);
+    for (const s of [say, none, last && last.say, last && last.ex]) if (s) said.add(s);
   }
   for (const { r } of reasons()) said.add(r.say);
   for (const x of all()) for (const q of x.plies) { const p = K.punishOf(x.g, q); if (p && p.cap) said.add(p.cap); if (p && p.say) said.add(p.say); }
@@ -350,7 +353,8 @@ test('every sentence the review can say has Hebrew', () => {
     `Look at captures and threats first: on move 9, Nf3 would have won back ${w}.`, `Before you move, ask what he can take: h3 gave him ${w}.`]) said.add(s);
   for (const s of ['Qh7# is checkmate.', 'h3 was stalemate; Nf3 keeps the game going.', 'Nf3 starts a forced mate in 4.', 'h3 allows mate in one; Nf3 does not.', 'h3 allows a forced mate in 3; Nf3 does not.',
     'Nf3 was about a pawn better than h3.', 'Nf3 was about 1.5 pawns better than h3.', 'Nf3 was stronger than h3.', 'Look at every check first: on move 9, Qh7# would have led to mate.',
-    'When you are winning, check that he still has a move: h3 was stalemate.', 'Before you move, look at his checks: h3 allowed a mate.', 'You spent 4 seconds on move 9. Next time, check his replies.']) said.add(s);
+    'When you are winning, check that he still has a move: h3 was stalemate.', 'Before you move, look at his checks: h3 allowed a mate.', 'You spent 4 seconds on move 9. Next time, check his replies.',
+    'Look at captures and threats first.', 'Look at every check first.', 'Before you move, ask what he threatens.', 'Before you move, look for a forced mate.', 'Before you move, check what he can answer.']) said.add(s);
   const missing = [...said].filter(s => !hasHebrew(s));
   assert.deepEqual([...new Set(missing.map(s => mask(s).t))].slice(0, 30), []);
   for (const s of said) {

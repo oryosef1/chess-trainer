@@ -16,6 +16,10 @@ export const T = {
   wrongWeak: san => `${san} is clearly worse than the best moves here.`,
   wrongTempt: san => `${san} is the tempting capture, and it is not the move.`,
   answerIs: san => `The punishment: ${san}.`,
+  // a right answer: what it does (js/punwin.js rightFact); `w`: a phrase of js/keyrev.js WON_PHRASES
+  winsPiece: (san, piece, sq) => `${san} wins the ${name(piece)} on ${sq}.`, winsWhat: (san, w) => `${san} wins ${w}.`, isMate: san => `${san} is checkmate.`,
+  fromGame: (san, best) => `${san} is the move from your game. ${best} is stronger.`,
+  stronger: san => `${san} was even stronger.`,
   looseFree: (piece, sq, san) => `His last move left the ${name(piece)} on ${sq} loose: ${san} wins it.`,
   looseHalf: (piece, sq, san, net) => `His last move lets you win material on ${sq}: ${san} comes out ${net} point${net === 1 ? '' : 's'} ahead in the exchange.`,
   isCapture: () => 'It is a capture. After his mistake, look at your captures.',
@@ -126,6 +130,10 @@ export function allSamples() {
       case 'drillDnew': case 'drillDdue': case 'another': add(v(6)); break;
       case 'rating': add(v(1400)); break;
       case 'want': case 'rightPunish': case 'rightOther': case 'bestWas': case 'rightSound': case 'wrongWeak': case 'wrongTempt': case 'answerIs': case 'mates': case 'stopsMate': case 'temptHead': case 'bestHere': case 'exFindPunish': add(v('Nxd4')); break;
+      case 'fromGame': add(v('Nxd4', 'Bg5')); break;
+      case 'isMate': case 'stronger': add(v('Nxd4')); break;
+      case 'winsPiece': for (const p of ['p', 'n', 'b', 'r', 'q']) add(v('Nxd4', p, 'd4')); break;
+      case 'winsWhat': for (const w of ['a queen', 'a rook', 'a piece', 'a pawn', 'two pawns', 'the exchange', "a rook's worth of material", "a queen's worth of material"]) add(v('Nxd4', w)); break;
       case 'isCapture': case 'isCheck': case 'isQuiet': add(v()); break;
       case 'savesStill': case 'savesHits': for (const p of ['p', 'n', 'b', 'r', 'q']) add(v('Nxd4', p, 'n', 'g4')); break;
       case 'keepsStill': case 'keepsHits': for (const p of ['p', 'n', 'b', 'r', 'q']) add(v('Nxd4', p, 'a1', 'n', 'g4')); break;
