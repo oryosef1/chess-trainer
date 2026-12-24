@@ -38,10 +38,10 @@ export function itemWins(a, b) {
 // a game's review: what either device went through counts (moves seen, summary opened, finished); any other field is ours where both have it
 export function mergeReview(ours, theirs) {
   const o = ours || {}, t = theirs || {}, r = { ...t, ...o };
-  if (o.seen || t.seen) r.seen = [...new Set([...(o.seen || []), ...(t.seen || [])])];
+  if (o.seen || t.seen) r.seen = [...new Set([...(o.seen || []), ...(t.seen || [])])].sort((a, b) => a - b);
   if (o.flags || t.flags) r.flags = { ...t.flags, ...o.flags };
   for (const k of Object.keys(t)) if (t[k] === true) r[k] = true;
-  if (t.done && !o.done && t.at) r.at = t.at;
+  if (t.done && t.at && !(o.done && o.at <= t.at)) r.at = t.at; // (the first finish: both devices must come to the same review, or they would write it in turns)
   return r;
 }
 export const mergeItem = (ours, theirs) => (itemWins(theirs, ours) ? theirs : ours);
