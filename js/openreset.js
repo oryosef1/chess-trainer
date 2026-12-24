@@ -38,12 +38,12 @@ export const T = {
 };
 let OPEN = null;
 export const closeReset = () => { if (OPEN) OPEN(); };
-// o: { rows: [{ key, name, learned, total, recall, on }], gone: [{ key, name, when }], tr(s), start([keys]), back(key) }
+// o: { rows: [{ key, name, lines (the sentence on what he remembers), recall, on }], gone: [{ key, name, when }], tr(s), start([keys]), back(key) }
 export function openResetSheet(o) {
   closeReset();
   const opener = document.activeElement, el = document.createElement('div');
   el.className = 'aopts shsheet orsheet'; el.id = 'orsheet'; el.setAttribute('role', 'dialog'); el.setAttribute('aria-modal', 'true'); el.setAttribute('aria-label', o.tr(T.title));
-  const row = r => `<label class="item nochev shopt"><input type="checkbox" data-or="${esc(r.key)}"${r.on ? ' checked' : ''}><span><b>${esc(r.name)}</b><br><small><span>${r.learned} of ${r.total} lines</span><i data-notr> · </i><span>recall ${r.recall}%</span></small></span></label>`;
+  const row = r => `<label class="item nochev shopt"><input type="checkbox" data-or="${esc(r.key)}"${r.on ? ' checked' : ''}><span><b>${esc(r.name)}</b><br><small><span>${esc(r.lines)}</span><br><span>recall ${r.recall}%</span></small></span></label>`;
   const gone = g => `<div class="item nochev orgone"><span><b>${esc(g.name)}</b><br><small><bdi data-notr>${esc(g.when)}</bdi></small></span><button type="button" class="alt" data-orback="${esc(g.key)}">${T.back}</button></div>`;
   el.innerHTML = `<div class="scrim" data-x="1"></div><div class="sheet"><div class="sh"><b>${T.title}</b><button type="button" class="x" id="orx" aria-label="${esc(o.tr(T.close))}">×</button></div>
     ${o.rows.length ? `<p class="note">${T.what}</p><div class="list shopts">${o.rows.map(row).join('')}</div><p class="note">${T.fast}</p>

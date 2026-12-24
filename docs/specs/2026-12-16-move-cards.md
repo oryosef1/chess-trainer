@@ -38,7 +38,9 @@ across the five trees) line reviews cannot scale.
   e.g. the Dragon and Grünfeld for Bini) are **orphans**: kept, never counted, never asked.
 - Each profile has its own docs, so Or's and Bini's cards never meet.
 - A piece counts as **learned** when its `k-<id>` item exists. That item is now only a marker (its
-  `due/step` are no longer used for scheduling).
+  `due/step` are no longer used for scheduling). Since 2026-12-24 (`2026-12-24-remembering-openings.md`) that
+  is what unlocks, is due and is sparred; the counts he is shown are the lines he **remembers** (every own
+  move `held`: right on a day after it was taught, no slip since, not long overdue), computed from the cards.
 
 ## Scheduling: FSRS-4.5, a next look at 0.95 recall
 
@@ -143,7 +145,8 @@ on day 1 (the budget is halved that day by design).
 
 - Level/XP start count (line ~288: `caro2` count → learned pieces count, unchanged meaning).
 - Today's Openings row (`treeDue`, `treeLearnedToday`, ~477-481): due cards across trees, new moves left.
-- Openings hub cards (~1238) and the tree page rows: due cards and recall per piece (mean R of its cards).
+- Openings hub cards (~1238) and the tree page rows: due cards and recall per piece (the product of R over its
+  cards since 2026-12-24; before, the mean), and the lines he remembers.
 - `learnedIndex` for sparring; `learnFirst` from coach games (~3775); `caroCheckGames` (~1553, no more
   `it.step = -1`); the deck prune (~237) must not drop `k-` markers.
 - XP: a due card right first time 3; a new move learned 2 (reviews pay at least as much as learning).

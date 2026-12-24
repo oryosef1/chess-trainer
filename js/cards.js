@@ -69,6 +69,19 @@ export function review(c, G, { today, now, id = '', dueToday = false }) {
   return out;
 }
 
+/* ---- what he remembers (docs/specs/2026-12-24-remembering-openings.md, change 4): an estimate from the cards, nothing of its own is saved ---- */
+// Held: he got the move right on a day after the one it was taught, has not slipped since (a slip's next look is at most a day away), and it
+// is not long overdue.
+export function held(c, today) {
+  if (!c || !c.last) return false;
+  const last = localDate(c.last);
+  if (c.learnedAt && localDate(c.learnedAt) === last) return false;
+  return daysBetween(last, c.due) >= 2 && recall(c, today) >= 0.8;
+}
+// ids: a line's own moves (pieceCardIds). Remembered: all of them are held. Its recall: the chance to play the whole line, the product.
+export const lineHeld = (cards, ids, today) => ids.length > 0 && ids.every(id => held(cards && cards[id], today));
+export const lineRecall = (cards, ids, today) => { const own = ids.filter(id => cards && cards[id]); return own.length ? own.reduce((a, id) => a * recall(cards[id], today), 1) : 0; };
+
 /* ---- the registry of one tree ---- */
 // One walk of a piece's line, shared with the app's position index: pos[i] / fen[i] are the position before move i (i = moves.length: the end).
 // The lines of a tree share their first moves: the FEN after each run of moves from the start is kept (prefixFen, by the moves joined), so a

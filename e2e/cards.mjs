@@ -290,7 +290,7 @@ export async function cards({ url, browser }) {
       }
       check(!!(await page.$('#nx')), 'the first piece was learned');
       const txt = await page.innerText('#view');
-      check(/new moves?: you see/.test(txt), 'the finish says the new moves come back in 30 minutes: ' + txt.slice(0, 200));
+      check(/2 new moves\. Play them right tomorrow and the line counts\./.test(txt), 'the finish says the line counts after tomorrow: ' + txt.slice(0, 200));
       const made = await ct(page, () => ({ n: Object.keys(__ct.S.cards.caro || {}).length, daily: __ct.daily().newMoves, pending: Object.values(__ct.S.cards.caro).every(c => c.at > Date.now()) }));
       check(made.n === 2 && made.daily === 2 && made.pending, 'two cards were made, waiting for their second look: ' + JSON.stringify(made));
       await page.click('#nx'); await sleep(500);
@@ -327,6 +327,15 @@ export async function cards({ url, browser }) {
       check(r.asked.length === 2, 'the two new moves were asked: ' + r.asked.length);
       const st = await ct(page, () => { const t = __ct.CD.addDays(__ct.nowCtx().today, 1); return Object.values(__ct.S.cards.caro).map(c => ({ ok: c.due === t && !c.at && c.reps === 1 })); });
       check(st.length === 2 && st.every(c => c.ok), 'after the second look both are due tomorrow');
+      // remembered (docs/specs/2026-12-24-remembering-openings.md, test 8): a line just taught does not count; right the next day, it does
+      const caroRow = async () => { await page.evaluate(() => { location.hash = 'today'; }); await page.waitForTimeout(300); await page.evaluate(() => { location.hash = 'openings'; }); await page.waitForTimeout(700); return page.$eval('#oprows a[data-tree="caro"] .optext', e => e.innerText.replace(/[\u2066\u2069]/g, '')); };
+      const before = await caroRow();
+      check(/You remember 0 of \d+ lines, 1 more to prove\./.test(before), 'a line just taught does not count: ' + before);
+      await page.clock.fastForward(24 * 3600 * 1000);
+      await page.evaluate(() => { location.hash = 'caro'; }); await page.waitForTimeout(700);
+      await page.click('#rev'); await until(page, ['ask']); await answerAll(page);
+      const after = await caroRow();
+      check(/You remember 1 of \d+ lines(?!,)/.test(after), 'its moves right the next day: it counts: ' + after);
       check(errs.list.length === 0, 'errors in the learn flow: ' + errs.list.join(' | '));
       rows.push({ test: '8 budget and 30 minutes', ok: failures.length === 0 });
     } catch (e) { failures.push('8: ' + e.message + ' @ ' + (e.stack || '').split('\n').slice(1, 3).join(' ')); }

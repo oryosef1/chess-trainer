@@ -15,8 +15,8 @@ export const T = {
   weakest: 'My weakest lines',
   weakestSub: n => `${n} lines, weakest first`,
   everything: 'Everything',
-  everythingSub: n => s(n, '1 line learned', `${n} lines learned`),
-  learnedOf: (n, m) => `${n} of ${m} learned`,
+  everythingSub: n => s(n, '1 line taught', `${n} lines taught`), // ("taught", not "learned": Openings counts the lines he remembers)
+  learnedOf: (n, m) => `${n} of ${m} taught`,
   wholeTree: 'The whole tree',
   wholeGroup: 'The whole group',
   toLearn: n => s(n, '1 line to learn', `${n} lines to learn`),

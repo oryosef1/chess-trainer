@@ -9,6 +9,8 @@
 .op .item .optext b{display:block}
 .op .oprow .meter{display:block;margin:6px 0 0}
 .op .oprow .meter i{display:block;height:100%}
+.op .oprow .meter.lines{display:flex}
+.op .oprow .meter.lines i.prove{background:var(--ok);opacity:.4} /* taught, not yet remembered */
 .op .oprole + small{margin-top:0}
 .opdot{font-style:normal}
 .op .opline{font-size:calc(14px*var(--desk-scale,1));color:var(--soft);margin:-6px 0 0}

@@ -33,7 +33,7 @@ export const HE_STATS = {
   // Me › Details and its pages
   'Details': 'פרטים', 'Weak spots': 'נקודות חולשה', 'Every weak spot, the mistakes you repeat, your clock': 'כל נקודות החולשה, הטעויות שאתה חוזר עליהן, השעון שלך',
   'Blunders a game and the roast, week by week': 'טעויות גסות למשחק והסיכום השבועי, שבוע אחרי שבוע', 'Puzzles ⟦0⟧ · calculation ⟦1⟧': 'חידות ⟦0⟧ · חישוב ⟦1⟧',
-  'Level and rank': 'רמה ודרגה', 'Lines': 'וריאנטים', 'Your opening lines learned': 'וריאנטי הפתיחה שלמדת', 
+  'Level and rank': 'רמה ודרגה', 'Lines': 'וריאנטים', 'The opening lines you remember': 'וריאנטי הפתיחה שאתה זוכר', 
   'Blunders a game, by week': 'טעויות גסות למשחק, לפי שבוע', 'Lower is better. The newest week is yellow.': 'נמוך יותר זה טוב יותר. השבוע האחרון בצהוב.',
   'From your last ⟦0⟧ games': 'מ־⟦0⟧ המשחקים האחרונים שלך',
   'Costly moves (⟦0⟧ or more), by kind. The meter compares this week with your usual rate.': "מסעים יקרים (⟦0⟧ או יותר), לפי סוג. המד משווה את השבוע לקצב הרגיל שלך.",

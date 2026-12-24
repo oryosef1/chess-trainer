@@ -47,8 +47,12 @@ export const HE_CARDS = {
   'Review ⟦0⟧ more': 'חזור על ⟦0⟧ נוספים',
   // learning
   'A new line': 'וריאנט חדש',
-  'Learned. ⟦0⟧ new moves: you see them again in ⟦1⟧ minutes, then tomorrow.': 'נלמד. ⟦0⟧ מסעים חדשים: תראה אותם שוב בעוד ⟦1⟧ דקות, ואז מחר.',
-  'Learned. ⟦0⟧ new move: you see it again in ⟦1⟧ minutes, then tomorrow.': 'נלמד. מסע חדש אחד: תראה אותו שוב בעוד ⟦1⟧ דקות, ואז מחר.',
+  '⟦0⟧ new moves. Play them right tomorrow and the line counts.': '⟦0⟧ מסעים חדשים. תשחק אותם נכון מחר, והווריאנט ייספר.',
+  '⟦0⟧ new move. Play it right tomorrow and the line counts.': 'מסע חדש אחד. תשחק אותו נכון מחר, והווריאנט ייספר.',
+  // what he remembers (docs/specs/2026-12-24-remembering-openings.md)
+  'You remember ⟦0⟧ of ⟦1⟧ lines': 'אתה זוכר ⟦0⟧ מתוך ⟦1⟧ וריאנטים',
+  'You remember ⟦0⟧ of ⟦1⟧ lines.': 'אתה זוכר ⟦0⟧ מתוך ⟦1⟧ וריאנטים.',
+  'You remember ⟦0⟧ of ⟦1⟧ lines, ⟦2⟧ more to prove.': 'אתה זוכר ⟦0⟧ מתוך ⟦1⟧ וריאנטים, ועוד להוכיח: ⟦2⟧.',
   'Learned. Every move in it was already one of your cards.': 'נלמד. כל מסע בו כבר היה אחד הכרטיסים שלך.',
   // the line page and the game page
   'Learned · no moves yet': 'נלמד · עוד אין מסעים',

@@ -66,11 +66,13 @@ export async function openings4({ url, browser }) {
     const progress = () => page.evaluate(() => JSON.stringify({ deck: Object.keys(__ct.S.deck).sort().map(k => [k, __ct.S.deck[k]]), preps: __ct.S.meta.preps || [], alapin: __ct.S.meta.alapinOn ?? null, rep: __ct.S.meta.rep ?? null }));
     // what the app itself says of the trees in the plan (White and the Open Sicilian are one opening on the pages)
     const truth = () => page.evaluate(() => {
-      const of = T => ({ key: T.key, total: T.P.length, learned: T.P.filter(p => __ct.pieceItem(p)).length, due: __ct.treeDue(T).length });
+      // learned: the lines he remembers (every own move held today); more: taught and not yet remembered
+      const of = T => { const taught = T.P.filter(p => __ct.pieceItem(p)), reg = __ct.regOf(T), m = __ct.cardsOf(T), today = __ct.nowCtx().today, learned = taught.filter(p => __ct.CD.lineHeld(m, __ct.CD.pieceCardIds(reg, p), today)).length; return { key: T.key, total: T.P.length, learned, more: taught.length - learned, due: __ct.treeDue(T).length }; };
       const list = __ct.planTrees().map(of), w = list.find(t => t.key === 'white'), n = list.find(t => t.key === 'najdorf');
-      if (w && n) { w.total += n.total; w.learned += n.learned; w.due += n.due; list.splice(list.indexOf(n), 1); }
+      if (w && n) { w.total += n.total; w.learned += n.learned; w.more += n.more; w.due += n.due; list.splice(list.indexOf(n), 1); }
       return { list, all: __ct.allDueN() };
     });
+    const sentence = x => (x.more ? `You remember ${x.learned} of ${x.total} lines, ${x.more} more to prove.` : `You remember ${x.learned} of ${x.total} lines`);
     const tabRows = () => page.$$eval('#oprows a[data-tree]', as => as.map(a => ({ key: a.dataset.tree, text: a.querySelector('.optext').innerText.replace(/[⁦⁩]/g, '') })));
 
     // the Openings tab and every opening page, against the app's own counts
@@ -80,7 +82,7 @@ export async function openings4({ url, browser }) {
       check(`${dev} ${who}: one row for every opening he plays`, tab.page === 'openings' && rows.map(r => r.key).sort().join() === t.list.map(x => x.key).sort().join(), JSON.stringify([rows.map(r => r.key), t.list.map(x => x.key)]));
       for (const x of t.list) {
         const r = rows.find(y => y.key === x.key)?.text || '';
-        check(`${dev} ${who} ${x.key} row: ${x.learned} of ${x.total} lines, ${x.due} due`, r.includes(String(x.learned)) && r.includes(String(x.total)) && (!en || (r.includes(`${x.learned} of ${x.total} lines`) && (x.due ? r.includes(`${x.due} move`) : !/to review/.test(r)))), r);
+        check(`${dev} ${who} ${x.key} row: ${x.learned} of ${x.total} lines, ${x.due} due`, r.includes(String(x.learned)) && r.includes(String(x.total)) && (!en || (r.includes(sentence(x)) && (x.due ? r.includes(`${x.due} move`) : !/to review/.test(r)))), r);
       }
       const main = await page.evaluate(() => document.querySelector('#view .t2main')?.textContent || '');
       if (t.all) check(`${dev} ${who}: the main button reviews the ${t.all} moves due`, main.includes(String(t.all)), main);
@@ -90,7 +92,7 @@ export async function openings4({ url, browser }) {
         const h = await page.evaluate(k => __ct.TREES[k].route, x.key);
         await go(h);
         const m = await rules(`${who} #${h}`); await snap(`${who}-page-${x.key}`);
-        check(`${dev} ${who} #${h}: the page is this opening, ${x.learned} of ${x.total} lines`, m.page === 'opening' && m.key === x.key && (await page.$eval('#view .opline', e => e.textContent)).includes(String(x.total)), JSON.stringify(m));
+        check(`${dev} ${who} #${h}: the page is this opening, ${x.learned} of ${x.total} lines`, m.page === 'opening' && m.key === x.key && (await page.$eval('#view .opline', e => e.textContent.replace(/[\u2066-\u2069]/g, ''))).includes(en ? sentence(x) : String(x.total)), JSON.stringify(m));
         const ch = await page.$$eval('#opchapters > details.tgroup', ds => ds.map(d => ({ open: d.open, rows: d.querySelectorAll('a[data-p]').length })));
         check(`${dev} ${who} #${h}: ${ch.length} chapters, all closed, ${ch.reduce((a, c) => a + c.rows, 0)} lines in them`, ch.length >= 1 && ch.every(c => !c.open && c.rows) && ch.reduce((a, c) => a + c.rows, 0) === x.total, JSON.stringify(ch));
         await tap('#opchapters > details.tgroup summary'); await sleep(350);

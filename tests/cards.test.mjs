@@ -270,3 +270,64 @@ test('the speed of his moves: Fast 250, Normal 700 (the default), Slow 1200', ()
   const looks = readFileSync(new URL('../js/looks.js', import.meta.url), 'utf8');
   assert.match(looks, /PREF_DEF = \{[^}]*speed: 'n'/);
 });
+
+/* ---- what he remembers (docs/specs/2026-12-24-remembering-openings.md, change 4) ---- */
+const at = d => new Date(CD.addDays(TODAY, d) + 'T12:00').getTime();
+// a move taught on day 0, then answered: grades is [[day, 3 or 1], ...]
+const taught = (grades = [], id = 'c-caro-x') => grades.reduce((c, [d, G]) => CD.review(c, G, { today: CD.addDays(TODAY, d), now: at(d), id }), CD.learningCard({ today: TODAY, now: at(0) }));
+const heldOn = (c, d) => CD.held(c, CD.addDays(TODAY, d));
+
+test('held: right on a day after it was taught, no slip since and not long overdue', () => {
+  assert.equal(CD.held(undefined, TODAY), false);
+  assert.equal(heldOn(taught(), 0), false, 'a new card');
+  assert.equal(heldOn(taught(), 1), false, 'never answered');
+  const sameDay = taught([[0, 3]]);
+  assert.equal(heldOn(sameDay, 0), false, 'the look 30 minutes later');
+  assert.equal(heldOn(taught([[0, 3], [0, 3]]), 0), false, 'twice on the teaching day');
+  const next = taught([[0, 3], [1, 3]]);
+  assert.equal(heldOn(next, 1), true, 'right the next day');
+  assert.equal(heldOn(taught([[1, 3]]), 1), true, 'the same without the second look');
+  assert.equal(heldOn(taught([[1, 3], [4, 1]]), 4), false, 'the day of a slip');
+  assert.equal(heldOn(taught([[1, 3], [4, 1]]), 5), false, 'the day after a slip');
+  const stale = { ...next, S: 2 };
+  assert.ok(CD.recall(stale, CD.addDays(TODAY, 30)) < 0.8);
+  assert.equal(heldOn(stale, 30), false, 'long overdue');
+  const cards = { a: next, b: next, c: taught() }, day = CD.addDays(TODAY, 1);
+  assert.equal(CD.lineHeld(cards, ['a', 'b'], day), true);
+  assert.equal(CD.lineHeld(cards, ['a', 'b', 'c'], day), false, 'one move not held');
+  assert.equal(CD.lineHeld(cards, ['a', 'missing'], day), false);
+  assert.equal(CD.lineHeld(cards, [], day), false);
+});
+
+test('a line\'s recall is the chance to play all of it: nine moves at 97% are 76%', () => {
+  const S = 1 / ((0.97 ** -2 - 1) * 81 / 19); // recall 0.97 one day after the last look
+  const ids = [...'abcdefghi'], cards = Object.fromEntries(ids.map(id => [id, { S, D: 5, due: CD.addDays(TODAY, 2), last: at(-1) }]));
+  near(CD.recall(cards.a, TODAY), 0.97, 0.0001);
+  assert.equal(Math.round(CD.lineRecall(cards, ids, TODAY) * 100), 76);
+  assert.equal(CD.lineRecall(cards, [], TODAY), 0);
+  assert.equal(CD.lineRecall({}, ids, TODAY), 0);
+});
+
+test('held agrees on two devices after a merge, and a stale device brings no old cards back', async () => {
+  const { mergeCards } = await import('../js/merge.js');
+  const { splitOld } = await import('../js/openreset.js');
+  const first = taught([[1, 3]]); // both devices have this
+  const newGap = CD.review(first, 3, { today: CD.addDays(TODAY, 4), now: at(4), id: 'c-caro-x' });
+  // an old version reviews it later, with the longer gap (recall 0.9: about S days)
+  const oldGap = { ...CD.review(newGap, 1, { today: CD.addDays(TODAY, 6), now: at(6), id: 'c-caro-x' }) };
+  const oldRight = { ...newGap, last: at(6), reps: newGap.reps + 1, due: CD.addDays(TODAY, 6 + Math.round(newGap.S)) };
+  for (const later of [oldGap, oldRight]) {
+    const here = mergeCards({ x: newGap }, { x: later }), there = mergeCards({ x: later }, { x: newGap });
+    assert.deepEqual(here.x, later, 'the later review wins');
+    assert.deepEqual(there.x, later);
+    for (const d of [6, 7, 20]) assert.equal(heldOn(here.x, d), heldOn(there.x, d));
+  }
+  // started over on day 10: the card is new here, the other device still has the old one, reviewed later
+  const reset = at(10), fresh = CD.learningCard({ today: CD.addDays(TODAY, 10), now: at(10) + 1 });
+  const stale = { ...first, last: at(11), due: CD.addDays(TODAY, 40) };
+  for (const m of [mergeCards({ x: fresh }, { x: stale }), mergeCards({ x: stale }, { x: fresh })]) {
+    const { map } = splitOld(m, ['x'], reset);
+    assert.ok(!map.x || map.x.learnedAt > reset, 'what is left is never the old card');
+  }
+  assert.deepEqual(splitOld({ x: stale }, ['x'], reset).map, {});
+});

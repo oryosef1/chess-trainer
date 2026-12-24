@@ -7,7 +7,11 @@ import { T as PT } from './preptext.js';
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const DOT = '<i class="opdot" data-notr> · </i>';
 const spans = list => list.filter(Boolean).map(t => `<span>${esc(t)}</span>`).join(DOT);
-const meter = (n, of) => `<span class="meter"><i class="good" style="width:${of ? Math.round(n / of * 100) : 0}%"></i></span>`;
+// n: remembered; more: taught and not yet remembered (the lighter part of the bar)
+const pct = (n, of) => (of ? Math.round(n / of * 100) : 0);
+const meter = (n, of, more = 0) => `<span class="meter lines"><i class="good" style="width:${pct(n, of)}%"></i><i class="prove" style="width:${pct(more, of)}%"></i></span>`;
+// the one sentence every count of lines uses (docs/specs/2026-12-24-remembering-openings.md, change 4)
+export const rememberText = (n, total, more) => (more ? `You remember ${n} of ${total} lines, ${more} more to prove.` : `You remember ${n} of ${total} lines`);
 
 export const toReview = n => (n === 1 ? '1 move to review' : `${n} moves to review`);
 export const reviewLabel = n => (n === 1 ? 'Review 1 move' : `Review ${n} moves`);
@@ -21,8 +25,8 @@ export const nextReason = (name, opening = '') => `<span>Next:</span> <span>${es
 export const textReason = text => `<span>${esc(text)}</span>`;
 
 /* ---------- the Openings tab ---------- */
-// rows: { route, key, crest (HTML), name, role, due, learned, total }
-const openingRow = r => `<a class="item oprow" href="#${r.route}" data-tree="${r.key}">${r.crest || ''}<span class="optext"><b>${esc(r.name)}</b>${r.role ? `<small class="oprole">${esc(r.role)}</small>` : ''}<small>${spans([r.due ? toReview(r.due) : '', `${r.learned} of ${r.total} lines`])}</small>${meter(r.learned, r.total)}</span></a>`;
+// rows: { route, key, crest (HTML), name, role, due, learned (remembered), more (taught, not yet remembered), total }
+const openingRow = r => `<a class="item oprow" href="#${r.route}" data-tree="${r.key}">${r.crest || ''}<span class="optext"><b>${esc(r.name)}</b>${r.role ? `<small class="oprole">${esc(r.role)}</small>` : ''}<small>${spans([r.due ? toReview(r.due) : '', rememberText(r.learned, r.total, r.more)])}</small>${meter(r.learned, r.total, r.more)}</span></a>`;
 // a saved prep whose game is coming: { id, name, head, when }
 const prepRow = p => `<a class="item oprow prept" href="#prep-${esc(p.id)}" data-prep="${esc(p.id)}"><span class="optext"><b><span>Prep for</span> <span data-notr>${esc(p.name)}</span></b><small>${spans([p.head, p.when])}</small></span></a>`;
 
@@ -50,10 +54,10 @@ const lineRow = r => `<a class="item" href="#${r.route}" data-p="${r.id}" style=
 const chapterHtml = c => `<details class="tgroup" data-ch="${c.id}"${c.open ? ' open' : ''}><summary><b>${esc(c.title)}</b><span class="tag ${c.n === c.total ? 'win' : ''}">${c.n} of ${c.total}</span></summary>
   ${c.subs.map(s => `${s.title ? `<h3>${esc(s.title)}</h3>` : ''}<div class="list">${s.rows.map(lineRow).join('')}${s.spar ? `<button type="button" class="item gspar" data-spar="${s.sid}"><span><b>${esc(s.spar)}</b></span></button>` : ''}</div>`).join('')}</details>`;
 
-// o: { key, title, backLabel, done, total, due, pend (HTML or ''), chapters, main, quiet, reason (HTML), more (HTML), moreOpen }
+// o: { key, title, backLabel, done (lines remembered), prove (taught, not yet remembered), total, due, pend (HTML or ''), chapters, main, quiet, reason (HTML), more (HTML), moreOpen }
 export function openingHtml(o) {
   return `<div class="t2 op" data-page="opening" data-open="${o.key}"><div class="t2head">${backButton(o.backLabel)}<h1>${esc(o.title)}</h1></div>
-    <div class="t2one"><p class="opline">${spans([`${o.done} of ${o.total} lines`, o.due ? toReview(o.due) : ''])}</p>${o.pend || ''}
+    <div class="t2one"><p class="opline">${spans([o.due ? toReview(o.due) : '', rememberText(o.done, o.total, o.prove)])}</p>${o.pend || ''}
     <div id="opchapters">${o.chapters.map(chapterHtml).join('')}</div>
     ${moreHtml(o.more, { open: o.moreOpen })}
     ${act(o.main, o.reason, o.quiet)}</div></div>`;
