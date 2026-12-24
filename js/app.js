@@ -9047,7 +9047,7 @@ function anaBoard(root, { start, startLast = null, color = 'w', side = null, bac
     if (my !== token) return;
     paintEv(h); paintAGraph();
     if (!lnOn()) return;
-    $('#lines').innerHTML = res.l.slice(0, showAll ? 3 : 1).map((l, k) => `<button type="button" class="item" data-l="${k}"><span>${one ? `<em dir="auto">${esc(trNow('Engine'))}:</em> ` : ''}<b>${esc(pvToSan(h.fen, l.pv, 1)[0] || '')}</b> <small>${esc(pvToSan(h.fen, l.pv, 6).slice(1).join(' '))}</small></span><span class="tag">${esc(l.t === 'm' ? `M${Math.abs(l.v)}` : `${l.v > 0 ? '+' : ''}${(l.v / 100).toFixed(1)}`)}</span></button>`).join('');
+    $('#lines').innerHTML = res.l.slice(0, showAll ? 3 : 1).map((l, k) => `<button type="button" class="item" data-l="${k}"><span>${one ? `<em>${esc(trNow('Engine'))}:</em> <bdi dir="ltr">` : ''}<b>${esc(pvToSan(h.fen, l.pv, 1)[0] || '')}</b> <small>${esc(pvToSan(h.fen, l.pv, 6).slice(1).join(' '))}</small>${one ? '</bdi>' : ''}</span><span class="tag">${esc(l.t === 'm' ? `M${Math.abs(l.v)}` : `${l.v > 0 ? '+' : ''}${(l.v / 100).toFixed(1)}`)}</span></button>`).join('');
     for (const b of $('#lines').querySelectorAll('[data-l]')) b.onclick = () => { if (one) { showAll = true; show(); return; } play(res.l[+b.dataset.l].pv[0]); };
   }
   // a move on the board (or an engine line's): the main line's next move steps on; at the end of a free main line it goes on; any other

@@ -354,7 +354,9 @@ body.tx-l .prompt{font-size:calc(20px*var(--desk-scale,1))}body.tx-l .item b,bod
 .ana1 #lines.one .item{min-height:46px;padding-block:4px}
 .ana1 #lines > .note{display:flex;align-items:center;height:46px;margin:0;padding-block:0!important;box-sizing:border-box} /* ("Thinking" is as tall as the line) */
 .ana1 #lines.one .item > span:not(.tag){min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-html.rtl .ana1 #lines.one .item > span:not(.tag){unicode-bidi:isolate;text-align:left} /* (moves run left to right after the Hebrew label, not before it) */
+html.rtl .ana1 #lines.one .item{direction:rtl} /* (Hebrew: the label on the right, the moves left to right beside it) */
+html.rtl .ana1 #lines.one .item > span:not(.tag){display:flex;gap:6px;align-items:baseline;unicode-bidi:isolate;text-align:right}
+.ana1 #lines.one bdi{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .ana1 #lines.one em{font-style:normal;color:var(--soft);font-size:calc(14px*var(--desk-scale,1))}
 .ana1:not(.lopen) #lh{display:none}
 .ana1 #lh{margin-top:0!important}
