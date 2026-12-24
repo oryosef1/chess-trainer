@@ -31,6 +31,8 @@ export const T = {
   keeps: (san, piece, sq) => `${san} keeps your ${name(piece)} on ${sq} safe.`,
   stillHit: (san, piece, sq) => `After ${san}, his ${name(piece)} on ${sq} is still attacked.`,
   hits: (san, piece, sq) => `${san} attacks his ${name(piece)} on ${sq}.`,
+  traps: (san, piece, sq) => `${san} traps his ${name(piece)} on ${sq}.`, // (js/facts.js trapped: no square it can go to is safe)
+  pinsKing: (san, piece, sq) => `${san} pins his ${name(piece)} on ${sq} to his king.`,
   hitsTwo: (san, p1, s1, p2, s2) => `${san} attacks two pieces: his ${name(p1)} on ${s1} and his ${name(p2)} on ${s2}.`,
   mates: san => `${san} threatens mate.`,
   stopsMate: san => `${san} stops his mate threat.`,
@@ -130,6 +132,7 @@ export function allSamples() {
       case 'keepsStill': case 'keepsHits': for (const p of ['p', 'n', 'b', 'r', 'q']) add(v('Nxd4', p, 'a1', 'n', 'g4')); break;
       case 'saves': add(v('Nxd4', 'b')); break;
       case 'keeps': case 'stillHit': case 'hits': add(v('Nxd4', 'r', 'a1')); break;
+      case 'traps': case 'pinsKing': for (const p of ['n', 'b', 'r', 'q']) add(v('Nxd4', p, 'a1')); break;
       case 'hitsTwo': add(v('Nxd4', 'r', 'a1', 'n', 'g4')); break;
       case 'endsMate': add(v('Bxd4 exd4 Qxd4#')); break;
       case 'looseFree': case 'looseLine': for (const p of ['p', 'n', 'b', 'r', 'q']) add(v(p, 'd4', 'Bxd4')); break;

@@ -176,6 +176,11 @@ add('⟦0⟧ is an even trade after ⟦1⟧, but it leaves you losing.', '⟦0�
 // ---- what the board itself shows (js/facts.js, 2026-12-24). The subject of each is the move, so no word has to agree with a piece. A castling
 // move that gives check keeps its "+" outside the placeholder, so the move-first keys exist in that form too.
 add(`He answers ${ph(0)}, threatening mate.`, `הוא עונה ${ph(0)} ומאיים במט.`);
+add(`He answers ${ph(0)}, trapping your ${ph(1)} on ${ph(2)}.`, `הוא עונה ${ph(0)} ולוכד את ה${ph(1)} שלך ב־${ph(2)}.`);
+add(`After ${ph(0)}, ${ph(1)} traps your ${ph(2)} on ${ph(3)}.`, `אחרי ${ph(0)}, ${ph(1)} לוכד את ה${ph(2)} שלך ב־${ph(3)}.`);
+add(`After ${ph(0)}, ${ph(1)} pins your ${ph(2)} on ${ph(3)} to your ${ph(4)}.`, `אחרי ${ph(0)}, ${ph(1)} מרתק את ה${ph(2)} שלך ב־${ph(3)} ל${ph(4)} שלך.`);
+add(`${ph(0)} traps his ${ph(1)} on ${ph(2)}.`, `${ph(0)} לוכד את ה${ph(1)} שלו ב־${ph(2)}.`);
+add(`${ph(0)} pins his ${ph(1)} on ${ph(2)} to his ${ph(3)}.`, `${ph(0)} מרתק את ה${ph(1)} שלו ב־${ph(2)} ל${ph(3)} שלו.`);
 add(`He answers ${ph(0)}, pinning your ${ph(1)} on ${ph(2)} to your ${ph(3)}.`, `הוא עונה ${ph(0)} ומרתק את ה${ph(1)} שלך ב־${ph(2)} ל${ph(3)} שלך.`);
 add(`He answers ${ph(0)}, and his ${ph(1)} is one step from queening.`, `הוא עונה ${ph(0)}, וה${ph(1)} שלו במרחק צעד אחד מהכתרה.`);
 for (const [en, he, moveFirst] of [

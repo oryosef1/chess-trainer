@@ -3,7 +3,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 globalThis.localStorage = { getItem: () => null, setItem: () => {} };
-const { threatLine, betterFact, missedFact, threatStands, punSay, punFacts, extendLine, winLine, winsSurely, shapeLine } = await import('../js/facts.js');
+const { threatLine, betterFact, missedFact, threatStands, punSay, punFacts, extendLine, winLine, winsSurely, shapeLine, trapped } = await import('../js/facts.js');
 const { T: CT } = await import('../js/convtext.js');
 const { HE } = await import('../js/i18n-he.js'); // the whole dictionary: a trade named by piece has its Hebrew in another file
 const { Chess } = await import('../lib/chess.js');
@@ -198,4 +198,24 @@ test('a pin and a pawn one step from queening are said, with their Hebrew', () =
   const run = shapeLine('4k3/8/8/8/8/p7/8/5K2 b - - 0 1', 'a3a2', 'w');
   assert.equal(run, 'He answers a2, and his pawn is one step from queening.');
   hasHebrew(pin); hasHebrew(run);
+});
+
+test('a trap is said only when no square is safe: proved for the punishment, the reply and the better move, pins to the king named so', () => {
+  // ...b6 hits the knight on c5: every square it has is covered, and staying loses it too
+  const trap = 'r1b2rk1/1p4pp/p1p1p1n1/2N1bp2/P7/1PPB2P1/1BP2P2/R4RK1 b - - 1 18';
+  assert.deepEqual(trapped(trap, 'b7b6'), { piece: 'n', square: 'c5', pinned: false });
+  // ...Bg5 pins the queen to the king on d2
+  const pin = '6k1/pp2bpp1/4p2p/q3N3/4bQ2/2N5/PPPK1PPP/8 b - - 1 20';
+  assert.deepEqual(trapped(pin, 'e7g5'), { piece: 'q', square: 'f4', pinned: true });
+  // a pawn hits the knight, and it has squares to go to
+  assert.equal(trapped('4k3/8/8/2n5/8/8/1P6/4K3 w - - 0 1', 'b2b4'), null);
+  const P = punSay(CT, trap, { loose: null }, ['b7b6'], null);
+  assert.ok(P.rows.includes('b6 traps his knight on c5.'), P.rows.join(' '));
+  assert.ok(!P.rows.includes(CT.isQuiet()));
+  assert.equal(betterFact(pin, 'e7g5'), 'Bg5 pins his queen on f4 to his king.');
+  assert.equal(_answerLine(trap, 'b7b6', 'w'), 'He answers b6, trapping your knight on c5.');
+  assert.equal(_answerLine(pin, 'e7g5', 'w'), 'He answers Bg5, pinning your queen on f4 to your king.');
+  // the knight was pinned before h4: the pawn traps it, it does not pin it
+  assert.deepEqual(trapped('r4r1k/ppp3p1/2nb1nq1/2N4p/3p4/PB1P2NP/1PQ2P1K/R1B2R2 b - - 1 19', 'h5h4'), { piece: 'n', square: 'g3', pinned: false });
+  for (const s of ['He answers b6, trapping your knight on c5.', 'He answers Bg5, pinning your queen on f4 to your king.', 'After Nc5, b6 traps your knight on c5.', 'After Qf4, Bg5 pins your queen on f4 to your king.', 'b6 traps his knight on c5.', 'Bg5 pins his queen on f4 to his king.']) hasHebrew(s);
 });

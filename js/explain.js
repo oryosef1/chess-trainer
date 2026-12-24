@@ -2,7 +2,7 @@
 import { Chess } from '../lib/chess.js';
 import { PIECE_NAME, takenOf, nullMoveFen, goodMoves, fensOf, uciToSan, pvToSan, pvLoss, pvGain, tacticOf, attacksFrom, seeGain, winFor, visibleLoss, cpDropOf, cpFor, classifyGame } from './core.js';
 import { tradeOf, heldTrade, settledTrade, surer, lower, wonWords, endWords, isEven, amountWords, worthWords } from './trade.js';
-import { threatLine, betterFact, missedFact, winsSurely, shapeLine } from './facts.js';
+import { threatLine, betterFact, missedFact, winsSurely, shapeLine, trapsMine } from './facts.js';
 import { swapOf } from './see.js';
 import { verify } from './swap.js';
 import { T as ST, swapReview, swapExplain } from './swaptext.js';
@@ -106,6 +106,8 @@ function answerLine(fenAfter, reply, me, pv = [reply], credit = '') {
   if (c.isCheckmate()) return `He answers ${mv.san}, checkmate.`;
   const disc = discovered(fenAfter, c, mv, me);
   if (disc) return `He answers ${mv.san}${c.inCheck() ? ' with check' : ''}, and moving that piece uncovers an attack by his ${disc.by} on ${disc.from} against your ${disc.target} on ${disc.sq}: a discovered attack.${disc.extra}`;
+  const trap = trapsMine(fenAfter, reply, credit);
+  if (trap) return trap.pinned ? `He answers ${mv.san}, pinning your ${PIECE_NAME[trap.piece]} on ${trap.square} to your king.` : `He answers ${mv.san}, trapping your ${PIECE_NAME[trap.piece]} on ${trap.square}.`;
   if (mv.captured && target && heldTrade(fenAfter, pv, me, 6, credit).net >= 1 && winsSurely(fenAfter, reply, 1 + (VAL[credit] || 0))) return `He answers ${mv.san}, taking your ${PIECE_NAME[target.type]} on ${mv.to}${c.inCheck() ? ' with check' : ''}.`;
   if (c.inCheck()) return `He answers ${mv.san} with check.`;
   // a mate threat, or a piece it newly hits and can win; a queen offered for a queen, or a defended rook, is not a reason
@@ -257,7 +259,12 @@ export function explain(g, e) {
     }
     kind = 'tactic'; // a capture with check cannot be counted as a swap: tell it like any other tactic
   }
-  if (kind === 'hung' || kind === 'ignored') {
+  // his reply leaves a piece of mine no way out, and the line agrees that it costs: that is the first line, whatever the kind
+  const trap = lossWords && !looseLine ? trapsMine(fenAfter, reply[0], credit) : null;
+  if (trap) {
+    out.lines.push(trap.pinned ? `After ${e.san}, ${replySan} pins your ${PIECE_NAME[trap.piece]} on ${trap.square} to your king.` : `After ${e.san}, ${replySan} traps your ${PIECE_NAME[trap.piece]} on ${trap.square}.`);
+    out.lines.push(`The line wins him ${lossWords}.`);
+  } else if (kind === 'hung' || kind === 'ignored') {
     const t = tacticOf(fenAfter, reply[0], me);
     const name = t.captured ? PIECE_NAME[t.captured] : 'piece';
     const tr = t.captured && lossWords ? tradeThenLoss(fenAfter, reply, me) : null;
@@ -533,6 +540,8 @@ export function whyNotText({ fen, uci, me, line, bestW = null, best = null, forc
   }
   const bad = w < 45 || (bestW != null && bestW - w >= 10);
   if (line.t === 'm' && w < 50) return `${m.san}? He has ${rs}, and it leads to mate.`;
+  const trap = own.loss >= 1 && bad ? trapsMine(after, line.pv[0], taken) : null;
+  if (trap) return trap.pinned ? `${m.san}? He answers ${rs}, pinning your ${PIECE_NAME[trap.piece]} on ${trap.square} to your king.` : `${m.san}? He answers ${rs}, trapping your ${PIECE_NAME[trap.piece]} on ${trap.square}.`;
   if (loss >= 1 && bad) return `${m.san}? He answers ${rs} and wins ${words}.${vis && vis.final < vis.loss ? ' He gives some of it back later.' : ''}`;
   const missed = force || (bestW != null && bestW - w >= 10) ? missedText(fen, uci, m.san, me, line, best) : '';
   if (missed) return missed;
