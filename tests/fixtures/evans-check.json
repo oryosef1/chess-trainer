@@ -5,20 +5,25 @@
   "ev-trunk": {
    "errors": [],
    "warns": [
-    "quiz option d4 = -0.22 vs answer b4 = -0.13 (wrong option is about as good: check its why)"
+    "quiz option d4 = -0.17 vs answer b4 = -0.06 (wrong option is about as good: check its why)"
    ],
    "moves": "e4 e5 Nf3 Nc6 Bc4 Bc5 b4 Bxb4 c3",
-   "end": -0.13,
+   "end": -0.11,
    "ends": {
     "best": "Ba5",
-    "e0": -0.07,
+    "e0": 0.03,
     "flags": [],
     "shown": [
      "ev-ba5",
+     "ev-ba5-6d6",
+     "ev-ba5-bxc3",
      "ev-ba5-d6",
+     "ev-ba5-d6-qe7",
      "ev-ba5-dxc3",
      "ev-ba5-nf6",
-     "ev-ba5-nge7"
+     "ev-ba5-nge7",
+     "ev-ba5-nge7-oo",
+     "ev-ba5-qf6"
     ],
     "verdict": "ok"
    }
@@ -27,10 +32,10 @@
    "errors": [],
    "warns": [],
    "moves": "e4 e5 Nf3 Nc6 Bc4 Bc5 b4 Bxb4 c3 Bc5 d4 exd4 O-O",
-   "end": 0.25,
+   "end": 0.32,
    "ends": {
-    "best": "Bb6",
-    "e0": 0.25,
+    "best": "Na5",
+    "e0": 0.42,
     "flags": [],
     "shown": [],
     "verdict": "ok"
@@ -40,10 +45,10 @@
    "errors": [],
    "warns": [],
    "moves": "e4 e5 Nf3 Nc6 Bc4 Bc5 b4 Bxb4 c3 Ba5 d4 exd4 O-O",
-   "end": -0.17,
+   "end": -0.28,
    "ends": {
     "best": "Nf6",
-    "e0": -0.33,
+    "e0": -0.1,
     "flags": [],
     "shown": [
      "ev-ba5-nf6"
@@ -55,12 +60,14 @@
    "errors": [],
    "warns": [],
    "moves": "e4 e5 Nf3 Nc6 Bc4 Bc5 b4 Bb6 a4 a6 c3",
-   "end": 0.29,
+   "end": 0.28,
    "ends": {
     "best": "Nf6",
-    "e0": 0.25,
+    "e0": 0.32,
     "flags": [],
-    "shown": [],
+    "shown": [
+     "ev-bb6-d3"
+    ],
     "verdict": "ok"
    }
   },
@@ -68,10 +75,10 @@
    "errors": [],
    "warns": [],
    "moves": "e4 e5 Nf3 Nc6 Bc4 Bc5 b4 Bxb4 c3 Be7 d4 exd4 Qb3 Na5 Bxf7+ Kf8 Qa4 Kxf7 Qxa5",
-   "end": 0.17,
+   "end": 0.16,
    "ends": {
-    "best": "c5",
-    "e0": 0.22,
+    "best": "c6",
+    "e0": 0.46,
     "flags": [],
     "shown": [],
     "verdict": "ok"
@@ -81,10 +88,23 @@
    "errors": [],
    "warns": [],
    "moves": "e4 e5 Nf3 Nc6 Bc4 Bc5 b4 Bxb4 c3 Bc5 d4 exd4 O-O dxc3 Bxf7+ Kxf7 Qd5+ Kf8 Qxc5+ d6 Qxc3",
-   "end": 1.55,
+   "end": 1.57,
    "ends": {
     "best": "h6",
-    "e0": 1.47,
+    "e0": 1.5,
+    "flags": [],
+    "shown": [],
+    "verdict": "ok"
+   }
+  },
+  "ev-bc5-ke8": {
+   "errors": [],
+   "warns": [],
+   "moves": "e4 e5 Nf3 Nc6 Bc4 Bc5 b4 Bxb4 c3 Bc5 d4 exd4 O-O dxc3 Bxf7+ Kxf7 Qd5+ Ke8 Qxc5 d6 Qxc3",
+   "end": 2.22,
+   "ends": {
+    "best": "Nf6",
+    "e0": 1.66,
     "flags": [],
     "shown": [],
     "verdict": "ok"
@@ -94,10 +114,92 @@
    "errors": [],
    "warns": [],
    "moves": "e4 e5 Nf3 Nc6 Bc4 Bc5 b4 Bxb4 c3 Ba5 d4 exd4 O-O dxc3 Qb3 Qe7 Nxc3 Bxc3 Qxc3",
-   "end": 1.78,
+   "end": 1.87,
    "ends": {
     "best": "Nf6",
-    "e0": 1.76,
+    "e0": 1.89,
+    "flags": [],
+    "shown": [],
+    "verdict": "ok"
+   }
+  },
+  "ev-bc5-d6": {
+   "errors": [],
+   "warns": [],
+   "moves": "e4 e5 Nf3 Nc6 Bc4 Bc5 b4 Bxb4 c3 Bc5 d4 exd4 O-O d6 cxd4 Bb6 Nc3 Bg4 Bb5 Bd7 d5 Ne5 Nxe5 dxe5 Ba3",
+   "end": 0.09,
+   "ends": {
+    "best": "Ne7",
+    "e0": 0.43,
+    "flags": [],
+    "shown": [],
+    "verdict": "ok"
+   }
+  },
+  "ev-bc5-nf6": {
+   "errors": [],
+   "warns": [
+    "e5 loses 1.08 (best e5 +5.06, played +3.98)"
+   ],
+   "moves": "e4 e5 Nf3 Nc6 Bc4 Bc5 b4 Bxb4 c3 Bc5 d4 exd4 O-O Nf6 cxd4 Bb6 e5 Ng8 d5",
+   "end": 6.11,
+   "ends": {
+    "best": "Na5",
+    "e0": 5.58,
+    "flags": [],
+    "shown": [],
+    "verdict": "ok"
+   }
+  },
+  "ev-bc5-nge7": {
+   "errors": [],
+   "warns": [],
+   "moves": "e4 e5 Nf3 Nc6 Bc4 Bc5 b4 Bxb4 c3 Bc5 d4 exd4 O-O Nge7 cxd4 Bb6 Ng5 d5 exd5 Na5 d6 Nxc4 Qa4+ c6 Qxc4",
+   "end": 0.52,
+   "ends": {
+    "best": "Nd5",
+    "e0": 1.19,
+    "flags": [],
+    "shown": [],
+    "verdict": "ok"
+   }
+  },
+  "ev-bb6-d3": {
+   "errors": [],
+   "warns": [],
+   "moves": "e4 e5 Nf3 Nc6 Bc4 Bc5 b4 Bb6 a4 a6 c3 Nf6 d3 d6 O-O O-O Nbd2",
+   "end": 0.5,
+   "ends": {
+    "best": "Ba7",
+    "e0": 0.42,
+    "flags": [],
+    "shown": [],
+    "verdict": "ok"
+   }
+  },
+  "ev-be7-d6": {
+   "errors": [],
+   "warns": [],
+   "moves": "e4 e5 Nf3 Nc6 Bc4 Bc5 b4 Bxb4 c3 Be7 d4 d6 Qb3 Na5 Bxf7+ Kf8 Qa4 Kxf7 Qxa5",
+   "end": 0.73,
+   "ends": {
+    "best": "exd4",
+    "e0": 0.49,
+    "flags": [],
+    "shown": [],
+    "verdict": "ok"
+   }
+  },
+  "ev-bc5-kf8": {
+   "errors": [],
+   "warns": [
+    "Bxg8 loses 0.82 (best Bxg8 +6.06, played +5.24)"
+   ],
+   "moves": "e4 e5 Nf3 Nc6 Bc4 Bc5 b4 Bxb4 c3 Bc5 d4 exd4 O-O dxc3 Bxf7+ Kf8 Bxg8 Rxg8 Ng5 Rh8 e5",
+   "end": 4.39,
+   "ends": {
+    "best": "Nd4",
+    "e0": 4.15,
     "flags": [],
     "shown": [],
     "verdict": "ok"
@@ -105,12 +207,14 @@
   },
   "ev-ba5-nge7": {
    "errors": [],
-   "warns": [],
+   "warns": [
+    "quiz option Qb3 = -0.05 vs answer Ba3 = +0.07 (wrong option is about as good: check its why)"
+   ],
    "moves": "e4 e5 Nf3 Nc6 Bc4 Bc5 b4 Bxb4 c3 Ba5 d4 exd4 O-O Nge7 cxd4 d5 exd5 Nxd5 Ba3",
-   "end": 0.0,
+   "end": 0.07,
    "ends": {
     "best": "Be6",
-    "e0": 0.0,
+    "e0": 0.1,
     "flags": [],
     "shown": [],
     "verdict": "ok"
@@ -120,10 +224,10 @@
    "errors": [],
    "warns": [],
    "moves": "e4 e5 Nf3 Nc6 Bc4 Bc5 b4 Bxb4 c3 Ba5 d4 exd4 O-O d6 Qb3",
-   "end": 0.16,
+   "end": 0.47,
    "ends": {
     "best": "Be6",
-    "e0": 0.15,
+    "e0": 0.4,
     "flags": [],
     "shown": [],
     "verdict": "ok"
@@ -132,10 +236,10 @@
   "ev-ba5-nf6": {
    "errors": [],
    "warns": [],
-   "moves": "e4 e5 Nf3 Nc6 Bc4 Bc5 b4 Bxb4 c3 Ba5 d4 exd4 O-O Nf6 Ba3 d6 e5",
+   "moves": "e4 e5 Nf3 Nc6 Bc4 Bc5 b4 Bxb4 c3 Ba5 d4 exd4 O-O Nf6 Ba3 d6 e5 Ne4 exd6 cxd6 Qc2",
    "end": -0.3,
    "ends": {
-    "best": "Ne4",
+    "best": "Ng5",
     "e0": -0.25,
     "flags": [],
     "shown": [],
@@ -145,16 +249,162 @@
   "ev-nxb4": {
    "errors": [],
    "warns": [],
-   "moves": "e4 e5 Nf3 Nc6 Bc4 Bc5 b4 Nxb4 c3 Nc6 d4",
-   "end": 0.26,
+   "moves": "e4 e5 Nf3 Nc6 Bc4 Bc5 b4 Nxb4 c3 Nc6 d4 exd4 O-O",
+   "end": 0.32,
+   "ends": {
+    "best": "Na5",
+    "e0": 0.42,
+    "flags": [],
+    "shown": [],
+    "verdict": "ok"
+   }
+  },
+  "ev-bb6-a5": {
+   "errors": [],
+   "warns": [],
+   "moves": "e4 e5 Nf3 Nc6 Bc4 Bc5 b4 Bb6 a4 a5 b5 Nd4 Nxd4 Bxd4 c3 Bb6 d4",
+   "end": 0.66,
    "ends": {
     "best": "exd4",
-    "e0": 0.31,
+    "e0": 0.94,
     "flags": [],
-    "shown": [
-     "ev-bc5",
-     "ev-bc5-dxc3"
+    "shown": [],
+    "verdict": "ok"
+   }
+  },
+  "ev-ba5-6d6": {
+   "errors": [],
+   "warns": [],
+   "moves": "e4 e5 Nf3 Nc6 Bc4 Bc5 b4 Bxb4 c3 Ba5 d4 d6 Qb3 Qe7 d5 Nd4 Nxd4 exd4 O-O",
+   "end": 0.46,
+   "ends": {
+    "best": "Kf8",
+    "e0": 0.45,
+    "flags": [],
+    "shown": [],
+    "verdict": "ok"
+   }
+  },
+  "ev-ba5-bxc3": {
+   "errors": [],
+   "warns": [],
+   "moves": "e4 e5 Nf3 Nc6 Bc4 Bc5 b4 Bxb4 c3 Ba5 d4 exd4 O-O Bxc3 Nxc3 dxc3 Qb3 Qe7 Ba3 Qf6 e5 Qg6 Qxc3",
+   "end": 3.24,
+   "ends": {
+    "best": "Nge7",
+    "e0": 2.96,
+    "flags": [],
+    "shown": [],
+    "verdict": "ok"
+   }
+  },
+  "ev-bb6-nxb4": {
+   "errors": [],
+   "warns": [
+    "d4 loses 0.64 (best O-O +2.52, played +1.88)"
+   ],
+   "moves": "e4 e5 Nf3 Nc6 Bc4 Bc5 b4 Bb6 a4 Nxb4 a5 Bc5 c3 Nc6 d4 exd4 O-O",
+   "end": 1.76,
+   "ends": {
+    "best": "d3",
+    "e0": 1.88,
+    "flags": [],
+    "shown": [],
+    "verdict": "ok"
+   }
+  },
+  "ev-ba5-nge7-oo": {
+   "errors": [],
+   "warns": [],
+   "moves": "e4 e5 Nf3 Nc6 Bc4 Bc5 b4 Bxb4 c3 Ba5 d4 exd4 O-O Nge7 cxd4 O-O d5 Nb8 d6 cxd6 Ba3",
+   "end": 0.32,
+   "ends": {
+    "best": "d5",
+    "e0": 0.37,
+    "flags": [],
+    "shown": [],
+    "verdict": "ok"
+   }
+  },
+  "ev-bc5-nf6-bb4": {
+   "errors": [],
+   "warns": [],
+   "moves": "e4 e5 Nf3 Nc6 Bc4 Bc5 b4 Bxb4 c3 Bc5 d4 exd4 O-O Nf6 cxd4 Bb4 e5 d5 exf6 dxc4 fxg7 Rg8 d5",
+   "end": 5.93,
+   "ends": {
+    "best": "Rxg7",
+    "e0": 5.21,
+    "flags": [
+     "material",
+     "swing",
+     "tricky"
     ],
+    "shown": [],
+    "verdict": "told"
+   }
+  },
+  "ev-ba5-qf6": {
+   "errors": [],
+   "warns": [],
+   "moves": "e4 e5 Nf3 Nc6 Bc4 Bc5 b4 Bxb4 c3 Ba5 d4 exd4 O-O dxc3 Qb3 Qf6 Bg5 Qg6 Nxc3 Bxc3 Qxc3",
+   "end": 0.48,
+   "ends": {
+    "best": "Nf6",
+    "e0": 0.55,
+    "flags": [],
+    "shown": [],
+    "verdict": "ok"
+   }
+  },
+  "ev-ba5-d6-qe7": {
+   "errors": [],
+   "warns": [],
+   "moves": "e4 e5 Nf3 Nc6 Bc4 Bc5 b4 Bxb4 c3 Ba5 d4 exd4 O-O d6 Qb3 Qe7 cxd4 Bb6 Nc3",
+   "end": 0.39,
+   "ends": {
+    "best": "Na5",
+    "e0": 0.07,
+    "flags": [],
+    "shown": [],
+    "verdict": "ok"
+   }
+  },
+  "ev-be7-na5": {
+   "errors": [],
+   "warns": [],
+   "moves": "e4 e5 Nf3 Nc6 Bc4 Bc5 b4 Bxb4 c3 Be7 d4 Na5 Bd3 exd4 cxd4 d5 exd5",
+   "end": 0.31,
+   "ends": {
+    "best": "b6",
+    "e0": 0.44,
+    "flags": [],
+    "shown": [],
+    "verdict": "ok"
+   }
+  },
+  "ev-bc5-nf6-be7": {
+   "errors": [],
+   "warns": [],
+   "moves": "e4 e5 Nf3 Nc6 Bc4 Bc5 b4 Bxb4 c3 Bc5 d4 exd4 O-O Nf6 cxd4 Be7 e5 Ng8 d5 Na5 Bd3",
+   "end": 4.75,
+   "ends": {
+    "best": "Kf8",
+    "e0": 4.21,
+    "flags": [],
+    "shown": [],
+    "verdict": "ok"
+   }
+  },
+  "ev-be7-d5": {
+   "errors": [],
+   "warns": [],
+   "moves": "e4 e5 Nf3 Nc6 Bc4 Bc5 b4 Bxb4 c3 Be7 d4 exd4 Qb3 d5 Bxd5 Nf6 Bxf7+ Kf8 O-O Na5 Qa4 Kxf7 Qxa5",
+   "end": 0.64,
+   "ends": {
+    "best": "Rf8",
+    "e0": 0.7,
+    "flags": [],
+    "shown": [],
     "verdict": "ok"
    }
   },
@@ -162,10 +412,23 @@
    "errors": [],
    "warns": [],
    "moves": "e4 e5 Nf3 Nc6 Bc4 Bc5 b4 Bxb4 c3 Bd6 d4 exd4 O-O",
-   "end": 1.03,
+   "end": 1.02,
    "ends": {
     "best": "d3",
-    "e0": 1.16,
+    "e0": 1.04,
+    "flags": [],
+    "shown": [],
+    "verdict": "ok"
+   }
+  },
+  "ev-bd6-main": {
+   "errors": [],
+   "warns": [],
+   "moves": "e4 e5 Nf3 Nc6 Bc4 Bc5 b4 Bxb4 c3 Bd6 d4 exd4 O-O Be7 Qb3 Na5 Bxf7+ Kf8 Qa4 Kxf7 Qxa5",
+   "end": 1.4,
+   "ends": {
+    "best": "c6",
+    "e0": 1.52,
     "flags": [],
     "shown": [],
     "verdict": "ok"
