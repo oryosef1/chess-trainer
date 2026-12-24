@@ -1167,8 +1167,11 @@ const blunderCount = c => c.events.filter(counted).length;
 // each weak-spot kind this week against usually (js/stats.js villains)
 const villainStats = () => SX.villains(saveOf());
 function streak() { let n = 0; for (const g of S.games) { if (nBl(g)) break; n++; } return n; }
-function todayGames() { const d = localDate(); return S.games.filter(g => localDate(g.end * 1000) === d); }
-function newSinceStart() { const t = S.meta.startedAt || Infinity; return S.games.filter(g => g.end * 1000 > t); }
+// A game that ended before a new profile was made is history: it shows in Games and counts for his level, but not for the day's
+// plan (games played, the review before the next game, XP).
+const beforeProfile = g => !!S.meta.madeAt && g.end * 1000 < S.meta.madeAt;
+function todayGames() { const d = localDate(); return S.games.filter(g => localDate(g.end * 1000) === d && !beforeProfile(g)); }
+function newSinceStart() { const t = S.meta.startedAt || Infinity; return S.games.filter(g => g.end * 1000 > t && !beforeProfile(g)); }
 function lossRunToday() { let n = 0; for (const g of todayGames()) { if (S.cls[g.id].score === 0) n++; else break; } return n; }
 /* ---------------- fair play (js/fairplay.js) ---------------- */
 // A game against an account Chess.com closed for fair-play violations keeps his mistakes (weak spots, drills, His threats, the review, the
@@ -1728,7 +1731,7 @@ const prepLine = (n, d) => (d == null ? `Prep: ${n} new today` : `Prep: ${n} new
 /* ---- Today (docs/specs/2026-12-22-ui-plan.md): the app's state handed to js/day.js, and the pages of js/todayui.js ---- */
 // his rated games: of his time controls (bullet, and blitz on a rapid profile, never count), not cut short or abandoned
 const ratedGames = () => [...S.games.filter(g => S.imported.has(g.id)), ...S.queue.filter(g => !S.byId[g.id])]
-  .filter(g => g.end && !PL.reviewsItself(g) && (!g.tc || wantGame(g.tc, gamesMode())));
+  .filter(g => g.end && !beforeProfile(g) && !PL.reviewsItself(g) && (!g.tc || wantGame(g.tc, gamesMode())));
 const dayGame = g => ({ id: g.id, rid: g.rid, start: gameStart(g), end: g.end * 1000, pending: !!g.pending, reviewed: !g.pending && !!(S.reviews[g.id] && S.reviews[g.id].done) });
 const itemsToday = dl => Object.values(dl.blockItems || {}).reduce((a, n) => a + n, 0);
 function dayState() {
@@ -1786,7 +1789,7 @@ function dayState() {
   // the day's rated games, the one to review, and the game rules (stop after 2 losses, a break after a loss): a choice per profile
   const today = localDate(), games = ratedGames().filter(g => localDate(g.end * 1000) === today).sort((a, b) => a.end - b.end).map(dayGame);
   const unrev = lastGameUnreviewed(), RULES = gameRules();
-  const lg = S.games[0], breakUntil = RULES && lg && S.cls[lg.id] && S.cls[lg.id].score === 0 && Date.now() - lg.end * 1000 < 3600e3 ? lg.end * 1000 + 3600e3 : 0;
+  const lg = S.games.find(g => !beforeProfile(g)), breakUntil = RULES && lg && S.cls[lg.id] && S.cls[lg.id].score === 0 && Date.now() - lg.end * 1000 < 3600e3 ? lg.end * 1000 + 3600e3 : 0;
   const gate = PL.ratedGate({ rules: RULES, lossRun: lossRunToday(), breakUntil, mustLeft: 0, lastUnreviewed: !!unrev });
   const skill = skillPlanEntry(must);
   const input = () => ({ hours, queues, pace, mustDos: mustOpen, done: dl.blockSecs || {}, reviewSecs: dl.reviewSecs || 0, prepNeed, skill,
@@ -11152,7 +11155,7 @@ function finishGame(g, { scan = true } = {}) {
   addGame(g); S.imported.add(g.id); S.games.sort((a, b) => b.end - a.end);
   delete g.pending; delete g.lev; // (Lichess's evaluations were a first look: the app's own analysis replaces them)
   if (!S.skf[g.id]) setSkill(g); // its skill facts: addGame asked while it was still pending, and setSkill leaves a pending game alone
-  addXP(nBl(g) ? 10 : 50, nBl(g) ? 'game imported' : 'blunder-free game');
+  if (!beforeProfile(g)) addXP(nBl(g) ? 10 : 50, nBl(g) ? 'game imported' : 'blunder-free game');
   store.put('games', g.id, gameDoc(g)).catch(() => {});
   if (scan) { caroCheckGames(); surpriseScan(); }
 }

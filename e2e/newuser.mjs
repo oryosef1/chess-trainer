@@ -143,6 +143,26 @@ export async function newuser({ url, browser }) {
     await d.close();
   });
 
+  // games from before the profile was made are history: in Games, but not today's games, no review to do first, no XP
+  await run('old games', async () => {
+    const end = new Date(Date.now() - 60e3), day = end.toISOString().slice(0, 10).replace(/-/g, '.'), at = end.toISOString().slice(11, 19), ym = day.slice(0, 7).replace('.', '/');
+    const pgn = `[Event "Live Chess"]\n[Site "Chess.com"]\n[Date "${day}"]\n[White "newfriend_demo"]\n[Black "demo_opp_a"]\n[Result "1-0"]\n[UTCDate "${day}"]\n[UTCTime "${at}"]\n[WhiteElo "1000"]\n[BlackElo "1010"]\n[TimeControl "600"]\n[EndTime "${at}"]\n[Termination "newfriend_demo won by resignation"]\n[Link "https://www.chess.com/game/live/9002"]\n\n1. d4 d5 2. c4 e6 3. Nc3 Nf6 4. Bg5 Be7 5. e3 O-O 6. Nf3 Nbd7 7. Rc1 c6 8. Bd3 dxc4 9. Bxc4 Nd5 10. Bxe7 Qxe7 11. O-O Nxc3 12. Rxc3 e5 1-0`;
+    const d = await device(u => (u.endsWith(`/games/${ym}/pgn`) ? { status: 200, body: pgn } : /\/pub\/player\/[^/]+$/.test(u) ? { status: 200, body: '{}' } : { status: 404 }), 'dev&fresh&sync');
+    await d.page.evaluate(() => { for (const k of ['lite', 'full']) localStorage.setItem('enps2:' + k, '2000'); });
+    await d.page.fill('#ccu', 'newfriend_demo'); await d.page.click('#ccgo');
+    await d.page.waitForFunction(() => window.__ct.S.games.length === 1, null, { timeout: 90000 });
+    await d.go('today', 900);
+    const state = () => d.page.evaluate(() => ({ xp: (window.__ct.S.meta.xp || {}).total || 0, wait: !!window.__ct.lastGameUnreviewed() }));
+    const got = await state();
+    check('old games: no XP and no review to do first', got.xp === 0 && !got.wait, JSON.stringify(got));
+    await d.go('games', 900);
+    check('old games: it shows in Games', /demo_opp_a/.test(await d.page.textContent('#view')), '');
+    await d.page.evaluate(() => { window.__ct.S.meta.madeAt = 1; });
+    check('old games: the same game after the profile was made waits for its review', (await state()).wait, '');
+    check('old games: no errors', d.errs.list.length === 0, d.errs.list.join(' | '));
+    await d.close();
+  });
+
   return fails;
 }
 
