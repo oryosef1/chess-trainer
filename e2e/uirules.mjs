@@ -348,6 +348,13 @@ export async function uirules({ url, browser: given } = {}) {
           if (answer && await page.$(answer)) await page.click(answer);
           else await tap(await other([]));
           await has('#nx, #nx2'); await state('answer');
+          // after "Show me" the ◀ ▶ that play the line are not under the bar (the threat drill: e2e/threats.mjs)
+          if (label !== 'thrdrill' && W < 600 && await page.$('#more')) {
+            await page.click('#more'); await sleep(900);
+            const r = await page.evaluate(() => { const d = document.querySelector('.bmore .demo'); return d ? [d.getBoundingClientRect().bottom, document.querySelector('#act').getBoundingClientRect().top].map(Math.round) : null; });
+            if (!r) console.log(`  ${dev} ${label}: no line to step here, arrows not measured`);
+            else { console.log(`  ${dev} ${label}: arrows end at ${r[0]}, the bar starts at ${r[1]}`); if (r[0] > r[1]) fail(`${label} show`, `the line's arrows are under the bar: ${r.join(' > ')}`); }
+          }
           if (await page.$('#nx2')) { await page.click('#nx2'); await sleep(900); await state('step2', false); }
         });
       }
