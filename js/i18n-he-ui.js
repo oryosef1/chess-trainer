@@ -233,7 +233,6 @@ export const HE_UI = {
   "Lichess": "Lichess",
   "Scout him": "בדוק אותו",
   "Only use usernames people share with you or show on their own profile.": "תשתמש רק בשמות משתמש שאנשים משתפים איתך או מציגים בפרופיל שלהם.",
-  "CeremonialResource played ⟦0⟧. Your lines expect ⟦1⟧. Find the best answer.": "CeremonialResource שיחק ⟦0⟧. הווריאנטים שלך מצפים ל־⟦1⟧. תמצא את התשובה הכי טובה.",
   "Think about the center, development and his threats first.": "תחשוב קודם על המרכז, על ההתפתחות ועל האיומים שלו.",
   "Show the answer": "הראה את התשובה",
   "Strategy": "אסטרטגיה",

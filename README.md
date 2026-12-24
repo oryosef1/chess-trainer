@@ -84,6 +84,14 @@ cards are `c-<key>-<hash>` of the position and the move, like Bini's. `js/starte
 switched off, with their progress. The switch is "Your repertoire" under "More" at the bottom of Openings (Starter | My own; My own is off for a profile with
 none). Hebrew: `js/i18n-he-starter.js`. Tests: `tests/starter.test.mjs`, `e2e/starter.mjs` (`CT_E2E=starter`, with `CT_BACKUP` for Or's profile).
 
+## The seed games name no opponent
+
+The repository is public, so `data/games-seed*.json` carry no opponent: `opp` is empty and `term` says "Opponent won ..." (`tools/seedlib.mjs`
+`writeSeed`, which every seed tool writes through; `tests/oppnames.test.mjs` guards it). The signed-in profile still sees the names: `js/oppnames.js`
+reads them from Chess.com's public month files, once per device, behind the new-games check, and keeps them in this browser per account and profile
+(gone at sign-out). A name read this way is never written to the account or to a file (`asStored`, `ownName`), and the fair-play check is not asked
+about it unless it already has an answer. Until it is known the screens say "Opponent" (`oppName` in `js/i18n.js`). `e2e/oppnames.mjs` fakes Chess.com.
+
 ## Profiles and their config
 
 Each profile's choices live in its saved data (`S.meta`; spec `docs/specs/2026-12-19-new-users.md` section 0): `rep` (its trees by catalogue id,

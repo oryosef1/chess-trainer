@@ -17,6 +17,7 @@ import { pickLines, repairGame, shortPlies, ANAV } from '../js/pv.js';
 import { uci } from './sfnode.mjs';
 import { quickEngine, fillQuick } from './quicklib.mjs';
 import { factsOfGame, SKFV } from '../js/skills.js';
+import { writeSeed } from './seedlib.mjs';
 
 const arg = (k, d = null) => { const i = process.argv.indexOf(k); return i > 0 ? process.argv[i + 1] : d; };
 const has = k => process.argv.includes(k);
@@ -77,7 +78,7 @@ if (has('--shard')) {
       await fillQuick(g, qe); restamp(g);
       for (const e of g.cls.events) kinds1[e.kind] = (kinds1[e.kind] || 0) + 1;
     }
-    writeFileSync(path, '[\n' + games.map(g => JSON.stringify(g)).join(',\n') + '\n]' + (text.endsWith('\n') ? '\n' : ''));
+    writeSeed(path, games, text.endsWith('\n'));
     console.log(`${f}: ${games.length} games, ${plies} plies repaired, ${left} still short (no line could make them longer)\n  his kinds before ${JSON.stringify(kinds0)}\n  his kinds after  ${JSON.stringify(kinds1)}`);
   }
   qe.quit();

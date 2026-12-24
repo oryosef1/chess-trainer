@@ -4,7 +4,7 @@
 // Needs CT_BACKUP (the review screens come from his games).
 import { chromium } from 'playwright';
 import { existsSync, writeFileSync } from 'node:fs';
-import { launch, openApp, loadBackup, errors, noHorizontalScroll, shot, opponentNames } from './helpers.mjs';
+import { launch, openApp, loadBackup, errors, noHorizontalScroll, shot, opponentNames, nameSeeds } from './helpers.mjs';
 import { hebrewSweep as lessonSweep, HOOK } from './fixb.mjs';
 import { collector } from './hecheck.mjs';
 
@@ -17,9 +17,10 @@ export async function he({ url, browser }) {
   if (!backup) { console.log('CT_BACKUP not set: the Hebrew pass needs his games'); return 0; }
   const { page, close } = await launch({ phone: true, lang: 'he', baseURL: url, browser });
   const errs = errors(page);
+  await nameSeeds(page); // (the check is about names on the screens: every game here has one)
   await openApp(page, 'today');
   await loadBackup(page, backup);
-  const ign = opponentNames();
+  const ign = [...opponentNames(), 'rival_'];
   await go(page, 'games', 1500);
   ign.push(...(await page.$$eval('a.item b', bs => bs.map(b => b.textContent.trim().toLowerCase()))).filter(n => n.length > 2));
   const col = collector(ign);

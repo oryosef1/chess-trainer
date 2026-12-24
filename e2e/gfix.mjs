@@ -23,8 +23,9 @@ export async function gfix({ url, browser }) {
       check('G1 every game once in the list', r.total === r.unique && r.total > 200, JSON.stringify(r));
       await go(page, 'games', 1200);
       const n = await page.evaluate(() => [...document.querySelectorAll('#view a.item')].length);
-      const names = await page.evaluate(() => { const c = {}; for (const a of document.querySelectorAll('#view a.item b')) c[a.textContent] = (c[a.textContent] || 0) + 1; return Object.entries(c).filter(([k, v]) => v > 1 && /^(RSharvesh2017|CeremonialResource|Loki_00555|Magomed1956m|Vladimir-1935|CielavaArturs)$/.test(k)); });
-      check('G1 the six games show once on the Games screen', !names.length && n > 0, JSON.stringify(names));
+      // (the seed names no opponent, so a game is told by its moves and its time, not by who it was against)
+      const twice = await page.evaluate(() => { const g = window.__ct.S.games; return g.filter((a, i) => g.slice(i + 1).some(b => a.color === b.color && Math.abs(a.end - b.end) < 3600 && a.san.join(' ') === b.san.join(' '))).length; });
+      check('G1 no game shows twice on the Games screen', twice === 0 && n > 0, `twice ${twice}, rows ${n}`);
     }
     if (backup && on('G2')) {
       const rid = await page.evaluate(() => window.__ct.S.games[0].rid);

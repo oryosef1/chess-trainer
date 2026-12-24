@@ -5,6 +5,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { pickNew, seedFresh, splitPgn, keyIndex, findSame, gameKey } from '../js/sync.js';
+import { nameless } from '../tools/seedlib.mjs';
 import { fensOf, classifyGame, CLSV } from '../js/core.js';
 import { LABV } from '../js/review.js';
 import { ANAV } from '../js/pv.js';
@@ -31,7 +32,7 @@ test('takeover: the import of his recent games finds every one already in the li
   assert.equal(r.read, pgns.length);
   assert.equal(r.fresh.length, 0, 'nothing new to analyse: ' + r.fresh.map(g => g.id));
   assert.equal(r.dups.length, pgns.length, 'each is a game the app has');
-  for (const b of pgns) { const g = parse(b); const have = games.find(x => x.id === g.id); assert.ok(have, 'by its Chess.com id: ' + g.id); assert.equal(gameKey(have), gameKey(g), 'and the same opponent and moves'); assert.ok(have.ev.length === have.san.length + 1, 'with its analysis'); }
+  for (const b of pgns) { const g = parse(b); const have = games.find(x => x.id === g.id); assert.ok(have, 'by its Chess.com id: ' + g.id); assert.equal(gameKey(have), gameKey(g), 'and the same moves'); assert.ok(have.ev.length === have.san.length + 1, 'with its analysis'); }
 });
 test('takeover: a game stored by an earlier import (its id) is the seed game, whatever the id, when the moves and opponent match', () => {
   const g = parse(pgns[0]), s = seed.find(x => x.id === g.id);
@@ -54,7 +55,7 @@ test('the games made for this seed have what the import makes, a deep check and 
     assert.ok(g.deep && g.deep.r >= 3 && g.deep.nodes >= 2000000, g.id + ' is deep-checked (rule 3, 2M nodes)');
     assert.ok(g.ev.some(e => e && e.d), g.id + ' has deep positions');
   }
-  const r = parse(pgns[0]), s = seed.find(x => x.id === r.id);
+  const r = nameless(parse(pgns[0])), s = seed.find(x => x.id === r.id); // (the seed files name no opponent)
   for (const k of ['id', 'url', 'end', 'tc', 'color', 'result', 'opp', 'myElo', 'oppElo', 'eco', 'term', 'site', 'san', 'uci', 'clk']) assert.deepEqual(s[k], r[k], 'the import and the seed agree on ' + k);
 });
 test('a game of the seed is read back as the moves it has (fensOf, classifyGame run on it)', () => {
@@ -72,7 +73,7 @@ test('a game from a set-up position (an arena game) is left out by the import an
 test('a game queued before the seed had it leaves the queue: by id, or as the same game under another id; the others stay', async () => {
   const { seedQueued, queuedOwn } = await import('../js/sync.js');
   const strip = g => ({ ...g, ev: [], pending: true });
-  const five = seed.slice(0, 5), other = { ...seed[7], id: 'p' + seed[7].id.slice(0, 6) }, outsider = { ...seed[9], id: 'zz', opp: 'not_in_the_seed' };
+  const five = seed.slice(0, 5), other = { ...seed[7], id: 'p' + seed[7].id.slice(0, 6) }, outsider = { ...seed[9], id: 'zz', end: seed[9].end + 3 * 86400 };
   const queue = [...five.map(strip), strip(other), strip(outsider)];
   const m = seedQueued(seed, queue);
   assert.equal(m.size, 6, 'five by id and one as the same game under another id');

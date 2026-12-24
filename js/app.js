@@ -4,7 +4,8 @@ import * as store from './store.js';
 import * as engine from './engine.js';
 import * as TB from './tb.js';
 import { labelCounts, labelGame, labelMove, accuracy, keyMovesFound, quickPlies, s2Of, QUICK_DEPTH, makeBook, LABV, OWN_BAD, TABLE, LABEL_SYM, LABEL_COLOR, keyMoments, reviewState, graphPoints, evShow, priceOfD5, openingName, LABELS, keyOrder, fixMoments, lostMiss, mistakePlies } from './review.js';
-import { monthUrls, olderUrls, splitPgn, pickNew, pickFresh, keyIndex, addKey, findSame, seedFresh, analyseQuick, due as syncDue, EVERY as SYNC_EVERY, RETRY_AT, RECENT_GAME, BACK as SYNC_BACK, SITE_NAME, checkedText, failInfo, failText, relabelInChunks, splitSaved, playable, exportable, seedQueued, queuedOwn, savePendingGame, deepAuto, newestFirst, etaMs, etaText } from './sync.js';
+import { monthUrls, olderUrls, splitPgn, pickNew, pickFresh, keyIndex, addKey, findSame, seedFresh, analyseQuick, due as syncDue, EVERY as SYNC_EVERY, RETRY_AT, RECENT_GAME, BACK as SYNC_BACK, SITE_NAME, checkedText, failInfo, failText, relabelInChunks, splitSaved, playable, exportable, seedQueued, queuedOwn, savePendingGame, deepAuto, newestFirst, etaMs, etaText, giveName } from './sync.js';
+import { lookUp, nameAll, ownName, asStored } from './oppnames.js';
 import * as LI from './sites.js'; // games from Lichess (docs/specs/2026-12-19-new-users.md D2)
 import { T as RT, LABEL_EN } from './reviewtext.js';
 import { tone as VT, opener as VO, signoff as VS, VOICES, NAME as VNAME, BLURB as VBLURB, PREVIEW as VPREV } from './voice.js'; // the coach's voice (docs/specs/2026-12-19-coach-voices.md)
@@ -69,7 +70,7 @@ window.__appStarted = true;
 // step-by-step lessons go right after the Fundamentals, so they come up early
 { const at = LESSONS.findIndex(L => L.track !== 'Fundamentals'); LESSONS.splice(at < 0 ? LESSONS.length : at, 0, ...COURSES.map(c => ({ ...c, kind: 'course', idea: [c.intro] })), { id: 'bcheck', track: T.lessonTrack, name: T.lesson, kind: 'course', idea: [T.lessonIdea], steps: [], practice: 'bcdrill', build: true }, { id: 'histhreats', track: TT.lessonTrack, name: TT.lesson, kind: 'course', idea: [TT.lessonIdea], steps: [], practice: 'thrdrill', build: true, calc: true }, { id: 'swap', track: ST.lessonTrack, name: ST.lesson, kind: 'course', idea: [ST.idea1a], steps: [], practice: 'swapdrill', build: true, calc: true }, { id: 'finish', track: CT.lessonTrack, name: CT.lesson, kind: 'course', idea: [CT.idea1a], steps: [], practice: 'pundrill', build: true, calc: true, concept: 'simplify' }); }
 import { migratePrefs, needsPicker, LOOKS, LOOK_IDS, fontHref, bootBg, logLook, resolveSet, classicBoard, LOOK_SET, skinOf, skinFontHref, skinBg } from './looks.js';
-import { initI18n, setLang, getLang, setNames, trNow, heHours, setName } from './i18n.js';
+import { initI18n, setLang, getLang, setNames, trNow, heHours, setName, oppName } from './i18n.js';
 import { day as planDay, weekFocus, learnedFirst, gameStart, FIVE_ITEMS } from './day.js';
 import { todayHtml, playHtml, doneHtml, profileButton, backButton } from './todayui.js';
 import * as GU from './gamesui.js';
@@ -458,7 +459,7 @@ const devKey = k => `${k}:${uidNow()}:${store.currentProfile()}`;
 // where he is in a multi-step screen, kept on this device so a reload comes back to it (js/resume.js)
 const AT = makeResume({ scope: () => `${uidNow()}:${store.currentProfile()}` });
 window.addEventListener('hashchange', () => AT.away());
-function forgetAccount() { try { for (const k of Object.keys(localStorage)) if (/^(ctCfg|ccUser|ctAt):/.test(k)) localStorage.removeItem(k); localStorage.removeItem('ctUid'); } catch (e) { /* no storage */ } }
+function forgetAccount() { try { for (const k of Object.keys(localStorage)) if (/^(ctCfg|ccUser|ctAt|ctOpp):/.test(k)) localStorage.removeItem(k); localStorage.removeItem('ctUid'); } catch (e) { /* no storage */ } }
 function forgetOtherAccount() { const uid = uidNow(); let last = null; try { last = localStorage.getItem('ctUid'); } catch (e) { /* no storage */ } if (last === uid) return; forgetAccount(); try { localStorage.setItem('ctUid', uid); } catch (e) { /* no storage */ } }
 // the texts of the claude.ai version: for a legacy profile (before its saved data is in: as this device last saw it)
 const legacyNow = () => !!(S.meta.cfg ? S.meta.legacy : (cfgKept() || {}).legacy);
@@ -504,7 +505,6 @@ async function loadSeed2() {
   try { globalThis.__stage.push([Math.round(performance.now()), 'seed read']); } catch (e) { /* none */ }
   S.seedCount = seed.length;
   S.seedIds = new Set(seed.map(g => g.id)); S.seedKeys = keyIndex(seed); // (enqueue never queues a game the seed has)
-  S.seedOpp = new Map(seed.map(g => [g.end, g.opp])); S.gamesV = (S.gamesV || 0) + 1; // (the lessons' own-game positions: oppOfEnd)
   const fresh = new Set(seedFresh(seed, S.games)); // the same game already stored under another id (a pasted one) is not added twice
   const idx = keyIndex(S.games), later = [];
   const queued = seedQueued(seed, S.queue); // seed game -> its copy waiting in the saved queue (queued by an older version, whose seed ended earlier)
@@ -525,6 +525,7 @@ async function loadSeed2() {
       else if (took) later.push(have); // classified again (and stored) in idle slices after the first screen
       continue;
     }
+    if (q) giveName(g, q); // (the seed file names no opponent: a stored copy that has the name gives it)
     const own = q ? queuedOwn(q, g) : {}, mine = Object.keys(own).length > 0;
     const game = mine ? { ...own, ...g, id: q.id } : g;
     if (!mine) Object.defineProperty(game, 'seed', { value: true }); // from the seed file, never stored: its lines are repaired offline (tools/repair_pv.mjs), not by repairKick
@@ -533,6 +534,9 @@ async function loadSeed2() {
     else if (q) store.remove('games', q.id).catch(() => {}); // the saved queue loses it: the next start does not queue it again
   }
   S.games.sort((a, b) => b.end - a.end);
+  // (only after the games were matched, so a name read before never stands between a stored copy and its seed game)
+  nameGames(seed); nameGames();
+  S.seedOpp = new Map(seed.map(g => [g.end, g.opp])); S.gamesV = (S.gamesV || 0) + 1; // (the lessons' own-game positions: oppOfEnd)
   clsLater(later);
 }
 // ---- web version: Google sign-in ----
@@ -580,7 +584,7 @@ async function loadBackupMemory(data) {
   const sp0 = splitSaved(all.games, { byId: S.byId }); S.queue = sp0.queue; // a game still being analysed waits in the queue, never in the games list
   const keys0 = keyIndex(S.games);
   for (const g of sp0.finished) {
-    if (S.byId[g.id] || findSame(keys0, g)) continue; // the same game stored twice under two ids shows once
+    const have = S.byId[g.id] || findSame(keys0, g); if (have) { giveName(have, g); continue; } // the same game stored twice under two ids shows once
     addKey(keys0, g);
     addGame(g, g.clsv === CLSV ? g.cls : undefined); S.imported.add(g.id);
   }
@@ -591,6 +595,7 @@ async function loadBackupMemory(data) {
   S.inferred = USER ? '' : inferred;
   applyConfig(); ensureCards();
   if (seedUrl() && !S.seedCount) await loadSeed();
+  nameGames();
   S.games.sort((a, b) => b.end - a.end);
   if (!seedUrl()) S.seedCount = 0;
   pruneDeck(); await ensureConvOk(); refMig(); // (the owner rule needs drill D's file)
@@ -695,7 +700,7 @@ async function setUsername(u) {
   if (!S.loadError) saveMeta();
   applyConfig(); ensureCards(); // (a stranger's name gives the defaults, a legacy one its own config)
   if (seedUrl() && !S.seedCount) await loadSeed();
-  chkSet({ tried: 0 }); if (syncOn()) fetchNew({ force: true }).then(() => pumpQueue()).catch(() => {}); // his games are asked for at once, not at the next tick
+  chkSet({ tried: 0 }); if (syncOn()) fetchNew({ force: true }).then(() => pumpQueue()).catch(() => {}).finally(namesKick); // his games are asked for at once, not at the next tick
 }
 // The uid this device last signed in with (ctUid): the start goes on with it when Firebase's own sign-in check is slow (store.bootUser)
 function hintUid() { try { return localStorage.getItem('ctUid') || ''; } catch (e) { return ''; } }
@@ -704,13 +709,14 @@ function ingestGames(finished) {
   const relabel = [], reclass = [];
   const keys0 = keyIndex(S.games);
   for (const g of finished) {
-    if (S.byId[g.id] || findSame(keys0, g)) continue; // the same game stored twice under two ids shows once
+    const have = S.byId[g.id] || findSame(keys0, g); if (have) { giveName(have, g); continue; } // the same game stored twice under two ids shows once
     addKey(keys0, g);
     const fresh = g.clsv === CLSV ? g.cls : null, needLab = g.labv !== LABV, stale = !fresh && g.cls && Array.isArray(g.cls.events) ? g.cls : null;
     addGame(g, fresh || stale || undefined, { lazy: needLab }); S.imported.add(g.id);
     if (stale) reclass.push(g); // an older classification: shown until it is classified again, after the first screen (clsLater)
     if (needLab) relabel.push(g); else if (!fresh && !stale) store.put('games', g.id, gameDoc(g)).catch(() => {}); // keep the result for next time
   }
+  nameGames();
   relabelLater(relabel); clsLater(reclass);
   return { relabel, reclass };
 }
@@ -1086,7 +1092,7 @@ function repairKick() {
 }
 // The stored document of a game: the game, its classification and its label counts.
 // Counts not made yet (lazy) are stored without the version, so they are made at the next start (and g.qp with them).
-const gameDoc = g => ({ ...g, cls: S.cls[g.id], clsv: S.clsStale.has(g.id) ? 0 : CLSV, lab: S.labels[g.id], labv: S.labels[g.id] && !S.labels[g.id].lazy ? LABV : 0, ...(labmOk(g) ? { labm: S.labm[g.id].c } : {}), ...(S.skf[g.id] ? { skf: S.skf[g.id], skfv: SX.SK.SKFV } : {}) }); // (a classification waiting for clsLater is stored as stale; the skill facts with their rules' version)
+const gameDoc = g => ({ ...asStored(g), cls: S.cls[g.id], clsv: S.clsStale.has(g.id) ? 0 : CLSV, lab: S.labels[g.id], labv: S.labels[g.id] && !S.labels[g.id].lazy ? LABV : 0, ...(labmOk(g) ? { labm: S.labm[g.id].c } : {}), ...(S.skf[g.id] ? { skf: S.skf[g.id], skfv: SX.SK.SKFV } : {}) }); // (a classification waiting for clsLater is stored as stale; the skill facts with their rules' version)
 // Games whose classification is older than CLSV, or that just took the seed's threat searches: classified again one game per idle slice after the
 // first screen (about 17 ms a game on a computer, 70 ms at a quarter of the speed), and stored. Until then they show what they had. Then the pools
 // (S.thrVer) and the list screens are drawn again.
@@ -1116,9 +1122,9 @@ const syncPill = () => `<div id="syncslot" class="syncslot">${pillInner().html}<
 const etaHtml = cls => { const t = etaText(anaEta()); return t ? `<span class="${cls}">${t}</span>` : ''; };
 function pillInner() {
   const Y = S.sync;
-  if (Y.cur) return { key: 'busy' + Y.cur.id, html: `<div class="syncpill busy" role="status"><span class="dot" aria-hidden="true"></span><span class="pt"><span>Analysing your game vs</span> <b data-notr>${nm(Y.cur.opp)}</b>${etaHtml('eta')}</span><span class="pct" data-notr>${Y.pct}%</span></div>` };
+  if (Y.cur) return { key: 'busy' + Y.cur.id, html: `<div class="syncpill busy" role="status"><span class="dot" aria-hidden="true"></span><span class="pt"><span>Analysing your game vs</span> <b data-notr>${nm(oppName(Y.cur.opp))}</b>${etaHtml('eta')}</span><span class="pct" data-notr>${Y.pct}%</span></div>` };
   if (Y.liWait) return { key: 'liwait', html: `<div class="syncpill busy" role="status" id="liwait"><span class="dot" aria-hidden="true"></span><span class="pt">${LI_WAIT_TEXT}</span></div>` };
-  if (Y.ready && !S.games.some(g => g.rid === Y.ready.rid && S.reviews[g.id]?.done)) return { key: 'ready' + Y.ready.rid, html: `<a class="syncpill ready" href="#game-${esc(Y.ready.rid)}" id="syncready" role="status"><span class="dot" aria-hidden="true"></span><span class="pt"><span>Your game vs</span> <b data-notr>${nm(Y.ready.opp)}</b> <span>is ready</span></span></a>` };
+  if (Y.ready && !S.games.some(g => g.rid === Y.ready.rid && S.reviews[g.id]?.done)) return { key: 'ready' + Y.ready.rid, html: `<a class="syncpill ready" href="#game-${esc(Y.ready.rid)}" id="syncready" role="status"><span class="dot" aria-hidden="true"></span><span class="pt"><span>Your game vs</span> <b data-notr>${nm(oppName(Y.ready.opp))}</b> <span>is ready</span></span></a>` };
   return { key: '', html: '' };
 }
 let pillKey = null;
@@ -1246,7 +1252,7 @@ function fpKick() {
     try {
       do {
         FPS.again = false;
-        const cache = (S.meta.fp ||= {}), names = FP.capFirst(FP.toCheck(S.games, cache), cache, FP.FIRST_CAP - fpDay().n);
+        const cache = (S.meta.fp ||= {}), names = FP.capFirst(FP.toCheck(S.games.filter(g => ownName(g) || FP.entryOf(cache, g.opp)), cache), cache, FP.FIRST_CAP - fpDay().n); // (a name read at run time is never written into the account)
         if (!names.length) break;
         let n = 0;
         const r = await FP.runPass(names, { cache, headers: FP.headersFor(), gap: fpGap(), state: FPS.state, stop: () => S.meta.fp !== cache || !fpOn(),
@@ -1311,7 +1317,7 @@ function fpTodayHtml() {
   const txt = list.length === 1 ? FP.T.rowOne(shortDate(list[0].games[0].end * 1000)) : FP.T.rowMany(list.length);
   const games = list.flatMap(x => x.games).sort((x, y) => y.end - x.end);
   const det = `<div class="fpdet list" id="fpdet"${fpRowOpen ? '' : ' hidden'}><p class="note">${esc(FP.T.rowNote)}</p>${games.map(g => { const r = scoreG(g) === 1 ? 'win' : scoreG(g) === 0 ? 'loss' : 'draw';
-    return `<a class="item" href="#game-${g.rid}"><span class="res ${r} void">${wld(r)}</span><span><b>${nm(g.opp)}</b> <small data-notr>${esc(shortDateL(g.end * 1000))}</small></span></a>`; }).join('')}</div>`;
+    return `<a class="item" href="#game-${g.rid}"><span class="res ${r} void">${wld(r)}</span><span><b>${nm(oppName(g.opp))}</b> <small data-notr>${esc(shortDateL(g.end * 1000))}</small></span></a>`; }).join('')}</div>`;
   return `<div class="fprow" id="fprow"><button type="button" class="fpopen" id="fpopen" aria-expanded="${fpRowOpen}" aria-controls="fpdet"><span class="fpflag" aria-hidden="true">⚑</span><span class="fptxt">${esc(txt)}</span><span class="fpchev" aria-hidden="true"></span></button><button type="button" class="fpdis" id="fpdis" aria-label="${esc(trNow(FP.T.rowDismiss))}">×</button></div>${det}`;
 }
 function fpTodayWire() {
@@ -1622,7 +1628,7 @@ const firstLine = e => (e && e.l && e.l.length ? e.l[0] : null);
 function gameShare(g, { LB = null, lines = () => [], evOf = () => null, fen = () => null } = {}) {
   const me = myName(g), c = S.cls[g.id], headers = PGN.gameHeaders(g, { me, score: c ? c.score : null, opening: openingName(g, S.openings), eco: PGN.ecoCode(g, S.openings) });
   const usable = () => lines().filter(v => v.moves.length && v.at < g.san.length);
-  return { kind: 'game', who: `${me || '?'} vs ${g.opp}`, file: PGN.fileName(g, me), fen, counts: () => ({ vars: usable().length }),
+  return { kind: 'game', who: `${me || '?'} vs ${oppName(g.opp)}`, file: PGN.fileName(g, me), fen, counts: () => ({ vars: usable().length }),
     link: ({ labels }) => gameLink({ headers, startFen: g.startFen, san: g.san, flip: g.color === 'b', labels: labels ? (LB ? LB() : labelGame(g, { book: bookNow() })).map(x => x && x.label) : null }, location.href),
     build: ({ vars, labels }) => {
       const o = { headers, startFen: g.startFen || PGN.START_FEN, moves: PGN.gameMoves(g, { LB: labels ? (LB ? LB() : labelGame(g, { book: bookNow() })) : null, vars: vars ? usable() : [], evOf }) };
@@ -2075,14 +2081,14 @@ function vIntro(step = '1') {
     const e = lost && S.cls[lost.id].events.slice().sort((a, b) => b.drop - a.drop)[0];
     if (!e) return vIntro('4'); // (every game won, or no moment to show)
     view.innerHTML = `<section class="card"><h2>Your most painful game</h2>
-      <p>Against ${esc(lost.opp)} on ${shortDate(lost.end * 1000)} you reached ${S.cls[lost.id].peak}% winning chances, and didn't win. Here's the moment it turned.</p>
+      <p>Against ${esc(oppName(lost.opp))} on ${shortDate(lost.end * 1000)} you reached ${S.cls[lost.id].peak}% winning chances, and didn't win. Here's the moment it turned.</p>
       <div class="row"><button type="button" id="fixit">Try to fix it</button><button type="button" class="alt" id="skip">Skip</button></div></section>`;
     $('#fixit').onclick = () => { S.introNext = 'intro-4'; go(`fix-${lost.rid}-${e.ply}`); };
     $('#skip').onclick = () => go('intro-4');
   } else {
     const t = bestTrophies(1)[0];
     view.innerHTML = `<section class="card"><h2>Your first trophy</h2>
-      ${t ? `<p>Your best find so far: <b>${esc(t.san)}</b> against ${esc(t.g.opp)}. It was the only good move, ${t.gap} points of winning chances better than anything else.</p><div class="board" id="tboard" style="max-width:320px"></div>` : ''}
+      ${t ? `<p>Your best find so far: <b>${esc(t.san)}</b> against ${esc(oppName(t.g.opp))}. It was the only good move, ${t.gap} points of winning chances better than anything else.</p><div class="board" id="tboard" style="max-width:320px"></div>` : ''}
       <p>From now on: play your games, and review each one before the next.</p>
       <div class="row"><button type="button" id="done">Start training</button></div></section>`;
     if (t) { board = new Board($('#tboard'), { fen: t.fen, orientation: t.g.color }); board.arrow(t.g.uci[t.ply]); }
@@ -2114,7 +2120,7 @@ function vGames() {
   const keep = g => { const f = S.gameFilter || 'all', score = S.cls[g.id].score; return f === 'all' || (f === 'loss' && score === 0) || (f === 'unrev' && score === 0 && S.imported.has(g.id) && !reviewed(g)) || (f === 'bl' && nBl(g) > 0); };
   const opening = g => openingName(g, S.openings);
   const list = () => gameList(GU.searchGames(S.games.filter(keep), S.gameQ, opening), S.gameShown || GU.PAGE, wait);
-  view.innerHTML = GU.gamesHtml({ notices: `${syncPill()}${chkLine()}${fpTodayHtml()}`, review: wait && { rid: wait.rid, opp: wait.opp }, f: F, q, qLabel: trNow('Opponent or opening'), panel, list: list(), empty: !S.games.length, alone: noOnline(), analysing: !!S.queue.length && !S.sync.err,
+  view.innerHTML = GU.gamesHtml({ notices: `${syncPill()}${chkLine()}${fpTodayHtml()}`, review: wait && { rid: wait.rid, opp: oppName(wait.opp) }, f: F, q, qLabel: trNow('Opponent or opening'), panel, list: list(), empty: !S.games.length, alone: noOnline(), analysing: !!S.queue.length && !S.sync.err,
     hint: !isBlitz() && LI.sitesOf(S.meta).some(k => (k === 'lichess' ? liUser() : USER)) ? rapidOnlyHtml() : '', profileLabel: trNow('Profile') });
   // (the handlers hold the page's own element: on a computer the list is moved beside a game)
   const root = view.querySelector('[data-page="games"]'), $r = sel => root.querySelector(sel);
@@ -2141,7 +2147,7 @@ function gameList(games, shown, wait = lastGameUnreviewed()) {
   const row = g => {
     const score = S.cls[g.id].score, r = score === 1 ? 'win' : score === 0 ? 'loss' : 'draw';
     const status = S.reviews[g.id] && S.reviews[g.id].done ? 'reviewed' : S.imported.has(g.id) && (score === 0 || (wait && g.id === wait.id)) ? 'review' : '';
-    return GU.gameRow({ rid: g.rid, res: r + (voidRes(g) ? ' void' : ''), letter: wld(r), opp: g.opp, elo: g.oppElo, color: g.color, tc: blitzOf(g) ? fmtTc(g.tc) : '', opening: GU.shortOpening(openingName(g, S.openings)), status, badge: fpBadge(g) });
+    return GU.gameRow({ rid: g.rid, res: r + (voidRes(g) ? ' void' : ''), letter: wld(r), opp: oppName(g.opp), elo: g.oppElo, color: g.color, tc: blitzOf(g) ? fmtTc(g.tc) : '', opening: GU.shortOpening(openingName(g, S.openings)), status, badge: fpBadge(g) });
   };
   const { groups, more } = GU.byDay(games, shown, g => localDate(g.end * 1000));
   return GU.daysHtml({ empty: !S.games.length, more, days: groups.map(G => { const t = FP.tally(G.all, scoreG, voidRes); return { name: dayName(G.d), n: t.n, pts: t.pts, rows: G.gs.map(row) }; }) });
@@ -2234,10 +2240,10 @@ function vGame(rid, plyArg, { preview = false } = {}) {
   const moveLabel = p => `${Math.floor(p / 2) + 1}${p % 2 ? '...' : '.'} ${g.san[p]}`;
   // the clocks and times of the review: names, ratings and numbers are isolates that no translation touches (data-notr, bdi)
   const clocks = hasClocks(g), tm = txt => `<bdi data-notr>${esc(txt)}</bdi>`, spentS = s => spentText(s, getLang() === 'he');
-  const whoIs = col => col === me ? { name: USER, elo: g.myElo, you: true } : { name: g.opp, elo: g.oppElo, you: false };
+  const whoIs = col => col === me ? { name: USER, elo: g.myElo, you: true } : { name: oppName(g.opp), elo: g.oppElo, you: false };
   const discH = col => `<i class="rvdisc ${col}" aria-hidden="true"></i>`;
   // the date is a node of its own ("Dec 15"): the dictionary writes it the Hebrew way; the time control stays as it is
-  const head = () => topbar(`vs ${g.opp} (${g.oppElo})`, { subHtml: `<span>${c.score === 1 ? 'Won' : c.score === 0 ? 'Lost' : 'Draw'} with ${g.color === 'w' ? 'White' : 'Black'}${endWord(g, c.score) ? ` (${endWord(g, c.score)})` : ''}</span> · <span class="rvdate">${esc(shortDate(g.end * 1000))}</span> · <span data-notr>${esc(fmtTc(g.tc))}</span>`, close: 'games', share: true });
+  const head = () => topbar(`vs ${oppName(g.opp)} (${g.oppElo})`, { subHtml: `<span>${c.score === 1 ? 'Won' : c.score === 0 ? 'Lost' : 'Draw'} with ${g.color === 'w' ? 'White' : 'Black'}${endWord(g, c.score) ? ` (${endWord(g, c.score)})` : ''}</span> · <span class="rvdate">${esc(shortDate(g.end * 1000))}</span> · <span data-notr>${esc(fmtTc(g.tc))}</span>`, close: 'games', share: true });
   const relabel = () => { LB = labelGame(g, { book: bookNow() }); WP = graphPoints(g); };
   // fair play: the badge under the header (an account closed for cheating), or a neutral note for any other closure; nothing while unknown or open
   const fpHead = (full = true) => { const k = fpKind(g); return k === 'cheat' ? `<p class="fphead" id="rv-fp">${fpBadge(g)}${full && voidRes(g) ? ` <small>${esc(FP.T.notCounted)}</small>` : ''}</p>` : k === 'closed' && full ? `<p class="note fphead" id="rv-fp">${esc(FP.T.closed)}</p>` : ''; };
@@ -2996,7 +3002,7 @@ function vFix(rid, plyStr, mode = 'review') {
   const ply = +plyStr, fens = fensOf(g);
   const e = S.cls[id].events.find(x => x.ply === ply);
   if (!e) return go('game-' + rid);
-  fixScreen(g, e, fens, { mode, head: topbar(`Move ${e.moveNo}: find better`, { sub: `Against ${g.opp}`, close: S.introNext ? 'intro-4' : 'game-' + rid }),
+  fixScreen(g, e, fens, { mode, head: topbar(`Move ${e.moveNo}: find better`, { sub: `Against ${oppName(g.opp)}`, close: S.introNext ? 'intro-4' : 'game-' + rid }),
     onDone: () => { if (S.introNext) { S.introNext = null; return go('intro-4'); } if (S.lastGame === rid) history.back(); else location.replace('#game-' + rid); } });
 }
 function fixScreen(g, e, fens, { mode, onDone, onGraded, head = '' }) {
@@ -3606,7 +3612,7 @@ function trainGroups() {
       rq && { href: '#refute', icon: 'reply', t: 'Find his reply', sub: 'Your blunders, from his side', right: rDue ? `${rDue} due` : '' },
       S.games.length && { href: '#pundrill', icon: 'target', t: CT.drillD, sub: CT.drillDsub, right: punDueCount() ? `${punDueCount()} due` : `${punState().rating}` },
       conv && { href: '#convert', icon: 'crown', t: CT.holdTile, sub: CT.convertSub, right: `${(S.meta.converted || []).length}/${conv}` },
-      boss && { href: '#boss', icon: 'fire', t: 'Boss of the day', sub: `vs ${boss.g.opp}`, right: dl.bossDone ? 'Done' : '' },
+      boss && { href: '#boss', icon: 'fire', t: 'Boss of the day', sub: `vs ${oppName(boss.g.opp)}`, right: dl.bossDone ? 'Done' : '' },
       S.games.length && { href: '#warmup', icon: 'sun', t: 'Warm-up', sub: 'Before a rated game · 3 min' },
       !S.games.length && { href: '#import', icon: 'history', t: 'Import your games', sub: noOnline() ? 'Only if you play online' : 'Everything here starts from them' },
     ] },
@@ -4257,7 +4263,7 @@ async function vDeck() {
     if (!e) { item.due = addDays(localDate(), 3650); store.put('deck', item.id, item).catch(() => {}); i++; return next(); }
     kinds[e.kind] = (kinds[e.kind] || 0) + 1;
     fixScreen(g, e, fensOf(g), {
-      mode: 'deck', head: topbar('Missed positions', { sub: `From your game against ${g.opp}`, cnt: `${i + 1} / ${queue.length}`, pct: i / queue.length * 100, close: S.lastPage || 'today' }),
+      mode: 'deck', head: topbar('Missed positions', { sub: `From your game against ${oppName(g.opp)}`, cnt: `${i + 1} / ${queue.length}`, pct: i / queue.length * 100, close: S.lastPage || 'today' }),
       onGraded: ok => { if (ok) { right++; addXP(10); } grade(item, ok); },
       onDone: () => { i++; next(); },
     });
@@ -4279,7 +4285,7 @@ function vBoss() {
   const b = todaysBoss(), dl = daily();
   if (!b) { view.innerHTML = '<section class="card"><h2>No boss today</h2><p>You have converted every winning position from your games so far.</p></section>'; return; }
   const g = b.g, e = b.e, fens = fensOf(g);
-  view.innerHTML = `${topbar('Boss of the day', { sub: `Against ${g.opp}, ${shortDate(g.end * 1000)}`, close: S.lastPage || 'today' })}
+  view.innerHTML = `${topbar('Boss of the day', { sub: `Against ${oppName(g.opp)}, ${shortDate(g.end * 1000)}`, close: S.lastPage || 'today' })}
     <div class="boardwrap"><div class="board" id="b"></div></div>
     <section class="panel"><p class="prompt" id="prompt"></p><p class="msg" id="msg"></p><div id="exp" class="explain"></div>
     <p class="note">You were here with ${e.wb}% winning chances and the game slipped away. Checkmate him or reach +6 to win. Below 60% the boss escapes.</p><div class="row" id="actions"></div></section>`;
@@ -4746,7 +4752,7 @@ function openingPanel(el, { moves, startFen, color, exclude = null, fen, leftCol
   if (seen && seen.n >= 2) {
     const open = el._seen === fen;
     h += `<p><button type="button" class="opnseen" id="opn-seen" aria-expanded="${open}"><span>You reached this position in</span> <span>${seen.n}</span> <span>games:</span> <span>${seen.w}</span> <span>${seen.w === 1 ? 'win' : 'wins'}</span>, <span>${seen.d}</span> <span>${seen.d === 1 ? 'draw' : 'draws'}</span>, <span>${seen.l}</span> <span>${seen.l === 1 ? 'loss' : 'losses'}</span></button></p>`;
-    if (open) h += `<div class="list opnlist">${seen.ids.slice(0, 20).map(id => { const g = S.byId[id]; return `<a class="item" href="#game-${g.rid}"><span class="${resCls(g, sc(g))}">${wld(sc(g))}</span><span><b data-notr>${nm(g.opp)}</b> <small data-notr>${esc(shortDateL(g.end * 1000))}</small>${fpBadge(g) ? `<br>${fpBadge(g)}` : ''}</span></a>`; }).join('')}</div>`;
+    if (open) h += `<div class="list opnlist">${seen.ids.slice(0, 20).map(id => { const g = S.byId[id]; return `<a class="item" href="#game-${g.rid}"><span class="${resCls(g, sc(g))}">${wld(sc(g))}</span><span><b data-notr>${nm(oppName(g.opp))}</b> <small data-notr>${esc(shortDateL(g.end * 1000))}</small>${fpBadge(g) ? `<br>${fpBadge(g)}` : ''}</span></a>`; }).join('')}</div>`;
   }
   el.innerHTML = `<div class="opn helpbox" id="opening-panel">${h}</div>`;
   const b = el.querySelector('#opn-seen'); if (b) b.onclick = () => { el._seen = el._seen === fen ? null : fen; openingPanel(el, { moves, startFen, color, exclude, fen, leftColor }); };
@@ -4802,7 +4808,7 @@ function treeReport(T) {
     <div class="list">${rows.slice(0, T.side === 'w' ? 6 : 12).map(({ g, r }) => {
       const c = S.cls[g.id], res = c.score === 1 ? 'win' : c.score === 0 ? 'loss' : '';
       const what = r.who === 'end' ? (r.short ? `The game ended after ${plyLabel(r.L - 1, g.san[r.L - 1])}, still inside your lines` : ['Played your line to the end', r.P.name]) : r.who === 'me' ? `You played ${plyLabel(r.L, r.played)}. Your line: ${plyLabel(r.L, r.book)}` : `He played ${plyLabel(r.L, r.played)}, which your tree doesn't cover yet`;
-      return `<div class="item nochev"><a href="#game-${g.rid}" style="display:flex;align-items:center;gap:12px;flex:1;min-width:0;color:inherit;text-decoration:none"><span class="${resCls(g, res)}">${wld(res)}</span><span><b>${nm(g.opp)}</b><br><small>${(Array.isArray(what) ? what : [what]).map(x => `<span>${esc(x)}</span>`).join(' · ')} · <span data-notr>${esc(shortDateL(g.end * 1000))}</span></small>${fpBadge(g) ? `<br>${fpBadge(g)}` : ''}</span></a><a class="tag" href="#${T.line}-${r.P.id}">Line</a></div>`;
+      return `<div class="item nochev"><a href="#game-${g.rid}" style="display:flex;align-items:center;gap:12px;flex:1;min-width:0;color:inherit;text-decoration:none"><span class="${resCls(g, res)}">${wld(res)}</span><span><b>${nm(oppName(g.opp))}</b><br><small>${(Array.isArray(what) ? what : [what]).map(x => `<span>${esc(x)}</span>`).join(' · ')} · <span data-notr>${esc(shortDateL(g.end * 1000))}</span></small>${fpBadge(g) ? `<br>${fpBadge(g)}` : ''}</span></a><a class="tag" href="#${T.line}-${r.P.id}">Line</a></div>`;
     }).join('')}</div>
     ${nl.length ? `<p class="note" style="margin-top:10px">Lines your opponents play that aren't in your tree yet: ${nl.map(([k, n]) => `${esc(k)}${n > 1 ? `, ${n} games` : ''}`).join('; ')}.</p>` : ''}</section>`;
 }
@@ -4965,7 +4971,7 @@ function reviewSession({ runs, total }) {
 // ---- the game note on a card (docs/specs/2026-12-16-your-book.md) ----
 // The note of a card in this run, when it should still be shown (not shown twice in a session, never after two sessions).
 const noteOf = (reg, id, sess) => { const n = (S.meta.devs || {})[id]; return n && reg.cards.has(id) && (n.shown || 0) < 2 && !(sess.noted && sess.noted.has(id)) ? n : null; };
-const notePrompt = n => `<div class="helpbox note" id="note"><p>In your game against <span data-notr>${nm(n.opp)}</span> on <span data-notr>${esc(shortDateL(n.end * 1000))}</span> you played ${esc(n.played)} here${n.n > 1 ? `, in ${n.n} games` : ''}.</p></div>`;
+const notePrompt = n => `<div class="helpbox note" id="note"><p>In your game against <span data-notr>${nm(oppOfStored(n.opp, n.gid))}</span> on <span data-notr>${esc(shortDateL(n.end * 1000))}</span> you played ${esc(n.played)} here${n.n > 1 ? `, in ${n.n} games` : ''}.</p></div>`;
 // What the note says after the answer: the quiz reason, the cost, or "not your line", then maybe the look-alike line. -> { html, demo }
 function noteBox(T, reg, id, n) {
   const b = CD.noteBranch({ reg, id, note: n, learned: P => !!pieceItem(P), whyOf: fullWhy });
@@ -5525,7 +5531,7 @@ function refuteSession(list, i, right) {
   const { g, e, id } = list[i];
   const fens = fensOf(g), fen = fens[e.ply + 1], me = g.color, him = oppOf(me);
   const sid = SID;
-  puzzleLayout(topbar('Find his reply', { sub: `Your game against ${g.opp}, ${shortDate(g.end * 1000)}`, cnt: `${i + 1} / ${list.length}`, pct: i / list.length * 100, close: back }),
+  puzzleLayout(topbar('Find his reply', { sub: `Your game against ${oppName(g.opp)}, ${shortDate(g.end * 1000)}`, cnt: `${i + 1} / ${list.length}`, pct: i / list.length * 100, close: back }),
     'You move his pieces.');
   board = new Board($('#b'), { fen, orientation: me, onMove: uci => answer(uci) });
   board.lastMove(e.uci);
@@ -5635,7 +5641,7 @@ function vConvert() {
     <section class="hero" style="margin-top:8px"><h2>${esc(CT.convertHero)}</h2><p>${esc(CT.convertText)}</p>
     ${list.find(x => !won.has(x.id)) ? '<button type="button" id="go">Play the next one</button>' : ''}</section>
     <section class="card"><h2>How to convert</h2><p class="note">Trade pieces, not pawns. Take away his counterplay before you grab more. Bring every piece in, then push. Before each move: what are his checks, captures and threats?</p></section>
-    <section class="card"><h2>Your positions</h2><div class="list">${list.map((x, k) => `<button type="button" class="item" data-k="${k}"><span><b>${nm(x.g.opp)}</b>, ${shortDate(x.g.end * 1000)}<br><small>You were +${(x.cp / 100).toFixed(1)} on move ${Math.floor(x.ply / 2) + 1}. ${x.lost ? (S.cls[x.g.id].score === 0 ? 'You lost.' : 'It ended in a draw.') : 'You won, but it nearly slipped.'}</small>${fpBadge(x.g) ? `<br>${fpBadge(x.g)}` : ''}</span><span class="tag ${won.has(x.id) ? 'win' : ''}">${won.has(x.id) ? 'Won' : 'Play'}</span></button>`).join('')}</div></section>`;
+    <section class="card"><h2>Your positions</h2><div class="list">${list.map((x, k) => `<button type="button" class="item" data-k="${k}"><span><b>${nm(oppName(x.g.opp))}</b>, ${shortDate(x.g.end * 1000)}<br><small>You were +${(x.cp / 100).toFixed(1)} on move ${Math.floor(x.ply / 2) + 1}. ${x.lost ? (S.cls[x.g.id].score === 0 ? 'You lost.' : 'It ended in a draw.') : 'You won, but it nearly slipped.'}</small>${fpBadge(x.g) ? `<br>${fpBadge(x.g)}` : ''}</span><span class="tag ${won.has(x.id) ? 'win' : ''}">${won.has(x.id) ? 'Won' : 'Play'}</span></button>`).join('')}</div></section>`;
   const play = x => convertPlay(x);
   if ($('#go')) $('#go').onclick = () => play(list.find(x => !won.has(x.id)));
   for (const b of view.querySelectorAll('[data-k]')) b.onclick = () => play(list[+b.dataset.k]);
@@ -5643,7 +5649,7 @@ function vConvert() {
 function convertPlay(x) {
   enterSession(); cleanup();
   const g = x.g, fens = fensOf(g), fen = fens[x.ply];
-  view.innerHTML = `${topbar(CT.holdTitle, { sub: `Against ${g.opp}, ${shortDate(g.end * 1000)}`, close: 'convert' })}
+  view.innerHTML = `${topbar(CT.holdTitle, { sub: `Against ${oppName(g.opp)}, ${shortDate(g.end * 1000)}`, close: 'convert' })}
     <div class="boardwrap"><div class="board" id="b"></div></div>
     <section class="panel"><p class="prompt" id="prompt"></p><p class="msg" id="msg"></p><div id="exp" class="explain"></div>
     <p class="note">${esc(CT.holdWas((x.cp / 100).toFixed(1)))}</p><div class="row" id="actions"></div></section>`;
@@ -5742,7 +5748,7 @@ function surpriseScan() {
         if (winFor(b.l[0], g.color) - winFor(a.l[0], g.color) <= SUR_MARGIN) continue;
       }
     }
-    const item = { id, kind: 'sur', fen: c.fen(), his: plyLabel(r.L, r.played), book: r.book.split(' or ').map(m => plyLabel(r.L, m)).join(' or '), tree: treeKey(r.T), gameId: g.id, opp: g.opp, lastUci: g.uci[r.L], mine: g.san[r.L + 1] || null, due: localDate(), step: -1, reps: 0, lapses: 0 };
+    const item = { id, kind: 'sur', fen: c.fen(), his: plyLabel(r.L, r.played), book: r.book.split(' or ').map(m => plyLabel(r.L, m)).join(' or '), tree: treeKey(r.T), gameId: g.id, opp: ownName(g), lastUci: g.uci[r.L], mine: g.san[r.L + 1] || null, due: localDate(), step: -1, reps: 0, lapses: 0 };
     S.deck[id] = item; store.put('deck', id, item).catch(() => {}); added++;
   }
   return added;
@@ -5802,7 +5808,7 @@ function surStep(list, i, right, after = null) {
   let walk = null; // ◀ ▶ after the answer: his game's moves up to the surprise (read-only)
   boardNav({ off: () => !walk, yieldToDemo: true, at: () => (walk ? walk.at() : null), n: () => (walk ? walk.n() : 0), go: p => walk && walk.go(p), live: () => walk && walk.live() });
   // the question, with the book's moves while they are few (else the whole sentence is a row of the "..." menu)
-  const question = all => { $('#prompt').innerHTML = `<span data-notr>${nm(item.opp)}</span> played ${esc(item.his)}. ${all ? `Your lines expect ${esc(item.book)}. ` : ''}Find the best answer.`; }; // the name apart, so one Hebrew sentence fits every opponent
+  const question = all => { $('#prompt').innerHTML = `<span data-notr>${nm(oppOfStored(item.opp, item.gameId))}</span> played ${esc(item.his)}. ${all ? `Your lines expect ${esc(item.book)}. ` : ''}Find the best answer.`; }; // the name apart, so one Hebrew sentence fits every opponent
   const few = words(item.book) <= 3;
   const ask = () => {
     bsSet(view, 'ask', { msg: '', say: '', why: '', small: '', act: btns(['hintb', 'Hint', 'alt']) });
@@ -5855,7 +5861,7 @@ function surStep(list, i, right, after = null) {
     const about = () => {
       const others = best.slice(1).filter(x => x.w >= b0.w - 3).map(x => uciToSan(item.fen, x.uci));
       const m = item.mine && best.find(x => uciToSan(item.fen, x.uci) === item.mine);
-      const inGame = item.mine ? `<p><span>In your game against</span> <span data-notr>${esc(item.opp)}</span> <span>you played ${esc(item.mine)}${m && m.w >= b0.w - 3 ? ', which was good.' : m ? ', which is playable but not the best.' : ', which the engine doesn\'t rank among the best moves.'}</span></p>` : '';
+      const inGame = item.mine ? `<p><span>In your game against</span> <span data-notr>${esc(oppOfStored(item.opp, item.gameId))}</span> <span>you played ${esc(item.mine)}${m && m.w >= b0.w - 3 ? ', which was good.' : m ? ', which is playable but not the best.' : ', which the engine doesn\'t rank among the best moves.'}</span></p>` : '';
       bsSet(view, $('.bs').dataset.bs, { say: '', why: `<div class="helpbox"><p><b><span>The line:</span> <span data-notr dir="ltr">${esc(pvToSan(item.fen, b0.pv, 8).join(' '))}</span></b> <span data-notr dir="ltr">(${esc(b0.ev)})</span></p>${others.length ? `<p class="note">Also good: ${esc(others.join(', '))}.</p>` : ''}${inGame}</div>` });
       showBelowBoard($('#why'));
     };
@@ -5939,7 +5945,7 @@ function warmStep(list, i, right) {
   if (i >= list.length) return warmupChecklist(right, list.length);
   const { g, e, key } = list[i];
   fixScreen(g, e, fensOf(g), {
-    mode: 'deck', head: topbar('Warm-up', { sub: `Your game against ${g.opp}, move ${e.moveNo}`, cnt: `${i + 1} / ${list.length}`, pct: i / list.length * 100, close: 'today' }),
+    mode: 'deck', head: topbar('Warm-up', { sub: `Your game against ${oppName(g.opp)}, move ${e.moveNo}`, cnt: `${i + 1} / ${list.length}`, pct: i / list.length * 100, close: 'today' }),
     onGraded: ok => { if (ok) right++; S.meta.wuSeen = [...(S.meta.wuSeen || []), key].slice(-90); saveMeta(); },
     onDone: () => warmStep(list, i + 1, right),
   });
@@ -6131,7 +6137,7 @@ function focusStep(list, i, right, title, kind) {
   }
   const { g, e, key } = list[i];
   fixScreen(g, e, fensOf(g), {
-    mode: 'deck', head: topbar(title, { sub: `Your game against ${g.opp}, move ${e.moveNo}`, cnt: `${i + 1} / ${list.length}`, pct: i / list.length * 100, close: 'today' }),
+    mode: 'deck', head: topbar(title, { sub: `Your game against ${oppName(g.opp)}, move ${e.moveNo}`, cnt: `${i + 1} / ${list.length}`, pct: i / list.length * 100, close: 'today' }),
     onGraded: ok => { fzAdd(kind); if (ok) { right++; addXP(10); } focusGraded(g, e, key, ok); },
     onDone: () => focusStep(list, i + 1, right, title, kind),
   });
@@ -9174,7 +9180,7 @@ function anaBoard(root, { start, startLast = null, color = 'w', back = 'train', 
   $('#aflip').onclick = () => turnTo(orient === 'w' ? 'b' : 'w');
   $('#apos').onclick = () => {
     const recent = S.games.slice(0, 8);
-    $('#pos').innerHTML = `${recent.length ? `<div class="helpbox"><p><b>Review one of your games</b></p><div class="list">${recent.map(x => `<button type="button" class="item" data-rv="${x.rid}"><span><b>${nm(x.opp)}</b> <small>${shortDate(x.end * 1000)} · ${S.cls[x.id].score === 1 ? 'won' : S.cls[x.id].score === 0 ? 'lost' : 'draw'}</small>${fpBadge(x) ? `<br>${fpBadge(x)}` : ''}</span></button>`).join('')}</div></div>` : ''}<div class="helpbox"><p><b>Set up a position</b></p><div class="row"><button type="button" class="alt" id="pstart">Start position</button><button type="button" class="alt" id="pcopy">Copy position</button></div>
+    $('#pos').innerHTML = `${recent.length ? `<div class="helpbox"><p><b>Review one of your games</b></p><div class="list">${recent.map(x => `<button type="button" class="item" data-rv="${x.rid}"><span><b>${nm(oppName(x.opp))}</b> <small>${shortDate(x.end * 1000)} · ${S.cls[x.id].score === 1 ? 'won' : S.cls[x.id].score === 0 ? 'lost' : 'draw'}</small>${fpBadge(x) ? `<br>${fpBadge(x)}` : ''}</span></button>`).join('')}</div></div>` : ''}<div class="helpbox"><p><b>Set up a position</b></p><div class="row"><button type="button" class="alt" id="pstart">Start position</button><button type="button" class="alt" id="pcopy">Copy position</button></div>
       <p class="note" style="margin-top:8px">Or paste a position (FEN) or a game (PGN):</p><textarea id="pfen" style="min-height:60px"></textarea><div class="row" style="margin-top:6px"><button type="button" id="pset">Use it</button></div><p class="msg" id="pmsg"></p></div>`;
     showBelowBoard($('#pos'));
     const reset = fen => { R = { fen, uci: null, san: null, k: 0, prev: null }; main = []; rec = { vars: [], seq: 0 }; free = true; sel = null; line = [R]; cur = 0; $('#pos').innerHTML = ''; if (orient !== color) turnTo(color); show(); }; // (a set-up position: its own orientation again)
@@ -9228,7 +9234,7 @@ function anaBoard(root, { start, startLast = null, color = 'w', back = 'train', 
   const mineShare = (() => {
     const g = srcG, me = g ? myName(g) : '', c = g && S.cls[g.id];
     const headers = g ? PGN.gameHeaders(g, { me, score: c ? c.score : null, opening: openingName(g, S.openings), eco: PGN.ecoCode(g, S.openings) }) : PGN.analysisHeaders();
-    return { kind: 'analysis', who: g ? `${me || '?'} vs ${g.opp}` : '', file: g ? PGN.fileName(g, me) : `analysis-${PGN.fileDate(Date.now())}.pgn`, fen: () => line[cur].fen,
+    return { kind: 'analysis', who: g ? `${me || '?'} vs ${oppName(g.opp)}` : '', file: g ? PGN.fileName(g, me) : `analysis-${PGN.fileDate(Date.now())}.pgn`, fen: () => line[cur].fen,
       counts: () => ({ vars: rec.vars.filter(v => v.moves.length && v.at < main.length).length }),
       link: ({ labels }) => (main.length ? gameLink({ headers, startFen: start, san: main.map(h => h.san), flip: orient === 'b', labels: !labels ? null : g ? labelGame(g, { book: bookNow() }).map(x => x && x.label) : main.map(h => h.lab && h.lab.label) }, location.href) : null),
       build: ({ vars, labels }) => {
@@ -9929,14 +9935,17 @@ function lessonIntro(L, ex, start, label) {
 const ownGames = () => !!S.meta.owner;
 let OPPS = null;
 function oppOfEnd(end) {
-  if (!OPPS || OPPS.v !== (S.gamesV || 0)) { const m = new Map(S.seedOpp || []); for (const g of S.games) if (!m.has(g.end)) m.set(g.end, g.opp); OPPS = { v: S.gamesV || 0, m }; }
+  if (!OPPS || OPPS.v !== (S.gamesV || 0)) { const m = new Map(S.seedOpp || []); for (const g of S.games) if (g.opp && !m.get(g.end)) m.set(g.end, g.opp); OPPS = { v: S.gamesV || 0, m }; }
   return OPPS.m.get(end) || '';
 }
-const mineOpp = x => oppOfEnd(x.end || (x.game && x.game.end));
+// (the word for an unknown name when the position is from a game of his; '' when it is not)
+const mineOpp = x => { const n = oppOfEnd(x.end || (x.game && x.game.end)); return n === undefined ? '' : oppName(n); };
+// the opponent of something kept from one of his games (a card's note, a surprise in the deck): the name kept with it, else its game's
+const oppOfStored = (name, gid) => oppName(name || (S.byId[gid] || {}).opp);
 // the owner's seed names his games even before its games are in (its file is read once; loadSeed takes the same request)
 async function seedOppReady() {
   if (!ownGames() || S.seedOpp || !seedUrl()) return;
-  try { const seed = await seedFetch(seedUrl()); if (!S.seedOpp) { S.seedOpp = new Map(seed.map(g => [g.end, g.opp])); S.gamesV = (S.gamesV || 0) + 1; } } catch (e) { /* named from his games alone */ }
+  try { const seed = await seedFetch(seedUrl()); nameGames(seed); if (!S.seedOpp) { S.seedOpp = new Map(seed.map(g => [g.end, g.opp])); S.gamesV = (S.gamesV || 0) + 1; } } catch (e) { /* named from his games alone */ }
 }
 // a master game's title, "White vs Black, 1909": each name isolated and kept as written, "vs" a word of its own (Hebrew: "נגד")
 const vsTitle = t => { const m = /^(.+?) vs (.+?)(, \d{4})?$/.exec(t); return m ? `<bdi data-notr>${esc(m[1])}</bdi> <span>vs</span> <bdi data-notr>${esc(m[2])}</bdi>${m[3] || ''}` : `<bdi data-notr>${esc(t)}</bdi>`; };
@@ -10167,7 +10176,7 @@ function egMine(list, i, wins) {
   }
   const { g, e, key } = list[i], fens = fensOf(g);
   const win = e.wb >= 65;
-  view.innerHTML = `${topbar('Your endgames', { sub: `Against ${g.opp}, ${shortDate(g.end * 1000)}`, cnt: `${i + 1} / ${list.length}`, pct: i / list.length * 100, close: 'endgames' })}
+  view.innerHTML = `${topbar('Your endgames', { sub: `Against ${oppName(g.opp)}, ${shortDate(g.end * 1000)}`, cnt: `${i + 1} / ${list.length}`, pct: i / list.length * 100, close: 'endgames' })}
     <div class="boardwrap"><div class="board" id="b"></div></div>
     <section class="panel"><p class="prompt" id="prompt"></p><p class="msg" id="msg"></p><div id="exp" class="explain"></div>
     <p class="note">In the game you played ${esc(e.san)} here (${Math.round(e.wb)}% → ${Math.round(e.wa)}%).</p><div class="row" id="actions"></div></section>`;
@@ -10255,7 +10264,7 @@ function bestTrophies(n) {
 function vTrophies() {
   const ts = bestTrophies(24);
   view.innerHTML = `${topbar('Trophy wall', { sub: 'Only-moves you found in real games', close: 'me' })}
-    <div class="trophies" style="margin-top:12px">${ts.map((t, i) => `<a href="#game-${t.g.rid}" style="text-decoration:none;color:inherit"><div class="mini" id="t${i}"></div><small><b>${esc(t.san)}</b> vs ${esc(t.g.opp)}, ${shortDate(t.g.end * 1000)}</small>${fpBadge(t.g) ? `<br>${fpBadge(t.g)}` : ''}</a>`).join('')}</div>`;
+    <div class="trophies" style="margin-top:12px">${ts.map((t, i) => `<a href="#game-${t.g.rid}" style="text-decoration:none;color:inherit"><div class="mini" id="t${i}"></div><small><b>${esc(t.san)}</b> vs ${esc(oppName(t.g.opp))}, ${shortDate(t.g.end * 1000)}</small>${fpBadge(t.g) ? `<br>${fpBadge(t.g)}` : ''}</a>`).join('')}</div>`;
   const boards = ts.map((t, i) => { const b = new Board($('#t' + i), { fen: t.fen, orientation: t.g.color, coords: false }); b.arrow(t.g.uci[t.ply]); return b; });
   board = { destroy: () => boards.forEach(b => b.destroy()) };
 }
@@ -10745,7 +10754,7 @@ function skMoment(id, x) {
   const tag = (m.kind && THROWN_KIND[m.kind]) || EV_TAG[id], meta = [m.best ? KT.evBetter(m.best) : '', m.loss ? KT.evLost(m.loss) : '', id === 'time' && m.clk != null ? KT.evClock(m.clk) : ''].filter(Boolean);
   const board = SU.miniBoard(m.fen, g.color, m.uci, m.bestUci, classicBoard(PREF.board));
   return `<a class="skmom" href="#game-${g.rid}-${m.ply}" data-ply="${m.ply}">${board}<div class="skmt"><div class="skmh"><b class="skmv" dir="ltr">${m.moveNo}${m.black ? '...' : '.'}${esc(m.san)}</b> <span class="sktag">${esc(tag)}</span></div>
-    <div class="skmg"><b>${nm(g.opp)}</b> <small data-notr>${esc(SX.dateText(g.end * 1000, getLang()))}</small></div><p class="skml">${esc(m.line || (ev ? '' : KT.evSlip))}</p>${meta.length ? `<small class="skmm">${meta.map(t => `<span>${esc(t)}</span>`).join(' · ')}</small>` : ''}</div></a>`;
+    <div class="skmg"><b>${nm(oppName(g.opp))}</b> <small data-notr>${esc(SX.dateText(g.end * 1000, getLang()))}</small></div><p class="skml">${esc(m.line || (ev ? '' : KT.evSlip))}</p>${meta.length ? `<small class="skmm">${meta.map(t => `<span>${esc(t)}</span>`).join(' · ')}</small>` : ''}</div></a>`;
 }
 function skEvidence(id) {
   const list = SX.skillMoments(saveOf(), id, 3), conv = id === 'converting';
@@ -10851,13 +10860,13 @@ function vSkill(id) {
     head = `<p class="skbig">${esc(c.n ? KT.winConv(c.won, c.n, c.drew) : KT.convNone)}</p>${T.length ? `<p>${esc(KT.thrownN(T.length, c.lost, c.drew))}</p><p class="skkinds">${Object.entries(kinds).sort((a, b) => b[1] - a[1]).map(([k, n]) => `<span class="skchip"><b>${n}</b> <span>${esc(THROWN_KIND[k] || THROWN_KIND.none)}</span></span>`).join('')}</p>` : ''}`;
     how = `<p>${esc(SKHOW.converting)}</p>`;
     const list = SX.skillDuels(save, id).slice(0, 12);
-    games = { sub: KT.thrownSub, rows: list.map(x => `<a class="item" href="#game-${x.g.rid}${x.ply != null ? '-' + x.ply : ''}" data-ply="${x.ply ?? ''}"><span><b data-notr>${nm(x.g.opp)}</b> ${dt(x.g)}<br><small><span>${res(x.g)}</span> · <span>${esc(THROWN_KIND[x.kind] || THROWN_KIND.none)}</span></small></span></a>`) };
+    games = { sub: KT.thrownSub, rows: list.map(x => `<a class="item" href="#game-${x.g.rid}${x.ply != null ? '-' + x.ply : ''}" data-ply="${x.ply ?? ''}"><span><b data-notr>${nm(oppName(x.g.opp))}</b> ${dt(x.g)}<br><small><span>${res(x.g)}</span> · <span>${esc(THROWN_KIND[x.kind] || THROWN_KIND.none)}</span></small></span></a>`) };
   } else {
     const r = R.rows[id];
     head = `<p class="skbig ${r.word}" data-word="${r.word}">${esc(SKW[r.word])}</p>${r.n >= SKL.MIN_DUELS ? `<p><b>${esc(KT.gap(r.D, r.se))}</b> · <span>${esc(KT.playsLike(Math.round((R.rating || 0) + r.D)))}</span></p>` : ''}<p class="note">${esc(SKWIN[id](r.n))}</p>${skTrack(r, skPast(R, id), SX.skillName(id))}`;
     how = `<p>${esc(SKHOW[id])}</p><p>${esc(SKHOW.gap)}</p><p class="skrec">${esc(KT.record(r.l, r.w, r.d))}</p>`;
     const list = SX.skillDuels(save, id).filter(x => x.s === 0).slice(0, 12);
-    games = { sub: KT.gamesSub, rows: list.map(x => `<a class="item" href="#game-${x.g.rid}${x.ply != null ? '-' + x.ply : ''}" data-ply="${x.ply ?? ''}"><span><b data-notr>${nm(x.g.opp)}</b> ${dt(x.g)}<br><small><span>${res(x.g)}</span> · <span>${esc(KT.lossVs(Math.round(x.a), Math.round(x.b)))}</span></small></span></a>`) };
+    games = { sub: KT.gamesSub, rows: list.map(x => `<a class="item" href="#game-${x.g.rid}${x.ply != null ? '-' + x.ply : ''}" data-ply="${x.ply ?? ''}"><span><b data-notr>${nm(oppName(x.g.opp))}</b> ${dt(x.g)}<br><small><span>${res(x.g)}</span> · <span>${esc(KT.lossVs(Math.round(x.a), Math.round(x.b)))}</span></small></span></a>`) };
   }
   const mins = skillMinutes(id), rk = SKRAT[id], ch = rk ? skillRateChange(rk[0]) : null;
   const moves = `<p class="note">${esc(KT.movesGames)}</p><p class="skkinds"><span>${esc(KT.trainers)}</span> ${SKTR[id].map(t => `<span class="skchip">${esc(t)}</span>`).join('')}</p>
@@ -11099,7 +11108,7 @@ function wireUp(parent) {
   if (b) b.onclick = () => (history.state && history.state.from === parent ? history.back() : S.navDepth > 0 ? location.replace('#' + parent) : go(parent));
 }
 // the backup file's content (a game still being analysed is in S.queue, not here)
-const backupJson = () => JSON.stringify({ exported: new Date().toString(), meta: S.meta, reviews: S.reviews, deck: { ...S.deck, ...Object.fromEntries(Object.entries(S.cards).map(([k, m]) => [store.cardsDocId(k), store.packCards(k, m)])) }, games: exportable(S.games, S.imported) });
+const backupJson = () => JSON.stringify({ exported: new Date().toString(), meta: S.meta, reviews: S.reviews, deck: { ...S.deck, ...Object.fromEntries(Object.entries(S.cards).map(([k, m]) => [store.cardsDocId(k), store.packCards(k, m)])) }, games: exportable(S.games, S.imported).map(asStored) });
 // what one page of settings is drawn from
 function settingsData(sub) {
   const o = { prefs: PREF, backLabel: trNow('Back') };
@@ -11248,7 +11257,7 @@ function vImport() {
   const liFile = `${LI.LI}/api/games/user/${encodeURIComponent(liUser())}?max=${LI.SYNC_MAX}&perfType=${LI.perfsOf(gamesMode()).join(',')}&clocks=true&evals=true&opening=true`; // (a PGN file)
   view.innerHTML = GU.pageHtml({ page: 'import', title: 'Import games', back: true, backLabel: trNow('Back'), body: `<section class="card">
     <h2>${cc && li ? 'New games from Chess.com and Lichess' : li ? 'New games from Lichess' : 'New games from Chess.com'}</h2>
-    <p class="note" id="lastg">${last ? `Last game: ${esc(last.opp)}, ${shortDate(last.end * 1000)}` : ''}</p>
+    <p class="note" id="lastg">${last ? `Last game: ${esc(oppName(last.opp))}, ${shortDate(last.end * 1000)}` : ''}</p>
     <div class="p5act"><button type="button" class="t2main" id="fetchcc" data-key="enter">Check for new games</button></div>
     <details class="p5fold" id="byfile"><summary><b>Or from a downloaded file</b></summary>
     ${cc ? `<a class="btnlink" href="${url(now)}" target="_blank" rel="noopener"><span>1</span>Download this month's games</a>` : ''}
@@ -11349,7 +11358,7 @@ store.onFinishedElsewhere((coll, id, st) => { if (coll !== 'games' || S.byId[id]
 // a game another device finished: take its stored copy into the list
 function adoptStored(st) {
   if (!st || S.byId[st.id]) return;
-  addGame(st, st.clsv === CLSV ? st.cls : undefined, { lazy: st.labv !== LABV }); S.imported.add(st.id); S.games.sort((a, b) => b.end - a.end);
+  addGame(st, st.clsv === CLSV ? st.cls : undefined, { lazy: st.labv !== LABV }); S.imported.add(st.id); nameGames([st]); S.games.sort((a, b) => b.end - a.end);
   if (st.labv !== LABV) relabelLater([st]);
 }
 const dropFromQueue = g => { S.queue = S.queue.filter(x => x.id !== g.id); };
@@ -11554,7 +11563,49 @@ function syncKick() {
   if (!syncOn()) { S.roast.sync = true; roastCheck(); skillWeekCheck(); fpKick(); return; } // (no sync here: nothing to wait for)
   pumpQueue();
   if (!S.sync.retry && lastEnd() && Date.now() - lastEnd() < RECENT_GAME) retryArm('open'); // (a game ended a few minutes ago: Chess.com's list may not have it yet)
-  fetchNew().then(() => pumpQueue()).catch(() => {}).finally(() => { if (!S.roast.sync) { S.roast.sync = true; roastCheck(); skillWeekCheck(); } fpKick(); }); // the roast waits for the first fetch and its analysis; the opponents' statuses come after the sync
+  fetchNew().then(() => pumpQueue()).catch(() => {}).finally(() => { if (!S.roast.sync) { S.roast.sync = true; roastCheck(); skillWeekCheck(); } fpKick(); namesKick(); }); // the roast waits for the first fetch and its analysis; the opponents' statuses come after the sync
+}
+/* ---- the opponents' names of the seed games (js/oppnames.js; the public seed files carry none) ----
+   Read from Chess.com once per device, behind the new-games check, kept in this browser per account and profile (forgetAccount removes them)
+   and never stored with a game or anywhere else. A failure is silent: the next start asks again. */
+const whoKey = () => `${uidNow()}:${store.currentProfile()}:${USER}`;
+function namesKept() {
+  if (!uidNow()) return null;
+  try { return JSON.parse(localStorage.getItem(devKey('ctOpp')) || '{}') || {}; } catch (e) { return {}; }
+}
+// the names kept on the device, onto the games that have none
+function nameGames(list = S.games) {
+  const kept = list.some(g => !g.opp) && namesKept();
+  if (kept && nameAll(list, kept.n)) S.gamesV = (S.gamesV || 0) + 1;
+}
+const NAMES = { busy: false, asked: '' };
+async function namesKick() {
+  const who = whoKey();
+  if (!syncOn() || !USER || S.loadError || !uidNow() || NAMES.busy || NAMES.asked === who) return;
+  NAMES.busy = true;
+  const same = () => { if (whoKey() !== who) throw new Error('another account'); };
+  try {
+    await seedIdle(); same();
+    const kept = namesKept(), key = devKey('ctOpp');
+    await lookUp({
+      games: S.games, user: USER, kept,
+      before: async () => { while (S.sync.fetching) await new Promise(r => setTimeout(r, 500)); same(); },
+      fetchText: async u => {
+        NAMES.asked = who; // (once a start: a failure waits for the next one)
+        const ac = new AbortController(), t = setTimeout(() => ac.abort(), S.fetchMs || 20000);
+        try { const r = await fetch(u, { signal: ac.signal }); if (r.ok) return await r.text(); if (r.status !== 404) throw new Error('Chess.com answered ' + r.status); return ''; }
+        finally { clearTimeout(t); }
+      },
+      keep: k => { same(); try { localStorage.setItem(key, JSON.stringify(k)); } catch (e) { /* no storage: asked again next start */ } },
+      found: () => {
+        if (nameAll(S.games, kept.n)) S.gamesV = (S.gamesV || 0) + 1;
+        setNames(S.games.map(g => g.opp));
+        if (listPage(['today', 'games', 'me', 'progress', 'dayplay'])) routeIdle();
+      }
+    });
+    fpKick();
+  } catch (e) { /* silent */ }
+  finally { NAMES.busy = false; }
 }
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') { syncKick(); repairKick(); quickKick(); } });
 window.addEventListener('focus', () => { if (document.visibilityState === 'visible') syncKick(); }); // (a desktop window in front again: the tab was never hidden)
@@ -11577,7 +11628,7 @@ function tickImport() {
   const line = Y.line, txt = !line ? '' : line.move ? `Move ${line.move} of ${line.of}` : line.key ? `Double-checking key moment ${line.key} of ${line.of}` : 'Checking the endgame with the tablebase';
   if (prog.dataset.k !== Y.cur.id + ':' + n) {
     prog.dataset.k = Y.cur.id + ':' + n;
-    prog.innerHTML = `<p><b>${n === 1 ? '1 game waiting.' : `${n} games waiting.`}</b> <span>Analysing the game vs</span> <b data-notr>${nm(Y.cur.opp)}</b>. <span>It goes on in the background: you can leave this screen.</span></p><div class="progress"><i id="pbar" style="width:${Y.pct}%"></i></div><p class="soft" id="ptext"></p><p class="soft" id="peta"></p>`;
+    prog.innerHTML = `<p><b>${n === 1 ? '1 game waiting.' : `${n} games waiting.`}</b> <span>Analysing the game vs</span> <b data-notr>${nm(oppName(Y.cur.opp))}</b>. <span>It goes on in the background: you can leave this screen.</span></p><div class="progress"><i id="pbar" style="width:${Y.pct}%"></i></div><p class="soft" id="ptext"></p><p class="soft" id="peta"></p>`;
   }
   const pb = prog.querySelector('#pbar'), pt = prog.querySelector('#ptext');
   if (pb) pb.style.width = Y.pct + '%';
@@ -11595,7 +11646,7 @@ async function runImport2(text, li = null) {
   const fresh = [...c.fresh, ...l.fresh].sort((a, b) => a.end - b.end), dups = [...c.dups, ...l.dups], skipped = c.skipped;
   if (!fresh.length) {
     if (dups.length) prog.innerHTML = `<p class="msg ok">${dups.length === 1 ? 'This game is already in your games.' : `All ${dups.length} games are already in your games.`}</p>
-      <div class="list">${dups.slice(0, 5).map(g => `<a class="item" href="#game-${g.rid}"><span><b>${nm(g.opp)}</b><br><small>${shortDate(g.end * 1000)} · open its review</small></span></a>`).join('')}</div>`;
+      <div class="list">${dups.slice(0, 5).map(g => `<a class="item" href="#game-${g.rid}"><span><b>${nm(oppName(g.opp))}</b><br><small>${shortDate(g.end * 1000)} · open its review</small></span></a>`).join('')}</div>`;
     else if (S.queue.length) { prog.innerHTML = '<div id="qprog"></div>'; tickImport(); }
     else if (/https?:\/\//.test(text) && !/\[Event /.test(text)) prog.innerHTML = `<p class="msg bad">That's a link, not the game itself.</p><p>The app can't open Chess.com. In the Chess.com app, open the game, tap Share, choose PGN and copy it, then paste it here.${S.meta.legacy ? ' Or send the link to Claude in your chat, and Claude can import it for you.' : ''}</p>`;
     else if (skipped) prog.innerHTML = isBlitz() ? `<p class="msg bad">No rapid or blitz games in this text.</p><p>Only your own games at 3 minutes or longer are imported; bullet is skipped.</p>` : `<p class="msg bad">No rapid games in this text.</p><p>Only your own games at 10 minutes or longer are imported; blitz and bullet are skipped.</p>${S.games.length ? '' : rapidOnlyHtml()}`;
@@ -11614,7 +11665,7 @@ async function runImport2(text, li = null) {
   const bl = done.reduce((s, g) => s + nBl(g), 0), clean = done.filter(g => !nBl(g)).length;
   sfx.good();
   const freshIds = new Set(done.map(x => x.id)); const surN = Object.values(S.deck).filter(x => x.kind === 'sur' && surOn(x) && freshIds.has(x.gameId) && x.reps === 0).length;
-  { const lg = $('#lastg'); if (lg && newest) lg.textContent = `Last game: ${newest.opp}, ${shortDate(newest.end * 1000)}`; }
+  { const lg = $('#lastg'); if (lg && newest) lg.textContent = `Last game: ${oppName(newest.opp)}, ${shortDate(newest.end * 1000)}`; }
   pr.innerHTML = `<p class="msg ok"><span>${done.length} game${done.length > 1 ? 's' : ''} added.</span> <span>${clean} of ${done.length} without a clear blunder.</span>${bl ? ` <span>Blunders to fix: ${bl}.</span>` : ''}</p>${surN ? `<p class="banner"><span>${surN === 1 ? "Your opponent played a move your lines don't cover." : `Your opponents played ${surN} moves your lines don't cover.`}</span> <a href="#surprise">${surN === 1 ? 'Learn the answer' : 'Learn the answers'}</a></p>` : ''}
     <div class="row"><a href="#game-${newest.rid}"><button type="button">Review the newest game</button></a><a href="#today"><button type="button" class="alt">Today</button></a></div>`;
   S.sync.ready = null; refreshPill();

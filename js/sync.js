@@ -46,13 +46,25 @@ export const splitPgn = text => String(text || '').replace(/\r/g, '').split(/\n(
 
 // The games in `text` that are not in `games` (the list) or `queue`: -> { fresh (oldest first), dups (already in the list), read, skipped }.
 // The same game seen once without its link and once with it counts once.
-export const gameKey = g => g.opp + '|' + g.san.join(' ');
-// One game under two ids (pasted, and from chess.com): same opponent, same moves, and end times under an hour apart (a pasted copy's
-// end differs by minutes). A rematch that repeats every move hours or days later is another game.
+export const gameKey = g => g.san.join(' ');
+// One game under two ids (pasted, and from chess.com): the same moves, the same opponent, and end times under an hour apart (a pasted
+// copy's end differs by minutes). A rematch that repeats every move hours or days later is another game. A seed game carries no opponent's
+// name (the files are public), so when a side has none the game must say more: both end times, his colour and the opponent's rating.
 export const SAME_GAME_S = 3600;
+const sameGame = (a, b) => {
+  const near = a.end && b.end ? Math.abs(a.end - b.end) < SAME_GAME_S : null;
+  if (a.opp && b.opp) return a.opp === b.opp && near !== false;
+  return near === true && a.color === b.color && (!a.oppElo || !b.oppElo || a.oppElo === b.oppElo);
+};
 export const keyIndex = games => { const m = new Map(); for (const g of games) addKey(m, g); return m; };
 export function addKey(idx, g) { const k = gameKey(g); if (!idx.has(k)) idx.set(k, []); idx.get(k).push(g); }
-export const findSame = (idx, g) => (idx.get(gameKey(g)) || []).find(x => !(x.end && g.end) || Math.abs(x.end - g.end) < SAME_GAME_S) || null;
+export const findSame = (idx, g) => (idx.get(gameKey(g)) || []).find(x => sameGame(x, g)) || null;
+// A game that lacks the opponent's name takes it from another copy of itself
+export function giveName(to, from) {
+  if (to.opp || !from.opp) return false;
+  to.opp = from.opp; if (from.term) to.term = from.term;
+  return true;
+}
 // The seed games that are not in `have` yet, by id or as the same game (a pasted game has its own id: the same game under two ids
 // would show twice in the list).
 export function seedFresh(seed, have) {

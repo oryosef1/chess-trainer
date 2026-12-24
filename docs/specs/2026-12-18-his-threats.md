@@ -28,8 +28,8 @@ of 6 positions.
   had no threat before his move (his move took the guard away). They are listed in the tests.
 - **(b) He lost to a threat that was already on the board: 36 events (28 blunders), 1,061 win-chance points**, 29.5 each against
   19.5 for an average mistake. Kinds: 19 `ignored`, 16 `tactic`, 1 `hung`. His last move before it was quiet in 26 and a capture in
-  10. He spent a median of 22 s; 11 of 35 under 10 s. Example: Nov 29 against The-Shinwa, 26...Rhc8 (a quiet rook move) threatened
-  ...Rxc1 mate; 27.Rxb7 after 6 seconds. Dec 3 against santino0905, 5.dxc3 threatened Bxf7+ and Qxd8; 5...c5 after 1 second.
+  10. He spent a median of 22 s; 11 of 35 under 10 s. Example: Nov 29 against The-Sample, 26...Rhc8 (a quiet rook move) threatened
+  ...Rxc1 mate; 27.Rxb7 after 6 seconds. Dec 3 against sampler0905, 5.dxc3 threatened Bxf7+ and Qxd8; 5...c5 after 1 second.
   (The quality rules removed 8 of the first count's 44: material lost only 5 plies later, through a pin, or a threat that starts
   with castling.)
 - **He met the threat the wrong way: 110 more events (64 blunders, 2,372 points).** The threat was there, his move stopped it (its
@@ -288,7 +288,7 @@ line also works from the position before his last move. "In the game you dealt w
 Unit (`npm test`). Expected values are written by hand in the tests, never computed by the code or the fixture tool under test
 (`tools/make_threat_fixture.py` only stores the engine lines of each position).
 1. `threatOf` on hand-checked positions (lines in `tests/fixtures/threats.json`, Stockfish 19 depth 20, null move by python-chess):
-   The-Shinwa game `79fd2d56...` ply 52: real, move `c8c1` (Rxc1#), type `back-rank mate`; santino0905 game `c1727cba...` ply 9:
+   The-Sample game `79fd2d56...` ply 52: real, move `c8c1` (Rxc1#), type `back-rank mate`; sampler0905 game `c1727cba...` ply 9:
    real, move `c4f7` (Bxf7+), type `check that wins material`, `at` 3; game `1bd14e60...` ply 25: not real, `why` `castle` (the top
    move is O-O); plus 12 constructed positions with their answers typed in the test (4 capture threats, 2 forks, 2 mate threats, 1
    quiet threat that attacks its target, 1 quiet one that does not (`quiet-far`), 2 in check (null)), and 3 no-threat positions:
@@ -375,5 +375,5 @@ E2E (`e2e/threats.mjs`, Or's backup):
 8. `spotKey` shared by `weakSpots`, `villainStats`, `focusList` and the roast; the why says "a threat was on the board".
 9. No-threat temptations: `< 0` says the swap loses, `= 0` says even trade; `thrPick` falls back to the nearest items; Hebrew
    "מאיים ב־"; `{amount}` is the fixed set of five, each with its own Hebrew key.
-10. Tests: hand-written expected threats (The-Shinwa, santino0905, the O-O case), the 8 no-threat `ignored` events, two-sided bounds
+10. Tests: hand-written expected threats (The-Sample, sampler0905, the O-O case), the 8 no-threat `ignored` events, two-sided bounds
     on real data, unit tests of the cap and the migration, E2E tests of the cap, the deep step 2 grading and `thr` surviving a reload.

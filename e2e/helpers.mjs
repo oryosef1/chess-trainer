@@ -122,13 +122,21 @@ export async function visibleEnglish(page, ignore = [], root = 'body') {
     }
     return out;
   }, root);
-  return list.filter(s => !ignore.some(n => s.toLowerCase().includes(n)));
+  return list.filter(s => !ignore.some(n => n && s.toLowerCase().includes(n))); // (an empty name would hide every string)
 }
+
+// The seed files name no opponent. A test about named games serves them with invented names, which the app takes as the games' own.
+export const namedSeed = (games, prefix) => games.map((g, i) => ({ ...g, opp: `${prefix}_${i}`, term: String(g.term || '').replace(/^Opponent(?= won\b)/, `${prefix}_${i}`) }));
+export const nameSeeds = target => target.route(/\/data\/games-seed(-bi-p)?\.json/, route => {
+  const bini = /-bi-p/.test(route.request().url()), file = join(HERE, '..', 'data', `games-seed${bini ? '-bi-p' : ''}.json`);
+  return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(namedSeed(JSON.parse(readFileSync(file, 'utf8')), bini ? 'foe' : 'rival')) });
+});
 
 let oppNames = null;
 export function opponentNames() {
   if (!oppNames) {
-    try { oppNames = [...new Set(JSON.parse(readFileSync(join(HERE, '..', 'data', 'games-seed.json'), 'utf8')).map(g => String(g.opp || '').toLowerCase()).filter(Boolean))]; } catch (e) { oppNames = []; }
+    // (the seed names no opponent: the names on the screen are the ones the backup's own games carry)
+    try { oppNames = [...new Set(JSON.parse(readFileSync(process.env.CT_BACKUP, 'utf8')).games.map(g => String(g.opp || '').toLowerCase()).filter(Boolean))]; } catch (e) { oppNames = []; }
   }
   return oppNames;
 }

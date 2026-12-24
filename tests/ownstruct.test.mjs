@@ -54,6 +54,11 @@ test('his mistake with the structure on the board is an exercise: the position, 
   assert.equal(x.k, `${g.id}:14`);
 });
 
+test('a game whose opponent has no name (a seed game before its name is read) gives its exercise all the same', async () => {
+  const x = await find({ ...err(game(), 14, 'g1f3'), opp: '' });
+  assert.equal(x.length, 1); assert.equal(x[0].opp, '');
+});
+
 test('no exercise without a stored verdict, without a loss, without a better move, for the opponent\'s move or before the structure', async () => {
   const none = async g => assert.deepEqual(await find(g), []);
   await none(game());                                                        // all moves kept the chances
@@ -64,7 +69,6 @@ test('no exercise without a stored verdict, without a loss, without a better mov
   await none({ ...err(game(), 14, 'g1f3'), ev: undefined });                 // a game never analysed
   const g = err(game(), 14, 'g1f3'); g.ev[14] = null; await none(g);
   const h = err(game(), 14, 'g1f3'); h.ev[15] = null; await none(h);         // a gap after the move is not a draw
-  await none({ ...err(game(), 14, 'g1f3'), opp: '' });
   await none(err(game(), 14, 'a1a8'));                                       // a stored move that is not legal there
 });
 
