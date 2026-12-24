@@ -12,6 +12,11 @@
 .op .oprow .meter.lines{display:flex}
 .op .oprow .meter.lines i.prove{background:var(--ok);opacity:.4} /* taught, not yet remembered */
 .op .oprole + small{margin-top:0}
+.op #opgambits{margin:0;border-top:var(--line-w) solid var(--line)} /* inside the list of openings, under White's row */
+.op #opgambits h3{margin:0;padding:12px 14px 2px;font-size:calc(14px*var(--desk-scale,1));color:var(--soft);font-weight:700}
+.op #opgambits > .item{border-radius:0;background:transparent;box-shadow:none}
+.op #opgambits > .item + .item,.op #opgambits + .item{border-top:var(--line-w) solid var(--line)}
+.op .opabout{margin:0}
 .opdot{font-style:normal}
 .op .opline{font-size:calc(14px*var(--desk-scale,1));color:var(--soft);margin:-6px 0 0}
 .op .oppend{font-size:calc(14px*var(--desk-scale,1));color:var(--soft)}

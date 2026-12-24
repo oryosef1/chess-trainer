@@ -14,7 +14,7 @@ import { stat as RSTAT } from './roasttext.js';
 import { classifyGame, classifyGameAsync, setFensFrom, recheckPlies, fensOf, goodMoves, uciToSan, pvToSan, winFor, resultScore, KINDS, nullMoveFen, PIECE_NAME, pvLoss, evalText, attacksFrom, CLSV, wantGame, threefold, captureNet, takenOf, RECHECK_RULE, creditOf, spotKey, replayLine } from './core.js';
 import { keyReview } from './keyrevui.js'; // the game review's start, key moments and end (js/keyrevui.js)
 import { bsHtml, bsSet, btns, showLine, menuHtml, installMenu, barFit, barPlace, moveSay, solveSay, oneSentence, concrete, menuAdd, moreBox, wireMore, onMore, oneLine, words, puzzleWhy, barGuard, hintNext } from './bscreen.js';
-import { dropLine, dangerOf, winningWords, refuteOk, quizPly, otherLineWith } from './truth.js';
+import { dropLine, dangerOf, winningWords, refuteOk, quizPly, otherLineWith, otherOpening } from './truth.js';
 import { ANAV, repairGame } from './pv.js';
 import { narrate, explain, explainBetter, lessBest, whyNotText, evalWords, moveWhy, wrongWhy } from './explain.js';
 import { PIECES } from './caro.js';
@@ -23,6 +23,8 @@ import { DPIECES, DORDER } from './dtree.js';
 import { DRPIECES, DRORDER } from './dragon.js';
 import { GPIECES, GORDER } from './grunfeld.js';
 import { NPIECES, NORDER } from './najdorf.js';
+import { EPIECES, EORDER, EABOUT } from './evans.js'; // the two gambits to try (docs/specs/2026-12-24-gambits.md)
+import { VPIECES, VORDER, VABOUT } from './vienna.js';
 import * as SC from './scout.js';
 import * as PR from './prep.js';
 import { T as PT } from './preptext.js';
@@ -75,7 +77,7 @@ import * as LU from './learnui.js';
 import * as PU from './profileui.js';
 import * as SG from './settingsui.js';
 import { chaptersOf, linesIn, pickNew as pickOpening, nextStep as openingStep, followUp, firstSentence } from './openpage.js';
-import { openingsHtml, openingHtml, moreHtml, reviewLabel, nextReason, textReason, findHimHtml, savedHtml, opponentHtml, rememberText } from './openui.js';
+import { openingsHtml, openingHtml, moreHtml, reviewLabel, nextReason, textReason, findHimHtml, savedHtml, opponentHtml, rememberText, gambitStartHtml, gambitAwayHtml } from './openui.js';
 import { weekSummary, offerWeek, keepWeek, goalFirst } from './weekly.js';
 import { weeklyHtml, weekOffer, weekLink } from './weeklyui.js';
 import * as motion from './motion.js';
@@ -322,7 +324,7 @@ const setScreen = () => { const n = (location.hash.replace('#', '') || (S.meta.i
 setScreen(); addEventListener('hashchange', setScreen); new MutationObserver(setScreen).observe(document.getElementById('view'), { childList: true });
 // the area a screen belongs to (its colour): the top bar of an area's screens carries data-area
 const AREA_OF = { tr: '', tactics: 'tactics', slow: 'tactics', rush: 'tactics', vision: 'tactics', blind: 'tactics', see: 'calc', patterns: 'tactics', villains: 'tactics', calc: 'calc', swapdrill: 'calc', bcdrill: 'calc', thrdrill: 'calc', rcdrill: 'calc', bforce: 'calc', trades: 'calc', refute: 'calc', convert: 'calc', pundrill: 'mine', game: 'mine', deck: 'mine', boss: 'mine', warmup: 'mine', fix: 'mine', endgames: 'endgames', eg: 'endgames', rookend: 'endgames', lessons: 'lessons', lesson: 'lessons', play: 'play', analysis: 'play',
-  caro: 'openings', white: 'openings', dtree: 'openings', dragon: 'openings', grtree: 'openings', spar: 'openings', surprise: 'openings', scout: 'openings', prep: 'openings', cards: 'openings', caroline: 'openings', whiteline: 'openings', dline: 'openings', dragonline: 'openings', grline: 'openings', najdorf: 'openings', najline: 'openings' };
+  caro: 'openings', white: 'openings', dtree: 'openings', dragon: 'openings', grtree: 'openings', spar: 'openings', surprise: 'openings', scout: 'openings', prep: 'openings', cards: 'openings', caroline: 'openings', whiteline: 'openings', dline: 'openings', dragonline: 'openings', grline: 'openings', najdorf: 'openings', najline: 'openings', evans: 'openings', evansline: 'openings', vienna: 'openings', viennaline: 'openings' };
 const areaOfHash = () => { const n = (location.hash.replace('#', '') || 'today').split('-'); return n[0] === 'tr' ? (n[1] === 'see' ? 'calc' : n[1] || '') : AREA_OF[n[0]] || ''; };
 const buzz = ms => { if (PREF.vibe) try { navigator.vibrate && navigator.vibrate(ms); } catch (e) { /* not allowed */ } };
 // a primary button (not .alt, .ghost, a chip or a back arrow) gives an 8ms tick when the Vibration switch is on
@@ -1460,7 +1462,7 @@ function route(nav) {
   setNames(S.games.map(g => g.opp));
   cleanup();
   const h = location.hash.replace('#', '') || (S.meta.introDone || !configured() || !S.games.length ? 'today' : 'intro-1');
-  const TAB = { analysis: 'train', bcdrill: 'train', thrdrill: 'train', rcdrill: 'train', swapdrill: 'train', pundrill: 'train', bforce: 'train', lessons: 'train', lesson: 'train', caroline: 'openings', spar: 'openings', tr: 'train', vision: 'train', blind: 'train', see: 'train', week: 'me', weekly: 'today', rush: 'train', roast: 'me', rookend: 'train', rookc: 'train', models: 'train', model: 'train', dtree: 'openings', dline: 'openings', dragon: 'openings', dragonline: 'openings', grtree: 'openings', grline: 'openings', najdorf: 'openings', najline: 'openings', trades: 'train', refute: 'train', convert: 'train', whiteline: 'openings', white: 'openings', play: 'train', endgames: 'train', eg: 'train', deck: 'train', boss: 'train', caro: 'openings', tactics: 'train', patterns: 'train', calc: 'train', trophies: 'me', fix: 'games', game: 'games', import: 'games', villains: 'me', progress: 'me', skill: 'me', settings: 'me', surprise: 'openings', scout: 'openings', prep: 'openings', warmup: 'today', intro: 'today', dayplay: 'today', daydone: 'today', extras: 'me', puzzles: 'train', learn: 'train', structure: 'train', slow: 'train' };
+  const TAB = { analysis: 'train', bcdrill: 'train', thrdrill: 'train', rcdrill: 'train', swapdrill: 'train', pundrill: 'train', bforce: 'train', lessons: 'train', lesson: 'train', caroline: 'openings', spar: 'openings', tr: 'train', vision: 'train', blind: 'train', see: 'train', week: 'me', weekly: 'today', rush: 'train', roast: 'me', rookend: 'train', rookc: 'train', models: 'train', model: 'train', dtree: 'openings', dline: 'openings', dragon: 'openings', dragonline: 'openings', grtree: 'openings', grline: 'openings', najdorf: 'openings', najline: 'openings', evans: 'openings', evansline: 'openings', vienna: 'openings', viennaline: 'openings', trades: 'train', refute: 'train', convert: 'train', whiteline: 'openings', white: 'openings', play: 'train', endgames: 'train', eg: 'train', deck: 'train', boss: 'train', caro: 'openings', tactics: 'train', patterns: 'train', calc: 'train', trophies: 'me', fix: 'games', game: 'games', import: 'games', villains: 'me', progress: 'me', skill: 'me', settings: 'me', surprise: 'openings', scout: 'openings', prep: 'openings', warmup: 'today', intro: 'today', dayplay: 'today', daydone: 'today', extras: 'me', puzzles: 'train', learn: 'train', structure: 'train', slow: 'train' };
   Object.assign(TAB, PERS_TABS);
   const tab = TAB[h.split('-')[0]] || h.split('-')[0];
   if (['today', 'train', 'openings', 'games', 'me', 'daydone', 'extras', 'puzzles'].includes(h)) { S.lastPage = h; S.fromPlan = false; S.planCap = null; }
@@ -1474,9 +1476,10 @@ function route(nav) {
   if (name !== 'fix' && name !== 'intro') S.introNext = null;   // the intro's "find better" detour ends when the intro or the fix screen is left
   if (HOLD_ROUTES.includes(name)) holdEngine();
   if (NEW_FEATURES.includes(name) && !(S.meta.seenFeat || []).includes(name)) { S.meta.seenFeat = [...(S.meta.seenFeat || []), name]; saveMeta(); }
-  const views = { roast: vRoast, analysis: vAnalysis, lessons: vLessons, lesson: vLesson, caroline: vCaroLine, spar: vSpar, vision: vVision, blind: vBlind, see: a => SEE.run(a || ''), week: vWeek, weekly: vWeekly, bcdrill: vBcDrill, thrdrill: vThrDrill, rcdrill: a => RCD.run(a || ''), swapdrill: vSwapDrill, pundrill: vPunDrill, bforce: vBForce, rush: vRush, rookend: vRookEnd, rookc: (a, b) => ROOKC.run(a, b), models: vModels, model: vModel, dtree: vDTree, dline: vWhiteLine, dragon: () => vTree(TREES.dragon), dragonline: vWhiteLine, grtree: () => vTree(TREES.gr), grline: vWhiteLine, najdorf: vNajdorf, najline: vWhiteLine, trades: vTrades, refute: vRefute, convert: vConvert, whiteline: vWhiteLine, white: vWhite, play: vPlay, endgames: vEndgames, eg: vEg, calc: (id) => calcSession(5, id || null), me: vProgress, settings: vSettings, surprise: vSurprise, scout: vScout, prep: vPrep, warmup: vWarmup, tactics: () => vPuzzles('tactics'), tr: vGroup, openings: vOpenings, patterns: vPatterns, today: vToday, intro: vIntro, games: vGames, game: vGame, fix: vFix, train: vTrain, deck: vDeck, boss: vBoss, caro: vCaro, villains: vSpots, trophies: vTrophies, progress: vProgress, skill: vSkill, import: vImport, dayplay: vDayPlay, daydone: vDayDone, extras: vExtras, puzzles: vPuzzles, learn: () => location.replace('#train'), structure: (a, b) => structUI().route(startsStruct(a, b), b), slow: () => SLOW.run() };
+  const views = { roast: vRoast, analysis: vAnalysis, lessons: vLessons, lesson: vLesson, caroline: vCaroLine, spar: vSpar, vision: vVision, blind: vBlind, see: a => SEE.run(a || ''), week: vWeek, weekly: vWeekly, bcdrill: vBcDrill, thrdrill: vThrDrill, rcdrill: a => RCD.run(a || ''), swapdrill: vSwapDrill, pundrill: vPunDrill, bforce: vBForce, rush: vRush, rookend: vRookEnd, rookc: (a, b) => ROOKC.run(a, b), models: vModels, model: vModel, dtree: vDTree, dline: vWhiteLine, dragon: () => vTree(TREES.dragon), dragonline: vWhiteLine, grtree: () => vTree(TREES.gr), grline: vWhiteLine, najdorf: vNajdorf, najline: vWhiteLine, evans: vEvans, vienna: vVienna, evansline: vWhiteLine, viennaline: vWhiteLine, trades: vTrades, refute: vRefute, convert: vConvert, whiteline: vWhiteLine, white: vWhite, play: vPlay, endgames: vEndgames, eg: vEg, calc: (id) => calcSession(5, id || null), me: vProgress, settings: vSettings, surprise: vSurprise, scout: vScout, prep: vPrep, warmup: vWarmup, tactics: () => vPuzzles('tactics'), tr: vGroup, openings: vOpenings, patterns: vPatterns, today: vToday, intro: vIntro, games: vGames, game: vGame, fix: vFix, train: vTrain, deck: vDeck, boss: vBoss, caro: vCaro, villains: vSpots, trophies: vTrophies, progress: vProgress, skill: vSkill, import: vImport, dayplay: vDayPlay, daydone: vDayDone, extras: vExtras, puzzles: vPuzzles, learn: () => location.replace('#train'), structure: (a, b) => structUI().route(startsStruct(a, b), b), slow: () => SLOW.run() };
   Object.assign(views, PERSON.views);
-  if (!hasRep() && ['caro', 'white', 'dtree', 'caroline', 'whiteline', 'dline', 'dragon', 'dragonline', 'grtree', 'grline', 'najdorf', 'najline', 'spar', 'surprise', 'prep'].includes(name)) vNoRep();
+  if (!hasRep() && ['caro', 'white', 'dtree', 'caroline', 'whiteline', 'dline', 'dragon', 'dragonline', 'grtree', 'grline', 'najdorf', 'najline', 'evans', 'evansline', 'vienna', 'viennaline', 'spar', 'surprise', 'prep'].includes(name)) vNoRep();
+  else if ((name === 'evans' || name === 'vienna') ? !mayGambit() : (name === 'evansline' || name === 'viennaline') && TREES[name.slice(0, -4)].off) location.replace('#openings'); // (a gambit not started has its own page with the Start button, and no line pages)
   else if (['caro', 'caroline', 'dragon', 'dragonline', 'grtree', 'grline', 'dtree', 'dline', 'najdorf', 'najline'].includes(name) && TREES[name.startsWith('dragon') ? 'dragon' : name.startsWith('gr') ? 'gr' : name.startsWith('caro') ? 'caro' : name.startsWith('naj') ? 'najdorf' : 'd'].off) location.replace('#openings'); // (replace: Back must not land on the address that sends him on again)
   else if (h === 'me-data') (FROM === 'settings-data' ? history.back() : location.replace('#settings-data')); // (Your data lives in Settings since step 6; from that very page: no second copy of it in the history)
   else if (!deskSplit(h, views)) (views[name] || vToday)(...args);
@@ -3694,10 +3697,12 @@ const alapinHtml = () => {
 function vOpenings() {
   if (!hasRep()) return vNoRep();
   const white = !TREES.white.off, preps = prepTrees(); // (a prep tree: one game, one opponent; none today)
-  const rows = allTrees().filter(T => !(white && T === TREES.najdorf)).map(T => {
+  const rowOf = T => {
     const js = joinedTrees(T), r = rememberedIn(js);
     return { route: T.route, key: T.key, crest: treeCrest(T), name: T.name, role: /^Your answer to /.test(T.sub) ? T.sub : '', due: sumOf(js, t => treeDue(t).length), learned: r.n, more: r.more, total: r.total };
-  });
+  };
+  const rows = allTrees().filter(T => !(white && T === TREES.najdorf) && !T.gambit).map(rowOf);
+  const gambits = mayGambit() ? RC.GAMBITS.map(k => TREES[k]).map(T => ({ key: T.key, route: T.route, name: T.name, line: GAMBIT_TEXT[T.key].line, row: T.off ? null : rowOf(T) })) : [];
   const coming = prepsToday().map(p => { const R = prepReady(p), d = prepDaysLeft(p); return { id: p.id, name: p.name, head: PT.head(R.n, R.all.pct), when: d === 0 ? PT.gameToday : d === 1 ? PT.gameTomorrow : PT.daysLeft(d) }; });
   const asked = PR.askable(prepsAll(), localDate())[0];   // one question at a time
   const ask = asked ? { id: asked.id, name: asked.name, date: shortDateL(new Date(asked.date + 'T12:00').getTime()) } : null;
@@ -3710,7 +3715,7 @@ function vOpenings() {
     ${resetRow(allTrees())}
     ${preps.length ? `<div class="list" id="prepcards">${preps.map(T => `<div data-prep="${T.key}"><a class="item" href="#${T.route}"><span class="optext"><b>${esc(T.name)}</b></span></a>${planSwitch(prepOn(T), `data-prep="${T.key}"`)}</div>`).join('')}</div>` : ''}
     <div class="list">${trRow({ href: '#spar', icon: 'swords', t: SPT.title, sub: SPT.entrySub }, GC.openings)}${trRow({ href: '#surprise', icon: 'spark', t: 'Opening surprises', sub: 'Moves outside your lines' }, GC.openings)}</div>`;
-  view.innerHTML = openingsHtml({ profileLabel: trNow('Profile'), notices: resetNotice(allTrees()) + plines.map(t => `<p class="note pnote">${esc(t)}</p>`).join(''), ask, away, awayOpen: opOpen().has('tab:away'), rows, preps: coming, main, reason, more, moreOpen: opOpen().has('tab:more') });
+  view.innerHTML = openingsHtml({ profileLabel: trNow('Profile'), notices: resetNotice(allTrees()) + plines.map(t => `<p class="note pnote">${esc(t)}</p>`).join(''), ask, away, awayOpen: opOpen().has('tab:away'), rows, gambits, preps: coming, main, reason, more, moreOpen: opOpen().has('tab:more') });
   keepOpen('tab');
   if ($('#opreset')) $('#opreset').onclick = () => resetSheet(allTrees().map(T => T.key));
   if ($('#opundo')) $('#opundo').onclick = () => bringBack(S.opJust.keys);
@@ -4282,10 +4287,14 @@ const TREES = {
   // Or's White against 1...c5 since 2026-12-22 (2.Nf3 and 3.d4, in place of the Alapin). The key, routes and piece ids are still `najdorf`/`nj-*`
   // from the one-game prep it started as (2026-12-18): a card's id holds the tree's key, so renaming any of them would lose his progress.
   najdorf: { key: 'najdorf', name: 'Open Sicilian', sub: 'Your answer to 1...c5', P: NPIECES, side: 'w', route: 'najdorf', line: 'najline', you: 'White', him: 'Black', order: NORDER, slot: 'w', off: true },
+  // Gambits to try (js/repcat.js GAMBITS): off until he starts one. `skip`: the first plies, shared with White's own lines, are no cards here.
+  // `gambit`: the Openings page keeps them apart, and where one has another move than White's lines, that move belongs to it only.
+  evans: { key: 'evans', name: 'Evans Gambit', sub: '1.e4 e5 2.Nf3 Nc6 3.Bc4 Bc5 4.b4', P: EPIECES, side: 'w', route: 'evans', line: 'evansline', you: 'White', him: 'Black', order: EORDER, slot: 'w', off: true, gambit: true, skip: 6 },
+  vienna: { key: 'vienna', name: 'Vienna Gambit', sub: '1.e4 e5 2.Nc3 and 3.f4', P: VPIECES, side: 'w', route: 'vienna', line: 'viennaline', you: 'White', him: 'Black', order: VORDER, slot: 'w', off: true, gambit: true, skip: 2 },
 };
 // the trees this profile has, in the order the Openings page shows them (a tree with .off is not this profile's)
 const DEV_CARO = typeof location !== 'undefined' && location.hostname === 'localhost' && /[?&]dev\b/.test(location.search) && /[?&]caro\b/.test(location.search);
-const REP_ORDER = ['white', 'najdorf', 'caro', 'dragon', 'd', 'gr'];
+const REP_ORDER = ['white', 'najdorf', 'evans', 'vienna', 'caro', 'dragon', 'd', 'gr'];
 const activeTrees = () => REP_ORDER.map(k => TREES[k]).filter(T => !T.off);
 // the prep trees this profile has (a tree for one game, next to the repertoire), and the switch that puts one in the daily plan. None today:
 // the Najdorf prep became part of White (2026-12-22); a new one is a TREES entry with prep: true, slot: 'prep' and its key here
@@ -4309,6 +4318,8 @@ function treeForGame(g) {
   if (pre) return pre;
   const ts = activeTrees().filter(T => T.slot === slotOf(g));
   if (ts.length < 2) return ts[0] || null;
+  // a gambit claims the game that reached its first move of its own (2.Nc3; 3...Bc5 4.b4)
+  for (const T of ts) if (T.gambit && g.san.length > T.skip) { try { if (treeIndex(T).has(openingPos(g.san.slice(0, T.skip + 1).join(' ')))) return T; } catch (e) { /* not a game from the start */ } }
   // the tree that holds the position after my second move (2.Nf3 against ...c5 is the Open Sicilian), else after Black's first move
   for (const n of [3, 2]) {
     let k; try { k = openingPos(g.san.slice(0, n).join(' ')); } catch (e) { continue; }
@@ -4340,6 +4351,8 @@ function applyRep() {
     for (const f of Object.keys(T)) delete T[f]; // a swapped tree's own fields, and the index of its old lines (idx)
     Object.assign(T, TREE_BASE[k], (w && w.lines) || {}, { off: !(w && w.on) });
   }
+  // a gambit is on when he started it and his White is a 1.e4 tree
+  for (const k of RC.GAMBITS) TREES[k].off = TREES.white.off || !RC.gambitOn(S.meta.gambits, k);
   // Or's Alapin (his own White lines only) left the daily plan when the Open Sicilian took its place (2026-12-22): its lines and progress
   // stay, and the switch on the Openings page (S.meta.alapinOn) puts them back
   const W = TREES.white;
@@ -4357,7 +4370,7 @@ const treeLearned = T => T.P.filter(P => pieceItem(P)); // taught: what is unloc
 function rememberedIn(trees, lines = null) {
   const today = nowCtx().today, ids = new Set(); let taught = 0, total = 0;
   for (const T of trees) {
-    const P0 = lines || T.P, reg = lines ? CD.buildRegistry({ key: T.key, side: T.side, P: lines }) : regOf(T), m = cardsOf(T);
+    const P0 = lines || T.P, reg = lines ? CD.buildRegistry({ key: T.key, side: T.side, skip: T.skip, P: lines }) : regOf(T), m = cardsOf(T);
     total += P0.length;
     for (const P of P0) if (pieceItem(P)) { taught++; if (CD.lineHeld(m, CD.pieceCardIds(reg, P), today)) ids.add(P.id); }
   }
@@ -4379,7 +4392,7 @@ const newLimit = () => S.meta.newMoves || 25;
 const resetKey = T => T.key + (SR.useStarter(S.meta) ? '-s' : '');
 const resetOf = T => { const r = (S.meta.opReset || {})[resetKey(T)]; return r && !r.undone ? r : null; };
 // what the reset r takes of the tree (js/openreset.js takes): the lines and card ids, less those it spared
-const cardIdsOf = (T, lines) => (lines.length ? [...CD.buildRegistry({ key: T.key, side: T.side, P: lines }).cards.keys()] : []);
+const cardIdsOf = (T, lines) => (lines.length ? [...CD.buildRegistry({ key: T.key, side: T.side, skip: T.skip, P: lines }).cards.keys()] : []);
 const takenBy = (T, r) => OR.takes(linesOf(T), r, lines => cardIdsOf(T, lines));
 // Old progress in an opening that was started over is dropped here and never deleted in the database: the server's copy may already hold the line
 // learned again under the same id.
@@ -4572,6 +4585,24 @@ const shuffle = a => { const b = [...a]; for (let i = b.length - 1; i > 0; i--) 
 const treeDepth = (T, P, n = 0) => (P.requires.length && n < 3 ? treeDepth(T, T.P.find(x => x.id === P.requires[0]), n + 1) : n);
 
 const vCaro = () => vTree(TREES.caro);
+// ---- the gambits to try (js/repcat.js; docs/specs/2026-12-24-gambits.md) ----
+const mayGambit = () => !TREES.white.off; // (his White is a 1.e4 tree)
+const GAMBIT_TEXT = { evans: EABOUT, vienna: VABOUT };
+const vEvans = () => (TREES.evans.off ? vGambitStart(TREES.evans) : vTree(TREES.evans));
+const vVienna = () => (TREES.vienna.off ? vGambitStart(TREES.vienna) : vTree(TREES.vienna));
+// started or put away: saved, then the trees, their cards and the reach of their lines are worked out again
+function switchGambit(k, on) {
+  S.meta.gambits = RC.setGambit(S.meta.gambits, k, on);
+  saveMeta(); applyRep(); for (const x of Object.keys(reachCache)) delete reachCache[x]; ensureCards();
+}
+// a gambit he hasn't started (or put away): what it is, and one button
+function vGambitStart(T) {
+  const again = !!(S.meta.gambits || {})[T.key], kept = again ? rememberedIn([T]) : null;
+  view.innerHTML = gambitStartHtml({ key: T.key, title: T.name, backLabel: trNow('Openings'), line: T.sub, about: GAMBIT_TEXT[T.key].about, lines: T.P.length,
+    kept: kept && kept.n + kept.more ? rememberText(kept.n, kept.total, kept.more) : '', main: again ? 'Start it again' : 'Start learning it' });
+  view.querySelector('.t2back').onclick = () => (S.navDepth > 0 ? history.back() : go('openings'));
+  $('#gstart').onclick = () => { switchGambit(T.key, true); vTree(T); };
+}
 const vWhite = () => vTree(TREES.white);
 // the Open Sicilian's address opens White with its chapter open
 const vNajdorf = () => (TREES.white.off ? vTree(TREES.najdorf) : vTree(TREES.white, { show: 'najdorf' }));
@@ -4608,7 +4639,7 @@ function vTree(T, { show = '' } = {}) {
   const parked = T.parked ? `<details class="tgroup" id="parked"><summary><b>The Alapin (2.c3)</b><span class="tag">Off</span></summary><p class="note" style="margin:8px 0">Nothing from these lines comes up. Your progress is saved. To switch them back on: <a href="#openings">Openings</a>.</p><div class="list">${T.parked.map(P => `<a class="item" href="#${T.line}-${P.id}"><span><b>${esc(P.name)}</b></span>${pieceItem(P) ? '<span class="tag win">Learned</span>' : ''}</a>`).join('')}</div></details>` : '';
   const facts = trees.map(t => `<p class="opfacts">${trees.length > 1 ? `<b>${esc(t.name)}</b>` : ''}<span>you play ${t.you}</span>${treeCost(t).map(x => `<span>${esc(x)}</span>`).join('')}</p>`).join('');
   view.innerHTML = openingHtml({ key: T.key, title: T.name, backLabel: trNow('Back'), done: kept.n, prove: kept.more, total: kept.total, due: dueN, pend: resetNotice(trees) + (pendInline ? pendHtml : ''), chapters, main, quiet, reason,
-    more: `${pendInline ? '' : pendHtml}${facts}${parked}${resetRow(trees)}${trees.map(treeReport).join('')}`, moreOpen: opOpen().has(`${T.key}:more`) });
+    more: `${pendInline ? '' : pendHtml}${facts}${parked}${resetRow(trees)}${trees.map(treeReport).join('')}${T.gambit ? gambitAwayHtml(GAMBIT_TEXT[T.key].about) : ''}`, moreOpen: opOpen().has(`${T.key}:more`) });
   keepOpen(T.key);
   // the chapter the address names, when it is far down the page (chapters above it left open): in view, after route()'s scroll to the top
   if (show) requestAnimationFrame(() => { const d = view.querySelector(`details[data-ch="${show}"]`); if (d && d.getBoundingClientRect().top > window.innerHeight / 2) d.scrollIntoView({ block: 'start' }); });
@@ -4619,6 +4650,7 @@ function vTree(T, { show = '' } = {}) {
   if ($('#rev')) $('#rev').onclick = () => reviewMoves({ treeKeys: keys });
   if ($('#chk')) $('#chk').onclick = ev => { ev.preventDefault(); reviewMoves({ treeKeys: keys, pending: true }); };
   if ($('#learn')) $('#learn').onclick = () => startLearn(next);
+  if ($('#gaway')) $('#gaway').onclick = () => { switchGambit(T.key, false); go('openings'); };
   for (const b of view.querySelectorAll('[data-spar]')) b.onclick = () => go('spar-' + b.dataset.spar);
   for (const a of view.querySelectorAll('a[data-p]')) a.onclick = ev => {
     ev.preventDefault();
@@ -4668,6 +4700,7 @@ function openingPanel(el, { moves, startFen, color, exclude = null, fen, leftCol
     let x = `<p class="opnrep${prep ? ' opnprep' : ''}">${prep ? '<span class="tag acc">Prep</span> ' : ''}<span>In your</span> ${cr ? PICS.img('crest', cr, { size: 26, lang: getLang(), cls: 'crest' }) : ''}<b>${esc(T.name)}</b> · <span>${esc(P.name)}</span></p>`;
     if (r.ourMove) x += `<p><span>Your move here:</span> ${sans([r.ourMove])}${r.why ? `<br><small class="soft">${esc(r.why)}</small>` : ''}</p>`;
     else if (r.replies.length) x += `<p><span>He usually plays</span> ${sans(r.replies)}</p>`;
+    for (const a of r.also || []) x += `<p class="opnalso"><span>Also yours, in the</span> <b>${esc(a.tree.name)}</b><span>:</span> ${sans([a.ourMove])}</p>`;
     return x + `<p><a class="tag opngo${prep ? ' opnprepgo' : ''}" href="#${T.line}-${P.id}">Practise this line</a></p>`;
   };
   if (rep) h += repHtml(rep, false);
@@ -5202,6 +5235,9 @@ function pieceRun(run, sess, done) {
       $('#msg').className = 'msg warn'; $('#msg').innerHTML = `That is your move in <b>${esc(pc.name)}</b> too. This line goes on with ${esc(moves[k])}.`;
       board.enable(T.side); return;
     }
+    // the move of my other opening from here (a gambit beside my White lines): not a miss, and the move asked for stays unsaid
+    const U = otherOpening(activeTrees(), T, fenAt(k), san);
+    if (U) { bsSet(view, 'ask', { say: '', small: '' }); $('#msg').className = 'msg warn'; $('#msg').innerHTML = otherOpeningHtml(U, T); board.enable(T.side); return; }
     if (leadNow) { // a lead-in slip: the right move and its reason, a slip of its card; he plays it to go on
       leadSlips++; sess.leadSlips = (sess.leadSlips || 0) + 1; dirty = true; leadSlip();
       board.arrow(ucis[k], 'good'); answerShown('Not this', P.why[moves[k]], null);
@@ -5234,6 +5270,10 @@ function fullWhy(P, seen = new Set()) {
   for (const r of P.requires || []) { const Q = pieceById(r); if (Q) Object.assign(out, fullWhy(Q, seen)); }
   return Object.assign(out, P.why);
 }
+// is this tree one of two openings with different moves in the same position? (a gambit on, and this is it or White's)
+const sharesMoves = T => !!T.gambit || (T.side === 'w' && activeTrees().some(U => U.gambit));
+// said when he plays the other opening's move: which one that is, and which one is asked
+const otherOpeningHtml = (U, T) => `<span>That move is from your other opening:</span> <b>${esc(U.name)}</b><span>. This one is</span> <b>${esc(T.name)}</b><span>: try again.</span>`;
 function piece(P0, mode, done) {
   const T = treeOf(P0), mine = T.side === 'w' ? 0 : 1;
   // if the earlier part of this line isn't learned yet, teach every move from move 1 (the quiz stays where it was)
@@ -5255,7 +5295,7 @@ function piece(P0, mode, done) {
   // a line he had learned before he started the opening over: from memory at once, and one clean run is enough; after a slip it is taught as a new one
   let knew = mode === 'learn' && oldLines(T).has(P0.id); if (knew) round = 'memory';
   const NEED = 2;
-  view.innerHTML = bsHtml(topbar(P.name, { sub: `You play ${T.you}`, close: T.route }),
+  view.innerHTML = bsHtml(topbar(P.name, { sub: `You play ${T.you}`, ...(sharesMoves(T) ? { subHtml: `<span>${esc(T.name)}</span><i data-notr> · </i><span>You play ${T.you}</span>` } : {}), close: T.route }),
     { nav: navHtml(), extra: `<p class="linemoves br" id="lm">${moves.map((m, n) => `<span data-n="${n}"></span>`).join(' ')}</p>`, small: '<span id="phase"></span>' });
   menuAdd(view, [['rp', '▶ Replay from move 1'], newFirst >= 2 && ['leadtog', `Lead-in moves: <span>${leadLabel()}</span>`, 'data-leadtog']]);
   $('#rp').hidden = true;
@@ -5340,6 +5380,9 @@ function piece(P0, mode, done) {
         $('#msg').className = 'msg warn'; $('#msg').innerHTML = `That is your move in <b>${esc(other.name)}</b> too. This line goes on with ${esc(moves[k])}.`;
         board.enable(T.side); if (NAVP) NAVP(); return;
       }
+      // the move of my other opening from here (a gambit beside my White lines): not a miss, and the move asked for stays unsaid
+      const U = san && otherOpening(activeTrees(), T, fenAt(k), san);
+      if (U && san !== moves[k]) { await board.set(fenAt(k), false); if (sidP !== SID) return; $('#msg').className = 'msg warn'; $('#msg').innerHTML = otherOpeningHtml(U, T); board.enable(T.side); if (NAVP) NAVP(); return; }
       sfx.bad(); if (isLead()) leadSlips++; else errors++; // a lead-in slip shows the move and counts for nothing
       const why = P.why[moves[k]], one = oneLine(trNow(why || '')), rest = why && trNow(why) !== one ? `<div class="helpbox"><p>${esc(why)}</p></div>` : '';
       bsSet(view, 'wrong', { say: one || `The move is ${moves[k]}. Play it.`, why: moreBox(rest), act: btns(rest && ['more', 'Show me', 'alt']) });
@@ -6477,7 +6520,9 @@ async function visionRun(kind) {
 
 /* ---- See it blind (docs/specs/2026-12-19-visualise.md): js/blind.js (questions, levels), js/blindui.js (the screens) ---- */
 // the lines he can recite: every line of the trees in his plan (learned ones only when `learned`), as { tree, side, id, name, moves, T, P }
-const seeLines = learned => planTrees().flatMap(T => (learned ? treeLearned(T) : T.P).filter(P => P.moves.split(' ').length >= 6).map(P => ({ tree: T.key, side: T.side, id: P.id, name: P.name, moves: P.moves, T, P })));
+// (opening: named beside the question when two openings of mine answer the same side's moves differently, so it is clear which is asked)
+const seeLines = learned => planTrees().flatMap(T => (learned ? treeLearned(T) : T.P).filter(P => P.moves.split(' ').length >= 6).map(P => ({ tree: T.key, side: T.side, id: P.id, name: P.name, moves: P.moves, T, P, opening: sharesMoves(T) ? T.name : '' })));
+const seeOther = (l, fen, san) => { const U = otherOpening(activeTrees(), l.T, fen, san); return U ? U.name : null; };
 // his moves in a position that any line of the tree plays there (a transposing line may differ from the one asked)
 const seeAccept = (l, fen) => { const reg = regOf(l.T), ids = reg.byPos.get(CD.posKey(fen)) || []; return ids.map(id => reg.cards.get(id).san); };
 // a line said with no board and no slip counts as a review of the cards of the moves he said: Good, once a day per card (as sparring grades)
@@ -6499,7 +6544,7 @@ async function seeReply(fen, key) {
   return key === 'club' ? sparReply(fen, res) : pickReply(res, fen, key);
 }
 const SEE = makeSeeUI({ S, view, $, esc, topbar, go, enterSession, cleanup, sfx, saveMeta, addXP, resultScreen, Board, motion, pi, localDate, paceStart, sid: () => SID,
-  makeBoard: (el, o) => (board = new Board(el, o)), lines: seeLines, accept: seeAccept, gradeLine: seeGrade, reply: seeReply, openAnalysis: (...a) => openAnalysis(...a),
+  makeBoard: (el, o) => (board = new Board(el, o)), lines: seeLines, accept: seeAccept, other: seeOther, gradeLine: seeGrade, reply: seeReply, openAnalysis: (...a) => openAnalysis(...a),
   puzzles: async () => { await ensurePuzzles(); return PZ.allPuzzles(); } });
 
 /* ---- Check his reply (docs/specs/2026-12-21-check-his-reply.md): js/reply.js (items, motifs), js/replyui.js (the screens), js/replytext.js (the words) ---- */
@@ -6766,7 +6811,7 @@ function sparRound({ T, scope, target, fmt, sess }) {
   const c = new Chess(), setupSans = P.moves.split(' ').slice(0, ply);
   for (const m of setupSans) round.ucis.push(c.move(m).lan);
   sparHook(sess, round);
-  sparLayout(topbar(SPT.title, { sub: scope.name, cnt: `${i + 1} / ${total}`, pct: i / total * 100, close: 'spar' }));
+  sparLayout(topbar(SPT.title, { sub: scope.name, ...(sharesMoves(T) && scope.name !== T.name ? { subHtml: `<span>${esc(T.name)}</span><i data-notr> · </i><span>${esc(scope.name)}</span>` } : {}), cnt: `${i + 1} / ${total}`, pct: i / total * 100, close: 'spar' }));
   board = new Board($('#b'), { fen: c.fen(), orientation: me, onMove: uci => mine(uci) });
   if (round.ucis.length) board.lastMove(round.ucis[round.ucis.length - 1]);
   anaHere(() => ({ moves: round.ucis.slice(), color: me })); // the round's game from move 1
@@ -6786,7 +6831,11 @@ function sparRound({ T, scope, target, fmt, sess }) {
   async function mine(uci) {
     if (sid !== SID || ply >= moves().length || !CD.isMine(me, ply)) return;
     let mv; try { mv = new Chess(c.fen()).move({ from: uci.slice(0, 2), to: uci.slice(2, 4), promotion: uci[4] || 'q' }); } catch (er) { return; }
-    const r = SP.judge({ reg: regOf(T), cards: cardsOf(T), target: P, ply, san: mv.san, learnedAlt: SP.altsAt(target.cands || [], P, ply), today: ctx.today, now: Date.now(), graded: sess.graded });
+    const learnedAlt = SP.altsAt(target.cands || [], P, ply);
+    // the move of my other opening from here (a gambit beside my White lines): not a slip, nothing is graded
+    const U = mv.san !== moves()[ply] && !learnedAlt.some(x => x.san === mv.san) && otherOpening(activeTrees(), T, c.fen(), mv.san);
+    if (U) { board.disable(); await board.set(c.fen(), false); if (sid !== SID) return; $('#msg').className = 'msg warn'; $('#msg').innerHTML = otherOpeningHtml(U, T); board.enable(me); return; }
+    const r = SP.judge({ reg: regOf(T), cards: cardsOf(T), target: P, ply, san: mv.san, learnedAlt, today: ctx.today, now: Date.now(), graded: sess.graded });
     if (r.grade) { sess.graded.add(r.grade.id); gradeCard(T, r.grade.id, r.grade.G); }
     if (r.ok) {
       if (r.switchTo) { P = r.switchTo.P; ply = r.switchTo.ply; round.P = P; sparHook(sess, round); }
@@ -9440,7 +9489,7 @@ function coachGame({ color, mode, routine = false, clock = null, resume = null, 
       const ply = hist.length - 1, books = [...bookHere.next];
       if (!coached && !bookHere.next.has(san) && !bookLeft) { const { P } = bookWhy(bookHere, ply, books[0]); bookLeft = { ply, san, bk: books[0], P }; if (P) metLines.add(P.id); }
       if (bookHere.next.has(san)) {
-        const { why } = bookWhy(bookHere, ply, san);
+        const { P, why } = bookWhy(bookHere, ply, san); if (P) bookPlan = P; // the plan is of the line he went into (a gambit's, when he played its move)
         if (coached && why) { const note = `<p class="note">${esc(why)}</p>`; carry = carry ? { ...carry, html: (carry.html || '') + `<p class="note"><span>Book move ✓</span> <span>${esc(why)}</span></p>` } : { t: 'Book move ✓', cls: 'ok', html: note }; } // the blunder-check verdict stays the headline
       } else if (coached) {
         const bk = books[0], { P, why } = bookWhy(bookHere, ply, bk);
