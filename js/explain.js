@@ -1,6 +1,6 @@
 // Turns checked facts into short sentences. Every sentence states a computed fact.
 import { Chess } from '../lib/chess.js';
-import { PIECE_NAME, takenOf, nullMoveFen, goodMoves, fensOf, uciToSan, pvToSan, pvLoss, pvGain, tacticOf, attacksFrom, seeGain, winFor, visibleLoss, cpDropOf, cpFor, classifyGame } from './core.js';
+import { PIECE_NAME, takenOf, nullMoveFen, goodMoves, fensOf, uciToSan, pvToSan, pvLoss, pvGain, tacticOf, attacksFrom, seeGain, winFor, visibleLoss, captureNet, cpDropOf, cpFor, classifyGame } from './core.js';
 import { tradeOf, heldTrade, settledTrade, surer, lower, wonWords, endWords, isEven, amountWords, worthWords } from './trade.js';
 import { threatLine, betterFact, missedFact, winsSurely, shapeLine, trapsMine } from './facts.js';
 import { swapOf } from './see.js';
@@ -192,7 +192,14 @@ export function giveBackLines(v) {
 // (visibleLoss: a line that gives the material back later), else over 16 plies. `vis` set when the sequence told it.
 export function tellLoss(fen, pv, me, credit, cpDrop) {
   const N = narrate(fen, pv, me, 16, credit), v = visibleLoss(fen, pv, me, credit, cpDrop, N.loss);
-  return v ? { ...narrate(fen, pv, me, v.plies, credit), vis: v } : N;
+  return v && !wonBack(fen, pv, me, credit) ? { ...narrate(fen, pv, me, v.plies, credit), vis: v } : N;
+}
+// The line ends with my capture that nothing can take back, and by then I am not down: it was won back (1.e4 c6 2.d4 c5 3.dxc5 Qa5+ ... Bxc5),
+// so nothing is told as lost. (visibleLoss leaves a capture on the last move out, as one inside an exchange.)
+function wonBack(fen, pv, me, credit) {
+  const c = new Chess(fen); let m = null;
+  for (const u of pv.slice(0, 16)) { try { m = c.move({ from: u.slice(0, 2), to: u.slice(2, 4), promotion: u[4] || 'q' }); } catch (e) { return false; } }
+  return !!m && m.color === me && !!m.captured && !c.moves({ verbose: true }).some(x => x.to === m.to) && pvLoss(fen, pv, me, 16, VAL[credit] || 0).loss < 1;
 }
 
 // The lines of an explanation without the ones that name the better move (so a hint doesn't give it away).
@@ -211,6 +218,27 @@ export const laterSteps = x => new Set(x && x.storyAt != null ? x.lines.slice(x.
 const pushStory = (out, N) => { out.storyAt = out.lines.length; out.storyLen = N.storyLen; out.lines.push(...N.lines); };
 const mmss = s => { s = Math.round(s); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; };
 
+// Mate goes before every other description. -> { allows } (the move lets him mate: said only when it was not already forced before it),
+// { misses, n } (a forced mate was there and the move lets it go), or null. `best`, `reply`: the first lines of the position before and after.
+// A mate of 4 moves or more is no use to him when the move is fine (`bad`: false) or simply leaves a piece to be taken: then that is told instead.
+export function mateWords({ fenBefore, fenAfter, uci, me, best, reply, bad = true }) {
+  const c = new Chess(fenAfter); if (c.isCheckmate()) return null; // (a stalemate can still be a mate missed)
+  const mates = (l, col) => !!l && l.t === 'm' && l.v !== 0 && (l.v > 0) === (col === 'w'), him = me === 'w' ? 'b' : 'w';
+  const san = uciToSan(fenBefore, uci), now = c.isGameOver() ? null : c.moves().find(m => m.endsWith('#')); // (a mate in one is read off the board)
+  if (now) {
+    const t = tacticOf(fenAfter, reply && reply.pv && uciToSan(fenAfter, reply.pv[0]) === now ? reply.pv[0] : uciOf(c, now), me);
+    return { allows: t.type === 'back-rank mate' ? `${san} allows a back-rank mate: ${now}.` : `${san} allows checkmate: ${now}.` };
+  }
+  const far = n => n >= 4 && (!bad || (!!reply && !!reply.pv && !!reply.pv[0] && captureNet(fenAfter, reply.pv[0]) >= 2));
+  if (mates(reply, him) && !mates(best, him) && reply.pv && reply.pv[0] && !far(Math.abs(reply.v))) return { allows: `${san} allows mate in ${Math.abs(reply.v)}: ${uciToSan(fenAfter, reply.pv[0])} starts it.` };
+  if (mates(best, me) && !mates(reply, me) && best.pv && best.pv[0] && best.pv[0] !== uci && !far(Math.abs(best.v))) {
+    const n = Math.abs(best.v);
+    return { misses: n === 1 ? `${san} misses checkmate: ${uciToSan(fenBefore, best.pv[0])}.` : `${san} misses a forced mate in ${n}.`, n };
+  }
+  return null;
+}
+function uciOf(c, san) { const m = c.move(san); c.undo(); return m.from + m.to + (m.promotion || ''); }
+
 export function explain(g, e) {
   const fens = fensOf(g), me = g.color;
   const before = g.ev[e.ply], after = g.ev[e.ply + 1];
@@ -226,7 +254,7 @@ export function explain(g, e) {
   const loss6 = reply.length ? pvLoss(fenAfter, reply, me, 6, VAL[credit] || 0).loss : 0;
   // the drop in the evaluation his move caused (centipawns for him), which confirms a loss he can see at once (visibleLoss)
   const cpDrop = cpDropOf(before.l[0], after && after.l[0], me);
-  const vis = visibleLoss(fenAfter, reply, me, credit, cpDrop, loss6); // a loss he sees after the captures, given back later in the line
+  const vis = wonBack(fenAfter, reply, me, credit) ? null : visibleLoss(fenAfter, reply, me, credit, cpDrop, loss6); // a loss he sees after the captures, given back later in the line
   let loss = vis ? vis.loss : loss6;
   let trade = vis ? vis.trade : reply.length ? tradeOf(fenAfter, reply, me, 6, credit) : null;
   if (loss >= 1 && trade) { // never more than what is still lost once the captures are over
@@ -239,6 +267,13 @@ export function explain(g, e) {
   // after a story told to the end of the capture sequence: what he gives back later, and where the engine's whole line leaves him
   let gbDone = false;
   const laterLine = v => { gbDone = true; return [...giveBackLines(v), `After ${e.san}, the line ${out.punish.slice(0, 6).join(' ')} leaves you ${worse()}.`]; };
+
+  const mate = mateWords({ fenBefore, fenAfter, uci: e.uci || g.uci[e.ply], me, best: before.l[0], reply: after && after.l[0] });
+  if (mate) { // nothing else is worth a word beside a mate
+    out.lines.push(mate.allows || mate.misses);
+    if (e.spent != null && e.clk != null) out.clock = `You spent ${Math.round(e.spent)} s on ${e.san}, with ${mmss(e.clk)} left on your clock.`;
+    return out;
+  }
 
   // Finishing a won game: his last move was a mistake and left a piece loose: that is the first line, whatever the kind of the event
   let looseLine = false;
@@ -283,11 +318,7 @@ export function explain(g, e) {
     else out.lines.push(`He captures it with ${replySan}${lossWords ? `, and the line wins him ${lossWords}` : ''}.`);
   } else if (kind === 'tactic') {
     const t = tacticOf(fenAfter, reply[0], me);
-    if (t.type === 'mate' || t.type === 'back-rank mate' || e.tactic === 'mating attack') {
-      out.lines.push(t.type === 'back-rank mate'
-        ? `${e.san} allows a back-rank mate: ${replySan}.`
-        : `${e.san} lets him attack your king: ${out.punish.slice(0, 4).join(' ')}.`);
-    } else if ((t.type === 'knight fork' || t.type === 'pawn fork' || t.type === 'double attack') && winsSurely(fenAfter, reply[0], 1)) { // (a fork that wins nothing on the board is not named one)
+    if ((t.type === 'knight fork' || t.type === 'pawn fork' || t.type === 'double attack') && winsSurely(fenAfter, reply[0], 1)) { // (a fork that wins nothing on the board is not named one)
       const names = t.targets.map(x => `${PIECE_NAME[x.p.type]} on ${x.sq}`).join(' and ');
       out.lines.push(`After ${e.san}, ${replySan} is a ${t.type === 'double attack' ? 'double attack' : t.type}: it hits your ${names}.`);
       if (lossWords) out.lines.push(`The line wins him ${lossWords}.`);

@@ -39,6 +39,8 @@ export async function analysis({ url, browser }) {
       const l1 = await badge(page); times.push(Date.now() - t0);
       let st = await state(page);
       check(dev, 'a blunder is labelled Blunder: badge in the square, heading, green arrow, icon in the move list', l1 === 'blunder' && st.badgeIn && st.arrow && st.icons === 1 && (en ? /Nf6 is a blunder/.test(st.head) && /Best was/.test(st.coach) : /[֐-׿]/.test(st.head)), JSON.stringify(st).slice(0, 220));
+      await sleep(page, 4000); st = await state(page); // (the threat line, if any, comes after its own search)
+      check(dev, 'a move that allows mate in 1 says so, and no threat is shown beside it', (en ? /Nf6 allows checkmate: Qxf7#/.test(st.coach) && !/Threat|attack your king/.test(st.coach) : /מאפשר מט/.test(st.coach) && !/איום/.test(st.coach)), st.coach.replace(/\n/g, ' ').slice(0, 200));
       if (!phone || true) { await page.evaluate(() => window.scrollTo(0, 0)); await shot(page, `analysis-feedback-${sfx}${en ? '' : '-he'}`); }
       if (!en) { const t = await visibleEnglish(page, opponentNames()); check(dev, 'no English on the analysis board heading and move list', !t.some(x => /Nf6|blunder|Best was/i.test(x) && !/[֐-׿]/.test(x)), t.slice(0, 3).join(' | ')); }
       if (phone) { const s = await noHorizontalScroll(page); check(dev, 'no horizontal scroll', s.ok, `${s.scrollWidth}>${s.clientWidth}`); }
