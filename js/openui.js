@@ -15,8 +15,9 @@ export const reviewLabel = n => (n === 1 ? 'Review 1 move' : `Review ${n} moves`
 // the closed row at the bottom of a page; body: HTML
 export const moreHtml = (body, { open = false, id = 'opmore', cls = 'opmore', summary = 'More' } = {}) => `<details class="${cls}"${id ? ` id="${id}"` : ''}${open ? ' open' : ''}><summary>${esc(summary)}</summary><div class="opmorebody">${body}</div></details>`;
 
+// the sentence belongs to the main button, so it stands between it and the quiet one
 const act = (main, reason, quiet) => (main || reason ? `<div class="t2act">${main ? `<button type="button" class="t2main" id="${main.id}" data-key="enter">${esc(main.label)}</button>` : ''}
-  ${quiet ? `<button type="button" class="alt t2quiet" id="${quiet.id}">${esc(quiet.label)}</button>` : ''}${reason ? `<p class="why">${reason}</p>` : ''}</div>` : '');
+  ${reason ? `<p class="why">${reason}</p>` : ''}${quiet ? `<button type="button" class="alt t2quiet" id="${quiet.id}">${esc(quiet.label)}</button>` : ''}</div>` : '');
 export const nextReason = (name, opening = '') => `<span>Next:</span> <span>${esc(name)}</span>${opening ? `<br><span>${esc(opening)}</span>` : ''}`;
 export const textReason = text => `<span>${esc(text)}</span>`;
 
