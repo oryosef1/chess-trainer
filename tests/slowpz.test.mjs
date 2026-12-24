@@ -155,7 +155,7 @@ test('the last sentence is true for what he missed', () => {
   assert.match(s('check', null), /^The move you missed was a check/);
   assert.match(s('check', 'check'), /^The moves you missed were checks/);
   assert.match(s('take'), /was a capture/);
-  assert.match(s('quiet', 'quiet'), /were quiet/);
+  assert.match(s('quiet', 'quiet'), /gave no check and took nothing/); // ("quiet" was false for a move that threatens)
   assert.match(s('check', 'take'), /every check and capture before/);
   assert.match(s('check', 'quiet'), /then at the other moves/);
   assert.match(s('promote', 'take'), /then at the other moves/);

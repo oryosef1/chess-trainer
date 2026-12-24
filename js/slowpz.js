@@ -174,7 +174,7 @@ export function endSentence(list) {
   const one = missed.length === 1, only = k => kinds.size === 1 && kinds.has(k);
   if (only('check')) return one ? 'The move you missed was a check: look at every check first.' : 'The moves you missed were checks: look at every check first.';
   if (only('take')) return one ? 'The move you missed was a capture: look at every capture first.' : 'The moves you missed were captures: look at every capture first.';
-  if (only('quiet')) return one ? 'The move you missed was quiet: look past checks and captures.' : 'The moves you missed were quiet: look past checks and captures.';
+  if (only('quiet')) return one ? 'The move you missed gave no check and took nothing: look past checks and captures.' : 'The moves you missed gave no check and took nothing: look past checks and captures.';
   return kinds.has('quiet') || kinds.has('promote')
     ? 'Look at every check and capture, then at the other moves.'
     : 'Look at every check and capture before you choose your move.';
