@@ -66,3 +66,10 @@ test('a missed win is not told of a move that wins it too', () => {
   const line = { t: 'c', v: -97, pv: ['e2d3', 'd8d3'] };
   assert.equal(bestWins(QB4, 'd8d3', 'Rxd3', 'b', line, BEST), '');
 });
+
+test('a win still there for the taking is not called missed', () => {
+  // Bxf3 first takes the d5 pawn for good, but after Bh5 that pawn still stands unguarded
+  const fen = 'rn1qkb1r/ppp1pppp/5n2/3P4/6b1/5N1P/PPPP1PP1/RNBQKB1R b KQkq - 0 4';
+  const best = { t: 'c', v: 28, pv: ['g4f3', 'd1f3', 'd8d5', 'f3d5', 'f6d5'] }, line = { t: 'c', v: 131, pv: ['f1b5', 'c7c6', 'd5c6', 'b8c6'] };
+  assert.equal(bestWins(fen, 'g4h5', 'Bh5', 'b', line, best), '');
+});

@@ -38,6 +38,16 @@ export function costLine(san, bestSan, bestLine, afterLine, me, words) {
   return `After ${san} you are still ${words.replace(/^still /, '')}, but a little worse off than after ${bestSan}.`;
 }
 
+// A man the win takes still stands after my move with nothing guarding it and my pieces on it: it is not missed yet.
+function stillLoose(fen, uci, me, pv) {
+  const was = new Chess(fen), now = new Chess(fen), him = me === 'w' ? 'b' : 'w';
+  play(now, uci);
+  return pv.some((u, i) => {
+    const sq = u.slice(2, 4), a = was.get(sq), b = now.get(sq);
+    return i % 2 === 0 && a && b && a.color === him && b.color === him && a.type === b.type && now.isAttacked(sq, me) && !now.isAttacked(sq, him);
+  });
+}
+
 // "h5 misses a move that wins a pawn." when explain.js missedText cannot tell: it counts at fixed depths, which may fall inside an
 // exchange; winLine counts where the win stands on the board. Proved by winsSurely, and only when the move made neither forces that
 // much itself nor wins anything in the next two moves. Else ''.
@@ -48,5 +58,6 @@ export function bestWins(fen, uci, san, me, line, best) {
   const took = new Chess(fen).get(uci.slice(2, 4)); // (a capture he does not take back at once may be worth as much as the best move wins)
   if (took && W.gain <= VAL[took.type] && line.pv[0].slice(2, 4) !== uci.slice(2, 4)) return '';
   if (cpFor(best, me) - cpFor(line, me) < 60 * Math.min(5, W.gain) || !winsSurely(fen, best.pv[0], W.gain, best.pv)) return '';
+  if (stillLoose(fen, uci, me, W.pv)) return '';
   return `${san} misses a move that wins ${W.words}.`;
 }
