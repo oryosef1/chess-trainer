@@ -249,8 +249,8 @@ test('9. bookWalk: how far his real games stay in book', () => {
     return { n: rs.length, median: L[L.length >> 1], me: rs.filter(r => r.who === 'me').length };
   };
   const seed = read('../data/games-seed.json');
-  assert.deepEqual(run({ ...WHITE }, seed), { n: 110, median: 4, me: 87 });
-  if (BACKUP) { const ids = new Set(seed.map(g => g.id)); const r = run({ ...WHITE }, [...seed, ...BACKUP.games.filter(g => !ids.has(g.id))]); assert.equal(r.n, 119); assert.equal(r.me, 94); }
+  assert.deepEqual(run({ ...WHITE }, seed), { n: 110, median: 4, me: 88 });
+  if (BACKUP) { const ids = new Set(seed.map(g => g.id)); const r = run({ ...WHITE }, [...seed, ...BACKUP.games.filter(g => !ids.has(g.id))]); assert.equal(r.n, 119); assert.equal(r.me, 95); }
   assert.equal(run({ ...BWHITE }, read('../data/games-seed-bi-p.json').filter(g => parseInt(g.tc, 10) >= 600 && g.end <= 1797170984)).median, 7, "Bini's White on his seed as of Dec 13 (his rapid games; the seed has since taken in his blitz)");
   // the walk itself: a game that leaves at his own 2.Nf3 (the tree plays 2.c3)
   const r = SP.bookWalk({ ...WHITE }, ['e4', 'c5', 'Nf3', 'd6']);

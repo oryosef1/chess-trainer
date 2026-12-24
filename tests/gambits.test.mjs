@@ -31,17 +31,17 @@ const white = { key: 'white', side: 'w', P: WPIECES };
 const evans = { key: 'evans', side: 'w', P: EPIECES, gambit: true, skip: 6, name: 'Evans Gambit' };
 const vienna = { key: 'vienna', side: 'w', P: VPIECES, gambit: true, skip: 2, name: 'Vienna Gambit' };
 const BOTH = [
-  { T: evans, prefix: 'ev-', order: EORDER, about: EABOUT, start: 'e4 e5 Nf3 Nc6 Bc4 Bc5 b4', trunk: 'ev-trunk', fixture: 'evans-check', file: 'evans.js', name: 'EPIECES' },
-  { T: vienna, prefix: 'vi-', order: VORDER, about: VABOUT, start: 'e4 e5 Nc3', trunk: 'vi-trunk', fixture: 'vienna-check', file: 'vienna.js', name: 'VPIECES' },
+  { T: evans, prefix: 'ev-', order: EORDER, about: EABOUT, start: 'e4 e5 Nf3 Nc6 Bc4 Bc5 b4', trunk: 'ev-trunk', fixture: 'evans-check', file: 'evans.js', name: 'EPIECES', max: 35, plies: 27 },
+  { T: vienna, prefix: 'vi-', order: VORDER, about: VABOUT, start: 'e4 e5 Nc3', trunk: 'vi-trunk', fixture: 'vienna-check', file: 'vienna.js', name: 'VPIECES', max: 12, plies: 22 },
 ];
 const python = homedir() + '/chess-trainer-tools/.venv/bin/python';
 
 for (const G of BOTH) {
   const P_ = G.T.P, key = G.T.key, byId = new Map(P_.map(P => [P.id, P]));
 
-  test(`${key}: at most 12 short lines, legal, unique ids, each through the gambit's own moves`, () => {
+  test(`${key}: at most ${G.max} lines, legal, unique ids, each through the gambit's own moves`, () => {
     const ids = P_.map(P => P.id);
-    assert.ok(ids.length >= 8 && ids.length <= 12, `${ids.length} lines`);
+    assert.ok(ids.length >= 8 && ids.length <= G.max, `${ids.length} lines`);
     assert.equal(new Set(ids).size, ids.length, 'unique ids');
     assert.ok(ids.every(id => id.startsWith(G.prefix)), `ids start with ${G.prefix}`);
     assert.deepEqual([...G.order].sort(), [...ids].sort());
@@ -49,7 +49,7 @@ for (const G of BOTH) {
       const c = new Chess();
       for (const [i, m] of split(P.moves).entries()) assert.ok(c.move(m), `${P.id}: move ${i + 1} ${m} is legal`);
       assert.ok((P.moves + ' ').startsWith(G.start + ' '), `${P.id} is a ${key} line`);
-      assert.ok(split(P.moves).length <= 22, `${P.id} is short (up to move 11)`);
+      assert.ok(split(P.moves).length <= G.plies, `${P.id} stops by move ${Math.ceil(G.plies / 2)}`);
     }
   });
 
@@ -112,6 +112,30 @@ for (const G of BOTH) {
     const r = spawnSync(python, ['tools/check.py', `js/${G.file}`, G.name, 'w'], { cwd: new URL('..', import.meta.url).pathname, encoding: 'utf8' });
     assert.equal(r.status, 0, r.stdout + r.stderr);
     assert.match(r.stdout, /, 0 errors,/);
+  });
+
+  // people already have cards on the lines of ct-v59 (tests/fixtures/gambits-v59.json); a card is keyed by its position and move
+  test(`${key}: the lines people already learned keep their ids, their moves and their progress`, () => {
+    const old = JSON.parse(readFileSync(new URL('./fixtures/gambits-v59.json', import.meta.url), 'utf8'))[key];
+    for (const P of old) {
+      assert.ok(byId.has(P.id), `${P.id} is still there`);
+      assert.equal(byId.get(P.id).from, P.from, `${P.id}: teaches from the same move`);
+      assert.deepEqual(byId.get(P.id).requires, P.requires, `${P.id}: the same parent`);
+      assert.ok((byId.get(P.id).moves + ' ').startsWith(P.moves + ' '), `${P.id}: its old moves are unchanged`);
+    }
+    // learn everything as it was, then open the tree as it is now
+    const was = CD.buildRegistry({ ...G.T, P: old }), now = CD.buildRegistry(G.T), cards = {};
+    for (const P of old) CD.learnPiece({ reg: was, cards, P, today: '2026-12-24', now: 1 });
+    for (const id of Object.keys(cards)) cards[id] = { ...cards[id], S: 9, reps: 4, due: '2027-01-02' }; // progress
+    const before = JSON.parse(JSON.stringify(cards)), store = { [key]: cards };
+    const deck = Object.fromEntries(old.map(P => ['k-' + P.id, { learnedAt: 1 }]));
+    const r = CD.ensureCards({ trees: [{ ...G.T, reg: now }], deck, cards: store, cardsV: 1, today: '2026-12-25', now: 2 });
+    for (const [id, c] of Object.entries(before)) { assert.deepEqual(store[key][id], c, `${id}: progress kept`); assert.ok(now.cards.has(id), `${id}: still a card`); }
+    // a line that got longer brings cards for its added moves only (learning cards, due at once), nothing else
+    const added = new Set(old.flatMap(P => byId.get(P.id).moves.slice(P.moves.length).split(' ').filter(Boolean)));
+    const fresh = Object.keys(store[key]).filter(id => !before[id]);
+    assert.equal(r.created, fresh.length);
+    for (const id of fresh) assert.ok(added.has(now.cards.get(id).san), `${id}: a new card only for an added move (${now.cards.get(id).san})`);
   });
 
   test(`${key}: its cards start at its own first move`, () => {

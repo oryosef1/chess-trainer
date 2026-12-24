@@ -359,3 +359,10 @@ test('every sentence the review can say has Hebrew', () => {
     assert.doesNotMatch(bare, /[A-Za-z]{2}|⟦/, `${mask(s).t} -> ${out}`);
   }
 });
+
+test('queenFix: the queen\'s own predicate turns feminine; a word about a place, or after a new subject "זה", does not', () => {
+  const q = s => queenFix(s, ['queen', 'd2']);
+  assert.equal(q('ה⟦0⟧ שלך מותקף.'), 'ה⟦0⟧ שלך מותקפת.');
+  assert.equal(q('תשים את ה⟦0⟧ במקום שבו היא שומר על ⟦1⟧.'), 'תשים את ה⟦0⟧ במקום שבו היא שומרת על ⟦1⟧.');
+  for (const s of ['תזיז את ה⟦0⟧ למקום בטוח.', 'ל⟦0⟧ שלו אין מקום בטוח.', 'עם ה⟦0⟧ זה פשוט וחזק יותר.']) assert.equal(q(s), s);
+});

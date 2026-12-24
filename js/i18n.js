@@ -85,7 +85,7 @@ export function mask(s) { const keep = []; const t = s.replace(TOK, m => `${(DOT
 const heOf = k => { if (k === NOOPP || k === NOOPP_HE) return 'יריב'; if (PIECE_HE[k]) return PIECE_HE[k]; const d = heDate(k); if (d) return d; return /[A-Za-z]/.test(k) ? `\u2066${k}\u2069` : k; };
 // The queen is feminine (מלכה), the other pieces are masculine, and the Hebrew sentences are written once with the piece as a placeholder ("ה⟦0⟧ מותקף"):
 // when the piece is the queen, the predicate right after it ("מותקף", "יכול", "הוא", "היה") takes its feminine form. Only the first words after the noun are looked at,
-// skipping "שלך", "של הלבן", "ב־e4", so another subject later in the clause is left alone.
+// skipping "שלך", "של הלבן", "ב־e4", so another subject later in the clause is left alone. A new subject "זה" ends the look, and a word after "מקום" describes the place.
 const FEM = { 'מותקף': 'מותקפת', 'מוגן': 'מוגנת', 'תלוי': 'תלויה', 'חשוף': 'חשופה', 'פעיל': 'פעילה', 'חזק': 'חזקה', 'חלש': 'חלשה', 'לכוד': 'לכודה', 'נתפס': 'נתפסת', 'נלקח': 'נלקחת',
   'יכול': 'יכולה', 'עומד': 'עומדת', 'נשאר': 'נשארת', 'צריך': 'צריכה', 'יוצא': 'יוצאת', 'הופך': 'הופכת', 'מוביל': 'מובילה', 'תוקף': 'תוקפת', 'שומר': 'שומרת', 'תומך': 'תומכת', 'מאיים': 'מאיימת',
   'מגן': 'מגינה', 'בטוח': 'בטוחה', 'פנוי': 'פנויה', 'חופשי': 'חופשית', 'גרוע': 'גרועה', 'טוב': 'טובה', 'חשוב': 'חשובה', 'רחוק': 'רחוקה', 'קרוב': 'קרובה', 'פתוח': 'פתוחה', 'סגור': 'סגורה',
@@ -99,10 +99,12 @@ export const queenFix = (t, keep) => {
   while ((m = re.exec(t))) {
     if (keep[+m[1]] !== 'queen') continue;
     const from = m.index + m[0].length, rest = /^[^.!?;:,\n]*/.exec(t.slice(from))[0];
-    const parts = rest.split(/( +)/); let seen = 0, done = 0;
+    const parts = rest.split(/( +)/); let seen = 0, done = 0, prev = '';
     for (let k = 0; k < parts.length && seen < 5 && done < 2; k++) {
       const w = parts[k]; if (!w.trim()) continue; seen++;
-      const x = w.match(/^([וש]?)(.+)$/), pre = x[1], base = x[2];
+      const x = w.match(/^([וש]?)(.+)$/), pre = x[1], base = x[2], place = /^[ובלמ]{0,2}מקום$/.test(prev); prev = w;
+      if (base === 'זה') break; // a new subject: "עם המלכה זה פשוט וחזק יותר"
+      if (place && /^(?:בטוח|טוב|גרוע|שבו)$/.test(w)) continue; // the word describes the place, not the queen: "למקום בטוח", "במקום שבו היא"
       if (FEM_SKIP.test(w)) continue;
       if (FEM[w]) { parts[k] = FEM[w]; done++; } else if (pre && FEM[base]) { parts[k] = pre + FEM[base]; done++; } else if (done || pre) break;
     }

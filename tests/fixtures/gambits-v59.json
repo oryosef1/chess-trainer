@@ -1,0 +1,194 @@
+{
+ "evans": [
+  {
+   "id": "ev-trunk",
+   "requires": [],
+   "from": 6,
+   "moves": "e4 e5 Nf3 Nc6 Bc4 Bc5 b4 Bxb4 c3"
+  },
+  {
+   "id": "ev-bc5",
+   "requires": [
+    "ev-trunk"
+   ],
+   "from": 9,
+   "moves": "e4 e5 Nf3 Nc6 Bc4 Bc5 b4 Bxb4 c3 Bc5 d4 exd4 O-O"
+  },
+  {
+   "id": "ev-ba5",
+   "requires": [
+    "ev-trunk"
+   ],
+   "from": 9,
+   "moves": "e4 e5 Nf3 Nc6 Bc4 Bc5 b4 Bxb4 c3 Ba5 d4 exd4 O-O"
+  },
+  {
+   "id": "ev-bb6",
+   "requires": [
+    "ev-trunk"
+   ],
+   "from": 7,
+   "moves": "e4 e5 Nf3 Nc6 Bc4 Bc5 b4 Bb6 a4 a6 c3"
+  },
+  {
+   "id": "ev-be7",
+   "requires": [
+    "ev-trunk"
+   ],
+   "from": 9,
+   "moves": "e4 e5 Nf3 Nc6 Bc4 Bc5 b4 Bxb4 c3 Be7 d4 exd4 Qb3 Na5 Bxf7+ Kf8 Qa4 Kxf7 Qxa5"
+  },
+  {
+   "id": "ev-bc5-dxc3",
+   "requires": [
+    "ev-bc5"
+   ],
+   "from": 13,
+   "moves": "e4 e5 Nf3 Nc6 Bc4 Bc5 b4 Bxb4 c3 Bc5 d4 exd4 O-O dxc3 Bxf7+ Kxf7 Qd5+ Kf8 Qxc5+ d6 Qxc3"
+  },
+  {
+   "id": "ev-ba5-dxc3",
+   "requires": [
+    "ev-ba5"
+   ],
+   "from": 13,
+   "moves": "e4 e5 Nf3 Nc6 Bc4 Bc5 b4 Bxb4 c3 Ba5 d4 exd4 O-O dxc3 Qb3 Qe7 Nxc3 Bxc3 Qxc3"
+  },
+  {
+   "id": "ev-ba5-nge7",
+   "requires": [
+    "ev-ba5"
+   ],
+   "from": 13,
+   "moves": "e4 e5 Nf3 Nc6 Bc4 Bc5 b4 Bxb4 c3 Ba5 d4 exd4 O-O Nge7 cxd4 d5 exd5 Nxd5 Ba3"
+  },
+  {
+   "id": "ev-ba5-d6",
+   "requires": [
+    "ev-ba5"
+   ],
+   "from": 13,
+   "moves": "e4 e5 Nf3 Nc6 Bc4 Bc5 b4 Bxb4 c3 Ba5 d4 exd4 O-O d6 Qb3"
+  },
+  {
+   "id": "ev-ba5-nf6",
+   "requires": [
+    "ev-ba5"
+   ],
+   "from": 13,
+   "moves": "e4 e5 Nf3 Nc6 Bc4 Bc5 b4 Bxb4 c3 Ba5 d4 exd4 O-O Nf6 Ba3 d6 e5"
+  },
+  {
+   "id": "ev-nxb4",
+   "requires": [
+    "ev-bc5"
+   ],
+   "from": 7,
+   "moves": "e4 e5 Nf3 Nc6 Bc4 Bc5 b4 Nxb4 c3 Nc6 d4"
+  },
+  {
+   "id": "ev-bd6",
+   "requires": [
+    "ev-trunk"
+   ],
+   "from": 9,
+   "moves": "e4 e5 Nf3 Nc6 Bc4 Bc5 b4 Bxb4 c3 Bd6 d4 exd4 O-O"
+  }
+ ],
+ "vienna": [
+  {
+   "id": "vi-trunk",
+   "requires": [],
+   "from": 2,
+   "moves": "e4 e5 Nc3 Nf6 f4"
+  },
+  {
+   "id": "vi-2nc6",
+   "requires": [
+    "vi-trunk"
+   ],
+   "from": 3,
+   "moves": "e4 e5 Nc3 Nc6 Bc4 Nf6 d3"
+  },
+  {
+   "id": "vi-exf4",
+   "requires": [
+    "vi-trunk"
+   ],
+   "from": 5,
+   "moves": "e4 e5 Nc3 Nf6 f4 exf4 e5 Ng8 Nf3 d6 d4 dxe5 Qe2"
+  },
+  {
+   "id": "vi-d5",
+   "requires": [
+    "vi-trunk"
+   ],
+   "from": 5,
+   "moves": "e4 e5 Nc3 Nf6 f4 d5 fxe5 Nxe4 Nf3 Be7 d4"
+  },
+  {
+   "id": "vi-d6",
+   "requires": [
+    "vi-trunk"
+   ],
+   "from": 5,
+   "moves": "e4 e5 Nc3 Nf6 f4 d6 Nf3 Nc6 Bb5"
+  },
+  {
+   "id": "vi-2d6",
+   "requires": [
+    "vi-trunk"
+   ],
+   "from": 3,
+   "moves": "e4 e5 Nc3 d6 d4 exd4 Qxd4 Nc6 Bb5"
+  },
+  {
+   "id": "vi-2bc5",
+   "requires": [
+    "vi-trunk"
+   ],
+   "from": 3,
+   "moves": "e4 e5 Nc3 Bc5 Nf3 d6 d4 exd4 Nxd4"
+  },
+  {
+   "id": "vi-nc6",
+   "requires": [
+    "vi-trunk"
+   ],
+   "from": 5,
+   "moves": "e4 e5 Nc3 Nf6 f4 Nc6 fxe5 Nxe5 d4"
+  },
+  {
+   "id": "vi-exf4-qe7",
+   "requires": [
+    "vi-exf4"
+   ],
+   "from": 7,
+   "moves": "e4 e5 Nc3 Nf6 f4 exf4 e5 Qe7 Qe2 Ng8 d4"
+  },
+  {
+   "id": "vi-d5-bg4",
+   "requires": [
+    "vi-d5"
+   ],
+   "from": 9,
+   "moves": "e4 e5 Nc3 Nf6 f4 d5 fxe5 Nxe4 Nf3 Bg4 Qe2 Nxc3 dxc3"
+  },
+  {
+   "id": "vi-d5-nxc3",
+   "requires": [
+    "vi-d5"
+   ],
+   "from": 9,
+   "moves": "e4 e5 Nc3 Nf6 f4 d5 fxe5 Nxe4 Nf3 Nxc3 bxc3 Be7 d4"
+  },
+  {
+   "id": "vi-d6-bg4",
+   "requires": [
+    "vi-d6"
+   ],
+   "from": 7,
+   "moves": "e4 e5 Nc3 Nf6 f4 d6 Nf3 Bg4 Be2"
+  }
+ ]
+}
