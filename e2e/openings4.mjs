@@ -187,13 +187,14 @@ export async function openings4({ url, browser }) {
       }, [id, k, pid]);
       // only the surprises of this test are due (memory mode: nothing is saved)
       await page.evaluate(() => { for (const x of Object.values(__ct.S.deck)) if (x.kind === 'sur') x.due = '2099-01-01'; __ct.daily().surFollow = 0; });
-      // review the line's due moves to the end; -> 'question' (a surprise follows) | 'end'
+      // review the line's due moves to the end; -> 'offer' (the end screen has a button for a surprise; no question by itself) | 'question' | 'end'
       const reviewLine = async () => {
         await go(due.route, 800);
         if (!(await page.$('#rev'))) { await makeDue(); await go(due.route, 800); }
         await tap('#rev');
         for (let i = 0; i < 90; i++) {
           if (await page.$('#skip')) return 'question';
+          if (await page.$('#sursee')) return 'offer';
           if (await page.$('#hub')) return 'end';
           if (await page.$('#nx')) { await tap('#nx'); await sleep(400); continue; }
           const mv = await page.evaluate(() => { const r = window.__ct.run, tb = window.__tb; if (!r || !tb || !tb.inputOn) return null; const m = new window.__Chess(tb.fen()).move(r.moves[r.k()]); return { from: m.from, to: m.to }; }).catch(() => null);
@@ -205,9 +206,15 @@ export async function openings4({ url, browser }) {
       const item = id => page.evaluate(i => { const x = __ct.S.deck[i]; return { due: x.due, step: x.step, reps: x.reps, lapses: x.lapses, n: __ct.daily().surFollow || 0, today: __ct.localDate() }; }, id);
 
       await makeDue(); await mkSur('sur-e2e-1', due.k, due.id);
+      // the button on the end screen opens it; -> 'question' or what came instead
+      const take = async got => { if (got !== 'offer') return got; await tap('#sursee'); await sleep(700); return (await page.$('#skip')) ? 'question' : 'stuck'; };
       let got = await reviewLine();
+      const offer = await page.evaluate(() => ({ label: document.querySelector('#sursee')?.textContent || '', quiet: !!document.querySelector('#sursee.alt'), main: [...document.querySelectorAll('#view .actions button:not(.alt)')].length }));
+      check(`${dev} surprise: the review ends and only offers it, as a quiet button`, got === 'offer' && offer.quiet && offer.main <= 1 && (!en || /plays something else/.test(offer.label)), `${got} ${JSON.stringify(offer)}`);
+      await noEnglish('review end with a surprise'); await snap('review-end-offer');
+      got = await take(got);
       const title = await page.evaluate(() => document.querySelector('#view .topbar')?.innerText || '');
-      check(`${dev} surprise: after the review one more question, with a way to skip it`, got === 'question' && (!en || /plays something else/.test(title)), `${got} ${title}`);
+      check(`${dev} surprise: taken, one more question, with a way to skip it`, got === 'question' && (!en || /plays something else/.test(title)), `${got} ${title}`);
       if (got === 'question') {
         await page.waitForFunction(() => window.__tb.inputOn, null, { timeout: 30000 }).catch(() => {});
         await board('surprise question', { words: 15 });
@@ -216,7 +223,7 @@ export async function openings4({ url, browser }) {
         check(`${dev} surprise skipped: the end of the review, its schedule untouched, 1 of 3 today`, !!(await page.$('#hub')) && s.due === s.today && s.step === -1 && s.reps === 0 && s.n === 1, JSON.stringify(s));
       }
       await mkSur('sur-e2e-2', due.k, due.id); const two = await mkSur('sur-e2e-2', due.k, due.id);
-      await makeDue(); got = await reviewLine();
+      await makeDue(); got = await take(await reviewLine());
       check(`${dev} surprise: a skipped one is not asked again, another one is`, got === 'question', got);
       if (got === 'question') {
         await page.waitForFunction(() => window.__tb.inputOn, null, { timeout: 30000 }).catch(() => {});
@@ -227,7 +234,7 @@ export async function openings4({ url, browser }) {
         await tap('#nx'); await sleep(700);
         check(`${dev} surprise: Next goes to the end of the review`, !!(await page.$('#hub')));
       }
-      await mkSur('sur-e2e-3', due.k, due.id); await makeDue(); got = await reviewLine();
+      await mkSur('sur-e2e-3', due.k, due.id); await makeDue(); got = await take(await reviewLine());
       check(`${dev} surprise: the third of the day`, got === 'question', got);
       if (got === 'question') { await barClick(page, '#skip', { tap: phone }); await sleep(600); }
       await mkSur('sur-e2e-4', due.k, due.id); await makeDue(); got = await reviewLine();
@@ -248,7 +255,7 @@ export async function openings4({ url, browser }) {
         let after = 'stuck';
         for (let i = 0; i < 200 && after === 'stuck'; i++) {
           if (await page.$('#skip')) { after = 'question'; break; }
-          if (await page.$('#more, #totree')) { after = 'end'; break; }
+          if (await page.$('#more, #totree')) { after = (await page.$('#sursee')) ? 'offer' : 'end'; break; }
           if (await page.$('#qopts')) { for (const b of await page.$$('#qopts button')) { if (await page.$('#qnext')) break; await b.click().catch(() => {}); await sleep(150); } if (await page.$('#qnext')) await page.click('#qnext').catch(() => {}); await sleep(300); continue; }
           const next = (await page.$('#pq')) ? '#pq' : (await page.$('#go2')) ? '#go2' : (await page.$('#nx')) ? '#nx' : '';
           if (next) { await page.click(next).catch(() => {}); await sleep(400); continue; }
@@ -261,7 +268,14 @@ export async function openings4({ url, browser }) {
           if (mv) { await page.evaluate(m => window.__tb.handle({ type: 'validateMoveInput', squareFrom: m.from, squareTo: m.to }), mv); await sleep(500); continue; }
           await sleep(300);
         }
-        check(`${dev} surprise after learning a line: one more question, with a way to skip it`, after === 'question', after === 'question' ? '' : JSON.stringify(await page.evaluate(() => ({ at: location.hash, title: document.querySelector('.topbar h1, .topbar b')?.textContent, msg: document.querySelector('#msg')?.textContent, prompt: document.querySelector('#prompt')?.textContent, act: document.querySelector('#act')?.innerText, ids: [...document.querySelectorAll('#view button[id]')].map(b => b.id), input: !!window.__tb?.inputOn, fen: window.__tb?.fen() }))));
+        const measure = () => page.evaluate(() => { const bs = [...document.querySelectorAll('#view button')].filter(b => b.checkVisibility() && b.offsetWidth && !b.closest('.topbar')); return { main: bs.filter(b => !b.matches('.alt, .ghost')).length, quiet: bs.filter(b => b.matches('.alt, .ghost')).length, side: document.documentElement.scrollWidth > innerWidth + 1, clipped: bs.filter(b => b.scrollWidth > b.clientWidth + 1).length }; });
+        if (after === 'offer') {
+          await snap('learn-end-offer'); await noEnglish('learn end with a surprise');
+          const f = await measure();
+          check(`${dev} learn end with a surprise: 1 main, 1 quiet`, f.main === 1 && f.quiet === 1 && !f.side && !f.clipped, JSON.stringify(f));
+        }
+        after = await take(after);
+        check(`${dev} surprise after learning a line: offered on its Done screen, then one more question, with a way to skip it`, after === 'question', after === 'question' ? '' : JSON.stringify(await page.evaluate(() => ({ at: location.hash, title: document.querySelector('.topbar h1, .topbar b')?.textContent, msg: document.querySelector('#msg')?.textContent, prompt: document.querySelector('#prompt')?.textContent, act: document.querySelector('#act')?.innerText, ids: [...document.querySelectorAll('#view button[id]')].map(b => b.id), input: !!window.__tb?.inputOn, fen: window.__tb?.fen() }))));
         if (after === 'question') {
           await page.waitForFunction(() => window.__tb.inputOn, null, { timeout: 30000 }).catch(() => {});
           await board('surprise after learning', { words: 15 });
@@ -269,7 +283,7 @@ export async function openings4({ url, browser }) {
           check(`${dev} surprise after learning, skipped: the finish of the line`, !!(await page.$('#more, #totree')) && !!(await page.$('#sparit')) && (await item('sur-e2e-5')).n === 1);
           // the finish of a line is a result screen, not a board
           await snap('learn-end');
-          const f = await page.evaluate(() => { const bs = [...document.querySelectorAll('#view button')].filter(b => b.checkVisibility() && b.offsetWidth && !b.closest('.topbar')); return { main: bs.filter(b => !b.matches('.alt, .ghost')).length, quiet: bs.filter(b => b.matches('.alt, .ghost')).length, side: document.documentElement.scrollWidth > innerWidth + 1, clipped: bs.filter(b => b.scrollWidth > b.clientWidth + 1).length }; });
+          const f = await measure();
           check(`${dev} learn end: 1 main, 1 quiet`, f.main === 1 && f.quiet === 1 && !f.side && !f.clipped, JSON.stringify(f));
           await noEnglish('learn end');
         }
